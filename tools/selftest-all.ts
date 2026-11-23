@@ -166,6 +166,7 @@ const NO_SELF_CHECK: Record<string, string> = {
   'tools/autshadow-guard-lists.ts': ONE_OFF,
   'tools/emu/ts-ref.ts': 'stdin helper of the tools/emu specs, checked by them',
   'tools/extract-assemblies.ts': 'readIndex, decryptS3SA and peImage covered by the tools/dbpf.ts self-test',
+  'tools/static/desc-writer-scan.ts': 'offline report tool over local game files (game-copy); the scanner it runs (DescWriterScan.cs) is checked by tools/selftest/deadrefs',
   'tools/frida/cold-paths.js': FRIDA,
   'tools/frida/f4b-reads.js': `${FRIDA}; its logic block runs in tools/harness/f4b-report.ts --self-check`,
   'tools/frida/inroom-reads.js': `${FRIDA}; its walker runs in tools/harness/inroom-report.ts --self-check`,

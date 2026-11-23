@@ -1,5 +1,5 @@
 {
- "note": "lc7-desc-time-1124 (docs/333 LC-7, docs/336 §10, WRITTEN, NOT SCHEDULED; TIMING, needs quiet machine: Spotify, IDE and java closed, other CPU < 10%): deadrefdescrev off vs on, LC-5 / LC-6a on in both arms (deadrefdelta, deadrefslimuse, deadrefperlot; deadrefcadence ON), build lc7a, one load per world (BP / IP / SV). Run only after lc7-desc-correct-1124 passed. Smoke first. Each job: 25 min, 5-min slices, ABBA. Each on slice starts unseeded (the off arm drops the index), so its first phase-4 run is a full seed walk: the on arm understates the gain. Read: node tools/harness/loopcost-report.ts --arm deadrefdescrev <tag>-ab-fixes.jsonl (deadrefsweep_p4_ms per arm, deadrefdescrev_runs / _seeds / _stepped); node tools/harness/hitch-ab.ts <tag>. Expected [inferred, docs/336 §10]: p4 ~0.28-0.34 ms/s -> ~0.07-0.09 at 1x (4 h full floor), no hitch regression. Gate (docs/333 §6): no regression in our ms/s or hitch p99 / p99.9 / max beyond noise. Est ~1 h 50 min.",
+ "note": "lc7-desc-time-1124 (docs/333 LC-7, docs/336 §10, WRITTEN, NOT SCHEDULED; TIMING, needs quiet machine: Spotify, IDE and java closed, other CPU < 10%): deadrefdescrev off vs on, LC-5 / LC-6a on in both arms (deadrefdelta, deadrefslimuse, deadrefperlot; deadrefcadence ON), build lc7b (LC-7b writer guard, docs/336 §11), one load per world (BP / IP / SV). Run only after lc7-desc-correct-1124 passed. Smoke first. Each job: 25 min, 5-min slices, ABBA. Each on slice starts unseeded (the off arm drops the index), so its first phase-4 run is a full seed walk: the on arm understates the gain. Read: node tools/harness/loopcost-report.ts --arm deadrefdescrev <tag>-ab-fixes.jsonl (deadrefsweep_p4_ms per arm, deadrefdescrev_runs / _seeds / _stepped); node tools/harness/hitch-ab.ts <tag>. Expected [inferred, docs/336 §10]: p4 ~0.28-0.34 ms/s -> ~0.07-0.09 at 1x (4 h full floor), no hitch regression. Gate (docs/333 §6): no regression in our ms/s or hitch p99 / p99.9 / max beyond noise. Est ~1 h 50 min.",
  "rewind": "off",
  "stopQueueOnFail": true,
  "regexCases": {
@@ -36,8 +36,8 @@
    "note": "[est 10 min] SMOKE as the first job (stops the queue on fail): BP 5 min, 1-min slices, --ab deadrefdescrev (per-slice read-back by profile-world; a switch that does not stick fails the run). Pass: both arms counted (node tools/harness/loopcost-report.ts --arm deadrefdescrev prints both), a phase-4 seed walk in the on arm (deadrefdescrev_seeds), 0 script errors.",
    "asi": "game-copy/ts3native.asi.m1123",
    "iniBase": "game-copy/ts3native.ini.m1123",
-   "fixesPackage": "game-copy/ts3fixes.package.lc7a",
-   "pinReason": "lc7-desc-reverse-1123 (docs/333 LC-7, docs/336 §10): master set m1123 asi + ini (0.36.299-m1123, no native change) with ts3fixes.package.lc7-desc-reverse-1123 (copy game-copy/ts3fixes.package.lc7a: LC-6a source + pause gate ff85f8311 + deadrefdescrev (default OFF), slots 1744-1757); agent ts3agent.package.lc7-desc-reverse-1123 (copy game-copy/ts3agent.package.lc7a: lc6a2 + deadrefdescrev name and deadrefdescrev_* counters) installed into the worktree build/ before the run",
+   "fixesPackage": "game-copy/ts3fixes.package.lc7b",
+   "pinReason": "lc7-desc-reverse-1123 (docs/333 LC-7, docs/336 §10): master set m1123 asi + ini (0.36.299-m1123, no native change) with ts3fixes.package.lc7b-desc-reverse-1123 (copy game-copy/ts3fixes.package.lc7b: lc7a + LC-7b writer guard (docs/336 §11: IL writer scan, untrusted kinds, kGotPregnant, import hold), slots 1744-1769); agent ts3agent.package.lc7b-desc-reverse-1123 (copy game-copy/ts3agent.package.lc7b: lc7a agent + deadrefdescrev_* LC-7b counters) installed into the worktree build/ before the run",
    "releaseDefaults": true,
    "gameArgs": [
     "-disablestoryprogression"
@@ -71,8 +71,8 @@
    "note": "[est 32 min] BP 25 min in-load ABBA (5-min slices: warm-up on, then off,on,on,off = 10 min per arm), --ab deadrefdescrev (deadrefcadence, deadrefdelta, deadrefslimuse, deadrefperlot ON in both arms). Per-arm ms/s: node tools/harness/loopcost-report.ts --arm deadrefdescrev probe-out/profile/<tag>-ab-fixes.jsonl (deadrefsweep_total_ms, p10 object step; deadrefcadence_snapshots / deadrefdescrev_gathers / _gather_us per arm); hitch p99 / p99.9 / max per arm: node tools/harness/hitch-ab.ts <tag>. Expected [inferred, docs/336 §10]: deadrefsweep_p4_ms down ~70% (delta runs step only the holders of what died; a full walk every 4 sim hours), no hitch regression.5-1 ms per sim-group pass at 1x, snapshots only on full-walk passes, no hitch regression. needs quiet machine.",
    "asi": "game-copy/ts3native.asi.m1123",
    "iniBase": "game-copy/ts3native.ini.m1123",
-   "fixesPackage": "game-copy/ts3fixes.package.lc7a",
-   "pinReason": "lc7-desc-reverse-1123 (docs/333 LC-7, docs/336 §10): master set m1123 asi + ini (0.36.299-m1123, no native change) with ts3fixes.package.lc7-desc-reverse-1123 (copy game-copy/ts3fixes.package.lc7a: LC-6a source + pause gate ff85f8311 + deadrefdescrev (default OFF), slots 1744-1757); agent ts3agent.package.lc7-desc-reverse-1123 (copy game-copy/ts3agent.package.lc7a: lc6a2 + deadrefdescrev name and deadrefdescrev_* counters) installed into the worktree build/ before the run",
+   "fixesPackage": "game-copy/ts3fixes.package.lc7b",
+   "pinReason": "lc7-desc-reverse-1123 (docs/333 LC-7, docs/336 §10): master set m1123 asi + ini (0.36.299-m1123, no native change) with ts3fixes.package.lc7b-desc-reverse-1123 (copy game-copy/ts3fixes.package.lc7b: lc7a + LC-7b writer guard (docs/336 §11: IL writer scan, untrusted kinds, kGotPregnant, import hold), slots 1744-1769); agent ts3agent.package.lc7b-desc-reverse-1123 (copy game-copy/ts3agent.package.lc7b: lc7a agent + deadrefdescrev_* LC-7b counters) installed into the worktree build/ before the run",
    "releaseDefaults": true,
    "gameArgs": [
     "-disablestoryprogression"
@@ -105,8 +105,8 @@
    "note": "[est 32 min] IP 25 min in-load ABBA (5-min slices: warm-up on, then off,on,on,off = 10 min per arm), --ab deadrefdescrev (deadrefcadence, deadrefdelta, deadrefslimuse, deadrefperlot ON in both arms). Per-arm ms/s: node tools/harness/loopcost-report.ts --arm deadrefdescrev probe-out/profile/<tag>-ab-fixes.jsonl (deadrefsweep_total_ms, p10 object step; deadrefcadence_snapshots / deadrefdescrev_gathers / _gather_us per arm); hitch p99 / p99.9 / max per arm: node tools/harness/hitch-ab.ts <tag>. Expected [inferred, docs/336 §10]: deadrefsweep_p4_ms down ~70% (delta runs step only the holders of what died; a full walk every 4 sim hours), no hitch regression.5-1 ms per sim-group pass at 1x, snapshots only on full-walk passes, no hitch regression. needs quiet machine.",
    "asi": "game-copy/ts3native.asi.m1123",
    "iniBase": "game-copy/ts3native.ini.m1123",
-   "fixesPackage": "game-copy/ts3fixes.package.lc7a",
-   "pinReason": "lc7-desc-reverse-1123 (docs/333 LC-7, docs/336 §10): master set m1123 asi + ini (0.36.299-m1123, no native change) with ts3fixes.package.lc7-desc-reverse-1123 (copy game-copy/ts3fixes.package.lc7a: LC-6a source + pause gate ff85f8311 + deadrefdescrev (default OFF), slots 1744-1757); agent ts3agent.package.lc7-desc-reverse-1123 (copy game-copy/ts3agent.package.lc7a: lc6a2 + deadrefdescrev name and deadrefdescrev_* counters) installed into the worktree build/ before the run",
+   "fixesPackage": "game-copy/ts3fixes.package.lc7b",
+   "pinReason": "lc7-desc-reverse-1123 (docs/333 LC-7, docs/336 §10): master set m1123 asi + ini (0.36.299-m1123, no native change) with ts3fixes.package.lc7b-desc-reverse-1123 (copy game-copy/ts3fixes.package.lc7b: lc7a + LC-7b writer guard (docs/336 §11: IL writer scan, untrusted kinds, kGotPregnant, import hold), slots 1744-1769); agent ts3agent.package.lc7b-desc-reverse-1123 (copy game-copy/ts3agent.package.lc7b: lc7a agent + deadrefdescrev_* LC-7b counters) installed into the worktree build/ before the run",
    "releaseDefaults": true,
    "gameArgs": [
     "-disablestoryprogression"
@@ -139,8 +139,8 @@
    "note": "[est 32 min] SV 25 min in-load ABBA (5-min slices: warm-up on, then off,on,on,off = 10 min per arm), --ab deadrefdescrev (deadrefcadence, deadrefdelta, deadrefslimuse, deadrefperlot ON in both arms). Per-arm ms/s: node tools/harness/loopcost-report.ts --arm deadrefdescrev probe-out/profile/<tag>-ab-fixes.jsonl (deadrefsweep_total_ms, p10 object step; deadrefcadence_snapshots / deadrefdescrev_gathers / _gather_us per arm); hitch p99 / p99.9 / max per arm: node tools/harness/hitch-ab.ts <tag>. Expected [inferred, docs/336 §10]: deadrefsweep_p4_ms down ~70% (delta runs step only the holders of what died; a full walk every 4 sim hours), no hitch regression.5-1 ms per sim-group pass at 1x, snapshots only on full-walk passes, no hitch regression. needs quiet machine.",
    "asi": "game-copy/ts3native.asi.m1123",
    "iniBase": "game-copy/ts3native.ini.m1123",
-   "fixesPackage": "game-copy/ts3fixes.package.lc7a",
-   "pinReason": "lc7-desc-reverse-1123 (docs/333 LC-7, docs/336 §10): master set m1123 asi + ini (0.36.299-m1123, no native change) with ts3fixes.package.lc7-desc-reverse-1123 (copy game-copy/ts3fixes.package.lc7a: LC-6a source + pause gate ff85f8311 + deadrefdescrev (default OFF), slots 1744-1757); agent ts3agent.package.lc7-desc-reverse-1123 (copy game-copy/ts3agent.package.lc7a: lc6a2 + deadrefdescrev name and deadrefdescrev_* counters) installed into the worktree build/ before the run",
+   "fixesPackage": "game-copy/ts3fixes.package.lc7b",
+   "pinReason": "lc7-desc-reverse-1123 (docs/333 LC-7, docs/336 §10): master set m1123 asi + ini (0.36.299-m1123, no native change) with ts3fixes.package.lc7b-desc-reverse-1123 (copy game-copy/ts3fixes.package.lc7b: lc7a + LC-7b writer guard (docs/336 §11: IL writer scan, untrusted kinds, kGotPregnant, import hold), slots 1744-1769); agent ts3agent.package.lc7b-desc-reverse-1123 (copy game-copy/ts3agent.package.lc7b: lc7a agent + deadrefdescrev_* LC-7b counters) installed into the worktree build/ before the run",
    "releaseDefaults": true,
    "gameArgs": [
     "-disablestoryprogression"

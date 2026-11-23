@@ -194,6 +194,8 @@ namespace Ts3Fixes
             if (sDeadRefDisposedListener != null) EventTracker.RemoveListener(sDeadRefDisposedListener);
             sDeadRefDestroyedListener = EventTracker.AddListener(EventTypeId.kSimDestroyed, OnDeadRefObjEvent);
             sDeadRefDisposedListener = EventTracker.AddListener(EventTypeId.kSimDescriptionDisposed, OnDeadRefDescEvent);
+            if (sDdPregListener != null) EventTracker.RemoveListener(sDdPregListener);
+            sDdPregListener = EventTracker.AddListener(EventTypeId.kGotPregnant, OnDdPregEvent); // LC-7b: a pregnancy start notes the mother
             DrIdxLoadReset(); DdLoadReset(); // docs/336, docs/333 LC-7: a new world; the first object pass walks every object and seeds the index
             DrAllDue(); // descriptions a load left invalid (no Fixup) sent no event: the first pass runs everything
             sDeadRefAlarm = AlarmManager.Global.AddAlarmRepeating(1f, TimeUnit.Hours, delegate { DeadRefSweepStart(); }, 1f, TimeUnit.Hours, "Ts3Fixes.DeadRefSweep", AlarmType.NeverPersisted, null);
@@ -546,26 +548,30 @@ namespace Ts3Fixes
             PatchCounters()[398]++;
         }
 
-        static void DescriptionHolders(SimDescription d)
+        static void DescriptionHolders(SimDescription d) { DescriptionHolders(d, DescWriterScan.KAll); }
+
+        // kinds: DescWriterScan.K* bits (docs/336 §11: an untrusted kind is stepped alone on every description); KAll also
+        // counts the #100 empty outfit
+        static void DescriptionHolders(SimDescription d, int kinds)
         {
             if (DescGone(d)) return;
             int[] c = PatchCounters();
-            CareerManager cm = d.CareerManager;
+            CareerManager cm = (kinds & (DescWriterScan.KCoworkers | DescWriterScan.KFormerBoss)) != 0 ? d.CareerManager : null;
             if (cm != null)
             {
                 foreach (Occupation job in new Occupation[] { cm.Occupation, cm.School })
                 {
                     if (job == null) continue;
-                    c[400] += DeadRefsCore.DropAll(job.Coworkers, DescGone); // not RemoveCoworker: its other side reaches the dead one's CareerManager
-                    if (job.FormerBoss != null && DescGone(job.FormerBoss)) { job.FormerBoss = null; c[400]++; }
+                    if ((kinds & DescWriterScan.KCoworkers) != 0) c[400] += DeadRefsCore.DropAll(job.Coworkers, DescGone); // not RemoveCoworker: its other side reaches the dead one's CareerManager
+                    if ((kinds & DescWriterScan.KFormerBoss) != 0 && job.FormerBoss != null && DescGone(job.FormerBoss)) { job.FormerBoss = null; c[400]++; }
                 }
             }
-            if (d.SkillManager != null)
+            if ((kinds & DescWriterScan.KChess) != 0 && d.SkillManager != null)
             {
                 LogicSkill logic = d.SkillManager.GetSkill<LogicSkill>(SkillNames.Logic);
                 if (logic != null && logic.mChessRankingNextChallenger != null && DescGone(logic.mChessRankingNextChallenger)) { logic.mChessRankingNextChallenger = null; c[400]++; } // the getter repicks
             }
-            Pregnancy preg = d.Pregnancy;
+            Pregnancy preg = (kinds & DescWriterScan.KPregnancy) != 0 ? d.Pregnancy : null;
             if (preg != null && sPregDad != null)
             {
                 Sim dad = sPregDad.GetValue(preg) as Sim;
@@ -576,7 +582,7 @@ namespace Ts3Fixes
                     c[403]++;
                 }
             }
-            if (d.IsValidDescription && d.GetOutfitCount(Sims3.SimIFace.CAS.OutfitCategories.Naked) == 0 && d.GetOutfitCount(Sims3.SimIFace.CAS.OutfitCategories.Everyday) == 0)
+            if (kinds == DescWriterScan.KAll && d.IsValidDescription && d.GetOutfitCount(Sims3.SimIFace.CAS.OutfitCategories.Naked) == 0 && d.GetOutfitCount(Sims3.SimIFace.CAS.OutfitCategories.Everyday) == 0)
                 sNoOutfitSeen++;
         }
         static int sNoOutfitSeen;

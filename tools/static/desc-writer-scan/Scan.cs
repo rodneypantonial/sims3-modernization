@@ -1,0 +1,74 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.IO;
+using System.Reflection;
+using Ts3Fixes;
+
+// Offline run of the deadrefdescrev writer scan (docs/336 §11) on extracted mod assemblies: the kinds each one makes
+// untrusted, the methods, and the wall time on .NET Framework (the in-game time is the [1766] counter).
+// Scan.exe <refDir> <dll>...   (refDir: the game's assemblies, for the references)
+static class DescWriterScanOffline
+{
+    static int Main(string[] args)
+    {
+        string refDir = args[0];
+        AppDomain.CurrentDomain.AssemblyResolve += delegate(object s, ResolveEventArgs e)
+        {
+            string n = new AssemblyName(e.Name).Name;
+            foreach (string dir in new string[] { refDir, Path.GetDirectoryName(args[1]) })
+            {
+                string p = Path.Combine(dir, n + ".dll");
+                if (File.Exists(p)) return Assembly.LoadFrom(p);
+            }
+            return null;
+        };
+        Dictionary<string, int> fields = new Dictionary<string, int>();
+        fields["Sims3.Gameplay.Careers.Occupation::Coworkers"] = DescWriterScan.KCoworkers;
+        fields["Sims3.Gameplay.Careers.Occupation::FormerBoss"] = DescWriterScan.KFormerBoss;
+        fields["Sims3.Gameplay.Skills.LogicSkill::mChessRankingNextChallenger"] = DescWriterScan.KChess;
+        fields["Sims3.Gameplay.CAS.SimDescription::Pregnancy"] = DescWriterScan.KPregnancy;
+        fields["Sims3.Gameplay.ActorSystems.Pregnancy::mDad"] = DescWriterScan.KPregnancy;
+        Dictionary<string, bool> lists = new Dictionary<string, bool>();
+        lists["Sims3.Gameplay.Careers.Occupation::Coworkers"] = true;
+        Dictionary<string, bool> allowed = new Dictionary<string, bool>();
+        foreach (string k in new string[] { "Ts3Fixes.Fixes::DescriptionHolders", "Ts3Fixes.Fixes::DdSetPregnancy", "Ts3Fixes.Fixes::TakeARiskCheck" }) allowed[k] = true;
+        string[] core = { "mscorlib", "System", "System.Xml", "ScriptCore", "SimIFace", "Sims3GameplaySystems", "Sims3GameplayObjects", "Sims3Metadata", "Sims3StoreObjects", "UI" };
+        DescWriterScan.Core = delegate(Assembly x) { return Array.IndexOf(core, x.GetName().Name) >= 0; };
+        DescWriterScan.Result all = new DescWriterScan.Result();
+        Stopwatch total = Stopwatch.StartNew();
+        for (int i = 1; i < args.Length; i++)
+        {
+            Assembly a = Assembly.LoadFrom(args[i]);
+            bool refs = false;
+            foreach (AssemblyName rn in a.GetReferencedAssemblies()) if (rn.Name == "Sims3GameplaySystems") refs = true;
+            if (!refs) { Console.WriteLine(a.GetName().Name + ": no Sims3GameplaySystems reference, skipped"); continue; }
+            DescWriterScan.Result r = new DescWriterScan.Result();
+            Stopwatch sw = Stopwatch.StartNew();
+            // offline stand-in for the in-game sSwapsByHook test: our hook classes are the nested *Hook types of Fixes
+            Predicate<Type> skip = a.GetName().Name == "Ts3Fixes" ? (Predicate<Type>)delegate(Type t) { return t.DeclaringType != null && t.DeclaringType.FullName == "Ts3Fixes.Fixes" && t.Name.EndsWith("Hook"); } : null;
+            // .NET Framework cannot load every type of a TS3 script assembly (EA's own mscorlib); the game loads them all, so the
+            // offline run scans the types that load and reports the rest (in game an unloadable type list = every kind)
+            Type[] types;
+            int missing = 0;
+            string why = null;
+            try { types = a.GetTypes(); }
+            catch (ReflectionTypeLoadException e)
+            {
+                types = e.Types;
+                foreach (Type t in types) if (t == null) missing++;
+                if (e.LoaderExceptions.Length > 0) why = e.LoaderExceptions[0].Message;
+            }
+            r.Assemblies++;
+            DescWriterScan.ScanTypes(a.GetName().Name, types, skip, allowed, DescWriterScan.ReflectionBody, fields, lists, r, 30);
+            if (missing > 0) Console.WriteLine(a.GetName().Name + ": " + missing + " of " + types.Length + " types not loadable offline (" + why + ")");
+            sw.Stop();
+            all.Mask |= r.Mask; all.Methods += r.Methods; all.Unreadable += r.Unreadable;
+            Console.WriteLine(a.GetName().Name + ": " + r.Methods + " methods, " + r.Unreadable + " unreadable, " + sw.ElapsedMilliseconds + " ms, untrusted " + DescWriterScan.Kinds(r.Mask)
+                + " (writers coworkers " + r.PerKind[0] + ", formerboss " + r.PerKind[1] + ", chess " + r.PerKind[2] + ", pregnancy " + r.PerKind[3] + ")");
+            foreach (string l in r.Log) Console.WriteLine("  " + l);
+        }
+        Console.WriteLine("total: " + all.Methods + " methods, " + all.Unreadable + " unreadable, " + total.ElapsedMilliseconds + " ms, untrusted " + DescWriterScan.Kinds(all.Mask));
+        return 0;
+    }
+}

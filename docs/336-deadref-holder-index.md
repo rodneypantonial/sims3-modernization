@@ -373,3 +373,87 @@ runs), [1750] `verify_checked`, [1751] `verify_miss`, [1752] `verify_extra`, [17
 - Verify extras can show falsely when a household joins the walk while phase 4 is in progress (rare).
 - `Occupation.ImportContent` is hooked on the base class. A career override that skips `base` writes no FormerBoss, so
   it needs no note.
+
+## 11. LC-7b: no writer missed, by construction (writer guard)
+
+Built 2026-11-23 on `feature/lc7-desc-reverse-1123` after an independent static audit found writers the LC-7 hooks
+miss. Ledger §602. Slots 1758-1769. Same switch (`deadrefdescrev`, default OFF); no new switch.
+
+### 11.1 Gaps and status
+
+| Gap | Writer | Fix |
+|---|---|---|
+| G1 (EA) [verified decompiled] | `CareerManager.ImportContent` -> `ImportJobContent` -> `Occupation.ImportContent` writes FormerBoss before `mJob` / `mSchool` are assigned, so the hook read the old job (bin / library placement, mod imports) | the hook files the owner **unkeyed** (`DdNoteHeld`): the next delta run steps it and notes the keys of the job it holds by then. Exact whatever order the caller assigns in. Counter [1768] |
+| Pregnancy start | EA `Pregnancy.StartInternal` (hooked) and NRaas `Pregnancies.Start` (Woohooer, SP, MasterController copies) both send `kGotPregnant` after the assignment [verified source] | listener (`OnDdPregEvent`, registered with the sweep's other listeners at load) notes the actor and the pregnancy's mother. Counter [1767] |
+| M1-M6 (NRaas) | NewBossScenario.SetBoss, ChessPushScenario.FindNextOpponent, AttachLostFathersScenario, Pregnancies.Start, MaleHaveBabyHomeEx, PregnancyProxy.CopyPregnancy, FindJob / UpdateCareer / coworker scenarios | the writer scan (§11.2) finds each and marks its kind untrusted. No NRaas method is hooked: their signatures carry NRaas types our hook classes cannot name, and a body swap of a method already compiled is refused |
+| T1 (ours) | `CompatResolveChecks.BirthModRepro` set `SimDescription.Pregnancy` | `DdSetPregnancy` (write + note); `TakeARiskCheck` swaps a career's Coworkers and restores them, then notes the owner |
+| Unknown mods (the other 321) | any | the writer scan |
+
+### 11.2 Writer scan (`DescWriterScan.cs`)
+
+Once per process, at the first world load with `deadrefdescrev` on (under the load screen; the result is kept, assemblies
+do not change after start): every loaded assembly that is not EA's core (AutShadow `kGameModules`) and references
+`Sims3GameplaySystems` is read with the reader AutShadow's G-M6 hashes use in game (`MethodBase.GetMethodBody` +
+`GetILAsByteArray`, `Module.ResolveMember`, `AutShadowCore.Operand` / `MemberName`). Our own assembly is scanned too,
+less its hook classes (their stubs hold EA's original bodies; `GetMethods` on them was the `0x58D9B6` assert, docs/242)
+and three reviewed methods (`DescriptionHolders`: removals only; `DdSetPregnancy`; `TakeARiskCheck`).
+
+Targets: `Occupation.Coworkers` (list), `Occupation.FormerBoss`, `LogicSkill.mChessRankingNextChallenger`,
+`SimDescription.Pregnancy`, `Pregnancy.mDad`. All five are fields; none has a setter [verified decompiled]. A method writes
+a kind when it has:
+- `stfld` / `stsfld` of a target, unless the value is a plain `ldnull` (a removal; not when the store is a branch target);
+- `ldflda` of a target, unless the ref is only read (`ldind.ref`), cleared (`initobj`, `ldnull; stind.ref`) or passed to a
+  callee that does no more (one call deep: non-virtual, has IL, outside EA's core, every use of that argument checked);
+- a load of the Coworkers list not consumed at once by a null test, `pop`, a read-only or removing `List` /
+  `ICollection` / `IEnumerable` member (removals cannot make a holder hold a reference the index lacks), the `List`
+  copy constructor, or a callee that does no more (as above). Kept in a local, returned, `dup`'d: a write.
+
+Fail-safe: a method that must have IL but gives none, a token that does not resolve outside a generic context, a type
+list or method list that cannot be read, or a scan exception = that method / assembly writes **every kind**. TS3's
+mscorlib has no `ResolveMember` with a generic context: a token that fails inside a generic type or method is taken as a
+member of a generic type, never a target (their declaring types are not generic) [inferred, I-602-2].
+
+Untrusted kind: every delta run steps that kind on every description of the walk (`DescriptionHolders(d, kinds)`), the
+taken holders get every kind as before; verify counts misses only for trusted kinds. All four untrusted = the full walk on
+every run (as with the switch off). Not seen by the scan: writes through reflection (`FieldInfo.SetValue` by name) and IL
+emitted at run time; the 4 h full walk and verify stay for those (§11.4).
+
+Log: one `deadrefdescrev scan:` line with assemblies, methods, unreadable, us and the untrusted kinds, then up to 40
+`<assembly> <Type::Method> writes <kinds>` lines (no paths). Counters [1758]-[1766].
+
+### 11.3 What the scan finds offline (`node tools/static/desc-writer-scan.ts`, .NET Framework, not the game) [measured]
+
+| Set | Methods | Time | Untrusted (writers) |
+|---|---:|---:|---|
+| ts3fixes (lc7b, hook classes skipped) + ts3agent plugin | 7 692 | ~300 ms | none (3 ts3fixes methods unreadable offline only: `ElCache` implements EA's private `Lot.IObjectCache` through the publicized reference) |
+| NRaas ErrorTrap + Overwatch (the test install) | 4 293 | ~200 ms | coworkers: ErrorTrap `DerefOccupation.Perform` hands Coworkers to its generic `Remove<S>(List<S>)`, whose `List<!!0>` members do not resolve without a generic context. FormerBoss / chess / mDad clears through `Remove<S>(ref S)` pass the callee rule. Offline-only unreadables: `InteractionInjectorList.Perform` (EA private nested type), ErrorTrap `OnPreLoad` (its own ScriptCore), Overwatch `YieldAllAlarms.OnYieldAll` (token 0x0a0003e9, `AlarmManager.mTimerQueue`, does not resolve on .NET) |
+| SP core + modules + Woohooer + MasterController + GoHere + Dreamer | ~29 000 | ~1 s | coworkers, formerboss, chess, pregnancy (SP + Career + Skill + Woohooer; see §11.1) |
+
+In game the scan costs ~20-60 us per method [inferred from AutShadow G-M4's 65-110 ms for ~690 methods, which also
+hashes every token; I-602-3]: ~0.25-0.7 s for the test install, ~0.7-2 s with SP + Woohooer, once per process at the
+first load with the switch on. Counter [1766] measures it.
+
+### 11.4 Exactness
+
+Every way a description can come to hold a reference: an EA writer (hooked, or the import hold), a pregnancy start (event),
+a foreign IL writer (its kind untrusted: walked every run), a load (seed walk), reflection / emitted IL (not seen: 4 h
+walk, verify). The last row is the one residual and is the class verify was built for.
+
+### 11.5 Queue changes
+
+`lc7-desc-correct-1124` and `lc7-desc-time-1124` pinned to lc7b. Every `deadrefdescrev` job of the correctness queue
+also requires `deadrefdescrev_scan_assemblies>=2`, `_scan_unreadable<=0`, `_untrusted<=1` (test install: at most
+coworkers). New job `bp-lc7-nraas` (set `lc7-nraas-1123`: SP core + Career module + Woohooer; repro `lc7-modwrite`: NPC
+FormerBoss written by reflection, NPC pregnancy through NRaas `Pregnancies.Start`, the referenced NPC disposed): untrusted
+mask 11 (coworkers + formerboss + pregnancy, chess trusted), writers found, `_preg_notes>=1`, `_kind_steps>=1`, delta runs,
+verify miss 0 / extra 0.
+
+### 11.6 Risks
+
+- If TS3 Mono cannot read or resolve a method the scan needs (Overwatch `OnYieldAll` is the candidate), the fail-safe makes
+  every kind untrusted and LC-7 is the full walk for that install; the smoke's `_untrusted<=1` stops the queue then.
+  Option for Rodney: treat an unresolvable member token as "the method cannot run" (Mono's JIT refuses the whole method),
+  which is not the briefed fail-safe.
+- With NRaas StoryProgression (very common) most kinds are untrusted, so the gain shrinks to what the kind walks save over
+  the full `DescriptionHolders` (no outfit counts, no chess lookup when chess is trusted). Not measured.
+- Mono keeps reflection objects it created for the scan (MemberInfo caches): a one-time RAM cost, not measured.

@@ -7303,3 +7303,13 @@ Lane G `thread-census-1120` bp-thread-census, first attempt (pid 12184, start 09
 | I-601-2 | 336 §10.2 | `CareerManager` clones an occupation from the static template, which holds no coworker or FormerBoss | Career.Clone copies the template; templates are never hired [not read in full] | verify after job changes in natural play | 0 misses | a miss on a fresh hire | open |
 | I-601-3 | 336 §10.6 | With the 4 h floor p4 ms falls ~70% (one full run per ~4 Sim-group runs) | M-1 runs per 10 min and sim hours per pass | lc7-desc-time-1124 per-arm `deadrefsweep_p4_ms` | on arm <= 0.35 x off | on arm > 0.5 x off | open |
 | I-601-4 | 336 §10.3 | Testing `Household` membership per taken holder equals the `EverySimDescription` walk | same filter (list member, not the previous travellers, in AllSimDescriptions) | verify extras | `deadrefdescrev_verify_extra` 0 | an extra logged | open |
+
+## 602. LC-7b writer guard (2026-11-23, docs/336 §11; built, not run)
+
+| ID | Doc | Claim | Based on | Check | Pass | Fail | Verdict |
+|---|---|---|---|---|---|---|---|
+| I-602-1 | 336 §11.2 | `GetMethodBody` + `GetILAsByteArray` + `Module.ResolveMember` read mod IL in TS3 Mono | in use: `Fixes.SwapMovesLayout` reads every hooked method's IL at every start; AutShadow G-M6 hashes resolve tokens in game | lc7 smoke `_scan_methods`, `_scan_unreadable` | methods > 1000, unreadable 0 | unreadable > 0 | verified for the reader; open for the mod set |
+| I-602-2 | 336 §11.2 | A token that fails to resolve only for lack of a generic context is never one of the five targets | targets' declaring types are not generic; C# emits a TypeSpec parent only for generic instantiations | selftest `WsGen<T>.Set` (.NET); bp-lc7-nraas | own generic field skipped, Coworkers.Add found | - | inferred |
+| I-602-3 | 336 §11.3 | In-game scan cost ~20-60 us per method | AutShadow G-M4 65-110 ms for ~690 methods (heavier per method); offline .NET ~35 us per method incl. loads | `_scan_us` | test install < 1 s | > 2 s | inferred |
+| I-602-4 | 336 §11.1 | `kGotPregnant` is sent after the assignment by EA `StartInternal` and NRaas `Pregnancies.Start` | read: Pregnancy.cs (decompiled), NRaas Helpers/Pregnancies.cs | bp-lc7-nraas `_preg_notes>=1` | >= 1 | 0 | verified (source); open live |
+| I-602-5 | 336 §11.6 | Overwatch `YieldAllAlarms.OnYieldAll` resolves in game (its `mTimerQueue` token fails on .NET only) | offline ArgumentOutOfRange on .NET | lc7 smoke `_scan_unreadable<=0` | 0 | > 0 (all kinds untrusted) | open |

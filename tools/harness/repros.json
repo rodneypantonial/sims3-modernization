@@ -116743,6 +116743,100 @@
     ]
   },
   {
+    "id": "lc7-modwrite",
+    "bug": "docs/336 §11 (LC-7b): description references written by mods (NRaas StoryProgression / Woohooer) or by any writer the deadrefdescrev hooks do not see; a missed holder keeps a gone reference past the delta runs",
+    "fix": "ts3fixes DeadRefsDescRev.cs + DescWriterScan.cs: load-time IL writer scan, untrusted kinds stepped on every description; kGotPregnant listener; import hold",
+    "save": "Baseline-BP",
+    "note": "NPCs only (household untouched). pick: an NPC male (ref), an NPC female (mom), an NPC with a job (holder). boss: FormerBoss = ref by reflection (no hook, no scan sees it, as an unknown mod would). preg: NRaas Pregnancies.Start(mom, ref) (needs Woohooer or SP; sends kGotPregnant). dispose: the ref is disposed (its Sim destroyed). The sweep is started; state prints the holder / mom state, untrusted kinds, verify miss / extra.",
+    "steps": [
+      {
+        "cmd": "cas_state",
+        "waitS": 1,
+        "until": {
+          "cmd": "cas_state",
+          "all": [
+            {
+              "path": "state",
+              "equals": "LiveModeState"
+            }
+          ],
+          "maxS": 180
+        }
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 20
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.DdModWriteCheck",
+          "args": [
+            "pick"
+          ]
+        },
+        "note": "NPC ref / mom / holder chosen"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.DdModWriteCheck",
+          "args": [
+            "boss"
+          ]
+        },
+        "note": "formerboss_is_ref True"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.DdModWriteCheck",
+          "args": [
+            "preg"
+          ]
+        },
+        "note": "started True, mom_pregnant True, dad_is_ref True, preg_notes +1",
+        "waitS": 10
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.DdModWriteCheck",
+          "args": [
+            "dispose"
+          ]
+        },
+        "note": "ref_gone True, dad_destroyed True",
+        "waitS": 5
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.DeadRefCheck",
+          "args": [
+            "sweep"
+          ]
+        },
+        "note": "a pass right away",
+        "waitS": 60
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.DdModWriteCheck",
+          "args": [
+            "state"
+          ]
+        },
+        "note": "after the pass: formerboss_is_ref False (cleared by the formerboss kind walk), dad_destroyed False; verify_miss 0, verify_extra 0",
+        "waitS": 1
+      }
+    ]
+  },
+  {
     "id": "pause-cas-buy-check",
     "bug": "audit 2026-11-23: the released dead-ref sweep (deadrefsweep + deadrefcadence ON) kept removing dead refs while the game was paused: DeadRefUnsafe checked live mode and travel, not pause; a minimized window stops the clock without CurrentGameSpeed == Pause (docs/85 I-85-1, docs/162 §7)",
     "fix": "ts3fixes SimFrozen.cs Fixes.SimFrozenOrNotLive (shared gate) + DeadRefs.cs DrWaitWhileFrozen: paused or clock stopped = the pass waits with its place kept (deadref_paused_waits, slot 1727); leaving live mode still ends it. docs/205 §2.3b",

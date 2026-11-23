@@ -1,5 +1,7 @@
 using System;
 using System.Collections.Generic;
+using System.Reflection;
+using System.Threading;
 using Ts3Fixes;
 
 // Offline self-check of DeadRefsCore (issue #91): random holders with random gone entries; after a drop no gone entry
@@ -98,6 +100,7 @@ static class DeadRefsTest
         last = 7; moved = int.MaxValue - 20;
         Check(!SimFrozenCore.ClockStill(7, unchecked(int.MaxValue + 50), ref last, ref moved), "clock: TickCount wrap, 70 ms not frozen");
         Check(SimFrozenCore.ClockStill(7, unchecked(int.MaxValue + 90), ref last, ref moved), "clock: TickCount wrap, 110 ms frozen");
+        WriterScanCases();
         Console.WriteLine(sFails == 0 ? "deadrefs selftest: PASS" : "deadrefs selftest: FAIL " + sFails);
         Environment.Exit(sFails == 0 ? 0 : 1);
     }
@@ -577,4 +580,111 @@ static class DeadRefsTest
         for (int i = 0; i < 50; i++) { for (int k = 0; k < 100; k++) ix.Note(next++, PerLotIndex.kSim, (ulong)k); ix.Seeded = true; ix.Reset(); }
         Check(ix.Count == 0 && ix.Lots == 0 && !ix.Seeded, "perlot: 50 load / quit cycles leave 0 entries");
     }
+
+    // docs/336 §11: DescWriterScan on real csc IL (WsSubjects) and on synthetic bodies
+    static int Scan(string method, Dictionary<string, int> f, Dictionary<string, bool> l)
+    {
+        MethodInfo m = typeof(WsSubjects).GetMethod(method, BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.Public);
+        bool bad;
+        int k = DescWriterScan.ScanMethod(m, DescWriterScan.ReflectionBody, new Dictionary<Module, Dictionary<int, MemberInfo>>(), f, l, out bad);
+        Check(!bad, "writerscan: " + method + " readable");
+        return k;
+    }
+
+    static void WriterScanCases()
+    {
+        Dictionary<string, int> f = new Dictionary<string, int>();
+        f["WsJob::Coworkers"] = DescWriterScan.KCoworkers; f["WsJob::FormerBoss"] = DescWriterScan.KFormerBoss;
+        Dictionary<string, bool> l = new Dictionary<string, bool>();
+        l["WsJob::Coworkers"] = true;
+        int KC = DescWriterScan.KCoworkers, KB = DescWriterScan.KFormerBoss;
+        Check(Scan("Stfld", f, l) == KB, "writerscan: direct stfld is a FormerBoss write");
+        Check(Scan("StNull", f, l) == 0, "writerscan: `= null` is a removal, not a write");
+        Check(Scan("StCond", f, l) == KB, "writerscan: `= c ? null : x` (store is a branch target) is a write");
+        Check(Scan("StOther", f, l) == 0, "writerscan: another field is not a target");
+        Check(Scan("Addr", f, l) == KB, "writerscan: ref to the field (ldflda) is a write");
+        Check(Scan("ListAdd", f, l) == KC, "writerscan: ldfld + Add is a Coworkers write");
+        Check(Scan("ListInsert", f, l) == KC, "writerscan: ldfld + Insert is a Coworkers write");
+        Check(Scan("ListRead", f, l) == 0, "writerscan: null test, Contains, Count, foreach, copy are reads");
+        Check(Scan("ListLocal", f, l) == KC, "writerscan: list kept in a local counts as a write");
+        Check(Scan("ListPass", f, l) == 0, "writerscan: list passed to a helper that only reads");
+        Check(Scan("ListPassAdd", f, l) == KC, "writerscan: list passed to a helper that adds = write");
+        Check(Scan("ListPassRemove", f, l) == 0, "writerscan: list passed to a helper that only removes");
+        Check(Scan("ListRemove", f, l) == 0, "writerscan: Remove / RemoveAt / Clear are removals");
+        Check(Scan("ClearViaHelper", f, l) == 0, "writerscan: ref passed to `o = default(S)`");
+        Check(Scan("ClearViaHelper2", f, l) == 0, "writerscan: ref passed to a read + `o = null`");
+        Check(Scan("SetViaHelper", f, l) == KB, "writerscan: ref passed to a helper that stores a value = write");
+        Check(Scan("ListReplace", f, l) == KC, "writerscan: a new list stored is a write");
+        Check(Scan("Both", f, l) == (KC | KB), "writerscan: both kinds in one method");
+        Check(Scan("GenericWrite", f, l) == KB, "writerscan: a generic method writing the field");
+        MethodInfo gs = typeof(WsGen<>).GetMethod("Set");
+        bool bad;
+        int gk = DescWriterScan.ScanMethod(gs, DescWriterScan.ReflectionBody, new Dictionary<Module, Dictionary<int, MemberInfo>>(), f, l, out bad);
+        Check(!bad && gk == KC, "writerscan: generic type: own generic field skipped, Coworkers.Add found (" + gk + ", bad " + bad + ")");
+        // fail-safe: unreadable bodies count for every kind
+        MethodInfo st = typeof(WsSubjects).GetMethod("StOther", BindingFlags.Static | BindingFlags.NonPublic);
+        int k = DescWriterScan.ScanMethod(st, delegate(MethodBase mb) { throw new InvalidOperationException("no body"); }, new Dictionary<Module, Dictionary<int, MemberInfo>>(), f, l, out bad);
+        Check(bad && k == DescWriterScan.KAll, "writerscan: body read throws = every kind");
+        k = DescWriterScan.ScanMethod(st, delegate(MethodBase mb) { return null; }, new Dictionary<Module, Dictionary<int, MemberInfo>>(), f, l, out bad);
+        Check(bad && k == DescWriterScan.KAll, "writerscan: no body for a method with IL = every kind");
+        k = DescWriterScan.ScanMethod(st, delegate(MethodBase mb) { return new byte[] { 0x02, 0x7B, 0xFF, 0xFF, 0x00, 0x0A, 0x26, 0x2A }; }, new Dictionary<Module, Dictionary<int, MemberInfo>>(), f, l, out bad);
+        Check(bad && k == DescWriterScan.KAll, "writerscan: unresolvable field token outside a generic context = every kind");
+        k = DescWriterScan.ScanMethod(st, delegate(MethodBase mb) { return new byte[] { 0x02, 0x7D, 0x01 }; }, new Dictionary<Module, Dictionary<int, MemberInfo>>(), f, l, out bad);
+        Check(bad && k == DescWriterScan.KAll, "writerscan: truncated IL = every kind");
+        Check(DescWriterScan.NoBody(typeof(WsAbstract).GetMethod("M")), "writerscan: abstract method has no body");
+        // synthetic: ldnull; stfld plain, and with the store as a switch target
+        FieldInfo fb = typeof(WsJob).GetField("FormerBoss");
+        DescWriterScan.Resolver r = delegate(int tok) { if (tok == 0x04000001) return fb; throw new ArgumentException("token"); };
+        Check(DescWriterScan.ScanIl(new byte[] { 0x02, 0x14, 0x7D, 0x01, 0x00, 0x00, 0x04, 0x2A }, r, f, l, null) == 0, "writerscan: synthetic ldnull; stfld = removal");
+        Check(DescWriterScan.ScanIl(new byte[] { 0x02, 0x03, 0x45, 0x01, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x14, 0x7D, 0x01, 0x00, 0x00, 0x04, 0x2A }, r, f, l, null) == KB,
+            "writerscan: synthetic switch into the store = write");
+        // assembly scan: per-kind counts, allowed methods skipped
+        DescWriterScan.Result res = new DescWriterScan.Result();
+        Dictionary<string, bool> allowed = new Dictionary<string, bool>();
+        allowed["WsSubjects::Stfld"] = true;
+        DescWriterScan.ScanAssembly(typeof(WsSubjects).Assembly, delegate(Type t) { return !t.Name.StartsWith("Ws"); }, allowed, DescWriterScan.ReflectionBody, f, l, res, 50);
+        Check(res.Unreadable == 0 && res.Mask == (KC | KB), "writerscan: assembly mask " + res.Mask + ", unreadable " + res.Unreadable);
+        Check(res.PerKind[1] == 5 && res.PerKind[0] == 7, "writerscan: per kind formerboss " + res.PerKind[1] + " (5, Stfld allowed), coworkers " + res.PerKind[0] + " (7)");
+        foreach (string line in res.Log) if (line.Contains("::Stfld ")) Check(false, "writerscan: allowed method logged");
+    }
+}
+
+public class WsJob { public List<object> Coworkers; public object FormerBoss; public object Other; }
+public abstract class WsAbstract { public abstract void M(); }
+public class WsGen<T> { public T Val; public void Set(T v, WsJob j) { Val = v; j.Coworkers.Add(v); } }
+static class WsSubjects
+{
+    static void Stfld(WsJob j, object x) { j.FormerBoss = x; }
+    static void StNull(WsJob j) { j.FormerBoss = null; }
+    static void StCond(WsJob j, object x, bool c) { j.FormerBoss = c ? null : x; }
+    static void StOther(WsJob j, object x) { j.Other = x; }
+    static void Addr(WsJob j, object x) { Interlocked.Exchange(ref j.FormerBoss, x); }
+    static void ListAdd(WsJob j, object x) { j.Coworkers.Add(x); }
+    static void ListInsert(WsJob j, object x) { j.Coworkers.Insert(0, x); }
+    static int ListRead(WsJob j, object x)
+    {
+        int n = 0;
+        if (j.Coworkers != null && j.Coworkers.Contains(x)) n++;
+        n += j.Coworkers.Count;
+        foreach (object o in j.Coworkers) if (o != null) n++;
+        List<object> copy = new List<object>(j.Coworkers);
+        return n + copy.Count;
+    }
+    static void ListLocal(WsJob j, object x) { List<object> c = j.Coworkers; c.Add(x); }
+    static void ListPass(WsJob j, object x) { Helper(j.Coworkers, x); }
+    static void ListPassAdd(WsJob j, object x) { AddTo(j.Coworkers, x); }
+    static void ListPassRemove(WsJob j, object x) { RemoveFrom(j.Coworkers, x); }
+    static void ListRemove(WsJob j, object x) { j.Coworkers.Remove(x); j.Coworkers.RemoveAt(0); j.Coworkers.Clear(); }
+    static void AddTo(List<object> l, object x) { l.Add(x); }
+    static void RemoveFrom(List<object> l, object x) { for (int i = l.Count - 1; i >= 0; i--) if (l[i] == x) l.RemoveAt(i); }
+    static void ClearViaHelper(WsJob j) { Clear(ref j.FormerBoss); }
+    static void ClearViaHelper2(WsJob j) { Clear2(ref j.FormerBoss); }
+    static void SetViaHelper(WsJob j, object x) { SetRef(ref j.FormerBoss, x); }
+    static void Clear<S>(ref S o) { o = default(S); }
+    static void Clear2(ref object o) { if (o != null) o = null; }
+    static void SetRef(ref object o, object x) { o = x; }
+    static void Helper(List<object> l, object x) { if (l.Count > 100) Console.Write(""); }
+    static void ListReplace(WsJob j) { j.Coworkers = new List<object>(); }
+    static void Both(WsJob j, object x) { j.Coworkers.Add(x); j.FormerBoss = x; }
+    static void GenericWrite<T>(WsJob j, T x) { j.FormerBoss = x; }
 }
