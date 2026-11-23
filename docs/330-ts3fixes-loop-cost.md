@@ -295,3 +295,28 @@ Every repro step passed: off arm `gone 1, members 1, removed by phase 15 0`; on 
   the last ISO stamp before it (self-check case); checked on this log: last `[on]` 23:18:04 UTC, so the throw is studied.
 - Try 3 (harness fix only; same build `-1122c`): `probe-out/loopcost-conv3-wait-1123.sh`, FIFO after
   `chain-sp-instantiate-guard-rerun1-1123` (its waiter started first at 07:31), then the timing chain. Try-2 logs: `*-try2`.
+
+**Try 3 result (2026-11-23 07:53-08:08 PHT, same build `-1122c`, fixed report window): steps PASS, job FAIL on one on-arm script error.**
+
+| Arm | Sample (host / destroyed member) | Verdict | gone / members / removedHere |
+|---|---|---|---|
+| off | Diana Jones / Katrina Pala | pass | 1 / 1 / 0, host left (her #166 throw 07:55:46 PHT, before `[on]` 07:56:02: reported, not counted) |
+| off | Alexy Fresco / Elvira Slayer | pass | 2 / 2 / 0, host left |
+| off | Polly Maloney / Rafael Striker | pass | 1 / 2 / 0 |
+| off | Lilly-Bo Chique / Tom Wordy | pass | 1 / 2 / 0 |
+| off | Lisa King / Wayne Bumble | pass | 1 / 2 / 0 |
+| on | Johnny Jones / Hannah Smyth | pass | 0 / 0 / 1, host left after the clean |
+| on | Matilda Smart / Polly Maloney | pass | 0 / 0 / 1, host left after the clean |
+| on | Romeo Rake / Jessica Talon | pass | 0 / 0 / 1, host left after the clean |
+| on | Bianca Rubble / Big Hartley | pass | 0 / 0 / 1, host left after the clean |
+| on | Tatiana Angelista (townie, household Arnett) / Wayne Bumble | **n/a** | 1 / 1 / 0, host left before the phase |
+
+Off arm 5 pass; on arm 4 pass + 1 n/a (>= 3 conclusive, no fail); `deadrefconvo_members >= 3` PASS. The counted error
+(07:56:05 PHT) is the same #166 stack (`Conversation:RemoveSim` <- `LeaveOrig` <- `B12LvHook` <- `StartInteraction`) from
+Tatiana Angelista, the n/a sample: the on-arm seed returned at 07:56:04, she started a new interaction and left the
+conversation 1 s later, and the sweep step started at 07:56:06. So the throw falls in the window between the seed and the
+sweep's first pass, before phase 15 could act [verified by the step and Log-Time stamps]. That window exists for any periodic
+sweep fix (old cadence too: until the next hourly pass after a Destroy); it is not a loop-cost change. The rule (an on-arm
+#166 throw fails the job) did what it was set to do. Timing chain stopped at its gate (08:08 PHT). Decision for Rodney in
+the report: accept this run (the throw belongs to the n/a sample), or shrink the window (seed and start the pass in one
+agent call) and rerun.
