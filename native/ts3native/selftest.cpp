@@ -3680,6 +3680,27 @@ static void TestLotHub() {
     assert(!LotHubSubscribe(LhFakeSub, &a) && g_lhSubN == kLhSubsMax);
     g_lhSubN = 0;
 
+    // CP-2 op 49 queue: unarmed = nothing kept; armed by the first pop; FIFO with kind and id bits; world event clears it;
+    // a full queue hands out one overflow event first and drops the rest
+    assert(g_lhQN == 0 && !g_lhQArmed);  // the events above came before any pop
+    assert(LhOp(4) == 0);  // lhReady 0 here
+    assert(LhOp(0) == 0 && g_lhQArmed);
+    *(DWORD*)(g_lsLot + 0x48) = 0x80000005;
+    LsAddHook(g_lsCallAdd, NULL);
+    *(DWORD*)(g_lsLot + 0x48) = 7;
+    LsRemoveHook(g_lsCallRemove, NULL);
+    assert(LhOp(0) == 1 && LhOp(2) == 0 && LhOp(3) == 0 && LhOp(1 | 0 << 8) == 1 && LhOp(1 | 1 << 8) == 0 && LhOp(1 | 2 << 8) == 1 && LhOp(1 | 31 << 8) == 1);
+    assert(LhOp(0) == 1 && LhOp(2) == 1 && LhOp(1 | 1 << 8) == 1 && LhOp(1 | 31 << 8) == 0);
+    assert(LhOp(0) == 0);
+    LsAddHook(g_lsCallAdd, NULL);
+    LotHubFire(LH_WORLD_LOAD, NULL);
+    assert(g_lhQN == 0 && LhOp(0) == 0);
+    for (int i = 0; i < kLhQ + 3; i++) LsAddHook(g_lsCallAdd, NULL);
+    assert(g_lhQN == kLhQ && g_lhQOver);
+    assert(LhOp(0) == 1 && LhOp(3) == 1 && LhOp(2) == 0 && g_lhQN == 0 && !g_lhQOver && LhOp(0) == 0);
+    *(DWORD*)(g_lsLot + 0x48) = 1;
+    g_lhQArmed = false;
+
     // install: kill switch, then refused without the game's prologues (both checked before either is written)
     wchar_t tmp[MAX_PATH], ini[MAX_PATH];
     GetTempPathW(MAX_PATH, tmp);

@@ -152,8 +152,47 @@ static inline bool LotHubSubscribe(LotHubFn fn, void* ctx) {  // inline: no cons
     return true;
 }
 
+// CP-2 managed bridge (docs/321 §9, UserDiag op 49): ts3fixes LotHub.cs drains a queue of lot events once per sim frame.
+// Off until ts3fixes asks (its first pop arms it; no managed subscriber = never armed, no work). Sim thread only: lot
+// add / remove, the world lines and op 49 all run there (see above), so no lock. A full queue drops the event and marks
+// overflow, which the next pop hands out first as one "every lot" event (kind 0) with the queue cleared; a world event
+// clears the queue (ts3fixes' OnWorldChange supersedes it).
+static const int kLhQ = 64;
+struct LhQEv { int kind; DWORD id; };  // id = the lot's low id dword [lot+0x48]
+static LhQEv g_lhQ[kLhQ], g_lhQCur;
+static int g_lhQHead, g_lhQN;
+static bool g_lhQArmed, g_lhQOver;
+static void LhQPush(int kind, const u8* lot) {
+    if (!g_lhQArmed) return;
+    if (kind >= LH_WORLD_LOAD) { g_lhQHead = g_lhQN = 0; g_lhQOver = false; return; }
+    if (g_lhQN == kLhQ) { g_lhQOver = true; return; }
+    LhQEv& e = g_lhQ[(g_lhQHead + g_lhQN++) % kLhQ];
+    e.kind = kind;
+    e.id = *(const DWORD*)(lot + 0x48);
+}
+// op 49, hi & 0xFF: 0 pop the next event into the current one (1 = popped; arms the queue), 1 bit (hi >> 8) of the current
+// lot's id, 2 current is a remove, 3 current is the overflow event, 4 hub installed (lhReady != 0).
+static u8 LhOp(DWORD hi) {
+    switch (hi & 0xFF) {
+        case 0:
+            g_lhQArmed = true;
+            if (g_lhQOver) { g_lhQOver = false; g_lhQHead = g_lhQN = 0; g_lhQCur.kind = 0; g_lhQCur.id = 0; return 1; }
+            if (!g_lhQN) return 0;
+            g_lhQCur = g_lhQ[g_lhQHead];
+            g_lhQHead = (g_lhQHead + 1) % kLhQ;
+            g_lhQN--;
+            return 1;
+        case 1: return (u8)((g_lhQCur.id >> ((hi >> 8) & 31)) & 1);
+        case 2: return g_lhQCur.kind == LH_REMOVE ? 1 : 0;
+        case 3: return g_lhQCur.kind == 0 ? 1 : 0;
+        case 4: return ts3native_counters.lhReady ? 1 : 0;
+    }
+    return 0;
+}
+
 static void LotHubFire(int kind, const u8* lot) {
     Ts3nCounters& k = ts3native_counters;
+    LhQPush(kind, lot);
     if (kind >= LH_WORLD_LOAD) InterlockedIncrement(&k.lhWorldGen);
     else InterlockedIncrement(kind == LH_ADD ? &k.lhAdds : &k.lhRemoves);
     const LONG gen = InterlockedIncrement(&k.lhLotGen);

@@ -336,3 +336,80 @@ covers travel and Edit Town.
   the farthest community lot, camera pan, home): `OK   lot hub: ready 0x3`, one world-load line, an add/remove line with
   adds and removes > 0 after the world load, no `SKIP|FAIL lot hub`, 0 script errors, 0 watchdogs, household untouched.
   Results: (pending).
+
+### 8.4 No leak across worlds (added 2026-11-23 with CP-2)
+
+`g_lhSubs` is a fixed 16-row table filled at install time only; `LotHubSubscribe` with an fn + ctx pair already in the
+table returns true and keeps the one row (an `Apply*` that runs twice cannot grow it), a 17th distinct row is refused and
+logged. Rows hold function pointers and the consumer's own static ctx, never a lot: the `lot` pointer is only lent to the
+callback for the call. Counters are plain `LONG`s. Nothing in the hub grows with world loads, travel or lots
+[verified: code read; selftest `TestLotHub`: duplicate subscribe keeps `g_lhSubN == 1`, full table refused]. The
+duplicate check was added on the CP-2 branch (commit "CP-1 hub: duplicate subscribe keeps one row"); cherry-pick it to
+`feature/cp1-lotgen-1123` if CP-1 merges alone.
+
+## 9. Lane A managed hook built: CP-2 `OnLotLoad` / `OnWorldChange` (2026-11-23, branch `feature/cp2-lothook-1123`, 0.36.299-cp2)
+
+docs/332 package CP-2, on CP-1. `mods/ts3fixes/src/LotHub.cs` (game side) + `LotHubCore.cs` (pure dispatch, offline
+selftest); native op 49 in `lotstream.cpp`. The hook only dispatches; it has no switch of its own and no consumer is
+subscribed in a release build, so nothing changes. It touches no Sim (dispatch only); each CP-4 consumer brings its own
+switch (default off) and household rule.
+
+### 9.1 Design choice: native queue polled once per sim frame (not a callback, not a bare generation compare)
+
+- A native-to-managed callback bridge does not exist (ts3native can only answer `Route.GetOption2` calls with a bool), so a
+  callback would need a new Mono icall path: heavier and riskier than a poll.
+- A bare "did `lhLotGen` move?" ask (one bool per frame) is exact but says nothing about *which* lot, and CP-4's consumers
+  (O18 rows keyed by lot id, DoorGen and GhostSweep per lot) need the lot. So native keeps a 64-entry queue of
+  (kind, lot id low dword `[lot+0x48]`), filled in `LotHubFire` and drained by ts3fixes, both on the sim thread: no lock,
+  no lost or doubled event.
+- Cost: no lot subscriber = no task, and the native queue is never armed (the first pop arms it): zero work. With a
+  subscriber: 1 call per frame when idle, 35 per event (pop, overflow?, remove?, 32 id bits); events are rare (camera
+  streaming, travel, Edit Town), so a frame pays ~1 call [inferred, measure in CP-5].
+- A full queue drops further events and marks overflow; the next pop hands out one `Overflow` event (kind 0, lot 0) with the
+  queue cleared, which a consumer treats as "every lot changed". World load / quit lines clear the queue
+  (`OnWorldChange` supersedes it).
+- `OnWorldChange` comes straight from Instantiator's handlers (first statement of `DiagWorldLoad`, `DiagWorldQuit`), so it
+  works without ts3native too. Lot events need ts3native with `[UserDiag] Enabled=1` and the hub installed
+  (`lhReady != 0`, op 49 hi 4); otherwise `Fixes.LotHubLotsLive` is false and consumers keep today's behaviour.
+
+### 9.2 API for CP-4
+
+```csharp
+// LotHubCore (mods/ts3fixes/src/LotHubCore.cs)
+public const int Overflow = 0, Add = 1, Remove = 2;
+public delegate void LotFn(int kind, uint lotLow);   // lotLow = low dword of the lot id (0 for Overflow)
+public delegate void WorldFn(bool load);             // true = world load finished, false = world quit
+// Fixes (LotHub.cs), sim thread, from the consumer's own switch-on path:
+Fixes.LotHubOnLotLoad(LotHubCore.LotFn f);           // starts polling at once if a world is live
+Fixes.LotHubOnWorldChange(LotHubCore.WorldFn f);
+Fixes.LotHubOff(LotHubCore.LotFn lot, LotHubCore.WorldFn world);  // switch-off path; polling ends with the last lot subscriber
+Fixes.LotHubLotsLive                                  // false = no lot events in this world (keep today's behaviour)
+```
+
+Rules: callbacks run on the sim thread (lot events: in a ts3fixes task, the frame after the game's execute; world events:
+inside the world handlers). Order = arrival order, then subscribe order; each event once. A throwing consumer is counted
+(`LotHubCore.Faults`) and skipped. Compare `lotLow` with `(uint)lot.LotId` (docs/51 I-593-1, inferred). Lot events
+queued before a world load are not delivered: that world's `OnWorldChange(true)` stands for them. Use static methods or
+long-lived delegates so a re-subscribe after reload matches the existing row.
+
+### 9.3 No leak across worlds
+
+The subscriber lists live for the session, hold distinct delegates only (equal method + target = one row, so a consumer
+that subscribes again on every world load keeps one row) and are capped at 16 each; `LotHubOff` removes rows. The hub keeps
+no per-lot state and no reference to a lot or object (ids only, as `uint`). One poll task per world: world quit bumps its
+generation and it ends; a new one starts at the next load only with a lot subscriber. Native queue: fixed 64 entries of
+ids. `LotHubCore.Subscribers` is the counter: it must stay flat across travel and return (queue below; selftest: 50
+load / quit cycles with re-subscribe).
+
+### 9.4 Tests
+
+- Managed selftest `tools/selftest/lothub` (in `selftest-all.ts`): idle frame = 1 call, arrival + subscribe order, full
+  32-bit id, 35 calls per event, overflow = one kind-0 event, per-frame cap 16 keeps order, world events once each,
+  throwing consumer skipped, 50 load / quit cycles with re-subscribe leave the count flat, unsubscribe by an equal
+  delegate, cap 16.
+- Native selftest `TestLotHub` additions: queue off until the first pop, FIFO with kind and id bits, world event clears,
+  overflow handed out first, duplicate `LotHubSubscribe` keeps one row.
+- Queue `tools/harness/queues/cp2-lothook-correct-1123.json` (one BP load, ~25 min, repro `lothook-travel`): `arm` the
+  test consumer (`Fixes.LotHubDiag`, reflect_call only), community lot + camera pan, vacation to France and home, `arm`
+  again: `lothub:` add and remove lines with lot ids, world quit / load lines, `subscribers 2` at every read-back (flat
+  across travel and the second `arm`), faults 0, 0 script errors, 0 watchdogs, household untouched. Results: (pending).
