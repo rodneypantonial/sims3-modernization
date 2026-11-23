@@ -102,6 +102,21 @@
     "expect": "every LaneAGate step answers as its mustMatch; 'ghost sweep lot: lot ... done' lines; 'lane a: world quit / load ... reset ok' >= 3 each; no FAIL / SKIP lane a, no 'FAIL left', no 'given up'; no script errors; household untouched"
   },
   {
+    "id": "lanea-m8-ip-pan",
+    "bug": "none (measurement): M8 ReplanDedupeLot design A vs B decision number (docs/321 §11.2) needs many lot events while NPCs replan; the BP gate repro has too few",
+    "fix": "ts3native lanea.cpp / replandedupe.cpp m8 counters (cp4b2); report through reflect_call Fixes.LaneAGate(\"m8\")",
+    "save": "Baseline-IP-Spring",
+    "steps": [
+      {"cmd": "set_speed", "args": {"speed": "ultra"}, "waitS": 2, "note": "speed 3: busy NPC routing"},
+      {"cmd": "camera_pan", "args": {"lots": 8, "height": 25, "seconds": 40, "dwellS": 3, "passes": 4}, "waitS": 260, "note": "densest cluster, 3 s still at each lot so lots activate, there and back twice (~256 s)"},
+      {"cmd": "camera_pan", "args": {"lots": 24, "height": 25, "seconds": 60, "dwellS": 2, "passes": 2}, "waitS": 220, "note": "the 24 lots nearest the densest one, in x order: spans the neighbouring clusters (~216 s)"},
+      {"cmd": "camera_pan", "args": {"stop": true}, "optional": true},
+      {"cmd": "reflect_call", "args": {"path": "Ts3Fixes.Fixes.LaneAGate", "args": ["m8"]}, "waitS": 1, "mustMatch": "m8 True", "note": "m8: report ... and m8 B-gain: X% of lookups into ts3native.log"}
+    ],
+    "watch": {"kind": "stuck", "sims": [], "minutes": 1},
+    "expect": "lot adds / removes all through the pans; the m8: report line has m8LotDrops >= 20 (else the run is hollow: too few lot events met cached rows for a B-gain figure)"
+  },
+  {
     "id": "lothook-travel",
     "bug": "none (feature check): CP-2 managed lot hook (docs/321 §9) must deliver every lot add / remove and world change to ts3fixes consumers once, and its subscriber state must not grow across travel and return",
     "fix": "ts3fixes LotHub.cs + LotHubCore.cs (dispatch only, no consumer in release) fed by ts3native op 49 (lotstream.cpp queue); test consumer armed by reflect_call Fixes.LotHubDiag(\"arm\")",

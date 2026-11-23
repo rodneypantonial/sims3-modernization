@@ -542,6 +542,9 @@ m8LotDrops D, m8RowsDropped R, m8WouldHit W` plus `m8 B-gain: X% of lookups (W o
   refused only for a lot event since its plan. That is the most B could serve, since B still refuses rows of the changed lot.
 Decision number: `m8 B-gain` = `m8WouldHit / (m8Hits + m8Misses)`. Selftest `TestGsLot` covers it (2 live failed rows counted,
 success and expired rows not, second event not double-counted, the refused lookup counted once, switch off counts nothing).
+The figure comes from queue `cp4b-correct-1123` job `ip-lanea-m8-pan` (Isla Paradiso, speed 3, ~8 min of camera pans, only
+ReplanDedupe + ReplanDedupeLot on): it needs `m8LotDrops >= 20` on the report line or the row FAILs as hollow, so a run with
+few lot events cannot report a low B-gain that favours A. The BP job's m8 lines are informational.
 
 ### 11.3 Shared game-state gate (`SimLiveNow`, lotstream.cpp)
 
