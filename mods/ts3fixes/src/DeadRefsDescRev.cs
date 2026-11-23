@@ -8,6 +8,7 @@ using Sims3.Gameplay.CAS;
 using Sims3.Gameplay.Careers;
 using Sims3.Gameplay.Core;
 using Sims3.Gameplay.EventSystem;
+using Sims3.Gameplay.Interactions;
 using Sims3.Gameplay.Skills;
 using Sims3.Gameplay.Utilities;
 using Sims3.SimIFace;
@@ -52,6 +53,13 @@ namespace Ts3Fixes
     // [1758]-[1761] foreign writer methods per kind (coworkers, formerboss, chess, pregnancy), [1762] untrusted kinds mask,
     // [1763] assemblies scanned, [1764] methods scanned, [1765] unreadable methods / types (fail-safe: every kind),
     // [1766] scan us, [1767] pregnancy-event notes, [1768] import holds, [1769] descriptions stepped for untrusted kinds only.
+    // LC-7c (docs/336 §12): a token that does not resolve names no target (the instruction cannot run); a field name as a
+    // string next to reflection by name makes that kind untrusted, InvokeMember / Reflection.Emit every kind; the pinned NRaas
+    // writers (DescWriterScan.Pins) whose IL hash matches get a hook that notes their holder (or rely on kGotPregnant) and are
+    // not scanned. A hash mismatch, a missing method or a refused hook leaves the method scanned (its kind untrusted).
+    // [1770] methods with an unresolvable token, [1771] reflection-guard hits, [1772] pinned hooks installed, [1773] pin hash
+    // mismatches, [1774] pinned hooks refused (already compiled / no Sim property), [1775] pins covered without a hook
+    // (kGotPregnant, or a body that only removes).
     public static partial class Fixes
     {
         static readonly DescRevIndex<SimDescription> sDd = new DescRevIndex<SimDescription>();
@@ -60,8 +68,9 @@ namespace Ts3Fixes
         static DescWriterScan.Result sDdScan;
         static int sDdScanUs, sDdKinds; // sDdKinds: the untrusted mask of the open delta run
         static EventListener sDdPregListener;
-        // ours, reviewed: the sweep body (removals only), the noted test writers, TakeARiskCheck (restores the list it swaps, then notes)
-        static readonly string[] kDdAllowed = { "Ts3Fixes.Fixes::DescriptionHolders", "Ts3Fixes.Fixes::DdSetPregnancy", "Ts3Fixes.Fixes::TakeARiskCheck" };
+        // ours, reviewed: the sweep body (removals only), the noted test writers, TakeARiskCheck (restores the list it swaps, then
+        // notes), the static initializer (its GetField("mDad") is sPregDad, whose only SetValue is DescriptionHolders' removal)
+        static readonly string[] kDdAllowed = { "Ts3Fixes.Fixes::DescriptionHolders", "Ts3Fixes.Fixes::DdSetPregnancy", "Ts3Fixes.Fixes::TakeARiskCheck", "Ts3Fixes.Fixes::.cctor" };
         static float sDdFullH;
         static Dictionary<ulong, bool> sDdTaken, sDdLeft, sDdDuringDesc, sDdDuringSim;
 
@@ -86,6 +95,7 @@ namespace Ts3Fixes
             {
                 for (int k = 0; k < 4; k++) c[1758 + k] = sDdScan.PerKind[k];
                 c[1762] = sDdScan.Mask; c[1763] = sDdScan.Assemblies; c[1764] = sDdScan.Methods; c[1765] = sDdScan.Unreadable; c[1766] = sDdScanUs;
+                c[1770] = sDdScan.Unresolved; c[1771] = sDdScan.Reflect;
             }
         }
 
@@ -128,19 +138,105 @@ namespace Ts3Fixes
                     bool refsGameplay = false;
                     foreach (AssemblyName rn in a.GetReferencedAssemblies()) if (rn.Name == "Sims3GameplaySystems") refsGameplay = true;
                     if (!refsGameplay) continue; // cannot name the fields
+                    Dictionary<string, bool> al = allowed;
+                    if (a != own)
+                    {
+                        List<string> mism = new List<string>();
+                        foreach (KeyValuePair<DescWriterScan.Pin, MethodBase> pm in DescWriterScan.MatchPins(a, DescWriterScan.Pins, mism))
+                        {
+                            if (pm.Key.Hook != null && !DdPinHook(pm.Key, pm.Value)) { c[1774]++; ShortcutLog("deadrefdescrev pin refused: " + n + " " + pm.Key.Key); continue; }
+                            c[pm.Key.Hook != null ? 1772 : 1775]++;
+                            if (al == allowed) al = new Dictionary<string, bool>(allowed);
+                            DescWriterScan.Cover(al, pm.Value);
+                        }
+                        c[1773] += mism.Count;
+                        foreach (string m in mism) ShortcutLog("deadrefdescrev pin hash mismatch: " + m);
+                    }
                     // our hook classes are skipped: their stubs hold EA's original bodies (and their GetMethods was the 0x58D9B6 assert, docs/242)
                     DescWriterScan.ScanAssembly(a, a == own ? (Predicate<Type>)delegate(Type t) { return sSwapsByHook.ContainsKey(t); } : null,
-                        allowed, DescWriterScan.ReflectionBody, fields, lists, r, 40);
+                        al, DescWriterScan.ReflectionBody, fields, lists, r, 40);
                 }
             }
             catch (Exception ex) { r.Unreadable++; r.Add(DescWriterScan.KAll, "scan failed: " + ex.GetType().Name, 40); }
             sDdScanUs = (int)sw.GetElapsedTime();
             sw.Dispose();
             sDdScan = r; sDdUntrusted = r.Mask;
-            ShortcutLog("deadrefdescrev scan: " + r.Assemblies + " assemblies, " + r.Methods + " methods, " + r.Unreadable + " unreadable, " + sDdScanUs + " us; untrusted " + DescWriterScan.Kinds(r.Mask));
+            ShortcutLog("deadrefdescrev scan: " + r.Assemblies + " assemblies, " + r.Methods + " methods, " + r.Unreadable + " unreadable, " + r.Unresolved + " unresolvable-token, "
+                + r.Reflect + " reflection, pins " + c[1772] + " hooked / " + c[1775] + " no-hook / " + c[1773] + " mismatch / " + c[1774] + " refused, " + sDdScanUs + " us; untrusted " + DescWriterScan.Kinds(r.Mask));
             foreach (string l in r.Log) ShortcutLog("deadrefdescrev scan: " + l);
             DdGauges(c);
             return sDdUntrusted;
+        }
+
+        static PropertyInfo sDdLostFatherSim; // AttachLostFathersScenario.Sim (SimScenario): the mother whose pregnancy it writes
+
+        // LC-7c: the hook for a pinned NRaas writer whose hash matched. Hook classes name NRaas types as object (as CompatResolve's).
+        static bool DdPinHook(DescWriterScan.Pin p, MethodBase m)
+        {
+            Type hook;
+            switch (p.Hook)
+            {
+                case "SetBoss": hook = typeof(DdPinSetBossHook); break;
+                case "Chess": hook = typeof(DdPinChessHook); break;
+                case "LostFather":
+                    try { sDdLostFatherSim = m.DeclaringType.GetProperty("Sim", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic); }
+                    catch (Exception) { sDdLostFatherSim = null; }
+                    if (sDdLostFatherSim == null || sDdLostFatherSim.PropertyType != typeof(SimDescription) || sDdLostFatherSim.GetGetMethod(true) == null) return false;
+                    hook = typeof(DdPinLostFatherHook); break;
+                case "BabyCleanup": hook = typeof(DdPinBabyCleanupHook); break;
+                case "CopyPregnancy": hook = typeof(DdPinCopyPregHook); break;
+                default: return false;
+            }
+            ParameterInfo[] ps = m.GetParameters();
+            Type[] args = new Type[ps.Length];
+            for (int i = 0; i < ps.Length; i++) args[i] = ps[i].ParameterType;
+            return Patch(m.DeclaringType, m.Name, args, hook, "Hook", "Orig");
+        }
+
+        // NewBossScenario.SetBoss(Career, SimDescription): job.FormerBoss
+        public static class DdPinSetBossHook
+        {
+            public static void Hook(Career job, SimDescription boss) { try { Orig(job, boss); } finally { if (job != null) DdNote(job.OwnerDescription); } }
+            public static void Orig(Career job, SimDescription boss) { }
+        }
+
+        // ChessPushScenario.FindNextOpponent(SimDescription sim): sim's LogicSkill challenger
+        public class DdPinChessHook
+        {
+            public SimDescription Hook(SimDescription sim) { try { return Orig(sim); } finally { DdNote(sim); } }
+            public SimDescription Orig(SimDescription sim) { return null; }
+        }
+
+        // AttachLostFathersScenario.PrivateUpdate(ScenarioFrame): Sim.Pregnancy.mDad
+        public class DdPinLostFatherHook
+        {
+            public bool Hook(object frame) { try { return Orig(frame); } finally { DdPinNoteSim(this); } }
+            public bool Orig(object frame) { return false; }
+        }
+
+        static void DdPinNoteSim(object scenario)
+        {
+            PropertyInfo pi = sDdLostFatherSim;
+            if (pi == null) return;
+            try { DdNote(pi.GetValue(scenario, null) as SimDescription); } catch (Exception) { PatchCounters()[410]++; }
+        }
+
+        // MaleHaveBabyHomeEx.Cleanup(): Actor.SimDescription.Pregnancy set to null and back
+        public class DdPinBabyCleanupHook
+        {
+            public void Hook()
+            {
+                try { Orig(); }
+                finally { InteractionInstance ii = (object)this as InteractionInstance; Sim a = ii != null ? ii.InstanceActor : null; if (a != null) DdNote(a.SimDescription); }
+            }
+            public void Orig() { }
+        }
+
+        // PregnancyProxy.CopyPregnancy(Pregnancy dst, Pregnancy src): dst.mDad (dst's mother holds it once assigned)
+        public static class DdPinCopyPregHook
+        {
+            public static void Hook(Pregnancy dst, Pregnancy src) { try { Orig(dst, src); } finally { if (dst != null && dst.Mom != null) DdNote(dst.Mom.SimDescription); } }
+            public static void Orig(Pregnancy dst, Pregnancy src) { }
         }
 
         // kSimDestroyed / kSimDescriptionDisposed: the holders of that Sim / description are due; a disposed holder leaves
@@ -411,14 +507,25 @@ namespace Ts3Fixes
                         if (!(d.YoungAdult || d.Adult)) continue;
                         if (sMwRef == null && d.IsMale && s.Parent == null && !s.IsRouting) { sMwRef = d; continue; }
                         if (sMwMom == null && d.IsFemale && d.Pregnancy == null && s.InteractionQueue != null) { sMwMom = d; continue; }
-                        if (sMwHolder == null && d.CareerManager != null && d.CareerManager.Occupation != null) sMwHolder = d;
+                        if (sMwHolder == null && d.CareerManager != null && d.CareerManager.Occupation is Career) sMwHolder = d;
                     }
-                    if (sMwRef == null || sMwMom == null || sMwHolder == null) { r["error"] = "no NPC ref / mom / holder with a job"; return r; }
+                    if (sMwRef == null || sMwMom == null || sMwHolder == null) { r["error"] = "no NPC ref / mom / holder with a career"; return r; }
                 }
                 else if (what == "boss")
                 {
                     if (sMwHolder == null || sMwRef == null) { r["error"] = "pick first"; return r; }
-                    typeof(Occupation).GetField("FormerBoss").SetValue(sMwHolder.CareerManager.Occupation, sMwRef); // unseen writer
+                    // NRaas SP Career's NewBossScenario.SetBoss (pinned, LC-7c): boss = ref, then back, which leaves FormerBoss = ref
+                    Career cj = sMwHolder.CareerManager.Occupation as Career;
+                    MethodInfo sb = null;
+                    foreach (Assembly a in AppDomain.CurrentDomain.GetAssemblies())
+                    {
+                        Type t = a.GetName().Name == "NRaasStoryProgressionCareer" ? a.GetType("NRaas.StoryProgressionSpace.Scenarios.Careers.NewBossScenario", false) : null;
+                        if (t != null) sb = t.GetMethod("SetBoss", BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.Public, null, new Type[] { typeof(Career), typeof(SimDescription) }, null);
+                    }
+                    if (sb == null || cj == null) { r["error"] = "NRaas NewBossScenario.SetBoss not loaded or holder has no career"; return r; }
+                    SimDescription was = cj.Boss;
+                    sb.Invoke(null, new object[] { cj, sMwRef });
+                    sb.Invoke(null, new object[] { cj, was == sMwRef ? null : was });
                 }
                 else if (what == "preg")
                 {

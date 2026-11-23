@@ -451,9 +451,90 @@ verify miss 0 / extra 0.
 ### 11.6 Risks
 
 - If TS3 Mono cannot read or resolve a method the scan needs (Overwatch `OnYieldAll` is the candidate), the fail-safe makes
-  every kind untrusted and LC-7 is the full walk for that install; the smoke's `_untrusted<=1` stops the queue then.
-  Option for Rodney: treat an unresolvable member token as "the method cannot run" (Mono's JIT refuses the whole method),
-  which is not the briefed fail-safe.
+  every kind untrusted and LC-7 is the full walk for that install. Resolved in §12 (LC-7c): a missing member names no
+  target; other read failures stay fail-safe.
 - With NRaas StoryProgression (very common) most kinds are untrusted, so the gain shrinks to what the kind walks save over
   the full `DescriptionHolders` (no outfit counts, no chess lookup when chess is trusted). Not measured.
 - Mono keeps reflection objects it created for the scan (MemberInfo caches): a one-time RAM cost, not measured.
+
+## 12. LC-7c: pinned NRaas writers, unresolvable tokens, reflection guard
+
+Built 2026-11-23 on `feature/lc7-desc-reverse-1123` (Rodney approved the three options of §11.6). Ledger §602
+(I-602-6 to I-602-9). Slots 1770-1775. Same switch (`deadrefdescrev`, default OFF); no new switch. Build lc7c.
+
+### 12.1 What changed in the scan (`DescWriterScan.cs`)
+
+| Rule | Why it is exact |
+|---|---|
+| A token whose member or type is missing names no target; the instruction is skipped, the rest of the method is still scanned. "Missing" = a member / type table token (TypeRef, TypeDef, Field, Method, MemberRef, TypeSpec, MethodSpec) that `Module.ResolveMember` rejects with `ArgumentException` (not `ArgumentOutOfRangeException`; offline also .NET's Missing* / TypeLoadException). Any other failure stays fail-safe (every kind). Counter [1770] | the instruction cannot run, so it writes nothing. TS3's mscorlib carries `resolve_token_exception` / `ResolveTokenError` [verified strings]; the exception mapping is Mono 1.2.3's `Module.cs` [community]; TS3 runs Mono's interpreter, which transforms a whole method at its first call (`transform.c`, Mono 1.2.3 [community], docs/29) and resolves the same token there [inferred, I-602-6]. Per-instruction instead of the whole method: exact whether Mono refuses the method or throws at the instruction |
+| `newobj List`1::.ctor()` (or `.ctor(int)`) straight into `stfld` (not a branch target) is no write | a fresh empty list holds no reference; a list kept in a local and filled later still counts (`dup` / `stloc` before the store) |
+| Argument loads between the list and its consumer may be `ldfld` on an argument and calls that take only values pushed after the list (stack-depth walk, 12 instructions) | such a call never receives the list; its own body is scanned (or is EA's, hooked) |
+| A list passed as the source of `List`1.AddRange` / `InsertRange` is read | BCL semantics: copies from the argument, does not change it |
+| Reflection guard: an indexed field name (`Coworkers`, `FormerBoss`, `mChessRankingNextChallenger`, `Pregnancy`, `mDad`) as an `ldstr` in a method that also calls `Type.GetField` / `GetProperty` / `GetMember` or `FieldInfo` / `PropertyInfo.SetValue` / `SetValueDirect` makes that kind untrusted; any `Type.InvokeMember` or `System.Reflection.Emit` member makes every kind untrusted. Counter [1771] | narrows the §11.4 residual to names built at run time and code emitted by an unscanned assembly |
+
+Our `Fixes..cctor` is allowed (reviewed): its `GetField("mDad")` is `sPregDad`, whose only `SetValue` is the removal in
+`DescriptionHolders`. The repro's FormerBoss write no longer uses reflection (§12.4).
+
+### 12.2 Pinned writers
+
+A pin names assembly, type, method and signature (`AutShadowCore.SigKey`) and the IL hash `AutShadowCore.MethodIlHash`
+gives that method (the same hash G-M6 uses; `node tools/autshadow-il-hashes.ts --hash-file <dll> <SigKey>` prints it
+offline). At the scan, before the method is read: hash equal = covered (hook installed, or no hook needed) and not
+scanned; hash different = counted [1773] and scanned (its kind untrusted); method or assembly missing = nothing.
+
+| Pin | Writer (source line) | Kind | Cover | Hash |
+|---|---|---|---|---|
+| M1 SP Career V269 `NewBossScenario.SetBoss(Career, SimDescription)` | `FormerBoss = Boss` (NewBossScenario.cs:225) | formerboss | hook `DdPinSetBossHook`: notes `job.OwnerDescription` | eb5d81662c6a16fc |
+| M2 SP Skill V269 `ChessPushScenario.FindNextOpponent(SimDescription)` | challenger (ChessPushScenario.cs:228) | chess | hook `DdPinChessHook`: notes `sim` | ff242d38a28d4b0a |
+| M3 SP V269 `AttachLostFathersScenario.PrivateUpdate(ScenarioFrame)` | `pregnancy.mDad` (AttachLostFathersScenario.cs:139) | pregnancy | hook `DdPinLostFatherHook`: notes the scenario's `Sim` (read through the `Sim` property found at install; none = refused) | 0a061f3384c96e95 |
+| M4 NRaas Common `Pregnancies.Start(Sim, SimDescription, bool)` (SP V269 and Woohooer V130 copies hash alike) | `SimDescription.Pregnancy`, then `kGotPregnant` (Pregnancies.cs:56-58) | pregnancy | no hook: the §11 listener notes the mother | b250e0d1b00580cc |
+| M5 Woohooer V130 `MaleHaveBabyHomeEx.Cleanup()` | `Pregnancy` set to null and back (MaleHaveBabyHomeEx.cs:120-129) | pregnancy | hook `DdPinBabyCleanupHook`: notes `InstanceActor` | d6c3b6cccf19b9b5 |
+| M5 Woohooer V130 `PregnancyProxy.CopyPregnancy(Pregnancy, Pregnancy)` | `dst.mDad` (PregnancyProxy.cs:51) | pregnancy | hook `DdPinCopyPregHook`: notes `dst.Mom` | 8f541ac5e93fe2c5 |
+| ErrorTrap (test install) `DerefOccupation.Perform(Occupation, FieldInfo, List<ReferenceWrapper>)` | Coworkers to its generic `Remove<S>(List<S>, ...)` (only `RemoveAt`), FormerBoss to `Remove<S>(ref S)` (= default) | coworkers, formerboss | no hook: removals only (read in source) | 54b286e509c5a4d5 |
+| M6 NRaas Careers V87 `OmniCareer+CareerOmniValue`1.Set` | `Coworkers` / `FormerBoss` copied (OmniCareer.cs:2280-2281) | coworkers, formerboss | **not pinned**: a method of a generic class has one body per instantiation, a swap of the definition does not reach them; its kinds stay untrusted with NRaas Careers | (082b80cdd982f8ba) |
+
+Hooks are `Fixes.Patch` body swaps, as CompatResolve's hooks on mod methods: the hook classes name NRaas types as
+`object`, each notes in a `finally` (a throw after the write still notes). `Patch` refuses a method already compiled
+(counter [1774], the kind stays untrusted). Hooks [1772], covered without a hook [1775]. The MasterController copy of
+`Pregnancies.Start` hashes differently (f6d8bc515de063fd, not read): it stays scanned.
+
+The SP coworker writers of §11.1 (FindJob `AskForJob`, `UpdateCareerScenario`, `NewCoworkerScenario.IsValid`) store a
+fresh empty list; `CoworkerBaseScenario.PrivateUpdate` copies the list (`AddRange` source) and removes through EA's
+`RemoveCoworker`; `NewBossScenario.ChooseBoss` calls `Coworkers.Remove(job.Boss)`. None needs a pin under §12.1.
+
+### 12.3 Offline result (`node tools/static/desc-writer-scan.ts`, .NET) [measured]
+
+| Set | Untrusted | Pins |
+|---|---|---|
+| ts3fixes lc7c + ErrorTrap + Overwatch (test install) | none, except offline-only: ts3fixes `ExMakeCaches` (EA private interface) and Overwatch `OnYieldAll` (I-602-5) | ErrorTrap DerefOccupation covered |
+| SP core + Career + Woohooer (set lc7-nraas-1123) | none for SP core and Career; Woohooer's 15 unreadables are .NET type-load failures (sealed parents, EA private types) the game loads | 6 matched (4 hooks, 2 no-hook) |
+| + SP Skill | Skill: 3 offline-only unreadables; ChessPush pinned | +1 hook |
+| MasterController | pregnancy (its `Pregnancies.Start` copy differs) | 1 mismatch |
+
+Scan time offline: ~1.1 s for SP core + Career + Woohooer + Skill (up from ~0.6 s: strings and MemberRef calls are now
+resolved too). In game see I-602-3; [1766] measures it.
+
+### 12.4 Expected mask per mod set (in game)
+
+| Set | Untrusted mask | Pins hooked / no hook / mismatch / refused |
+|---|---|---|
+| Test install (ts3fixes, ts3agent, ErrorTrap, Overwatch) | 0 [inferred: I-602-5, I-602-8] | 0 / 1 / 0 / 0 |
+| + lc7-nraas-1123 (SP core + Career + Woohooer) | 0 [inferred: I-602-7] | 4 / 3 / 0 / 0 |
+| + SP Skill | 0 | 5 / 3 / 0 / 0 |
+| + MasterController | 8 (pregnancy) | mismatch 1 |
+| + NRaas Careers | coworkers + formerboss at least (M6) | |
+| An older or newer NRaas build | the changed methods' kinds (mismatch) | |
+
+`bp-lc7-nraas` now requires `_untrusted<=0`, `_pins_hooked>=4`, `_pins_nohook>=3`, `_pins_mismatch<=0`,
+`_pins_refused<=0`; the repro's FormerBoss write calls NRaas `NewBossScenario.SetBoss` twice (boss = ref, then back), so
+the pinned hook is what keeps verify at 0 misses. Every other deadrefdescrev job requires `_untrusted<=0` and no
+mismatch / refusal. The mismatched-hash case is offline: the deadrefs selftest pins `WsSubjects.Stfld` with a wrong hash
+and requires FormerBoss untrusted.
+
+### 12.5 Risks
+
+- A pinned hook is refused when SP has already compiled the method at the scan (first load with the switch on). The
+  scan runs in `DdLoadReset` under the load screen, before scenarios run [inferred, I-602-9]; [1774] shows it.
+- In-game IL hashes of NRaas methods are assumed equal to the offline ones (the G-M6 generator is built to match; NRaas
+  types are named the same way). A difference shows as mismatches, the kind stays untrusted: slower, never wrong.
+- Reflection by a name built at run time and `GetFields()` loops are still unseen (verify + the 4 h walk).

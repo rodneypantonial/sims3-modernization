@@ -584,7 +584,12 @@ static class DeadRefsTest
     // docs/336 §11: DescWriterScan on real csc IL (WsSubjects) and on synthetic bodies
     static int Scan(string method, Dictionary<string, int> f, Dictionary<string, bool> l)
     {
-        MethodInfo m = typeof(WsSubjects).GetMethod(method, BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.Public);
+        return Scan(typeof(WsSubjects), method, f, l);
+    }
+
+    static int Scan(Type t, string method, Dictionary<string, int> f, Dictionary<string, bool> l)
+    {
+        MethodInfo m = t.GetMethod(method, BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.Public);
         bool bad;
         int k = DescWriterScan.ScanMethod(m, DescWriterScan.ReflectionBody, new Dictionary<Module, Dictionary<int, MemberInfo>>(), f, l, out bad);
         Check(!bad, "writerscan: " + method + " readable");
@@ -614,7 +619,20 @@ static class DeadRefsTest
         Check(Scan("ClearViaHelper", f, l) == 0, "writerscan: ref passed to `o = default(S)`");
         Check(Scan("ClearViaHelper2", f, l) == 0, "writerscan: ref passed to a read + `o = null`");
         Check(Scan("SetViaHelper", f, l) == KB, "writerscan: ref passed to a helper that stores a value = write");
-        Check(Scan("ListReplace", f, l) == KC, "writerscan: a new list stored is a write");
+        Check(Scan("ListReplace", f, l) == 0, "writerscan: a fresh empty list stored holds nothing (LC-7c)");
+        Check(Scan("ListReplaceCopy", f, l) == KC, "writerscan: a list copied from another stored is a write");
+        Check(Scan("ListAlias", f, l) == KC, "writerscan: an empty list kept in a local and filled after the store is a write");
+        Check(Scan("ListRemoveProp", f, l) == 0, "writerscan: Remove(j.FormerBoss): ldfld between the list and the read (LC-7c)");
+        Check(Scan("ListRemoveCall", f, l) == 0, "writerscan: Remove(Pick(j)): a call on later pushes only (LC-7c)");
+        Check(Scan("ListPassAddCall", f, l) == KC, "writerscan: list passed with a call argument to a helper that adds = write");
+        Check(Scan("ListSource", f, l) == 0, "writerscan: list as the source of another list's AddRange is a read (LC-7c)");
+        Check(Scan("ListAddRangeInto", f, l) == KC, "writerscan: AddRange into the list is a write");
+        // reflection guard (LC-7c)
+        Check(Scan(typeof(RfSubjects), "ReflectHit", f, l) == KB && DescWriterScan.Reflect, "writerscan: GetField(\"FormerBoss\").SetValue = FormerBoss writer");
+        Check(Scan(typeof(RfSubjects), "ReflectMiss", f, l) == 0 && !DescWriterScan.Reflect, "writerscan: GetField of another field = no writer");
+        Check(Scan(typeof(RfSubjects), "NameOnly", f, l) == 0, "writerscan: the name as a string without reflection = no writer");
+        Check(Scan(typeof(RfSubjects), "Emit", f, l) == DescWriterScan.KAll && DescWriterScan.Reflect, "writerscan: Reflection.Emit = every kind");
+        Check(Scan(typeof(RfSubjects), "Invoke", f, l) == DescWriterScan.KAll, "writerscan: Type.InvokeMember = every kind");
         Check(Scan("Both", f, l) == (KC | KB), "writerscan: both kinds in one method");
         Check(Scan("GenericWrite", f, l) == KB, "writerscan: a generic method writing the field");
         MethodInfo gs = typeof(WsGen<>).GetMethod("Set");
@@ -638,18 +656,59 @@ static class DeadRefsTest
         Check(DescWriterScan.ScanIl(new byte[] { 0x02, 0x14, 0x7D, 0x01, 0x00, 0x00, 0x04, 0x2A }, r, f, l, null) == 0, "writerscan: synthetic ldnull; stfld = removal");
         Check(DescWriterScan.ScanIl(new byte[] { 0x02, 0x03, 0x45, 0x01, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x14, 0x7D, 0x01, 0x00, 0x00, 0x04, 0x2A }, r, f, l, null) == KB,
             "writerscan: synthetic switch into the store = write");
+        // LC-7c unresolvable token: Missing() separates a member / type reference that does not resolve from a corrupt token
+        Check(DescWriterScan.Missing(new ArgumentException("x"), 0x0A000005), "writerscan: MemberRef ArgumentException = missing target");
+        Check(DescWriterScan.Missing(new MissingFieldException(), 0x0A000005) && DescWriterScan.Missing(new TypeLoadException(), 0x01000002), "writerscan: .NET Missing* / TypeLoad = missing target");
+        Check(!DescWriterScan.Missing(new ArgumentOutOfRangeException("x"), 0x0A000005), "writerscan: out-of-range row = unreadable");
+        Check(!DescWriterScan.Missing(new ArgumentException("x"), 0x70000001) && !DescWriterScan.Missing(new ArgumentException("x"), 0x11000001), "writerscan: string / signature table token = unreadable");
+        Check(!DescWriterScan.Missing(new InvalidOperationException("x"), 0x0A000005), "writerscan: other exception = unreadable");
+        // a resolver that answers null for a missing token (as For does): the store names no target, the rest is still scanned
+        DescWriterScan.Resolver rm = delegate(int tok) { if (tok == 0x04000001) return fb; return null; };
+        Check(DescWriterScan.ScanIl(new byte[] { 0x02, 0x03, 0x7D, 0x09, 0x00, 0x00, 0x0A, 0x2A }, rm, f, l, null) == 0, "writerscan: stfld of an unresolvable token writes nothing");
+        Check(DescWriterScan.ScanIl(new byte[] { 0x02, 0x03, 0x7D, 0x09, 0x00, 0x00, 0x0A, 0x02, 0x03, 0x7D, 0x01, 0x00, 0x00, 0x04, 0x2A }, rm, f, l, null) == KB,
+            "writerscan: a write next to an unresolvable token is still found");
         // assembly scan: per-kind counts, allowed methods skipped
         DescWriterScan.Result res = new DescWriterScan.Result();
         Dictionary<string, bool> allowed = new Dictionary<string, bool>();
         allowed["WsSubjects::Stfld"] = true;
         DescWriterScan.ScanAssembly(typeof(WsSubjects).Assembly, delegate(Type t) { return !t.Name.StartsWith("Ws"); }, allowed, DescWriterScan.ReflectionBody, f, l, res, 50);
         Check(res.Unreadable == 0 && res.Mask == (KC | KB), "writerscan: assembly mask " + res.Mask + ", unreadable " + res.Unreadable);
-        Check(res.PerKind[1] == 5 && res.PerKind[0] == 7, "writerscan: per kind formerboss " + res.PerKind[1] + " (5, Stfld allowed), coworkers " + res.PerKind[0] + " (7)");
+        Check(res.PerKind[1] == 5 && res.PerKind[0] == 10, "writerscan: per kind formerboss " + res.PerKind[1] + " (5, Stfld allowed), coworkers " + res.PerKind[0] + " (10)");
         foreach (string line in res.Log) if (line.Contains("::Stfld ")) Check(false, "writerscan: allowed method logged");
+        // LC-7c pins: a hash match covers the method (only that signature), a mismatch leaves it scanned
+        MethodInfo sm = typeof(WsSubjects).GetMethod("Stfld", BindingFlags.Static | BindingFlags.NonPublic);
+        string an = typeof(WsSubjects).Assembly.GetName().Name;
+        ulong h = AutShadowCore.MethodIlHash(AutShadowCore.SigKey(sm), sm, new Dictionary<Module, Dictionary<int, string>>());
+        DescWriterScan.Pin good = new DescWriterScan.Pin(an, "WsSubjects", "Stfld", AutShadowCore.ParamsKey(sm), h, KB, "Test");
+        DescWriterScan.Pin badPin = new DescWriterScan.Pin(an, "WsSubjects", "Stfld", AutShadowCore.ParamsKey(sm), h + 1, KB, "Test");
+        DescWriterScan.Pin other = new DescWriterScan.Pin("NoSuchAssembly", "WsSubjects", "Stfld", AutShadowCore.ParamsKey(sm), h, KB, "Test");
+        List<string> mism = new List<string>();
+        List<KeyValuePair<DescWriterScan.Pin, MethodBase>> hit = DescWriterScan.MatchPins(typeof(WsSubjects).Assembly, new DescWriterScan.Pin[] { good, other }, mism);
+        Check(hit.Count == 1 && hit[0].Value == sm && mism.Count == 0, "writerscan: pin hash match found (" + hit.Count + ", mismatches " + mism.Count + "), other assembly ignored");
+        Dictionary<string, bool> covered = new Dictionary<string, bool>();
+        DescWriterScan.Cover(covered, sm);
+        res = new DescWriterScan.Result();
+        DescWriterScan.ScanAssembly(typeof(WsSubjects).Assembly, delegate(Type t) { return !t.Name.StartsWith("Ws"); }, covered, DescWriterScan.ReflectionBody, f, l, res, 50);
+        Check(res.PerKind[1] == 5, "writerscan: pinned Stfld not scanned (formerboss " + res.PerKind[1] + ", 5)");
+        hit = DescWriterScan.MatchPins(typeof(WsSubjects).Assembly, new DescWriterScan.Pin[] { badPin }, mism);
+        Check(hit.Count == 0 && mism.Count == 1, "writerscan: pin hash mismatch reported (" + mism.Count + ")");
+        res = new DescWriterScan.Result();
+        DescWriterScan.ScanAssembly(typeof(WsSubjects).Assembly, delegate(Type t) { return !t.Name.StartsWith("Ws"); }, new Dictionary<string, bool>(), DescWriterScan.ReflectionBody, f, l, res, 50);
+        Check(res.PerKind[1] == 6 && (res.Mask & KB) != 0, "writerscan: mismatched pin leaves FormerBoss untrusted (formerboss " + res.PerKind[1] + ", 6)");
+        // the shipped pins are well formed
+        foreach (DescWriterScan.Pin pin in DescWriterScan.Pins) Check(pin.Key.StartsWith(pin.Type + "::" + pin.Name + "(") && pin.Hash != 0 && pin.Kind != 0, "writerscan: pin " + pin.Key);
     }
 }
 
 public class WsJob { public List<object> Coworkers; public object FormerBoss; public object Other; }
+static class RfSubjects
+{
+    static void ReflectHit(WsJob j, object x) { typeof(WsJob).GetField("FormerBoss").SetValue(j, x); }
+    static void ReflectMiss(WsJob j, object x) { typeof(WsJob).GetField("Other").SetValue(j, x); }
+    static void NameOnly() { Console.Write("FormerBoss"); }
+    static void Emit() { new System.Reflection.Emit.DynamicMethod("x", null, null); }
+    static void Invoke(WsJob j, object x) { typeof(WsJob).InvokeMember("Other", BindingFlags.SetField, null, j, new object[] { x }); }
+}
 public abstract class WsAbstract { public abstract void M(); }
 public class WsGen<T> { public T Val; public void Set(T v, WsJob j) { Val = v; j.Coworkers.Add(v); } }
 static class WsSubjects
@@ -685,6 +744,14 @@ static class WsSubjects
     static void SetRef(ref object o, object x) { o = x; }
     static void Helper(List<object> l, object x) { if (l.Count > 100) Console.Write(""); }
     static void ListReplace(WsJob j) { j.Coworkers = new List<object>(); }
+    static void ListReplaceCopy(WsJob j, List<object> src) { j.Coworkers = new List<object>(src); }
+    static void ListAlias(WsJob j, object x) { List<object> c = new List<object>(); j.Coworkers = c; c.Add(x); }
+    static void ListRemoveProp(WsJob j) { j.Coworkers.Remove(j.FormerBoss); }
+    static void ListRemoveCall(WsJob j) { j.Coworkers.Remove(Pick(j)); }
+    static void ListPassAddCall(WsJob j) { AddTo(j.Coworkers, Pick(j)); }
+    static object Pick(WsJob j) { return j.Other; }
+    static int ListSource(WsJob j) { List<object> c = new List<object>(); c.AddRange(j.Coworkers); return c.Count; }
+    static void ListAddRangeInto(WsJob j, List<object> other) { j.Coworkers.AddRange(other); }
     static void Both(WsJob j, object x) { j.Coworkers.Add(x); j.FormerBoss = x; }
     static void GenericWrite<T>(WsJob j, T x) { j.FormerBoss = x; }
 }

@@ -32,7 +32,7 @@ static class DescWriterScanOffline
         Dictionary<string, bool> lists = new Dictionary<string, bool>();
         lists["Sims3.Gameplay.Careers.Occupation::Coworkers"] = true;
         Dictionary<string, bool> allowed = new Dictionary<string, bool>();
-        foreach (string k in new string[] { "Ts3Fixes.Fixes::DescriptionHolders", "Ts3Fixes.Fixes::DdSetPregnancy", "Ts3Fixes.Fixes::TakeARiskCheck" }) allowed[k] = true;
+        foreach (string k in new string[] { "Ts3Fixes.Fixes::DescriptionHolders", "Ts3Fixes.Fixes::DdSetPregnancy", "Ts3Fixes.Fixes::TakeARiskCheck", "Ts3Fixes.Fixes::.cctor" }) allowed[k] = true;
         string[] core = { "mscorlib", "System", "System.Xml", "ScriptCore", "SimIFace", "Sims3GameplaySystems", "Sims3GameplayObjects", "Sims3Metadata", "Sims3StoreObjects", "UI" };
         DescWriterScan.Core = delegate(Assembly x) { return Array.IndexOf(core, x.GetName().Name) >= 0; };
         DescWriterScan.Result all = new DescWriterScan.Result();
@@ -60,11 +60,20 @@ static class DescWriterScanOffline
                 if (e.LoaderExceptions.Length > 0) why = e.LoaderExceptions[0].Message;
             }
             r.Assemblies++;
-            DescWriterScan.ScanTypes(a.GetName().Name, types, skip, allowed, DescWriterScan.ReflectionBody, fields, lists, r, 30);
+            // pinned writers (LC-7c): a hash match counts as covered, as when the game installs its hook
+            Dictionary<string, bool> al = new Dictionary<string, bool>(allowed);
+            List<string> mism = new List<string>();
+            foreach (KeyValuePair<DescWriterScan.Pin, MethodBase> pm in DescWriterScan.MatchPins(a, DescWriterScan.Pins, mism))
+            {
+                DescWriterScan.Cover(al, pm.Value);
+                Console.WriteLine(a.GetName().Name + ": pinned " + pm.Key.Key + (pm.Key.Hook != null ? " (hook " + pm.Key.Hook + ")" : " (no hook: event or removals only)"));
+            }
+            foreach (string m in mism) Console.WriteLine(a.GetName().Name + ": pin hash mismatch " + m);
+            DescWriterScan.ScanTypes(a.GetName().Name, types, skip, al, DescWriterScan.ReflectionBody, fields, lists, r, 30);
             if (missing > 0) Console.WriteLine(a.GetName().Name + ": " + missing + " of " + types.Length + " types not loadable offline (" + why + ")");
             sw.Stop();
             all.Mask |= r.Mask; all.Methods += r.Methods; all.Unreadable += r.Unreadable;
-            Console.WriteLine(a.GetName().Name + ": " + r.Methods + " methods, " + r.Unreadable + " unreadable, " + sw.ElapsedMilliseconds + " ms, untrusted " + DescWriterScan.Kinds(r.Mask)
+            Console.WriteLine(a.GetName().Name + ": " + r.Methods + " methods, " + r.Unreadable + " unreadable, " + r.Unresolved + " unresolvable-token, " + r.Reflect + " reflection, " + sw.ElapsedMilliseconds + " ms, untrusted " + DescWriterScan.Kinds(r.Mask)
                 + " (writers coworkers " + r.PerKind[0] + ", formerboss " + r.PerKind[1] + ", chess " + r.PerKind[2] + ", pregnancy " + r.PerKind[3] + ")");
             foreach (string l in r.Log) Console.WriteLine("  " + l);
         }
