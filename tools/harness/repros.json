@@ -116732,6 +116732,363 @@
     "expect": "PASS when every mustMatch holds: paused 60 s = slices +0 with pausedwaits rising and the task alive; after the unpause the same pass completes (passes +1, refused +0); in CAS and in Buy/Build slices +0. Slices > 0 while paused or in a mode = BROKEN"
   },
   {
+    "id": "pausegate-unseen-hold-pause",
+    "bug": "audit 2026-11-23: [UnseenFallback] Sites / FinishWalk kept a 3 s wall-clock list age and 3 s / 10 min hold timers; a pause longer than 3 s expired every hold, so after the unpause the held unseen Sim walked on while ts3fixes still placed it at its path end (a jump)",
+    "fix": "ts3fixes UnseenFallbackSites.cs sends code 27 (frozen / thawed) while live mode is paused or the clock stands (Fixes.SimFrozenOrNotLive); ts3native unseenfbc.cpp UfcNow stops the list and hold clock while frozen and moves the stamps by the span at the thaw (pgFrozenSpans, pgFrozenHolds). docs/205 §2.3c",
+    "save": "Baseline-SV-Spring",
+    "note": "Needs [UnseenFallback] Sites=1 FinishWalk=1 (job ini) and unseenfbsites + unseenfbfinish (fixesOn). 30 far walkers at ultra speed hold FinishWalk holds; paused 60 s; the window from the pause to 3 s after the unpause must show no expired hold (ufwRelease_3) and at least one hold carried through the freeze (pgFrozenHolds). pgFrozenHolds 0 = hollow (no hold at the pause): rerun, not a PASS.",
+    "steps": [
+      {
+        "cmd": "spawn_sims",
+        "args": {
+          "count": 10
+        },
+        "waitS": 15
+      },
+      {
+        "cmd": "spawn_sims",
+        "args": {
+          "count": 10
+        },
+        "waitS": 15
+      },
+      {
+        "cmd": "spawn_sims",
+        "args": {
+          "count": 10
+        },
+        "waitS": 15
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "unseenfbsites": true,
+          "unseenfbfinish": true
+        },
+        "waitS": 1
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.DeadRefCheck",
+          "args": [
+            "pausemark"
+          ]
+        },
+        "waitS": 1,
+        "note": "before the walk: household member mark (read-only)"
+      },
+      {
+        "cmd": "crowd_go",
+        "args": {
+          "to": "far"
+        },
+        "waitS": 40,
+        "note": "away from the household and the camera: holds start"
+      },
+      {
+        "cmd": "native_mark",
+        "args": {
+          "name": "pause"
+        },
+        "waitS": 0
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "pause"
+        },
+        "pausesClock": true,
+        "waitS": 60,
+        "note": "paused 60 s with holds active (20x the 3 s list age)"
+      },
+      {
+        "cmd": "native_check",
+        "args": {
+          "name": "pause",
+          "require": "pgFrozenSpans>=1,ufwRelease_3<=0"
+        },
+        "note": "paused: ts3fixes said frozen, no hold expired"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "pausesClock": false,
+        "waitS": 3,
+        "note": "unpause: the first agent updates would expire stale holds without the fix"
+      },
+      {
+        "cmd": "native_check",
+        "args": {
+          "name": "pause",
+          "require": "ufwRelease_3<=0,pgFrozenHolds>=1"
+        },
+        "note": "FAIL ufwRelease_3 > 0 = a hold expired over the pause (BROKEN); pgFrozenHolds 0 = hollow"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 30
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.DeadRefCheck",
+          "args": [
+            "pausestate"
+          ]
+        },
+        "mustMatch": "household (\\d+)->\\1, ",
+        "note": "the household kept every member (read-only check)"
+      }
+    ],
+    "cleanup": [
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        }
+      }
+    ],
+    "expect": "PASS: paused 60 s with FinishWalk holds = pgFrozenSpans >= 1, no ufwRelease_3 (expired) from the pause to 3 s after the unpause, pgFrozenHolds >= 1 (carried), household count unchanged, ScriptErrors 0"
+  },
+  {
+    "id": "pausegate-buildbuy-epoch",
+    "bug": "audit 2026-11-23: a finished async route job (J_DONE, kept 5 s) collected after a Build/Buy edit could hand out a path planned in the pre-edit world; [Discourage] records deferred before RoutingSystem_OnExitBuildBuy 0x835240 applied after its rebuild",
+    "fix": "ts3native: routing epoch bumped at the OnExitBuildBuy / RebuildLotRouting gate entries and the RouteManager_OnExitBuildBuy IC; a job of an older epoch is skipped at claim or planned again synchronously at collect (pgEpochStale); deferred discourage records drained at the OnExitBuildBuy gate entry (pgBbDrains / pgBbSkips). docs/205 §2.3c",
+    "save": "Baseline-BP",
+    "note": "Release defaults ([RouteAsync], [RouteGate] Enforce=1, [Discourage], [RouteSnap]). 30 spawned Sims routing far, then Buy -> Build -> live three times while their jobs are in flight. pgEpochStale >= 1 proves a stale result was planned again (0 = hollow: no job in flight at an exit, rerun); pgBbDrains / pgBbSkips are read only.",
+    "steps": [
+      {
+        "cmd": "spawn_sims",
+        "args": {
+          "count": 10
+        },
+        "waitS": 15
+      },
+      {
+        "cmd": "spawn_sims",
+        "args": {
+          "count": 10
+        },
+        "waitS": 15
+      },
+      {
+        "cmd": "spawn_sims",
+        "args": {
+          "count": 10
+        },
+        "waitS": 15
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.DeadRefCheck",
+          "args": [
+            "pausemark"
+          ]
+        },
+        "waitS": 1,
+        "note": "before Build/Buy: household member mark (read-only)"
+      },
+      {
+        "cmd": "native_mark",
+        "args": {
+          "name": "bb"
+        },
+        "waitS": 0
+      },
+      {
+        "cmd": "crowd_go",
+        "args": {
+          "to": "far"
+        },
+        "waitS": 1,
+        "note": "round 1: route jobs in flight"
+      },
+      {
+        "cmd": "buy_open",
+        "waitS": 5,
+        "until": {
+          "cmd": "cas_state",
+          "all": [
+            {
+              "path": "buy_catalog"
+            }
+          ],
+          "maxS": 120
+        }
+      },
+      {
+        "cmd": "build_mode",
+        "args": {
+          "on": true
+        },
+        "waitS": 5
+      },
+      {
+        "cmd": "build_mode",
+        "args": {
+          "on": false
+        },
+        "waitS": 5,
+        "until": {
+          "cmd": "cas_state",
+          "all": [
+            {
+              "path": "state",
+              "equals": "LiveModeState"
+            }
+          ],
+          "maxS": 120
+        }
+      },
+      {
+        "cmd": "crowd_go",
+        "args": {
+          "to": "far2"
+        },
+        "waitS": 1,
+        "note": "round 2: route jobs in flight"
+      },
+      {
+        "cmd": "buy_open",
+        "waitS": 5,
+        "until": {
+          "cmd": "cas_state",
+          "all": [
+            {
+              "path": "buy_catalog"
+            }
+          ],
+          "maxS": 120
+        }
+      },
+      {
+        "cmd": "build_mode",
+        "args": {
+          "on": true
+        },
+        "waitS": 5
+      },
+      {
+        "cmd": "build_mode",
+        "args": {
+          "on": false
+        },
+        "waitS": 5,
+        "until": {
+          "cmd": "cas_state",
+          "all": [
+            {
+              "path": "state",
+              "equals": "LiveModeState"
+            }
+          ],
+          "maxS": 120
+        }
+      },
+      {
+        "cmd": "crowd_go",
+        "args": {
+          "to": "far"
+        },
+        "waitS": 1,
+        "note": "round 3: route jobs in flight"
+      },
+      {
+        "cmd": "buy_open",
+        "waitS": 5,
+        "until": {
+          "cmd": "cas_state",
+          "all": [
+            {
+              "path": "buy_catalog"
+            }
+          ],
+          "maxS": 120
+        }
+      },
+      {
+        "cmd": "build_mode",
+        "args": {
+          "on": true
+        },
+        "waitS": 5
+      },
+      {
+        "cmd": "build_mode",
+        "args": {
+          "on": false
+        },
+        "waitS": 5,
+        "until": {
+          "cmd": "cas_state",
+          "all": [
+            {
+              "path": "state",
+              "equals": "LiveModeState"
+            }
+          ],
+          "maxS": 120
+        }
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 20
+      },
+      {
+        "cmd": "native_check",
+        "args": {
+          "name": "bb",
+          "require": "pgEpochStale>=1,pgBbDrains>=0,pgBbSkips>=0"
+        },
+        "note": "stale route results planned again (0 = hollow)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.DeadRefCheck",
+          "args": [
+            "pausestate"
+          ]
+        },
+        "mustMatch": "household (\\d+)->\\1, ",
+        "note": "the household kept every member (read-only check)"
+      }
+    ],
+    "cleanup": [
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        }
+      }
+    ],
+    "expect": "PASS: pgEpochStale >= 1 over three Buy/Build round trips with route jobs in flight, ScriptErrors 0, no crash, household count unchanged; read pgBbDrains / pgBbSkips"
+  },
+  {
     "id": "sweep-ep1",
     "bug": "docs/267: EP1 World Adventures has 286 script types, 271 never seen in our runs; their interactions never ran under our routing / Mono changes",
     "fix": "measurement only: forced interaction sweep of every definition the pack brings (docs/268)",

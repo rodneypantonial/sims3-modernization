@@ -195,6 +195,29 @@ Edit Town or menus.
 - Repro `pause-cas-buy-check` (DeadRefCheck `pausemark` / `pausestate`), queue
   `tools/harness/queues/deadref-pause-correct-1123.json` (~15 min, not run). Build `ts3fixes.package.pausegate1`.
 
+### 2.3c Native timers and route results across a pause or a mode (2026-11-23, built, NOT RUN)
+
+Same rule, second round of the audit (branch `bugfix/pausegate-native-1123`, builds `ts3native.asi` 0.36.300-pausegate4
+and `ts3fixes.package.pausegate4`, counters v224 `pg*` at 0x6B60). No new switch: bug fixes on released code, ON.
+
+| # | Gap | Fix | Counter |
+|---|---|---|---|
+| 1 | `[UnseenFallback]` Sites / FinishWalk (`unseenfbc.cpp`): list age 3 s and hold timers (3 s unclaimed, 10 min) ran on wall clock. A pause over 3 s expired every hold; the held unseen Sim walked on after the unpause while ts3fixes still placed it at its path end (a jump). | ts3fixes `UfSitesLoop` sends code 27 on the 0x83 channel while live mode is frozen (`SimFrozenOrNotLive`; 1 again every 0.5 s, 0 at the thaw) and pushes no list. ts3native `UfcNow` stands at the freeze start, so neither age nor hold timers advance; the thaw moves every stamp by the frozen span. No word for 3 s = the freeze ends at the last word (a dead loop never keeps an old list fresh). Out of live mode the empty list goes out as before. Older ts3native refuses code 27: ts3fixes stops asking for that load. | `pgFrozenSpans`, `pgFrozenHolds` |
+| 1b | `UrPlacedSweep` (`unseenroute` repair placement, UnseenFallback.cs) could place a Sim while paused. | waits while `SimFrozenOrNotLive()` (the placed map is kept). | - |
+| 2 | `[UnseenThrottle] NeedViewers` could silently become 0; `[UnseenAnim]` / `[UnseenTable]` read the household table through it. | pinned to 1: `tools/release-defaults-check.ts` `PINNED` (self-check reads master's ini) and build.yml's release job. | - |
+| 3 | `[PcCheck] Enabled=1` was not in build.yml's stable list (the release job would fail "Not stable") nor in docs/PLAYERS.md. | added to both (Rodney keeps it on). | - |
+| 4a | `[RouteAsync]`: a J_DONE result (kept up to 5 s) collected after a Build/Buy edit handed out a path from the pre-edit world. | routing epoch `g_rtEpoch` moves at the gate entries of `RoutingSystem_OnExitBuildBuy 0x835240` (site 13) and `RoutingSystem_RebuildLotRouting 0x835110` (site 14) and at the `RouteManager_OnExitBuildBuy` IC (routesnap E13). A job stores the epoch at START; the worker skips an older one at claim, `IcCollect` plans an older result again synchronously, as EA plans after the exit. Shortcut: with `[RouteGate]` and `[RouteSnap]` both off nothing moves the epoch (both on in release). | `pgEpochStale` |
+| 4b | `[Discourage]` records deferred before the exit were applied after 0x835240's rebuild. | `DiscDrainBb` drains at the site-13 gate entry (owner thread, an IC point, I-600-4); skipped inside a job callback, with +0x918 held, with the P5c lent lock or while draining (then the next drain point applies them, as before). Site 14 is not drained: it also runs from save and lot paths that drain already or are not IC points. | `pgBbDrains`, `pgBbSkips` |
+| 4c | Is `GameStates.IsLiveState` false in CAS and Edit Town? | yes **[verified, decompiled]**: `StateId == 0` (LiveMode) only; CAS / CAB substates 3-11 and 17-19, EditTown 14 (I-600-1). | - |
+
+Not changed: `UfWhy` (read-only; its callers gate), `UnseenViewers.ViewerPushLoop` (a stale household table counts as near
+the household, the safe side, I-600-3 for why it goes stale while paused), `AutLive.LiveCheck` (owned by the
+pausegate-drains lane). Native selftest: `TestUnseenFallbackSites` (60 s freeze keeps list and hold, control without the
+word expires it, a silent freeze ends after 3 s) and the async test (stale finished result and stale claim planned again,
+same epoch collected). Queue `tools/harness/queues/pausegate-native-correct-1123.json` (2 jobs, ~25 min, dry-run ok, NOT
+RUN): `pausegate-unseen-hold-pause` (SV, 60 s pause with FinishWalk holds: `ufwRelease_3` +0, `pgFrozenHolds` >= 1) and
+`pausegate-buildbuy-epoch` (BP, three Buy/Build round trips with route jobs in flight: `pgEpochStale` >= 1). Ledger §600.
+
 ### 2.4 Counters
 
 [393] Get refusals, [394] aging states refused, [395] relationship keys removed, [396] relationship entries removed,
@@ -231,6 +254,7 @@ Queue `tools/harness/queues/deadrefs-ageup.json` (correctness and save matrix, n
 5. `bp-deadrefs-travel`: travel to France with the switches on; both passes refuse while away, the guards still answer.
 6. `deadref-pause-correct-1123` (repro `pause-cas-buy-check`, §2.3b): pass started paused, 60 s paused = slices +0 with
    paused waits rising, the same pass completes after the unpause; in CAS and Buy/Build slices +0.
+7. `pausegate-native-correct-1123` (§2.3c): unseen holds through a 60 s pause, stale route results after Buy/Build.
 
 The matrix's byte-identical cases do not apply: these switches change the save by design. The reporter's long Bridgeport
 save chain (ErrorTrap load scans, "SimDescription Removed" per load) is the end-to-end measure; we have no such save.
