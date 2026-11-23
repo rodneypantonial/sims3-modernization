@@ -70,3 +70,5 @@
 #   commodmapfast commodmapshadow
 # compat (docs/328 §7.5, 2026-11-23), default off, NOT RUN: GoHere trips for the unseen fallback (inferred safe); mod quit-handler guard
 #   unseenfbgohere modquitguard
+# docs/183 §9 (ladder foot 2026-11-21): ladderfootshoo is ON by default since the 2026-11-22 import (forced case in game, retry ok, errors 0). Household and selected Sims as planner / asked Sim stay opt-in, no household run:
+#   ladderfootshoohh

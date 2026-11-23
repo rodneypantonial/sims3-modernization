@@ -9676,6 +9676,46 @@
       "what": "unseen-distance-bands",
       "at": "2026-11-22T05:42:45.469Z",
       "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\unseen-distance-probe-1122"
+    },
+    {
+      "id": "fixes-2178",
+      "kind": "fixes",
+      "from": 2178,
+      "to": 2190,
+      "by": "import-dalexlol-637-644-1122",
+      "what": "fireleftover 2178-2180, aptgasleak/aptpossess 2181-2186, firedoorkeep 2187-2190 (PRs 638-640, contributor, hand-reserved by him)",
+      "at": "2026-11-22T13:53:46.344Z",
+      "worktree": "C:Users<user>IdeaProjectssims-3-modernization.claudeworktreesimportdalexlol-637-644-1122"
+    },
+    {
+      "id": "fixes-2191",
+      "kind": "fixes",
+      "from": 2191,
+      "to": 2198,
+      "by": "import-dalexlol-637-644-1122",
+      "what": "horseshoesolo 2191-2194, burglarapt 2195-2198 (PRs 643-644)",
+      "at": "2026-11-22T13:53:46.344Z",
+      "worktree": "C:Users<user>IdeaProjectssims-3-modernization.claudeworktreesimportdalexlol-637-644-1122"
+    },
+    {
+      "id": "fixes-4352",
+      "kind": "fixes",
+      "from": 4352,
+      "to": 4363,
+      "by": "import-dalexlol-637-644-1122",
+      "what": "ladderfootshoo, ladderfootshoohh (PR 637; kCounterSlots 4364)",
+      "at": "2026-11-22T13:53:46.344Z",
+      "worktree": "C:Users<user>IdeaProjectssims-3-modernization.claudeworktreesimportdalexlol-637-644-1122"
+    },
+    {
+      "id": "doc-862",
+      "kind": "doc",
+      "from": 862,
+      "to": 866,
+      "by": "import-dalexlol-637-644-1122",
+      "what": "docs 862-866 (PRs 638-644)",
+      "at": "2026-11-22T13:53:46.344Z",
+      "worktree": "C:Users<user>IdeaProjectssims-3-modernization.claudeworktreesimportdalexlol-637-644-1122"
     }
   ]
 }

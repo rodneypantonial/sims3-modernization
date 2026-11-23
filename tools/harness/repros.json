@@ -118350,5 +118350,520 @@
       }
     ],
     "expect": "no crash; final step passes (state done, rows >= 1); \"isweep done <pack> state done\" in ts3native.log; script errors from EA interactions are findings (scriptErrorsReport), a Ts3Fixes / Ts3Agent frame FAILs"
+  },
+  {
+    "id": "fire-leftover-stuck",
+    "bug": "Firefighter emergency never ends: a rescue (TrappedSims / TrappedRubble) or window-fire task stays pending after nobody is trapped on the lot any more or the window fires went out another way. EA has a leftover check for fire tiles only (15 sim-minutes after the last fire goes out), and Job.OnJobTimeout keeps extending the timeout while the firefighter stands on the lot, so the player waits hours for the failure (player report 2026-11-21: \"trying to find the last person to be rescued, but there's nobody left ... that one took 12h\"; docs/862)",
+    "fix": "ts3fixes FireLeftover.cs: fireleftover (default off), docs/862",
+    "save": "any world (pure check)",
+    "note": "FireLeftoverCheck 'run' puts the reported case (one rescue task, nobody trapped on the lot, for 15 sim-minutes) and a window task with no window fire left through the decisions with controls (read-only), and prints the live emergency if one is on (pending tasks, trapped Sims still on the lot, window fires). End to end: household firefighter, LargeFires emergency with a trapped NPC (debug SpawnJob), firetrapcount off, take the trapped NPC off the lot, keep the firefighter on the lot: off, the job waits for the timeout; on, about 16 sim-minutes later 'result' shows 2178 +1 and the job completes.",
+    "expect": "off: 'verdict: BROKEN'. on: 'verdict: FIXED'. 2180 (errors) stays 0.",
+    "steps": [
+      {
+        "cmd": "patches",
+        "args": {
+          "fireleftover": false
+        },
+        "note": "off first",
+        "waitS": 1
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FireLeftoverCheck",
+          "args": [
+            "run"
+          ]
+        },
+        "waitS": 2,
+        "note": "off: EA's path"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FireLeftoverCheck",
+          "args": [
+            "result"
+          ]
+        }
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "fireleftover": true
+        },
+        "note": "on",
+        "waitS": 1
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FireLeftoverCheck",
+          "args": [
+            "run"
+          ]
+        },
+        "waitS": 2,
+        "note": "on: the fix"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FireLeftoverCheck",
+          "args": [
+            "result"
+          ]
+        }
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "fireleftover": false
+        },
+        "note": "back to the default"
+      }
+    ],
+    "cleanup": [
+      {
+        "cmd": "patches",
+        "args": {
+          "fireleftover": false
+        }
+      }
+    ]
+  },
+  {
+    "id": "apt-job-targets",
+    "bug": "Active-career job targets inside hidden apartment units: an earthquake gas leak starts on a stove in a neighbour's hidden unit (FireFightingJob.SetupTask(GasLeak) has no room test), and a ghost-hunter spirit hops after a failed exorcise to any possessable object within 8 m on the same level (GhostHunterJob.GetPossessableObjectInRange has no room or route test). Nobody can enter a hidden unit, so the task can never be done and the job waits out its timeout (docs/863)",
+    "fix": "ts3fixes AptJobTargets.cs: aptgasleak, aptpossess (default off), docs/863",
+    "save": "any world (pure check); scan needs a world with apartment lots (Bridgeport)",
+    "note": "AptJobTargetsCheck 'run' puts both reported layouts through the decisions with controls (read-only); 'scan' lists, per apartment lot, stoves and other unparented objects inside hidden rooms (whether this world can trigger either bug). End to end: a household firefighter with an earthquake job on an apartment lot whose hidden unit holds a stove (2182 off / 2181 on), or a ghost hunter's possessed-objects job on an apartment lot with furnished hidden units next to the possessed object (2185 off / 2184 on).",
+    "expect": "off: 'verdict: BROKEN'. on: 'verdict: FIXED'. 2183 and 2186 (errors) stay 0.",
+    "steps": [
+      {
+        "cmd": "patches",
+        "args": {
+          "aptgasleak": false,
+          "aptpossess": false
+        },
+        "note": "off first",
+        "waitS": 1
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.AptJobTargetsCheck",
+          "args": [
+            "run"
+          ]
+        },
+        "waitS": 2,
+        "note": "off: EA's path"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.AptJobTargetsCheck",
+          "args": [
+            "scan"
+          ]
+        },
+        "waitS": 2,
+        "note": "can this world trigger it"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "aptgasleak": true,
+          "aptpossess": true
+        },
+        "note": "on",
+        "waitS": 1
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.AptJobTargetsCheck",
+          "args": [
+            "run"
+          ]
+        },
+        "waitS": 2,
+        "note": "on: the fix"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.AptJobTargetsCheck",
+          "args": [
+            "result"
+          ]
+        }
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "aptgasleak": false,
+          "aptpossess": false
+        },
+        "note": "back to the default"
+      }
+    ],
+    "cleanup": [
+      {
+        "cmd": "patches",
+        "args": {
+          "aptgasleak": false,
+          "aptpossess": false
+        }
+      }
+    ]
+  },
+  {
+    "id": "fire-door-keep",
+    "bug": "Firefighter emergencies and door locks: FireFightingJob.CleanUpJob unlocks only for JobId.LargeFires, and then every locked door of the lot (SetLockType(Anybody) on any lock type), so the household's own locks, resort VIP room doors and the lot's Nobody doors (apartment NPC doors) are lost and a one-way door the job locked loses its room; a trapped-Sim lock (LockDoorsInRoom) from any other job id stays Nobody for good (docs/864, docs/570 §2 row 5)",
+    "fix": "ts3fixes FireDoorKeep.cs: firedoorkeep (default off), docs/864",
+    "save": "any world with Ambitions (pure check)",
+    "note": "FireDoorKeepCheck 'run' puts the reported layouts and controls through FdkCore.Restore (read-only); 'jobs' lists every firefighter job id's task kinds with count bounds (which ids roll TrappedSims tasks and so lock doors). End to end: testingcheatsenabled, a LargeFires job (debug Spawn Job) on a lot with a locked door (the household's home with a household lock, or a resort VIP room); after the job, off: 2189 up and the door unlocked; on: 2187 up and the lock kept.",
+    "expect": "off: 'verdict: BROKEN'. on: 'verdict: FIXED'. 2190 (errors) stays 0.",
+    "steps": [
+      {
+        "cmd": "patches",
+        "args": {
+          "firedoorkeep": false
+        },
+        "note": "off first",
+        "waitS": 1
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FireDoorKeepCheck",
+          "args": [
+            "run"
+          ]
+        },
+        "waitS": 2,
+        "note": "off: EA's path"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FireDoorKeepCheck",
+          "args": [
+            "jobs"
+          ]
+        },
+        "waitS": 2,
+        "max": 4000,
+        "note": "which job ids trap Sims"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "firedoorkeep": true
+        },
+        "note": "on",
+        "waitS": 1
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FireDoorKeepCheck",
+          "args": [
+            "run"
+          ]
+        },
+        "waitS": 2,
+        "note": "on: the fix"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FireDoorKeepCheck",
+          "args": [
+            "result"
+          ]
+        }
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "firedoorkeep": false
+        },
+        "note": "back to the default"
+      }
+    ],
+    "cleanup": [
+      {
+        "cmd": "patches",
+        "args": {
+          "firedoorkeep": false
+        }
+      }
+    ]
+  },
+  {
+    "id": "horseshoe-solo",
+    "bug": "Horseshoes played alone never end: HorseshoeCourt+TakeTurn.DoEndOfTurnChecks returns while mPlayerQueue holds one Sim (no score, mGameOver never set) and a Finished-only exit queues the Sim again and pushes the next TakeTurn ahead of its queue, so a solo NPC throws for good (festival NPCs 17-53 game hours, Go Home queued behind); TakeTurn.Cleanup also leaves a reset or deleted Sim in mPlayerQueue, so later players wait in WaitToThrow forever (docs/865)",
+    "fix": "ts3fixes HorseshoeSolo.cs: horseshoesolo (default off, kHorseshoeSoloHours 2), docs/865",
+    "save": "any world (pure check); scan: a lot with a horseshoe court (festival lot)",
+    "note": "HorseshoeSoloCheck 'run' puts the reported layouts and controls through HsCore (read-only); 'scan' lists every court's queue (household, GONE, NOT PLAYING) and the solo hours tracked. End to end: setup_sims an NPC at a court (autonomy: false), push Join (Practice); on: within 2 h 10 min 2191 rises and the NPC routes away; two Sims queued, delete the thrower: on, 2192 rises and the other throws.",
+    "expect": "off: 'verdict: BROKEN'. on: 'verdict: FIXED'. 2194 (errors) stays 0.",
+    "steps": [
+      {
+        "cmd": "patches",
+        "args": {
+          "horseshoesolo": false
+        },
+        "note": "off first",
+        "waitS": 1
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.HorseshoeSoloCheck",
+          "args": [
+            "run"
+          ]
+        },
+        "waitS": 2,
+        "note": "off: EA's path",
+        "max": 4000
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.HorseshoeSoloCheck",
+          "args": [
+            "scan"
+          ]
+        },
+        "waitS": 2,
+        "note": "live courts and queues",
+        "max": 4000
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "horseshoesolo": true
+        },
+        "note": "on",
+        "waitS": 1
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.HorseshoeSoloCheck",
+          "args": [
+            "run"
+          ]
+        },
+        "waitS": 2,
+        "note": "on: the fix",
+        "max": 4000
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.HorseshoeSoloCheck",
+          "args": [
+            "result"
+          ]
+        },
+        "max": 4000
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "horseshoesolo": false
+        },
+        "note": "back to the default"
+      }
+    ],
+    "cleanup": [
+      {
+        "cmd": "patches",
+        "args": {
+          "horseshoesolo": false
+        }
+      }
+    ]
+  },
+  {
+    "id": "ladderfootshoo-check",
+    "bug": "A floor reached only by a ladder is cut off while Sims stand on the ladder's lane ends: the route search's endpoint test (PortalEdgeCost 0x634500 -> 0x6338A0) makes the ladder a wall, the plan answers NoPathToDestination and the route fails at once. Doors and spiral stairs ask such Sims to step away (DoAdditionalLaneChecks -> PushSimsStatic); Ladder has no such step (docs/183 §9; Colonial Casa storms, 'routefail strand link: Ladder ... B free (with Sims: sim)')",
+    "fix": "ts3fixes LadderFoot.cs: ladderfootshoo (+ ladderfootshoohh for household and selected Sims), default off, docs/183 §9",
+    "save": "any world (pure check)",
+    "note": "Pure check (read-only), not a forced case. LadderFootCheck 'run' evaluates the rules with controls; 'result' shows the counters 4352-4363 and the last ladderfoot: line; 'lot' lists the level links of the selected Sim's lot with their lanes by the game's slot test. The forced in-game case (a Sim stood on a ladder end, another sent across) was run on the contributor's rig with harness pieces not in this repo (docs/183 §9.6); the Colonial Casa storms show the strand about 2 times in 12 runs (docs/183 §9.5).",
+    "expect": "off: 'verdict: BROKEN'. on: 'verdict: FIXED'. 'members found=True' in both.",
+    "steps": [
+      {
+        "cmd": "patches",
+        "args": {
+          "ladderfootshoo": false,
+          "ladderfootshoohh": false
+        },
+        "note": "off first",
+        "waitS": 1
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.LadderFootCheck",
+          "args": [
+            "run"
+          ]
+        },
+        "note": "off: EA's path",
+        "waitS": 2
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.LadderFootCheck",
+          "args": [
+            "result"
+          ]
+        },
+        "note": "off: counters",
+        "waitS": 2
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "ladderfootshoo": true,
+          "ladderfootshoohh": true
+        },
+        "note": "on",
+        "waitS": 1
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.LadderFootCheck",
+          "args": [
+            "run"
+          ]
+        },
+        "note": "on: the fix",
+        "waitS": 2
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.LadderFootCheck",
+          "args": [
+            "result"
+          ]
+        },
+        "note": "on: counters",
+        "waitS": 2
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "ladderfootshoo": false,
+          "ladderfootshoohh": false
+        },
+        "note": "back to the default"
+      }
+    ],
+    "cleanup": [
+      {
+        "cmd": "patches",
+        "args": {
+          "ladderfootshoo": false,
+          "ladderfootshoohh": false
+        }
+      }
+    ]
+  },
+  {
+    "id": "burglar-apt",
+    "bug": "Burglar on apartment lots: private BurglarSituation+Stealing.CanBeStolen has no room test, so FindObjectToSteal picks loot in hidden neighbour units (every door refuses every Sim, Steal.Run's route fails) and in public rooms (Steal+Definition.Test refuses them), most valuable first; each costs a Stealing state and a sim-minute on the lot, no cap (docs/866)",
+    "fix": "ts3fixes BurglarApt.cs: burglarapt (default off), docs/866",
+    "save": "any world (pure check); scan: a world with apartment lots (Bridgeport)",
+    "note": "BurglarAptCheck 'run' puts the bug layouts and controls through BaCore (read-only); 'scan' counts per apartment lot the objects EA's CanBeStolen rules accept (own unit / hidden / public) and the room of the most valuable. End to end: household in a Bridgeport apartment, a burglar at night; off: 2196 rises; on: 2195 rises and the first target is in the household's unit.",
+    "expect": "off: 'verdict: BROKEN'. on: 'verdict: FIXED'. 2198 (errors) stays 0.",
+    "steps": [
+      {
+        "cmd": "patches",
+        "args": {
+          "burglarapt": false
+        },
+        "note": "off first",
+        "waitS": 1
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.BurglarAptCheck",
+          "args": [
+            "run"
+          ]
+        },
+        "waitS": 2,
+        "note": "off: EA's path",
+        "max": 4000
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.BurglarAptCheck",
+          "args": [
+            "scan"
+          ]
+        },
+        "waitS": 2,
+        "note": "live apartment lots",
+        "max": 4000
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "burglarapt": true
+        },
+        "note": "on",
+        "waitS": 1
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.BurglarAptCheck",
+          "args": [
+            "run"
+          ]
+        },
+        "waitS": 2,
+        "note": "on: the fix",
+        "max": 4000
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.BurglarAptCheck",
+          "args": [
+            "result"
+          ]
+        },
+        "max": 4000
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "burglarapt": false
+        },
+        "note": "back to the default"
+      }
+    ],
+    "cleanup": [
+      {
+        "cmd": "patches",
+        "args": {
+          "burglarapt": false
+        }
+      }
+    ]
   }
 ]
