@@ -116732,6 +116732,293 @@
     "expect": "PASS when every mustMatch holds: paused 60 s = slices +0 with pausedwaits rising and the task alive; after the unpause the same pass completes (passes +1, refused +0); in CAS and in Buy/Build slices +0. Slices > 0 while paused or in a mode = BROKEN"
   },
   {
+    "id": "pausegate-spread-check",
+    "bug": "audit 2026-11-23: released spread passes acted while paused or out of live mode: venue cleanup and relationship decay (easpreadlots / easpreaddecay) checked only that the world exists, the pet build (easpreadpets) and Overwatch / ErrorTrap task starts had no gate, Overwatch chain / StuckCheck slices and ErrorTrap slices resumed while paused, the save cleanup spread ended out of live mode but not on pause",
+    "fix": "ts3fixes SimFrozen.cs WaitWhileFrozen before every slice of EaSpread.cs, OverwatchSpread.cs, OverwatchStuck.cs, ErrorTrapSpread.cs, SaveCleanupSpread.cs: paused or clock stopped = wait with the place kept (counters 1728-1733); out of live mode our own pass tasks wait too, the save cleanup ends as before, yields inside Overwatch / ErrorTrap code act as before. docs/205 §2.3c",
+    "save": "Baseline-BP",
+    "note": "Release defaults. PauseGateCheck start runs every spread pass now without its alarm (lots, pets = test stray cat, decay, owinv / et only with NRaas Overwatch / ErrorTrap loaded, sc); mark / state print passes finished and frames waited per group since the mark, and the active household fingerprint (relationship pairs / summed liking, inventory items). Started paused, so every first slice must wait.",
+    "steps": [
+      {
+        "cmd": "cas_state",
+        "waitS": 1,
+        "until": {
+          "cmd": "cas_state",
+          "all": [
+            {
+              "path": "state",
+              "equals": "LiveModeState"
+            }
+          ],
+          "maxS": 180
+        }
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 5
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "pause"
+        },
+        "pausesClock": true,
+        "waitS": 3,
+        "note": "paused from here until the unpause step"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.PauseGateCheck",
+          "args": [
+            "mark"
+          ]
+        },
+        "waitS": 1
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.PauseGateCheck",
+          "args": [
+            "start"
+          ]
+        },
+        "mustMatch": "^start: lots pets decay (owinv )?(et )?sc \\| safe",
+        "waitS": 60,
+        "note": "every pass started while paused; 60 s paused follow"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.PauseGateCheck",
+          "args": [
+            "state"
+          ]
+        },
+        "mustMatch": "started ([4-6]), done \\+0, waited \\1 of \\1 .*\\| household (rel \\S+ inv \\d+) -> \\2, frozen True",
+        "note": "paused 60 s: no pass finished, every one waited, household relationships and inventories unchanged (FAIL = a pass acts while paused)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "pausesClock": false,
+        "waitS": 90,
+        "note": "unpause: the same passes resume"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.PauseGateCheck",
+          "args": [
+            "state"
+          ]
+        },
+        "mustMatch": "started ([4-6]), done \\+\\1, ",
+        "note": "every pass finished after the unpause"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "pause"
+        },
+        "pausesClock": true,
+        "waitS": 2
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.PauseGateCheck",
+          "args": [
+            "start"
+          ]
+        },
+        "mustMatch": "^start: lots pets decay ",
+        "waitS": 2,
+        "note": "passes waiting (paused) when CAS opens"
+      },
+      {
+        "cmd": "cas_open",
+        "waitS": 10,
+        "until": {
+          "cmd": "cas_state",
+          "all": [
+            {
+              "path": "cas_ready",
+              "equals": true
+            }
+          ],
+          "maxS": 180
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.PauseGateCheck",
+          "args": [
+            "mark"
+          ]
+        },
+        "waitS": 15
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.PauseGateCheck",
+          "args": [
+            "state"
+          ]
+        },
+        "mustMatch": "done \\+0, .*\\| household (rel \\S+ inv \\d+) -> \\1, frozen True",
+        "note": "in CAS 15 s: no pass finished, household unchanged"
+      },
+      {
+        "cmd": "cas_close",
+        "waitS": 10,
+        "until": {
+          "cmd": "cas_state",
+          "all": [
+            {
+              "path": "state",
+              "equals": "LiveModeState"
+            }
+          ],
+          "maxS": 180
+        }
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "pausesClock": false,
+        "waitS": 60
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.PauseGateCheck",
+          "args": [
+            "state"
+          ]
+        },
+        "mustMatch": "started ([4-6]), done \\+[3-6], ",
+        "note": "unpaused 60 s: the passes that waited through the mode finish (save cleanup ends on leaving live mode, as before)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "pause"
+        },
+        "pausesClock": true,
+        "waitS": 2
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.PauseGateCheck",
+          "args": [
+            "start"
+          ]
+        },
+        "mustMatch": "^start: lots pets decay ",
+        "waitS": 2,
+        "note": "passes waiting (paused) when Buy opens"
+      },
+      {
+        "cmd": "buy_open",
+        "waitS": 10,
+        "until": {
+          "cmd": "cas_state",
+          "all": [
+            {
+              "path": "buy_catalog"
+            }
+          ],
+          "maxS": 180
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.PauseGateCheck",
+          "args": [
+            "mark"
+          ]
+        },
+        "waitS": 10
+      },
+      {
+        "cmd": "build_mode",
+        "args": {
+          "on": true
+        },
+        "waitS": 10,
+        "note": "Buy -> Build"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.PauseGateCheck",
+          "args": [
+            "state"
+          ]
+        },
+        "mustMatch": "done \\+0, .*\\| household (rel \\S+ inv \\d+) -> \\1, frozen True",
+        "note": "in Buy and Build 20 s: no pass finished, household unchanged"
+      },
+      {
+        "cmd": "build_mode",
+        "args": {
+          "on": false
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "cas_state",
+          "all": [
+            {
+              "path": "state",
+              "equals": "LiveModeState"
+            }
+          ],
+          "maxS": 180
+        }
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "pausesClock": false,
+        "waitS": 60
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.PauseGateCheck",
+          "args": [
+            "state"
+          ]
+        },
+        "mustMatch": "started ([4-6]), done \\+[3-6], ",
+        "note": "unpaused 60 s: the passes that waited through the mode finish (save cleanup ends on leaving live mode, as before)"
+      }
+    ],
+    "cleanup": [
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        }
+      }
+    ],
+    "expect": "PASS when every mustMatch holds: paused 60 s = done +0 with every started pass waiting and the household fingerprint unchanged; after the unpause every pass finishes; in CAS and Buy/Build done +0 and household unchanged, the passes finish after returning to live. done > 0 while paused or in a mode = BROKEN"
+  },
+  {
     "id": "sweep-ep1",
     "bug": "docs/267: EP1 World Adventures has 286 script types, 271 never seen in our runs; their interactions never ran under our routing / Mono changes",
     "fix": "measurement only: forced interaction sweep of every definition the pack brings (docs/268)",

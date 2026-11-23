@@ -195,6 +195,41 @@ Edit Town or menus.
 - Repro `pause-cas-buy-check` (DeadRefCheck `pausemark` / `pausestate`), queue
   `tools/harness/queues/deadref-pause-correct-1123.json` (~15 min, not run). Build `ts3fixes.package.pausegate1`.
 
+### 2.3c The same gate in the other spread passes (2026-11-23, built, NOT RUN)
+
+Audit 2026-11-23, released switches ON: the other spread passes had the same gap. One shared wait,
+`Fixes.WaitWhileFrozen(slot, stop)` (SimFrozen.cs; `DrWaitWhileFrozen` now calls it): while `SimFrozenOrNotLive()`, wait a
+frame at a time with the pass's place kept and count the frame; `stop()` true = the caller's existing end. Two stops:
+`WorldGone` (our own pass tasks: wait through pause, clock stop, CAS, Buy/Build, Edit Town and travel; the world going
+away still drops the rest as before, nothing queued is lost while the world exists) and `NotLiveOrGone` (a yield
+inside Overwatch's or ErrorTrap's own code: wait only while paused or clock stopped in live mode, act as before out of
+live mode, so a load-time caller never waits for a live mode that only comes after it returns; loading has no
+in-world substate, so `IsLiveState` is false there **[verified, docs/202 §2 table, decompiled GameStates.IsLiveState]**).
+
+| Site | Switch (released) | Was | Now | Counter |
+|---|---|---|---|---|
+| EaSpread.cs `RunSliced` / `RunUnits` (venue cleanup lots + actors, Overwatch inventory) | `easpreadlots`, `overwatchchain` | after each slice `WorldGone` only | `WaitWhileFrozen(WorldGone)` before every slice, the first too | 1728 lots, 1731 Overwatch |
+| EaSpread.cs `LotCleanupTask` stage ticks (simler90 aging, missing Sims, hot-spot pick) | `easpreadlots` | `whole = !WorldGone()` | `whole = WaitWhileFrozen(1728, WorldGone) >= 0` | 1728 |
+| EaSpread.cs `PetTask` | `easpreadpets` | no gate | waits before the build starts | 1729 |
+| EaSpread.cs `DecayTask` (household relationships) | `easpreaddecay` | after each slice `WorldGone` only | before every slice | 1730 |
+| OverwatchSpread.cs `OwChainTheirs`, `OwStartTask`, agent "all" task | `overwatchchain` | no gate | waits before Overwatch's code starts | 1731 |
+| OverwatchSpread.cs chain sleep between types | `overwatchchain` | Sleep, `WorldGone` | Sleep, wait (`WorldGone`), `WorldGone` | 1731 |
+| OverwatchStuck.cs StuckCheck slice sleep (`SelectHook`) and per-plan yield (`RoutableHook`) | `overwatchstuckslice`, `overwatchstuck` | Sleep | Sleep, wait (`NotLiveOrGone`) | 1731 |
+| ErrorTrapSpread.cs `EtSleep` in `EtPass` (household inventories) | `errortrapspread` | Sleep, `WorldGone` | Sleep, wait (`WorldGone`) | 1732 |
+| ErrorTrapSpread.cs `EtSleep` in `CheckHook` (ErrorTrap's load-up chain) | `errortrapspread` | Sleep | Sleep, wait (`NotLiveOrGone`) | 1732 |
+| SaveCleanupSpread.cs phase loop | `savecleanup` | `SpreadCleanupUnsafe` after each slice (ends out of live mode, not on pause) | before every phase and slice: paused waits, unsafe ends as before ([43], [415]) | 1733 |
+
+- Not gated (shortcut): EA's own sleeps inside the pet build (`PetPoolManager` CAS steps) after it started; a pause
+  mid-build lets those steps finish as in the game's path. Overwatch / ErrorTrap code run out of live mode acts as before.
+- Gathers (read-only lists) may still run on the first frame; no sim state changes until the gate opens.
+- No new switch: bug fix on released code, ON with each pass's switch.
+- Agent check `PauseGateCheck` (PauseGateCheck.cs): `start` runs every pass now without its alarm (`lots`, `pets` = a
+  test stray cat, `decay`, `owinv` / `et` with NRaas Overwatch / ErrorTrap loaded, `sc`), `mark` / `state` print per
+  group passes finished and frames waited since the mark plus the active household fingerprint (relationship pairs,
+  summed liking, items in member / family / fridge inventories). Repro `pausegate-spread-check`, queue
+  `tools/harness/queues/pausegate-spread-correct-1123.json` (bundle: the new repro + `pause-cas-buy-check` on the same
+  build, ~30 min, not run). Build `ts3fixes.package.pausegate2`. Inferences: docs/51 §599.
+
 ### 2.4 Counters
 
 [393] Get refusals, [394] aging states refused, [395] relationship keys removed, [396] relationship entries removed,
@@ -231,6 +266,9 @@ Queue `tools/harness/queues/deadrefs-ageup.json` (correctness and save matrix, n
 5. `bp-deadrefs-travel`: travel to France with the switches on; both passes refuse while away, the guards still answer.
 6. `deadref-pause-correct-1123` (repro `pause-cas-buy-check`, §2.3b): pass started paused, 60 s paused = slices +0 with
    paused waits rising, the same pass completes after the unpause; in CAS and Buy/Build slices +0.
+7. `pausegate-spread-correct-1123` (repro `pausegate-spread-check`, §2.3c): every spread pass started paused, 60 s
+   paused = done +0 with every pass waiting and the household fingerprint unchanged, all finish after the unpause; in CAS
+   and Buy/Build done +0, household unchanged.
 
 The matrix's byte-identical cases do not apply: these switches change the save by design. The reporter's long Bridgeport
 save chain (ErrorTrap load scans, "SimDescription Removed" per load) is the end-to-end measure; we have no such save.

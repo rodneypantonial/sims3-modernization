@@ -93,12 +93,14 @@ namespace Ts3Fixes
             return sEaWatch;
         }
 
-        // Runs the pass a slice per tick. False when the world went away meanwhile (the rest is dropped).
-        static bool RunSliced<T>(SlicedPass<T> pass, Action<T> work, int maxItems, ref int ticks, ref long maxUs)
+        // Runs the pass a slice per tick. False when the world went away meanwhile (the rest is dropped). Paused, clock stopped
+        // or out of live mode: waits before the slice with its place kept (docs/205 §2.3c), c[waitSlot] frames.
+        static bool RunSliced<T>(SlicedPass<T> pass, Action<T> work, int maxItems, int waitSlot, ref int ticks, ref long maxUs)
         {
             StopWatch w = EaWatch();
             while (true)
             {
+                if (WaitWhileFrozen(waitSlot, WorldGone) < 0) return false;
                 w.Restart();
                 pass.RunSlice(work, maxItems, EaSpreadCore.kSliceUs, delegate { return w.GetElapsedTime(); });
                 long us = w.GetElapsedTime();
@@ -106,19 +108,19 @@ namespace Ts3Fixes
                 if (pass.Done) return true;
                 Simulator.Sleep(0);
                 ticks++;
-                if (WorldGone()) return false;
             }
         }
 
         // Runs every owner's units (built at its turn) a slice per tick: kMaxLotUnits units or kSliceUs, resuming mid-owner.
-        // False when the world went away meanwhile. n[6] counts units that threw.
-        static bool RunUnits<K>(List<K> owners, PartnersOf<K, SpreadUnit> unitsOf, int maxUnits, int[] n, ref int ticks, ref long maxUs, ref int mostUnits)
+        // False when the world went away meanwhile. n[6] counts units that threw. Waits as RunSliced.
+        static bool RunUnits<K>(List<K> owners, PartnersOf<K, SpreadUnit> unitsOf, int maxUnits, int[] n, int waitSlot, ref int ticks, ref long maxUs, ref int mostUnits)
         {
             DailyPairPass<K, SpreadUnit> pass = new DailyPairPass<K, SpreadUnit>();
             pass.Begin(owners, unitsOf, delegate(K owner, SpreadUnit unit) { try { unit(); } catch (Exception) { n[6]++; } return true; }, delegate { });
             StopWatch w = EaWatch();
             while (true)
             {
+                if (WaitWhileFrozen(waitSlot, WorldGone) < 0) { pass.Abandon(); return false; }
                 w.Restart();
                 int units;
                 bool done = pass.Slice(maxUnits, EaSpreadCore.kSliceUs, delegate { return w.GetElapsedTime(); }, out units);
@@ -128,7 +130,6 @@ namespace Ts3Fixes
                 if (done) return true;
                 Simulator.Sleep(0);
                 ticks++;
-                if (WorldGone()) { pass.Abandon(); return false; }
             }
         }
 
@@ -365,17 +366,17 @@ namespace Ts3Fixes
             FindSimlerExtras();
             List<Lot> lotList = AllLots();
             int maxUnits = 0;
-            bool whole = RunUnits(lotList, delegate(Lot lot) { return LotUnits(lot, active, n); }, EaSpreadCore.kMaxLotUnits, n, ref ticks, ref maxUs, ref maxUnits);
+            bool whole = RunUnits(lotList, delegate(Lot lot) { return LotUnits(lot, active, n); }, EaSpreadCore.kMaxLotUnits, n, 1728, ref ticks, ref maxUs, ref maxUnits);
             if (whole)
             {
                 Simulator.Sleep(0);
                 ticks++;
-                whole = !WorldGone();
+                whole = WaitWhileFrozen(1728, WorldGone) >= 0;
             }
             if (whole)
             {
                 SlicedPass<Sim> actors = new SlicedPass<Sim>(new List<Sim>(LotManager.Actors));
-                whole = RunSliced(actors, delegate(Sim s) { ActorStep(s, n); }, EaSpreadCore.kMaxActors, ref ticks, ref maxUs);
+                whole = RunSliced(actors, delegate(Sim s) { ActorStep(s, n); }, EaSpreadCore.kMaxActors, 1728, ref ticks, ref maxUs);
             }
             // simler90 runs these two after the Sim loop, before the hot-spot pick. shortcut: the aging fix runs whole in one
             // tick (its per-townie body is inline, no method to call per item), spread it later if it shows as a hitch.
@@ -383,7 +384,7 @@ namespace Ts3Fixes
             {
                 Simulator.Sleep(0);
                 ticks++;
-                whole = !WorldGone();
+                whole = WaitWhileFrozen(1728, WorldGone) >= 0;
                 if (whole)
                 {
                     StopWatch aw = EaWatch();
@@ -396,14 +397,14 @@ namespace Ts3Fixes
             {
                 Simulator.Sleep(0);
                 ticks++;
-                whole = !WorldGone();
+                whole = WaitWhileFrozen(1728, WorldGone) >= 0;
                 if (whole) SimlerCall(sSimMissing, null, n, 10); // sleeps between households itself
             }
             if (whole)
             {
                 Simulator.Sleep(0); // the hot-spot pick gets a tick of its own, timed into the longest tick (docs/147 §6)
                 ticks++;
-                whole = !WorldGone();
+                whole = WaitWhileFrozen(1728, WorldGone) >= 0;
             }
             if (!whole) { c[183]++; EaLog("venue cleanup stopped: world gone"); return; }
             StopWatch w = EaWatch();
@@ -467,6 +468,9 @@ namespace Ts3Fixes
             c[184]++;
             sPetTask = Simulator.AddObject(new LoopTask(delegate
             {
+                // the build starts only live and running (docs/205 §2.3c); shortcut: EA's own sleeps inside body are not gated,
+                // a pause mid-build lets the CAS steps finish as in the game's path
+                if (WaitWhileFrozen(1729, WorldGone) < 0) { EaLog(what + " (ours) dropped: world gone"); return; }
                 int before = PetsInPools();
                 long t0 = Simulator.TicksElapsed();
                 try { body(); }
@@ -687,6 +691,7 @@ namespace Ts3Fixes
             StopWatch w = EaWatch();
             while (true)
             {
+                if (WaitWhileFrozen(1730, WorldGone) < 0) { sDecay.Abandon(); EaLog("relationship decay stopped: world gone"); return; }
                 w.Restart();
                 int stepped;
                 bool done = sDecay.Slice(EaSpreadCore.kMaxDecayPairs, EaSpreadCore.kSliceUs, delegate { return w.GetElapsedTime(); }, out stepped);
@@ -696,7 +701,6 @@ namespace Ts3Fixes
                 if (done) break;
                 Simulator.Sleep(0);
                 ticks++;
-                if (WorldGone()) { sDecay.Abandon(); EaLog("relationship decay stopped: world gone"); return; }
             }
             c[193] += ticks;
             if (maxUs > c[194]) c[194] = (int)maxUs;
