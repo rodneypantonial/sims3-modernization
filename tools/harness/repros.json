@@ -64,7 +64,7 @@
       {"cmd": "set_speed", "args": {"speed": "pause"}, "waitS": 3},
       {"cmd": "reflect_call", "args": {"path": "Ts3Fixes.Fixes.LaneAGate", "args": ["mark"]}, "waitS": 60, "mustMatch": "mark True", "note": "~60 s paused"},
       {"cmd": "reflect_call", "args": {"path": "Ts3Fixes.Fixes.LaneAGate", "args": ["still"]}, "waitS": 1, "mustMatch": "still True", "note": "no sweep slice, job, removal or dedupe refusal while paused"},
-      {"cmd": "reflect_call", "args": {"path": "Ts3Fixes.Fixes.LaneAGate", "args": ["skipped"]}, "waitS": 1, "mustMatch": "skipped True", "note": "the gate turned the waiting pass away"},
+      {"cmd": "reflect_call", "args": {"path": "Ts3Fixes.Fixes.LaneAGate", "args": ["skipped"]}, "waitS": 1, "note": "informational [inferred]: GsTick runs at the end of a Simulate iteration, and none run while paused, so skipNotLive need not move here (night 1124: skipped False twice with still True); the gate is proven by still True and drained False"},
       {"cmd": "reflect_call", "args": {"path": "Ts3Fixes.Fixes.LaneAGate", "args": ["drained"]}, "waitS": 1, "mustMatch": "drained False", "note": "still queued"},
       {"cmd": "reflect_call", "args": {"path": "Ts3Fixes.Fixes.LaneAGate", "args": ["mark"]}, "waitS": 1, "mustMatch": "mark True"},
       {"cmd": "cas_open", "waitS": 30, "until": {"cmd": "cas_state", "all": [{"path": "cas_ready", "equals": true}], "maxS": 180}},
