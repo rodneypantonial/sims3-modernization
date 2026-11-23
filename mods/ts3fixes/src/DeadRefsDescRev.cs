@@ -63,6 +63,8 @@ namespace Ts3Fixes
     // LC-7d (docs/336 §13): CareerManager.mJob / mSchool stores count as coworkers + formerboss writes (a job object swapped in
     // brings its references); the NRaas ones are pinned: SafeStore.Dispose notes its Sim, the rest mark the index dirty and the
     // next run is a seed walk (DeadRefsDescRevPins.cs). [1776] seed walks forced by a dirty mark, [1777] dirty marks.
+    // LC-7e (docs/336 §14): EA CareerManager.AssignJob / AssignSchool noted (the only EA job stores); [1778] sim hours this
+    // load, [1779] most dirty-forced seeds in one sim hour.
     public static partial class Fixes
     {
         static readonly DescRevIndex<SimDescription> sDd = new DescRevIndex<SimDescription>();
@@ -89,6 +91,10 @@ namespace Ts3Fixes
             Patch(typeof(Pregnancy), "StartFromMerge", typeof(DdPregMergeHook), "MergeHook", "MergeOrig");
             Patch(typeof(Pregnancy), "Continue", typeof(DdPregContinueHook), "ContinueHook", "ContinueOrig");
             Patch(typeof(PetPregnancy), "Continue", typeof(DdPetPregContinueHook), "ContinueHook", "ContinueOrig");
+            // LC-7e (docs/336 §14): the only EA stores of an Occupation into CareerManager.mJob / mSchool (IL census, every
+            // caller funnels through them: new job, rehire from QuitCareers, age-up / boarding school, university)
+            Patch(typeof(CareerManager), "AssignJob", typeof(DdAssignJobHook), "JobHook", "JobOrig");
+            Patch(typeof(CareerManager), "AssignSchool", typeof(DdAssignSchoolHook), "SchoolHook", "SchoolOrig");
         }
 
         static void DdGauges(int[] c)
@@ -107,6 +113,7 @@ namespace Ts3Fixes
             int[] c = PatchCounters();
             sDd.Reset(); sDdOpen = sDdDelta = false; sDdTaken = sDdLeft = sDdDuringDesc = sDdDuringSim = null;
             c[1755]++; DdGauges(c);
+            sDdDirty = false; sDdStartH = -1f; sDdDirtyHour = -1;
             if (ShortcutOn("deadrefdescrev")) DdUntrusted(); // under the load screen, not in the first live sweep
         }
 
@@ -174,6 +181,8 @@ namespace Ts3Fixes
         }
 
         static bool sDdDirty; // LC-7d: the next phase-4 run seeds (walks every description)
+        static float sDdStartH = -1f;
+        static int sDdDirtyHour = -1, sDdDirtyInHour;
 
         static void DdDirty()
         {
@@ -361,9 +370,18 @@ namespace Ts3Fixes
             sDdVerify = ShortcutOn("deadrefdeltaverify");
             sDdOpen = true;
             sDdTaken = sDdLeft = null;
-            bool full = !sDd.Idx.Seeded || SimClock.ElapsedTime(TimeUnit.Hours) - sDdFullH >= kDeadRefIdleHours;
+            float nowH = SimClock.ElapsedTime(TimeUnit.Hours);
+            if (sDdStartH < 0f) sDdStartH = nowH;
+            c[1778] = (int)(nowH - sDdStartH); // LC-7e: sim hours this load, for dirty seeds per sim hour
+            bool full = !sDd.Idx.Seeded || nowH - sDdFullH >= kDeadRefIdleHours;
             if (!full && sDd.OverCap(DdDescCount())) full = true; // bigger than the world explains: walk and seed again
-            if (!full && sDdDirty) { full = true; c[1776]++; } // LC-7d: a pinned job-swap writer ran since the last run
+            if (!full && sDdDirty) // LC-7d: a pinned job-swap writer ran since the last run
+            {
+                full = true; c[1776]++;
+                int h = (int)nowH;
+                if (h != sDdDirtyHour) { sDdDirtyHour = h; sDdDirtyInHour = 0; }
+                if (++sDdDirtyInHour > c[1779]) c[1779] = sDdDirtyInHour; // most in one sim hour
+            }
             sDdDirty = false;
             if (full)
             {
@@ -591,6 +609,20 @@ namespace Ts3Fixes
         {
             public void AddHook(SimDescription coworker) { AddOrig(coworker); DdNote(DdOwner(this)); }
             public void AddOrig(SimDescription coworker) { } // Occupation.AddCoworker
+        }
+
+        // LC-7e: CareerManager.AssignJob / AssignSchool store a job object that may already hold Coworkers / FormerBoss (a
+        // rehire from QuitCareers): note its owner after the store (null = removal, nothing new held)
+        public class DdAssignJobHook
+        {
+            public bool JobHook(Occupation c) { try { return JobOrig(c); } finally { if (c != null) DdNote(c.OwnerDescription); } }
+            public bool JobOrig(Occupation c) { return false; }
+        }
+
+        public class DdAssignSchoolHook
+        {
+            public bool SchoolHook(School s) { try { return SchoolOrig(s); } finally { if (s != null) DdNote(s.OwnerDescription); } }
+            public bool SchoolOrig(School s) { return false; }
         }
 
         public class DdSetBossHook

@@ -610,3 +610,37 @@ mismatch / refusal, verify 0 / 0. Offline: every package above scans to mask 0 e
 - The `SchoolBooter.Enroll` pin uses the `--hash-file` hash; .NET cannot load NRaasCareer's types offline, so the C#
   hash there differs (names missing). The game's hash should equal `--hash-file`'s [I-602-8]; a mismatch only leaves the
   kinds untrusted.
+
+## 14. LC-7e: EA job stores censused (I-602-13 closed)
+
+Built 2026-11-23 on `feature/lc7-desc-reverse-1123`, build lc7e, slots 1778-1779, same switch (default OFF).
+
+### 14.1 Census
+
+IL scan of Sims3GameplaySystems, Sims3GameplayObjects, Sims3StoreObjects (offline `DWS_JOBS=1 node
+tools/static/desc-writer-scan.ts <dlls>`: only `CareerManager::mJob` / `mSchool` stores, `= null` counted as removal) and the
+callgraph field writers (`fw` of the two fields) agree: four EA methods store a non-null job [verified IL + callgraph]. UI
+does not reference Sims3GameplaySystems; GameplayObjects and StoreObjects store none.
+
+| EA store | Callers (callgraph, one hop) | Paths it carries | Cover |
+|---|---|---|---|
+| `CareerManager.AssignJob(Occupation)` (`mJob = c`) | only `Occupation.AssignOccupation`, called from `Career` / `XpBasedCareer.SetAttributesForNewJob` (every career override funnels there; entered from `CareerManager.AcquireOccupation`) and `Occupation.LeaveJobNow` (null) | new job, job transfer (leave + acquire), rehire of a QuitCareers job object (keeps its Coworkers / FormerBoss), retirement rehire, school-to-career, university / vacation career swaps, OccupationEntryTuning joins (all through AcquireOccupation) | new hook `DdAssignJobHook`: notes the owner after the store |
+| `CareerManager.AssignSchool(School)` (`mSchool = school`) | only `School.AssignOccupation` (from the same SetAttributesForNewJob path: `SimDescription.AssignSchool`, age-up, boarding school, moving, imaginary friend, Urnstone) | age-up and school assignment, boarding-school return | new hook `DdAssignSchoolHook`: notes the owner |
+| `CareerManager.set_School` | only `School.LeaveJobNow`, stores null | removal | none needed |
+| `CareerManager.ImportContent` | load, travel return, CAS import | a job read from the stream | G1 import hold (§11) |
+| `CareerManager.OnLoadFixup` | load | null stores only | none needed |
+
+A new `CareerManager` (SimDescription.cs, 4 sites) starts with no job. Travel return and the university / vacation swaps do
+not store a live job object outside these: they import (ImportContent) or acquire (AssignJob / AssignSchool) [verified
+callgraph: no other `fw` writer]. Noting the owner after the store is exact for any caller: DdNote re-reads what the owner's
+job holds.
+
+Side find: Sims3StoreObjects has 15 reflection-guard hits (slot machine, blackjack, poker, roulette, ballet barre,
+turnstile: skill reports through reflection). EA core is not scanned in game, so they change nothing; noted for the guard's
+false-positive rate.
+
+### 14.2 Dirty seed frequency
+
+`[1778]` sim hours since the first phase-4 run of this load, `[1779]` most dirty-forced seed walks in one sim hour. Agent:
+`deadrefdescrev_sim_hours`, `_dirty_max_per_simh`, `_dirty_per_simh_x100` (`[1776]` x 100 / `[1778]`). The lc7 correctness
+jobs (smoke, correct, nraas, nraas-full) read them into the verdict; no threshold until a run shows the SP rate.

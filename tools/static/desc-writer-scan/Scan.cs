@@ -33,6 +33,9 @@ static class DescWriterScanOffline
         fields["Sims3.Gameplay.Careers.CareerManager::mSchool"] = DescWriterScan.KCoworkers | DescWriterScan.KFormerBoss;
         Dictionary<string, bool> lists = new Dictionary<string, bool>();
         lists["Sims3.Gameplay.Careers.Occupation::Coworkers"] = true;
+        // DWS_JOBS=1 (docs/336 §14 census): only CareerManager.mJob / mSchool stores, EA assemblies included, every writer listed
+        bool jobs = Environment.GetEnvironmentVariable("DWS_JOBS") == "1";
+        if (jobs) { foreach (string k in new List<string>(fields.Keys)) if (!k.StartsWith("Sims3.Gameplay.Careers.CareerManager::")) fields.Remove(k); lists.Clear(); }
         Dictionary<string, bool> allowed = new Dictionary<string, bool>();
         foreach (string k in new string[] { "Ts3Fixes.Fixes::DescriptionHolders", "Ts3Fixes.Fixes::DdSetPregnancy", "Ts3Fixes.Fixes::TakeARiskCheck", "Ts3Fixes.Fixes::.cctor" }) allowed[k] = true;
         string[] core = { "mscorlib", "System", "System.Xml", "ScriptCore", "SimIFace", "Sims3GameplaySystems", "Sims3GameplayObjects", "Sims3Metadata", "Sims3StoreObjects", "UI" };
@@ -58,7 +61,7 @@ static class DescWriterScanOffline
                     }
                     catch (Exception e) { Console.WriteLine("hash " + a.GetName().Name + " " + tm + " not loadable offline: " + e.GetType().Name); }
                 }
-            bool refs = false;
+            bool refs = jobs && a.GetName().Name == "Sims3GameplaySystems";
             foreach (AssemblyName rn in a.GetReferencedAssemblies()) if (rn.Name == "Sims3GameplaySystems") refs = true;
             if (!refs) { Console.WriteLine(a.GetName().Name + ": no Sims3GameplaySystems reference, skipped"); continue; }
             DescWriterScan.Result r = new DescWriterScan.Result();
@@ -87,7 +90,7 @@ static class DescWriterScanOffline
                 Console.WriteLine(a.GetName().Name + ": pinned " + pm.Key.Key + (pm.Key.Hook != null ? " (hook " + pm.Key.Hook + ")" : " (no hook: event or removals only)"));
             }
             foreach (string m in mism) Console.WriteLine(a.GetName().Name + ": pin hash mismatch " + m);
-            DescWriterScan.ScanTypes(a.GetName().Name, types, skip, al, DescWriterScan.ReflectionBody, fields, lists, r, 30);
+            DescWriterScan.ScanTypes(a.GetName().Name, types, skip, al, DescWriterScan.ReflectionBody, fields, lists, r, jobs ? 100000 : 30);
             if (missing > 0) Console.WriteLine(a.GetName().Name + ": " + missing + " of " + types.Length + " types not loadable offline (" + why + ")");
             sw.Stop();
             all.Mask |= r.Mask; all.Methods += r.Methods; all.Unreadable += r.Unreadable;

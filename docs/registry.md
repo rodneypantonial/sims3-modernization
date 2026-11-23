@@ -823,8 +823,10 @@ Source of truth: the comment block above `PatchCounters()` in `mods/ts3fixes/src
 | 1758-1769 | reserved (lc7-desc-reverse-1123, `fixes-1758`) | DeadRefsDescRev.cs writer scan (LC-7b): foreign writers per kind x4, untrusted mask, assemblies, methods, unreadable, scan us, pregnancy-event notes, import held notes, untrusted-kind steps |
 | 1770-1775 | reserved (lc7-desc-reverse-1123, `fixes-1770`) | deadrefdescrev LC-7c: unresolvable-token methods, reflection hits, pinned hooks installed / hash mismatches / refused, pins covered without a hook (docs/336 §12) |
 | 1776-1777 | reserved (lc7-desc-reverse-1123, `fixes-1776`) | deadrefdescrev LC-7d: seed walks forced by a dirty mark, dirty marks from pinned job-swap writers (docs/336 §13) |
+| 1778-1779 | reserved (lc7-desc-reverse-1123, `fixes-1778`) | deadrefdescrev LC-7e: sim hours this load, most dirty-forced seed walks in one sim hour (docs/336 §14) |
 | 1776-1777 | reserved (lc7-desc-reverse-1123, `fixes-1776`) | deadrefdescrev LC-7d: seed walks forced by a dirty-hook writer (job swaps), dirty marks (docs/336 §13) |
-| **1778+** | next free | reserve here  |
+| 1778-1779 | reserved (lc7-desc-reverse-1123, `fixes-1778`) | deadrefdescrev LC-7e: sim hours since the first phase-4 run this load, most dirty-forced seed walks in one sim hour (docs/336 §14) |
+| **1780+** | next free | reserve here  |
 
 Adding slots: raise the array size in **both** `Fixes.cs` (`PatchCounters`, `new int[122]`) and `PatchHandlers.cs` (`?? new int[122]`), extend the `Fixes.cs` comment block, and read the new slots in `PatchHandlers.cs` behind `if (c.Length > N)` so an older mod build still answers.
 
