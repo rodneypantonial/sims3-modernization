@@ -834,6 +834,7 @@ Source of truth: the comment block above `PatchCounters()` in `mods/ts3fixes/src
 | 1658-1661 | reserved (lc1-exact-cuts-1123, `fixes-1658`) | DeadRefs.cs deadrefexact (docs/333 LC-1): partitions, partition objects, shared event reads, event re-reads |
 | 1662-1668 | reserved (lc4-viewer-push-1123, `fixes-1662`) | UnseenViewers.cs viewerridehooks (docs/333 LC-4): hook adds, set wakes, set Sims tested, floor walks, floor misses, shadow wakes, shadow mismatches |
 | 1669-1670 | reserved (lc1-exact-cuts-1123, `fixes-1669`) | DeadRefs.cs deadrefexactverify (docs/334): partition lists compared, mismatches |
+| 1699-1706 | reserved (cp34-lanea-consumers-1123, `fixes-1699`) | LaneA.cs (docs/321 §10): managed lane A tables size + high water (envlist lots, teleport placements, gohome loop, doorgen per-lot sends) |
 | 1727 | reserved (deadref-pause-gate-1123, `fixes-1727`) | DeadRefs.cs deadref_paused_waits: sweep frames waited while paused or the clock is frozen |
 | 1728-1733 | reserved (pausegate-spread-1123, `fixes-1728`) | pause gate paused waits: easpreadlots, easpreadpets, easpreaddecay, overwatch (task starts, chain, stuck, inventory), errortrapspread, savecleanup spread |
 | 1734-1742 | reserved (pausegate-drains-1123, `fixes-1734`) | pause-gate waits: stuckcheck drain, watchdog, replanspread, autlive drops, wildflower, disposespread, aptleave, boattrip; replanspread household run at once |
@@ -1090,6 +1091,7 @@ v128 total: 5183 int32 (docs/189 §4 phase 4: v128 TakeForeign at 0x50DC after t
 | v220 | 0.36.295-mdt1 feature/modtime-master-1120 (`native-v220`; after v219 and the v215-v218 hold `resV215_218[64]` at 0x6908, version field stays 912) | 0x6A18-0x6A37 | [Diag] ModTime (`modtime.cpp`, docs/298): `mdtOn` (switch read-back), `mdtHz` (ModTimeHz in force), `mdtSamples` live, `mdtLoadSamples` load / menu phase, `mdtOverheadUs` sim thread stopped (sum), `mdtAsm` assemblies seen, `mdtHitches` live iterations >= 250 ms, `mdtBusyPct` sim thread CPU / wall while live |
 | v221 | reserved (offload-other-1120, `native-v221`) | 0x6A38-0x6AF7 | [OtherSplit] untimed sim-thread bucket timers (docs/28 §0.3): pass, services per slot, pre-loco, publish wrapper, pump, idle/pacing |
 | v222 | 0.36.295-tsk1 feature/mod-seam-budget-1120 (`native-v222`; after the v221 hold `resV221[48]` at 0x6A38, version field stays 912) | 0x6AF8-0x6B47 | [Diag] TaskSeam (`taskseam.cpp`, docs/308): `tskOn` (read-back), `tskSites` (bit 0 RunTask sites, bit 1 invoke sites), `tskRuns`, `tskRunMs`, `tskInvRuns`, `tskInvMs`, `tskOwners`, `tskModMs`, `tskNpcMs` (npc-candidate), `tskSelfNs`, `tskMaxRunMs`, `tskIters`; `tskSpare[8]` at 0x6B28 held for the [ModBudget] handoff (docs/302 §3 #4) |
+| v223 | cp1-lotgen-1123 (`native-v223`), built 2026-11-23 | 0x6B48-0x6B5F | CP-1 lot hub (lotstream.cpp, docs/321 §8): lhReady, lhLotGen, lhWorldGen, lhAdds, lhRemoves, lhFired |
 | v224 | 0.36.300-pausegate4 bugfix/pausegate-native-1123 (`native-v224`; after the v223 hold `resV223[6]` at 0x6B48 held for cp1-lotgen-1123, version field stays 912) | 0x6B60-0x6B73 | pause gate (docs/205 §2.3e): `pgFrozenSpans` (+0x6B60; [UnseenFallback] Sites: frozen spans ts3fixes opened with code 27), `pgFrozenHolds` (FinishWalk holds carried through a frozen span), `pgEpochStale` (+0x6B68; [RouteAsync] jobs from before a Build/Buy exit or lot rebuild planned again synchronously, at claim or collect), `pgBbDrains` (deferred [Discourage] records drained at the OnExitBuildBuy gate entry), `pgBbSkips` (+0x6B70; that drain skipped) |
 | **v225** | next | after v224 (+0x6B74) | reserve here |
 
@@ -1208,7 +1210,8 @@ ts3fixes `DiagSend(op, lo)` (`UserDiag.cs`): `Route.GetOption2` with optHi = `0x
 | 62 | `PcCheck.cs` / `pccheck.cpp` | [PcCheck] (docs/299): hi 0 with lo 0 on?, with lo = one PC_* bit: problem set and Notify=1?; hi 1 sim hour `lo` ended; hi 2 world quit. 62 = the same op as on the docs/298 diag branch (61 = its [Diag] ModTime) |
 | 63 | `AdaptDiag.cs` / `adaptdiag.cpp` | [AdaptDiag] (docs/316, kit diag ini only): hi&0xFF 0 activity `lo` (0xFF = probe: on?); 1 bit (hi>>8) of the install-check missing count; 2 world quit (report); 3 swapinvokediag asked this session?; 4 bit (hi>>8) of the kit-test InduceScriptErrors count |
 | 48 | `FglInBound.cs` / `fglprof.cpp` | fglinbound (docs/682 §9): lo 1 = this thread's next FindGoodLocation search is `FindGoodLocationNearby`'s indoors stage with `IsInside` as its check (`[FglInside]` may answer facing tests on tiles without a room), lo 0 = over; answers 1 when `[FglInside]` is installed |
-| **38-39, 42-47, 49-60, 63+** | next free | add a row with the `case` (38-39 and 42-47 are in use on contributor branches not yet in this repo) |
+| 49 | `LotHub.cs` / `lotstream.cpp` | CP-2 lot hook (docs/321 §9): hi&0xFF 0 pop the next lot event (1 = popped; the first pop arms the native queue), 1 bit (hi>>8) of its lot id low dword, 2 it is a remove, 3 it is the overflow event, 4 CP-1 hub installed |
+| **38-39, 42-47, 50-60, 63+** | next free | add a row with the `case` (38-39 and 42-47 are in use on contributor branches not yet in this repo) |
 
 ## ts3native `ts3native_readydrain` export (`ReadyDrainCounters` in `native/ts3native/ts3native.cpp`)
 
@@ -1253,6 +1256,13 @@ Separate struct of `LONG`, not versioned (`[EaCrashFixes] SlaveUnlink` and `Dead
 |---|---|
 | 0x00-0x17 | `unlinkOn` (SlaveUnlink installed), `tripOn` (DeadSlaveTrip installed), `sets` (slave lists recorded at Route.Start, 0x955809), `unlinks` (destroyed slaves taken off a live master list; "ea fix: SlaveUnlink" lines), `overflow` (slaves not recorded: 64-pair table full), `tripHits` (destroyed slave answered null at an avoidance read; "ea fix: DeadSlaveTrip" lines, stays 0 with SlaveUnlink=1) |
 | 0x18-0x23 | `cap` (pairs the table holds now: 64, doubled when every pair is live, up to 65,536), `hw` (most pairs held at once), `grows` (times it doubled; "ea fix: SlaveUnlink: ... table grown" lines); docs/321 H4, 0.36.299-ucap1. `overflow` now counts only lists refused at the 65,536-pair ceiling |
+
+## ts3native `ts3native_lanea` export (`Ts3nLaneA` in `native/ts3native/lanea.cpp`)
+
+docs/321 §10 (0.36.299-cp34): lane A consumers. `version` (1), `n` (8), then per row five `LONG`: `on` (its `[LaneA]` key),
+`cur` (rows now, sampled at each event), `hw` (most rows seen), `clears` (world resets), `drops` (rows dropped by a lot
+remove). Rows in order: `asSimIds`, `asTier`, `asLotTier`, `asLite`, `spDoor`, `doorHold`, `rd`, `eo`. Append rows at the
+end only.
 
 ## ts3native `ts3native_caps` export (`Ts3nCaps` in `native/ts3native/caps.h`)
 

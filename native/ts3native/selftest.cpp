@@ -3658,6 +3658,91 @@ static void TestLotStream() {
     memset(&k.lsReady, 0, (offsetof(Ts3nCounters, lsLogDropped) - offsetof(Ts3nCounters, lsReady) + 4));
 }
 
+// --- CP-1 lot hub (docs/321 §8): generation counter + events through the real hooks, both [LotStream] modes ---
+struct LhSeen { int n, kind; const u8* lot; LONG gen; void* ctx; };
+static void LhFakeSub(int kind, const u8* lot, LONG gen, void* ctx) {
+    LhSeen* s = (LhSeen*)ctx;
+    s->n++, s->kind = kind, s->lot = lot, s->gen = gen, s->ctx = ctx;
+}
+#include "lanea-test.h"  // docs/321 §10 [LaneA]
+static void TestLotHub() {
+    Ts3nCounters& k = ts3native_counters;
+    memset(&k.lhReady, 0, offsetof(Ts3nCounters, lhFired) - offsetof(Ts3nCounters, lhReady) + 4);
+    g_lhSubN = 0;
+    g_lsAddOrig = g_lsRemoveOrig = LsFakeExec;
+    static LhSeen a, b;
+    assert(LotHubSubscribe(LhFakeSub, &a) && LotHubSubscribe(LhFakeSub, &b) && g_lhSubN == 2);
+
+    // [LotStream] off (Mode 0): the game's call runs first, then the hub; return value kept
+    k.lsMode = 0;
+    const int e0 = g_lsFakeExecs;
+    assert(LsAddHook(g_lsCallAdd, NULL) == 0x55 && g_lsFakeExecs == e0 + 1);
+    assert(k.lhAdds == 1 && k.lhRemoves == 0 && k.lhLotGen == 1 && k.lhWorldGen == 0 && k.lhFired == 2);
+    assert(a.n == 1 && a.kind == LH_ADD && a.lot == g_lsLot && a.gen == 1 && a.ctx == &a && b.n == 1 && b.ctx == &b);
+    assert(k.lotAdds == 0);  // no [LotStream] measurement in mode 0
+    // another fn on the execute is not a lot event
+    assert(LsAddHook(g_lsCallOther, NULL) == 0x55 && k.lhLotGen == 1 && a.n == 1);
+    assert(LsRemoveHook(g_lsCallAdd, NULL) == 0x55 && k.lhLotGen == 1 && k.lhRemoves == 0);  // add fn on the remove execute
+    assert(LsRemoveHook(g_lsCallRemove, NULL) == 0x55 && k.lhRemoves == 1 && k.lhLotGen == 2 && a.kind == LH_REMOVE && a.gen == 2);
+
+    // [LotStream] measuring (Mode 1): one hub event per call too, after the measurement
+    k.lsMode = 1;
+    assert(LsAddHook(g_lsCallAdd, NULL) == 0x55 && k.lotAdds == 1 && k.lhAdds == 2 && k.lhLotGen == 3 && a.n == 3 && b.n == 3);
+    assert(LsAddHook(g_lsCallOther, NULL) == 0x55 && k.lhLotGen == 3);
+    k.lsMode = 0;
+
+    // world events: both generations move, lot NULL, gen = the lot generation
+    LotHubFire(LH_WORLD_LOAD, NULL);
+    assert(k.lhWorldGen == 1 && k.lhLotGen == 4 && a.kind == LH_WORLD_LOAD && a.lot == NULL && a.gen == 4 && k.lhAdds == 2);
+    LotHubFire(LH_WORLD_QUIT, NULL);
+    assert(k.lhWorldGen == 2 && k.lhLotGen == 5 && a.kind == LH_WORLD_QUIT && k.lhFired == 10);
+
+    // no subscribers: counters still move
+    g_lhSubN = 0;
+    LsAddHook(g_lsCallAdd, NULL);
+    assert(k.lhLotGen == 6 && k.lhFired == 10 && a.n == 5);
+    // table full: refused, logged, nothing overwritten
+    // duplicate subscribe (re-init) keeps one row
+    assert(LotHubSubscribe(LhFakeSub, &b) && LotHubSubscribe(LhFakeSub, &b) && g_lhSubN == 1);
+    g_lhSubN = 0;
+    static LhSeen many[kLhSubsMax];
+    for (int i = 0; i < kLhSubsMax; i++) assert(LotHubSubscribe(LhFakeSub, &many[i]));
+    assert(!LotHubSubscribe(LhFakeSub, &a) && g_lhSubN == kLhSubsMax);
+    g_lhSubN = 0;
+
+    // CP-2 op 49 queue: unarmed = nothing kept; armed by the first pop; FIFO with kind and id bits; world event clears it;
+    // a full queue hands out one overflow event first and drops the rest
+    assert(g_lhQN == 0 && !g_lhQArmed);  // the events above came before any pop
+    assert(LhOp(4) == 0);  // lhReady 0 here
+    assert(LhOp(0) == 0 && g_lhQArmed);
+    *(DWORD*)(g_lsLot + 0x48) = 0x80000005;
+    LsAddHook(g_lsCallAdd, NULL);
+    *(DWORD*)(g_lsLot + 0x48) = 7;
+    LsRemoveHook(g_lsCallRemove, NULL);
+    assert(LhOp(0) == 1 && LhOp(2) == 0 && LhOp(3) == 0 && LhOp(1 | 0 << 8) == 1 && LhOp(1 | 1 << 8) == 0 && LhOp(1 | 2 << 8) == 1 && LhOp(1 | 31 << 8) == 1);
+    assert(LhOp(0) == 1 && LhOp(2) == 1 && LhOp(1 | 1 << 8) == 1 && LhOp(1 | 31 << 8) == 0);
+    assert(LhOp(0) == 0);
+    LsAddHook(g_lsCallAdd, NULL);
+    LotHubFire(LH_WORLD_LOAD, NULL);
+    assert(g_lhQN == 0 && LhOp(0) == 0);
+    for (int i = 0; i < kLhQ + 3; i++) LsAddHook(g_lsCallAdd, NULL);
+    assert(g_lhQN == kLhQ && g_lhQOver);
+    assert(LhOp(0) == 1 && LhOp(3) == 1 && LhOp(2) == 0 && g_lhQN == 0 && !g_lhQOver && LhOp(0) == 0);
+    *(DWORD*)(g_lsLot + 0x48) = 1;
+    g_lhQArmed = false;
+
+    // install: kill switch, then refused without the game's prologues (both checked before either is written)
+    wchar_t tmp[MAX_PATH], ini[MAX_PATH];
+    GetTempPathW(MAX_PATH, tmp);
+    swprintf_s(ini, L"%sts3n-selftest-lothub-%lu.ini", tmp, GetCurrentProcessId());
+    WritePrivateProfileStringW(L"LotHub", L"Enabled", L"0", ini);
+    assert(!ApplyLotHub(ini) && k.lhReady == 0);
+    DeleteFileW(ini);  // no file = default Enabled=1
+    assert(!ApplyLotHub(ini) && k.lhReady == 0 && g_lsAddOrig == LsFakeExec);
+    memset(&k.lhReady, 0, offsetof(Ts3nCounters, lhFired) - offsetof(Ts3nCounters, lhReady) + 4);
+    memset(&k.lsReady, 0, (offsetof(Ts3nCounters, lsLogDropped) - offsetof(Ts3nCounters, lsReady) + 4));
+}
+
 // --- [Verify]: every probe through its real stub, trampoline and leave thunk on a dummy (nop prologue, mov eax; ret 8) ---
 typedef DWORD(__fastcall* VfDummyFn)(DWORD ecx, DWORD edx, DWORD a1, DWORD a2);
 static VfDummyFn g_vfDummy[VF_N];
@@ -14829,6 +14914,8 @@ int main(int argc, char** argv) {
     TestGcRoots();  // docs/67 §22.4
     TestArenaTail();  // docs/67 §22.7
     TestLotStream();
+    TestLotHub();  // CP-1 (docs/321 §8)
+    TestLaneA();  // CP-3/CP-4 (docs/321 §10)
     TestVerify();
     TestRouteSites();
     TestRouteEnforce();

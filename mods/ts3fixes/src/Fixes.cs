@@ -3017,6 +3017,8 @@ namespace Ts3Fixes
                 return true;
             }
             static readonly Dictionary<ulong, long> sLastShortcut = new Dictionary<ulong, long>();
+            internal static int LoopCount { get { return sLastShortcut.Count; } }  // lanealoop (LaneA.cs, docs/321 L15)
+            internal static void LoopClear() { sLastShortcut.Clear(); }
             static readonly long kLoopTicks = Sims3.Gameplay.Utilities.SimClock.ConvertToTicks(10f, Sims3.Gameplay.Utilities.TimeUnit.Minutes);
 
             // Townie, alone, standing, going to its own ordinary lot, and neither it nor that lot near the camera or the
