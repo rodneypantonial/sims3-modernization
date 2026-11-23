@@ -214,6 +214,39 @@ namespace Ts3Fixes
         }
     }
 
+    // docs/333 LC-7 (deadrefdescrev): a DeltaIndex over phase-4 holders (SimDescriptionId -> the description), keyed by
+    // the description or Sim each one references. The holder objects are kept here so a pass resolves an id without
+    // SimDescription.Find (a walk of every household). Drop takes a disposed holder out at its event; Prune drops ids whose
+    // holder is gone and every entry naming an id no longer held; any reset of the index (overflow, a switch off) clears
+    // the holder map too, so nothing outlives the index.
+    public sealed class DescRevIndex<T> where T : class
+    {
+        public readonly DeltaIndex Idx = new DeltaIndex();
+        readonly Dictionary<ulong, T> mObj = new Dictionary<ulong, T>();
+        public int Holders { get { Sync(); return mObj.Count; } }
+        public bool Live { get { return Idx.Seeded || Idx.Seeding; } }
+        void Sync() { if (!Live && mObj.Count > 0) mObj.Clear(); } // the index reset itself (pending overflow)
+        public void Reset() { Idx.Reset(); mObj.Clear(); }
+        public void BeginSeed() { Reset(); Idx.BeginSeed(false); }
+        public void Hold(ulong id, T o) { Sync(); if (Live) mObj[id] = o; }
+        public T Get(ulong id) { T o; return mObj.TryGetValue(id, out o) ? o : null; }
+        public bool Drop(ulong id) { return mObj.Remove(id); }
+        public int Prune(Predicate<T> gone)
+        {
+            Sync();
+            List<ulong> dead = new List<ulong>();
+            foreach (KeyValuePair<ulong, T> kv in mObj) if (gone(kv.Value)) dead.Add(kv.Key);
+            foreach (ulong id in dead) mObj.Remove(id);
+            return Idx.Prune(delegate(ulong id) { return !mObj.ContainsKey(id); }, false);
+        }
+        public bool OverCap(int live)
+        {
+            if (!Idx.OverCap(live) && mObj.Count <= 2 * live + 1024) return false;
+            if (Live) { Idx.Reset(); Idx.Overflows++; }
+            mObj.Clear(); return true;
+        }
+    }
+
     // docs/336 §9 (LC-6a part 1, deadrefperlot): the objects the sweep's typed phases need (Sims, fish, cars and boats,
     // horseshoe courts, dartboards: kind bits), kept per lot so a pass gathers them without the world snapshot. Ids only:
     // lot id -> (object id -> kind bits), plus object id -> lot id. Filled from a full snapshot (Seed), kept by the

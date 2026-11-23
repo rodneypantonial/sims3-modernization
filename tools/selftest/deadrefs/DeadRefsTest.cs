@@ -80,6 +80,7 @@ static class DeadRefsTest
         DeltaIndexChecks();
         PinChecks();
         PerLotChecks();
+        DescRevChecks();
         // SimFrozenCore (docs/205 §2.3b): the gate, and the clock-still memory
         Check(!SimFrozenCore.FrozenOrNotLive(true, false, false, false), "frozen: live, running = act");
         Check(SimFrozenCore.FrozenOrNotLive(false, false, false, false), "frozen: CAS / Buy / Build / Edit Town = wait");
@@ -258,6 +259,43 @@ static class DeadRefsTest
             default: return false;
         }
     }
+
+    // docs/333 LC-7 (deadrefdescrev): holder map + index; a disposed holder leaves at once; 50 cycles end at 0
+    sealed class Desc { public ulong Id; public bool Gone; public ulong Ref; }
+    static void DescRevChecks()
+    {
+        DescRevIndex<Desc> x = new DescRevIndex<Desc>();
+        Desc a = new Desc { Id = 1, Ref = 2 }, b = new Desc { Id = 2, Ref = 1 };
+        x.Hold(1, a); Check(x.Holders == 0, "descrev: nothing held while unseeded");
+        x.BeginSeed(); x.Hold(1, a); x.Idx.NoteDesc(2, 1); x.Hold(2, b); x.Idx.NoteDesc(1, 2); x.Idx.EndSeed();
+        Check(x.Holders == 2 && x.Idx.Entries == 2 && x.Get(1) == a, "descrev: seeded");
+        b.Gone = true; x.Drop(2); x.Idx.MarkDesc(2); // b disposed: its event drops it and marks its key
+        int fk, fu; Dictionary<ulong, bool> t = x.Idx.TakeHolders(out fk, out fu);
+        Check(t.Count == 1 && t.ContainsKey(1) && fk == 1, "descrev: the holder of the disposed one is taken");
+        Check(x.Prune(delegate(Desc d) { return d.Gone; }) == 1 && x.Idx.Entries == 0 && x.Holders == 1, "descrev: prune drops entries of a dropped holder");
+        for (int i = 0; i < kPendingOverflowProbe; i++) x.Idx.MarkDesc((ulong)(1000 + i));
+        Check(!x.Live && x.Holders == 0, "descrev: an index overflow clears the holder map");
+        x.BeginSeed(); x.Idx.EndSeed();
+        List<Desc> all = new List<Desc>();
+        Random rng = new Random(7);
+        for (int cycle = 0; cycle < 50; cycle++)
+        {
+            List<Desc> mine = new List<Desc>();
+            for (int k = 0; k < 20; k++)
+            {
+                Desc d = new Desc { Id = (ulong)(10000 + cycle * 100 + k), Ref = (ulong)rng.Next(1, 40) };
+                mine.Add(d); x.Hold(d.Id, d); x.Idx.NoteDesc(d.Ref, d.Id);
+            }
+            x.Idx.MarkDesc((ulong)rng.Next(1, 40));
+            foreach (ulong id in x.Idx.TakeHolders(out fk, out fu).Keys) { Desc d = x.Get(id); if (d != null && !d.Gone) x.Idx.NoteDesc(d.Ref, d.Id); } // re-note
+            foreach (Desc d in mine) { d.Gone = true; x.Drop(d.Id); } // every holder of this cycle disposed
+            x.Prune(delegate(Desc d) { return d.Gone; });
+            if (x.OverCap(5)) Check(false, "descrev: cap hit in the cycle test");
+        }
+        Check(x.Holders == 0 && x.Idx.Entries == 0 && x.Live, "descrev: 50 cycles end at 0 holders and 0 entries");
+        x.Reset(); Check(!x.Live && x.Holders == 0, "descrev: load reset");
+    }
+    const int kPendingOverflowProbe = DeltaIndex.kPendingMax + 2;
 
     static void DeltaIndexChecks()
     {

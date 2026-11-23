@@ -283,3 +283,93 @@ Measured by `deadrefperlot_gather_us`, `deadrefcadence_snapshots` and the phase 
 - `GameObject.Init` / `Destroy` / `InternalOnSetLotCurrent` are hot: with the switch off each costs a field test.
 - A long writer (playpen idle, register tending) keeps its pinned objects in every slim pass while it runs (a handful of
   objects per running writer).
+
+## 10. LC-7: phase 4 from a reverse index (`deadrefdescrev`)
+
+Built 2026-11-23 (branch `feature/lc7-desc-reverse-1123` off LC-6a d42198361 + the pause gate ff85f8311), NOT RUN.
+Ledger §601. Slots 1744-1757.
+
+### 10.1 Measured gain basis (M-1, `loopcost-measure-1123`, 10-min natural play, not timing) [measured]
+
+| | BP | IP | SV |
+|---|---:|---:|---:|
+| p4 ms / items (household descriptions) | 166 / 24 393 | 194 / 27 751 | 201 / 19 819 |
+| p1 + p2 + p3 ms (stay event-gated) | 68 | 60 | 91 |
+| Sim-group runs (passes - skipped) | 91 / 112 | 111 / 131 | 89 / 106 |
+| `lcm_ev_descdisposed` / `lcm_ev_simdestroyed` | 96 / 340 | 75 / 306 | 61 / 225 |
+| sweep total ms | 6 030 | 7 297 | 8 515 |
+
+p4 costs ~6.8-10 us per description and runs on almost every Sim-group run, because a Sim is destroyed every ~2 s of
+play. p4 is ~0.28-0.34 ms/s at 1x (2.4-2.8% of the sweep now) and linear in descriptions x runs: ~3 ms/s at 10x before
+any rise in the event rate [inferred]. After LC-5 / LC-6 remove p10 and the gathers, p1-p4 are the 75% of the remainder
+that docs/333 §3.2 names. LC-7 attacks p4 only. p1-p3 stay event-gated as designed: they are 60-91 ms per 10 min and walk
+dictionaries that have no cheaper key.
+
+### 10.2 Design
+
+- `DescRevIndex<SimDescription>` (DeadRefsCore.cs) wraps a `DeltaIndex`. Each holder SimDescriptionId is filed under the
+  SimDescriptionId it references (coworker, FormerBoss, chess challenger) or under the ObjectId of the pregnancy dad Sim.
+  A holder whose reference is already gone when it is noted goes into the unkeyed set. The holder objects are kept so a
+  pass needs no `SimDescription.Find`, which walks every household.
+- `kSimDestroyed` / `kSimDescriptionDisposed` (the existing listeners) mark the key. A disposed holder leaves the map at
+  its own event.
+- Phase 4 with the switch on: the first run after a load, an unseeded index, an index over its cap, or a run 4 sim hours
+  after the last full run (`kDeadRefIdleHours`, the docs/333 floor) walks every description and seeds. Every other run
+  takes the holders of the marked keys plus the unkeyed set and steps only those that are in the walk
+  (`Household.EverySimDescription` membership, tested per holder). The body is `DescriptionHolders`, unchanged.
+  Stepped holders are noted again.
+- Writers hooked (post) [verified decompiled, every assembly grepped]: `Occupation.AddCoworker(SimDescription)` (no
+  override), `School.SetCoworkersAndBoss` and `AcademicCareer.SetUpStudent` (direct `Coworkers.Add` on both sides: the
+  owner and each coworker are noted again), `Career.SetBoss`, `Occupation.ImportContent` (FormerBoss),
+  `LogicSkill.FindSuitableChessRankOpponent` (the only challenger writer; Batch591Logic invokes it, so the hook runs there
+  too), `Pregnancy.StartInternal(Sim, SimDescription)` / `StartFromMerge` (the public field `SimDescription.Pregnancy` is
+  set there), `Pregnancy.Continue`, `PetPregnancy.Continue` (`CheckForDad` is not swapped: DeadRefs.cs invokes it by reflection; its EA caller `StartFromMerge` is hooked). A Career clone starts from the
+  static template, which has no references [inferred, I-601-2]. Mods write these public fields without the hooks, so the
+  4 h full walk stays as the floor.
+- Pause: the hooks are bookkeeping and run in any mode. Phase 4 runs only inside the sweep, which waits while the game is
+  frozen (`SimFrozenOrNotLive`, DrWaitWhileFrozen) and stops outside live mode.
+- Household Sims are included. This is an exact speedup: the same body runs, on the holders that can have changed.
+- The #100 empty-outfit count (c[392]) is updated by full and verify runs only.
+
+### 10.3 Verify (`deadrefdeltaverify`, test only)
+
+On a delta run every description is walked. A **miss** is a description outside the taken holders that holds a gone
+reference no event of this run explains (`DdGoneRefs`: the read-only tests of `DescriptionHolders`, less keys marked
+since the take). An **extra** is a taken holder in a walk household that the walk never reached. Both are logged (first
+5) and counted, and both must stay 0. A miss is still cleaned by the walk, so verify runs behave like the full sweep.
+
+### 10.4 Leaks
+
+Holder objects drop at their dispose event. `Prune` runs every delta run and drops gone holders plus every entry
+naming an id no longer held. Any index reset (pending overflow, cap of 2 x descriptions + 1024, switch off at a hook
+call) clears the holder map too. The index resets at every world load (`DdLoadReset`). A stopped phase 4 resets it.
+Gauges: entries [1746], holders [1747], high-water [1757]. Offline selftest (tools/selftest/deadrefs): seed, take,
+dispose-drop, prune, overflow-clears-map, and a 50-cycle churn that ends at 0 holders and 0 entries.
+
+### 10.5 Switches and counters
+
+`deadrefdescrev` (`kDeadRefDescRev`, default OFF; needs deadrefsweep + deadrefcadence). Agent names `deadrefdescrev_*`:
+[1744] `runs` (delta runs), [1745] `stepped`, [1746] `index`, [1747] `holders`, [1748] `notes`, [1749] `seeds` (full
+runs), [1750] `verify_checked`, [1751] `verify_miss`, [1752] `verify_extra`, [1753] `unseeded_off`, [1754] `pruned`,
+[1755] `resets`, [1756] `overflows`, [1757] `high`.
+
+### 10.6 Builds and queues
+
+- `ts3fixes.package.lc7-desc-reverse-1123` (copy `game-copy/ts3fixes.package.lc7a`), agent
+  `ts3agent.package.lc7-desc-reverse-1123` (copy `game-copy/ts3agent.package.lc7a`).
+- `lc7-desc-correct-1124` (correctness, any machine, ~2 h): smoke; BP / IP / SV 10 min with verify; BP real delta
+  path; save-reload (`bp-deadrefs-check`); travel round trip x3 (`leak-travel-roundtrip-x3`); 60 s pause
+  (`pause-cas-buy-check`: no slice counter moves).
+- `lc7-desc-time-1124` (timing, needs a quiet machine, NOT scheduled): `--ab deadrefdescrev` with LC-5 / LC-6a on in both
+  arms, BP / IP / SV 25 min ABBA after a smoke.
+- Expected [inferred]: with the 4 h floor, p4 drops by ~70% (about 1 full run in 4 Sim-group runs), to ~0.08-0.1 ms/s
+  at 1x and ~0.8-1 ms/s at 10x. With a 24 h floor (as LC-5 uses for objects) it would drop by ~96%. That is a decision
+  for Rodney after the correctness run.
+
+### 10.7 Risks
+
+- A writer missed by the census, a mod writer, or an exception before an event send leaves a gone reference until the
+  next 4 h walk. That is the same delay the cadence floor already allows. Verify counts it.
+- Verify extras can show falsely when a household joins the walk while phase 4 is in progress (rare).
+- `Occupation.ImportContent` is hooked on the base class. A career override that skips `base` writes no FormerBoss, so
+  it needs no note.

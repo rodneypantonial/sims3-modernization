@@ -7294,3 +7294,12 @@ Lane G `thread-census-1120` bp-thread-census, first attempt (pid 12184, start 09
 |---|---|---|---|---|---|---|---|
 | I-596-1 | 205 §2.3b | While the game runs, `SimClock.CurrentTicks` moves at least once every 100 ms of real time, so 100 ms without a move means the clock is stopped (pause, minimized window) | sim steps are 1/30 s and accumulate by frame dt (docs/85 §3, `0xD81D4E`) [verified]; that every step advances `CurrentTicks` [inferred] | repro `pause-cas-buy-check` after the unpause; a 10 min BP run with the sweep on: `deadref_paused_waits` [1727] ~0 while unpaused | unpaused waits ~0, the pass completes | waits rise at normal speed: raise `kStillMs` or count frames | open |
 | I-596-2 | 205 §2.3b | Script tasks (`LoopTask` + `Sleep(0)`) keep running each frame while paused, so the old sweep acted while paused | docs/85 I-85-2 (ScriptTick and TaskObjects run with 0 steps) [verified]; the audit finding [inferred for the pause speed path] | repro `pause-cas-buy-check` on the old build would show slices > 0 while paused | (fix build) slices +0 paused | slices > 0 paused on the fix build: gate missed a path | open |
+
+## 601. LC-7 deadrefdescrev (2026-11-23, docs/336 §10; built, not run)
+
+| ID | Doc | Claim | Based on | Check | Pass | Fail | Verdict |
+|---|---|---|---|---|---|---|---|
+| I-601-1 | 336 §10.2 | The 10 hooked methods are every EA writer that can add a phase-4 reference (Coworkers, FormerBoss, chess challenger, Pregnancy.mDad, SimDescription.Pregnancy) | grep of every decompiled assembly for the field writes and `Coworkers.Add` | lc7-desc-correct-1124 verify jobs | `deadrefdescrev_verify_miss` 0 on BP / IP / SV / save-reload / travel | a miss logged | open |
+| I-601-2 | 336 §10.2 | `CareerManager` clones an occupation from the static template, which holds no coworker or FormerBoss | Career.Clone copies the template; templates are never hired [not read in full] | verify after job changes in natural play | 0 misses | a miss on a fresh hire | open |
+| I-601-3 | 336 §10.6 | With the 4 h floor p4 ms falls ~70% (one full run per ~4 Sim-group runs) | M-1 runs per 10 min and sim hours per pass | lc7-desc-time-1124 per-arm `deadrefsweep_p4_ms` | on arm <= 0.35 x off | on arm > 0.5 x off | open |
+| I-601-4 | 336 §10.3 | Testing `Household` membership per taken holder equals the `EverySimDescription` walk | same filter (list member, not the previous travellers, in AllSimDescriptions) | verify extras | `deadrefdescrev_verify_extra` 0 | an extra logged | open |

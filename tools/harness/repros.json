@@ -116743,6 +116743,280 @@
     ]
   },
   {
+    "id": "pause-cas-buy-check",
+    "bug": "audit 2026-11-23: the released dead-ref sweep (deadrefsweep + deadrefcadence ON) kept removing dead refs while the game was paused: DeadRefUnsafe checked live mode and travel, not pause; a minimized window stops the clock without CurrentGameSpeed == Pause (docs/85 I-85-1, docs/162 §7)",
+    "fix": "ts3fixes SimFrozen.cs Fixes.SimFrozenOrNotLive (shared gate) + DeadRefs.cs DrWaitWhileFrozen: paused or clock stopped = the pass waits with its place kept (deadref_paused_waits, slot 1727); leaving live mode still ends it. docs/205 §2.3b",
+    "save": "Baseline-BP",
+    "note": "Release defaults (deadrefsweep ON). DeadRefCheck pausemark / pausestate print slices, passes, refused and paused-wait counts since the mark. The sweep is started while paused, so its first slice must wait. CAS and Buy/Build: a pass started (paused) before the mode opens must run no slice inside it.",
+    "steps": [
+      {
+        "cmd": "patches",
+        "args": {
+          "deadrefsweep": true
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "cas_state",
+        "waitS": 1,
+        "until": {
+          "cmd": "cas_state",
+          "all": [
+            {
+              "path": "state",
+              "equals": "LiveModeState"
+            }
+          ],
+          "maxS": 180
+        }
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 5
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "pause"
+        },
+        "pausesClock": true,
+        "waitS": 3,
+        "note": "paused from here until the unpause step"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.DeadRefCheck",
+          "args": [
+            "pausemark"
+          ]
+        },
+        "waitS": 1
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.DeadRefCheck",
+          "args": [
+            "sweep"
+          ]
+        },
+        "mustMatch": "started True",
+        "waitS": 60,
+        "note": "pass started while paused; 60 s paused follow"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.DeadRefCheck",
+          "args": [
+            "pausestate"
+          ]
+        },
+        "mustMatch": "slices \\+0, passes \\+0, refused \\+0, pausedwaits \\+[1-9]\\d*, household (\\d+)->\\1, task alive, frozen True",
+        "note": "paused 60 s: no slice, the task waits (FAIL with slices > 0 = BROKEN: sweep acts while paused)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "pausesClock": false,
+        "waitS": 40,
+        "note": "unpause: the same pass resumes"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.DeadRefCheck",
+          "args": [
+            "pausestate"
+          ]
+        },
+        "mustMatch": "slices \\+[1-9]\\d*, passes \\+1, refused \\+0, pausedwaits \\+\\d+, household (\\d+)->\\1, task none",
+        "note": "the pass finished after the unpause, never refused"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "pause"
+        },
+        "pausesClock": true,
+        "waitS": 2
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.DeadRefCheck",
+          "args": [
+            "sweep"
+          ]
+        },
+        "mustMatch": "started True",
+        "waitS": 2,
+        "note": "a pass waiting (paused) when CAS opens"
+      },
+      {
+        "cmd": "cas_open",
+        "waitS": 10,
+        "until": {
+          "cmd": "cas_state",
+          "all": [
+            {
+              "path": "cas_ready",
+              "equals": true
+            }
+          ],
+          "maxS": 180
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.DeadRefCheck",
+          "args": [
+            "pausemark"
+          ]
+        },
+        "waitS": 15
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.DeadRefCheck",
+          "args": [
+            "pausestate"
+          ]
+        },
+        "mustMatch": "slices \\+0, passes \\+0, ",
+        "note": "in CAS 15 s: no slice (the pass ends on leaving live mode, refused +0/+1)"
+      },
+      {
+        "cmd": "cas_close",
+        "waitS": 10,
+        "until": {
+          "cmd": "cas_state",
+          "all": [
+            {
+              "path": "state",
+              "equals": "LiveModeState"
+            }
+          ],
+          "maxS": 180
+        }
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "pause"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.DeadRefCheck",
+          "args": [
+            "sweep"
+          ]
+        },
+        "mustMatch": "started True",
+        "waitS": 2,
+        "note": "a pass waiting (paused) when Buy opens"
+      },
+      {
+        "cmd": "buy_open",
+        "waitS": 10,
+        "until": {
+          "cmd": "cas_state",
+          "all": [
+            {
+              "path": "buy_catalog"
+            }
+          ],
+          "maxS": 180
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.DeadRefCheck",
+          "args": [
+            "pausemark"
+          ]
+        },
+        "waitS": 10
+      },
+      {
+        "cmd": "build_mode",
+        "args": {
+          "on": true
+        },
+        "waitS": 10,
+        "note": "Buy -> Build"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.DeadRefCheck",
+          "args": [
+            "pausestate"
+          ]
+        },
+        "mustMatch": "slices \\+0, passes \\+0, ",
+        "note": "in Buy and Build 20 s: no slice"
+      },
+      {
+        "cmd": "build_mode",
+        "args": {
+          "on": false
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "cas_state",
+          "all": [
+            {
+              "path": "state",
+              "equals": "LiveModeState"
+            }
+          ],
+          "maxS": 180
+        }
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "pausesClock": false,
+        "waitS": 30
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.DeadRefCheck",
+          "args": [
+            "pausestate"
+          ]
+        },
+        "note": "back in live, unpaused: the household kept every member since the Buy mark and the state is safe (no active member invalid)",
+        "mustMatch": "household (\\d+)->\\1, .*\\| safe$"
+      }
+    ],
+    "cleanup": [
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        }
+      }
+    ],
+    "expect": "PASS when every mustMatch holds: paused 60 s = slices +0 with pausedwaits rising and the task alive; after the unpause the same pass completes (passes +1, refused +0); in CAS and in Buy/Build slices +0. Slices > 0 while paused or in a mode = BROKEN"
+  },
+  {
     "id": "sweep-ep1",
     "bug": "docs/267: EP1 World Adventures has 286 script types, 271 never seen in our runs; their interactions never ran under our routing / Mono changes",
     "fix": "measurement only: forced interaction sweep of every definition the pack brings (docs/268)",
@@ -119927,279 +120201,5 @@
       }
     ],
     "expect": "no crash; final step passes (state done, rows >= 1); \"isweep done <pack> state done\" in ts3native.log; script errors from EA interactions are findings (scriptErrorsReport), a Ts3Fixes / Ts3Agent frame FAILs"
-  },
-  {
-    "id": "pause-cas-buy-check",
-    "bug": "audit 2026-11-23: the released dead-ref sweep (deadrefsweep + deadrefcadence ON) kept removing dead refs while the game was paused: DeadRefUnsafe checked live mode and travel, not pause; a minimized window stops the clock without CurrentGameSpeed == Pause (docs/85 I-85-1, docs/162 §7)",
-    "fix": "ts3fixes SimFrozen.cs Fixes.SimFrozenOrNotLive (shared gate) + DeadRefs.cs DrWaitWhileFrozen: paused or clock stopped = the pass waits with its place kept (deadref_paused_waits, slot 1727); leaving live mode still ends it. docs/205 §2.3b",
-    "save": "Baseline-BP",
-    "note": "Release defaults (deadrefsweep ON). DeadRefCheck pausemark / pausestate print slices, passes, refused and paused-wait counts since the mark. The sweep is started while paused, so its first slice must wait. CAS and Buy/Build: a pass started (paused) before the mode opens must run no slice inside it.",
-    "steps": [
-      {
-        "cmd": "patches",
-        "args": {
-          "deadrefsweep": true
-        },
-        "waitS": 2
-      },
-      {
-        "cmd": "cas_state",
-        "waitS": 1,
-        "until": {
-          "cmd": "cas_state",
-          "all": [
-            {
-              "path": "state",
-              "equals": "LiveModeState"
-            }
-          ],
-          "maxS": 180
-        }
-      },
-      {
-        "cmd": "set_speed",
-        "args": {
-          "speed": "normal"
-        },
-        "waitS": 5
-      },
-      {
-        "cmd": "set_speed",
-        "args": {
-          "speed": "pause"
-        },
-        "pausesClock": true,
-        "waitS": 3,
-        "note": "paused from here until the unpause step"
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.DeadRefCheck",
-          "args": [
-            "pausemark"
-          ]
-        },
-        "waitS": 1
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.DeadRefCheck",
-          "args": [
-            "sweep"
-          ]
-        },
-        "mustMatch": "started True",
-        "waitS": 60,
-        "note": "pass started while paused; 60 s paused follow"
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.DeadRefCheck",
-          "args": [
-            "pausestate"
-          ]
-        },
-        "mustMatch": "slices \\+0, passes \\+0, refused \\+0, pausedwaits \\+[1-9]\\d*, household (\\d+)->\\1, task alive, frozen True",
-        "note": "paused 60 s: no slice, the task waits (FAIL with slices > 0 = BROKEN: sweep acts while paused)"
-      },
-      {
-        "cmd": "set_speed",
-        "args": {
-          "speed": "normal"
-        },
-        "pausesClock": false,
-        "waitS": 40,
-        "note": "unpause: the same pass resumes"
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.DeadRefCheck",
-          "args": [
-            "pausestate"
-          ]
-        },
-        "mustMatch": "slices \\+[1-9]\\d*, passes \\+1, refused \\+0, pausedwaits \\+\\d+, household (\\d+)->\\1, task none",
-        "note": "the pass finished after the unpause, never refused"
-      },
-      {
-        "cmd": "set_speed",
-        "args": {
-          "speed": "pause"
-        },
-        "pausesClock": true,
-        "waitS": 2
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.DeadRefCheck",
-          "args": [
-            "sweep"
-          ]
-        },
-        "mustMatch": "started True",
-        "waitS": 2,
-        "note": "a pass waiting (paused) when CAS opens"
-      },
-      {
-        "cmd": "cas_open",
-        "waitS": 10,
-        "until": {
-          "cmd": "cas_state",
-          "all": [
-            {
-              "path": "cas_ready",
-              "equals": true
-            }
-          ],
-          "maxS": 180
-        }
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.DeadRefCheck",
-          "args": [
-            "pausemark"
-          ]
-        },
-        "waitS": 15
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.DeadRefCheck",
-          "args": [
-            "pausestate"
-          ]
-        },
-        "mustMatch": "slices \\+0, passes \\+0, ",
-        "note": "in CAS 15 s: no slice (the pass ends on leaving live mode, refused +0/+1)"
-      },
-      {
-        "cmd": "cas_close",
-        "waitS": 10,
-        "until": {
-          "cmd": "cas_state",
-          "all": [
-            {
-              "path": "state",
-              "equals": "LiveModeState"
-            }
-          ],
-          "maxS": 180
-        }
-      },
-      {
-        "cmd": "set_speed",
-        "args": {
-          "speed": "pause"
-        },
-        "waitS": 2
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.DeadRefCheck",
-          "args": [
-            "sweep"
-          ]
-        },
-        "mustMatch": "started True",
-        "waitS": 2,
-        "note": "a pass waiting (paused) when Buy opens"
-      },
-      {
-        "cmd": "buy_open",
-        "waitS": 10,
-        "until": {
-          "cmd": "cas_state",
-          "all": [
-            {
-              "path": "buy_catalog"
-            }
-          ],
-          "maxS": 180
-        }
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.DeadRefCheck",
-          "args": [
-            "pausemark"
-          ]
-        },
-        "waitS": 10
-      },
-      {
-        "cmd": "build_mode",
-        "args": {
-          "on": true
-        },
-        "waitS": 10,
-        "note": "Buy -> Build"
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.DeadRefCheck",
-          "args": [
-            "pausestate"
-          ]
-        },
-        "mustMatch": "slices \\+0, passes \\+0, ",
-        "note": "in Buy and Build 20 s: no slice"
-      },
-      {
-        "cmd": "build_mode",
-        "args": {
-          "on": false
-        },
-        "waitS": 10,
-        "until": {
-          "cmd": "cas_state",
-          "all": [
-            {
-              "path": "state",
-              "equals": "LiveModeState"
-            }
-          ],
-          "maxS": 180
-        }
-      },
-      {
-        "cmd": "set_speed",
-        "args": {
-          "speed": "normal"
-        },
-        "pausesClock": false,
-        "waitS": 30
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.DeadRefCheck",
-          "args": [
-            "pausestate"
-          ]
-        },
-        "note": "back in live, unpaused: the household kept every member since the Buy mark and the state is safe (no active member invalid)",
-        "mustMatch": "household (\\d+)->\\1, .*\\| safe$"
-      }
-    ],
-    "cleanup": [
-      {
-        "cmd": "set_speed",
-        "args": {
-          "speed": "normal"
-        }
-      }
-    ],
-    "expect": "PASS when every mustMatch holds: paused 60 s = slices +0 with pausedwaits rising and the task alive; after the unpause the same pass completes (passes +1, refused +0); in CAS and in Buy/Build slices +0. Slices > 0 while paused or in a mode = BROKEN"
   }
 ]

@@ -145,6 +145,7 @@ namespace Ts3Fixes
             Patch(typeof(Political), "PoliticalTakeARisk", typeof(TakeARiskHook), "Hook", "Orig");  // TakeARiskGuard.cs, docs/529 §4
             ApplyDeadRefDelta();  // DeadRefsDelta.cs, docs/336
             ApplyDeadRefPerLot();  // DeadRefsPerLot.cs, docs/336 §9
+            ApplyDeadRefDescRev();  // DeadRefsDescRev.cs, docs/333 LC-7
         }
 
         static bool DescGone(SimDescription d) { return d == null || !d.IsValidDescription; }
@@ -193,7 +194,7 @@ namespace Ts3Fixes
             if (sDeadRefDisposedListener != null) EventTracker.RemoveListener(sDeadRefDisposedListener);
             sDeadRefDestroyedListener = EventTracker.AddListener(EventTypeId.kSimDestroyed, OnDeadRefObjEvent);
             sDeadRefDisposedListener = EventTracker.AddListener(EventTypeId.kSimDescriptionDisposed, OnDeadRefDescEvent);
-            DrIdxLoadReset(); // docs/336: a new world; the first object pass walks every object and seeds the index
+            DrIdxLoadReset(); DdLoadReset(); // docs/336, docs/333 LC-7: a new world; the first object pass walks every object and seeds the index
             DrAllDue(); // descriptions a load left invalid (no Fixup) sent no event: the first pass runs everything
             sDeadRefAlarm = AlarmManager.Global.AddAlarmRepeating(1f, TimeUnit.Hours, delegate { DeadRefSweepStart(); }, 1f, TimeUnit.Hours, "Ts3Fixes.DeadRefSweep", AlarmType.NeverPersisted, null);
         }
@@ -237,7 +238,7 @@ namespace Ts3Fixes
         // Sim.Destroy (a townie leaving, a reset) and SimDescription.Dispose: the next pass walks the objects.
         static ListenerAction OnDeadRefObjEvent(Sims3.Gameplay.EventSystem.Event e)
         {
-            DrIdxMarkEvent(e); // docs/336: that Sim's holders are due on the next delta pass
+            DrIdxMarkEvent(e); DdMarkEvent(e); // docs/336, LC-7: that Sim's holders are due on the next delta pass
             sDeadRefObjDue = true;
             sDrSimDirty = true;
             return ListenerAction.Keep;
@@ -245,7 +246,7 @@ namespace Ts3Fixes
 
         static ListenerAction OnDeadRefDescEvent(Sims3.Gameplay.EventSystem.Event e)
         {
-            DrIdxMarkEvent(e); // docs/336
+            DrIdxMarkEvent(e); DdMarkEvent(e); // docs/336, LC-7
             sDeadRefObjDue = true;
             sDrSimDirty = sDrDescDirty = true;
             return ListenerAction.Keep;
@@ -302,7 +303,7 @@ namespace Ts3Fixes
                 delegate { return ToObjects(Relationship.sAllRelationships.Keys); },
                 delegate { return AgingStatesToCheck(); },
                 delegate { return AlarmOwnersToCheck(); },
-                delegate { return ToObjects(Household.EverySimDescription()); },
+                delegate { return DdGather(cad); }, // docs/333 LC-7: every description, or only the holders due (deadrefdescrev)
                 simList,
                 delegate { return cad ? (perlot ? typedOf(1) : DrOfType<Fish>(objWalk())) : Objects<Fish>(); },
                 delegate
@@ -376,7 +377,7 @@ namespace Ts3Fixes
                     sDrPhase = -1;
                     int got = DrRemovedSum(c) - got0;
                     if (DrDescPhase(p)) descGot += got; else if (p < 9 || p > 12) simGot += got;
-                    if (p == 3) c[392] = sNoOutfitSeen; // #100 end state, counted here so the count is spread too
+                    if (p == 3) { if (!DdDeltaOpen()) c[392] = sNoOutfitSeen; DdPhaseEnd(); } // #100 end state (full walks only), counted here so the count is spread too
                     if (p == 12 || merged)
                     {
                         objOpen = false;
@@ -400,6 +401,7 @@ namespace Ts3Fixes
                 sDeadRefTask = ObjectGuid.InvalidObjectGuid;
                 sDrPhase = -1;
                 if (objOpen) sDeadRefObjDue = true; // stopped inside phases 10-12 or 14: walk again next pass
+                DdStopped(); // LC-7: a stopped phase 4 leaves its index unseeded
                 if (sDrIdx.Seeding) sDrIdx.Reset(); // a stopped seed walk leaves the index unseeded: the next pass walks again
                 if (objOpen && deltaPass) { sDrIdx.Reset(); DrDeltaEnd(); } // a stopped delta pass took keys it did not finish: walk again
                 if (descOpen) sDrDescDirty = true;  // stopped inside a group: it runs again next pass
@@ -481,7 +483,7 @@ namespace Ts3Fixes
                     case 0: if (DescGone(o as SimDescription)) RelRemoveKey(o as SimDescription); else RelDropGoneEntries(o as SimDescription); break;
                     case 1: AgingRemove(o as AgingState); break;
                     case 2: AlarmOwnerClear(o as SimDescription); break;
-                    case 3: DescriptionHolders(o as SimDescription); break;
+                    case 3: DdStep(o as SimDescription); break; // DescriptionHolders + LC-7 bookkeeping
                     case 4: SimHolders(o as Sim); break;
                     case 5: FishHolder(o as Fish); break;
                     case 6: VehicleHolders(o); break;
