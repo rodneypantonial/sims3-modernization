@@ -211,15 +211,33 @@ the sim thread.
 
 | ID | Goal | Inputs | Outputs | Done check | Dep | Kind | Est | HH |
 |---|---|---|---|---|---|---|---|---|
-| M-1 | Counters-only measurement build (§8): per-part us of the object step, holder occupancy, gather and longest slice per phase, snapshot native vs copy, object and lot share per distance band, gone-without-event counts, ride candidates | `-1122d` loop-cost build, §8 | `ts3fixes.package.loopcost-measure-1123` (no switch or behaviour change), queue `tools/harness/queues/loopcost-measure-1123.json` (**written, not built, not run**) | selftest; smoke reads every counter; BP / IP / SV rows fill §9 tables | - | build + game-run | 45 + ~55 min game (smoke + 3 x 10 min, not timing) | R |
+| M-1 | Counters-only measurement build (§8): per-part us of the object step, holder occupancy, gather and longest slice per phase, snapshot native vs copy, object and lot share per distance band, gone-without-event counts, ride candidates | `-1122d` loop-cost build, §8 | `ts3fixes.package.loopcost-measure-1123` (sha bf881a6b687f, tuning = `-1122d`; branch `feature/loopcost-measure-1123` daf7ed277), queue `loopcost-measure-1123` (**built, queued after the IP BAAB, not run**) | selftest; smoke reads every counter; BP / IP / SV rows fill §9 tables | - | build + game-run | 45 + ~55 min game (smoke + 3 x 10 min, not timing) | R |
 | LC-1 | Exact cuts, one build: (a) one partition pass of the snapshot (`Sim`, `Fish`, vehicles, horseshoe, darts; sliced every 8 items) instead of 5 `DrOfType` filters; (b) one `ObjectDisposed` read and one invocation list per object for the handler and cooking bodies (re-read only when the handler body changed the field); (c) the `deadrefcooking` switch and `PatchCounters` read once per slice, not per object | DeadRefs.cs, §9.1 | ts3fixes build on the loop-cost lane | selftest (partition = 5 filters; shared list = two reads on synthetic delegates); docs/330 correctness rows PASS; next timing: Sim-group gathers ~14 -> ~4-6 ms per run, p10 below 3.65 us per object | docs/330 merged; M-1 advisable first (it sizes (b) and (c)) | build + game-run | 40 + correctness + folds into next timing | R (same items) |
 | LC-4 | Viewer push without Actors walks: a ride set kept by hooks on `Mount.Run`, `Dismount.Run`, `BeingDismounted.Run` and `RidingPosture.StartRiding` (§7.4), seeded by one Actors walk at load, with a 10 s Actors walk as floor for mod paths; ts3native reads household positions by id at its consumers (`0x939560` + `0x959000`, as `unseen.cpp`), managed side sends ids on membership change | §7.4, `UnseenViewers.cs`, ts3native unseen*.cpp | ts3fixes + ts3native builds, new sub-switch (default off until measured) | selftest; shadow compare: hook ride set = walk-every-wake set on 3 worlds; `utViewerBad` 0; push ms/s 3.4-4.2 -> <= ~1.5 | - | build + game-run | 60 + 3 correctness + 3 timing | H (household positions read at every consumer; unknown = household) |
 | LC-5 | Reverse index Sim -> objects for the owner component (`SetStealActors`, `SetRewardGiver`, import), Relationship `ObjectDisposed` handlers (`GameObjectRelationship` ctor) and cooking handlers (`AddObjectListeners` / `ClearObjectListeners`), seeded by one walk at load; on `kSimDestroyed` / `kSimDescriptionDisposed` only the indexed objects are stepped. Use lists keep a slim walk (three list reads, gone test against the set of Sims destroyed since the last pass, no reflection, no component lookup); the 24 h full walk (`kDeadRefObjHours`) stays as the floor | §7.1-7.2, §9.5, M-1 | ts3fixes build, sub-switch `deadrefdelta` (default off) | the eight docs/330 deadref repros PASS in delta mode; shadow compare: delta finds = full-walk finds over 3 x 10 min; M-1 `gone_without_event` ~0; p10 -> slim walk only | M-1 | build + game-run | 60 + 8 correctness + 3 timing | R (same removals) |
 | LC-7 | Description phases with reverse lookups: coworkers (`AddCoworker` / `RemoveCoworker` / `ClearCoworkers` + ~6 direct sites), `FormerBoss` (`SetBoss`), chess challenger (1 writer), pregnancy dad (4 sites) indexed by the referenced description, seeded at load; p4 visits only descriptions that reference a disposed one; p1-p3 stay event-gated; full scan on the 4 h floor (public persisted fields, mods bypass the hooks) | §7.3 | ts3fixes build | deadref repros PASS; p1-p4 ms/s ~0 between events | M-1 (gone-without-event for descriptions) | build + game-run | 45 + 2 correctness | R |
 | LC-6 | Far-model hooks: skip parked lots and model-owned Sims in the slim use-list walk and take per-lot lists for live lots; owner / handler / cooking need nothing more (LC-5 is lot-agnostic). Needs one docs/331 §6.1 rule: **a lot parks only when no use, reference or routing list on it holds any Sim** (today: no EA-owned Sim). Then a parked lot's lists cannot pick up a Sim that is destroyed later (a T4 demotion) | docs/331 FO-4, docs/324 FS T3, LC-5 | ts3fixes build + docs/331 edit | repro: T4 demotion of a Sim that was in a list on a since-parked lot; `parkedHousehold` 0 | FO-4, FS T3, LC-5 | build + game-run | 45 + 2 correctness | H (household lots never park; unknown scope = live) |
 
+**ON criterion for every LC package (Rodney, 2026-11-23).** Each package is built with its switch off. It is flipped ON in the
+same lane once all three hold:
+1. Correctness passes: its repros and the docs/330 deadref rows, with the household exemption intact.
+2. Timing shows no regression: our ms/s and hitch p99 / p99.9 / max are no worse than off beyond noise.
+3. The static scaling case of this doc shows a gain at 4x and 10x.
+
+A small or zero gain at 1x is accepted. The scaling cases:
+
+| Package | 4x gain | 10x gain | Basis |
+|---|---|---|---|
+| LC-1 | ~5-7 ms/s | ~12-17 | §3, §9.1 |
+| LC-4 | ~10-12 | ~30 (~120 with rides in progress) | §3.1 |
+| LC-5 | ~25-30 | ~65-80 | p10 to a slim walk |
+| LC-7 | ~5-6 | ~13-15 | p1-p4 linear part |
+| LC-6 | the rest down to the near set | | §3.2 (b1) |
+
+M-1 is counters only and has no switch.
+
 **Order:**
-1. M-1 (its queue is written).
+1. M-1: built and queued; it runs after the IP BAAB.
 2. LC-1.
 3. LC-4 and LC-5 in parallel. LC-4 has no dependency and could go first if game time is short.
 4. LC-7.
@@ -292,11 +310,20 @@ A reverse index is feasible. Because the fields are public and persisted, the 4 
   terrain, riding postures.
 - A ride restored from a save may not pass the setter [inferred], so LC-4 seeds its set with one Actors walk at load.
 
-## 8. M-1: counters-only measurement build (designed; queue written; NOT built, NOT run)
+## 8. M-1: counters-only measurement build (BUILT 2026-11-23, QUEUED, NOT RUN)
 
-Base: the loop-cost lane build `-1122d`, with counters added; no switch, default or behaviour change. Counter names are `lcm_*`;
-slots are reserved with `node tools/registry.ts reserve fixes` at build time, not now. Estimate: agent ~45 min (build + selftest
-+ report columns in `loopcost-report.ts`), game ~55 min.
+Base: the loop-cost lane build `-1122d` (branch `feature/loopcost-measure-1123` off `feature/ts3fixes-loop-cost-1122`,
+commit daf7ed277, `mods/ts3fixes/src/LoopMeasure.cs` plus hook lines in DeadRefs.cs and UnseenViewers.cs). It only adds
+counters: no switch, default or behaviour change, and the object step runs the same holders in the same order. Slots 1590-1657
+(registry `fixes-1590`), agent names `lcm_*`. Build `ts3fixes.package.loopcost-measure-1123` (sha bf881a6b687f, tuning digest
+1467b8d4c707 = `-1122d`), copied to `game-copy/ts3fixes.package.loopmeasure1`, agent `game-copy/ts3agent.package.loopmeasure1`.
+Selftest: `tools/selftest/loopcost` adds band edges and 1-in-64 sampling. selftest-all in that worktree is 309 PASS / 1 FAIL;
+the FAIL is `mts-helper/cli/chrome.ts`, a port race already fixed on master (240de422d) and not in the lane base.
+
+Caveats:
+- Viewer points are the household Sims only (no camera target), so bands err toward farther.
+- On band passes (1 in 6) the position and lot reads land inside p10 ms.
+- `loopcost-report.ts` has no `lcm` columns. Read the `lcm_*` counters from the job's `ab-fixes` / activity output.
 
 | Group | Counters | Cost when on |
 |---|---|---|
@@ -307,10 +334,11 @@ slots are reserved with `node tools/registry.ts reserve fixes` at build time, no
 | event completeness | `kSimDestroyed` and `kSimDescriptionDisposed` seen; gone Sims found in holders that were not destroyed since the last pass (`gone_without_event`); the same for gone descriptions in p1-p4 | a set lookup per find (finds are rare) |
 | rides | ride candidates per Actors walk, household rides | counts only |
 
-Queue `tools/harness/queues/loopcost-measure-1123.json` (written in this branch): BP smoke 3 min (stops the queue on fail), then
-BP / IP / SV 10 min natural play, seed 12345, release defaults, Bin state apex. Not timing: no quiet machine needed, but the tool
-cost is light enough that the per-part numbers are good to ~10%. Read with `loopcost-report.ts` (new `lcm` columns). For Rodney:
-build + run is ~45 min agent + ~55 min game.
+Queue `tools/harness/queues/loopcost-measure-1123.json` (in the measure branch): BP smoke 3 min (stops the queue on fail), then
+BP / IP / SV 10 min natural play, seed 12345, release defaults, Bin state apex. Chain `probe-out/queue/chain-loopcost-measure-1123.sh`,
+started by `probe-out/loopmeasure-wait-1123.sh`. That waiter runs FIFO after `loopcost-baab-wait-1123.sh` (the IP BAAB timing)
+and needs no chain, queue or job listed. It was armed 11:36 PHT 2026-11-23. Not timing: no quiet machine needed, but the tool
+cost is light enough that the per-part numbers are good to ~10%. Game time ~55 min.
 
 ## 9. Second pass answers (2026-11-23, static + existing data)
 
