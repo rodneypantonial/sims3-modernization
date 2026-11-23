@@ -94,6 +94,12 @@ static class DeadRefsTest
         last = 7; moved = int.MaxValue - 20;
         Check(!SimFrozenCore.ClockStill(7, unchecked(int.MaxValue + 50), ref last, ref moved), "clock: TickCount wrap, 70 ms not frozen");
         Check(SimFrozenCore.ClockStill(7, unchecked(int.MaxValue + 90), ref last, ref moved), "clock: TickCount wrap, 110 ms frozen");
+        // SimFrozenCore.Hold (docs/205 §2.3c): the drains' wait
+        Check(SimFrozenCore.Hold(true, false, false), "hold: paused / not live = wait, work kept");
+        Check(!SimFrozenCore.Hold(false, false, false), "hold: live and running = act");
+        Check(!SimFrozenCore.Hold(true, true, false), "hold: world going away = caller's exit, no endless wait");
+        Check(!SimFrozenCore.Hold(true, false, true), "hold: save started (wildflower) = caller's exit");
+        Check(!SimFrozenCore.Hold(false, true, true), "hold: running, leaving and saving = no wait");
         Console.WriteLine(sFails == 0 ? "deadrefs selftest: PASS" : "deadrefs selftest: FAIL " + sFails);
         Environment.Exit(sFails == 0 ? 0 : 1);
     }

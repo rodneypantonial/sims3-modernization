@@ -816,7 +816,8 @@ Source of truth: the comment block above `PatchCounters()` in `mods/ts3fixes/src
 | 1662-1668 | reserved (lc4-viewer-push-1123, `fixes-1662`) | UnseenViewers.cs viewerridehooks (docs/333 LC-4): hook adds, set wakes, set Sims tested, floor walks, floor misses, shadow wakes, shadow mismatches |
 | 1669-1670 | reserved (lc1-exact-cuts-1123, `fixes-1669`) | DeadRefs.cs deadrefexactverify (docs/334): partition lists compared, mismatches |
 | 1727 | reserved (deadref-pause-gate-1123, `fixes-1727`) | DeadRefs.cs deadref_paused_waits: sweep frames waited while paused or the clock is frozen |
-| **1728+** | next free | reserve here  |
+| 1734-1742 | reserved (pausegate-drains-1123, `fixes-1734`) | pause-gate waits: stuckcheck drain, watchdog, replanspread, autlive drops, wildflower, disposespread, aptleave, boattrip; replanspread household run at once |
+| **1743+** | next free | reserve here  |
 
 Adding slots: raise the array size in **both** `Fixes.cs` (`PatchCounters`, `new int[122]`) and `PatchHandlers.cs` (`?? new int[122]`), extend the `Fixes.cs` comment block, and read the new slots in `PatchHandlers.cs` behind `if (c.Length > N)` so an older mod build still answers.
 

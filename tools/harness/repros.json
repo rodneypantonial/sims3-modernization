@@ -116732,6 +116732,273 @@
     "expect": "PASS when every mustMatch holds: paused 60 s = slices +0 with pausedwaits rising and the task alive; after the unpause the same pass completes (passes +1, refused +0); in CAS and in Buy/Build slices +0. Slices > 0 while paused or in a mode = BROKEN"
   },
   {
+    "id": "pausegate-drains-check",
+    "bug": "audit 2026-11-23 group 2: released drains and one-shot tasks (stuck-check drain, stuck watchdog, replanspread replay, go-live wait, wildflowertask, disposespread, aptleave RemoveGuest, boattrip sweep) acted while paused, with the clock stopped or out of live mode (CAS, Buy/Build, Edit Town)",
+    "fix": "ts3fixes SimFrozen.cs SfWait (+ SimFrozenCore.Hold) at each site: paused / clock stopped / not live = hold the queued work a frame at a time, act on the next unfrozen live frame; replanspread runs household, selected, unknown-scope and non-Sim calls at once (EA time); go-live drops to the game search when frozen. Counters 1734-1742. docs/205 §2.3c",
+    "save": "Baseline-BP",
+    "note": "Release defaults. PauseGateCheck mark / state print action counters (stuck checks run [128], replans replayed [135], spread destroys [281], watchdog resets [31]) and the group 2 wait counters since the mark, the replanspread queue depth, and whether every active-household Sim kept its position and current interaction. replan = LotManager.ForceReplanOfAllSimRoutes (EA's own call, as Edit Town / options do); boatsweep = BtSweepSoon. Paths with no trigger verb (stuck check, watchdog, go-live, wildflower, dispose, aptleave) are watched through their action counters only.",
+    "steps": [
+      {
+        "cmd": "cas_state",
+        "waitS": 1,
+        "until": {
+          "cmd": "cas_state",
+          "all": [
+            {
+              "path": "state",
+              "equals": "LiveModeState"
+            }
+          ],
+          "maxS": 180
+        }
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 120,
+        "note": "2 min live: queues and tasks fill naturally"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "pause"
+        },
+        "pausesClock": true,
+        "waitS": 3,
+        "note": "paused from here until the unpause step"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.PauseGateCheck",
+          "args": [
+            "mark"
+          ]
+        },
+        "waitS": 1
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.PauseGateCheck",
+          "args": [
+            "replan"
+          ]
+        },
+        "mustMatch": "replan: queued [1-9]\\d*",
+        "waitS": 1,
+        "note": "townie replans held; household ones ran at once (EA time)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.PauseGateCheck",
+          "args": [
+            "boatsweep"
+          ]
+        },
+        "waitS": 60,
+        "note": "60 s paused"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.PauseGateCheck",
+          "args": [
+            "state"
+          ]
+        },
+        "mustMatch": "acted stuckrun \\+0 replayed \\+0 destroyed \\+0 wdresets \\+0, waits .*replan \\+[1-9]\\d* replanhh \\+[1-9]\\d* .*spreadq [1-9]\\d*, household same, frozen True",
+        "note": "paused 60 s: nothing acted, the replay waits with its queue, household Sims unchanged (FAIL = a gate missed a path)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "pausesClock": false,
+        "waitS": 30,
+        "note": "unpause: held work drains"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.PauseGateCheck",
+          "args": [
+            "state"
+          ]
+        },
+        "mustMatch": "spreadq 0, ",
+        "note": "the held replans were replayed after the unpause"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "pause"
+        },
+        "pausesClock": true,
+        "waitS": 2
+      },
+      {
+        "cmd": "cas_open",
+        "waitS": 5,
+        "until": {
+          "cmd": "cas_state",
+          "all": [
+            {
+              "path": "cas_ready",
+              "equals": true
+            }
+          ],
+          "maxS": 180
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.PauseGateCheck",
+          "args": [
+            "mark"
+          ]
+        },
+        "waitS": 15
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.PauseGateCheck",
+          "args": [
+            "state"
+          ]
+        },
+        "mustMatch": "acted stuckrun \\+0 replayed \\+0 destroyed \\+0 wdresets \\+0, ",
+        "note": "in CAS 15 s: nothing acted"
+      },
+      {
+        "cmd": "cas_close",
+        "waitS": 5,
+        "until": {
+          "cmd": "cas_state",
+          "all": [
+            {
+              "path": "state",
+              "equals": "LiveModeState"
+            }
+          ],
+          "maxS": 180
+        }
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "pause"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "buy_open",
+        "waitS": 5,
+        "until": {
+          "cmd": "cas_state",
+          "all": [
+            {
+              "path": "buy_catalog"
+            }
+          ],
+          "maxS": 180
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.PauseGateCheck",
+          "args": [
+            "mark"
+          ]
+        },
+        "waitS": 10
+      },
+      {
+        "cmd": "build_mode",
+        "args": {
+          "on": true
+        },
+        "waitS": 10,
+        "note": "Buy -> Build"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.PauseGateCheck",
+          "args": [
+            "state"
+          ]
+        },
+        "mustMatch": "acted stuckrun \\+0 replayed \\+0 destroyed \\+0 wdresets \\+0, ",
+        "note": "in Buy and Build 20 s: nothing acted"
+      },
+      {
+        "cmd": "build_mode",
+        "args": {
+          "on": false
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "cas_state",
+          "all": [
+            {
+              "path": "state",
+              "equals": "LiveModeState"
+            }
+          ],
+          "maxS": 180
+        },
+        "note": "the speed stays Pause across Buy/Build (set before buy_open); unpaused here = hollow, not a gate miss"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.PauseGateCheck",
+          "args": [
+            "state"
+          ]
+        },
+        "mustMatch": "acted stuckrun \\+0 replayed \\+0 destroyed \\+0 wdresets \\+0, waits .*replan \\+[1-9]\\d* .*spreadq [1-9]\\d*, ",
+        "note": "back in live, paused: the Buy/Build exit replans of townies are held (EA's ExitBuildBuyMode call), nothing replayed yet"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "pausesClock": false,
+        "waitS": 30
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.PauseGateCheck",
+          "args": [
+            "state"
+          ]
+        },
+        "mustMatch": "spreadq 0, .*frozen False",
+        "note": "unpaused: the held replans drained"
+      }
+    ],
+    "cleanup": [
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        }
+      }
+    ],
+    "expect": "PASS when every mustMatch holds: paused 60 s, in CAS and in Buy/Build the action counters stay +0, the replanspread queue holds its townie replans (household ran at once, replanhh > 0) and drains after the unpause, and the active household keeps every Sim's position and interaction across the paused window. An action counter > 0 in a frozen window = BROKEN (a gate missed a path)."
+  },
+  {
     "id": "sweep-ep1",
     "bug": "docs/267: EP1 World Adventures has 286 script types, 271 never seen in our runs; their interactions never ran under our routing / Mono changes",
     "fix": "measurement only: forced interaction sweep of every definition the pack brings (docs/268)",

@@ -516,6 +516,9 @@ namespace Ts3Fixes
                 // the game's YieldIfPossible after its own Sleep: the same two returns
                 if ((bool)fInterrupted.GetValue(a)) { fInterrupted.SetValue(a, false); LiveAbandon(L); LiveStat(kSInterrupted); return 1; }
                 if (a.Actor == null || a.Actor.HasBeenDestroyed) { LiveAbandon(L); LiveStat(kSDestroyed); return 2; }
+                // docs/205 §2.3c: paused, clock stopped or out of live mode while waiting: no worker answer is taken; the game's own
+                // search runs, as for an answer that never came (exact for every Sim; no paused frame counts toward sLiveMaxWait)
+                if (SimFrozenOrNotLive()) { uk[1738]++; if (L.Direct) uk[kCUnDropped]++; LiveAbandon(L); LiveDrop(L, kSDropOther); AutShadowNative.LiveStat(kSWaitTicks, waited); WorkerWait(a.Actor, waited); return h.MetaOrig(c); }
                 if (L.Ready) break;
                 if (waited >= sLiveMaxWait) { GuardAdd(L, 0); if (L.Direct) uk[kCUnDropped]++; LiveAbandon(L); LiveDrop(L, kSDropWait); AutShadowNative.LiveStat(kSWaitTicks, waited); WorkerWait(a.Actor, waited); return h.MetaOrig(c); }
             }

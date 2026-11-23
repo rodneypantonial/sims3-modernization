@@ -1635,6 +1635,10 @@ namespace Ts3Fixes
         // side / closed half made from the other side (first make) / kept: the half can be reached / kept: no side to make it from / errors / would (off,
         // or household without makebedbothhh) / run ended early, flags put back.
         // [1727] deadrefsweep (DeadRefs.cs DrWaitWhileFrozen, docs/205 §2.3b): frames a pass waited while paused or with the clock stopped.
+        // [1734-1742] pause gate group 2 (SimFrozen.cs SfWait, docs/205 §2.3c): frames held while paused, clock stopped or out of live mode by
+        // the stuck-check drain / stuck watchdog / replanspread replay; [1737] replanspread calls of household, selected, unknown-scope or
+        // non-Sim objects run at once; [1738] go-live searches dropped to the game's search (frozen while waiting); frames held by
+        // wildflowertask / disposespread / aptleave RemoveGuest / boattrip sweep.
         const int kCounterSlots = 4470;
         static int[] sCountersCache;
         static int[] PatchCounters()
