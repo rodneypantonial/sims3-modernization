@@ -431,6 +431,9 @@ namespace Ts3Fixes
         [Tunable] public static bool kShowerPee = false;  // showerpee (docs/686 §15): a Sim the player does not control that has to pee on a lot with no usable toilet (none, broken, in use, queued for) takes the game's own shower instead of the bladder failure; that shower refills its bladder
         [Tunable] public static bool kShowerPeeHousehold = false;  // showerpeehh: showerpee for household and selected Sims too
         [Tunable] public static bool kShowerShareLog = false;  // showersharelog: one ts3native.log line per showertogether join and per showerpee shower
+        [Tunable] public static bool kViewLenient = false;  // viewlenient (docs/686 §16): a Sim the player does not control whose route to a spot for contemplating, viewing art, watching a performer or the TV fails looks from where it stands or from the nearest place with a view (same level, no wall between) instead of playing the route-fail balloon; with no such place (and for Watch the Stars) the interaction ends without the balloon
+        [Tunable] public static bool kViewLenientHousehold = false;  // viewlenienthh: viewlenient for household and selected Sims (stands alone)
+        [Tunable] public static bool kViewLenientLog = false;  // viewlenientlog: one ts3native.log line per act
         [Tunable] public static bool kDoorShare = false;  // doorshare (docs/674): tell ts3native which door answers do not depend on the Sim ([RouteSnap] DoorShare shares them between route jobs); needs doorgen; off until its in-game A/B
         [Tunable] public static bool kTrainBoost = true;    // trainboost (docs/569 §1): a trainer reset during Train Sim leaves the trainee's doubled Athletic / shape gain for good
         [Tunable] public static bool kInitStackTrace = true;    // initstacktrace (docs/594 §1): InteractionInstance.Init / OnAddedToQueue without the dead O(depth^2) StackTrace walks (fields only read by compiled-out debug code; exact)
