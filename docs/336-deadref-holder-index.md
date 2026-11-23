@@ -265,8 +265,11 @@ Measured by `deadrefperlot_gather_us`, `deadrefcadence_snapshots` and the phase 
   miss / extra / over-live 0, the LC-5 leak gates); BP 10 min without verify (`deadrefperlot_gathers>=1`); the eight docs/330
   repros (`bp-deadrefs-check` reloads: `deadrefdelta_resets>=2`, `deadrefperlot_seeds>=2`).
   Audit additions 2026-11-23 (repros UNVERIFIED, never run): `bp-lc6a-buy-edit` (repro `lc6a-buy-edit-verify`: a dartboard and a car
-  moved live and sold in Buy mode, per-lot verify miss / extra 0, `deadrefperlot_gathers>=2`; gap: `move_object` is live-only, so no move
-  inside Buy mode) and `bp-lc6a-save-in-hook` (repro `lc6a-save-in-hook`: LemonadeStand Sell started, save mid-body, reload, 0 script
+  moved live, moved again inside Buy mode and sold in Buy mode, per-lot verify miss / extra 0, `deadrefperlot_gathers>=2`; the Buy-mode
+  move needs agent `ts3agent.package.lc6a2-1123`: `move_object` in Buy mode replays the hand tool's script callbacks in native order,
+  `LotManager.OnHandToolPickup` (kPickupTypeGrabbed), SetPosition, `OnHandToolMovement`, `OnHandToolEdit` (kEditTypePlaced) [verified static,
+  World.cs / LotManager.cs]; the native hand tool's own state is not touched [inferred: the game's footprint and lot updates come from SetPosition
+  as in live mode]) and `bp-lc6a-save-in-hook` (repro `lc6a-save-in-hook`: LemonadeStand Sell started, save mid-body, reload, 0 script
   errors, `deadrefpin_opens>=1`, `deadrefpin_open<=0` after the load).
 - `tools/harness/queues/lc6a-perlot-time-1123.json` (TIMING, needs quiet machine, ~1 h 50 min): smoke, then BP / IP / SV 25 min
   in-load ABBA `--ab deadrefperlot` with `deadrefdelta` + `deadrefslimuse` on in both arms.

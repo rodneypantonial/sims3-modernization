@@ -37,7 +37,7 @@
    "asi": "game-copy/ts3native.asi.m1123",
    "iniBase": "game-copy/ts3native.ini.m1123",
    "fixesPackage": "game-copy/ts3fixes.package.lc6a1",
-   "pinReason": "lc6a-perlot-lists-1123 (docs/336 §9, LC-6a of docs/333: per-lot gather + exact slim use): master set m1123 asi + ini (0.36.299-m1123, no native change) with ts3fixes.package.lc6a-perlot-lists-1123 (copy game-copy/ts3fixes.package.lc6a1: LC-5 build 2 + deadrefperlot (default OFF) + pins on the 17 direct use-list writers, slots 1707-1726); agent ts3agent.package.lc6a-perlot-lists-1123 (game-copy/ts3agent.package.lc6a1: deadrefperlot name, deadrefpin_* / deadrefperlot_* counters) installed into the worktree build/ before the run",
+   "pinReason": "lc6a-perlot-lists-1123 (docs/336 §9, LC-6a of docs/333: per-lot gather + exact slim use): master set m1123 asi + ini (0.36.299-m1123, no native change) with ts3fixes.package.lc6a-perlot-lists-1123 (copy game-copy/ts3fixes.package.lc6a1: LC-5 build 2 + deadrefperlot (default OFF) + pins on the 17 direct use-list writers, slots 1707-1726); agent ts3agent.package.lc6a2-1123 (game-copy/ts3agent.package.lc6a2: deadrefperlot name, deadrefpin_* / deadrefperlot_* counters, move_object in Buy mode) installed into the worktree build/ before the run",
    "releaseDefaults": true,
    "gameArgs": [
     "-disablestoryprogression"
@@ -71,7 +71,7 @@
    "asi": "game-copy/ts3native.asi.m1123",
    "iniBase": "game-copy/ts3native.ini.m1123",
    "fixesPackage": "game-copy/ts3fixes.package.lc6a1",
-   "pinReason": "lc6a-perlot-lists-1123 (docs/336 §9, LC-6a of docs/333: per-lot gather + exact slim use): master set m1123 asi + ini (0.36.299-m1123, no native change) with ts3fixes.package.lc6a-perlot-lists-1123 (copy game-copy/ts3fixes.package.lc6a1: LC-5 build 2 + deadrefperlot (default OFF) + pins on the 17 direct use-list writers, slots 1707-1726); agent ts3agent.package.lc6a-perlot-lists-1123 (game-copy/ts3agent.package.lc6a1: deadrefperlot name, deadrefpin_* / deadrefperlot_* counters) installed into the worktree build/ before the run",
+   "pinReason": "lc6a-perlot-lists-1123 (docs/336 §9, LC-6a of docs/333: per-lot gather + exact slim use): master set m1123 asi + ini (0.36.299-m1123, no native change) with ts3fixes.package.lc6a-perlot-lists-1123 (copy game-copy/ts3fixes.package.lc6a1: LC-5 build 2 + deadrefperlot (default OFF) + pins on the 17 direct use-list writers, slots 1707-1726); agent ts3agent.package.lc6a2-1123 (game-copy/ts3agent.package.lc6a2: deadrefperlot name, deadrefpin_* / deadrefperlot_* counters, move_object in Buy mode) installed into the worktree build/ before the run",
    "releaseDefaults": true,
    "gameArgs": [
     "-disablestoryprogression"
@@ -104,7 +104,7 @@
    "asi": "game-copy/ts3native.asi.m1123",
    "iniBase": "game-copy/ts3native.ini.m1123",
    "fixesPackage": "game-copy/ts3fixes.package.lc6a1",
-   "pinReason": "lc6a-perlot-lists-1123 (docs/336 §9, LC-6a of docs/333: per-lot gather + exact slim use): master set m1123 asi + ini (0.36.299-m1123, no native change) with ts3fixes.package.lc6a-perlot-lists-1123 (copy game-copy/ts3fixes.package.lc6a1: LC-5 build 2 + deadrefperlot (default OFF) + pins on the 17 direct use-list writers, slots 1707-1726); agent ts3agent.package.lc6a-perlot-lists-1123 (game-copy/ts3agent.package.lc6a1: deadrefperlot name, deadrefpin_* / deadrefperlot_* counters) installed into the worktree build/ before the run",
+   "pinReason": "lc6a-perlot-lists-1123 (docs/336 §9, LC-6a of docs/333: per-lot gather + exact slim use): master set m1123 asi + ini (0.36.299-m1123, no native change) with ts3fixes.package.lc6a-perlot-lists-1123 (copy game-copy/ts3fixes.package.lc6a1: LC-5 build 2 + deadrefperlot (default OFF) + pins on the 17 direct use-list writers, slots 1707-1726); agent ts3agent.package.lc6a2-1123 (game-copy/ts3agent.package.lc6a2: deadrefperlot name, deadrefpin_* / deadrefperlot_* counters, move_object in Buy mode) installed into the worktree build/ before the run",
    "releaseDefaults": true,
    "gameArgs": [
     "-disablestoryprogression"
@@ -137,7 +137,7 @@
    "asi": "game-copy/ts3native.asi.m1123",
    "iniBase": "game-copy/ts3native.ini.m1123",
    "fixesPackage": "game-copy/ts3fixes.package.lc6a1",
-   "pinReason": "lc6a-perlot-lists-1123 (docs/336 §9, LC-6a of docs/333: per-lot gather + exact slim use): master set m1123 asi + ini (0.36.299-m1123, no native change) with ts3fixes.package.lc6a-perlot-lists-1123 (copy game-copy/ts3fixes.package.lc6a1: LC-5 build 2 + deadrefperlot (default OFF) + pins on the 17 direct use-list writers, slots 1707-1726); agent ts3agent.package.lc6a-perlot-lists-1123 (game-copy/ts3agent.package.lc6a1: deadrefperlot name, deadrefpin_* / deadrefperlot_* counters) installed into the worktree build/ before the run",
+   "pinReason": "lc6a-perlot-lists-1123 (docs/336 §9, LC-6a of docs/333: per-lot gather + exact slim use): master set m1123 asi + ini (0.36.299-m1123, no native change) with ts3fixes.package.lc6a-perlot-lists-1123 (copy game-copy/ts3fixes.package.lc6a1: LC-5 build 2 + deadrefperlot (default OFF) + pins on the 17 direct use-list writers, slots 1707-1726); agent ts3agent.package.lc6a2-1123 (game-copy/ts3agent.package.lc6a2: deadrefperlot name, deadrefpin_* / deadrefperlot_* counters, move_object in Buy mode) installed into the worktree build/ before the run",
    "releaseDefaults": true,
    "gameArgs": [
     "-disablestoryprogression"
@@ -170,7 +170,7 @@
    "asi": "game-copy/ts3native.asi.m1123",
    "iniBase": "game-copy/ts3native.ini.m1123",
    "fixesPackage": "game-copy/ts3fixes.package.lc6a1",
-   "pinReason": "lc6a-perlot-lists-1123 (docs/336 §9, LC-6a of docs/333: per-lot gather + exact slim use): master set m1123 asi + ini (0.36.299-m1123, no native change) with ts3fixes.package.lc6a-perlot-lists-1123 (copy game-copy/ts3fixes.package.lc6a1: LC-5 build 2 + deadrefperlot (default OFF) + pins on the 17 direct use-list writers, slots 1707-1726); agent ts3agent.package.lc6a-perlot-lists-1123 (game-copy/ts3agent.package.lc6a1: deadrefperlot name, deadrefpin_* / deadrefperlot_* counters) installed into the worktree build/ before the run",
+   "pinReason": "lc6a-perlot-lists-1123 (docs/336 §9, LC-6a of docs/333: per-lot gather + exact slim use): master set m1123 asi + ini (0.36.299-m1123, no native change) with ts3fixes.package.lc6a-perlot-lists-1123 (copy game-copy/ts3fixes.package.lc6a1: LC-5 build 2 + deadrefperlot (default OFF) + pins on the 17 direct use-list writers, slots 1707-1726); agent ts3agent.package.lc6a2-1123 (game-copy/ts3agent.package.lc6a2: deadrefperlot name, deadrefpin_* / deadrefperlot_* counters, move_object in Buy mode) installed into the worktree build/ before the run",
    "releaseDefaults": true,
    "gameArgs": [
     "-disablestoryprogression"
@@ -203,7 +203,7 @@
    "asi": "game-copy/ts3native.asi.m1123",
    "iniBase": "game-copy/ts3native.ini.m1123",
    "fixesPackage": "game-copy/ts3fixes.package.lc6a1",
-   "pinReason": "lc6a-perlot-lists-1123 (docs/336 §9, LC-6a of docs/333: per-lot gather + exact slim use): master set m1123 asi + ini (0.36.299-m1123, no native change) with ts3fixes.package.lc6a-perlot-lists-1123 (copy game-copy/ts3fixes.package.lc6a1: LC-5 build 2 + deadrefperlot (default OFF) + pins on the 17 direct use-list writers, slots 1707-1726); agent ts3agent.package.lc6a-perlot-lists-1123 (game-copy/ts3agent.package.lc6a1: deadrefperlot name, deadrefpin_* / deadrefperlot_* counters) installed into the worktree build/ before the run",
+   "pinReason": "lc6a-perlot-lists-1123 (docs/336 §9, LC-6a of docs/333: per-lot gather + exact slim use): master set m1123 asi + ini (0.36.299-m1123, no native change) with ts3fixes.package.lc6a-perlot-lists-1123 (copy game-copy/ts3fixes.package.lc6a1: LC-5 build 2 + deadrefperlot (default OFF) + pins on the 17 direct use-list writers, slots 1707-1726); agent ts3agent.package.lc6a2-1123 (game-copy/ts3agent.package.lc6a2: deadrefperlot name, deadrefpin_* / deadrefperlot_* counters, move_object in Buy mode) installed into the worktree build/ before the run",
    "releaseDefaults": true,
    "gameArgs": [
     "-disablestoryprogression"
@@ -237,7 +237,7 @@
    "asi": "game-copy/ts3native.asi.m1123",
    "iniBase": "game-copy/ts3native.ini.m1123",
    "fixesPackage": "game-copy/ts3fixes.package.lc6a1",
-   "pinReason": "lc6a-perlot-lists-1123 (docs/336 §9, LC-6a of docs/333: per-lot gather + exact slim use): master set m1123 asi + ini (0.36.299-m1123, no native change) with ts3fixes.package.lc6a-perlot-lists-1123 (copy game-copy/ts3fixes.package.lc6a1: LC-5 build 2 + deadrefperlot (default OFF) + pins on the 17 direct use-list writers, slots 1707-1726); agent ts3agent.package.lc6a-perlot-lists-1123 (game-copy/ts3agent.package.lc6a1: deadrefperlot name, deadrefpin_* / deadrefperlot_* counters) installed into the worktree build/ before the run",
+   "pinReason": "lc6a-perlot-lists-1123 (docs/336 §9, LC-6a of docs/333: per-lot gather + exact slim use): master set m1123 asi + ini (0.36.299-m1123, no native change) with ts3fixes.package.lc6a-perlot-lists-1123 (copy game-copy/ts3fixes.package.lc6a1: LC-5 build 2 + deadrefperlot (default OFF) + pins on the 17 direct use-list writers, slots 1707-1726); agent ts3agent.package.lc6a2-1123 (game-copy/ts3agent.package.lc6a2: deadrefperlot name, deadrefpin_* / deadrefperlot_* counters, move_object in Buy mode) installed into the worktree build/ before the run",
    "releaseDefaults": true,
    "gameArgs": [
     "-disablestoryprogression"
@@ -280,7 +280,7 @@
    "asi": "game-copy/ts3native.asi.m1123",
    "iniBase": "game-copy/ts3native.ini.m1123",
    "fixesPackage": "game-copy/ts3fixes.package.lc6a1",
-   "pinReason": "lc6a-perlot-lists-1123 (docs/336 §9, LC-6a of docs/333: per-lot gather + exact slim use): master set m1123 asi + ini (0.36.299-m1123, no native change) with ts3fixes.package.lc6a-perlot-lists-1123 (copy game-copy/ts3fixes.package.lc6a1: LC-5 build 2 + deadrefperlot (default OFF) + pins on the 17 direct use-list writers, slots 1707-1726); agent ts3agent.package.lc6a-perlot-lists-1123 (game-copy/ts3agent.package.lc6a1: deadrefperlot name, deadrefpin_* / deadrefperlot_* counters) installed into the worktree build/ before the run",
+   "pinReason": "lc6a-perlot-lists-1123 (docs/336 §9, LC-6a of docs/333: per-lot gather + exact slim use): master set m1123 asi + ini (0.36.299-m1123, no native change) with ts3fixes.package.lc6a-perlot-lists-1123 (copy game-copy/ts3fixes.package.lc6a1: LC-5 build 2 + deadrefperlot (default OFF) + pins on the 17 direct use-list writers, slots 1707-1726); agent ts3agent.package.lc6a2-1123 (game-copy/ts3agent.package.lc6a2: deadrefperlot name, deadrefpin_* / deadrefperlot_* counters, move_object in Buy mode) installed into the worktree build/ before the run",
    "releaseDefaults": true,
    "gameArgs": [
     "-disablestoryprogression"
@@ -323,7 +323,7 @@
    "asi": "game-copy/ts3native.asi.m1123",
    "iniBase": "game-copy/ts3native.ini.m1123",
    "fixesPackage": "game-copy/ts3fixes.package.lc6a1",
-   "pinReason": "lc6a-perlot-lists-1123 (docs/336 §9, LC-6a of docs/333: per-lot gather + exact slim use): master set m1123 asi + ini (0.36.299-m1123, no native change) with ts3fixes.package.lc6a-perlot-lists-1123 (copy game-copy/ts3fixes.package.lc6a1: LC-5 build 2 + deadrefperlot (default OFF) + pins on the 17 direct use-list writers, slots 1707-1726); agent ts3agent.package.lc6a-perlot-lists-1123 (game-copy/ts3agent.package.lc6a1: deadrefperlot name, deadrefpin_* / deadrefperlot_* counters) installed into the worktree build/ before the run",
+   "pinReason": "lc6a-perlot-lists-1123 (docs/336 §9, LC-6a of docs/333: per-lot gather + exact slim use): master set m1123 asi + ini (0.36.299-m1123, no native change) with ts3fixes.package.lc6a-perlot-lists-1123 (copy game-copy/ts3fixes.package.lc6a1: LC-5 build 2 + deadrefperlot (default OFF) + pins on the 17 direct use-list writers, slots 1707-1726); agent ts3agent.package.lc6a2-1123 (game-copy/ts3agent.package.lc6a2: deadrefperlot name, deadrefpin_* / deadrefperlot_* counters, move_object in Buy mode) installed into the worktree build/ before the run",
    "releaseDefaults": true,
    "gameArgs": [
     "-disablestoryprogression"
@@ -366,7 +366,7 @@
    "asi": "game-copy/ts3native.asi.m1123",
    "iniBase": "game-copy/ts3native.ini.m1123",
    "fixesPackage": "game-copy/ts3fixes.package.lc6a1",
-   "pinReason": "lc6a-perlot-lists-1123 (docs/336 §9, LC-6a of docs/333: per-lot gather + exact slim use): master set m1123 asi + ini (0.36.299-m1123, no native change) with ts3fixes.package.lc6a-perlot-lists-1123 (copy game-copy/ts3fixes.package.lc6a1: LC-5 build 2 + deadrefperlot (default OFF) + pins on the 17 direct use-list writers, slots 1707-1726); agent ts3agent.package.lc6a-perlot-lists-1123 (game-copy/ts3agent.package.lc6a1: deadrefperlot name, deadrefpin_* / deadrefperlot_* counters) installed into the worktree build/ before the run",
+   "pinReason": "lc6a-perlot-lists-1123 (docs/336 §9, LC-6a of docs/333: per-lot gather + exact slim use): master set m1123 asi + ini (0.36.299-m1123, no native change) with ts3fixes.package.lc6a-perlot-lists-1123 (copy game-copy/ts3fixes.package.lc6a1: LC-5 build 2 + deadrefperlot (default OFF) + pins on the 17 direct use-list writers, slots 1707-1726); agent ts3agent.package.lc6a2-1123 (game-copy/ts3agent.package.lc6a2: deadrefperlot name, deadrefpin_* / deadrefperlot_* counters, move_object in Buy mode) installed into the worktree build/ before the run",
    "releaseDefaults": true,
    "gameArgs": [
     "-disablestoryprogression"
@@ -409,7 +409,7 @@
    "asi": "game-copy/ts3native.asi.m1123",
    "iniBase": "game-copy/ts3native.ini.m1123",
    "fixesPackage": "game-copy/ts3fixes.package.lc6a1",
-   "pinReason": "lc6a-perlot-lists-1123 (docs/336 §9, LC-6a of docs/333: per-lot gather + exact slim use): master set m1123 asi + ini (0.36.299-m1123, no native change) with ts3fixes.package.lc6a-perlot-lists-1123 (copy game-copy/ts3fixes.package.lc6a1: LC-5 build 2 + deadrefperlot (default OFF) + pins on the 17 direct use-list writers, slots 1707-1726); agent ts3agent.package.lc6a-perlot-lists-1123 (game-copy/ts3agent.package.lc6a1: deadrefperlot name, deadrefpin_* / deadrefperlot_* counters) installed into the worktree build/ before the run",
+   "pinReason": "lc6a-perlot-lists-1123 (docs/336 §9, LC-6a of docs/333: per-lot gather + exact slim use): master set m1123 asi + ini (0.36.299-m1123, no native change) with ts3fixes.package.lc6a-perlot-lists-1123 (copy game-copy/ts3fixes.package.lc6a1: LC-5 build 2 + deadrefperlot (default OFF) + pins on the 17 direct use-list writers, slots 1707-1726); agent ts3agent.package.lc6a2-1123 (game-copy/ts3agent.package.lc6a2: deadrefperlot name, deadrefpin_* / deadrefperlot_* counters, move_object in Buy mode) installed into the worktree build/ before the run",
    "releaseDefaults": true,
    "gameArgs": [
     "-disablestoryprogression"
@@ -452,7 +452,7 @@
    "asi": "game-copy/ts3native.asi.m1123",
    "iniBase": "game-copy/ts3native.ini.m1123",
    "fixesPackage": "game-copy/ts3fixes.package.lc6a1",
-   "pinReason": "lc6a-perlot-lists-1123 (docs/336 §9, LC-6a of docs/333: per-lot gather + exact slim use): master set m1123 asi + ini (0.36.299-m1123, no native change) with ts3fixes.package.lc6a-perlot-lists-1123 (copy game-copy/ts3fixes.package.lc6a1: LC-5 build 2 + deadrefperlot (default OFF) + pins on the 17 direct use-list writers, slots 1707-1726); agent ts3agent.package.lc6a-perlot-lists-1123 (game-copy/ts3agent.package.lc6a1: deadrefperlot name, deadrefpin_* / deadrefperlot_* counters) installed into the worktree build/ before the run",
+   "pinReason": "lc6a-perlot-lists-1123 (docs/336 §9, LC-6a of docs/333: per-lot gather + exact slim use): master set m1123 asi + ini (0.36.299-m1123, no native change) with ts3fixes.package.lc6a-perlot-lists-1123 (copy game-copy/ts3fixes.package.lc6a1: LC-5 build 2 + deadrefperlot (default OFF) + pins on the 17 direct use-list writers, slots 1707-1726); agent ts3agent.package.lc6a2-1123 (game-copy/ts3agent.package.lc6a2: deadrefperlot name, deadrefpin_* / deadrefperlot_* counters, move_object in Buy mode) installed into the worktree build/ before the run",
    "releaseDefaults": true,
    "gameArgs": [
     "-disablestoryprogression"
@@ -495,7 +495,7 @@
    "asi": "game-copy/ts3native.asi.m1123",
    "iniBase": "game-copy/ts3native.ini.m1123",
    "fixesPackage": "game-copy/ts3fixes.package.lc6a1",
-   "pinReason": "lc6a-perlot-lists-1123 (docs/336 §9, LC-6a of docs/333: per-lot gather + exact slim use): master set m1123 asi + ini (0.36.299-m1123, no native change) with ts3fixes.package.lc6a-perlot-lists-1123 (copy game-copy/ts3fixes.package.lc6a1: LC-5 build 2 + deadrefperlot (default OFF) + pins on the 17 direct use-list writers, slots 1707-1726); agent ts3agent.package.lc6a-perlot-lists-1123 (game-copy/ts3agent.package.lc6a1: deadrefperlot name, deadrefpin_* / deadrefperlot_* counters) installed into the worktree build/ before the run",
+   "pinReason": "lc6a-perlot-lists-1123 (docs/336 §9, LC-6a of docs/333: per-lot gather + exact slim use): master set m1123 asi + ini (0.36.299-m1123, no native change) with ts3fixes.package.lc6a-perlot-lists-1123 (copy game-copy/ts3fixes.package.lc6a1: LC-5 build 2 + deadrefperlot (default OFF) + pins on the 17 direct use-list writers, slots 1707-1726); agent ts3agent.package.lc6a2-1123 (game-copy/ts3agent.package.lc6a2: deadrefperlot name, deadrefpin_* / deadrefperlot_* counters, move_object in Buy mode) installed into the worktree build/ before the run",
    "releaseDefaults": true,
    "gameArgs": [
     "-disablestoryprogression"
@@ -577,11 +577,11 @@
   },
   {
    "id": "bp-lc6a-buy-edit",
-   "note": "[est 8 min] Buy-mode edit case (audit 2026-11-23): a dartboard and a car are moved (live) and sold (Buy mode), then DrPlVerify (per-lot verify miss / extra) must stay 0 and the per-lot gather must run (>= 2). Repro lc6a-buy-edit-verify (UNVERIFIED, never run; move_object is live-only so no move inside Buy mode). Household-untouched: verify only reads; the objects are ones the repro placed or the selected Sim own_vehicle made.",
+   "note": "[est 8 min] Buy-mode edit case (audit 2026-11-23): a dartboard and a car are moved (live, then inside Buy mode) and sold (Buy mode), then DrPlVerify (per-lot verify miss / extra) must stay 0 and the per-lot gather must run (>= 2). Repro lc6a-buy-edit-verify (UNVERIFIED, never run; Buy-mode move needs agent lc6a2). Household-untouched: verify only reads; the objects are ones the repro placed or the selected Sim own_vehicle made.",
    "asi": "game-copy/ts3native.asi.m1123",
    "iniBase": "game-copy/ts3native.ini.m1123",
    "fixesPackage": "game-copy/ts3fixes.package.lc6a1",
-   "pinReason": "lc6a-perlot-lists-1123 (docs/336 §9, LC-6a of docs/333: per-lot gather + exact slim use): master set m1123 asi + ini (0.36.299-m1123, no native change) with ts3fixes.package.lc6a-perlot-lists-1123 (copy game-copy/ts3fixes.package.lc6a1: LC-5 build 2 + deadrefperlot (default OFF) + pins on the 17 direct use-list writers, slots 1707-1726); agent ts3agent.package.lc6a-perlot-lists-1123 (game-copy/ts3agent.package.lc6a1: deadrefperlot name, deadrefpin_* / deadrefperlot_* counters) installed into the worktree build/ before the run",
+   "pinReason": "lc6a-perlot-lists-1123 (docs/336 §9, LC-6a of docs/333: per-lot gather + exact slim use): master set m1123 asi + ini (0.36.299-m1123, no native change) with ts3fixes.package.lc6a-perlot-lists-1123 (copy game-copy/ts3fixes.package.lc6a1: LC-5 build 2 + deadrefperlot (default OFF) + pins on the 17 direct use-list writers, slots 1707-1726); agent ts3agent.package.lc6a2-1123 (game-copy/ts3agent.package.lc6a2: deadrefperlot name, deadrefpin_* / deadrefperlot_* counters, move_object in Buy mode) installed into the worktree build/ before the run",
    "releaseDefaults": true,
    "gameArgs": [
     "-disablestoryprogression"
@@ -615,7 +615,7 @@
    "asi": "game-copy/ts3native.asi.m1123",
    "iniBase": "game-copy/ts3native.ini.m1123",
    "fixesPackage": "game-copy/ts3fixes.package.lc6a1",
-   "pinReason": "lc6a-perlot-lists-1123 (docs/336 §9, LC-6a of docs/333: per-lot gather + exact slim use): master set m1123 asi + ini (0.36.299-m1123, no native change) with ts3fixes.package.lc6a-perlot-lists-1123 (copy game-copy/ts3fixes.package.lc6a1: LC-5 build 2 + deadrefperlot (default OFF) + pins on the 17 direct use-list writers, slots 1707-1726); agent ts3agent.package.lc6a-perlot-lists-1123 (game-copy/ts3agent.package.lc6a1: deadrefperlot name, deadrefpin_* / deadrefperlot_* counters) installed into the worktree build/ before the run",
+   "pinReason": "lc6a-perlot-lists-1123 (docs/336 §9, LC-6a of docs/333: per-lot gather + exact slim use): master set m1123 asi + ini (0.36.299-m1123, no native change) with ts3fixes.package.lc6a-perlot-lists-1123 (copy game-copy/ts3fixes.package.lc6a1: LC-5 build 2 + deadrefperlot (default OFF) + pins on the 17 direct use-list writers, slots 1707-1726); agent ts3agent.package.lc6a2-1123 (game-copy/ts3agent.package.lc6a2: deadrefperlot name, deadrefpin_* / deadrefperlot_* counters, move_object in Buy mode) installed into the worktree build/ before the run",
    "releaseDefaults": true,
    "gameArgs": [
     "-disablestoryprogression"
