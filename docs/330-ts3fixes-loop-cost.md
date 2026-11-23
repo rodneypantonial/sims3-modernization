@@ -330,3 +330,25 @@ fails. Build `ts3fixes.package.ts3fixes-loop-cost-1122d` (`game-copy/ts3fixes.pa
 timing queues pinned to it. Queue: `probe-out/loopcost-conv3-wait-1123.sh` (same name and log as try 3, so
 `unbounded-notests-wait-1123.sh`, which declares itself after it, keeps waiting) starts after `chain-compat-resolve-1122f`, then
 the rerun, then the timing chain.
+
+**Try 4 result (2026-11-23 08:29-08:44 PHT, `-1122d`): PASS (queue exit 0, 0 counted script errors).**
+
+| Arm | Sample (host / destroyed member) | Verdict | gone / members / removedHere |
+|---|---|---|---|
+| off | Diana Jones / Katrina Pala | pass | 1 / 1 / 0, host left |
+| off | Alexy Fresco / Elvira Slayer | pass | 2 / 2 / 0, host left |
+| off | Polly Maloney / Rafael Striker | pass | 1 / 2 / 0 |
+| off | Lilly-Bo Chique / Tom Wordy | pass | 1 / 2 / 0 |
+| off | Lisa King / Wayne Bumble | pass | 1 / 2 / 0 |
+| on | Johnny Jones / Hannah Smyth | pass | 0 / 1 / 1 |
+| on | Matilda Smart / Polly Maloney | pass | 0 / 0 / 1, host left after the clean |
+| on | Romeo Rake / Jessica Talon | pass | 0 / 0 / 1, host left after the clean |
+| on | Bianca Rubble / Big Hartley | pass | 0 / 0 / 1, host left after the clean |
+| on | Bronson Littler / Hyacinth Atkins | pass | 0 / 1 / 1 |
+
+Off 5/5, on 5/5. **Caveat [verified in the log]:** the `seed clean` step reported `phase 15 now: 74 Sims stepped, 0 members
+removed`: right after `Sim.Destroy` in the same call the victims do not yet test as gone (the seed's own poll waits ~2 s for
+`destroyed`), so the in-call step found nothing and every removal (removedHere 1) came from the sweep pass afterwards. The
+gap was therefore not closed by the new verb; this run passed because no on-arm host left in that window. A later run can
+still hit the #166 throw there. Options: run the in-call step on the seeded conversations treating the just-destroyed
+victims as gone (repro-only), or accept the window as a property of any periodic sweep.
