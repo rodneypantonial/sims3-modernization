@@ -584,13 +584,32 @@ namespace Ts3Fixes
             public static void QuitHook(object sender, EventArgs e)
             {
                 try { QuitOrig(sender, e); }
-                catch (Exception)
+                catch (Exception ex)
                 {
-                    if (!ShortcutOn("modquitguard")) { PatchCounters()[1586]++; throw; }
-                    PatchCounters()[1585]++;
+                    if (!ShortcutOn("modquitguard"))
+                    {
+                        if (PatchCounters()[1586]++ == 0) DiagLine("modquitguard off: mod quit handler threw " + ex.GetType().Name + ", rethrown");
+                        throw;
+                    }
+                    if (PatchCounters()[1585]++ == 0) DiagLine("modquitguard: caught " + ex.GetType().Name + " in a mod quit handler, " + QuitAfter() + " quit handler(s) after it run");
                 }
             }
             public static void QuitOrig(object sender, EventArgs e) { }
+            // handlers registered after the Sewing Table one in World's quit event ("?" when the backing field is not found)
+            static string QuitAfter()
+            {
+                try
+                {
+                    System.Reflection.FieldInfo f = typeof(Sims3.SimIFace.World).GetField("sOnWorldQuitEventHandler", System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Public);
+                    Delegate d = f == null ? null : f.GetValue(null) as Delegate;
+                    if (d == null) return "?";
+                    Delegate[] l = d.GetInvocationList();
+                    for (int i = 0; i < l.Length; i++)
+                        if (l[i].Method.DeclaringType != null && l[i].Method.DeclaringType.FullName == "Lyralei.GlobalOptionsSewingTable") return (l.Length - 1 - i).ToString();
+                    return "?";
+                }
+                catch (Exception) { return "?"; }
+            }
         }
 
         // failreplan after NRaas GoHere's static Common SimRoutingComponentEx.SetRouteOptions (its routing component's
