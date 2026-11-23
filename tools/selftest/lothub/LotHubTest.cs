@@ -88,6 +88,29 @@ static class LotHubTest
         for (int i = 0; i < LotHubCore.kMax + 5; i++) { uint k = (uint)i; LotHubCore.SubscribeLot(delegate(int kk, uint id) { log.Add(k.ToString()); }); }
         Check(LotHubCore.Subscribers == LotHubCore.kMax, "lot table capped at kMax");
 
+        // task lifetime across mode changes (Edit Town, CAS, Build / Buy): wait without popping, drain on the first live
+        // frame, end only on world quit / replacement / last unsubscribe; re-arm when the armed task is gone
+        LotHubCore.ResetForTest();
+        log.Clear();
+        Check(LotHubCore.TaskStep(true, true, true) == LotHubCore.StepEnd, "no subscriber: task ends");
+        Check(!LotHubCore.ShouldArm(true, true, false, false), "no subscriber: not armed");
+        LotHubCore.SubscribeLot(a);
+        Check(LotHubCore.ShouldArm(true, true, false, false), "first subscriber in a live world: armed");
+        Check(!LotHubCore.ShouldArm(false, true, false, false) && !LotHubCore.ShouldArm(true, false, false, false), "no world or no native: not armed");
+        Check(!LotHubCore.ShouldArm(true, true, true, true), "running task: not armed twice");
+        Check(LotHubCore.ShouldArm(true, true, true, false), "armed task destroyed by a mode change: re-armed");
+        Check(LotHubCore.TaskStep(true, true, true) == LotHubCore.StepPoll, "live: poll");
+        Check(LotHubCore.TaskStep(true, true, false) == LotHubCore.StepWait, "Edit Town / CAS / Build / Buy: wait, task stays");
+        Check(LotHubCore.TaskStep(true, false, false) == LotHubCore.StepEnd && LotHubCore.TaskStep(false, true, true) == LotHubCore.StepEnd, "world quit or replaced: end");
+        // frames: 3 events queue while in Edit Town (nothing popped), then the first live frame drains them in order
+        for (uint i = 1; i <= 3; i++) q.Enqueue(new KeyValuePair<int, uint>(LotHubCore.Add, i));
+        calls = 0;
+        for (int f = 0; f < 10; f++) if (LotHubCore.TaskStep(true, true, false) == LotHubCore.StepPoll) Poll(16);
+        Check(calls == 0 && q.Count == 3 && log.Count == 0, "Edit Town frames: no native call, events kept");
+        if (LotHubCore.TaskStep(true, true, true) == LotHubCore.StepPoll) Poll(16);
+        Check(q.Count == 0 && string.Join(",", log.ToArray()) == "a1:1,a1:2,a1:3", "back to live: drained in order (" + string.Join(",", log.ToArray()) + ")");
+        log.Clear();
+
         LotHubCore.ResetForTest();
         Check(!LotHubCore.HasLotSubscribers && LotHubCore.WorldGen == 0, "reset");
         Console.WriteLine(fails == 0 ? "lothub selftest: ok" : "lothub selftest: " + fails + " failed");

@@ -410,6 +410,15 @@ load / quit cycles with re-subscribe).
 - Native selftest `TestLotHub` additions: queue off until the first pop, FIFO with kind and id bits, world event clears,
   overflow handed out first, duplicate `LotHubSubscribe` keeps one row.
 - Queue `tools/harness/queues/cp2-lothook-correct-1123.json` (one BP load, ~25 min, repro `lothook-travel`): `arm` the
+  Audit 2026-11-23: job `bp-lothook-edit-town` (repro `lothook-edit-town`, UNVERIFIED, never run): two Edit Town enter / exit rounds between pans; every `lothub: result` must read `polling True`. Code read [inferred]: `LhTask` ends only when `GameStates.IsWorldShuttingDown` is set or the world generation changes (`LotHubWorldQuit`), and `LhEnsureTask` runs only from `LotHubWorldLoad` and a new lot subscribe, so Edit Town survives if it neither sets `IsWorldShuttingDown` nor quits the world; if the job shows `polling False` after an exit, make `LhTask` skip the poll while shutting down but keep sleeping until the generation changes (no code change made: not decidable without the run).
+  cp2b (2026-11-23, no run needed to decide): the task no longer depends on that. Per frame `LotHubCore.TaskStep(current, world, live)`:
+  end only when the world goes (`LotHubWorldQuit` / `IsWorldShuttingDown`), the task is replaced or the last lot subscriber leaves; outside
+  live mode (Edit Town, CAS, Build / Buy, any substate) it waits without popping, so the native queue keeps the events (overflow past 64 =
+  one "every lot" event) and the first live frame drains them. `InWorldState.InWorldSubStateChanging` (fired before every in-world mode
+  change [verified static, InWorldState.cs]) is subscribed at world load and dropped at quit; on the change to `LiveMode` it counts
+  `mode returns` and calls `LhEnsureTask`, which re-arms (`rearms`) when the armed task's Simulator object is gone
+  (`LotHubCore.ShouldArm`). Offline selftest `tools/selftest/lothub/run.ts` covers wait / drain / end / re-arm. The job now also requires
+  one `lothub: result` line with `mode returns >= 1` (the hook fired). Build `ts3fixes.package.cp2b-lothook-1123`.
   test consumer (`Fixes.LotHubDiag`, reflect_call only), community lot + camera pan, vacation to France and home, `arm`
   again: `lothub:` add and remove lines with lot ids, world quit / load lines, `subscribers 2` at every read-back (flat
   across travel and the second `arm`), faults 0, 0 script errors, 0 watchdogs, household untouched. Results: (pending).
