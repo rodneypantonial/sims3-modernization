@@ -23,8 +23,8 @@
 // dumps: any .dmp under probe-out/dumps (any depth) and CrashDumps TS3W*/NvRemixBridge*: deleted once <name>-stacks.txt holds cdb stacks (marker line; extracted by
 //   dump-stacks.ts first); no stacks and extraction fails: kept --days, then deleted. Kept: `keep` file in the folder, name in docs/ or the ledger.
 //   Every delete logs its path relative to its dump dir + size; dry run unless --apply. Never through a junction/symlink, never outside these dirs.
-// leftovers (docs/283 §6; in `all` and the queue.ts end sweep) = temp + probe + gamecopy. Locked/AV-held files: skipped + counted.
-//   temp: %TEMP% (TS3_TEMP) top-level entries whose name starts with a prefix our source passes to tmpdir()/mkdtemp (scanned from
+// leftovers (docs/283 §6; in `all` and the queue.ts end sweep) = temp + probe (gamecopy only by name, Rodney 2026-11-23). Locked/AV-held files: skipped + counted.
+//   temp: %TEMP% (TS3_TEMP) top-level entries whose prefix is in TEMP_CLEAN (frida-, ts3-publish-; creators scanned from
 //     tools/ each run, creator listed) or TEMP_EXTRA (Frida), newest file > --temp-days (2), no link inside, not named by a process.
 //   probe: RAW_OUT files in probe-out/{profile,queue} > --probe-days (14), not of a running queue, name / job stem not a token in
 //     docs/ (any depth), PLAN.md, README.md. Results (<queue>-<date>.jsonl), logs, json, reports, gifs, scripts never match.
@@ -304,6 +304,8 @@ export const TEMP_SRC = /(?:tmpdir\(\)|\$env:TEMP|process\.env\.TEMP\b[^,]{0,40}
 export const TEMP_EXTRA: Record<string, string> = {
   'frida-': 'Frida agent/helper dirs (tools/probe/*.py attach to TS3W; left when the game or probe dies)',
 };
+// Prefixes `temp` deletes (Rodney 2026-11-23: only these two; the source scan still names every creator for the log/docs)
+export const TEMP_CLEAN = ['frida-', 'ts3-publish-'];
 export function tempPrefixes(main: string): Map<string, string[]> {
   const out = new Map<string, string[]>(Object.entries(TEMP_EXTRA).map(([k, v]) => [k, [v]]));
   const walkSrc = (d: string) => { let es; try { es = readdirSync(d, { withFileTypes: true }); } catch { return; }
@@ -322,7 +324,7 @@ export function tempOwner(name: string, prefixes: Iterable<string>): string {
   return best;
 }
 function doTemp(x: Ctx, refs: string): number {
-  const dir = x.tempDir ?? process.env.TS3_TEMP ?? tmpdir(), pre = tempPrefixes(x.main), held = { n: 0 };
+  const dir = x.tempDir ?? process.env.TS3_TEMP ?? tmpdir(), all = tempPrefixes(x.main), pre = new Map([...all].filter(([k]) => TEMP_CLEAN.includes(k))), held = { n: 0 };
   const by = new Map<string, { n: number; s: number; kept: number; why: Set<string> }>(); let freed = 0;
   let es: string[] = []; try { es = readdirSync(dir); } catch { x.log(`temp: cannot list ${dir}`); return 0; }
   for (const e of es) {
@@ -454,7 +456,7 @@ function runAll(x: Ctx, what: string, branch?: string): number {
   const left = what === 'all' || what === 'leftovers', refs = left || ['temp', 'probe', 'gamecopy'].includes(what) ? references(x.main, x.procs) : '';
   if (left || what === 'temp') doTemp(x, refs);
   if (left || what === 'probe') doProbe(x, refs);
-  if (left || what === 'gamecopy') doGameCopy(x, refs);
+  if (what === 'gamecopy') doGameCopy(x, refs);
   return rc;
 }
 
@@ -624,16 +626,16 @@ frames`); if (keep) writeFileSync(join(D, n, 'keep'), ''); if (aged) old(f); con
     writeFileSync(join(main, 'tools', 'a.ts'), "mkdtempSync(join(tmpdir(), 'ts3-publish-')); mkdtempSync(join(tmpdir(), 'mts-root-')); mkdtempSync(join(tmpdir(), 'jit-replay-'));\n");
     const T = join(d, 'tmp'); mkdirSync(T);
     const tdir = (n: string, aged = true) => { mkdirSync(join(T, n)); writeFileSync(join(T, n, 'f.bin'), 'x'.repeat(10)); if (aged) { old(join(T, n, 'f.bin')); old(join(T, n)); } };
-    for (const n of ['ts3-publish-old111', 'claude', 'mts-root-ref333', 'jit-replay-lck444', 'frida-abc']) tdir(n);
+    for (const n of ['ts3-publish-old111', 'claude', 'ts3-publish-ref333', 'frida-lck444', 'jit-replay-old555', 'frida-abc']) tdir(n);
     tdir('ts3-publish-new222', false); symlinkSync(tgt, join(T, 'frida-abc', 'link'), 'junction'); old(join(T, 'frida-abc'));
-    const tp: Proc[] = [{ pid: 999002, ppid: 1, name: 'chrome.exe', cmd: `chrome --user-data-dir=${join(T, 'mts-root-ref333')}` }];
-    const epermRm = (p: string) => { if (p.endsWith('jit-replay-lck444')) throw Object.assign(new Error('EPERM'), { code: 'EPERM' }); rmSync(p, { recursive: true, force: true }); };
+    const tp: Proc[] = [{ pid: 999002, ppid: 1, name: 'chrome.exe', cmd: `chrome --user-data-dir=${join(T, 'ts3-publish-ref333')}` }];
+    const epermRm = (p: string) => { if (p.endsWith('frida-lck444')) throw Object.assign(new Error('EPERM'), { code: 'EPERM' }); rmSync(p, { recursive: true, force: true }); };
     lines.length = 0; doTemp(ctx({ apply: false, tempDir: T }), references(main, tp));
     assert.ok(existsSync(join(T, 'ts3-publish-old111')) && lines.some(l => /would delete 1 x ts3-publish-\* .*\[tools\/a\.ts\]/.test(l)), 'temp dry run: plan with creator');
     lines.length = 0; doTemp(ctx({ tempDir: T, rm: epermRm }), references(main, tp));
     assert.ok(!existsSync(join(T, 'ts3-publish-old111')) && existsSync(join(T, 'ts3-publish-new222')), 'old ours deleted, young kept');
     assert.ok(existsSync(join(T, 'claude')) && existsSync(join(T, 'frida-abc')) && existsSync(join(tgt, 'Game', 'TS3W.exe')), 'foreign kept; linked entry kept; junction target intact');
-    assert.ok(existsSync(join(T, 'mts-root-ref333')) && existsSync(join(T, 'jit-replay-lck444')), 'named by a process kept; EPERM kept');
+    assert.ok(existsSync(join(T, 'ts3-publish-ref333')) && existsSync(join(T, 'frida-lck444')) && existsSync(join(T, 'jit-replay-old555')), 'named by a process kept; EPERM kept; prefix outside TEMP_CLEAN kept');
     assert.ok(lines.some(l => /1 locked entries skipped/.test(l)), 'locked entry counted');
 
     // probe-out raw outputs: old + unlinked goes; results, docs-linked, young, running queue stay
@@ -655,6 +657,8 @@ frames`); if (keep) writeFileSync(join(D, n, 'keep'), ''); if (aged) old(f); con
     lines.length = 0; doGameCopy(ctx({ gcDays: 5 }), '');
     assert.ok(!existsSync(join(GC, 'cc-synth', 'cc-old')) && existsSync(join(GC, 'cc-synth', 'cc-pend')) && existsSync(join(GC, 'cc-synth', 'cc-new')), 'cc: old unused deleted; queued, young kept');
     assert.deepEqual(['1-a', '2-b', '3-c', '4-d', '5-none'].map(m => existsSync(join(GC, 'compat-mods', m))), [false, true, false, true, true], 'compat: recorded verdicts deleted, open/unknown/no row kept');
+    lines.length = 0; runAll(ctx({ apply: false, tempDir: T }), 'leftovers');
+    assert.ok(!lines.some(l => /^game-copy: /.test(l)) && lines.some(l => /^probe-out: /.test(l)) && lines.some(l => /^temp: /.test(l)), 'leftovers = temp + probe, no gamecopy');
 
     // lane (merge finish): lane builds go, other lanes and the unmerged worktree stay; dropped: worktree too (branch ref kept) + raw outputs any age
     writeFileSync(join(main, 'docs', 'data', 'builds.json'), JSON.stringify({ builds: [{ name: 'ts3fixes.package.lanex-1123b' }, { name: 'ts3fixes.package.other-1123' }] }));

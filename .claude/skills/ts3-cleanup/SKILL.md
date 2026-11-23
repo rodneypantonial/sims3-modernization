@@ -8,10 +8,10 @@ Dry run first. It prints what would go and the sizes:
 ```
 node tools/harness/cleanup.ts                     # all: worktrees + builds + saves
 node tools/harness/cleanup.ts worktrees|builds|saves [--days 3]
-node tools/harness/cleanup.ts leftovers           # temp + probe + gamecopy (docs/283 §6)
-node tools/harness/cleanup.ts temp [--temp-days 2]        # %TEMP% entries with our prefixes (read from tools/ source + Frida)
+node tools/harness/cleanup.ts leftovers           # temp + probe (docs/283 §6)
+node tools/harness/cleanup.ts temp [--temp-days 2]        # %TEMP% frida-* and ts3-publish-* only
 node tools/harness/cleanup.ts probe [--probe-days 14]     # raw probe-out/{profile,queue} data (frames, hitches, shadow...) not linked from docs
-node tools/harness/cleanup.ts gamecopy [--gc-days 14]     # cc-synth sets unused 14 d, compat-mods with a recorded matrix verdict
+node tools/harness/cleanup.ts gamecopy [--gc-days 14]     # by name only (Rodney keeps cc-synth / compat-mods): cc-synth unused 14 d, compat-mods with a verdict
 node tools/harness/cleanup.ts lane --branch <b>           # the lane's game-copy build copies (agent-merge finish runs it)
 node tools/harness/cleanup.ts dropped --branch <b>        # parked/dropped design: worktree even unmerged (branch ref kept) + lane builds + raw outputs
 ```
