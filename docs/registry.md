@@ -1264,6 +1264,21 @@ docs/321 §10 (0.36.299-cp34): lane A consumers. `version` (1), `n` (8), then pe
 remove). Rows in order: `asSimIds`, `asTier`, `asLotTier`, `asLite`, `spDoor`, `doorHold`, `rd`, `eo`. Append rows at the
 end only.
 
+v2 (docs/321 §11, 0.36.299-cp4b1): `version` 2, `n` 10, rows `gsLot` (GhostSweepLot: `cur` / `hw` = lots queued + the
+running job, `clears` = queue cleared by a world event, `drops` = lot jobs done) and `rdLot` (ReplanDedupeLot, `on` only)
+appended; after the rows a `gs` block of 26 `LONG`: `mode`, `verify`, `nodesPerTick`, `queueOver`, `jobs`, `jobsDone`,
+`slices`, `nodes`, `ghosts`, `removed`, `kept3C`, `keptRecheck`, `lotUnknown`, `skipNotLive`, `skipBusy`, `restarts`,
+`gaveUp`, `verifyJobs`, `verifyLeft`, `verifyOther`, `maxSliceUs`, `workNotLive`, `rdLotDrops`, `rdLotNotLive`,
+`statePushes`, `state` (SS_*: 0 unknown, 1 live, 2 paused, 3 CAS, 4 Build/Buy, 5 Edit Town, 6 travel). A later row append
+moves the `gs` block: bump `version`. Expected 0 in tests: `verifyLeft`, `verifyOther`, `workNotLive`, `gaveUp`,
+`rdLotNotLive`. UserDiag op 49 subs added: 5 game state = hi >> 8 (ts3fixes LotHub.cs), 6 a native consumer wants the
+state, 7 window checks for the queue (ts3fixes `Fixes.LaneAGate`: 0 mark, 1 still, 2 skipped, 3 drained, 4 ok, 5 requeue,
+6 m8 = log the M8 lines).
+
+v3 (docs/321 §11.2, 0.36.299-cp4b2): `version` 3, rows unchanged; `gs` block grows to 31 `LONG`: after `state` come `m8Hits`,
+`m8Misses`, `m8LotDrops`, `m8RowsDropped`, `m8WouldHit` (= `rdLotDrops`). Design A vs B decision number:
+`m8WouldHit / (m8Hits + m8Misses)`.
+
 ## ts3native `ts3native_caps` export (`Ts3nCaps` in `native/ts3native/caps.h`)
 
 docs/321 lane 0 (0.36.299-ucap1; rows 17-18 since ucap2): fill of our own fixed-size tables, always on, measurement only. `version` (1), `n` (rows), then per row three `LONG`: `cap` (rows now), `hw` (most rows at once), `full` (an add refused, a live row evicted or a fallback taken). Rows in `CAP_*` order; append rows at the end only. The same values go to ts3native.log as `caps (minute, docs/321 lane 0: name hw/cap full): slave .. kd .. ...`, at most once a minute and only after a change.
