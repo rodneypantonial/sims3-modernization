@@ -143,6 +143,8 @@ static volatile LONG g_lhSubN;
 // Install time only (Apply*, the loader thread, before the game runs); no unsubscribe. False = table full (logged).
 static inline bool LotHubSubscribe(LotHubFn fn, void* ctx) {  // inline: no consumer in the asi until CP-3
     const LONG n = g_lhSubN;
+    // no leak (docs/321 §8.4): the same fn + ctx again (an Apply* run twice) keeps its one row; the table is fixed at 16
+    for (LONG i = 0; i < n; i++) if (g_lhSubs[i].fn == fn && g_lhSubs[i].ctx == ctx) return true;
     if (n >= kLhSubsMax) { Log("lot hub: subscriber table full (%d), one consumer gets no events", kLhSubsMax); return false; }
     g_lhSubs[n].fn = fn;
     g_lhSubs[n].ctx = ctx;

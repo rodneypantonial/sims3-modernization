@@ -3672,7 +3672,11 @@ static void TestLotHub() {
     LsAddHook(g_lsCallAdd, NULL);
     assert(k.lhLotGen == 6 && k.lhFired == 10 && a.n == 5);
     // table full: refused, logged, nothing overwritten
-    for (int i = 0; i < kLhSubsMax; i++) assert(LotHubSubscribe(LhFakeSub, &b));
+    // duplicate subscribe (re-init) keeps one row
+    assert(LotHubSubscribe(LhFakeSub, &b) && LotHubSubscribe(LhFakeSub, &b) && g_lhSubN == 1);
+    g_lhSubN = 0;
+    static LhSeen many[kLhSubsMax];
+    for (int i = 0; i < kLhSubsMax; i++) assert(LotHubSubscribe(LhFakeSub, &many[i]));
     assert(!LotHubSubscribe(LhFakeSub, &a) && g_lhSubN == kLhSubsMax);
     g_lhSubN = 0;
 
