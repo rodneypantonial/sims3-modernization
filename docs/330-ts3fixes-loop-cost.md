@@ -244,9 +244,35 @@ Sim thread and hitches per arm (`hitch-ab.ts`, iterations / it/s / p99 / p99.9 /
 BP and SV: more iterations per second with the switches on (+5%, +4%) and hitches equal or lower. IP: on is worse in this run
 (p99 99 vs 73 ms, 300 vs 210 iterations >= 100 ms, 14 vs 7 >= 300 ms, -3% it/s) [measured, cause not known]. Our loop cost
 in the same IP arms fell 15.5 ms/s, and neither change adds work on the hitch path, so the gap is most likely IP's natural
-hitch spread across ABBA slices (IP has the most natural hitches of the three; one 25-min load) [inferred, I-583-5]. To
-confirm: a second IP ABBA (or the reverse order on,off,off,on) before shipping; until then the switches stay ON (they are
+hitch spread across ABBA slices (IP has the most natural hitches of the three; one 25-min load) [inferred, I-583-5]. Static
+read in §8.4: not our code, route demand; a reverse-order IP run (BAAB) is queued before shipping; until then the switches stay ON (they are
 fixes to default-ON code; off = old cadence).
+
+### 8.4 IP hitch excess: static read of the 11-23 IP run (Rodney 2026-11-23: logs and code first)
+
+Source: tag `ts3fixes-loop-cost-time-1122-2026-11-23-ip-loopcost-ab-retry` (hitches.jsonl task attribution, per-second
+seconds.csv, ab-native.jsonl counter deltas per slice, `hitch-ab.ts --causes`). Slices: 1 off, 2 on, 3 on, 4 off.
+
+- **Not our code [verified].** Our tasks inside the >= 300 ms iterations: DeadRefSweepRun 2-3.4 ms, in 3 off and 3 on
+  iterations; ViewerPush never. Over all >= 100 ms iterations our tasks are small and similar per arm (DeadRefSweepRun 245 ms
+  total off vs 165 on, VlHourly 97 vs 105). The phase-10 merge (DrObjectStep, clock every 8 items) shows no slice over 8 ms.
+- **What the hitches are [verified].** 14 on-arm >= 300 ms iterations: all `ScriptProxy>Sims3.Gameplay.Actors.Sim`, mostly sync
+  route plans (Route_Replan, IC Plan NoStart) and locomotion; no GC mark, no lot add, no load lock. The top task of >= 100 ms
+  iterations is the same mix in both arms (RouteBackoffHook.AsyncWait, OnAboutToStartFollowingRoute, PerformRoute).
+- **Where [verified].** 6 of the 14 are one burst at 786-791 s (slice 2, route 346-470 ms each). Route demand was higher in both
+  on slices: routes/s 4.45 / 4.17 on vs 3.65 / 3.95 off, route ms/s 57 / 50 vs 35 / 36; ufSync +16%, ufMarks +9%.
+- **viewerpushdelta did not change who counts as seen [verified].** Viewer pushes fell 30011 -> 7006 and held pushes
+  30012 -> 1157 as designed, but the unseen-table builds and hits are equal (utbBuilds -3%, utbHits -1%, kdCutUnseen 63 vs 67);
+  the 500 ms beat keeps the tables inside ts3native's 2000 ms age, and a 0.5 m position lag cannot move many Sims across a band.
+- **Verdict: not pinned [inferred].** The excess is route demand (more routes and one replan burst in the on slices), not our
+  loops; nothing in the diff makes Sims route more, but a world-time effect versus the switches cannot be told apart from one
+  ABBA. Hence the reverse-order run below.
+
+Queued (TIMING, needs quiet machine, RUN after unbounded-notests): `tools/harness/queues/ts3fixes-loop-cost-time-ip-baab-1123.json`
+= BP smoke job (4 min, 1-min slices) then IP 25 min BAAB (`abOnFirst`, counted on,off,off,on), same build (loopcost4), seed and
+settings. Chain chain-ts3fixes-loop-cost-time-ip-baab-1123 (quiet check, Bin state apex, report with `hitch-ab.ts --causes`),
+started by probe-out/loopcost-baab-wait-1123.sh. Read: on worse again in BAAB = the switches (then per-arm route counts by
+Sim); on equal or better = the 11-23 gap was slice placement.
 
 ### 8.3 Option (a): verdict fix and rerun (Rodney 2026-11-23)
 
