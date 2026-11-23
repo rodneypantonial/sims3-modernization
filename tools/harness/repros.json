@@ -71548,8 +71548,8 @@
     "bug": "Conversation.mMembers keeps a Sim reset or destroyed mid-talk; EA's RemoveSim cannot take it out and throws later when the last live member leaves (issue #166 core build 40, docs/517 §4)",
     "fix": "ts3fixes DeadRefs.cs: deadrefsweep phase 15, switch deadrefconvo (default off; conversations with a household or selected member are skipped)",
     "save": "Baseline-BP",
-    "note": "Hard state built by the agent check (DeadRefConversationCheck seed): a conversation of two townies with no relationship to each other (no household member; a related pair is cleaned by EA itself on Destroy, SocialComponent.Dispose -> Relationship.RemoveReferencesToSim) reached from the first one; the second one's Sim object is destroyed (put back at the end of each arm). Off arm: the gone member stays. On arm: the sweep pass removes it, one live member left.",
-    "expect": "off: expect left sees gone 1 with the switches off. on: expect cleaned sees gone 0, members 1; deadrefconvo_members >= 1, deadrefconvo_household unchanged.",
+    "note": "Hard state built by the agent check (DeadRefConversationCheck seed): five conversations (2026-11-23: several samples so one bad sample does not decide; at least 3 needed), each of two townies with no relationship to each other or to any other seeded Sim (no household member; a related pair is cleaned by EA itself on Destroy, SocialComponent.Dispose -> Relationship.RemoveReferencesToSim) reached from the first one; the second one's Sim object is destroyed (put back at the end of each arm). Off arm: the gone member stays. On arm: the sweep pass removes it, one live member left.",
+    "expect": "Judged per sample (DeadRefsCore.ConvSampleVerdict; n/a = host left before the check), arm passes with no fail and >= 3 conclusive. Per sample: off: expect left sees gone 1 with the switches off. on: expect cleaned sees gone 0, members 1; deadrefconvo_members >= 1, deadrefconvo_household unchanged.",
     "steps": [
       {
         "cmd": "patches",
@@ -71568,7 +71568,8 @@
             "seed"
           ]
         },
-        "note": "off: the hard state",
+        "note": "off: the hard state (5 samples)",
+        "max": 2000,
         "waitS": 2,
         "until": {
           "cmd": "reflect_call",
@@ -71584,8 +71585,8 @@
               "equals": true
             },
             {
-              "path": "gone",
-              "equals": 1
+              "path": "goneSamples",
+              "atLeast": 3
             }
           ],
           "maxS": 60,
@@ -71611,7 +71612,8 @@
             "expect left"
           ]
         },
-        "note": "off: the stale entries still there; removed by the check"
+        "note": "off: the stale entries still there; removed by the check",
+        "max": 2000
       },
       {
         "cmd": "patches",
@@ -71627,10 +71629,11 @@
         "args": {
           "path": "Ts3Fixes.Fixes.DeadRefConversationCheck",
           "args": [
-            "seed"
+            "seed clean"
           ]
         },
-        "note": "on: the same hard state again",
+        "note": "on: the same hard state again (5 new samples), phase 15 stepped in the same agent call (seed clean: no host can leave before it)",
+        "max": 2000,
         "waitS": 2,
         "until": {
           "cmd": "reflect_call",
@@ -71669,7 +71672,7 @@
             "state"
           ]
         },
-        "note": "on: poll until cleaned",
+        "note": "on: poll until no sample waits (pending 0: every gone member removed, or its host left)",
         "until": {
           "cmd": "reflect_call",
           "args": {
@@ -71680,7 +71683,7 @@
           },
           "all": [
             {
-              "path": "gone",
+              "path": "pending",
               "equals": 0
             }
           ],
@@ -71696,7 +71699,8 @@
             "expect cleaned"
           ]
         },
-        "note": "on: cleaned; deadrefconvo_members +1"
+        "note": "on: cleaned per sample; deadrefconvo_members +3 or more",
+        "max": 2000
       }
     ]
   },
