@@ -808,7 +808,14 @@ Source of truth: the comment block above `PatchCounters()` in `mods/ts3fixes/src
 | 1587-1588 | reserved (compat-resolve-1122, `fixes-1587`) | unseenfbgohere GoHere trip eligibility pre/finish (1587-1588) |
 | 1589 | reserved (compat-resolve-1122, `fixes-1589`) | compat precedence: store-content target not loaded at world load (1589) |
 | 4352-4363 | `LadderFoot.cs` / `LadderFootCore.cs` (docs/183 §9, contributor PR; the same slots as the contributor's combo branch, `kCounterSlots` 4200 -> 4364, 4200-4351 left free; kept at import 2026-11-22: 4200-4351 and 4090-4199 stay as they were, nothing else on master uses 4352-4363), `ladderfootshoo`, `ladderfootshoohh` | built 2026-11-21, `ladderfootshoo` ON since import 2026-11-22, `ladderfootshoohh` default off (no household run); forced case run in game on the combo branch (docs/183 §9.6): scans of a lot's level links for a cross-level no-path or portal-locked plan (4352) / plans whose needed link is closed by standing Sims (4353) / would ask them, off (4354) / exempt: household planner without `ladderfootshoohh` (4355) / Sims asked to step away (4356) / Sims not asked: EA's push rules or household without its switch (4357) / waits of the planner (4358) / second plan succeeded (4359) / gave up: timeout, cancel, nobody askable, second plan failed (4360) / asked but not waited for (4361) / a later plan of such a Sim succeeded within 60 sim-min (4362) / errors (4363) |
-| **1590+** | next free | reserve here  |
+| 1530-1535 | reserved (inst-probe-1122, `fixes-1530`) | instprobe: Sim instantiate/destroy cost probe (events, destroys, first-frame, log lines dropped, errors, native ini on) |
+| 1536-1539 | reserved (sp-instantiate-guard-1122, `fixes-1536`) | SimCreated.cs: every-Sim-creation hook (Sim.OnCreation), outfit-fresh arming for non-EA builders, duplicate-build count |
+| 1540-1542 | reserved (sp-instantiate-guard-1122, `fixes-1540`) | SimCreated.cs simcreateonce: non-EA builds refused during an EA age-up wait / race seen with switch off / live-Sim duplicate builds seen before create |
+| 1590-1657 | reserved (loopcost-measure-1123, `fixes-1590`) | docs/333 M-1 loop measurement counters lcm_* |
+| 1658-1661 | reserved (lc1-exact-cuts-1123, `fixes-1658`) | DeadRefs.cs deadrefexact (docs/333 LC-1): partitions, partition objects, shared event reads, event re-reads |
+| 1662-1668 | reserved (lc4-viewer-push-1123, `fixes-1662`) | UnseenViewers.cs viewerridehooks (docs/333 LC-4): hook adds, set wakes, set Sims tested, floor walks, floor misses, shadow wakes, shadow mismatches |
+| 1669-1670 | reserved (lc1-exact-cuts-1123, `fixes-1669`) | DeadRefs.cs deadrefexactverify (docs/334): partition lists compared, mismatches |
+| **1671+** | next free | reserve here  |
 
 Adding slots: raise the array size in **both** `Fixes.cs` (`PatchCounters`, `new int[122]`) and `PatchHandlers.cs` (`?? new int[122]`), extend the `Fixes.cs` comment block, and read the new slots in `PatchHandlers.cs` behind `if (c.Length > N)` so an older mod build still answers.
 
