@@ -114,7 +114,7 @@
       {"cmd": "reflect_call", "args": {"path": "Ts3Fixes.Fixes.LaneAGate", "args": ["m8"]}, "waitS": 1, "mustMatch": "m8 True", "note": "m8: report ... and m8 B-gain: X% of lookups into ts3native.log"}
     ],
     "watch": {"kind": "stuck", "sims": [], "minutes": 1},
-    "expect": "lot adds / removes all through the pans; the m8: report line has m8LotDrops >= 20 (else the run is hollow: too few lot events met cached rows for a B-gain figure)"
+    "expect": "lot adds / removes all through the pans; the m8: report line has m8Hits + m8Misses >= 200 on the report (lookup floor) and lhLotGen >= 20 over the window (lot-event floor); m8LotDrops and m8WouldHit informational"
   },
   {
     "id": "lothook-travel",

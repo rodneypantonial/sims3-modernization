@@ -117,16 +117,17 @@
         "compat: Apex Radiance not found at start; ApexStandDown=1"
       ]
     },
-    "^m8: report, m8Hits \\d+, m8Misses \\d+, m8LotDrops ([2-9]\\d|[1-9]\\d{2,}), m8RowsDropped \\d+, m8WouldHit \\d+$": {
+    "^m8 B-gain: [0-9]+\\.[0-9]{3}% of lookups \\(\\d+ of ([2-9]\\d{2}|[1-9]\\d{3,})\\)$": {
       "match": [
-        "m8: report, m8Hits 12, m8Misses 340, m8LotDrops 20, m8RowsDropped 31, m8WouldHit 2",
-        "m8: report, m8Hits 0, m8Misses 9000, m8LotDrops 140, m8RowsDropped 400, m8WouldHit 77"
+        "m8 B-gain: 0.000% of lookups (0 of 200)",
+        "m8 B-gain: 1.250% of lookups (5 of 400)",
+        "m8 B-gain: 0.010% of lookups (1 of 10000)"
       ],
       "noMatch": [
-        "m8: report, m8Hits 12, m8Misses 340, m8LotDrops 19, m8RowsDropped 31, m8WouldHit 2",
-        "m8: report, m8Hits 12, m8Misses 340, m8LotDrops 0, m8RowsDropped 0, m8WouldHit 0",
-        "m8: report, m8Hits 12, m8Misses 340, m8LotDrops 05, m8RowsDropped 0, m8WouldHit 0",
-        "m8: world load, m8Hits 0, m8Misses 0, m8LotDrops 25, m8RowsDropped 0, m8WouldHit 0"
+        "m8 B-gain: 0.000% of lookups (0 of 199)",
+        "m8 B-gain: 0.000% of lookups (0 of 0)",
+        "m8 B-gain: 0.000% of lookups (0 of 0200)",
+        "m8 B-gain: 50.000% of lookups (200 of 400) extra"
       ]
     }
   },
@@ -192,7 +193,7 @@
     },
     {
       "id": "ip-lanea-m8-pan",
-      "note": "[est 15 min] MEASUREMENT for the M8 A vs B decision (docs/321 §11.2): Isla Paradiso, speed 3, ~8 min of camera pans over the densest cluster and the 24 lots around it (lot adds / removes while NPCs replan), ReplanDedupe + ReplanDedupeLot on, nothing else of lane A. Reads the m8 B-gain line; m8LotDrops >= 20 on the report line or the row FAILs as hollow (no figure from a run without lot events). Correctness gates as the BP job.",
+      "note": "[est 15 min] MEASUREMENT for the M8 A vs B decision (docs/321 §11.2): Isla Paradiso, speed 3, ~8 min of camera pans over the densest cluster and the 24 lots around it (lot adds / removes while NPCs replan), ReplanDedupe + ReplanDedupeLot on, nothing else of lane A. Reads the m8 B-gain line. Hollow floors (the row FAILs): raw lot events lhLotGen >= 20 over the job window (/native delta) and m8Hits + m8Misses >= 200 lookups (the report's B-gain line); m8LotDrops / m8WouldHit are informational, so a low B-gain can say keep A. Correctness gates as the BP job.",
       "asi": "game-copy/ts3native.asi.cp4b2-1123",
       "iniBase": "game-copy/ts3native.ini.cp4b2-1123",
       "fixesPackage": "game-copy/ts3fixes.package.cp4b2-1123",
@@ -221,13 +222,14 @@
           "fixesRequire": "autliveseen_hh_post<1,householdtoo_lift<1"
         }
       },
-      "nativeRequire": "watchdogs<=0",
+      "nativeRequire": "watchdogs<=0,lhLotGen>=20",
       "logRequire": {
         "^ts3native 0\\.36\\.299-cp4b2 ": 1,
         "^OK   lot hub: ready 0x3 ": 1,
         "^m8 B-gain: [0-9]+\\.[0-9]{3}% of lookups \\(\\d+ of \\d+\\)$": 2,
-        "^m8: report, m8Hits \\d+, m8Misses \\d+, m8LotDrops ([2-9]\\d|[1-9]\\d{2,}), m8RowsDropped \\d+, m8WouldHit \\d+$": 1,
-        "^compat: Apex Radiance found at start \\(.*ApexStandDown=1": 1
+        "^compat: Apex Radiance found at start \\(.*ApexStandDown=1": 1,
+        "^m8: (report|world quit|world load), m8Hits \\d+, m8Misses \\d+, m8LotDrops \\d+, m8RowsDropped \\d+, m8WouldHit \\d+$": 2,
+        "^m8 B-gain: [0-9]+\\.[0-9]{3}% of lookups \\(\\d+ of ([2-9]\\d{2}|[1-9]\\d{3,})\\)$": 1
       },
       "logForbid": {
         "^(FAIL|SKIP) lane a|FAIL rows left": 0

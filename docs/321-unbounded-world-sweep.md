@@ -543,8 +543,10 @@ m8LotDrops D, m8RowsDropped R, m8WouldHit W` plus `m8 B-gain: X% of lookups (W o
 Decision number: `m8 B-gain` = `m8WouldHit / (m8Hits + m8Misses)`. Selftest `TestGsLot` covers it (2 live failed rows counted,
 success and expired rows not, second event not double-counted, the refused lookup counted once, switch off counts nothing).
 The figure comes from queue `cp4b-correct-1123` job `ip-lanea-m8-pan` (Isla Paradiso, speed 3, ~8 min of camera pans, only
-ReplanDedupe + ReplanDedupeLot on): it needs `m8LotDrops >= 20` on the report line or the row FAILs as hollow, so a run with
-few lot events cannot report a low B-gain that favours A. The BP job's m8 lines are informational.
+ReplanDedupe + ReplanDedupeLot on). Hollow floors (the row FAILs): raw lot events `lhLotGen >= 20` over the job window
+(`nativeRequire`, /native delta after the load; tools/probe/agent.js reads the CP-1 block at +0x6B48) and `m8Hits + m8Misses
+>= 200` lookups (the report's `m8 B-gain ... (W of L)` line, L >= 200). `m8LotDrops` and `m8WouldHit` stay informational, so a
+run where B truly gains little can still say keep A. The BP job's m8 lines are informational.
 
 ### 11.3 Shared game-state gate (`SimLiveNow`, lotstream.cpp)
 
