@@ -1,6 +1,6 @@
 # Compatibility with other mods
 
-Date: 2026-11-22 (scan of our v0.3.1 mods with their release settings). Data: [`docs/data/compat-matrix.csv`](data/compat-matrix.csv) (717 rows).
+Date: 2026-11-22 (scan of our v0.3.1 mods with their release settings). Data: [`docs/data/compat-matrix.csv`](data/compat-matrix.csv) (1451 rows; with ranks 101-500 of the most downloaded mods, see Coverage).
 
 **Every verdict here comes from a static code-overlap scan, not from playing the game with the mod. "No overlap" does not guarantee that a mod works with ours, and "overlap" does not mean it is broken.**
 
@@ -33,8 +33,8 @@ The scan reads a mod file (it never runs it) and compares it with what our mods 
 | `mod`, `file` | Mod name and the file's place in a Mods folder or MTS download |
 | `kind` | `script`, `tuning`, `script+tuning`, `cc`, `archive` (could not be read here) or `empty` |
 | `overlap` | Which of our features (and their switches) touch the same code; `[off by default]` marks features whose switches are off in the release |
-| `verdict` | `no overlap` (612 rows), `overlap` (104), `overlap, off by default` (0: the mod only touches features that are off), `unknown` (1) |
-| `status` | Overlap rows only: `in our test setup` (7), `same code, not tested together` (96), `known limit` (1) |
+| `verdict` | `no overlap` (1226 rows), `overlap` (223), `overlap, off by default` (1: the mod only touches features that are off), `unknown` (1) |
+| `status` | Overlap rows only: `in our test setup` (7), `same code, not tested together` (215), `known limit` (1) |
 | `note` | Our reading of the row, when there is one |
 | `evidence` | What the scan saw (for example "overrides X::Y" or "replaces module Z"), tagged with the scan it came from |
 
@@ -43,6 +43,7 @@ An overlap means a mod and one of our features reach the same game code. It show
 ## Coverage
 
 - **All 100** of Mod The Sims' 100 most downloaded TS3 game mods (list of 2026-11-22). Every download was scanned: 49 mods from 2026-11-05 were rescanned and the other 51 were downloaded for this scan ([docs/24](24-community-re-projects.md)). 842 files in total, together with our test install.
+- **Ranks 101-500 (scanned 2026-11-22 and 23):** the script mods among Mod The Sims' ranks 101-500 (all dates) plus the tuning and other override mods dated 2014 or later: 218 items (153 script, 65 tuning/override; CC-like and miscellaneous items left out). Scanned so far: 216 items, 734 files: no overlap 614, overlap 119. Skipped as too big and without script or tuning: HD Textures Terrain Pack (666599, 3.5 GB of textures) and More BITS! soundtrack (635893, 0.9 GB of audio). Only part of two downloads finished (the site sent some files too slowly): TS4 Music (636565, 1 file of several) and Arms Dealing Mod (677382, without its translation strings). Sources: [docs/24](24-community-re-projects.md).
 - Our own test install: NRaas ErrorTrap and Overwatch, the Sims 3 Store packages, simler90's core mod and other fixes.
 - A player's Mods folder of 108 files (Dalexlol, issue #165, scanned 2026-11-02). These rows were not rescanned and still reflect our mods as of 2026-11-02.
 
@@ -109,9 +110,24 @@ Seen on our setup, not caused by our mods, and not proven for every setup. If yo
   - `compat-scan.ts` names the tool's output files and flags packages that replace a game string table.
   - After merge mode, known-bad checks by file name no longer work; checks by resource key still do.
 
-### Not scanned yet
+### Ranks 101-500: new overlap rows
 
-- **GoHere** and **Story Progression**: they build on trip types we patch.
+Most new rows are the same base-method overlap as the interaction mods above (`cleanupvfx`, `initstacktrace`, `serviceshowalarm`): Working Sim's Bed, Modern Elevators, More Vampire Powers, Eat Outside Restaurant, Online Center, Canning Station Overhaul, Toddlers Extra Activities, Enhanced Vampires, Yoga Mod, Pick Up Toddler Fixes, Bistro set, Consort's Age, Zerbu's Ultimate Careers and its 2.0 rework, Professional Massage Table, Pool Jobs for Lifeguards, Toddlers Can Learn to Walk Alone, Level Up Video Game Skill, No Shopping From Fridge, The Savvier Seller, Eiffel Tower, Working Futon, Gardening Spells, Reheat Food in Microwave, Mud Bathtub, Custom Beverages, Family Kiss, Break Into House, Take Sims to Court, One With Nature, Investment Mod, Livestreaming Mod, Shop for Clothes, Dolphin's Magic Gardening Gnome and Mood Manager, Jogging Track Marker, Japanese Culture Trait, Exotic Dancers Stage, Take a Stroll, Generic Food Maker, Mangaka Active Career, Buzzler's Scribbling Pad Fixed, Arms Dealing Mod, Baking Mod. Rows that reach more of our code:
+- **Job Overhaul (gamefreak130, 629524):** overlaps our trip fixes (go home, rabbit holes, safe spots). Harmless: the code was read, and it calls the game's own code wherever we hook ([docs/318](318-mod-audit.md)).
+- **University Student Union and Library shells (611709):** it replaces the game's community-lot visit in every world, so our visit fixes (arrival, on-lot, car and walk) do not run while it is installed. Outside the University world its visit is the game's own, so play is as without our visit fixes. Our shell lighting fix still runs, but not on the mod's own light pieces. Not tested in game.
+- **Debug Console Command Enabler (343068) and No Shoo Mod (354513):** core mods from 2009 (game patches 1.0-1.2) that replace the whole gameplay module with a copy of that time. Every one of our script fixes lands on that old copy. They lack parts that every later game module needs, so they cannot load on today's game (read from the files, not tested).
+- **Chef Service (495287), The Chef Plant (495651):** our service fixes and a group of EA gardening and harvest fixes. Harmless (code read).
+- These replace a game step with their own copy, so one fix of ours does not run for what they handle (code read, not tested in game): **Fun in the Sun (530601)**, our boat roaming cap for rowboats and paddleboats; **Toddlers Can Use Stairs (655350**, also its GoHere variant), our stair wait fix; **Enhanced Hospitals (666384)**, most of our birth trip fix; **Pool Jobs for Lifeguards (574660)**, our lifeguard-quit fix. The last one hides the game's method instead of overriding it, which the scan does not see; the row shows only the base-method overlap.
+- **Functioning Well and Off-Grid Plumbing (637857), Functional Sewing Table (643837), Flower Arranging (667032), Kitchen Tweaks (691504):** besides the base-method fixes, our bath clean-up, fight broadcast and object-use fixes. Harmless (code read). The Sewing Table's own world-quit step always fails, which can skip quit steps that run after it, ours included (inferred). Functioning Well and Kitchen Tweaks replace the same serving clean-up action, so only one of them wins.
+- **Break Into House (650590):** carries its own copy of the game's break-in action, so our private-eye case fix does not reach that copy. **Modern Elevators (469658):** its own copy of the elevator logic, so our elevator rider fixes do not reach it. Nothing breaks in either case (code read, not tested in game).
+- **Private Room Door (566837):** only our door mirror feature, which is off by default. With that switch on, its key-only door would probably count as open (inferred); ours to fix before the switch goes on.
+- **The Randomizer Mod (668302)** and **Gardener Service 2 (575912):** our service fixes (`serviceshowalarm`, `serviceleave`). Harmless: the code was read; for Gardener Service 2 one of our fixes stops a duplicate alarm.
+
+### NRaas mods
+
+The NRaas source was read for StoryProgression, GoHere and 17 more NRaas mods ([docs/318](318-mod-audit.md), NRaas section). The release files are not scanned here: nraas.net asks for no automated downloads.
+- **StoryProgression:** its trips go through our fixes; our own fixes to EA's story progression go idle while it runs; Sims it creates skip three of our Sim-creation fixes. Game test written (queue `compat-sp-1122`), not run.
+- **GoHere:** the largest overlap found. Our fallbacks for off-screen Sims deliberately leave NRaas interactions alone, and GoHere puts its own interaction on most NPC trips, so much of that work of ours does not run with it. Not tested in game.
 
 ## Our scan, for developers
 

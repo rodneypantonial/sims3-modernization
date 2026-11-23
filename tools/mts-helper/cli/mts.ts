@@ -14,7 +14,7 @@
 //   node tools/mts-helper/cli/mts.ts draft contact --subject <subject> --file text.txt
 //   node tools/mts-helper/cli/mts.ts upload-draft --from listing.json [--print]
 //   node tools/mts-helper/cli/mts.ts download-files <url|id> [--only <name part>[,<name part>...]] [--downloads <dir>]
-//   node tools/mts-helper/cli/mts.ts top-mods [--game ts3] [--category gamemods] [--pages n<=20] [--out list.json]
+//   node tools/mts-helper/cli/mts.ts top-mods [--game ts3] [--category gamemods] [--page start] [--pages n<=20] [--out list.json]
 //   node tools/mts-helper/cli/mts.ts download-list --from list.json [--only ...] [--downloads <dir>]
 // download-files saves the page's getfile links with Chrome into <Downloads>/mts-compat/<id>/ (one file at a time, >= 30 s
 // apart, stop at the first error); download-list runs it per list item, >= 60 s between items, skipping items already done.
@@ -146,12 +146,21 @@ export function makeJob(pos: string[], o: Opts): Job {
   return fail(`unknown command ${cmd ?? ''}: see the header of tools/mts-helper/cli/mts.ts`);
 }
 
+const pidAlive = (pid: number) => { try { process.kill(pid, 0); return true; } catch (e: any) { return e?.code === 'EPERM'; } };
+/** A lock is stale when the PID it records is dead (a killed run); one without a PID only after 10 min. */
+export function staleLock(text: string, mtimeMs: number, now: number, alive: (pid: number) => boolean): boolean {
+  const pid = Number(text.trim());
+  return Number.isInteger(pid) && pid > 0 ? !alive(pid) : now - mtimeMs > 600_000;
+}
+/** Most Downloaded rank of card i (0-based) on page p: 20 cards per page [verified: top-mods.json, 50 pages = 1000]. */
+export const topRank = (p: number, i: number) => (p - 1) * 20 + i + 1;
+
 /** One job at a time across CLI processes, and >= 3 s after the previous job ended. */
 async function lock(): Promise<() => void> {
   const f = join(tmpdir(), 'mts-helper.lock'), last = join(tmpdir(), 'mts-helper.last');
   for (const t0 = Date.now(); ;) {
     try { writeFileSync(f, String(process.pid), { flag: 'wx' }); break; } catch { /* held */ }
-    try { if (Date.now() - statSync(f).mtimeMs > 600_000) { unlinkSync(f); continue; } } catch { continue; }
+    try { if (staleLock(readFileSync(f, 'utf8'), statSync(f).mtimeMs, Date.now(), pidAlive)) { unlinkSync(f); continue; } } catch { continue; }
     if (Date.now() - t0 > 300_000) fail(`another MTS helper job still runs (delete ${f} if not)`);
     await sleep(1000);
   }
@@ -168,7 +177,9 @@ async function runJob(job: Job, v: Record<string, unknown>): Promise<any> {
     const url = `${job.url}${job.url.includes('?') ? '&' : '?'}${h.cb}`;
     const opened = async () => { for (let i = 0; i < 40 && !h.gated(); i++) await sleep(250); return h.gated(); };
     await openJob(url, { profile, active: !!job.draft, opened });
-    const out = await Promise.race([h.result, sleep(timeoutS * 1000).then(() => null)]);
+    let timer: NodeJS.Timeout | undefined; // cleared below: a pending timeout must not keep the CLI alive, nor be unref'd (the handoff server is)
+    const out = await Promise.race([h.result, new Promise<null>((r) => { timer = setTimeout(r, timeoutS * 1000, null); })]);
+    clearTimeout(timer);
     h.close();
     if (out === null) {
       console.error(`no result after ${timeoutS}s: check Chrome profile "${profile}" has the MTS helper loaded (tools/mts-helper/README.md) and is logged in to modthesims.info, then rerun`);
@@ -203,12 +214,12 @@ async function main(argv: string[]) {
   const root = join((v.downloads as string | undefined) ?? join(homedir(), 'Downloads'), 'mts-compat'); // Chrome's default folder
   const cmd = positionals[0];
   if (cmd === 'top-mods') {
-    const pages = Math.min(posInt(v.pages as string | undefined, 1), 20), items: unknown[] = [];
-    for (let p = 1; p <= pages; p++) {
+    const pages = Math.min(posInt(v.pages as string | undefined, 1), 20), p0 = posInt(v.page as string | undefined, 1), items: unknown[] = [];
+    for (let p = p0; p < p0 + pages; p++) {
       const r = await runJob(makeJob(['top-mods'], { ...(v as Opts), page: String(p) }), v);
       if (!r?.ok) { console.error(`page ${p}: ${r?.error ?? 'no result'}`); break; }
       if (!r.results.length) break;
-      items.push(...r.results.map((x: any, i: number) => ({ rank: items.length + i + 1, ...x })));
+      items.push(...r.results.map((x: any, i: number) => ({ rank: topRank(p, i), page: p, ...x })));
     }
     const out = (v.out as string | undefined) ?? 'mts-top-mods.json';
     writeFileSync(out, JSON.stringify({ source: makeJob(['top-mods'], v as Opts).url, items }, null, 2) + '\n');
@@ -303,6 +314,11 @@ async function selfCheck() {
   assert.equal(j('whoami').args.name, false);
   assert.deepEqual(j('download-files https://modthesims.info/d/123/x.html', { only: 'a.zip, B ' }).args, { id: 123, only: ['a.zip', 'B'], skip: [] });
   assert.equal(j('top-mods', { page: '3' }).url, `${SITE}/downloads/ts3/414/page/3/?csort=7`);
+  assert.equal(topRank(1, 0), 1); assert.equal(topRank(6, 0), 101); assert.equal(topRank(25, 19), 500);
+  assert.equal(staleLock(String(process.pid), Date.now(), Date.now(), pidAlive), false); // live holder keeps it
+  assert.equal(staleLock('4242', Date.now(), Date.now(), () => false), true); // killed run: dead PID = stale at once
+  assert.equal(staleLock('4242', 0, Date.now(), () => true), false); // long live job is never stolen
+  assert.equal(staleLock('', Date.now() - 700_000, Date.now(), () => true), true); // no PID: old age rule
   assert.throws(() => j('top-mods', { category: 'cc' }), /only --game ts3 --category gamemods/);
   assert.deepEqual(listIds({ items: [{ id: '5', url: 'x' }, { url: 'https://modthesims.info/d/7/y.html' }, 9, '5'] }), [5, 7, 9]);
   assert.throws(() => listIds({}), /array/);
