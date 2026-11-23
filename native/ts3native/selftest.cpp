@@ -375,7 +375,7 @@ static void TestRouteBudget() {
 
 // --- async route plan: START/READY/CANCEL handshake, collect, drop, refuse, lock pump, plans queued behind a job ---
 static CRITICAL_SECTION g_fakeLock;  // stands in for the routing lock world+0x918
-static volatile LONG g_icHoldLock, g_icLockTaken, g_icInvoke, g_icSleepMs;
+static volatile LONG g_icHoldLock, g_icLockTaken, g_icInvoke, g_icSleepMs, g_icEntered;  // g_icEntered: FakeIc bodies started (after the worker's claim and epoch check)
 static volatile LONG g_icInClose;  // CE-1 (docs/154): IC bodies run while rtClosing is set (a world close already drained)
 static LONG __fastcall FakeLockAcquire(void* lock, void*, const DWORD* deadline) {
     if (*deadline == 0xFFFFFFFF) { EnterCriticalSection((CRITICAL_SECTION*)lock); return 1; }
@@ -388,6 +388,7 @@ static u8* __cdecl FakeIc(u8* out, DWORD handle) {
     *(DWORD*)out = 1;  // Succeeded
     *(DWORD*)(out + 4) = handle;
     *(DWORD*)(out + 0x40) = GetCurrentThreadId();
+    InterlockedIncrement(&g_icEntered);
     if (ts3native_counters.rtClosing) InterlockedIncrement(&g_icInClose);
     if (g_icHoldLock) { EnterCriticalSection(&g_fakeLock); g_icLockTaken = 1; }
     if (g_icInvoke) {  // the portal-lock query: runs on the owner even though it is not waiting for us
@@ -2103,8 +2104,10 @@ static void TestRouteAsync() {
         RtEpochBump();
         assert(IcPlanHook(out, kH1) == out && *(DWORD*)(out + 0x40) == me && c.pgEpochStale == st0 + 1 && c.asyncCollected == coll0 && !JobFor(kH1));
         g_icSleepMs = 50;
+        const LONG in0 = g_icEntered;
         assert(Start(kH1) && Start(kH2));  // kH1 runs, kH2 waits in the queue
-        while (JobFor(kH1)->state == J_QUEUED) Sleep(0);  // the bump lands after the worker claimed kH1 in the old epoch
+        // the worker sets J_RUNNING before it checks the epoch, so state alone races the bump: wait until kH1's body has started
+        while (g_icEntered == in0) Sleep(0);  // the bump lands after the worker claimed kH1 in the old epoch (its 50 ms body is running)
         RtEpochBump();
         WaitReady(kH1);
         WaitReady(kH2);
