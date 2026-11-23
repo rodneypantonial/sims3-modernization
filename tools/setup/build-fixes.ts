@@ -645,8 +645,6 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kFireDoorKeep value="True" />
     <kHorseshoeSolo value="True" />
     <kHorseshoeSoloHours value="2" />
-    <kFireNre value="False" />
-    <kFireCount value="False" />
     <kFireNre value="True" />
     <kFireCount value="True" />
     <kBirthdayAgers value="True" />

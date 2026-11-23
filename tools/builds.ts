@@ -121,6 +121,9 @@ if (process.argv[1]?.endsWith('builds.ts')) {
     const xml = tuningXmlOf(readFileSync(join(ROOT, 'tools', 'setup', 'build-fixes.ts'), 'utf8'));
     const pkg = (x: string) => writePackage([{ type: 0x073faa07, group: 0, instance: fnv64('Ts3Fixes'), data: Buffer.from('MZ asm') },
       { type: TYPE_XML, group: 0, instance: TUNING_INST, data: Buffer.from(x, 'utf8') }]);
+    // a key twice (merge residue, kFireNre/kFireCount 2026-11-23) leaves the game's value to parser order
+    const keys = [...xml.matchAll(/<(k\w+) value=/g)].map(m => m[1]);
+    assert.deepEqual(keys.filter((k, i) => keys.indexOf(k) !== i), [], 'tuning key listed twice in build-fixes.ts');
     const p1 = pkg(xml), t1 = packageTuning(p1);
     assert.equal(t1.digest, sha256(Buffer.from(xml, 'utf8')), 'tuning digest = sha256 of the XML build-fixes.ts writes');
     assert.equal(t1.tuning.kInstantiator, true); assert.equal(typeof t1.tuning.kUnseenThrottleEvery, 'number');
