@@ -48,7 +48,7 @@
     ],
     "watch": {"kind": "stuck", "sims": [], "minutes": 1},
     "switches": ["laneaenvlist", "lanealoop", "laneatp", "laneadoorgen"],
-    "expect": "'lane a: world quit / load ... reset ok' at every world event (>= 3 each), 'lane a: autshadow reset at cut ... reset ok' after each, 'ts3fixes: lanea: world load' lines with envlist 0 and loop 0 and subscribers 2 at every load; no FAIL / SKIP lane a; no script errors; household untouched"
+    "expect": "'lane a: world quit / load ... reset ok' at every world event (>= 3 each), 'lane a: autshadow reset at cut ... reset ok' at the cuts that follow (>= 2: a cut needs an autshadow search, events coalesce), 'ts3fixes: lanea: world load' lines with envlist 0 and loop 0 and subscribers 2 at every load; no FAIL / SKIP lane a; no script errors; household untouched"
   },
   {
     "id": "lothook-travel",
