@@ -116551,7 +116551,7 @@
             "pausestate"
           ]
         },
-        "mustMatch": "slices \\+[1-9]\\d*, passes \\+1, refused \\+0, pausedwaits \\+\\d+, household (\\d+)->\\1, task none",
+        "mustMatch": "slices \\+[1-9]\\d*, passes \\+[12], refused \\+0, pausedwaits \\+\\d+, household (\\d+)->\\1, task none",
         "note": "the pass finished after the unpause, never refused"
       },
       {
@@ -116729,7 +116729,7 @@
         }
       }
     ],
-    "expect": "PASS when every mustMatch holds: paused 60 s = slices +0 with pausedwaits rising and the task alive; after the unpause the same pass completes (passes +1, refused +0); in CAS and in Buy/Build slices +0. Slices > 0 while paused or in a mode = BROKEN"
+    "expect": "PASS when every mustMatch holds: paused 60 s = slices +0 with pausedwaits rising and the task alive; after the unpause the same pass completes (passes +1 or +2 with the cadence pass, refused +0); in CAS and in Buy/Build slices +0. Slices > 0 while paused or in a mode = BROKEN"
   },
   {
     "id": "pausegate-spread-check",
