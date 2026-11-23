@@ -84,6 +84,12 @@ static class CompatResolveTest
         Check(CompatResolveCore.Loaded(t, new string[] { "GlobalOptionsSewingTable" }).Length == 1, "sewing table: modquitguard");
         Check(CompatResolveCore.Loaded(t, new string[] { "StudentUnionLibrary" }).Length == 1, "student union: visit Run");
         const string lyn = "Sims3.Gameplay.Objects.LynMods.StudentUnionLibrary.VisitCommunityLotLabLecture", ghv = "NRaas.GoHereSpace.Interactions.VisitCommunityLotEx";
+        int[] nl = CompatResolveCore.NotLoadedOnDemand(CompatResolveCore.Targets, new string[] { "StoreObjectsTeppanyakiGrill", "NRaasGoHere" });
+        bool nlOk = nl.Length > 0;
+        foreach (int i in nl) nlOk &= CompatResolveCore.Targets[i].Asm.StartsWith("StoreObjects") && CompatResolveCore.Targets[i].Asm != "StoreObjectsTeppanyakiGrill";
+        bool woodIn = false; foreach (int i in nl) woodIn |= CompatResolveCore.Targets[i].Asm == "StoreObjectsWoodFireOven";
+        Check(nlOk && woodIn, "not loaded: store targets only, loaded store asm and mods left out");
+        Check(CompatResolveCore.Line(CompatResolveCore.Targets[nl[0]], "-", "not loaded").EndsWith(" -): not loaded"), "not-loaded line format");
         Check(CompatResolveCore.VisitEaShortcut("StudentUnionLibrary", lyn, false, false), "lynmods outside university: EA visit shortcut");
         Check(!CompatResolveCore.VisitEaShortcut("StudentUnionLibrary", lyn, true, true), "lynmods in the university world: its own Run, opt-in path only");
         Check(!CompatResolveCore.VisitEaShortcut("StudentUnionLibrary", lyn + "X", false, false) && !CompatResolveCore.VisitEaShortcut("Other", lyn, false, false), "exact asm + type only");

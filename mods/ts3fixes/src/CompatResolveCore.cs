@@ -188,6 +188,18 @@ namespace Ts3Fixes
             return false;
         }
 
+        // Store content (StoreObjects* assemblies, also in the Store Updates repacks) loads its script assembly on demand, when
+        // the save or catalog first needs the object [counted: 30 of 106 package assemblies loaded in ip-rules-r-resolve-on
+        // 2026-11-23], so its targets may be absent at world load by design: the indexes of those not loaded, logged "not loaded".
+        public static int[] NotLoadedOnDemand(Target[] table, string[] loaded)
+        {
+            int[] on = Loaded(table, loaded);
+            System.Collections.Generic.List<int> r = new System.Collections.Generic.List<int>();
+            for (int i = 0; i < table.Length; i++)
+                if (table[i].Asm.StartsWith("StoreObjects", System.StringComparison.Ordinal) && System.Array.IndexOf(on, i) < 0) r.Add(i);
+            return r.ToArray();
+        }
+
         // One log line per target: "compat precedence: <fix> on <type>.<method> (<asm> <mvid8>): <result>".
         public static string Line(Target t, string mvid8, string result)
         {

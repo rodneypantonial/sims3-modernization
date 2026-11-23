@@ -77,6 +77,19 @@ namespace Ts3Fixes
         // Called at world load (Instantiator), after ApplyCompatPrecedence: the lines go to ts3native.log once.
         internal static void CompatPrecedenceLog()
         {
+            // store targets not loaded at world load: one "not loaded" line each per session, [1589] counts them (docs/328 §7.5)
+            List<string> names = new List<string>();
+            foreach (Assembly a in AppDomain.CurrentDomain.GetAssemblies()) names.Add(a.GetName().Name);
+            CompatResolveCore.Target[] table = CompatResolveCore.Targets;
+            foreach (int i in CompatResolveCore.NotLoadedOnDemand(table, names.ToArray()))
+            {
+                CompatResolveCore.Target t = table[i];
+                string key = "absent/" + t.Asm + "/" + t.Type + "." + t.Method;
+                if (sCrDone.Contains(key)) continue;
+                sCrDone.Add(key);
+                PatchCounters()[1589]++;
+                sCrLines.Add(CompatResolveCore.Line(t, "-", "not loaded"));
+            }
             while (sCrLines.Count > 0 && DiagLine(sCrLines[0])) sCrLines.RemoveAt(0);
         }
 

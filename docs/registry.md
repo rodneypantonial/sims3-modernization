@@ -789,7 +789,8 @@ Source of truth: the comment block above `PatchCounters()` in `mods/ts3fixes/src
 | 1508-1517 | `FglInBound.cs` `fglinbound`, `fglinboundhh` (docs/682 §9, `fixes-1508`; native half ts3native `[FglInside]` in `fglprof.cpp`, log lines `fgl inside:`, no counter version, no exported block; ts3fixes -> ts3native op 48; his combo branch used 4250-4259) | built 2026-11-20, default off, shadow s227 mismatch 0, serve s228: indoors stages of FindGoodLocationNearby by our path (1496) / ts3native not answering op 48 (1497) / found (1498) / no indoor spot (1499) / household or unknown Sim (1500) / shadow compares (1501) / shadow different, must stay 0 (1502) / errors (1503) / our ms (1504) / EA's stage ms in shadow (1505) |
 | 1585-1586 | reserved (compat-resolve-1122, `fixes-1585`) | modquitguard (CompatResolve.cs, docs/328 §7): mod world-quit handler exceptions caught / seen with the switch off |
 | 1587-1588 | reserved (compat-resolve-1122, `fixes-1587`) | unseenfbgohere GoHere trip eligibility pre/finish (1587-1588) |
-| **1589+** | next free | reserve here  |
+| 1589 | reserved (compat-resolve-1122, `fixes-1589`) | compat precedence: store-content target not loaded at world load (1589) |
+| **1590+** | next free | reserve here  |
 
 Adding slots: raise the array size in **both** `Fixes.cs` (`PatchCounters`, `new int[122]`) and `PatchHandlers.cs` (`?? new int[122]`), extend the `Fixes.cs` comment block, and read the new slots in `PatchHandlers.cs` behind `if (c.Length > N)` so an older mod build still answers.
 
