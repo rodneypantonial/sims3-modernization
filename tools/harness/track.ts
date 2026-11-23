@@ -83,13 +83,14 @@ function jobState(e: Env, alive: (pid: number) => boolean) {
 
 // Owner checkout of a process, else of its nearest ancestor: the hold.ts registry (owners/<pid>, queue.ts), a checkout path in the
 // command line (deepest root wins; Git Bash /c/ form too), a relative chain script found in exactly one checkout; null = unknown.
+const DRIVE = /^[a-z]:[\\/]/i;   // a Windows drive root stays as is: path.resolve on Linux/macOS would prefix the cwd
 const normCmd = (s: string) => s.replace(/\\/g, '/').replace(/(^|[\s"'=])\/([a-z])\//gi, '$1$2:/').toLowerCase();
 export function procOwner(p: Proc, byPid: Map<number, Proc>, reg: Map<number, string>, roots: string[]): string | null {
   const seen = new Set<number>();
   for (let q: Proc | undefined = p; q && !seen.has(q.pid); q = byPid.get(q.ppid) ?? (q.mppid ? byPid.get(q.mppid) : undefined)) {
     seen.add(q.pid);
     if (reg.has(q.pid)) return reg.get(q.pid)!;
-    const cmd = normCmd(q.cmd), abs = roots.filter(r => cmd.includes(`${normCmd(resolve(r))}/`)).sort((a, b) => b.length - a.length)[0];
+    const cmd = normCmd(q.cmd), abs = roots.filter(r => cmd.includes(`${normCmd(DRIVE.test(r) ? r : resolve(r))}/`)).sort((a, b) => b.length - a.length)[0];
     if (abs) return abs;
     const sc = CHAIN.exec(q.cmd)?.[1];
     if (sc && !/^([a-z]:)?[\\/]/i.test(sc)) { const has = roots.filter(r => existsSync(join(r, sc))); if (has.length === 1) return has[0]; }
@@ -296,18 +297,18 @@ if (import.meta.main) {
       writeFileSync(join(d, 'job-running'), 'j3 4242');
       assert.match(await waitJobEnd(e), /dead, stale marker removed/); assert.ok(!existsSync(join(d, 'job-running')));
       // process owners: registry, checkout path in the command line (deepest root, Git Bash form), relative script in one checkout, parent
-      const oMain = join(d, 'own', 'main'), oWt = join(oMain, '.claude', 'worktrees', 'lc');
+      const oMain = join(d, 'own', 'main'), oWt = join(oMain, '.claude', 'worktrees', 'lc'), oGb = 'C:\\gb\\main';   // Windows root: same Git Bash case on every OS
       mkdirSync(join(oWt, 'probe-out', 'queue'), { recursive: true }); writeFileSync(join(oWt, 'probe-out', 'queue', 'chain-lc.sh'), '');
       const op: Proc[] = [
         { pid: 1, ppid: 0, name: 'bash.exe', cmd: `bash ${oWt.replace(/\\/g, '/')}/probe-out/queue/chain-x.sh` },
         { pid: 2, ppid: 0, name: 'bash.exe', cmd: `bash ${oMain}\\probe-out\\queue\\chain-y.sh` },
-        { pid: 3, ppid: 0, name: 'bash.exe', cmd: `bash "/${oMain[0].toLowerCase()}${oMain.slice(2).replace(/\\/g, '/')}/probe-out/queue/chain-z.sh"` },
+        { pid: 3, ppid: 0, name: 'bash.exe', cmd: 'bash "/c/gb/main/probe-out/queue/chain-z.sh"' },
         { pid: 4, ppid: 0, name: 'bash.exe', cmd: 'bash probe-out/queue/chain-lc.sh' },
         { pid: 5, ppid: 4, name: 'node.exe', cmd: 'node tools/harness/queue.ts x.json' },
         { pid: 6, ppid: 0, name: 'node.exe', cmd: 'node tools/harness/queue.ts y.json' },
         { pid: 7, ppid: 0, name: 'node.exe', cmd: 'node tools/harness/queue.ts z.json' }];
-      const oBy = new Map(op.map(p => [p.pid, p])), oReg = new Map([[7, oMain]]), oRoots = [oMain, oWt];
-      assert.deepEqual(op.map(p => procOwner(p, oBy, oReg, oRoots)), [oWt, oMain, oMain, oWt, oWt, null, oMain], 'abs path, deepest root, Git Bash path, script in one checkout, parent, unknown, registry');
+      const oBy = new Map(op.map(p => [p.pid, p])), oReg = new Map([[7, oMain]]), oRoots = [oMain, oWt, oGb];
+      assert.deepEqual(op.map(p => procOwner(p, oBy, oReg, oRoots)), [oWt, oMain, oGb, oWt, oWt, null, oMain], 'abs path, deepest root, Git Bash path, script in one checkout, parent, unknown, registry');
       // stop kills only this checkout's: unknown owners are listed, not killed; --all kills them
       writeFileSync(join(d, 'job-running'), 'j4 12');
       const kept = await stop({ ...e, me: oWt, roots: oRoots }, false);
