@@ -2,7 +2,7 @@
   "note": "cp4b-correct-1123 (2026-11-23, WRITTEN, NOT RUN): L3 GhostSweepLot + M8 ReplanDedupeLot + the shared game-state gate (docs/321 §11) correctness; cp4b2: the M8 A vs B lines (m8: ... / m8 B-gain: X% of lookups) at each world quit / load and the repro end, + no-leak + game-state check, bundle style (one BP load: lot unloads while playing, ~60 s paused, CAS and Build/Buy briefly, unpause drain, a France round trip, a save-reload). Build ts3native.asi.cp4b2-1123 (0.36.299-cp4b1 = cp34 + GhostSweepLot / ReplanDedupeLot / SimLiveNow) with ini cp4b2-1123 ([LaneA] all 0 as shipped; this job turns on every cp34 key but EarlyOut plus GhostSweepLot=2, GhostSweepLotVerify=1, ReplanDedupeLot=1) and ts3fixes.package.cp4b2-1123 (cp34 + LotHub.cs state task + LaneA.cs LaneAGate). Bin state apex, release defaults. Pass: every LaneAGate repro step as its mustMatch (no sweep / dedupe work while paused, in CAS or Build/Buy; the gate turned the waiting pass away; it drained after unpause; verify counters 0), per-lot sweep lines 'done' >= 1, every world event 'reset ok' (>= 3), no FAIL / SKIP lane a, no 'FAIL left' / 'given up', 0 script errors, 0 watchdogs, household untouched. ~35 min.",
   "rewind": "auto",
   "regexCases": {
-    "^ts3native 0\\.36\\.299-cp4b1 ": {
+    "^ts3native 0\\.36\\.299-cp4b2 ": {
       "match": ["ts3native 0.36.299-cp4b2 2026-11-23 18:20:00"],
       "noMatch": ["ts3native 0.36.299-cp34 2026-11-23 18:40:00", "ts3native 0.36.299-cp4b1 2026-11-23 15:00:00"]
     },
@@ -96,7 +96,7 @@
       },
       "nativeRequire": "watchdogs<=0",
       "logRequire": {
-        "^ts3native 0\\.36\\.299-cp4b1 ": 1,
+        "^ts3native 0\\.36\\.299-cp4b2 ": 1,
         "^OK   lot hub: ready 0x3 ": 1,
         "^OK   lane a consumers: asSimIds asTier asLotTier asLite spDoor doorHold rd gsLot rdLot ": 1,
         "^OK   lane a ghost sweep per lot: mode 2 \\(1 count only, 2 remove\\), verify 1, ": 1,
