@@ -830,6 +830,9 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kPetRelaxMinutes value="3" />
     <kPetRelaxPortalClear value="1.25" />
     <kPetRelaxLog value="False" />
+    <kReachUse value="False" />
+    <kReachUseHousehold value="False" />
+    <kReachUseLog value="False" />
     <kTreasureSpawnInvDup value="True" />
     <kRouteFailProbe value="True" />
     <kRhEntryRelax value="True" />

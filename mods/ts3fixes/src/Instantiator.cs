@@ -418,6 +418,9 @@ namespace Ts3Fixes
         [Tunable] public static float kPetRelaxPortalClear = 1.25f;  // petrelax: a pet that would lie down within this many metres of a portal lane end walks off it first (0 = never)
         [Tunable] public static bool kPetRelaxLog = false;  // petrelaxlog: one ts3native.log line per act
         [Tunable] public static bool kClipWaitLog = false;  // clipwaitlog: one ts3native.log line per walk
+        [Tunable] public static bool kReachUse = false;  // reachuse (docs/686 §12): a Sim the player does not control whose chore (put out a fire, mop, pick up or clean away a small thing, tend a plant) cannot reach its spot does it from the nearest place within reach (fire 4 m, floor 2.5 m, small things and plants 2 m; same level, no wall between); chores at an object's own routing slot get blockeduse's rules
+        [Tunable] public static bool kReachUseHousehold = false;  // reachusehh: reachuse for household and selected Sims (stands alone)
+        [Tunable] public static bool kReachUseLog = false;  // reachuselog: one ts3native.log line per act
         [Tunable] public static bool kDoorShare = false;  // doorshare (docs/674): tell ts3native which door answers do not depend on the Sim ([RouteSnap] DoorShare shares them between route jobs); needs doorgen; off until its in-game A/B
         [Tunable] public static bool kTrainBoost = true;    // trainboost (docs/569 §1): a trainer reset during Train Sim leaves the trainee's doubled Athletic / shape gain for good
         [Tunable] public static bool kInitStackTrace = true;    // initstacktrace (docs/594 §1): InteractionInstance.Init / OnAddedToQueue without the dead O(depth^2) StackTrace walks (fields only read by compiled-out debug code; exact)
