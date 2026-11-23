@@ -57,8 +57,8 @@
       "note": "[est 30 min] Bridgeport, one load, seed-12345 play with repro lanea-travel-reload (community lot + pan, France vacation and home, pan, save to a scratch save and reload it, pan). Correctness + no-leak only: every consumer only clears its own cache rows.",
       "asi": "game-copy/ts3native.asi.cp34-lanea-1123",
       "iniBase": "game-copy/ts3native.ini.cp34-lanea-1123",
-      "fixesPackage": "game-copy/ts3fixes.package.cp34-lanea-1123",
-      "pinReason": "feature/cp34-lanea-consumers-1123 (0.36.299-cp34): CP-3/CP-4 lane A consumers on cp2; ts3fixes cp2 + LaneA.cs",
+      "fixesPackage": "game-copy/ts3fixes.package.cp34b",
+      "pinReason": "feature/cp34-lanea-consumers-1123 (0.36.299-cp34): CP-3/CP-4 lane A consumers on cp2; ts3fixes cp2 + LaneA.cs; ts3fixes.package.cp34b-lanea-1123 (copy game-copy/ts3fixes.package.cp34b: + cp2b LotHub poll task across mode changes)",
       "releaseDefaults": true,
       "ini": {
         "LaneA.AsSimIds": 1,
