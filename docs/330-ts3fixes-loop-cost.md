@@ -274,6 +274,12 @@ settings. Chain chain-ts3fixes-loop-cost-time-ip-baab-1123 (quiet check, Bin sta
 started by probe-out/loopcost-baab-wait-1123.sh. Read: on worse again in BAAB = the switches (then per-arm route counts by
 Sim); on equal or better = the 11-23 gap was slice placement.
 
+BAAB run 2026-11-23 12:24-12:58 PHT: smoke job PASS (8.2 min); the IP job was stopped from outside about 20 min in (chain
+and queue gone at 12:58, no queue verdict, no Bin restore by the chain). Cancelled job = no data; I-583-5 stays open. The
+chain's quiet check also let a NOISY machine through (other CPU 15.5%): `$(... | tail -n 1)` returned tail's exit code.
+Fixed in both loop-cost timing chains (the check's own exit code now decides); the 11-23 ABBA was not affected (queue.ts
+in-job noise check: low). Rerun: `bash probe-out/loopcost-baab-wait-1123.sh` once the machine is quiet and nothing is listed.
+
 ### 8.3 Option (a): verdict fix and rerun (Rodney 2026-11-23)
 
 - **Fix** (`DeadRefs.cs`, `DeadRefsCore.ConvCheckOk`, selftest `tools/selftest/deadrefs`): `expect cleaned` passes when the
