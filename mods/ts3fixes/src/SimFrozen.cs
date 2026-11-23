@@ -46,11 +46,11 @@ namespace Ts3Fixes
 
         // PauseGateCheck (repro pausegate-drains-check): mark / state print the group 2 waits and action counters since the
         // mark and whether the household's Sims kept position and interaction; replan / boatsweep queue work while paused.
-        static readonly int[] kPgWait = { 1734, 1735, 1736, 1737, 1738, 1739, 1740, 1741, 1742 };
-        static readonly string[] kPgWaitName = { "stuck", "watchdog", "replan", "replanhh", "autlive", "wildflower", "dispose", "aptleave", "boat" };
+        static readonly int[] kPgWait = { 1734, 1735, 1736, 1737, 1738, 1743, 1739, 1740, 1741, 1742 };
+        static readonly string[] kPgWaitName = { "stuck", "watchdog", "replan", "replanhh", "autlive", "autliveslice", "wildflower", "dispose", "aptleave", "boat" };
         static readonly int[] kPgAct = { 128, 135, 281, 31 };  // stuck checks run, replans replayed, spread destroys, watchdog resets
         static readonly string[] kPgActName = { "stuckrun", "replayed", "destroyed", "wdresets" };
-        static int[] sPgMark = new int[13];
+        static int[] sPgMark = new int[14];
         static string sPgHh = "";
 
         public static string PauseGateCheck(string what)

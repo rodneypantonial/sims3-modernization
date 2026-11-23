@@ -788,6 +788,9 @@ namespace Ts3Fixes
             L.SliceFrame = f;
             int[] k = PatchCounters();
             k[kCLateSlices]++;
+            // docs/205 §2.3c: a slice that starts paused, with the clock stopped or out of live mode consumes nothing: the rest
+            // of the search is the game's own B14 (the caller makes the refusal sticky), no worker answer is held across a pause
+            if (!L.Late && SimFrozenOrNotLive()) { k[1743]++; L.LateOk = false; return false; }
             int chk = 0;
             if (!L.Late && f - L.ResumeFrame >= 0 && f - L.ResumeFrame <= Instantiator.kAutLiveLateTicks)
             {
@@ -1318,6 +1321,8 @@ namespace Ts3Fixes
                 L.SliceFrame = f;
                 if (L.Pace.Forced) k[kCUnPaceForced]++;
                 L.Pace.Slice();
+                // docs/205 §2.3c: a later slice that starts frozen or not live: the rest of the search is the game's B14
+                if (!L.Snapped && f != L.ResumeFrame && SimFrozenOrNotLive()) { L.Snapped = true; k[1743]++; }
                 if (!L.Snapped && f != L.ResumeFrame && !AutLiveCore.Unseen.Stay(SafeUfWhy(L.Actor))) { L.Snapped = true; k[kCUnSnapSlice]++; }
             }
             if (L.Snapped) { k[kCUnObjGame]++; B14Timed(L, m, c, h, kCLateGameUs); return; }

@@ -213,6 +213,7 @@ each fix is ON with its released switch.
 | RouteFixes.cs `StuckWatchdog` | `watchdog` (+`watchdogidle`) | first scan at task start (load, Edit Town) ungated | no `Check` / `CheckIdle` while frozen or not live (tick sleeps only end while the clock runs, so the start was the gap) | [1735] |
 | ReplanDefer.cs `SpreadReplay` | `replanspread` | replayed paused / during the Buy-exit transition; household held too (playerfirst first) | queue held while frozen or not live; household, selected, unknown-scope and non-Sim callers (`IsPlayerSim(rc.Owner as Sim)`) are not held: EA's `ForceRouteReplan(false)` runs at EA's time (inside `ExitBuildBuyMode` / `ForceReplanOfAllSimRoutes`), exact | [1736] waits, [1737] run at once |
 | AutLive.cs go-live wait | `kAutLive` | a worker answer arriving paused was applied; paused frames counted toward `sLiveMaxWait` | frozen while waiting = abandon, drop (`kSDropOther`), the game's own search runs (`MetaOrig`): exact for every Sim, household included | [1738] |
+| AutLive.cs apply slices (`LateSliceOk`, `DirectB14`) | `kAutLive` | a later B13 slice after a pause could still consume worker answers (autlivelate within its age window, direct path) | a later slice that starts frozen or not live consumes nothing: autlivelate refusal (sticky `L.Late`) / direct snap (`L.Snapped`), so the rest of the search is the game's own B14; no wait is added inside EA's search and no frame limit is touched | [1743] |
 | ScriptHotSpots.cs `WfPlaceSliced` | `wildflowertask` | gates lacked `IsLiveState` | `SfWait(…, saveExits: true)` after each yield; save / travel / world-gone exits unchanged | [1739] |
 | DisposeSpread.cs drain | `disposespread` | destroyed paused | live but frozen = hold; save and non-live still flush (state 1) | [1740] |
 | AptLeave.cs RemoveGuest task | `kAptLeave` | one-shot ran at once | waits for the next unfrozen live frame; world gone = skip | [1741] |
@@ -228,7 +229,7 @@ live frame.
 Repro `pausegate-drains-check` (`Fixes.PauseGateCheck` mark / state / replan / boatsweep): paused 60 s, in CAS and in
 Buy/Build the action counters (stuck checks run [128], replans replayed [135], spread destroys [281], watchdog resets
 [31]) stay +0, the replan queue holds and drains after the unpause, every household Sim keeps position and interaction.
-Queue `tools/harness/queues/pausegate-drains-correct-1123.json` (~20 min, not run). Build `ts3fixes.package.pausegate3`.
+Queue `tools/harness/queues/pausegate-drains-correct-1123.json` (~20 min, not run). Build `ts3fixes.package.pausegate3b` (pausegate3 + the apply-slice gate [1743]).
 
 ### 2.4 Counters
 
