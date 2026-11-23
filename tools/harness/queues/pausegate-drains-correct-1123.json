@@ -1,5 +1,5 @@
 {
- "note": "pausegate-drains-correct-1123 (docs/205 §2.3c, WRITTEN, not run): correctness of the pause gate group 2 (stuck-check drain, watchdog, replanspread replay, go-live wait, wildflowertask, disposespread, aptleave, boattrip) on ts3fixes.package.pausegate3 (bugfix/pausegate-drains-1123, on top of pausegate1): master set m1123 asi + ini (0.36.299-m1123, no native change), release defaults. Bin state apex (Apex latest + RTX Remix bridge). Correctness only, no timing. Est ~20 min.",
+ "note": "pausegate-drains-correct-1123 (docs/205 §2.3c, WRITTEN, not run): correctness of the pause gate group 2 (stuck-check drain, watchdog, replanspread replay, go-live wait, wildflowertask, disposespread, aptleave, boattrip) on ts3fixes.package.pausegate3b (bugfix/pausegate-drains-1123, on top of pausegate1): master set m1123 asi + ini (0.36.299-m1123, no native change), release defaults. Bin state apex (Apex latest + RTX Remix bridge). Correctness only, no timing. Est ~20 min.",
  "rewind": "off",
  "stopQueueOnFail": false,
  "jobs": [
@@ -8,8 +8,8 @@
    "note": "[est 20 min] Repro pausegate-drains-check (BP 10 min, release defaults). Pass: every mustMatch step holds: paused 60 s, in CAS and in Buy/Build acted stuckrun/replayed/destroyed/wdresets +0; replan held (replan waits > 0, spreadq > 0) with household replans run at once (replanhh > 0); after the unpause spreadq 0; household same (every active-household Sim kept position and interaction across the paused window); ScriptErrors 0; the save guard keeps Baseline-BP unchanged. FAIL with an action counter > 0 in a frozen window = a gate missed a path. The post-Buy step needs the speed to stay Pause across Buy/Build (set before buy_open); unpaused there = hollow, not a gate miss.",
    "asi": "game-copy/ts3native.asi.m1123",
    "iniBase": "game-copy/ts3native.ini.m1123",
-   "fixesPackage": "game-copy/ts3fixes.package.pausegate3",
-   "pinReason": "bugfix/pausegate-drains-1123 (docs/205 §2.3c): master set m1123 asi + ini with ts3fixes.package.pausegate3 (m1123 master source + pausegate1 + SfWait group 2 gates, PauseGateCheck); agent: master m1123 (reflect_call only, no new verbs)",
+   "fixesPackage": "game-copy/ts3fixes.package.pausegate3b",
+   "pinReason": "bugfix/pausegate-drains-1123 (docs/205 §2.3c): master set m1123 asi + ini with ts3fixes.package.pausegate3b (m1123 master source + pausegate1 + SfWait group 2 gates + go-live apply-slice gate [1743], PauseGateCheck); agent: master m1123 (reflect_call only, no new verbs)",
    "releaseDefaults": true,
    "gameArgs": [
     "-disablestoryprogression"
