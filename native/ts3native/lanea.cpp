@@ -37,9 +37,11 @@ struct Ts3nGsLot {
     volatile LONG mode, verify, nodesPerTick, queueOver, jobs, jobsDone, slices, nodes, ghosts, removed, kept3C, keptRecheck,
         lotUnknown, skipNotLive, skipBusy, restarts, gaveUp, verifyJobs, verifyLeft, verifyOther, maxSliceUs, workNotLive;
     volatile LONG rdLotDrops, rdLotNotLive, statePushes, state;  // copies, refreshed at each GsTick / world event
+    // v3: M8 design A vs B data (replandedupe.cpp; rdLotDrops above = m8WouldHit)
+    volatile LONG m8Hits, m8Misses, m8LotDrops, m8RowsDropped, m8WouldHit;
 };
 struct Ts3nLaneA { LONG version, n; LaRow r[LA_N]; Ts3nGsLot gs; };
-extern "C" __declspec(dllexport) Ts3nLaneA ts3native_lanea = {2, LA_N, {}, {}};
+extern "C" __declspec(dllexport) Ts3nLaneA ts3native_lanea = {3, LA_N, {}, {}};
 
 static void LaSee(int t, LONG cur) {
     LaRow& r = ts3native_lanea.r[t];
@@ -170,6 +172,27 @@ static GsJob g_gsJob;
 static void LaGsSync() {  // copies for the export (replandedupe.cpp and lotstream.cpp are included before this file)
     Ts3nGsLot& g = ts3native_lanea.gs;
     g.rdLotDrops = g_laRdLotDrops, g.rdLotNotLive = g_laRdLotNotLive, g.statePushes = g_simStatePushes, g.state = g_simState;
+    g.m8Hits = g_m8Hits, g.m8Misses = g_m8Misses, g.m8WouldHit = g_laRdLotDrops;
+}
+
+// M8 design A at a lot add / remove (sim thread): every failed row still inside its 500 ms serve window is refused from now on.
+// Counted for the A vs B decision: m8LotDrops = events that refused >= 1 such row, m8RowsDropped = those rows.
+static void M8LotEvent(LONG gen) {  // gen = lhLotGen after this event; rows from before an earlier event were counted then
+    const ULONGLONG now = GetTickCount64();
+    LONG rows = 0;
+    AcquireSRWLockShared(&g_rdLock);
+    for (int i = 0; i < RD_N; i++) rows += g_rdTab[i].ms && g_rdTab[i].fail && now - g_rdTab[i].ms <= kRdServeMs && g_rdTab[i].lotGen == gen - 1;
+    ReleaseSRWLockShared(&g_rdLock);
+    if (rows) ts3native_lanea.gs.m8LotDrops++, ts3native_lanea.gs.m8RowsDropped += rows;
+}
+// the decision lines (world events and LaneAGate "m8"): B-gain = m8WouldHit / (m8Hits + m8Misses)
+static void M8Log(const char* why) {
+    Ts3nGsLot& g = ts3native_lanea.gs;
+    LaGsSync();
+    const LONG look = g.m8Hits + g.m8Misses;
+    Log("m8: %s, m8Hits %ld, m8Misses %ld, m8LotDrops %ld, m8RowsDropped %ld, m8WouldHit %ld", why, g.m8Hits, g.m8Misses, g.m8LotDrops,
+        g.m8RowsDropped, g.m8WouldHit);
+    Log("m8 B-gain: %.3f%% of lookups (%ld of %ld)", look ? 100.0 * g.m8WouldHit / look : 0.0, g.m8WouldHit, look);
 }
 static void GsSee() { LaSee(LA_GS, g_gsQN + (g_gsJob.active ? 1 : 0)); }
 static void GsQueue(u64 id) {  // sim thread (hub callback): bookkeeping only, in any game state
@@ -370,13 +393,14 @@ static u8 LaGateOp(DWORD what) {
         case 3: return !g_gsQN && !g_gsJob.active && !g.queueOver ? 1 : 0;
         case 4: return !g.verifyLeft && !g.verifyOther && !g.workNotLive && !g.gaveUp && !g_laRdLotNotLive ? 1 : 0;
         case 5: if (!g.mode) return 0; g.queueOver = 1; GsSee(); return 1;
+        case 6: M8Log("report"); return 1;  // the M8 A vs B lines into ts3native.log
     }
     return 0;
 }
 
 static void LaHub(int kind, const u8* lot, LONG gen, void*) {
     LaRow* r = ts3native_lanea.r;
-    (void)gen;
+    if (g_laRdLot && (kind == LH_ADD || kind == LH_REMOVE)) M8LotEvent(gen);
     LaGsSync();
     if (kind == LH_REMOVE) {
         u64 id = 0;
@@ -395,6 +419,7 @@ static void LaHub(int kind, const u8* lot, LONG gen, void*) {
     }
     if (kind != LH_WORLD_LOAD && kind != LH_WORLD_QUIT) return;  // adds: nothing to drop (ts3fixes DoorGen re-sends per lot)
     InterlockedExchange(&g_laAsWorld, 1);
+    if (g_laRdLot) M8Log(kind == LH_WORLD_LOAD ? "world load" : "world quit");
     if (r[LA_GS].on) GsWorld();
     const LONG doorBefore = LaSpDoorLive(), holdBefore = LaDoorHeld();
     LONG rdBefore = 0, eoBefore = 0;

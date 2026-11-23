@@ -94,7 +94,8 @@
       {"cmd": "set_speed", "args": {"speed": "ultra"}, "waitS": 2},
       {"cmd": "camera_pan", "args": {"lots": 8, "height": 25, "seconds": 30, "passes": 1}, "waitS": 40},
       {"cmd": "camera_pan", "args": {"stop": true}, "optional": true},
-      {"cmd": "reflect_call", "args": {"path": "Ts3Fixes.Fixes.LaneAGate", "args": ["ok"]}, "waitS": 1, "mustMatch": "ok True", "note": "verifyLeft, verifyOther, workNotLive, gaveUp, rdLotNotLive all 0"}
+      {"cmd": "reflect_call", "args": {"path": "Ts3Fixes.Fixes.LaneAGate", "args": ["ok"]}, "waitS": 1, "mustMatch": "ok True", "note": "verifyLeft, verifyOther, workNotLive, gaveUp, rdLotNotLive all 0"},
+      {"cmd": "reflect_call", "args": {"path": "Ts3Fixes.Fixes.LaneAGate", "args": ["m8"]}, "waitS": 1, "mustMatch": "m8 True", "note": "M8 A vs B report: m8: ... and m8 B-gain: X% of lookups lines into ts3native.log (docs/321 §11.2)"}
     ],
     "watch": {"kind": "stuck", "sims": [], "minutes": 1},
     "switches": ["laneaenvlist", "lanealoop", "laneatp", "laneadoorgen"],

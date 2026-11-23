@@ -1,14 +1,22 @@
 {
-  "note": "cp4b-correct-1123 (2026-11-23, WRITTEN, NOT RUN): L3 GhostSweepLot + M8 ReplanDedupeLot + the shared game-state gate (docs/321 §11) correctness + no-leak + game-state check, bundle style (one BP load: lot unloads while playing, ~60 s paused, CAS and Build/Buy briefly, unpause drain, a France round trip, a save-reload). Build ts3native.asi.cp4b1-1123 (0.36.299-cp4b1 = cp34 + GhostSweepLot / ReplanDedupeLot / SimLiveNow) with ini cp4b1-1123 ([LaneA] all 0 as shipped; this job turns on every cp34 key but EarlyOut plus GhostSweepLot=2, GhostSweepLotVerify=1, ReplanDedupeLot=1) and ts3fixes.package.cp4b1-1123 (cp34 + LotHub.cs state task + LaneA.cs LaneAGate). Bin state apex, release defaults. Pass: every LaneAGate repro step as its mustMatch (no sweep / dedupe work while paused, in CAS or Build/Buy; the gate turned the waiting pass away; it drained after unpause; verify counters 0), per-lot sweep lines 'done' >= 1, every world event 'reset ok' (>= 3), no FAIL / SKIP lane a, no 'FAIL left' / 'given up', 0 script errors, 0 watchdogs, household untouched. ~35 min.",
+  "note": "cp4b-correct-1123 (2026-11-23, WRITTEN, NOT RUN): L3 GhostSweepLot + M8 ReplanDedupeLot + the shared game-state gate (docs/321 §11) correctness; cp4b2: the M8 A vs B lines (m8: ... / m8 B-gain: X% of lookups) at each world quit / load and the repro end, + no-leak + game-state check, bundle style (one BP load: lot unloads while playing, ~60 s paused, CAS and Build/Buy briefly, unpause drain, a France round trip, a save-reload). Build ts3native.asi.cp4b2-1123 (0.36.299-cp4b1 = cp34 + GhostSweepLot / ReplanDedupeLot / SimLiveNow) with ini cp4b2-1123 ([LaneA] all 0 as shipped; this job turns on every cp34 key but EarlyOut plus GhostSweepLot=2, GhostSweepLotVerify=1, ReplanDedupeLot=1) and ts3fixes.package.cp4b2-1123 (cp34 + LotHub.cs state task + LaneA.cs LaneAGate). Bin state apex, release defaults. Pass: every LaneAGate repro step as its mustMatch (no sweep / dedupe work while paused, in CAS or Build/Buy; the gate turned the waiting pass away; it drained after unpause; verify counters 0), per-lot sweep lines 'done' >= 1, every world event 'reset ok' (>= 3), no FAIL / SKIP lane a, no 'FAIL left' / 'given up', 0 script errors, 0 watchdogs, household untouched. ~35 min.",
   "rewind": "auto",
   "regexCases": {
     "^ts3native 0\\.36\\.299-cp4b1 ": {
-      "match": ["ts3native 0.36.299-cp4b1 2026-11-23 21:40:00"],
-      "noMatch": ["ts3native 0.36.299-cp34 2026-11-23 18:40:00", "ts3native 0.36.299-cp4b12 2026-11-23 15:00:00"]
+      "match": ["ts3native 0.36.299-cp4b2 2026-11-23 18:20:00"],
+      "noMatch": ["ts3native 0.36.299-cp34 2026-11-23 18:40:00", "ts3native 0.36.299-cp4b1 2026-11-23 15:00:00"]
     },
     "^OK   lane a consumers: asSimIds asTier asLotTier asLite spDoor doorHold rd gsLot rdLot ": {
       "match": ["OK   lane a consumers: asSimIds asTier asLotTier asLite spDoor doorHold rd gsLot rdLot (docs/321 §10; rows cleared on world change, dropped on lot remove)"],
       "noMatch": ["OK   lane a consumers: asSimIds asTier asLotTier asLite spDoor doorHold rd (docs/321 §10; rows cleared on world change, dropped on lot remove)", "lane a consumers: off ([LaneA] all 0)"]
+    },
+    "^m8: (report|world quit|world load), m8Hits \\d+, m8Misses \\d+, m8LotDrops \\d+, m8RowsDropped \\d+, m8WouldHit \\d+$": {
+      "match": ["m8: report, m8Hits 12, m8Misses 340, m8LotDrops 3, m8RowsDropped 5, m8WouldHit 2"],
+      "noMatch": ["m8: report, m8Hits 12, m8Misses 340", "lane a: world quit, rows 0, reset ok; "]
+    },
+    "^m8 B-gain: [0-9]+\\.[0-9]{3}% of lookups \\(\\d+ of \\d+\\)$": {
+      "match": ["m8 B-gain: 0.571% of lookups (2 of 350)", "m8 B-gain: 0.000% of lookups (0 of 0)"],
+      "noMatch": ["m8 B-gain: n/a", "m8: report, m8Hits 0"]
     },
     "^OK   lane a ghost sweep per lot: mode 2 \\(1 count only, 2 remove\\), verify 1, ": {
       "match": ["OK   lane a ghost sweep per lot: mode 2 (1 count only, 2 remove), verify 1, 2048 nodes per tick; live mode only"],
@@ -51,10 +59,10 @@
     {
       "id": "bp-lanea-gate-travel-reload",
       "note": "[est 35 min] Bridgeport, one load, seed-12345 play with repro lanea-gate-travel-reload: community lot + pan (lot unloads while playing), one whole-map pass queued, ~60 s paused, CAS and Build/Buy briefly (window checks: no work), unpause (drained), France and home, pan, save to a scratch save and reload it, pan, verify counters 0. Correctness + no-leak + game-state gate only.",
-      "asi": "game-copy/ts3native.asi.cp4b1-1123",
-      "iniBase": "game-copy/ts3native.ini.cp4b1-1123",
-      "fixesPackage": "game-copy/ts3fixes.package.cp4b1-1123",
-      "pinReason": "feature/cp4b-ghost-m8-1123 (0.36.299-cp4b1): L3 GhostSweepLot + M8 ReplanDedupeLot + game-state gate on cp34; ts3fixes cp34 + LotHub state task + LaneAGate",
+      "asi": "game-copy/ts3native.asi.cp4b2-1123",
+      "iniBase": "game-copy/ts3native.ini.cp4b2-1123",
+      "fixesPackage": "game-copy/ts3fixes.package.cp4b2-1123",
+      "pinReason": "feature/cp4b-ghost-m8-1123 (0.36.299-cp4b2): L3 GhostSweepLot + M8 ReplanDedupeLot + game-state gate on cp34; ts3fixes cp34 + LotHub state task + LaneAGate",
       "releaseDefaults": true,
       "ini": {
         "LaneA.AsSimIds": 1,
@@ -94,6 +102,8 @@
         "^OK   lane a ghost sweep per lot: mode 2 \\(1 count only, 2 remove\\), verify 1, ": 1,
         "^ghost sweep lot: lot [0-9A-F]{16} done, mode 2, ": 1,
         "^ts3fixes: lanea gate: (\\w+) (True|False)$": 10,
+        "^m8: (report|world quit|world load), m8Hits \\d+, m8Misses \\d+, m8LotDrops \\d+, m8RowsDropped \\d+, m8WouldHit \\d+$": 2,
+        "^m8 B-gain: [0-9]+\\.[0-9]{3}% of lookups \\(\\d+ of \\d+\\)$": 2,
         "^lane a: world quit, .*, reset ok; ": 3,
         "^lane a: world load, .*, reset ok; ": 3,
         "^compat: Apex Radiance found at start \\(.*ApexStandDown=1": 1

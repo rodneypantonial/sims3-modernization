@@ -485,7 +485,7 @@ freed, so it never reads freed memory.
 ## 11. Lane A gaps built: L3 GhostSweepLot, M8 ReplanDedupeLot, shared game-state gate (2026-11-23, branch `feature/cp4b-ghost-m8-1123`, 0.36.299-cp4b1)
 
 The two §10 "not built" items, on CP-3/CP-4. Native `lanea.cpp`, `replandedupe.cpp`, `lotstream.cpp`; managed `LotHub.cs`,
-`LaneA.cs`. Builds `ts3native.asi.cp4b1-1123`, `ts3fixes.package.cp4b1-1123`. All new switches default off. Static
+`LaneA.cs`. Builds `ts3native.asi.cp4b1-1123`, `ts3fixes.package.cp4b1-1123`; cp4b2 (`*.cp4b2-1123`) adds the M8 A vs B counters (§11.2). All new switches default off. Static
 claims: docs/51 §597.
 
 ### 11.1 L3 GhostSweepLot (`[LaneA] GhostSweepLot=0`, 1 count only, 2 remove; `GhostSweepLotVerify=0`; `GhostSweepLotNodes=2048`)
@@ -529,6 +529,19 @@ lot's rows": rows do not record the lots they touch, so any lot event refuses ev
 the cost is a few extra plans after each lot event. One writer (`RdRun`) and one serve path (`RdRun`, used by Replan,
 ReplanFromPosition and the FailMemo Plan path) exist [verified grep: `g_rdTab` is written only in `RdRun` and the `LaHub`
 world reset], so there is no path that serves around the check. Any thread reads the interlocked counter (docs/321 §8.2).
+
+Design A vs B data (cp4b2, Rodney 2026-11-23; A = the rule above, B = refuse only the rows of the lot that changed). Counted
+while `ReplanDedupeLot=1`, in the `ts3native_lanea` `gs` block (v3) and logged as `m8: <why>, m8Hits H, m8Misses M,
+m8LotDrops D, m8RowsDropped R, m8WouldHit W` plus `m8 B-gain: X% of lookups (W of H+M)` at each world load / quit and on
+`Fixes.LaneAGate("m8")`:
+- `m8Hits`: keyed lookups served from a row; `m8Misses`: keyed lookups that planned.
+- `m8LotDrops` / `m8RowsDropped`: lot add / remove events (sim thread, `LaHub`) that refused at least one failed row still
+  inside its 500 ms window, and how many such rows (each row counted once, at the first event after its plan). A refuses
+  lazily, so "emptied the cache" means these rows became unservable, not a memset.
+- `m8WouldHit` (= `rdLotDrops`): a miss whose row passed key, goal, start, window and the other invalidation checks and was
+  refused only for a lot event since its plan. That is the most B could serve, since B still refuses rows of the changed lot.
+Decision number: `m8 B-gain` = `m8WouldHit / (m8Hits + m8Misses)`. Selftest `TestGsLot` covers it (2 live failed rows counted,
+success and expired rows not, second event not double-counted, the refused lookup counted once, switch off counts nothing).
 
 ### 11.3 Shared game-state gate (`SimLiveNow`, lotstream.cpp)
 

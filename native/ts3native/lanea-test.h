@@ -365,6 +365,34 @@ static void TestGsLot() {
     assert(LhOp(6) == 1);
     g_simStateWant = 0;
 
+    {   // M8 design A vs B counters: m8LotDrops / m8RowsDropped at the lot event, m8WouldHit at the refused lookup
+        const LONG ready0 = k.lhReady, gen0 = k.lhLotGen, would0 = g_laRdLotDrops, notLive0 = g_laRdLotNotLive;
+        k.lhReady = 3;
+        memset(g_rdTab, 0, sizeof(g_rdTab));
+        g_laRdLot = 1;
+        RdEntry prev = {};
+        prev.lotGen = k.lhLotGen;
+        assert(!RdLotStale(prev) && g_laRdLotDrops == would0);  // no lot event since the plan: served (design A keeps it)
+        const ULONGLONG now = GetTickCount64();
+        g_rdTab[1].ms = now, g_rdTab[1].fail = true, g_rdTab[1].lotGen = k.lhLotGen;   // live failed rows of this generation
+        g_rdTab[2].ms = now, g_rdTab[2].fail = true, g_rdTab[2].lotGen = k.lhLotGen;
+        g_rdTab[3].ms = now, g_rdTab[3].fail = false, g_rdTab[3].lotGen = k.lhLotGen;  // a success row is never served
+        g_rdTab[4].ms = now - 2000, g_rdTab[4].fail = true, g_rdTab[4].lotGen = k.lhLotGen;  // past its 500 ms window
+        LaHub(LH_ADD, lot, ++k.lhLotGen, NULL);
+        assert(g.m8LotDrops == 1 && g.m8RowsDropped == 2);
+        *(u64*)(lot + 0x48) = 0x7777;
+        LaHub(LH_REMOVE, lot, ++k.lhLotGen, NULL);  // the same rows again: already refused by the first event, not counted twice
+        assert(g.m8LotDrops == 1 && g.m8RowsDropped == 2);
+        assert(RdLotStale(prev) && g_laRdLotDrops == would0 + 1);  // the lookup that B might have served
+        LaGsSync();
+        assert(g.m8WouldHit == would0 + 1);
+        assert(LaGateOp(6) == 1);  // the "m8:" / "m8 B-gain:" lines
+        g_laRdLot = 0;
+        assert(!RdLotStale(prev) && g_laRdLotDrops == would0 + 1);  // switch off: today's rule, nothing counted
+        memset(g_rdTab, 0, sizeof(g_rdTab));
+        k.lhReady = ready0, k.lhLotGen = gen0, g_gsQN = 0, g_laRdLotNotLive = notLive0;  // the refusal above ran outside live mode
+    }
+
     // restore
     g_objSvc = svc0, g_findRef = find0, g_objRelease = release0, g_lotRemove = rem0, g_pfKey = pf0, g_fbAcq = acq0, g_fbRel = rel0;
     g_gsLotHas = (GsLotHasFn)(uintptr_t)TS3A(0x00628A90), g_gsLotRec = (GsLotRecFn)(uintptr_t)TS3A(0x0062EAB0);

@@ -1243,7 +1243,12 @@ appended; after the rows a `gs` block of 26 `LONG`: `mode`, `verify`, `nodesPerT
 `statePushes`, `state` (SS_*: 0 unknown, 1 live, 2 paused, 3 CAS, 4 Build/Buy, 5 Edit Town, 6 travel). A later row append
 moves the `gs` block: bump `version`. Expected 0 in tests: `verifyLeft`, `verifyOther`, `workNotLive`, `gaveUp`,
 `rdLotNotLive`. UserDiag op 49 subs added: 5 game state = hi >> 8 (ts3fixes LotHub.cs), 6 a native consumer wants the
-state, 7 window checks for the queue (ts3fixes `Fixes.LaneAGate`: 0 mark, 1 still, 2 skipped, 3 drained, 4 ok, 5 requeue).
+state, 7 window checks for the queue (ts3fixes `Fixes.LaneAGate`: 0 mark, 1 still, 2 skipped, 3 drained, 4 ok, 5 requeue,
+6 m8 = log the M8 lines).
+
+v3 (docs/321 §11.2, 0.36.299-cp4b2): `version` 3, rows unchanged; `gs` block grows to 31 `LONG`: after `state` come `m8Hits`,
+`m8Misses`, `m8LotDrops`, `m8RowsDropped`, `m8WouldHit` (= `rdLotDrops`). Design A vs B decision number:
+`m8WouldHit / (m8Hits + m8Misses)`.
 
 ## ts3native `ts3native_caps` export (`Ts3nCaps` in `native/ts3native/caps.h`)
 
