@@ -18,7 +18,7 @@
 #ifdef TS3N_RFTEST
 #define TS3NATIVE_VERSION "0.36.189-rftest1"  // docs/89 §18: repro ops 30-34, never a release
 #else
-#define TS3NATIVE_VERSION "0.36.299-cp2"  // feature/cp2-lothook-1123: CP-2 op 49 lot event queue for ts3fixes LotHub (docs/321 §9, armed only by a managed subscriber) on cp1 (CP-1 lot hub, docs/321 §8)
+#define TS3NATIVE_VERSION "0.36.299-cp34"  // feature/cp34-lanea-consumers-1123: CP-3/CP-4 [LaneA] lot hub consumers (docs/321 §10, all off) on cp2; feature/cp2-lothook-1123: CP-2 op 49 lot event queue for ts3fixes LotHub (docs/321 §9, armed only by a managed subscriber) on cp1 (CP-1 lot hub, docs/321 §8)
 // was "0.36.299-m1123"  // master set m1123: m1122 + overflow-fixes-1122 (docs/323 lanes A-F) + unbounded-caps-1122 (docs/321 lanes 0, B, C) + watergrid-next-1122 ([WaterGrid] Diff + Par, docs/100 §14, off) + nonsim-split-1122 ([Diag] NonSimSplit, docs/329, off) + compat, Dalexlol 637-653 and loop-cost merges (ts3fixes only)
 // was "0.36.299-m1122"  // master set m1122: e1122 + unseen-distance-probe-1122 ([UnseenProbe] Bands, TaskSeam 65536/4096, docs/322, off) + world-scale-perf-1122 ([WaterGrid] Prof, LoadProf counter-clear fix, docs/100 §13, off) (2026-11-22); was uband2 / wgprof1 on the branches; e1122: m1121b + Dalexlol 1122 imports
 // was "0.36.297-m1120n" (the same merges on 0.36.295-mdt1, before TaskSeam)
@@ -6746,6 +6746,7 @@ static bool CostStubsWanted(bool routeBudget, int asyncMode) {
 #include "smoothcut.cpp"   // docs/676 §15: [WorldPrecompute] SmoothCut (no dependencies beyond the helpers above)
 #include "doorshare.cpp"   // docs/674: [RouteSnap] DoorShare (before hostcalls.cpp: the door stub calls it)
 #include "hostcalls.cpp"
+#include "lanea.cpp"  // docs/321 §10 [LaneA] CP-3/CP-4 consumers of the lot hub (after autshadow, snap, replandedupe, earlyout, hostcalls)
 #include "fgrender.cpp"  // docs/162 §7: [Harness] ForegroundRender (TEST ONLY)
 #include "thumbstall.cpp"  // [ThumbStall]: timeout for state 0x11 of the Sim thumbnail queue (EXPERIMENT, off)
 #include "played.cpp"    // docs/14 section 8.6: played-household sidecar store for ts3fixes (op 6 + "played:" lines on the 0x87 channel)
@@ -6971,6 +6972,7 @@ static void Run(HMODULE self) {
         keepLog = ApplyWorldImage(ini) || keepLog;  // after [MonoThread]: second callback on the Simulate loop-back hook
         keepLog = ApplyLotHub(ini) || keepLog;  // docs/321 §8 CP-1 (always on): before [LotStream], which reuses its two detours
         keepLog = ApplyLotStream(ini) || keepLog;
+        ApplyLaneA(ini);  // docs/321 §10 (all keys 0): after the hub; subscribes only when a key is on
         keepLog = ApplyJobQueue(ini) || keepLog;
         ApplyD3dMultithreaded(ini);
         ApplyForegroundRender(ini);  // TEST ONLY (docs/162 §7): unfocused harness runs pace like focused ones

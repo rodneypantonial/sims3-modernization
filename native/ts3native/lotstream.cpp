@@ -59,7 +59,7 @@ static double g_lsUsPerTick;
 static LONG g_lsObjLogUs = 5000;
 
 struct LsEvent { ULONGLONG t; const char* kind; DWORD lot, idLo, idHi, obj; LONG objs, us; };
-static LsEvent g_lsBuf[64];   // events of the current pump pass (sim thread, inside the pass only)
+static LsEvent g_lsBuf[256];  // events of the current pump pass (sim thread, inside the pass only); 256, was 64 (docs/321 O11: bursts dropped)
 static int g_lsBufN;
 static DWORD g_lsPumpTid;     // sim thread while it is inside a measured pass, else 0
 static LONG g_lsPumpLots;     // lot add/remove calls in the current pass
@@ -110,7 +110,7 @@ static void LsEmit(const char* kind, const u8* lot, LONG objs, LONG us, DWORD ob
     if (g_lsLog == INVALID_HANDLE_VALUE) return;
     LsEvent e = {LsUnixMs(), kind, (DWORD)(uintptr_t)lot, *(const DWORD*)(lot + 0x48), *(const DWORD*)(lot + 0x4C), obj, objs, us};
     if (g_lsPumpTid && g_lsPumpTid == GetCurrentThreadId()) {
-        if (g_lsBufN < 64) g_lsBuf[g_lsBufN++] = e; else ts3native_counters.lsLogDropped++;
+        if (g_lsBufN < 256) g_lsBuf[g_lsBufN++] = e; else ts3native_counters.lsLogDropped++;
         return;
     }
     LsWrite(&e, 1, -1);

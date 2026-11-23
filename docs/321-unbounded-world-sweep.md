@@ -413,3 +413,71 @@ load / quit cycles with re-subscribe).
   test consumer (`Fixes.LotHubDiag`, reflect_call only), community lot + camera pan, vacation to France and home, `arm`
   again: `lothub:` add and remove lines with lot ids, world quit / load lines, `subscribers 2` at every read-back (flat
   across travel and the second `arm`), faults 0, 0 script errors, 0 watchdogs, household untouched. Results: (pending).
+
+## 10. Lane A consumers built: CP-3 + CP-4 (2026-11-23, branch `feature/cp34-lanea-consumers-1123`, 0.36.299-cp34)
+
+docs/332 packages CP-3 (native) and CP-4 (managed), on CP-2. Native `native/ts3native/lanea.cpp` (included after
+`hostcalls.cpp`), managed `mods/ts3fixes/src/LaneA.cs` + `LaneACore.cs`. Every consumer has its own switch, default off;
+each only clears its own cache rows or drops the rows of an unloaded lot, so no answer changes and household Sims see what
+they see today (docs/332 H column). Builds `ts3native.asi.cp34-lanea-1123`, `ts3fixes.package.cp34-lanea-1123`.
+
+### 10.1 Consumers
+
+| Item | Switch (default) | Table | World load / quit | Lot remove | Why this is exact |
+|---|---|---|---|---|---|
+| M1 | `[LaneA] AsSimIds=0` | autshadow `simIds` | cleared at the next cut | - (Sim ids) | a Sim missing from the set gets the plain typed mark until its next `AddRow` (exact, docs/321 M1) |
+| M3 | `[LaneA] AsTier=0` | `g_asTierTab` | cleared at the next cut | - | no tier = tier 1, refreshed every cut |
+| M4 | `[LaneA] AsLotTier=0` | `g_asLotTier` | cleared at the next cut | the lot's row (rehash) | no tier = tier 1 |
+| L1 | `[LaneA] AsLite=0` | `g_asLite` | cleared at the next cut | the lot's row (rehash) | no baseline = marked whenever prints run (as at an epoch) |
+| M9 | `[LaneA] SpDoor=0` | snap `g_spDoorLots` | every slot emptied | the lot's slot emptied | an empty lot is invalid; ts3fixes re-pushes before use (`SDM_Q`), as after `SDM_INV_HI` |
+| M11 | `[LaneA] DoorHold=0` | hostcalls `g_dmxHold` | cleared on quit, generation bumped | kept | DoorGen.cs re-sends every held lot at its arm; a hold is the script lot's handler list, which outlives streaming [inferred, §595] |
+| M8 | `[LaneA] ReplanDedupe=0` | replandedupe `g_rdTab` | emptied (under `g_rdLock`) | - | rows serve within 500 ms only; nothing of the old world is served |
+| O12 | `[LaneA] EarlyOut=0` (needs `[RouteEarlyOut]`) | earlyout labels | freed on quit | rebuilt when `lhLotGen` moved | a rebuild is the same union-find |
+| O11 | none (diagnostics buffer) | `[LotStream]` pump buffer | - | - | 64 -> 256 events per pass |
+| O18 | ts3fixes `laneaenvlist` | `sExLotOff` (envlistmemoexact) | cleared on quit already (docs/323 L19) | the lot's row | a lot that streams back in is tried again |
+| L15 | ts3fixes `lanealoop` | gohome `sLastShortcut` | cleared on load and quit | - | ticks of another world are not this world's loop; a missing row = no loop mark (gohome is townie-only) |
+| M15 | ts3fixes `laneatp` | `sUfTpPlaced` | kept | - | at the 4096 cap other worlds' rows go first; not cleared on travel, so the home world's load-time cleanup still finds our placements (rule "clean up our damage on load") |
+| DoorGen per lot | ts3fixes `laneadoorgen` | - | - | add: the lot's hold re-sent (op 36) | same answer DoorGen sends at arm |
+
+Not built: **L3 GhostSweep per lot.** The footprint map is world-wide (not keyed by lot), so a per-lot sweep is a whole-map
+walk, and a removal needs the routing-world lock with no job running; during play that is a per-tick node budget plus the
+existing recheck: a design of its own (decision for Rodney: build it as its own package or keep the load-screen pass).
+**M8 per-lot validity** (route rows keyed by the lots they touch, a gain) is also not built: only the world-change reset is.
+
+Thread rules: the hub calls `LaHub` on the sim thread. Autshadow tables change only at the next cut (`LaAsApply`, first
+step of the cut, under `g_asDirtyLock` as the epoch path), the place that already owns them; the others change in the
+callback under their own lock (`g_rdLock`, `g_eoCs`) or on the sim thread that already owns them (door lots, holds). The P4
+door dump reads door lots from the worker under `__try` (diagnostic, documented as torn-tolerant); slots are emptied, never
+freed, so it never reads freed memory.
+
+### 10.2 No leak
+
+- Every table is fixed-size or reuses its slots: autshadow and rd tables are static arrays; emptied door slots keep their
+  heap buffers and `SpDoorLotFor` reuses them before appending, so `g_spDoorN` never passes the most lots one world held
+  (selftest: 50 load / quit cycles of 10 lots, `g_spDoorN` 10 and the first slot's buffer unchanged); earlyout labels are
+  freed on quit and rebuilt on demand.
+- Rows hold ids (lot ids, Sim ids, keys), never an object the game frees.
+- Managed tables: `sExLotOff` (ids, cleared on quit, rows of unloaded lots dropped), `sLastShortcut` (ids, cleared on every
+  world change), `sUfTpPlaced` (ids + a point, capped 4096, other worlds first). Lot hub subscriptions are static delegates
+  (one row each, `subscribers 2` flat).
+- Counters: export `ts3native_lanea` (per table: on, rows now, high water, world clears, lot drops; docs/registry.md),
+  ts3fixes slots 1699-1706 (rows now / high water per managed table, doorgen per-lot sends, envlist drops). Log lines:
+  `lane a: world load|quit, spDoor a->b (slots n), doorHold .., rd .., eo .., reset ok|FAIL rows left`, `lane a: autshadow
+  reset at cut, simIds a->b, tier .., lotTier .., lite .., reset ok`, `ts3fixes: lanea: world load|quit, envlist n/hw, tp
+  n/hw, loop n/hw, doorgen lots n, envlist drops n, lots live b, subscribers n`.
+
+### 10.3 Tests
+
+- Native selftest `TestLaneA` (`lanea-test.h`): keys 0 = no subscriber, no hub = SKIP, duplicate install = one row,
+  EarlyOut refused without `[RouteEarlyOut]`; drop of one of 300 lots keeps the other 299 findable by the slot finders;
+  65 removes before a cut = lot tables cleared; door slot reuse with buffers; 50 world load / quit cycles with lot churn:
+  every reset table 0 after the cut, door slots flat at 10, lot-tier high water 9; holds cleared on quit only, kept on lot
+  remove; rd emptied; keys off = nothing changes.
+- Managed selftest `tools/selftest/lanea` (in `selftest-all.ts`): drop by low dword, overflow clears, other-world pruning,
+  high water, 50 load / quit cycles with re-subscribe (subscribers flat at 2, rows 0 after each quit, high water = one
+  world's rows).
+- Queue `tools/harness/queues/cp34-lanea-correct-1123.json` (one BP load, ~30 min, repro `lanea-travel-reload`:
+  community lot + pan, France and home, pan, save to a scratch save `LaneA-cp34-1123` and reload it, pan), every key on
+  but EarlyOut: `reset ok` at >= 3 world quits and loads, autshadow reset at the cut >= 3, managed world-load lines with
+  envlist 0, loop 0, `lots live True`, `subscribers 2`; doorgen per-lot sends > 0; no `FAIL|SKIP lane a`, no `FAIL rows
+  left`; 0 script errors, 0 watchdogs, household untouched. Results: (pending). CP-5 (the full save matrix) is next.

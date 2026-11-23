@@ -815,7 +815,8 @@ Source of truth: the comment block above `PatchCounters()` in `mods/ts3fixes/src
 | 1658-1661 | reserved (lc1-exact-cuts-1123, `fixes-1658`) | DeadRefs.cs deadrefexact (docs/333 LC-1): partitions, partition objects, shared event reads, event re-reads |
 | 1662-1668 | reserved (lc4-viewer-push-1123, `fixes-1662`) | UnseenViewers.cs viewerridehooks (docs/333 LC-4): hook adds, set wakes, set Sims tested, floor walks, floor misses, shadow wakes, shadow mismatches |
 | 1669-1670 | reserved (lc1-exact-cuts-1123, `fixes-1669`) | DeadRefs.cs deadrefexactverify (docs/334): partition lists compared, mismatches |
-| **1671+** | next free | reserve here  |
+| 1699-1706 | reserved (cp34-lanea-consumers-1123, `fixes-1699`) | LaneA.cs (docs/321 §10): managed lane A tables size + high water (envlist lots, teleport placements, gohome loop, doorgen per-lot sends) |
+| **1707+** | next free | reserve here  |
 
 Adding slots: raise the array size in **both** `Fixes.cs` (`PatchCounters`, `new int[122]`) and `PatchHandlers.cs` (`?? new int[122]`), extend the `Fixes.cs` comment block, and read the new slots in `PatchHandlers.cs` behind `if (c.Length > N)` so an older mod build still answers.
 
@@ -1226,6 +1227,13 @@ Separate struct of `LONG`, not versioned (`[EaCrashFixes] SlaveUnlink` and `Dead
 |---|---|
 | 0x00-0x17 | `unlinkOn` (SlaveUnlink installed), `tripOn` (DeadSlaveTrip installed), `sets` (slave lists recorded at Route.Start, 0x955809), `unlinks` (destroyed slaves taken off a live master list; "ea fix: SlaveUnlink" lines), `overflow` (slaves not recorded: 64-pair table full), `tripHits` (destroyed slave answered null at an avoidance read; "ea fix: DeadSlaveTrip" lines, stays 0 with SlaveUnlink=1) |
 | 0x18-0x23 | `cap` (pairs the table holds now: 64, doubled when every pair is live, up to 65,536), `hw` (most pairs held at once), `grows` (times it doubled; "ea fix: SlaveUnlink: ... table grown" lines); docs/321 H4, 0.36.299-ucap1. `overflow` now counts only lists refused at the 65,536-pair ceiling |
+
+## ts3native `ts3native_lanea` export (`Ts3nLaneA` in `native/ts3native/lanea.cpp`)
+
+docs/321 §10 (0.36.299-cp34): lane A consumers. `version` (1), `n` (8), then per row five `LONG`: `on` (its `[LaneA]` key),
+`cur` (rows now, sampled at each event), `hw` (most rows seen), `clears` (world resets), `drops` (rows dropped by a lot
+remove). Rows in order: `asSimIds`, `asTier`, `asLotTier`, `asLite`, `spDoor`, `doorHold`, `rd`, `eo`. Append rows at the
+end only.
 
 ## ts3native `ts3native_caps` export (`Ts3nCaps` in `native/ts3native/caps.h`)
 

@@ -3635,6 +3635,7 @@ static void LhFakeSub(int kind, const u8* lot, LONG gen, void* ctx) {
     LhSeen* s = (LhSeen*)ctx;
     s->n++, s->kind = kind, s->lot = lot, s->gen = gen, s->ctx = ctx;
 }
+#include "lanea-test.h"  // docs/321 §10 [LaneA]
 static void TestLotHub() {
     Ts3nCounters& k = ts3native_counters;
     memset(&k.lhReady, 0, offsetof(Ts3nCounters, lhFired) - offsetof(Ts3nCounters, lhReady) + 4);
@@ -14881,6 +14882,7 @@ int main(int argc, char** argv) {
     TestArenaTail();  // docs/67 §22.7
     TestLotStream();
     TestLotHub();  // CP-1 (docs/321 §8)
+    TestLaneA();  // CP-3/CP-4 (docs/321 §10)
     TestVerify();
     TestRouteSites();
     TestRouteEnforce();
