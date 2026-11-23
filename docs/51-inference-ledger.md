@@ -7259,3 +7259,12 @@ Lane G `thread-census-1120` bp-thread-census, first attempt (pid 12184, start 09
 | I-577-1 | 67 §45 | The 2026-11-19..23 `apex-401-present-lock-cycle` hangs are LotLightBridge::UpdateHooks vs D3D9Hooks g_lock, not the PostScene pair of #90 | disassembly of the 4.0.13 and a69a1bbc dumps (pushed mutex + "LotLightBridge" registration); PDB stress build names the frames [verified] | dump-locks + stacks of every new hit dump | same locks / helper | another pair: new section | verified (4 dumps) |
 | I-577-2 | 67 §45 | Taking the registration lock first in UpdateHooks removes the cycle | stress build (8 s hold inside UpdateHooks): base 3/3 hang, fix 3/3 pass [verified] | natural hits on an Apex build with #144 | 0 hits of this cycle over the next test week | a hit with UpdateHooks on the stack | open |
 | I-577-3 | 67 §45 | An off-render-thread unregister (pump reinstall) can still deadlock with a Present-time setter | static review of the fix [inferred] | a dump with Shutdown/SetEnabled(false) -> UnregisterAll on the Apex thread | never seen | seen: follow-up Apex PR | open |
+
+## 604. Draw owner use after free past VbFreeDelay (2026-11-23, docs/67 §44.1)
+
+| ID | Doc | Claim | Based on | Check | Pass | Fail | Verdict |
+|---|---|---|---|---|---|---|---|
+| I-604-1 | 67 §44.1 | The 2026-11-22 tester crash is §44's EA bug with the draw owner reused: owner `0x34D6DC80` (`[arg+4]` of `0xA84D00`) now has `+0x70` = .rdata string `0xFF5A34` "Renderer/UnpackedMaterialItems", whose `+0x14` "eria" became the VB | dump stack + registers, TS3W 1.67 disassembly of `0xA84D00` / `0x60F020` | owner ring at the next `VB BAD` | owner found in the `0xA85DF0` ring | owner never released by `0xA85DF0` | **verified** (values); reuse class inferred |
+| I-604-2 | 67 §44.1 | `0xA85DF0(owner,1)` frees the owner immediately (after releasing `+0x70` and freeing `+0x18`), so `VbFreeDelayMs` (wrapper only) cannot cover it | disassembly `0xA85E24` push esi / call `0x4E3F70` under `test [esp+8],1` | none needed | | | **verified** |
+| I-604-3 | 67 §44.1 | Not ours: P5c had no register hit and no release in the last 5.85 s; FreeLock / RecsUnlocked / InsFreeInPlace off | ts3native.log of the session | | | | **verified** (log) |
+| I-604-4 | 67 §44.1 | Delaying the owner free too (no refcount pin) turns the hit into the NULL-stream case | §44 fix check pattern | stress repro with Buy deletes | 0 crashes, `VB BAD` owner lines only | crash with fix on | open (not built) |
