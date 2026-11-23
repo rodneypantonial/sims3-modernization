@@ -643,6 +643,8 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kHorseshoeSoloHours value="2" />
     <kFireNre value="False" />
     <kFireCount value="False" />
+    <kFireNre value="True" />
+    <kFireCount value="True" />
     <kBirthdayAgers value="True" />
     <kSneakOutListener value="True" />
     <kPromCarpool value="True" />
@@ -741,7 +743,7 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kBroomArenaChoice value="True" />
     <kFortuneTellerScamOdds value="True" />
     <kConsignmentSkillCurve value="True" />
-    <kSimbotWorld value="False" />
+    <kSimbotWorld value="True" />
     <kConsignmentStockLeak value="True" />
     <kHerbQualityFloor value="True" />
     <kSnackBowlSlobVfx value="True" />
@@ -797,11 +799,11 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kStandWaitPassEvery value="3" />
     <kStandWaitPassMinutes value="5" />
     <kStandWaitLogLines value="300" />
-    <kShareLanes value="False" />
+    <kShareLanes value="True" />
     <kShareLanesHousehold value="False" />
-    <kLadderShare value="False" />
+    <kLadderShare value="True" />
     <kLadderShareHousehold value="False" />
-    <kSpiralShare value="False" />
+    <kSpiralShare value="True" />
     <kSpiralShareHousehold value="False" />
     <kSimPass value="False" />
     <kSimPassHousehold value="False" />
@@ -811,9 +813,9 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kAngleEntry value="False" />
     <kAngleEntryHousehold value="False" />
     <kLaneWaitLog value="False" />
-    <kBlockedUse value="False" />
+    <kBlockedUse value="True" />
     <kBlockedUseHousehold value="False" />
-    <kMakeBedBoth value="False" />
+    <kMakeBedBoth value="True" />
     <kMakeBedBothHousehold value="False" />
     <kMakeBedBothLog value="False" />
     <kTreasureSpawnInvDup value="True" />

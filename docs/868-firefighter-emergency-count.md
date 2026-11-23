@@ -122,3 +122,7 @@ never a Sim. Nothing is saved. World size: everything is per job and per situati
   tick check is kept on purpose: it stops an old note on the same task from catching `FtcLeft`'s later drop.
 - [inferred] An alien firefighter: the death drop goes through `Job.OnTaskComplete`, which applies EA's alien
   brain-power change for a task, as `FtcLeft`'s drops already do.
+
+## Import 2026-11-23 (maintainer)
+
+PR #646 by Dalexlol, counters 2358-2361 kept. `firecount` is **ON by default** at import: his harness repro `fire-count` (pass 13, Isla Paradiso) is off BROKEN / on FIXED for all four cases (passer-by rescue, the freed Sim's death, a second pile, the last death not completing the job), controls kept, errors 0, soak passed. The live-emergency `scan` had no emergency and is not covered. It only changes a firefighter job's task count, never a Sim; it builds on `firetrapcount` (ON on master). Interaction with `fireleftover` (PR #638, ON in the 637-644 import) unchanged. Repro `fire-count` added to repros.json.

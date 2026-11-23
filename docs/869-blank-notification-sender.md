@@ -98,3 +98,7 @@ registry here and in the open contributor branches (after firenre 2354-2357 and 
   frame of the swapped hook reports `NotificationManager` or `BtnHook` as its type (both are filtered), and how deep stacks
   look in a real mod's notice.
 - Run the repro, then turn `kBlankTns` on in the beta kit and ask the tester for a screenshot plus `ts3native.log`.
+
+## Import 2026-11-23 (maintainer)
+
+PR #647 by Dalexlol, counters 2362-2365 kept. `blanktns` stays **OFF** at import: it is a diagnostic whose only visible effect is extra text (`[blank notice] sent by ...`) in a blank notification, so turning it on for players is Rodney's decision (on in betas, per the tuning comment). The hook works: repro `blank-tns` (pass 16, Isla Paradiso) is off BROKEN (notice stays blank) / on FIXED (names its sender), the control notice is kept, errors 0. Only the repro's own frame was observed; the stack depth of a real mod's call is unseen. Household: notifications only, no Sim effect. Repro `blank-tns` added to repros.json.

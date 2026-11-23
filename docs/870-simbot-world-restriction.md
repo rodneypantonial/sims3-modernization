@@ -104,3 +104,7 @@ after, controls).
   record, runs EA's world test, widens it as the fix does when on, and puts the record's own values back in a `finally`. All
   of this happens inside one call with no yield, so no other code sees the simulated shape. Off: `verdict: BROKEN`. On:
   `verdict: FIXED`. The verdict on the live record stays as before when the record is EA's own.
+
+## Import 2026-11-23 (maintainer)
+
+PR #653 by Dalexlol, counters 2366-2369 kept. `simbotworld` is **ON by default** at import: repro `simbot-world` (pass 15, Bridgeport) in game, off `verdict: BROKEN` / on `verdict: FIXED`, control allowed, errors 0 (see the first-run section above). Household: an EA bug fix on a tuning, no Sim, object or save data changes. Repro `simbot-world` added to repros.json.

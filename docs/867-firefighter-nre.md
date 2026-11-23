@@ -101,3 +101,7 @@ Household Sims: an EA crash fix (AGENTS.md); it acts on household firefighters o
 - No game run; the in-game effects in §2 and §3 marked [inferred] and the reachability of row 6 are not observed.
 - simler90's core edits `StartGratefulSimAlarm` (docs/data/mod-method-diff.csv), not `OnCompletion`; untouched here.
 - The orphaned situation of an already-broken emergency in an old save is not cleaned up.
+
+## Import 2026-11-23 (maintainer)
+
+PR #645 by Dalexlol, counters 2354-2357 kept (free on master, reserved in `registry-reservations.json`). `firenre` is **ON by default** at import: his harness repro `fire-nre` (pass 13, Isla Paradiso) is off BROKEN / on FIXED with controls and errors 0, plus a 27-minute smoke and a 5-save soak, and the selftest passes. Household rule: an EA crash fix, the same for every Sim; it only skips the null call that would throw (the rest of EA's body runs), so household and selected Sims are not changed in any other way. [inferred] The roll of the thank-you call stays 0 until `OnCompletion` returns (his note, §5). Repro `fire-nre` added to repros.json.
