@@ -15,8 +15,9 @@ namespace Ts3Fixes
     public static partial class Fixes
     {
         const int kLhOp = 49;
-        static bool sLhWorld, sLhTaskOn, sLhNative;
+        static bool sLhWorld, sLhTaskOn, sLhNative, sLhModeHooked;
         static int sLhTaskGen;
+        static ObjectGuid sLhTaskId = ObjectGuid.InvalidObjectGuid;
 
         // CP-4 entry points: subscribe from the consumer's own switch-on path (any time; a live world starts polling at once).
         public static void LotHubOnWorldChange(LotHubCore.WorldFn f) { LotHubCore.SubscribeWorld(f); }
@@ -31,7 +32,15 @@ namespace Ts3Fixes
             sLhWorld = true;
             sLhNative = DiagSend(kLhOp, 0, 4);
             LotHubCore.World(true);
+            if (!sLhModeHooked) { InWorldState.InWorldSubStateChanging += LhModeChanging; sLhModeHooked = true; }
             LhEnsureTask();
+        }
+
+        // Every in-world mode change (Edit Town, CAS, Build / Buy and back): on the way back to live mode the task is re-armed
+        // if it ended or its Simulator object is gone. The task itself survives a change that does not quit the world.
+        static void LhModeChanging(InWorldState.SubState prev, InWorldState.SubState next)
+        {
+            try { if (next == InWorldState.SubState.LiveMode) { LotHubCore.ModeReturns++; LhEnsureTask(); } } catch (Exception) { LotHubCore.Faults++; }
         }
 
         public static void LotHubWorldQuit()
@@ -39,14 +48,17 @@ namespace Ts3Fixes
             sLhWorld = false;
             sLhTaskGen++;  // the running task ends
             sLhTaskOn = false;
+            if (sLhModeHooked) { InWorldState.InWorldSubStateChanging -= LhModeChanging; sLhModeHooked = false; }
             LotHubCore.World(false);
         }
 
         static void LhEnsureTask()
         {
-            if (!sLhWorld || sLhTaskOn || !sLhNative || !LotHubCore.HasLotSubscribers) return;
+            bool alive = sLhTaskOn && sLhTaskId != ObjectGuid.InvalidObjectGuid && Simulator.GetProxy(sLhTaskId) != null;
+            if (!LotHubCore.ShouldArm(sLhWorld, sLhNative, sLhTaskOn, alive)) return;
+            if (sLhTaskOn) LotHubCore.Rearms++;  // the armed task was destroyed without ending
             sLhTaskOn = true;
-            Simulator.AddObject(new LhTask(++sLhTaskGen));
+            sLhTaskId = Simulator.AddObject(new LhTask(++sLhTaskGen));
         }
 
         static readonly LotHubCore.Pop sLhPop = delegate { return DiagSend(kLhOp, 0, 0); };
@@ -60,10 +72,12 @@ namespace Ts3Fixes
             public LhTask(int gen) { mGen = gen; }
             public override void Simulate()
             {
-                while (mGen == sLhTaskGen && LotHubCore.HasLotSubscribers && !GameStates.IsWorldShuttingDown)
+                int step;
+                while ((step = LotHubCore.TaskStep(mGen == sLhTaskGen, sLhWorld && !GameStates.IsWorldShuttingDown, GameStates.IsLiveState)) != LotHubCore.StepEnd)
                 {
-                    try { LotHubCore.Poll(sLhPop, sLhOver, sLhRemove, sLhBit, 16); } catch (Exception) { LotHubCore.Faults++; }
-                    Simulator.Sleep(0);  // every frame, also while paused (AdaptDiag.cs AdTask)
+                    if (step == LotHubCore.StepPoll)
+                        try { LotHubCore.Poll(sLhPop, sLhOver, sLhRemove, sLhBit, 16); } catch (Exception) { LotHubCore.Faults++; }
+                    Simulator.Sleep(0);  // every frame, also while paused (AdaptDiag.cs AdTask); outside live mode it only waits
                 }
                 if (mGen == sLhTaskGen) sLhTaskOn = false;
             }
@@ -85,7 +99,7 @@ namespace Ts3Fixes
         public static string LotHubDiag(string what)
         {
             if (what == "arm") { LotHubOnWorldChange(sLhDiagWorld); LotHubOnLotLoad(sLhDiagLot); }
-            string r = "lothub: " + what + ", native " + sLhNative + ", polling " + sLhTaskOn + ", world gen " + LotHubCore.WorldGen + ", lot events " + LotHubCore.LotEvents + ", faults " + LotHubCore.Faults + ", subscribers " + LotHubCore.Subscribers;
+            string r = "lothub: " + what + ", native " + sLhNative + ", polling " + sLhTaskOn + ", world gen " + LotHubCore.WorldGen + ", lot events " + LotHubCore.LotEvents + ", mode returns " + LotHubCore.ModeReturns + ", rearms " + LotHubCore.Rearms + ", faults " + LotHubCore.Faults + ", subscribers " + LotHubCore.Subscribers;
             DiagLine(r);
             return r;
         }

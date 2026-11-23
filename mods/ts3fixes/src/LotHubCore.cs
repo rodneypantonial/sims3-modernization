@@ -21,7 +21,7 @@ namespace Ts3Fixes
 
         static readonly List<LotFn> sLot = new List<LotFn>();
         static readonly List<WorldFn> sWorld = new List<WorldFn>();
-        public static int WorldGen, LotEvents, Faults;
+        public static int WorldGen, LotEvents, Faults, ModeReturns, Rearms;
 
         public static bool HasLotSubscribers { get { return sLot.Count > 0; } }
         public static int Subscribers { get { return sLot.Count + sWorld.Count; } }  // the leak check: flat across world loads
@@ -64,6 +64,21 @@ namespace Ts3Fixes
             return n;
         }
 
-        public static void ResetForTest() { sLot.Clear(); sWorld.Clear(); WorldGen = LotEvents = Faults = 0; }
+        // Poll task lifetime (docs/321 §9): it ends only when the world goes (quit / reload / main menu), it is replaced
+        // (current false) or the last lot subscriber leaves. Outside live mode (Edit Town, CAS, Build / Buy, any substate) it
+        // waits without popping, so the native queue keeps the events (overflow beyond 64) and the first live frame drains them.
+        public const int StepEnd = 0, StepPoll = 1, StepWait = 2;
+        public static int TaskStep(bool current, bool world, bool live)
+        {
+            if (!current || !world || !HasLotSubscribers) return StepEnd;
+            return live ? StepPoll : StepWait;
+        }
+        // Arm a task when none runs, or when the armed one is gone (taskAlive false: a mode change destroyed its Simulator object).
+        public static bool ShouldArm(bool world, bool native, bool taskOn, bool taskAlive)
+        {
+            return world && native && HasLotSubscribers && (!taskOn || !taskAlive);
+        }
+
+        public static void ResetForTest() { sLot.Clear(); sWorld.Clear(); WorldGen = LotEvents = Faults = ModeReturns = Rearms = 0; }
     }
 }
