@@ -125,7 +125,7 @@ the 24 h walk. Measured by `_from_keys`, `_from_unkeyed`, `_slim_walked` / `_sli
 - `ts3fixes.package.lc5-reverse-index-1123b` (copy `game-copy/ts3fixes.package.lc5delta2`) and
   `ts3agent.package.lc5-reverse-index-1123b` (`game-copy/ts3agent.package.lc5delta2`): see `docs/data/builds.json`. Build 1
   (`lc5delta1`) stays registered for reference.
-- `tools/harness/queues/lc5-delta-correct-1123.json` (correctness, any machine, ~3 h 15 min, 13 jobs): BP smoke; BP / IP / SV
+- `tools/harness/queues/lc5-delta-correct-1123.json` (correctness, any machine, ~3 h 35 min, 15 jobs): BP smoke; BP / IP / SV
   10 min natural play with all three on (household-untouched counters, a seed walk, >= 1 delta pass, verify >= 1000 objects,
   0 holder misses, leak gates `_verify_stale<=0`, `_verify_over_live<=0`, `_overflows<=0`, `_resets>=1`); BP 10 min without
   verify (the real slim path, `_slim_passes>=1`); the eight docs/330 deadref repros with all three on
@@ -264,6 +264,10 @@ Measured by `deadrefperlot_gather_us`, `deadrefcadence_snapshots` and the phase 
   `deadrefperlot` added to every job (bundle style): smoke; BP / IP / SV 10 min with verify (holder and use misses 0, per-lot
   miss / extra / over-live 0, the LC-5 leak gates); BP 10 min without verify (`deadrefperlot_gathers>=1`); the eight docs/330
   repros (`bp-deadrefs-check` reloads: `deadrefdelta_resets>=2`, `deadrefperlot_seeds>=2`).
+  Audit additions 2026-11-23 (repros UNVERIFIED, never run): `bp-lc6a-buy-edit` (repro `lc6a-buy-edit-verify`: a dartboard and a car
+  moved live and sold in Buy mode, per-lot verify miss / extra 0, `deadrefperlot_gathers>=2`; gap: `move_object` is live-only, so no move
+  inside Buy mode) and `bp-lc6a-save-in-hook` (repro `lc6a-save-in-hook`: LemonadeStand Sell started, save mid-body, reload, 0 script
+  errors, `deadrefpin_opens>=1`, `deadrefpin_open<=0` after the load).
 - `tools/harness/queues/lc6a-perlot-time-1123.json` (TIMING, needs quiet machine, ~1 h 50 min): smoke, then BP / IP / SV 25 min
   in-load ABBA `--ab deadrefperlot` with `deadrefdelta` + `deadrefslimuse` on in both arms.
 - ON rule (docs/333 §6): correctness PASS + no timing regression.

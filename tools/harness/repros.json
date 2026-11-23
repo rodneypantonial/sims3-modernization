@@ -119642,5 +119642,247 @@
       }
     ],
     "expect": "no crash; final step passes (state done, rows >= 1); \"isweep done <pack> state done\" in ts3native.log; script errors from EA interactions are findings (scriptErrorsReport), a Ts3Fixes / Ts3Agent frame FAILs"
+  },
+  {
+    "id": "lc6a-buy-edit-verify",
+    "bug": "LC-6a per-lot lists must follow objects that Buy mode moves and sells (a car and a dartboard); a stale or missing per-lot entry is a verify miss / extra",
+    "fix": "ts3fixes DeadRefsPerLot.cs (deadrefperlot, default off), docs/336 section 9",
+    "save": "Baseline-BP",
+    "note": "UNVERIFIED (static only, 2026-11-23, never run). With deadrefdelta, deadrefslimuse, deadrefperlot and deadrefdeltaverify ON: a dartboard and a car are made in live mode (place_objects name match, own_vehicle) and moved next to the home lot (move_object needs LiveModeState, so the move runs before Buy mode), then Buy mode is opened and both are sold (sell_object destroys them), Buy mode closed, spread passes run. Targets: @type:Dartboard / @vehicle. The queue gate is the verify counters (deadrefperlot_verify_miss, _verify_extra, _verify_over_live, deadrefdelta_verify_miss 0); deadrefperlot_gathers must rise so a hollow run fails. GAP: move_object is not allowed in Buy mode (RequireLive), so a move inside Buy mode is not covered.",
+    "expect": "no step error (optional ones may skip); after the sell the verify counters stay 0; deadrefperlot_gathers >= 2 over the run.",
+    "steps": [
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.DeadRefCheck",
+          "args": [
+            "count"
+          ]
+        },
+        "note": "before"
+      },
+      {
+        "cmd": "place_objects",
+        "args": {
+          "name": "Dartboard",
+          "count": 1
+        },
+        "note": "a dartboard on the home lot (name match; skipped when no match)",
+        "waitS": 3,
+        "optional": true
+      },
+      {
+        "cmd": "own_vehicle",
+        "args": {
+          "kind": "car"
+        },
+        "note": "an owned car next to the selected Sim, set as @vehicle",
+        "waitS": 3,
+        "optional": true
+      },
+      {
+        "cmd": "move_object",
+        "args": {
+          "target": "@type:Dartboard",
+          "near": "home"
+        },
+        "note": "live-mode move of the dartboard",
+        "waitS": 2,
+        "optional": true
+      },
+      {
+        "cmd": "move_object",
+        "args": {
+          "target": "@vehicle",
+          "near": "home"
+        },
+        "note": "live-mode move of the car",
+        "waitS": 2,
+        "optional": true
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.DeadRefCheck",
+          "args": [
+            "sweep"
+          ]
+        },
+        "note": "a delta pass with both objects in the per-lot lists (verify compares them to the snapshot gather)",
+        "waitS": 20
+      },
+      {
+        "cmd": "buy_open",
+        "args": {},
+        "note": "Buy mode",
+        "waitS": 10
+      },
+      {
+        "cmd": "sell_object",
+        "args": {
+          "target": "@type:Dartboard"
+        },
+        "note": "Buy mode: the dartboard is sold and destroyed",
+        "waitS": 3,
+        "optional": true
+      },
+      {
+        "cmd": "sell_object",
+        "args": {
+          "target": "@vehicle"
+        },
+        "note": "Buy mode: the car is sold and destroyed",
+        "waitS": 3,
+        "optional": true
+      },
+      {
+        "cmd": "buy_close",
+        "args": {},
+        "note": "back to live mode",
+        "waitS": 20
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.DeadRefCheck",
+          "args": [
+            "sweep"
+          ]
+        },
+        "note": "a pass after the deletes: per-lot lists drop both ids (verify extra 0)",
+        "waitS": 30
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.DeadRefCheck",
+          "args": [
+            "count"
+          ]
+        },
+        "note": "after: 0 gone, safe"
+      }
+    ]
+  },
+  {
+    "id": "lc6a-save-in-hook",
+    "bug": "LC-6a pins (17 hooked use-list writers) must be closed or dropped when a save runs while a pinned interaction is mid-body, and be cleared at the reload",
+    "fix": "ts3fixes DeadRefsPin.cs (pins reset at load), docs/336 section 9",
+    "save": "Baseline-BP",
+    "note": "UNVERIFIED (static only, 2026-11-23, never run). Forces one pinned yielding interaction (LemonadeStand Sell, DrPinLemonSellHook), saves while it is mid-body (wait 8 s after the start), reloads the save in the same session, plays 60 s. Gates in the queue: deadrefpin_opens >= 1 (the hook ran, so a hollow run fails), deadrefpin_open <= 0 at the end (pins cleared at load, none left open), verify misses 0, scriptErrorsMax 0. If no stand is placed or the interaction label does not match the optional steps skip and deadrefpin_opens fails the job.",
+    "expect": "save written, reload reaches live mode, no script error, deadrefpin_open 0 afterwards.",
+    "steps": [
+      {
+        "cmd": "place_objects",
+        "args": {
+          "name": "Lemonade",
+          "count": 1
+        },
+        "note": "a lemonade stand on the home lot",
+        "waitS": 3,
+        "optional": true
+      },
+      {
+        "cmd": "do_interaction",
+        "args": {
+          "target": "@type:LemonadeStand",
+          "interaction": "Sell"
+        },
+        "note": "start Sell (pinned, yielding body)",
+        "waitS": 8,
+        "optional": true
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.DeadRefCheck",
+          "args": [
+            "count"
+          ]
+        },
+        "note": "before the save (pin open)"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "LC6A-PinSave"
+        },
+        "waitS": 30,
+        "note": "save while the interaction is mid-body; until saved",
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "save_in_progress",
+              "equals": false
+            },
+            {
+              "path": "modal",
+              "equals": false
+            }
+          ],
+          "everyS": 1,
+          "maxS": 180
+        }
+      },
+      {
+        "cmd": "load_save",
+        "args": {
+          "file": "LC6A-PinSave.sims3",
+          "reload": true
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": true
+            },
+            {
+              "path": "load_file",
+              "equals": "LC6A-PinSave.sims3"
+            },
+            {
+              "path": "sub_state",
+              "equals": "LiveModeState"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "reload in the same session: pins cleared at load"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.DeadRefCheck",
+          "args": [
+            "count"
+          ]
+        },
+        "note": "right after the load",
+        "waitS": 5
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "note": "60 s play after the reload",
+        "waitS": 60
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.DeadRefCheck",
+          "args": [
+            "sweep"
+          ]
+        },
+        "note": "a pass after the reload",
+        "waitS": 20
+      }
+    ]
   }
 ]
