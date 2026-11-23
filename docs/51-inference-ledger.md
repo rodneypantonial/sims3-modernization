@@ -7288,3 +7288,9 @@ Lane G `thread-census-1120` bp-thread-census, first attempt (pid 12184, start 09
 | I-594-4 | 336 §9.6 | A per-lot gather costs ~0.3-0.7 ms at 1x (one `GetObject` per typed member at ~0.5 us) against ~17 ms for the snapshot + filters | docs/333 §9.2 measured snapshot / filter rates; member count and `GetObject` cost [inferred] | `deadrefperlot_gather_us`, phase 5-9 ms per arm in lc6a-perlot-time-1123 | < 2 ms | > 5 ms | open |
 | I-594-5 | 336 §9.8 | Hook frames of the 17 yielding pin swaps in a save load back through the stub remap like the existing yielding swaps | docs/242 remap; swap audit rows with stubs [inferred] | a save inside a hooked interaction, reload, `savedstacks` counters and no Sim reset | no reset | reset at load | open |
 
+## 596. Dead-ref sweep pause gate (2026-11-23, docs/205 §2.3b; built, NOT RUN)
+
+| ID | Doc | Claim | Based on | Check | Pass | Fail | Verdict |
+|---|---|---|---|---|---|---|---|
+| I-596-1 | 205 §2.3b | While the game runs, `SimClock.CurrentTicks` moves at least once every 100 ms of real time, so 100 ms without a move means the clock is stopped (pause, minimized window) | sim steps are 1/30 s and accumulate by frame dt (docs/85 §3, `0xD81D4E`) [verified]; that every step advances `CurrentTicks` [inferred] | repro `pause-cas-buy-check` after the unpause; a 10 min BP run with the sweep on: `deadref_paused_waits` [1727] ~0 while unpaused | unpaused waits ~0, the pass completes | waits rise at normal speed: raise `kStillMs` or count frames | open |
+| I-596-2 | 205 §2.3b | Script tasks (`LoopTask` + `Sleep(0)`) keep running each frame while paused, so the old sweep acted while paused | docs/85 I-85-2 (ScriptTick and TaskObjects run with 0 steps) [verified]; the audit finding [inferred for the pause speed path] | repro `pause-cas-buy-check` on the old build would show slices > 0 while paused | (fix build) slices +0 paused | slices > 0 paused on the fix build: gate missed a path | open |
