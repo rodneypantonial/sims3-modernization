@@ -446,8 +446,8 @@ static void AaHex(const char* what, DWORD at, int n) {
     int len = 0;
     for (int i = 0; i < n; i++) {
         u8 v;
-        __try { v = *(const u8*)(uintptr_t)(at + i); } __except (EXCEPTION_EXECUTE_HANDLER) { strcpy_s(d + len, sizeof d - len, " unreadable"); break; }
-        len += sprintf_s(d + len, sizeof d - len, i % 4 ? "%02X" : " %02X", v);
+        __try { v = *(const u8*)(uintptr_t)(at + i); } __except (EXCEPTION_EXECUTE_HANDLER) { SCpy(d + len, sizeof d - len, " unreadable"); break; }
+        len += SFmt(d + len, sizeof d - len, i % 4 ? "%02X" : " %02X", v);
     }
     Log("  drain fault: %s 0x%08lX:%s", what, at, d);
 }

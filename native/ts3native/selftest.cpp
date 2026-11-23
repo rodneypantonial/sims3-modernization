@@ -13315,6 +13315,7 @@ static void TestP5() {
 #include "apex-test.h"  // TestApex ([Compat] ApexStandDown, docs/148 §7)
 #include "saveframes-test.h"  // TestSavedFrames ([EaCrashFixes] SavedFrameGuard, docs/293)
 #include "s3mm-test.h"  // TestS3mm ([Compat] S3mmStandDown, Satb act refusal, docs/291 §6)
+#include "overflow-test.h"  // TestOverflow* (docs/323 overflow audit fixes)
 #include "compaction-test.h"  // TestCompaction ([Compaction], docs/204)
 #include "saveslim-test.h"  // TestSaveSlim ([SaveSlim], docs/15 phase 11)
 #include "rctrim-test.h"  // TestRcTrim ([ResourceCache] TrimAfterCleanup, docs/198 §6)
@@ -14899,6 +14900,9 @@ int main(int argc, char** argv) {
     TestCrashForensicsObjRes();  // docs/186 §10
     TestApex();
     TestS3mm();
+    TestOverflowPaths();  // docs/323 lane A
+    TestOverflowCalls();  // docs/323 lane B
+    TestOverflowSmall();  // docs/323 lane F (L9)
     TestSavedFrames();
     TestCompaction();
     TestRcTrim();
