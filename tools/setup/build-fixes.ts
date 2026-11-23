@@ -163,6 +163,16 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kSpotCheck value="True" />
     <kSafeSpotPool value="True" />
     <kSafeSpotDedupe value="True" />
+    <kCrowdPort value="True" />
+    <kUnstuck value="True" />
+    <kSocialReach value="True" />
+    <kViewLenient value="True" />
+    <kShowerPee value="True" />
+    <kShowerTogether value="True" />
+    <kServingShare value="True" />
+    <kRhShare value="True" />
+    <kReachUse value="True" />
+    <kPetRelax value="True" />
     <kSafeSpotYield value="False" />
     <kSafeSpotPlanYield value="True" />
     <kDisposeSpread value="False" />
