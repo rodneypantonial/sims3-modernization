@@ -113996,6 +113996,7 @@
       },
       {
         "cmd": "place_objects",
+        "timeoutS": 120,
         "args": {
           "filter": "ea",
           "lot": "home",
@@ -114057,6 +114058,7 @@
       },
       {
         "cmd": "place_objects",
+        "timeoutS": 120,
         "args": {
           "filter": "ea",
           "lot": "home",
@@ -114118,6 +114120,7 @@
       },
       {
         "cmd": "place_objects",
+        "timeoutS": 120,
         "args": {
           "filter": "ea",
           "lot": "home",
@@ -114179,6 +114182,7 @@
       },
       {
         "cmd": "place_objects",
+        "timeoutS": 120,
         "args": {
           "filter": "ea",
           "lot": "home",
