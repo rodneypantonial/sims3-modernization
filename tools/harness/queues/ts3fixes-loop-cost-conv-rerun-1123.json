@@ -8,8 +8,8 @@
    "note": "[est 15 min] Correctness under deadrefcadence ON: repro conversation-gone-check (phase 15 (Sims from the world snapshot)). The repro switches deadrefsweep off then on; the cadence sub-switch stays ON (release default). Pass: its steps pass (expect left with the sweep off, expect cleaned with it on), deadrefconvo_members>=1, deadrefcadence_snapshots moved (the new pass ran), 0 script errors. Since 2026-11-23: 5 samples per arm judged per sample (>= 3 conclusive, no fail; results line lists each); the expected #166 RemoveSim throw is reported (not counted) only before the [on] step (scriptErrorsReportBefore); any other script error, or that one in the on arm, still fails.",
    "asi": "game-copy/ts3native.asi.m1122",
    "iniBase": "game-copy/ts3native.ini.m1122",
-   "fixesPackage": "game-copy/ts3fixes.package.loopcost3",
-   "pinReason": "ts3fixes-loop-cost-1122 (docs/330): master set m1122 asi + ini (0.36.299-m1122, no native change) with ts3fixes.package.ts3fixes-loop-cost-1122c (loopcost3: loopcost1 + the multi-sample conversation-gone-check, DeadRefsCore.ConvSampleVerdict; loop code unchanged) (deadrefcadence + viewerpushdelta, both ON); agent ts3agent.package.ts3fixes-loop-cost-1122 (new switch and counter names) installed into the worktree build/ by chain-ts3fixes-loop-cost-1122.sh",
+   "fixesPackage": "game-copy/ts3fixes.package.loopcost4",
+   "pinReason": "ts3fixes-loop-cost-1122 (docs/330): master set m1122 asi + ini (0.36.299-m1122, no native change) with ts3fixes.package.ts3fixes-loop-cost-1122d (loopcost4: loopcost1 + the multi-sample conversation-gone-check with the repro-only seed clean entry point, DeadRefsCore.ConvSampleVerdict; loop code unchanged) (deadrefcadence + viewerpushdelta, both ON); agent ts3agent.package.ts3fixes-loop-cost-1122 (new switch and counter names) installed into the worktree build/ by chain-ts3fixes-loop-cost-1122.sh",
    "releaseDefaults": true,
    "gameArgs": [
     "-disablestoryprogression"

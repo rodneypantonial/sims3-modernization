@@ -69,6 +69,14 @@ namespace Ts3Fixes
             return hostLeft ? "na" : "fail";
         }
 
+        // Repro "seed clean" (docs/330 §8.3): runs phase 15's step right after the seed only when the sweep is on and the pass's
+        // own unsafe-state check passes; returns the reason it does not run, or null.
+        public static string ConvSeedCleanGate(bool sweepOn, string unsafeWhy)
+        {
+            if (!sweepOn) return "deadrefsweep off";
+            return unsafeWhy;
+        }
+
         // Arm verdict over the samples: any fail = "fail"; fewer than 3 conclusive (pass) samples = "inconclusive"; else "pass".
         public static string ConvArmVerdict(int pass, int fail, int na)
         {

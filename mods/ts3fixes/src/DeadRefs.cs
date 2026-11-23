@@ -1200,6 +1200,23 @@ namespace Ts3Fixes
         public static object DeadRefConversationCheck(string what)
         {
             if (sConvMembers == null) throw new InvalidOperationException("conversation check: mMembers not found");
+            if (what == "seed clean")
+            {
+                // Repro-only entry point (docs/330 §8.3 try 4): seed, then run phase 15's per-Sim step over every Sim at once in
+                // this same agent call (one sim-thread call: no host can run an interaction and leave in between). Same
+                // ConversationHolders body the pass runs (switch deadrefconvo checked inside), same unsafe-state refusal; the pass
+                // itself and its cadence are untouched.
+                string seeded = (string)DeadRefConversationCheck("seed");
+                string why = DeadRefsCore.ConvSeedCleanGate(ShortcutOn("deadrefsweep"), DeadRefUnsafe(false));
+                if (why != null) return seeded + "; phase 15 now: not run (" + why + ")";
+                int[] c = PatchCounters(); int r0 = c[995], sims = 0;
+                foreach (Sim x in Sims3.Gameplay.Queries.GetObjects<Sim>())
+                {
+                    sims++;
+                    try { ConversationHolders(x); } catch (Exception) { c[410]++; }
+                }
+                return seeded + "; phase 15 now: " + sims + " Sims stepped, " + (c[995] - r0) + " members removed";
+            }
             if (what == "seed")
             {
                 // kCvSamples unrelated (host, victim) pairs of distinct townies; hosts not talking already

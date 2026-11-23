@@ -71629,10 +71629,10 @@
         "args": {
           "path": "Ts3Fixes.Fixes.DeadRefConversationCheck",
           "args": [
-            "seed"
+            "seed clean"
           ]
         },
-        "note": "on: the same hard state again (5 new samples)",
+        "note": "on: the same hard state again (5 new samples), phase 15 stepped in the same agent call (seed clean: no host can leave before it)",
         "max": 2000,
         "waitS": 2,
         "until": {
