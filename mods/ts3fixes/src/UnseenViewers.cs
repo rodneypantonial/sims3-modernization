@@ -38,6 +38,7 @@ namespace Ts3Fixes
         {
             UtbWorldLoad();  // docs/227 §6: ask ts3native for the unseen table again this load
             sUbOff = false;  // docs/322: ask ts3native's band split again this load
+            sNsOff = false; sNsPushes = 0;  // docs/329: ask ts3native's non-Sim split for the lot table again this load
             int gen = ++sViewerGen;  // a loop left from an earlier load ends at its next wake-up
             sViewerSent = null; sHeldSent.Clear(); sHeldSawAny = true; sHeldWake = 0;  // the first wake sends both tables
             Simulator.AddObject(new LoopTask(delegate { ViewerPushLoop(gen); }));
@@ -105,6 +106,7 @@ namespace Ts3Fixes
                 }
             ViewerSend(5, n);
             PushHeld();
+            if (!sNsOff && sNsPushes++ % kLotPushEvery == 0) PushLots();
             return true;
         }
 
@@ -156,6 +158,38 @@ namespace Ts3Fixes
                 if (!ViewerSend(27, (uint)id) || !ViewerSend(28, (uint)(id >> 32))) sUbOff = true;
             }
             catch (Exception) { sUbOff = true; }
+        }
+
+        // docs/329 [Diag] NonSimSplit (measurement only): every lot's ObjectId, centre, half diagonal and flags (1 the active
+        // household's home lot, 2 the world lot), so ts3native can put a Lot task's run time in the lot's distance band and keep
+        // household lots and the objects on them in the household row (always live). Codes 29 BEGIN, 30/31 id low/high, 32-34
+        // centre x/y/z, 35 flags, 36 radius (appends), 37 END with the count. At load and every kLotPushEvery viewer pushes
+        // (~1000 ticks: lots never move, the home lot changes on a move). Refused (split off, no ts3native) = no more sends this
+        // load. Reads only.
+        const int kLotPushEvery = 200;
+        static bool sNsOff;
+        static int sNsPushes;
+        static void PushLots()
+        {
+            if (!ViewerSend(29, 0)) { sNsOff = true; return; }
+            Household h = Household.ActiveHousehold;
+            Sims3.Gameplay.Core.Lot home = h != null ? h.LotHome : null;
+            uint n = 0;
+            foreach (object o in Sims3.Gameplay.Core.LotManager.AllLots)
+            {
+                Sims3.Gameplay.Core.Lot lot = o as Sims3.Gameplay.Core.Lot;
+                if (lot == null) continue;
+                ulong id = lot.ObjectId.Value;
+                bool world = lot.IsWorldLot;
+                Vector3 c = world ? Vector3.Empty : lot.GetCenterPosition();
+                Vector3 corner;
+                float r = world ? 0f : (float)Math.Sqrt(lot.GetClosestCornerToPoint(c, out corner));  // returns the squared distance
+                uint flags = (lot == home ? 1u : 0u) | (world ? 2u : 0u);
+                if (!ViewerSend(30, (uint)id) || !ViewerSend(31, (uint)(id >> 32)) || !ViewerSend(32, Bits(c.x)) || !ViewerSend(33, Bits(c.y))
+                    || !ViewerSend(34, Bits(c.z)) || !ViewerSend(35, flags) || !ViewerSend(36, Bits(r))) { sNsOff = true; return; }
+                n++;
+            }
+            ViewerSend(37, n);
         }
 
         // The active household, ridden horses and their riders, and both sides of a Mount / Dismount / BeingDismounted, held at full rate by

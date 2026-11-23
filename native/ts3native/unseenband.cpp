@@ -93,6 +93,7 @@ static void UbAdd(int site, int row, LONGLONG ticks) {
     UnseenBandCounters& b = ts3native_unseenband;
     b.n[site][row]++;
     g_ubTk[site][row] += ticks;
+    if (g_tskInRun == 1 && (site == UB_FOOT || site == UB_PLAN)) g_nsOutTk[site == UB_PLAN][row] += ticks;  // docs/329 (g_tskInRun: NonSimSplit only)
     b.us[site][row] = (LONG)(g_ubTk[site][row] * 1000000 / g_qpf.QuadPart);
 }
 static void UbAddUs(int site, int row, LONG us) { UbAdd(site, row, (LONGLONG)us * g_qpf.QuadPart / 1000000); }

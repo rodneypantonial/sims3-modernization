@@ -7227,3 +7227,14 @@ Lane G `thread-census-1120` bp-thread-census, first attempt (pid 12184, start 09
 | I-579-4 | 100 §14.4 | One `0x66E040` per written cell after the pass equals the game's one call per write | `0x66E040` rewrites the 5 passability bytes of that cell from the cell alone [verified `0x66E040..`]; the game's last call sees the final value [verified loop] | `watergrid-par-apply-correct-1122`: passability / high-cost hashes pinned to the serial values, canonical hash equal | equal on BP, IP, SV | differ | open |
 | I-579-5 | 100 §3.2 | Samples less than 0.75 below sea level get `0x1E` (not `0x02` only) | the 1.5 test follows the 0.75 test with no jump over it (`0x672D15..0x672EBE`) [verified] | none needed (code read) | - | - | verified |
 | I-579-6 | 100 §14.6 | The parallel pass takes ~0.2-0.55 s off each 2,048 m load (~1-2 s at 4x) | samples 305-641 ms [measured], serial / workers + sim-thread tail (deferrals, one `0x66E040` per cell) [inferred] | `watergrid-par-time-1122` ABBA: samples ms Par=0 vs Par=2 | >= 150 ms saved per load on BP | less: the tail or the callees' cost on workers dominates | open |
+
+## 582. Non-Sim split (2026-11-22, docs/329; built, not run)
+
+| ID | Doc | Claim | Based on | Check | Pass | Fail | Verdict |
+|---|---|---|---|---|---|---|---|
+| I-582-1 | 329 §1 | A Lot task's node key (ScriptProxy ObjectGuid) equals `lot.ObjectId`, which ts3fixes pushes | same pattern as I-556-1 (proxy key = the target's ObjectId) [inferred] | `nonsim-split-1122`: lot rows land in bands / hh, not in `none` | lot rows mostly banded | lot rows mostly `none`: push `LotId` too or read the proxy | open |
+| I-582-2 | 329 §1 | `mono_class_get_field_from_name` finds `mParent` (ScriptObject) on a Sim and `mSim` on SimUpdate (fields of base classes), so simdrv nodes resolve to their Sim | Mono walks the parent chain in that lookup [community, Mono source]; field names [verified, decompiled] | dump `simdrv nodes` > 0 and a SimUpdate row of kind simdrv | > 0 | 0: resolve per class in the hierarchy | open |
+| I-582-3 | 329 §3 | Managed-sample root shares x scheduler-stage ms approximate each script root's ms/s | 5 Hz samples over minutes 1-4, ~600 non-empty per world [inferred] | measured owner rows of the run vs §3 | within ~30% for rows > 20 ms/s | off: drop §3 | open |
+| I-582-4 | 329 §4 | An object's own position is within half a lot diagonal of its lot centre, so its band is its lot's band in most cases | objects sit on their lot [inferred] | compare object rows by band with lot rows by band | similar far shares | differ: band objects by lot | open |
+| I-582-5 | 329 §2 | Lot.Simulate's sub-owner mix (reactions / alarms / detail priority) is the same on near and far lots | no per-lot managed samples [inferred] | a per-lot sub-owner probe if a far-lot model is built on it | - | - | open |
+
