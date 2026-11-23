@@ -13,6 +13,15 @@ Credit: Dalexlol (PRs #637, #638, #639, #640, #643, #644). New fixes, all on by 
 - Burglars on apartment lots no longer go for loot nobody can reach (`burglarapt`).
 - Sims standing on a ladder's ends are asked to step aside when a plan needs the ladder (`ladderfootshoo`; for household and selected Sims `ladderfootshoohh` stays off).
 
+By Dalexlol and twopointjj (PRs #645, #646, #647, #648, #649, #650, #653). On by default except where noted:
+
+- Firefighter emergencies no longer abort on two EA script errors (a pregnant firefighter on the lot at setup, and a second one), and the "free N Sims" count only counts real rescues (`firenre`, `firecount`).
+- Make Simbot shows on the invention workbench in every world, not only outside Bridgeport (`simbotworld`).
+- A Sim whose toilet, shower or other object is boxed in by furniture walks up and uses it instead of failing the route (`blockeduse`).
+- Making a double bed makes both halves (`makebedboth`).
+- NPC Sims share narrow lanes, ladders and spiral stairs instead of waiting one by one (`sharelanes`, `laddershare`, `spiralshare`).
+- Off by default: the household variants, `simpass`, `angleentry`, the stand-and-wait fix and the empty-notification diagnostic (`blanktns`, experimental only).
+
 By Dalexlol and twopointjj (PRs #625, #651, #652, #654, #655, #656, #657, #658, #659, #672, #680, #681). On by default except where noted:
 
 - A Sim who changes clothes waits less: the outfit job that is ready is built first (`[OutfitFirst]` Mode 2; the same jobs, only the order changes).
