@@ -313,6 +313,7 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kDeadRefCooking value="True" />
     <kDeadRefCadence value="True" />
     <kDeadRefDelta value="False" />
+    <kDeadRefSlimUse value="False" />
     <kViewerPushDelta value="True" />
     <kDeadRefConvo value="True" />
     <kTakeARiskGuard value="True" />

@@ -192,7 +192,7 @@ namespace Ts3Fixes
             if (sDeadRefDisposedListener != null) EventTracker.RemoveListener(sDeadRefDisposedListener);
             sDeadRefDestroyedListener = EventTracker.AddListener(EventTypeId.kSimDestroyed, OnDeadRefObjEvent);
             sDeadRefDisposedListener = EventTracker.AddListener(EventTypeId.kSimDescriptionDisposed, OnDeadRefDescEvent);
-            sDrIdx.BeginSeed(); // docs/336: a new world; the first object pass walks every object and seeds the index
+            DrIdxLoadReset(); // docs/336: a new world; the first object pass walks every object and seeds the index
             DrAllDue(); // descriptions a load left invalid (no Fixup) sent no event: the first pass runs everything
             sDeadRefAlarm = AlarmManager.Global.AddAlarmRepeating(1f, TimeUnit.Hours, delegate { DeadRefSweepStart(); }, 1f, TimeUnit.Hours, "Ts3Fixes.DeadRefSweep", AlarmType.NeverPersisted, null);
         }
@@ -222,6 +222,7 @@ namespace Ts3Fixes
         // Sim.Destroy (a townie leaving, a reset) and SimDescription.Dispose: the next pass walks the objects.
         static ListenerAction OnDeadRefObjEvent(Sims3.Gameplay.EventSystem.Event e)
         {
+            DrIdxMarkEvent(e); // docs/336: that Sim's holders are due on the next delta pass
             sDeadRefObjDue = true;
             sDrSimDirty = true;
             return ListenerAction.Keep;
@@ -229,6 +230,7 @@ namespace Ts3Fixes
 
         static ListenerAction OnDeadRefDescEvent(Sims3.Gameplay.EventSystem.Event e)
         {
+            DrIdxMarkEvent(e); // docs/336
             sDeadRefObjDue = true;
             sDrSimDirty = sDrDescDirty = true;
             return ListenerAction.Keep;
@@ -242,7 +244,7 @@ namespace Ts3Fixes
             if (sDeadRefWatch == null) sDeadRefWatch = StopWatch.Create(StopWatch.TickStyles.Microseconds);
             bool cad = DrCadence();
             bool delta = cad && ShortcutOn("deadrefdelta"); // docs/336
-            if (!delta) sDrIdx.Seeded = false; // the hooks add nothing while off
+            if (!delta && (sDrIdx.Seeded || sDrIdx.Seeding)) sDrIdx.Reset(); // the hooks add nothing while off
             bool deltaPass = false;
             List<object> objs = null, sims = null;
             Gather objWalk = delegate { if (objs == null) { objs = Objects<GameObject>(); if (cad) { c[1575]++; c[1576] = objs.Count; } else c[2055]++; } return objs; };
@@ -289,9 +291,10 @@ namespace Ts3Fixes
                         if (p == 9) { sDeadRefObjDue = false; objOpen = true; objUs0 = sDeadRefTotalUs; if (cad) c[2055]++; } // an event from here on asks again
                         if (p == 9 && delta)
                         {
-                            deltaPass = DeadRefsCore.UseIndex(true, sDrIdx.Seeded, objByEvent);
-                            if (deltaPass) { c[1671]++; sDrIdxVerify = ShortcutOn("deadrefdeltaverify"); sDrIdxCook = ShortcutOn("deadrefcooking"); }
-                            else { sDrIdx.BeginSeed(); sDrIdxSeeding = true; } // first pass after a load, 24 h floor, or unseeded
+                            bool slim = ShortcutOn("deadrefslimuse");
+                            deltaPass = DeadRefsCore.UseIndex(true, sDrIdx.Seeded && sDrIdx.SeedSlim == slim, objByEvent); // a use set kept for the other slim setting re-seeds
+                            if (deltaPass) DrDeltaBegin(slim, c[1576]);
+                            else sDrIdx.BeginSeed(slim); // first pass after a load, 24 h floor, or unseeded
                         }
                     }
                     else if (cad)
@@ -304,7 +307,7 @@ namespace Ts3Fixes
                     int got0 = DrRemovedSum(c);
                     sDrPhase = p;
                     sDeadRefWatch.Restart();
-                    List<object> items = phases[p]();
+                    List<object> items = deltaPass && p == 9 ? DrDeltaItems(objWalk) : phases[p]();
                     if (p < 3)
                     {
                         int gone = 0;
@@ -339,7 +342,8 @@ namespace Ts3Fixes
                         sDeadRefObjUs += sDeadRefTotalUs - objUs0;
                         c[2056] = (int)(sDeadRefObjUs / 1000);
                         if (objByEvent) c[2057]++;
-                        if (sDrIdxSeeding) { sDrIdxSeeding = false; sDrIdx.Seeded = ShortcutOn("deadrefdelta"); c[1676]++; c[1673] = sDrIdx.Count; }
+                        if (sDrIdx.Seeding) { if (ShortcutOn("deadrefdelta")) { sDrIdx.EndSeed(); c[1676]++; } else sDrIdx.Reset(); DrIdxGauges(c); }
+                        if (deltaPass) DrDeltaEnd();
                     }
                     Simulator.Sleep(0);
                     if (DeadRefUnsafe(false) != null) { c[410]++; return; }
@@ -354,7 +358,8 @@ namespace Ts3Fixes
                 sDeadRefTask = ObjectGuid.InvalidObjectGuid;
                 sDrPhase = -1;
                 if (objOpen) sDeadRefObjDue = true; // stopped inside phases 10-12 or 14: walk again next pass
-                sDrIdxSeeding = false; // a stopped seed walk leaves the index unseeded (BeginSeed): the next pass walks again
+                if (sDrIdx.Seeding) sDrIdx.Reset(); // a stopped seed walk leaves the index unseeded: the next pass walks again
+                if (objOpen && deltaPass) { sDrIdx.Reset(); DrDeltaEnd(); } // a stopped delta pass took keys it did not finish: walk again
                 if (descOpen) sDrDescDirty = true;  // stopped inside a group: it runs again next pass
                 if (simOpen) sDrSimDirty = true;
             }
@@ -371,7 +376,7 @@ namespace Ts3Fixes
             try { OwnerBody(o); } catch (Exception) { c[410]++; }
             try { HandlerBody(o); } catch (Exception) { c[410]++; }
             try { if (ShortcutOn("deadrefcooking")) CookingBody(o); } catch (Exception) { c[410]++; }
-            try { if (sDrIdxSeeding && DrHeld(o)) sDrIdx.Add(o); } catch (Exception) { c[410]++; } // docs/336 seed walk
+            try { if (sDrIdx.Seeding) DrIdxSeedNote(o); } catch (Exception) { c[410]++; } // docs/336 seed walk
         }
 
         static void DeadRefSliceDone(int[] c)

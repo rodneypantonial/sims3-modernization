@@ -93,18 +93,124 @@ namespace Ts3Fixes
         }
     }
 
-    // docs/336 deadrefdelta (LC-5 of docs/333): the objects that hold an owner component, a relationship ObjectDisposed
-    // handler or a cooking handler. A full walk clears it (BeginSeed) and adds every holder it meets; the writer hooks add
-    // the objects they touch; the delta step drops objects that hold nothing any more. Seeded only after a finished walk
-    // with the switch on throughout: a hook call while the switch is off unseeds it (the hooks add nothing then).
-    public sealed class HolderIndex<T> where T : class
+    // docs/336 deadrefdelta (LC-5 of docs/333): the hybrid holder index of the deadrefsweep object pass. Every key and member
+    // is an id (ObjectGuid value, SimDescriptionId), never an object reference, so the index keeps nothing alive.
+    //   by Sim:   owner / thief Sim id -> objects whose owner component names that Sim (stepped when it is destroyed)
+    //   by desc:  SimDescriptionId -> objects with a relationship handler of that description (stepped when it is disposed
+    //             or one of its relationships decays: GameObjectRelationship.RemoveRelationship)
+    //   unkeyed:  objects stepped on every delta pass: cooking handlers (a process lets go without a hook) and holders whose
+    //             entry was already gone when noted
+    //   use:      objects with a non-empty use, reference or routing-reference list (deadrefslimuse)
+    // A full walk re-seeds (BeginSeed ... EndSeed); marks made during it are kept (the walk may have passed those objects).
+    // Unkeyed and use are consumed by each delta pass (Take*) and re-noted by the step from what the object still holds; the
+    // keyed maps lose a key when it is taken and lose dead objects at every Prune. Caps: kPendingMax marks or an entry count
+    // over 2 x live objects + 1024 reset the index (the next pass walks every object), so its size stays bounded.
+    public sealed class DeltaIndex
     {
-        readonly Dictionary<T, bool> mSet = new Dictionary<T, bool>();
-        public bool Seeded;
-        public int Count { get { return mSet.Count; } }
-        public bool Contains(T o) { return o != null && mSet.ContainsKey(o); }
-        public bool Add(T o) { if (o == null || mSet.ContainsKey(o)) return false; mSet[o] = true; return true; }
-        public bool Remove(T o) { return o != null && mSet.Remove(o); }
-        public void BeginSeed() { mSet.Clear(); Seeded = false; }
+        readonly Dictionary<ulong, Dictionary<ulong, bool>> mBySim = new Dictionary<ulong, Dictionary<ulong, bool>>();
+        readonly Dictionary<ulong, Dictionary<ulong, bool>> mByDesc = new Dictionary<ulong, Dictionary<ulong, bool>>();
+        Dictionary<ulong, bool> mUnkeyed = new Dictionary<ulong, bool>(), mUse = new Dictionary<ulong, bool>();
+        readonly Dictionary<ulong, bool> mPendSim = new Dictionary<ulong, bool>(), mPendDesc = new Dictionary<ulong, bool>();
+        public bool Seeded, Seeding, SeedSlim; // SeedSlim: the use set was kept through the seed (deadrefslimuse on)
+        public int SimEntries, DescEntries, HighEntries, HighUse, Overflows;
+        public const int kPendingMax = 4096;
+
+        public int UnkeyedCount { get { return mUnkeyed.Count; } }
+        public int UseCount { get { return mUse.Count; } }
+        public int PendingCount { get { return mPendSim.Count + mPendDesc.Count; } }
+        public int Entries { get { return SimEntries + DescEntries + mUnkeyed.Count + mUse.Count; } }
+
+        public void Reset()
+        {
+            mBySim.Clear(); mByDesc.Clear(); mUnkeyed.Clear(); mUse.Clear(); mPendSim.Clear(); mPendDesc.Clear();
+            SimEntries = DescEntries = 0; Seeded = Seeding = false;
+        }
+        public void BeginSeed(bool slim) { Reset(); Seeding = true; SeedSlim = slim; }
+        public void EndSeed() { if (Seeding) { Seeding = false; Seeded = true; } }
+
+        static bool AddTo(Dictionary<ulong, Dictionary<ulong, bool>> m, ulong key, ulong obj)
+        {
+            Dictionary<ulong, bool> s;
+            if (!m.TryGetValue(key, out s)) m[key] = s = new Dictionary<ulong, bool>();
+            if (s.ContainsKey(obj)) return false;
+            s[obj] = true; return true;
+        }
+        void High() { int e = Entries; if (e > HighEntries) HighEntries = e; if (mUse.Count > HighUse) HighUse = mUse.Count; }
+        public void NoteSim(ulong sim, ulong obj) { if (AddTo(mBySim, sim, obj)) { SimEntries++; High(); } }
+        public void NoteDesc(ulong desc, ulong obj) { if (AddTo(mByDesc, desc, obj)) { DescEntries++; High(); } }
+        public void NoteUnkeyed(ulong obj) { if (!mUnkeyed.ContainsKey(obj)) { mUnkeyed[obj] = true; High(); } }
+        public void NoteUse(ulong obj) { if (!mUse.ContainsKey(obj)) { mUse[obj] = true; High(); } }
+
+        // A Sim destroyed, a description disposed or one of its relationships decayed: its objects are stepped next delta pass.
+        public void MarkSim(ulong sim) { Mark(mPendSim, sim); }
+        public void MarkDesc(ulong desc) { Mark(mPendDesc, desc); }
+        void Mark(Dictionary<ulong, bool> pend, ulong key)
+        {
+            if (!Seeded && !Seeding) return; // the next pass walks every object anyway
+            pend[key] = true;
+            if (PendingCount > kPendingMax) { Reset(); Overflows++; }
+        }
+
+        // The objects whose holders this pass steps: every object under a marked key, plus the unkeyed set. Marked keys and
+        // the unkeyed set are emptied; the step re-notes what each object still holds.
+        public Dictionary<ulong, bool> TakeHolders(out int fromKeys, out int fromUnkeyed)
+        {
+            Dictionary<ulong, bool> r = new Dictionary<ulong, bool>();
+            fromKeys = Take(mBySim, mPendSim, r, ref SimEntries) + Take(mByDesc, mPendDesc, r, ref DescEntries);
+            fromUnkeyed = mUnkeyed.Count;
+            foreach (ulong o in mUnkeyed.Keys) r[o] = true;
+            mUnkeyed = new Dictionary<ulong, bool>();
+            return r;
+        }
+        static int Take(Dictionary<ulong, Dictionary<ulong, bool>> m, Dictionary<ulong, bool> pend, Dictionary<ulong, bool> into, ref int entries)
+        {
+            int n = 0;
+            foreach (ulong k in pend.Keys)
+            {
+                Dictionary<ulong, bool> s;
+                if (!m.TryGetValue(k, out s)) continue;
+                foreach (ulong o in s.Keys) { into[o] = true; n++; }
+                entries -= s.Count; m.Remove(k);
+            }
+            pend.Clear();
+            return n;
+        }
+        public Dictionary<ulong, bool> TakeUse() { Dictionary<ulong, bool> r = mUse; mUse = new Dictionary<ulong, bool>(); return r; }
+
+        // Drops (countOnly false) or counts the entries naming an object for which dead(id) is true, in every set.
+        public int Prune(Predicate<ulong> dead, bool countOnly)
+        {
+            return PruneMap(mBySim, dead, countOnly, ref SimEntries) + PruneMap(mByDesc, dead, countOnly, ref DescEntries)
+                 + PruneSet(mUnkeyed, dead, countOnly) + PruneSet(mUse, dead, countOnly);
+        }
+        static int PruneSet(Dictionary<ulong, bool> s, Predicate<ulong> dead, bool countOnly)
+        {
+            List<ulong> drop = new List<ulong>();
+            foreach (ulong o in s.Keys) if (dead(o)) drop.Add(o);
+            if (!countOnly) foreach (ulong o in drop) s.Remove(o);
+            return drop.Count;
+        }
+        static int PruneMap(Dictionary<ulong, Dictionary<ulong, bool>> m, Predicate<ulong> dead, bool countOnly, ref int entries)
+        {
+            int n = 0; List<ulong> emptyKeys = null;
+            foreach (KeyValuePair<ulong, Dictionary<ulong, bool>> kv in m)
+            {
+                List<ulong> drop = null;
+                foreach (ulong o in kv.Value.Keys) if (dead(o)) { n++; if (!countOnly) { if (drop == null) drop = new List<ulong>(); drop.Add(o); } }
+                if (drop == null) continue;
+                foreach (ulong o in drop) kv.Value.Remove(o);
+                entries -= drop.Count;
+                if (kv.Value.Count == 0) { if (emptyKeys == null) emptyKeys = new List<ulong>(); emptyKeys.Add(kv.Key); }
+            }
+            if (emptyKeys != null) foreach (ulong k in emptyKeys) m.Remove(k);
+            return n;
+        }
+
+        // An index larger than the world can explain (entries naming live objects under keys they no longer hold) resets.
+        public bool OverCap(int liveObjects)
+        {
+            if (Entries <= 2 * liveObjects + 1024) return false;
+            Reset(); Overflows++; return true;
+        }
     }
 }

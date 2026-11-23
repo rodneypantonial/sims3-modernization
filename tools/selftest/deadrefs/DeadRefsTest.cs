@@ -77,116 +77,258 @@ static class DeadRefsTest
         Check(DeadRefsCore.ConvArmVerdict(3, 0, 2) == "pass", "arm: 3 conclusive + 2 n/a");
         Check(DeadRefsCore.ConvArmVerdict(2, 0, 3) == "inconclusive", "arm: 2 conclusive");
         Check(DeadRefsCore.ConvArmVerdict(4, 1, 0) == "fail", "arm: one fail fails the arm");
-        HolderIndexChecks();
+        DeltaIndexChecks();
         Console.WriteLine(sFails == 0 ? "deadrefs selftest: PASS" : "deadrefs selftest: FAIL " + sFails);
         Environment.Exit(sFails == 0 ? 0 : 1);
     }
 
-    // docs/336 deadrefdelta, the DeadRefs.cs protocol on a model world: holders added by hooked writers (SetStealActors,
-    // SetRewardGiver, GetNewRelationship, AddObjectListeners), by import (ObjectOwnerComponent.ImportContent hook) or by a
-    // load from a save (no hook: the first pass seeds), holders removed without a hook (RemoveComponent, unsubscribe),
-    // Sims destroyed (held objects get a gone entry), switch toggles, and a mod writer that bypasses every hook.
-    // Each pass must remove exactly what the full walk removes; only bypass holders may be missed, and verify finds them.
-    class MObj { public bool held, gone, destroyed; }
-    static List<MObj> sW;
-    static HolderIndex<MObj> sIdx;
-    static bool sOn;
 
-    static void MNote(MObj o) { if (!sOn) { sIdx.Seeded = false; return; } sIdx.Add(o); } // DrIdxNote
+    // docs/336 deadrefdelta + deadrefslimuse, the DeadRefsDelta.cs protocol on a model world. Holders: owner / thief Sim
+    // (relinked to the description's live Sim when one exists, else dropped), relationship handlers per description (gone
+    // when disposed or decayed), cooking handlers (go stale without a hook), use lists (gone Sim entries). Writers: hooked
+    // (SetStealActors / SetRewardGiver / import, GetNewRelationship, AddObjectListeners, AddToUseList...), events (Sim
+    // destroyed, description disposed), the decay hook, unhooked (a process letting go; bypass use and owner writers),
+    // object destruction, load (reset; objects come back from the save with gone entries), switch toggles. After every pass
+    // no live object may hold a gone entry (= what the full walk leaves) unless a bypass writer wrote since the last full
+    // walk; verify finds exactly those. Leak: after each delta pass no index entry names a dead object, the size stays
+    // under the cap, a load leaves it empty.
+    class MObj { public ulong id, owner, thief; public List<ulong> rels = new List<ulong>(), decayed = new List<ulong>(); public bool cook, cookStale, dead; public List<ulong> use = new List<ulong>(); }
+    static Dictionary<ulong, MObj> sObj;
+    static Dictionary<ulong, ulong> sSimDesc;           // Sim id -> desc
+    static Dictionary<ulong, bool> sSimDead, sDescDead;
+    static Dictionary<ulong, ulong> sLiveSim;           // desc -> live Sim id (0 none)
+    static DeltaIndex sX;
+    static bool sDeltaOn, sSlimOn;
+    static ulong sNextId;
+    static int sMiss, sUseMiss;
 
-    // one sweep object pass; returns the objects whose holders were cleaned, counts verify misses
-    static List<MObj> MPass(bool byEvent, bool verify, ref int misses)
+    static bool MSimGone(ulong s) { return s != 0 && sSimDead[s]; }
+    static bool MRelGone(MObj o, int i) { return sDescDead[o.rels[i]] || o.decayed.Contains(o.rels[i]); }
+    static int MHolderGone(MObj o)
     {
-        List<MObj> got = new List<MObj>();
-        if (!sOn) sIdx.Seeded = false;
-        bool delta = DeadRefsCore.UseIndex(sOn, sIdx.Seeded, byEvent);
-        bool seed = sOn && !delta;
-        if (seed) sIdx.BeginSeed();
-        foreach (MObj o in sW)
-        {
-            if (o.destroyed) continue;
-            bool inIdx = sIdx.Contains(o);
-            if (delta && !inIdx)
-            {
-                if (!verify || !o.gone) continue;
-                misses++; sIdx.Add(o);
-            }
-            if (o.gone) { got.Add(o); o.gone = false; }
-            if (seed && o.held) sIdx.Add(o);
-            if (delta && inIdx && !o.held) sIdx.Remove(o);
-        }
-        if (seed) sIdx.Seeded = true;
-        return got;
+        int n = (MSimGone(o.owner) ? 1 : 0) + (MSimGone(o.thief) ? 1 : 0) + (o.cook && o.cookStale ? 1 : 0);
+        for (int i = 0; i < o.rels.Count; i++) if (MRelGone(o, i)) n++;
+        return n;
+    }
+    static int MUseGone(MObj o) { int n = 0; foreach (ulong s in o.use) if (sSimDead[s]) n++; return n; }
+    static ulong MLive(ulong sim) { ulong d = sSimDesc[sim]; ulong l; return !sDescDead[d] && sLiveSim.TryGetValue(d, out l) ? l : 0; }
+
+    // OwnerBody / HandlerBody / CookingBody / UseListBody on the model
+    static void MCleanHolders(MObj o)
+    {
+        bool og = MSimGone(o.owner), tg = MSimGone(o.thief);
+        ulong lo = og ? MLive(o.owner) : 0, lt = tg ? MLive(o.thief) : 0;
+        if (og && lo == 0 && o.thief == 0) o.owner = 0;
+        else { if (og && lo != 0) o.owner = lo; if (tg && lt != 0) o.thief = lt; }
+        for (int i = o.rels.Count - 1; i >= 0; i--) if (MRelGone(o, i)) { o.decayed.Remove(o.rels[i]); o.rels.RemoveAt(i); }
+        if (o.cook && o.cookStale) o.cook = o.cookStale = false;
+    }
+    static void MCleanUse(MObj o) { o.use.RemoveAll(delegate(ulong s) { return sSimDead[s]; }); }
+
+    // DrIdxNoteHolders
+    static void MNoteOwner(ulong s, ulong id) { if (s == 0) return; if (sSimDead[s]) sX.NoteUnkeyed(id); else sX.NoteSim(s, id); }
+    static void MNoteHolders(MObj o)
+    {
+        MNoteOwner(o.owner, o.id); MNoteOwner(o.thief, o.id);
+        for (int i = 0; i < o.rels.Count; i++) { if (MRelGone(o, i)) sX.NoteUnkeyed(o.id); else sX.NoteDesc(o.rels[i], o.id); }
+        if (o.cook) sX.NoteUnkeyed(o.id);
+    }
+    static bool MLiveIdx() { return sX.Seeded || sX.Seeding; }
+    static void MHookHolder(MObj o) { if (!MLiveIdx()) return; if (!sDeltaOn) { sX.Reset(); return; } MNoteHolders(o); }
+    static void MHookUse(MObj o) { if (!MLiveIdx() || !sX.SeedSlim) return; if (!sDeltaOn || !sSlimOn) { sX.Reset(); return; } sX.NoteUse(o.id); }
+
+    static MObj MClone(MObj o) { MObj c = new MObj(); c.id = o.id; c.owner = o.owner; c.thief = o.thief; c.rels = new List<ulong>(o.rels); c.decayed = new List<ulong>(o.decayed); c.cook = o.cook; c.cookStale = o.cookStale; c.dead = o.dead; c.use = new List<ulong>(o.use); return c; }
+    static string MList(List<ulong> l) { return string.Join(",", l.ConvertAll(delegate(ulong v) { return v.ToString(); }).ToArray()); }
+    static string MState(MObj o) { return o.owner + "/" + o.thief + "/" + MList(o.rels) + "/" + o.cook + o.cookStale + "/" + MList(o.use); }
+    // what the full walk would leave: every live object cleaned (EA's bodies leave some gone entries, e.g. a gone owner
+    // with a thief and no live instance)
+    static Dictionary<ulong, string> MFullWalkResult()
+    {
+        Dictionary<ulong, string> r = new Dictionary<ulong, string>();
+        foreach (MObj o in sObj.Values) if (!o.dead) { MObj c = MClone(o); MCleanUse(c); MCleanHolders(c); r[o.id] = MState(c); }
+        return r;
     }
 
-    static void HolderIndexChecks()
+    static int MLiveCount() { int n = 0; foreach (MObj o in sObj.Values) if (!o.dead) n++; return n; }
+
+    // DeadRefSweepRun phase 10 with DrDeltaBegin / DrDeltaItems / DrDeltaStep / DrDeltaEnd; true when it was a delta pass
+    static bool MPass(bool byEvent, bool verify)
+    {
+        if (!sDeltaOn) { if (MLiveIdx()) sX.Reset(); foreach (MObj o in sObj.Values) if (!o.dead) { MCleanUse(o); MCleanHolders(o); } return false; }
+        bool delta = DeadRefsCore.UseIndex(true, sX.Seeded && sX.SeedSlim == sSlimOn, byEvent);
+        if (!delta)
+        {
+            sX.BeginSeed(sSlimOn);
+            foreach (MObj o in sObj.Values) if (!o.dead) { MCleanUse(o); MCleanHolders(o); MNoteHolders(o); if (sSlimOn && o.use.Count > 0) sX.NoteUse(o.id); }
+            sX.EndSeed();
+            return false;
+        }
+        Predicate<ulong> dead = delegate(ulong id) { MObj o; return !sObj.TryGetValue(id, out o) || o.dead; };
+        sX.Prune(dead, false);
+        Check(sX.Prune(dead, true) == 0, "leak: no entry names a dead object after the prune");
+        int k, u;
+        Dictionary<ulong, bool> holders = sX.TakeHolders(out k, out u);
+        Dictionary<ulong, bool> use = sSlimOn ? sX.TakeUse() : null;
+        List<MObj> items = new List<MObj>();
+        if (verify || !sSlimOn) { foreach (MObj o in sObj.Values) items.Add(o); }
+        else
+        {
+            Dictionary<ulong, bool> ids = new Dictionary<ulong, bool>(use);
+            foreach (ulong id in holders.Keys) ids[id] = true;
+            foreach (ulong id in ids.Keys) { MObj o; if (sObj.TryGetValue(id, out o)) items.Add(o); }
+        }
+        foreach (MObj o in items)
+        {
+            if (o.dead) continue;
+            bool hold = holders.ContainsKey(o.id), useIt = !sSlimOn || use.ContainsKey(o.id);
+            if (verify)
+            {
+                if (!useIt && MUseGone(o) > 0) { sUseMiss++; useIt = true; }
+                if (!hold && MHolderGone(o) > 0) { sMiss++; hold = true; }
+            }
+            if (useIt) MCleanUse(o);
+            if (hold) { MCleanHolders(o); MNoteHolders(o); }
+            if (sSlimOn && useIt && o.use.Count > 0) sX.NoteUse(o.id);
+        }
+        sX.OverCap(MLiveCount());
+        return true;
+    }
+
+    static ulong MNewSim(ulong desc) { ulong s = ++sNextId; sSimDesc[s] = desc; sSimDead[s] = false; sLiveSim[desc] = s; return s; }
+    static void MNewWorld(Random rnd)
+    {
+        sObj = new Dictionary<ulong, MObj>(); sSimDesc = new Dictionary<ulong, ulong>(); sSimDead = new Dictionary<ulong, bool>();
+        sDescDead = new Dictionary<ulong, bool>(); sLiveSim = new Dictionary<ulong, ulong>(); sX = new DeltaIndex(); sNextId = 0;
+        for (int d = 0; d < 12; d++) { ulong desc = ++sNextId; sDescDead[desc] = false; MNewSim(desc); }
+        for (int i = 0; i < 40; i++) { MObj o = new MObj(); o.id = ++sNextId; sObj[o.id] = o; }
+    }
+    static ulong MAnySim(Random rnd) { List<ulong> l = new List<ulong>(sSimDead.Keys); return l[rnd.Next(l.Count)]; }
+    static ulong MAnyDesc(Random rnd) { List<ulong> l = new List<ulong>(sDescDead.Keys); return l[rnd.Next(l.Count)]; }
+    static MObj MAnyObj(Random rnd) { List<MObj> l = new List<MObj>(sObj.Values); return l[rnd.Next(l.Count)]; }
+
+    // one random world op; returns true when it was an unhooked (bypass) write that may leave a gone entry outside the index
+    static bool MOp(Random rnd, bool bypassAllowed, ref int destroyedSims)
+    {
+        MObj o = MAnyObj(rnd);
+        switch (rnd.Next(16))
+        {
+            case 0: o.owner = MAnySim(rnd); o.thief = rnd.Next(3) == 0 ? MAnySim(rnd) : 0; MHookHolder(o); return false; // SetStealActors / SetRewardGiver / relink by a writer
+            case 1: { MObj n = new MObj(); n.id = ++sNextId; n.owner = MAnySim(rnd); sObj[n.id] = n; MHookHolder(n); return false; } // import
+            case 2: { ulong d = MAnyDesc(rnd); if (!o.rels.Contains(d)) o.rels.Add(d); MHookHolder(o); return false; } // GetNewRelationship
+            case 3: if (o.rels.Count > 0) { ulong d = o.rels[rnd.Next(o.rels.Count)]; if (!o.decayed.Contains(d)) o.decayed.Add(d); if (MLiveIdx()) sX.MarkDesc(d); } return false; // decay hook
+            case 4: o.cook = true; o.cookStale = false; MHookHolder(o); return false; // AddObjectListeners
+            case 5: if (o.cook) o.cookStale = true; return false; // a process lets go, no hook: unkeyed covers it
+            case 6: o.use.Add(MAnySim(rnd)); MHookUse(o); return false; // AddToUseList and friends
+            case 7: case 8:
+                {
+                    ulong s = MAnySim(rnd); if (sSimDead[s]) return false;
+                    sSimDead[s] = true; destroyedSims++;
+                    ulong d = sSimDesc[s]; if (sLiveSim.ContainsKey(d) && sLiveSim[d] == s) sLiveSim.Remove(d);
+                    if (rnd.Next(2) == 0 && !sDescDead[d]) MNewSim(d); // a new instance of the same description (relink case)
+                    if (MLiveIdx()) sX.MarkSim(s); return false; // kSimDestroyed
+                }
+            case 9: { ulong d = MAnyDesc(rnd); if (!sDescDead[d]) { sDescDead[d] = true; sLiveSim.Remove(d); if (MLiveIdx()) sX.MarkDesc(d); } return false; } // disposed
+            case 10: o.dead = true; return false; // object destroyed
+            case 11: { MObj n = new MObj(); n.id = ++sNextId; sObj[n.id] = n; return false; }
+            case 12: if (rnd.Next(8) == 0) sSlimOn = !sSlimOn; return false;
+            case 13: if (rnd.Next(10) == 0) sDeltaOn = !sDeltaOn; return false;
+            case 14:
+                if (!bypassAllowed || rnd.Next(2) == 0) return false;
+                if (rnd.Next(2) == 0) { o.use.Add(MAnySim(rnd)); return sSlimOn; } // one of EA's direct ActorsUsingMe.Add sites
+                o.owner = MAnySim(rnd); return true; // another mod's AddComponent
+            default: return false;
+        }
+    }
+
+    static void DeltaIndexChecks()
     {
         Check(!DeadRefsCore.UseIndex(false, true, true), "index: switch off walks");
         Check(!DeadRefsCore.UseIndex(true, false, true), "index: unseeded walks");
         Check(!DeadRefsCore.UseIndex(true, true, false), "index: 24 h floor walks");
         Check(DeadRefsCore.UseIndex(true, true, true), "index: event pass on a seeded index");
-        HolderIndex<MObj> h = new HolderIndex<MObj>();
-        MObj a = new MObj();
-        Check(h.Add(a) && !h.Add(a) && h.Count == 1 && h.Contains(a) && !h.Contains(null) && !h.Add(null), "index: add once");
-        h.Seeded = true; h.BeginSeed();
-        Check(h.Count == 0 && !h.Seeded, "index: seed clears and unseeds");
-        Check(!h.Remove(a) && !h.Remove(null), "index: remove absent");
 
+        // unit cases: add, relink, import, save-load seed, a Sim destroyed with 0 / many holders
+        DeltaIndex x = new DeltaIndex();
+        x.MarkSim(1);
+        Check(x.PendingCount == 0, "map: marks ignored while unseeded");
+        x.BeginSeed(true); x.NoteSim(1, 100); x.NoteSim(1, 101); x.NoteSim(1, 101); x.NoteDesc(7, 100); x.NoteUnkeyed(102); x.NoteUse(103); x.EndSeed();
+        Check(x.Seeded && x.SimEntries == 2 && x.DescEntries == 1 && x.Entries == 5, "map: add, duplicates once");
+        x.MarkSim(9); // a Sim with 0 holders
+        int k, u; Dictionary<ulong, bool> h = x.TakeHolders(out k, out u);
+        Check(k == 0 && u == 1 && h.Count == 1 && h.ContainsKey(102), "map: Sim destroyed with 0 holders steps only the unkeyed set");
+        Check(x.UnkeyedCount == 0, "map: unkeyed set consumed");
+        x.MarkSim(1); h = x.TakeHolders(out k, out u);
+        Check(k == 2 && h.ContainsKey(100) && h.ContainsKey(101) && x.SimEntries == 0, "map: Sim destroyed with many holders steps them and drops its key");
+        x.NoteSim(2, 100); // relink: the step notes the live instance's key
+        x.MarkSim(2); h = x.TakeHolders(out k, out u);
+        Check(k == 1 && h.ContainsKey(100), "map: relinked owner found under the new Sim");
+        x.MarkDesc(7); h = x.TakeHolders(out k, out u);
+        Check(k == 1 && h.ContainsKey(100) && x.DescEntries == 0, "map: description disposed / decayed steps its handlers");
+        x.NoteSim(3, 200); x.NoteUse(201);
+        Check(x.Prune(delegate(ulong id) { return id == 200 || id == 201; }, false) == 2 && x.SimEntries == 0 && x.UseCount == 1 && x.Prune(delegate(ulong id) { return true; }, true) == 1, "map: prune drops dead objects in every set");
+        x.Reset(); // load: import and save-load start from an empty, unseeded index
+        Check(x.Entries == 0 && x.PendingCount == 0 && !x.Seeded, "map: load resets to empty");
+        x.BeginSeed(false); x.MarkSim(5); x.EndSeed();
+        Check(x.PendingCount == 1, "map: a Sim destroyed during the seed walk stays marked");
+        for (ulong i = 0; i < DeltaIndex.kPendingMax + 2; i++) x.MarkSim(1000 + i);
+        Check(!x.Seeded && x.Entries == 0 && x.Overflows == 1, "map: too many marks reset (walk next pass)");
+        x.BeginSeed(false); for (ulong i = 0; i < 2000; i++) x.NoteSim(i, i); x.EndSeed();
+        Check(x.OverCap(100) && x.Entries == 0 && !x.Seeded, "map: entries over 2 x live + 1024 reset");
+
+        // model world
         Random rnd = new Random(336);
-        int deltaPasses = 0, bypassRounds = 0;
-        for (int round = 0; round < 400; round++)
+        int deltaPasses = 0, slimPasses = 0, bypassRounds = 0, maxEntries = 0, destroyed = 0;
+        for (int round = 0; round < 300; round++)
         {
             bool bypassAllowed = round % 4 == 3;
-            sW = new List<MObj>(); sIdx = new HolderIndex<MObj>(); sOn = true;
-            // save-load: objects come back held from the save without a hook; the load resets the index (StartDeadRefSweep)
-            for (int i = 0; i < 60; i++) { MObj o = new MObj(); o.held = rnd.Next(5) == 0; sW.Add(o); }
-            sIdx.BeginSeed();
-            bool bypassed = false; int misses = 0;
-            for (int step = 0; step < 80; step++)
+            MNewWorld(rnd); sDeltaOn = true; sSlimOn = rnd.Next(2) == 0;
+            // save-load: gone entries come back from the save without a hook
+            foreach (MObj o in sObj.Values) if (rnd.Next(4) == 0) { o.owner = MAnySim(rnd); o.use.Add(MAnySim(rnd)); }
+            ulong ds = MAnySim(rnd); sSimDead[ds] = true;
+            bool bypassSinceWalk = false;
+            for (int step = 0; step < 150; step++)
             {
-                int op = rnd.Next(10);
-                MObj o = sW[rnd.Next(sW.Count)];
-                if (op == 0) { o.held = true; MNote(o); }                                     // hooked writer
-                else if (op == 1) { MObj n = new MObj(); n.held = true; sW.Add(n); MNote(n); }  // import of a new object
-                else if (op == 2) { o.held = false; o.gone = false; }                          // RemoveComponent / unsubscribe
-                else if (op == 3) { foreach (MObj x in sW) if (x.held && rnd.Next(3) == 0) x.gone = true; } // a Sim destroyed
-                else if (op == 4) o.destroyed = true;
-                else if (op == 5 && rnd.Next(4) == 0) sOn = !sOn;                              // switch toggled
-                else if (op == 6 && bypassAllowed && rnd.Next(3) == 0) { o.held = true; o.gone = true; bypassed = true; } // mod writer, no hook
-                else if (op == 7 && rnd.Next(6) == 0) { sIdx.BeginSeed(); }                    // world reload (save-load)
-                else
-                {
-                    bool byEvent = rnd.Next(5) != 0;
-                    List<MObj> expect = new List<MObj>();
-                    foreach (MObj x in sW) if (!x.destroyed && x.gone) expect.Add(x);
-                    bool delta = DeadRefsCore.UseIndex(sOn, sIdx.Seeded, byEvent);
-                    if (delta) deltaPasses++;
-                    int m0 = misses;
-                    List<MObj> got = MPass(byEvent, true, ref misses);
-                    Check(got.Count == expect.Count, "delta pass removes what the full walk removes, round " + round);
-                    foreach (MObj x in expect) Check(got.Contains(x), "delta: no missed holder, round " + round);
-                    if (!bypassAllowed) Check(misses == m0, "delta: verify finds no miss without a bypass writer, round " + round);
-                }
+                if (rnd.Next(5) != 0) { if (MOp(rnd, bypassAllowed, ref destroyed)) bypassSinceWalk = true; continue; }
+                if (rnd.Next(15) == 0) { sX.Reset(); continue; } // world reload (StartDeadRefSweep)
+                bool byEvent = rnd.Next(6) != 0, verify = rnd.Next(2) == 0;
+                int m0 = sMiss, um0 = sUseMiss;
+                Dictionary<ulong, string> expect = MFullWalkResult();
+                bool wasDelta = MPass(byEvent, verify);
+                if (!wasDelta) bypassSinceWalk = false;
+                if (wasDelta) { deltaPasses++; if (sSlimOn && !verify) slimPasses++; }
+                if (!bypassSinceWalk || verify)
+                    foreach (MObj o in sObj.Values) if (!o.dead) Check(MState(o) == expect[o.id], "delta pass leaves what the full walk leaves, round " + round);
+                if (!bypassAllowed) Check(sMiss == m0 && sUseMiss == um0, "verify: no miss without a bypass writer, round " + round);
+                if (wasDelta) Check(sX.Entries <= 2 * MLiveCount() + 1024, "leak: size under the cap");
+                if (sX.Entries > maxEntries) maxEntries = sX.Entries;
             }
-            if (bypassed) bypassRounds++;
+            if (bypassSinceWalk) bypassRounds++;
+            sX.Reset(); // quit / load
+            Check(sX.Entries == 0 && sX.PendingCount == 0, "leak: quit / load leaves the index empty");
         }
-        Check(deltaPasses > 500, "index: delta passes exercised (" + deltaPasses + ")");
-        Check(bypassRounds > 10, "index: bypass rounds exercised (" + bypassRounds + ")");
-        // without verify a bypass holder is missed until the next full walk (24 h floor): the documented limit
-        sW = new List<MObj>(); sIdx = new HolderIndex<MObj>(); sOn = true;
-        MObj p = new MObj(), q = new MObj(); p.held = true; sW.Add(p); sW.Add(q);
-        int mm = 0;
-        MPass(true, false, ref mm);
-        Check(sIdx.Seeded && sIdx.Count == 1, "index: first pass seeds");
-        q.held = true; q.gone = true; p.gone = true;
-        List<MObj> g1 = MPass(true, false, ref mm);
-        Check(g1.Count == 1 && g1[0] == p && q.gone, "index: bypass holder missed by a delta pass without verify");
-        List<MObj> g2 = MPass(false, false, ref mm);
-        Check(g2.Count == 1 && g2[0] == q && sIdx.Contains(q), "index: the 24 h full walk catches and indexes it");
-        p.held = false;
-        MPass(true, false, ref mm);
-        Check(!sIdx.Contains(p), "index: an object holding nothing is pruned");
-        sOn = false; MNote(q);
-        Check(!sIdx.Seeded, "index: a hook call with the switch off unseeds");
+        Check(deltaPasses > 2000 && slimPasses > 300, "index: delta passes exercised (" + deltaPasses + ", slim " + slimPasses + ")");
+        Check(bypassRounds > 5, "index: bypass rounds exercised (" + bypassRounds + ")");
+
+        // churn: destroy-heavy, 20k ops on one world, passes every 10 ops; the index must stay bounded by live objects
+        MNewWorld(rnd); sDeltaOn = true; sSlimOn = true; MPass(true, false);
+        int churnMax = 0;
+        for (int i = 0; i < 20000; i++)
+        {
+            int dummy = 0;
+            if (i % 3 == 0) { MObj n = new MObj(); n.id = ++sNextId; n.owner = MAnySim(rnd); n.use.Add(MAnySim(rnd)); sObj[n.id] = n; MHookHolder(n); MHookUse(n); }
+            else if (i % 3 == 1) MAnyObj(rnd).dead = true;
+            else MOp(rnd, false, ref dummy);
+            sDeltaOn = true;
+            if (i % 10 == 9)
+            {
+                MPass(true, false);
+                if (sX.Entries > churnMax) churnMax = sX.Entries;
+                Check(sX.Prune(delegate(ulong id) { MObj o; return !sObj.TryGetValue(id, out o) || o.dead; }, true) == 0, "churn: no stale entry after a pass");
+            }
+        }
+        Check(churnMax <= 4 * MLiveCount() + 64, "churn: index bounded by live objects (max " + churnMax + ", live " + MLiveCount() + ")");
+        for (int i = 0; i < 50; i++) { sX.Reset(); MPass(true, false); MPass(true, false); }
+        sX.Reset();
+        Check(sX.Entries == 0, "churn: repeated load / quit leaves 0 entries");
     }
 }
