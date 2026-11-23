@@ -2,7 +2,8 @@
 // `patches` snapshot at every slice switch, state and counters at the end of the slice before) and prints, per arm (off = old
 // cadence, on = new), the ms per wall second of deadrefsweep (deadrefsweep_total_ms) and of the viewer push (viewerpush_ms),
 // plus calls, items and sends per second. Slice 0 is warm-up (not counted). Counters are cumulative ints, so deltas per slice.
-//   node tools/harness/loopcost-report.ts <probe-out/profile/<tag>-ab-fixes.jsonl> [...]
+//   node tools/harness/loopcost-report.ts <probe-out/profile/<tag>-ab-fixes.jsonl> [...] [--arm <switch>]
+//     --arm: the arm is that one switch's state (docs/335: --ab viewerridehooks), not the deadrefcadence + viewerpushdelta pair
 //   node tools/harness/loopcost-report.ts --self-check
 import { readFileSync } from 'node:fs';
 
@@ -10,17 +11,17 @@ type Snap = { i: number; s: number; c: Record<string, number | boolean> };
 export type ArmSum = { secs: number; slices: number; v: Record<string, number> };
 const KEYS = ['deadrefsweep_total_ms', 'deadrefsweep_passes', 'deadrefsweep_slices', 'deadrefcadence_snapshots', 'deadrefcadence_desc_skipped',
   'deadrefcadence_sim_skipped', 'viewerpush_ms', 'viewerpush_wakes', 'viewerpush_table_sends', 'viewerpush_held_sends', 'viewerpush_actor_walks',
-  'viewerpush_actors_walked', 'viewerpush_walks_skipped', ...Array.from({ length: 15 }, (_, p) => `deadrefsweep_p${p + 1}_ms`)];
+  'viewerpush_actors_walked', 'viewerpush_walks_skipped', 'viewerridehooks_set_wakes', 'viewerridehooks_walks',...Array.from({ length: 15 }, (_, p) => `deadrefsweep_p${p + 1}_ms`)];
 
 export function parse(text: string): Snap[] { return text.split(/\r?\n/).filter(l => l.trim()).map(l => JSON.parse(l) as Snap); }
 
 // arm of the slice that ends at snapshot k = the switch state read in snapshot k (set at the previous switch)
-export function perArm(snaps: Snap[]): { on: ArmSum; off: ArmSum; problems: string[] } {
+export function perArm(snaps: Snap[], armSwitch?: string): { on: ArmSum; off: ArmSum; problems: string[] } {
   const arms = { on: { secs: 0, slices: 0, v: {} as Record<string, number> }, off: { secs: 0, slices: 0, v: {} as Record<string, number> } };
   const problems: string[] = [];
   for (let k = 2; k < snaps.length; k++) {  // k = 1 closes the warm-up slice 0
     const a = snaps[k - 1], b = snaps[k];
-    const cad = b.c.deadrefcadence, push = b.c.viewerpushdelta;
+    const cad = armSwitch ? b.c[armSwitch] : b.c.deadrefcadence, push = armSwitch ? cad : b.c.viewerpushdelta;
     if (typeof cad !== 'boolean' || typeof push !== 'boolean') { problems.push(`snapshot ${b.i}: switch state missing (old agent?)`); continue; }
     if (cad !== push) { problems.push(`snapshot ${b.i}: deadrefcadence ${cad} but viewerpushdelta ${push}`); continue; }
     const arm = cad ? arms.on : arms.off;
@@ -58,15 +59,19 @@ function selfCheck(): void {
     && Math.abs(rate(r.on, 'viewerpush_ms') - 2) < 1e-9 && /saved 23\.00/.test(line(r.on, r.off));
   const bad = perArm([mk(0, 0, true, 0, 0), mk(1, 300, true, 1, 1), { i: 2, s: 600, c: { deadrefcadence: true, viewerpushdelta: false } }]);
   const ok2 = bad.problems.some(p => /viewerpushdelta false/.test(p)) && bad.problems.some(p => /counted slices/.test(p));
-  console.log(ok && ok2 ? 'loopcost-report self-check: PASS' : 'loopcost-report self-check: FAIL');
-  if (!(ok && ok2)) process.exit(1);
+  const one = perArm(snaps.map(x => ({ ...x, c: { ...x.c, viewerridehooks: x.c.deadrefcadence, viewerpushdelta: true } })), 'viewerridehooks');
+  const ok3 = one.problems.length === 0 && one.on.slices === 2 && one.off.slices === 2;
+  console.log(ok && ok2 && ok3 ? 'loopcost-report self-check: PASS' : 'loopcost-report self-check: FAIL');
+  if (!(ok && ok2 && ok3)) process.exit(1);
 }
 
 if (import.meta.main) {
   const args = process.argv.slice(2);
+  const ai = args.indexOf('--arm'), armSwitch = ai >= 0 ? args[ai + 1] : undefined;
+  if (ai >= 0) args.splice(ai, 2);
   if (args[0] === '--self-check' || !args.length) selfCheck();
   else for (const f of args) {
-    const r = perArm(parse(readFileSync(f, 'utf8')));
+    const r = perArm(parse(readFileSync(f, 'utf8')), armSwitch);
     console.log(`== ${f}\n${line(r.on, r.off)}${r.problems.length ? `\nproblems: ${r.problems.join('; ')}` : ''}`);
   }
 }

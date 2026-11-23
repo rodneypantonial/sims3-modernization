@@ -306,6 +306,8 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kDeadRefCooking value="True" />
     <kDeadRefCadence value="True" />
     <kViewerPushDelta value="True" />
+    <kViewerRideHooks value="False" />
+    <kViewerRideHookShadow value="False" />
     <kDeadRefConvo value="True" />
     <kTakeARiskGuard value="True" />
     <kMiniHomeLot value="True" />
