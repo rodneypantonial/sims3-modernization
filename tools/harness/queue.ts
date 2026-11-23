@@ -277,6 +277,7 @@ export function allowedCorrection(xml: string, allow: string[]): boolean {
 import { EA_PACKAGE_LOCK } from '../dump-locks.ts';
 import { MARKER } from '../publish-public.ts';
 import { clickLines, dumpHungGame, GUARD_MS, logTail, type ModeSnap, modeExit, modeSnap, noSafeButton, PKG_ABBA, pkgAbba } from './game-alive.ts';
+import { defaultBranch } from '../default-branch.ts';
 import { BIN, s3mmFiles, EA_LAUNCHER, EA_URI, GAME_EXE, gameRunning, isSteamGame, killLeftovers, LAUNCH, logUntrackedGame, MACHINE, machineTag, relaunched, seenPids } from './game-exe.ts';
 import { checkCfg as checkFailFast, describe as describeFailFast, routingGuard, type FailFast } from './routing-failfast.ts';
 import { checkRequire, flatDelta, parseRequire, startupDeltaLint } from './fixes-require.ts';
@@ -1431,12 +1432,13 @@ function publishAtEnd(queueName: string): void {
   if (!plan.run) { log(`publish: skipped: ${plan.why}`); return; }
   try {
     const git = (...a: string[]) => execFileSync('git', a, { cwd: ROOT, encoding: 'utf8', timeout: 30000 }).trim();
-    const sha = git('rev-parse', '--short=8', 'master');
+    const MAIN = defaultBranch(ROOT);
+    const sha = git('rev-parse', '--short=8', MAIN);
     let subjects: string[] = [];
     try {
       const m = JSON.parse(readFileSync(MARKER, 'utf8'));
-      subjects = git('log', '--format=%s', '-n', '200', `${m.sha}..master`).split(/\r?\n/).filter(Boolean);
-    } catch { subjects = git('log', '--format=%s', '-n', '20', 'master').split(/\r?\n/).filter(Boolean); }
+      subjects = git('log', '--format=%s', '-n', '200', `${m.sha}..${MAIN}`).split(/\r?\n/).filter(Boolean);
+    } catch { subjects = git('log', '--format=%s', '-n', '20', MAIN).split(/\r?\n/).filter(Boolean); }
     const msg = join(OUT, 'publish-message.txt');
     writeFileSync(msg, publishMessage(sha, queueName, subjects));
     const out = execFileSync(process.execPath, [join(ROOT, 'tools', 'publish-public.ts'), 'sync', '--if-behind', '--yes', '--message-file', msg],
