@@ -1,6 +1,6 @@
 # 338. Scene index-list drain vs. the main-view cull job (suspected EA race)
 
-2026-11-23, branch `bugfix/scene-cull-race-1123`, ts3native `0.36.299-cullrace1` (sha256 `ae04b156…`), static + build + native selftest, **no game run**. Ledger docs/51 §605. Counters v225 (`cr*`, `cdw*`).
+2026-11-23, branch `bugfix/scene-cull-race-1123`, ts3native `0.36.299-cullrace2` (cullrace1 was ae04b156…; cullrace2 = crRace counts state 4 only, see §7), static + build + native selftest, **no game run**. Ledger docs/51 §605. Counters v225 (`cr*`, `cdw*`).
 
 ## 1. Why
 
@@ -18,7 +18,7 @@ The released v0.3.1 crashed on EA 1.69 (Lenovo triage 2026-11-23) at EA `0x6E54F
 | 6 | Job 318 = `RenderJob_MainCullFn 0x6F3C30` (stored at `0x6F45FD`), which calls `0x6F1B00` at `0x6F3C3B`; 310/314/320 depend on 318 (docs/46), so a wait on any of them covers it | [verified call; dependency from docs/46] |
 | 7 | Job state: handle = job+8, state at job+0x24 (`[handle+0x1C]`); `ExecuteJob 0x599720` sets 4 while the body runs; EA's wait returns at 0/1/6/7 (docs/36) | [verified] |
 | 8 | Cull jobs are mask -1: JobThread0, the main pump, or the sim pump (no budget) can run them (docs/36, docs/46) | [verified, docs/36] |
-| 9 | With lightingquality 1 and generalreflections 0, `+0x28E`, `+0x294`, `+0x29C` are all 0, so DrawScene drains while 318 may still be appending | [inferred] |
+| 9 | With lightingquality 1 and generalreflections 0, `+0x28E`, `+0x294`, `+0x29C` are all 0, so DrawScene drains while 318 may still be appending. **`+0x28F` (multithreaded cull) is 1 on EA at lighting 1 / reflections off** (our guess was 0) | [verified on EA, §7] for `+0x28F`; the other three [inferred] |
 | 10 | The race (drain on main while 318 grows the list on another thread) is the crash cause | [inferred] — the detector and the queue below decide it |
 
 ## 3. Is ours involved?
@@ -38,12 +38,12 @@ Switches:
 
 | Switch | Default | What |
 |---|---|---|
-| `[CrashForensics] CullRaceWatch` | **1** (logging only, brief) | at the drain: `crRace` when `+0x28F` and job 318's state is not 0/1/6/7; `crBadIdx` when an index >= object count (`([scene+8]-[scene+4])/4`) or the list is unreadable. `cullrace: RACE` / `cullrace: BADIDX` lines (draw tid, cull tid, sim tid, job state, list / object counts) on the first hit and every `CullRaceLogEvery` (64). One `cullrace: first DrawScene drain` line says whether `+0x28F` is on at all. Read even with `Enabled=0` / `Light=0` |
+| `[CrashForensics] CullRaceWatch` | **1** (logging only, brief) | at the drain: `crRace` when `+0x28F` and job 318's state is 4 (running; cullrace1 counted every state not 0/1/6/7, which wrongly included 3 = queued, not started); `crBadIdx` when an index >= object count (`([scene+8]-[scene+4])/4`) or the list is unreadable. `cullrace: RACE` / `cullrace: BADIDX` lines (draw tid, cull tid, sim tid, job state, list / object counts) on the first hit and every `CullRaceLogEvery` (64). One `cullrace: first DrawScene drain` line says whether `+0x28F` is on at all. Read even with `Enabled=0` / `Light=0` |
 | `[EaCrashFixes] CullDrainWait` | 0 | `JobManager_Wait(+0x318)` before the drain when `+0x28F` is set (EA's own wait; its prologue is byte-checked, else SKIP). EA's draw passes wait for 318 right after, so the expected cost is ~0; `cdwWaits` / `cdwWaitUs` show it |
 
 Counters v225 at `0x6B74` (after the v223/v224 hold `resV223_224[11]` at `0x6B48`, block 6883 int32): `crOn` (bit 0 watch, 1 cull thread recorded, 2 CullDrainWait, 3 drain hooked: 11 = defaults, 15 = fix on), `crDrains`, `crRace`, `crBadIdx`, `cdwWaits`, `cdwWaitUs`. Renderer only: no Sim state is read or written, so the household rules do not apply.
 
-No leaks: no allocation; the cull tid slot is cleared after every cull. Native selftest `TestCullRace` (fake renderer / job / scene): race only with `+0x28F` and a not-done state, bad index incl. the crash value and an unreadable list, the wait only with the fix and `+0x28F`, watch off counts nothing, cull tid kept only during the cull.
+No leaks: no allocation; the cull tid slot is cleared after every cull. Native selftest `TestCullRace` (fake renderer / job / scene): race only with `+0x28F` and state 4 (state 3 queued = no race), bad index incl. the crash value and an unreadable list, the wait only with the fix and `+0x28F`, watch off counts nothing, cull tid kept only during the cull.
 
 Harness (branch-only, merges between game runs): `queue.ts` job key `optionsIni` (`options.<key>` merged into `<user>/Options.ini`, put back and read back after the job), self-check case; repro `ip-cullrace-pan` (30 Sims, far Go Here without the household, 2 × 245 s camera pans).
 
@@ -67,3 +67,10 @@ Ship rule: CullDrainWait ON only after the repro shows hits off and none on (rar
 | `0x011D8A8C` | sim thread id, read for the log | `0x01232B3C` (table) | table row |
 
 Renderer offsets read: `+8` scene, `+0x28E`, `+0x28F`, `+0x294`, `+0x29C`, `+0x318`; scene `+4`, `+8`, `+0x40`, `+0x44`; job handle `+0x1C`. Apex coordination list: renderer area, built by us, off by default (the detector is log-only), proposed with proof once the queue has run.
+
+## 7. EA laptop evidence 2026-11-23 and the state fix (cullrace2)
+
+- EA verified `JobManager_ReadyJob` stores state 3 = queued, not started [verified on EA]. A queued job has not touched the list, so it is no overlap; only state 4 (running) is. cullrace1 counted every state outside 0/1/6/7, so it also counted queued. cullrace2 `crRace` counts state 4 only; no separate state-3 counter (it needs a new counter slot, not worth it).
+- `+0x28F` (multithreaded cull) is 1 on EA with lighting 1 and reflections off [verified on EA].
+- cullrace1 (fix off), 4 EA jobs: ~590 state-4 lines (every 64th hit logged), 9 of them with a non-empty list (sizes 7-219), `crBadIdx` 0, no crash [verified, EA log read]. So the overlap happens, but in these jobs it did not corrupt the index list. The state-3 lines were not separated, so the exact split is unknown; cullrace2 gives it.
+- Queue `cullrace-correct-1124b` is `cullrace-correct-1124` pinned to cullrace2 (smoke, IP RouteAsync on / off, `CullDrainWait=1` arm); the 1124 queue stays on cullrace1.

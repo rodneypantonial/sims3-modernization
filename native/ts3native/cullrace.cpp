@@ -13,12 +13,12 @@
 //     0x6F1B00 at 0x6F3C3B), then drains at 0x6F401B. Its siblings wait for 318 before their drain: DrawMainPass 0x6F1F18,
 //     SceneManager_Draw 0x6F3CD8. 310/314/320 depend on 318, so a wait on any of them covers 318; with all three flags off
 //     nothing does [inferred: lighting 1 / reflections 0 turn them off].
-//   - Job state: handle = job+8, state at job+0x24 = handle+0x1C; EA's wait returns at 0/1/6/7 (docs/36), 4 = running.
+//   - Job state: handle = job+8, state at job+0x24 = handle+0x1C; EA's wait returns at 0/1/6/7 (docs/36), 3 = queued, 4 = running; only 4 is a race.
 //
 // Hooks (call-site retargets, each byte-checked by PatchCalls; nothing else written):
 //   0x6F401B call 0x6E4720 -> CrDrainStub: CrBefore(scene = ecx, renderer = esi), then the game's drain (always).
 //   0x6F3C3B call 0x6F1B00 -> CrCullHook (watch only): records the thread running the main cull, so a hit names it.
-// Watch: at the drain, if +0x28F and job 318's state is not done -> crRace (+ the cull's thread when it is inside 0x6F1B00
+// Watch: at the drain, if +0x28F and job 318's state is 4 (running) -> crRace (+ the cull's thread when it is inside 0x6F1B00
 // now); any idx >= object count ([scene+8]-[scene+4])/4 -> crBadIdx. Logged on the first hit and every LogEvery-th.
 // Fix: CullDrainWait=1 calls EA's own JobManager_Wait(318) before the drain (EA's draw passes wait for it right after, so the
 // cost is the wait moved earlier); cdwWaits / cdwWaitUs show it. Renderer-only: no Sim state, household rules do not apply.
@@ -40,9 +40,8 @@ static LARGE_INTEGER g_crQpf;
 static DWORD CrSimTid() {  // game global, 0 until set; unmapped in the selftest
     __try { return *(const DWORD*)(uintptr_t)TS3A(0x011D8A8C); } __except (EXCEPTION_EXECUTE_HANDLER) { return 0; }
 }
-static bool CrJobDone(LONG state) { return state == 0 || state == 1 || state == 6 || state == 7; }  // EA's wait condition
 
-// Returns bit 0 = job 318 not done (race window), bit 1 = an index past the object array. raceState / bad* for the log.
+// Returns bit 0 = job 318 running, state 4 (race window), bit 1 = an index past the object array. raceState / bad* for the log.
 static int CrCheck(const u8* scene, const u8* r, LONG* raceState, DWORD* bad, LONG* badAt, LONG* count, LONG* listLen) {
     int hit = 0;
     __try {
@@ -50,7 +49,7 @@ static int CrCheck(const u8* scene, const u8* r, LONG* raceState, DWORD* bad, LO
             const u8* h = *(u8* const*)(r + 0x318);
             if (h) {
                 *raceState = *(const LONG*)(h + 0x1C);
-                if (!CrJobDone(*raceState)) hit |= 1;
+                if (*raceState == 4) hit |= 1;  // 4 = running; 3 = queued, not started (JobManager_ReadyJob stores 3, EA-verified): no overlap
             }
         }
         const DWORD* objs = *(DWORD* const*)(scene + 4);

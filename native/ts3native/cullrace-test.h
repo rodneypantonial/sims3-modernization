@@ -14,15 +14,13 @@ static void TestCullRace() {
     static u8 r[0x400], job[0x50], scene[0x50];
     static DWORD objs[4], list[8];
     g_crtJob = job;
-    *(u8**)(r + 0x318) = job + 8;
+    *(u8**)(r + 0x318) = job + 8, *(LONG*)(job + 0x24) = 4;
     *(DWORD**)(scene + 4) = objs, *(DWORD**)(scene + 8) = objs + 4;
     for (int i = 0; i < 3; i++) list[i] = (DWORD)i;
     *(DWORD**)(scene + 0x40) = list, *(DWORD**)(scene + 0x44) = list + 3;
     LONG state, badAt, count, len;
     DWORD bad;
 
-    // CrJobDone = EA's wait condition (0/1/6/7)
-    assert(CrJobDone(0) && CrJobDone(1) && CrJobDone(6) && CrJobDone(7) && !CrJobDone(2) && !CrJobDone(3) && !CrJobDone(4));
 
     // multithreaded cull off: no race even with the job running; clean list
     r[0x28F] = 0, *(LONG*)(job + 0x24) = 4;
@@ -32,9 +30,11 @@ static void TestCullRace() {
     assert(CrCheck(scene, r, &state, &bad, &badAt, &count, &len) == 1 && state == 4);
     *(LONG*)(job + 0x24) = 6;
     assert(CrCheck(scene, r, &state, &bad, &badAt, &count, &len) == 0);
+    *(LONG*)(job + 0x24) = 3;  // queued, not started: no overlap
+    assert(CrCheck(scene, r, &state, &bad, &badAt, &count, &len) == 0 && state == 3);
     *(u8**)(r + 0x318) = NULL, *(LONG*)(job + 0x24) = 3;
     assert(CrCheck(scene, r, &state, &bad, &badAt, &count, &len) == 0);
-    *(u8**)(r + 0x318) = job + 8;
+    *(u8**)(r + 0x318) = job + 8, *(LONG*)(job + 0x24) = 4;
     // the crash shape: an entry holding a heap pointer (idx >= count); idx == count is already bad
     list[1] = 0x274E3380;
     assert(CrCheck(scene, r, &state, &bad, &badAt, &count, &len) == 3 && bad == 0x274E3380 && badAt == 1);
@@ -75,5 +75,5 @@ static void TestCullRace() {
     assert(CrCullHook(r, NULL) == 7 && g_crCullTid == 0);
     g_crWatch = 0, g_cdwMode = 0, g_cdwWait = NULL, g_crCullOrig = NULL;
     k.crDrains = d0, k.crRace = r0, k.crBadIdx = b0, k.cdwWaits = w0;
-    printf("CullRace: race (job 318 not done) / bad index / unreadable list detected, wait only with +0x28F and the fix, cull tid record: ok\n");
+    printf("CullRace: race (job 318 running, state 4 only) / bad index / unreadable list detected, wait only with +0x28F and the fix, cull tid record: ok\n");
 }
