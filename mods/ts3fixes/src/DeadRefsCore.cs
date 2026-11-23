@@ -83,5 +83,28 @@ namespace Ts3Fixes
             if (fail > 0) return "fail";
             return pass >= 3 ? "pass" : "inconclusive";
         }
+
+        // docs/336 deadrefdelta: an object pass steps the owner / handler / cooking holders only on indexed objects when the
+        // switch is on, the index was seeded by a finished full walk, and an event (kSimDestroyed / kSimDescriptionDisposed, or
+        // the agent's sweep) asked for the pass. The first pass after a load and the 24 h floor walk every object and re-seed.
+        public static bool UseIndex(bool deltaOn, bool seeded, bool byEvent)
+        {
+            return deltaOn && seeded && byEvent;
+        }
+    }
+
+    // docs/336 deadrefdelta (LC-5 of docs/333): the objects that hold an owner component, a relationship ObjectDisposed
+    // handler or a cooking handler. A full walk clears it (BeginSeed) and adds every holder it meets; the writer hooks add
+    // the objects they touch; the delta step drops objects that hold nothing any more. Seeded only after a finished walk
+    // with the switch on throughout: a hook call while the switch is off unseeds it (the hooks add nothing then).
+    public sealed class HolderIndex<T> where T : class
+    {
+        readonly Dictionary<T, bool> mSet = new Dictionary<T, bool>();
+        public bool Seeded;
+        public int Count { get { return mSet.Count; } }
+        public bool Contains(T o) { return o != null && mSet.ContainsKey(o); }
+        public bool Add(T o) { if (o == null || mSet.ContainsKey(o)) return false; mSet[o] = true; return true; }
+        public bool Remove(T o) { return o != null && mSet.Remove(o); }
+        public void BeginSeed() { mSet.Clear(); Seeded = false; }
     }
 }

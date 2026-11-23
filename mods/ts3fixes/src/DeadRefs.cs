@@ -143,6 +143,7 @@ namespace Ts3Fixes
             Patch(typeof(Relationship), "Get", new Type[] { typeof(SimDescription) }, typeof(RelGetHook), "GetHook", "GetOrig");
             Patch(typeof(AgingManager), "IsAgingStateValid", typeof(AgingValidHook), "ValidHook", "ValidOrig");
             Patch(typeof(Political), "PoliticalTakeARisk", typeof(TakeARiskHook), "Hook", "Orig");  // TakeARiskGuard.cs, docs/529 §4
+            ApplyDeadRefDelta();  // DeadRefsDelta.cs, docs/336
         }
 
         static bool DescGone(SimDescription d) { return d == null || !d.IsValidDescription; }
@@ -191,6 +192,7 @@ namespace Ts3Fixes
             if (sDeadRefDisposedListener != null) EventTracker.RemoveListener(sDeadRefDisposedListener);
             sDeadRefDestroyedListener = EventTracker.AddListener(EventTypeId.kSimDestroyed, OnDeadRefObjEvent);
             sDeadRefDisposedListener = EventTracker.AddListener(EventTypeId.kSimDescriptionDisposed, OnDeadRefDescEvent);
+            sDrIdx.BeginSeed(); // docs/336: a new world; the first object pass walks every object and seeds the index
             DrAllDue(); // descriptions a load left invalid (no Fixup) sent no event: the first pass runs everything
             sDeadRefAlarm = AlarmManager.Global.AddAlarmRepeating(1f, TimeUnit.Hours, delegate { DeadRefSweepStart(); }, 1f, TimeUnit.Hours, "Ts3Fixes.DeadRefSweep", AlarmType.NeverPersisted, null);
         }
@@ -239,6 +241,9 @@ namespace Ts3Fixes
             int[] c = PatchCounters();
             if (sDeadRefWatch == null) sDeadRefWatch = StopWatch.Create(StopWatch.TickStyles.Microseconds);
             bool cad = DrCadence();
+            bool delta = cad && ShortcutOn("deadrefdelta"); // docs/336
+            if (!delta) sDrIdx.Seeded = false; // the hooks add nothing while off
+            bool deltaPass = false;
             List<object> objs = null, sims = null;
             Gather objWalk = delegate { if (objs == null) { objs = Objects<GameObject>(); if (cad) { c[1575]++; c[1576] = objs.Count; } else c[2055]++; } return objs; };
             Gather simList = delegate { if (!cad) return Objects<Sim>(); if (sims == null) sims = DrOfType<Sim>(objWalk()); return sims; };
@@ -282,6 +287,12 @@ namespace Ts3Fixes
                         if (!objRun) continue;
                         if (cad && p > 9) continue; // run inside phase 10's merged step
                         if (p == 9) { sDeadRefObjDue = false; objOpen = true; objUs0 = sDeadRefTotalUs; if (cad) c[2055]++; } // an event from here on asks again
+                        if (p == 9 && delta)
+                        {
+                            deltaPass = DeadRefsCore.UseIndex(true, sDrIdx.Seeded, objByEvent);
+                            if (deltaPass) { c[1671]++; sDrIdxVerify = ShortcutOn("deadrefdeltaverify"); sDrIdxCook = ShortcutOn("deadrefcooking"); }
+                            else { sDrIdx.BeginSeed(); sDrIdxSeeding = true; } // first pass after a load, 24 h floor, or unseeded
+                        }
                     }
                     else if (cad)
                     {
@@ -305,7 +316,7 @@ namespace Ts3Fixes
                     SlicedPass<object> pass = new SlicedPass<object>(items);
                     int phase = p;
                     bool merged = cad && p == 9;
-                    Action<object> step = merged ? (Action<object>)DrObjectStep : delegate(object o) { DeadRefStep(phase, o); };
+                    Action<object> step = merged ? (deltaPass ? (Action<object>)DrDeltaStep : (Action<object>)DrObjectStep) : delegate(object o) { DeadRefStep(phase, o); };
                     while (true)
                     {
                         int n = cad ? pass.RunSliceEvery(step, int.MaxValue, EaSpreadCore.kSliceUs, delegate { return sDeadRefWatch.GetElapsedTime(); }, kDeadRefClockEvery)
@@ -328,6 +339,7 @@ namespace Ts3Fixes
                         sDeadRefObjUs += sDeadRefTotalUs - objUs0;
                         c[2056] = (int)(sDeadRefObjUs / 1000);
                         if (objByEvent) c[2057]++;
+                        if (sDrIdxSeeding) { sDrIdxSeeding = false; sDrIdx.Seeded = ShortcutOn("deadrefdelta"); c[1676]++; c[1673] = sDrIdx.Count; }
                     }
                     Simulator.Sleep(0);
                     if (DeadRefUnsafe(false) != null) { c[410]++; return; }
@@ -342,6 +354,7 @@ namespace Ts3Fixes
                 sDeadRefTask = ObjectGuid.InvalidObjectGuid;
                 sDrPhase = -1;
                 if (objOpen) sDeadRefObjDue = true; // stopped inside phases 10-12 or 14: walk again next pass
+                sDrIdxSeeding = false; // a stopped seed walk leaves the index unseeded (BeginSeed): the next pass walks again
                 if (descOpen) sDrDescDirty = true;  // stopped inside a group: it runs again next pass
                 if (simOpen) sDrSimDirty = true;
             }
@@ -358,6 +371,7 @@ namespace Ts3Fixes
             try { OwnerBody(o); } catch (Exception) { c[410]++; }
             try { HandlerBody(o); } catch (Exception) { c[410]++; }
             try { if (ShortcutOn("deadrefcooking")) CookingBody(o); } catch (Exception) { c[410]++; }
+            try { if (sDrIdxSeeding && DrHeld(o)) sDrIdx.Add(o); } catch (Exception) { c[410]++; } // docs/336 seed walk
         }
 
         static void DeadRefSliceDone(int[] c)
@@ -792,6 +806,7 @@ namespace Ts3Fixes
         {
             if (!jig.AddComponent<ObjectOwnerComponent>(new object[0]) || jig.ObjectOwnerComponent == null) throw new InvalidOperationException("owner seed: AddComponent<ObjectOwnerComponent> refused on " + jig.GetType().Name);
             sOwnerOwner.SetValue(jig.ObjectOwnerComponent, s);
+            DrIdxNote(jig); // our own writer bypasses SetRewardGiver: index it as the hooks do (docs/336)
         }
 
         public static object DeadRefOwnerCheck(string what)

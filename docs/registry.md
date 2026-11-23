@@ -815,7 +815,8 @@ Source of truth: the comment block above `PatchCounters()` in `mods/ts3fixes/src
 | 1658-1661 | reserved (lc1-exact-cuts-1123, `fixes-1658`) | DeadRefs.cs deadrefexact (docs/333 LC-1): partitions, partition objects, shared event reads, event re-reads |
 | 1662-1668 | reserved (lc4-viewer-push-1123, `fixes-1662`) | UnseenViewers.cs viewerridehooks (docs/333 LC-4): hook adds, set wakes, set Sims tested, floor walks, floor misses, shadow wakes, shadow mismatches |
 | 1669-1670 | reserved (lc1-exact-cuts-1123, `fixes-1669`) | DeadRefs.cs deadrefexactverify (docs/334): partition lists compared, mismatches |
-| **1671+** | next free | reserve here  |
+| 1671-1682 | `DeadRefsDelta.cs` `deadrefdelta`, `deadrefdeltaverify` (docs/336, LC-5 of docs/333, `fixes-1671`) | built 2026-11-23, default OFF, NOT RUN: delta passes / indexed objects stepped / index size / hook adds / prunes / seed walks / verify objects checked / verify misses (must stay 0) / unseeds by an off-switch hook call (1671-1679; agent `deadrefdelta_passes`, `_stepped`, `_index`, `_adds`, `_prunes`, `_seeds`, `_verify_checked`, `_verify_miss`, `_unseeded_off`); 1680-1682 reserved |
+| **1683+** | next free | reserve here  |
 
 Adding slots: raise the array size in **both** `Fixes.cs` (`PatchCounters`, `new int[122]`) and `PatchHandlers.cs` (`?? new int[122]`), extend the `Fixes.cs` comment block, and read the new slots in `PatchHandlers.cs` behind `if (c.Length > N)` so an older mod build still answers.
 
