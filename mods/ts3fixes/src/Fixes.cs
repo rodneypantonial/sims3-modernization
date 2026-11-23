@@ -1638,6 +1638,11 @@ namespace Ts3Fixes
         // [1728-1733] spread-pass pause gate (SpreadGate.cs WaitWhileFrozen, docs/205 §2.3d): frames waited while paused, clock stopped or (own
         // tasks) out of live mode, by easpreadlots / easpreadpets / easpreaddecay / Overwatch (task starts, chain, StuckCheck, inventory) /
         // errortrapspread / savecleanup spread.
+        // [1734-1742] pause gate group 2 (SimFrozen.cs SfWait, docs/205 §2.3c): frames held while paused, clock stopped or out of live mode by
+        // the stuck-check drain / stuck watchdog / replanspread replay; [1737] replanspread calls of household, selected, unknown-scope or
+        // non-Sim objects run at once; [1738] go-live searches dropped to the game's search (frozen while waiting); frames held by
+        // wildflowertask / disposespread / aptleave RemoveGuest / boattrip sweep; [1743] go-live searches whose later slice started frozen or
+        // not live and ran the game's B14 for the rest (autlivelate refusal / direct snap).
         const int kCounterSlots = 4470;
         static int[] sCountersCache;
         static int[] PatchCounters()

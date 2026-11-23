@@ -23,5 +23,13 @@ namespace Ts3Fixes
         {
             return !live || travellingOrShutdown || paused || clockStill;
         }
+
+        // Fixes.SfWait and the wildflower task (docs/205 §2.3c): hold queued work this frame while frozen or not live, unless
+        // the world is going away (shutdown, travel, out of the world) or the caller has its own exit (a save for wildflowers),
+        // so that exit runs instead of a wait that never ends.
+        public static bool Hold(bool frozenOrNotLive, bool leaving, bool callerExit)
+        {
+            return frozenOrNotLive && !leaving && !callerExit;
+        }
     }
 }
