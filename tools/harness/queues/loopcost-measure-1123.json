@@ -1,0 +1,170 @@
+{
+ "note": "loopcost-measure-1123 (docs/333 §8 M-1, WRITTEN, NOT BUILT, NOT RUN): counters-only measurement of our two loops (deadrefsweep object step parts, holder occupancy, gathers and longest slice per phase, snapshot native vs copy, object and lot share by distance band, gone-without-event counts, ride candidates). No switch or default change; household untouched (read-only counters). Not a timing queue. Bin state apex. Build ts3fixes.package.loopcost-measure-1123 on the loop-cost lane first and copy it to game-copy/ts3fixes.package.loopmeasure1; dry-run after the build. Est ~55 min game.",
+ "rewind": "off",
+ "stopQueueOnFail": false,
+ "jobs": [
+  {
+   "id": "bp-loopmeasure-smoke",
+   "note": "[est 9 min] SMOKE (stops the queue on fail): BP 3 min natural play, release defaults. Pass: version, Apex + bridge lines, every lcm group moved once (step parts sampled, gathers, bands), 0 script errors.",
+   "asi": "game-copy/ts3native.asi.m1122",
+   "iniBase": "game-copy/ts3native.ini.m1122",
+   "fixesPackage": "game-copy/ts3fixes.package.loopmeasure1",
+   "pinReason": "loopcost-measure-1123 (docs/333 §8, M-1): master set m1122 asi + ini with ts3fixes.package.loopcost-measure-1123 (-1122d + lcm_* counters only, no switch or behaviour change; NOT BUILT yet)",
+   "releaseDefaults": true,
+   "gameArgs": [
+    "-disablestoryprogression"
+   ],
+   "minCounters": 1,
+   "shadowCheck": false,
+   "scriptErrorsMax": 0,
+   "noiseCheck": false,
+   "save": "Baseline-BP-Spring",
+   "timeoutMin": 20,
+   "stopQueueOnFail": true,
+   "run": {
+    "profile": {
+     "seed": 12345,
+     "minutes": 3,
+     "noSamplers": true,
+     "fixesOn": "deadrefcadence,viewerpushdelta",
+     "fixesRequire": "lcm_step_sampled>=1,lcm_gather_samples>=1,lcm_band_objects>=1,viewerpush_wakes>=20"
+    }
+   },
+   "nativeRequire": "utViewerPushes>=1,utViewerBad<=0",
+   "logRequire": {
+    "^ts3native 0\\.36\\.299-m1122 ": 1,
+    "^compat: Apex Radiance found at start \\(.*ApexStandDown=1": 1,
+    "^diag: Bin add-ons: ApexRadiance\\.asi \\d+ KB v\\d+\\.\\d+\\.\\d+\\.\\d+, d3d9\\.dll 1\\d{3} KB ": 1
+   }
+  },
+  {
+   "id": "bp-loopmeasure",
+   "note": "[est 15 min] BP 10 min natural play (seed 12345), release defaults (switches as they are). Measurement only: read lcm_* with loopcost-report.ts (docs/333 §8: per-part us, holder occupancy, gather / longest slice per phase, snapshot split, object and lot bands, gone_without_event, rides). Pass: a full sweep pass, lcm groups moved, 0 script errors.",
+   "asi": "game-copy/ts3native.asi.m1122",
+   "iniBase": "game-copy/ts3native.ini.m1122",
+   "fixesPackage": "game-copy/ts3fixes.package.loopmeasure1",
+   "pinReason": "loopcost-measure-1123 (docs/333 §8, M-1): master set m1122 asi + ini with ts3fixes.package.loopcost-measure-1123 (-1122d + lcm_* counters only, no switch or behaviour change; NOT BUILT yet)",
+   "releaseDefaults": true,
+   "gameArgs": [
+    "-disablestoryprogression"
+   ],
+   "minCounters": 1,
+   "shadowCheck": false,
+   "scriptErrorsMax": 0,
+   "noiseCheck": false,
+   "save": "Baseline-BP-Spring",
+   "timeoutMin": 30,
+   "run": {
+    "profile": {
+     "seed": 12345,
+     "minutes": 10,
+     "noSamplers": true,
+     "fixesOn": "deadrefcadence,viewerpushdelta",
+     "fixesRequire": "deadrefsweep_passes>=1,lcm_step_sampled>=50,lcm_gather_samples>=1,lcm_band_objects>=1",
+     "fixesReport": "deadrefsweep,deadrefcadence,viewerpush,lcm"
+    }
+   },
+   "nativeRequire": "utViewerPushes>=1,utViewerBad<=0",
+   "logRequire": {
+    "^ts3native 0\\.36\\.299-m1122 ": 1,
+    "^compat: Apex Radiance found at start \\(.*ApexStandDown=1": 1,
+    "^diag: Bin add-ons: ApexRadiance\\.asi \\d+ KB v\\d+\\.\\d+\\.\\d+\\.\\d+, d3d9\\.dll 1\\d{3} KB ": 1
+   }
+  },
+  {
+   "id": "ip-loopmeasure",
+   "note": "[est 15 min] IP 10 min natural play (seed 12345), release defaults (switches as they are). Measurement only: read lcm_* with loopcost-report.ts (docs/333 §8: per-part us, holder occupancy, gather / longest slice per phase, snapshot split, object and lot bands, gone_without_event, rides). Pass: a full sweep pass, lcm groups moved, 0 script errors.",
+   "asi": "game-copy/ts3native.asi.m1122",
+   "iniBase": "game-copy/ts3native.ini.m1122",
+   "fixesPackage": "game-copy/ts3fixes.package.loopmeasure1",
+   "pinReason": "loopcost-measure-1123 (docs/333 §8, M-1): master set m1122 asi + ini with ts3fixes.package.loopcost-measure-1123 (-1122d + lcm_* counters only, no switch or behaviour change; NOT BUILT yet)",
+   "releaseDefaults": true,
+   "gameArgs": [
+    "-disablestoryprogression"
+   ],
+   "minCounters": 1,
+   "shadowCheck": false,
+   "scriptErrorsMax": 0,
+   "noiseCheck": false,
+   "save": "Baseline-IP-Spring",
+   "timeoutMin": 30,
+   "run": {
+    "profile": {
+     "seed": 12345,
+     "minutes": 10,
+     "noSamplers": true,
+     "fixesOn": "deadrefcadence,viewerpushdelta",
+     "fixesRequire": "deadrefsweep_passes>=1,lcm_step_sampled>=50,lcm_gather_samples>=1,lcm_band_objects>=1",
+     "fixesReport": "deadrefsweep,deadrefcadence,viewerpush,lcm"
+    }
+   },
+   "nativeRequire": "utViewerPushes>=1,utViewerBad<=0",
+   "logRequire": {
+    "^ts3native 0\\.36\\.299-m1122 ": 1,
+    "^compat: Apex Radiance found at start \\(.*ApexStandDown=1": 1,
+    "^diag: Bin add-ons: ApexRadiance\\.asi \\d+ KB v\\d+\\.\\d+\\.\\d+\\.\\d+, d3d9\\.dll 1\\d{3} KB ": 1
+   }
+  },
+  {
+   "id": "sv-loopmeasure",
+   "note": "[est 15 min] SV 10 min natural play (seed 12345), release defaults (switches as they are). Measurement only: read lcm_* with loopcost-report.ts (docs/333 §8: per-part us, holder occupancy, gather / longest slice per phase, snapshot split, object and lot bands, gone_without_event, rides). Pass: a full sweep pass, lcm groups moved, 0 script errors.",
+   "asi": "game-copy/ts3native.asi.m1122",
+   "iniBase": "game-copy/ts3native.ini.m1122",
+   "fixesPackage": "game-copy/ts3fixes.package.loopmeasure1",
+   "pinReason": "loopcost-measure-1123 (docs/333 §8, M-1): master set m1122 asi + ini with ts3fixes.package.loopcost-measure-1123 (-1122d + lcm_* counters only, no switch or behaviour change; NOT BUILT yet)",
+   "releaseDefaults": true,
+   "gameArgs": [
+    "-disablestoryprogression"
+   ],
+   "minCounters": 1,
+   "shadowCheck": false,
+   "scriptErrorsMax": 0,
+   "noiseCheck": false,
+   "save": "Baseline-SV-Spring",
+   "timeoutMin": 30,
+   "run": {
+    "profile": {
+     "seed": 12345,
+     "minutes": 10,
+     "noSamplers": true,
+     "fixesOn": "deadrefcadence,viewerpushdelta",
+     "fixesRequire": "deadrefsweep_passes>=1,lcm_step_sampled>=50,lcm_gather_samples>=1,lcm_band_objects>=1",
+     "fixesReport": "deadrefsweep,deadrefcadence,viewerpush,lcm"
+    }
+   },
+   "nativeRequire": "utViewerPushes>=1,utViewerBad<=0",
+   "logRequire": {
+    "^ts3native 0\\.36\\.299-m1122 ": 1,
+    "^compat: Apex Radiance found at start \\(.*ApexStandDown=1": 1,
+    "^diag: Bin add-ons: ApexRadiance\\.asi \\d+ KB v\\d+\\.\\d+\\.\\d+\\.\\d+, d3d9\\.dll 1\\d{3} KB ": 1
+   }
+  }
+ ],
+ "regexCases": {
+  "^ts3native 0\\.36\\.299-m1122 ": {
+   "match": [
+    "ts3native 0.36.299-m1122 2026-11-22 06:55:20"
+   ],
+   "noMatch": [
+    "ts3native 0.36.299-nsplit1 2026-11-22 20:00:00",
+    "ts3native 0.36.298-m1121b 2026-11-21 10:00:00"
+   ]
+  },
+  "^compat: Apex Radiance found at start \\(.*ApexStandDown=1": {
+   "match": [
+    "compat: Apex Radiance found at start (ApexRadiance.asi mutex), ApexRadiance.toml read, owned switches on: ObjectLookupIndex FastCacheCompression MemoryGuard ResourceLookupCache FileListCache FastMemory; ApexStandDown=1"
+   ],
+   "noMatch": [
+    "compat: Apex Radiance not loaded at start"
+   ]
+  },
+  "^diag: Bin add-ons: ApexRadiance\\.asi \\d+ KB v\\d+\\.\\d+\\.\\d+\\.\\d+, d3d9\\.dll 1\\d{3} KB ": {
+   "match": [
+    "diag: Bin add-ons: ApexRadiance.asi 16268 KB v4.0.13.0, d3d9.dll 1028 KB v10.0.17763.1 (DXVK), MonoPatcher.asi 38 KB, ts3native.asi 1602 KB"
+   ],
+   "noMatch": [
+    "diag: Bin add-ons: d3d9.dll 7672 KB v10.0.17763.1 (DXVK), MonoPatcher.asi 38 KB, ts3native.asi 1537 KB"
+   ]
+  }
+ }
+}

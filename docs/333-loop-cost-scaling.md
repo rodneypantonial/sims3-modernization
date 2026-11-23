@@ -33,9 +33,15 @@ Tags: **[verified]** read in our source, the decompiled scripts, our native sour
   managed lists that the sim thread mutates. A worker would still leave the snapshot, the description phases and the apply on
   the sim thread: ~2.2 ms/s now, ~9 at 4x, ~22 at 10x (SV), with a ~35 ms atomic snapshot at 10x [inferred]. Bounding the live
   set plus incremental (change-keyed) bookkeeping does better at every size, with no worker.
-- **Order:** LC-1 one-pass partition (exact, ~1.5-2 ms/s now) -> LC-2 measure the per-item split and the worst slice -> LC-3
-  static holder-write census -> LC-4 viewer push without Actors walks -> LC-5 change-keyed object step -> LC-6 far-model hooks
-  (after FO-4 / FS T3) -> LC-7 description phases keyed by event (§6).
+- **Order (revised by the second pass, §9):**
+  1. M-1, a counters-only measurement build. Its queue is written; it is not built or run.
+  2. LC-1: the one-pass partition, plus the exact per-object cuts found in §9.1.
+  3. LC-4 (viewer push without Actors walks) and LC-5 (reverse index for the owner, handler and cooking holders) in parallel.
+     The use lists keep a slim walk.
+  4. LC-7: description phases with reverse lookups.
+  5. LC-6: far-model hooks, after FO-4 / FS T3, plus one docs/331 eligibility rule.
+
+  LC-3 (static census) is done (§7). The per-lot dirty set is dropped: cross-lot holders are common (§7.2).
 
 ## 1. Cost now (ON, 2026-11-23 timing, in-load ABBA) [measured unless marked]
 
@@ -141,7 +147,8 @@ What the models change by themselves [verified in the design docs]:
 **(b0) models on, loops unchanged:** same as (a). The objects stay; T4 adds `kSimDestroyed` events.
 
 **(b1) the loops skip parked lots and model-owned Sims, or streaming / T4 removes them:** near share of objects q = 0.3 at 1x
-[inferred: household lot + L1 / L2 lots]. The near set stays constant in absolute size as the world grows. Viewer Actors =
+[inferred: household lot + L1 / L2 lots]. No existing run measured q (§9.4). It stays a bracket of 0.1-0.4 until M-1 runs. For
+SV the near object part is q x 12.9 ms/s, i.e. 1.3-5.2 ms/s across the bracket. The near set stays constant in absolute size as the world grows. Viewer Actors =
 household + T1 / T2 Sims (docs/324 §1.3 bands: 35 / 22 / 87% of NPCs inside 400 m).
 
 | | 2x | 4x | 10x |
@@ -189,38 +196,206 @@ the sim thread.
   cost that the bookkeeping removes. This fits the offload goal (docs/23 #17): move what is left after the work stops scaling
   with the world, and nothing of this is left.
 
-## 5. Open facts
+## 5. Open facts (answered in §9; what is still open)
 
-1. Split of the 3.65 us per object: `HasBeenDestroyed` icall vs `UseListGone` (up to 3 lists) vs owner vs handler list (LC-2).
-2. Which slice is the 10-13 ms max: the p5 gather, a big phase-1 relationship dictionary, or a GC pause inside a slice (LC-2).
-3. Holder write sites, i.e. whether a Sim -> objects reverse index can be kept by hooks: `mActorsUsingMe`, `mReferenceList`,
-   routing references, owner component fields, `ObjectDisposed` adds (LC-3). docs/575 lists 243 readers of `mActorsUsingMe`.
-   Writers are not yet counted.
-4. Cross-lot holders: can a destroyed Sim's refs sit on a lot it never visited (inventory moves, owner of a bought object,
-   relationship handlers on a lot's objects)? This decides between a per-lot dirty set and the reverse index (LC-3).
-5. Ride start sites for the push: `BeingRiddenPosture` is created at one site (`RidingPosture.cs:458`) and set through the
-   `Sim.Posture` setter (`Sim.cs:46385`) [verified decompiled]. Are there other `mPosture` writers, and is there a hookable
-   entry for the `Mount` / `Dismount` / `BeingDismounted` interactions (LC-3 / LC-4)?
-6. Near-object share q at 1x (0.3 assumed) and Actors per band: FO-1 / ME-1 counters (docs/332) can give them.
-7. Scale proof needs the purpose-built test world (docs/332 WS-0; no large-world tests until then). Until it exists, the only
-   check is the per-item linearity across BP / IP / SV (3.65 us per object in all three) [measured].
+1. The 3.65 us split is partly answered statically (§9.1). Per-part numbers need M-1.
+2. Worst slice: the timer placement is verified (§9.2). Whether the 10-13 ms max is the snapshot gather, a GC step or a big
+   relationship item needs M-1.
+3. Holder writers, cross-lot holders and ride entries are answered (§7).
+4. Near-object share q has no existing data (§9.4). It is a bracket until M-1 runs.
+5. Event completeness for LC-5 / LC-7: the send sites are verified, and an exception can skip them (§9.5). How often holders
+   meet a gone Sim with no event is measured by M-1.
+6. Scale proof still waits for WS-0 (docs/332).
 
-## 6. Packages (docs/332 format; agent minutes + game runs)
+## 6. Packages (docs/332 format; agent minutes + game runs; revised 2026-11-23 second pass)
 
 | ID | Goal | Inputs | Outputs | Done check | Dep | Kind | Est | HH |
 |---|---|---|---|---|---|---|---|---|
-| LC-1 | One partition pass of the snapshot: `Sim`, `Fish`, vehicles, horseshoe, darts in one loop (sliced every 8 items), instead of 5 `DrOfType` filters; same items, same order per type | DeadRefs.cs, docs/330 §2 | ts3fixes build on the loop-cost lane, `deadrefcadence` unchanged | selftest (partition = 5 filters on synthetic lists); next loop-cost timing shows p5+p7-p9 per run from ~14 to ~4-6 ms; correctness rows of docs/330 §6 PASS | docs/330 merged | build + game-run | 30 + 1 correctness + folds into the next timing | R (same items) |
-| LC-2 | Measure: per-part us of the object step (destroyed test, use lists, owner, handlers) on a 1-in-64 sample, longest slice per phase, gather ms per phase | DeadRefs.cs counters 1543-1584 | 3 new counter groups (reserve slots), report columns in `loopcost-report.ts` | report self-check; a 10-min BP smoke row shows them | LC-1 | build + game-run | 40 + 1 smoke | R |
-| LC-3 | Static census: writers of every p10 holder field and of `mPosture`; cross-lot holder cases; `Mount` / `Dismount` entry points | decompiled Sims3GameplaySystems / Objects | table in this doc §7 (new), docs/51 §587 entries | each writer site listed with file:line; verdict reverse index vs per-lot dirty | - | static | 45-60 | R |
-| LC-4 | Viewer push without Actors walks: ride set from posture / interaction-start hooks; ts3native reads household positions by id at its consumers (`0x939560` + `0x959000`, as `unseen.cpp`), managed side sends ids on membership change | LC-3 items 5, `UnseenViewers.cs`, ts3native unseen*.cpp | ts3fixes + ts3native builds behind a new sub-switch (default off until measured) | selftest; correctness: held table equals the walk-every-wake table on the 3 worlds (shadow compare), `utViewerBad` 0; timing push ms/s from 3.4-4.2 to <= ~1.5 | LC-3 | build + game-run | 60 + 3 correctness + 3 timing | H (household positions every consumer read; unknown = household) |
-| LC-5 | Change-keyed object step: hold the Sims destroyed and descriptions disposed since the last pass; test holders against that set (no icall per listed Sim); full walk only at load, at `sweep`, and on a 24 h floor spread over passes; reverse index or per-lot dirty per LC-3 | LC-2, LC-3 | ts3fixes build, sub-switch `deadrefdelta` (default off) | the eight docs/330 deadref repros PASS in delta mode; shadow compare: delta finds = full-walk finds over 3 x 10 min; p10 ms/s < 1 | LC-2, LC-3 | build + game-run | 60 + 8 correctness + 3 timing | R (same removals; household descriptions as today) |
-| LC-6 | Far-model hooks: skip objects on parked lots and model-owned Sims; parked lots get the object step at promotion (materialisation) and in a spread pre-save pass only when dirty since park; per-lot object lists (`Query_GetObjectsOnLot` / our lot table) instead of the world snapshot | docs/331 FO-4, docs/324 FS (T3 owner flag) | ts3fixes build | repro: a Sim destroyed while its owned object's lot is parked is cleaned at promotion and before save; `parkedHousehold` 0 | FO-4, FS T3, LC-5 | build + game-run | 45 + 2 correctness | H (household lots never park; unknown scope = live) |
-| LC-7 | Description phases keyed by event: p4 visits only descriptions that reference a disposed one (reverse lookups from LC-3) and p1-p3 stay event-gated; full scan at load and on the 4 h floor | LC-3 | ts3fixes build | deadref repros PASS; p1-p4 ms/s ~0 between events | LC-3 | build + game-run | 45 + 2 correctness | R |
+| M-1 | Counters-only measurement build (§8): per-part us of the object step, holder occupancy, gather and longest slice per phase, snapshot native vs copy, object and lot share per distance band, gone-without-event counts, ride candidates | `-1122d` loop-cost build, §8 | `ts3fixes.package.loopcost-measure-1123` (no switch or behaviour change), queue `tools/harness/queues/loopcost-measure-1123.json` (**written, not built, not run**) | selftest; smoke reads every counter; BP / IP / SV rows fill §9 tables | - | build + game-run | 45 + ~55 min game (smoke + 3 x 10 min, not timing) | R |
+| LC-1 | Exact cuts, one build: (a) one partition pass of the snapshot (`Sim`, `Fish`, vehicles, horseshoe, darts; sliced every 8 items) instead of 5 `DrOfType` filters; (b) one `ObjectDisposed` read and one invocation list per object for the handler and cooking bodies (re-read only when the handler body changed the field); (c) the `deadrefcooking` switch and `PatchCounters` read once per slice, not per object | DeadRefs.cs, §9.1 | ts3fixes build on the loop-cost lane | selftest (partition = 5 filters; shared list = two reads on synthetic delegates); docs/330 correctness rows PASS; next timing: Sim-group gathers ~14 -> ~4-6 ms per run, p10 below 3.65 us per object | docs/330 merged; M-1 advisable first (it sizes (b) and (c)) | build + game-run | 40 + correctness + folds into next timing | R (same items) |
+| LC-4 | Viewer push without Actors walks: a ride set kept by hooks on `Mount.Run`, `Dismount.Run`, `BeingDismounted.Run` and `RidingPosture.StartRiding` (§7.4), seeded by one Actors walk at load, with a 10 s Actors walk as floor for mod paths; ts3native reads household positions by id at its consumers (`0x939560` + `0x959000`, as `unseen.cpp`), managed side sends ids on membership change | §7.4, `UnseenViewers.cs`, ts3native unseen*.cpp | ts3fixes + ts3native builds, new sub-switch (default off until measured) | selftest; shadow compare: hook ride set = walk-every-wake set on 3 worlds; `utViewerBad` 0; push ms/s 3.4-4.2 -> <= ~1.5 | - | build + game-run | 60 + 3 correctness + 3 timing | H (household positions read at every consumer; unknown = household) |
+| LC-5 | Reverse index Sim -> objects for the owner component (`SetStealActors`, `SetRewardGiver`, import), Relationship `ObjectDisposed` handlers (`GameObjectRelationship` ctor) and cooking handlers (`AddObjectListeners` / `ClearObjectListeners`), seeded by one walk at load; on `kSimDestroyed` / `kSimDescriptionDisposed` only the indexed objects are stepped. Use lists keep a slim walk (three list reads, gone test against the set of Sims destroyed since the last pass, no reflection, no component lookup); the 24 h full walk (`kDeadRefObjHours`) stays as the floor | §7.1-7.2, §9.5, M-1 | ts3fixes build, sub-switch `deadrefdelta` (default off) | the eight docs/330 deadref repros PASS in delta mode; shadow compare: delta finds = full-walk finds over 3 x 10 min; M-1 `gone_without_event` ~0; p10 -> slim walk only | M-1 | build + game-run | 60 + 8 correctness + 3 timing | R (same removals) |
+| LC-7 | Description phases with reverse lookups: coworkers (`AddCoworker` / `RemoveCoworker` / `ClearCoworkers` + ~6 direct sites), `FormerBoss` (`SetBoss`), chess challenger (1 writer), pregnancy dad (4 sites) indexed by the referenced description, seeded at load; p4 visits only descriptions that reference a disposed one; p1-p3 stay event-gated; full scan on the 4 h floor (public persisted fields, mods bypass the hooks) | §7.3 | ts3fixes build | deadref repros PASS; p1-p4 ms/s ~0 between events | M-1 (gone-without-event for descriptions) | build + game-run | 45 + 2 correctness | R |
+| LC-6 | Far-model hooks: skip parked lots and model-owned Sims in the slim use-list walk and take per-lot lists for live lots; owner / handler / cooking need nothing more (LC-5 is lot-agnostic). Needs one docs/331 §6.1 rule: **a lot parks only when no use, reference or routing list on it holds any Sim** (today: no EA-owned Sim). Then a parked lot's lists cannot pick up a Sim that is destroyed later (a T4 demotion) | docs/331 FO-4, docs/324 FS T3, LC-5 | ts3fixes build + docs/331 edit | repro: T4 demotion of a Sim that was in a list on a since-parked lot; `parkedHousehold` 0 | FO-4, FS T3, LC-5 | build + game-run | 45 + 2 correctness | H (household lots never park; unknown scope = live) |
 
-Order: LC-1 (exact, cheap, now) -> LC-2 and LC-3 in parallel -> LC-4 and LC-5 -> LC-7 -> LC-6 once the far models have their
-owner flags. Game time: ~3 h of correctness and timing spread over the existing loop-cost queues; nothing needs a large world
-before WS-0.
+**Order:**
+1. M-1 (its queue is written).
+2. LC-1.
+3. LC-4 and LC-5 in parallel. LC-4 has no dependency and could go first if game time is short.
+4. LC-7.
+5. LC-6 once the far models have their owner flags.
 
-## 7. Static census (LC-3, to fill)
+The former LC-2 (measurement) is now M-1, and the former LC-3 (census) is done in §7. Game time: M-1 ~55 min, then ~3 h of
+correctness and timing spread over the loop-cost queues. Nothing needs a large world before WS-0.
 
-Empty until LC-3 runs.
+**Projection with the revised design** [inferred, I-587-9], SV:
+
+| | 1x | 4x | 10x |
+|---|---:|---:|---:|
+| (a) today | 15.6 | ~71 | ~175 |
+| LC-1 + LC-4 + LC-5 + LC-7, models off | ~6-7 | ~20-25 | ~45-55 |
+| the same with LC-6 and parking / T4 | ~5-6 | ~6-8 | ~7-10 |
+
+Notes on the rows:
+- Models off: what remains is the slim use-list walk (~1-1.5 us per object, still linear) and the snapshot. The push is ~1 ms/s.
+- With LC-6: the slim walk covers only near lots, events and the description index.
+- The worst slice stays the snapshot gather until LC-6 replaces it with per-lot lists. At 10x without LC-6 it is still ~35 ms
+  (native call plus copy).
+
+## 7. Static census (former LC-3, done 2026-11-23)
+
+Paths are relative to `game-copy/decompiled` (local only; nothing quoted); GO = `Sims3GameplaySystems/Sims3.Gameplay.Abstracts/GameObject.cs`.
+
+### 7.1 Writers of the p10 holder fields [verified]
+
+| Holder (DeadRefs.cs body) | Choke points | Bypasses | Index by hooks? |
+|---|---|---|---|
+| use list `mActorsUsingMe` (`UseListBody`) | `AddToUseList` GO:6516, `RemoveFromUseList` GO:6522, `ClearUseList` GO:6532; ~325 / ~381 / ~11 call lines | **27 direct `ActorsUsingMe.Add/Remove/Clear`** in EA scripts (grep count; e.g. picnic posture, serving containers, band instruments, lemonade stand), plus reset GO:4012, init GO:6137, validate GO:6273; persisted, restored at load without a writer | **no** |
+| reference list `mReferenceList` | `AddToReferenceList` GO:6476, `RemoveFromReferenceList` GO:6481 (main caller `InteractionInstance`) | `ClearReferenceList` GO:3953, reset GO:4028, validate GO:6261 | yes, but redundant with the slim walk |
+| routing reference list | GO:2826 / GO:2835 (callers: Sim routing component, surface utils, skatable terrain, `InteractionInstance`) | reset GO:4038, post-load prune GO:6149 | yes |
+| owner component owner / thief (`OwnerBody`) | `ObjectOwnerComponent` ctor and `ObjectStolen`, reached only through `SetStealActors` GO:3684 (7 callers) and `SetRewardGiver` GO:3710 (1 caller); `ImportContent` at load | none | **yes** (we already hook `SetRewardGiver`, `EaFixes.cs:113`) |
+| Relationship `ObjectDisposed` handlers (`HandlerBody`) | subscribed only in the `GameObjectRelationship` ctor (`Sims3.Gameplay.Socializing/GameObjectRelationship.cs:77`); EA never unsubscribes (the cause of the stale handlers) | none | **yes**, one ctor |
+| cooking handlers (`CookingBody`) | `CookingProcess.AddObjectListeners` / `ClearObjectListeners` | 6 sites clear `ObjectClickedOn` without unsubscribing (microwave, pot, frying pan, baking dish, food tray, microwave have): they make the stale entries | yes |
+| ours | `RemoveFromUseList` in 8 of our files, `AddToUseList` in 2, `AddToReferenceList` in 1, owner fields in DeadRefs.cs, `ObjectDisposed -=` in `CookClickListener.cs`; we already hook `AddToUseList` (`Batch582bLogic.cs:533`) | - | our own writes call EA's methods, so the index hooks see them |
+
+### 7.2 Cross-lot holders [verified at the write sites]
+
+An object on lot X often holds a Sim that never stood on X:
+- **reward giver:** any relationship Sim, with the object in the actor's mailbox;
+- **theft:** the owner is any relationship Sim, with the object in the thief's inventory;
+- **reference list:** a queued interaction references its target wherever the actor stands;
+- **routing reference list:** set when the route starts;
+- **car and bird relationships:** the handler is on a vehicle or pet that moves between lots;
+- **inventory objects** keep their owner component while they travel [inferred].
+
+**So a per-lot dirty set (the destroyed Sim's last lot) would miss refs; it is dropped.** The reverse index is keyed by Sim and
+does not care about lots.
+
+### 7.3 Phase 4 fields [verified]
+
+| Field | Writers |
+|---|---|
+| coworkers | `Occupation.AddCoworker` / `RemoveCoworker` / `ClearCoworkers`, ~6 direct sites (school, academic career, career clone, firefighter clone), public field |
+| `FormerBoss` | `Career.SetBoss`, `Occupation.ImportContent`, public field |
+| chess challenger | 1 writer (`LogicSkill`) |
+| pregnancy dad | 4 sites in `Pregnancy`; `PetPregnancy.mDad` (2 sites) not covered by p4 today |
+
+A reverse index is feasible. Because the fields are public and persisted, the 4 h full scan stays as the floor.
+
+### 7.4 Rides [verified]
+
+- `Sim.mPosture` is written outside the setter (`Sim.cs:46385`) only by the Sim ctor (Standing) and `Dispose` (null).
+- `BeingRiddenPosture` is created only in `RidingPosture.StartRiding` (`RidingPosture.cs:454`), which is called from
+  `AnimateAndStartRiding`. Its callers are `Mount`, `Debug_Mount` and a rabbit-hole exit.
+- One `Run` per interaction with no EA subclasses: `Mount.Run` `Sim.cs:40470`, `Dismount.Run` `Sim.cs:40636`,
+  `BeingDismounted.Run` `Sim.cs:40777`. Other places create instances without changing that entry: borrow-horse situation,
+  terrain, riding postures.
+- A ride restored from a save may not pass the setter [inferred], so LC-4 seeds its set with one Actors walk at load.
+
+## 8. M-1: counters-only measurement build (designed; queue written; NOT built, NOT run)
+
+Base: the loop-cost lane build `-1122d`, with counters added; no switch, default or behaviour change. Counter names are `lcm_*`;
+slots are reserved with `node tools/registry.ts reserve fixes` at build time, not now. Estimate: agent ~45 min (build + selftest
++ report columns in `loopcost-report.ts`), game ~55 min.
+
+| Group | Counters | Cost when on |
+|---|---|---|
+| object step parts | on 1 in 64 objects: us in the destroyed test, use-list scan, owner body, handler body, cooking body, and the rest of the step (dispatch); samples taken | 6 clock reads per sampled object, ~0.1 ms/s |
+| holder occupancy (last walk) | objects with any non-empty list, with an owner component, with `ObjectDisposed` subscribers; delegates in those lists; Relationship and cooking targets among them | counts only |
+| gathers and slices | gather us per phase (time before the first item); longest slice per phase; snapshot split into the `GetObjects` call and the copy into the list | 2 clock reads per phase |
+| object and lot bands | every 6th snapshot, inside the sliced p10 loop: object position against the nearest household Sim and the camera target into < 50, 50-150, 150-200, 200-400, 400-1000, >= 1000 m and no position; lots with objects per band | ~11k position reads per 6 passes, sliced; ~0.4 ms/s |
+| event completeness | `kSimDestroyed` and `kSimDescriptionDisposed` seen; gone Sims found in holders that were not destroyed since the last pass (`gone_without_event`); the same for gone descriptions in p1-p4 | a set lookup per find (finds are rare) |
+| rides | ride candidates per Actors walk, household rides | counts only |
+
+Queue `tools/harness/queues/loopcost-measure-1123.json` (written in this branch): BP smoke 3 min (stops the queue on fail), then
+BP / IP / SV 10 min natural play, seed 12345, release defaults, Bin state apex. Not timing: no quiet machine needed, but the tool
+cost is light enough that the per-part numbers are good to ~10%. Read with `loopcost-report.ts` (new `lcm` columns). For Rodney:
+build + run is ~45 min agent + ~55 min game.
+
+## 9. Second pass answers (2026-11-23, static + existing data)
+
+### 9.1 What the 3.65 us per object is made of
+
+Per object, `DrObjectStep` (DeadRefs.cs:352) makes these calls in the timing run (cadence ON, `deadrefcooking` and
+`deadrefconvo` read back ON in its counters) [verified source]:
+
+| Part | Managed calls | icalls | Allocations |
+|---|---|---|---|
+| slice loop + `Action<object>` delegate + clock test (`RunSliceEvery`, EaSpreadCore.cs:184) | ~3 | clock 1 per 8 objects | - |
+| `PatchCounters()` (Fixes.cs:1592), 4 try blocks | 1-3 | - | - |
+| `HasBeenDestroyed` = `ObjectId` + `Simulator.GetProxy` | 2-3 | **1** (`Simulator_GetTaskImpl` `0x76CA60`) | - |
+| `UseListGone`: 3 list getters, 2-3 enumerators | ~9-12 | 1 per listed Sim | - |
+| `OwnerBody`: `ObjectOwnerComponent` -> `GetComponent<T>` (`Type.GetTypeFromHandle` + lookup) | ~3 | ~1 | - |
+| `HandlerBody`: `FieldInfo.GetValue` on `ObjectDisposed` | ~2 | **1** (`MonoField.GetValueInternal`) | `GetInvocationList` array if subscribed |
+| `ShortcutOn("deadrefcooking")` (string-keyed switch cache) | ~3 | - | - |
+| `CookingBody`: second `FieldInfo.GetValue`, second `GetInvocationList` | ~2 | **1** | a second array if subscribed |
+
+That is about 25-30 managed calls and ~3-4 icalls per object. Owned objects add 2 reflection reads, and each listed Sim adds one
+destroyed test. The m1122 managed samples (old separate phases, 57 sweep samples over the three worlds) agree [measured,
+small n]:
+
+| Frames in the samples | Samples |
+|---|---:|
+| world queries (`Query_GetObjects`) | 13 |
+| per-item clock | 7 |
+| dispatch / self frames of the step | ~17 |
+| list copies (gone with cadence) | 6 |
+| `ObjectId` / `GetProxy` / `GetTaskImpl` | 4 |
+| `GetInvocationList` | 4 |
+| `MonoField.GetValue` | 2 |
+| `GetComponent` | 1 |
+| description phases, rest | ~3 |
+
+Reading of the samples: at 3.65 us the interpreter dispatch of ~25-30 managed calls is the largest part (~50-60%). The
+destroyed icall is ~15-25%. Reflection and invocation lists are ~15-25% [inferred, I-587-6]. The second reflection read, the
+second invocation list, the per-object switch lookup and `PatchCounters` are exact cuts (LC-1 b, c), worth ~15-25% of p10
+(~1-2 ms/s) [inferred]. M-1 gives the real split.
+
+### 9.2 Worst slice
+
+- Placement [verified, DeadRefs.cs:295-314]: the phase watch restarts, then the phase's gather runs, then the first slice; the
+  slice time recorded at `DeadRefSliceDone` includes the gather. So each phase's first slice = gather + at least 8 items. The
+  snapshot (`Objects<GameObject>` = `Queries.GetObjects` + a managed copy into a `List<object>`, DeadRefs.cs:383) and the type
+  filters are never sliced.
+- `GetObjects` cost against object count [measured]: an empty typed query (`HorseshoeCourt`, off arm) costs 3.09 / 2.75 / 2.83
+  ms per run for 10.9k / 10.8k / 11.5k objects, i.e. **0.25-0.28 us per world object**. The native side walks the host
+  per-class maps whatever the result [verified docs/121]. The managed `is` filter over the snapshot costs 0.23-0.25 us per
+  object (p8 on). The p5 gather (snapshot + copy + `Sim` filter) has a mean of 6.0-6.5 ms per run.
+- So the first p5 slice is >= ~6 ms by construction [verified placement + measured mean]. The 10-13 ms max fits a slow
+  snapshot: a fresh 11k array, plus a list that grows to 16k entries by repeated copies, can trigger a GC step inside the slice
+  [inferred, I-587-3]. M-1's gather and longest-slice counters settle it.
+- At 10x this is a ~60 ms atomic slice (a ~35 ms snapshot + filters). LC-1 removes the filters; LC-6 per-lot lists remove the
+  world snapshot.
+
+### 9.3 Holder writers
+
+See §7: owner, handler, cooking and phase-4 fields have choke points; use lists do not; cross-lot holders are common
+[verified]. This changes LC-5: the reverse index covers owner / handler / cooking, the use lists keep a slim walk, and the per-lot
+dirty set is dropped.
+
+### 9.4 Near-object share
+
+- No existing run counted objects by distance [verified, checked sources]:
+  - the docs/329 NonSimSplit dumps give time per band and lot counts only (BP 83 lots);
+  - docs/322 bands count Sims;
+  - the ErrorTrap inventory pass gives a world total only (SV 11,317 objects).
+- Time shares are not object shares: far lot rows hold most lot alarm time on BP, and the household lot row is large.
+- q stays a bracket of 0.1-0.4. M-1's band group measures it.
+
+### 9.5 Other findings that change the design
+
+- **Events [verified]:**
+  - `kSimDestroyed` is sent only in `Sim.Destroy` (`Sim.cs:54808`).
+  - `kSimDescriptionDisposed` is sent only at the end of `SimDescription.Dispose` (`SimDescription.cs:4040`).
+  - An exception in the steps before either send skips it [inferred].
+  - `EventTracker.SendEvent` drops events while its instance is null (`EventTracker.cs:61-63`) [verified].
+  - `Sim.Dispose` without `Destroy` (world unload, travel) sends no `kSimDestroyed` [inferred]. The sweep stands down there
+    anyway, and the first pass after a load runs every group.
+  - A reset does not destroy the Sim and clears the three lists itself (`DoReset`, GO:3991).
+  - Consequence: LC-5 and LC-7 keep the 4 h idle floor and the 24 h full walk (`kDeadRefObjHours` = 24, DeadRefs.cs:90). M-1
+    counts how often holders meet a gone Sim without an event.
+- **docs/330 note:** `deadrefcooking` and `deadrefconvo` were ON in the timing run (read back true in the counters) although
+  the DeadRefs.cs header calls them default off. The measured costs include phases 14 / 15.
+- **docs/331 rule** (for LC-6): a lot parks only when no list on it holds any Sim. Today the rule says "no EA-owned Sim", which
+  lets a T3 Sim in a list become T4 (destroyed) while the lot is parked.
+- **Order:** LC-4 has no open fact left and can run before LC-5. LC-5 waits for M-1's event-completeness numbers.
