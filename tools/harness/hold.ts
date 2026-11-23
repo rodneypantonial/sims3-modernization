@@ -11,7 +11,7 @@
 // included; TS3_QUEUE_DIR overrides (2026-11-23: a worktree chain ignored the main build-window hold and timed during merges,
 // and `track.ts stop` from a worktree released the main checkout's hold).
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 
@@ -48,7 +48,19 @@ export async function waitHold(log: (m: string) => void, dir = QUEUE_DIR, tickMs
   }
   log('hold file removed, going on');
 }
-export function markJob(id: string, dir = QUEUE_DIR) { mkdirSync(dir, { recursive: true }); writeFileSync(join(dir, 'job-running'), `${id} ${process.pid}\n`); }
+// marker "<id> <pid> owner=<checkout>" (owner: experimental.ts reads the job's queue file there, track.ts stop kills only its own)
+export function markJob(id: string, dir = QUEUE_DIR, owner = CHECKOUT) { mkdirSync(dir, { recursive: true }); writeFileSync(join(dir, 'job-running'), `${id} ${process.pid} owner=${owner}\n`); }
+// owner registry <queue dir>/owners/<pid> = checkout (queue.ts at start, removed on exit): track.ts stop kills only its checkout's
+export function registerOwner(dir = QUEUE_DIR, pid = process.pid, owner = CHECKOUT) {
+  const f = join(dir, 'owners', String(pid));
+  mkdirSync(dirname(f), { recursive: true }); writeFileSync(f, `${owner}\n`);
+  if (pid === process.pid) process.on('exit', () => rmSync(f, { force: true }));
+}
+export function readOwners(dir = QUEUE_DIR) {
+  const d = join(dir, 'owners'), m = new Map<number, string>();
+  try { for (const n of readdirSync(d)) { const o = read(join(d, n)); if (/^\d+$/.test(n) && o) m.set(Number(n), o); } } catch { /* none yet */ }
+  return m;
+}
 export function clearJob(dir = QUEUE_DIR) { rmSync(join(dir, 'job-running'), { force: true }); }
 // '' = no job running now, else the marker text ("<id> <pid>")
 export function runningJob(dir = QUEUE_DIR): string {
@@ -75,7 +87,10 @@ if (import.meta.main) {
       assert.ok(!holdAllows('timing run allow=chain-x @ t', undefined), 'no env: not allowed');
       assert.ok(!holdAllows('crash triage x', 'chain-x'), 'plain hold: not allowed');
       assert.equal(runningJob(d), '');
-      markJob('j1', d); assert.match(runningJob(d), /^j1 \d+$/);
+      markJob('j1', d, 'C:\wt a'); assert.match(runningJob(d), /^j1 \d+ owner=C:\wt a$/); assert.equal(holdOwner(runningJob(d)), 'C:\wt a', 'owner parse, path with a space');
+      assert.equal(holdOwner('j1 42'), null, 'old marker: no owner');
+      registerOwner(d, 4242, 'C:\wt'); registerOwner(d); writeFileSync(join(d, 'owners', 'junk'), 'x');
+      assert.deepEqual([...readOwners(d)].sort(), [[4242, 'C:\wt'], [process.pid, CHECKOUT]].sort(), 'registry: pid -> checkout, junk skipped');
       writeFileSync(join(d, 'job-running'), 'j1 999999999'); assert.equal(runningJob(d), '', 'dead pid = ended');
       clearJob(d); assert.equal(runningJob(d), '');
       // one control dir for all checkouts: this checkout's git common dir names the main checkout
