@@ -118988,6 +118988,20 @@
         "note": "away from the household and the camera: holds start"
       },
       {
+        "cmd": "reflect_get",
+        "args": {
+          "path": "Ts3Fixes.Fixes.sUfFrozenSent"
+        },
+        "note": "diag (read-only, bundle1124b FAIL pgFrozenSpans +0 twice): True here = a freeze span was already open at the mark, so the pause span cannot count"
+      },
+      {
+        "cmd": "reflect_get",
+        "args": {
+          "path": "Ts3Fixes.Fixes.sUfFrozenAt"
+        },
+        "note": "diag: TickCount of the last code-27 word before the pause"
+      },
+      {
         "cmd": "native_mark",
         "args": {
           "name": "pause"
@@ -119002,6 +119016,27 @@
         "pausesClock": true,
         "waitS": 60,
         "note": "paused 60 s with holds active (20x the 3 s list age)"
+      },
+      {
+        "cmd": "reflect_get",
+        "args": {
+          "path": "Ts3Fixes.Fixes.sUfFrozenAt"
+        },
+        "note": "diag: moved since the read before the pause = UfSitesLoop is alive and sends code 27 while paused; unchanged = the loop is dead or asleep"
+      },
+      {
+        "cmd": "reflect_get",
+        "args": {
+          "path": "Ts3Fixes.Fixes.sUfFrozenNo"
+        },
+        "note": "diag: True = a code-27 word was refused, the loop stopped sending and went back to tick sleeps"
+      },
+      {
+        "cmd": "reflect_get",
+        "args": {
+          "path": "Ts3Fixes.Fixes.sUfSitesGen"
+        },
+        "note": "diag: loop generation (1 per world load)"
       },
       {
         "cmd": "native_check",
