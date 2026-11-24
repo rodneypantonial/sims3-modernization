@@ -13,5 +13,6 @@ mkdirSync(out, { recursive: true });
 const exe = join(out, 'deadrefs-test.exe');
 execFileSync(CSC, ['/nologo', '/optimize+', '/platform:x86', '/langversion:5', `/out:${exe}`,
   join(import.meta.dirname, 'DeadRefsTest.cs'), join(ROOT, 'mods', 'ts3fixes', 'src', 'DeadRefsCore.cs'),
-  join(ROOT, 'mods', 'ts3fixes', 'src', 'SimFrozenCore.cs')], { stdio: 'inherit' });
+  join(ROOT, 'mods', 'ts3fixes', 'src', 'SimFrozenCore.cs'), join(ROOT, 'mods', 'ts3fixes', 'src', 'AutShadowCore.cs'),
+  join(ROOT, 'mods', 'ts3fixes', 'src', 'DescWriterScan.cs')], { stdio: 'inherit' });
 execFileSync(exe, [], { stdio: 'inherit' });

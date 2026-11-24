@@ -116582,6 +116582,385 @@
     ]
   },
   {
+    "id": "lc6a-buy-edit-verify",
+    "bug": "LC-6a per-lot lists must follow objects that live mode and Buy mode move and Buy mode sells (a car and a dartboard); a stale or missing per-lot entry is a verify miss / extra",
+    "fix": "ts3fixes DeadRefsPerLot.cs (deadrefperlot, default off), docs/336 section 9",
+    "save": "Baseline-BP",
+    "note": "UNVERIFIED (static only, 2026-11-23, never run). With deadrefdelta, deadrefslimuse, deadrefperlot and deadrefdeltaverify ON: a dartboard and a car are made in live mode (place_objects name match, own_vehicle) and moved next to the home lot in live mode, then moved again inside Buy mode (agent lc6a2: move_object replays the hand tool pickup / movement / placed callbacks), Buy mode closed for a delta pass, reopened and both are sold (sell_object destroys them), Buy mode closed, spread passes run. Targets: @type:Dartboard / @vehicle. The queue gate is the verify counters (deadrefperlot_verify_miss, _verify_extra, _verify_over_live, deadrefdelta_verify_miss 0); deadrefperlot_gathers must rise so a hollow run fails. Needs agent ts3agent.package.lc6a2 or later (older agents refuse move_object in Buy mode; the step is optional so the run would only lose the Buy-mode move).",
+    "expect": "no step error (optional ones may skip); after the sell the verify counters stay 0; deadrefperlot_gathers >= 2 over the run.",
+    "steps": [
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.DeadRefCheck",
+          "args": [
+            "count"
+          ]
+        },
+        "note": "before"
+      },
+      {
+        "cmd": "place_objects",
+        "args": {
+          "name": "Dartboard",
+          "count": 1
+        },
+        "note": "a dartboard on the home lot (name match; skipped when no match)",
+        "waitS": 3,
+        "optional": true
+      },
+      {
+        "cmd": "own_vehicle",
+        "args": {
+          "kind": "car"
+        },
+        "note": "an owned car next to the selected Sim, set as @vehicle",
+        "waitS": 3,
+        "optional": true
+      },
+      {
+        "cmd": "move_object",
+        "args": {
+          "target": "@type:Dartboard",
+          "near": "home"
+        },
+        "note": "live-mode move of the dartboard",
+        "waitS": 2,
+        "optional": true
+      },
+      {
+        "cmd": "move_object",
+        "args": {
+          "target": "@vehicle",
+          "near": "home"
+        },
+        "note": "live-mode move of the car",
+        "waitS": 2,
+        "optional": true
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.DeadRefCheck",
+          "args": [
+            "sweep"
+          ]
+        },
+        "note": "a delta pass with both objects in the per-lot lists (verify compares them to the snapshot gather)",
+        "waitS": 20
+      },
+      {
+        "cmd": "buy_open",
+        "args": {},
+        "note": "Buy mode",
+        "waitS": 10
+      },
+      {
+        "cmd": "move_object",
+        "args": {
+          "target": "@type:Dartboard",
+          "near": "@vehicle"
+        },
+        "note": "Buy-mode move of the dartboard (hand tool pickup / movement / placed callbacks, agent lc6a2)",
+        "waitS": 2,
+        "optional": true
+      },
+      {
+        "cmd": "move_object",
+        "args": {
+          "target": "@vehicle",
+          "near": "home"
+        },
+        "note": "Buy-mode move of the car",
+        "waitS": 2,
+        "optional": true
+      },
+      {
+        "cmd": "buy_close",
+        "args": {},
+        "note": "back to live mode after the Buy-mode moves",
+        "waitS": 20
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.DeadRefCheck",
+          "args": [
+            "sweep"
+          ]
+        },
+        "note": "a delta pass after the Buy-mode moves (verify miss / extra 0)",
+        "waitS": 20
+      },
+      {
+        "cmd": "buy_open",
+        "args": {},
+        "note": "Buy mode again for the sells",
+        "waitS": 10
+      },
+      {
+        "cmd": "sell_object",
+        "args": {
+          "target": "@type:Dartboard"
+        },
+        "note": "Buy mode: the dartboard is sold and destroyed",
+        "waitS": 3,
+        "optional": true
+      },
+      {
+        "cmd": "sell_object",
+        "args": {
+          "target": "@vehicle"
+        },
+        "note": "Buy mode: the car is sold and destroyed",
+        "waitS": 3,
+        "optional": true
+      },
+      {
+        "cmd": "buy_close",
+        "args": {},
+        "note": "back to live mode",
+        "waitS": 20
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.DeadRefCheck",
+          "args": [
+            "sweep"
+          ]
+        },
+        "note": "a pass after the deletes: per-lot lists drop both ids (verify extra 0)",
+        "waitS": 30
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.DeadRefCheck",
+          "args": [
+            "count"
+          ]
+        },
+        "note": "after: 0 gone, safe"
+      }
+    ]
+  },
+  {
+    "id": "lc6a-save-in-hook",
+    "bug": "LC-6a pins (17 hooked use-list writers) must be closed or dropped when a save runs while a pinned interaction is mid-body, and be cleared at the reload",
+    "fix": "ts3fixes DeadRefsPin.cs (pins reset at load), docs/336 section 9",
+    "save": "Baseline-BP",
+    "note": "UNVERIFIED (static only, 2026-11-23, never run). Forces one pinned yielding interaction (LemonadeStand Sell, DrPinLemonSellHook), saves while it is mid-body (wait 8 s after the start), reloads the save in the same session, plays 60 s. Gates in the queue: deadrefpin_opens >= 1 (the hook ran, so a hollow run fails), deadrefpin_open <= 0 at the end (pins cleared at load, none left open), verify misses 0, scriptErrorsMax 0. If no stand is placed or the interaction label does not match the optional steps skip and deadrefpin_opens fails the job.",
+    "expect": "save written, reload reaches live mode, no script error, deadrefpin_open 0 afterwards.",
+    "steps": [
+      {
+        "cmd": "place_objects",
+        "args": {
+          "name": "Lemonade",
+          "count": 1
+        },
+        "note": "a lemonade stand on the home lot",
+        "waitS": 3,
+        "optional": true
+      },
+      {
+        "cmd": "do_interaction",
+        "args": {
+          "target": "@type:LemonadeStand",
+          "interaction": "Sell"
+        },
+        "note": "start Sell (pinned, yielding body)",
+        "waitS": 8,
+        "optional": true
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.DeadRefCheck",
+          "args": [
+            "count"
+          ]
+        },
+        "note": "before the save (pin open)"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "LC6A-PinSave"
+        },
+        "waitS": 30,
+        "note": "save while the interaction is mid-body; until saved",
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "save_in_progress",
+              "equals": false
+            },
+            {
+              "path": "modal",
+              "equals": false
+            }
+          ],
+          "everyS": 1,
+          "maxS": 180
+        }
+      },
+      {
+        "cmd": "load_save",
+        "args": {
+          "file": "LC6A-PinSave.sims3",
+          "reload": true
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": true
+            },
+            {
+              "path": "load_file",
+              "equals": "LC6A-PinSave.sims3"
+            },
+            {
+              "path": "sub_state",
+              "equals": "LiveModeState"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "reload in the same session: pins cleared at load"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.DeadRefCheck",
+          "args": [
+            "count"
+          ]
+        },
+        "note": "right after the load",
+        "waitS": 5
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "note": "60 s play after the reload",
+        "waitS": 60
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.DeadRefCheck",
+          "args": [
+            "sweep"
+          ]
+        },
+        "note": "a pass after the reload",
+        "waitS": 20
+      }
+    ]
+  },
+  {
+    "id": "lc7-modwrite",
+    "bug": "docs/336 §11 (LC-7b): description references written by mods (NRaas StoryProgression / Woohooer) or by any writer the deadrefdescrev hooks do not see; a missed holder keeps a gone reference past the delta runs",
+    "fix": "ts3fixes DeadRefsDescRev.cs + DescWriterScan.cs: load-time IL writer scan, untrusted kinds stepped on every description; kGotPregnant listener; import hold",
+    "save": "Baseline-BP",
+    "note": "NPCs only (household untouched). pick: an NPC male (ref), an NPC female (mom), an NPC with a job (holder). boss: FormerBoss = ref by reflection (no hook, no scan sees it, as an unknown mod would). preg: NRaas Pregnancies.Start(mom, ref) (needs Woohooer or SP; sends kGotPregnant). dispose: the ref is disposed (its Sim destroyed). The sweep is started; state prints the holder / mom state, untrusted kinds, verify miss / extra.",
+    "steps": [
+      {
+        "cmd": "cas_state",
+        "waitS": 1,
+        "until": {
+          "cmd": "cas_state",
+          "all": [
+            {
+              "path": "state",
+              "equals": "LiveModeState"
+            }
+          ],
+          "maxS": 180
+        }
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 20
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.DdModWriteCheck",
+          "args": [
+            "pick"
+          ]
+        },
+        "note": "NPC ref / mom / holder chosen"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.DdModWriteCheck",
+          "args": [
+            "boss"
+          ]
+        },
+        "note": "formerboss_is_ref True"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.DdModWriteCheck",
+          "args": [
+            "preg"
+          ]
+        },
+        "note": "started True, mom_pregnant True, dad_is_ref True, preg_notes +1",
+        "waitS": 10
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.DdModWriteCheck",
+          "args": [
+            "dispose"
+          ]
+        },
+        "note": "ref_gone True, dad_destroyed True",
+        "waitS": 5
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.DeadRefCheck",
+          "args": [
+            "sweep"
+          ]
+        },
+        "note": "a pass right away",
+        "waitS": 60
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.DdModWriteCheck",
+          "args": [
+            "state"
+          ]
+        },
+        "note": "after the pass: formerboss_is_ref False (cleared by the formerboss kind walk), dad_destroyed False; verify_miss 0, verify_extra 0",
+        "waitS": 1
+      }
+    ]
+  },
+  {
     "id": "clipwait-check",
     "bug": "A Sim waits because another Sim or a pet is in its way outside portals: the obstacle stand-and-wait (ObstacleEncounteredRouteInterruptAction) and the destination wait (DestinationObstructedRouteInterruptAction) stand for up to 20 sim-minutes while the game pushes and replans; a Sim in an interaction or a conversation cannot be pushed, so the walker stands until it leaves or the route fails (docs/686 §9)",
     "fix": "ts3fixes ClipWait.cs: clipwait (clipwaithh for household and selected Sims), default off, docs/686 §9",
