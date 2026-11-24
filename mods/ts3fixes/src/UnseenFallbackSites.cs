@@ -90,7 +90,9 @@ namespace Ts3Fixes
                 catch (Exception) { return; }
                 // leaving live mode pauses the clock (LiveModeState.Shutdown), so a tick sleep would never wake and the last live
                 // list would stay fresh in Build/Buy for ts3native's 3 s age: yield per frame there so the empty list goes out
-                uint sleep = pass != null || !UfSitesLive() ? 0u : UnseenFallbackCore.SitesSleepTicks(t - ticks, unchecked(now - wake), unchecked(last + UnseenFallbackCore.kPushMs - now));
+                // docs/205 §2.3e: a pause freezes a tick sleep too (bundle1124 sv-pausegate-unseen-hold-pause: asleep through 60 s
+                // paused, no frozen word, pgFrozenSpans +0), so while ts3native takes code 27 the loop yields per frame
+                uint sleep = pass != null || !UfSitesLive() || !sUfFrozenNo ? 0u :UnseenFallbackCore.SitesSleepTicks(t - ticks, unchecked(now - wake), unchecked(last + UnseenFallbackCore.kPushMs - now));
                 ticks = t;
                 wake = now;
                 Simulator.Sleep(sleep);  // 0 = next tick while a pass runs
