@@ -1,5 +1,5 @@
 {
- "note": "m1124b repin (2026-11-24, merge/m1124b): bundle-day-1124-correct pinned to master set m1124b (0.36.303-m1124b); sv-pausegate-unseen-hold-pause now waits on @ufwHeldNow (06c8176b) and keeps the read-only sites-loop diag reads. [previous] bundle-day-1124-correct (2026-11-24, WRITTEN, NOT RUN): one combined build (bundle1124 = pausegate-all + vbowner4 + cp34b + cp4b2 on m1123c, branch test/bundle-day-1124, not master) and one correctness queue for four day queues (pausegate-rerun-1124, vbowner-correct-1124-rerun1-1124, cp34-lanea-correct-1123-rerun1-1124, cp4b-correct-1123-rerun1-1124), grouped per world: Baseline-BP (pausegate 4 windows in one load; vbowner 6 jobs on one more load via reuseSession), Baseline-SV-Spring (pausegate unseen hold), Baseline-BP-Spring (cp34 + cp4b travel / save-reload, own job). Every source check kept (mustMatch steps in the repros, logRequire / logForbid unions, nativeRequire, fixesRequire). Bin state apex + RTX Remix bridge, Apex latest. Est ~112 min vs ~200 min as separate jobs. No IP job (cp4b ip-lanea-m8-pan stays out, hollow).",
+ "note": "DoorMemoX verify folded into bp-vbowner-correct-1..6 (shadow check on, DoorMemoX=3 read-backs, 0 mismatch). m1124b repin (2026-11-24, merge/m1124b): bundle-day-1124-correct pinned to master set m1124b (0.36.303-m1124b); sv-pausegate-unseen-hold-pause now waits on @ufwHeldNow (06c8176b) and keeps the read-only sites-loop diag reads. [previous] bundle-day-1124-correct (2026-11-24, WRITTEN, NOT RUN): one combined build (bundle1124 = pausegate-all + vbowner4 + cp34b + cp4b2 on m1123c, branch test/bundle-day-1124, not master) and one correctness queue for four day queues (pausegate-rerun-1124, vbowner-correct-1124-rerun1-1124, cp34-lanea-correct-1123-rerun1-1124, cp4b-correct-1123-rerun1-1124), grouped per world: Baseline-BP (pausegate 4 windows in one load; vbowner 6 jobs on one more load via reuseSession), Baseline-SV-Spring (pausegate unseen hold), Baseline-BP-Spring (cp34 + cp4b travel / save-reload, own job). Every source check kept (mustMatch steps in the repros, logRequire / logForbid unions, nativeRequire, fixesRequire). Bin state apex + RTX Remix bridge, Apex latest. Est ~112 min vs ~200 min as separate jobs. No IP job (cp4b ip-lanea-m8-pan stays out, hollow).",
  "rewind": "auto",
  "stopQueueOnFail": false,
  "regexCases": {
@@ -255,6 +255,51 @@
     "m8 B-gain: 0.000% of lookups (0 of 0200)",
     "m8 B-gain: 50.000% of lookups (200 of 400) extra"
    ]
+  },
+  "^OK   door memo x: DoorMemoX=3 \\(answers from other jobs, ts3fixes doorgen inputs in the generation": {
+   "match": [
+    "OK   door memo x: DoorMemoX=3 (answers from other jobs, ts3fixes doorgen inputs in the generation (acts once armed)), max age 250 ms, unlocked answers only (switch dmxMode +0x5014, --ab doormemox)"
+   ],
+   "noMatch": [
+    "OK   door memo x: DoorMemoX=2 (shadow: ask and compare), max age 250 ms, unlocked answers only (switch dmxMode +0x5014, --ab doormemox)",
+    "SKIP door memo x: DoorMemoX=3 needs the route snapshot's World_FireEvent hook and IC slots (snReady 0x2)"
+   ]
+  },
+  "^door memo x: ts3fixes doorgen armed \\(DoorMemoX=3 inputs tracked\\)": {
+   "match": [
+    "door memo x: ts3fixes doorgen armed (DoorMemoX=3 inputs tracked)"
+   ],
+   "noMatch": [
+    "door memo x mode 3: armed 0, managed input bumps 0, asks before arming 12, hits 0 miss 0 inval 0 shadow 0 mismatch 0, household / unknown asks not answered from it 0"
+   ]
+  },
+  "^FAIL door memo x: ": {
+   "match": [
+    "FAIL door memo x: a memo answer differed from the live ask in mode 1: DoorMemoX off for this session"
+   ],
+   "noMatch": [
+    "OK   door memo x: DoorMemoX=3 (answers from other jobs, ts3fixes doorgen inputs in the generation (acts once armed)), max age 250 ms, unlocked answers only (switch dmxMode +0x5014, --ab doormemox)",
+    "FAIL door share: a shared answer differed from the live ask: DoorShare off for this session"
+   ]
+  },
+  "^door memo x shadow: ": {
+   "match": [
+    "door memo x shadow: answer 1, other job's 2 (7 ms before), key BEC1DF80 28590035 A70A1940 7AB100F5 C1469290 28590035 0019 0016 00"
+   ],
+   "noMatch": [
+    "door memo shadow: answer 1, first ask 2, key 8B52BB30 6C11001B 6A938280 F87500F5 5F050F00 6C110020 0001 0004 00 (job 12)",
+    "door memo x mode 3: armed 1, managed input bumps 124, asks before arming 0, hits 6321 miss 9647 inval 712 shadow 1275 mismatch 1, household / unknown asks not answered from it 1030"
+   ]
+  },
+  "^door memo x mode 3: armed 1, .* shadow [1-9]\\d* mismatch 0, household / unknown asks not answered from it \\d+": {
+   "match": [
+    "door memo x mode 3: armed 1, managed input bumps 109, asks before arming 0, hits 3591 miss 5463 inval 353 shadow 674 mismatch 0, household / unknown asks not answered from it 403"
+   ],
+   "noMatch": [
+    "door memo x mode 3: armed 1, managed input bumps 109, asks before arming 0, hits 3591 miss 5463 inval 353 shadow 674 mismatch 2, household / unknown asks not answered from it 403",
+    "door memo x mode 3: armed 0, managed input bumps 0, asks before arming 12, hits 0 miss 0 inval 0 shadow 0 mismatch 0, household / unknown asks not answered from it 0",
+    "door memo x mode 3: armed 1, managed input bumps 9, asks before arming 0, hits 10 miss 5 inval 0 shadow 0 mismatch 0, household / unknown asks not answered from it 4"
+   ]
   }
  },
  "jobs": [
@@ -325,7 +370,7 @@
   },
   {
    "id": "bp-vbowner-correct-1",
-   "note": "[est 5 min] vbowner-correct-1124-rerun1-1124 bp-vbowner-correct-1 on the bundle build: fresh Baseline-BP load (a job with profile.repros keeps its frames session, so no reuse across it), repro vb-owner-delete-stress (4 Buy entries x 25 visible objects deleted in Buy mode, place_objects timeoutS 120). Pass as the source job: no crash, no VB BAD / VB guard at AV, start-up lines (version, VB guard on, VbFreeDelay, VbOwnerDelay OK, alias copy 1 call site; the load part of the log is kept per window), 0 script errors. The once-per-process line \"first draw owner ... delayed\" is required in bp-vbowner-correct-1 only. A failed carry-over check reloads the save (fresh start), so the window still runs. A crash or VB BAD = FAIL (stop at the first, it names the owner and its delete). Household untouched: render-memory fix only.",
+   "note": "[est 5 min] vbowner-correct-1124-rerun1-1124 bp-vbowner-correct-1 on the bundle build: fresh Baseline-BP load (a job with profile.repros keeps its frames session, so no reuse across it), repro vb-owner-delete-stress (4 Buy entries x 25 visible objects deleted in Buy mode, place_objects timeoutS 120). Pass as the source job: no crash, no VB BAD / VB guard at AV, start-up lines (version, VB guard on, VbFreeDelay, VbOwnerDelay OK, alias copy 1 call site; the load part of the log is kept per window), 0 script errors. The once-per-process line \"first draw owner ... delayed\" is required in bp-vbowner-correct-1 only. A failed carry-over check reloads the save (fresh start), so the window still runs. A crash or VB BAD = FAIL (stop at the first, it names the owner and its delete). Household untouched: render-memory fix only. DoorMemoX verify folded in (was doormemox-verify-m1124b): DoorMemoX=3 (every 8th valid row re-asked and compared = the self-check), DoorMemoXMs=250, doorgen on, queue shadow check on. Also pass: door memo x OK line, doorgen armed, mode-3 summary with shadow >= 1, mismatch 0 and the household / unknown asks counter (those asks always take the live host call, hostcalls.cpp npc gate), no FAIL door memo x, no door memo x shadow line.",
    "asi": "game-copy/ts3native.asi.m1124b",
    "iniBase": "game-copy/ts3native.ini.m1124b",
    "fixesPackage": "game-copy/ts3fixes.package.m1124b",
@@ -335,7 +380,7 @@
     "-disablestoryprogression"
    ],
    "minCounters": 1,
-   "shadowCheck": false,
+   "shadowCheck": true,
    "scriptErrorsMax": 0,
    "noiseCheck": false,
    "save": "Baseline-BP",
@@ -348,15 +393,18 @@
     "CrashForensics.Light": 1,
     "CrashForensics.VbGuard": 1,
     "EaCrashFixes.VbFreeDelayMs": 2000,
-    "EaCrashFixes.VbOwnerDelay": 1
+    "EaCrashFixes.VbOwnerDelay": 1,
+    "RouteSnap.DoorMemoX": 3,
+    "RouteSnap.DoorMemoXMs": 250
    },
    "run": {
     "profile": {
      "seed": 12345,
      "minutes": 5,
      "noSamplers": true,
-     "fixesOn": "deadrefsweep,deadrefcadence,easpreadlots,easpreadpets,easpreaddecay,errortrapspread,overwatchchain,stuckcheckasync,watchdog,replanspread,wildflowertask,disposespread",
-     "repro": "vb-owner-delete-stress"
+     "fixesOn": "doorgen,deadrefsweep,deadrefcadence,easpreadlots,easpreadpets,easpreaddecay,errortrapspread,overwatchchain,stuckcheckasync,watchdog,replanspread,wildflowertask,disposespread",
+     "repro": "vb-owner-delete-stress",
+     "noProf": true
     }
    },
    "logRequire": {
@@ -365,16 +413,23 @@
     "^OK   ea fix: VbFreeDelay .docs/67 §44.: VB wrappers freed 2000 ms": 1,
     "^OK   ea fix: VbOwnerDelay .docs/67 §44\\.1.: draw owners of 0xA85DF0 freed 2000 ms": 1,
     "^ea fix: VbFreeDelay: first draw owner 0x[0-9A-F]{8} delayed": 1,
-    "^OK   ea fix VbOwnerDelay alias copy 0xA89696 -> 0xA89030: 1 call sites": 1
+    "^OK   ea fix VbOwnerDelay alias copy 0xA89696 -> 0xA89030: 1 call sites": 1,
+    "^OK   door memo x: DoorMemoX=3 \\(answers from other jobs, ts3fixes doorgen inputs in the generation": 1,
+    "^door memo x: ts3fixes doorgen armed \\(DoorMemoX=3 inputs tracked\\)": 1,
+    "^compat: Apex Radiance found at start \\(.*ApexStandDown=1": 1,
+    "^diag: Bin add-ons: ApexRadiance\\.asi \\d+ KB v\\d+\\.\\d+\\.\\d+\\.\\d+, d3d9\\.dll 1\\d{3} KB ": 1,
+    "^door memo x mode 3: armed 1, .* shadow [1-9]\\d* mismatch 0, household / unknown asks not answered from it \\d+": 1
    },
    "logForbid": {
     "^crash forensics: VB BAD": 0,
-    "^crash forensics: VB guard at AV": 0
+    "^crash forensics: VB guard at AV": 0,
+    "^FAIL door memo x: ": 0,
+    "^door memo x shadow: ": 0
    }
   },
   {
    "id": "bp-vbowner-correct-2",
-   "note": "[est 5 min] vbowner-correct-1124-rerun1-1124 bp-vbowner-correct-2 on the bundle build: the same game as bp-vbowner-correct-1 (reuseSession maxJobs 10, identical start: asi, ini, package, save, args; rewind group in Bin state apex-rewind), repro vb-owner-delete-stress (4 Buy entries x 25 visible objects deleted in Buy mode, place_objects timeoutS 120). Pass as the source job: no crash, no VB BAD / VB guard at AV, start-up lines (version, VB guard on, VbFreeDelay, VbOwnerDelay OK, alias copy 1 call site; the load part of the log is kept per window), 0 script errors. The once-per-process line \"first draw owner ... delayed\" is required in bp-vbowner-correct-1 only. A failed carry-over check reloads the save (fresh start), so the window still runs. A crash or VB BAD = FAIL (stop at the first, it names the owner and its delete). Household untouched: render-memory fix only.",
+   "note": "[est 5 min] vbowner-correct-1124-rerun1-1124 bp-vbowner-correct-2 on the bundle build: the same game as bp-vbowner-correct-1 (reuseSession maxJobs 10, identical start: asi, ini, package, save, args; rewind group in Bin state apex-rewind), repro vb-owner-delete-stress (4 Buy entries x 25 visible objects deleted in Buy mode, place_objects timeoutS 120). Pass as the source job: no crash, no VB BAD / VB guard at AV, start-up lines (version, VB guard on, VbFreeDelay, VbOwnerDelay OK, alias copy 1 call site; the load part of the log is kept per window), 0 script errors. The once-per-process line \"first draw owner ... delayed\" is required in bp-vbowner-correct-1 only. A failed carry-over check reloads the save (fresh start), so the window still runs. A crash or VB BAD = FAIL (stop at the first, it names the owner and its delete). Household untouched: render-memory fix only. DoorMemoX verify folded in (was doormemox-verify-m1124b): DoorMemoX=3 (every 8th valid row re-asked and compared = the self-check), DoorMemoXMs=250, doorgen on, queue shadow check on. Also pass: door memo x OK line, doorgen armed, mode-3 summary with shadow >= 1, mismatch 0 and the household / unknown asks counter (those asks always take the live host call, hostcalls.cpp npc gate), no FAIL door memo x, no door memo x shadow line.",
    "asi": "game-copy/ts3native.asi.m1124b",
    "iniBase": "game-copy/ts3native.ini.m1124b",
    "fixesPackage": "game-copy/ts3fixes.package.m1124b",
@@ -384,7 +439,7 @@
     "-disablestoryprogression"
    ],
    "minCounters": 1,
-   "shadowCheck": false,
+   "shadowCheck": true,
    "scriptErrorsMax": 0,
    "noiseCheck": false,
    "save": "Baseline-BP",
@@ -397,15 +452,18 @@
     "CrashForensics.Light": 1,
     "CrashForensics.VbGuard": 1,
     "EaCrashFixes.VbFreeDelayMs": 2000,
-    "EaCrashFixes.VbOwnerDelay": 1
+    "EaCrashFixes.VbOwnerDelay": 1,
+    "RouteSnap.DoorMemoX": 3,
+    "RouteSnap.DoorMemoXMs": 250
    },
    "run": {
     "profile": {
      "seed": 12345,
      "minutes": 5,
      "noSamplers": true,
-     "fixesOn": "deadrefsweep,deadrefcadence,easpreadlots,easpreadpets,easpreaddecay,errortrapspread,overwatchchain,stuckcheckasync,watchdog,replanspread,wildflowertask,disposespread",
-     "repro": "vb-owner-delete-stress"
+     "fixesOn": "doorgen,deadrefsweep,deadrefcadence,easpreadlots,easpreadpets,easpreaddecay,errortrapspread,overwatchchain,stuckcheckasync,watchdog,replanspread,wildflowertask,disposespread",
+     "repro": "vb-owner-delete-stress",
+     "noProf": true
     }
    },
    "logRequire": {
@@ -413,16 +471,23 @@
     "^crash forensics: VB guard .docs/67 §44. on: release ring 2048, owner delete ring 2048": 1,
     "^OK   ea fix: VbFreeDelay .docs/67 §44.: VB wrappers freed 2000 ms": 1,
     "^OK   ea fix: VbOwnerDelay .docs/67 §44\\.1.: draw owners of 0xA85DF0 freed 2000 ms": 1,
-    "^OK   ea fix VbOwnerDelay alias copy 0xA89696 -> 0xA89030: 1 call sites": 1
+    "^OK   ea fix VbOwnerDelay alias copy 0xA89696 -> 0xA89030: 1 call sites": 1,
+    "^OK   door memo x: DoorMemoX=3 \\(answers from other jobs, ts3fixes doorgen inputs in the generation": 1,
+    "^door memo x: ts3fixes doorgen armed \\(DoorMemoX=3 inputs tracked\\)": 1,
+    "^compat: Apex Radiance found at start \\(.*ApexStandDown=1": 1,
+    "^diag: Bin add-ons: ApexRadiance\\.asi \\d+ KB v\\d+\\.\\d+\\.\\d+\\.\\d+, d3d9\\.dll 1\\d{3} KB ": 1,
+    "^door memo x mode 3: armed 1, .* shadow [1-9]\\d* mismatch 0, household / unknown asks not answered from it \\d+": 1
    },
    "logForbid": {
     "^crash forensics: VB BAD": 0,
-    "^crash forensics: VB guard at AV": 0
+    "^crash forensics: VB guard at AV": 0,
+    "^FAIL door memo x: ": 0,
+    "^door memo x shadow: ": 0
    }
   },
   {
    "id": "bp-vbowner-correct-3",
-   "note": "[est 5 min] vbowner-correct-1124-rerun1-1124 bp-vbowner-correct-3 on the bundle build: the same game as bp-vbowner-correct-1 (reuseSession maxJobs 10, identical start: asi, ini, package, save, args; rewind group in Bin state apex-rewind), repro vb-owner-delete-stress (4 Buy entries x 25 visible objects deleted in Buy mode, place_objects timeoutS 120). Pass as the source job: no crash, no VB BAD / VB guard at AV, start-up lines (version, VB guard on, VbFreeDelay, VbOwnerDelay OK, alias copy 1 call site; the load part of the log is kept per window), 0 script errors. The once-per-process line \"first draw owner ... delayed\" is required in bp-vbowner-correct-1 only. A failed carry-over check reloads the save (fresh start), so the window still runs. A crash or VB BAD = FAIL (stop at the first, it names the owner and its delete). Household untouched: render-memory fix only.",
+   "note": "[est 5 min] vbowner-correct-1124-rerun1-1124 bp-vbowner-correct-3 on the bundle build: the same game as bp-vbowner-correct-1 (reuseSession maxJobs 10, identical start: asi, ini, package, save, args; rewind group in Bin state apex-rewind), repro vb-owner-delete-stress (4 Buy entries x 25 visible objects deleted in Buy mode, place_objects timeoutS 120). Pass as the source job: no crash, no VB BAD / VB guard at AV, start-up lines (version, VB guard on, VbFreeDelay, VbOwnerDelay OK, alias copy 1 call site; the load part of the log is kept per window), 0 script errors. The once-per-process line \"first draw owner ... delayed\" is required in bp-vbowner-correct-1 only. A failed carry-over check reloads the save (fresh start), so the window still runs. A crash or VB BAD = FAIL (stop at the first, it names the owner and its delete). Household untouched: render-memory fix only. DoorMemoX verify folded in (was doormemox-verify-m1124b): DoorMemoX=3 (every 8th valid row re-asked and compared = the self-check), DoorMemoXMs=250, doorgen on, queue shadow check on. Also pass: door memo x OK line, doorgen armed, mode-3 summary with shadow >= 1, mismatch 0 and the household / unknown asks counter (those asks always take the live host call, hostcalls.cpp npc gate), no FAIL door memo x, no door memo x shadow line.",
    "asi": "game-copy/ts3native.asi.m1124b",
    "iniBase": "game-copy/ts3native.ini.m1124b",
    "fixesPackage": "game-copy/ts3fixes.package.m1124b",
@@ -432,7 +497,7 @@
     "-disablestoryprogression"
    ],
    "minCounters": 1,
-   "shadowCheck": false,
+   "shadowCheck": true,
    "scriptErrorsMax": 0,
    "noiseCheck": false,
    "save": "Baseline-BP",
@@ -445,15 +510,18 @@
     "CrashForensics.Light": 1,
     "CrashForensics.VbGuard": 1,
     "EaCrashFixes.VbFreeDelayMs": 2000,
-    "EaCrashFixes.VbOwnerDelay": 1
+    "EaCrashFixes.VbOwnerDelay": 1,
+    "RouteSnap.DoorMemoX": 3,
+    "RouteSnap.DoorMemoXMs": 250
    },
    "run": {
     "profile": {
      "seed": 12345,
      "minutes": 5,
      "noSamplers": true,
-     "fixesOn": "deadrefsweep,deadrefcadence,easpreadlots,easpreadpets,easpreaddecay,errortrapspread,overwatchchain,stuckcheckasync,watchdog,replanspread,wildflowertask,disposespread",
-     "repro": "vb-owner-delete-stress"
+     "fixesOn": "doorgen,deadrefsweep,deadrefcadence,easpreadlots,easpreadpets,easpreaddecay,errortrapspread,overwatchchain,stuckcheckasync,watchdog,replanspread,wildflowertask,disposespread",
+     "repro": "vb-owner-delete-stress",
+     "noProf": true
     }
    },
    "logRequire": {
@@ -461,16 +529,23 @@
     "^crash forensics: VB guard .docs/67 §44. on: release ring 2048, owner delete ring 2048": 1,
     "^OK   ea fix: VbFreeDelay .docs/67 §44.: VB wrappers freed 2000 ms": 1,
     "^OK   ea fix: VbOwnerDelay .docs/67 §44\\.1.: draw owners of 0xA85DF0 freed 2000 ms": 1,
-    "^OK   ea fix VbOwnerDelay alias copy 0xA89696 -> 0xA89030: 1 call sites": 1
+    "^OK   ea fix VbOwnerDelay alias copy 0xA89696 -> 0xA89030: 1 call sites": 1,
+    "^OK   door memo x: DoorMemoX=3 \\(answers from other jobs, ts3fixes doorgen inputs in the generation": 1,
+    "^door memo x: ts3fixes doorgen armed \\(DoorMemoX=3 inputs tracked\\)": 1,
+    "^compat: Apex Radiance found at start \\(.*ApexStandDown=1": 1,
+    "^diag: Bin add-ons: ApexRadiance\\.asi \\d+ KB v\\d+\\.\\d+\\.\\d+\\.\\d+, d3d9\\.dll 1\\d{3} KB ": 1,
+    "^door memo x mode 3: armed 1, .* shadow [1-9]\\d* mismatch 0, household / unknown asks not answered from it \\d+": 1
    },
    "logForbid": {
     "^crash forensics: VB BAD": 0,
-    "^crash forensics: VB guard at AV": 0
+    "^crash forensics: VB guard at AV": 0,
+    "^FAIL door memo x: ": 0,
+    "^door memo x shadow: ": 0
    }
   },
   {
    "id": "bp-vbowner-correct-4",
-   "note": "[est 5 min] vbowner-correct-1124-rerun1-1124 bp-vbowner-correct-4 on the bundle build: the same game as bp-vbowner-correct-1 (reuseSession maxJobs 10, identical start: asi, ini, package, save, args; rewind group in Bin state apex-rewind), repro vb-owner-delete-stress (4 Buy entries x 25 visible objects deleted in Buy mode, place_objects timeoutS 120). Pass as the source job: no crash, no VB BAD / VB guard at AV, start-up lines (version, VB guard on, VbFreeDelay, VbOwnerDelay OK, alias copy 1 call site; the load part of the log is kept per window), 0 script errors. The once-per-process line \"first draw owner ... delayed\" is required in bp-vbowner-correct-1 only. A failed carry-over check reloads the save (fresh start), so the window still runs. A crash or VB BAD = FAIL (stop at the first, it names the owner and its delete). Household untouched: render-memory fix only.",
+   "note": "[est 5 min] vbowner-correct-1124-rerun1-1124 bp-vbowner-correct-4 on the bundle build: the same game as bp-vbowner-correct-1 (reuseSession maxJobs 10, identical start: asi, ini, package, save, args; rewind group in Bin state apex-rewind), repro vb-owner-delete-stress (4 Buy entries x 25 visible objects deleted in Buy mode, place_objects timeoutS 120). Pass as the source job: no crash, no VB BAD / VB guard at AV, start-up lines (version, VB guard on, VbFreeDelay, VbOwnerDelay OK, alias copy 1 call site; the load part of the log is kept per window), 0 script errors. The once-per-process line \"first draw owner ... delayed\" is required in bp-vbowner-correct-1 only. A failed carry-over check reloads the save (fresh start), so the window still runs. A crash or VB BAD = FAIL (stop at the first, it names the owner and its delete). Household untouched: render-memory fix only. DoorMemoX verify folded in (was doormemox-verify-m1124b): DoorMemoX=3 (every 8th valid row re-asked and compared = the self-check), DoorMemoXMs=250, doorgen on, queue shadow check on. Also pass: door memo x OK line, doorgen armed, mode-3 summary with shadow >= 1, mismatch 0 and the household / unknown asks counter (those asks always take the live host call, hostcalls.cpp npc gate), no FAIL door memo x, no door memo x shadow line.",
    "asi": "game-copy/ts3native.asi.m1124b",
    "iniBase": "game-copy/ts3native.ini.m1124b",
    "fixesPackage": "game-copy/ts3fixes.package.m1124b",
@@ -480,7 +555,7 @@
     "-disablestoryprogression"
    ],
    "minCounters": 1,
-   "shadowCheck": false,
+   "shadowCheck": true,
    "scriptErrorsMax": 0,
    "noiseCheck": false,
    "save": "Baseline-BP",
@@ -493,15 +568,18 @@
     "CrashForensics.Light": 1,
     "CrashForensics.VbGuard": 1,
     "EaCrashFixes.VbFreeDelayMs": 2000,
-    "EaCrashFixes.VbOwnerDelay": 1
+    "EaCrashFixes.VbOwnerDelay": 1,
+    "RouteSnap.DoorMemoX": 3,
+    "RouteSnap.DoorMemoXMs": 250
    },
    "run": {
     "profile": {
      "seed": 12345,
      "minutes": 5,
      "noSamplers": true,
-     "fixesOn": "deadrefsweep,deadrefcadence,easpreadlots,easpreadpets,easpreaddecay,errortrapspread,overwatchchain,stuckcheckasync,watchdog,replanspread,wildflowertask,disposespread",
-     "repro": "vb-owner-delete-stress"
+     "fixesOn": "doorgen,deadrefsweep,deadrefcadence,easpreadlots,easpreadpets,easpreaddecay,errortrapspread,overwatchchain,stuckcheckasync,watchdog,replanspread,wildflowertask,disposespread",
+     "repro": "vb-owner-delete-stress",
+     "noProf": true
     }
    },
    "logRequire": {
@@ -509,16 +587,23 @@
     "^crash forensics: VB guard .docs/67 §44. on: release ring 2048, owner delete ring 2048": 1,
     "^OK   ea fix: VbFreeDelay .docs/67 §44.: VB wrappers freed 2000 ms": 1,
     "^OK   ea fix: VbOwnerDelay .docs/67 §44\\.1.: draw owners of 0xA85DF0 freed 2000 ms": 1,
-    "^OK   ea fix VbOwnerDelay alias copy 0xA89696 -> 0xA89030: 1 call sites": 1
+    "^OK   ea fix VbOwnerDelay alias copy 0xA89696 -> 0xA89030: 1 call sites": 1,
+    "^OK   door memo x: DoorMemoX=3 \\(answers from other jobs, ts3fixes doorgen inputs in the generation": 1,
+    "^door memo x: ts3fixes doorgen armed \\(DoorMemoX=3 inputs tracked\\)": 1,
+    "^compat: Apex Radiance found at start \\(.*ApexStandDown=1": 1,
+    "^diag: Bin add-ons: ApexRadiance\\.asi \\d+ KB v\\d+\\.\\d+\\.\\d+\\.\\d+, d3d9\\.dll 1\\d{3} KB ": 1,
+    "^door memo x mode 3: armed 1, .* shadow [1-9]\\d* mismatch 0, household / unknown asks not answered from it \\d+": 1
    },
    "logForbid": {
     "^crash forensics: VB BAD": 0,
-    "^crash forensics: VB guard at AV": 0
+    "^crash forensics: VB guard at AV": 0,
+    "^FAIL door memo x: ": 0,
+    "^door memo x shadow: ": 0
    }
   },
   {
    "id": "bp-vbowner-correct-5",
-   "note": "[est 5 min] vbowner-correct-1124-rerun1-1124 bp-vbowner-correct-5 on the bundle build: the same game as bp-vbowner-correct-1 (reuseSession maxJobs 10, identical start: asi, ini, package, save, args; rewind group in Bin state apex-rewind), repro vb-owner-delete-stress (4 Buy entries x 25 visible objects deleted in Buy mode, place_objects timeoutS 120). Pass as the source job: no crash, no VB BAD / VB guard at AV, start-up lines (version, VB guard on, VbFreeDelay, VbOwnerDelay OK, alias copy 1 call site; the load part of the log is kept per window), 0 script errors. The once-per-process line \"first draw owner ... delayed\" is required in bp-vbowner-correct-1 only. A failed carry-over check reloads the save (fresh start), so the window still runs. A crash or VB BAD = FAIL (stop at the first, it names the owner and its delete). Household untouched: render-memory fix only.",
+   "note": "[est 5 min] vbowner-correct-1124-rerun1-1124 bp-vbowner-correct-5 on the bundle build: the same game as bp-vbowner-correct-1 (reuseSession maxJobs 10, identical start: asi, ini, package, save, args; rewind group in Bin state apex-rewind), repro vb-owner-delete-stress (4 Buy entries x 25 visible objects deleted in Buy mode, place_objects timeoutS 120). Pass as the source job: no crash, no VB BAD / VB guard at AV, start-up lines (version, VB guard on, VbFreeDelay, VbOwnerDelay OK, alias copy 1 call site; the load part of the log is kept per window), 0 script errors. The once-per-process line \"first draw owner ... delayed\" is required in bp-vbowner-correct-1 only. A failed carry-over check reloads the save (fresh start), so the window still runs. A crash or VB BAD = FAIL (stop at the first, it names the owner and its delete). Household untouched: render-memory fix only. DoorMemoX verify folded in (was doormemox-verify-m1124b): DoorMemoX=3 (every 8th valid row re-asked and compared = the self-check), DoorMemoXMs=250, doorgen on, queue shadow check on. Also pass: door memo x OK line, doorgen armed, mode-3 summary with shadow >= 1, mismatch 0 and the household / unknown asks counter (those asks always take the live host call, hostcalls.cpp npc gate), no FAIL door memo x, no door memo x shadow line.",
    "asi": "game-copy/ts3native.asi.m1124b",
    "iniBase": "game-copy/ts3native.ini.m1124b",
    "fixesPackage": "game-copy/ts3fixes.package.m1124b",
@@ -528,7 +613,7 @@
     "-disablestoryprogression"
    ],
    "minCounters": 1,
-   "shadowCheck": false,
+   "shadowCheck": true,
    "scriptErrorsMax": 0,
    "noiseCheck": false,
    "save": "Baseline-BP",
@@ -541,15 +626,18 @@
     "CrashForensics.Light": 1,
     "CrashForensics.VbGuard": 1,
     "EaCrashFixes.VbFreeDelayMs": 2000,
-    "EaCrashFixes.VbOwnerDelay": 1
+    "EaCrashFixes.VbOwnerDelay": 1,
+    "RouteSnap.DoorMemoX": 3,
+    "RouteSnap.DoorMemoXMs": 250
    },
    "run": {
     "profile": {
      "seed": 12345,
      "minutes": 5,
      "noSamplers": true,
-     "fixesOn": "deadrefsweep,deadrefcadence,easpreadlots,easpreadpets,easpreaddecay,errortrapspread,overwatchchain,stuckcheckasync,watchdog,replanspread,wildflowertask,disposespread",
-     "repro": "vb-owner-delete-stress"
+     "fixesOn": "doorgen,deadrefsweep,deadrefcadence,easpreadlots,easpreadpets,easpreaddecay,errortrapspread,overwatchchain,stuckcheckasync,watchdog,replanspread,wildflowertask,disposespread",
+     "repro": "vb-owner-delete-stress",
+     "noProf": true
     }
    },
    "logRequire": {
@@ -557,16 +645,23 @@
     "^crash forensics: VB guard .docs/67 §44. on: release ring 2048, owner delete ring 2048": 1,
     "^OK   ea fix: VbFreeDelay .docs/67 §44.: VB wrappers freed 2000 ms": 1,
     "^OK   ea fix: VbOwnerDelay .docs/67 §44\\.1.: draw owners of 0xA85DF0 freed 2000 ms": 1,
-    "^OK   ea fix VbOwnerDelay alias copy 0xA89696 -> 0xA89030: 1 call sites": 1
+    "^OK   ea fix VbOwnerDelay alias copy 0xA89696 -> 0xA89030: 1 call sites": 1,
+    "^OK   door memo x: DoorMemoX=3 \\(answers from other jobs, ts3fixes doorgen inputs in the generation": 1,
+    "^door memo x: ts3fixes doorgen armed \\(DoorMemoX=3 inputs tracked\\)": 1,
+    "^compat: Apex Radiance found at start \\(.*ApexStandDown=1": 1,
+    "^diag: Bin add-ons: ApexRadiance\\.asi \\d+ KB v\\d+\\.\\d+\\.\\d+\\.\\d+, d3d9\\.dll 1\\d{3} KB ": 1,
+    "^door memo x mode 3: armed 1, .* shadow [1-9]\\d* mismatch 0, household / unknown asks not answered from it \\d+": 1
    },
    "logForbid": {
     "^crash forensics: VB BAD": 0,
-    "^crash forensics: VB guard at AV": 0
+    "^crash forensics: VB guard at AV": 0,
+    "^FAIL door memo x: ": 0,
+    "^door memo x shadow: ": 0
    }
   },
   {
    "id": "bp-vbowner-correct-6",
-   "note": "[est 5 min] vbowner-correct-1124-rerun1-1124 bp-vbowner-correct-6 on the bundle build: the same game as bp-vbowner-correct-1 (reuseSession maxJobs 10, identical start: asi, ini, package, save, args; rewind group in Bin state apex-rewind), repro vb-owner-delete-stress (4 Buy entries x 25 visible objects deleted in Buy mode, place_objects timeoutS 120). Pass as the source job: no crash, no VB BAD / VB guard at AV, start-up lines (version, VB guard on, VbFreeDelay, VbOwnerDelay OK, alias copy 1 call site; the load part of the log is kept per window), 0 script errors. The once-per-process line \"first draw owner ... delayed\" is required in bp-vbowner-correct-1 only. A failed carry-over check reloads the save (fresh start), so the window still runs. A crash or VB BAD = FAIL (stop at the first, it names the owner and its delete). Household untouched: render-memory fix only.",
+   "note": "[est 5 min] vbowner-correct-1124-rerun1-1124 bp-vbowner-correct-6 on the bundle build: the same game as bp-vbowner-correct-1 (reuseSession maxJobs 10, identical start: asi, ini, package, save, args; rewind group in Bin state apex-rewind), repro vb-owner-delete-stress (4 Buy entries x 25 visible objects deleted in Buy mode, place_objects timeoutS 120). Pass as the source job: no crash, no VB BAD / VB guard at AV, start-up lines (version, VB guard on, VbFreeDelay, VbOwnerDelay OK, alias copy 1 call site; the load part of the log is kept per window), 0 script errors. The once-per-process line \"first draw owner ... delayed\" is required in bp-vbowner-correct-1 only. A failed carry-over check reloads the save (fresh start), so the window still runs. A crash or VB BAD = FAIL (stop at the first, it names the owner and its delete). Household untouched: render-memory fix only. DoorMemoX verify folded in (was doormemox-verify-m1124b): DoorMemoX=3 (every 8th valid row re-asked and compared = the self-check), DoorMemoXMs=250, doorgen on, queue shadow check on. Also pass: door memo x OK line, doorgen armed, mode-3 summary with shadow >= 1, mismatch 0 and the household / unknown asks counter (those asks always take the live host call, hostcalls.cpp npc gate), no FAIL door memo x, no door memo x shadow line.",
    "asi": "game-copy/ts3native.asi.m1124b",
    "iniBase": "game-copy/ts3native.ini.m1124b",
    "fixesPackage": "game-copy/ts3fixes.package.m1124b",
@@ -576,7 +671,7 @@
     "-disablestoryprogression"
    ],
    "minCounters": 1,
-   "shadowCheck": false,
+   "shadowCheck": true,
    "scriptErrorsMax": 0,
    "noiseCheck": false,
    "save": "Baseline-BP",
@@ -589,15 +684,18 @@
     "CrashForensics.Light": 1,
     "CrashForensics.VbGuard": 1,
     "EaCrashFixes.VbFreeDelayMs": 2000,
-    "EaCrashFixes.VbOwnerDelay": 1
+    "EaCrashFixes.VbOwnerDelay": 1,
+    "RouteSnap.DoorMemoX": 3,
+    "RouteSnap.DoorMemoXMs": 250
    },
    "run": {
     "profile": {
      "seed": 12345,
      "minutes": 5,
      "noSamplers": true,
-     "fixesOn": "deadrefsweep,deadrefcadence,easpreadlots,easpreadpets,easpreaddecay,errortrapspread,overwatchchain,stuckcheckasync,watchdog,replanspread,wildflowertask,disposespread",
-     "repro": "vb-owner-delete-stress"
+     "fixesOn": "doorgen,deadrefsweep,deadrefcadence,easpreadlots,easpreadpets,easpreaddecay,errortrapspread,overwatchchain,stuckcheckasync,watchdog,replanspread,wildflowertask,disposespread",
+     "repro": "vb-owner-delete-stress",
+     "noProf": true
     }
    },
    "logRequire": {
@@ -605,11 +703,18 @@
     "^crash forensics: VB guard .docs/67 §44. on: release ring 2048, owner delete ring 2048": 1,
     "^OK   ea fix: VbFreeDelay .docs/67 §44.: VB wrappers freed 2000 ms": 1,
     "^OK   ea fix: VbOwnerDelay .docs/67 §44\\.1.: draw owners of 0xA85DF0 freed 2000 ms": 1,
-    "^OK   ea fix VbOwnerDelay alias copy 0xA89696 -> 0xA89030: 1 call sites": 1
+    "^OK   ea fix VbOwnerDelay alias copy 0xA89696 -> 0xA89030: 1 call sites": 1,
+    "^OK   door memo x: DoorMemoX=3 \\(answers from other jobs, ts3fixes doorgen inputs in the generation": 1,
+    "^door memo x: ts3fixes doorgen armed \\(DoorMemoX=3 inputs tracked\\)": 1,
+    "^compat: Apex Radiance found at start \\(.*ApexStandDown=1": 1,
+    "^diag: Bin add-ons: ApexRadiance\\.asi \\d+ KB v\\d+\\.\\d+\\.\\d+\\.\\d+, d3d9\\.dll 1\\d{3} KB ": 1,
+    "^door memo x mode 3: armed 1, .* shadow [1-9]\\d* mismatch 0, household / unknown asks not answered from it \\d+": 1
    },
    "logForbid": {
     "^crash forensics: VB BAD": 0,
-    "^crash forensics: VB guard at AV": 0
+    "^crash forensics: VB guard at AV": 0,
+    "^FAIL door memo x: ": 0,
+    "^door memo x shadow: ": 0
    }
   },
   {
