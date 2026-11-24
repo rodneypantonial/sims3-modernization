@@ -41,6 +41,7 @@
 #   viewlenienthh viewlenientlog
 #   socialreachhh socialreachlog
 #   unstuckhh unstucklog
+#   lineswitchhh lineswitchlog
 #   woohoosnap woohoosnaphh pairsnap pairsnaphh woohoosnaplog pairsnaplog
 #   crowdporthh crowdportlog
 #   awardkeep boatgetoutguard bsrefund convturn eanullguards indoorcap

@@ -169,7 +169,7 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kPairSnap value="False" />
     <kPairSnapHousehold value="False" />
     <kPairSnapLog value="False" />
-    <kLineSwitch value="False" />
+    <kLineSwitch value="True" />
     <kLineSwitchHh value="False" />
     <kLineSwitchLog value="False" />
     <kLineSwitchMinutes value="2" />
