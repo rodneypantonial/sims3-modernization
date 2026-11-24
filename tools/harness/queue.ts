@@ -213,7 +213,7 @@
 import { diskGate, sweepSaves } from './cleanup.ts';
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { appendFileSync, copyFileSync, cpSync, createWriteStream, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { appendFileSync, copyFileSync, cpSync, createWriteStream, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import { basename, dirname, join, normalize, resolve, sep } from 'node:path';
 import { parseArgs } from 'node:util';
@@ -277,6 +277,7 @@ export function allowedCorrection(xml: string, allow: string[]): boolean {
 import { EA_PACKAGE_LOCK } from '../dump-locks.ts';
 import { MARKER } from '../publish-public.ts';
 import { clickLines, dumpHungGame, GUARD_MS, logTail, type ModeSnap, modeExit, modeSnap, noSafeButton, PKG_ABBA, pkgAbba } from './game-alive.ts';
+import { defaultBranch } from '../default-branch.ts';
 import { BIN, s3mmFiles, EA_LAUNCHER, EA_URI, GAME_EXE, gameRunning, isSteamGame, killLeftovers, LAUNCH, logUntrackedGame, MACHINE, machineTag, relaunched, seenPids } from './game-exe.ts';
 import { checkCfg as checkFailFast, describe as describeFailFast, routingGuard, type FailFast } from './routing-failfast.ts';
 import { checkRequire, flatDelta, parseRequire, startupDeltaLint } from './fixes-require.ts';
@@ -353,6 +354,19 @@ export function keepApexLogs(prefix: string, apexOff: number, bin = BIN, apexLog
     kept.push('ApexRadiance_LOG.txt');
   }
   if (hitchesOff >= 0 && sizeOf(hitches) > hitchesOff) { writeFileSync(`${prefix}-ApexRadiance_Hitches.txt`, readFileSync(hitches).subarray(hitchesOff)); kept.push('ApexRadiance_Hitches.txt'); }
+  return kept;
+}
+// keep-crash-logging (docs/135; Lenovo 2026-11-23: a CRASH row had no ts3native.log copy): the moment a job crashed or hung, before triage,
+// endGame or a relaunch can rewrite them: ts3native.log, the bridge logs, Apex's crash files and this job's ScriptError / xcpt files go to
+// <prefix>-<name>. Every source is optional; returns the kept names. since = job start (ms).
+export function keepCrashFiles(prefix: string, since: number, bin = BIN, user = USER, apexDir = join(USER, 'Apex Radiance')): string[] {
+  const kept: string[] = [];
+  const take = (src: string, name: string) => { try { if (existsSync(src)) { copyFileSync(src, `${prefix}-${name}`); kept.push(name); } } catch { /* best effort, the rest still goes */ } };
+  take(join(bin, 'ts3native.log'), 'ts3native.log');
+  for (const b of ['bridge32.log', 'bridge64.log']) take(join(bin, 'rtx-remix', 'logs', b), b);
+  const fresh = (d: string, re: RegExp) => { try { return readdirSync(d).filter(n => re.test(n) && statSync(join(d, n)).mtimeMs >= since); } catch { return []; } };
+  for (const d of new Set([apexDir, bin, user])) for (const n of fresh(d, /^ApexRadiance_Crash\./i)) take(join(d, n), n);
+  for (const n of fresh(user, /^(ScriptError_.*\.xml|xcpt .*\.txt)$/i)) take(join(user, n), n);
   return kept;
 }
 let apexLogOff = 0, apexHitchesOff = -1, apexLogHead = ''; // Apex log / Hitches.txt size at the last launch (-1: no apexProfiler job), log head
@@ -1431,12 +1445,13 @@ function publishAtEnd(queueName: string): void {
   if (!plan.run) { log(`publish: skipped: ${plan.why}`); return; }
   try {
     const git = (...a: string[]) => execFileSync('git', a, { cwd: ROOT, encoding: 'utf8', timeout: 30000 }).trim();
-    const sha = git('rev-parse', '--short=8', 'master');
+    const MAIN = defaultBranch(ROOT);
+    const sha = git('rev-parse', '--short=8', MAIN);
     let subjects: string[] = [];
     try {
       const m = JSON.parse(readFileSync(MARKER, 'utf8'));
-      subjects = git('log', '--format=%s', '-n', '200', `${m.sha}..master`).split(/\r?\n/).filter(Boolean);
-    } catch { subjects = git('log', '--format=%s', '-n', '20', 'master').split(/\r?\n/).filter(Boolean); }
+      subjects = git('log', '--format=%s', '-n', '200', `${m.sha}..${MAIN}`).split(/\r?\n/).filter(Boolean);
+    } catch { subjects = git('log', '--format=%s', '-n', '20', MAIN).split(/\r?\n/).filter(Boolean); }
     const msg = join(OUT, 'publish-message.txt');
     writeFileSync(msg, publishMessage(sha, queueName, subjects));
     const out = execFileSync(process.execPath, [join(ROOT, 'tools', 'publish-public.ts'), 'sync', '--if-behind', '--yes', '--message-file', msg],
@@ -1455,6 +1470,19 @@ function publishAtEnd(queueName: string): void {
 
 if (values['self-check']) {
   const assert = (await import('node:assert')).strict;
+  { // keep-crash-logging: log, bridge logs, Apex crash file, new ScriptError xml kept; old ones and missing sources skipped
+    const d = mkdtempSync(join(tmpdir(), 'q-crashkeep-')), bin = join(d, 'bin'), user = join(d, 'user'), ap = join(user, 'Apex Radiance');
+    try {
+      mkdirSync(join(bin, 'rtx-remix', 'logs'), { recursive: true }); mkdirSync(ap, { recursive: true });
+      writeFileSync(join(bin, 'ts3native.log'), 'L'); writeFileSync(join(bin, 'rtx-remix', 'logs', 'bridge64.log'), 'B');
+      writeFileSync(join(ap, 'ApexRadiance_Crash.txt'), 'C'); writeFileSync(join(user, 'ScriptError_new.xml'), 'S');
+      writeFileSync(join(user, 'ScriptError_old.xml'), 'O'); utimesSync(join(user, 'ScriptError_old.xml'), 1, 1);
+      const kept = keepCrashFiles(join(d, 'j'), Date.now() - 60000, bin, user, ap);
+      assert.deepEqual(kept.sort(), ['ApexRadiance_Crash.txt', 'ScriptError_new.xml', 'bridge64.log', 'ts3native.log']);
+      assert.equal(readFileSync(join(d, 'j-ts3native.log'), 'utf8'), 'L'); assert.equal(existsSync(join(d, 'j-ScriptError_old.xml')), false);
+      assert.deepEqual(keepCrashFiles(join(d, 'k'), 0, join(d, 'nobin'), join(d, 'nouser'), join(d, 'noap')), []);
+    } finally { rmSync(d, { recursive: true, force: true }); }
+  }
   { // bridge + Apex logs kept per job; the Apex log from the launch offset, all of it when it was rewritten shorter
     const d = mkdtempSync(join(tmpdir(), 'q-apexlogs-')), bin = join(d, 'bin'), al = join(d, 'apex.txt');
     try {
@@ -3849,6 +3877,7 @@ for (const [n, j] of jobs.entries()) {
     !killedWhy && (launched && !closedByUs && !guardClosed && !j.quitsGame && !gameRunning() || // quitsGame: gone by design; its script's 'game died' line counts
     xcptMs > 0);
   guardClosed = false;
+  if (launched && (row.crashed || row.timedOut)) { const ck = keepCrashFiles(join(OUT, `${queueName}-${date}-${j.id}-${t0.slice(11, 16).replace(':', '')}-crash`), Date.parse(t0)); if (ck.length) { row.crashFiles = ck; log(`${j.id}: crash/hang files kept: ${ck.join(', ')}`); } }
   if (row.crashed) { row.crash = triage(t0); row.error = loadCrashError(row.error, row.crash); log(`${j.id}: game crashed\n${row.crash}`); await logUntrackedGame(s => log(`${j.id}: ${s}`)); } // EA only: names game processes this run never saw (docs/236 #20)
   let jobLogText = ''; try { jobLogText = readFileSync(logFile).subarray(logOff).toString(); } catch { /* no job log */ }
   try { row.hangCapture = hangCaptureLine(jobLogText); } catch { /* no job log */ }
