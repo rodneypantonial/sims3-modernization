@@ -121276,9 +121276,24 @@
           "target": "@type:ToiletModerate",
           "interaction": "use"
         },
-        "note": "defaults: Jack uses the moderate toilet",
-        "waitS": 4,
-        "max": 300
+        "note": "defaults: Jack uses the moderate toilet; rerun5: poll until he is on it, so it is taken when Judy picks (EA's first-pass substitution finds nothing)",
+        "waitS": 1,
+        "max": 300,
+        "until": {
+          "cmd": "object_details",
+          "args": {
+            "target": "@type:ToiletModerate"
+          },
+          "all": [
+            {
+              "path": "used_by.0",
+              "equals": "Jack Bunch"
+            }
+          ],
+          "everyS": 1,
+          "maxS": 45,
+          "hollow": "Jack never got on the moderate toilet in 45 s (the twin is free when Judy picks: EA substitutes at once)"
+        }
       },
       {
         "cmd": "do_interaction",
@@ -121288,8 +121303,53 @@
           "interaction": "use",
           "autonomous": true
         },
-        "note": "defaults: Judy's own pick: the cheap toilet; both toilets taken, so EA's first-pass substitution finds nothing and she waits in Lisa's line. rerun4: she walks there from the mailbox (rerun3 teleported her into the bathroom Lisa was using: EA's privacy made Lisa TurnToFaceAndAskToLeave and put a locked 'Ask to Leave Home' at the head of Judy's queue, her Use never reached the line, plans 0). Then poll until LineSwitch planned a free twin for a waiting Sim (lineswitch_plans counts for household Sims too, before the exemption decides; world-wide: an NPC case could also count; logRequire names Judy). 150 s: the walk from the mailbox + 2 sim-min of waiting at speed x1",
+        "note": "defaults: Judy's own pick: the cheap toilet; both toilets taken, so EA's first-pass substitution finds nothing and she waits in Lisa's line. rerun4: she walks there from the mailbox (rerun3 teleported her into the bathroom Lisa was using: EA's privacy made Lisa TurnToFaceAndAskToLeave and put a locked 'Ask to Leave Home' at the head of Judy's queue). rerun5: poll until she stands still in her Use (= waiting in the line: Lisa is on the toilet); rerun4 had her in the line (linewait: waited 8.6 sim-min, line length 1, got turn) but polled lineswitch_plans, which needs a free twin while she waits, and Jack's moderate toilet was never freed on cue",
         "waitS": 1,
+        "max": 300,
+        "until": {
+          "cmd": "sim_where",
+          "args": {
+            "sim": "Judy Bunch"
+          },
+          "all": [
+            {
+              "path": "interaction",
+              "equals": "Use"
+            },
+            {
+              "path": "routing",
+              "equals": false
+            }
+          ],
+          "everyS": 2,
+          "maxS": 120,
+          "hollow": "Judy never stood in the cheap toilet's line in 120 s"
+        }
+      },
+      {
+        "cmd": "cancel_interactions",
+        "args": {
+          "sim": "Jack Bunch"
+        },
+        "note": "rerun5: Jack gets off the moderate toilet now, while Judy waits: the free twin exists from here on (deterministic, not Jack's own use time)",
+        "waitS": 2,
+        "max": 300
+      },
+      {
+        "cmd": "object_details",
+        "args": {
+          "target": "@type:ToiletModerate"
+        },
+        "note": "rerun5: evidence: the moderate toilet is free (used_by empty)",
+        "waitS": 0,
+        "max": 400,
+        "optional": true
+      },
+      {
+        "cmd": "patches",
+        "args": {},
+        "note": "rerun5: poll until LineSwitch found the free twin for Judy (lineswitch_plans counts for household Sims too, before the exemption decides). Not hollow on a timeout: a waiting Sim and a free twin exist, so plans 0 here means LineSwitch never checked the wait (the fix result)",
+        "waitS": 0,
         "max": 300,
         "until": {
           "cmd": "patches",
@@ -121301,9 +121361,28 @@
             }
           ],
           "everyS": 2,
-          "maxS": 150,
-          "show": "lineswitch_",
-          "hollow": "no line formed in 150 s (no 2 sim-min wait with a free twin toilet)"
+          "maxS": 120,
+          "show": "lineswitch_"
+        }
+      },
+      {
+        "cmd": "patches",
+        "args": {},
+        "note": "rerun5: poll until Judy's wait ended and was counted (kept: household without lineswitchhh) when Lisa is done",
+        "waitS": 0,
+        "max": 300,
+        "until": {
+          "cmd": "patches",
+          "args": {},
+          "all": [
+            {
+              "path": "lineswitch_kept",
+              "atLeast": 1
+            }
+          ],
+          "everyS": 2,
+          "maxS": 300,
+          "show": "lineswitch_"
         }
       },
       {
