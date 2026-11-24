@@ -39,6 +39,7 @@ By Dalexlol and twopointjj (PRs #625, #651, #652, #654, #655, #656, #657, #658, 
 Our fixes:
 
 - A broken script mod (an add-on installed without its base mod) no longer stops tuning and startup for every script mod loaded after it; the log names the broken mod and the missing assembly (`[IlPatch] ilp_tuneisolate`, off by default).
+- Fixed a rare crash while drawing the scene: EA's main-view cull job could still be adding to a list the renderer was already reading; the renderer now waits for that job first, as EA's other draw passes do (`[EaCrashFixes] CullDrainWait`, on by default; `[CrashForensics] CullRaceWatch` logs the race).
 
 ## v0.3.1 (2026-11-21, hotfix)
 
