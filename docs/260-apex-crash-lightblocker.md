@@ -241,3 +241,13 @@ Suggestions for Apex:
 
 Open: the exact caller of step 2 (needs the Apex Developer build with the per-frame vtable compare, or a repro with the
 page left read-only); whether any S3SS or S3PP code path (literal scan only) changes the page protection.
+
+## 8. Same class in the vbowner stress, 2026-11-24 (docs/51 §610)
+
+m1124c bp-vbowner-correct-5 (vb-owner-delete-stress, no Apex lamp edits) logged a swallowed main-thread AV at heap eip
+`0x68746182` with eax `0x68746170` = ASCII "path", the same shape as §3 ("Ligh"), and died 10 s later with 0xC0000096 and
+no line of ours. Our crash log now has a detector for this class, `[Crash] HeapCall` (default 1, log + minidump only): any
+exception with eip outside every image, and every C0000096 / C000001D, logs the eip region and bytes, the first dword at
+ecx / esi / edi / eax (the vtable) with the region it points into, 16 named return addresses, thread, time and repro step.
+That is the "log once with EIP, the registers and the first stack words" suggestion of §7 for our side. Stress queue:
+`heapcall-stress-1124-m1124e` (chain-heapcall-m1124e.sh). Inferences in docs/51 §610.
