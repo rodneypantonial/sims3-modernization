@@ -48,12 +48,13 @@
     "ts3fixes: deadrefdescrev scan: 10 assemblies, 10288 methods, 0 unreadable, 0 unresolvable-token, 0 reflection, pins 2 hooked / 0 no-hook / 0 mismatch / 0 refused, 842151 us; untrusted none"
    ]
   },
-  "^ts3fixes: deadrefdescrev scan: .* pins 1 hooked / 1 no-hook / 0 mismatch / 0 refused": {
+  "^ts3fixes: deadrefdescrev scan: .* pins 2 hooked / 2 no-hook / 0 mismatch / 0 refused": {
    "match": [
-    "ts3fixes: deadrefdescrev scan: 10 assemblies, 10288 methods, 0 unreadable, 0 unresolvable-token, 0 reflection, pins 1 hooked / 1 no-hook / 0 mismatch / 0 refused, 842151 us; untrusted none"
+    "ts3fixes: deadrefdescrev scan: 12 assemblies, 13394 methods, 0 unreadable, 0 unresolvable-token, 0 reflection, pins 2 hooked / 2 no-hook / 0 mismatch / 0 refused, 1225394 us; untrusted none"
    ],
    "noMatch": [
-    "ts3fixes: deadrefdescrev scan: 10 assemblies, 10288 methods, 0 unreadable, 0 unresolvable-token, 0 reflection, pins 2 hooked / 0 no-hook / 0 mismatch / 0 refused, 842151 us; untrusted none"
+    "ts3fixes: deadrefdescrev scan: 10 assemblies, 10288 methods, 0 unreadable, 0 unresolvable-token, 0 reflection, pins 1 hooked / 1 no-hook / 0 mismatch / 0 refused, 842151 us; untrusted none",
+    "ts3fixes: deadrefdescrev scan: 12 assemblies, 13394 methods, 0 unreadable, 0 unresolvable-token, 0 reflection, pins 3 hooked / 1 no-hook / 0 mismatch / 0 refused, 1225394 us; untrusted none"
    ]
   }
  },
@@ -115,7 +116,7 @@
    "logRequire": {
     "^ts3native 0\\.36\\.303-m1124b ": 1,
     "^ts3fixes: deadref travel step: PostTravelingFixUp reached": 4,
-    "^ts3fixes: deadrefdescrev scan: .* pins 1 hooked / 1 no-hook / 0 mismatch / 0 refused": 1,
+    "^ts3fixes: deadrefdescrev scan: .* pins 2 hooked / 2 no-hook / 0 mismatch / 0 refused": 1,
     "^compat: Apex Radiance found at start \\(.*ApexStandDown=1": 1,
     "^diag: Bin add-ons: ApexRadiance\\.asi \\d+ KB v\\d+\\.\\d+\\.\\d+\\.\\d+, d3d9\\.dll 1\\d{3} KB ": 1
    },
