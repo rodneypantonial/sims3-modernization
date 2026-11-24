@@ -81,7 +81,7 @@ import { parseArgs } from 'node:util';
 import { checkRequire, mustMatchFail, nativeWindowStep, numericFields, parseRequire, stepTally } from './fixes-require.ts';
 import { checkHitchTasks, parseHitchTasks } from './hitch-tasks.ts';
 import { checkTag, parseRule } from './frame-lead.ts';
-import { isSetup, runLoop, runSteps, stopLine, untilUnlocked, withRule } from './repro-loop.ts';
+import { HOLLOW, isSetup, runLoop, runSteps, stopLine, untilUnlocked, withRule } from './repro-loop.ts';
 import { loadStory } from './story-fuzzer.ts';
 import { parseRows, summarize as fixedWorkSummary } from './fixedwork-report.ts';
 import { abFixesClash, counterSwitches, nativeExports, nativeModeFields, nativeNames, nativeValues } from './native-switches.ts';
@@ -591,7 +591,7 @@ const reproRun = (async () => {
   // fixed waitS or adaptive waitUntil, then until; every wait ends at the window end, then the steps stop at the first until /
   // waitUntil (repro-loop.ts runSteps)
   const ran = await runSteps(reproSteps, { ag, step: reproStep, sleep, now: Date.now, halted: () => stopped || Date.now() >= at(secs), log: l => console.log(`${stamp()} ${l}`) })
-    .catch(async (e: Error) => { await reproFail(`repro ${e.message}`); return -1; });
+    .catch(async (e: Error) => { await reproFail(HOLLOW.test(e.message) ? e.message : `repro ${e.message}`); return -1; });
   if (story) await story.run({ ag, sleep, halted: () => stopped || Date.now() >= at(secs), pre }).catch(e => reproFail(e.message)); // household creation failed: stop the job
   // queue.ts early logRequire check (CHECKPOINT_RE): every step ran; a loop job's lines come from the loop, so it gets none
   if (!reproLoop && reproSteps.length && ran === reproSteps.length && !stopped) console.log(`${stamp()} repro checkpoint *end`);
