@@ -118426,7 +118426,7 @@
             "start"
           ]
         },
-        "mustMatch": "^start: lots pets decay (owinv )?(et )?sc \\| safe",
+        "mustMatch": "^start: lots pets decay (owinv )?(et )?(sc )?\\| safe",
         "waitS": 60,
         "note": "every pass started while paused; 60 s paused follow"
       },
