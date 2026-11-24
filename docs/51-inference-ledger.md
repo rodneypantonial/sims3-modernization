@@ -7299,3 +7299,10 @@ Lane G `thread-census-1120` bp-thread-census, first attempt (pid 12184, start 09
 |---|---|---|---|---|---|---|---|
 | I-588-1 | 334 §1 | The partition pass gives each typed phase the same items in the same order as its filter pass did, so every removal is unchanged | same type tests over the same fixed snapshot list [verified our source]; selftest loopcost: `PartitionAdd` lists = filters on random lists [verified offline]; `DrTypeMask` (EA types) only by the live verify | `deadrefexactverify` in lc1-exact-correct-1123 on BP / IP / SV and the eight repros | `deadrefexact_verify_diff` 0 with `_verify_lists` >= 5 on every job | any diff | open |
 | I-588-2 | 334 §4 | deadrefexact saves ~1-4 ms/s at 1x (SV), ~5-19 at 4x and ~14-49 at 10x; (b) + (c) alone are ~5 at 4x and ~14 at 10x | docs/333 §3 model and §9.1 split (15-25% of p10), measured 0.25 us per object per filter pass, split between loop overhead and type tests unknown [inferred] | lc1-exact-time-1123 ABBA per arm (deadrefsweep, p5 and p10 ms/s); M-1 per-part counters | on < off in deadrefsweep ms/s on at least two worlds, no hitch regression | no saving at all, or a hitch regression | open |
+
+## 607. C0000029 crash: off-stack esp on the main thread (2026-11-24, docs/67 §46; crash-log detector, stress cp2xos-edit-town-stress-1124 4/4 PASS)
+
+| ID | Doc | Claim | Based on | Check | Pass | Fail | Verdict |
+|---|---|---|---|---|---|---|---|
+| I-607-1 | 67 §46 | The 2026-11-24 C0000029 is secondary to a wild execute AV at an ASCII eip with the main thread's esp off its stack (bad longjmp / pivot) | ts3native.log registers of both exceptions [verified log], longjmp reading [inferred] | the `off-stack esp:` line + dump on the next hit | esp inside the TEB stack on the next hit | esp region names its owner | open |
+| I-607-2 | 67 §46 | CP-2's Edit Town exit re-arm is not on the faulting path | timing: last ET exit 8 min before the crash [inferred] | stress repro with the detector | a hit with no Edit Town round, or one off cp2 | a hit right after an ET exit | open |
