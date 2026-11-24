@@ -121281,21 +121281,6 @@
         "max": 300
       },
       {
-        "cmd": "setup_sims",
-        "args": {
-          "sims": [
-            "Judy Bunch"
-          ],
-          "lot": "home",
-          "near": "@type:ToiletCheap",
-          "autonomy": false,
-          "motives": false
-        },
-        "note": "rerun3: Judy to the cheap toilet now that Lisa is on it (motives false keeps her Bladder -70). STRESS shortcut: Teleport Me Here",
-        "waitS": 4,
-        "max": 300
-      },
-      {
         "cmd": "do_interaction",
         "args": {
           "sim": "Judy Bunch",
@@ -121303,7 +121288,7 @@
           "interaction": "use",
           "autonomous": true
         },
-        "note": "defaults: Judy's own pick: the cheap toilet; both toilets taken, so EA's first-pass substitution finds nothing and she waits in Lisa's line. rerun3: poll until LineSwitch planned a free twin for a waiting Sim (lineswitch_plans, world-wide: an NPC case could also count; logRequire names Judy)",
+        "note": "defaults: Judy's own pick: the cheap toilet; both toilets taken, so EA's first-pass substitution finds nothing and she waits in Lisa's line. rerun4: she walks there from the mailbox (rerun3 teleported her into the bathroom Lisa was using: EA's privacy made Lisa TurnToFaceAndAskToLeave and put a locked 'Ask to Leave Home' at the head of Judy's queue, her Use never reached the line, plans 0). Then poll until LineSwitch planned a free twin for a waiting Sim (lineswitch_plans counts for household Sims too, before the exemption decides; world-wide: an NPC case could also count; logRequire names Judy). 150 s: the walk from the mailbox + 2 sim-min of waiting at speed x1",
         "waitS": 1,
         "max": 300,
         "until": {
@@ -121316,9 +121301,9 @@
             }
           ],
           "everyS": 2,
-          "maxS": 90,
+          "maxS": 150,
           "show": "lineswitch_",
-          "hollow": "no line formed in 90 s (no 2 sim-min wait with a free twin toilet)"
+          "hollow": "no line formed in 150 s (no 2 sim-min wait with a free twin toilet)"
         }
       },
       {
