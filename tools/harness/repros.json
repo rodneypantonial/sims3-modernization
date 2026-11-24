@@ -114384,7 +114384,8 @@
         "cmd": "pet_adopt",
         "args": {
           "count": 2,
-          "species": "dog"
+          "species": "dog",
+          "ownerLockDoor": true
         },
         "waitS": 5,
         "note": "writer hook trigger, story-progression stand-in (a player adopts by phone): Household.Add on a townie home lot raises HouseholdSimsChanged, CommonDoor.HouseholdSimChanged runs for that lot's doors (counter writers[0])"

@@ -222,12 +222,12 @@ namespace Ts3Fixes
             public void Lock2Orig(CommonDoor.tLock t, SimDescription o) { }
             public void Lock3Hook(CommonDoor.tLock t, SimDescription o, int room) { Lock3Orig(t, o, room); DoorGenBumpDoor(DoorShareCore.kSrcLock, this); }
             public void Lock3Orig(CommonDoor.tLock t, SimDescription o, int room) { }
-            public void ListHook(List<SimDescription> l) { ListOrig(l); DoorGenBumpDoor(DoorShareCore.kSrcOwnerList, this); DoorGenWriter(5); }
+            public void ListHook(List<SimDescription> l) { ListOrig(l); DoorGenBumpDoor(DoorShareCore.kSrcOwnerList, this); }
             public void ListOrig(List<SimDescription> l) { }
             public void AddHook(Sim s) { AddOrig(s); DoorGenBumpDoor(DoorShareCore.kSrcOwnerList, this); }
             public void AddOrig(Sim s) { }
             public void RemoveHook(Sim s) { RemoveOrig(s); DoorGenBumpDoor(DoorShareCore.kSrcOwnerList, this); }
-            public void OwnerGoneHook(Sims3.Gameplay.CAS.HouseholdEvent e, IActor m, Household old) { OwnerGoneOrig(e, m, old); DoorGenBumpDoor(DoorShareCore.kSrcOwnerList, this); }
+            public void OwnerGoneHook(Sims3.Gameplay.CAS.HouseholdEvent e, IActor m, Household old) { OwnerGoneOrig(e, m, old); DoorGenBumpDoor(DoorShareCore.kSrcOwnerList, this); DoorGenWriter(5); }
             public void OwnerGoneOrig(Sims3.Gameplay.CAS.HouseholdEvent e, IActor m, Household old) { }
             public void RemoveOrig(Sim s) { }
         }

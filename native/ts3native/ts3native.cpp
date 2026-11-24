@@ -18,7 +18,8 @@
 #ifdef TS3N_RFTEST
 #define TS3NATIVE_VERSION "0.36.189-rftest1"  // docs/89 §18: repro ops 30-34, never a release
 #else
-#define TS3NATIVE_VERSION "0.36.305-dmx2b-1124"  // + writer-hook counters (op 36 hi 5-7, ts3native_doorgen.writers)
+#define TS3NATIVE_VERSION "0.36.305-m1124d"  // RC set m1124d: merge/m1124c + lineswitch rerun5 + DoorMemoX fix 2 with writer counters (docs/585 §9)
+// was "0.36.305-dmx2b-1124"  // + writer-hook counters (op 36 hi 5-7, ts3native_doorgen.writers)
 // was "0.36.304-dmx2-1124"  // bugfix/doormemox-mismatch2-1124 on test/ea-m1124c: DoorMemoX=3 keeps a row only for answers doorgen vouched for in that ask (docs/585 §9)
 // was "0.36.303-m1124b"  // master set m1124b: m1124 + test/bundle-day-1124 (pausegate-all, vb-owner-uaf, cp34 lanea cut rules, cp4b) + pickup gate + lc7f + EA laptop fixes (deadref travel return, DoorMemoX generation, EA 1.69 bundle rows)
 // was "0.36.301-eabundle1124b"  // EA 1.69 build of bundle1124: eafinal2 EA rows + bytes (union), TS3A_R removed, VbFreeDelay EA wrapper dtors + SlaveUnlink as on test/ea-parity-final; was "0.36.301-eabundle1124" (without the eafix.cpp EA port); was "0.36.301-bundle1124" test/bundle-day-1124 (not master): m1123c + bugfix/pausegate-all-1123 + bugfix/vb-owner-uaf-1123 (vbowner4) + bugfix/cp34-lanea-cut-rules-1124 (cp34b) + feature/cp4b-ghost-m8-1123 (cp4b2); counters v223 + v224, 6877 int32

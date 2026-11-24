@@ -248,6 +248,7 @@ that has doors (`SetHouseholdCallback`): repro step `pet_adopt` (a dog into a to
 called only from `CharacterImportOnGameLoad.PopulateDescriptionsInWorldMap` (world load) and `PetPool.Copy` only from
 `PetPoolManager.FixupPools` (world-builder command `CharacterImportCommands.FixupPetPools`): no in-session player action reaches
 them, so the verify reads 0 there and only requires the line.
+m1124d (0.36.305-m1124d) [verified, static]: `SetHouseholdCallback` is called only from `SetLockTypeOwnerList`, so a loaded save has no door subscribed to `HouseholdSimsChanged` until something sets an owner-list lock; the counter for hi 5 now sits in the `HouseholdSimChanged` hook (it was in the `SetLockTypeOwnerList` hook), and the repro's `pet_adopt` passes `ownerLockDoor: true` (agent: only townie homes with a `CommonDoor`; one door gets an owner-list lock of the household first).
 
 Forced repro `doormemox-venue-clock` (rewritten): agent `venue_hours` with `lot` reads The Prosper Room's hours
 (`Lot.GetHoursOfOperation`: Bartending extended hours or the venue's MetaAutonomy tuning, data, not code) and with `jump` moves
