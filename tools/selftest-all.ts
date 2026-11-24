@@ -240,6 +240,7 @@ const NO_SELF_CHECK: Record<string, string> = {
 
 const TIMEOUT_S: Record<string, number> = {
   'tools/harness/rewind-smoke.ts': 300, // two cl builds + ~25 toy processes
+  'tools/selftest/deadrefs/run.ts': 180, // csc of DeadRefs + the LC-5..7 cores: ~50 s alone, over 60 s with 4 in parallel
 };
 
 // args that run the self-check, or undefined when the script has none
