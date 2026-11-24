@@ -36,6 +36,10 @@ By Dalexlol and twopointjj (PRs #625, #651, #652, #654, #655, #656, #657, #658, 
 - The water plan's jump-point search runs from a table: boats and swimming cost less planner time (`[WorldPrecompute] WaterScanTable`).
 - Off by default: WooHoo partners and paired socials snapped onto their spots (`woohoosnap`, `pairsnap`), and the household variants of all of the above.
 
+Our fixes:
+
+- A broken script mod (an add-on installed without its base mod) no longer stops tuning and startup for every script mod loaded after it; the log names the broken mod and the missing assembly (`[IlPatch] ilp_tuneisolate`, off by default).
+
 ## v0.3.1 (2026-11-21, hotfix)
 
 A small fix release on top of v0.3.0: the fix for the game staying paused after Buy or Build mode, a crash fix, an EA app start-up fix found by EA app testers, and a fix that keeps the script speed-up on with Apex Radiance; nothing else changed. If v0.3.0 runs fine for you, this update is still worth taking: the crash it fixes can happen on any edition.
