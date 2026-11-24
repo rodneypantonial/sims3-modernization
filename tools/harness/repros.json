@@ -57264,6 +57264,36 @@
     ]
   },
   {
+    "id": "hookflat-readback",
+    "bug": "issue #92 (docs/130 §11): two hooks on one method cost two interpreter frames on every call; the SimRoutingComponent.DoRoute and RabbitHole.RouteNearEntranceAndEnterRabbitHole pairs pushed EA chains past the 63-frame limit",
+    "fix": "ts3fixes hookflat-1124 (no switch): one hook per method (BuRouteHook carries petrelax, RheEnterHook carries RabbitHoleHook.EnterPre), failed-plan rules answer with step codes",
+    "save": "Baseline-BP",
+    "note": "Read-back that the m1124c ts3fixes is the one loaded: Fixes.StackedHooks lists every method with more than one of our hooks; none of the folded hook classes may appear. Then SavedStackCheck hooks (GetMethods on every hook class, stubs, remap counters). An m1124b package has no StackedHooks method: the first step fails.",
+    "expect": "stacked hooks: N methods, none of BuRouteHook / PrxRouteHook / RheEnterHook / RabbitHoleHook; GetMethods ok on every hook class",
+    "steps": [
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.StackedHooks",
+          "args": []
+        },
+        "note": "methods with 2+ of our hooks",
+        "mustMatch": "^stacked hooks: \\d+ methods(?!.*(BuRouteHook|PrxRouteHook|RheEnterHook|RabbitHoleHook))"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.SavedStackCheck",
+          "args": [
+            "hooks"
+          ]
+        },
+        "note": "GetMethods on every hook class (RheEnterHook now derives from RabbitHoleHook)",
+        "mustMatch": "^GetMethods ok on \\d+ hook classes"
+      }
+    ]
+  },
+  {
     "id": "stub-slot-check",
     "bug": "A hook's stub takes the target's flags and vtable slot; Type.GetMethods on a hook class with a smaller vtable aborts in Mono (sim-gone6/7, SwAbuseHook)",
     "fix": "ts3fixes SavedStacks.cs StubDirect (no switch), docs/242",

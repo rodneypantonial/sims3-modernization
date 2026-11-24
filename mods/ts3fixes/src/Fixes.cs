@@ -64,7 +64,7 @@ namespace Ts3Fixes
             ApplyTaskCountHook();  // first: the setter must not have run yet
             ApplyAutShadowLocHooks();  // next: any localized string before ApplyAutShadow compiles them (inert while autshadow is off)
             Patch(typeof(GoHome), "Run", typeof(GoHomeHook), "RunHook", "RunOrig");
-            Patch(typeof(RabbitHole), "RouteNearEntranceAndEnterRabbitHole", typeof(RabbitHoleHook), "EnterHook", "EnterOrig");
+            // RabbitHole.RouteNearEntranceAndEnterRabbitHole: one hook, RheEnterHook (ApplyRhEntryRelax), runs RabbitHoleHook.EnterPre first
             // rhoutside (RabbitHoleDirect.cs, docs/806): the 7-argument overload every RouteOutside call ends in
             Patch(typeof(RabbitHole), "RouteOutside", new Type[] { typeof(Sims3.Gameplay.Actors.Sim), typeof(List<Sims3.Gameplay.Actors.Sim>), typeof(Slot), typeof(bool), typeof(bool), typeof(bool), typeof(bool) }, typeof(RabbitHoleHook), "OutsideHook", "OutsideOrig");
             Patch(typeof(VisitCommunityLot), "Run", typeof(VisitCommunityLotHook), "RunHook", "RunOrig");
@@ -535,6 +535,17 @@ namespace Ts3Fixes
             ApplyUnseenOutfitDefer();  // issue #451, ON by default (UnseenOutfitDefer.cs)
             ApplyTagUnseen();          // docs/60 §3 (TagUnseen.cs), off by default
             ApplyUnseenOutfitNoSpin();  // docs/809, ON 2026-11-20, needs unseenoutfitdefer (UnseenOutfitNoSpin.cs)
+        }
+
+        // issue #92 (docs/130 §11): each extra hook on one method is one more interpreter frame on every call through it.
+        // Read-back for queues (repro hookflat-readback, reflect_call, in world: ApplyTuned patches after Apply): the methods
+        // that carry more than one of our hooks.
+        public static string StackedHooks()
+        {
+            List<string> stacked = new List<string>();
+            foreach (List<Type> hs in sHooksOn.Values)
+                if (hs.Count > 1) stacked.Add(string.Join("+", hs.ConvertAll<string>(delegate(Type h) { return h.Name; }).ToArray()));
+            return "stacked hooks: " + stacked.Count + " methods" + (stacked.Count > 0 ? ": " + string.Join(", ", stacked.ToArray()) : "");
         }
 
         // Patches that go in only when a tuning is on (docs/124 §17.8): Apply cannot read tunings (C# defaults there), so these
@@ -3255,7 +3266,7 @@ namespace Ts3Fixes
         }
 
         // safespotyield (docs/74 §11 (b)): one native placement search per sim tick instead of up to 5 in one run. Yields
-        // only in the Sim's own task (both hook callers, RabbitHoleHook.EnterHook and GoHomeHook.Run, and the lot trips run
+        // only in the Sim's own task (both hook callers, RabbitHoleHook.EnterPre (via RheEnterHook) and GoHomeHook.Run, and the lot trips run
         // in its interaction) and where a Sleep is safe (MayYield, RouteBackoff.cs). The Sim has not moved yet, so the yield
         // changes no outcome; after it the Sim must still be there and unseen, else false = the caller runs the game's trip.
         // counters: yields / given up after the yield / not yielded (-1 = not counted): 276-278 safespotyield, 4088-4089 safespotplanyield
@@ -3658,16 +3669,19 @@ namespace Ts3Fixes
         // Trips into buildings (PLAN fix b3): work, school, shops, restaurants. An unseen townie heading to an unseen rabbit
         // hole far away is placed at a safe spot by the entrance, then the game's own method runs: it plans only the last
         // few metres and does everything after the walk unchanged (entering animation, success count, followers).
-        // Counters: [4] calls, [5] shortcuts, [6] no safe spot.
+        // Counters: [4] calls, [5] shortcuts, [6] no safe spot. EnterPre is not a hook: RheEnterHook (RhEntry627.cs), the
+        // only hook on RouteNearEntranceAndEnterRabbitHole, derives from this class and calls it first (issue #92: one
+        // frame less on every rabbit hole entry, docs/130 §11).
         public partial class RabbitHoleHook : Sims3.Gameplay.Abstracts.RabbitHole
         {
             static int[] sCounters;
             public override RabbitHoleTuningClass RabbitHoleTuning { get { return null; } } // never instantiated; required by the base class
-            public bool EnterHook(Sims3.Gameplay.Actors.Sim a, IRabbitHoleFollowers inst, BeforeEnteringRabbitHoleDelegate beforeEntering, bool canUseCar, Route.RouteMetaType routeMetaType, bool playRouteFailure)
+            // kRhdPass: the game's method runs next; else its result (rabbitholedirect entered or failed)
+            protected int EnterPre(Sims3.Gameplay.Actors.Sim a, IRabbitHoleFollowers inst, BeforeEnteringRabbitHoleDelegate beforeEntering, Route.RouteMetaType routeMetaType)
             {
                 if (sCounters == null) sCounters = PatchCounters();
                 sCounters[4]++;
-                if (ShortcutOn("rabbitholedirect")) { int d = RhDirect(a, inst, beforeEntering, routeMetaType); if (d != kRhdPass) return d == kRhdEntered; }
+                if (ShortcutOn("rabbitholedirect")) { int d = RhDirect(a, inst, beforeEntering, routeMetaType); if (d != kRhdPass) return d; }
                 Sims3.Gameplay.Abstracts.RabbitHole proxy = RabbitHoleProxy;
                 if (ShortcutOn("rabbithole") && proxy != null && proxy.EnterSlots.Count > 0 && TownieUnseen(a, inst != null ? inst.SimFollowers : null))
                 {
@@ -3693,10 +3707,8 @@ namespace Ts3Fixes
                         else sCounters[6]++;
                     }
                 }
-                return EnterOrig(a, inst, beforeEntering, canUseCar, routeMetaType, playRouteFailure);
+                return kRhdPass;
             }
-            public bool EnterOrig(Sims3.Gameplay.Actors.Sim a, IRabbitHoleFollowers inst, BeforeEnteringRabbitHoleDelegate beforeEntering, bool canUseCar, Route.RouteMetaType routeMetaType, bool playRouteFailure)
-            { return false; } // receives RabbitHole.RouteNearEntranceAndEnterRabbitHole's original header
         }
 
         // Shared by the lot-trip shortcuts: counts a call in [idx], and if the townie and the lot are both unseen and far
