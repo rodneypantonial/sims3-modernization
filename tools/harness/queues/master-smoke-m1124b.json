@@ -3,11 +3,11 @@
  "jobs": [
   {
    "id": "bp-m1124b-smoke",
-   "note": "[est 10 min] [natural play, no cheats] master set m1124b smoke, Baseline-BP-Spring, release defaults: version and \"OK   ea fix: VbFreeDelay\" read back, 0 script errors.",
+   "note": "[est 10 min] [natural play, no cheats] master set m1124b smoke, Baseline-BP-Spring, release defaults: version and \"OK   ea fix: VbFreeDelay\" read back, 0 script errors. Also reads back the release switches VbOwnerDelay=1 and DoorMemoX=3 on the release ini.",
    "asi": "game-copy/ts3native.asi.m1124b",
    "iniBase": "game-copy/ts3native.ini.m1124b",
    "fixesPackage": "game-copy/ts3fixes.package.m1124b",
-   "pinReason": "master set m1124b (0.36.303-m1124b, merge/m1124b d0721877c): asi d03869b4f9bf, ini 6865b89dbd73, ts3fixes 47a5f8350017, agent 828def21a735",
+   "pinReason": "master set m1124b (0.36.303-m1124b, merge/m1124b 3efeb41fc): asi d03869b4f9bf, ini 0a7cccaceef8, ts3fixes 47a5f8350017, agent 828def21a735",
    "releaseDefaults": true,
    "noiseCheck": false,
    "stopQueueOnFail": true,
@@ -16,7 +16,9 @@
    ],
    "logRequire": {
     "^ts3native 0\\.36\\.303-m1124b ": 1,
-    "^OK   ea fix: VbFreeDelay \\(docs/67 §44\\): VB wrappers freed 2000 ms": 1
+    "^OK   ea fix: VbFreeDelay \\(docs/67 §44\\): VB wrappers freed 2000 ms": 1,
+    "^OK   ea fix: VbOwnerDelay \\(docs/67 §44\\.1\\): draw owners of 0xA85DF0 freed 2000 ms": 1,
+    "^OK   door memo x: DoorMemoX=3 \\(": 1
    },
    "save": "Baseline-BP-Spring",
    "run": {
@@ -46,6 +48,25 @@
       "ts3native 0.36.302-dmxgen1124 2026-11-24 13:00:00",
       "ts3native 0.36.303-m1124b2 2026-11-25 00:30:00",
       "ts3native 0.36.302-eadmxgen1124 2026-11-24 13:00:00"
+     ]
+    },
+    "^OK   ea fix: VbOwnerDelay \\(docs/67 §44\\.1\\): draw owners of 0xA85DF0 freed 2000 ms": {
+     "match": [
+      "OK   ea fix: VbOwnerDelay (docs/67 §44.1): draw owners of 0xA85DF0 freed 2000 ms after their destructor, +0x70 cleared (late draw 0xA84D00 binds NULL, not a reused owner)"
+     ],
+     "noMatch": [
+      "SKIP ea fix: VbOwnerDelay (docs/67 §44.1): draw owners of 0xA85DF0 freed 2000 ms after their destructor, +0x70 cleared (late draw 0xA84D00 binds NULL, not a reused owner)",
+      "SKIP ea fix: VbOwnerDelay (docs/67 §44.1): owner dtor not mapped on this exe build",
+      "ea fix: VbOwnerDelay (docs/67 §44.1) off (VbOwnerDelay=0)"
+     ]
+    },
+    "^OK   door memo x: DoorMemoX=3 \\(": {
+     "match": [
+      "OK   door memo x: DoorMemoX=3 (answers from other jobs, ts3fixes doorgen inputs in the generation (acts once armed)), max age 250 ms, unlocked answers only (switch dmxMode +0x5014, --ab doormemox)"
+     ],
+     "noMatch": [
+      "OK   door memo x: DoorMemoX=2 (shadow: ask and compare), max age 250 ms, unlocked answers only (switch dmxMode +0x5014, --ab doormemox)",
+      "SKIP door memo x: DoorMemoX=3 needs the route snapshot's World_FireEvent hook and IC slots (snReady 0x2)"
      ]
     }
    },

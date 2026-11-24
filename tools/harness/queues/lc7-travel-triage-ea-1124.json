@@ -17,6 +17,7 @@
  "jobs": [
   {
    "id": "bp-trip-vanilla",
+   "scriptErrorsMax": 0,
    "note": "[est 12 min] A, harness baseline: our mods out (no ts3native, no ts3fixes), repro travel-roundtrip-bp. PASS = the flow works on EA BP vanilla; FAIL with the same stall = EA or harness, not ours.",
    "asi": "none",
    "ourMods": false,
