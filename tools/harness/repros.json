@@ -121000,6 +121000,16 @@
     "expect": "lineswitch_kept >= 1 with a \"lineswitch: kept, household without lineswitchhh: household Judy Bunch\" line, lineswitch_switched 0, lineswitch_errors 0; Judy waits for Lisa (EA's way).",
     "steps": [
       {
+        "cmd": "set_aging",
+        "args": {
+          "enabled": false
+        },
+        "note": "rerun2: aging off before the clock moves (Lisa Bunch's birthday is on day 15: rerun1 had a locked Have Birthday in her queue, the 1047 try Birthday Party pushes ahead of Judy's Use, so Judy never stood in the line and kept stayed 0)",
+        "waitS": 1,
+        "max": 300,
+        "setup": true
+      },
+      {
         "cmd": "switch_household",
         "args": {
           "household": "Bunch"
@@ -121132,12 +121142,29 @@
         "cmd": "list_interactions",
         "args": {
           "sim": "Judy Bunch",
-          "target": "@type:ToiletCheap"
+          "target": "@type:ToiletCheap",
+          "include_disabled": true
         },
-        "note": "Judy's menu on the home's cheap toilet (evidence: 'use' is on it)",
+        "note": "rerun2: Judy's menu on the home's cheap toilet, disabled entries too (why 'Use' is greyed out if it is), then poll until 'Use' is enabled (rerun1: the fixed 8 s after the teleports still gave an empty menu)",
         "waitS": 1,
         "max": 1500,
-        "optional": true
+        "optional": true,
+        "until": {
+          "cmd": "list_interactions",
+          "args": {
+            "sim": "Judy Bunch",
+            "target": "@type:ToiletCheap",
+            "query": "use"
+          },
+          "all": [
+            {
+              "path": "interactions.0.interaction",
+              "equals": "Use"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 60
+        }
       },
       {
         "cmd": "set_motive",
@@ -121722,7 +121749,7 @@
     "fix": "ts3fixes ReactOverlay.cs (reactoverlay, reactoverlayhh, reactoverlaylog) docs/686 §26",
     "save": "Baseline-SV-Spring: a new Jig household on a vacant lot (made active), the reactoverlay-force places",
     "note": "reactoverlay-force on the release defaults (reactoverlay on, reactoverlayhh off, only the log switch set): every forced reaction is a household one, so EA keeps it queued behind Watch TV and the watcher never overlays or drops it. The readwalk-force lot (Jig household, Sunset Valley new game) plus a TV; the same steps are the tail of readwalk-force, so one load runs both.",
-    "expect": "reactoverlay_queued >= 1; reactoverlay_now, _later, _dropped 0; errors 0; the ReactionInteraction stays queued behind Watch TV.",
+    "expect": "reactoverlay_queued >= 1; errors 0; each forced Bea reaction answers overlaid now 0, would 0, queued 1 (the household exemption at the call; the watcher's skip is covered by the household-without-reactoverlayhh why count); the ReactionInteraction stays queued behind Watch TV. reactoverlay_now / _later / _dropped are world-wide: NPCs of the save react on their own and are in scope (rerun1: later 2 = 'overlaid from the queue after 484 ms: npc Marty Keaton, PumpFist during PlayGame'), so they are no FAIL rule here.",
     "noKeepAlive": true,
     "steps": [
       {
@@ -122010,7 +122037,8 @@
           ]
         },
         "note": "defaults (household): a NowOrLater reaction while she watches: EA queues it behind Watch TV (would 1)",
-        "waitS": 2
+        "waitS": 2,
+        "mustMatch": "^force: (selected|household) Bea Jig, \\w+ during WatchTV \\(\\w+\\): PlayReaction True, overlaid now 0, would 0, queued 1"
       },
       {
         "cmd": "sim_where",
@@ -122052,8 +122080,9 @@
             "force:Bea Jig|Embarrassed"
           ]
         },
-        "note": "defaults (household): the overlay plays at once, nothing queued (overlaid now 1)",
-        "waitS": 2
+        "note": "defaults (household): EA's way again, queued behind Watch TV (the household exemption: overlaid now 0)",
+        "waitS": 2,
+        "mustMatch": "^force: (selected|household) Bea Jig, \\w+ during WatchTV \\(\\w+\\): PlayReaction True, overlaid now 0, would 0, queued 1"
       },
       {
         "cmd": "sim_where",
@@ -122072,7 +122101,8 @@
           ]
         },
         "note": "defaults (household): again",
-        "waitS": 2
+        "waitS": 2,
+        "mustMatch": "^force: (selected|household) Bea Jig, \\w+ during WatchTV \\(\\w+\\): PlayReaction True, overlaid now 0, would 0, queued 1"
       },
       {
         "cmd": "sim_where",
