@@ -6,7 +6,7 @@
   "jobs": [
     {
       "id": "lineswitch-force",
-      "note": "[est 12 min] Release defaults (no ini or switch overrides; only the repro's log switches): kLineSwitch on, kLineSwitchHh off, read back in the ts3fixes settings line. Repro lineswitch-force-defaults: the forced case is a household Sim, so the exemption must hold and the switch must still see it (counters lineswitch_kept>=1,lineswitch_switched<1,lineswitch_errors<1). 0 script errors. rerun2: aging off first (Lisa Bunch has her birthday on day 15: Have Birthday / Birthday Party pushes blocked the line) and the setup polls Judy's menu until Use is enabled (60 s cap) instead of a fixed 8 s.",
+      "note": "[est 12 min] Release defaults (no ini or switch overrides; only the repro's log switches): kLineSwitch on, kLineSwitchHh off, read back in the ts3fixes settings line. Repro lineswitch-force-defaults: the forced case is a household Sim, so the exemption must hold and the switch must still see it (counters lineswitch_kept>=1,lineswitch_switched<1,lineswitch_errors<1). 0 script errors. rerun2: aging off first (Lisa Bunch has her birthday on day 15: Have Birthday / Birthday Party pushes blocked the line) and the setup polls Judy's menu until Use is enabled (60 s cap) instead of a fixed 8 s. rerun2b: the kept line is logged as \"ts3fixes: lineswitch: kept, ...\" (userdiag.cpp logs every ts3fixes DiagLine with that prefix), so the logRequire carries it.",
       "asi": "game-copy/ts3native.asi.m1124c",
       "iniBase": "game-copy/ts3native.ini.m1124c",
       "fixesPackage": "game-copy/ts3fixes.package.m1124c",
@@ -20,7 +20,7 @@
       "logRequire": {
         "^ts3native 0\\.36\\.303-m1124b ": 1,
         "^ts3fixes: settings on: (.*, )?kLineSwitch(, |$)": 1,
-        "^lineswitch: kept, household without lineswitchhh: household Judy Bunch, ": 1
+        "^ts3fixes: lineswitch: kept, household without lineswitchhh: household Judy Bunch, ": 1
       },
       "save": "Baseline-SV-Spring",
       "run": {
@@ -67,13 +67,14 @@
             "ts3fixes: settings off: kLineSwitchHh"
           ]
         },
-        "^lineswitch: kept, household without lineswitchhh: household Judy Bunch, ": {
+        "^ts3fixes: lineswitch: kept, household without lineswitchhh: household Judy Bunch, ": {
           "match": [
-            "lineswitch: kept, household without lineswitchhh: household Judy Bunch, UseToilet ToiletCheap, waited 4.9 sim-min"
+            "ts3fixes: lineswitch: kept, household without lineswitchhh: household Judy Bunch, UseToilet ToiletCheap, waited 4.9 sim-min"
           ],
           "noMatch": [
-            "lineswitch: switched: household Judy Bunch, UseToilet ToiletCheap -> ToiletModerate (other room, 8.7 m, waited 2.0 sim-min)",
-            "lineswitch: kept, player's action: household Lisa Bunch, UseToilet ToiletCheap, waited 2.1 sim-min"
+            "ts3fixes: lineswitch: switched: household Judy Bunch, UseToilet ToiletCheap -> ToiletModerate (other room, 8.7 m, waited 2.0 sim-min)",
+            "ts3fixes: lineswitch: kept, player's action: household Lisa Bunch, UseToilet ToiletCheap, waited 2.1 sim-min",
+            "lineswitch: kept, household without lineswitchhh: household Judy Bunch, UseToilet ToiletCheap, waited 4.9 sim-min"
           ]
         }
       },

@@ -121139,6 +121139,15 @@
         "max": 300
       },
       {
+        "cmd": "set_active_sim",
+        "args": {
+          "sim": "Jack Bunch"
+        },
+        "note": "select Jack (home now): @type:ToiletCheap / ToiletModerate resolve nearest the SELECTED Sim, and switch_household selects whoever the game picks (EA laptop 2026-11-24: Ethan, away from home, so @type:ToiletCheap was a public Bargain John with an empty menu)",
+        "waitS": 2,
+        "max": 300
+      },
+      {
         "cmd": "list_interactions",
         "args": {
           "sim": "Judy Bunch",
@@ -121753,6 +121762,14 @@
     "noKeepAlive": true,
     "steps": [
       {
+        "cmd": "patches",
+        "args": {
+          "reactoverlaylog": true
+        },
+        "note": "log on from the start: every overlay / drop of the whole job is logged with its Sim scope (npc / household / selected), so the job-wide counters can be told apart",
+        "waitS": 1
+      },
+      {
         "cmd": "make_household",
         "args": {
           "name": "Jig",
@@ -121852,11 +121869,9 @@
         "args": {
           "type": "BedSingle",
           "name": "bed",
-          "x": 1193.6,
-          "y": 49.1,
-          "z": 1182.8
+          "near": "home"
         },
-        "note": "a single bed on the back lawn by Bo's ring (the pillow fight jig goes by it: within the 6 m clip walk)",
+        "note": "placed by the game near the home lot centre (was fixed x/z from the contributor lot: on another save the cheapest vacant lot differs, so the objects could land off the household lot = hollow). A single bed on the back lawn by Bo's ring (the pillow fight jig goes by it: within the 6 m clip walk)",
         "waitS": 3,
         "max": 300
       },
@@ -121865,9 +121880,7 @@
         "args": {
           "type": "Bookshelf",
           "name": "shelf",
-          "x": 1197.5,
-          "y": 49.1,
-          "z": 1192.5
+          "near": "home"
         },
         "note": "a bookshelf (its starter books: Read to Sleep needs a book)",
         "waitS": 3,
@@ -121973,9 +121986,7 @@
         "args": {
           "type": "TVCheap",
           "name": "tv",
-          "x": 1191.5,
-          "y": 49.1,
-          "z": 1190.5
+          "near": "home"
         },
         "note": "a TV in the yard: Watch TV is a still action with the arms free",
         "waitS": 3,
@@ -121987,12 +121998,12 @@
           "sims": [
             "Bea Jig"
           ],
-          "x": 1189.5,
-          "z": 1192.5,
+          "lot": "home",
+          "near": "TVCheap",
           "autonomy": false,
           "motives": true
         },
-        "note": "Bea near the TV",
+        "note": "Bea next to the home lot TV (lot + type: never another lot TV)",
         "waitS": 6
       },
       {
