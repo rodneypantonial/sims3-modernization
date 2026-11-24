@@ -1,5 +1,6 @@
 {
   "note": "Steam copy for m1124d (2026-11-24, merge/m1124d): pinned to RC set m1124d (0.36.305-m1124d: m1124c + lineswitch rerun5 + DoorMemoX fix 2); version read-back and its regexCases moved to 0.36.305-m1124d. Runs on Steam 1.67 + Apex latest + RTX Remix bridge (Bin state apex), agent m1124d (venue_hours, pet_adopt ownerLockDoor). [previous] EA laptop (EA app 1.69.47, TS3.exe, EA launch, DXVK, no Apex): verify of DoorMemoX fix 2, bugfix/doormemox-mismatch2-1124 416adf7a (docs/585 §9, ledger I-608-3/4), after eam1124c bp-vbowner-correct-1 logged door memo x shadow: answer 1, other job's 2 (25 ms before) for the bouncer Becca Bijou at door 0x28590035C1469290 (same Sim / door as §8). 5 x vb-owner-delete-stress + 2 x doormemox-venue-clock (forced clock flips at a single-gender door + P5c churn) in one game (reuseSession); every job reads back the writer hook counters line, DoorMemoX=3, DoorMemoXCheckEvery=1 (test-only: every valid row compared), DoorMemoXMs=250. Expected about 2 k compares per game minute, ~10 k per 5-min vbowner job, ~70 k for the queue: lowers the odds, does not reach the >= 10 M target (pre-fix rate 1 in ~900 k compares).",
+  "agentPackage": "game-copy/ts3agent.package.m1124d",
   "rewind": "auto",
   "stopQueueOnFail": false,
   "regexCases": {
@@ -111,7 +112,7 @@
       "asi": "game-copy/ts3native.asi.m1124d",
       "iniBase": "game-copy/ts3native.ini.m1124d",
       "fixesPackage": "game-copy/ts3fixes.package.m1124d",
-      "pinReason": "RC set m1124d (merge/m1124d e711f266f): asi 6c0a0087d744 (0.36.305-m1124d), ini 0a7cccaceef8, ts3fixes 4f55ae3d01d8, agent 7f4971c1599d (installed by probe-out/queue/chain-m1124d.sh) [previous] EA laptop: EA build 0.36.305-dmx2b-1124 = test/ea-m1124c + bugfix/doormemox-mismatch2-1124 (fix 416adf7a + writer-hook counters) (portable MSVC ea-build.bat), ini = eam1124c EA rc ini (byte-identical to eam1124b2), ts3fixes from the fix branch built against EA 1.69 refs; ts3agent from the fix branch (venue_hours lot / jump)",
+      "pinReason": "RC set m1124d (merge/m1124d e711f266f): asi 6c0a0087d744 (0.36.305-m1124d), ini 0a7cccaceef8, ts3fixes 4f55ae3d01d8, agent 18852232f1d7 (agentPackage) [previous] EA laptop: EA build 0.36.305-dmx2b-1124 = test/ea-m1124c + bugfix/doormemox-mismatch2-1124 (fix 416adf7a + writer-hook counters) (portable MSVC ea-build.bat), ini = eam1124c EA rc ini (byte-identical to eam1124b2), ts3fixes from the fix branch built against EA 1.69 refs; ts3agent from the fix branch (venue_hours lot / jump)",
       "releaseDefaults": true,
       "gameArgs": [
         "-disablestoryprogression"
@@ -156,8 +157,7 @@
       "logForbid": {
         "^FAIL door memo x: ": 0,
         "^door memo x shadow: ": 0
-      },
-      "agentPackage": "game-copy/eadmx2-1124/ts3agent.package"
+      }
     },
     {
       "id": "bp-dmx2s-vbowner-2",
@@ -165,7 +165,7 @@
       "asi": "game-copy/ts3native.asi.m1124d",
       "iniBase": "game-copy/ts3native.ini.m1124d",
       "fixesPackage": "game-copy/ts3fixes.package.m1124d",
-      "pinReason": "RC set m1124d (merge/m1124d e711f266f): asi 6c0a0087d744 (0.36.305-m1124d), ini 0a7cccaceef8, ts3fixes 4f55ae3d01d8, agent 7f4971c1599d (installed by probe-out/queue/chain-m1124d.sh) [previous] EA laptop: EA build 0.36.305-dmx2b-1124 = test/ea-m1124c + bugfix/doormemox-mismatch2-1124 (fix 416adf7a + writer-hook counters) (portable MSVC ea-build.bat), ini = eam1124c EA rc ini (byte-identical to eam1124b2), ts3fixes from the fix branch built against EA 1.69 refs; ts3agent from the fix branch (venue_hours lot / jump)",
+      "pinReason": "RC set m1124d (merge/m1124d e711f266f): asi 6c0a0087d744 (0.36.305-m1124d), ini 0a7cccaceef8, ts3fixes 4f55ae3d01d8, agent 18852232f1d7 (agentPackage) [previous] EA laptop: EA build 0.36.305-dmx2b-1124 = test/ea-m1124c + bugfix/doormemox-mismatch2-1124 (fix 416adf7a + writer-hook counters) (portable MSVC ea-build.bat), ini = eam1124c EA rc ini (byte-identical to eam1124b2), ts3fixes from the fix branch built against EA 1.69 refs; ts3agent from the fix branch (venue_hours lot / jump)",
       "releaseDefaults": true,
       "gameArgs": [
         "-disablestoryprogression"
@@ -210,8 +210,7 @@
       "logForbid": {
         "^FAIL door memo x: ": 0,
         "^door memo x shadow: ": 0
-      },
-      "agentPackage": "game-copy/eadmx2-1124/ts3agent.package"
+      }
     },
     {
       "id": "bp-dmx2s-vbowner-3",
@@ -219,7 +218,7 @@
       "asi": "game-copy/ts3native.asi.m1124d",
       "iniBase": "game-copy/ts3native.ini.m1124d",
       "fixesPackage": "game-copy/ts3fixes.package.m1124d",
-      "pinReason": "RC set m1124d (merge/m1124d e711f266f): asi 6c0a0087d744 (0.36.305-m1124d), ini 0a7cccaceef8, ts3fixes 4f55ae3d01d8, agent 7f4971c1599d (installed by probe-out/queue/chain-m1124d.sh) [previous] EA laptop: EA build 0.36.305-dmx2b-1124 = test/ea-m1124c + bugfix/doormemox-mismatch2-1124 (fix 416adf7a + writer-hook counters) (portable MSVC ea-build.bat), ini = eam1124c EA rc ini (byte-identical to eam1124b2), ts3fixes from the fix branch built against EA 1.69 refs; ts3agent from the fix branch (venue_hours lot / jump)",
+      "pinReason": "RC set m1124d (merge/m1124d e711f266f): asi 6c0a0087d744 (0.36.305-m1124d), ini 0a7cccaceef8, ts3fixes 4f55ae3d01d8, agent 18852232f1d7 (agentPackage) [previous] EA laptop: EA build 0.36.305-dmx2b-1124 = test/ea-m1124c + bugfix/doormemox-mismatch2-1124 (fix 416adf7a + writer-hook counters) (portable MSVC ea-build.bat), ini = eam1124c EA rc ini (byte-identical to eam1124b2), ts3fixes from the fix branch built against EA 1.69 refs; ts3agent from the fix branch (venue_hours lot / jump)",
       "releaseDefaults": true,
       "gameArgs": [
         "-disablestoryprogression"
@@ -264,8 +263,7 @@
       "logForbid": {
         "^FAIL door memo x: ": 0,
         "^door memo x shadow: ": 0
-      },
-      "agentPackage": "game-copy/eadmx2-1124/ts3agent.package"
+      }
     },
     {
       "id": "bp-dmx2s-vbowner-4",
@@ -273,7 +271,7 @@
       "asi": "game-copy/ts3native.asi.m1124d",
       "iniBase": "game-copy/ts3native.ini.m1124d",
       "fixesPackage": "game-copy/ts3fixes.package.m1124d",
-      "pinReason": "RC set m1124d (merge/m1124d e711f266f): asi 6c0a0087d744 (0.36.305-m1124d), ini 0a7cccaceef8, ts3fixes 4f55ae3d01d8, agent 7f4971c1599d (installed by probe-out/queue/chain-m1124d.sh) [previous] EA laptop: EA build 0.36.305-dmx2b-1124 = test/ea-m1124c + bugfix/doormemox-mismatch2-1124 (fix 416adf7a + writer-hook counters) (portable MSVC ea-build.bat), ini = eam1124c EA rc ini (byte-identical to eam1124b2), ts3fixes from the fix branch built against EA 1.69 refs; ts3agent from the fix branch (venue_hours lot / jump)",
+      "pinReason": "RC set m1124d (merge/m1124d e711f266f): asi 6c0a0087d744 (0.36.305-m1124d), ini 0a7cccaceef8, ts3fixes 4f55ae3d01d8, agent 18852232f1d7 (agentPackage) [previous] EA laptop: EA build 0.36.305-dmx2b-1124 = test/ea-m1124c + bugfix/doormemox-mismatch2-1124 (fix 416adf7a + writer-hook counters) (portable MSVC ea-build.bat), ini = eam1124c EA rc ini (byte-identical to eam1124b2), ts3fixes from the fix branch built against EA 1.69 refs; ts3agent from the fix branch (venue_hours lot / jump)",
       "releaseDefaults": true,
       "gameArgs": [
         "-disablestoryprogression"
@@ -318,8 +316,7 @@
       "logForbid": {
         "^FAIL door memo x: ": 0,
         "^door memo x shadow: ": 0
-      },
-      "agentPackage": "game-copy/eadmx2-1124/ts3agent.package"
+      }
     },
     {
       "id": "bp-dmx2s-vbowner-5",
@@ -327,7 +324,7 @@
       "asi": "game-copy/ts3native.asi.m1124d",
       "iniBase": "game-copy/ts3native.ini.m1124d",
       "fixesPackage": "game-copy/ts3fixes.package.m1124d",
-      "pinReason": "RC set m1124d (merge/m1124d e711f266f): asi 6c0a0087d744 (0.36.305-m1124d), ini 0a7cccaceef8, ts3fixes 4f55ae3d01d8, agent 7f4971c1599d (installed by probe-out/queue/chain-m1124d.sh) [previous] EA laptop: EA build 0.36.305-dmx2b-1124 = test/ea-m1124c + bugfix/doormemox-mismatch2-1124 (fix 416adf7a + writer-hook counters) (portable MSVC ea-build.bat), ini = eam1124c EA rc ini (byte-identical to eam1124b2), ts3fixes from the fix branch built against EA 1.69 refs; ts3agent from the fix branch (venue_hours lot / jump)",
+      "pinReason": "RC set m1124d (merge/m1124d e711f266f): asi 6c0a0087d744 (0.36.305-m1124d), ini 0a7cccaceef8, ts3fixes 4f55ae3d01d8, agent 18852232f1d7 (agentPackage) [previous] EA laptop: EA build 0.36.305-dmx2b-1124 = test/ea-m1124c + bugfix/doormemox-mismatch2-1124 (fix 416adf7a + writer-hook counters) (portable MSVC ea-build.bat), ini = eam1124c EA rc ini (byte-identical to eam1124b2), ts3fixes from the fix branch built against EA 1.69 refs; ts3agent from the fix branch (venue_hours lot / jump)",
       "releaseDefaults": true,
       "gameArgs": [
         "-disablestoryprogression"
@@ -372,8 +369,7 @@
       "logForbid": {
         "^FAIL door memo x: ": 0,
         "^door memo x shadow: ": 0
-      },
-      "agentPackage": "game-copy/eadmx2-1124/ts3agent.package"
+      }
     },
     {
       "id": "bp-dmx2s-venueclock-1",
@@ -381,7 +377,7 @@
       "asi": "game-copy/ts3native.asi.m1124d",
       "iniBase": "game-copy/ts3native.ini.m1124d",
       "fixesPackage": "game-copy/ts3fixes.package.m1124d",
-      "pinReason": "RC set m1124d (merge/m1124d e711f266f): asi 6c0a0087d744 (0.36.305-m1124d), ini 0a7cccaceef8, ts3fixes 4f55ae3d01d8, agent 7f4971c1599d (installed by probe-out/queue/chain-m1124d.sh) [previous] EA laptop: EA build 0.36.305-dmx2b-1124 = test/ea-m1124c + bugfix/doormemox-mismatch2-1124 (fix 416adf7a + writer-hook counters) (portable MSVC ea-build.bat), ini = eam1124c EA rc ini (byte-identical to eam1124b2), ts3fixes from the fix branch built against EA 1.69 refs; ts3agent from the fix branch (venue_hours lot / jump)",
+      "pinReason": "RC set m1124d (merge/m1124d e711f266f): asi 6c0a0087d744 (0.36.305-m1124d), ini 0a7cccaceef8, ts3fixes 4f55ae3d01d8, agent 18852232f1d7 (agentPackage) [previous] EA laptop: EA build 0.36.305-dmx2b-1124 = test/ea-m1124c + bugfix/doormemox-mismatch2-1124 (fix 416adf7a + writer-hook counters) (portable MSVC ea-build.bat), ini = eam1124c EA rc ini (byte-identical to eam1124b2), ts3fixes from the fix branch built against EA 1.69 refs; ts3agent from the fix branch (venue_hours lot / jump)",
       "releaseDefaults": true,
       "gameArgs": [
         "-disablestoryprogression"
@@ -428,8 +424,7 @@
       "logForbid": {
         "^FAIL door memo x: ": 0,
         "^door memo x shadow: ": 0
-      },
-      "agentPackage": "game-copy/eadmx2-1124/ts3agent.package"
+      }
     },
     {
       "id": "bp-dmx2s-venueclock-2",
@@ -437,7 +432,7 @@
       "asi": "game-copy/ts3native.asi.m1124d",
       "iniBase": "game-copy/ts3native.ini.m1124d",
       "fixesPackage": "game-copy/ts3fixes.package.m1124d",
-      "pinReason": "RC set m1124d (merge/m1124d e711f266f): asi 6c0a0087d744 (0.36.305-m1124d), ini 0a7cccaceef8, ts3fixes 4f55ae3d01d8, agent 7f4971c1599d (installed by probe-out/queue/chain-m1124d.sh) [previous] EA laptop: EA build 0.36.305-dmx2b-1124 = test/ea-m1124c + bugfix/doormemox-mismatch2-1124 (fix 416adf7a + writer-hook counters) (portable MSVC ea-build.bat), ini = eam1124c EA rc ini (byte-identical to eam1124b2), ts3fixes from the fix branch built against EA 1.69 refs; ts3agent from the fix branch (venue_hours lot / jump)",
+      "pinReason": "RC set m1124d (merge/m1124d e711f266f): asi 6c0a0087d744 (0.36.305-m1124d), ini 0a7cccaceef8, ts3fixes 4f55ae3d01d8, agent 18852232f1d7 (agentPackage) [previous] EA laptop: EA build 0.36.305-dmx2b-1124 = test/ea-m1124c + bugfix/doormemox-mismatch2-1124 (fix 416adf7a + writer-hook counters) (portable MSVC ea-build.bat), ini = eam1124c EA rc ini (byte-identical to eam1124b2), ts3fixes from the fix branch built against EA 1.69 refs; ts3agent from the fix branch (venue_hours lot / jump)",
       "releaseDefaults": true,
       "gameArgs": [
         "-disablestoryprogression"
@@ -484,8 +479,7 @@
       "logForbid": {
         "^FAIL door memo x: ": 0,
         "^door memo x shadow: ": 0
-      },
-      "agentPackage": "game-copy/eadmx2-1124/ts3agent.package"
+      }
     }
   ]
 }

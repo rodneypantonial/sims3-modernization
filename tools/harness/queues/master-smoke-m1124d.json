@@ -1,5 +1,6 @@
 {
   "note": "m1124d repin (2026-11-24, merge/m1124d): pinned to RC set m1124d (0.36.305-m1124d: m1124c + lineswitch rerun5 + DoorMemoX fix 2); version read-back and its regexCases moved to 0.36.305-m1124d. [previous] m1124c repin (2026-11-24, merge/m1124c, final RC): master-smoke-m1124b.json pinned to set m1124c (asi/ini/agent bytes of m1124b, ts3fixes of hookflat-1124); version read-back stays 0.36.303-m1124b (Steam asi bytes unchanged). [previous] m1124b repin (2026-11-24, merge/m1124b): copy of master-smoke-m1124.json pinned to master set m1124b (0.36.303-m1124b); version read-back and its regexCases moved to 0.36.303-m1124b. [previous] m1124 repin (2026-11-24, merge/rc-1124): copy of master-smoke-m1123.json pinned to master set m1124 (0.36.301-m1124); version read-backs and their regexCases moved to 0.36.301-m1124. [previous] master-smoke-m1123 (2026-11-23): master-smoke-m1122 repinned to master set m1123 (0.36.299-m1123; asi + ini + ts3fixes from game-copy/*.m1123, agent installed by probe-out/queue/chain-m1123.sh). [previous] master-smoke-m1122: smoke of master set m1122 (0.36.299-m1122, merge/unseen-worldscale-1122) on Apex + RTX Remix bridge (Bin state apex, set by probe-out/queue/chain-watergrid-m1122.sh). Pass = no crash, no hang, version and the VbFreeDelay fix (2000 ms, ON in the release ini) read back, 0 script errors.",
+  "agentPackage": "game-copy/ts3agent.package.m1124d",
   "jobs": [
     {
       "id": "bp-m1124d-smoke",
@@ -7,7 +8,7 @@
       "asi": "game-copy/ts3native.asi.m1124d",
       "iniBase": "game-copy/ts3native.ini.m1124d",
       "fixesPackage": "game-copy/ts3fixes.package.m1124d",
-      "pinReason": "RC set m1124d (merge/m1124d e711f266f): asi 6c0a0087d744 (0.36.305-m1124d), ini 0a7cccaceef8, ts3fixes 4f55ae3d01d8, agent 7f4971c1599d (installed by probe-out/queue/chain-m1124d.sh) [previous] final RC set m1124c (merge/m1124c 94ca4729a): asi d03869b4f9bf (0.36.303-m1124b), ini 0a7cccaceef8, ts3fixes 8e7c4d2e7526 (hookflat), agent 891a73c45f1a [previous] master set m1124b (0.36.303-m1124b, merge/m1124b faeb5436e): asi d03869b4f9bf, ini 0a7cccaceef8, ts3fixes 619a552ed189, agent 891a73c45f1a; + Dalexlol #715 lineswitch, #716 reactoverlay",
+      "pinReason": "RC set m1124d (merge/m1124d e711f266f): asi 6c0a0087d744 (0.36.305-m1124d), ini 0a7cccaceef8, ts3fixes 4f55ae3d01d8, agent 18852232f1d7 (agentPackage) [previous] final RC set m1124c (merge/m1124c 94ca4729a): asi d03869b4f9bf (0.36.303-m1124b), ini 0a7cccaceef8, ts3fixes 8e7c4d2e7526 (hookflat), agent 891a73c45f1a [previous] master set m1124b (0.36.303-m1124b, merge/m1124b faeb5436e): asi d03869b4f9bf, ini 0a7cccaceef8, ts3fixes 619a552ed189, agent 891a73c45f1a; + Dalexlol #715 lineswitch, #716 reactoverlay",
       "releaseDefaults": true,
       "noiseCheck": false,
       "stopQueueOnFail": true,

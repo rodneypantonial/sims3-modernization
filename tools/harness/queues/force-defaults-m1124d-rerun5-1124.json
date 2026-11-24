@@ -1,5 +1,6 @@
 {
   "note": "m1124d repin (2026-11-24, merge/m1124d): pinned to RC set m1124d (0.36.305-m1124d: m1124c + lineswitch rerun5 + DoorMemoX fix 2); version read-back and its regexCases moved to 0.36.305-m1124d. [previous] force-defaults-m1124c-rerun5-1124 (2026-11-24): lineswitch-force only, set m1124c. rerun4 (chain-m1124c-fd4): Judy did stand in the line (linewait: waited 8.6 sim-min, line length 1, got turn) but lineswitch_plans stayed 0 in the 150 s poll and no kept line was logged; the free twin depended on Jack's own use time. Fix bugfix/lineswitch-race-1124: deterministic shape, Jack freed on cue while Judy waits.",
+  "agentPackage": "game-copy/ts3agent.package.m1124d",
   "rewind": "off",
   "stopQueueOnFail": false,
   "regexCases": {},
@@ -10,7 +11,7 @@
       "asi": "game-copy/ts3native.asi.m1124d",
       "iniBase": "game-copy/ts3native.ini.m1124d",
       "fixesPackage": "game-copy/ts3fixes.package.m1124d",
-      "pinReason": "RC set m1124d (merge/m1124d e711f266f): asi 6c0a0087d744 (0.36.305-m1124d), ini 0a7cccaceef8, ts3fixes 4f55ae3d01d8, agent 7f4971c1599d (installed by probe-out/queue/chain-m1124d.sh) [previous] final RC set m1124c (merge/m1124c 705b33b87; asi d03869b4f9bf = 0.36.303-m1124b bytes, ini 0a7cccaceef8, ts3fixes 8e7c4d2e7526 hookflat, agent 891a73c45f1a); Dalexlol #715 lineswitch, #716 reactoverlay ON",
+      "pinReason": "RC set m1124d (merge/m1124d e711f266f): asi 6c0a0087d744 (0.36.305-m1124d), ini 0a7cccaceef8, ts3fixes 4f55ae3d01d8, agent 18852232f1d7 (agentPackage) [previous] final RC set m1124c (merge/m1124c 705b33b87; asi d03869b4f9bf = 0.36.303-m1124b bytes, ini 0a7cccaceef8, ts3fixes 8e7c4d2e7526 hookflat, agent 891a73c45f1a); Dalexlol #715 lineswitch, #716 reactoverlay ON",
       "releaseDefaults": true,
       "noiseCheck": false,
       "stopQueueOnFail": false,

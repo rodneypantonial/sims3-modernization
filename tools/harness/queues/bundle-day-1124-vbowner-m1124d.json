@@ -1,5 +1,6 @@
 {
   "note": "m1124d repin, vbowner jobs 1-6 only (2026-11-24, merge/m1124d): pinned to RC set m1124d (0.36.305-m1124d: m1124c + lineswitch rerun5 + DoorMemoX fix 2); version read-back and its regexCases moved to 0.36.305-m1124d. [previous] m1124c repin (2026-11-24, merge/m1124c, final RC): bundle-day-1124-correct-m1124b-rerun1-1124.json pinned to set m1124c (asi/ini/agent bytes of m1124b, ts3fixes of hookflat-1124); version read-back stays 0.36.303-m1124b (Steam asi bytes unchanged). [previous] bundle-day-1124-correct-m1124b-rerun1-1124: jobs 2-9 of bundle-day-1124-correct-m1124b again, same m1124b pins. chain-m1124b: bp-vbowner-correct-1 FAIL early, VB guard / VbFreeDelay / VbOwnerDelay 0 lines at the repro end, but all three are in the job ts3native.log (lines 250, 289, 292). Harness bug: the early logRequire guard read ts3native.log as latin1, so the UTF-8 \"§\" became \"Â§\" and every §44 rule missed; the end check reads utf8. Fix: bugfix/early-log-utf8-1124 (queue.ts ruleLogText, one reader for both checks). Run only with that fix in the harness checkout, or the same 3 rules FAIL early again. [source] DoorMemoX verify folded into bp-vbowner-correct-1..6 (shadow check on, DoorMemoX=3 read-backs, 0 mismatch). m1124b repin (2026-11-24, merge/m1124b): bundle-day-1124-correct pinned to master set m1124b (0.36.303-m1124b); sv-pausegate-unseen-hold-pause now waits on @ufwHeldNow (06c8176b) and keeps the read-only sites-loop diag reads. [previous] bundle-day-1124-correct (2026-11-24, WRITTEN, NOT RUN): one combined build (bundle1124 = pausegate-all + vbowner4 + cp34b + cp4b2 on m1123c, branch test/bundle-day-1124, not master) and one correctness queue for four day queues (pausegate-rerun-1124, vbowner-correct-1124-rerun1-1124, cp34-lanea-correct-1123-rerun1-1124, cp4b-correct-1123-rerun1-1124), grouped per world: Baseline-BP (pausegate 4 windows in one load; vbowner 6 jobs on one more load via reuseSession), Baseline-SV-Spring (pausegate unseen hold), Baseline-BP-Spring (cp34 + cp4b travel / save-reload, own job). Every source check kept (mustMatch steps in the repros, logRequire / logForbid unions, nativeRequire, fixesRequire). Bin state apex + RTX Remix bridge, Apex latest. Est ~112 min vs ~200 min as separate jobs. No IP job (cp4b ip-lanea-m8-pan stays out, hollow).",
+  "agentPackage": "game-copy/ts3agent.package.m1124d",
   "rewind": "auto",
   "stopQueueOnFail": false,
   "regexCases": {
@@ -316,7 +317,7 @@
       "asi": "game-copy/ts3native.asi.m1124d",
       "iniBase": "game-copy/ts3native.ini.m1124d",
       "fixesPackage": "game-copy/ts3fixes.package.m1124d",
-      "pinReason": "RC set m1124d (merge/m1124d e711f266f): asi 6c0a0087d744 (0.36.305-m1124d), ini 0a7cccaceef8, ts3fixes 4f55ae3d01d8, agent 7f4971c1599d (installed by probe-out/queue/chain-m1124d.sh) [previous] final RC set m1124c (merge/m1124c 94ca4729a): asi d03869b4f9bf (0.36.303-m1124b), ini 0a7cccaceef8, ts3fixes 8e7c4d2e7526 (hookflat), agent 891a73c45f1a [previous] master set m1124b (0.36.303-m1124b, merge/m1124b faeb5436e): asi d03869b4f9bf, ini 0a7cccaceef8, ts3fixes 619a552ed189, agent 891a73c45f1a; + Dalexlol #715 lineswitch, #716 reactoverlay",
+      "pinReason": "RC set m1124d (merge/m1124d e711f266f): asi 6c0a0087d744 (0.36.305-m1124d), ini 0a7cccaceef8, ts3fixes 4f55ae3d01d8, agent 18852232f1d7 (agentPackage) [previous] final RC set m1124c (merge/m1124c 94ca4729a): asi d03869b4f9bf (0.36.303-m1124b), ini 0a7cccaceef8, ts3fixes 8e7c4d2e7526 (hookflat), agent 891a73c45f1a [previous] master set m1124b (0.36.303-m1124b, merge/m1124b faeb5436e): asi d03869b4f9bf, ini 0a7cccaceef8, ts3fixes 619a552ed189, agent 891a73c45f1a; + Dalexlol #715 lineswitch, #716 reactoverlay",
       "releaseDefaults": true,
       "gameArgs": [
         "-disablestoryprogression"
@@ -375,7 +376,7 @@
       "asi": "game-copy/ts3native.asi.m1124d",
       "iniBase": "game-copy/ts3native.ini.m1124d",
       "fixesPackage": "game-copy/ts3fixes.package.m1124d",
-      "pinReason": "RC set m1124d (merge/m1124d e711f266f): asi 6c0a0087d744 (0.36.305-m1124d), ini 0a7cccaceef8, ts3fixes 4f55ae3d01d8, agent 7f4971c1599d (installed by probe-out/queue/chain-m1124d.sh) [previous] final RC set m1124c (merge/m1124c 94ca4729a): asi d03869b4f9bf (0.36.303-m1124b), ini 0a7cccaceef8, ts3fixes 8e7c4d2e7526 (hookflat), agent 891a73c45f1a [previous] master set m1124b (0.36.303-m1124b, merge/m1124b faeb5436e): asi d03869b4f9bf, ini 0a7cccaceef8, ts3fixes 619a552ed189, agent 891a73c45f1a; + Dalexlol #715 lineswitch, #716 reactoverlay",
+      "pinReason": "RC set m1124d (merge/m1124d e711f266f): asi 6c0a0087d744 (0.36.305-m1124d), ini 0a7cccaceef8, ts3fixes 4f55ae3d01d8, agent 18852232f1d7 (agentPackage) [previous] final RC set m1124c (merge/m1124c 94ca4729a): asi d03869b4f9bf (0.36.303-m1124b), ini 0a7cccaceef8, ts3fixes 8e7c4d2e7526 (hookflat), agent 891a73c45f1a [previous] master set m1124b (0.36.303-m1124b, merge/m1124b faeb5436e): asi d03869b4f9bf, ini 0a7cccaceef8, ts3fixes 619a552ed189, agent 891a73c45f1a; + Dalexlol #715 lineswitch, #716 reactoverlay",
       "releaseDefaults": true,
       "gameArgs": [
         "-disablestoryprogression"
@@ -433,7 +434,7 @@
       "asi": "game-copy/ts3native.asi.m1124d",
       "iniBase": "game-copy/ts3native.ini.m1124d",
       "fixesPackage": "game-copy/ts3fixes.package.m1124d",
-      "pinReason": "RC set m1124d (merge/m1124d e711f266f): asi 6c0a0087d744 (0.36.305-m1124d), ini 0a7cccaceef8, ts3fixes 4f55ae3d01d8, agent 7f4971c1599d (installed by probe-out/queue/chain-m1124d.sh) [previous] final RC set m1124c (merge/m1124c 94ca4729a): asi d03869b4f9bf (0.36.303-m1124b), ini 0a7cccaceef8, ts3fixes 8e7c4d2e7526 (hookflat), agent 891a73c45f1a [previous] master set m1124b (0.36.303-m1124b, merge/m1124b faeb5436e): asi d03869b4f9bf, ini 0a7cccaceef8, ts3fixes 619a552ed189, agent 891a73c45f1a; + Dalexlol #715 lineswitch, #716 reactoverlay",
+      "pinReason": "RC set m1124d (merge/m1124d e711f266f): asi 6c0a0087d744 (0.36.305-m1124d), ini 0a7cccaceef8, ts3fixes 4f55ae3d01d8, agent 18852232f1d7 (agentPackage) [previous] final RC set m1124c (merge/m1124c 94ca4729a): asi d03869b4f9bf (0.36.303-m1124b), ini 0a7cccaceef8, ts3fixes 8e7c4d2e7526 (hookflat), agent 891a73c45f1a [previous] master set m1124b (0.36.303-m1124b, merge/m1124b faeb5436e): asi d03869b4f9bf, ini 0a7cccaceef8, ts3fixes 619a552ed189, agent 891a73c45f1a; + Dalexlol #715 lineswitch, #716 reactoverlay",
       "releaseDefaults": true,
       "gameArgs": [
         "-disablestoryprogression"
@@ -491,7 +492,7 @@
       "asi": "game-copy/ts3native.asi.m1124d",
       "iniBase": "game-copy/ts3native.ini.m1124d",
       "fixesPackage": "game-copy/ts3fixes.package.m1124d",
-      "pinReason": "RC set m1124d (merge/m1124d e711f266f): asi 6c0a0087d744 (0.36.305-m1124d), ini 0a7cccaceef8, ts3fixes 4f55ae3d01d8, agent 7f4971c1599d (installed by probe-out/queue/chain-m1124d.sh) [previous] final RC set m1124c (merge/m1124c 94ca4729a): asi d03869b4f9bf (0.36.303-m1124b), ini 0a7cccaceef8, ts3fixes 8e7c4d2e7526 (hookflat), agent 891a73c45f1a [previous] master set m1124b (0.36.303-m1124b, merge/m1124b faeb5436e): asi d03869b4f9bf, ini 0a7cccaceef8, ts3fixes 619a552ed189, agent 891a73c45f1a; + Dalexlol #715 lineswitch, #716 reactoverlay",
+      "pinReason": "RC set m1124d (merge/m1124d e711f266f): asi 6c0a0087d744 (0.36.305-m1124d), ini 0a7cccaceef8, ts3fixes 4f55ae3d01d8, agent 18852232f1d7 (agentPackage) [previous] final RC set m1124c (merge/m1124c 94ca4729a): asi d03869b4f9bf (0.36.303-m1124b), ini 0a7cccaceef8, ts3fixes 8e7c4d2e7526 (hookflat), agent 891a73c45f1a [previous] master set m1124b (0.36.303-m1124b, merge/m1124b faeb5436e): asi d03869b4f9bf, ini 0a7cccaceef8, ts3fixes 619a552ed189, agent 891a73c45f1a; + Dalexlol #715 lineswitch, #716 reactoverlay",
       "releaseDefaults": true,
       "gameArgs": [
         "-disablestoryprogression"
@@ -549,7 +550,7 @@
       "asi": "game-copy/ts3native.asi.m1124d",
       "iniBase": "game-copy/ts3native.ini.m1124d",
       "fixesPackage": "game-copy/ts3fixes.package.m1124d",
-      "pinReason": "RC set m1124d (merge/m1124d e711f266f): asi 6c0a0087d744 (0.36.305-m1124d), ini 0a7cccaceef8, ts3fixes 4f55ae3d01d8, agent 7f4971c1599d (installed by probe-out/queue/chain-m1124d.sh) [previous] final RC set m1124c (merge/m1124c 94ca4729a): asi d03869b4f9bf (0.36.303-m1124b), ini 0a7cccaceef8, ts3fixes 8e7c4d2e7526 (hookflat), agent 891a73c45f1a [previous] master set m1124b (0.36.303-m1124b, merge/m1124b faeb5436e): asi d03869b4f9bf, ini 0a7cccaceef8, ts3fixes 619a552ed189, agent 891a73c45f1a; + Dalexlol #715 lineswitch, #716 reactoverlay",
+      "pinReason": "RC set m1124d (merge/m1124d e711f266f): asi 6c0a0087d744 (0.36.305-m1124d), ini 0a7cccaceef8, ts3fixes 4f55ae3d01d8, agent 18852232f1d7 (agentPackage) [previous] final RC set m1124c (merge/m1124c 94ca4729a): asi d03869b4f9bf (0.36.303-m1124b), ini 0a7cccaceef8, ts3fixes 8e7c4d2e7526 (hookflat), agent 891a73c45f1a [previous] master set m1124b (0.36.303-m1124b, merge/m1124b faeb5436e): asi d03869b4f9bf, ini 0a7cccaceef8, ts3fixes 619a552ed189, agent 891a73c45f1a; + Dalexlol #715 lineswitch, #716 reactoverlay",
       "releaseDefaults": true,
       "gameArgs": [
         "-disablestoryprogression"
@@ -607,7 +608,7 @@
       "asi": "game-copy/ts3native.asi.m1124d",
       "iniBase": "game-copy/ts3native.ini.m1124d",
       "fixesPackage": "game-copy/ts3fixes.package.m1124d",
-      "pinReason": "RC set m1124d (merge/m1124d e711f266f): asi 6c0a0087d744 (0.36.305-m1124d), ini 0a7cccaceef8, ts3fixes 4f55ae3d01d8, agent 7f4971c1599d (installed by probe-out/queue/chain-m1124d.sh) [previous] final RC set m1124c (merge/m1124c 94ca4729a): asi d03869b4f9bf (0.36.303-m1124b), ini 0a7cccaceef8, ts3fixes 8e7c4d2e7526 (hookflat), agent 891a73c45f1a [previous] master set m1124b (0.36.303-m1124b, merge/m1124b faeb5436e): asi d03869b4f9bf, ini 0a7cccaceef8, ts3fixes 619a552ed189, agent 891a73c45f1a; + Dalexlol #715 lineswitch, #716 reactoverlay",
+      "pinReason": "RC set m1124d (merge/m1124d e711f266f): asi 6c0a0087d744 (0.36.305-m1124d), ini 0a7cccaceef8, ts3fixes 4f55ae3d01d8, agent 18852232f1d7 (agentPackage) [previous] final RC set m1124c (merge/m1124c 94ca4729a): asi d03869b4f9bf (0.36.303-m1124b), ini 0a7cccaceef8, ts3fixes 8e7c4d2e7526 (hookflat), agent 891a73c45f1a [previous] master set m1124b (0.36.303-m1124b, merge/m1124b faeb5436e): asi d03869b4f9bf, ini 0a7cccaceef8, ts3fixes 619a552ed189, agent 891a73c45f1a; + Dalexlol #715 lineswitch, #716 reactoverlay",
       "releaseDefaults": true,
       "gameArgs": [
         "-disablestoryprogression"
