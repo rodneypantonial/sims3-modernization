@@ -1,5 +1,5 @@
 {
-  "note": "[rerun of bundle-day-1124-vb-rest bp-vbowner-correct-3, 2026-11-24, WRITTEN, NOT RUN] FAIL was a harness bug: buy_delete_objects destroyed a placed stereo a household Sim danced to (EA NRE Stereo.ToggleStereo, ScriptError 12-16-09). Install ts3agent.package.pickupgate1124 (agent asks HandToolAllowUserPickup like the hand tool) before the run; same bundle1124 game build otherwise. Fresh start. | [rerun of bundle-day-1124-vb jobs 3-6] bundle-day-1124-correct (2026-11-24, WRITTEN, NOT RUN): one combined build (bundle1124 = pausegate-all + vbowner4 + cp34b + cp4b2 on m1123c, branch test/bundle-day-1124, not master) and one correctness queue for four day queues (pausegate-rerun-1124, vbowner-correct-1124-rerun1-1124, cp34-lanea-correct-1123-rerun1-1124, cp4b-correct-1123-rerun1-1124), grouped per world: Baseline-BP (pausegate 4 windows in one load; vbowner 6 jobs on one more load via reuseSession), Baseline-SV-Spring (pausegate unseen hold), Baseline-BP-Spring (cp34 + cp4b travel / save-reload, own job). Every source check kept (mustMatch steps in the repros, logRequire / logForbid unions, nativeRequire, fixesRequire). Bin state apex + RTX Remix bridge, Apex latest. Est ~112 min vs ~200 min as separate jobs. No IP job (cp4b ip-lanea-m8-pan stays out, hollow). | VB: the 6 vbowner jobs on bundle1124 with ts3agent vbowner3 (place_objects skips proxy-less products).",
+  "note": "[rerun of bundle-day-1124-vb-rest bp-vbowner-correct-3..6, 2026-11-24, WRITTEN, NOT RUN] FAIL was a harness bug: buy_delete_objects destroyed a placed stereo a household Sim danced to (EA NRE Stereo.ToggleStereo, ScriptError 12-16-09). Install ts3agent.package.pickupgate1124 (agent asks HandToolAllowUserPickup like the hand tool) before the run; same bundle1124 game build otherwise. Job 3 fresh start, 4-6 reuse its session (reuseSession maxJobs 10, as the source queue). | [rerun of bundle-day-1124-vb jobs 3-6] bundle-day-1124-correct (2026-11-24, WRITTEN, NOT RUN): one combined build (bundle1124 = pausegate-all + vbowner4 + cp34b + cp4b2 on m1123c, branch test/bundle-day-1124, not master) and one correctness queue for four day queues (pausegate-rerun-1124, vbowner-correct-1124-rerun1-1124, cp34-lanea-correct-1123-rerun1-1124, cp4b-correct-1123-rerun1-1124), grouped per world: Baseline-BP (pausegate 4 windows in one load; vbowner 6 jobs on one more load via reuseSession), Baseline-SV-Spring (pausegate unseen hold), Baseline-BP-Spring (cp34 + cp4b travel / save-reload, own job). Every source check kept (mustMatch steps in the repros, logRequire / logForbid unions, nativeRequire, fixesRequire). Bin state apex + RTX Remix bridge, Apex latest. Est ~112 min vs ~200 min as separate jobs. No IP job (cp4b ip-lanea-m8-pan stays out, hollow). | VB: the 6 vbowner jobs on bundle1124 with ts3agent vbowner3 (place_objects skips proxy-less products).",
   "rewind": "auto",
   "stopQueueOnFail": false,
   "regexCases": {
@@ -262,6 +262,150 @@
     {
       "id": "bp-vbowner-correct-3",
       "note": "[est 5 min] vbowner-correct-1124-rerun1-1124 bp-vbowner-correct-3 on the bundle build: the same game as bp-vbowner-correct-1 (reuseSession maxJobs 10, identical start: asi, ini, package, save, args; rewind group in Bin state apex-rewind), repro vb-owner-delete-stress (4 Buy entries x 25 visible objects deleted in Buy mode, place_objects timeoutS 120). Pass as the source job: no crash, no VB BAD / VB guard at AV, start-up lines (version, VB guard on, VbFreeDelay, VbOwnerDelay OK, alias copy 1 call site; the load part of the log is kept per window), 0 script errors. The once-per-process line \"first draw owner ... delayed\" is required in bp-vbowner-correct-1 only. A failed carry-over check reloads the save (fresh start), so the window still runs. A crash or VB BAD = FAIL (stop at the first, it names the owner and its delete). Household untouched: render-memory fix only.",
+      "asi": "game-copy/ts3native.asi.bundle1124",
+      "iniBase": "game-copy/ts3native.ini.bundle1124",
+      "fixesPackage": "game-copy/ts3fixes.package.bundle1124",
+      "pinReason": "test/bundle-day-1124 (not master): ts3native 0.36.301-bundle1124 = m1123c + bugfix/pausegate-all-1123 + bugfix/vb-owner-uaf-1123 (vbowner4) + bugfix/cp34-lanea-cut-rules-1124 (cp34b) + feature/cp4b-ghost-m8-1123 (cp4b2), counters v223 + v224; ts3fixes.package.bundle1124 and ts3agent.package.bundle1124 of the same commit",
+      "releaseDefaults": true,
+      "gameArgs": [
+        "-disablestoryprogression"
+      ],
+      "minCounters": 1,
+      "shadowCheck": false,
+      "scriptErrorsMax": 0,
+      "noiseCheck": false,
+      "save": "Baseline-BP",
+      "timeoutMin": 20,
+      "reuseSession": {
+        "maxJobs": 10
+      },
+      "ini": {
+        "Crash.Log": 1,
+        "CrashForensics.Light": 1,
+        "CrashForensics.VbGuard": 1,
+        "EaCrashFixes.VbFreeDelayMs": 2000,
+        "EaCrashFixes.VbOwnerDelay": 1
+      },
+      "run": {
+        "profile": {
+          "seed": 12345,
+          "minutes": 5,
+          "noSamplers": true,
+          "fixesOn": "deadrefsweep,deadrefcadence,easpreadlots,easpreadpets,easpreaddecay,errortrapspread,overwatchchain,stuckcheckasync,watchdog,replanspread,wildflowertask,disposespread",
+          "repro": "vb-owner-delete-stress"
+        }
+      },
+      "logRequire": {
+        "^ts3native 0\\.36\\.301-bundle1124 ": 1,
+        "^crash forensics: VB guard .docs/67 §44. on: release ring 2048, owner delete ring 2048": 1,
+        "^OK   ea fix: VbFreeDelay .docs/67 §44.: VB wrappers freed 2000 ms": 1,
+        "^OK   ea fix: VbOwnerDelay .docs/67 §44\\.1.: draw owners of 0xA85DF0 freed 2000 ms": 1,
+        "^OK   ea fix VbOwnerDelay alias copy 0xA89696 -> 0xA89030: 1 call sites": 1
+      },
+      "logForbid": {
+        "^crash forensics: VB BAD": 0,
+        "^crash forensics: VB guard at AV": 0
+      }
+    },
+    {
+      "id": "bp-vbowner-correct-4",
+      "note": "[est 5 min] vbowner-correct-1124-rerun1-1124 bp-vbowner-correct-4 on the bundle build: the same game as bp-vbowner-correct-1 (reuseSession maxJobs 10, identical start: asi, ini, package, save, args; rewind group in Bin state apex-rewind), repro vb-owner-delete-stress (4 Buy entries x 25 visible objects deleted in Buy mode, place_objects timeoutS 120). Pass as the source job: no crash, no VB BAD / VB guard at AV, start-up lines (version, VB guard on, VbFreeDelay, VbOwnerDelay OK, alias copy 1 call site; the load part of the log is kept per window), 0 script errors. The once-per-process line \"first draw owner ... delayed\" is required in bp-vbowner-correct-1 only. A failed carry-over check reloads the save (fresh start), so the window still runs. A crash or VB BAD = FAIL (stop at the first, it names the owner and its delete). Household untouched: render-memory fix only.",
+      "asi": "game-copy/ts3native.asi.bundle1124",
+      "iniBase": "game-copy/ts3native.ini.bundle1124",
+      "fixesPackage": "game-copy/ts3fixes.package.bundle1124",
+      "pinReason": "test/bundle-day-1124 (not master): ts3native 0.36.301-bundle1124 = m1123c + bugfix/pausegate-all-1123 + bugfix/vb-owner-uaf-1123 (vbowner4) + bugfix/cp34-lanea-cut-rules-1124 (cp34b) + feature/cp4b-ghost-m8-1123 (cp4b2), counters v223 + v224; ts3fixes.package.bundle1124 and ts3agent.package.bundle1124 of the same commit",
+      "releaseDefaults": true,
+      "gameArgs": [
+        "-disablestoryprogression"
+      ],
+      "minCounters": 1,
+      "shadowCheck": false,
+      "scriptErrorsMax": 0,
+      "noiseCheck": false,
+      "save": "Baseline-BP",
+      "timeoutMin": 20,
+      "reuseSession": {
+        "maxJobs": 10
+      },
+      "ini": {
+        "Crash.Log": 1,
+        "CrashForensics.Light": 1,
+        "CrashForensics.VbGuard": 1,
+        "EaCrashFixes.VbFreeDelayMs": 2000,
+        "EaCrashFixes.VbOwnerDelay": 1
+      },
+      "run": {
+        "profile": {
+          "seed": 12345,
+          "minutes": 5,
+          "noSamplers": true,
+          "fixesOn": "deadrefsweep,deadrefcadence,easpreadlots,easpreadpets,easpreaddecay,errortrapspread,overwatchchain,stuckcheckasync,watchdog,replanspread,wildflowertask,disposespread",
+          "repro": "vb-owner-delete-stress"
+        }
+      },
+      "logRequire": {
+        "^ts3native 0\\.36\\.301-bundle1124 ": 1,
+        "^crash forensics: VB guard .docs/67 §44. on: release ring 2048, owner delete ring 2048": 1,
+        "^OK   ea fix: VbFreeDelay .docs/67 §44.: VB wrappers freed 2000 ms": 1,
+        "^OK   ea fix: VbOwnerDelay .docs/67 §44\\.1.: draw owners of 0xA85DF0 freed 2000 ms": 1,
+        "^OK   ea fix VbOwnerDelay alias copy 0xA89696 -> 0xA89030: 1 call sites": 1
+      },
+      "logForbid": {
+        "^crash forensics: VB BAD": 0,
+        "^crash forensics: VB guard at AV": 0
+      }
+    },
+    {
+      "id": "bp-vbowner-correct-5",
+      "note": "[est 5 min] vbowner-correct-1124-rerun1-1124 bp-vbowner-correct-5 on the bundle build: the same game as bp-vbowner-correct-1 (reuseSession maxJobs 10, identical start: asi, ini, package, save, args; rewind group in Bin state apex-rewind), repro vb-owner-delete-stress (4 Buy entries x 25 visible objects deleted in Buy mode, place_objects timeoutS 120). Pass as the source job: no crash, no VB BAD / VB guard at AV, start-up lines (version, VB guard on, VbFreeDelay, VbOwnerDelay OK, alias copy 1 call site; the load part of the log is kept per window), 0 script errors. The once-per-process line \"first draw owner ... delayed\" is required in bp-vbowner-correct-1 only. A failed carry-over check reloads the save (fresh start), so the window still runs. A crash or VB BAD = FAIL (stop at the first, it names the owner and its delete). Household untouched: render-memory fix only.",
+      "asi": "game-copy/ts3native.asi.bundle1124",
+      "iniBase": "game-copy/ts3native.ini.bundle1124",
+      "fixesPackage": "game-copy/ts3fixes.package.bundle1124",
+      "pinReason": "test/bundle-day-1124 (not master): ts3native 0.36.301-bundle1124 = m1123c + bugfix/pausegate-all-1123 + bugfix/vb-owner-uaf-1123 (vbowner4) + bugfix/cp34-lanea-cut-rules-1124 (cp34b) + feature/cp4b-ghost-m8-1123 (cp4b2), counters v223 + v224; ts3fixes.package.bundle1124 and ts3agent.package.bundle1124 of the same commit",
+      "releaseDefaults": true,
+      "gameArgs": [
+        "-disablestoryprogression"
+      ],
+      "minCounters": 1,
+      "shadowCheck": false,
+      "scriptErrorsMax": 0,
+      "noiseCheck": false,
+      "save": "Baseline-BP",
+      "timeoutMin": 20,
+      "reuseSession": {
+        "maxJobs": 10
+      },
+      "ini": {
+        "Crash.Log": 1,
+        "CrashForensics.Light": 1,
+        "CrashForensics.VbGuard": 1,
+        "EaCrashFixes.VbFreeDelayMs": 2000,
+        "EaCrashFixes.VbOwnerDelay": 1
+      },
+      "run": {
+        "profile": {
+          "seed": 12345,
+          "minutes": 5,
+          "noSamplers": true,
+          "fixesOn": "deadrefsweep,deadrefcadence,easpreadlots,easpreadpets,easpreaddecay,errortrapspread,overwatchchain,stuckcheckasync,watchdog,replanspread,wildflowertask,disposespread",
+          "repro": "vb-owner-delete-stress"
+        }
+      },
+      "logRequire": {
+        "^ts3native 0\\.36\\.301-bundle1124 ": 1,
+        "^crash forensics: VB guard .docs/67 §44. on: release ring 2048, owner delete ring 2048": 1,
+        "^OK   ea fix: VbFreeDelay .docs/67 §44.: VB wrappers freed 2000 ms": 1,
+        "^OK   ea fix: VbOwnerDelay .docs/67 §44\\.1.: draw owners of 0xA85DF0 freed 2000 ms": 1,
+        "^OK   ea fix VbOwnerDelay alias copy 0xA89696 -> 0xA89030: 1 call sites": 1
+      },
+      "logForbid": {
+        "^crash forensics: VB BAD": 0,
+        "^crash forensics: VB guard at AV": 0
+      }
+    },
+    {
+      "id": "bp-vbowner-correct-6",
+      "note": "[est 5 min] vbowner-correct-1124-rerun1-1124 bp-vbowner-correct-6 on the bundle build: the same game as bp-vbowner-correct-1 (reuseSession maxJobs 10, identical start: asi, ini, package, save, args; rewind group in Bin state apex-rewind), repro vb-owner-delete-stress (4 Buy entries x 25 visible objects deleted in Buy mode, place_objects timeoutS 120). Pass as the source job: no crash, no VB BAD / VB guard at AV, start-up lines (version, VB guard on, VbFreeDelay, VbOwnerDelay OK, alias copy 1 call site; the load part of the log is kept per window), 0 script errors. The once-per-process line \"first draw owner ... delayed\" is required in bp-vbowner-correct-1 only. A failed carry-over check reloads the save (fresh start), so the window still runs. A crash or VB BAD = FAIL (stop at the first, it names the owner and its delete). Household untouched: render-memory fix only.",
       "asi": "game-copy/ts3native.asi.bundle1124",
       "iniBase": "game-copy/ts3native.ini.bundle1124",
       "fixesPackage": "game-copy/ts3fixes.package.bundle1124",
