@@ -119712,20 +119712,28 @@
         "note": "before the walk: household member mark (read-only)"
       },
       {
-        "cmd": "crowd_go",
+        "cmd": "native_mark",
         "args": {
-          "to": "far"
+          "name": "live"
         },
-        "waitS": 40,
-        "note": "away from the household and the camera: holds start"
+        "waitS": 0
       },
       {
         "cmd": "crowd_go",
         "args": {
-          "to": "far2"
+          "to": "far"
         },
-        "waitS": 10,
-        "note": "fresh unseen walks so holds are live at the pause (rerun2: the 40 s walks had all ended, every hold released, pgFrozenHolds +0 = hollow)"
+        "waitS": 5,
+        "note": "away from the household and the camera: holds start"
+      },
+      {
+        "cmd": "native_check",
+        "args": {
+          "name": "live",
+          "require": "@ufwHeldNow>=1",
+          "untilS": 120
+        },
+        "note": "pause only while a FinishWalk hold is live (ufwHolds - ufwRelease_0..3); none in 120 s = hollow. A fixed 40 s wait paused with 0 held on EA 1.69 (bundle-day-1124-rest-rerun1-ea: pgFrozenHolds 0) and on Steam (rerun2: walks ended, every hold released)"
       },
       {
         "cmd": "reflect_get",
