@@ -118988,6 +118988,14 @@
         "note": "away from the household and the camera: holds start"
       },
       {
+        "cmd": "crowd_go",
+        "args": {
+          "to": "far2"
+        },
+        "waitS": 10,
+        "note": "fresh unseen walks so holds are live at the pause (rerun2: the 40 s walks had all ended, every hold released, pgFrozenHolds +0 = hollow)"
+      },
+      {
         "cmd": "reflect_get",
         "args": {
           "path": "Ts3Fixes.Fixes.sUfFrozenSent"
