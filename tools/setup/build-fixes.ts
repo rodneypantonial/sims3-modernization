@@ -818,7 +818,7 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kStandWaitFix value="False" />
     <kStandWaitFixHousehold value="False" />
     <kStandWaitLog value="False" />
-    <kReactOverlay value="False" />
+    <kReactOverlay value="True" />
     <kReactOverlayHh value="False" />
     <kReactOverlayLog value="False" />
     <kReactOverlayStaleMs value="2000" />
