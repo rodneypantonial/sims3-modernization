@@ -11,7 +11,7 @@ namespace Ts3Fixes
     // every script mod after it gets no tuning and no static constructor, ours included. ts3native [IlPatch]
     // ilp_tuneisolate makes both loops skip that one assembly. Here, at app startup:
     // - always (log only): one "tuning: broken script mod" line per such assembly, with the references nothing loaded provides;
-    // - with ilp_tuneisolate armed (UserDiag op 49): ts3agent's static constructor is run if EA's loop never reached it
+    // - with ilp_tuneisolate armed (UserDiag op 50): ts3agent's static constructor is run if EA's loop never reached it
     //   (the backstop for a core build the IL patch does not know; ts3agent does the same for us).
     public static partial class Fixes
     {
@@ -22,7 +22,7 @@ namespace Ts3Fixes
         {
             if (sTuneScanDone) return;
             sTuneScanDone = true;
-            bool armed = DiagSend(49, 0);
+            bool armed = DiagSend(50, 0);
             if (by != null) DiagLine("tuning: late init of ts3fixes by " + by + " (tuning loop aborted?): C# default settings until the tuning is read again");
             Assembly[] all = AppDomain.CurrentDomain.GetAssemblies();
             Dictionary<string, bool> loaded = new Dictionary<string, bool>();

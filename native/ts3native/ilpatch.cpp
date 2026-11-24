@@ -466,7 +466,7 @@ static bool ApplyIlPatch(const wchar_t* ini) {
     if (!IlpHook()) { Log("SKIP il patch: the transform prologue differs (another mod or probe owns 0xE643B0): no fix applied"); return false; }
     ts3native_counters.ilpOn = 1;
     ts3native_counters.ilpArmed = armed;
-    g_ilpTuneIso = GetPrivateProfileIntW(L"IlPatch", L"ilp_tuneisolate", 0, ini) != 0;  // UserDiag op 49: ts3fixes' late init (docs/339)
+    g_ilpTuneIso = GetPrivateProfileIntW(L"IlPatch", L"ilp_tuneisolate", 0, ini) != 0;  // UserDiag op 50: ts3fixes' late init (docs/339)
     Log("OK   il patch (docs/506 §2, docs/526): %d of %d fixes armed; each is applied at the first transform of its method, on an exact body hash only", armed, kIlpSpecN);
     return true;  // keep the log open for the apply / skip lines
 }

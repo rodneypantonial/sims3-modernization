@@ -47,7 +47,7 @@ loop goes on. Everything else in both methods is EA's own code.
   failure: `ts3fixes: tuning: broken script mod <assembly>: GetTypes failed, missing assembly <names>` (the references no
   loaded assembly provides; else the first loader exception), with `; skipped (ilp_tuneisolate), ...` or `; EA's tuning stops
   here ...`. Log only, always on (it needs ts3fixes to start: with the fix on it always does).
-- Late init (backstop for a core build the IL patch does not know), only with `ilp_tuneisolate` armed (UserDiag op 49,
+- Late init (backstop for a core build the IL patch does not know), only with `ilp_tuneisolate` armed (UserDiag op 50,
   `docs/registry.md`): at app startup ts3fixes runs `Ts3Agent.Instantiator`'s static constructor when its `ts3agent.started`
   marker is missing, and ts3agent runs `Ts3Fixes.Instantiator`'s when `ts3fixes.applied` is missing, then ts3fixes'
   startup scan; each logs `tuning: late init of ... (tuning loop aborted?)`. A late ts3fixes has C# default settings

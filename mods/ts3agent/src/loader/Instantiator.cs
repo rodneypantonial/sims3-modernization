@@ -37,11 +37,11 @@ namespace Ts3Agent
         }
 
         // docs/339: EA's tuning loop stops at a script mod whose GetTypes fails; when it never reached ts3fixes and ts3native
-        // [IlPatch] ilp_tuneisolate is armed (UserDiag op 49), run ts3fixes' static constructor and its startup scan here.
+        // [IlPatch] ilp_tuneisolate is armed (UserDiag op 50), run ts3fixes' static constructor and its startup scan here.
         static void LateInitFixes()
         {
             if (AppDomain.CurrentDomain.GetData("ts3fixes.applied") != null) return;
-            if (!new ScriptCore.Route().GetOption2(unchecked((ScriptCore.Route.RouteOption2)(0x8700000000000000UL | 49UL << 48)))) return;
+            if (!new ScriptCore.Route().GetOption2(unchecked((ScriptCore.Route.RouteOption2)(0x8700000000000000UL | 50UL << 48)))) return;
             foreach (System.Reflection.Assembly a in AppDomain.CurrentDomain.GetAssemblies())
             {
                 Type t = a.GetType("Ts3Fixes.Instantiator", false);

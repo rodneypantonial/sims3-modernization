@@ -7278,3 +7278,17 @@ Lane G `thread-census-1120` bp-thread-census, first attempt (pid 12184, start 09
 | I-605-4 | 338 §1 | The v0.3.1 EA 1.69 crash at `0x6E54F5` is the drain reading a list buffer that job 318's `push_back` grew (and freed) on another thread | static path + crash registers [inferred] | queue cullrace-correct-1124: `cullrace: RACE` / `BADIDX` with the cull on another thread, off arms; none with CullDrainWait=1 | hits off, none on | no hit in the off arms (look for another writer / freer) | open |
 | I-605-5 | 338 §3 | `[RouteAsync]` makes the race more likely | brief [inferred]; route jobs run on our own worker, not JobThread0 [verified], so only indirect (CPU contention) | `crRace` rate RouteAsync on vs off (cullrace2 = state 4 only; EA cullrace1 jobs: ~590 state-4 lines in 4 jobs, fix off, 9 with a non-empty list of 7-219, BADIDX 0, no crash [verified, EA]; JobManager_ReadyJob stores 3 = queued, not running, so cullrace1's count also held queued states) | on >> off | equal | open |
 | I-605-6 | 338 §4 | CullDrainWait costs ~0 (EA's draw passes wait for 318 right after) | static [inferred] | `cdwWaitUs / cdwWaits` in ip-cullrace-fix | < 50 us per frame | more | open |
+
+## 591. CP-1 lot hub coverage (2026-11-23, docs/321 §8; built, queue cp1-lothub-correct-1123)
+
+| ID | Doc | Claim | Based on | Check | Pass | Fail | Verdict |
+|---|---|---|---|---|---|---|---|
+| I-591-1 | 321 §8 | Every lot whose objects enter or leave the scene goes through the add / remove executes `0xABD3C0` / `0xABD3E0` with fn `0xAC1130` / `0xAB4C00`, so lhLotGen moves on camera streaming, travel and Edit Town | camera streaming path [verified, docs/28 §5.2]; travel, Edit Town placement and world load through the same remote calls [inferred, ST-12 not done] | ST-12 static pass (callers of `0xAC20E0` / the remote-call constructors) + `cp1-lothub-correct-1123` (adds and removes after the world load) | each lifecycle path reaches a hooked execute | a path that adds lot objects another way: consumers also need lhWorldGen or a second site | open |
+| I-591-2 | 321 §8 | World load and world quit reach native through the ts3fixes `world:` / `world quit` lines on the sim thread, once each | userdiag.cpp dispatch [verified]; one line per OnWorldLoadFinished / quit [inferred from UserDiag.cs] | same queue: one `lot hub: world load` line per load | exactly 1 per load | 0 ([UserDiag] off or ts3fixes absent) or 2+ | open |
+
+## 593. CP-2 managed lot hook (2026-11-23, docs/321 §9; built, queue cp2-lothook-correct-1123)
+
+| ID | Doc | Claim | Based on | Check | Pass | Fail | Verdict |
+|---|---|---|---|---|---|---|---|
+| I-593-1 | 321 §9.2 | The native lot's `[lot+0x48]` dword (what `[LotStream]` logs as the lot id low half) equals `(uint)Lot.LotId` of the managed lot | `[LotStream]` logs `+0x48..+0x4C` as the id [verified, lotstream.cpp]; equality with the managed id [inferred] | `cp2-lothook-correct-1123`: ids in `lothub: add lot 0x..` lines vs the lot ids of the world | the visited community lot's id appears in an add or remove line | no line id matches any world lot | open |
+| I-593-2 | 321 §9.1 | Lot add / remove executes, the world lines and the ts3fixes poll task all run on the sim thread, so the op 49 queue needs no lock | executes and world lines [verified, docs/321 §8]; ts3fixes `Task.Simulate` on the sim thread [inferred, as for every ts3fixes task] | same queue: faults 0, ids in order | faults 0 | a fault or a crash in `LhOp` | open |
