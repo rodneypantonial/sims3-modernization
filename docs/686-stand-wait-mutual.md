@@ -704,7 +704,7 @@ every Sim and pet walks its own route. `PetRelax.cs`, rules in `PetRelaxCore.cs`
    game makes for the pet itself). A pet that lies anywhere else is walked around as the game has it (§8.8); when
    there is no way around (the plan fails and names the pet's jig as its blocker, a pet across a hallway), the
    walker stands where it is for `kClipGraceMinutes`, then the route is planned again with the jig ignored and
-   walked (`PrxPlanFailed`, from `PrxRouteHook`, a swap of `SimRoutingComponent.DoRoute` for routes that come in
+   walked (`PrxPlanFailed`, from `BuRouteHook.RouteHook` since 2026-11-24 (was `PrxRouteHook`; docs/130 §11), the swap of `SimRoutingComponent.DoRoute` for routes that come in
    with a failed plan; up to 3 lying pets per plan; a cancelled Sim or a plan that fails without the pet too gets
    the game's answer). The pet itself is then passed without a second grace. `blockeduse` (#649) swaps the same
    method: whichever lands second calls `PrxPlanFailed` from the other's failed-plan step instead of a second swap. The
