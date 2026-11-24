@@ -121083,6 +121083,33 @@
         "max": 300
       },
       {
+        "cmd": "setup_sims",
+        "args": {
+          "sims": [
+            "Jack Bunch",
+            "Lisa Bunch",
+            "Judy Bunch"
+          ],
+          "lot": "home",
+          "near": "ToiletCheap",
+          "autonomy": false
+        },
+        "note": "rerun1: teleport the three home next to their cheap toilet (on Baseline-SV-Spring they were not at home at 20:00: @type:ToiletCheap, the one nearest Jack, was 'Bargain John' with an empty menu for Judy, and do_interaction 'use' found nothing); fails loudly when the home lot has no ToiletCheap",
+        "waitS": 8,
+        "max": 300
+      },
+      {
+        "cmd": "list_interactions",
+        "args": {
+          "sim": "Judy Bunch",
+          "target": "@type:ToiletCheap"
+        },
+        "note": "Judy's menu on the home's cheap toilet (evidence: 'use' is on it)",
+        "waitS": 1,
+        "max": 1500,
+        "optional": true
+      },
+      {
         "cmd": "set_motive",
         "args": {
           "sim": "Jack Bunch",
@@ -121222,7 +121249,7 @@
         "note": "end: kept 1 (household without lineswitchhh), switched 0, errors 0",
         "waitS": 1,
         "max": 1500,
-        "mustMatch": "switched [1-9].*errors 0"
+        "mustMatch": "switched 0; .*kept [1-9]\\d*; .*errors 0"
       }
     ],
     "cleanup": [

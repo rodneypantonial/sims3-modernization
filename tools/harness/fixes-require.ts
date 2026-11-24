@@ -164,6 +164,11 @@ if (import.meta.url === `file:///${process.argv[1]?.replace(/\\/g, '/').replace(
   assert.match(mm(who, 'trapped Lenny Shutter (room 28 on Founders Keep, 1 s / 0 sim-min ago): left (not by hiddenroomnpc): now room 27 on Founders Keep, doing nothing\nwho: 0 Sims in hidden/closed rooms') ?? '', /does not match/);
   assert.match(mm('\\nPASS: ', 'goal: lot A\n  entry point outside: teleport ok\nN/A (no closed room on this lot): closed 0') ?? '', /does not match/);
   assert.equal(mm('\\nPASS: ', 'goal: lot F\n  hidden marker r26(H) closed: refused\nPASS: closed 4'), null);
+  // lineswitch-force-defaults end step (household exempt: kept, never switched); non-match = the real 2026-11-24 force-defaults-m1124b answer
+  const lsd = 'switched 0; .*kept [1-9]\\d*; .*errors 0';
+  assert.match(mm(lsd, 'lineswitch check (switch on, lineswitchhh off): ...; verdict: FIXED; lineswitch: switched 0; off: would 0; kept 0; plans 0; errors 0; members found=True') ?? '', /does not match/);
+  assert.equal(mm(lsd, 'lineswitch check (switch on, lineswitchhh off): ...; verdict: FIXED; lineswitch: switched 0; off: would 0; kept 1; plans 0; errors 0; members found=True'), null);
+  assert.match(mm(lsd, 'lineswitch: switched 1; off: would 0; kept 1; plans 1; errors 0') ?? '', /does not match/);
   assert.equal(mm('x', { a: 'x' }), null);  // object answers match against their JSON
   assert.equal(mustMatchFail({ cmd: 'c', mustMatch: 'x' }, { ok: false }), null);  // a failed step is the optional/failed rule's job
   console.log('fixes-require selftest: PASS');
