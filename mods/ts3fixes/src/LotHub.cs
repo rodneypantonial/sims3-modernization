@@ -83,13 +83,6 @@ namespace Ts3Fixes
             try { if (next == InWorldState.SubState.LiveMode) { LotHubCore.ModeReturns++; LhEnsureTask(); } } catch (Exception) { LotHubCore.Faults++; }
         }
 
-        // Every in-world mode change (Edit Town, CAS, Build / Buy and back): on the way back to live mode the task is re-armed
-        // if it ended or its Simulator object is gone. The task itself survives a change that does not quit the world.
-        static void LhModeChanging(InWorldState.SubState prev, InWorldState.SubState next)
-        {
-            try { if (next == InWorldState.SubState.LiveMode) { LotHubCore.ModeReturns++; LhEnsureTask(); } } catch (Exception) { LotHubCore.Faults++; }
-        }
-
         public static void LotHubWorldQuit()
         {
             sLhWorld = false;
