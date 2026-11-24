@@ -199,7 +199,7 @@
   },
   {
    "id": "bp-deadrefs-check-lc6a",
-   "note": "[est 12 min] Correctness under deadrefdelta ON (deadrefcadence ON as released, deadrefdeltaverify ON): repro bp-deadrefs-check (phases 1-8 (relationship keys, aging, alarm owners, descriptions, Sims, fish, vehicles, horseshoe) through the agent sweep (DrAllDue: both groups run); its steps check every gone count drops). The repro switches deadrefsweep off then on; deadrefcadence and deadrefdelta stay ON. Pass: the repro verdict as in docs/330 with deadrefdelta on, a seed walk, 0 verify misses, 0 script errors. LC-6a (docs/336 §9): deadrefperlot on; use misses must be 0 (pins), per-lot gather equal to the snapshot (verify jobs).",
+   "note": "[est 20 min] Save-reload: repro bp-deadrefs-saves (the docs/330 deadref save row: 7 saves, then a same-session reload; bp-deadrefs-check has no save or reload step, so deadrefdelta_resets>=2 could never pass: EA lc7 run 2026-11-24, fix 08739c5e6). Correctness under deadrefdelta ON (deadrefcadence ON as released, deadrefdeltaverify ON): repro bp-deadrefs-check (phases 1-8 (relationship keys, aging, alarm owners, descriptions, Sims, fish, vehicles, horseshoe) through the agent sweep (DrAllDue: both groups run); its steps check every gone count drops). The repro switches deadrefsweep off then on; deadrefcadence and deadrefdelta stay ON. Pass: the repro verdict as in docs/330 with deadrefdelta on, a seed walk, 0 verify misses, 0 script errors. LC-6a (docs/336 §9): deadrefperlot on; use misses must be 0 (pins), per-lot gather equal to the snapshot (verify jobs).",
    "asi": "game-copy/ts3native.asi.m1123",
    "iniBase": "game-copy/ts3native.ini.m1123",
    "fixesPackage": "game-copy/ts3fixes.package.lc6a1",
@@ -213,13 +213,13 @@
    "scriptErrorsMax": 0,
    "noiseCheck": false,
    "save": "Baseline-BP",
-   "timeoutMin": 15,
+   "timeoutMin": 30,
    "run": {
     "profile": {
-     "minutes": 8,
+     "minutes": 12,
      "seed": 12345,
      "noSamplers": true,
-     "repro": "bp-deadrefs-check",
+     "repro": "bp-deadrefs-saves",
      "fixesOn": "deadrefdelta,deadrefslimuse,deadrefdeltaverify,deadrefperlot",
      "fixesRequire": "deadrefcadence_snapshots>=1,deadrefdelta_seeds>=1,deadrefdelta_verify_miss<=0,deadrefdelta_verify_stale<=0,deadrefdelta_verify_over_live<=0,deadrefdelta_overflows<=0,deadrefdelta_resets>=2,deadrefdelta_verify_use_miss<=0,deadrefperlot_seeds>=1,deadrefperlot_verify_miss<=0,deadrefperlot_verify_extra<=0,deadrefperlot_verify_over_live<=0,deadrefperlot_seeds>=2",
      "fixesReport": "deadrefsweep,deadrefcadence,deadrefdelta,deadrefperlot,deadrefpin"
