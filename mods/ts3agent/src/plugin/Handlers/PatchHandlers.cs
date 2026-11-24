@@ -268,6 +268,17 @@ namespace Ts3Agent
             if (c.Length > 4650) { r["unseenboatland_tried"] = c[4642]; r["unseenboatland_land"] = c[4643]; r["unseenboatland_ratio"] = c[4644]; r["unseenboatland_failed"] = c[4645]; r["unseenboatland_rj_water"] = c[4646]; r["unseenboatland_rj_sim"] = c[4647]; r["unseenboatland_ms"] = c[4648]; r["unseenboatland_wasted_ms"] = c[4649]; r["unseenboatland_errors"] = c[4650]; } // docs/639
             if (c.Length > 4195) { r["unseenboatwide_hhlot"] = c[4181]; r["unseenboatwide_indoor"] = c[4182]; r["unseenboatwide_verdict"] = c[4183]; r["unseenboatwide_group"] = c[4184]; r["unseenboatwide_followers"] = c[4185]; r["unseenboatwide_child"] = c[4186]; r["unseenboatwide_unknown_cross"] = c[4187]; r["unseenboatwide_unknown_same"] = c[4188]; r["unseenboatwide_owned"] = c[4189]; r["unseenboatwide_members_placed"] = c[4190]; r["unseenboatwide_party_refused"] = c[4191]; r["unseenboatwide_no_street"] = c[4192]; r["unseenboatwide_errors"] = c[4193]; r["unseenboatwide_shortcuts"] = c[4194]; r["unseenboatwide_member_left"] = c[4195]; } // docs/248 §12
             if (c.Length > 4327) { r["failreplanboat_flag_restored"] = c[4327]; r["failreplanboat_failed_boat_plans"] = c[4320]; r["failreplanboat_kept"] = c[4321]; r["failreplanboat_would"] = c[4322]; r["failreplanboat_off"] = c[4323]; r["failreplanboat_flag_off_already"] = c[4324]; r["failreplanboat_errors"] = c[4325]; r["failreplanboat_lines"] = c[4326]; }
+            if (c.Length > 4619) // LineSwitch.cs (docs/686 §25), named for fixesRequire
+            {
+                string[] ls = { "lineswitch_switched", "lineswitch_would", "lineswitch_kept", "lineswitch_plans", "lineswitch_errors" };
+                for (int i = 0; i < ls.Length; i++) r[ls[i]] = c[4615 + i];
+            }
+            if (c.Length > 4679) // ReactOverlay.cs (docs/686 §26), named for fixesRequire
+            {
+                string[] ro = { "reactoverlay_now", "reactoverlay_later", "reactoverlay_would", "reactoverlay_queued", "reactoverlay_dropped",
+                    "reactoverlay_would_drop", "reactoverlay_ran", "reactoverlay_ran_ms", "reactoverlay_ran_max_ms", "reactoverlay_errors" };
+                for (int i = 0; i < ro.Length; i++) r[ro[i]] = c[4670 + i];
+            }
             for (int i = 2700; i < 2800 && i < c.Length; i++) r["slot" + i] = c[i]; // raw slots for the 27xx switches with no named export (docs/registry.md)
             for (int i = 3052; i < 3055 && i < c.Length; i++) r["slot" + i] = c[i]; // socialnoeffect
             for (int i = 1345; i < 1370 && i < c.Length; i++) r["slot" + i] = c[i]; // fightorphanwait 1345-1347, poolnolane 1348-1350, venuepicktime 1353-1356, venuepickfast 1357-1359, autonomyfailcooldown 1360-1369
