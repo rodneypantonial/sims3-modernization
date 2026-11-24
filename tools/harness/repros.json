@@ -1183,10 +1183,29 @@
       {
         "cmd": "test_env",
         "args": {
+          "mode": "fixed",
+          "season": "spring",
+          "weather": "sunny",
+          "weather_hours": 12,
           "hour": 10
         },
         "waitS": 3,
-        "note": "2026-11-10: clock to 10:00 first. In release-verify-1111 he was stranded at 3:41 AM, the game queued GoHome and StuckWatchdog.Check (60 sim-minutes, GoHome) reset him home before the idle case (CheckIdle) could fire"
+        "note": "2026-11-10: clock to 10:00 first. In release-verify-1111 he was stranded at 3:41 AM, the game queued GoHome and StuckWatchdog.Check (60 sim-minutes, GoHome) reset him home before the idle case (CheckIdle) could fire v7 2026-11-25: mode fixed (spring, sunny 12 h), then poll until the weather reads Sunny: in release-verify-rc1119-doors-m1124d (2117) the realistic snow -> sun request had not ended the snow ~6 s later and he stood in posture HoldingUmbrella at the strand (CheckIdle judges only Posture == Standing, RouteFixes.cs); rain in a spring save had no guard at all.",
+        "until": {
+          "cmd": "test_env",
+          "args": {
+            "mode": "read"
+          },
+          "all": [
+            {
+              "path": "weather",
+              "equals": "Sunny"
+            }
+          ],
+          "everyS": 3,
+          "maxS": 90,
+          "hollow": "the weather never turned Sunny (an umbrella posture blocks the idle check)"
+        }
       },
       {
         "cmd": "place_sim",
@@ -1222,30 +1241,27 @@
           "lot": "East Tradewinds Shipping Co.",
           "tries": 400
         },
-        "note": "v6: lot named (the default s.LotCurrent is the lot he is on, which picked East Tradewinds in the passes by chance). samples the lot for a spot failing the game's routability check and stands him there; keep the camera away (unseen townie = 60 sim-minute rule, else one sim-day). tries 400 (default 40): wdasync-fix3-1110 failed setup with 'no unroutable spot in 40 samples' (one route plan per sample, a one-off setup hitch)"
-      },
-      {
-        "cmd": "cancel_interactions",
-        "args": {
-          "sim": "Wogan Hemlock"
-        },
-        "waitS": 1,
-        "note": "v4: right after the strand, as 1111b (this cancel caught a queued Go Home there)"
-      },
-      {
-        "cmd": "cancel_interactions",
-        "args": {
-          "sim": "Wogan Hemlock"
-        },
-        "waitS": 1,
-        "note": "v4: two more within ~2 s (~15 sim-minutes at Triple): 1110c queued Go Home just after the first cancel"
-      },
-      {
-        "cmd": "cancel_interactions",
-        "args": {
-          "sim": "Wogan Hemlock"
-        },
-        "waitS": 1
+        "note": "v6: lot named (the default s.LotCurrent is the lot he is on, which picked East Tradewinds in the passes by chance). samples the lot for a spot failing the game's routability check and stands him there; keep the camera away (unseen townie = 60 sim-minute rule, else one sim-day). tries 400 (default 40): wdasync-fix3-1110 failed setup with 'no unroutable spot in 40 samples' (one route plan per sample, a one-off setup hitch) v7 2026-11-25: then poll sim_strand {hold: true} every 1 s until he held the spot (within 1 m, Standing, not routing, empty queue) on 2 polls in a row; a poll that finds him off cancels all and puts him back (release-verify-rc1119-doors-m1124d 2011: Go Home walked him 20.4 m within ~3 s although the three cancels answered []). Replaces the three cancel_interactions steps that followed.",
+        "until": {
+          "cmd": "sim_strand",
+          "args": {
+            "sim": "Wogan Hemlock",
+            "hold": true
+          },
+          "all": [
+            {
+              "path": "held",
+              "equals": true
+            },
+            {
+              "path": "streak",
+              "atLeast": 2
+            }
+          ],
+          "everyS": 1,
+          "maxS": 60,
+          "hollow": "Wogan never held the strand spot (moved, routing, queued or not standing on every poll)"
+        }
       },
       {
         "cmd": "sim_where",
@@ -113825,6 +113841,16 @@
     "bug": "DoorMemoX=3 (docs/585 §9): door 0x28590035C1469290 (The Prosper Room, rooms 25 -> 22) answered 1 for the bouncer Becca Bijou 25 ms after another job kept 2 (eam1124c bp-vbowner-correct-1, and the same Sim / door in §8); inferred cause a door rule that reads the clock (DoorSingleGender: Lot.IsOpenVenue()), no writer to bump",
     "fix": "bugfix/doormemox-mismatch2-1124 (416adf7a): native keeps a row only for an unlocked answer ts3fixes vouched for in that ask (op 36 hi 3, DoorGenMemoNote); own door rules, special portals, non-ordinary Sims, resort lots answered live (ts3native_doorgen.unnoted)",
     "save": "Baseline-BP",
+    "regexCases": {
+      "\"adopted\":\\[\\{": {
+        "match": [
+          "{\"adopted\":[{\"instantiated\":true,\"ownerLockDoor\":\"0x28590035C1469290\",\"path\":\"pool AdoptDog\"}],\"skipped\":[],\"locked_doors\":[\"0x28590035C1469290\"]}"
+        ],
+        "noMatch": [
+          "{\"adopted\":[],\"skipped\":[\"no adoptable pet: adoption pools empty and AdoptDogCreator.CreatePet made none\"],\"locked_doors\":[]}"
+        ]
+      }
+    },
     "note": "Repro rules (docs/TESTING.md): forced, no waiting. The Prosper Room (lot 0x28590035BEC1DF80): venue_hours reads its hours (Lot.GetHoursOfOperation: Bartending extended hours or the venue's MetaAutonomy tuning, data, not in the decompiled code) and moves the clock (SimClock.TicksAdvanced) to 3 min before the open / close hour; 4 townies teleported next to door 0x28590035C1469290 and Becca Bijou (when instantiated) sent through it and across the club; clock 10 min before the hour (room for the door asks before it), paused, then 1 min past the hour (never a day wrap), unpaused, the same Sims sent again. Each after step must report flipped true (its open_now against the before step's; mustMatch, else FAIL: hollow repro). 5 boundary crossings (open, close, open, close, open). pet_adopt (2 dogs into a townie home) triggers the writer hook CommonDoor.HouseholdSimChanged; one vbowner churn round (place 25 objects, delete them in buy mode: the P5c park + destroy) before the last crossing. PetPool.UpdateSimDescriptionId / Copy run only at world load (CharacterImportOnGameLoad) and in the world-builder command FixupPetPools: not reachable in a session. Read: venue_hours after replies (pair_open_before, open_now, flipped true), doorgen: memo skips line naming the door type, door memo x writer hooks line, shadow > 0 mismatch 0.",
     "steps": [
       {
@@ -114502,7 +114528,7 @@
         },
         "waitS": 5,
         "note": "writer hook trigger, a stand-in for phone adoption (story-progression adoption): ownerLockDoor locks a door of the home first, then Household.Add raises HouseholdSimsChanged and CommonDoor.HouseholdSimChanged runs (counter writers[0]). Asked pool empty: any adoption pool; all empty: STRESS direct create by EA's pool factory (AdoptDogCreator / AdoptCatCreator.CreatePet); each row names its path",
-        "mustMatch": "\"adopted\":[{",
+        "mustMatch": "\"adopted\":\\[\\{",
         "hollow": "no adoptable pet"
       },
       {
