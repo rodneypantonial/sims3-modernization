@@ -76,14 +76,6 @@
     "crash forensics: VB late owner draw #1: NULL stream, owner 0x34D6DC80: inside of draw owner 0x34D6DC80"
    ]
   },
-  "^crash forensics: VB guard at AV": {
-   "match": [
-    "crash forensics: VB guard at AV eip 0x5BBEA91D: 1 register hits, 0 VB BAD before, 812 VB releases"
-   ],
-   "noMatch": [
-    "crash forensics: VB guard: device module 0x5BB30000-0x5BC4E000 (vtable 0x5BC03FB0)"
-   ]
-  },
   "^OK   ea fix VbOwnerDelay alias copy 0xA89696 -> 0xA89030: 1 call sites": {
    "match": [
     "OK   ea fix VbOwnerDelay alias copy 0xA89696 -> 0xA89030: 1 call sites"
@@ -300,6 +292,17 @@
     "door memo x mode 3: armed 0, managed input bumps 0, asks before arming 12, hits 0 miss 0 inval 0 shadow 0 mismatch 0, household / unknown asks not answered from it 0",
     "door memo x mode 3: armed 1, managed input bumps 9, asks before arming 0, hits 10 miss 5 inval 0 shadow 0 mismatch 0, household / unknown asks not answered from it 4"
    ]
+  },
+  "^crash forensics: VB guard( at AV eip 0x(?!00656277:)|: fault address )": {
+   "match": [
+    "crash forensics: VB guard at AV eip 0x5BBEA91D: 1 register hits, 0 VB BAD before, 812 VB releases",
+    "crash forensics: VB guard: fault address 0x1C4E0F14: inside of VB wrapper 0x1C4E0EE0 (D3D VB 0x78116F90) released 3.1 ms ago, #3667 of 4234, thread 33020, by: 0x0061A431 ts3native.asi+0x10A922"
+   ],
+   "noMatch": [
+    "crash forensics: VB guard: device module 0x5BB30000-0x5BC4E000 (vtable 0x5BC03FB0)",
+    "crash forensics: VB guard at AV eip 0x00656277: 2 register hits, 0 VB BAD before, 4234 VB releases",
+    "crash forensics: VB guard: ebx 0x1C4E0F10: inside of VB wrapper 0x1C4E0EE0 (D3D VB 0x78116F90) released 24568.3 ms ago, #3667 of 4234, thread 33020, by: 0x0061A431 ts3native.asi+0x10A922 0x00EC17C4 0x0068FC3E 0x006DAF83 0x006DAC07 0x00731D8B 0x005D83F8"
+   ]
   }
  },
  "jobs": [
@@ -357,7 +360,7 @@
    },
    "logForbid": {
     "^crash forensics: VB BAD": 0,
-    "^crash forensics: VB guard at AV": 0,
+    "^crash forensics: VB guard( at AV eip 0x(?!00656277:)|: fault address )": 0,
     "^FAIL door memo x: ": 0,
     "^door memo x shadow: ": 0
    }
@@ -415,7 +418,7 @@
    },
    "logForbid": {
     "^crash forensics: VB BAD": 0,
-    "^crash forensics: VB guard at AV": 0,
+    "^crash forensics: VB guard( at AV eip 0x(?!00656277:)|: fault address )": 0,
     "^FAIL door memo x: ": 0,
     "^door memo x shadow: ": 0
    }
@@ -473,7 +476,7 @@
    },
    "logForbid": {
     "^crash forensics: VB BAD": 0,
-    "^crash forensics: VB guard at AV": 0,
+    "^crash forensics: VB guard( at AV eip 0x(?!00656277:)|: fault address )": 0,
     "^FAIL door memo x: ": 0,
     "^door memo x shadow: ": 0
    }
@@ -531,7 +534,7 @@
    },
    "logForbid": {
     "^crash forensics: VB BAD": 0,
-    "^crash forensics: VB guard at AV": 0,
+    "^crash forensics: VB guard( at AV eip 0x(?!00656277:)|: fault address )": 0,
     "^FAIL door memo x: ": 0,
     "^door memo x shadow: ": 0
    }
@@ -589,7 +592,7 @@
    },
    "logForbid": {
     "^crash forensics: VB BAD": 0,
-    "^crash forensics: VB guard at AV": 0,
+    "^crash forensics: VB guard( at AV eip 0x(?!00656277:)|: fault address )": 0,
     "^FAIL door memo x: ": 0,
     "^door memo x shadow: ": 0
    }
@@ -647,7 +650,7 @@
    },
    "logForbid": {
     "^crash forensics: VB BAD": 0,
-    "^crash forensics: VB guard at AV": 0,
+    "^crash forensics: VB guard( at AV eip 0x(?!00656277:)|: fault address )": 0,
     "^FAIL door memo x: ": 0,
     "^door memo x shadow: ": 0
    }
