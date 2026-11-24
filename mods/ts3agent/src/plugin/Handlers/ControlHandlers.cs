@@ -1211,7 +1211,7 @@ namespace Ts3Agent
         // in its order [order inferred; handlers verified in LotManager]: HandToolCanBeSold (CanBeSoldBase), OnHandToolPickup
         // kPickupTypeGrabbed, OnHandToolSold (NotifySellBase), OnHandToolEdit kEditTypeDeleted (OnHandToolDeletedBase), then the
         // object is destroyed (Destroy: native object removal, scene node and draw owner teardown). No funds change (place_objects
-        // objects are free). Objects a Sim is using are skipped and reported.
+        // objects are free). Objects a Sim is using, or whose AllowUserPickup refuses (the hand tool asks it first), are skipped and reported.
         static object BuyDeleteObjects(Args a)
         {
             int max = Math.Max(1, (int)a.Long("max", 30));
@@ -1224,6 +1224,9 @@ namespace Ts3Agent
                 if (o == null || o.HasBeenDestroyed) { created.Remove(id); continue; }
                 if (o.InUse || o.InInventory) { skipped.Add(Util.Id(id) + " " + Util.ObjectName(o)); continue; }
                 World.HandToolEventArgs ev = new World.HandToolEventArgs(id);
+                // The native hand tool asks AllowUserPickup before any pickup (e.g. Stereo refuses while TurnedOn: a dancer on it
+                // is not InUse); skipping it destroyed a playing stereo and EA's DanceSolo threw in Stereo.ToggleStereo.
+                if (!LotManager.HandToolAllowUserPickup(null, ev)) { skipped.Add(Util.Id(id) + " pickup refused"); continue; }
                 if (!LotManager.HandToolCanBeSold(null, ev)) { skipped.Add(Util.Id(id) + " cannot be sold"); continue; }
                 string name = Util.ObjectName(o);
                 LotManager.OnHandToolPickup(null, new World.HandToolPickupEventArgs(id, ePickupTypeHandTool.kPickupTypeGrabbed, o.GetResourceKey()));
