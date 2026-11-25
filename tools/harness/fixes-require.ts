@@ -3,6 +3,7 @@
 // so a job proves the mechanism ran (and stayed under its cap) from counters, not from timing.
 //   node tools/harness/fixes-require.ts    self-check
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 
 // "@name" reads the /native after value instead of after - before (nativeRequire): for values set once at install/startup
 export const RULE = /^(@?[A-Za-z0-9_.]+)(>=|<=|==|>|<)(-?\d+)$/;
@@ -101,7 +102,40 @@ export function mustMatchFail(s: { cmd: string; mustMatch?: string; hollow?: str
   return new RegExp(s.mustMatch).test(text) ? null : `${s.hollow ? `hollow repro: ${s.hollow}; ` : ''}repro step ${s.cmd} answer does not match /${s.mustMatch}/: ${String(text).slice(0, 300)}`;
 }
 
+// repros.json regex lint (2026-11-24 bp-dmx2s-venueclock-1 FAILed twice on an unescaped mustMatch /"adopted":[{/): every
+// mustMatch (any depth, loop steps too) must compile; an entry's optional regexCases { "<mustMatch>": { match, noMatch } }
+// (real answer lines, as queue regexCases) must name one of its mustMatch regexes and hold
+export function reproRegexErrors(entries: any[]): string[] {
+  const errs: string[] = [];
+  for (const e of entries) {
+    const res = new Set<string>();
+    const walk = (o: any): void => {
+      if (Array.isArray(o)) return o.forEach(walk);
+      if (!o || typeof o !== 'object') return;
+      if (typeof o.mustMatch === 'string') {
+        try { new RegExp(o.mustMatch); res.add(o.mustMatch); } catch (x) { errs.push(`${e.id}: ${o.cmd ?? 'step'} mustMatch: ${(x as Error).message}`); }
+      }
+      for (const [k, v] of Object.entries(o)) if (k !== 'regexCases') walk(v);
+    };
+    walk(e);
+    for (const [re, c] of Object.entries<any>(e.regexCases ?? {})) {
+      if (!res.has(re)) { errs.push(`${e.id}: regexCases /${re}/ is no mustMatch of this entry`); continue; }
+      if (!c?.match?.length || !c?.noMatch?.length) { errs.push(`${e.id}: regexCases /${re}/ needs match and noMatch lists of >= 1 line`); continue; }
+      const r = new RegExp(re);
+      for (const l of c.match) if (!r.test(l)) errs.push(`${e.id}: regexCases /${re}/ does not match: ${l}`);
+      for (const l of c.noMatch) if (r.test(l)) errs.push(`${e.id}: regexCases /${re}/ matches a noMatch line: ${l}`);
+    }
+  }
+  return errs;
+}
+
 if (import.meta.url === `file:///${process.argv[1]?.replace(/\\/g, '/').replace(/^\//, '')}`) {
+  // every repros.json regex compiles and its regexCases hold; the 2026-11-24 unescaped key is caught
+  assert.deepEqual(reproRegexErrors(JSON.parse(readFileSync(new URL('./repros.json', import.meta.url), 'utf8'))), []);
+  assert.match(reproRegexErrors([{ id: 'x', steps: [{ cmd: 'pet_adopt', mustMatch: '"adopted":[{' }] }])[0] ?? '', /^x: pet_adopt mustMatch: Invalid regular expression/);
+  assert.match(reproRegexErrors([{ id: 'x', steps: [{ loop: { steps: [{ cmd: 'c', mustMatch: '(' }] } }] }])[0] ?? '', /^x: c mustMatch: /);
+  assert.match(reproRegexErrors([{ id: 'x', regexCases: { a: { match: ['a'], noMatch: ['b'] } }, steps: [] }])[0] ?? '', /is no mustMatch/);
+  assert.match(reproRegexErrors([{ id: 'x', regexCases: { a: { match: ['b'], noMatch: ['c'] } }, steps: [{ mustMatch: 'a' }] }])[0] ?? '', /does not match: b/);
   assert.deepEqual(checkRequire('a>=1,b<5000', { a: 2, b: 4999 }), []);
   assert.deepEqual(checkRequire('a>=1,b<5000', { a: 0, b: 5000 }), ['a=0 (want >=1)', 'b=5000 (want <5000)']);
   assert.deepEqual(checkRequire('c==0', {}), ['c missing']);
