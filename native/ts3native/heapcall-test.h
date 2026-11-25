@@ -26,7 +26,15 @@ static void TestHeapCall() {
     EXCEPTION_POINTERS x = {&r, &c};
     void (*const tap)(const char*) = g_logTap;
     const bool on = g_hcdOn;
-    const LONG n0 = g_hcdN, w0 = g_hcdWildN, d0 = g_hcdDumpN;
+    const LONG n0 = g_hcdN, w0 = g_hcdWildN, d0 = g_hcdDumpN, av0 = ts3native_counters.hcdAv656277;
+    const LONG* const sn0 = g_hcdSectN;
+    const DWORD* const ss0 = g_hcdSects;
+    const DWORD ae0 = g_hcdAvEip, am0 = g_hcdAliveMs;
+    // one fake Boehm section over the heap page (GC_n_heap_sects = 1, GC_heap_sects[0] = {heap, 4096}); no alive timer here
+    static LONG sectN = 1;
+    static DWORD sects[2];
+    sects[0] = (DWORD)(uintptr_t)heap, sects[1] = 4096;
+    g_hcdSectN = &sectN, g_hcdSects = sects, g_hcdAliveMs = 0, g_hcdAvEip = 0;
     g_logTap = HctTap, g_hctN = 0, g_hcdN = 0, g_hcdWildN = 0, g_hcdDumpN = 0, g_hcdDumpBusy = 0;
 
     g_hcdOn = false;  // [Crash] HeapCall=0: nothing
@@ -41,10 +49,25 @@ static void TestHeapCall() {
     HCT(strstr(l, "bytes at eip: 00 00") && strstr(l, "; ecx ") && strstr(l, "-> 68746170 [") && strstr(l, "\"path\"]"));
     HCT(strstr(l, "; esi 0114C900 [") && strstr(l, "; eax 68746170 [") && strstr(l, "ebx ") && !strstr(l, " wild"));
     HCT(HctPre(g_hctLines[1], "  heapcall stack (1 return addresses from esp): selftest+0x"));
-
-    c.Eip = ret;  // eip inside an image, an AV: not ours to log
+    HCT(strstr(l, "] in GC heap sect 0 thread "));
+    HCT(g_hcdTid[0][0] == GetCurrentThreadId());
+    HcdAlive(1);  // what the timer runs 3 s later: this thread still runs, no crash report
+    HCT(g_hctN == 3 && HctPre(g_hctLines[2], "  heapcall #1: handled, continued (process alive 0 ms later, no crash report; thread ") &&
+        strstr(g_hctLines[2], " still runs)"));
+    g_hctN = 2;
+    sects[1] = 0x100;  // eip heap+0x182 past the section: no tag
+    g_hcdN = 0;
     HcdOnXcpt(&x);
-    HCT(g_hctN == 2 && g_hcdN == 1);
+    HCT(g_hctN == 4 && !strstr(g_hctLines[2], "in GC heap"));
+    g_hctN = 2, g_hcdN = 1;
+
+    c.Eip = ret;  // eip inside an image, an AV: not ours to log; counted when it is the 0x656277 site
+    HcdOnXcpt(&x);
+    HCT(g_hctN == 2 && g_hcdN == 1 && ts3native_counters.hcdAv656277 == av0);
+    g_hcdAvEip = ret;
+    HcdOnXcpt(&x);
+    HCT(g_hctN == 2 && g_hcdN == 1 && ts3native_counters.hcdAv656277 == av0 + 1);
+    g_hcdAvEip = 0;
     g_hcdN = g_hcdMax;  // rate limit
     c.Eip = (DWORD)(uintptr_t)(heap + 0x10);
     HcdOnXcpt(&x);
@@ -76,6 +99,7 @@ static void TestHeapCall() {
     HCT(g_hctN == 7 && g_hcdWildN == 2);
 
     g_logTap = tap, g_hcdOn = on, g_hcdN = n0, g_hcdWildN = w0, g_hcdDumpN = d0, g_hcdDumpBusy = 0, g_hcdDir[0] = 0, ts3native_reprostep = 0;
+    g_hcdSectN = sn0, g_hcdSects = ss0, g_hcdAvEip = ae0, g_hcdAliveMs = am0, ts3native_counters.hcdAv656277 = av0;
     VirtualFree(heap, 0, MEM_RELEASE), VirtualFree(obj, 0, MEM_RELEASE), VirtualFree(stk, 0, MEM_RELEASE);
     printf("selftest heapcall: ok\n");
 }
