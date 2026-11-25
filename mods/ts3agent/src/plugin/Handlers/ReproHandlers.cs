@@ -27,6 +27,7 @@ namespace Ts3Agent
             Dispatcher.Register("sim_where", SimWhere);
             Dispatcher.Register("strand_box", StrandBox);          // TEST-ONLY STRESS: counter ring room (bp-idle-unroutable v8)
             Dispatcher.Register("strand_box_end", StrandBoxEnd);
+            Dispatcher.Register("watchdog_idle_now", WatchdogIdleNow); // TEST-ONLY: clock +1 h, skips only the 60 sim-minute idle timer (v9)
             Dispatcher.Register("strand_many", StrandMany); // HitchReproHandlers.cs
             Dispatcher.Register("posture_chain_check", PostureChainCheck); // HitchReproHandlers.cs, issue #89
             Dispatcher.Register("sim_visit_lot", SimVisitLot);
@@ -649,6 +650,37 @@ namespace Ts3Agent
                 foreach (GameObject go in made) go.Destroy();
             }
             throw new McpException("strand_box: no enclosable tile on " + lot.Name + " in " + tries + " samples (" + rings + " rings placed and refused)");
+        }
+
+        // watchdog_idle_now {sim} (TEST-ONLY, bp-idle-unroutable v9): skip only the watchdog's 60 sim-minute idle timer. Jumps the
+        // sim clock one hour (SimClock.AddOneHour, the debug clock cheat test_env {hour} uses) while the Sim stands on its
+        // recorded strand spot, so the next StuckWatchdog pass finds him still >= 60 sim-minutes and runs CheckIdle's own
+        // queue, verdict (A1 or sync) and Act unchanged; ts3fixes is not touched. Needs one watchdog pass to have seen him on the
+        // spot first (the hold poll's >= 2 s at Triple is >= 15 sim-minutes, a pass every 10). Refuses household, selected and
+        // unknown-scope Sims, and a Sim off its spot (> 1 m), routing or not standing. The 60 sim-minute timer is not covered.
+        // v8 (wdasync-stuck-rerun2-1125) lost him 1-5 s after the strand: EA Go Home, routing, 50-61 m away, before the timer.
+        static object WatchdogIdleNow(Args a)
+        {
+            RequireLive();
+            Sim s = Util.FindSim(a, "sim");
+            Household hh = Household.ActiveHousehold;
+            if (s.SimDescription == null || s.Household == null || s.Household == hh || s.IsSelectable || s == Util.ActiveSim())
+                throw new McpException("watchdog_idle_now: " + s.FullName + " is household, selected or of unknown scope: townies only");
+            Vector3 spot;
+            if (!sStrandSpot.TryGetValue(s.SimDescription.SimDescriptionId, out spot)) throw new McpException("watchdog_idle_now: no strand spot recorded for " + s.FullName);
+            double d = (s.Position - spot).Length();
+            bool routing = s.SimRoutingComponent != null && s.SimRoutingComponent.IsRouting;
+            if (d > 1 || routing || s.Posture != s.Standing)
+                throw new McpException("watchdog_idle_now: " + s.FullName + " is not still on the strand spot (" + Math.Round(d, 2) + " m, routing " + routing + ", posture " + (s.Posture != null ? s.Posture.GetType().Name : "none") + ")");
+            long t0 = Sims3.Gameplay.Utilities.SimClock.CurrentTicks;
+            Sims3.Gameplay.Utilities.SimClock.AddOneHour();
+            Dictionary<string, object> r = Util.Obj();
+            r["sim"] = s.FullName;
+            r["test_only"] = "clock +1 h: the watchdog's 60 sim-minute idle timer skipped, not tested";
+            r["advanced_min"] = Math.Round(Sims3.Gameplay.Utilities.SimClock.ConvertFromTicks(Sims3.Gameplay.Utilities.SimClock.CurrentTicks - t0, Sims3.Gameplay.Utilities.TimeUnit.Minutes), 1);
+            r["hour"] = Sims3.Gameplay.Utilities.SimClock.Hours24;
+            r["from_strand"] = Math.Round(d, 2);
+            return r;
         }
 
         // strand_box_end: remove every counter strand_box placed (cleanup step; idempotent)

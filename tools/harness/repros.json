@@ -1272,8 +1272,15 @@
           "notRouting": true,
           "requireStanding": true
         },
-        "waitS": 1,
+        "waitS": 0,
         "note": "v8: setup check (within 1 m, not routing, standing) right after the hold poll. v5 2026-11-12: requireStanding (bp-wdasync-stuck-repro-1111 failed 3x with standing:false after sim_strand, so CheckIdle never judged him; sim_strand now forces standing) and waitS 30 here (the old waitS on the next step ran after it, so both checks ran in the same second). v4: FAILS SETUP when he is > 1 m from the strand spot or routing, ~3 s after the strand (before the 60 sim-minutes, ~8 s at Triple). No later held check: the fix itself moves him once it judges the spot, and v3's 12 cancels over 6 real min spanned ~45 sim-hours (inferred from 7.6 sim-min/s) (the sim-day rules then reset him and he ended at home, 560 m away)"
+      },
+      {
+        "cmd": "watchdog_idle_now",
+        "args": {
+          "sim": "Wogan Hemlock"
+        },
+        "note": "v9 2026-11-25 TEST-ONLY (Rodney: forced idle check): sim clock +1 h while he is still on the boxed spot, so the next StuckWatchdog pass runs CheckIdle (queue, A1 / sync verdict, Act) unchanged with only the 60 sim-minute idle timer skipped; the timer itself is NOT covered by this repro. v8 (wdasync-stuck-rerun2-1125, 3/3) lost him 1-5 s after the strand: interaction Go Home, routing, 50-61 m off, HoldingUmbrella in 2 of 3; who moved him (from the logs): EA Go Home (no ts3fixes watchdog / go-home-shortcut moved line for him in any ts3native.log; try 1 has one unseen-fallback plan mark for his route, ufplan kind 0 203 ms marked Wogan Hemlock own task); how he left the counter ring is not shown."
       },
       {
         "cmd": "sim_strand",
@@ -1282,7 +1289,7 @@
           "hold": true,
           "watch": true
         },
-        "note": "v8: the idle window. Observe only (no put-back): poll every 1 s until watchdog_idle_unroutable rose since the strand (judged: the watchdog logged his verdict and acted); off the spot (> 1 m) before that FAILs (left_unjudged). 60 sim-minutes unseen is ~8 s at Triple; 240 s cap covers the seen one sim-day rule.",
+        "note": "v9: after watchdog_idle_now: observe only, poll every 1 s until watchdog_idle_unroutable rose since the strand (judged); off the spot (> 1 m) before that FAILs (left_unjudged). 60 s cap (the next watchdog pass is ~10 sim-minutes, about 1 s at Triple). v8 was: the idle window. Observe only (no put-back): poll every 1 s until watchdog_idle_unroutable rose since the strand (judged: the watchdog logged his verdict and acted); off the spot (> 1 m) before that FAILs (left_unjudged). 60 sim-minutes unseen is ~8 s at Triple; 240 s cap covers the seen one sim-day rule.",
         "until": {
           "cmd": "sim_strand",
           "args": {
@@ -1297,9 +1304,9 @@
             }
           ],
           "everyS": 1,
-          "maxS": 240,
+          "maxS": 60,
           "failOn": "left_unjudged",
-          "hollow": "the watchdog never judged Wogan in the box (no watchdog_idle_unroutable rise in 240 s)"
+          "hollow": "the watchdog never judged Wogan after the forced idle check (no watchdog_idle_unroutable rise in 60 s)"
         }
       },
       {
@@ -1317,7 +1324,7 @@
       "min": 1,
       "minutes": 6
     },
-    "expect": "v8: strand_box encloses him (8 counters), the hold poll holds 2 polls, sim_where passes, then within the idle window watchdog_idle_unroutable rises with him still within 1 m until then (a \"Wogan Hemlock A1 False\" or \"sync False\" verdict line), and the fix moves him; cleanup removes the counters. (setup: Wogan is within 1 m of the strand spot and not routing ~3 s after it; queue jobs require a 'Wogan Hemlock (A1|sync) False' verdict line. True verdicts for him are normal: at load, from his home spot, and after the fix moved him) within ~70 sim-minutes recent/moved show 'Wogan Hemlock -> watchdog reset (idle on unroutable spot)' and he stands on a routable spot of the lot (or at its front door); watchdog_idle_verdicts >= 1, safespot_checks rises by at most one per pass for him; with --set watchdogidle=false he stays put (counter flat)",
+    "expect": "v9: as v8, with the 60 sim-minute idle timer skipped by watchdog_idle_now (TEST-ONLY clock +1 h; the timer is not covered). v8: strand_box encloses him (8 counters), the hold poll holds 2 polls, sim_where passes, then within the idle window watchdog_idle_unroutable rises with him still within 1 m until then (a \"Wogan Hemlock A1 False\" or \"sync False\" verdict line), and the fix moves him; cleanup removes the counters. (setup: Wogan is within 1 m of the strand spot and not routing ~3 s after it; queue jobs require a 'Wogan Hemlock (A1|sync) False' verdict line. True verdicts for him are normal: at load, from his home spot, and after the fix moved him) within ~70 sim-minutes recent/moved show 'Wogan Hemlock -> watchdog reset (idle on unroutable spot)' and he stands on a routable spot of the lot (or at its front door); watchdog_idle_verdicts >= 1, safespot_checks rises by at most one per pass for him; with --set watchdogidle=false he stays put (counter flat)",
     "area": [
       389.4,
       1360.1
