@@ -14,12 +14,13 @@
   - `tools/static/desc-writer-scan.ts`, `desc-writer-scan/Scan.cs` (`DWS_SIMDESC=1` mode)
   - `tools/harness/queues/simdesc-index-correct-1126.json`, `simdesc-index-time-1126.json` (new)
   - docs: `docs/359-simdesc-index.md` (new), `docs/51` §628, `docs/index.md`, `docs/registry.md`, `docs/356` §6, `PLAN.md`
-- Builds (docs/data/builds.json): `ts3fixes.package.simdesc-index-1126`, `ts3agent.package.simdesc-index-1126`;
+- Builds (docs/data/builds.json): `ts3fixes.package.simdesc-index-1126b` (build a `...-1126` is superseded: its scan
+  stood down for NRaas), `ts3agent.package.simdesc-index-1126`;
   asi and ini are master set m1126b (no native change)
 - Switches: `simdescindex` OFF, `simdescindexverify` OFF (no tuning entry yet)
 - Counters / slots: 1899-1922 (`fixes-1899`), doc 359 (`doc-359`), ledger §628 (`ledger-628`)
 - Tests: `node tools/selftest/simdescindex/run.ts` (566,558 checks: fixed cases, 12 random runs against a model of
-  the game's walk with hooked and unhooked writers, the urn set, 20 scan cases); `tools/selftest-all.ts`: see the commit
+  the game's walk with hooked and unhooked writers, the urn set, 20 scan cases, the helper shapes: readers and a writer of each); `tools/selftest-all.ts`: see the commit
 - Household: results equal vanilla for every Sim (the game's own object or the game's own code); applies to all Sims
 - Pause / CAS: no gate needed (pure lookup)
 - 4x / streamed world: removes an O(residents) walk per lookup and a world-wide object query per miss
@@ -32,10 +33,10 @@ Facts found
 - NRaas direct writes: 3 removals and 1 setter on a new description [verified, V-628-4]
 
 Open (docs/359 §8)
-1. **The mod scan flags every NRaas mod** through read-only helper shapes (`Households.All` returns the list,
-   `NumSimsIncludingPregnancy` passes it two calls deep, `MiniSims.CreateBabyBeforePacking` passes it to an EA method).
-   The switch stands down with NRaas until the scan learns these or the helpers are pinned. Reproduce offline:
-   `DWS_SIMDESC=1 node tools/static/desc-writer-scan.ts game-copy/mod-sets/lc7-nraas-full-1123/*.package`
+1. NRaas stand-down: fixed in build b. The scan follows a list through locals, `IEnumerable` parameters, mod
+   callees, list-returning helpers, mod fields and two EA callees; one NRaas Register constructor is covered by IL
+   hash (docs/359 §5). Offline the NRaas full set has no writer method. Still to see in game: `untrusted` = 0 with
+   NRaas (job bp-sdi-nraas-full); the offline tool cannot read 42 methods the game can [I-628-6]
 2. `simdescindex_ready` must read 7 in the smoke job (hooks in, urn hook in, scan done) [I-628-4]
 3. Inferences to confirm in the first run: I-628-1 (load events bracket the load), I-628-2 / -3 (urn set is a
    superset), I-628-6 (scan reads all of Ts3Fixes in game)
@@ -43,6 +44,6 @@ Open (docs/359 §8)
 5. Call rate not measured before the build (Rodney 2026-11-26); read `calls` / `hits` / `misses` in bp-sdi-correct
 
 Next
-- Run `simdesc-index-correct-1126` (any machine, ~2 h 50 min), then `simdesc-index-time-1126` (quiet machine)
+- Run `simdesc-index-correct-1126` (any machine, ~3 h 10 min, 12 jobs incl. the NRaas full set), then `simdesc-index-time-1126` (quiet machine)
 - If the smoke fails on `untrusted`: ts3native.log line `simdescindex scan: writer ...` names the method
-- Item 1 above before any run with NRaas
+- If bp-sdi-nraas-full reads `untrusted` > 0: the log line names the method; add the shape to the scan or cover it by hash

@@ -76,27 +76,57 @@ one does, the game's `Find` runs (the world's order decides between two urns; co
 ## 5. Mods
 
 A mod can write the lists directly (both are public). One scan per process (`DescWriterScan`, as docs/336 §11, with
-new call targets) reads the IL of every loaded non-EA assembly that references the gameplay assembly for:
+opt-in call targets) reads the IL of every loaded non-EA assembly that references the gameplay assembly.
+
+**A writer (any one: `untrusted` > 0, every lookup stays the game's for the session, ts3native.log names up to 12):**
 
 - a store of `sHouseholdList`, `mMembers`, `mAllSimDescriptions` or `mSimDescriptionId`, or their address;
-- a member list (`get_AllSimDescriptions`, `get_AllSimDescriptionList`, the fields) or the household list used for
-  anything but a read or a removal (a local that holds it is followed; returning it or passing it on counts);
+- a member list or the household list used for an add, insert, index store, sort or reverse, or handed to code the
+  scan cannot read as a reader (below);
 - the id setter on anything but a local that only holds an object created in that method, with no `Household` call
   between the creation and the setter;
 - the field names as strings next to reflection calls.
 
-Any hit: `untrusted` > 0, every lookup stays the game's for the session, ts3native.log names up to 12 writers.
-Allowed by hand [verified]: `Ts3Agent.Handlers::ListSims` (its local also holds a list it fills itself),
+**A reader (no hit).** Since build b (2026-11-26) the scan follows a list instead of counting every escape:
+
+| Shape | Rule | NRaas example (source read, not copied) |
+|---|---|---|
+| read or removal on the list | `Count`, enumerator, index read, `Contains`, `Find*`, copy constructor, `AddRange` source, `Remove*`, `Clear` | most uses |
+| kept in a local | every load of that local is judged | `MiniSims.CreateBabyBeforePacking` |
+| passed where the parameter is `IEnumerable` / `IEnumerable<T>` | no add without a cast back | `Households.NumSimsIncludingPregnancy` |
+| passed to a mod method | the callee's uses of the argument are judged, 3 calls deep; a callee that returns it does not count as a reader | the StoryProgression move scenarios |
+| returned as it is | the method becomes a list getter: every call of it is judged like the EA getter | `Households.All` (returns the member list as `ICollection<SimDescription>`) |
+| stored in a mod field | the field becomes a list: every load of it is judged; storing to it is no write | `MoveInLotScenario.mMovers` |
+| passed to an EA method read by hand | `MiniSimDescription.UpdateHouseholdMembers`, `TournamentManagement.FindSuitableOpponent` only walk the list [verified decompiled] | `MiniSims.CreateBabyBeforePacking`, the Chess / Martial Arts / Spar opponent pickers |
+| delegates, arithmetic and static loads among the other arguments | counted as arguments (both compilers' cached-delegate shapes) | `SellBikeScenario.Allow` (`Find` with a lambda) |
+
+Getters and kept fields are found during the scan, so it repeats until a pass finds no new one (NRaas full set:
+13 getters, 2 fields, 3 passes); that pass is the verdict. One method is covered by its IL hash instead:
+`NRaas.RegisterSpace.Options.Service.SelectService+SimSelection..ctor` hands the NPC household's list to its
+selection base class, a generic class the scan cannot follow; the base keeps it in `mItems` and only walks and
+counts it [read in the NRaas source]. Another build of that mod has another hash and is scanned normally.
+Allowed by name [verified]: `Ts3Agent.Handlers::ListSims` (its local also holds a list it fills itself),
 `Ts3Fixes.Fixes::.cctor` (its `"mMembers"` string is `Conversation`'s).
 
-NRaas source read (local copy): its direct writes are 2 `sHouseholdList.Remove`, 1 `AllSimDescriptions.Clear`
-(removals: exact by the slot and count checks) and 1 id setter on a new description (passes the scan). **But the
-scan is stricter than that:** offline (`DWS_SIMDESC=1 node tools/static/desc-writer-scan.ts`) it flags every NRaas
-mod of the full set, because shared helpers return a member list (`Households.All`), pass it two calls deep
-(`NumSimsIncludingPregnancy`) or pass it to an EA method (`MiniSims.CreateBabyBeforePacking`). All are reads.
-So with NRaas installed the switch does nothing today. Next step: §8 item 1.
+**NRaas methods that do write the walk's inputs** [verified, source grep, V-628-4]:
 
-Our own assemblies scan clean offline (one method reported unreadable by .NET's loader only [inferred, I-628-6]).
+| Method | Write | Effect on the index |
+|---|---|---|
+| StoryProgression `ManagerHousehold.EliminateHousehold` | `sHouseholdList.Remove` | removal: exact through the count and slot checks, no stand-down |
+| Traveler `InitializersEx.Cleanup` | `AllSimDescriptions.Clear`, `sHouseholdList.Remove` | removal: same |
+| every NRaas mod, `MiniSims.UnpackSim` | id setter on a description it has just created | passes the fresh-object rule; the description joins through `Members.Add` |
+
+No direct add, insert or reorder of either list exists in the NRaas source (grep), and the scan finds none through
+helpers in the full set. So nothing in the NRaas full set stands the switch down. A mod that does add stays a writer: the selftest holds one writer next to
+each reader shape (`WrapAdd`, `PassDeepAdd`, `KeeperWrites`, `PassEaWrites`, `PassCollection`, ...).
+
+Offline check (`DWS_SIMDESC=1 node tools/static/desc-writer-scan.ts <dll|package>...`): no writer method in Ts3Fixes,
+Ts3AgentPlugin, the NRaas full set (21 mods) or the NRaas core set. The offline tool still prints "untrusted" for 5
+assemblies because .NET Framework's loader cannot read 42 methods the game can [inferred, I-628-6]; in game the
+smoke and the NRaas job require `untrusted` = 0.
+
+Not seen by the scan: a cast of an `IEnumerable` back to a list, names built at run time, emitted code. The shadow
+compare is the net for those.
 
 ## 6. Counters (slots 1899-1922, agent names `simdescindex_*`)
 
@@ -143,15 +173,14 @@ misses) + `misses * (shadow_miss_us / shadow_misses - total_walk_us)` for the ur
 
 ## 8. Open
 
-1. **NRaas stand-down (§5).** Teach the scan three read shapes (a list passed where the parameter is
-   `IEnumerable<T>`, a list returned as `ICollection<T>` from a helper whose callers only read, a list passed to an
-   EA method that only reads), or pin the ~10 helper methods by IL hash as docs/336 §12 does. ~1 h, no game run.
+1. NRaas stand-down: **fixed in build b** (§5). Open part: `untrusted` = 0 with NRaas must be seen in game
+   (job bp-sdi-nraas-full), because the offline tool cannot read 42 methods the game can.
 2. Hooks in at run time: `ready` must read 7 in the smoke job. A target already compiled at apply time is refused
    by `Fixes.Patch` [not checked, I-628-4].
 3. The call rate was not measured before the build (Rodney's call). If `calls` per second is low the gain is small
    today; the cost that grows with the town is still removed (docs/333 rule).
 4. The mod scan runs once per process, at the first lookup with the switch on or under the load screen. Its in-game
-   time is not known (offline: 1 s for our two assemblies, 6.6 s for the NRaas full set).
+   time is not known (offline: 1 s for our two assemblies; the NRaas full set takes 3 passes of ~6 s each).
 5. EA 1.69 not read.
 6. `SimDescription.ImportContent` and `Bin.PlaceHousehold` can yield (docs/data/swap-stack-audit.csv). A window
    stays open across the yield (lookups are the game's meanwhile: exact). A task destroyed inside one leaves the
@@ -160,6 +189,7 @@ misses) + `misses * (shadow_miss_us / shadow_misses - total_walk_us)` for the ur
 ## 9. Queues (written, dry-run, not run)
 
 - `tools/harness/queues/simdesc-index-correct-1126.json`: smoke, BP / IP / SV 10 min with verify, BP on the real
-  path, six writer repros (save + reload, travel, Edit Town, moving, death, birth). ~2 h 50 min.
+  path, BP with the NRaas full set (`modSet`), six writer repros (save + reload, travel, Edit Town, moving, death,
+  birth). ~3 h 10 min.
 - `tools/harness/queues/simdesc-index-time-1126.json`: BP / IP / SV in-load ABBA, per-arm ms/s. Needs a quiet
   machine. ~1 h 40 min. Run after the correctness queue passes.

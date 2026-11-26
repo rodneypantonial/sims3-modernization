@@ -1,5 +1,5 @@
 {
- "note": "simdesc-index-correct-1126 (docs/359, WRITTEN, NOT RUN; correctness, any machine; build simdesc-index-1126): SimDescription.Find from the description index. Smoke first (stops the queue), then BP / IP / SV 10 min natural play with simdescindexverify (every answered lookup compared with the game's walk: find_mismatch 0, errors 0, script errors 0, scan trusted), BP 10 min on the real path (verify off), and six writer repros with verify on (save + reload, travel, Edit Town, moving, death, birth). A repro that does not trigger here is N/A, not FAIL: its gate for this queue is find_mismatch 0 / errors 0. ON rule: PASS here + a gain or no loss in simdesc-index-time-1126. Est ~2 h 50 min (11 jobs).",
+ "note": "simdesc-index-correct-1126 (docs/359, WRITTEN, NOT RUN; correctness, any machine; build simdesc-index-1126b): SimDescription.Find from the description index. Smoke first (stops the queue), then BP / IP / SV 10 min natural play with simdescindexverify (every answered lookup compared with the game's walk: find_mismatch 0, errors 0, script errors 0, scan trusted), BP 10 min on the real path (verify off), and BP 10 min with the NRaas full set, and six writer repros with verify on (save + reload, travel, Edit Town, moving, death, birth). A repro that does not trigger here is N/A, not FAIL: its gate for this queue is find_mismatch 0 / errors 0. ON rule: PASS here + a gain or no loss in simdesc-index-time-1126. Est ~3 h 10 min (12 jobs).",
  "agentPackage": "game-copy/ts3agent.package.simdesc-index-1126",
  "rewind": "off",
  "stopQueueOnFail": false,
@@ -9,8 +9,8 @@
    "note": "[est 9 min] SMOKE (stops the queue on fail): BP 3 min natural play, release defaults plus simdescindex + simdescindexverify ON. Pass: version, Apex + bridge lines, hooks in (ready 7: writer hooks + lookup, urn hook, scan done), mod scan trusted (untrusted 0; if not, ts3native.log names the writer: fix the scan or the allow list, docs/359 §5), the index answered lookups, every answer equal to the game's walk (find_mismatch 0), 0 errors, 0 script errors.",
    "asi": "game-copy/ts3native.asi.m1126b",
    "iniBase": "game-copy/ts3native.ini.m1126b",
-   "fixesPackage": "game-copy/ts3fixes.package.simdesc-index-1126",
-   "pinReason": "simdesc-index-1126 (docs/359): master set m1126b asi + ini (0.36.306-m1126b, no native change) with ts3fixes.package.simdesc-index-1126 (m1126b source + simdescindex / simdescindexverify, default OFF, slots 1899-1922) and agent ts3agent.package.simdesc-index-1126 (m1126 agent source + the two switch names and the simdescindex_* counters)",
+   "fixesPackage": "game-copy/ts3fixes.package.simdesc-index-1126b",
+   "pinReason": "simdesc-index-1126 (docs/359): master set m1126b asi + ini (0.36.306-m1126b, no native change) with ts3fixes.package.simdesc-index-1126b (m1126b source + simdescindex / simdescindexverify, default OFF, slots 1899-1922; build b: the mod scan reads the NRaas helper shapes as reads) and agent ts3agent.package.simdesc-index-1126 (m1126 agent source + the two switch names and the simdescindex_* counters)",
    "releaseDefaults": true,
    "gameArgs": [
     "-disablestoryprogression"
@@ -43,8 +43,8 @@
    "note": "[est 15 min] BP 10 min natural play (seed 12345), simdescindex + simdescindexverify ON: every answered lookup also runs the game's walk and the objects are compared. Household untouched: the hook returns the game's own object or runs the game's lookup, nothing about a Sim is changed; the check is the shadow compare (every answered lookup here), which covers household and selected Sims' ids like any other. Read calls / hits / misses per second (counter / 600 s), game (left to the game's walk) and walk_saved_k.",
    "asi": "game-copy/ts3native.asi.m1126b",
    "iniBase": "game-copy/ts3native.ini.m1126b",
-   "fixesPackage": "game-copy/ts3fixes.package.simdesc-index-1126",
-   "pinReason": "simdesc-index-1126 (docs/359): master set m1126b asi + ini (0.36.306-m1126b, no native change) with ts3fixes.package.simdesc-index-1126 (m1126b source + simdescindex / simdescindexverify, default OFF, slots 1899-1922) and agent ts3agent.package.simdesc-index-1126 (m1126 agent source + the two switch names and the simdescindex_* counters)",
+   "fixesPackage": "game-copy/ts3fixes.package.simdesc-index-1126b",
+   "pinReason": "simdesc-index-1126 (docs/359): master set m1126b asi + ini (0.36.306-m1126b, no native change) with ts3fixes.package.simdesc-index-1126b (m1126b source + simdescindex / simdescindexverify, default OFF, slots 1899-1922; build b: the mod scan reads the NRaas helper shapes as reads) and agent ts3agent.package.simdesc-index-1126 (m1126 agent source + the two switch names and the simdescindex_* counters)",
    "releaseDefaults": true,
    "gameArgs": [
     "-disablestoryprogression"
@@ -76,8 +76,8 @@
    "note": "[est 15 min] IP 10 min natural play, as bp-sdi-correct (houseboats, resort, more townies). Household untouched: the hook returns the game's own object or runs the game's lookup, nothing about a Sim is changed; the check is the shadow compare (every answered lookup here), which covers household and selected Sims' ids like any other.",
    "asi": "game-copy/ts3native.asi.m1126b",
    "iniBase": "game-copy/ts3native.ini.m1126b",
-   "fixesPackage": "game-copy/ts3fixes.package.simdesc-index-1126",
-   "pinReason": "simdesc-index-1126 (docs/359): master set m1126b asi + ini (0.36.306-m1126b, no native change) with ts3fixes.package.simdesc-index-1126 (m1126b source + simdescindex / simdescindexverify, default OFF, slots 1899-1922) and agent ts3agent.package.simdesc-index-1126 (m1126 agent source + the two switch names and the simdescindex_* counters)",
+   "fixesPackage": "game-copy/ts3fixes.package.simdesc-index-1126b",
+   "pinReason": "simdesc-index-1126 (docs/359): master set m1126b asi + ini (0.36.306-m1126b, no native change) with ts3fixes.package.simdesc-index-1126b (m1126b source + simdescindex / simdescindexverify, default OFF, slots 1899-1922; build b: the mod scan reads the NRaas helper shapes as reads) and agent ts3agent.package.simdesc-index-1126 (m1126 agent source + the two switch names and the simdescindex_* counters)",
    "releaseDefaults": true,
    "gameArgs": [
     "-disablestoryprogression"
@@ -109,8 +109,8 @@
    "note": "[est 15 min] SV 10 min natural play, as bp-sdi-correct. Household untouched: the hook returns the game's own object or runs the game's lookup, nothing about a Sim is changed; the check is the shadow compare (every answered lookup here), which covers household and selected Sims' ids like any other.",
    "asi": "game-copy/ts3native.asi.m1126b",
    "iniBase": "game-copy/ts3native.ini.m1126b",
-   "fixesPackage": "game-copy/ts3fixes.package.simdesc-index-1126",
-   "pinReason": "simdesc-index-1126 (docs/359): master set m1126b asi + ini (0.36.306-m1126b, no native change) with ts3fixes.package.simdesc-index-1126 (m1126b source + simdescindex / simdescindexverify, default OFF, slots 1899-1922) and agent ts3agent.package.simdesc-index-1126 (m1126 agent source + the two switch names and the simdescindex_* counters)",
+   "fixesPackage": "game-copy/ts3fixes.package.simdesc-index-1126b",
+   "pinReason": "simdesc-index-1126 (docs/359): master set m1126b asi + ini (0.36.306-m1126b, no native change) with ts3fixes.package.simdesc-index-1126b (m1126b source + simdescindex / simdescindexverify, default OFF, slots 1899-1922; build b: the mod scan reads the NRaas helper shapes as reads) and agent ts3agent.package.simdesc-index-1126 (m1126 agent source + the two switch names and the simdescindex_* counters)",
    "releaseDefaults": true,
    "gameArgs": [
     "-disablestoryprogression"
@@ -142,8 +142,8 @@
    "note": "[est 15 min] BP 10 min natural play, simdescindex ON, verify OFF: the real path (the index's answer is returned; only every 64th answered lookup is compared). Script errors and hangs show here, not under verify. Household untouched: the hook returns the game's own object or runs the game's lookup, nothing about a Sim is changed; the check is the shadow compare (every answered lookup here), which covers household and selected Sims' ids like any other.",
    "asi": "game-copy/ts3native.asi.m1126b",
    "iniBase": "game-copy/ts3native.ini.m1126b",
-   "fixesPackage": "game-copy/ts3fixes.package.simdesc-index-1126",
-   "pinReason": "simdesc-index-1126 (docs/359): master set m1126b asi + ini (0.36.306-m1126b, no native change) with ts3fixes.package.simdesc-index-1126 (m1126b source + simdescindex / simdescindexverify, default OFF, slots 1899-1922) and agent ts3agent.package.simdesc-index-1126 (m1126 agent source + the two switch names and the simdescindex_* counters)",
+   "fixesPackage": "game-copy/ts3fixes.package.simdesc-index-1126b",
+   "pinReason": "simdesc-index-1126 (docs/359): master set m1126b asi + ini (0.36.306-m1126b, no native change) with ts3fixes.package.simdesc-index-1126b (m1126b source + simdescindex / simdescindexverify, default OFF, slots 1899-1922; build b: the mod scan reads the NRaas helper shapes as reads) and agent ts3agent.package.simdesc-index-1126 (m1126 agent source + the two switch names and the simdescindex_* counters)",
    "releaseDefaults": true,
    "gameArgs": [
     "-disablestoryprogression"
@@ -171,12 +171,46 @@
    }
   },
   {
+   "id": "bp-sdi-nraas-full",
+   "note": "[est 17 min] BP 10 min natural play with the NRaas full set installed (modSet lc7-nraas-full-1123), simdescindex + simdescindexverify ON. Pass: the mod scan trusts the set (untrusted 0: its helpers only read the lists; offline DWS_SIMDESC=1 desc-writer-scan.ts finds no writer), the index answers lookups (hits >= 50), every answer equal to the game's walk. If untrusted > 0, ts3native.log names the method (simdescindex scan: writer ...): the job then proves nothing about the index. Household untouched: the hook returns the game's own object or runs the game's lookup, nothing about a Sim is changed; the check is the shadow compare (every answered lookup here), which covers household and selected Sims' ids like any other.",
+   "asi": "game-copy/ts3native.asi.m1126b",
+   "iniBase": "game-copy/ts3native.ini.m1126b",
+   "fixesPackage": "game-copy/ts3fixes.package.simdesc-index-1126b",
+   "pinReason": "simdesc-index-1126 (docs/359): master set m1126b asi + ini (0.36.306-m1126b, no native change) with ts3fixes.package.simdesc-index-1126b (m1126b source + simdescindex / simdescindexverify, default OFF, slots 1899-1922; build b: the mod scan reads the NRaas helper shapes as reads) and agent ts3agent.package.simdesc-index-1126 (m1126 agent source + the two switch names and the simdescindex_* counters)",
+   "releaseDefaults": true,
+   "gameArgs": [
+    "-disablestoryprogression"
+   ],
+   "minCounters": 1,
+   "shadowCheck": false,
+   "scriptErrorsMax": 0,
+   "noiseCheck": false,
+   "save": "Baseline-BP-Spring",
+   "timeoutMin": 35,
+   "run": {
+    "profile": {
+     "seed": 12345,
+     "minutes": 10,
+     "noSamplers": true,
+     "fixesOn": "simdescindex,simdescindexverify",
+     "fixesRequire": "simdescindex_ready>=7,simdescindex_untrusted<=0,simdescindex_find_mismatch<=0,simdescindex_errors<=0,simdescindex_calls>=100,simdescindex_hits>=50,simdescindex_shadow>=50,simdescindex_rebuilds>=1,simdescindex_entries>=20",
+     "fixesReport": "simdescindex"
+    }
+   },
+   "logRequire": {
+    "^ts3native 0\\.36\\.306-m1126b ": 1,
+    "^compat: Apex Radiance found at start \\(.*ApexStandDown=1": 1,
+    "^diag: Bin add-ons: ApexRadiance\\.asi \\d+ KB v\\d+\\.\\d+\\.\\d+\\.\\d+, d3d9\\.dll 1\\d{3} KB ": 1
+   },
+   "modSet": "game-copy/mod-sets/lc7-nraas-full-1123"
+  },
+  {
    "id": "bp-sdi-saves",
    "note": "[est 17 min] writers: save and reload (repro bp-deadrefs-saves: the reload brings every list without a call). Pass: no mismatch after the reload, a rebuild after it. Household untouched: the hook returns the game's own object or runs the game's lookup, nothing about a Sim is changed; the check is the shadow compare (every answered lookup here), which covers household and selected Sims' ids like any other.",
    "asi": "game-copy/ts3native.asi.m1126b",
    "iniBase": "game-copy/ts3native.ini.m1126b",
-   "fixesPackage": "game-copy/ts3fixes.package.simdesc-index-1126",
-   "pinReason": "simdesc-index-1126 (docs/359): master set m1126b asi + ini (0.36.306-m1126b, no native change) with ts3fixes.package.simdesc-index-1126 (m1126b source + simdescindex / simdescindexverify, default OFF, slots 1899-1922) and agent ts3agent.package.simdesc-index-1126 (m1126 agent source + the two switch names and the simdescindex_* counters)",
+   "fixesPackage": "game-copy/ts3fixes.package.simdesc-index-1126b",
+   "pinReason": "simdesc-index-1126 (docs/359): master set m1126b asi + ini (0.36.306-m1126b, no native change) with ts3fixes.package.simdesc-index-1126b (m1126b source + simdescindex / simdescindexverify, default OFF, slots 1899-1922; build b: the mod scan reads the NRaas helper shapes as reads) and agent ts3agent.package.simdesc-index-1126 (m1126 agent source + the two switch names and the simdescindex_* counters)",
    "releaseDefaults": true,
    "gameArgs": [
     "-disablestoryprogression"
@@ -209,8 +243,8 @@
    "note": "[est 25 min] writers: travel out and back (repro travel-roundtrip-bp: traveler household, world loads, imports). Pass: no mismatch; lookups during IsStartingVacation are the game's. Household untouched: the hook returns the game's own object or runs the game's lookup, nothing about a Sim is changed; the check is the shadow compare (every answered lookup here), which covers household and selected Sims' ids like any other.",
    "asi": "game-copy/ts3native.asi.m1126b",
    "iniBase": "game-copy/ts3native.ini.m1126b",
-   "fixesPackage": "game-copy/ts3fixes.package.simdesc-index-1126",
-   "pinReason": "simdesc-index-1126 (docs/359): master set m1126b asi + ini (0.36.306-m1126b, no native change) with ts3fixes.package.simdesc-index-1126 (m1126b source + simdescindex / simdescindexverify, default OFF, slots 1899-1922) and agent ts3agent.package.simdesc-index-1126 (m1126 agent source + the two switch names and the simdescindex_* counters)",
+   "fixesPackage": "game-copy/ts3fixes.package.simdesc-index-1126b",
+   "pinReason": "simdesc-index-1126 (docs/359): master set m1126b asi + ini (0.36.306-m1126b, no native change) with ts3fixes.package.simdesc-index-1126b (m1126b source + simdescindex / simdescindexverify, default OFF, slots 1899-1922; build b: the mod scan reads the NRaas helper shapes as reads) and agent ts3agent.package.simdesc-index-1126 (m1126 agent source + the two switch names and the simdescindex_* counters)",
    "releaseDefaults": true,
    "gameArgs": [
     "-disablestoryprogression"
@@ -243,8 +277,8 @@
    "note": "[est 15 min] writers: Edit Town (repro scen-edittown: households placed, moved, evicted). Pass: no mismatch. Household untouched: the hook returns the game's own object or runs the game's lookup, nothing about a Sim is changed; the check is the shadow compare (every answered lookup here), which covers household and selected Sims' ids like any other.",
    "asi": "game-copy/ts3native.asi.m1126b",
    "iniBase": "game-copy/ts3native.ini.m1126b",
-   "fixesPackage": "game-copy/ts3fixes.package.simdesc-index-1126",
-   "pinReason": "simdesc-index-1126 (docs/359): master set m1126b asi + ini (0.36.306-m1126b, no native change) with ts3fixes.package.simdesc-index-1126 (m1126b source + simdescindex / simdescindexverify, default OFF, slots 1899-1922) and agent ts3agent.package.simdesc-index-1126 (m1126 agent source + the two switch names and the simdescindex_* counters)",
+   "fixesPackage": "game-copy/ts3fixes.package.simdesc-index-1126b",
+   "pinReason": "simdesc-index-1126 (docs/359): master set m1126b asi + ini (0.36.306-m1126b, no native change) with ts3fixes.package.simdesc-index-1126b (m1126b source + simdescindex / simdescindexverify, default OFF, slots 1899-1922; build b: the mod scan reads the NRaas helper shapes as reads) and agent ts3agent.package.simdesc-index-1126 (m1126 agent source + the two switch names and the simdescindex_* counters)",
    "releaseDefaults": true,
    "gameArgs": [
     "-disablestoryprogression"
@@ -277,8 +311,8 @@
    "note": "[est 15 min] writers: moving (repro movein-partner-cap: a Sim changes household). Pass: no mismatch, writer_notes >= 1. Household untouched: the hook returns the game's own object or runs the game's lookup, nothing about a Sim is changed; the check is the shadow compare (every answered lookup here), which covers household and selected Sims' ids like any other.",
    "asi": "game-copy/ts3native.asi.m1126b",
    "iniBase": "game-copy/ts3native.ini.m1126b",
-   "fixesPackage": "game-copy/ts3fixes.package.simdesc-index-1126",
-   "pinReason": "simdesc-index-1126 (docs/359): master set m1126b asi + ini (0.36.306-m1126b, no native change) with ts3fixes.package.simdesc-index-1126 (m1126b source + simdescindex / simdescindexverify, default OFF, slots 1899-1922) and agent ts3agent.package.simdesc-index-1126 (m1126 agent source + the two switch names and the simdescindex_* counters)",
+   "fixesPackage": "game-copy/ts3fixes.package.simdesc-index-1126b",
+   "pinReason": "simdesc-index-1126 (docs/359): master set m1126b asi + ini (0.36.306-m1126b, no native change) with ts3fixes.package.simdesc-index-1126b (m1126b source + simdescindex / simdescindexverify, default OFF, slots 1899-1922; build b: the mod scan reads the NRaas helper shapes as reads) and agent ts3agent.package.simdesc-index-1126 (m1126 agent source + the two switch names and the simdescindex_* counters)",
    "releaseDefaults": true,
    "gameArgs": [
     "-disablestoryprogression"
@@ -311,8 +345,8 @@
    "note": "[est 15 min] writers: death (repro rare-death-walk: a description leaves its household, an urnstone appears). Pass: no mismatch. Household untouched: the hook returns the game's own object or runs the game's lookup, nothing about a Sim is changed; the check is the shadow compare (every answered lookup here), which covers household and selected Sims' ids like any other.",
    "asi": "game-copy/ts3native.asi.m1126b",
    "iniBase": "game-copy/ts3native.ini.m1126b",
-   "fixesPackage": "game-copy/ts3fixes.package.simdesc-index-1126",
-   "pinReason": "simdesc-index-1126 (docs/359): master set m1126b asi + ini (0.36.306-m1126b, no native change) with ts3fixes.package.simdesc-index-1126 (m1126b source + simdescindex / simdescindexverify, default OFF, slots 1899-1922) and agent ts3agent.package.simdesc-index-1126 (m1126 agent source + the two switch names and the simdescindex_* counters)",
+   "fixesPackage": "game-copy/ts3fixes.package.simdesc-index-1126b",
+   "pinReason": "simdesc-index-1126 (docs/359): master set m1126b asi + ini (0.36.306-m1126b, no native change) with ts3fixes.package.simdesc-index-1126b (m1126b source + simdescindex / simdescindexverify, default OFF, slots 1899-1922; build b: the mod scan reads the NRaas helper shapes as reads) and agent ts3agent.package.simdesc-index-1126 (m1126 agent source + the two switch names and the simdescindex_* counters)",
    "releaseDefaults": true,
    "gameArgs": [
     "-disablestoryprogression"
@@ -345,8 +379,8 @@
    "note": "[est 15 min] writers: birth (repro birth-hospital-retry: a new description joins a household through Members.Add). Pass: no mismatch, writer_notes >= 1. Household untouched: the hook returns the game's own object or runs the game's lookup, nothing about a Sim is changed; the check is the shadow compare (every answered lookup here), which covers household and selected Sims' ids like any other.",
    "asi": "game-copy/ts3native.asi.m1126b",
    "iniBase": "game-copy/ts3native.ini.m1126b",
-   "fixesPackage": "game-copy/ts3fixes.package.simdesc-index-1126",
-   "pinReason": "simdesc-index-1126 (docs/359): master set m1126b asi + ini (0.36.306-m1126b, no native change) with ts3fixes.package.simdesc-index-1126 (m1126b source + simdescindex / simdescindexverify, default OFF, slots 1899-1922) and agent ts3agent.package.simdesc-index-1126 (m1126 agent source + the two switch names and the simdescindex_* counters)",
+   "fixesPackage": "game-copy/ts3fixes.package.simdesc-index-1126b",
+   "pinReason": "simdesc-index-1126 (docs/359): master set m1126b asi + ini (0.36.306-m1126b, no native change) with ts3fixes.package.simdesc-index-1126b (m1126b source + simdescindex / simdescindexverify, default OFF, slots 1899-1922; build b: the mod scan reads the NRaas helper shapes as reads) and agent ts3agent.package.simdesc-index-1126 (m1126 agent source + the two switch names and the simdescindex_* counters)",
    "releaseDefaults": true,
    "gameArgs": [
     "-disablestoryprogression"

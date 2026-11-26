@@ -32,6 +32,8 @@ namespace Ts3Fixes
     //   mods: the IL of every loaded non-EA assembly is scanned once (DescWriterScan with call targets) for an add to a
     //     member list or the household list, a store of either list or of the id, and the id setter on anything but a
     //     description created in that method; any hit turns the switch's effect off for the session (untrusted, logged).
+    //     Reads are no hits: IEnumerable parameters, callees followed 3 deep, helpers that return a list and mod fields
+    //     that keep one (followed as lists themselves), two EA callees read by hand (docs/359 §5).
     // Urnstones: every GameObject.Init is noted (DrInitHook), a destroy drops the urn once the world no longer resolves
     // it; an urn that holds the id is left to the game (the world's order decides between two of them).
     // With the switch on every 64th answered lookup (simdescindexverify: every one) also runs the game's walk and
@@ -185,6 +187,7 @@ namespace Ts3Fixes
             sSdiScanned = true;
             sSdiUrnOk = sSwapsByHook.ContainsKey(typeof(DrInitHook)); // every Apply has run by the first lookup in a world
             DescWriterScan.Result r = new DescWriterScan.Result();
+            int passes = 0, derived = 0, sdiPinned = 0;
             try
             {
                 const string hh = "Sims3.Gameplay.CAS.Household", mem = "Sims3.Gameplay.CAS.Household+Members", sd = "Sims3.Gameplay.CAS.SimDescription";
@@ -202,22 +205,51 @@ namespace Ts3Fixes
                 Assembly own = typeof(Fixes).Assembly;
                 DescWriterScan.Core = delegate(Assembly x) { foreach (string g in kGameModules) if (string.Equals(g, x.GetName().Name, StringComparison.OrdinalIgnoreCase)) return true; return false; };
                 DescWriterScan.CallTargets = calls; DescWriterScan.AliasLocals = true;
+                // read-only shapes (docs/359 §5): EA callees that only read the list they are given [verified decompiled];
+                // methods that return a list as it is and mod fields that keep one become targets themselves, so the scan
+                // repeats until a pass finds no new one; that pass is the verdict
+                DescWriterScan.ReadCallees = new Dictionary<string, bool>();
+                DescWriterScan.ReadCallees["Sims3.Gameplay.CAS.MiniSimDescription::UpdateHouseholdMembers"] = true;
+                DescWriterScan.ReadCallees["Sims3.Gameplay.Skills.TournamentManagement::FindSuitableOpponent"] = true;
+                DescWriterScan.Wrappers = new Dictionary<string, bool>();
+                DescWriterScan.Derived = new Dictionary<string, bool>();
+                List<Assembly> mods = new List<Assembly>();
+                List<Dictionary<string, bool>> allow = new List<Dictionary<string, bool>>();
                 foreach (Assembly a in AppDomain.CurrentDomain.GetAssemblies())
                 {
                     if (DescWriterScan.Core(a)) continue; // EA's writers: the hooks and checks above
                     bool refsGameplay = false;
                     foreach (AssemblyName rn in a.GetReferencedAssemblies()) if (rn.Name == "Sims3GameplaySystems") refsGameplay = true;
                     if (!refsGameplay) continue; // cannot name the lists
-                    // our hook classes are skipped: their stubs hold EA's original bodies (docs/242)
-                    DescWriterScan.ScanAssembly(a, a == own ? (Predicate<Type>)delegate(Type t) { return sSwapsByHook.ContainsKey(t); } : null,
-                        allowed, DescWriterScan.ReflectionBody, fields, lists, r, 12);
+                    Dictionary<string, bool> al = new Dictionary<string, bool>(allowed);
+                    // NRaas Register's service picker hands the NPC household's list to its selection base class, which keeps and
+                    // walks it (a generic class the scan cannot follow) [read in the NRaas source]; covered while the IL is that one
+                    if (a != own) sdiPinned += DescWriterScan.CoverByHash(a, "NRaas.RegisterSpace.Options.Service.SelectService+SimSelection", ".ctor", 0xecd7ec9c49a86425UL, al);
+                    mods.Add(a); allow.Add(al);
                 }
+                for (int pass = 0; pass < 5; pass++)
+                {
+                    r = new DescWriterScan.Result();
+                    DescWriterScan.NewWrappers = 0;
+                    // our hook classes are skipped: their stubs hold EA's original bodies (docs/242)
+                    for (int i = 0; i < mods.Count; i++)
+                        DescWriterScan.ScanAssembly(mods[i], mods[i] == own ? (Predicate<Type>)delegate(Type t) { return sSwapsByHook.ContainsKey(t); } : null,
+                            allow[i], DescWriterScan.ReflectionBody, fields, lists, r, 12);
+                    passes = pass + 1;
+                    if (DescWriterScan.NewWrappers == 0) break;
+                    if (pass == 4) r.Add(DescWriterScan.KAll, "scan did not settle in 5 passes", 12);
+                }
+                derived = DescWriterScan.Wrappers.Count + DescWriterScan.Derived.Count;
             }
             catch (Exception ex) { r.Unreadable++; r.Add(DescWriterScan.KAll, "scan failed: " + ex.GetType().Name, 12); }
-            finally { DescWriterScan.CallTargets = null; DescWriterScan.AliasLocals = false; }
+            finally
+            {
+                DescWriterScan.CallTargets = null; DescWriterScan.AliasLocals = false;
+                DescWriterScan.ReadCallees = null; DescWriterScan.Wrappers = null; DescWriterScan.Derived = null;
+            }
             sSdiUntrusted = r.Mask == 0 ? 0 : Math.Max(1, r.PerKind[0]);
             DdScanLine("simdescindex scan: " + r.Assemblies + " assemblies, " + r.Methods + " methods, " + r.Unreadable + " unreadable, " + r.Unresolved
-                + " unresolvable-token, " + r.Reflect + " reflection; " + (r.Mask == 0 ? "trusted" : "UNTRUSTED, lookups stay the game's this session"));
+                + " unresolvable-token, " + r.Reflect + " reflection, " + passes + " passes, " + derived + " list getters / fields followed, " + sdiPinned + " covered by hash; " + (r.Mask == 0 ? "trusted" : "UNTRUSTED, lookups stay the game's this session"));
             foreach (string l in r.Log)
             {
                 int w = l.IndexOf(" writes ");

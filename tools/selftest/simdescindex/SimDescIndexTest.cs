@@ -42,6 +42,60 @@ static class ScanCases
     public static void StoreList(THouse h) { h.mAll = new List<TDesc>(new TDesc[1]); }
 }
 
+// stands for an EA class: virtual, so the scan does not follow it
+public class TEa
+{
+    public virtual int Reads(List<TDesc> l) { return l.Count; }
+    public virtual int Writes(List<TDesc> l) { l.Add(null); return 0; }
+}
+
+// a mod class that keeps a list it is given
+public class TKeeper
+{
+    protected ICollection<TDesc> mItems;
+    public TKeeper(ICollection<TDesc> items) { mItems = items; }
+    public int KeeperReads() { int n = 0; foreach (TDesc d in mItems) n += (int)d.mId; return n + mItems.Count; }
+}
+public class TBadKeeper
+{
+    ICollection<TDesc> mBad;
+    public TBadKeeper(ICollection<TDesc> items) { mBad = items; }
+    public void KeeperWrites(TDesc d) { mBad.Add(d); }
+}
+
+// the read-only helper shapes mods use (docs/359 §5), each next to a real writer of the same shape
+static class HelperCases
+{
+    // readers
+    public static ICollection<TDesc> Wrap(THouse h) { if (h == null) return new List<TDesc>(); return h.All; }
+    public static int UseWrap(THouse h) { int n = 0; foreach (TDesc d in Wrap(h)) n += (int)d.mId; return n + Wrap(h).Count; }
+    public static ICollection<TDesc> WrapWrap(THouse h) { return Wrap(h); }
+    public static int UseWrapWrap(THouse h) { return WrapWrap(h).Count; }
+    static int CountEnum2(IEnumerable<TDesc> e, ref int a) { foreach (TDesc d in e) a++; return a; }
+    static int CountEnum(IEnumerable<TDesc> e) { int a = 0; return CountEnum2(e, ref a); }
+    public static int PassEnum(THouse h) { return CountEnum(h.All); }
+    static int Deep3(List<TDesc> l) { return l.Count; }
+    static int Deep2(List<TDesc> l, int x) { return Deep3(l) + x; }
+    static int Deep1(List<TDesc> l) { List<TDesc> k = l; return Deep2(k, 1); }
+    public static int PassDeep(THouse h) { return Deep1(h.All); }
+    public static TKeeper Keep(THouse h) { return new TKeeper(h.All); }
+    public static TDesc FindLambda(THouse h) { return h.All.Find(delegate(TDesc e) { return e.mId == 1; }); }
+    static int Take(int a, IEnumerable<TDesc> e, int b) { return a + b; }
+    public static int PassArith(THouse h, int a, int b) { return Take(a, h.All, (a * 2 | b) - 1); }
+    public static int PassEa(THouse h, TEa ea) { List<TDesc> l = h.All; foreach (TDesc d in l) if (d == null) return 0; return ea.Reads(l); }
+    public static int PassStatic(TEa ea) { return THouse.sList.Count + ea.GetHashCode(); }
+    // writers
+    public static void WrapAdd(THouse h, TDesc d) { Wrap(h).Add(d); }
+    public static void WrapWrapAdd(THouse h, TDesc d) { WrapWrap(h).Add(d); }
+    static void DeepAdd2(List<TDesc> l, TDesc d) { l.Insert(0, d); }
+    static void DeepAdd1(List<TDesc> l, TDesc d) { DeepAdd2(l, d); }
+    public static void PassDeepAdd(THouse h, TDesc d) { DeepAdd1(h.All, d); }
+    public static TBadKeeper KeepBad(THouse h) { return new TBadKeeper(h.All); }
+    public static int PassEaWrites(THouse h, TEa ea) { return ea.Writes(h.All); }
+    static void TakeList(int a, ICollection<TDesc> c) { c.Add(null); }
+    public static void PassCollection(THouse h) { TakeList(1, h.All); }
+}
+
 static class SimDescIndexTest
 {
     static int sFails, sChecks;
@@ -217,11 +271,66 @@ static class SimDescIndexTest
         Check(Scan("AddStatic", false) == 1 && Scan("ReadStatic", false) == 0 && Scan("StoreField", false) == 1, "scan: field targets unchanged");
     }
 
+    // the whole-assembly scan as SimDescIndex.cs runs it: repeated until no new list getter / kept field
+    static void HelperTests()
+    {
+        Dictionary<string, int> f = new Dictionary<string, int>();
+        f["THouse::sList"] = 1; f["THouse::mAll"] = 1; f["TDesc::mId"] = 1;
+        Dictionary<string, bool> l = new Dictionary<string, bool>();
+        l["THouse::sList"] = true; l["THouse::mAll"] = true; l["THouse::get_All"] = true;
+        Dictionary<string, int> calls = new Dictionary<string, int>();
+        calls["THouse::get_All"] = 1; calls["TDesc::set_Id"] = 1;
+        DescWriterScan.Core = delegate(Assembly a) { return a == typeof(object).Assembly; };
+        DescWriterScan.CallTargets = calls; DescWriterScan.AliasLocals = true;
+        DescWriterScan.ReadCallees = new Dictionary<string, bool>();
+        DescWriterScan.ReadCallees["TEa::Reads"] = true;
+        DescWriterScan.Wrappers = new Dictionary<string, bool>();
+        DescWriterScan.Derived = new Dictionary<string, bool>();
+        DescWriterScan.Result r = null;
+        int passes = 0;
+        try
+        {
+            for (; passes < 5; passes++)
+            {
+                r = new DescWriterScan.Result();
+                DescWriterScan.NewWrappers = 0;
+                DescWriterScan.ScanTypes("test", new Type[] { typeof(HelperCases), typeof(TKeeper), typeof(TBadKeeper) }, null, null, DescWriterScan.ReflectionBody, f, l, r, 100);
+                if (DescWriterScan.NewWrappers == 0) break;
+            }
+            Check(passes >= 1 && passes < 4, "helpers: the scan settles (" + (passes + 1) + " passes)");
+            Check(DescWriterScan.Wrappers.ContainsKey("HelperCases::Wrap") && DescWriterScan.Wrappers.ContainsKey("HelperCases::WrapWrap"), "helpers: both list getters found");
+            Check(DescWriterScan.Derived.ContainsKey("TKeeper::mItems") && DescWriterScan.Derived.ContainsKey("TBadKeeper::mBad"), "helpers: both kept fields found");
+        }
+        finally
+        {
+            DescWriterScan.CallTargets = null; DescWriterScan.AliasLocals = false;
+            DescWriterScan.ReadCallees = null; DescWriterScan.Wrappers = null; DescWriterScan.Derived = null;
+        }
+        Dictionary<string, bool> hit = new Dictionary<string, bool>();
+        foreach (string line in r.Log) { string[] w = line.Split(' '); hit[w[1].Substring(w[1].IndexOf("::") + 2)] = true; }
+        Check(r.Unreadable == 0, "helpers: all readable");
+        foreach (string s in new string[] { "Wrap", "UseWrap", "WrapWrap", "UseWrapWrap", "CountEnum2", "CountEnum", "PassEnum", "Deep3", "Deep2", "Deep1", "PassDeep", "Keep",
+            "KeeperReads", ".ctor", "FindLambda", "Take", "PassArith", "PassEa", "PassStatic", "KeepBad", "DeepAdd2", "DeepAdd1", "TakeList" })
+            Check(!hit.ContainsKey(s), "helpers: " + s + " is no writer");
+        foreach (string s in new string[] { "WrapAdd", "WrapWrapAdd", "PassDeepAdd", "KeeperWrites", "PassEaWrites", "PassCollection" })
+            Check(hit.ContainsKey(s), "helpers: " + s + " is a writer");
+        Check(hit.Count == 6, "helpers: 6 writers, found " + hit.Count);
+
+        // a method read by hand is covered only while its IL hash is the one read
+        MethodInfo m = typeof(HelperCases).GetMethod("PassCollection");
+        ulong h = AutShadowCore.MethodIlHash(AutShadowCore.SigKey(m), m, new Dictionary<Module, Dictionary<int, string>>());
+        Dictionary<string, bool> al = new Dictionary<string, bool>();
+        Check(DescWriterScan.CoverByHash(typeof(HelperCases).Assembly, "HelperCases", "PassCollection", h ^ 1, al) == 0 && al.Count == 0, "cover by hash: another body is not covered");
+        Check(DescWriterScan.CoverByHash(typeof(HelperCases).Assembly, "HelperCases", "PassCollection", h, al) == 1 && al.ContainsKey("HelperCases::PassCollection"), "cover by hash: the body read is covered");
+        Check(DescWriterScan.CoverByHash(typeof(HelperCases).Assembly, "NoSuchType", "X", h, al) == 0, "cover by hash: a missing type covers nothing");
+    }
+
     static int Main()
     {
         Fixed();
         for (int s = 1; s <= 12; s++) RandomRun(s, s % 3 == 0);
         ScanTests();
+        HelperTests();
         Console.WriteLine(sFails == 0 ? "simdescindex self-check ok (" + sChecks + " checks)" : "simdescindex self-check: " + sFails + " FAIL of " + sChecks);
         return sFails == 0 ? 0 : 1;
     }
