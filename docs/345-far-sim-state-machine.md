@@ -677,7 +677,7 @@ With ts3native missing or old, or the sidecar refused, the machine runs with a p
 
 ## 15. Dependencies on the other phase R lanes
 
-The lanes below had written a handoff by the time this doc was finished (`docs/handoffs/`: `st1-st5-1126.md`,
+The lanes below had written a handoff by the time this doc was finished (`docs/handoff/`: `st1-st5-1126.md`,
 `st4-st7a-1126.md`, `st2-st3-st13-1126.md`, `lazy-inst-re-1126.md`, `st14-sidecar-1126.md`; `docs/handoff/`:
 `far-sim-tick-re-1126.md`). ST-8 / ST-12 (docs/348) was still being written and was not read. What this spec took, and what is still open:
 

@@ -2,7 +2,7 @@
 
 Static only, Steam 1.67 decompiled script assemblies in `game-copy/decompiled` (local) and the managed call graph index
 `game-copy/analysis/callgraph/index.json`. Nothing built, nothing run. Packages ST-4 and ST-7a of docs/332 §2.2 /
-docs/340 §6. Ledger: docs/51 §614. Handoff: `docs/handoffs/st4-st7a-1126.md`. Census data:
+docs/340 §6. Ledger: docs/51 §614. Handoff: `docs/handoff/st4-st7a-1126.md`. Census data:
 `docs/data/alarm-callback-census.csv` (1,339 rows).
 
 Related, not repeated here: docs/341 §1 and H6 (Sim alarms go to the global manager; equal-tick alarms fire in heap

@@ -3,7 +3,7 @@
 Packages ST-1 and ST-5 of docs/332 §2.2 (kept in docs/340 phase R). Static only: decompiled Steam 1.67 script DLLs
 (`Sims3GameplaySystems`, `Sims3GameplayObjects`, `UI`) under `game-copy/decompiled` (local only), NRaas sources read
 for behaviour only. Nothing built, nothing run, no native disassembly. EA 1.69 not diffed. Ledger: docs/51 §612.
-Handoff: `docs/handoffs/st1-st5-1126.md`.
+Handoff: `docs/handoff/st1-st5-1126.md`.
 
 docs/324 (far-Sim model, branch `feature/far-sim-model-1122` until CP-0) owns the tier names used here: **H**
 (household, selected, unknown scope: always full EA), **T3** (Sim object kept, hidden and inert, state computed),

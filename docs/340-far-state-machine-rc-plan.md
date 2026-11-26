@@ -82,7 +82,7 @@ determinism harness, not as loose pure functions; (b) lazy instantiation is a ph
 (c) WS-0 and CAW are no longer parked, and the non-performance packages move to Boundless Atlas. docs/332 keeps its
 handoff block format, its lane rules and its package ids.
 
-Ids are kept wherever the goal is unchanged. Handoffs go to `docs/handoffs/` from now on (one file per package or
+Ids are kept wherever the goal is unchanged. Handoffs go to `docs/handoff/` from now on (one file per package or
 lane, docs/332 §3 block format); `docs/data/unbounded-packages-handoff.md` is not appended to any more.
 
 | docs/332 id | Here | Note |
@@ -279,7 +279,7 @@ cap with compaction are part of ST-14.
 ## 4. Phase R: REA proof before building
 
 **Status 2026-11-26: running.** Three REA lanes started on Fable today. Two write their doc and a handoff in this
-repo (`docs/handoffs/`); the CAW lane writes its doc in Boundless Atlas. This plan does not repeat their work. The RX ids below are the names later packages use for their
+repo (`docs/handoff/`); the CAW lane writes its doc in Boundless Atlas. This plan does not repeat their work. The RX ids below are the names later packages use for their
 answers, and each later package depends on the lane verdict, not on a rerun.
 
 | Lane (running) | Doc it writes | Covers | Verdict that later packages wait for |
@@ -322,7 +322,7 @@ Lane ownership is docs/332 §5 (N, MS, FS, FO, T, S) plus one new lane:
 | LZ (lazy) | `mods/ts3fixes/src/Lazy*.cs`, native strip helpers in their own file | LZ-1 .. LZ-9 |
 
 - At most 4 build agents + 4 static agents at once (default, Rodney may override; docs/332 said 3); 0 agents during a timing run; game runs serial (docs/332 §5).
-- One package per agent, fresh context, handoff written to `docs/handoffs/` in the docs/332 §3 block format. Agents never wait idle: commit, hand off, stop.
+- One package per agent, fresh context, handoff written to `docs/handoff/` in the docs/332 §3 block format. Agents never wait idle: commit, hand off, stop.
 - **Model policy (Rodney 2026-11-26):** Opus and Sonnet are allowed, but Fable goes first for anything Fable can do,
   to use the reset window. Every package row is marked `F>O` or `F>S`: run it on Fable while the window has budget;
   the second letter is where it goes when Fable is short or its lanes are full.
@@ -596,12 +596,12 @@ next window; never the REA lanes, RX-9 or SD-1 .. SD-4.
 
 **Checkpoints so work survives a reset:**
 
-- Every package writes its handoff block in `docs/handoffs/` and commits before it ends, done or not.
+- Every package writes its handoff block in `docs/handoff/` and commits before it ends, done or not.
 - Every RX and ST answer is a docs/51 section, not a chat summary.
 - SD-1 .. SD-4 are doc files (numbers reserved with `node tools/registry.ts reserve doc`), with their index lines.
 - Gate records in PLAN.md, one line each: G-R (RX-9 verdict), G-S (FS-4 shadow error), G-C (FS-10 / FO-8 / LZ-6
   correctness), G-T (FS-13 / FO-14 / LZ-8 verdicts).
-- After each wave the orchestrator updates a status table in `docs/handoffs/` and the PLAN.md pointer, so a fresh
+- After each wave the orchestrator updates a status table in `docs/handoff/` and the PLAN.md pointer, so a fresh
   session can start from "next unblocked packages" without reading this doc again.
 
 ## 12. Questions and working answers
@@ -620,4 +620,4 @@ Question 5 is closed by Rodney. The others carry a working answer: **default, Ro
 | 8 | T4 (far Sims as `SimDescription` only) | Opt-in in this RC (default, Rodney may override) |
 | 9 | Mods that must pass with lazy objects on | A short list first, then the top-100 set (default, Rodney may override). The short list itself is still to be named. |
 | 10 | Static lanes during this window | Up to 4 (default, Rodney may override) |
-| 11 | Handoff location | `docs/handoffs/` only (default, Rodney may override) |
+| 11 | Handoff location | `docs/handoff/` only (default, Rodney may override) |

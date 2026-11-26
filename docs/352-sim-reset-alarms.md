@@ -2,7 +2,7 @@
 
 Static only, Steam 1.67 decompiled script assemblies in `game-copy/decompiled` (local), census
 `docs/data/alarm-callback-census.csv`, local NRaas clone (read and cited only). Nothing built, nothing run. Answers
-docs/346 Q5. Ledger: docs/51 §621. Handoff: `docs/handoffs/st15-simreset-1126.md`.
+docs/346 Q5. Ledger: docs/51 §621. Handoff: `docs/handoff/st15-simreset-1126.md`.
 
 ## 0. Short answer
 

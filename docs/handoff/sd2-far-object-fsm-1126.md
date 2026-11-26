@@ -1,6 +1,6 @@
 # SD-2 handoff: far-object state machine spec (docs/350)
 
-Path note: `docs/handoff/` as the task asked (same folder as the SD-1 handoff); docs/340 §2 names `docs/handoffs/`.
+Path note: `docs/handoff/` as the task asked (same folder as the SD-1 handoff); docs/340 §2 names `docs/handoff/`.
 
 ### SD-2 Far-object deterministic state machine spec (2026-11-26 PHT, sub-agent / Fable)
 - State: done (design doc; nothing built, nothing run)
