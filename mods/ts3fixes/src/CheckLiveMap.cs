@@ -244,6 +244,7 @@ namespace Ts3Fixes
                 case "indoorcap": return EpLive(typeof(IndoorPositionsHook), 1);
                 case "initstacktrace": return EpLive(typeof(IstHook), 2, "sIstSearch", sIstSearch, null, "sIstFlags", sIstFlags, null, "sIstNextId", sIstNextId, typeof(ulong), "sIstNextId", sIstNextId, "static", "sIstNextId", sIstNextId, null, "sIstSelected", sIstSelected, null);
                 case "innerbeautyonce": return EpLive(typeof(BIbHook), 1);
+                case "instprobe": return EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(IpAgeHook), 1), EpLive(typeof(IpCowHook), 1)), EpLive(typeof(IpFootHook), 2)), EpLive(typeof(IpInstHook), 3)), EpLive(typeof(IpSimHook), 1));
                 case "intmultiple": return EpLive(typeof(B12ImHook), 1);
                 case "invcache": return EpLive(typeof(PortalInvCacheHook), 0, "sInvField", sInvField, null);
                 case "invitecallreply": return EpLive(typeof(InviteReplyHook), 0, "sPiAccepted", sPiAccepted, typeof(bool), "sPiCaller", sPiCaller, null);
@@ -576,6 +577,8 @@ namespace Ts3Fixes
                 case "venuepickfast": return EpLive(typeof(VenuePickHook), 2);
                 case "venuepicktime": return EpLive(typeof(VenuePickHook), 2);
                 case "vhomewalk": return EpLive(typeof(VirtualHomeHook), 1);
+                case "viewerridehooks": return EpJoin(EpLive(typeof(RideRunHook), 0), EpLive(typeof(RideStartHook), 0));
+                case "viewerridehookshadow": return EpJoin(EpLive(typeof(RideRunHook), 0), EpLive(typeof(RideStartHook), 0));
                 case "viproomrefresh": return EpLive(typeof(VipRefreshHook), 1);
                 case "virtualhome": return EpLive(typeof(VirtualHomeHook), 1);
                 case "virtualhomeshare": return EpLive(typeof(BVhHook), 1, "sVhShare", sVhShare, typeof(float), "sVhShare", sVhShare, "static");
