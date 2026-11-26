@@ -132332,5 +132332,144 @@
         "waitS": 2
       }
     ]
+  },
+  {
+    "id": "atlas-rebase-p1-sv",
+    "memory": true,
+    "bug": "Boundless Atlas docs/022 §8.8 live rebase, package P1: does the gate (sim thread parked in native code, pause bit 0x8, route worker parked) with slices posted to the main thread move every verified holder (object transforms, physics shapes, routing chunk table, lots, camera) and give back the exact bits? Dev command \"rebase dx dz\" on Sunset Valley: identity (step 0), then round trips by one routing chunk west and north inside one gate, then identity again",
+    "fix": "none: a dev check. atlas.asi [Rebase] Enable=1 SliceMs=8 FallbackMs=200 plus the Atlas script mod (mod set atlas-rebase-p1)",
+    "save": "Baseline-SV",
+    "note": "Never run (written 2026-11-26). Commands started with Atlas.Rebase.Start and polled with Atlas.Rebase.State (pattern of atlas-p1-probe-sv). Needs the queue key extraAsi (branch feature/atlas-p0-load-1126), game-copy/atlas-rebase-p1/atlas.asi and game-copy/mod-sets/atlas-rebase-p1 (boundless-atlas branch feature/rebase-p1-1126). The gate needs [Rewind] Park=1 with [RouteAsync] on (the job ini sets it) and waits for the [MonoThread] worker to be idle (m1126b ships Mode=1). A FAIL rolls every value back and verifies; a rollback that fails marks the session damaged and blocks saves. Household rule: nothing stays moved; every shifted value is proved bit-exact before the first write and compared after, a refusal writes nothing. The round trips may be REFUSED by the binade rule on a 2048 m world (a value with an odd last bit that crosses a power of two, a physics shape that would leave the root): REFUSED is allowed, FAIL is not. No save is made.",
+    "expect": "both identity runs log RESULT PASS identity with 0 mismatches and 0 physics drops; each round trip logs RESULT PASS roundtrip or RESULT REFUSED (binade or physics-root) and never RESULT FAIL, MISMATCH, FAULT or ERROR; gate out lines give total ms, frames, slices and the worst slice (recorded, not gated); a fallback to the sim thread is recorded, not gated; no script error",
+    "steps": [
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.Rebase.Start",
+          "args": [
+            "rebase 0 0"
+          ]
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.Rebase.State"
+          },
+          "all": [
+            {
+              "path": "done",
+              "equals": true
+            },
+            {
+              "path": "command",
+              "equals": "rebase 0 0"
+            },
+            {
+              "path": "pass",
+              "equals": true
+            }
+          ],
+          "failOn": "failed",
+          "everyS": 2,
+          "maxS": 120
+        },
+        "note": "identity: every built pass runs with a step of 0 (bits written back as read), then every holder compared with the snapshot taken at the gate"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.Rebase.Start",
+          "args": [
+            "rebase -32 0"
+          ]
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.Rebase.State"
+          },
+          "all": [
+            {
+              "path": "done",
+              "equals": true
+            },
+            {
+              "path": "command",
+              "equals": "rebase -32 0"
+            }
+          ],
+          "failOn": "fail",
+          "everyS": 2,
+          "maxS": 180
+        },
+        "note": "round trip one chunk west and back inside one gate; REFUSED allowed (binade, physics root)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.Rebase.Start",
+          "args": [
+            "rebase 0 -32"
+          ]
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.Rebase.State"
+          },
+          "all": [
+            {
+              "path": "done",
+              "equals": true
+            },
+            {
+              "path": "command",
+              "equals": "rebase 0 -32"
+            }
+          ],
+          "failOn": "fail",
+          "everyS": 2,
+          "maxS": 180
+        },
+        "note": "round trip one chunk north and back inside one gate; REFUSED allowed"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.Rebase.Start",
+          "args": [
+            "rebase 0 0"
+          ]
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.Rebase.State"
+          },
+          "all": [
+            {
+              "path": "done",
+              "equals": true
+            },
+            {
+              "path": "command",
+              "equals": "rebase 0 0"
+            },
+            {
+              "path": "pass",
+              "equals": true
+            }
+          ],
+          "failOn": "failed",
+          "everyS": 2,
+          "maxS": 120
+        },
+        "note": "identity again: the world after the two round trips still matches itself"
+      }
+    ]
   }
 ]

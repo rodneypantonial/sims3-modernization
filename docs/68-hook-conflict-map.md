@@ -406,6 +406,23 @@ Not sites either: `0x00E51000`, `0x00E51FC0` and `0x00E520C0` in `ts3native.cpp`
 
 ---
 
+### Boundless Atlas `atlas.asi` (separate repo, test builds only through the queue key `extraAsi`)
+
+Atlas is another ASI module (repo boundless-atlas, `native/atlas/`). It is in `Game\Bin` only for a queue job that names it in `extraAsi`, so none of these sites is live in a release. Rows from the Atlas sources at their branch heads (2026-11-26); the clash audit is Atlas docs/031. "Shape" = bytes compared at start, nothing written; a mismatch makes that Atlas feature SKIP.
+
+| Atlas part (switch, default) | Address | Kind | Overlap with ours / Apex | Atlas handling |
+|---|---|---|---|---|
+| rebase P1 (`[Rebase] Enable=0`, branch `feature/rebase-p1-1126`, rebase.cpp) | `0x7D98C0` RemoteCall_Dispatch | shape + call (posts its own remote-call object, selector 0, async) | `[LotStream] SyncWait`, `[Verify]` remoteSync detour the entry | a `jmp` into ts3native with the bytes after it unchanged is accepted and logged; the call goes through the entry |
+| rebase P1 | `0x4E16F0` Lock_Acquire, `0x4E17B0` Lock_Release | shape + call (routing lock world `+0x918`, lot index lock WM `+0x228`, own 2 s deadline) | `[RouteAsync]`, `[RouteGate]`, `[Verify]` lockAcquire detour both | accepted as above; the detours run for Atlas's calls as for EA's |
+| rebase P1 | `0x6819B0` LooseQuadTree_Reinsert (called through `0x681E40`) | shape + call (physics shape reinsert) | `[RouteGate] Sites=1` count-only detour | accepted as above |
+| rebase P1 | `0x93910C` (inside the id lookup `0x939100`) | shape (bucket count `0x409`) | Apex ObjectLookupIndex / ObjectIdMap and `[IdCache]` detour the entry `0x939100` | checks only bytes after the entry's first three instructions (they end at `0x939108`) |
+| rebase P1 | `0x594300` / `0x594330` pause flags, `0xAB8CF0` lot-moved, `0x836200`, `0x938B50`, `0x686A90`, `0x935770`, `0x5044C0`, `0x692720`, `0x7D9810` and the other mid-function reads of rebase.cpp `kShape` (47 sites + the 32 m constant) | shape + call, no write to code | `0x836200`: `[RouteSnap] Mode=1` T4 body (off) | mismatch = rebase SKIP |
+| rebase P1 | data: object transforms `+0x20`/`+0x28`, physics shapes `+0x10`/`+0x18`, routing chunk table `R+0x08` and colour index `R+0x18`, lot fields `+0x134`..`+0x1E8`, WM `+0x1CC`, camera controller slots | data writes, dev command only, round trips proved bit-exact and rolled back on FAIL | `[RouteAsync]` worker parked through `[Rewind] Park`; `[MonoThread]` worker waited for until idle (`ts3native_mtprobe` +0x38) | refuses when either cannot be drained |
+| world 8192 (`[World8192] Routing=0`, `PaintIndex=0`, world8192.cpp) | `0x654E83`, `0x655514`, `0x65C47C`, `0x65C786`, `0x65CA9B`, `0x82A1CF`..`0x82A1D9` (R1-R7); `0xC21A85`, `0xC228DC`, `0xC22905`, `0xC22A9B`, `0xC22C54`, `0xC23BD4`, `0xC23C75`, `0xC23F4A`, `0xC23FD1`; calls `0x4DDA90`, `0x5FE380`, `0x63DC60` | code patches (call to a stub, bound byte) | `[EaCrashFixes] PortalFlagRefs` owns `0x82A1CF` (11-byte jump) | R7 stands down when ours is on or any `jmp` is there |
+| physics root (`PhysicsRootM=0`, atlas.cpp) | `0xFEFBCC` (data, read at `0x682337`) | data write | none | off unless set |
+| scene quadtree (atlas.cpp) | `0x6E8340` (setter, read only) | shape | none | read only |
+| paged lots P1 / loader A (`[PagedLots] Probe=0`, pagedlots.cpp) | `0x4A8F70`, `0x4E4170`, `0x4E41F0`, `0x7CFC00`, `0x7D3C30`..`0x7D8290`, `0x936CE0`..`0x9375A0`, `0x939420`, `0x94ED90`..`0x950240`, `0xAC1130`, `0xC6F520`, `0xC70320`, `0xC71740`, `0xF0B54D`, `0xFB2600` | calls and reads; entries checked for a `jmp` and logged (`p1 inspect`) | `0x939420`: `[RouteGate] Sites=1` (#4) count-only | logged, not refused |
+
 ## 4. Overlaps
 
 "Same bytes" = the written ranges overlap or are within 16 bytes. "Signature window" = our write lands inside the bytes another plugin pattern-matches before it patches, so its patch fails to install even though it writes elsewhere. That case is the one that bites us, because S3SS and S3PP install **after** ts3native's DllMain (§5).
