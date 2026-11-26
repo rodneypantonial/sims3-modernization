@@ -134928,6 +134928,7 @@
         "note": "EA save with the born lots still empty (allowed, Rodney 2026-11-26); after it the manifest lw\\<key>\\SunsetValley\\born.<clock>.txt"
       },
       {
+        "timeoutS": 600,
         "cmd": "load_save",
         "args": {
           "file": "Repro-atlas-born-1126.sims3",
@@ -135076,6 +135077,7 @@
         "note": "the autopilot accepts dialogs of the new-game flow"
       },
       {
+        "timeoutS": 600,
         "cmd": "load_save",
         "args": {
           "file": "Repro-atlas-born-1126.sims3"
@@ -135691,6 +135693,7 @@
         "note": "a named save first, so the travel saves have a key"
       },
       {
+        "timeoutS": 300,
         "cmd": "travel_vacation",
         "args": {
           "world": "france",
@@ -135698,6 +135701,7 @@
         },
         "waitS": 5,
         "until": {
+          "timeoutS": 300,
           "cmd": "travel_state",
           "all": [
             {
@@ -135726,10 +135730,12 @@
         "note": "in France"
       },
       {
+        "timeoutS": 300,
         "cmd": "travel_home",
         "args": {},
         "waitS": 30,
         "until": {
+          "timeoutS": 300,
           "cmd": "travel_state",
           "all": [
             {

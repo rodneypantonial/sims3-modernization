@@ -3,6 +3,15 @@
  "agentPackage": "game-copy/ts3agent.package.m1126c",
  "stopQueueOnFail": true,
  "regexCases": {
+  "^ts3native 0\\.36\\.307-m1126c ": {
+   "match": [
+    "ts3native 0.36.307-m1126c 2026-11-27 06:49:13"
+   ],
+   "noMatch": [
+    "ts3native 0.36.306-m1126b 2026-11-27 06:49:13",
+    "ts3native 0.36.307-m1126 2026-11-27 06:49:13"
+   ]
+  },
   "^atlas 0\\.3\\.11 p1=\\d+ loadA=\\d+ w8192=\\d+ rings=\\d+ fz=\\d+ rebase=\\d+ oop=\\d+ seed=\\d+ born=2 built .*, TS3W\\.exe link stamp 0x[0-9A-F]{8}$": {
    "match": [
     "atlas 0.3.11 p1=2 loadA=4 w8192=1 rings=2 fz=1 rebase=2 oop=1 seed=1 born=2 built Nov 26 2026 23:44:43, TS3W.exe link stamp 0x52DEC247"
