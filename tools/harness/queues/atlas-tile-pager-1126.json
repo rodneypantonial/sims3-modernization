@@ -1,5 +1,5 @@
 {
-  "note": "atlas-tile-pager-1126: Boundless Atlas docs/044 TP-4, the terrain tile pager on the 8192 m strip world, pager on vs off. NOT RUN, dry-run only (2026-11-26). Needs (1) AtlasStrip_8192.world installed as for atlas-8192-load-strip-8192; (2) Bin state apex-oop-atlas set by the chain as in the atlas-oop-1126 queue note, but with game-copy/atlas-tp5-1127/atlas-oop.dll (sha256 83175ea90a3d322efb3fadbf9e58679514f68351d4529c4b036c076a1b493556, protocol 4) copied into game-copy/apex-oop-test instead of the atlas-main5 dll; check its sha256 before the run and restore with collect afterwards. Both arms run the same atlas.asi build (the off arm is TilePager=2: EA's code, only the threshold search hashed), so the only difference is where the optimizer copy lives. Exactness: the last 'atlas:tiles thresholds (...)' line of each arm, equal hash and count. Memory: diag: mem big= at the tp-* marks (HS-1 marks reused). One job at a time, off arm first. Household rule: no household is active; the pager changes no Sim (docs/044 §2.4). TP-6 (2026-11-27): the queue is repinned to the TP-6 build (feature/terrain-tile-pager-1126 28d922e, game-copy/atlas-tp6-1126: atlas.asi and the protocol 4 atlas-oop.dll, one dll for all four jobs) and two paint jobs follow the tile jobs: paint off (PaintPager=2, readers and loader hooked, hashed, nothing paged) then paint on (PaintPager=1, the paint blocks in the host, 8 MB block cache), TilePager=0 in both. Read (Boundless Atlas docs/044 §8.8): the on arm's 'atlas:paint load gen' line (absent = the map loaded before the store gate, G-489); big= at tp-loaded and tp-live about 130 MB above the off arm = the blocks left the process; fill p99 in the summary under 2 ms; P4 count and hash of the first 'atlas:paint hash (load)' or '(periodic)' line equal across arms = exact load-time reads; P1-P3 counts depend on camera timing, so unequal counts there are inconclusive, not a failure. TP-5 (2026-11-27): repinned to the rebased 0.3.14 build (Boundless Atlas feature/terrain-tile-pager-1126 e23bae3 on main 953ffc8, game-copy/atlas-tp5-1127, mod set atlas-main8) and three height jobs follow the paint jobs, all with TilePager=0 and PaintPager=0: heights off (HeightPager=0, HeightShapeGuard=0: the off line), guard only (HeightShapeGuard=1: the EA fix of docs/044 §9.6 alone), heights on (HeightPager=1 with the guard). Read (docs/044 §9.7, §9.8): big= at tp-loaded and tp-live against the off arm (the main map and the water grid copy, 134.3 MB each at 8192 m, are transient: expect the difference at the load peak, not in play); the on arm's 'atlas:heights load gen' lines (absent = the repro never loaded a height map in a section); the world-quit summary: refused 0, faults 0, bugs 0, view failures 0; load time against the off arm (G-493, the water grid build reads through the dispatcher); 'atlas:hshape parked' lines in the guard arms = the EA use-after-free case happened and was held.",
+  "note": "atlas-tile-pager-1126: Boundless Atlas docs/044 TP-4, the terrain tile pager on the 8192 m strip world, pager on vs off. NOT RUN, dry-run only (2026-11-26). Needs (1) AtlasStrip_8192.world installed as for atlas-8192-load-strip-8192; (2) Bin state apex-oop-atlas set by the chain as in the atlas-oop-1126 queue note, but with game-copy/atlas-main11/atlas-oop.dll (sha256 d33367ece6b131ec9f3c274bfc3d846c1fc05ef2ba1e4263393ac28efdacb30b, protocol 4) copied into game-copy/apex-oop-test instead of the atlas-main5 dll; check its sha256 before the run and restore with collect afterwards. Both arms run the same atlas.asi build (the off arm is TilePager=2: EA's code, only the threshold search hashed), so the only difference is where the optimizer copy lives. Exactness: the last 'atlas:tiles thresholds (...)' line of each arm, equal hash and count. Memory: diag: mem big= at the tp-* marks (HS-1 marks reused). One job at a time, off arm first. Household rule: no household is active; the pager changes no Sim (docs/044 §2.4). TP-6 (2026-11-27): the queue is repinned to the TP-6 build (feature/terrain-tile-pager-1126 28d922e, game-copy/atlas-tp6-1126: atlas.asi and the protocol 4 atlas-oop.dll, one dll for all four jobs) and two paint jobs follow the tile jobs: paint off (PaintPager=2, readers and loader hooked, hashed, nothing paged) then paint on (PaintPager=1, the paint blocks in the host, 8 MB block cache), TilePager=0 in both. Read (Boundless Atlas docs/044 §8.8): the on arm's 'atlas:paint load gen' line (absent = the map loaded before the store gate, G-489); big= at tp-loaded and tp-live about 130 MB above the off arm = the blocks left the process; fill p99 in the summary under 2 ms; P4 count and hash of the first 'atlas:paint hash (load)' or '(periodic)' line equal across arms = exact load-time reads; P1-P3 counts depend on camera timing, so unequal counts there are inconclusive, not a failure. TP-5 (2026-11-27): repinned to the rebased 0.3.14 build (Boundless Atlas feature/terrain-tile-pager-1126 e23bae3 on main 953ffc8, game-copy/atlas-main11, mod set atlas-main11) and three height jobs follow the paint jobs, all with TilePager=0 and PaintPager=0: heights off (HeightPager=0, HeightShapeGuard=0: the off line), guard only (HeightShapeGuard=1: the EA fix of docs/044 §9.6 alone), heights on (HeightPager=1 with the guard). Read (docs/044 §9.7, §9.8): big= at tp-loaded and tp-live against the off arm (the main map and the water grid copy, 134.3 MB each at 8192 m, are transient: expect the difference at the load peak, not in play); the on arm's 'atlas:heights load gen' lines (absent = the repro never loaded a height map in a section); the world-quit summary: refused 0, faults 0, bugs 0, view failures 0; load time against the off arm (G-493, the water grid build reads through the dispatcher); 'atlas:hshape parked' lines in the guard arms = the EA use-after-free case happened and was held.",
   "agentPackage": "game-copy/ts3agent.package.m1126",
   "stopQueueOnFail": false,
   "regexCases": {
@@ -256,6 +256,16 @@
         "atlas:heights load gen 1: map 0x1A2B0000 8193 x 8193 (128 MB) in a section, not in the heap; read 812 ms, views 24 MB",
         "atlas:heights summary (world quit): loads 2, band hits 120, misses 14, map worst 900 us, view failures 0, over budget 0, samples 0, refused 0, saves 0, copy sources 0, faults 0, bugs 0"
       ]
+    },
+    "^atlas:icalls ready 3: groups 0x[0-9A-F]{4}$": {
+      "match": [
+        "atlas:icalls ready 3: groups 0x000A"
+      ],
+      "noMatch": [
+        "atlas:icalls ready 1: groups 0x000A",
+        "atlas:icalls ready 3: groups 0x0A",
+        "atlas:icalls oop: 5 registered 12 ms after start of wait (domain 0x1A2B3C4D), group 3 flag set"
+      ]
     }
   },
   "jobs": [
@@ -265,9 +275,9 @@
       "asi": "game-copy/ts3native.asi.m1126b",
       "iniBase": "game-copy/ts3native.ini.m1126b",
       "fixesPackage": "game-copy/ts3fixes.package.m1126b",
-      "pinReason": "Pinned 2026-11-27 (repinned for TP-5, 0.3.14): master set m1126b (0.36.306-m1126b asi + ini, ts3fixes m1126b, agent m1126), unchanged; extra module boundless-atlas atlas.asi of feature/terrain-tile-pager-1126 e23bae3 (rebased on Atlas main 953ffc8 = 0.3.13, + docs/044 TP-1..TP-3, the threshold hash, the TP-6 paint pager and the TP-5 height pager with the HeightShapeGuard EA fix; 0.3.14, start line oop=3 born= tiles=1 paint=1 heights=1) in game-copy/atlas-tp5-1127/atlas.asi (sha256 8caf4b863defda304c32d30d5ae0c5d1fda8988f3e35ac706bffbff1d5e0dc83); its script half is main's (953ffc8), so mod set game-copy/mod-sets/atlas-main8 (atlas.package sha256 a067380d7a03b499bbc9d9ac30d5dd5704829b8eee01e85ba838a688692feeea). Region store plugin: game-copy/atlas-tp5-1127/atlas-oop.dll (protocol 4, plugin version 3, sha256 83175ea90a3d322efb3fadbf9e58679514f68351d4529c4b036c076a1b493556), NOT the atlas-main8 one (protocol 2: the gate stands down on the version mismatch). Bin state apex-oop-atlas with that dll (chain, see the queue note).",
+      "pinReason": "Pinned 2026-11-27 (repinned to Atlas main 0.3.14, atlas-main11): master set m1126b (0.36.306-m1126b asi + ini, ts3fixes m1126b, agent m1126), unchanged; extra module boundless-atlas main 0af2099 (feature/terrain-tile-pager-1126 e23bae3 merged on top of the shared AtlasReadable and the startup-race fix, docs/031 §16.3; 0.3.14, start line oop=3 born= tiles=1 paint=1 heights=1) in game-copy/atlas-main11/atlas.asi (sha256 225ae6f16abcc99bea54a20b42bcda54e6535649758bde951117014d43e16afb); script half of the same main, mod set game-copy/mod-sets/atlas-main11 (atlas.package sha256 646294890d53364fcf3a2b8eec59c3cf8d0a75678a46860d413ad31ec3a7bb19; boots wait for registration complete, AtlasNative.Groups answers ready and waiting). Region store plugin: game-copy/atlas-main11/atlas-oop.dll (protocol 4, plugin version 3, sha256 d33367ece6b131ec9f3c274bfc3d846c1fc05ef2ba1e4263393ac28efdacb30b), NOT the atlas-main8 one (protocol 2: the gate stands down on the version mismatch). Bin state apex-oop-atlas with that dll (chain, see the queue note).",
       "save": "menu",
-      "modSet": "game-copy/mod-sets/atlas-main8",
+      "modSet": "game-copy/mod-sets/atlas-main11",
       "rewind": false,
       "noiseCheck": false,
       "scriptErrorsMax": 0,
@@ -287,8 +297,8 @@
         "Config.SceneQuadTree": "8192,512,8"
       },
       "extraAsi": {
-        "asi": "game-copy/atlas-tp5-1127/atlas.asi",
-        "sha256": "8caf4b863defda304c32d30d5ae0c5d1fda8988f3e35ac706bffbff1d5e0dc83",
+        "asi": "game-copy/atlas-main11/atlas.asi",
+        "sha256": "225ae6f16abcc99bea54a20b42bcda54e6535649758bde951117014d43e16afb",
         "ini": {
           "World8192.Routing": 1,
           "World8192.PaintIndex": 1,
@@ -309,7 +319,8 @@
           "^w8192 PaintIndex: 7 of 7 sites installed$": 1,
           "^atlas:tiles threshold #\\d+: budget \\d+ cs 256 cap \\d+ -> \\d+ levels \\d+ tris \\d+ splits \\d+ chunk \\d+ x0 \\d+ z0 \\d+, hash 0x[0-9A-F]{8}$": 1,
           "^atlas:tiles thresholds \\([a-z -]+\\): [1-9]\\d* calls, hash 0x[0-9A-F]{8}$": 1,
-          "^atlas:tiles watch: O9 0xC88B30 hashed, EA's copy in process \\(TilePager=2, exactness arm\\)$": 1
+          "^atlas:tiles watch: O9 0xC88B30 hashed, EA's copy in process \\(TilePager=2, exactness arm\\)$": 1,
+          "^atlas:icalls ready 3: groups 0x[0-9A-F]{4}$": 1
         },
         "logForbid": {
           "^atlas:tiles (rollback|build failed|SENTINEL FAULT|SKIP|BUG|fetch of gen)": 0,
@@ -338,9 +349,9 @@
       "asi": "game-copy/ts3native.asi.m1126b",
       "iniBase": "game-copy/ts3native.ini.m1126b",
       "fixesPackage": "game-copy/ts3fixes.package.m1126b",
-      "pinReason": "Pinned 2026-11-27 (repinned for TP-5, 0.3.14): master set m1126b (0.36.306-m1126b asi + ini, ts3fixes m1126b, agent m1126), unchanged; extra module boundless-atlas atlas.asi of feature/terrain-tile-pager-1126 e23bae3 (rebased on Atlas main 953ffc8 = 0.3.13, + docs/044 TP-1..TP-3, the threshold hash, the TP-6 paint pager and the TP-5 height pager with the HeightShapeGuard EA fix; 0.3.14, start line oop=3 born= tiles=1 paint=1 heights=1) in game-copy/atlas-tp5-1127/atlas.asi (sha256 8caf4b863defda304c32d30d5ae0c5d1fda8988f3e35ac706bffbff1d5e0dc83); its script half is main's (953ffc8), so mod set game-copy/mod-sets/atlas-main8 (atlas.package sha256 a067380d7a03b499bbc9d9ac30d5dd5704829b8eee01e85ba838a688692feeea). Region store plugin: game-copy/atlas-tp5-1127/atlas-oop.dll (protocol 4, plugin version 3, sha256 83175ea90a3d322efb3fadbf9e58679514f68351d4529c4b036c076a1b493556), NOT the atlas-main8 one (protocol 2: the gate stands down on the version mismatch). Bin state apex-oop-atlas with that dll (chain, see the queue note).",
+      "pinReason": "Pinned 2026-11-27 (repinned to Atlas main 0.3.14, atlas-main11): master set m1126b (0.36.306-m1126b asi + ini, ts3fixes m1126b, agent m1126), unchanged; extra module boundless-atlas main 0af2099 (feature/terrain-tile-pager-1126 e23bae3 merged on top of the shared AtlasReadable and the startup-race fix, docs/031 §16.3; 0.3.14, start line oop=3 born= tiles=1 paint=1 heights=1) in game-copy/atlas-main11/atlas.asi (sha256 225ae6f16abcc99bea54a20b42bcda54e6535649758bde951117014d43e16afb); script half of the same main, mod set game-copy/mod-sets/atlas-main11 (atlas.package sha256 646294890d53364fcf3a2b8eec59c3cf8d0a75678a46860d413ad31ec3a7bb19; boots wait for registration complete, AtlasNative.Groups answers ready and waiting). Region store plugin: game-copy/atlas-main11/atlas-oop.dll (protocol 4, plugin version 3, sha256 d33367ece6b131ec9f3c274bfc3d846c1fc05ef2ba1e4263393ac28efdacb30b), NOT the atlas-main8 one (protocol 2: the gate stands down on the version mismatch). Bin state apex-oop-atlas with that dll (chain, see the queue note).",
       "save": "menu",
-      "modSet": "game-copy/mod-sets/atlas-main8",
+      "modSet": "game-copy/mod-sets/atlas-main11",
       "rewind": false,
       "noiseCheck": false,
       "scriptErrorsMax": 0,
@@ -360,8 +371,8 @@
         "Config.SceneQuadTree": "8192,512,8"
       },
       "extraAsi": {
-        "asi": "game-copy/atlas-tp5-1127/atlas.asi",
-        "sha256": "8caf4b863defda304c32d30d5ae0c5d1fda8988f3e35ac706bffbff1d5e0dc83",
+        "asi": "game-copy/atlas-main11/atlas.asi",
+        "sha256": "225ae6f16abcc99bea54a20b42bcda54e6535649758bde951117014d43e16afb",
         "ini": {
           "World8192.Routing": 1,
           "World8192.PaintIndex": 1,
@@ -383,7 +394,8 @@
           "^atlas:tiles threshold #\\d+: budget \\d+ cs 256 cap \\d+ -> \\d+ levels \\d+ tris \\d+ splits \\d+ chunk \\d+ x0 \\d+ z0 \\d+, hash 0x[0-9A-F]{8}$": 1,
           "^atlas:tiles thresholds \\([a-z -]+\\): [1-9]\\d* calls, hash 0x[0-9A-F]{8}$": 1,
           "^atlas:tiles on: 5 sites \\(O1 0xC883E0, O9 0xC88B30, O10 0xC87C30, loads 0xC885B9 0xC88806\\), cache 16 MB ": 1,
-          "^atlas:tiles build gen \\d+: N 8193 count 8193 flag [01]: upload \\d+ ms, host build \\d+ ms, total \\d+ ms; copy in the host ": 1
+          "^atlas:tiles build gen \\d+: N 8193 count 8193 flag [01]: upload \\d+ ms, host build \\d+ ms, total \\d+ ms; copy in the host ": 1,
+          "^atlas:icalls ready 3: groups 0x[0-9A-F]{4}$": 1
         },
         "logForbid": {
           "^atlas:tiles (rollback|build failed|SENTINEL FAULT|SKIP|BUG|fetch of gen)": 0,
@@ -412,9 +424,9 @@
       "asi": "game-copy/ts3native.asi.m1126b",
       "iniBase": "game-copy/ts3native.ini.m1126b",
       "fixesPackage": "game-copy/ts3fixes.package.m1126b",
-      "pinReason": "Pinned 2026-11-27 (repinned for TP-5, 0.3.14): master set m1126b (0.36.306-m1126b asi + ini, ts3fixes m1126b, agent m1126), unchanged; extra module boundless-atlas atlas.asi of feature/terrain-tile-pager-1126 e23bae3 (rebased on Atlas main 953ffc8 = 0.3.13, + docs/044 TP-1..TP-3, the threshold hash, the TP-6 paint pager and the TP-5 height pager with the HeightShapeGuard EA fix; 0.3.14, start line oop=3 born= tiles=1 paint=1 heights=1) in game-copy/atlas-tp5-1127/atlas.asi (sha256 8caf4b863defda304c32d30d5ae0c5d1fda8988f3e35ac706bffbff1d5e0dc83); its script half is main's (953ffc8), so mod set game-copy/mod-sets/atlas-main8 (atlas.package sha256 a067380d7a03b499bbc9d9ac30d5dd5704829b8eee01e85ba838a688692feeea). Region store plugin: game-copy/atlas-tp5-1127/atlas-oop.dll (protocol 4, plugin version 3, sha256 83175ea90a3d322efb3fadbf9e58679514f68351d4529c4b036c076a1b493556), NOT the atlas-main8 one (protocol 2: the gate stands down on the version mismatch). Bin state apex-oop-atlas with that dll (chain, see the queue note).",
+      "pinReason": "Pinned 2026-11-27 (repinned to Atlas main 0.3.14, atlas-main11): master set m1126b (0.36.306-m1126b asi + ini, ts3fixes m1126b, agent m1126), unchanged; extra module boundless-atlas main 0af2099 (feature/terrain-tile-pager-1126 e23bae3 merged on top of the shared AtlasReadable and the startup-race fix, docs/031 §16.3; 0.3.14, start line oop=3 born= tiles=1 paint=1 heights=1) in game-copy/atlas-main11/atlas.asi (sha256 225ae6f16abcc99bea54a20b42bcda54e6535649758bde951117014d43e16afb); script half of the same main, mod set game-copy/mod-sets/atlas-main11 (atlas.package sha256 646294890d53364fcf3a2b8eec59c3cf8d0a75678a46860d413ad31ec3a7bb19; boots wait for registration complete, AtlasNative.Groups answers ready and waiting). Region store plugin: game-copy/atlas-main11/atlas-oop.dll (protocol 4, plugin version 3, sha256 d33367ece6b131ec9f3c274bfc3d846c1fc05ef2ba1e4263393ac28efdacb30b), NOT the atlas-main8 one (protocol 2: the gate stands down on the version mismatch). Bin state apex-oop-atlas with that dll (chain, see the queue note).",
       "save": "menu",
-      "modSet": "game-copy/mod-sets/atlas-main8",
+      "modSet": "game-copy/mod-sets/atlas-main11",
       "rewind": false,
       "noiseCheck": false,
       "scriptErrorsMax": 0,
@@ -434,8 +446,8 @@
         "Config.SceneQuadTree": "8192,512,8"
       },
       "extraAsi": {
-        "asi": "game-copy/atlas-tp5-1127/atlas.asi",
-        "sha256": "8caf4b863defda304c32d30d5ae0c5d1fda8988f3e35ac706bffbff1d5e0dc83",
+        "asi": "game-copy/atlas-main11/atlas.asi",
+        "sha256": "225ae6f16abcc99bea54a20b42bcda54e6535649758bde951117014d43e16afb",
         "ini": {
           "World8192.Routing": 1,
           "World8192.PaintIndex": 1,
@@ -457,7 +469,8 @@
           "^w8192 Routing: 7 of 7 sites installed$": 1,
           "^w8192 PaintIndex: 7 of 7 sites installed$": 1,
           "^atlas:paint watch: readers P1 0xC22360, P2 0xC23800, P3 0xC22EF0, P4 0xC21FF0 and loader 0xC238E0 hooked, nothing paged \\(PaintPager=2\\), hashed$": 1,
-          "^atlas:paint hash \\(load\\): P1 \\d+ 0x[0-9A-F]{8}, P2 \\d+ 0x[0-9A-F]{8}, P3 \\d+ 0x[0-9A-F]{8}, P4 \\d+ 0x[0-9A-F]{8}$": 1
+          "^atlas:paint hash \\(load\\): P1 \\d+ 0x[0-9A-F]{8}, P2 \\d+ 0x[0-9A-F]{8}, P3 \\d+ 0x[0-9A-F]{8}, P4 \\d+ 0x[0-9A-F]{8}$": 1,
+          "^atlas:icalls ready 3: groups 0x[0-9A-F]{4}$": 1
         },
         "logForbid": {
           "stood down|host lost|call \\w+ \\(service \\d+ op \\d+\\) failed|gate-refused|bracket-error|self-check: FAIL": 0,
@@ -486,9 +499,9 @@
       "asi": "game-copy/ts3native.asi.m1126b",
       "iniBase": "game-copy/ts3native.ini.m1126b",
       "fixesPackage": "game-copy/ts3fixes.package.m1126b",
-      "pinReason": "Pinned 2026-11-27 (repinned for TP-5, 0.3.14): master set m1126b (0.36.306-m1126b asi + ini, ts3fixes m1126b, agent m1126), unchanged; extra module boundless-atlas atlas.asi of feature/terrain-tile-pager-1126 e23bae3 (rebased on Atlas main 953ffc8 = 0.3.13, + docs/044 TP-1..TP-3, the threshold hash, the TP-6 paint pager and the TP-5 height pager with the HeightShapeGuard EA fix; 0.3.14, start line oop=3 born= tiles=1 paint=1 heights=1) in game-copy/atlas-tp5-1127/atlas.asi (sha256 8caf4b863defda304c32d30d5ae0c5d1fda8988f3e35ac706bffbff1d5e0dc83); its script half is main's (953ffc8), so mod set game-copy/mod-sets/atlas-main8 (atlas.package sha256 a067380d7a03b499bbc9d9ac30d5dd5704829b8eee01e85ba838a688692feeea). Region store plugin: game-copy/atlas-tp5-1127/atlas-oop.dll (protocol 4, plugin version 3, sha256 83175ea90a3d322efb3fadbf9e58679514f68351d4529c4b036c076a1b493556), NOT the atlas-main8 one (protocol 2: the gate stands down on the version mismatch). Bin state apex-oop-atlas with that dll (chain, see the queue note).",
+      "pinReason": "Pinned 2026-11-27 (repinned to Atlas main 0.3.14, atlas-main11): master set m1126b (0.36.306-m1126b asi + ini, ts3fixes m1126b, agent m1126), unchanged; extra module boundless-atlas main 0af2099 (feature/terrain-tile-pager-1126 e23bae3 merged on top of the shared AtlasReadable and the startup-race fix, docs/031 §16.3; 0.3.14, start line oop=3 born= tiles=1 paint=1 heights=1) in game-copy/atlas-main11/atlas.asi (sha256 225ae6f16abcc99bea54a20b42bcda54e6535649758bde951117014d43e16afb); script half of the same main, mod set game-copy/mod-sets/atlas-main11 (atlas.package sha256 646294890d53364fcf3a2b8eec59c3cf8d0a75678a46860d413ad31ec3a7bb19; boots wait for registration complete, AtlasNative.Groups answers ready and waiting). Region store plugin: game-copy/atlas-main11/atlas-oop.dll (protocol 4, plugin version 3, sha256 d33367ece6b131ec9f3c274bfc3d846c1fc05ef2ba1e4263393ac28efdacb30b), NOT the atlas-main8 one (protocol 2: the gate stands down on the version mismatch). Bin state apex-oop-atlas with that dll (chain, see the queue note).",
       "save": "menu",
-      "modSet": "game-copy/mod-sets/atlas-main8",
+      "modSet": "game-copy/mod-sets/atlas-main11",
       "rewind": false,
       "noiseCheck": false,
       "scriptErrorsMax": 0,
@@ -508,8 +521,8 @@
         "Config.SceneQuadTree": "8192,512,8"
       },
       "extraAsi": {
-        "asi": "game-copy/atlas-tp5-1127/atlas.asi",
-        "sha256": "8caf4b863defda304c32d30d5ae0c5d1fda8988f3e35ac706bffbff1d5e0dc83",
+        "asi": "game-copy/atlas-main11/atlas.asi",
+        "sha256": "225ae6f16abcc99bea54a20b42bcda54e6535649758bde951117014d43e16afb",
         "ini": {
           "World8192.Routing": 1,
           "World8192.PaintIndex": 1,
@@ -532,7 +545,8 @@
           "^w8192 PaintIndex: 7 of 7 sites installed$": 1,
           "^atlas:paint on: 9 sites \\(free 0xC21B60, set 0xC21C20, alloc 0xC21BC0, readers 0xC22360 0xC23800 0xC22EF0 0xC21FF0, saver 0xC22A70, loader 0xC238E0\\), cache 8 MB, ": 1,
           "^atlas:paint load gen \\d+: \\d+ layers, [1-9]\\d* blocks paged out \\(\\d+ MB\\), \\d+ all-zero blocks dropped, upload \\+ sidecar \\d+ ms, cache 8 MB$": 1,
-          "^atlas:paint hash \\(load\\): P1 \\d+ 0x[0-9A-F]{8}, P2 \\d+ 0x[0-9A-F]{8}, P3 \\d+ 0x[0-9A-F]{8}, P4 \\d+ 0x[0-9A-F]{8}$": 1
+          "^atlas:paint hash \\(load\\): P1 \\d+ 0x[0-9A-F]{8}, P2 \\d+ 0x[0-9A-F]{8}, P3 \\d+ 0x[0-9A-F]{8}, P4 \\d+ 0x[0-9A-F]{8}$": 1,
+          "^atlas:icalls ready 3: groups 0x[0-9A-F]{4}$": 1
         },
         "logForbid": {
           "stood down|host lost|call \\w+ \\(service \\d+ op \\d+\\) failed|gate-refused|bracket-error|self-check: FAIL": 0,
@@ -561,9 +575,9 @@
       "asi": "game-copy/ts3native.asi.m1126b",
       "iniBase": "game-copy/ts3native.ini.m1126b",
       "fixesPackage": "game-copy/ts3fixes.package.m1126b",
-      "pinReason": "Pinned 2026-11-27 (repinned for TP-5, 0.3.14): master set m1126b (0.36.306-m1126b asi + ini, ts3fixes m1126b, agent m1126), unchanged; extra module boundless-atlas atlas.asi of feature/terrain-tile-pager-1126 e23bae3 (rebased on Atlas main 953ffc8 = 0.3.13, + docs/044 TP-1..TP-3, the threshold hash, the TP-6 paint pager and the TP-5 height pager with the HeightShapeGuard EA fix; 0.3.14, start line oop=3 born= tiles=1 paint=1 heights=1) in game-copy/atlas-tp5-1127/atlas.asi (sha256 8caf4b863defda304c32d30d5ae0c5d1fda8988f3e35ac706bffbff1d5e0dc83); its script half is main's (953ffc8), so mod set game-copy/mod-sets/atlas-main8 (atlas.package sha256 a067380d7a03b499bbc9d9ac30d5dd5704829b8eee01e85ba838a688692feeea). Region store plugin: game-copy/atlas-tp5-1127/atlas-oop.dll (protocol 4, plugin version 3, sha256 83175ea90a3d322efb3fadbf9e58679514f68351d4529c4b036c076a1b493556), NOT the atlas-main8 one (protocol 2: the gate stands down on the version mismatch). Bin state apex-oop-atlas with that dll (chain, see the queue note).",
+      "pinReason": "Pinned 2026-11-27 (repinned to Atlas main 0.3.14, atlas-main11): master set m1126b (0.36.306-m1126b asi + ini, ts3fixes m1126b, agent m1126), unchanged; extra module boundless-atlas main 0af2099 (feature/terrain-tile-pager-1126 e23bae3 merged on top of the shared AtlasReadable and the startup-race fix, docs/031 §16.3; 0.3.14, start line oop=3 born= tiles=1 paint=1 heights=1) in game-copy/atlas-main11/atlas.asi (sha256 225ae6f16abcc99bea54a20b42bcda54e6535649758bde951117014d43e16afb); script half of the same main, mod set game-copy/mod-sets/atlas-main11 (atlas.package sha256 646294890d53364fcf3a2b8eec59c3cf8d0a75678a46860d413ad31ec3a7bb19; boots wait for registration complete, AtlasNative.Groups answers ready and waiting). Region store plugin: game-copy/atlas-main11/atlas-oop.dll (protocol 4, plugin version 3, sha256 d33367ece6b131ec9f3c274bfc3d846c1fc05ef2ba1e4263393ac28efdacb30b), NOT the atlas-main8 one (protocol 2: the gate stands down on the version mismatch). Bin state apex-oop-atlas with that dll (chain, see the queue note).",
       "save": "menu",
-      "modSet": "game-copy/mod-sets/atlas-main8",
+      "modSet": "game-copy/mod-sets/atlas-main11",
       "rewind": false,
       "noiseCheck": false,
       "scriptErrorsMax": 0,
@@ -583,8 +597,8 @@
         "Config.SceneQuadTree": "8192,512,8"
       },
       "extraAsi": {
-        "asi": "game-copy/atlas-tp5-1127/atlas.asi",
-        "sha256": "8caf4b863defda304c32d30d5ae0c5d1fda8988f3e35ac706bffbff1d5e0dc83",
+        "asi": "game-copy/atlas-main11/atlas.asi",
+        "sha256": "225ae6f16abcc99bea54a20b42bcda54e6535649758bde951117014d43e16afb",
         "ini": {
           "World8192.Routing": 1,
           "World8192.PaintIndex": 1,
@@ -607,7 +621,8 @@
           "^atlas:oop armed: service \\d+, D1-D8 pass on the sim thread \\(world load start 1, world quits 0; routing world 0x[0-9A-F]{8}, world manager 0x[0-9A-F]{8}\\); patches now$": 1,
           "^w8192 Routing: 7 of 7 sites installed$": 1,
           "^w8192 PaintIndex: 7 of 7 sites installed$": 1,
-          "^atlas:heights off \\(\\[Terrain\\] HeightPager=0, HeightShapeGuard=0\\)$": 1
+          "^atlas:heights off \\(\\[Terrain\\] HeightPager=0, HeightShapeGuard=0\\)$": 1,
+          "^atlas:icalls ready 3: groups 0x[0-9A-F]{4}$": 1
         },
         "logForbid": {
           "stood down|host lost|call \\w+ \\(service \\d+ op \\d+\\) failed|gate-refused|bracket-error|self-check: FAIL": 0,
@@ -637,9 +652,9 @@
       "asi": "game-copy/ts3native.asi.m1126b",
       "iniBase": "game-copy/ts3native.ini.m1126b",
       "fixesPackage": "game-copy/ts3fixes.package.m1126b",
-      "pinReason": "Pinned 2026-11-27 (repinned for TP-5, 0.3.14): master set m1126b (0.36.306-m1126b asi + ini, ts3fixes m1126b, agent m1126), unchanged; extra module boundless-atlas atlas.asi of feature/terrain-tile-pager-1126 e23bae3 (rebased on Atlas main 953ffc8 = 0.3.13, + docs/044 TP-1..TP-3, the threshold hash, the TP-6 paint pager and the TP-5 height pager with the HeightShapeGuard EA fix; 0.3.14, start line oop=3 born= tiles=1 paint=1 heights=1) in game-copy/atlas-tp5-1127/atlas.asi (sha256 8caf4b863defda304c32d30d5ae0c5d1fda8988f3e35ac706bffbff1d5e0dc83); its script half is main's (953ffc8), so mod set game-copy/mod-sets/atlas-main8 (atlas.package sha256 a067380d7a03b499bbc9d9ac30d5dd5704829b8eee01e85ba838a688692feeea). Region store plugin: game-copy/atlas-tp5-1127/atlas-oop.dll (protocol 4, plugin version 3, sha256 83175ea90a3d322efb3fadbf9e58679514f68351d4529c4b036c076a1b493556), NOT the atlas-main8 one (protocol 2: the gate stands down on the version mismatch). Bin state apex-oop-atlas with that dll (chain, see the queue note).",
+      "pinReason": "Pinned 2026-11-27 (repinned to Atlas main 0.3.14, atlas-main11): master set m1126b (0.36.306-m1126b asi + ini, ts3fixes m1126b, agent m1126), unchanged; extra module boundless-atlas main 0af2099 (feature/terrain-tile-pager-1126 e23bae3 merged on top of the shared AtlasReadable and the startup-race fix, docs/031 §16.3; 0.3.14, start line oop=3 born= tiles=1 paint=1 heights=1) in game-copy/atlas-main11/atlas.asi (sha256 225ae6f16abcc99bea54a20b42bcda54e6535649758bde951117014d43e16afb); script half of the same main, mod set game-copy/mod-sets/atlas-main11 (atlas.package sha256 646294890d53364fcf3a2b8eec59c3cf8d0a75678a46860d413ad31ec3a7bb19; boots wait for registration complete, AtlasNative.Groups answers ready and waiting). Region store plugin: game-copy/atlas-main11/atlas-oop.dll (protocol 4, plugin version 3, sha256 d33367ece6b131ec9f3c274bfc3d846c1fc05ef2ba1e4263393ac28efdacb30b), NOT the atlas-main8 one (protocol 2: the gate stands down on the version mismatch). Bin state apex-oop-atlas with that dll (chain, see the queue note).",
       "save": "menu",
-      "modSet": "game-copy/mod-sets/atlas-main8",
+      "modSet": "game-copy/mod-sets/atlas-main11",
       "rewind": false,
       "noiseCheck": false,
       "scriptErrorsMax": 0,
@@ -659,8 +674,8 @@
         "Config.SceneQuadTree": "8192,512,8"
       },
       "extraAsi": {
-        "asi": "game-copy/atlas-tp5-1127/atlas.asi",
-        "sha256": "8caf4b863defda304c32d30d5ae0c5d1fda8988f3e35ac706bffbff1d5e0dc83",
+        "asi": "game-copy/atlas-main11/atlas.asi",
+        "sha256": "225ae6f16abcc99bea54a20b42bcda54e6535649758bde951117014d43e16afb",
         "ini": {
           "World8192.Routing": 1,
           "World8192.PaintIndex": 1,
@@ -683,7 +698,8 @@
           "^atlas:oop armed: service \\d+, D1-D8 pass on the sim thread \\(world load start 1, world quits 0; routing world 0x[0-9A-F]{8}, world manager 0x[0-9A-F]{8}\\); patches now$": 1,
           "^w8192 Routing: 7 of 7 sites installed$": 1,
           "^w8192 PaintIndex: 7 of 7 sites installed$": 1,
-          "^atlas:hshape on: map drop 0xC62C49, shapes 0xC29B80 0xC2A240, destructor slot 0x107690C, free 0xAA87ED \\(EA fix, docs/044 §9\\.6\\)$": 1
+          "^atlas:hshape on: map drop 0xC62C49, shapes 0xC29B80 0xC2A240, destructor slot 0x107690C, free 0xAA87ED \\(EA fix, docs/044 §9\\.6\\)$": 1,
+          "^atlas:icalls ready 3: groups 0x[0-9A-F]{4}$": 1
         },
         "logForbid": {
           "stood down|host lost|call \\w+ \\(service \\d+ op \\d+\\) failed|gate-refused|bracket-error|self-check: FAIL": 0,
@@ -713,9 +729,9 @@
       "asi": "game-copy/ts3native.asi.m1126b",
       "iniBase": "game-copy/ts3native.ini.m1126b",
       "fixesPackage": "game-copy/ts3fixes.package.m1126b",
-      "pinReason": "Pinned 2026-11-27 (repinned for TP-5, 0.3.14): master set m1126b (0.36.306-m1126b asi + ini, ts3fixes m1126b, agent m1126), unchanged; extra module boundless-atlas atlas.asi of feature/terrain-tile-pager-1126 e23bae3 (rebased on Atlas main 953ffc8 = 0.3.13, + docs/044 TP-1..TP-3, the threshold hash, the TP-6 paint pager and the TP-5 height pager with the HeightShapeGuard EA fix; 0.3.14, start line oop=3 born= tiles=1 paint=1 heights=1) in game-copy/atlas-tp5-1127/atlas.asi (sha256 8caf4b863defda304c32d30d5ae0c5d1fda8988f3e35ac706bffbff1d5e0dc83); its script half is main's (953ffc8), so mod set game-copy/mod-sets/atlas-main8 (atlas.package sha256 a067380d7a03b499bbc9d9ac30d5dd5704829b8eee01e85ba838a688692feeea). Region store plugin: game-copy/atlas-tp5-1127/atlas-oop.dll (protocol 4, plugin version 3, sha256 83175ea90a3d322efb3fadbf9e58679514f68351d4529c4b036c076a1b493556), NOT the atlas-main8 one (protocol 2: the gate stands down on the version mismatch). Bin state apex-oop-atlas with that dll (chain, see the queue note).",
+      "pinReason": "Pinned 2026-11-27 (repinned to Atlas main 0.3.14, atlas-main11): master set m1126b (0.36.306-m1126b asi + ini, ts3fixes m1126b, agent m1126), unchanged; extra module boundless-atlas main 0af2099 (feature/terrain-tile-pager-1126 e23bae3 merged on top of the shared AtlasReadable and the startup-race fix, docs/031 §16.3; 0.3.14, start line oop=3 born= tiles=1 paint=1 heights=1) in game-copy/atlas-main11/atlas.asi (sha256 225ae6f16abcc99bea54a20b42bcda54e6535649758bde951117014d43e16afb); script half of the same main, mod set game-copy/mod-sets/atlas-main11 (atlas.package sha256 646294890d53364fcf3a2b8eec59c3cf8d0a75678a46860d413ad31ec3a7bb19; boots wait for registration complete, AtlasNative.Groups answers ready and waiting). Region store plugin: game-copy/atlas-main11/atlas-oop.dll (protocol 4, plugin version 3, sha256 d33367ece6b131ec9f3c274bfc3d846c1fc05ef2ba1e4263393ac28efdacb30b), NOT the atlas-main8 one (protocol 2: the gate stands down on the version mismatch). Bin state apex-oop-atlas with that dll (chain, see the queue note).",
       "save": "menu",
-      "modSet": "game-copy/mod-sets/atlas-main8",
+      "modSet": "game-copy/mod-sets/atlas-main11",
       "rewind": false,
       "noiseCheck": false,
       "scriptErrorsMax": 0,
@@ -735,8 +751,8 @@
         "Config.SceneQuadTree": "8192,512,8"
       },
       "extraAsi": {
-        "asi": "game-copy/atlas-tp5-1127/atlas.asi",
-        "sha256": "8caf4b863defda304c32d30d5ae0c5d1fda8988f3e35ac706bffbff1d5e0dc83",
+        "asi": "game-copy/atlas-main11/atlas.asi",
+        "sha256": "225ae6f16abcc99bea54a20b42bcda54e6535649758bde951117014d43e16afb",
         "ini": {
           "World8192.Routing": 1,
           "World8192.PaintIndex": 1,
@@ -760,7 +776,8 @@
           "^w8192 Routing: 7 of 7 sites installed$": 1,
           "^w8192 PaintIndex: 7 of 7 sites installed$": 1,
           "^atlas:heights on: 17 sites \\(getter 0xF1D820 at 8 sites, accessors 0xAA83D0 0xAA8410, loader 0xAA8640, free 0xAA87ED, saver 0xAA83BC, shapes 0xC29B80 0xC2A240, sampler slot 0x1076934, destructor slot 0x107690C\\), views 24 MB, maps from 32 MB, guard on$": 1,
-          "^atlas:hshape on: map drop 0xC62C49, shapes 0xC29B80 0xC2A240, destructor slot 0x107690C, free 0xAA87ED \\(EA fix, docs/044 §9\\.6\\)$": 1
+          "^atlas:hshape on: map drop 0xC62C49, shapes 0xC29B80 0xC2A240, destructor slot 0x107690C, free 0xAA87ED \\(EA fix, docs/044 §9\\.6\\)$": 1,
+          "^atlas:icalls ready 3: groups 0x[0-9A-F]{4}$": 1
         },
         "logForbid": {
           "stood down|host lost|call \\w+ \\(service \\d+ op \\d+\\) failed|gate-refused|bracket-error|self-check: FAIL": 0,
