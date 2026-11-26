@@ -123776,6 +123776,142 @@
     ]
   },
   {
+    "id": "atlas-p0-load-thing-4096",
+    "memory": true,
+    "bug": "Boundless Atlas P0 (its docs/008 §4): first load of a thin generated 4096 m world (shipped Sunset Valley with its lots and waypoints in the origin quadrant, the rest flat and empty, origin (0, 0), WTXT 4096)",
+    "fix": "none in code (4096 m fits, Atlas docs/006); Default.ini SceneQuadTree=4096,512,7 (B5); atlas.asi loaded with PhysicsRootM=0",
+    "save": "menu",
+    "note": "Copy of atlas-p0-load-4096 on AtlasP0thinG_4096.world (2026-11-27): the thin 4096 m world rebuilt with boundless-atlas world-empty.ts --thin --grow-paint, one WTXT cell record per new 256 m cell (Atlas docs/017 §2.4), so the terrain cell table has no null entry; the --thin world without it crashes at 0xC2C1B5 (Atlas docs/014 §3.2). Run 2026-11-26: CRASH at 0xC2C1B5 during the load (null terrain cell; generator limit, Boundless Atlas docs/014 §3.2). Needs AtlasP0thinG_4096.world in <Documents>\\Electronic Arts\\The Sims 3\\InstalledWorlds (boundless-atlas: node tools/world-empty.ts build ... --thin, then node tools/world-gen.ts install). New game to live mode with no household picked: nothing is played and nothing is saved. Thin, not empty: a world with no lot never leaves the loading screen (queue run 1, Atlas docs/010). memory: true logs commit / private / largest free per step. Household rule: no household is active; nothing here changes a Sim.",
+    "expect": "in_world within 10 min (the step time is the load time); 2 min of camera poses over the origin quadrant and the three far corners with the game still alive; no script error",
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330
+        },
+        "note": "wait at the main menu for the Mod Scripts Found dialog and accept it: a load requested under it never reaches the world (cycle.ts, new-save.ts)"
+      },
+      {
+        "cmd": "game_state",
+        "waitS": 8,
+        "note": "menu quiet"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 600,
+          "accept_all": true,
+          "all_seconds": 600
+        },
+        "note": "the autopilot accepts dialogs of the new-game flow"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "AtlasP0thinG_4096.world",
+          "state": "LiveMode"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 600
+        },
+        "note": "new game in the generated world, live mode; the step time is the load time"
+      },
+      {
+        "cmd": "camera",
+        "args": {},
+        "note": "start pose"
+      },
+      {
+        "cmd": "camera",
+        "args": {
+          "pos": {
+            "x": 0,
+            "y": 600,
+            "z": 0
+          },
+          "target": {
+            "x": 1024,
+            "y": 0,
+            "z": 1024
+          }
+        },
+        "waitS": 30,
+        "note": "origin quadrant"
+      },
+      {
+        "cmd": "camera",
+        "args": {
+          "pos": {
+            "x": 4096,
+            "y": 600,
+            "z": 4096
+          },
+          "target": {
+            "x": 3584,
+            "y": 0,
+            "z": 3584
+          }
+        },
+        "waitS": 30,
+        "note": "far corner"
+      },
+      {
+        "cmd": "camera",
+        "args": {
+          "pos": {
+            "x": 4096,
+            "y": 600,
+            "z": 0
+          },
+          "target": {
+            "x": 3584,
+            "y": 0,
+            "z": 512
+          }
+        },
+        "waitS": 30,
+        "note": "far x edge"
+      },
+      {
+        "cmd": "camera",
+        "args": {
+          "pos": {
+            "x": 0,
+            "y": 600,
+            "z": 4096
+          },
+          "target": {
+            "x": 512,
+            "y": 0,
+            "z": 3584
+          }
+        },
+        "waitS": 30,
+        "note": "far z edge"
+      }
+    ]
+  },
+  {
     "id": "atlas-p0-load-8192",
     "memory": true,
     "bug": "Boundless Atlas P0 (its docs/008 §4): first load of a thin generated 8192 m world (shipped Sunset Valley with its lots and waypoints in the origin quadrant, the rest flat and empty, origin (0, 0), WTXT 8192)",
