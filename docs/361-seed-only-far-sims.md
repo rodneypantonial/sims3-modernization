@@ -190,6 +190,23 @@ Without the mod none of our code runs at load. So the answer cannot be a load st
 - Not settled (S3, Q7): what EA does with a household member that has no Sim object while its home world runs
   (shown, aged, instantiated at load?). The split household needs EA to instantiate such a member at home on a
   no-mod load. If it does not, the fallback of docs/019 §4.3 applies: the household crosses together.
+- **Update 2026-11-26 (Rodney's Q6 and Q7 decisions; design in Atlas docs/022, which replaces the split-household
+  rows above where they differ).**
+  - Q6: every Atlas set has an EA-size main world that loads without the mod; the regions are separate 2048 m
+    world files with a manifest. "Main world" in this section is that file.
+  - Q7: the left-behind Sim is **frozen** until fetched and stays exact. Method (docs/022 §6): the Sim stays live
+    in its region's `.nhd`, which is the truth; the record on the home lot is EA's own home copy of a traveller,
+    which the main world keeps during every trip [verified docs/022 fact 3: the return path finds it by id and
+    merges into it]. So N1 row 3 changes: **nothing is written for the Sim at the switch, and EA's travel-return
+    path is not run for it** (its export runs before the travel save [verified docs/022 fact 1] and would change
+    the truth). While the main world runs with the mod, the home copy is held still (frozen park of the Sim
+    object, aging state out of the aging manager's list with the saved flag untouched, alarms shifted at release;
+    census F0b there). Without the mod the Sim stands at home as it was when it left home.
+  - S3, first answer [verified docs/022 fact 7]: EA instantiates members without a Sim object only in
+    `Household.PrepareToBecomeActiveHousehold`, called when a household is chosen for play, not at a save load
+    [the "not" is inferred]. So the no-mod record needs a Sim object, which the home copy has [inferred, F0].
+    EA's Free Vacation and boarding-school states are not a freeze (both keep aging).
+  - S3 is widened to F0 of docs/022 §11; kill criterion 9 and phase P5 follow docs/022 §9-10 (FZ-1, FZ-2).
 
 **N2. No relationship in the `.sims3` points at a Sim that is not in it.**
 
@@ -496,8 +513,8 @@ Open after S1: the native step from `Destroy` to `Household.Dispose`; callees be
 | # | Question | Who |
 |---|---|---|
 | Q1 | **Closed (Rodney 2026-11-26).** Without the mod, Sims are back in the main world and relationships to far Sims are removed if necessary. Design in §2.4; far towns without residents follow from it | - |
-| Q6 | The guarantee needs the main world to load in an unmodded game. That holds for level 2 with a main world of EA size and for level 1 worlds up to the size vanilla loads; a single 8192 m world cannot load unpaged at all (Atlas docs/007 §0), so it has no no-mod path whatever we write. Accept that for 8192 m level 1, or require a main world of EA size? | Rodney |
-| Q7 | A left-behind Sim's record sits in the main world's household. When the main world runs while that Sim is away, EA's clock there applies to it (aging). docs/019 §4.3 wanted it frozen with its region. Accept aging by the main world's clock, or hold the main world's play until the Sim is fetched? Needs S3 first | Rodney, after S3 |
+| Q6 | **Closed (Rodney 2026-11-26): an EA-size main world in every set, regions as separate world files; Atlas docs/022 §2-5.** Left open there: saves of the seamless block mode with a household Sim outside the main world (docs/022 Q-A). Question was: The guarantee needs the main world to load in an unmodded game. That holds for level 2 with a main world of EA size and for level 1 worlds up to the size vanilla loads; a single 8192 m world cannot load unpaged at all (Atlas docs/007 §0), so it has no no-mod path whatever we write. Accept that for 8192 m level 1, or require a main world of EA size? | Rodney |
+| Q7 | **Closed (Rodney 2026-11-26): frozen until fetched, exact; Atlas docs/022 §6.** Question was: A left-behind Sim's record sits in the main world's household. When the main world runs while that Sim is away, EA's clock there applies to it (aging). docs/019 §4.3 wanted it frozen with its region. Accept aging by the main world's clock, or hold the main world's play until the Sim is fetched? Needs S3 first | Rodney, after S3 |
 | Q2 | Is choosing `SimDescriptionId` values ourselves inside "never write the `.sims3` differently than EA would"? Taken as yes: EA writes the same field with a random value. If no, ids come from EA and a `Find` miss cannot be resolved (the safety net of §3 goes, the evict test stays) | Rodney, after S1 |
 | Q3 | Cross-household life in the generator (marriage, births, moves) as closed forms of `t`: later version, new `pg` | builder, after P3 |
 | Q4 | Demotion of a promoted household that the player has not touched for long: not designed, would need proof that the durable set is back at `G` | - |
