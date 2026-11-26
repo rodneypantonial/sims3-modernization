@@ -867,7 +867,7 @@ namespace Ts3Fixes
         // [2508-2509] ghostspawnargs (GhostSpawnArgs.cs, docs/563 §2): angry ghost spawns forwarded / spawns forwarded with another lot.
         // [2510-2512] moveinpartner (MoveInPartner.cs, docs/563 §3): story move-ins swapped to the partner / skipped (no room either way) / errors; [2516] teen move skipped (docs/563 §5).
         // [2513-2515] reaperflow (ReaperFlow.cs, docs/563 §4): reaper soda pushes given a failure path / Challenge Death to Chess hidden with no grave / errors.
-        // [1828-1833] simresetalarms / simresetalarmprobe (SimResetAlarms.cs, docs/352, docs/357): Sim resets that asked the global manager (world lot) / a lot's manager / timers kept (mode 1) / alarms removed by the drop list (mode 2) / serviceleave re-arms skipped for a live timer / errors.
+        // [1828-1833] simresetalarms / simresetalarmprobe (SimResetAlarms.cs, docs/352, docs/357): Sim resets that asked the global manager (world lot) / a lot's manager / timers kept (mode 1) / alarms removed by the drop list (mode 2) / serviceleave re-arms skipped for a live timer (under serviceleave) / errors.
         // [2517-2521] serviceleave (ServiceLeave.cs, docs/564 §1): service timeouts re-armed after a worker reset (wait/leave, work limit) / repo man left with no mailbox / no delay found / errors.
         // [2522-2523] serviceleave (docs/564 §2): babysitter/butler periodic checks re-armed / repo-man no-op states left.
         // [2524-2526] visitgreetalarm (VisitGreetAlarm.cs, docs/565 §1): re-armed greeting wait alarms dropped / stale wait timeouts ignored / errors.

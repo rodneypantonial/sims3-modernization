@@ -29,7 +29,9 @@ namespace Ts3Fixes
             bool control = SlRearmKind(on, false, false, false, "mAlarmHandle", "TimeToRoute") != 0 || SlRearmKind(on, true, true, false, "mAlarmHandle", "TimeToRoute") != 0
                 || SlRearmKind(on, true, false, true, "mAlarmHandle", "TimeToRoute") != 0 || SlRearmKind(on, true, false, false, "mDelayHandle", "DoSomething") != 0
                 || SlMaidWorking("LeaveLot`1") || !SlMaidWorking("Cleaning") || SlRepoLeave(on, true) || SlRepoIdleLeave(on, true, true, true);
-            bool any = wait || work || repo || sitter, all = wait && work && repo && sitter;
+            bool liveSkip = SlSkipLive(on, true);
+            control = control || SlSkipLive(on, false) || SlSkipLive(false, true);
+            bool any = wait || work || repo || sitter || liveSkip, all = wait && work && repo && sitter && liveSkip;
             string live = "";
             int n = 0;
             try
@@ -42,7 +44,7 @@ namespace Ts3Fixes
             }
             catch (System.Exception e) { live = "live read threw " + e.GetType().Name; }
             string verdict = control ? "UNEXPECTED" : !on ? (any ? "UNEXPECTED" : "BROKEN") : (all ? "FIXED" : "UNEXPECTED");
-            return "serviceleave check (switch " + (on ? "on" : "off") + "): wait/leave re-armed=" + wait + ", work limit re-armed=" + work + ", babysitter re-armed=" + sitter + ", repo man leaves=" + repo
+            return "serviceleave check (switch " + (on ? "on" : "off") + "): wait/leave re-armed=" + wait + ", work limit re-armed=" + work + ", babysitter re-armed=" + sitter + ", repo man leaves=" + repo + ", live timeout left alone=" + liveSkip
                 + ", controls=" + control + "; live: " + (live.Length == 0 ? "no service situations" : live) + "; verdict: " + verdict + "; " + counters;
         }
     }

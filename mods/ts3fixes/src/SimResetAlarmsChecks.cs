@@ -5,8 +5,7 @@ namespace Ts3Fixes
     {
         // SimResetAlarmsCheck run: the keep / drop decisions with controls (one-shot and DeleteOnReset timers still
         //   dropped on the world lot, a normal-lot reset untouched in mode 1, the drop list only in mode 2 and only for
-        //   DeleteOnReset timers on a normal lot, nothing with the switch off), the serviceleave live-timer rule, and
-        //   the hook's live path.
+        //   DeleteOnReset timers on a normal lot, nothing with the switch off) and the hook's live path.
         //   off BROKEN = repeating NeverPersisted timers dropped on the world lot; on FIXED = kept.
         //   last    the last Sim reset the hook saw (needs simresetalarms or simresetalarmprobe on): lot kind, household,
         //           and the Sim's timer counts before>after, read from the manager (scoped, npr = repeating
@@ -23,17 +22,15 @@ namespace Ts3Fixes
             bool on = ShortcutOn("simresetalarms");
             int mode = SraMode();
             bool keep = SraDecide(mode, true, 2, true, false) == 1;
-            bool sl = SlSkipLive(on, true);
             bool control = SraDecide(mode, true, 2, false, false) != 0 || SraDecide(mode, true, 1, true, false) != 0 || SraDecide(mode, true, 0, true, false) != 0
                 || SraDecide(mode, false, 2, true, false) != 0 || SraDecide(mode, false, 1, true, false) != 0
                 || SraDecide(0, true, 2, true, true) != 0 || SraDecide(0, false, 1, false, true) != 0
                 || SraDecide(1, false, 1, false, true) != 0 || SraDecide(2, false, 1, false, true) != 2 || SraDecide(2, true, 1, false, true) != 0
-                || SraDecide(2, false, 2, true, true) != 0 || SraDecide(2, true, 2, true, false) != 1
-                || SlSkipLive(on, false) || SlSkipLive(false, true) || !SlSkipLive(true, true);
+                || SraDecide(2, false, 2, true, true) != 0 || SraDecide(2, true, 2, true, false) != 1;
             string live = CkLive("simresetalarms");
-            string verdict = control || live.Length > 0 ? "UNEXPECTED" : !on ? (keep || sl ? "UNEXPECTED" : "BROKEN") : (keep && sl ? "FIXED" : "UNEXPECTED");
+            string verdict = control || live.Length > 0 ? "UNEXPECTED" : !on ? (keep ? "UNEXPECTED" : "BROKEN") : (keep ? "FIXED" : "UNEXPECTED");
             return "simresetalarms check (switch " + (on ? "on" : "off") + ", mode " + mode + ", probe " + (ShortcutOn("simresetalarmprobe") ? "on" : "off")
-                + "): world-lot repeating NeverPersisted kept=" + keep + ", serviceleave skips a live timer=" + sl + ", drop list entries=" + sSraDropList.Length
+                + "): world-lot repeating NeverPersisted kept=" + keep + ", drop list entries=" + sSraDropList.Length
                 + ", controls=" + control + ", members=" + (live.Length == 0 ? "ok" : live) + "; verdict: " + verdict + "; " + counters;
         }
     }

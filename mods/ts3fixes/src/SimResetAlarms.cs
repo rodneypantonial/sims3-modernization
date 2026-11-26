@@ -27,7 +27,7 @@ namespace Ts3Fixes
     //   already produces on the other lot kind, not a throttle, cap or shortcut (CLAUDE.md "EA bug fixes stay").
     // The probe changes nothing: per Sim reset one head line and one line per reset-scoped timer (kept or dropped).
     // Counters: [1828] Sim resets that asked the global manager (world lot), [1829] that asked a lot's manager,
-    // [1830] timers kept by mode 1, [1831] alarms removed by the drop list, [1832] serviceleave re-arms skipped because
+    // [1830] timers kept by mode 1, [1831] alarms removed by the drop list, [1832] serviceleave re-arms skipped (under serviceleave itself) because
     // the timer was still live (ServiceLeave.cs, docs/357 §4), [1833] errors. Check: SimResetAlarmsCheck.
     public static partial class Fixes
     {
@@ -71,8 +71,6 @@ namespace Ts3Fixes
             if (mode >= 2 && !globalAsked && type == 1 && listed) return 2;
             return 0;
         }
-        // serviceleave: a timeout the reset left live keeps EA's own timer and time (docs/357 §4, I-621-6)
-        internal static bool SlSkipLive(bool on, bool live) { return on && live; }
 
         static string SraKey(Delegate cb)
         {
@@ -95,15 +93,7 @@ namespace Ts3Fixes
             return l;
         }
 
-        // serviceleave asks before a re-arm: true = leave EA's live timer alone (counted)
-        static bool SraSlSkip(AlarmHandle h)
-        {
-            if (!SlSkipLive(ShortcutOn("simresetalarms"), SraLive(h))) return false;
-            PatchCounters()[1832]++;
-            return true;
-        }
-
-        // Is this handle still known to the global manager?
+        // Is this handle still known to the global manager? (also asked by serviceleave before a re-arm, ServiceLeave.cs)
         static bool SraLive(AlarmHandle h)
         {
             try

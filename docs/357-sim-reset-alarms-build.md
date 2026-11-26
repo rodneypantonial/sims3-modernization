@@ -1,7 +1,7 @@
 # 357. Sim reset and alarms: probe, fix, repro (build of docs/352) (2026-11-26)
 
-Built, self-tested, queue dry-run. **Not run in game.** Design and the EA code path: docs/352 (on master; this branch
-was cut from `merge/cp0-1126`, which does not carry it yet). Ledger: docs/51 §626 (design ledger §621).
+Built, self-tested, queue dry-run. **Not run in game.** Design and the EA code path: docs/352 (this doc is its
+build section, kept apart because code, repro and queue name it). Ledger: docs/51 §626 (design ledger §621).
 Branch `bugfix/sim-reset-alarms-1126`.
 
 ## 0. Short version
@@ -16,7 +16,9 @@ Branch `bugfix/sim-reset-alarms-1126`.
 - `simresetalarms` (tuning `kSimResetAlarms`, **off**; mode in `kSimResetAlarmsMode`, default 1):
   mode 1 keeps the Sim's repeating `NeverPersisted` timers on a world-lot reset; mode 2 adds a reviewed drop list for
   `DeleteOnReset` timers on a normal lot. The list ships empty, so mode 2 equals mode 1 today.
-- With `simresetalarms` on, `serviceleave` no longer restarts a timeout that the reset left live (§4).
+- **Decision (coordinator, standing switch-on-and-test rule, 2026-11-26):** `simresetalarms` stays off now and goes
+  ON in the RC if queue `sim-reset-alarms-correct-1126` passes.
+- `serviceleave` (already on) no longer restarts a timeout that the reset left live (§4).
 - Repro `sim-reset-alarms`, agent command `sim_reset_alarms`, queue `sim-reset-alarms-correct-1126` (§6).
 - `kServiceLeave`: on in code and in the package tuning, shipped on since v0.3.0; only comments and docs said off (§5).
 
@@ -26,7 +28,7 @@ Branch `bugfix/sim-reset-alarms-1126`.
 |---|---|
 | Hook on `AlarmManager.OnReset(GameObject)` (one hook for probe and both modes), decisions, check | `mods/ts3fixes/src/SimResetAlarms.cs`, `SimResetAlarmsChecks.cs` |
 | Switches and tuning | `Instantiator.cs` (`kSimResetAlarms` false, `kSimResetAlarmsMode` 1, `kSimResetAlarmProbe` false), `Fixes.cs`, `tools/setup/build-fixes.ts` |
-| `serviceleave` live-timer rule | `ServiceLeave.cs` (`SlRearm`), `SimResetAlarms.cs` (`SraSlSkip`) |
+| `serviceleave` live-timer rule | `ServiceLeave.cs` (`SlRearm`, `SlSkipLive`), `SimResetAlarms.cs` (`SraLive`), `ServiceLeaveChecks.cs` |
 | Agent command `sim_reset_alarms`, counter names `simresetalarms_*` | `mods/ts3agent/src/plugin/Handlers/SimResetAlarmsHandlers.cs`, `PatchHandlers.cs` |
 | Repro, queue | `tools/harness/repros.json` (`sim-reset-alarms`), `tools/harness/queues/sim-reset-alarms-correct-1126.json` |
 
@@ -81,7 +83,7 @@ Saves: `NeverPersisted` timers are never written, the fix adds nothing to a save
 (docs/352 §5). Large or streamed worlds: the work per reset is proportional to that Sim's own timers; nothing scans
 the world or depends on its size.
 
-## 4. `serviceleave` and a still-live timeout (I-621-6): a bug, fixed behind `simresetalarms`
+## 4. `serviceleave` and a still-live timeout (I-621-6): our bug, fixed under `serviceleave` itself
 
 `SlRearm` removed the old handle and armed the timeout again with EA's full delay after every worker reset. On a
 normal lot the old timer is still live (docs/352 §1), so nothing was repaired and the delay (arrive, leave, repairman
@@ -89,10 +91,12 @@ work limit, babysitter leave / hunker-down) started again from zero [verified, o
 again and again inside the delay would never time out. Vanilla on a normal lot keeps the original time, so this is a
 change to a case EA has right: a bug of ours, small in effect [inferred: no report, I-626-4].
 
-Fix: with `simresetalarms` on, `SlRearm` first asks whether the global manager still knows the handle
-(`SraLive`); if so it leaves EA's timer alone and counts [1832]. On the world lot the handle is gone and the re-arm
-runs as before. With `simresetalarms` off `serviceleave` behaves as shipped. The maid's finish alarm (handle left set
-after it fired) is not live, so its own rule still decides.
+Fix (under `serviceleave` itself, no second switch: it repairs our own shipped-on fix; coordinator decision
+2026-11-26): `SlRearm` first asks whether the global manager still knows the handle (`SraLive`); if so it leaves EA's
+timer alone and counts [1832]. On the world lot the handle is gone and the re-arm runs as before. The maid's finish
+alarm (handle left set after it fired) is not live, so its own rule still decides. `ServiceLeaveCheck` carries the
+decision (`live timeout left alone`) and its controls. If the timer lookup is unavailable the rule answers "not
+live" and `serviceleave` behaves as before.
 
 Not covered by a live repro: a service worker reset on a lot while it waits (the check covers the decision only).
 
@@ -153,4 +157,4 @@ Hashes: `docs/data/builds.json`. Native: master set m1126b unchanged (`ts3native
 - Q1 of docs/352 (how often a reset asks the global manager): queue job 1.
 - docs/352 Q2 (the per-class read of the 30 repeating `NeverPersisted` sites) is still open; mode 1 keeps all of
   them because vanilla keeps all of them on a normal lot.
-- Decision after the queue: `simresetalarms` ON under the rare-fix rule, or stay off.
+- After the queue passes: turn `simresetalarms` ON for the RC (code default and package tuning, §0 decision).
