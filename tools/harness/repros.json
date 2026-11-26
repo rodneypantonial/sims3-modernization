@@ -133989,10 +133989,10 @@
   {
     "id": "atlas-frozen-park-roundtrip-sv",
     "memory": false,
-    "fix": "none: a test of Boundless Atlas frozen park and RG-3 placement file (atlas.asi [Regions] FreezeLeftBehind + FrozenPark + Placement plus the Atlas script mod, mod set atlas-park2)",
+    "fix": "none: a test of Boundless Atlas frozen park and RG-3 placement file (atlas.asi [Regions] FreezeLeftBehind + FrozenPark + Placement plus the Atlas script mod, mod set atlas-park3)",
     "save": "Baseline-SV",
     "bug": "Boundless Atlas docs/042 (G-202): a held household Sim is parked (hidden, autonomy, own update body and queue stopped, aging re-adds blocked) and restored exactly at release; the FZ-1 check covers motives, buffs, age, relationships, careers, alarms, stamps plus every park item (position, lot, hidden flags, footprint, pie menu, autonomy counter, queue, decay flags)",
-    "note": "Never run (written 2026-11-26 without the game). Needs the queue key extraAsi, game-copy/atlas-park/atlas.asi and game-copy/mod-sets/atlas-park (boundless-atlas feature/frozen-park-1126 on Atlas 0.3.10, freeze 0.2.1-fz2, park 0.2.0-pk2, asi fz=3). Parks the member that is not selected for 24 sim-hours at ultra, auto release with the check. Compare with atlas-frozen-park-control-sv (same Sim, same hours, no hold, no park).",
+    "note": "Never run (written 2026-11-26 without the game). Needs the queue key extraAsi, game-copy/atlas-park3/atlas.asi and game-copy/mod-sets/atlas-park3 (boundless-atlas feature/frozen-park-1126 on Atlas 0.3.10, freeze 0.2.1-fz2, park 0.3.0-pk3, asi fz=3). Parks the member that is not selected for 24 sim-hours at ultra, auto release with the check. Compare with atlas-frozen-park-control-sv (same Sim, same hours, no hold, no park).",
     "expect": "park PASS; unpark PASS (auto) parked 24.xx h, drift 0.000 m, lod guard hits > 0, rehide 0, refoot 0; FZ-1 check PASS segments 1 diffs 0; no atlas:park ERROR / FAIL / REFUSED / drift / rehide / refoot line, no FZ-1 forbidden line; no script error",
     "steps": [
       {
@@ -134368,10 +134368,10 @@
   {
     "id": "atlas-frozen-park-control-sv",
     "memory": false,
-    "fix": "none: a test of Boundless Atlas frozen park and RG-3 placement file (atlas.asi [Regions] FreezeLeftBehind + FrozenPark + Placement plus the Atlas script mod, mod set atlas-park2)",
+    "fix": "none: a test of Boundless Atlas frozen park and RG-3 placement file (atlas.asi [Regions] FreezeLeftBehind + FrozenPark + Placement plus the Atlas script mod, mod set atlas-park3)",
     "save": "Baseline-SV",
     "bug": "Control arm (vanilla twin) of atlas-frozen-park-roundtrip-sv: the same Sim and 24 sim-hours, snapshot and compare without a hold or park (FZ-1 watch). An unparked Sim must differ, else the check cannot see a change",
-    "note": "Never run (written 2026-11-26 without the game). Needs the queue key extraAsi, game-copy/atlas-park/atlas.asi and game-copy/mod-sets/atlas-park (boundless-atlas feature/frozen-park-1126 on Atlas 0.3.10, freeze 0.2.1-fz2, park 0.2.0-pk2, asi fz=3). The park switch is on (same build and swaps as the round trip) but nothing is parked.",
+    "note": "Never run (written 2026-11-26 without the game). Needs the queue key extraAsi, game-copy/atlas-park3/atlas.asi and game-copy/mod-sets/atlas-park3 (boundless-atlas feature/frozen-park-1126 on Atlas 0.3.10, freeze 0.2.1-fz2, park 0.3.0-pk3, asi fz=3). The park switch is on (same build and swaps as the round trip) but nothing is parked.",
     "expect": "watch PASS; control diffs > 0; no park line other than the startup and status lines",
     "steps": [
       {
@@ -134689,10 +134689,10 @@
   {
     "id": "atlas-frozen-park-inserts-sv",
     "memory": false,
-    "fix": "none: a test of Boundless Atlas frozen park and RG-3 placement file (atlas.asi [Regions] FreezeLeftBehind + FrozenPark + Placement plus the Atlas script mod, mod set atlas-park2)",
+    "fix": "none: a test of Boundless Atlas frozen park and RG-3 placement file (atlas.asi [Regions] FreezeLeftBehind + FrozenPark + Placement plus the Atlas script mod, mod set atlas-park3)",
     "save": "Baseline-SV",
     "bug": "Boundless Atlas docs/042 §3 (C-042-6, C-042-7): inserts into a parked Sim's queue are refused the way EA refuses a failed Test. The other member's autonomy is on and an NPC from town is given EA's Chat social aimed at the parked Sim (user-directed): the refusals are counted, the NPC's queue drains, nobody is stuck, and the parked Sim still compares exact",
-    "note": "Never run (written 2026-11-26 without the game). Needs the queue key extraAsi, game-copy/atlas-park/atlas.asi and game-copy/mod-sets/atlas-park (boundless-atlas feature/frozen-park-1126 on Atlas 0.3.10, freeze 0.2.1-fz2, park 0.2.0-pk2, asi fz=3). Household autonomy off only until the park is applied (safe point), then on again for the selected member; the parked Sim keeps the harness step, so its counter compares equal at the release. The NPC is the nearest Sim not of the household (Park probe social). N = 120 sim-minutes at fast speed for the NPC queue to drain.",
+    "note": "Never run (written 2026-11-26 without the game). Needs the queue key extraAsi, game-copy/atlas-park3/atlas.asi and game-copy/mod-sets/atlas-park3 (boundless-atlas feature/frozen-park-1126 on Atlas 0.3.10, freeze 0.2.1-fz2, park 0.3.0-pk3, asi fz=3). Household autonomy off only until the park is applied (safe point), then on again for the selected member; the parked Sim keeps the harness step, so its counter compares equal at the release. The NPC is the nearest Sim not of the household (Park probe social). N = 120 sim-minutes at fast speed for the NPC queue to drain.",
     "expect": "park PASS; probe social queued True; insertBlocked > 0; probeNpcQueue 0 and not routing within 120 sim-minutes; unpark PASS (auto) insert > 0, drift 0.000; check PASS segments 1 diffs 0; no script error",
     "steps": [
       {
@@ -135146,10 +135146,10 @@
   {
     "id": "atlas-frozen-park-selected-sv",
     "memory": false,
-    "fix": "none: a test of Boundless Atlas frozen park and RG-3 placement file (atlas.asi [Regions] FreezeLeftBehind + FrozenPark + Placement plus the Atlas script mod, mod set atlas-park2)",
+    "fix": "none: a test of Boundless Atlas frozen park and RG-3 placement file (atlas.asi [Regions] FreezeLeftBehind + FrozenPark + Placement plus the Atlas script mod, mod set atlas-park3)",
     "save": "Baseline-SV",
     "bug": "Boundless Atlas docs/042 §4 household rule: the selected Sim is never parked. Selecting the parked Sim (PlumbBob.SelectActor, the portrait click's call) releases it at once with the check, and nothing is left hidden or blocked",
-    "note": "Never run (written 2026-11-26 without the game). Needs the queue key extraAsi, game-copy/atlas-park/atlas.asi and game-copy/mod-sets/atlas-park (boundless-atlas feature/frozen-park-1126 on Atlas 0.3.10, freeze 0.2.1-fz2, park 0.2.0-pk2, asi fz=3). Park probe select selects the parked Sim the way the portrait does; FZ-1's selection listener (or the park's minute tick) releases it. Read-backs on the now selected Sim (@sim) after the release.",
+    "note": "Never run (written 2026-11-26 without the game). Needs the queue key extraAsi, game-copy/atlas-park3/atlas.asi and game-copy/mod-sets/atlas-park3 (boundless-atlas feature/frozen-park-1126 on Atlas 0.3.10, freeze 0.2.1-fz2, park 0.3.0-pk3, asi fz=3). Park probe select selects the parked Sim the way the portrait does; FZ-1's selection listener (or the park's minute tick) releases it. Read-backs on the now selected Sim (@sim) after the release.",
     "expect": "probe select True; freeze selected line; unpark PASS (selected) drift 0.000; release PASS (selected); check PASS segments 1 diffs 0; @sim hidden flags without Model, pie menu on, footprint on",
     "steps": [
       {
@@ -135437,10 +135437,10 @@
   {
     "id": "atlas-frozen-park-save-sv",
     "memory": false,
-    "fix": "none: a test of Boundless Atlas frozen park and RG-3 placement file (atlas.asi [Regions] FreezeLeftBehind + FrozenPark + Placement plus the Atlas script mod, mod set atlas-park2)",
+    "fix": "none: a test of Boundless Atlas frozen park and RG-3 placement file (atlas.asi [Regions] FreezeLeftBehind + FrozenPark + Placement plus the Atlas script mod, mod set atlas-park3)",
     "save": "Baseline-SV",
     "bug": "Boundless Atlas docs/042 §5: the park is undone before EA's native save (SaveBracket handler order 15, before FZ-1's release at 20) and applied again after; the placement file is written after the save; the parked Sim still compares exact over the two hold segments",
-    "note": "Never run (written 2026-11-26 without the game). Needs the queue key extraAsi, game-copy/atlas-park/atlas.asi and game-copy/mod-sets/atlas-park (boundless-atlas feature/frozen-park-1126 on Atlas 0.3.10, freeze 0.2.1-fz2, park 0.2.0-pk2, asi fz=3). After 24 sim-hours parked, saves to the scratch save Repro-AtlasPark-1126 (never the loaded Baseline save; remove it by hand, the harness has no delete; atlas-frozen-park-reload-sv and atlas-frozen-park-nomod-sv load it), then stays parked until the auto release at 48 hold-hours. heldHours restarts at the re-hold after the save. The placement file <game guid>.place.jsonl in Documents\\Electronic Arts\\The Sims 3\\ts3native\\atlas is left for the reload job.",
+    "note": "Never run (written 2026-11-26 without the game). Needs the queue key extraAsi, game-copy/atlas-park3/atlas.asi and game-copy/mod-sets/atlas-park3 (boundless-atlas feature/frozen-park-1126 on Atlas 0.3.10, freeze 0.2.1-fz2, park 0.3.0-pk3, asi fz=3). After 24 sim-hours parked, saves to the scratch save Repro-AtlasPark-1126 (never the loaded Baseline save; remove it by hand, the harness has no delete; atlas-frozen-park-reload-sv and atlas-frozen-park-nomod-sv load it), then stays parked until the auto release at 48 hold-hours. heldHours restarts at the re-hold after the save. The placement file <game guid>.place.jsonl in Documents\\Electronic Arts\\The Sims 3\\ts3native\\atlas is left for the reload job.",
     "expect": "park PASS; park save unparked 1 / freeze save released 1 / freeze held again 1/1 / park parked again 1/1; place write rc=0 sims=1; unpark PASS (auto) drift 0.000; check PASS segments 2 diffs 0; no forbidden line; no script error",
     "steps": [
       {
@@ -136041,10 +136041,10 @@
   {
     "id": "atlas-frozen-park-reload-sv",
     "memory": false,
-    "fix": "none: a test of Boundless Atlas frozen park and RG-3 placement file (atlas.asi [Regions] FreezeLeftBehind + FrozenPark + Placement plus the Atlas script mod, mod set atlas-park2)",
+    "fix": "none: a test of Boundless Atlas frozen park and RG-3 placement file (atlas.asi [Regions] FreezeLeftBehind + FrozenPark + Placement plus the Atlas script mod, mod set atlas-park3)",
     "save": "Repro-AtlasPark-1126",
     "bug": "Boundless Atlas docs/042 §5 (RG-3 slice, G-203): a cold load of a save written while a Sim was parked reads the placement file (world and game clock equal), holds the Sim again and parks it again at its next safe point",
-    "note": "Never run (written 2026-11-26 without the game). Needs the queue key extraAsi, game-copy/atlas-park/atlas.asi and game-copy/mod-sets/atlas-park (boundless-atlas feature/frozen-park-1126 on Atlas 0.3.10, freeze 0.2.1-fz2, park 0.2.0-pk2, asi fz=3). Loads Repro-AtlasPark-1126 (written by atlas-frozen-park-save-sv; run that job first) in a fresh game. The re-hold after a cold load has no check snapshot of the first session, so the job checks the park values: unpark by command with drift 0.000 and the FZ-1 release PASS. C-042-5 (the clock after the load equals the clock at the save) is tested here: status=stale would mean it is not.",
+    "note": "Never run (written 2026-11-26 without the game). Needs the queue key extraAsi, game-copy/atlas-park3/atlas.asi and game-copy/mod-sets/atlas-park3 (boundless-atlas feature/frozen-park-1126 on Atlas 0.3.10, freeze 0.2.1-fz2, park 0.3.0-pk3, asi fz=3). Loads Repro-AtlasPark-1126 (written by atlas-frozen-park-save-sv; run that job first) in a fresh game. The re-hold after a cold load has no check snapshot of the first session, so the job checks the park values: unpark by command with drift 0.000 and the FZ-1 release PASS. C-042-5 (the clock after the load equals the clock at the save) is tested here: status=stale would mean it is not.",
     "expect": "place load status=ok sims=1; freeze load-rehold held; park PASS; unpark PASS (command) drift 0.000; release PASS (command); no forbidden line; no script error",
     "steps": [
       {
@@ -136406,10 +136406,10 @@
   {
     "id": "atlas-frozen-park-off-sv",
     "memory": false,
-    "fix": "none: a test of Boundless Atlas frozen park and RG-3 placement file (atlas.asi [Regions] FreezeLeftBehind + FrozenPark + Placement plus the Atlas script mod, mod set atlas-park2)",
+    "fix": "none: a test of Boundless Atlas frozen park and RG-3 placement file (atlas.asi [Regions] FreezeLeftBehind + FrozenPark + Placement plus the Atlas script mod, mod set atlas-park3)",
     "save": "Baseline-SV",
     "bug": "OFF arm of docs/042: [Regions] FrozenPark=0 and Placement=0 with FZ-1 on: the park swaps nothing, registers no save handler and refuses every park command",
-    "note": "Never run (written 2026-11-26 without the game). Needs the queue key extraAsi, game-copy/atlas-park/atlas.asi and game-copy/mod-sets/atlas-park (boundless-atlas feature/frozen-park-1126 on Atlas 0.3.10, freeze 0.2.1-fz2, park 0.2.0-pk2, asi fz=3). FZ-1 stays on so only the park is off.",
+    "note": "Never run (written 2026-11-26 without the game). Needs the queue key extraAsi, game-copy/atlas-park3/atlas.asi and game-copy/mod-sets/atlas-park3 (boundless-atlas feature/frozen-park-1126 on Atlas 0.3.10, freeze 0.2.1-fz2, park 0.3.0-pk3, asi fz=3). FZ-1 stays on so only the park is off.",
     "expect": "park off line; park command REFUSED off; status on False hooks 0/0; no script error",
     "steps": [
       {

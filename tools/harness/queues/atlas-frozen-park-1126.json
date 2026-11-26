@@ -55,28 +55,28 @@
     "atlas:freeze on 0.2.1-fz2 (FreezeLeftBehind=1, Verbose=0), hooks 21/21, save bracket ok, self-check PASS (9 checks), fields 96, pair fields 14, hour-of-day callbacks 13, nraas storyprogression loaded (stand down, no swaps)"
    ]
   },
-  "^atlas:park on 0\\.2\\.0-pk2 \\(FrozenPark=1, ParkWaitMin=120, Placement=0, Verbose=0\\), hooks 4/4, save bracket ok \\(gate 5, order 15\\), self-check PASS \\(\\d+ checks\\)$": {
+  "^atlas:park on 0\\.3\\.0-pk3 \\(FrozenPark=1, ParkWaitMin=120, Placement=0, Verbose=0\\), hooks 4/4, save bracket ok \\(gate 5, order 15\\), self-check PASS \\(\\d+ checks\\)$": {
    "match": [
-    "atlas:park on 0.2.0-pk2 (FrozenPark=1, ParkWaitMin=120, Placement=0, Verbose=0), hooks 4/4, save bracket ok (gate 5, order 15), self-check PASS (6 checks)"
+    "atlas:park on 0.3.0-pk3 (FrozenPark=1, ParkWaitMin=120, Placement=0, Verbose=0), hooks 4/4, save bracket ok (gate 5, order 15), self-check PASS (7 checks)"
    ],
    "noMatch": [
-    "atlas:park on 0.1.0-pk1 (FrozenPark=1, ParkWaitMin=120, Placement=0, Verbose=0), hooks 4/4, save bracket ok (gate 5, order 15), self-check PASS (6 checks)",
-    "atlas:park on 0.2.0-pk2 (FrozenPark=1, ParkWaitMin=120, Placement=0, Verbose=0), hooks 4/4, save bracket ok (order 15), self-check PASS (6 checks)",
-    "atlas:park on 0.2.0-pk2 (FrozenPark=1, ParkWaitMin=120, Placement=0, Verbose=0), hooks 3/4, save bracket ok (gate 5, order 15), self-check PASS (6 checks)",
-    "atlas:park on 0.2.0-pk2 (FrozenPark=1, ParkWaitMin=120, Placement=1, Verbose=0), hooks 4/4, save bracket ok (gate 5, order 15), self-check PASS (6 checks)",
-    "atlas:park on 0.2.0-pk2 (FrozenPark=1, ParkWaitMin=60, Placement=0, Verbose=0), hooks 4/4, save bracket ok (gate 5, order 15), self-check PASS (6 checks)"
+    "atlas:park on 0.1.0-pk1 (FrozenPark=1, ParkWaitMin=120, Placement=0, Verbose=0), hooks 4/4, save bracket ok (gate 5, order 15), self-check PASS (7 checks)",
+    "atlas:park on 0.3.0-pk3 (FrozenPark=1, ParkWaitMin=120, Placement=0, Verbose=0), hooks 4/4, save bracket ok (order 15), self-check PASS (7 checks)",
+    "atlas:park on 0.3.0-pk3 (FrozenPark=1, ParkWaitMin=120, Placement=0, Verbose=0), hooks 3/4, save bracket ok (gate 5, order 15), self-check PASS (7 checks)",
+    "atlas:park on 0.3.0-pk3 (FrozenPark=1, ParkWaitMin=120, Placement=1, Verbose=0), hooks 4/4, save bracket ok (gate 5, order 15), self-check PASS (7 checks)",
+    "atlas:park on 0.3.0-pk3 (FrozenPark=1, ParkWaitMin=60, Placement=0, Verbose=0), hooks 4/4, save bracket ok (gate 5, order 15), self-check PASS (7 checks)"
    ]
   },
-  "^atlas:park on 0\\.2\\.0-pk2 \\(FrozenPark=1, ParkWaitMin=120, Placement=1, Verbose=0\\), hooks 4/4, save bracket ok \\(gate 5, order 15\\), self-check PASS \\(\\d+ checks\\)$": {
+  "^atlas:park on 0\\.3\\.0-pk3 \\(FrozenPark=1, ParkWaitMin=120, Placement=1, Verbose=0\\), hooks 4/4, save bracket ok \\(gate 5, order 15\\), self-check PASS \\(\\d+ checks\\)$": {
    "match": [
-    "atlas:park on 0.2.0-pk2 (FrozenPark=1, ParkWaitMin=120, Placement=1, Verbose=0), hooks 4/4, save bracket ok (gate 5, order 15), self-check PASS (6 checks)"
+    "atlas:park on 0.3.0-pk3 (FrozenPark=1, ParkWaitMin=120, Placement=1, Verbose=0), hooks 4/4, save bracket ok (gate 5, order 15), self-check PASS (7 checks)"
    ],
    "noMatch": [
-    "atlas:park on 0.1.0-pk1 (FrozenPark=1, ParkWaitMin=120, Placement=1, Verbose=0), hooks 4/4, save bracket ok (gate 5, order 15), self-check PASS (6 checks)",
-    "atlas:park on 0.2.0-pk2 (FrozenPark=1, ParkWaitMin=120, Placement=1, Verbose=0), hooks 4/4, save bracket ok (order 15), self-check PASS (6 checks)",
-    "atlas:park on 0.2.0-pk2 (FrozenPark=1, ParkWaitMin=120, Placement=1, Verbose=0), hooks 3/4, save bracket ok (gate 5, order 15), self-check PASS (6 checks)",
-    "atlas:park on 0.2.0-pk2 (FrozenPark=1, ParkWaitMin=120, Placement=0, Verbose=0), hooks 4/4, save bracket ok (gate 5, order 15), self-check PASS (6 checks)",
-    "atlas:park on 0.2.0-pk2 (FrozenPark=1, ParkWaitMin=60, Placement=1, Verbose=0), hooks 4/4, save bracket ok (gate 5, order 15), self-check PASS (6 checks)"
+    "atlas:park on 0.1.0-pk1 (FrozenPark=1, ParkWaitMin=120, Placement=1, Verbose=0), hooks 4/4, save bracket ok (gate 5, order 15), self-check PASS (7 checks)",
+    "atlas:park on 0.3.0-pk3 (FrozenPark=1, ParkWaitMin=120, Placement=1, Verbose=0), hooks 4/4, save bracket ok (order 15), self-check PASS (7 checks)",
+    "atlas:park on 0.3.0-pk3 (FrozenPark=1, ParkWaitMin=120, Placement=1, Verbose=0), hooks 3/4, save bracket ok (gate 5, order 15), self-check PASS (7 checks)",
+    "atlas:park on 0.3.0-pk3 (FrozenPark=1, ParkWaitMin=120, Placement=0, Verbose=0), hooks 4/4, save bracket ok (gate 5, order 15), self-check PASS (7 checks)",
+    "atlas:park on 0.3.0-pk3 (FrozenPark=1, ParkWaitMin=60, Placement=1, Verbose=0), hooks 4/4, save bracket ok (gate 5, order 15), self-check PASS (7 checks)"
    ]
   },
   "^atlas:park off \\(FrozenPark=0, Placement=0\\)$": {
@@ -373,6 +373,21 @@
     "atlas:park RESULT PASS queued sim 1234567890 (Gunther Keaton): waiting for a safe point (max 120 sim-minutes)"
    ]
   },
+  "^atlas:park (travel-damage|damage-repaired|damage-repair-failed|damage-wait|damage dropped|damage list full) ": {
+   "match": [
+    "atlas:park travel-damage sim 1234567890 (travel): pie decay.7.1; in this .sims3, normal saves refused until the next load repairs it",
+    "atlas:park damage-repaired sim 1234567890 (load): pie",
+    "atlas:park damage-repair-failed sim 1234567890 (load): pie still differs, saves stay refused",
+    "atlas:park damage-wait sim 1234567890 (tick): pie, no Sim object in this world yet",
+    "atlas:park damage dropped 2: another game (its placement file still names them)",
+    "atlas:park damage list full (64), sim 1234567890 not kept"
+   ],
+   "noMatch": [
+    "atlas:park save-refused sim 1234567890 (save): damage-pending pie from a travel save; the next load repairs it",
+    "atlas:park quit: parked 1 dropped, pending 0 dropped, park wish kept for 1 (next load of the same save), damage kept 0 (repaired at the next load)",
+    "atlas:park restore-miss sim 1234567890 (save): pie"
+   ]
+  },
   "^atlas:park (ERROR|hook-refused|self-check FAIL|off:) ": {
    "match": [
     "atlas:park ERROR apply sim 1234567890: NullReferenceException: Object reference not set",
@@ -383,7 +398,7 @@
    "noMatch": [
     "atlas:park RESULT PASS park sim 1234567890 (Gunther Keaton): hidden flags 0x0 -> 0x1, footprint on -> off, pie menu on -> off, autonomy disabled 1 -> 2, motives frozen 8, at (412.31, 0.00, 380.12), tick 2880",
     "atlas:park off (FrozenPark=0, Placement=0)",
-    "atlas:park on 0.2.0-pk2 (FrozenPark=1, ParkWaitMin=120, Placement=0, Verbose=0), hooks 4/4, save bracket ok (gate 5, order 15), self-check PASS (6 checks)"
+    "atlas:park on 0.3.0-pk3 (FrozenPark=1, ParkWaitMin=120, Placement=0, Verbose=0), hooks 4/4, save bracket ok (gate 5, order 15), self-check PASS (7 checks)"
    ]
   },
   "^atlas:park RESULT (FAIL|REFUSED) ": {
@@ -541,15 +556,15 @@
     "^ts3native 0\\.36\\.306-m1126b ": 1
    },
    "save": "Baseline-SV",
-   "modSet": "game-copy/mod-sets/atlas-park2",
+   "modSet": "game-copy/mod-sets/atlas-park3",
    "timeoutMin": 70,
-   "pinReason": "Pinned 2026-11-26: master set m1126b (0.36.306-m1126b asi + ini, ts3fixes m1126b, agent m1126); no sims-3-modernization code change in this lane. Extra module: boundless-atlas branch feature/frozen-park-1126 (atlas 0.3.9 main + freeze 0.2.0-fz2 + park 0.1.0-pk1, native fz=2): game-copy/atlas-park2/atlas.asi (sha256 a0419dbc43be6da82954cbbabdd730d6054235cb5439723028c741fc87678938) and its script half as mod set game-copy/mod-sets/atlas-park2 (atlas.package sha256 5ea044601d33384f9ca2233a4e5b3d6a408662736fac4a3d1867b1100e10214e, read back by the versions in the required startup lines).",
+   "pinReason": "Pinned 2026-11-26: master set m1126b (0.36.306-m1126b asi + ini, ts3fixes m1126b, agent m1126); no sims-3-modernization code change in this lane. Extra module: boundless-atlas branch feature/frozen-park-1126 (atlas 0.3.10 main + freeze 0.2.1-fz2 + park 0.3.0-pk3, native fz=3): game-copy/atlas-park3/atlas.asi (sha256 103b2965ba48d6f0aafd2ef893e43e11016d0cdadefc42d313c81f0d1042061a) and its script half as mod set game-copy/mod-sets/atlas-park3 (atlas.package sha256 043d23bf875799c857a448f2acfbbee75a490746e4972398f7d30ff9674b2b62, read back by the versions in the required startup lines).",
    "run": {
     "repro": "atlas-frozen-park-roundtrip-sv"
    },
    "extraAsi": {
-    "asi": "game-copy/atlas-park2/atlas.asi",
-    "sha256": "a0419dbc43be6da82954cbbabdd730d6054235cb5439723028c741fc87678938",
+    "asi": "game-copy/atlas-park3/atlas.asi",
+    "sha256": "103b2965ba48d6f0aafd2ef893e43e11016d0cdadefc42d313c81f0d1042061a",
     "ini": {
      "Regions.FreezeLeftBehind": 1,
      "Regions.FrozenPark": 1,
@@ -563,7 +578,7 @@
      "^atlas 0\\.3\\.10 p1=\\d+ loadA=\\d+ w8192=\\d+ rings=\\d+ fz=3 rebase=\\d+ oop=\\d+ seed=\\d+ built .*, TS3W\\.exe link stamp 0x[0-9A-F]{8}$": 1,
      "^atlas:freeze native 3 on \\(FreezeLeftBehind=1, Verbose=0, FrozenPark=1, Placement=0\\), 2 internal calls registered$": 1,
      "^atlas:freeze on 0\\.2\\.1-fz2 \\(FreezeLeftBehind=1, Verbose=0\\), hooks (\\d+)/\\1, save bracket ok, self-check PASS \\(\\d+ checks\\), fields \\d+, pair fields \\d+, hour-of-day callbacks \\d+, nraas storyprogression absent$": 1,
-     "^atlas:park on 0\\.2\\.0-pk2 \\(FrozenPark=1, ParkWaitMin=120, Placement=0, Verbose=0\\), hooks 4/4, save bracket ok \\(gate 5, order 15\\), self-check PASS \\(\\d+ checks\\)$": 1,
+     "^atlas:park on 0\\.3\\.0-pk3 \\(FrozenPark=1, ParkWaitMin=120, Placement=0, Verbose=0\\), hooks 4/4, save bracket ok \\(gate 5, order 15\\), self-check PASS \\(\\d+ checks\\)$": 1,
      "^atlas:freeze RESULT PASS hold sim \\d+ \\(.+\\): alarms \\d+ \\(R1 \\d+ R2 \\d+ R3 \\d+, one-shot R2 \\d+\\), aging off-list, static lists \\d+, tick \\d+, check armed \\(\\d+ items\\)$": 1,
      "^atlas:park RESULT PASS park sim \\d+ \\(.+\\): hidden flags 0x[0-9A-F]+ -> 0x[0-9A-F]*[13579BDF], footprint (on|off) -> off, pie menu (on|off) -> off, autonomy disabled \\d+ -> [1-9]\\d*, motives frozen [1-9]\\d*, at \\(.+\\), tick \\d+$": 1,
      "^atlas:park RESULT PASS unpark sim \\d+ \\(auto\\): parked 24\\.\\d\\d h, hidden flags 0x[0-9A-F]+ \\(EA writes deferred \\d+\\), footprint (on|off), pie menu (on|off), autonomy disabled \\d+, motives restored [1-9]\\d*, drift 0\\.000 m, guard hits insert \\d+ lod [1-9]\\d* aging \\d+ rehide 0 refoot 0$": 1,
@@ -583,6 +598,7 @@
      "^atlas:freeze (unhide-skip|release-retry|selected sim|load-rehold cleared) ": 0,
      "^atlas:save bracket-error ": 0,
      "^atlas:park (ERROR|hook-refused|self-check FAIL|off:) ": 0,
+     "^atlas:park (travel-damage|damage-repaired|damage-repair-failed|damage-wait|damage dropped|damage list full) ": 0,
      "^atlas:park RESULT (FAIL|REFUSED) ": 0,
      "^atlas:park (drift|restore-miss|gone-dropped|scope|aging-readd|rehide|refoot|repie|redecay|reaut|save-refused|save-unrefusable|save-flag|wish dropped) ": 0,
      "^atlas:park selected sim ": 0,
@@ -603,15 +619,15 @@
     "^ts3native 0\\.36\\.306-m1126b ": 1
    },
    "save": "Baseline-SV",
-   "modSet": "game-copy/mod-sets/atlas-park2",
+   "modSet": "game-copy/mod-sets/atlas-park3",
    "timeoutMin": 70,
-   "pinReason": "Pinned 2026-11-26: master set m1126b (0.36.306-m1126b asi + ini, ts3fixes m1126b, agent m1126); no sims-3-modernization code change in this lane. Extra module: boundless-atlas branch feature/frozen-park-1126 (atlas 0.3.9 main + freeze 0.2.0-fz2 + park 0.1.0-pk1, native fz=2): game-copy/atlas-park2/atlas.asi (sha256 a0419dbc43be6da82954cbbabdd730d6054235cb5439723028c741fc87678938) and its script half as mod set game-copy/mod-sets/atlas-park2 (atlas.package sha256 5ea044601d33384f9ca2233a4e5b3d6a408662736fac4a3d1867b1100e10214e, read back by the versions in the required startup lines).",
+   "pinReason": "Pinned 2026-11-26: master set m1126b (0.36.306-m1126b asi + ini, ts3fixes m1126b, agent m1126); no sims-3-modernization code change in this lane. Extra module: boundless-atlas branch feature/frozen-park-1126 (atlas 0.3.10 main + freeze 0.2.1-fz2 + park 0.3.0-pk3, native fz=3): game-copy/atlas-park3/atlas.asi (sha256 103b2965ba48d6f0aafd2ef893e43e11016d0cdadefc42d313c81f0d1042061a) and its script half as mod set game-copy/mod-sets/atlas-park3 (atlas.package sha256 043d23bf875799c857a448f2acfbbee75a490746e4972398f7d30ff9674b2b62, read back by the versions in the required startup lines).",
    "run": {
     "repro": "atlas-frozen-park-control-sv"
    },
    "extraAsi": {
-    "asi": "game-copy/atlas-park2/atlas.asi",
-    "sha256": "a0419dbc43be6da82954cbbabdd730d6054235cb5439723028c741fc87678938",
+    "asi": "game-copy/atlas-park3/atlas.asi",
+    "sha256": "103b2965ba48d6f0aafd2ef893e43e11016d0cdadefc42d313c81f0d1042061a",
     "ini": {
      "Regions.FreezeLeftBehind": 1,
      "Regions.FrozenPark": 1,
@@ -625,7 +641,7 @@
      "^atlas 0\\.3\\.10 p1=\\d+ loadA=\\d+ w8192=\\d+ rings=\\d+ fz=3 rebase=\\d+ oop=\\d+ seed=\\d+ built .*, TS3W\\.exe link stamp 0x[0-9A-F]{8}$": 1,
      "^atlas:freeze native 3 on \\(FreezeLeftBehind=1, Verbose=0, FrozenPark=1, Placement=0\\), 2 internal calls registered$": 1,
      "^atlas:freeze on 0\\.2\\.1-fz2 \\(FreezeLeftBehind=1, Verbose=0\\), hooks (\\d+)/\\1, save bracket ok, self-check PASS \\(\\d+ checks\\), fields \\d+, pair fields \\d+, hour-of-day callbacks \\d+, nraas storyprogression absent$": 1,
-     "^atlas:park on 0\\.2\\.0-pk2 \\(FrozenPark=1, ParkWaitMin=120, Placement=0, Verbose=0\\), hooks 4/4, save bracket ok \\(gate 5, order 15\\), self-check PASS \\(\\d+ checks\\)$": 1,
+     "^atlas:park on 0\\.3\\.0-pk3 \\(FrozenPark=1, ParkWaitMin=120, Placement=0, Verbose=0\\), hooks 4/4, save bracket ok \\(gate 5, order 15\\), self-check PASS \\(\\d+ checks\\)$": 1,
      "^atlas:freeze RESULT PASS watch sim \\d+ \\(.+\\): control arm, no hold, [1-9]\\d* items$": 1,
      "^atlas:freeze RESULT PASS control sim \\d+: diffs [1-9]\\d* ": 1,
      "^atlas:freeze status: on True, hooks (\\d+)/\\1, save bracket ok, held 0, release pending 0, ": 1,
@@ -642,6 +658,7 @@
      "^atlas:freeze (unhide-skip|release-retry|selected sim|load-rehold cleared) ": 0,
      "^atlas:save bracket-error ": 0,
      "^atlas:park (ERROR|hook-refused|self-check FAIL|off:) ": 0,
+     "^atlas:park (travel-damage|damage-repaired|damage-repair-failed|damage-wait|damage dropped|damage list full) ": 0,
      "^atlas:park RESULT (FAIL|REFUSED) ": 0,
      "^atlas:park (drift|restore-miss|gone-dropped|scope|aging-readd|rehide|refoot|repie|redecay|reaut|save-refused|save-unrefusable|save-flag|wish dropped) ": 0,
      "^atlas:park selected sim ": 0,
@@ -662,15 +679,15 @@
     "^ts3native 0\\.36\\.306-m1126b ": 1
    },
    "save": "Baseline-SV",
-   "modSet": "game-copy/mod-sets/atlas-park2",
+   "modSet": "game-copy/mod-sets/atlas-park3",
    "timeoutMin": 80,
-   "pinReason": "Pinned 2026-11-26: master set m1126b (0.36.306-m1126b asi + ini, ts3fixes m1126b, agent m1126); no sims-3-modernization code change in this lane. Extra module: boundless-atlas branch feature/frozen-park-1126 (atlas 0.3.9 main + freeze 0.2.0-fz2 + park 0.1.0-pk1, native fz=2): game-copy/atlas-park2/atlas.asi (sha256 a0419dbc43be6da82954cbbabdd730d6054235cb5439723028c741fc87678938) and its script half as mod set game-copy/mod-sets/atlas-park2 (atlas.package sha256 5ea044601d33384f9ca2233a4e5b3d6a408662736fac4a3d1867b1100e10214e, read back by the versions in the required startup lines).",
+   "pinReason": "Pinned 2026-11-26: master set m1126b (0.36.306-m1126b asi + ini, ts3fixes m1126b, agent m1126); no sims-3-modernization code change in this lane. Extra module: boundless-atlas branch feature/frozen-park-1126 (atlas 0.3.10 main + freeze 0.2.1-fz2 + park 0.3.0-pk3, native fz=3): game-copy/atlas-park3/atlas.asi (sha256 103b2965ba48d6f0aafd2ef893e43e11016d0cdadefc42d313c81f0d1042061a) and its script half as mod set game-copy/mod-sets/atlas-park3 (atlas.package sha256 043d23bf875799c857a448f2acfbbee75a490746e4972398f7d30ff9674b2b62, read back by the versions in the required startup lines).",
    "run": {
     "repro": "atlas-frozen-park-inserts-sv"
    },
    "extraAsi": {
-    "asi": "game-copy/atlas-park2/atlas.asi",
-    "sha256": "a0419dbc43be6da82954cbbabdd730d6054235cb5439723028c741fc87678938",
+    "asi": "game-copy/atlas-park3/atlas.asi",
+    "sha256": "103b2965ba48d6f0aafd2ef893e43e11016d0cdadefc42d313c81f0d1042061a",
     "ini": {
      "Regions.FreezeLeftBehind": 1,
      "Regions.FrozenPark": 1,
@@ -684,7 +701,7 @@
      "^atlas 0\\.3\\.10 p1=\\d+ loadA=\\d+ w8192=\\d+ rings=\\d+ fz=3 rebase=\\d+ oop=\\d+ seed=\\d+ built .*, TS3W\\.exe link stamp 0x[0-9A-F]{8}$": 1,
      "^atlas:freeze native 3 on \\(FreezeLeftBehind=1, Verbose=0, FrozenPark=1, Placement=0\\), 2 internal calls registered$": 1,
      "^atlas:freeze on 0\\.2\\.1-fz2 \\(FreezeLeftBehind=1, Verbose=0\\), hooks (\\d+)/\\1, save bracket ok, self-check PASS \\(\\d+ checks\\), fields \\d+, pair fields \\d+, hour-of-day callbacks \\d+, nraas storyprogression absent$": 1,
-     "^atlas:park on 0\\.2\\.0-pk2 \\(FrozenPark=1, ParkWaitMin=120, Placement=0, Verbose=0\\), hooks 4/4, save bracket ok \\(gate 5, order 15\\), self-check PASS \\(\\d+ checks\\)$": 1,
+     "^atlas:park on 0\\.3\\.0-pk3 \\(FrozenPark=1, ParkWaitMin=120, Placement=0, Verbose=0\\), hooks 4/4, save bracket ok \\(gate 5, order 15\\), self-check PASS \\(\\d+ checks\\)$": 1,
      "^atlas:freeze RESULT PASS hold sim \\d+ \\(.+\\): alarms \\d+ \\(R1 \\d+ R2 \\d+ R3 \\d+, one-shot R2 \\d+\\), aging off-list, static lists \\d+, tick \\d+, check armed \\(\\d+ items\\)$": 1,
      "^atlas:park RESULT PASS park sim \\d+ \\(.+\\): hidden flags 0x[0-9A-F]+ -> 0x[0-9A-F]*[13579BDF], footprint (on|off) -> off, pie menu (on|off) -> off, autonomy disabled \\d+ -> [1-9]\\d*, motives frozen [1-9]\\d*, at \\(.+\\), tick \\d+$": 1,
      "^atlas:park probe social Chat npc \\d+ \\(.+, \\d+ m\\) at sim \\d+: queued True$": 1,
@@ -705,6 +722,7 @@
      "^atlas:freeze (unhide-skip|release-retry|selected sim|load-rehold cleared) ": 0,
      "^atlas:save bracket-error ": 0,
      "^atlas:park (ERROR|hook-refused|self-check FAIL|off:) ": 0,
+     "^atlas:park (travel-damage|damage-repaired|damage-repair-failed|damage-wait|damage dropped|damage list full) ": 0,
      "^atlas:park RESULT (FAIL|REFUSED) ": 0,
      "^atlas:park (drift|restore-miss|gone-dropped|scope|aging-readd|rehide|refoot|repie|redecay|reaut|save-refused|save-unrefusable|save-flag|wish dropped) ": 0,
      "^atlas:park selected sim ": 0,
@@ -725,15 +743,15 @@
     "^ts3native 0\\.36\\.306-m1126b ": 1
    },
    "save": "Baseline-SV",
-   "modSet": "game-copy/mod-sets/atlas-park2",
+   "modSet": "game-copy/mod-sets/atlas-park3",
    "timeoutMin": 30,
-   "pinReason": "Pinned 2026-11-26: master set m1126b (0.36.306-m1126b asi + ini, ts3fixes m1126b, agent m1126); no sims-3-modernization code change in this lane. Extra module: boundless-atlas branch feature/frozen-park-1126 (atlas 0.3.9 main + freeze 0.2.0-fz2 + park 0.1.0-pk1, native fz=2): game-copy/atlas-park2/atlas.asi (sha256 a0419dbc43be6da82954cbbabdd730d6054235cb5439723028c741fc87678938) and its script half as mod set game-copy/mod-sets/atlas-park2 (atlas.package sha256 5ea044601d33384f9ca2233a4e5b3d6a408662736fac4a3d1867b1100e10214e, read back by the versions in the required startup lines).",
+   "pinReason": "Pinned 2026-11-26: master set m1126b (0.36.306-m1126b asi + ini, ts3fixes m1126b, agent m1126); no sims-3-modernization code change in this lane. Extra module: boundless-atlas branch feature/frozen-park-1126 (atlas 0.3.10 main + freeze 0.2.1-fz2 + park 0.3.0-pk3, native fz=3): game-copy/atlas-park3/atlas.asi (sha256 103b2965ba48d6f0aafd2ef893e43e11016d0cdadefc42d313c81f0d1042061a) and its script half as mod set game-copy/mod-sets/atlas-park3 (atlas.package sha256 043d23bf875799c857a448f2acfbbee75a490746e4972398f7d30ff9674b2b62, read back by the versions in the required startup lines).",
    "run": {
     "repro": "atlas-frozen-park-selected-sv"
    },
    "extraAsi": {
-    "asi": "game-copy/atlas-park2/atlas.asi",
-    "sha256": "a0419dbc43be6da82954cbbabdd730d6054235cb5439723028c741fc87678938",
+    "asi": "game-copy/atlas-park3/atlas.asi",
+    "sha256": "103b2965ba48d6f0aafd2ef893e43e11016d0cdadefc42d313c81f0d1042061a",
     "ini": {
      "Regions.FreezeLeftBehind": 1,
      "Regions.FrozenPark": 1,
@@ -747,7 +765,7 @@
      "^atlas 0\\.3\\.10 p1=\\d+ loadA=\\d+ w8192=\\d+ rings=\\d+ fz=3 rebase=\\d+ oop=\\d+ seed=\\d+ built .*, TS3W\\.exe link stamp 0x[0-9A-F]{8}$": 1,
      "^atlas:freeze native 3 on \\(FreezeLeftBehind=1, Verbose=0, FrozenPark=1, Placement=0\\), 2 internal calls registered$": 1,
      "^atlas:freeze on 0\\.2\\.1-fz2 \\(FreezeLeftBehind=1, Verbose=0\\), hooks (\\d+)/\\1, save bracket ok, self-check PASS \\(\\d+ checks\\), fields \\d+, pair fields \\d+, hour-of-day callbacks \\d+, nraas storyprogression absent$": 1,
-     "^atlas:park on 0\\.2\\.0-pk2 \\(FrozenPark=1, ParkWaitMin=120, Placement=0, Verbose=0\\), hooks 4/4, save bracket ok \\(gate 5, order 15\\), self-check PASS \\(\\d+ checks\\)$": 1,
+     "^atlas:park on 0\\.3\\.0-pk3 \\(FrozenPark=1, ParkWaitMin=120, Placement=0, Verbose=0\\), hooks 4/4, save bracket ok \\(gate 5, order 15\\), self-check PASS \\(\\d+ checks\\)$": 1,
      "^atlas:freeze RESULT PASS hold sim \\d+ \\(.+\\): alarms \\d+ \\(R1 \\d+ R2 \\d+ R3 \\d+, one-shot R2 \\d+\\), aging off-list, static lists \\d+, tick \\d+, check armed \\(\\d+ items\\)$": 1,
      "^atlas:park RESULT PASS park sim \\d+ \\(.+\\): hidden flags 0x[0-9A-F]+ -> 0x[0-9A-F]*[13579BDF], footprint (on|off) -> off, pie menu (on|off) -> off, autonomy disabled \\d+ -> [1-9]\\d*, motives frozen [1-9]\\d*, at \\(.+\\), tick \\d+$": 1,
      "^atlas:park probe select sim \\d+: SelectActor True, parked now (True|False)$": 1,
@@ -768,6 +786,7 @@
      "^atlas:freeze aging-readd ": 0,
      "^atlas:save bracket-error ": 0,
      "^atlas:park (ERROR|hook-refused|self-check FAIL|off:) ": 0,
+     "^atlas:park (travel-damage|damage-repaired|damage-repair-failed|damage-wait|damage dropped|damage list full) ": 0,
      "^atlas:park RESULT (FAIL|REFUSED) ": 0,
      "^atlas:park (drift|restore-miss|gone-dropped|scope|aging-readd|rehide|refoot|repie|redecay|reaut|save-refused|save-unrefusable|save-flag|wish dropped) ": 0,
      "^atlas:place (off:|write skipped|load key=[0-9a-f-]+ status=(refused|stale|world|save|format|version))": 0,
@@ -788,15 +807,15 @@
     "^ts3native 0\\.36\\.306-m1126b ": 1
    },
    "save": "Baseline-SV",
-   "modSet": "game-copy/mod-sets/atlas-park2",
+   "modSet": "game-copy/mod-sets/atlas-park3",
    "timeoutMin": 100,
-   "pinReason": "Pinned 2026-11-26: master set m1126b (0.36.306-m1126b asi + ini, ts3fixes m1126b, agent m1126); no sims-3-modernization code change in this lane. Extra module: boundless-atlas branch feature/frozen-park-1126 (atlas 0.3.9 main + freeze 0.2.0-fz2 + park 0.1.0-pk1, native fz=2): game-copy/atlas-park2/atlas.asi (sha256 a0419dbc43be6da82954cbbabdd730d6054235cb5439723028c741fc87678938) and its script half as mod set game-copy/mod-sets/atlas-park2 (atlas.package sha256 5ea044601d33384f9ca2233a4e5b3d6a408662736fac4a3d1867b1100e10214e, read back by the versions in the required startup lines).",
+   "pinReason": "Pinned 2026-11-26: master set m1126b (0.36.306-m1126b asi + ini, ts3fixes m1126b, agent m1126); no sims-3-modernization code change in this lane. Extra module: boundless-atlas branch feature/frozen-park-1126 (atlas 0.3.10 main + freeze 0.2.1-fz2 + park 0.3.0-pk3, native fz=3): game-copy/atlas-park3/atlas.asi (sha256 103b2965ba48d6f0aafd2ef893e43e11016d0cdadefc42d313c81f0d1042061a) and its script half as mod set game-copy/mod-sets/atlas-park3 (atlas.package sha256 043d23bf875799c857a448f2acfbbee75a490746e4972398f7d30ff9674b2b62, read back by the versions in the required startup lines).",
    "run": {
     "repro": "atlas-frozen-park-save-sv"
    },
    "extraAsi": {
-    "asi": "game-copy/atlas-park2/atlas.asi",
-    "sha256": "a0419dbc43be6da82954cbbabdd730d6054235cb5439723028c741fc87678938",
+    "asi": "game-copy/atlas-park3/atlas.asi",
+    "sha256": "103b2965ba48d6f0aafd2ef893e43e11016d0cdadefc42d313c81f0d1042061a",
     "ini": {
      "Regions.FreezeLeftBehind": 1,
      "Regions.FrozenPark": 1,
@@ -810,7 +829,7 @@
      "^atlas 0\\.3\\.10 p1=\\d+ loadA=\\d+ w8192=\\d+ rings=\\d+ fz=3 rebase=\\d+ oop=\\d+ seed=\\d+ built .*, TS3W\\.exe link stamp 0x[0-9A-F]{8}$": 1,
      "^atlas:freeze native 3 on \\(FreezeLeftBehind=1, Verbose=0, FrozenPark=1, Placement=1\\), 6 internal calls registered, placement folder ok$": 1,
      "^atlas:freeze on 0\\.2\\.1-fz2 \\(FreezeLeftBehind=1, Verbose=0\\), hooks (\\d+)/\\1, save bracket ok, self-check PASS \\(\\d+ checks\\), fields \\d+, pair fields \\d+, hour-of-day callbacks \\d+, nraas storyprogression absent$": 1,
-     "^atlas:park on 0\\.2\\.0-pk2 \\(FrozenPark=1, ParkWaitMin=120, Placement=1, Verbose=0\\), hooks 4/4, save bracket ok \\(gate 5, order 15\\), self-check PASS \\(\\d+ checks\\)$": 1,
+     "^atlas:park on 0\\.3\\.0-pk3 \\(FrozenPark=1, ParkWaitMin=120, Placement=1, Verbose=0\\), hooks 4/4, save bracket ok \\(gate 5, order 15\\), self-check PASS \\(\\d+ checks\\)$": 1,
      "^atlas:icalls place: 4 registered \\d+ ms after start of wait \\(domain 0x[0-9A-F]{8}\\), group 8 flag set$": 1,
      "^atlas:freeze RESULT PASS hold sim \\d+ \\(.+\\): alarms \\d+ \\(R1 \\d+ R2 \\d+ R3 \\d+, one-shot R2 \\d+\\), aging off-list, static lists \\d+, tick \\d+, check armed \\(\\d+ items\\)$": 1,
      "^atlas:park RESULT PASS park sim \\d+ \\(.+\\): hidden flags 0x[0-9A-F]+ -> 0x[0-9A-F]*[13579BDF], footprint (on|off) -> off, pie menu (on|off) -> off, autonomy disabled \\d+ -> [1-9]\\d*, motives frozen [1-9]\\d*, at \\(.+\\), tick \\d+$": 1,
@@ -836,6 +855,7 @@
      "^atlas:freeze (unhide-skip|release-retry|selected sim|load-rehold cleared) ": 0,
      "^atlas:save bracket-error ": 0,
      "^atlas:park (ERROR|hook-refused|self-check FAIL|off:) ": 0,
+     "^atlas:park (travel-damage|damage-repaired|damage-repair-failed|damage-wait|damage dropped|damage list full) ": 0,
      "^atlas:park RESULT (FAIL|REFUSED) ": 0,
      "^atlas:park (drift|restore-miss|gone-dropped|scope|aging-readd|rehide|refoot|repie|redecay|reaut|save-refused|save-unrefusable|save-flag|wish dropped) ": 0,
      "^atlas:park selected sim ": 0,
@@ -857,15 +877,15 @@
     "^ts3native 0\\.36\\.306-m1126b ": 1
    },
    "save": "Repro-AtlasPark-1126",
-   "modSet": "game-copy/mod-sets/atlas-park2",
+   "modSet": "game-copy/mod-sets/atlas-park3",
    "timeoutMin": 30,
-   "pinReason": "Pinned 2026-11-26: master set m1126b (0.36.306-m1126b asi + ini, ts3fixes m1126b, agent m1126); no sims-3-modernization code change in this lane. Extra module: boundless-atlas branch feature/frozen-park-1126 (atlas 0.3.9 main + freeze 0.2.0-fz2 + park 0.1.0-pk1, native fz=2): game-copy/atlas-park2/atlas.asi (sha256 a0419dbc43be6da82954cbbabdd730d6054235cb5439723028c741fc87678938) and its script half as mod set game-copy/mod-sets/atlas-park2 (atlas.package sha256 5ea044601d33384f9ca2233a4e5b3d6a408662736fac4a3d1867b1100e10214e, read back by the versions in the required startup lines).",
+   "pinReason": "Pinned 2026-11-26: master set m1126b (0.36.306-m1126b asi + ini, ts3fixes m1126b, agent m1126); no sims-3-modernization code change in this lane. Extra module: boundless-atlas branch feature/frozen-park-1126 (atlas 0.3.10 main + freeze 0.2.1-fz2 + park 0.3.0-pk3, native fz=3): game-copy/atlas-park3/atlas.asi (sha256 103b2965ba48d6f0aafd2ef893e43e11016d0cdadefc42d313c81f0d1042061a) and its script half as mod set game-copy/mod-sets/atlas-park3 (atlas.package sha256 043d23bf875799c857a448f2acfbbee75a490746e4972398f7d30ff9674b2b62, read back by the versions in the required startup lines).",
    "run": {
     "repro": "atlas-frozen-park-reload-sv"
    },
    "extraAsi": {
-    "asi": "game-copy/atlas-park2/atlas.asi",
-    "sha256": "a0419dbc43be6da82954cbbabdd730d6054235cb5439723028c741fc87678938",
+    "asi": "game-copy/atlas-park3/atlas.asi",
+    "sha256": "103b2965ba48d6f0aafd2ef893e43e11016d0cdadefc42d313c81f0d1042061a",
     "ini": {
      "Regions.FreezeLeftBehind": 1,
      "Regions.FrozenPark": 1,
@@ -879,7 +899,7 @@
      "^atlas 0\\.3\\.10 p1=\\d+ loadA=\\d+ w8192=\\d+ rings=\\d+ fz=3 rebase=\\d+ oop=\\d+ seed=\\d+ built .*, TS3W\\.exe link stamp 0x[0-9A-F]{8}$": 1,
      "^atlas:freeze native 3 on \\(FreezeLeftBehind=1, Verbose=0, FrozenPark=1, Placement=1\\), 6 internal calls registered, placement folder ok$": 1,
      "^atlas:freeze on 0\\.2\\.1-fz2 \\(FreezeLeftBehind=1, Verbose=0\\), hooks (\\d+)/\\1, save bracket ok, self-check PASS \\(\\d+ checks\\), fields \\d+, pair fields \\d+, hour-of-day callbacks \\d+, nraas storyprogression absent$": 1,
-     "^atlas:park on 0\\.2\\.0-pk2 \\(FrozenPark=1, ParkWaitMin=120, Placement=1, Verbose=0\\), hooks 4/4, save bracket ok \\(gate 5, order 15\\), self-check PASS \\(\\d+ checks\\)$": 1,
+     "^atlas:park on 0\\.3\\.0-pk3 \\(FrozenPark=1, ParkWaitMin=120, Placement=1, Verbose=0\\), hooks 4/4, save bracket ok \\(gate 5, order 15\\), self-check PASS \\(\\d+ checks\\)$": 1,
      "^atlas:icalls place: 4 registered \\d+ ms after start of wait \\(domain 0x[0-9A-F]{8}\\), group 8 flag set$": 1,
      "^atlas:place load key=[0-9a-f]{16}-[0-9a-f]{8} status=ok sims=1$": 1,
      "^atlas:freeze load-rehold sim \\d+: held$": 1,
@@ -901,6 +921,7 @@
      "^atlas:freeze (unhide-skip|release-retry|selected sim|load-rehold cleared) ": 0,
      "^atlas:save bracket-error ": 0,
      "^atlas:park (ERROR|hook-refused|self-check FAIL|off:) ": 0,
+     "^atlas:park (travel-damage|damage-repaired|damage-repair-failed|damage-wait|damage dropped|damage list full) ": 0,
      "^atlas:park RESULT (FAIL|REFUSED) ": 0,
      "^atlas:park (drift|restore-miss|gone-dropped|scope|aging-readd|rehide|refoot|repie|redecay|reaut|save-refused|save-unrefusable|save-flag|wish dropped) ": 0,
      "^atlas:park selected sim ": 0,
@@ -941,15 +962,15 @@
     "^ts3native 0\\.36\\.306-m1126b ": 1
    },
    "save": "Baseline-SV",
-   "modSet": "game-copy/mod-sets/atlas-park2",
+   "modSet": "game-copy/mod-sets/atlas-park3",
    "timeoutMin": 25,
-   "pinReason": "Pinned 2026-11-26: master set m1126b (0.36.306-m1126b asi + ini, ts3fixes m1126b, agent m1126); no sims-3-modernization code change in this lane. Extra module: boundless-atlas branch feature/frozen-park-1126 (atlas 0.3.9 main + freeze 0.2.0-fz2 + park 0.1.0-pk1, native fz=2): game-copy/atlas-park2/atlas.asi (sha256 a0419dbc43be6da82954cbbabdd730d6054235cb5439723028c741fc87678938) and its script half as mod set game-copy/mod-sets/atlas-park2 (atlas.package sha256 5ea044601d33384f9ca2233a4e5b3d6a408662736fac4a3d1867b1100e10214e, read back by the versions in the required startup lines).",
+   "pinReason": "Pinned 2026-11-26: master set m1126b (0.36.306-m1126b asi + ini, ts3fixes m1126b, agent m1126); no sims-3-modernization code change in this lane. Extra module: boundless-atlas branch feature/frozen-park-1126 (atlas 0.3.10 main + freeze 0.2.1-fz2 + park 0.3.0-pk3, native fz=3): game-copy/atlas-park3/atlas.asi (sha256 103b2965ba48d6f0aafd2ef893e43e11016d0cdadefc42d313c81f0d1042061a) and its script half as mod set game-copy/mod-sets/atlas-park3 (atlas.package sha256 043d23bf875799c857a448f2acfbbee75a490746e4972398f7d30ff9674b2b62, read back by the versions in the required startup lines).",
    "run": {
     "repro": "atlas-frozen-park-off-sv"
    },
    "extraAsi": {
-    "asi": "game-copy/atlas-park2/atlas.asi",
-    "sha256": "a0419dbc43be6da82954cbbabdd730d6054235cb5439723028c741fc87678938",
+    "asi": "game-copy/atlas-park3/atlas.asi",
+    "sha256": "103b2965ba48d6f0aafd2ef893e43e11016d0cdadefc42d313c81f0d1042061a",
     "ini": {
      "Regions.FreezeLeftBehind": 1,
      "Regions.FrozenPark": 0,
