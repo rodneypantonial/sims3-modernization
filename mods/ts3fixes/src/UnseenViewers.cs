@@ -252,7 +252,7 @@ namespace Ts3Fixes
             // the household's own rides every wake (their other side may be an NPC horse); the ids join the walk's below
             // docs/335 viewerridehooks: the household's own rides are held from this list (not only from the hook set)
             bool hooks = sRideHooksIn && ShortcutOn("viewerridehooks");
-            if (!hooks) sRideSeeded = false;  // the hook set is not kept up while off: walk again when it comes on
+            if (!hooks) { sRides.Clear(); sRideSeeded = false; }  // the hook set is not kept up while off (no stale Sims held): walk again when it comes on
             if (actors != null) foreach (Sim s in actors) if (s != null && !s.HasBeenDestroyed && RideCandidate(s)) { hhRide = true; if (hooks) HoldRide(s); }
             // and the horse under a household rider (the walk holds it as a ridden horse), without needing the hooks
             if (hooks && actors != null) foreach (Sim s in actors) if (s != null) HoldHorseUnder(s);
@@ -315,6 +315,7 @@ namespace Ts3Fixes
             ok &= Patch(typeof(Sim.Dismount), "Run", Type.EmptyTypes, typeof(RideRunHook), "DismountHook", "DismountOrig");
             ok &= Patch(typeof(Sim.BeingDismounted), "Run", Type.EmptyTypes, typeof(RideRunHook), "BeingDismountedHook", "BeingDismountedOrig");
             sRideHooksIn = ok;  // one refused (another mod compiled or swapped it first): the old walk stays
+            Sims3.SimIFace.World.OnWorldQuitEventHandler += delegate { sRides.Clear(); sRideSeeded = false; };  // no Sim of the old world kept past quit
         }
 
         public class RideStartHook
