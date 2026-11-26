@@ -217,7 +217,7 @@
       "timeoutMin": 40,
       "extraAsi": {
         "asi": "game-copy/atlas-rebase-p1/atlas.asi",
-        "sha256": "2e4072a9d4acfad88c2d40414838ed5779c7f6c10814b137099a4f11fa9645cc",
+        "sha256": "08de418d4243788b0f40392df6521f7621c9193335899892ebd3a020e57e54d6",
         "ini": {
           "WorldSize.PhysicsRootM": 0,
           "Rebase.Enable": 1,
