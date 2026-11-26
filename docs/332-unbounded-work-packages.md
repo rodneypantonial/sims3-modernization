@@ -345,3 +345,16 @@ Limits, for the ME-6 author:
   unless 25 min at x3 covers 21 sim-hours. Sim-minutes per wall minute at x3 were not found in kept files [not measured
   here]: ME-6 should read `simMinutes` from the job's `-rng.json` in its smoke and set the start hour from that.
 - `run.profile.repro` turns the stack samplers off (`queue.ts:117`); the band and split probes are counters and stay on.
+
+### ST-4 Alarm owner and dispatch site, ST-7a callback census (2026-11-26 PHT, Fable)
+
+- **Done:** `docs/346-alarm-hold-hook-and-census.md`, `docs/data/alarm-callback-census.csv`, ledger §614, handoff
+  `docs/handoffs/st4-st7a-1126.md`.
+- **Verified:** one dispatch site (`AlarmManager.Simulate`, only caller `Lot.Simulate`), owner = `Timer.ObjectRef`,
+  Sim alarms on the global manager, object alarms on the lot manager, the save reads the heap only. 1,339
+  registration sites in the shipped packs.
+- **Design (not built):** one prefix on `AlarmManager.Simulate` and a bracket on `AlarmManager.Write`; a parked lot's
+  manager is not simulated, a held Sim's due timers wait in a side list and are put back at go-live.
+- **Not verified:** the model hint per census row (heuristic), EA 1.69 (by docs/235 only), cost.
+- **Next:** ST-15 (API note), FO-1 (probe uses the same heap walk), SD-2 (reads the CSV per class), ST-7b (needs the
+  scan in `tools/`).
