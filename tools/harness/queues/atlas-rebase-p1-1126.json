@@ -1,5 +1,5 @@
 {
-  "note": "atlas-rebase-p1-1126: Boundless Atlas docs/022 §8.8 live rebase package P1 (gate, main-thread slices, passes O P Rt L), one job on Sunset Valley with the dev command: identity, two one-chunk round trips, identity. NOT RUNNABLE ON MASTER YET: the job key extraAsi comes with branch feature/atlas-p0-load-1126 (dry-run verified against that branch's queue.ts on 2026-11-26). Never run. Atlas build from branch feature/rebase-p1-1126, asi bytes pinned by extraAsi.sha256, script half as mod set game-copy/mod-sets/atlas-main (package sha256 in its set.json, build read back from atlas.log). Verdict: both identity runs PASS bit for bit, no round trip FAILs (REFUSED by the binade rule is allowed on a 2048 m world: nothing written), no MISMATCH / FAULT / ERROR line; the gate out timings (total ms, frames, worst slice) and any fallback to the sim thread are recorded, not gated.",
+  "note": "atlas-rebase-p1-1126: Boundless Atlas docs/022 §8.8 live rebase package P1 (gate, main-thread slices, passes O P Rt L), one job on Sunset Valley with the dev command: identity, two one-chunk round trips, identity. NOT RUNNABLE ON MASTER YET: the job key extraAsi comes with branch feature/atlas-p0-load-1126 (dry-run verified against that branch's queue.ts on 2026-11-26). Never run. Atlas build from branch feature/rebase-p1-1126, asi bytes pinned by extraAsi.sha256, script half as mod set game-copy/mod-sets/atlas-main3 (package sha256 in its set.json, build read back from atlas.log). Verdict: both identity runs PASS bit for bit, no round trip FAILs (REFUSED by the binade rule is allowed on a 2048 m world: nothing written), no MISMATCH / FAULT / ERROR line; the gate out timings (total ms, frames, worst slice) and any fallback to the sim thread are recorded, not gated.",
   "agentPackage": "game-copy/ts3agent.package.m1126",
   "stopQueueOnFail": false,
   "regexCases": {
@@ -21,14 +21,15 @@
         "ts3native 0.36.306-m1126 2026-11-26 10:00:00"
       ]
     },
-    "^atlas 0\\.3\\.\\d+ p1=\\d+ loadA=\\d+ w8192=\\d+ rings=\\d+ fz=\\d+ rebase=2 built .*, TS3W\\.exe link stamp 0x[0-9A-F]{8}$": {
+    "^atlas 0\\.3\\.9 p1=\\d+ loadA=\\d+ w8192=\\d+ rings=\\d+ fz=\\d+ rebase=2 oop=\\d+ seed=\\d+ built .*, TS3W\\.exe link stamp 0x[0-9A-F]{8}$": {
       "match": [
-        "atlas 0.3.6 p1=2 loadA=4 w8192=1 rings=2 fz=1 rebase=2 built Nov 26 2026 13:07:33, TS3W.exe link stamp 0x52DEC247"
+        "atlas 0.3.9 p1=2 loadA=4 w8192=1 rings=2 fz=1 rebase=2 oop=1 seed=1 built Nov 26 2026 13:07:33, TS3W.exe link stamp 0x52DEC247"
       ],
       "noMatch": [
-        "atlas 0.3.6 p1=2 loadA=4 w8192=1 rings=2 fz=1 rebase=2 built Nov 26 2026 13:07:33, rundll32.exe link stamp 0xB91766EA",
+        "atlas 0.3.8 p1=2 loadA=4 w8192=1 rings=2 fz=1 rebase=2 oop=1 seed=1 built Nov 26 2026 13:07:33, TS3W.exe link stamp 0x52DEC247",
+        "atlas 0.3.9 p1=2 loadA=4 w8192=1 rings=2 fz=1 rebase=2 oop=1 seed=1 built Nov 26 2026 13:07:33, rundll32.exe link stamp 0xB91766EA",
         "atlas 0.2.2-rebase built Nov 26 2026 15:30:00, TS3W.exe link stamp 0x52DEC247",
-        "atlas 0.3.6 p1=2 loadA=4 w8192=1 rings=2 fz=1 rebase=1 built Nov 26 2026 13:07:33, TS3W.exe link stamp 0x52DEC247"
+        "atlas 0.3.9 p1=2 loadA=4 w8192=1 rings=2 fz=1 rebase=1 oop=1 seed=1 built Nov 26 2026 13:07:33, TS3W.exe link stamp 0x52DEC247"
       ]
     },
     "^atlas:rebase self-check: PASS \\(\\d+ checks, 0 failed\\)$": {
@@ -210,16 +211,16 @@
         "Rewind.Park": 1
       },
       "fixesPackage": "game-copy/ts3fixes.package.m1126b",
-      "pinReason": "Repinned 2026-11-26 to the merged Atlas main build (boundless-atlas f1faf8e, atlas 0.3.6): game-copy/atlas-main/atlas.asi (sha256 6ca42a08f72982a71d7a38079df350c614fb512249490810b8b7789f553b3354) and game-copy/mod-sets/atlas-main (atlas.package sha256 23616760c01cb2260a22c6f7260870222ffbc455138ad24ba8675031205fb2d7); older build names in this text are history. master set m1126b (0.36.306-m1126b asi + ini, ts3fixes m1126b, agent m1126); no sims3-modernization code change in this lane. Job ini: Rewind.Park=1 (the gate parks the route worker through that channel); [MonoThread] Mode stays as m1126b ships it (1): the gate waits until that worker is idle (ts3native_mtprobe state). Extra module: boundless-atlas atlas.asi with the rebase P1 (game-copy/atlas-main/atlas.asi, bytes pinned by extraAsi.sha256) and its script half as mod set game-copy/mod-sets/atlas-main (atlas.package sha256 23616760c01cb2260a22c6f7260870222ffbc455138ad24ba8675031205fb2d7, build rebase-2 read back by the \"script half ready\" line).",
+      "pinReason": "Repinned 2026-11-26 to the merged Atlas main build (boundless-atlas 7c27eee, atlas 0.3.9): game-copy/atlas-main3/atlas.asi (sha256 b85a12829c9ed920ec011b5d1949bc01405fc9d18a6f241ae07aa6120a705b10) and game-copy/mod-sets/atlas-main3 (atlas.package sha256 5780848d4d32c51d414ced432836d25dc55e36f0c42ab223008bbc1a1dbe523a); older build names in this text are history. master set m1126b (0.36.306-m1126b asi + ini, ts3fixes m1126b, agent m1126); no sims3-modernization code change in this lane. Job ini: Rewind.Park=1 (the gate parks the route worker through that channel); [MonoThread] Mode stays as m1126b ships it (1): the gate waits until that worker is idle (ts3native_mtprobe state). Extra module: boundless-atlas atlas.asi with the rebase P1 (game-copy/atlas-main3/atlas.asi, bytes pinned by extraAsi.sha256) and its script half as mod set game-copy/mod-sets/atlas-main3 (atlas.package sha256 5780848d4d32c51d414ced432836d25dc55e36f0c42ab223008bbc1a1dbe523a, build rebase-2 read back by the \"script half ready\" line).",
       "save": "Baseline-SV",
-      "modSet": "game-copy/mod-sets/atlas-main",
+      "modSet": "game-copy/mod-sets/atlas-main3",
       "rewind": false,
       "noiseCheck": false,
       "scriptErrorsMax": 0,
       "timeoutMin": 40,
       "extraAsi": {
-        "asi": "game-copy/atlas-main/atlas.asi",
-        "sha256": "6ca42a08f72982a71d7a38079df350c614fb512249490810b8b7789f553b3354",
+        "asi": "game-copy/atlas-main3/atlas.asi",
+        "sha256": "b85a12829c9ed920ec011b5d1949bc01405fc9d18a6f241ae07aa6120a705b10",
         "ini": {
           "WorldSize.PhysicsRootM": 0,
           "Rebase.Enable": 1,
@@ -228,7 +229,7 @@
           "Rebase.Verbose": 0
         },
         "logRequire": {
-          "^atlas 0\\.3\\.\\d+ p1=\\d+ loadA=\\d+ w8192=\\d+ rings=\\d+ fz=\\d+ rebase=2 built .*, TS3W\\.exe link stamp 0x[0-9A-F]{8}$": 1,
+          "^atlas 0\\.3\\.9 p1=\\d+ loadA=\\d+ w8192=\\d+ rings=\\d+ fz=\\d+ rebase=2 oop=\\d+ seed=\\d+ built .*, TS3W\\.exe link stamp 0x[0-9A-F]{8}$": 1,
           "^atlas:rebase self-check: PASS \\(\\d+ checks, 0 failed\\)$": 1,
           "^atlas:rebase on \\(Enable=1, SliceMs=8, FallbackMs=200, Verbose=0\\), version 2, shape 48/48, 5 internal calls registered$": 1,
           "^atlas:rebase script half ready \\(rebase-2\\), native version 2$": 1,
