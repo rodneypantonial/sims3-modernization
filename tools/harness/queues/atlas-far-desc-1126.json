@@ -1,5 +1,5 @@
 {
-  "note": "atlas-far-desc-1126: far description store (Boundless Atlas docs/045, packages MH-0..MH-9; branch feature/far-desc-store-1126 fe0f0c1), four jobs on Sunset Valley (Baseline-SV): OFF arm, shadow (census + R passes), test moves (Enable=3: evict one far group, SimDescription.Find loads it back, save + store commit, load every group back), D0 heap measurement (shadow + [MemDiag] TypeGrowth). Run atlas-main-smoke-1126 first. DRY-RUN ONLY: never run (written 2026-11-27, no game launch from this lane). The Atlas pins are built from boundless-atlas fe0f0c1; a later Atlas commit needs a rebuild and repin (extraAsi.sha256, mod-set sha). Scratch save Repro-FarDesc-1126 and the folder Documents\\Electronic Arts\\The Sims 3\\ts3native\\atlas\\fd\\ are removed by hand after the run. Enable=1 is not tested: it stands down while any of the 64 class (b) pick sites is unhooked (MH-6 site hooks not built).",
+  "note": "atlas-far-desc-1126: far description store (Boundless Atlas docs/045, packages MH-0..MH-9; branch feature/far-desc-store-1126 805b771), four jobs on Sunset Valley (Baseline-SV): OFF arm, shadow (census + R passes), test moves (Enable=3: evict one far group, SimDescription.Find loads it back, save + store commit, load every group back), D0 heap measurement (shadow + [MemDiag] TypeGrowth). Run atlas-main-smoke-1126 first. DRY-RUN ONLY: never run (written 2026-11-27, no game launch from this lane). The Atlas pins are built from boundless-atlas 805b771; a later Atlas commit needs a rebuild and repin (extraAsi.sha256, mod-set sha). Scratch save Repro-FarDesc-1126 and the folder Documents\\Electronic Arts\\The Sims 3\\ts3native\\atlas\\fd\\ are removed by hand after the run. Enable=1 is not tested: it stands down while any of the 64 class (b) pick sites is unhooked (MH-6 site hooks not built).",
   "agentPackage": "game-copy/ts3agent.package.m1126",
   "stopQueueOnFail": true,
   "regexCases": {
@@ -11,21 +11,21 @@
         "ts3native 0.36.305-m1124d 2026-11-24 13:40:00"
       ]
     },
-    "^atlas 0\\.3\\.\\d+ p1=\\d+ loadA=\\d+ w8192=\\d+ rings=\\d+ fz=\\d+ rebase=\\d+ oop=\\d+ seed=\\d+ fd=0 built .*, TS3W\\.exe link stamp 0x[0-9A-F]{8}$": {
+    "^atlas 0\\.3\\.\\d+ p1=\\d+ loadA=\\d+ w8192=\\d+ rings=\\d+ fz=\\d+ rebase=\\d+ oop=\\d+ seed=\\d+ born=\\d+ fd=0 built .*, TS3W\\.exe link stamp 0x[0-9A-F]{8}$": {
       "match": [
-        "atlas 0.3.10 p1=1 loadA=4 w8192=1 rings=2 fz=1 rebase=2 oop=1 seed=1 fd=0 built Nov 27 2026 10:00:00, TS3W.exe link stamp 0x52DEC247"
+        "atlas 0.3.13 p1=1 loadA=4 w8192=1 rings=2 fz=1 rebase=2 oop=1 seed=1 born=1 fd=0 built Nov 27 2026 10:00:00, TS3W.exe link stamp 0x52DEC247"
       ],
       "noMatch": [
-        "atlas 0.3.10 p1=1 loadA=4 w8192=1 rings=2 fz=1 rebase=2 oop=1 seed=1 fd=1 built Nov 27 2026 10:00:00, TS3W.exe link stamp 0x52DEC247",
+        "atlas 0.3.13 p1=1 loadA=4 w8192=1 rings=2 fz=1 rebase=2 oop=1 seed=1 born=1 fd=1 built Nov 27 2026 10:00:00, TS3W.exe link stamp 0x52DEC247",
         "atlas 0.3.10 p1=1 loadA=4 w8192=1 rings=2 fz=1 rebase=2 oop=1 seed=1 built Nov 26 2026, TS3W.exe link stamp 0x52DEC247"
       ]
     },
-    "^atlas 0\\.3\\.\\d+ p1=\\d+ loadA=\\d+ w8192=\\d+ rings=\\d+ fz=\\d+ rebase=\\d+ oop=\\d+ seed=\\d+ fd=1 built .*, TS3W\\.exe link stamp 0x[0-9A-F]{8}$": {
+    "^atlas 0\\.3\\.\\d+ p1=\\d+ loadA=\\d+ w8192=\\d+ rings=\\d+ fz=\\d+ rebase=\\d+ oop=\\d+ seed=\\d+ born=\\d+ fd=1 built .*, TS3W\\.exe link stamp 0x[0-9A-F]{8}$": {
       "match": [
-        "atlas 0.3.10 p1=1 loadA=4 w8192=1 rings=2 fz=1 rebase=2 oop=1 seed=1 fd=1 built Nov 27 2026 10:00:00, TS3W.exe link stamp 0x52DEC247"
+        "atlas 0.3.13 p1=1 loadA=4 w8192=1 rings=2 fz=1 rebase=2 oop=1 seed=1 born=1 fd=1 built Nov 27 2026 10:00:00, TS3W.exe link stamp 0x52DEC247"
       ],
       "noMatch": [
-        "atlas 0.3.10 p1=1 loadA=4 w8192=1 rings=2 fz=1 rebase=2 oop=1 seed=1 fd=0 built Nov 27 2026 10:00:00, TS3W.exe link stamp 0x52DEC247"
+        "atlas 0.3.13 p1=1 loadA=4 w8192=1 rings=2 fz=1 rebase=2 oop=1 seed=1 born=1 fd=0 built Nov 27 2026 10:00:00, TS3W.exe link stamp 0x52DEC247"
       ]
     },
     "^atlas:fd off \\(Enable=0\\)$": {
@@ -40,7 +40,7 @@
     "^atlas:fd (native|on) ": {
       "match": [
         "atlas:fd native 1 on (Enable=2, Verbose=0, MaxGroupSims=64, MovesPerTick=1), 14 internal calls registered, folder ok",
-        "atlas:fd on 0.1.0-mh (Enable=2 shadow, Verbose=0, MaxGroupSims=64, MovesPerTick=1), native 1, self-check PASS (4 checks), hooks 0/0, pick sites 0/64 hooked, save bracket ok, nraas storyprogression absent"
+        "atlas:fd on 0.1.0-mh (Enable=2 shadow, Verbose=0, MaxGroupSims=64, MovesPerTick=1), native 1, self-check PASS (5 checks), hooks 0/0, pick sites 38/64 hooked, save bracket ok, nraas storyprogression absent, boot static-ctor"
       ],
       "noMatch": [
         "atlas:fd off (Enable=0)"
@@ -64,22 +64,22 @@
         "atlas:fd native 1 on (Enable=3, Verbose=0, MaxGroupSims=64, MovesPerTick=1), 13 internal calls registered, folder ok"
       ]
     },
-    "^atlas:fd on 0\\.1\\.0-mh \\(Enable=2 shadow, Verbose=0, MaxGroupSims=64, MovesPerTick=1\\), native 1, self-check PASS \\(\\d+ checks\\), hooks 0/0, pick sites \\d+/64 hooked, save bracket ok, nraas storyprogression absent$": {
+    "^atlas:fd on 0\\.1\\.0-mh \\(Enable=2 shadow, Verbose=0, MaxGroupSims=64, MovesPerTick=1\\), native 1, self-check PASS \\(\\d+ checks\\), hooks 0/0, pick sites \\d+/64 hooked, save bracket ok, nraas storyprogression absent, boot static-ctor$": {
       "match": [
-        "atlas:fd on 0.1.0-mh (Enable=2 shadow, Verbose=0, MaxGroupSims=64, MovesPerTick=1), native 1, self-check PASS (4 checks), hooks 0/0, pick sites 0/64 hooked, save bracket ok, nraas storyprogression absent"
+        "atlas:fd on 0.1.0-mh (Enable=2 shadow, Verbose=0, MaxGroupSims=64, MovesPerTick=1), native 1, self-check PASS (5 checks), hooks 0/0, pick sites 38/64 hooked, save bracket ok, nraas storyprogression absent, boot static-ctor"
       ],
       "noMatch": [
-        "atlas:fd on 0.1.0-mh (Enable=2 shadow, Verbose=0, MaxGroupSims=64, MovesPerTick=1), native 1, self-check FAIL, hooks 0/0, pick sites 0/64 hooked, save bracket ok, nraas storyprogression absent",
-        "atlas:fd on 0.1.0-mh (Enable=2 shadow, Verbose=0, MaxGroupSims=64, MovesPerTick=1), native 1, self-check PASS (4 checks), hooks 0/0, pick sites 0/64 hooked, save bracket ok, nraas storyprogression absent, STOOD DOWN: self-check FAIL"
+        "atlas:fd on 0.1.0-mh (Enable=2 shadow, Verbose=0, MaxGroupSims=64, MovesPerTick=1), native 1, self-check FAIL, hooks 0/0, pick sites 38/64 hooked, save bracket ok, nraas storyprogression absent, boot static-ctor",
+        "atlas:fd on 0.1.0-mh (Enable=2 shadow, Verbose=0, MaxGroupSims=64, MovesPerTick=1), native 1, self-check PASS (5 checks), hooks 0/0, pick sites 38/64 hooked, save bracket ok, nraas storyprogression absent, boot static-ctor, STOOD DOWN: self-check FAIL"
       ]
     },
-    "^atlas:fd on 0\\.1\\.0-mh \\(Enable=3 TEST moves, Verbose=0, MaxGroupSims=64, MovesPerTick=1\\), native 1, self-check PASS \\(\\d+ checks\\), hooks 2/2, pick sites \\d+/64 hooked, save bracket ok, nraas storyprogression absent$": {
+    "^atlas:fd on 0\\.1\\.0-mh \\(Enable=3 TEST moves, Verbose=0, MaxGroupSims=64, MovesPerTick=1\\), native 1, self-check PASS \\(\\d+ checks\\), hooks 6/6, pick sites \\d+/64 hooked, save bracket ok, nraas storyprogression absent, boot static-ctor$": {
       "match": [
-        "atlas:fd on 0.1.0-mh (Enable=3 TEST moves, Verbose=0, MaxGroupSims=64, MovesPerTick=1), native 1, self-check PASS (4 checks), hooks 2/2, pick sites 0/64 hooked, save bracket ok, nraas storyprogression absent"
+        "atlas:fd on 0.1.0-mh (Enable=3 TEST moves, Verbose=0, MaxGroupSims=64, MovesPerTick=1), native 1, self-check PASS (5 checks), hooks 6/6, pick sites 38/64 hooked, save bracket ok, nraas storyprogression absent, boot static-ctor"
       ],
       "noMatch": [
-        "atlas:fd on 0.1.0-mh (Enable=3 TEST moves, Verbose=0, MaxGroupSims=64, MovesPerTick=1), native 1, self-check PASS (4 checks), hooks 1/2, pick sites 0/64 hooked, save bracket ok, nraas storyprogression absent",
-        "atlas:fd on 0.1.0-mh (Enable=3 TEST moves, Verbose=0, MaxGroupSims=64, MovesPerTick=1), native 1, self-check PASS (4 checks), hooks 2/2, pick sites 0/64 hooked, save bracket ok, nraas storyprogression loaded"
+        "atlas:fd on 0.1.0-mh (Enable=3 TEST moves, Verbose=0, MaxGroupSims=64, MovesPerTick=1), native 1, self-check PASS (5 checks), hooks 5/6, pick sites 38/64 hooked, save bracket ok, nraas storyprogression absent, boot static-ctor",
+        "atlas:fd on 0.1.0-mh (Enable=3 TEST moves, Verbose=0, MaxGroupSims=64, MovesPerTick=1), native 1, self-check PASS (5 checks), hooks 6/6, pick sites 38/64 hooked, save bracket ok, nraas storyprogression loaded, boot static-ctor"
       ]
     },
     "^atlas:fd census descriptions=\\d+ households=\\d+ special=\\d+ sims=\\d+ pairs=\\d+ minis=-?\\d+ genealogy=\\d+ urnstones=\\d+ far=\\d+ farGroups=\\d+$": {
@@ -183,7 +183,7 @@
         "atlas:fd stood down: hook-refused 1 of 2"
       ],
       "noMatch": [
-        "atlas:fd on 0.1.0-mh (Enable=2 shadow, Verbose=0, MaxGroupSims=64, MovesPerTick=1), native 1, self-check PASS (4 checks), hooks 0/0, pick sites 0/64 hooked, save bracket ok, nraas storyprogression absent"
+        "atlas:fd on 0.1.0-mh (Enable=2 shadow, Verbose=0, MaxGroupSims=64, MovesPerTick=1), native 1, self-check PASS (5 checks), hooks 0/0, pick sites 38/64 hooked, save bracket ok, nraas storyprogression absent, boot static-ctor"
       ]
     },
     "^atlas:icalls \\S+ SKIP ": {
@@ -191,7 +191,7 @@
         "atlas:icalls fd SKIP no script domain in 600 s (host 0x00000000): 14 internal calls not registered"
       ],
       "noMatch": [
-        "atlas:icalls fd: 14 registered 120 ms after start of wait (domain 0x0A0B0C0D), group 8 flag set"
+        "atlas:icalls fd: 14 registered 120 ms after start of wait (domain 0x0A0B0C0D), group 11 flag set"
       ]
     }
   },
@@ -203,7 +203,7 @@
       "asi": "game-copy/ts3native.asi.m1126b",
       "iniBase": "game-copy/ts3native.ini.m1126b",
       "fixesPackage": "game-copy/ts3fixes.package.m1126b",
-      "pinReason": "master set m1126b (0.36.306-m1126b asi + ini, ts3fixes m1126b, agent m1126); no sims3-modernization code change in this lane. Extra module: boundless-atlas feature/far-desc-store-1126 fe0f0c1 (atlas 0.3.10 fd=1, FarDesc 0.1.0-mh), built from that commit with a clean tree: game-copy/atlas-fardesc/atlas.asi (native/atlas/build.cmd, bytes pinned by extraAsi.sha256, start line read back with fd=1) and its script half as mod set game-copy/mod-sets/atlas-fardesc (tools/build-mod.ts, atlas.package sha256 dacd46a63c46, read back by the version in the required script start line).",
+      "pinReason": "master set m1126b (0.36.306-m1126b asi + ini, ts3fixes m1126b, agent m1126); no sims3-modernization code change in this lane. Extra module: boundless-atlas feature/far-desc-store-1126 805b771 (atlas 0.3.13 fd=1, FarDesc 0.1.0-mh), built from that commit with a clean tree: game-copy/atlas-fardesc/atlas.asi (native/atlas/build.cmd, bytes pinned by extraAsi.sha256, start line read back with fd=1) and its script half as mod set game-copy/mod-sets/atlas-fardesc (tools/build-mod.ts, atlas.package sha256 1b561f60bc33, read back by the version in the required script start line).",
       "rewind": false,
       "noiseCheck": false,
       "scriptErrorsMax": 0,
@@ -214,7 +214,7 @@
       "timeoutMin": 15,
       "extraAsi": {
         "asi": "game-copy/atlas-fardesc/atlas.asi",
-        "sha256": "38edc199392be1a92ce08103c223f1fa084823b19e6965aa1badf62cddb445c5",
+        "sha256": "9c29685ff9094ba4b428961a67012579d46fbc6fb3a38555df17887b7a7f124b",
         "ini": {
           "FarDesc.Verbose": 0,
           "FarDesc.MaxGroupSims": 64,
@@ -222,7 +222,7 @@
           "FarDesc.Enable": 0
         },
         "logRequire": {
-          "^atlas 0\\.3\\.\\d+ p1=\\d+ loadA=\\d+ w8192=\\d+ rings=\\d+ fz=\\d+ rebase=\\d+ oop=\\d+ seed=\\d+ fd=0 built .*, TS3W\\.exe link stamp 0x[0-9A-F]{8}$": 1,
+          "^atlas 0\\.3\\.\\d+ p1=\\d+ loadA=\\d+ w8192=\\d+ rings=\\d+ fz=\\d+ rebase=\\d+ oop=\\d+ seed=\\d+ born=\\d+ fd=0 built .*, TS3W\\.exe link stamp 0x[0-9A-F]{8}$": 1,
           "^atlas:fd off \\(Enable=0\\)$": 1
         },
         "logForbid": {
@@ -244,7 +244,7 @@
       "asi": "game-copy/ts3native.asi.m1126b",
       "iniBase": "game-copy/ts3native.ini.m1126b",
       "fixesPackage": "game-copy/ts3fixes.package.m1126b",
-      "pinReason": "master set m1126b (0.36.306-m1126b asi + ini, ts3fixes m1126b, agent m1126); no sims3-modernization code change in this lane. Extra module: boundless-atlas feature/far-desc-store-1126 fe0f0c1 (atlas 0.3.10 fd=1, FarDesc 0.1.0-mh), built from that commit with a clean tree: game-copy/atlas-fardesc/atlas.asi (native/atlas/build.cmd, bytes pinned by extraAsi.sha256, start line read back with fd=1) and its script half as mod set game-copy/mod-sets/atlas-fardesc (tools/build-mod.ts, atlas.package sha256 dacd46a63c46, read back by the version in the required script start line).",
+      "pinReason": "master set m1126b (0.36.306-m1126b asi + ini, ts3fixes m1126b, agent m1126); no sims3-modernization code change in this lane. Extra module: boundless-atlas feature/far-desc-store-1126 805b771 (atlas 0.3.13 fd=1, FarDesc 0.1.0-mh), built from that commit with a clean tree: game-copy/atlas-fardesc/atlas.asi (native/atlas/build.cmd, bytes pinned by extraAsi.sha256, start line read back with fd=1) and its script half as mod set game-copy/mod-sets/atlas-fardesc (tools/build-mod.ts, atlas.package sha256 1b561f60bc33, read back by the version in the required script start line).",
       "rewind": false,
       "noiseCheck": false,
       "scriptErrorsMax": 0,
@@ -255,7 +255,7 @@
       "timeoutMin": 20,
       "extraAsi": {
         "asi": "game-copy/atlas-fardesc/atlas.asi",
-        "sha256": "38edc199392be1a92ce08103c223f1fa084823b19e6965aa1badf62cddb445c5",
+        "sha256": "9c29685ff9094ba4b428961a67012579d46fbc6fb3a38555df17887b7a7f124b",
         "ini": {
           "FarDesc.Verbose": 0,
           "FarDesc.MaxGroupSims": 64,
@@ -263,9 +263,9 @@
           "FarDesc.Enable": 2
         },
         "logRequire": {
-          "^atlas 0\\.3\\.\\d+ p1=\\d+ loadA=\\d+ w8192=\\d+ rings=\\d+ fz=\\d+ rebase=\\d+ oop=\\d+ seed=\\d+ fd=1 built .*, TS3W\\.exe link stamp 0x[0-9A-F]{8}$": 1,
+          "^atlas 0\\.3\\.\\d+ p1=\\d+ loadA=\\d+ w8192=\\d+ rings=\\d+ fz=\\d+ rebase=\\d+ oop=\\d+ seed=\\d+ born=\\d+ fd=1 built .*, TS3W\\.exe link stamp 0x[0-9A-F]{8}$": 1,
           "^atlas:fd native 1 on \\(Enable=2, Verbose=0, MaxGroupSims=64, MovesPerTick=1\\), 14 internal calls registered, folder ok$": 1,
-          "^atlas:fd on 0\\.1\\.0-mh \\(Enable=2 shadow, Verbose=0, MaxGroupSims=64, MovesPerTick=1\\), native 1, self-check PASS \\(\\d+ checks\\), hooks 0/0, pick sites \\d+/64 hooked, save bracket ok, nraas storyprogression absent$": 1,
+          "^atlas:fd on 0\\.1\\.0-mh \\(Enable=2 shadow, Verbose=0, MaxGroupSims=64, MovesPerTick=1\\), native 1, self-check PASS \\(\\d+ checks\\), hooks 0/0, pick sites \\d+/64 hooked, save bracket ok, nraas storyprogression absent, boot static-ctor$": 1,
           "^atlas:fd census descriptions=\\d+ households=\\d+ special=\\d+ sims=\\d+ pairs=\\d+ minis=-?\\d+ genealogy=\\d+ urnstones=\\d+ far=\\d+ farGroups=\\d+$": 1,
           "^atlas:fd shadow sims=\\d+ r=\\d+ far=\\d+ groups=\\d+ ": 2
         },
@@ -287,7 +287,7 @@
       "asi": "game-copy/ts3native.asi.m1126b",
       "iniBase": "game-copy/ts3native.ini.m1126b",
       "fixesPackage": "game-copy/ts3fixes.package.m1126b",
-      "pinReason": "master set m1126b (0.36.306-m1126b asi + ini, ts3fixes m1126b, agent m1126); no sims3-modernization code change in this lane. Extra module: boundless-atlas feature/far-desc-store-1126 fe0f0c1 (atlas 0.3.10 fd=1, FarDesc 0.1.0-mh), built from that commit with a clean tree: game-copy/atlas-fardesc/atlas.asi (native/atlas/build.cmd, bytes pinned by extraAsi.sha256, start line read back with fd=1) and its script half as mod set game-copy/mod-sets/atlas-fardesc (tools/build-mod.ts, atlas.package sha256 dacd46a63c46, read back by the version in the required script start line).",
+      "pinReason": "master set m1126b (0.36.306-m1126b asi + ini, ts3fixes m1126b, agent m1126); no sims3-modernization code change in this lane. Extra module: boundless-atlas feature/far-desc-store-1126 805b771 (atlas 0.3.13 fd=1, FarDesc 0.1.0-mh), built from that commit with a clean tree: game-copy/atlas-fardesc/atlas.asi (native/atlas/build.cmd, bytes pinned by extraAsi.sha256, start line read back with fd=1) and its script half as mod set game-copy/mod-sets/atlas-fardesc (tools/build-mod.ts, atlas.package sha256 1b561f60bc33, read back by the version in the required script start line).",
       "rewind": false,
       "noiseCheck": false,
       "scriptErrorsMax": 0,
@@ -298,7 +298,7 @@
       "timeoutMin": 25,
       "extraAsi": {
         "asi": "game-copy/atlas-fardesc/atlas.asi",
-        "sha256": "38edc199392be1a92ce08103c223f1fa084823b19e6965aa1badf62cddb445c5",
+        "sha256": "9c29685ff9094ba4b428961a67012579d46fbc6fb3a38555df17887b7a7f124b",
         "ini": {
           "FarDesc.Verbose": 0,
           "FarDesc.MaxGroupSims": 64,
@@ -306,9 +306,9 @@
           "FarDesc.Enable": 3
         },
         "logRequire": {
-          "^atlas 0\\.3\\.\\d+ p1=\\d+ loadA=\\d+ w8192=\\d+ rings=\\d+ fz=\\d+ rebase=\\d+ oop=\\d+ seed=\\d+ fd=1 built .*, TS3W\\.exe link stamp 0x[0-9A-F]{8}$": 1,
+          "^atlas 0\\.3\\.\\d+ p1=\\d+ loadA=\\d+ w8192=\\d+ rings=\\d+ fz=\\d+ rebase=\\d+ oop=\\d+ seed=\\d+ born=\\d+ fd=1 built .*, TS3W\\.exe link stamp 0x[0-9A-F]{8}$": 1,
           "^atlas:fd native 1 on \\(Enable=3, Verbose=0, MaxGroupSims=64, MovesPerTick=1\\), 14 internal calls registered, folder ok$": 1,
-          "^atlas:fd on 0\\.1\\.0-mh \\(Enable=3 TEST moves, Verbose=0, MaxGroupSims=64, MovesPerTick=1\\), native 1, self-check PASS \\(\\d+ checks\\), hooks 2/2, pick sites \\d+/64 hooked, save bracket ok, nraas storyprogression absent$": 1,
+          "^atlas:fd on 0\\.1\\.0-mh \\(Enable=3 TEST moves, Verbose=0, MaxGroupSims=64, MovesPerTick=1\\), native 1, self-check PASS \\(\\d+ checks\\), hooks 6/6, pick sites \\d+/64 hooked, save bracket ok, nraas storyprogression absent, boot static-ctor$": 1,
           "^atlas:fd load key=[0-9a-f]{16} ": 1,
           "^atlas:fd evict group=[0-9a-f]{16} households=[1-9]\\d* sims=[1-9]\\d* bytes=[1-9]\\d*$": 2,
           "^atlas:fd materialise group=[0-9a-f]{16} households=[1-9]\\d* sims=[1-9]\\d* why=find ": 1,
@@ -333,7 +333,7 @@
       "asi": "game-copy/ts3native.asi.m1126b",
       "iniBase": "game-copy/ts3native.ini.m1126b",
       "fixesPackage": "game-copy/ts3fixes.package.m1126b",
-      "pinReason": "master set m1126b (0.36.306-m1126b asi + ini, ts3fixes m1126b, agent m1126); no sims3-modernization code change in this lane. Extra module: boundless-atlas feature/far-desc-store-1126 fe0f0c1 (atlas 0.3.10 fd=1, FarDesc 0.1.0-mh), built from that commit with a clean tree: game-copy/atlas-fardesc/atlas.asi (native/atlas/build.cmd, bytes pinned by extraAsi.sha256, start line read back with fd=1) and its script half as mod set game-copy/mod-sets/atlas-fardesc (tools/build-mod.ts, atlas.package sha256 dacd46a63c46, read back by the version in the required script start line).",
+      "pinReason": "master set m1126b (0.36.306-m1126b asi + ini, ts3fixes m1126b, agent m1126); no sims3-modernization code change in this lane. Extra module: boundless-atlas feature/far-desc-store-1126 805b771 (atlas 0.3.13 fd=1, FarDesc 0.1.0-mh), built from that commit with a clean tree: game-copy/atlas-fardesc/atlas.asi (native/atlas/build.cmd, bytes pinned by extraAsi.sha256, start line read back with fd=1) and its script half as mod set game-copy/mod-sets/atlas-fardesc (tools/build-mod.ts, atlas.package sha256 1b561f60bc33, read back by the version in the required script start line).",
       "rewind": false,
       "noiseCheck": false,
       "scriptErrorsMax": 0,
@@ -350,7 +350,7 @@
       },
       "extraAsi": {
         "asi": "game-copy/atlas-fardesc/atlas.asi",
-        "sha256": "38edc199392be1a92ce08103c223f1fa084823b19e6965aa1badf62cddb445c5",
+        "sha256": "9c29685ff9094ba4b428961a67012579d46fbc6fb3a38555df17887b7a7f124b",
         "ini": {
           "FarDesc.Verbose": 0,
           "FarDesc.MaxGroupSims": 64,
@@ -358,7 +358,7 @@
           "FarDesc.Enable": 2
         },
         "logRequire": {
-          "^atlas 0\\.3\\.\\d+ p1=\\d+ loadA=\\d+ w8192=\\d+ rings=\\d+ fz=\\d+ rebase=\\d+ oop=\\d+ seed=\\d+ fd=1 built .*, TS3W\\.exe link stamp 0x[0-9A-F]{8}$": 1,
+          "^atlas 0\\.3\\.\\d+ p1=\\d+ loadA=\\d+ w8192=\\d+ rings=\\d+ fz=\\d+ rebase=\\d+ oop=\\d+ seed=\\d+ born=\\d+ fd=1 built .*, TS3W\\.exe link stamp 0x[0-9A-F]{8}$": 1,
           "^atlas:fd native 1 on \\(Enable=2, Verbose=0, MaxGroupSims=64, MovesPerTick=1\\), 14 internal calls registered, folder ok$": 1,
           "^atlas:fd d0 step made=100 of 100$": 3,
           "^atlas:fd d0 pairs made=[1-9]\\d* k=4 ": 1
