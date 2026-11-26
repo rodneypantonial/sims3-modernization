@@ -127175,7 +127175,7 @@
     "save": "Baseline-SV",
     "bug": "Boundless Atlas docs/022 §8.8.12 rebase P3, Rd heap walk: which script-held positions (interactions, closures, collections, statics) lie in the window on a real save, and how does the classification table sort them? Dry run, nothing written",
     "fix": "none: a dev census. atlas.asi [Rebase] Enable=1 plus the Atlas script mod (mod set atlas-rebase-p3)",
-    "note": "Never run (written 2026-11-26). The dry run yields every 20,000 objects; the round trip walks without yielding (one long tick, its ms in the Rd line). Household rule: a dry run and the household watch write nothing; a round trip ends with every value as it was (proved bit for bit); a one-way slide is refused before any write while a household, selected or unknown-scope Sim stands in the dropped column or any holder is unmapped.",
+    "note": "Never run (written 2026-11-26). Every heap walk (dry run, round trip, precheck) runs in 8 ms slices with a resumable cursor; the Rd line logs total ms, slices and the longest slice. Household rule: a dry run and the household watch write nothing; a round trip ends with every value as it was (proved bit for bit); a one-way slide is refused before any write while a household, selected or unknown-scope Sim stands in the dropped column or any holder is unmapped.",
     "expect": "identity PASS; the walk dry run logs its Rd line and up to 40 Rd rows (key, kind, hits, household scope, dropped column) and RESULT PASS rebase walk with the one-way verdict (expected blocked: unclassified keys or unread statics); the round trip PASS or REFUSED (binade, physics-root) with 0 Rd mismatches; no script error",
     "steps": [
       {

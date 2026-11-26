@@ -261,12 +261,31 @@
       "noMatch": [
         "atlas:rebase window: saved key 0123456789abcdef shift (0, 0) epoch 0 stash 0"
       ]
+    },
+    "^atlas:rebase pass Rd .* ms in \\d+ slices \\(max [1-9]\\d{2,} ms\\)": {
+      "match": [
+        "atlas:rebase pass Rd round trip (script half): objects 9 (roots 1), errors 0, 2400 ms in 300 slices (max 140 ms)"
+      ],
+      "noMatch": [
+        "atlas:rebase pass Rd round trip (script half): objects 9 (roots 1), errors 0, 2400 ms in 300 slices (max 12 ms)",
+        "atlas:rebase pass Rd dry run (script half): objects 9, 99 ms in 12 slices (max 99 ms)"
+      ]
+    },
+    "^atlas:rebase pass Rd (round trip|dry run) \\(script half\\): .* ms in [1-9]\\d* slices \\(max \\d+ ms\\)": {
+      "match": [
+        "atlas:rebase pass Rd dry run (script half): objects 9 (roots 1), errors 0, 2400 ms in 300 slices (max 12 ms), recorded shift holders 0",
+        "atlas:rebase pass Rd round trip (script half): objects 9, 50 ms in 7 slices (max 9 ms)"
+      ],
+      "noMatch": [
+        "atlas:rebase pass Rd round trip (script half): objects 9, 50 ms",
+        "atlas:rebase pass Rd round trip (script half): objects 9, 50 ms in 0 slices (max 9 ms)"
+      ]
     }
   },
   "jobs": [
     {
       "id": "atlas-rebase-p3-walk-sv",
-      "note": "[est 25 min] Atlas docs/022 §8.8.12 rebase P3 Rd heap-walk dry run on Sunset Valley (Baseline-SV): identity, rebase walk -32 0, rebase walk 32 0 (census only, nothing written), then a round trip with the heap walk. Pass: identity PASS, two dry-run Rd lines with Rd rows and RESULT PASS rebase walk, round trip PASS or REFUSED (binade, physics-root), no MISMATCH; the one-way verdict in the walk lines is the finding (expected blocked).",
+      "note": "[est 25 min] Atlas docs/022 §8.8.12 rebase P3 Rd heap-walk dry run on Sunset Valley (Baseline-SV): identity, rebase walk -32 0, rebase walk 32 0 (census only, nothing written), then a round trip with the heap walk. Pass: identity PASS, two dry-run Rd lines with Rd rows and RESULT PASS rebase walk, round trip PASS or REFUSED (binade, physics-root), no MISMATCH; the one-way verdict in the walk lines is the finding (expected blocked). Every heap walk runs in 8 ms slices (EA StopWatch) under the black layer, at most 20 s; a slice of 100 ms or more is forbidden (a stall).",
       "asi": "game-copy/ts3native.asi.m1126b",
       "iniBase": "game-copy/ts3native.ini.m1126b",
       "fixesPackage": "game-copy/ts3fixes.package.m1126b",
@@ -303,7 +322,8 @@
           "^atlas:rebase Rd row: (shift|leave|refuse|unclassified) ": 1,
           "^atlas:rebase hub: RESULT PASS rebase walk -?32 0: objects [1-9]\\d* ": 2,
           "^atlas:rebase pass Rd round trip \\(script half\\): objects [1-9]\\d* ": 1,
-          "^atlas:rebase RESULT (PASS roundtrip step \\((-?32, 0|0, -?32)\\)|REFUSED (binade|physics-root))": 1
+          "^atlas:rebase RESULT (PASS roundtrip step \\((-?32, 0|0, -?32)\\)|REFUSED (binade|physics-root))": 1,
+          "^atlas:rebase pass Rd (round trip|dry run) \\(script half\\): .* ms in [1-9]\\d* slices \\(max \\d+ ms\\)": 3
         },
         "logForbid": {
           "^atlas:rebase MISMATCH ": 0,
@@ -313,7 +333,8 @@
           "^atlas:rebase RESULT (PASS slide|CHECKED slide)": 0,
           "^atlas:rebase RESULT REFUSED (off|damaged|not-sim-thread|busy|mono-worker-unknown|mono-worker-busy|route-worker-unparkable|route-worker-busy|s3-ini-absent|main-not-running|list-changed|no-world|saving|no-routing-graph|no-object-or-physics-service|graph-shape|list-shape|out-of-memory|snapshot-full|step-|slide-|routing-rebuild-pending)": 0,
           "^atlas:rebase bytes: .*: DIFFER$": 0,
-          "^atlas:rebase window: check refused|^atlas:rebase window save: ": 0
+          "^atlas:rebase window: check refused|^atlas:rebase window save: ": 0,
+          "^atlas:rebase pass Rd .* ms in \\d+ slices \\(max [1-9]\\d{2,} ms\\)": 0
         }
       },
       "run": {
@@ -373,7 +394,8 @@
           "^atlas:rebase RESULT (PASS slide|CHECKED slide)": 0,
           "^atlas:rebase RESULT REFUSED (off|damaged|not-sim-thread|busy|mono-worker-unknown|mono-worker-busy|route-worker-unparkable|route-worker-busy|s3-ini-absent|main-not-running|list-changed|no-world|saving|no-routing-graph|no-object-or-physics-service|graph-shape|list-shape|out-of-memory|snapshot-full|step-|slide-|routing-rebuild-pending)": 0,
           "^atlas:rebase bytes: .*: DIFFER$": 0,
-          "^atlas:rebase window: check refused|^atlas:rebase window save: ": 0
+          "^atlas:rebase window: check refused|^atlas:rebase window save: ": 0,
+          "^atlas:rebase pass Rd .* ms in \\d+ slices \\(max [1-9]\\d{2,} ms\\)": 0
         }
       },
       "run": {
@@ -429,7 +451,8 @@
           "^atlas:rebase RESULT (PASS slide|CHECKED slide)": 0,
           "^atlas:rebase RESULT REFUSED (off|damaged|not-sim-thread|busy|mono-worker-unknown|mono-worker-busy|route-worker-unparkable|route-worker-busy|s3-ini-absent|main-not-running|list-changed|no-world|saving|no-routing-graph|no-object-or-physics-service|graph-shape|list-shape|out-of-memory|snapshot-full|step-|slide-|routing-rebuild-pending)": 0,
           "^atlas:rebase bytes: .*: DIFFER$": 0,
-          "^atlas:rebase window: check refused|^atlas:rebase window save: ": 0
+          "^atlas:rebase window: check refused|^atlas:rebase window save: ": 0,
+          "^atlas:rebase pass Rd .* ms in \\d+ slices \\(max [1-9]\\d{2,} ms\\)": 0
         }
       },
       "run": {
@@ -485,7 +508,8 @@
           "^atlas:rebase RESULT REFUSED (off|damaged|not-sim-thread|busy|mono-worker-unknown|mono-worker-busy|route-worker-unparkable|route-worker-busy|s3-ini-absent|main-not-running|list-changed|no-world|saving|no-routing-graph|no-object-or-physics-service|graph-shape|list-shape|out-of-memory|snapshot-full|step-|slide-|routing-rebuild-pending)": 0,
           "^atlas:rebase bytes: .*: DIFFER$": 0,
           "^atlas:rebase window: check refused|^atlas:rebase window save: ": 0,
-          "^atlas:rebase hhwatch tick ": 0
+          "^atlas:rebase hhwatch tick ": 0,
+          "^atlas:rebase pass Rd .* ms in \\d+ slices \\(max [1-9]\\d{2,} ms\\)": 0
         }
       },
       "run": {
