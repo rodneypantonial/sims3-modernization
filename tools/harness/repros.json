@@ -127447,6 +127447,7 @@
         "note": "EA save under a new name; the SaveBracket handler rebase (order 30) writes the window sidecar after it"
       },
       {
+        "timeoutS": 600,
         "cmd": "load_save",
         "args": {
           "file": "AtlasRebaseP3-T6.sims3",
