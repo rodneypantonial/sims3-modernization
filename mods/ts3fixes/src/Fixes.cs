@@ -506,6 +506,7 @@ namespace Ts3Fixes
             ApplyScriptHotSpots();
             ApplyVenueMemo();
             ApplyExactMemos();  // lane L4 1115: permamemo, buffremovenoop, catnamecache (ExactMemos.cs), off by default
+            ApplySimDescIndex();  // docs/359: simdescindex (SimDescIndex.cs), off by default
             ApplyWriterMemos();  // docs/275 Z1 zdemptyout + M1 decaymemo (WriterMemos.cs), off by default
             ApplyDoorMirror();
             ApplyLaneSnap();  // docs/807: unseenlanesnap (ON 2026-11-20, unseen townies): portal other-lane replans
@@ -1637,6 +1638,7 @@ namespace Ts3Fixes
         // [1671-1698] deadrefdelta / deadrefslimuse / deadrefdeltaverify (DeadRefsDelta.cs, docs/336): see the list there
         // [1707-1714] deadrefslimuse pins (DeadRefsPin.cs), [1715-1726] deadrefperlot (DeadRefsPerLot.cs), docs/336 §9
         // [1744-1757] deadrefdescrev (DeadRefsDescRev.cs, docs/333 LC-7): see the list there
+        // [1899-1922] simdescindex (SimDescIndex.cs, docs/359): see the list there
         // [1518-1529] docs/321 lane 0 / H1 / H3 table fill (Caps.cs, always on): AutShadow requests capped / by objects / by pairs /
         // most objects / most pairs; NearVenue groups over 32 / most open lots; spawnerskip hw / clears; backoff hw / clears; cookclick hw.
         // [1658-1661] deadrefexact (DeadRefs.cs, docs/334): partitions, objects in the last one, shared event lists, re-reads; [1669-1670] deadrefexactverify lists compared / differed
@@ -2774,6 +2776,7 @@ namespace Ts3Fixes
                 case "deadrefexactverify": return false;  // docs/334, OFF, test only: partition lists compared with the filter passes
                 case "deadrefdelta": return Instantiator.kDeadRefDelta;  // docs/336, OFF (LC-5: owner / handler / cooking holders stepped from a holder index on event passes)
                 case "deadrefslimuse": return Instantiator.kDeadRefSlimUse;  // docs/336, OFF (needs deadrefdelta: phase 10 walks only objects with a use list)
+                case "simdescindex": case "simdescindexverify": return false;  // docs/359, OFF: SimDescription.Find from the description index (SimDescIndex.cs); verify = every answered lookup compared
                 case "deadrefperlot": return Instantiator.kDeadRefPerLot;  // docs/336 §9, OFF (LC-6a: typed phases gather from per-lot lists)
                 case "deadrefdescrev": return Instantiator.kDeadRefDescRev;  // docs/333 LC-7, OFF (phase 4 from a reverse index of description references)
                 case "deadrefdeltaverify": return false;  // docs/336, OFF, test only: objects outside the index checked for gone holders

@@ -152,6 +152,78 @@ namespace Ts3Fixes
             return m != null && callee(m, pushes, false);
         }
 
+        // simdescindex (docs/359 §5), set by the caller around its scan; null / false (the default) changes nothing for
+        // other scans. CallTargets: targets named as methods, "Full.Type::Method" -> kind. One that is also a key of
+        // `lists` is a getter that returns a target list (judged like a load of the list field); any other is a store (a
+        // setter), unless its receiver is a local that only ever holds an object created in this method (FreshReceiver).
+        // AliasLocals: a target list stored to a local is judged at every load of that local instead of counting as a write.
+        public static Dictionary<string, int> CallTargets;
+        public static bool AliasLocals;
+
+        static int LocStore(Ins i, byte[] il) { return i.Op >= 0x0A && i.Op <= 0x0D ? i.Op - 0x0A : i.Op == 0x13 ? il[i.At + 1] : i.Op == 0xFE0E ? BitConverter.ToUInt16(il, i.At + 2) : -1; }
+        static int LocLoad(Ins i, byte[] il) { return i.Op >= 0x06 && i.Op <= 0x09 ? i.Op - 0x06 : i.Op == 0x11 ? il[i.At + 1] : i.Op == 0xFE0C ? BitConverter.ToUInt16(il, i.At + 2) : -1; }
+        static int LocAddr(Ins i, byte[] il) { return i.Op == 0x12 ? il[i.At + 1] : i.Op == 0xFE0D ? BitConverter.ToUInt16(il, i.At + 2) : -1; }
+
+        // ListSafe, or (AliasLocals) the list goes to a local whose every load is ListSafe and whose address is never taken.
+        // The local may hold other lists at other times: those loads are judged too (over-counting costs speed only).
+        static bool ListSafeAlias(List<Ins> ins, int x, byte[] il, Resolver resolve, Callee callee)
+        {
+            if (ListSafe(ins, x, resolve, callee)) return true;
+            if (!AliasLocals || x + 1 >= ins.Count) return false;
+            int n = LocStore(ins[x + 1], il);
+            if (n < 0) return false;
+            for (int y = 0; y < ins.Count; y++)
+            {
+                if (LocAddr(ins[y], il) == n) return false;
+                if (LocLoad(ins[y], il) == n && !ListSafe(ins, y, resolve, callee)) return false;
+            }
+            return true;
+        }
+
+        // The setter called at ins[x] (receiver, one value) gets a receiver that cannot be in a target list yet: a local
+        // whose every store is a `newobj` of the setter's class, whose address is never taken, with no call into a class
+        // that declares a target list between the first such store and the setter. Anything not plainly that is a write.
+        static bool FreshReceiver(List<Ins> ins, int x, byte[] il, Dictionary<int, bool> targets, MethodBase setter, Dictionary<string, bool> lists, Resolver resolve)
+        {
+            if (setter.IsStatic || setter.GetParameters().Length != 1) return false;
+            int want = 2, n = -1;
+            for (int y = x - 1; y >= 0 && n < 0; y--)
+            {
+                if (targets.ContainsKey(ins[y + 1].At)) return false; // another path may bring the receiver
+                int o = ins[y].Op;
+                if (o == 0x7B || (o >= 0x67 && o <= 0x6E)) { if (want == 1) return false; continue; } // ldfld, conv.*: one value for one
+                if (!SimplePush(o)) return false;
+                if (--want == 0) { n = LocLoad(ins[y], il); if (n < 0) return false; }
+            }
+            if (n < 0) return false;
+            int first = -1;
+            for (int y = 0; y < ins.Count; y++)
+            {
+                if (LocAddr(ins[y], il) == n) return false;
+                if (LocStore(ins[y], il) != n) continue;
+                if (y == 0 || ins[y - 1].Op != 0x73 || targets.ContainsKey(ins[y].At)) return false;
+                MemberInfo c = resolve(ins[y - 1].Tok);
+                if (c == null || c.DeclaringType != setter.DeclaringType) return false;
+                if (first < 0) first = y;
+            }
+            if (first < 0 || first > x) return false;
+            for (int y = first; y < x; y++)
+            {
+                if (ins[y].Op != 0x28 && ins[y].Op != 0x6F && ins[y].Op != 0x73) continue;
+                MemberInfo c = resolve(ins[y].Tok);
+                string dt = c != null && c.DeclaringType != null ? c.DeclaringType.FullName : null;
+                if (dt == null) { if (c == null) return false; continue; }
+                foreach (string k in lists.Keys)
+                {
+                    string owner = k.Substring(0, k.IndexOf("::"));
+                    int plus = owner.IndexOf('+');
+                    if (plus > 0) owner = owner.Substring(0, plus);
+                    if (dt == owner || dt.StartsWith(owner + "+")) return false;
+                }
+            }
+            return true;
+        }
+
         // Kinds this body writes. fields: target "Type::field" name -> kind; lists: the targets that are lists; callee: the
         // check for a target passed on (null: passing it on is a write).
         public static int ScanIl(byte[] il, Resolver resolve, Dictionary<string, int> fields, Dictionary<string, bool> lists, Callee callee)
@@ -226,8 +298,21 @@ namespace Ts3Fixes
                         int g = Reflective(resolve(ins[x].Tok));
                         if (g == 2) { mask = KAll; Reflect = true; Hit = (Hit == null ? "" : Hit + "; ") + "IL_" + ins[x].At.ToString("x4") + " " + Through(ins, x, resolve) + " (every kind)"; }
                         else if (g == 1 && !byName) { byName = true; Hit = (Hit == null ? "" : Hit + "; ") + "IL_" + ins[x].At.ToString("x4") + " " + Through(ins, x, resolve) + " (by name)"; }
-                        continue;
+                        if (g != 0 || CallTargets == null) continue;
                     }
+                }
+                if (CallTargets != null && (op == 0x28 || op == 0x6F))
+                {
+                    MethodBase cm = resolve(ins[x].Tok) as MethodBase;
+                    string cn = cm != null && cm.DeclaringType != null ? cm.DeclaringType.FullName + "::" + cm.Name : null;
+                    int ck;
+                    if (cn != null && CallTargets.TryGetValue(cn, out ck) && (mask & ck) != ck
+                        && !(lists.ContainsKey(cn) ? ListSafeAlias(ins, x, il, resolve, callee) : FreshReceiver(ins, x, il, targets, cm, lists, resolve)))
+                    {
+                        mask |= ck;
+                        if (Hit == null || Hit.Split(';').Length < 2) Hit = (Hit == null ? "" : Hit + "; ") + "IL_" + ins[x].At.ToString("x4") + " call " + cn;
+                    }
+                    continue;
                 }
                 bool store = op == 0x7D || op == 0x80, addr = op == 0x7C || op == 0x7F, load = op == 0x7B || op == 0x7E;
                 if (!store && !addr && !load) continue;
@@ -241,7 +326,7 @@ namespace Ts3Fixes
                     continue;
                 }
                 if (addr) { if (!RefSafe(ins, x, resolve, callee)) { mask |= kind; NoteHit(ins, x, name, resolve); } continue; }
-                if (lists.ContainsKey(name) && !ListSafe(ins, x, resolve, callee)) { mask |= kind; NoteHit(ins, x, name, resolve); }
+                if (lists.ContainsKey(name) && !ListSafeAlias(ins, x, il, resolve, callee)) { mask |= kind; NoteHit(ins, x, name, resolve); }
             }
             if (byName && named != 0) { mask |= named; Reflect = true; }
             return mask;

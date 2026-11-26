@@ -36,8 +36,22 @@ static class DescWriterScanOffline
         // DWS_JOBS=1 (docs/336 §14 census): only CareerManager.mJob / mSchool stores, EA assemblies included, every writer listed
         bool jobs = Environment.GetEnvironmentVariable("DWS_JOBS") == "1";
         if (jobs) { foreach (string k in new List<string>(fields.Keys)) if (!k.StartsWith("Sims3.Gameplay.Careers.CareerManager::")) fields.Remove(k); lists.Clear(); }
+        // DWS_SIMDESC=1 (docs/359 §5): the simdescindex targets instead (one kind, printed as "coworkers"; no pins)
+        bool sdi = Environment.GetEnvironmentVariable("DWS_SIMDESC") == "1";
+        if (sdi)
+        {
+            const string hh = "Sims3.Gameplay.CAS.Household", mem = "Sims3.Gameplay.CAS.Household+Members", sd = "Sims3.Gameplay.CAS.SimDescription";
+            fields.Clear(); lists.Clear();
+            fields[hh + "::sHouseholdList"] = 1; fields[hh + "::mMembers"] = 1; fields[mem + "::mAllSimDescriptions"] = 1; fields[sd + "::mSimDescriptionId"] = 1;
+            Dictionary<string, int> calls = new Dictionary<string, int>();
+            calls[hh + "::get_AllSimDescriptions"] = 1; calls[mem + "::get_AllSimDescriptionList"] = 1; calls[sd + "::set_SimDescriptionId"] = 1;
+            lists[hh + "::sHouseholdList"] = true; lists[mem + "::mAllSimDescriptions"] = true;
+            lists[hh + "::get_AllSimDescriptions"] = true; lists[mem + "::get_AllSimDescriptionList"] = true;
+            DescWriterScan.CallTargets = calls; DescWriterScan.AliasLocals = true;
+        }
         Dictionary<string, bool> allowed = new Dictionary<string, bool>();
-        foreach (string k in new string[] { "Ts3Fixes.Fixes::DescriptionHolders", "Ts3Fixes.Fixes::DdSetPregnancy", "Ts3Fixes.Fixes::TakeARiskCheck", "Ts3Fixes.Fixes::.cctor" }) allowed[k] = true;
+        if (sdi) allowed["Ts3Agent.Handlers::ListSims"] = allowed["Ts3Fixes.Fixes::.cctor"] = true; // as SimDescIndex.cs SdiScan
+        else foreach (string k in new string[] { "Ts3Fixes.Fixes::DescriptionHolders", "Ts3Fixes.Fixes::DdSetPregnancy", "Ts3Fixes.Fixes::TakeARiskCheck", "Ts3Fixes.Fixes::.cctor" }) allowed[k] = true;
         string[] core = { "mscorlib", "System", "System.Xml", "ScriptCore", "SimIFace", "Sims3GameplaySystems", "Sims3GameplayObjects", "Sims3Metadata", "Sims3StoreObjects", "UI" };
         DescWriterScan.Core = delegate(Assembly x) { return Array.IndexOf(core, x.GetName().Name) >= 0; };
         DescWriterScan.Result all = new DescWriterScan.Result();
@@ -84,7 +98,7 @@ static class DescWriterScanOffline
             // pinned writers (LC-7c): a hash match counts as covered, as when the game installs its hook
             Dictionary<string, bool> al = new Dictionary<string, bool>(allowed);
             List<string> mism = new List<string>();
-            foreach (KeyValuePair<DescWriterScan.Pin, MethodBase> pm in DescWriterScan.MatchPins(a, DescWriterScan.Pins, mism))
+            if (!sdi) foreach (KeyValuePair<DescWriterScan.Pin, MethodBase> pm in DescWriterScan.MatchPins(a, DescWriterScan.Pins, mism))
             {
                 DescWriterScan.Cover(al, pm.Value);
                 Console.WriteLine(a.GetName().Name + ": pinned " + pm.Key.Key + (pm.Key.Hook != null ? " (hook " + pm.Key.Hook + ")" : " (no hook: event or removals only)"));
