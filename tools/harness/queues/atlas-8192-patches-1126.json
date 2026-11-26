@@ -1,0 +1,280 @@
+{
+  "note": "atlas-8192-patches-1126: Boundless Atlas 8192 m in-memory patches (its docs/024; designs its docs/008 B1-B3, docs/010, docs/019), atlas.asi 0.2.0-w8192 with [World8192] Routing=1, PaintIndex=1, PhysicsRoot=1. NOT RUN: prepared 2026-11-26, other jobs had the game. DEPENDS ON feature/atlas-p0-load-1126 being merged first: the queue.ts key extraAsi with tools/harness/extra-asi.ts, the defaultIni read-back, the repro atlas-p0-load-2048 and the Bin restore in tools/turbo-compat.ts come from that branch; this branch (based on master) adds only this file and the repro atlas-8192-load-thinu-8192 (both branches append to repros.json: keep both entries at the merge). Dry-run 2026-11-26 on a throwaway merge of the two branches. Correctness / discovery, no timing claim. Bin state apex (tools/turbo-compat.ts snapshot -> state apex -> restore). PREP (game closed, all outside git): boundless-atlas native/atlas/build.cmd, copy out/atlas.asi to <s3m>/game-copy/atlas-w8192/atlas.asi and put its sha256 into every job when it was rebuilt (the pinned bytes are the build of 2026-11-26 18:47:59, self-check 163 of 163); node tools/world-empty.ts build \"<s3m>/game-copy/worlds/Sunset Valley.world\" <s3m>/game-copy/worlds/p0/AtlasP0thinU_8192.world --size 8192 --thin --uniform-grid; back up <Documents>/Electronic Arts/The Sims 3; node tools/world-gen.ts install for AtlasP0thin_2048.world and AtlasP0thinU_8192.world. AFTER: the same with --uninstall. WORLD GATE: the 8192 m jobs wait until a generated or CAW-made world of that size loads at all (Atlas docs/014: the thin 8192 m world without the uniform grid crashed at 0xC2C1B5; the uniform-grid 4096 m load is job 3 of atlas-p0-caw-1126 on the P0 branch). Job 1 needs no large world and can run first. Read from each job log: the atlas.log lines (one per site: installed / skipped (reason)), the w8192 counters line, memory lines, script errors, crash / hang capture. By hand, because extraAsi has no logForbid yet: no line 'w8192 routing: fallback to the stored 14 bits', no FAILED, no PARTIAL. What these jobs do NOT prove: a chunk above 16,383 read back (the thin world has waypoints only up to chunk 16,191) and a version-4 paint map (the generator does not write one yet); both need the strip world of Atlas docs/008 P3 and a wide-format writer (Atlas docs/024 §7). No bisect on a failure: static triage first.",
+  "agentPackage": "game-copy/ts3agent.package.m1126",
+  "stopQueueOnFail": false,
+  "regexCases": {
+    "^ts3native 0\\.36\\.306-m1126b ": {
+      "match": [
+        "ts3native 0.36.306-m1126b 2026-11-26 18:37:48"
+      ],
+      "noMatch": [
+        "ts3native 0.36.305-m1124d 2026-11-24 13:40:00",
+        "ts3native 0.36.306-m1126 2026-11-26 10:00:00"
+      ]
+    },
+    "^OK   ea fix: PortalFlagRefs ": {
+      "match": [
+        "OK   ea fix: PortalFlagRefs (docs/67 §30.5): lot portal blocked-flag writes through pairs outside R are skipped (0x0082A1CF, 0x0082B6B1)"
+      ],
+      "noMatch": [
+        "SKIP ea fix: PortalFlagRefs: bytes at 0x0082A1CF / 0x0082B6B1 differ (another mod or a probe build owns them): not installed",
+        "OK   ea fix: WorldAStarRefs (docs/67 §30): world A* neighbours outside the routing graph are skipped (0x00676F2A)"
+      ]
+    },
+    "^atlas 0\\.2\\.0-w8192 built .*, TS3W\\.exe link stamp 0x52DEC247$": {
+      "match": [
+        "atlas 0.2.0-w8192 built Nov 26 2026 18:47:59, TS3W.exe link stamp 0x52DEC247"
+      ],
+      "noMatch": [
+        "atlas 0.2.0-w8192 built Nov 26 2026 18:47:59, rundll32.exe link stamp 0xB91766EA",
+        "atlas 0.1.1-p0 built Nov 26 2026 17:35:41, TS3W.exe link stamp 0x52DEC247"
+      ]
+    },
+    "^physics root: 4096 -> 8192 m at 0x00FEFBCC, read back 0x46000000, \\[World8192\\] PhysicsRoot=1$": {
+      "match": [
+        "physics root: 4096 -> 8192 m at 0x00FEFBCC, read back 0x46000000, [World8192] PhysicsRoot=1"
+      ],
+      "noMatch": [
+        "physics root: off (PhysicsRootM=0), 0x00FEFBCC holds 4096",
+        "physics root: 4096 -> 8192 m at 0x00FEFBCC, read back 0x45800000 (READ-BACK DIFFERS), [World8192] PhysicsRoot=1",
+        "physics root: SKIP address not mapped (PhysicsRootM=8192)"
+      ]
+    },
+    "^w8192 self-check: PASS \\(\\d+ checks, 0 failed\\)$": {
+      "match": [
+        "w8192 self-check: PASS (163 checks, 0 failed)"
+      ],
+      "noMatch": [
+        "w8192 self-check: FAIL (163 checks, 2 failed)",
+        "w8192: SKIP self-check failed; Routing=1 and PaintIndex=1 not installed",
+        "p1 self-check: PASS (28 checks, 0 failed), page format version 1, header 64 bytes"
+      ]
+    },
+    "^w8192 Routing R[1-7] 0x00[0-9A-F]{6}: installed \\(\\d bytes, expected bytes matched, read back ok\\)$": {
+      "match": [
+        "w8192 Routing R1 0x0063DC60: installed (5 bytes, expected bytes matched, read back ok)",
+        "w8192 Routing R7 0x0082A1D4: installed (6 bytes, expected bytes matched, read back ok)"
+      ],
+      "noMatch": [
+        "w8192 Routing R1 0x0063DC60: skipped (bytes differ; found E9 12 34 56 78)",
+        "w8192 Routing R2 0x00654E83: skipped (another Routing site differs, the switch is all-or-nothing)",
+        "w8192 Routing R3 0x00655514: FAILED (read-back differs)",
+        "w8192 PaintIndex header bound 0x00C21A85: installed (6 bytes, expected bytes matched, read back ok)"
+      ]
+    },
+    "^w8192 Routing R7 0x0082A1D4: skipped \\(ts3native\\.ini \\[EaCrashFixes\\] PortalFlagRefs=1 owns ": {
+      "match": [
+        "w8192 Routing R7 0x0082A1D4: skipped (ts3native.ini [EaCrashFixes] PortalFlagRefs=1 owns 0x0082A1CF..0x0082A1D9; its stub keeps the 14-bit decode)"
+      ],
+      "noMatch": [
+        "w8192 Routing R7 0x0082A1D4: installed (6 bytes, expected bytes matched, read back ok)",
+        "w8192 Routing R7 0x0082A1D4: skipped (a jump is already at 0x0082A1CF (another module owns the site))"
+      ]
+    },
+    "^w8192 Routing: 6 of 7 sites installed$": {
+      "match": [
+        "w8192 Routing: 6 of 7 sites installed"
+      ],
+      "noMatch": [
+        "w8192 Routing: 7 of 7 sites installed",
+        "w8192 Routing: 0 of 7 sites installed (not installed)",
+        "w8192 Routing: 4 of 7 sites installed (PARTIAL)",
+        "w8192 Routing: off (Routing=0)"
+      ]
+    },
+    "^w8192 Routing: 7 of 7 sites installed$": {
+      "match": [
+        "w8192 Routing: 7 of 7 sites installed"
+      ],
+      "noMatch": [
+        "w8192 Routing: 6 of 7 sites installed",
+        "w8192 Routing: 0 of 7 sites installed (not installed)",
+        "w8192 Routing: off (Routing=0)"
+      ]
+    },
+    "^w8192 PaintIndex .* 0x00C2[0-9A-F]{4}: installed \\(\\d+ bytes, expected bytes matched, read back ok\\)$": {
+      "match": [
+        "w8192 PaintIndex reader 1 index 0x00C23BD4: installed (15 bytes, expected bytes matched, read back ok)",
+        "w8192 PaintIndex saver flag write 2 0x00C22905: installed (5 bytes, expected bytes matched, read back ok)"
+      ],
+      "noMatch": [
+        "w8192 PaintIndex reader 2 index 0x00C23F4A: skipped (bytes differ; found 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90)",
+        "w8192 PaintIndex saver 1 tag 0x00C22A9B: FAILED (VirtualProtect failed)",
+        "w8192 Routing R1 0x0063DC60: installed (5 bytes, expected bytes matched, read back ok)"
+      ]
+    },
+    "^w8192 PaintIndex: 7 of 7 sites installed$": {
+      "match": [
+        "w8192 PaintIndex: 7 of 7 sites installed"
+      ],
+      "noMatch": [
+        "w8192 PaintIndex: 0 of 7 sites installed (not installed)",
+        "w8192 PaintIndex: 3 of 7 sites installed (PARTIAL)",
+        "w8192 PaintIndex: off (PaintIndex=0)"
+      ]
+    },
+    "^scene quadtree: root 8192 x \\d+ x 8192 m, depth 8$": {
+      "match": [
+        "scene quadtree: root 8192 x 1024 x 8192 m, depth 8"
+      ],
+      "noMatch": [
+        "scene quadtree: root 2048 x 1024 x 2048 m, depth 6",
+        "scene quadtree: SKIP not the expected game image",
+        "scene quadtree: root 8192 x 1024 x 4096 m, depth 8"
+      ]
+    },
+    "^w8192 counters: routing graph 256 x 256 chunks, rebuilt [1-9]\\d* \\(above 16383: 0\\), fallback 0; ": {
+      "match": [
+        "w8192 counters: routing graph 256 x 256 chunks, rebuilt 412 (above 16383: 0), fallback 0; paint wide tiles read 0 (largest index 0), read fails 0, tags written v3 0 v4 0, wide tiles written 0"
+      ],
+      "noMatch": [
+        "w8192 counters: routing graph 256 x 256 chunks, rebuilt 412 (above 16383: 0), fallback 3; paint wide tiles read 0 (largest index 0), read fails 0, tags written v3 0 v4 0, wide tiles written 0",
+        "w8192 counters: routing graph 256 x 256 chunks, rebuilt 0 (above 16383: 0), fallback 0; paint wide tiles read 0 (largest index 0), read fails 0, tags written v3 1 v4 0, wide tiles written 0",
+        "w8192 counters: routing graph 256 x 256 chunks, rebuilt 412 (above 16383: 9), fallback 0; paint wide tiles read 0 (largest index 0), read fails 0, tags written v3 0 v4 0, wide tiles written 0",
+        "w8192 counters: routing graph 64 x 64 chunks, rebuilt 5 (above 16383: 0), fallback 0; paint wide tiles read 0 (largest index 0), read fails 0, tags written v3 0 v4 0, wide tiles written 0"
+      ]
+    }
+  },
+  "jobs": [
+    {
+      "id": "atlas-8192-install-2048",
+      "note": "[est 8 min] Smoke on a world that is known to load (thin 2048 m, PASS on the P0 branch): all three switches on, sims3-modernization PortalFlagRefs as shipped (1), so Atlas stands down at R7. Pass: self-check PASS in the game process, 6 routing sites + 7 paint sites installed with read-back, R7 skipped with its reason, physics root 8192, in_world, 2 min alive, no script error. On this 64 x 64 chunk graph every stub returns the vanilla 14 bits and a version-3 map is read as vanilla, so the game must behave as without the module.",
+      "asi": "game-copy/ts3native.asi.m1126b",
+      "iniBase": "game-copy/ts3native.ini.m1126b",
+      "fixesPackage": "game-copy/ts3fixes.package.m1126b",
+      "pinReason": "master set m1126b (0.36.306-m1126b asi + ini, ts3fixes m1126b, agent m1126), the current master build set; no sims3-modernization code change in this lane. Extra module: boundless-atlas native/atlas atlas.asi 0.2.0-w8192 (game-copy/atlas-w8192/atlas.asi, built by its build.cmd, bytes pinned by extraAsi.sha256).",
+      "save": "menu",
+      "noiseCheck": false,
+      "scriptErrorsMax": 0,
+      "gameArgs": [
+        "-disablestoryprogression"
+      ],
+      "timeoutMin": 25,
+      "extraAsi": {
+        "asi": "game-copy/atlas-w8192/atlas.asi",
+        "sha256": "590f841b2dcd2917bb01561c22bf47555a7a6ba6492e250fc03d3dde7ec53543",
+        "ini": {
+          "World8192.Routing": 1,
+          "World8192.PaintIndex": 1,
+          "World8192.PhysicsRoot": 1,
+          "WorldSize.PhysicsRootM": 0
+        },
+        "logRequire": {
+          "^atlas 0\\.2\\.0-w8192 built .*, TS3W\\.exe link stamp 0x52DEC247$": 1,
+          "^physics root: 4096 -> 8192 m at 0x00FEFBCC, read back 0x46000000, \\[World8192\\] PhysicsRoot=1$": 1,
+          "^w8192 self-check: PASS \\(\\d+ checks, 0 failed\\)$": 1,
+          "^w8192 Routing R[1-7] 0x00[0-9A-F]{6}: installed \\(\\d bytes, expected bytes matched, read back ok\\)$": 6,
+          "^w8192 Routing R7 0x0082A1D4: skipped \\(ts3native\\.ini \\[EaCrashFixes\\] PortalFlagRefs=1 owns ": 1,
+          "^w8192 Routing: 6 of 7 sites installed$": 1,
+          "^w8192 PaintIndex .* 0x00C2[0-9A-F]{4}: installed \\(\\d+ bytes, expected bytes matched, read back ok\\)$": 7,
+          "^w8192 PaintIndex: 7 of 7 sites installed$": 1
+        }
+      },
+      "run": {
+        "repro": "atlas-p0-load-2048"
+      },
+      "logRequire": {
+        "^ts3native 0\\.36\\.306-m1126b ": 1,
+        "^OK   ea fix: PortalFlagRefs ": 1
+      }
+    },
+    {
+      "id": "atlas-8192-load-thinu-8192",
+      "note": "[est 15 min] Thin 8192 m world with the uniform id grid, all three switches on, PortalFlagRefs as shipped (R7 left to the mod), Default.ini SceneQuadTree=8192,512,8. Pass: install lines as job 1, in_world, 2 min of camera poses, and a counters line with the 256 x 256 graph, rebuilt > 0, nothing above chunk 16,383 and fallback 0 (Atlas docs/010 I-010-2: every portal with a reference has its position set). A missing counters line means no Sim crossed a lot portal in the 2 min (not reached, rerun longer), not a patch failure. Kill criterion as P0: largest free under about 1.2 GB after the load.",
+      "asi": "game-copy/ts3native.asi.m1126b",
+      "iniBase": "game-copy/ts3native.ini.m1126b",
+      "fixesPackage": "game-copy/ts3fixes.package.m1126b",
+      "pinReason": "master set m1126b (0.36.306-m1126b asi + ini, ts3fixes m1126b, agent m1126), the current master build set; no sims3-modernization code change in this lane. Extra module: boundless-atlas native/atlas atlas.asi 0.2.0-w8192 (game-copy/atlas-w8192/atlas.asi, built by its build.cmd, bytes pinned by extraAsi.sha256).",
+      "save": "menu",
+      "noiseCheck": false,
+      "scriptErrorsMax": 0,
+      "gameArgs": [
+        "-disablestoryprogression"
+      ],
+      "timeoutMin": 25,
+      "defaultIni": {
+        "Config.SceneQuadTree": "8192,512,8"
+      },
+      "extraAsi": {
+        "asi": "game-copy/atlas-w8192/atlas.asi",
+        "sha256": "590f841b2dcd2917bb01561c22bf47555a7a6ba6492e250fc03d3dde7ec53543",
+        "ini": {
+          "World8192.Routing": 1,
+          "World8192.PaintIndex": 1,
+          "World8192.PhysicsRoot": 1,
+          "WorldSize.PhysicsRootM": 0
+        },
+        "logRequire": {
+          "^atlas 0\\.2\\.0-w8192 built .*, TS3W\\.exe link stamp 0x52DEC247$": 1,
+          "^physics root: 4096 -> 8192 m at 0x00FEFBCC, read back 0x46000000, \\[World8192\\] PhysicsRoot=1$": 1,
+          "^w8192 self-check: PASS \\(\\d+ checks, 0 failed\\)$": 1,
+          "^w8192 Routing R[1-7] 0x00[0-9A-F]{6}: installed \\(\\d bytes, expected bytes matched, read back ok\\)$": 6,
+          "^w8192 Routing R7 0x0082A1D4: skipped \\(ts3native\\.ini \\[EaCrashFixes\\] PortalFlagRefs=1 owns ": 1,
+          "^w8192 Routing: 6 of 7 sites installed$": 1,
+          "^w8192 PaintIndex .* 0x00C2[0-9A-F]{4}: installed \\(\\d+ bytes, expected bytes matched, read back ok\\)$": 7,
+          "^w8192 PaintIndex: 7 of 7 sites installed$": 1,
+          "^scene quadtree: root 8192 x \\d+ x 8192 m, depth 8$": 1,
+          "^w8192 counters: routing graph 256 x 256 chunks, rebuilt [1-9]\\d* \\(above 16383: 0\\), fallback 0; ": 1
+        }
+      },
+      "run": {
+        "repro": "atlas-8192-load-thinu-8192"
+      },
+      "logRequire": {
+        "^ts3native 0\\.36\\.306-m1126b ": 1,
+        "^OK   ea fix: PortalFlagRefs ": 1
+      }
+    },
+    {
+      "id": "atlas-8192-load-thinu-8192-r7",
+      "note": "[est 15 min] Job 2 with sims3-modernization [EaCrashFixes] PortalFlagRefs=0, so Atlas owns R7 too (Atlas docs/010 J5, the other arm). Pass: 7 of 7 routing sites installed, the mod's PortalFlagRefs line absent (switch read-back), everything else as job 2.",
+      "asi": "game-copy/ts3native.asi.m1126b",
+      "iniBase": "game-copy/ts3native.ini.m1126b",
+      "fixesPackage": "game-copy/ts3fixes.package.m1126b",
+      "pinReason": "master set m1126b (0.36.306-m1126b asi + ini, ts3fixes m1126b, agent m1126), the current master build set; no sims3-modernization code change in this lane. Extra module: boundless-atlas native/atlas atlas.asi 0.2.0-w8192 (game-copy/atlas-w8192/atlas.asi, built by its build.cmd, bytes pinned by extraAsi.sha256).",
+      "save": "menu",
+      "noiseCheck": false,
+      "scriptErrorsMax": 0,
+      "gameArgs": [
+        "-disablestoryprogression"
+      ],
+      "timeoutMin": 25,
+      "ini": {
+        "EaCrashFixes.PortalFlagRefs": 0
+      },
+      "defaultIni": {
+        "Config.SceneQuadTree": "8192,512,8"
+      },
+      "extraAsi": {
+        "asi": "game-copy/atlas-w8192/atlas.asi",
+        "sha256": "590f841b2dcd2917bb01561c22bf47555a7a6ba6492e250fc03d3dde7ec53543",
+        "ini": {
+          "World8192.Routing": 1,
+          "World8192.PaintIndex": 1,
+          "World8192.PhysicsRoot": 1,
+          "WorldSize.PhysicsRootM": 0
+        },
+        "logRequire": {
+          "^atlas 0\\.2\\.0-w8192 built .*, TS3W\\.exe link stamp 0x52DEC247$": 1,
+          "^physics root: 4096 -> 8192 m at 0x00FEFBCC, read back 0x46000000, \\[World8192\\] PhysicsRoot=1$": 1,
+          "^w8192 self-check: PASS \\(\\d+ checks, 0 failed\\)$": 1,
+          "^w8192 Routing R[1-7] 0x00[0-9A-F]{6}: installed \\(\\d bytes, expected bytes matched, read back ok\\)$": 7,
+          "^w8192 Routing: 7 of 7 sites installed$": 1,
+          "^w8192 PaintIndex .* 0x00C2[0-9A-F]{4}: installed \\(\\d+ bytes, expected bytes matched, read back ok\\)$": 7,
+          "^w8192 PaintIndex: 7 of 7 sites installed$": 1,
+          "^scene quadtree: root 8192 x \\d+ x 8192 m, depth 8$": 1,
+          "^w8192 counters: routing graph 256 x 256 chunks, rebuilt [1-9]\\d* \\(above 16383: 0\\), fallback 0; ": 1
+        }
+      },
+      "run": {
+        "repro": "atlas-8192-load-thinu-8192"
+      },
+      "logRequire": {
+        "^ts3native 0\\.36\\.306-m1126b ": 1
+      },
+      "logForbid": {
+        "^OK   ea fix: PortalFlagRefs ": 0
+      }
+    }
+  ]
+}
