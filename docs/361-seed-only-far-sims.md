@@ -34,8 +34,10 @@ contract), docs/354 (shadow build), docs/359 (`simdescindex`), Atlas docs/007 (p
   in the main world (real placement in a small placement file), and no relationship in the save points at a Sim
   that is not in it. A relationship to a seed-only Sim cannot exist at save time by construction; a pre-save audit
   promotes the Sim if an id slipped through, and stripping is the last resort.
-- **First static check: S1** (§6.2), 1-2 h, decompiled script only: can a household and its descriptions be
-  created without EA's random stream and with chosen ids, and removed again with nothing left in a global list.
+- **First static check S1: passed with five conditions** (§6.4, 2026-11-26). A household can be created with
+  chosen ids and stored outfit keys; the four EA draws left on the path have results we overwrite. EA's dispose
+  path clears the lists except three things we clear ourselves. The reference census cannot be closed by hand
+  (3,418 instance fields), so the leak gate is a weak-reference count in P3.
 
 ## 1. What must stay exact
 
@@ -133,8 +135,9 @@ EA for free.
 - Virtual households: nothing.
 - Promoted households: EA's normal records, written by EA, loadable anywhere.
 - No field of ours, no marker class, no changed format. `SimDescriptionId`s of generated Sims are values from `G`
-  instead of EA's random draw; an id is an opaque 64-bit number to EA [inferred, S1 checks the id source and the
-  collision test].
+  instead of EA's generator. EA's ids are a clock-and-counter code from `0x7CFC00`, not a random draw, but no
+  script code decodes one and EA itself writes stored ids into fresh descriptions [verified, §6.4 item 2].
+  Generated ids set bit 0, which EA's generator never sets.
 
 ### 2.3 Saves, loads and a lost sidecar
 
@@ -340,7 +343,7 @@ worlds only: on an EA world the generator has no lots.
 
 ### 6.2 First static checks (no game run)
 
-- **S1** (first, 1-2 h, decompiled script assemblies):
+- **S1** (first, 1-2 h, decompiled script assemblies; **done, result in §6.4**):
   1. Create path: can `Household` and `SimDescription` be built field by field with a given `SimDescriptionId`
      and given outfit keys, and which calls on that path draw from `RandomUtil` or assign a new id.
   2. Remove path: what `Household.Destroy` / `SimDescription.Dispose` leave behind. Every global list that holds a
@@ -377,6 +380,117 @@ worlds only: on an EA world the generator has no lots.
 10. `seedRelStripped` or `saveSimOutsideWorld` non-zero in a queue that does not force it -> a bug in the audit or
    the census; no default on until explained.
 
+### 6.4 S1 result (2026-11-26, static, Steam 1.67; EA 1.69 not read)
+
+**Verdict: pass with five conditions (C1-C5). Kill criterion 1 is not met.** Read: the decompiled gameplay
+assemblies (file:line below are the local decompile, method names as EA's) and `TS3W.exe` for the id source.
+Method-level search for `RandomUtil`, `RandomGen`, `new Random` and `GenerateGUID` in 30 files; callees were
+followed one level, deeper levels are [inferred]. Ledger: docs/51 §631, V-631-1..8.
+
+**1. Create path.** [verified]
+
+| Step | EA entry | Draws | Bypass |
+|---|---|---|---|
+| household | `Household.Create` (Household.cs:1893) | field initialiser of the telemetry id (Household.cs:441): 1 draw per `new Household`, cannot be avoided | the field is public: overwrite it from `G` |
+| household id | same, static counter (Household.cs:424, 1896) | no draw; each create uses one counter value | none needed: the counter is re-derived at load (Household.cs:1322-1332) |
+| description | the `SimOutfit` constructor (SimDescription.cs:3012), which runs `Init` (3019) | `Init`: handedness (3029) only when the outfit's flags carry none; staggered age (3025 -> AgingManager.cs:1264) when the age changes; allergy (3095 -> HealthManager.cs:243) for every human | bake handedness into the pool outfit or set it after; overwrite the age progress; the allergy field is private (HealthManager.cs:47): write it by reflection or leave it forgettable (C2) |
+| id | `MakeUniqueId` inside `Init` (3077, body 6235) | no random draw: one value from the native id generator (item 2) | afterwards the public id setter (1946), then `MakeUniqueId` again: it keeps an id that is set and unique and resets the three owner ids (6247-6258). EA sets a stored id on a fresh description itself in `MiniSimDescription.UnpackSim` (MiniSimDescription.cs:1300-1303) |
+| join | `Household.Add` (2866) | `LearnInfoAboutHouseholdMember` (InformationLearnedAboutSim.cs:732): a count draw and random known traits, per pair | `AddSilent` (2985) + `OnHouseholdChanged` (SimDescription.cs:3535), then `Relationship.Get` with `checkForAttraction` false (Relationship.cs:1313; the attraction score draws at 1939) and the known-info flags set from `G` |
+| traits, skills, wish, zodiac, names, favourites | `TraitManager.AddElement`, `SkillManager.AddElement` (SkillManager.cs:689) + level, property setters | none in these; the zodiac getter draws when unset (SimDescriptionCore.cs:439), so set it | - |
+| career | `CareerManager.AcquireOccupation` (CareerManager.cs:372) | none for an uncontrolled Sim without a Sim object: boss and co-workers are chosen at random only for the active household (Career.cs:4489, Occupation.cs:3011). Career event timers draw their times (Career.cs:974, 1162) [inferred to be on this path]: forgettable | the level's uniform is built by EA's outfit builder at run time (Career.cs:4224 -> Occupation.cs:3497): the only CAS work on the path. Cheaper: give the job at promotion |
+| not used | `Genetics.MakeSim` / `MakeDescendant` / `AssignTraits`, `GeneticsPet.*`, `OutfitUtils` random parts, `SimUtils.MakeTypicalFamily`, `TraitManager.AddRandomTrait`, `SimDescription.RandomizePreferences` | all draw | never called |
+
+No draw in `OccultManager`, `VisaManager`, `CareerManager`, `SkillManager.AddElement`, the `Relationship` constructor
+(Relationship.cs:521) or the `Genealogy` constructor. So every draw left on the path (telemetry id, staggered age,
+allergy, and handedness if not baked) has a result we overwrite; none decides who the Sim is.
+
+**Outfits from keys need no CAS.** `new SimOutfit(key)` (SimOutfit.cs:347) is a native load of the stored resource;
+`Init` copies age, gender, skin tone and body weights from it (3022-3052); `AddOutfit` is a list insert
+(SimDescriptionCore.cs:1008). EA's outfit builder runs only for a career uniform, an age-up or an EA outfit change.
+
+**2. Ids.** [verified]
+
+- Managed: `MakeUniqueId` loops the generator until `IsSimDescriptionIdUnique` (6190): not 0, not a
+  `MiniSimDescription` key, not in any household, the bin or an urnstone. Callers: `Init`, `Fixup` (3312, only for id
+  0), `ImportContent` (5720, only with the remap flag), bin placement, character import, passport, wishing well. A
+  stored id survives save and load as written.
+- Native: the script call `0x996B90` is `push 0; call 0x7CFC00`, the object id generator of Atlas docs/016. It is
+  not the script random stream. `0x7CFC00` initialises once (`0x7CFAC0`) and repeats `0x7CF930` until the value
+  differs from the last one handed out (`0x11D8900`). `0x7CF930` packs a clock count, a same-tick counter (max
+  `0x100`) and a 16-bit value from `0x7CEC60`; its last shifts leave **bit 0 clear and bit 1 = the argument**, so
+  every id EA generates here has bits 0-1 clear.
+- So the id source is a clock-and-counter code, not a random draw (the fail line of I-631-6 as written). But no
+  script code decodes an id (no arithmetic on a `SimDescriptionId` in the four gameplay assemblies, one use as a
+  cache name), the generator's state is touched only by its own calls, and EA itself writes a stored id into a
+  fresh description. **A chosen id cannot confuse the allocator.** Native consumers take the id as a key [inferred].
+- Collisions: EA tests a new id only against live ids, so it cannot see a virtual household's id. Rule C4: `G` sets
+  bit 0 of every id; no id from EA's generator can then equal it [inferred from the bit layout; ids in shipped
+  worlds and bin files come from the same generator, not checked]. `MakeUniqueId` replaces a duplicate **silently**
+  (and records the old id), so `G` calls the public uniqueness test itself before the setter and counts a hit
+  (`seedIdClash`, must be 0). Each create also takes one value from EA's generator, as any EA create does.
+
+**3. Remove path.** [verified unless marked]
+
+Sequence, as EA's own emigration does it (EmigrateHousehold.cs:116-128): move out, destroy Sim objects, dispose each
+description. The last `Household.Remove` runs `HandleLastSimsDeath` (Household.cs:3796): move out and `Destroy`, which
+ends in `Household.Dispose` (1432) [the native step between the two not read].
+
+| Holder | Cleared by |
+|---|---|
+| household list, delete list | `Household.Dispose` (1470-1473) |
+| member lists | `Members.DisposeEachMember` (251) |
+| lot's household, mailbox, parties on the lot, services | `Lot.MoveOut` (Lot.cs:6093) |
+| shared inventories, real estate, household alarms, persist group | `Household.Dispose` |
+| `Relationship.sAllRelationships`, both directions | `SimDescription.Dispose` (3977 -> Relationship.cs:1460) |
+| aging list and aging alarms | `Dispose` (3981 -> AgingManager.cs:1235) |
+| celebrity listeners | `Dispose` (3985) |
+| job and school: the career location's worker list, other Sims' co-worker and boss fields, work alarms | `Dispose` (3990 -> Career.cs:3663) |
+| partner, pregnancy, service, role, virtual home, pet and trait-chip managers, description alarms | `Dispose` (3993-4069) |
+| wishes that name the Sim, on other Sims | the two events `Dispose` sends (3971, 4040) [handlers not read] |
+| event listeners | keyed by Sim object and removed with it; the description-side managers register none without a Sim object (grep of 11 manager files; CelebrityManager.cs:1962) |
+
+**Leftovers** (not touched by either dispose):
+
+| # | Leftover | Effect | Our step |
+|---|---|---|---|
+| L1 | the `MiniSimDescription` entry, if one exists: `Dispose` only clears its instantiated bit. One is made by `GetMiniSimForProtection` (SimDescription.cs:5416), which EA story progression calls just to **test** a Sim (KillElderSim.cs:83, EmigrateHousehold.cs:98); travel adds them too (GameStates.cs:1665) | the id counts as used: the next create of the same Sim gets another id | `MiniSimDescription.RemoveMSD` (595) at evict; add "has a mini entry with protection flags" to the evict test |
+| L2 | genealogy nodes: `Dispose` only clears the node's Sim (Genealogy.cs:1325), relatives keep the node | none inside the household (all go together) | `ClearAllGenealogyInformation` (1250) per member first, as EA's `ExterminateHousehold` does (Household.cs:2411) |
+| L3 | the Everyday outfits: `Dispose` uncaches all others (4037) | native outfit cache entries [inferred] | `ClearOutfits` on each member first |
+| L4 | lists of Sim ids kept as numbers: dirty-name ids and the pet-added table (Household.cs:444, 2918), `AcademicCareer.sAcademicSims`, `RoleManager.sPreferredSimsForRoles`, the playground, sculpting and umbrella tables | stale id; the same person returns under the same id, so a stale entry points at the right Sim [inferred harmless] | evict test line 3 reads the ones that matter for play (roles, academics) |
+| L5 | statics filled by play: graduation and field-trip lists (School.cs:1135, 1150), full-moon zombies, drink recipes, imaginary-friend and fake-autonomy destroy lists, thumbnail atlas queue, neighbour pet adoption (PetAdoption.cs:407), driver pools, future-descendant and almanac data | object kept alive | evict test: a member in any of them = promote. NRaas's own description cleanup handles the last four groups too (nraas-src `Helpers/Annihilation`, read for behaviour only) |
+| L6 | `Relationship.Get(description)` (Relationship.cs:1289) adds an empty table entry for any description passed, also a disposed one; the table is saved | a stale holder that asks later re-adds the key | covered by C5 |
+| L7 | household id counter moved by one per create | none | - |
+
+Census for evict test line 3: 48 static fields hold a description, a household or a table of Sim ids (all classified
+above), and **3,418 instance fields in 694 files** are typed `SimDescription`, `Household`, `MiniSimDescription` or
+`Genealogy`. The instance holders are live objects (situations, interactions, parties, other Sims' careers and
+wishes). They cannot be listed one by one, so line 3 cannot be a closed hand list (I-631-5 stays inferred). C5: P3
+keeps a weak reference to every evicted description and household and counts the ones still alive after a full
+collection (`seedEvictLeft`); the game's runtime has `WeakReference`. A non-zero count names the holder class
+through the docs/343 diagnosis ring and that class joins the evict test.
+
+**4. Promotion cost.** A transient household is already EA's: promoting it is "stop evicting", cost 0. Creating
+from virtual is synchronous: none of the methods above sleeps or yields. (`Household.Add` and `Instantiate` do, with
+a Sim object: docs/data/swap-stack-audit.csv.) Per household: 1 `Household` with 3 member lists and a native
+script object. Per Sim: 1 description, about 17 owned objects from `Init` and the field initialisers (genealogy, managers and trackers, aging state,
+outfit maps), 5-7 native outfit loads, traits and skills, and per pair of members 1 relationship with 5
+sub-objects. About 60-120 managed allocations per Sim, 250-900 per household of 4-8 [inferred from the code read,
+not measured; aged descriptions in saves hold 86-249 records, §5.1]. The part that grows with the town:
+`MakeUniqueId` walks every household, the bin and **one world-wide urnstone query per Sim** (6223, the same query
+docs/359 removes from `Find`). Times: P3.
+
+**Conditions.**
+
+- C1: `SimOutfit` constructor, id setter, `MakeUniqueId` again; `AddSilent` instead of `Add`; attraction check off.
+- C2: one private field written by reflection (allergy), as `ts3fixes` already does elsewhere, or allergy left
+  forgettable.
+- C3: evict runs L1-L3 before EA's dispose.
+- C4: bit 0 set in every generated id, own uniqueness test, `seedIdClash`.
+- C5: weak-reference count after evict in P3; kill criterion 7 stays the gate.
+
+Open after S1: the native step from `Destroy` to `Household.Dispose`; callees below one level under
+`TraitManager.AddElement` and skill addition; EA 1.69; the cost of a pool outfit load.
+
 ## 7. Open
 
 | # | Question | Who |
@@ -395,3 +509,6 @@ worlds only: on an EA world the generator has no lots.
   and `readIndex`; byte sums per class checked against the record total by assertion. Not committed (scratch).
 - Everything else: reading the docs listed at the top. No address, no decompiled method was read new for this doc;
   claims about EA code are cited from those docs or marked [inferred] and listed in docs/51 §631.
+- §6.4 (S1): the local decompile of the Steam 1.67 script assemblies, a scratch method index (search hits mapped to
+  their enclosing method) and a field census by declared type; capstone disassembly of `0x996B90`, `0x7CFC00`,
+  `0x7CF930` and `0x7CFAC0` in the `game-copy` exe. Nothing run in game.
