@@ -126827,5 +126827,339 @@
         "note": "identity again: the world after the two round trips still matches itself"
       }
     ]
+  },
+  {
+    "id": "atlas-rebase-p2-sv",
+    "memory": true,
+    "bug": "Boundless Atlas docs/022 §8.8.11 live rebase, package P2: with the new passes V (root scene models through EA's writer), T (rail track table, road elements and bridges with EA's recompute, road partitions, ponds), M (rail and stairs locomotion bodies) and Rd (script-held Vector3 fields, lag shim in the script half), do identity and round trips still give back every bit? Dev command \"rebase dx dz\" on Sunset Valley",
+    "fix": "none: a dev check. atlas.asi [Rebase] Enable=1 SliceMs=8 FallbackMs=200 plus the Atlas script mod (mod set atlas-rebase-p2)",
+    "save": "Baseline-SV",
+    "note": "Never run (written 2026-11-26). Same pattern as atlas-rebase-p1-sv. Needs the queue key extraAsi (branch feature/atlas-p0-load-1126), game-copy/atlas-rebase-p2/atlas.asi and game-copy/mod-sets/atlas-rebase-p2 (boundless-atlas branch feature/rebase-p2-1126). Household rule: a round trip ends with every value as it was (proved bit for bit), a refusal writes nothing, and a one-way slide is refused before any write while a household, selected or unknown-scope Sim stands in the dropped column. No save is made.",
+    "expect": "both identity runs PASS with passes V and T listing items; the script half logs its Rd line each run; each round trip PASS or REFUSED (binade or physics-root), never FAIL, MISMATCH, FAULT or ERROR; no script error",
+    "steps": [
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.Rebase.Start",
+          "args": [
+            "rebase 0 0"
+          ]
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.Rebase.State"
+          },
+          "all": [
+            {
+              "path": "done",
+              "equals": true
+            },
+            {
+              "path": "command",
+              "equals": "rebase 0 0"
+            },
+            {
+              "path": "pass",
+              "equals": true
+            }
+          ],
+          "failOn": "failed",
+          "everyS": 2,
+          "maxS": 180
+        },
+        "note": "identity: every built pass with a step of 0, then every holder compared"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.Rebase.Start",
+          "args": [
+            "rebase -32 0"
+          ]
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.Rebase.State"
+          },
+          "all": [
+            {
+              "path": "done",
+              "equals": true
+            },
+            {
+              "path": "command",
+              "equals": "rebase -32 0"
+            }
+          ],
+          "failOn": "fail",
+          "everyS": 2,
+          "maxS": 240
+        },
+        "note": "round trip one chunk west and back inside one gate, then the script half's round trip; REFUSED allowed (binade, physics root)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.Rebase.Start",
+          "args": [
+            "rebase 0 -32"
+          ]
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.Rebase.State"
+          },
+          "all": [
+            {
+              "path": "done",
+              "equals": true
+            },
+            {
+              "path": "command",
+              "equals": "rebase 0 -32"
+            }
+          ],
+          "failOn": "fail",
+          "everyS": 2,
+          "maxS": 240
+        },
+        "note": "round trip one chunk north and back; REFUSED allowed"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.Rebase.Start",
+          "args": [
+            "rebase 0 0"
+          ]
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.Rebase.State"
+          },
+          "all": [
+            {
+              "path": "done",
+              "equals": true
+            },
+            {
+              "path": "command",
+              "equals": "rebase 0 0"
+            },
+            {
+              "path": "pass",
+              "equals": true
+            }
+          ],
+          "failOn": "failed",
+          "everyS": 2,
+          "maxS": 180
+        },
+        "note": "identity again"
+      }
+    ]
+  },
+  {
+    "id": "atlas-rebase-p2-strip-8192",
+    "memory": true,
+    "bug": "Boundless Atlas docs/022 §8.8.11 live rebase P2 on the 8192 m strip world (AtlasStrip_8192.world with the W8192 patches): identity and a round trip with every pass on a world past 4096 m, then the one-way slide command \"rebase slide -32 0\": its script-half checks (paging on, no household Sim in the dropped column) and the native dry run, which must refuse while holders are unmapped (P2 maps V, T, M but not the terrain tables, the routing world-lot tree and polygons, the queued frames, effects and scene maps)",
+    "fix": "none: a dev check. atlas.asi [Rebase] Enable=1, [PagedLots] Probe=1 (paging on, so the slide checks get past paging-off), [World8192] Routing=1 PaintIndex=1 PhysicsRoot=1 for the strip world",
+    "save": "menu",
+    "note": "Never run (written 2026-11-26). Load steps copied from atlas-8192-load-strip-8192 (new game in AtlasStrip_8192.world, live mode, no household picked; the world has no Sim, no road). Needs the world installed (Atlas world-empty.ts build --strip, world-gen.ts install; see the queue atlas-8192-patches-1126). The one-way slide is expected to be REFUSED by the native dry run (one-way-unmapped, or dropped-column-occupied when an item sits in x [0, 32)); a PASS slide is a finding (forbidden here: the unmapped list is never empty in P2). Household rule: a round trip ends with every value as it was (proved bit for bit), a refusal writes nothing, and a one-way slide is refused before any write while a household, selected or unknown-scope Sim stands in the dropped column. No save is made.",
+    "expect": "in_world; identity PASS; the round trip PASS or REFUSED (binade, physics-root); the slide: a hub slide-check line with household scope 0 and paging on, a precheck slide line naming the unmapped holders, RESULT REFUSED one-way-unmapped or dropped-column-occupied, nothing written; identity PASS again; no script error",
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330
+        },
+        "note": "wait at the main menu for the Mod Scripts Found dialog and accept it: a load requested under it never reaches the world (cycle.ts, new-save.ts)"
+      },
+      {
+        "cmd": "game_state",
+        "waitS": 8,
+        "note": "menu quiet"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 600,
+          "accept_all": true,
+          "all_seconds": 600
+        },
+        "note": "the autopilot accepts dialogs of the new-game flow"
+      },
+      {
+        "cmd": "load_world",
+        "args": {
+          "file": "AtlasStrip_8192.world",
+          "state": "LiveMode"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 600
+        },
+        "note": "new game in the generated world, live mode; the step time is the load time"
+      },
+      {
+        "cmd": "game_state",
+        "waitS": 20,
+        "note": "world settled after the load"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.Rebase.Start",
+          "args": [
+            "rebase 0 0"
+          ]
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.Rebase.State"
+          },
+          "all": [
+            {
+              "path": "done",
+              "equals": true
+            },
+            {
+              "path": "command",
+              "equals": "rebase 0 0"
+            },
+            {
+              "path": "pass",
+              "equals": true
+            }
+          ],
+          "failOn": "failed",
+          "everyS": 2,
+          "maxS": 240
+        },
+        "note": "identity on the 8192 m world"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.Rebase.Start",
+          "args": [
+            "rebase -32 0"
+          ]
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.Rebase.State"
+          },
+          "all": [
+            {
+              "path": "done",
+              "equals": true
+            },
+            {
+              "path": "command",
+              "equals": "rebase -32 0"
+            }
+          ],
+          "failOn": "fail",
+          "everyS": 2,
+          "maxS": 300
+        },
+        "note": "round trip one chunk west; REFUSED allowed (binade, physics root)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.Rebase.Start",
+          "args": [
+            "rebase slide -32 0"
+          ]
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.Rebase.State"
+          },
+          "all": [
+            {
+              "path": "done",
+              "equals": true
+            },
+            {
+              "path": "command",
+              "equals": "rebase slide -32 0"
+            }
+          ],
+          "failOn": "fail",
+          "everyS": 2,
+          "maxS": 300
+        },
+        "note": "one-way slide: script-half checks, then the native dry run; expected REFUSED (unmapped holders), nothing written"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.Rebase.Start",
+          "args": [
+            "rebase 0 0"
+          ]
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.Rebase.State"
+          },
+          "all": [
+            {
+              "path": "done",
+              "equals": true
+            },
+            {
+              "path": "command",
+              "equals": "rebase 0 0"
+            },
+            {
+              "path": "pass",
+              "equals": true
+            }
+          ],
+          "failOn": "failed",
+          "everyS": 2,
+          "maxS": 240
+        },
+        "note": "identity again: the refused slide left nothing moved"
+      }
+    ]
   }
 ]
