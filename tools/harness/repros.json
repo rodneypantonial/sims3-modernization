@@ -127498,5 +127498,291 @@
       }
     ],
     "expect": "no crash; final step passes (state done, rows >= 1); \"isweep done <pack> state done\" in ts3native.log; script errors from EA interactions are findings (scriptErrorsReport), a Ts3Fixes / Ts3Agent frame FAILs"
+  },
+  {
+    "id": "atlas-seed-gen-sv",
+    "memory": false,
+    "fix": "none: a test of Boundless Atlas seed-only far Sims P1 (atlas.asi [Regions] SeedSims plus the Atlas script mod, mod set atlas-seed)",
+    "save": "Baseline-SV",
+    "bug": "sims-3-modernization docs/361 P1 (§6.6): G regenerates the far population of a save from the world seed in the sidecar alone; nothing of it is in the .sims3",
+    "note": "Never run (written 2026-11-26 without the game). Needs the queue key extraAsi (branch feature/atlas-p0-load-1126), game-copy/atlas-seed/atlas.asi and game-copy/mod-sets/atlas-seed. Household rule: P1 creates, changes and removes nothing in the game; the household lot is never a slot. Generates the far population (every empty residential lot that is not the household's) from a new seed, then saves to the scratch save Repro-SeedSims-1126 (never the loaded Baseline save; remove it by hand) and writes the sidecar inside that save.",
+    "expect": "load status missing (or stale when an earlier run left a file for this game guid), gen lots >= 1, members >= 1, skip household >= 1, collide 0; after the save one write line rc=0; no ERROR / MISMATCH / SKIP / refused line; no script error",
+    "steps": [
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.SeedSims.State"
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.SeedSims.State"
+          },
+          "all": [
+            {
+              "path": "on",
+              "equals": true
+            },
+            {
+              "path": "errors",
+              "equals": 0
+            },
+            {
+              "path": "lots",
+              "atLeast": 1
+            }
+          ],
+          "everyS": 2,
+          "maxS": 120
+        },
+        "note": "world loaded, seed resolved, G run over the empty residential lots (atlas.log gen line)"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "Repro-SeedSims-1126"
+        },
+        "waitS": 60,
+        "note": "scratch save; the sidecar is written from EA's ObjectGroupSaving inside it"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.SeedSims.State"
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.SeedSims.State"
+          },
+          "all": [
+            {
+              "path": "on",
+              "equals": true
+            },
+            {
+              "path": "errors",
+              "equals": 0
+            },
+            {
+              "path": "writes",
+              "atLeast": 1
+            },
+            {
+              "path": "writeFail",
+              "equals": 0
+            }
+          ],
+          "everyS": 2,
+          "maxS": 120
+        },
+        "note": "sidecar written once with the stamp of this save"
+      }
+    ]
+  },
+  {
+    "id": "atlas-seed-reload-sv",
+    "memory": false,
+    "fix": "none: a test of Boundless Atlas seed-only far Sims P1 (atlas.asi [Regions] SeedSims plus the Atlas script mod, mod set atlas-seed)",
+    "save": "Repro-SeedSims-1126",
+    "bug": "sims-3-modernization docs/361 P1 (§6.6): G regenerates the far population of a save from the world seed in the sidecar alone; nothing of it is in the .sims3",
+    "note": "Never run (written 2026-11-26 without the game). Needs the queue key extraAsi (branch feature/atlas-p0-load-1126), game-copy/atlas-seed/atlas.asi and game-copy/mod-sets/atlas-seed. Household rule: P1 creates, changes and removes nothing in the game; the household lot is never a slot. Loads the save job atlas-seed-gen-sv wrote: the stamp must match, the seed is read back and G must give the same population hash at the same tick.",
+    "expect": "load status ok; regen match (same lot count and hash as written at the save); no MISMATCH; no script error",
+    "steps": [
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.SeedSims.State"
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.SeedSims.State"
+          },
+          "all": [
+            {
+              "path": "on",
+              "equals": true
+            },
+            {
+              "path": "errors",
+              "equals": 0
+            },
+            {
+              "path": "status",
+              "equals": "ok"
+            },
+            {
+              "path": "match",
+              "equals": 1
+            },
+            {
+              "path": "mismatch",
+              "equals": 0
+            }
+          ],
+          "everyS": 2,
+          "maxS": 120
+        },
+        "note": "regen match: same population bit for bit"
+      }
+    ]
+  },
+  {
+    "id": "atlas-seed-nomod-sv",
+    "memory": false,
+    "fix": "none: a test of Boundless Atlas seed-only far Sims P1 (atlas.asi [Regions] SeedSims plus the Atlas script mod, mod set atlas-seed)",
+    "save": "Repro-SeedSims-1126",
+    "bug": "sims-3-modernization docs/361 §2.4 N3: a save of this feature loads without the mod as a plain EA save (far towns empty, nothing missing, no script error)",
+    "note": "Never run. No Atlas module and no Atlas mod set (plain master set): proves the .sims3 needs nothing of ours. Runs 1 sim-hour, then saves to the scratch save Repro-SeedSimsNoMod-1126 (a save made without the mod: its stamp moves, which atlas-seed-stale-sv reads). Remove it by hand.",
+    "expect": "in_world, household listed, 1 sim-hour at normal speed, save done; no script error",
+    "steps": [
+      {
+        "cmd": "list_sims",
+        "args": {},
+        "waitS": 2,
+        "note": "the household is there"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 70,
+        "note": "about 1 sim-hour so the clock moves before the no-mod save"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "Repro-SeedSimsNoMod-1126"
+        },
+        "waitS": 60,
+        "note": "a save made without the mod (same game guid, new stamp)"
+      }
+    ]
+  },
+  {
+    "id": "atlas-seed-after-nomod-sv",
+    "memory": false,
+    "fix": "none: a test of Boundless Atlas seed-only far Sims P1 (atlas.asi [Regions] SeedSims plus the Atlas script mod, mod set atlas-seed)",
+    "save": "Repro-SeedSims-1126",
+    "bug": "sims-3-modernization docs/361 P1 (§6.6): G regenerates the far population of a save from the world seed in the sidecar alone; nothing of it is in the .sims3",
+    "note": "Never run (written 2026-11-26 without the game). Needs the queue key extraAsi (branch feature/atlas-p0-load-1126), game-copy/atlas-seed/atlas.asi and game-copy/mod-sets/atlas-seed. Household rule: P1 creates, changes and removes nothing in the game; the household lot is never a slot. After the no-mod load of job atlas-seed-nomod-sv (which saved under another name and wrote no sidecar): the sidecar and this save's stamp are unchanged, so the seed and the population come back.",
+    "expect": "load status ok; regen match; no script error",
+    "steps": [
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.SeedSims.State"
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.SeedSims.State"
+          },
+          "all": [
+            {
+              "path": "on",
+              "equals": true
+            },
+            {
+              "path": "errors",
+              "equals": 0
+            },
+            {
+              "path": "status",
+              "equals": "ok"
+            },
+            {
+              "path": "match",
+              "equals": 1
+            },
+            {
+              "path": "mismatch",
+              "equals": 0
+            }
+          ],
+          "everyS": 2,
+          "maxS": 120
+        },
+        "note": "regen match after the no-mod round"
+      }
+    ]
+  },
+  {
+    "id": "atlas-seed-stale-sv",
+    "memory": false,
+    "fix": "none: a test of Boundless Atlas seed-only far Sims P1 (atlas.asi [Regions] SeedSims plus the Atlas script mod, mod set atlas-seed)",
+    "save": "Repro-SeedSimsNoMod-1126",
+    "bug": "sims-3-modernization docs/361 §2.3: a save made without the mod has a stamp the sidecar does not hold: stale, a new seed, the .sims3 untouched (no repair line needed)",
+    "note": "Never run (written 2026-11-26 without the game). Needs the queue key extraAsi (branch feature/atlas-p0-load-1126), game-copy/atlas-seed/atlas.asi and game-copy/mod-sets/atlas-seed. Household rule: P1 creates, changes and removes nothing in the game; the household lot is never a slot. Loads the save made without the mod. No save in this job, so the sidecar stays as job atlas-seed-gen-sv wrote it.",
+    "expect": "load status stale with a new seed; gen lots >= 1; no regen line (no compare on stale); no MISMATCH; no script error",
+    "steps": [
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.SeedSims.State"
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.SeedSims.State"
+          },
+          "all": [
+            {
+              "path": "on",
+              "equals": true
+            },
+            {
+              "path": "errors",
+              "equals": 0
+            },
+            {
+              "path": "status",
+              "equals": "stale"
+            },
+            {
+              "path": "lots",
+              "atLeast": 1
+            },
+            {
+              "path": "match",
+              "equals": 0
+            },
+            {
+              "path": "mismatch",
+              "equals": 0
+            }
+          ],
+          "everyS": 2,
+          "maxS": 120
+        },
+        "note": "stale: new seed, population generated, nothing compared"
+      }
+    ]
+  },
+  {
+    "id": "atlas-seed-off-sv",
+    "memory": false,
+    "fix": "none: a test of Boundless Atlas seed-only far Sims P1 (atlas.asi [Regions] SeedSims plus the Atlas script mod, mod set atlas-seed)",
+    "save": "Baseline-SV",
+    "bug": "OFF arm of sims-3-modernization docs/361 P1: SeedSims=0 registers nothing and the script half stays off",
+    "note": "Never run. Same pins with [Regions] SeedSims=0.",
+    "expect": "atlas:seed off line; no atlas:seed on line; State() throws or reports on false; no script error",
+    "steps": [
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 30,
+        "note": "30 s in live mode with the module loaded and the switch off"
+      }
+    ]
   }
 ]
