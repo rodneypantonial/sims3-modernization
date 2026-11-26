@@ -2,7 +2,7 @@
 
 Static only, nothing built or run. Steam 1.67 (`TS3W.exe` copy under `game-copy/`, read-only Ghidra project, decompile
 kept under `game-copy/analysis/decomp/lazy/`) plus the decompiled script assemblies under `game-copy/decompiled/`
-(local only). EA 1.69 not checked. Ledger: docs/51 §613. Handoff: `docs/handoffs/lazy-inst-re-1126.md`.
+(local only). EA 1.69 not checked. Ledger: docs/51 §613. Handoff: `docs/handoff/lazy-inst-re-1126.md`.
 
 This is the phase R input of docs/340 for RX-3 (instantiation path, id allocation), RX-4 (save and load of ids),
 the object half of RX-2a (world-wide queries) and a draft of RX-9 (verdict per lazy stage L0-L3 of docs/340 §3.6).

@@ -2,7 +2,7 @@
 
 Static only. Nothing built, nothing run. Packages ST-2, ST-3 and ST-13 of docs/332 §2.2 (phase R of docs/340 §6.1).
 Feeds FS-3 (drift and visit proposals in shadow), ME-10 (EA visit-rate baseline), FS-14 and FS-17 (NRaas precedence
-and rebuild overrides). Ledger: docs/51 §616. Handoff: `docs/handoffs/st2-st3-st13-1126.md`.
+and rebuild overrides). Ledger: docs/51 §616. Handoff: `docs/handoff/st2-st3-st13-1126.md`.
 
 Sources:
 - EA: decompiled Steam 1.67 script DLLs (local only, never committed). `file:line` below is relative to

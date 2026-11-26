@@ -2,7 +2,7 @@
 
 Static only, Steam 1.67 decompiled script assemblies in `game-copy/decompiled` (local) and the managed call graph index
 `game-copy/analysis/callgraph/index.json`. Nothing built, nothing run. Packages ST-4 and ST-7a of docs/332 §2.2 /
-docs/340 §6. Ledger: docs/51 §614. Handoff: `docs/handoffs/st4-st7a-1126.md`. Census data:
+docs/340 §6. Ledger: docs/51 §614. Handoff: `docs/handoff/st4-st7a-1126.md`. Census data:
 `docs/data/alarm-callback-census.csv` (1,339 rows).
 
 Related, not repeated here: docs/341 §1 and H6 (Sim alarms go to the global manager; equal-tick alarms fire in heap
@@ -22,7 +22,7 @@ Sim wait until it goes live), docs/343 (sidecar format).
   (its queue stays untouched); on any other manager, due timers whose `ObjectRef` is a held Sim (or an object on a
   parked lot) are moved to a side list and put back at go-live, where EA's own dispatch fires them once each. §3.
 - **Census.** 1,339 registration sites in the shipped packs (804 Sims3GameplaySystems, 426 Sims3GameplayObjects,
-  109 Sims3StoreObjects), 1,152 distinct callbacks in 561 top-level classes. 512 land on a lot manager, 413 are owned
+  109 Sims3StoreObjects), 1,152 distinct callbacks in 561 top-level classes. 513 land on a lot manager, 413 are owned
   by a Sim, 374 are on the global manager with another owner or none, 40 have an owner the scan could not type. §4.
 
 ## 1. Alarm owner and dispatch [verified unless marked]
@@ -240,8 +240,8 @@ One-shot 861, repeating 478 (period unit minutes 212, days 156, weeks 62, hours 
 | FS household, social, travel, UI | 86 | 57 | 25 | 32 | 5 | 14 | 11 | 17 | 7 | 8 | 18 | 0 | 32 | 21 | 7 |
 | FS services and roles | 82 | 78 | 18 | 36 | 1 | 1 | 35 | 7 | 2 | 1 | 74 | 0 | 6 | 1 | 0 |
 | FS situations and parties | 122 | 113 | 34 | 69 | 5 | 5 | 12 | 25 | 6 | 2 | 49 | 2 | 49 | 15 | 5 |
-| World and lot systems | 91 | 39 | 42 | 35 | 9 | 9 | 17 | 14 | 7 | 11 | 11 | 16 | 8 | 44 | 1 |
-| **Total** | 1339 | 1035 | 478 | 591 | 136 | 152 | 216 | 184 | 60 | 512 | 413 | 47 | 173 | 154 | 40 |
+| World and lot systems | 91 | 39 | 42 | 35 | 9 | 9 | 17 | 14 | 7 | 12 | 11 | 16 | 8 | 43 | 1 |
+| **Total** | 1339 | 1035 | 478 | 591 | 136 | 152 | 216 | 184 | 60 | 513 | 413 | 47 | 173 | 153 | 40 |
 
 Groups are by namespace, with five object groups picked out by type name (docs/331 §4.0 rows). "FO other objects"
 is the long tail of object namespaces (electronics, environment, hobbies, decorations, vehicles and so on); the CSV
@@ -251,20 +251,20 @@ keeps the namespace so SD-2 can split it.
 
 | Hold class | Sites | Meaning for §3 |
 |---|---|---|
-| Owner's lot manager | 512 | parked-lot case; of these 172 repeat, 435 are saved |
+| Owner's lot manager | 513 | parked-lot case (500 via the owner, 13 registered on the lot's own manager); of these 173 repeat, 435 are saved |
 | Global, Sim owner | 413 | Sim hold; 130 repeat; 215 `AlwaysPersisted`, 146 `DeleteOnReset`, 52 `NeverPersisted`; model hints: 200 closed form, 126 Sim hand-off, 45 show UI, 17 seeded, 11 closed form + event, 14 generic |
 | Global, object owner | 47 | held through the object's lot when the lot is parked |
 | Global, other owner (`SimDescription` 33, `Household` 21, situations, services, roles, helpers) | 173 | never held in v1; FS must tolerate them firing for a far Sim |
-| Global, no owner | 154 | never held; 110 are `NeverPersisted` (static managers such as resort, holiday, lunar cycle, aging, school, mail; re-armed by their own startup code [inferred]) |
+| Global, no owner | 153 | never held; 109 are `NeverPersisted` (static managers such as resort, holiday, lunar cycle, aging, school, mail; re-armed by their own startup code [inferred]) |
 | Owner not typed by the scan | 40 | read by hand in SD-2 |
 
 - The 45 "shows UI" callbacks on a Sim owner are the pass-through candidates of §3.3; each needs a read of whether
   the UI is conditioned on the active household (most EA notifications are).
 - The 126 "Sim hand-off" callbacks on a Sim owner push or move that Sim: holding them is what keeps a parked Sim
   inert, which is the point of decision 7.
-- Short repeats (period of one sim-minute or less): 44 sites (20 Sim owner, 15 lot manager, 5 other owner, 4 no owner), among them `BuffOnFire`, bee attacks, jogging,
-  stroller, stove / grill `Cook`, jukebox, `Lot` trigger volumes, `HudModel.OnMinuteChanged`. The global no-owner
-  ones (HUD, trigger volumes, dynamic challenges) stay live by rule.
+- Short repeats (period of one sim-minute or less): 44 sites (20 Sim owner, 16 lot manager, 5 other owner, 3 no owner), among them `BuffOnFire`, bee attacks, jogging,
+  stroller, stove / grill `Cook`, jukebox, `Lot` trigger volumes (on the lot's own manager), `HudModel.OnMinuteChanged`. The global no-owner
+  ones (HUD, dynamic challenges) stay live by rule.
 
 ### 4.4 The docs/331 §4.0 named rows, checked against the registration lines [verified lines, model as docs/331]
 
@@ -305,9 +305,8 @@ with census rows; neither is an alarm callback in the census [verified against t
   timer; decide after FO-1's probe shows how many fire.
 - **Q3:** `Write` bracket vs flush hub only. The bracket covers every save path, mod save paths included; if SD-4
   proves that every save passes the hub, Hook B can go.
-- **Q4:** global no-owner pulses that act on lots (`Wildflower.OnGrowWildflowersOnLot`, `Lot` trigger volumes,
-  venue helpers): never held, so FO must make parked lots invisible to them or accept their effect. List: CSV filter
-  `hold_class` = "Global, no owner" and group starting with FO or World (93 rows).
+- **Q4:** global no-owner pulses that act on lots (`Wildflower.OnGrowWildflowersOnLot`, venue helpers): never held, so FO must make parked lots invisible to them or accept their effect. List: CSV filter
+  `hold_class` = "Global, no owner" and group starting with FO or World (92 rows).
 - **Q5:** answered in docs/352 (EA bug with two sides: a world-lot reset drops, a lot reset keeps; ledger §621). I-614-1 (Sim `DeleteOnReset` alarms survive a reset): EA bug or intended? If a bug, a fix would be a
   separate switch; the hold hook does not depend on it.
 - **Q6:** ST-7b (top-100 mods) can reuse the scan; it is not in `tools/` yet (docs-only package). Promoting it needs

@@ -207,6 +207,57 @@ Without the mod none of our code runs at load. So the answer cannot be a load st
     [the "not" is inferred]. So the no-mod record needs a Sim object, which the home copy has [inferred, F0].
     EA's Free Vacation and boarding-school states are not a freeze (both keep aging).
   - S3 is widened to F0 of docs/022 §11; kill criterion 9 and phase P5 follow docs/022 §9-10 (FZ-1, FZ-2).
+  - **F0 result (2026-11-26, static, Steam 1.67 script decompile; Atlas docs/022 §11.1).** The split household
+    holds on the script side; the fallback "household crosses together" is not triggered. What changes here:
+    - The home copy has a Sim object [verified in script order: `GameStates.SwitchWorlds` saves the home world
+      with the travellers only reset, GameStates.cs:1625-1646], so the no-mod record needs no instantiate path.
+      It is saved **without buffs**: `BuffManager.StoreBuffsForTravel` (BuffManager.cs:1732) removes all of a
+      traveller's buffs before that save and keeps the travel-flagged ones on the description [verified].
+    - "Nothing is written for the Sim at the switch" needs two steps before EA's switch: the Sim leaves the
+      travel household (or `Household.MoveToPreviousTravelerHousehold`, Household.cs:3868, destroys its Sim
+      object) and its id leaves the traveller list (or `GameStates.PostTravelingFixUp`, GameStates.cs:2533-2555,
+      treats the missing traveller as dead and disposes the home copy) [verified].
+    - EA then treats the home copy as a member who stayed at home and merges relationship values, family tree
+      and age stage into it from the mini record (`SimDescription.MergeTravelInformation`,
+      SimDescription.cs:7273) [verified]. So N3 "exact" for a left-behind Sim on a no-mod load means: EA's
+      stay-at-home record, no buffs, state of the day it left home otherwise.
+    - Aging hold: the aging manager's list is not saved and is rebuilt from the saved flag at load
+      (AgingManager.cs:25, 1216-1256; SimDescription.cs:654, 3657) [verified]; taking a member off it changes no
+      saved flag. `RemoveSimDescription` also cancels the three age-transition alarms, which are saved handles.
+    - No check forces the household to travel together (`TravelUtil.FinalBoardingCall`, TravelUtil.cs:2575)
+      [verified]. A switch with no traveller fails before the home save (GameStates.cs:1631) [verified].
+    - Still open: the Sim's parking household across the region's save and a later load, the fetch (both
+      RG-3 of Atlas docs/019), the alarm hold census (F0b).
+  - **F0b result (2026-11-26, static, Steam 1.67 script decompile; Atlas docs/022 §11.2).** The hold census of
+    the home copy passes with conditions. "Alarms shifted at release" is not the whole hold:
+    - One pump moves the Sim-object state: `Autonomy.Update` (Autonomy.cs:990-1015; callers SimUpdate.cs:225 and
+      the low-detail autonomy run, Autonomy.cs:1075) runs motives, buff timeouts, mood, skills, the career tick,
+      opportunities and wishes. Its float time stamp is a saved field (Autonomy.cs:239) [verified]. Hold: one
+      guard at its head, and the stamp moved by the held time.
+    - Alarms are absolute tick deadlines, and the save writes the alarm queue only (AlarmManager.cs:997-1009)
+      [verified]. Hold: the Sim's and the description's timers leave the queue (found by the owner map) and go
+      back with a new deadline: whole periods for day and week alarms (EA's own clock-jump arithmetic,
+      AlarmManager.cs:1020-1044), plus the held time for the rest.
+    - Aging: off the manager's list directly; EA's remove call would cancel three of the four age alarms
+      (AgingManager.cs:2216-2228, AgingState.cs:54-60) [verified].
+    - Relationship decay is the daily pass `Relationship.DecayAll` (Relationship.cs:1142; there is no
+      `Relationship.UpdateRelationship`): pairs with a held member are skipped the way the loop skips a
+      boarding-school pupil (1170).
+    - Bills need no hold: no member count in the bill (Mailbox.cs:2570) [verified]. EA's after-travel catch-up
+      and mini-record aging do not run for a region (InWorldState.cs:247-254, MiniSimDescription.cs:731)
+      [verified].
+    - **Save and load:** every hold is released before the native save and applied again after it (save hub,
+      docs/353), and again after a load. The save then holds a plain Sim with the remaining times of the day it
+      left home, and no hold time is stored anywhere [inferred, FZ-2].
+    - **Parking household in the region:** the load fix-up keeps every household's members and marks their mini
+      records instantiated; only descriptions in no household are disposed (SimDescription.cs:2891-2920,
+      3125-3145); `Sim.OnLoad` has no destroy path for such a Sim [verified, script side; game run = RG-3].
+    - **Fetch:** EA's travel import with one managed branch in the arrival loop (GameStates.cs:2122-2166): the
+      imported twin is dropped, the region's Sim joins the travel household, no merge [inferred, RG-3]. The hold
+      ends before the home save of that departure.
+    - Holes, each a list still to close: per-Sim alarms with no owner (about 25 sites), 160 walks over the
+      active household's members (4 read), stored times on the Sim (about 75 fields), listeners with no actor
+      key, one-shot hour-of-day alarms. Ledger: docs/51 §631, V-631-13..16, M-631-2, I-631-22..25.
 
 **N2. No relationship in the `.sims3` points at a Sim that is not in it.**
 
@@ -368,7 +419,7 @@ worlds only: on an EA world the generator has no lots.
      cache, the docs/359 index).
   3. The inbound-reference census for evict test line 3: every class with a field of type `SimDescription`, `Sim`
      or `Household`, or a Sim id as `ulong`.
-- **S3** (1 h, same agent): a household member without a Sim object. What EA does with it at load (instantiate at
+- **S3** (1 h, same agent; **done, result in §6.5**): a household member without a Sim object. What EA does with it at load (instantiate at
   home or leave it), while the world runs (aging, alarms, the household panel), and which EA cases produce it
   (travel return, a Sim away). And the travel-return path itself: can it be run for one Sim at a world switch.
 - **S2** (1 h, same agent): where EA story progression and NRaas StoryProgression pick empty lots for move-ins,
@@ -394,6 +445,7 @@ worlds only: on an EA world the generator has no lots.
    yields to them (lots consumed), gain recounted.
 9. S3: EA does not bring a household member without a Sim object back at a no-mod load -> no split household
    through placement; the household crosses together (docs/019 §4.3 fallback). The rest of this doc stands.
+   **S3 (§6.5): met only by a form that saves the member without a Sim object; the Q7 design keeps it.**
 10. `seedRelStripped` or `saveSimOutsideWorld` non-zero in a queue that does not force it -> a bug in the audit or
    the census; no default on until explained.
 
@@ -494,7 +546,8 @@ outfit maps), 5-7 native outfit loads, traits and skills, and per pair of member
 sub-objects. About 60-120 managed allocations per Sim, 250-900 per household of 4-8 [inferred from the code read,
 not measured; aged descriptions in saves hold 86-249 records, §5.1]. The part that grows with the town:
 `MakeUniqueId` walks every household, the bin and **one world-wide urnstone query per Sim** (6223, the same query
-docs/359 removes from `Find`). Times: P3.
+docs/359 removes from `Find`). Times: P3. Refined in §6.5 item 6: the flow of C1 runs that test twice per
+Sim; with the docs/359 detour it runs no world query per Sim.
 
 **Conditions.**
 
@@ -505,8 +558,146 @@ docs/359 removes from `Find`). Times: P3.
 - C4: bit 0 set in every generated id, own uniqueness test, `seedIdClash`.
 - C5: weak-reference count after evict in P3; kill criterion 7 stays the gate.
 
-Open after S1: the native step from `Destroy` to `Household.Dispose`; callees below one level under
+Open after S1: the native step from `Destroy` to `Household.Dispose` (**read, §6.5 item 5: dispose runs one
+script tick later, condition C6**); callees below one level under
 `TraitManager.AddElement` and skill addition; EA 1.69; the cost of a pool outfit load.
+
+### 6.5 S3 result (2026-11-26, static, Steam 1.67; EA 1.69 not read)
+
+**Verdict: S3 passes for the design of the Q7 decision (§2.4 update), where the home copy keeps its Sim object. It
+confirms the F0 result there and makes its "not at a save load" [verified].** Kill criterion 9 is met only by a form
+that saves a member without a Sim object: EA never brings such a member back. Three results go to the hold census
+F0b: EA has no freeze for a Sim whose world runs (item 3 lists every system and EA's own stop), relationship decay
+is a daily pass and not an alarm, and EA's own park calls are saved state. Also here: the native step of `Destroy`
+(item 5, new condition C6) and the promotion cost (item 6). Ledger: docs/51 §631, I-631-12, 13, 15, 16,
+V-631-10..12, I-631-19..21.
+
+**1. EA's travel return is a world switch for the whole household.** [verified]
+
+- `ReturnFromVacationWorld` (GameStates.cs:1399) starts `SwitchWorlds` (1580): it exports the active household
+  (1665), saves, and loads the home world. There `ImportTravellingHousehold` (2059), end-of-trip branch (2213-2330),
+  finds the home copy of each exported description by id, merges travel data, buffs and pregnancy into it, imports the
+  inventory, and instantiates the home copy only when it has no Sim object (2226-2234).
+- A traveller id that is not in the export stays on the dead list (2064, 2221), and `PostTravelingFixUp` removes that
+  Sim from the household and disposes it (2535-2553) [loop read, the condition around it not]. **A traveller left out
+  of the return is deleted at home.**
+- EA's "one Sim goes home early" (phone interaction, 196-260) returns nobody. The Sim leaves the household's Sim
+  list, its motives are frozen, autonomy and pie menu are off, and its object is taken out of the world but kept. It
+  joins the household again when everybody returns (1431-1438).
+- The home world does not run during a trip. Members who stay home are disposed from the travelling copy and only
+  counted (2130-2142). EA never has a traveller and a running home world at the same time.
+- So there is no return "for one Sim". The Q7 design does not need one: it keeps the home copy and runs no return
+  for the left-behind Sim. The path would only work with that Sim in the whole household's export, and then EA
+  merges the trip into the home copy.
+
+**2. A member without a Sim object while its world runs.** [verified]
+
+| EA case | Marker in the save | Sim object | Sim panel | Comes back by |
+|---|---|---|---|---|
+| boarding school | enrolment record (SimDescription.cs:5295) | destroyed | grey entry with the school's name (HudModel.cs:5173-5188) | graduation or the remove call; without the pack `PostLoadFixUp` instantiates it at home (SimDescription.cs:3160-3168) |
+| SimPort tour | flag and a return alarm owned by the description (5313-5319) | destroyed (HudModel.cs:5372-5379) | grey entry with the return time (5191-5200) | the alarm: instantiate off screen, walk home, reward and notice (5337-5347) |
+| parents' free vacation | static table of ids and inventories (ParentsLeavingTownSituation.cs:1143) | destroyed | grey entry (HudModel.cs:5206-5222) | the situation: instantiate off screen, inventory restored, one paid day off (406-432) |
+| early departure on a trip | id in the travel data | kept, out of world | grey in the relationship panel (HudModel.cs:132) | the end of the trip |
+
+- A member with no Sim object and none of these markers gets no panel entry (`CreateSimInfo`, HudModel.cs:5321,
+  5206-5213), and no load step instantiates it. All callers of `Instantiate` in the gameplay assemblies were listed:
+  the only household-wide repairs are `PrepareToBecomeActiveHousehold` (Household.cs:4232, 4250-4274), which runs
+  when the player picks a household to play (PlayFlowModel.cs:985, Edit Town), and the travel return above. **On a
+  no-mod load such a Sim is in the household, invisible, and aged by the world's clock.**
+- NRaas Overwatch has a nightly task that instantiates such members on their home lot (nraas-src
+  `NRaasOverwatch/OverwatchSpace/Alarms/RecoverMissingSims.cs`, read for behaviour only). A hidden member would be
+  put back by it; a member that has its Sim object is not touched.
+
+**3. What advances a Sim in a running world, and how EA stops it.** The home copy of the Q7 design has a Sim
+object, so both halves of the table apply to it.
+
+| System | Lives on | Runs without a Sim object | EA's stop | Stop is saved |
+|---|---|---|---|---|
+| aging | description | yes: the day callback adds to every aging state (AgingManager.cs:1682-1700) [verified]; age-up and elder death then run without the Sim [callback not read] | whole world: off in vacation and university worlds (559-566). One Sim: the aging flag (SimDescription.cs:939-952, 3657-3669), or off the manager's list (V-631-9) | flag yes, list no |
+| relationship decay | global table | yes: `DecayAll` walks every pair once a day (Relationship.cs:1142-1182, from SocialComponent.cs:2392) [verified] | only the Long Distance Friend trait, or boarding school on one side (1155, 1170) | both are saved |
+| job and school | description | yes: the work alarms belong to the description; a day not worked is marked as skipped (Career.cs:2910-2917) [verified; effect on performance not read] | paid days off (Occupation.cs:3700); EA gives one on return from the free vacation | yes |
+| motives | Sim object | no | freeze of every motive's decay (Motives.cs:1763; used for early departure, GameStates.cs:240, and a hosted SimPort Sim, Passport.cs:869), undone by `RestoreDecays` (1788) | yes [inferred: the motive class is persistable, Motive.cs:35, 2299] |
+| autonomy | Sim object | no | disable counter (Autonomy.cs:2472; early departure, GameStates.cs:241) | yes: the counter is a saved field (Autonomy.cs:206) [verified]; no load step clears it [grep] |
+| buffs, opportunities | Sim object | no | a trip moves them to the description before the save (GameStates.cs:230-237; F0) | yes |
+| pregnancy | Sim object | no: the hourly alarm belongs to the Sim object (Pregnancy.cs:1776-1840) | none; EA keeps pregnant Sims out of the free vacation (ParentsLeavingTownSituation.cs:1199) | - |
+| sickness | Sim object | no: alarms on the Sim object (HealthManager.cs:339-448) | none | - |
+| bills | household | [inferred household level, not read] | - | - |
+| celebrity decay, midlife crisis, occult timers | [not read] | | | |
+
+- **EA freezes travellers by not running their world**, and by nothing else: the home world is a file while they are
+  away and its clock goes on from the stored leave time (1345). In a running world EA has no freeze. Its three away
+  cases of item 2 let aging, decay and work days run.
+- "Held fully frozen exactly as EA does for travellers": **not by an EA mechanism.** Every hold on the home copy in
+  a running main world is ours, per system. The table is the list F0b has to close.
+- **Relationship decay is not an alarm.** "Alarms shifted at release" does not cover it: the daily pass lowers the
+  values between the home copy and every Sim of the main world, the played household included. EA's two stops are
+  saved markers and change the Sim. The hold has to keep the pass off the home copy's pairs or put the values back
+  at release [design open, F0b].
+- **EA's park calls are saved state.** A save written while the home copy has frozen motives and autonomy off gives
+  a no-mod load a home Sim that never gets hungry and never acts. So the park either uses nothing that is saved, or
+  the save hub undoes it before the native save and redoes it after (counter `seedParkInSave`, must be 0). The same
+  holds for paid days off and the aging flag; the aging list of V-631-9 is the one stop that is not saved.
+- A parked Sim that is pregnant or sick keeps its Sim-object alarms running: EA has no stop. F0b needs one, or the
+  split is refused for such a Sim, as EA does for the free vacation.
+
+**4. Consequence for §2.4.**
+
+- N1 for the left-behind Sim rests on the home copy having a Sim object (F0, V-631-8). A design that destroys it
+  and counts on EA to recreate it fails: kill criterion 9.
+- The no-mod state of that Sim is only as good as the save hub's undo of the park (item 3).
+- NRaas Overwatch does not touch a member that has a Sim object, so the kept home copy is safe from its nightly
+  repair (item 2) [inferred from its test: it compares the Sim list with the description list].
+
+**5. The native step of `Destroy`.** [verified disassembly unless marked]
+
+- `Household.Destroy` is `ScriptObject.Destroy` (ScriptObject.cs:78-82): `World_RemoveObjectFromObjectManager`
+  (`0x784E30` -> `0x798D40`), then `IC_Simulator_DestroyObjectImpl` `0x76D120`.
+- `0x76D120` takes the host interface (`[0x11D4BBC]`, slot `+0x17C` = `0xD7CFD0`: host = interface - 8) and calls
+  host slot `+0xC` = `0xD70B80`. That destroys the world object if the object service has one for the id
+  (`0xD70EB0` -> `0x939560`, then `ObjectService_DestroyById` `0x939420`) and calls interface slot `+0x10C` =
+  `0xD745A0`.
+- `0xD745A0` destroys nothing. It puts the id on the pending list at host `+0xC04` (the exclusion list of docs/122)
+  when a handle exists in the map `+0x1660` or `+0x1680`.
+- `ScriptHost_ScriptTick` `0xD80BC0` drains the list (loop `0xD80E9E`-`0xD814E7`). Per id: erase from the host maps
+  `+0x1764`, `+0x1728` (and its tree `+0x1748`; one native reference is released after the loop) and `+0x1680`;
+  `0xD80460` calls `ITask.Stop` once (method slot host `+0x1624`) and erases `+0x16A0` and `+0x16E0`; `0xD74B20`
+  calls **`IDisposable.Dispose`** (slot `+0x1658`) through `mono_runtime_invoke` and then `Simulator.DerefObj` (slot
+  `+0x1644`), which drops the managed root (ScriptCore Simulator.cs:210); last the handle in `+0x1660` and the
+  16-byte list node. An id that is still on the pending-add list (`+0xBD8`, map `+0xBE4`) is disposed from there
+  (`0xD8126C`). An exception from `Dispose` goes to `0xD74100` [not read] and the teardown goes on.
+- Released for one household: its handle; the two shared-inventory script objects (Household.cs:1443, 1451) and per
+  description the packing task (SimDescription.cs:4044), all by the same path. No id is given back: object ids come
+  from the clock generator (§6.4 item 2) and there is no pool.
+- **No native leak found** in the bodies read [the helpers `0xD74A10`, `0xD73640`, `0xD72680` and the map erase
+  routines were not read]. A `Household` has no world object [inferred: it is added with `Simulator.AddObject` only,
+  Household.cs:1897], so the world side has nothing to free.
+- **Dispose is deferred to the next script tick.** When `Destroy` returns, the household is still in the household
+  list with every holder of §6.4 item 3 intact. An evict and a save in the same task would write the evicted
+  household. **Condition C6:** an evict ends at least one script tick before the save hub's native save call; the hub
+  checks that no evicted household is still listed (`seedEvictPending`, must be 0; else the save waits a tick, or is
+  refused by the rule of docs/353 §7). The weak-reference count of C5 is taken after a tick too.
+
+**6. Promotion cost: the urnstone query.**
+
+- The flow of C1 runs EA's full uniqueness test **twice per Sim**: once inside `Init` on the id EA has just drawn
+  (SimDescription.cs:3077), once in the second `MakeUniqueId`. Each test is the mini-description lookup, a walk of
+  every household, the bin, and one world-wide urnstone query (6190-6233) [verified].
+- The second one can go. With the id kept, `MakeUniqueId` does nothing but reset the owner id of three managers
+  (6235-6258), and those resets are public (CelebrityManager.cs:704, PetManager.cs:134, TraitChipManager.cs:171). So:
+  id setter, our own test, the three resets.
+- The first one is inside EA's constructor. Every public constructor that makes a valid description runs `Init`
+  (2952-2965, 3012-3016); the empty one (2944) skips it but leaves the private valid flag (658) unset. It cannot be
+  skipped without a hook. The id it tests is thrown away one step later, so its result does not matter.
+- **Replace it through docs/359.** That build already detours `MakeUniqueId` as an id writer (branch
+  `feature/simdesc-index-1126`, `SimDescIndex.cs:80`, not on master). Inside a create window of `G` the detour sets
+  the generated id, answers the test from the index (id -> description, exact by docs/359 §2), and does the three
+  resets. EA's generator is then not called at all, which is safe: its state is its own (V-631-2). World queries per
+  Sim: 0.
+- The urn part cannot simply be dropped. An urn can hold a generated id (bit 0 set, C4) only for a promoted Sim
+  that died; with the sidecar intact that household is in the durable set and `G` does not create it again, and with
+  the sidecar lost the new seed gives other ids [inferred]. It stays as a guard at the price docs/359 §4 already
+  pays: its urn set, or without that build EA's query **once per household**, the array reused for every member.
+- Without docs/359: one EA test per Sim (inside `Init`) plus our own test, half of C1's cost.
 
 ## 7. Open
 
@@ -529,3 +720,8 @@ Open after S1: the native step from `Destroy` to `Household.Dispose`; callees be
 - §6.4 (S1): the local decompile of the Steam 1.67 script assemblies, a scratch method index (search hits mapped to
   their enclosing method) and a field census by declared type; capstone disassembly of `0x996B90`, `0x7CFC00`,
   `0x7CF930` and `0x7CFAC0` in the `game-copy` exe. Nothing run in game.
+- §6.5 (S3): the same decompile (travel states, household, HUD model, aging, relationship, career and motive
+  files; every caller of `Instantiate` listed by grep); capstone disassembly of `0x76D120`, `0x784E30`,
+  `0xD70B80`, `0xD70EB0`, `0xD745A0`, `0xD80460`, `0xD74B20`, the drain loop of `0xD80BC0` and the method-slot
+  setup in `0xD7E560`; host vtables `0x108B690` and `0x108B818` read from the PE; docs/359 read from its branch.
+  Nothing run in game.

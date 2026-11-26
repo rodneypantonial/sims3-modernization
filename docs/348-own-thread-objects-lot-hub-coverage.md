@@ -2,7 +2,7 @@
 
 Static only. Steam 1.67: decompiled script assemblies in `game-copy/decompiled` (local) and `game-copy/bin/TS3W.exe`.
 Nothing built, nothing run. Packages ST-8 and ST-12 of docs/332 §2.2 / docs/340 §6. Ledger: docs/51 §617. Handoff:
-`docs/handoffs/st8-st12-1126.md`.
+`docs/handoff/st8-st12-1126.md`.
 
 Tool note: the REA server did not answer during this pass (other lanes were using it), so the native part was read
 from the raw bytes of the game-copy exe with a local Capstone script (call / jump rel32 targets and 4-byte immediates

@@ -1,7 +1,7 @@
 # 351. Far features: shared API, names and module layout (ST-15) (2026-11-26)
 
 Doc only. Nothing built, nothing run. Package ST-15 of docs/332 §2.2 / docs/340 §6.1; closes docs/346 Q1. Ledger:
-docs/51 §620. Handoff: `docs/handoffs/st15-simreset-1126.md`.
+docs/51 §620. Handoff: `docs/handoff/st15-simreset-1126.md`.
 
 Purpose: the build lanes (MS, FS, FO, LZ, N) start in parallel. This note fixes every name two lanes could pick
 differently: files, classes, methods, switches, log prefixes, counter prefixes, selftest and queue names. A lane that
@@ -133,7 +133,7 @@ Switch names already used by earlier docs stay as they are; this table is the fu
 | Lazy | `lazy*` (LZ-1 names them) | - | `[Diag] LazyProbe` | `lazy:` | `lazy*` |
 
 Counter slots and ini rows are reserved at build with `node tools/registry.ts reserve fixes` (not in this note).
-Queues and repros: `farhold-*`, `farsim-*`, `farobj-*`, `lazy-*`. Handoffs: `docs/handoffs/<package>-<mmdd>.md`.
+Queues and repros: `farhold-*`, `farsim-*`, `farobj-*`, `lazy-*`. Handoffs: `docs/handoff/<package>-<mmdd>.md`.
 
 Dependencies between switches: `farsimt3` needs `farhold` (docs/345 §6.5); `farobjlot` needs `farhold`; with
 `farhold` off both lanes stay in shadow / count-only mode. No lane reads another lane's switch except through
