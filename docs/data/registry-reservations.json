@@ -10880,6 +10880,257 @@
       "what": "[Crash] HeapCall detector (heapcall-detector-1124; renumbered from 610 at the CP-0 merge)",
       "at": "2026-11-26T07:44:44.224Z",
       "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\merge-cp0-1126"
+    },
+    {
+      "id": "doc-355",
+      "kind": "doc",
+      "from": 355,
+      "to": 355,
+      "by": "sd3-agent",
+      "what": "SD-3 boundary, hysteresis, go-far/go-live contract repros",
+      "at": "2026-11-26T08:04:25.789Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "ledger-624",
+      "kind": "ledger",
+      "from": 624,
+      "to": 624,
+      "by": "sd3-agent",
+      "what": "SD-3 boundary and go-live contract (docs/340)",
+      "at": "2026-11-26T08:04:26.076Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "doc-356",
+      "kind": "doc",
+      "from": 356,
+      "to": 356,
+      "by": "rx2a-agent",
+      "what": "RX-2a world-wide query census, site classification",
+      "at": "2026-11-26T08:04:26.402Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "ledger-625",
+      "kind": "ledger",
+      "from": 625,
+      "to": 625,
+      "by": "rx2a-agent",
+      "what": "RX-2a world-wide query census (docs/340)",
+      "at": "2026-11-26T08:04:26.788Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "fixes-1828",
+      "kind": "fixes",
+      "from": 1828,
+      "to": 1833,
+      "by": "sim-reset-alarms-1126",
+      "what": "simresetalarms + simresetalarmprobe (docs/352): resets world/other, timers kept, dropped by list, serviceleave live re-arm skipped, errors",
+      "at": "2026-11-26T08:07:19.429Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\sim-reset-alarms-1126"
+    },
+    {
+      "id": "doc-357",
+      "kind": "doc",
+      "from": 357,
+      "to": 357,
+      "by": "sim-reset-alarms-1126",
+      "what": "sim reset alarms build (docs/352 fix, probe, repro)",
+      "at": "2026-11-26T08:07:19.764Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\sim-reset-alarms-1126"
+    },
+    {
+      "id": "ledger-626",
+      "kind": "ledger",
+      "from": 626,
+      "to": 626,
+      "by": "sim-reset-alarms-1126",
+      "what": "sim reset alarms build",
+      "at": "2026-11-26T08:07:20.107Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\sim-reset-alarms-1126"
+    },
+    {
+      "id": "fixes-1834",
+      "kind": "fixes",
+      "from": 1834,
+      "to": 1897,
+      "by": "farlight-farhold-1126",
+      "what": "FarHoldCore/FarHubCore/FarObj: farhold, farhub, farobj FarLight counters (docs/350, 346, 351)",
+      "at": "2026-11-26T08:07:50.951Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\farlight-farhold-1126"
+    },
+    {
+      "id": "doc-358",
+      "kind": "doc",
+      "from": 358,
+      "to": 358,
+      "by": "farlight-farhold-1126",
+      "what": "farlight-farhold build",
+      "at": "2026-11-26T08:07:51.213Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\farlight-farhold-1126"
+    },
+    {
+      "id": "ledger-627",
+      "kind": "ledger",
+      "from": 627,
+      "to": 627,
+      "by": "farlight-farhold-1126",
+      "what": "farlight-farhold build",
+      "at": "2026-11-26T08:07:51.495Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\farlight-farhold-1126"
+    },
+    {
+      "id": "fixes-1898",
+      "kind": "fixes",
+      "from": 1898,
+      "to": 1898,
+      "by": "farsim-shadow-1126",
+      "what": "FarSimShadow.cs sFsOnHhLot size (docs/354)",
+      "at": "2026-11-26T08:17:07.804Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\farsim-shadow-1126"
+    },
+    {
+      "id": "fixes-1899",
+      "kind": "fixes",
+      "from": 1899,
+      "to": 1922,
+      "by": "simdesc-index-1126",
+      "what": "simdescindex: SimDescription.Find description index (SimDescIndex.cs)",
+      "at": "2026-11-26T08:41:08.878Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\simdesc-index-1126"
+    },
+    {
+      "id": "doc-359",
+      "kind": "doc",
+      "from": 359,
+      "to": 359,
+      "by": "simdesc-index-1126",
+      "what": "simdescindex: SimDescription.Find description index",
+      "at": "2026-11-26T08:41:09.282Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\simdesc-index-1126"
+    },
+    {
+      "id": "ledger-628",
+      "kind": "ledger",
+      "from": 628,
+      "to": 628,
+      "by": "simdesc-index-1126",
+      "what": "simdescindex writers and urn set",
+      "at": "2026-11-26T08:41:09.728Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\simdesc-index-1126"
+    },
+    {
+      "id": "ledger-629",
+      "kind": "ledger",
+      "from": 629,
+      "to": 629,
+      "by": "lz0-agent",
+      "what": "lz0 0x5C32E2 static read",
+      "at": "2026-11-26T08:43:51.173Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "doc-360",
+      "kind": "doc",
+      "from": 360,
+      "to": 360,
+      "by": "static-re",
+      "what": "terrain optimizer copy lifetime",
+      "at": "2026-11-26T09:47:17.868Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "ledger-630",
+      "kind": "ledger",
+      "from": 630,
+      "to": 630,
+      "by": "static-re",
+      "what": "terrain optimizer copy lifetime",
+      "at": "2026-11-26T09:47:19.038Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "doc-361",
+      "kind": "doc",
+      "from": 361,
+      "to": 361,
+      "by": "seed-sims",
+      "what": "seed-only far Sims",
+      "at": "2026-11-26T10:10:09.578Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "ledger-631",
+      "kind": "ledger",
+      "from": 631,
+      "to": 631,
+      "by": "seed-sims",
+      "what": "seed-only far Sims",
+      "at": "2026-11-26T10:10:09.801Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "native-v227",
+      "kind": "native",
+      "version": 227,
+      "from": 27536,
+      "to": 27575,
+      "by": "native-simthread-heapcores-1126",
+      "what": "[MemDiag] main-heap core reader hc* (memdiag.cpp): reads, fails, cores, committed/reserved/free/tail/largest KB, free chunks, walk us",
+      "at": "2026-11-26T10:37:21.568Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\native-simthread-heapcores-1126"
+    },
+    {
+      "id": "doc-362",
+      "kind": "doc",
+      "from": 362,
+      "to": 362,
+      "by": "native-simthread-heapcores-1126",
+      "what": "IsSimThread internal call + main-heap core reader",
+      "at": "2026-11-26T10:37:21.847Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\native-simthread-heapcores-1126"
+    },
+    {
+      "id": "ledger-632",
+      "kind": "ledger",
+      "from": 632,
+      "to": 632,
+      "by": "native-simthread-heapcores-1126",
+      "what": "main-heap core reader offsets + IsSimThread",
+      "at": "2026-11-26T10:37:22.112Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\native-simthread-heapcores-1126"
+    },
+    {
+      "id": "ledger-633",
+      "kind": "ledger",
+      "from": 633,
+      "to": 633,
+      "by": "sims-3-modernization",
+      "what": "Boundless Atlas claims, cross-ref",
+      "at": "2026-11-26T12:01:40.667Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "doc-363",
+      "kind": "doc",
+      "from": 363,
+      "to": 363,
+      "by": "loadprof-switch-1126",
+      "what": "loadprof-switch-1126",
+      "at": "2026-11-26T13:23:00.003Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\loadprof-switch-1126"
+    },
+    {
+      "id": "ledger-634",
+      "kind": "ledger",
+      "from": 634,
+      "to": 634,
+      "by": "loadprof-switch-1126",
+      "what": "loadprof-switch-1126",
+      "at": "2026-11-26T13:23:00.291Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\loadprof-switch-1126"
     }
   ]
 }
