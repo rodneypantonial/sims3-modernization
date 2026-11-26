@@ -9848,16 +9848,6 @@
       "worktree": "C:\\Users\\<user>\\IdeaProjects\\s3m-unbounded-sim-research-1122"
     },
     {
-      "id": "ledger-577",
-      "kind": "ledger",
-      "from": 577,
-      "to": 577,
-      "by": "inst-probe-1122",
-      "what": "instprobe: Sim instantiate cost inferences",
-      "at": "2026-11-22T10:52:46.582Z",
-      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\inst-probe-1122"
-    },
-    {
       "id": "fixes-1536",
       "kind": "fixes",
       "from": 1536,
@@ -10780,6 +10770,116 @@
       "what": "far sim tick RE round 2",
       "at": "2026-11-26T07:19:12.650Z",
       "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "doc-350",
+      "kind": "doc",
+      "from": 350,
+      "to": 350,
+      "by": "sd2-far-object-fsm-1126",
+      "what": "SD-2 far-object state machine spec",
+      "at": "2026-11-26T07:36:17.136Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "doc-351",
+      "kind": "doc",
+      "from": 351,
+      "to": 351,
+      "by": "st15-far-api-1126",
+      "what": "ST-15 far shared API, names, module layout",
+      "at": "2026-11-26T07:37:08.039Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "doc-352",
+      "kind": "doc",
+      "from": 352,
+      "to": 352,
+      "by": "simreset-alarms-1126",
+      "what": "EA bug: Sim reset keeps DeleteOnReset alarms (I-614-1)",
+      "at": "2026-11-26T07:37:08.229Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "ledger-620",
+      "kind": "ledger",
+      "from": 620,
+      "to": 620,
+      "by": "st15-far-api-1126",
+      "what": "ST-15 far shared API (docs)",
+      "at": "2026-11-26T07:37:08.428Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "ledger-621",
+      "kind": "ledger",
+      "from": 621,
+      "to": 621,
+      "by": "simreset-alarms-1126",
+      "what": "Sim reset alarms EA bug (docs)",
+      "at": "2026-11-26T07:37:08.630Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "doc-353",
+      "kind": "doc",
+      "from": 353,
+      "to": 353,
+      "by": "sd4-1126",
+      "what": "sd4-save-flush",
+      "at": "2026-11-26T07:40:31.431Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "ledger-622",
+      "kind": "ledger",
+      "from": 622,
+      "to": 622,
+      "by": "sd4-1126",
+      "what": "sd4-save-flush",
+      "at": "2026-11-26T07:40:31.676Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "fixes-1780",
+      "kind": "fixes",
+      "from": 1780,
+      "to": 1827,
+      "by": "farsim-shadow-1126",
+      "what": "FarSimShadow.cs farsim shadow machine counters (docs/345 FS-1..FS-4)",
+      "at": "2026-11-26T07:40:39.271Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\farsim-shadow-1126"
+    },
+    {
+      "id": "doc-354",
+      "kind": "doc",
+      "from": 354,
+      "to": 354,
+      "by": "farsim-shadow-1126",
+      "what": "far-Sim shadow build FS-1..FS-4",
+      "at": "2026-11-26T07:40:39.520Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\farsim-shadow-1126"
+    },
+    {
+      "id": "ledger-623",
+      "kind": "ledger",
+      "from": 623,
+      "to": 623,
+      "by": "farsim-shadow-1126",
+      "what": "far-Sim shadow build FS-1..FS-4",
+      "at": "2026-11-26T07:40:39.754Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\farsim-shadow-1126"
+    },
+    {
+      "id": "ledger-948",
+      "kind": "ledger",
+      "from": 948,
+      "to": 948,
+      "by": "merge-cp0-1126",
+      "what": "[Crash] HeapCall detector (heapcall-detector-1124; renumbered from 610 at the CP-0 merge)",
+      "at": "2026-11-26T07:44:44.224Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\merge-cp0-1126"
     }
   ]
 }

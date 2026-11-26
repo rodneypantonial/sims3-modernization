@@ -298,7 +298,7 @@ with census rows; neither is an alarm callback in the census [verified against t
 
 ## 7. Open questions
 
-- **Q1 (ST-15):** file and API names. Proposed surface: `Hold(simId)`, `Park(lotId)`, `Release(id)`, `ReleaseAll()`,
+- **Q1 (ST-15):** answered in docs/351 (names there win). File and API names. Proposed surface: `Hold(simId)`, `Park(lotId)`, `Release(id)`, `ReleaseAll()`,
   `IsHeld(owner)`, `HeldCount`, pass-through set. FS and FO never touch the side lists.
 - **Q2:** objects without a lot (inventory of a far Sim, out-of-world objects) register on the global manager with
   the object as owner. v1 leaves them live. Holding them needs an owner lookup from object to carrying Sim per due
@@ -308,7 +308,7 @@ with census rows; neither is an alarm callback in the census [verified against t
 - **Q4:** global no-owner pulses that act on lots (`Wildflower.OnGrowWildflowersOnLot`, `Lot` trigger volumes,
   venue helpers): never held, so FO must make parked lots invisible to them or accept their effect. List: CSV filter
   `hold_class` = "Global, no owner" and group starting with FO or World (93 rows).
-- **Q5:** I-614-1 (Sim `DeleteOnReset` alarms survive a reset): EA bug or intended? If a bug, a fix would be a
+- **Q5:** answered in docs/352 (EA bug with two sides: a world-lot reset drops, a lot reset keeps; ledger §621). I-614-1 (Sim `DeleteOnReset` alarms survive a reset): EA bug or intended? If a bug, a fix would be a
   separate switch; the hold hook does not depend on it.
 - **Q6:** ST-7b (top-100 mods) can reuse the scan; it is not in `tools/` yet (docs-only package). Promoting it needs
   a self-test and the mod assemblies decompiled.
