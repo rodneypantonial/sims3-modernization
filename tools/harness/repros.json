@@ -134345,5 +134345,1202 @@
         "note": "past 4096 m: (7500, 7500), near the far corner"
       }
     ]
+  },
+  {
+    "id": "atlas-seed2-bake-sv",
+    "memory": false,
+    "fix": "none: a test of Boundless Atlas seed-only far Sims P2-P4 (atlas.asi [Regions] SeedSims + SeedLooksBake / SeedShadow / SeedSave plus the Atlas script mod, mod set atlas-seed2)",
+    "save": "Baseline-SV",
+    "bug": "sims-3-modernization docs/361 P2-P4 (Atlas docs/048): looks pool, generated households created from G, evicted or promoted at go-far, save gate and pre-save audit",
+    "note": "Never run (written 2026-11-27 without the game). Needs the queue key extraAsi (Atlas queue line), game-copy/atlas-seed2/atlas.asi and game-copy/mod-sets/atlas-seed2. P2 authoring job: SeedLooksBake=1, 3 Sims per life stage and gender (42) with EA's generator in one homeless household, then a scratch save that holds their outfits. After the job, offline: node tools/looks-pool.ts build --log <atlas.log of the job> --save <Documents>\\Electronic Arts\\The Sims 3\\Saves\\Repro-SeedLooks-1127.sims3 --out game-copy/mod-sets/atlas-seed2-looks/AtlasLooks.looks.package (Atlas repo), then the queue atlas-seed2-p3p4-1127. Household rule: nothing here touches the household; the shadow lot is never the household's and is at least 400 m from its home; any household, selected or unknown-scope member promotes (promote.household, promote.selected, promote.unknown must stay 0 in these jobs).",
+    "expect": "bake line per outfit, done line sims=42 fail=0; save; no ERROR; no script error",
+    "steps": [
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.AtlasNative.Groups"
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.AtlasNative.Groups"
+          },
+          "all": [
+            {
+              "path": "seed",
+              "equals": true
+            }
+          ],
+          "everyS": 2,
+          "maxS": 120,
+          "hollow": "atlas.asi never set the seed internal-call flag (atlas.log: no 'atlas:icalls seed:' line)"
+        },
+        "note": "wait for the seed internal calls before the first call into native code (Atlas docs/031 §12)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.SeedSims.State"
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.SeedSims.State"
+          },
+          "all": [
+            {
+              "path": "on",
+              "equals": true
+            },
+            {
+              "path": "errors",
+              "equals": 0
+            }
+          ],
+          "everyS": 2,
+          "maxS": 120
+        },
+        "note": "Atlas seed on"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.SeedLooks.Bake",
+          "args": [
+            3
+          ]
+        },
+        "waitS": 30,
+        "note": "bake 42 Sims (3 per bucket); log lines atlas:seed looks bake b=.. i=.. cat=.. key=.."
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "Repro-SeedLooks-1127"
+        },
+        "waitS": 60,
+        "note": "scratch save: the bake household's outfits go into it; the save is removed by hand after looks-pool.ts"
+      }
+    ]
+  },
+  {
+    "id": "atlas-seed2-shadow-sv",
+    "memory": false,
+    "fix": "none: a test of Boundless Atlas seed-only far Sims P2-P4 (atlas.asi [Regions] SeedSims + SeedLooksBake / SeedShadow / SeedSave plus the Atlas script mod, mod set atlas-seed2)",
+    "save": "Baseline-SV",
+    "bug": "sims-3-modernization docs/361 P2-P4 (Atlas docs/048): looks pool, generated households created from G, evicted or promoted at go-far, save gate and pre-save audit",
+    "note": "Never run (written 2026-11-27 without the game). Needs the queue key extraAsi (Atlas queue line), game-copy/atlas-seed2/atlas.asi and game-copy/mod-sets/atlas-seed2, plus game-copy/mod-sets/atlas-seed2-looks (pool package from job atlas-seed2-bake-sv). P3 shadow: pool read, one generated household created on the farthest free slot without Sim objects, the hourly pass evicts it (far from the household and the camera), then the weak-reference count after a full collection. Household rule: nothing here touches the household; the shadow lot is never the household's and is at least 400 m from its home; any household, selected or unknown-scope member promotes (promote.household, promote.selected, promote.unknown must stay 0 in these jobs).",
+    "expect": "looks pool ok; shadow created; evicted >= 1 after sim hours; evictLeft 0; idClash 0; createFail 0; no script error",
+    "steps": [
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.AtlasNative.Groups"
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.AtlasNative.Groups"
+          },
+          "all": [
+            {
+              "path": "seed",
+              "equals": true
+            }
+          ],
+          "everyS": 2,
+          "maxS": 120,
+          "hollow": "atlas.asi never set the seed internal-call flag (atlas.log: no 'atlas:icalls seed:' line)"
+        },
+        "note": "wait for the seed internal calls before the first call into native code (Atlas docs/031 §12)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.SeedSims.State"
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.SeedSims.State"
+          },
+          "all": [
+            {
+              "path": "on",
+              "equals": true
+            },
+            {
+              "path": "errors",
+              "equals": 0
+            },
+            {
+              "path": "looksOk",
+              "equals": true
+            }
+          ],
+          "everyS": 2,
+          "maxS": 120
+        },
+        "note": "looks pool read at load"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.SeedSims.Shadow",
+          "args": [
+            0
+          ]
+        },
+        "waitS": 2,
+        "note": "create one generated household from G (no Sim objects)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.SeedSims.State"
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.SeedSims.State"
+          },
+          "all": [
+            {
+              "path": "on",
+              "equals": true
+            },
+            {
+              "path": "errors",
+              "equals": 0
+            },
+            {
+              "path": "created",
+              "equals": 1
+            },
+            {
+              "path": "idClash",
+              "equals": 0
+            },
+            {
+              "path": "createFail",
+              "equals": 0
+            }
+          ],
+          "everyS": 2,
+          "maxS": 120
+        },
+        "note": "created, ids of G kept"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 1
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.SeedSims.State"
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.SeedSims.State"
+          },
+          "all": [
+            {
+              "path": "on",
+              "equals": true
+            },
+            {
+              "path": "errors",
+              "equals": 0
+            },
+            {
+              "path": "evicted",
+              "atLeast": 1
+            },
+            {
+              "path": "promote.household",
+              "equals": 0
+            },
+            {
+              "path": "promote.selected",
+              "equals": 0
+            },
+            {
+              "path": "promote.unknown",
+              "equals": 0
+            }
+          ],
+          "everyS": 2,
+          "maxS": 600
+        },
+        "note": "hourly far pass evicted it (verdict null)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.SeedSims.Leak"
+        },
+        "waitS": 5,
+        "note": "full collection, weak references to the evicted descriptions and household (C5)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.SeedSims.State"
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.SeedSims.State"
+          },
+          "all": [
+            {
+              "path": "on",
+              "equals": true
+            },
+            {
+              "path": "errors",
+              "equals": 0
+            },
+            {
+              "path": "evictLeft",
+              "equals": 0
+            },
+            {
+              "path": "pending",
+              "equals": 0
+            }
+          ],
+          "everyS": 2,
+          "maxS": 120
+        },
+        "note": "nothing evicted is alive, dispose ran (C6)"
+      }
+    ]
+  },
+  {
+    "id": "atlas-seed2-live-sv",
+    "memory": false,
+    "fix": "none: a test of Boundless Atlas seed-only far Sims P2-P4 (atlas.asi [Regions] SeedSims + SeedLooksBake / SeedShadow / SeedSave plus the Atlas script mod, mod set atlas-seed2)",
+    "save": "Baseline-SV",
+    "bug": "sims-3-modernization docs/361 P2-P4 (Atlas docs/048): looks pool, generated households created from G, evicted or promoted at go-far, save gate and pre-save audit",
+    "note": "Never run (written 2026-11-27 without the game). Needs the queue key extraAsi (Atlas queue line), game-copy/atlas-seed2/atlas.asi and game-copy/mod-sets/atlas-seed2, plus game-copy/mod-sets/atlas-seed2-looks. P3 go-live: the generated household is created with Sim objects on its lot (Shadow 1), stays while far passes run, and is evicted or promoted; any promote reason other than the household ones is data for kill criterion 4. Household rule: nothing here touches the household; the shadow lot is never the household's and is at least 400 m from its home; any household, selected or unknown-scope member promotes (promote.household, promote.selected, promote.unknown must stay 0 in these jobs).",
+    "expect": "created with Sim objects; evicted or promoted (not household / selected / unknown); evictLeft 0 when evicted; no script error",
+    "steps": [
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.AtlasNative.Groups"
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.AtlasNative.Groups"
+          },
+          "all": [
+            {
+              "path": "seed",
+              "equals": true
+            }
+          ],
+          "everyS": 2,
+          "maxS": 120,
+          "hollow": "atlas.asi never set the seed internal-call flag (atlas.log: no 'atlas:icalls seed:' line)"
+        },
+        "note": "wait for the seed internal calls before the first call into native code (Atlas docs/031 §12)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.SeedSims.State"
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.SeedSims.State"
+          },
+          "all": [
+            {
+              "path": "on",
+              "equals": true
+            },
+            {
+              "path": "errors",
+              "equals": 0
+            },
+            {
+              "path": "looksOk",
+              "equals": true
+            }
+          ],
+          "everyS": 2,
+          "maxS": 120
+        },
+        "note": "looks pool read"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.SeedSims.Shadow",
+          "args": [
+            1
+          ]
+        },
+        "waitS": 10,
+        "note": "create with Sim objects on the lot"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.SeedSims.State"
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.SeedSims.State"
+          },
+          "all": [
+            {
+              "path": "on",
+              "equals": true
+            },
+            {
+              "path": "errors",
+              "equals": 0
+            },
+            {
+              "path": "created",
+              "equals": 1
+            },
+            {
+              "path": "createFail",
+              "equals": 0
+            }
+          ],
+          "everyS": 2,
+          "maxS": 120
+        },
+        "note": "created live"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 1
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.SeedSims.State"
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.SeedSims.State"
+          },
+          "all": [
+            {
+              "path": "on",
+              "equals": true
+            },
+            {
+              "path": "errors",
+              "equals": 0
+            },
+            {
+              "path": "live",
+              "equals": 0
+            },
+            {
+              "path": "promote.household",
+              "equals": 0
+            },
+            {
+              "path": "promote.selected",
+              "equals": 0
+            },
+            {
+              "path": "promote.unknown",
+              "equals": 0
+            }
+          ],
+          "everyS": 2,
+          "maxS": 900
+        },
+        "note": "the pass decided (evicted or promoted)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.SeedSims.Leak"
+        },
+        "waitS": 5,
+        "note": "weak-reference count (C5)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.SeedSims.State"
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.SeedSims.State"
+          },
+          "all": [
+            {
+              "path": "on",
+              "equals": true
+            },
+            {
+              "path": "errors",
+              "equals": 0
+            },
+            {
+              "path": "pending",
+              "equals": 0
+            }
+          ],
+          "everyS": 2,
+          "maxS": 120
+        },
+        "note": "no dispose pending"
+      }
+    ]
+  },
+  {
+    "id": "atlas-seed2-save-sv",
+    "memory": false,
+    "fix": "none: a test of Boundless Atlas seed-only far Sims P2-P4 (atlas.asi [Regions] SeedSims + SeedLooksBake / SeedShadow / SeedSave plus the Atlas script mod, mod set atlas-seed2)",
+    "save": "Baseline-SV",
+    "bug": "sims-3-modernization docs/361 P2-P4 (Atlas docs/048): looks pool, generated households created from G, evicted or promoted at go-far, save gate and pre-save audit",
+    "note": "Never run (written 2026-11-27 without the game). Needs the queue key extraAsi (Atlas queue line), game-copy/atlas-seed2/atlas.asi and game-copy/mod-sets/atlas-seed2, plus game-copy/mod-sets/atlas-seed2-looks. P4 save matrix row 1 (normal save, SeedSave=1): a transient household at the save is promoted by the pre-save audit and written by EA as its own; the gate allows (nothing pending, household in the world). Saves Repro-SeedP4-1127 for the next jobs. Household rule: nothing here touches the household; the shadow lot is never the household's and is at least 400 m from its home; any household, selected or unknown-scope member promotes (promote.household, promote.selected, promote.unknown must stay 0 in these jobs).",
+    "expect": "created; save; savePromoted 1; gateRefused 0; relStripped 0; sidecar written rc=0; no script error",
+    "steps": [
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.AtlasNative.Groups"
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.AtlasNative.Groups"
+          },
+          "all": [
+            {
+              "path": "seed",
+              "equals": true
+            }
+          ],
+          "everyS": 2,
+          "maxS": 120,
+          "hollow": "atlas.asi never set the seed internal-call flag (atlas.log: no 'atlas:icalls seed:' line)"
+        },
+        "note": "wait for the seed internal calls before the first call into native code (Atlas docs/031 §12)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.SeedSims.State"
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.SeedSims.State"
+          },
+          "all": [
+            {
+              "path": "on",
+              "equals": true
+            },
+            {
+              "path": "errors",
+              "equals": 0
+            },
+            {
+              "path": "looksOk",
+              "equals": true
+            },
+            {
+              "path": "saveSwitch",
+              "equals": 1
+            }
+          ],
+          "everyS": 2,
+          "maxS": 120
+        },
+        "note": "pool and SeedSave on"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.SeedSims.CleanAndReload"
+        },
+        "waitS": 2,
+        "note": "test cleanup: seed sidecars only, start from status missing"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.SeedSims.Shadow",
+          "args": [
+            0
+          ]
+        },
+        "waitS": 2,
+        "note": "one transient household"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.SeedSims.State"
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.SeedSims.State"
+          },
+          "all": [
+            {
+              "path": "on",
+              "equals": true
+            },
+            {
+              "path": "errors",
+              "equals": 0
+            },
+            {
+              "path": "created",
+              "equals": 1
+            }
+          ],
+          "everyS": 2,
+          "maxS": 120
+        },
+        "note": "created"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "Repro-SeedP4-1127"
+        },
+        "waitS": 60,
+        "note": "scratch save"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.SeedSims.State"
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.SeedSims.State"
+          },
+          "all": [
+            {
+              "path": "on",
+              "equals": true
+            },
+            {
+              "path": "errors",
+              "equals": 0
+            },
+            {
+              "path": "savePromoted",
+              "equals": 1
+            },
+            {
+              "path": "gateRefused",
+              "equals": 0
+            },
+            {
+              "path": "relStripped",
+              "equals": 0
+            },
+            {
+              "path": "writes",
+              "atLeast": 1
+            },
+            {
+              "path": "live",
+              "equals": 0
+            }
+          ],
+          "everyS": 2,
+          "maxS": 120
+        },
+        "note": "promoted by the audit, written by EA, sidecar written"
+      }
+    ]
+  },
+  {
+    "id": "atlas-seed2-nomod-sv",
+    "memory": false,
+    "fix": "none: a test of Boundless Atlas seed-only far Sims P2-P4 (atlas.asi [Regions] SeedSims + SeedLooksBake / SeedShadow / SeedSave plus the Atlas script mod, mod set atlas-seed2)",
+    "save": "Repro-SeedP4-1127",
+    "bug": "sims-3-modernization docs/361 P2-P4 (Atlas docs/048): looks pool, generated households created from G, evicted or promoted at go-far, save gate and pre-save audit",
+    "note": "Never run (written 2026-11-27 without the game). Needs the queue key extraAsi (Atlas queue line), game-copy/atlas-seed2/atlas.asi and game-copy/mod-sets/atlas-seed2. P4 save matrix row 2: the save of job atlas-seed2-save-sv loaded WITHOUT Atlas (no extraAsi, no mod set): a plain EA save; the promoted household is an ordinary EA household. Saves Repro-SeedP4NoMod-1127. Household rule: nothing here touches the household; the shadow lot is never the household's and is at least 400 m from its home; any household, selected or unknown-scope member promotes (promote.household, promote.selected, promote.unknown must stay 0 in these jobs).",
+    "expect": "loads, no script error; save works",
+    "steps": [
+      {
+        "cmd": "game_state",
+        "args": {},
+        "waitS": 5,
+        "note": "loaded without the mod"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "Repro-SeedP4NoMod-1127"
+        },
+        "waitS": 60,
+        "note": "plain EA save"
+      }
+    ]
+  },
+  {
+    "id": "atlas-seed2-reload-sv",
+    "memory": false,
+    "fix": "none: a test of Boundless Atlas seed-only far Sims P2-P4 (atlas.asi [Regions] SeedSims + SeedLooksBake / SeedShadow / SeedSave plus the Atlas script mod, mod set atlas-seed2)",
+    "save": "Repro-SeedP4-1127",
+    "bug": "sims-3-modernization docs/361 P2-P4 (Atlas docs/048): looks pool, generated households created from G, evicted or promoted at go-far, save gate and pre-save audit",
+    "note": "Never run (written 2026-11-27 without the game). Needs the queue key extraAsi (Atlas queue line), game-copy/atlas-seed2/atlas.asi and game-copy/mod-sets/atlas-seed2. P4 save matrix row 3: the same save with Atlas: stamp ok, the promoted household's lot is EA's now (skip ea), regen match over the other slots. Household rule: nothing here touches the household; the shadow lot is never the household's and is at least 400 m from its home; any household, selected or unknown-scope member promotes (promote.household, promote.selected, promote.unknown must stay 0 in these jobs).",
+    "expect": "status ok, regen match, ea >= 1; no MISMATCH; no script error",
+    "steps": [
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.AtlasNative.Groups"
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.AtlasNative.Groups"
+          },
+          "all": [
+            {
+              "path": "seed",
+              "equals": true
+            }
+          ],
+          "everyS": 2,
+          "maxS": 120,
+          "hollow": "atlas.asi never set the seed internal-call flag (atlas.log: no 'atlas:icalls seed:' line)"
+        },
+        "note": "wait for the seed internal calls before the first call into native code (Atlas docs/031 §12)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.SeedSims.State"
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.SeedSims.State"
+          },
+          "all": [
+            {
+              "path": "on",
+              "equals": true
+            },
+            {
+              "path": "errors",
+              "equals": 0
+            },
+            {
+              "path": "status",
+              "equals": "ok"
+            },
+            {
+              "path": "match",
+              "atLeast": 1
+            },
+            {
+              "path": "mismatch",
+              "equals": 0
+            }
+          ],
+          "everyS": 2,
+          "maxS": 120
+        },
+        "note": "regenerated bit for bit"
+      }
+    ]
+  },
+  {
+    "id": "atlas-seed2-sidecar-gone-sv",
+    "memory": false,
+    "fix": "none: a test of Boundless Atlas seed-only far Sims P2-P4 (atlas.asi [Regions] SeedSims + SeedLooksBake / SeedShadow / SeedSave plus the Atlas script mod, mod set atlas-seed2)",
+    "save": "Repro-SeedP4-1127",
+    "bug": "sims-3-modernization docs/361 P2-P4 (Atlas docs/048): looks pool, generated households created from G, evicted or promoted at go-far, save gate and pre-save audit",
+    "note": "Never run (written 2026-11-27 without the game). Needs the queue key extraAsi (Atlas queue line), game-copy/atlas-seed2/atlas.asi and game-copy/mod-sets/atlas-seed2. P4 save matrix row 4: the sidecar deleted (CleanAndReload): a new seed, strangers differ, the promoted household is untouched (it is in the .sims3). Household rule: nothing here touches the household; the shadow lot is never the household's and is at least 400 m from its home; any household, selected or unknown-scope member promotes (promote.household, promote.selected, promote.unknown must stay 0 in these jobs).",
+    "expect": "status missing after the clean; lots >= 1; no ERROR; no script error",
+    "steps": [
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.AtlasNative.Groups"
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.AtlasNative.Groups"
+          },
+          "all": [
+            {
+              "path": "seed",
+              "equals": true
+            }
+          ],
+          "everyS": 2,
+          "maxS": 120,
+          "hollow": "atlas.asi never set the seed internal-call flag (atlas.log: no 'atlas:icalls seed:' line)"
+        },
+        "note": "wait for the seed internal calls before the first call into native code (Atlas docs/031 §12)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.SeedSims.CleanAndReload"
+        },
+        "waitS": 2,
+        "note": "delete the seed sidecars, resolve again"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.SeedSims.State"
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.SeedSims.State"
+          },
+          "all": [
+            {
+              "path": "on",
+              "equals": true
+            },
+            {
+              "path": "errors",
+              "equals": 0
+            },
+            {
+              "path": "status",
+              "equals": "missing"
+            },
+            {
+              "path": "lots",
+              "atLeast": 1
+            }
+          ],
+          "everyS": 2,
+          "maxS": 120
+        },
+        "note": "new seed, nothing lost"
+      }
+    ]
+  },
+  {
+    "id": "atlas-seed2-travel-sv",
+    "memory": false,
+    "fix": "none: a test of Boundless Atlas seed-only far Sims P2-P4 (atlas.asi [Regions] SeedSims + SeedLooksBake / SeedShadow / SeedSave plus the Atlas script mod, mod set atlas-seed2)",
+    "save": "Repro-SeedP4-1127",
+    "bug": "sims-3-modernization docs/361 P2-P4 (Atlas docs/048): looks pool, generated households created from G, evicted or promoted at go-far, save gate and pre-save audit",
+    "note": "Never run (written 2026-11-27 without the game). Needs the queue key extraAsi (Atlas queue line), game-copy/atlas-seed2/atlas.asi and game-copy/mod-sets/atlas-seed2, plus game-copy/mod-sets/atlas-seed2-looks. P4 save matrix row 5 (travel save: cannot be refused): a transient household at the travel save is promoted by the audit; then the P1 travel steps (France and back). Household rule: nothing here touches the household; the shadow lot is never the household's and is at least 400 m from its home; any household, selected or unknown-scope member promotes (promote.household, promote.selected, promote.unknown must stay 0 in these jobs).",
+    "expect": "created; travel save promoted it (savePromoted >= 1); back home status ok; no script error",
+    "steps": [
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.AtlasNative.Groups"
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.AtlasNative.Groups"
+          },
+          "all": [
+            {
+              "path": "seed",
+              "equals": true
+            }
+          ],
+          "everyS": 2,
+          "maxS": 120,
+          "hollow": "atlas.asi never set the seed internal-call flag (atlas.log: no 'atlas:icalls seed:' line)"
+        },
+        "note": "wait for the seed internal calls before the first call into native code (Atlas docs/031 §12)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.SeedSims.Shadow",
+          "args": [
+            0
+          ]
+        },
+        "waitS": 2,
+        "note": "one transient household before the trip"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.SeedSims.State"
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.SeedSims.State"
+          },
+          "all": [
+            {
+              "path": "on",
+              "equals": true
+            },
+            {
+              "path": "errors",
+              "equals": 0
+            },
+            {
+              "path": "created",
+              "equals": 1
+            }
+          ],
+          "everyS": 2,
+          "maxS": 120
+        },
+        "note": "created"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.SeedSims.State"
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.SeedSims.State"
+          },
+          "all": [
+            {
+              "path": "on",
+              "equals": true
+            },
+            {
+              "path": "errors",
+              "equals": 0
+            },
+            {
+              "path": "status",
+              "equals": "ok"
+            },
+            {
+              "path": "match",
+              "equals": 1
+            }
+          ],
+          "everyS": 2,
+          "maxS": 120
+        },
+        "note": "home loaded from the sidecar"
+      },
+      {
+        "cmd": "autopilot",
+        "args": {
+          "enabled": true,
+          "speed": "none",
+          "dialogs": true
+        },
+        "waitS": 2,
+        "note": "popups answered (speed none: never touches the clock)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "set_motive",
+        "args": {
+          "sim": "household"
+        },
+        "waitS": 2,
+        "note": "needs at max (a tired Sim drops the queued trip)"
+      },
+      {
+        "cmd": "travel_vacation",
+        "args": {
+          "world": "france",
+          "days": 2
+        },
+        "waitS": 5,
+        "until": {
+          "cmd": "travel_state",
+          "all": [
+            {
+              "path": "on_vacation",
+              "equals": true
+            },
+            {
+              "path": "in_travel",
+              "equals": false
+            },
+            {
+              "path": "household"
+            }
+          ],
+          "everyS": 10,
+          "maxS": 600
+        },
+        "note": "out: travel save of the home world, France loaded"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "travel_home",
+        "waitS": 5,
+        "until": {
+          "cmd": "travel_state",
+          "all": [
+            {
+              "path": "on_vacation",
+              "equals": false
+            },
+            {
+              "path": "in_travel",
+              "equals": false
+            },
+            {
+              "path": "household"
+            }
+          ],
+          "everyS": 10,
+          "maxS": 300
+        },
+        "note": "back to Sunset Valley"
+      },
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "sub_state",
+              "equals": "LiveModeState"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 120
+        },
+        "note": "live mode at home"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.SeedSims.State"
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.SeedSims.State"
+          },
+          "all": [
+            {
+              "path": "on",
+              "equals": true
+            },
+            {
+              "path": "errors",
+              "equals": 0
+            },
+            {
+              "path": "world",
+              "equals": "SunsetValley"
+            },
+            {
+              "path": "loads",
+              "atLeast": 3
+            },
+            {
+              "path": "reseed",
+              "equals": 0
+            },
+            {
+              "path": "mismatch",
+              "equals": 0
+            }
+          ],
+          "everyS": 2,
+          "maxS": 120
+        },
+        "note": "home resolved again with the same seed"
+      }
+    ]
+  },
+  {
+    "id": "atlas-seed2-off-sv",
+    "memory": false,
+    "fix": "none: a test of Boundless Atlas seed-only far Sims P2-P4 (atlas.asi [Regions] SeedSims + SeedLooksBake / SeedShadow / SeedSave plus the Atlas script mod, mod set atlas-seed2)",
+    "save": "Baseline-SV",
+    "bug": "sims-3-modernization docs/361 P2-P4 (Atlas docs/048): looks pool, generated households created from G, evicted or promoted at go-far, save gate and pre-save audit",
+    "note": "Never run (written 2026-11-27 without the game). Needs the queue key extraAsi (Atlas queue line), game-copy/atlas-seed2/atlas.asi and game-copy/mod-sets/atlas-seed2. OFF arm: SeedSims=1 with SeedLooksBake, SeedShadow and SeedSave 0: P1 runs, nothing is created, Shadow and Bake refuse. Household rule: nothing here touches the household; the shadow lot is never the household's and is at least 400 m from its home; any household, selected or unknown-scope member promotes (promote.household, promote.selected, promote.unknown must stay 0 in these jobs).",
+    "expect": "shadow and bake refused; created 0; no script error",
+    "steps": [
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.AtlasNative.Groups"
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.AtlasNative.Groups"
+          },
+          "all": [
+            {
+              "path": "seed",
+              "equals": true
+            }
+          ],
+          "everyS": 2,
+          "maxS": 120,
+          "hollow": "atlas.asi never set the seed internal-call flag (atlas.log: no 'atlas:icalls seed:' line)"
+        },
+        "note": "wait for the seed internal calls before the first call into native code (Atlas docs/031 §12)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.SeedSims.State"
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.SeedSims.State"
+          },
+          "all": [
+            {
+              "path": "on",
+              "equals": true
+            },
+            {
+              "path": "errors",
+              "equals": 0
+            },
+            {
+              "path": "shadowSwitch",
+              "equals": 0
+            },
+            {
+              "path": "saveSwitch",
+              "equals": 0
+            }
+          ],
+          "everyS": 2,
+          "maxS": 120
+        },
+        "note": "P2-P4 switches read back 0"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.SeedSims.Shadow",
+          "args": [
+            0
+          ]
+        },
+        "waitS": 2,
+        "note": "must refuse (SeedShadow=0)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.SeedLooks.Bake",
+          "args": [
+            1
+          ]
+        },
+        "waitS": 2,
+        "note": "must refuse (SeedLooksBake=0)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.SeedSims.State"
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.SeedSims.State"
+          },
+          "all": [
+            {
+              "path": "on",
+              "equals": true
+            },
+            {
+              "path": "errors",
+              "equals": 0
+            },
+            {
+              "path": "created",
+              "equals": 0
+            }
+          ],
+          "everyS": 2,
+          "maxS": 120
+        },
+        "note": "nothing created"
+      }
+    ]
   }
 ]
