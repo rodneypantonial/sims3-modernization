@@ -1,5 +1,5 @@
 {
-  "note": "atlas-far-desc-1126: far description store (Boundless Atlas docs/045, packages MH-0..MH-9; branch feature/far-desc-store-1126 aa9095d, Atlas main 0.3.15 merged in), four jobs on Sunset Valley (Baseline-SV): OFF arm, shadow (census + R passes), test moves (Enable=3: evict one far group, SimDescription.Find loads it back, save + store commit, load every group back), D0 heap measurement (shadow + [MemDiag] TypeGrowth). Run atlas-main-smoke-1126 first. DRY-RUN ONLY: never run (written 2026-11-27, no game launch from this lane). The Atlas pins are built from boundless-atlas aa9095d; a later Atlas commit needs a rebuild and repin (extraAsi.sha256, atlas-oop.dll sha256, mod-set sha). The store lives in Apex's 64-bit host ([FarDesc] Host=1, HostWaitMs=120000; the jobs with FarDesc on require 'store in the host' and forbid 'falling back'). Needs Bin state apex-oop-atlas (tools/turbo-compat.ts), set by the chain, never by queue.ts, as atlas-oop-1126 does: (1) copy game-copy/ApexRadiance.asi.pr158 and game-copy/ts3wrap.exe.pr158 (Apex PR #158, plugin host; builds.json apex.pr158 / ts3wrap.pr158) and game-copy/atlas-fardesc/atlas-oop.dll (x64, protocol 5, plugin version 4, sha256 3ddb458016bd8497b5a3dbb517cd491f72c8d6fa0a023b796fe7edf93e2995fe) into game-copy/apex-oop-test; (2) `node tools/builds.ts check game-copy/apex-oop-test/ApexRadiance.asi --expect apex.pr158`, the same with ts3wrap.exe --expect ts3wrap.pr158, and sha256sum of atlas-oop.dll; stop on any difference; (3) `node tools/turbo-compat.ts state <dir> apex-oop-atlas`, this queue, then `collect <dir> apex-oop-atlas`. The restart host and the plugin list come from apexToml (put back after the job). Scratch save Repro-FarDesc-1126 and the folder Documents\\Electronic Arts\\The Sims 3\\ts3native\\atlas\\fd\\ are removed by hand after the run. All 64 class (b) pick sites are covered (test mode: hooks 32/32 = 3 by-id Find swaps + 29 site swaps, pick sites 64/64); Enable=1 arms when every swap goes in (still default 0) and is not tested by this queue.",
+  "note": "atlas-far-desc-1126: far description store (Boundless Atlas docs/045, packages MH-0..MH-9; branch feature/far-desc-store-1126 0344fc3, Atlas main 0.3.15 merged in), four jobs on Sunset Valley (Baseline-SV): OFF arm, shadow (census + R passes), test moves (Enable=3: evict one far group, SimDescription.Find loads it back, save + store commit, load every group back), D0 heap measurement (shadow + [MemDiag] TypeGrowth). Run atlas-main-smoke-1126 first. DRY-RUN ONLY: never run (written 2026-11-27, no game launch from this lane). The Atlas pins are built from boundless-atlas 0344fc3; a later Atlas commit needs a rebuild and repin (extraAsi.sha256, atlas-oop.dll sha256, mod-set sha). The store lives in Apex's 64-bit host ([FarDesc] Host=1, HostWaitMs=120000; the jobs with FarDesc on require 'store in the host' and forbid 'falling back'). Needs Bin state apex-oop-atlas (tools/turbo-compat.ts), set by the chain, never by queue.ts, as atlas-oop-1126 does: (1) copy game-copy/ApexRadiance.asi.pr158 and game-copy/ts3wrap.exe.pr158 (Apex PR #158, plugin host; builds.json apex.pr158 / ts3wrap.pr158) and game-copy/atlas-fardesc/atlas-oop.dll (x64, protocol 5, plugin version 4, sha256 d5b770cca58208ce5b4ca4d07df503448d07a66e6cfe7fde4df58bed3be36ae4) into game-copy/apex-oop-test; (2) `node tools/builds.ts check game-copy/apex-oop-test/ApexRadiance.asi --expect apex.pr158`, the same with ts3wrap.exe --expect ts3wrap.pr158, and sha256sum of atlas-oop.dll; stop on any difference; (3) `node tools/turbo-compat.ts state <dir> apex-oop-atlas`, this queue, then `collect <dir> apex-oop-atlas`. The restart host and the plugin list come from apexToml (put back after the job). Scratch save Repro-FarDesc-1126 and the folder Documents\\Electronic Arts\\The Sims 3\\ts3native\\atlas\\fd\\ are removed by hand after the run. All 64 class (b) pick sites are covered (test mode: hooks 36/36 = 3 by-id Find swaps + 29 site swaps, pick sites 64/64); Enable=1 arms when every swap goes in (still default 0) and is not tested by this queue.",
   "agentPackage": "game-copy/ts3agent.package.m1126",
   "stopQueueOnFail": true,
   "regexCases": {
@@ -49,15 +49,15 @@
         "atlas:fd on 0.1.0-mh (Enable=2 shadow, Verbose=0, MaxGroupSims=64, MovesPerTick=1), native 1, self-check PASS (5 checks), hooks 0/0, pick sites 0/64 hooked, save bracket ok, nraas storyprogression absent, boot static-ctor"
       ]
     },
-    "^atlas:fd on 0\\.1\\.0-mh \\(Enable=3 TEST moves, Verbose=0, MaxGroupSims=64, MovesPerTick=1\\), native 2, self-check PASS \\(\\d+ checks\\), hooks 32/32, pick sites 64/64 hooked, save bracket ok, nraas storyprogression absent, boot static-ctor$": {
+    "^atlas:fd on 0\\.1\\.0-mh \\(Enable=3 TEST moves, Verbose=0, MaxGroupSims=64, MovesPerTick=1\\), native 2, self-check PASS \\(\\d+ checks\\), hooks 36/36, pick sites 64/64 hooked, save bracket ok, nraas storyprogression absent, boot static-ctor$": {
       "match": [
-        "atlas:fd on 0.1.0-mh (Enable=3 TEST moves, Verbose=0, MaxGroupSims=64, MovesPerTick=1), native 2, self-check PASS (5 checks), hooks 32/32, pick sites 64/64 hooked, save bracket ok, nraas storyprogression absent, boot static-ctor"
+        "atlas:fd on 0.1.0-mh (Enable=3 TEST moves, Verbose=0, MaxGroupSims=64, MovesPerTick=1), native 2, self-check PASS (5 checks), hooks 36/36, pick sites 64/64 hooked, save bracket ok, nraas storyprogression absent, boot static-ctor"
       ],
       "noMatch": [
-        "atlas:fd on 0.1.0-mh (Enable=3 TEST moves, Verbose=0, MaxGroupSims=64, MovesPerTick=1), native 2, self-check PASS (5 checks), hooks 31/32, pick sites 63/64 hooked, save bracket ok, nraas storyprogression absent, boot static-ctor",
+        "atlas:fd on 0.1.0-mh (Enable=3 TEST moves, Verbose=0, MaxGroupSims=64, MovesPerTick=1), native 2, self-check PASS (5 checks), hooks 35/36, pick sites 63/64 hooked, save bracket ok, nraas storyprogression absent, boot static-ctor",
         "atlas:fd on 0.1.0-mh (Enable=3 TEST moves, Verbose=0, MaxGroupSims=64, MovesPerTick=1), native 2, self-check PASS (5 checks), hooks 6/6, pick sites 38/64 hooked, save bracket ok, nraas storyprogression absent, boot static-ctor",
-        "atlas:fd on 0.1.0-mh (Enable=3 TEST moves, Verbose=0, MaxGroupSims=64, MovesPerTick=1), native 2, self-check PASS (5 checks), hooks 32/32, pick sites 64/64 hooked, save bracket ok, nraas storyprogression loaded, boot static-ctor",
-        "atlas:fd on 0.1.0-mh (Enable=3 TEST moves, Verbose=0, MaxGroupSims=64, MovesPerTick=1), native 1, self-check PASS (5 checks), hooks 32/32, pick sites 64/64 hooked, save bracket ok, nraas storyprogression absent, boot static-ctor"
+        "atlas:fd on 0.1.0-mh (Enable=3 TEST moves, Verbose=0, MaxGroupSims=64, MovesPerTick=1), native 2, self-check PASS (5 checks), hooks 36/36, pick sites 64/64 hooked, save bracket ok, nraas storyprogression loaded, boot static-ctor",
+        "atlas:fd on 0.1.0-mh (Enable=3 TEST moves, Verbose=0, MaxGroupSims=64, MovesPerTick=1), native 1, self-check PASS (5 checks), hooks 36/36, pick sites 64/64 hooked, save bracket ok, nraas storyprogression absent, boot static-ctor"
       ]
     },
     "^atlas:fd census descriptions=\\d+ households=\\d+ special=\\d+ sims=\\d+ pairs=\\d+ minis=-?\\d+ genealogy=\\d+ urnstones=\\d+ far=\\d+ farGroups=\\d+$": {
@@ -228,7 +228,7 @@
       "asi": "game-copy/ts3native.asi.m1126b",
       "iniBase": "game-copy/ts3native.ini.m1126b",
       "fixesPackage": "game-copy/ts3fixes.package.m1126b",
-      "pinReason": "master set m1126b (0.36.306-m1126b asi + ini, ts3fixes m1126b, agent m1126); no sims3-modernization code change in this lane. Extra module: boundless-atlas feature/far-desc-store-1126 aa9095d (Atlas main 0.3.15 merged in; atlas 0.3.15 fd=2, FarDesc 0.1.0-mh, native 2), built from that commit with a clean tree: game-copy/atlas-fardesc/atlas.asi (native/atlas/build.cmd, bytes pinned by extraAsi.sha256, start line read back with fd=2), its x64 store plugin game-copy/atlas-fardesc/atlas-oop.dll (native/atlas-oop/build.cmd, protocol 5, plugin version 4, sha256 3ddb458016bd; the chain copies it into game-copy/apex-oop-test for Bin state apex-oop-atlas and checks it by sha256sum) and its script half as mod set game-copy/mod-sets/atlas-fardesc (tools/build-mod.ts, atlas.package sha256 ff3d4ccf5a9e, read back by the version in the required script start line).",
+      "pinReason": "master set m1126b (0.36.306-m1126b asi + ini, ts3fixes m1126b, agent m1126); no sims3-modernization code change in this lane. Extra module: boundless-atlas feature/far-desc-store-1126 0344fc3 (Atlas main 0.3.15 merged in; atlas 0.3.15 fd=2, FarDesc 0.1.0-mh, native 2), built from that commit with a clean tree: game-copy/atlas-fardesc/atlas.asi (native/atlas/build.cmd, bytes pinned by extraAsi.sha256, start line read back with fd=2), its x64 store plugin game-copy/atlas-fardesc/atlas-oop.dll (native/atlas-oop/build.cmd, protocol 5, plugin version 4, sha256 3ddb458016bd; the chain copies it into game-copy/apex-oop-test for Bin state apex-oop-atlas and checks it by sha256sum) and its script half as mod set game-copy/mod-sets/atlas-fardesc (tools/build-mod.ts, atlas.package sha256 ff3d4ccf5a9e, read back by the version in the required script start line).",
       "rewind": false,
       "noiseCheck": false,
       "scriptErrorsMax": 0,
@@ -239,7 +239,7 @@
       "timeoutMin": 15,
       "extraAsi": {
         "asi": "game-copy/atlas-fardesc/atlas.asi",
-        "sha256": "1d754ea5edd9161462ea583f964dfe47a9438f71e2a64dafabea287dc300ad9f",
+        "sha256": "c52f60aad1595ebfa2526d22b26e11206b5b4647cb74a08f98b0146bebe633ad",
         "ini": {
           "FarDesc.Verbose": 0,
           "FarDesc.MaxGroupSims": 64,
@@ -269,7 +269,7 @@
       "asi": "game-copy/ts3native.asi.m1126b",
       "iniBase": "game-copy/ts3native.ini.m1126b",
       "fixesPackage": "game-copy/ts3fixes.package.m1126b",
-      "pinReason": "master set m1126b (0.36.306-m1126b asi + ini, ts3fixes m1126b, agent m1126); no sims3-modernization code change in this lane. Extra module: boundless-atlas feature/far-desc-store-1126 aa9095d (Atlas main 0.3.15 merged in; atlas 0.3.15 fd=2, FarDesc 0.1.0-mh, native 2), built from that commit with a clean tree: game-copy/atlas-fardesc/atlas.asi (native/atlas/build.cmd, bytes pinned by extraAsi.sha256, start line read back with fd=2), its x64 store plugin game-copy/atlas-fardesc/atlas-oop.dll (native/atlas-oop/build.cmd, protocol 5, plugin version 4, sha256 3ddb458016bd; the chain copies it into game-copy/apex-oop-test for Bin state apex-oop-atlas and checks it by sha256sum) and its script half as mod set game-copy/mod-sets/atlas-fardesc (tools/build-mod.ts, atlas.package sha256 ff3d4ccf5a9e, read back by the version in the required script start line).",
+      "pinReason": "master set m1126b (0.36.306-m1126b asi + ini, ts3fixes m1126b, agent m1126); no sims3-modernization code change in this lane. Extra module: boundless-atlas feature/far-desc-store-1126 0344fc3 (Atlas main 0.3.15 merged in; atlas 0.3.15 fd=2, FarDesc 0.1.0-mh, native 2), built from that commit with a clean tree: game-copy/atlas-fardesc/atlas.asi (native/atlas/build.cmd, bytes pinned by extraAsi.sha256, start line read back with fd=2), its x64 store plugin game-copy/atlas-fardesc/atlas-oop.dll (native/atlas-oop/build.cmd, protocol 5, plugin version 4, sha256 3ddb458016bd; the chain copies it into game-copy/apex-oop-test for Bin state apex-oop-atlas and checks it by sha256sum) and its script half as mod set game-copy/mod-sets/atlas-fardesc (tools/build-mod.ts, atlas.package sha256 ff3d4ccf5a9e, read back by the version in the required script start line).",
       "rewind": false,
       "noiseCheck": false,
       "scriptErrorsMax": 0,
@@ -284,7 +284,7 @@
       },
       "extraAsi": {
         "asi": "game-copy/atlas-fardesc/atlas.asi",
-        "sha256": "1d754ea5edd9161462ea583f964dfe47a9438f71e2a64dafabea287dc300ad9f",
+        "sha256": "c52f60aad1595ebfa2526d22b26e11206b5b4647cb74a08f98b0146bebe633ad",
         "ini": {
           "FarDesc.Verbose": 0,
           "FarDesc.MaxGroupSims": 64,
@@ -320,7 +320,7 @@
       "asi": "game-copy/ts3native.asi.m1126b",
       "iniBase": "game-copy/ts3native.ini.m1126b",
       "fixesPackage": "game-copy/ts3fixes.package.m1126b",
-      "pinReason": "master set m1126b (0.36.306-m1126b asi + ini, ts3fixes m1126b, agent m1126); no sims3-modernization code change in this lane. Extra module: boundless-atlas feature/far-desc-store-1126 aa9095d (Atlas main 0.3.15 merged in; atlas 0.3.15 fd=2, FarDesc 0.1.0-mh, native 2), built from that commit with a clean tree: game-copy/atlas-fardesc/atlas.asi (native/atlas/build.cmd, bytes pinned by extraAsi.sha256, start line read back with fd=2), its x64 store plugin game-copy/atlas-fardesc/atlas-oop.dll (native/atlas-oop/build.cmd, protocol 5, plugin version 4, sha256 3ddb458016bd; the chain copies it into game-copy/apex-oop-test for Bin state apex-oop-atlas and checks it by sha256sum) and its script half as mod set game-copy/mod-sets/atlas-fardesc (tools/build-mod.ts, atlas.package sha256 ff3d4ccf5a9e, read back by the version in the required script start line).",
+      "pinReason": "master set m1126b (0.36.306-m1126b asi + ini, ts3fixes m1126b, agent m1126); no sims3-modernization code change in this lane. Extra module: boundless-atlas feature/far-desc-store-1126 0344fc3 (Atlas main 0.3.15 merged in; atlas 0.3.15 fd=2, FarDesc 0.1.0-mh, native 2), built from that commit with a clean tree: game-copy/atlas-fardesc/atlas.asi (native/atlas/build.cmd, bytes pinned by extraAsi.sha256, start line read back with fd=2), its x64 store plugin game-copy/atlas-fardesc/atlas-oop.dll (native/atlas-oop/build.cmd, protocol 5, plugin version 4, sha256 3ddb458016bd; the chain copies it into game-copy/apex-oop-test for Bin state apex-oop-atlas and checks it by sha256sum) and its script half as mod set game-copy/mod-sets/atlas-fardesc (tools/build-mod.ts, atlas.package sha256 ff3d4ccf5a9e, read back by the version in the required script start line).",
       "rewind": false,
       "noiseCheck": false,
       "scriptErrorsMax": 0,
@@ -335,7 +335,7 @@
       },
       "extraAsi": {
         "asi": "game-copy/atlas-fardesc/atlas.asi",
-        "sha256": "1d754ea5edd9161462ea583f964dfe47a9438f71e2a64dafabea287dc300ad9f",
+        "sha256": "c52f60aad1595ebfa2526d22b26e11206b5b4647cb74a08f98b0146bebe633ad",
         "ini": {
           "FarDesc.Verbose": 0,
           "FarDesc.MaxGroupSims": 64,
@@ -347,7 +347,7 @@
         "logRequire": {
           "^atlas 0\\.3\\.\\d+ p1=\\d+ loadA=\\d+ w8192=\\d+ rings=\\d+ fz=\\d+ rebase=\\d+ oop=\\d+ seed=\\d+ born=\\d+ tiles=\\d+ paint=\\d+ heights=\\d+ fd=2 built .*, TS3W\\.exe link stamp 0x[0-9A-F]{8}$": 1,
           "^atlas:fd native 2 on \\(Enable=3, Verbose=0, MaxGroupSims=64, MovesPerTick=1, Host=1, HostWaitMs=120000\\), 15 internal calls registered, folder ok$": 1,
-          "^atlas:fd on 0\\.1\\.0-mh \\(Enable=3 TEST moves, Verbose=0, MaxGroupSims=64, MovesPerTick=1\\), native 2, self-check PASS \\(\\d+ checks\\), hooks 32/32, pick sites 64/64 hooked, save bracket ok, nraas storyprogression absent, boot static-ctor$": 1,
+          "^atlas:fd on 0\\.1\\.0-mh \\(Enable=3 TEST moves, Verbose=0, MaxGroupSims=64, MovesPerTick=1\\), native 2, self-check PASS \\(\\d+ checks\\), hooks 36/36, pick sites 64/64 hooked, save bracket ok, nraas storyprogression absent, boot static-ctor$": 1,
           "^atlas:fd load key=[0-9a-f]{16} ": 1,
           "^atlas:fd evict group=[0-9a-f]{16} households=[1-9]\\d* sims=[1-9]\\d* bytes=[1-9]\\d*$": 2,
           "^atlas:fd materialise group=[0-9a-f]{16} households=[1-9]\\d* sims=[1-9]\\d* why=find ": 1,
@@ -375,7 +375,7 @@
       "asi": "game-copy/ts3native.asi.m1126b",
       "iniBase": "game-copy/ts3native.ini.m1126b",
       "fixesPackage": "game-copy/ts3fixes.package.m1126b",
-      "pinReason": "master set m1126b (0.36.306-m1126b asi + ini, ts3fixes m1126b, agent m1126); no sims3-modernization code change in this lane. Extra module: boundless-atlas feature/far-desc-store-1126 aa9095d (Atlas main 0.3.15 merged in; atlas 0.3.15 fd=2, FarDesc 0.1.0-mh, native 2), built from that commit with a clean tree: game-copy/atlas-fardesc/atlas.asi (native/atlas/build.cmd, bytes pinned by extraAsi.sha256, start line read back with fd=2), its x64 store plugin game-copy/atlas-fardesc/atlas-oop.dll (native/atlas-oop/build.cmd, protocol 5, plugin version 4, sha256 3ddb458016bd; the chain copies it into game-copy/apex-oop-test for Bin state apex-oop-atlas and checks it by sha256sum) and its script half as mod set game-copy/mod-sets/atlas-fardesc (tools/build-mod.ts, atlas.package sha256 ff3d4ccf5a9e, read back by the version in the required script start line).",
+      "pinReason": "master set m1126b (0.36.306-m1126b asi + ini, ts3fixes m1126b, agent m1126); no sims3-modernization code change in this lane. Extra module: boundless-atlas feature/far-desc-store-1126 0344fc3 (Atlas main 0.3.15 merged in; atlas 0.3.15 fd=2, FarDesc 0.1.0-mh, native 2), built from that commit with a clean tree: game-copy/atlas-fardesc/atlas.asi (native/atlas/build.cmd, bytes pinned by extraAsi.sha256, start line read back with fd=2), its x64 store plugin game-copy/atlas-fardesc/atlas-oop.dll (native/atlas-oop/build.cmd, protocol 5, plugin version 4, sha256 3ddb458016bd; the chain copies it into game-copy/apex-oop-test for Bin state apex-oop-atlas and checks it by sha256sum) and its script half as mod set game-copy/mod-sets/atlas-fardesc (tools/build-mod.ts, atlas.package sha256 ff3d4ccf5a9e, read back by the version in the required script start line).",
       "rewind": false,
       "noiseCheck": false,
       "scriptErrorsMax": 0,
@@ -396,7 +396,7 @@
       },
       "extraAsi": {
         "asi": "game-copy/atlas-fardesc/atlas.asi",
-        "sha256": "1d754ea5edd9161462ea583f964dfe47a9438f71e2a64dafabea287dc300ad9f",
+        "sha256": "c52f60aad1595ebfa2526d22b26e11206b5b4647cb74a08f98b0146bebe633ad",
         "ini": {
           "FarDesc.Verbose": 0,
           "FarDesc.MaxGroupSims": 64,
