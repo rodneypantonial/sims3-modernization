@@ -134577,5 +134577,1242 @@
         ]
       }
     }
+  },
+  {
+    "id": "atlas-born-mark-sv",
+    "memory": true,
+    "save": "menu",
+    "bug": "Boundless Atlas docs/036 BP-1, arm off: vanilla new game in Sunset Valley; writes the skip list for the next world-file load (born mark)",
+    "fix": "none: control and list writer. atlas.asi [PagedLots] Probe=1, BornPaged=0 (no thunk), mod set atlas-born",
+    "note": "Written 2026-11-26, never run. First step \"born clean\" removes skip lists, harness manifests and ledger lines of earlier runs. The load_world step time is the off-arm load time. \"born mark 20\" picks up to 20 community lots far from the camera and the household that pass P1's Refusal, are not purchasable venue types and hold none of the docs/038 pinned classes (T8: atlas:born pin-census per reason and pin-summary), and writes ts3native\\lw\\born-skip\\Sunset_Valley.world.txt with a world-file version header and each lot's vanilla object count, class census and worth: the unskipped arm T9 compares against. Nothing is saved. Household rule: born paged never skips the active lot, residential lots or lots a household lives on or owns; a born lot the household or selected Sim nears (FarM 250 m) or refers to, the camera nears, or any Sim stands on, pages in at once; Edit Town and build mode page every born lot in. Only community lots of non-purchasable venue types without docs/038 pins are on the skip list.",
+    "expect": "born clean and born mark log RESULT PASS with at least one lot; no script error",
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330
+        },
+        "note": "wait at the main menu for the Mod Scripts Found dialog and accept it: a load requested under it never reaches the world (cycle.ts, new-save.ts)"
+      },
+      {
+        "cmd": "game_state",
+        "waitS": 8,
+        "note": "menu quiet"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 600,
+          "accept_all": true,
+          "all_seconds": 600
+        },
+        "note": "the autopilot accepts dialogs of the new-game flow"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Sunset Valley.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 900
+        },
+        "note": "New Game > Sunset Valley (off arm): the step time is the vanilla load time"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "approve the first family in town and press Play: the household is known from here, the born approach rule starts"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 60,
+        "note": "one minute of play: born lots near the household or the camera page in (atlas:born pagein lines, recorded)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.PagedLots.Start",
+          "args": [
+            "born clean"
+          ]
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.PagedLots.State"
+          },
+          "all": [
+            {
+              "path": "pass",
+              "equals": true
+            },
+            {
+              "path": "command",
+              "equals": "born clean"
+            }
+          ],
+          "failOn": "failed",
+          "everyS": 2,
+          "maxS": 60
+        },
+        "note": "remove skip lists and harness manifests of earlier runs (the list is written again below)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.PagedLots.Start",
+          "args": [
+            "born mark 20"
+          ]
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.PagedLots.State"
+          },
+          "all": [
+            {
+              "path": "pass",
+              "equals": true
+            },
+            {
+              "path": "command",
+              "equals": "born mark 20"
+            }
+          ],
+          "failOn": "failed",
+          "everyS": 2,
+          "maxS": 300
+        },
+        "note": "skip list for the next world-file load of Sunset Valley"
+      }
+    ]
+  },
+  {
+    "id": "atlas-born-on-sv",
+    "memory": true,
+    "save": "menu",
+    "bug": "Boundless Atlas docs/036 BP-1/BP-2, arm on: new game in Sunset Valley with the listed far lots skipped at load; save with them empty, reload with Atlas, page every one in and compare with the unskipped arm",
+    "fix": "atlas.asi [PagedLots] Probe=1, BornPaged=1 (lot vtable +0x24 thunk through the patch registry), mod set atlas-born",
+    "note": "Written 2026-11-26, never run. Needs the skip list of atlas-born-mark-sv (same queue, run first). The load_world step time against the off arm's is the load-time gain; atlas:born load-summary counts the skipped lots. The save Repro-atlas-born-1126 holds the lots still empty (manifest temp in Pre, committed in Post: manifest-written); the in-job reload reads the manifest of that save (manifest-read). \"born recheck auto\" shows the recompute alone does not change a lot that was never skipped; T9 = \"born in all\": every lot paged in from the world file must equal the off arm's count, class census and worth (census equal, differs 0). Household rule: born paged never skips the active lot, residential lots or lots a household lives on or owns; a born lot the household or selected Sim nears (FarM 250 m) or refers to, the camera nears, or any Sim stands on, pages in at once; Edit Town and build mode page every born lot in. Only community lots of non-purchasable venue types without docs/038 pins are on the skip list.",
+    "expect": "skipped lots > 0 at load; manifest written after the save and read after the reload; born recheck PASS; born in all: census equal for every lot, none differs or fails; no script error",
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330
+        },
+        "note": "wait at the main menu for the Mod Scripts Found dialog and accept it: a load requested under it never reaches the world (cycle.ts, new-save.ts)"
+      },
+      {
+        "cmd": "game_state",
+        "waitS": 8,
+        "note": "menu quiet"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 600,
+          "accept_all": true,
+          "all_seconds": 600
+        },
+        "note": "the autopilot accepts dialogs of the new-game flow"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Sunset Valley.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 900
+        },
+        "note": "New Game > Sunset Valley (on arm): the step time is the born-paged load time"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "approve the first family in town and press Play: the household is known from here, the born approach rule starts"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 60,
+        "note": "one minute of play: born lots near the household or the camera page in (atlas:born pagein lines, recorded)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.PagedLots.Start",
+          "args": [
+            "born status"
+          ]
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.PagedLots.State"
+          },
+          "all": [
+            {
+              "path": "pass",
+              "equals": true
+            },
+            {
+              "path": "command",
+              "equals": "born status"
+            }
+          ],
+          "failOn": "failed",
+          "everyS": 2,
+          "maxS": 60
+        },
+        "note": "empty born lots left after a minute of play"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "Repro-atlas-born-1126"
+        },
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "save_in_progress",
+              "equals": false
+            }
+          ],
+          "everyS": 2,
+          "maxS": 300
+        },
+        "note": "EA save with the born lots still empty (allowed, Rodney 2026-11-26); after it the manifest lw\\<key>\\SunsetValley\\born.<clock>.txt"
+      },
+      {
+        "cmd": "load_save",
+        "args": {
+          "file": "Repro-atlas-born-1126.sims3",
+          "reload": true
+        },
+        "waitS": 20,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "reload with Atlas: a save load (world-level script state) never skips; the manifest of this save brings the empty lots back as born lots"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.PagedLots.Start",
+          "args": [
+            "born recheck auto"
+          ]
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.PagedLots.State"
+          },
+          "all": [
+            {
+              "path": "pass",
+              "equals": true
+            },
+            {
+              "path": "command",
+              "equals": "born recheck auto"
+            }
+          ],
+          "failOn": "failed",
+          "everyS": 2,
+          "maxS": 120
+        },
+        "note": "a community lot that was never skipped, through the same recompute: unchanged"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.PagedLots.Start",
+          "args": [
+            "born in all"
+          ]
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.PagedLots.State"
+          },
+          "all": [
+            {
+              "path": "pass",
+              "equals": true
+            },
+            {
+              "path": "command",
+              "equals": "born in all"
+            }
+          ],
+          "failOn": "failed",
+          "everyS": 2,
+          "maxS": 900
+        },
+        "note": "T9: every born lot paged in from the world file; count, class census and worth against the unskipped off arm"
+      }
+    ]
+  },
+  {
+    "id": "atlas-born-noatlas-sv",
+    "memory": true,
+    "save": "menu",
+    "bug": "Boundless Atlas docs/036 no-mod rule: the save written with born lots empty loads without Atlas",
+    "fix": "none: no atlas.asi, no Atlas mod set (the stray-asi launch gate refuses a leftover Bin/atlas.asi)",
+    "note": "Written 2026-11-26, never run. Loads Repro-atlas-born-1126 (written by atlas-born-on-sv, same queue) with no Atlas module and no Atlas script: the born lots show empty (accepted 2026-11-26), the rest of the save is vanilla. Pass = in world after two minutes of play, no script error, no crash, no Atlas line in ts3native.log. Nothing is saved.",
+    "expect": "in world after two minutes of play; no script error; no crash",
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330
+        },
+        "note": "wait at the main menu for the Mod Scripts Found dialog and accept it: a load requested under it never reaches the world (cycle.ts, new-save.ts)"
+      },
+      {
+        "cmd": "game_state",
+        "waitS": 8,
+        "note": "menu quiet"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 600,
+          "accept_all": true,
+          "all_seconds": 600
+        },
+        "note": "the autopilot accepts dialogs of the new-game flow"
+      },
+      {
+        "cmd": "load_save",
+        "args": {
+          "file": "Repro-atlas-born-1126.sims3"
+        },
+        "waitS": 20,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "vanilla load of the born save"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 120,
+        "note": "two minutes of play"
+      },
+      {
+        "cmd": "game_state",
+        "waitS": 1,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 30
+        },
+        "note": "still in world after play"
+      }
+    ]
+  },
+  {
+    "id": "atlas-born-route-sv",
+    "memory": true,
+    "save": "menu",
+    "bug": "Boundless Atlas docs/036 approach rule: the selected Sim routes to a born lot; the lot must be paged in before the Sim arrives",
+    "fix": "atlas.asi [PagedLots] Probe=1, BornPaged=1, mod set atlas-born",
+    "note": "Written 2026-11-26, never run. Needs the skip list of atlas-born-mark-sv. \"born visit\" queues VisitCommunityLot (user-directed, as a click) on the nearest born lot for the selected Sim; the approach rule pages it in when the Sim refers to it or nears it. Fail = a page-in for \"a Sim is on the lot\" (the Sim got there first) or any failed page-in. Household rule: born paged never skips the active lot, residential lots or lots a household lives on or owns; a born lot the household or selected Sim nears (FarM 250 m) or refers to, the camera nears, or any Sim stands on, pages in at once; Edit Town and build mode page every born lot in. Only community lots of non-purchasable venue types without docs/038 pins are on the skip list.",
+    "expect": "born visit PASS; a page-in with a household reason, rc=0, census equal; none with why=a Sim is on the lot",
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330
+        },
+        "note": "wait at the main menu for the Mod Scripts Found dialog and accept it: a load requested under it never reaches the world (cycle.ts, new-save.ts)"
+      },
+      {
+        "cmd": "game_state",
+        "waitS": 8,
+        "note": "menu quiet"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 600,
+          "accept_all": true,
+          "all_seconds": 600
+        },
+        "note": "the autopilot accepts dialogs of the new-game flow"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Sunset Valley.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 900
+        },
+        "note": "New Game > Sunset Valley (on arm)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "approve the first family in town and press Play: the household is known from here, the born approach rule starts"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 60,
+        "note": "one minute of play: born lots near the household or the camera page in (atlas:born pagein lines, recorded)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.PagedLots.Start",
+          "args": [
+            "born visit"
+          ]
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.PagedLots.State"
+          },
+          "all": [
+            {
+              "path": "pass",
+              "equals": true
+            },
+            {
+              "path": "command",
+              "equals": "born visit"
+            }
+          ],
+          "failOn": "failed",
+          "everyS": 2,
+          "maxS": 60
+        },
+        "note": "the selected Sim visits the nearest born lot"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 180,
+        "note": "three minutes for the trip; the page-in line names the reason"
+      }
+    ]
+  },
+  {
+    "id": "atlas-born-edittown-pre-sv",
+    "memory": true,
+    "save": "menu",
+    "bug": "Boundless Atlas docs/036: Edit Town before any household is picked pages every born lot in at once",
+    "fix": "atlas.asi [PagedLots] Probe=1, BornPaged=1, mod set atlas-born",
+    "note": "Written 2026-11-26, never run. Needs the skip list of atlas-born-mark-sv. New game straight into Edit Town (load_world state EditTown): no household exists; every born lot must page in at once (why=edit town), locked against edits until done. Pass = born status lots 0. Household rule: born paged never skips the active lot, residential lots or lots a household lives on or owns; a born lot the household or selected Sim nears (FarM 250 m) or refers to, the camera nears, or any Sim stands on, pages in at once; Edit Town and build mode page every born lot in. Only community lots of non-purchasable venue types without docs/038 pins are on the skip list.",
+    "expect": "page-ins why=edit town rc=0; born status lots 0; no script error",
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330
+        },
+        "note": "wait at the main menu for the Mod Scripts Found dialog and accept it: a load requested under it never reaches the world (cycle.ts, new-save.ts)"
+      },
+      {
+        "cmd": "game_state",
+        "waitS": 8,
+        "note": "menu quiet"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 600,
+          "accept_all": true,
+          "all_seconds": 600
+        },
+        "note": "the autopilot accepts dialogs of the new-game flow"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Sunset Valley.world",
+          "state": "EditTown"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "sub_state",
+              "equals": "EditTownState"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 900
+        },
+        "note": "New Game > Sunset Valley into Edit Town, no household"
+      },
+      {
+        "cmd": "game_state",
+        "waitS": 30,
+        "note": "Edit Town open (the game is paused by design)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.PagedLots.Start",
+          "args": [
+            "born status"
+          ]
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.PagedLots.State"
+          },
+          "all": [
+            {
+              "path": "pass",
+              "equals": true
+            },
+            {
+              "path": "command",
+              "equals": "born status"
+            }
+          ],
+          "failOn": "failed",
+          "everyS": 2,
+          "maxS": 120
+        },
+        "note": "every born lot paged in"
+      }
+    ]
+  },
+  {
+    "id": "atlas-born-edittown-post-sv",
+    "memory": true,
+    "save": "menu",
+    "bug": "Boundless Atlas docs/036: Edit Town after the household pick pages every born lot in at once",
+    "fix": "atlas.asi [PagedLots] Probe=1, BornPaged=1, mod set atlas-born",
+    "note": "Written 2026-11-26, never run. Needs the skip list of atlas-born-mark-sv. New game, household picked, then Edit Town from live mode (et_move_lot enter, the Options menu path): every born lot left must page in at once (why=edit town). Pass = born status lots 0. Household rule: born paged never skips the active lot, residential lots or lots a household lives on or owns; a born lot the household or selected Sim nears (FarM 250 m) or refers to, the camera nears, or any Sim stands on, pages in at once; Edit Town and build mode page every born lot in. Only community lots of non-purchasable venue types without docs/038 pins are on the skip list.",
+    "expect": "page-ins why=edit town rc=0; born status lots 0; no script error",
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330
+        },
+        "note": "wait at the main menu for the Mod Scripts Found dialog and accept it: a load requested under it never reaches the world (cycle.ts, new-save.ts)"
+      },
+      {
+        "cmd": "game_state",
+        "waitS": 8,
+        "note": "menu quiet"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 600,
+          "accept_all": true,
+          "all_seconds": 600
+        },
+        "note": "the autopilot accepts dialogs of the new-game flow"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Sunset Valley.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 900
+        },
+        "note": "New Game > Sunset Valley (on arm)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "approve the first family in town and press Play: the household is known from here, the born approach rule starts"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 60,
+        "note": "one minute of play: born lots near the household or the camera page in (atlas:born pagein lines, recorded)"
+      },
+      {
+        "cmd": "et_move_lot",
+        "args": {
+          "action": "enter"
+        },
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "sub_state",
+              "equals": "EditTownState"
+            }
+          ],
+          "everyS": 3,
+          "maxS": 120
+        },
+        "note": "live mode to Edit Town"
+      },
+      {
+        "cmd": "game_state",
+        "waitS": 30,
+        "note": "Edit Town open (the game is paused by design)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.PagedLots.Start",
+          "args": [
+            "born status"
+          ]
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.PagedLots.State"
+          },
+          "all": [
+            {
+              "path": "pass",
+              "equals": true
+            },
+            {
+              "path": "command",
+              "equals": "born status"
+            }
+          ],
+          "failOn": "failed",
+          "everyS": 2,
+          "maxS": 120
+        },
+        "note": "every born lot paged in"
+      }
+    ]
+  },
+  {
+    "id": "atlas-born-travel-sv",
+    "memory": true,
+    "save": "menu",
+    "bug": "Boundless Atlas docs/036 BP-2: a travel round trip keeps the born lots of the home world (travel save drained, manifest matched on return)",
+    "fix": "atlas.asi [PagedLots] Probe=1, BornPaged=1, mod set atlas-born",
+    "note": "Written 2026-11-26, never run. Needs the skip list of atlas-born-mark-sv. New game, save Repro-atlas-born-travel-1126, vacation to France for 2 days, back home. The travel saves cannot be refused; loader A's handler drains a page-in in flight. On return the home world loads from the travel save: the manifest of that clock or the newest earlier one of the same game must be read (manifest-read, maybe \"nearest earlier\"), not pages-missing. Household rule: born paged never skips the active lot, residential lots or lots a household lives on or owns; a born lot the household or selected Sim nears (FarM 250 m) or refers to, the camera nears, or any Sim stands on, pages in at once; Edit Town and build mode page every born lot in. Only community lots of non-purchasable venue types without docs/038 pins are on the skip list.",
+    "expect": "manifest written at the save and at the travel save; on return manifest-read lots > 0; no pages-missing; no script error",
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330
+        },
+        "note": "wait at the main menu for the Mod Scripts Found dialog and accept it: a load requested under it never reaches the world (cycle.ts, new-save.ts)"
+      },
+      {
+        "cmd": "game_state",
+        "waitS": 8,
+        "note": "menu quiet"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 600,
+          "accept_all": true,
+          "all_seconds": 600
+        },
+        "note": "the autopilot accepts dialogs of the new-game flow"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Sunset Valley.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 900
+        },
+        "note": "New Game > Sunset Valley (on arm)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "approve the first family in town and press Play: the household is known from here, the born approach rule starts"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 60,
+        "note": "one minute of play: born lots near the household or the camera page in (atlas:born pagein lines, recorded)"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "Repro-atlas-born-travel-1126"
+        },
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "save_in_progress",
+              "equals": false
+            }
+          ],
+          "everyS": 2,
+          "maxS": 300
+        },
+        "note": "a named save first, so the travel saves have a key"
+      },
+      {
+        "cmd": "travel_vacation",
+        "args": {
+          "world": "france",
+          "days": 2
+        },
+        "waitS": 5,
+        "until": {
+          "cmd": "travel_state",
+          "all": [
+            {
+              "path": "on_vacation",
+              "equals": true
+            },
+            {
+              "path": "in_travel",
+              "equals": false
+            },
+            {
+              "path": "household"
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "out: EA travel save of the home world with the born lots empty"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 30,
+        "note": "in France"
+      },
+      {
+        "cmd": "travel_home",
+        "args": {},
+        "waitS": 30,
+        "until": {
+          "cmd": "travel_state",
+          "all": [
+            {
+              "path": "on_vacation",
+              "equals": false
+            },
+            {
+              "path": "in_travel",
+              "equals": false
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "back: the home world loads from the travel save"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.PagedLots.Start",
+          "args": [
+            "born status"
+          ]
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.PagedLots.State"
+          },
+          "all": [
+            {
+              "path": "pass",
+              "equals": true
+            },
+            {
+              "path": "command",
+              "equals": "born status"
+            }
+          ],
+          "failOn": "failed",
+          "everyS": 2,
+          "maxS": 60
+        },
+        "note": "born lots of the home world known again"
+      }
+    ]
+  },
+  {
+    "id": "atlas-born-fail-sv",
+    "memory": true,
+    "save": "menu",
+    "bug": "Boundless Atlas docs/036 review: a page-in that fails backs off, is logged once per lot and code, notifies after 3 household failures and succeeds once the cause is gone",
+    "fix": "atlas.asi [PagedLots] Probe=1, BornPaged=1, mod set atlas-born; test hook \"born fail 3\"",
+    "note": "Written 2026-11-26, never run. Needs the skip list of atlas-born-mark-sv. \"born fail 3\" makes the next 3 page-ins fail at the source check; \"born visit\" sends the selected Sim to the nearest born lot: 3 failures (back-off 5, 10, 20 s), one notice, then the page-in succeeds. The last step \"born clean\" removes the skip list, the harness manifests and their ledger lines. Household rule: born paged never skips the active lot, residential lots or lots a household lives on or owns; a born lot the household or selected Sim nears (FarM 250 m) or refers to, the camera nears, or any Sim stands on, pages in at once; Edit Town and build mode page every born lot in. Only community lots of non-purchasable venue types without docs/038 pins are on the skip list.",
+    "expect": "notify pagein-failing once; a later page-in rc=0; born clean PASS; no script error",
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330
+        },
+        "note": "wait at the main menu for the Mod Scripts Found dialog and accept it: a load requested under it never reaches the world (cycle.ts, new-save.ts)"
+      },
+      {
+        "cmd": "game_state",
+        "waitS": 8,
+        "note": "menu quiet"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 600,
+          "accept_all": true,
+          "all_seconds": 600
+        },
+        "note": "the autopilot accepts dialogs of the new-game flow"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Sunset Valley.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 900
+        },
+        "note": "New Game > Sunset Valley (on arm)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "approve the first family in town and press Play: the household is known from here, the born approach rule starts"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 60,
+        "note": "one minute of play: born lots near the household or the camera page in (atlas:born pagein lines, recorded)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.PagedLots.Start",
+          "args": [
+            "born fail 3"
+          ]
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.PagedLots.State"
+          },
+          "all": [
+            {
+              "path": "pass",
+              "equals": true
+            },
+            {
+              "path": "command",
+              "equals": "born fail 3"
+            }
+          ],
+          "failOn": "failed",
+          "everyS": 2,
+          "maxS": 30
+        },
+        "note": "the next 3 page-ins fail"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.PagedLots.Start",
+          "args": [
+            "born visit"
+          ]
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.PagedLots.State"
+          },
+          "all": [
+            {
+              "path": "pass",
+              "equals": true
+            },
+            {
+              "path": "command",
+              "equals": "born visit"
+            }
+          ],
+          "failOn": "failed",
+          "everyS": 2,
+          "maxS": 60
+        },
+        "note": "the selected Sim visits the nearest born lot"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 120,
+        "note": "two minutes: 3 failures with back-off, then the page-in"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.PagedLots.Start",
+          "args": [
+            "born clean"
+          ]
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.PagedLots.State"
+          },
+          "all": [
+            {
+              "path": "pass",
+              "equals": true
+            },
+            {
+              "path": "command",
+              "equals": "born clean"
+            }
+          ],
+          "failOn": "failed",
+          "everyS": 2,
+          "maxS": 60
+        },
+        "note": "clean up: skip lists, harness manifests, ledger lines"
+      }
+    ]
   }
 ]
