@@ -135627,8 +135627,8 @@
     "memory": true,
     "save": "menu",
     "bug": "Boundless Atlas docs/036 review: a page-in that fails backs off, is logged once per lot and code, notifies after 3 household failures and succeeds once the cause is gone",
-    "fix": "atlas.asi [PagedLots] Probe=1, BornPaged=1, mod set atlas-born; test hook \"born fail 3\"",
-    "note": "Written 2026-11-26, never run. Needs the skip list of atlas-born-mark-sv. \"born fail 3\" makes the next 3 page-ins fail at the source check; \"born visit\" sends the selected Sim to the nearest born lot: 3 failures (back-off 5, 10, 20 s), one notice, then the page-in succeeds. The last step \"born clean\" removes the skip list, the harness manifests and their ledger lines. Household rule: born paged never skips the active lot, residential lots or lots a household lives on or owns; a born lot the household or selected Sim nears (FarM 250 m) or refers to, the camera nears, or any Sim stands on, pages in at once; Edit Town and build mode page every born lot in. Only community lots of non-purchasable venue types without docs/038 pins are on the skip list.",
+    "fix": "atlas.asi [PagedLots] Probe=1, BornPaged=1, mod set atlas-born; test hook \"born fail nearest 3\" (one lot)",
+    "note": "Written 2026-11-26, never run. Needs the skip list of atlas-born-mark-sv. \"born fail nearest 3\" makes the next 3 page-ins of the born lot nearest the selected Sim fail at the source check (other lots, e.g. camera page-ins, never use them up); \"born visit\" sends the selected Sim to that lot: 3 failures (back-off 5, 10, 20 s), one notice, then the page-in succeeds. The last step \"born clean\" removes the skip list, the harness manifests and their ledger lines. Household rule: born paged never skips the active lot, residential lots or lots a household lives on or owns; a born lot the household or selected Sim nears (FarM 250 m) or refers to, the camera nears, or any Sim stands on, pages in at once; Edit Town and build mode page every born lot in. Only community lots of non-purchasable venue types without docs/038 pins are on the skip list.",
     "expect": "notify pagein-failing once; a later page-in rc=0; born clean PASS; no script error",
     "steps": [
       {
@@ -135720,7 +135720,7 @@
         "args": {
           "path": "Atlas.PagedLots.Start",
           "args": [
-            "born fail 3"
+            "born fail nearest 3"
           ]
         },
         "waitS": 1,
@@ -135736,14 +135736,14 @@
             },
             {
               "path": "command",
-              "equals": "born fail 3"
+              "equals": "born fail nearest 3"
             }
           ],
           "failOn": "failed",
           "everyS": 2,
           "maxS": 30
         },
-        "note": "the next 3 page-ins fail"
+        "note": "the next 3 page-ins of the born lot nearest the selected Sim fail; other lots are not affected"
       },
       {
         "cmd": "reflect_call",
@@ -135773,7 +135773,7 @@
           "everyS": 2,
           "maxS": 60
         },
-        "note": "the selected Sim visits the nearest born lot"
+        "note": "the selected Sim visits the armed lot"
       },
       {
         "cmd": "set_speed",
