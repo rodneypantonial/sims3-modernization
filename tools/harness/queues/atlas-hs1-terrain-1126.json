@@ -218,6 +218,33 @@
         "diag: mem #14 load ev=world-switch priv=1651 wPriv=1599 t=90"
       ]
     },
+    "^diag: mem #\\d+ mark ev=hs1b-pre-edittown ": {
+      "match": [
+        "diag: mem #14 mark ev=hs1b-pre-edittown priv=1651 wPriv=1599 wCom=2252 free=1566 big=1501? img=431? map=246 t=162"
+      ],
+      "noMatch": [
+        "diag: mem #14 mark ev=hs1b-pre-edittownx priv=1651 wPriv=1599 t=90",
+        "diag: mem #14 load ev=world-switch priv=1651 wPriv=1599 t=90"
+      ]
+    },
+    "^diag: mem #\\d+ mark ev=hs1b-pre-bulldozed ": {
+      "match": [
+        "diag: mem #14 mark ev=hs1b-pre-bulldozed priv=1651 wPriv=1599 wCom=2252 free=1566 big=1501? img=431? map=246 t=162"
+      ],
+      "noMatch": [
+        "diag: mem #14 mark ev=hs1b-pre-bulldozedx priv=1651 wPriv=1599 t=90",
+        "diag: mem #14 load ev=world-switch priv=1651 wPriv=1599 t=90"
+      ]
+    },
+    "^diag: mem #\\d+ mark ev=hs1b-pre-saved ": {
+      "match": [
+        "diag: mem #14 mark ev=hs1b-pre-saved priv=1651 wPriv=1599 wCom=2252 free=1566 big=1501? img=431? map=246 t=162"
+      ],
+      "noMatch": [
+        "diag: mem #14 mark ev=hs1b-pre-savedx priv=1651 wPriv=1599 t=90",
+        "diag: mem #14 load ev=world-switch priv=1651 wPriv=1599 t=90"
+      ]
+    },
     "^diag: mem #\\d+ mark ev=hs1b-300-squeezed ": {
       "match": [
         "diag: mem #14 mark ev=hs1b-300-squeezed priv=1651 wPriv=1599 wCom=2252 free=1566 big=1501? img=431? map=246 t=162"
@@ -244,7 +271,7 @@
       "asi": "game-copy/ts3native.asi.m1126b",
       "iniBase": "game-copy/ts3native.ini.m1126b",
       "fixesPackage": "game-copy/ts3fixes.package.m1126b",
-      "pinReason": "Pinned 2026-11-26 to the current Atlas main build pins of atlas-main-smoke-1126 / atlas-8192-patches-1126: game-copy/atlas-main/atlas.asi (sha256 6ca42a08f72982a71d7a38079df350c614fb512249490810b8b7789f553b3354, atlas 0.3.x with w8192=1); no modSet (the atlas-main mod set holds only set.json on this machine and the W8192 patches are native, as in atlas-8192-load-strip-8192); master set m1126b (0.36.306-m1126b asi + ini, ts3fixes m1126b, agent m1126). No code change measured here: the jobs measure EA behaviour at 8192 m (Atlas docs/040 §8).",
+      "pinReason": "Pinned 2026-11-26 to the current Atlas main build pins of atlas-main-smoke-1126 / atlas-8192-patches-1126: game-copy/atlas-main/atlas.asi (sha256 6ca42a08f72982a71d7a38079df350c614fb512249490810b8b7789f553b3354, atlas 0.3.x with w8192=1) ; no modSet (the atlas-main mod set holds only set.json on this machine and the W8192 patches are native, as in atlas-8192-load-strip-8192); master set m1126b (0.36.306-m1126b asi + ini, ts3fixes m1126b, agent m1126). No code change measured here: the jobs measure EA behaviour at 8192 m (Atlas docs/040 §8).",
       "save": "menu",
       "noiseCheck": false,
       "scriptErrorsMax": 0,
@@ -304,11 +331,11 @@
     },
     {
       "id": "atlas-hs1-t1b-squeeze-8192",
-      "note": "[est 30 min] T1b stress (A off): T1a after a ts3probe squeeze of the largest free block to 300, 270, 240 MB, Edit Town + place + bulldoze + save per rung, stop at the first failure. Expected: CRASH (or a failed step) at a rung; the crash capture names the site (0xC88330 for the optimizer copy, I-040-1). This job is EXPECTED to end in a failure: its value is where and at what largest free. Required marks: only the first rung.",
+      "note": "[est 30 min] T1b stress (A off): a pre-check rung without squeeze (fails fast if no lot-only entry or no empty plot), then a ts3probe squeeze (TEST-ONLY, probeTestSqueeze starts the probe with --test-squeeze, docs/51 §635) of the largest free block to 300, 270, 240 MB, Edit Town + place + bulldoze + save per rung, unsqueeze at the end; the first failure stops the job. No expectFail: a CRASH row is the expected finding (the crash capture names the site, 0xC88330 for the optimizer copy, I-040-1), a FAIL row is a harness or hollow failure to triage, a PASS means the blocks found room down to 240 MB (rerun with lower rungs). Required marks: the pre-check rung and the first squeeze rung.",
       "asi": "game-copy/ts3native.asi.m1126b",
       "iniBase": "game-copy/ts3native.ini.m1126b",
       "fixesPackage": "game-copy/ts3fixes.package.m1126b",
-      "pinReason": "Pinned 2026-11-26 to the current Atlas main build pins of atlas-main-smoke-1126 / atlas-8192-patches-1126: game-copy/atlas-main/atlas.asi (sha256 6ca42a08f72982a71d7a38079df350c614fb512249490810b8b7789f553b3354, atlas 0.3.x with w8192=1); no modSet (the atlas-main mod set holds only set.json on this machine and the W8192 patches are native, as in atlas-8192-load-strip-8192); master set m1126b (0.36.306-m1126b asi + ini, ts3fixes m1126b, agent m1126). No code change measured here: the jobs measure EA behaviour at 8192 m (Atlas docs/040 §8).",
+      "pinReason": "Pinned 2026-11-26 to the current Atlas main build pins of atlas-main-smoke-1126 / atlas-8192-patches-1126: game-copy/atlas-main/atlas.asi (sha256 6ca42a08f72982a71d7a38079df350c614fb512249490810b8b7789f553b3354, atlas 0.3.x with w8192=1) ; no modSet (the atlas-main mod set holds only set.json on this machine and the W8192 patches are native, as in atlas-8192-load-strip-8192); master set m1126b (0.36.306-m1126b asi + ini, ts3fixes m1126b, agent m1126). No code change measured here: the jobs measure EA behaviour at 8192 m (Atlas docs/040 §8).",
       "save": "menu",
       "noiseCheck": false,
       "scriptErrorsMax": 0,
@@ -357,13 +384,16 @@
       "logRequire": {
         "^ts3native 0\\.36\\.306-m1126b ": 1,
         "^diag: mem #\\d+ mark ev=hs1b-loaded ": 1,
+        "^diag: mem #\\d+ mark ev=hs1b-pre-edittown ": 1,
+        "^diag: mem #\\d+ mark ev=hs1b-pre-bulldozed ": 1,
+        "^diag: mem #\\d+ mark ev=hs1b-pre-saved ": 1,
         "^diag: mem #\\d+ mark ev=hs1b-300-squeezed ": 1,
         "^diag: mem #\\d+ mark ev=hs1b-300-edittown ": 1
       },
       "logForbid": {
         "^OK   ea fix: PortalFlagRefs ": 0
       },
-      "expectFail": true
+      "probeTestSqueeze": true
     }
   ]
 }

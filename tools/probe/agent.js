@@ -1,5 +1,6 @@
 // Frida agent for live inspection of TS3W.exe. Loaded by tools/probe/ts3probe.py, which serves it over HTTP.
-// Read-only by design: it reports state and records crashes, it never patches the game.
+// Read-only by design: it reports state and records crashes, it never patches the game. One TEST-ONLY exception: squeeze()
+// reserves address space when the probe runs with serve --test-squeeze (docs/51 §635); it writes nothing of the game.
 'use strict';
 
 const k32 = Process.getModuleByName('kernel32.dll');
@@ -2131,6 +2132,12 @@ rpc.exports = {
     const VF = new NativeFunction(k32.getExportByName('VirtualFree'), 'int', ['pointer', 'uint', 'uint']);
     let n = 0; while (squeezed.length) if (VF(squeezed.pop(), 0, 0x8000 /* MEM_RELEASE */)) n++;
     return { released: n, largestFreeMB: rpc.exports.addressSpace().largestFreeMB };
+  },
+
+  // Frida calls dispose() when this script unloads: probe exit or kill, detach, fridadetach, reload. A squeeze never outlives
+  // the probe that made it; on game exit the reservations go with the process.
+  dispose() {
+    if (squeezed.length) rpc.exports.unsqueeze();
   },
 
   read(address, length) {

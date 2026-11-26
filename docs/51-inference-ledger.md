@@ -7865,3 +7865,20 @@ The Atlas repo (Boundless Atlas, private) keeps its own claim ids. This section 
 | V-031-1 | boundless-atlas docs/031 §12 | atlas 0.3.6 smoke-on crash: the P1 boot thread (`atlas.asi+0x1CF0`) still sleeps in its domain wait at the EIP 0 crash ~105 s after start | verified (crash dump thread list, `NtDelayExecution`) |
 | V-031-2 | boundless-atlas docs/031 §12 | script domain = `[[0x11EE514]+0xACC]`: H+8 is the Mono interface (`[0x11D4BBC]` = H+8 at `0xD7F37E`), `MonoScriptHost_Init 0xD7E560` (this = H+8) writes the domain to `this+0xAC4` at `0xD7E616`; nothing writes H+0xAC4 | verified (capstone, Steam 1.67) |
 | V-031-3 | boundless-atlas docs/031 §12 | first call of an unregistered internal call throws `MissingMethodException`, the second jumps to address 0 | inferred (Probe=0 runs survived one call; the 0.3.6 run crashed on the second) |
+
+## 635. ts3probe TEST-ONLY squeeze exception and Atlas HS-1 sites (2026-11-26, Atlas docs/040 §8; queue `atlas-hs1-terrain-1126`, NOT RUN)
+
+Exception to the probe's read-only rule, allowed by Rodney 2026-11-26 for the Atlas HS-1 stress job only.
+
+- **What:** `tools/probe/agent.js` `squeeze(targetMB)` reserves (`MEM_RESERVE`, `PAGE_NOACCESS`, no commit) the low part of every free region larger than the target, so the largest free block ends near the target. Nothing of the game is written or hooked.
+- **Gate:** `ts3probe.py` refuses `/squeeze` unless started with `serve --test-squeeze`; queue.ts passes that flag only for a job with `probeTestSqueeze: true` (parse check + self-check case). Each call is logged as a `test-squeeze` event (events.jsonl, probe log).
+- **Undo:** `/unsqueeze` (the last T1b step); the agent's `dispose()` releases on script unload (probe exit or kill, detach, `fridadetach`, reload); game exit frees the reservations with the process.
+
+| Id | Claim | Based on | Tag |
+|---|---|---|---|
+| S-635-1 | A reserve-only squeeze reproduces the HS-1 condition (largest free block too small) without using RAM | Windows VA semantics; the HS-1 blocks are single `VirtualAlloc` regions from `0x4E512A` (Atlas V-040-5) | inferred, T1b |
+| S-635-2 | Frida calls `dispose()` when the probe process is killed while the game lives, so no squeeze survives its probe | Frida script unload on session detach | inferred, first T1b run (probe log `unsqueeze` / largest free after a detach) |
+| V-040-1, V-040-2 | Optimizer copy alloc `0xC884A5` without null check; both height maps from `0xAA86FB`, null-checked, freed at `0xAA87ED` | Atlas docs/040 §2 | verified (Capstone) |
+| V-040-3 .. V-040-5 | copy frees `0xC87C3F` / `0xC88437`; linear readers `0xC885BD`, `0xC8880A`; large-block path `0x4E50F0` / `0x4E512A` | Atlas docs/040 §2 | verified |
+| I-040-1 | A failed optimizer allocation crashes in `0xC88330` | no null check | inferred, T1b |
+| V-hs1-WM | `[0x11ECBC4]` is the world object `0xC63840` works on (`0x787040` loads it into `ecx`) | Capstone | verified |

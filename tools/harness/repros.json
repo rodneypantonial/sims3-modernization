@@ -134552,12 +134552,18 @@
             {
               "path": "done",
               "equals": true
+            },
+            {
+              "path": "cycles_done",
+              "atLeast": 1
             }
           ],
+          "failOn": "error",
+          "hollow": "no lot placed and bulldozed (no lot-only game bin entry or no empty unowned plot it fits)",
           "everyS": 3,
           "maxS": 300
         },
-        "note": "one library lot placed on an empty plot, then EditTownModel.BulldozeLot (bulldoze path 0xB04B70 -> 0xC63840; the water grid rebuild loads its own height map, 0xC2A370 -> 0xAA86FB); marks <prefix>-full / <prefix>-empty; stays in Edit Town"
+        "note": "HOLLOW GUARD: et_lot_cycle picks the entry and the plot before it places anything; no lot-only entry or no empty plot sets result.error, which failOn turns into an immediate FAIL (done alone would pass a run that placed nothing). Then one library lot placed on an empty plot, then EditTownModel.BulldozeLot (bulldoze path 0xB04B70 -> 0xC63840; the water grid rebuild loads its own height map, 0xC2A370 -> 0xAA86FB); marks <prefix>-full / <prefix>-empty; stays in Edit Town"
       },
       {
         "cmd": "mem_mark",
@@ -134770,6 +134776,121 @@
         "note": "largest free after the load"
       },
       {
+        "cmd": "reflect_call_async",
+        "args": {
+          "path": "Sims3.Gameplay.GameStates.TransitionToEditTown"
+        },
+        "waitS": 20,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "sub_state",
+              "equals": "EditTown"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 180
+        },
+        "note": "PRE-CHECK rung, no squeeze: the whole Edit Town + place + bulldoze + save sequence once at full address space. Its et_lot_cycle fails fast (failOn error) when the world has no lot-only entry or no empty plot, before any squeeze, so a hollow run cannot pass. enter Edit Town as its button does: EditTownModel loads the height data (World.LoadHeightMapRelatedData, 0x787040 -> 0xC63840): height map 0xAA86FB (134.3 MB) + optimizer copy 0xC884A5 (268.5 MB) at 8192 m"
+      },
+      {
+        "cmd": "time",
+        "waitS": 30,
+        "note": "the load job (0xC62AC0) runs: the reads line after this step should show hm and optRows set, optN 8193"
+      },
+      {
+        "cmd": "mem_mark",
+        "args": {
+          "tag": "hs1b-pre-edittown"
+        },
+        "waitS": 3,
+        "note": "largest free (big=) with both blocks loaded"
+      },
+      {
+        "cmd": "et_lot_cycle",
+        "args": {
+          "cycles": 1,
+          "stay": true,
+          "prefix": "hs1b-pre",
+          "dwell_ticks": 60
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "et_lot_cycle",
+          "args": {
+            "result": true
+          },
+          "all": [
+            {
+              "path": "done",
+              "equals": true
+            },
+            {
+              "path": "cycles_done",
+              "atLeast": 1
+            }
+          ],
+          "failOn": "error",
+          "hollow": "no lot placed and bulldozed (no lot-only game bin entry or no empty unowned plot it fits)",
+          "everyS": 3,
+          "maxS": 300
+        },
+        "note": "HOLLOW GUARD: et_lot_cycle picks the entry and the plot before it places anything; no lot-only entry or no empty plot sets result.error, which failOn turns into an immediate FAIL (done alone would pass a run that placed nothing). Then one library lot placed on an empty plot, then EditTownModel.BulldozeLot (bulldoze path 0xB04B70 -> 0xC63840; the water grid rebuild loads its own height map, 0xC2A370 -> 0xAA86FB); marks <prefix>-full / <prefix>-empty; stays in Edit Town"
+      },
+      {
+        "cmd": "mem_mark",
+        "args": {
+          "tag": "hs1b-pre-bulldozed"
+        },
+        "waitS": 3,
+        "note": "after the bulldoze, still in Edit Town"
+      },
+      {
+        "cmd": "enter_live_mode",
+        "waitS": 40,
+        "note": "the Edit Town Play button; EditTownModel unloads the height data (forced, EditTownModel.cs:741)"
+      },
+      {
+        "cmd": "mem_mark",
+        "args": {
+          "tag": "hs1b-pre-live"
+        },
+        "waitS": 3,
+        "note": "back in live mode: hm / optRows expected 0 again"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "Atlas-HS1-hs1b-pre"
+        },
+        "waitS": 30,
+        "note": "save; with the dirty byte (world+0x46) set from the place / bulldoze, 0xC6BCC0 loads both blocks again for the save (0xC6BD08)"
+      },
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "save_in_progress",
+              "equals": false
+            }
+          ],
+          "everyS": 2,
+          "maxS": 300
+        },
+        "note": "until the save is written"
+      },
+      {
+        "cmd": "mem_mark",
+        "args": {
+          "tag": "hs1b-pre-saved"
+        },
+        "waitS": 3,
+        "note": "after the save"
+      },
+      {
         "probe": "squeeze?targetMB=300",
         "waitS": 10,
         "note": "TEST-ONLY address-space reservation (ts3probe squeeze, MEM_RESERVE only, no commit): every free region above 300 MB is cut to 300 MB, so the largest free block is about 300 MB. Apex Room to save reacts below 320 MB (cache shrink) and 160 MB (reserve hand-back), as in a long session"
@@ -134832,12 +134953,18 @@
             {
               "path": "done",
               "equals": true
+            },
+            {
+              "path": "cycles_done",
+              "atLeast": 1
             }
           ],
+          "failOn": "error",
+          "hollow": "no lot placed and bulldozed (no lot-only game bin entry or no empty unowned plot it fits)",
           "everyS": 3,
           "maxS": 300
         },
-        "note": "one library lot placed on an empty plot, then EditTownModel.BulldozeLot (bulldoze path 0xB04B70 -> 0xC63840; the water grid rebuild loads its own height map, 0xC2A370 -> 0xAA86FB); marks <prefix>-full / <prefix>-empty; stays in Edit Town"
+        "note": "HOLLOW GUARD: et_lot_cycle picks the entry and the plot before it places anything; no lot-only entry or no empty plot sets result.error, which failOn turns into an immediate FAIL (done alone would pass a run that placed nothing). Then one library lot placed on an empty plot, then EditTownModel.BulldozeLot (bulldoze path 0xB04B70 -> 0xC63840; the water grid rebuild loads its own height map, 0xC2A370 -> 0xAA86FB); marks <prefix>-full / <prefix>-empty; stays in Edit Town"
       },
       {
         "cmd": "mem_mark",
@@ -134954,12 +135081,18 @@
             {
               "path": "done",
               "equals": true
+            },
+            {
+              "path": "cycles_done",
+              "atLeast": 1
             }
           ],
+          "failOn": "error",
+          "hollow": "no lot placed and bulldozed (no lot-only game bin entry or no empty unowned plot it fits)",
           "everyS": 3,
           "maxS": 300
         },
-        "note": "one library lot placed on an empty plot, then EditTownModel.BulldozeLot (bulldoze path 0xB04B70 -> 0xC63840; the water grid rebuild loads its own height map, 0xC2A370 -> 0xAA86FB); marks <prefix>-full / <prefix>-empty; stays in Edit Town"
+        "note": "HOLLOW GUARD: et_lot_cycle picks the entry and the plot before it places anything; no lot-only entry or no empty plot sets result.error, which failOn turns into an immediate FAIL (done alone would pass a run that placed nothing). Then one library lot placed on an empty plot, then EditTownModel.BulldozeLot (bulldoze path 0xB04B70 -> 0xC63840; the water grid rebuild loads its own height map, 0xC2A370 -> 0xAA86FB); marks <prefix>-full / <prefix>-empty; stays in Edit Town"
       },
       {
         "cmd": "mem_mark",
@@ -135076,12 +135209,18 @@
             {
               "path": "done",
               "equals": true
+            },
+            {
+              "path": "cycles_done",
+              "atLeast": 1
             }
           ],
+          "failOn": "error",
+          "hollow": "no lot placed and bulldozed (no lot-only game bin entry or no empty unowned plot it fits)",
           "everyS": 3,
           "maxS": 300
         },
-        "note": "one library lot placed on an empty plot, then EditTownModel.BulldozeLot (bulldoze path 0xB04B70 -> 0xC63840; the water grid rebuild loads its own height map, 0xC2A370 -> 0xAA86FB); marks <prefix>-full / <prefix>-empty; stays in Edit Town"
+        "note": "HOLLOW GUARD: et_lot_cycle picks the entry and the plot before it places anything; no lot-only entry or no empty plot sets result.error, which failOn turns into an immediate FAIL (done alone would pass a run that placed nothing). Then one library lot placed on an empty plot, then EditTownModel.BulldozeLot (bulldoze path 0xB04B70 -> 0xC63840; the water grid rebuild loads its own height map, 0xC2A370 -> 0xAA86FB); marks <prefix>-full / <prefix>-empty; stays in Edit Town"
       },
       {
         "cmd": "mem_mark",
@@ -135134,6 +135273,11 @@
         },
         "waitS": 3,
         "note": "after the save"
+      },
+      {
+        "probe": "unsqueeze",
+        "waitS": 5,
+        "note": "release every squeeze reservation (also done by the probe agent on unload and by game exit)"
       }
     ]
   }
