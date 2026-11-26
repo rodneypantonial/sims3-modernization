@@ -18,7 +18,8 @@
 #ifdef TS3N_RFTEST
 #define TS3NATIVE_VERSION "0.36.189-rftest1"  // docs/89 §18: repro ops 30-34, never a release
 #else
-#define TS3NATIVE_VERSION "0.36.305-m1124g"  // diag set m1124g (not the RC): m1124e + HeapCall tags: in GC heap, handled/continued, hcdAv656277 (docs/260 §9)
+#define TS3NATIVE_VERSION "0.36.306-m1126"  // master set m1126 (CP-0 of docs/340): m1124d + [InstProbe] (docs/325, off) + [Crash] HeapCall detector with the m1124g tags (docs/260 §8-9, log only); ts3fixes adds instprobe and viewerridehooks (docs/335), both off
+// was "0.36.305-m1124g"  // diag set m1124g (not the RC): m1124e + HeapCall tags: in GC heap, handled/continued, hcdAv656277 (docs/260 §9)
 // was "0.36.305-m1124e"  // diag set m1124e (not the RC): m1124d + [Crash] HeapCall detector (docs/51 §948)
 // was "0.36.305-m1124d"  // RC set m1124d: merge/m1124c + lineswitch rerun5 + DoorMemoX fix 2 with writer counters (docs/585 §9)
 // was "0.36.305-dmx2b-1124"  // + writer-hook counters (op 36 hi 5-7, ts3native_doorgen.writers)
