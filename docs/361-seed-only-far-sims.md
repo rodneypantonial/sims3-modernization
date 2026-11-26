@@ -207,6 +207,27 @@ Without the mod none of our code runs at load. So the answer cannot be a load st
     [the "not" is inferred]. So the no-mod record needs a Sim object, which the home copy has [inferred, F0].
     EA's Free Vacation and boarding-school states are not a freeze (both keep aging).
   - S3 is widened to F0 of docs/022 §11; kill criterion 9 and phase P5 follow docs/022 §9-10 (FZ-1, FZ-2).
+  - **F0 result (2026-11-26, static, Steam 1.67 script decompile; Atlas docs/022 §11.1).** The split household
+    holds on the script side; the fallback "household crosses together" is not triggered. What changes here:
+    - The home copy has a Sim object [verified in script order: `GameStates.SwitchWorlds` saves the home world
+      with the travellers only reset, GameStates.cs:1625-1646], so the no-mod record needs no instantiate path.
+      It is saved **without buffs**: `BuffManager.StoreBuffsForTravel` (BuffManager.cs:1732) removes all of a
+      traveller's buffs before that save and keeps the travel-flagged ones on the description [verified].
+    - "Nothing is written for the Sim at the switch" needs two steps before EA's switch: the Sim leaves the
+      travel household (or `Household.MoveToPreviousTravelerHousehold`, Household.cs:3868, destroys its Sim
+      object) and its id leaves the traveller list (or `GameStates.PostTravelingFixUp`, GameStates.cs:2533-2555,
+      treats the missing traveller as dead and disposes the home copy) [verified].
+    - EA then treats the home copy as a member who stayed at home and merges relationship values, family tree
+      and age stage into it from the mini record (`SimDescription.MergeTravelInformation`,
+      SimDescription.cs:7273) [verified]. So N3 "exact" for a left-behind Sim on a no-mod load means: EA's
+      stay-at-home record, no buffs, state of the day it left home otherwise.
+    - Aging hold: the aging manager's list is not saved and is rebuilt from the saved flag at load
+      (AgingManager.cs:25, 1216-1256; SimDescription.cs:654, 3657) [verified]; taking a member off it changes no
+      saved flag. `RemoveSimDescription` also cancels the three age-transition alarms, which are saved handles.
+    - No check forces the household to travel together (`TravelUtil.FinalBoardingCall`, TravelUtil.cs:2575)
+      [verified]. A switch with no traveller fails before the home save (GameStates.cs:1631) [verified].
+    - Still open: the Sim's parking household across the region's save and a later load, the fetch (both
+      RG-3 of Atlas docs/019), the alarm hold census (F0b).
 
 **N2. No relationship in the `.sims3` points at a Sim that is not in it.**
 
