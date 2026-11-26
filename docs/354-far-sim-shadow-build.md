@@ -13,7 +13,8 @@ assumption of this build, listed in docs/51 §623; "not built" = left to the pac
   stand-down, the kill list. It has no game types and no hooks.
 - `mods/ts3fixes/src/FarSimShadow.cs` runs that machine beside EA's live simulation and only compares. It writes
   nothing to the game and hooks no EA method: one frame task polls.
-- Everything is off by default. Six ts3fixes switches; no native change, no ini key, no agent change.
+- Everything is off by default. Six ts3fixes switches; no native change, no ini key. Agent: the source name list only
+  (`PatchHandlers.cs`), no agent build.
 - The shadow answers four questions per world: how often the machine's state matches what EA's Sim is doing, how far
   the modelled place is from the Sim, how far the needs read is from EA's motive values, and how the modelled
   relationship drift and visit proposals compare with EA's.
@@ -94,7 +95,10 @@ docs/345 §6.1, Q6 still open).
 - `farsim: shadow totals`, `household`, `bystate`, `excl`, `needs`, `visits` lines (counts).
 
 `household` carries the hard-fail counters: `householdInFar hhCaughtInFar driftHousehold ownerConflict fViolations
-illegal stoodDown`, all 0 in a passing job.
+illegal stoodDown`, all 0 in a passing job. Two of them cannot rise in the shadow build and prove nothing there:
+`ownerConflict` (EA owns every Sim; FS-6 raises it) and `driftHousehold` (a pair with a scope side gets no baseline
+and is skipped before any delta is computed; the skips are `scopeskipped` on the `relDrift` line). NPC arrivals
+(`eaArrivals`) are counted for every NPC, excluded or not; only scope Sims are left out.
 
 ## 6. Counters
 
@@ -104,10 +108,13 @@ driftHousehold, hhBlockedAtGoFar, ownerConflict, fViolations, illegal, scopeProm
 visitHandover, stateOff, transitions, edgeOther. 1806-1816 Sims per state. 1817 frames skipped while frozen, 1818
 would-be go-lives with a need below -40, 1819 the lowest need at one, 1820 motives whose curve minimum is below -40,
 1821 passes, 1822 shadow errors, 1823 comparisons, 1824 NPC arrivals on the household's home lot, 1825 drift
-pair-days, 1826 snapshots held, 1827 model version while the shadow runs.
+pair-days, 1826 snapshots held, 1827 model version while the shadow runs. Slot 1898 (`fixes-1898`): size of the
+arrival list (NPC ids now on the household's home lot).
 
 Leak rules: record, snapshot, plan cache and due entry leave through `Machine.Release` / `Drop` only; the snapshot
-through its `OnDrop` sink. Selftest: 10,000 records created and destroyed and 100 load / quit cycles end at size 0.
+through its `OnDrop` sink. The arrival list loses an id when its Sim is gone, leaves the lot or comes into scope, and
+is pruned against the pass's ids at every pass end. World quit and switch off clear every table, the comparison
+tables included. Selftest: 10,000 records created and destroyed and 100 load / quit cycles end at size 0.
 
 ## 7. Where this build differs from docs/345 [inferred, docs/51 §623]
 

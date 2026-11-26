@@ -123505,6 +123505,36 @@
   },
   {
     "id": "farsim-shadow-session",
+    "regexCases": {
+      "farsim: shadow started, model v1": {
+        "match": [
+          "farsim: shadow started, model v1"
+        ],
+        "noMatch": [
+          "farsim: shadow not started: switches farsim False farsimshadow False",
+          "farsim: shadow not started: not in a world"
+        ]
+      },
+      "farsim: shadow totals state: model v1 passes [1-9]\\d* ": {
+        "match": [
+          "farsim: shadow totals state: model v1 passes 48 sims 143 records 71 high 74 dwell 12 due 38 plans 61 snaps 38 transitions 212 goFar 30 goLive 2 goLiveFallback 0 noSafePoint 9 flap 0 catchUp 0 gone 0 stateOff 0 edgeOther 1 comparisons 40 skippedPaused 3 errors 0"
+        ],
+        "noMatch": [
+          "farsim: shadow totals state: model v1 passes 0 sims 143 records 71 high 74 dwell 12 due 38 plans 61 snaps 38 transitions 212 goFar 30 goLive 2 goLiveFallback 0 noSafePoint 9 flap 0 catchUp 0 gone 0 stateOff 0 edgeOther 1 comparisons 40 skippedPaused 3 errors 0",
+          "farsim: shadow totals state: off"
+        ]
+      },
+      "farsim: shadow household end: householdInFar 0 hhCaughtInFar 0 driftHousehold 0 ownerConflict 0 fViolations 0 illegal 0 stoodDown 0 ": {
+        "match": [
+          "farsim: shadow totals end: model v1 passes 96 errors 0 | farsim: shadow household end: householdInFar 0 hhCaughtInFar 0 driftHousehold 0 ownerConflict 0 fViolations 0 illegal 0 stoodDown 0 hhBlockedAtGoFar 0 scopePromoted 1"
+        ],
+        "noMatch": [
+          "farsim: shadow household end: householdInFar 1 hhCaughtInFar 0 driftHousehold 0 ownerConflict 0 fViolations 0 illegal 0 stoodDown 0 hhBlockedAtGoFar 0 scopePromoted 1",
+          "farsim: shadow household end: householdInFar 0 hhCaughtInFar 0 driftHousehold 0 ownerConflict 0 fViolations 0 illegal 0 stoodDown 1 hhBlockedAtGoFar 0 scopePromoted 1",
+          "farsim: shadow totals end: off"
+        ]
+      }
+    },
     "bug": "docs/345 / docs/354 (shadow measurement, no bug): how far the far-Sim state machine is from what EA does with the same Sims (state, place, needs, relationship drift, visits), and that no household, selected or unknown-scope Sim ever gets a far record",
     "fix": "ts3fixes farsim + farsimshadow (FarSimShadow.cs + FarSimModel.cs, compare only, default off; farsimwork / farsimvenue / farsimvisit / farsimdrift add those model parts to the comparison)",
     "save": "any world (BP / IP / SV baselines); world-agnostic steps",

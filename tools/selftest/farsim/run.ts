@@ -14,7 +14,7 @@ const SRC = join(ROOT, 'mods', 'ts3fixes', 'src', 'FarSimModel.cs');
 const D9 = /\b(RandomUtil|RandomGen|new\s+Random\b|DateTime|Stopwatch|StopWatch|Environment\.TickCount|Hashtable|float|double)\b|Dictionary<\s*(?!u?int\b|u?long\b|string\b)/;
 const d9Cases = {
   match: [
-    '            MotiveTimeDelta = RandomUtil.GetFloat(2f * kMaxMotiveTimeDelta) - kMaxMotiveTimeDelta;',
+    '            int pick = RandomUtil.GetInt(3);',
     '            int r = RandomGen.NextInt();',
     '        static readonly Random sRng = new Random(7);',
     '            long t0 = DateTime.UtcNow.Ticks;',

@@ -34,12 +34,13 @@ namespace Ts3Fixes
     // Counters [1780-1827]: [1780 + n] = FarSimModel counter n (0-25), [1806-1816] Sims per state, [1817] frames skipped
     // while frozen, [1818] would-be go-lives with a need below -40, [1819] lowest need seen at one (x 1), [1820] motives whose
     // curve minimum is below -40, [1821] passes, [1822] shadow errors, [1823] comparisons, [1824] EA visits seen,
-    // [1825] drift pair-days, [1826] snapshots held, [1827] model version while the shadow runs (0 = off).
+    // [1825] drift pair-days, [1826] snapshots held, [1827] model version while the shadow runs (0 = off),
+    // [1898] NPC ids held as "on the household's home lot" (size of the arrival list).
     public static partial class Fixes
     {
         const int kFsC = 1780, kFsByState = kFsC + 26, kFsSkippedPaused = kFsC + 37, kFsBelow40 = kFsC + 38, kFsNeedMin = kFsC + 39,
             kFsCurveBelowClamp = kFsC + 40, kFsPasses = kFsC + 41, kFsErrors = kFsC + 42, kFsSamples = kFsC + 43, kFsEaVisits = kFsC + 44,
-            kFsPairDays = kFsC + 45, kFsSnaps = kFsC + 46, kFsVersion = kFsC + 47;
+            kFsPairDays = kFsC + 45, kFsSnaps = kFsC + 46, kFsVersion = kFsC + 47, kFsOnHhLot = 1898;
         const int kFsSlice = 24, kFsPendingPerFrame = 8, kFsLtrCap = 32, kFsDriftDaysMax = 14, kFsStretchCap = 15;
 
         sealed class FsSnap
@@ -130,8 +131,9 @@ namespace Ts3Fixes
             sFsSnap.Clear(); sFsSims.Clear(); sFsPass.Clear(); sFsSeen.Clear(); sFsVenues.Clear(); sFsOnHhLot.Clear(); sFsViewers.Clear(); sFsHhLots.Clear();
             sFsPassAt = -1;
             sFsHh = null; sFsSel = null; sFsCamLot = null;
+            FsClearTabs();
             int[] k = PatchCounters();
-            k[kFsSnaps] = 0; k[kFsVersion] = 0;
+            k[kFsSnaps] = 0; k[kFsVersion] = 0; k[kFsOnHhLot] = 0;
         }
 
         sealed class FsTask : Task
@@ -195,8 +197,13 @@ namespace Ts3Fixes
             if (sFsPassAt >= 0)
             {
                 int end = Math.Min(sFsPass.Count, sFsPassAt + kFsSlice);
-                for (; sFsPassAt < end; sFsPassAt++) FsOne(sFsPass[sFsPassAt], now, true);
-                if (sFsPassAt >= sFsPass.Count) FsPassEnd(now);
+                while (sFsPassAt < end) FsOne(sFsPass[sFsPassAt++], now, true);  // advance first: a Sim that throws is not retried
+                if (sFsPassAt >= sFsPass.Count)
+                {
+                    // whatever the pass end does, the pass is over: the next one starts on time
+                    try { FsPassEnd(now); }
+                    finally { sFsPassAt = -1; sFsNextPass = now + sFs.C.Ticks(sFs.C.BoundaryPassMin); }
+                }
             }
             else
             {
@@ -235,9 +242,11 @@ namespace Ts3Fixes
                 if (i >= sFs.Count) continue;
                 ulong id = sFs.At(i).Id;
                 Sim s;
-                if (!sFsSims.TryGetValue(id, out s) || s == null || s.HasBeenDestroyed || s.SimDescription == null) { sFsSims.Remove(id); sFs.Gone(id); }
+                if (!sFsSims.TryGetValue(id, out s) || s == null || s.HasBeenDestroyed || s.SimDescription == null) { sFsSims.Remove(id); FsOffHhLot(id); sFs.Gone(id); }
             }
         }
+
+        static void FsOffHhLot(ulong id) { int at = sFsOnHhLot.BinarySearch(id); if (at >= 0) sFsOnHhLot.RemoveAt(at); }
 
         // EP6 by polling: the active household, its size or the selected Sim changed. Every record of a Sim now in scope is
         // promoted before the drain can touch it; the next pass starts at once.
@@ -306,8 +315,11 @@ namespace Ts3Fixes
         static void FsPassEnd(long now)
         {
             int[] k = PatchCounters();
-            for (int i = 0; i < sFsPass.Count; i++) sFsSeen.Add(sFsPass[i].SimDescription.SimDescriptionId);
+            sFsSeen.Clear();
+            sFsSeen.AddRange(sFsSims.Keys);  // ids only: a Sim destroyed during the pass is not read here (FsGonePoll took its id out)
             sFsSeen.Sort();
+            for (int i = sFsOnHhLot.Count - 1; i >= 0; i--) if (sFsSeen.BinarySearch(sFsOnHhLot[i]) < 0) sFsOnHhLot.RemoveAt(i);  // arrivals of Sims that are gone
+            k[kFsOnHhLot] = sFsOnHhLot.Count;
             sFs.EndPass(sFsSeen);   // T24: records of Sims that are gone
             sFs.Audit(now);         // V2, V4, stand-down
             FsFinishPending(now);
@@ -426,19 +438,22 @@ namespace Ts3Fixes
             int excl = FsExcl(s);
             FM.Rec r = sFs.Find(id);
             int before = r != null ? r.State : FM.Live;
-            if (excl != FM.XNone) { sFs.Boundary(id, now, excl, 0, false, false, false, 0); FsAfter(s, id, before, now); return; }
             Lot lc = s.LotCurrent, home = d.LotHome;
+            if (FM.ScopeExcl(excl)) FsOffHhLot(id);
+            else if (pass)
+            {
+                // an NPC arriving on the household's home lot: EA's own visits, for the visit calibration (FS-3). Counted for every
+                // NPC, excluded or not (service, role and tie Sims arrive too); only household, selected and unknown scope skip.
+                Household act = Household.ActiveHousehold;
+                int at = sFsOnHhLot.BinarySearch(id);
+                if (lc != null && act != null && lc == act.LotHome) { if (at < 0) { sFsOnHhLot.Insert(~at, id); k[kFsEaVisits]++; } }
+                else if (at >= 0) sFsOnHhLot.RemoveAt(at);
+            }
+            if (excl != FM.XNone) { sFs.Boundary(id, now, excl, 0, false, false, false, 0); FsAfter(s, id, before, now); return; }
             int dCm = FsDistCm(s.Position);
             bool trigger = FsTrigger(s, lc);
             bool parked = s.SimInRabbitHolePosture || (lc != null && !lc.IsWorldLot && !sFsHhLots.Contains(lc));
             bool safe = before == FM.GoFarPending && !trigger && lc != null && FsSafe(s) && !World.IsObjectOnScreen(s.ObjectId);
-            if (pass && lc != null && Household.ActiveHousehold != null && lc == Household.ActiveHousehold.LotHome)
-            {
-                // an NPC arriving on the household's home lot: EA's own visits, for the visit calibration (FS-3)
-                int at = sFsOnHhLot.BinarySearch(id);
-                if (at < 0) { sFsOnHhLot.Insert(~at, id); k[kFsEaVisits]++; }
-            }
-            else if (pass) { int at = sFsOnHhLot.BinarySearch(id); if (at >= 0) sFsOnHhLot.RemoveAt(at); }
             if (before >= FM.FarHome && before <= FM.VisitProposed)
             {
                 // I9: job, level or home changed since the snapshot
@@ -494,7 +509,7 @@ namespace Ts3Fixes
             FM.Rec r = sFs.Find(id);
             uint ep = (r != null ? r.Ep : 0) + 1;
             ulong seed = FM.Seed(sFs.C.WorldSeed, id, FM.kModelVersion);
-            foreach (Motive m in s.Autonomy.Motives.AllMotives)
+            if (s.Autonomy != null && s.Autonomy.Motives != null) foreach (Motive m in s.Autonomy.Motives.AllMotives)
             {
                 if (m == null || m.Tuning == null || m.Tuning.AutoSatisfyCurve == null) continue;
                 ulong c = unchecked((ulong)m.Commodity);
