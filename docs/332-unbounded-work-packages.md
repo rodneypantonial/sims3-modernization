@@ -358,3 +358,14 @@ Limits, for the ME-6 author:
 - **Not verified:** the model hint per census row (heuristic), EA 1.69 (by docs/235 only), cost.
 - **Next:** ST-15 (API note), FO-1 (probe uses the same heap walk), SD-2 (reads the CSV per class), ST-7b (needs the
   scan in `tools/`).
+
+### ST-15 Shared far API, names and module layout (2026-11-26 PHT, Fable)
+
+- **Done:** `docs/351-far-shared-api-names.md`, ledger §620, handoff `docs/handoffs/st15-simreset-1126.md`.
+- **Decided:** files by prefix (`FarHold*`, `FarHub*`, `FarSave*`, `FarSidecar*` = MS; `FarSim*` = FS; `FarObj*` = FO;
+  `Lazy*` = LZ); `FarHold` methods `FarHoldSim` / `FarReleaseSim` / `FarParkLot` / `FarReleaseLot` / `FarReleaseAll` /
+  `FarIsSimHeld` / `FarIsLotParked` / `FarPassThrough`; one owner table with tags; `FarHub` owns load, world quit
+  order, frame budget and pause gate, `FarSave` (docs/353) owns saves; E1 pass-through is take mode through EA's
+  dispatch (FO-3 reads "E1 own dispatch" as that).
+- **Not verified:** docs/350 (SD-2) was in work and not read; which pause predicate `FarHubPaused` wraps.
+- **Next:** FO-3 (builds `FarHold*`, `FarHub*`), FS-1, FO-1.
