@@ -126696,8 +126696,8 @@
     "bug": "Boundless Atlas docs/023 §9 build A: does our own page-in path for region lots (W1 page check on a worker, the lot load call on its own tick, bound script proxies of the page parked and released a few per tick, scene add after the last init) give the same lot as EA's path, also when a save comes in while it releases? Three pageable lots of Sunset Valley by object count, each paged out and in three times: EA's path, loader A, EA's path again",
     "fix": "none: a probe. atlas.asi [PagedLots] Probe=1 LoaderA=1 BudgetMs=3 plus the Atlas script mod (mod set atlas-loader-a)",
     "save": "Baseline-SV",
-    "note": "Never run (written 2026-11-26). Same pattern as atlas-p1-probe-sv (commands started with Atlas.PagedLots.Start and polled with Atlas.PagedLots.State; a result that is not PASS fails the step, a damaged session refuses every later command). Needs the queue key extraAsi (branch feature/atlas-p0-load-1126) and game-copy/atlas-loader-a/atlas.asi + game-copy/mod-sets/atlas-loader-a (boundless-atlas branch feature/loader-a-1126, docs/023 §9.9). Household rule: the probe refuses household lots and lots near or referred to by any Sim; loadA checks the household again (unknown refuses) and releases every parked proxy when a household, selected or unknown Sim comes within FarM or refers to the lot. Household autonomy is off from the first page-out to the last page-in. Dense lot cycle 2 is paced by the harness (Atlas.PagedLots.Pace 1, 10) and saved as Repro-atlas-loader-a-mid-1126 while loader A releases; that save is reloaded and verified at the end. Saves Repro-atlas-loader-a-1126 and Repro-atlas-loader-a-mid-1126 are TEMP_SAVE names (tools/harness/cleanup.ts removes them); the page files are removed by the clean step. REFUSED is not kill evidence: no lot was pageable at that moment, rerun.",
-    "expect": "inspect, out, drop, in / loadA and verify each log RESULT PASS on all three lots and all three cycles; loadA reports path A and its status line shows the loader idle with last path A; the save taken while loader A releases logs one \"atlas:loadA release-all ... hurry (a save is ...)\" line and, reloaded, verifies; the verify after the final save and reload passes; no script error. Recorded, not gated: \"atlas:loadA summary\" (release ticks, init excess against BudgetMs) beside the cycle-3 \"p1 time in\" / \"p1 time init\" of EA's path, and \"p1 mem reuse\"",
+    "note": "Never run (written 2026-11-26). Same pattern as atlas-p1-probe-sv (commands started with Atlas.PagedLots.Start and polled with Atlas.PagedLots.State; a result that is not PASS fails the step, a damaged session refuses every later command). Needs the queue key extraAsi (branch feature/atlas-p0-load-1126) and game-copy/atlas-loader-a/atlas.asi + game-copy/mod-sets/atlas-loader-a (boundless-atlas branch feature/loader-a-1126, docs/023 §9.9). Household rule: the probe refuses household lots and lots near or referred to by any Sim; loadA checks the household again (unknown refuses) and releases every parked proxy when a household, selected or unknown Sim comes within FarM or refers to the lot. Household autonomy is off from the first page-out to the last page-in. Dense lot cycle 2 is paced by the harness (Atlas.PagedLots.Pace 1, 10) and saved as Repro-atlas-loader-a-mid-1126 while loader A releases; that save is reloaded and verified at the end. A fourth dense loadA, paced 1 node every 120 ticks, runs over a vacation trip to France (travel_vacation, then travel_home): SaveTravel never sets SaveGameInProgress, so only the SaveBracket drain covers it (docs/023 §9.10.1); the world quit aborts that loadA after the drain, so its page is abandoned and the probe cannot verify it. Saves Repro-atlas-loader-a-1126 and Repro-atlas-loader-a-mid-1126 are TEMP_SAVE names (tools/harness/cleanup.ts removes them); the page files are removed by the clean step. REFUSED is not kill evidence: no lot was pageable at that moment, rerun.",
+    "expect": "inspect, out, drop, in / loadA and verify each log RESULT PASS on all three lots and all three cycles; loadA reports path A and its status line shows the loader idle with last path A; the save taken while loader A releases logs one \"atlas:loadA release-all ... hurry (a save is ...)\" line and, reloaded, verifies; the verify after the final save and reload passes; the travel save taken while loader A releases (vacation trip) logs \"atlas:loadA save-drain ... left=0 (travel-save)\" and the trip home ends with the household back; no script error. Recorded, not gated: \"atlas:loadA summary\" (release ticks, init excess against BudgetMs) beside the cycle-3 \"p1 time in\" / \"p1 time init\" of EA's path, and \"p1 mem reuse\"",
     "steps": [
       {
         "cmd": "reflect_call",
@@ -128147,6 +128147,154 @@
           "maxS": 240
         },
         "note": "the dense lot as the mid-release save holds it, against the page header"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.PagedLots.Start",
+          "args": [
+            "out dense"
+          ]
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.PagedLots.State"
+          },
+          "all": [
+            {
+              "path": "pass",
+              "equals": true
+            },
+            {
+              "path": "command",
+              "equals": "out dense"
+            }
+          ],
+          "failOn": "failed",
+          "everyS": 2,
+          "maxS": 240
+        },
+        "note": "dense lot, travel cycle: page-out again for the travel save test"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.PagedLots.Start",
+          "args": [
+            "drop"
+          ]
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.PagedLots.State"
+          },
+          "all": [
+            {
+              "path": "pass",
+              "equals": true
+            },
+            {
+              "path": "command",
+              "equals": "drop"
+            }
+          ],
+          "failOn": "failed",
+          "everyS": 2,
+          "maxS": 180
+        },
+        "note": "every object checked one by one, then destroyed through the script destroy path"
+      },
+      {
+        "cmd": "game_state",
+        "waitS": 10,
+        "note": "10 s of play with the lot empty"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.PagedLots.Pace",
+          "args": [
+            1,
+            120
+          ]
+        },
+        "note": "harness pace: 1 node every 120 ticks, so loader A is still releasing when the travel save runs"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.PagedLots.Start",
+          "args": [
+            "loadA same"
+          ]
+        },
+        "waitS": 4,
+        "note": "loader A started and not awaited: the travel save comes while it releases (the world quit then aborts it after the drain)"
+      },
+      {
+        "cmd": "travel_vacation",
+        "args": {
+          "world": "france",
+          "days": 2
+        },
+        "waitS": 5,
+        "until": {
+          "cmd": "travel_state",
+          "all": [
+            {
+              "path": "on_vacation",
+              "equals": true
+            },
+            {
+              "path": "in_travel",
+              "equals": false
+            },
+            {
+              "path": "household"
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "travel save (SaveTravel) while parked proxies wait: the save prefix drains them (\"atlas:loadA save-drain ... (travel-save)\")"
+      },
+      {
+        "cmd": "travel_home",
+        "waitS": 5,
+        "until": {
+          "cmd": "travel_state",
+          "all": [
+            {
+              "path": "on_vacation",
+              "equals": false
+            },
+            {
+              "path": "in_travel",
+              "equals": false
+            },
+            {
+              "path": "household"
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "back to Sunset Valley from the travel save: the dense lot as the drained save holds it (no probe verify: the page was abandoned at the world quit)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.PagedLots.Pace",
+          "args": [
+            0,
+            0
+          ]
+        },
+        "note": "harness pace off"
       },
       {
         "cmd": "reflect_call",

@@ -12,13 +12,13 @@
         "ts3native 0.36.306-m1126 2026-11-26 10:00:00"
       ]
     },
-    "^paged lots: probe on \\(Probe=1, FarM=250\\), 23 internal calls registered, ": {
+    "^paged lots: probe on \\(Probe=1, FarM=250\\), 24 internal calls registered, ": {
       "match": [
-        "paged lots: probe on (Probe=1, FarM=250), 23 internal calls registered, command file atlas-cmd.txt next to the asi"
+        "paged lots: probe on (Probe=1, FarM=250), 24 internal calls registered, command file atlas-cmd.txt next to the asi"
       ],
       "noMatch": [
         "paged lots: off (Probe=0)",
-        "paged lots: probe on (Probe=1, FarM=250), 22 internal calls registered, command file atlas-cmd.txt next to the asi"
+        "paged lots: probe on (Probe=1, FarM=250), 23 internal calls registered, command file atlas-cmd.txt next to the asi"
       ]
     },
     "^p1 self-check: PASS \\(\\d+ checks, 0 failed\\), page format version 1, header 64 bytes$": {
@@ -38,24 +38,24 @@
         "loadA self-check: PASS (18 checks, 0 failed)"
       ]
     },
-    "^atlas:loadA start version 3 LoaderA=1 BudgetMs=3 Verbose=0 shape 11/11 self-check PASS: on$": {
+    "^atlas:loadA start version 4 LoaderA=1 BudgetMs=3 Verbose=0 shape 11/11 self-check PASS: on$": {
       "match": [
-        "atlas:loadA start version 3 LoaderA=1 BudgetMs=3 Verbose=0 shape 11/11 self-check PASS: on"
+        "atlas:loadA start version 4 LoaderA=1 BudgetMs=3 Verbose=0 shape 11/11 self-check PASS: on"
       ],
       "noMatch": [
-        "atlas:loadA start version 3 LoaderA=1 BudgetMs=3 Verbose=0 shape 10/11 self-check PASS: SKIP, loadA takes EA's path",
-        "atlas:loadA start version 3 LoaderA=0 BudgetMs=3 Verbose=0 shape 11/11 self-check PASS: off, loadA takes EA's path",
-        "atlas:loadA start version 3 LoaderA=1 BudgetMs=3 Verbose=1 shape 11/11 self-check PASS: on",
-        "atlas:loadA start version 2 LoaderA=1 BudgetMs=3 Verbose=0 shape 11/11 self-check PASS: on"
+        "atlas:loadA start version 4 LoaderA=1 BudgetMs=3 Verbose=0 shape 10/11 self-check PASS: SKIP, loadA takes EA's path",
+        "atlas:loadA start version 4 LoaderA=0 BudgetMs=3 Verbose=0 shape 11/11 self-check PASS: off, loadA takes EA's path",
+        "atlas:loadA start version 4 LoaderA=1 BudgetMs=3 Verbose=1 shape 11/11 self-check PASS: on",
+        "atlas:loadA start version 3 LoaderA=1 BudgetMs=3 Verbose=0 shape 11/11 self-check PASS: on"
       ]
     },
-    "^p1: script half ready \\(loadA-3\\), native probe version 2$": {
+    "^p1: script half ready \\(loadA-4\\), native probe version 2$": {
       "match": [
-        "p1: script half ready (loadA-3), native probe version 2"
+        "p1: script half ready (loadA-4), native probe version 2"
       ],
       "noMatch": [
         "p1: script half ready, native probe version 1",
-        "p1: script half ready (loadA-2), native probe version 2"
+        "p1: script half ready (loadA-3), native probe version 2"
       ]
     },
     "^p1: RESULT PASS inspect lots \\d+ pageable [1-9]\\d* auto 0x[0-9A-F]{16}$": {
@@ -259,11 +259,57 @@
         "atlas:loadA dispatch-a lot=0x00000000004F3A21 loader A, W1 on a worker, budget 3 ms, base tick 8.40 ms, at most 256 per tick"
       ]
     },
-    "^atlas:loadA (refused|w1-refused|world-quit|save-hook-failed|shape-mismatch) ": {
+    "^atlas:loadA save-hook lot=0x0{16} drain registered in SaveBracket \\(order 10\\) ": {
+      "match": [
+        "atlas:loadA save-hook lot=0x0000000000000000 drain registered in SaveBracket (order 10) on LoadSaveManager.SaveGame and SaveTravel"
+      ],
+      "noMatch": [
+        "atlas:loadA save-hook-failed lot=0x0000000000000000 save bracket: SaveGame already compiled, SaveTravel ok"
+      ]
+    },
+    "^atlas:save bracket SaveGame ok, SaveTravel ok$": {
+      "match": [
+        "atlas:save bracket SaveGame ok, SaveTravel ok"
+      ],
+      "noMatch": [
+        "atlas:save bracket SaveGame already compiled, SaveTravel ok",
+        "atlas:save bracket handler loadA order 10"
+      ]
+    },
+    "^atlas:save bracket-error ": {
+      "match": [
+        "atlas:save bracket-error handler loadA pre save: NullReferenceException"
+      ],
+      "noMatch": [
+        "atlas:save bracket handler loadA order 10"
+      ]
+    },
+    "^atlas:loadA save-drain lot=0x[0-9A-F]{16} passes=\\d+ left=0 \\(": {
+      "match": [
+        "atlas:loadA save-drain lot=0x00000000004F3A21 passes=2 left=0 (save)",
+        "atlas:loadA save-drain lot=0x00000000004F3A21 passes=3 left=0 (travel-save)"
+      ],
+      "noMatch": [
+        "atlas:loadA save-drain lot=0x00000000004F3A21 passes=10 left=4 (save)",
+        "atlas:loadA save-drain-timeout lot=0x00000000004F3A21 4 released nodes not initialised after 10 passes; the save guard refuses a normal save"
+      ]
+    },
+    "^atlas:loadA save-drain lot=0x[0-9A-F]{16} passes=\\d+ left=0 \\(travel-save\\)$": {
+      "match": [
+        "atlas:loadA save-drain lot=0x00000000004F3A21 passes=3 left=0 (travel-save)"
+      ],
+      "noMatch": [
+        "atlas:loadA save-drain lot=0x00000000004F3A21 passes=2 left=0 (save)",
+        "atlas:loadA save-drain lot=0x00000000004F3A21 passes=10 left=1 (travel-save)"
+      ]
+    },
+    "^atlas:loadA (refused|w1-refused|save-hook-failed|save-drain-timeout|save-drain-failed|shape-mismatch) ": {
       "match": [
         "atlas:loadA refused lot=0x00000000004F3A21 a save is in progress",
         "atlas:loadA w1-refused lot=0x00000000004F3A21 page check: CRC differs",
-        "atlas:loadA shape-mismatch at 0x00D80C26 (first of 1)"
+        "atlas:loadA shape-mismatch at 0x00D80C26 (first of 1)",
+        "atlas:loadA save-drain-timeout lot=0x00000000004F3A21 4 released nodes not initialised after 10 passes; a travel save cannot be refused, it goes on",
+        "atlas:loadA save-hook-failed lot=0x0000000000000000 save bracket: SaveGame already compiled, SaveTravel ok"
       ],
       "noMatch": [
         "atlas:loadA release-all lot=0x00000000004F3A21 abort: 3 parked nodes released at once (0 lost)",
@@ -295,14 +341,15 @@
         "atlas:loadA status lot=0x00000000004F3A21 LoaderA=1 shape ok, state 0, last path A, parked 0, released 0, pending 0, lost 0, other 0, per tick 8, budget 3 ms; session: runs 1, path A 1, path EA 0, refused 0, hurry 0, faults 0, stuck 0, worst init excess 4.20 ms, worst total 260.00 ms, lines suppressed 0"
       ]
     },
-    "^atlas:loadA release-all lot=0x[0-9A-F]{16} (abort|the lot load did not give the page|a save or world change began): ": {
+    "^atlas:loadA release-all lot=0x[0-9A-F]{16} (abort|the lot load did not give the page): ": {
       "match": [
         "atlas:loadA release-all lot=0x00000000004F3A21 abort: 3 parked nodes released at once (0 lost)",
-        "atlas:loadA release-all lot=0x00000000004F3A21 a save or world change began: 40 parked nodes released at once (0 lost)",
         "atlas:loadA release-all lot=0x00000000004F3A21 the lot load did not give the page: 5 parked nodes released at once (0 lost)"
       ],
       "noMatch": [
         "atlas:loadA release-all lot=0x00000000004F3A21 hurry (a save is starting): 40 parked nodes released at once (0 lost)",
+        "atlas:loadA release-all lot=0x00000000004F3A21 a save or world change began: 40 parked nodes released at once (0 lost)",
+        "atlas:loadA world-quit lot=0x00000000004F3A21 loader A was in flight; parked proxies released",
         "atlas:loadA release-all lot=0x00000000004F3A21 the lot was made active: 40 parked nodes released at once (0 lost)"
       ]
     },
@@ -326,20 +373,20 @@
   "jobs": [
     {
       "id": "atlas-loader-a-sv",
-      "note": "[est 60 min] Atlas docs/023 §9 build A on Sunset Valley (Baseline-SV): inspect, then three cycles (EA in, loader A loadA + status, EA in) of page-out, drop, page-in and verify on each of three pageable lots picked by object count (10th percentile, median, largest; dense lot cycle 2 paced and saved mid-release), EA save, in-session reload, verify, reload of the mid-release save, verify, clean. Pass: every step logs RESULT PASS in atlas.log, loadA takes path A three times with page proxies parked and none lost, the mid-release save releases through the save nets and reloads clean, no script error. First run of loader A: a fault names its step in atlas.log and the session then refuses every later command.",
+      "note": "[est 80 min] Atlas docs/023 §9 build A on Sunset Valley (Baseline-SV): inspect, then three cycles (EA in, loader A loadA + status, EA in) of page-out, drop, page-in and verify on each of three pageable lots picked by object count (10th percentile, median, largest; dense lot cycle 2 paced and saved mid-release), EA save, in-session reload, verify, reload of the mid-release save, verify, a fourth dense page-in by loader A paced over a vacation trip (travel save mid-release) and the trip home, clean. Pass: every step logs RESULT PASS in atlas.log, loadA takes path A three times with page proxies parked and none lost, the mid-release save releases through the save nets and reloads clean, no script error. First run of loader A: a fault names its step in atlas.log and the session then refuses every later command.",
       "asi": "game-copy/ts3native.asi.m1126b",
       "iniBase": "game-copy/ts3native.ini.m1126b",
       "fixesPackage": "game-copy/ts3fixes.package.m1126b",
-      "pinReason": "master set m1126b (0.36.306-m1126b asi + ini, ts3fixes m1126b, agent m1126); no sims3-modernization code change in this lane. Extra module: boundless-atlas atlas.asi with the paged-lot probe and loader A (game-copy/atlas-loader-a/atlas.asi, bytes pinned by extraAsi.sha256) and its script half as mod set game-copy/mod-sets/atlas-loader-a (atlas.package sha256 c29a3703f3f4c0d5df4e0de9b6c05a5034d21176740537cb29cac6a505695df4, build loadA-3 read back by the \"script half ready\" line).",
+      "pinReason": "master set m1126b (0.36.306-m1126b asi + ini, ts3fixes m1126b, agent m1126); no sims3-modernization code change in this lane. Extra module: boundless-atlas atlas.asi with the paged-lot probe and loader A (game-copy/atlas-loader-a/atlas.asi, bytes pinned by extraAsi.sha256) and its script half as mod set game-copy/mod-sets/atlas-loader-a (atlas.package sha256 3f182c4e2e16484f440925d25a7bc3e8495da67aa3441cddb1d909a5243c9f68, build loadA-4 read back by the \"script half ready\" line).",
       "save": "Baseline-SV",
       "modSet": "game-copy/mod-sets/atlas-loader-a",
       "rewind": false,
       "noiseCheck": false,
       "scriptErrorsMax": 0,
-      "timeoutMin": 120,
+      "timeoutMin": 150,
       "extraAsi": {
         "asi": "game-copy/atlas-loader-a/atlas.asi",
-        "sha256": "6d48097a0fbd612bc8f4139d3ab82dc6355cf9e3ac2ca8443ca2d603ff0ee3d1",
+        "sha256": "04255eead6a9a7d5b3b97b5b86f78cbf96139b200f5a1253df81f520e6cf7b70",
         "ini": {
           "WorldSize.PhysicsRootM": 0,
           "PagedLots.Probe": 1,
@@ -349,17 +396,17 @@
           "PagedLots.Verbose": 0
         },
         "logRequire": {
-          "^paged lots: probe on \\(Probe=1, FarM=250\\), 23 internal calls registered, ": 1,
+          "^paged lots: probe on \\(Probe=1, FarM=250\\), 24 internal calls registered, ": 1,
           "^p1 self-check: PASS \\(\\d+ checks, 0 failed\\), page format version 1, header 64 bytes$": 1,
           "^atlas:loadA self-check PASS \\(\\d+ checks, 0 failed\\)$": 1,
-          "^atlas:loadA start version 3 LoaderA=1 BudgetMs=3 Verbose=0 shape 11/11 self-check PASS: on$": 1,
-          "^p1: script half ready \\(loadA-3\\), native probe version 2$": 1,
+          "^atlas:loadA start version 4 LoaderA=1 BudgetMs=3 Verbose=0 shape 11/11 self-check PASS: on$": 1,
+          "^p1: script half ready \\(loadA-4\\), native probe version 2$": 1,
           "^p1: RESULT PASS inspect lots \\d+ pageable [1-9]\\d* auto 0x[0-9A-F]{16}$": 1,
-          "^p1: RESULT PASS out lot 0x[0-9A-F]{16} objects [1-9]\\d*$": 9,
-          "^p1: RESULT PASS drop [1-9]\\d*$": 9,
+          "^p1: RESULT PASS out lot 0x[0-9A-F]{16} objects [1-9]\\d*$": 10,
+          "^p1: RESULT PASS drop [1-9]\\d*$": 10,
           "^p1: RESULT PASS in$": 6,
           "^p1: RESULT PASS loadA path A$": 3,
-          "^atlas:loadA dispatch-a lot=0x[0-9A-F]{16} loader A, W1 on a worker, budget 3 ms, ": 3,
+          "^atlas:loadA dispatch-a lot=0x[0-9A-F]{16} loader A, W1 on a worker, budget 3 ms, ": 4,
           "^atlas:loadA call lot=0x[0-9A-F]{16} call \\d+\\.\\d\\d ms, [1-9]\\d* bound proxies parked in ": 3,
           "^atlas:loadA summary lot=0x[0-9A-F]{16} w1 \\d+\\.\\d\\d \\(worker\\) wait \\d+\\.\\d\\d call \\d+\\.\\d\\d park \\d+\\.\\d\\d ms \\([1-9]\\d* nodes\\), release \\d+ ticks, .*, lost 0, ": 3,
           "^p1: RESULT PASS status stage 3 lot 0x[0-9A-F]{16} loadA state 0 path 2$": 3,
@@ -373,17 +420,22 @@
           "^p1 mem reuse: private committed after page-in ": 3,
           "^atlas:loadA release-all lot=0x[0-9A-F]{16} hurry \\(a save is (starting|writing)\\): [1-9]\\d* parked nodes released at once": 1,
           "^atlas:loadA script-summary lot=0x[0-9A-F]{16} [1-9]\\d* saves started during the page-in": 1,
+          "^atlas:loadA save-hook lot=0x0{16} drain registered in SaveBracket \\(order 10\\) ": 1,
+          "^atlas:save bracket SaveGame ok, SaveTravel ok$": 1,
+          "^atlas:loadA save-drain lot=0x[0-9A-F]{16} passes=\\d+ left=0 \\(": 2,
+          "^atlas:loadA save-drain lot=0x[0-9A-F]{16} passes=\\d+ left=0 \\(travel-save\\)$": 1,
           "^atlas:loadA w1-ok lot=0x[0-9A-F]{16} page [1-9]\\d* bytes crc 0x[0-9A-F]{8}, [1-9]\\d* objects, ": 3,
           "^atlas:loadA released lot=0x[0-9A-F]{16} all [1-9]\\d* parked nodes back to EA in \\d+ ticks": 3,
           "^atlas:loadA script-result lot=0x[0-9A-F]{16} native 0, path A, ": 3
         },
         "logForbid": {
           "^atlas:loadA dispatch-ea ": 0,
-          "^atlas:loadA (refused|w1-refused|world-quit|save-hook-failed|shape-mismatch) ": 0,
+          "^atlas:loadA (refused|w1-refused|save-hook-failed|save-drain-timeout|save-drain-failed|shape-mismatch) ": 0,
           "^atlas:loadA no-park ": 0,
           "^atlas:loadA stuck ": 0,
           "^atlas:loadA fault ": 0,
-          "^atlas:loadA release-all lot=0x[0-9A-F]{16} (abort|the lot load did not give the page|a save or world change began): ": 0,
+          "^atlas:save bracket-error ": 0,
+          "^atlas:loadA release-all lot=0x[0-9A-F]{16} (abort|the lot load did not give the page): ": 0,
           "native fault ": 0,
           "DAMAGED": 0
         }
