@@ -14,6 +14,9 @@ import { readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { mayBeStuck } from './stuck-rule.ts';
 import { stallGuard, watchGame } from './game-alive.ts';
+import { mustMatchFail } from './fixes-require.ts';
+import { deleteScratch } from './scratch-files.ts';
+import { homedir } from 'node:os';
 
 const ROOT = resolve(import.meta.dirname, '..', '..');
 const LIB = JSON.parse(readFileSync(join(ROOT, 'tools', 'harness', 'repros.json'), 'utf8')) as any[];
@@ -108,7 +111,10 @@ let prev: any = null;
 for (const s of r.steps ?? []) {
   // "keysFromPrev": true fills args.keys with the keys of the previous step's items (e.g. cas_parts -> wear_parts)
   const args = s.keysFromPrev && prev?.items ? { ...s.args, keys: prev.items.map((x: any) => x.key) } : s.args;
-  const res = await ag(s.cmd, args);
+  // "delete_scratch" runs here, not in the game: removes Repro-* scratch saves and Atlas placement sidecars (scratch-files.ts)
+  const res = s.cmd === 'delete_scratch'
+    ? (() => { try { return { ok: true, result: deleteScratch(process.env.TS3_USER ?? join(homedir(), 'Documents', 'Electronic Arts', 'The Sims 3'), args ?? {}) }; } catch (e) { return { ok: false, error: String(e) }; } })()
+    : await ag(s.cmd, args);
   // "show": "<prefix>" prints only the result keys with that prefix (the 160-char cut hid the compaction_* counters, 2026-11-02); "max": chars logged
   const show = (v: any, prefix?: string) => prefix && v && typeof v === 'object' && !Array.isArray(v)
     ? Object.fromEntries(Object.entries(v).filter(([k]) => k.startsWith(prefix))) : v;
@@ -118,6 +124,9 @@ for (const s of r.steps ?? []) {
   // "expectError": "<text>": the step must fail with that text (negative check: the arm without the mod proves the action can fail)
   if (s.expectError) { if (res.ok || !String(res.error).includes(s.expectError)) await fail(`FAIL: step should fail with '${s.expectError}'`); continue; }
   if (!res.ok && !s.optional && !s.until) await fail('FAIL: step failed');
+  // "mustMatch": the answer must match (as profile-world.ts), e.g. a read-back of a value
+  const mm = mustMatchFail(s, res);
+  if (mm) await fail('FAIL: ' + mm);
   if (res.ok) prev = res.result;
   if (s.waitS) await sleep(s.waitS * 1000);
   // "until": poll an agent command until every condition holds (fail-fast: give up after maxS with a FAIL), e.g. the
