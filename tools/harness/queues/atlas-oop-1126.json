@@ -1,5 +1,5 @@
 {
-  "note": "atlas-oop-1126: boundless-atlas docs/025 A4, the region store in Apex's restart host, first game job. Never run. Needs Bin state apex-oop-atlas (tools/turbo-compat.ts, this branch), set by the chain, never by queue.ts: (1) copy game-copy/ApexRadiance.asi.pr158 and game-copy/ts3wrap.exe.pr158 (Apex PR #158, plugin host; pinned: ApexRadiance.asi.pr158 sha256 8a290e52b2d708cbe75dfeaba75571fe5870d7e98bd3a728059dbbda3fc15b4d (builds.json apex.pr158), ts3wrap.exe.pr158 sha256 c795820542a9840b39b32872d7dd1709024394f30bde2357e3f88c1d6a1f8a67 (ts3wrap.pr158)) and game-copy/atlas-main3/atlas-oop.dll (sha256 db70f9aae581effefae9bf7108a97a41e3f2a3962099ca0c72f0b5b81ec5d450) into game-copy/apex-oop-test; (2) check the copies: `node tools/builds.ts check game-copy/apex-oop-test/ApexRadiance.asi --expect apex.pr158`, the same with ts3wrap.exe --expect ts3wrap.pr158, and sha256sum of atlas-oop.dll; stop on any difference; (3) `node tools/turbo-compat.ts state <dir> apex-oop-atlas`, this queue, then `collect <dir> apex-oop-atlas` (restore with the whole-Bin sha256 compare), as chain-resread-1120.sh does for apex-oop. The restart host and the plugin list come from apexToml (put back after the job). The queue key extraAsi comes with feature/atlas-p0-load-1126, which this branch is based on. Dry-run verified 2026-11-26.",
+  "note": "atlas-oop-1126: boundless-atlas docs/025 A4, the region store in Apex's restart host, first game job. Never run. Needs Bin state apex-oop-atlas (tools/turbo-compat.ts, this branch), set by the chain, never by queue.ts: (1) copy game-copy/ApexRadiance.asi.pr158 and game-copy/ts3wrap.exe.pr158 (Apex PR #158, plugin host; pinned: ApexRadiance.asi.pr158 sha256 8a290e52b2d708cbe75dfeaba75571fe5870d7e98bd3a728059dbbda3fc15b4d (builds.json apex.pr158), ts3wrap.exe.pr158 sha256 c795820542a9840b39b32872d7dd1709024394f30bde2357e3f88c1d6a1f8a67 (ts3wrap.pr158)) and game-copy/atlas-main3/atlas-oop.dll (the same bytes as game-copy/atlas-main4/atlas-oop.dll) (sha256 db70f9aae581effefae9bf7108a97a41e3f2a3962099ca0c72f0b5b81ec5d450) into game-copy/apex-oop-test; (2) check the copies: `node tools/builds.ts check game-copy/apex-oop-test/ApexRadiance.asi --expect apex.pr158`, the same with ts3wrap.exe --expect ts3wrap.pr158, and sha256sum of atlas-oop.dll; stop on any difference; (3) `node tools/turbo-compat.ts state <dir> apex-oop-atlas`, this queue, then `collect <dir> apex-oop-atlas` (restore with the whole-Bin sha256 compare), as chain-resread-1120.sh does for apex-oop. The restart host and the plugin list come from apexToml (put back after the job). The queue key extraAsi comes with feature/atlas-p0-load-1126, which this branch is based on. Dry-run verified 2026-11-26. 2026-11-26: jobs 2-3 are Atlas docs/039 T4 (physics tree rebuild at the gate, Atlas main 8c298b3 in game-copy/atlas-main4); job 1 stays on atlas-main3.",
   "agentPackage": "game-copy/ts3agent.package.m1126",
   "stopQueueOnFail": false,
   "regexCases": {
@@ -248,6 +248,110 @@
         "atlas:oop summary (status): state armed, calls 8, errors 0",
         "atlas:oop drop refused: lot 0x00000000000B0001 gen 1: verify pending"
       ]
+    },
+    "^physics rebuild: root 4096 -> 8192 on (main|sim \\(main frame frozen, taken as waiting on the sim thread\\)) in \\d+ ms: shapes [1-9]\\d*, in the tree (\\d+) before, \\2 after; inserted \\d+, rejected 0, past 4096 m re-inserted 0; drops (\\d+) -> \\3, levels 11$": {
+      "match": [
+        "physics rebuild: root 4096 -> 8192 on main in 3 ms: shapes 812, in the tree 812 before, 812 after; inserted 812, rejected 0, past 4096 m re-inserted 0; drops 0 -> 0, levels 11",
+        "physics rebuild: root 4096 -> 8192 on sim (main frame frozen, taken as waiting on the sim thread) in 3 ms: shapes 812, in the tree 812 before, 812 after; inserted 812, rejected 0, past 4096 m re-inserted 0; drops 0 -> 0, levels 11"
+      ],
+      "noMatch": [
+        "physics rebuild: root 4096 -> 8192 on main in 3 ms: shapes 812, in the tree 812 before, 811 after; inserted 812, rejected 0, past 4096 m re-inserted 0; drops 0 -> 0, levels 11",
+        "physics rebuild: root 4096 -> 8192 on main in 3 ms: shapes 812, in the tree 812 before, 812 after; inserted 812, rejected 0, past 4096 m re-inserted 0; drops 0 -> 1, levels 11",
+        "physics rebuild: root 4096 -> 8192 on main in 3 ms: shapes 812, in the tree 812 before, 812 after; inserted 812, rejected 2, past 4096 m re-inserted 0; drops 0 -> 0, levels 11",
+        "physics rebuild: root 4096 -> 8192 on main in 3 ms: shapes 812, in the tree 812 before, 812 after; inserted 812, rejected 0, past 4096 m re-inserted 3; drops 0 -> 0, levels 11",
+        "physics rebuild: REFUSED the route worker is not idle"
+      ]
+    },
+    "^physics rebuild: root 4096 -> 8192 on (main|sim \\(main frame frozen, taken as waiting on the sim thread\\)) in \\d+ ms: shapes [1-9]\\d*, in the tree \\d+ before, \\d+ after; inserted \\d+, rejected 0, past 4096 m re-inserted \\d+; drops (\\d+) -> \\2, levels 11$": {
+      "match": [
+        "physics rebuild: root 4096 -> 8192 on main in 2 ms: shapes 140, in the tree 120 before, 140 after; inserted 140, rejected 0, past 4096 m re-inserted 20; drops 20 -> 20, levels 11"
+      ],
+      "noMatch": [
+        "physics rebuild: root 4096 -> 8192 on main in 2 ms: shapes 140, in the tree 120 before, 140 after; inserted 140, rejected 0, past 4096 m re-inserted 20; drops 20 -> 21, levels 11",
+        "physics rebuild: root 4096 -> 8192 on main in 2 ms: shapes 140, in the tree 120 before, 140 after; inserted 140, rejected 1, past 4096 m re-inserted 20; drops 20 -> 20, levels 11",
+        "physics rebuild: root 4096 -> 8192 on main in 2 ms: shapes 140, in the tree 120 before, 140 after; inserted 140, rejected 0, past 4096 m re-inserted 20; drops 20 -> 20, levels 22",
+        "physics rebuild: ROLLBACK 1 shapes left the tree or levels 11 != 11: old root 4096 back, 120 of 120 shapes in again: rollback verified"
+      ]
+    },
+    "^physics root: 4096 -> 8192 m at 0x00FEFBCC, read back 0x46000000, \\[World8192\\] PhysicsRoot=1$": {
+      "match": [
+        "physics root: 4096 -> 8192 m at 0x00FEFBCC, read back 0x46000000, [World8192] PhysicsRoot=1"
+      ],
+      "noMatch": [
+        "physics root: SKIP tree already built (physics world 0x1A2B3C40); PhysicsRootM=8192 not written (rebuild refused)",
+        "physics root: 4096 -> 8192 m at 0x00FEFBCC, read back 0x45800000 (READ-BACK DIFFERS), [World8192] PhysicsRoot=1"
+      ]
+    },
+    "^atlas 0\\.3\\.9 p1=\\d+ loadA=\\d+ w8192=1 rings=\\d+ fz=\\d+ rebase=\\d+ oop=1 seed=\\d+ built ": {
+      "match": [
+        "atlas 0.3.9 p1=0 loadA=0 w8192=1 rings=0 fz=0 rebase=0 oop=1 seed=0 built Nov 26 2026 20:10:00, TS3W.exe link stamp 0x52DEC247"
+      ],
+      "noMatch": [
+        "atlas 0.3.9 p1=0 loadA=0 w8192=0 rings=0 fz=0 rebase=0 oop=1 seed=0 built Nov 26 2026 20:10:00, TS3W.exe link stamp 0x52DEC247",
+        "atlas 0.3.8 p1=0 loadA=0 w8192=1 rings=0 fz=0 rebase=0 oop=1 seed=0 built Nov 26 2026 20:10:00, TS3W.exe link stamp 0x52DEC247"
+      ]
+    },
+    "^w8192 Routing: 7 of 7 sites installed$": {
+      "match": [
+        "w8192 Routing: 7 of 7 sites installed"
+      ],
+      "noMatch": [
+        "w8192 Routing: 6 of 7 sites installed",
+        "w8192 Routing: 0 of 7 sites installed (not installed)",
+        "w8192 Routing: off (Routing=0)"
+      ]
+    },
+    "^w8192 PaintIndex: 7 of 7 sites installed$": {
+      "match": [
+        "w8192 PaintIndex: 7 of 7 sites installed"
+      ],
+      "noMatch": [
+        "w8192 PaintIndex: 0 of 7 sites installed (not installed)",
+        "w8192 PaintIndex: 3 of 7 sites installed (PARTIAL)",
+        "w8192 PaintIndex: off (PaintIndex=0)"
+      ]
+    },
+    "^OK   ea fix: PortalFlagRefs ": {
+      "match": [
+        "OK   ea fix: PortalFlagRefs (docs/67 §30.5): lot portal blocked-flag writes through pairs outside R are skipped (0x0082A1CF, 0x0082B6B1)"
+      ],
+      "noMatch": [
+        "SKIP ea fix: PortalFlagRefs: bytes at 0x0082A1CF / 0x0082B6B1 differ (another mod or a probe build owns them): not installed",
+        "OK   ea fix: WorldAStarRefs (docs/67 §30): world A* neighbours outside the routing graph are skipped (0x00676F2A)"
+      ]
+    },
+    "stood down|host lost|fault|FAULT|call \\w+ \\(service \\d+ op \\d+\\) failed|NOT live|gate-refused|bracket-error|ROLLBACK|REFUSED|SKIP tree already built|READ-BACK DIFFERS|self-check: FAIL": {
+      "match": [
+        "physics rebuild: REFUSED the route worker is not idle",
+        "physics rebuild: ROLLBACK 1 shapes left the tree or levels 11 != 11: old root 4096 back, 8 of 8 shapes in again: rollback verified",
+        "physics root: SKIP tree already built (physics world 0x1A2B3C40); PhysicsRootM=8192 not written (rebuild refused)",
+        "physics rebuild: FAULT 0xC0000005 during the rebuild on main: the physics tree may be damaged; do not save",
+        "atlas:oop [Atlas] stood down: D8: a world was loaded before this one (world load start 2, world quits 1; routing world 0x0A3F2C10, world manager 0x12345678)"
+      ],
+      "noMatch": [
+        "physics rebuild: root 4096 -> 8192 on main in 3 ms: shapes 812, in the tree 812 before, 812 after; inserted 812, rejected 0, past 4096 m re-inserted 0; drops 0 -> 0, levels 11",
+        "physics root: 4096 -> 8192 m at 0x00FEFBCC, read back 0x46000000, [World8192] PhysicsRoot=1"
+      ]
+    },
+    "^w8192 self-check: PASS \\(\\d+ checks, 0 failed\\)$": {
+      "match": [
+        "w8192 self-check: PASS (210 checks, 0 failed)"
+      ],
+      "noMatch": [
+        "w8192 self-check: FAIL (163 checks, 2 failed)",
+        "w8192: SKIP self-check failed; Routing=1 and PaintIndex=1 not installed",
+        "p1 self-check: PASS (28 checks, 0 failed), page format version 1, header 64 bytes"
+      ]
+    },
+    "^scene quadtree: root 8192 x \\d+ x 8192 m, depth 8$": {
+      "match": [
+        "scene quadtree: root 8192 x 1024 x 8192 m, depth 8"
+      ],
+      "noMatch": [
+        "scene quadtree: root 2048 x 1024 x 2048 m, depth 6",
+        "scene quadtree: SKIP not the expected game image",
+        "scene quadtree: root 8192 x 1024 x 4096 m, depth 8"
+      ]
     }
   },
   "jobs": [
@@ -313,6 +417,126 @@
       },
       "logRequire": {
         "^ts3native 0\\.36\\.306-m1126b ": 1
+      }
+    },
+    {
+      "id": "atlas-oop-t4-rebuild-2048",
+      "note": "[est 10 min] Atlas docs/039 T4 part 1 (G-442, G-447): [PagedLots] Oop=1 holds the patches until the region store gate at the world load start; the physics tree is built by then, so [WorldSize] PhysicsRebuild=1 rebuilds it with the 8192 m root (EA reset 0x681A70 + insert 0x6818F0 per realm shape, body as a main-thread remote call). Thin 2048 m world (known to load, atlas-8192-install-2048), new game to live mode, nothing played or saved. Pass: armed, the rebuild line with every shape in the tree before also in it after, rejected 0, nothing past 4096 m, drop count unchanged, 11 levels, then the 0xFEFBCC write read back 8192, in_world, 2 min alive, no rollback, refusal, fault or script error. The w8192 switches are on so the version line and the release cover them; R7 stands down to ts3native PortalFlagRefs=1 as in atlas-8192-install-2048. A REFUSED line names the check that failed. Household rule: no household is active; nothing here changes a Sim.",
+      "asi": "game-copy/ts3native.asi.m1126b",
+      "iniBase": "game-copy/ts3native.ini.m1126b",
+      "fixesPackage": "game-copy/ts3fixes.package.m1126b",
+      "pinReason": "master set m1126b asi + ini; ts3fixes of master set m1126b, unchanged; extra module boundless-atlas atlas.asi of Atlas main 8c298b3 (0.3.9 with the physics tree rebuild 05abc64, [WorldSize] PhysicsRebuild; start line unchanged, so the build is told by sha256) (game-copy/atlas-main4/atlas.asi, sha256 2a1dfc3ec574b5fa6bf5d8c1fd62688d28cb91ebf5c32168232810bdd2bcb04c) with its script half as mod set game-copy/mod-sets/atlas-main4 (atlas.package sha256 5780848d4d32c51d414ced432836d25dc55e36f0c42ab223008bbc1a1dbe523a, the same as atlas-main3); atlas-oop.dll unchanged (sha256 db70f9aae581effefae9bf7108a97a41e3f2a3962099ca0c72f0b5b81ec5d450, Bin state apex-oop-atlas as the queue note). Bin state apex-oop-atlas: ApexRadiance.asi.pr158 sha256 8a290e52b2d708cbe75dfeaba75571fe5870d7e98bd3a728059dbbda3fc15b4d (builds.json apex.pr158), ts3wrap.exe.pr158 sha256 c795820542a9840b39b32872d7dd1709024394f30bde2357e3f88c1d6a1f8a67 (ts3wrap.pr158) (chain, see the queue note).",
+      "save": "menu",
+      "modSet": "game-copy/mod-sets/atlas-main4",
+      "rewind": false,
+      "noiseCheck": false,
+      "scriptErrorsMax": 0,
+      "gameArgs": [
+        "-disablestoryprogression"
+      ],
+      "timeoutMin": 30,
+      "apexToml": {
+        "ui.restart_host": true,
+        "oop.plugins": "[\"atlas-oop.dll\"]"
+      },
+      "extraAsi": {
+        "asi": "game-copy/atlas-main4/atlas.asi",
+        "sha256": "2a1dfc3ec574b5fa6bf5d8c1fd62688d28cb91ebf5c32168232810bdd2bcb04c",
+        "ini": {
+          "World8192.Routing": 1,
+          "World8192.PaintIndex": 1,
+          "World8192.PhysicsRoot": 1,
+          "WorldSize.PhysicsRootM": 0,
+          "WorldSize.PhysicsRebuild": 1,
+          "PagedLots.Oop": 1,
+          "PagedLots.OopVerbose": 0
+        },
+        "logRequire": {
+          "^atlas 0\\.3\\.9 p1=\\d+ loadA=\\d+ w8192=1 rings=\\d+ fz=\\d+ rebase=\\d+ oop=1 seed=\\d+ built ": 1,
+          "^patches: held until the region store gate passes \\(\\[PagedLots\\] Oop=1\\)$": 1,
+          "^atlas:oop D[1-7] pass": 7,
+          "^atlas:oop verdict: D1-D7 pass, service \\d+; patches and paging wait for the world load start \\(sim thread\\)$": 1,
+          "^atlas:oop armed: service \\d+, D1-D8 pass on the sim thread \\(world load start 1, world quits 0; routing world 0x[0-9A-F]{8}, world manager 0x[0-9A-F]{8}\\); patches now$": 1,
+          "^patches: release of \\d+ installs; physics world \\[0x011CF490\\] = 0x[0-9A-F]{8} at apply$": 1,
+          "^physics rebuild: root 4096 -> 8192 on (main|sim \\(main frame frozen, taken as waiting on the sim thread\\)) in \\d+ ms: shapes [1-9]\\d*, in the tree (\\d+) before, \\2 after; inserted \\d+, rejected 0, past 4096 m re-inserted 0; drops (\\d+) -> \\3, levels 11$": 1,
+          "^physics root: 4096 -> 8192 m at 0x00FEFBCC, read back 0x46000000, \\[World8192\\] PhysicsRoot=1$": 1,
+          "^w8192 self-check: PASS \\(\\d+ checks, 0 failed\\)$": 1
+        },
+        "logForbid": {
+          "stood down|host lost|fault|FAULT|call \\w+ \\(service \\d+ op \\d+\\) failed|NOT live|gate-refused|bracket-error|ROLLBACK|REFUSED|SKIP tree already built|READ-BACK DIFFERS|self-check: FAIL": 0
+        }
+      },
+      "run": {
+        "repro": "atlas-p0-load-2048"
+      },
+      "logRequire": {
+        "^ts3native 0\\.36\\.306-m1126b ": 1
+      }
+    },
+    {
+      "id": "atlas-oop-t4-rebuild-strip-8192",
+      "note": "[est 15 min] Atlas docs/039 T4 part 2: the same switches on the strip world AtlasStrip_8192.world (needs it installed, see repro atlas-8192-load-strip-8192), sims3-modernization PortalFlagRefs=0 so Atlas owns R7, SceneQuadTree 8192. Pass: armed, the rebuild line (rejected 0, drops unchanged, 11 levels; shapes past 4096 m re-inserted is logged and may be 0 on this empty world), the 0xFEFBCC write, the w8192 install lines, in_world, camera poses over the four lots and two far poses past 4096 m, and a floor pick at window point (640, 360) under a camera at (5920, 5920) that hits floor past 4096 m (agent pick = World.PickFloorAtWindowPoint). NOT covered: a physics range query past 4096 m (no agent command), and a reader-entry counter on 0x681820 / 0x681E00 during the rebuild (not built; G-447 stays inferred unless a fault shows). New: the w8192 patches are released at the gate here, not at DllMain: a missing paint or routing install line is a finding (gate too late for them), not a harness bug.",
+      "asi": "game-copy/ts3native.asi.m1126b",
+      "iniBase": "game-copy/ts3native.ini.m1126b",
+      "fixesPackage": "game-copy/ts3fixes.package.m1126b",
+      "pinReason": "master set m1126b asi + ini; ts3fixes of master set m1126b, unchanged; extra module boundless-atlas atlas.asi of Atlas main 8c298b3 (0.3.9 with the physics tree rebuild 05abc64, [WorldSize] PhysicsRebuild; start line unchanged, so the build is told by sha256) (game-copy/atlas-main4/atlas.asi, sha256 2a1dfc3ec574b5fa6bf5d8c1fd62688d28cb91ebf5c32168232810bdd2bcb04c) with its script half as mod set game-copy/mod-sets/atlas-main4 (atlas.package sha256 5780848d4d32c51d414ced432836d25dc55e36f0c42ab223008bbc1a1dbe523a, the same as atlas-main3); atlas-oop.dll unchanged (sha256 db70f9aae581effefae9bf7108a97a41e3f2a3962099ca0c72f0b5b81ec5d450, Bin state apex-oop-atlas as the queue note). Bin state apex-oop-atlas: ApexRadiance.asi.pr158 sha256 8a290e52b2d708cbe75dfeaba75571fe5870d7e98bd3a728059dbbda3fc15b4d (builds.json apex.pr158), ts3wrap.exe.pr158 sha256 c795820542a9840b39b32872d7dd1709024394f30bde2357e3f88c1d6a1f8a67 (ts3wrap.pr158) (chain, see the queue note).",
+      "save": "menu",
+      "modSet": "game-copy/mod-sets/atlas-main4",
+      "rewind": false,
+      "noiseCheck": false,
+      "scriptErrorsMax": 0,
+      "gameArgs": [
+        "-disablestoryprogression"
+      ],
+      "timeoutMin": 30,
+      "apexToml": {
+        "ui.restart_host": true,
+        "oop.plugins": "[\"atlas-oop.dll\"]"
+      },
+      "ini": {
+        "EaCrashFixes.PortalFlagRefs": 0
+      },
+      "defaultIni": {
+        "Config.SceneQuadTree": "8192,512,8"
+      },
+      "extraAsi": {
+        "asi": "game-copy/atlas-main4/atlas.asi",
+        "sha256": "2a1dfc3ec574b5fa6bf5d8c1fd62688d28cb91ebf5c32168232810bdd2bcb04c",
+        "ini": {
+          "World8192.Routing": 1,
+          "World8192.PaintIndex": 1,
+          "World8192.PhysicsRoot": 1,
+          "WorldSize.PhysicsRootM": 0,
+          "WorldSize.PhysicsRebuild": 1,
+          "PagedLots.Oop": 1,
+          "PagedLots.OopVerbose": 0
+        },
+        "logRequire": {
+          "^atlas 0\\.3\\.9 p1=\\d+ loadA=\\d+ w8192=1 rings=\\d+ fz=\\d+ rebase=\\d+ oop=1 seed=\\d+ built ": 1,
+          "^patches: held until the region store gate passes \\(\\[PagedLots\\] Oop=1\\)$": 1,
+          "^atlas:oop D[1-7] pass": 7,
+          "^atlas:oop verdict: D1-D7 pass, service \\d+; patches and paging wait for the world load start \\(sim thread\\)$": 1,
+          "^atlas:oop armed: service \\d+, D1-D8 pass on the sim thread \\(world load start 1, world quits 0; routing world 0x[0-9A-F]{8}, world manager 0x[0-9A-F]{8}\\); patches now$": 1,
+          "^patches: release of \\d+ installs; physics world \\[0x011CF490\\] = 0x[0-9A-F]{8} at apply$": 1,
+          "^physics rebuild: root 4096 -> 8192 on (main|sim \\(main frame frozen, taken as waiting on the sim thread\\)) in \\d+ ms: shapes [1-9]\\d*, in the tree \\d+ before, \\d+ after; inserted \\d+, rejected 0, past 4096 m re-inserted \\d+; drops (\\d+) -> \\2, levels 11$": 1,
+          "^physics root: 4096 -> 8192 m at 0x00FEFBCC, read back 0x46000000, \\[World8192\\] PhysicsRoot=1$": 1,
+          "^w8192 self-check: PASS \\(\\d+ checks, 0 failed\\)$": 1,
+          "^w8192 Routing: 7 of 7 sites installed$": 1,
+          "^w8192 PaintIndex: 7 of 7 sites installed$": 1,
+          "^scene quadtree: root 8192 x \\d+ x 8192 m, depth 8$": 1
+        },
+        "logForbid": {
+          "stood down|host lost|fault|FAULT|call \\w+ \\(service \\d+ op \\d+\\) failed|NOT live|gate-refused|bracket-error|ROLLBACK|REFUSED|SKIP tree already built|READ-BACK DIFFERS|self-check: FAIL": 0
+        }
+      },
+      "run": {
+        "repro": "atlas-oop-t4-strip-pick-8192"
+      },
+      "logRequire": {
+        "^ts3native 0\\.36\\.306-m1126b ": 1
+      },
+      "logForbid": {
+        "^OK   ea fix: PortalFlagRefs ": 0
       }
     }
   ]

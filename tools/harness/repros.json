@@ -133783,5 +133783,207 @@
         "note": "30 s in live mode with the module loaded and the switch off"
       }
     ]
+  },
+  {
+    "id": "atlas-oop-t4-strip-pick-8192",
+    "memory": true,
+    "bug": "Boundless Atlas docs/039 T4 (G-442): with [PagedLots] Oop=1 the physics tree is built before the patches are released, so the 8192 m root write alone leaves the tree at 4096 m and shapes past it are dropped",
+    "fix": "atlas.asi [WorldSize] PhysicsRebuild=1: the tree is rebuilt at the region store gate with the 8192 m root (Atlas docs/031 §11.3), plus the strip world switches of atlas-8192-load-strip-8192",
+    "save": "menu",
+    "note": "NOT RUN (prepared 2026-11-26). The load and the four lot poses of atlas-8192-load-strip-8192 (needs AtlasStrip_8192.world installed, its note says how), then two poses past 4096 m and a floor pick at window point (640, 360) with the camera at (5920, 120, 5920) looking at (6000, 0, 6000): every floor point in view is past 4096 m, so a hit there is a pick past 4096 m. A miss (hit false) or a point below 4096 m fails the job. New game to live mode with no household picked, nothing is played or saved. Household rule: no household is active; nothing here changes a Sim.",
+    "expect": "in_world within 10 min; camera poses over the four lots and two past 4096 m with the game alive; the pick hits floor past 4096 m; no script error",
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330
+        },
+        "note": "wait at the main menu for the Mod Scripts Found dialog and accept it: a load requested under it never reaches the world (cycle.ts, new-save.ts)"
+      },
+      {
+        "cmd": "game_state",
+        "waitS": 8,
+        "note": "menu quiet"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 600,
+          "accept_all": true,
+          "all_seconds": 600
+        },
+        "note": "the autopilot accepts dialogs of the new-game flow"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "AtlasStrip_8192.world",
+          "state": "LiveMode"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 600
+        },
+        "note": "new game in the generated world, live mode; the step time is the load time"
+      },
+      {
+        "cmd": "camera",
+        "args": {},
+        "note": "start pose"
+      },
+      {
+        "cmd": "camera",
+        "args": {
+          "pos": {
+            "x": 420,
+            "y": 120,
+            "z": 420
+          },
+          "target": {
+            "x": 500,
+            "y": 0,
+            "z": 500
+          }
+        },
+        "waitS": 30,
+        "note": "lot at (500, 500), chunk 3,855"
+      },
+      {
+        "cmd": "camera",
+        "args": {
+          "pos": {
+            "x": 3420,
+            "y": 120,
+            "z": 420
+          },
+          "target": {
+            "x": 3500,
+            "y": 0,
+            "z": 500
+          }
+        },
+        "waitS": 30,
+        "note": "lot at (3500, 500), chunk 3,949"
+      },
+      {
+        "cmd": "camera",
+        "args": {
+          "pos": {
+            "x": 420,
+            "y": 120,
+            "z": 3420
+          },
+          "target": {
+            "x": 500,
+            "y": 0,
+            "z": 3500
+          }
+        },
+        "waitS": 30,
+        "note": "lot at (500, 3500), chunk 27,919: above the 14-bit range"
+      },
+      {
+        "cmd": "camera",
+        "args": {
+          "pos": {
+            "x": 3920,
+            "y": 120,
+            "z": 3920
+          },
+          "target": {
+            "x": 4000,
+            "y": 0,
+            "z": 4000
+          }
+        },
+        "waitS": 30,
+        "note": "lot at (4000, 4000), chunk 32,125: above the 14-bit range"
+      },
+      {
+        "cmd": "camera",
+        "args": {
+          "pos": {
+            "x": 5920,
+            "y": 120,
+            "z": 5920
+          },
+          "target": {
+            "x": 6000,
+            "y": 0,
+            "z": 6000
+          }
+        },
+        "waitS": 30,
+        "note": "past 4096 m: (6000, 6000)"
+      },
+      {
+        "cmd": "pick",
+        "args": {
+          "x": 640,
+          "y": 360
+        },
+        "until": {
+          "cmd": "pick",
+          "args": {
+            "x": 640,
+            "y": 360
+          },
+          "all": [
+            {
+              "path": "hit",
+              "equals": true
+            },
+            {
+              "path": "world.x",
+              "atLeast": 4096
+            },
+            {
+              "path": "world.z",
+              "atLeast": 4096
+            }
+          ],
+          "everyS": 5,
+          "maxS": 60,
+          "hollow": "no floor pick past 4096 m"
+        },
+        "note": "a pick past 4096 m (World.PickFloorAtWindowPoint)"
+      },
+      {
+        "cmd": "camera",
+        "args": {
+          "pos": {
+            "x": 7420,
+            "y": 120,
+            "z": 7420
+          },
+          "target": {
+            "x": 7500,
+            "y": 0,
+            "z": 7500
+          }
+        },
+        "waitS": 30,
+        "note": "past 4096 m: (7500, 7500), near the far corner"
+      }
+    ]
   }
 ]
