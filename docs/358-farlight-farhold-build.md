@@ -17,6 +17,9 @@ branch's base; this note only says what was built from them and where the build 
 - Six ts3fixes switches, all default off: `farhold`, `farholdshadow`, `farobj`, `farobjlight`, `farobjshadow`,
   `farobjpulseprobe`. With all off there is no task, no record and each hook is a generation compare and the original.
 - Counters 1834-1895 (`fixes-1834`). Selftests `tools/selftest/farhold`, `farhub`, `farobj`.
+- Builds (docs/data/builds.json, source commit 913e45ca9): `ts3fixes.package.farlight-farhold-1126` sha256 `b2620c807073...`,
+  tuning digest `913faf850898...` (copy `game-copy/ts3fixes.package.flfh1126`); `ts3agent.package.farlight-farhold-1126`
+  sha256 `e1476fc63a78...` (copy `game-copy/ts3agent.package.flfh1126`). No native change: asi and ini are master set m1126b.
 - Queues: `farhold-farobj-correct-1126` (9 jobs, ~110 min), `farhold-farobj-time-1126` (ABBA BP / IP / SV, needs
   quiet machine, ~100 min). Both dry-run only.
 - Not built: take mode for held Sims and pass-through timers, Hook B, `FarParked`, sidecar, `FarSave` (§6).
