@@ -403,7 +403,8 @@
    "timeoutMin": 25,
    "run": {
     "repro": "vb-owner-delete-stress"
-   }
+   },
+   "scriptErrorsMax": 0
   }
  ]
 }

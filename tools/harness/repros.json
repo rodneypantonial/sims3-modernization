@@ -123289,6 +123289,18 @@
     "bug": "docs/325 (measurement, no bug): what one Sim instantiation and one Sim.Destroy cost on the sim thread, by part, for the far-Sim spread queue budget (docs/324)",
     "fix": "ts3fixes instprobe (InstProbe.cs, measurement only, default off; on from game start with ts3native [InstProbe] Enabled=1)",
     "save": "any world (BP / IP / SV baselines); world-agnostic steps",
+    "regexCases": {
+      "instprobe: summary end totals: events [1-9]\\d*, destroys [1-9]\\d*, startuponly \\d+, lines dropped \\d+, errors 0,": {
+        "match": [
+          "instprobe: summary end totals: events 48, destroys 36, startuponly 142, lines dropped 0, errors 0, samples dropped 0, native ini 1, switch True"
+        ],
+        "noMatch": [
+          "instprobe: summary end totals: events 48, destroys 36, startuponly 142, lines dropped 0, errors 2, samples dropped 0, native ini 1, switch True",
+          "instprobe: summary end totals: events 48, destroys 0, startuponly 142, lines dropped 0, errors 0, samples dropped 0, native ini 1, switch True",
+          "instprobe: summary end totals: events 0, destroys 36, startuponly 142, lines dropped 0, errors 0, samples dropped 0, native ini 1, switch True"
+        ]
+      }
+    },
     "note": "Phases by mark: load (automatic: before and up to 2 min after the world load), steady (automatic after that), visitor (10 new townies instantiated next to their home lots in one call via spawn_sims, then removed: destroy rows), travel (the active Sim visits the farthest community lot, player-directed: the venue fills with NPCs). Read the instprobe summary lines at the end of the job ts3native.log; per-event lines are instprobe: inst / destroy / startuponly. Measurement only: spawn_sims / remove_sims touch new townies only, never the household.",
     "steps": [
       {
@@ -123407,6 +123419,18 @@
     "bug": "docs/325 measurement smoke for inst-probe-session",
     "fix": "ts3fixes instprobe (InstProbe.cs)",
     "save": "any world",
+    "regexCases": {
+      "instprobe: summary end totals: events [1-9]\\d*, destroys [1-9]\\d*, startuponly \\d+, lines dropped \\d+, errors 0,": {
+        "match": [
+          "instprobe: summary end totals: events 26, destroys 9, startuponly 119, lines dropped 0, errors 0, samples dropped 0, native ini 1, switch True"
+        ],
+        "noMatch": [
+          "instprobe: summary end totals: events 26, destroys 9, startuponly 119, lines dropped 0, errors 2, samples dropped 0, native ini 1, switch True",
+          "instprobe: summary end totals: events 26, destroys 0, startuponly 119, lines dropped 0, errors 0, samples dropped 0, native ini 1, switch True",
+          "instprobe: summary end totals: events 0, destroys 9, startuponly 119, lines dropped 0, errors 0, samples dropped 0, native ini 1, switch True"
+        ]
+      }
+    },
     "note": "~1 min of steps: proves the probe times instantiations and destroys (spawn_sims 3 + remove_sims) and writes per-event and summary lines.",
     "steps": [
       {
