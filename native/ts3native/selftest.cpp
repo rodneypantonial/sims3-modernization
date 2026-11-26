@@ -1201,6 +1201,7 @@ static void TestA10() {
                 assert(ArWould(kH1, 11));
                 g_arOwnKinds = ok0;
                 assert(ArWould(kH1, 12) == ((k.arReady & 1) != 0) && !ArWould(kH1, 14) && k.afActive[i] == act);
+                assert(!ArWould(kH1, 15)); g_ipOn = 1; assert(ArWould(kH1, 15)); g_ipOn = 0;  // docs/325 [InstProbe] Enabled
             }
             FakeTask(kNested, 7);
             assert(!ArWould(kH1, 5));

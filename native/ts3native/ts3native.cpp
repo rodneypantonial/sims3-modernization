@@ -35,6 +35,7 @@
 // was "0.36.300-pausegateall1"  // bugfix/pausegate-all-1123 (deadref + spread + drains + native pause gate); native part bugfix/pausegate-native-1123 (docs/205 §2.3e): frozen unseen holds, route epoch, Build/Buy exit drain; counters v224
 // was "0.36.299-cp4b2"  // feature/cp4b-ghost-m8-1123 (cp4b2: M8 A vs B counters): [LaneA] GhostSweepLot + ReplanDedupeLot + the shared game-state gate (docs/321 §11, all off) on cp34; feature/cp34-lanea-consumers-1123: CP-3/CP-4 [LaneA] lot hub consumers (docs/321 §10, all off) on cp2; feature/cp2-lothook-1123: CP-2 op 49 lot event queue for ts3fixes LotHub (docs/321 §9, armed only by a managed subscriber) on cp1 (CP-1 lot hub, docs/321 §8)
 // was "0.36.299-m1123"  // master set m1123: m1122 + overflow-fixes-1122 (docs/323 lanes A-F) + unbounded-caps-1122 (docs/321 lanes 0, B, C) + watergrid-next-1122 ([WaterGrid] Diff + Par, docs/100 §14, off) + nonsim-split-1122 ([Diag] NonSimSplit, docs/329, off) + compat, Dalexlol 637-653 and loop-cost merges (ts3fixes only)
+// was "0.36.299-iprobe1"  // feature/inst-probe-1122: m1122 + [InstProbe] Enabled (docs/325, off; GetOption2 q 15 for ts3fixes instprobe)
 // was "0.36.299-m1122"  // master set m1122: e1122 + unseen-distance-probe-1122 ([UnseenProbe] Bands, TaskSeam 65536/4096, docs/322, off) + world-scale-perf-1122 ([WaterGrid] Prof, LoadProf counter-clear fix, docs/100 §13, off) (2026-11-22); was uband2 / wgprof1 on the branches; e1122: m1121b + Dalexlol 1122 imports
 // was "0.36.297-m1120n" (the same merges on 0.36.295-mdt1, before TaskSeam)
 // was "0.36.295-tsk1"  // feature/mod-seam-budget-1120: [Diag] TaskSeam (docs/308, off) on 0.36.295-mdt1; feature/modtime-master-1120: [Diag] ModTime on master (docs/298: own + with-game owners, load block, 10 Hz, mod cost report; off) on master 0.36.295-rc1119b
@@ -6095,6 +6096,7 @@ static bool HhExempt(bool hh) {
     InterlockedIncrement(&ts3native_counters.hhTooLift);
     return false;
 }
+static int g_ipOn;  // docs/325 [InstProbe] Enabled (default 0): ts3fixes instprobe times Sim instantiate / destroy from game start; asked once through q 15
 static int g_rlOn;  // docs/261 §6 L1 [RouteAsync] ReplanLog (default 0): ts3fixes logs own Replan calls; asked once through q 10
 static u8 ArWould(DWORD handle, DWORD q) {
     Ts3nCounters& k = ts3native_counters;
@@ -6117,6 +6119,7 @@ static u8 ArWould(DWORD handle, DWORD q) {
         case 12: return (k.arReady & 1) != 0;          // the Replan IC is hooked (arReady bit 0)
         case 13: return AsyncLosRoute(handle);         // true = LOS refusal
         case 14: return g_hhToo == 1;                  // docs/271 [Experimental] HouseholdToo (ts3fixes HouseholdTooOn)
+        case 15: return g_ipOn == 1;                   // docs/325 [InstProbe] Enabled (ts3fixes IpNativeOn), measurement only
     }
     return 0;
 }
@@ -7008,6 +7011,8 @@ static void Run(HMODULE self) {
         bool worker = ApplyRouteWorker(ini);
         g_hhToo = Clamp(GetPrivateProfileIntW(L"Experimental", L"HouseholdToo", 0, ini), 0, 1);  // docs/271
         if (g_hhToo) Log("EXPERIMENTAL HouseholdToo=1 (docs/271): memo / worker answers also for household, selected and unknown-scope Sims; teleports, cuts and fakes stay exempt");
+        g_ipOn = Clamp(GetPrivateProfileIntW(L"InstProbe", L"Enabled", 0, ini), 0, 1);  // docs/325, measurement only
+        if (g_ipOn) Log("OK   inst probe (docs/325): [InstProbe] Enabled=1, ts3fixes instprobe times each Sim instantiate / destroy by part from game start (instprobe: lines)");
         const int asyncMode = ReadRouteAsync(ini);
         if (asyncMode >= 0 && !worker && !(worker = StartWorker())) Log("FAIL route async: worker thread start (err %lu)", GetLastError());
         const bool gate = ReadRouteGate(ini);  // checks every prologue first: nothing is hooked if one differs
