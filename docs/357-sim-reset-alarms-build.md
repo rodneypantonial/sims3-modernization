@@ -16,8 +16,9 @@ Branch `bugfix/sim-reset-alarms-1126`.
 - `simresetalarms` (tuning `kSimResetAlarms`, **off**; mode in `kSimResetAlarmsMode`, default 1):
   mode 1 keeps the Sim's repeating `NeverPersisted` timers on a world-lot reset; mode 2 adds a reviewed drop list for
   `DeleteOnReset` timers on a normal lot. The list ships empty, so mode 2 equals mode 1 today.
-- **Decision (coordinator, standing switch-on-and-test rule, 2026-11-26):** `simresetalarms` stays off now and goes
-  ON in the RC if queue `sim-reset-alarms-correct-1126` passes.
+- **Decision (coordinator, standing switch-on-and-test rule, 2026-11-26; condition added by the rule review):**
+  `simresetalarms` stays off now. It goes ON in the RC when queue `sim-reset-alarms-correct-1126` passes **and** the
+  30 repeating `NeverPersisted` sites are read (docs/352 Q2, §3).
 - `serviceleave` (already on) no longer restarts a timeout that the reset left live (§4).
 - Repro `sim-reset-alarms`, agent command `sim_reset_alarms`, queue `sim-reset-alarms-correct-1126` (§6).
 - `kServiceLeave`: on in code and in the package tuning, shipped on since v0.3.0; only comments and docs said off (§5).
@@ -29,7 +30,7 @@ Branch `bugfix/sim-reset-alarms-1126`.
 | Hook on `AlarmManager.OnReset(GameObject)` (one hook for probe and both modes), decisions, check | `mods/ts3fixes/src/SimResetAlarms.cs`, `SimResetAlarmsChecks.cs` |
 | Switches and tuning | `Instantiator.cs` (`kSimResetAlarms` false, `kSimResetAlarmsMode` 1, `kSimResetAlarmProbe` false), `Fixes.cs`, `tools/setup/build-fixes.ts` |
 | `serviceleave` live-timer rule | `ServiceLeave.cs` (`SlRearm`, `SlSkipLive`), `SimResetAlarms.cs` (`SraLive`), `ServiceLeaveChecks.cs` |
-| Agent command `sim_reset_alarms`, counter names `simresetalarms_*` | `mods/ts3agent/src/plugin/Handlers/SimResetAlarmsHandlers.cs`, `PatchHandlers.cs` |
+| Agent commands `sim_reset_alarms`, `service_leave_live`, counter names `simresetalarms_*` | `mods/ts3agent/src/plugin/Handlers/SimResetAlarmsHandlers.cs`, `ServiceLeaveLiveHandlers.cs`, `PatchHandlers.cs` |
 | Repro, queue | `tools/harness/repros.json` (`sim-reset-alarms`), `tools/harness/queues/sim-reset-alarms-correct-1126.json` |
 
 Counters (ts3fixes slots, reserved `fixes-1828`): [1828] Sim resets that asked the global manager (world lot),
@@ -69,15 +70,28 @@ Mode 2 (after EA's body, normal lot only): a handle whose live timers are all `D
 
 ## 3. Household rule
 
-`simresetalarms` applies to **every Sim, household and selected Sims included**, with no exemption. Reason
-(CLAUDE.md "proven-exact speedups and EA bug fixes stay"): it is an EA bug fix, not a deadline, cap, skip, throttle,
-teleport, fake or relaxed path. Mode 1's result for a Sim is the result vanilla already produces for the same Sim one
-step away on a lot; nothing is computed differently, no timer gets a new time. The probe prints `hh=1` for household
-and selected Sims so the two groups can be counted apart. The repro itself changes only townies (the agent refuses
-household, selectable and unknown-scope Sims).
+Mode 1 of `simresetalarms` applies to **every Sim, household and selected Sims included**, with no exemption.
+It is an **EA bug fix** (CLAUDE.md: "EA bug fixes stay"), not a deadline, cap, skip, throttle, teleport, fake or
+relaxed path. It is not claimed as proven exact:
 
-Mode 2 would remove alarms vanilla keeps on a normal lot. It stays behind the empty list; each entry needs its own
-review, which must also say whether it may apply to household Sims.
+- [verified] Its result for a Sim is the one vanilla produces for the same Sim on any normal lot: the same timers,
+  untouched (no new time, type or callback).
+- [inferred, I-626-7] That keeping these alarms is what EA intended (keep = EA intent). The flag test
+  (`DeletedOnReset` covers `NeverPersisted`) reads the other way; the argument is that EA's own systems lean on
+  survival (the occult day alarms are armed only at load, docs/352 §3.1) and that Sims are reset on lots nearly always.
+- So the 30 repeating `NeverPersisted` registration sites must be read one by one (docs/352 Q2; only the vampire
+  pair is read so far) to confirm none of them is re-armed after a reset or must die with it. **Switching
+  `simresetalarms` ON needs both: this read done and queue `sim-reset-alarms-correct-1126` passed.**
+
+The probe prints `hh=1` for household and selected Sims so the two groups can be counted apart. The repro changes
+only townies (the agent refuses household, selectable and unknown-scope Sims).
+
+Mode 2 removes alarms vanilla keeps on a normal lot, so it is **NPC only in code**: `SraDecide` takes
+`!IsPlayerSim(sim)` and never drops for a household, selected or unknown-scope Sim (control in
+`SimResetAlarmsCheck`). The list is empty; each entry still needs its own review.
+
+If the reset destroys the Sim, the kept handles are removed (EA's `RemoveAlarm`) instead of put back: dispose ran
+while they were out of the owner index and could not clear them.
 
 Saves: `NeverPersisted` timers are never written, the fix adds nothing to a save, no load-time cleanup is needed
 (docs/352 §5). Large or streamed worlds: the work per reset is proportional to that Sim's own timers; nothing scans
@@ -98,7 +112,13 @@ alarm (handle left set after it fired) is not live, so its own rule still decide
 decision (`live timeout left alone`) and its controls. If the timer lookup is unavailable the rule answers "not
 live" and `serviceleave` behaves as before.
 
-Not covered by a live repro: a service worker reset on a lot while it waits (the check covers the decision only).
+Checks: `ServiceLeaveCheck run` proves the lookup itself on a throwaway global alarm (known while armed, unknown
+after `RemoveAlarm`, unknown for the invalid handle; a miss is UNEXPECTED, `live lookup=`). Live arms of repro
+`service-leave-reset` (agent command `service_leave_live`, never run): a repairman is called to the home lot by EA's
+`MakeServiceRequest`. Street arm: reset while it waits on the world lot (`WaitToRoute`): the handle changes, [2517]
++1. Lot arm: reset on the lot in `Fixing` or `HangAroundBeforeLeaving`: same handle, time left not above the value
+before, [1832] +1, [2517] and [2518] +0. Each arm writes one `serviceleave-live:` line. The repro's last step and
+cleanup now leave `serviceleave` on (they set it off before, against the shipped default).
 
 ## 5. `kServiceLeave`: which default wins, what shipped
 
@@ -128,12 +148,14 @@ Then `SimResetAlarmsCheck` `last` / `run` / `result`. Cleanup removes the vampir
 Skipped from the docs/352 idea: waiting for sunset to see the callback run (a long wait for a consequence of the
 count).
 
-Queue `sim-reset-alarms-correct-1126` (correctness, about 45 min, Bin state `apex`, dry-run clean):
+Queue `sim-reset-alarms-correct-1126` (correctness, about 60 min, Bin state `apex`, dry-run clean):
 
 1. `bp-simresetalarms-probe`: BP 10 min natural play, probe on, fix off. Answers docs/352 Q1. Nothing kept, nothing
    removed, 0 script errors.
 2. `bp-simresetalarms-fix`: same play, fix (mode 1) + probe on. 0 script errors, [1831] and [1833] stay 0.
 3. `bp-sim-reset-alarms-repro`: the repro; the four probe head lines and both `kept (fix)` lines are required.
+4. `bp-service-leave-reset-live`: repro `service-leave-reset` with its live arms (§4); both `serviceleave-live:`
+   PASS lines required, a FAIL line forbidden.
 
 No timing queue: an EA bug fix on a rare path, no gain claimed. No RUN FIRST queue: nothing built here depends on a
 measurement; job 1 decides only whether the fix goes ON (rare-fix rule, docs/352 Q1).
@@ -155,6 +177,10 @@ Hashes: `docs/data/builds.json`. Native: master set m1126b unchanged (`ts3native
 ## 8. Open
 
 - Q1 of docs/352 (how often a reset asks the global manager): queue job 1.
-- docs/352 Q2 (the per-class read of the 30 repeating `NeverPersisted` sites) is still open; mode 1 keeps all of
+- docs/352 Q2 (the per-class read of the 30 repeating `NeverPersisted` sites) is still open and is a condition for
+  ON (§3); mode 1 keeps all of
   them because vanilla keeps all of them on a normal lot.
-- After the queue passes: turn `simresetalarms` ON for the RC (code default and package tuning, §0 decision).
+- After the queue passes and Q2 is read: turn `simresetalarms` ON for the RC (code default and package tuning).
+- **For the merger:** the `docs/registry.md` row for slots 1828-1833 and the "next free" row were written by
+  `tools/registry.ts reserve` on this branch; regenerate them with `tools/registry.ts` at merge (do not hand-merge the
+  row), then check the row says the slots are in use by `SimResetAlarms.cs`.

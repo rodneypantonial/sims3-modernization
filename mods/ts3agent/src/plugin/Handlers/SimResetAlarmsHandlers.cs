@@ -45,6 +45,25 @@ namespace Ts3Agent
             return lot;
         }
 
+        // a world-lot land spot (no sea, no pond) near the lot, 20-200 m from its centre
+        static Vector3 SrStreetSpot(Lot lot)
+        {
+            Vector3 c = lot.GetCenterPosition();
+            for (float rad = 20f; rad <= 200f; rad += 10f)
+                for (int i = 0; i < 16; i++)
+                {
+                    double ang = i * Math.PI / 8;
+                    Vector3 p = new Vector3(c.x + rad * (float)Math.Cos(ang), 0f, c.z + rad * (float)Math.Sin(ang));
+                    Lot at = LotManager.GetLotAtPoint(p);
+                    if (at != null && !at.IsWorldLot) continue;
+                    TerrainType t = (TerrainType)World.GetTerrainType(p.x, p.z, 0);
+                    if (t != TerrainType.WorldTerrain && t != TerrainType.WorldRoad) continue;
+                    p.y = World.GetTerrainHeight(p.x, p.z);
+                    return p;
+                }
+            throw new McpException("no world-lot land spot within 200 m of " + lot.Name);
+        }
+
         static int SrVampireAlarms(Sim s)
         {
             OccultVampire v = s.OccultManager == null ? null : s.OccultManager.GetOccultType(OccultTypes.Vampire) as OccultVampire;
@@ -95,23 +114,7 @@ namespace Ts3Agent
                 Lot lot = SrLot(s);
                 Vector3 c = lot.GetCenterPosition(), spot = Vector3.Invalid;
                 if (where == "lot") spot = WalkableClick(s, c);
-                else if (where == "street")
-                {
-                    for (float rad = 20f; rad <= 200f && spot == Vector3.Invalid; rad += 10f)
-                        for (int i = 0; i < 16; i++)
-                        {
-                            double ang = i * Math.PI / 8;
-                            Vector3 p = new Vector3(c.x + rad * (float)Math.Cos(ang), 0f, c.z + rad * (float)Math.Sin(ang));
-                            Lot at = LotManager.GetLotAtPoint(p);
-                            if (at != null && !at.IsWorldLot) continue;
-                            TerrainType t = (TerrainType)World.GetTerrainType(p.x, p.z, 0);
-                            if (t != TerrainType.WorldTerrain && t != TerrainType.WorldRoad) continue;  // no sea, no pond
-                            p.y = World.GetTerrainHeight(p.x, p.z);
-                            spot = p;
-                            break;
-                        }
-                    if (spot == Vector3.Invalid) throw new McpException("sim_reset_alarms: no world-lot land spot within 200 m of " + lot.Name);
-                }
+                else if (where == "street") spot = SrStreetSpot(lot);
                 else throw new McpException("sim_reset_alarms: where lot or street");
                 r["setup"] = SetupSimsAt(new List<Sim> { s }, where == "lot" ? lot : null, spot, true, true, false, false);
                 r["spot"] = (int)spot.x + "," + (int)spot.z;

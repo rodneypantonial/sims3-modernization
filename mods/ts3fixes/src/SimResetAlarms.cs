@@ -23,8 +23,9 @@ namespace Ts3Fixes
     //   write differs at any point.
     // Mode 2 (keep + drop list): when a lot's own manager is asked, the Sim's DeleteOnReset timers whose callback is on
     //   the reviewed list sSraDropList are removed from the global manager (EA's RemoveAlarm). The list ships empty.
-    // Household: applies to every Sim, household and selected included. It is an EA bug fix whose result is one vanilla
-    //   already produces on the other lot kind, not a throttle, cap or shortcut (CLAUDE.md "EA bug fixes stay").
+    //   NPCs only: household, selected and unknown-scope Sims keep what vanilla keeps (IsPlayerSim).
+    // Household: mode 1 applies to every Sim, household and selected included. It is an EA bug fix whose result is one
+    //   vanilla already produces on the other lot kind, not a throttle, cap or shortcut (CLAUDE.md "EA bug fixes stay").
     // The probe changes nothing: per Sim reset one head line and one line per reset-scoped timer (kept or dropped).
     // Counters: [1828] Sim resets that asked the global manager (world lot), [1829] that asked a lot's manager,
     // [1830] timers kept by mode 1, [1831] alarms removed by the drop list, [1832] serviceleave re-arms skipped (under serviceleave itself) because
@@ -65,10 +66,11 @@ namespace Ts3Fixes
         // ---- decisions (also used by the check) ----
         // One timer of a reset Sim. type: 0 AlwaysPersisted, 1 DeleteOnReset, 2 NeverPersisted. globalAsked: the reset
         // asked the global manager (Sim on the world lot). 0 = EA's way, 1 = keep (EA would drop), 2 = drop (EA would keep).
-        internal static int SraDecide(int mode, bool globalAsked, int type, bool repeating, bool listed)
+        // npc: not a household, selected or unknown-scope Sim. The drop takes an alarm vanilla keeps, so it is NPC only.
+        internal static int SraDecide(int mode, bool globalAsked, int type, bool repeating, bool listed, bool npc)
         {
             if (mode >= 1 && globalAsked && type == 2 && repeating) return 1;
-            if (mode >= 2 && !globalAsked && type == 1 && listed) return 2;
+            if (mode >= 2 && !globalAsked && type == 1 && listed && npc) return 2;
             return 0;
         }
 
@@ -145,13 +147,14 @@ namespace Ts3Fixes
                     global = object.ReferenceEquals(this, AlarmManager.Global);
                     c[global ? 1828 : 1829]++;
                     before = SraCount(sim);
+                    bool npc = !IsPlayerSim(sim);  // unknown scope counts as household
                     foreach (object[] ht in SraTimers(sim))
                     {
                         int type = (int)(AlarmType)sSraType.GetValue(ht[1], null);
                         if (type == 0) continue;
                         bool rep = (bool)sSraRepeating.GetValue(ht[1], null);
                         string key = SraKey((Delegate)sSraCallBack.GetValue(ht[1]));
-                        int d = SraDecide(mode, global, type, rep, Array.IndexOf(sSraDropList, key) >= 0);
+                        int d = SraDecide(mode, global, type, rep, Array.IndexOf(sSraDropList, key) >= 0, npc);
                         AlarmHandle h = (AlarmHandle)ht[0];
                         if (d == 1) { kept++; if (!keep.Contains(h)) keep.Add(h); }
                         else if (d == 2) drop.Add(h);
@@ -182,7 +185,12 @@ namespace Ts3Fixes
                 {
                     try
                     {
-                        if (idx != null)
+                        if (idx != null && sim.HasBeenDestroyed)
+                        {
+                            // the reset destroyed the Sim: dispose could not see the handles we held back, drop them now
+                            foreach (AlarmHandle h in keep) AlarmManager.Global.RemoveAlarm(h);
+                        }
+                        else if (idx != null)
                         {
                             // back into the index EA left (a handle removed meanwhile stays out)
                             IDictionary tm = (IDictionary)sSraTimers.GetValue(AlarmManager.Global);

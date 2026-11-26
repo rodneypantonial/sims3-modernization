@@ -77093,9 +77093,9 @@
     "id": "service-leave-reset",
     "bug": "A service NPC reset (stuck reset, any mod) deletes its DeleteOnReset timeouts and no service situation re-arms them: services that never arrive, maids/repairmen who never stop, service Sims standing on the lot for good; the repo man never leaves a lot with no mailbox; babysitters never notice parents leave/return after a reset; the repo man stands for good when a repo state pushes nothing (docs/564 §1-2)",
     "fix": "ts3fixes ServiceLeave.cs: serviceleave (default on since v0.3.0), docs/564 §1-2",
-    "save": "any world (pure check)",
-    "note": "ServiceLeaveCheck 'run' evaluates the re-arm and repo-man decisions with controls and lists the live service situations and their states (read-only).",
-    "expect": "off: 'verdict: BROKEN'. on: 'verdict: FIXED'.",
+    "save": "Baseline-BP",
+    "note": "ServiceLeaveCheck 'run' evaluates the re-arm, repo-man and live-timeout decisions with controls, proves the live-timer lookup on a throwaway alarm (added and removed at once) and lists the live service situations (read-only). Live arms, UNVERIFIED (static only, 2026-11-26, never run): agent command service_leave_live (ServiceLeaveLiveHandlers.cs, agent build simresetalarms-1126) calls a repairman to the active household's home lot by EA's MakeServiceRequest and resets the worker (EA's SetObjectToReset) once while it waits on the world lot and once while it stands on the lot in Fixing / HangAroundBeforeLeaving. Only the service worker is touched (re-checked by the agent); the household pays EA's normal repairman fee in this session; nothing is saved. Needs an active household with a home lot.",
+    "expect": "off: 'verdict: BROKEN'. on: 'verdict: FIXED' with 'live lookup=True'. Street arm: the state's handle changes and [2517] +1 (log line 'serviceleave-live: arm=street ... verdict=PASS'). Lot arm: same handle, time left not above the value before the reset, [1832] +1, [2517] and [2518] +0 ('serviceleave-live: arm=lot ... verdict=PASS'). The last step and the cleanup leave serviceleave on (its default).",
     "steps": [
       {
         "cmd": "patches",
@@ -77154,21 +77154,205 @@
         }
       },
       {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2,
+        "note": "live arms (serviceleave on): a repairman called to the home lot"
+      },
+      {
+        "cmd": "service_leave_live",
+        "args": {
+          "op": "request"
+        },
+        "waitS": 2,
+        "note": "EA's Repairman.MakeServiceRequest (a phone call)",
+        "until": {
+          "cmd": "service_leave_live",
+          "args": {
+            "op": "status"
+          },
+          "all": [
+            {
+              "path": "found"
+            },
+            {
+              "path": "field"
+            }
+          ],
+          "maxS": 240,
+          "everyS": 2,
+          "hollow": "no repairman situation with an armed timeout appeared"
+        }
+      },
+      {
+        "cmd": "service_leave_live",
+        "args": {
+          "op": "street"
+        },
+        "waitS": 2,
+        "note": "street arm: the waiting worker on the world lot (moved there only if it spawned on a lot)",
+        "until": {
+          "cmd": "service_leave_live",
+          "args": {
+            "op": "status"
+          },
+          "all": [
+            {
+              "path": "street_ready"
+            }
+          ],
+          "maxS": 60,
+          "everyS": 2,
+          "hollow": "the worker never waited on the world lot (WaitToRoute)"
+        }
+      },
+      {
+        "cmd": "service_leave_live",
+        "args": {
+          "op": "reset"
+        },
+        "waitS": 1,
+        "note": "reset on the world lot: EA drops the arrive timeout, serviceleave arms it again",
+        "until": {
+          "cmd": "service_leave_live",
+          "args": {
+            "op": "status"
+          },
+          "all": [
+            {
+              "path": "street_pass"
+            }
+          ],
+          "maxS": 30,
+          "everyS": 2,
+          "hollow": "street arm: the handle did not change or [2517] did not rise"
+        }
+      },
+      {
+        "cmd": "service_leave_live",
+        "args": {
+          "op": "verdict",
+          "arm": "street"
+        },
+        "max": 600
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 1,
+        "note": "the worker walks in and works (about 1-2 sim hours)"
+      },
+      {
+        "cmd": "service_leave_live",
+        "args": {
+          "op": "status"
+        },
+        "note": "lot arm: wait for Fixing or HangAroundBeforeLeaving on the lot",
+        "until": {
+          "cmd": "service_leave_live",
+          "args": {
+            "op": "status"
+          },
+          "all": [
+            {
+              "path": "lot_ready"
+            }
+          ],
+          "maxS": 420,
+          "everyS": 2,
+          "hollow": "the repairman never stood on the lot in Fixing / HangAroundBeforeLeaving"
+        }
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 1
+      },
+      {
+        "cmd": "service_leave_live",
+        "args": {
+          "op": "reset"
+        },
+        "waitS": 1,
+        "note": "reset on the lot: the timeout is still live, serviceleave leaves it alone",
+        "until": {
+          "cmd": "service_leave_live",
+          "args": {
+            "op": "status"
+          },
+          "all": [
+            {
+              "path": "lot_pass"
+            }
+          ],
+          "maxS": 30,
+          "everyS": 2,
+          "hollow": "lot arm: the handle changed, the time left rose, [1832] did not rise or [2517] / [2518] rose"
+        }
+      },
+      {
+        "cmd": "service_leave_live",
+        "args": {
+          "op": "verdict",
+          "arm": "lot"
+        },
+        "max": 600
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.ServiceLeaveCheck",
+          "args": [
+            "result"
+          ]
+        },
+        "max": 600
+      },
+      {
+        "cmd": "service_leave_live",
+        "args": {
+          "op": "dismiss"
+        },
+        "note": "request withdrawn, the worker leaves"
+      },
+      {
         "cmd": "patches",
         "args": {
-          "serviceleave": false
+          "serviceleave": true
         },
-        "note": "back to the default"
+        "note": "back to the default (on)"
       }
     ],
     "cleanup": [
       {
+        "cmd": "service_leave_live",
+        "args": {
+          "op": "dismiss"
+        }
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        }
+      },
+      {
         "cmd": "patches",
         "args": {
-          "serviceleave": false
+          "serviceleave": true
         }
       }
-    ]
+    ],
+    "switches": [
+      "serviceleave"
+    ],
+    "area": "services"
   },
   {
     "id": "sim-reset-alarms",
