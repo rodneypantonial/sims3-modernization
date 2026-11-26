@@ -4,7 +4,7 @@ Written 2026-11-26. Static only, docs only, on master. Nothing built, nothing ru
 For: SD-1 (far-Sim state machine design), RX-6 (readers that need a Sim object), RX-9 (verdict), and whoever builds
 FS packages of docs/332.
 
-Path note: the task asked for `docs/handoffs/`; the repo's existing folder is `docs/handoff/`, so the file is here.
+Path note: the task asked for `docs/handoff/`; the repo's existing folder is `docs/handoff/`, so the file is here.
 
 ## What is answered
 

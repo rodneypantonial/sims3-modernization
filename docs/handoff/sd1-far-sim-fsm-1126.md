@@ -1,6 +1,6 @@
 # SD-1 handoff: far-Sim state machine spec (docs/345)
 
-Path note: docs/340 §2 names `docs/handoffs/`; the task asked for `docs/handoff/` (the older folder, where the
+Path note: docs/340 §2 names `docs/handoff/`; the task asked for `docs/handoff/` (the older folder, where the
 docs/341 handoff also sits), so this file is here.
 
 ### SD-1 Far-Sim deterministic state machine spec (2026-11-26 PHT, sub-agent / Fable)

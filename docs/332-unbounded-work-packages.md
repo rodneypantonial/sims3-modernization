@@ -201,7 +201,7 @@ split), ME-8 (no per-lot memory number), ME-9 (caps fill only measured on 2048 m
 ## 3. Handoff format
 
 Every package ends by appending this block to `docs/data/unbounded-packages-handoff.md` (the repo's handoff convention is
-`docs/data/<topic>-handoff.md`; there is no `docs/handoffs/` folder) and updating its row in that file's status table. A fresh
+`docs/data/<topic>-handoff.md`; there is no `docs/handoff/` folder) and updating its row in that file's status table. A fresh
 agent for the next package reads that file first.
 
 ```
@@ -349,7 +349,7 @@ Limits, for the ME-6 author:
 ### ST-4 Alarm owner and dispatch site, ST-7a callback census (2026-11-26 PHT, Fable)
 
 - **Done:** `docs/346-alarm-hold-hook-and-census.md`, `docs/data/alarm-callback-census.csv`, ledger §614, handoff
-  `docs/handoffs/st4-st7a-1126.md`.
+  `docs/handoff/st4-st7a-1126.md`.
 - **Verified:** one dispatch site (`AlarmManager.Simulate`, only caller `Lot.Simulate`), owner = `Timer.ObjectRef`,
   Sim alarms on the global manager, object alarms on the lot manager, the save reads the heap only. 1,339
   registration sites in the shipped packs.
@@ -361,7 +361,7 @@ Limits, for the ME-6 author:
 
 ### ST-15 Shared far API, names and module layout (2026-11-26 PHT, Fable)
 
-- **Done:** `docs/351-far-shared-api-names.md`, ledger §620, handoff `docs/handoffs/st15-simreset-1126.md`.
+- **Done:** `docs/351-far-shared-api-names.md`, ledger §620, handoff `docs/handoff/st15-simreset-1126.md`.
 - **Decided:** files by prefix (`FarHold*`, `FarHub*`, `FarSave*`, `FarSidecar*` = MS; `FarSim*` = FS; `FarObj*` = FO;
   `Lazy*` = LZ); `FarHold` methods `FarHoldSim` / `FarReleaseSim` / `FarParkLot` / `FarReleaseLot` / `FarReleaseAll` /
   `FarIsSimHeld` / `FarIsLotParked` / `FarPassThrough`; one owner table with tags; `FarHub` owns load, world quit
