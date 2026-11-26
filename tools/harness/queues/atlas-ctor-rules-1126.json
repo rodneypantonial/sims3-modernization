@@ -1,22 +1,25 @@
 {
- "note": "atlas-ctor-rules-1126: Boundless Atlas docs/035 §10, constructor census levels of our own script stream reader ([PagedLots] CtorRules=1..5), five arms on Sunset Valley, all OwnReader=2 (compare against EA's read) with TestHarness=1 and LoaderA=1. Level 1 (today's default) first: its failure stops the queue. Build under test: Atlas feature/ctor-census-1126 (commit 769fbbe), asi sha256 0213ed5974939f80128f8a4150c8946e1e60bf4590bca012f91bc586a333eabc, package sha256 b334269eaca15be4c345f770c101693e072f8c761ef5b9bddf9c758a534f21c3. DRY-RUN ONLY so far. NOT RUNNABLE ON MASTER YET: the job key extraAsi comes with branch feature/atlas-p0-load-1126.",
+ "note": "atlas-ctor-rules-1126: Boundless Atlas docs/035 §10, constructor census levels of our own script stream reader ([PagedLots] CtorRules=1..5), five arms on Sunset Valley, all OwnReader=2 (compare against EA's read) with TestHarness=1 and LoaderA=1. Level 1 (today's default) first: its failure stops the queue. Build under test: Atlas main b2992a5 (0.3.12, feature/ctor-census-1126 769fbbe merged), game-copy/atlas-main7/atlas.asi sha256 048d509e8d29e3b6177d304571cb35e329f9bb030f9bcfa2525298a406d258d7, package sha256 cfbca58626d34aeb9ce631e94b0d0dfcf75700c39175c5558677c57ac653852f. DRY-RUN ONLY so far. NOT RUNNABLE ON MASTER YET: the job key extraAsi comes with branch feature/atlas-p0-load-1126. Since 2026-11-27 (docs/031 §14): the reader calls are internal-call group 9; the repro waits for the p1 and reader flags (AtlasNative.Groups).",
  "agentPackage": "game-copy/ts3agent.package.m1126",
  "stopQueueOnFail": false,
  "regexCases": {
-  "^atlas 0\\.3\\.8 p1=2 loadA=4 w8192=\\d+ rings=\\d+ fz=\\d+ rebase=\\d+ oop=\\d+ seed=\\d+ built .*, TS3W\\.exe link stamp 0x[0-9A-F]{8}$": {
+  "^atlas 0\\.3\\.12 p1=2 loadA=4 w8192=\\d+ rings=\\d+ fz=\\d+ rebase=\\d+ oop=\\d+ seed=\\d+ born=\\d+ built .*, TS3W\\.exe link stamp 0x[0-9A-F]{8}$": {
    "match": [
-    "atlas 0.3.8 p1=2 loadA=4 w8192=1 rings=1 fz=1 rebase=1 oop=1 seed=1 built Nov 26 2026 14:00:00, TS3W.exe link stamp 0x52DEC247"
+    "atlas 0.3.12 p1=2 loadA=4 w8192=1 rings=2 fz=1 rebase=2 oop=1 seed=1 born=2 built Nov 27 2026 00:13:40, TS3W.exe link stamp 0x52DEC247"
    ],
    "noMatch": [
-    "atlas 0.3.6 p1=2 loadA=4 w8192=1 rings=1 fz=1 rebase=1 built Nov 26 2026 14:00:00, TS3W.exe link stamp 0x52DEC247"
+    "atlas 0.3.11 p1=2 loadA=4 w8192=1 rings=2 fz=1 rebase=2 oop=1 seed=1 born=2 built Nov 26 2026 23:44:43, TS3W.exe link stamp 0x52DEC247",
+    "atlas 0.3.120 p1=2 loadA=4 w8192=1 rings=2 fz=1 rebase=2 oop=1 seed=1 born=2 built Nov 27 2026 00:13:40, TS3W.exe link stamp 0x52DEC247",
+    "atlas 0.3.8 p1=2 loadA=4 w8192=1 rings=1 fz=1 rebase=1 oop=1 seed=1 built Nov 26 2026 14:00:00, TS3W.exe link stamp 0x52DEC247",
+    "atlas 0.3.12 p1=2 loadA=4 w8192=1 rings=2 fz=1 rebase=2 oop=1 seed=1 born=2 built Nov 27 2026 00:13:40, rundll32.exe link stamp 0xB91766EA"
    ]
   },
-  "^paged lots: probe on \\(Probe=1, FarM=250\\), 28 internal calls registered, ": {
+  "^paged lots: probe on \\(Probe=1, FarM=250\\), 24 internal calls registered, ": {
    "match": [
-    "paged lots: probe on (Probe=1, FarM=250), 28 internal calls registered, command file atlas-cmd.txt next to the asi"
+    "paged lots: probe on (Probe=1, FarM=250), 24 internal calls registered, command file atlas-cmd.txt next to the asi"
    ],
    "noMatch": [
-    "paged lots: probe on (Probe=1, FarM=250), 27 internal calls registered, command file atlas-cmd.txt next to the asi"
+    "paged lots: probe on (Probe=1, FarM=250), 28 internal calls registered, command file atlas-cmd.txt next to the asi"
    ]
   },
   "^p1 self-check: PASS \\(\\d+ checks, 0 failed\\), page format version 1, header 64 bytes$": {
@@ -408,6 +411,25 @@
     "atlas:reader summary lot=0x0000000012345678 run: EA's reader, loadA 0, wall 41.20 ms; session runs 1, ready 1, consumed 1, fallback 0, late fallback 0, mismatch 0, unused 0, faults 0, save waits 0, compares 1, compare diffs 0, compare faults 0, census unsafe 3 of 120 (ctor rules 5, initializers ran 40, not yet 2, unknown 1, native faults 0), worst tick 1.80 ms, lines suppressed 0",
     "atlas:reader summary lot=0x0000000012345678 run: our graph, loadA 0, wall 41.20 ms; session runs 1, ready 1, consumed 1, fallback 0, late fallback 0, mismatch 0, unused 0, faults 0, save waits 0, compares 1, compare diffs 0, compare faults 0, census unsafe 3 of 120 (ctor rules 5, initializers ran 40, not yet 2, unknown 1, native faults 1), worst tick 1.80 ms, lines suppressed 0"
    ]
+  },
+  "^atlas:icalls reader: 4 registered \\d+ ms after start of wait \\(domain 0x[0-9A-F]{8}\\), group 9 flag set$": {
+   "match": [
+    "atlas:icalls reader: 4 registered 0 ms after start of wait (domain 0x0A1B2C3D), group 9 flag set"
+   ],
+   "noMatch": [
+    "atlas:icalls reader: 3 registered 0 ms after start of wait (domain 0x0A1B2C3D), group 9 flag set",
+    "atlas:icalls born: 10 registered 0 ms after start of wait (domain 0x0A1B2C3D), group 8 flag set",
+    "atlas:icalls reader SKIP no script domain in 600 s (host 0x1234ABCD): 4 internal calls not registered"
+   ]
+  },
+  "^atlas:icalls \\S+ SKIP ": {
+   "match": [
+    "atlas:icalls reader SKIP no script domain in 600 s (host 0x1234ABCD): 4 internal calls not registered"
+   ],
+   "noMatch": [
+    "atlas:icalls p1 waiting 10 s: host [0x011EE514] = 0x1234ABCD, domain [host+0xACC] = 0",
+    "atlas:icalls reader: 4 registered 0 ms after start of wait (domain 0x0A1B2C3D), group 9 flag set"
+   ]
   }
  },
  "jobs": [
@@ -417,16 +439,16 @@
    "asi": "game-copy/ts3native.asi.m1126b",
    "iniBase": "game-copy/ts3native.ini.m1126b",
    "fixesPackage": "game-copy/ts3fixes.package.m1126b",
-   "pinReason": "Atlas feature/ctor-census-1126 (commit 769fbbe): atlas.asi with the paged-lot probe, loader A and the own script stream reader with constructor census levels (native reader sr 2), built on Atlas main 9b5ea24 (0.3.8, every other feature's switch off) (game-copy/atlas-ctor-rules/atlas.asi sha256 0213ed5974939f80128f8a4150c8946e1e60bf4590bca012f91bc586a333eabc, pinned by extraAsi.sha256) and its script half as mod set game-copy/mod-sets/atlas-ctor-rules (atlas.package sha256 b334269eaca15be4c345f770c101693e072f8c761ef5b9bddf9c758a534f21c3, build reader-2 read back by the atlas:reader hook line). master set m1126b (0.36.306-m1126b asi + ini, ts3fixes m1126b, agent m1126); no sims3-modernization code change in this lane.",
+   "pinReason": "Repinned 2026-11-27 to the merged Atlas main build (boundless-atlas main b2992a5: merges f3d9348 of feature/stream-reader-1126 b840469 and b2992a5 of feature/ctor-census-1126 769fbbe; atlas 0.3.12, docs/031 §14): game-copy/atlas-main7/atlas.asi (sha256 048d509e8d29e3b6177d304571cb35e329f9bb030f9bcfa2525298a406d258d7) and game-copy/mod-sets/atlas-main7 (atlas.package cfbca58626d34aeb9ce631e94b0d0dfcf75700c39175c5558677c57ac653852f). OwnReader, LoadAState, ScriptStream and ClassInited are internal-call group 9 reader; every other feature switch off",
    "save": "Baseline-SV",
-   "modSet": "game-copy/mod-sets/atlas-ctor-rules",
+   "modSet": "game-copy/mod-sets/atlas-main7",
    "rewind": false,
    "noiseCheck": false,
    "scriptErrorsMax": 0,
    "timeoutMin": 90,
    "extraAsi": {
-    "asi": "game-copy/atlas-ctor-rules/atlas.asi",
-    "sha256": "0213ed5974939f80128f8a4150c8946e1e60bf4590bca012f91bc586a333eabc",
+    "asi": "game-copy/atlas-main7/atlas.asi",
+    "sha256": "048d509e8d29e3b6177d304571cb35e329f9bb030f9bcfa2525298a406d258d7",
     "ini": {
      "WorldSize.PhysicsRootM": 0,
      "PagedLots.Probe": 1,
@@ -441,8 +463,8 @@
      "PagedLots.CtorRules": 1
     },
     "logRequire": {
-     "^atlas 0\\.3\\.8 p1=2 loadA=4 w8192=\\d+ rings=\\d+ fz=\\d+ rebase=\\d+ oop=\\d+ seed=\\d+ built .*, TS3W\\.exe link stamp 0x[0-9A-F]{8}$": 1,
-     "^paged lots: probe on \\(Probe=1, FarM=250\\), 28 internal calls registered, ": 1,
+     "^atlas 0\\.3\\.12 p1=2 loadA=4 w8192=\\d+ rings=\\d+ fz=\\d+ rebase=\\d+ oop=\\d+ seed=\\d+ born=\\d+ built .*, TS3W\\.exe link stamp 0x[0-9A-F]{8}$": 1,
+     "^paged lots: probe on \\(Probe=1, FarM=250\\), 24 internal calls registered, ": 1,
      "^p1 self-check: PASS \\(\\d+ checks, 0 failed\\), page format version 1, header 64 bytes$": 1,
      "^atlas:loadA self-check PASS \\(\\d+ checks, 0 failed\\)$": 1,
      "^atlas:loadA start version 4 LoaderA=1 BudgetMs=3 Verbose=0 shape 11/11 self-check PASS: on$": 1,
@@ -460,7 +482,8 @@
      "^atlas:reader self-check lot=0x0{16} \\d+ checks, 0 failed: PASS$": 1,
      "^atlas:reader hook lot=0x0{16} ok at (instantiator|startup-app|world-load-started), mode 2, K 64, budget 2000 us, Verbose 0, ctor rules 1 \\(reader-2\\)$": 1,
      "^atlas:reader summary lot=0x[0-9A-F]{16} run: our graph, loadA 0, .*, census unsafe \\d+ of \\d+ \\(ctor rules 1, initializers ran \\d+, not yet \\d+, unknown \\d+, native faults \\d+\\), worst tick ": 6,
-     "^atlas:reader compare-result lot=0x[0-9A-F]{16} \\d+ records, 0 differ: PASS$": 6
+     "^atlas:reader compare-result lot=0x[0-9A-F]{16} \\d+ records, 0 differ: PASS$": 6,
+     "^atlas:icalls reader: 4 registered \\d+ ms after start of wait \\(domain 0x[0-9A-F]{8}\\), group 9 flag set$": 1
     },
     "logForbid": {
      "^atlas:loadA dispatch-ea ": 0,
@@ -473,7 +496,8 @@
      "DAMAGED": 0,
      "^atlas:reader (fallback|late-fallback|refused|dropped) ": 0,
      "^atlas:reader compare-result .*: FAIL$": 0,
-     "^atlas:reader start lot=0x0{16} self-check FAIL": 0
+     "^atlas:reader start lot=0x0{16} self-check FAIL": 0,
+     "^atlas:icalls \\S+ SKIP ": 0
     }
    },
    "run": {
@@ -490,16 +514,16 @@
    "asi": "game-copy/ts3native.asi.m1126b",
    "iniBase": "game-copy/ts3native.ini.m1126b",
    "fixesPackage": "game-copy/ts3fixes.package.m1126b",
-   "pinReason": "Atlas feature/ctor-census-1126 (commit 769fbbe): atlas.asi with the paged-lot probe, loader A and the own script stream reader with constructor census levels (native reader sr 2), built on Atlas main 9b5ea24 (0.3.8, every other feature's switch off) (game-copy/atlas-ctor-rules/atlas.asi sha256 0213ed5974939f80128f8a4150c8946e1e60bf4590bca012f91bc586a333eabc, pinned by extraAsi.sha256) and its script half as mod set game-copy/mod-sets/atlas-ctor-rules (atlas.package sha256 b334269eaca15be4c345f770c101693e072f8c761ef5b9bddf9c758a534f21c3, build reader-2 read back by the atlas:reader hook line). master set m1126b (0.36.306-m1126b asi + ini, ts3fixes m1126b, agent m1126); no sims3-modernization code change in this lane.",
+   "pinReason": "Repinned 2026-11-27 to the merged Atlas main build (boundless-atlas main b2992a5: merges f3d9348 of feature/stream-reader-1126 b840469 and b2992a5 of feature/ctor-census-1126 769fbbe; atlas 0.3.12, docs/031 §14): game-copy/atlas-main7/atlas.asi (sha256 048d509e8d29e3b6177d304571cb35e329f9bb030f9bcfa2525298a406d258d7) and game-copy/mod-sets/atlas-main7 (atlas.package cfbca58626d34aeb9ce631e94b0d0dfcf75700c39175c5558677c57ac653852f). OwnReader, LoadAState, ScriptStream and ClassInited are internal-call group 9 reader; every other feature switch off",
    "save": "Baseline-SV",
-   "modSet": "game-copy/mod-sets/atlas-ctor-rules",
+   "modSet": "game-copy/mod-sets/atlas-main7",
    "rewind": false,
    "noiseCheck": false,
    "scriptErrorsMax": 0,
    "timeoutMin": 90,
    "extraAsi": {
-    "asi": "game-copy/atlas-ctor-rules/atlas.asi",
-    "sha256": "0213ed5974939f80128f8a4150c8946e1e60bf4590bca012f91bc586a333eabc",
+    "asi": "game-copy/atlas-main7/atlas.asi",
+    "sha256": "048d509e8d29e3b6177d304571cb35e329f9bb030f9bcfa2525298a406d258d7",
     "ini": {
      "WorldSize.PhysicsRootM": 0,
      "PagedLots.Probe": 1,
@@ -514,8 +538,8 @@
      "PagedLots.CtorRules": 2
     },
     "logRequire": {
-     "^atlas 0\\.3\\.8 p1=2 loadA=4 w8192=\\d+ rings=\\d+ fz=\\d+ rebase=\\d+ oop=\\d+ seed=\\d+ built .*, TS3W\\.exe link stamp 0x[0-9A-F]{8}$": 1,
-     "^paged lots: probe on \\(Probe=1, FarM=250\\), 28 internal calls registered, ": 1,
+     "^atlas 0\\.3\\.12 p1=2 loadA=4 w8192=\\d+ rings=\\d+ fz=\\d+ rebase=\\d+ oop=\\d+ seed=\\d+ born=\\d+ built .*, TS3W\\.exe link stamp 0x[0-9A-F]{8}$": 1,
+     "^paged lots: probe on \\(Probe=1, FarM=250\\), 24 internal calls registered, ": 1,
      "^p1 self-check: PASS \\(\\d+ checks, 0 failed\\), page format version 1, header 64 bytes$": 1,
      "^atlas:loadA self-check PASS \\(\\d+ checks, 0 failed\\)$": 1,
      "^atlas:loadA start version 4 LoaderA=1 BudgetMs=3 Verbose=0 shape 11/11 self-check PASS: on$": 1,
@@ -533,7 +557,8 @@
      "^atlas:reader self-check lot=0x0{16} \\d+ checks, 0 failed: PASS$": 1,
      "^atlas:reader hook lot=0x0{16} ok at (instantiator|startup-app|world-load-started), mode 2, K 64, budget 2000 us, Verbose 0, ctor rules 2 \\(reader-2\\)$": 1,
      "^atlas:reader summary lot=0x[0-9A-F]{16} run: our graph, loadA 0, .*, census unsafe \\d+ of \\d+ \\(ctor rules 2, initializers ran \\d+, not yet \\d+, unknown \\d+, native faults \\d+\\), worst tick ": 6,
-     "^atlas:reader compare-result lot=0x[0-9A-F]{16} \\d+ records, 0 differ: PASS$": 6
+     "^atlas:reader compare-result lot=0x[0-9A-F]{16} \\d+ records, 0 differ: PASS$": 6,
+     "^atlas:icalls reader: 4 registered \\d+ ms after start of wait \\(domain 0x[0-9A-F]{8}\\), group 9 flag set$": 1
     },
     "logForbid": {
      "^atlas:loadA dispatch-ea ": 0,
@@ -546,7 +571,8 @@
      "DAMAGED": 0,
      "^atlas:reader (fallback|late-fallback|refused|dropped) ": 0,
      "^atlas:reader compare-result .*: FAIL$": 0,
-     "^atlas:reader start lot=0x0{16} self-check FAIL": 0
+     "^atlas:reader start lot=0x0{16} self-check FAIL": 0,
+     "^atlas:icalls \\S+ SKIP ": 0
     }
    },
    "run": {
@@ -562,16 +588,16 @@
    "asi": "game-copy/ts3native.asi.m1126b",
    "iniBase": "game-copy/ts3native.ini.m1126b",
    "fixesPackage": "game-copy/ts3fixes.package.m1126b",
-   "pinReason": "Atlas feature/ctor-census-1126 (commit 769fbbe): atlas.asi with the paged-lot probe, loader A and the own script stream reader with constructor census levels (native reader sr 2), built on Atlas main 9b5ea24 (0.3.8, every other feature's switch off) (game-copy/atlas-ctor-rules/atlas.asi sha256 0213ed5974939f80128f8a4150c8946e1e60bf4590bca012f91bc586a333eabc, pinned by extraAsi.sha256) and its script half as mod set game-copy/mod-sets/atlas-ctor-rules (atlas.package sha256 b334269eaca15be4c345f770c101693e072f8c761ef5b9bddf9c758a534f21c3, build reader-2 read back by the atlas:reader hook line). master set m1126b (0.36.306-m1126b asi + ini, ts3fixes m1126b, agent m1126); no sims3-modernization code change in this lane.",
+   "pinReason": "Repinned 2026-11-27 to the merged Atlas main build (boundless-atlas main b2992a5: merges f3d9348 of feature/stream-reader-1126 b840469 and b2992a5 of feature/ctor-census-1126 769fbbe; atlas 0.3.12, docs/031 §14): game-copy/atlas-main7/atlas.asi (sha256 048d509e8d29e3b6177d304571cb35e329f9bb030f9bcfa2525298a406d258d7) and game-copy/mod-sets/atlas-main7 (atlas.package cfbca58626d34aeb9ce631e94b0d0dfcf75700c39175c5558677c57ac653852f). OwnReader, LoadAState, ScriptStream and ClassInited are internal-call group 9 reader; every other feature switch off",
    "save": "Baseline-SV",
-   "modSet": "game-copy/mod-sets/atlas-ctor-rules",
+   "modSet": "game-copy/mod-sets/atlas-main7",
    "rewind": false,
    "noiseCheck": false,
    "scriptErrorsMax": 0,
    "timeoutMin": 90,
    "extraAsi": {
-    "asi": "game-copy/atlas-ctor-rules/atlas.asi",
-    "sha256": "0213ed5974939f80128f8a4150c8946e1e60bf4590bca012f91bc586a333eabc",
+    "asi": "game-copy/atlas-main7/atlas.asi",
+    "sha256": "048d509e8d29e3b6177d304571cb35e329f9bb030f9bcfa2525298a406d258d7",
     "ini": {
      "WorldSize.PhysicsRootM": 0,
      "PagedLots.Probe": 1,
@@ -586,8 +612,8 @@
      "PagedLots.CtorRules": 3
     },
     "logRequire": {
-     "^atlas 0\\.3\\.8 p1=2 loadA=4 w8192=\\d+ rings=\\d+ fz=\\d+ rebase=\\d+ oop=\\d+ seed=\\d+ built .*, TS3W\\.exe link stamp 0x[0-9A-F]{8}$": 1,
-     "^paged lots: probe on \\(Probe=1, FarM=250\\), 28 internal calls registered, ": 1,
+     "^atlas 0\\.3\\.12 p1=2 loadA=4 w8192=\\d+ rings=\\d+ fz=\\d+ rebase=\\d+ oop=\\d+ seed=\\d+ born=\\d+ built .*, TS3W\\.exe link stamp 0x[0-9A-F]{8}$": 1,
+     "^paged lots: probe on \\(Probe=1, FarM=250\\), 24 internal calls registered, ": 1,
      "^p1 self-check: PASS \\(\\d+ checks, 0 failed\\), page format version 1, header 64 bytes$": 1,
      "^atlas:loadA self-check PASS \\(\\d+ checks, 0 failed\\)$": 1,
      "^atlas:loadA start version 4 LoaderA=1 BudgetMs=3 Verbose=0 shape 11/11 self-check PASS: on$": 1,
@@ -605,7 +631,8 @@
      "^atlas:reader self-check lot=0x0{16} \\d+ checks, 0 failed: PASS$": 1,
      "^atlas:reader hook lot=0x0{16} ok at (instantiator|startup-app|world-load-started), mode 2, K 64, budget 2000 us, Verbose 0, ctor rules 3 \\(reader-2\\)$": 1,
      "^atlas:reader summary lot=0x[0-9A-F]{16} run: our graph, loadA 0, .*, census unsafe \\d+ of \\d+ \\(ctor rules 3, initializers ran \\d+, not yet \\d+, unknown \\d+, native faults \\d+\\), worst tick ": 6,
-     "^atlas:reader compare-result lot=0x[0-9A-F]{16} \\d+ records, 0 differ: PASS$": 6
+     "^atlas:reader compare-result lot=0x[0-9A-F]{16} \\d+ records, 0 differ: PASS$": 6,
+     "^atlas:icalls reader: 4 registered \\d+ ms after start of wait \\(domain 0x[0-9A-F]{8}\\), group 9 flag set$": 1
     },
     "logForbid": {
      "^atlas:loadA dispatch-ea ": 0,
@@ -618,7 +645,8 @@
      "DAMAGED": 0,
      "^atlas:reader (fallback|late-fallback|refused|dropped) ": 0,
      "^atlas:reader compare-result .*: FAIL$": 0,
-     "^atlas:reader start lot=0x0{16} self-check FAIL": 0
+     "^atlas:reader start lot=0x0{16} self-check FAIL": 0,
+     "^atlas:icalls \\S+ SKIP ": 0
     }
    },
    "run": {
@@ -634,16 +662,16 @@
    "asi": "game-copy/ts3native.asi.m1126b",
    "iniBase": "game-copy/ts3native.ini.m1126b",
    "fixesPackage": "game-copy/ts3fixes.package.m1126b",
-   "pinReason": "Atlas feature/ctor-census-1126 (commit 769fbbe): atlas.asi with the paged-lot probe, loader A and the own script stream reader with constructor census levels (native reader sr 2), built on Atlas main 9b5ea24 (0.3.8, every other feature's switch off) (game-copy/atlas-ctor-rules/atlas.asi sha256 0213ed5974939f80128f8a4150c8946e1e60bf4590bca012f91bc586a333eabc, pinned by extraAsi.sha256) and its script half as mod set game-copy/mod-sets/atlas-ctor-rules (atlas.package sha256 b334269eaca15be4c345f770c101693e072f8c761ef5b9bddf9c758a534f21c3, build reader-2 read back by the atlas:reader hook line). master set m1126b (0.36.306-m1126b asi + ini, ts3fixes m1126b, agent m1126); no sims3-modernization code change in this lane.",
+   "pinReason": "Repinned 2026-11-27 to the merged Atlas main build (boundless-atlas main b2992a5: merges f3d9348 of feature/stream-reader-1126 b840469 and b2992a5 of feature/ctor-census-1126 769fbbe; atlas 0.3.12, docs/031 §14): game-copy/atlas-main7/atlas.asi (sha256 048d509e8d29e3b6177d304571cb35e329f9bb030f9bcfa2525298a406d258d7) and game-copy/mod-sets/atlas-main7 (atlas.package cfbca58626d34aeb9ce631e94b0d0dfcf75700c39175c5558677c57ac653852f). OwnReader, LoadAState, ScriptStream and ClassInited are internal-call group 9 reader; every other feature switch off",
    "save": "Baseline-SV",
-   "modSet": "game-copy/mod-sets/atlas-ctor-rules",
+   "modSet": "game-copy/mod-sets/atlas-main7",
    "rewind": false,
    "noiseCheck": false,
    "scriptErrorsMax": 0,
    "timeoutMin": 90,
    "extraAsi": {
-    "asi": "game-copy/atlas-ctor-rules/atlas.asi",
-    "sha256": "0213ed5974939f80128f8a4150c8946e1e60bf4590bca012f91bc586a333eabc",
+    "asi": "game-copy/atlas-main7/atlas.asi",
+    "sha256": "048d509e8d29e3b6177d304571cb35e329f9bb030f9bcfa2525298a406d258d7",
     "ini": {
      "WorldSize.PhysicsRootM": 0,
      "PagedLots.Probe": 1,
@@ -658,8 +686,8 @@
      "PagedLots.CtorRules": 4
     },
     "logRequire": {
-     "^atlas 0\\.3\\.8 p1=2 loadA=4 w8192=\\d+ rings=\\d+ fz=\\d+ rebase=\\d+ oop=\\d+ seed=\\d+ built .*, TS3W\\.exe link stamp 0x[0-9A-F]{8}$": 1,
-     "^paged lots: probe on \\(Probe=1, FarM=250\\), 28 internal calls registered, ": 1,
+     "^atlas 0\\.3\\.12 p1=2 loadA=4 w8192=\\d+ rings=\\d+ fz=\\d+ rebase=\\d+ oop=\\d+ seed=\\d+ born=\\d+ built .*, TS3W\\.exe link stamp 0x[0-9A-F]{8}$": 1,
+     "^paged lots: probe on \\(Probe=1, FarM=250\\), 24 internal calls registered, ": 1,
      "^p1 self-check: PASS \\(\\d+ checks, 0 failed\\), page format version 1, header 64 bytes$": 1,
      "^atlas:loadA self-check PASS \\(\\d+ checks, 0 failed\\)$": 1,
      "^atlas:loadA start version 4 LoaderA=1 BudgetMs=3 Verbose=0 shape 11/11 self-check PASS: on$": 1,
@@ -677,7 +705,8 @@
      "^atlas:reader self-check lot=0x0{16} \\d+ checks, 0 failed: PASS$": 1,
      "^atlas:reader hook lot=0x0{16} ok at (instantiator|startup-app|world-load-started), mode 2, K 64, budget 2000 us, Verbose 0, ctor rules 4 \\(reader-2\\)$": 1,
      "^atlas:reader summary lot=0x[0-9A-F]{16} run: our graph, loadA 0, .*, census unsafe \\d+ of \\d+ \\(ctor rules 4, initializers ran \\d+, not yet \\d+, unknown \\d+, native faults \\d+\\), worst tick ": 6,
-     "^atlas:reader compare-result lot=0x[0-9A-F]{16} \\d+ records, 0 differ: PASS$": 6
+     "^atlas:reader compare-result lot=0x[0-9A-F]{16} \\d+ records, 0 differ: PASS$": 6,
+     "^atlas:icalls reader: 4 registered \\d+ ms after start of wait \\(domain 0x[0-9A-F]{8}\\), group 9 flag set$": 1
     },
     "logForbid": {
      "^atlas:loadA dispatch-ea ": 0,
@@ -690,7 +719,8 @@
      "DAMAGED": 0,
      "^atlas:reader (fallback|late-fallback|refused|dropped) ": 0,
      "^atlas:reader compare-result .*: FAIL$": 0,
-     "^atlas:reader start lot=0x0{16} self-check FAIL": 0
+     "^atlas:reader start lot=0x0{16} self-check FAIL": 0,
+     "^atlas:icalls \\S+ SKIP ": 0
     }
    },
    "run": {
@@ -706,16 +736,16 @@
    "asi": "game-copy/ts3native.asi.m1126b",
    "iniBase": "game-copy/ts3native.ini.m1126b",
    "fixesPackage": "game-copy/ts3fixes.package.m1126b",
-   "pinReason": "Atlas feature/ctor-census-1126 (commit 769fbbe): atlas.asi with the paged-lot probe, loader A and the own script stream reader with constructor census levels (native reader sr 2), built on Atlas main 9b5ea24 (0.3.8, every other feature's switch off) (game-copy/atlas-ctor-rules/atlas.asi sha256 0213ed5974939f80128f8a4150c8946e1e60bf4590bca012f91bc586a333eabc, pinned by extraAsi.sha256) and its script half as mod set game-copy/mod-sets/atlas-ctor-rules (atlas.package sha256 b334269eaca15be4c345f770c101693e072f8c761ef5b9bddf9c758a534f21c3, build reader-2 read back by the atlas:reader hook line). master set m1126b (0.36.306-m1126b asi + ini, ts3fixes m1126b, agent m1126); no sims3-modernization code change in this lane.",
+   "pinReason": "Repinned 2026-11-27 to the merged Atlas main build (boundless-atlas main b2992a5: merges f3d9348 of feature/stream-reader-1126 b840469 and b2992a5 of feature/ctor-census-1126 769fbbe; atlas 0.3.12, docs/031 §14): game-copy/atlas-main7/atlas.asi (sha256 048d509e8d29e3b6177d304571cb35e329f9bb030f9bcfa2525298a406d258d7) and game-copy/mod-sets/atlas-main7 (atlas.package cfbca58626d34aeb9ce631e94b0d0dfcf75700c39175c5558677c57ac653852f). OwnReader, LoadAState, ScriptStream and ClassInited are internal-call group 9 reader; every other feature switch off",
    "save": "Baseline-SV",
-   "modSet": "game-copy/mod-sets/atlas-ctor-rules",
+   "modSet": "game-copy/mod-sets/atlas-main7",
    "rewind": false,
    "noiseCheck": false,
    "scriptErrorsMax": 0,
    "timeoutMin": 90,
    "extraAsi": {
-    "asi": "game-copy/atlas-ctor-rules/atlas.asi",
-    "sha256": "0213ed5974939f80128f8a4150c8946e1e60bf4590bca012f91bc586a333eabc",
+    "asi": "game-copy/atlas-main7/atlas.asi",
+    "sha256": "048d509e8d29e3b6177d304571cb35e329f9bb030f9bcfa2525298a406d258d7",
     "ini": {
      "WorldSize.PhysicsRootM": 0,
      "PagedLots.Probe": 1,
@@ -730,8 +760,8 @@
      "PagedLots.CtorRules": 5
     },
     "logRequire": {
-     "^atlas 0\\.3\\.8 p1=2 loadA=4 w8192=\\d+ rings=\\d+ fz=\\d+ rebase=\\d+ oop=\\d+ seed=\\d+ built .*, TS3W\\.exe link stamp 0x[0-9A-F]{8}$": 1,
-     "^paged lots: probe on \\(Probe=1, FarM=250\\), 28 internal calls registered, ": 1,
+     "^atlas 0\\.3\\.12 p1=2 loadA=4 w8192=\\d+ rings=\\d+ fz=\\d+ rebase=\\d+ oop=\\d+ seed=\\d+ born=\\d+ built .*, TS3W\\.exe link stamp 0x[0-9A-F]{8}$": 1,
+     "^paged lots: probe on \\(Probe=1, FarM=250\\), 24 internal calls registered, ": 1,
      "^p1 self-check: PASS \\(\\d+ checks, 0 failed\\), page format version 1, header 64 bytes$": 1,
      "^atlas:loadA self-check PASS \\(\\d+ checks, 0 failed\\)$": 1,
      "^atlas:loadA start version 4 LoaderA=1 BudgetMs=3 Verbose=0 shape 11/11 self-check PASS: on$": 1,
@@ -749,7 +779,8 @@
      "^atlas:reader self-check lot=0x0{16} \\d+ checks, 0 failed: PASS$": 1,
      "^atlas:reader hook lot=0x0{16} ok at (instantiator|startup-app|world-load-started), mode 2, K 64, budget 2000 us, Verbose 0, ctor rules 5 \\(reader-2\\)$": 1,
      "^atlas:reader summary lot=0x[0-9A-F]{16} run: our graph, loadA 0, .*, census unsafe \\d+ of \\d+ \\(ctor rules 5, initializers ran \\d+, not yet \\d+, unknown \\d+, native faults 0\\), worst tick ": 6,
-     "^atlas:reader compare-result lot=0x[0-9A-F]{16} \\d+ records, 0 differ: PASS$": 6
+     "^atlas:reader compare-result lot=0x[0-9A-F]{16} \\d+ records, 0 differ: PASS$": 6,
+     "^atlas:icalls reader: 4 registered \\d+ ms after start of wait \\(domain 0x[0-9A-F]{8}\\), group 9 flag set$": 1
     },
     "logForbid": {
      "^atlas:loadA dispatch-ea ": 0,
@@ -762,7 +793,8 @@
      "DAMAGED": 0,
      "^atlas:reader (fallback|late-fallback|refused|dropped) ": 0,
      "^atlas:reader compare-result .*: FAIL$": 0,
-     "^atlas:reader start lot=0x0{16} self-check FAIL": 0
+     "^atlas:reader start lot=0x0{16} self-check FAIL": 0,
+     "^atlas:icalls \\S+ SKIP ": 0
     }
    },
    "run": {

@@ -134352,30 +134352,34 @@
     "bug": "Boundless Atlas docs/035 §10: constructor census levels of our own script stream reader ([PagedLots] CtorRules=1..5, cumulative). At each level, is our read still equal record by record to EA's (OwnReader=2 compare) and does the page-in give the same lot? Three pageable lots of Sunset Valley by object count, each paged out and in by loader A twice",
     "fix": "none: a probe. atlas.asi [PagedLots] Probe=1 LoaderA=1 OwnReader=2 TestHarness=1 CtorRules=1..5 plus the Atlas script mod (mod set atlas-ctor-rules)",
     "save": "Baseline-SV",
-    "note": "Never run (written 2026-11-27). Steps of atlas-stream-reader-sv with a first wait for the reader hook line. Needs the queue key extraAsi (branch feature/atlas-p0-load-1126) and game-copy/atlas-ctor-rules/atlas.asi + game-copy/mod-sets/atlas-ctor-rules (boundless-atlas branch feature/ctor-census-1126 at 769fbbe, docs/035 §10). This build has no AtlasNative.Groups internal-call flag (0.3.8 base), so the first step waits on the managed reader instead: Atlas.OwnReader.sLines holds a hook entry only after OwnReader.Install read the native switches (native start line written) and logged its hook line; reflect_get reads a managed field and calls no native code. Household rule: the probe refuses household lots and lots near or referred to by any Sim; loadA checks the household again (unknown refuses) and releases every parked proxy when a household, selected or unknown Sim comes near; the reader runs only inside loadA. A reader fallback or late-fallback fails the arm (EA's read then takes over, so the page-in itself completes; the finding is about the census level, docs/035 §10). REFUSED is not kill evidence: no lot was pageable at that moment, rerun.",
+    "note": "Never run (written 2026-11-27). Steps of atlas-stream-reader-sv with a first wait for the reader hook line. Needs the queue key extraAsi (branch feature/atlas-p0-load-1126) and game-copy/atlas-main7/atlas.asi + game-copy/mod-sets/atlas-main7 (boundless-atlas main b2992a5, Atlas 0.3.12: feature/ctor-census-1126 769fbbe merged, docs/031 §14, docs/035 §10). The first step polls Atlas.AtlasNative.Groups until the p1 and reader (group 9) internal-call flags are set; Groups never calls a missing internal call. Household rule: the probe refuses household lots and lots near or referred to by any Sim; loadA checks the household again (unknown refuses) and releases every parked proxy when a household, selected or unknown Sim comes near; the reader runs only inside loadA. A reader fallback or late-fallback fails the arm (EA's read then takes over, so the page-in itself completes; the finding is about the census level, docs/035 §10). REFUSED is not kill evidence: no lot was pageable at that moment, rerun.",
     "expect": "inspect, out, drop, loadA, status and verify each log RESULT PASS on all three lots and both cycles; loadA takes path A each time; every loadA logs an atlas:reader summary with our graph and compare-result PASS. Recorded, not gated: census unsafe X of Y, initializers ran / not yet / unknown (CtorRules=5), atlas:reader ready fix-up reasons (constructor census count), atlas:loadA call ms across levels",
     "steps": [
       {
-        "cmd": "reflect_get",
+        "cmd": "reflect_call",
         "args": {
-          "path": "Atlas.OwnReader.sLines"
+          "path": "Atlas.AtlasNative.Groups"
         },
         "until": {
-          "cmd": "reflect_get",
+          "cmd": "reflect_call",
           "args": {
-            "path": "Atlas.OwnReader.sLines"
+            "path": "Atlas.AtlasNative.Groups"
           },
           "all": [
             {
-              "path": "hook",
-              "atLeast": 1
+              "path": "p1",
+              "equals": true
+            },
+            {
+              "path": "reader",
+              "equals": true
             }
           ],
           "everyS": 2,
           "maxS": 120,
-          "hollow": "the Atlas reader never logged its hook line (atlas.log: no 'atlas:reader hook' line; look for the 'atlas:reader start' line or 'self-check FAIL: OwnReader off')"
+          "hollow": "atlas.asi never set the p1 / reader internal-call flags (atlas.log: no 'atlas:icalls p1:' or 'atlas:icalls reader:' line; look for 'atlas:icalls ... waiting' or SKIP)"
         },
-        "note": "wait for the native reader start line and the managed hook line before the first page-in: OwnReader.Install logs the hook only after the native switches are read (managed field read, no native call)"
+        "note": "wait for atlas.asi internal calls (p1, reader) before the first reflect_call into native code: AtlasNative.Groups never calls a missing call, a second call to a missing one crashes at EIP 0 (boundless-atlas docs/031 §12, §14); the reader hook line itself is a logRequire of every arm"
       },
       {
         "cmd": "reflect_call",
