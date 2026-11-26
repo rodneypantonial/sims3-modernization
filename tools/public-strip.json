@@ -19,7 +19,7 @@
     ] },
     { "file": "tools/harness/profile-world.ts", "replace": [
       ["^import \\{ startRecorder \\} from .*\\r?\\n", ""],
-      ["^// Repro GIF windows[\\s\\S]*?^\\};\\r?\\n(?=const reproStep)", ""],
+      ["^// Repro GIF windows[\\s\\S]*?^\\};\\r?\\n(?=let reproSeq |const reproStep)", ""],
       ["^ *: s\\.cmd === 'gif_begin'.*\\r?\\n", ""]
     ] },
     { "file": "tools/harness/realism.ts", "replace": [[", 'gif_begin', 'gif_label', 'gif_end'", ""]] },
