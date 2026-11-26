@@ -126688,5 +126688,128 @@
       }
     ],
     "expect": "no crash; final step passes (state done, rows >= 1); \"isweep done <pack> state done\" in ts3native.log; script errors from EA interactions are findings (scriptErrorsReport), a Ts3Fixes / Ts3Agent frame FAILs"
+  },
+  {
+    "id": "atlas-p1-probe-sv",
+    "bug": "Boundless Atlas docs/007 P1 (its docs/019): can EA's lot object save and load run a second time during play for one far lot? One far, unoccupied, unpinned lot of Sunset Valley is paged out to a page file, its objects are destroyed, and the page is loaded back",
+    "fix": "none: a probe. atlas.asi [PagedLots] Probe=1 plus the Atlas script mod (mod set atlas-p1)",
+    "save": "Baseline-SV",
+    "note": "Never run before 2026-11-26 (written while the game was in use). Needs the queue key extraAsi (branch feature/atlas-p0-load-1126) and game-copy/atlas-p1/atlas.asi + game-copy/mod-sets/atlas-p1 (boundless-atlas: native/atlas/build.cmd, node tools/build-mod.ts; docs/019 §6). The verdict is in Bin\\atlas.log (extraAsi.logRequire): every command ends in one line \"p1: RESULT PASS|FAIL|REFUSED ...\". Household rule: the probe refuses the active lot, household homes and properties, lots with a household, lots with or near any Sim and lots a Sim refers to; the Keaton household and its lot are never touched. Leaves the save AtlasP1-SV in Saves and one page under ts3native\\lw\\Baseline-SV.sims3\\.",
+    "expect": "inspect, out, drop, in and verify each log RESULT PASS; the verify after the save and the in-session reload logs PASS too (object count, ids and class per id equal to before page-out, no dangling reference); no script error",
+    "steps": [
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.PagedLots.Command",
+          "args": [
+            "inspect"
+          ]
+        },
+        "waitS": 5,
+        "note": "docs/016 §8 read-backs and the list of lots with the reason each is refused or pageable"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.PagedLots.Command",
+          "args": [
+            "out auto"
+          ]
+        },
+        "waitS": 5,
+        "note": "page-out of the farthest pageable lot: EA save cycle over one lot into the page package, tokens seeded"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.PagedLots.Command",
+          "args": [
+            "drop"
+          ]
+        },
+        "waitS": 20,
+        "note": "destroy the lot's objects through the script destroy path, then 20 s of play with the lot empty"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.PagedLots.Command",
+          "args": [
+            "in"
+          ]
+        },
+        "waitS": 5,
+        "note": "page-in: lot vtable +0x24 with our I/O set on the page package"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.PagedLots.Command",
+          "args": [
+            "verify"
+          ]
+        },
+        "waitS": 30,
+        "note": "census against the page header, dangling walk; then 30 s of play"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "AtlasP1-SV"
+        },
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "save_in_progress",
+              "equals": false
+            }
+          ],
+          "everyS": 2,
+          "maxS": 180
+        },
+        "note": "EA save of the world with the lot paged back in"
+      },
+      {
+        "cmd": "load_save",
+        "args": {
+          "file": "AtlasP1-SV.sims3",
+          "reload": true
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": true
+            },
+            {
+              "path": "load_file",
+              "equals": "AtlasP1-SV.sims3"
+            },
+            {
+              "path": "sub_state",
+              "equals": "LiveModeState"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "reload in the same session"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.PagedLots.Command",
+          "args": [
+            "verify"
+          ]
+        },
+        "waitS": 10,
+        "note": "the reloaded lot against the page header and the census kept from before page-out"
+      }
+    ]
   }
 ]
