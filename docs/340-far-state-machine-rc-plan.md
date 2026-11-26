@@ -236,6 +236,10 @@ Before every save, every machine flushes: all far Sims and lots are written back
 
 ### 3.6 Lazy instantiation and proxies
 
+> **Changed 2026-11-26:** Boundless Atlas docs/011 (2026-11-26, memory budget by consumer, "stream only what is heavy"). Stage L2 for objects is parked at every
+> world size up to a filled 4096 m world (objects are 88-200 MB there [inferred] and hard to page); L1 is no-go
+> (docs/344). L2 Sims (T4) stays and is the lazy item that counts. L3 stays out.
+
 | Stage | Far object | Far Sim | Saves | Risk | Gate |
 |---|---|---|---|---|---|
 | L0 kept | object exists, parked, timers held | T3: Sim kept, hidden, inert | CPU only | low; static check in docs/324 §5 | FO-5, FS-10 |
@@ -342,7 +346,7 @@ only changes are spelled out. **Repo:** Mod = this repo; Atlas = Boundless Atlas
 | ID | Repo | Goal | M | Est | Dep | Gate |
 |---|---|---|---|---|---|---|
 | RX-1 | Mod | Sim / object loop entry map, go-home entry | F>O | 60 | - | every row has an address or method [verified] |
-| RX-2a | Mod | World-wide query census, EA scripts | F>O | 60 | - | every site classified; choke points named |
+| RX-2a | Mod | World-wide query census, EA scripts. **Done 2026-11-26: docs/356** (object half by type in docs/344 §3; 1,270 sites classified in `docs/data/world-query-census.csv` by `tools/world-query-census.ts`; second native choke point `0xD74C00` for counts; 88 types on the materialise list; 6 open points in its §7, none for Rodney) | F>O | 60 | - | every site classified; choke points named |
 | RX-2b | Mod | Same for the top-100 mods | F>S | 60 | RX-2a | every mod row classified or "none" |
 | RX-3 | Mod | Instantiation and destroy path, id allocation | F>O | 60 | - | create-with-id answered yes / no [verified] |
 | RX-4 | Mod | Save / load object ids, load skip | F>O | 60 | - | id stability answered [verified] |
@@ -361,7 +365,7 @@ only changes are spelled out. **Repo:** Mod = this repo; Atlas = Boundless Atlas
 |---|---|---|---|---|---|---|
 | SD-1 | Mod | Far-Sim machine spec: state and transition table, guards, due queue, catch-up bound, seed and PRNG. **Done 2026-11-26: docs/345** (12 open questions in its §16) | F>O | 60 | RX-1, RX-5 | table complete; every transition names its inputs; household rows explicit |
 | SD-2 | Mod | Far-lot / object machine spec per kind (docs/331 §4 as states). **Done 2026-11-26: docs/350** (11 open questions in its §17, none for Rodney; Q1-Q3 answered 2026-11-26; class table `docs/data/far-object-class-machines.csv`) | F>O | 60 | RX-5, ST-4, ST-7a | every census class has a row or an exception |
-| SD-3 | Mod | Boundary, hysteresis and the go-far / go-live contract (§3.5), with one repro per contract line | F>O | 45 | RX-1, SD-1 | repro list covers lines 1-8 |
+| SD-3 | Mod | Boundary, hysteresis and the go-far / go-live contract (§3.5), with one repro per contract line. **Done 2026-11-26: docs/355** (near scan on viewer movement, ring as a lead segment, parking mechanism c with EA sleep-forever and `Simulator.Wake`; 19 repros; 7 open points in its §8, none for Rodney) | F>O | 45 | RX-1, SD-1 | repro list covers lines 1-8 |
 | SD-4 | Mod | Lazy and proxy design: facade rows, id rule, save flush, stage ladder. **Save flush done 2026-11-26: docs/353** (hub on the static `LoadSaveManager` forwarders; 7 open questions in its §13, Q1 closed); facade rows, id rule and stages as docs/344 §3, §4, §6 | F>O | 60 | RX-9 | every "materialise" site listed; unknown-site default written |
 
 ### 6.3 Phase S: far-Sim state machine (21 packages)
@@ -413,8 +417,14 @@ only changes are spelled out. **Repo:** Mod = this repo; Atlas = Boundless Atlas
 
 ### 6.5 Phase L: lazy instantiation (13 packages)
 
+> **Parked 2026-11-26 (Atlas docs/011):** LZ-2 .. LZ-7 and LZ-9 (object record, strip, facade, object L2, L3 probe,
+> page-out API). **Kept:** LZ-1 (probe: bytes per class and lot) and LZ-8 (memory A/B, for far Sims). **Added:**
+> LZ-0, static read of the lot imposter allocation `0x5C32E2` and its callers (docs/215 gap G3), ~1 h, no game
+> run; it decides whether an imposter cap is a build. **Result 2026-11-26: not a build (docs/344 §9).** The rows below are kept for the record.
+
 | ID | Repo | Goal | M | Est | Dep | Gate |
 |---|---|---|---|---|---|---|
+| LZ-0 | RE | Static read of `0x5C32E2` and its callers (docs/215 gap G3). **Done 2026-11-26, docs/344 §9: not a build.** It is the untagged main-heap `Malloc` helper `0x5C32D0`; the measured row is 3-5 main heap cores triggered at world load; the only owner measured behind it is the lot message pool (docs/541, `[LotPool] Trim` exists). Left: pool peak on the first filled 4096 m load | - | done (~1 h) | - | verdict written; ledger docs/51 §629 |
 | LZ-1 | Mod | `[Diag] LazyProbe` (off, read-only): far objects by class, bytes per lot and object, hits per RX-2 site on far lots per sim-minute | F>O | 60 + smoke + 3 jobs | RX-2a, CP-0 | 3 worlds PASS; MB at stake and hit rate per site in a table |
 | LZ-2 | Mod | Lot record: write one parked far lot's objects to a record and read it back offline, no clear | F>O | 60 | SD-4, FO-5 | round-trip equal in selftest |
 | LZ-3 | Mod | Stage L1: strip and restore one far empty lot, ids and fields compared | F>O | 60 + 3 jobs | LZ-2, RX-3 | repro PASS; ids equal; script errors 0 |

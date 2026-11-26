@@ -10,6 +10,14 @@ It builds on docs/45 (object model), docs/50 (lifecycle), docs/25 and docs/26 (s
 docs/38 and docs/28 §5 (lot streaming). Claims taken from those docs are marked with the doc; claims read again or
 read new for this doc are marked [verified] with the address or file.
 
+> **Follow-up 2026-11-26:** Boundless Atlas docs/011 (2026-11-26, memory budget by consumer, "stream only what is heavy") keeps this verdict and narrows the work: far Sims as
+> `SimDescription` only is one of the two streaming targets for a filled 4096 m world and must hold from load (the
+> managed heap is never returned, §5); **objects stay resident at 4096 m**, so the object L2 pilot (§6, Z0-Z3) is
+> parked. Object paging survives only as Atlas reserve R1 (far furniture and leaf decor, allow-list). New
+> measurement owed here: a static read of the lot imposter allocation `0x5C32E2` (docs/215 gap G3), the largest
+> world-size consumer in that table [inferred]. **Done, §9:** it is the untagged main-heap `Malloc` helper, not an
+> imposter cache; no cap to build.
+
 ## 1. Verdict
 
 | Stage (docs/340 §3.6) | Verdict | Why, in one line |
@@ -293,3 +301,104 @@ walks gets that without destroying anything.
 
 Z1 and Z2 scale with nearby Sims and lots. Object L2 is the only item here whose value grows with world size; it is
 built to whole-lot granularity so a lot unload hook (docs/321 lane A) can drop its records.
+
+## 9. LZ-0: what `0x5C32E2` is (docs/215 gap G3, 2026-11-26)
+
+Static read of Steam 1.67 `game-copy/bin/TS3W.exe` with Capstone (call and immediate scans over `.text`, function
+bounds and names from the Ghidra export), plus a re-read of the three `alloc-sites4` logs of 2026-10-26 that docs/215
+row 3c came from. Nothing built or run. EA 1.69 not checked. Ledger: docs/51 §629.
+
+### 9.1 Answer
+
+- **`0x5C32E2` is not an imposter site.** It is the return address inside `0x5C32D0`, a six-instruction helper:
+  untagged `Malloc 0x4E69D0` on the main EA heap `[0x11CB864]`, flags 0 [verified]. No imposter texture and no lot
+  model is allocated through it. "Lot imposter block" in docs/215 came from the address range of the one sampled
+  caller, `0xAE00C5`, which is the add-core call of the lot message pool `0x11EB590` (docs/541) [verified].
+- **The 48-80 MB row is not owned bytes.** In the logs it is `k=virtual at=0x004E4E87 from=0x005C32E2`, `n=3` (CC job,
+  48 MB) and `n=5` (Buy/Build job, 80 MB): three and five 16 MB cores of the main heap whose creation was triggered
+  by a request that came through `0x5C32D0`. Each core then serves every user of the main heap. The count is the same
+  in the first and the last sample of both jobs and nothing was freed, so the cores date from the world load, not
+  from Buy cycles; "grows with lots shown / Buy cycles" in docs/215 is a difference between two runs [measured, logs].
+- **The only owner measured behind it** is the lot message pool: `k=heap at=0x005C32E2 from=0x00AE00C5`, 19.4 -> 25.9 MB
+  in 768 blocks (travel job) [measured, log]; 4.45 MiB on kit5 and 20.2 MiB on Bridgeport in the docs/541 census, with
+  99% of the slots free after the load [measured, docs/541].
+- **Bound by lots loaded, not lots shown** [inferred]: the pool grows to the largest number of lot messages alive at
+  once, which is the world-load burst (docs/541 §0), and it has 270 allocating callers in the lot code. Camera and
+  LOD do not enter. The kit5 / Bridgeport ratio (132 / 599 cores) follows world content.
+- **No cap, no LRU, no ini key in EA code:** the fixed pool adds cores and frees them only at exit (docs/541 §1);
+  main heap cores are released only at heap shutdown (docs/201 §12.2). No S3SS setting on either is listed in
+  docs/68; S3PP only changes the core size immediates (16 -> 4 MB, docs/201 §12.2), which makes each triggered core
+  smaller. Ours: `[LotPool] Trim=1` (docs/541, built, off by default) gives the free pool cores back to the main heap.
+- **Verdict: the imposter cap is not a build.** There is no imposter cache behind this address to cap or evict. The
+  part that scales with world size is already covered by `[LotPool] Trim`; what is left is to measure the pool peak
+  on the first filled 4096 m load (counters `lp*`, docs/541) and decide its default there.
+
+### 9.2 Who allocates through `0x5C32D0` [verified: scans]
+
+| Group | Sites | What |
+|---|---|---|
+| Static fixed pools, built by the pool constructor `0x4E43D0` (it stores `0x5C32D0` / `0x4E8590` as the default alloc / free callbacks; arguments of 0 keep them, `0x4E4350`) | 12 | see §9.3 |
+| Per-instance fixed pools that pass the pair themselves | 8 (`0x5C3ADE`, `0x5FEE35` .. `0x5FFA75`) | CAS preset and texture compositor op lists, items of 8-24 bytes |
+| Callback pairs handed to a library | `0x69234A` (text renderer set-up, with a realloc `0x6916A0`), `0x9E6043` (in-game ad SDK object) | library heaps |
+| Direct calls | 202 in 98 functions | 150 in `0x9F7810`-`0xA08562` (web service response parsing), 45 in `0xF612D3`-`0xF7E756` (network and UPnP code), 3 audio (`0x8A65C9`, `0x8A6EB9`, `0x8A7029`, the add-core paths of three pools below), `0x4E2C12`, `0x4E2D61` (thread create), `0x502135`, `0x502145` |
+
+Nothing in the lot imposter builder (`LotLODCreator`, docs/44 §6) is on this list. Its textures are D3D resources and
+its models go through tagged allocations and the resource system (docs/44, docs/278).
+
+### 9.3 The 12 static pools [verified: constructor arguments]
+
+Core bytes = (items per core + 2) x item size + 12 (`0x4E42F0`, docs/541 §1).
+
+| Pool | Item bytes | Core bytes | Allocator | Owner |
+|---|---|---|---|---|
+| `0x11CD8B4` | 0x19B30 | 13,684,332 (13.05 MiB) | `0x5748A0`, 21 callers | animation rig poses (docs/22) |
+| `0x11EB590` | 0x110 | 35,372 | `0xAE00A0`, 270 callers | lot messages (docs/541) |
+| `0x11DA028` | 0x388 | 117,532 | `0x8A6FF0` | audio |
+| `0x11D6718` | 0x80 | 16,652 | `0x76ADB0`, 45 callers | script-side message pool [owner inferred from the symbol name] |
+| `0x11D9FD0`, `0x11D9FFC`, `0x11D9D44` | 0x70, 0x18, 0x14 | 14,572 / 3,132 / 2,612 | `0x8A6590`, `0x8A6E80`, `0x8A0A30` | audio |
+| `0x11DA700`, `0x11DA7D0`, `0x11DA9B0` | 0x30, 0xB0, 0x64 | 6,252 / 22,892 / 13,012 | inline in `0x8D9D20`-`0x8FFCD0` | effects (Swarm) [owner inferred from the symbol names] |
+| `0x11E9118` | 0x60 | 12,492 | lock taken at 50+ sites in routing, footprint and physics code | routing / physics messages [inferred] |
+| `0x11D3F7C` | 0x40 | 4,236 (0x40 items per core) | `0x7425A0`, 24 callers | not named |
+
+- **Rig pose pool, new:** one core is 13.05 MiB for 130 poses and is never freed. The main heap sends a request of
+  128 KB or more that does not fit its top block to a direct `VirtualAlloc` block (threshold `+0x494` = 0x20000 from
+  `0x4E584B`, switch `+0x46D` = 1 from `0x4E5B3F`, branch at `0x4E6194`; the audio and Mono heaps switch it off,
+  docs/201 §12.2) [verified; an indirect option call on the main heap is not excluded]. So a rig pose core is either
+  carved from a fresh 16 MB core or is its own 13 MiB region. No `at=0x004E5130 from=0x005C32E2` row is in the top
+  rows of the travel log, so the live count is probably one core [inferred]. It follows Sims animating at once, not
+  lots.
+- Every other pool core is below 128 KB and comes from the 16 MB cores, which is why these requests can trigger a
+  core and show as the `k=virtual` row.
+
+### 9.4 Where a cap or evict would go
+
+- **Imposters:** nowhere at this address. The EA switch for dropping far imposters is the SGR key
+  `AllowImpostorUnload` (docs/581 §2.3), stored at `+0x396` by `0xAE38A1`. A scan for byte accesses with that
+  displacement finds that store and one store in an unrelated class (`0x48A6A3`), no reader, so the key looks dead
+  in 1.67 [inferred: an access through another base offset would not match]. Imposter memory itself was not
+  measured here; it sits in the resource cache and renderer rows (docs/215 rows 2 and 3a, Atlas docs/011 row 20).
+- **Lot message pool:** the hook already exists (`lptrim.cpp`, under the pool mutex `0x11EB5B0`, after each world
+  load). A hard cap at the add-core call `0xAE00C0` is not possible without back-pressure: the 270 callers get a
+  null slot when add-core fails [verified pop path; callers not read]. A trimmed core costs one 35 KB `Malloc` to add
+  again: no rebuild, no hitch.
+- **Main heap cores:** never returned (docs/201 §12.2); Apex and S3PP own that area (docs/68).
+
+### 9.5 Megabytes [inferred unless marked]
+
+| | 2048 m | 4096 m, four towns | 8192 m, two to three towns (Atlas content budget) | 8192 m, sixteen towns |
+|---|---|---|---|---|
+| Saved by an imposter cap at this site | 0 | 0 | 0 | 0 |
+| Lot message pool peak at load (linear in world content from the Bridgeport value) | 20-26 [measured] | 80-104 | 40-78 | 320-415 |
+| Given back to the main heap by `[LotPool] Trim` (about 99% of the peak) | 19-25 | 78-102 | 39-76 | 315-410 |
+
+The trim does not lower the address space at once: the freed blocks stay in the main heap and later requests reuse
+them, so the heap grows less afterwards (docs/541 §0). The peak during the load is unchanged.
+
+### 9.6 Open
+
+1. Pool peak on a filled 4096 m world (first load of the test world, `lp*` counters): is it linear, and does the
+   load drain messages between lots?
+2. Which request triggers each main heap core at load: `[MemDiag] AllocSitesOwners` on that load (Atlas M2).
+3. Live rig pose cores (one read of the core list at `0x11CD8C0`).
+4. Readers of `AllowImpostorUnload`, and bytes per shown imposter (not on this path).
+5. EA 1.69 addresses.
