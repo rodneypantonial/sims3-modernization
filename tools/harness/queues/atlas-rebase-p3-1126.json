@@ -1,0 +1,500 @@
+{
+  "note": "atlas-rebase-p3-1126: Boundless Atlas docs/022 §8.8.12 live rebase package P3 (seam compaction R-3, WM+0x46 / R-6, window sidecar and load hook 0xC6CF80, G map re-keys, Rd heap walk, T5 byte compare, T3 household watch), boundless-atlas branch feature/rebase-p3-1126. Four Sunset Valley jobs: heap-walk dry run, T6 slide -> save -> reload, T5 round-trip byte compare with GridKeys=1, T3 household clean ticks. Needs the queue key extraAsi (queue.ts from feature/atlas-main-queues-1126 or later), game-copy/atlas-rebase-p3/atlas.asi (sha256 pinned) and game-copy/mod-sets/atlas-rebase-p3. Dry run validated only; not run (written 2026-11-26).",
+  "agentPackage": "game-copy/ts3agent.package.m1126",
+  "stopQueueOnFail": false,
+  "regexCases": {
+    "^\\[Rewind\\] Park on: ": {
+      "match": [
+        "[Rewind] Park on: the route worker parks in its idle wait when Local\\rewind-ts3n-59840 asks"
+      ],
+      "noMatch": [
+        "[Rewind] PoolPark on: EA thread-pool workers wait for a job without the 500 ms idle end (004E1EEE, test-only)",
+        "FAIL [Rewind] Park: mapping Local\\rewind-ts3n-1 (err 5)"
+      ]
+    },
+    "^ts3native 0\\.36\\.306-m1126b ": {
+      "match": [
+        "ts3native 0.36.306-m1126b 2026-11-26 10:00:00"
+      ],
+      "noMatch": [
+        "ts3native 0.36.305-m1124d 2026-11-24 13:40:00",
+        "ts3native 0.36.306-m1126 2026-11-26 10:00:00"
+      ]
+    },
+    "^OK   ea fix: PortalFlagRefs ": {
+      "match": [
+        "OK   ea fix: PortalFlagRefs (docs/67 §30.5): lot portal blocked-flag writes through pairs outside R are skipped (0x0082A1CF, 0x0082B6B1)"
+      ],
+      "noMatch": [
+        "SKIP ea fix: PortalFlagRefs: bytes at 0x0082A1CF / 0x0082B6B1 differ (another mod or a probe build owns them): not installed",
+        "OK   ea fix: WorldAStarRefs (docs/67 §30): world A* neighbours outside the routing graph are skipped (0x00676F2A)"
+      ]
+    },
+    "^atlas 0\\.3\\.\\d+ .*\\brebase=4\\b": {
+      "match": [
+        "atlas 0.3.9 p1=2 loadA=4 w8192=1 rings=2 fz=1 rebase=4 oop=1 seed=1 built Nov 26 2026 22:58:36, TS3W.exe link stamp 0x52DEC247"
+      ],
+      "noMatch": [
+        "atlas 0.3.9 p1=2 loadA=4 w8192=1 rings=2 fz=1 rebase=3 oop=1 seed=1 built x",
+        "atlas 0.3.9 p1=2 rebase=40 built x"
+      ]
+    },
+    "^atlas:rebase self-check: PASS \\(\\d+ checks, 0 failed\\)$": {
+      "match": [
+        "atlas:rebase self-check: PASS (307 checks, 0 failed)"
+      ],
+      "noMatch": [
+        "atlas:rebase self-check: FAIL (307 checks, 4 failed)"
+      ]
+    },
+    "^atlas:rebase on \\(Enable=1, SliceMs=8, FallbackMs=200, Verbose=0\\), version 4, shape 77/77, 9 internal calls registered$": {
+      "match": [
+        "atlas:rebase on (Enable=1, SliceMs=8, FallbackMs=200, Verbose=0), version 4, shape 77/77, 9 internal calls registered"
+      ],
+      "noMatch": [
+        "atlas:rebase on (Enable=1, SliceMs=8, FallbackMs=200, Verbose=0), version 3, shape 74/74, 7 internal calls registered",
+        "atlas:rebase on (Enable=1, SliceMs=8, FallbackMs=200, Verbose=0), version 4, shape 76/77, 9 internal calls registered"
+      ]
+    },
+    "^atlas:rebase P3: load hook 0xC6CF80 on; G map sites 5/5 ": {
+      "match": [
+        "atlas:rebase P3: load hook 0xC6CF80 on; G map sites 5/5 (GridKeys=1); R-7 key sites 2/2 (I-patches not built); InferredSlots=0"
+      ],
+      "noMatch": [
+        "atlas:rebase P3: load hook 0xC6CF80 SKIP shape; G map sites 5/5 (GridKeys=0); R-7 key sites 2/2 (I-patches not built); InferredSlots=0",
+        "atlas:rebase P3: load hook 0xC6CF80 on; G map sites 4/5 (GridKeys=1, off: shape); R-7 key sites 2/2 (I-patches not built); InferredSlots=0"
+      ]
+    },
+    "^atlas:rebase script half ready \\(rebase-4\\), native version 4$": {
+      "match": [
+        "atlas:rebase script half ready (rebase-4), native version 4"
+      ],
+      "noMatch": [
+        "atlas:rebase script half ready (rebase-3), native version 3"
+      ]
+    },
+    "^atlas:rebase RESULT PASS identity step \\(0, 0\\) slots [1-9]\\d*$": {
+      "match": [
+        "atlas:rebase RESULT PASS identity step (0, 0) slots 6149"
+      ],
+      "noMatch": [
+        "atlas:rebase RESULT PASS identity step (0, 0) slots 0",
+        "atlas:rebase RESULT FAIL identity step (0, 0) slots 12"
+      ]
+    },
+    "^atlas:rebase pass Rd round trip \\(script half\\): objects [1-9]\\d* ": {
+      "match": [
+        "atlas:rebase pass Rd round trip (script half): objects 81234 (roots 3120, statics read 900 in 400 types, unread 50 in 20 types), fields 1, in the window 3"
+      ],
+      "noMatch": [
+        "atlas:rebase pass Rd dry run (script half): objects 81234 (roots 3120",
+        "atlas:rebase pass Rd round trip (script half): objects 0 (roots 0"
+      ]
+    },
+    "^atlas:rebase pass Rd dry run \\(script half\\): objects [1-9]\\d* ": {
+      "match": [
+        "atlas:rebase pass Rd dry run (script half): objects 81234 (roots 3120, statics read 900 in 400 types"
+      ],
+      "noMatch": [
+        "atlas:rebase pass Rd precheck (script half): objects 81234 (roots 3120",
+        "atlas:rebase pass Rd dry run (script half): objects 0 (roots 0"
+      ]
+    },
+    "^atlas:rebase Rd row: (shift|leave|refuse|unclassified) ": {
+      "match": [
+        "atlas:rebase Rd row: unclassified Sims3.Gameplay.Foo.mBar hits 3 (household scope 0, dropped column 0, inexact 0) first (100, 200)",
+        "atlas:rebase Rd row: shift Sims3.Gameplay.Objects.Vehicles.CarNpcManager.mTargetMatrix hits 1 (household scope 1, dropped column 0, inexact 0) first (1, 2)"
+      ],
+      "noMatch": [
+        "atlas:rebase Rd row: and 12 more keys",
+        "atlas:rebase Rd rows: unclassified x"
+      ]
+    },
+    "^atlas:rebase hub: RESULT PASS rebase walk -?32 0: objects [1-9]\\d* ": {
+      "match": [
+        "atlas:rebase hub: RESULT PASS rebase walk -32 0: objects 81234 (roots 3120, ...",
+        "atlas:rebase hub: RESULT PASS rebase walk 32 0: objects 5 (roots 1"
+      ],
+      "noMatch": [
+        "atlas:rebase hub: RESULT PASS rebase walk -32 0: objects 0 (roots 0",
+        "atlas:rebase hub: RESULT REFUSED command (use: rebase dx dz | rebase slide dx dz)"
+      ]
+    },
+    "^atlas:rebase RESULT (PASS roundtrip step \\((-?32, 0|0, -?32)\\)|REFUSED (binade|physics-root))": {
+      "match": [
+        "atlas:rebase RESULT PASS roundtrip step (-32, 0) slots 9000",
+        "atlas:rebase RESULT PASS roundtrip step (0, 32) slots 9000",
+        "atlas:rebase RESULT REFUSED binade: x"
+      ],
+      "noMatch": [
+        "atlas:rebase RESULT PASS identity step (0, 0) slots 9000",
+        "atlas:rebase RESULT FAIL roundtrip step (-32, 0) mismatches 3"
+      ]
+    },
+    "^atlas:rebase hub: slide check: window x \\[[-\\d.]+, [-\\d.]+\\) z \\[[-\\d.]+, [-\\d.]+\\), Sims in the dropped column \\d+ \\(household scope 0\\), paging on$": {
+      "match": [
+        "atlas:rebase hub: slide check: window x [0, 2048) z [0, 2048), Sims in the dropped column 2 (household scope 0), paging on"
+      ],
+      "noMatch": [
+        "atlas:rebase hub: slide check: window x [0, 2048) z [0, 2048), Sims in the dropped column 2 (household scope 1), paging on"
+      ]
+    },
+    "^atlas:rebase hub: RESULT REFUSED (native precheck \\(code -(9|10|12|13)\\)|one-way-unmapped-script: )": {
+      "match": [
+        "atlas:rebase hub: RESULT REFUSED native precheck (code -10)",
+        "atlas:rebase hub: RESULT REFUSED one-way-unmapped-script: unclassified script positions: 40 hits in 12 fields"
+      ],
+      "noMatch": [
+        "atlas:rebase hub: RESULT REFUSED native precheck (code -11)",
+        "atlas:rebase hub: RESULT REFUSED household-in-dropped-column: 1 household"
+      ]
+    },
+    "^atlas:rebase window: saved key [0-9a-f]{16} shift \\(0, 0\\) epoch 0 stash 0$": {
+      "match": [
+        "atlas:rebase window: saved key 0123456789abcdef shift (0, 0) epoch 0 stash 0"
+      ],
+      "noMatch": [
+        "atlas:rebase window: saved key 0123456789abcdef shift (-32, 0) epoch 1 stash 4",
+        "atlas:rebase window save: code -1"
+      ]
+    },
+    "^atlas:rebase window: load check key [0-9a-f]{16}: sidecar shift \\(0, 0\\), this world \\(0, 0\\), load resets [1-9]\\d*$": {
+      "match": [
+        "atlas:rebase window: load check key 0123456789abcdef: sidecar shift (0, 0), this world (0, 0), load resets 2"
+      ],
+      "noMatch": [
+        "atlas:rebase window: load check key 0123456789abcdef: sidecar shift (-32, 0), this world (0, 0), load resets 2",
+        "atlas:rebase window: load check key 0123456789abcdef: sidecar shift (0, 0), this world (0, 0), load resets 0"
+      ]
+    },
+    "^atlas:rebase (bytes: routing records [0-9A-F]{8} -> [0-9A-F]{8}, G keys .*: equal$|RESULT REFUSED (binade|physics-root))": {
+      "match": [
+        "atlas:rebase bytes: routing records 1A2B3C4D -> 1A2B3C4D, G keys 00FF00FF -> 00FF00FF (shoreline 40 -> 40, blocked 12 -> 12): equal",
+        "atlas:rebase RESULT REFUSED physics-root: x"
+      ],
+      "noMatch": [
+        "atlas:rebase bytes: routing records 1A2B3C4D -> 1A2B3C4E, G keys 00FF00FF -> 00FF00FF (shoreline 40 -> 40, blocked 12 -> 12): DIFFER",
+        "atlas:rebase bytes: routing records 1A2B3C4D -> 1A2B3C4D, G off 00000000 -> 00000000 (shoreline 0 -> 0, blocked 0 -> 0): equal"
+      ]
+    },
+    "^atlas:rebase bytes: .*: DIFFER$": {
+      "match": [
+        "atlas:rebase bytes: routing records 1A2B3C4D -> 1A2B3C4E, G off 00000000 -> 00000000 (shoreline 0 -> 0, blocked 0 -> 0): DIFFER"
+      ],
+      "noMatch": [
+        "atlas:rebase bytes: routing records 1A2B3C4D -> 1A2B3C4D, G off 00000000 -> 00000000 (shoreline 0 -> 0, blocked 0 -> 0): equal"
+      ]
+    },
+    "^atlas:rebase hub: RESULT PASS rebase hhwatch 600: clean ticks 600, dirty 0$": {
+      "match": [
+        "atlas:rebase hub: RESULT PASS rebase hhwatch 600: clean ticks 600, dirty 0"
+      ],
+      "noMatch": [
+        "atlas:rebase hub: RESULT PASS rebase hhwatch 600: clean ticks 599, dirty 1"
+      ]
+    },
+    "^atlas:rebase hhwatch tick ": {
+      "match": [
+        "atlas:rebase hhwatch tick 12: household Sims in the dropped column 1, household-held positions there 0"
+      ],
+      "noMatch": [
+        "atlas:rebase hub: RESULT PASS rebase hhwatch 600: clean ticks 600, dirty 0"
+      ]
+    },
+    "^atlas:rebase MISMATCH ": {
+      "match": [
+        "atlas:rebase MISMATCH holder object id 0x1"
+      ],
+      "noMatch": [
+        "atlas:rebase verify: slots 10, mismatches 0, physics drops 0"
+      ]
+    },
+    "^atlas:rebase (FAULT|ERROR|DAMAGED) ": {
+      "match": [
+        "atlas:rebase FAULT in pass O"
+      ],
+      "noMatch": [
+        "atlas:rebase gate out: 1.00 ms, frames 2, slices 1"
+      ]
+    },
+    "^atlas:rebase (hub: )?RESULT FAIL ": {
+      "match": [
+        "atlas:rebase RESULT FAIL roundtrip step (-32, 0)",
+        "atlas:rebase hub: RESULT FAIL fault (damaged)"
+      ],
+      "noMatch": [
+        "atlas:rebase RESULT PASS identity step (0, 0) slots 9"
+      ]
+    },
+    "^atlas:rebase (SKIP|off) ": {
+      "match": [
+        "atlas:rebase SKIP shape 0x66CE10",
+        "atlas:rebase off (Enable=0)"
+      ],
+      "noMatch": [
+        "atlas:rebase on (Enable=1, SliceMs=8, FallbackMs=200, Verbose=0), version 4, shape 77/77, 9 internal calls registered"
+      ]
+    },
+    "^atlas:rebase RESULT (PASS slide|CHECKED slide)": {
+      "match": [
+        "atlas:rebase RESULT PASS slide step (-32, 0) slots 100"
+      ],
+      "noMatch": [
+        "atlas:rebase RESULT REFUSED one-way-unmapped: 7 holders"
+      ]
+    },
+    "^atlas:rebase RESULT REFUSED (off|damaged|not-sim-thread|busy|mono-worker-unknown|mono-worker-busy|route-worker-unparkable|route-worker-busy|s3-ini-absent|main-not-running|list-changed|no-world|saving|no-routing-graph|no-object-or-physics-service|graph-shape|list-shape|out-of-memory|snapshot-full|step-|slide-|routing-rebuild-pending)": {
+      "match": [
+        "atlas:rebase RESULT REFUSED routing-rebuild-pending: WM+0x46 is set",
+        "atlas:rebase RESULT REFUSED route-worker-busy"
+      ],
+      "noMatch": [
+        "atlas:rebase RESULT REFUSED binade: x",
+        "atlas:rebase RESULT REFUSED one-way-unmapped: 7 holders"
+      ]
+    },
+    "^atlas:rebase window: check refused|^atlas:rebase window save: ": {
+      "match": [
+        "atlas:rebase window: check refused (key or folder)",
+        "atlas:rebase window save: code 3"
+      ],
+      "noMatch": [
+        "atlas:rebase window: saved key 0123456789abcdef shift (0, 0) epoch 0 stash 0"
+      ]
+    }
+  },
+  "jobs": [
+    {
+      "id": "atlas-rebase-p3-walk-sv",
+      "note": "[est 25 min] Atlas docs/022 §8.8.12 rebase P3 Rd heap-walk dry run on Sunset Valley (Baseline-SV): identity, rebase walk -32 0, rebase walk 32 0 (census only, nothing written), then a round trip with the heap walk. Pass: identity PASS, two dry-run Rd lines with Rd rows and RESULT PASS rebase walk, round trip PASS or REFUSED (binade, physics-root), no MISMATCH; the one-way verdict in the walk lines is the finding (expected blocked).",
+      "asi": "game-copy/ts3native.asi.m1126b",
+      "iniBase": "game-copy/ts3native.ini.m1126b",
+      "fixesPackage": "game-copy/ts3fixes.package.m1126b",
+      "modSet": "game-copy/mod-sets/atlas-rebase-p3",
+      "rewind": false,
+      "noiseCheck": false,
+      "scriptErrorsMax": 0,
+      "ini": {
+        "Rewind.Park": 1
+      },
+      "pinReason": "master set m1126b (0.36.306-m1126b asi + ini, ts3fixes m1126b, agent m1126); no sims3-modernization code change in this lane. Job ini: Rewind.Park=1 (the gate parks the route worker through that channel); [MonoThread] Mode stays as m1126b ships it (1): the gate waits until that worker is idle. Extra module: boundless-atlas atlas.asi from branch feature/rebase-p2-1126 (Atlas main 0.3.6 + rebase=3; game-copy/atlas-rebase-p3/atlas.asi, bytes pinned by extraAsi.sha256) and its script half as mod set game-copy/mod-sets/atlas-rebase-p3 (atlas.package sha256 71a3fcf614bb299789eedc19fdd8cb80aa847d366767d2543530252a0419ac09, build rebase-3 read back by the \"script half ready\" line).",
+      "save": "Baseline-SV",
+      "timeoutMin": 50,
+      "extraAsi": {
+        "asi": "game-copy/atlas-rebase-p3/atlas.asi",
+        "sha256": "2b863511d335e0e2dc6a1361c450592e4b68fd1e50ea5104ed87b0e86c3a481f",
+        "ini": {
+          "WorldSize.PhysicsRootM": 0,
+          "Rebase.Enable": 1,
+          "Rebase.SliceMs": 8,
+          "Rebase.FallbackMs": 200,
+          "Rebase.Verbose": 0,
+          "Rebase.GridKeys": 1,
+          "Rebase.InferredSlots": 0
+        },
+        "logRequire": {
+          "^atlas 0\\.3\\.\\d+ .*\\brebase=4\\b": 1,
+          "^atlas:rebase self-check: PASS \\(\\d+ checks, 0 failed\\)$": 1,
+          "^atlas:rebase on \\(Enable=1, SliceMs=8, FallbackMs=200, Verbose=0\\), version 4, shape 77/77, 9 internal calls registered$": 1,
+          "^atlas:rebase P3: load hook 0xC6CF80 on; G map sites 5/5 ": 1,
+          "^atlas:rebase script half ready \\(rebase-4\\), native version 4$": 1,
+          "^atlas:rebase RESULT PASS identity step \\(0, 0\\) slots [1-9]\\d*$": 1,
+          "^atlas:rebase pass Rd dry run \\(script half\\): objects [1-9]\\d* ": 2,
+          "^atlas:rebase Rd row: (shift|leave|refuse|unclassified) ": 1,
+          "^atlas:rebase hub: RESULT PASS rebase walk -?32 0: objects [1-9]\\d* ": 2,
+          "^atlas:rebase pass Rd round trip \\(script half\\): objects [1-9]\\d* ": 1,
+          "^atlas:rebase RESULT (PASS roundtrip step \\((-?32, 0|0, -?32)\\)|REFUSED (binade|physics-root))": 1
+        },
+        "logForbid": {
+          "^atlas:rebase MISMATCH ": 0,
+          "^atlas:rebase (FAULT|ERROR|DAMAGED) ": 0,
+          "^atlas:rebase (hub: )?RESULT FAIL ": 0,
+          "^atlas:rebase (SKIP|off) ": 0,
+          "^atlas:rebase RESULT (PASS slide|CHECKED slide)": 0,
+          "^atlas:rebase RESULT REFUSED (off|damaged|not-sim-thread|busy|mono-worker-unknown|mono-worker-busy|route-worker-unparkable|route-worker-busy|s3-ini-absent|main-not-running|list-changed|no-world|saving|no-routing-graph|no-object-or-physics-service|graph-shape|list-shape|out-of-memory|snapshot-full|step-|slide-|routing-rebuild-pending)": 0,
+          "^atlas:rebase bytes: .*: DIFFER$": 0,
+          "^atlas:rebase window: check refused|^atlas:rebase window save: ": 0
+        }
+      },
+      "run": {
+        "repro": "atlas-rebase-p3-walk-sv"
+      },
+      "logRequire": {
+        "^ts3native 0\\.36\\.306-m1126b ": 1,
+        "^\\[Rewind\\] Park on: ": 1
+      }
+    },
+    {
+      "id": "atlas-rebase-p3-t6-sv",
+      "note": "[est 20 min] Atlas docs/022 §8.8.12 rebase P3 T6 (docs/038 §7) on Sunset Valley: rebase slide -32 0 (expected REFUSED), save as AtlasRebaseP3-T6, reload it in the same session, identity. Pass: slide check line (household scope 0, paging on) and a refusal before any write, window: saved line with shift (0, 0), window: load check line after the reload, script half ready twice, identity PASS, not damaged. [PagedLots] Probe=1 so the slide passes paging-off.",
+      "asi": "game-copy/ts3native.asi.m1126b",
+      "iniBase": "game-copy/ts3native.ini.m1126b",
+      "fixesPackage": "game-copy/ts3fixes.package.m1126b",
+      "modSet": "game-copy/mod-sets/atlas-rebase-p3",
+      "rewind": false,
+      "noiseCheck": false,
+      "scriptErrorsMax": 0,
+      "ini": {
+        "Rewind.Park": 1
+      },
+      "pinReason": "master set m1126b (0.36.306-m1126b asi + ini, ts3fixes m1126b, agent m1126); no sims3-modernization code change in this lane. Job ini: Rewind.Park=1 (the gate parks the route worker through that channel); [MonoThread] Mode stays as m1126b ships it (1): the gate waits until that worker is idle. Extra module: boundless-atlas atlas.asi from branch feature/rebase-p2-1126 (Atlas main 0.3.6 + rebase=3; game-copy/atlas-rebase-p3/atlas.asi, bytes pinned by extraAsi.sha256) and its script half as mod set game-copy/mod-sets/atlas-rebase-p3 (atlas.package sha256 71a3fcf614bb299789eedc19fdd8cb80aa847d366767d2543530252a0419ac09, build rebase-3 read back by the \"script half ready\" line).",
+      "save": "Baseline-SV",
+      "timeoutMin": 45,
+      "extraAsi": {
+        "asi": "game-copy/atlas-rebase-p3/atlas.asi",
+        "sha256": "2b863511d335e0e2dc6a1361c450592e4b68fd1e50ea5104ed87b0e86c3a481f",
+        "ini": {
+          "WorldSize.PhysicsRootM": 0,
+          "Rebase.Enable": 1,
+          "Rebase.SliceMs": 8,
+          "Rebase.FallbackMs": 200,
+          "Rebase.Verbose": 0,
+          "Rebase.GridKeys": 1,
+          "Rebase.InferredSlots": 0,
+          "PagedLots.Probe": 1
+        },
+        "logRequire": {
+          "^atlas 0\\.3\\.\\d+ .*\\brebase=4\\b": 1,
+          "^atlas:rebase self-check: PASS \\(\\d+ checks, 0 failed\\)$": 1,
+          "^atlas:rebase on \\(Enable=1, SliceMs=8, FallbackMs=200, Verbose=0\\), version 4, shape 77/77, 9 internal calls registered$": 1,
+          "^atlas:rebase P3: load hook 0xC6CF80 on; G map sites 5/5 ": 1,
+          "^atlas:rebase script half ready \\(rebase-4\\), native version 4$": 2,
+          "^atlas:rebase hub: slide check: window x \\[[-\\d.]+, [-\\d.]+\\) z \\[[-\\d.]+, [-\\d.]+\\), Sims in the dropped column \\d+ \\(household scope 0\\), paging on$": 1,
+          "^atlas:rebase hub: RESULT REFUSED (native precheck \\(code -(9|10|12|13)\\)|one-way-unmapped-script: )": 1,
+          "^atlas:rebase window: saved key [0-9a-f]{16} shift \\(0, 0\\) epoch 0 stash 0$": 1,
+          "^atlas:rebase window: load check key [0-9a-f]{16}: sidecar shift \\(0, 0\\), this world \\(0, 0\\), load resets [1-9]\\d*$": 1,
+          "^atlas:rebase RESULT PASS identity step \\(0, 0\\) slots [1-9]\\d*$": 1
+        },
+        "logForbid": {
+          "^atlas:rebase MISMATCH ": 0,
+          "^atlas:rebase (FAULT|ERROR|DAMAGED) ": 0,
+          "^atlas:rebase (hub: )?RESULT FAIL ": 0,
+          "^atlas:rebase (SKIP|off) ": 0,
+          "^atlas:rebase RESULT (PASS slide|CHECKED slide)": 0,
+          "^atlas:rebase RESULT REFUSED (off|damaged|not-sim-thread|busy|mono-worker-unknown|mono-worker-busy|route-worker-unparkable|route-worker-busy|s3-ini-absent|main-not-running|list-changed|no-world|saving|no-routing-graph|no-object-or-physics-service|graph-shape|list-shape|out-of-memory|snapshot-full|step-|slide-|routing-rebuild-pending)": 0,
+          "^atlas:rebase bytes: .*: DIFFER$": 0,
+          "^atlas:rebase window: check refused|^atlas:rebase window save: ": 0
+        }
+      },
+      "run": {
+        "repro": "atlas-rebase-p3-t6-sv"
+      },
+      "logRequire": {
+        "^ts3native 0\\.36\\.306-m1126b ": 1,
+        "^\\[Rewind\\] Park on: ": 1
+      }
+    },
+    {
+      "id": "atlas-rebase-p3-t5-sv",
+      "note": "[est 20 min] Atlas docs/022 §8.8.12 rebase P3 T5 on Sunset Valley with [Rebase] GridKeys=1: east-then-west, west-then-east and north-then-south one-chunk round trips; each logs a bytes: line (routing record area and G map hashes before and after). Pass: 3 bytes lines equal or REFUSED (binade, physics-root), never DIFFER or MISMATCH.",
+      "asi": "game-copy/ts3native.asi.m1126b",
+      "iniBase": "game-copy/ts3native.ini.m1126b",
+      "fixesPackage": "game-copy/ts3fixes.package.m1126b",
+      "modSet": "game-copy/mod-sets/atlas-rebase-p3",
+      "rewind": false,
+      "noiseCheck": false,
+      "scriptErrorsMax": 0,
+      "ini": {
+        "Rewind.Park": 1
+      },
+      "pinReason": "master set m1126b (0.36.306-m1126b asi + ini, ts3fixes m1126b, agent m1126); no sims3-modernization code change in this lane. Job ini: Rewind.Park=1 (the gate parks the route worker through that channel); [MonoThread] Mode stays as m1126b ships it (1): the gate waits until that worker is idle. Extra module: boundless-atlas atlas.asi from branch feature/rebase-p2-1126 (Atlas main 0.3.6 + rebase=3; game-copy/atlas-rebase-p3/atlas.asi, bytes pinned by extraAsi.sha256) and its script half as mod set game-copy/mod-sets/atlas-rebase-p3 (atlas.package sha256 71a3fcf614bb299789eedc19fdd8cb80aa847d366767d2543530252a0419ac09, build rebase-3 read back by the \"script half ready\" line).",
+      "save": "Baseline-SV",
+      "timeoutMin": 45,
+      "extraAsi": {
+        "asi": "game-copy/atlas-rebase-p3/atlas.asi",
+        "sha256": "2b863511d335e0e2dc6a1361c450592e4b68fd1e50ea5104ed87b0e86c3a481f",
+        "ini": {
+          "WorldSize.PhysicsRootM": 0,
+          "Rebase.Enable": 1,
+          "Rebase.SliceMs": 8,
+          "Rebase.FallbackMs": 200,
+          "Rebase.Verbose": 0,
+          "Rebase.GridKeys": 1,
+          "Rebase.InferredSlots": 0
+        },
+        "logRequire": {
+          "^atlas 0\\.3\\.\\d+ .*\\brebase=4\\b": 1,
+          "^atlas:rebase self-check: PASS \\(\\d+ checks, 0 failed\\)$": 1,
+          "^atlas:rebase on \\(Enable=1, SliceMs=8, FallbackMs=200, Verbose=0\\), version 4, shape 77/77, 9 internal calls registered$": 1,
+          "^atlas:rebase P3: load hook 0xC6CF80 on; G map sites 5/5 ": 1,
+          "^atlas:rebase script half ready \\(rebase-4\\), native version 4$": 1,
+          "^atlas:rebase (bytes: routing records [0-9A-F]{8} -> [0-9A-F]{8}, G keys .*: equal$|RESULT REFUSED (binade|physics-root))": 3,
+          "^atlas:rebase RESULT (PASS roundtrip step \\((-?32, 0|0, -?32)\\)|REFUSED (binade|physics-root))": 3
+        },
+        "logForbid": {
+          "^atlas:rebase MISMATCH ": 0,
+          "^atlas:rebase (FAULT|ERROR|DAMAGED) ": 0,
+          "^atlas:rebase (hub: )?RESULT FAIL ": 0,
+          "^atlas:rebase (SKIP|off) ": 0,
+          "^atlas:rebase RESULT (PASS slide|CHECKED slide)": 0,
+          "^atlas:rebase RESULT REFUSED (off|damaged|not-sim-thread|busy|mono-worker-unknown|mono-worker-busy|route-worker-unparkable|route-worker-busy|s3-ini-absent|main-not-running|list-changed|no-world|saving|no-routing-graph|no-object-or-physics-service|graph-shape|list-shape|out-of-memory|snapshot-full|step-|slide-|routing-rebuild-pending)": 0,
+          "^atlas:rebase bytes: .*: DIFFER$": 0,
+          "^atlas:rebase window: check refused|^atlas:rebase window save: ": 0
+        }
+      },
+      "run": {
+        "repro": "atlas-rebase-p3-t5-sv"
+      },
+      "logRequire": {
+        "^ts3native 0\\.36\\.306-m1126b ": 1,
+        "^\\[Rewind\\] Park on: ": 1
+      }
+    },
+    {
+      "id": "atlas-rebase-p3-t3-sv",
+      "note": "[est 15 min] Atlas docs/022 §8.8.12 rebase P3 T3 on Sunset Valley: rebase hhwatch 600 -32 0 and 600 32 0 (count only). Pass: both RESULT PASS with clean ticks 600, dirty 0; no hhwatch tick line.",
+      "asi": "game-copy/ts3native.asi.m1126b",
+      "iniBase": "game-copy/ts3native.ini.m1126b",
+      "fixesPackage": "game-copy/ts3fixes.package.m1126b",
+      "modSet": "game-copy/mod-sets/atlas-rebase-p3",
+      "rewind": false,
+      "noiseCheck": false,
+      "scriptErrorsMax": 0,
+      "ini": {
+        "Rewind.Park": 1
+      },
+      "pinReason": "master set m1126b (0.36.306-m1126b asi + ini, ts3fixes m1126b, agent m1126); no sims3-modernization code change in this lane. Job ini: Rewind.Park=1 (the gate parks the route worker through that channel); [MonoThread] Mode stays as m1126b ships it (1): the gate waits until that worker is idle. Extra module: boundless-atlas atlas.asi from branch feature/rebase-p2-1126 (Atlas main 0.3.6 + rebase=3; game-copy/atlas-rebase-p3/atlas.asi, bytes pinned by extraAsi.sha256) and its script half as mod set game-copy/mod-sets/atlas-rebase-p3 (atlas.package sha256 71a3fcf614bb299789eedc19fdd8cb80aa847d366767d2543530252a0419ac09, build rebase-3 read back by the \"script half ready\" line).",
+      "save": "Baseline-SV",
+      "timeoutMin": 40,
+      "extraAsi": {
+        "asi": "game-copy/atlas-rebase-p3/atlas.asi",
+        "sha256": "2b863511d335e0e2dc6a1361c450592e4b68fd1e50ea5104ed87b0e86c3a481f",
+        "ini": {
+          "WorldSize.PhysicsRootM": 0,
+          "Rebase.Enable": 1,
+          "Rebase.SliceMs": 8,
+          "Rebase.FallbackMs": 200,
+          "Rebase.Verbose": 0,
+          "Rebase.GridKeys": 1,
+          "Rebase.InferredSlots": 0
+        },
+        "logRequire": {
+          "^atlas 0\\.3\\.\\d+ .*\\brebase=4\\b": 1,
+          "^atlas:rebase self-check: PASS \\(\\d+ checks, 0 failed\\)$": 1,
+          "^atlas:rebase on \\(Enable=1, SliceMs=8, FallbackMs=200, Verbose=0\\), version 4, shape 77/77, 9 internal calls registered$": 1,
+          "^atlas:rebase P3: load hook 0xC6CF80 on; G map sites 5/5 ": 1,
+          "^atlas:rebase script half ready \\(rebase-4\\), native version 4$": 1,
+          "^atlas:rebase hub: RESULT PASS rebase hhwatch 600: clean ticks 600, dirty 0$": 2
+        },
+        "logForbid": {
+          "^atlas:rebase MISMATCH ": 0,
+          "^atlas:rebase (FAULT|ERROR|DAMAGED) ": 0,
+          "^atlas:rebase (hub: )?RESULT FAIL ": 0,
+          "^atlas:rebase (SKIP|off) ": 0,
+          "^atlas:rebase RESULT (PASS slide|CHECKED slide)": 0,
+          "^atlas:rebase RESULT REFUSED (off|damaged|not-sim-thread|busy|mono-worker-unknown|mono-worker-busy|route-worker-unparkable|route-worker-busy|s3-ini-absent|main-not-running|list-changed|no-world|saving|no-routing-graph|no-object-or-physics-service|graph-shape|list-shape|out-of-memory|snapshot-full|step-|slide-|routing-rebuild-pending)": 0,
+          "^atlas:rebase bytes: .*: DIFFER$": 0,
+          "^atlas:rebase window: check refused|^atlas:rebase window save: ": 0,
+          "^atlas:rebase hhwatch tick ": 0
+        }
+      },
+      "run": {
+        "repro": "atlas-rebase-p3-t3-sv"
+      },
+      "logRequire": {
+        "^ts3native 0\\.36\\.306-m1126b ": 1,
+        "^\\[Rewind\\] Park on: ": 1
+      }
+    }
+  ]
+}
