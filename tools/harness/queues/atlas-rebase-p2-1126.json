@@ -21,13 +21,16 @@
         "ts3native 0.36.306-m1126 2026-11-26 10:00:00"
       ]
     },
-    "^atlas 0\\.3\\.6 .*\\brebase=3 built ": {
+    "^atlas 0\\.3\\.\\d+ .*\\brebase=3\\b": {
       "match": [
-        "atlas 0.3.6 p1=2 loadA=4 w8192=1 rings=2 fz=1 rebase=3 built Nov 26 2026 21:35:17, TS3W.exe link stamp 0x52DEC247"
+        "atlas 0.3.6 p1=2 loadA=4 w8192=1 rings=2 fz=1 rebase=3 built Nov 26 2026 21:35:17, TS3W.exe link stamp 0x52DEC247",
+        "atlas 0.3.9 p1=2 loadA=4 w8192=1 rings=2 fz=1 rebase=3 oop=1 seed=1 built Nov 26 2026 22:42:00, TS3W.exe link stamp 0x52DEC247"
       ],
       "noMatch": [
         "atlas 0.3.6 p1=2 loadA=4 w8192=1 rings=2 fz=1 rebase=2 built Nov 26 2026 18:00:00, TS3W.exe link stamp 0x52DEC247",
-        "atlas 0.2.2-rebase1 built Nov 26 2026 15:30:00, TS3W.exe link stamp 0x52DEC247"
+        "atlas 0.2.2-rebase1 built Nov 26 2026 15:30:00, TS3W.exe link stamp 0x52DEC247",
+        "atlas 0.3.9 p1=2 loadA=4 w8192=1 rings=2 fz=1 rebase=4 oop=1 seed=1 built Nov 26 2026 22:52:12, TS3W.exe link stamp 0x52DEC247",
+        "atlas 0.3.9 p1=2 rebase=30 oop=1 built x"
       ]
     },
     "^atlas:rebase self-check: PASS \\(\\d+ checks, 0 failed\\)$": {
@@ -337,7 +340,7 @@
           "Rebase.Verbose": 0
         },
         "logRequire": {
-          "^atlas 0\\.3\\.6 .*\\brebase=3 built ": 1,
+          "^atlas 0\\.3\\.\\d+ .*\\brebase=3\\b": 1,
           "^atlas:rebase self-check: PASS \\(\\d+ checks, 0 failed\\)$": 1,
           "^atlas:rebase on \\(Enable=1, SliceMs=8, FallbackMs=200, Verbose=0\\), version 3, shape 74/74, 7 internal calls registered$": 1,
           "^atlas:rebase script half ready \\(rebase-3\\), native version 3$": 1,
@@ -373,7 +376,7 @@
     },
     {
       "id": "atlas-rebase-p2-strip-8192",
-      "note": "[est 20 min] Atlas docs/022 §8.8.11 rebase P2 on AtlasStrip_8192.world (new game, no household; [World8192] Routing=1 PaintIndex=1 PhysicsRoot=1, Default.ini SceneQuadTree=8192,512,8, s3 [EaCrashFixes] PortalFlagRefs=0 as in atlas-8192-load-strip-8192; [PagedLots] Probe=1 so the slide gets past paging-off). rebase 0 0, rebase -32 0, rebase slide -32 0, rebase 0 0. Pass: identities PASS, the round trip PASS or REFUSED (binade, physics-root), the slide logs its slide-check line (household scope 0, paging on), the native dry run (gate in slide-check, precheck slide naming the unmapped holders) and RESULT REFUSED one-way-unmapped or dropped-column-occupied, never PASS; no script error. The world needs PaintIndex=1 to load.",
+      "note": "[est 20 min] Atlas docs/022 §8.8.11 rebase P2 on AtlasStrip_8192.world (new game, no household; [World8192] Routing=1 PaintIndex=1 PhysicsRoot=1, Default.ini SceneQuadTree=8192,512,8, s3 [EaCrashFixes] PortalFlagRefs=0 as in atlas-8192-load-strip-8192; [PagedLots] Probe=1 so the slide gets past paging-off). rebase 0 0, rebase -32 0, rebase slide -32 0, rebase 0 0. Pass: identities PASS, the round trip PASS or REFUSED (binade, physics-root), the slide logs its slide-check line (household scope 0, paging on), the native dry run (gate in slide-check, precheck slide naming the unmapped holders) and RESULT REFUSED one-way-unmapped or dropped-column-occupied, never PASS; no script error. The world needs PaintIndex=1 to load. Depends on: AtlasStrip_8192.world installed (Atlas tools world-empty.ts build --strip, then world-gen.ts install; queue atlas-8192-patches-1126) and the W8192 patches in this atlas.asi. Fail-fast prep: the repro calls Atlas.RebaseNative.Version at the menu (throws at once when the rebase internal calls are absent), and load_world refuses an uninstalled world with \"unknown world file\" before any wait.",
       "asi": "game-copy/ts3native.asi.m1126b",
       "iniBase": "game-copy/ts3native.ini.m1126b",
       "fixesPackage": "game-copy/ts3fixes.package.m1126b",
@@ -409,7 +412,7 @@
           "Rebase.Verbose": 0
         },
         "logRequire": {
-          "^atlas 0\\.3\\.6 .*\\brebase=3 built ": 1,
+          "^atlas 0\\.3\\.\\d+ .*\\brebase=3\\b": 1,
           "^atlas:rebase self-check: PASS \\(\\d+ checks, 0 failed\\)$": 1,
           "^atlas:rebase on \\(Enable=1, SliceMs=8, FallbackMs=200, Verbose=0\\), version 3, shape 74/74, 7 internal calls registered$": 1,
           "^atlas:rebase script half ready \\(rebase-3\\), native version 3$": 1,

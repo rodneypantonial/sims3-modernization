@@ -126999,6 +126999,13 @@
         "note": "menu quiet"
       },
       {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.RebaseNative.Version"
+        },
+        "note": "fail-fast prep: atlas.asi with [Rebase] Enable=1 registered the rebase internal calls (throws at once otherwise); an uninstalled world fails the load_world step below with unknown world file"
+      },
+      {
         "cmd": "dialog_expect",
         "args": {
           "seconds": 600,
