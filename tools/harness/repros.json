@@ -133998,6 +133998,28 @@
       {
         "cmd": "reflect_call",
         "args": {
+          "path": "Atlas.AtlasNative.Groups"
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.AtlasNative.Groups"
+          },
+          "all": [
+            {
+              "path": "freeze",
+              "equals": true
+            }
+          ],
+          "everyS": 2,
+          "maxS": 120,
+          "hollow": "atlas.asi never set the freeze internal-call flags (atlas.log: no 'atlas:icalls freeze:' line; look for 'atlas:icalls ... waiting' or SKIP)"
+        },
+        "note": "wait for atlas.asi internal calls (freeze) before the first reflect_call into native code: AtlasNative.Groups never calls a missing call, a second call to a missing one crashes at EIP 0 (boundless-atlas docs/031 §12, §15)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
           "path": "Atlas.Freeze.State"
         },
         "waitS": 1,
@@ -134377,6 +134399,28 @@
       {
         "cmd": "reflect_call",
         "args": {
+          "path": "Atlas.AtlasNative.Groups"
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.AtlasNative.Groups"
+          },
+          "all": [
+            {
+              "path": "freeze",
+              "equals": true
+            }
+          ],
+          "everyS": 2,
+          "maxS": 120,
+          "hollow": "atlas.asi never set the freeze internal-call flags (atlas.log: no 'atlas:icalls freeze:' line; look for 'atlas:icalls ... waiting' or SKIP)"
+        },
+        "note": "wait for atlas.asi internal calls (freeze) before the first reflect_call into native code: AtlasNative.Groups never calls a missing call, a second call to a missing one crashes at EIP 0 (boundless-atlas docs/031 §12, §15)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
           "path": "Atlas.Freeze.State"
         },
         "waitS": 1,
@@ -134695,6 +134739,28 @@
     "note": "Never run (written 2026-11-26 without the game). Needs the queue key extraAsi, game-copy/atlas-park3/atlas.asi and game-copy/mod-sets/atlas-park3 (boundless-atlas feature/frozen-park-1126 on Atlas 0.3.10, freeze 0.2.1-fz2, park 0.3.0-pk3, asi fz=3). Household autonomy off only until the park is applied (safe point), then on again for the selected member; the parked Sim keeps the harness step, so its counter compares equal at the release. The NPC is the nearest Sim not of the household (Park probe social). N = 120 sim-minutes at fast speed for the NPC queue to drain.",
     "expect": "park PASS; probe social queued True; insertBlocked > 0; probeNpcQueue 0 and not routing within 120 sim-minutes; unpark PASS (auto) insert > 0, drift 0.000; check PASS segments 1 diffs 0; no script error",
     "steps": [
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.AtlasNative.Groups"
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.AtlasNative.Groups"
+          },
+          "all": [
+            {
+              "path": "freeze",
+              "equals": true
+            }
+          ],
+          "everyS": 2,
+          "maxS": 120,
+          "hollow": "atlas.asi never set the freeze internal-call flags (atlas.log: no 'atlas:icalls freeze:' line; look for 'atlas:icalls ... waiting' or SKIP)"
+        },
+        "note": "wait for atlas.asi internal calls (freeze) before the first reflect_call into native code: AtlasNative.Groups never calls a missing call, a second call to a missing one crashes at EIP 0 (boundless-atlas docs/031 §12, §15)"
+      },
       {
         "cmd": "reflect_call",
         "args": {
@@ -135155,6 +135221,28 @@
       {
         "cmd": "reflect_call",
         "args": {
+          "path": "Atlas.AtlasNative.Groups"
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.AtlasNative.Groups"
+          },
+          "all": [
+            {
+              "path": "freeze",
+              "equals": true
+            }
+          ],
+          "everyS": 2,
+          "maxS": 120,
+          "hollow": "atlas.asi never set the freeze internal-call flags (atlas.log: no 'atlas:icalls freeze:' line; look for 'atlas:icalls ... waiting' or SKIP)"
+        },
+        "note": "wait for atlas.asi internal calls (freeze) before the first reflect_call into native code: AtlasNative.Groups never calls a missing call, a second call to a missing one crashes at EIP 0 (boundless-atlas docs/031 §12, §15)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
           "path": "Atlas.Freeze.State"
         },
         "waitS": 1,
@@ -135452,6 +135540,32 @@
           "placement": true
         },
         "note": "local: the scratch save and the placement files of an earlier run (scratch-files.ts)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.AtlasNative.Groups"
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.AtlasNative.Groups"
+          },
+          "all": [
+            {
+              "path": "freeze",
+              "equals": true
+            },
+            {
+              "path": "place",
+              "equals": true
+            }
+          ],
+          "everyS": 2,
+          "maxS": 120,
+          "hollow": "atlas.asi never set the freeze / place internal-call flags (atlas.log: no 'atlas:icalls freeze:' or 'atlas:icalls place:' line; look for 'atlas:icalls ... waiting' or SKIP)"
+        },
+        "note": "wait for atlas.asi internal calls (freeze, place) before the first reflect_call into native code: AtlasNative.Groups never calls a missing call, a second call to a missing one crashes at EIP 0 (boundless-atlas docs/031 §12, §15)"
       },
       {
         "cmd": "reflect_call",
@@ -136050,6 +136164,32 @@
       {
         "cmd": "reflect_call",
         "args": {
+          "path": "Atlas.AtlasNative.Groups"
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.AtlasNative.Groups"
+          },
+          "all": [
+            {
+              "path": "freeze",
+              "equals": true
+            },
+            {
+              "path": "place",
+              "equals": true
+            }
+          ],
+          "everyS": 2,
+          "maxS": 120,
+          "hollow": "atlas.asi never set the freeze / place internal-call flags (atlas.log: no 'atlas:icalls freeze:' or 'atlas:icalls place:' line; look for 'atlas:icalls ... waiting' or SKIP)"
+        },
+        "note": "wait for atlas.asi internal calls (freeze, place) before the first reflect_call into native code: AtlasNative.Groups never calls a missing call, a second call to a missing one crashes at EIP 0 (boundless-atlas docs/031 §12, §15)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
           "path": "Atlas.Freeze.State"
         },
         "waitS": 1,
@@ -136421,6 +136561,28 @@
           "placement": true
         },
         "note": "local, end of the queue: the scratch save and the placement files go (this job loads Baseline-SV)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.AtlasNative.Groups"
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.AtlasNative.Groups"
+          },
+          "all": [
+            {
+              "path": "freeze",
+              "equals": true
+            }
+          ],
+          "everyS": 2,
+          "maxS": 120,
+          "hollow": "atlas.asi never set the freeze internal-call flags (atlas.log: no 'atlas:icalls freeze:' line; look for 'atlas:icalls ... waiting' or SKIP)"
+        },
+        "note": "wait for atlas.asi internal calls (freeze) before the first reflect_call into native code: AtlasNative.Groups never calls a missing call, a second call to a missing one crashes at EIP 0 (boundless-atlas docs/031 §12, §15)"
       },
       {
         "cmd": "reflect_call",
