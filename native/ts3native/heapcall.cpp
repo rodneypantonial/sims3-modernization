@@ -14,7 +14,7 @@
 //     thread with a 30 s wait, so a held loader or heap lock costs a timeout, never a hang.
 // Rate limit: 48 lines (heap eip) + 8 lines (C0000096 / C000001D) + 2 dumps per process. Log only: XcptLog goes on as before
 // and returns EXCEPTION_CONTINUE_SEARCH (the game's handlers and Windows decide as without it).
-// m1124g tags (docs/260 §9, docs/51 §610):
+// m1124g tags (docs/260 §9, docs/51 §948):
 //   - " in GC heap sect N" after the eip region when eip lies in a Boehm heap section (GC_heap_sects 0x122D714 {start, bytes},
 //     GC_n_heap_sects [0x11F2FC0], docs/198 §3.2): heap bytes run as code are a managed object's or a free GC cell's;
 //   - "  heapcall #N: handled, continued" 3 s after a logged line when the process still runs and no unhandled-exception
