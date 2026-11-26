@@ -123504,6 +123504,105 @@
     ]
   },
   {
+    "id": "farsim-shadow-session",
+    "bug": "docs/345 / docs/354 (shadow measurement, no bug): how far the far-Sim state machine is from what EA does with the same Sims (state, place, needs, relationship drift, visits), and that no household, selected or unknown-scope Sim ever gets a far record",
+    "fix": "ts3fixes farsim + farsimshadow (FarSimShadow.cs + FarSimModel.cs, compare only, default off; farsimwork / farsimvenue / farsimvisit / farsimdrift add those model parts to the comparison)",
+    "save": "any world (BP / IP / SV baselines); world-agnostic steps",
+    "note": "Shadow only: nothing is parked, hidden, moved, held or written; no EA method is hooked. About 9 sim hours at normal speed: go-far needs 30 sim minutes beyond the far radius plus a safe point, the hourly sample fills the \"hour\" tables, and the active Sim's player-directed visit to the farthest community lot brings far Sims near (the \"near\" tables). The household is touched only by that visit step.",
+    "steps": [
+      {
+        "cmd": "patches",
+        "args": {
+          "farsim": true,
+          "farsimshadow": true,
+          "farsimwork": true,
+          "farsimvenue": true,
+          "farsimvisit": true,
+          "farsimdrift": true
+        },
+        "waitS": 1,
+        "note": "all six switches on: the shadow compares the full model (work, venue, visit, drift)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarSimShadow",
+          "args": [
+            "start"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "farsim: shadow started, model v1",
+        "note": "FAILS unless the shadow task started"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 240,
+        "note": "natural play: dwell, go-far, hourly samples"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarSimShadow",
+          "args": [
+            "state"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "farsim: shadow totals state: model v1 passes [1-9]\\d* ",
+        "note": "boundary passes ran"
+      },
+      {
+        "cmd": "sim_visit_lot",
+        "args": {
+          "lot": "far",
+          "autonomous": false
+        },
+        "waitS": 150,
+        "note": "the active Sim visits the farthest community lot: far Sims around it come near (would-be go-lives)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarSimShadow",
+          "args": [
+            "state"
+          ]
+        },
+        "waitS": 130
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarSimShadow",
+          "args": [
+            "summary end"
+          ]
+        },
+        "mustMatch": "farsim: shadow household end: householdInFar 0 hhCaughtInFar 0 driftHousehold 0 ownerConflict 0 fViolations 0 illegal 0 stoodDown 0 ",
+        "note": "FAILS unless every household counter is 0; writes every table to the log"
+      }
+    ],
+    "expect": "no crash, 0 script errors; \"farsim: shadow on\" line; state / err / totals lines at the end; householdInFar, hhCaughtInFar, driftHousehold, ownerConflict, fViolations, illegal, stoodDown all 0; goFar > 0",
+    "cleanup": [
+      {
+        "cmd": "patches",
+        "args": {
+          "farsim": false,
+          "farsimshadow": false,
+          "farsimwork": false,
+          "farsimvenue": false,
+          "farsimvisit": false,
+          "farsimdrift": false
+        },
+        "note": "switch off: every record is released and the tables are reset"
+      }
+    ]
+  },
+  {
     "id": "sweep-ep1",
     "bug": "docs/267: EP1 World Adventures has 286 script types, 271 never seen in our runs; their interactions never ran under our routing / Mono changes",
     "fix": "measurement only: forced interaction sweep of every definition the pack brings (docs/268)",
