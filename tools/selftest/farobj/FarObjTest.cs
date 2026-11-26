@@ -35,7 +35,15 @@ static class FarObjTest
         Check(Pu(1, 5000, false, false, true, 5, 0f, false) == FarObjModel.Skip, "same tick: the lot's three pulses share one answer");
         Check(Pu(1, 5001, false, true, false, 0, 250f, false) == FarObjModel.Would, "shadow: would");
         Check(Pu(1, 5002, true, true, false, 0, 250f, true) == FarObjModel.Run && FarObjModel.State(1) == F, "frozen: body runs, nothing changes");
+        Check(Pu(1, 5004, false, true, false, 0, 250f, true) == FarObjModel.Skip && Pu(1, 5004, true, true, false, 0, 250f, true) == FarObjModel.Run,
+            "frozen is tested before the cached answer of the tick (the sim tick stands still while paused)");
+        // L6: the skipped zombie time is owed and handed to the caller when the lot leaves FarLight
+        FarObjModel.OweZombie(FarObjModel.Get(1), 1.5f); FarObjModel.OweZombie(FarObjModel.Get(1), 2f); FarObjModel.OweZombie(FarObjModel.Get(1), -1f); FarObjModel.OweZombie(null, 1f);
+        Check(FarObjModel.Get(1).Skipped && FarObjModel.Get(1).ZombieOwed == 3.5f && FarObjModel.LeftCount == 0, "skipped zombie time adds up on the record");
         Check(Pu(1, 5003, false, true, false, 1, 250f, true) == FarObjModel.Run && FarObjModel.State(1) == L && FarObjModel.SimArrive == 1 && FarObjModel.GoNear == 1 && FarObjModel.LightLots == 0, "a Sim arrived: body runs, record dropped (L6)");
+        System.Collections.Generic.List<ulong> li = new System.Collections.Generic.List<ulong>(); System.Collections.Generic.List<float> lo = new System.Collections.Generic.List<float>();
+        FarObjModel.TakeLeft(li, lo);
+        Check(li.Count == 1 && li[0] == 1 && lo[0] == 3.5f && FarObjModel.LeftCount == 0, "L6 row: the lot and its owed zombie minutes, taken once");
         Check(Pu(1, 5003, false, true, false, 0, 250f, true) == FarObjModel.Run, "after the drop: runs");
 
         // household rows at a pulse: X1-X3 lot, scope unknown, viewer near
@@ -47,6 +55,12 @@ static class FarObjTest
             Check(r == FarObjModel.Run && FarObjModel.State(2) == L, "pulse check " + k + " (household lot / unknown scope / viewer near): body runs, lot leaves FarLight");
         }
         Check(FarObjModel.HhCaught == 2 && FarObjModel.NearCall == 1 && FarObjModel.LightLots == 0 && FarObjModel.Records == 0, "pulse leave counters");
+        Check(FarObjModel.LeftCount == 0, "a lot that left FarLight with no pulse skipped (shadow, or caught on its first pulse) has no L6 row: it is as EA left it");
+        // shadow never owes: would-skips leave Skipped false
+        J(2, 1, 0, 300f, 0, false, true); J(2, 2, kDwell, 300f, 0, false, true);
+        Check(Pu(2, 9100, false, true, false, 0, 300f, false) == FarObjModel.Would && !FarObjModel.Get(2).Skipped, "shadow would-skip does not mark the record");
+        J(2, 3, kDwell + 1, 100f, 0, false, true);
+        Check(FarObjModel.LeftCount == 0 && FarObjModel.Records == 0, "shadow go-near: no L6 row");
 
         // never-far rows in the pass (L11), household and other
         J(3, 1, 0, 300f, 0, false, true); J(3, 2, kDwell, 300f, 0, false, true);
@@ -62,7 +76,12 @@ static class FarObjTest
         Check(J(4, 3, kDwell + 1, 149f, 0, false, true) == L && FarObjModel.Records == 0, "L6: a viewer inside the near edge");
         J(5, 1, 0, 300f, 0, false, false);
         Check(J(5, 2, kDwell, 300f, 0, false, false) == P && FarObjModel.LightLots == 0, "farobjlight off: stays GoFarPending");
-        Check(J(5, 3, kDwell, 300f, 0, false, true) == F && J(5, 4, kDwell, 300f, 0, false, false) == P && FarObjModel.LightLots == 0, "light on, then off: back to pending");
+        Check(J(5, 3, kDwell, 300f, 0, false, true) == F && Pu(5, 7000, false, true, false, 0, 300f, true) == FarObjModel.Skip, "light on: FarLight, a pulse skipped");
+        FarObjModel.OweZombie(FarObjModel.Get(5), 4f);
+        Check(J(5, 4, kDwell, 300f, 0, false, false) == P && FarObjModel.LightLots == 0 && FarObjModel.LeftCount == 1 && FarObjModel.Records == 1, "light off (the off arm of an A/B): back to pending with its record and its dwell kept, L6 row queued");
+        li.Clear(); lo.Clear(); FarObjModel.TakeLeft(li, lo);
+        Check(li[0] == 5 && lo[0] == 4f && !FarObjModel.Get(5).Skipped && FarObjModel.Get(5).ZombieOwed == 0f, "the L6 row carries the owed time; the record starts clean");
+        Check(J(5, 4, kDwell, 300f, 0, false, true) == F && FarObjModel.LightLots == 1 && J(5, 4, kDwell, 300f, 0, false, false) == P, "light on again: FarLight on the next pass, no new dwell");
         Check(FarObjModel.NeedsNear(5, kDwell, kDwell) && !FarObjModel.NeedsNear(5, kDwell - 1, kDwell + 5000) && !FarObjModel.NeedsNear(99, 0, 0), "the slow near test is asked only for a lot at or past its dwell");
         J(6, 4, 0, 300f, 0, false, true);
         Check(FarObjModel.Records == 2 && FarObjModel.Sweep(4) == 0 && FarObjModel.Sweep(5) == 2 && FarObjModel.Records == 0 && FarObjModel.Gone == 2, "sweep: records the pass did not touch go (L13)");
@@ -80,7 +99,11 @@ static class FarObjTest
         for (ulong i = 1; i <= 10000; i++) { J(i, 1, 0, 300f, 0, false, true); J(i, 2, kDwell, 300f, 0, false, true); }
         Check(FarObjModel.Records == 10000 && FarObjModel.LightLots == 10000 && FarObjModel.RecordsHigh == 10000, "10,000 lots FarLight");
         for (ulong i = 1; i <= 10000; i++) J(i, 3, kDwell + 1, 100f, 0, false, true);
-        Check(FarObjModel.Records == 0 && FarObjModel.LightLots == 0 && FarObjModel.GoNear == 10000, "10,000 go-nears: sizes 0");
+        Check(FarObjModel.Records == 0 && FarObjModel.LightLots == 0 && FarObjModel.GoNear == 10000 && FarObjModel.LeftCount == 0, "10,000 go-nears: sizes 0");
+        // L6 rows nobody takes are capped
+        for (ulong i = 1; i <= (ulong)FarObjModel.kLeftMax + 10; i++) { J(i, 1, 0, 300f, 0, false, true); J(i, 2, kDwell, 300f, 0, false, true); Pu(i, 100, false, true, false, 0, 300f, true); J(i, 3, kDwell + 1, 100f, 0, false, true); }
+        Check(FarObjModel.LeftCount == 10 && FarObjModel.LeftLost == FarObjModel.kLeftMax && FarObjModel.Records == 0, "L6 rows are capped at " + FarObjModel.kLeftMax + " (counted as lost)");
+        FarObjModel.ClearLeft();
         for (int c = 0; c < 100; c++)
         {
             for (ulong i = 1; i <= 50; i++) { J(i, 1, 0, 300f, 0, false, true); J(i, 2, kDwell, 300f, 0, false, i % 2 == 0); }

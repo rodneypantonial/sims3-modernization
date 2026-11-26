@@ -2544,6 +2544,11 @@ assert.equal(parseQueue([{ ...pj('n'), noiseCheck: false, recordGif: { everySec:
     assert.throws(() => pj({ checkAt: 'later' }), /checkAt must be/);
     assert.throws(() => pj({ expectFail: 'yes' }), /expectFail/);
     assert.throws(() => pj({ agentPackage: 'game-copy/x.asi' }), /agentPackage/);
+    const adb = [{ name: 'ts3agent.package.t1', kind: 'ts3agent', sha256: 'ab'.repeat(32), created: '' }] as Build[];
+    assert.deepEqual(agentDbProblem(adb, 'game-copy/ts3agent.package.t1', 'ab'.repeat(32)), { text: '', refuse: false });
+    assert.equal(agentDbProblem(adb, 'game-copy\\ts3agent.package.t1', 'cd'.repeat(32)).refuse, true, 'registered name, other bytes');
+    assert.match(agentDbProblem(adb, 'game-copy/ts3agent.package.t1', 'cd'.repeat(32)).text, /^is not ts3agent\.package\.t1 of builds\.json \(sha256 cdcdcdcdcdcd, registered abababababab\)$/);
+    assert.deepEqual(agentDbProblem(adb, 'game-copy/ts3agent.package.flfh1', 'ab'.repeat(32)), { text: 'not registered in builds.json as ts3agent.package.flfh1', refuse: false });
     assert.equal(parseQueue({ agentPackage: 'game-copy/ts3agent.package.t1', jobs: [{ id: 'n', asi: 'x', save: 'S', run: { soak: { minutes: 1 } } }] })[0].agentPackage, 'game-copy/ts3agent.package.t1', 'queue-level default');
     const f = (): any => ({ pass: false, verdict: ['FAIL: x'], error: 'e', exitCode: 1 });
     const r1 = f(); expectedFail({ expectFail: true }, r1); assert.ok(r1.pass && /^PASS: failed as expected/.test(r1.verdict[0]) && r1.verdict.includes('(failed as expected) FAIL: x'));
@@ -2860,7 +2865,7 @@ if (values['dry-run']) {
     if (j.routingFailFast) console.log(`  5 ${describeFailFast(j.routingFailFast)}`);
     if (j.earlyGates) console.log(`  5 ${describeGates(j.earlyGates)}`);
     if (j.logRequire && j.run.profile?.repro && j.checkAt !== 'end') console.log(`  5 early logRequire: at expectLog steps and the repro end (0-line rules) a missing line stops the job (FAIL early)${j.checkAt ? `; end only: ${Object.keys(j.checkAt).join(', ')}` : ''}`);
-    if (j.agentPackage) console.log(`  0 agentPackage ${j.agentPackage}: ${existsSync(resolve(ROOT, j.agentPackage)) ? `${sha(resolve(ROOT, j.agentPackage))} -> build/ts3agent.package, put back at the end` : '** MISSING: the job refuses before touching the game **'}`);
+    if (j.agentPackage) console.log(`  0 agentPackage ${j.agentPackage}: ${existsSync(resolve(ROOT, j.agentPackage)) ? `${sha(resolve(ROOT, j.agentPackage))} -> build/ts3agent.package, put back at the end; builds.json: ${(d => d.text ? (d.refuse ? `** MISMATCH: ${d.text}, the job refuses **` : `WARN ${d.text}`) : 'registered, sha256 matches')(agentDb(j.agentPackage))}` : '** MISSING: the job refuses before touching the game **'}`);
     if (j.expectFail) console.log('  6 expectFail: a FAIL row is a PASS as expected (no rerun), a PASS row is a FAIL');
     if (j.stopQueueOnFail || values['stop-on-fail']) console.log('  9 stopQueueOnFail: a FAIL row stops the queue (STOP: line)');
     if (j.crashHunt) console.log('  9 crashHunt: crashes do not stop the queue (crash bisect)');
@@ -3179,9 +3184,21 @@ const BEFORE = join(OUT, 'bin-before');
 // first install goes back at the queue end
 const AGENT_PKG = join(ROOT, 'build', 'ts3agent.package'), AGENT_BAK = join(OUT, 'agent-before.package');
 let agentSaved = false;
+// The pinned agent file against docs/data/builds.json: the entry is found by the file's base name (as asi and ini pins), so
+// game-copy/ts3agent.package.<tag> must be registered as ts3agent.package.<tag>. '' = registered and the bytes match;
+// a registered name with other bytes refuses the job; an unregistered file only warns (older queues).
+export function agentDbProblem(db: Build[], src: string, sha256: string): { text: string; refuse: boolean } {
+  const name = src.replace(/\\/g, '/').split('/').pop()!, e = db.find(b => b.kind === 'ts3agent' && b.name === name);
+  if (!e) return { text: `not registered in builds.json as ${name}`, refuse: false };
+  return e.sha256 === sha256 ? { text: '', refuse: false } : { text: `is not ${name} of builds.json (sha256 ${sha256.slice(0, 12)}, registered ${e.sha256.slice(0, 12)})`, refuse: true };
+}
+const agentDb = (src: string) => agentDbProblem(loadDb(), src, createHash('sha256').update(readFileSync(resolve(ROOT, src))).digest('hex'));
 function installAgent(src: string): string {
   const p = resolve(ROOT, src);
   if (!existsSync(p)) throw new Error(`agentPackage missing: ${src} (refused before touching the game)`);
+  const dbp = agentDb(src);
+  if (dbp.refuse) throw new Error(`agentPackage ${src} ${dbp.text} (refused before touching the game)`);
+  if (dbp.text) console.log(`WARN: agentPackage ${src} ${dbp.text}`);
   if (!agentSaved && existsSync(AGENT_PKG)) { copyFileSync(AGENT_PKG, AGENT_BAK); agentSaved = true; }
   if (sha(AGENT_PKG) !== sha(p)) copyFileSync(p, AGENT_PKG);
   if (sha(AGENT_PKG) !== sha(p)) throw new Error(`agentPackage ${src}: build/ts3agent.package read-back differs`);

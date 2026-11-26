@@ -16,12 +16,13 @@ namespace Ts3Fixes
         public const uint kBudgetUs = 2000;      // per sim frame, all lanes together (docs/331 §7)
         public const int kFrameMaxMs = 25;       // no step in a frame longer than this
         public const int kOverRunEvery = 8;
+        public const uint kForcedBudgetUs = 500; // budget of a step forced in a long frame
         static int sOverRun;
 
         class Lane { public Fn Load, Flush, Reset; public StepFn Step; public LotFn LotGone; public bool Want; }
         static readonly Lane[] sLanes = new Lane[4];  // index = owner tag; [0] is the hub's own want flag (farhold)
 
-        public static int Loads, Quits, Steps, PausedFrames, OverFrames, Errors, Replaced, LotsGone, BudgetOut;
+        public static int Loads, Quits, Steps, PausedFrames, OverFrames, ForcedSteps, Errors, Replaced, LotsGone, BudgetOut;
         public static bool World_;               // a world is loaded
 
         public static int Owners { get { int n = 0; for (int i = 1; i < sLanes.Length; i++) if (sLanes[i] != null && sLanes[i].Step != null) n++; return n; } }
@@ -59,7 +60,7 @@ namespace Ts3Fixes
                 for (int i = 1; i < sLanes.Length; i++) if (sLanes[i] != null) Call(sLanes[i].Load);
                 return;
             }
-            Quits++;
+            Quits++; sOverRun = 0;
             Drop("worldQuit");
         }
 
@@ -86,10 +87,18 @@ namespace Ts3Fixes
         // The lanes share one budget, FS first: a lane asks more() between units of work and stops on false.
         public static void Frame(bool paused, int frameMs, Clock clock)
         {
-            if (paused) { PausedFrames++; return; }
-            // shortcut of ours on docs/331 §7: at most kOverRunEvery - 1 long frames in a row are skipped, so a game that
-            // always runs slow still gets its boundary pass and its switch-off drop
-            if (frameMs > kFrameMaxMs && ++sOverRun < kOverRunEvery) { OverFrames++; return; }
+            if (paused) { PausedFrames++; sOverRun = 0; return; }
+            // docs/331 §7 keeps our work out of long frames: frameMs is the frame that just ended, the best guess for this one.
+            // Our deviation (docs/358 §6, recorded in docs/331 §7 and docs/351 §4): a game that runs above kFrameMaxMs all
+            // the time would never get a boundary pass, a switch-off drop or a go-near, so after kOverRunEvery - 1 skipped
+            // long frames in a row the next one steps, with a quarter of the budget. The count restarts on a normal frame,
+            // on pause and on world quit.
+            sBudget = kBudgetUs;
+            if (frameMs > kFrameMaxMs)
+            {
+                if (++sOverRun < kOverRunEvery) { OverFrames++; return; }
+                sBudget = kForcedBudgetUs; ForcedSteps++;
+            }
             sOverRun = 0;
             sClock = clock; sT0 = clock(); sSpent = false;
             Steps++;
@@ -102,11 +111,11 @@ namespace Ts3Fixes
         }
 
         // static, not a closure: no allocation per frame
-        static Clock sClock; static uint sT0; static bool sSpent;
+        static Clock sClock; static uint sT0, sBudget; static bool sSpent;
         static readonly More sMore = delegate
         {
             if (sSpent) return false;
-            if (unchecked(sClock() - sT0) < kBudgetUs) return true;
+            if (unchecked(sClock() - sT0) < sBudget) return true;
             sSpent = true; BudgetOut++;
             return false;
         };
@@ -115,7 +124,7 @@ namespace Ts3Fixes
         public static void Reset()
         {
             for (int i = 0; i < sLanes.Length; i++) sLanes[i] = null;
-            Loads = Quits = Steps = PausedFrames = OverFrames = Errors = Replaced = LotsGone = BudgetOut = 0;
+            Loads = Quits = Steps = PausedFrames = OverFrames = ForcedSteps = Errors = Replaced = LotsGone = BudgetOut = 0;
             World_ = false; sOverRun = 0;
         }
     }

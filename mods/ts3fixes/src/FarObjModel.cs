@@ -5,6 +5,7 @@ namespace Ts3Fixes
 {
     // Far-object lot machine (docs/350 §4, §5; lane FO), the part FarLight needs. No EA types: compiled into tools/selftest/farobj.
     // Built: states Live, GoFarPending, FarLight, Excluded and transitions L1, L2, L4, L6, L11, L12, L13, L14 (FarLight side).
+    // L6 as built: the caller resets the lot's pulse timers and pays the skipped zombie time once (Leave / TakeLeft).
     // Not built: FarParked, PendingLive (L3, L5, L7-L10, L15), F(t), due queue, seed, sidecar. G-model always fails here, so a
     // lot whose dwell is met takes FarLight, never FarParked.
     // A record exists only for GoFarPending and FarLight lots (Live and Excluded lots have none) and holds ids and numbers
@@ -26,24 +27,43 @@ namespace Ts3Fixes
         {
             public int State, Pass, Dec;
             public long Since, At = -1;      // dwell start (sim ticks); tick of the cached pulse answer
+            public bool Skipped;             // a pulse was really skipped since the lot took FarLight (never in shadow)
+            public float ZombieOwed;         // sim minutes of skipped UpdateNumZombiesOnLot calls, paid back at go-near (L6)
             public float X, Y, Z, R;         // lot centre and bounding radius, as of the last pass
         }
 
         static readonly Dictionary<ulong, Rec> sRecs = new Dictionary<ulong, Rec>();
         static readonly List<ulong> sTmp = new List<ulong>();
 
-        public static int RecordsHigh, LightLots, LightIn, GoNear, Gone, BlockSim, ExclHousehold, ExclOther, Drops, NearCall, SimArrive, HhCaught;
+        public static int RecordsHigh, LightLots, LightIn, GoNear, Gone, BlockSim, ExclHousehold, ExclOther, Drops, NearCall, SimArrive, HhCaught, LeftLost;
+
+        // L6 work for the caller: lots that left FarLight after a real skip, with the zombie time they are owed. The caller
+        // takes the rows in the same call that produced them (pulse timers reset, zombie body paid once on its next run).
+        public const int kLeftMax = 65536;
+        static readonly List<ulong> sLeftIds = new List<ulong>();
+        static readonly List<float> sLeftOwed = new List<float>();
+        public static int LeftCount { get { return sLeftIds.Count; } }
+        public static void TakeLeft(List<ulong> ids, List<float> owed) { ids.AddRange(sLeftIds); owed.AddRange(sLeftOwed); ClearLeft(); }
+        public static void ClearLeft() { sLeftIds.Clear(); sLeftOwed.Clear(); }
+        static void Leave(ulong lot, Rec r)
+        {
+            LightLots--;
+            if (!r.Skipped) return;  // shadow, or nothing was skipped: the lot is exactly as EA left it
+            if (sLeftIds.Count >= kLeftMax) { LeftLost += sLeftIds.Count; ClearLeft(); }  // a caller that never takes them
+            sLeftIds.Add(lot); sLeftOwed.Add(r.ZombieOwed);
+            r.Skipped = false; r.ZombieOwed = 0f;
+        }
         public static int Records { get { return sRecs.Count; } }
         public static Rec Get(ulong lot) { Rec r; return sRecs.TryGetValue(lot, out r) ? r : null; }
         public static int State(ulong lot) { Rec r; return sRecs.TryGetValue(lot, out r) ? r.State : Live; }
 
-        // The one drop function (docs/350 §13.3): the record goes and the lot leaves FarHold. Leaving FarLight needs no catch-up:
-        // the skipped bodies keep their own accumulators, which only advance when they run [verified, docs/358 §3].
+        // The one drop function (docs/350 §13.3): the record goes and the lot leaves FarHold. Leaving FarLight after a real
+        // skip queues the L6 row (Leave) for the caller.
         public static bool Drop(ulong lot)
         {
             Rec r;
             if (!sRecs.TryGetValue(lot, out r)) return false;
-            if (r.State == FarLight) LightLots--;
+            if (r.State == FarLight) Leave(lot, r);
             sRecs.Remove(lot);
             FarHoldCore.ReleaseLot(lot);
             return true;
@@ -85,10 +105,13 @@ namespace Ts3Fixes
                 Drop(lot);
                 return Live;
             }
-            if (rec.State == GoFarPending && lightOn && now - rec.Since >= dwellTicks) { rec.State = FarLight; rec.At = -1; LightIn++; LightLots++; }  // L4
-            else if (rec.State == FarLight && !lightOn) { rec.State = GoFarPending; LightLots--; }  // farobjlight off: no FarLight, the dwell stays met
+            if (rec.State == GoFarPending && lightOn && now - rec.Since >= dwellTicks) { rec.State = FarLight; rec.At = -1; rec.Skipped = false; rec.ZombieOwed = 0f; LightIn++; LightLots++; }  // L4
+            else if (rec.State == FarLight && !lightOn) { Leave(lot, rec); rec.State = GoFarPending; }  // farobjlight off: no FarLight, the dwell stays met
             return rec.State;
         }
+
+        // A skipped UpdateNumZombiesOnLot call: its time is owed (the zombie-dance time-out and the search interval run on it).
+        public static void OweZombie(Rec rec, float minutes) { if (rec != null && minutes > 0f) rec.ZombieOwed += minutes; }
 
         // EP4, per call of a pulse hook on a FarLight lot (the three hooks of one lot tick share one answer).
         // frozen: FarHubPaused. scopeOk: an active household and a selected Sim exist. hhLot: X1-X3 re-read (home lot, active
@@ -97,14 +120,15 @@ namespace Ts3Fixes
         public static int Pulse(ulong lot, Rec rec, long now, bool frozen, bool scopeOk, bool hhLot, int actors, float edgeDist, bool live)
         {
             if (rec == null || rec.State != FarLight) return Run;
+            if (frozen) return Run;              // before the cached answer: the sim tick stands still while frozen
             if (rec.At == now) return rec.Dec;
-            if (frozen) return Run;
             int leave = 0;
             if (edgeDist < NearEdgeM) { NearCall++; leave = 1; }
             else if (!scopeOk || hhLot) { HhCaught++; leave = 1; }
             else if (actors != 0) { SimArrive++; leave = 1; }
             if (leave != 0) { GoNear++; Drop(lot); return Run; }
             rec.At = now;
+            if (live) rec.Skipped = true;
             return rec.Dec = live ? Skip : Would;
         }
 
@@ -140,8 +164,8 @@ namespace Ts3Fixes
         // Selftests only.
         public static void Reset()
         {
-            sRecs.Clear(); sTmp.Clear();
-            RecordsHigh = LightLots = LightIn = GoNear = Gone = BlockSim = ExclHousehold = ExclOther = Drops = NearCall = SimArrive = HhCaught = 0;
+            sRecs.Clear(); sTmp.Clear(); ClearLeft();
+            RecordsHigh = LightLots = LightIn = GoNear = Gone = BlockSim = ExclHousehold = ExclOther = Drops = NearCall = SimArrive = HhCaught = LeftLost = 0;
             ParkEdgeM = 200f; NearEdgeM = 150f; MinPulseM = 10f; ParkDwellMin = 30; BoundaryPassMin = 5;
         }
     }

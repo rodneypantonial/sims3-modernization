@@ -35,10 +35,10 @@ namespace Ts3Fixes
 
         static void ApplyFarHold()
         {
+            ApplyFarHub();  // first: the hub serves FarLight too, with or without Hook A
             sFhLotId = typeof(AlarmManager).GetField("mLotId", kInstAll);
-            if (sFhLotId == null) { AppliedLog().Add("farhold: AlarmManager.mLotId not found, Hook A not patched"); return; }
+            if (sFhLotId == null) { AppliedLog().Add("farhold: AlarmManager.mLotId not found, Hook A not patched: no lot can park (FarParkLot answers false); FarHub and FarLight are not affected"); return; }
             sFhIn = Patch(typeof(AlarmManager), "Simulate", Type.EmptyTypes, typeof(FhAlarmHook), "SimHook", "SimOrig");
-            ApplyFarHub();
         }
 
         // The switch generation (every switch write and every world load bumps it): the far hooks re-read their switches on a change.
@@ -158,7 +158,7 @@ namespace Ts3Fixes
         }
 
         // Harness entry (reflect_call), diagnostics only, never called by the game. "" / "counts": the read-back line.
-        // "parkfar": parks the non-exempt lot farthest from the viewers (owner FO) and names it; "parkhome": asks for the
+        // "parkfar": parks the lot farthest from the viewers that is not exempt, on no never-far row of the FarLight pass and empty (owner FO) and names it; "parkhome": asks for the
         // active household's home lot (must be refused); "release:<hex id>"; "releaseall".
         public static string FarHoldDiag(string what)
         {
@@ -169,10 +169,11 @@ namespace Ts3Fixes
                 if (what == "parkfar")
                 {
                     Lot best = null; float bestD = -1f;
+                    FoNeverFarRead();  // the FarLight pass's never-far rows (docs/350 §4.3), read now
                     foreach (Lot lot in LotManager.AllLots)
                     {
-                        if (FarLotExempt(lot) || lot.GetAllActorsCount() != 0) continue;
-                        float d = FarViewerDist(lot.Position.x, lot.Position.y, lot.Position.z);
+                        if (FarLotExempt(lot) || FoNeverFar(lot) || lot.GetAllActorsCount() != 0) continue;
+                        float d = FoViewerDist(lot.Position.x, lot.Position.y, lot.Position.z);
                         if (d > bestD) { bestD = d; best = lot; }
                     }
                     r = best == null ? "no lot" : "lot 0x" + best.LotId.ToString("X") + " at " + (int)bestD + " m, parked " + FarParkLot(best.LotId, FarHoldCore.OwnerFO);

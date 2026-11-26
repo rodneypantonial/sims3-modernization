@@ -14,7 +14,8 @@ namespace Ts3Fixes
     //   lot gone: the lot add / remove hub events are not used (docs/348 §5: gaps, and the id is only a low dword). A sweep
     //   every 64 frames, frozen or not, releases parked ids whose lot is gone; lanes sweep their own records.
     // Counters [1848-1855]: world loads, quits, frames with a step, frames skipped frozen, frames skipped as too long,
-    // lane errors, frames that used the whole 2 ms budget, drops (all switches off, Edit Town).
+    // lane errors, frames that used the whole 2 ms budget, drops (all switches off, Edit Town). The steps forced in a long
+    // frame (FarHubCore.ForcedSteps) are in the FarHubDiag line.
     public static partial class Fixes
     {
         const int kFhub = 1848;
@@ -93,7 +94,7 @@ namespace Ts3Fixes
             public FarHubTask(int gen) { mGen = gen; }
             public override void Simulate()
             {
-                int last = System.Environment.TickCount, n = 0;
+                uint last = SrcNowUs(); int n = 0;
                 while (mGen == sFarTaskGen && !GameStates.IsWorldShuttingDown)
                 {
                     try
@@ -106,8 +107,8 @@ namespace Ts3Fixes
                             FarHubCore.Drop("switchOff");
                             break;
                         }
-                        int now = System.Environment.TickCount;
-                        FarHubCore.Frame(FarHubPaused(), now - last, sFarClock);
+                        uint now = SrcNowUs();
+                        FarHubCore.Frame(FarHubPaused(), (int)(unchecked(now - last) / 1000u), sFarClock);
                         last = now;
                         FarHubCounters();
                     }
@@ -131,7 +132,7 @@ namespace Ts3Fixes
         {
             FarHubCounters();
             string r = "farhub: " + what + ", world " + sFarWorld + ", task " + sFarTaskOn + ", wanted " + FarHubCore.Wanted + ", paused " + FarHubPaused() + ", owners " + FarHubCore.Owners
-                + ", loads " + FarHubCore.Loads + ", quits " + FarHubCore.Quits + ", steps " + FarHubCore.Steps + ", paused frames " + FarHubCore.PausedFrames + ", over frames " + FarHubCore.OverFrames
+                + ", loads " + FarHubCore.Loads + ", quits " + FarHubCore.Quits + ", steps " + FarHubCore.Steps + ", paused frames " + FarHubCore.PausedFrames + ", over frames " + FarHubCore.OverFrames + ", forced steps " + FarHubCore.ForcedSteps
                 + ", budget out " + FarHubCore.BudgetOut + ", drops " + sFarDrops + ", errors " + FarHubCore.Errors;
             DiagLine(r);
             return r;
