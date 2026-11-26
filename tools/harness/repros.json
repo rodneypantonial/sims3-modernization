@@ -127517,6 +127517,28 @@
       {
         "cmd": "reflect_call",
         "args": {
+          "path": "Atlas.AtlasNative.Groups"
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.AtlasNative.Groups"
+          },
+          "all": [
+            {
+              "path": "p1",
+              "equals": true
+            }
+          ],
+          "everyS": 2,
+          "maxS": 120,
+          "hollow": "atlas.asi never set the p1 internal-call flag (atlas.log: no 'atlas:icalls p1:' line; look for 'atlas:icalls ... waiting' or SKIP)"
+        },
+        "note": "wait for atlas.asi's internal calls (p1) before the first reflect_call into native code: AtlasNative.Groups never calls a missing call, a second call to a missing one crashes at EIP 0 (boundless-atlas docs/031 §12)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
           "path": "Atlas.PagedLots.Start",
           "args": [
             "inspect"
@@ -128725,6 +128747,28 @@
     "note": "Never run (written 2026-11-26). Same pattern as atlas-p1-probe-sv (commands started with Atlas.PagedLots.Start and polled with Atlas.PagedLots.State; a result that is not PASS fails the step, a damaged session refuses every later command). Needs the queue key extraAsi (branch feature/atlas-p0-load-1126) and game-copy/atlas-loader-a/atlas.asi + game-copy/mod-sets/atlas-loader-a (boundless-atlas branch feature/loader-a-1126, docs/023 §9.9). Household rule: the probe refuses household lots and lots near or referred to by any Sim; loadA checks the household again (unknown refuses) and releases every parked proxy when a household, selected or unknown Sim comes within FarM or refers to the lot. Household autonomy is off from the first page-out to the last page-in. Dense lot cycle 2 is paced by the harness (Atlas.PagedLots.Pace 1, 10) and saved as Repro-atlas-loader-a-mid-1126 while loader A releases; that save is reloaded and verified at the end. A fourth dense loadA, paced 1 node every 120 ticks, runs over a vacation trip to France (travel_vacation, then travel_home): SaveTravel never sets SaveGameInProgress, so only the SaveBracket drain covers it (docs/023 §9.10.1); the world quit aborts that loadA after the drain, so its page is abandoned and the probe cannot verify it. Saves Repro-atlas-loader-a-1126 and Repro-atlas-loader-a-mid-1126 are TEMP_SAVE names (tools/harness/cleanup.ts removes them); the page files are removed by the clean step. REFUSED is not kill evidence: no lot was pageable at that moment, rerun.",
     "expect": "inspect, out, drop, in / loadA and verify each log RESULT PASS on all three lots and all three cycles; loadA reports path A and its status line shows the loader idle with last path A; the save taken while loader A releases logs one \"atlas:loadA release-all ... hurry (a save is ...)\" line and, reloaded, verifies; the verify after the final save and reload passes; the travel save taken while loader A releases (vacation trip) logs \"atlas:loadA save-drain ... left=0 (travel-save)\" and the trip home ends with the household back; no script error. Recorded, not gated: \"atlas:loadA summary\" (release ticks, init excess against BudgetMs) beside the cycle-3 \"p1 time in\" / \"p1 time init\" of EA's path, and \"p1 mem reuse\"",
     "steps": [
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.AtlasNative.Groups"
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.AtlasNative.Groups"
+          },
+          "all": [
+            {
+              "path": "p1",
+              "equals": true
+            }
+          ],
+          "everyS": 2,
+          "maxS": 120,
+          "hollow": "atlas.asi never set the p1 internal-call flag (atlas.log: no 'atlas:icalls p1:' line; look for 'atlas:icalls ... waiting' or SKIP)"
+        },
+        "note": "wait for atlas.asi's internal calls (p1) before the first reflect_call into native code: AtlasNative.Groups never calls a missing call, a second call to a missing one crashes at EIP 0 (boundless-atlas docs/031 §12)"
+      },
       {
         "cmd": "reflect_call",
         "args": {
@@ -130399,6 +130443,32 @@
     "expect": "atlas.log: start line with all four switches on and shape 12/12, fog apply and four or more read-backs (at least one match), imposter veto / drop / reshow / shown lines, clouds effect line (or SKIP without Island Paradise), save allow with paged=1, a save refuse from harness-test, P1 drop / in / verify PASS, no FAULT. Screenshots near / mid / far / corner-a / corner-b for the fog and cloud look on the Apex bridge (recorded, not gated: Apex draws the frame).",
     "steps": [
       {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.AtlasNative.Groups"
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.AtlasNative.Groups"
+          },
+          "all": [
+            {
+              "path": "rings",
+              "equals": true
+            },
+            {
+              "path": "p1",
+              "equals": true
+            }
+          ],
+          "everyS": 2,
+          "maxS": 120,
+          "hollow": "atlas.asi never set the rings/p1 internal-call flag (atlas.log: no 'atlas:icalls rings:' line; look for 'atlas:icalls ... waiting' or SKIP)"
+        },
+        "note": "wait for atlas.asi's internal calls (rings, p1) before the first reflect_call into native code: AtlasNative.Groups never calls a missing call, a second call to a missing one crashes at EIP 0 (boundless-atlas docs/031 §12)"
+      },
+      {
         "cmd": "game_state",
         "waitS": 20,
         "note": "world loaded; the rings task starts with the world (script ready line)"
@@ -131002,6 +131072,28 @@
       {
         "cmd": "reflect_call",
         "args": {
+          "path": "Atlas.AtlasNative.Groups"
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.AtlasNative.Groups"
+          },
+          "all": [
+            {
+              "path": "freeze",
+              "equals": true
+            }
+          ],
+          "everyS": 2,
+          "maxS": 120,
+          "hollow": "atlas.asi never set the freeze internal-call flag (atlas.log: no 'atlas:icalls freeze:' line; look for 'atlas:icalls ... waiting' or SKIP)"
+        },
+        "note": "wait for atlas.asi's internal calls (freeze) before the first reflect_call into native code: AtlasNative.Groups never calls a missing call, a second call to a missing one crashes at EIP 0 (boundless-atlas docs/031 §12)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
           "path": "Atlas.Freeze.State"
         },
         "waitS": 1,
@@ -131414,6 +131506,28 @@
     "note": "Never run (written 2026-11-26 without the game, repinned to 0.1.1-fz1 after the rule review). Needs the queue key extraAsi (branch feature/atlas-p0-load-1126), game-copy/atlas-frozen/atlas.asi and game-copy/mod-sets/atlas-frozen. Same setup as atlas-frozen-sim-hold-sv. After 24 sim-hours held, saves to the scratch save Repro-FrozenSim-1126 (never the loaded Baseline save; remove it by hand, the harness has no delete), then holds on until the auto release at 48 sim-hours. heldHours restarts at the re-hold after the save (a new hold segment), so the chunks after the save count from 0. The save bracket lines are in atlas.log: released 1 before, held again 1/1 after. The in-session reload of that save (load re-hold) is not in this job.",
     "expect": "hold PASS; save bracket released 1 / held again 1/1; the auto release check PASS with segments 2 and diffs 0; no atlas:freeze ERROR / hook-refused / FAIL / REFUSED line, no atlas:save bracket-error; no script error",
     "steps": [
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.AtlasNative.Groups"
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.AtlasNative.Groups"
+          },
+          "all": [
+            {
+              "path": "freeze",
+              "equals": true
+            }
+          ],
+          "everyS": 2,
+          "maxS": 120,
+          "hollow": "atlas.asi never set the freeze internal-call flag (atlas.log: no 'atlas:icalls freeze:' line; look for 'atlas:icalls ... waiting' or SKIP)"
+        },
+        "note": "wait for atlas.asi's internal calls (freeze) before the first reflect_call into native code: AtlasNative.Groups never calls a missing call, a second call to a missing one crashes at EIP 0 (boundless-atlas docs/031 §12)"
+      },
       {
         "cmd": "reflect_call",
         "args": {
@@ -131873,6 +131987,28 @@
       {
         "cmd": "reflect_call",
         "args": {
+          "path": "Atlas.AtlasNative.Groups"
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.AtlasNative.Groups"
+          },
+          "all": [
+            {
+              "path": "freeze",
+              "equals": true
+            }
+          ],
+          "everyS": 2,
+          "maxS": 120,
+          "hollow": "atlas.asi never set the freeze internal-call flag (atlas.log: no 'atlas:icalls freeze:' line; look for 'atlas:icalls ... waiting' or SKIP)"
+        },
+        "note": "wait for atlas.asi's internal calls (freeze) before the first reflect_call into native code: AtlasNative.Groups never calls a missing call, a second call to a missing one crashes at EIP 0 (boundless-atlas docs/031 §12)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
           "path": "Atlas.Freeze.State"
         },
         "waitS": 1,
@@ -132276,6 +132412,28 @@
       {
         "cmd": "reflect_call",
         "args": {
+          "path": "Atlas.AtlasNative.Groups"
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.AtlasNative.Groups"
+          },
+          "all": [
+            {
+              "path": "log",
+              "equals": true
+            }
+          ],
+          "everyS": 2,
+          "maxS": 120,
+          "hollow": "atlas.asi never set the log internal-call flag (atlas.log: no 'atlas:icalls log:' line; look for 'atlas:icalls ... waiting' or SKIP)"
+        },
+        "note": "wait for atlas.asi's internal calls (log) before the first reflect_call into native code: AtlasNative.Groups never calls a missing call, a second call to a missing one crashes at EIP 0 (boundless-atlas docs/031 §12)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
           "path": "Atlas.Freeze.State"
         },
         "waitS": 1,
@@ -132358,6 +132516,28 @@
     "note": "Never run (written 2026-11-26). Commands started with Atlas.Rebase.Start and polled with Atlas.Rebase.State (pattern of atlas-p1-probe-sv). Needs the queue key extraAsi (branch feature/atlas-p0-load-1126), game-copy/atlas-rebase-p1/atlas.asi and game-copy/mod-sets/atlas-rebase-p1 (boundless-atlas branch feature/rebase-p1-1126). The gate needs [Rewind] Park=1 with [RouteAsync] on (the job ini sets it) and waits for the [MonoThread] worker to be idle (m1126b ships Mode=1). A FAIL rolls every value back and verifies; a rollback that fails marks the session damaged and blocks saves. Household rule: nothing stays moved; every shifted value is proved bit-exact before the first write and compared after, a refusal writes nothing. The round trips may be REFUSED by the binade rule on a 2048 m world (a value with an odd last bit that crosses a power of two, a physics shape that would leave the root): REFUSED is allowed, FAIL is not. No save is made.",
     "expect": "both identity runs log RESULT PASS identity with 0 mismatches and 0 physics drops; each round trip logs RESULT PASS roundtrip or RESULT REFUSED (binade or physics-root) and never RESULT FAIL, MISMATCH, FAULT or ERROR; gate out lines give total ms, frames, slices and the worst slice (recorded, not gated); a fallback to the sim thread is recorded, not gated; no script error",
     "steps": [
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.AtlasNative.Groups"
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.AtlasNative.Groups"
+          },
+          "all": [
+            {
+              "path": "rebase",
+              "equals": true
+            }
+          ],
+          "everyS": 2,
+          "maxS": 120,
+          "hollow": "atlas.asi never set the rebase internal-call flag (atlas.log: no 'atlas:icalls rebase:' line; look for 'atlas:icalls ... waiting' or SKIP)"
+        },
+        "note": "wait for atlas.asi's internal calls (rebase) before the first reflect_call into native code: AtlasNative.Groups never calls a missing call, a second call to a missing one crashes at EIP 0 (boundless-atlas docs/031 §12)"
+      },
       {
         "cmd": "reflect_call",
         "args": {
@@ -133079,6 +133259,32 @@
       {
         "cmd": "reflect_call",
         "args": {
+          "path": "Atlas.AtlasNative.Groups"
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.AtlasNative.Groups"
+          },
+          "all": [
+            {
+              "path": "p1",
+              "equals": true
+            },
+            {
+              "path": "oop",
+              "equals": true
+            }
+          ],
+          "everyS": 2,
+          "maxS": 120,
+          "hollow": "atlas.asi never set the p1/oop internal-call flag (atlas.log: no 'atlas:icalls p1:' line; look for 'atlas:icalls ... waiting' or SKIP)"
+        },
+        "note": "wait for atlas.asi's internal calls (p1, oop) before the first reflect_call into native code: AtlasNative.Groups never calls a missing call, a second call to a missing one crashes at EIP 0 (boundless-atlas docs/031 §12)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
           "path": "Atlas.PagedLots.Start",
           "args": [
             "inspect"
@@ -133336,6 +133542,28 @@
       {
         "cmd": "reflect_call",
         "args": {
+          "path": "Atlas.AtlasNative.Groups"
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.AtlasNative.Groups"
+          },
+          "all": [
+            {
+              "path": "seed",
+              "equals": true
+            }
+          ],
+          "everyS": 2,
+          "maxS": 120,
+          "hollow": "atlas.asi never set the seed internal-call flag (atlas.log: no 'atlas:icalls seed:' line; look for 'atlas:icalls ... waiting' or SKIP)"
+        },
+        "note": "wait for atlas.asi's internal calls (seed) before the first reflect_call into native code: AtlasNative.Groups never calls a missing call, a second call to a missing one crashes at EIP 0 (boundless-atlas docs/031 §12)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
           "path": "Atlas.SeedSims.CleanAndReload"
         },
         "waitS": 2,
@@ -133431,6 +133659,28 @@
       {
         "cmd": "reflect_call",
         "args": {
+          "path": "Atlas.AtlasNative.Groups"
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.AtlasNative.Groups"
+          },
+          "all": [
+            {
+              "path": "seed",
+              "equals": true
+            }
+          ],
+          "everyS": 2,
+          "maxS": 120,
+          "hollow": "atlas.asi never set the seed internal-call flag (atlas.log: no 'atlas:icalls seed:' line; look for 'atlas:icalls ... waiting' or SKIP)"
+        },
+        "note": "wait for atlas.asi's internal calls (seed) before the first reflect_call into native code: AtlasNative.Groups never calls a missing call, a second call to a missing one crashes at EIP 0 (boundless-atlas docs/031 §12)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
           "path": "Atlas.SeedSims.State"
         },
         "waitS": 1,
@@ -133513,6 +133763,28 @@
       {
         "cmd": "reflect_call",
         "args": {
+          "path": "Atlas.AtlasNative.Groups"
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.AtlasNative.Groups"
+          },
+          "all": [
+            {
+              "path": "seed",
+              "equals": true
+            }
+          ],
+          "everyS": 2,
+          "maxS": 120,
+          "hollow": "atlas.asi never set the seed internal-call flag (atlas.log: no 'atlas:icalls seed:' line; look for 'atlas:icalls ... waiting' or SKIP)"
+        },
+        "note": "wait for atlas.asi's internal calls (seed) before the first reflect_call into native code: AtlasNative.Groups never calls a missing call, a second call to a missing one crashes at EIP 0 (boundless-atlas docs/031 §12)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
           "path": "Atlas.SeedSims.State"
         },
         "waitS": 1,
@@ -133559,6 +133831,28 @@
     "note": "Never run (written 2026-11-26 without the game). Needs the queue key extraAsi (branch feature/atlas-p0-load-1126), game-copy/atlas-seed/atlas.asi and game-copy/mod-sets/atlas-seed. Household rule: P1 creates, changes and removes nothing in the game; the household lot is never a slot. Loads Repro-SeedSims-1126 (status ok), travels to France for 2 days and back. The travel saves write the sidecar (travel-save lines; this changes Repro-SeedSims-1126's travel files, a scratch save). Back home the world is resolved again: status ok or stale, the same seed (no RESEED line; State reseed 0).",
     "expect": "load ok + regen match; France loaded (its own block); travel-save write for SunsetValley rc=0; back home a SunsetValley load line with status ok or stale; State reseed 0, loads >= 3; no RESEED / MISMATCH / ERROR; no script error",
     "steps": [
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.AtlasNative.Groups"
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.AtlasNative.Groups"
+          },
+          "all": [
+            {
+              "path": "seed",
+              "equals": true
+            }
+          ],
+          "everyS": 2,
+          "maxS": 120,
+          "hollow": "atlas.asi never set the seed internal-call flag (atlas.log: no 'atlas:icalls seed:' line; look for 'atlas:icalls ... waiting' or SKIP)"
+        },
+        "note": "wait for atlas.asi's internal calls (seed) before the first reflect_call into native code: AtlasNative.Groups never calls a missing call, a second call to a missing one crashes at EIP 0 (boundless-atlas docs/031 §12)"
+      },
       {
         "cmd": "reflect_call",
         "args": {
@@ -133746,6 +134040,28 @@
       {
         "cmd": "reflect_call",
         "args": {
+          "path": "Atlas.AtlasNative.Groups"
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.AtlasNative.Groups"
+          },
+          "all": [
+            {
+              "path": "seed",
+              "equals": true
+            }
+          ],
+          "everyS": 2,
+          "maxS": 120,
+          "hollow": "atlas.asi never set the seed internal-call flag (atlas.log: no 'atlas:icalls seed:' line; look for 'atlas:icalls ... waiting' or SKIP)"
+        },
+        "note": "wait for atlas.asi's internal calls (seed) before the first reflect_call into native code: AtlasNative.Groups never calls a missing call, a second call to a missing one crashes at EIP 0 (boundless-atlas docs/031 §12)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
           "path": "Atlas.SeedSims.State"
         },
         "waitS": 1,
@@ -133796,6 +134112,28 @@
     "note": "Never run. Same pins with [Regions] SeedSims=0.",
     "expect": "atlas:seed off line; no atlas:seed on line; State() throws or reports on false; no script error",
     "steps": [
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.AtlasNative.Groups"
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.AtlasNative.Groups"
+          },
+          "all": [
+            {
+              "path": "log",
+              "equals": true
+            }
+          ],
+          "everyS": 2,
+          "maxS": 120,
+          "hollow": "atlas.asi never set the log internal-call flag (atlas.log: no 'atlas:icalls log:' line; look for 'atlas:icalls ... waiting' or SKIP)"
+        },
+        "note": "wait for atlas.asi's internal calls (log) before the first reflect_call into native code: AtlasNative.Groups never calls a missing call, a second call to a missing one crashes at EIP 0 (boundless-atlas docs/031 §12)"
+      },
       {
         "cmd": "set_speed",
         "args": {

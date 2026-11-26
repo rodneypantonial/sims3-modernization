@@ -1,5 +1,5 @@
 {
-  "note": "atlas-oop-1126: boundless-atlas docs/025 A4, the region store in Apex's restart host, first game job. Never run. Needs Bin state apex-oop-atlas (tools/turbo-compat.ts, this branch), set by the chain, never by queue.ts: (1) copy game-copy/ApexRadiance.asi.pr158 and game-copy/ts3wrap.exe.pr158 (Apex PR #158, plugin host; pinned: ApexRadiance.asi.pr158 sha256 8a290e52b2d708cbe75dfeaba75571fe5870d7e98bd3a728059dbbda3fc15b4d (builds.json apex.pr158), ts3wrap.exe.pr158 sha256 c795820542a9840b39b32872d7dd1709024394f30bde2357e3f88c1d6a1f8a67 (ts3wrap.pr158)) and game-copy/atlas-main3/atlas-oop.dll (the same bytes as game-copy/atlas-main4/atlas-oop.dll) (sha256 db70f9aae581effefae9bf7108a97a41e3f2a3962099ca0c72f0b5b81ec5d450) into game-copy/apex-oop-test; (2) check the copies: `node tools/builds.ts check game-copy/apex-oop-test/ApexRadiance.asi --expect apex.pr158`, the same with ts3wrap.exe --expect ts3wrap.pr158, and sha256sum of atlas-oop.dll; stop on any difference; (3) `node tools/turbo-compat.ts state <dir> apex-oop-atlas`, this queue, then `collect <dir> apex-oop-atlas` (restore with the whole-Bin sha256 compare), as chain-resread-1120.sh does for apex-oop. The restart host and the plugin list come from apexToml (put back after the job). The queue key extraAsi comes with feature/atlas-p0-load-1126, which this branch is based on. Dry-run verified 2026-11-26. 2026-11-26: jobs 2-3 are Atlas docs/039 T4 (physics tree rebuild at the gate, Atlas main 8c298b3 in game-copy/atlas-main4); job 1 stays on atlas-main3.",
+  "note": "atlas-oop-1126: boundless-atlas docs/025 A4, the region store in Apex's restart host, first game job. Never run. Needs Bin state apex-oop-atlas (tools/turbo-compat.ts, this branch), set by the chain, never by queue.ts: (1) copy game-copy/ApexRadiance.asi.pr158 and game-copy/ts3wrap.exe.pr158 (Apex PR #158, plugin host; pinned: ApexRadiance.asi.pr158 sha256 8a290e52b2d708cbe75dfeaba75571fe5870d7e98bd3a728059dbbda3fc15b4d (builds.json apex.pr158), ts3wrap.exe.pr158 sha256 c795820542a9840b39b32872d7dd1709024394f30bde2357e3f88c1d6a1f8a67 (ts3wrap.pr158)) and game-copy/atlas-main5/atlas-oop.dll (the same bytes as game-copy/atlas-main5/atlas-oop.dll) (sha256 db70f9aae581effefae9bf7108a97a41e3f2a3962099ca0c72f0b5b81ec5d450) into game-copy/apex-oop-test; (2) check the copies: `node tools/builds.ts check game-copy/apex-oop-test/ApexRadiance.asi --expect apex.pr158`, the same with ts3wrap.exe --expect ts3wrap.pr158, and sha256sum of atlas-oop.dll; stop on any difference; (3) `node tools/turbo-compat.ts state <dir> apex-oop-atlas`, this queue, then `collect <dir> apex-oop-atlas` (restore with the whole-Bin sha256 compare), as chain-resread-1120.sh does for apex-oop. The restart host and the plugin list come from apexToml (put back after the job). The queue key extraAsi comes with feature/atlas-p0-load-1126, which this branch is based on. Dry-run verified 2026-11-26. 2026-11-26: jobs 2-3 are Atlas docs/039 T4 (physics tree rebuild at the gate, was Atlas main 8c298b3 in game-copy/atlas-main4); 2026-11-26 every job repinned to game-copy/atlas-main5 (Atlas main d0be788, 0.3.10: physics rebuild plus the internal-call fix, boundless-atlas docs/031 §12).",
   "agentPackage": "game-copy/ts3agent.package.m1126",
   "stopQueueOnFail": false,
   "regexCases": {
@@ -175,13 +175,14 @@
         "atlas:save bracket SaveGame refused: x, SaveTravel ok"
       ]
     },
-    "^atlas 0\\.3\\.9 p1=\\d+ loadA=\\d+ w8192=\\d+ rings=\\d+ fz=\\d+ rebase=\\d+ oop=1 seed=\\d+ built ": {
+    "^atlas 0\\.3\\.10 p1=\\d+ loadA=\\d+ w8192=\\d+ rings=\\d+ fz=\\d+ rebase=\\d+ oop=1 seed=\\d+ built ": {
       "match": [
-        "atlas 0.3.9 p1=2 loadA=4 w8192=1 rings=2 fz=1 rebase=2 oop=1 seed=1 built Nov 26 2026 21:15:34, TS3W.exe link stamp 0x52DEC247"
+        "atlas 0.3.10 p1=2 loadA=4 w8192=1 rings=2 fz=1 rebase=2 oop=1 seed=1 built Nov 26 2026 21:15:34, TS3W.exe link stamp 0x52DEC247"
       ],
       "noMatch": [
-        "atlas 0.3.8 p1=2 loadA=4 w8192=1 rings=2 fz=1 rebase=2 oop=1 seed=1 built Nov 26 2026 21:15:34, TS3W.exe link stamp 0x52DEC247",
-        "atlas 0.3.9 p1=2 loadA=4 w8192=1 rings=2 fz=1 rebase=2 oop=0 seed=1 built Nov 26 2026 21:15:34, TS3W.exe link stamp 0x52DEC247"
+        "atlas 0.3.9 p1=2 loadA=4 w8192=1 rings=2 fz=1 rebase=2 oop=1 seed=1 built Nov 26 2026 21:15:34, TS3W.exe link stamp 0x52DEC247",
+        "atlas 0.3.10 p1=2 loadA=4 w8192=1 rings=2 fz=1 rebase=2 oop=0 seed=1 built Nov 26 2026 21:15:34, TS3W.exe link stamp 0x52DEC247",
+        "atlas 0.3.100 p1=2 loadA=4 w8192=1 rings=2 fz=1 rebase=2 oop=1 seed=1 built Nov 26 2026 21:15:34, TS3W.exe link stamp 0x52DEC247"
       ]
     },
     "^atlas:oop armed: service \\d+, D1-D8 pass on the sim thread \\(world load start 1, world quits 0; routing world 0x[0-9A-F]{8}, world manager 0x[0-9A-F]{8}\\); patches now$": {
@@ -282,13 +283,14 @@
         "physics root: 4096 -> 8192 m at 0x00FEFBCC, read back 0x45800000 (READ-BACK DIFFERS), [World8192] PhysicsRoot=1"
       ]
     },
-    "^atlas 0\\.3\\.9 p1=\\d+ loadA=\\d+ w8192=1 rings=\\d+ fz=\\d+ rebase=\\d+ oop=1 seed=\\d+ built ": {
+    "^atlas 0\\.3\\.10 p1=\\d+ loadA=\\d+ w8192=1 rings=\\d+ fz=\\d+ rebase=\\d+ oop=1 seed=\\d+ built ": {
       "match": [
-        "atlas 0.3.9 p1=0 loadA=0 w8192=1 rings=0 fz=0 rebase=0 oop=1 seed=0 built Nov 26 2026 20:10:00, TS3W.exe link stamp 0x52DEC247"
+        "atlas 0.3.10 p1=0 loadA=0 w8192=1 rings=0 fz=0 rebase=0 oop=1 seed=0 built Nov 26 2026 20:10:00, TS3W.exe link stamp 0x52DEC247"
       ],
       "noMatch": [
-        "atlas 0.3.9 p1=0 loadA=0 w8192=0 rings=0 fz=0 rebase=0 oop=1 seed=0 built Nov 26 2026 20:10:00, TS3W.exe link stamp 0x52DEC247",
-        "atlas 0.3.8 p1=0 loadA=0 w8192=1 rings=0 fz=0 rebase=0 oop=1 seed=0 built Nov 26 2026 20:10:00, TS3W.exe link stamp 0x52DEC247"
+        "atlas 0.3.10 p1=0 loadA=0 w8192=0 rings=0 fz=0 rebase=0 oop=1 seed=0 built Nov 26 2026 20:10:00, TS3W.exe link stamp 0x52DEC247",
+        "atlas 0.3.9 p1=0 loadA=0 w8192=1 rings=0 fz=0 rebase=0 oop=1 seed=0 built Nov 26 2026 20:10:00, TS3W.exe link stamp 0x52DEC247",
+        "atlas 0.3.100 p1=0 loadA=0 w8192=1 rings=0 fz=0 rebase=0 oop=1 seed=0 built Nov 26 2026 20:10:00, TS3W.exe link stamp 0x52DEC247"
       ]
     },
     "^w8192 Routing: 7 of 7 sites installed$": {
@@ -352,6 +354,15 @@
         "scene quadtree: SKIP not the expected game image",
         "scene quadtree: root 8192 x 1024 x 4096 m, depth 8"
       ]
+    },
+    "^atlas:icalls \\S+ SKIP ": {
+      "match": [
+        "atlas:icalls p1 SKIP no script domain in 600 s (host 0x1234ABCD): 24 internal calls not registered"
+      ],
+      "noMatch": [
+        "atlas:icalls p1 waiting 10 s: host [0x011EE514] = 0x1234ABCD, domain [host+0xACC] = 0",
+        "atlas:icalls p1: 24 registered 3 ms after start of wait (domain 0x0A1B2C3D), group 2 flag set"
+      ]
     }
   },
   "jobs": [
@@ -361,9 +372,9 @@
       "asi": "game-copy/ts3native.asi.m1126b",
       "iniBase": "game-copy/ts3native.ini.m1126b",
       "fixesPackage": "game-copy/ts3fixes.package.m1126b",
-      "pinReason": "master set m1126b asi + ini; ts3fixes of master set m1126b, unchanged (the Atlas save gate is its own SaveBracket gate oop, order 30); extra module boundless-atlas atlas.asi of Atlas main 7c27eee (0.3.9: oop and seed merged, per-lot store cache, D8 fix) (game-copy/atlas-main3/atlas.asi, bytes pinned by extraAsi.sha256) with its script half as mod set game-copy/mod-sets/atlas-main3. Bin state apex-oop-atlas: ApexRadiance.asi.pr158 sha256 8a290e52b2d708cbe75dfeaba75571fe5870d7e98bd3a728059dbbda3fc15b4d (builds.json apex.pr158), ts3wrap.exe.pr158 sha256 c795820542a9840b39b32872d7dd1709024394f30bde2357e3f88c1d6a1f8a67 (ts3wrap.pr158) (chain, see the queue note).",
+      "pinReason": "master set m1126b asi + ini; ts3fixes of master set m1126b, unchanged (the Atlas save gate is its own SaveBracket gate oop, order 30); extra module boundless-atlas atlas.asi of Atlas main d0be788 (0.3.9: oop and seed merged, per-lot store cache, D8 fix) (game-copy/atlas-main5/atlas.asi, bytes pinned by extraAsi.sha256) with its script half as mod set game-copy/mod-sets/atlas-main5. Bin state apex-oop-atlas: ApexRadiance.asi.pr158 sha256 8a290e52b2d708cbe75dfeaba75571fe5870d7e98bd3a728059dbbda3fc15b4d (builds.json apex.pr158), ts3wrap.exe.pr158 sha256 c795820542a9840b39b32872d7dd1709024394f30bde2357e3f88c1d6a1f8a67 (ts3wrap.pr158) (chain, see the queue note).",
       "save": "Baseline-SV",
-      "modSet": "game-copy/mod-sets/atlas-main3",
+      "modSet": "game-copy/mod-sets/atlas-main5",
       "rewind": false,
       "noiseCheck": false,
       "scriptErrorsMax": 0,
@@ -373,8 +384,8 @@
         "oop.plugins": "[\"atlas-oop.dll\"]"
       },
       "extraAsi": {
-        "asi": "game-copy/atlas-main3/atlas.asi",
-        "sha256": "b85a12829c9ed920ec011b5d1949bc01405fc9d18a6f241ae07aa6120a705b10",
+        "asi": "game-copy/atlas-main5/atlas.asi",
+        "sha256": "fae05359661efbead58b2cf9930cba7222d9e6390889db9ba09fc4beba196e0d",
         "ini": {
           "WorldSize.PhysicsRootM": 0,
           "PagedLots.Probe": 1,
@@ -393,7 +404,7 @@
           "^atlas:oop script D6 ok at (script|world) load$": 1,
           "^atlas:oop save gate oop order 30 live$": 1,
           "^atlas:save bracket SaveGame ok, SaveTravel ok$": 1,
-          "^atlas 0\\.3\\.9 p1=\\d+ loadA=\\d+ w8192=\\d+ rings=\\d+ fz=\\d+ rebase=\\d+ oop=1 seed=\\d+ built ": 1,
+          "^atlas 0\\.3\\.10 p1=\\d+ loadA=\\d+ w8192=\\d+ rings=\\d+ fz=\\d+ rebase=\\d+ oop=1 seed=\\d+ built ": 1,
           "^atlas:oop armed: service \\d+, D1-D8 pass on the sim thread \\(world load start 1, world quits 0; routing world 0x[0-9A-F]{8}, world manager 0x[0-9A-F]{8}\\); patches now$": 1,
           "^patches: release of \\d+ installs; physics world \\[0x011CF490\\] = 0x[0-9A-F]{8} at apply$": 1,
           "^physics root: off \\(PhysicsRootM=0\\)": 1,
@@ -409,7 +420,8 @@
           "^paged lots: probe on \\(Probe=1, FarM=250\\), \\d+ internal calls registered, ": 1
         },
         "logForbid": {
-          "stood down|host lost|fault|call \\w+ \\(service \\d+ op \\d+\\) failed|NOT live|verify bad|DROPPED|gate-refused|bracket-error": 0
+          "stood down|host lost|fault|call \\w+ \\(service \\d+ op \\d+\\) failed|NOT live|verify bad|DROPPED|gate-refused|bracket-error": 0,
+          "^atlas:icalls \\S+ SKIP ": 0
         }
       },
       "run": {
@@ -425,9 +437,9 @@
       "asi": "game-copy/ts3native.asi.m1126b",
       "iniBase": "game-copy/ts3native.ini.m1126b",
       "fixesPackage": "game-copy/ts3fixes.package.m1126b",
-      "pinReason": "master set m1126b asi + ini; ts3fixes of master set m1126b, unchanged; extra module boundless-atlas atlas.asi of Atlas main 8c298b3 (0.3.9 with the physics tree rebuild 05abc64, [WorldSize] PhysicsRebuild; start line unchanged, so the build is told by sha256) (game-copy/atlas-main4/atlas.asi, sha256 2a1dfc3ec574b5fa6bf5d8c1fd62688d28cb91ebf5c32168232810bdd2bcb04c) with its script half as mod set game-copy/mod-sets/atlas-main4 (atlas.package sha256 5780848d4d32c51d414ced432836d25dc55e36f0c42ab223008bbc1a1dbe523a, the same as atlas-main3); atlas-oop.dll unchanged (sha256 db70f9aae581effefae9bf7108a97a41e3f2a3962099ca0c72f0b5b81ec5d450, Bin state apex-oop-atlas as the queue note). Bin state apex-oop-atlas: ApexRadiance.asi.pr158 sha256 8a290e52b2d708cbe75dfeaba75571fe5870d7e98bd3a728059dbbda3fc15b4d (builds.json apex.pr158), ts3wrap.exe.pr158 sha256 c795820542a9840b39b32872d7dd1709024394f30bde2357e3f88c1d6a1f8a67 (ts3wrap.pr158) (chain, see the queue note).",
+      "pinReason": "master set m1126b asi + ini; ts3fixes of master set m1126b, unchanged; extra module boundless-atlas atlas.asi of Atlas main d0be788 (0.3.10 with the physics tree rebuild 05abc64 and the internal-call fix, [WorldSize] PhysicsRebuild; start line unchanged, so the build is told by sha256) (game-copy/atlas-main5/atlas.asi, sha256 fae05359661efbead58b2cf9930cba7222d9e6390889db9ba09fc4beba196e0d) with its script half as mod set game-copy/mod-sets/atlas-main5 (atlas.package sha256 ba9227944ae486883304f8e709fcb8cd826d665621fc9f494d3580e4886b55ee, d0be788); atlas-oop.dll unchanged (sha256 db70f9aae581effefae9bf7108a97a41e3f2a3962099ca0c72f0b5b81ec5d450, Bin state apex-oop-atlas as the queue note). Bin state apex-oop-atlas: ApexRadiance.asi.pr158 sha256 8a290e52b2d708cbe75dfeaba75571fe5870d7e98bd3a728059dbbda3fc15b4d (builds.json apex.pr158), ts3wrap.exe.pr158 sha256 c795820542a9840b39b32872d7dd1709024394f30bde2357e3f88c1d6a1f8a67 (ts3wrap.pr158) (chain, see the queue note).",
       "save": "menu",
-      "modSet": "game-copy/mod-sets/atlas-main4",
+      "modSet": "game-copy/mod-sets/atlas-main5",
       "rewind": false,
       "noiseCheck": false,
       "scriptErrorsMax": 0,
@@ -440,8 +452,8 @@
         "oop.plugins": "[\"atlas-oop.dll\"]"
       },
       "extraAsi": {
-        "asi": "game-copy/atlas-main4/atlas.asi",
-        "sha256": "2a1dfc3ec574b5fa6bf5d8c1fd62688d28cb91ebf5c32168232810bdd2bcb04c",
+        "asi": "game-copy/atlas-main5/atlas.asi",
+        "sha256": "fae05359661efbead58b2cf9930cba7222d9e6390889db9ba09fc4beba196e0d",
         "ini": {
           "World8192.Routing": 1,
           "World8192.PaintIndex": 1,
@@ -452,7 +464,7 @@
           "PagedLots.OopVerbose": 0
         },
         "logRequire": {
-          "^atlas 0\\.3\\.9 p1=\\d+ loadA=\\d+ w8192=1 rings=\\d+ fz=\\d+ rebase=\\d+ oop=1 seed=\\d+ built ": 1,
+          "^atlas 0\\.3\\.10 p1=\\d+ loadA=\\d+ w8192=1 rings=\\d+ fz=\\d+ rebase=\\d+ oop=1 seed=\\d+ built ": 1,
           "^patches: held until the region store gate passes \\(\\[PagedLots\\] Oop=1\\)$": 1,
           "^atlas:oop D[1-7] pass": 7,
           "^atlas:oop verdict: D1-D7 pass, service \\d+; patches and paging wait for the world load start \\(sim thread\\)$": 1,
@@ -463,7 +475,8 @@
           "^w8192 self-check: PASS \\(\\d+ checks, 0 failed\\)$": 1
         },
         "logForbid": {
-          "stood down|host lost|fault|FAULT|call \\w+ \\(service \\d+ op \\d+\\) failed|NOT live|gate-refused|bracket-error|ROLLBACK|REFUSED|SKIP tree already built|READ-BACK DIFFERS|self-check: FAIL": 0
+          "stood down|host lost|fault|FAULT|call \\w+ \\(service \\d+ op \\d+\\) failed|NOT live|gate-refused|bracket-error|ROLLBACK|REFUSED|SKIP tree already built|READ-BACK DIFFERS|self-check: FAIL": 0,
+          "^atlas:icalls \\S+ SKIP ": 0
         }
       },
       "run": {
@@ -479,9 +492,9 @@
       "asi": "game-copy/ts3native.asi.m1126b",
       "iniBase": "game-copy/ts3native.ini.m1126b",
       "fixesPackage": "game-copy/ts3fixes.package.m1126b",
-      "pinReason": "master set m1126b asi + ini; ts3fixes of master set m1126b, unchanged; extra module boundless-atlas atlas.asi of Atlas main 8c298b3 (0.3.9 with the physics tree rebuild 05abc64, [WorldSize] PhysicsRebuild; start line unchanged, so the build is told by sha256) (game-copy/atlas-main4/atlas.asi, sha256 2a1dfc3ec574b5fa6bf5d8c1fd62688d28cb91ebf5c32168232810bdd2bcb04c) with its script half as mod set game-copy/mod-sets/atlas-main4 (atlas.package sha256 5780848d4d32c51d414ced432836d25dc55e36f0c42ab223008bbc1a1dbe523a, the same as atlas-main3); atlas-oop.dll unchanged (sha256 db70f9aae581effefae9bf7108a97a41e3f2a3962099ca0c72f0b5b81ec5d450, Bin state apex-oop-atlas as the queue note). Bin state apex-oop-atlas: ApexRadiance.asi.pr158 sha256 8a290e52b2d708cbe75dfeaba75571fe5870d7e98bd3a728059dbbda3fc15b4d (builds.json apex.pr158), ts3wrap.exe.pr158 sha256 c795820542a9840b39b32872d7dd1709024394f30bde2357e3f88c1d6a1f8a67 (ts3wrap.pr158) (chain, see the queue note).",
+      "pinReason": "master set m1126b asi + ini; ts3fixes of master set m1126b, unchanged; extra module boundless-atlas atlas.asi of Atlas main d0be788 (0.3.10 with the physics tree rebuild 05abc64 and the internal-call fix, [WorldSize] PhysicsRebuild; start line unchanged, so the build is told by sha256) (game-copy/atlas-main5/atlas.asi, sha256 fae05359661efbead58b2cf9930cba7222d9e6390889db9ba09fc4beba196e0d) with its script half as mod set game-copy/mod-sets/atlas-main5 (atlas.package sha256 ba9227944ae486883304f8e709fcb8cd826d665621fc9f494d3580e4886b55ee, d0be788); atlas-oop.dll unchanged (sha256 db70f9aae581effefae9bf7108a97a41e3f2a3962099ca0c72f0b5b81ec5d450, Bin state apex-oop-atlas as the queue note). Bin state apex-oop-atlas: ApexRadiance.asi.pr158 sha256 8a290e52b2d708cbe75dfeaba75571fe5870d7e98bd3a728059dbbda3fc15b4d (builds.json apex.pr158), ts3wrap.exe.pr158 sha256 c795820542a9840b39b32872d7dd1709024394f30bde2357e3f88c1d6a1f8a67 (ts3wrap.pr158) (chain, see the queue note).",
       "save": "menu",
-      "modSet": "game-copy/mod-sets/atlas-main4",
+      "modSet": "game-copy/mod-sets/atlas-main5",
       "rewind": false,
       "noiseCheck": false,
       "scriptErrorsMax": 0,
@@ -500,8 +513,8 @@
         "Config.SceneQuadTree": "8192,512,8"
       },
       "extraAsi": {
-        "asi": "game-copy/atlas-main4/atlas.asi",
-        "sha256": "2a1dfc3ec574b5fa6bf5d8c1fd62688d28cb91ebf5c32168232810bdd2bcb04c",
+        "asi": "game-copy/atlas-main5/atlas.asi",
+        "sha256": "fae05359661efbead58b2cf9930cba7222d9e6390889db9ba09fc4beba196e0d",
         "ini": {
           "World8192.Routing": 1,
           "World8192.PaintIndex": 1,
@@ -512,7 +525,7 @@
           "PagedLots.OopVerbose": 0
         },
         "logRequire": {
-          "^atlas 0\\.3\\.9 p1=\\d+ loadA=\\d+ w8192=1 rings=\\d+ fz=\\d+ rebase=\\d+ oop=1 seed=\\d+ built ": 1,
+          "^atlas 0\\.3\\.10 p1=\\d+ loadA=\\d+ w8192=1 rings=\\d+ fz=\\d+ rebase=\\d+ oop=1 seed=\\d+ built ": 1,
           "^patches: held until the region store gate passes \\(\\[PagedLots\\] Oop=1\\)$": 1,
           "^atlas:oop D[1-7] pass": 7,
           "^atlas:oop verdict: D1-D7 pass, service \\d+; patches and paging wait for the world load start \\(sim thread\\)$": 1,
@@ -526,7 +539,8 @@
           "^scene quadtree: root 8192 x \\d+ x 8192 m, depth 8$": 1
         },
         "logForbid": {
-          "stood down|host lost|fault|FAULT|call \\w+ \\(service \\d+ op \\d+\\) failed|NOT live|gate-refused|bracket-error|ROLLBACK|REFUSED|SKIP tree already built|READ-BACK DIFFERS|self-check: FAIL": 0
+          "stood down|host lost|fault|FAULT|call \\w+ \\(service \\d+ op \\d+\\) failed|NOT live|gate-refused|bracket-error|ROLLBACK|REFUSED|SKIP tree already built|READ-BACK DIFFERS|self-check: FAIL": 0,
+          "^atlas:icalls \\S+ SKIP ": 0
         }
       },
       "run": {

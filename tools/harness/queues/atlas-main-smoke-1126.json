@@ -1,5 +1,5 @@
 {
-  "note": "atlas-main-smoke-1126: smoke for the merged Atlas main build (boundless-atlas d897d3a, atlas 0.3.10; branch feature/atlas-main-queues-1126), about 10 min on Sunset Valley. RUN THIS QUEUE FIRST, before every other atlas-* queue (measurement-smoke rule): job 1 all switches off (startup line, loader A self-check, off lines, SaveBracket status, nothing installed), job 2 probe, loader A and rebase on (one P1 cycle, one loader A cycle, rebase 0 0, a save and a reload). Atlas build pinned by extraAsi.sha256, script half by the atlas-main mod set. NOT RUN: written 2026-11-26 while a game chain may be running; no game launch from this lane. 2026-11-26 repin to atlas-main5 (0.3.10, docs/031 §12): the first smoke-on run (0.3.6) crashed at its first reflect_call because no Atlas internal call was ever registered (wait on the wrong domain offset); 0.3.10 registers through one wait, logs atlas:icalls lines, and the on job now polls PagedLots.State native=true before its first Start.",
+  "note": "atlas-main-smoke-1126: smoke for the merged Atlas main build (boundless-atlas d0be788, atlas 0.3.10; branch feature/atlas-main-queues-1126), about 10 min on Sunset Valley. RUN THIS QUEUE FIRST, before every other atlas-* queue (measurement-smoke rule): job 1 all switches off (startup line, loader A self-check, off lines, SaveBracket status, nothing installed), job 2 probe, loader A and rebase on (one P1 cycle, one loader A cycle, rebase 0 0, a save and a reload). Atlas build pinned by extraAsi.sha256, script half by the atlas-main mod set. NOT RUN: written 2026-11-26 while a game chain may be running; no game launch from this lane. 2026-11-26 repin to atlas-main5 (0.3.10, docs/031 §12): the first smoke-on run (0.3.6) crashed at its first reflect_call because no Atlas internal call was ever registered (wait on the wrong domain offset); 0.3.10 registers through one wait, logs atlas:icalls lines, and the on job now polls PagedLots.State native=true before its first Start.",
   "agentPackage": "game-copy/ts3agent.package.m1126",
   "stopQueueOnFail": true,
   "regexCases": {
@@ -357,7 +357,7 @@
       "asi": "game-copy/ts3native.asi.m1126b",
       "iniBase": "game-copy/ts3native.ini.m1126b",
       "fixesPackage": "game-copy/ts3fixes.package.m1126b",
-      "pinReason": "master set m1126b (0.36.306-m1126b asi + ini, ts3fixes m1126b, agent m1126); no sims3-modernization code change in this lane. Extra module: the merged Atlas main build (boundless-atlas d897d3a, atlas 0.3.10): game-copy/atlas-main5/atlas.asi (sha256 fae05359661efbead58b2cf9930cba7222d9e6390889db9ba09fc4beba196e0d, pinned by extraAsi.sha256) and its script half as mod set game-copy/mod-sets/atlas-main5 (atlas.package sha256 6130df4592bf7563130ea8037cac34e96317ab842b487d5be1ba00165dc86331). Every Atlas switch off.",
+      "pinReason": "master set m1126b (0.36.306-m1126b asi + ini, ts3fixes m1126b, agent m1126); no sims3-modernization code change in this lane. Extra module: the merged Atlas main build (boundless-atlas d0be788, atlas 0.3.10): game-copy/atlas-main5/atlas.asi (sha256 fae05359661efbead58b2cf9930cba7222d9e6390889db9ba09fc4beba196e0d, pinned by extraAsi.sha256) and its script half as mod set game-copy/mod-sets/atlas-main5 (atlas.package sha256 ba9227944ae486883304f8e709fcb8cd826d665621fc9f494d3580e4886b55ee). Every Atlas switch off.",
       "save": "Baseline-SV",
       "modSet": "game-copy/mod-sets/atlas-main5",
       "rewind": false,
@@ -418,7 +418,7 @@
         "Rewind.Park": 1
       },
       "fixesPackage": "game-copy/ts3fixes.package.m1126b",
-      "pinReason": "master set m1126b (0.36.306-m1126b asi + ini, ts3fixes m1126b, agent m1126); no sims3-modernization code change in this lane. Extra module: the merged Atlas main build (boundless-atlas d897d3a, atlas 0.3.10): game-copy/atlas-main5/atlas.asi (sha256 fae05359661efbead58b2cf9930cba7222d9e6390889db9ba09fc4beba196e0d, pinned by extraAsi.sha256) and its script half as mod set game-copy/mod-sets/atlas-main5 (atlas.package sha256 6130df4592bf7563130ea8037cac34e96317ab842b487d5be1ba00165dc86331). Job ini Rewind.Park=1 (the rebase gate parks the route worker through that channel); [MonoThread] Mode stays as m1126b ships it.",
+      "pinReason": "master set m1126b (0.36.306-m1126b asi + ini, ts3fixes m1126b, agent m1126); no sims3-modernization code change in this lane. Extra module: the merged Atlas main build (boundless-atlas d0be788, atlas 0.3.10): game-copy/atlas-main5/atlas.asi (sha256 fae05359661efbead58b2cf9930cba7222d9e6390889db9ba09fc4beba196e0d, pinned by extraAsi.sha256) and its script half as mod set game-copy/mod-sets/atlas-main5 (atlas.package sha256 ba9227944ae486883304f8e709fcb8cd826d665621fc9f494d3580e4886b55ee). Job ini Rewind.Park=1 (the rebase gate parks the route worker through that channel); [MonoThread] Mode stays as m1126b ships it.",
       "save": "Baseline-SV",
       "modSet": "game-copy/mod-sets/atlas-main5",
       "rewind": false,
