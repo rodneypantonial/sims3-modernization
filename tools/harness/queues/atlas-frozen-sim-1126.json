@@ -3,6 +3,16 @@
   "agentPackage": "game-copy/ts3agent.package.m1126",
   "stopQueueOnFail": false,
   "regexCases": {
+    "^atlas 0\\.3\\.\\d+ p1=\\d+ loadA=\\d+ w8192=\\d+ rings=\\d+ fz=1 rebase=\\d+ built .*, TS3W\\.exe link stamp 0x[0-9A-F]{8}$": {
+      "match": [
+        "atlas 0.3.6 p1=2 loadA=4 w8192=1 rings=2 fz=1 rebase=2 built Nov 26 2026 13:07:33, TS3W.exe link stamp 0x52DEC247"
+      ],
+      "noMatch": [
+        "atlas 0.3.6 p1=2 loadA=4 w8192=1 rings=2 fz=1 rebase=2 built Nov 26 2026 13:07:33, rundll32.exe link stamp 0xB91766EA",
+        "atlas 0.2.2-fz built Nov 26 2026 15:30:00, TS3W.exe link stamp 0x52DEC247",
+        "atlas 0.3.6 p1=2 loadA=4 w8192=1 rings=2 fz=0 rebase=2 built Nov 26 2026 13:07:33, TS3W.exe link stamp 0x52DEC247"
+      ]
+    },
     "^ts3native 0\\.36\\.306-m1126b ": {
       "match": [
         "ts3native 0.36.306-m1126b 2026-11-26 10:00:00"
@@ -235,16 +245,16 @@
       "asi": "game-copy/ts3native.asi.m1126b",
       "iniBase": "game-copy/ts3native.ini.m1126b",
       "fixesPackage": "game-copy/ts3fixes.package.m1126b",
-      "pinReason": "master set m1126b (0.36.306-m1126b asi + ini, ts3fixes m1126b, agent m1126); no sims3-modernization code change in this lane. Extra module: boundless-atlas branch feature/frozen-sim-1126 9110abc (version 0.1.1-fz1, after the rule review of 99a5ad2): game-copy/atlas-frozen/atlas.asi (bytes pinned by extraAsi.sha256) and its script half as mod set game-copy/mod-sets/atlas-frozen (atlas.package sha256 37b657e847ea, read back by the version in the required startup line).",
+      "pinReason": "Repinned 2026-11-26 to the merged Atlas main build (boundless-atlas f1faf8e, atlas 0.3.6): game-copy/atlas-main/atlas.asi (sha256 6ca42a08f72982a71d7a38079df350c614fb512249490810b8b7789f553b3354) and game-copy/mod-sets/atlas-main (atlas.package sha256 23616760c01cb2260a22c6f7260870222ffbc455138ad24ba8675031205fb2d7); older build names in this text are history. master set m1126b (0.36.306-m1126b asi + ini, ts3fixes m1126b, agent m1126); no sims3-modernization code change in this lane. Extra module: boundless-atlas branch feature/frozen-sim-1126 9110abc (version 0.1.1-fz1, after the rule review of 99a5ad2): game-copy/atlas-main/atlas.asi (bytes pinned by extraAsi.sha256) and its script half as mod set game-copy/mod-sets/atlas-main (atlas.package sha256 37b657e847ea, read back by the version in the required startup line).",
       "save": "Baseline-SV",
-      "modSet": "game-copy/mod-sets/atlas-frozen",
+      "modSet": "game-copy/mod-sets/atlas-main",
       "rewind": false,
       "noiseCheck": false,
       "scriptErrorsMax": 0,
       "timeoutMin": 85,
       "extraAsi": {
-        "asi": "game-copy/atlas-frozen/atlas.asi",
-        "sha256": "6e09cba2be0944bb691c9697734a3efa90a17ccbf0cfbc87e7c632baa47672d5",
+        "asi": "game-copy/atlas-main/atlas.asi",
+        "sha256": "6ca42a08f72982a71d7a38079df350c614fb512249490810b8b7789f553b3354",
         "ini": {
           "Regions.FreezeLeftBehind": 1,
           "Regions.Verbose": 0,
@@ -252,6 +262,7 @@
           "WorldSize.PhysicsRootM": 0
         },
         "logRequire": {
+          "^atlas 0\\.3\\.\\d+ p1=\\d+ loadA=\\d+ w8192=\\d+ rings=\\d+ fz=1 rebase=\\d+ built .*, TS3W\\.exe link stamp 0x[0-9A-F]{8}$": 1,
           "^atlas:freeze native 1 on \\(FreezeLeftBehind=1, Verbose=0\\), 2 internal calls registered$": 1,
           "^atlas:freeze RESULT PASS hold sim \\d+ \\(.+\\): alarms \\d+ \\(R1 \\d+ R2 \\d+ R3 \\d+, one-shot R2 \\d+\\), aging off-list, static lists \\d+, tick \\d+, check armed \\(\\d+ items\\)$": 1,
           "^atlas:freeze RESULT PASS release sim \\d+ \\(auto\\): H \\d+ ticks \\(48\\.\\d\\d h\\), alarms back \\d+ \\(R1 \\d+ R2 \\d+ R3 \\d+, dropped 0\\), stamps moved [1-9]\\d* ": 1,
@@ -285,16 +296,16 @@
       "asi": "game-copy/ts3native.asi.m1126b",
       "iniBase": "game-copy/ts3native.ini.m1126b",
       "fixesPackage": "game-copy/ts3fixes.package.m1126b",
-      "pinReason": "master set m1126b (0.36.306-m1126b asi + ini, ts3fixes m1126b, agent m1126); no sims3-modernization code change in this lane. Extra module: boundless-atlas branch feature/frozen-sim-1126 9110abc (version 0.1.1-fz1, after the rule review of 99a5ad2): game-copy/atlas-frozen/atlas.asi (bytes pinned by extraAsi.sha256) and its script half as mod set game-copy/mod-sets/atlas-frozen (atlas.package sha256 37b657e847ea, read back by the version in the required startup line).",
+      "pinReason": "Repinned 2026-11-26 to the merged Atlas main build (boundless-atlas f1faf8e, atlas 0.3.6): game-copy/atlas-main/atlas.asi (sha256 6ca42a08f72982a71d7a38079df350c614fb512249490810b8b7789f553b3354) and game-copy/mod-sets/atlas-main (atlas.package sha256 23616760c01cb2260a22c6f7260870222ffbc455138ad24ba8675031205fb2d7); older build names in this text are history. master set m1126b (0.36.306-m1126b asi + ini, ts3fixes m1126b, agent m1126); no sims3-modernization code change in this lane. Extra module: boundless-atlas branch feature/frozen-sim-1126 9110abc (version 0.1.1-fz1, after the rule review of 99a5ad2): game-copy/atlas-main/atlas.asi (bytes pinned by extraAsi.sha256) and its script half as mod set game-copy/mod-sets/atlas-main (atlas.package sha256 37b657e847ea, read back by the version in the required startup line).",
       "save": "Baseline-SV",
-      "modSet": "game-copy/mod-sets/atlas-frozen",
+      "modSet": "game-copy/mod-sets/atlas-main",
       "rewind": false,
       "noiseCheck": false,
       "scriptErrorsMax": 0,
       "timeoutMin": 100,
       "extraAsi": {
-        "asi": "game-copy/atlas-frozen/atlas.asi",
-        "sha256": "6e09cba2be0944bb691c9697734a3efa90a17ccbf0cfbc87e7c632baa47672d5",
+        "asi": "game-copy/atlas-main/atlas.asi",
+        "sha256": "6ca42a08f72982a71d7a38079df350c614fb512249490810b8b7789f553b3354",
         "ini": {
           "Regions.FreezeLeftBehind": 1,
           "Regions.Verbose": 0,
@@ -302,6 +313,7 @@
           "WorldSize.PhysicsRootM": 0
         },
         "logRequire": {
+          "^atlas 0\\.3\\.\\d+ p1=\\d+ loadA=\\d+ w8192=\\d+ rings=\\d+ fz=1 rebase=\\d+ built .*, TS3W\\.exe link stamp 0x[0-9A-F]{8}$": 1,
           "^atlas:freeze native 1 on \\(FreezeLeftBehind=1, Verbose=0\\), 2 internal calls registered$": 1,
           "^atlas:freeze RESULT PASS hold sim \\d+ \\(.+\\): alarms \\d+ \\(R1 \\d+ R2 \\d+ R3 \\d+, one-shot R2 \\d+\\), aging off-list, static lists \\d+, tick \\d+, check armed \\(\\d+ items\\)$": 1,
           "^atlas:freeze save released 1 before the native save$": 1,
@@ -336,16 +348,16 @@
       "asi": "game-copy/ts3native.asi.m1126b",
       "iniBase": "game-copy/ts3native.ini.m1126b",
       "fixesPackage": "game-copy/ts3fixes.package.m1126b",
-      "pinReason": "master set m1126b (0.36.306-m1126b asi + ini, ts3fixes m1126b, agent m1126); no sims3-modernization code change in this lane. Extra module: boundless-atlas branch feature/frozen-sim-1126 9110abc (version 0.1.1-fz1, after the rule review of 99a5ad2): game-copy/atlas-frozen/atlas.asi (bytes pinned by extraAsi.sha256) and its script half as mod set game-copy/mod-sets/atlas-frozen (atlas.package sha256 37b657e847ea, read back by the version in the required startup line).",
+      "pinReason": "Repinned 2026-11-26 to the merged Atlas main build (boundless-atlas f1faf8e, atlas 0.3.6): game-copy/atlas-main/atlas.asi (sha256 6ca42a08f72982a71d7a38079df350c614fb512249490810b8b7789f553b3354) and game-copy/mod-sets/atlas-main (atlas.package sha256 23616760c01cb2260a22c6f7260870222ffbc455138ad24ba8675031205fb2d7); older build names in this text are history. master set m1126b (0.36.306-m1126b asi + ini, ts3fixes m1126b, agent m1126); no sims3-modernization code change in this lane. Extra module: boundless-atlas branch feature/frozen-sim-1126 9110abc (version 0.1.1-fz1, after the rule review of 99a5ad2): game-copy/atlas-main/atlas.asi (bytes pinned by extraAsi.sha256) and its script half as mod set game-copy/mod-sets/atlas-main (atlas.package sha256 37b657e847ea, read back by the version in the required startup line).",
       "save": "Baseline-SV",
-      "modSet": "game-copy/mod-sets/atlas-frozen",
+      "modSet": "game-copy/mod-sets/atlas-main",
       "rewind": false,
       "noiseCheck": false,
       "scriptErrorsMax": 0,
       "timeoutMin": 85,
       "extraAsi": {
-        "asi": "game-copy/atlas-frozen/atlas.asi",
-        "sha256": "6e09cba2be0944bb691c9697734a3efa90a17ccbf0cfbc87e7c632baa47672d5",
+        "asi": "game-copy/atlas-main/atlas.asi",
+        "sha256": "6ca42a08f72982a71d7a38079df350c614fb512249490810b8b7789f553b3354",
         "ini": {
           "Regions.FreezeLeftBehind": 1,
           "Regions.Verbose": 0,
@@ -353,6 +365,7 @@
           "WorldSize.PhysicsRootM": 0
         },
         "logRequire": {
+          "^atlas 0\\.3\\.\\d+ p1=\\d+ loadA=\\d+ w8192=\\d+ rings=\\d+ fz=1 rebase=\\d+ built .*, TS3W\\.exe link stamp 0x[0-9A-F]{8}$": 1,
           "^atlas:freeze native 1 on \\(FreezeLeftBehind=1, Verbose=0\\), 2 internal calls registered$": 1,
           "^atlas:freeze RESULT PASS watch sim \\d+ \\(.+\\): control arm, no hold, [1-9]\\d* items$": 1,
           "^atlas:freeze RESULT PASS control sim \\d+: diffs [1-9]\\d* ": 1,
@@ -384,16 +397,16 @@
       "asi": "game-copy/ts3native.asi.m1126b",
       "iniBase": "game-copy/ts3native.ini.m1126b",
       "fixesPackage": "game-copy/ts3fixes.package.m1126b",
-      "pinReason": "master set m1126b (0.36.306-m1126b asi + ini, ts3fixes m1126b, agent m1126); no sims3-modernization code change in this lane. Extra module: boundless-atlas branch feature/frozen-sim-1126 9110abc (version 0.1.1-fz1, after the rule review of 99a5ad2): game-copy/atlas-frozen/atlas.asi (bytes pinned by extraAsi.sha256) and its script half as mod set game-copy/mod-sets/atlas-frozen (atlas.package sha256 37b657e847ea, read back by the version in the required startup line).",
+      "pinReason": "Repinned 2026-11-26 to the merged Atlas main build (boundless-atlas f1faf8e, atlas 0.3.6): game-copy/atlas-main/atlas.asi (sha256 6ca42a08f72982a71d7a38079df350c614fb512249490810b8b7789f553b3354) and game-copy/mod-sets/atlas-main (atlas.package sha256 23616760c01cb2260a22c6f7260870222ffbc455138ad24ba8675031205fb2d7); older build names in this text are history. master set m1126b (0.36.306-m1126b asi + ini, ts3fixes m1126b, agent m1126); no sims3-modernization code change in this lane. Extra module: boundless-atlas branch feature/frozen-sim-1126 9110abc (version 0.1.1-fz1, after the rule review of 99a5ad2): game-copy/atlas-main/atlas.asi (bytes pinned by extraAsi.sha256) and its script half as mod set game-copy/mod-sets/atlas-main (atlas.package sha256 37b657e847ea, read back by the version in the required startup line).",
       "save": "Baseline-SV",
-      "modSet": "game-copy/mod-sets/atlas-frozen",
+      "modSet": "game-copy/mod-sets/atlas-main",
       "rewind": false,
       "noiseCheck": false,
       "scriptErrorsMax": 0,
       "timeoutMin": 85,
       "extraAsi": {
-        "asi": "game-copy/atlas-frozen/atlas.asi",
-        "sha256": "6e09cba2be0944bb691c9697734a3efa90a17ccbf0cfbc87e7c632baa47672d5",
+        "asi": "game-copy/atlas-main/atlas.asi",
+        "sha256": "6ca42a08f72982a71d7a38079df350c614fb512249490810b8b7789f553b3354",
         "ini": {
           "Regions.FreezeLeftBehind": 0,
           "Regions.Verbose": 0,
@@ -401,6 +414,7 @@
           "WorldSize.PhysicsRootM": 0
         },
         "logRequire": {
+          "^atlas 0\\.3\\.\\d+ p1=\\d+ loadA=\\d+ w8192=\\d+ rings=\\d+ fz=1 rebase=\\d+ built .*, TS3W\\.exe link stamp 0x[0-9A-F]{8}$": 1,
           "^atlas:freeze off \\(FreezeLeftBehind=0\\)$": 1
         },
         "logForbid": {

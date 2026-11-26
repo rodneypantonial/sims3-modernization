@@ -3,6 +3,17 @@
   "agentPackage": "game-copy/ts3agent.package.m1126",
   "stopQueueOnFail": false,
   "regexCases": {
+    "^atlas 0\\.3\\.\\d+ p1=2 loadA=\\d+ w8192=\\d+ rings=\\d+ fz=\\d+ rebase=\\d+ built .*, TS3W\\.exe link stamp 0x[0-9A-F]{8}$": {
+      "match": [
+        "atlas 0.3.6 p1=2 loadA=4 w8192=1 rings=2 fz=1 rebase=2 built Nov 26 2026 13:07:33, TS3W.exe link stamp 0x52DEC247"
+      ],
+      "noMatch": [
+        "atlas 0.3.6 p1=2 loadA=4 w8192=1 rings=2 fz=1 rebase=2 built Nov 26 2026 13:07:33, rundll32.exe link stamp 0xB91766EA",
+        "atlas 0.2.2-p1 built Nov 26 2026 15:30:00, TS3W.exe link stamp 0x52DEC247",
+        "atlas 0.3.6 p1=1 loadA=4 w8192=1 rings=2 fz=1 rebase=2 built Nov 26 2026 13:07:33, TS3W.exe link stamp 0x52DEC247",
+        "atlas 0.3.6 p1=3 loadA=4 w8192=1 rings=2 fz=1 rebase=2 built Nov 26 2026 13:07:33, TS3W.exe link stamp 0x52DEC247"
+      ]
+    },
     "^ts3native 0\\.36\\.306-m1126b ": {
       "match": [
         "ts3native 0.36.306-m1126b 2026-11-26 10:00:00"
@@ -12,9 +23,9 @@
         "ts3native 0.36.306-m1126 2026-11-26 10:00:00"
       ]
     },
-    "^paged lots: probe on \\(Probe=1, FarM=250\\), 17 internal calls registered, ": {
+    "^paged lots: probe on \\(Probe=1, FarM=250\\), 24 internal calls registered, ": {
       "match": [
-        "paged lots: probe on (Probe=1, FarM=250), 17 internal calls registered, command file atlas-cmd.txt next to the asi"
+        "paged lots: probe on (Probe=1, FarM=250), 24 internal calls registered, command file atlas-cmd.txt next to the asi"
       ],
       "noMatch": [
         "paged lots: off (Probe=0)",
@@ -133,23 +144,24 @@
       "asi": "game-copy/ts3native.asi.m1126b",
       "iniBase": "game-copy/ts3native.ini.m1126b",
       "fixesPackage": "game-copy/ts3fixes.package.m1126b",
-      "pinReason": "master set m1126b (0.36.306-m1126b asi + ini, ts3fixes m1126b, agent m1126); no sims3-modernization code change in this lane. Extra module: boundless-atlas atlas.asi with the paged-lot probe (game-copy/atlas-p1/atlas.asi, bytes pinned by extraAsi.sha256) and its script half as mod set game-copy/mod-sets/atlas-p1.",
+      "pinReason": "Repinned 2026-11-26 to the merged Atlas main build (boundless-atlas f1faf8e, atlas 0.3.6): game-copy/atlas-main/atlas.asi (sha256 6ca42a08f72982a71d7a38079df350c614fb512249490810b8b7789f553b3354) and game-copy/mod-sets/atlas-main (atlas.package sha256 23616760c01cb2260a22c6f7260870222ffbc455138ad24ba8675031205fb2d7); older build names in this text are history. master set m1126b (0.36.306-m1126b asi + ini, ts3fixes m1126b, agent m1126); no sims3-modernization code change in this lane. Extra module: boundless-atlas atlas.asi with the paged-lot probe (game-copy/atlas-main/atlas.asi, bytes pinned by extraAsi.sha256) and its script half as mod set game-copy/mod-sets/atlas-main.",
       "save": "Baseline-SV",
-      "modSet": "game-copy/mod-sets/atlas-p1",
+      "modSet": "game-copy/mod-sets/atlas-main",
       "rewind": false,
       "noiseCheck": false,
       "scriptErrorsMax": 0,
       "timeoutMin": 75,
       "extraAsi": {
-        "asi": "game-copy/atlas-p1/atlas.asi",
-        "sha256": "955a520085c99ebb56d283b7d03ea02514fab70fda1ea23c1594d55784389a29",
+        "asi": "game-copy/atlas-main/atlas.asi",
+        "sha256": "6ca42a08f72982a71d7a38079df350c614fb512249490810b8b7789f553b3354",
         "ini": {
           "WorldSize.PhysicsRootM": 0,
           "PagedLots.Probe": 1,
           "PagedLots.FarM": 250
         },
         "logRequire": {
-          "^paged lots: probe on \\(Probe=1, FarM=250\\), 17 internal calls registered, ": 1,
+          "^atlas 0\\.3\\.\\d+ p1=2 loadA=\\d+ w8192=\\d+ rings=\\d+ fz=\\d+ rebase=\\d+ built .*, TS3W\\.exe link stamp 0x[0-9A-F]{8}$": 1,
+          "^paged lots: probe on \\(Probe=1, FarM=250\\), 24 internal calls registered, ": 1,
           "^p1 self-check: PASS \\(\\d+ checks, 0 failed\\), page format version 1, header 64 bytes$": 1,
           "^p1: RESULT PASS inspect lots \\d+ pageable [1-9]\\d* auto 0x[0-9A-F]{16}$": 1,
           "^p1: RESULT PASS out lot 0x[0-9A-F]{16} objects [1-9]\\d*$": 6,

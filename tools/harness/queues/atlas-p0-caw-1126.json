@@ -1,5 +1,5 @@
 {
-  "note": "atlas-p0-caw-1126: Boundless Atlas package P0 on worlds that Create a World made at 4096 m (its docs/017; Rodney 2026-11-26 lifted the no-large-world-loads rule for the P0 loads). NOT RUN: prepared and dry-run only; the band rerun has the game and this branch waits for its rule review. Why these worlds: the generated thin 4096 / 8192 m worlds crash at 0xC2C1B5 because the paint header 0x9063660D still lists the template's 64 terrain cell records (only its size fields were grown); CAW writes all 256 records, a 4096 x 4096 paint map and the blend-layer id grid, so the game takes the cached path and the crashing pass does not run. Correctness / discovery, no timing claim; each load time is one sample. Bin state apex (tools/turbo-compat.ts snapshot -> state apex -> restore). The ASI B1 patch is OFF in every job (PhysicsRootM=0: 4096 m fits the physics root); B5 is Default.ini SceneQuadTree=4096,512,7. PREP (game closed, all outside git): boundless-atlas `native\\atlas\\build.cmd`, copy out\\atlas.asi to <s3m>/game-copy/atlas/atlas.asi (0.1.1-p0, sha256 in each job); `node tools/world-pack.ts pack probe-out/caw/create-4096-<stamp>/Atlas4096.world <s3m>/game-copy/worlds/p0/AtlasCawFlat_4096.world`; for job 2 first `node tools/caw/caw-run.ts tools/caw/jobs/stitched-4096-lots.json`, then pack its Stitched4096L.world to AtlasCawStitchedL_4096.world; back up <Documents>/Electronic Arts/The Sims 3; `node tools/world-gen.ts install <each world>` (copies to InstalledWorlds). AFTER: `node tools/world-gen.ts install <each> --uninstall`. Each job: menu -> load_world (LiveMode) -> in_world -> about 2 min of camera poses (origin quadrant, far corner, far x and z edges) -> quit. Read from the job log: load step time, memory lines (commit / private / largest free MB per step), script errors (scriptErrorsMax 0), crash / hang capture, the three atlas.log lines and the Default.ini read-back line. Kill criteria (Atlas docs/008): a load failure two triage rounds cannot name, or largest free under about 1.2 GB after the load. No bisect on a failure: static triage first. Job 3 is the generator route (thin 4096 m with the uniform id grid, Atlas docs/017 §2.5): PREP `node tools/world-empty.ts build \"<s3m>/game-copy/worlds/Sunset Valley.world\" <s3m>/game-copy/worlds/p0/AtlasP0thinU_4096.world --size 4096 --thin --uniform-grid`, install as above. 8192 m is not in this queue: CAW cannot make that size yet (Atlas docs/017 §4). Read-backs added 2026-11-26 (rule review): queue.ts logs each merged Default.ini key as read back from the file; atlas.asi 0.1.1-p0 logs the scene quadtree the renderer built (root size and depth; its pointer chain is [inferred], Atlas docs/017 §5, so a miss on that one line with everything else passing is the read-back, not the world).",
+  "note": "atlas-p0-caw-1126: Boundless Atlas package P0 on worlds that Create a World made at 4096 m (its docs/017; Rodney 2026-11-26 lifted the no-large-world-loads rule for the P0 loads). NOT RUN: prepared and dry-run only; the band rerun has the game and this branch waits for its rule review. Why these worlds: the generated thin 4096 / 8192 m worlds crash at 0xC2C1B5 because the paint header 0x9063660D still lists the template's 64 terrain cell records (only its size fields were grown); CAW writes all 256 records, a 4096 x 4096 paint map and the blend-layer id grid, so the game takes the cached path and the crashing pass does not run. Correctness / discovery, no timing claim; each load time is one sample. Bin state apex (tools/turbo-compat.ts snapshot -> state apex -> restore). The ASI B1 patch is OFF in every job (PhysicsRootM=0: 4096 m fits the physics root); B5 is Default.ini SceneQuadTree=4096,512,7. PREP (game closed, all outside git): boundless-atlas `native\\atlas\\build.cmd`, copy out\\atlas.asi to <s3m>/game-copy/atlas-main/atlas.asi (0.1.1-p0, sha256 in each job); `node tools/world-pack.ts pack probe-out/caw/create-4096-<stamp>/Atlas4096.world <s3m>/game-copy/worlds/p0/AtlasCawFlat_4096.world`; for job 2 first `node tools/caw/caw-run.ts tools/caw/jobs/stitched-4096-lots.json`, then pack its Stitched4096L.world to AtlasCawStitchedL_4096.world; back up <Documents>/Electronic Arts/The Sims 3; `node tools/world-gen.ts install <each world>` (copies to InstalledWorlds). AFTER: `node tools/world-gen.ts install <each> --uninstall`. Each job: menu -> load_world (LiveMode) -> in_world -> about 2 min of camera poses (origin quadrant, far corner, far x and z edges) -> quit. Read from the job log: load step time, memory lines (commit / private / largest free MB per step), script errors (scriptErrorsMax 0), crash / hang capture, the three atlas.log lines and the Default.ini read-back line. Kill criteria (Atlas docs/008): a load failure two triage rounds cannot name, or largest free under about 1.2 GB after the load. No bisect on a failure: static triage first. Job 3 is the generator route (thin 4096 m with the uniform id grid, Atlas docs/017 §2.5): PREP `node tools/world-empty.ts build \"<s3m>/game-copy/worlds/Sunset Valley.world\" <s3m>/game-copy/worlds/p0/AtlasP0thinU_4096.world --size 4096 --thin --uniform-grid`, install as above. 8192 m is not in this queue: CAW cannot make that size yet (Atlas docs/017 §4). Read-backs added 2026-11-26 (rule review): queue.ts logs each merged Default.ini key as read back from the file; atlas.asi 0.1.1-p0 logs the scene quadtree the renderer built (root size and depth; its pointer chain is [inferred], Atlas docs/017 §5, so a miss on that one line with everything else passing is the read-back, not the world).",
   "agentPackage": "game-copy/ts3agent.package.m1126",
   "stopQueueOnFail": false,
   "regexCases": {
@@ -12,13 +12,13 @@
         "ts3native 0.36.306-m1126 2026-11-26 10:00:00"
       ]
     },
-    "^atlas 0\\.1\\.1-p0 built .*, TS3W\\.exe link stamp 0x[0-9A-F]{8}$": {
+    "^atlas 0\\.3\\.\\d+ p1=\\d+ loadA=\\d+ w8192=\\d+ rings=\\d+ fz=\\d+ rebase=\\d+ built .*, TS3W\\.exe link stamp 0x[0-9A-F]{8}$": {
       "match": [
-        "atlas 0.1.1-p0 built Nov 26 2026 17:35:41, TS3W.exe link stamp 0x52DEC247"
+        "atlas 0.3.6 p1=2 loadA=4 w8192=1 rings=2 fz=1 rebase=2 built Nov 26 2026 13:07:33, TS3W.exe link stamp 0x52DEC247"
       ],
       "noMatch": [
-        "atlas 0.1.1-p0 built Nov 26 2026 17:35:41, powershell.exe link stamp 0x7302016E",
-        "atlas 0.1.0-p0 built Nov 26 2026 15:59:35, TS3W.exe link stamp 0x52DEC247"
+        "atlas 0.3.6 p1=2 loadA=4 w8192=1 rings=2 fz=1 rebase=2 built Nov 26 2026 13:07:33, rundll32.exe link stamp 0xB91766EA",
+        "atlas 0.2.2-p0 built Nov 26 2026 15:30:00, TS3W.exe link stamp 0x52DEC247"
       ]
     },
     "^physics root: off \\(PhysicsRootM=0\\), 0x00FEFBCC holds 4096$": {
@@ -48,7 +48,7 @@
       "asi": "game-copy/ts3native.asi.m1126b",
       "iniBase": "game-copy/ts3native.ini.m1126b",
       "fixesPackage": "game-copy/ts3fixes.package.m1126b",
-      "pinReason": "master set m1126b (0.36.306-m1126b asi + ini, ts3fixes m1126b, agent m1126), the current master build set; no sims3-modernization code change in this lane. Extra module: boundless-atlas native/atlas atlas.asi 0.1.1-p0 (game-copy/atlas/atlas.asi, built by its build.cmd, bytes pinned by extraAsi.sha256).",
+      "pinReason": "Repinned 2026-11-26 to the merged Atlas main build (boundless-atlas f1faf8e, atlas 0.3.6): game-copy/atlas-main/atlas.asi (sha256 6ca42a08f72982a71d7a38079df350c614fb512249490810b8b7789f553b3354) and game-copy/mod-sets/atlas-main (atlas.package sha256 23616760c01cb2260a22c6f7260870222ffbc455138ad24ba8675031205fb2d7); older build names in this text are history. master set m1126b (0.36.306-m1126b asi + ini, ts3fixes m1126b, agent m1126), the current master build set; no sims3-modernization code change in this lane. Extra module: boundless-atlas native/atlas atlas.asi 0.1.1-p0 (game-copy/atlas-main/atlas.asi, built by its build.cmd, bytes pinned by extraAsi.sha256).",
       "save": "menu",
       "noiseCheck": false,
       "scriptErrorsMax": 0,
@@ -60,13 +60,13 @@
         "Config.SceneQuadTree": "4096,512,7"
       },
       "extraAsi": {
-        "asi": "game-copy/atlas/atlas.asi",
-        "sha256": "5a321125c3b29571eca718930b9215150ae5648a7e970513df3433168add5e1a",
+        "asi": "game-copy/atlas-main/atlas.asi",
+        "sha256": "6ca42a08f72982a71d7a38079df350c614fb512249490810b8b7789f553b3354",
         "ini": {
           "WorldSize.PhysicsRootM": 0
         },
         "logRequire": {
-          "^atlas 0\\.1\\.1-p0 built .*, TS3W\\.exe link stamp 0x[0-9A-F]{8}$": 1,
+          "^atlas 0\\.3\\.\\d+ p1=\\d+ loadA=\\d+ w8192=\\d+ rings=\\d+ fz=\\d+ rebase=\\d+ built .*, TS3W\\.exe link stamp 0x[0-9A-F]{8}$": 1,
           "^physics root: off \\(PhysicsRootM=0\\), 0x00FEFBCC holds 4096$": 1,
           "^scene quadtree: root 4096 x \\d+ x 4096 m, depth 7$": 1
         }
@@ -84,7 +84,7 @@
       "asi": "game-copy/ts3native.asi.m1126b",
       "iniBase": "game-copy/ts3native.ini.m1126b",
       "fixesPackage": "game-copy/ts3fixes.package.m1126b",
-      "pinReason": "master set m1126b (0.36.306-m1126b asi + ini, ts3fixes m1126b, agent m1126), the current master build set; no sims3-modernization code change in this lane. Extra module: boundless-atlas native/atlas atlas.asi 0.1.1-p0 (game-copy/atlas/atlas.asi, built by its build.cmd, bytes pinned by extraAsi.sha256).",
+      "pinReason": "Repinned 2026-11-26 to the merged Atlas main build (boundless-atlas f1faf8e, atlas 0.3.6): game-copy/atlas-main/atlas.asi (sha256 6ca42a08f72982a71d7a38079df350c614fb512249490810b8b7789f553b3354) and game-copy/mod-sets/atlas-main (atlas.package sha256 23616760c01cb2260a22c6f7260870222ffbc455138ad24ba8675031205fb2d7); older build names in this text are history. master set m1126b (0.36.306-m1126b asi + ini, ts3fixes m1126b, agent m1126), the current master build set; no sims3-modernization code change in this lane. Extra module: boundless-atlas native/atlas atlas.asi 0.1.1-p0 (game-copy/atlas-main/atlas.asi, built by its build.cmd, bytes pinned by extraAsi.sha256).",
       "save": "menu",
       "noiseCheck": false,
       "scriptErrorsMax": 0,
@@ -96,13 +96,13 @@
         "Config.SceneQuadTree": "4096,512,7"
       },
       "extraAsi": {
-        "asi": "game-copy/atlas/atlas.asi",
-        "sha256": "5a321125c3b29571eca718930b9215150ae5648a7e970513df3433168add5e1a",
+        "asi": "game-copy/atlas-main/atlas.asi",
+        "sha256": "6ca42a08f72982a71d7a38079df350c614fb512249490810b8b7789f553b3354",
         "ini": {
           "WorldSize.PhysicsRootM": 0
         },
         "logRequire": {
-          "^atlas 0\\.1\\.1-p0 built .*, TS3W\\.exe link stamp 0x[0-9A-F]{8}$": 1,
+          "^atlas 0\\.3\\.\\d+ p1=\\d+ loadA=\\d+ w8192=\\d+ rings=\\d+ fz=\\d+ rebase=\\d+ built .*, TS3W\\.exe link stamp 0x[0-9A-F]{8}$": 1,
           "^physics root: off \\(PhysicsRootM=0\\), 0x00FEFBCC holds 4096$": 1,
           "^scene quadtree: root 4096 x \\d+ x 4096 m, depth 7$": 1
         }
@@ -120,7 +120,7 @@
       "asi": "game-copy/ts3native.asi.m1126b",
       "iniBase": "game-copy/ts3native.ini.m1126b",
       "fixesPackage": "game-copy/ts3fixes.package.m1126b",
-      "pinReason": "master set m1126b (0.36.306-m1126b asi + ini, ts3fixes m1126b, agent m1126), the current master build set; no sims3-modernization code change in this lane. Extra module: boundless-atlas native/atlas atlas.asi 0.1.1-p0 (game-copy/atlas/atlas.asi, built by its build.cmd, bytes pinned by extraAsi.sha256).",
+      "pinReason": "Repinned 2026-11-26 to the merged Atlas main build (boundless-atlas f1faf8e, atlas 0.3.6): game-copy/atlas-main/atlas.asi (sha256 6ca42a08f72982a71d7a38079df350c614fb512249490810b8b7789f553b3354) and game-copy/mod-sets/atlas-main (atlas.package sha256 23616760c01cb2260a22c6f7260870222ffbc455138ad24ba8675031205fb2d7); older build names in this text are history. master set m1126b (0.36.306-m1126b asi + ini, ts3fixes m1126b, agent m1126), the current master build set; no sims3-modernization code change in this lane. Extra module: boundless-atlas native/atlas atlas.asi 0.1.1-p0 (game-copy/atlas-main/atlas.asi, built by its build.cmd, bytes pinned by extraAsi.sha256).",
       "save": "menu",
       "noiseCheck": false,
       "scriptErrorsMax": 0,
@@ -132,13 +132,13 @@
         "Config.SceneQuadTree": "4096,512,7"
       },
       "extraAsi": {
-        "asi": "game-copy/atlas/atlas.asi",
-        "sha256": "5a321125c3b29571eca718930b9215150ae5648a7e970513df3433168add5e1a",
+        "asi": "game-copy/atlas-main/atlas.asi",
+        "sha256": "6ca42a08f72982a71d7a38079df350c614fb512249490810b8b7789f553b3354",
         "ini": {
           "WorldSize.PhysicsRootM": 0
         },
         "logRequire": {
-          "^atlas 0\\.1\\.1-p0 built .*, TS3W\\.exe link stamp 0x[0-9A-F]{8}$": 1,
+          "^atlas 0\\.3\\.\\d+ p1=\\d+ loadA=\\d+ w8192=\\d+ rings=\\d+ fz=\\d+ rebase=\\d+ built .*, TS3W\\.exe link stamp 0x[0-9A-F]{8}$": 1,
           "^physics root: off \\(PhysicsRootM=0\\), 0x00FEFBCC holds 4096$": 1,
           "^scene quadtree: root 4096 x \\d+ x 4096 m, depth 7$": 1
         }

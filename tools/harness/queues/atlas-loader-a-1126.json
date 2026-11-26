@@ -1,8 +1,18 @@
 {
-  "note": "atlas-loader-a-1126: Boundless Atlas docs/023 §9 build A (own page-in path for region lots), one job on Sunset Valley. NOT RUNNABLE ON MASTER YET: the job key extraAsi comes with branch feature/atlas-p0-load-1126 (dry-run verified against that branch's queue.ts on 2026-11-26). Never run. Atlas build from branch feature/loader-a-1126 (docs/023 §9.9), asi bytes pinned by extraAsi.sha256, script half as mod set game-copy/mod-sets/atlas-loader-a (package sha256 in its set.json, build read back from atlas.log). Three lots by object count; per lot cycle 1 EA's path (in), cycle 2 loader A (loadA), cycle 3 EA's path again: cycle 3 is the warm-cache timing pair for cycle 2. Dense lot cycle 2 is paced and saved while loader A releases; that save is reloaded and verified. Verdict: every RESULT PASS (loader A gives the same census and no dangling reference as EA's path, docs/023 kill criterion 4 not hit, a save mid-release is safe); the timer lines are recorded, not gated. A RESULT REFUSED is not kill evidence (no lot was pageable at that moment); rerun.",
+  "note": "atlas-loader-a-1126: Boundless Atlas docs/023 §9 build A (own page-in path for region lots), one job on Sunset Valley. NOT RUNNABLE ON MASTER YET: the job key extraAsi comes with branch feature/atlas-p0-load-1126 (dry-run verified against that branch's queue.ts on 2026-11-26). Never run. Atlas build from branch feature/loader-a-1126 (docs/023 §9.9), asi bytes pinned by extraAsi.sha256, script half as mod set game-copy/mod-sets/atlas-main (package sha256 in its set.json, build read back from atlas.log). Three lots by object count; per lot cycle 1 EA's path (in), cycle 2 loader A (loadA), cycle 3 EA's path again: cycle 3 is the warm-cache timing pair for cycle 2. Dense lot cycle 2 is paced and saved while loader A releases; that save is reloaded and verified. Verdict: every RESULT PASS (loader A gives the same census and no dangling reference as EA's path, docs/023 kill criterion 4 not hit, a save mid-release is safe); the timer lines are recorded, not gated. A RESULT REFUSED is not kill evidence (no lot was pageable at that moment); rerun.",
   "agentPackage": "game-copy/ts3agent.package.m1126",
   "stopQueueOnFail": false,
   "regexCases": {
+    "^atlas 0\\.3\\.\\d+ p1=\\d+ loadA=4 w8192=\\d+ rings=\\d+ fz=\\d+ rebase=\\d+ built .*, TS3W\\.exe link stamp 0x[0-9A-F]{8}$": {
+      "match": [
+        "atlas 0.3.6 p1=2 loadA=4 w8192=1 rings=2 fz=1 rebase=2 built Nov 26 2026 13:07:33, TS3W.exe link stamp 0x52DEC247"
+      ],
+      "noMatch": [
+        "atlas 0.3.6 p1=2 loadA=4 w8192=1 rings=2 fz=1 rebase=2 built Nov 26 2026 13:07:33, rundll32.exe link stamp 0xB91766EA",
+        "atlas 0.2.2-loadA built Nov 26 2026 15:30:00, TS3W.exe link stamp 0x52DEC247",
+        "atlas 0.3.6 p1=2 loadA=3 w8192=1 rings=2 fz=1 rebase=2 built Nov 26 2026 13:07:33, TS3W.exe link stamp 0x52DEC247"
+      ]
+    },
     "^ts3native 0\\.36\\.306-m1126b ": {
       "match": [
         "ts3native 0.36.306-m1126b 2026-11-26 10:00:00"
@@ -377,16 +387,16 @@
       "asi": "game-copy/ts3native.asi.m1126b",
       "iniBase": "game-copy/ts3native.ini.m1126b",
       "fixesPackage": "game-copy/ts3fixes.package.m1126b",
-      "pinReason": "master set m1126b (0.36.306-m1126b asi + ini, ts3fixes m1126b, agent m1126); no sims3-modernization code change in this lane. Extra module: boundless-atlas atlas.asi with the paged-lot probe and loader A (game-copy/atlas-loader-a/atlas.asi, bytes pinned by extraAsi.sha256) and its script half as mod set game-copy/mod-sets/atlas-loader-a (atlas.package sha256 3f182c4e2e16484f440925d25a7bc3e8495da67aa3441cddb1d909a5243c9f68, build loadA-4 read back by the \"script half ready\" line).",
+      "pinReason": "Repinned 2026-11-26 to the merged Atlas main build (boundless-atlas f1faf8e, atlas 0.3.6): game-copy/atlas-main/atlas.asi (sha256 6ca42a08f72982a71d7a38079df350c614fb512249490810b8b7789f553b3354) and game-copy/mod-sets/atlas-main (atlas.package sha256 23616760c01cb2260a22c6f7260870222ffbc455138ad24ba8675031205fb2d7); older build names in this text are history. master set m1126b (0.36.306-m1126b asi + ini, ts3fixes m1126b, agent m1126); no sims3-modernization code change in this lane. Extra module: boundless-atlas atlas.asi with the paged-lot probe and loader A (game-copy/atlas-main/atlas.asi, bytes pinned by extraAsi.sha256) and its script half as mod set game-copy/mod-sets/atlas-main (atlas.package sha256 23616760c01cb2260a22c6f7260870222ffbc455138ad24ba8675031205fb2d7, build loadA-4 read back by the \"script half ready\" line).",
       "save": "Baseline-SV",
-      "modSet": "game-copy/mod-sets/atlas-loader-a",
+      "modSet": "game-copy/mod-sets/atlas-main",
       "rewind": false,
       "noiseCheck": false,
       "scriptErrorsMax": 0,
       "timeoutMin": 150,
       "extraAsi": {
-        "asi": "game-copy/atlas-loader-a/atlas.asi",
-        "sha256": "04255eead6a9a7d5b3b97b5b86f78cbf96139b200f5a1253df81f520e6cf7b70",
+        "asi": "game-copy/atlas-main/atlas.asi",
+        "sha256": "6ca42a08f72982a71d7a38079df350c614fb512249490810b8b7789f553b3354",
         "ini": {
           "WorldSize.PhysicsRootM": 0,
           "PagedLots.Probe": 1,
@@ -396,6 +406,7 @@
           "PagedLots.Verbose": 0
         },
         "logRequire": {
+          "^atlas 0\\.3\\.\\d+ p1=\\d+ loadA=4 w8192=\\d+ rings=\\d+ fz=\\d+ rebase=\\d+ built .*, TS3W\\.exe link stamp 0x[0-9A-F]{8}$": 1,
           "^paged lots: probe on \\(Probe=1, FarM=250\\), 24 internal calls registered, ": 1,
           "^p1 self-check: PASS \\(\\d+ checks, 0 failed\\), page format version 1, header 64 bytes$": 1,
           "^atlas:loadA self-check PASS \\(\\d+ checks, 0 failed\\)$": 1,
