@@ -134674,6 +134674,32 @@
       {
         "cmd": "reflect_call",
         "args": {
+          "path": "Atlas.AtlasNative.Groups"
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.AtlasNative.Groups"
+          },
+          "all": [
+            {
+              "path": "p1",
+              "equals": true
+            },
+            {
+              "path": "born",
+              "equals": true
+            }
+          ],
+          "everyS": 2,
+          "maxS": 120,
+          "hollow": "atlas.asi never set the p1 / born internal-call flags (atlas.log: no 'atlas:icalls p1:' or 'atlas:icalls born:' line; look for 'atlas:icalls ... waiting' or SKIP)"
+        },
+        "note": "wait for atlas.asi internal calls (p1, born) before the first reflect_call into native code: AtlasNative.Groups never calls a missing call, a second call to a missing one crashes at EIP 0 (boundless-atlas docs/031 §12, §13)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
           "path": "Atlas.PagedLots.Start",
           "args": [
             "born clean"
@@ -134829,6 +134855,32 @@
       {
         "cmd": "reflect_call",
         "args": {
+          "path": "Atlas.AtlasNative.Groups"
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.AtlasNative.Groups"
+          },
+          "all": [
+            {
+              "path": "p1",
+              "equals": true
+            },
+            {
+              "path": "born",
+              "equals": true
+            }
+          ],
+          "everyS": 2,
+          "maxS": 120,
+          "hollow": "atlas.asi never set the p1 / born internal-call flags (atlas.log: no 'atlas:icalls p1:' or 'atlas:icalls born:' line; look for 'atlas:icalls ... waiting' or SKIP)"
+        },
+        "note": "wait for atlas.asi internal calls (p1, born) before the first reflect_call into native code: AtlasNative.Groups never calls a missing call, a second call to a missing one crashes at EIP 0 (boundless-atlas docs/031 §12, §13)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
           "path": "Atlas.PagedLots.Start",
           "args": [
             "born status"
@@ -134894,6 +134946,32 @@
           "maxS": 900
         },
         "note": "reload with Atlas: a save load (world-level script state) never skips; the manifest of this save brings the empty lots back as born lots"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.AtlasNative.Groups"
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.AtlasNative.Groups"
+          },
+          "all": [
+            {
+              "path": "p1",
+              "equals": true
+            },
+            {
+              "path": "born",
+              "equals": true
+            }
+          ],
+          "everyS": 2,
+          "maxS": 120,
+          "hollow": "atlas.asi never set the p1 / born internal-call flags (atlas.log: no 'atlas:icalls p1:' or 'atlas:icalls born:' line; look for 'atlas:icalls ... waiting' or SKIP)"
+        },
+        "note": "wait for atlas.asi internal calls (p1, born) before the first reflect_call into native code: AtlasNative.Groups never calls a missing call, a second call to a missing one crashes at EIP 0 (boundless-atlas docs/031 §12, §13)"
       },
       {
         "cmd": "reflect_call",
@@ -135138,6 +135216,32 @@
       {
         "cmd": "reflect_call",
         "args": {
+          "path": "Atlas.AtlasNative.Groups"
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.AtlasNative.Groups"
+          },
+          "all": [
+            {
+              "path": "p1",
+              "equals": true
+            },
+            {
+              "path": "born",
+              "equals": true
+            }
+          ],
+          "everyS": 2,
+          "maxS": 120,
+          "hollow": "atlas.asi never set the p1 / born internal-call flags (atlas.log: no 'atlas:icalls p1:' or 'atlas:icalls born:' line; look for 'atlas:icalls ... waiting' or SKIP)"
+        },
+        "note": "wait for atlas.asi internal calls (p1, born) before the first reflect_call into native code: AtlasNative.Groups never calls a missing call, a second call to a missing one crashes at EIP 0 (boundless-atlas docs/031 §12, §13)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
           "path": "Atlas.PagedLots.Start",
           "args": [
             "born visit"
@@ -135240,6 +135344,32 @@
         "cmd": "game_state",
         "waitS": 30,
         "note": "Edit Town open (the game is paused by design)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.AtlasNative.Groups"
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.AtlasNative.Groups"
+          },
+          "all": [
+            {
+              "path": "p1",
+              "equals": true
+            },
+            {
+              "path": "born",
+              "equals": true
+            }
+          ],
+          "everyS": 2,
+          "maxS": 120,
+          "hollow": "atlas.asi never set the p1 / born internal-call flags (atlas.log: no 'atlas:icalls p1:' or 'atlas:icalls born:' line; look for 'atlas:icalls ... waiting' or SKIP)"
+        },
+        "note": "wait for atlas.asi internal calls (p1, born) before the first reflect_call into native code: AtlasNative.Groups never calls a missing call, a second call to a missing one crashes at EIP 0 (boundless-atlas docs/031 §12, §13)"
       },
       {
         "cmd": "reflect_call",
@@ -135389,6 +135519,32 @@
         "cmd": "game_state",
         "waitS": 30,
         "note": "Edit Town open (the game is paused by design)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.AtlasNative.Groups"
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.AtlasNative.Groups"
+          },
+          "all": [
+            {
+              "path": "p1",
+              "equals": true
+            },
+            {
+              "path": "born",
+              "equals": true
+            }
+          ],
+          "everyS": 2,
+          "maxS": 120,
+          "hollow": "atlas.asi never set the p1 / born internal-call flags (atlas.log: no 'atlas:icalls p1:' or 'atlas:icalls born:' line; look for 'atlas:icalls ... waiting' or SKIP)"
+        },
+        "note": "wait for atlas.asi internal calls (p1, born) before the first reflect_call into native code: AtlasNative.Groups never calls a missing call, a second call to a missing one crashes at EIP 0 (boundless-atlas docs/031 §12, §13)"
       },
       {
         "cmd": "reflect_call",
@@ -135593,6 +135749,32 @@
       {
         "cmd": "reflect_call",
         "args": {
+          "path": "Atlas.AtlasNative.Groups"
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.AtlasNative.Groups"
+          },
+          "all": [
+            {
+              "path": "p1",
+              "equals": true
+            },
+            {
+              "path": "born",
+              "equals": true
+            }
+          ],
+          "everyS": 2,
+          "maxS": 120,
+          "hollow": "atlas.asi never set the p1 / born internal-call flags (atlas.log: no 'atlas:icalls p1:' or 'atlas:icalls born:' line; look for 'atlas:icalls ... waiting' or SKIP)"
+        },
+        "note": "wait for atlas.asi internal calls (p1, born) before the first reflect_call into native code: AtlasNative.Groups never calls a missing call, a second call to a missing one crashes at EIP 0 (boundless-atlas docs/031 §12, §13)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
           "path": "Atlas.PagedLots.Start",
           "args": [
             "born status"
@@ -135714,6 +135896,32 @@
         },
         "waitS": 60,
         "note": "one minute of play: born lots near the household or the camera page in (atlas:born pagein lines, recorded)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.AtlasNative.Groups"
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.AtlasNative.Groups"
+          },
+          "all": [
+            {
+              "path": "p1",
+              "equals": true
+            },
+            {
+              "path": "born",
+              "equals": true
+            }
+          ],
+          "everyS": 2,
+          "maxS": 120,
+          "hollow": "atlas.asi never set the p1 / born internal-call flags (atlas.log: no 'atlas:icalls p1:' or 'atlas:icalls born:' line; look for 'atlas:icalls ... waiting' or SKIP)"
+        },
+        "note": "wait for atlas.asi internal calls (p1, born) before the first reflect_call into native code: AtlasNative.Groups never calls a missing call, a second call to a missing one crashes at EIP 0 (boundless-atlas docs/031 §12, §13)"
       },
       {
         "cmd": "reflect_call",

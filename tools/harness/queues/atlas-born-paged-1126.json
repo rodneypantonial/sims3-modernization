@@ -1,20 +1,23 @@
 {
- "note": "atlas-born-paged-1126: Boundless Atlas docs/036 born paged on Sunset Valley new games. Never run; dry-run checked 2026-11-26. Order matters: the off arm cleans earlier runs and writes the skip list; the on arm skips, saves Repro-atlas-born-1126 with the lots empty, reloads and pages every lot in against the unskipped off arm (T9); the no-Atlas job loads that save with no Atlas at all; then routing (page-in before arrival), Edit Town before and after the household pick, a travel round trip, and a forced page-in failure, whose last step cleans the skip list, harness manifests and ledger lines. Load time on vs off = the load_world step times of jobs 1 and 2 (warm file cache for job 2, recorded, not gated). REFUSED born mark (no lot passes) is not evidence; rerun.",
+ "note": "atlas-born-paged-1126: Boundless Atlas docs/036 born paged on Sunset Valley new games. Never run; pinned to Atlas main 0.3.11 (atlas-main6), dry-run checked 2026-11-26. Order matters: the off arm cleans earlier runs and writes the skip list; the on arm skips, saves Repro-atlas-born-1126 with the lots empty, reloads and pages every lot in against the unskipped off arm (T9); the no-Atlas job loads that save with no Atlas at all; then routing (page-in before arrival), Edit Town before and after the household pick, a travel round trip, and a forced page-in failure, whose last step cleans the skip list, harness manifests and ledger lines. Load time on vs off = the load_world step times of jobs 1 and 2 (warm file cache for job 2, recorded, not gated). REFUSED born mark (no lot passes) is not evidence; rerun.",
  "agentPackage": "game-copy/ts3agent.package.m1126c",
  "stopQueueOnFail": true,
  "regexCases": {
-  "^atlas 0\\.3\\.\\d+ p1=\\d+ loadA=\\d+ w8192=\\d+ rings=\\d+ fz=\\d+ rebase=\\d+ oop=\\d+ seed=\\d+ born=2 built .*, TS3W\\.exe link stamp 0x[0-9A-F]{8}$": {
+  "^atlas 0\\.3\\.11 p1=\\d+ loadA=\\d+ w8192=\\d+ rings=\\d+ fz=\\d+ rebase=\\d+ oop=\\d+ seed=\\d+ born=2 built .*, TS3W\\.exe link stamp 0x[0-9A-F]{8}$": {
    "match": [
-    "atlas 0.3.10 p1=2 loadA=4 w8192=1 rings=2 fz=1 rebase=2 oop=1 seed=1 born=2 built Nov 26 2026 22:20:00, TS3W.exe link stamp 0x52DEC247"
+    "atlas 0.3.11 p1=2 loadA=4 w8192=1 rings=2 fz=1 rebase=2 oop=1 seed=1 born=2 built Nov 26 2026 23:44:43, TS3W.exe link stamp 0x52DEC247"
    ],
    "noMatch": [
+    "atlas 0.3.10 p1=2 loadA=4 w8192=1 rings=2 fz=1 rebase=2 oop=1 seed=1 born=2 built Nov 26 2026 23:44:43, TS3W.exe link stamp 0x52DEC247",
+    "atlas 0.3.110 p1=2 loadA=4 w8192=1 rings=2 fz=1 rebase=2 oop=1 seed=1 born=2 built Nov 26 2026 23:44:43, TS3W.exe link stamp 0x52DEC247",
     "atlas 0.3.9 p1=2 loadA=4 w8192=1 rings=2 fz=1 rebase=2 oop=1 seed=1 built Nov 26 2026 22:20:00, TS3W.exe link stamp 0x52DEC247",
-    "atlas 0.3.10 p1=2 loadA=4 w8192=1 rings=2 fz=1 rebase=2 oop=1 seed=1 born=1 built x, TS3W.exe link stamp 0x52DEC247"
+    "atlas 0.3.11 p1=2 loadA=4 w8192=1 rings=2 fz=1 rebase=2 oop=1 seed=1 born=1 built Nov 26 2026 23:44:43, TS3W.exe link stamp 0x52DEC247",
+    "atlas 0.3.11 p1=2 loadA=4 w8192=1 rings=2 fz=1 rebase=2 oop=1 seed=1 born=2 built Nov 26 2026 23:44:43, rundll32.exe link stamp 0xB91766EA"
    ]
   },
   "^paged lots: probe on \\(Probe=1, FarM=250\\), [1-9]\\d* internal calls registered, ": {
    "match": [
-    "paged lots: probe on (Probe=1, FarM=250), 34 internal calls registered, command file atlas-cmd.txt next to the asi"
+    "paged lots: probe on (Probe=1, FarM=250), 24 internal calls registered, command file atlas-cmd.txt next to the asi"
    ],
    "noMatch": [
     "paged lots: off (Probe=0)",
@@ -268,11 +271,30 @@
   },
   "^atlas \\d": {
    "match": [
-    "atlas 0.3.10 p1=2 loadA=4 w8192=1 rings=2 fz=1 rebase=2 oop=1 seed=1 born=2 built x"
+    "atlas 0.3.11 p1=2 loadA=4 w8192=1 rings=2 fz=1 rebase=2 oop=1 seed=1 born=2 built Nov 26 2026 23:44:43, TS3W.exe link stamp 0x52DEC247"
    ],
    "noMatch": [
     "ts3native 0.36.307-m1126c built x",
     "atlas:born start version 2 BornPaged=0 Verbose=0 self-check PASS: off"
+   ]
+  },
+  "^atlas:icalls born: 10 registered \\d+ ms after start of wait \\(domain 0x[0-9A-F]{8}\\), group 8 flag set$": {
+   "match": [
+    "atlas:icalls born: 10 registered 0 ms after start of wait (domain 0x0A1B2C3D), group 8 flag set"
+   ],
+   "noMatch": [
+    "atlas:icalls p1: 24 registered 3 ms after start of wait (domain 0x0A1B2C3D), group 2 flag set",
+    "atlas:icalls born SKIP no script domain in 600 s (host 0x1234ABCD): 10 internal calls not registered",
+    "atlas:icalls born: 10 registered 0 ms after start of wait (domain 0x0A1B2C3D), group 7 flag set"
+   ]
+  },
+  "^atlas:icalls \\S+ SKIP ": {
+   "match": [
+    "atlas:icalls born SKIP no script domain in 600 s (host 0x1234ABCD): 10 internal calls not registered"
+   ],
+   "noMatch": [
+    "atlas:icalls p1 waiting 10 s: host [0x011EE514] = 0x1234ABCD, domain [host+0xACC] = 0",
+    "atlas:icalls born: 10 registered 0 ms after start of wait (domain 0x0A1B2C3D), group 8 flag set"
    ]
   }
  },
@@ -283,15 +305,15 @@
    "asi": "game-copy/ts3native.asi.m1126c",
    "iniBase": "game-copy/ts3native.ini.m1126c",
    "fixesPackage": "game-copy/ts3fixes.package.m1126c",
-   "pinReason": "Pinned 2026-11-26: boundless-atlas feature/born-paged-1126 22326b2 (Atlas main 0.3.9 7c27eee + docs/036 BP-1/BP-2, docs/038 fences, rule-review fixes; atlas 0.3.10 born=2): game-copy/atlas-born/atlas.asi (sha256 b94b9b1b0c18df9bda1236457b2fd6d2cda6ba9511d6726d13d2f35fb3e4275c) and game-copy/mod-sets/atlas-born (atlas.package sha256 43177bbecc28199a93ada05e53e122b06535534fa31683e518532ed0043a9e6b); master set m1126c as atlas-p1-probe-1126-m1126c.",
-   "modSet": "game-copy/mod-sets/atlas-born",
+   "pinReason": "Repinned 2026-11-26 to the merged Atlas main build (boundless-atlas main 88a440c, merge c70cceb of feature/born-paged-1126 22326b2; atlas 0.3.11 born=2, docs/031 §13): game-copy/atlas-main6/atlas.asi (sha256 65cea354c12a8489a0550da2b9bd0d5901557bdd3b2c24a70d5b97c81c3900d6) and game-copy/mod-sets/atlas-main6 (atlas.package sha256 19490a3927fdf97c16739c45dcda9e42aee2e37d7d3bbae90e7446ba1d27fc5c); the born internal calls are group 8 'born', each Atlas job waits for AtlasNative.Groups p1 and born before its first reflect_call into native code. Older pin (branch build game-copy/atlas-born, 0.3.10) is history. Master set m1126c as atlas-p1-probe-1126-m1126c.",
+   "modSet": "game-copy/mod-sets/atlas-main6",
    "rewind": false,
    "noiseCheck": false,
    "scriptErrorsMax": 0,
    "timeoutMin": 30,
    "extraAsi": {
-    "asi": "game-copy/atlas-born/atlas.asi",
-    "sha256": "b94b9b1b0c18df9bda1236457b2fd6d2cda6ba9511d6726d13d2f35fb3e4275c",
+    "asi": "game-copy/atlas-main6/atlas.asi",
+    "sha256": "65cea354c12a8489a0550da2b9bd0d5901557bdd3b2c24a70d5b97c81c3900d6",
     "ini": {
      "WorldSize.PhysicsRootM": 0,
      "PagedLots.Probe": 1,
@@ -299,7 +321,8 @@
      "PagedLots.BornPaged": 0
     },
     "logRequire": {
-     "^atlas 0\\.3\\.\\d+ p1=\\d+ loadA=\\d+ w8192=\\d+ rings=\\d+ fz=\\d+ rebase=\\d+ oop=\\d+ seed=\\d+ born=2 built .*, TS3W\\.exe link stamp 0x[0-9A-F]{8}$": 1,
+     "^atlas 0\\.3\\.11 p1=\\d+ loadA=\\d+ w8192=\\d+ rings=\\d+ fz=\\d+ rebase=\\d+ oop=\\d+ seed=\\d+ born=2 built .*, TS3W\\.exe link stamp 0x[0-9A-F]{8}$": 1,
+     "^atlas:icalls born: 10 registered \\d+ ms after start of wait \\(domain 0x[0-9A-F]{8}\\), group 8 flag set$": 1,
      "^paged lots: probe on \\(Probe=1, FarM=250\\), [1-9]\\d* internal calls registered, ": 1,
      "^p1 self-check: PASS \\(\\d+ checks, 0 failed\\), page format version 1, header 64 bytes$": 1,
      "^atlas:born self-check: PASS \\(22 checks, 0 failed\\)$": 1,
@@ -314,7 +337,8 @@
      "^atlas:saveguard block src=born-partial set": 0,
      "^atlas:born (notify )?manifest-fail": 0,
      "^atlas:born pages-missing ": 0,
-     "^atlas:born pagein .* rc=-": 0
+     "^atlas:born pagein .* rc=-": 0,
+     "^atlas:icalls \\S+ SKIP ": 0
     }
    },
    "run": {
@@ -330,15 +354,15 @@
    "asi": "game-copy/ts3native.asi.m1126c",
    "iniBase": "game-copy/ts3native.ini.m1126c",
    "fixesPackage": "game-copy/ts3fixes.package.m1126c",
-   "pinReason": "Pinned 2026-11-26: boundless-atlas feature/born-paged-1126 22326b2 (Atlas main 0.3.9 7c27eee + docs/036 BP-1/BP-2, docs/038 fences, rule-review fixes; atlas 0.3.10 born=2): game-copy/atlas-born/atlas.asi (sha256 b94b9b1b0c18df9bda1236457b2fd6d2cda6ba9511d6726d13d2f35fb3e4275c) and game-copy/mod-sets/atlas-born (atlas.package sha256 43177bbecc28199a93ada05e53e122b06535534fa31683e518532ed0043a9e6b); master set m1126c as atlas-p1-probe-1126-m1126c.",
-   "modSet": "game-copy/mod-sets/atlas-born",
+   "pinReason": "Repinned 2026-11-26 to the merged Atlas main build (boundless-atlas main 88a440c, merge c70cceb of feature/born-paged-1126 22326b2; atlas 0.3.11 born=2, docs/031 §13): game-copy/atlas-main6/atlas.asi (sha256 65cea354c12a8489a0550da2b9bd0d5901557bdd3b2c24a70d5b97c81c3900d6) and game-copy/mod-sets/atlas-main6 (atlas.package sha256 19490a3927fdf97c16739c45dcda9e42aee2e37d7d3bbae90e7446ba1d27fc5c); the born internal calls are group 8 'born', each Atlas job waits for AtlasNative.Groups p1 and born before its first reflect_call into native code. Older pin (branch build game-copy/atlas-born, 0.3.10) is history. Master set m1126c as atlas-p1-probe-1126-m1126c.",
+   "modSet": "game-copy/mod-sets/atlas-main6",
    "rewind": false,
    "noiseCheck": false,
    "scriptErrorsMax": 0,
    "timeoutMin": 45,
    "extraAsi": {
-    "asi": "game-copy/atlas-born/atlas.asi",
-    "sha256": "b94b9b1b0c18df9bda1236457b2fd6d2cda6ba9511d6726d13d2f35fb3e4275c",
+    "asi": "game-copy/atlas-main6/atlas.asi",
+    "sha256": "65cea354c12a8489a0550da2b9bd0d5901557bdd3b2c24a70d5b97c81c3900d6",
     "ini": {
      "WorldSize.PhysicsRootM": 0,
      "PagedLots.Probe": 1,
@@ -346,7 +370,8 @@
      "PagedLots.BornPaged": 1
     },
     "logRequire": {
-     "^atlas 0\\.3\\.\\d+ p1=\\d+ loadA=\\d+ w8192=\\d+ rings=\\d+ fz=\\d+ rebase=\\d+ oop=\\d+ seed=\\d+ born=2 built .*, TS3W\\.exe link stamp 0x[0-9A-F]{8}$": 1,
+     "^atlas 0\\.3\\.11 p1=\\d+ loadA=\\d+ w8192=\\d+ rings=\\d+ fz=\\d+ rebase=\\d+ oop=\\d+ seed=\\d+ born=2 built .*, TS3W\\.exe link stamp 0x[0-9A-F]{8}$": 1,
+     "^atlas:icalls born: 10 registered \\d+ ms after start of wait \\(domain 0x[0-9A-F]{8}\\), group 8 flag set$": 1,
      "^paged lots: probe on \\(Probe=1, FarM=250\\), [1-9]\\d* internal calls registered, ": 1,
      "^p1 self-check: PASS \\(\\d+ checks, 0 failed\\), page format version 1, header 64 bytes$": 1,
      "^atlas:born self-check: PASS \\(22 checks, 0 failed\\)$": 1,
@@ -364,7 +389,8 @@
      "^atlas:saveguard block src=born-partial set": 0,
      "^atlas:born (notify )?manifest-fail": 0,
      "^atlas:born pages-missing ": 0,
-     "^atlas:born pagein .* rc=-": 0
+     "^atlas:born pagein .* rc=-": 0,
+     "^atlas:icalls \\S+ SKIP ": 0
     }
    },
    "run": {
@@ -401,15 +427,15 @@
    "asi": "game-copy/ts3native.asi.m1126c",
    "iniBase": "game-copy/ts3native.ini.m1126c",
    "fixesPackage": "game-copy/ts3fixes.package.m1126c",
-   "pinReason": "Pinned 2026-11-26: boundless-atlas feature/born-paged-1126 22326b2 (Atlas main 0.3.9 7c27eee + docs/036 BP-1/BP-2, docs/038 fences, rule-review fixes; atlas 0.3.10 born=2): game-copy/atlas-born/atlas.asi (sha256 b94b9b1b0c18df9bda1236457b2fd6d2cda6ba9511d6726d13d2f35fb3e4275c) and game-copy/mod-sets/atlas-born (atlas.package sha256 43177bbecc28199a93ada05e53e122b06535534fa31683e518532ed0043a9e6b); master set m1126c as atlas-p1-probe-1126-m1126c.",
-   "modSet": "game-copy/mod-sets/atlas-born",
+   "pinReason": "Repinned 2026-11-26 to the merged Atlas main build (boundless-atlas main 88a440c, merge c70cceb of feature/born-paged-1126 22326b2; atlas 0.3.11 born=2, docs/031 §13): game-copy/atlas-main6/atlas.asi (sha256 65cea354c12a8489a0550da2b9bd0d5901557bdd3b2c24a70d5b97c81c3900d6) and game-copy/mod-sets/atlas-main6 (atlas.package sha256 19490a3927fdf97c16739c45dcda9e42aee2e37d7d3bbae90e7446ba1d27fc5c); the born internal calls are group 8 'born', each Atlas job waits for AtlasNative.Groups p1 and born before its first reflect_call into native code. Older pin (branch build game-copy/atlas-born, 0.3.10) is history. Master set m1126c as atlas-p1-probe-1126-m1126c.",
+   "modSet": "game-copy/mod-sets/atlas-main6",
    "rewind": false,
    "noiseCheck": false,
    "scriptErrorsMax": 0,
    "timeoutMin": 30,
    "extraAsi": {
-    "asi": "game-copy/atlas-born/atlas.asi",
-    "sha256": "b94b9b1b0c18df9bda1236457b2fd6d2cda6ba9511d6726d13d2f35fb3e4275c",
+    "asi": "game-copy/atlas-main6/atlas.asi",
+    "sha256": "65cea354c12a8489a0550da2b9bd0d5901557bdd3b2c24a70d5b97c81c3900d6",
     "ini": {
      "WorldSize.PhysicsRootM": 0,
      "PagedLots.Probe": 1,
@@ -417,7 +443,8 @@
      "PagedLots.BornPaged": 1
     },
     "logRequire": {
-     "^atlas 0\\.3\\.\\d+ p1=\\d+ loadA=\\d+ w8192=\\d+ rings=\\d+ fz=\\d+ rebase=\\d+ oop=\\d+ seed=\\d+ born=2 built .*, TS3W\\.exe link stamp 0x[0-9A-F]{8}$": 1,
+     "^atlas 0\\.3\\.11 p1=\\d+ loadA=\\d+ w8192=\\d+ rings=\\d+ fz=\\d+ rebase=\\d+ oop=\\d+ seed=\\d+ born=2 built .*, TS3W\\.exe link stamp 0x[0-9A-F]{8}$": 1,
+     "^atlas:icalls born: 10 registered \\d+ ms after start of wait \\(domain 0x[0-9A-F]{8}\\), group 8 flag set$": 1,
      "^paged lots: probe on \\(Probe=1, FarM=250\\), [1-9]\\d* internal calls registered, ": 1,
      "^p1 self-check: PASS \\(\\d+ checks, 0 failed\\), page format version 1, header 64 bytes$": 1,
      "^atlas:born self-check: PASS \\(22 checks, 0 failed\\)$": 1,
@@ -434,7 +461,8 @@
      "^atlas:born (notify )?manifest-fail": 0,
      "^atlas:born pages-missing ": 0,
      "^atlas:born pagein .* rc=-": 0,
-     "^atlas:born pagein .* why=a Sim is on the lot ": 0
+     "^atlas:born pagein .* why=a Sim is on the lot ": 0,
+     "^atlas:icalls \\S+ SKIP ": 0
     }
    },
    "run": {
@@ -450,15 +478,15 @@
    "asi": "game-copy/ts3native.asi.m1126c",
    "iniBase": "game-copy/ts3native.ini.m1126c",
    "fixesPackage": "game-copy/ts3fixes.package.m1126c",
-   "pinReason": "Pinned 2026-11-26: boundless-atlas feature/born-paged-1126 22326b2 (Atlas main 0.3.9 7c27eee + docs/036 BP-1/BP-2, docs/038 fences, rule-review fixes; atlas 0.3.10 born=2): game-copy/atlas-born/atlas.asi (sha256 b94b9b1b0c18df9bda1236457b2fd6d2cda6ba9511d6726d13d2f35fb3e4275c) and game-copy/mod-sets/atlas-born (atlas.package sha256 43177bbecc28199a93ada05e53e122b06535534fa31683e518532ed0043a9e6b); master set m1126c as atlas-p1-probe-1126-m1126c.",
-   "modSet": "game-copy/mod-sets/atlas-born",
+   "pinReason": "Repinned 2026-11-26 to the merged Atlas main build (boundless-atlas main 88a440c, merge c70cceb of feature/born-paged-1126 22326b2; atlas 0.3.11 born=2, docs/031 §13): game-copy/atlas-main6/atlas.asi (sha256 65cea354c12a8489a0550da2b9bd0d5901557bdd3b2c24a70d5b97c81c3900d6) and game-copy/mod-sets/atlas-main6 (atlas.package sha256 19490a3927fdf97c16739c45dcda9e42aee2e37d7d3bbae90e7446ba1d27fc5c); the born internal calls are group 8 'born', each Atlas job waits for AtlasNative.Groups p1 and born before its first reflect_call into native code. Older pin (branch build game-copy/atlas-born, 0.3.10) is history. Master set m1126c as atlas-p1-probe-1126-m1126c.",
+   "modSet": "game-copy/mod-sets/atlas-main6",
    "rewind": false,
    "noiseCheck": false,
    "scriptErrorsMax": 0,
    "timeoutMin": 25,
    "extraAsi": {
-    "asi": "game-copy/atlas-born/atlas.asi",
-    "sha256": "b94b9b1b0c18df9bda1236457b2fd6d2cda6ba9511d6726d13d2f35fb3e4275c",
+    "asi": "game-copy/atlas-main6/atlas.asi",
+    "sha256": "65cea354c12a8489a0550da2b9bd0d5901557bdd3b2c24a70d5b97c81c3900d6",
     "ini": {
      "WorldSize.PhysicsRootM": 0,
      "PagedLots.Probe": 1,
@@ -466,7 +494,8 @@
      "PagedLots.BornPaged": 1
     },
     "logRequire": {
-     "^atlas 0\\.3\\.\\d+ p1=\\d+ loadA=\\d+ w8192=\\d+ rings=\\d+ fz=\\d+ rebase=\\d+ oop=\\d+ seed=\\d+ born=2 built .*, TS3W\\.exe link stamp 0x[0-9A-F]{8}$": 1,
+     "^atlas 0\\.3\\.11 p1=\\d+ loadA=\\d+ w8192=\\d+ rings=\\d+ fz=\\d+ rebase=\\d+ oop=\\d+ seed=\\d+ born=2 built .*, TS3W\\.exe link stamp 0x[0-9A-F]{8}$": 1,
+     "^atlas:icalls born: 10 registered \\d+ ms after start of wait \\(domain 0x[0-9A-F]{8}\\), group 8 flag set$": 1,
      "^paged lots: probe on \\(Probe=1, FarM=250\\), [1-9]\\d* internal calls registered, ": 1,
      "^p1 self-check: PASS \\(\\d+ checks, 0 failed\\), page format version 1, header 64 bytes$": 1,
      "^atlas:born self-check: PASS \\(22 checks, 0 failed\\)$": 1,
@@ -482,7 +511,8 @@
      "^atlas:saveguard block src=born-partial set": 0,
      "^atlas:born (notify )?manifest-fail": 0,
      "^atlas:born pages-missing ": 0,
-     "^atlas:born pagein .* rc=-": 0
+     "^atlas:born pagein .* rc=-": 0,
+     "^atlas:icalls \\S+ SKIP ": 0
     }
    },
    "run": {
@@ -498,15 +528,15 @@
    "asi": "game-copy/ts3native.asi.m1126c",
    "iniBase": "game-copy/ts3native.ini.m1126c",
    "fixesPackage": "game-copy/ts3fixes.package.m1126c",
-   "pinReason": "Pinned 2026-11-26: boundless-atlas feature/born-paged-1126 22326b2 (Atlas main 0.3.9 7c27eee + docs/036 BP-1/BP-2, docs/038 fences, rule-review fixes; atlas 0.3.10 born=2): game-copy/atlas-born/atlas.asi (sha256 b94b9b1b0c18df9bda1236457b2fd6d2cda6ba9511d6726d13d2f35fb3e4275c) and game-copy/mod-sets/atlas-born (atlas.package sha256 43177bbecc28199a93ada05e53e122b06535534fa31683e518532ed0043a9e6b); master set m1126c as atlas-p1-probe-1126-m1126c.",
-   "modSet": "game-copy/mod-sets/atlas-born",
+   "pinReason": "Repinned 2026-11-26 to the merged Atlas main build (boundless-atlas main 88a440c, merge c70cceb of feature/born-paged-1126 22326b2; atlas 0.3.11 born=2, docs/031 §13): game-copy/atlas-main6/atlas.asi (sha256 65cea354c12a8489a0550da2b9bd0d5901557bdd3b2c24a70d5b97c81c3900d6) and game-copy/mod-sets/atlas-main6 (atlas.package sha256 19490a3927fdf97c16739c45dcda9e42aee2e37d7d3bbae90e7446ba1d27fc5c); the born internal calls are group 8 'born', each Atlas job waits for AtlasNative.Groups p1 and born before its first reflect_call into native code. Older pin (branch build game-copy/atlas-born, 0.3.10) is history. Master set m1126c as atlas-p1-probe-1126-m1126c.",
+   "modSet": "game-copy/mod-sets/atlas-main6",
    "rewind": false,
    "noiseCheck": false,
    "scriptErrorsMax": 0,
    "timeoutMin": 25,
    "extraAsi": {
-    "asi": "game-copy/atlas-born/atlas.asi",
-    "sha256": "b94b9b1b0c18df9bda1236457b2fd6d2cda6ba9511d6726d13d2f35fb3e4275c",
+    "asi": "game-copy/atlas-main6/atlas.asi",
+    "sha256": "65cea354c12a8489a0550da2b9bd0d5901557bdd3b2c24a70d5b97c81c3900d6",
     "ini": {
      "WorldSize.PhysicsRootM": 0,
      "PagedLots.Probe": 1,
@@ -514,7 +544,8 @@
      "PagedLots.BornPaged": 1
     },
     "logRequire": {
-     "^atlas 0\\.3\\.\\d+ p1=\\d+ loadA=\\d+ w8192=\\d+ rings=\\d+ fz=\\d+ rebase=\\d+ oop=\\d+ seed=\\d+ born=2 built .*, TS3W\\.exe link stamp 0x[0-9A-F]{8}$": 1,
+     "^atlas 0\\.3\\.11 p1=\\d+ loadA=\\d+ w8192=\\d+ rings=\\d+ fz=\\d+ rebase=\\d+ oop=\\d+ seed=\\d+ born=2 built .*, TS3W\\.exe link stamp 0x[0-9A-F]{8}$": 1,
+     "^atlas:icalls born: 10 registered \\d+ ms after start of wait \\(domain 0x[0-9A-F]{8}\\), group 8 flag set$": 1,
      "^paged lots: probe on \\(Probe=1, FarM=250\\), [1-9]\\d* internal calls registered, ": 1,
      "^p1 self-check: PASS \\(\\d+ checks, 0 failed\\), page format version 1, header 64 bytes$": 1,
      "^atlas:born self-check: PASS \\(22 checks, 0 failed\\)$": 1,
@@ -530,7 +561,8 @@
      "^atlas:saveguard block src=born-partial set": 0,
      "^atlas:born (notify )?manifest-fail": 0,
      "^atlas:born pages-missing ": 0,
-     "^atlas:born pagein .* rc=-": 0
+     "^atlas:born pagein .* rc=-": 0,
+     "^atlas:icalls \\S+ SKIP ": 0
     }
    },
    "run": {
@@ -546,15 +578,15 @@
    "asi": "game-copy/ts3native.asi.m1126c",
    "iniBase": "game-copy/ts3native.ini.m1126c",
    "fixesPackage": "game-copy/ts3fixes.package.m1126c",
-   "pinReason": "Pinned 2026-11-26: boundless-atlas feature/born-paged-1126 22326b2 (Atlas main 0.3.9 7c27eee + docs/036 BP-1/BP-2, docs/038 fences, rule-review fixes; atlas 0.3.10 born=2): game-copy/atlas-born/atlas.asi (sha256 b94b9b1b0c18df9bda1236457b2fd6d2cda6ba9511d6726d13d2f35fb3e4275c) and game-copy/mod-sets/atlas-born (atlas.package sha256 43177bbecc28199a93ada05e53e122b06535534fa31683e518532ed0043a9e6b); master set m1126c as atlas-p1-probe-1126-m1126c.",
-   "modSet": "game-copy/mod-sets/atlas-born",
+   "pinReason": "Repinned 2026-11-26 to the merged Atlas main build (boundless-atlas main 88a440c, merge c70cceb of feature/born-paged-1126 22326b2; atlas 0.3.11 born=2, docs/031 §13): game-copy/atlas-main6/atlas.asi (sha256 65cea354c12a8489a0550da2b9bd0d5901557bdd3b2c24a70d5b97c81c3900d6) and game-copy/mod-sets/atlas-main6 (atlas.package sha256 19490a3927fdf97c16739c45dcda9e42aee2e37d7d3bbae90e7446ba1d27fc5c); the born internal calls are group 8 'born', each Atlas job waits for AtlasNative.Groups p1 and born before its first reflect_call into native code. Older pin (branch build game-copy/atlas-born, 0.3.10) is history. Master set m1126c as atlas-p1-probe-1126-m1126c.",
+   "modSet": "game-copy/mod-sets/atlas-main6",
    "rewind": false,
    "noiseCheck": false,
    "scriptErrorsMax": 0,
    "timeoutMin": 50,
    "extraAsi": {
-    "asi": "game-copy/atlas-born/atlas.asi",
-    "sha256": "b94b9b1b0c18df9bda1236457b2fd6d2cda6ba9511d6726d13d2f35fb3e4275c",
+    "asi": "game-copy/atlas-main6/atlas.asi",
+    "sha256": "65cea354c12a8489a0550da2b9bd0d5901557bdd3b2c24a70d5b97c81c3900d6",
     "ini": {
      "WorldSize.PhysicsRootM": 0,
      "PagedLots.Probe": 1,
@@ -562,7 +594,8 @@
      "PagedLots.BornPaged": 1
     },
     "logRequire": {
-     "^atlas 0\\.3\\.\\d+ p1=\\d+ loadA=\\d+ w8192=\\d+ rings=\\d+ fz=\\d+ rebase=\\d+ oop=\\d+ seed=\\d+ born=2 built .*, TS3W\\.exe link stamp 0x[0-9A-F]{8}$": 1,
+     "^atlas 0\\.3\\.11 p1=\\d+ loadA=\\d+ w8192=\\d+ rings=\\d+ fz=\\d+ rebase=\\d+ oop=\\d+ seed=\\d+ born=2 built .*, TS3W\\.exe link stamp 0x[0-9A-F]{8}$": 1,
+     "^atlas:icalls born: 10 registered \\d+ ms after start of wait \\(domain 0x[0-9A-F]{8}\\), group 8 flag set$": 1,
      "^paged lots: probe on \\(Probe=1, FarM=250\\), [1-9]\\d* internal calls registered, ": 1,
      "^p1 self-check: PASS \\(\\d+ checks, 0 failed\\), page format version 1, header 64 bytes$": 1,
      "^atlas:born self-check: PASS \\(22 checks, 0 failed\\)$": 1,
@@ -578,7 +611,8 @@
      "^atlas:saveguard block src=born-partial set": 0,
      "^atlas:born (notify )?manifest-fail": 0,
      "^atlas:born pages-missing ": 0,
-     "^atlas:born pagein .* rc=-": 0
+     "^atlas:born pagein .* rc=-": 0,
+     "^atlas:icalls \\S+ SKIP ": 0
     }
    },
    "run": {
@@ -594,15 +628,15 @@
    "asi": "game-copy/ts3native.asi.m1126c",
    "iniBase": "game-copy/ts3native.ini.m1126c",
    "fixesPackage": "game-copy/ts3fixes.package.m1126c",
-   "pinReason": "Pinned 2026-11-26: boundless-atlas feature/born-paged-1126 22326b2 (Atlas main 0.3.9 7c27eee + docs/036 BP-1/BP-2, docs/038 fences, rule-review fixes; atlas 0.3.10 born=2): game-copy/atlas-born/atlas.asi (sha256 b94b9b1b0c18df9bda1236457b2fd6d2cda6ba9511d6726d13d2f35fb3e4275c) and game-copy/mod-sets/atlas-born (atlas.package sha256 43177bbecc28199a93ada05e53e122b06535534fa31683e518532ed0043a9e6b); master set m1126c as atlas-p1-probe-1126-m1126c.",
-   "modSet": "game-copy/mod-sets/atlas-born",
+   "pinReason": "Repinned 2026-11-26 to the merged Atlas main build (boundless-atlas main 88a440c, merge c70cceb of feature/born-paged-1126 22326b2; atlas 0.3.11 born=2, docs/031 §13): game-copy/atlas-main6/atlas.asi (sha256 65cea354c12a8489a0550da2b9bd0d5901557bdd3b2c24a70d5b97c81c3900d6) and game-copy/mod-sets/atlas-main6 (atlas.package sha256 19490a3927fdf97c16739c45dcda9e42aee2e37d7d3bbae90e7446ba1d27fc5c); the born internal calls are group 8 'born', each Atlas job waits for AtlasNative.Groups p1 and born before its first reflect_call into native code. Older pin (branch build game-copy/atlas-born, 0.3.10) is history. Master set m1126c as atlas-p1-probe-1126-m1126c.",
+   "modSet": "game-copy/mod-sets/atlas-main6",
    "rewind": false,
    "noiseCheck": false,
    "scriptErrorsMax": 0,
    "timeoutMin": 30,
    "extraAsi": {
-    "asi": "game-copy/atlas-born/atlas.asi",
-    "sha256": "b94b9b1b0c18df9bda1236457b2fd6d2cda6ba9511d6726d13d2f35fb3e4275c",
+    "asi": "game-copy/atlas-main6/atlas.asi",
+    "sha256": "65cea354c12a8489a0550da2b9bd0d5901557bdd3b2c24a70d5b97c81c3900d6",
     "ini": {
      "WorldSize.PhysicsRootM": 0,
      "PagedLots.Probe": 1,
@@ -610,7 +644,8 @@
      "PagedLots.BornPaged": 1
     },
     "logRequire": {
-     "^atlas 0\\.3\\.\\d+ p1=\\d+ loadA=\\d+ w8192=\\d+ rings=\\d+ fz=\\d+ rebase=\\d+ oop=\\d+ seed=\\d+ born=2 built .*, TS3W\\.exe link stamp 0x[0-9A-F]{8}$": 1,
+     "^atlas 0\\.3\\.11 p1=\\d+ loadA=\\d+ w8192=\\d+ rings=\\d+ fz=\\d+ rebase=\\d+ oop=\\d+ seed=\\d+ born=2 built .*, TS3W\\.exe link stamp 0x[0-9A-F]{8}$": 1,
+     "^atlas:icalls born: 10 registered \\d+ ms after start of wait \\(domain 0x[0-9A-F]{8}\\), group 8 flag set$": 1,
      "^paged lots: probe on \\(Probe=1, FarM=250\\), [1-9]\\d* internal calls registered, ": 1,
      "^p1 self-check: PASS \\(\\d+ checks, 0 failed\\), page format version 1, header 64 bytes$": 1,
      "^atlas:born self-check: PASS \\(22 checks, 0 failed\\)$": 1,
@@ -628,7 +663,8 @@
      "^p1: DAMAGED": 0,
      "^atlas:saveguard block src=born-partial set": 0,
      "^atlas:born (notify )?manifest-fail": 0,
-     "^atlas:born pages-missing ": 0
+     "^atlas:born pages-missing ": 0,
+     "^atlas:icalls \\S+ SKIP ": 0
     }
    },
    "run": {
