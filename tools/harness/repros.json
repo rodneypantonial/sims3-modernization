@@ -134365,6 +134365,7 @@
       },
       {
         "cmd": "travel_vacation",
+        "timeoutS": 300,
         "args": {
           "world": "france",
           "days": 2
@@ -134372,6 +134373,7 @@
         "waitS": 5,
         "until": {
           "cmd": "travel_state",
+          "timeoutS": 300,
           "all": [
             {
               "path": "on_vacation",
@@ -134399,9 +134401,11 @@
       },
       {
         "cmd": "travel_home",
+        "timeoutS": 300,
         "waitS": 5,
         "until": {
           "cmd": "travel_state",
+          "timeoutS": 300,
           "all": [
             {
               "path": "on_vacation",
