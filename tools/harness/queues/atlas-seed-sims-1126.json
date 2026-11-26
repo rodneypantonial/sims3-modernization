@@ -1,5 +1,5 @@
 {
-  "note": "atlas-seed-sims-1126: seed-only far Sims P1 (sims-3-modernization docs/361 §6.6; Boundless Atlas branch feature/seed-sims-1126), six jobs on Sunset Valley (Baseline-SV) in this order: gen (new seed, save Repro-SeedSims-1126, sidecar written after the save by the SaveBracket Post handler) -> reload (status ok, regen match: the population comes back bit for bit from seed + time) -> nomod (the same save without Atlas: plain EA save, no script error; saves Repro-SeedSimsNoMod-1126) -> after-nomod (status ok, regen match) -> stale (the no-mod save: stale, new seed, nothing to repair) -> OFF arm. The jobs depend on each other: run them in order, never --from the middle. P1 creates nothing in the game, so the no-mod job checks only that the save is plain EA. DRY-RUN ONLY: never run. NOT RUNNABLE ON MASTER YET: extraAsi comes with branch feature/atlas-p0-load-1126 (this branch is cut from it). The Atlas pins are built from boundless-atlas feature/seed-sims-1126 642b7da (rebased on main a97e18b, hooked in); a later Atlas commit needs a rebuild and repin (asi sha256, mod-set sha). Scratch saves Repro-SeedSims-1126 and Repro-SeedSimsNoMod-1126 and the sidecar <Documents>\\Electronic Arts\\The Sims 3\\ts3native\\atlas\\<game guid>.seed.jsonl are removed by hand after the run.",
+  "note": "atlas-seed-sims-1126: seed-only far Sims P1 (sims-3-modernization docs/361 §6.6; Boundless Atlas branch feature/seed-sims-1126), seven jobs on Sunset Valley (Baseline-SV) in this order: gen (new seed, save Repro-SeedSims-1126, sidecar written after the save by the SaveBracket Post handler) -> reload (status ok, regen match: the population comes back bit for bit from seed + time) -> nomod (the same save without Atlas: plain EA save, no script error; saves Repro-SeedSimsNoMod-1126) -> after-nomod (status ok, regen match) -> travel (France and back: same seed for the home town) -> stale (the no-mod save: stale, seed kept, nothing to repair) -> OFF arm. The jobs depend on each other: run them in order, never --from the middle. P1 creates nothing in the game, so the no-mod job checks only that the save is plain EA. DRY-RUN ONLY: never run. NOT RUNNABLE ON MASTER YET: extraAsi comes with branch feature/atlas-p0-load-1126 (this branch is cut from it). The Atlas pins are built from boundless-atlas feature/seed-sims-1126 0171723 (rebased on main ce7c648, hooked in); a later Atlas commit needs a rebuild and repin (asi sha256, mod-set sha). Scratch saves Repro-SeedSims-1126 and Repro-SeedSimsNoMod-1126 are removed by hand after the run; seed sidecars are deleted by the first step of the gen job (Atlas.SeedSims.CleanAndReload, files <16 hex>.seed.jsonl in ts3native\\atlas\\ only).",
   "agentPackage": "game-copy/ts3agent.package.m1126",
   "stopQueueOnFail": true,
   "regexCases": {
@@ -11,12 +11,12 @@
         "ts3native 0.36.305-m1124d 2026-11-24 13:40:00"
       ]
     },
-    "^atlas:seed native 1 on \\(SeedSims=1, Verbose=0\\), 6 internal calls registered, folder ok$": {
+    "^atlas:seed native 1 on \\(SeedSims=1, Verbose=0\\), 7 internal calls registered, folder ok$": {
       "match": [
-        "atlas:seed native 1 on (SeedSims=1, Verbose=0), 6 internal calls registered, folder ok"
+        "atlas:seed native 1 on (SeedSims=1, Verbose=0), 7 internal calls registered, folder ok"
       ],
       "noMatch": [
-        "atlas:seed native 1 on (SeedSims=1, Verbose=0), 6 internal calls registered, folder MISSING",
+        "atlas:seed native 1 on (SeedSims=1, Verbose=0), 7 internal calls registered, folder MISSING",
         "atlas:seed off (SeedSims=0)"
       ]
     },
@@ -128,7 +128,7 @@
       ],
       "noMatch": [
         "atlas:seed off (SeedSims=1)",
-        "atlas:seed native 1 on (SeedSims=1, Verbose=0), 6 internal calls registered, folder ok"
+        "atlas:seed native 1 on (SeedSims=1, Verbose=0), 7 internal calls registered, folder ok"
       ]
     },
     "^atlas:seed ERROR ": {
@@ -180,6 +180,58 @@
         "atlas:seed gen world=W pg=1 t=1 lots=3 members=5 skip household=1 ea=0 collide=0 notResidential=0 hash=0123456789abcdef"
       ]
     },
+    "^atlas:seed clean: \\d+ seed sidecar\\(s\\) deleted$": {
+      "match": [
+        "atlas:seed clean: 1 seed sidecar(s) deleted",
+        "atlas:seed clean: 0 seed sidecar(s) deleted"
+      ],
+      "noMatch": [
+        "atlas:seed clean-reload: 1 sidecar(s) deleted, resolving the loaded world again"
+      ]
+    },
+    "^atlas:seed load world=\\S+ key=[0-9a-f]{16} status=missing pg=1 seed=[0-9a-f]{16} ticks=\\d+ sims=[1-9]\\d*$": {
+      "match": [
+        "atlas:seed load world=SunsetValley key=0123456789abcdef status=missing pg=1 seed=9c41d2e07b53a611 ticks=1834200 sims=212"
+      ],
+      "noMatch": [
+        "atlas:seed load world=SunsetValley key=0123456789abcdef status=stale pg=1 seed=9c41d2e07b53a611 ticks=1834200 sims=212"
+      ]
+    },
+    "^atlas:seed write travel-save world=SunsetValley ticks=\\d+ sims=[1-9]\\d* lots=[1-9]\\d* hash=[0-9a-f]{16} rc=0$": {
+      "match": [
+        "atlas:seed write travel-save world=SunsetValley ticks=1834200 sims=212 lots=14 hash=0123456789abcdef rc=0"
+      ],
+      "noMatch": [
+        "atlas:seed write save world=SunsetValley ticks=1834200 sims=212 lots=14 hash=0123456789abcdef rc=0",
+        "atlas:seed write travel-save world=France ticks=1 sims=5 lots=2 hash=0123456789abcdef rc=0"
+      ]
+    },
+    "^atlas:seed load world=SunsetValley key=[0-9a-f]{16} status=(ok|stale) pg=1 seed=[0-9a-f]{16} ticks=\\d+ sims=[1-9]\\d*$": {
+      "match": [
+        "atlas:seed load world=SunsetValley key=0123456789abcdef status=stale pg=1 seed=9c41d2e07b53a611 ticks=1900000 sims=214",
+        "atlas:seed load world=SunsetValley key=0123456789abcdef status=ok pg=1 seed=9c41d2e07b53a611 ticks=1900000 sims=214"
+      ],
+      "noMatch": [
+        "atlas:seed load world=SunsetValley key=0123456789abcdef status=missing pg=1 seed=1111111111111111 ticks=1900000 sims=214",
+        "atlas:seed load world=France key=0123456789abcdef status=missing pg=1 seed=1111111111111111 ticks=1 sims=5"
+      ]
+    },
+    "^atlas:seed RESEED ": {
+      "match": [
+        "atlas:seed RESEED world=SunsetValley key=0123456789abcdef status=missing: seed 9c41d2e07b53a611 -> 1111111111111111"
+      ],
+      "noMatch": [
+        "atlas:seed load world=SunsetValley key=0123456789abcdef status=stale pg=1 seed=9c41d2e07b53a611 ticks=1 sims=1"
+      ]
+    },
+    "^atlas:seed key changed ": {
+      "match": [
+        "atlas:seed key changed save: load key=0123456789abcdef save key=fedcba9876543210; writing under the save key, the load key's file is left as it is"
+      ],
+      "noMatch": [
+        "atlas:seed write save world=W ticks=1 sims=1 lots=1 hash=0123456789abcdef rc=0"
+      ]
+    },
     "^atlas:seed regen ": {
       "match": [
         "atlas:seed regen match world=W lots=1 hash=0123456789abcdef"
@@ -190,7 +242,7 @@
     },
     "^atlas:seed (native|on) ": {
       "match": [
-        "atlas:seed native 1 on (SeedSims=1, Verbose=0), 6 internal calls registered, folder ok",
+        "atlas:seed native 1 on (SeedSims=1, Verbose=0), 7 internal calls registered, folder ok",
         "atlas:seed on 0.1.0-seed1 (SeedSims=1, Verbose=0), native 1, pg newest 1, self-check PASS, save bracket ok"
       ],
       "noMatch": [
@@ -206,7 +258,7 @@
       "asi": "game-copy/ts3native.asi.m1126b",
       "iniBase": "game-copy/ts3native.ini.m1126b",
       "fixesPackage": "game-copy/ts3fixes.package.m1126b",
-      "pinReason": "master set m1126b (0.36.306-m1126b asi + ini, ts3fixes m1126b, agent m1126); no sims3-modernization code change in this lane. Extra module: boundless-atlas branch feature/seed-sims-1126 642b7da (rebased on main a97e18b, atlas 0.3.6 seed=1, SeedSims 0.1.0-seed1), both built from that commit with a clean tree: game-copy/atlas-seed/atlas.asi (native/atlas/build.cmd, bytes pinned by extraAsi.sha256, start line read back with seed=1) and its script half as mod set game-copy/mod-sets/atlas-seed (tools/build-mod.ts, atlas.package sha256 d0d15f1fb4b6, read back by the version in the required script start line).",
+      "pinReason": "master set m1126b (0.36.306-m1126b asi + ini, ts3fixes m1126b, agent m1126); no sims3-modernization code change in this lane. Extra module: boundless-atlas branch feature/seed-sims-1126 0171723 (rebased on main ce7c648, atlas 0.3.6 seed=1, SeedSims 0.1.0-seed1), both built from that commit with a clean tree: game-copy/atlas-seed/atlas.asi (native/atlas/build.cmd, bytes pinned by extraAsi.sha256, start line read back with seed=1) and its script half as mod set game-copy/mod-sets/atlas-seed (tools/build-mod.ts, atlas.package sha256 77fe5575c6c3, read back by the version in the required script start line).",
       "rewind": false,
       "noiseCheck": false,
       "scriptErrorsMax": 0,
@@ -217,7 +269,7 @@
       "modSet": "game-copy/mod-sets/atlas-seed",
       "extraAsi": {
         "asi": "game-copy/atlas-seed/atlas.asi",
-        "sha256": "102a43bff55b0953b1b3051424689e721ecd087a2517d8a765d68d2a6ea8c901",
+        "sha256": "19eaf7536468bc6811c31c2d54e09171dd94ad50f3ba133bdb8a10f0b0dd9439",
         "ini": {
           "Regions.SeedSims": 1,
           "Regions.Verbose": 0,
@@ -226,9 +278,11 @@
         },
         "logRequire": {
           "^atlas 0\\.3\\.\\d+ .*seed=1 built .*, TS3W\\.exe link stamp 0x[0-9A-F]{8}$": 1,
-          "^atlas:seed native 1 on \\(SeedSims=1, Verbose=0\\), 6 internal calls registered, folder ok$": 1,
+          "^atlas:seed native 1 on \\(SeedSims=1, Verbose=0\\), 7 internal calls registered, folder ok$": 1,
           "^atlas:seed on 0\\.1\\.0-seed1 \\(SeedSims=1, Verbose=0\\), native 1, pg newest 1, self-check PASS, save bracket ok$": 1,
-          "^atlas:seed load world=\\S+ key=[0-9a-f]{16} status=(missing|stale) pg=1 seed=[0-9a-f]{16} ticks=\\d+ sims=[1-9]\\d*$": 1,
+          "^atlas:save bracket SaveGame ok, SaveTravel ok$": 1,
+          "^atlas:seed clean: \\d+ seed sidecar\\(s\\) deleted$": 1,
+          "^atlas:seed load world=\\S+ key=[0-9a-f]{16} status=missing pg=1 seed=[0-9a-f]{16} ticks=\\d+ sims=[1-9]\\d*$": 1,
           "^atlas:seed gen world=\\S+ pg=1 t=\\d+ lots=[1-9]\\d* members=[1-9]\\d* skip household=[1-9]\\d* ea=\\d+ collide=0 notResidential=\\d+ hash=[0-9a-f]{16}$": 1,
           "^atlas:seed write save world=\\S+ ticks=\\d+ sims=[1-9]\\d* lots=[1-9]\\d* hash=[0-9a-f]{16} rc=0$": 1
         },
@@ -240,7 +294,9 @@
           "^atlas:seed collide ": 0,
           "^atlas:seed .*refused=": 0,
           "^atlas:save bracket-error ": 0,
-          "^atlas:seed write skipped ": 0
+          "^atlas:seed write skipped ": 0,
+          "^atlas:seed RESEED ": 0,
+          "^atlas:seed key changed ": 0
         }
       },
       "run": {
@@ -254,7 +310,7 @@
       "asi": "game-copy/ts3native.asi.m1126b",
       "iniBase": "game-copy/ts3native.ini.m1126b",
       "fixesPackage": "game-copy/ts3fixes.package.m1126b",
-      "pinReason": "master set m1126b (0.36.306-m1126b asi + ini, ts3fixes m1126b, agent m1126); no sims3-modernization code change in this lane. Extra module: boundless-atlas branch feature/seed-sims-1126 642b7da (rebased on main a97e18b, atlas 0.3.6 seed=1, SeedSims 0.1.0-seed1), both built from that commit with a clean tree: game-copy/atlas-seed/atlas.asi (native/atlas/build.cmd, bytes pinned by extraAsi.sha256, start line read back with seed=1) and its script half as mod set game-copy/mod-sets/atlas-seed (tools/build-mod.ts, atlas.package sha256 d0d15f1fb4b6, read back by the version in the required script start line).",
+      "pinReason": "master set m1126b (0.36.306-m1126b asi + ini, ts3fixes m1126b, agent m1126); no sims3-modernization code change in this lane. Extra module: boundless-atlas branch feature/seed-sims-1126 0171723 (rebased on main ce7c648, atlas 0.3.6 seed=1, SeedSims 0.1.0-seed1), both built from that commit with a clean tree: game-copy/atlas-seed/atlas.asi (native/atlas/build.cmd, bytes pinned by extraAsi.sha256, start line read back with seed=1) and its script half as mod set game-copy/mod-sets/atlas-seed (tools/build-mod.ts, atlas.package sha256 77fe5575c6c3, read back by the version in the required script start line).",
       "rewind": false,
       "noiseCheck": false,
       "scriptErrorsMax": 0,
@@ -265,7 +321,7 @@
       "modSet": "game-copy/mod-sets/atlas-seed",
       "extraAsi": {
         "asi": "game-copy/atlas-seed/atlas.asi",
-        "sha256": "102a43bff55b0953b1b3051424689e721ecd087a2517d8a765d68d2a6ea8c901",
+        "sha256": "19eaf7536468bc6811c31c2d54e09171dd94ad50f3ba133bdb8a10f0b0dd9439",
         "ini": {
           "Regions.SeedSims": 1,
           "Regions.Verbose": 0,
@@ -274,8 +330,9 @@
         },
         "logRequire": {
           "^atlas 0\\.3\\.\\d+ .*seed=1 built .*, TS3W\\.exe link stamp 0x[0-9A-F]{8}$": 1,
-          "^atlas:seed native 1 on \\(SeedSims=1, Verbose=0\\), 6 internal calls registered, folder ok$": 1,
+          "^atlas:seed native 1 on \\(SeedSims=1, Verbose=0\\), 7 internal calls registered, folder ok$": 1,
           "^atlas:seed on 0\\.1\\.0-seed1 \\(SeedSims=1, Verbose=0\\), native 1, pg newest 1, self-check PASS, save bracket ok$": 1,
+          "^atlas:save bracket SaveGame ok, SaveTravel ok$": 1,
           "^atlas:seed load world=\\S+ key=[0-9a-f]{16} status=ok pg=1 seed=[0-9a-f]{16} ticks=\\d+ sims=[1-9]\\d*$": 1,
           "^atlas:seed gen world=\\S+ pg=1 t=\\d+ lots=[1-9]\\d* members=[1-9]\\d* skip household=[1-9]\\d* ea=\\d+ collide=0 notResidential=\\d+ hash=[0-9a-f]{16}$": 1,
           "^atlas:seed regen match world=\\S+ lots=[1-9]\\d* hash=[0-9a-f]{16}$": 1
@@ -288,7 +345,9 @@
           "^atlas:seed collide ": 0,
           "^atlas:seed .*refused=": 0,
           "^atlas:save bracket-error ": 0,
-          "^atlas:seed write skipped ": 0
+          "^atlas:seed write skipped ": 0,
+          "^atlas:seed RESEED ": 0,
+          "^atlas:seed key changed ": 0
         }
       },
       "run": {
@@ -302,7 +361,7 @@
       "asi": "game-copy/ts3native.asi.m1126b",
       "iniBase": "game-copy/ts3native.ini.m1126b",
       "fixesPackage": "game-copy/ts3fixes.package.m1126b",
-      "pinReason": "master set m1126b (0.36.306-m1126b asi + ini, ts3fixes m1126b, agent m1126); no sims3-modernization code change in this lane. Extra module: boundless-atlas branch feature/seed-sims-1126 642b7da (rebased on main a97e18b, atlas 0.3.6 seed=1, SeedSims 0.1.0-seed1), both built from that commit with a clean tree: game-copy/atlas-seed/atlas.asi (native/atlas/build.cmd, bytes pinned by extraAsi.sha256, start line read back with seed=1) and its script half as mod set game-copy/mod-sets/atlas-seed (tools/build-mod.ts, atlas.package sha256 d0d15f1fb4b6, read back by the version in the required script start line).",
+      "pinReason": "master set m1126b (0.36.306-m1126b asi + ini, ts3fixes m1126b, agent m1126); no sims3-modernization code change in this lane. Extra module: boundless-atlas branch feature/seed-sims-1126 0171723 (rebased on main ce7c648, atlas 0.3.6 seed=1, SeedSims 0.1.0-seed1), both built from that commit with a clean tree: game-copy/atlas-seed/atlas.asi (native/atlas/build.cmd, bytes pinned by extraAsi.sha256, start line read back with seed=1) and its script half as mod set game-copy/mod-sets/atlas-seed (tools/build-mod.ts, atlas.package sha256 77fe5575c6c3, read back by the version in the required script start line).",
       "rewind": false,
       "noiseCheck": false,
       "scriptErrorsMax": 0,
@@ -321,7 +380,7 @@
       "asi": "game-copy/ts3native.asi.m1126b",
       "iniBase": "game-copy/ts3native.ini.m1126b",
       "fixesPackage": "game-copy/ts3fixes.package.m1126b",
-      "pinReason": "master set m1126b (0.36.306-m1126b asi + ini, ts3fixes m1126b, agent m1126); no sims3-modernization code change in this lane. Extra module: boundless-atlas branch feature/seed-sims-1126 642b7da (rebased on main a97e18b, atlas 0.3.6 seed=1, SeedSims 0.1.0-seed1), both built from that commit with a clean tree: game-copy/atlas-seed/atlas.asi (native/atlas/build.cmd, bytes pinned by extraAsi.sha256, start line read back with seed=1) and its script half as mod set game-copy/mod-sets/atlas-seed (tools/build-mod.ts, atlas.package sha256 d0d15f1fb4b6, read back by the version in the required script start line).",
+      "pinReason": "master set m1126b (0.36.306-m1126b asi + ini, ts3fixes m1126b, agent m1126); no sims3-modernization code change in this lane. Extra module: boundless-atlas branch feature/seed-sims-1126 0171723 (rebased on main ce7c648, atlas 0.3.6 seed=1, SeedSims 0.1.0-seed1), both built from that commit with a clean tree: game-copy/atlas-seed/atlas.asi (native/atlas/build.cmd, bytes pinned by extraAsi.sha256, start line read back with seed=1) and its script half as mod set game-copy/mod-sets/atlas-seed (tools/build-mod.ts, atlas.package sha256 77fe5575c6c3, read back by the version in the required script start line).",
       "rewind": false,
       "noiseCheck": false,
       "scriptErrorsMax": 0,
@@ -332,7 +391,7 @@
       "modSet": "game-copy/mod-sets/atlas-seed",
       "extraAsi": {
         "asi": "game-copy/atlas-seed/atlas.asi",
-        "sha256": "102a43bff55b0953b1b3051424689e721ecd087a2517d8a765d68d2a6ea8c901",
+        "sha256": "19eaf7536468bc6811c31c2d54e09171dd94ad50f3ba133bdb8a10f0b0dd9439",
         "ini": {
           "Regions.SeedSims": 1,
           "Regions.Verbose": 0,
@@ -341,8 +400,9 @@
         },
         "logRequire": {
           "^atlas 0\\.3\\.\\d+ .*seed=1 built .*, TS3W\\.exe link stamp 0x[0-9A-F]{8}$": 1,
-          "^atlas:seed native 1 on \\(SeedSims=1, Verbose=0\\), 6 internal calls registered, folder ok$": 1,
+          "^atlas:seed native 1 on \\(SeedSims=1, Verbose=0\\), 7 internal calls registered, folder ok$": 1,
           "^atlas:seed on 0\\.1\\.0-seed1 \\(SeedSims=1, Verbose=0\\), native 1, pg newest 1, self-check PASS, save bracket ok$": 1,
+          "^atlas:save bracket SaveGame ok, SaveTravel ok$": 1,
           "^atlas:seed load world=\\S+ key=[0-9a-f]{16} status=ok pg=1 seed=[0-9a-f]{16} ticks=\\d+ sims=[1-9]\\d*$": 1,
           "^atlas:seed gen world=\\S+ pg=1 t=\\d+ lots=[1-9]\\d* members=[1-9]\\d* skip household=[1-9]\\d* ea=\\d+ collide=0 notResidential=\\d+ hash=[0-9a-f]{16}$": 1,
           "^atlas:seed regen match world=\\S+ lots=[1-9]\\d* hash=[0-9a-f]{16}$": 1
@@ -355,7 +415,9 @@
           "^atlas:seed collide ": 0,
           "^atlas:seed .*refused=": 0,
           "^atlas:save bracket-error ": 0,
-          "^atlas:seed write skipped ": 0
+          "^atlas:seed write skipped ": 0,
+          "^atlas:seed RESEED ": 0,
+          "^atlas:seed key changed ": 0
         }
       },
       "run": {
@@ -363,13 +425,66 @@
       }
     },
     {
+      "id": "atlas-seed-travel-sv",
+      "note": "[est 20 min] travel and return from Repro-SeedSims-1126 (France, 2 days): the home town keeps its seed after its stamp moved",
+      "save": "Repro-SeedSims-1126",
+      "asi": "game-copy/ts3native.asi.m1126b",
+      "iniBase": "game-copy/ts3native.ini.m1126b",
+      "fixesPackage": "game-copy/ts3fixes.package.m1126b",
+      "pinReason": "master set m1126b (0.36.306-m1126b asi + ini, ts3fixes m1126b, agent m1126); no sims3-modernization code change in this lane. Extra module: boundless-atlas branch feature/seed-sims-1126 0171723 (rebased on main ce7c648, atlas 0.3.6 seed=1, SeedSims 0.1.0-seed1), both built from that commit with a clean tree: game-copy/atlas-seed/atlas.asi (native/atlas/build.cmd, bytes pinned by extraAsi.sha256, start line read back with seed=1) and its script half as mod set game-copy/mod-sets/atlas-seed (tools/build-mod.ts, atlas.package sha256 77fe5575c6c3, read back by the version in the required script start line).",
+      "rewind": false,
+      "noiseCheck": false,
+      "scriptErrorsMax": 0,
+      "logRequire": {
+        "^ts3native 0\\.36\\.306-m1126b ": 1
+      },
+      "timeoutMin": 40,
+      "modSet": "game-copy/mod-sets/atlas-seed",
+      "extraAsi": {
+        "asi": "game-copy/atlas-seed/atlas.asi",
+        "sha256": "19eaf7536468bc6811c31c2d54e09171dd94ad50f3ba133bdb8a10f0b0dd9439",
+        "ini": {
+          "Regions.SeedSims": 1,
+          "Regions.Verbose": 0,
+          "PagedLots.Probe": 0,
+          "WorldSize.PhysicsRootM": 0
+        },
+        "logRequire": {
+          "^atlas 0\\.3\\.\\d+ .*seed=1 built .*, TS3W\\.exe link stamp 0x[0-9A-F]{8}$": 1,
+          "^atlas:seed native 1 on \\(SeedSims=1, Verbose=0\\), 7 internal calls registered, folder ok$": 1,
+          "^atlas:seed on 0\\.1\\.0-seed1 \\(SeedSims=1, Verbose=0\\), native 1, pg newest 1, self-check PASS, save bracket ok$": 1,
+          "^atlas:save bracket SaveGame ok, SaveTravel ok$": 1,
+          "^atlas:seed load world=\\S+ key=[0-9a-f]{16} status=ok pg=1 seed=[0-9a-f]{16} ticks=\\d+ sims=[1-9]\\d*$": 1,
+          "^atlas:seed gen world=\\S+ pg=1 t=\\d+ lots=[1-9]\\d* members=[1-9]\\d* skip household=[1-9]\\d* ea=\\d+ collide=0 notResidential=\\d+ hash=[0-9a-f]{16}$": 1,
+          "^atlas:seed regen match world=\\S+ lots=[1-9]\\d* hash=[0-9a-f]{16}$": 1,
+          "^atlas:seed write travel-save world=SunsetValley ticks=\\d+ sims=[1-9]\\d* lots=[1-9]\\d* hash=[0-9a-f]{16} rc=0$": 1,
+          "^atlas:seed load world=SunsetValley key=[0-9a-f]{16} status=(ok|stale) pg=1 seed=[0-9a-f]{16} ticks=\\d+ sims=[1-9]\\d*$": 1
+        },
+        "logForbid": {
+          "^atlas:seed ERROR ": 0,
+          "^atlas:seed regen MISMATCH ": 0,
+          "^atlas:seed self-check FAIL ": 0,
+          "^atlas:seed SKIP ": 0,
+          "^atlas:seed collide ": 0,
+          "^atlas:seed .*refused=": 0,
+          "^atlas:save bracket-error ": 0,
+          "^atlas:seed write skipped ": 0,
+          "^atlas:seed RESEED ": 0,
+          "^atlas:seed key changed ": 0
+        }
+      },
+      "run": {
+        "repro": "atlas-seed-travel-sv"
+      }
+    },
+    {
       "id": "atlas-seed-stale-sv",
-      "note": "[est 10 min] load Repro-SeedSimsNoMod-1126 (saved without the mod) with Atlas: status stale, new seed, generated, nothing repaired in the .sims3",
+      "note": "[est 10 min] load Repro-SeedSimsNoMod-1126 (saved without the mod) with Atlas: status stale, seed kept, generated, nothing repaired in the .sims3",
       "save": "Repro-SeedSimsNoMod-1126",
       "asi": "game-copy/ts3native.asi.m1126b",
       "iniBase": "game-copy/ts3native.ini.m1126b",
       "fixesPackage": "game-copy/ts3fixes.package.m1126b",
-      "pinReason": "master set m1126b (0.36.306-m1126b asi + ini, ts3fixes m1126b, agent m1126); no sims3-modernization code change in this lane. Extra module: boundless-atlas branch feature/seed-sims-1126 642b7da (rebased on main a97e18b, atlas 0.3.6 seed=1, SeedSims 0.1.0-seed1), both built from that commit with a clean tree: game-copy/atlas-seed/atlas.asi (native/atlas/build.cmd, bytes pinned by extraAsi.sha256, start line read back with seed=1) and its script half as mod set game-copy/mod-sets/atlas-seed (tools/build-mod.ts, atlas.package sha256 d0d15f1fb4b6, read back by the version in the required script start line).",
+      "pinReason": "master set m1126b (0.36.306-m1126b asi + ini, ts3fixes m1126b, agent m1126); no sims3-modernization code change in this lane. Extra module: boundless-atlas branch feature/seed-sims-1126 0171723 (rebased on main ce7c648, atlas 0.3.6 seed=1, SeedSims 0.1.0-seed1), both built from that commit with a clean tree: game-copy/atlas-seed/atlas.asi (native/atlas/build.cmd, bytes pinned by extraAsi.sha256, start line read back with seed=1) and its script half as mod set game-copy/mod-sets/atlas-seed (tools/build-mod.ts, atlas.package sha256 77fe5575c6c3, read back by the version in the required script start line).",
       "rewind": false,
       "noiseCheck": false,
       "scriptErrorsMax": 0,
@@ -380,7 +495,7 @@
       "modSet": "game-copy/mod-sets/atlas-seed",
       "extraAsi": {
         "asi": "game-copy/atlas-seed/atlas.asi",
-        "sha256": "102a43bff55b0953b1b3051424689e721ecd087a2517d8a765d68d2a6ea8c901",
+        "sha256": "19eaf7536468bc6811c31c2d54e09171dd94ad50f3ba133bdb8a10f0b0dd9439",
         "ini": {
           "Regions.SeedSims": 1,
           "Regions.Verbose": 0,
@@ -389,8 +504,9 @@
         },
         "logRequire": {
           "^atlas 0\\.3\\.\\d+ .*seed=1 built .*, TS3W\\.exe link stamp 0x[0-9A-F]{8}$": 1,
-          "^atlas:seed native 1 on \\(SeedSims=1, Verbose=0\\), 6 internal calls registered, folder ok$": 1,
+          "^atlas:seed native 1 on \\(SeedSims=1, Verbose=0\\), 7 internal calls registered, folder ok$": 1,
           "^atlas:seed on 0\\.1\\.0-seed1 \\(SeedSims=1, Verbose=0\\), native 1, pg newest 1, self-check PASS, save bracket ok$": 1,
+          "^atlas:save bracket SaveGame ok, SaveTravel ok$": 1,
           "^atlas:seed load world=\\S+ key=[0-9a-f]{16} status=stale pg=1 seed=[0-9a-f]{16} ticks=\\d+ sims=[1-9]\\d*$": 1,
           "^atlas:seed gen world=\\S+ pg=1 t=\\d+ lots=[1-9]\\d* members=[1-9]\\d* skip household=[1-9]\\d* ea=\\d+ collide=0 notResidential=\\d+ hash=[0-9a-f]{16}$": 1
         },
@@ -403,6 +519,8 @@
           "^atlas:seed .*refused=": 0,
           "^atlas:save bracket-error ": 0,
           "^atlas:seed write skipped ": 0,
+          "^atlas:seed RESEED ": 0,
+          "^atlas:seed key changed ": 0,
           "^atlas:seed regen ": 0
         }
       },
@@ -417,7 +535,7 @@
       "asi": "game-copy/ts3native.asi.m1126b",
       "iniBase": "game-copy/ts3native.ini.m1126b",
       "fixesPackage": "game-copy/ts3fixes.package.m1126b",
-      "pinReason": "master set m1126b (0.36.306-m1126b asi + ini, ts3fixes m1126b, agent m1126); no sims3-modernization code change in this lane. Extra module: boundless-atlas branch feature/seed-sims-1126 642b7da (rebased on main a97e18b, atlas 0.3.6 seed=1, SeedSims 0.1.0-seed1), both built from that commit with a clean tree: game-copy/atlas-seed/atlas.asi (native/atlas/build.cmd, bytes pinned by extraAsi.sha256, start line read back with seed=1) and its script half as mod set game-copy/mod-sets/atlas-seed (tools/build-mod.ts, atlas.package sha256 d0d15f1fb4b6, read back by the version in the required script start line).",
+      "pinReason": "master set m1126b (0.36.306-m1126b asi + ini, ts3fixes m1126b, agent m1126); no sims3-modernization code change in this lane. Extra module: boundless-atlas branch feature/seed-sims-1126 0171723 (rebased on main ce7c648, atlas 0.3.6 seed=1, SeedSims 0.1.0-seed1), both built from that commit with a clean tree: game-copy/atlas-seed/atlas.asi (native/atlas/build.cmd, bytes pinned by extraAsi.sha256, start line read back with seed=1) and its script half as mod set game-copy/mod-sets/atlas-seed (tools/build-mod.ts, atlas.package sha256 77fe5575c6c3, read back by the version in the required script start line).",
       "rewind": false,
       "noiseCheck": false,
       "scriptErrorsMax": 0,
@@ -428,7 +546,7 @@
       "modSet": "game-copy/mod-sets/atlas-seed",
       "extraAsi": {
         "asi": "game-copy/atlas-seed/atlas.asi",
-        "sha256": "102a43bff55b0953b1b3051424689e721ecd087a2517d8a765d68d2a6ea8c901",
+        "sha256": "19eaf7536468bc6811c31c2d54e09171dd94ad50f3ba133bdb8a10f0b0dd9439",
         "ini": {
           "Regions.SeedSims": 0,
           "Regions.Verbose": 0,

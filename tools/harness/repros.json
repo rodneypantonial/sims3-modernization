@@ -127506,8 +127506,16 @@
     "save": "Baseline-SV",
     "bug": "sims-3-modernization docs/361 P1 (§6.6): G regenerates the far population of a save from the world seed in the sidecar alone; nothing of it is in the .sims3",
     "note": "Never run (written 2026-11-26 without the game). Needs the queue key extraAsi (branch feature/atlas-p0-load-1126), game-copy/atlas-seed/atlas.asi and game-copy/mod-sets/atlas-seed. Household rule: P1 creates, changes and removes nothing in the game; the household lot is never a slot. Generates the far population (every empty residential lot that is not the household's) from a new seed, then saves to the scratch save Repro-SeedSims-1126 (never the loaded Baseline save; remove it by hand) and writes the sidecar inside that save.",
-    "expect": "load status missing (or stale when an earlier run left a file for this game guid), gen lots >= 1, members >= 1, skip household >= 1, collide 0; after the save one write line rc=0; no ERROR / MISMATCH / SKIP / refused line; no script error",
+    "expect": "first load any status; clean line; then load status missing, gen lots >= 1, members >= 1, skip household >= 1, collide 0; after the save one write line rc=0; no ERROR / MISMATCH / SKIP / refused line; no script error",
     "steps": [
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.SeedSims.CleanAndReload"
+        },
+        "waitS": 2,
+        "note": "test cleanup: deletes every <16 hex>.seed.jsonl in ts3native\\atlas\\ (seed sidecars only, by that pattern) and resolves the loaded world again, so this job starts from status missing"
+      },
       {
         "cmd": "reflect_call",
         "args": {
@@ -127529,6 +127537,10 @@
               "equals": 0
             },
             {
+              "path": "status",
+              "equals": "missing"
+            },
+            {
               "path": "lots",
               "atLeast": 1
             }
@@ -127536,7 +127548,7 @@
           "everyS": 2,
           "maxS": 120
         },
-        "note": "world loaded, seed resolved, G run over the empty residential lots (atlas.log gen line)"
+        "note": "seed drawn fresh, G run over the empty residential lots (atlas.log gen line)"
       },
       {
         "cmd": "save_game",
@@ -127544,7 +127556,7 @@
           "name": "Repro-SeedSims-1126"
         },
         "waitS": 60,
-        "note": "scratch save; the sidecar is written after it by the SaveBracket Post handler (order 40), only when EA's save returned 0"
+        "note": "scratch save; the sidecar is written from EA's ObjectGroupSaving inside it"
       },
       {
         "cmd": "reflect_call",
@@ -127714,13 +127726,197 @@
     ]
   },
   {
+    "id": "atlas-seed-travel-sv",
+    "memory": false,
+    "fix": "none: a test of Boundless Atlas seed-only far Sims P1 (atlas.asi [Regions] SeedSims plus the Atlas script mod, mod set atlas-seed)",
+    "save": "Repro-SeedSims-1126",
+    "bug": "sims-3-modernization docs/361 §6.6 (rule review 11-26): a travel and return moves the home world's stamp; the home town must keep its seed (from P3 on a reseed would replace the strangers of the home town)",
+    "note": "Never run (written 2026-11-26 without the game). Needs the queue key extraAsi (branch feature/atlas-p0-load-1126), game-copy/atlas-seed/atlas.asi and game-copy/mod-sets/atlas-seed. Household rule: P1 creates, changes and removes nothing in the game; the household lot is never a slot. Loads Repro-SeedSims-1126 (status ok), travels to France for 2 days and back. The travel saves write the sidecar (travel-save lines; this changes Repro-SeedSims-1126's travel files, a scratch save). Back home the world is resolved again: status ok or stale, the same seed (no RESEED line; State reseed 0).",
+    "expect": "load ok + regen match; France loaded (its own block); travel-save write for SunsetValley rc=0; back home a SunsetValley load line with status ok or stale; State reseed 0, loads >= 3; no RESEED / MISMATCH / ERROR; no script error",
+    "steps": [
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.SeedSims.State"
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.SeedSims.State"
+          },
+          "all": [
+            {
+              "path": "on",
+              "equals": true
+            },
+            {
+              "path": "errors",
+              "equals": 0
+            },
+            {
+              "path": "status",
+              "equals": "ok"
+            },
+            {
+              "path": "match",
+              "equals": 1
+            }
+          ],
+          "everyS": 2,
+          "maxS": 120
+        },
+        "note": "home loaded from the sidecar"
+      },
+      {
+        "cmd": "autopilot",
+        "args": {
+          "enabled": true,
+          "speed": "none",
+          "dialogs": true
+        },
+        "waitS": 2,
+        "note": "popups answered (speed none: never touches the clock)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "set_motive",
+        "args": {
+          "sim": "household"
+        },
+        "waitS": 2,
+        "note": "needs at max (a tired Sim drops the queued trip)"
+      },
+      {
+        "cmd": "travel_vacation",
+        "args": {
+          "world": "france",
+          "days": 2
+        },
+        "waitS": 5,
+        "until": {
+          "cmd": "travel_state",
+          "all": [
+            {
+              "path": "on_vacation",
+              "equals": true
+            },
+            {
+              "path": "in_travel",
+              "equals": false
+            },
+            {
+              "path": "household"
+            }
+          ],
+          "everyS": 10,
+          "maxS": 600
+        },
+        "note": "out: travel save of the home world, France loaded"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "travel_home",
+        "waitS": 5,
+        "until": {
+          "cmd": "travel_state",
+          "all": [
+            {
+              "path": "on_vacation",
+              "equals": false
+            },
+            {
+              "path": "in_travel",
+              "equals": false
+            },
+            {
+              "path": "household"
+            }
+          ],
+          "everyS": 10,
+          "maxS": 300
+        },
+        "note": "back to Sunset Valley"
+      },
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "sub_state",
+              "equals": "LiveModeState"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 120
+        },
+        "note": "live mode at home"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.SeedSims.State"
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.SeedSims.State"
+          },
+          "all": [
+            {
+              "path": "on",
+              "equals": true
+            },
+            {
+              "path": "errors",
+              "equals": 0
+            },
+            {
+              "path": "world",
+              "equals": "SunsetValley"
+            },
+            {
+              "path": "loads",
+              "atLeast": 3
+            },
+            {
+              "path": "reseed",
+              "equals": 0
+            },
+            {
+              "path": "mismatch",
+              "equals": 0
+            }
+          ],
+          "everyS": 2,
+          "maxS": 120
+        },
+        "note": "home resolved again with the same seed"
+      }
+    ]
+  },
+  {
     "id": "atlas-seed-stale-sv",
     "memory": false,
     "fix": "none: a test of Boundless Atlas seed-only far Sims P1 (atlas.asi [Regions] SeedSims plus the Atlas script mod, mod set atlas-seed)",
     "save": "Repro-SeedSimsNoMod-1126",
-    "bug": "sims-3-modernization docs/361 §2.3: a save made without the mod has a stamp the sidecar does not hold: stale, a new seed, the .sims3 untouched (no repair line needed)",
+    "bug": "sims-3-modernization docs/361 §6.6: a save made without the mod has a stamp the sidecar does not hold: stale, the seed is KEPT (same game and world), no hash compare, the .sims3 untouched (no repair line needed)",
     "note": "Never run (written 2026-11-26 without the game). Needs the queue key extraAsi (branch feature/atlas-p0-load-1126), game-copy/atlas-seed/atlas.asi and game-copy/mod-sets/atlas-seed. Household rule: P1 creates, changes and removes nothing in the game; the household lot is never a slot. Loads the save made without the mod. No save in this job, so the sidecar stays as job atlas-seed-gen-sv wrote it.",
-    "expect": "load status stale with a new seed; gen lots >= 1; no regen line (no compare on stale); no MISMATCH; no script error",
+    "expect": "load status stale with the seed of atlas-seed-gen-sv (compare the seed= hex of both load lines by eye); gen lots >= 1; no regen line (no compare on stale); no RESEED / MISMATCH; no script error",
     "steps": [
       {
         "cmd": "reflect_call",
@@ -127762,7 +127958,7 @@
           "everyS": 2,
           "maxS": 120
         },
-        "note": "stale: new seed, population generated, nothing compared"
+        "note": "stale: seed kept, population generated, nothing compared"
       }
     ]
   },
