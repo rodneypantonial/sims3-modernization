@@ -1,5 +1,5 @@
 {
-  "note": "atlas-rebase-r7-1126: Boundless Atlas docs/022 §8.8.13 rebase R-7 (terrain cells in pass T, I-patches at the seven cell key builds, side table), boundless-atlas branch feature/rebase-r7-1126 (P3 + Atlas main 0.3.10). Two Sunset Valley jobs: CellKeys=1 round trips (one chunk east / west / north, one 256 m cell east) and the CellKeys=0 control. The repro waits for the rebase internal-call flag (Atlas.AtlasNative.Groups) before its first native call. Needs the queue key extraAsi (queue.ts from feature/atlas-p0-load-1126 60310925f or later), game-copy/atlas-r7/atlas.asi (sha256 pinned) and game-copy/mod-sets/atlas-r7. Dry run validated only; not run (written 2026-11-27).",
+  "note": "atlas-rebase-r7-1126: Boundless Atlas docs/022 §8.8.13 rebase R-7 (terrain cells in pass T, I-patches at the seven cell key builds, side table), boundless-atlas branch feature/rebase-r7-1126 at dc071c0 (P3 2051e8e + Atlas main 0.3.11; R-7 sites written only at a held safe point). Two Sunset Valley jobs: CellKeys=1 round trips (one chunk east / west / north, one 256 m cell east) and the CellKeys=0 control. The repro waits for the rebase internal-call flag (Atlas.AtlasNative.Groups) before its first native call. Needs the queue key extraAsi (queue.ts from feature/atlas-p0-load-1126 60310925f or later), game-copy/atlas-r7b/atlas.asi (sha256 pinned) and game-copy/mod-sets/atlas-r7b. Dry run validated only; not run (written 2026-11-27).",
   "agentPackage": "game-copy/ts3agent.package.m1126",
   "stopQueueOnFail": false,
   "regexCases": {
@@ -278,6 +278,24 @@
       "noMatch": [
         "atlas:rebase R-7 REFUSED r7-bytes-differ at site A (0xC8035E); nothing left written, terrain cells not shifted"
       ]
+    },
+    "^atlas:rebase R-7 safe point: [1-9]\\d* other threads held, none inside a site, after [1-9]\\d* tries \\(\\d+ with a thread inside, last EIP 0x[0-9A-F]{8}\\)$": {
+      "match": [
+        "atlas:rebase R-7 safe point: 87 other threads held, none inside a site, after 1 tries (0 with a thread inside, last EIP 0x00000000)",
+        "atlas:rebase R-7 safe point: 90 other threads held, none inside a site, after 3 tries (2 with a thread inside, last EIP 0x00C80361)"
+      ],
+      "noMatch": [
+        "atlas:rebase R-7 safe point: 0 other threads held, none inside a site, after 1 tries (0 with a thread inside, last EIP 0x00000000)",
+        "atlas:rebase R-7 REFUSED r7-thread-inside: 500 tries, 500 with a thread inside a site (last EIP 0x00C80361), 0 threads; nothing written, terrain cells not shifted"
+      ]
+    },
+    "^atlas:rebase R-7 safe point": {
+      "match": [
+        "atlas:rebase R-7 safe point: 87 other threads held, none inside a site, after 1 tries (0 with a thread inside, last EIP 0x00000000)"
+      ],
+      "noMatch": [
+        "atlas:rebase R-7 off (CellKeys=0): terrain cells not shifted, key sites untouched"
+      ]
     }
   },
   "jobs": [
@@ -287,19 +305,19 @@
       "asi": "game-copy/ts3native.asi.m1126b",
       "iniBase": "game-copy/ts3native.ini.m1126b",
       "fixesPackage": "game-copy/ts3fixes.package.m1126b",
-      "modSet": "game-copy/mod-sets/atlas-r7",
+      "modSet": "game-copy/mod-sets/atlas-r7b",
       "rewind": false,
       "noiseCheck": false,
       "scriptErrorsMax": 0,
       "ini": {
         "Rewind.Park": 1
       },
-      "pinReason": "master set m1126b (0.36.306-m1126b asi + ini, ts3fixes m1126b, agent m1126); no sims3-modernization code change in this lane. Job ini: Rewind.Park=1 (the gate parks the route worker through that channel); [MonoThread] Mode stays as m1126b ships it (1): the gate waits until that worker is idle. Extra module: boundless-atlas atlas.asi from branch feature/rebase-r7-1126 (P3 db91505 + Atlas main 0.3.10 d0be788 + R-7, rebase=5; game-copy/atlas-r7/atlas.asi, bytes pinned by extraAsi.sha256) and its script half as mod set game-copy/mod-sets/atlas-r7 (atlas.package sha256 2d61ecd6a993f55e6cc43556cce8eb17f84f23d01d8ea210c7bf0bc5939f1f45, build rebase-4 read back by the \"script half ready\" line).",
+      "pinReason": "master set m1126b (0.36.306-m1126b asi + ini, ts3fixes m1126b, agent m1126); no sims3-modernization code change in this lane. Job ini: Rewind.Park=1 (the gate parks the route worker through that channel); [MonoThread] Mode stays as m1126b ships it (1): the gate waits until that worker is idle. Extra module: boundless-atlas atlas.asi from branch feature/rebase-r7-1126 (dc071c0: P3 2051e8e with Atlas main 0.3.11 88a440c merged + R-7 with the safe-point install, rebase=5; game-copy/atlas-r7b/atlas.asi, bytes pinned by extraAsi.sha256) and its script half as mod set game-copy/mod-sets/atlas-r7b (atlas.package sha256 6f8948290d59762c522796730094b6f215da2d86b3def0c4cb96608c0821899f, build rebase-4 read back by the \"script half ready\" line).",
       "save": "Baseline-SV",
       "timeoutMin": 45,
       "extraAsi": {
-        "asi": "game-copy/atlas-r7/atlas.asi",
-        "sha256": "7cabe08ab062a8a48699e1e90b48d91182a6724fbd041f47f5397cec128351e0",
+        "asi": "game-copy/atlas-r7b/atlas.asi",
+        "sha256": "c7b37a0e5b19d41bcc06c642ffa1758f30317aa914553cabe812bea3d235c68a",
         "ini": {
           "WorldSize.PhysicsRootM": 0,
           "Rebase.Enable": 1,
@@ -320,6 +338,7 @@
           "^atlas:rebase RESULT (PASS roundtrip step \\((-?32, 0|0, -?32|256, 0)\\)|REFUSED (binade|physics-root))": 4,
           "^atlas:rebase P3: load hook 0xC6CF80 on; G map sites 5/5 \\(GridKeys=1\\); R-7 key sites 7/7 match \\(CellKeys=1\\); InferredSlots=0$": 1,
           "^atlas:rebase R-7 site 0x[0-9A-F]{6} on \\(": 7,
+          "^atlas:rebase R-7 safe point: [1-9]\\d* other threads held, none inside a site, after [1-9]\\d* tries \\(\\d+ with a thread inside, last EIP 0x[0-9A-F]{8}\\)$": 1,
           "^atlas:rebase R-7 on: 7/7 key sites, side table 12288 cells$": 1,
           "^atlas:rebase lists R-7: terrain cells [1-9]\\d* \\(owner 0x[0-9A-F]{8}\\), side table [1-9]\\d* entries$": 4,
           "^atlas:rebase R-7 counters at run end: key builds A \\d+ B \\d+ C \\d+ D \\d+ E \\d+ F \\d+ G \\d+, source keys used \\d+, stale 0, owners seen [1-9]\\d*, cells shifted [1-9]\\d*, ": 3
@@ -355,19 +374,19 @@
       "asi": "game-copy/ts3native.asi.m1126b",
       "iniBase": "game-copy/ts3native.ini.m1126b",
       "fixesPackage": "game-copy/ts3fixes.package.m1126b",
-      "modSet": "game-copy/mod-sets/atlas-r7",
+      "modSet": "game-copy/mod-sets/atlas-r7b",
       "rewind": false,
       "noiseCheck": false,
       "scriptErrorsMax": 0,
       "ini": {
         "Rewind.Park": 1
       },
-      "pinReason": "master set m1126b (0.36.306-m1126b asi + ini, ts3fixes m1126b, agent m1126); no sims3-modernization code change in this lane. Job ini: Rewind.Park=1 (the gate parks the route worker through that channel); [MonoThread] Mode stays as m1126b ships it (1): the gate waits until that worker is idle. Extra module: boundless-atlas atlas.asi from branch feature/rebase-r7-1126 (P3 db91505 + Atlas main 0.3.10 d0be788 + R-7, rebase=5; game-copy/atlas-r7/atlas.asi, bytes pinned by extraAsi.sha256) and its script half as mod set game-copy/mod-sets/atlas-r7 (atlas.package sha256 2d61ecd6a993f55e6cc43556cce8eb17f84f23d01d8ea210c7bf0bc5939f1f45, build rebase-4 read back by the \"script half ready\" line).",
+      "pinReason": "master set m1126b (0.36.306-m1126b asi + ini, ts3fixes m1126b, agent m1126); no sims3-modernization code change in this lane. Job ini: Rewind.Park=1 (the gate parks the route worker through that channel); [MonoThread] Mode stays as m1126b ships it (1): the gate waits until that worker is idle. Extra module: boundless-atlas atlas.asi from branch feature/rebase-r7-1126 (dc071c0: P3 2051e8e with Atlas main 0.3.11 88a440c merged + R-7 with the safe-point install, rebase=5; game-copy/atlas-r7b/atlas.asi, bytes pinned by extraAsi.sha256) and its script half as mod set game-copy/mod-sets/atlas-r7b (atlas.package sha256 6f8948290d59762c522796730094b6f215da2d86b3def0c4cb96608c0821899f, build rebase-4 read back by the \"script half ready\" line).",
       "save": "Baseline-SV",
       "timeoutMin": 45,
       "extraAsi": {
-        "asi": "game-copy/atlas-r7/atlas.asi",
-        "sha256": "7cabe08ab062a8a48699e1e90b48d91182a6724fbd041f47f5397cec128351e0",
+        "asi": "game-copy/atlas-r7b/atlas.asi",
+        "sha256": "c7b37a0e5b19d41bcc06c642ffa1758f30317aa914553cabe812bea3d235c68a",
         "ini": {
           "WorldSize.PhysicsRootM": 0,
           "Rebase.Enable": 1,
@@ -401,7 +420,8 @@
           "^atlas:rebase pass Rd .* ms in \\d+ slices \\(max [1-9]\\d{2,} ms\\)": 0,
           "^atlas:icalls rebase SKIP ": 0,
           "^atlas:rebase RESULT REFUSED r7-": 0,
-          "^atlas:rebase (R-7 (site|on:|counters|REFUSED)|lists R-7)": 0
+          "^atlas:rebase (R-7 (site|on:|counters|REFUSED)|lists R-7)": 0,
+          "^atlas:rebase R-7 safe point": 0
         }
       },
       "run": {
