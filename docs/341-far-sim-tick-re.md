@@ -3,7 +3,7 @@
 Static only (phase R of docs/340: RX-1 Sim part, RX-5, parts of RX-6). Steam 1.67. Sources: the decompiled script
 assemblies under `game-copy/decompiled` (local only; `file:line` below points there) and the existing local Ghidra
 decompile of the scheduler seams (`game-copy/analysis/decomp/sched-seams.c`, `simulate.c`). Nothing built, nothing run.
-Ledger: docs/51 §611. Handoff: `docs/handoff/far-sim-tick-re-1126.md`.
+Ledger: docs/51 §611 and §619 (round 2, §9). Handoff: `docs/handoff/far-sim-tick-re-1126.md`.
 
 Builds on, and does not repeat: docs/322 (distance bands), docs/324 (far-Sim model, branch
 `feature/far-sim-model-1122`), docs/331, docs/332, docs/340 §3, docs/308 (task seam addresses), docs/27 (RNG),
@@ -309,6 +309,8 @@ comes from the script RNG (H1), so EA's stream is not shifted by the machine eit
 
 ## 8. Open questions
 
+Round 2 (§9) answers Q1-Q5 and Q7; Q6 stays open (no decrypted EA 1.69 image on the analysis machine).
+
 - Q1. Where the native scheduler keeps sleeping tasks and in what order equal wake ticks resume (not read; needs the
   disassembly of the sleep path behind `0x76CB00` and of `0xD80620`).
 - Q2. Inventory of a Sim without an object (stage 2b): where EA keeps it when a resident's Sim is destroyed, if at all.
@@ -319,3 +321,176 @@ comes from the script RNG (H1), so EA's stream is not shifted by the machine eit
 - Q6. EA 1.69: scheduler addresses unresolved (docs/308); managed diff of the methods cited here not done.
 - Q7. The `0xD7F8B0` rows were read in the Ghidra decompile, not in the raw disassembly; a byte-level check is due
   before any hook lands there.
+
+## 9. Round 2 (2026-11-26): open questions closed
+
+Static only. Native rows were read in the raw bytes of the Steam 1.67 exe copy with capstone (REA was busy; the
+Ghidra decompile under `game-copy/analysis/decomp` was used as a map only). Managed rows: `game-copy/decompiled`.
+Ledger: docs/51 §619. Markers as in the header; [verified bytes] = read in the disassembly.
+
+### 9.1 Q1: sleep list and wake order
+
+| Step | Address | What | Marker |
+|---|---|---|---|
+| Sleep icall | `0x76CB00` | clamps the tick count to `0xFFFFFC17`, then app singleton vfunc `+0x17C` -> script host vfunc `+0x20` | [verified bytes] |
+| Host sleep | `0xD77B20` (host vtable `0x108B818` slot `+0x20`) | count 0: no sleep entry, the task only yields and stays in its run map. Count > 0: writes the count into the **sleep map** (hash map object at host `+0x1728`, buckets `+0x172C`, bucket count `+0x1730`, key = running task id at host `+0xBD0`) and inserts the id into an ordered tree at host `+0x1748` (head `+0x174C`). Both cases end in the yield call (host `+8` interface `+0x11C`) | [verified bytes] |
+| Park | end of each walk (`0xD7F8B0` at `0xD7FC16..0xD7FC3B`; the Task and OneShot walks have the same tail in the decompile) -> `0xD73640` | every id in the `+0x1748` tree is erased from the run map (`+0x16C0` for Threaded); if the resume cursor `+0x1700/+0x1704` named that id it moves to the next node or is zeroed. The tree is cleared at the start of the next walk | [verified bytes] for the Threaded walk and `0xD73640` |
+| Count down and wake | tail of `ScriptTick` `0xD80BC0` | walks the whole sleep map in bucket order every call. Remaining 0 or below the elapsed ticks: wake. Else remaining minus elapsed, **unless remaining >= `0xFFFFFC17`, which is never counted down** (EA's own "sleep forever") | [verified] Ghidra decompile `script-tick.c`, not re-read in bytes |
+| Wake | `0xD74A10` | reads the object's execute type through a managed call and inserts the id into that type's run map: Threaded `+0x16C0`, Task `+0x16E0`, the third type `+0x16A0` | [verified bytes] |
+| Forced wake | map at host `+0x1768`, drained in `ScriptTick` before the count-down loop | sets the sleep entry's remaining count to 0, so the loop right after wakes it | [verified] decompile; that `Simulator.Wake` fills this map is [inferred] |
+| `0xD80620` | - | **not part of sleep**: when host `+0xA34` < 1 it walks the task-context map (`+0xB88`) and tears down entries flagged at `+0xD` (the flag `RunTask` turns into a `ResetException`) that are not finished | [verified] decompile `sched-seams.c` |
+
+Run-map lookup `0xD726F0`: bucket = low 32 bits of the 64-bit object id modulo the bucket count, chain link at node
+`+0x10` [verified bytes].
+
+**Wake order answer.** There is no wake queue and no order by wake tick. A woken task goes back into a hash map and
+runs when the walk reaches its bucket. Run order within a tick = bucket order of (low 32 bits of the object id mod
+bucket count), starting at the rotating resume cursor, chain order inside a bucket. It is repeatable only if object
+ids, the bucket count (grows with the task count) and the cursor are the same, and the cursor depends on the
+real-time deadline (§9.7). So H11 is now [verified] and the rule stands: the machine never depends on EA task order.
+This replaces the round-1 guess (docs/51 I-611-3).
+
+For stage 2a: a parked task is a sleep-map entry with the clamp value. It leaves the run map, costs one sleep-map
+visit per `ScriptTick`, and wakes through the forced-wake map. No hook is needed to park: a sleep with the maximum
+count inside the task and `Simulator.Wake` from outside are EA's own calls [inferred for the Wake half].
+
+### 9.2 Q2: inventory of a Sim without an object
+
+- The inventory exists only on the Sim object: `InventoryComponent` is added in `Sim.OnStartup` (`Sim.cs:52946`).
+  When the component is disposed it disposes the inventory, and that **destroys every item**
+  (`InventoryComponent.cs:72-82`, `Inventory.cs:138-141`) [verified].
+- `SimDescription` has one inventory holder: `mInventoryItemsWhileInPassport` (`SimDescription.cs:771`). The Passport
+  system empties the live inventory into that list without destroying the objects
+  (`Inventory.DestroyInventoryAndStoreInList`, `Inventory.cs:1438`) and puts them back with
+  `RestoreInventoryFromList` (`Inventory.cs:1458`; an item that does not fit is destroyed)
+  (`Passport.cs:128-142`) [verified]. This is EA's only "inventory without a Sim object" path.
+- EA moves an inventory to another Sim only on death and on a household merge
+  (`Sim.MoveInventoryItemsToAFamilyMember`, `Sim.cs:60982`; callers `Urnstone.cs:115`, `3659`,
+  `GrimReaperSituation.cs:1263`, `GameplayMovingModel.cs:1120`) [verified]. The fade-out-and-destroy in the
+  go-to-virtual-home path (`Sim.cs:4436`) therefore destroys the inventory with the object [verified chain; the
+  branch condition was not re-read].
+- Stage 2b rule: go-far to "no object" only with an empty inventory, or after the store-in-list call into a
+  mod-side list (never the EA field: it is saved), restored at go-live and at the pre-save flush. Items are live
+  script objects while stored, so they keep their own alarms [inferred]. The phone and other start items are made
+  again by EA at instantiation (§3).
+
+### 9.3 Q3: timed buffs with an effect at timeout
+
+Buff time-outs are not alarms. `BuffManager.UpdateBuffs(simMinutesPassed)` counts each instance down and calls the
+buff's `OnTimeout` (`BuffManager.cs:1563-1625`) [verified]; for a low-LOD Sim that runs only inside a decision
+(§1.6). 46 classes override `OnTimeout` in the three gameplay assemblies; 6 bodies are empty or only call the base
+(`BrainDead`, `CoffeeBreath`, `GeniusIQ`, `NewIdentity`, `OrganicSlappucinoBuzz`, `HiveMind`). The other 40
+[verified by reading each body, cut at 330 characters; file = `Buff<Name>.cs`]:
+
+| Effect at timeout | Buffs |
+|---|---|
+| Death or a death interaction | `Fatigued` (drowns if swimming), `GaspingForAir` (scuba), `MermaidDehydrated`, `DoIEvenExist`, `OnFire`, `Drowning` (pool only) |
+| Occult, trait or pregnancy change | `AdaptingToLand` (mermaid removed), `MummysCurse` (trait removed), `Poisoned` (plant Sim chance), `ZombieFreeze` (perma zombie chance), `Abducted` (pregnancy chance), `Delusional` (stored traits) |
+| Next buff in a chain | `BreathingComfortably` -> `BreathingShallowly` -> `GaspingForAir`; `DivingDeficiency` -> `AdaptingToLand`; `TimeParadoxSickness` -> `BlinkingInAndOutOfExistence` -> `DoIEvenExist`; `FeelingOutOfSorts` -> `ImpendingEpisode` -> `Delusional`; `HeatingUp` -> knocked out + too much sun; `Buzzed`, `GoingWild`, `OrganicCatCreationBuzz`, `OrganicKonaLiftBuzz`, `OrganicMidnightMudBuzz`, `OrganicOldJoeBuzz` -> buzz crash; `LiquidEnergy` -> crash and energy drop; `Misunderstood` -> need to brood; `RadioactiveBugBite` -> one of two buffs (script RNG) |
+| Queues an interaction | `Nauseous`, `Spoiled`, `StrayPet` (go home), `Torched` (pass out chance), `Poisoned` |
+| Restores a counter | `GenieMagicPower`, `UnicornMagicPower`, `Hairball`, `ShortOut` |
+| Effects only | `Cloudy`, `NotSoHealthyGlow`, `BeeAttack` |
+
+Rule: none of these is emulated. A Sim holding any of the 40 is not eligible for go-far (`GoFarPending` waits or
+times out). All are rare states (scuba, time travel, fire, occult). For the rest: stage 2b loses the buffs the way EA
+does (`Sim.Dispose`); stage 2a freezes the counters, and one EA `UpdateBuffs` call with the far minutes at go-live
+lets EA time them out itself [inferred, not tested]. 199 classes override `OnRemoval`; they run under EA's own
+removal in both stages, so they need no model.
+
+### 9.4 Q4: is the auto-satisfy curve periodic
+
+Yes by construction. The auto-satisfy curve is built with `Loops = true` (`MotiveTuning.cs:281`), and `Curve.Fx`
+wraps any x outside the tuned range by the span MaxX - MinX (`Curve.cs:225-243`) [verified]. So
+`GetInitialValue` (hour + phase, no mod) and `AutoSatisfyMotive` (mod 24 first) give the same value for the same
+phase when the tuned span is 24 h. That the shipped tuning spans exactly 0..24 with equal end values is [inferred]:
+the tuning XML was not read. Differences that remain: the phase range (`timeRandomness` per motive in the first,
++/- 1 h constant in the second) and the clamp to Min / Max in the first only.
+Machine rule: call EA's curve object, do not re-implement it; then the period question cannot bite.
+
+### 9.5 Q5: `Object.InternalGetHashCode`
+
+`0xE9F850` (retail 1.67 `0xE9FB40`): the object address shifted right by 3, times `0x9E3779B1`. Found through the
+Mono icall name table (name slot `0x10B52C0`, function array from `0x10B5838`, index 264; the neighbours resolve to
+the type getter, the clone and the address getter, which confirms the index) [verified bytes]. H7 is now fully
+[verified]: object-keyed dictionaries iterate in address order, different between sessions. Stable inside one
+session as long as the collector does not move objects [inferred, collector not re-read here].
+
+### 9.6 Q6: EA 1.69
+
+Not resolvable on this machine. Both EA files in `game-copy/ea` are still encrypted (`.text` entropy 8.0, `.ooa`
+section); none of seven Steam signatures matches. The decrypted image used by docs/230 is not in `probe-out`.
+What exists [earlier, `docs/data/sigmap-ea169.json`, unique matches]: Threaded walk `0xD7F8B0` -> `0xD7FC70`, host
+loop `0xD81840` -> `0xD81C00` (block shift +0x3C0). RunTask, the sleep vfunc and the four RunTask call sites have no
+row; +0x3C0 would put RunTask at `0xD7F3C0` [inferred, unverified]. Needs `tools/sigmap.ts` on the decrypted image.
+Retail 1.67 by signature in this round [verified bytes, unique]: RunTask `0xD7F490`, Threaded walk `0xD7FD40`, host
+sleep `0xD77D40`, sleep icall `0x76CBC0`, `0xD80AB0` (Steam `0xD80620`), park `0xD73820`.
+
+### 9.7 Q7: byte-level check of the `0xD7F8B0` rows
+
+All round-1 rows hold in the disassembly (`0xD7F8B0..0xD7FC5D`) [verified bytes]:
+
+- Entry bytes are the nine S3PP expects (docs/68, detour table row for `0xD7F8B0`). Host in `edi`.
+- Run map object at host `+0x16C0`: buckets `+0x16C4`, bucket count `+0x16C8`, element count `+0x16CC` (zero and
+  no cursor: early return). Cursor at `+0x1700/+0x1704`.
+- Budget: max(1.0, the float at `0x11CDDB0`) times 5000.0, set as a deadline on a stopwatch object on the stack.
+- RunTask call sites `0xD7FA74` (task context found in the map at `+0xB88`) and `0xD7FB53` (context created first):
+  both 5-byte relative calls to `0xD7F000` with three pushed arguments (context pointer, 1, 1).
+- Loop tail `0xD7FB5C..0xD7FC01`: next node (chain link `+0x10`, else next non-empty bucket, wrap at the end
+  bucket); equal to the start id -> done; else `QueryPerformanceCounter` (import slot `0xF953B8`) at `0xD7FBCA`
+  and a signed 64-bit compare with the deadline; past it -> store the cursor and leave. The walk also leaves when
+  host `+0xC10` is not 1.
+- Other hooks on these sites (docs/68): TaskSeam / TaskServe retarget the two call sites; S3PP detours the entry
+  (conflict row 1). `node tools/hook-sites.ts --check` ran; its full output was not read line by line.
+
+### 9.8 Q8: other per-Sim tasks and alarms
+
+- `Simulator.AddObject(` has 23 sites in Sims3GameplayObjects, 6 in Sims3StoreObjects and 236 in
+  Sims3GameplaySystems (155 of them one-shot helpers). **`SimUpdate` (`Sim.cs:52975`) is the only persistent task
+  created per Sim** [verified by listing every site; the bodies of the two interaction-scoped helpers
+  `EnterSleeping.cs:203` and `BarAdvanced.cs:337` were not read].
+- New in this sweep, per household not per Sim: the `Household` itself is a scheduler object
+  (`Household.cs:1897`), and so are its shared family inventory and shared fridge inventory
+  (`SharedFamilyInventory.cs:112`, `SharedFridgeInventory.cs:68`). A far household keeps these three entries.
+- Alarms (call lines by a regex sweep): 409 in Sims3GameplayObjects, 100 in Sims3StoreObjects, 792 in
+  Sims3GameplaySystems. Explicit lot-manager alarms: 12 sites, none owned by a Sim (owners are objects, a service or
+  null). The bare `AlarmManager` used by `LookAtManager` and `Situation` is the global one
+  (`LookAtManager.cs:177`, `Situation.cs:71`). So §1.2 holds without the round-1 caveat: every Sim-owned alarm is in
+  the global heap [verified for the swept patterns].
+
+### 9.9 Q9: the `CreatedSim` reader lines in buckets
+
+Method: every line of Sims3GameplaySystems that names `CreatedSim` (2,317 lines in 404 files; the property itself
+excluded) classified by a script on the line, the 6 lines above and the 4 lines below; 10 random lines of the
+unguarded buckets were then read by hand. Counts are a heuristic, not a per-site proof; the per-site census of the unguarded
+lines is docs/349 (another lane, in progress when this was written).
+
+| Bucket | Lines | Share | Top namespaces | Examples |
+|---|---|---|---|---|
+| Null-safe already (null test on the line, in the 6 lines above, or on the local copy within 4 lines) | 1,168 | 50% | Careers 188, ActorSystems 171, Skills 141, Socializing 119 | `Medical.cs:565`, `Career.cs:4261`, `GameStates.cs:2576` |
+| Passed on as an argument (the callee decides) | 503 | 22% | Skills 143, Careers 85, Socializing 55 | `RidingSkill.cs:760`, `Medical.cs:1069` |
+| Unguarded state read (needs a proxy or go-live) | 130 | 6% | Skills 47, Careers 23, ActorSystems 16 | `Handiness.cs:462`, `Science.cs:196`; top members: gender 18, object id 14, has-buff 13, has-skill 10, inventory find 6 |
+| Unguarded action on the Sim (needs go-live) | 139 | 6% | Skills 37, Careers 26, ActorSystems 20 | `SimDescription.cs:3848`, `GhostHunter.cs:240`; top members: notification 21, add / remove buff 24, inventory add 9, alarms 15 |
+| Local copy with no null test near it (unknown) | 170 | 7% | ActorSystems 41, active careers 27, Careers 19 | `Medical.cs:803`, `OccultWerewolf.cs:1267` |
+| UI-only (UI, Visa, CAS UI, map tags, notifications) | 57 | 2% | UI 20, Visa 19 | `Notifications.cs:182`, `Visa.cs:158` |
+| Other (returns, compares, lambdas) | 150 | 6% | ActorSystems 24, Services 21, Roles 14 | `SimDescription.cs:4811` |
+
+Reading: the hand-read sample of the unguarded lines sits mostly in code that runs in the owner Sim's own context
+(a skill during its interaction, a career event of a working Sim), where EA already assumes a live Sim. The upper
+bound of lines that could fault for a Sim without an object is 439 (the three unguarded rows); EA has the same
+exposure today for its own uninstantiated Sims. Stage 2a keeps the object, so none of this applies there. For stage
+2b the proxy list is short: gender, object id, has-buff, has-skill, has-trait, inventory find; gender, skills and
+traits are already on the description.
+
+### 9.10 What changes for the state set (§6, docs/345)
+
+1. `GoFarPending` eligibility: "no timed buff with side effects" becomes the 40-buff table of §9.3 (a fixed id set).
+2. Stage 2b adds the predicate "inventory empty or stored" (§9.2); stage 2a is not affected.
+3. Parking in stage 2a can use EA's own sleep-forever value and forced wake (§9.1); no state is added.
+4. A far household keeps three scheduler entries of its own (§9.8); they are outside the per-Sim machine.
+5. Needs: evaluate through EA's curve object (§9.4). Order: sorted by (due tick, `SimDescriptionId`), confirmed by
+   §9.1 and §9.5.
+6. No new state and no removed state.
+
+Still open: Q6 (EA 1.69, needs the decrypted image); the tuning XML span for §9.4; that `Simulator.Wake` feeds the
+`+0x1768` map; the count-down loop of `ScriptTick` and the Task / OneShot walk tails in raw bytes before any hook
+there.

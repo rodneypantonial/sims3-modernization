@@ -28,6 +28,10 @@ Path note: the task asked for `docs/handoffs/`; the repo's existing folder is `d
 
 ## Not done (pick up here)
 
+Round 2 (docs/341 §9, ledger §619) closed Q1-Q5, Q7, the Sims3GameplayObjects sweep and a heuristic RX-6
+bucket count. Still open: Q6 (EA 1.69, needs the decrypted image), the motive tuning XML span, the `Simulator.Wake`
+icall body, a byte-level read of the `ScriptTick` count-down loop. The list below is the round-1 state.
+
 - Q1: native sleep list and wake order (disassembly of the path behind `Simulator_SleepImpl` `0x76CB00` and of
   `0xD80620`).
 - Q2: inventory of a Sim without an object (stage 2b blocker check).
