@@ -141,6 +141,8 @@ namespace Ts3Fixes
                 else sViewerSent = null;
             }
             PushHeldDelta(actors, now);
+            // docs/329 lot table on the same wake count as PushViewers (it was left out here, so lots stayed 0 with this path ON)
+            if (!sNsOff && sNsPushes++ % kLotPushEvery == 0) PushLots();
             return true;
         }
 
