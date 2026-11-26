@@ -1,5 +1,5 @@
 {
-  "note": "atlas-oop-1126: boundless-atlas docs/025 A4, the region store in Apex's restart host, first game job. NOT RUNNABLE YET, it needs: (1) an Apex build of PR #158 (loinyx/Sims3-ApexRadiance feature/oop-plugin-host, 2d0907a6 or later): ApexRadiance.asi + ts3wrap.exe, parked as game-copy/ApexRadiance.asi.pr158 and game-copy/ts3wrap.exe.pr158 (not built so far); (2) Bin state apex-oop-atlas (tools/turbo-compat.ts, this branch): the chain copies those two and game-copy/atlas-oop/atlas-oop.dll into game-copy/apex-oop-test, checks the plugin's sha256 19d6ce9542e427c0b1e94d9f4c8aa56803c8d35d1a0837c11e7b7006a1588da2, then runs `node tools/turbo-compat.ts state <dir> apex-oop-atlas`, this queue, then `collect <dir> apex-oop-atlas` (restore with the whole-Bin sha256 compare), as chain-resread-1120.sh does for apex-oop; queue.ts never changes Bin. The restart host and the plugin list come from apexToml (put back after the job). (3) the queue key extraAsi (this branch is based on feature/atlas-p0-load-1126). Dry-run verified 2026-11-26. Never run.",
+  "note": "atlas-oop-1126: boundless-atlas docs/025 A4, the region store in Apex's restart host, first game job. Never run. Needs Bin state apex-oop-atlas (tools/turbo-compat.ts, this branch), set by the chain, never by queue.ts: (1) copy game-copy/ApexRadiance.asi.pr158 and game-copy/ts3wrap.exe.pr158 (Apex PR #158, plugin host; pinned: ApexRadiance.asi.pr158 sha256 8a290e52b2d708cbe75dfeaba75571fe5870d7e98bd3a728059dbbda3fc15b4d (builds.json apex.pr158), ts3wrap.exe.pr158 sha256 c795820542a9840b39b32872d7dd1709024394f30bde2357e3f88c1d6a1f8a67 (ts3wrap.pr158)) and game-copy/atlas-oop/atlas-oop.dll (sha256 5010a71aea4ff97fa04f66e716fb9121910d8f6f56d817698e9392d6dd55775e) into game-copy/apex-oop-test; (2) check the copies: `node tools/builds.ts check game-copy/apex-oop-test/ApexRadiance.asi --expect apex.pr158`, the same with ts3wrap.exe --expect ts3wrap.pr158, and sha256sum of atlas-oop.dll; stop on any difference; (3) `node tools/turbo-compat.ts state <dir> apex-oop-atlas`, this queue, then `collect <dir> apex-oop-atlas` (restore with the whole-Bin sha256 compare), as chain-resread-1120.sh does for apex-oop. The restart host and the plugin list come from apexToml (put back after the job). The queue key extraAsi comes with feature/atlas-p0-load-1126, which this branch is based on. Dry-run verified 2026-11-26.",
   "agentPackage": "game-copy/ts3agent.package.m1126",
   "stopQueueOnFail": false,
   "regexCases": {
@@ -88,29 +88,37 @@
         "paged lots: SKIP not TS3W.exe Steam 1.67 (link stamp 0xB91766EA, image size 0x00012000); EA 1.69 is not mapped"
       ]
     },
+    "^physics world \\[0x011CF490\\] = 0x[0-9A-F]{8} at DllMain$": {
+      "match": [
+        "physics world [0x011CF490] = 0x00000000 at DllMain"
+      ],
+      "noMatch": [
+        "patches: release of 2 installs; physics world [0x011CF490] = 0x00000000 at apply"
+      ]
+    },
     "^patches: held until the region store gate passes \\(\\[PagedLots\\] Oop=1\\)$": {
       "match": [
         "patches: held until the region store gate passes ([PagedLots] Oop=1)"
       ],
       "noMatch": [
-        "physics root: off (PhysicsRootM=0), 0x01234567 holds 4096"
+        "patches: release of 2 installs; physics world [0x011CF490] = 0x00000000 at apply"
       ]
     },
-    "^atlas:oop start: client 1, Oop=1 OopVerbose=0 \\(read back\\), protocol 1, page format 1, page core 0x[0-9A-F]{8}, link stamp 0x52DEC247$": {
+    "^atlas:oop start: client 1, Oop=1 OopVerbose=0 \\(read back\\), protocol 2, page format 1, page core 0x[0-9A-F]{8}, link stamp 0x52DEC247$": {
       "match": [
-        "atlas:oop start: client 1, Oop=1 OopVerbose=0 (read back), protocol 1, page format 1, page core 0xDCAFB29C, link stamp 0x52DEC247"
+        "atlas:oop start: client 1, Oop=1 OopVerbose=0 (read back), protocol 2, page format 1, page core 0x84FF2779, link stamp 0x52DEC247"
       ],
       "noMatch": [
-        "Oop=0 OopVerbose=0 (read back), protocol 1, page format 1, page core 0xDCAFB29C, link stamp 0x52DEC247",
-        "atlas:oop start: client 1, Oop=1 OopVerbose=0 (read back), protocol 1, page format 1, page core 0xDCAFB29C, link stamp 0xB91766EA"
+        "atlas:oop start: client 1, Oop=1 OopVerbose=0 (read back), protocol 1, page format 1, page core 0xDCAFB29C, link stamp 0x52DEC247",
+        "atlas:oop start: client 1, Oop=0 OopVerbose=0 (read back), protocol 2, page format 1, page core 0x84FF2779, link stamp 0x52DEC247"
       ]
     },
-    "^atlas:oop script calls registered: OopGate, OopState, OopSaveOk, OopStatus$": {
+    "^atlas:oop script calls registered: OopGate, OopState, OopSaveOk, OopStatus, OopWorldQuit$": {
       "match": [
-        "atlas:oop script calls registered: OopGate, OopState, OopSaveOk, OopStatus"
+        "atlas:oop script calls registered: OopGate, OopState, OopSaveOk, OopStatus, OopWorldQuit"
       ],
       "noMatch": [
-        "atlas:oop script calls not registered: not TS3W.exe Steam 1.67 (EA 1.69 is not mapped)",
+        "atlas:oop script calls registered: OopGate, OopState, OopSaveOk, OopStatus",
         "atlas:oop script calls not registered: no script host in 600 s"
       ]
     },
@@ -125,12 +133,20 @@
     "^atlas:oop D[1-7] pass": {
       "match": [
         "atlas:oop D1 pass: ApexRadiance.asi, plugin ABI 0x00010000",
-        "atlas:oop D4 pass: Hello match, protocol 1, page format 1, page core 0xDCAFB29C, plugin 1",
+        "atlas:oop D4 pass: Hello match, protocol 2, page format 1, page core 0x84FF2779, plugin 1",
         "atlas:oop D6 pass: script half reports ts3fixes and its switches"
       ],
       "noMatch": [
         "atlas:oop [Atlas] stood down: D6: the script half did not report ts3fixes in 600 s",
-        "atlas:oop-host hello: ok"
+        "atlas:oop armed: service 16, D1-D8 pass on the sim thread (routing world 0, world manager 0); patches now"
+      ]
+    },
+    "^atlas:oop verdict: D1-D7 pass, service \\d+; patches and paging wait for the world load start \\(sim thread\\)$": {
+      "match": [
+        "atlas:oop verdict: D1-D7 pass, service 16; patches and paging wait for the world load start (sim thread)"
+      ],
+      "noMatch": [
+        "atlas:oop armed: service 16, D1-D8 pass on the sim thread (routing world 0, world manager 0); patches now"
       ]
     },
     "^atlas:oop script D6 ok at (script|world) load$": {
@@ -150,20 +166,41 @@
         "atlas:oop save gate NOT added: NullReferenceException: x"
       ]
     },
-    "^atlas:oop armed: service \\d+, D1-D7 pass; world-size patches now$": {
+    "^atlas:oop armed: service \\d+, D1-D8 pass on the sim thread \\(routing world 0, world manager 0\\); patches now$": {
       "match": [
-        "atlas:oop armed: service 16, D1-D7 pass; world-size patches now"
+        "atlas:oop armed: service 16, D1-D8 pass on the sim thread (routing world 0, world manager 0); patches now"
       ],
       "noMatch": [
-        "atlas:oop armed: service 16, D1-D7 pass"
+        "atlas:oop armed: service 16, D1-D7 pass; world-size patches now",
+        "atlas:oop [Atlas] stood down: D8: a world is already in memory before the patches (routing world 0x00000000, world manager 0x12345678)"
+      ]
+    },
+    "^patches: release of 2 installs; physics world \\[0x011CF490\\] = 0x[0-9A-F]{8} at apply$": {
+      "match": [
+        "patches: release of 2 installs; physics world [0x011CF490] = 0x00000000 at apply",
+        "patches: release of 2 installs; physics world [0x011CF490] = 0x1A2B3C40 at apply"
+      ],
+      "noMatch": [
+        "physics world [0x011CF490] = 0x00000000 at DllMain",
+        "patches: none of 2 installs will run: the region store gate stood down"
       ]
     },
     "^physics root: off \\(PhysicsRootM=0\\)": {
       "match": [
-        "physics root: off (PhysicsRootM=0), 0x01234567 holds 4096"
+        "physics root: off (PhysicsRootM=0), 0x00FEFBCC holds 4096"
       ],
       "noMatch": [
-        "physics root: SKIP address not mapped (PhysicsRootM=0)"
+        "physics root: SKIP tree already built (physics world 0x1A2B3C40); PhysicsRootM=8192 not written"
+      ]
+    },
+    "^patches: (physics-root|w8192) not installed \\(released\\)$": {
+      "match": [
+        "patches: physics-root not installed (released)",
+        "patches: w8192 not installed (released)"
+      ],
+      "noMatch": [
+        "patches: w8192 installed (released)",
+        "patches: physics-root not installed (the region store gate stood down)"
       ]
     },
     "^atlas:oop summary \\(status\\): state armed, ": {
@@ -175,27 +212,30 @@
         "atlas:oop summary (status): state stood down, calls 0"
       ]
     },
-    "stood down|host lost|fault|call \\w+ failed|NOT added|verify bad": {
+    "stood down|host lost|fault|call \\w+ \\(service \\d+ op \\d+\\) failed|NOT added|verify bad|DROPPED": {
       "match": [
         "atlas:oop [Atlas] stood down: D2: restart host not ready",
         "atlas:oop host lost: ended during op drain",
-        "atlas:oop call fetch failed: timeout",
-        "atlas:oop verify bad: lot 0x1 gen 1: length or crc"
+        "atlas:oop call verify (service 16 op 5) failed: result 2",
+        "atlas:oop verify bad: lot 0x1 gen 1: length or crc",
+        "atlas:oop-host fault in op 3 (out of memory?)",
+        "patches: w8192 DROPPED, registry full (16)"
       ],
       "noMatch": [
-        "atlas:oop armed: service 16, D1-D7 pass; world-size patches now",
-        "atlas:oop summary (status): state armed, calls 8, errors 0"
+        "atlas:oop armed: service 16, D1-D8 pass on the sim thread (routing world 0, world manager 0); patches now",
+        "atlas:oop summary (status): state armed, calls 8, errors 0",
+        "atlas:oop drop refused: lot 0x00000000000B0001 gen 1: verify pending"
       ]
     }
   },
   "jobs": [
     {
       "id": "atlas-oop-probe-sv",
-      "note": "[est 20 min] boundless-atlas docs/025 A4 first game run: Apex restart host with the Atlas store plugin, [PagedLots] Oop=1. Pass: gate D1-D7 passes in the game before the world loads (patches held, then applied once at arm), the script half reports D6 and adds its save gate, one P1 cycle on a small far lot passes with the drop waiting for the x64 verify, the status summary says armed, the Save As runs, no stand-down, host loss, fault or bad verify. A FAIL with a stood-down line: its D number names the missing piece (atlas.log).",
+      "note": "[est 20 min] boundless-atlas docs/025 A4 first game run: Apex restart host with the Atlas store plugin, [PagedLots] Oop=1. Pass: the worker reaches the D1-D7 verdict, the sim thread arms at world load start with no world in memory (D8) and releases the held patches there (all off in this job: the order is tested, and the physics world line at DllMain and at apply settles when the physics tree is built), the script half reports D6 and adds its save gate, one P1 cycle on a small far lot passes with the drop waiting for the x64 verify, the status summary says armed, the Save As runs, no stand-down, host loss, fault, failed call or bad verify. A FAIL with a stood-down line: its D number names the missing piece (atlas.log).",
       "asi": "game-copy/ts3native.asi.m1126b",
       "iniBase": "game-copy/ts3native.ini.m1126b",
       "fixesPackage": "game-copy/ts3fixes.package.atlas-oop-1126",
-      "pinReason": "master set m1126b asi + ini; ts3fixes built from this branch (feature/atlas-oop-1126 = feature/atlas-p0-load-1126 plus Ts3Fixes.SaveGates); extra module boundless-atlas atlas.asi of feature/oop-plugin-1126 (game-copy/atlas-oop/atlas.asi, bytes pinned by extraAsi.sha256) with its script half as mod set game-copy/mod-sets/atlas-oop. Bin state apex-oop-atlas (chain, see the queue note).",
+      "pinReason": "master set m1126b asi + ini; ts3fixes built from this branch (builds.json ts3fixes.atlas-oop-1126: m1126b source of feature/atlas-p0-load-1126 plus Ts3Fixes.SaveGates, to be replaced by Atlas SaveBracket v2); extra module boundless-atlas atlas.asi of feature/oop-plugin-1126 (game-copy/atlas-oop/atlas.asi, bytes pinned by extraAsi.sha256) with its script half as mod set game-copy/mod-sets/atlas-oop. Bin state apex-oop-atlas: ApexRadiance.asi.pr158 sha256 8a290e52b2d708cbe75dfeaba75571fe5870d7e98bd3a728059dbbda3fc15b4d (builds.json apex.pr158), ts3wrap.exe.pr158 sha256 c795820542a9840b39b32872d7dd1709024394f30bde2357e3f88c1d6a1f8a67 (ts3wrap.pr158) (chain, see the queue note).",
       "save": "Baseline-SV",
       "modSet": "game-copy/mod-sets/atlas-oop",
       "rewind": false,
@@ -208,7 +248,7 @@
       },
       "extraAsi": {
         "asi": "game-copy/atlas-oop/atlas.asi",
-        "sha256": "28011c893e3f42ddfe000d18c3422533ff8c8d4b8859a2eefd55448e847a3dab",
+        "sha256": "c78f90c709fa94607fb27a75e131fcde4209883156fae09feb53a7e084b0632a",
         "ini": {
           "WorldSize.PhysicsRootM": 0,
           "PagedLots.Probe": 1,
@@ -217,27 +257,31 @@
           "PagedLots.OopVerbose": 0
         },
         "logRequire": {
+          "^physics world \\[0x011CF490\\] = 0x[0-9A-F]{8} at DllMain$": 1,
           "^patches: held until the region store gate passes \\(\\[PagedLots\\] Oop=1\\)$": 1,
-          "^atlas:oop start: client 1, Oop=1 OopVerbose=0 \\(read back\\), protocol 1, page format 1, page core 0x[0-9A-F]{8}, link stamp 0x52DEC247$": 1,
-          "^atlas:oop script calls registered: OopGate, OopState, OopSaveOk, OopStatus$": 1,
+          "^atlas:oop start: client 1, Oop=1 OopVerbose=0 \\(read back\\), protocol 2, page format 1, page core 0x[0-9A-F]{8}, link stamp 0x52DEC247$": 1,
+          "^atlas:oop script calls registered: OopGate, OopState, OopSaveOk, OopStatus, OopWorldQuit$": 1,
           "^atlas:oop-host atlas-oop plugin 1 loaded": 1,
+          "^atlas:oop D[1-7] pass": 7,
+          "^atlas:oop verdict: D1-D7 pass, service \\d+; patches and paging wait for the world load start \\(sim thread\\)$": 1,
+          "^atlas:oop script D6 ok at (script|world) load$": 1,
           "^atlas:oop save gate added to ts3fixes$": 1,
-          "^atlas:oop armed: service \\d+, D1-D7 pass; world-size patches now$": 1,
+          "^atlas:oop armed: service \\d+, D1-D8 pass on the sim thread \\(routing world 0, world manager 0\\); patches now$": 1,
+          "^patches: release of 2 installs; physics world \\[0x011CF490\\] = 0x[0-9A-F]{8} at apply$": 1,
           "^physics root: off \\(PhysicsRootM=0\\)": 1,
-          "^paged lots: probe on \\(Probe=1, FarM=250\\), \\d+ internal calls registered, ": 1,
+          "^patches: (physics-root|w8192) not installed \\(released\\)$": 2,
+          "^atlas:oop summary \\(status\\): state armed, ": 1,
           "^p1 self-check: PASS \\(\\d+ checks, 0 failed\\), page format version 1, header 64 bytes$": 1,
           "^p1: RESULT PASS inspect lots \\d+ pageable [1-9]\\d* auto 0x[0-9A-F]{16}$": 1,
           "^p1: RESULT PASS out lot 0x[0-9A-F]{16} objects [1-9]\\d*$": 1,
           "^p1: RESULT PASS drop [1-9]\\d*$": 1,
           "^p1: RESULT PASS in$": 1,
           "^p1: RESULT PASS verify objects [1-9]\\d*$": 1,
-          "^atlas:oop summary \\(status\\): state armed, ": 1,
           "^p1: RESULT PASS clean \\d+ files$": 1,
-          "^atlas:oop D[1-7] pass": 7,
-          "^atlas:oop script D6 ok at (script|world) load$": 1
+          "^paged lots: probe on \\(Probe=1, FarM=250\\), \\d+ internal calls registered, ": 1
         },
         "logForbid": {
-          "stood down|host lost|fault|call \\w+ failed|NOT added|verify bad": 0
+          "stood down|host lost|fault|call \\w+ \\(service \\d+ op \\d+\\) failed|NOT added|verify bad|DROPPED": 0
         }
       },
       "run": {
