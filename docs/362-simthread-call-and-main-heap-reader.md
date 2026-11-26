@@ -1,10 +1,10 @@
-# 362. `IsSimThread` internal call and the main-heap core reader
+# 362. `IsSimThread` internal call, the main-heap core reader, PortalFlagRefs on large graphs
 
 2026-11-26, branch `feature/native-simthread-heapcores-1126`. Built, host selftests pass, queue written and dry-run,
 **not run in game**. Steam 1.67 only; EA 1.69 not read. Ledger: docs/51 §632. Counters: v227 `mhc*`
 (docs/registry.md).
 
-Two small pieces of ts3native 0.36.306-simhc1 that other lanes asked for:
+Three small pieces of ts3native 0.36.306-simhc1 that other lanes asked for (the third is §6):
 
 1. `IsSimThread`: managed code can ask whether it runs on the game's sim thread (docs/359 §8 item 7).
 2. A reader for the main EA heap: cores, committed bytes, free bytes inside the cores and the largest free run. For
@@ -225,3 +225,54 @@ after an unload, after a settle), and print `cores`, `comKB`, `freeKB`, `tailKB`
    assumed equal there [inferred, not checked].
 4. Apex FastMemory and our `[Alloc]` cache hold freed chunks outside the heap's lists, so `freeKB` reads lower than
    the bytes those caches could give back.
+
+## 6. `[EaCrashFixes] PortalFlagRefs`: full chunk on graphs above 16,384 chunks
+
+Asked by the Atlas lane (Atlas docs/026, commit 0a71401). Same asi, separate commit.
+
+**The gap.** A lot portal keeps its world-waypoint reference at portal `+0x4C`: chunk in bits 0-13, waypoint in bits
+14-23, flags above. 14 bits hold 16,384 chunks, a 4096 m world. Atlas's `[World8192] Routing` hooks the seven readers
+that mask the chunk and rebuilds the full chunk there. Its seventh reader (R7, the `and edx, 0x3FFF` at `0x82A1D4`)
+lies inside the 11 bytes at `0x82A1CF` that our PortalFlagRefs replaces with a jump, and our stub decoded the chunk
+as `id & 0x3FFF`. With both mods on, Atlas had to leave R7 alone and writer 1 would have used the wrong chunk on an
+8192 m world.
+
+**The site** [verified, disassembly `0x82A190`-`0x82A20E`]: `esi` = the routing world (`this`; graph width / height
+in chunks at `+0x54` / `+0x58`, chunk offsets at `+0x5C`, record base at `+0x60`), `edi` walks the lot's portal
+pointers, `0x82A1C0` loads the portal from `[edi]`, `0x82A1CC` loads `ecx = [portal+0x4C]`. After the replaced bytes
+the game needs `eax = [esi+0x5C]`, `edx` = chunk and `ecx` = the id (waypoint and flag bits are taken from it at
+`0x82A1E0`-`0x82A1F5`). The skip target `0x82A204` reloads everything from `edi`.
+
+**The change.** The stub now passes the world and the portal (`[edi]`) to `PfIdChunk`, which returns the chunk or -1
+(skip, as before, when the pair is not a waypoint of the graph). The chunk comes from `PfPortalChunk`:
+
+- width x height <= 16,384: `id & 0x3FFF`. Two reads and a multiply before the old check; no float work, no other
+  read. **Every EA world and everything up to 4096 m gets exactly the value the old stub and the game use.**
+- above that: `PfFullChunk`. `p` = the chunk under the portal's own position (`floor((x - originX) / 32)` as column,
+  the same for z as row, `row * width + column`); the result is the chunk within -8192..+8191 of `p` whose low 14
+  bits are the stored ones. It falls back to the stored bits (counted, first 8 logged) when the position was never
+  set, lies outside the graph or is NaN, when the result would leave the graph, when there is no world manager, or
+  when the graph has more than 65,536 chunks.
+
+The formula gives the same answers as Atlas's `FullChunk` on purpose: the readers Atlas hooks and this writer must
+agree on a portal's chunk. It was written for this site's registers, not copied.
+
+[inferred, from Atlas docs/010 and docs/026, not re-read here] portal position x / z at portal `+0x50` / `+0x54`;
+world origin x / z at `[0x11ECBC4] + 0xB4 / +0xB8`; chunk size 32 m; chunk index = row x width + column. These are
+read only on a graph above 16,384 chunks.
+
+**Selftest** (`wastar-test.h`), mirroring Atlas's cases: all 65,536 chunks of a 256 x 256 graph with the portal in
+the chunk and in each of its 8 neighbours rebuild exactly; first and last chunk past 14 bits; a waypoint 31 rows from
+the portal; world origin subtracted; a 256 x 128 graph; 128 x 128 and 64 x 64 graphs return the stored bits for any
+position (plus a sweep of ids); the seven fallbacks; and the stub itself through the register harness on a 256 x 256
+graph (chunk 51,277 in `edx`, id kept in `ecx`, `edi` kept), on 128 x 128 (the stored bits) and with no world
+manager (stored bits, one fallback).
+
+**For Atlas.** With ts3native 0.36.306-simhc1 or later and `PortalFlagRefs=1`, R7 is covered: Atlas keeps leaving
+`0x82A1CF`..`0x82A1D9` alone (our jump is there) and no longer has a wrong chunk at that reader. Its stand-down text
+"its stub keeps the 14-bit decode" is out of date from this build on. With an older ts3native the gap stays, so
+Atlas should check the ts3native version before it calls R7 covered.
+
+No switch added: the behaviour is part of `PortalFlagRefs` (release default 1) and cannot differ from before on a
+graph of 16,384 chunks or fewer. No counter slot: two log lines (`... lot portal chunks are rebuilt ...` once,
+`... chunk not rebuilt ...` first 8). Not run in game: no world above 4096 m exists to run it on yet.
