@@ -1,0 +1,752 @@
+{
+ "note": "atlas-frozen-park-1126: Boundless Atlas docs/042, the frozen park of a held household Sim (G-202) and the RG-3 placement file (G-203), six jobs on Sunset Valley (Baseline-SV, Keaton household of 2: the member that is not selected is parked). Order matters: save-sv writes the scratch save Repro-AtlasPark-1126 that reload-sv and nomod-sv load (remove it and its placement file by hand afterwards). Dry-run only on 2026-11-26; never run. Reading the result: roundtrip-sv and save-sv PASS = every extraAsi.logRequire line, no logForbid line, FZ-1 check PASS diffs 0 including the park items; control-sv must show diffs > 0; reload-sv status=ok proves the placement file and the clock match (C-042-5); nomod-sv proves the save needs nothing of ours; off-sv proves the switch. A RESULT REFUSED (no candidate, selected, wait-timeout) is not evidence; rerun after fixing the save.",
+ "agentPackage": "game-copy/ts3agent.package.m1126",
+ "stopQueueOnFail": false,
+ "regexCases": {
+  "^atlas 0\\.3\\.9 p1=\\d+ loadA=\\d+ w8192=\\d+ rings=\\d+ fz=2 rebase=\\d+ oop=\\d+ seed=\\d+ built .*, TS3W\\.exe link stamp 0x[0-9A-F]{8}$": {
+   "match": [
+    "atlas 0.3.9 p1=2 loadA=4 w8192=1 rings=2 fz=2 rebase=2 oop=1 seed=1 built Nov 26 2026 22:50:11, TS3W.exe link stamp 0x52DEC247"
+   ],
+   "noMatch": [
+    "atlas 0.3.9 p1=2 loadA=4 w8192=1 rings=2 fz=1 rebase=2 oop=1 seed=1 built Nov 26 2026 22:50:11, TS3W.exe link stamp 0x52DEC247",
+    "atlas 0.3.8 p1=2 loadA=4 w8192=1 rings=2 fz=2 rebase=2 oop=1 seed=1 built Nov 26 2026 22:50:11, TS3W.exe link stamp 0x52DEC247",
+    "atlas 0.3.9 p1=2 loadA=4 w8192=1 rings=2 fz=2 rebase=2 oop=1 seed=1 built Nov 26 2026 22:50:11, rundll32.exe link stamp 0x52DEC247"
+   ]
+  },
+  "^atlas:freeze native 2 on \\(FreezeLeftBehind=1, Verbose=0, FrozenPark=1, Placement=0\\), 2 internal calls registered$": {
+   "match": [
+    "atlas:freeze native 2 on (FreezeLeftBehind=1, Verbose=0, FrozenPark=1, Placement=0), 2 internal calls registered"
+   ],
+   "noMatch": [
+    "atlas:freeze native 1 on (FreezeLeftBehind=1, Verbose=0), 2 internal calls registered",
+    "atlas:freeze native 2 on (FreezeLeftBehind=1, Verbose=0, FrozenPark=0, Placement=0), 2 internal calls registered",
+    "atlas:freeze native 2 on (FreezeLeftBehind=1, Verbose=0, FrozenPark=1, Placement=0), 5 internal calls registered"
+   ]
+  },
+  "^atlas:freeze native 2 on \\(FreezeLeftBehind=1, Verbose=0, FrozenPark=1, Placement=1\\), 5 internal calls registered, placement folder ok$": {
+   "match": [
+    "atlas:freeze native 2 on (FreezeLeftBehind=1, Verbose=0, FrozenPark=1, Placement=1), 5 internal calls registered, placement folder ok"
+   ],
+   "noMatch": [
+    "atlas:freeze native 1 on (FreezeLeftBehind=1, Verbose=0), 2 internal calls registered",
+    "atlas:freeze native 2 on (FreezeLeftBehind=1, Verbose=0, FrozenPark=0, Placement=1), 5 internal calls registered, placement folder ok",
+    "atlas:freeze native 2 on (FreezeLeftBehind=1, Verbose=0, FrozenPark=1, Placement=1), 5 internal calls registered, placement folder MISSING"
+   ]
+  },
+  "^atlas:freeze native 2 on \\(FreezeLeftBehind=1, Verbose=0, FrozenPark=0, Placement=0\\), 2 internal calls registered$": {
+   "match": [
+    "atlas:freeze native 2 on (FreezeLeftBehind=1, Verbose=0, FrozenPark=0, Placement=0), 2 internal calls registered"
+   ],
+   "noMatch": [
+    "atlas:freeze native 1 on (FreezeLeftBehind=1, Verbose=0), 2 internal calls registered",
+    "atlas:freeze native 2 on (FreezeLeftBehind=1, Verbose=0, FrozenPark=1, Placement=0), 2 internal calls registered",
+    "atlas:freeze native 2 on (FreezeLeftBehind=1, Verbose=0, FrozenPark=0, Placement=0), 5 internal calls registered"
+   ]
+  },
+  "^atlas:freeze on 0\\.2\\.0-fz2 \\(FreezeLeftBehind=1, Verbose=0\\), hooks (\\d+)/\\1, save bracket ok, self-check PASS \\(\\d+ checks\\), fields \\d+, pair fields \\d+, hour-of-day callbacks \\d+, nraas storyprogression absent$": {
+   "match": [
+    "atlas:freeze on 0.2.0-fz2 (FreezeLeftBehind=1, Verbose=0), hooks 21/21, save bracket ok, self-check PASS (9 checks), fields 96, pair fields 14, hour-of-day callbacks 13, nraas storyprogression absent",
+    "atlas:freeze on 0.2.0-fz2 (FreezeLeftBehind=1, Verbose=0), hooks 23/23, save bracket ok, self-check PASS (9 checks), fields 96, pair fields 14, hour-of-day callbacks 13, nraas storyprogression absent"
+   ],
+   "noMatch": [
+    "atlas:freeze on 0.1.1-fz1 (FreezeLeftBehind=1, Verbose=0), hooks 21/21, save bracket ok, self-check PASS (9 checks), fields 96, pair fields 14, hour-of-day callbacks 13, nraas storyprogression absent",
+    "atlas:freeze on 0.2.0-fz2 (FreezeLeftBehind=1, Verbose=0), hooks 20/21, save bracket ok, self-check PASS (9 checks), fields 96, pair fields 14, hour-of-day callbacks 13, nraas storyprogression absent",
+    "atlas:freeze on 0.2.0-fz2 (FreezeLeftBehind=1, Verbose=0), hooks 21/21, save bracket ok, self-check PASS (9 checks), fields 96, pair fields 14, hour-of-day callbacks 13, nraas storyprogression loaded (stand down, no swaps)"
+   ]
+  },
+  "^atlas:park on 0\\.1\\.0-pk1 \\(FrozenPark=1, ParkWaitMin=120, Placement=0, Verbose=0\\), hooks 4/4, save bracket ok \\(order 15\\), self-check PASS \\(\\d+ checks\\)$": {
+   "match": [
+    "atlas:park on 0.1.0-pk1 (FrozenPark=1, ParkWaitMin=120, Placement=0, Verbose=0), hooks 4/4, save bracket ok (order 15), self-check PASS (6 checks)"
+   ],
+   "noMatch": [
+    "atlas:park on 0.0.9-pk0 (FrozenPark=1, ParkWaitMin=120, Placement=0, Verbose=0), hooks 4/4, save bracket ok (order 15), self-check PASS (6 checks)",
+    "atlas:park on 0.1.0-pk1 (FrozenPark=1, ParkWaitMin=120, Placement=0, Verbose=0), hooks 3/4, save bracket ok (order 15), self-check PASS (6 checks)",
+    "atlas:park on 0.1.0-pk1 (FrozenPark=1, ParkWaitMin=120, Placement=1, Verbose=0), hooks 4/4, save bracket ok (order 15), self-check PASS (6 checks)",
+    "atlas:park on 0.1.0-pk1 (FrozenPark=1, ParkWaitMin=60, Placement=0, Verbose=0), hooks 4/4, save bracket ok (order 15), self-check PASS (6 checks)"
+   ]
+  },
+  "^atlas:park on 0\\.1\\.0-pk1 \\(FrozenPark=1, ParkWaitMin=120, Placement=1, Verbose=0\\), hooks 4/4, save bracket ok \\(order 15\\), self-check PASS \\(\\d+ checks\\)$": {
+   "match": [
+    "atlas:park on 0.1.0-pk1 (FrozenPark=1, ParkWaitMin=120, Placement=1, Verbose=0), hooks 4/4, save bracket ok (order 15), self-check PASS (6 checks)"
+   ],
+   "noMatch": [
+    "atlas:park on 0.0.9-pk0 (FrozenPark=1, ParkWaitMin=120, Placement=1, Verbose=0), hooks 4/4, save bracket ok (order 15), self-check PASS (6 checks)",
+    "atlas:park on 0.1.0-pk1 (FrozenPark=1, ParkWaitMin=120, Placement=1, Verbose=0), hooks 3/4, save bracket ok (order 15), self-check PASS (6 checks)",
+    "atlas:park on 0.1.0-pk1 (FrozenPark=1, ParkWaitMin=120, Placement=0, Verbose=0), hooks 4/4, save bracket ok (order 15), self-check PASS (6 checks)",
+    "atlas:park on 0.1.0-pk1 (FrozenPark=1, ParkWaitMin=60, Placement=1, Verbose=0), hooks 4/4, save bracket ok (order 15), self-check PASS (6 checks)"
+   ]
+  },
+  "^atlas:park off \\(FrozenPark=0, Placement=0\\)$": {
+   "match": [
+    "atlas:park off (FrozenPark=0, Placement=0)"
+   ],
+   "noMatch": [
+    "atlas:park off (FrozenPark=0, Placement=1)",
+    "atlas:park on 0.1.0-pk1 (FrozenPark=1, ParkWaitMin=120, Placement=0, Verbose=0), hooks 4/4, save bracket ok (order 15), self-check PASS (6 checks)"
+   ]
+  },
+  "^atlas:freeze RESULT PASS hold sim \\d+ \\(.+\\): alarms \\d+ \\(R1 \\d+ R2 \\d+ R3 \\d+, one-shot R2 \\d+\\), aging off-list, static lists \\d+, tick \\d+, check armed \\(\\d+ items\\)$": {
+   "match": [
+    "atlas:freeze RESULT PASS hold sim 1234567890 (Gunther Keaton): alarms 9 (R1 3 R2 5 R3 1, one-shot R2 2), aging off-list, static lists 4, tick 2880, check armed (151 items)"
+   ],
+   "noMatch": [
+    "atlas:freeze RESULT PASS hold sim 1234567890 (Gunther Keaton): alarms 9 (R1 3 R2 5 R3 1, one-shot R2 2), aging off-list, static lists 4, tick 2880",
+    "atlas:freeze RESULT REFUSED hold sim 1234567890: selected"
+   ]
+  },
+  "^atlas:park RESULT PASS park sim \\d+ \\(.+\\): hidden flags 0x[0-9A-F]+ -> 0x[0-9A-F]*[13579BDF], footprint (on|off) -> off, pie menu (on|off) -> off, autonomy disabled \\d+ -> [1-9]\\d*, motives frozen [1-9]\\d*, at \\(.+\\), tick \\d+$": {
+   "match": [
+    "atlas:park RESULT PASS park sim 1234567890 (Gunther Keaton): hidden flags 0x0 -> 0x1, footprint on -> off, pie menu on -> off, autonomy disabled 1 -> 2, motives frozen 8, at (412.31, 0.00, 380.12), tick 2880",
+    "atlas:park RESULT PASS park sim 1234567890 (Gunther Keaton): hidden flags 0x2 -> 0x3, footprint on -> off, pie menu on -> off, autonomy disabled 1 -> 2, motives frozen 8, at (412.31, 0.00, 380.12), tick 2880"
+   ],
+   "noMatch": [
+    "atlas:park RESULT PASS park sim 1234567890 (Gunther Keaton): hidden flags 0x0 -> 0x0, footprint on -> off, pie menu on -> off, autonomy disabled 1 -> 2, motives frozen 8, at (412.31, 0.00, 380.12), tick 2880",
+    "atlas:park RESULT PASS park sim 1234567890 (Gunther Keaton): hidden flags 0x0 -> 0x1, footprint on -> off, pie menu on -> off, autonomy disabled 1 -> 2, motives frozen 0, at (412.31, 0.00, 380.12), tick 2880",
+    "atlas:park RESULT PASS park sim 1234567890 (Gunther Keaton): hidden flags 0x0 -> 0x1, footprint on -> off, pie menu on -> off, autonomy disabled 0 -> 0, motives frozen 8, at (412.31, 0.00, 380.12), tick 2880",
+    "atlas:park RESULT PASS queued sim 1234567890 (Gunther Keaton): waiting for a safe point (max 120 sim-minutes)"
+   ]
+  },
+  "^atlas:park RESULT PASS unpark sim \\d+ \\(auto\\): parked 24\\.\\d\\d h, hidden flags 0x[0-9A-F]+ \\(EA writes deferred \\d+\\), footprint (on|off), pie menu (on|off), autonomy disabled \\d+, motives restored [1-9]\\d*, drift 0\\.000 m, guard hits insert \\d+ lod [1-9]\\d* aging \\d+ rehide 0 refoot 0$": {
+   "match": [
+    "atlas:park RESULT PASS unpark sim 1234567890 (auto): parked 24.00 h, hidden flags 0x0 (EA writes deferred 0), footprint on, pie menu on, autonomy disabled 1, motives restored 8, drift 0.000 m, guard hits insert 3 lod 4210 aging 0 rehide 0 refoot 0"
+   ],
+   "noMatch": [
+    "atlas:park RESULT PASS unpark sim 1234567890 (auto): parked 24.00 h, hidden flags 0x0 (EA writes deferred 0), footprint on, pie menu on, autonomy disabled 1, motives restored 8, drift 0.250 m, guard hits insert 3 lod 4210 aging 0 rehide 0 refoot 0",
+    "atlas:park RESULT PASS unpark sim 1234567890 (auto): parked 24.00 h, hidden flags 0x0 (EA writes deferred 0), footprint on, pie menu on, autonomy disabled 1, motives restored 8, drift 0.000 m, guard hits insert 3 lod 0 aging 0 rehide 0 refoot 0",
+    "atlas:park RESULT PASS unpark sim 1234567890 (auto): parked 24.00 h, hidden flags 0x0 (EA writes deferred 0), footprint on, pie menu on, autonomy disabled 1, motives restored 8, drift 0.000 m, guard hits insert 3 lod 4210 aging 0 rehide 2 refoot 0",
+    "atlas:park RESULT PASS unpark sim 1234567890 (command): parked 24.00 h, hidden flags 0x0 (EA writes deferred 0), footprint on, pie menu on, autonomy disabled 1, motives restored 8, drift 0.000 m, guard hits insert 3 lod 4210 aging 0 rehide 0 refoot 0",
+    "atlas:park RESULT FAIL unpark sim 1234567890 (auto): parked 24.00 h, hidden flags 0x0 (EA writes deferred 0), footprint on, pie menu on, autonomy disabled 1, motives restored 8, drift 0.000 m, guard hits insert 3 lod 4210 aging 0 rehide 0 refoot 0, failed steps 1",
+    "atlas:park RESULT PASS unpark sim 1234567890 (auto): parked 3.50 h, hidden flags 0x0 (EA writes deferred 0), footprint on, pie menu on, autonomy disabled 1, motives restored 8, drift 0.000 m, guard hits insert 3 lod 4210 aging 0 rehide 0 refoot 0"
+   ]
+  },
+  "^atlas:park RESULT PASS unpark sim \\d+ \\(auto\\): parked \\d+\\.\\d\\d h, hidden flags 0x[0-9A-F]+ \\(EA writes deferred \\d+\\), footprint (on|off), pie menu (on|off), autonomy disabled \\d+, motives restored [1-9]\\d*, drift 0\\.000 m, guard hits insert \\d+ lod [1-9]\\d* aging \\d+ rehide 0 refoot 0$": {
+   "match": [
+    "atlas:park RESULT PASS unpark sim 1234567890 (auto): parked 24.00 h, hidden flags 0x0 (EA writes deferred 0), footprint on, pie menu on, autonomy disabled 1, motives restored 8, drift 0.000 m, guard hits insert 3 lod 4210 aging 0 rehide 0 refoot 0"
+   ],
+   "noMatch": [
+    "atlas:park RESULT PASS unpark sim 1234567890 (auto): parked 24.00 h, hidden flags 0x0 (EA writes deferred 0), footprint on, pie menu on, autonomy disabled 1, motives restored 8, drift 0.250 m, guard hits insert 3 lod 4210 aging 0 rehide 0 refoot 0",
+    "atlas:park RESULT PASS unpark sim 1234567890 (auto): parked 24.00 h, hidden flags 0x0 (EA writes deferred 0), footprint on, pie menu on, autonomy disabled 1, motives restored 8, drift 0.000 m, guard hits insert 3 lod 0 aging 0 rehide 0 refoot 0",
+    "atlas:park RESULT PASS unpark sim 1234567890 (auto): parked 24.00 h, hidden flags 0x0 (EA writes deferred 0), footprint on, pie menu on, autonomy disabled 1, motives restored 8, drift 0.000 m, guard hits insert 3 lod 4210 aging 0 rehide 2 refoot 0",
+    "atlas:park RESULT PASS unpark sim 1234567890 (command): parked 24.00 h, hidden flags 0x0 (EA writes deferred 0), footprint on, pie menu on, autonomy disabled 1, motives restored 8, drift 0.000 m, guard hits insert 3 lod 4210 aging 0 rehide 0 refoot 0",
+    "atlas:park RESULT FAIL unpark sim 1234567890 (auto): parked 24.00 h, hidden flags 0x0 (EA writes deferred 0), footprint on, pie menu on, autonomy disabled 1, motives restored 8, drift 0.000 m, guard hits insert 3 lod 4210 aging 0 rehide 0 refoot 0, failed steps 1"
+   ]
+  },
+  "^atlas:park RESULT PASS unpark sim \\d+ \\(command\\): parked \\d+\\.\\d\\d h, hidden flags 0x[0-9A-F]+ \\(EA writes deferred \\d+\\), footprint (on|off), pie menu (on|off), autonomy disabled \\d+, motives restored [1-9]\\d*, drift 0\\.000 m, guard hits insert \\d+ lod [1-9]\\d* aging \\d+ rehide 0 refoot 0$": {
+   "match": [
+    "atlas:park RESULT PASS unpark sim 1234567890 (command): parked 0.25 h, hidden flags 0x0 (EA writes deferred 0), footprint on, pie menu on, autonomy disabled 1, motives restored 8, drift 0.000 m, guard hits insert 3 lod 4210 aging 0 rehide 0 refoot 0"
+   ],
+   "noMatch": [
+    "atlas:park RESULT PASS unpark sim 1234567890 (auto): parked 0.25 h, hidden flags 0x0 (EA writes deferred 0), footprint on, pie menu on, autonomy disabled 1, motives restored 8, drift 0.000 m, guard hits insert 3 lod 4210 aging 0 rehide 0 refoot 0",
+    "atlas:park RESULT PASS unpark sim 1234567890 (command): parked 0.25 h, hidden flags 0x0 (EA writes deferred 0), footprint on, pie menu on, autonomy disabled 1, motives restored 8, drift 1.200 m, guard hits insert 3 lod 4210 aging 0 rehide 0 refoot 0",
+    "atlas:park RESULT PASS unpark sim 1234567890 (command): parked 0.25 h, hidden flags 0x0 (EA writes deferred 0), footprint on, pie menu on, autonomy disabled 1, motives restored 8, drift 0.000 m, guard hits insert 3 lod 4210 aging 0 rehide 0 refoot 1"
+   ]
+  },
+  "^atlas:freeze RESULT PASS release sim \\d+ \\(auto\\): H \\d+ ticks \\(\\d+\\.\\d\\d h\\), alarms back \\d+ \\(R1 \\d+ R2 \\d+ R3 \\d+, dropped 0\\), stamps moved \\d+ ": {
+   "match": [
+    "atlas:freeze RESULT PASS release sim 1234567890 (auto): H 86400 ticks (24.00 h), alarms back 9 (R1 3 R2 5 R3 1, dropped 0), stamps moved 6 , guard hits pump 0 "
+   ],
+   "noMatch": [
+    "atlas:freeze RESULT PASS release sim 1234567890 (command): H 86400 ticks (24.00 h), alarms back 9 (R1 3 R2 5 R3 1, dropped 0), stamps moved 6 , guard hits pump 0 ",
+    "atlas:freeze RESULT PASS release sim 1234567890 (auto): H 86400 ticks (24.00 h), alarms back 9 (R1 3 R2 5 R3 1, dropped 1), stamps moved 6 , guard hits pump 0 "
+   ]
+  },
+  "^atlas:freeze RESULT PASS release sim \\d+ \\(command\\): ": {
+   "match": [
+    "atlas:freeze RESULT PASS release sim 1234567890 (command): H 900 ticks (0.25 h), alarms back 9 (R1 3 R2 5 R3 1, dropped 0), stamps moved 2 "
+   ],
+   "noMatch": [
+    "atlas:freeze RESULT PASS release sim 1234567890 (auto): H 900 ticks (0.25 h)",
+    "atlas:freeze RESULT FAIL release sim 1234567890 (command): not held"
+   ]
+  },
+  "^atlas:freeze check PASS sim \\d+: items [1-9]\\d*, segments 1, diffs 0$": {
+   "match": [
+    "atlas:freeze check PASS sim 1234567890: items 151, segments 1, diffs 0"
+   ],
+   "noMatch": [
+    "atlas:freeze check PASS sim 1234567890: items 151, segments 1, diffs 3",
+    "atlas:freeze check PASS sim 1234567890: items 151, segments 2, diffs 0",
+    "atlas:freeze check FAIL sim 1234567890: items 151, segments 1, diffs 1"
+   ]
+  },
+  "^atlas:freeze check PASS sim \\d+: items [1-9]\\d*, segments 2, diffs 0$": {
+   "match": [
+    "atlas:freeze check PASS sim 1234567890: items 151, segments 2, diffs 0"
+   ],
+   "noMatch": [
+    "atlas:freeze check PASS sim 1234567890: items 151, segments 2, diffs 3",
+    "atlas:freeze check PASS sim 1234567890: items 151, segments 1, diffs 0",
+    "atlas:freeze check FAIL sim 1234567890: items 151, segments 2, diffs 1"
+   ]
+  },
+  "^atlas:freeze RESULT PASS watch sim \\d+ \\(.+\\): control arm, no hold, [1-9]\\d* items$": {
+   "match": [
+    "atlas:freeze RESULT PASS watch sim 1234567890 (Gunther Keaton): control arm, no hold, 151 items"
+   ],
+   "noMatch": [
+    "atlas:freeze RESULT PASS watch sim 1234567890 (Gunther Keaton): control arm, no hold, 0 items"
+   ]
+  },
+  "^atlas:freeze RESULT PASS control sim \\d+: diffs [1-9]\\d* ": {
+   "match": [
+    "atlas:freeze RESULT PASS control sim 1234567890: diffs 37 (motives 8, buffs 4)"
+   ],
+   "noMatch": [
+    "atlas:freeze RESULT PASS control sim 1234567890: diffs 0 (nothing changed)"
+   ]
+  },
+  "^atlas:freeze save released 1 before the native save$": {
+   "match": [
+    "atlas:freeze save released 1 before the native save"
+   ],
+   "noMatch": [
+    "atlas:freeze save released 2 before the native save",
+    "atlas:freeze travel-save released 1 before the native save"
+   ]
+  },
+  "^atlas:freeze save held again 1/1 after the native save \\(result 0\\)$": {
+   "match": [
+    "atlas:freeze save held again 1/1 after the native save (result 0)"
+   ],
+   "noMatch": [
+    "atlas:freeze save held again 0/1 after the native save (result 0)",
+    "atlas:freeze save held again 1/1 after the native save (result 14)"
+   ]
+  },
+  "^atlas:park save unparked 1 before the native save$": {
+   "match": [
+    "atlas:park save unparked 1 before the native save"
+   ],
+   "noMatch": [
+    "atlas:park save unparked 0 before the native save",
+    "atlas:park travel-save unparked 1 before the native save"
+   ]
+  },
+  "^atlas:park save parked again 1/1 after the native save \\(result 0\\)$": {
+   "match": [
+    "atlas:park save parked again 1/1 after the native save (result 0)"
+   ],
+   "noMatch": [
+    "atlas:park save parked again 0/1 after the native save (result 0)",
+    "atlas:park save parked again 1/1 after the native save (result 14)"
+   ]
+  },
+  "^atlas:place write save key=[0-9a-f]{16} sims=1 ticks=\\d+ rc=0$": {
+   "match": [
+    "atlas:place write save key=0123456789abcdef sims=1 ticks=5184000 rc=0"
+   ],
+   "noMatch": [
+    "atlas:place write save key=0123456789abcdef sims=1 ticks=5184000 rc=6",
+    "atlas:place write save key=0123456789abcdef sims=0 ticks=5184000 rc=0",
+    "atlas:place write skipped save: save result 14"
+   ]
+  },
+  "^atlas:place load key=[0-9a-f]{16} status=ok sims=1$": {
+   "match": [
+    "atlas:place load key=0123456789abcdef status=ok sims=1"
+   ],
+   "noMatch": [
+    "atlas:place load key=0123456789abcdef status=stale sims=0 (file ignored)",
+    "atlas:place load key=0123456789abcdef status=none sims=0",
+    "atlas:place load key=0123456789abcdef status=ok sims=2"
+   ]
+  },
+  "^atlas:freeze load-rehold sim \\d+: held$": {
+   "match": [
+    "atlas:freeze load-rehold sim 1234567890: held"
+   ],
+   "noMatch": [
+    "atlas:freeze load-rehold sim 1234567890: atlas:freeze RESULT REFUSED hold sim 1234567890: selected",
+    "atlas:freeze load-rehold cleared 1: another save or world loaded"
+   ]
+  },
+  "^atlas:freeze status: on True, hooks (\\d+)/\\1, save bracket ok, held 0, release pending 0, ": {
+   "match": [
+    "atlas:freeze status: on True, hooks 21/21, save bracket ok, held 0, release pending 0, holds 1, releases 1"
+   ],
+   "noMatch": [
+    "atlas:freeze status: on True, hooks 21/21, save bracket ok, held 1, release pending 0, holds 1, releases 1",
+    "atlas:freeze status: on True, hooks 20/21, save bracket ok, held 0, release pending 0, holds 1, releases 1"
+   ]
+  },
+  "^atlas:park status: on True, hooks 4/4, save bracket ok, parked 0, pending 0, ": {
+   "match": [
+    "atlas:park status: on True, hooks 4/4, save bracket ok, parked 0, pending 0, want 0, parks 1, unparks 1"
+   ],
+   "noMatch": [
+    "atlas:park status: on True, hooks 4/4, save bracket ok, parked 1, pending 0, want 1",
+    "atlas:park status: on False, hooks 0/0, save bracket ok, parked 0, pending 0, "
+   ]
+  },
+  "^atlas:park status: on False, hooks 0/0, ": {
+   "match": [
+    "atlas:park status: on False, hooks 0/0, save bracket , parked 0, pending 0, want 0"
+   ],
+   "noMatch": [
+    "atlas:park status: on True, hooks 4/4, save bracket ok, parked 0, pending 0, "
+   ]
+  },
+  "^atlas:park RESULT REFUSED park sim 0: off$": {
+   "match": [
+    "atlas:park RESULT REFUSED park sim 0: off"
+   ],
+   "noMatch": [
+    "atlas:park RESULT REFUSED park sim 0: no-candidate",
+    "atlas:park RESULT PASS queued sim 1234567890 (Gunther Keaton): waiting for a safe point (max 120 sim-minutes)"
+   ]
+  },
+  "^atlas:park (ERROR|hook-refused|self-check FAIL) ": {
+   "match": [
+    "atlas:park ERROR apply sim 1234567890: NullReferenceException: Object reference not set",
+    "atlas:park hook-refused InteractionQueue.InsertInteraction: method compiled",
+    "atlas:park self-check FAIL after 3 checks: field mActor missing: feature off"
+   ],
+   "noMatch": [
+    "atlas:park RESULT PASS park sim 1234567890 (Gunther Keaton): hidden flags 0x0 -> 0x1, footprint on -> off, pie menu on -> off, autonomy disabled 1 -> 2, motives frozen 8, at (412.31, 0.00, 380.12), tick 2880",
+    "atlas:park on 0.1.0-pk1 (FrozenPark=1, ParkWaitMin=120, Placement=0, Verbose=0), hooks 4/4, save bracket ok (order 15), self-check PASS (6 checks)"
+   ]
+  },
+  "^atlas:park RESULT (FAIL|REFUSED) ": {
+   "match": [
+    "atlas:park RESULT FAIL unpark sim 1234567890 (auto): parked 24.00 h",
+    "atlas:park RESULT REFUSED park sim 1234567890: wait-timeout"
+   ],
+   "noMatch": [
+    "atlas:park RESULT PASS park sim 1234567890 (Gunther Keaton): hidden flags 0x0 -> 0x1, footprint on -> off, pie menu on -> off, autonomy disabled 1 -> 2, motives frozen 8, at (412.31, 0.00, 380.12), tick 2880",
+    "atlas:park RESULT PASS unpark sim 1234567890 (auto): parked 24.00 h, hidden flags 0x0 (EA writes deferred 0), footprint on, pie menu on, autonomy disabled 1, motives restored 8, drift 0.000 m, guard hits insert 3 lod 4210 aging 0 rehide 0 refoot 0"
+   ]
+  },
+  "^atlas:park (drift|gone-dropped|scope|selected|aging-readd|rehide|refoot) ": {
+   "match": [
+    "atlas:park drift sim 1234567890: moved 0.250 m while parked (left where it is)",
+    "atlas:park rehide sim 1234567890: shown past the hook, hidden again",
+    "atlas:park aging-readd sim 1234567890: back on the aging list while parked, taken off again",
+    "atlas:park gone-dropped sim 1234567890: description disposed while parked, park dropped (nothing written)"
+   ],
+   "noMatch": [
+    "atlas:park RESULT PASS unpark sim 1234567890 (auto): parked 24.00 h, hidden flags 0x0 (EA writes deferred 0), footprint on, pie menu on, autonomy disabled 1, motives restored 8, drift 0.000 m, guard hits insert 3 lod 4210 aging 0 rehide 0 refoot 0",
+    "atlas:park status: on True, hooks 4/4, save bracket ok, parked 0, pending 0, want 0, parks 1, unparks 1, refused 0 (wait-timeout 0), errors 0, hook errors 0, guard hits insert 3 lod 4210 aging 0, hidden writes deferred 0, rehide 0, refoot 0, aging re-adds 0, drift 0, selected 0, scope 0"
+   ]
+  },
+  "^atlas:place (write skipped|load key=[0-9a-f]+ status=(refused|stale|world|format|version))": {
+   "match": [
+    "atlas:place write skipped save: save result 14",
+    "atlas:place load key=0123456789abcdef status=stale sims=0 (file ignored)",
+    "atlas:place load key=0123456789abcdef status=refused sims=0"
+   ],
+   "noMatch": [
+    "atlas:place load key=0123456789abcdef status=ok sims=1",
+    "atlas:place load key=0123456789abcdef status=none sims=0",
+    "atlas:place write save key=0123456789abcdef sims=1 ticks=5184000 rc=0"
+   ]
+  },
+  "^atlas:freeze ERROR ": {
+   "match": [
+    "atlas:freeze ERROR step release fields sim 1234567890: NullReferenceException: Object reference not set"
+   ],
+   "noMatch": [
+    "atlas:freeze RESULT PASS release sim 1234567890 (auto): H 108000 ticks (48.00 h)"
+   ]
+  },
+  "^atlas:freeze hook-refused ": {
+   "match": [
+    "atlas:freeze hook-refused EventListener.DoesEventApply: already compiled"
+   ],
+   "noMatch": [
+    "atlas:freeze on 0.1.0-fz1 (FreezeLeftBehind=1, Verbose=0), hooks 23/23"
+   ]
+  },
+  "^atlas:freeze (RESULT FAIL|check FAIL|self-check FAIL)": {
+   "match": [
+    "atlas:freeze RESULT FAIL atlas:freeze check FAIL sim 1: items 3, segments 1, diffs 1",
+    "atlas:freeze check FAIL sim 1234567890: items 212, segments 1, diffs 2",
+    "atlas:freeze self-check FAIL after 3 checks: tick units of this game build differ"
+   ],
+   "noMatch": [
+    "atlas:freeze check PASS sim 1234567890: items 212, segments 1, diffs 0",
+    "atlas:freeze RESULT PASS control sim 1: diffs 57 (an unheld Sim must differ, else the check cannot see a change)"
+   ]
+  },
+  "^atlas:freeze RESULT REFUSED ": {
+   "match": [
+    "atlas:freeze RESULT REFUSED hold sim 1234567890: nraas-storyprogression"
+   ],
+   "noMatch": [
+    "atlas:freeze RESULT PASS hold sim 1234567890 (Kirk Keaton): alarms 9"
+   ]
+  },
+  "^atlas:freeze field-missing ": {
+   "match": [
+    "atlas:freeze field-missing Sim.LastSipTime"
+   ],
+   "noMatch": [
+    "atlas:freeze v field sim 1 field/Sim.LastSipTime#0"
+   ]
+  },
+  "^atlas:freeze SKIP ": {
+   "match": [
+    "atlas:freeze SKIP not-steam-1.67 (link stamp 0x12345678, image size 0x00E5A000)"
+   ],
+   "noMatch": [
+    "atlas:freeze off (FreezeLeftBehind=0)"
+   ]
+  },
+  "^atlas:freeze aging-readd ": {
+   "match": [
+    "atlas:freeze aging-readd sim 1234567890: back on the aging list while held, taken off again"
+   ],
+   "noMatch": [
+    "atlas:freeze RESULT PASS hold sim 1234567890 (Kirk Keaton): alarms 9 (R1 4 R2 5 R3 0, one-shot R2 2), aging off-list"
+   ]
+  },
+  "^atlas:freeze (unhide-skip|release-retry|selected sim|load-rehold cleared) ": {
+   "match": [
+    "atlas:freeze unhide-skip 1: the call moved a held Sim out of its household, not put back",
+    "atlas:freeze release-retry sim 12: still pending (x)",
+    "atlas:freeze selected sim 12: held Sim selected, released",
+    "atlas:freeze load-rehold cleared 1: another save or world loaded"
+   ],
+   "noMatch": [
+    "atlas:freeze RESULT PASS release sim 12 (auto): H 108000 ticks (48.00 h)",
+    "atlas:freeze load-rehold sim 12: held"
+   ]
+  },
+  "^atlas:save bracket-error ": {
+   "match": [
+    "atlas:save bracket-error handler freeze pre save: NullReferenceException"
+   ],
+   "noMatch": [
+    "atlas:save bracket handler freeze order 20",
+    "atlas:save bracket SaveGame ok, SaveTravel ok"
+   ]
+  },
+  "^ts3native 0\\.36\\.306-m1126b ": {
+   "match": [
+    "ts3native 0.36.306-m1126b 2026-11-26 10:00:00"
+   ],
+   "noMatch": [
+    "ts3native 0.36.305-m1124d 2026-11-24 13:40:00",
+    "ts3native 0.36.306-m1126 2026-11-26 10:00:00"
+   ]
+  }
+ },
+ "jobs": [
+  {
+   "id": "atlas-frozen-park-roundtrip-sv",
+   "note": "[est 15 min] park one household Sim for 24 sim-hours at ultra, auto release, FZ-1 check with the park items (motives, buffs, age, relationships, position, hidden flags, autonomy counter, decay)",
+   "asi": "game-copy/ts3native.asi.m1126b",
+   "iniBase": "game-copy/ts3native.ini.m1126b",
+   "fixesPackage": "game-copy/ts3fixes.package.m1126b",
+   "rewind": false,
+   "noiseCheck": false,
+   "scriptErrorsMax": 0,
+   "logRequire": {
+    "^ts3native 0\\.36\\.306-m1126b ": 1
+   },
+   "save": "Baseline-SV",
+   "modSet": "game-copy/mod-sets/atlas-park",
+   "timeoutMin": 70,
+   "pinReason": "Pinned 2026-11-26: master set m1126b (0.36.306-m1126b asi + ini, ts3fixes m1126b, agent m1126); no sims-3-modernization code change in this lane. Extra module: boundless-atlas branch feature/frozen-park-1126 (atlas 0.3.9 main + freeze 0.2.0-fz2 + park 0.1.0-pk1, native fz=2): game-copy/atlas-park/atlas.asi (sha256 0f1077ac019a7d0d01854c650def4f53bc277db247276b5d5e93fb5ccc8fcd6c) and its script half as mod set game-copy/mod-sets/atlas-park (atlas.package sha256 6646fcb0b543a607b8ea0e013f20d0f54a2ec3803f500e16a34e8fdd8aaed336, read back by the versions in the required startup lines).",
+   "run": {
+    "repro": "atlas-frozen-park-roundtrip-sv"
+   },
+   "extraAsi": {
+    "asi": "game-copy/atlas-park/atlas.asi",
+    "sha256": "0f1077ac019a7d0d01854c650def4f53bc277db247276b5d5e93fb5ccc8fcd6c",
+    "ini": {
+     "Regions.FreezeLeftBehind": 1,
+     "Regions.FrozenPark": 1,
+     "Regions.ParkWaitMin": 120,
+     "Regions.Placement": 0,
+     "Regions.Verbose": 0,
+     "PagedLots.Probe": 0,
+     "WorldSize.PhysicsRootM": 0
+    },
+    "logRequire": {
+     "^atlas 0\\.3\\.9 p1=\\d+ loadA=\\d+ w8192=\\d+ rings=\\d+ fz=2 rebase=\\d+ oop=\\d+ seed=\\d+ built .*, TS3W\\.exe link stamp 0x[0-9A-F]{8}$": 1,
+     "^atlas:freeze native 2 on \\(FreezeLeftBehind=1, Verbose=0, FrozenPark=1, Placement=0\\), 2 internal calls registered$": 1,
+     "^atlas:freeze on 0\\.2\\.0-fz2 \\(FreezeLeftBehind=1, Verbose=0\\), hooks (\\d+)/\\1, save bracket ok, self-check PASS \\(\\d+ checks\\), fields \\d+, pair fields \\d+, hour-of-day callbacks \\d+, nraas storyprogression absent$": 1,
+     "^atlas:park on 0\\.1\\.0-pk1 \\(FrozenPark=1, ParkWaitMin=120, Placement=0, Verbose=0\\), hooks 4/4, save bracket ok \\(order 15\\), self-check PASS \\(\\d+ checks\\)$": 1,
+     "^atlas:freeze RESULT PASS hold sim \\d+ \\(.+\\): alarms \\d+ \\(R1 \\d+ R2 \\d+ R3 \\d+, one-shot R2 \\d+\\), aging off-list, static lists \\d+, tick \\d+, check armed \\(\\d+ items\\)$": 1,
+     "^atlas:park RESULT PASS park sim \\d+ \\(.+\\): hidden flags 0x[0-9A-F]+ -> 0x[0-9A-F]*[13579BDF], footprint (on|off) -> off, pie menu (on|off) -> off, autonomy disabled \\d+ -> [1-9]\\d*, motives frozen [1-9]\\d*, at \\(.+\\), tick \\d+$": 1,
+     "^atlas:park RESULT PASS unpark sim \\d+ \\(auto\\): parked 24\\.\\d\\d h, hidden flags 0x[0-9A-F]+ \\(EA writes deferred \\d+\\), footprint (on|off), pie menu (on|off), autonomy disabled \\d+, motives restored [1-9]\\d*, drift 0\\.000 m, guard hits insert \\d+ lod [1-9]\\d* aging \\d+ rehide 0 refoot 0$": 1,
+     "^atlas:freeze RESULT PASS release sim \\d+ \\(auto\\): H \\d+ ticks \\(\\d+\\.\\d\\d h\\), alarms back \\d+ \\(R1 \\d+ R2 \\d+ R3 \\d+, dropped 0\\), stamps moved \\d+ ": 1,
+     "^atlas:freeze check PASS sim \\d+: items [1-9]\\d*, segments 1, diffs 0$": 1,
+     "^atlas:freeze status: on True, hooks (\\d+)/\\1, save bracket ok, held 0, release pending 0, ": 1,
+     "^atlas:park status: on True, hooks 4/4, save bracket ok, parked 0, pending 0, ": 1
+    },
+    "logForbid": {
+     "^atlas:freeze ERROR ": 0,
+     "^atlas:freeze hook-refused ": 0,
+     "^atlas:freeze (RESULT FAIL|check FAIL|self-check FAIL)": 0,
+     "^atlas:freeze RESULT REFUSED ": 0,
+     "^atlas:freeze field-missing ": 0,
+     "^atlas:freeze SKIP ": 0,
+     "^atlas:freeze aging-readd ": 0,
+     "^atlas:freeze (unhide-skip|release-retry|selected sim|load-rehold cleared) ": 0,
+     "^atlas:save bracket-error ": 0,
+     "^atlas:park (ERROR|hook-refused|self-check FAIL) ": 0,
+     "^atlas:park RESULT (FAIL|REFUSED) ": 0,
+     "^atlas:park (drift|gone-dropped|scope|selected|aging-readd|rehide|refoot) ": 0,
+     "^atlas:place (write skipped|load key=[0-9a-f]+ status=(refused|stale|world|format|version))": 0
+    }
+   }
+  },
+  {
+   "id": "atlas-frozen-park-control-sv",
+   "note": "[est 15 min] control arm: the same Sim and 24 sim-hours, FZ-1 watch (no hold, no park); diffs must be > 0",
+   "asi": "game-copy/ts3native.asi.m1126b",
+   "iniBase": "game-copy/ts3native.ini.m1126b",
+   "fixesPackage": "game-copy/ts3fixes.package.m1126b",
+   "rewind": false,
+   "noiseCheck": false,
+   "scriptErrorsMax": 0,
+   "logRequire": {
+    "^ts3native 0\\.36\\.306-m1126b ": 1
+   },
+   "save": "Baseline-SV",
+   "modSet": "game-copy/mod-sets/atlas-park",
+   "timeoutMin": 70,
+   "pinReason": "Pinned 2026-11-26: master set m1126b (0.36.306-m1126b asi + ini, ts3fixes m1126b, agent m1126); no sims-3-modernization code change in this lane. Extra module: boundless-atlas branch feature/frozen-park-1126 (atlas 0.3.9 main + freeze 0.2.0-fz2 + park 0.1.0-pk1, native fz=2): game-copy/atlas-park/atlas.asi (sha256 0f1077ac019a7d0d01854c650def4f53bc277db247276b5d5e93fb5ccc8fcd6c) and its script half as mod set game-copy/mod-sets/atlas-park (atlas.package sha256 6646fcb0b543a607b8ea0e013f20d0f54a2ec3803f500e16a34e8fdd8aaed336, read back by the versions in the required startup lines).",
+   "run": {
+    "repro": "atlas-frozen-park-control-sv"
+   },
+   "extraAsi": {
+    "asi": "game-copy/atlas-park/atlas.asi",
+    "sha256": "0f1077ac019a7d0d01854c650def4f53bc277db247276b5d5e93fb5ccc8fcd6c",
+    "ini": {
+     "Regions.FreezeLeftBehind": 1,
+     "Regions.FrozenPark": 1,
+     "Regions.ParkWaitMin": 120,
+     "Regions.Placement": 0,
+     "Regions.Verbose": 0,
+     "PagedLots.Probe": 0,
+     "WorldSize.PhysicsRootM": 0
+    },
+    "logRequire": {
+     "^atlas 0\\.3\\.9 p1=\\d+ loadA=\\d+ w8192=\\d+ rings=\\d+ fz=2 rebase=\\d+ oop=\\d+ seed=\\d+ built .*, TS3W\\.exe link stamp 0x[0-9A-F]{8}$": 1,
+     "^atlas:freeze native 2 on \\(FreezeLeftBehind=1, Verbose=0, FrozenPark=1, Placement=0\\), 2 internal calls registered$": 1,
+     "^atlas:freeze on 0\\.2\\.0-fz2 \\(FreezeLeftBehind=1, Verbose=0\\), hooks (\\d+)/\\1, save bracket ok, self-check PASS \\(\\d+ checks\\), fields \\d+, pair fields \\d+, hour-of-day callbacks \\d+, nraas storyprogression absent$": 1,
+     "^atlas:park on 0\\.1\\.0-pk1 \\(FrozenPark=1, ParkWaitMin=120, Placement=0, Verbose=0\\), hooks 4/4, save bracket ok \\(order 15\\), self-check PASS \\(\\d+ checks\\)$": 1,
+     "^atlas:freeze RESULT PASS watch sim \\d+ \\(.+\\): control arm, no hold, [1-9]\\d* items$": 1,
+     "^atlas:freeze RESULT PASS control sim \\d+: diffs [1-9]\\d* ": 1,
+     "^atlas:freeze status: on True, hooks (\\d+)/\\1, save bracket ok, held 0, release pending 0, ": 1,
+     "^atlas:park status: on True, hooks 4/4, save bracket ok, parked 0, pending 0, ": 1
+    },
+    "logForbid": {
+     "^atlas:freeze ERROR ": 0,
+     "^atlas:freeze hook-refused ": 0,
+     "^atlas:freeze (RESULT FAIL|check FAIL|self-check FAIL)": 0,
+     "^atlas:freeze RESULT REFUSED ": 0,
+     "^atlas:freeze field-missing ": 0,
+     "^atlas:freeze SKIP ": 0,
+     "^atlas:freeze aging-readd ": 0,
+     "^atlas:freeze (unhide-skip|release-retry|selected sim|load-rehold cleared) ": 0,
+     "^atlas:save bracket-error ": 0,
+     "^atlas:park (ERROR|hook-refused|self-check FAIL) ": 0,
+     "^atlas:park RESULT (FAIL|REFUSED) ": 0,
+     "^atlas:park (drift|gone-dropped|scope|selected|aging-readd|rehide|refoot) ": 0,
+     "^atlas:place (write skipped|load key=[0-9a-f]+ status=(refused|stale|world|format|version))": 0
+    }
+   }
+  },
+  {
+   "id": "atlas-frozen-park-save-sv",
+   "note": "[est 25 min] park, save to Repro-AtlasPark-1126 at 24 h, parked again, auto release at 48 hold-hours, check segments 2; placement file written",
+   "asi": "game-copy/ts3native.asi.m1126b",
+   "iniBase": "game-copy/ts3native.ini.m1126b",
+   "fixesPackage": "game-copy/ts3fixes.package.m1126b",
+   "rewind": false,
+   "noiseCheck": false,
+   "scriptErrorsMax": 0,
+   "logRequire": {
+    "^ts3native 0\\.36\\.306-m1126b ": 1
+   },
+   "save": "Baseline-SV",
+   "modSet": "game-copy/mod-sets/atlas-park",
+   "timeoutMin": 100,
+   "pinReason": "Pinned 2026-11-26: master set m1126b (0.36.306-m1126b asi + ini, ts3fixes m1126b, agent m1126); no sims-3-modernization code change in this lane. Extra module: boundless-atlas branch feature/frozen-park-1126 (atlas 0.3.9 main + freeze 0.2.0-fz2 + park 0.1.0-pk1, native fz=2): game-copy/atlas-park/atlas.asi (sha256 0f1077ac019a7d0d01854c650def4f53bc277db247276b5d5e93fb5ccc8fcd6c) and its script half as mod set game-copy/mod-sets/atlas-park (atlas.package sha256 6646fcb0b543a607b8ea0e013f20d0f54a2ec3803f500e16a34e8fdd8aaed336, read back by the versions in the required startup lines).",
+   "run": {
+    "repro": "atlas-frozen-park-save-sv"
+   },
+   "extraAsi": {
+    "asi": "game-copy/atlas-park/atlas.asi",
+    "sha256": "0f1077ac019a7d0d01854c650def4f53bc277db247276b5d5e93fb5ccc8fcd6c",
+    "ini": {
+     "Regions.FreezeLeftBehind": 1,
+     "Regions.FrozenPark": 1,
+     "Regions.ParkWaitMin": 120,
+     "Regions.Placement": 1,
+     "Regions.Verbose": 0,
+     "PagedLots.Probe": 0,
+     "WorldSize.PhysicsRootM": 0
+    },
+    "logRequire": {
+     "^atlas 0\\.3\\.9 p1=\\d+ loadA=\\d+ w8192=\\d+ rings=\\d+ fz=2 rebase=\\d+ oop=\\d+ seed=\\d+ built .*, TS3W\\.exe link stamp 0x[0-9A-F]{8}$": 1,
+     "^atlas:freeze native 2 on \\(FreezeLeftBehind=1, Verbose=0, FrozenPark=1, Placement=1\\), 5 internal calls registered, placement folder ok$": 1,
+     "^atlas:freeze on 0\\.2\\.0-fz2 \\(FreezeLeftBehind=1, Verbose=0\\), hooks (\\d+)/\\1, save bracket ok, self-check PASS \\(\\d+ checks\\), fields \\d+, pair fields \\d+, hour-of-day callbacks \\d+, nraas storyprogression absent$": 1,
+     "^atlas:park on 0\\.1\\.0-pk1 \\(FrozenPark=1, ParkWaitMin=120, Placement=1, Verbose=0\\), hooks 4/4, save bracket ok \\(order 15\\), self-check PASS \\(\\d+ checks\\)$": 1,
+     "^atlas:freeze RESULT PASS hold sim \\d+ \\(.+\\): alarms \\d+ \\(R1 \\d+ R2 \\d+ R3 \\d+, one-shot R2 \\d+\\), aging off-list, static lists \\d+, tick \\d+, check armed \\(\\d+ items\\)$": 1,
+     "^atlas:park RESULT PASS park sim \\d+ \\(.+\\): hidden flags 0x[0-9A-F]+ -> 0x[0-9A-F]*[13579BDF], footprint (on|off) -> off, pie menu (on|off) -> off, autonomy disabled \\d+ -> [1-9]\\d*, motives frozen [1-9]\\d*, at \\(.+\\), tick \\d+$": 1,
+     "^atlas:park save unparked 1 before the native save$": 1,
+     "^atlas:freeze save released 1 before the native save$": 1,
+     "^atlas:freeze save held again 1/1 after the native save \\(result 0\\)$": 1,
+     "^atlas:park save parked again 1/1 after the native save \\(result 0\\)$": 1,
+     "^atlas:place write save key=[0-9a-f]{16} sims=1 ticks=\\d+ rc=0$": 1,
+     "^atlas:park RESULT PASS unpark sim \\d+ \\(auto\\): parked \\d+\\.\\d\\d h, hidden flags 0x[0-9A-F]+ \\(EA writes deferred \\d+\\), footprint (on|off), pie menu (on|off), autonomy disabled \\d+, motives restored [1-9]\\d*, drift 0\\.000 m, guard hits insert \\d+ lod [1-9]\\d* aging \\d+ rehide 0 refoot 0$": 1,
+     "^atlas:freeze RESULT PASS release sim \\d+ \\(auto\\): H \\d+ ticks \\(\\d+\\.\\d\\d h\\), alarms back \\d+ \\(R1 \\d+ R2 \\d+ R3 \\d+, dropped 0\\), stamps moved \\d+ ": 1,
+     "^atlas:freeze check PASS sim \\d+: items [1-9]\\d*, segments 2, diffs 0$": 1,
+     "^atlas:freeze status: on True, hooks (\\d+)/\\1, save bracket ok, held 0, release pending 0, ": 1,
+     "^atlas:park status: on True, hooks 4/4, save bracket ok, parked 0, pending 0, ": 1
+    },
+    "logForbid": {
+     "^atlas:freeze ERROR ": 0,
+     "^atlas:freeze hook-refused ": 0,
+     "^atlas:freeze (RESULT FAIL|check FAIL|self-check FAIL)": 0,
+     "^atlas:freeze RESULT REFUSED ": 0,
+     "^atlas:freeze field-missing ": 0,
+     "^atlas:freeze SKIP ": 0,
+     "^atlas:freeze aging-readd ": 0,
+     "^atlas:freeze (unhide-skip|release-retry|selected sim|load-rehold cleared) ": 0,
+     "^atlas:save bracket-error ": 0,
+     "^atlas:park (ERROR|hook-refused|self-check FAIL) ": 0,
+     "^atlas:park RESULT (FAIL|REFUSED) ": 0,
+     "^atlas:park (drift|gone-dropped|scope|selected|aging-readd|rehide|refoot) ": 0,
+     "^atlas:place (write skipped|load key=[0-9a-f]+ status=(refused|stale|world|format|version))": 0
+    }
+   }
+  },
+  {
+   "id": "atlas-frozen-park-reload-sv",
+   "note": "[est 10 min] cold load of Repro-AtlasPark-1126: placement file read (status ok), re-hold, re-park, unpark and release by command",
+   "asi": "game-copy/ts3native.asi.m1126b",
+   "iniBase": "game-copy/ts3native.ini.m1126b",
+   "fixesPackage": "game-copy/ts3fixes.package.m1126b",
+   "rewind": false,
+   "noiseCheck": false,
+   "scriptErrorsMax": 0,
+   "logRequire": {
+    "^ts3native 0\\.36\\.306-m1126b ": 1
+   },
+   "save": "Repro-AtlasPark-1126",
+   "modSet": "game-copy/mod-sets/atlas-park",
+   "timeoutMin": 30,
+   "pinReason": "Pinned 2026-11-26: master set m1126b (0.36.306-m1126b asi + ini, ts3fixes m1126b, agent m1126); no sims-3-modernization code change in this lane. Extra module: boundless-atlas branch feature/frozen-park-1126 (atlas 0.3.9 main + freeze 0.2.0-fz2 + park 0.1.0-pk1, native fz=2): game-copy/atlas-park/atlas.asi (sha256 0f1077ac019a7d0d01854c650def4f53bc277db247276b5d5e93fb5ccc8fcd6c) and its script half as mod set game-copy/mod-sets/atlas-park (atlas.package sha256 6646fcb0b543a607b8ea0e013f20d0f54a2ec3803f500e16a34e8fdd8aaed336, read back by the versions in the required startup lines).",
+   "run": {
+    "repro": "atlas-frozen-park-reload-sv"
+   },
+   "extraAsi": {
+    "asi": "game-copy/atlas-park/atlas.asi",
+    "sha256": "0f1077ac019a7d0d01854c650def4f53bc277db247276b5d5e93fb5ccc8fcd6c",
+    "ini": {
+     "Regions.FreezeLeftBehind": 1,
+     "Regions.FrozenPark": 1,
+     "Regions.ParkWaitMin": 120,
+     "Regions.Placement": 1,
+     "Regions.Verbose": 0,
+     "PagedLots.Probe": 0,
+     "WorldSize.PhysicsRootM": 0
+    },
+    "logRequire": {
+     "^atlas 0\\.3\\.9 p1=\\d+ loadA=\\d+ w8192=\\d+ rings=\\d+ fz=2 rebase=\\d+ oop=\\d+ seed=\\d+ built .*, TS3W\\.exe link stamp 0x[0-9A-F]{8}$": 1,
+     "^atlas:freeze native 2 on \\(FreezeLeftBehind=1, Verbose=0, FrozenPark=1, Placement=1\\), 5 internal calls registered, placement folder ok$": 1,
+     "^atlas:freeze on 0\\.2\\.0-fz2 \\(FreezeLeftBehind=1, Verbose=0\\), hooks (\\d+)/\\1, save bracket ok, self-check PASS \\(\\d+ checks\\), fields \\d+, pair fields \\d+, hour-of-day callbacks \\d+, nraas storyprogression absent$": 1,
+     "^atlas:park on 0\\.1\\.0-pk1 \\(FrozenPark=1, ParkWaitMin=120, Placement=1, Verbose=0\\), hooks 4/4, save bracket ok \\(order 15\\), self-check PASS \\(\\d+ checks\\)$": 1,
+     "^atlas:place load key=[0-9a-f]{16} status=ok sims=1$": 1,
+     "^atlas:freeze load-rehold sim \\d+: held$": 1,
+     "^atlas:park RESULT PASS park sim \\d+ \\(.+\\): hidden flags 0x[0-9A-F]+ -> 0x[0-9A-F]*[13579BDF], footprint (on|off) -> off, pie menu (on|off) -> off, autonomy disabled \\d+ -> [1-9]\\d*, motives frozen [1-9]\\d*, at \\(.+\\), tick \\d+$": 1,
+     "^atlas:park RESULT PASS unpark sim \\d+ \\(command\\): parked \\d+\\.\\d\\d h, hidden flags 0x[0-9A-F]+ \\(EA writes deferred \\d+\\), footprint (on|off), pie menu (on|off), autonomy disabled \\d+, motives restored [1-9]\\d*, drift 0\\.000 m, guard hits insert \\d+ lod [1-9]\\d* aging \\d+ rehide 0 refoot 0$": 1,
+     "^atlas:freeze RESULT PASS release sim \\d+ \\(command\\): ": 1,
+     "^atlas:freeze status: on True, hooks (\\d+)/\\1, save bracket ok, held 0, release pending 0, ": 1,
+     "^atlas:park status: on True, hooks 4/4, save bracket ok, parked 0, pending 0, ": 1
+    },
+    "logForbid": {
+     "^atlas:freeze ERROR ": 0,
+     "^atlas:freeze hook-refused ": 0,
+     "^atlas:freeze (RESULT FAIL|check FAIL|self-check FAIL)": 0,
+     "^atlas:freeze RESULT REFUSED ": 0,
+     "^atlas:freeze field-missing ": 0,
+     "^atlas:freeze SKIP ": 0,
+     "^atlas:freeze aging-readd ": 0,
+     "^atlas:freeze (unhide-skip|release-retry|selected sim|load-rehold cleared) ": 0,
+     "^atlas:save bracket-error ": 0,
+     "^atlas:park (ERROR|hook-refused|self-check FAIL) ": 0,
+     "^atlas:park RESULT (FAIL|REFUSED) ": 0,
+     "^atlas:park (drift|gone-dropped|scope|selected|aging-readd|rehide|refoot) ": 0,
+     "^atlas:place (write skipped|load key=[0-9a-f]+ status=(refused|stale|world|format|version))": 0
+    }
+   }
+  },
+  {
+   "id": "atlas-frozen-park-nomod-sv",
+   "note": "[est 8 min] load Repro-AtlasPark-1126 without Atlas (no module, no mod set): a plain EA save, no script error",
+   "asi": "game-copy/ts3native.asi.m1126b",
+   "iniBase": "game-copy/ts3native.ini.m1126b",
+   "fixesPackage": "game-copy/ts3fixes.package.m1126b",
+   "rewind": false,
+   "noiseCheck": false,
+   "scriptErrorsMax": 0,
+   "logRequire": {
+    "^ts3native 0\\.36\\.306-m1126b ": 1
+   },
+   "save": "Repro-AtlasPark-1126",
+   "timeoutMin": 25,
+   "pinReason": "Pinned 2026-11-26: master set m1126b only; no Atlas module, no Atlas mod set (the no-mod load of docs/042 §5).",
+   "run": {
+    "repro": "atlas-frozen-park-nomod-sv"
+   }
+  },
+  {
+   "id": "atlas-frozen-park-off-sv",
+   "note": "[est 8 min] OFF arm: FrozenPark=0, Placement=0, FZ-1 on: nothing swapped, park command refused",
+   "asi": "game-copy/ts3native.asi.m1126b",
+   "iniBase": "game-copy/ts3native.ini.m1126b",
+   "fixesPackage": "game-copy/ts3fixes.package.m1126b",
+   "rewind": false,
+   "noiseCheck": false,
+   "scriptErrorsMax": 0,
+   "logRequire": {
+    "^ts3native 0\\.36\\.306-m1126b ": 1
+   },
+   "save": "Baseline-SV",
+   "modSet": "game-copy/mod-sets/atlas-park",
+   "timeoutMin": 25,
+   "pinReason": "Pinned 2026-11-26: master set m1126b (0.36.306-m1126b asi + ini, ts3fixes m1126b, agent m1126); no sims-3-modernization code change in this lane. Extra module: boundless-atlas branch feature/frozen-park-1126 (atlas 0.3.9 main + freeze 0.2.0-fz2 + park 0.1.0-pk1, native fz=2): game-copy/atlas-park/atlas.asi (sha256 0f1077ac019a7d0d01854c650def4f53bc277db247276b5d5e93fb5ccc8fcd6c) and its script half as mod set game-copy/mod-sets/atlas-park (atlas.package sha256 6646fcb0b543a607b8ea0e013f20d0f54a2ec3803f500e16a34e8fdd8aaed336, read back by the versions in the required startup lines).",
+   "run": {
+    "repro": "atlas-frozen-park-off-sv"
+   },
+   "extraAsi": {
+    "asi": "game-copy/atlas-park/atlas.asi",
+    "sha256": "0f1077ac019a7d0d01854c650def4f53bc277db247276b5d5e93fb5ccc8fcd6c",
+    "ini": {
+     "Regions.FreezeLeftBehind": 1,
+     "Regions.FrozenPark": 0,
+     "Regions.ParkWaitMin": 120,
+     "Regions.Placement": 0,
+     "Regions.Verbose": 0,
+     "PagedLots.Probe": 0,
+     "WorldSize.PhysicsRootM": 0
+    },
+    "logRequire": {
+     "^atlas 0\\.3\\.9 p1=\\d+ loadA=\\d+ w8192=\\d+ rings=\\d+ fz=2 rebase=\\d+ oop=\\d+ seed=\\d+ built .*, TS3W\\.exe link stamp 0x[0-9A-F]{8}$": 1,
+     "^atlas:freeze native 2 on \\(FreezeLeftBehind=1, Verbose=0, FrozenPark=0, Placement=0\\), 2 internal calls registered$": 1,
+     "^atlas:freeze on 0\\.2\\.0-fz2 \\(FreezeLeftBehind=1, Verbose=0\\), hooks (\\d+)/\\1, save bracket ok, self-check PASS \\(\\d+ checks\\), fields \\d+, pair fields \\d+, hour-of-day callbacks \\d+, nraas storyprogression absent$": 1,
+     "^atlas:park off \\(FrozenPark=0, Placement=0\\)$": 1,
+     "^atlas:park RESULT REFUSED park sim 0: off$": 1,
+     "^atlas:park status: on False, hooks 0/0, ": 1
+    },
+    "logForbid": {
+     "^atlas:freeze ERROR ": 0,
+     "^atlas:freeze hook-refused ": 0,
+     "^atlas:freeze (RESULT FAIL|check FAIL|self-check FAIL)": 0,
+     "^atlas:freeze RESULT REFUSED ": 0,
+     "^atlas:freeze field-missing ": 0,
+     "^atlas:freeze SKIP ": 0,
+     "^atlas:freeze aging-readd ": 0,
+     "^atlas:freeze (unhide-skip|release-retry|selected sim|load-rehold cleared) ": 0,
+     "^atlas:save bracket-error ": 0
+    }
+   }
+  }
+ ]
+}
