@@ -127544,7 +127544,7 @@
           "name": "Repro-SeedSims-1126"
         },
         "waitS": 60,
-        "note": "scratch save; the sidecar is written from EA's ObjectGroupSaving inside it"
+        "note": "scratch save; the sidecar is written after it by the SaveBracket Post handler (order 40), only when EA's save returned 0"
       },
       {
         "cmd": "reflect_call",
