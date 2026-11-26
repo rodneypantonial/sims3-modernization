@@ -126823,5 +126823,140 @@
         "note": "far z edge"
       }
     ]
+  },
+  {
+    "id": "atlas-8192-load-strip-8192",
+    "memory": true,
+    "bug": "Boundless Atlas 8192 m patches (its docs/026 §9): load of the strip world, the CAW-made flat 4096 m world (4 empty lots, no road, no Sim) grown to 8192 m by the Atlas generator (--strip: uniform id grid, a paint header cell record for every 256 m cell, paint map format version 4 with 262,144 tiles). Two of its lots and 3,973 of its 6,998 waypoints are above routing chunk 16,383, which the 14-bit lot portal reference cannot name",
+    "fix": "atlas.asi [World8192] Routing=1 (seven portal-reference reader hooks), PaintIndex=1 (wide paint tile index, format version 4), PhysicsRoot=1 (physics quadtree root 0xFEFBCC = 8192) + Default.ini SceneQuadTree=8192,512,8; every switch off by default",
+    "save": "menu",
+    "note": "NOT RUN (prepared 2026-11-26). Needs AtlasStrip_8192.world in <Documents>\\Electronic Arts\\The Sims 3\\InstalledWorlds (boundless-atlas: node tools/world-empty.ts build <s3m>/game-copy/worlds/p0/AtlasCawFlat_4096.world <out> --size 8192 --strip, then node tools/world-gen.ts install). New game to live mode with no household picked, nothing is played and nothing is saved; memory: true logs commit / private / largest free per step. The camera visits the four lots: (500, 500) and (3500, 500) below chunk 16,384, (500, 3500) in chunk 27,919 and (4000, 4000) in chunk 32,125. The world needs PaintIndex=1 to load its paint (version 4); the paint counters prove the wide read. The routing counters move only when a portal reader runs: with no Sim that may not happen, which is NOT REACHED for the routing half (the job note says what comes next). Household rule: no household is active; nothing here changes a Sim.",
+    "expect": "in_world within 10 min (the step time is the load time); 2 min of camera poses over the four lots with the game still alive; no script error",
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330
+        },
+        "note": "wait at the main menu for the Mod Scripts Found dialog and accept it: a load requested under it never reaches the world (cycle.ts, new-save.ts)"
+      },
+      {
+        "cmd": "game_state",
+        "waitS": 8,
+        "note": "menu quiet"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 600,
+          "accept_all": true,
+          "all_seconds": 600
+        },
+        "note": "the autopilot accepts dialogs of the new-game flow"
+      },
+      {
+        "cmd": "load_world",
+        "args": {
+          "file": "AtlasStrip_8192.world",
+          "state": "LiveMode"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 600
+        },
+        "note": "new game in the generated world, live mode; the step time is the load time"
+      },
+      {
+        "cmd": "camera",
+        "args": {},
+        "note": "start pose"
+      },
+      {
+        "cmd": "camera",
+        "args": {
+          "pos": {
+            "x": 420,
+            "y": 120,
+            "z": 420
+          },
+          "target": {
+            "x": 500,
+            "y": 0,
+            "z": 500
+          }
+        },
+        "waitS": 30,
+        "note": "lot at (500, 500), chunk 3,855"
+      },
+      {
+        "cmd": "camera",
+        "args": {
+          "pos": {
+            "x": 3420,
+            "y": 120,
+            "z": 420
+          },
+          "target": {
+            "x": 3500,
+            "y": 0,
+            "z": 500
+          }
+        },
+        "waitS": 30,
+        "note": "lot at (3500, 500), chunk 3,949"
+      },
+      {
+        "cmd": "camera",
+        "args": {
+          "pos": {
+            "x": 420,
+            "y": 120,
+            "z": 3420
+          },
+          "target": {
+            "x": 500,
+            "y": 0,
+            "z": 3500
+          }
+        },
+        "waitS": 30,
+        "note": "lot at (500, 3500), chunk 27,919: above the 14-bit range"
+      },
+      {
+        "cmd": "camera",
+        "args": {
+          "pos": {
+            "x": 3920,
+            "y": 120,
+            "z": 3920
+          },
+          "target": {
+            "x": 4000,
+            "y": 0,
+            "z": 4000
+          }
+        },
+        "waitS": 30,
+        "note": "lot at (4000, 4000), chunk 32,125: above the 14-bit range"
+      }
+    ]
   }
 ]
