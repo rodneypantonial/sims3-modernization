@@ -45,7 +45,9 @@ docs/341 handoff also sits), so this file is here.
     clamp, read `farsimCurveBelowClamp` in the shadow run. Q12 (docs/347 I-616-2) is the same data
   - Q2 (Rodney): camera moved while paused onto a venue with far Sims: appear at unpause, or go-live while paused as
     the one exception?
-  - Q3 (Rodney, after FS-4): work shifts run by EA through `eaPush` in the first build, or computed `FarWork`?
+  - Q3 closed (Rodney 2026-11-26): EA runs work shifts in the first build so their load is measured; `FarWork` is
+    built behind its own switch `farsimwork` (default off); A/B row M20 in docs/345 §17 (ms/s by band, household
+    exempt in both arms). docs/340 rows FS-8 (builds it) and FS-13 (times it) say so. Q1 and Q2 stay open for Rodney
   - Q4 parking mechanism (native park of both scheduler entries, or a parked interaction); needs docs/341 Q1 / Q7
   - Q5 does `SimFrozenOrNotLive()` cover CAS, Build / Buy and Edit Town on both editions
   - Q6 write access to `MotiveTimeDelta` / `AutoUpdated`, EA's phase range, which hide flags EA persists (not in

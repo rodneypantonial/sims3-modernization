@@ -33,7 +33,8 @@ Markers: [verified] = verified by the doc cited on the row (nothing was re-read 
   EA's autonomy picks the next action. Fallback: `Sim.AttemptToPutInSafeLocation(sendHome: true)` (§9.3).
 - Everything is default off. One master switch, six per-feature switches, a per-state kill list and an automatic
   stand-down (§14).
-- Open: 12 questions (§16), three of them for Rodney (the -40 clamp, camera moves while paused, who runs work shifts).
+- Open: 11 questions (§16), two of them for Rodney (the -40 clamp, camera moves while paused). Q3 (who runs work
+  shifts) is answered: EA runs them in the first build; `FarWork` is built behind `farsimwork`, default off.
 
 ## 1. What this doc changes in earlier docs
 
@@ -308,7 +309,11 @@ cost of that choice in the shadow build.
   `Household.ModifyFamilyFunds` and `Career.AddPerformance` [verified setters, docs/347 §1.1]. The work-day alarm
   only reads the Sim and is not held (docs/324 §5.2, docs/346 §3.3): its push needs its own guard, not designed
   here. The T3 facade then also needs `RabbitHoleCurrent` and the mood read of the career mood metric
-  (docs/342 §2.5, §2.7). Not in the first build (§16 Q3).
+  (docs/342 §2.5, §2.7).
+- **Decision (Rodney 2026-11-26, §16 Q3):** the first build ships with `farsimwork` off, so EA runs the shifts and
+  their load can be measured. `FarWork` / `FarSchool` are built as well, behind `farsimwork` (default 0), so an
+  A/B can show the gain (§17 M20). The switch is read at runtime, per shift edge: a Sim already inside a shift
+  finishes it under the mode it started in.
 
 ### 6.3 Position
 
@@ -643,7 +648,7 @@ All default off. Names follow docs/324 §1.2 and docs/332; registry rows and ini
 | `[Diag] FarSimShadow` (FS-2) | on = compute and compare only: records exist, nothing is parked, moved, held or written; `farsimt3` is ignored |
 | `farsimt3` | no ownership: no T4. `Live`, `GoFarPending` (as a count only) and `Excluded` still tracked for the counters |
 | `farsimvenue` | T10 never fires; Sims stay `FarHome` / `FarSleep` |
-| `farsimwork` | EA runs shifts through `eaPush` (§6.2) |
+| `farsimwork` (own switch for `FarWork` / `FarSchool`; default 0 in the first build and after) | EA runs shifts through `eaPush` (§6.2). On = computed shifts (T7-T9). Goes on by default only after M20 shows a clear gain and the correctness queue passes |
 | `farsimvisit` | T14 never fires; a pending `VisitProposed` takes T17 |
 | `farsimdrift` | no drift computed or applied |
 | `farhold` (shared with the far-object model, docs/346) | no alarm is held, so no T4 (§6.5) |
@@ -685,7 +690,7 @@ The lanes below had written a handoff by the time this doc was finished (`docs/h
 |---|---|---|
 | Q1 | docs/324 decision 2 says a Sim never goes live below -40 on any need. With EA's curve the value is EA's own low-LOD value, and writing a clamp would make EA's next update jump back. Proposal: no clamp; read `farsimCurveBelowClamp` in the shadow run and decide then | Rodney |
 | Q2 | Camera moved while paused onto a venue with far Sims: they appear on the first running tick (out of view, then route in). Accept, or allow go-live of stage 2a Sims while paused as the one exception to the pause rule? | Rodney |
-| Q3 | Work shifts: first build lets EA run them (`farsimwork` off), so every employed far Sim is EA-owned for its shift. Is that the wanted default, or is the computed `FarWork` the target for the RC? The shadow run gives the share of far Sim-hours spent in shifts | Rodney, after FS-4 |
+| Q3 | **Closed (Rodney 2026-11-26).** The first build lets EA run work shifts (`farsimwork` off) so their load is measured. `FarWork` is also built, behind its own switch `farsimwork` (default off), and an A/B shows its gain (§6.2, §17 M20) | - |
 | Q4 | Parking mechanism a or b (§9.2) | FS-7 with SD-3, after docs/341 Q1 / Q7 |
 | Q5 | Does `SimFrozenOrNotLive()` cover CAS, Build / Buy and Edit Town on both editions, or does the machine need its own mode test? | FS-1 |
 | Q6 | Can script code write `MotiveTimeDelta` and `AutoUpdated`, is the phase persisted by EA, what is EA's phase range, and which of the low-LOD hide flags does EA persist? (docs/342 did not cover these) | FS-2 brief (read before the shadow build) |
@@ -719,6 +724,7 @@ The lanes below had written a handoff by the time this doc was finished (`docs/h
 | M17 | work shift, `farsimwork` off | employed far NPC at shift start | `eaPush` go-live; EA runs the shift; far again after it |
 | M18 | forced fallback | make step 3 fail (test hook) | T19; Sim at home, standing; `goLiveFallback` 1; `goLiveReset` 0 |
 | M19 | stand-down | raise a household counter through a test hook | `farsimStoodDown` 1; everything live; no new go-far |
+| M20 | timing A/B: EA shifts against `FarWork` | `farsim`, `farsimt3`, `farhold` on in both arms; arm A `farsimwork` 0, arm B `farsimwork` 1; in-load runtime switch, ABBA, 10 min per arm, window covering a weekday shift start and shift hours, BP / IP / SV; smoke job first (per-arm split, switch value read back) | verdict in sim-thread ms/s per band (`[UnseenProbe] Bands=150,200,450,1000`), off against on, per world, plus hitch p99 / p99.9 / max at shift start and shift end. Household exempt in both arms: employed household Sims work through EA in A and B, household counters 0, their pay and performance equal between arms. Arm B also reads `farsimDecisionsWhileFar` 0 and NPC pay / performance per shift inside the shadow band |
 
 ## 18. What FS-1 builds from this
 

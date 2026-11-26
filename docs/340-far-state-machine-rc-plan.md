@@ -379,13 +379,13 @@ only changes are spelled out. **Repo:** Mod = this repo; Atlas = Boundless Atlas
 | FS-5 | Mod | One-instance guard | F>O | 60 + 2 jobs | CP-0 | 2 repros PASS |
 | FS-6 | Mod | Ownership table, T2 hand-off tier | F>O | 60 | FS-4, FS-5 | std |
 | FS-7 | Mod | Go-far / go-live per SD-3 | F>O | 60 | FS-6, SD-3 | std; flush before save |
-| FS-8 | Mod | Held alarms, on-demand guard | F>O | 60 | FS-7, FO-3 | std |
+| FS-8 | Mod | Held alarms, on-demand guard; computed work shifts (`FarWork` / `FarSchool`) behind `farsimwork`, default off: EA runs shifts in the first build (docs/345 §6.2, Rodney 2026-11-26) | F>O | 60 | FS-7, FO-3 | std |
 | FS-9 | Mod | Observation hooks, drift live | F>O | 45 | FS-8, ST-5 | std; `driftHousehold` 0 |
 | FS-10 | Mod | Repros + correctness queue incl. SD-3 lines and a save round-trip | F>S | 45 + ~130 min | FS-9 | queue PASS; household counters 0; script errors 0; save equal |
 | FS-11 | Mod | Spread queue, hysteresis, pre-expand ring | F>O | 60 | FS-10 | std; `flap` 0 in the sweep job |
 | ME-10 | Mod | EA visit-rate baseline | F>S | 30 + 25 min | ST-13 | rate table |
 | FS-12 | Mod | Prebuild, loading-screen batching, visits live | F>O | 45 + 3 jobs | FS-11, ME-10 | 3 jobs PASS |
-| FS-13 | Mod | Timing A/B by band | F>S | 30 + ~130 min | FS-12 | §7 verdict |
+| FS-13 | Mod | Timing A/B by band, incl. the arm EA shifts against `farsimwork` (docs/345 §17 M20) | F>S | 30 + ~130 min | FS-12 | §7 verdict |
 | FS-14 | Mod | NRaas StoryProgression precedence | F>O | 60 | FS-10, ST-2 | std |
 | FS-15 | Mod | EA and NRaas story nights on far Sims | F>S | 30 + 3 jobs | FS-14 | 3 jobs PASS; `ownerConflict` 0 |
 | ME-7 | Mod | Native-create split for build spacing | F>O | 45 + smoke + 3 jobs | CP-0 | split sums to the native row |
