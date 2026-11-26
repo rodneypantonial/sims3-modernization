@@ -128222,5 +128222,6360 @@
       "minutes": 1
     },
     "expect": "'ts3fixes: farhold: parkhome: home lot 0x.., parked False'; 'farhold: parkfar: lot 0x.. at N m, parked True' (shadow: False); counts line with 'lots 1' and skipped > 0 (shadow: would > 0, skipped 0); after releaseall 'lots 0'; 'ownerConflict 0', 'errors 0' on every line; no script errors; household untouched"
+  },
+  {
+    "id": "atlas-p0-load-2048",
+    "memory": true,
+    "bug": "Boundless Atlas P0 (its docs/008 §4): first load of a thin generated 2048 m world (shipped Sunset Valley with its lots and waypoints in the origin quadrant, the rest flat and empty, origin (0, 0), WTXT 2048); control for the generator and the install path",
+    "fix": "none: control, atlas.asi loaded with PhysicsRootM=0",
+    "save": "menu",
+    "note": "Run 2026-11-26: PASS (in_world after 43 s, 2 min of poses). Needs AtlasP0thin_2048.world in <Documents>\\Electronic Arts\\The Sims 3\\InstalledWorlds (boundless-atlas: node tools/world-empty.ts build ... --thin, then node tools/world-gen.ts install). New game to live mode with no household picked: nothing is played and nothing is saved. Thin, not empty: a world with no lot never leaves the loading screen (queue run 1, Atlas docs/010). memory: true logs commit / private / largest free per step. Household rule: no household is active; nothing here changes a Sim.",
+    "expect": "in_world within 10 min (the step time is the load time); 2 min of camera poses over the origin quadrant and the three far corners with the game still alive; no script error",
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330
+        },
+        "note": "wait at the main menu for the Mod Scripts Found dialog and accept it: a load requested under it never reaches the world (cycle.ts, new-save.ts)"
+      },
+      {
+        "cmd": "game_state",
+        "waitS": 8,
+        "note": "menu quiet"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 600,
+          "accept_all": true,
+          "all_seconds": 600
+        },
+        "note": "the autopilot accepts dialogs of the new-game flow"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "AtlasP0thin_2048.world",
+          "state": "LiveMode"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 600
+        },
+        "note": "new game in the generated world, live mode; the step time is the load time"
+      },
+      {
+        "cmd": "camera",
+        "args": {},
+        "note": "start pose"
+      },
+      {
+        "cmd": "camera",
+        "args": {
+          "pos": {
+            "x": 0,
+            "y": 600,
+            "z": 0
+          },
+          "target": {
+            "x": 1024,
+            "y": 0,
+            "z": 1024
+          }
+        },
+        "waitS": 30,
+        "note": "origin quadrant"
+      },
+      {
+        "cmd": "camera",
+        "args": {
+          "pos": {
+            "x": 2048,
+            "y": 600,
+            "z": 2048
+          },
+          "target": {
+            "x": 1536,
+            "y": 0,
+            "z": 1536
+          }
+        },
+        "waitS": 30,
+        "note": "far corner"
+      },
+      {
+        "cmd": "camera",
+        "args": {
+          "pos": {
+            "x": 2048,
+            "y": 600,
+            "z": 0
+          },
+          "target": {
+            "x": 1536,
+            "y": 0,
+            "z": 512
+          }
+        },
+        "waitS": 30,
+        "note": "far x edge"
+      },
+      {
+        "cmd": "camera",
+        "args": {
+          "pos": {
+            "x": 0,
+            "y": 600,
+            "z": 2048
+          },
+          "target": {
+            "x": 512,
+            "y": 0,
+            "z": 1536
+          }
+        },
+        "waitS": 30,
+        "note": "far z edge"
+      }
+    ]
+  },
+  {
+    "id": "atlas-p0-load-4096",
+    "memory": true,
+    "bug": "Boundless Atlas P0 (its docs/008 §4): first load of a thin generated 4096 m world (shipped Sunset Valley with its lots and waypoints in the origin quadrant, the rest flat and empty, origin (0, 0), WTXT 4096)",
+    "fix": "none in code (4096 m fits, Atlas docs/006); Default.ini SceneQuadTree=4096,512,7 (B5); atlas.asi loaded with PhysicsRootM=0",
+    "save": "menu",
+    "note": "Run 2026-11-26: CRASH at 0xC2C1B5 during the load (null terrain cell; generator limit, Boundless Atlas docs/014 §3.2). Needs AtlasP0thin_4096.world in <Documents>\\Electronic Arts\\The Sims 3\\InstalledWorlds (boundless-atlas: node tools/world-empty.ts build ... --thin, then node tools/world-gen.ts install). New game to live mode with no household picked: nothing is played and nothing is saved. Thin, not empty: a world with no lot never leaves the loading screen (queue run 1, Atlas docs/010). memory: true logs commit / private / largest free per step. Household rule: no household is active; nothing here changes a Sim.",
+    "expect": "in_world within 10 min (the step time is the load time); 2 min of camera poses over the origin quadrant and the three far corners with the game still alive; no script error",
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330
+        },
+        "note": "wait at the main menu for the Mod Scripts Found dialog and accept it: a load requested under it never reaches the world (cycle.ts, new-save.ts)"
+      },
+      {
+        "cmd": "game_state",
+        "waitS": 8,
+        "note": "menu quiet"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 600,
+          "accept_all": true,
+          "all_seconds": 600
+        },
+        "note": "the autopilot accepts dialogs of the new-game flow"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "AtlasP0thin_4096.world",
+          "state": "LiveMode"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 600
+        },
+        "note": "new game in the generated world, live mode; the step time is the load time"
+      },
+      {
+        "cmd": "camera",
+        "args": {},
+        "note": "start pose"
+      },
+      {
+        "cmd": "camera",
+        "args": {
+          "pos": {
+            "x": 0,
+            "y": 600,
+            "z": 0
+          },
+          "target": {
+            "x": 1024,
+            "y": 0,
+            "z": 1024
+          }
+        },
+        "waitS": 30,
+        "note": "origin quadrant"
+      },
+      {
+        "cmd": "camera",
+        "args": {
+          "pos": {
+            "x": 4096,
+            "y": 600,
+            "z": 4096
+          },
+          "target": {
+            "x": 3584,
+            "y": 0,
+            "z": 3584
+          }
+        },
+        "waitS": 30,
+        "note": "far corner"
+      },
+      {
+        "cmd": "camera",
+        "args": {
+          "pos": {
+            "x": 4096,
+            "y": 600,
+            "z": 0
+          },
+          "target": {
+            "x": 3584,
+            "y": 0,
+            "z": 512
+          }
+        },
+        "waitS": 30,
+        "note": "far x edge"
+      },
+      {
+        "cmd": "camera",
+        "args": {
+          "pos": {
+            "x": 0,
+            "y": 600,
+            "z": 4096
+          },
+          "target": {
+            "x": 512,
+            "y": 0,
+            "z": 3584
+          }
+        },
+        "waitS": 30,
+        "note": "far z edge"
+      }
+    ]
+  },
+  {
+    "id": "atlas-p0-load-8192",
+    "memory": true,
+    "bug": "Boundless Atlas P0 (its docs/008 §4): first load of a thin generated 8192 m world (shipped Sunset Valley with its lots and waypoints in the origin quadrant, the rest flat and empty, origin (0, 0), WTXT 8192)",
+    "fix": "atlas.asi [WorldSize] PhysicsRootM=8192 (physics quadtree root 0xFEFBCC written in memory, B1) + Default.ini SceneQuadTree=8192,512,8 (B5); switch off by default",
+    "save": "menu",
+    "note": "Run 2026-11-26: CRASH at 0xC2C1B5 during the load (null terrain cell; generator limit, Boundless Atlas docs/014 §3.2); atlas.log physics root line verified. Needs AtlasP0thin_8192.world in <Documents>\\Electronic Arts\\The Sims 3\\InstalledWorlds (boundless-atlas: node tools/world-empty.ts build ... --thin, then node tools/world-gen.ts install). New game to live mode with no household picked: nothing is played and nothing is saved. Thin, not empty: a world with no lot never leaves the loading screen (queue run 1, Atlas docs/010). memory: true logs commit / private / largest free per step. Household rule: no household is active; nothing here changes a Sim.",
+    "expect": "in_world within 10 min (the step time is the load time); 2 min of camera poses over the origin quadrant and the three far corners with the game still alive; no script error",
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330
+        },
+        "note": "wait at the main menu for the Mod Scripts Found dialog and accept it: a load requested under it never reaches the world (cycle.ts, new-save.ts)"
+      },
+      {
+        "cmd": "game_state",
+        "waitS": 8,
+        "note": "menu quiet"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 600,
+          "accept_all": true,
+          "all_seconds": 600
+        },
+        "note": "the autopilot accepts dialogs of the new-game flow"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "AtlasP0thin_8192.world",
+          "state": "LiveMode"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 600
+        },
+        "note": "new game in the generated world, live mode; the step time is the load time"
+      },
+      {
+        "cmd": "camera",
+        "args": {},
+        "note": "start pose"
+      },
+      {
+        "cmd": "camera",
+        "args": {
+          "pos": {
+            "x": 0,
+            "y": 600,
+            "z": 0
+          },
+          "target": {
+            "x": 1024,
+            "y": 0,
+            "z": 1024
+          }
+        },
+        "waitS": 30,
+        "note": "origin quadrant"
+      },
+      {
+        "cmd": "camera",
+        "args": {
+          "pos": {
+            "x": 8192,
+            "y": 600,
+            "z": 8192
+          },
+          "target": {
+            "x": 7680,
+            "y": 0,
+            "z": 7680
+          }
+        },
+        "waitS": 30,
+        "note": "far corner"
+      },
+      {
+        "cmd": "camera",
+        "args": {
+          "pos": {
+            "x": 8192,
+            "y": 600,
+            "z": 0
+          },
+          "target": {
+            "x": 7680,
+            "y": 0,
+            "z": 512
+          }
+        },
+        "waitS": 30,
+        "note": "far x edge"
+      },
+      {
+        "cmd": "camera",
+        "args": {
+          "pos": {
+            "x": 0,
+            "y": 600,
+            "z": 8192
+          },
+          "target": {
+            "x": 512,
+            "y": 0,
+            "z": 7680
+          }
+        },
+        "waitS": 30,
+        "note": "far z edge"
+      }
+    ]
+  },
+  {
+    "id": "atlas-p0-load-cawflat-4096",
+    "memory": true,
+    "bug": "Boundless Atlas P0 (its docs/017): first load of a 4096 m world that Create a World made and saved (flat, one lot per quadrant, the last at (4000, 4000)); every terrain resource is CAW-made at 4096 m (256 terrain cell records, paint map 4096 x 4096, blend-layer id grid present)",
+    "fix": "none in code (4096 m fits, Atlas docs/006); Default.ini SceneQuadTree=4096,512,7 (B5); atlas.asi loaded with PhysicsRootM=0",
+    "save": "menu",
+    "note": "Not run yet. Needs AtlasCawFlat_4096.world in <Documents>\\Electronic Arts\\The Sims 3\\InstalledWorlds: boundless-atlas `node tools/world-pack.ts pack probe-out/caw/create-4096-<stamp>/Atlas4096.world <s3m>/game-copy/worlds/p0/AtlasCawFlat_4096.world` (merges the save's layer and lot packages into the world package), then `node tools/world-gen.ts install <that file>`. New game to live mode with no household picked: nothing is played and nothing is saved. The world has 4 empty lots and no Sims. memory: true logs commit / private / largest free per step. Household rule: no household is active; nothing here changes a Sim.",
+    "expect": "in_world within 10 min (the step time is the load time); 2 min of camera poses over the origin quadrant and the three far corners with the game still alive; no script error",
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330
+        },
+        "note": "wait at the main menu for the Mod Scripts Found dialog and accept it: a load requested under it never reaches the world (cycle.ts, new-save.ts)"
+      },
+      {
+        "cmd": "game_state",
+        "waitS": 8,
+        "note": "menu quiet"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 600,
+          "accept_all": true,
+          "all_seconds": 600
+        },
+        "note": "the autopilot accepts dialogs of the new-game flow"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "AtlasCawFlat_4096.world",
+          "state": "LiveMode"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 600
+        },
+        "note": "new game in the CAW-made world, live mode; the step time is the load time"
+      },
+      {
+        "cmd": "camera",
+        "args": {},
+        "note": "start pose"
+      },
+      {
+        "cmd": "camera",
+        "args": {
+          "pos": {
+            "x": 0,
+            "y": 600,
+            "z": 0
+          },
+          "target": {
+            "x": 1024,
+            "y": 0,
+            "z": 1024
+          }
+        },
+        "waitS": 30,
+        "note": "origin quadrant"
+      },
+      {
+        "cmd": "camera",
+        "args": {
+          "pos": {
+            "x": 4096,
+            "y": 600,
+            "z": 4096
+          },
+          "target": {
+            "x": 3584,
+            "y": 0,
+            "z": 3584
+          }
+        },
+        "waitS": 30,
+        "note": "far corner"
+      },
+      {
+        "cmd": "camera",
+        "args": {
+          "pos": {
+            "x": 4096,
+            "y": 600,
+            "z": 0
+          },
+          "target": {
+            "x": 3584,
+            "y": 0,
+            "z": 512
+          }
+        },
+        "waitS": 30,
+        "note": "far x edge"
+      },
+      {
+        "cmd": "camera",
+        "args": {
+          "pos": {
+            "x": 0,
+            "y": 600,
+            "z": 4096
+          },
+          "target": {
+            "x": 512,
+            "y": 0,
+            "z": 3584
+          }
+        },
+        "waitS": 30,
+        "note": "far z edge"
+      }
+    ]
+  },
+  {
+    "id": "atlas-p0-load-cawstitched-4096",
+    "memory": true,
+    "bug": "Boundless Atlas P0 (its docs/017): first load of the stitched 4096 m world (four 2048 m worlds' terrain joined, Atlas docs/004) as Create a World made and saved it, with one empty lot per quadrant",
+    "fix": "none in code (4096 m fits, Atlas docs/006); Default.ini SceneQuadTree=4096,512,7 (B5); atlas.asi loaded with PhysicsRootM=0",
+    "save": "menu",
+    "note": "Not run yet. Needs AtlasCawStitchedL_4096.world in InstalledWorlds: boundless-atlas `node tools/caw/caw-run.ts tools/caw/jobs/stitched-4096-lots.json` (CAW job, about 3 min, not run yet), then `node tools/world-pack.ts pack probe-out/caw/stitched-4096-lots-<stamp>/Stitched4096L.world <s3m>/game-copy/worlds/p0/AtlasCawStitchedL_4096.world`, then `node tools/world-gen.ts install <that file>`. The lot-free save of the first stitched job (AtlasCawStitched_4096.world) is not loaded here: a world with no lots does not leave the loading screen (Atlas docs/014 §3.1). New game to live mode with no household picked: nothing is played and nothing is saved. Household rule: no household is active; nothing here changes a Sim.",
+    "expect": "in_world within 10 min (the step time is the load time); 2 min of camera poses over the origin quadrant and the three far corners with the game still alive; no script error",
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330
+        },
+        "note": "wait at the main menu for the Mod Scripts Found dialog and accept it: a load requested under it never reaches the world (cycle.ts, new-save.ts)"
+      },
+      {
+        "cmd": "game_state",
+        "waitS": 8,
+        "note": "menu quiet"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 600,
+          "accept_all": true,
+          "all_seconds": 600
+        },
+        "note": "the autopilot accepts dialogs of the new-game flow"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "AtlasCawStitchedL_4096.world",
+          "state": "LiveMode"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 600
+        },
+        "note": "new game in the CAW-made world, live mode; the step time is the load time"
+      },
+      {
+        "cmd": "camera",
+        "args": {},
+        "note": "start pose"
+      },
+      {
+        "cmd": "camera",
+        "args": {
+          "pos": {
+            "x": 0,
+            "y": 600,
+            "z": 0
+          },
+          "target": {
+            "x": 1024,
+            "y": 0,
+            "z": 1024
+          }
+        },
+        "waitS": 30,
+        "note": "origin quadrant"
+      },
+      {
+        "cmd": "camera",
+        "args": {
+          "pos": {
+            "x": 4096,
+            "y": 600,
+            "z": 4096
+          },
+          "target": {
+            "x": 3584,
+            "y": 0,
+            "z": 3584
+          }
+        },
+        "waitS": 30,
+        "note": "far corner"
+      },
+      {
+        "cmd": "camera",
+        "args": {
+          "pos": {
+            "x": 4096,
+            "y": 600,
+            "z": 0
+          },
+          "target": {
+            "x": 3584,
+            "y": 0,
+            "z": 512
+          }
+        },
+        "waitS": 30,
+        "note": "far x edge"
+      },
+      {
+        "cmd": "camera",
+        "args": {
+          "pos": {
+            "x": 0,
+            "y": 600,
+            "z": 4096
+          },
+          "target": {
+            "x": 512,
+            "y": 0,
+            "z": 3584
+          }
+        },
+        "waitS": 30,
+        "note": "far z edge"
+      }
+    ]
+  },
+  {
+    "id": "atlas-p0-load-thinu-4096",
+    "memory": true,
+    "bug": "Boundless Atlas P0 (its docs/017 §2.5): first load of a thin generated 4096 m world that carries an all-uniform blend-layer id grid (0x06DC847E instance 1), so the game loads the grid and does not run the pass that crashed at 0xC2C1B5",
+    "fix": "none in code (4096 m fits, Atlas docs/006); Default.ini SceneQuadTree=4096,512,7 (B5); atlas.asi loaded with PhysicsRootM=0",
+    "save": "menu",
+    "note": "Not run yet. Needs AtlasP0thinU_4096.world in <Documents>\\Electronic Arts\\The Sims 3\\InstalledWorlds (boundless-atlas: node tools/world-empty.ts build \"<s3m>/game-copy/worlds/Sunset Valley.world\" <s3m>/game-copy/worlds/p0/AtlasP0thinU_4096.world --size 4096 --thin --uniform-grid, then node tools/world-gen.ts install). The paint header still lists only the template's 64 terrain cell records: this job tests whether skipping the pass is enough, or whether another reader meets a null cell past 2048 m. New game to live mode with no household picked: nothing is played and nothing is saved. Household rule: no household is active; nothing here changes a Sim.",
+    "expect": "in_world within 10 min (the step time is the load time); 2 min of camera poses over the origin quadrant and the three far corners with the game still alive; no script error",
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330
+        },
+        "note": "wait at the main menu for the Mod Scripts Found dialog and accept it: a load requested under it never reaches the world (cycle.ts, new-save.ts)"
+      },
+      {
+        "cmd": "game_state",
+        "waitS": 8,
+        "note": "menu quiet"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 600,
+          "accept_all": true,
+          "all_seconds": 600
+        },
+        "note": "the autopilot accepts dialogs of the new-game flow"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "AtlasP0thinU_4096.world",
+          "state": "LiveMode"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 600
+        },
+        "note": "new game in the generated world, live mode; the step time is the load time"
+      },
+      {
+        "cmd": "camera",
+        "args": {},
+        "note": "start pose"
+      },
+      {
+        "cmd": "camera",
+        "args": {
+          "pos": {
+            "x": 0,
+            "y": 600,
+            "z": 0
+          },
+          "target": {
+            "x": 1024,
+            "y": 0,
+            "z": 1024
+          }
+        },
+        "waitS": 30,
+        "note": "origin quadrant"
+      },
+      {
+        "cmd": "camera",
+        "args": {
+          "pos": {
+            "x": 4096,
+            "y": 600,
+            "z": 4096
+          },
+          "target": {
+            "x": 3584,
+            "y": 0,
+            "z": 3584
+          }
+        },
+        "waitS": 30,
+        "note": "far corner"
+      },
+      {
+        "cmd": "camera",
+        "args": {
+          "pos": {
+            "x": 4096,
+            "y": 600,
+            "z": 0
+          },
+          "target": {
+            "x": 3584,
+            "y": 0,
+            "z": 512
+          }
+        },
+        "waitS": 30,
+        "note": "far x edge"
+      },
+      {
+        "cmd": "camera",
+        "args": {
+          "pos": {
+            "x": 0,
+            "y": 600,
+            "z": 4096
+          },
+          "target": {
+            "x": 512,
+            "y": 0,
+            "z": 3584
+          }
+        },
+        "waitS": 30,
+        "note": "far z edge"
+      }
+    ]
+  },
+  {
+    "id": "atlas-p1-probe-sv",
+    "memory": true,
+    "bug": "Boundless Atlas docs/007 P1 (its docs/020): can EA's lot object save and load run a second time during play for one far lot? One far, unoccupied, unpinned lot of Sunset Valley is paged out to a page file, its objects are destroyed, and the page is loaded back; then the same lot once more, to see that freed memory is used again",
+    "fix": "none: a probe. atlas.asi [PagedLots] Probe=1 plus the Atlas script mod (mod set atlas-p1)",
+    "save": "Baseline-SV",
+    "note": "Never run before 2026-11-26 (written while the game was in use). Needs the queue key extraAsi (branch feature/atlas-p0-load-1126) and game-copy/atlas-p1/atlas.asi + game-copy/mod-sets/atlas-p1 (boundless-atlas docs/020 §6). Each probe command is started with Atlas.PagedLots.Start and polled with Atlas.PagedLots.State (pass / failed / command): a result that is not PASS fails the step at once, so the save step is never reached after a failed or refused step, and a damaged session refuses every later command. The verdict lines are in Bin\\atlas.log (extraAsi.logRequire). Household rule: the probe refuses the active lot, household homes and properties, lots with a household, lots with or near any Sim, lots a Sim routes to or refers to, and lots holding anything the household refers to; every object is checked again before the first destroy. Household autonomy is off between the first page-out and the last page-in so no household Sim starts toward the lot. REFUSED is not kill evidence (docs/007 kill 2): it means no lot was pageable at that moment, rerun. Saves Repro-atlas-p1-1126, a TEMP_SAVE name that tools/harness/cleanup.ts removes; the page files are removed by the clean step. memory: true logs /memory per step beside the probe's own \"p1 mem\" lines.",
+    "expect": "inspect, out, drop, in and verify each log RESULT PASS, twice for the second cycle on the same lot; the verify after the save and the in-session reload logs PASS too (object count, ids and class per id equal to before page-out, no dangling reference); the imposter dirty byte is back at its value after each page-in; no script error. Recorded, not gated: \"p1 mem reuse\" within 5%",
+    "steps": [
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.PagedLots.Start",
+          "args": [
+            "inspect"
+          ]
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.PagedLots.State"
+          },
+          "all": [
+            {
+              "path": "pass",
+              "equals": true
+            },
+            {
+              "path": "command",
+              "equals": "inspect"
+            }
+          ],
+          "failOn": "failed",
+          "everyS": 2,
+          "maxS": 180
+        },
+        "note": "docs/016 §8 read-backs and the list of lots with the reason each is refused or pageable"
+      },
+      {
+        "cmd": "autonomy",
+        "args": {
+          "sim": "household",
+          "enabled": false
+        },
+        "note": "household Sims start nothing by themselves while a lot is out"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.PagedLots.Start",
+          "args": [
+            "out small"
+          ]
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.PagedLots.State"
+          },
+          "all": [
+            {
+              "path": "pass",
+              "equals": true
+            },
+            {
+              "path": "command",
+              "equals": "out small"
+            }
+          ],
+          "failOn": "failed",
+          "everyS": 2,
+          "maxS": 240
+        },
+        "note": "small lot, cycle 1: EA save cycle over one lot into the page package, tokens seeded"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.PagedLots.Start",
+          "args": [
+            "drop"
+          ]
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.PagedLots.State"
+          },
+          "all": [
+            {
+              "path": "pass",
+              "equals": true
+            },
+            {
+              "path": "command",
+              "equals": "drop"
+            }
+          ],
+          "failOn": "failed",
+          "everyS": 2,
+          "maxS": 180
+        },
+        "note": "every object checked one by one, then destroyed through the script destroy path"
+      },
+      {
+        "cmd": "game_state",
+        "waitS": 20,
+        "note": "20 s of play with the lot empty"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.PagedLots.Start",
+          "args": [
+            "in"
+          ]
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.PagedLots.State"
+          },
+          "all": [
+            {
+              "path": "pass",
+              "equals": true
+            },
+            {
+              "path": "command",
+              "equals": "in"
+            }
+          ],
+          "failOn": "failed",
+          "everyS": 2,
+          "maxS": 240
+        },
+        "note": "page-in: lot vtable +0x24 with our I/O set on the page package; \"p1 time in\" and \"p1 time init\" lines"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.PagedLots.Start",
+          "args": [
+            "verify"
+          ]
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.PagedLots.State"
+          },
+          "all": [
+            {
+              "path": "pass",
+              "equals": true
+            },
+            {
+              "path": "command",
+              "equals": "verify"
+            }
+          ],
+          "failOn": "failed",
+          "everyS": 2,
+          "maxS": 240
+        },
+        "note": "census against the page header, dangling walk"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.PagedLots.Start",
+          "args": [
+            "out same"
+          ]
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.PagedLots.State"
+          },
+          "all": [
+            {
+              "path": "pass",
+              "equals": true
+            },
+            {
+              "path": "command",
+              "equals": "out same"
+            }
+          ],
+          "failOn": "failed",
+          "everyS": 2,
+          "maxS": 240
+        },
+        "note": "small lot, cycle 2 (warm file and resource caches, memory reuse)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.PagedLots.Start",
+          "args": [
+            "drop"
+          ]
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.PagedLots.State"
+          },
+          "all": [
+            {
+              "path": "pass",
+              "equals": true
+            },
+            {
+              "path": "command",
+              "equals": "drop"
+            }
+          ],
+          "failOn": "failed",
+          "everyS": 2,
+          "maxS": 180
+        },
+        "note": "second drop"
+      },
+      {
+        "cmd": "game_state",
+        "waitS": 10,
+        "note": "10 s of play with the lot empty"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.PagedLots.Start",
+          "args": [
+            "in"
+          ]
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.PagedLots.State"
+          },
+          "all": [
+            {
+              "path": "pass",
+              "equals": true
+            },
+            {
+              "path": "command",
+              "equals": "in"
+            }
+          ],
+          "failOn": "failed",
+          "everyS": 2,
+          "maxS": 240
+        },
+        "note": "second page-in; the log gets the \"p1 mem reuse\" line"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.PagedLots.Start",
+          "args": [
+            "verify"
+          ]
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.PagedLots.State"
+          },
+          "all": [
+            {
+              "path": "pass",
+              "equals": true
+            },
+            {
+              "path": "command",
+              "equals": "verify"
+            }
+          ],
+          "failOn": "failed",
+          "everyS": 2,
+          "maxS": 240
+        },
+        "note": "second verify"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.PagedLots.Start",
+          "args": [
+            "out median"
+          ]
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.PagedLots.State"
+          },
+          "all": [
+            {
+              "path": "pass",
+              "equals": true
+            },
+            {
+              "path": "command",
+              "equals": "out median"
+            }
+          ],
+          "failOn": "failed",
+          "everyS": 2,
+          "maxS": 240
+        },
+        "note": "median lot, cycle 1: EA save cycle over one lot into the page package, tokens seeded"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.PagedLots.Start",
+          "args": [
+            "drop"
+          ]
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.PagedLots.State"
+          },
+          "all": [
+            {
+              "path": "pass",
+              "equals": true
+            },
+            {
+              "path": "command",
+              "equals": "drop"
+            }
+          ],
+          "failOn": "failed",
+          "everyS": 2,
+          "maxS": 180
+        },
+        "note": "every object checked one by one, then destroyed through the script destroy path"
+      },
+      {
+        "cmd": "game_state",
+        "waitS": 20,
+        "note": "20 s of play with the lot empty"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.PagedLots.Start",
+          "args": [
+            "in"
+          ]
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.PagedLots.State"
+          },
+          "all": [
+            {
+              "path": "pass",
+              "equals": true
+            },
+            {
+              "path": "command",
+              "equals": "in"
+            }
+          ],
+          "failOn": "failed",
+          "everyS": 2,
+          "maxS": 240
+        },
+        "note": "page-in: lot vtable +0x24 with our I/O set on the page package; \"p1 time in\" and \"p1 time init\" lines"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.PagedLots.Start",
+          "args": [
+            "verify"
+          ]
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.PagedLots.State"
+          },
+          "all": [
+            {
+              "path": "pass",
+              "equals": true
+            },
+            {
+              "path": "command",
+              "equals": "verify"
+            }
+          ],
+          "failOn": "failed",
+          "everyS": 2,
+          "maxS": 240
+        },
+        "note": "census against the page header, dangling walk"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.PagedLots.Start",
+          "args": [
+            "out same"
+          ]
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.PagedLots.State"
+          },
+          "all": [
+            {
+              "path": "pass",
+              "equals": true
+            },
+            {
+              "path": "command",
+              "equals": "out same"
+            }
+          ],
+          "failOn": "failed",
+          "everyS": 2,
+          "maxS": 240
+        },
+        "note": "median lot, cycle 2 (warm file and resource caches, memory reuse)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.PagedLots.Start",
+          "args": [
+            "drop"
+          ]
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.PagedLots.State"
+          },
+          "all": [
+            {
+              "path": "pass",
+              "equals": true
+            },
+            {
+              "path": "command",
+              "equals": "drop"
+            }
+          ],
+          "failOn": "failed",
+          "everyS": 2,
+          "maxS": 180
+        },
+        "note": "second drop"
+      },
+      {
+        "cmd": "game_state",
+        "waitS": 10,
+        "note": "10 s of play with the lot empty"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.PagedLots.Start",
+          "args": [
+            "in"
+          ]
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.PagedLots.State"
+          },
+          "all": [
+            {
+              "path": "pass",
+              "equals": true
+            },
+            {
+              "path": "command",
+              "equals": "in"
+            }
+          ],
+          "failOn": "failed",
+          "everyS": 2,
+          "maxS": 240
+        },
+        "note": "second page-in; the log gets the \"p1 mem reuse\" line"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.PagedLots.Start",
+          "args": [
+            "verify"
+          ]
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.PagedLots.State"
+          },
+          "all": [
+            {
+              "path": "pass",
+              "equals": true
+            },
+            {
+              "path": "command",
+              "equals": "verify"
+            }
+          ],
+          "failOn": "failed",
+          "everyS": 2,
+          "maxS": 240
+        },
+        "note": "second verify"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.PagedLots.Start",
+          "args": [
+            "out dense"
+          ]
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.PagedLots.State"
+          },
+          "all": [
+            {
+              "path": "pass",
+              "equals": true
+            },
+            {
+              "path": "command",
+              "equals": "out dense"
+            }
+          ],
+          "failOn": "failed",
+          "everyS": 2,
+          "maxS": 240
+        },
+        "note": "dense lot, cycle 1: EA save cycle over one lot into the page package, tokens seeded"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.PagedLots.Start",
+          "args": [
+            "drop"
+          ]
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.PagedLots.State"
+          },
+          "all": [
+            {
+              "path": "pass",
+              "equals": true
+            },
+            {
+              "path": "command",
+              "equals": "drop"
+            }
+          ],
+          "failOn": "failed",
+          "everyS": 2,
+          "maxS": 180
+        },
+        "note": "every object checked one by one, then destroyed through the script destroy path"
+      },
+      {
+        "cmd": "game_state",
+        "waitS": 20,
+        "note": "20 s of play with the lot empty"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.PagedLots.Start",
+          "args": [
+            "in"
+          ]
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.PagedLots.State"
+          },
+          "all": [
+            {
+              "path": "pass",
+              "equals": true
+            },
+            {
+              "path": "command",
+              "equals": "in"
+            }
+          ],
+          "failOn": "failed",
+          "everyS": 2,
+          "maxS": 240
+        },
+        "note": "page-in: lot vtable +0x24 with our I/O set on the page package; \"p1 time in\" and \"p1 time init\" lines"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.PagedLots.Start",
+          "args": [
+            "verify"
+          ]
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.PagedLots.State"
+          },
+          "all": [
+            {
+              "path": "pass",
+              "equals": true
+            },
+            {
+              "path": "command",
+              "equals": "verify"
+            }
+          ],
+          "failOn": "failed",
+          "everyS": 2,
+          "maxS": 240
+        },
+        "note": "census against the page header, dangling walk"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.PagedLots.Start",
+          "args": [
+            "out same"
+          ]
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.PagedLots.State"
+          },
+          "all": [
+            {
+              "path": "pass",
+              "equals": true
+            },
+            {
+              "path": "command",
+              "equals": "out same"
+            }
+          ],
+          "failOn": "failed",
+          "everyS": 2,
+          "maxS": 240
+        },
+        "note": "dense lot, cycle 2 (warm file and resource caches, memory reuse)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.PagedLots.Start",
+          "args": [
+            "drop"
+          ]
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.PagedLots.State"
+          },
+          "all": [
+            {
+              "path": "pass",
+              "equals": true
+            },
+            {
+              "path": "command",
+              "equals": "drop"
+            }
+          ],
+          "failOn": "failed",
+          "everyS": 2,
+          "maxS": 180
+        },
+        "note": "second drop"
+      },
+      {
+        "cmd": "game_state",
+        "waitS": 10,
+        "note": "10 s of play with the lot empty"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.PagedLots.Start",
+          "args": [
+            "in"
+          ]
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.PagedLots.State"
+          },
+          "all": [
+            {
+              "path": "pass",
+              "equals": true
+            },
+            {
+              "path": "command",
+              "equals": "in"
+            }
+          ],
+          "failOn": "failed",
+          "everyS": 2,
+          "maxS": 240
+        },
+        "note": "second page-in; the log gets the \"p1 mem reuse\" line"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.PagedLots.Start",
+          "args": [
+            "verify"
+          ]
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.PagedLots.State"
+          },
+          "all": [
+            {
+              "path": "pass",
+              "equals": true
+            },
+            {
+              "path": "command",
+              "equals": "verify"
+            }
+          ],
+          "failOn": "failed",
+          "everyS": 2,
+          "maxS": 240
+        },
+        "note": "second verify"
+      },
+      {
+        "cmd": "autonomy",
+        "args": {
+          "sim": "household",
+          "enabled": true
+        },
+        "note": "household autonomy back on"
+      },
+      {
+        "cmd": "game_state",
+        "waitS": 30,
+        "note": "30 s of play"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "Repro-atlas-p1-1126"
+        },
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "save_in_progress",
+              "equals": false
+            }
+          ],
+          "everyS": 2,
+          "maxS": 180
+        },
+        "note": "EA save of the world with the lot paged back in"
+      },
+      {
+        "cmd": "load_save",
+        "timeoutS": 600,
+        "args": {
+          "file": "Repro-atlas-p1-1126.sims3",
+          "reload": true
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": true
+            },
+            {
+              "path": "load_file",
+              "equals": "Repro-atlas-p1-1126.sims3"
+            },
+            {
+              "path": "sub_state",
+              "equals": "LiveModeState"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "reload in the same session"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.PagedLots.Start",
+          "args": [
+            "verify"
+          ]
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.PagedLots.State"
+          },
+          "all": [
+            {
+              "path": "pass",
+              "equals": true
+            },
+            {
+              "path": "command",
+              "equals": "verify"
+            }
+          ],
+          "failOn": "failed",
+          "everyS": 2,
+          "maxS": 240
+        },
+        "note": "the reloaded lot against the page header"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.PagedLots.Start",
+          "args": [
+            "clean"
+          ]
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.PagedLots.State"
+          },
+          "all": [
+            {
+              "path": "pass",
+              "equals": true
+            },
+            {
+              "path": "command",
+              "equals": "clean"
+            }
+          ],
+          "failOn": "failed",
+          "everyS": 2,
+          "maxS": 60
+        },
+        "note": "removes every page file and the last-page pointer"
+      }
+    ],
+    "cleanup": [
+      {
+        "cmd": "autonomy",
+        "args": {
+          "sim": "household",
+          "enabled": true
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.PagedLots.Command",
+          "args": [
+            "clean"
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "id": "atlas-8192-load-thinu-8192",
+    "memory": true,
+    "bug": "Boundless Atlas 8192 m patches (its docs/026): load of a thin generated 8192 m world with the all-uniform blend-layer id grid (its docs/017 §2.5; shipped Sunset Valley with its lots and waypoints in the origin quadrant, the rest flat and empty, origin (0, 0), WTXT 8192), with the in-memory patches of atlas.asi [World8192] on",
+    "fix": "atlas.asi [World8192] Routing=1 (seven portal-reference reader hooks), PaintIndex=1 (wide paint tile index, format version 4), PhysicsRoot=1 (physics quadtree root 0xFEFBCC = 8192) + Default.ini SceneQuadTree=8192,512,8; every switch off by default",
+    "save": "menu",
+    "note": "NOT RUN (prepared 2026-11-26). Needs AtlasP0thinU_8192.world in <Documents>\\Electronic Arts\\The Sims 3\\InstalledWorlds (boundless-atlas: node tools/world-empty.ts build ... --size 8192 --thin --uniform-grid, then node tools/world-gen.ts install). Same steps as atlas-p0-load-8192 (Atlas P0 branch): new game to live mode with no household picked, nothing is played and nothing is saved; memory: true logs commit / private / largest free per step. The world keeps EA-format paint (version 3, first 65,536 tiles) and has waypoints only in chunks up to 16,191, so the routing stubs run on a 256 x 256 chunk graph but rebuild nothing above chunk 16,383 and the wide paint path is not read: the job proves install, load and no fallback, not the wide values (those need the strip world and a version-4 map, Atlas docs/026 §7). Household rule: no household is active; nothing here changes a Sim.",
+    "expect": "in_world within 10 min (the step time is the load time); 2 min of camera poses over the origin quadrant and the three far corners with the game still alive; no script error",
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330
+        },
+        "note": "wait at the main menu for the Mod Scripts Found dialog and accept it: a load requested under it never reaches the world (cycle.ts, new-save.ts)"
+      },
+      {
+        "cmd": "game_state",
+        "waitS": 8,
+        "note": "menu quiet"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 600,
+          "accept_all": true,
+          "all_seconds": 600
+        },
+        "note": "the autopilot accepts dialogs of the new-game flow"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "AtlasP0thinU_8192.world",
+          "state": "LiveMode"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 600
+        },
+        "note": "new game in the generated world, live mode; the step time is the load time"
+      },
+      {
+        "cmd": "camera",
+        "args": {},
+        "note": "start pose"
+      },
+      {
+        "cmd": "camera",
+        "args": {
+          "pos": {
+            "x": 0,
+            "y": 600,
+            "z": 0
+          },
+          "target": {
+            "x": 1024,
+            "y": 0,
+            "z": 1024
+          }
+        },
+        "waitS": 30,
+        "note": "origin quadrant"
+      },
+      {
+        "cmd": "camera",
+        "args": {
+          "pos": {
+            "x": 8192,
+            "y": 600,
+            "z": 8192
+          },
+          "target": {
+            "x": 7680,
+            "y": 0,
+            "z": 7680
+          }
+        },
+        "waitS": 30,
+        "note": "far corner"
+      },
+      {
+        "cmd": "camera",
+        "args": {
+          "pos": {
+            "x": 8192,
+            "y": 600,
+            "z": 0
+          },
+          "target": {
+            "x": 7680,
+            "y": 0,
+            "z": 512
+          }
+        },
+        "waitS": 30,
+        "note": "far x edge"
+      },
+      {
+        "cmd": "camera",
+        "args": {
+          "pos": {
+            "x": 0,
+            "y": 600,
+            "z": 8192
+          },
+          "target": {
+            "x": 512,
+            "y": 0,
+            "z": 7680
+          }
+        },
+        "waitS": 30,
+        "note": "far z edge"
+      }
+    ]
+  },
+  {
+    "id": "atlas-8192-load-strip-8192",
+    "memory": true,
+    "bug": "Boundless Atlas 8192 m patches (its docs/026 §9): load of the strip world, the CAW-made flat 4096 m world (4 empty lots, no road, no Sim) grown to 8192 m by the Atlas generator (--strip: uniform id grid, a paint header cell record for every 256 m cell, paint map format version 4 with 262,144 tiles). Two of its lots and 3,973 of its 6,998 waypoints are above routing chunk 16,383, which the 14-bit lot portal reference cannot name",
+    "fix": "atlas.asi [World8192] Routing=1 (seven portal-reference reader hooks), PaintIndex=1 (wide paint tile index, format version 4), PhysicsRoot=1 (physics quadtree root 0xFEFBCC = 8192) + Default.ini SceneQuadTree=8192,512,8; every switch off by default",
+    "save": "menu",
+    "note": "NOT RUN (prepared 2026-11-26). Needs AtlasStrip_8192.world in <Documents>\\Electronic Arts\\The Sims 3\\InstalledWorlds (boundless-atlas: node tools/world-empty.ts build <s3m>/game-copy/worlds/p0/AtlasCawFlat_4096.world <out> --size 8192 --strip, then node tools/world-gen.ts install). New game to live mode with no household picked, nothing is played and nothing is saved; memory: true logs commit / private / largest free per step. The camera visits the four lots: (500, 500) and (3500, 500) below chunk 16,384, (500, 3500) in chunk 27,919 and (4000, 4000) in chunk 32,125. The world needs PaintIndex=1 to load its paint (version 4); the paint counters prove the wide read. The routing counters move only when a portal reader runs: with no Sim that may not happen, which is NOT REACHED for the routing half (the job note says what comes next). Household rule: no household is active; nothing here changes a Sim.",
+    "expect": "in_world within 10 min (the step time is the load time); 2 min of camera poses over the four lots with the game still alive; no script error",
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330
+        },
+        "note": "wait at the main menu for the Mod Scripts Found dialog and accept it: a load requested under it never reaches the world (cycle.ts, new-save.ts)"
+      },
+      {
+        "cmd": "game_state",
+        "waitS": 8,
+        "note": "menu quiet"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 600,
+          "accept_all": true,
+          "all_seconds": 600
+        },
+        "note": "the autopilot accepts dialogs of the new-game flow"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "AtlasStrip_8192.world",
+          "state": "LiveMode"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 600
+        },
+        "note": "new game in the generated world, live mode; the step time is the load time"
+      },
+      {
+        "cmd": "camera",
+        "args": {},
+        "note": "start pose"
+      },
+      {
+        "cmd": "camera",
+        "args": {
+          "pos": {
+            "x": 420,
+            "y": 120,
+            "z": 420
+          },
+          "target": {
+            "x": 500,
+            "y": 0,
+            "z": 500
+          }
+        },
+        "waitS": 30,
+        "note": "lot at (500, 500), chunk 3,855"
+      },
+      {
+        "cmd": "camera",
+        "args": {
+          "pos": {
+            "x": 3420,
+            "y": 120,
+            "z": 420
+          },
+          "target": {
+            "x": 3500,
+            "y": 0,
+            "z": 500
+          }
+        },
+        "waitS": 30,
+        "note": "lot at (3500, 500), chunk 3,949"
+      },
+      {
+        "cmd": "camera",
+        "args": {
+          "pos": {
+            "x": 420,
+            "y": 120,
+            "z": 3420
+          },
+          "target": {
+            "x": 500,
+            "y": 0,
+            "z": 3500
+          }
+        },
+        "waitS": 30,
+        "note": "lot at (500, 3500), chunk 27,919: above the 14-bit range"
+      },
+      {
+        "cmd": "camera",
+        "args": {
+          "pos": {
+            "x": 3920,
+            "y": 120,
+            "z": 3920
+          },
+          "target": {
+            "x": 4000,
+            "y": 0,
+            "z": 4000
+          }
+        },
+        "waitS": 30,
+        "note": "lot at (4000, 4000), chunk 32,125: above the 14-bit range"
+      }
+    ]
+  },
+  {
+    "id": "atlas-loader-a-sv",
+    "memory": true,
+    "bug": "Boundless Atlas docs/023 §9 build A: does our own page-in path for region lots (W1 page check on a worker, the lot load call on its own tick, bound script proxies of the page parked and released a few per tick, scene add after the last init) give the same lot as EA's path, also when a save comes in while it releases? Three pageable lots of Sunset Valley by object count, each paged out and in three times: EA's path, loader A, EA's path again",
+    "fix": "none: a probe. atlas.asi [PagedLots] Probe=1 LoaderA=1 BudgetMs=3 plus the Atlas script mod (mod set atlas-loader-a)",
+    "save": "Baseline-SV",
+    "note": "Never run (written 2026-11-26). Same pattern as atlas-p1-probe-sv (commands started with Atlas.PagedLots.Start and polled with Atlas.PagedLots.State; a result that is not PASS fails the step, a damaged session refuses every later command). Needs the queue key extraAsi (branch feature/atlas-p0-load-1126) and game-copy/atlas-loader-a/atlas.asi + game-copy/mod-sets/atlas-loader-a (boundless-atlas branch feature/loader-a-1126, docs/023 §9.9). Household rule: the probe refuses household lots and lots near or referred to by any Sim; loadA checks the household again (unknown refuses) and releases every parked proxy when a household, selected or unknown Sim comes within FarM or refers to the lot. Household autonomy is off from the first page-out to the last page-in. Dense lot cycle 2 is paced by the harness (Atlas.PagedLots.Pace 1, 10) and saved as Repro-atlas-loader-a-mid-1126 while loader A releases; that save is reloaded and verified at the end. A fourth dense loadA, paced 1 node every 120 ticks, runs over a vacation trip to France (travel_vacation, then travel_home): SaveTravel never sets SaveGameInProgress, so only the SaveBracket drain covers it (docs/023 §9.10.1); the world quit aborts that loadA after the drain, so its page is abandoned and the probe cannot verify it. Saves Repro-atlas-loader-a-1126 and Repro-atlas-loader-a-mid-1126 are TEMP_SAVE names (tools/harness/cleanup.ts removes them); the page files are removed by the clean step. REFUSED is not kill evidence: no lot was pageable at that moment, rerun.",
+    "expect": "inspect, out, drop, in / loadA and verify each log RESULT PASS on all three lots and all three cycles; loadA reports path A and its status line shows the loader idle with last path A; the save taken while loader A releases logs one \"atlas:loadA release-all ... hurry (a save is ...)\" line and, reloaded, verifies; the verify after the final save and reload passes; the travel save taken while loader A releases (vacation trip) logs \"atlas:loadA save-drain ... left=0 (travel-save)\" and the trip home ends with the household back; no script error. Recorded, not gated: \"atlas:loadA summary\" (release ticks, init excess against BudgetMs) beside the cycle-3 \"p1 time in\" / \"p1 time init\" of EA's path, and \"p1 mem reuse\"",
+    "steps": [
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.PagedLots.Start",
+          "args": [
+            "inspect"
+          ]
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.PagedLots.State"
+          },
+          "all": [
+            {
+              "path": "pass",
+              "equals": true
+            },
+            {
+              "path": "command",
+              "equals": "inspect"
+            }
+          ],
+          "failOn": "failed",
+          "everyS": 2,
+          "maxS": 180
+        },
+        "note": "docs/016 §8 read-backs and the list of lots with the reason each is refused or pageable"
+      },
+      {
+        "cmd": "autonomy",
+        "args": {
+          "sim": "household",
+          "enabled": false
+        },
+        "note": "household Sims start nothing by themselves while a lot is out"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.PagedLots.Start",
+          "args": [
+            "out small"
+          ]
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.PagedLots.State"
+          },
+          "all": [
+            {
+              "path": "pass",
+              "equals": true
+            },
+            {
+              "path": "command",
+              "equals": "out small"
+            }
+          ],
+          "failOn": "failed",
+          "everyS": 2,
+          "maxS": 240
+        },
+        "note": "small lot, cycle 1: EA save cycle over one lot into the page package, tokens seeded"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.PagedLots.Start",
+          "args": [
+            "drop"
+          ]
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.PagedLots.State"
+          },
+          "all": [
+            {
+              "path": "pass",
+              "equals": true
+            },
+            {
+              "path": "command",
+              "equals": "drop"
+            }
+          ],
+          "failOn": "failed",
+          "everyS": 2,
+          "maxS": 180
+        },
+        "note": "every object checked one by one, then destroyed through the script destroy path"
+      },
+      {
+        "cmd": "game_state",
+        "waitS": 20,
+        "note": "20 s of play with the lot empty"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.PagedLots.Start",
+          "args": [
+            "in"
+          ]
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.PagedLots.State"
+          },
+          "all": [
+            {
+              "path": "pass",
+              "equals": true
+            },
+            {
+              "path": "command",
+              "equals": "in"
+            }
+          ],
+          "failOn": "failed",
+          "everyS": 2,
+          "maxS": 300
+        },
+        "note": "small lot page-in, EA path, cycle 1 (cold caches)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.PagedLots.Start",
+          "args": [
+            "verify"
+          ]
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.PagedLots.State"
+          },
+          "all": [
+            {
+              "path": "pass",
+              "equals": true
+            },
+            {
+              "path": "command",
+              "equals": "verify"
+            }
+          ],
+          "failOn": "failed",
+          "everyS": 2,
+          "maxS": 240
+        },
+        "note": "census against the page header (ids and classes), dangling walk"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.PagedLots.Start",
+          "args": [
+            "out same"
+          ]
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.PagedLots.State"
+          },
+          "all": [
+            {
+              "path": "pass",
+              "equals": true
+            },
+            {
+              "path": "command",
+              "equals": "out same"
+            }
+          ],
+          "failOn": "failed",
+          "everyS": 2,
+          "maxS": 240
+        },
+        "note": "small lot, cycle 2: EA save cycle over one lot into the page package, tokens seeded"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.PagedLots.Start",
+          "args": [
+            "drop"
+          ]
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.PagedLots.State"
+          },
+          "all": [
+            {
+              "path": "pass",
+              "equals": true
+            },
+            {
+              "path": "command",
+              "equals": "drop"
+            }
+          ],
+          "failOn": "failed",
+          "everyS": 2,
+          "maxS": 180
+        },
+        "note": "every object checked one by one, then destroyed through the script destroy path"
+      },
+      {
+        "cmd": "game_state",
+        "waitS": 10,
+        "note": "10 s of play with the lot empty"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.PagedLots.Start",
+          "args": [
+            "loadA same"
+          ]
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.PagedLots.State"
+          },
+          "all": [
+            {
+              "path": "pass",
+              "equals": true
+            },
+            {
+              "path": "command",
+              "equals": "loadA same"
+            }
+          ],
+          "failOn": "failed",
+          "everyS": 2,
+          "maxS": 300
+        },
+        "note": "small lot page-in, loader A, cycle 2 (warm caches): W1 on a worker, the call on its own tick, parked inits released per BudgetMs"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.PagedLots.Start",
+          "args": [
+            "status"
+          ]
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.PagedLots.State"
+          },
+          "all": [
+            {
+              "path": "pass",
+              "equals": true
+            },
+            {
+              "path": "command",
+              "equals": "status"
+            }
+          ],
+          "failOn": "failed",
+          "everyS": 2,
+          "maxS": 60
+        },
+        "note": "loader state after loadA: idle, last path A (the \"atlas:loadA status\" line)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.PagedLots.Start",
+          "args": [
+            "verify"
+          ]
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.PagedLots.State"
+          },
+          "all": [
+            {
+              "path": "pass",
+              "equals": true
+            },
+            {
+              "path": "command",
+              "equals": "verify"
+            }
+          ],
+          "failOn": "failed",
+          "everyS": 2,
+          "maxS": 240
+        },
+        "note": "census against the page header (ids and classes), dangling walk"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.PagedLots.Start",
+          "args": [
+            "out same"
+          ]
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.PagedLots.State"
+          },
+          "all": [
+            {
+              "path": "pass",
+              "equals": true
+            },
+            {
+              "path": "command",
+              "equals": "out same"
+            }
+          ],
+          "failOn": "failed",
+          "everyS": 2,
+          "maxS": 240
+        },
+        "note": "small lot, cycle 3: EA save cycle over one lot into the page package, tokens seeded"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.PagedLots.Start",
+          "args": [
+            "drop"
+          ]
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.PagedLots.State"
+          },
+          "all": [
+            {
+              "path": "pass",
+              "equals": true
+            },
+            {
+              "path": "command",
+              "equals": "drop"
+            }
+          ],
+          "failOn": "failed",
+          "everyS": 2,
+          "maxS": 180
+        },
+        "note": "every object checked one by one, then destroyed through the script destroy path"
+      },
+      {
+        "cmd": "game_state",
+        "waitS": 10,
+        "note": "10 s of play with the lot empty"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.PagedLots.Start",
+          "args": [
+            "in"
+          ]
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.PagedLots.State"
+          },
+          "all": [
+            {
+              "path": "pass",
+              "equals": true
+            },
+            {
+              "path": "command",
+              "equals": "in"
+            }
+          ],
+          "failOn": "failed",
+          "everyS": 2,
+          "maxS": 300
+        },
+        "note": "small lot page-in, EA path, cycle 3 (warm caches): the timing pair for cycle 2"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.PagedLots.Start",
+          "args": [
+            "verify"
+          ]
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.PagedLots.State"
+          },
+          "all": [
+            {
+              "path": "pass",
+              "equals": true
+            },
+            {
+              "path": "command",
+              "equals": "verify"
+            }
+          ],
+          "failOn": "failed",
+          "everyS": 2,
+          "maxS": 240
+        },
+        "note": "census against the page header (ids and classes), dangling walk"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.PagedLots.Start",
+          "args": [
+            "out median"
+          ]
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.PagedLots.State"
+          },
+          "all": [
+            {
+              "path": "pass",
+              "equals": true
+            },
+            {
+              "path": "command",
+              "equals": "out median"
+            }
+          ],
+          "failOn": "failed",
+          "everyS": 2,
+          "maxS": 240
+        },
+        "note": "median lot, cycle 1: EA save cycle over one lot into the page package, tokens seeded"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.PagedLots.Start",
+          "args": [
+            "drop"
+          ]
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.PagedLots.State"
+          },
+          "all": [
+            {
+              "path": "pass",
+              "equals": true
+            },
+            {
+              "path": "command",
+              "equals": "drop"
+            }
+          ],
+          "failOn": "failed",
+          "everyS": 2,
+          "maxS": 180
+        },
+        "note": "every object checked one by one, then destroyed through the script destroy path"
+      },
+      {
+        "cmd": "game_state",
+        "waitS": 20,
+        "note": "20 s of play with the lot empty"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.PagedLots.Start",
+          "args": [
+            "in"
+          ]
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.PagedLots.State"
+          },
+          "all": [
+            {
+              "path": "pass",
+              "equals": true
+            },
+            {
+              "path": "command",
+              "equals": "in"
+            }
+          ],
+          "failOn": "failed",
+          "everyS": 2,
+          "maxS": 300
+        },
+        "note": "median lot page-in, EA path, cycle 1 (cold caches)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.PagedLots.Start",
+          "args": [
+            "verify"
+          ]
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.PagedLots.State"
+          },
+          "all": [
+            {
+              "path": "pass",
+              "equals": true
+            },
+            {
+              "path": "command",
+              "equals": "verify"
+            }
+          ],
+          "failOn": "failed",
+          "everyS": 2,
+          "maxS": 240
+        },
+        "note": "census against the page header (ids and classes), dangling walk"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.PagedLots.Start",
+          "args": [
+            "out same"
+          ]
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.PagedLots.State"
+          },
+          "all": [
+            {
+              "path": "pass",
+              "equals": true
+            },
+            {
+              "path": "command",
+              "equals": "out same"
+            }
+          ],
+          "failOn": "failed",
+          "everyS": 2,
+          "maxS": 240
+        },
+        "note": "median lot, cycle 2: EA save cycle over one lot into the page package, tokens seeded"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.PagedLots.Start",
+          "args": [
+            "drop"
+          ]
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.PagedLots.State"
+          },
+          "all": [
+            {
+              "path": "pass",
+              "equals": true
+            },
+            {
+              "path": "command",
+              "equals": "drop"
+            }
+          ],
+          "failOn": "failed",
+          "everyS": 2,
+          "maxS": 180
+        },
+        "note": "every object checked one by one, then destroyed through the script destroy path"
+      },
+      {
+        "cmd": "game_state",
+        "waitS": 10,
+        "note": "10 s of play with the lot empty"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.PagedLots.Start",
+          "args": [
+            "loadA same"
+          ]
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.PagedLots.State"
+          },
+          "all": [
+            {
+              "path": "pass",
+              "equals": true
+            },
+            {
+              "path": "command",
+              "equals": "loadA same"
+            }
+          ],
+          "failOn": "failed",
+          "everyS": 2,
+          "maxS": 300
+        },
+        "note": "median lot page-in, loader A, cycle 2 (warm caches): W1 on a worker, the call on its own tick, parked inits released per BudgetMs"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.PagedLots.Start",
+          "args": [
+            "status"
+          ]
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.PagedLots.State"
+          },
+          "all": [
+            {
+              "path": "pass",
+              "equals": true
+            },
+            {
+              "path": "command",
+              "equals": "status"
+            }
+          ],
+          "failOn": "failed",
+          "everyS": 2,
+          "maxS": 60
+        },
+        "note": "loader state after loadA: idle, last path A (the \"atlas:loadA status\" line)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.PagedLots.Start",
+          "args": [
+            "verify"
+          ]
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.PagedLots.State"
+          },
+          "all": [
+            {
+              "path": "pass",
+              "equals": true
+            },
+            {
+              "path": "command",
+              "equals": "verify"
+            }
+          ],
+          "failOn": "failed",
+          "everyS": 2,
+          "maxS": 240
+        },
+        "note": "census against the page header (ids and classes), dangling walk"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.PagedLots.Start",
+          "args": [
+            "out same"
+          ]
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.PagedLots.State"
+          },
+          "all": [
+            {
+              "path": "pass",
+              "equals": true
+            },
+            {
+              "path": "command",
+              "equals": "out same"
+            }
+          ],
+          "failOn": "failed",
+          "everyS": 2,
+          "maxS": 240
+        },
+        "note": "median lot, cycle 3: EA save cycle over one lot into the page package, tokens seeded"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.PagedLots.Start",
+          "args": [
+            "drop"
+          ]
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.PagedLots.State"
+          },
+          "all": [
+            {
+              "path": "pass",
+              "equals": true
+            },
+            {
+              "path": "command",
+              "equals": "drop"
+            }
+          ],
+          "failOn": "failed",
+          "everyS": 2,
+          "maxS": 180
+        },
+        "note": "every object checked one by one, then destroyed through the script destroy path"
+      },
+      {
+        "cmd": "game_state",
+        "waitS": 10,
+        "note": "10 s of play with the lot empty"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.PagedLots.Start",
+          "args": [
+            "in"
+          ]
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.PagedLots.State"
+          },
+          "all": [
+            {
+              "path": "pass",
+              "equals": true
+            },
+            {
+              "path": "command",
+              "equals": "in"
+            }
+          ],
+          "failOn": "failed",
+          "everyS": 2,
+          "maxS": 300
+        },
+        "note": "median lot page-in, EA path, cycle 3 (warm caches): the timing pair for cycle 2"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.PagedLots.Start",
+          "args": [
+            "verify"
+          ]
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.PagedLots.State"
+          },
+          "all": [
+            {
+              "path": "pass",
+              "equals": true
+            },
+            {
+              "path": "command",
+              "equals": "verify"
+            }
+          ],
+          "failOn": "failed",
+          "everyS": 2,
+          "maxS": 240
+        },
+        "note": "census against the page header (ids and classes), dangling walk"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.PagedLots.Start",
+          "args": [
+            "out dense"
+          ]
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.PagedLots.State"
+          },
+          "all": [
+            {
+              "path": "pass",
+              "equals": true
+            },
+            {
+              "path": "command",
+              "equals": "out dense"
+            }
+          ],
+          "failOn": "failed",
+          "everyS": 2,
+          "maxS": 240
+        },
+        "note": "dense lot, cycle 1: EA save cycle over one lot into the page package, tokens seeded"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.PagedLots.Start",
+          "args": [
+            "drop"
+          ]
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.PagedLots.State"
+          },
+          "all": [
+            {
+              "path": "pass",
+              "equals": true
+            },
+            {
+              "path": "command",
+              "equals": "drop"
+            }
+          ],
+          "failOn": "failed",
+          "everyS": 2,
+          "maxS": 180
+        },
+        "note": "every object checked one by one, then destroyed through the script destroy path"
+      },
+      {
+        "cmd": "game_state",
+        "waitS": 20,
+        "note": "20 s of play with the lot empty"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.PagedLots.Start",
+          "args": [
+            "in"
+          ]
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.PagedLots.State"
+          },
+          "all": [
+            {
+              "path": "pass",
+              "equals": true
+            },
+            {
+              "path": "command",
+              "equals": "in"
+            }
+          ],
+          "failOn": "failed",
+          "everyS": 2,
+          "maxS": 300
+        },
+        "note": "dense lot page-in, EA path, cycle 1 (cold caches)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.PagedLots.Start",
+          "args": [
+            "verify"
+          ]
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.PagedLots.State"
+          },
+          "all": [
+            {
+              "path": "pass",
+              "equals": true
+            },
+            {
+              "path": "command",
+              "equals": "verify"
+            }
+          ],
+          "failOn": "failed",
+          "everyS": 2,
+          "maxS": 240
+        },
+        "note": "census against the page header (ids and classes), dangling walk"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.PagedLots.Start",
+          "args": [
+            "out same"
+          ]
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.PagedLots.State"
+          },
+          "all": [
+            {
+              "path": "pass",
+              "equals": true
+            },
+            {
+              "path": "command",
+              "equals": "out same"
+            }
+          ],
+          "failOn": "failed",
+          "everyS": 2,
+          "maxS": 240
+        },
+        "note": "dense lot, cycle 2: EA save cycle over one lot into the page package, tokens seeded"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.PagedLots.Start",
+          "args": [
+            "drop"
+          ]
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.PagedLots.State"
+          },
+          "all": [
+            {
+              "path": "pass",
+              "equals": true
+            },
+            {
+              "path": "command",
+              "equals": "drop"
+            }
+          ],
+          "failOn": "failed",
+          "everyS": 2,
+          "maxS": 180
+        },
+        "note": "every object checked one by one, then destroyed through the script destroy path"
+      },
+      {
+        "cmd": "game_state",
+        "waitS": 10,
+        "note": "10 s of play with the lot empty"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.PagedLots.Pace",
+          "args": [
+            1,
+            10
+          ]
+        },
+        "note": "harness pace for the next loadA: 1 node every 10 ticks holds the dense lot open for many seconds"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.PagedLots.Start",
+          "args": [
+            "loadA same"
+          ]
+        },
+        "waitS": 4,
+        "note": "loader A started and not awaited: the save goes in while it releases"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "Repro-atlas-loader-a-mid-1126"
+        },
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "save_in_progress",
+              "equals": false
+            }
+          ],
+          "everyS": 2,
+          "maxS": 180
+        },
+        "note": "EA save while parked proxies wait: the save nets release them first (\"atlas:loadA release-all ... hurry (a save is ...)\"); reloaded and verified at the end"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.PagedLots.State"
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.PagedLots.State"
+          },
+          "all": [
+            {
+              "path": "pass",
+              "equals": true
+            },
+            {
+              "path": "command",
+              "equals": "loadA same"
+            }
+          ],
+          "failOn": "failed",
+          "everyS": 2,
+          "maxS": 600
+        },
+        "note": "loader A finishes after the save"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.PagedLots.Pace",
+          "args": [
+            0,
+            0
+          ]
+        },
+        "note": "harness pace off"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.PagedLots.Start",
+          "args": [
+            "status"
+          ]
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.PagedLots.State"
+          },
+          "all": [
+            {
+              "path": "pass",
+              "equals": true
+            },
+            {
+              "path": "command",
+              "equals": "status"
+            }
+          ],
+          "failOn": "failed",
+          "everyS": 2,
+          "maxS": 60
+        },
+        "note": "loader state after loadA: idle, last path A (the \"atlas:loadA status\" line)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.PagedLots.Start",
+          "args": [
+            "verify"
+          ]
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.PagedLots.State"
+          },
+          "all": [
+            {
+              "path": "pass",
+              "equals": true
+            },
+            {
+              "path": "command",
+              "equals": "verify"
+            }
+          ],
+          "failOn": "failed",
+          "everyS": 2,
+          "maxS": 240
+        },
+        "note": "census against the page header (ids and classes), dangling walk"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.PagedLots.Start",
+          "args": [
+            "out same"
+          ]
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.PagedLots.State"
+          },
+          "all": [
+            {
+              "path": "pass",
+              "equals": true
+            },
+            {
+              "path": "command",
+              "equals": "out same"
+            }
+          ],
+          "failOn": "failed",
+          "everyS": 2,
+          "maxS": 240
+        },
+        "note": "dense lot, cycle 3: EA save cycle over one lot into the page package, tokens seeded"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.PagedLots.Start",
+          "args": [
+            "drop"
+          ]
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.PagedLots.State"
+          },
+          "all": [
+            {
+              "path": "pass",
+              "equals": true
+            },
+            {
+              "path": "command",
+              "equals": "drop"
+            }
+          ],
+          "failOn": "failed",
+          "everyS": 2,
+          "maxS": 180
+        },
+        "note": "every object checked one by one, then destroyed through the script destroy path"
+      },
+      {
+        "cmd": "game_state",
+        "waitS": 10,
+        "note": "10 s of play with the lot empty"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.PagedLots.Start",
+          "args": [
+            "in"
+          ]
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.PagedLots.State"
+          },
+          "all": [
+            {
+              "path": "pass",
+              "equals": true
+            },
+            {
+              "path": "command",
+              "equals": "in"
+            }
+          ],
+          "failOn": "failed",
+          "everyS": 2,
+          "maxS": 300
+        },
+        "note": "dense lot page-in, EA path, cycle 3 (warm caches): the timing pair for cycle 2"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.PagedLots.Start",
+          "args": [
+            "verify"
+          ]
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.PagedLots.State"
+          },
+          "all": [
+            {
+              "path": "pass",
+              "equals": true
+            },
+            {
+              "path": "command",
+              "equals": "verify"
+            }
+          ],
+          "failOn": "failed",
+          "everyS": 2,
+          "maxS": 240
+        },
+        "note": "census against the page header (ids and classes), dangling walk"
+      },
+      {
+        "cmd": "autonomy",
+        "args": {
+          "sim": "household",
+          "enabled": true
+        },
+        "note": "household autonomy back on"
+      },
+      {
+        "cmd": "game_state",
+        "waitS": 30,
+        "note": "30 s of play"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "Repro-atlas-loader-a-1126"
+        },
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "save_in_progress",
+              "equals": false
+            }
+          ],
+          "everyS": 2,
+          "maxS": 180
+        },
+        "note": "EA save of the world with the lot paged back in"
+      },
+      {
+        "cmd": "load_save",
+        "timeoutS": 600,
+        "args": {
+          "file": "Repro-atlas-loader-a-1126.sims3",
+          "reload": true
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": true
+            },
+            {
+              "path": "load_file",
+              "equals": "Repro-atlas-loader-a-1126.sims3"
+            },
+            {
+              "path": "sub_state",
+              "equals": "LiveModeState"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "reload in the same session"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.PagedLots.Start",
+          "args": [
+            "verify"
+          ]
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.PagedLots.State"
+          },
+          "all": [
+            {
+              "path": "pass",
+              "equals": true
+            },
+            {
+              "path": "command",
+              "equals": "verify"
+            }
+          ],
+          "failOn": "failed",
+          "everyS": 2,
+          "maxS": 240
+        },
+        "note": "the reloaded lot against the page header"
+      },
+      {
+        "cmd": "load_save",
+        "timeoutS": 600,
+        "args": {
+          "file": "Repro-atlas-loader-a-mid-1126.sims3",
+          "reload": true
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": true
+            },
+            {
+              "path": "load_file",
+              "equals": "Repro-atlas-loader-a-mid-1126.sims3"
+            },
+            {
+              "path": "sub_state",
+              "equals": "LiveModeState"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "reload of the save taken while loader A was releasing"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.PagedLots.Start",
+          "args": [
+            "verify"
+          ]
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.PagedLots.State"
+          },
+          "all": [
+            {
+              "path": "pass",
+              "equals": true
+            },
+            {
+              "path": "command",
+              "equals": "verify"
+            }
+          ],
+          "failOn": "failed",
+          "everyS": 2,
+          "maxS": 240
+        },
+        "note": "the dense lot as the mid-release save holds it, against the page header"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.PagedLots.Start",
+          "args": [
+            "out dense"
+          ]
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.PagedLots.State"
+          },
+          "all": [
+            {
+              "path": "pass",
+              "equals": true
+            },
+            {
+              "path": "command",
+              "equals": "out dense"
+            }
+          ],
+          "failOn": "failed",
+          "everyS": 2,
+          "maxS": 240
+        },
+        "note": "dense lot, travel cycle: page-out again for the travel save test"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.PagedLots.Start",
+          "args": [
+            "drop"
+          ]
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.PagedLots.State"
+          },
+          "all": [
+            {
+              "path": "pass",
+              "equals": true
+            },
+            {
+              "path": "command",
+              "equals": "drop"
+            }
+          ],
+          "failOn": "failed",
+          "everyS": 2,
+          "maxS": 180
+        },
+        "note": "every object checked one by one, then destroyed through the script destroy path"
+      },
+      {
+        "cmd": "game_state",
+        "waitS": 10,
+        "note": "10 s of play with the lot empty"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.PagedLots.Pace",
+          "args": [
+            1,
+            120
+          ]
+        },
+        "note": "harness pace: 1 node every 120 ticks, so loader A is still releasing when the travel save runs"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.PagedLots.Start",
+          "args": [
+            "loadA same"
+          ]
+        },
+        "waitS": 4,
+        "note": "loader A started and not awaited: the travel save comes while it releases (the world quit then aborts it after the drain)"
+      },
+      {
+        "cmd": "travel_vacation",
+        "timeoutS": 300,
+        "args": {
+          "world": "france",
+          "days": 2
+        },
+        "waitS": 5,
+        "until": {
+          "cmd": "travel_state",
+          "timeoutS": 300,
+          "all": [
+            {
+              "path": "on_vacation",
+              "equals": true
+            },
+            {
+              "path": "in_travel",
+              "equals": false
+            },
+            {
+              "path": "household"
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "travel save (SaveTravel) while parked proxies wait: the save prefix drains them (\"atlas:loadA save-drain ... (travel-save)\")"
+      },
+      {
+        "cmd": "travel_home",
+        "timeoutS": 300,
+        "waitS": 5,
+        "until": {
+          "cmd": "travel_state",
+          "timeoutS": 300,
+          "all": [
+            {
+              "path": "on_vacation",
+              "equals": false
+            },
+            {
+              "path": "in_travel",
+              "equals": false
+            },
+            {
+              "path": "household"
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "back to Sunset Valley from the travel save: the dense lot as the drained save holds it (no probe verify: the page was abandoned at the world quit)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.PagedLots.Pace",
+          "args": [
+            0,
+            0
+          ]
+        },
+        "note": "harness pace off"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.PagedLots.Start",
+          "args": [
+            "clean"
+          ]
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.PagedLots.State"
+          },
+          "all": [
+            {
+              "path": "pass",
+              "equals": true
+            },
+            {
+              "path": "command",
+              "equals": "clean"
+            }
+          ],
+          "failOn": "failed",
+          "everyS": 2,
+          "maxS": 60
+        },
+        "note": "removes every page file and the last-page pointer"
+      }
+    ],
+    "cleanup": [
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.PagedLots.Pace",
+          "args": [
+            0,
+            0
+          ]
+        },
+        "note": "harness pace off"
+      },
+      {
+        "cmd": "autonomy",
+        "args": {
+          "sim": "household",
+          "enabled": true
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.PagedLots.Command",
+          "args": [
+            "clean"
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "id": "atlas-rings-fog-sv",
+    "memory": false,
+    "bug": "Boundless Atlas docs/029 rings build: does EA take our fog inputs at three camera distances, does the imposter pager veto, free and re-show far lots, and does the save guard allow a save with a paged lot and refuse one while a block is set?",
+    "fix": "none: a probe of atlas.asi 0.2.2-rings [Rings] Fog=1 ImposterPager=1 EdgeClouds=1 D1Rings=1, [PagedLots] Probe=1 SaveGuard=1, plus the Atlas script mod (mod set atlas-rings, build rings-2)",
+    "save": "Baseline-SV",
+    "note": "Never run (written 2026-11-26, review fixes same day). D1Rings=1 on purpose: Sunset Valley is about 2 km wide, so with the default 4 nothing would be D0; with 1, lots more than one 512 m square from every viewer point are vetoed and the fog runs 0-512 m (thick on purpose, for the look). Viewer points: camera target, household, selected and unknown-scope Sims. Camera at three distances (about 40 m, 400 m, the 600 m-high corner view) with a status call each (logs EA's FogParams read-back) and a screenshot; then the target to two opposite corners so lots enter and leave D0 (veto, drop, reshow, shown lines). Save part: P1 page-out of a small lot and drop (the lot is paged), EA save Repro-atlas-rings-paged-1126 (allowed, paged=1), harness block on (Atlas.Rings.TestBlock true), EA save Repro-atlas-rings-refused-1126 (refused with code 4281420; EA's error dialog closed with OK), block off, P1 page-in and verify, clean. Both saves are TEMP_SAVE names; the refused one must not exist on disk. Refused-save outcome: EA's save-failed dialog with error code 4281420 plus the Atlas notification is the expected path; a finding is a ScriptError (any), a dialog other than save-failed (record its label), a missing notification line, or a Repro-atlas-rings-refused-1126 file on disk. Then the paged save is reloaded (imposters back, no leftover effects) and the three [Rings] switches are written off at runtime (fog restored, veto lifted, clouds cleared). Household rule: household Sims are viewer points, the home and active lots are exempt, the pager only hides pictures; P1 refuses household lots; household autonomy off while the lot is out.",
+    "expect": "atlas.log: start line with all four switches on and shape 12/12, fog apply and four or more read-backs (at least one match), imposter veto / drop / reshow / shown lines, clouds effect line (or SKIP without Island Paradise), save allow with paged=1, a save refuse from harness-test, P1 drop / in / verify PASS, no FAULT. Screenshots near / mid / far / corner-a / corner-b for the fog and cloud look on the Apex bridge (recorded, not gated: Apex draws the frame).",
+    "steps": [
+      {
+        "cmd": "game_state",
+        "waitS": 20,
+        "note": "world loaded; the rings task starts with the world (script ready line)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.Rings.Status"
+        },
+        "waitS": 2,
+        "note": "counters at the start; first pager update and fog apply are logged by now"
+      },
+      {
+        "cmd": "camera",
+        "args": {
+          "pos": {
+            "x": 1000,
+            "y": 30,
+            "z": 1030
+          },
+          "target": {
+            "x": 1000,
+            "y": 0,
+            "z": 1000
+          }
+        },
+        "waitS": 10,
+        "note": "near: about 40 m from the target (zoom factor 0: near pair)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.Rings.Status"
+        },
+        "waitS": 2,
+        "note": "fog read-back near"
+      },
+      {
+        "cmd": "screenshot",
+        "args": {
+          "name": "atlas-rings-fog-near"
+        },
+        "waitS": 2,
+        "optional": true,
+        "note": "fog look near"
+      },
+      {
+        "cmd": "camera",
+        "args": {
+          "pos": {
+            "x": 1000,
+            "y": 250,
+            "z": 1300
+          },
+          "target": {
+            "x": 1000,
+            "y": 0,
+            "z": 1000
+          }
+        },
+        "waitS": 10,
+        "note": "mid: about 400 m from the target"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.Rings.Status"
+        },
+        "waitS": 2,
+        "note": "fog read-back mid"
+      },
+      {
+        "cmd": "screenshot",
+        "args": {
+          "name": "atlas-rings-fog-mid"
+        },
+        "waitS": 2,
+        "optional": true,
+        "note": "fog look mid"
+      },
+      {
+        "cmd": "camera",
+        "args": {
+          "pos": {
+            "x": 0,
+            "y": 600,
+            "z": 0
+          },
+          "target": {
+            "x": 1000,
+            "y": 0,
+            "z": 1000
+          }
+        },
+        "waitS": 15,
+        "note": "far: the corner view of camera-zoom-memory (the game clamps the height; zoom factor 1: far pair = ours)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.Rings.Status"
+        },
+        "waitS": 2,
+        "note": "fog read-back far"
+      },
+      {
+        "cmd": "screenshot",
+        "args": {
+          "name": "atlas-rings-fog-far"
+        },
+        "waitS": 2,
+        "optional": true,
+        "note": "fog and clouds look far"
+      },
+      {
+        "cmd": "camera",
+        "args": {
+          "pos": {
+            "x": 200,
+            "y": 300,
+            "z": 200
+          },
+          "target": {
+            "x": 300,
+            "y": 0,
+            "z": 300
+          }
+        },
+        "waitS": 20,
+        "note": "target to one corner: lots on the far side enter D0 (veto, drop), lots near this corner leave it"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.Rings.Status"
+        },
+        "waitS": 2,
+        "note": "pager counters, corner a"
+      },
+      {
+        "cmd": "screenshot",
+        "args": {
+          "name": "atlas-rings-corner-a"
+        },
+        "waitS": 2,
+        "optional": true,
+        "note": "far lots without imposters, cloud bank at the D1 border"
+      },
+      {
+        "cmd": "camera",
+        "args": {
+          "pos": {
+            "x": 1800,
+            "y": 300,
+            "z": 1800
+          },
+          "target": {
+            "x": 1700,
+            "y": 0,
+            "z": 1700
+          }
+        },
+        "waitS": 20,
+        "note": "target to the opposite corner: the vetoed lots come back (reshow, shown)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.Rings.Status"
+        },
+        "waitS": 2,
+        "note": "pager counters, corner b"
+      },
+      {
+        "cmd": "screenshot",
+        "args": {
+          "name": "atlas-rings-corner-b"
+        },
+        "waitS": 2,
+        "optional": true,
+        "note": "imposters back on the other side"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.PagedLots.Start",
+          "args": [
+            "inspect"
+          ]
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.PagedLots.State"
+          },
+          "all": [
+            {
+              "path": "pass",
+              "equals": true
+            },
+            {
+              "path": "command",
+              "equals": "inspect"
+            }
+          ],
+          "failOn": "failed",
+          "everyS": 2,
+          "maxS": 180
+        },
+        "note": "P1 read-backs and the list of pageable lots"
+      },
+      {
+        "cmd": "autonomy",
+        "args": {
+          "sim": "household",
+          "enabled": false
+        },
+        "note": "household Sims start nothing by themselves while a lot is out"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.PagedLots.Start",
+          "args": [
+            "out small"
+          ]
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.PagedLots.State"
+          },
+          "all": [
+            {
+              "path": "pass",
+              "equals": true
+            },
+            {
+              "path": "command",
+              "equals": "out small"
+            }
+          ],
+          "failOn": "failed",
+          "everyS": 2,
+          "maxS": 240
+        },
+        "note": "page-out of a small far lot"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.PagedLots.Start",
+          "args": [
+            "drop"
+          ]
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.PagedLots.State"
+          },
+          "all": [
+            {
+              "path": "pass",
+              "equals": true
+            },
+            {
+              "path": "command",
+              "equals": "drop"
+            }
+          ],
+          "failOn": "failed",
+          "everyS": 2,
+          "maxS": 180
+        },
+        "note": "the lot is now paged: atlas:saveguard paged ... on"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "Repro-atlas-rings-paged-1126"
+        },
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "save_in_progress",
+              "equals": false
+            }
+          ],
+          "everyS": 2,
+          "maxS": 180
+        },
+        "note": "save with a paged lot and no block: allowed (atlas:saveguard allow ... paged=1), lot+0xBA held if it was set"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.Rings.TestBlock",
+          "args": [
+            true
+          ]
+        },
+        "waitS": 1,
+        "note": "block source harness-test on"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "Repro-atlas-rings-refused-1126"
+        },
+        "waitS": 10,
+        "note": "refused at 0x742A50 (code 4281420); no until: EA's error dialog keeps the save flag until it is closed"
+      },
+      {
+        "cmd": "respond_dialog",
+        "args": {
+          "button": "OK"
+        },
+        "waitS": 3,
+        "optional": true,
+        "note": "close EA's save-failed dialog (its label and code go in the job notes)"
+      },
+      {
+        "cmd": "game_state",
+        "waitS": 3,
+        "note": "the rings task reads the refusal: atlas:saveguard notify src=3 shown, and the player sees the Atlas notification (your last save is intact)"
+      },
+      {
+        "cmd": "game_state",
+        "waitS": 2,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "save_in_progress",
+              "equals": false
+            }
+          ],
+          "everyS": 2,
+          "maxS": 60
+        },
+        "note": "the refused save is over"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.Rings.TestBlock",
+          "args": [
+            false
+          ]
+        },
+        "waitS": 1,
+        "note": "block off"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.PagedLots.Start",
+          "args": [
+            "in"
+          ]
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.PagedLots.State"
+          },
+          "all": [
+            {
+              "path": "pass",
+              "equals": true
+            },
+            {
+              "path": "command",
+              "equals": "in"
+            }
+          ],
+          "failOn": "failed",
+          "everyS": 2,
+          "maxS": 300
+        },
+        "note": "page-in, EA path: atlas:saveguard paged ... off"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.PagedLots.Start",
+          "args": [
+            "verify"
+          ]
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.PagedLots.State"
+          },
+          "all": [
+            {
+              "path": "pass",
+              "equals": true
+            },
+            {
+              "path": "command",
+              "equals": "verify"
+            }
+          ],
+          "failOn": "failed",
+          "everyS": 2,
+          "maxS": 240
+        },
+        "note": "census against the page header, dangling walk"
+      },
+      {
+        "cmd": "autonomy",
+        "args": {
+          "sim": "household",
+          "enabled": true
+        },
+        "note": "household autonomy back on"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.PagedLots.Start",
+          "args": [
+            "clean"
+          ]
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.PagedLots.State"
+          },
+          "all": [
+            {
+              "path": "pass",
+              "equals": true
+            },
+            {
+              "path": "command",
+              "equals": "clean"
+            }
+          ],
+          "failOn": "failed",
+          "everyS": 2,
+          "maxS": 60
+        },
+        "note": "removes the page files"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.Rings.Status"
+        },
+        "waitS": 2,
+        "note": "final counters: refused=1, allowed >= 1"
+      },
+      {
+        "cmd": "load_save",
+        "timeoutS": 600,
+        "args": {
+          "file": "Repro-atlas-rings-paged-1126.sims3",
+          "reload": true
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": true
+            },
+            {
+              "path": "load_file",
+              "equals": "Repro-atlas-rings-paged-1126.sims3"
+            },
+            {
+              "path": "sub_state",
+              "equals": "LiveModeState"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "reload the save made with a paged lot and the veto lifted: the world comes back with its imposters and no leftover effects (world start clears blocks, paged list, veto set)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.Rings.Leftovers"
+        },
+        "waitS": 2,
+        "note": "clouds the script holds right after the load (re-placed only by this session), d0, shown"
+      },
+      {
+        "cmd": "camera",
+        "args": {
+          "pos": {
+            "x": 200,
+            "y": 300,
+            "z": 200
+          },
+          "target": {
+            "x": 300,
+            "y": 0,
+            "z": 300
+          }
+        },
+        "waitS": 20,
+        "note": "corner a again after the reload: imposters vetoed again, the saved world drew them"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.Rings.Status"
+        },
+        "waitS": 2,
+        "note": "pager counters after the reload"
+      },
+      {
+        "cmd": "screenshot",
+        "args": {
+          "name": "atlas-rings-reload-corner-a"
+        },
+        "waitS": 2,
+        "optional": true,
+        "note": "imposters and clouds after the reload"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.Rings.IniSet",
+          "args": [
+            0,
+            0
+          ]
+        },
+        "waitS": 1,
+        "note": "switch-off: Fog=0 written to atlas.ini"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.Rings.IniSet",
+          "args": [
+            1,
+            0
+          ]
+        },
+        "waitS": 1,
+        "note": "switch-off: ImposterPager=0"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.Rings.IniSet",
+          "args": [
+            2,
+            0
+          ]
+        },
+        "waitS": 20,
+        "note": "switch-off: EdgeClouds=0; 200 ticks for the re-read: fog restore, imp set why=switch-off, clouds cleared"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.Rings.Status"
+        },
+        "waitS": 2,
+        "note": "counters after switch-off"
+      },
+      {
+        "cmd": "screenshot",
+        "args": {
+          "name": "atlas-rings-switch-off"
+        },
+        "waitS": 2,
+        "optional": true,
+        "note": "EA fog and every imposter back"
+      }
+    ]
+  },
+  {
+    "id": "atlas-frozen-sim-hold-sv",
+    "memory": false,
+    "fix": "none: a test of Boundless Atlas FZ-1 (atlas.asi [Regions] FreezeLeftBehind plus the Atlas script mod, mod set atlas-frozen)",
+    "save": "Baseline-SV",
+    "bug": "Boundless Atlas docs/022 §11.3 / §11.4 (FZ-1): a household Sim held still in the running main world for 2 sim-days must come back exactly as it was, with every stored time and timer moved by the hold time (rule R)",
+    "note": "Never run (written 2026-11-26 without the game, repinned to 0.1.1-fz1 after the rule review). Needs the queue key extraAsi (branch feature/atlas-p0-load-1126), game-copy/atlas-frozen/atlas.asi and game-copy/mod-sets/atlas-frozen. Household rule: only the household member that is not selected is held, on purpose; the selected member and every NPC are untouched by the hold (all guards act on the held set only; the selected member's motives are topped up by the test, never the held Sim's). The compare is the mod's own: at the hold it snapshots motives, buffs, age and aging counter, relationship values and STC, occupation fields, its timers (the aging state's included) and every listed stamp; at the release it moves that snapshot by the same rules and compares (atlas:freeze check PASS, diffs 0). The vanilla twin is the control job atlas-frozen-sim-control-sv.",
+    "expect": "hold RESULT PASS; after 48 sim-hours the auto release logs RESULT PASS release with H = 108000 ticks (48.00 h) and check PASS with diffs 0; guard hits pump > 0; release pending 0; no atlas:freeze ERROR, hook-refused, RESULT FAIL, REFUSED, unhide-skip, release-retry or selected line; no script error",
+    "steps": [
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.Freeze.State"
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.Freeze.State"
+          },
+          "all": [
+            {
+              "path": "on",
+              "equals": true
+            },
+            {
+              "path": "errors",
+              "equals": 0
+            }
+          ],
+          "everyS": 2,
+          "maxS": 60
+        },
+        "note": "the script half booted with [Regions] FreezeLeftBehind=1 (all swaps in, self-check PASS: atlas.log startup line)"
+      },
+      {
+        "cmd": "autonomy",
+        "args": {
+          "sim": "household",
+          "enabled": false
+        },
+        "waitS": 1,
+        "note": "household autonomy off for the whole job: the held Sim's autonomy search and queue are not part of FZ-1 (Atlas docs/022 §11.4 gaps), and its partner must not start socials with it"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.Freeze.Command",
+          "args": [
+            "hold auto 48"
+          ]
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.Freeze.State"
+          },
+          "all": [
+            {
+              "path": "command",
+              "equals": "hold"
+            },
+            {
+              "path": "pass",
+              "equals": true
+            },
+            {
+              "path": "held",
+              "equals": 1
+            }
+          ],
+          "everyS": 2,
+          "maxS": 30,
+          "failOn": "failed"
+        },
+        "note": "holds the household member that is not selected (not pregnant, with a Sim object), snapshot armed, auto release after 48 sim-hours"
+      },
+      {
+        "cmd": "set_motive",
+        "args": {
+          "sim": "active",
+          "motive": "all"
+        },
+        "waitS": 1,
+        "note": "the selected (not held) member's motives to max, every 6 sim-hours: keeps it from needs-driven noise at ultra; never the held Sim (\"active\" = the selected Sim, which the hold never takes)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 2,
+        "note": "ultra until 6 sim-hours",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.Freeze.State"
+          },
+          "all": [
+            {
+              "path": "heldHours",
+              "atLeast": 6
+            },
+            {
+              "path": "errors",
+              "equals": 0
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900,
+          "failOn": "failed"
+        }
+      },
+      {
+        "cmd": "set_motive",
+        "args": {
+          "sim": "active",
+          "motive": "all"
+        },
+        "waitS": 1,
+        "note": "the selected (not held) member's motives to max, every 6 sim-hours: keeps it from needs-driven noise at ultra; never the held Sim (\"active\" = the selected Sim, which the hold never takes)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 2,
+        "note": "ultra until 12 sim-hours",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.Freeze.State"
+          },
+          "all": [
+            {
+              "path": "heldHours",
+              "atLeast": 12
+            },
+            {
+              "path": "errors",
+              "equals": 0
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900,
+          "failOn": "failed"
+        }
+      },
+      {
+        "cmd": "set_motive",
+        "args": {
+          "sim": "active",
+          "motive": "all"
+        },
+        "waitS": 1,
+        "note": "the selected (not held) member's motives to max, every 6 sim-hours: keeps it from needs-driven noise at ultra; never the held Sim (\"active\" = the selected Sim, which the hold never takes)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 2,
+        "note": "ultra until 18 sim-hours",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.Freeze.State"
+          },
+          "all": [
+            {
+              "path": "heldHours",
+              "atLeast": 18
+            },
+            {
+              "path": "errors",
+              "equals": 0
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900,
+          "failOn": "failed"
+        }
+      },
+      {
+        "cmd": "set_motive",
+        "args": {
+          "sim": "active",
+          "motive": "all"
+        },
+        "waitS": 1,
+        "note": "the selected (not held) member's motives to max, every 6 sim-hours: keeps it from needs-driven noise at ultra; never the held Sim (\"active\" = the selected Sim, which the hold never takes)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 2,
+        "note": "ultra until 24 sim-hours",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.Freeze.State"
+          },
+          "all": [
+            {
+              "path": "heldHours",
+              "atLeast": 24
+            },
+            {
+              "path": "errors",
+              "equals": 0
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900,
+          "failOn": "failed"
+        }
+      },
+      {
+        "cmd": "set_motive",
+        "args": {
+          "sim": "active",
+          "motive": "all"
+        },
+        "waitS": 1,
+        "note": "the selected (not held) member's motives to max, every 6 sim-hours: keeps it from needs-driven noise at ultra; never the held Sim (\"active\" = the selected Sim, which the hold never takes)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 2,
+        "note": "ultra until 30 sim-hours",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.Freeze.State"
+          },
+          "all": [
+            {
+              "path": "heldHours",
+              "atLeast": 30
+            },
+            {
+              "path": "errors",
+              "equals": 0
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900,
+          "failOn": "failed"
+        }
+      },
+      {
+        "cmd": "set_motive",
+        "args": {
+          "sim": "active",
+          "motive": "all"
+        },
+        "waitS": 1,
+        "note": "the selected (not held) member's motives to max, every 6 sim-hours: keeps it from needs-driven noise at ultra; never the held Sim (\"active\" = the selected Sim, which the hold never takes)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 2,
+        "note": "ultra until 36 sim-hours",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.Freeze.State"
+          },
+          "all": [
+            {
+              "path": "heldHours",
+              "atLeast": 36
+            },
+            {
+              "path": "errors",
+              "equals": 0
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900,
+          "failOn": "failed"
+        }
+      },
+      {
+        "cmd": "set_motive",
+        "args": {
+          "sim": "active",
+          "motive": "all"
+        },
+        "waitS": 1,
+        "note": "the selected (not held) member's motives to max, every 6 sim-hours: keeps it from needs-driven noise at ultra; never the held Sim (\"active\" = the selected Sim, which the hold never takes)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 2,
+        "note": "ultra until 42 sim-hours",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.Freeze.State"
+          },
+          "all": [
+            {
+              "path": "heldHours",
+              "atLeast": 42
+            },
+            {
+              "path": "errors",
+              "equals": 0
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900,
+          "failOn": "failed"
+        }
+      },
+      {
+        "cmd": "set_motive",
+        "args": {
+          "sim": "active",
+          "motive": "all"
+        },
+        "waitS": 1,
+        "note": "the selected (not held) member's motives to max, every 6 sim-hours: keeps it from needs-driven noise at ultra; never the held Sim (\"active\" = the selected Sim, which the hold never takes)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 2,
+        "note": "ultra until the auto release ran its check: State.result is the release line plus \"check PASS\" (a FAIL or a diff fails the step at once)",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.Freeze.State"
+          },
+          "all": [
+            {
+              "path": "command",
+              "equals": "release"
+            },
+            {
+              "path": "pass",
+              "equals": true
+            },
+            {
+              "path": "held",
+              "equals": 0
+            },
+            {
+              "path": "pending",
+              "equals": 0
+            },
+            {
+              "path": "checksPass",
+              "atLeast": 1
+            },
+            {
+              "path": "checksFail",
+              "equals": 0
+            },
+            {
+              "path": "errors",
+              "equals": 0
+            }
+          ],
+          "everyS": 10,
+          "maxS": 1200,
+          "failOn": "failed"
+        }
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.Freeze.Command",
+          "args": [
+            "status"
+          ]
+        },
+        "waitS": 1,
+        "note": "all counters in one atlas.log line (guard hits, save bracket, aging re-adds, pending, link cache, suppressed lines)"
+      },
+      {
+        "cmd": "autonomy",
+        "args": {
+          "sim": "household",
+          "enabled": true
+        },
+        "waitS": 1,
+        "note": "back on"
+      }
+    ]
+  },
+  {
+    "id": "atlas-frozen-sim-save-sv",
+    "memory": false,
+    "fix": "none: a test of Boundless Atlas FZ-1 (atlas.asi [Regions] FreezeLeftBehind plus the Atlas script mod, mod set atlas-frozen)",
+    "save": "Baseline-SV",
+    "bug": "Boundless Atlas docs/022 §11.2 (save) / §11.4: every hold is released before EA's native save (shared SaveBracket, order 20) and applied again after it; the held Sim still compares exact over the two segments",
+    "note": "Never run (written 2026-11-26 without the game, repinned to 0.1.1-fz1 after the rule review). Needs the queue key extraAsi (branch feature/atlas-p0-load-1126), game-copy/atlas-frozen/atlas.asi and game-copy/mod-sets/atlas-frozen. Same setup as atlas-frozen-sim-hold-sv. After 24 sim-hours held, saves to the scratch save Repro-FrozenSim-1126 (never the loaded Baseline save; remove it by hand, the harness has no delete), then holds on until the auto release at 48 sim-hours. heldHours restarts at the re-hold after the save (a new hold segment), so the chunks after the save count from 0. The save bracket lines are in atlas.log: released 1 before, held again 1/1 after. The in-session reload of that save (load re-hold) is not in this job.",
+    "expect": "hold PASS; save bracket released 1 / held again 1/1; the auto release check PASS with segments 2 and diffs 0; no atlas:freeze ERROR / hook-refused / FAIL / REFUSED line, no atlas:save bracket-error; no script error",
+    "steps": [
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.Freeze.State"
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.Freeze.State"
+          },
+          "all": [
+            {
+              "path": "on",
+              "equals": true
+            },
+            {
+              "path": "errors",
+              "equals": 0
+            }
+          ],
+          "everyS": 2,
+          "maxS": 60
+        },
+        "note": "the script half booted with [Regions] FreezeLeftBehind=1 (all swaps in, self-check PASS: atlas.log startup line)"
+      },
+      {
+        "cmd": "autonomy",
+        "args": {
+          "sim": "household",
+          "enabled": false
+        },
+        "waitS": 1,
+        "note": "household autonomy off for the whole job: the held Sim's autonomy search and queue are not part of FZ-1 (Atlas docs/022 §11.4 gaps), and its partner must not start socials with it"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.Freeze.Command",
+          "args": [
+            "hold auto 48"
+          ]
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.Freeze.State"
+          },
+          "all": [
+            {
+              "path": "command",
+              "equals": "hold"
+            },
+            {
+              "path": "pass",
+              "equals": true
+            },
+            {
+              "path": "held",
+              "equals": 1
+            }
+          ],
+          "everyS": 2,
+          "maxS": 30,
+          "failOn": "failed"
+        },
+        "note": "holds the household member that is not selected (not pregnant, with a Sim object), snapshot armed, auto release after 48 sim-hours"
+      },
+      {
+        "cmd": "set_motive",
+        "args": {
+          "sim": "active",
+          "motive": "all"
+        },
+        "waitS": 1,
+        "note": "the selected (not held) member's motives to max, every 6 sim-hours: keeps it from needs-driven noise at ultra; never the held Sim (\"active\" = the selected Sim, which the hold never takes)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 2,
+        "note": "ultra until 6 sim-hours",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.Freeze.State"
+          },
+          "all": [
+            {
+              "path": "heldHours",
+              "atLeast": 6
+            },
+            {
+              "path": "errors",
+              "equals": 0
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900,
+          "failOn": "failed"
+        }
+      },
+      {
+        "cmd": "set_motive",
+        "args": {
+          "sim": "active",
+          "motive": "all"
+        },
+        "waitS": 1,
+        "note": "the selected (not held) member's motives to max, every 6 sim-hours: keeps it from needs-driven noise at ultra; never the held Sim (\"active\" = the selected Sim, which the hold never takes)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 2,
+        "note": "ultra until 12 sim-hours",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.Freeze.State"
+          },
+          "all": [
+            {
+              "path": "heldHours",
+              "atLeast": 12
+            },
+            {
+              "path": "errors",
+              "equals": 0
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900,
+          "failOn": "failed"
+        }
+      },
+      {
+        "cmd": "set_motive",
+        "args": {
+          "sim": "active",
+          "motive": "all"
+        },
+        "waitS": 1,
+        "note": "the selected (not held) member's motives to max, every 6 sim-hours: keeps it from needs-driven noise at ultra; never the held Sim (\"active\" = the selected Sim, which the hold never takes)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 2,
+        "note": "ultra until 18 sim-hours",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.Freeze.State"
+          },
+          "all": [
+            {
+              "path": "heldHours",
+              "atLeast": 18
+            },
+            {
+              "path": "errors",
+              "equals": 0
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900,
+          "failOn": "failed"
+        }
+      },
+      {
+        "cmd": "set_motive",
+        "args": {
+          "sim": "active",
+          "motive": "all"
+        },
+        "waitS": 1,
+        "note": "the selected (not held) member's motives to max, every 6 sim-hours: keeps it from needs-driven noise at ultra; never the held Sim (\"active\" = the selected Sim, which the hold never takes)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 2,
+        "note": "ultra until 24 sim-hours",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.Freeze.State"
+          },
+          "all": [
+            {
+              "path": "heldHours",
+              "atLeast": 24
+            },
+            {
+              "path": "errors",
+              "equals": 0
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900,
+          "failOn": "failed"
+        }
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "Repro-FrozenSim-1126"
+        },
+        "waitS": 60,
+        "note": "a scratch save name: never the loaded Baseline save. The shared SaveBracket releases the hold before the native save and holds again after"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.Freeze.State"
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.Freeze.State"
+          },
+          "all": [
+            {
+              "path": "held",
+              "equals": 1
+            },
+            {
+              "path": "errors",
+              "equals": 0
+            }
+          ],
+          "everyS": 2,
+          "maxS": 60
+        },
+        "note": "held again after the save"
+      },
+      {
+        "cmd": "set_motive",
+        "args": {
+          "sim": "active",
+          "motive": "all"
+        },
+        "waitS": 1,
+        "note": "the selected (not held) member's motives to max, every 6 sim-hours: keeps it from needs-driven noise at ultra; never the held Sim (\"active\" = the selected Sim, which the hold never takes)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 2,
+        "note": "ultra until 6 sim-hours",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.Freeze.State"
+          },
+          "all": [
+            {
+              "path": "heldHours",
+              "atLeast": 6
+            },
+            {
+              "path": "errors",
+              "equals": 0
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900,
+          "failOn": "failed"
+        }
+      },
+      {
+        "cmd": "set_motive",
+        "args": {
+          "sim": "active",
+          "motive": "all"
+        },
+        "waitS": 1,
+        "note": "the selected (not held) member's motives to max, every 6 sim-hours: keeps it from needs-driven noise at ultra; never the held Sim (\"active\" = the selected Sim, which the hold never takes)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 2,
+        "note": "ultra until 12 sim-hours",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.Freeze.State"
+          },
+          "all": [
+            {
+              "path": "heldHours",
+              "atLeast": 12
+            },
+            {
+              "path": "errors",
+              "equals": 0
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900,
+          "failOn": "failed"
+        }
+      },
+      {
+        "cmd": "set_motive",
+        "args": {
+          "sim": "active",
+          "motive": "all"
+        },
+        "waitS": 1,
+        "note": "the selected (not held) member's motives to max, every 6 sim-hours: keeps it from needs-driven noise at ultra; never the held Sim (\"active\" = the selected Sim, which the hold never takes)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 2,
+        "note": "ultra until 18 sim-hours",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.Freeze.State"
+          },
+          "all": [
+            {
+              "path": "heldHours",
+              "atLeast": 18
+            },
+            {
+              "path": "errors",
+              "equals": 0
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900,
+          "failOn": "failed"
+        }
+      },
+      {
+        "cmd": "set_motive",
+        "args": {
+          "sim": "active",
+          "motive": "all"
+        },
+        "waitS": 1,
+        "note": "the selected (not held) member's motives to max, every 6 sim-hours: keeps it from needs-driven noise at ultra; never the held Sim (\"active\" = the selected Sim, which the hold never takes)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 2,
+        "note": "ultra until the auto release ran its check: State.result is the release line plus \"check PASS\" (a FAIL or a diff fails the step at once)",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.Freeze.State"
+          },
+          "all": [
+            {
+              "path": "command",
+              "equals": "release"
+            },
+            {
+              "path": "pass",
+              "equals": true
+            },
+            {
+              "path": "held",
+              "equals": 0
+            },
+            {
+              "path": "pending",
+              "equals": 0
+            },
+            {
+              "path": "checksPass",
+              "atLeast": 1
+            },
+            {
+              "path": "checksFail",
+              "equals": 0
+            },
+            {
+              "path": "errors",
+              "equals": 0
+            }
+          ],
+          "everyS": 10,
+          "maxS": 1200,
+          "failOn": "failed"
+        }
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.Freeze.Command",
+          "args": [
+            "status"
+          ]
+        },
+        "waitS": 1,
+        "note": "all counters in one atlas.log line (guard hits, save bracket, aging re-adds, pending, link cache, suppressed lines)"
+      },
+      {
+        "cmd": "autonomy",
+        "args": {
+          "sim": "household",
+          "enabled": true
+        },
+        "waitS": 1,
+        "note": "back on"
+      }
+    ]
+  },
+  {
+    "id": "atlas-frozen-sim-control-sv",
+    "memory": false,
+    "fix": "none: a test of Boundless Atlas FZ-1 (atlas.asi [Regions] FreezeLeftBehind plus the Atlas script mod, mod set atlas-frozen)",
+    "save": "Baseline-SV",
+    "bug": "Control arm (vanilla twin) of atlas-frozen-sim-hold-sv: the same Sim, the same 48 sim-hours, snapshot and compare without a hold. An unheld Sim must differ, else the check cannot see a change",
+    "note": "Never run (written 2026-11-26 without the game, repinned to 0.1.1-fz1 after the rule review). Needs the queue key extraAsi (branch feature/atlas-p0-load-1126), game-copy/atlas-frozen/atlas.asi and game-copy/mod-sets/atlas-frozen. Same mod set and switch (the swaps are in but act on the held set only, which is empty here, so the Sim lives as in the game without the mod). watch takes the same snapshot as hold and compares it after 48 sim-hours as if held. Same motive top-ups of the selected member as the hold job.",
+    "expect": "watch RESULT PASS; after 48 sim-hours RESULT PASS control with diffs > 0 (motives decayed, buffs timed out, stamps not moved); held stays 0; no atlas:freeze ERROR / hook-refused line; no script error",
+    "steps": [
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.Freeze.State"
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.Freeze.State"
+          },
+          "all": [
+            {
+              "path": "on",
+              "equals": true
+            },
+            {
+              "path": "errors",
+              "equals": 0
+            }
+          ],
+          "everyS": 2,
+          "maxS": 60
+        },
+        "note": "the script half booted with [Regions] FreezeLeftBehind=1 (all swaps in, self-check PASS: atlas.log startup line)"
+      },
+      {
+        "cmd": "autonomy",
+        "args": {
+          "sim": "household",
+          "enabled": false
+        },
+        "waitS": 1,
+        "note": "household autonomy off for the whole job: the held Sim's autonomy search and queue are not part of FZ-1 (Atlas docs/022 §11.4 gaps), and its partner must not start socials with it"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.Freeze.Command",
+          "args": [
+            "watch auto 48"
+          ]
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.Freeze.State"
+          },
+          "all": [
+            {
+              "path": "command",
+              "equals": "watch"
+            },
+            {
+              "path": "pass",
+              "equals": true
+            },
+            {
+              "path": "held",
+              "equals": 0
+            }
+          ],
+          "everyS": 2,
+          "maxS": 30,
+          "failOn": "failed"
+        },
+        "note": "snapshot of the same Sim, no hold"
+      },
+      {
+        "cmd": "set_motive",
+        "args": {
+          "sim": "active",
+          "motive": "all"
+        },
+        "waitS": 1,
+        "note": "the selected (not held) member's motives to max, every 6 sim-hours: keeps it from needs-driven noise at ultra; never the held Sim (\"active\" = the selected Sim, which the hold never takes)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 2,
+        "note": "ultra until 6 sim-hours",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.Freeze.State"
+          },
+          "all": [
+            {
+              "path": "watchHours",
+              "atLeast": 6
+            },
+            {
+              "path": "errors",
+              "equals": 0
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900,
+          "failOn": "failed"
+        }
+      },
+      {
+        "cmd": "set_motive",
+        "args": {
+          "sim": "active",
+          "motive": "all"
+        },
+        "waitS": 1,
+        "note": "the selected (not held) member's motives to max, every 6 sim-hours: keeps it from needs-driven noise at ultra; never the held Sim (\"active\" = the selected Sim, which the hold never takes)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 2,
+        "note": "ultra until 12 sim-hours",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.Freeze.State"
+          },
+          "all": [
+            {
+              "path": "watchHours",
+              "atLeast": 12
+            },
+            {
+              "path": "errors",
+              "equals": 0
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900,
+          "failOn": "failed"
+        }
+      },
+      {
+        "cmd": "set_motive",
+        "args": {
+          "sim": "active",
+          "motive": "all"
+        },
+        "waitS": 1,
+        "note": "the selected (not held) member's motives to max, every 6 sim-hours: keeps it from needs-driven noise at ultra; never the held Sim (\"active\" = the selected Sim, which the hold never takes)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 2,
+        "note": "ultra until 18 sim-hours",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.Freeze.State"
+          },
+          "all": [
+            {
+              "path": "watchHours",
+              "atLeast": 18
+            },
+            {
+              "path": "errors",
+              "equals": 0
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900,
+          "failOn": "failed"
+        }
+      },
+      {
+        "cmd": "set_motive",
+        "args": {
+          "sim": "active",
+          "motive": "all"
+        },
+        "waitS": 1,
+        "note": "the selected (not held) member's motives to max, every 6 sim-hours: keeps it from needs-driven noise at ultra; never the held Sim (\"active\" = the selected Sim, which the hold never takes)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 2,
+        "note": "ultra until 24 sim-hours",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.Freeze.State"
+          },
+          "all": [
+            {
+              "path": "watchHours",
+              "atLeast": 24
+            },
+            {
+              "path": "errors",
+              "equals": 0
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900,
+          "failOn": "failed"
+        }
+      },
+      {
+        "cmd": "set_motive",
+        "args": {
+          "sim": "active",
+          "motive": "all"
+        },
+        "waitS": 1,
+        "note": "the selected (not held) member's motives to max, every 6 sim-hours: keeps it from needs-driven noise at ultra; never the held Sim (\"active\" = the selected Sim, which the hold never takes)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 2,
+        "note": "ultra until 30 sim-hours",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.Freeze.State"
+          },
+          "all": [
+            {
+              "path": "watchHours",
+              "atLeast": 30
+            },
+            {
+              "path": "errors",
+              "equals": 0
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900,
+          "failOn": "failed"
+        }
+      },
+      {
+        "cmd": "set_motive",
+        "args": {
+          "sim": "active",
+          "motive": "all"
+        },
+        "waitS": 1,
+        "note": "the selected (not held) member's motives to max, every 6 sim-hours: keeps it from needs-driven noise at ultra; never the held Sim (\"active\" = the selected Sim, which the hold never takes)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 2,
+        "note": "ultra until 36 sim-hours",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.Freeze.State"
+          },
+          "all": [
+            {
+              "path": "watchHours",
+              "atLeast": 36
+            },
+            {
+              "path": "errors",
+              "equals": 0
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900,
+          "failOn": "failed"
+        }
+      },
+      {
+        "cmd": "set_motive",
+        "args": {
+          "sim": "active",
+          "motive": "all"
+        },
+        "waitS": 1,
+        "note": "the selected (not held) member's motives to max, every 6 sim-hours: keeps it from needs-driven noise at ultra; never the held Sim (\"active\" = the selected Sim, which the hold never takes)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 2,
+        "note": "ultra until 42 sim-hours",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.Freeze.State"
+          },
+          "all": [
+            {
+              "path": "watchHours",
+              "atLeast": 42
+            },
+            {
+              "path": "errors",
+              "equals": 0
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900,
+          "failOn": "failed"
+        }
+      },
+      {
+        "cmd": "set_motive",
+        "args": {
+          "sim": "active",
+          "motive": "all"
+        },
+        "waitS": 1,
+        "note": "the selected (not held) member's motives to max, every 6 sim-hours: keeps it from needs-driven noise at ultra; never the held Sim (\"active\" = the selected Sim, which the hold never takes)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 2,
+        "note": "ultra until the watch ends",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.Freeze.State"
+          },
+          "all": [
+            {
+              "path": "command",
+              "equals": "watch-end"
+            },
+            {
+              "path": "pass",
+              "equals": true
+            },
+            {
+              "path": "held",
+              "equals": 0
+            },
+            {
+              "path": "errors",
+              "equals": 0
+            }
+          ],
+          "everyS": 10,
+          "maxS": 1200,
+          "failOn": "failed"
+        }
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.Freeze.Command",
+          "args": [
+            "status"
+          ]
+        },
+        "waitS": 1,
+        "note": "all counters in one atlas.log line (guard hits, save bracket, aging re-adds, pending, link cache, suppressed lines)"
+      },
+      {
+        "cmd": "autonomy",
+        "args": {
+          "sim": "household",
+          "enabled": true
+        },
+        "waitS": 1,
+        "note": "back on"
+      }
+    ]
+  },
+  {
+    "id": "atlas-frozen-sim-off-sv",
+    "memory": false,
+    "fix": "none: a test of Boundless Atlas FZ-1 (atlas.asi [Regions] FreezeLeftBehind plus the Atlas script mod, mod set atlas-frozen)",
+    "save": "Baseline-SV",
+    "bug": "OFF arm of FZ-1: with [Regions] FreezeLeftBehind=0 nothing of the feature runs (no internal calls, no swaps, every command refused)",
+    "note": "Never run (written 2026-11-26 without the game, repinned to 0.1.1-fz1 after the rule review). Needs the queue key extraAsi (branch feature/atlas-p0-load-1126), game-copy/atlas-frozen/atlas.asi and game-copy/mod-sets/atlas-frozen. The asi logs `atlas:freeze off (FreezeLeftBehind=0)` and registers nothing; the script half's first call to its internal calls throws and is caught, so it stays off. State still answers (plain C#).",
+    "expect": "atlas.log says off; State.on false; the hold command is refused (pass false, held 0); 6 sim-hours at ultra with no script error",
+    "steps": [
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.Freeze.State"
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.Freeze.State"
+          },
+          "all": [
+            {
+              "path": "on",
+              "equals": false
+            },
+            {
+              "path": "held",
+              "equals": 0
+            }
+          ],
+          "everyS": 2,
+          "maxS": 60
+        },
+        "note": "switch off: the script half is off"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.Freeze.Command",
+          "args": [
+            "hold auto 6"
+          ]
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.Freeze.State"
+          },
+          "all": [
+            {
+              "path": "command",
+              "equals": "hold"
+            },
+            {
+              "path": "pass",
+              "equals": false
+            },
+            {
+              "path": "held",
+              "equals": 0
+            }
+          ],
+          "everyS": 2,
+          "maxS": 30
+        },
+        "note": "refused while off"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 360,
+        "note": "6 real minutes at ultra (several sim-hours) with the module loaded and off"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2
+      }
+    ]
+  },
+  {
+    "id": "atlas-rebase-p1-sv",
+    "memory": true,
+    "bug": "Boundless Atlas docs/022 §8.8 live rebase, package P1: does the gate (sim thread parked in native code, pause bit 0x8, route worker parked) with slices posted to the main thread move every verified holder (object transforms, physics shapes, routing chunk table, lots, camera) and give back the exact bits? Dev command \"rebase dx dz\" on Sunset Valley: identity (step 0), then round trips by one routing chunk west and north inside one gate, then identity again",
+    "fix": "none: a dev check. atlas.asi [Rebase] Enable=1 SliceMs=8 FallbackMs=200 plus the Atlas script mod (mod set atlas-rebase-p1)",
+    "save": "Baseline-SV",
+    "note": "Never run (written 2026-11-26). Commands started with Atlas.Rebase.Start and polled with Atlas.Rebase.State (pattern of atlas-p1-probe-sv). Needs the queue key extraAsi (branch feature/atlas-p0-load-1126), game-copy/atlas-rebase-p1/atlas.asi and game-copy/mod-sets/atlas-rebase-p1 (boundless-atlas branch feature/rebase-p1-1126). The gate needs [Rewind] Park=1 with [RouteAsync] on (the job ini sets it) and waits for the [MonoThread] worker to be idle (m1126b ships Mode=1). A FAIL rolls every value back and verifies; a rollback that fails marks the session damaged and blocks saves. Household rule: nothing stays moved; every shifted value is proved bit-exact before the first write and compared after, a refusal writes nothing. The round trips may be REFUSED by the binade rule on a 2048 m world (a value with an odd last bit that crosses a power of two, a physics shape that would leave the root): REFUSED is allowed, FAIL is not. No save is made.",
+    "expect": "both identity runs log RESULT PASS identity with 0 mismatches and 0 physics drops; each round trip logs RESULT PASS roundtrip or RESULT REFUSED (binade or physics-root) and never RESULT FAIL, MISMATCH, FAULT or ERROR; gate out lines give total ms, frames, slices and the worst slice (recorded, not gated); a fallback to the sim thread is recorded, not gated; no script error",
+    "steps": [
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.Rebase.Start",
+          "args": [
+            "rebase 0 0"
+          ]
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.Rebase.State"
+          },
+          "all": [
+            {
+              "path": "done",
+              "equals": true
+            },
+            {
+              "path": "command",
+              "equals": "rebase 0 0"
+            },
+            {
+              "path": "pass",
+              "equals": true
+            }
+          ],
+          "failOn": "failed",
+          "everyS": 2,
+          "maxS": 120
+        },
+        "note": "identity: every built pass runs with a step of 0 (bits written back as read), then every holder compared with the snapshot taken at the gate"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.Rebase.Start",
+          "args": [
+            "rebase -32 0"
+          ]
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.Rebase.State"
+          },
+          "all": [
+            {
+              "path": "done",
+              "equals": true
+            },
+            {
+              "path": "command",
+              "equals": "rebase -32 0"
+            }
+          ],
+          "failOn": "fail",
+          "everyS": 2,
+          "maxS": 180
+        },
+        "note": "round trip one chunk west and back inside one gate; REFUSED allowed (binade, physics root)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.Rebase.Start",
+          "args": [
+            "rebase 0 -32"
+          ]
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.Rebase.State"
+          },
+          "all": [
+            {
+              "path": "done",
+              "equals": true
+            },
+            {
+              "path": "command",
+              "equals": "rebase 0 -32"
+            }
+          ],
+          "failOn": "fail",
+          "everyS": 2,
+          "maxS": 180
+        },
+        "note": "round trip one chunk north and back inside one gate; REFUSED allowed"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.Rebase.Start",
+          "args": [
+            "rebase 0 0"
+          ]
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.Rebase.State"
+          },
+          "all": [
+            {
+              "path": "done",
+              "equals": true
+            },
+            {
+              "path": "command",
+              "equals": "rebase 0 0"
+            },
+            {
+              "path": "pass",
+              "equals": true
+            }
+          ],
+          "failOn": "failed",
+          "everyS": 2,
+          "maxS": 120
+        },
+        "note": "identity again: the world after the two round trips still matches itself"
+      }
+    ]
+  },
+  {
+    "id": "atlas-main-smoke-off-sv",
+    "memory": true,
+    "bug": "Atlas main smoke, all switches off: does the merged build (atlas 0.3.6, six features) stay inert when every switch is 0? Start line, loader A self-check, off lines, SaveBracket.Status() with no swap tried (boundless-atlas docs/031 §11).",
+    "fix": "none: a smoke. atlas.asi from game-copy/atlas-main with every switch 0 plus the atlas-main script half",
+    "save": "Baseline-SV",
+    "note": "Never run (written 2026-11-26). Reads SaveBracket.Status() through reflect_call before and after 30 s of play; the log checks (startup line, self-check, off lines) are queue rules of atlas-main-smoke-1126.",
+    "expect": "SaveBracket.Status() answers \"SaveGame not tried, SaveTravel not tried; gates; handlers; ...\" both times (nothing swapped, no gate, no handler); the game stays alive for 30 s with no script error.",
+    "steps": [
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.SaveBracket.Status"
+        },
+        "mustMatch": "^SaveGame not tried, SaveTravel not tried; gates; handlers; refused 0, travel-unrefusable 0, gate errors 0$",
+        "hollow": "SaveBracket.Status did not answer, so the Atlas script half is not loaded",
+        "note": "every switch off: no save method swapped, no gate, no handler"
+      },
+      {
+        "cmd": "game_state",
+        "waitS": 30,
+        "note": "30 s of play with Atlas loaded and idle"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.SaveBracket.Status"
+        },
+        "mustMatch": "^SaveGame not tried, SaveTravel not tried; gates; handlers; refused 0, travel-unrefusable 0, gate errors 0$",
+        "hollow": "SaveBracket.Status did not answer, so the Atlas script half is not loaded",
+        "note": "still nothing swapped after play"
+      }
+    ],
+    "regexCases": {
+      "^SaveGame not tried, SaveTravel not tried; gates; handlers; refused 0, travel-unrefusable 0, gate errors 0$": {
+        "match": [
+          "SaveGame not tried, SaveTravel not tried; gates; handlers; refused 0, travel-unrefusable 0, gate errors 0"
+        ],
+        "noMatch": [
+          "SaveGame ok, SaveTravel ok; gates rebase(20); handlers loadA(10); refused 0, travel-unrefusable 0, gate errors 0",
+          "SaveGame not tried, SaveTravel not tried; gates; handlers; refused 1, travel-unrefusable 0, gate errors 0"
+        ]
+      }
+    }
+  },
+  {
+    "id": "atlas-main-smoke-on-sv",
+    "memory": true,
+    "bug": "Atlas main smoke, probe on: do the merged features work together (atlas 0.3.6)? One P1 page-out/page-in cycle, one loader A page-in, rebase 0 0, then a save and a reload with the SaveBracket gate and handler in place (boundless-atlas docs/031 §11).",
+    "fix": "none: a smoke. atlas.asi from game-copy/atlas-main with [PagedLots] Probe=1 LoaderA=1 and [Rebase] Enable=1 plus the atlas-main script half",
+    "save": "Baseline-SV",
+    "note": "Never run (written 2026-11-26). Steps copied from atlas-loader-a-sv (P1 and loader A cycle on the small lot), atlas-rebase-p1-sv (rebase 0 0) and the save/reload tail of atlas-loader-a-sv. Rings and the frozen-Sim hold stay off.",
+    "expect": "inspect, out, drop, in, verify each log RESULT PASS; the second cycle (out same, drop, loadA same, status, verify) logs RESULT PASS with path A; rebase 0 0 logs RESULT PASS identity with 0 mismatches and 0 physics drops; SaveBracket.Status() lists gate rebase(20) and handler loadA(10) with 0 refused before and after the save; the save is allowed, the in-session reload loads and the verify after it logs PASS.",
+    "steps": [
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.PagedLots.Start",
+          "args": [
+            "inspect"
+          ]
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.PagedLots.State"
+          },
+          "all": [
+            {
+              "path": "pass",
+              "equals": true
+            },
+            {
+              "path": "command",
+              "equals": "inspect"
+            }
+          ],
+          "failOn": "failed",
+          "everyS": 2,
+          "maxS": 180
+        },
+        "note": "docs/016 §8 read-backs and the list of lots with the reason each is refused or pageable"
+      },
+      {
+        "cmd": "autonomy",
+        "args": {
+          "sim": "household",
+          "enabled": false
+        },
+        "note": "household Sims start nothing by themselves while a lot is out"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.PagedLots.Start",
+          "args": [
+            "out small"
+          ]
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.PagedLots.State"
+          },
+          "all": [
+            {
+              "path": "pass",
+              "equals": true
+            },
+            {
+              "path": "command",
+              "equals": "out small"
+            }
+          ],
+          "failOn": "failed",
+          "everyS": 2,
+          "maxS": 240
+        },
+        "note": "small lot, cycle 1: EA save cycle over one lot into the page package, tokens seeded"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.PagedLots.Start",
+          "args": [
+            "drop"
+          ]
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.PagedLots.State"
+          },
+          "all": [
+            {
+              "path": "pass",
+              "equals": true
+            },
+            {
+              "path": "command",
+              "equals": "drop"
+            }
+          ],
+          "failOn": "failed",
+          "everyS": 2,
+          "maxS": 180
+        },
+        "note": "every object checked one by one, then destroyed through the script destroy path"
+      },
+      {
+        "cmd": "game_state",
+        "waitS": 20,
+        "note": "20 s of play with the lot empty"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.PagedLots.Start",
+          "args": [
+            "in"
+          ]
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.PagedLots.State"
+          },
+          "all": [
+            {
+              "path": "pass",
+              "equals": true
+            },
+            {
+              "path": "command",
+              "equals": "in"
+            }
+          ],
+          "failOn": "failed",
+          "everyS": 2,
+          "maxS": 300
+        },
+        "note": "small lot page-in, EA path, cycle 1 (cold caches)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.PagedLots.Start",
+          "args": [
+            "verify"
+          ]
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.PagedLots.State"
+          },
+          "all": [
+            {
+              "path": "pass",
+              "equals": true
+            },
+            {
+              "path": "command",
+              "equals": "verify"
+            }
+          ],
+          "failOn": "failed",
+          "everyS": 2,
+          "maxS": 240
+        },
+        "note": "census against the page header (ids and classes), dangling walk"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.PagedLots.Start",
+          "args": [
+            "out same"
+          ]
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.PagedLots.State"
+          },
+          "all": [
+            {
+              "path": "pass",
+              "equals": true
+            },
+            {
+              "path": "command",
+              "equals": "out same"
+            }
+          ],
+          "failOn": "failed",
+          "everyS": 2,
+          "maxS": 240
+        },
+        "note": "small lot, cycle 2: EA save cycle over one lot into the page package, tokens seeded"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.PagedLots.Start",
+          "args": [
+            "drop"
+          ]
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.PagedLots.State"
+          },
+          "all": [
+            {
+              "path": "pass",
+              "equals": true
+            },
+            {
+              "path": "command",
+              "equals": "drop"
+            }
+          ],
+          "failOn": "failed",
+          "everyS": 2,
+          "maxS": 180
+        },
+        "note": "every object checked one by one, then destroyed through the script destroy path"
+      },
+      {
+        "cmd": "game_state",
+        "waitS": 10,
+        "note": "10 s of play with the lot empty"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.PagedLots.Start",
+          "args": [
+            "loadA same"
+          ]
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.PagedLots.State"
+          },
+          "all": [
+            {
+              "path": "pass",
+              "equals": true
+            },
+            {
+              "path": "command",
+              "equals": "loadA same"
+            }
+          ],
+          "failOn": "failed",
+          "everyS": 2,
+          "maxS": 300
+        },
+        "note": "small lot page-in, loader A, cycle 2 (warm caches): W1 on a worker, the call on its own tick, parked inits released per BudgetMs"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.PagedLots.Start",
+          "args": [
+            "status"
+          ]
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.PagedLots.State"
+          },
+          "all": [
+            {
+              "path": "pass",
+              "equals": true
+            },
+            {
+              "path": "command",
+              "equals": "status"
+            }
+          ],
+          "failOn": "failed",
+          "everyS": 2,
+          "maxS": 60
+        },
+        "note": "loader state after loadA: idle, last path A (the \"atlas:loadA status\" line)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.PagedLots.Start",
+          "args": [
+            "verify"
+          ]
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.PagedLots.State"
+          },
+          "all": [
+            {
+              "path": "pass",
+              "equals": true
+            },
+            {
+              "path": "command",
+              "equals": "verify"
+            }
+          ],
+          "failOn": "failed",
+          "everyS": 2,
+          "maxS": 240
+        },
+        "note": "census against the page header (ids and classes), dangling walk"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.Rebase.Start",
+          "args": [
+            "rebase 0 0"
+          ]
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.Rebase.State"
+          },
+          "all": [
+            {
+              "path": "done",
+              "equals": true
+            },
+            {
+              "path": "command",
+              "equals": "rebase 0 0"
+            },
+            {
+              "path": "pass",
+              "equals": true
+            }
+          ],
+          "failOn": "failed",
+          "everyS": 2,
+          "maxS": 120
+        },
+        "note": "identity: every built pass runs with a step of 0 (bits written back as read), then every holder compared with the snapshot taken at the gate"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.SaveBracket.Status"
+        },
+        "mustMatch": "^SaveGame ok, SaveTravel ok; gates rebase\\(20\\); handlers loadA\\(10\\); refused 0, travel-unrefusable 0, gate errors 0$",
+        "hollow": "SaveBracket.Status did not answer, so the Atlas script half is not loaded",
+        "note": "gate rebase and handler loadA registered, nothing refused so far"
+      },
+      {
+        "cmd": "autonomy",
+        "args": {
+          "sim": "household",
+          "enabled": true
+        },
+        "note": "household autonomy back on"
+      },
+      {
+        "cmd": "game_state",
+        "waitS": 30,
+        "note": "30 s of play"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "Repro-atlas-main-smoke-1126"
+        },
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "save_in_progress",
+              "equals": false
+            }
+          ],
+          "everyS": 2,
+          "maxS": 180
+        },
+        "note": "EA save of the world with the lot paged back in"
+      },
+      {
+        "cmd": "load_save",
+        "timeoutS": 600,
+        "args": {
+          "file": "Repro-atlas-main-smoke-1126.sims3",
+          "reload": true
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": true
+            },
+            {
+              "path": "load_file",
+              "equals": "Repro-atlas-main-smoke-1126.sims3"
+            },
+            {
+              "path": "sub_state",
+              "equals": "LiveModeState"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "reload in the same session"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.PagedLots.Start",
+          "args": [
+            "verify"
+          ]
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.PagedLots.State"
+          },
+          "all": [
+            {
+              "path": "pass",
+              "equals": true
+            },
+            {
+              "path": "command",
+              "equals": "verify"
+            }
+          ],
+          "failOn": "failed",
+          "everyS": 2,
+          "maxS": 240
+        },
+        "note": "the reloaded lot against the page header"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.SaveBracket.Status"
+        },
+        "mustMatch": "^SaveGame ok, SaveTravel ok; gates rebase\\(20\\); handlers loadA\\(10\\); refused 0, travel-unrefusable 0, gate errors 0$",
+        "hollow": "SaveBracket.Status did not answer, so the Atlas script half is not loaded",
+        "note": "after the save and the reload: same gate and handler, 0 refused"
+      }
+    ],
+    "cleanup": [
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.PagedLots.Pace",
+          "args": [
+            0,
+            0
+          ]
+        },
+        "note": "harness pace off"
+      },
+      {
+        "cmd": "autonomy",
+        "args": {
+          "sim": "household",
+          "enabled": true
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.PagedLots.Command",
+          "args": [
+            "clean"
+          ]
+        }
+      }
+    ],
+    "regexCases": {
+      "^SaveGame ok, SaveTravel ok; gates rebase\\(20\\); handlers loadA\\(10\\); refused 0, travel-unrefusable 0, gate errors 0$": {
+        "match": [
+          "SaveGame ok, SaveTravel ok; gates rebase(20); handlers loadA(10); refused 0, travel-unrefusable 0, gate errors 0"
+        ],
+        "noMatch": [
+          "SaveGame not tried, SaveTravel not tried; gates; handlers; refused 0, travel-unrefusable 0, gate errors 0",
+          "SaveGame ok, SaveTravel ok; gates rebase(20); handlers loadA(10); refused 1, travel-unrefusable 0, gate errors 0"
+        ]
+      }
+    }
   }
 ]

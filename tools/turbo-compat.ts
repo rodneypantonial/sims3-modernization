@@ -27,6 +27,7 @@ import { homedir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { BIN, ensureVramSidecar, s3mmFiles } from './harness/game-exe.ts';
+import { extraMarker, extraOwned, extraSweep, iniBackupRestore, LEGACY_MARKER } from './harness/extra-asi.ts';
 
 const ROOT = resolve(import.meta.dirname, '..');
 const USER = process.env.TS3_USER ?? join(homedir(), 'Documents', 'Electronic Arts', 'The Sims 3');
@@ -257,7 +258,15 @@ function setState(dir: string, name: string) {
 
 function restore(dir: string): boolean {
   setState(dir, 'base');
-  const snap = loadSnap(dir), cur = hashTree(BIN), problems: string[] = [];
+  const problems: string[] = [];
+  // a killed queue.ts job (keys extraAsi / defaultIni): exactly the Bin files its marker names are removed (no blanket *.asi rule), and the
+  // Default.ini it found goes back from Default.ini.queue-bak; a file the snapshot holds is never deleted here
+  // the marker is Bin/extra-asi.queue.json (any checkout's queue); the old probe-out marker of this checkout too, except DRY (a fake Bin, the real one is not its record)
+  const legacy = DRY ? '' : LEGACY_MARKER, snap = loadSnap(dir), kept = [extraMarker(BIN), legacy].filter(Boolean).flatMap(m => extraOwned(m)).filter(f => f in snap.files);
+  if (kept.length) problems.push(`extra-asi marker names snapshot files, left alone: ${kept.join(', ')}`);
+  else { const why = extraSweep(BIN, true, legacy); if (why) problems.push(`extraAsi files of a killed queue: ${why}`); }
+  { const why = iniBackupRestore(join(BIN, 'Default.ini')); if (why) problems.push(`Default.ini.queue-bak: ${why}`); }
+  const cur = hashTree(BIN);
   for (const f of Object.keys(cur)) if (!(f in snap.files) && !KEEP_CACHE.test(f)) {
     if (EXTRA_OK.test(f)) rmSync(join(BIN, f), { force: true }); else problems.push(`new file left in place: ${f}`);
   }
