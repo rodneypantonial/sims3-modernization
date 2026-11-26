@@ -7149,6 +7149,13 @@ Lane G `thread-census-1120` bp-thread-census, first attempt (pid 12184, start 09
 | I-575-12 | 320 §1.2 | Camera checks position against `WM+0xB4..+0xC4` with no fixed constants; no world map texture; save positions are float Vector3 | `0x96ECB0`, `0x9713E0`, `0x9729D0`, `0x97C410`; SimIFace World field types | - | - | - | verified checks; clamp routine, minimap and native object save not found [inferred] |
 | I-575-13 | 320 §1.5 | A .world copied to `<Documents>\Electronic Arts\The Sims 3\InstalledWorlds` is listed by `GetWorldFileDetails` and loads with `load_world` | how store worlds install (docs/17) | lw-2048-control | Edit Town up | "unknown world file" | inferred |
 
+## 580. Whole sim-thread split on m1122 (2026-11-22, docs/160 §Results m1122; queue sim-budget-m1122 run)
+
+| ID | Doc | Claim | Based on | Check | Pass | Fail | Verdict |
+|---|---|---|---|---|---|---|---|
+| I-580-1 | 160 §Results m1122 | The sim thread runs flat out while unpaused, so sim-thread time saved (e.g. far Sims made cheaper) turns into more iterations per second, not idle | `IdleSimulationCycle` 0.0 ms/s, publish 2-4 ms/s, busy 949-984 ms/s in BP / IP / SV [measured]; pacing sleeps on the pause path (docs/82, docs/206) | A/B of a far-Sim cut: it/s up by about the removed share, idle cycle still 0 | it/s gain within ~1/3 of the removed ms/s share | it/s flat or idle cycle rises | open |
+| I-580-2 | 160 §Results m1122 | The ~65% non-Sim + unattributed row contains Sim-driven work that runs outside the Sim's own task run (object / lot tasks acting on Sims, situation and alarm callbacks, ICs and plans from other tasks) | Mono owner categories (`Lot.Simulate` / reactions 61-85, SimUpdate 83-97 ms/s) vs the band sites (Sim task, autonomy, loco, pose only) [inferred] | TaskSeam owner table (taskseam-summary.txt) of the same runs: owners whose target is not a Sim but whose actor is | named Sim-driven share > 0 in the non-Sim row | non-Sim row is objects / services only | open |
+
 ## 576. Unseen-Sim cost by distance band (2026-11-22, docs/322; built, queue unseen-bands-1122)
 
 | ID | Doc | Claim | Based on | Check | Pass | Fail | Verdict |
