@@ -134352,7 +134352,7 @@
     "fix": "none: Boundless Atlas far description store, OFF arm",
     "save": "Baseline-SV",
     "bug": "docs/045 (Atlas): [FarDesc] Enable=0 registers nothing and swaps nothing",
-    "note": "Never run (written 2026-11-27 without the game). Needs the queue key extraAsi, game-copy/atlas-fardesc/atlas.asi and game-copy/mod-sets/atlas-fardesc (boundless-atlas feature/far-desc-store-1126 805b771). Household rule: household Sims, the selected Sim and unknown scope are never far (FarDescCore.Graph seeds); this job changes nothing.",
+    "note": "Never run (written 2026-11-27 without the game). Needs the queue key extraAsi, game-copy/atlas-fardesc/atlas.asi and game-copy/mod-sets/atlas-fardesc (boundless-atlas feature/far-desc-store-1126 aa9095d). Household rule: household Sims, the selected Sim and unknown scope are never far (FarDescCore.Graph seeds); this job changes nothing.",
     "expect": "atlas:fd off (Enable=0); no atlas:fd native/on line; no script error",
     "steps": [
       {
@@ -134368,7 +134368,7 @@
     "fix": "none: far description store shadow mode",
     "save": "Baseline-SV",
     "bug": "docs/045 MH-0, MH-2: census and related-set pass, nothing moves",
-    "note": "Never run (written 2026-11-27 without the game). Needs the queue key extraAsi, game-copy/atlas-fardesc/atlas.asi and game-copy/mod-sets/atlas-fardesc (boundless-atlas feature/far-desc-store-1126 805b771). Household rule: household Sims, the selected Sim and unknown scope are never far (FarDescCore.Graph seeds); shadow mode moves nothing and swaps nothing.",
+    "note": "Never run (written 2026-11-27 without the game). Needs the queue key extraAsi, game-copy/atlas-fardesc/atlas.asi and game-copy/mod-sets/atlas-fardesc (boundless-atlas feature/far-desc-store-1126 aa9095d). Household rule: household Sims, the selected Sim and unknown scope are never far (FarDescCore.Graph seeds); shadow mode moves nothing and swaps nothing.",
     "expect": "native and script on lines; census line; >= 1 shadow line with far>=0; State errors 0, mhEvict 0, hooks 0/0; no ERROR / SKIP / stood down; no script error",
     "steps": [
       {
@@ -134494,8 +134494,8 @@
     "fix": "none: far description store test moves (Enable=3)",
     "save": "Baseline-SV",
     "bug": "docs/045 MH-3..MH-8: evict one far group, find it by id, save, load it back",
-    "note": "Never run (written 2026-11-27 without the game). Needs the queue key extraAsi, game-copy/atlas-fardesc/atlas.asi and game-copy/mod-sets/atlas-fardesc (boundless-atlas feature/far-desc-store-1126 805b771). Household rule: household Sims, the selected Sim and unknown scope are never far (FarDescCore.Graph seeds); Enable=3 is a test mode: the no-gaps gate (class (b) pick sites) is waived, moves happen only on these harness commands. Saves to the scratch save Repro-FarDesc-1126 (never the Baseline save; remove it and ts3native\\atlas\\fd\\ by hand). TestClean at the start removes every fd store folder.",
-    "expect": "hooks 6/6 (three by-id Find swaps, three StoryAction sites); TestEvict returns a 16-hex group; evict line; TestFind returns a 16-hex id (by-id miss loaded the group: materialise line why=find); second TestEvict + save + commit; TestMaterialise >= 0; mhFindGated 0, errors 0, damaged false; no ERROR / SKIP / stood down / fidelity refusal; no script error",
+    "note": "Never run (written 2026-11-27 without the game). Needs the queue key extraAsi, game-copy/atlas-fardesc/atlas.asi and game-copy/mod-sets/atlas-fardesc (boundless-atlas feature/far-desc-store-1126 aa9095d). Household rule: household Sims, the selected Sim and unknown scope are never far (FarDescCore.Graph seeds); Enable=3 is a test mode: the no-gaps gate (class (b) pick sites) is waived, moves happen only on these harness commands. Saves to the scratch save Repro-FarDesc-1126 (never the Baseline save; remove it and ts3native\\atlas\\fd\\ by hand). TestClean at the start removes every fd store folder.",
+    "expect": "hooks 32/32 (three by-id Find swaps, 29 class (b) site swaps), pick sites 64/64; TestEvict returns a 16-hex group; evict line; TestFind returns a 16-hex id (by-id miss loaded the group: materialise line why=find); second TestEvict + save + commit; TestMaterialise >= 0; mhFindGated 0, errors 0, damaged false; no ERROR / SKIP / stood down / fidelity refusal; no script error",
     "steps": [
       {
         "cmd": "reflect_call",
@@ -134553,7 +134553,11 @@
             },
             {
               "path": "hooks",
-              "equals": "6/6"
+              "equals": "32/32"
+            },
+            {
+              "path": "pickSitesHooked",
+              "equals": 64
             },
             {
               "path": "errors",
@@ -134567,7 +134571,7 @@
           "everyS": 2,
           "maxS": 120
         },
-        "note": "test mode on, all six swaps in, gate open (live, not paused)"
+        "note": "test mode on, all 32 swaps in (pick sites 64/64), gate open (live, not paused)"
       },
       {
         "cmd": "reflect_call",
@@ -134718,7 +134722,7 @@
     "fix": "none: docs/045 §5 D0 measurement (heap per description)",
     "save": "Baseline-SV",
     "bug": "docs/045 D0: Boehm bytes per far description and per relationship pair, before any size claim",
-    "note": "Never run (written 2026-11-27 without the game). Needs the queue key extraAsi, game-copy/atlas-fardesc/atlas.asi and game-copy/mod-sets/atlas-fardesc (boundless-atlas feature/far-desc-store-1126 805b771). Household rule: household Sims, the selected Sim and unknown scope are never far (FarDescCore.Graph seeds); shadow mode (Enable=2): D0Step makes townie households with EA calls (Genetics.MakeSim, Household.Create), D0Pairs adds relationships; [MemDiag] TypeGrowth reads live bytes per class after each GC. Nothing is saved (scratch play only).",
+    "note": "Never run (written 2026-11-27 without the game). Needs the queue key extraAsi, game-copy/atlas-fardesc/atlas.asi and game-copy/mod-sets/atlas-fardesc (boundless-atlas feature/far-desc-store-1126 aa9095d). Household rule: household Sims, the selected Sim and unknown scope are never far (FarDescCore.Graph seeds); shadow mode (Enable=2): D0Step makes townie households with EA calls (Genetics.MakeSim, Household.Create), D0Pairs adds relationships; [MemDiag] TypeGrowth reads live bytes per class after each GC. Nothing is saved (scratch play only).",
     "expect": "census lines after each step; typegrowth lines; State errors 0. Read: SimDescription / Household / Relationship bytes per step (D0-a/b/c)",
     "steps": [
       {
