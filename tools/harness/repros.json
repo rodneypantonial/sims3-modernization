@@ -123504,6 +123504,303 @@
     ]
   },
   {
+    "id": "farobj-light-visit",
+    "bug": "none (feature check, docs/358): a lot past the far edge with no Sim on or near it runs its reaction pulses, zombie count and door privacy check every lot tick for nobody",
+    "fix": "ts3fixes farobj + farobjlight (FarObj.cs, FarObjModel.cs, default off): such a lot takes FarLight after the dwell and skips the three pulses; any viewer within 150 m, any Sim on the lot or any household row ends it on the same call. farobjshadow counts instead of skipping, farobjpulseprobe times pulse bodies by distance band",
+    "save": "Baseline-BP-Spring",
+    "note": "NOT RUN (written 2026-11-26). Test settings shorten the dwell to 2 sim minutes and the pass to 1; the queue job sets the switches (fixesOn), so one repro serves the live and the shadow job. The household Sim then visits the farthest community lot: every FarLight lot on the way and at the goal must go live before the Sim is within 150 m.",
+    "steps": [
+      {
+        "cmd": "patches",
+        "args": {
+          "farobj": true,
+          "farobjlight": true,
+          "farobjpulseprobe": true
+        },
+        "waitS": 1,
+        "note": "arm (the shadow job adds farobjshadow by fixesOn)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarObjDiag",
+          "args": [
+            "dwell:2"
+          ]
+        },
+        "waitS": 1,
+        "note": "test setting: dwell 2 sim minutes"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarObjDiag",
+          "args": [
+            "passmin:1"
+          ]
+        },
+        "waitS": 1,
+        "note": "test setting: a boundary pass every sim minute"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarHubDiag",
+          "args": [
+            "start"
+          ]
+        },
+        "waitS": 1,
+        "note": "hub read-back: task True, wanted True, owners 1"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "time",
+        "args": {},
+        "waitS": 45,
+        "optional": true,
+        "note": "several passes at home: far lots take FarLight"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarObjDiag",
+          "args": [
+            "counts"
+          ]
+        },
+        "waitS": 1,
+        "note": "at home: light >= 1, skipped (or would) > 0, hh skip 0"
+      },
+      {
+        "cmd": "sim_visit_lot",
+        "args": {
+          "lot": "far"
+        },
+        "waitS": 120,
+        "note": "the selected Sim goes to the farthest community lot: go-near on every lot it comes within 150 m of"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarObjDiag",
+          "args": [
+            "counts"
+          ]
+        },
+        "waitS": 1,
+        "note": "away: go-near >= 1, hh skip 0"
+      },
+      {
+        "cmd": "sim_visit_lot",
+        "args": {
+          "lot": "home"
+        },
+        "waitS": 90
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarObjDiag",
+          "args": [
+            "counts"
+          ]
+        },
+        "waitS": 1,
+        "note": "back home"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarHubDiag",
+          "args": [
+            "end"
+          ]
+        },
+        "waitS": 1,
+        "note": "errors 0"
+      }
+    ],
+    "cleanup": [
+      {
+        "cmd": "patches",
+        "args": {
+          "farobj": false,
+          "farobjlight": false,
+          "farobjshadow": false,
+          "farobjpulseprobe": false
+        },
+        "waitS": 3,
+        "note": "switch off: the hub drops every record on its next running frame"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarObjDiag",
+          "args": [
+            "dwell:30"
+          ]
+        },
+        "waitS": 1,
+        "note": "defaults back"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarObjDiag",
+          "args": [
+            "passmin:5"
+          ]
+        },
+        "waitS": 1,
+        "note": "defaults back"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarObjDiag",
+          "args": [
+            "counts"
+          ]
+        },
+        "waitS": 1,
+        "note": "records 0 after the switch-off drop"
+      }
+    ],
+    "watch": {
+      "kind": "stuck",
+      "sims": [],
+      "minutes": 1
+    },
+    "expect": "'ts3fixes: farobj:' read-backs: light >= 1 and skipped r/z/d > 0 at home (would > 0 and skipped 0/0/0 in the shadow job), go-near >= 1 after the trip, 'hh skip 0' and 'errors 0' on every line, 'records 0' after cleanup; no 'HOUSEHOLD CHECK MISSED' line; no script errors; household untouched (the trip runs as in vanilla)"
+  },
+  {
+    "id": "farhold-park-testlot",
+    "bug": "none (feature check, docs/358, docs/346 §3): FarHold Hook A must not simulate the alarm manager of a parked, non-exempt lot, must never park an exempt lot, and must give every lot back on release",
+    "fix": "ts3fixes farhold (FarHold.cs, FarHoldCore.cs, default off) + farholdshadow (counts only). Nothing parks a lot in play yet; the test entry Fixes.FarHoldDiag parks the farthest empty non-exempt lot",
+    "save": "Baseline-BP-Spring",
+    "note": "NOT RUN (written 2026-11-26). Stress-labelled: the test entry parks a lot without a model, so that lot's alarms are late by the hold time (about 40 s of wall time) and fire once each at release (EA's own late-repeat rule, docs/346 §1). The lot is the farthest from every viewer with no Sim on it. The shadow job adds farholdshadow by fixesOn: would > 0, skipped 0.",
+    "steps": [
+      {
+        "cmd": "patches",
+        "args": {
+          "farhold": true
+        },
+        "waitS": 1,
+        "note": "arm"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarHoldDiag",
+          "args": [
+            "parkhome"
+          ]
+        },
+        "waitS": 1,
+        "note": "the active household's home lot: 'parked False', refused +1"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarHoldDiag",
+          "args": [
+            "parkfar"
+          ]
+        },
+        "waitS": 1,
+        "note": "farthest empty non-exempt lot: 'parked True' (shadow job: False, the id is only counted)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "time",
+        "args": {},
+        "waitS": 40,
+        "optional": true,
+        "note": "the parked lot ticks: skipped (shadow: would) grows"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarHoldDiag",
+          "args": [
+            "counts"
+          ]
+        },
+        "waitS": 1,
+        "note": "lots 1, skipped > 0 (shadow: would > 0, skipped 0), evicted 0"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarHoldDiag",
+          "args": [
+            "releaseall"
+          ]
+        },
+        "waitS": 1,
+        "note": "lots 0"
+      },
+      {
+        "cmd": "time",
+        "args": {},
+        "waitS": 10,
+        "optional": true,
+        "note": "the lot's alarm manager runs again; overdue alarms fire once each"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarHoldDiag",
+          "args": [
+            "counts"
+          ]
+        },
+        "waitS": 1,
+        "note": "lots 0, skipped flat"
+      }
+    ],
+    "cleanup": [
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarHoldDiag",
+          "args": [
+            "releaseall"
+          ]
+        },
+        "waitS": 1,
+        "note": "safety: nothing stays parked"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "farhold": false,
+          "farholdshadow": false
+        },
+        "waitS": 2
+      }
+    ],
+    "watch": {
+      "kind": "stuck",
+      "sims": [],
+      "minutes": 1
+    },
+    "expect": "'ts3fixes: farhold: parkhome: home lot 0x.., parked False'; 'farhold: parkfar: lot 0x.. at N m, parked True' (shadow: False); counts line with 'lots 1' and skipped > 0 (shadow: would > 0, skipped 0); after releaseall 'lots 0'; 'ownerConflict 0', 'errors 0' on every line; no script errors; household untouched"
+  },
+  {
     "id": "sweep-ep1",
     "bug": "docs/267: EP1 World Adventures has 286 script types, 271 never seen in our runs; their interactions never ran under our routing / Mono changes",
     "fix": "measurement only: forced interaction sweep of every definition the pack brings (docs/268)",
