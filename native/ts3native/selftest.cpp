@@ -20,6 +20,7 @@ static bool StOnCi() { return GetEnvironmentVariableA("GITHUB_ACTIONS", NULL, 0)
 #include "savecompress-fake.h"
 #include "snap-fake.h"
 #include "replay-fake.h"
+#include "heapcall-test.h"  // TestHeapCall ([Crash] HeapCall, docs/51 §948)
 
 static int __cdecl Hook() { return 7; }
 
@@ -12930,6 +12931,7 @@ static void TestP4() {
         assert(!XcptLateNew(0x2000) && !XcptLateNew(0x1001));
         g_xcptLateN = lateN;
     }
+    TestHeapCall();
     // door miss: refused, NoListeners answered, no managed call
     rec = P4RunJob(4, list, s, g, opts);
     assert(strstr(rec, "\"refused\":\"door-miss\"") && strstr(rec, "\"copy\":null"));
@@ -14865,7 +14867,10 @@ int main(int argc, char** argv) {
     setvbuf(stdout, NULL, _IONBF, 0);  // a crash keeps what was printed
     if (argc > 1 && !strcmp(argv[1], "--jitnorm")) return JnCli(argc, argv);  // docs/537 §34: the CoreModMatch rows (tools/jit-hot.ts)
     SetUnhandledExceptionFilter([](EXCEPTION_POINTERS* e) -> LONG {
-        printf("selftest: unhandled exception %08lX at %p\n", e->ExceptionRecord->ExceptionCode, e->ExceptionRecord->ExceptionAddress);
+        char at[160];
+        CrFrame((DWORD)(uintptr_t)e->ExceptionRecord->ExceptionAddress, at, sizeof(at));
+        printf("selftest: unhandled exception %08lX at %p (%s) thread %lu\n", e->ExceptionRecord->ExceptionCode,
+               e->ExceptionRecord->ExceptionAddress, at, GetCurrentThreadId());
         return EXCEPTION_EXECUTE_HANDLER;
     });
     static DWORD noSimTid;  // the game global 0x11D8A8C does not exist here

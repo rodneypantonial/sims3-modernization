@@ -755,9 +755,9 @@ Where a T4 promotion's time goes (docs/325 §3, steady p50) [measured]:
   world;
 - `AddInitialObjects` (starting inventory, script): 0-8 ms;
 - skills, occult, listeners, health, footprint, age-up check: < 0.5 ms together;
-- `Sim.OnStartup` does **not** run inside the call (ledger I-577-1 refuted). It runs later as a second sim-thread
+- `Sim.OnStartup` does **not** run inside the call (ledger I-615-1 refuted). It runs later as a second sim-thread
   chunk of 4-9 ms; the next frame is 2-11 ms longer at p50 (`f1x`);
-- `Sim.OnCreation` is not inside the call either, and **its cost is still unmeasured** (docs/51 §577 open). The
+- `Sim.OnCreation` is not inside the call either, and **its cost is still unmeasured** (docs/51 §615 open). The
   budget below assumes it is small; the docs/325 probe should time it before T4 is switched on.
 - The `Instantiate(Lot)` entry adds a spot search: up to 92.5 ms p95 during load on BP (14.5 ms p50), 77 ms p95 on
   travel. The Vector3 entry has none.

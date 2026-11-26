@@ -5,7 +5,7 @@ queue with a per-frame ms budget. This probe measures what one instantiation and
 part, so the budget can be set from numbers and the biggest part can be judged for off-thread work. Measurement only.
 
 Branch `feature/inst-probe-1122`; ts3native `0.36.299-iprobe1` (master m1122 + `[InstProbe] Enabled`); ts3fixes `instprobe`
-(`InstProbe.cs`, pure math in `InstProbeCore.cs`); counters 1530-1535; ledger §577.
+(`InstProbe.cs`, pure math in `InstProbeCore.cs`); counters 1530-1535; ledger §615.
 
 ## 1. What was built
 
@@ -28,7 +28,7 @@ Branch `feature/inst-probe-1122`; ts3native `0.36.299-iprobe1` (master m1122 + `
   | create | `GlobalFunctions.CreateObjectWithOverrides` (the record's first) | object creation as a whole |
   | oncreation | `Sim.OnCreation` | managers, autonomy, motives, interaction queue, buffs, traits |
   | onstartup | `Sim.OnStartup` | components, interactions, alarms, SimUpdate task, outfit check |
-  | native | create - oncreation - onstartup | engine object, rig and model setup [inferred I-577-1] |
+  | native | create - oncreation - onstartup | engine object, rig and model setup [inferred I-615-1] |
   | footprint | `SimRoutingComponent.EnableDynamicFootprint` + `ForceUpdateDynamicFootprint` | routing registration |
   | initobj | `Sim.AddInitialObjects` | starting inventory |
   | rest | Instantiate(Vector3) - ageup - create - footprint - initobj | skills, occult, kSimInstantiated listeners, health |
@@ -81,7 +81,7 @@ Run (from the worktree, between chains): `node tools/harness/queue.ts tools/harn
 ## 3. Results (2026-11-22, Steam 1.67, Apex + bridge, release defaults + probe)
 
 106 timed instantiations (BP 48, IP 16, SV 42 at the summary), 96 destroys, 0 probe errors, 0 lines dropped, every row
-`yielded 0` (I-577-3 holds: nothing but the age-up wait sleeps, and no deferred age-up happened, so busy = total). Every
+`yielded 0` (I-615-3 holds: nothing but the age-up wait sleeps, and no deferred age-up happened, so busy = total). Every
 instantiated Sim was scope `npc`: no household, selected or unknown-scope Sim went through the probe. All times ms on the sim
 thread, nearest-rank p50 / p95 / max (n small per phase: read p95 = max where n < 20).
 
@@ -113,11 +113,11 @@ Visitor burst native p50 / p95: BP 24.5 / 34.0, IP 13.5 / 18.7, SV 20.2 / 31.1; 
 Sims (BP n 108: 5.6 / 14.8 / 70.5, IP n 72: 4.5 / 32.8 / 53.8, SV n 95: 7.9 / 35.8 / 68.9).
 
 **What the numbers say**
-- I-577-1 refuted [verified, measured]: `Sim.OnStartup` does not run inside `CreateObjectWithOverrides`. Per phase, the
+- I-615-1 refuted [verified, measured]: `Sim.OnStartup` does not run inside `CreateObjectWithOverrides`. Per phase, the
   `startuponly` count equals the instantiation count (BP steady 8 / 8, visitor 12 / 12, travel 14 / 14; same on IP and SV), so
   each new Sim's OnStartup runs later, outside the call (inferred: at the engine's object startup on a later sim step).
   `oncreation` reads 0 too: OnCreation is not inside the create either, and the probe does not time it outside a record, so its
-  cost is not in these numbers (open, docs/51 §577). The `create` time is all engine work plus whatever native callbacks run
+  cost is not in these numbers (open, docs/51 §615). The `create` time is all engine work plus whatever native callbacks run
   inside it.
 - One instantiation costs two sim-thread chunks: the call (steady p50 11-22 ms, p95 20-58 ms) and the deferred OnStartup
   (p50 4-9 ms, p95 10-18 ms), which matches f1x (the next frame is 2-11 ms longer at p50).
