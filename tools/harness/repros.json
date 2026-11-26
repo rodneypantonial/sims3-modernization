@@ -132471,5 +132471,561 @@
         "note": "identity again: the world after the two round trips still matches itself"
       }
     ]
+  },
+  {
+    "id": "atlas-main-smoke-off-sv",
+    "memory": true,
+    "bug": "Atlas main smoke, all switches off: does the merged build (atlas 0.3.6, six features) stay inert when every switch is 0? Start line, loader A self-check, off lines, SaveBracket.Status() with no swap tried (boundless-atlas docs/031 §11).",
+    "fix": "none: a smoke. atlas.asi from game-copy/atlas-main with every switch 0 plus the atlas-main script half",
+    "save": "Baseline-SV",
+    "note": "Never run (written 2026-11-26). Reads SaveBracket.Status() through reflect_call before and after 30 s of play; the log checks (startup line, self-check, off lines) are queue rules of atlas-main-smoke-1126.",
+    "expect": "SaveBracket.Status() answers \"SaveGame not tried, SaveTravel not tried; gates; handlers; ...\" both times (nothing swapped, no gate, no handler); the game stays alive for 30 s with no script error.",
+    "steps": [
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.SaveBracket.Status"
+        },
+        "mustMatch": "^SaveGame not tried, SaveTravel not tried; gates; handlers; refused 0, travel-unrefusable 0, gate errors 0$",
+        "hollow": "SaveBracket.Status did not answer, so the Atlas script half is not loaded",
+        "note": "every switch off: no save method swapped, no gate, no handler"
+      },
+      {
+        "cmd": "game_state",
+        "waitS": 30,
+        "note": "30 s of play with Atlas loaded and idle"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.SaveBracket.Status"
+        },
+        "mustMatch": "^SaveGame not tried, SaveTravel not tried; gates; handlers; refused 0, travel-unrefusable 0, gate errors 0$",
+        "hollow": "SaveBracket.Status did not answer, so the Atlas script half is not loaded",
+        "note": "still nothing swapped after play"
+      }
+    ],
+    "regexCases": {
+      "^SaveGame not tried, SaveTravel not tried; gates; handlers; refused 0, travel-unrefusable 0, gate errors 0$": {
+        "match": [
+          "SaveGame not tried, SaveTravel not tried; gates; handlers; refused 0, travel-unrefusable 0, gate errors 0"
+        ],
+        "noMatch": [
+          "SaveGame ok, SaveTravel ok; gates rebase(20); handlers loadA(10); refused 0, travel-unrefusable 0, gate errors 0",
+          "SaveGame not tried, SaveTravel not tried; gates; handlers; refused 1, travel-unrefusable 0, gate errors 0"
+        ]
+      }
+    }
+  },
+  {
+    "id": "atlas-main-smoke-on-sv",
+    "memory": true,
+    "bug": "Atlas main smoke, probe on: do the merged features work together (atlas 0.3.6)? One P1 page-out/page-in cycle, one loader A page-in, rebase 0 0, then a save and a reload with the SaveBracket gate and handler in place (boundless-atlas docs/031 §11).",
+    "fix": "none: a smoke. atlas.asi from game-copy/atlas-main with [PagedLots] Probe=1 LoaderA=1 and [Rebase] Enable=1 plus the atlas-main script half",
+    "save": "Baseline-SV",
+    "note": "Never run (written 2026-11-26). Steps copied from atlas-loader-a-sv (P1 and loader A cycle on the small lot), atlas-rebase-p1-sv (rebase 0 0) and the save/reload tail of atlas-loader-a-sv. Rings and the frozen-Sim hold stay off.",
+    "expect": "inspect, out, drop, in, verify each log RESULT PASS; the second cycle (out same, drop, loadA same, status, verify) logs RESULT PASS with path A; rebase 0 0 logs RESULT PASS identity with 0 mismatches and 0 physics drops; SaveBracket.Status() lists gate rebase(20) and handler loadA(10) with 0 refused before and after the save; the save is allowed, the in-session reload loads and the verify after it logs PASS.",
+    "steps": [
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.PagedLots.Start",
+          "args": [
+            "inspect"
+          ]
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.PagedLots.State"
+          },
+          "all": [
+            {
+              "path": "pass",
+              "equals": true
+            },
+            {
+              "path": "command",
+              "equals": "inspect"
+            }
+          ],
+          "failOn": "failed",
+          "everyS": 2,
+          "maxS": 180
+        },
+        "note": "docs/016 §8 read-backs and the list of lots with the reason each is refused or pageable"
+      },
+      {
+        "cmd": "autonomy",
+        "args": {
+          "sim": "household",
+          "enabled": false
+        },
+        "note": "household Sims start nothing by themselves while a lot is out"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.PagedLots.Start",
+          "args": [
+            "out small"
+          ]
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.PagedLots.State"
+          },
+          "all": [
+            {
+              "path": "pass",
+              "equals": true
+            },
+            {
+              "path": "command",
+              "equals": "out small"
+            }
+          ],
+          "failOn": "failed",
+          "everyS": 2,
+          "maxS": 240
+        },
+        "note": "small lot, cycle 1: EA save cycle over one lot into the page package, tokens seeded"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.PagedLots.Start",
+          "args": [
+            "drop"
+          ]
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.PagedLots.State"
+          },
+          "all": [
+            {
+              "path": "pass",
+              "equals": true
+            },
+            {
+              "path": "command",
+              "equals": "drop"
+            }
+          ],
+          "failOn": "failed",
+          "everyS": 2,
+          "maxS": 180
+        },
+        "note": "every object checked one by one, then destroyed through the script destroy path"
+      },
+      {
+        "cmd": "game_state",
+        "waitS": 20,
+        "note": "20 s of play with the lot empty"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.PagedLots.Start",
+          "args": [
+            "in"
+          ]
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.PagedLots.State"
+          },
+          "all": [
+            {
+              "path": "pass",
+              "equals": true
+            },
+            {
+              "path": "command",
+              "equals": "in"
+            }
+          ],
+          "failOn": "failed",
+          "everyS": 2,
+          "maxS": 300
+        },
+        "note": "small lot page-in, EA path, cycle 1 (cold caches)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.PagedLots.Start",
+          "args": [
+            "verify"
+          ]
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.PagedLots.State"
+          },
+          "all": [
+            {
+              "path": "pass",
+              "equals": true
+            },
+            {
+              "path": "command",
+              "equals": "verify"
+            }
+          ],
+          "failOn": "failed",
+          "everyS": 2,
+          "maxS": 240
+        },
+        "note": "census against the page header (ids and classes), dangling walk"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.PagedLots.Start",
+          "args": [
+            "out same"
+          ]
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.PagedLots.State"
+          },
+          "all": [
+            {
+              "path": "pass",
+              "equals": true
+            },
+            {
+              "path": "command",
+              "equals": "out same"
+            }
+          ],
+          "failOn": "failed",
+          "everyS": 2,
+          "maxS": 240
+        },
+        "note": "small lot, cycle 2: EA save cycle over one lot into the page package, tokens seeded"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.PagedLots.Start",
+          "args": [
+            "drop"
+          ]
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.PagedLots.State"
+          },
+          "all": [
+            {
+              "path": "pass",
+              "equals": true
+            },
+            {
+              "path": "command",
+              "equals": "drop"
+            }
+          ],
+          "failOn": "failed",
+          "everyS": 2,
+          "maxS": 180
+        },
+        "note": "every object checked one by one, then destroyed through the script destroy path"
+      },
+      {
+        "cmd": "game_state",
+        "waitS": 10,
+        "note": "10 s of play with the lot empty"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.PagedLots.Start",
+          "args": [
+            "loadA same"
+          ]
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.PagedLots.State"
+          },
+          "all": [
+            {
+              "path": "pass",
+              "equals": true
+            },
+            {
+              "path": "command",
+              "equals": "loadA same"
+            }
+          ],
+          "failOn": "failed",
+          "everyS": 2,
+          "maxS": 300
+        },
+        "note": "small lot page-in, loader A, cycle 2 (warm caches): W1 on a worker, the call on its own tick, parked inits released per BudgetMs"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.PagedLots.Start",
+          "args": [
+            "status"
+          ]
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.PagedLots.State"
+          },
+          "all": [
+            {
+              "path": "pass",
+              "equals": true
+            },
+            {
+              "path": "command",
+              "equals": "status"
+            }
+          ],
+          "failOn": "failed",
+          "everyS": 2,
+          "maxS": 60
+        },
+        "note": "loader state after loadA: idle, last path A (the \"atlas:loadA status\" line)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.PagedLots.Start",
+          "args": [
+            "verify"
+          ]
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.PagedLots.State"
+          },
+          "all": [
+            {
+              "path": "pass",
+              "equals": true
+            },
+            {
+              "path": "command",
+              "equals": "verify"
+            }
+          ],
+          "failOn": "failed",
+          "everyS": 2,
+          "maxS": 240
+        },
+        "note": "census against the page header (ids and classes), dangling walk"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.Rebase.Start",
+          "args": [
+            "rebase 0 0"
+          ]
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.Rebase.State"
+          },
+          "all": [
+            {
+              "path": "done",
+              "equals": true
+            },
+            {
+              "path": "command",
+              "equals": "rebase 0 0"
+            },
+            {
+              "path": "pass",
+              "equals": true
+            }
+          ],
+          "failOn": "failed",
+          "everyS": 2,
+          "maxS": 120
+        },
+        "note": "identity: every built pass runs with a step of 0 (bits written back as read), then every holder compared with the snapshot taken at the gate"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.SaveBracket.Status"
+        },
+        "mustMatch": "^SaveGame ok, SaveTravel ok; gates rebase\\(20\\); handlers loadA\\(10\\); refused 0, travel-unrefusable 0, gate errors 0$",
+        "hollow": "SaveBracket.Status did not answer, so the Atlas script half is not loaded",
+        "note": "gate rebase and handler loadA registered, nothing refused so far"
+      },
+      {
+        "cmd": "autonomy",
+        "args": {
+          "sim": "household",
+          "enabled": true
+        },
+        "note": "household autonomy back on"
+      },
+      {
+        "cmd": "game_state",
+        "waitS": 30,
+        "note": "30 s of play"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "Repro-atlas-main-smoke-1126"
+        },
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "save_in_progress",
+              "equals": false
+            }
+          ],
+          "everyS": 2,
+          "maxS": 180
+        },
+        "note": "EA save of the world with the lot paged back in"
+      },
+      {
+        "cmd": "load_save",
+        "args": {
+          "file": "Repro-atlas-main-smoke-1126.sims3",
+          "reload": true
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": true
+            },
+            {
+              "path": "load_file",
+              "equals": "Repro-atlas-main-smoke-1126.sims3"
+            },
+            {
+              "path": "sub_state",
+              "equals": "LiveModeState"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "reload in the same session"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.PagedLots.Start",
+          "args": [
+            "verify"
+          ]
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.PagedLots.State"
+          },
+          "all": [
+            {
+              "path": "pass",
+              "equals": true
+            },
+            {
+              "path": "command",
+              "equals": "verify"
+            }
+          ],
+          "failOn": "failed",
+          "everyS": 2,
+          "maxS": 240
+        },
+        "note": "the reloaded lot against the page header"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.SaveBracket.Status"
+        },
+        "mustMatch": "^SaveGame ok, SaveTravel ok; gates rebase\\(20\\); handlers loadA\\(10\\); refused 0, travel-unrefusable 0, gate errors 0$",
+        "hollow": "SaveBracket.Status did not answer, so the Atlas script half is not loaded",
+        "note": "after the save and the reload: same gate and handler, 0 refused"
+      }
+    ],
+    "cleanup": [
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.PagedLots.Pace",
+          "args": [
+            0,
+            0
+          ]
+        },
+        "note": "harness pace off"
+      },
+      {
+        "cmd": "autonomy",
+        "args": {
+          "sim": "household",
+          "enabled": true
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.PagedLots.Command",
+          "args": [
+            "clean"
+          ]
+        }
+      }
+    ],
+    "regexCases": {
+      "^SaveGame ok, SaveTravel ok; gates rebase\\(20\\); handlers loadA\\(10\\); refused 0, travel-unrefusable 0, gate errors 0$": {
+        "match": [
+          "SaveGame ok, SaveTravel ok; gates rebase(20); handlers loadA(10); refused 0, travel-unrefusable 0, gate errors 0"
+        ],
+        "noMatch": [
+          "SaveGame not tried, SaveTravel not tried; gates; handlers; refused 0, travel-unrefusable 0, gate errors 0",
+          "SaveGame ok, SaveTravel ok; gates rebase(20); handlers loadA(10); refused 1, travel-unrefusable 0, gate errors 0"
+        ]
+      }
+    }
   }
 ]
