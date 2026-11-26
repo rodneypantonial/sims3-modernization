@@ -597,6 +597,10 @@ class Probe:
             return rpc.modules()
         if path == 'read':
             return {'addr': q['addr'], 'hex': rpc.read(q['addr'], int(q.get('len', 64)))}
+        if path == 'squeeze':  # TEST-ONLY address-space reservation to targetMB largest free (Atlas docs/040 §8 T1b); unsqueeze undoes it
+            return rpc.squeeze(float(q['targetMB']))
+        if path == 'unsqueeze':
+            return rpc.unsqueeze()
         if path == 'string':
             return {'addr': q['addr'], 'text': rpc.read_string(q['addr'], q.get('kind', 'ascii'))}
         if path == 'symbolize':
