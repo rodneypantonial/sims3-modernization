@@ -1,5 +1,5 @@
 {
-  "note": "atlas-rebase-p3-1126: Boundless Atlas docs/022 §8.8.12 live rebase package P3 (seam compaction R-3, WM+0x46 / R-6, window sidecar and load hook 0xC6CF80, G map re-keys, Rd heap walk, T5 byte compare, T3 household watch), boundless-atlas branch feature/rebase-p3-1126. Four Sunset Valley jobs: heap-walk dry run, T6 slide -> save -> reload, T5 round-trip byte compare with GridKeys=1, T3 household clean ticks. Needs the queue key extraAsi (queue.ts from feature/atlas-main-queues-1126 or later), game-copy/atlas-rebase-p3/atlas.asi (sha256 pinned) and game-copy/mod-sets/atlas-rebase-p3. Dry run validated only; not run (written 2026-11-26).",
+  "note": "atlas-rebase-p3-1126: Boundless Atlas docs/022 §8.8.12 live rebase package P3 (seam compaction R-3, WM+0x46 / R-6, window sidecar and load hook 0xC6CF80, G map re-keys, Rd heap walk, T5 byte compare, T3 household watch), boundless-atlas branch feature/rebase-p3-1126 at 2051e8e (Atlas main 0.3.11 merged: rebase internal calls through AtlasIcallsAdd, group 5 flag). Four Sunset Valley jobs: heap-walk dry run, T6 slide -> save -> reload, T5 round-trip byte compare with GridKeys=1, T3 household clean ticks. Needs the queue key extraAsi (queue.ts from feature/atlas-p0-load-1126 60310925f or later), game-copy/atlas-rebase-p3b/atlas.asi (sha256 pinned) and game-copy/mod-sets/atlas-rebase-p3b. Every repro waits for the rebase flag of Atlas.AtlasNative.Groups before its first rebase call. Dry run validated only; not run (repinned 2026-11-27).",
   "agentPackage": "game-copy/ts3agent.package.m1126",
   "stopQueueOnFail": false,
   "regexCases": {
@@ -280,6 +280,25 @@
         "atlas:rebase pass Rd round trip (script half): objects 9, 50 ms",
         "atlas:rebase pass Rd round trip (script half): objects 9, 50 ms in 0 slices (max 9 ms)"
       ]
+    },
+    "^atlas:icalls rebase: 9 registered \\d+ ms after start of wait \\(domain 0x[0-9A-F]{8}\\), group 5 flag set$": {
+      "match": [
+        "atlas:icalls rebase: 9 registered 0 ms after start of wait (domain 0x0A1B2C3D), group 5 flag set"
+      ],
+      "noMatch": [
+        "atlas:icalls p1: 24 registered 3 ms after start of wait (domain 0x0A1B2C3D), group 2 flag set",
+        "atlas:icalls rebase SKIP no script domain in 600 s (host 0x1234ABCD): 9 internal calls not registered",
+        "atlas:icalls rebase: 8 registered 0 ms after start of wait (domain 0x0A1B2C3D), group 5 flag set"
+      ]
+    },
+    "^atlas:icalls \\S+ SKIP ": {
+      "match": [
+        "atlas:icalls rebase SKIP no script domain in 600 s (host 0x1234ABCD): 9 internal calls not registered"
+      ],
+      "noMatch": [
+        "atlas:icalls rebase waiting 10 s: host [0x011EE514] = 0x1234ABCD, domain [host+0xACC] = 0",
+        "atlas:icalls rebase: 9 registered 0 ms after start of wait (domain 0x0A1B2C3D), group 5 flag set"
+      ]
     }
   },
   "jobs": [
@@ -289,19 +308,19 @@
       "asi": "game-copy/ts3native.asi.m1126b",
       "iniBase": "game-copy/ts3native.ini.m1126b",
       "fixesPackage": "game-copy/ts3fixes.package.m1126b",
-      "modSet": "game-copy/mod-sets/atlas-rebase-p3",
+      "modSet": "game-copy/mod-sets/atlas-rebase-p3b",
       "rewind": false,
       "noiseCheck": false,
       "scriptErrorsMax": 0,
       "ini": {
         "Rewind.Park": 1
       },
-      "pinReason": "master set m1126b (0.36.306-m1126b asi + ini, ts3fixes m1126b, agent m1126); no sims3-modernization code change in this lane. Job ini: Rewind.Park=1 (the gate parks the route worker through that channel); [MonoThread] Mode stays as m1126b ships it (1): the gate waits until that worker is idle. Extra module: boundless-atlas atlas.asi from branch feature/rebase-p2-1126 (Atlas main 0.3.6 + rebase=3; game-copy/atlas-rebase-p3/atlas.asi, bytes pinned by extraAsi.sha256) and its script half as mod set game-copy/mod-sets/atlas-rebase-p3 (atlas.package sha256 71a3fcf614bb299789eedc19fdd8cb80aa847d366767d2543530252a0419ac09, build rebase-3 read back by the \"script half ready\" line).",
+      "pinReason": "master set m1126b (0.36.306-m1126b asi + ini, ts3fixes m1126b, agent m1126); no sims3-modernization code change in this lane. Job ini: Rewind.Park=1 (the gate parks the route worker through that channel); [MonoThread] Mode stays as m1126b ships it (1): the gate waits until that worker is idle. Extra module: boundless-atlas atlas.asi from branch feature/rebase-p3-1126 (2051e8e: P3 with Atlas main 0.3.11 merged, rebase=4; rebase internal calls registered through AtlasIcallsAdd as group 5; game-copy/atlas-rebase-p3b/atlas.asi, bytes pinned by extraAsi.sha256) and its script half as mod set game-copy/mod-sets/atlas-rebase-p3b (atlas.package sha256 6f8948290d59762c522796730094b6f215da2d86b3def0c4cb96608c0821899f, build rebase-4 read back by the \"script half ready\" line). Each repro polls Atlas.AtlasNative.Groups until rebase is true before its first rebase call (and again after a reload).",
       "save": "Baseline-SV",
       "timeoutMin": 50,
       "extraAsi": {
-        "asi": "game-copy/atlas-rebase-p3/atlas.asi",
-        "sha256": "2b863511d335e0e2dc6a1361c450592e4b68fd1e50ea5104ed87b0e86c3a481f",
+        "asi": "game-copy/atlas-rebase-p3b/atlas.asi",
+        "sha256": "9f5c0a21b2df2aca37d313943546edc9db2562848a561ffd7f74ffdd966966c7",
         "ini": {
           "WorldSize.PhysicsRootM": 0,
           "Rebase.Enable": 1,
@@ -313,6 +332,7 @@
         },
         "logRequire": {
           "^atlas 0\\.3\\.\\d+ .*\\brebase=4\\b": 1,
+          "^atlas:icalls rebase: 9 registered \\d+ ms after start of wait \\(domain 0x[0-9A-F]{8}\\), group 5 flag set$": 1,
           "^atlas:rebase self-check: PASS \\(\\d+ checks, 0 failed\\)$": 1,
           "^atlas:rebase on \\(Enable=1, SliceMs=8, FallbackMs=200, Verbose=0\\), version 4, shape 77/77, 9 internal calls registered$": 1,
           "^atlas:rebase P3: load hook 0xC6CF80 on; G map sites 5/5 ": 1,
@@ -326,6 +346,7 @@
           "^atlas:rebase pass Rd (round trip|dry run) \\(script half\\): .* ms in [1-9]\\d* slices \\(max \\d+ ms\\)": 3
         },
         "logForbid": {
+          "^atlas:icalls \\S+ SKIP ": 0,
           "^atlas:rebase MISMATCH ": 0,
           "^atlas:rebase (FAULT|ERROR|DAMAGED) ": 0,
           "^atlas:rebase (hub: )?RESULT FAIL ": 0,
@@ -351,19 +372,19 @@
       "asi": "game-copy/ts3native.asi.m1126b",
       "iniBase": "game-copy/ts3native.ini.m1126b",
       "fixesPackage": "game-copy/ts3fixes.package.m1126b",
-      "modSet": "game-copy/mod-sets/atlas-rebase-p3",
+      "modSet": "game-copy/mod-sets/atlas-rebase-p3b",
       "rewind": false,
       "noiseCheck": false,
       "scriptErrorsMax": 0,
       "ini": {
         "Rewind.Park": 1
       },
-      "pinReason": "master set m1126b (0.36.306-m1126b asi + ini, ts3fixes m1126b, agent m1126); no sims3-modernization code change in this lane. Job ini: Rewind.Park=1 (the gate parks the route worker through that channel); [MonoThread] Mode stays as m1126b ships it (1): the gate waits until that worker is idle. Extra module: boundless-atlas atlas.asi from branch feature/rebase-p2-1126 (Atlas main 0.3.6 + rebase=3; game-copy/atlas-rebase-p3/atlas.asi, bytes pinned by extraAsi.sha256) and its script half as mod set game-copy/mod-sets/atlas-rebase-p3 (atlas.package sha256 71a3fcf614bb299789eedc19fdd8cb80aa847d366767d2543530252a0419ac09, build rebase-3 read back by the \"script half ready\" line).",
+      "pinReason": "master set m1126b (0.36.306-m1126b asi + ini, ts3fixes m1126b, agent m1126); no sims3-modernization code change in this lane. Job ini: Rewind.Park=1 (the gate parks the route worker through that channel); [MonoThread] Mode stays as m1126b ships it (1): the gate waits until that worker is idle. Extra module: boundless-atlas atlas.asi from branch feature/rebase-p3-1126 (2051e8e: P3 with Atlas main 0.3.11 merged, rebase=4; rebase internal calls registered through AtlasIcallsAdd as group 5; game-copy/atlas-rebase-p3b/atlas.asi, bytes pinned by extraAsi.sha256) and its script half as mod set game-copy/mod-sets/atlas-rebase-p3b (atlas.package sha256 6f8948290d59762c522796730094b6f215da2d86b3def0c4cb96608c0821899f, build rebase-4 read back by the \"script half ready\" line). Each repro polls Atlas.AtlasNative.Groups until rebase is true before its first rebase call (and again after a reload).",
       "save": "Baseline-SV",
       "timeoutMin": 45,
       "extraAsi": {
-        "asi": "game-copy/atlas-rebase-p3/atlas.asi",
-        "sha256": "2b863511d335e0e2dc6a1361c450592e4b68fd1e50ea5104ed87b0e86c3a481f",
+        "asi": "game-copy/atlas-rebase-p3b/atlas.asi",
+        "sha256": "9f5c0a21b2df2aca37d313943546edc9db2562848a561ffd7f74ffdd966966c7",
         "ini": {
           "WorldSize.PhysicsRootM": 0,
           "Rebase.Enable": 1,
@@ -376,6 +397,7 @@
         },
         "logRequire": {
           "^atlas 0\\.3\\.\\d+ .*\\brebase=4\\b": 1,
+          "^atlas:icalls rebase: 9 registered \\d+ ms after start of wait \\(domain 0x[0-9A-F]{8}\\), group 5 flag set$": 1,
           "^atlas:rebase self-check: PASS \\(\\d+ checks, 0 failed\\)$": 1,
           "^atlas:rebase on \\(Enable=1, SliceMs=8, FallbackMs=200, Verbose=0\\), version 4, shape 77/77, 9 internal calls registered$": 1,
           "^atlas:rebase P3: load hook 0xC6CF80 on; G map sites 5/5 ": 1,
@@ -387,6 +409,7 @@
           "^atlas:rebase RESULT PASS identity step \\(0, 0\\) slots [1-9]\\d*$": 1
         },
         "logForbid": {
+          "^atlas:icalls \\S+ SKIP ": 0,
           "^atlas:rebase MISMATCH ": 0,
           "^atlas:rebase (FAULT|ERROR|DAMAGED) ": 0,
           "^atlas:rebase (hub: )?RESULT FAIL ": 0,
@@ -412,19 +435,19 @@
       "asi": "game-copy/ts3native.asi.m1126b",
       "iniBase": "game-copy/ts3native.ini.m1126b",
       "fixesPackage": "game-copy/ts3fixes.package.m1126b",
-      "modSet": "game-copy/mod-sets/atlas-rebase-p3",
+      "modSet": "game-copy/mod-sets/atlas-rebase-p3b",
       "rewind": false,
       "noiseCheck": false,
       "scriptErrorsMax": 0,
       "ini": {
         "Rewind.Park": 1
       },
-      "pinReason": "master set m1126b (0.36.306-m1126b asi + ini, ts3fixes m1126b, agent m1126); no sims3-modernization code change in this lane. Job ini: Rewind.Park=1 (the gate parks the route worker through that channel); [MonoThread] Mode stays as m1126b ships it (1): the gate waits until that worker is idle. Extra module: boundless-atlas atlas.asi from branch feature/rebase-p2-1126 (Atlas main 0.3.6 + rebase=3; game-copy/atlas-rebase-p3/atlas.asi, bytes pinned by extraAsi.sha256) and its script half as mod set game-copy/mod-sets/atlas-rebase-p3 (atlas.package sha256 71a3fcf614bb299789eedc19fdd8cb80aa847d366767d2543530252a0419ac09, build rebase-3 read back by the \"script half ready\" line).",
+      "pinReason": "master set m1126b (0.36.306-m1126b asi + ini, ts3fixes m1126b, agent m1126); no sims3-modernization code change in this lane. Job ini: Rewind.Park=1 (the gate parks the route worker through that channel); [MonoThread] Mode stays as m1126b ships it (1): the gate waits until that worker is idle. Extra module: boundless-atlas atlas.asi from branch feature/rebase-p3-1126 (2051e8e: P3 with Atlas main 0.3.11 merged, rebase=4; rebase internal calls registered through AtlasIcallsAdd as group 5; game-copy/atlas-rebase-p3b/atlas.asi, bytes pinned by extraAsi.sha256) and its script half as mod set game-copy/mod-sets/atlas-rebase-p3b (atlas.package sha256 6f8948290d59762c522796730094b6f215da2d86b3def0c4cb96608c0821899f, build rebase-4 read back by the \"script half ready\" line). Each repro polls Atlas.AtlasNative.Groups until rebase is true before its first rebase call (and again after a reload).",
       "save": "Baseline-SV",
       "timeoutMin": 45,
       "extraAsi": {
-        "asi": "game-copy/atlas-rebase-p3/atlas.asi",
-        "sha256": "2b863511d335e0e2dc6a1361c450592e4b68fd1e50ea5104ed87b0e86c3a481f",
+        "asi": "game-copy/atlas-rebase-p3b/atlas.asi",
+        "sha256": "9f5c0a21b2df2aca37d313943546edc9db2562848a561ffd7f74ffdd966966c7",
         "ini": {
           "WorldSize.PhysicsRootM": 0,
           "Rebase.Enable": 1,
@@ -436,6 +459,7 @@
         },
         "logRequire": {
           "^atlas 0\\.3\\.\\d+ .*\\brebase=4\\b": 1,
+          "^atlas:icalls rebase: 9 registered \\d+ ms after start of wait \\(domain 0x[0-9A-F]{8}\\), group 5 flag set$": 1,
           "^atlas:rebase self-check: PASS \\(\\d+ checks, 0 failed\\)$": 1,
           "^atlas:rebase on \\(Enable=1, SliceMs=8, FallbackMs=200, Verbose=0\\), version 4, shape 77/77, 9 internal calls registered$": 1,
           "^atlas:rebase P3: load hook 0xC6CF80 on; G map sites 5/5 ": 1,
@@ -444,6 +468,7 @@
           "^atlas:rebase RESULT (PASS roundtrip step \\((-?32, 0|0, -?32)\\)|REFUSED (binade|physics-root))": 3
         },
         "logForbid": {
+          "^atlas:icalls \\S+ SKIP ": 0,
           "^atlas:rebase MISMATCH ": 0,
           "^atlas:rebase (FAULT|ERROR|DAMAGED) ": 0,
           "^atlas:rebase (hub: )?RESULT FAIL ": 0,
@@ -469,19 +494,19 @@
       "asi": "game-copy/ts3native.asi.m1126b",
       "iniBase": "game-copy/ts3native.ini.m1126b",
       "fixesPackage": "game-copy/ts3fixes.package.m1126b",
-      "modSet": "game-copy/mod-sets/atlas-rebase-p3",
+      "modSet": "game-copy/mod-sets/atlas-rebase-p3b",
       "rewind": false,
       "noiseCheck": false,
       "scriptErrorsMax": 0,
       "ini": {
         "Rewind.Park": 1
       },
-      "pinReason": "master set m1126b (0.36.306-m1126b asi + ini, ts3fixes m1126b, agent m1126); no sims3-modernization code change in this lane. Job ini: Rewind.Park=1 (the gate parks the route worker through that channel); [MonoThread] Mode stays as m1126b ships it (1): the gate waits until that worker is idle. Extra module: boundless-atlas atlas.asi from branch feature/rebase-p2-1126 (Atlas main 0.3.6 + rebase=3; game-copy/atlas-rebase-p3/atlas.asi, bytes pinned by extraAsi.sha256) and its script half as mod set game-copy/mod-sets/atlas-rebase-p3 (atlas.package sha256 71a3fcf614bb299789eedc19fdd8cb80aa847d366767d2543530252a0419ac09, build rebase-3 read back by the \"script half ready\" line).",
+      "pinReason": "master set m1126b (0.36.306-m1126b asi + ini, ts3fixes m1126b, agent m1126); no sims3-modernization code change in this lane. Job ini: Rewind.Park=1 (the gate parks the route worker through that channel); [MonoThread] Mode stays as m1126b ships it (1): the gate waits until that worker is idle. Extra module: boundless-atlas atlas.asi from branch feature/rebase-p3-1126 (2051e8e: P3 with Atlas main 0.3.11 merged, rebase=4; rebase internal calls registered through AtlasIcallsAdd as group 5; game-copy/atlas-rebase-p3b/atlas.asi, bytes pinned by extraAsi.sha256) and its script half as mod set game-copy/mod-sets/atlas-rebase-p3b (atlas.package sha256 6f8948290d59762c522796730094b6f215da2d86b3def0c4cb96608c0821899f, build rebase-4 read back by the \"script half ready\" line). Each repro polls Atlas.AtlasNative.Groups until rebase is true before its first rebase call (and again after a reload).",
       "save": "Baseline-SV",
       "timeoutMin": 40,
       "extraAsi": {
-        "asi": "game-copy/atlas-rebase-p3/atlas.asi",
-        "sha256": "2b863511d335e0e2dc6a1361c450592e4b68fd1e50ea5104ed87b0e86c3a481f",
+        "asi": "game-copy/atlas-rebase-p3b/atlas.asi",
+        "sha256": "9f5c0a21b2df2aca37d313943546edc9db2562848a561ffd7f74ffdd966966c7",
         "ini": {
           "WorldSize.PhysicsRootM": 0,
           "Rebase.Enable": 1,
@@ -493,6 +518,7 @@
         },
         "logRequire": {
           "^atlas 0\\.3\\.\\d+ .*\\brebase=4\\b": 1,
+          "^atlas:icalls rebase: 9 registered \\d+ ms after start of wait \\(domain 0x[0-9A-F]{8}\\), group 5 flag set$": 1,
           "^atlas:rebase self-check: PASS \\(\\d+ checks, 0 failed\\)$": 1,
           "^atlas:rebase on \\(Enable=1, SliceMs=8, FallbackMs=200, Verbose=0\\), version 4, shape 77/77, 9 internal calls registered$": 1,
           "^atlas:rebase P3: load hook 0xC6CF80 on; G map sites 5/5 ": 1,
@@ -500,6 +526,7 @@
           "^atlas:rebase hub: RESULT PASS rebase hhwatch 600: clean ticks 600, dirty 0$": 2
         },
         "logForbid": {
+          "^atlas:icalls \\S+ SKIP ": 0,
           "^atlas:rebase MISMATCH ": 0,
           "^atlas:rebase (FAULT|ERROR|DAMAGED) ": 0,
           "^atlas:rebase (hub: )?RESULT FAIL ": 0,
