@@ -10880,6 +10880,36 @@
       "what": "[Crash] HeapCall detector (heapcall-detector-1124; renumbered from 610 at the CP-0 merge)",
       "at": "2026-11-26T07:44:44.224Z",
       "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\merge-cp0-1126"
+    },
+    {
+      "id": "fixes-1899",
+      "kind": "fixes",
+      "from": 1899,
+      "to": 1922,
+      "by": "simdesc-index-1126",
+      "what": "simdescindex: SimDescription.Find description index (SimDescIndex.cs)",
+      "at": "2026-11-26T08:41:08.878Z",
+      "worktree": "<repo>/.claude/worktrees/simdesc-index-1126"
+    },
+    {
+      "id": "doc-359",
+      "kind": "doc",
+      "from": 359,
+      "to": 359,
+      "by": "simdesc-index-1126",
+      "what": "simdescindex: SimDescription.Find description index",
+      "at": "2026-11-26T08:41:09.282Z",
+      "worktree": "<repo>/.claude/worktrees/simdesc-index-1126"
+    },
+    {
+      "id": "ledger-628",
+      "kind": "ledger",
+      "from": 628,
+      "to": 628,
+      "by": "simdesc-index-1126",
+      "what": "simdescindex writers and urn set",
+      "at": "2026-11-26T08:41:09.728Z",
+      "worktree": "<repo>/.claude/worktrees/simdesc-index-1126"
     }
   ]
 }

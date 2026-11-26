@@ -31,12 +31,16 @@ The table is a snapshot of the game's own walk. It is never patched in place.
 | a writer that can add a description, add a filled household or change an id | a hook opens a window; lookups inside it are the game's; the end of the window marks the snapshot dirty |
 | dirty snapshot | the first lookup after the last write is the game's, the second rebuilds (a burst of writes with lookups between costs one rebuild) |
 | a removal, from any code | no hook needed: a hit is returned only if household slot, member slot and id still match; a removal cannot make an absent id present |
+| a miss | answered absent only while every household is still at its slot with the member count it had at the build (checked on every miss). An add no hook saw is then the game's lookup. Not seen: an unseen add and an unseen removal in the same household between two lookups (the mod scan guards unseen adds) |
+| a shadow mismatch | `untrusted` is set: every lookup is the game's for the rest of the session |
+| another build of the game's code | the lookup and the four required writers are patched only if their IL hashes are the ones read (Steam 1.67); EA 1.69 or a core mod that replaces one: not patched, `ready` bit 1 clear |
+| an exception in our path | the snapshot is dropped and marked dirty; an open writer window stays open |
 | household list changed | the household count is compared on every lookup |
 | previous-traveler household changed | a hit's household must not be the skipped one; the skipped household seen at the build must still be skipped |
 | `GameStates.IsStartingVacation` | every lookup is the game's (the traveler household is walked then) |
 | a null household or description in a list | the game's walk would throw there: every lookup is the game's until the next rebuild |
 | world load, travel, quit | nothing is answered from load start to load finish and after quit; the snapshot and the urn set are cleared at all three |
-| lookup on a worker thread | the game's |
+| lookup or writer on the AutShadow worker thread | the game's lookup; a writer there only marks the snapshot dirty; a rebuild that a note interrupted is thrown away (§8 item 7) |
 
 Duplicate ids: the build keeps the first in walk order, as the walk does.
 
@@ -66,8 +70,9 @@ passes a member list to a method that writes it. `TownieMaker` keeps one in a fi
 
 A set of the urnstones the world may list, kept as a superset of the world's list:
 seeded from the game's own `GetObjects<Urnstone>()` at the first miss after a load, added to by the `GameObject.Init`
-hook (the existing `DrInitHook`; every object, also after a load), dropped by the `GameObject.Destroy` hook once the
-world no longer resolves the id [inferred, I-628-3]. A destroyed urn seen in the set re-seeds it after 64 more misses.
+hook (the existing `DrInitHook`; every object, also after a load; only when the lookup hook is in), dropped by the
+`GameObject.Destroy` hook once the world no longer resolves the id [inferred, I-628-3]. An urn that has no id yet
+at Init, or in the seed, leaves the set unseeded: the next miss seeds again. A destroyed urn seen in the set re-seeds it after 64 more misses.
 
 A miss reads each held urn's description as the game does. If none holds the id, the game's urn loop finds none. If
 one does, the game's `Find` runs (the world's order decides between two urns; counter `urn_candidates`). Without the
@@ -101,10 +106,12 @@ opt-in call targets) reads the IL of every loaded non-EA assembly that reference
 | delegates, arithmetic and static loads among the other arguments | counted as arguments (both compilers' cached-delegate shapes) | `SellBikeScenario.Allow` (`Find` with a lambda) |
 
 Getters and kept fields are found during the scan, so it repeats until a pass finds no new one (NRaas full set:
-13 getters, 2 fields, 3 passes); that pass is the verdict. One method is covered by its IL hash instead:
+13 getters, 2 fields, 3 passes); that pass is the verdict. Once a getter or a kept field exists, every
+non-EA assembly is scanned, also one that names no EA type. One method is covered by its IL hash instead:
 `NRaas.RegisterSpace.Options.Service.SelectService+SimSelection..ctor` hands the NPC household's list to its
 selection base class, a generic class the scan cannot follow; the base keeps it in `mItems` and only walks and
-counts it [read in the NRaas source]. Another build of that mod has another hash and is scanned normally.
+counts it [read in the NRaas source]. The cover also needs the IL hashes of the 7 base-class bodies that touch
+`mItems` (`DescWriterScan.SdiSelectionRead`). Another build of that mod has other hashes and is scanned normally.
 Allowed by name [verified]: `Ts3Agent.Handlers::ListSims` (its local also holds a list it fills itself),
 `Ts3Fixes.Fixes::.cctor` (its `"mMembers"` string is `Conversation`'s).
 
@@ -181,15 +188,27 @@ misses) + `misses * (shadow_miss_us / shadow_misses - total_walk_us)` for the ur
    today; the cost that grows with the town is still removed (docs/333 rule).
 4. The mod scan runs once per process, at the first lookup with the switch on or under the load screen. Its in-game
    time is not known (offline: 1 s for our two assemblies; the NRaas full set takes 3 passes of ~6 s each).
-5. EA 1.69 not read.
+5. EA 1.69 not read: there the body hashes differ and the lookup is not patched (the switch does nothing).
 6. `SimDescription.ImportContent` and `Bin.PlaceHousehold` can yield (docs/data/swap-stack-audit.csv). A window
    stays open across the yield (lookups are the game's meanwhile: exact). A task destroyed inside one leaves the
    window open until the next load: the switch then does nothing, seen as `game` rising with `calls`. No fix built.
+
+7. **No Sim-thread test.** The review asked for one in place of `OnWorker()`. The game's mscorlib has no `Thread`
+   class and no DllImport [verified, compile errors], so managed code cannot name its thread. Built instead: the
+   native "is the AutShadow worker" test without the "run in progress" condition, and a rebuild is thrown away when a
+   writer noted while it ran. A real test is a 3-line ts3native internal call (new asi build): decision for Rodney,
+   needed before ON if another lane runs script code off the Sim thread [I-628-8].
+8. **ON gates** (docs/51 §628): I-628-1 (load events bracket the load), -2 and -3 (urn set is a superset), -5 (no
+   lists arrive outside a load), -8, -9 were not verified statically. The switch stays OFF until the correctness
+   queue passes with `find_mismatch` 0; a mismatch now ends the index's use for the session.
+9. Merge: `docs/registry.md` on this branch says "1923+ next free" for the ts3fixes slots; other lanes reserved
+   since. The merger runs `node tools/registry.ts fix-next docs/registry.md` (tools/agent-merge.cjs does).
 
 ## 9. Queues (written, dry-run, not run)
 
 - `tools/harness/queues/simdesc-index-correct-1126.json`: smoke, BP / IP / SV 10 min with verify, BP on the real
   path, BP with the NRaas full set (`modSet`), six writer repros (save + reload, travel, Edit Town, moving, death,
-  birth). ~3 h 10 min.
+  birth). ~3 h 10 min. The death job requires a miss and an urn seed; the save and travel jobs carry upper
+  bounds on entries and urns (leak gate, not calibrated yet).
 - `tools/harness/queues/simdesc-index-time-1126.json`: BP / IP / SV in-load ABBA, per-arm ms/s. Needs a quiet
   machine. ~1 h 40 min. Run after the correctness queue passes.

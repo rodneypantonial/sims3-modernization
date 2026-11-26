@@ -71,6 +71,9 @@ namespace Ts3Fixes
 
         static void ApplySimDescIndex()
         {
+            // the bodies that were read (Steam 1.67): another build of the game (EA 1.69, a core mod's replacement) is not patched
+            string differs = SdiBodiesRead();
+            if (differs != null) { AppliedLog().Add("simdescindex: " + differs + " is not the body that was read, not patched"); return; }
             // the writers that can add: all four must be in before the lookup is swapped
             bool adds = Patch(typeof(Household.Members), "Add", new Type[] { typeof(SimDescription), typeof(IActor) }, typeof(SdiMembersHook), "AddHook", "AddOrig")
                 & Patch(typeof(Household.Members), "PostLoadFixup", Type.EmptyTypes, typeof(SdiMembersHook), "FixupHook", "FixupOrig")
@@ -103,9 +106,36 @@ namespace Ts3Fixes
             World.OnWorldQuitEventHandler += delegate { sSdiHold = true; SdiReset(); };
         }
 
-        // a writer's window; on a worker thread (no window: the depth is the Sim thread's) the write only marks the snapshot dirty
-        static bool SdiOpen() { if (OnWorker()) return false; sSdi.Open(); return true; }
+        // Not the AutShadow worker, whatever it is doing (the native thread-id test alone; OnWorker() also wants a run in
+        // progress). shortcut: this is not a Sim-thread test. The game's mscorlib has no Thread class and no DllImport, so a
+        // real one needs a ts3native internal call (docs/359 §8); no other managed thread is known to reach these methods.
+        static bool SdiSimThread() { try { return !AutShadowNative.IsWorker(); } catch (Exception) { return true; } }
+
+        // a writer's window; on any other thread (no window: the depth is the Sim thread's) the write only marks the snapshot dirty
+        static bool SdiOpen() { if (!SdiSimThread()) return false; sSdi.Open(); return true; }
         static void SdiClose(bool opened, bool wrote) { if (opened) sSdi.Close(wrote); else if (wrote) sSdi.Note(); }
+
+        // null when the four required writers and the lookup have the IL that docs/359 §3 was read from; else the first that differs
+        static string SdiBodiesRead()
+        {
+            try
+            {
+                const BindingFlags all = BindingFlags.Instance | BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly;
+                Type mem = typeof(Household.Members), sd = typeof(SimDescription);
+                MethodBase[] ms = { mem.GetMethod("Add", all, null, new Type[] { typeof(SimDescription), typeof(IActor) }, null), mem.GetMethod("PostLoadFixup", all, null, Type.EmptyTypes, null),
+                    sd.GetMethod("MakeUniqueId", all, null, Type.EmptyTypes, null),
+                    sd.GetMethod("ImportContent", all, null, new Type[] { typeof(ResKeyTable), typeof(ObjectIdTable), typeof(IPropertyStreamReader) }, null),
+                    sd.GetMethod("Find", all, null, new Type[] { typeof(ulong) }, null) };
+                ulong[] read = { 0xb91418e1bb307ef2UL, 0xd96559adc22c0f0bUL, 0x161725c3d96a1d41UL, 0xa80547dabcda6f52UL, 0xbfb232988c37798cUL };
+                for (int i = 0; i < ms.Length; i++)
+                {
+                    if (ms[i] == null) return "writer " + i + " (missing)";
+                    if (AutShadowCore.MethodIlHash(AutShadowCore.SigKey(ms[i]), ms[i], new Dictionary<Module, Dictionary<int, string>>()) != read[i]) return ms[i].DeclaringType.Name + "." + ms[i].Name;
+                }
+                return null;
+            }
+            catch (Exception e) { return "hash check (" + e.GetType().Name + ")"; }
+        }
 
         static void SdiReset()
         {
@@ -123,9 +153,10 @@ namespace Ts3Fixes
         // GameObject.Init (DrInitHook): every urnstone the world gains, whatever the switch (no gap when it is turned on later)
         static void SdiUrnInit(GameObject o)
         {
+            if (!sSdiReady) return; // no lookup hook: nothing reads the set and nothing would clear it
             Urnstone u = o as Urnstone;
             if (u == null) return;
-            try { sSdiUrns.Add(u.ObjectId.Value, u); }
+            try { sSdiUrns.Add(u.ObjectId.Value, u); } // no id yet: the set is marked not seeded (UrnSet.Add)
             catch (Exception) { sSdiUrns.Seeded = false; PatchCounters()[kSdi + 20]++; }
         }
 
@@ -213,18 +244,20 @@ namespace Ts3Fixes
                 DescWriterScan.ReadCallees["Sims3.Gameplay.Skills.TournamentManagement::FindSuitableOpponent"] = true;
                 DescWriterScan.Wrappers = new Dictionary<string, bool>();
                 DescWriterScan.Derived = new Dictionary<string, bool>();
-                List<Assembly> mods = new List<Assembly>();
+                List<Assembly> mods = new List<Assembly>(), rest = new List<Assembly>();
                 List<Dictionary<string, bool>> allow = new List<Dictionary<string, bool>>();
                 foreach (Assembly a in AppDomain.CurrentDomain.GetAssemblies())
                 {
                     if (DescWriterScan.Core(a)) continue; // EA's writers: the hooks and checks above
                     bool refsGameplay = false;
                     foreach (AssemblyName rn in a.GetReferencedAssemblies()) if (rn.Name == "Sims3GameplaySystems") refsGameplay = true;
-                    if (!refsGameplay) continue; // cannot name the lists
+                    if (!refsGameplay) { rest.Add(a); continue; } // cannot name the EA lists; scanned once a mod getter or field exists
                     Dictionary<string, bool> al = new Dictionary<string, bool>(allowed);
                     // NRaas Register's service picker hands the NPC household's list to its selection base class, which keeps and
                     // walks it (a generic class the scan cannot follow) [read in the NRaas source]; covered while the IL is that one
-                    if (a != own) sdiPinned += DescWriterScan.CoverByHash(a, "NRaas.RegisterSpace.Options.Service.SelectService+SimSelection", ".ctor", 0xecd7ec9c49a86425UL, al);
+                    // and the base classes' bodies that touch the kept field are the ones read (DescWriterScan.SdiSelectionRead)
+                    if (a != own && DescWriterScan.HashesAre(a, DescWriterScan.SdiSelectionRead))
+                        sdiPinned += DescWriterScan.CoverByHash(a, "NRaas.RegisterSpace.Options.Service.SelectService+SimSelection", ".ctor", 0xecd7ec9c49a86425UL, al);
                     mods.Add(a); allow.Add(al);
                 }
                 for (int pass = 0; pass < 5; pass++)
@@ -236,6 +269,14 @@ namespace Ts3Fixes
                         DescWriterScan.ScanAssembly(mods[i], mods[i] == own ? (Predicate<Type>)delegate(Type t) { return sSwapsByHook.ContainsKey(t); } : null,
                             allow[i], DescWriterScan.ReflectionBody, fields, lists, r, 12);
                     passes = pass + 1;
+                    if (rest.Count > 0 && DescWriterScan.Wrappers.Count + DescWriterScan.Derived.Count > 0)
+                    {   // a mod getter or field can be used without naming an EA type: every non-EA assembly joins, one more pass
+                        foreach (Assembly a in rest) { mods.Add(a); allow.Add(allowed); }
+                        rest.Clear();
+                        if (pass < 4) continue;
+                        r.Add(DescWriterScan.KAll, "scan did not settle in 5 passes", 12);
+                        break;
+                    }
                     if (DescWriterScan.NewWrappers == 0) break;
                     if (pass == 4) r.Add(DescWriterScan.KAll, "scan did not settle in 5 passes", 12);
                 }
@@ -263,13 +304,13 @@ namespace Ts3Fixes
         {
             public static SimDescription FindHook(ulong id)
             {
-                if (!sSdiReady || !SwOn(kSwSdi) || OnWorker()) return FindOrig(id);
+                if (!sSdiReady || !SwOn(kSwSdi) || !SdiSimThread()) return FindOrig(id);
                 int[] c = PatchCounters();
                 c[kSdi]++;
                 SimDescription ours = null;
                 int walked = 0, r = DescIndexCore.Game;
                 try { r = SdiLookup(id, c, out ours, out walked); }
-                catch (Exception) { c[kSdi + 20]++; sSdi.Reset(); sSdiUrns.Clear(); r = DescIndexCore.Game; }
+                catch (Exception) { c[kSdi + 20]++; sSdi.Drop(); sSdiUrns.Clear(); r = DescIndexCore.Game; } // Drop keeps an open writer window
                 if (r == DescIndexCore.Game) { c[kSdi + 3]++; return FindOrig(id); }
                 bool hit = r == DescIndexCore.Hit;
                 if (hit) c[kSdi + 1]++; else { c[kSdi + 2]++; c[kSdi + 12]++; }
@@ -287,6 +328,7 @@ namespace Ts3Fixes
                 {
                     c[kSdi + 14]++;
                     sSdi.Note();
+                    if (sSdiUntrusted == 0) sSdiUntrusted = 1; // one wrong answer: every lookup is the game's for the rest of the session
                     if (sSdiLogged++ < 5) DdScanLine("simdescindex MISMATCH id " + id.ToString("x16") + ": index " + (hit ? "hit" : ours != null ? "early-departure" : "absent")
                         + ", game " + (game == null ? "null" : "found" + (game.Household == null ? " (no household)" : "")));
                 }

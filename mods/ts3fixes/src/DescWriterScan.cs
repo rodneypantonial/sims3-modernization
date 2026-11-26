@@ -676,6 +676,35 @@ namespace Ts3Fixes
             return n;
         }
 
+        // NRaas ProtoSelection<T> / ProtoSimSelection<T> as read (docs/51 V-628-7): every body that touches mItems, "SigKey", IL hash
+        public static readonly object[] SdiSelectionRead = {
+            "NRaas.CommonSpace.Selection.ProtoSelection`1::.ctor(string,string,System.Collections.Generic.ICollection`1<T>)", 0xac8182e9d5bc2cefUL,
+            "NRaas.CommonSpace.Selection.ProtoSelection`1::get_All()", 0xbe643a769d739af2UL,
+            "NRaas.CommonSpace.Selection.ProtoSelection`1::GetRowInfo()", 0xe4aff71200a3bec8UL,
+            "NRaas.CommonSpace.Selection.ProtoSimSelection`1::.ctor(string,T,System.Collections.Generic.ICollection`1<T>,bool,bool)", 0x77d7258fa2be2e5bUL,
+            "NRaas.CommonSpace.Selection.ProtoSimSelection`1::.ctor(string,string,T,System.Collections.Generic.ICollection`1<T>,bool,bool)", 0xf5ad08075161f087UL,
+            "NRaas.CommonSpace.Selection.ProtoSimSelection`1::get_IsEmpty()", 0xd0af71059ea549d0UL,
+            "NRaas.CommonSpace.Selection.ProtoSimSelection`1::FilterSims(System.Collections.Generic.ICollection`1<NRaas.CommonSpace.Selection.ProtoSimSelection`1+ICriteria<T>>,System.Collections.Generic.IEnumerable`1<NRaas.CommonSpace.Selection.ProtoSimSelection`1+ICriteria<T>>,bool,bool&)", 0x6d21d4291aefae0fUL,
+        };
+
+        // every ("Full.Type::Name(params)" SigKey, IL hash) pair of `rows` names a method or constructor of `a` with that hash
+        public static bool HashesAre(Assembly a, object[] rows)
+        {
+            for (int i = 0; i + 1 < rows.Length; i += 2)
+            {
+                string sig = (string)rows[i];
+                Type t = a.GetType(sig.Substring(0, sig.IndexOf("::")), false);
+                if (t == null) return false;
+                List<MethodBase> ms = new List<MethodBase>();
+                ms.AddRange(t.GetMethods(kAll)); ms.AddRange(t.GetConstructors(kAll));
+                bool ok = false;
+                foreach (MethodBase m in ms)
+                    if (AutShadowCore.SigKey(m) == sig) { ok = AutShadowCore.MethodIlHash(sig, m, new Dictionary<Module, Dictionary<int, string>>()) == (ulong)rows[i + 1]; break; }
+                if (!ok) return false;
+            }
+            return true;
+        }
+
         public sealed class Result
         {
             public int Mask, Assemblies, Methods, Unreadable, Unresolved, Reflect;

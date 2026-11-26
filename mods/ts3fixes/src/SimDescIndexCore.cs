@@ -15,7 +15,10 @@ namespace Ts3Fixes
     //     burst of writes with lookups in between costs no rebuild per write.
     //   - a REMOVAL needs no hook to be exact: a hit is returned only when the household is still at its slot, still not
     //     skipped, the description is still at its member slot and still has the id; a changed household count marks
-    //     the snapshot dirty. A removal cannot make an absent id present, so "absent" stays true.
+    //     the snapshot dirty. A removal cannot make an absent id present.
+    //   - "absent" is answered only while every household is still at its slot with as many descriptions as at the build
+    //     (checked on every miss): an add that no hook saw is not answered from the old snapshot, unless an unseen
+    //     removal in the same household hides it (the mod scan is the guard for unseen adds).
     //   - a null household or description (the game's walk would throw there) makes the snapshot unusable until the
     //     next rebuild: every lookup is the game's.
     // Holds references to descriptions and households between rebuilds: Reset at world load and quit (no leak across worlds).
@@ -39,6 +42,8 @@ namespace Ts3Fixes
 
         readonly Dictionary<ulong, Entry> mMap = new Dictionary<ulong, Entry>();
         object mSkipped;       // the skipped household seen at the build (at most one in the game)
+        readonly List<object> mHouseAt = new List<object>(); // per household slot at the build
+        readonly List<int> mCounts = new List<int>();        // its member count then, -1 when skipped
         int mHouses = -1, mTotal;
         int mDepth;
         bool mDirty = true, mArmed, mBroken;
@@ -60,20 +65,22 @@ namespace Ts3Fixes
 
         public void Reset()
         {
-            mMap.Clear(); mSkipped = null; mHouses = -1; mTotal = 0; mDirty = true; mArmed = false; mBroken = false;
+            mMap.Clear(); mHouseAt.Clear(); mCounts.Clear(); mSkipped = null; mHouses = -1; mTotal = 0; mDirty = true; mArmed = false; mBroken = false;
             mDepth = 0;
         }
 
         void Build(IWorld w)
         {
-            mMap.Clear(); mSkipped = null; mBroken = false; mTotal = 0;
-            int hc = w.HouseCount, rank = 0;
+            mMap.Clear(); mSkipped = null; mBroken = false; mTotal = 0; mHouseAt.Clear(); mCounts.Clear();
+            int hc = w.HouseCount, rank = 0, notes = Notes;
             for (int h = 0; h < hc; h++)
             {
                 object house = w.House(h);
                 if (house == null) { mBroken = true; break; }
-                if (w.Skipped(house)) { mSkipped = house; continue; }
+                mHouseAt.Add(house);
+                if (w.Skipped(house)) { mSkipped = house; mCounts.Add(-1); continue; }
                 int mc = w.MemberCount(house);
+                mCounts.Add(mc);
                 for (int m = 0; m < mc; m++)
                 {
                     object d = w.Member(house, m);
@@ -87,9 +94,13 @@ namespace Ts3Fixes
                 if (mBroken) break;
             }
             if (mBroken) mMap.Clear();
-            mHouses = hc; mTotal = rank; mDirty = false; mArmed = false; Rebuilds++;
+            mHouses = hc; mTotal = rank; mArmed = false; Rebuilds++;
+            mDirty = Notes != notes; // a writer on another thread noted while this ran: not a snapshot, the next lookup rebuilds
             if (mMap.Count > HighWater) HighWater = mMap.Count;
         }
+
+        // the exception path: nothing kept, dirty; an open writer window stays open
+        public void Drop() { mMap.Clear(); mHouseAt.Clear(); mCounts.Clear(); mSkipped = null; mHouses = -1; mTotal = 0; mDirty = true; mArmed = false; mBroken = false; }
 
         // Hit: desc is what the game's walk returns, walked = descriptions it reads to get there.
         // Absent: no walked household holds the id, walked = all of them. Game: ask the game (Why says why).
@@ -103,10 +114,24 @@ namespace Ts3Fixes
             {
                 if (!mArmed) { mArmed = true; Why = WhyDirty; return Game; }
                 Build(w);
+                if (mDirty) { mArmed = true; Why = WhyDirty; return Game; }
             }
             if (mBroken) { Why = WhyBroken; return Game; }
             Entry e;
-            if (!mMap.TryGetValue(id, out e)) { walked = mTotal; return Absent; }
+            if (!mMap.TryGetValue(id, out e))
+            {
+                // "absent" is not taken from the snapshot alone: every household must be the one at its slot at the build and
+                // hold as many descriptions as then (an add no hook saw moves a count; a removal too, then the game answers
+                // once). Not seen: an unseen add and an unseen removal in the same household between two lookups.
+                bool same = hc == mCounts.Count;
+                for (int h = 0; same && h < hc; h++)
+                {
+                    object house = w.House(h);
+                    same = house != null && ReferenceEquals(house, mHouseAt[h]) && (w.Skipped(house) ? -1 : w.MemberCount(house)) == mCounts[h];
+                }
+                if (!same) { mDirty = true; mArmed = true; Moved++; Why = WhyMoved; return Game; }
+                walked = mTotal; return Absent;
+            }
             if (e.H < hc && ReferenceEquals(w.House(e.H), e.House) && !w.Skipped(e.House) && e.M < w.MemberCount(e.House)
                 && ReferenceEquals(w.Member(e.House, e.M), e.Desc) && w.Id(e.Desc) == id)
             {
@@ -129,19 +154,22 @@ namespace Ts3Fixes
         public int Count { get { return mUrns.Count; } }
         public Dictionary<ulong, object>.ValueCollection Urns { get { return mUrns.Values; } }
 
-        public void Add(ulong id, object urn)
+        // false: the urn cannot be held (no id yet), so the set is no superset any more: not seeded, the next use re-seeds
+        public bool Add(ulong id, object urn)
         {
-            if (id == 0 || urn == null) return;
+            if (id == 0 || urn == null) { Seeded = false; return false; }
             mUrns[id] = urn;
             if (mUrns.Count > HighWater) HighWater = mUrns.Count;
+            return true;
         }
         public bool Drop(ulong id) { return mUrns.Remove(id); }
         public void Clear() { mUrns.Clear(); Seeded = false; Stale = false; }
         public void Seed(ulong[] ids, object[] urns)
         {
             mUrns.Clear();
-            for (int i = 0; i < ids.Length; i++) Add(ids[i], urns[i]);
-            Seeded = true; Stale = false; Seeds++;
+            bool all = true;
+            for (int i = 0; i < ids.Length; i++) all &= Add(ids[i], urns[i]);
+            Seeded = all; Stale = false; Seeds++; // an urn without an id in the world's own list: every miss re-seeds (the game's cost)
         }
     }
 }

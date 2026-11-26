@@ -98,14 +98,14 @@ static class DescWriterScanOffline
                 }
             bool refs = jobs && a.GetName().Name == "Sims3GameplaySystems";
             foreach (AssemblyName rn in a.GetReferencedAssemblies()) if (rn.Name == "Sims3GameplaySystems") refs = true;
-            if (!refs) { Console.WriteLine(a.GetName().Name + ": no Sims3GameplaySystems reference, skipped"); continue; }
+            if (!refs && !(sdi && DescWriterScan.Wrappers.Count + DescWriterScan.Derived.Count > 0)) { Console.WriteLine(a.GetName().Name + ": no Sims3GameplaySystems reference, skipped"); continue; }
             DescWriterScan.Result r = new DescWriterScan.Result();
             Stopwatch sw = Stopwatch.StartNew();
             Dictionary<string, bool> alSdi = null;
             if (sdi)
             {   // as SimDescIndex.cs kSdiRead: read by hand, covered while the IL hash matches
                 alSdi = new Dictionary<string, bool>(allowed);
-                int cov = DescWriterScan.CoverByHash(a, "NRaas.RegisterSpace.Options.Service.SelectService+SimSelection", ".ctor", 0xecd7ec9c49a86425UL, alSdi);
+                int cov = !DescWriterScan.HashesAre(a, DescWriterScan.SdiSelectionRead) ? 0 : DescWriterScan.CoverByHash(a, "NRaas.RegisterSpace.Options.Service.SelectService+SimSelection", ".ctor", 0xecd7ec9c49a86425UL, alSdi);
                 if (cov > 0) Console.WriteLine(a.GetName().Name + ": " + cov + " method(s) covered by hash");
             }
             // offline stand-in for the in-game sSwapsByHook test: our hook classes are the nested *Hook types of Fixes

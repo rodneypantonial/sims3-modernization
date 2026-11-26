@@ -14,11 +14,13 @@
   - `tools/static/desc-writer-scan.ts`, `desc-writer-scan/Scan.cs` (`DWS_SIMDESC=1` mode)
   - `tools/harness/queues/simdesc-index-correct-1126.json`, `simdesc-index-time-1126.json` (new)
   - docs: `docs/359-simdesc-index.md` (new), `docs/51` §628, `docs/index.md`, `docs/registry.md`, `docs/356` §6, `PLAN.md`
-- Builds (docs/data/builds.json): `ts3fixes.package.simdesc-index-1126b` (build a `...-1126` is superseded: its scan
-  stood down for NRaas), `ts3agent.package.simdesc-index-1126`;
+- Builds (docs/data/builds.json): `ts3fixes.package.simdesc-index-1126c` (builds `...-1126` and `...-1126b` are
+  superseded: a stood down for NRaas, b lacks the rule-review fixes), `ts3agent.package.simdesc-index-1126`;
   asi and ini are master set m1126b (no native change)
 - Switches: `simdescindex` OFF, `simdescindexverify` OFF (no tuning entry yet)
-- Counters / slots: 1899-1922 (`fixes-1899`), doc 359 (`doc-359`), ledger §628 (`ledger-628`)
+- Counters / slots: 1899-1922 (`fixes-1899`), doc 359 (`doc-359`), ledger §628 (`ledger-628`); the three
+  reservations are in this branch's `docs/data/registry-reservations.json`. **Merger:** `docs/registry.md` here says
+  "1923+ next free"; run `node tools/registry.ts fix-next docs/registry.md` after the merge
 - Tests: `node tools/selftest/simdescindex/run.ts` (566,558 checks: fixed cases, 12 random runs against a model of
   the game's walk with hooked and unhooked writers, the urn set, 20 scan cases, the helper shapes: readers and a writer of each); `tools/selftest-all.ts`: see the commit
 - Household: results equal vanilla for every Sim (the game's own object or the game's own code); applies to all Sims
@@ -42,6 +44,10 @@ Open (docs/359 §8)
    superset), I-628-6 (scan reads all of Ts3Fixes in game)
 4. The scan's in-game time is unknown; it runs once per process
 5. Call rate not measured before the build (Rodney 2026-11-26); read `calls` / `hits` / `misses` in bp-sdi-correct
+6. Rule review of 704db4966 (build c): both majors and the minors are in, except the Sim-thread test: the game's
+   mscorlib has no `Thread` class and no DllImport, so it needs a ts3native internal call (docs/359 §8 item 7).
+   Decision for Rodney
+7. ON gates, not verified statically: I-628-1, -2, -3, -5, -8, -9 (docs/51 §628)
 
 Next
 - Run `simdesc-index-correct-1126` (any machine, ~3 h 10 min, 12 jobs incl. the NRaas full set), then `simdesc-index-time-1126` (quiet machine)

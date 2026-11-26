@@ -15,6 +15,7 @@ public class THouse
     public List<TDesc> mAll = new List<TDesc>();
     public List<TDesc> All { get { return mAll; } }
     public bool Skip;
+    public int Loose = -1; // test bookkeeping: the index's rebuild count at the last unhooked removal here
     public void Add(TDesc d) { }
 }
 
@@ -159,8 +160,8 @@ static class SimDescIndexTest
                 ix.Close(true);
             }
             else if (op < 9) { ix.Open(); ix.Close(false); } // a writer that changed nothing
-            else if (op < 14 && hh != null && hh.mAll.Count > 0) { hh.mAll.RemoveAt(rnd.Next(hh.mAll.Count)); if (rnd.Next(2) == 0) ix.Note(); else sLooseAt = ix.Rebuilds; } // removal, hooked or not
-            else if (op < 15 && hh != null) { hh.mAll.Clear(); sLooseAt = ix.Rebuilds; } // unhooked clear (a mod)
+            else if (op < 14 && hh != null && hh.mAll.Count > 0) { hh.mAll.RemoveAt(rnd.Next(hh.mAll.Count)); if (rnd.Next(2) == 0) ix.Note(); else { sLooseAt = ix.Rebuilds; hh.Loose = ix.Rebuilds; } } // removal, hooked or not
+            else if (op < 15 && hh != null) { hh.mAll.Clear(); sLooseAt = ix.Rebuilds; hh.Loose = ix.Rebuilds; } // unhooked clear (a mod)
             else if (op < 17 && hh != null && w.Houses.Count > 3) { w.Houses.Remove(hh); if (rnd.Next(2) == 0) ix.Note(); } // household removed, hooked or not
             else if (op < 19 && w.Houses.Count < 12) { w.Houses.Add(new THouse()); } // constructor: an empty household joins unseen
             else if (op < 22 && w.Houses.Count < 12)
@@ -177,8 +178,19 @@ static class SimDescIndexTest
             }
             else if (op < 27 && hh != null) { foreach (THouse h in w.Houses) h.Skip = false; if (rnd.Next(3) > 0) hh.Skip = true; sLooseAt = ix.Rebuilds; } // the previous-traveler household moves, unhooked
             else if (op < 28 && nulls && hh != null) { ix.Open(); hh.mAll.Add(null); ix.Close(true); }
-            else if (op < 30 && nulls) { foreach (THouse h in w.Houses) h.mAll.RemoveAll(delegate(TDesc d) { return d == null; }); sLooseAt = ix.Rebuilds; }
+            else if (op < 30 && nulls) { foreach (THouse h in w.Houses) { h.mAll.RemoveAll(delegate(TDesc d) { return d == null; }); h.Loose = ix.Rebuilds; } sLooseAt = ix.Rebuilds; }
             else if (op == 30) { ix.Reset(); }
+            else if (op < 33 && hh != null)
+            {   // an add no hook saw (a mod the scan missed), with an id nobody has: must never be answered "absent"
+                // (not when an unhooked removal in the same household came since the last rebuild: the one shape the count check cannot see)
+                bool hidden = hh.Loose == ix.Rebuilds;
+                TDesc d = new TDesc(); d.mId = (ulong)(1000 + step); hh.mAll.Add(d); sLooseAt = ix.Rebuilds;
+                object o2; int w2;
+                int r2 = ix.Lookup(d.mId, w, out o2, out w2);
+                Check(hidden || hh.Skip || r2 != DescIndexCore.Absent, "an unhooked add answered absent");
+                if (r2 == DescIndexCore.Absent) { hh.mAll.Remove(d); } // the hidden shape: take it back so later probes compare a state the index may answer
+            }
+            else if (op == 33) { ix.Drop(); }
             for (int q = 0; q < 3; q++) Probe(w, ix, rnd, false);
         }
         Check(sHits > 1500, "seed " + seed + ": the index answers hits (" + sHits + ")");
@@ -225,6 +237,13 @@ static class SimDescIndexTest
         Check(ix.Lookup(3, w, out o, out n) == DescIndexCore.Game && ix.Lookup(3, w, out o, out n) == DescIndexCore.Hit, "after a window: one game lookup, then rebuilt");
         b.mAll.Add(null); ix.Note(); ix.Lookup(3, w, out o, out n);
         Check(ix.Lookup(3, w, out o, out n) == DescIndexCore.Game && ix.Why == DescIndexCore.WhyBroken && ix.Entries == 0, "a null member: every lookup is the game's");
+        b.mAll.RemoveAt(b.mAll.Count - 1); ix.Note(); ix.Lookup(3, w, out o, out n); ix.Lookup(3, w, out o, out n);
+        TDesc late = new TDesc { mId = 77 }; b.mAll.Add(late); // an add no hook saw
+        Check(ix.Lookup(77, w, out o, out n) == DescIndexCore.Game && ix.Why == DescIndexCore.WhyMoved, "a miss after an unhooked add is the game's (member sum moved)");
+        Check(ix.Lookup(77, w, out o, out n) == DescIndexCore.Hit && o == late, "rebuilt with the added one");
+        ix.Enter(); ix.Drop();
+        Check(ix.Entries == 0 && ix.InWriter, "drop holds nothing and keeps the open window");
+        ix.Exit();
         ix.Reset();
         Check(ix.Entries == 0 && !ix.InWriter, "reset holds nothing");
 
@@ -235,8 +254,12 @@ static class SimDescIndexTest
         u.Seed(new ulong[] { 7, 8 }, new object[] { x, y });
         Check(u.Count == 2 && u.Seeded && !u.Stale && u.Seeds == 1, "seed replaces");
         Check(u.Drop(7) && !u.Drop(7) && u.Count == 1, "drop once");
+        Check(!u.Add(0, y) && !u.Seeded && u.Count == 1, "an urn without an id: the set is no superset, not seeded");
+        u.Seed(new ulong[] { 7, 0 }, new object[] { x, y });
+        Check(!u.Seeded && u.Count == 1 && u.Seeds == 2, "a seed that holds an urn without an id stays not seeded");
+        u.Seed(new ulong[] { 7, 8 }, new object[] { x, y });
         u.Stale = true; u.Clear();
-        Check(u.Count == 0 && !u.Seeded && !u.Stale && u.HighWater == 2, "clear holds nothing");
+        Check(u.Count == 0 && !u.Seeded && !u.Stale && u.HighWater == 2 && u.Seeds == 3, "clear holds nothing");
     }
 
     static int Scan(string method, bool targets)

@@ -1,5 +1,5 @@
 {
- "note": "simdesc-index-time-1126 (docs/359, WRITTEN, NOT RUN; timing, needs quiet machine; build simdesc-index-1126b): in-load ABBA of simdescindex on BP / IP / SV, per-arm ms/s. queue.ts runs the measurement smoke first (per-arm split, heavy tools off, switch read back). The mod scan runs once per process at the first lookup with the switch on (or under the load screen when it is on at load): if the first on-slice shows a one-off stall, read the later slices. Run only after simdesc-index-correct-1126 passes. Est ~1 h 40 min (3 jobs + smoke).",
+ "note": "simdesc-index-time-1126 (docs/359, WRITTEN, NOT RUN; timing, needs quiet machine; build simdesc-index-1126c): in-load ABBA of simdescindex on BP / IP / SV, per-arm ms/s. queue.ts runs the measurement smoke first (per-arm split, heavy tools off, switch read back). The mod scan runs once per process at the first lookup with the switch on (or under the load screen when it is on at load): if the first on-slice shows a one-off stall, read the later slices. Run only after simdesc-index-correct-1126 passes. Est ~1 h 40 min (3 jobs + smoke).",
  "agentPackage": "game-copy/ts3agent.package.simdesc-index-1126",
  "rewind": "off",
  "stopQueueOnFail": false,
@@ -9,8 +9,8 @@
    "note": "[est 32 min] BP 25 min in-load ABBA (5-min slices, 10 min per arm), --ab simdescindex (verify off; the 1-in-64 shadow sample stays, it is part of the switch). Per-arm ms/s; read simdescindex_calls / hits / misses / game per second of the on arm, walk_saved_k and the shadow's us per description (shadow_hit_us / shadow_hit_walked, shadow_miss_us / shadow_misses) for the saved-time estimate (docs/359 §6). needs quiet machine.",
    "asi": "game-copy/ts3native.asi.m1126b",
    "iniBase": "game-copy/ts3native.ini.m1126b",
-   "fixesPackage": "game-copy/ts3fixes.package.simdesc-index-1126b",
-   "pinReason": "simdesc-index-1126 (docs/359): master set m1126b asi + ini (0.36.306-m1126b, no native change) with ts3fixes.package.simdesc-index-1126b (m1126b source + simdescindex / simdescindexverify, default OFF, slots 1899-1922; build b: the mod scan reads the NRaas helper shapes as reads) and agent ts3agent.package.simdesc-index-1126 (m1126 agent source + the two switch names and the simdescindex_* counters)",
+   "fixesPackage": "game-copy/ts3fixes.package.simdesc-index-1126c",
+   "pinReason": "simdesc-index-1126 (docs/359): master set m1126b asi + ini (0.36.306-m1126b, no native change) with ts3fixes.package.simdesc-index-1126c (m1126b source + simdescindex / simdescindexverify, default OFF, slots 1899-1922; build c: the mod scan reads the NRaas helper shapes as reads; rule-review fixes: misses check the member counts, a shadow mismatch ends the session's use, body hashes) and agent ts3agent.package.simdesc-index-1126 (m1126 agent source + the two switch names and the simdescindex_* counters)",
    "releaseDefaults": true,
    "gameArgs": [
     "-disablestoryprogression"
@@ -42,8 +42,8 @@
    "note": "[est 32 min] IP 25 min in-load ABBA (5-min slices, 10 min per arm), --ab simdescindex (verify off; the 1-in-64 shadow sample stays, it is part of the switch). Per-arm ms/s; read simdescindex_calls / hits / misses / game per second of the on arm, walk_saved_k and the shadow's us per description (shadow_hit_us / shadow_hit_walked, shadow_miss_us / shadow_misses) for the saved-time estimate (docs/359 §6). needs quiet machine.",
    "asi": "game-copy/ts3native.asi.m1126b",
    "iniBase": "game-copy/ts3native.ini.m1126b",
-   "fixesPackage": "game-copy/ts3fixes.package.simdesc-index-1126b",
-   "pinReason": "simdesc-index-1126 (docs/359): master set m1126b asi + ini (0.36.306-m1126b, no native change) with ts3fixes.package.simdesc-index-1126b (m1126b source + simdescindex / simdescindexverify, default OFF, slots 1899-1922; build b: the mod scan reads the NRaas helper shapes as reads) and agent ts3agent.package.simdesc-index-1126 (m1126 agent source + the two switch names and the simdescindex_* counters)",
+   "fixesPackage": "game-copy/ts3fixes.package.simdesc-index-1126c",
+   "pinReason": "simdesc-index-1126 (docs/359): master set m1126b asi + ini (0.36.306-m1126b, no native change) with ts3fixes.package.simdesc-index-1126c (m1126b source + simdescindex / simdescindexverify, default OFF, slots 1899-1922; build c: the mod scan reads the NRaas helper shapes as reads; rule-review fixes: misses check the member counts, a shadow mismatch ends the session's use, body hashes) and agent ts3agent.package.simdesc-index-1126 (m1126 agent source + the two switch names and the simdescindex_* counters)",
    "releaseDefaults": true,
    "gameArgs": [
     "-disablestoryprogression"
@@ -75,8 +75,8 @@
    "note": "[est 32 min] SV 25 min in-load ABBA (5-min slices, 10 min per arm), --ab simdescindex (verify off; the 1-in-64 shadow sample stays, it is part of the switch). Per-arm ms/s; read simdescindex_calls / hits / misses / game per second of the on arm, walk_saved_k and the shadow's us per description (shadow_hit_us / shadow_hit_walked, shadow_miss_us / shadow_misses) for the saved-time estimate (docs/359 §6). needs quiet machine.",
    "asi": "game-copy/ts3native.asi.m1126b",
    "iniBase": "game-copy/ts3native.ini.m1126b",
-   "fixesPackage": "game-copy/ts3fixes.package.simdesc-index-1126b",
-   "pinReason": "simdesc-index-1126 (docs/359): master set m1126b asi + ini (0.36.306-m1126b, no native change) with ts3fixes.package.simdesc-index-1126b (m1126b source + simdescindex / simdescindexverify, default OFF, slots 1899-1922; build b: the mod scan reads the NRaas helper shapes as reads) and agent ts3agent.package.simdesc-index-1126 (m1126 agent source + the two switch names and the simdescindex_* counters)",
+   "fixesPackage": "game-copy/ts3fixes.package.simdesc-index-1126c",
+   "pinReason": "simdesc-index-1126 (docs/359): master set m1126b asi + ini (0.36.306-m1126b, no native change) with ts3fixes.package.simdesc-index-1126c (m1126b source + simdescindex / simdescindexverify, default OFF, slots 1899-1922; build c: the mod scan reads the NRaas helper shapes as reads; rule-review fixes: misses check the member counts, a shadow mismatch ends the session's use, body hashes) and agent ts3agent.package.simdesc-index-1126 (m1126 agent source + the two switch names and the simdescindex_* counters)",
    "releaseDefaults": true,
    "gameArgs": [
     "-disablestoryprogression"
