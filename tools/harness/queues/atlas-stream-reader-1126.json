@@ -240,7 +240,7 @@
     "atlas:reader self-check lot=0x0000000000000000 3 checks, 1 failed: FAIL"
    ]
   },
-  "^atlas:reader hook lot=0x0{16} ok at (instantiator|world-load-started), mode 1, K 64, budget 2000 us, Verbose 0 \\(reader-1\\)$": {
+  "^atlas:reader hook lot=0x0{16} ok at (instantiator|startup-app|world-load-started), mode 1, K 64, budget 2000 us, Verbose 0 \\(reader-1\\)$": {
    "match": [
     "atlas:reader hook lot=0x0000000000000000 ok at instantiator, mode 1, K 64, budget 2000 us, Verbose 0 (reader-1)"
    ],
@@ -264,7 +264,7 @@
     "atlas:reader start lot=0x0000000000000000 OwnReader=0 ReaderK=64 ReaderBudgetUs=2000 Verbose=0 LoaderA=1"
    ]
   },
-  "^atlas:reader hook lot=0x0{16} ok at (instantiator|world-load-started), mode 2, K 64, budget 2000 us, Verbose 0 \\(reader-1\\)$": {
+  "^atlas:reader hook lot=0x0{16} ok at (instantiator|startup-app|world-load-started), mode 2, K 64, budget 2000 us, Verbose 0 \\(reader-1\\)$": {
    "match": [
     "atlas:reader hook lot=0x0000000000000000 ok at instantiator, mode 2, K 64, budget 2000 us, Verbose 0 (reader-1)"
    ],
@@ -296,7 +296,7 @@
    "asi": "game-copy/ts3native.asi.m1126b",
    "iniBase": "game-copy/ts3native.ini.m1126b",
    "fixesPackage": "game-copy/ts3fixes.package.m1126b",
-   "pinReason": "master set m1126b (as atlas-loader-a-1126); no sims3-modernization code change in this lane. Extra module: boundless-atlas atlas.asi with the paged-lot probe, loader A and the own script stream reader (game-copy/atlas-stream-reader/atlas.asi, bytes pinned by extraAsi.sha256) and its script half as mod set game-copy/mod-sets/atlas-stream-reader (atlas.package sha256 6292139c967e115235fde1ae2402e2848f7b7ae5e6c4752fa8db27265f2a8945, build reader-1 read back by the atlas:reader hook line).",
+   "pinReason": "master set m1126b (as atlas-loader-a-1126); no sims3-modernization code change in this lane. Extra module: boundless-atlas atlas.asi with the paged-lot probe, loader A and the own script stream reader, built on Atlas main ce7c648 with frozen-sim and rebase merged, all their switches off (game-copy/atlas-stream-reader/atlas.asi, bytes pinned by extraAsi.sha256) and its script half as mod set game-copy/mod-sets/atlas-stream-reader (atlas.package sha256 58ba2fbc2c36d4ba37de0ddbbba52765e0e3de999829bf61324519304ed16d4d, build reader-1 read back by the atlas:reader hook line).",
    "save": "Baseline-SV",
    "modSet": "game-copy/mod-sets/atlas-stream-reader",
    "rewind": false,
@@ -305,7 +305,7 @@
    "timeoutMin": 90,
    "extraAsi": {
     "asi": "game-copy/atlas-stream-reader/atlas.asi",
-    "sha256": "e7fa17749d91979a0324ecf8b3b1836ec3a6b98a3f855d1f862ce5c052bd6d1b",
+    "sha256": "cffdbaa960f02ab253804674333a5691a23485fc92a4817524f25d9947e93cea",
     "ini": {
      "WorldSize.PhysicsRootM": 0,
      "PagedLots.Probe": 1,
@@ -360,7 +360,7 @@
    "asi": "game-copy/ts3native.asi.m1126b",
    "iniBase": "game-copy/ts3native.ini.m1126b",
    "fixesPackage": "game-copy/ts3fixes.package.m1126b",
-   "pinReason": "master set m1126b (as atlas-loader-a-1126); no sims3-modernization code change in this lane. Extra module: boundless-atlas atlas.asi with the paged-lot probe, loader A and the own script stream reader (game-copy/atlas-stream-reader/atlas.asi, bytes pinned by extraAsi.sha256) and its script half as mod set game-copy/mod-sets/atlas-stream-reader (atlas.package sha256 6292139c967e115235fde1ae2402e2848f7b7ae5e6c4752fa8db27265f2a8945, build reader-1 read back by the atlas:reader hook line).",
+   "pinReason": "master set m1126b (as atlas-loader-a-1126); no sims3-modernization code change in this lane. Extra module: boundless-atlas atlas.asi with the paged-lot probe, loader A and the own script stream reader, built on Atlas main ce7c648 with frozen-sim and rebase merged, all their switches off (game-copy/atlas-stream-reader/atlas.asi, bytes pinned by extraAsi.sha256) and its script half as mod set game-copy/mod-sets/atlas-stream-reader (atlas.package sha256 58ba2fbc2c36d4ba37de0ddbbba52765e0e3de999829bf61324519304ed16d4d, build reader-1 read back by the atlas:reader hook line).",
    "save": "Baseline-SV",
    "modSet": "game-copy/mod-sets/atlas-stream-reader",
    "rewind": false,
@@ -369,7 +369,7 @@
    "timeoutMin": 90,
    "extraAsi": {
     "asi": "game-copy/atlas-stream-reader/atlas.asi",
-    "sha256": "e7fa17749d91979a0324ecf8b3b1836ec3a6b98a3f855d1f862ce5c052bd6d1b",
+    "sha256": "cffdbaa960f02ab253804674333a5691a23485fc92a4817524f25d9947e93cea",
     "ini": {
      "WorldSize.PhysicsRootM": 0,
      "PagedLots.Probe": 1,
@@ -398,7 +398,7 @@
      "^atlas:loadA script-result lot=0x[0-9A-F]{16} native 0, path A, ": 6,
      "^atlas:reader start lot=0x0{16} OwnReader=1 ReaderK=64 ReaderBudgetUs=2000 Verbose=0 LoaderA=1$": 1,
      "^atlas:reader self-check lot=0x0{16} 3 checks, 0 failed: PASS$": 1,
-     "^atlas:reader hook lot=0x0{16} ok at (instantiator|world-load-started), mode 1, K 64, budget 2000 us, Verbose 0 \\(reader-1\\)$": 1,
+     "^atlas:reader hook lot=0x0{16} ok at (instantiator|startup-app|world-load-started), mode 1, K 64, budget 2000 us, Verbose 0 \\(reader-1\\)$": 1,
      "^atlas:reader summary lot=0x[0-9A-F]{16} run: (our graph|EA's reader), loadA 0, ": 6
     },
     "logForbid": {
@@ -425,7 +425,7 @@
    "asi": "game-copy/ts3native.asi.m1126b",
    "iniBase": "game-copy/ts3native.ini.m1126b",
    "fixesPackage": "game-copy/ts3fixes.package.m1126b",
-   "pinReason": "master set m1126b (as atlas-loader-a-1126); no sims3-modernization code change in this lane. Extra module: boundless-atlas atlas.asi with the paged-lot probe, loader A and the own script stream reader (game-copy/atlas-stream-reader/atlas.asi, bytes pinned by extraAsi.sha256) and its script half as mod set game-copy/mod-sets/atlas-stream-reader (atlas.package sha256 6292139c967e115235fde1ae2402e2848f7b7ae5e6c4752fa8db27265f2a8945, build reader-1 read back by the atlas:reader hook line).",
+   "pinReason": "master set m1126b (as atlas-loader-a-1126); no sims3-modernization code change in this lane. Extra module: boundless-atlas atlas.asi with the paged-lot probe, loader A and the own script stream reader, built on Atlas main ce7c648 with frozen-sim and rebase merged, all their switches off (game-copy/atlas-stream-reader/atlas.asi, bytes pinned by extraAsi.sha256) and its script half as mod set game-copy/mod-sets/atlas-stream-reader (atlas.package sha256 58ba2fbc2c36d4ba37de0ddbbba52765e0e3de999829bf61324519304ed16d4d, build reader-1 read back by the atlas:reader hook line).",
    "save": "Baseline-SV",
    "modSet": "game-copy/mod-sets/atlas-stream-reader",
    "rewind": false,
@@ -434,7 +434,7 @@
    "timeoutMin": 90,
    "extraAsi": {
     "asi": "game-copy/atlas-stream-reader/atlas.asi",
-    "sha256": "e7fa17749d91979a0324ecf8b3b1836ec3a6b98a3f855d1f862ce5c052bd6d1b",
+    "sha256": "cffdbaa960f02ab253804674333a5691a23485fc92a4817524f25d9947e93cea",
     "ini": {
      "WorldSize.PhysicsRootM": 0,
      "PagedLots.Probe": 1,
@@ -463,7 +463,7 @@
      "^atlas:loadA script-result lot=0x[0-9A-F]{16} native 0, path A, ": 6,
      "^atlas:reader start lot=0x0{16} OwnReader=2 ReaderK=64 ReaderBudgetUs=2000 Verbose=0 LoaderA=1$": 1,
      "^atlas:reader self-check lot=0x0{16} 3 checks, 0 failed: PASS$": 1,
-     "^atlas:reader hook lot=0x0{16} ok at (instantiator|world-load-started), mode 2, K 64, budget 2000 us, Verbose 0 \\(reader-1\\)$": 1,
+     "^atlas:reader hook lot=0x0{16} ok at (instantiator|startup-app|world-load-started), mode 2, K 64, budget 2000 us, Verbose 0 \\(reader-1\\)$": 1,
      "^atlas:reader summary lot=0x[0-9A-F]{16} run: (our graph|EA's reader), loadA 0, ": 6,
      "^atlas:reader compare-result lot=0x[0-9A-F]{16} \\d+ records, 0 differ: PASS$": 6
     },
