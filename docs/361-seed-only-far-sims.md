@@ -258,6 +258,35 @@ Without the mod none of our code runs at load. So the answer cannot be a load st
     - Holes, each a list still to close: per-Sim alarms with no owner (about 25 sites), 160 walks over the
       active household's members (4 read), stored times on the Sim (about 75 fields), listeners with no actor
       key, one-shot hour-of-day alarms. Ledger: docs/51 §631, V-631-13..16, M-631-2, I-631-22..25.
+    - **Holes closed (2026-11-26, static; Atlas docs/022 §11.3 has the hold table).**
+      - H1: 13 per-Sim timers in 6 classes beyond the Sim- and description-owned ones (mermaid dry-out,
+        performance-career gigs and steady-gig notice, gig audience pull, singagram, Simulon V cooldown, attracted
+        NPC date/gift/letter). Found by an owner set (career, gig, job, the attraction controller of B's pairs),
+        handle fields, or the callback target. School field trip and graduation keep Sims in **static** lists
+        (School.cs:1593-1599, 2427-2470; never saved): dropping B there is what a vanilla save and load do
+        [verified sites].
+      - H2: 170 sites read: 106 need a skip (24 clock-driven), 6 already exclude B, 58 need none. One guard in
+        `Household.Members.GetActorsOfType` (Household.cs:108-118, keeps only members with a Sim object, which
+        is how EA's away states leave the list) covers 85; 21 description-list sites need their own
+        [verified predicate; per-site sort by a helper agent].
+      - H3: 141 fields and stamps (99 shift, 14 pair, 28 none). The update task's stamp (SimUpdate.cs:56) is
+        not saved, and four saved fields must not move (midlife day gate MidlifeCrisisManager.cs:917, passport
+        return and opportunity display dates, history node), so the shift is a per-field list, not a reflection
+        pass [verified].
+      - H4: key-0 listeners hear every Sim's events (EventTracker.cs:77-100). Werewolf, fairy and
+        permanent-zombie moon rise, robot conversation end, missed job (PerformanceCareer.cs:3128) and
+        third-party wishes (ActiveDreamNode.cs:738-740) change B with no actor test; one dispatch guard skips
+        them, integrity events (target died or deleted) still run [verified sites; guard inferred].
+      - H5: the timer record has no name, and both one-shot adds give the same record (AlarmManager.cs:20-60,
+        140-157); one-shot hour-of-day timers are told apart by the callback method from a closed list of 13
+        sites and move by whole days with their tied dates (gig start, opportunity window) [verified list; rule
+        inferred].
+      - NRaas (source read, names only): StoryProgression's allow test refuses a selectable active-household
+        Sim, except active-target scenarios (stand down while those are on); Overwatch `StuckCheck` and
+        `ResetCheck` leave a selectable, non-routing Sim alone; `CleanupAging` re-adds B to the aging list at
+        load, so our re-apply runs after it [inferred from source].
+      - Still unknown: two struct records' persistence, ErrorTrap's load check, the other StoryProgression
+        managers, EA 1.69. Ledger: V-631-17..21, M-631-3, I-631-26..29; I-631-25 closed.
 
 **N2. No relationship in the `.sims3` points at a Sim that is not in it.**
 
