@@ -77092,7 +77092,7 @@
   {
     "id": "service-leave-reset",
     "bug": "A service NPC reset (stuck reset, any mod) deletes its DeleteOnReset timeouts and no service situation re-arms them: services that never arrive, maids/repairmen who never stop, service Sims standing on the lot for good; the repo man never leaves a lot with no mailbox; babysitters never notice parents leave/return after a reset; the repo man stands for good when a repo state pushes nothing (docs/564 §1-2)",
-    "fix": "ts3fixes ServiceLeave.cs: serviceleave (default off), docs/564 §1-2",
+    "fix": "ts3fixes ServiceLeave.cs: serviceleave (default on since v0.3.0), docs/564 §1-2",
     "save": "any world (pure check)",
     "note": "ServiceLeaveCheck 'run' evaluates the re-arm and repo-man decisions with controls and lists the live service situations and their states (read-only).",
     "expect": "off: 'verdict: BROKEN'. on: 'verdict: FIXED'.",
@@ -77166,6 +77166,403 @@
         "cmd": "patches",
         "args": {
           "serviceleave": false
+        }
+      }
+    ]
+  },
+  {
+    "id": "sim-reset-alarms",
+    "bug": "GameObject.DoReset asks only the current lot's AlarmManager, but a Sim's alarms sit on the global one: a Sim reset on the world lot (street) drops its DeleteOnReset and NeverPersisted alarms, among them the vampire sunset / sunrise alarms EA arms only at load, while a reset on a normal lot keeps them all (docs/352, EA bug I-614-1)",
+    "fix": "ts3fixes SimResetAlarms.cs: simresetalarms (default off; mode 1 keeps repeating NeverPersisted Sim timers on a world-lot reset), probe simresetalarmprobe (default off, log only); docs/357",
+    "save": "Baseline-BP",
+    "switches": [
+      "simresetalarms",
+      "simresetalarmprobe"
+    ],
+    "fixesRequire": "simresetalarms_world>=2,simresetalarms_other>=2,simresetalarms_kept>=2,simresetalarms_listdrops<=0,simresetalarms_errors<=0",
+    "note": "UNVERIFIED (static only, 2026-11-26): never run. Two townie NPCs (pick_sims townies, re-checked by the agent: never the active household, a selectable Sim or unknown scope), one per arm, each made a vampire and reset twice by EA's SetObjectToReset: on a normal lot, then on the world lot. vampire_alarms is read by the agent with EA's GetTimeLeft on the occult's two handles (no ts3fixes code). The probe is on in both arms (it counts the resets and writes the simresetalarm: lines). The vampire occult is removed in cleanup; nothing is saved. Not covered: waiting for sunset to see the callback run (docs/352 repro idea, last step). agent command sim_reset_alarms (SimResetAlarmsHandlers.cs, agent build simresetalarms-1126).",
+    "expect": "off arm (picked:1): normal lot vampire_alarms 2 after the reset, world lot 0 (the bug; hollow when it stays 2). fix arm (picked:2): 2 and 2, kept >= 2. SimResetAlarmsCheck run 'verdict: FIXED', last 'lot=world hh=0 mode=1 ... vampire=2>2'; simresetalarms_errors 0; 0 script errors",
+    "area": "alarms",
+    "steps": [
+      {
+        "cmd": "patches",
+        "args": {
+          "simresetalarms": false,
+          "simresetalarmprobe": true
+        },
+        "waitS": 1,
+        "note": "off arm: EA's path, probe on"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "pick_sims",
+        "args": {
+          "count": 2,
+          "age": "youngadult,adult",
+          "townies": true,
+          "noPets": true
+        },
+        "waitS": 1
+      },
+      {
+        "cmd": "sim_reset_alarms",
+        "args": {
+          "op": "start",
+          "sim": "picked:1"
+        },
+        "waitS": 1,
+        "note": "picked:1 becomes a vampire (EA's AddOccultType arms the sunset and sunrise alarms)",
+        "until": {
+          "cmd": "sim_reset_alarms",
+          "args": {
+            "op": "status",
+            "sim": "picked:1"
+          },
+          "all": [
+            {
+              "path": "vampire_alarms",
+              "equals": 2
+            }
+          ],
+          "maxS": 20,
+          "everyS": 2,
+          "hollow": "the two vampire alarms were never armed"
+        }
+      },
+      {
+        "cmd": "sim_reset_alarms",
+        "args": {
+          "op": "place",
+          "sim": "picked:1",
+          "where": "lot"
+        },
+        "waitS": 2,
+        "note": "onto a normal lot (Teleport Me Here, autonomy off)",
+        "until": {
+          "cmd": "sim_reset_alarms",
+          "args": {
+            "op": "status",
+            "sim": "picked:1"
+          },
+          "all": [
+            {
+              "path": "on_lot"
+            }
+          ],
+          "maxS": 60,
+          "everyS": 2
+        }
+      },
+      {
+        "cmd": "sim_reset_alarms",
+        "args": {
+          "op": "reset",
+          "sim": "picked:1"
+        },
+        "waitS": 1,
+        "note": "reset on a normal lot (fix off): EA keeps both alarms",
+        "until": {
+          "cmd": "sim_reset_alarms",
+          "args": {
+            "op": "status",
+            "sim": "picked:1"
+          },
+          "all": [
+            {
+              "path": "resets_other",
+              "atLeast": 1
+            },
+            {
+              "path": "vampire_alarms",
+              "equals": 2
+            }
+          ],
+          "maxS": 30,
+          "everyS": 2,
+          "hollow": "the reset did not run on a normal lot, or the alarms did not survive it"
+        }
+      },
+      {
+        "cmd": "sim_reset_alarms",
+        "args": {
+          "op": "place",
+          "sim": "picked:1",
+          "where": "street"
+        },
+        "waitS": 2,
+        "note": "onto the world lot (a land spot off every lot)",
+        "until": {
+          "cmd": "sim_reset_alarms",
+          "args": {
+            "op": "status",
+            "sim": "picked:1"
+          },
+          "all": [
+            {
+              "path": "world"
+            }
+          ],
+          "maxS": 60,
+          "everyS": 2,
+          "hollow": "the Sim never stood on the world lot"
+        }
+      },
+      {
+        "cmd": "sim_reset_alarms",
+        "args": {
+          "op": "reset",
+          "sim": "picked:1"
+        },
+        "waitS": 1,
+        "note": "reset on the world lot (fix off)",
+        "until": {
+          "cmd": "sim_reset_alarms",
+          "args": {
+            "op": "status",
+            "sim": "picked:1"
+          },
+          "all": [
+            {
+              "path": "resets_world",
+              "atLeast": 1
+            },
+            {
+              "path": "vampire_alarms",
+              "equals": 0
+            }
+          ],
+          "maxS": 30,
+          "everyS": 2,
+          "hollow": "vanilla kept the vampire alarms on the world lot: the bug did not trigger"
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.SimResetAlarmsCheck",
+          "args": [
+            "last"
+          ]
+        },
+        "max": 700
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "simresetalarms": true,
+          "simresetalarmprobe": true
+        },
+        "waitS": 1,
+        "note": "fix arm: mode 1 (keep), read back"
+      },
+      {
+        "cmd": "sim_reset_alarms",
+        "args": {
+          "op": "start",
+          "sim": "picked:2"
+        },
+        "waitS": 1,
+        "note": "picked:2 becomes a vampire (EA's AddOccultType arms the sunset and sunrise alarms)",
+        "until": {
+          "cmd": "sim_reset_alarms",
+          "args": {
+            "op": "status",
+            "sim": "picked:2"
+          },
+          "all": [
+            {
+              "path": "vampire_alarms",
+              "equals": 2
+            }
+          ],
+          "maxS": 20,
+          "everyS": 2,
+          "hollow": "the two vampire alarms were never armed"
+        }
+      },
+      {
+        "cmd": "sim_reset_alarms",
+        "args": {
+          "op": "place",
+          "sim": "picked:2",
+          "where": "lot"
+        },
+        "waitS": 2,
+        "note": "onto a normal lot (Teleport Me Here, autonomy off)",
+        "until": {
+          "cmd": "sim_reset_alarms",
+          "args": {
+            "op": "status",
+            "sim": "picked:2"
+          },
+          "all": [
+            {
+              "path": "on_lot"
+            }
+          ],
+          "maxS": 60,
+          "everyS": 2
+        }
+      },
+      {
+        "cmd": "sim_reset_alarms",
+        "args": {
+          "op": "reset",
+          "sim": "picked:2"
+        },
+        "waitS": 1,
+        "note": "reset on a normal lot (fix on): EA keeps both alarms",
+        "until": {
+          "cmd": "sim_reset_alarms",
+          "args": {
+            "op": "status",
+            "sim": "picked:2"
+          },
+          "all": [
+            {
+              "path": "resets_other",
+              "atLeast": 1
+            },
+            {
+              "path": "vampire_alarms",
+              "equals": 2
+            }
+          ],
+          "maxS": 30,
+          "everyS": 2,
+          "hollow": "the reset did not run on a normal lot, or the alarms did not survive it"
+        }
+      },
+      {
+        "cmd": "sim_reset_alarms",
+        "args": {
+          "op": "place",
+          "sim": "picked:2",
+          "where": "street"
+        },
+        "waitS": 2,
+        "note": "onto the world lot (a land spot off every lot)",
+        "until": {
+          "cmd": "sim_reset_alarms",
+          "args": {
+            "op": "status",
+            "sim": "picked:2"
+          },
+          "all": [
+            {
+              "path": "world"
+            }
+          ],
+          "maxS": 60,
+          "everyS": 2,
+          "hollow": "the Sim never stood on the world lot"
+        }
+      },
+      {
+        "cmd": "sim_reset_alarms",
+        "args": {
+          "op": "reset",
+          "sim": "picked:2"
+        },
+        "waitS": 1,
+        "note": "reset on the world lot (fix on)",
+        "until": {
+          "cmd": "sim_reset_alarms",
+          "args": {
+            "op": "status",
+            "sim": "picked:2"
+          },
+          "all": [
+            {
+              "path": "resets_world",
+              "atLeast": 1
+            },
+            {
+              "path": "vampire_alarms",
+              "equals": 2
+            }
+          ],
+          "maxS": 30,
+          "everyS": 2,
+          "hollow": "the fix did not keep the vampire alarms on the world lot"
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.SimResetAlarmsCheck",
+          "args": [
+            "last"
+          ]
+        },
+        "max": 700
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.SimResetAlarmsCheck",
+          "args": [
+            "run"
+          ]
+        },
+        "max": 700
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.SimResetAlarmsCheck",
+          "args": [
+            "result"
+          ]
+        },
+        "max": 700
+      },
+      {
+        "cmd": "sim_reset_alarms",
+        "args": {
+          "op": "cleanup"
+        },
+        "note": "the vampire occult removed again"
+      },
+      {
+        "cmd": "autonomy",
+        "args": {
+          "enabled": true
+        }
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "simresetalarms": false,
+          "simresetalarmprobe": false
+        },
+        "note": "back to the defaults"
+      }
+    ],
+    "cleanup": [
+      {
+        "cmd": "sim_reset_alarms",
+        "args": {
+          "op": "cleanup"
+        }
+      },
+      {
+        "cmd": "autonomy",
+        "args": {
+          "enabled": true
+        }
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "simresetalarms": false,
+          "simresetalarmprobe": false
         }
       }
     ]
