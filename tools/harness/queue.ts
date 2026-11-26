@@ -113,6 +113,10 @@
 // from a killed queue is restored at the next queue start; a job whose Bin/d3d9on12-proxy.log lacks 'path=9On12' or says 'FELL BACK' FAILs.
 // optionsIni the same for <user>/Options.ini ("options.<key>", e.g. options.lightingquality: 1; the game reads it at start; docs/338).
 // dxvkConf the same for Bin/dxvk.conf (plain "key = value" lines, e.g. "d3d9.textureMemory": 64; DXVK reads it at start).
+// extraAsi: { asi: "<path>/<name>.asi", ini?: { "Section.Key": v }, logRequire?: { "<regex>": min lines } }: another ASI module next
+// to ours for the job (Boundless Atlas docs/008 P0): copied to Bin/<name>.asi with a fresh Bin/<name>.ini from `ini`, both removed after
+// the job; the module's own Bin/<name>.log is copied to probe-out/queue and checked with logRequire rules (version and switch read-back).
+// Refused when Bin/<name>.asi is already there (not ours to replace).
 // recordGif: {everySec 2..60, label?: regex, group 1} -> a screenshot every N s during a correctness profile job (noiseCheck false, no profile.repros; refused on timing jobs), stitched to <queue>-<date>-<job>.gif (tools/harness/repro-gif.ts); fail-soft.
 // profile.repro: profile-world.ts --repro <id> runs that repros.json entry's steps at the window start (no stack samplers).
 // profile.untilCompares: N -> profile-world.ts --until-compares (end the window early once N shadow compares exist; 2N if N comes before 5 min; minutes is the cap).
@@ -385,7 +389,7 @@ const SRC_VERSION_RE = /#define TS3NATIVE_VERSION "(\d+\.\d+\.\d+(?!\d|-rftest)[
 // machine column / jsonl field only off the main machine: main-machine results stay byte-identical (docs/TESTING.md)
 function machineCols(tag: string) { return tag ? { head: ' machine |', sep: '---|', cell: (m: string) => ` ${m} |` } : { head: '', sep: '', cell: (_m: string) => '' }; }
 function machineField(tag: string): { machineTag?: string } { return tag ? { machineTag: tag } : {}; }
-type Job = { id: string; note?: string; asi: string; ini?: Record<string, string | number | boolean>; fixes?: { install?: string[]; uninstall?: string[] };
+type Job = { id: string; note?: string; asi: string; extraAsi?: { asi: string; ini?: Record<string, string | number>; logRequire?: Record<string, number> }; ini?: Record<string, string | number | boolean>; fixes?: { install?: string[]; uninstall?: string[] };
   save?: string; content?: string; ccSet?: string | string[]; ccLots?: string; modSet?: string; run: { repro?: string; saveReload?: string[]; script?: string[]; matrix?: string[]; soak?: { minutes: number; speed?: string }; menuMemory?: { waitS?: number; draws?: number };
     profile?: { minutes: number; seed?: number; repro?: string; mainstack?: string; ab?: string; fixedwork?: number | boolean; abOnFirst?: boolean; slice?: number; taskstall?: number; inroom?: boolean; watchstalk?: boolean | 'worker'; livereads2?: boolean; f4b?: boolean; vres?: boolean; noEnv?: boolean; quitJobs?: boolean; envGuard?: boolean; travel?: string }; routelock?: { minutes: number; speed?: string }; worldimage?: { captures: number; settleS?: number; gapS?: number; speed?: string }; age?: { days: number; checkpoint: number; keepAlive?: number | 'off'; save?: string }; rewindGames?: { n: number; profile: { minutes: number; seed?: number; fixesOn?: string; fixesOff?: string }; ab?: string } }; gameArgs?: string[]; defaultIni?: Record<string, string | number | boolean>; optionsIni?: Record<string, string | number | boolean>; s3ppIni?: Record<string, string | number | boolean>; s3ssToml?: Record<string, string | number | boolean>; apexProfiler?: boolean; apexToml?: Record<string, string | number | boolean>; dxvkConf?: Record<string, string | number | boolean>; d3d9Dll?: string; minCounters?: number; noiseCheck?: boolean; callSites?: boolean; releaseDefaults?: boolean; nativeRequire?: string; logRequire?: Record<string, number>; logForbid?: Record<string, number>; apexLogRequire?: Record<string, number>; apexLogForbid?: Record<string, number>; routingFailFast?: FailFast; earlyGates?: EarlyGate[]; report?: string[]; stopQueueOnFail?: boolean; crashHunt?: boolean; scriptErrorsMax?: number; scriptErrorsAllow?: string[]; scriptErrorsReport?: string[]; scriptErrorsReportBefore?: string; timeoutMin?: number; pin?: false | PinOpts;
   saveMatrix?: { fixes?: 'all' | 'shipped' }; regexCases?: Record<string, { match: string[]; noMatch: string[] }>; fixesBuild?: string; fixesPackage?: string; iniBase?: string; dogfood?: boolean; pinReason?: string; rerunOf?: string; retryOf?: string; kcOf?: string; expectHang?: string; shadowCheck?: boolean; quitsGame?: boolean; skipIfMissing?: boolean; ourMods?: false; recordGif?: RecordGif; rewind?: false; rewindRequire?: 'snapshot' | 'rewind'; checkAt?: 'end' | Record<string, 'end'>; expectFail?: boolean; agentPackage?: string };
@@ -413,7 +417,7 @@ function versionPinMiss(j: { asi?: string; logRequire?: Record<string, number> }
 }
 
 // every top-level job key queue.ts reads (Job type plus the optional extras); anything else is a typo or a profile key at the wrong level
-const JOB_KEYS = new Set(['id', 'dogfood', 'quitsGame', 'note', 'expectHang', 'asi', 'ini', 'defaultIni', 'optionsIni', 's3ppIni', 's3ssToml', 'apexProfiler', 'apexToml', 'dxvkConf', 'd3d9Dll', 'gameArgs', 'fixes', 'fixesBuild', 'fixesPackage', 'iniBase', 'scriptErrorsAllow', 'fixesRequire', 'save', 'content', 'ccSet', 'ccLots', 'modSet', 'callSites', 'run', 'saveMatrix', 'pin', 'pinReason', 'rerunOf', 'shadowCheck', 'timeoutMin', 'minCounters', 'nativeRequire', 'logRequire', 'logForbid', 'apexLogRequire', 'apexLogForbid', 'regexCases', 'noiseCheck', 'earlyGates', 'report', 'routingFailFast', 'scriptErrorsMax', 'scriptErrorsReport', 'scriptErrorsReportBefore', 'stopQueueOnFail', 'crashHunt', 'reuseSession', 'rewind', 'releaseDefaults', 'skipIfMissing', 'ourMods', 'agentArm', 'recordGif', 'rewindRequire', 'checkAt', 'expectFail', 'agentPackage']);
+const JOB_KEYS = new Set(['id', 'dogfood', 'quitsGame', 'note', 'expectHang', 'asi', 'ini', 'defaultIni', 'optionsIni', 's3ppIni', 's3ssToml', 'apexProfiler', 'apexToml', 'dxvkConf', 'd3d9Dll', 'gameArgs', 'fixes', 'fixesBuild', 'fixesPackage', 'iniBase', 'scriptErrorsAllow', 'fixesRequire', 'save', 'content', 'ccSet', 'ccLots', 'modSet', 'callSites', 'run', 'saveMatrix', 'pin', 'pinReason', 'rerunOf', 'shadowCheck', 'timeoutMin', 'minCounters', 'nativeRequire', 'logRequire', 'logForbid', 'apexLogRequire', 'apexLogForbid', 'regexCases', 'noiseCheck', 'earlyGates', 'report', 'routingFailFast', 'scriptErrorsMax', 'scriptErrorsReport', 'scriptErrorsReportBefore', 'stopQueueOnFail', 'crashHunt', 'reuseSession', 'rewind', 'releaseDefaults', 'skipIfMissing', 'ourMods', 'agentArm', 'recordGif', 'rewindRequire', 'checkAt', 'expectFail', 'agentPackage', 'extraAsi']);
 // ---- vanilla mode (docs/236): what a job may not ask for without ts3native/ts3fixes, and the checks the row names as N/A
 // results md cell: at most `max` chars, cut at an item boundary (", " / "; " / "<br>") and marked, never inside a number
 // (docs/277 §1: the cut at 400 turned aut_l0_pairn_hh 397 / 3163 into "3" / "316"; full values stay in the jsonl row)
@@ -533,6 +537,13 @@ export function parseQueue(json: unknown): Job[] {
     }
     if (j.d3d9Dll !== undefined && !(typeof j.d3d9Dll === 'string' && /^[\w.\/-]+\.dll$/.test(j.d3d9Dll) && !j.d3d9Dll.includes('..'))) throw new Error(`${at}: d3d9Dll must be a repo-relative .dll path`);
     for (const k of Object.keys(j.dxvkConf ?? {})) if (!/^\w+\.\w+$/.test(k)) throw new Error(`${at}: dxvkConf key "${k}" must be component.option (e.g. d3d9.textureMemory)`);
+    if (j.extraAsi !== undefined) {
+      const x = j.extraAsi, name = typeof x?.asi === 'string' ? basename(x.asi) : '';
+      if (!/^[\w-]+\.asi$/i.test(name) || /^(ts3native|ApexRadiance|Turbo)\.asi$/i.test(name)) throw new Error(`${at}: extraAsi.asi must be a path to <name>.asi (not ts3native, ApexRadiance or Turbo)`);
+      for (const k of Object.keys(x)) if (!['asi', 'ini', 'logRequire'].includes(k)) throw new Error(`${at}: extraAsi has unknown key "${k}"`);
+      for (const k of Object.keys(x.ini ?? {})) if (!/^\w+\.\w+$/.test(k)) throw new Error(`${at}: extraAsi.ini key "${k}" must be Section.Key`);
+      for (const [re, n] of Object.entries(x.logRequire ?? {})) { new RegExp(re); if (!(Number.isInteger(n) && (n as number) > 0)) throw new Error(`${at}: extraAsi.logRequire "${re}" must map to a line count >= 1`); }
+    }
     if (j.gameArgs && !(Array.isArray(j.gameArgs) && j.gameArgs.every((x: unknown) => typeof x === 'string' && x.startsWith('-')))) throw new Error(`${at}: gameArgs must be a list of -switches`);
     for (const k of ['install', 'uninstall']) if (j.fixes?.[k] && !Array.isArray(j.fixes[k])) throw new Error(`${at}: fixes.${k} must be a list of ids`);
     const kinds = Object.keys(j.run ?? {}).filter(k => ['repro', 'matrix', 'soak', 'menuMemory', 'profile', 'routelock', 'worldimage', 'age', 'saveReload', 'script', 'rewindGames'].includes(k));
@@ -628,7 +639,7 @@ export function parseQueue(json: unknown): Job[] {
     if (j.expectFail !== undefined && typeof j.expectFail !== 'boolean') throw new Error(`${at}: expectFail must be true or false`);
     if (j.agentPackage === undefined && !Array.isArray(json) && (json as any).agentPackage !== undefined) j.agentPackage = (json as any).agentPackage; // queue-level default
     if (j.agentPackage !== undefined && !(typeof j.agentPackage === 'string' && /ts3agent\.package/.test(j.agentPackage) && !j.agentPackage.includes('..'))) throw new Error(`${at}: agentPackage must be a ts3agent package path (e.g. game-copy/ts3agent.package.<tag>)`);
-    if (j.regexCases !== undefined) checkRegexCases(j.regexCases, [...Object.keys(j.logRequire ?? {}), ...Object.keys(j.logForbid ?? {}), ...Object.keys(j.apexLogRequire ?? {}), ...Object.keys(j.apexLogForbid ?? {}), ...(j.scriptErrorsReportBefore !== undefined ? j.scriptErrorsReport ?? [] : [])], at);
+    if (j.regexCases !== undefined) checkRegexCases(j.regexCases, [...Object.keys(j.logRequire ?? {}), ...Object.keys(j.logForbid ?? {}), ...Object.keys(j.apexLogRequire ?? {}), ...Object.keys(j.apexLogForbid ?? {}), ...Object.keys(j.extraAsi?.logRequire ?? {}), ...(j.scriptErrorsReportBefore !== undefined ? j.scriptErrorsReport ?? [] : [])], at);
     if (j.scriptErrorsReportBefore !== undefined && (typeof j.scriptErrorsReportBefore !== 'string' || !j.scriptErrorsReport?.length || !j.run.profile?.repro)) throw new Error(`${at}: scriptErrorsReportBefore needs a step note string, scriptErrorsReport and profile.repro`);
     if (j.routingFailFast !== undefined) {
       checkFailFast(j.routingFailFast, at);
@@ -1357,6 +1368,9 @@ export function logForbidFails(text: string, forb: Record<string, number>): stri
 }
 // apexLogRequire / apexLogForbid over the kept Apex log: the same rules, failed ones prefixed "apex "
 export const apexLogFails = (text: string, req: Record<string, number>, forb: Record<string, number> = {}) => [...logFails(text, req), ...logForbidFails(text, forb)].map(f => `apex ${f}`);
+// extraAsi: Bin/<name>.ini and Bin/<name>.log of a module at Bin/<name>.asi; its logRequire rules, failed ones prefixed "extraAsi "
+export const extraIni = (asi: string) => asi.replace(/\.asi$/i, '.ini'), extraLog = (asi: string) => asi.replace(/\.asi$/i, '.log');
+export const extraAsiLogFails = (text: string, req: Record<string, number>) => logFails(text, req).map(f => `extraAsi ${f}`);
 const delta = (a: any, b: any) => (a && b ?Object.fromEntries(Object.keys(b).filter(k => typeof b[k] === 'number' && typeof a[k] === 'number' && b[k] !== a[k]).map(k => [k, b[k] - a[k]])) : null);
 
 // verdict lines of a child's output: repro.ts "<id>: PASS (...)", "FAIL: ...", save-matrix.ts "<case>: PASS", "summary: ..."
@@ -1741,6 +1755,18 @@ if (values['self-check']) {
   assert.equal(mergeConf('d3d9.samplerAnisotropy = 16\r\n', { 'd3d9.textureMemory': 64 }), 'd3d9.samplerAnisotropy = 16\r\nd3d9.textureMemory = 64\r\n');
   assert.equal(mergeConf('d3d9.textureMemory=100\n# x\n', { 'd3d9.textureMemory': 64 }), 'd3d9.textureMemory = 64\n# x\n');
   assert.throws(() => parseQueue([{ id: 'a', asi: 'tested', save: 'menu', dxvkConf: { textureMemory: 64 }, run: { menuMemory: {} } }]), /dxvkConf/);
+  { // extraAsi (Boundless Atlas P0): shape, refusals, regex cases, ini text, log rules
+    const xj = (extraAsi: object, more: object = {}) => parseQueue([{ id: 'x', asi: 'tested', save: 'menu', extraAsi, run: { menuMemory: {} }, ...more }]);
+    const line = 'physics root: 4096 -> 8192 m at 0x00FEFBCC, read back 0x46000000', off = 'physics root: off (PhysicsRootM=0), 0x00FEFBCC holds 4096', re = '^physics root: 4096 -> 8192 m at 0x00FEFBCC, read back 0x46000000$';
+    assert.equal(xj({ asi: 'x/atlas.asi', ini: { 'WorldSize.PhysicsRootM': 8192 }, logRequire: { [re]: 1 } })[0].extraAsi!.ini!['WorldSize.PhysicsRootM'], 8192);
+    for (const bad of [{ asi: 'x/ts3native.asi' }, { asi: 'x/atlas.dll' }, { asi: 'x/atlas.asi', ini: { PhysicsRootM: 1 } }, { asi: 'x/atlas.asi', logRequire: { x: 0 } }, { asi: 'x/atlas.asi', log: 1 }, {}]) assert.throws(() => xj(bad), /extraAsi/);
+    assert.throws(() => xj({ asi: 'x/atlas.asi', logRequire: { [re]: 1 } }, { regexCases: {} }), /no case for/);
+    assert.equal(xj({ asi: 'x/atlas.asi', logRequire: { [re]: 1 } }, { regexCases: { [re]: { match: [line], noMatch: [off] } } }).length, 1);
+    assert.deepEqual(extraAsiLogFails(`atlas 0.1.0-p0\r\n${line}\r\n`, { [re]: 1 }), []);
+    assert.deepEqual(extraAsiLogFails(off, { [re]: 1 }), [`extraAsi log /${re}/ 0 lines (want >= 1)`]);
+    assert.match(mergeIni('', { 'WorldSize.PhysicsRootM': 8192 }), /\[WorldSize\]\nPhysicsRootM=8192/);
+    assert.equal(extraIni('C:\\Bin\\atlas.asi'), 'C:\\Bin\\atlas.ini'); assert.equal(extraLog('b/Atlas.ASI'), 'b/Atlas.log');
+  }
   assert.throws(() => parseQueue([{ id: 'a', asi: 'tested', save: 'menu', optionsIni: { 'Config.lightingquality': 1 }, run: { menuMemory: {} } }]), /optionsIni/);
   assert.equal(mergeIni('[options]\r\nlightingquality = 3\r\ngeneralreflections = 2\r\n', { 'options.lightingquality': 1, 'options.generalreflections': 0 }), '[options]\r\nlightingquality=1\r\ngeneralreflections=0\r\n');
   assert.throws(() => parseQueue([{ id: 'a', asi: 'tested', save: 'menu', d3d9Dll: '../evil.dll', run: { menuMemory: {} } }]), /d3d9Dll/);
@@ -2704,7 +2730,7 @@ const sha = (p: string) => (existsSync(p) ? createHash('sha256').update(readFile
 // docs/170: jobs with the same key need the same game start (what is written before the launch); reuseOf null = reuse off
 const reuseOf = (j: Job): ReuseOpts | null => parseReuse(j.reuseSession);
 const keyOf = (j: Job) => stableKey({ asi: asiPath(j), sha: sha(asiPath(j)), ini: jobIni(j) ?? {}, fixes: j.fixes ?? null, fixesPackage: j.fixesPackage ?? null, save: saveFile(saveOf(j) ?? ''), content: j.content ?? 'as-is', ccSet: j.ccSet ?? null, ccLots: j.ccLots ?? null, modSet: j.modSet ?? null,
-  gameArgs: j.gameArgs ?? [], defaultIni: j.defaultIni ?? null, optionsIni: j.optionsIni ?? null, s3ppIni: j.s3ppIni ?? null, s3ssToml: j.s3ssToml ?? null, apexProfiler: j.apexProfiler ?? false, apexToml: j.apexToml ?? null, dxvkConf: j.dxvkConf ?? null, d3d9Dll: j.d3d9Dll ?? null, pin: pinConfig(j.pin) ?? null, ...(j.agentPackage ? { agent: sha(resolve(ROOT, j.agentPackage)) } : {}) });
+  gameArgs: j.gameArgs ?? [], defaultIni: j.defaultIni ?? null, optionsIni: j.optionsIni ?? null, s3ppIni: j.s3ppIni ?? null, s3ssToml: j.s3ssToml ?? null, apexProfiler: j.apexProfiler ?? false, apexToml: j.apexToml ?? null, dxvkConf: j.dxvkConf ?? null, d3d9Dll: j.d3d9Dll ?? null, pin: pinConfig(j.pin) ?? null, ...(j.extraAsi ? { extraAsi: j.extraAsi, extraAsiSha: sha(resolve(ROOT, j.extraAsi.asi)) } : {}), ...(j.agentPackage ? { agent: sha(resolve(ROOT, j.agentPackage)) } : {}) });
 const itemsOf = (j: Job): ReproItem[] | null => (j.run.profile?.repros ? reproItems(j.run.profile.repros) : null);
 // the next job may take over the running game: reuse on for it, same key, a profile run that can share a load
 const canTakeOver = (key: string, next?: Job) => !!next && !!reuseOf(next) && !reuseBlock(next) && keyOf(next) === key;
@@ -2851,6 +2877,7 @@ if (values['dry-run']) {
     if (j.run.worldimage && !existsSync(String(ji!['WorldImage.Helper']))) console.log(`  3 ** helper MISSING: build native\\worldimage\\build.cmd; the job refuses before touching the game **`);
     if (j.defaultIni) console.log(`  3 Bin/Default.ini + ${Object.entries(j.defaultIni).map(([k, v]) => `${k}=${v}`).join(', ')}   (put back after the job)`);
     if (j.optionsIni) console.log(`  3 <user>/Options.ini + ${Object.entries(j.optionsIni).map(([k, v]) => `${k}=${v}`).join(', ')}   (put back after the job)`);
+    if (j.extraAsi) console.log(`  3 extraAsi Bin/${basename(j.extraAsi.asi)} from ${j.extraAsi.asi} (sha256 ${sha(resolve(ROOT, j.extraAsi.asi))})${existsSync(join(BIN, basename(j.extraAsi.asi))) ? '  ** ALREADY IN Bin **' : ''} + ini ${Object.entries(j.extraAsi.ini ?? {}).map(([k, v]) => `${k}=${v}`).join(', ') || '(empty)'}; log rules ${Object.keys(j.extraAsi.logRequire ?? {}).length}   (removed after the job)`);
     if (j.s3ppIni) console.log(`  3 Bin/Sims3Performance.ini + ${Object.entries(j.s3ppIni).map(([k, v]) => `${k}=${v}`).join(', ')}   (put back after the job)`);
     if (j.d3d9Dll) console.log(`  3 Bin/d3d9.dll replaced by ${j.d3d9Dll}${existsSync(join(ROOT, j.d3d9Dll)) ? '' : '  ** MISSING **'}   (DXVK dll saved as d3d9.dll.dxvk-bak, put back and read back after the job)`);
     if (j.dxvkConf) console.log(`  3 Bin/dxvk.conf + ${Object.entries(j.dxvkConf).map(([k, v]) => `${k} = ${v}`).join(', ')}${existsSync(DXVK_CONF) ? '' : '  ** MISSING **'}   (put back after the job)`);
@@ -3259,7 +3286,7 @@ let prevCrashed = !!earlier.at(-1)?.crashed, stopWhy = '', exitCode = 0;
 const ledgerBlocks: string[] = [];  // mono ledger probe (docs/51, mono-ledger-report.ts): printed under the result table at the end
 // the running game and what its start changed; kept across jobs only when reuseSession lets the next job take it over (docs/170 §2)
 let d3d9Orig: Buffer | null = null; // DXVK d3d9.dll while a d3d9Dll job has the Bin swapped; not reset per job (a failed put-back must survive)
-let stopPin = () => {}, probe: ReturnType<typeof spawn> | undefined, applied = { install: [] as string[], uninstall: [] as string[] }, launched = false, defaultIniOrig: string | null = null, s3ppIniOrig: string | null = null, s3ssTomlOrig: string | null = null, apexTomlOrig: string | null = null, dxvkConfOrig: string | null = null, optionsIniOrig: string | null = null, stashed = false, ccInstalled = false, modInstalled = false, lotsInstalled = false;
+let stopPin = () => {}, probe: ReturnType<typeof spawn> | undefined, applied = { install: [] as string[], uninstall: [] as string[] }, launched = false, defaultIniOrig: string | null = null, s3ppIniOrig: string | null = null, s3ssTomlOrig: string | null = null, apexTomlOrig: string | null = null, dxvkConfOrig: string | null = null, extraAsiIn: string | null = null, optionsIniOrig: string | null = null, stashed = false, ccInstalled = false, modInstalled = false, lotsInstalled = false;
 type Sess = { key: string; reuse: ReuseOpts | null; load: number; windows: number; logOff: number; base: WorldSnap | null; frames: string; carry?: string; rw?: ReturnType<typeof rewindSession>; rwUsed?: boolean };
 let sess: Sess | null = null, loads = 0;
 const logSize = () => { try { return statSync(LOG).size; } catch { return 0; } };
@@ -3408,6 +3435,12 @@ async function restoreStart(id: string, logFile: string): Promise<string[]> {
   if (apexTomlOrig !== null) try { writeFileSync(APEX_TOML, apexTomlOrig); } catch (e) { stopWhy ||= `could not put back Apex Radiance/ApexRadiance.toml (${e}; copy in probe-out/queue/bin-before)`; }
   if (optionsIniOrig !== null) try { writeFileSync(OPTIONS_INI, optionsIniOrig); } catch (e) { stopWhy ||= `could not put back Options.ini (${e})`; }
   if (dxvkConfOrig !== null) try { writeFileSync(DXVK_CONF, dxvkConfOrig); } catch (e) { stopWhy ||= `could not put back Bin/dxvk.conf (${e}; copy in probe-out/queue/bin-before)`; }
+  if (extraAsiIn !== null) { // the game is closed here; a locked file gets a few tries, a leftover stops the queue (the next job would load it)
+    let why = 'not tried';
+    for (let t = 0; t < 5 && why; t++) { try { rmSync(extraAsiIn, { force: true }); rmSync(extraIni(extraAsiIn), { force: true }); why = ''; } catch (e) { why = String((e as Error).message ?? e); await new Promise(r => setTimeout(r, 2000)); } }
+    if (why) { stopWhy ||= `could not remove Bin/${basename(extraAsiIn)} (${why})`; errs.push(stopWhy); log(`${id}: ${stopWhy}`); } else log(`${id}: extraAsi Bin/${basename(extraAsiIn)} + ini removed`);
+    extraAsiIn = null;
+  }
   for (const [p, orig] of [[DEFAULT_INI, defaultIniOrig], [S3PP_INI, s3ppIniOrig], [S3SS_TOML, s3ssTomlOrig], [APEX_TOML, apexTomlOrig], [DXVK_CONF, dxvkConfOrig], [OPTIONS_INI, optionsIniOrig]] as const) {
     const why = orig === null ? '' : readBack(p, orig); // docs/236 #16: the next job must not start on a config we think we put back
     if (why) { stopWhy ||= why; errs.push(why); log(`${id}: ${why}`); }
@@ -3603,6 +3636,13 @@ for (const [n, j] of jobs.entries()) {
     }
     if (callSitesOffNote(j)) log(`${j.id}: ${callSitesOffNote(j)}`);
     if (j.defaultIni) { defaultIniOrig = readFileSync(DEFAULT_INI, 'utf8'); writeFileSync(DEFAULT_INI, mergeIni(defaultIniOrig, j.defaultIni)); }
+    if (j.extraAsi) {
+      const src = resolve(ROOT, j.extraAsi.asi), dst = join(BIN, basename(src));
+      if (!existsSync(src)) throw new Error(`extraAsi: ${j.extraAsi.asi} missing`);
+      if (existsSync(dst)) throw new Error(`extraAsi: Bin/${basename(src)} is already there (not put there by this job): remove it or pick another name`);
+      extraAsiIn = dst; copyFileSync(src, dst); writeFileSync(extraIni(dst), mergeIni('', j.extraAsi.ini ?? {})); rmSync(extraLog(dst), { force: true });
+      log(`${j.id}: extraAsi Bin/${basename(dst)} (sha256 ${sha(dst)}) + ${basename(extraIni(dst))}: ${Object.entries(j.extraAsi.ini ?? {}).map(([k, v]) => `${k}=${v}`).join(', ') || 'no keys'}`);
+    }
     if (j.optionsIni) {
       if (!existsSync(OPTIONS_INI)) throw new Error('optionsIni: <user>/Options.ini missing (start the game once)');
       optionsIniOrig = readFileSync(OPTIONS_INI, 'utf8'); writeFileSync(OPTIONS_INI, mergeIni(optionsIniOrig, j.optionsIni));
@@ -4113,6 +4153,16 @@ for (const [n, j] of jobs.entries()) {
       if (j.apexLogRequire) row.verdict.push(req.length ? `FAIL: apex log events not fired: ${req.join('; ')}` : 'PASS: apex log lines present');
       if (j.apexLogForbid) row.verdict.push(bad.length ? `FAIL: forbidden apex log lines: ${bad.join('; ')}` : 'PASS: no forbidden apex log lines');
       if (req.length || bad.length) row.pass = false;
+    }
+  }
+  if (j.extraAsi?.logRequire) { // version and switch read-back of the extra module from its own log (this start's: removed before the launch)
+    const src = extraLog(join(BIN, basename(j.extraAsi.asi))), name = basename(src);
+    if (!launched || !existsSync(src)) { row.verdict.push(`FAIL: UNKNOWN: no Bin/${name}, extraAsi log rules not checked (module not loaded?)`); row.pass = false; }
+    else {
+      const text = readFileSync(src, 'utf8'), fails = extraAsiLogFails(text, j.extraAsi.logRequire);
+      try { writeFileSync(`${ap}-${name}`, text); rmSync(src, { force: true }); } catch (e) { log(`${j.id}: keep ${name}: ${e}`); }
+      row.verdict.push(fails.length ? `FAIL: ${name} lines missing: ${fails.join('; ')}` : `PASS: ${name} lines present (${text.trim().split(/\r?\n/).join(' | ').slice(0, 300)})`);
+      if (fails.length) row.pass = false;
     }
   }
   let keep = mayKeep && (rwKeep || row.pass);
