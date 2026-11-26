@@ -18,7 +18,8 @@
 #ifdef TS3N_RFTEST
 #define TS3NATIVE_VERSION "0.36.189-rftest1"  // docs/89 §18: repro ops 30-34, never a release
 #else
-#define TS3NATIVE_VERSION "0.36.306-m1126"  // master set m1126 (CP-0 of docs/340): m1124d + [InstProbe] (docs/325, off) + [Crash] HeapCall detector with the m1124g tags (docs/260 §8-9, log only); ts3fixes adds instprobe and viewerridehooks (docs/335), both off
+#define TS3NATIVE_VERSION "0.36.306-m1126b"  // master set m1126b: m1126 + [Crash] HeapCallDump split off (default 0; HeapCall stays 1, log only, Rodney OK 2026-11-26), dump request copies the exception record + context; ts3fixes: viewerridehooks ride set cleared when off and on quit
+// was "0.36.306-m1126"  // master set m1126 (CP-0 of docs/340): m1124d + [InstProbe] (docs/325, off) + [Crash] HeapCall detector with the m1124g tags (docs/260 §8-9, log only); ts3fixes adds instprobe and viewerridehooks (docs/335), both off
 // was "0.36.305-m1124g"  // diag set m1124g (not the RC): m1124e + HeapCall tags: in GC heap, handled/continued, hcdAv656277 (docs/260 §9)
 // was "0.36.305-m1124e"  // diag set m1124e (not the RC): m1124d + [Crash] HeapCall detector (docs/51 §948)
 // was "0.36.305-m1124d"  // RC set m1124d: merge/m1124c + lineswitch rerun5 + DoorMemoX fix 2 with writer counters (docs/585 §9)
@@ -6900,7 +6901,7 @@ static bool CostStubsWanted(bool routeBudget, int asyncMode) {
 #include "float5free.cpp"  // docs/539 §19: [Float5Free] float-5 pointers at EA Free / deque dtor 0x727E10, CRASH-TRIAGE (needs uafcheck.cpp, slotguard.cpp)
 #include "f5watch.cpp"     // docs/539 §21: [Float5Sticky] / [Float5Watch] float-5 writer catch, CRASH-TRIAGE (needs uafcheck, slotguard, float5free, watchpt, crashev)
 #include "stallwatch.cpp"  // docs/67 §25: [StallWatch] sim stall sampler (needs crashreport.cpp, castrim.cpp, simloop.cpp, userdiag.cpp)
-#include "heapcall.cpp"    // docs/51 §948: [Crash] HeapCall detector (default 1, log + minidump only; needs crashreport.cpp, stallwatch.cpp)
+#include "heapcall.cpp"    // docs/51 §948: [Crash] HeapCall detector (default 1, log only; minidumps with HeapCallDump=1; needs crashreport.cpp, stallwatch.cpp)
 #include "modtime.cpp"   // docs/298: [Diag] ModTime, sim-thread script sampler per mod (off; needs simloop.cpp, apex.cpp, decompress.cpp, userdiag.cpp)
 #include "pccheck.cpp"     // docs/299: [PcCheck] read-only CPU / power / PC check (on; log, pccheck-summary.txt, UserDiag op 62)
 #include "taskseam.cpp"  // docs/308: [Diag] TaskSeam (off; after modtime.cpp, taskserve.cpp, unseen.cpp)

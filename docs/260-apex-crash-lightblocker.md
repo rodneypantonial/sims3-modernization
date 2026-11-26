@@ -252,6 +252,12 @@ ecx / esi / edi / eax (the vtable) with the region it points into, 16 named retu
 That is the "log once with EIP, the registers and the first stack words" suggestion of §7 for our side. Stress queue:
 `heapcall-stress-1124-m1124e` (chain-heapcall-m1124e.sh). Inferences in docs/51 §948.
 
+Since master set m1126b (0.36.306-m1126b) the minidumps have their own key, `[Crash] HeapCallDump` (default 0); `[Crash]
+HeapCall` stays default 1, log only (Rodney OK 2026-11-26 (keep-crash-logging)). The m1124e / m1124g diag builds still
+write dumps. Known gap: `HcdOutside` skips only our `[MonoJit]` region, not Mono's own code manager chunks (no cheap
+lookup is mapped), so an AV in Mono-jitted code (a NullReferenceException) can log as a heapcall line; queue
+`heapcall-monojit-off-1126-m1126b` (MonoJit off) measures how often (not run).
+
 ## 9. Root cause of the delete-stress heap calls: Apex 4.1.0 physical lamp edits (2026-11-25)
 
 Run: chain-heapcall-m1124e, `heapcall-stress-1124-m1124e` jobs 1-5 (vb-owner-delete-stress, diag set m1124e, Apex 4.1.0
@@ -306,19 +312,19 @@ lines. The basis path of §9 is gone; the 2 lines left have no `BasisStep` frame
   through ApexRadiance+0x559BF6, +0x559DFA, +0x55A031 (twice), +0x32124E, +0x1005B3 / +0x100596, +0x4C59BA, then d3d9 and
   S3SS frames. Per the fork build's map (lane brief): `TerrainStamps::Update` (+0x4C59BA) -> `StampOf` -> `ReadBakeFields`
   -> `BakeTest` (+0x559BF6), which makes a vtable +0x20 call on the lamp. One line ran heap bytes at `0x4D880000` (section
-  `0x3F400000`, prot 40, the Boehm heap's protection [inferred: docs/51 I-610-8]), the other called address 0.
+  `0x3F400000`, prot 40, the Boehm heap's protection [inferred: docs/51 I-948-8]), the other called address 0.
 - **The 0x656277 AV is the same call** [verified, log]: every m1124e job log of that queue has 10-12
   `exception C0000005 at 0x00656277 ... esp 001AF43C` lines (0 in the N/A job), the same esp as the heapcall lines. It is
   the in-module AV the VB guard exempts as benign: the freed lamp's vtable slot still points into TS3W code, so the call
   lands at `0x656277` and faults there, swallowed. Reused memory turns the same call into a heap call.
-- **Cause** [inferred until the proof run, docs/51 I-610-6]: `rt_outdoor_lamps.cpp` takes the lot's lamps from
+- **Cause** [inferred until the proof run, docs/51 I-948-6]: `rt_outdoor_lamps.cpp` takes the lot's lamps from
   `LotLightBridge::CurrentBakeLamps()`, which is only re-read every 20 frames, so a lamp deleted in Buy mode is stamped
   for up to 20 frames after its destructor ran.
 - **Fix (Apex fork, branch `fix/stale-bake-light`, `d20cb385` on `599155a4` / #153)**: the stamp list takes a bake lamp
   only while `LevelLightShare::LightLive(id)` holds (vtable slot +0x24 == `0x009691E0`, the §9 test under SEH). Build
   `apex.stale-obj-1125` (Release, 14662 KB, v4.1.0, sha256 `420f86af9f25...`), builds.json; it carries the §9 fix too.
   No log line of its own.
-- **Detector tags, diag set m1124g** (`ts3native.asi.m1124g`, 0.36.305-m1124g = m1124e + tags, log only, docs/51 §610):
+- **Detector tags, diag set m1124g** (`ts3native.asi.m1124g`, 0.36.305-m1124g = m1124e + tags, log only, docs/51 §948):
   ` in GC heap sect N` when a heapcall eip lies in a `GC_heap_sects` entry; `  heapcall #N: handled, continued (...)` 3 s
   after a line when the process runs and no unhandled-exception report started; counter `hcdAv656277` (v226, +0x6B8C) for
   AVs at `0x00656277`, so a queue forbids it (`nativeRequire "@hcdAv656277<=0"`). Steam 1.67 only (0 rows on EA / retail).

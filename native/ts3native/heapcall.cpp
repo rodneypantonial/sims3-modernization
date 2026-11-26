@@ -1,4 +1,5 @@
-// [Crash] HeapCall (docs/51 §948, docs/260 §8; default 1, needs [Crash] Log=1): crash logging for a call into data.
+// [Crash] HeapCall (docs/51 §948, docs/260 §8; default 1, log only, Rodney OK 2026-11-26 (keep-crash-logging); needs [Crash] Log=1):
+// crash logging for a call into data. [Crash] HeapCallDump (default 0) adds the minidumps.
 // Included by ts3native.cpp after stallwatch.cpp (CrStack / CrFrame of crashreport.cpp, SsNameOf / SsJitAt of stallwatch.cpp).
 //
 // m1124c bp-vbowner-correct-5 died with 0xC0000096 and no line of ours (I-561-1: the fault never reached the VEH), but 10 s
@@ -10,8 +11,8 @@
 //     0xC0000096 / 0xC000001D wherever it is: one `heapcall:` line (eip region, bytes at eip, the registers, the first dword
 //     at ecx / esi / edi / eax with the region it points into, thread, local time with ms, tick, the repro step a harness
 //     agent wrote to ts3native_reprostep) and one `heapcall stack:` line (16 return addresses, module+rva[name]);
-//   - for 0xC0000096 / 0xC000001D also a minidump next to the log (ts3native-heapcall-<pid>-<n>.dmp), written by a helper
-//     thread with a 30 s wait, so a held loader or heap lock costs a timeout, never a hang.
+//   - with [Crash] HeapCallDump=1, for 0xC0000096 / 0xC000001D also a minidump next to the log (ts3native-heapcall-<pid>-<n>.dmp),
+//     written by a helper thread with a 30 s wait, so a held loader or heap lock costs a timeout, never a hang.
 // Rate limit: 48 lines (heap eip) + 8 lines (C0000096 / C000001D) + 2 dumps per process. Log only: XcptLog goes on as before
 // and returns EXCEPTION_CONTINUE_SEARCH (the game's handlers and Windows decide as without it).
 // m1124g tags (docs/260 §9, docs/51 §948):
@@ -28,7 +29,7 @@ extern "C" __declspec(dllexport) volatile LONG ts3native_reprostep = 0;  // a ha
 static bool g_hcdOn;
 static volatile LONG g_hcdN, g_hcdWildN, g_hcdDumpN, g_hcdDumpBusy;
 static LONG g_hcdMax = 48, g_hcdWildMax = 8, g_hcdDumpMax = 2;
-static wchar_t g_hcdDir[MAX_PATH];  // the log's folder ("" = no dump)
+static wchar_t g_hcdDir[MAX_PATH];  // the log's folder ("" = no dump: [Crash] HeapCallDump=0)
 static const LONG* g_hcdSectN = (const LONG*)(uintptr_t)TS3A(0x011F2FC0);    // GC_n_heap_sects (0 on EA / retail: no tag)
 static const DWORD* g_hcdSects = (const DWORD*)(uintptr_t)TS3A(0x0122D714);  // GC_heap_sects[], {start, bytes} each
 static DWORD g_hcdAvEip = TS3A(0x00656277);  // Apex 4.1.0 stale bake lamp AV site (docs/260 §9); 0 = not counted
@@ -96,6 +97,9 @@ static void HcdAlive(UINT_PTR p) {
 }
 static VOID CALLBACK HcdAliveTimer(PVOID p, BOOLEAN) { HcdAlive((UINT_PTR)p); }
 // eip in no image and not in [MonoJit] code
+// shortcut: Mono's own code manager chunks (private executable memory) are not skipped: Mono is linked into TS3W and no
+// range or jit-info lookup is mapped, so an AV in Mono-jitted code (a NullReferenceException) logs as heapcall. Queue
+// heapcall-monojit-off-1126-m1126b measures that with [MonoJit] off; skip those chunks once the lookup is mapped.
 static bool HcdOutside(DWORD eip) {
     MEMORY_BASIC_INFORMATION mi;
     if (SsJitAt(eip)) return false;
@@ -111,7 +115,8 @@ static int HcdReg(const char* n, DWORD v, char* out, size_t cap) {
     return SFmt(out, cap, "; %s %08lX [%s] -> %08lX [%s]", n, v, w, first, d);
 }
 
-struct HcdDumpReq { const EXCEPTION_POINTERS* x; DWORD tid; wchar_t path[MAX_PATH]; BOOL ok; DWORD err; };
+// the faulting thread's record and context are copied in: a timed-out helper must never read the handler's dead stack
+struct HcdDumpReq { EXCEPTION_RECORD er; CONTEXT ctx; EXCEPTION_POINTERS x; DWORD tid; wchar_t path[MAX_PATH]; BOOL ok; DWORD err; };
 static HcdDumpReq g_hcdReq;  // static: a timed-out helper thread may still read it after the handler returned
 typedef BOOL(WINAPI* HcdMdwFn)(HANDLE, DWORD, HANDLE, MINIDUMP_TYPE, PMINIDUMP_EXCEPTION_INFORMATION, PMINIDUMP_USER_STREAM_INFORMATION,
                               PMINIDUMP_CALLBACK_INFORMATION);
@@ -122,7 +127,7 @@ static DWORD WINAPI HcdDumpThread(void* p) {
     if (!f) return r->err = GetLastError(), 0;
     const HANDLE fh = CreateFileW(r->path, GENERIC_WRITE, FILE_SHARE_READ, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
     if (fh == INVALID_HANDLE_VALUE) return r->err = GetLastError(), 0;
-    MINIDUMP_EXCEPTION_INFORMATION mei = {r->tid, (PEXCEPTION_POINTERS)r->x, FALSE};
+    MINIDUMP_EXCEPTION_INFORMATION mei = {r->tid, &r->x, FALSE};
     const MINIDUMP_TYPE type = (MINIDUMP_TYPE)(MiniDumpWithIndirectlyReferencedMemory | MiniDumpWithUnloadedModules | MiniDumpWithHandleData |
                                                MiniDumpWithProcessThreadData | MiniDumpWithThreadInfo);
     r->ok = f(GetCurrentProcess(), GetCurrentProcessId(), fh, type, &mei, NULL, NULL);
@@ -136,7 +141,9 @@ static void HcdDump(const EXCEPTION_POINTERS* x) {
     const LONG n = InterlockedIncrement(&g_hcdDumpN);
     if (n > g_hcdDumpMax) return;  // busy stays 1: no more dumps
     HcdDumpReq& r = g_hcdReq;
-    r.x = x, r.tid = GetCurrentThreadId(), r.ok = FALSE, r.err = 0;
+    r.er = *x->ExceptionRecord, r.er.ExceptionRecord = NULL;  // a chained record lives on that stack too: dropped
+    r.ctx = *x->ContextRecord, r.x.ExceptionRecord = &r.er, r.x.ContextRecord = &r.ctx;
+    r.tid = GetCurrentThreadId(), r.ok = FALSE, r.err = 0;
     if (!PathFmt(r.path, L"%s\\ts3native-heapcall-%lu-%ld.dmp", g_hcdDir, GetCurrentProcessId(), n)) return;
     const HANDLE t = CreateThread(NULL, 256 * 1024, HcdDumpThread, &r, STACK_SIZE_PARAM_IS_A_RESERVATION, NULL);
     if (!t) { Log("heapcall dump: thread failed (err %lu)", GetLastError()); g_hcdDumpBusy = 0; return; }
@@ -198,9 +205,12 @@ static void HcdInstall(const wchar_t* ini) {
     g_hcdOn = GetPrivateProfileIntW(L"Crash", L"HeapCall", 1, ini) != 0;
     if (!g_hcdOn) { Log("crash log: heapcall detector off ([Crash] HeapCall=0)"); return; }
     if (!g_ssExe) g_ssExe = (DWORD)(uintptr_t)GetModuleHandleW(NULL), g_ssExeSize = (DWORD)TS3A_HOST_SIZE;  // SsNameOf (names only)
-    WCpy(g_hcdDir, ini);
-    if (wchar_t* s = wcsrchr(g_hcdDir, L'\\')) *s = 0; else g_hcdDir[0] = 0;
+    g_hcdDir[0] = 0;
+    if (GetPrivateProfileIntW(L"Crash", L"HeapCallDump", 0, ini)) {  // minidumps: opt-in (queues / triage)
+        WCpy(g_hcdDir, ini);
+        if (wchar_t* s = wcsrchr(g_hcdDir, L'\\')) *s = 0; else g_hcdDir[0] = 0;
+    }
     Log("OK   crash log: heapcall detector (docs/51 §948): eip outside every module, C0000096 or C000001D -> context + 16 return "
-        "addresses, %ld + %ld lines, %ld minidumps at most; tags in GC heap, handled/continued after %lu ms; AV count at 0x%08lX",
-        g_hcdMax, g_hcdWildMax, g_hcdDumpMax, g_hcdAliveMs, g_hcdAvEip);
+        "addresses, %ld + %ld lines, %ld minidumps at most ([Crash] HeapCallDump=%d); tags in GC heap, handled/continued after %lu ms; "
+        "AV count at 0x%08lX", g_hcdMax, g_hcdWildMax, g_hcdDir[0] ? g_hcdDumpMax : 0L, g_hcdDir[0] ? 1 : 0, g_hcdAliveMs, g_hcdAvEip);
 }
