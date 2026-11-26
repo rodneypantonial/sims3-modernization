@@ -3,6 +3,15 @@
   "agentPackage": "game-copy/ts3agent.package.m1126",
   "stopQueueOnFail": false,
   "regexCases": {
+    "^\\[Rewind\\] Park on: ": {
+      "match": [
+        "[Rewind] Park on: the route worker parks in its idle wait when Local\\rewind-ts3n-59840 asks"
+      ],
+      "noMatch": [
+        "[Rewind] PoolPark on: EA thread-pool workers wait for a job without the 500 ms idle end (004E1EEE, test-only)",
+        "FAIL [Rewind] Park: mapping Local\\rewind-ts3n-1 (err 5)"
+      ]
+    },
     "^ts3native 0\\.36\\.306-m1126b ": {
       "match": [
         "ts3native 0.36.306-m1126b 2026-11-26 10:00:00"
@@ -29,27 +38,27 @@
         "atlas:rebase self-check: FAIL budget 0: one slice"
       ]
     },
-    "^atlas:rebase on \\(Enable=1, SliceMs=8, FallbackMs=200, Verbose=0\\), version 1, shape 48/48, 5 internal calls registered$": {
+    "^atlas:rebase on \\(Enable=1, SliceMs=8, FallbackMs=200, Verbose=0\\), version 2, shape 48/48, 5 internal calls registered$": {
       "match": [
-        "atlas:rebase on (Enable=1, SliceMs=8, FallbackMs=200, Verbose=0), version 1, shape 48/48, 5 internal calls registered"
+        "atlas:rebase on (Enable=1, SliceMs=8, FallbackMs=200, Verbose=0), version 2, shape 48/48, 5 internal calls registered"
       ],
       "noMatch": [
         "atlas:rebase off (Enable=0)",
-        "atlas:rebase on (Enable=1, SliceMs=0, FallbackMs=200, Verbose=0), version 1, shape 48/48, 5 internal calls registered",
+        "atlas:rebase on (Enable=1, SliceMs=0, FallbackMs=200, Verbose=0), version 2, shape 48/48, 5 internal calls registered",
         "atlas:rebase SKIP shape 47/48, first mismatch: lot origin +0x190"
       ]
     },
-    "^atlas:rebase script half ready \\(rebase-1\\), native version 1$": {
+    "^atlas:rebase script half ready \\(rebase-2\\), native version 2$": {
       "match": [
-        "atlas:rebase script half ready (rebase-1), native version 1"
+        "atlas:rebase script half ready (rebase-2), native version 2"
       ],
       "noMatch": [
-        "atlas:rebase script half ready (rebase-0), native version 1"
+        "atlas:rebase script half ready (rebase-0), native version 2"
       ]
     },
-    "^atlas:rebase workers drained: route worker parked \\(idle\\), mono worker off, ": {
+    "^atlas:rebase workers drained: route worker parked \\(idle\\), mono worker (idle|off), ": {
       "match": [
-        "atlas:rebase workers drained: route worker parked (idle), mono worker off, pagers: none in this build"
+        "atlas:rebase workers drained: route worker parked (idle), mono worker idle, pagers: none in this build"
       ],
       "noMatch": [
         "atlas:rebase workers drained: route worker absent, mono worker off, pagers: none in this build"
@@ -125,7 +134,7 @@
       ],
       "noMatch": [
         "atlas:rebase RESULT FAIL roundtrip step (0, -32): 1 mismatches, 0 drops, route worker woke 0",
-        "atlas:rebase RESULT REFUSED mono-worker-on"
+        "atlas:rebase RESULT REFUSED mono-worker-unknown"
       ]
     },
     "^atlas:rebase MISMATCH ": {
@@ -137,10 +146,11 @@
         "atlas:rebase verify: slots 10, mismatches 0, physics drops 0"
       ]
     },
-    "^atlas:rebase (FAULT|ERROR) ": {
+    "^atlas:rebase (FAULT|ERROR|DAMAGED) ": {
       "match": [
         "atlas:rebase FAULT 0xC0000005 at 0x00681922 in main, pass P dir 0 cursor 12 of 4410. The world may be damaged: do not save.",
-        "atlas:rebase ERROR physics tree drop count 0 -> 2: 2 shapes left the tree"
+        "atlas:rebase ERROR physics tree drop count 0 -> 2: 2 shapes left the tree",
+        "atlas:rebase DAMAGED rollback did not restore every value: every later command refused, saves blocked"
       ],
       "noMatch": [
         "atlas:rebase fallback to the sim thread: main-frame-stalled, at dir 0 pass O cursor 0, main frame 10 (rebaseFinishOnSim 1)"
@@ -161,14 +171,16 @@
         "atlas:rebase off (Enable=0)"
       ],
       "noMatch": [
-        "atlas:rebase on (Enable=1, SliceMs=8, FallbackMs=200, Verbose=0), version 1, shape 48/48, 5 internal calls registered"
+        "atlas:rebase on (Enable=1, SliceMs=8, FallbackMs=200, Verbose=0), version 2, shape 48/48, 5 internal calls registered"
       ]
     },
-    "^atlas:rebase RESULT REFUSED (off|damaged|not-sim-thread|busy|mono-worker-on|route-worker-unparkable|route-worker-busy|no-world|saving|no-routing-graph|no-object-or-physics-service|graph-shape|list-shape|out-of-memory|snapshot-full|step-)": {
+    "^atlas:rebase RESULT REFUSED (off|damaged|not-sim-thread|busy|mono-worker-unknown|mono-worker-busy|route-worker-unparkable|route-worker-busy|s3-ini-absent|main-not-running|list-changed|no-world|saving|no-routing-graph|no-object-or-physics-service|graph-shape|list-shape|out-of-memory|snapshot-full|step-)": {
       "match": [
-        "atlas:rebase RESULT REFUSED mono-worker-on",
+        "atlas:rebase RESULT REFUSED mono-worker-unknown",
         "atlas:rebase RESULT REFUSED graph-shape w 64 h 32 (square only, docs/99 §1.2 quirk)",
-        "atlas:rebase RESULT REFUSED step-not-chunk (dx 16 dz 0)"
+        "atlas:rebase RESULT REFUSED step-not-chunk (dx 16 dz 0)",
+        "atlas:rebase RESULT REFUSED main-not-running: frame 10 frozen for 200 ms before the first slice; nothing written",
+        "atlas:rebase RESULT REFUSED mono-worker-busy"
       ],
       "noMatch": [
         "atlas:rebase RESULT REFUSED binade: first object id 0x1 field +0x20 value 1.5 (inexact 1, caught 0, root 0); nothing written"
@@ -177,10 +189,12 @@
     "^atlas:rebase hub: RESULT (REFUSED|FAIL) (command|damaged|route-worker-busy|drain|code)": {
       "match": [
         "atlas:rebase hub: RESULT REFUSED route-worker-busy (no idle in 3000 ticks)",
-        "atlas:rebase hub: RESULT REFUSED drain -3"
+        "atlas:rebase hub: RESULT REFUSED drain -3",
+        "atlas:rebase hub: RESULT REFUSED code -6, black layer off"
       ],
       "noMatch": [
-        "atlas:rebase hub: RESULT PASS rebase 0 0, black layer off"
+        "atlas:rebase hub: RESULT PASS rebase 0 0, black layer off",
+        "atlas:rebase hub: RESULT REFUSED binade (code -5), black layer off"
       ]
     }
   },
@@ -191,11 +205,10 @@
       "asi": "game-copy/ts3native.asi.m1126b",
       "iniBase": "game-copy/ts3native.ini.m1126b",
       "ini": {
-        "Rewind.Park": 1,
-        "MonoThread.Mode": 0
+        "Rewind.Park": 1
       },
       "fixesPackage": "game-copy/ts3fixes.package.m1126b",
-      "pinReason": "master set m1126b (0.36.306-m1126b asi + ini, ts3fixes m1126b, agent m1126); no sims3-modernization code change in this lane. Job ini: Rewind.Park=1 (the gate parks the route worker through that channel) and MonoThread.Mode=0 (the gate refuses while that worker runs; it has no drain yet). Extra module: boundless-atlas atlas.asi with the rebase P1 (game-copy/atlas-rebase-p1/atlas.asi, bytes pinned by extraAsi.sha256) and its script half as mod set game-copy/mod-sets/atlas-rebase-p1 (atlas.package sha256 de1c3f193902064c02c95055e672c4f526f7864709d0bade7f207cb9b99c8801, build rebase-1 read back by the \"script half ready\" line).",
+      "pinReason": "master set m1126b (0.36.306-m1126b asi + ini, ts3fixes m1126b, agent m1126); no sims3-modernization code change in this lane. Job ini: Rewind.Park=1 (the gate parks the route worker through that channel); [MonoThread] Mode stays as m1126b ships it (1): the gate waits until that worker is idle (ts3native_mtprobe state). Extra module: boundless-atlas atlas.asi with the rebase P1 (game-copy/atlas-rebase-p1/atlas.asi, bytes pinned by extraAsi.sha256) and its script half as mod set game-copy/mod-sets/atlas-rebase-p1 (atlas.package sha256 d25d8e919cb18ceacd59436663b12f6d12c928e71ca32a90e548dfe579f92690, build rebase-2 read back by the \"script half ready\" line).",
       "save": "Baseline-SV",
       "modSet": "game-copy/mod-sets/atlas-rebase-p1",
       "rewind": false,
@@ -204,7 +217,7 @@
       "timeoutMin": 40,
       "extraAsi": {
         "asi": "game-copy/atlas-rebase-p1/atlas.asi",
-        "sha256": "a43aad01c757dcfef096388c0fb401b97f7f2efc2bed09d37cf2ad848ab42247",
+        "sha256": "2e4072a9d4acfad88c2d40414838ed5779c7f6c10814b137099a4f11fa9645cc",
         "ini": {
           "WorldSize.PhysicsRootM": 0,
           "Rebase.Enable": 1,
@@ -215,9 +228,9 @@
         "logRequire": {
           "^atlas 0\\.2\\.2-rebase1 built ": 1,
           "^atlas:rebase self-check: PASS \\(\\d+ checks, 0 failed\\)$": 1,
-          "^atlas:rebase on \\(Enable=1, SliceMs=8, FallbackMs=200, Verbose=0\\), version 1, shape 48/48, 5 internal calls registered$": 1,
-          "^atlas:rebase script half ready \\(rebase-1\\), native version 1$": 1,
-          "^atlas:rebase workers drained: route worker parked \\(idle\\), mono worker off, ": 2,
+          "^atlas:rebase on \\(Enable=1, SliceMs=8, FallbackMs=200, Verbose=0\\), version 2, shape 48/48, 5 internal calls registered$": 1,
+          "^atlas:rebase script half ready \\(rebase-2\\), native version 2$": 1,
+          "^atlas:rebase workers drained: route worker parked \\(idle\\), mono worker (idle|off), ": 2,
           "^atlas:rebase gate in: mode identity step \\(0, 0\\) window ": 2,
           "^atlas:rebase lists: objects [1-9]\\d* roots ": 2,
           "^atlas:rebase pass (O|P|Rt|L) done dir 0: items [1-9]\\d*, ": 8,
@@ -229,10 +242,10 @@
         },
         "logForbid": {
           "^atlas:rebase MISMATCH ": 0,
-          "^atlas:rebase (FAULT|ERROR) ": 0,
+          "^atlas:rebase (FAULT|ERROR|DAMAGED) ": 0,
           "^atlas:rebase RESULT FAIL ": 0,
           "^atlas:rebase (SKIP|off) ": 0,
-          "^atlas:rebase RESULT REFUSED (off|damaged|not-sim-thread|busy|mono-worker-on|route-worker-unparkable|route-worker-busy|no-world|saving|no-routing-graph|no-object-or-physics-service|graph-shape|list-shape|out-of-memory|snapshot-full|step-)": 0,
+          "^atlas:rebase RESULT REFUSED (off|damaged|not-sim-thread|busy|mono-worker-unknown|mono-worker-busy|route-worker-unparkable|route-worker-busy|s3-ini-absent|main-not-running|list-changed|no-world|saving|no-routing-graph|no-object-or-physics-service|graph-shape|list-shape|out-of-memory|snapshot-full|step-)": 0,
           "^atlas:rebase hub: RESULT (REFUSED|FAIL) (command|damaged|route-worker-busy|drain|code)": 0
         }
       },
@@ -240,7 +253,8 @@
         "repro": "atlas-rebase-p1-sv"
       },
       "logRequire": {
-        "^ts3native 0\\.36\\.306-m1126b ": 1
+        "^ts3native 0\\.36\\.306-m1126b ": 1,
+        "^\\[Rewind\\] Park on: ": 1
       }
     }
   ]
