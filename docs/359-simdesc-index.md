@@ -198,6 +198,9 @@ misses) + `misses * (shadow_miss_us / shadow_misses - total_walk_us)` for the ur
    native "is the AutShadow worker" test without the "run in progress" condition, and a rebuild is thrown away when a
    writer noted while it ran. A real test is a 3-line ts3native internal call (new asi build): decision for Rodney,
    needed before ON if another lane runs script code off the Sim thread [I-628-8].
+   **Closed at the 1126 merge window:** `SdiSimThread()` now calls `Fixes.OnSimThread()`, the sim-thread test from
+   docs/362 (ts3native `IsSimThread`); not the sim thread or not known = the game's own lookup. A rebuild is still
+   thrown away when a writer was noted while it ran.
 8. **ON gates** (docs/51 §628): I-628-1 (load events bracket the load), -2 and -3 (urn set is a superset), -5 (no
    lists arrive outside a load), -8, -9 were not verified statically. The switch stays OFF until the correctness
    queue passes with `find_mismatch` 0; a mismatch now ends the index's use for the session.

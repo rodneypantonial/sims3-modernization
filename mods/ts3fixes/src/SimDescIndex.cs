@@ -106,10 +106,9 @@ namespace Ts3Fixes
             World.OnWorldQuitEventHandler += delegate { sSdiHold = true; SdiReset(); };
         }
 
-        // Not the AutShadow worker, whatever it is doing (the native thread-id test alone; OnWorker() also wants a run in
-        // progress). shortcut: this is not a Sim-thread test. The game's mscorlib has no Thread class and no DllImport, so a
-        // real one needs a ts3native internal call (docs/359 §8); no other managed thread is known to reach these methods.
-        static bool SdiSimThread() { try { return !AutShadowNative.IsWorker(); } catch (Exception) { return true; } }
+        // The game's sim thread, by ts3native (docs/362). Not the sim thread, or not known (older asi): the lookup takes
+        // the game's own path and the index stays untouched.
+        static bool SdiSimThread() { return OnSimThread(); }
 
         // a writer's window; on any other thread (no window: the depth is the Sim thread's) the write only marks the snapshot dirty
         static bool SdiOpen() { if (!SdiSimThread()) return false; sSdi.Open(); return true; }
