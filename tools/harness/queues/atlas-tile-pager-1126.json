@@ -1,28 +1,29 @@
 {
-  "note": "atlas-tile-pager-1126: Boundless Atlas docs/044 TP-4, the terrain tile pager on the 8192 m strip world, pager on vs off. NOT RUN, dry-run only (2026-11-26). Needs (1) AtlasStrip_8192.world installed as for atlas-8192-load-strip-8192; (2) Bin state apex-oop-atlas set by the chain as in the atlas-oop-1126 queue note, but with game-copy/atlas-tp1126/atlas-oop.dll (sha256 a6cbaa3e2a903990602be9c4f4a1169e66875b8514fafe2996e54902d68199d2, protocol 3) copied into game-copy/apex-oop-test instead of the atlas-main5 dll; check its sha256 before the run and restore with collect afterwards. Both arms run the same atlas.asi build (the off arm is TilePager=2: EA's code, only the threshold search hashed), so the only difference is where the optimizer copy lives. Exactness: the last 'atlas:tiles thresholds (...)' line of each arm, equal hash and count. Memory: diag: mem big= at the tp-* marks (HS-1 marks reused). One job at a time, off arm first. Household rule: no household is active; the pager changes no Sim (docs/044 §2.4).",
+  "note": "atlas-tile-pager-1126: Boundless Atlas docs/044 TP-4, the terrain tile pager on the 8192 m strip world, pager on vs off. NOT RUN, dry-run only (2026-11-26). Needs (1) AtlasStrip_8192.world installed as for atlas-8192-load-strip-8192; (2) Bin state apex-oop-atlas set by the chain as in the atlas-oop-1126 queue note, but with game-copy/atlas-tp6-1126/atlas-oop.dll (sha256 45fd4fd238de77c006d8cbd0bbea01ceb1dd0a73d7e3532c49f12f2e8f460259, protocol 4) copied into game-copy/apex-oop-test instead of the atlas-main5 dll; check its sha256 before the run and restore with collect afterwards. Both arms run the same atlas.asi build (the off arm is TilePager=2: EA's code, only the threshold search hashed), so the only difference is where the optimizer copy lives. Exactness: the last 'atlas:tiles thresholds (...)' line of each arm, equal hash and count. Memory: diag: mem big= at the tp-* marks (HS-1 marks reused). One job at a time, off arm first. Household rule: no household is active; the pager changes no Sim (docs/044 §2.4). TP-6 (2026-11-27): the queue is repinned to the TP-6 build (feature/terrain-tile-pager-1126 28d922e, game-copy/atlas-tp6-1126: atlas.asi and the protocol 4 atlas-oop.dll, one dll for all four jobs) and two paint jobs follow the tile jobs: paint off (PaintPager=2, readers and loader hooked, hashed, nothing paged) then paint on (PaintPager=1, the paint blocks in the host, 8 MB block cache), TilePager=0 in both. Read (Boundless Atlas docs/044 §8.8): the on arm's 'atlas:paint load gen' line (absent = the map loaded before the store gate, G-489); big= at tp-loaded and tp-live about 130 MB above the off arm = the blocks left the process; fill p99 in the summary under 2 ms; P4 count and hash of the first 'atlas:paint hash (load)' or '(periodic)' line equal across arms = exact load-time reads; P1-P3 counts depend on camera timing, so unequal counts there are inconclusive, not a failure.",
   "agentPackage": "game-copy/ts3agent.package.m1126",
   "stopQueueOnFail": false,
   "regexCases": {
-    "^atlas 0\\.3\\.10 p1=\\d+ loadA=\\d+ w8192=1 rings=\\d+ fz=\\d+ rebase=\\d+ oop=2 seed=\\d+ tiles=1 built .*, TS3W\\.exe link stamp 0x[0-9A-F]{8}$": {
+    "^atlas 0\\.3\\.10 p1=\\d+ loadA=\\d+ w8192=1 rings=\\d+ fz=\\d+ rebase=\\d+ oop=3 seed=\\d+ tiles=1 paint=1 built .*, TS3W\\.exe link stamp 0x[0-9A-F]{8}$": {
       "match": [
-        "atlas 0.3.10 p1=2 loadA=4 w8192=1 rings=2 fz=1 rebase=2 oop=2 seed=1 tiles=1 built Nov 26 2026 23:40:00, TS3W.exe link stamp 0x52DEC247"
+        "atlas 0.3.10 p1=2 loadA=4 w8192=1 rings=2 fz=1 rebase=2 oop=3 seed=1 tiles=1 paint=1 built Nov 26 2026 23:40:00, TS3W.exe link stamp 0x52DEC247"
       ],
       "noMatch": [
         "atlas 0.3.10 p1=2 loadA=4 w8192=1 rings=2 fz=1 rebase=2 oop=1 seed=1 built Nov 26 2026 13:07:33, TS3W.exe link stamp 0x52DEC247",
-        "atlas 0.3.10 p1=2 loadA=4 w8192=0 rings=2 fz=1 rebase=2 oop=2 seed=1 tiles=1 built Nov 26 2026 23:40:00, TS3W.exe link stamp 0x52DEC247"
+        "atlas 0.3.10 p1=2 loadA=4 w8192=0 rings=2 fz=1 rebase=2 oop=3 seed=1 tiles=1 paint=1 built Nov 26 2026 23:40:00, TS3W.exe link stamp 0x52DEC247",
+        "atlas 0.3.10 p1=2 loadA=4 w8192=1 rings=2 fz=1 rebase=2 oop=2 seed=1 tiles=1 built Nov 26 2026 23:40:00, TS3W.exe link stamp 0x52DEC247"
       ]
     },
-    "^atlas:oop start: client 2, Oop=1 OopVerbose=0 \\(read back\\), protocol 3, ": {
+    "^atlas:oop start: client 3, Oop=1 OopVerbose=0 \\(read back\\), protocol 4, ": {
       "match": [
-        "atlas:oop start: client 2, Oop=1 OopVerbose=0 (read back), protocol 3, page format 1, page core 0xCF8B1363, link stamp 0x52DEC247"
+        "atlas:oop start: client 3, Oop=1 OopVerbose=0 (read back), protocol 4, page format 1, page core 0xCF8B1363, link stamp 0x52DEC247"
       ],
       "noMatch": [
         "atlas:oop start: client 1, Oop=1 OopVerbose=0 (read back), protocol 2, page format 1, page core 0xCF8B1363, link stamp 0x52DEC247"
       ]
     },
-    "^atlas:oop-host atlas-oop plugin 2 loaded: protocol 3, ": {
+    "^atlas:oop-host atlas-oop plugin 3 loaded: protocol 4, ": {
       "match": [
-        "atlas:oop-host atlas-oop plugin 2 loaded: protocol 3, page format 1, page core 0xCF8B1363, game pid 4242, payload 65536"
+        "atlas:oop-host atlas-oop plugin 3 loaded: protocol 4, page format 1, page core 0xCF8B1363, game pid 4242, payload 65536"
       ],
       "noMatch": [
         "atlas:oop-host atlas-oop plugin 1 loaded: protocol 2, page format 1, page core 0xCF8B1363, game pid 4242, payload 65536"
@@ -176,6 +177,50 @@
       "noMatch": [
         "diag: mem #14 mark ev=tp-savedx priv=1651 wPriv=1599 t=90"
       ]
+    },
+    "^atlas:paint watch: readers P1 0xC22360, P2 0xC23800, P3 0xC22EF0, P4 0xC21FF0 and loader 0xC238E0 hooked, nothing paged \\(PaintPager=2\\), hashed$": {
+      "match": [
+        "atlas:paint watch: readers P1 0xC22360, P2 0xC23800, P3 0xC22EF0, P4 0xC21FF0 and loader 0xC238E0 hooked, nothing paged (PaintPager=2), hashed"
+      ],
+      "noMatch": [
+        "atlas:paint watch: readers P1 0xC22360, P2 0xC23800, P3 0xC22EF0, P4 0xC21FF0 and loader 0xC238E0 hooked, nothing paged (PaintPager=2)"
+      ]
+    },
+    "^atlas:paint hash \\(load\\): P1 \\d+ 0x[0-9A-F]{8}, P2 \\d+ 0x[0-9A-F]{8}, P3 \\d+ 0x[0-9A-F]{8}, P4 \\d+ 0x[0-9A-F]{8}$": {
+      "match": [
+        "atlas:paint hash (load): P1 0 0x00000000, P2 12 0x1A2B3C4D, P3 3 0xDEADBEEF, P4 4096 0x0BADF00D"
+      ],
+      "noMatch": [
+        "atlas:paint hash (periodic): P1 0 0x00000000, P2 12 0x1A2B3C4D, P3 3 0xDEADBEEF, P4 4096 0x0BADF00D",
+        "atlas:paint hash (load): P1 0 0x00000000, P2 12 0x1A2B3C4D, P3 3 0xDEADBEEF"
+      ]
+    },
+    "^atlas:paint on: 9 sites \\(free 0xC21B60, set 0xC21C20, alloc 0xC21BC0, readers 0xC22360 0xC23800 0xC22EF0 0xC21FF0, saver 0xC22A70, loader 0xC238E0\\), cache 8 MB, ": {
+      "match": [
+        "atlas:paint on: 9 sites (free 0xC21B60, set 0xC21C20, alloc 0xC21BC0, readers 0xC22360 0xC23800 0xC22EF0 0xC21FF0, saver 0xC22A70, loader 0xC238E0), cache 8 MB, sentinel 0x0A1B0000, hashed"
+      ],
+      "noMatch": [
+        "atlas:paint on: 9 sites (free 0xC21B60, set 0xC21C20, alloc 0xC21BC0, readers 0xC22360 0xC23800 0xC22EF0 0xC21FF0, saver 0xC22A70, loader 0xC238E0), cache 16 MB, sentinel 0x0A1B0000, hashed"
+      ]
+    },
+    "^atlas:paint load gen \\d+: \\d+ layers, [1-9]\\d* blocks paged out \\(\\d+ MB\\), \\d+ all-zero blocks dropped, upload \\+ sidecar \\d+ ms, cache 8 MB$": {
+      "match": [
+        "atlas:paint load gen 1: 46 layers, 548211 blocks paged out (133 MB), 1204 all-zero blocks dropped, upload + sidecar 912 ms, cache 8 MB"
+      ],
+      "noMatch": [
+        "atlas:paint load gen 1: 46 layers, 0 blocks paged out (0 MB), 0 all-zero blocks dropped, upload + sidecar 3 ms, cache 8 MB"
+      ]
+    },
+    "^atlas:paint (rollback|SENTINEL FAULT|SKIP|BUG|fetch of gen|load gen \\d+: not paged|load: EA's loader failed)": {
+      "match": [
+        "atlas:paint rollback (fetch failed): 1200 blocks back in process, pager off for the session, 0 lost",
+        "atlas:paint load gen 1: not paged (store not armed): blocks stay in process",
+        "atlas:paint SENTINEL FAULT: a paint reader we do not fill, eip 0x00C2286E, address 0x0A1B0003"
+      ],
+      "noMatch": [
+        "atlas:paint load gen 1: 46 layers, 548211 blocks paged out (133 MB), 1204 all-zero blocks dropped, upload + sidecar 912 ms, cache 8 MB",
+        "atlas:paint refill (world quit): 1200 blocks back in process"
+      ]
     }
   },
   "jobs": [
@@ -185,7 +230,7 @@
       "asi": "game-copy/ts3native.asi.m1126b",
       "iniBase": "game-copy/ts3native.ini.m1126b",
       "fixesPackage": "game-copy/ts3fixes.package.m1126b",
-      "pinReason": "Pinned 2026-11-26: master set m1126b (0.36.306-m1126b asi + ini, ts3fixes m1126b, agent m1126), unchanged; extra module boundless-atlas atlas.asi of feature/terrain-tile-pager-1126 10f9afe (Atlas main d0be788 + docs/044 TP-1..TP-3 and the threshold hash; 0.3.10, start line oop=2 tiles=1) in game-copy/atlas-tp1126/atlas.asi (sha256 35a122ae874c7706aee2c9391dfee3dae01453992f37a6359200ece56e812ee5); its script half is unchanged from d0be788, so mod set game-copy/mod-sets/atlas-main5 (atlas.package sha256 ba9227944ae486883304f8e709fcb8cd826d665621fc9f494d3580e4886b55ee). Region store plugin: game-copy/atlas-tp1126/atlas-oop.dll (protocol 3, plugin version 2, sha256 a6cbaa3e2a903990602be9c4f4a1169e66875b8514fafe2996e54902d68199d2), NOT the atlas-main5 one (protocol 2: the gate stands down on the version mismatch). Bin state apex-oop-atlas with that dll (chain, see the queue note).",
+      "pinReason": "Pinned 2026-11-27 (repinned for TP-6): master set m1126b (0.36.306-m1126b asi + ini, ts3fixes m1126b, agent m1126), unchanged; extra module boundless-atlas atlas.asi of feature/terrain-tile-pager-1126 28d922e (Atlas main d0be788 + docs/044 TP-1..TP-3, the threshold hash and the TP-6 paint pager; 0.3.10, start line oop=3 tiles=1 paint=1) in game-copy/atlas-tp6-1126/atlas.asi (sha256 8d98f3aa39524c71cc434bbbd2c7a90a1d7b1e028dfbdf3b1a49f370bf391438); its script half is unchanged from d0be788, so mod set game-copy/mod-sets/atlas-main5 (atlas.package sha256 ba9227944ae486883304f8e709fcb8cd826d665621fc9f494d3580e4886b55ee). Region store plugin: game-copy/atlas-tp6-1126/atlas-oop.dll (protocol 4, plugin version 3, sha256 45fd4fd238de77c006d8cbd0bbea01ceb1dd0a73d7e3532c49f12f2e8f460259), NOT the atlas-main5 one (protocol 2: the gate stands down on the version mismatch). Bin state apex-oop-atlas with that dll (chain, see the queue note).",
       "save": "menu",
       "modSet": "game-copy/mod-sets/atlas-main5",
       "rewind": false,
@@ -207,8 +252,8 @@
         "Config.SceneQuadTree": "8192,512,8"
       },
       "extraAsi": {
-        "asi": "game-copy/atlas-tp1126/atlas.asi",
-        "sha256": "35a122ae874c7706aee2c9391dfee3dae01453992f37a6359200ece56e812ee5",
+        "asi": "game-copy/atlas-tp6-1126/atlas.asi",
+        "sha256": "8d98f3aa39524c71cc434bbbd2c7a90a1d7b1e028dfbdf3b1a49f370bf391438",
         "ini": {
           "World8192.Routing": 1,
           "World8192.PaintIndex": 1,
@@ -222,8 +267,8 @@
           "Terrain.Verbose": 1
         },
         "logRequire": {
-          "^atlas 0\\.3\\.10 p1=\\d+ loadA=\\d+ w8192=1 rings=\\d+ fz=\\d+ rebase=\\d+ oop=2 seed=\\d+ tiles=1 built .*, TS3W\\.exe link stamp 0x[0-9A-F]{8}$": 1,
-          "^atlas:oop start: client 2, Oop=1 OopVerbose=0 \\(read back\\), protocol 3, ": 1,
+          "^atlas 0\\.3\\.10 p1=\\d+ loadA=\\d+ w8192=1 rings=\\d+ fz=\\d+ rebase=\\d+ oop=3 seed=\\d+ tiles=1 paint=1 built .*, TS3W\\.exe link stamp 0x[0-9A-F]{8}$": 1,
+          "^atlas:oop start: client 3, Oop=1 OopVerbose=0 \\(read back\\), protocol 4, ": 1,
           "^atlas:oop armed: service \\d+, D1-D8 pass on the sim thread \\(world load start 1, world quits 0; routing world 0x[0-9A-F]{8}, world manager 0x[0-9A-F]{8}\\); patches now$": 1,
           "^w8192 Routing: 7 of 7 sites installed$": 1,
           "^w8192 PaintIndex: 7 of 7 sites installed$": 1,
@@ -258,7 +303,7 @@
       "asi": "game-copy/ts3native.asi.m1126b",
       "iniBase": "game-copy/ts3native.ini.m1126b",
       "fixesPackage": "game-copy/ts3fixes.package.m1126b",
-      "pinReason": "Pinned 2026-11-26: master set m1126b (0.36.306-m1126b asi + ini, ts3fixes m1126b, agent m1126), unchanged; extra module boundless-atlas atlas.asi of feature/terrain-tile-pager-1126 10f9afe (Atlas main d0be788 + docs/044 TP-1..TP-3 and the threshold hash; 0.3.10, start line oop=2 tiles=1) in game-copy/atlas-tp1126/atlas.asi (sha256 35a122ae874c7706aee2c9391dfee3dae01453992f37a6359200ece56e812ee5); its script half is unchanged from d0be788, so mod set game-copy/mod-sets/atlas-main5 (atlas.package sha256 ba9227944ae486883304f8e709fcb8cd826d665621fc9f494d3580e4886b55ee). Region store plugin: game-copy/atlas-tp1126/atlas-oop.dll (protocol 3, plugin version 2, sha256 a6cbaa3e2a903990602be9c4f4a1169e66875b8514fafe2996e54902d68199d2), NOT the atlas-main5 one (protocol 2: the gate stands down on the version mismatch). Bin state apex-oop-atlas with that dll (chain, see the queue note).",
+      "pinReason": "Pinned 2026-11-27 (repinned for TP-6): master set m1126b (0.36.306-m1126b asi + ini, ts3fixes m1126b, agent m1126), unchanged; extra module boundless-atlas atlas.asi of feature/terrain-tile-pager-1126 28d922e (Atlas main d0be788 + docs/044 TP-1..TP-3, the threshold hash and the TP-6 paint pager; 0.3.10, start line oop=3 tiles=1 paint=1) in game-copy/atlas-tp6-1126/atlas.asi (sha256 8d98f3aa39524c71cc434bbbd2c7a90a1d7b1e028dfbdf3b1a49f370bf391438); its script half is unchanged from d0be788, so mod set game-copy/mod-sets/atlas-main5 (atlas.package sha256 ba9227944ae486883304f8e709fcb8cd826d665621fc9f494d3580e4886b55ee). Region store plugin: game-copy/atlas-tp6-1126/atlas-oop.dll (protocol 4, plugin version 3, sha256 45fd4fd238de77c006d8cbd0bbea01ceb1dd0a73d7e3532c49f12f2e8f460259), NOT the atlas-main5 one (protocol 2: the gate stands down on the version mismatch). Bin state apex-oop-atlas with that dll (chain, see the queue note).",
       "save": "menu",
       "modSet": "game-copy/mod-sets/atlas-main5",
       "rewind": false,
@@ -280,8 +325,8 @@
         "Config.SceneQuadTree": "8192,512,8"
       },
       "extraAsi": {
-        "asi": "game-copy/atlas-tp1126/atlas.asi",
-        "sha256": "35a122ae874c7706aee2c9391dfee3dae01453992f37a6359200ece56e812ee5",
+        "asi": "game-copy/atlas-tp6-1126/atlas.asi",
+        "sha256": "8d98f3aa39524c71cc434bbbd2c7a90a1d7b1e028dfbdf3b1a49f370bf391438",
         "ini": {
           "World8192.Routing": 1,
           "World8192.PaintIndex": 1,
@@ -295,8 +340,8 @@
           "Terrain.Verbose": 1
         },
         "logRequire": {
-          "^atlas 0\\.3\\.10 p1=\\d+ loadA=\\d+ w8192=1 rings=\\d+ fz=\\d+ rebase=\\d+ oop=2 seed=\\d+ tiles=1 built .*, TS3W\\.exe link stamp 0x[0-9A-F]{8}$": 1,
-          "^atlas:oop start: client 2, Oop=1 OopVerbose=0 \\(read back\\), protocol 3, ": 1,
+          "^atlas 0\\.3\\.10 p1=\\d+ loadA=\\d+ w8192=1 rings=\\d+ fz=\\d+ rebase=\\d+ oop=3 seed=\\d+ tiles=1 paint=1 built .*, TS3W\\.exe link stamp 0x[0-9A-F]{8}$": 1,
+          "^atlas:oop start: client 3, Oop=1 OopVerbose=0 \\(read back\\), protocol 4, ": 1,
           "^atlas:oop armed: service \\d+, D1-D8 pass on the sim thread \\(world load start 1, world quits 0; routing world 0x[0-9A-F]{8}, world manager 0x[0-9A-F]{8}\\); patches now$": 1,
           "^w8192 Routing: 7 of 7 sites installed$": 1,
           "^w8192 PaintIndex: 7 of 7 sites installed$": 1,
@@ -309,6 +354,155 @@
           "^atlas:tiles (rollback|build failed|SENTINEL FAULT|SKIP|BUG|fetch of gen)": 0,
           "stood down|host lost|call \\w+ \\(service \\d+ op \\d+\\) failed|gate-refused|bracket-error|self-check: FAIL": 0,
           "^atlas:icalls \\S+ SKIP ": 0
+        }
+      },
+      "run": {
+        "repro": "atlas-tp-strip-8192"
+      },
+      "logRequire": {
+        "^ts3native 0\\.36\\.306-m1126b ": 1,
+        "^diag: mem #\\d+ mark ev=tp\\-loaded ": 1,
+        "^diag: mem #\\d+ mark ev=tp\\-edittown ": 1,
+        "^diag: mem #\\d+ mark ev=tp\\-bulldozed ": 1,
+        "^diag: mem #\\d+ mark ev=tp\\-live ": 1,
+        "^diag: mem #\\d+ mark ev=tp\\-saved ": 1
+      },
+      "logForbid": {
+        "^OK   ea fix: PortalFlagRefs ": 0
+      }
+    },
+    {
+      "id": "atlas-tp6-paint-off-strip-8192",
+      "note": "[est 15 min] TP-6 paint off arm (exactness and memory reference): [Terrain] PaintPager=2, the paint readers and loader hooked and hashed, every block in EA's heap; TilePager=0. Steps of repro atlas-tp-strip-8192. Pass: armed, the watch line, a 'hash (load)' line, all five memory marks. Read: P4 count and hash of the first hash line, big= per mark.",
+      "asi": "game-copy/ts3native.asi.m1126b",
+      "iniBase": "game-copy/ts3native.ini.m1126b",
+      "fixesPackage": "game-copy/ts3fixes.package.m1126b",
+      "pinReason": "Pinned 2026-11-27 (repinned for TP-6): master set m1126b (0.36.306-m1126b asi + ini, ts3fixes m1126b, agent m1126), unchanged; extra module boundless-atlas atlas.asi of feature/terrain-tile-pager-1126 28d922e (Atlas main d0be788 + docs/044 TP-1..TP-3, the threshold hash and the TP-6 paint pager; 0.3.10, start line oop=3 tiles=1 paint=1) in game-copy/atlas-tp6-1126/atlas.asi (sha256 8d98f3aa39524c71cc434bbbd2c7a90a1d7b1e028dfbdf3b1a49f370bf391438); its script half is unchanged from d0be788, so mod set game-copy/mod-sets/atlas-main5 (atlas.package sha256 ba9227944ae486883304f8e709fcb8cd826d665621fc9f494d3580e4886b55ee). Region store plugin: game-copy/atlas-tp6-1126/atlas-oop.dll (protocol 4, plugin version 3, sha256 45fd4fd238de77c006d8cbd0bbea01ceb1dd0a73d7e3532c49f12f2e8f460259), NOT the atlas-main5 one (protocol 2: the gate stands down on the version mismatch). Bin state apex-oop-atlas with that dll (chain, see the queue note).",
+      "save": "menu",
+      "modSet": "game-copy/mod-sets/atlas-main5",
+      "rewind": false,
+      "noiseCheck": false,
+      "scriptErrorsMax": 0,
+      "gameArgs": [
+        "-disablestoryprogression"
+      ],
+      "timeoutMin": 40,
+      "apexToml": {
+        "ui.restart_host": true,
+        "oop.plugins": "[\"atlas-oop.dll\"]"
+      },
+      "ini": {
+        "EaCrashFixes.PortalFlagRefs": 0,
+        "MemDiag.Enabled": 1
+      },
+      "defaultIni": {
+        "Config.SceneQuadTree": "8192,512,8"
+      },
+      "extraAsi": {
+        "asi": "game-copy/atlas-tp6-1126/atlas.asi",
+        "sha256": "8d98f3aa39524c71cc434bbbd2c7a90a1d7b1e028dfbdf3b1a49f370bf391438",
+        "ini": {
+          "World8192.Routing": 1,
+          "World8192.PaintIndex": 1,
+          "World8192.PhysicsRoot": 1,
+          "WorldSize.PhysicsRootM": 0,
+          "WorldSize.PhysicsRebuild": 1,
+          "PagedLots.Oop": 1,
+          "PagedLots.OopVerbose": 0,
+          "Terrain.TilePager": 0,
+          "Terrain.Verbose": 0,
+          "Terrain.PaintPager": 2,
+          "Terrain.PaintBudgetMb": 8,
+          "Terrain.PaintHash": 1
+        },
+        "logRequire": {
+          "^atlas 0\\.3\\.10 p1=\\d+ loadA=\\d+ w8192=1 rings=\\d+ fz=\\d+ rebase=\\d+ oop=3 seed=\\d+ tiles=1 paint=1 built .*, TS3W\\.exe link stamp 0x[0-9A-F]{8}$": 1,
+          "^atlas:oop start: client 3, Oop=1 OopVerbose=0 \\(read back\\), protocol 4, ": 1,
+          "^atlas:oop armed: service \\d+, D1-D8 pass on the sim thread \\(world load start 1, world quits 0; routing world 0x[0-9A-F]{8}, world manager 0x[0-9A-F]{8}\\); patches now$": 1,
+          "^w8192 Routing: 7 of 7 sites installed$": 1,
+          "^w8192 PaintIndex: 7 of 7 sites installed$": 1,
+          "^atlas:paint watch: readers P1 0xC22360, P2 0xC23800, P3 0xC22EF0, P4 0xC21FF0 and loader 0xC238E0 hooked, nothing paged \\(PaintPager=2\\), hashed$": 1,
+          "^atlas:paint hash \\(load\\): P1 \\d+ 0x[0-9A-F]{8}, P2 \\d+ 0x[0-9A-F]{8}, P3 \\d+ 0x[0-9A-F]{8}, P4 \\d+ 0x[0-9A-F]{8}$": 1
+        },
+        "logForbid": {
+          "stood down|host lost|call \\w+ \\(service \\d+ op \\d+\\) failed|gate-refused|bracket-error|self-check: FAIL": 0,
+          "^atlas:icalls \\S+ SKIP ": 0,
+          "^atlas:paint (rollback|SENTINEL FAULT|SKIP|BUG|fetch of gen|load gen \\d+: not paged|load: EA's loader failed)": 0
+        }
+      },
+      "run": {
+        "repro": "atlas-tp-strip-8192"
+      },
+      "logRequire": {
+        "^ts3native 0\\.36\\.306-m1126b ": 1,
+        "^diag: mem #\\d+ mark ev=tp\\-loaded ": 1,
+        "^diag: mem #\\d+ mark ev=tp\\-edittown ": 1,
+        "^diag: mem #\\d+ mark ev=tp\\-bulldozed ": 1,
+        "^diag: mem #\\d+ mark ev=tp\\-live ": 1,
+        "^diag: mem #\\d+ mark ev=tp\\-saved ": 1
+      },
+      "logForbid": {
+        "^OK   ea fix: PortalFlagRefs ": 0
+      }
+    },
+    {
+      "id": "atlas-tp6-paint-on-strip-8192",
+      "note": "[est 15 min] TP-6 paint on arm: [Terrain] PaintPager=1, the paint blocks in the region store host, 8 MB block cache, PaintHash=1; TilePager=0. Same repro. Pass: armed, the on line, a load line with blocks paged out, a hash line, all five marks, no rollback / sentinel fault / SKIP / BUG. Compare with the paint off arm (from the logs, docs/044 §8.8): big= at tp-loaded and tp-live about 130 MB higher = the blocks left; P4 count and hash equal = exact; fill p99 under 2 ms.",
+      "asi": "game-copy/ts3native.asi.m1126b",
+      "iniBase": "game-copy/ts3native.ini.m1126b",
+      "fixesPackage": "game-copy/ts3fixes.package.m1126b",
+      "pinReason": "Pinned 2026-11-27 (repinned for TP-6): master set m1126b (0.36.306-m1126b asi + ini, ts3fixes m1126b, agent m1126), unchanged; extra module boundless-atlas atlas.asi of feature/terrain-tile-pager-1126 28d922e (Atlas main d0be788 + docs/044 TP-1..TP-3, the threshold hash and the TP-6 paint pager; 0.3.10, start line oop=3 tiles=1 paint=1) in game-copy/atlas-tp6-1126/atlas.asi (sha256 8d98f3aa39524c71cc434bbbd2c7a90a1d7b1e028dfbdf3b1a49f370bf391438); its script half is unchanged from d0be788, so mod set game-copy/mod-sets/atlas-main5 (atlas.package sha256 ba9227944ae486883304f8e709fcb8cd826d665621fc9f494d3580e4886b55ee). Region store plugin: game-copy/atlas-tp6-1126/atlas-oop.dll (protocol 4, plugin version 3, sha256 45fd4fd238de77c006d8cbd0bbea01ceb1dd0a73d7e3532c49f12f2e8f460259), NOT the atlas-main5 one (protocol 2: the gate stands down on the version mismatch). Bin state apex-oop-atlas with that dll (chain, see the queue note).",
+      "save": "menu",
+      "modSet": "game-copy/mod-sets/atlas-main5",
+      "rewind": false,
+      "noiseCheck": false,
+      "scriptErrorsMax": 0,
+      "gameArgs": [
+        "-disablestoryprogression"
+      ],
+      "timeoutMin": 40,
+      "apexToml": {
+        "ui.restart_host": true,
+        "oop.plugins": "[\"atlas-oop.dll\"]"
+      },
+      "ini": {
+        "EaCrashFixes.PortalFlagRefs": 0,
+        "MemDiag.Enabled": 1
+      },
+      "defaultIni": {
+        "Config.SceneQuadTree": "8192,512,8"
+      },
+      "extraAsi": {
+        "asi": "game-copy/atlas-tp6-1126/atlas.asi",
+        "sha256": "8d98f3aa39524c71cc434bbbd2c7a90a1d7b1e028dfbdf3b1a49f370bf391438",
+        "ini": {
+          "World8192.Routing": 1,
+          "World8192.PaintIndex": 1,
+          "World8192.PhysicsRoot": 1,
+          "WorldSize.PhysicsRootM": 0,
+          "WorldSize.PhysicsRebuild": 1,
+          "PagedLots.Oop": 1,
+          "PagedLots.OopVerbose": 0,
+          "Terrain.TilePager": 0,
+          "Terrain.Verbose": 0,
+          "Terrain.PaintPager": 1,
+          "Terrain.PaintBudgetMb": 8,
+          "Terrain.PaintHash": 1
+        },
+        "logRequire": {
+          "^atlas 0\\.3\\.10 p1=\\d+ loadA=\\d+ w8192=1 rings=\\d+ fz=\\d+ rebase=\\d+ oop=3 seed=\\d+ tiles=1 paint=1 built .*, TS3W\\.exe link stamp 0x[0-9A-F]{8}$": 1,
+          "^atlas:oop start: client 3, Oop=1 OopVerbose=0 \\(read back\\), protocol 4, ": 1,
+          "^atlas:oop armed: service \\d+, D1-D8 pass on the sim thread \\(world load start 1, world quits 0; routing world 0x[0-9A-F]{8}, world manager 0x[0-9A-F]{8}\\); patches now$": 1,
+          "^w8192 Routing: 7 of 7 sites installed$": 1,
+          "^w8192 PaintIndex: 7 of 7 sites installed$": 1,
+          "^atlas:paint on: 9 sites \\(free 0xC21B60, set 0xC21C20, alloc 0xC21BC0, readers 0xC22360 0xC23800 0xC22EF0 0xC21FF0, saver 0xC22A70, loader 0xC238E0\\), cache 8 MB, ": 1,
+          "^atlas:paint load gen \\d+: \\d+ layers, [1-9]\\d* blocks paged out \\(\\d+ MB\\), \\d+ all-zero blocks dropped, upload \\+ sidecar \\d+ ms, cache 8 MB$": 1,
+          "^atlas:paint hash \\(load\\): P1 \\d+ 0x[0-9A-F]{8}, P2 \\d+ 0x[0-9A-F]{8}, P3 \\d+ 0x[0-9A-F]{8}, P4 \\d+ 0x[0-9A-F]{8}$": 1
+        },
+        "logForbid": {
+          "stood down|host lost|call \\w+ \\(service \\d+ op \\d+\\) failed|gate-refused|bracket-error|self-check: FAIL": 0,
+          "^atlas:icalls \\S+ SKIP ": 0,
+          "^atlas:paint (rollback|SENTINEL FAULT|SKIP|BUG|fetch of gen|load gen \\d+: not paged|load: EA's loader failed)": 0
         }
       },
       "run": {
