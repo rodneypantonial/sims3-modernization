@@ -135280,5 +135280,341 @@
         "note": "release every squeeze reservation (also done by the probe agent on unload and by game exit)"
       }
     ]
+  },
+  {
+    "id": "atlas-tp-strip-8192",
+    "memory": true,
+    "reads": [
+      {
+        "name": "mode",
+        "chain": [
+          "0x11ECBC4",
+          "0x1B4"
+        ]
+      },
+      {
+        "name": "keep",
+        "chain": [
+          "0x11ECBC4",
+          "0x152"
+        ],
+        "bytes": 1
+      },
+      {
+        "name": "dirty",
+        "chain": [
+          "0x11ECBC4",
+          "0x46"
+        ],
+        "bytes": 1
+      },
+      {
+        "name": "hm",
+        "chain": [
+          "0x11ECBC4",
+          "0x54",
+          "0x8"
+        ]
+      },
+      {
+        "name": "hmUnloaded",
+        "chain": [
+          "0x11ECBC4",
+          "0x54",
+          "0x1C"
+        ],
+        "bytes": 1
+      },
+      {
+        "name": "onDemand",
+        "chain": [
+          "0x11ECBC4",
+          "0x54",
+          "0x1D"
+        ],
+        "bytes": 1
+      },
+      {
+        "name": "optRows",
+        "chain": [
+          "0x11ECBC4",
+          "0x58",
+          "0x68",
+          "0x68",
+          "0x0"
+        ]
+      },
+      {
+        "name": "optN",
+        "chain": [
+          "0x11ECBC4",
+          "0x58",
+          "0x68",
+          "0x68",
+          "0x8"
+        ]
+      },
+      {
+        "name": "optBlock",
+        "chain": [
+          "0x11ECBC4",
+          "0x58",
+          "0x68",
+          "0x68",
+          "0x0",
+          "0x0"
+        ]
+      },
+      {
+        "name": "optThr",
+        "chain": [
+          "0x11ECBC4",
+          "0x58",
+          "0x68",
+          "0x68",
+          "0x4"
+        ],
+        "bytes": 2
+      },
+      {
+        "name": "optLevels",
+        "chain": [
+          "0x11ECBC4",
+          "0x58",
+          "0x68",
+          "0x68",
+          "0x10"
+        ]
+      },
+      {
+        "name": "optTris",
+        "chain": [
+          "0x11ECBC4",
+          "0x58",
+          "0x68",
+          "0x68",
+          "0x18"
+        ]
+      },
+      {
+        "name": "optSplits",
+        "chain": [
+          "0x11ECBC4",
+          "0x58",
+          "0x68",
+          "0x68",
+          "0x1C"
+        ]
+      }
+    ],
+    "bug": "Boundless Atlas docs/044 TP-4: the terrain tile pager. At 8192 m Edit Town, bulldoze and a dirty save build EA's terrain optimizer copy (N x N x 4 = 268.5 MB, one block, 0xC884A5, no null check, docs/040 I-040-1). With [Terrain] TilePager=1 the copy lives in the region store host (atlas-oop.dll protocol 3) and the game keeps a 16 MB tile cache",
+    "fix": "atlas.asi [Terrain] TilePager=1 (boundless-atlas feature/terrain-tile-pager-1126 10f9afe, docs/044 TP-3), default 0",
+    "save": "menu",
+    "note": "NOT RUN (prepared 2026-11-26). The HS-1 T1a steps (atlas-hs1-t1a-strip-8192) with the Atlas script mod and the region store: wait for Atlas.AtlasNative.Groups oop before the first reflect_call, strip world load, 60 s settle, Edit Town, one place + bulldoze, back to live, save. memory: true + mem_mark: largest free (big=) per step; reads: the docs/360 O2 line plus the optimizer's threshold fields (+0x04 thr, +0x10 levels, +0x18 tris, +0x1C splits) at each step. With the pager on, optRows is our sentinel table (not EA's) and optBlock its no-access page: '?' there is expected. Household rule: no household is active; the pager changes no Sim, results are exact by construction (docs/044 §2.4).",
+    "expect": "no crash; on and off arms log equal 'atlas:tiles thresholds (...)' hashes and equal call counts (the exactness compare); with the pager on, big= at tp-edittown and tp-bulldozed at least about 250 MB above the off arm (the 268.5 MB copy is not in process); no rollback, no sentinel fault",
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330
+        },
+        "note": "wait at the main menu for the Mod Scripts Found dialog and accept it: a load requested under it never reaches the world (cycle.ts, new-save.ts)"
+      },
+      {
+        "cmd": "game_state",
+        "waitS": 8,
+        "note": "menu quiet"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.AtlasNative.Groups"
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.AtlasNative.Groups"
+          },
+          "all": [
+            {
+              "path": "oop",
+              "equals": true
+            }
+          ],
+          "everyS": 2,
+          "maxS": 120,
+          "hollow": "atlas.asi never set the oop internal-call flag (atlas.log: no 'atlas:icalls oop:' line; look for 'atlas:icalls ... waiting' or SKIP)"
+        },
+        "note": "wait for atlas.asi's internal calls (oop) before the first reflect_call (TransitionToEditTown): a second call to a missing internal call crashes at EIP 0 (boundless-atlas docs/031 §12)"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 600,
+          "accept_all": true,
+          "all_seconds": 600
+        },
+        "note": "the autopilot accepts dialogs of the new-game flow"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "AtlasStrip_8192.world",
+          "state": "LiveMode"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 600
+        },
+        "note": "new game in the generated world, live mode; the step time is the load time"
+      },
+      {
+        "cmd": "time",
+        "waitS": 60,
+        "note": "settle after the load"
+      },
+      {
+        "cmd": "mem_mark",
+        "args": {
+          "tag": "tp-loaded"
+        },
+        "waitS": 3,
+        "note": "largest free after the load"
+      },
+      {
+        "cmd": "reflect_call_async",
+        "args": {
+          "path": "Sims3.Gameplay.GameStates.TransitionToEditTown"
+        },
+        "waitS": 20,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "sub_state",
+              "equals": "EditTown"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 180
+        },
+        "note": "enter Edit Town as its button does: EditTownModel loads the height data (World.LoadHeightMapRelatedData, 0x787040 -> 0xC63840): height map 0xAA86FB (134.3 MB) + optimizer copy 0xC884A5 (268.5 MB) at 8192 m"
+      },
+      {
+        "cmd": "time",
+        "waitS": 30,
+        "note": "the load job (0xC62AC0) runs: the reads line after this step should show hm and optRows set, optN 8193"
+      },
+      {
+        "cmd": "mem_mark",
+        "args": {
+          "tag": "tp-edittown"
+        },
+        "waitS": 3,
+        "note": "largest free (big=) with both blocks loaded"
+      },
+      {
+        "cmd": "et_lot_cycle",
+        "args": {
+          "cycles": 1,
+          "stay": true,
+          "prefix": "tp",
+          "dwell_ticks": 60
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "et_lot_cycle",
+          "args": {
+            "result": true
+          },
+          "all": [
+            {
+              "path": "done",
+              "equals": true
+            },
+            {
+              "path": "cycles_done",
+              "atLeast": 1
+            }
+          ],
+          "failOn": "error",
+          "hollow": "no lot placed and bulldozed (no lot-only game bin entry or no empty unowned plot it fits)",
+          "everyS": 3,
+          "maxS": 300
+        },
+        "note": "HOLLOW GUARD: et_lot_cycle picks the entry and the plot before it places anything; no lot-only entry or no empty plot sets result.error, which failOn turns into an immediate FAIL (done alone would pass a run that placed nothing). Then one library lot placed on an empty plot, then EditTownModel.BulldozeLot (bulldoze path 0xB04B70 -> 0xC63840; the water grid rebuild loads its own height map, 0xC2A370 -> 0xAA86FB); marks <prefix>-full / <prefix>-empty; stays in Edit Town"
+      },
+      {
+        "cmd": "mem_mark",
+        "args": {
+          "tag": "tp-bulldozed"
+        },
+        "waitS": 3,
+        "note": "after the bulldoze, still in Edit Town"
+      },
+      {
+        "cmd": "enter_live_mode",
+        "waitS": 40,
+        "note": "the Edit Town Play button; EditTownModel unloads the height data (forced, EditTownModel.cs:741)"
+      },
+      {
+        "cmd": "mem_mark",
+        "args": {
+          "tag": "tp-live"
+        },
+        "waitS": 3,
+        "note": "back in live mode: hm / optRows expected 0 again"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "Atlas-TP-tp"
+        },
+        "waitS": 30,
+        "note": "save; with the dirty byte (world+0x46) set from the place / bulldoze, 0xC6BCC0 loads both blocks again for the save (0xC6BD08)"
+      },
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "save_in_progress",
+              "equals": false
+            }
+          ],
+          "everyS": 2,
+          "maxS": 300
+        },
+        "note": "until the save is written"
+      },
+      {
+        "cmd": "mem_mark",
+        "args": {
+          "tag": "tp-saved"
+        },
+        "waitS": 3,
+        "note": "after the save"
+      }
+    ]
   }
 ]
