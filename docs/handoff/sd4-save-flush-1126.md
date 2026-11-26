@@ -34,5 +34,5 @@
 - Decisions in the doc: hub on the static forwarders (docs/343 Q3); repair file plus refuse rule, no write-ahead
   (docs/343 Q4); keep the `AlarmManager.Write` bracket (docs/346 Q3); hard flush never yields; L2 forbidden during
   travel
-- Next: FS-7 / FS-10 and FO-5 build against docs/353 §3-§5; FS-16 answers Q2 and Q3; LZ-6 answers Q4; Rodney Q1
-- Open questions: docs/353 §13 (8)
+- Next: FS-7 / FS-10 and FO-5 build against docs/353 §3-§5; FS-16 answers Q2 and Q3; LZ-6 answers Q4
+- Open questions: docs/353 §13 (7 open; Q1 closed by Rodney 2026-11-26: refuse a normal save, travel saves and counts)

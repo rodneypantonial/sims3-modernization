@@ -26,7 +26,8 @@ Ledger: docs/51 §622. Handoff: `docs/handoff/sd4-save-flush-1126.md`.
   those by construction, and it costs nothing when the table is empty.
 - **docs/343 Q4: no write-ahead per record.** A crash between saves loses nothing, because the last save was written
   from a full flush. The repair file is enough if one rule is added: when an L2 object cannot be created again and its
-  repair line cannot be written to disk, the normal save is refused with EA's own error dialog (§7).
+  repair line cannot be written to disk, the normal save is refused with EA's own error dialog and the previous save
+  stays intact; a travel save cannot be refused, so it saves and counts (§7, decided 2026-11-26).
 - Rough save-time cost: L0 (parked Sims, held alarms, parked lots) under 50 ms. T4 placeholders and L2 records add
   seconds and a memory peak; they need a memory guard and stay opt-in until measured (§10).
 
@@ -189,7 +190,7 @@ its own.
 |---|---|---|
 | S1-S10 normal save | H1 then H2 complete; `farSaveUnflushed` 0 | H3 |
 | Save As, first save | same; key read after the save | sidecar under the new key |
-| T1-T3 travel save | H2 complete. Cannot be refused, so L2 must already be empty: travel request is a materialise-all trigger (docs/344 §6.2) and L2 parking is off while `GameStates.IsTravelling` or travel data exists | block in memory, `ReleaseAll`, tables reset |
+| T1-T3 travel save | H2 complete. Cannot be refused, so L2 should already be empty: travel request is a materialise-all trigger (docs/344 §6.2) and L2 parking is off while `GameStates.IsTravelling` or travel data exists. A record that is still there and fails twice: save and count, repair file (§7 rule 4) | block in memory, `ReleaseAll`, tables reset |
 | X1 export | L2 lots the export reads are live (H5); L0 unchanged | owners restore |
 | W1 world tool | far switches off for the session | - |
 | Edit Town, Build / Buy entry | L2 materialise all, far passes stop (docs/345 §11) | resume on return to live |
@@ -208,14 +209,18 @@ The real loss case is inside H2: an object cannot be created again. Then:
 1. Second try through the script create with a new id (docs/344 §6.2; allowed for leaf classes only).
 2. Still failing: a `P` line with the full record (class, id, lot, transform, exported bytes) goes into the repair
    file, written and flushed before the save (step 7 of §4).
-3. Repair file write fails too (disk full, antivirus): for a **normal save** the hub returns an error code instead of
-   calling the save, EA shows its "save failed, error code" dialog (OptionsModel.cs default branch of the result
-   switch) and "Save and quit" stays in the game (S4). The records stay in RAM and the next save tries again. For a
-   **travel save** refusal is not possible (§1.3), which is why §6 forbids L2 records during travel.
-4. H4 applies the same rule natively when the hub was bypassed and the shared count says L2 records exist.
+3. Repair file write fails too (disk full, antivirus), **normal save: the save is refused** (decided by Rodney
+   2026-11-26). The hub returns an error code instead of calling the save. The player sees EA's "save failed, error
+   code" dialog (OptionsModel.cs default branch of the result switch) plus one notification of ours that names the
+   cause; "Save and quit" stays in the game (S4). The previous save on disk is not touched, because `0xAB1030` is
+   never entered. The records stay in RAM and the next save tries again. Counter `farSaveRefused`.
+4. Same double failure, **travel save: save and count.** A travel save cannot be refused (§1.3: the result is never
+   read). The save runs, the object is missing from it, counter `farTravelSaveLost` and one log line per object. The
+   repair file is still attempted in step 2 and, when it was written, the repair pass restores the object at the next
+   load of that world. §6 keeps L2 empty during travel so that this path is a last resort, not a normal one.
+5. H4 applies rules 3 and 4 natively when the hub was bypassed and the shared count says L2 records exist.
 
-The code returned is a value EA never produces for a real failure, so the log line names us. [Design decision, open
-question 1: Rodney may prefer "save anyway and count" over a refused save.]
+The code returned is a value EA never produces for a real failure, so the log line names us.
 
 With this rule the repair file is sufficient and L2 is not blocked by Q4. L0 and T3 never produce repair lines
 (nothing is taken out of EA's lists). T4 produces none either: a description whose Sim could not be rebuilt is a
@@ -271,10 +276,17 @@ residents without Sims.
 - M-save: same seed, one run with a save in the middle, one without: equal trace hash (docs/345 §13).
 - Save round trip per owner: save with far state, load with the mod removed (no ts3fixes, no sidecar): no hidden Sim,
   no placeholder of ours, alarm count equal to a vanilla save of the same tick, object count equal.
-- Counters: `farFlushFailed`, `farSaveUnflushed`, `farSaveRefused` (all must be 0 for a switch to go ON),
-  `farFlushMs`, `farFlushItems` per owner. Slots through `tools/registry.ts`.
+- Counters: `farFlushFailed`, `farSaveUnflushed`, `farSaveRefused`, `farTravelSaveLost` (all must be 0 in the
+  normal matrix rows for a switch to go ON), `farFlushMs`, `farFlushItems` per owner. Slots through
+  `tools/registry.ts`.
 - Save matrix (memory note "save change matrix"): Save, Save As, async menu save, quit with save, NRaas Saver,
   travel out and back with and without NRaas Traveler, Edit Town prompt save, export a far lot to the library.
+- Forced double-failure rows (test hook: one L2 create fails twice, repair write fails):
+  - normal save: dialog and our notification shown, `farSaveRefused` 1, save folder and `.backup` byte-equal to
+    before, the next save without the fault succeeds and holds the object;
+  - "Save and quit" with the fault: the game stays in the world;
+  - travel save with the fault: trip goes on, `farTravelSaveLost` 1, log line names the object;
+  - travel save with only the create failing: repair file written, object back after the return load.
 
 ## 12. Rest of SD-4 (facade, ids, stages)
 
@@ -285,8 +297,8 @@ and bin export (H5).
 
 ## 13. Open questions
 
-1. Refuse a normal save when an L2 object can neither be created nor written to the repair file, or save and count?
-   (Rodney)
+1. **Closed (Rodney 2026-11-26).** Double L2 failure: a normal save is refused, the player sees a message and the
+   previous save stays intact; a travel save cannot be refused, so it saves and counts, with a repair file (§7).
 2. Can `SimDescription.Instantiate(Vector3)` or the outfit switch in `Rematerialize` yield? If yes, T4 flush moves
    to H1 and H2 only verifies. (FS-16, static read)
 3. Is a running dematerialize task cancellable without a yield? (FS-16)
