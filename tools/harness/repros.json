@@ -130973,5 +130973,1364 @@
         "note": "EA fog and every imposter back"
       }
     ]
+  },
+  {
+    "id": "atlas-frozen-sim-hold-sv",
+    "memory": false,
+    "fix": "none: a test of Boundless Atlas FZ-1 (atlas.asi [Regions] FreezeLeftBehind plus the Atlas script mod, mod set atlas-frozen)",
+    "save": "Baseline-SV",
+    "bug": "Boundless Atlas docs/022 §11.3 / §11.4 (FZ-1): a household Sim held still in the running main world for 2 sim-days must come back exactly as it was, with every stored time and timer moved by the hold time (rule R)",
+    "note": "Never run (written 2026-11-26 without the game, repinned to 0.1.1-fz1 after the rule review). Needs the queue key extraAsi (branch feature/atlas-p0-load-1126), game-copy/atlas-frozen/atlas.asi and game-copy/mod-sets/atlas-frozen. Household rule: only the household member that is not selected is held, on purpose; the selected member and every NPC are untouched by the hold (all guards act on the held set only; the selected member's motives are topped up by the test, never the held Sim's). The compare is the mod's own: at the hold it snapshots motives, buffs, age and aging counter, relationship values and STC, occupation fields, its timers (the aging state's included) and every listed stamp; at the release it moves that snapshot by the same rules and compares (atlas:freeze check PASS, diffs 0). The vanilla twin is the control job atlas-frozen-sim-control-sv.",
+    "expect": "hold RESULT PASS; after 48 sim-hours the auto release logs RESULT PASS release with H = 108000 ticks (48.00 h) and check PASS with diffs 0; guard hits pump > 0; release pending 0; no atlas:freeze ERROR, hook-refused, RESULT FAIL, REFUSED, unhide-skip, release-retry or selected line; no script error",
+    "steps": [
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.Freeze.State"
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.Freeze.State"
+          },
+          "all": [
+            {
+              "path": "on",
+              "equals": true
+            },
+            {
+              "path": "errors",
+              "equals": 0
+            }
+          ],
+          "everyS": 2,
+          "maxS": 60
+        },
+        "note": "the script half booted with [Regions] FreezeLeftBehind=1 (all swaps in, self-check PASS: atlas.log startup line)"
+      },
+      {
+        "cmd": "autonomy",
+        "args": {
+          "sim": "household",
+          "enabled": false
+        },
+        "waitS": 1,
+        "note": "household autonomy off for the whole job: the held Sim's autonomy search and queue are not part of FZ-1 (Atlas docs/022 §11.4 gaps), and its partner must not start socials with it"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.Freeze.Command",
+          "args": [
+            "hold auto 48"
+          ]
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.Freeze.State"
+          },
+          "all": [
+            {
+              "path": "command",
+              "equals": "hold"
+            },
+            {
+              "path": "pass",
+              "equals": true
+            },
+            {
+              "path": "held",
+              "equals": 1
+            }
+          ],
+          "everyS": 2,
+          "maxS": 30,
+          "failOn": "failed"
+        },
+        "note": "holds the household member that is not selected (not pregnant, with a Sim object), snapshot armed, auto release after 48 sim-hours"
+      },
+      {
+        "cmd": "set_motive",
+        "args": {
+          "sim": "active",
+          "motive": "all"
+        },
+        "waitS": 1,
+        "note": "the selected (not held) member's motives to max, every 6 sim-hours: keeps it from needs-driven noise at ultra; never the held Sim (\"active\" = the selected Sim, which the hold never takes)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 2,
+        "note": "ultra until 6 sim-hours",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.Freeze.State"
+          },
+          "all": [
+            {
+              "path": "heldHours",
+              "atLeast": 6
+            },
+            {
+              "path": "errors",
+              "equals": 0
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900,
+          "failOn": "failed"
+        }
+      },
+      {
+        "cmd": "set_motive",
+        "args": {
+          "sim": "active",
+          "motive": "all"
+        },
+        "waitS": 1,
+        "note": "the selected (not held) member's motives to max, every 6 sim-hours: keeps it from needs-driven noise at ultra; never the held Sim (\"active\" = the selected Sim, which the hold never takes)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 2,
+        "note": "ultra until 12 sim-hours",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.Freeze.State"
+          },
+          "all": [
+            {
+              "path": "heldHours",
+              "atLeast": 12
+            },
+            {
+              "path": "errors",
+              "equals": 0
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900,
+          "failOn": "failed"
+        }
+      },
+      {
+        "cmd": "set_motive",
+        "args": {
+          "sim": "active",
+          "motive": "all"
+        },
+        "waitS": 1,
+        "note": "the selected (not held) member's motives to max, every 6 sim-hours: keeps it from needs-driven noise at ultra; never the held Sim (\"active\" = the selected Sim, which the hold never takes)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 2,
+        "note": "ultra until 18 sim-hours",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.Freeze.State"
+          },
+          "all": [
+            {
+              "path": "heldHours",
+              "atLeast": 18
+            },
+            {
+              "path": "errors",
+              "equals": 0
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900,
+          "failOn": "failed"
+        }
+      },
+      {
+        "cmd": "set_motive",
+        "args": {
+          "sim": "active",
+          "motive": "all"
+        },
+        "waitS": 1,
+        "note": "the selected (not held) member's motives to max, every 6 sim-hours: keeps it from needs-driven noise at ultra; never the held Sim (\"active\" = the selected Sim, which the hold never takes)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 2,
+        "note": "ultra until 24 sim-hours",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.Freeze.State"
+          },
+          "all": [
+            {
+              "path": "heldHours",
+              "atLeast": 24
+            },
+            {
+              "path": "errors",
+              "equals": 0
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900,
+          "failOn": "failed"
+        }
+      },
+      {
+        "cmd": "set_motive",
+        "args": {
+          "sim": "active",
+          "motive": "all"
+        },
+        "waitS": 1,
+        "note": "the selected (not held) member's motives to max, every 6 sim-hours: keeps it from needs-driven noise at ultra; never the held Sim (\"active\" = the selected Sim, which the hold never takes)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 2,
+        "note": "ultra until 30 sim-hours",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.Freeze.State"
+          },
+          "all": [
+            {
+              "path": "heldHours",
+              "atLeast": 30
+            },
+            {
+              "path": "errors",
+              "equals": 0
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900,
+          "failOn": "failed"
+        }
+      },
+      {
+        "cmd": "set_motive",
+        "args": {
+          "sim": "active",
+          "motive": "all"
+        },
+        "waitS": 1,
+        "note": "the selected (not held) member's motives to max, every 6 sim-hours: keeps it from needs-driven noise at ultra; never the held Sim (\"active\" = the selected Sim, which the hold never takes)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 2,
+        "note": "ultra until 36 sim-hours",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.Freeze.State"
+          },
+          "all": [
+            {
+              "path": "heldHours",
+              "atLeast": 36
+            },
+            {
+              "path": "errors",
+              "equals": 0
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900,
+          "failOn": "failed"
+        }
+      },
+      {
+        "cmd": "set_motive",
+        "args": {
+          "sim": "active",
+          "motive": "all"
+        },
+        "waitS": 1,
+        "note": "the selected (not held) member's motives to max, every 6 sim-hours: keeps it from needs-driven noise at ultra; never the held Sim (\"active\" = the selected Sim, which the hold never takes)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 2,
+        "note": "ultra until 42 sim-hours",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.Freeze.State"
+          },
+          "all": [
+            {
+              "path": "heldHours",
+              "atLeast": 42
+            },
+            {
+              "path": "errors",
+              "equals": 0
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900,
+          "failOn": "failed"
+        }
+      },
+      {
+        "cmd": "set_motive",
+        "args": {
+          "sim": "active",
+          "motive": "all"
+        },
+        "waitS": 1,
+        "note": "the selected (not held) member's motives to max, every 6 sim-hours: keeps it from needs-driven noise at ultra; never the held Sim (\"active\" = the selected Sim, which the hold never takes)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 2,
+        "note": "ultra until the auto release ran its check: State.result is the release line plus \"check PASS\" (a FAIL or a diff fails the step at once)",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.Freeze.State"
+          },
+          "all": [
+            {
+              "path": "command",
+              "equals": "release"
+            },
+            {
+              "path": "pass",
+              "equals": true
+            },
+            {
+              "path": "held",
+              "equals": 0
+            },
+            {
+              "path": "pending",
+              "equals": 0
+            },
+            {
+              "path": "checksPass",
+              "atLeast": 1
+            },
+            {
+              "path": "checksFail",
+              "equals": 0
+            },
+            {
+              "path": "errors",
+              "equals": 0
+            }
+          ],
+          "everyS": 10,
+          "maxS": 1200,
+          "failOn": "failed"
+        }
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.Freeze.Command",
+          "args": [
+            "status"
+          ]
+        },
+        "waitS": 1,
+        "note": "all counters in one atlas.log line (guard hits, save bracket, aging re-adds, pending, link cache, suppressed lines)"
+      },
+      {
+        "cmd": "autonomy",
+        "args": {
+          "sim": "household",
+          "enabled": true
+        },
+        "waitS": 1,
+        "note": "back on"
+      }
+    ]
+  },
+  {
+    "id": "atlas-frozen-sim-save-sv",
+    "memory": false,
+    "fix": "none: a test of Boundless Atlas FZ-1 (atlas.asi [Regions] FreezeLeftBehind plus the Atlas script mod, mod set atlas-frozen)",
+    "save": "Baseline-SV",
+    "bug": "Boundless Atlas docs/022 §11.2 (save) / §11.4: every hold is released before EA's native save (shared SaveBracket, order 20) and applied again after it; the held Sim still compares exact over the two segments",
+    "note": "Never run (written 2026-11-26 without the game, repinned to 0.1.1-fz1 after the rule review). Needs the queue key extraAsi (branch feature/atlas-p0-load-1126), game-copy/atlas-frozen/atlas.asi and game-copy/mod-sets/atlas-frozen. Same setup as atlas-frozen-sim-hold-sv. After 24 sim-hours held, saves to the scratch save Repro-FrozenSim-1126 (never the loaded Baseline save; remove it by hand, the harness has no delete), then holds on until the auto release at 48 sim-hours. heldHours restarts at the re-hold after the save (a new hold segment), so the chunks after the save count from 0. The save bracket lines are in atlas.log: released 1 before, held again 1/1 after. The in-session reload of that save (load re-hold) is not in this job.",
+    "expect": "hold PASS; save bracket released 1 / held again 1/1; the auto release check PASS with segments 2 and diffs 0; no atlas:freeze ERROR / hook-refused / FAIL / REFUSED line, no atlas:save bracket-error; no script error",
+    "steps": [
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.Freeze.State"
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.Freeze.State"
+          },
+          "all": [
+            {
+              "path": "on",
+              "equals": true
+            },
+            {
+              "path": "errors",
+              "equals": 0
+            }
+          ],
+          "everyS": 2,
+          "maxS": 60
+        },
+        "note": "the script half booted with [Regions] FreezeLeftBehind=1 (all swaps in, self-check PASS: atlas.log startup line)"
+      },
+      {
+        "cmd": "autonomy",
+        "args": {
+          "sim": "household",
+          "enabled": false
+        },
+        "waitS": 1,
+        "note": "household autonomy off for the whole job: the held Sim's autonomy search and queue are not part of FZ-1 (Atlas docs/022 §11.4 gaps), and its partner must not start socials with it"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.Freeze.Command",
+          "args": [
+            "hold auto 48"
+          ]
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.Freeze.State"
+          },
+          "all": [
+            {
+              "path": "command",
+              "equals": "hold"
+            },
+            {
+              "path": "pass",
+              "equals": true
+            },
+            {
+              "path": "held",
+              "equals": 1
+            }
+          ],
+          "everyS": 2,
+          "maxS": 30,
+          "failOn": "failed"
+        },
+        "note": "holds the household member that is not selected (not pregnant, with a Sim object), snapshot armed, auto release after 48 sim-hours"
+      },
+      {
+        "cmd": "set_motive",
+        "args": {
+          "sim": "active",
+          "motive": "all"
+        },
+        "waitS": 1,
+        "note": "the selected (not held) member's motives to max, every 6 sim-hours: keeps it from needs-driven noise at ultra; never the held Sim (\"active\" = the selected Sim, which the hold never takes)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 2,
+        "note": "ultra until 6 sim-hours",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.Freeze.State"
+          },
+          "all": [
+            {
+              "path": "heldHours",
+              "atLeast": 6
+            },
+            {
+              "path": "errors",
+              "equals": 0
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900,
+          "failOn": "failed"
+        }
+      },
+      {
+        "cmd": "set_motive",
+        "args": {
+          "sim": "active",
+          "motive": "all"
+        },
+        "waitS": 1,
+        "note": "the selected (not held) member's motives to max, every 6 sim-hours: keeps it from needs-driven noise at ultra; never the held Sim (\"active\" = the selected Sim, which the hold never takes)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 2,
+        "note": "ultra until 12 sim-hours",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.Freeze.State"
+          },
+          "all": [
+            {
+              "path": "heldHours",
+              "atLeast": 12
+            },
+            {
+              "path": "errors",
+              "equals": 0
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900,
+          "failOn": "failed"
+        }
+      },
+      {
+        "cmd": "set_motive",
+        "args": {
+          "sim": "active",
+          "motive": "all"
+        },
+        "waitS": 1,
+        "note": "the selected (not held) member's motives to max, every 6 sim-hours: keeps it from needs-driven noise at ultra; never the held Sim (\"active\" = the selected Sim, which the hold never takes)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 2,
+        "note": "ultra until 18 sim-hours",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.Freeze.State"
+          },
+          "all": [
+            {
+              "path": "heldHours",
+              "atLeast": 18
+            },
+            {
+              "path": "errors",
+              "equals": 0
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900,
+          "failOn": "failed"
+        }
+      },
+      {
+        "cmd": "set_motive",
+        "args": {
+          "sim": "active",
+          "motive": "all"
+        },
+        "waitS": 1,
+        "note": "the selected (not held) member's motives to max, every 6 sim-hours: keeps it from needs-driven noise at ultra; never the held Sim (\"active\" = the selected Sim, which the hold never takes)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 2,
+        "note": "ultra until 24 sim-hours",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.Freeze.State"
+          },
+          "all": [
+            {
+              "path": "heldHours",
+              "atLeast": 24
+            },
+            {
+              "path": "errors",
+              "equals": 0
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900,
+          "failOn": "failed"
+        }
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "Repro-FrozenSim-1126"
+        },
+        "waitS": 60,
+        "note": "a scratch save name: never the loaded Baseline save. The shared SaveBracket releases the hold before the native save and holds again after"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.Freeze.State"
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.Freeze.State"
+          },
+          "all": [
+            {
+              "path": "held",
+              "equals": 1
+            },
+            {
+              "path": "errors",
+              "equals": 0
+            }
+          ],
+          "everyS": 2,
+          "maxS": 60
+        },
+        "note": "held again after the save"
+      },
+      {
+        "cmd": "set_motive",
+        "args": {
+          "sim": "active",
+          "motive": "all"
+        },
+        "waitS": 1,
+        "note": "the selected (not held) member's motives to max, every 6 sim-hours: keeps it from needs-driven noise at ultra; never the held Sim (\"active\" = the selected Sim, which the hold never takes)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 2,
+        "note": "ultra until 6 sim-hours",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.Freeze.State"
+          },
+          "all": [
+            {
+              "path": "heldHours",
+              "atLeast": 6
+            },
+            {
+              "path": "errors",
+              "equals": 0
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900,
+          "failOn": "failed"
+        }
+      },
+      {
+        "cmd": "set_motive",
+        "args": {
+          "sim": "active",
+          "motive": "all"
+        },
+        "waitS": 1,
+        "note": "the selected (not held) member's motives to max, every 6 sim-hours: keeps it from needs-driven noise at ultra; never the held Sim (\"active\" = the selected Sim, which the hold never takes)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 2,
+        "note": "ultra until 12 sim-hours",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.Freeze.State"
+          },
+          "all": [
+            {
+              "path": "heldHours",
+              "atLeast": 12
+            },
+            {
+              "path": "errors",
+              "equals": 0
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900,
+          "failOn": "failed"
+        }
+      },
+      {
+        "cmd": "set_motive",
+        "args": {
+          "sim": "active",
+          "motive": "all"
+        },
+        "waitS": 1,
+        "note": "the selected (not held) member's motives to max, every 6 sim-hours: keeps it from needs-driven noise at ultra; never the held Sim (\"active\" = the selected Sim, which the hold never takes)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 2,
+        "note": "ultra until 18 sim-hours",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.Freeze.State"
+          },
+          "all": [
+            {
+              "path": "heldHours",
+              "atLeast": 18
+            },
+            {
+              "path": "errors",
+              "equals": 0
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900,
+          "failOn": "failed"
+        }
+      },
+      {
+        "cmd": "set_motive",
+        "args": {
+          "sim": "active",
+          "motive": "all"
+        },
+        "waitS": 1,
+        "note": "the selected (not held) member's motives to max, every 6 sim-hours: keeps it from needs-driven noise at ultra; never the held Sim (\"active\" = the selected Sim, which the hold never takes)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 2,
+        "note": "ultra until the auto release ran its check: State.result is the release line plus \"check PASS\" (a FAIL or a diff fails the step at once)",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.Freeze.State"
+          },
+          "all": [
+            {
+              "path": "command",
+              "equals": "release"
+            },
+            {
+              "path": "pass",
+              "equals": true
+            },
+            {
+              "path": "held",
+              "equals": 0
+            },
+            {
+              "path": "pending",
+              "equals": 0
+            },
+            {
+              "path": "checksPass",
+              "atLeast": 1
+            },
+            {
+              "path": "checksFail",
+              "equals": 0
+            },
+            {
+              "path": "errors",
+              "equals": 0
+            }
+          ],
+          "everyS": 10,
+          "maxS": 1200,
+          "failOn": "failed"
+        }
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.Freeze.Command",
+          "args": [
+            "status"
+          ]
+        },
+        "waitS": 1,
+        "note": "all counters in one atlas.log line (guard hits, save bracket, aging re-adds, pending, link cache, suppressed lines)"
+      },
+      {
+        "cmd": "autonomy",
+        "args": {
+          "sim": "household",
+          "enabled": true
+        },
+        "waitS": 1,
+        "note": "back on"
+      }
+    ]
+  },
+  {
+    "id": "atlas-frozen-sim-control-sv",
+    "memory": false,
+    "fix": "none: a test of Boundless Atlas FZ-1 (atlas.asi [Regions] FreezeLeftBehind plus the Atlas script mod, mod set atlas-frozen)",
+    "save": "Baseline-SV",
+    "bug": "Control arm (vanilla twin) of atlas-frozen-sim-hold-sv: the same Sim, the same 48 sim-hours, snapshot and compare without a hold. An unheld Sim must differ, else the check cannot see a change",
+    "note": "Never run (written 2026-11-26 without the game, repinned to 0.1.1-fz1 after the rule review). Needs the queue key extraAsi (branch feature/atlas-p0-load-1126), game-copy/atlas-frozen/atlas.asi and game-copy/mod-sets/atlas-frozen. Same mod set and switch (the swaps are in but act on the held set only, which is empty here, so the Sim lives as in the game without the mod). watch takes the same snapshot as hold and compares it after 48 sim-hours as if held. Same motive top-ups of the selected member as the hold job.",
+    "expect": "watch RESULT PASS; after 48 sim-hours RESULT PASS control with diffs > 0 (motives decayed, buffs timed out, stamps not moved); held stays 0; no atlas:freeze ERROR / hook-refused line; no script error",
+    "steps": [
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.Freeze.State"
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.Freeze.State"
+          },
+          "all": [
+            {
+              "path": "on",
+              "equals": true
+            },
+            {
+              "path": "errors",
+              "equals": 0
+            }
+          ],
+          "everyS": 2,
+          "maxS": 60
+        },
+        "note": "the script half booted with [Regions] FreezeLeftBehind=1 (all swaps in, self-check PASS: atlas.log startup line)"
+      },
+      {
+        "cmd": "autonomy",
+        "args": {
+          "sim": "household",
+          "enabled": false
+        },
+        "waitS": 1,
+        "note": "household autonomy off for the whole job: the held Sim's autonomy search and queue are not part of FZ-1 (Atlas docs/022 §11.4 gaps), and its partner must not start socials with it"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.Freeze.Command",
+          "args": [
+            "watch auto 48"
+          ]
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.Freeze.State"
+          },
+          "all": [
+            {
+              "path": "command",
+              "equals": "watch"
+            },
+            {
+              "path": "pass",
+              "equals": true
+            },
+            {
+              "path": "held",
+              "equals": 0
+            }
+          ],
+          "everyS": 2,
+          "maxS": 30,
+          "failOn": "failed"
+        },
+        "note": "snapshot of the same Sim, no hold"
+      },
+      {
+        "cmd": "set_motive",
+        "args": {
+          "sim": "active",
+          "motive": "all"
+        },
+        "waitS": 1,
+        "note": "the selected (not held) member's motives to max, every 6 sim-hours: keeps it from needs-driven noise at ultra; never the held Sim (\"active\" = the selected Sim, which the hold never takes)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 2,
+        "note": "ultra until 6 sim-hours",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.Freeze.State"
+          },
+          "all": [
+            {
+              "path": "watchHours",
+              "atLeast": 6
+            },
+            {
+              "path": "errors",
+              "equals": 0
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900,
+          "failOn": "failed"
+        }
+      },
+      {
+        "cmd": "set_motive",
+        "args": {
+          "sim": "active",
+          "motive": "all"
+        },
+        "waitS": 1,
+        "note": "the selected (not held) member's motives to max, every 6 sim-hours: keeps it from needs-driven noise at ultra; never the held Sim (\"active\" = the selected Sim, which the hold never takes)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 2,
+        "note": "ultra until 12 sim-hours",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.Freeze.State"
+          },
+          "all": [
+            {
+              "path": "watchHours",
+              "atLeast": 12
+            },
+            {
+              "path": "errors",
+              "equals": 0
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900,
+          "failOn": "failed"
+        }
+      },
+      {
+        "cmd": "set_motive",
+        "args": {
+          "sim": "active",
+          "motive": "all"
+        },
+        "waitS": 1,
+        "note": "the selected (not held) member's motives to max, every 6 sim-hours: keeps it from needs-driven noise at ultra; never the held Sim (\"active\" = the selected Sim, which the hold never takes)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 2,
+        "note": "ultra until 18 sim-hours",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.Freeze.State"
+          },
+          "all": [
+            {
+              "path": "watchHours",
+              "atLeast": 18
+            },
+            {
+              "path": "errors",
+              "equals": 0
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900,
+          "failOn": "failed"
+        }
+      },
+      {
+        "cmd": "set_motive",
+        "args": {
+          "sim": "active",
+          "motive": "all"
+        },
+        "waitS": 1,
+        "note": "the selected (not held) member's motives to max, every 6 sim-hours: keeps it from needs-driven noise at ultra; never the held Sim (\"active\" = the selected Sim, which the hold never takes)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 2,
+        "note": "ultra until 24 sim-hours",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.Freeze.State"
+          },
+          "all": [
+            {
+              "path": "watchHours",
+              "atLeast": 24
+            },
+            {
+              "path": "errors",
+              "equals": 0
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900,
+          "failOn": "failed"
+        }
+      },
+      {
+        "cmd": "set_motive",
+        "args": {
+          "sim": "active",
+          "motive": "all"
+        },
+        "waitS": 1,
+        "note": "the selected (not held) member's motives to max, every 6 sim-hours: keeps it from needs-driven noise at ultra; never the held Sim (\"active\" = the selected Sim, which the hold never takes)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 2,
+        "note": "ultra until 30 sim-hours",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.Freeze.State"
+          },
+          "all": [
+            {
+              "path": "watchHours",
+              "atLeast": 30
+            },
+            {
+              "path": "errors",
+              "equals": 0
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900,
+          "failOn": "failed"
+        }
+      },
+      {
+        "cmd": "set_motive",
+        "args": {
+          "sim": "active",
+          "motive": "all"
+        },
+        "waitS": 1,
+        "note": "the selected (not held) member's motives to max, every 6 sim-hours: keeps it from needs-driven noise at ultra; never the held Sim (\"active\" = the selected Sim, which the hold never takes)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 2,
+        "note": "ultra until 36 sim-hours",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.Freeze.State"
+          },
+          "all": [
+            {
+              "path": "watchHours",
+              "atLeast": 36
+            },
+            {
+              "path": "errors",
+              "equals": 0
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900,
+          "failOn": "failed"
+        }
+      },
+      {
+        "cmd": "set_motive",
+        "args": {
+          "sim": "active",
+          "motive": "all"
+        },
+        "waitS": 1,
+        "note": "the selected (not held) member's motives to max, every 6 sim-hours: keeps it from needs-driven noise at ultra; never the held Sim (\"active\" = the selected Sim, which the hold never takes)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 2,
+        "note": "ultra until 42 sim-hours",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.Freeze.State"
+          },
+          "all": [
+            {
+              "path": "watchHours",
+              "atLeast": 42
+            },
+            {
+              "path": "errors",
+              "equals": 0
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900,
+          "failOn": "failed"
+        }
+      },
+      {
+        "cmd": "set_motive",
+        "args": {
+          "sim": "active",
+          "motive": "all"
+        },
+        "waitS": 1,
+        "note": "the selected (not held) member's motives to max, every 6 sim-hours: keeps it from needs-driven noise at ultra; never the held Sim (\"active\" = the selected Sim, which the hold never takes)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 2,
+        "note": "ultra until the watch ends",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.Freeze.State"
+          },
+          "all": [
+            {
+              "path": "command",
+              "equals": "watch-end"
+            },
+            {
+              "path": "pass",
+              "equals": true
+            },
+            {
+              "path": "held",
+              "equals": 0
+            },
+            {
+              "path": "errors",
+              "equals": 0
+            }
+          ],
+          "everyS": 10,
+          "maxS": 1200,
+          "failOn": "failed"
+        }
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.Freeze.Command",
+          "args": [
+            "status"
+          ]
+        },
+        "waitS": 1,
+        "note": "all counters in one atlas.log line (guard hits, save bracket, aging re-adds, pending, link cache, suppressed lines)"
+      },
+      {
+        "cmd": "autonomy",
+        "args": {
+          "sim": "household",
+          "enabled": true
+        },
+        "waitS": 1,
+        "note": "back on"
+      }
+    ]
+  },
+  {
+    "id": "atlas-frozen-sim-off-sv",
+    "memory": false,
+    "fix": "none: a test of Boundless Atlas FZ-1 (atlas.asi [Regions] FreezeLeftBehind plus the Atlas script mod, mod set atlas-frozen)",
+    "save": "Baseline-SV",
+    "bug": "OFF arm of FZ-1: with [Regions] FreezeLeftBehind=0 nothing of the feature runs (no internal calls, no swaps, every command refused)",
+    "note": "Never run (written 2026-11-26 without the game, repinned to 0.1.1-fz1 after the rule review). Needs the queue key extraAsi (branch feature/atlas-p0-load-1126), game-copy/atlas-frozen/atlas.asi and game-copy/mod-sets/atlas-frozen. The asi logs `atlas:freeze off (FreezeLeftBehind=0)` and registers nothing; the script half's first call to its internal calls throws and is caught, so it stays off. State still answers (plain C#).",
+    "expect": "atlas.log says off; State.on false; the hold command is refused (pass false, held 0); 6 sim-hours at ultra with no script error",
+    "steps": [
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.Freeze.State"
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.Freeze.State"
+          },
+          "all": [
+            {
+              "path": "on",
+              "equals": false
+            },
+            {
+              "path": "held",
+              "equals": 0
+            }
+          ],
+          "everyS": 2,
+          "maxS": 60
+        },
+        "note": "switch off: the script half is off"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.Freeze.Command",
+          "args": [
+            "hold auto 6"
+          ]
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.Freeze.State"
+          },
+          "all": [
+            {
+              "path": "command",
+              "equals": "hold"
+            },
+            {
+              "path": "pass",
+              "equals": false
+            },
+            {
+              "path": "held",
+              "equals": 0
+            }
+          ],
+          "everyS": 2,
+          "maxS": 30
+        },
+        "note": "refused while off"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 360,
+        "note": "6 real minutes at ultra (several sim-hours) with the module loaded and off"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2
+      }
+    ]
   }
 ]
