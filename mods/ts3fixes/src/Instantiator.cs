@@ -370,6 +370,9 @@ namespace Ts3Fixes
         [Tunable] public static bool kMoveInPartner = true;    // moveinpartner (docs/563 §3): story move-in with partner over the household cap, teen couples (§5)
         [Tunable] public static bool kReaperFlow = true;    // reaperflow (docs/563 §4): Grim Reaper stuck after a failed vending-machine soda, Challenge Death to Chess with no grave
         [Tunable] public static bool kServiceLeave = true;    // serviceleave (docs/564 §1): service NPC timeouts lost on a worker reset (never arrive / never leave), repo man with no mailbox
+        [Tunable] public static bool kSimResetAlarms = false;     // simresetalarms (docs/352, docs/357): EA bug fix, a Sim reset on the world lot keeps the Sim's repeating NeverPersisted alarms (vampire sunset / sunrise), as on any other lot
+        [Tunable] public static int kSimResetAlarmsMode = 1;      // ... 1 = keep, 2 = keep + reviewed drop list for DeleteOnReset alarms on a normal lot (the list ships empty)
+        [Tunable] public static bool kSimResetAlarmProbe = false; // simresetalarmprobe: diagnostics only, logs every Sim reset with the lot kind and the alarms kept or dropped
         [Tunable] public static bool kVisitGreetAlarm = true;    // visitgreetalarm (docs/565 §1): leaked "waiting to be greeted" alarm sends a let-in guest home / reroutes an ended visit
         [Tunable] public static bool kFieldTripAdult = true;    // fieldtripadult (docs/565 §2): field-trip chaperone search hangs with no candidate; pets / on-duty service NPCs as chaperone; deleted-chaperone NRE
         [Tunable] public static bool kAutonomyFailBlock = true;    // autonomyfailblock (docs/565 §3): autonomous action failing on an unreachable posture leaves no failure block (object re-picked)
