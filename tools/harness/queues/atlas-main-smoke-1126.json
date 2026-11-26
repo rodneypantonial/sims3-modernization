@@ -386,8 +386,6 @@
           "^w8192 Routing: off \\(Routing=0\\)$": 1,
           "^w8192 PaintIndex: off \\(PaintIndex=0\\)$": 1,
           "^paged lots: off \\(Probe=0\\)$": 1,
-          "^atlas:loadA self-check PASS \\(\\d+ checks, 0 failed\\)$": 1,
-          "^atlas:loadA start version 4 LoaderA=0 BudgetMs=3 Verbose=0 shape 11/11 self-check PASS: off, loadA takes EA's path$": 1,
           "^atlas:rebase off \\(Enable=0\\)$": 1,
           "^atlas:freeze off \\(FreezeLeftBehind=0\\)$": 1,
           "^atlas:rings start version 2 Fog=0 ImposterPager=0 SaveGuard=0 EdgeClouds=0 MaxClouds=48 Verbose=0 SquareM=512 D1Rings=4 fog \\S+ m: off$": 1,
@@ -395,6 +393,8 @@
           "^atlas:log native on, 1 internal call registered \\(Atlas\\.AtlasNative::Log\\)$": 1
         },
         "logForbid": {
+          "^atlas:loadA self-check PASS \\(\\d+ checks, 0 failed\\)$": 0,
+          "^atlas:loadA start version 4 LoaderA=0 BudgetMs=3 Verbose=0 shape 11/11 self-check PASS: off, loadA takes EA's path$": 0,
           "^atlas:(loadA|rings|rebase|freeze) .*(FAIL|SKIP|installed)": 0,
           "^w8192 .*(installed|FAIL|SKIP)": 0,
           "^(paged lots: probe on|atlas:save bracket |atlas:freeze native|p1: script half ready|atlas:rings script ready|atlas:rebase script half ready)": 0,
