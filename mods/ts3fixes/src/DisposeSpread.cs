@@ -188,7 +188,6 @@ namespace Ts3Fixes
                 try { FirePitChairSweep(); } catch (Exception) { } // firepitchair (EaFixes.cs)
                 try { OdFlushAll(); } catch (Exception) { } // unseenoutfitdefer: every waiting outfit is on its Sim before the save (UnseenOutfitDefer.cs)
                 try { DeadRefSavePass(); } catch (Exception) { } // deadrefsweep: cheap final pass, the rest is spread hourly (DeadRefs.cs)
-                if (SaveGates.Refused(forceUseSaveName, forceSaveAs)) return false; // another mod's veto (SaveGates.cs)
                 bool saved = SaveOrig(synchronous, forceUseSaveName, forceSaveAs);
                 try { PlayedSyncKey(); } catch (Exception) { } // Save As: the played-household sidecar follows the new name (PlayedHouseholds.cs)
                 return saved;
