@@ -1,0 +1,305 @@
+# 361. Seed-only far Sims: a population that is recreated from a seed (2026-11-26)
+
+Design only. Nothing built, nothing run in game. One offline measurement on four saves (§5.1). Ledger: docs/51 §631.
+Rodney's idea (2026-11-26): the sidecar stores only a seed and the time for far Sims; they need no saved state and
+are recreated on load or at go-live.
+
+Read first: docs/345 (far-Sim machine, `F(t)` pure), docs/343 (sidecar), docs/353 (save flush), docs/355 (go-live
+contract), docs/354 (shadow build), docs/359 (`simdescindex`), Atlas docs/007 (paged lots), 012 (memory path), 019
+(regions).
+
+## 0. Verdict
+
+- **Go for option (a) only: populations that we generate for Atlas regions.** A far region's residents exist as
+  `(region seed, lot, sim time)` and nothing else. They never enter the `.sims3` unless they become real (§2.3).
+  This is also the answer to Atlas docs/012 open point 2 (population of far towns at new game): neither in the
+  pages nor in a population file, but a generator.
+- **No-go for EA Sims.** A Sim that EA wrote into the save keeps its EA record. Option (b) is what docs/345 already
+  builds (EA record frozen at go-far, `F(t)` at go-live): it saves CPU, no save size and no memory. Option (c),
+  paging descriptions out of the `.sims3`, is dropped: a description is referenced by id from everywhere, so a
+  no-mod load would show broken relationships and family trees, not just bare lots (§2.2).
+- **The idea needs one change to work: no event log.** A seed-only Sim has, by construction, no state that the
+  player, EA or another mod caused. The moment such state would exist, the Sim's whole household becomes a normal
+  EA household ("promotion", §1.3) and EA saves it from then on. So nothing has to be logged per Sim and the
+  sidecar keeps what Rodney asked for: one seed and one generator version per world. The time is the save's own
+  clock.
+- **Gains are real only on big worlds** (§5). On a 2048 m EA world descriptions are 1.0-2.3% of the save folder
+  [measured]: not worth it. On a filled 8192 m world (16 towns): 14-37 MB of script stream not built at each save,
+  about 12-30 s of the save's script walk, 4-11 MB of save file, and 26-139 MB of managed memory [inferred, D0
+  measures it]. The stronger reason is that an 8192 m world must be born paged (Atlas docs/007 §0): its population
+  cannot first exist as 4,000 EA descriptions either.
+- **Needs Rodney's answer (Q1, §7):** without the mod, far towns of an Atlas world load with no residents (only
+  promoted households are there). Atlas docs/007 already accepts far lots without furniture in that case.
+- **First static check: S1** (§6.2), 1-2 h, decompiled script only: can a household and its descriptions be
+  created without EA's random stream and with chosen ids, and removed again with nothing left in a global list.
+
+## 1. What must stay exact
+
+### 1.1 Three classes of far-Sim state
+
+| Class | Examples | Function of (seed, time, inputs)? | Kept where |
+|---|---|---|---|
+| A. Generated | who lives on a lot, names, looks, traits, age, job, family inside the household; needs curve, day plan, place (docs/345 §6) | yes: `G(seed, lot, t)` and `F(seed, t)` | nowhere |
+| B. World inputs | weather, season, holiday, venue hours, tuning (docs/345 I5, I6, I10) | recorded or re-read; the same for every Sim | sidecar `H` ring (docs/343), tuning |
+| C. Caused from outside | relationship with a household Sim, phone call, marriage, job change, death, gift, inventory, money; EA story progression writes; NRaas StoryProgression writes; CAS and Edit Town edits | **no** | EA's `SimDescription` in the `.sims3` |
+
+`F(t)` of docs/345 has no memory: the plan of a day depends on that day's draws and inputs only (docs/345 §7.1,
+§7.3). The only history it carries is `ep`, `rev` and the drift ledger. For a seed-only Sim all three are dropped:
+`ep` and `rev` are fixed at 0 and drift is not applied (cumulative values are closed forms of `t`, §1.2).
+
+### 1.2 The generator
+
+- **Slot = residential lot.** `G(seed, lotId, gen)` gives the household of that lot: 1-8 members with
+  `SimDescriptionId`s, names, age stages, traits, careers, relations inside the household, and an index into a
+  baked looks pool (§3.1).
+- **Time is closed form.** `gen = floor((t + offset(lot)) / lifespanTicks)`; inside a generation each member's age,
+  career level and skill levels are step functions of `t - genStart`. An elder past the lifespan is gone, and the
+  next generation of the lot takes over. No births, marriages or moves across households in the first version:
+  genealogy is closed inside the household, so no family link can point at a Sim that does not exist.
+- **Seed:** `seed = M(M(M(worldSeed) xor lotId) xor pg)`, mix `M` and `range(n)` exactly as docs/345 §8, with `pg` =
+  population generator version. Integer arithmetic only.
+- **Own tables only.** Name lists, trait and career weights are tables shipped with the mod, one frozen set per
+  `pg`. `G` never reads live tuning, so a tuning mod cannot change who exists.
+
+### 1.3 Promotion replaces the event log
+
+A generated household is in one of three states.
+
+| State | EA objects | In the `.sims3` | Leaves the state when |
+|---|---|---|---|
+| virtual | none | no | a viewer comes near (docs/355 boundary) |
+| transient | `Household` + descriptions (+ Sim objects when near), created from `G` at time `t` | only if still present at a save, see §2.3 | far again: evicted if the evict test passes, else promoted |
+| promoted | normal EA household | yes, EA's own record, for good | never (one way in the first version) |
+
+**Evict test** (run at go-far, on the Sim's safe point, docs/345 §5.4). The household goes back to virtual only if
+all hold:
+
+1. No member is household, selected or of unknown scope, and none ever was (shared predicate, both directions).
+2. No relationship, however small, with a Sim outside the household that is not itself transient. That covers every
+   household Sim and every EA Sim.
+3. No inbound reference from outside the household: genealogy, urnstone, situation, service or role assignment,
+   alarm with a member as owner, party or invite lists, another Sim's known-info lists (census list from S1).
+4. The **durable set** equals what `G(seed, lot, t)` gives now: name, traits, age stage, career and level, household
+   members, home lot, inventory empty, family funds inside the generated band, no occult, pregnancy, celebrity
+   level, degree or wish beyond the generated ones.
+5. Everything else is **forgettable**: motives, buffs, queue, place, outfit worn, conversation topics. The model
+   computes these again and overwrites nothing of the player's.
+
+Any failed line promotes the whole household. So: a player-caused event, an EA story progression write and an NRaas
+write are all handled by the same rule without hooking any of them. They can only land on EA objects, and a changed
+EA object fails the test and stays. That is exact by construction (memory rule "no gaps"): no writer has to be found.
+
+Relationships between two transient Sims of different households are forgettable (unseen NPC drift, allowed by the
+unseen-Sim rules); with docs/345 `farsimdrift` they would be bounded drift anyway.
+
+### 1.4 Log versus snapshot
+
+| Design | Per far Sim | Per sim day | Verdict |
+|---|---|---|---|
+| Seed + time + append-only event log | 0 | 4-8 transitions per Sim (docs/345 §7.2) at about 110 bytes per `E` line = 0.4-0.9 KB per Sim; 4,000 Sims = 1.8-3.5 MB per sim day | not needed: `F(t)` is memoryless, the `E` ring stays a diagnosis aid (docs/343, 2000 lines) |
+| Periodic snapshot + deltas | 64 + about 100 bytes (docs/345 §3.1) = 0.66 MB per snapshot at 4,000 Sims | deltas as above | breaks the 1 MB block cap of docs/343 §10 on its own |
+| **Seed + time + promotion** | **0** | **0 for Sims; world inputs only: `H` ring, capped at 512 lines, about 30 KB** | chosen |
+
+Sidecar content for this feature: the `W` line that docs/343 already has (`seed`, `ticks`) and one more model
+version, `pg`, in `mv`. Nothing per Sim, nothing per lot.
+
+## 2. The hard constraint: the `.sims3` is what EA would write
+
+### 2.1 The three options
+
+| | (a) generated region population | (b) EA Sim frozen at go-far | (c) descriptions paged out like lots |
+|---|---|---|---|
+| Sim exists in EA's save | no, until promoted | yes, always | no while far |
+| Save size win | yes | none | yes |
+| Memory win | yes | Sim object only (docs/344 L2) | yes |
+| CPU win | yes | yes (docs/345) | yes |
+| `.sims3` is pure EA data | yes | yes | yes, but with ids pointing at nothing |
+| Loads without the mod | yes: far towns unpopulated, promoted households present | yes, complete | no: relationships, genealogy, urnstones and 788 `SimDescription.Find*` sites (docs/344 §4) meet missing Sims |
+| Status | **this doc** | built as docs/345 / 354 | dropped |
+
+(c) differs from paged furniture in one point: a chair is referenced by its lot, a Sim by id from the whole world.
+The only EA Sims that could be paged safely are those with no inbound reference and no changed durable state, and
+those are worth nothing to keep exact. If measurement D0 (Atlas docs/012) shows descriptions are heavy, the EA-exact
+compact form is EA's own `MiniSimDescription` (218-222 bytes in the save [measured, §5.1], used by EA for Sims of
+other worlds, docs/324 §5.1). Level 2 of Atlas docs/019 (region worlds behind a world switch) gets that form from
+EA for free.
+
+### 2.2 What the save holds under (a)
+
+- Virtual households: nothing.
+- Promoted households: EA's normal records, written by EA, loadable anywhere.
+- No field of ours, no marker class, no changed format. `SimDescriptionId`s of generated Sims are values from `G`
+  instead of EA's random draw; an id is an opaque 64-bit number to EA [inferred, S1 checks the id source and the
+  collision test].
+
+### 2.3 Saves, loads and a lost sidecar
+
+- **At a save** (hub of docs/353, hard flush): every transient household that passes the evict test and has no Sim
+  near a viewer is evicted first, with EA's own destroy calls. Those that are near, or fail the test, are promoted
+  and EA writes them. So a save never contains a half-owned Sim, and no repair line is needed.
+- **Promoted is recognised from EA state, not from our files:** a residential lot with an EA household is not a
+  generator slot. `G` is asked only for lots that EA holds as empty. No tombstone list exists that could be lost.
+- **A promoted household that EA later removes** (all dead, moved out by story progression): the lot is empty
+  again and the lot's current generation moves in. It reads as new people moving in.
+- **Sidecar lost or stale** (docs/343 §5): the world gets a new seed. Promoted households are untouched, because
+  they are in the `.sims3`. Virtual households come out different: strangers the player never dealt with are other
+  strangers. Nothing the player caused is lost.
+- **Load without the mod, then save, then load with it:** the same as above; EA has kept every promoted household.
+
+## 3. Determinism risks
+
+| Risk | Answer |
+|---|---|
+| EA random numbers at go-live | Creating a Sim with EA's townie generator draws from `RandomUtil` and would give another person each time. `G` produces every field itself and sets it through EA setters; looks come from a baked pool (§3.1). No call into `RandomUtil`, `RandomGen` or `System.Random` (docs/345 H1, H2). S1 lists every draw inside the create path that we cannot avoid |
+| Mono float differences | No float in `G` or `F`. A float field EA needs (genetic sliders, weights) is set from `k / 256`, exact in any float mode |
+| A new mod version changes the generator | `pg` is part of the seed and is stored per world in the sidecar. Every released `pg` keeps its frozen tables and its code path for good; a world keeps the `pg` it was created with. Selftest: golden vectors per `pg` (ids and a field hash for fixed seeds), on Steam 1.67 and EA 1.69 |
+| Looks pool changes | the pool is versioned with `pg`; a pool entry is never edited, only added under a new `pg` |
+| Household rule | A seed-only Sim has no `SimDescription`, so it cannot be in the household or be selected. Joining a household needs an EA object, and evict test line 1 keeps it promoted. Unknown scope = promoted. `[Experimental] HouseholdToo` does not apply (creates and removes Sims) |
+| Sims referenced by household Sims | A reference can only be made to an EA object. Evict test lines 2 and 3 keep every referenced Sim. Safety net for ids kept as numbers: a `SimDescription.Find` miss (the miss path of docs/359 §4) asks `G` whether the id belongs to a virtual household of this world, creates it and promotes it. Counter `seedFindMiss` should stay 0 |
+| EA story progression sees empty lots | far residential lots look empty to EA, so EA may move households into them (S2). If it does, the lot is simply consumed (§2.3), but a flood would undo the gain: counter `seedLotTakenByEa` per sim week, and EA's move-in is limited for far lots only if S2 shows a clean switch |
+| NRaas StoryProgression and other mods | they walk EA's lists, never see a virtual household, and cannot write one. A write to a transient household promotes it (§1.3). Same empty-lot question as above for NRaas immigration |
+| Tuning or pack set changes | `G` uses its own tables. A generated trait, career or outfit that is not installed (pack removed) is replaced by the table's base-game fallback, chosen by the same draw |
+| Two creates at once | `SimDescription.Instantiate` can collide with a deferred age-up (docs/512, docs/324 §5.1). Generated Sims never have a deferred age-up: age stage is set before create |
+| Leaks | create and evict must return managed bytes and every list entry (memory rule "no leaks in new builds"): counters `seedHouseholdsLive`, `seedDescsLive`, `seedEvictLeft` (must be 0 after quit to menu) |
+
+### 3.1 Looks pool
+
+EA's CAS code builds an outfit from random genetics and is slow. So looks are baked once, by the Atlas authoring
+tool, in game, with EA's own generator: a few hundred outfit sets per age and gender, stored as EA outfit
+resources in the region's base pack (read-only, shared by all saves, never in a save or in the sidecar). `G` picks
+by index and sets hair and skin colour from draws. Size: a sim outfit resource is 3-4 KB in our saves [measured,
+§5.1], so 500 looks with five outfit categories are about 10 MB of pack on disk [inferred].
+
+## 4. Fit with the other far work
+
+- **docs/345:** a transient Sim is an ordinary far-machine Sim. A virtual one is evaluated by the same `F`, from a
+  record without a `SimDescription` (this is Atlas docs/019 open point 3; the plan inputs come from `G` instead of
+  the description).
+- **docs/355:** go-live gains one step in front of line 1, "create household from `G`", inside the same budget and
+  time-to-view order. The create is the expensive part (docs/324: 15-30 ms per Sim object, description cost
+  unmeasured), so households are created one ring earlier than Sims are instantiated.
+- **docs/350 / 358 (`FarLight`, `FarHold`):** unchanged. A virtual household owns no alarms; `FarHold` holds a
+  transient Sim's timers like any far Sim's, and evict test line 3 covers timers that outlive the hold.
+- **Atlas docs/007:** a virtual household's lot is a paged lot. Page-in of the lot and create of its household
+  are one unit, ordered lot first.
+- **Atlas docs/019 §H:** virtual Sims cost nothing in budget B. A D3 square holds about 16 descriptions (250 per
+  town over 16 squares), 0.1-0.6 MB [inferred], against 12-27 MB of lot content.
+- **Atlas docs/019 §4.3 (split household):** a frozen world's virtual households cost nothing to freeze: `F` and `G`
+  are functions of that world's own clock.
+
+## 5. Gains
+
+### 5.1 Measured: a description in the save
+
+Offline, with `readObjs` of `tools/harness/save-sources.ts` over the script state (resource `0x06B981ED`) of four
+harness saves. Records are summed per class and classes sorted into "description side" (CAS, skills, careers,
+relationships, life events, wishes, traits, households) and "Sim object side" (`Actors.Sim`, autonomy, motives,
+queue, buffs) by class name. Low end = named records only; high end = with a proportional share of the untyped
+array and string records (14-16% of the stream). The class sorting is by name, not by reference walk [inferred].
+
+| Save | Descriptions / mini / Sim objects | Script state, MB (packed) | Per description, KB | Per Sim object, extra KB | Description share of script state | of the save folder |
+|---|---|---|---|---|---|---|
+| Sunset Valley, fresh | 142 / 6 / 67 | 6.0 (1.7) | 4.7-5.6 | 12.0-14.4 | 10.7-12.9% | 1.0% |
+| Sunset Valley, aged | 241 / 108 / 96 | 8.2 (2.6) | 6.6-8.2 | 10.5-12.9 | 19.0-23.5% | 2.0% |
+| Isla Paradiso, aged | 266 / 169 / 96 | 7.0 (2.1) | 3.7-4.5 | 8.8-10.6 | 13.7-16.5% | 1.4% |
+| Bridgeport, aged | 264 / 291 / 100 | 9.0 (2.8) | 7.6-9.3 | 10.9-13.4 | 21.6-26.6% | 2.3% |
+
+- The `SimDescription` record itself is 640 bytes; the rest is life events, wishes, genetics, skills,
+  relationships. The 99 descriptions Sunset Valley gained while aging cost 9.4 KB each.
+- A `MiniSimDescription` is 218-222 bytes: 17-43 times smaller.
+- Description-side records are 13-32% of the named records (86-249 records per description). 35-55 households
+  per town.
+- Sim portraits (`0x0580A2CE`) are 13-16 KB each but exist for 34-101 Sims per save only.
+- Script state packs to 29-31% in the save.
+
+### 5.2 Scaling [inferred from §5.1, linear in population]
+
+Per town of about 250 descriptions: 1.0-2.5 MB of script stream, 0.3-0.7 MB of save file. Far share from Atlas
+docs/007 §9 (93% at 4096 m, 98% at 8192 m; taken as all towns but one).
+
+| | 2048 m | 4096 m | 8192 m | 4 region worlds of 8192 m |
+|---|---|---|---|---|
+| Towns / descriptions | 1 / 250 | 4 / 1,000 | 16 / 4,000 | 64 / 16,000 |
+| Far descriptions, all virtual | 0 | 750 | 3,750 | 15,750 |
+| Script stream not built per save, MB | 0 | 3-7 | 14-37 | 14-37 (only the loaded world is saved) |
+| Writer tables not built (40 bytes per record, Atlas docs/007 §9), MB | 0 | 2-8 | 10-39 | same |
+| Save file smaller, MB | 0 | 0.9-2.1 | 4-11 | 4-11 per world file |
+| Save time, script walk (6.3 s per town today, docs/15; description share 13-32%), s | 0 | 2-6 | 12-30 | same |
+| Load time | - | - | same share of the script read, unmeasured | - |
+| Managed memory, at 7-37 KB live per description (2-4 times the stream, unmeasured), MB | 0 | 5-28 | 26-139 | 26-139; other worlds are not in memory anyway |
+| Sidecar, bytes | - | one `W` line | one `W` line | one `W` line per world |
+
+Per far Sim: 0 bytes in the save, 0 in the sidecar, 0 in memory while virtual, against 3.7-9.3 KB of stream and
+an unmeasured 7-37 KB of memory for a full `SimDescription`. Atlas docs/012 row 9 estimates descriptions and
+households at +75-300 MB for 16 towns; the measured stream size points at the lower half. D0 settles it.
+
+What the numbers do not show: promoted households come off the gain. Aged Sunset Valley has 341 relationship
+records for 241 Sims after EA story progression and play, so most residents of a town the household lives in end up
+referenced. That is the town the household is in. For towns the household only passes through, the shadow run
+(P3) counts promotions per sim week.
+
+## 6. Phases, effort, kill criteria
+
+### 6.1 Phases
+
+Wall-clock for Claude with agents. Starts after Atlas docs/007 P1 and the docs/354 shadow build have run, and on
+the purpose-built test world (no 4096 m loads before it exists).
+
+| Phase | Work | Effort | Game runs |
+|---|---|---|---|
+| P0 | S1 and S2 static reads (§6.2); D0 managed bytes per description (Atlas docs/012); Rodney's Q1 | 2-3 h | 1 job (D0) |
+| P1 | `G` in ts3fixes: mix, tables for `pg` 1, golden-vector selftest on both editions | 2-4 h | 0 |
+| P2 | Looks pool bake in the Atlas authoring tool; pool reader | 4-8 h | 2 jobs |
+| P3 | Shadow on an EA world: create a generated household on an empty lot far from the household, let it go live, run the evict test, evict; counters for promotions per sim week, create and evict cost, bytes returned | 6-10 h | 4 jobs |
+| P4 | Join with paged lots and the far machine (virtual record without a description); save hub step; save test matrix (memory rule "save change matrix") | 8-12 h | 6-8 jobs |
+
+Total about 22-37 h of agent work and 13-15 live jobs. Default off throughout (`[Far] SeedPopulation`); Atlas
+worlds only: on an EA world the generator has no lots.
+
+### 6.2 First static checks (no game run)
+
+- **S1** (first, 1-2 h, decompiled script assemblies):
+  1. Create path: can `Household` and `SimDescription` be built field by field with a given `SimDescriptionId`
+     and given outfit keys, and which calls on that path draw from `RandomUtil` or assign a new id.
+  2. Remove path: what `Household.Destroy` / `SimDescription.Dispose` leave behind. Every global list that holds a
+     description or household (household list, description lookups, `MiniSimDescription` table, genealogy, portrait
+     cache, the docs/359 index).
+  3. The inbound-reference census for evict test line 3: every class with a field of type `SimDescription`, `Sim`
+     or `Household`, or a Sim id as `ulong`.
+- **S2** (1 h, same agent): where EA story progression and NRaas StoryProgression pick empty lots for move-ins,
+  and what they count as the town's population.
+
+### 6.3 Kill criteria
+
+1. S1: a household cannot be created without EA random draws we cannot avoid or with chosen ids, or removal
+   leaves an entry we cannot clear -> stop. Fallback worth one more check: EA's household import from the bin with
+   baked household files instead of `G`.
+2. Rodney's Q1 is "the population must be there without the mod" -> (a) is dead; only docs/345 remains.
+3. D0: far descriptions on 8192 m under 50 MB live **and** under 5 s of save time -> not a memory item. Keep it only
+   if a world born paged needs the generator as its population source (Atlas docs/012 open 2).
+4. P3: more than 10% of a town's lots promoted per sim week while the household only passes through -> one rework
+   of the durable set, then park.
+5. Any golden-vector difference between editions, machines or two runs -> stop until explained.
+6. Any household counter non-zero, or any difference a household Sim can observe in a promoted Sim before and after
+   a save and load -> stop.
+7. Create plus evict of 100 households does not return managed bytes within the run-to-run spread -> no eviction;
+   then the cost bound is "every household ever seen" and criterion 4 decides.
+8. S2: EA or NRaas fills far lots faster than one per sim week and there is no clean switch -> the generator
+   yields to them (lots consumed), gain recounted.
+
+## 7. Open
+
+| # | Question | Who |
+|---|---|---|
+| Q1 | **Rodney:** is it acceptable that an Atlas world loaded without the mod shows far towns with no residents (promoted households only)? Recommended: yes, same as far lots without furniture (Atlas docs/007 §5) | Rodney |
+| Q2 | Is choosing `SimDescriptionId` values ourselves inside "never write the `.sims3` differently than EA would"? Taken as yes: EA writes the same field with a random value. If no, ids come from EA and a `Find` miss cannot be resolved (the safety net of §3 goes, the evict test stays) | Rodney, after S1 |
+| Q3 | Cross-household life in the generator (marriage, births, moves) as closed forms of `t`: later version, new `pg` | builder, after P3 |
+| Q4 | Demotion of a promoted household that the player has not touched for long: not designed, would need proof that the durable set is back at `G` | - |
+| Q5 | Service NPCs, role Sims and homeless townies stay EA's (docs/324 §5.1); whether far regions need their own role Sims | P4 |
+
+## 8. Method
+
+- §5.1: scratch script over `Documents\Electronic Arts\The Sims 3\Saves\Baseline-*`, using the repo's `readObjs`
+  and `readIndex`; byte sums per class checked against the record total by assertion. Not committed (scratch).
+- Everything else: reading the docs listed at the top. No address, no decompiled method was read new for this doc;
+  claims about EA code are cited from those docs or marked [inferred] and listed in docs/51 §631.
