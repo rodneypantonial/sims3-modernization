@@ -342,7 +342,7 @@ only changes are spelled out. **Repo:** Mod = this repo; Atlas = Boundless Atlas
 | ID | Repo | Goal | M | Est | Dep | Gate |
 |---|---|---|---|---|---|---|
 | RX-1 | Mod | Sim / object loop entry map, go-home entry | F>O | 60 | - | every row has an address or method [verified] |
-| RX-2a | Mod | World-wide query census, EA scripts | F>O | 60 | - | every site classified; choke points named |
+| RX-2a | Mod | World-wide query census, EA scripts. **Done 2026-11-26: docs/356** (object half by type in docs/344 §3; 1,270 sites classified in `docs/data/world-query-census.csv` by `tools/world-query-census.ts`; second native choke point `0xD74C00` for counts; 88 types on the materialise list; 6 open points in its §7, none for Rodney) | F>O | 60 | - | every site classified; choke points named |
 | RX-2b | Mod | Same for the top-100 mods | F>S | 60 | RX-2a | every mod row classified or "none" |
 | RX-3 | Mod | Instantiation and destroy path, id allocation | F>O | 60 | - | create-with-id answered yes / no [verified] |
 | RX-4 | Mod | Save / load object ids, load skip | F>O | 60 | - | id stability answered [verified] |
