@@ -401,4 +401,6 @@ them, so the heap grows less afterwards (docs/541 §0). The peak during the load
 2. Which request triggers each main heap core at load: `[MemDiag] AllocSitesOwners` on that load (Atlas M2).
 3. Live rig pose cores (one read of the core list at `0x11CD8C0`).
 4. Readers of `AllowImpostorUnload`, and bytes per shown imposter (not on this path).
+
+*Correction 2026-11-26 (Boundless Atlas `docs/021-s1-imposter-fog-camera.md` §5, §11 item 3): `AllowImpostorUnload` has a reader. `LotRenderer+0x396` = `imposter+0x26` is read in `0xAD9F80` and `0xADA2B0` and passed as the third argument of the model setter `0x6F4860` [verified]. It is a load-mode switch (False: model loaded at once; True: load deferred), not a distance unload.*
 5. EA 1.69 addresses.
