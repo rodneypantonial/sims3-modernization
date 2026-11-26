@@ -1,0 +1,300 @@
+{
+  "note": "atlas-loader-a-1126: Boundless Atlas docs/023 §9 build A (own page-in path for region lots), one job on Sunset Valley. NOT RUNNABLE ON MASTER YET: the job key extraAsi comes with branch feature/atlas-p0-load-1126 (dry-run verified against that branch's queue.ts on 2026-11-26). Never run. Atlas build from branch feature/loader-a-1126 (docs/023 §9.9), asi bytes pinned by extraAsi.sha256, script half as mod set game-copy/mod-sets/atlas-loader-a. Three lots by object count; per lot cycle 1 EA's path (in), cycle 2 loader A (loadA), cycle 3 EA's path again: cycle 3 is the warm-cache timing pair for cycle 2. Verdict: every RESULT PASS (loader A gives the same census and no dangling reference as EA's path, docs/023 kill criterion 4 not hit); the timer lines are recorded, not gated. A RESULT REFUSED is not kill evidence (no lot was pageable at that moment); rerun.",
+  "agentPackage": "game-copy/ts3agent.package.m1126",
+  "stopQueueOnFail": false,
+  "regexCases": {
+    "^ts3native 0\\.36\\.306-m1126b ": {
+      "match": [
+        "ts3native 0.36.306-m1126b 2026-11-26 10:00:00"
+      ],
+      "noMatch": [
+        "ts3native 0.36.305-m1124d 2026-11-24 13:40:00",
+        "ts3native 0.36.306-m1126 2026-11-26 10:00:00"
+      ]
+    },
+    "^paged lots: probe on \\(Probe=1, FarM=250\\), 22 internal calls registered, ": {
+      "match": [
+        "paged lots: probe on (Probe=1, FarM=250), 22 internal calls registered, command file atlas-cmd.txt next to the asi"
+      ],
+      "noMatch": [
+        "paged lots: off (Probe=0)",
+        "paged lots: probe on (Probe=1, FarM=250), 17 internal calls registered, command file atlas-cmd.txt next to the asi"
+      ]
+    },
+    "^p1 self-check: PASS \\(\\d+ checks, 0 failed\\), page format version 1, header 64 bytes$": {
+      "match": [
+        "p1 self-check: PASS (30 checks, 0 failed), page format version 1, header 64 bytes"
+      ],
+      "noMatch": [
+        "p1 self-check: FAIL (30 checks, 1 failed), page format version 1, header 64 bytes"
+      ]
+    },
+    "^loadA self-check: PASS \\(\\d+ checks, 0 failed\\)$": {
+      "match": [
+        "loadA self-check: PASS (16 checks, 0 failed)"
+      ],
+      "noMatch": [
+        "loadA self-check: FAIL (16 checks, 2 failed)",
+        "p1 self-check: PASS (30 checks, 0 failed), page format version 1, header 64 bytes"
+      ]
+    },
+    "^loader A: on \\(LoaderA=1, BudgetMs=3\\), shape 10/10$": {
+      "match": [
+        "loader A: on (LoaderA=1, BudgetMs=3), shape 10/10"
+      ],
+      "noMatch": [
+        "loader A: SKIP, loadA takes EA's path (LoaderA=1, BudgetMs=3), shape 9/10, first mismatch at a listed site",
+        "loader A: off (LoaderA=0), loadA takes EA's path; shape 10/10"
+      ]
+    },
+    "^p1: RESULT PASS inspect lots \\d+ pageable [1-9]\\d* auto 0x[0-9A-F]{16}$": {
+      "match": [
+        "p1: RESULT PASS inspect lots 92 pageable 31 auto 0x00000000004F3A21"
+      ],
+      "noMatch": [
+        "p1: RESULT PASS inspect lots 92 pageable 0 auto 0x0000000000000000",
+        "p1: RESULT REFUSED native probe off"
+      ]
+    },
+    "^p1: RESULT PASS out lot 0x[0-9A-F]{16} objects [1-9]\\d*$": {
+      "match": [
+        "p1: RESULT PASS out lot 0x00000000004F3A21 objects 214"
+      ],
+      "noMatch": [
+        "p1: RESULT FAIL page-out write -21 (lot untouched)",
+        "p1: RESULT PASS out lot 0x00000000004F3A21 objects 0"
+      ]
+    },
+    "^p1: RESULT PASS drop [1-9]\\d*$": {
+      "match": [
+        "p1: RESULT PASS drop 214"
+      ],
+      "noMatch": [
+        "p1: RESULT FAIL drop left 3 objects (page-in will report the id clashes)"
+      ]
+    },
+    "^p1: RESULT PASS in$": {
+      "match": [
+        "p1: RESULT PASS in"
+      ],
+      "noMatch": [
+        "p1: RESULT FAIL page-in -21",
+        "p1: RESULT PASS loadA path A"
+      ]
+    },
+    "^p1: RESULT PASS loadA path A$": {
+      "match": [
+        "p1: RESULT PASS loadA path A"
+      ],
+      "noMatch": [
+        "p1: RESULT PASS loadA path EA",
+        "p1: RESULT FAIL loadA -31",
+        "p1: RESULT PASS in"
+      ]
+    },
+    "^p1: RESULT PASS status stage 3 lot 0x[0-9A-F]{16} loadA state 0 path 2$": {
+      "match": [
+        "p1: RESULT PASS status stage 3 lot 0x00000000004F3A21 loadA state 0 path 2"
+      ],
+      "noMatch": [
+        "p1: RESULT PASS status stage 3 lot 0x00000000004F3A21 loadA state 3 path 2",
+        "p1: RESULT PASS status stage 3 lot 0x00000000004F3A21 loadA state 0 path 1"
+      ]
+    },
+    "^loadA status: LoaderA=1 shape ok, state 0, last path A, ": {
+      "match": [
+        "loadA status: LoaderA=1 shape ok, state 0, last path A, lot 0x00000000004F3A21, parked 0, released 0, pending 0, lost 0, per tick 8, budget 3 ms"
+      ],
+      "noMatch": [
+        "loadA status: LoaderA=1 shape FAIL, state 0, last path EA, lot 0x0000000000000000, parked 0, released 0, pending 0, lost 0, per tick 4, budget 3 ms"
+      ]
+    },
+    "^loadA dispatch: loader A, W1 on a worker, budget 3 ms, ": {
+      "match": [
+        "loadA dispatch: loader A, W1 on a worker, budget 3 ms, base tick 8.40 ms"
+      ],
+      "noMatch": [
+        "loadA dispatch: EA's path (LoaderA=0)"
+      ]
+    },
+    "^loadA: call \\d+\\.\\d\\d ms, [1-9]\\d* bound proxies parked in ": {
+      "match": [
+        "loadA: call 41.30 ms, 212 bound proxies parked in 0.08 ms"
+      ],
+      "noMatch": [
+        "loadA: call 41.30 ms, 0 bound proxies parked in 0.01 ms",
+        "loadA: no park (the list tail moved or the list is not sane); EA inits the lot on the next tick"
+      ]
+    },
+    "^p1 time loadA: w1 \\d+\\.\\d\\d \\(worker\\) wait \\d+\\.\\d\\d call \\d+\\.\\d\\d park \\d+\\.\\d\\d ms \\([1-9]\\d* nodes\\), release \\d+ ticks, .*, lost 0, ": {
+      "match": [
+        "p1 time loadA: w1 1.20 (worker) wait 16.70 call 41.30 park 0.08 ms (212 nodes), release 9 ticks, last batch 32, init excess 24.10 ms (largest tick 4.20, budget 3), scene 2.10 ms, lost 0, imposter byte put back 0 times, total 260.00 ms"
+      ],
+      "noMatch": [
+        "p1 time loadA: w1 1.20 (worker) wait 16.70 call 41.30 park 0.08 ms (212 nodes, not parked), release 0 ticks, last batch 4, init excess 0.00 ms (largest tick 0.00, budget 3), scene 2.10 ms, lost 0, imposter byte put back 0 times, total 60.00 ms",
+        "p1 time loadA: w1 1.20 (worker) wait 16.70 call 41.30 park 0.08 ms (212 nodes), release 9 ticks, last batch 32, init excess 24.10 ms (largest tick 4.20, budget 3), scene 2.10 ms, lost 3, imposter byte put back 0 times, total 260.00 ms"
+      ]
+    },
+    "^p1: RESULT PASS verify objects [1-9]\\d*$": {
+      "match": [
+        "p1: RESULT PASS verify objects 214"
+      ],
+      "noMatch": [
+        "p1: RESULT FAIL verify census differs (3 lines)",
+        "p1: RESULT FAIL verify dangling 2"
+      ]
+    },
+    "^p1: RESULT PASS clean \\d+ files$": {
+      "match": [
+        "p1: RESULT PASS clean 3 files"
+      ],
+      "noMatch": [
+        "p1 clean: 3 files removed under the page root"
+      ]
+    },
+    "^p1 imposter: lot\\+0xBA \\d+ after page-in, ": {
+      "match": [
+        "p1 imposter: lot+0xBA 0 after page-in, unchanged from 0"
+      ],
+      "noMatch": [
+        "p1 imposter: lot+0xBA 1 after drop, put back to 0"
+      ]
+    },
+    "^p1 time in: file \\d+\\.\\d\\d open \\d+\\.\\d\\d table \\d+\\.\\d\\d load \\d+\\.\\d\\d \\(begin ": {
+      "match": [
+        "p1 time in: file 1.20 open 0.85 table 0.10 load 41.30 (begin 6.10 create 22.00 end 13.20, ea 18.90) names 0.40 scene 2.10 ms; 130 objects, list 61200 B, script 54800 B"
+      ],
+      "noMatch": [
+        "p1 time init: tick after page-in 12.40 ms, base 3.10 ms (20 ticks), gc 4 / 5 / 5"
+      ]
+    },
+    "^p1 time init: tick after page-in \\d+\\.\\d\\d ms, base \\d+\\.\\d\\d ms \\(20 ticks\\), gc \\d+ / \\d+ / \\d+": {
+      "match": [
+        "p1 time init: tick after page-in 12.40 ms, base 3.10 ms (20 ticks), gc 4 / 5 / 5"
+      ],
+      "noMatch": [
+        "p1 time in: file 1.20 open 0.85 table 0.10 load 41.30 (begin 6.10 create 22.00 end 13.20, ea 18.90) names 0.40 scene 2.10 ms; 130 objects, list 61200 B, script 54800 B"
+      ]
+    },
+    "^p1 mem reuse: private committed after page-in ": {
+      "match": [
+        "p1 mem reuse: private committed after page-in 1510.2 MB (cycle 1) -> 1512.0 MB (cycle 2), +0.12%: within 5% (recorded, not a gate; main-heap core count not read)"
+      ],
+      "noMatch": [
+        "p1 mem after in: private committed 1510.2 MB in 4012 regions, free 1900.0 MB, largest free run 610.0 MB"
+      ]
+    },
+    "^loadA dispatch: EA's path ": {
+      "match": [
+        "loadA dispatch: EA's path (W1 refused the page)"
+      ],
+      "noMatch": [
+        "loadA dispatch: loader A, W1 on a worker, budget 3 ms, base tick 8.40 ms"
+      ]
+    },
+    "^loadA: no park ": {
+      "match": [
+        "loadA: no park (the list tail moved or the list is not sane); EA inits the lot on the next tick"
+      ],
+      "noMatch": [
+        "loadA: call 41.30 ms, 212 bound proxies parked in 0.08 ms"
+      ]
+    },
+    "released nodes still at state 0 after": {
+      "match": [
+        "loadA: 3 released nodes still at state 0 after 600 ticks; finishing anyway"
+      ],
+      "noMatch": [
+        "loadA: abort: 3 parked nodes released at once (0 lost)"
+      ]
+    },
+    "^loadA: .*parked nodes released at once": {
+      "match": [
+        "loadA: the lot was made active: 40 parked nodes released at once (0 lost)",
+        "loadA: abort: 3 parked nodes released at once (0 lost)"
+      ],
+      "noMatch": [
+        "loadA: call 41.30 ms, 212 bound proxies parked in 0.08 ms"
+      ]
+    },
+    "native fault ": {
+      "match": [
+        "p1: native fault 0xC0000005 at 0x00D80C26 in LoadA, step 'lot object load (vtable +0x24)'. The world may be damaged: do not save."
+      ],
+      "noMatch": [
+        "p1: RESULT PASS in"
+      ]
+    },
+    "DAMAGED": {
+      "match": [
+        "p1: DAMAGED (loadA -31: the lot may be partly created or not initialised): every later command is refused. Do not save this session; restart the game."
+      ],
+      "noMatch": [
+        "p1: RESULT PASS verify objects 214"
+      ]
+    }
+  },
+  "jobs": [
+    {
+      "id": "atlas-loader-a-sv",
+      "note": "[est 55 min] Atlas docs/023 §9 build A on Sunset Valley (Baseline-SV): inspect, then three cycles (EA in, loader A loadA + status, EA in) of page-out, drop, page-in and verify on each of three pageable lots picked by object count (10th percentile, median, largest), EA save, in-session reload, verify, clean. Pass: every step logs RESULT PASS in atlas.log, loadA takes path A three times with every bound proxy parked and none lost, no script error. First run of loader A: a fault names its step in atlas.log and the session then refuses every later command.",
+      "asi": "game-copy/ts3native.asi.m1126b",
+      "iniBase": "game-copy/ts3native.ini.m1126b",
+      "fixesPackage": "game-copy/ts3fixes.package.m1126b",
+      "pinReason": "master set m1126b (0.36.306-m1126b asi + ini, ts3fixes m1126b, agent m1126); no sims3-modernization code change in this lane. Extra module: boundless-atlas atlas.asi with the paged-lot probe and loader A (game-copy/atlas-loader-a/atlas.asi, bytes pinned by extraAsi.sha256) and its script half as mod set game-copy/mod-sets/atlas-loader-a.",
+      "save": "Baseline-SV",
+      "modSet": "game-copy/mod-sets/atlas-loader-a",
+      "rewind": false,
+      "noiseCheck": false,
+      "scriptErrorsMax": 0,
+      "timeoutMin": 110,
+      "extraAsi": {
+        "asi": "game-copy/atlas-loader-a/atlas.asi",
+        "sha256": "22e187b284f8924aad5ed8c1db3ada10c3811c107ce879abc40e7cf62a993998",
+        "ini": {
+          "WorldSize.PhysicsRootM": 0,
+          "PagedLots.Probe": 1,
+          "PagedLots.FarM": 250,
+          "PagedLots.LoaderA": 1,
+          "PagedLots.BudgetMs": 3
+        },
+        "logRequire": {
+          "^paged lots: probe on \\(Probe=1, FarM=250\\), 22 internal calls registered, ": 1,
+          "^p1 self-check: PASS \\(\\d+ checks, 0 failed\\), page format version 1, header 64 bytes$": 1,
+          "^loadA self-check: PASS \\(\\d+ checks, 0 failed\\)$": 1,
+          "^loader A: on \\(LoaderA=1, BudgetMs=3\\), shape 10/10$": 1,
+          "^p1: RESULT PASS inspect lots \\d+ pageable [1-9]\\d* auto 0x[0-9A-F]{16}$": 1,
+          "^p1: RESULT PASS out lot 0x[0-9A-F]{16} objects [1-9]\\d*$": 9,
+          "^p1: RESULT PASS drop [1-9]\\d*$": 9,
+          "^p1: RESULT PASS in$": 6,
+          "^p1: RESULT PASS loadA path A$": 3,
+          "^loadA dispatch: loader A, W1 on a worker, budget 3 ms, ": 3,
+          "^loadA: call \\d+\\.\\d\\d ms, [1-9]\\d* bound proxies parked in ": 3,
+          "^p1 time loadA: w1 \\d+\\.\\d\\d \\(worker\\) wait \\d+\\.\\d\\d call \\d+\\.\\d\\d park \\d+\\.\\d\\d ms \\([1-9]\\d* nodes\\), release \\d+ ticks, .*, lost 0, ": 3,
+          "^p1: RESULT PASS status stage 3 lot 0x[0-9A-F]{16} loadA state 0 path 2$": 3,
+          "^loadA status: LoaderA=1 shape ok, state 0, last path A, ": 3,
+          "^p1: RESULT PASS verify objects [1-9]\\d*$": 10,
+          "^p1: RESULT PASS clean \\d+ files$": 1,
+          "^p1 imposter: lot\\+0xBA \\d+ after page-in, ": 9,
+          "^p1 time in: file \\d+\\.\\d\\d open \\d+\\.\\d\\d table \\d+\\.\\d\\d load \\d+\\.\\d\\d \\(begin ": 9,
+          "^p1 time init: tick after page-in \\d+\\.\\d\\d ms, base \\d+\\.\\d\\d ms \\(20 ticks\\), gc \\d+ / \\d+ / \\d+": 6,
+          "^p1 mem reuse: private committed after page-in ": 3
+        },
+        "logForbid": {
+          "^loadA dispatch: EA's path ": 0,
+          "^loadA: no park ": 0,
+          "released nodes still at state 0 after": 0,
+          "^loadA: .*parked nodes released at once": 0,
+          "native fault ": 0,
+          "DAMAGED": 0
+        }
+      },
+      "run": {
+        "repro": "atlas-loader-a-sv"
+      },
+      "logRequire": {
+        "^ts3native 0\\.36\\.306-m1126b ": 1
+      }
+    }
+  ]
+}
