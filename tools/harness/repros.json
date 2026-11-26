@@ -127498,5 +127498,477 @@
       }
     ],
     "expect": "no crash; final step passes (state done, rows >= 1); \"isweep done <pack> state done\" in ts3native.log; script errors from EA interactions are findings (scriptErrorsReport), a Ts3Fixes / Ts3Agent frame FAILs"
+  },
+  {
+    "id": "atlas-rings-fog-sv",
+    "memory": false,
+    "bug": "Boundless Atlas docs/029 rings build: does EA take our fog inputs at three camera distances, does the imposter pager veto, free and re-show far lots, and does the save guard allow a save with a paged lot and refuse one while a block is set?",
+    "fix": "none: a probe of atlas.asi 0.2.2-rings [Rings] Fog=1 ImposterPager=1 EdgeClouds=1 D1Rings=1, [PagedLots] Probe=1 SaveGuard=1, plus the Atlas script mod (mod set atlas-rings, build rings-1)",
+    "save": "Baseline-SV",
+    "note": "Never run (written 2026-11-26). D1Rings=1 on purpose: Sunset Valley is about 2 km wide, so with the default 4 nothing would be D0; with 1, lots more than one 512 m square from every viewer point are vetoed and the fog runs 0-512 m (thick on purpose, for the look). Viewer points: camera target, household, selected and unknown-scope Sims. Camera at three distances (about 40 m, 400 m, the 600 m-high corner view) with a status call each (logs EA's FogParams read-back) and a screenshot; then the target to two opposite corners so lots enter and leave D0 (veto, drop, reshow, shown lines). Save part: P1 page-out of a small lot and drop (the lot is paged), EA save Repro-atlas-rings-paged-1126 (allowed, paged=1), harness block on (Atlas.Rings.TestBlock true), EA save Repro-atlas-rings-refused-1126 (refused with code 4281420; EA's error dialog closed with OK), block off, P1 page-in and verify, clean. Both saves are TEMP_SAVE names; the refused one must not exist on disk. Household rule: household Sims are viewer points, the home and active lots are exempt, the pager only hides pictures; P1 refuses household lots; household autonomy off while the lot is out.",
+    "expect": "atlas.log: start line with all four switches on and shape 12/12, fog apply and four or more read-backs (at least one match), imposter veto / drop / reshow / shown lines, clouds effect line (or SKIP without Island Paradise), save allow with paged=1, a save refuse from harness-test, P1 drop / in / verify PASS, no FAULT. Screenshots near / mid / far / corner-a / corner-b for the fog and cloud look on the Apex bridge (recorded, not gated: Apex draws the frame).",
+    "steps": [
+      {
+        "cmd": "game_state",
+        "waitS": 20,
+        "note": "world loaded; the rings task starts with the world (script ready line)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.Rings.Status"
+        },
+        "waitS": 2,
+        "note": "counters at the start; first pager update and fog apply are logged by now"
+      },
+      {
+        "cmd": "camera",
+        "args": {
+          "pos": {
+            "x": 1000,
+            "y": 30,
+            "z": 1030
+          },
+          "target": {
+            "x": 1000,
+            "y": 0,
+            "z": 1000
+          }
+        },
+        "waitS": 10,
+        "note": "near: about 40 m from the target (zoom factor 0: near pair)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.Rings.Status"
+        },
+        "waitS": 2,
+        "note": "fog read-back near"
+      },
+      {
+        "cmd": "screenshot",
+        "args": {
+          "name": "atlas-rings-fog-near"
+        },
+        "waitS": 2,
+        "optional": true,
+        "note": "fog look near"
+      },
+      {
+        "cmd": "camera",
+        "args": {
+          "pos": {
+            "x": 1000,
+            "y": 250,
+            "z": 1300
+          },
+          "target": {
+            "x": 1000,
+            "y": 0,
+            "z": 1000
+          }
+        },
+        "waitS": 10,
+        "note": "mid: about 400 m from the target"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.Rings.Status"
+        },
+        "waitS": 2,
+        "note": "fog read-back mid"
+      },
+      {
+        "cmd": "screenshot",
+        "args": {
+          "name": "atlas-rings-fog-mid"
+        },
+        "waitS": 2,
+        "optional": true,
+        "note": "fog look mid"
+      },
+      {
+        "cmd": "camera",
+        "args": {
+          "pos": {
+            "x": 0,
+            "y": 600,
+            "z": 0
+          },
+          "target": {
+            "x": 1000,
+            "y": 0,
+            "z": 1000
+          }
+        },
+        "waitS": 15,
+        "note": "far: the corner view of camera-zoom-memory (the game clamps the height; zoom factor 1: far pair = ours)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.Rings.Status"
+        },
+        "waitS": 2,
+        "note": "fog read-back far"
+      },
+      {
+        "cmd": "screenshot",
+        "args": {
+          "name": "atlas-rings-fog-far"
+        },
+        "waitS": 2,
+        "optional": true,
+        "note": "fog and clouds look far"
+      },
+      {
+        "cmd": "camera",
+        "args": {
+          "pos": {
+            "x": 200,
+            "y": 300,
+            "z": 200
+          },
+          "target": {
+            "x": 300,
+            "y": 0,
+            "z": 300
+          }
+        },
+        "waitS": 20,
+        "note": "target to one corner: lots on the far side enter D0 (veto, drop), lots near this corner leave it"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.Rings.Status"
+        },
+        "waitS": 2,
+        "note": "pager counters, corner a"
+      },
+      {
+        "cmd": "screenshot",
+        "args": {
+          "name": "atlas-rings-corner-a"
+        },
+        "waitS": 2,
+        "optional": true,
+        "note": "far lots without imposters, cloud bank at the D1 border"
+      },
+      {
+        "cmd": "camera",
+        "args": {
+          "pos": {
+            "x": 1800,
+            "y": 300,
+            "z": 1800
+          },
+          "target": {
+            "x": 1700,
+            "y": 0,
+            "z": 1700
+          }
+        },
+        "waitS": 20,
+        "note": "target to the opposite corner: the vetoed lots come back (reshow, shown)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.Rings.Status"
+        },
+        "waitS": 2,
+        "note": "pager counters, corner b"
+      },
+      {
+        "cmd": "screenshot",
+        "args": {
+          "name": "atlas-rings-corner-b"
+        },
+        "waitS": 2,
+        "optional": true,
+        "note": "imposters back on the other side"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.PagedLots.Start",
+          "args": [
+            "inspect"
+          ]
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.PagedLots.State"
+          },
+          "all": [
+            {
+              "path": "pass",
+              "equals": true
+            },
+            {
+              "path": "command",
+              "equals": "inspect"
+            }
+          ],
+          "failOn": "failed",
+          "everyS": 2,
+          "maxS": 180
+        },
+        "note": "P1 read-backs and the list of pageable lots"
+      },
+      {
+        "cmd": "autonomy",
+        "args": {
+          "sim": "household",
+          "enabled": false
+        },
+        "note": "household Sims start nothing by themselves while a lot is out"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.PagedLots.Start",
+          "args": [
+            "out small"
+          ]
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.PagedLots.State"
+          },
+          "all": [
+            {
+              "path": "pass",
+              "equals": true
+            },
+            {
+              "path": "command",
+              "equals": "out small"
+            }
+          ],
+          "failOn": "failed",
+          "everyS": 2,
+          "maxS": 240
+        },
+        "note": "page-out of a small far lot"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.PagedLots.Start",
+          "args": [
+            "drop"
+          ]
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.PagedLots.State"
+          },
+          "all": [
+            {
+              "path": "pass",
+              "equals": true
+            },
+            {
+              "path": "command",
+              "equals": "drop"
+            }
+          ],
+          "failOn": "failed",
+          "everyS": 2,
+          "maxS": 180
+        },
+        "note": "the lot is now paged: atlas:saveguard paged ... on"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "Repro-atlas-rings-paged-1126"
+        },
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "save_in_progress",
+              "equals": false
+            }
+          ],
+          "everyS": 2,
+          "maxS": 180
+        },
+        "note": "save with a paged lot and no block: allowed (atlas:saveguard allow ... paged=1), lot+0xBA held if it was set"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.Rings.TestBlock",
+          "args": [
+            true
+          ]
+        },
+        "waitS": 1,
+        "note": "block source harness-test on"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "Repro-atlas-rings-refused-1126"
+        },
+        "waitS": 10,
+        "note": "refused at 0x742A50 (code 4281420); no until: EA's error dialog keeps the save flag until it is closed"
+      },
+      {
+        "cmd": "respond_dialog",
+        "args": {
+          "button": "OK"
+        },
+        "waitS": 3,
+        "optional": true,
+        "note": "close EA's save-failed dialog"
+      },
+      {
+        "cmd": "game_state",
+        "waitS": 2,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "save_in_progress",
+              "equals": false
+            }
+          ],
+          "everyS": 2,
+          "maxS": 60
+        },
+        "note": "the refused save is over"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.Rings.TestBlock",
+          "args": [
+            false
+          ]
+        },
+        "waitS": 1,
+        "note": "block off"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.PagedLots.Start",
+          "args": [
+            "in"
+          ]
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.PagedLots.State"
+          },
+          "all": [
+            {
+              "path": "pass",
+              "equals": true
+            },
+            {
+              "path": "command",
+              "equals": "in"
+            }
+          ],
+          "failOn": "failed",
+          "everyS": 2,
+          "maxS": 300
+        },
+        "note": "page-in, EA path: atlas:saveguard paged ... off"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.PagedLots.Start",
+          "args": [
+            "verify"
+          ]
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.PagedLots.State"
+          },
+          "all": [
+            {
+              "path": "pass",
+              "equals": true
+            },
+            {
+              "path": "command",
+              "equals": "verify"
+            }
+          ],
+          "failOn": "failed",
+          "everyS": 2,
+          "maxS": 240
+        },
+        "note": "census against the page header, dangling walk"
+      },
+      {
+        "cmd": "autonomy",
+        "args": {
+          "sim": "household",
+          "enabled": true
+        },
+        "note": "household autonomy back on"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.PagedLots.Start",
+          "args": [
+            "clean"
+          ]
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.PagedLots.State"
+          },
+          "all": [
+            {
+              "path": "pass",
+              "equals": true
+            },
+            {
+              "path": "command",
+              "equals": "clean"
+            }
+          ],
+          "failOn": "failed",
+          "everyS": 2,
+          "maxS": 60
+        },
+        "note": "removes the page files"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.Rings.Status"
+        },
+        "waitS": 2,
+        "note": "final counters: refused=1, allowed >= 1"
+      }
+    ]
   }
 ]
