@@ -41,13 +41,14 @@ docs/341 handoff also sits), so this file is here.
     reset it, so `farsimt3` stands down with Overwatch loaded until FS-17
   - docs/343 open question 7, `S.c` part: `ep` and `rev` only in model version 1
 - Open facts / questions (docs/345 §16):
-  - Q1 (Rodney): keep docs/324 decision 2 (never live below -40) now that the value is EA's own curve? Proposal: no
-    clamp, read `farsimCurveBelowClamp` in the shadow run. Q12 (docs/347 I-616-2) is the same data
-  - Q2 (Rodney): camera moved while paused onto a venue with far Sims: appear at unpause, or go-live while paused as
-    the one exception?
+  - Q1 closed (Rodney 2026-11-26): no -40 clamp at go-live (replaces docs/324 decision 2); the difference is
+    counted in shadow tests (`farsimCurveBelowClamp`, `farsimGoLiveBelow40`, `farsimGoLiveNeedMin`,
+    `farsimGoLiveDistress`; docs/345 §6.1, M22). Q12 (docs/347 I-616-2) is measured by the same counters
+  - Q2 closed (Rodney 2026-11-26): no go-live while paused, no exception; far Sims at a venue the camera moved to
+    appear at unpause (docs/345 §11, counter `farsimLateAtUnpause`, M21). Also answers docs/342 Q2 for the pickers
   - Q3 closed (Rodney 2026-11-26): EA runs work shifts in the first build so their load is measured; `FarWork` is
     built behind its own switch `farsimwork` (default off); A/B row M20 in docs/345 §17 (ms/s by band, household
-    exempt in both arms). docs/340 rows FS-8 (builds it) and FS-13 (times it) say so. Q1 and Q2 stay open for Rodney
+    exempt in both arms). docs/340 rows FS-8 (builds it) and FS-13 (times it) say so. No question is left open for Rodney
   - Q4 parking mechanism (native park of both scheduler entries, or a parked interaction); needs docs/341 Q1 / Q7
   - Q5 does `SimFrozenOrNotLive()` cover CAS, Build / Buy and Edit Town on both editions
   - Q6 write access to `MotiveTimeDelta` / `AutoUpdated`, EA's phase range, which hide flags EA persists (not in

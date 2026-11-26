@@ -33,8 +33,9 @@ Markers: [verified] = verified by the doc cited on the row (nothing was re-read 
   EA's autonomy picks the next action. Fallback: `Sim.AttemptToPutInSafeLocation(sendHome: true)` (§9.3).
 - Everything is default off. One master switch, six per-feature switches, a per-state kill list and an automatic
   stand-down (§14).
-- Open: 11 questions (§16), two of them for Rodney (the -40 clamp, camera moves while paused). Q3 (who runs work
-  shifts) is answered: EA runs them in the first build; `FarWork` is built behind `farsimwork`, default off.
+- Open: 9 questions (§16), none of them for Rodney. Answered by Rodney 2026-11-26: Q1 no -40 clamp at go-live, the
+  difference is counted in the shadow tests; Q2 no go-live while paused, far Sims at a venue the camera moved to
+  appear at unpause; Q3 EA runs work shifts in the first build, `FarWork` is built behind `farsimwork`, default off.
 
 ## 1. What this doc changes in earlier docs
 
@@ -276,8 +277,13 @@ cost of that choice in the shadow build.
   a high-LOD Sim not updated for more than 1 h [verified, docs/341 §2], and gives the same value the machine read. A
   far episode shorter than 1 h falls into EA's normal decay over the elapsed time, which is EA's own result as well.
 - Follow `AutoSatisfyMotive`, not `GetInitialValue` (docs/341 Q4).
-- docs/324 decision 2 (never go live below -40): see §16 Q1. Until answered, tuning load counts motives whose curve
-  minimum is below -40 (`farsimCurveBelowClamp`) and nothing is clamped.
+- **No clamp at go-live** (Rodney 2026-11-26, §16 Q1; this replaces docs/324 decision 2, "never go live below
+  -40"). The value is EA's own low-LOD value, and a clamp written by us would jump back on EA's next update. The
+  difference is counted instead, in the shadow build (FS-2) and after it: `farsimCurveBelowClamp` = motives whose
+  curve minimum is below -40 (once per tuning load); `farsimGoLiveBelow40` = go-lives (shadow: would-be go-lives)
+  where at least one need reads below -40, with the lowest value seen in `farsimGoLiveNeedMin`;
+  `farsimGoLiveDistress` = of those, Sims that enter motive distress within 10 sim minutes of go-live (docs/347
+  I-616-2). FS-4 reports the three per world next to the same counts for EA's own low-LOD Sims coming near.
 - Motive buffs and mood: never computed. EA derives them on its first heartbeat after go-live (docs/341 §2).
 - Timed buffs: not advanced while far (no heartbeat, V3). EA expires overdue ones on its first heartbeat after
   go-live. EA does the same to a low-LOD Sim that reaches no decision [verified, docs/341 §1.6]. `timedBuff` (§5.3)
@@ -561,9 +567,13 @@ covers each row].
 | travel start, quit to menu, world shutdown | no | no | T15 reason `quit` for all, at once, then table reset | restore and reset only |
 | main menu | no | no | no | nothing; tables empty (`farsimRecords` = 0) |
 
-A camera move while paused can bring a far Sim into view before it is live (§16 Q2). Sims in `FarHome` and
+**No go-live while paused, no exception** (Rodney 2026-11-26, §16 Q2). A camera move while paused can bring a far
+Sim's place into view before it is live. The near event is queued and the Sim appears on the first running tick
+after unpause, through the normal restore (§9.3 step 3: placed out of view, then routes in). Sims in `FarHome` and
 `FarSleep` are hidden indoors exactly as EA's own low-LOD hide shows them [verified, docs/341 §1.5], so only
-`FarVenue` Sims can be missed, until the first running tick.
+`FarVenue` Sims are missing from the picture while paused. The same holds for the modal Sim pickers, which pause
+the simulator (docs/342 Q2): listed Sims are queued, a picked Sim goes live at unpause before the pick's
+interaction is pushed. Counter `farsimLateAtUnpause` = go-lives drained at unpause whose place was on screen.
 
 ## 12. Sidecar fields (docs/343)
 
@@ -625,7 +635,8 @@ Slots are reserved at build (`node tools/registry.ts reserve fixes ...`). Names:
 | `farsimFViolations` | V4 broken (shadow) | 0 |
 | `farsimSkippedPaused`, `farsimQueuedWhilePaused` | pause gating | pause / CAS / Build step: transitions flat while paused, queue drained after |
 | `farsimDecisionsWhileFar` | autonomy decisions or `SimUpdate` steps seen for a machine-owned Sim (V3) | 0 |
-| `farsimCurveBelowClamp` | §6.1 | read (Q1) |
+| `farsimCurveBelowClamp`, `farsimGoLiveBelow40`, `farsimGoLiveNeedMin`, `farsimGoLiveDistress` | §6.1: what the dropped -40 clamp would have changed | read in every shadow and correctness job, reported per world; not gated |
+| `farsimLateAtUnpause` | §11: far Sims whose place was on screen when the game was unpaused | read; M21 expects it above 0 and go-lives while paused 0 |
 | `farsimStoodDown` | automatic stand-down fired | 0 |
 
 Leak rules (memory note "no leaks in new builds"):
@@ -672,7 +683,7 @@ The lanes below had written a handoff by the time this doc was finished (`docs/h
 
 | Lane / package | Taken from its verdict | Still open for this spec | Until then |
 |---|---|---|---|
-| ST-1 / ST-5 (docs/342) | go-live read paths and observation hooks (§4.2 rule 3); T4-only wrong reads (§5.3); two extra T3 facade rows (§6.2) | write access to `MotiveTimeDelta` / `AutoUpdated` and which hide flags EA persists were not in its scope (Q6); pickers while paused (docs/342 Q2, here Q2); buff writes on a far Sim (docs/342 Q4, here Q11) | needs stay read-only in shadow (FS-2) |
+| ST-1 / ST-5 (docs/342) | go-live read paths and observation hooks (§4.2 rule 3); T4-only wrong reads (§5.3); two extra T3 facade rows (§6.2) | write access to `MotiveTimeDelta` / `AutoUpdated` and which hide flags EA persists were not in its scope (Q6); pickers while paused (docs/342 Q2: answered by §11, queue and go live at unpause); buff writes on a far Sim (docs/342 Q4, here Q11) | needs stay read-only in shadow (FS-2) |
 | ST-3 (docs/347 §1) | drift setters (§6.4), pay and performance setters (§6.2) | skill subclass overrides (I-616-3) | skill drift shadow only |
 | ST-13 (docs/347 §2) | EA's visit score has no distance and no liking term; cooldowns 3 days per visitor, 1 day after any visit, 24 h per active-household lot, no visits 24:00-05:00. `ea_ok` (T14, T16) must include these cooldowns; the `decay(T)` weight of docs/324 §3.9 is our addition | `MetaAutonomy` visit tuning rows; ME-10 baseline | `farsimvisit` not built |
 | ST-2 (docs/347 §3) | Overwatch `StuckCheck` / `ResetCheck` against parked Sims (§9.2); NRaas career writer (§6.4) | FS-14, FS-17 | stand-down with those mods loaded (§14) |
@@ -688,8 +699,8 @@ The lanes below had written a handoff by the time this doc was finished (`docs/h
 
 | # | Question | Who |
 |---|---|---|
-| Q1 | docs/324 decision 2 says a Sim never goes live below -40 on any need. With EA's curve the value is EA's own low-LOD value, and writing a clamp would make EA's next update jump back. Proposal: no clamp; read `farsimCurveBelowClamp` in the shadow run and decide then | Rodney |
-| Q2 | Camera moved while paused onto a venue with far Sims: they appear on the first running tick (out of view, then route in). Accept, or allow go-live of stage 2a Sims while paused as the one exception to the pause rule? | Rodney |
+| Q1 | **Closed (Rodney 2026-11-26).** No -40 clamp at go-live. The difference is counted in the shadow tests (§6.1 counters, M22) | - |
+| Q2 | **Closed (Rodney 2026-11-26).** Far Sims at a venue the camera moved to while paused appear at unpause. No go-live while paused; the pause gating rule has no exception (§11, M21) | - |
 | Q3 | **Closed (Rodney 2026-11-26).** The first build lets EA run work shifts (`farsimwork` off) so their load is measured. `FarWork` is also built, behind its own switch `farsimwork` (default off), and an A/B shows its gain (§6.2, §17 M20) | - |
 | Q4 | Parking mechanism a or b (§9.2) | FS-7 with SD-3, after docs/341 Q1 / Q7 |
 | Q5 | Does `SimFrozenOrNotLive()` cover CAS, Build / Buy and Edit Town on both editions, or does the machine need its own mode test? | FS-1 |
@@ -699,7 +710,7 @@ The lanes below had written a handoff by the time this doc was finished (`docs/h
 | Q9 | EA 1.69: managed methods cited by docs/341, 342, 346 and 347 not diffed | RX lane |
 | Q10 | The 45 "shows UI" alarm callbacks on Sim owners (docs/346 Q7, `docs/data/alarm-callback-census.csv`): which are conditioned on the active household and can leave the pass-through set? Each one left in keeps its owners live | FS-8 brief, before `farsimt3` is timed |
 | Q11 | EA writes onto a far Sim that are not an interaction push (buff add from a prank call or graduation, docs/342 Q4): go-live first (no-gaps default), or let the write land on the parked Sim? | FS-8 |
-| Q12 | docs/347 I-616-2: a Sim whose curve value at go-live is low enters distress on its first tick. Same data as Q1; read together | FS-7, Rodney |
+| Q12 | docs/347 I-616-2: a Sim whose curve value at go-live is low enters distress on its first tick. Not clamped (Q1); `farsimGoLiveDistress` measures how often, against EA's own low-LOD Sims | FS-4 report, FS-7 |
 
 ## 17. Test matrix (first cut; FS-10 turns it into queue jobs, SD-3 adds one repro per contract line)
 
@@ -711,7 +722,7 @@ The lanes below had written a handoff by the time this doc was finished (`docs/h
 | M4 | plain go-far and go-live | NPC at home, camera away past `FarDwellMin`, then back | T1, T4, T15, T18; Sim standing, empty queue, EA picks an action; `goLiveFallback` 0; script errors 0 |
 | M5 | edge walk | camera oscillates across `R_far` every 5 sim minutes for 1 sim hour | `flap` 0 |
 | M6 | no safe point | NPC kept busy by a looping interaction | T3 after `GoFarTimeoutMin`; `noSafePoint` 1; retry after `GoFarRetryMin` |
-| M7 | pause, CAS, Build / Buy | 60 s pause, enter and leave CAS and Build / Buy while Sims are far and one is due | counters flat while frozen; queued requests drained after; no transition logged with a frozen tick |
+| M7 | pause, CAS, Build / Buy | 60 s pause, enter and leave CAS and Build / Buy while Sims are far and one is due | counters flat while frozen; no go-live while frozen (M21 covers the camera case); queued requests drained after; no transition logged with a frozen tick |
 | M8 | save round trip | save with 20 far Sims, reload | flush counters 0 failed; `.sims3` equals the switch-off save (FS-10 save check); after load all `Live`, then far again; `ep` continues |
 | M9 | sidecar missing, damaged, other version | delete or edit the file, load | vanilla load, new seed, status counter set, no error |
 | M10 | EA push to a far Sim | force an interaction onto a far NPC (repro action) | synchronous go-live before the push proceeds; one owner |
@@ -724,6 +735,8 @@ The lanes below had written a handoff by the time this doc was finished (`docs/h
 | M17 | work shift, `farsimwork` off | employed far NPC at shift start | `eaPush` go-live; EA runs the shift; far again after it |
 | M18 | forced fallback | make step 3 fail (test hook) | T19; Sim at home, standing; `goLiveFallback` 1; `goLiveReset` 0 |
 | M19 | stand-down | raise a household counter through a test hook | `farsimStoodDown` 1; everything live; no new go-far |
+| M21 | camera moved while paused | far NPCs in `FarVenue`; pause; move the camera onto the venue; wait 30 s; unpause | while paused: no transition, no go-live, counters flat, near events queued; first running tick: the Sims go live, placed out of view and route in; `farsimLateAtUnpause` equals the number of those Sims; script errors 0 |
+| M22 | no clamp, difference counted | shadow job per world (FS-4) and one forced go-live at the hour of a curve minimum | no need value is written at go-live; `farsimGoLiveBelow40`, `farsimGoLiveNeedMin` and `farsimGoLiveDistress` are reported beside the same counts for EA's own low-LOD Sims; the need read after EA's first update equals the machine's read |
 | M20 | timing A/B: EA shifts against `FarWork` | `farsim`, `farsimt3`, `farhold` on in both arms; arm A `farsimwork` 0, arm B `farsimwork` 1; in-load runtime switch, ABBA, 10 min per arm, window covering a weekday shift start and shift hours, BP / IP / SV; smoke job first (per-arm split, switch value read back) | verdict in sim-thread ms/s per band (`[UnseenProbe] Bands=150,200,450,1000`), off against on, per world, plus hitch p99 / p99.9 / max at shift start and shift end. Household exempt in both arms: employed household Sims work through EA in A and B, household counters 0, their pay and performance equal between arms. Arm B also reads `farsimDecisionsWhileFar` 0 and NPC pay / performance per shift inside the shadow band |
 
 ## 18. What FS-1 builds from this
