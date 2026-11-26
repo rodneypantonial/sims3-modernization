@@ -126693,11 +126693,11 @@
   {
     "id": "atlas-loader-a-sv",
     "memory": true,
-    "bug": "Boundless Atlas docs/023 §9 build A: does our own page-in path for region lots (W1 page check on a worker, the lot load call on its own tick, bound script proxies parked and released a few per tick, scene add after the last init) give the same lot as EA's path? Three pageable lots of Sunset Valley by object count, each paged out and in three times: EA's path, loader A, EA's path again",
+    "bug": "Boundless Atlas docs/023 §9 build A: does our own page-in path for region lots (W1 page check on a worker, the lot load call on its own tick, bound script proxies of the page parked and released a few per tick, scene add after the last init) give the same lot as EA's path, also when a save comes in while it releases? Three pageable lots of Sunset Valley by object count, each paged out and in three times: EA's path, loader A, EA's path again",
     "fix": "none: a probe. atlas.asi [PagedLots] Probe=1 LoaderA=1 BudgetMs=3 plus the Atlas script mod (mod set atlas-loader-a)",
     "save": "Baseline-SV",
-    "note": "Never run (written 2026-11-26). Same pattern as atlas-p1-probe-sv (commands started with Atlas.PagedLots.Start and polled with Atlas.PagedLots.State; a result that is not PASS fails the step, a damaged session refuses every later command). Needs the queue key extraAsi (branch feature/atlas-p0-load-1126) and game-copy/atlas-loader-a/atlas.asi + game-copy/mod-sets/atlas-loader-a (boundless-atlas branch feature/loader-a-1126, docs/023 §9.9). Household rule: the probe refuses household lots and lots near or referred to by any Sim; loadA checks the household again and refuses when the active household is unknown. Household autonomy is off from the first page-out to the last page-in. REFUSED is not kill evidence: no lot was pageable at that moment, rerun. Leaves the save AtlasLA-SV in Saves (remove by hand); the page files are removed by the clean step.",
-    "expect": "inspect, out, drop, in / loadA and verify each log RESULT PASS on all three lots and all three cycles; loadA reports path A and its status line shows the loader idle with last path A; the verify after the save and the in-session reload passes; no script error. Recorded, not gated: \"p1 time loadA\" (release ticks, init excess against BudgetMs) beside the cycle-3 \"p1 time in\" / \"p1 time init\" of EA's path, and \"p1 mem reuse\"",
+    "note": "Never run (written 2026-11-26). Same pattern as atlas-p1-probe-sv (commands started with Atlas.PagedLots.Start and polled with Atlas.PagedLots.State; a result that is not PASS fails the step, a damaged session refuses every later command). Needs the queue key extraAsi (branch feature/atlas-p0-load-1126) and game-copy/atlas-loader-a/atlas.asi + game-copy/mod-sets/atlas-loader-a (boundless-atlas branch feature/loader-a-1126, docs/023 §9.9). Household rule: the probe refuses household lots and lots near or referred to by any Sim; loadA checks the household again (unknown refuses) and releases every parked proxy when a household, selected or unknown Sim comes within FarM or refers to the lot. Household autonomy is off from the first page-out to the last page-in. Dense lot cycle 2 is paced by the harness (Atlas.PagedLots.Pace 1, 10) and saved as Repro-atlas-loader-a-mid-1126 while loader A releases; that save is reloaded and verified at the end. Saves Repro-atlas-loader-a-1126 and Repro-atlas-loader-a-mid-1126 are TEMP_SAVE names (tools/harness/cleanup.ts removes them); the page files are removed by the clean step. REFUSED is not kill evidence: no lot was pageable at that moment, rerun.",
+    "expect": "inspect, out, drop, in / loadA and verify each log RESULT PASS on all three lots and all three cycles; loadA reports path A and its status line shows the loader idle with last path A; the save taken while loader A releases logs one \"atlas:loadA release-all ... hurry (a save is ...)\" line and, reloaded, verifies; the verify after the final save and reload passes; no script error. Recorded, not gated: \"atlas:loadA summary\" (release ticks, init excess against BudgetMs) beside the cycle-3 \"p1 time in\" / \"p1 time init\" of EA's path, and \"p1 mem reuse\"",
     "steps": [
       {
         "cmd": "reflect_call",
@@ -126985,7 +126985,7 @@
           "everyS": 2,
           "maxS": 60
         },
-        "note": "loader state after loadA: idle, last path A (the \"loadA status\" line)"
+        "note": "loader state after loadA: idle, last path A (the \"atlas:loadA status\" line)"
       },
       {
         "cmd": "reflect_call",
@@ -127390,7 +127390,7 @@
           "everyS": 2,
           "maxS": 60
         },
-        "note": "loader state after loadA: idle, last path A (the \"loadA status\" line)"
+        "note": "loader state after loadA: idle, last path A (the \"atlas:loadA status\" line)"
       },
       {
         "cmd": "reflect_call",
@@ -127740,12 +127740,49 @@
       {
         "cmd": "reflect_call",
         "args": {
+          "path": "Atlas.PagedLots.Pace",
+          "args": [
+            1,
+            10
+          ]
+        },
+        "note": "harness pace for the next loadA: 1 node every 10 ticks holds the dense lot open for many seconds"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
           "path": "Atlas.PagedLots.Start",
           "args": [
             "loadA same"
           ]
         },
-        "waitS": 1,
+        "waitS": 4,
+        "note": "loader A started and not awaited: the save goes in while it releases"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "Repro-atlas-loader-a-mid-1126"
+        },
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "save_in_progress",
+              "equals": false
+            }
+          ],
+          "everyS": 2,
+          "maxS": 180
+        },
+        "note": "EA save while parked proxies wait: the save nets release them first (\"atlas:loadA release-all ... hurry (a save is ...)\"); reloaded and verified at the end"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.PagedLots.State"
+        },
         "until": {
           "cmd": "reflect_call",
           "args": {
@@ -127763,9 +127800,20 @@
           ],
           "failOn": "failed",
           "everyS": 2,
-          "maxS": 300
+          "maxS": 600
         },
-        "note": "dense lot page-in, loader A, cycle 2 (warm caches): W1 on a worker, the call on its own tick, parked inits released per BudgetMs"
+        "note": "loader A finishes after the save"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.PagedLots.Pace",
+          "args": [
+            0,
+            0
+          ]
+        },
+        "note": "harness pace off"
       },
       {
         "cmd": "reflect_call",
@@ -127795,7 +127843,7 @@
           "everyS": 2,
           "maxS": 60
         },
-        "note": "loader state after loadA: idle, last path A (the \"loadA status\" line)"
+        "note": "loader state after loadA: idle, last path A (the \"atlas:loadA status\" line)"
       },
       {
         "cmd": "reflect_call",
@@ -127968,7 +128016,7 @@
       {
         "cmd": "save_game",
         "args": {
-          "name": "AtlasLA-SV"
+          "name": "Repro-atlas-loader-a-1126"
         },
         "waitS": 5,
         "until": {
@@ -127987,7 +128035,7 @@
       {
         "cmd": "load_save",
         "args": {
-          "file": "AtlasLA-SV.sims3",
+          "file": "Repro-atlas-loader-a-1126.sims3",
           "reload": true
         },
         "waitS": 10,
@@ -128000,7 +128048,7 @@
             },
             {
               "path": "load_file",
-              "equals": "AtlasLA-SV.sims3"
+              "equals": "Repro-atlas-loader-a-1126.sims3"
             },
             {
               "path": "sub_state",
@@ -128043,6 +128091,64 @@
         "note": "the reloaded lot against the page header"
       },
       {
+        "cmd": "load_save",
+        "args": {
+          "file": "Repro-atlas-loader-a-mid-1126.sims3",
+          "reload": true
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": true
+            },
+            {
+              "path": "load_file",
+              "equals": "Repro-atlas-loader-a-mid-1126.sims3"
+            },
+            {
+              "path": "sub_state",
+              "equals": "LiveModeState"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "reload of the save taken while loader A was releasing"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.PagedLots.Start",
+          "args": [
+            "verify"
+          ]
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.PagedLots.State"
+          },
+          "all": [
+            {
+              "path": "pass",
+              "equals": true
+            },
+            {
+              "path": "command",
+              "equals": "verify"
+            }
+          ],
+          "failOn": "failed",
+          "everyS": 2,
+          "maxS": 240
+        },
+        "note": "the dense lot as the mid-release save holds it, against the page header"
+      },
+      {
         "cmd": "reflect_call",
         "args": {
           "path": "Atlas.PagedLots.Start",
@@ -128074,6 +128180,17 @@
       }
     ],
     "cleanup": [
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.PagedLots.Pace",
+          "args": [
+            0,
+            0
+          ]
+        },
+        "note": "harness pace off"
+      },
       {
         "cmd": "autonomy",
         "args": {

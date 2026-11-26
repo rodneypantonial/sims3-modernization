@@ -1,5 +1,5 @@
 {
-  "note": "atlas-loader-a-1126: Boundless Atlas docs/023 §9 build A (own page-in path for region lots), one job on Sunset Valley. NOT RUNNABLE ON MASTER YET: the job key extraAsi comes with branch feature/atlas-p0-load-1126 (dry-run verified against that branch's queue.ts on 2026-11-26). Never run. Atlas build from branch feature/loader-a-1126 (docs/023 §9.9), asi bytes pinned by extraAsi.sha256, script half as mod set game-copy/mod-sets/atlas-loader-a. Three lots by object count; per lot cycle 1 EA's path (in), cycle 2 loader A (loadA), cycle 3 EA's path again: cycle 3 is the warm-cache timing pair for cycle 2. Verdict: every RESULT PASS (loader A gives the same census and no dangling reference as EA's path, docs/023 kill criterion 4 not hit); the timer lines are recorded, not gated. A RESULT REFUSED is not kill evidence (no lot was pageable at that moment); rerun.",
+  "note": "atlas-loader-a-1126: Boundless Atlas docs/023 §9 build A (own page-in path for region lots), one job on Sunset Valley. NOT RUNNABLE ON MASTER YET: the job key extraAsi comes with branch feature/atlas-p0-load-1126 (dry-run verified against that branch's queue.ts on 2026-11-26). Never run. Atlas build from branch feature/loader-a-1126 (docs/023 §9.9), asi bytes pinned by extraAsi.sha256, script half as mod set game-copy/mod-sets/atlas-loader-a (package sha256 in its set.json, build read back from atlas.log). Three lots by object count; per lot cycle 1 EA's path (in), cycle 2 loader A (loadA), cycle 3 EA's path again: cycle 3 is the warm-cache timing pair for cycle 2. Dense lot cycle 2 is paced and saved while loader A releases; that save is reloaded and verified. Verdict: every RESULT PASS (loader A gives the same census and no dangling reference as EA's path, docs/023 kill criterion 4 not hit, a save mid-release is safe); the timer lines are recorded, not gated. A RESULT REFUSED is not kill evidence (no lot was pageable at that moment); rerun.",
   "agentPackage": "game-copy/ts3agent.package.m1126",
   "stopQueueOnFail": false,
   "regexCases": {
@@ -12,13 +12,13 @@
         "ts3native 0.36.306-m1126 2026-11-26 10:00:00"
       ]
     },
-    "^paged lots: probe on \\(Probe=1, FarM=250\\), 22 internal calls registered, ": {
+    "^paged lots: probe on \\(Probe=1, FarM=250\\), 23 internal calls registered, ": {
       "match": [
-        "paged lots: probe on (Probe=1, FarM=250), 22 internal calls registered, command file atlas-cmd.txt next to the asi"
+        "paged lots: probe on (Probe=1, FarM=250), 23 internal calls registered, command file atlas-cmd.txt next to the asi"
       ],
       "noMatch": [
         "paged lots: off (Probe=0)",
-        "paged lots: probe on (Probe=1, FarM=250), 17 internal calls registered, command file atlas-cmd.txt next to the asi"
+        "paged lots: probe on (Probe=1, FarM=250), 22 internal calls registered, command file atlas-cmd.txt next to the asi"
       ]
     },
     "^p1 self-check: PASS \\(\\d+ checks, 0 failed\\), page format version 1, header 64 bytes$": {
@@ -29,22 +29,33 @@
         "p1 self-check: FAIL (30 checks, 1 failed), page format version 1, header 64 bytes"
       ]
     },
-    "^loadA self-check: PASS \\(\\d+ checks, 0 failed\\)$": {
+    "^atlas:loadA self-check PASS \\(\\d+ checks, 0 failed\\)$": {
       "match": [
-        "loadA self-check: PASS (16 checks, 0 failed)"
+        "atlas:loadA self-check PASS (18 checks, 0 failed)"
       ],
       "noMatch": [
-        "loadA self-check: FAIL (16 checks, 2 failed)",
-        "p1 self-check: PASS (30 checks, 0 failed), page format version 1, header 64 bytes"
+        "atlas:loadA self-check FAIL (18 checks, 2 failed)",
+        "loadA self-check: PASS (18 checks, 0 failed)"
       ]
     },
-    "^loader A: on \\(LoaderA=1, BudgetMs=3\\), shape 10/10$": {
+    "^atlas:loadA start version 3 LoaderA=1 BudgetMs=3 Verbose=0 shape 11/11 self-check PASS: on$": {
       "match": [
-        "loader A: on (LoaderA=1, BudgetMs=3), shape 10/10"
+        "atlas:loadA start version 3 LoaderA=1 BudgetMs=3 Verbose=0 shape 11/11 self-check PASS: on"
       ],
       "noMatch": [
-        "loader A: SKIP, loadA takes EA's path (LoaderA=1, BudgetMs=3), shape 9/10, first mismatch at a listed site",
-        "loader A: off (LoaderA=0), loadA takes EA's path; shape 10/10"
+        "atlas:loadA start version 3 LoaderA=1 BudgetMs=3 Verbose=0 shape 10/11 self-check PASS: SKIP, loadA takes EA's path",
+        "atlas:loadA start version 3 LoaderA=0 BudgetMs=3 Verbose=0 shape 11/11 self-check PASS: off, loadA takes EA's path",
+        "atlas:loadA start version 3 LoaderA=1 BudgetMs=3 Verbose=1 shape 11/11 self-check PASS: on",
+        "atlas:loadA start version 2 LoaderA=1 BudgetMs=3 Verbose=0 shape 11/11 self-check PASS: on"
+      ]
+    },
+    "^p1: script half ready \\(loadA-3\\), native probe version 2$": {
+      "match": [
+        "p1: script half ready (loadA-3), native probe version 2"
+      ],
+      "noMatch": [
+        "p1: script half ready, native probe version 1",
+        "p1: script half ready (loadA-2), native probe version 2"
       ]
     },
     "^p1: RESULT PASS inspect lots \\d+ pageable [1-9]\\d* auto 0x[0-9A-F]{16}$": {
@@ -92,6 +103,49 @@
         "p1: RESULT PASS in"
       ]
     },
+    "^atlas:loadA dispatch-a lot=0x[0-9A-F]{16} loader A, W1 on a worker, budget 3 ms, ": {
+      "match": [
+        "atlas:loadA dispatch-a lot=0x00000000004F3A21 loader A, W1 on a worker, budget 3 ms, base tick 8.40 ms, at most 256 per tick"
+      ],
+      "noMatch": [
+        "atlas:loadA dispatch-ea lot=0x00000000004F3A21 EA's path (LoaderA=0)"
+      ]
+    },
+    "^atlas:loadA w1-ok lot=0x[0-9A-F]{16} page [1-9]\\d* bytes crc 0x[0-9A-F]{8}, [1-9]\\d* objects, ": {
+      "match": [
+        "atlas:loadA w1-ok lot=0x00000000004F3A21 page 812345 bytes crc 0x1A2B3C4D, 214 objects, gen 1, w1 1.20 ms on the worker, waited 16.70 ms"
+      ],
+      "noMatch": [
+        "atlas:loadA w1-refused lot=0x00000000004F3A21 page check: CRC differs"
+      ]
+    },
+    "^atlas:loadA call lot=0x[0-9A-F]{16} call \\d+\\.\\d\\d ms, [1-9]\\d* bound proxies parked in ": {
+      "match": [
+        "atlas:loadA call lot=0x00000000004F3A21 call 41.30 ms, 212 bound proxies parked in 0.08 ms, 0 other new nodes left to EA"
+      ],
+      "noMatch": [
+        "atlas:loadA call lot=0x00000000004F3A21 call 41.30 ms, 0 bound proxies parked in 0.01 ms, 0 other new nodes left to EA",
+        "atlas:loadA no-park lot=0x00000000004F3A21 the list tail moved or the list is not sane (lot ids 214); EA inits the lot on the next tick"
+      ]
+    },
+    "^atlas:loadA released lot=0x[0-9A-F]{16} all [1-9]\\d* parked nodes back to EA in \\d+ ticks": {
+      "match": [
+        "atlas:loadA released lot=0x00000000004F3A21 all 212 parked nodes back to EA in 9 ticks, waiting for their inits"
+      ],
+      "noMatch": [
+        "atlas:loadA release-all lot=0x00000000004F3A21 abort: 3 parked nodes released at once (0 lost)"
+      ]
+    },
+    "^atlas:loadA summary lot=0x[0-9A-F]{16} w1 \\d+\\.\\d\\d \\(worker\\) wait \\d+\\.\\d\\d call \\d+\\.\\d\\d park \\d+\\.\\d\\d ms \\([1-9]\\d* nodes\\), release \\d+ ticks, .*, lost 0, ": {
+      "match": [
+        "atlas:loadA summary lot=0x00000000004F3A21 w1 1.20 (worker) wait 16.70 call 41.30 park 0.08 ms (212 nodes), release 9 ticks, last batch 32, init excess 24.10 ms (largest tick 4.20, budget 3), scene 2.10 ms, lost 0, other 0, imposter byte put back 0 times, total 260.00 ms, lines suppressed 0"
+      ],
+      "noMatch": [
+        "atlas:loadA summary lot=0x00000000004F3A21 w1 1.20 (worker) wait 16.70 call 41.30 park 0.08 ms (212 nodes, not parked), release 9 ticks, last batch 32, init excess 24.10 ms (largest tick 4.20, budget 3), scene 2.10 ms, lost 0, other 0, imposter byte put back 0 times, total 260.00 ms, lines suppressed 0",
+        "atlas:loadA summary lot=0x00000000004F3A21 w1 1.20 (worker) wait 16.70 call 41.30 park 0.08 ms (212 nodes), release 9 ticks, last batch 32, init excess 24.10 ms (largest tick 4.20, budget 3), scene 2.10 ms, lost 3, other 0, imposter byte put back 0 times, total 260.00 ms, lines suppressed 0",
+        "p1 time loadA: w1 1.20 (worker) wait 16.70 call 41.30 park 0.08 ms (212 nodes), release 9 ticks, last batch 32, init excess 24.10 ms (largest tick 4.20, budget 3), scene 2.10 ms, lost 0, imposter byte put back 0 times, total 260.00 ms"
+      ]
+    },
     "^p1: RESULT PASS status stage 3 lot 0x[0-9A-F]{16} loadA state 0 path 2$": {
       "match": [
         "p1: RESULT PASS status stage 3 lot 0x00000000004F3A21 loadA state 0 path 2"
@@ -101,38 +155,15 @@
         "p1: RESULT PASS status stage 3 lot 0x00000000004F3A21 loadA state 0 path 1"
       ]
     },
-    "^loadA status: LoaderA=1 shape ok, state 0, last path A, ": {
+    "^atlas:loadA status lot=0x[0-9A-F]{16} LoaderA=1 shape ok, state 0, last path A, .*; session: runs \\d+, path A [1-9]\\d*, path EA 0, refused 0, hurry \\d+, faults 0, stuck 0, ": {
       "match": [
-        "loadA status: LoaderA=1 shape ok, state 0, last path A, lot 0x00000000004F3A21, parked 0, released 0, pending 0, lost 0, per tick 8, budget 3 ms"
+        "atlas:loadA status lot=0x00000000004F3A21 LoaderA=1 shape ok, state 0, last path A, parked 0, released 0, pending 0, lost 0, other 0, per tick 8, budget 3 ms; session: runs 1, path A 1, path EA 0, refused 0, hurry 0, faults 0, stuck 0, worst init excess 4.20 ms, worst total 260.00 ms, lines suppressed 0"
       ],
       "noMatch": [
-        "loadA status: LoaderA=1 shape FAIL, state 0, last path EA, lot 0x0000000000000000, parked 0, released 0, pending 0, lost 0, per tick 4, budget 3 ms"
-      ]
-    },
-    "^loadA dispatch: loader A, W1 on a worker, budget 3 ms, ": {
-      "match": [
-        "loadA dispatch: loader A, W1 on a worker, budget 3 ms, base tick 8.40 ms"
-      ],
-      "noMatch": [
-        "loadA dispatch: EA's path (LoaderA=0)"
-      ]
-    },
-    "^loadA: call \\d+\\.\\d\\d ms, [1-9]\\d* bound proxies parked in ": {
-      "match": [
-        "loadA: call 41.30 ms, 212 bound proxies parked in 0.08 ms"
-      ],
-      "noMatch": [
-        "loadA: call 41.30 ms, 0 bound proxies parked in 0.01 ms",
-        "loadA: no park (the list tail moved or the list is not sane); EA inits the lot on the next tick"
-      ]
-    },
-    "^p1 time loadA: w1 \\d+\\.\\d\\d \\(worker\\) wait \\d+\\.\\d\\d call \\d+\\.\\d\\d park \\d+\\.\\d\\d ms \\([1-9]\\d* nodes\\), release \\d+ ticks, .*, lost 0, ": {
-      "match": [
-        "p1 time loadA: w1 1.20 (worker) wait 16.70 call 41.30 park 0.08 ms (212 nodes), release 9 ticks, last batch 32, init excess 24.10 ms (largest tick 4.20, budget 3), scene 2.10 ms, lost 0, imposter byte put back 0 times, total 260.00 ms"
-      ],
-      "noMatch": [
-        "p1 time loadA: w1 1.20 (worker) wait 16.70 call 41.30 park 0.08 ms (212 nodes, not parked), release 0 ticks, last batch 4, init excess 0.00 ms (largest tick 0.00, budget 3), scene 2.10 ms, lost 0, imposter byte put back 0 times, total 60.00 ms",
-        "p1 time loadA: w1 1.20 (worker) wait 16.70 call 41.30 park 0.08 ms (212 nodes), release 9 ticks, last batch 32, init excess 24.10 ms (largest tick 4.20, budget 3), scene 2.10 ms, lost 3, imposter byte put back 0 times, total 260.00 ms"
+        "atlas:loadA status lot=0x00000000004F3A21 LoaderA=1 shape FAIL, state 0, last path A, parked 0, released 0, pending 0, lost 0, other 0, per tick 8, budget 3 ms; session: runs 1, path A 1, path EA 0, refused 0, hurry 0, faults 0, stuck 0, worst init excess 4.20 ms, worst total 260.00 ms, lines suppressed 0",
+        "atlas:loadA status lot=0x00000000004F3A21 LoaderA=1 shape ok, state 0, last path A, parked 0, released 0, pending 0, lost 0, other 0, per tick 8, budget 3 ms; session: runs 1, path A 1, path EA 1, refused 0, hurry 0, faults 0, stuck 0, worst init excess 4.20 ms, worst total 260.00 ms, lines suppressed 0",
+        "atlas:loadA status lot=0x00000000004F3A21 LoaderA=1 shape ok, state 0, last path A, parked 0, released 0, pending 0, lost 0, other 0, per tick 8, budget 3 ms; session: runs 1, path A 1, path EA 0, refused 0, hurry 0, faults 1, stuck 0, worst init excess 4.20 ms, worst total 260.00 ms, lines suppressed 0",
+        "atlas:loadA status lot=0x00000000004F3A21 LoaderA=1 shape ok, state 0, last path A, parked 0, released 0, pending 0, lost 0, other 0, per tick 8, budget 3 ms; session: runs 1, path A 0, path EA 0, refused 0, hurry 0, faults 0, stuck 0, worst init excess 4.20 ms, worst total 260.00 ms, lines suppressed 0"
       ]
     },
     "^p1: RESULT PASS verify objects [1-9]\\d*$": {
@@ -154,10 +185,19 @@
     },
     "^p1 imposter: lot\\+0xBA \\d+ after page-in, ": {
       "match": [
-        "p1 imposter: lot+0xBA 0 after page-in, unchanged from 0"
+        "p1 imposter: lot+0xBA 0 after page-in, unchanged from 0",
+        "p1 imposter: lot+0xBA 1 after page-in, kept as loader A published it (0 before page-out)"
       ],
       "noMatch": [
         "p1 imposter: lot+0xBA 1 after drop, put back to 0"
+      ]
+    },
+    "^atlas:loadA imposter lot=0x[0-9A-F]{16} lot\\+0xBA held \\d+, EA left \\d+, published \\d+$": {
+      "match": [
+        "atlas:loadA imposter lot=0x00000000004F3A21 lot+0xBA held 0, EA left 1, published 1"
+      ],
+      "noMatch": [
+        "p1 imposter: lot+0xBA 1 after page-in, kept as loader A published it (0 before page-out)"
       ]
     },
     "^p1 time in: file \\d+\\.\\d\\d open \\d+\\.\\d\\d table \\d+\\.\\d\\d load \\d+\\.\\d\\d \\(begin ": {
@@ -184,37 +224,86 @@
         "p1 mem after in: private committed 1510.2 MB in 4012 regions, free 1900.0 MB, largest free run 610.0 MB"
       ]
     },
-    "^loadA dispatch: EA's path ": {
+    "^atlas:loadA release-all lot=0x[0-9A-F]{16} hurry \\(a save is (starting|writing)\\): [1-9]\\d* parked nodes released at once": {
       "match": [
-        "loadA dispatch: EA's path (W1 refused the page)"
+        "atlas:loadA release-all lot=0x00000000004F3A21 hurry (a save is starting): 140 parked nodes released at once (0 lost)",
+        "atlas:loadA release-all lot=0x00000000004F3A21 hurry (a save is writing): 3 parked nodes released at once (0 lost)"
       ],
       "noMatch": [
-        "loadA dispatch: loader A, W1 on a worker, budget 3 ms, base tick 8.40 ms"
+        "atlas:loadA release-all lot=0x00000000004F3A21 hurry (household or unknown Sim 0x00000000000A1B2C within 250 m): 40 parked nodes released at once (0 lost)",
+        "atlas:loadA release-all lot=0x00000000004F3A21 abort: 3 parked nodes released at once (0 lost)"
       ]
     },
-    "^loadA: no park ": {
+    "^atlas:loadA script-summary lot=0x[0-9A-F]{16} [1-9]\\d* saves started during the page-in": {
       "match": [
-        "loadA: no park (the list tail moved or the list is not sane); EA inits the lot on the next tick"
+        "atlas:loadA script-summary lot=0x00000000004F3A21 1 saves started during the page-in, hurry 1 (first: a save is starting)"
       ],
       "noMatch": [
-        "loadA: call 41.30 ms, 212 bound proxies parked in 0.08 ms"
+        "atlas:loadA script-summary lot=0x00000000004F3A21 0 saves started during the page-in, hurry 0"
       ]
     },
-    "released nodes still at state 0 after": {
+    "^atlas:loadA script-result lot=0x[0-9A-F]{16} native 0, path A, ": {
       "match": [
-        "loadA: 3 released nodes still at state 0 after 600 ticks; finishing anyway"
+        "atlas:loadA script-result lot=0x00000000004F3A21 native 0, path A, 14 ticks, 260.40 ms wall, base tick 8.40 ms"
       ],
       "noMatch": [
-        "loadA: abort: 3 parked nodes released at once (0 lost)"
+        "atlas:loadA script-result lot=0x00000000004F3A21 native 0, path EA, 1 ticks, 60.40 ms wall, base tick 8.40 ms",
+        "atlas:loadA script-result lot=0x00000000004F3A21 native -31, path A, 600 ticks, 9000.00 ms wall, base tick 8.40 ms"
       ]
     },
-    "^loadA: .*parked nodes released at once": {
+    "^atlas:loadA dispatch-ea ": {
       "match": [
-        "loadA: the lot was made active: 40 parked nodes released at once (0 lost)",
-        "loadA: abort: 3 parked nodes released at once (0 lost)"
+        "atlas:loadA dispatch-ea lot=0x00000000004F3A21 EA's path (W1 refused the page)"
       ],
       "noMatch": [
-        "loadA: call 41.30 ms, 212 bound proxies parked in 0.08 ms"
+        "atlas:loadA dispatch-a lot=0x00000000004F3A21 loader A, W1 on a worker, budget 3 ms, base tick 8.40 ms, at most 256 per tick"
+      ]
+    },
+    "^atlas:loadA (refused|w1-refused|world-quit|save-hook-failed|shape-mismatch) ": {
+      "match": [
+        "atlas:loadA refused lot=0x00000000004F3A21 a save is in progress",
+        "atlas:loadA w1-refused lot=0x00000000004F3A21 page check: CRC differs",
+        "atlas:loadA shape-mismatch at 0x00D80C26 (first of 1)"
+      ],
+      "noMatch": [
+        "atlas:loadA release-all lot=0x00000000004F3A21 abort: 3 parked nodes released at once (0 lost)",
+        "atlas:loadA w1-ok lot=0x00000000004F3A21 page 812345 bytes crc 0x1A2B3C4D, 214 objects, gen 1, w1 1.20 ms on the worker, waited 16.70 ms"
+      ]
+    },
+    "^atlas:loadA no-park ": {
+      "match": [
+        "atlas:loadA no-park lot=0x00000000004F3A21 the list tail moved or the list is not sane (lot ids 214); EA inits the lot on the next tick"
+      ],
+      "noMatch": [
+        "atlas:loadA call lot=0x00000000004F3A21 call 41.30 ms, 212 bound proxies parked in 0.08 ms, 0 other new nodes left to EA"
+      ]
+    },
+    "^atlas:loadA stuck ": {
+      "match": [
+        "atlas:loadA stuck lot=0x00000000004F3A21 3 released nodes still at state 0 after 600 ticks; finishing anyway"
+      ],
+      "noMatch": [
+        "atlas:loadA release-all lot=0x00000000004F3A21 abort: 3 parked nodes released at once (0 lost)",
+        "atlas:loadA status lot=0x00000000004F3A21 LoaderA=1 shape ok, state 0, last path A, parked 0, released 0, pending 0, lost 0, other 0, per tick 8, budget 3 ms; session: runs 1, path A 1, path EA 0, refused 0, hurry 0, faults 0, stuck 0, worst init excess 4.20 ms, worst total 260.00 ms, lines suppressed 0"
+      ]
+    },
+    "^atlas:loadA fault ": {
+      "match": [
+        "atlas:loadA fault lot=0x00000000004F3A21 in step 'release all (abort)' at node 3 of 212"
+      ],
+      "noMatch": [
+        "atlas:loadA status lot=0x00000000004F3A21 LoaderA=1 shape ok, state 0, last path A, parked 0, released 0, pending 0, lost 0, other 0, per tick 8, budget 3 ms; session: runs 1, path A 1, path EA 0, refused 0, hurry 0, faults 0, stuck 0, worst init excess 4.20 ms, worst total 260.00 ms, lines suppressed 0"
+      ]
+    },
+    "^atlas:loadA release-all lot=0x[0-9A-F]{16} (abort|the lot load did not give the page|a save or world change began): ": {
+      "match": [
+        "atlas:loadA release-all lot=0x00000000004F3A21 abort: 3 parked nodes released at once (0 lost)",
+        "atlas:loadA release-all lot=0x00000000004F3A21 a save or world change began: 40 parked nodes released at once (0 lost)",
+        "atlas:loadA release-all lot=0x00000000004F3A21 the lot load did not give the page: 5 parked nodes released at once (0 lost)"
+      ],
+      "noMatch": [
+        "atlas:loadA release-all lot=0x00000000004F3A21 hurry (a save is starting): 40 parked nodes released at once (0 lost)",
+        "atlas:loadA release-all lot=0x00000000004F3A21 the lot was made active: 40 parked nodes released at once (0 lost)"
       ]
     },
     "native fault ": {
@@ -237,54 +326,64 @@
   "jobs": [
     {
       "id": "atlas-loader-a-sv",
-      "note": "[est 55 min] Atlas docs/023 §9 build A on Sunset Valley (Baseline-SV): inspect, then three cycles (EA in, loader A loadA + status, EA in) of page-out, drop, page-in and verify on each of three pageable lots picked by object count (10th percentile, median, largest), EA save, in-session reload, verify, clean. Pass: every step logs RESULT PASS in atlas.log, loadA takes path A three times with every bound proxy parked and none lost, no script error. First run of loader A: a fault names its step in atlas.log and the session then refuses every later command.",
+      "note": "[est 60 min] Atlas docs/023 §9 build A on Sunset Valley (Baseline-SV): inspect, then three cycles (EA in, loader A loadA + status, EA in) of page-out, drop, page-in and verify on each of three pageable lots picked by object count (10th percentile, median, largest; dense lot cycle 2 paced and saved mid-release), EA save, in-session reload, verify, reload of the mid-release save, verify, clean. Pass: every step logs RESULT PASS in atlas.log, loadA takes path A three times with page proxies parked and none lost, the mid-release save releases through the save nets and reloads clean, no script error. First run of loader A: a fault names its step in atlas.log and the session then refuses every later command.",
       "asi": "game-copy/ts3native.asi.m1126b",
       "iniBase": "game-copy/ts3native.ini.m1126b",
       "fixesPackage": "game-copy/ts3fixes.package.m1126b",
-      "pinReason": "master set m1126b (0.36.306-m1126b asi + ini, ts3fixes m1126b, agent m1126); no sims3-modernization code change in this lane. Extra module: boundless-atlas atlas.asi with the paged-lot probe and loader A (game-copy/atlas-loader-a/atlas.asi, bytes pinned by extraAsi.sha256) and its script half as mod set game-copy/mod-sets/atlas-loader-a.",
+      "pinReason": "master set m1126b (0.36.306-m1126b asi + ini, ts3fixes m1126b, agent m1126); no sims3-modernization code change in this lane. Extra module: boundless-atlas atlas.asi with the paged-lot probe and loader A (game-copy/atlas-loader-a/atlas.asi, bytes pinned by extraAsi.sha256) and its script half as mod set game-copy/mod-sets/atlas-loader-a (atlas.package sha256 c29a3703f3f4c0d5df4e0de9b6c05a5034d21176740537cb29cac6a505695df4, build loadA-3 read back by the \"script half ready\" line).",
       "save": "Baseline-SV",
       "modSet": "game-copy/mod-sets/atlas-loader-a",
       "rewind": false,
       "noiseCheck": false,
       "scriptErrorsMax": 0,
-      "timeoutMin": 110,
+      "timeoutMin": 120,
       "extraAsi": {
         "asi": "game-copy/atlas-loader-a/atlas.asi",
-        "sha256": "22e187b284f8924aad5ed8c1db3ada10c3811c107ce879abc40e7cf62a993998",
+        "sha256": "6d48097a0fbd612bc8f4139d3ab82dc6355cf9e3ac2ca8443ca2d603ff0ee3d1",
         "ini": {
           "WorldSize.PhysicsRootM": 0,
           "PagedLots.Probe": 1,
           "PagedLots.FarM": 250,
           "PagedLots.LoaderA": 1,
-          "PagedLots.BudgetMs": 3
+          "PagedLots.BudgetMs": 3,
+          "PagedLots.Verbose": 0
         },
         "logRequire": {
-          "^paged lots: probe on \\(Probe=1, FarM=250\\), 22 internal calls registered, ": 1,
+          "^paged lots: probe on \\(Probe=1, FarM=250\\), 23 internal calls registered, ": 1,
           "^p1 self-check: PASS \\(\\d+ checks, 0 failed\\), page format version 1, header 64 bytes$": 1,
-          "^loadA self-check: PASS \\(\\d+ checks, 0 failed\\)$": 1,
-          "^loader A: on \\(LoaderA=1, BudgetMs=3\\), shape 10/10$": 1,
+          "^atlas:loadA self-check PASS \\(\\d+ checks, 0 failed\\)$": 1,
+          "^atlas:loadA start version 3 LoaderA=1 BudgetMs=3 Verbose=0 shape 11/11 self-check PASS: on$": 1,
+          "^p1: script half ready \\(loadA-3\\), native probe version 2$": 1,
           "^p1: RESULT PASS inspect lots \\d+ pageable [1-9]\\d* auto 0x[0-9A-F]{16}$": 1,
           "^p1: RESULT PASS out lot 0x[0-9A-F]{16} objects [1-9]\\d*$": 9,
           "^p1: RESULT PASS drop [1-9]\\d*$": 9,
           "^p1: RESULT PASS in$": 6,
           "^p1: RESULT PASS loadA path A$": 3,
-          "^loadA dispatch: loader A, W1 on a worker, budget 3 ms, ": 3,
-          "^loadA: call \\d+\\.\\d\\d ms, [1-9]\\d* bound proxies parked in ": 3,
-          "^p1 time loadA: w1 \\d+\\.\\d\\d \\(worker\\) wait \\d+\\.\\d\\d call \\d+\\.\\d\\d park \\d+\\.\\d\\d ms \\([1-9]\\d* nodes\\), release \\d+ ticks, .*, lost 0, ": 3,
+          "^atlas:loadA dispatch-a lot=0x[0-9A-F]{16} loader A, W1 on a worker, budget 3 ms, ": 3,
+          "^atlas:loadA call lot=0x[0-9A-F]{16} call \\d+\\.\\d\\d ms, [1-9]\\d* bound proxies parked in ": 3,
+          "^atlas:loadA summary lot=0x[0-9A-F]{16} w1 \\d+\\.\\d\\d \\(worker\\) wait \\d+\\.\\d\\d call \\d+\\.\\d\\d park \\d+\\.\\d\\d ms \\([1-9]\\d* nodes\\), release \\d+ ticks, .*, lost 0, ": 3,
           "^p1: RESULT PASS status stage 3 lot 0x[0-9A-F]{16} loadA state 0 path 2$": 3,
-          "^loadA status: LoaderA=1 shape ok, state 0, last path A, ": 3,
-          "^p1: RESULT PASS verify objects [1-9]\\d*$": 10,
+          "^atlas:loadA status lot=0x[0-9A-F]{16} LoaderA=1 shape ok, state 0, last path A, .*; session: runs \\d+, path A [1-9]\\d*, path EA 0, refused 0, hurry \\d+, faults 0, stuck 0, ": 3,
+          "^p1: RESULT PASS verify objects [1-9]\\d*$": 11,
           "^p1: RESULT PASS clean \\d+ files$": 1,
           "^p1 imposter: lot\\+0xBA \\d+ after page-in, ": 9,
+          "^atlas:loadA imposter lot=0x[0-9A-F]{16} lot\\+0xBA held \\d+, EA left \\d+, published \\d+$": 3,
           "^p1 time in: file \\d+\\.\\d\\d open \\d+\\.\\d\\d table \\d+\\.\\d\\d load \\d+\\.\\d\\d \\(begin ": 9,
           "^p1 time init: tick after page-in \\d+\\.\\d\\d ms, base \\d+\\.\\d\\d ms \\(20 ticks\\), gc \\d+ / \\d+ / \\d+": 6,
-          "^p1 mem reuse: private committed after page-in ": 3
+          "^p1 mem reuse: private committed after page-in ": 3,
+          "^atlas:loadA release-all lot=0x[0-9A-F]{16} hurry \\(a save is (starting|writing)\\): [1-9]\\d* parked nodes released at once": 1,
+          "^atlas:loadA script-summary lot=0x[0-9A-F]{16} [1-9]\\d* saves started during the page-in": 1,
+          "^atlas:loadA w1-ok lot=0x[0-9A-F]{16} page [1-9]\\d* bytes crc 0x[0-9A-F]{8}, [1-9]\\d* objects, ": 3,
+          "^atlas:loadA released lot=0x[0-9A-F]{16} all [1-9]\\d* parked nodes back to EA in \\d+ ticks": 3,
+          "^atlas:loadA script-result lot=0x[0-9A-F]{16} native 0, path A, ": 3
         },
         "logForbid": {
-          "^loadA dispatch: EA's path ": 0,
-          "^loadA: no park ": 0,
-          "released nodes still at state 0 after": 0,
-          "^loadA: .*parked nodes released at once": 0,
+          "^atlas:loadA dispatch-ea ": 0,
+          "^atlas:loadA (refused|w1-refused|world-quit|save-hook-failed|shape-mismatch) ": 0,
+          "^atlas:loadA no-park ": 0,
+          "^atlas:loadA stuck ": 0,
+          "^atlas:loadA fault ": 0,
+          "^atlas:loadA release-all lot=0x[0-9A-F]{16} (abort|the lot load did not give the page|a save or world change began): ": 0,
           "native fault ": 0,
           "DAMAGED": 0
         }
