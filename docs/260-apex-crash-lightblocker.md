@@ -251,3 +251,47 @@ exception with eip outside every image, and every C0000096 / C000001D, logs the 
 ecx / esi / edi / eax (the vtable) with the region it points into, 16 named return addresses, thread, time and repro step.
 That is the "log once with EIP, the registers and the first stack words" suggestion of §7 for our side. Stress queue:
 `heapcall-stress-1124-m1124e` (chain-heapcall-m1124e.sh). Inferences in docs/51 §948.
+
+## 9. Root cause of the delete-stress heap calls: Apex 4.1.0 physical lamp edits (2026-11-25)
+
+Run: chain-heapcall-m1124e, `heapcall-stress-1124-m1124e` jobs 1-5 (vb-owner-delete-stress, diag set m1124e, Apex 4.1.0
+release + RTX Remix bridge). Sources: the 5 job ts3native.logs, the minidump `ts3native-heapcall-34904-1.dmp` (job 5), the
+Apex logs, the 4.1.0 release `ApexRadiance.asi` (disassembly) and Apex source at tag v4.1.0 (`00b4cfeb`).
+
+- **31 heapcall lines in 5 jobs (4 / 1 / 19 / 6 / 1), all the same call** [verified, log]: 29 C0000005 + 2 C0000096, eip
+  `0x6867694C` ("Ligh") or just after it, ecx = esi = edi = a light whose first word is `0x00FF39F8` (the light base vtable
+  of §0: 4 slots, then "Lighting/LightProbe"), eax = `0x00FF39F8`, edx = `0x6867694C`. So the call was `call [vtable+0x24]`
+  on a destroyed light: slot +0x24 of that table is the string's first 4 bytes. Every line's return addresses hold
+  ApexRadiance+0x168875, +0x190C54, +0x2195BA, +0x218BA5; none holds a ts3native frame.
+- **The call site** [verified, disassembly of the release asi + source]: ApexRadiance+0x168830 is `BasisStepTry` (SEH frame,
+  `call [0x10DA4984]`, the global `kBasisLight`, initial value `0x0069F280`); +0x190C54 is the return into `BasisStep` /
+  `BasisStepImpl` inlined (pos / acc / light null tests, `fs:[0x24]` against the gather thread, the 0x40-byte zeroing, the
+  call); +0x218BA5 is in the function that also pushes "the game's step could not be called" (`0x218BE3`), the physical
+  edit job of `features/outdoor_delta.cpp` (the `stepAll` loop, line 5620 at v4.1.0). The ebp chain ends in TS3W+0x2C4BA9
+  through ApexRadiance+0x15AE0A (outer Apex frames +0x1A444C .. +0x15AE0A not mapped to source).
+- **Why the light is dead** [verified source, inferred timing]: `RefreshLotLamps` keeps a lamp missing from the registry in
+  the lamp snapshot for `kLotGoneMs` (1 s, `PhysLampPick::CarryMissing`, made for drags and build-mode edits that drop
+  lamps for a few frames). A lamp deleted in Buy mode stays in the snapshot, the physical edit job calls the game's
+  directional step for it, and the step calls slot +0x24 (the position function `0x009691E0` in all 9 live classes).
+  Apex logs `lamp X left the lot's registry (deleted ...)` 0.5-0.8 s after each hit, which is the carry window ending.
+- **Fatal path** [inferred]: `BasisStepTry`'s `__except` swallows the fault, but the CPU ran heap bytes first; as in §0,
+  `add [eax], al` with eax = `0x00FF39F8` writes into the light base vtable page when it is writable, and other heap writes
+  are unbounded. Job 5 logged the C0000096 at 07:48:28 and died at 07:50:31 (Apex crash report: AV in d3d9.dll+0x3A91D).
+  1 crash in 5 jobs.
+- **Whose bug: Apex** (4.1.0, `OutdoorDelta` physical lamp edits; Apex owns that path). Not ours: no ts3native frame, and
+  ts3native does not touch the lamp registry or the basis step.
+- **Fix (Apex fork, branch `fix/lamp-registry-dead-light`, commit `599155a4` on v4.1.0 main)**: `BasisStep` and
+  `BasisPartNow` (the two entries the physical job uses) first test that the light's vtable slot +0x24 is `kLightPos`
+  (`0x009691E0`) under SEH, and skip the light otherwise (log `Lamp X is destroyed: left out of the directional map step`,
+  first 8). The test is exact for this fault: a call through slot +0x24 that is not the position function is the bug; all
+  9 classes have `kLightPos` there (Apex checks it per class at install). A freed light whose memory was reused by another
+  live light passes, and the step then reads a real light (no fault). Build `apex.lampdead-1125` (standard flavor, as the
+  release asset), sha256 `33e3c2130a3a...`, in builds.json. Not a setting: a plain bug fix.
+- **Proof queue** (NOT RUN): `apex-lampdead-stress-1125-m1124e` (5 x vb-owner-delete-stress on m1124e, Bin state
+  `apex-fork-asi`, each job FAILs on any `heapcall:` line, Bin add-ons KB read-back of our asi), chain
+  `probe-out/queue/chain-apex-lampdead-1125.sh` in worktree agent-a064a6e9157fb06b7. Pass: 5 PASS and 0 heapcall lines.
+- **Our own guard: not built.** Design only, for the case Apex cannot ship the fix soon: a detour of `0x0069F280` (stdcall
+  pos, light, acc) that returns without touching acc when `[light]+0x24 != 0x009691E0` and the caller is in
+  ApexRadiance.asi, behind `[Crash] ApexDeadLampGuard` (default 0), standing down when the Apex binary carries the fix
+  (its log line string present in the image). Risk: a second detour on a function Apex already redirects at
+  `0x006A0C56` (only the call, not the function, so they do not collide). Not needed while the Apex PR is open.

@@ -67,9 +67,9 @@
         "ts3native 0.36.303-m1124b 2026-11-25 00:30:00"
       ]
     },
-    "^OK   crash log: heapcall detector \\(docs/51 §948\\)": {
+    "^OK   crash log: heapcall detector \\(docs/51 §610\\)": {
       "match": [
-        "OK   crash log: heapcall detector (docs/51 §948): eip outside every module, C0000096 or C000001D -> context + 16 return addresses, 48 + 8 lines, 2 minidumps at most"
+        "OK   crash log: heapcall detector (docs/51 §610): eip outside every module, C0000096 or C000001D -> context + 16 return addresses, 48 + 8 lines, 2 minidumps at most"
       ],
       "noMatch": [
         "crash log: heapcall detector off ([Crash] HeapCall=0)",
@@ -80,7 +80,7 @@
   "jobs": [
     {
       "id": "bp-heapcall-stress-1",
-      "note": "[est 5 min] heapcall stress 1/12: bp-vbowner-correct-5 (vb-owner-delete-stress, same ini, save, args, minutes 5) on the diag set m1124e = RC m1124d + [Crash] HeapCall (docs/51 §948), reuseSession maxJobs 12 (the m1124c crash came in the 5th window of one session). Pass: no crash, start-up lines (version 0.36.305-m1124e, heapcall detector OK, VB guard on, VbFreeDelay, VbOwnerDelay, alias copy), 0 script errors. No DoorMemoX / VB BAD rules here (FAIL = crash, so stopQueueOnFail stops at a crash and chain-heapcall-m1124e.sh checks its ts3native.log for a heapcall: line, then resumes with --from the next job on a fresh start). Household untouched: log-only detector.",
+      "note": "[est 5 min] heapcall stress 1/12: bp-vbowner-correct-5 (vb-owner-delete-stress, same ini, save, args, minutes 5) on the diag set m1124e = RC m1124d + [Crash] HeapCall (docs/51 §610), reuseSession maxJobs 12 (the m1124c crash came in the 5th window of one session). Pass: no crash, start-up lines (version 0.36.305-m1124e, heapcall detector OK, VB guard on, VbFreeDelay, VbOwnerDelay, alias copy), 0 script errors. No DoorMemoX / VB BAD rules here (FAIL = crash, so stopQueueOnFail stops at a crash and chain-heapcall-m1124e.sh checks its ts3native.log for a heapcall: line, then resumes with --from the next job on a fresh start). Household untouched: log-only detector.",
       "asi": "game-copy/ts3native.asi.m1124e",
       "iniBase": "game-copy/ts3native.ini.m1124d",
       "fixesPackage": "game-copy/ts3fixes.package.m1124d",
@@ -121,7 +121,7 @@
       },
       "logRequire": {
         "^ts3native 0\\.36\\.305-m1124e ": 1,
-        "^OK   crash log: heapcall detector \\(docs/51 §948\\)": 1,
+        "^OK   crash log: heapcall detector \\(docs/51 §610\\)": 1,
         "^compat: Apex Radiance found at start \\(.*ApexStandDown=1": 1,
         "^diag: Bin add-ons: ApexRadiance\\.asi \\d+ KB v\\d+\\.\\d+\\.\\d+\\.\\d+, d3d9\\.dll 1\\d{3} KB ": 1,
         "^crash forensics: VB guard .docs/67 §44. on: release ring 2048, owner delete ring 2048": 1,
@@ -132,7 +132,7 @@
     },
     {
       "id": "bp-heapcall-stress-2",
-      "note": "[est 5 min] heapcall stress 2/12: bp-vbowner-correct-5 (vb-owner-delete-stress, same ini, save, args, minutes 5) on the diag set m1124e = RC m1124d + [Crash] HeapCall (docs/51 §948), reuseSession maxJobs 12 (the m1124c crash came in the 5th window of one session). Pass: no crash, start-up lines (version 0.36.305-m1124e, heapcall detector OK, VB guard on, VbFreeDelay, VbOwnerDelay, alias copy), 0 script errors. No DoorMemoX / VB BAD rules here (FAIL = crash, so stopQueueOnFail stops at a crash and chain-heapcall-m1124e.sh checks its ts3native.log for a heapcall: line, then resumes with --from the next job on a fresh start). Household untouched: log-only detector.",
+      "note": "[est 5 min] heapcall stress 2/12: bp-vbowner-correct-5 (vb-owner-delete-stress, same ini, save, args, minutes 5) on the diag set m1124e = RC m1124d + [Crash] HeapCall (docs/51 §610), reuseSession maxJobs 12 (the m1124c crash came in the 5th window of one session). Pass: no crash, start-up lines (version 0.36.305-m1124e, heapcall detector OK, VB guard on, VbFreeDelay, VbOwnerDelay, alias copy), 0 script errors. No DoorMemoX / VB BAD rules here (FAIL = crash, so stopQueueOnFail stops at a crash and chain-heapcall-m1124e.sh checks its ts3native.log for a heapcall: line, then resumes with --from the next job on a fresh start). Household untouched: log-only detector.",
       "asi": "game-copy/ts3native.asi.m1124e",
       "iniBase": "game-copy/ts3native.ini.m1124d",
       "fixesPackage": "game-copy/ts3fixes.package.m1124d",
@@ -173,7 +173,7 @@
       },
       "logRequire": {
         "^ts3native 0\\.36\\.305-m1124e ": 1,
-        "^OK   crash log: heapcall detector \\(docs/51 §948\\)": 1,
+        "^OK   crash log: heapcall detector \\(docs/51 §610\\)": 1,
         "^compat: Apex Radiance found at start \\(.*ApexStandDown=1": 1,
         "^diag: Bin add-ons: ApexRadiance\\.asi \\d+ KB v\\d+\\.\\d+\\.\\d+\\.\\d+, d3d9\\.dll 1\\d{3} KB ": 1,
         "^crash forensics: VB guard .docs/67 §44. on: release ring 2048, owner delete ring 2048": 1,
@@ -184,7 +184,7 @@
     },
     {
       "id": "bp-heapcall-stress-3",
-      "note": "[est 5 min] heapcall stress 3/12: bp-vbowner-correct-5 (vb-owner-delete-stress, same ini, save, args, minutes 5) on the diag set m1124e = RC m1124d + [Crash] HeapCall (docs/51 §948), reuseSession maxJobs 12 (the m1124c crash came in the 5th window of one session). Pass: no crash, start-up lines (version 0.36.305-m1124e, heapcall detector OK, VB guard on, VbFreeDelay, VbOwnerDelay, alias copy), 0 script errors. No DoorMemoX / VB BAD rules here (FAIL = crash, so stopQueueOnFail stops at a crash and chain-heapcall-m1124e.sh checks its ts3native.log for a heapcall: line, then resumes with --from the next job on a fresh start). Household untouched: log-only detector.",
+      "note": "[est 5 min] heapcall stress 3/12: bp-vbowner-correct-5 (vb-owner-delete-stress, same ini, save, args, minutes 5) on the diag set m1124e = RC m1124d + [Crash] HeapCall (docs/51 §610), reuseSession maxJobs 12 (the m1124c crash came in the 5th window of one session). Pass: no crash, start-up lines (version 0.36.305-m1124e, heapcall detector OK, VB guard on, VbFreeDelay, VbOwnerDelay, alias copy), 0 script errors. No DoorMemoX / VB BAD rules here (FAIL = crash, so stopQueueOnFail stops at a crash and chain-heapcall-m1124e.sh checks its ts3native.log for a heapcall: line, then resumes with --from the next job on a fresh start). Household untouched: log-only detector.",
       "asi": "game-copy/ts3native.asi.m1124e",
       "iniBase": "game-copy/ts3native.ini.m1124d",
       "fixesPackage": "game-copy/ts3fixes.package.m1124d",
@@ -225,7 +225,7 @@
       },
       "logRequire": {
         "^ts3native 0\\.36\\.305-m1124e ": 1,
-        "^OK   crash log: heapcall detector \\(docs/51 §948\\)": 1,
+        "^OK   crash log: heapcall detector \\(docs/51 §610\\)": 1,
         "^compat: Apex Radiance found at start \\(.*ApexStandDown=1": 1,
         "^diag: Bin add-ons: ApexRadiance\\.asi \\d+ KB v\\d+\\.\\d+\\.\\d+\\.\\d+, d3d9\\.dll 1\\d{3} KB ": 1,
         "^crash forensics: VB guard .docs/67 §44. on: release ring 2048, owner delete ring 2048": 1,
@@ -236,7 +236,7 @@
     },
     {
       "id": "bp-heapcall-stress-4",
-      "note": "[est 5 min] heapcall stress 4/12: bp-vbowner-correct-5 (vb-owner-delete-stress, same ini, save, args, minutes 5) on the diag set m1124e = RC m1124d + [Crash] HeapCall (docs/51 §948), reuseSession maxJobs 12 (the m1124c crash came in the 5th window of one session). Pass: no crash, start-up lines (version 0.36.305-m1124e, heapcall detector OK, VB guard on, VbFreeDelay, VbOwnerDelay, alias copy), 0 script errors. No DoorMemoX / VB BAD rules here (FAIL = crash, so stopQueueOnFail stops at a crash and chain-heapcall-m1124e.sh checks its ts3native.log for a heapcall: line, then resumes with --from the next job on a fresh start). Household untouched: log-only detector.",
+      "note": "[est 5 min] heapcall stress 4/12: bp-vbowner-correct-5 (vb-owner-delete-stress, same ini, save, args, minutes 5) on the diag set m1124e = RC m1124d + [Crash] HeapCall (docs/51 §610), reuseSession maxJobs 12 (the m1124c crash came in the 5th window of one session). Pass: no crash, start-up lines (version 0.36.305-m1124e, heapcall detector OK, VB guard on, VbFreeDelay, VbOwnerDelay, alias copy), 0 script errors. No DoorMemoX / VB BAD rules here (FAIL = crash, so stopQueueOnFail stops at a crash and chain-heapcall-m1124e.sh checks its ts3native.log for a heapcall: line, then resumes with --from the next job on a fresh start). Household untouched: log-only detector.",
       "asi": "game-copy/ts3native.asi.m1124e",
       "iniBase": "game-copy/ts3native.ini.m1124d",
       "fixesPackage": "game-copy/ts3fixes.package.m1124d",
@@ -277,7 +277,7 @@
       },
       "logRequire": {
         "^ts3native 0\\.36\\.305-m1124e ": 1,
-        "^OK   crash log: heapcall detector \\(docs/51 §948\\)": 1,
+        "^OK   crash log: heapcall detector \\(docs/51 §610\\)": 1,
         "^compat: Apex Radiance found at start \\(.*ApexStandDown=1": 1,
         "^diag: Bin add-ons: ApexRadiance\\.asi \\d+ KB v\\d+\\.\\d+\\.\\d+\\.\\d+, d3d9\\.dll 1\\d{3} KB ": 1,
         "^crash forensics: VB guard .docs/67 §44. on: release ring 2048, owner delete ring 2048": 1,
@@ -288,7 +288,7 @@
     },
     {
       "id": "bp-heapcall-stress-5",
-      "note": "[est 5 min] heapcall stress 5/12: bp-vbowner-correct-5 (vb-owner-delete-stress, same ini, save, args, minutes 5) on the diag set m1124e = RC m1124d + [Crash] HeapCall (docs/51 §948), reuseSession maxJobs 12 (the m1124c crash came in the 5th window of one session). Pass: no crash, start-up lines (version 0.36.305-m1124e, heapcall detector OK, VB guard on, VbFreeDelay, VbOwnerDelay, alias copy), 0 script errors. No DoorMemoX / VB BAD rules here (FAIL = crash, so stopQueueOnFail stops at a crash and chain-heapcall-m1124e.sh checks its ts3native.log for a heapcall: line, then resumes with --from the next job on a fresh start). Household untouched: log-only detector.",
+      "note": "[est 5 min] heapcall stress 5/12: bp-vbowner-correct-5 (vb-owner-delete-stress, same ini, save, args, minutes 5) on the diag set m1124e = RC m1124d + [Crash] HeapCall (docs/51 §610), reuseSession maxJobs 12 (the m1124c crash came in the 5th window of one session). Pass: no crash, start-up lines (version 0.36.305-m1124e, heapcall detector OK, VB guard on, VbFreeDelay, VbOwnerDelay, alias copy), 0 script errors. No DoorMemoX / VB BAD rules here (FAIL = crash, so stopQueueOnFail stops at a crash and chain-heapcall-m1124e.sh checks its ts3native.log for a heapcall: line, then resumes with --from the next job on a fresh start). Household untouched: log-only detector.",
       "asi": "game-copy/ts3native.asi.m1124e",
       "iniBase": "game-copy/ts3native.ini.m1124d",
       "fixesPackage": "game-copy/ts3fixes.package.m1124d",
@@ -329,7 +329,7 @@
       },
       "logRequire": {
         "^ts3native 0\\.36\\.305-m1124e ": 1,
-        "^OK   crash log: heapcall detector \\(docs/51 §948\\)": 1,
+        "^OK   crash log: heapcall detector \\(docs/51 §610\\)": 1,
         "^compat: Apex Radiance found at start \\(.*ApexStandDown=1": 1,
         "^diag: Bin add-ons: ApexRadiance\\.asi \\d+ KB v\\d+\\.\\d+\\.\\d+\\.\\d+, d3d9\\.dll 1\\d{3} KB ": 1,
         "^crash forensics: VB guard .docs/67 §44. on: release ring 2048, owner delete ring 2048": 1,
@@ -340,7 +340,7 @@
     },
     {
       "id": "bp-heapcall-stress-6",
-      "note": "[est 5 min] heapcall stress 6/12: bp-vbowner-correct-5 (vb-owner-delete-stress, same ini, save, args, minutes 5) on the diag set m1124e = RC m1124d + [Crash] HeapCall (docs/51 §948), reuseSession maxJobs 12 (the m1124c crash came in the 5th window of one session). Pass: no crash, start-up lines (version 0.36.305-m1124e, heapcall detector OK, VB guard on, VbFreeDelay, VbOwnerDelay, alias copy), 0 script errors. No DoorMemoX / VB BAD rules here (FAIL = crash, so stopQueueOnFail stops at a crash and chain-heapcall-m1124e.sh checks its ts3native.log for a heapcall: line, then resumes with --from the next job on a fresh start). Household untouched: log-only detector.",
+      "note": "[est 5 min] heapcall stress 6/12: bp-vbowner-correct-5 (vb-owner-delete-stress, same ini, save, args, minutes 5) on the diag set m1124e = RC m1124d + [Crash] HeapCall (docs/51 §610), reuseSession maxJobs 12 (the m1124c crash came in the 5th window of one session). Pass: no crash, start-up lines (version 0.36.305-m1124e, heapcall detector OK, VB guard on, VbFreeDelay, VbOwnerDelay, alias copy), 0 script errors. No DoorMemoX / VB BAD rules here (FAIL = crash, so stopQueueOnFail stops at a crash and chain-heapcall-m1124e.sh checks its ts3native.log for a heapcall: line, then resumes with --from the next job on a fresh start). Household untouched: log-only detector.",
       "asi": "game-copy/ts3native.asi.m1124e",
       "iniBase": "game-copy/ts3native.ini.m1124d",
       "fixesPackage": "game-copy/ts3fixes.package.m1124d",
@@ -381,7 +381,7 @@
       },
       "logRequire": {
         "^ts3native 0\\.36\\.305-m1124e ": 1,
-        "^OK   crash log: heapcall detector \\(docs/51 §948\\)": 1,
+        "^OK   crash log: heapcall detector \\(docs/51 §610\\)": 1,
         "^compat: Apex Radiance found at start \\(.*ApexStandDown=1": 1,
         "^diag: Bin add-ons: ApexRadiance\\.asi \\d+ KB v\\d+\\.\\d+\\.\\d+\\.\\d+, d3d9\\.dll 1\\d{3} KB ": 1,
         "^crash forensics: VB guard .docs/67 §44. on: release ring 2048, owner delete ring 2048": 1,
@@ -392,7 +392,7 @@
     },
     {
       "id": "bp-heapcall-stress-7",
-      "note": "[est 5 min] heapcall stress 7/12: bp-vbowner-correct-5 (vb-owner-delete-stress, same ini, save, args, minutes 5) on the diag set m1124e = RC m1124d + [Crash] HeapCall (docs/51 §948), reuseSession maxJobs 12 (the m1124c crash came in the 5th window of one session). Pass: no crash, start-up lines (version 0.36.305-m1124e, heapcall detector OK, VB guard on, VbFreeDelay, VbOwnerDelay, alias copy), 0 script errors. No DoorMemoX / VB BAD rules here (FAIL = crash, so stopQueueOnFail stops at a crash and chain-heapcall-m1124e.sh checks its ts3native.log for a heapcall: line, then resumes with --from the next job on a fresh start). Household untouched: log-only detector.",
+      "note": "[est 5 min] heapcall stress 7/12: bp-vbowner-correct-5 (vb-owner-delete-stress, same ini, save, args, minutes 5) on the diag set m1124e = RC m1124d + [Crash] HeapCall (docs/51 §610), reuseSession maxJobs 12 (the m1124c crash came in the 5th window of one session). Pass: no crash, start-up lines (version 0.36.305-m1124e, heapcall detector OK, VB guard on, VbFreeDelay, VbOwnerDelay, alias copy), 0 script errors. No DoorMemoX / VB BAD rules here (FAIL = crash, so stopQueueOnFail stops at a crash and chain-heapcall-m1124e.sh checks its ts3native.log for a heapcall: line, then resumes with --from the next job on a fresh start). Household untouched: log-only detector.",
       "asi": "game-copy/ts3native.asi.m1124e",
       "iniBase": "game-copy/ts3native.ini.m1124d",
       "fixesPackage": "game-copy/ts3fixes.package.m1124d",
@@ -433,7 +433,7 @@
       },
       "logRequire": {
         "^ts3native 0\\.36\\.305-m1124e ": 1,
-        "^OK   crash log: heapcall detector \\(docs/51 §948\\)": 1,
+        "^OK   crash log: heapcall detector \\(docs/51 §610\\)": 1,
         "^compat: Apex Radiance found at start \\(.*ApexStandDown=1": 1,
         "^diag: Bin add-ons: ApexRadiance\\.asi \\d+ KB v\\d+\\.\\d+\\.\\d+\\.\\d+, d3d9\\.dll 1\\d{3} KB ": 1,
         "^crash forensics: VB guard .docs/67 §44. on: release ring 2048, owner delete ring 2048": 1,
@@ -444,7 +444,7 @@
     },
     {
       "id": "bp-heapcall-stress-8",
-      "note": "[est 5 min] heapcall stress 8/12: bp-vbowner-correct-5 (vb-owner-delete-stress, same ini, save, args, minutes 5) on the diag set m1124e = RC m1124d + [Crash] HeapCall (docs/51 §948), reuseSession maxJobs 12 (the m1124c crash came in the 5th window of one session). Pass: no crash, start-up lines (version 0.36.305-m1124e, heapcall detector OK, VB guard on, VbFreeDelay, VbOwnerDelay, alias copy), 0 script errors. No DoorMemoX / VB BAD rules here (FAIL = crash, so stopQueueOnFail stops at a crash and chain-heapcall-m1124e.sh checks its ts3native.log for a heapcall: line, then resumes with --from the next job on a fresh start). Household untouched: log-only detector.",
+      "note": "[est 5 min] heapcall stress 8/12: bp-vbowner-correct-5 (vb-owner-delete-stress, same ini, save, args, minutes 5) on the diag set m1124e = RC m1124d + [Crash] HeapCall (docs/51 §610), reuseSession maxJobs 12 (the m1124c crash came in the 5th window of one session). Pass: no crash, start-up lines (version 0.36.305-m1124e, heapcall detector OK, VB guard on, VbFreeDelay, VbOwnerDelay, alias copy), 0 script errors. No DoorMemoX / VB BAD rules here (FAIL = crash, so stopQueueOnFail stops at a crash and chain-heapcall-m1124e.sh checks its ts3native.log for a heapcall: line, then resumes with --from the next job on a fresh start). Household untouched: log-only detector.",
       "asi": "game-copy/ts3native.asi.m1124e",
       "iniBase": "game-copy/ts3native.ini.m1124d",
       "fixesPackage": "game-copy/ts3fixes.package.m1124d",
@@ -485,7 +485,7 @@
       },
       "logRequire": {
         "^ts3native 0\\.36\\.305-m1124e ": 1,
-        "^OK   crash log: heapcall detector \\(docs/51 §948\\)": 1,
+        "^OK   crash log: heapcall detector \\(docs/51 §610\\)": 1,
         "^compat: Apex Radiance found at start \\(.*ApexStandDown=1": 1,
         "^diag: Bin add-ons: ApexRadiance\\.asi \\d+ KB v\\d+\\.\\d+\\.\\d+\\.\\d+, d3d9\\.dll 1\\d{3} KB ": 1,
         "^crash forensics: VB guard .docs/67 §44. on: release ring 2048, owner delete ring 2048": 1,
@@ -496,7 +496,7 @@
     },
     {
       "id": "bp-heapcall-stress-9",
-      "note": "[est 5 min] heapcall stress 9/12: bp-vbowner-correct-5 (vb-owner-delete-stress, same ini, save, args, minutes 5) on the diag set m1124e = RC m1124d + [Crash] HeapCall (docs/51 §948), reuseSession maxJobs 12 (the m1124c crash came in the 5th window of one session). Pass: no crash, start-up lines (version 0.36.305-m1124e, heapcall detector OK, VB guard on, VbFreeDelay, VbOwnerDelay, alias copy), 0 script errors. No DoorMemoX / VB BAD rules here (FAIL = crash, so stopQueueOnFail stops at a crash and chain-heapcall-m1124e.sh checks its ts3native.log for a heapcall: line, then resumes with --from the next job on a fresh start). Household untouched: log-only detector.",
+      "note": "[est 5 min] heapcall stress 9/12: bp-vbowner-correct-5 (vb-owner-delete-stress, same ini, save, args, minutes 5) on the diag set m1124e = RC m1124d + [Crash] HeapCall (docs/51 §610), reuseSession maxJobs 12 (the m1124c crash came in the 5th window of one session). Pass: no crash, start-up lines (version 0.36.305-m1124e, heapcall detector OK, VB guard on, VbFreeDelay, VbOwnerDelay, alias copy), 0 script errors. No DoorMemoX / VB BAD rules here (FAIL = crash, so stopQueueOnFail stops at a crash and chain-heapcall-m1124e.sh checks its ts3native.log for a heapcall: line, then resumes with --from the next job on a fresh start). Household untouched: log-only detector.",
       "asi": "game-copy/ts3native.asi.m1124e",
       "iniBase": "game-copy/ts3native.ini.m1124d",
       "fixesPackage": "game-copy/ts3fixes.package.m1124d",
@@ -537,7 +537,7 @@
       },
       "logRequire": {
         "^ts3native 0\\.36\\.305-m1124e ": 1,
-        "^OK   crash log: heapcall detector \\(docs/51 §948\\)": 1,
+        "^OK   crash log: heapcall detector \\(docs/51 §610\\)": 1,
         "^compat: Apex Radiance found at start \\(.*ApexStandDown=1": 1,
         "^diag: Bin add-ons: ApexRadiance\\.asi \\d+ KB v\\d+\\.\\d+\\.\\d+\\.\\d+, d3d9\\.dll 1\\d{3} KB ": 1,
         "^crash forensics: VB guard .docs/67 §44. on: release ring 2048, owner delete ring 2048": 1,
@@ -548,7 +548,7 @@
     },
     {
       "id": "bp-heapcall-stress-10",
-      "note": "[est 5 min] heapcall stress 10/12: bp-vbowner-correct-5 (vb-owner-delete-stress, same ini, save, args, minutes 5) on the diag set m1124e = RC m1124d + [Crash] HeapCall (docs/51 §948), reuseSession maxJobs 12 (the m1124c crash came in the 5th window of one session). Pass: no crash, start-up lines (version 0.36.305-m1124e, heapcall detector OK, VB guard on, VbFreeDelay, VbOwnerDelay, alias copy), 0 script errors. No DoorMemoX / VB BAD rules here (FAIL = crash, so stopQueueOnFail stops at a crash and chain-heapcall-m1124e.sh checks its ts3native.log for a heapcall: line, then resumes with --from the next job on a fresh start). Household untouched: log-only detector.",
+      "note": "[est 5 min] heapcall stress 10/12: bp-vbowner-correct-5 (vb-owner-delete-stress, same ini, save, args, minutes 5) on the diag set m1124e = RC m1124d + [Crash] HeapCall (docs/51 §610), reuseSession maxJobs 12 (the m1124c crash came in the 5th window of one session). Pass: no crash, start-up lines (version 0.36.305-m1124e, heapcall detector OK, VB guard on, VbFreeDelay, VbOwnerDelay, alias copy), 0 script errors. No DoorMemoX / VB BAD rules here (FAIL = crash, so stopQueueOnFail stops at a crash and chain-heapcall-m1124e.sh checks its ts3native.log for a heapcall: line, then resumes with --from the next job on a fresh start). Household untouched: log-only detector.",
       "asi": "game-copy/ts3native.asi.m1124e",
       "iniBase": "game-copy/ts3native.ini.m1124d",
       "fixesPackage": "game-copy/ts3fixes.package.m1124d",
@@ -589,7 +589,7 @@
       },
       "logRequire": {
         "^ts3native 0\\.36\\.305-m1124e ": 1,
-        "^OK   crash log: heapcall detector \\(docs/51 §948\\)": 1,
+        "^OK   crash log: heapcall detector \\(docs/51 §610\\)": 1,
         "^compat: Apex Radiance found at start \\(.*ApexStandDown=1": 1,
         "^diag: Bin add-ons: ApexRadiance\\.asi \\d+ KB v\\d+\\.\\d+\\.\\d+\\.\\d+, d3d9\\.dll 1\\d{3} KB ": 1,
         "^crash forensics: VB guard .docs/67 §44. on: release ring 2048, owner delete ring 2048": 1,
@@ -600,7 +600,7 @@
     },
     {
       "id": "bp-heapcall-stress-11",
-      "note": "[est 5 min] heapcall stress 11/12: bp-vbowner-correct-5 (vb-owner-delete-stress, same ini, save, args, minutes 5) on the diag set m1124e = RC m1124d + [Crash] HeapCall (docs/51 §948), reuseSession maxJobs 12 (the m1124c crash came in the 5th window of one session). Pass: no crash, start-up lines (version 0.36.305-m1124e, heapcall detector OK, VB guard on, VbFreeDelay, VbOwnerDelay, alias copy), 0 script errors. No DoorMemoX / VB BAD rules here (FAIL = crash, so stopQueueOnFail stops at a crash and chain-heapcall-m1124e.sh checks its ts3native.log for a heapcall: line, then resumes with --from the next job on a fresh start). Household untouched: log-only detector.",
+      "note": "[est 5 min] heapcall stress 11/12: bp-vbowner-correct-5 (vb-owner-delete-stress, same ini, save, args, minutes 5) on the diag set m1124e = RC m1124d + [Crash] HeapCall (docs/51 §610), reuseSession maxJobs 12 (the m1124c crash came in the 5th window of one session). Pass: no crash, start-up lines (version 0.36.305-m1124e, heapcall detector OK, VB guard on, VbFreeDelay, VbOwnerDelay, alias copy), 0 script errors. No DoorMemoX / VB BAD rules here (FAIL = crash, so stopQueueOnFail stops at a crash and chain-heapcall-m1124e.sh checks its ts3native.log for a heapcall: line, then resumes with --from the next job on a fresh start). Household untouched: log-only detector.",
       "asi": "game-copy/ts3native.asi.m1124e",
       "iniBase": "game-copy/ts3native.ini.m1124d",
       "fixesPackage": "game-copy/ts3fixes.package.m1124d",
@@ -641,7 +641,7 @@
       },
       "logRequire": {
         "^ts3native 0\\.36\\.305-m1124e ": 1,
-        "^OK   crash log: heapcall detector \\(docs/51 §948\\)": 1,
+        "^OK   crash log: heapcall detector \\(docs/51 §610\\)": 1,
         "^compat: Apex Radiance found at start \\(.*ApexStandDown=1": 1,
         "^diag: Bin add-ons: ApexRadiance\\.asi \\d+ KB v\\d+\\.\\d+\\.\\d+\\.\\d+, d3d9\\.dll 1\\d{3} KB ": 1,
         "^crash forensics: VB guard .docs/67 §44. on: release ring 2048, owner delete ring 2048": 1,
@@ -652,7 +652,7 @@
     },
     {
       "id": "bp-heapcall-stress-12",
-      "note": "[est 5 min] heapcall stress 12/12: bp-vbowner-correct-5 (vb-owner-delete-stress, same ini, save, args, minutes 5) on the diag set m1124e = RC m1124d + [Crash] HeapCall (docs/51 §948), reuseSession maxJobs 12 (the m1124c crash came in the 5th window of one session). Pass: no crash, start-up lines (version 0.36.305-m1124e, heapcall detector OK, VB guard on, VbFreeDelay, VbOwnerDelay, alias copy), 0 script errors. No DoorMemoX / VB BAD rules here (FAIL = crash, so stopQueueOnFail stops at a crash and chain-heapcall-m1124e.sh checks its ts3native.log for a heapcall: line, then resumes with --from the next job on a fresh start). Household untouched: log-only detector.",
+      "note": "[est 5 min] heapcall stress 12/12: bp-vbowner-correct-5 (vb-owner-delete-stress, same ini, save, args, minutes 5) on the diag set m1124e = RC m1124d + [Crash] HeapCall (docs/51 §610), reuseSession maxJobs 12 (the m1124c crash came in the 5th window of one session). Pass: no crash, start-up lines (version 0.36.305-m1124e, heapcall detector OK, VB guard on, VbFreeDelay, VbOwnerDelay, alias copy), 0 script errors. No DoorMemoX / VB BAD rules here (FAIL = crash, so stopQueueOnFail stops at a crash and chain-heapcall-m1124e.sh checks its ts3native.log for a heapcall: line, then resumes with --from the next job on a fresh start). Household untouched: log-only detector.",
       "asi": "game-copy/ts3native.asi.m1124e",
       "iniBase": "game-copy/ts3native.ini.m1124d",
       "fixesPackage": "game-copy/ts3fixes.package.m1124d",
@@ -693,7 +693,7 @@
       },
       "logRequire": {
         "^ts3native 0\\.36\\.305-m1124e ": 1,
-        "^OK   crash log: heapcall detector \\(docs/51 §948\\)": 1,
+        "^OK   crash log: heapcall detector \\(docs/51 §610\\)": 1,
         "^compat: Apex Radiance found at start \\(.*ApexStandDown=1": 1,
         "^diag: Bin add-ons: ApexRadiance\\.asi \\d+ KB v\\d+\\.\\d+\\.\\d+\\.\\d+, d3d9\\.dll 1\\d{3} KB ": 1,
         "^crash forensics: VB guard .docs/67 §44. on: release ring 2048, owner delete ring 2048": 1,
