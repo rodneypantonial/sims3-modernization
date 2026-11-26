@@ -396,6 +396,8 @@ them, so the heap grows less afterwards (docs/541 §0). The peak during the load
 
 ### 9.6 Open
 
+- 2026-11-26: the main heap's cores, free bytes and largest free run can now be read live (docs/362 §2: `ts3native_mainheap`, `[MemDiag] MainHeap`, counters `mhc*`; built, not run).
+
 1. Pool peak on a filled 4096 m world (first load of the test world, `lp*` counters): is it linear, and does the
    load drain messages between lots?
 2. Which request triggers each main heap core at load: `[MemDiag] AllocSitesOwners` on that load (Atlas M2).
