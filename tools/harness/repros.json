@@ -127503,9 +127503,9 @@
     "id": "atlas-rings-fog-sv",
     "memory": false,
     "bug": "Boundless Atlas docs/029 rings build: does EA take our fog inputs at three camera distances, does the imposter pager veto, free and re-show far lots, and does the save guard allow a save with a paged lot and refuse one while a block is set?",
-    "fix": "none: a probe of atlas.asi 0.2.2-rings [Rings] Fog=1 ImposterPager=1 EdgeClouds=1 D1Rings=1, [PagedLots] Probe=1 SaveGuard=1, plus the Atlas script mod (mod set atlas-rings, build rings-1)",
+    "fix": "none: a probe of atlas.asi 0.2.2-rings [Rings] Fog=1 ImposterPager=1 EdgeClouds=1 D1Rings=1, [PagedLots] Probe=1 SaveGuard=1, plus the Atlas script mod (mod set atlas-rings, build rings-2)",
     "save": "Baseline-SV",
-    "note": "Never run (written 2026-11-26). D1Rings=1 on purpose: Sunset Valley is about 2 km wide, so with the default 4 nothing would be D0; with 1, lots more than one 512 m square from every viewer point are vetoed and the fog runs 0-512 m (thick on purpose, for the look). Viewer points: camera target, household, selected and unknown-scope Sims. Camera at three distances (about 40 m, 400 m, the 600 m-high corner view) with a status call each (logs EA's FogParams read-back) and a screenshot; then the target to two opposite corners so lots enter and leave D0 (veto, drop, reshow, shown lines). Save part: P1 page-out of a small lot and drop (the lot is paged), EA save Repro-atlas-rings-paged-1126 (allowed, paged=1), harness block on (Atlas.Rings.TestBlock true), EA save Repro-atlas-rings-refused-1126 (refused with code 4281420; EA's error dialog closed with OK), block off, P1 page-in and verify, clean. Both saves are TEMP_SAVE names; the refused one must not exist on disk. Household rule: household Sims are viewer points, the home and active lots are exempt, the pager only hides pictures; P1 refuses household lots; household autonomy off while the lot is out.",
+    "note": "Never run (written 2026-11-26, review fixes same day). D1Rings=1 on purpose: Sunset Valley is about 2 km wide, so with the default 4 nothing would be D0; with 1, lots more than one 512 m square from every viewer point are vetoed and the fog runs 0-512 m (thick on purpose, for the look). Viewer points: camera target, household, selected and unknown-scope Sims. Camera at three distances (about 40 m, 400 m, the 600 m-high corner view) with a status call each (logs EA's FogParams read-back) and a screenshot; then the target to two opposite corners so lots enter and leave D0 (veto, drop, reshow, shown lines). Save part: P1 page-out of a small lot and drop (the lot is paged), EA save Repro-atlas-rings-paged-1126 (allowed, paged=1), harness block on (Atlas.Rings.TestBlock true), EA save Repro-atlas-rings-refused-1126 (refused with code 4281420; EA's error dialog closed with OK), block off, P1 page-in and verify, clean. Both saves are TEMP_SAVE names; the refused one must not exist on disk. Refused-save outcome: EA's save-failed dialog with error code 4281420 plus the Atlas notification is the expected path; a finding is a ScriptError (any), a dialog other than save-failed (record its label), a missing notification line, or a Repro-atlas-rings-refused-1126 file on disk. Then the paged save is reloaded (imposters back, no leftover effects) and the three [Rings] switches are written off at runtime (fog restored, veto lifted, clouds cleared). Household rule: household Sims are viewer points, the home and active lots are exempt, the pager only hides pictures; P1 refuses household lots; household autonomy off while the lot is out.",
     "expect": "atlas.log: start line with all four switches on and shape 12/12, fog apply and four or more read-backs (at least one match), imposter veto / drop / reshow / shown lines, clouds effect line (or SKIP without Island Paradise), save allow with paged=1, a save refuse from harness-test, P1 drop / in / verify PASS, no FAULT. Screenshots near / mid / far / corner-a / corner-b for the fog and cloud look on the Apex bridge (recorded, not gated: Apex draws the frame).",
     "steps": [
       {
@@ -127834,7 +127834,12 @@
         },
         "waitS": 3,
         "optional": true,
-        "note": "close EA's save-failed dialog"
+        "note": "close EA's save-failed dialog (its label and code go in the job notes)"
+      },
+      {
+        "cmd": "game_state",
+        "waitS": 3,
+        "note": "the rings task reads the refusal: atlas:saveguard notify src=3 shown, and the player sees the Atlas notification (your last save is intact)"
       },
       {
         "cmd": "game_state",
@@ -127968,6 +127973,129 @@
         },
         "waitS": 2,
         "note": "final counters: refused=1, allowed >= 1"
+      },
+      {
+        "cmd": "load_save",
+        "args": {
+          "file": "Repro-atlas-rings-paged-1126.sims3",
+          "reload": true
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": true
+            },
+            {
+              "path": "load_file",
+              "equals": "Repro-atlas-rings-paged-1126.sims3"
+            },
+            {
+              "path": "sub_state",
+              "equals": "LiveModeState"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "reload the save made with a paged lot and the veto lifted: the world comes back with its imposters and no leftover effects (world start clears blocks, paged list, veto set)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.Rings.Leftovers"
+        },
+        "waitS": 2,
+        "note": "clouds the script holds right after the load (re-placed only by this session), d0, shown"
+      },
+      {
+        "cmd": "camera",
+        "args": {
+          "pos": {
+            "x": 200,
+            "y": 300,
+            "z": 200
+          },
+          "target": {
+            "x": 300,
+            "y": 0,
+            "z": 300
+          }
+        },
+        "waitS": 20,
+        "note": "corner a again after the reload: imposters vetoed again, the saved world drew them"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.Rings.Status"
+        },
+        "waitS": 2,
+        "note": "pager counters after the reload"
+      },
+      {
+        "cmd": "screenshot",
+        "args": {
+          "name": "atlas-rings-reload-corner-a"
+        },
+        "waitS": 2,
+        "optional": true,
+        "note": "imposters and clouds after the reload"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.Rings.IniSet",
+          "args": [
+            0,
+            0
+          ]
+        },
+        "waitS": 1,
+        "note": "switch-off: Fog=0 written to atlas.ini"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.Rings.IniSet",
+          "args": [
+            1,
+            0
+          ]
+        },
+        "waitS": 1,
+        "note": "switch-off: ImposterPager=0"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.Rings.IniSet",
+          "args": [
+            2,
+            0
+          ]
+        },
+        "waitS": 20,
+        "note": "switch-off: EdgeClouds=0; 200 ticks for the re-read: fog restore, imp set why=switch-off, clouds cleared"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.Rings.Status"
+        },
+        "waitS": 2,
+        "note": "counters after switch-off"
+      },
+      {
+        "cmd": "screenshot",
+        "args": {
+          "name": "atlas-rings-switch-off"
+        },
+        "waitS": 2,
+        "optional": true,
+        "note": "EA fog and every imposter back"
       }
     ]
   }

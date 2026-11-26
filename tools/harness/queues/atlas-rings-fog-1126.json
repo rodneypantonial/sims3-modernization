@@ -1,5 +1,5 @@
 {
-  "note": "atlas-rings-fog-1126: Boundless Atlas docs/029 rings build (fog from the ring sizes, imposter pager, paged-lot save guard, edge clouds), one job on Sunset Valley. NOT RUNNABLE ON MASTER YET: the job key extraAsi comes with branch feature/atlas-p0-load-1126 (this branch is based on it). Dry-run only, never run. Atlas build from branch feature/rings-fog-1126 (boundless-atlas 708d58e), asi bytes pinned by extraAsi.sha256, script half as mod set game-copy/mod-sets/atlas-rings (package sha256 in its set.json, build rings-1 read back by the \"script ready\" line). Verdict: every logRequire line present and no logForbid line; the fog read-backs, veto / drop / shown counts and the screenshots are the look data for Apex (recorded, not gated).",
+  "note": "atlas-rings-fog-1126: Boundless Atlas docs/029 rings build (fog from the ring sizes, imposter pager, paged-lot save guard, edge clouds), one job on Sunset Valley. NOT RUNNABLE ON MASTER YET: the job key extraAsi comes with branch feature/atlas-p0-load-1126 (this branch is based on it). Dry-run only, never run. Atlas build from branch feature/rings-fog-1126 (boundless-atlas 3ab8815), asi bytes pinned by extraAsi.sha256, script half as mod set game-copy/mod-sets/atlas-rings (package sha256 in its set.json, build rings-2 read back by the \"script ready\" line). Verdict: every logRequire line present and no logForbid line; the fog read-backs, veto / drop / shown counts and the screenshots are the look data for Apex (recorded, not gated).",
   "agentPackage": "game-copy/ts3agent.package.m1126",
   "stopQueueOnFail": false,
   "regexCases": {
@@ -20,36 +20,36 @@
         "atlas 0.2.1-w8192 built Nov 26 2026 15:00:00, TS3W.exe link stamp 0x52DEC247"
       ]
     },
-    "^atlas:rings self-check PASS \\(34 checks, 0 failed\\)$": {
+    "^atlas:rings self-check PASS \\(39 checks, 0 failed\\)$": {
       "match": [
-        "atlas:rings self-check PASS (34 checks, 0 failed)"
+        "atlas:rings self-check PASS (39 checks, 0 failed)"
       ],
       "noMatch": [
-        "atlas:rings self-check FAIL (34 checks, 1 failed)"
+        "atlas:rings self-check FAIL (39 checks, 1 failed)"
       ]
     },
-    "^atlas:rings start version 1 Fog=1 ImposterPager=1 SaveGuard=1 EdgeClouds=1 MaxClouds=48 Verbose=0 SquareM=512 D1Rings=1 fog 0-512 m shape 12/12 self-check PASS: fog on, pager on, saveguard on, clouds on$": {
+    "^atlas:rings start version 1 Fog=1 ImposterPager=1 SaveGuard=1 EdgeClouds=1 MaxClouds=48 Verbose=0 SquareM=512 D1Rings=1 fog 0-512 m shape 13/13 self-check PASS: fog on, pager on, saveguard on, clouds on$": {
       "match": [
-        "atlas:rings start version 1 Fog=1 ImposterPager=1 SaveGuard=1 EdgeClouds=1 MaxClouds=48 Verbose=0 SquareM=512 D1Rings=1 fog 0-512 m shape 12/12 self-check PASS: fog on, pager on, saveguard on, clouds on"
+        "atlas:rings start version 1 Fog=1 ImposterPager=1 SaveGuard=1 EdgeClouds=1 MaxClouds=48 Verbose=0 SquareM=512 D1Rings=1 fog 0-512 m shape 13/13 self-check PASS: fog on, pager on, saveguard on, clouds on"
       ],
       "noMatch": [
-        "atlas:rings start version 1 Fog=1 ImposterPager=1 SaveGuard=1 EdgeClouds=1 MaxClouds=48 Verbose=0 SquareM=512 D1Rings=1 fog 0-512 m shape 12/12 self-check PASS: fog on, pager SKIP, saveguard on, clouds on"
+        "atlas:rings start version 1 Fog=1 ImposterPager=1 SaveGuard=1 EdgeClouds=1 MaxClouds=48 Verbose=0 SquareM=512 D1Rings=1 fog 0-512 m shape 13/13 self-check PASS: fog on, pager SKIP, saveguard on, clouds on"
       ]
     },
-    "^atlas:rings icalls 15 registered$": {
+    "^atlas:rings icalls 19 registered$": {
       "match": [
+        "atlas:rings icalls 19 registered"
+      ],
+      "noMatch": [
         "atlas:rings icalls 15 registered"
-      ],
-      "noMatch": [
-        "atlas:rings icalls 12 registered"
       ]
     },
-    "^atlas:rings script ready \\(rings-1\\) live=15$": {
+    "^atlas:rings script ready \\(rings-2\\) live=15$": {
       "match": [
-        "atlas:rings script ready (rings-1) live=15"
+        "atlas:rings script ready (rings-2) live=15"
       ],
       "noMatch": [
-        "atlas:rings script ready (rings-1) live=7"
+        "atlas:rings script ready (rings-2) live=7"
       ]
     },
     "^atlas:fog apex=present: ": {
@@ -172,6 +172,38 @@
         "atlas:saveguard refuse src=p1-damaged why=x code=4281420 (EA's save-failed dialog; the file on disk is untouched)"
       ]
     },
+    "^atlas:saveguard notify src=3 shown$": {
+      "match": [
+        "atlas:saveguard notify src=3 shown"
+      ],
+      "noMatch": [
+        "atlas:saveguard notify src=0 shown"
+      ]
+    },
+    "^atlas:imp set why=save d0=0 ": {
+      "match": [
+        "atlas:imp set why=save d0=0 viewers=0"
+      ],
+      "noMatch": [
+        "atlas:imp set why=ok d0=0 viewers=6"
+      ]
+    },
+    "^atlas:fog restore why=switch-off sky=0x[0-9A-F]{8} ": {
+      "match": [
+        "atlas:fog restore why=switch-off sky=0x1A2B3C40 near 0-200 far 10-3000"
+      ],
+      "noMatch": [
+        "atlas:fog restore why=world-quit sky=0x1A2B3C40 near 0-200 far 10-3000"
+      ]
+    },
+    "^atlas:imp set why=switch-off d0=0 ": {
+      "match": [
+        "atlas:imp set why=switch-off d0=0 viewers=0"
+      ],
+      "noMatch": [
+        "atlas:imp set why=world-quit d0=0 viewers=0"
+      ]
+    },
     "^atlas:saveguard block src=harness-test cleared$": {
       "match": [
         "atlas:saveguard block src=harness-test cleared"
@@ -241,7 +273,7 @@
         "atlas:rings shape-mismatch switch=Fog site=fog near store 0xC12E7E"
       ],
       "noMatch": [
-        "atlas:rings icalls 15 registered"
+        "atlas:rings icalls 19 registered"
       ]
     },
     "^atlas:rings start .*: (off|SKIP)": {
@@ -249,7 +281,7 @@
         "atlas:rings start version 1 Fog=1 ImposterPager=1 SaveGuard=1 EdgeClouds=1 MaxClouds=48 Verbose=0 SquareM=512 D1Rings=1 fog 0-512 m: SKIP self-check failed"
       ],
       "noMatch": [
-        "atlas:rings start version 1 Fog=1 ImposterPager=1 SaveGuard=1 EdgeClouds=1 MaxClouds=48 Verbose=0 SquareM=512 D1Rings=1 fog 0-512 m shape 12/12 self-check PASS: fog on, pager on, saveguard on, clouds on"
+        "atlas:rings start version 1 Fog=1 ImposterPager=1 SaveGuard=1 EdgeClouds=1 MaxClouds=48 Verbose=0 SquareM=512 D1Rings=1 fog 0-512 m shape 13/13 self-check PASS: fog on, pager on, saveguard on, clouds on"
       ]
     },
     "^atlas:saveguard travel-unrefusable ": {
@@ -260,7 +292,15 @@
         "atlas:saveguard allow travel=0 paged=1 dirty-held=0 result=0"
       ]
     },
-    "^atlas:saveguard refuse src=(p1-damaged|p1-pageout-open|loadA) ": {
+    "^atlas:clouds left-at-save ": {
+      "match": [
+        "atlas:clouds left-at-save n=12 (the script half clears them when the save flag rises)"
+      ],
+      "noMatch": [
+        "atlas:clouds cleared n=12 why=save"
+      ]
+    },
+    "^atlas:saveguard refuse src=(p1-damaged|p1-pageout-open|loadA|paged-list-full) ": {
       "match": [
         "atlas:saveguard refuse src=p1-damaged why=x code=4281420 (EA's save-failed dialog; the file on disk is untouched)"
       ],
@@ -288,11 +328,11 @@
   "jobs": [
     {
       "id": "atlas-rings-fog-sv",
-      "note": "[est 25 min] Atlas docs/029 on Sunset Valley (Baseline-SV), Apex bridge: fog read-back and screenshots at three camera distances, imposter pager veto / drop / reshow across two corner moves, edge clouds, a save allowed with a paged P1 lot and a save refused while the harness block is on. First run of the rings build: a FAULT names its step in atlas.log and that feature turns itself off.",
+      "note": "[est 30 min] Atlas docs/029 on Sunset Valley (Baseline-SV), Apex bridge: fog read-back and screenshots at three camera distances, imposter pager veto / drop / reshow across two corner moves, edge clouds, a save allowed with a paged P1 lot and a save refused while the harness block is on. First run of the rings build: a FAULT names its step in atlas.log and that feature turns itself off.",
       "asi": "game-copy/ts3native.asi.m1126b",
       "iniBase": "game-copy/ts3native.ini.m1126b",
       "fixesPackage": "game-copy/ts3fixes.package.m1126b",
-      "pinReason": "master set m1126b (0.36.306-m1126b asi + ini, ts3fixes m1126b, agent m1126); no sims3-modernization code change in this lane. Extra module: boundless-atlas atlas.asi 0.2.2-rings (game-copy/atlas-rings/atlas.asi, bytes pinned by extraAsi.sha256) and its script half as mod set game-copy/mod-sets/atlas-rings (atlas.package sha256 0213e7a4ee256df582a8c662ab77152be6713e49d3422f812623b541aaea5ea1, build rings-1).",
+      "pinReason": "master set m1126b (0.36.306-m1126b asi + ini, ts3fixes m1126b, agent m1126); no sims3-modernization code change in this lane. Extra module: boundless-atlas atlas.asi 0.2.2-rings (game-copy/atlas-rings/atlas.asi, bytes pinned by extraAsi.sha256) and its script half as mod set game-copy/mod-sets/atlas-rings (atlas.package sha256 8b5dc871e994da9ed9b684dd40e52008ca9e62379cead690e275e88d3de035aa, build rings-2).",
       "save": "Baseline-SV",
       "modSet": "game-copy/mod-sets/atlas-rings",
       "rewind": false,
@@ -301,7 +341,7 @@
       "timeoutMin": 60,
       "extraAsi": {
         "asi": "game-copy/atlas-rings/atlas.asi",
-        "sha256": "37cfaf38c64467a85474370b7c74689e7e28abf0dc649e67f607ee15e31043a1",
+        "sha256": "c5a7d80a577b29e805f27740d7ceed69e2fd16d1fc18fb18c1c9253b9513e242",
         "ini": {
           "WorldSize.PhysicsRootM": 0,
           "PagedLots.Probe": 1,
@@ -317,10 +357,10 @@
         },
         "logRequire": {
           "^atlas 0\\.2\\.2-rings built ": 1,
-          "^atlas:rings self-check PASS \\(34 checks, 0 failed\\)$": 1,
-          "^atlas:rings start version 1 Fog=1 ImposterPager=1 SaveGuard=1 EdgeClouds=1 MaxClouds=48 Verbose=0 SquareM=512 D1Rings=1 fog 0-512 m shape 12/12 self-check PASS: fog on, pager on, saveguard on, clouds on$": 1,
-          "^atlas:rings icalls 15 registered$": 1,
-          "^atlas:rings script ready \\(rings-1\\) live=15$": 1,
+          "^atlas:rings self-check PASS \\(39 checks, 0 failed\\)$": 1,
+          "^atlas:rings start version 1 Fog=1 ImposterPager=1 SaveGuard=1 EdgeClouds=1 MaxClouds=48 Verbose=0 SquareM=512 D1Rings=1 fog 0-512 m shape 13/13 self-check PASS: fog on, pager on, saveguard on, clouds on$": 1,
+          "^atlas:rings icalls 19 registered$": 1,
+          "^atlas:rings script ready \\(rings-2\\) live=15$": 2,
           "^atlas:fog apex=present: ": 1,
           "^atlas:fog apply why=first sky=0x[0-9A-F]{8} near ": 1,
           "^atlas:fog readback sky=0x[0-9A-F]{8} FogParams start=-?\\d+ end=-?\\d+ want=0-512 ": 4,
@@ -336,6 +376,10 @@
           "^atlas:saveguard allow travel=0 paged=1 dirty-held=\\d+ result=0$": 1,
           "^atlas:saveguard block src=harness-test set why=harness test block$": 1,
           "^atlas:saveguard refuse src=harness-test why=harness test block code=4281420 ": 1,
+          "^atlas:saveguard notify src=3 shown$": 1,
+          "^atlas:imp set why=save d0=0 ": 1,
+          "^atlas:fog restore why=switch-off sky=0x[0-9A-F]{8} ": 1,
+          "^atlas:imp set why=switch-off d0=0 ": 1,
           "^atlas:saveguard block src=harness-test cleared$": 1,
           "^atlas:rings summary tag=status .* saveguard refused=1 allowed=[1-9]\\d* ": 1,
           "^paged lots: probe on \\(Probe=1, FarM=250\\), 17 internal calls registered, ": 1,
@@ -349,7 +393,8 @@
           "^atlas:rings shape-mismatch ": 0,
           "^atlas:rings start .*: (off|SKIP)": 0,
           "^atlas:saveguard travel-unrefusable ": 0,
-          "^atlas:saveguard refuse src=(p1-damaged|p1-pageout-open|loadA) ": 0,
+          "^atlas:clouds left-at-save ": 0,
+          "^atlas:saveguard refuse src=(p1-damaged|p1-pageout-open|loadA|paged-list-full) ": 0,
           "native fault ": 0,
           "DAMAGED": 0
         }
