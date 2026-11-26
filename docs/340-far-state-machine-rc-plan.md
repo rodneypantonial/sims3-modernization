@@ -361,7 +361,7 @@ only changes are spelled out. **Repo:** Mod = this repo; Atlas = Boundless Atlas
 |---|---|---|---|---|---|---|
 | SD-1 | Mod | Far-Sim machine spec: state and transition table, guards, due queue, catch-up bound, seed and PRNG. **Done 2026-11-26: docs/345** (12 open questions in its §16) | F>O | 60 | RX-1, RX-5 | table complete; every transition names its inputs; household rows explicit |
 | SD-2 | Mod | Far-lot / object machine spec per kind (docs/331 §4 as states). **Done 2026-11-26: docs/350** (11 open questions in its §17, none for Rodney; Q1-Q3 answered 2026-11-26; class table `docs/data/far-object-class-machines.csv`) | F>O | 60 | RX-5, ST-4, ST-7a | every census class has a row or an exception |
-| SD-3 | Mod | Boundary, hysteresis and the go-far / go-live contract (§3.5), with one repro per contract line | F>O | 45 | RX-1, SD-1 | repro list covers lines 1-8 |
+| SD-3 | Mod | Boundary, hysteresis and the go-far / go-live contract (§3.5), with one repro per contract line. **Done 2026-11-26: docs/355** (near scan on viewer movement, ring as a lead segment, parking mechanism c with EA sleep-forever and `Simulator.Wake`; 19 repros; 7 open points in its §8, none for Rodney) | F>O | 45 | RX-1, SD-1 | repro list covers lines 1-8 |
 | SD-4 | Mod | Lazy and proxy design: facade rows, id rule, save flush, stage ladder. **Save flush done 2026-11-26: docs/353** (hub on the static `LoadSaveManager` forwarders; 7 open questions in its §13, Q1 closed); facade rows, id rule and stages as docs/344 §3, §4, §6 | F>O | 60 | RX-9 | every "materialise" site listed; unknown-site default written |
 
 ### 6.3 Phase S: far-Sim state machine (21 packages)
