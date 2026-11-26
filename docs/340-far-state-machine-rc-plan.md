@@ -420,10 +420,11 @@ only changes are spelled out. **Repo:** Mod = this repo; Atlas = Boundless Atlas
 > **Parked 2026-11-26 (Atlas docs/011):** LZ-2 .. LZ-7 and LZ-9 (object record, strip, facade, object L2, L3 probe,
 > page-out API). **Kept:** LZ-1 (probe: bytes per class and lot) and LZ-8 (memory A/B, for far Sims). **Added:**
 > LZ-0, static read of the lot imposter allocation `0x5C32E2` and its callers (docs/215 gap G3), ~1 h, no game
-> run; it decides whether an imposter cap is a build. The rows below are kept for the record.
+> run; it decides whether an imposter cap is a build. **Result 2026-11-26: not a build (docs/344 §9).** The rows below are kept for the record.
 
 | ID | Repo | Goal | M | Est | Dep | Gate |
 |---|---|---|---|---|---|---|
+| LZ-0 | RE | Static read of `0x5C32E2` and its callers (docs/215 gap G3). **Done 2026-11-26, docs/344 §9: not a build.** It is the untagged main-heap `Malloc` helper `0x5C32D0`; the measured row is 3-5 main heap cores triggered at world load; the only owner measured behind it is the lot message pool (docs/541, `[LotPool] Trim` exists). Left: pool peak on the first filled 4096 m load | - | done (~1 h) | - | verdict written; ledger docs/51 §629 |
 | LZ-1 | Mod | `[Diag] LazyProbe` (off, read-only): far objects by class, bytes per lot and object, hits per RX-2 site on far lots per sim-minute | F>O | 60 + smoke + 3 jobs | RX-2a, CP-0 | 3 worlds PASS; MB at stake and hit rate per site in a table |
 | LZ-2 | Mod | Lot record: write one parked far lot's objects to a record and read it back offline, no clear | F>O | 60 | SD-4, FO-5 | round-trip equal in selftest |
 | LZ-3 | Mod | Stage L1: strip and restore one far empty lot, ids and fields compared | F>O | 60 + 3 jobs | LZ-2, RX-3 | repro PASS; ids equal; script errors 0 |
