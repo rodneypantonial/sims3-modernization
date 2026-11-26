@@ -28,8 +28,12 @@ contract), docs/354 (shadow build), docs/359 (`simdescindex`), Atlas docs/007 (p
   about 12-30 s of the save's script walk, 4-11 MB of save file, and 26-139 MB of managed memory [inferred, D0
   measures it]. The stronger reason is that an 8192 m world must be born paged (Atlas docs/007 §0): its population
   cannot first exist as 4,000 EA descriptions either.
-- **Needs Rodney's answer (Q1, §7):** without the mod, far towns of an Atlas world load with no residents (only
-  promoted households are there). Atlas docs/007 already accepts far lots without furniture in that case.
+- **No-mod load (Rodney's answer to Q1, 2026-11-26, §2.4):** Sims go back to the main world and relationships to
+  far Sims are removed if necessary. Since no code of ours runs then, it is a rule for what gets written: every Sim
+  in the `.sims3` stands at a place EA can load, a left-behind Sim of a split household is written on its home lot
+  in the main world (real placement in a small placement file), and no relationship in the save points at a Sim
+  that is not in it. A relationship to a seed-only Sim cannot exist at save time by construction; a pre-save audit
+  promotes the Sim if an id slipped through, and stripping is the last resort.
 - **First static check: S1** (§6.2), 1-2 h, decompiled script only: can a household and its descriptions be
   created without EA's random stream and with chosen ids, and removed again with nothing left in a global list.
 
@@ -146,6 +150,83 @@ EA for free.
   strangers. Nothing the player caused is lost.
 - **Load without the mod, then save, then load with it:** the same as above; EA has kept every promoted household.
 
+### 2.4 No-mod contract (Rodney's answer to Q1, 2026-11-26)
+
+> "If world is loaded without the mod, we should move sims back to main world and if necessary remove the
+> relationships from far off sims."
+
+Without the mod none of our code runs at load. So the answer cannot be a load step: it has to be true of every
+`.sims3` we let EA write. Three invariants, checked in the save hub (docs/353) before the native save call.
+**Main world** = the world the save opens in (the household's home world).
+
+**N1. Every Sim in the `.sims3` is at a place EA can load.**
+
+| Where the Sim really is | What EA writes | Placement kept by us |
+|---|---|---|
+| Same EA world, any region (Atlas docs/019 level 1) | the Sim where it stands. It is an ordinary EA position, and the lot under a household Sim is pinned and resident (docs/019 §H floor), so its lot is whole in the save | nothing |
+| Another region world (level 2), the world is loaded | EA's own travel save for that world; the home world's `.nhd` holds the household at home, as in any EA trip | nothing |
+| Another region world, left behind there at a world switch (split household, docs/019 §4.3) | **in the main world, as a member of its household on the home lot.** The move is made at the switch, behind the loading screen, with EA's travel-return path for that Sim, so the record is the one EA writes for a returned traveller | one placement line: Sim id, region world, lot, position, leave time |
+| Generated Sim, promoted | its household on its lot, normal EA records | nothing |
+| Generated Sim, virtual | not in the save | nothing (seed) |
+
+- The target of a move is always the **home lot**, never "the nearest lot": it is owned, always resident, it is where
+  EA's own travel return and `AttemptToPutInSafeLocation(sendHome: true)` put a Sim, and it needs no search.
+- No live household Sim is ever moved to make a save. Level 1 needs no move at all, and the level 2 move happens
+  where EA moves Sims itself (a world switch). If the hub ever finds a household Sim at a place that is not in the
+  loaded EA world, that is a bug: counter `saveSimOutsideWorld`, and a normal save is refused with EA's own dialog
+  (the refuse rule of docs/353 §7); a travel save cannot be refused and counts.
+- **Placement file.** The sidecar of docs/343 refuses household data (§8 there), so placement lines go into their
+  own small file next to the played-household store, bound to the save by the same stamp (docs/343 §5.2). It holds
+  ids and places only, never needs, queue or relationships.
+- **Modded load:** stamp matches -> the Sim is shown greyed with its region (docs/019 §4.3) and is not instantiated
+  at home; choosing it switches to that region and EA's travel-arrival path puts it on the stored lot. Stamp does not
+  match or the file is gone -> the Sim is simply at home, which is what the `.sims3` says.
+- **Change to docs/019 §4.3:** a left-behind Sim's EA record no longer lives in the frozen region's `.nhd` (point
+  (2) "new against EA" there goes away). The frozen region still holds its lots and NPCs untouched, and no far
+  machine runs on it while a placement line points into it.
+- Not settled (S3, Q7): what EA does with a household member that has no Sim object while its home world runs
+  (shown, aged, instantiated at load?). The split household needs EA to instantiate such a member at home on a
+  no-mod load. If it does not, the fallback of docs/019 §4.3 applies: the household crosses together.
+
+**N2. No relationship in the `.sims3` points at a Sim that is not in it.**
+
+Can one exist at save time? By construction no, with one gap to check:
+
+- A `Relationship` holds two `SimDescription`s. A virtual Sim has none, so no relationship object can name it.
+- A transient Sim with a relationship outside its household fails evict test line 2 and is promoted. The save hub
+  evicts only what passes the test (§2.3), so both ends of every relationship are written by EA in the same save.
+- A Sim of another region world: EA's own form is the relationship plus a `MiniSimDescription`, as for locals met
+  on an EA trip (docs/324 §5.1). That is valid without the mod.
+- **The gap: Sim ids kept as numbers** (invite and party lists, pending phone calls, learned-info tables; the list
+  is S1 item 3). An id can outlive an eviction if the census misses a holder.
+
+So the hub runs a **pre-save audit** over the census holders: any id that belongs to a virtual household
+(a membership test on `G`, no table) gets its household created and **promoted before the save**. Promotion is
+preferred to stripping: nothing is removed from the player's game, nothing has to be restored, and the save is
+complete. Counter `seedPromotedAtSave`.
+
+**Strip, the last resort** (Rodney's "if necessary"): only when that create fails inside the hard flush (memory
+guard, EA create error) and the save cannot be refused (travel save). Then the entry is removed with EA's own
+removal call for a deleted Sim, written as one line to the placement file, and put back after the save and on a
+modded load. It is still what EA would write: EA removes exactly these entries itself when a Sim is deleted
+[inferred, S1 item 2], so the result is the save of a world in which that Sim does not exist. For a normal save the
+hub refuses instead. Counter `seedRelStripped`, expected 0 in every queue.
+
+**N3. Both fallback paths end in a playable EA save.**
+
+| | Load without the mod | Sidecar or placement file lost or stale (mod present) |
+|---|---|---|
+| Household Sims | all present, exact; left-behind Sims stand on the home lot instead of in their region | same |
+| Their relationships, family tree, inventory, money | intact (N2) | intact |
+| Promoted households, EA Sims | present on their lots | present |
+| Virtual households | absent: far towns have no residents | generated again from a new seed: other strangers |
+| Far lots | building and portals, no paged furniture (Atlas docs/007 §5) | unchanged, pages are found by their own stamp |
+| Region the left-behind Sim was in | not reachable; its `.nhd` stays on disk | is a plain far region again (no household Sim in it), Sim at home |
+| Stripped entries (N2 last resort) | gone | gone if the placement file is lost |
+| If the player then saves | the stamp changes, so sidecar and placement file are stale for that save: the next modded load is the right column | - |
+
+Nothing in either column is damage to clean up at a later load: the save is a normal EA save in both.
+
 ## 3. Determinism risks
 
 | Risk | Answer |
@@ -247,13 +328,14 @@ the purpose-built test world (no 4096 m loads before it exists).
 
 | Phase | Work | Effort | Game runs |
 |---|---|---|---|
-| P0 | S1 and S2 static reads (§6.2); D0 managed bytes per description (Atlas docs/012); Rodney's Q1 | 2-3 h | 1 job (D0) |
+| P0 | S1, S2 and S3 static reads (§6.2); D0 managed bytes per description (Atlas docs/012) | 3-4 h | 1 job (D0) |
 | P1 | `G` in ts3fixes: mix, tables for `pg` 1, golden-vector selftest on both editions | 2-4 h | 0 |
 | P2 | Looks pool bake in the Atlas authoring tool; pool reader | 4-8 h | 2 jobs |
 | P3 | Shadow on an EA world: create a generated household on an empty lot far from the household, let it go live, run the evict test, evict; counters for promotions per sim week, create and evict cost, bytes returned | 6-10 h | 4 jobs |
-| P4 | Join with paged lots and the far machine (virtual record without a description); save hub step; save test matrix (memory rule "save change matrix") | 8-12 h | 6-8 jobs |
+| P4 | Join with paged lots and the far machine (virtual record without a description); save hub step with the pre-save audit and the refuse rule (§2.4 N1, N2); save test matrix (memory rule "save change matrix"), each matrix save also loaded **with the mod removed** and with the sidecar deleted, checked against the table of §2.4 N3 | 10-15 h | 8-11 jobs |
+| P5 | Split household: placement file, move home at the world switch, greyed member, restore at the switch back. Only with Atlas RG-3 (docs/019 §7) and after S3 | 4-6 h | 3 jobs, one of them a no-mod load |
 
-Total about 22-37 h of agent work and 13-15 live jobs. Default off throughout (`[Far] SeedPopulation`); Atlas
+Total about 29-47 h of agent work and 18-21 live jobs. Default off throughout (`[Far] SeedPopulation`); Atlas
 worlds only: on an EA world the generator has no lots.
 
 ### 6.2 First static checks (no game run)
@@ -266,6 +348,9 @@ worlds only: on an EA world the generator has no lots.
      cache, the docs/359 index).
   3. The inbound-reference census for evict test line 3: every class with a field of type `SimDescription`, `Sim`
      or `Household`, or a Sim id as `ulong`.
+- **S3** (1 h, same agent): a household member without a Sim object. What EA does with it at load (instantiate at
+  home or leave it), while the world runs (aging, alarms, the household panel), and which EA cases produce it
+  (travel return, a Sim away). And the travel-return path itself: can it be run for one Sim at a world switch.
 - **S2** (1 h, same agent): where EA story progression and NRaas StoryProgression pick empty lots for move-ins,
   and what they count as the town's population.
 
@@ -274,7 +359,8 @@ worlds only: on an EA world the generator has no lots.
 1. S1: a household cannot be created without EA random draws we cannot avoid or with chosen ids, or removal
    leaves an entry we cannot clear -> stop. Fallback worth one more check: EA's household import from the bin with
    baked household files instead of `G`.
-2. Rodney's Q1 is "the population must be there without the mod" -> (a) is dead; only docs/345 remains.
+2. A matrix save loaded without the mod shows a missing household Sim, a Sim at an invalid place, a relationship or
+   list entry naming a Sim that is not there, or a script error from one -> never default on; fix or stop.
 3. D0: far descriptions on 8192 m under 50 MB live **and** under 5 s of save time -> not a memory item. Keep it only
    if a world born paged needs the generator as its population source (Atlas docs/012 open 2).
 4. P3: more than 10% of a town's lots promoted per sim week while the household only passes through -> one rework
@@ -286,12 +372,18 @@ worlds only: on an EA world the generator has no lots.
    then the cost bound is "every household ever seen" and criterion 4 decides.
 8. S2: EA or NRaas fills far lots faster than one per sim week and there is no clean switch -> the generator
    yields to them (lots consumed), gain recounted.
+9. S3: EA does not bring a household member without a Sim object back at a no-mod load -> no split household
+   through placement; the household crosses together (docs/019 §4.3 fallback). The rest of this doc stands.
+10. `seedRelStripped` or `saveSimOutsideWorld` non-zero in a queue that does not force it -> a bug in the audit or
+   the census; no default on until explained.
 
 ## 7. Open
 
 | # | Question | Who |
 |---|---|---|
-| Q1 | **Rodney:** is it acceptable that an Atlas world loaded without the mod shows far towns with no residents (promoted households only)? Recommended: yes, same as far lots without furniture (Atlas docs/007 §5) | Rodney |
+| Q1 | **Closed (Rodney 2026-11-26).** Without the mod, Sims are back in the main world and relationships to far Sims are removed if necessary. Design in §2.4; far towns without residents follow from it | - |
+| Q6 | The guarantee needs the main world to load in an unmodded game. That holds for level 2 with a main world of EA size and for level 1 worlds up to the size vanilla loads; a single 8192 m world cannot load unpaged at all (Atlas docs/007 §0), so it has no no-mod path whatever we write. Accept that for 8192 m level 1, or require a main world of EA size? | Rodney |
+| Q7 | A left-behind Sim's record sits in the main world's household. When the main world runs while that Sim is away, EA's clock there applies to it (aging). docs/019 §4.3 wanted it frozen with its region. Accept aging by the main world's clock, or hold the main world's play until the Sim is fetched? Needs S3 first | Rodney, after S3 |
 | Q2 | Is choosing `SimDescriptionId` values ourselves inside "never write the `.sims3` differently than EA would"? Taken as yes: EA writes the same field with a random value. If no, ids come from EA and a `Find` miss cannot be resolved (the safety net of §3 goes, the evict test stays) | Rodney, after S1 |
 | Q3 | Cross-household life in the generator (marriage, births, moves) as closed forms of `t`: later version, new `pg` | builder, after P3 |
 | Q4 | Demotion of a promoted household that the player has not touched for long: not designed, would need proof that the durable set is back at `G` | - |
