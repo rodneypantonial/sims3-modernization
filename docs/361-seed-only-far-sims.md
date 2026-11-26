@@ -228,6 +228,36 @@ Without the mod none of our code runs at load. So the answer cannot be a load st
       [verified]. A switch with no traveller fails before the home save (GameStates.cs:1631) [verified].
     - Still open: the Sim's parking household across the region's save and a later load, the fetch (both
       RG-3 of Atlas docs/019), the alarm hold census (F0b).
+  - **F0b result (2026-11-26, static, Steam 1.67 script decompile; Atlas docs/022 §11.2).** The hold census of
+    the home copy passes with conditions. "Alarms shifted at release" is not the whole hold:
+    - One pump moves the Sim-object state: `Autonomy.Update` (Autonomy.cs:990-1015; callers SimUpdate.cs:225 and
+      the low-detail autonomy run, Autonomy.cs:1075) runs motives, buff timeouts, mood, skills, the career tick,
+      opportunities and wishes. Its float time stamp is a saved field (Autonomy.cs:239) [verified]. Hold: one
+      guard at its head, and the stamp moved by the held time.
+    - Alarms are absolute tick deadlines, and the save writes the alarm queue only (AlarmManager.cs:997-1009)
+      [verified]. Hold: the Sim's and the description's timers leave the queue (found by the owner map) and go
+      back with a new deadline: whole periods for day and week alarms (EA's own clock-jump arithmetic,
+      AlarmManager.cs:1020-1044), plus the held time for the rest.
+    - Aging: off the manager's list directly; EA's remove call would cancel three of the four age alarms
+      (AgingManager.cs:2216-2228, AgingState.cs:54-60) [verified].
+    - Relationship decay is the daily pass `Relationship.DecayAll` (Relationship.cs:1142; there is no
+      `Relationship.UpdateRelationship`): pairs with a held member are skipped the way the loop skips a
+      boarding-school pupil (1170).
+    - Bills need no hold: no member count in the bill (Mailbox.cs:2570) [verified]. EA's after-travel catch-up
+      and mini-record aging do not run for a region (InWorldState.cs:247-254, MiniSimDescription.cs:731)
+      [verified].
+    - **Save and load:** every hold is released before the native save and applied again after it (save hub,
+      docs/353), and again after a load. The save then holds a plain Sim with the remaining times of the day it
+      left home, and no hold time is stored anywhere [inferred, FZ-2].
+    - **Parking household in the region:** the load fix-up keeps every household's members and marks their mini
+      records instantiated; only descriptions in no household are disposed (SimDescription.cs:2891-2920,
+      3125-3145); `Sim.OnLoad` has no destroy path for such a Sim [verified, script side; game run = RG-3].
+    - **Fetch:** EA's travel import with one managed branch in the arrival loop (GameStates.cs:2122-2166): the
+      imported twin is dropped, the region's Sim joins the travel household, no merge [inferred, RG-3]. The hold
+      ends before the home save of that departure.
+    - Holes, each a list still to close: per-Sim alarms with no owner (about 25 sites), 160 walks over the
+      active household's members (4 read), stored times on the Sim (about 75 fields), listeners with no actor
+      key, one-shot hour-of-day alarms. Ledger: docs/51 §631, V-631-13..16, M-631-2, I-631-22..25.
 
 **N2. No relationship in the `.sims3` points at a Sim that is not in it.**
 
