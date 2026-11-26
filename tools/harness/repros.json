@@ -127398,5 +127398,829 @@
       }
     ],
     "expect": "no crash; final step passes (state done, rows >= 1); \"isweep done <pack> state done\" in ts3native.log; script errors from EA interactions are findings (scriptErrorsReport), a Ts3Fixes / Ts3Agent frame FAILs"
+  },
+  {
+    "id": "far-readback",
+    "bug": "none (read-back only, docs/358): a job that turns far switches on by fixesOn must show in the log that they were on",
+    "fix": "no fix: Fixes.FarObjDiag / FarHoldDiag / FarHubDiag print the switch values and counts at the start and 150 s into the window",
+    "save": "Baseline-BP-Spring",
+    "note": "NOT RUN (written 2026-11-26). Sets no switch: the queue job does (fixesOn / ab). Works on any save.",
+    "steps": [
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarObjDiag",
+          "args": [
+            "counts"
+          ]
+        },
+        "waitS": 1,
+        "note": "switch read-back at the start"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarHoldDiag",
+          "args": [
+            "counts"
+          ]
+        },
+        "waitS": 1,
+        "note": "switch read-back at the start"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarHubDiag",
+          "args": [
+            "start"
+          ]
+        },
+        "waitS": 1,
+        "note": "hub read-back"
+      },
+      {
+        "cmd": "time",
+        "args": {},
+        "waitS": 150,
+        "optional": true,
+        "note": "natural play"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarObjDiag",
+          "args": [
+            "counts"
+          ]
+        },
+        "waitS": 1,
+        "note": "read-back 150 s in"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarHubDiag",
+          "args": [
+            "end"
+          ]
+        },
+        "waitS": 1,
+        "note": "errors 0"
+      }
+    ],
+    "watch": {
+      "kind": "stuck",
+      "sims": [],
+      "minutes": 1
+    },
+    "expect": "'ts3fixes: farobj: counts; on .., light .., shadow .., probe ..' twice and 'ts3fixes: farhold: counts; on .., shadow ..' once with the values the job set; 'errors 0' on every line"
+  },
+  {
+    "id": "farobj-light-visit",
+    "bug": "none (feature check, docs/358): a lot past the far edge with no Sim on or near it runs its reaction pulses, zombie count and door privacy check every lot tick for nobody",
+    "fix": "ts3fixes farobj + farobjlight (FarObj.cs, FarObjModel.cs, default off): such a lot takes FarLight after the dwell and skips the three pulses; any viewer within 150 m, any Sim on the lot or any household row ends it on the same call, its pulse timers are reset and the skipped zombie time is paid once. farobjshadow counts instead of skipping, farobjpulseprobe times pulse bodies by distance band",
+    "save": "Baseline-BP-Spring",
+    "note": "NOT RUN (written 2026-11-26). Test settings shorten the dwell to 2 sim minutes and the pass to 1; the queue job sets the switches (fixesOn), so one repro serves the live and the shadow job. The household Sim then visits the farthest community lot: every FarLight lot on the way and at the goal must go live before the Sim is within 150 m.",
+    "steps": [
+      {
+        "cmd": "patches",
+        "args": {
+          "farobj": true,
+          "farobjlight": true,
+          "farobjpulseprobe": true
+        },
+        "waitS": 1,
+        "note": "arm (the shadow job adds farobjshadow by fixesOn)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarObjDiag",
+          "args": [
+            "dwell:2"
+          ]
+        },
+        "waitS": 1,
+        "note": "test setting: dwell 2 sim minutes"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarObjDiag",
+          "args": [
+            "passmin:1"
+          ]
+        },
+        "waitS": 1,
+        "note": "test setting: a boundary pass every sim minute"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarHubDiag",
+          "args": [
+            "start"
+          ]
+        },
+        "waitS": 1,
+        "note": "hub read-back: task True, wanted True, owners 1"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "time",
+        "args": {},
+        "waitS": 45,
+        "optional": true,
+        "note": "several passes at home: far lots take FarLight"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarObjDiag",
+          "args": [
+            "counts"
+          ]
+        },
+        "waitS": 1,
+        "note": "at home: light >= 1, skipped (or would) > 0, hh skip 0"
+      },
+      {
+        "cmd": "sim_visit_lot",
+        "args": {
+          "lot": "far"
+        },
+        "waitS": 120,
+        "note": "the selected Sim goes to the farthest community lot: go-near on every lot it comes within 150 m of"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarObjDiag",
+          "args": [
+            "counts"
+          ]
+        },
+        "waitS": 1,
+        "note": "away: go-near >= 1, hh skip 0"
+      },
+      {
+        "cmd": "sim_visit_lot",
+        "args": {
+          "lot": "home"
+        },
+        "waitS": 90
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarObjDiag",
+          "args": [
+            "counts"
+          ]
+        },
+        "waitS": 1,
+        "note": "back home"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarHubDiag",
+          "args": [
+            "end"
+          ]
+        },
+        "waitS": 1,
+        "note": "errors 0"
+      }
+    ],
+    "cleanup": [
+      {
+        "cmd": "patches",
+        "args": {
+          "farobj": false,
+          "farobjlight": false,
+          "farobjshadow": false,
+          "farobjpulseprobe": false,
+          "farhold": false,
+          "farholdshadow": false
+        },
+        "waitS": 3,
+        "note": "switch off: the hub drops every record on its next running frame"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarObjDiag",
+          "args": [
+            "dwell:30"
+          ]
+        },
+        "waitS": 1,
+        "note": "defaults back"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarObjDiag",
+          "args": [
+            "passmin:5"
+          ]
+        },
+        "waitS": 1,
+        "note": "defaults back"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarObjDiag",
+          "args": [
+            "counts"
+          ]
+        },
+        "waitS": 1,
+        "note": "records 0 after the switch-off drop"
+      }
+    ],
+    "watch": {
+      "kind": "stuck",
+      "sims": [],
+      "minutes": 1
+    },
+    "expect": "'ts3fixes: farobj:' read-backs: light >= 1 and skipped r/z/d > 0 at home (would > 0 and skipped 0/0/0 in the shadow job), go-near >= 1 after the trip, 'hh skip 0' and 'errors 0' on every line, 'records 0' after cleanup; no 'HOUSEHOLD CHECK MISSED' line; no script errors; household untouched (the trip runs as in vanilla)"
+  },
+  {
+    "id": "farobj-save-reload",
+    "bug": "none (feature check, docs/358 I-627-5): a save written while lots are FarLight (and while one test lot is parked in FarHold) must load back with every lot task alive and no script error; our hook frames sit on lot task stacks that can be saved",
+    "fix": "ts3fixes farobj + farobjlight + farhold: FarLight changes nothing a save holds beyond the lot state itself; hook frames load through the stub remap (SavedStacks.cs); world quit empties every far table",
+    "save": "Baseline-BP-Spring",
+    "note": "NOT RUN (written 2026-11-26). Saves to the scratch name FarLight-SR, never a Baseline save, and reloads it in the same session. This is one save and one reload, not the save matrix (the matrix is the gate for any ON decision).",
+    "steps": [
+      {
+        "cmd": "patches",
+        "args": {
+          "farobj": true,
+          "farobjlight": true,
+          "farhold": true
+        },
+        "waitS": 1,
+        "note": "arm"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarObjDiag",
+          "args": [
+            "dwell:2"
+          ]
+        },
+        "waitS": 1,
+        "note": "test setting: dwell 2 sim minutes"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarObjDiag",
+          "args": [
+            "passmin:1"
+          ]
+        },
+        "waitS": 1,
+        "note": "test setting: a boundary pass every sim minute"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarHoldDiag",
+          "args": [
+            "parkfar"
+          ]
+        },
+        "waitS": 1,
+        "note": "one far empty lot parked while the save is written"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "time",
+        "args": {},
+        "waitS": 45,
+        "optional": true,
+        "note": "far lots take FarLight; the parked lot is not simulated"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarObjDiag",
+          "args": [
+            "counts"
+          ]
+        },
+        "waitS": 1,
+        "note": "before the save: light >= 1, skipped > 0"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarHoldDiag",
+          "args": [
+            "counts"
+          ]
+        },
+        "waitS": 1,
+        "note": "before the save: lots 1, skipped > 0"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "FarLight-SR"
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "save_in_progress",
+              "equals": false
+            },
+            {
+              "path": "modal",
+              "equals": false
+            }
+          ],
+          "everyS": 1,
+          "maxS": 180
+        },
+        "note": "scratch name, never a Baseline save"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarObjDiag",
+          "args": [
+            "counts"
+          ]
+        },
+        "waitS": 1,
+        "note": "after the save"
+      },
+      {
+        "cmd": "load_save",
+        "args": {
+          "file": "FarLight-SR.sims3",
+          "reload": true
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": true
+            },
+            {
+              "path": "load_file",
+              "equals": "FarLight-SR.sims3"
+            },
+            {
+              "path": "sub_state",
+              "equals": "LiveModeState"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "reload the save in the same session: world quit empties every far table"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarHoldDiag",
+          "args": [
+            "counts"
+          ]
+        },
+        "waitS": 1,
+        "note": "after the reload: lots 0 (release all at world quit)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "time",
+        "args": {},
+        "waitS": 45,
+        "optional": true,
+        "note": "the reloaded world: lots take FarLight again"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarObjDiag",
+          "args": [
+            "counts"
+          ]
+        },
+        "waitS": 1,
+        "note": "after the reload: light grew, hh skip 0, errors 0"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarHubDiag",
+          "args": [
+            "end"
+          ]
+        },
+        "waitS": 1,
+        "note": "loads 2, quits 1, errors 0"
+      }
+    ],
+    "cleanup": [
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarHoldDiag",
+          "args": [
+            "releaseall"
+          ]
+        },
+        "waitS": 1,
+        "note": "safety"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "farobj": false,
+          "farobjlight": false,
+          "farobjshadow": false,
+          "farobjpulseprobe": false,
+          "farhold": false,
+          "farholdshadow": false
+        },
+        "waitS": 3,
+        "note": "switch off: the hub drops every record on its next running frame"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarObjDiag",
+          "args": [
+            "dwell:30"
+          ]
+        },
+        "waitS": 1,
+        "note": "defaults back"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarObjDiag",
+          "args": [
+            "passmin:5"
+          ]
+        },
+        "waitS": 1,
+        "note": "defaults back"
+      }
+    ],
+    "watch": {
+      "kind": "stuck",
+      "sims": [],
+      "minutes": 1
+    },
+    "expect": "counts lines before the save with skipped > 0 and 'lots 1'; after the reload 'farhold: counts; .. lots 0' and a farobj counts line with light above the value before the save; 'farhub: end, .. loads 2, quits 1'; 'errors 0', 'hh skip 0' everywhere; 0 script errors after the reload (no reset lot task); household untouched"
+  },
+  {
+    "id": "farobj-zombie-return",
+    "bug": "none (feature check, docs/358 I-627-2): a FarLight lot's zombie body is skipped, so its search interval and the lot's zombie-dance time-out stop; without L6 a zombie dance could restart late on a lot the player returns to",
+    "fix": "ts3fixes farobjlight L6 (FarObj.cs FoDrainLeft / FoPayZombie): the skipped minutes are kept per lot and added to the next UpdateNumZombiesOnLot call, once; broadcaster pulse timers are reset",
+    "save": "Baseline-BP-Spring",
+    "note": "NOT RUN (written 2026-11-26), UNVERIFIED sequence built from rare-zombies: zombies dance on the far community lot (time-out starts), every spawned Sim is removed, the lot goes FarLight past the 2-minute test dwell, the selected Sim returns to it. Needs Supernatural.",
+    "steps": [
+      {
+        "cmd": "patches",
+        "args": {
+          "farobj": true,
+          "farobjlight": true
+        },
+        "waitS": 1,
+        "note": "arm"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarObjDiag",
+          "args": [
+            "dwell:2"
+          ]
+        },
+        "waitS": 1,
+        "note": "test setting: dwell 2 sim minutes"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarObjDiag",
+          "args": [
+            "passmin:1"
+          ]
+        },
+        "waitS": 1,
+        "note": "test setting: a boundary pass every sim minute"
+      },
+      {
+        "cmd": "test_env",
+        "args": {
+          "mode": "fixed",
+          "season": "fall",
+          "weather": "fog",
+          "weather_hours": 12,
+          "moon_phase": 0,
+          "hour": 22
+        },
+        "waitS": 5
+      },
+      {
+        "cmd": "spawn_sims",
+        "args": {
+          "count": 6
+        },
+        "waitS": 20
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "zombies",
+        "args": {
+          "spawned": true,
+          "to": "far"
+        },
+        "waitS": 120,
+        "note": "the spawned Sims turn zombie and shamble to the far lot: enough of them there start the dance"
+      },
+      {
+        "cmd": "remove_sims",
+        "args": {},
+        "waitS": 10,
+        "note": "the lot is empty again"
+      },
+      {
+        "cmd": "time",
+        "args": {},
+        "waitS": 60,
+        "optional": true,
+        "note": "past the dwell: the far lot takes FarLight, its zombie body is skipped"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarObjDiag",
+          "args": [
+            "counts"
+          ]
+        },
+        "waitS": 1,
+        "note": "light >= 1, skipped zombie > 0"
+      },
+      {
+        "cmd": "sim_visit_lot",
+        "args": {
+          "lot": "far"
+        },
+        "waitS": 120,
+        "note": "return: go-near, timers reset, the zombie body gets the skipped minutes once"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarObjDiag",
+          "args": [
+            "counts"
+          ]
+        },
+        "waitS": 1,
+        "note": "catch-up >= 1, owed lots back to 0 for the visited lot"
+      },
+      {
+        "cmd": "sim_visit_lot",
+        "args": {
+          "lot": "home"
+        },
+        "waitS": 90
+      }
+    ],
+    "cleanup": [
+      {
+        "cmd": "remove_sims",
+        "args": {},
+        "waitS": 5,
+        "optional": true
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "farobj": false,
+          "farobjlight": false,
+          "farobjshadow": false,
+          "farobjpulseprobe": false,
+          "farhold": false,
+          "farholdshadow": false
+        },
+        "waitS": 3,
+        "note": "switch off: the hub drops every record on its next running frame"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarObjDiag",
+          "args": [
+            "dwell:30"
+          ]
+        },
+        "waitS": 1,
+        "note": "defaults back"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarObjDiag",
+          "args": [
+            "passmin:5"
+          ]
+        },
+        "waitS": 1,
+        "note": "defaults back"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2
+      }
+    ],
+    "watch": {
+      "kind": "stuck",
+      "sims": [],
+      "minutes": 1
+    },
+    "expect": "farobj counts line after the return with 'catch-up' >= 1; farobjCatchUp >= 1 and farobjTimerResets >= 1; no second zombie-dance stereo appears on the far lot right after the return (the time-out ran on); 'hh skip 0', 'errors 0'; no script errors"
+  },
+  {
+    "id": "farhold-park-testlot",
+    "bug": "none (feature check, docs/358, docs/346 §3): FarHold Hook A must not simulate the alarm manager of a parked, non-exempt lot, must never park an exempt lot, and must give every lot back on release",
+    "fix": "ts3fixes farhold (FarHold.cs, FarHoldCore.cs, default off) + farholdshadow (counts only). Nothing parks a lot in play yet; the test entry Fixes.FarHoldDiag parks the farthest empty lot that is neither exempt nor on a never-far row",
+    "save": "Baseline-BP-Spring",
+    "note": "NOT RUN (written 2026-11-26). Stress-labelled: the test entry parks a lot without a model, so that lot's alarms are late by the hold time (about 40 s of wall time) and fire once each at release (EA's own late-repeat rule, docs/346 §1). The shadow job adds farholdshadow by fixesOn: would > 0, skipped 0.",
+    "steps": [
+      {
+        "cmd": "patches",
+        "args": {
+          "farhold": true
+        },
+        "waitS": 1,
+        "note": "arm"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarObjDiag",
+          "args": [
+            "counts"
+          ]
+        },
+        "waitS": 1,
+        "note": "switch read-back: the far-object switches are off in this job"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarHoldDiag",
+          "args": [
+            "parkhome"
+          ]
+        },
+        "waitS": 1,
+        "note": "the active household's home lot: 'parked False', refused +1"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarHoldDiag",
+          "args": [
+            "parkfar"
+          ]
+        },
+        "waitS": 1,
+        "note": "farthest empty lot: 'parked True' (shadow job: False, the id is only counted)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "time",
+        "args": {},
+        "waitS": 40,
+        "optional": true,
+        "note": "the parked lot ticks: skipped (shadow: would) grows"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarHoldDiag",
+          "args": [
+            "counts"
+          ]
+        },
+        "waitS": 1,
+        "note": "lots 1, skipped > 0 (shadow: would > 0, skipped 0), evicted 0"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarHoldDiag",
+          "args": [
+            "releaseall"
+          ]
+        },
+        "waitS": 1,
+        "note": "lots 0"
+      },
+      {
+        "cmd": "time",
+        "args": {},
+        "waitS": 10,
+        "optional": true,
+        "note": "the lot's alarm manager runs again; overdue alarms fire once each"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarHoldDiag",
+          "args": [
+            "counts"
+          ]
+        },
+        "waitS": 1,
+        "note": "lots 0, skipped flat"
+      }
+    ],
+    "cleanup": [
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarHoldDiag",
+          "args": [
+            "releaseall"
+          ]
+        },
+        "waitS": 1,
+        "note": "safety: nothing stays parked"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "farobj": false,
+          "farobjlight": false,
+          "farobjshadow": false,
+          "farobjpulseprobe": false,
+          "farhold": false,
+          "farholdshadow": false
+        },
+        "waitS": 3,
+        "note": "switch off: the hub drops every record on its next running frame"
+      }
+    ],
+    "watch": {
+      "kind": "stuck",
+      "sims": [],
+      "minutes": 1
+    },
+    "expect": "'ts3fixes: farhold: parkhome: home lot 0x.., parked False'; 'farhold: parkfar: lot 0x.. at N m, parked True' (shadow: False); counts line with 'lots 1' and skipped > 0 (shadow: would > 0, skipped 0); after releaseall 'lots 0'; 'ownerConflict 0', 'errors 0' on every line; no script errors; household untouched"
   }
 ]

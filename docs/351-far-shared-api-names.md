@@ -103,6 +103,8 @@ One place calls the lanes, in a fixed order, so FS and FO never subscribe to EA 
 | Per sim frame | one `FarHub` task | budget 2 ms per frame, none in a frame over 25 ms (docs/331 §7); FS due queue first, then FO lots by priority, then LZ |
 
 Lanes register with `FarHubRegister(owner, load, flush, reset, step)`; `FarHub` holds at most one entry per owner tag.
+Long frames, as built (docs/358): after 7 skipped frames over 25 ms in a row the 8th steps with a 0.5 ms budget, so a slow game
+is not starved; the count restarts on a normal frame, on pause and on world quit (docs/331 §7).
 `FarSave` calls the same registered `flush` entries, so a lane registers once. "Saving" is tested with
 `FarSave.InSave` (docs/353 §3).
 Pause, CAS, Build / Buy, menus: `FarHubPaused()` is the one predicate; no lane step runs while it is true (docs/345
@@ -156,6 +158,8 @@ Dependencies between switches: `farsimt3` needs `farhold` (docs/345 §6.5); `far
 ## 8. Names added by builders
 
 (empty; a builder appends: name, file, package, date)
+
+Pending copy at merge: the names of docs/358 §7 (FO-3 part 1 and the FarLight part of FO-4, branch `feature/farlight-farhold-1126`).
 
 ## 9. Open questions
 

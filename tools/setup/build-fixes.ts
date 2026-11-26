@@ -340,6 +340,12 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kViewerPushDelta value="True" />
     <kViewerRideHooks value="False" />
     <kViewerRideHookShadow value="False" />
+    <kFarHold value="False" />
+    <kFarHoldShadow value="False" />
+    <kFarObj value="False" />
+    <kFarObjLight value="False" />
+    <kFarObjShadow value="False" />
+    <kFarObjPulseProbe value="False" />
     <kDeadRefConvo value="True" />
     <kTakeARiskGuard value="True" />
     <kMiniHomeLot value="True" />

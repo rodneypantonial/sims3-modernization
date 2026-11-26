@@ -179,6 +179,12 @@ namespace Ts3Fixes
                 case "fairyauratimer": return EpLive(typeof(FairyAuraHook), 1);
                 case "famcursorleak": return EpLive(typeof(CplHook), 0, "sCplDashRemove", sCplDashRemove, 1, "sBilDict", sBilDict, null, "sBilDict", sBilDict, "static", "sBilHandle", sBilHandle, "get", "sBilDeregister", sBilDeregister, 1);
                 case "familyinvghost": return EpLive(typeof(FigHook), 1);
+                case "farhold": return EpLive(typeof(FhAlarmHook), 0);
+                case "farholdshadow": return EpLive(typeof(FhAlarmHook), 0);
+                case "farobj": return EpLive(typeof(FoLotHook), 0);
+                case "farobjlight": return EpLive(typeof(FoLotHook), 0);
+                case "farobjpulseprobe": return EpLive(typeof(FoLotHook), 0);
+                case "farobjshadow": return EpLive(typeof(FoLotHook), 0);
                 case "farthestsorted": return EpLive(typeof(FarthestLotHook), 1);
                 case "fastreftable": return EpLive(typeof(RefTableHook), 0);
                 case "fearfaintundo": return EpLive(typeof(B12FfHook), 1, "sFfJig", sFfJig, null);
