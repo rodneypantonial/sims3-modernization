@@ -1,27 +1,48 @@
 // queue.ts job key extraAsi (another ASI module in Bin for one job) and the on-disk backup of a job's Default.ini change.
 // Both leave a record on disk BEFORE the game folder is touched, so a queue that is killed mid-job is cleaned up by the
 // next queue start, by the queue's exit handler (game closed) and by the Bin restore of tools/turbo-compat.ts:
-//   <repo>/probe-out/queue/extra-asi.json   { files: ["<name>.asi", "<name>.ini"] }  the Bin files a queue put there
-//   Bin/Default.ini.queue-bak               the Default.ini found before a defaultIni job wrote its keys
-// A record goes away only after its files are gone / the original is back and read back.
+//   Bin/extra-asi.queue.json   { files: ["<name>.asi", "<name>.ini"] }  the Bin files a queue put there
+//   Bin/Default.ini.queue-bak  the Default.ini found before a defaultIni job wrote its keys
+// A record goes away only after its files are gone / the original is back and read back. Both live in Bin, not in the checkout:
+// a worktree shares only game-copy with the main checkout, so a marker under one checkout's probe-out was invisible to queues,
+// exit handlers and restores of every other checkout (rule review 11-26). The old <checkout>/probe-out/queue/extra-asi.json
+// (LEGACY_MARKER) is still swept. Launch gate: strayAsi(bin) = Bin .asi files no Bin state and no Bin marker accounts for;
+// queue.ts and apex-run.ts refuse to start the game while it is not empty.
 // Every function takes the Bin dir (and the marker path), so --self-check runs them in a temp dir without the game.
 //
 // Usage: node tools/harness/extra-asi.ts --self-check
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
+import { COMMUNITY } from './vanilla.ts';
 
-export const EXTRA_MARKER = resolve(import.meta.dirname, '..', '..', 'probe-out', 'queue', 'extra-asi.json');
+export const extraMarker = (bin: string) => join(bin, 'extra-asi.queue.json');
+export const LEGACY_MARKER = resolve(import.meta.dirname, '..', '..', 'probe-out', 'queue', 'extra-asi.json'); // migration only: read, never written
+// modules a job may never bring or a marker delete: ours and the ones a Bin state manages (queue.ts parseQueue uses the same list)
+export const BLOCKED = /^(ts3native|ApexRadiance|Turbo)\./i;
+// every .asi a Bin state may hold (tools/turbo-compat.ts STATES: ApexRadiance, Turbo; ours; the community stack)
+export const STATE_ASI = ['ts3native.asi', 'ApexRadiance.asi', 'Turbo.asi', ...COMMUNITY.filter(f => /\.asi$/i.test(f))];
 export const INI_BAK = '.queue-bak';
 export const extraIni = (asi: string) => asi.replace(/\.asi$/i, '.ini'), extraLog = (asi: string) => asi.replace(/\.asi$/i, '.log');
 const sha256 = (p: string) => createHash('sha256').update(readFileSync(p)).digest('hex');
 
 // the Bin file names a marker owns; anything that is not a plain <name>.asi / <name>.ini is dropped (the list is used for deletes)
 export function extraOwned(marker: string): string[] {
-  try { const f = JSON.parse(readFileSync(marker, 'utf8')).files; return Array.isArray(f) ? f.filter((x: unknown): x is string => typeof x === 'string' && /^[\w-]+\.(asi|ini)$/i.test(x) && !/^ts3native\./i.test(x)) : []; }
+  try { const f = JSON.parse(readFileSync(marker, 'utf8')).files; return Array.isArray(f) ? f.filter((x: unknown): x is string => typeof x === 'string' && /^[\w-]+\.(asi|ini)$/i.test(x) && !BLOCKED.test(x)) : []; }
   catch { return []; }
+}
+// a queue's leftovers are pending (the Bin marker or an old checkout marker)
+export const extraPending = (bin: string, legacy = LEGACY_MARKER) => existsSync(extraMarker(bin)) || (!!legacy && existsSync(legacy));
+// extraAsiRemove over the Bin marker and the legacy one: '' = all gone, else the reasons
+export const extraSweep = (bin: string, logs = false, legacy = LEGACY_MARKER) =>
+  [extraMarker(bin), legacy].filter(Boolean).map(m => extraAsiRemove(bin, m, logs)).filter(Boolean).join('; ');
+// Bin .asi files that are neither a Bin-state module nor named by the Bin marker (the running job's own module): a launch with
+// any of them would load a module nobody asked for (a killed queue of another checkout, a hand copy)
+export function strayAsi(bin: string): string[] {
+  const ok = new Set([...STATE_ASI, ...extraOwned(extraMarker(bin))].map(f => f.toLowerCase()));
+  try { return readdirSync(bin).filter(f => /\.asi$/i.test(f) && !ok.has(f.toLowerCase())); } catch { return []; }
 }
 
 // Copies src to bin/<name>.asi with a fresh bin/<name>.ini (iniText) and no old log. Refused, before anything is written,
@@ -112,6 +133,28 @@ export function selfCheck(): void {
     assert.notEqual(extraAsiRemove(bin, marker), ''); assert.ok(existsSync(marker));
     rmSync(join(bin, 'a.ini'), { recursive: true }); assert.equal(extraAsiRemove(bin, marker), ''); assert.ok(!existsSync(marker));
     writeFileSync(marker, 'not json'); assert.deepEqual(extraOwned(marker), []);
+    writeFileSync(marker, JSON.stringify({ files: ['ApexRadiance.asi', 'Turbo.ini', 'TS3NATIVE.ini', 'atlas.asi'] }));
+    assert.deepEqual(extraOwned(marker), ['atlas.asi'], 'the queue.ts block list: ts3native, ApexRadiance, Turbo never owned');
+    assert.ok(['ts3native.asi', 'ApexRadiance.asi', 'Turbo.asi'].every(f => BLOCKED.test(f)) && !BLOCKED.test('atlas.asi'));
+    rmSync(marker);
+    // the marker lives in Bin (seen from every checkout), the launch gate, the legacy marker sweep
+    const bm = extraMarker(bin), legacy = join(d, 'old', 'extra-asi.json');
+    assert.equal(dirname(bm), bin);
+    rmSync(join(bin, 'other.asi'), { force: true }); // the sweep case above leaves it
+    for (const f of ['ApexRadiance.asi', 'MonoPatcher.asi', 'ts3native.asi', 'Turbo.asi']) writeFileSync(join(bin, f), 'state');
+    assert.deepEqual(strayAsi(bin), [], 'Bin-state modules are never stray');
+    writeFileSync(join(bin, 'atlas.asi'), 'left by a killed queue'); writeFileSync(join(bin, 'atlas.ini'), 'x');
+    assert.deepEqual(strayAsi(bin), ['atlas.asi'], 'an unowned extra module: the launch refuses');
+    rmSync(join(bin, 'atlas.asi')); rmSync(join(bin, 'atlas.ini'));
+    assert.ok(!extraPending(bin, legacy));
+    extraAsiInstall(bin, bm, src, '');
+    assert.ok(existsSync(bm) && extraPending(bin, legacy)); assert.deepEqual(strayAsi(bin), [], 'the job\'s own module (Bin marker) is not stray');
+    assert.equal(extraSweep(bin, true, legacy), ''); assert.ok(!existsSync(bm) && !existsSync(join(bin, 'atlas.asi')) && !extraPending(bin, legacy));
+    mkdirSync(dirname(legacy)); writeFileSync(legacy, JSON.stringify({ files: ['atlas.asi', 'atlas.ini'] })); writeFileSync(join(bin, 'atlas.asi'), 'x'); writeFileSync(join(bin, 'atlas.ini'), 'x');
+    assert.deepEqual(strayAsi(bin), ['atlas.asi'], 'a legacy marker does not excuse a module at launch');
+    assert.ok(extraPending(bin, legacy)); assert.equal(extraSweep(bin, false, legacy), '');
+    assert.ok(!existsSync(legacy) && !existsSync(join(bin, 'atlas.asi')) && !existsSync(join(bin, 'atlas.ini')), 'migration: an old probe-out marker is honoured');
+    for (const f of ['ApexRadiance.asi', 'MonoPatcher.asi', 'ts3native.asi', 'Turbo.asi']) rmSync(join(bin, f));
     // Default.ini backup
     const ini = join(bin, 'Default.ini'); writeFileSync(ini, '[Config]\r\nA=1\r\n');
     assert.equal(iniBackupRestore(ini), '');
