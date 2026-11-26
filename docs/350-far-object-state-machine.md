@@ -29,9 +29,10 @@ route, machine and release action, produced from `docs/data/alarm-callback-censu
   result through EA's handle API and setters, then releases the lot (§9.2).
 - Every census site has a route (§6.1): 427 are far-Sim rows (SD-1), 299 stay EA's (system and world timers), 588 are
   lot rows, 14 are global walkers that get a filter, 11 are instance callbacks held by the lot of their target.
-  Of the 588 lot rows: 47 named models, 327 long-tail rows under 6 generic machines, 93 rabbit-hole rows
-  (`FarLight` only in model version 1), 120 rows that cannot be armed on an eligible lot, 1 lot-manager row.
-- The 93 global no-owner pulses (docs/346 Q4) are split into four handlings (§6.7). `Wildflower` is a filter: the
+  Of the 588 lot rows: 47 named models, 328 long-tail rows under 6 generic machines, 93 rabbit-hole rows
+  (`FarLight` only in model version 1), 120 rows that cannot be armed on an eligible lot.
+- The global no-owner pulses of docs/346 Q4 (93 rows there, 92 after one census correction) are split into four
+  handlings (§6.7). `Wildflower` is a filter: the
   hourly spawn for a parked lot becomes a pending event and is created by EA's own code at go-near.
 - Random numbers: the SplitMix64 finaliser of docs/345 §8, keyed by (world seed, lot id, object id, model version,
   slot, nominal due tick). No running stream and no episode counter, so the model needs no carry-over line in the
@@ -40,7 +41,9 @@ route, machine and release action, produced from `docs/data/alarm-callback-censu
   to or references through an object, the world lot, and more. `[Experimental] HouseholdToo` does not apply.
 - Everything default off. Estimated gain [inferred, §15]: `FarLight` alone about 16-23 / 19-29 / 6-10 ms/s
   (BP / IP / SV); full model with far Sims on about 27-42 / 34-46 / 18-27 ms/s, traffic not counted.
-- Open: 14 questions (§17), three of them for Rodney.
+- Open: 11 questions (§17), none for Rodney. Answered by Rodney 2026-11-26: Q1 full flush stays on EA worlds, the
+  no-flush mode is Atlas `docs/007-paged-lot-save.md`; Q2 the counted replay cap of 32 is accepted; Q3 lots with an
+  unmapped Sim hand-off repeat stay at `FarLight`.
 
 ## 1. What this doc changes in earlier docs
 
@@ -52,8 +55,8 @@ route, machine and release action, produced from `docs/data/alarm-callback-censu
 | docs/331 §6.1: E1 timers on a parked lot run through our own minimal dispatch | a lot with an armed E1 timer is not parked; it takes `FarLight` | docs/346 Hook A offers no dispatch for a parked manager; such lots are bounded by the household's ties, not by world size |
 | docs/331 §7: go-near budget 2 ms per sim frame | budget in operations per sim frame (§7.3) | a time budget makes the order of EA calls depend on the machine's speed (docs/345 §7.2, H3) |
 | docs/331 §4.0 generic row: recorded fires replayed k times | kept, with a cap, a re-arm bracket and a rule per census hint (§6.3) | a callback that re-arms itself would add one timer per replayed call |
-| docs/331 §6.4: sidecar keeps the park start per lot | nothing per lot in flush mode; a per-lot line only for the big-world save path (§9.4, Q1) | every save flushes, so EA state is current |
-| docs/346 §4.4: `Lot.RunTriggerVolumeCallbacks` listed as global, no owner | lot manager, no owner [verified, `Lot.cs:9668` calls the lot's own `AlarmManager`] | covered by the parked-lot case; the census CSV is not edited here |
+| docs/331 §6.4: sidecar keeps the park start per lot | nothing per lot in flush mode; the big-world save path is Atlas `docs/007-paged-lot-save.md` (§9.4) | every save flushes, so EA state is current |
+| docs/346 §4.4: `Lot.RunTriggerVolumeCallbacks` listed as global, no owner | lot manager, no owner [verified, `Lot.cs:9668` calls the lot's own `AlarmManager`] | covered by the parked-lot case; the census CSV row was corrected with this doc (2026-11-26): it is now "lot manager (explicit)", so the CSV has 92 global no-owner rows in FO and World groups; the totals printed in docs/346 §4.2 and §4.3 still count it as global |
 | docs/340 §3.3 lot table row "Traffic: seeded spawn rate by band" | unchanged, pointer only (§6.8) | FO-12 owns it; no new fact here |
 
 ## 2. Scope and units
@@ -222,7 +225,7 @@ armed E1 timer (X7).
 | `G-excl` | no row of §4.3 | L11 / stays `Excluded`; counter `farobjExcl.<row>` |
 | `G-sim` | no EA-owned Sim on the lot, routing to it, inside a portal on its edge, or within `R_pulse`; every Sim whose home or `place` is this lot is model-owned or absent (docs/331 rule 3) | stays `GoFarPending`; `farobjBlock.sim` |
 | `G-safe` | no running interaction targets an object of the lot; no reservation or use list holds an EA-owned Sim; no entry of the lot's objects in `mAlarmOneShotList` (docs/346 §2); no pending door close or dealer task (docs/348 §2.3); no live fire; not frozen (§11) | `FarLight`; `farobjBlock.safe` |
-| `G-model` | every armed timer of the lot and every own-thread object on it has a machine that allows parking: not K5 unread, not E1, not a rabbit-hole class, not an unhooked own-thread class, not in `[FarObj] ClassesOff`; `farhold` on | `FarLight`; `farobjBlock.<ui / e1 / rabbitHole / ownThread / classOff / hold>` |
+| `G-model` | every armed timer of the lot and every own-thread object on it has a machine that allows parking: not K5 unread, not E1, not a rabbit-hole class, not an unhooked own-thread class, not a repeating K4 timer without a chore mapping (Rodney 2026-11-26), not in `[FarObj] ClassesOff`; `farhold` on | `FarLight`; `farobjBlock.<ui / e1 / rabbitHole / ownThread / handoff / classOff / hold>` |
 
 `G-safe` is what makes the 120 interaction- and situation-scoped census rows a non-issue (§6.4): with no running
 interaction and no situation on the lot they are not armed. A timer of such a class found armed at park fails
@@ -238,14 +241,14 @@ First match, per row of the census CSV:
 |---|---|---|---|---|
 | 1 | hold class "Global, Sim owner"; unresolved owner that is a Sim (14 rows, §6.9) | far Sim | docs/345 §6.5 | 427 |
 | 2 | "Global, non-object owner"; "Global, no owner" in an FS group | EA | never held | 234 |
-| 3 | "Global, no owner" in an FO or World group | §6.7 | G-W 65, G-F 14, G-T 11, lot manager 1, interaction-scoped 2 | 93 |
-| 4 | lot manager, explicit lot manager, "Global, object owner", unresolved owner that is an object or a lot (26 rows) | lot | steps 5-9 | 585 |
+| 3 | "Global, no owner" in an FO or World group | §6.7 | G-W 65, G-F 14, G-T 11, interaction-scoped 2 | 92 |
+| 4 | lot manager, explicit lot manager, "Global, object owner", unresolved owner that is an object or a lot (26 rows) | lot | steps 5-8 | 586 |
 | 5 | class is a named class of docs/331 §4.0 | lot | named model (§6.2) | 47 |
 | 6 | group "FO rabbit holes, doors, shells, base objects" and not a door, gate, elevator, stair, fence, shell or hidden-room class | lot | NF: `FarLight` only (§6.5) | 93 |
 | 7 | declaring type is a nested class (interaction, posture, helper) or the group is an FS group | lot | X0: not armed on an eligible lot (§6.4) | 118 |
-| 8 | else by model hint | lot | K1 closed form 133, K2 closed form + event 71, K3 seeded 53, K4 Sim hand-off 26, K5 shows UI 29, K6 generic 15 (§6.3) | 327 |
+| 8 | else by model hint | lot | K1 closed form 134, K2 closed form + event 71, K3 seeded 53, K4 Sim hand-off 26, K5 shows UI 29, K6 generic 15 (§6.3) | 328 |
 
-427 + 234 + 93 + 585 = 1,339. The per-class result is `docs/data/far-object-class-machines.csv`. Steps 6-8 use the
+427 + 234 + 92 + 586 = 1,339. The per-class result is `docs/data/far-object-class-machines.csv`. Steps 6-8 use the
 census heuristics (docs/346 §4.1) and are a starting table [inferred]: FO-6 reads a class before it gives it a
 dedicated model, and a class that proves wrong moves to `[FarObj] ClassesOff` until fixed.
 
@@ -276,7 +279,7 @@ Each model has a no-gaps duty: FO-6 lists every writer of the fields the model c
 the three gameplay assemblies) and shows that each is an interaction (blocked by `G-safe`), a held timer, or a
 filtered walker. An unlisted writer fails the class selftest, and the class goes to `ClassesOff`.
 
-### 6.3 Long tail (327 sites): six generic machines
+### 6.3 Long tail (328 sites): six generic machines
 
 The long tail has no per-class state. Its state is the **fire list**: for each armed timer row, the nominal due ticks
 inside (`parkStart`, t], computed from the timer's own due and repeat data. `k` = number of entries. Release actions
@@ -284,10 +287,10 @@ are defined in §9.2.
 
 | Machine | Census hint | Sites (classes) | While parked | Release action at go-near |
 |---|---|---|---|---|
-| K1 `Elapsed` | closed form | 133 (81) | fire list | one-shot (88): **Leave**. Repeating, visual only, flags `vfx` or `vfx+alarm` (11): **Rearm**. Other repeating (34): **Replay(k)** |
+| K1 `Elapsed` | closed form | 134 (82) | fire list | one-shot (88): **Leave**. Repeating, visual only, flags `vfx` or `vfx+alarm` (11), and `Lot.RunTriggerVolumeCallbacks` (1, §6.7): **Rearm**. Other repeating (34): **Replay(k)** |
 | K2 `ElapsedEvent` | closed form + pending event | 71 (49) | fire list | one-shot (55): **Leave** (EA's callback creates or destroys once). Repeating (16): **Replay(k)** |
 | K3 `SeededEa` | seeded schedule | 53 (41) | fire list | one-shot (28): **Leave**. Repeating (25): **Replay(k)**. The callback draws from EA's game RNG when it runs; the machine draws nothing and tracks no result |
-| K4 `Handoff` | Sim hand-off | 26 (16) | fire list; a callback with a docs/345 chore mapping (`CheckMail`, `EmptyTrash`, `GardenOutside`, docs/331 §4.2) becomes a proposal at its nominal tick (L7) | one-shot (20): **Leave**. Repeating (6): **Rearm**, no fire: a replayed push would land on a Sim that is not there, or wake a far Sim through `eaPush` (docs/345 §5). Fires without a mapping are counted (`farobjHandoffDropped`) |
+| K4 `Handoff` | Sim hand-off | 26 (16) | fire list; a callback with a docs/345 chore mapping (`CheckMail`, `EmptyTrash`, `GardenOutside`, docs/331 §4.2) becomes a proposal at its nominal tick (L7) | one-shot (20): **Leave**. Repeating (6: `BabyMonitor` 2, `BonehildaCoffin`, `Glass`, `ShowStage`, `Sprinkler`): with a chore mapping, **Rearm** after the proposals; without one the timer **blocks parking while armed** (`G-model`, `farobjBlock.handoff`), so the lot stays at `FarLight` and EA fires it on time (Rodney 2026-11-26, §17 Q3). It is never replayed: a replayed push would land on a Sim that is not there, or wake a far Sim through `eaPush` (docs/345 §5). None of the six has a mapping today |
 | K5 `UiCheck` | shows UI | 29 (14) | - | **blocks parking while armed** (`G-model`), until the row is read. Read result per row: UI only for the active household = the row moves to its second hint (K1 .. K4); UI for anyone = E1, stays a block |
 | K6 `Generic` | generic (yielding or task, body not resolved) | 15 (8) | fire list | **Leave**: one fire through EA's own yielding path after release |
 
@@ -343,7 +346,7 @@ The hooks ask `FarHold` for the parked set (docs/348 §3); they hold no rows. In
 `FarLight` skips pulses only. `LiteDriver` reads `StreetParking` of commercial lots, parked ones included: parking
 changes no EA data, so it stays readable [verified by construction].
 
-### 6.7 The 93 global no-owner rows (docs/346 Q4)
+### 6.7 The global no-owner rows of docs/346 Q4 (93 there, 92 after the correction)
 
 `AlarmManager.Global` with `ObjectRef` null: docs/346 never holds them. Static or instance was read from the callback
 declaration for all 93: 59 static, 34 instance [verified by scan of the decompiled sources; mode per row inferred
@@ -354,7 +357,7 @@ from the name and the census flags unless a line is cited].
 | **G-W** world or household singleton | 65 | `ResortManager` 12, `HolidayManager` 5, `Mailbox` 5 (bills, book club, blog: static alarms [verified, `Mailbox.cs:2380-2385`]; active household only by their names [inferred]), `LunarCycleManager` 4, `TimePortal` 4, gnome spawners 11, `RealEstateManager` 3, `LotManager` 3, `Meteor` / `MeteorShower` 3, phone 3, `CarpoolManager` 2, `TutorialNpcManager` 2, `Commands` 2, anniversaries 2, `StocksManager`, `KrakenManager`, `SeasonsManager.DoTutorial`, `BuyModeSuite` | stays EA's: one timer per world or per household, not lot work (docs/331 E5 reasoning). If its callback creates, moves or destroys an object on a parked lot, near trigger 4 (`extWrite`) promotes that lot before the object lands. Rows to read for that: `LotManager.CleanUpLotsAndInventories`, meteor strikes, gnome spawns, `LunarCycleManager.PossiblySpawnZombie`, trick-or-treaters (Q9) |
 | **G-F** global walker | 14 | `Wildflower.OnGrowWildflowersOnLot`, `DaylightLight.OnUpdateLighting`, `Car.TurnAllCarHeadlightsOn` / `Off`, `GameObject.AppreciationDepreciationCallback`, `HolidayHouseLights.TrickleOnHouseLights`, `LaundryManager.ClearAllGeneratedClothingPileCounts`, shop registers and `BakeSaleTable` (7) | a prefix on the per-lot or per-object step skips parked lots; the model computes the missed effect and applies it at go-near. Switch `farobjwalkers`. Until a walker's filter is built, its effect lands on parked lots as EA writes it and its class is not model-owned (one writer per class per lot) |
 | **G-T** instance callback | 11 | `FruitVeggieStand` 3, `CityHall+ScheduleFireworkShow` 3, `RelicStoreRegister`, `EggHuntController`, `Sprinkler.ProcessSprinklerCallback`, `Cabinet`, `MarineLifeSurfaceSpawner` | target-owner rule, a proposed extension of docs/346 §3.3: when `ObjectRef` is null **and** the callback's delegate target is a `GameObject` whose lot is parked and passes docs/346 §3.6, the timer is held on the global manager's side list like an object-owner row. A null or non-object target is never held. Switch `farobjtarget`, default off. `CityHall` is a rabbit hole and `MarineLifeSurfaceSpawner` sits on the world lot: never parked, so the rule never applies to them |
-| lot manager | 1 | `Lot.RunTriggerVolumeCallbacks` (0.1 sim-minute repeat per lot with trigger volumes) | registered on the lot's own manager [verified, `Lot.cs:9668`]: not simulated while parked. With no Sim on the lot it has nothing to do; **Rearm** at go-near |
+| lot manager (corrected census row) | 1 | `Lot.RunTriggerVolumeCallbacks` (0.1 sim-minute repeat per lot with trigger volumes) | registered on the lot's own manager [verified, `Lot.cs:9668`]: not simulated while parked. With no Sim on the lot it has nothing to do; **Rearm** at go-near (K1 in the class table) |
 | X0 | 2 | §6.4 | - |
 
 G-F walkers in detail:
@@ -501,7 +504,7 @@ Order inside one lot. Every step is one or more spread operations (§7.3).
    | Action | EA call | Used when |
    |---|---|---|
    | **Leave** | none | EA fires it once on the lot's next `Simulate` (EA's late-repeat rule, docs/346 §3.4) |
-   | **Rearm** | `UpdateAlarmTime(handle, next period boundary after now)` | the model produced the effect, or the effect is visual only, or it is a K4 repeat |
+   | **Rearm** | `UpdateAlarmTime(handle, next period boundary after now)` | the model produced the effect, or the effect is visual only, or it is a K4 repeat with a chore mapping |
    | **Remove** | `RemoveAlarm(handle)` | the model produced a one-shot's effect (dirty, spoil, fade, death) |
    | **Replay(k)** | the timer's own callback, min(k, `ReplayCap`) times, then **Rearm** | K1 / K2 / K3 repeating rows |
 
@@ -533,14 +536,13 @@ The class that threw goes to the session's `ClassesOff`.
   object-owner timers on the global manager's side list. After the save every lot is `Live` and parks again after a
   dwell. Mod save paths that skip the hub: parked lots write untouched, overdue EA timers (docs/331 I-585-5); logged,
   `farobjSaveWhileParked`.
-- **Cost of the flush grows with the number of parked lots**, so it does not meet the unbounded-world rule. Rodney
-  2026-11-26 allows a different save path for big worlds, designed in Boundless Atlas. What this spec offers that
-  path: a parked lot's EA state is untouched, so a save taken **without** a flush is valid EA state as of
-  `parkStart` with overdue timers. With one sidecar line per parked lot (`L`: lot id, `parkStart` ticks; a new line
-  type, proposal to the docs/343 owner) the model can park the lot again at load with its old `parkStart` after a
-  fresh guard check, and nothing is lost. Without the sidecar, or without the mod, such a save loads with far lots
-  stale by the parked span and one late fire per timer. That is a save-content change in the sense of the "clean up
-  our damage on load" rule, so it is **not built** here: `FlushAtSave=0` is reserved for the Atlas design (Q1).
+- **Cost of the flush grows with the number of parked lots**, so it does not meet the unbounded-world rule. The
+  no-flush mode is not designed here. Rodney 2026-11-26 (Q1): the full flush stays on EA worlds, and big worlds use
+  the paged-lot save of Boundless Atlas `docs/007-paged-lot-save.md` (Atlas commits 6b4c6f3 and ca1ec5c; not read
+  for this doc, cited as relayed): pages live outside `Saves`, under the docs/343 sidecar root `ts3native\lw\<key>\`,
+  and far lots that load unfurnished when the mod is missing are accepted. What this machine gives that path: a
+  parked lot's EA state is untouched from `parkStart` on, and the lot record holds ids and `parkStart` only.
+  `FlushAtSave=0` stays reserved for it and is refused by this build.
 
 ## 10. Household, selected Sim and unknown scope: every entry point
 
@@ -599,7 +601,7 @@ EA's.
 | `P` (repair file) | nothing at L0 | - |
 
 - No per-lot or per-object line in flush mode: the save holds current EA state and the PRNG needs no position (§8.2).
-- Proposal to the docs/343 owner, not used in flush mode: line `L` (lot id, `parkStart`) for the Atlas save path (§9.4).
+- No new line type is proposed: the no-flush save path and its pages are Atlas `docs/007-paged-lot-save.md` (§9.4).
 - Recorded inputs J7-J10 are **not** in the sidecar. They go to the `[Diag] FarTrace` file (§13.1).
 - Snapshot, fire lists, pending events, due queue and ownership table are never written.
 
@@ -644,7 +646,7 @@ Slots are reserved at build (`node tools/registry.ts reserve fixes ...`). Names:
 | `farobjTimerRows`, `farobjObjectRows`, `farobjPendingEvents`, `farobjSnapBytes`, `farobjDueSize` | sizes | bounded by `farobjRecords` x per-lot caps; 0 at main menu |
 | `farobjPark`, `farobjLight`, `farobjGoNear`, `farobjGoNearFallback`, `farobjFlap`, `farobjCatchUp`, `farobjGone` | events | `farobjFlap` 0; fallback below a few per sim day |
 | `farobjBlock.<reason>`, `farobjExcl.<row>` | why lots did not park | read; `block.ui` and `block.ownThread` rank the next reads |
-| `farobjLeft`, `farobjRearmed`, `farobjRemoved`, `farobjReplayed`, `farobjReplayCapped`, `farobjHandoffDropped`, `farobjEventsRun`, `farobjEventsCompacted` | release actions, per machine | `ReplayCapped` and `HandoffDropped` reported per class by FO-13 |
+| `farobjLeft`, `farobjRearmed`, `farobjRemoved`, `farobjReplayed`, `farobjReplayCapped`, `farobjEventsRun`, `farobjEventsCompacted` | release actions, per machine | `ReplayCapped` reported per class by FO-13 (the cap itself is accepted, §17 Q2) |
 | `farobjParkedHousehold`, `farobjHhCaughtParked`, `farobjHhPulseSkip`, `farSidecarHouseholdRefused`, `fireNearHousehold` | household violations | all 0, hard fail |
 | `farobjHhBlockedAtPark` | EP2 refusals | read |
 | `farobjOwnerConflict` | V1 / V2 broken | 0 |
@@ -712,7 +714,7 @@ beyond 150 m, household rows apart), scaled by the census counts. docs/322 gives
 | far lot alarm callbacks + object-state alarms [measured] | 9.9 | 11.9 | 11.5 | rows 6 and 8 |
 | **`FarLight` alone** (`farobjlight`): pulses row x 60-90% (needs only `G-sim`; rabbit holes included) | 16-23 | 19-29 | 6-10 | pulses come mostly from commercial lots, which hold few EA-owned Sims at a given time |
 | `FarParked`, far Sims off: alarm rows x 40-60% | 4-6 | 5-7 | 5-7 | lots with a resident at home stay live |
-| `FarParked`, far Sims on (docs/345 `farsimt3`): alarm rows x 70-90%, minus rabbit-hole and K5 lots | 7-9 | 8-11 | 8-10 | 93 + 29 of 588 lot sites are blocked in version 1 |
+| `FarParked`, far Sims on (docs/345 `farsimt3`): alarm rows x 70-90%, minus rabbit-hole and K5 lots | 7-9 | 8-11 | 8-10 | 93 + 29 + 6 of 588 lot sites are blocked in version 1 |
 | global rows: `WorldLot` 20.0 / 27.5 / 24.1 + `AlarmOneShot` 7.8 / 9.7 / 12.5, x 10-20% | 3-6 | 4-7 | 4-7 | by census sites, 47 object-owner + 26 G-F / G-T of 535 global sites = 14%; 77% of global sites have a Sim owner and are docs/345's. docs/331 §10 assumed 30-80% |
 | own-thread hooks: `OneShotFunction` 10.9 / 2.2 / 3.1, x 0-50% | 0-5 | 0-1 | 0-1.5 | owners unmeasured (FO-1) |
 | go-near cost | -1 | -1 | -1 | docs/331 §10 |
@@ -724,7 +726,7 @@ beyond 150 m, household rows apart), scaled by the census counts. docs/322 gives
 - Site counts are not time shares: FO-1's probe and FO-2's split replace every factor in this table.
 - 4x or streamed world: far lots grow about 4x and nearly all are parkable residential lots, so the removable part
   grows with the world while `FarParked` costs nothing per lot without a due edge (§7.2). The flush at save is the
-  one cost that still grows with the world (§9.4, Q1). By the verdict rule of docs/340 §7, a gain shown statically to
+  one cost that still grows with the world (§9.4; Atlas docs/007 for big worlds). By the verdict rule of docs/340 §7, a gain shown statically to
   scale with world size may go ON without a gain on today's worlds.
 
 ## 16. Dependencies
@@ -734,10 +736,10 @@ beyond 150 m, household rows apart), scaled by the census counts. docs/322 gives
 | ST-4 / ST-7a (docs/346) | Hook A / B, `FarHold`, release semantics, the census | API names (ST-15, Q1 there); the target-owner extension of §6.7 is a proposal to ST-15 | G-T rows stay live |
 | ST-15 (docs/351, written the same day, read for names only) | final API names: `FarHold.Park(lot)` here reads as `FarParkLot(lotId, owner)`, `FarHold.Release(lot)` as `FarReleaseLot(lotId)`, `FarHold.ReleaseAll()` as `FarReleaseAll(reason)` from `FarHub`, "is this lot parked" as `FarIsLotParked(lotId)` | docs/351 has no target-owner rule (§6.7 G-T) | G-T rows stay live |
 | ST-8 / ST-12 (docs/348) | five pause hooks, hub events as J8 inputs | Q3 (`MinorPet.DeathUpdate`), Q5 (lot id reuse in one session: a reused id must not inherit a record; L13 drops in the call, so only a missed `LotLeave` could), Q6 (`ObjectEnter` coverage, which near trigger 4 depends on) | pets block parking; FO-1's probe checks Q6 before `farobjlot` is timed |
-| ST-14 (docs/343) | `W`, `K`, `H`, `E` lines | `L` line proposal | not used |
+| ST-14 (docs/343) | `W`, `K`, `H`, `E` lines | - | - |
 | docs/344 | L0 only; object ids stable over save and load | - | - |
 | docs/347 | nothing object-side: its setters are for Sim drift | object setter table per named class (Q8) | each named class is shadow-only until FO-6 has read its setters |
-| SD-1 (docs/345) | PRNG, trace, pause rule, boundary pass, heap, chore proposals, exposure reads | `eaPush` on a K4 replay (why K4 repeats are not replayed) | - |
+| SD-1 (docs/345) | PRNG, trace, pause rule, boundary pass, heap, chore proposals, exposure reads | `eaPush` on a K4 replay (why K4 repeats are never replayed) | - |
 | SD-3 | - | pre-expand ring size | 150 m plus the docs/345 working value |
 | FO-1 / FO-2 | - | measured shares for §15, `R_pulse` values, how many G-W callbacks write onto far lots | estimates |
 | ST-7b (mod census) | - | mod classes | X12 |
@@ -747,9 +749,9 @@ beyond 150 m, household rows apart), scaled by the census counts. docs/322 gives
 
 | # | Question | Who |
 |---|---|---|
-| Q1 | **Rodney / Atlas.** Big-world save path: keep full flush on EA worlds (this spec) and let Atlas design `FlushAtSave=0` with the `L` line, where a save holds far lots as of their park time and the sidecar catches them up? A save loaded without the mod would then show stale far lots | Rodney, Boundless Atlas design |
-| Q2 | **Rodney.** Long-tail fidelity (§6.3): one-shots are left to fire once at go-near, repeats are replayed up to `ReplayCap` 32 and counted above it. Is a counted cap acceptable under "compute everything", or must a class that can exceed the cap stay live until it has a dedicated model? | Rodney |
-| Q3 | **Rodney.** K4 repeats without a chore mapping (6 sites) are re-armed with no effect and counted, on lots with no player Sim. Accept, or keep those lots at `FarLight`? | Rodney |
+| Q1 | **Closed (Rodney 2026-11-26).** The full flush stays on EA worlds. The no-flush mode for big worlds is the paged-lot save of Boundless Atlas `docs/007-paged-lot-save.md` (Atlas commits 6b4c6f3, ca1ec5c): pages outside `Saves` under the docs/343 sidecar root `ts3native\lw\<key>\`; unfurnished far lots when the mod is missing are accepted (§9.4) | - |
+| Q2 | **Closed (Rodney 2026-11-26).** Accepted: long-tail repeating timers are replayed up to the counted cap `ReplayCap` 32 (§6.3) | - |
+| Q3 | **Closed (Rodney 2026-11-26).** A lot with an armed repeating Sim hand-off timer that has no chore mapping (6 sites) stays at `FarLight`; the timer is not re-armed with no effect (§5.3 `G-model`, §6.3 K4) | - |
 | Q4 | Target-owner rule for G-T rows (§6.7): does `Timer.CallBack.Target` read cleanly through the reflection path, and is a null `ObjectRef` with an object target ever household-facing? | ST-15, FO-3 |
 | Q5 | Does a pulse ever act on something other than a Sim in radius (object-to-object reactions)? `FarLight` is exact only if not | FO-4 brief, before `farobjlight` is timed |
 | Q6 | Rabbit holes: closed-form schedule per class (25 classes, 93 sites) so their lots can park, or stay at `FarLight` for good? Decide from FO-2's share of rabbit-hole alarm time | FO-13 |

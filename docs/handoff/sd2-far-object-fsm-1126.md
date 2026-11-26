@@ -29,7 +29,7 @@ Path note: `docs/handoff/` as the task asked (same folder as the SD-1 handoff); 
     declarations]. Split: 65 world / household singletons (stay EA's), 14 global walkers (need a filter), 11 instance
     callbacks (could be held by the lot of their delegate target), 1 lot-manager row, 2 interaction-scoped
   - `Lot.RunTriggerVolumeCallbacks` (0.1 sim-minute repeat) is registered on the lot's own alarm manager
-    [verified, `Lot.cs:9668`], not on the global one as the census CSV says. The CSV (another lane's file) was not edited
+    [verified, `Lot.cs:9668`], not on the global one as the census CSV said. The census row was corrected on the coordinator's instruction (now "lot manager (explicit)"; docs/346 §4.2 / §4.3 printed totals not touched)
   - `Wildflower.OnGrowWildflowersOnLot` pops one lot id per hour from a static list and creates a flower on that
     lot; the active household's home lot is put first [verified, `Wildflower.cs:434-460`]
   - Of the 588 lot rows only 327 need a generic machine and only 75 of those are repeating rows that need a replay;
@@ -41,12 +41,12 @@ Path note: `docs/handoff/` as the task asked (same folder as the SD-1 handoff); 
   holes `FarLight` only in model version 1; any object entering or leaving a parked lot from outside the model
   promotes it (`extWrite`)
 - Open questions (docs/350 §17):
-  - **Q1 (Rodney / Atlas):** big-world save path: full flush on EA worlds, `FlushAtSave=0` with a per-lot `L`
-    sidecar line left to the Atlas design?
-  - **Q2 (Rodney):** long-tail repeats replayed up to a counted cap of 32: acceptable, or must such classes stay
-    live until they have a dedicated model?
-  - **Q3 (Rodney):** K4 repeats without a chore mapping (6 sites) re-armed with no effect and counted: accept, or
-    keep those lots at `FarLight`?
+  - Q1 closed (Rodney 2026-11-26): full flush stays on EA worlds; the no-flush mode is Boundless Atlas
+    `docs/007-paged-lot-save.md` (Atlas commits 6b4c6f3, ca1ec5c): pages outside `Saves` under `ts3native\lw\<key>\`,
+    unfurnished far lots accepted when the mod is missing. The `L` sidecar line proposal is dropped
+  - Q2 closed (Rodney 2026-11-26): replay of long-tail repeating timers up to the counted cap of 32 is accepted
+  - Q3 closed (Rodney 2026-11-26): lots with one of the six unmapped repeating Sim hand-off sites armed stay at
+    `FarLight` (`G-model`, `farobjBlock.handoff`); no re-arm with no effect. No question is left for Rodney
   - Q4 target-owner rule (ST-15 / FO-3; docs/351 does not have it); Q5 pulses that act on non-Sims; Q6 rabbit-hole
     schedules; Q7 read the 29 "shows UI" lot rows; Q8 EA setter table per named class (docs/347 is Sim-side only);
     Q9 which world singletons write onto arbitrary lots; Q10 registers; Q11 catch-up day cap; Q12 mods that walk all

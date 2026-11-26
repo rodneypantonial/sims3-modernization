@@ -27,7 +27,7 @@ AutographSessionSituation,FS situations and parties,FS,SD-1,docs/345 6.5,2
 Autonomy,"FS household, social, travel, UI",EA,never held,live,2
 BabyDragon,FO store objects,lot,K6 Generic,Leave,3
 BabyDragon,FO store objects,lot,X0 interaction- or situation-scoped,not armed on an eligible lot,12
-BabyMonitor,FO store objects,lot,K4 Handoff,Rearm,2
+BabyMonitor,FO store objects,lot,K4 Handoff,blocks park while armed (FarLight) unless it has a chore mapping,2
 BabysitterSituationBase,FS services and roles,FS,SD-1,docs/345 6.5,7
 BabySwing,FO store objects,FS,SD-1,docs/345 6.5,2
 BakeSaleTable,FO other objects,filter,G-F global walker,"skip parked lots, model computes",1
@@ -59,7 +59,7 @@ BoardBreaker,FO other objects,lot,X0 interaction- or situation-scoped,not armed 
 BoardingSchool,"FS careers, school, skills",EA,never held,live,2
 Boat,FO other objects,FS,SD-1,docs/345 6.5,1
 BodySculptor,FO other objects,lot,K1 Elapsed,Leave,1
-BonehildaCoffin,FO other objects,lot,K4 Handoff,Rearm,1
+BonehildaCoffin,FO other objects,lot,K4 Handoff,blocks park while armed (FarLight) unless it has a chore mapping,1
 BonehildaCoffin,FO other objects,lot,X0 interaction- or situation-scoped,not armed on an eligible lot,2
 BonehildaSituation,FO other objects,FS,SD-1,docs/345 6.5,3
 BonFire,FO fire and cooking appliances,lot,K1 Elapsed,Leave,1
@@ -260,7 +260,7 @@ GhostHunter,"FS careers, school, skills",EA,never held,live,1
 GiftPile,FO other objects,lot,K4 Handoff,Leave,1
 Gig,"FS careers, school, skills",EA,never held,live,1
 GigOpportunity,FO other objects,FS,SD-1,docs/345 6.5,2
-Glass,"FO food, dishes, trash, puddles",lot,K4 Handoff,Rearm,1
+Glass,"FO food, dishes, trash, puddles",lot,K4 Handoff,blocks park while armed (FarLight) unless it has a chore mapping,1
 GnubbField,FO other objects,FS,SD-1,docs/345 6.5,1
 GoboLight,FO other objects,lot,K1 Elapsed,Leave,2
 GoboStageLight,FO other objects,lot,K1 Elapsed,Leave,1
@@ -335,7 +335,7 @@ LitterPile,"FO food, dishes, trash, puddles",lot,N-Trash,model,1
 LogicGate,FO other objects,lot,K1 Elapsed,Leave,1
 LogicGate,FO other objects,lot,K3 SeededEa,Replay,1
 LookAtManager,"FS buffs, occult, actor systems","lot (global, by owner lot)",X0 interaction- or situation-scoped,not armed on an eligible lot,1
-Lot,World and lot systems,lot,"G-L lot manager, no owner",covered by park,1
+Lot,World and lot systems,lot,K1 Elapsed,Rearm,1
 Lot,World and lot systems,"lot (global, by owner lot)",K2 ElapsedEvent,Replay,1
 Lot,World and lot systems,"lot (global, by owner lot)",K2 ElapsedEvent,Leave,1
 Lot,World and lot systems,"lot (global, by owner lot)",K4 Handoff,Leave,6
@@ -540,7 +540,7 @@ ShoppingPedestal,FO other objects,lot,K1 Elapsed,Leave,1
 ShoppingPedestal,FO other objects,lot,K3 SeededEa,Replay,1
 ShoppingRabbitHole,"FO rabbit holes, doors, shells, base objects",lot,NF rabbit hole (FarLight only),live,4
 ShowStage,FO other objects,lot,K4 Handoff,Leave,1
-ShowStage,FO other objects,lot,K4 Handoff,Rearm,1
+ShowStage,FO other objects,lot,K4 Handoff,blocks park while armed (FarLight) unless it has a chore mapping,1
 ShowStage,FO other objects,FS,SD-1,docs/345 6.5,2
 ShowStage,FO other objects,lot,X0 interaction- or situation-scoped,not armed on an eligible lot,3
 ShowStage,FO other objects,"lot (global, by owner lot)",X0 interaction- or situation-scoped,not armed on an eligible lot,1
@@ -591,7 +591,7 @@ SpringDanceFloor,FO other objects,lot,K5 UiCheck,"blocks park while armed, until
 Sprinkler,FO plants and garden,target,G-T instance callback,hold by callback target lot,1
 Sprinkler,FO plants and garden,"lot (global, by owner lot)",K1 Elapsed,Replay,1
 Sprinkler,FO plants and garden,lot,K2 ElapsedEvent,Replay,1
-Sprinkler,FO plants and garden,lot,K4 Handoff,Rearm,1
+Sprinkler,FO plants and garden,lot,K4 Handoff,blocks park while armed (FarLight) unless it has a chore mapping,1
 Sprinkler,FO plants and garden,lot,X0 interaction- or situation-scoped,not armed on an eligible lot,2
 Stadium,"FO rabbit holes, doors, shells, base objects",lot,NF rabbit hole (FarLight only),live,18
 StageLightObject,FO other objects,lot,K3 SeededEa,Replay,1
