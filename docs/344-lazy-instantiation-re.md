@@ -10,6 +10,13 @@ It builds on docs/45 (object model), docs/50 (lifecycle), docs/25 and docs/26 (s
 docs/38 and docs/28 §5 (lot streaming). Claims taken from those docs are marked with the doc; claims read again or
 read new for this doc are marked [verified] with the address or file.
 
+> **Follow-up 2026-11-26:** Boundless Atlas docs/011 (2026-11-26, memory budget by consumer, "stream only what is heavy") keeps this verdict and narrows the work: far Sims as
+> `SimDescription` only is one of the two streaming targets for a filled 4096 m world and must hold from load (the
+> managed heap is never returned, §5); **objects stay resident at 4096 m**, so the object L2 pilot (§6, Z0-Z3) is
+> parked. Object paging survives only as Atlas reserve R1 (far furniture and leaf decor, allow-list). New
+> measurement owed here: a static read of the lot imposter allocation `0x5C32E2` (docs/215 gap G3), the largest
+> world-size consumer in that table [inferred].
+
 ## 1. Verdict
 
 | Stage (docs/340 §3.6) | Verdict | Why, in one line |

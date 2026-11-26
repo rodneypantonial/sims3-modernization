@@ -236,6 +236,10 @@ Before every save, every machine flushes: all far Sims and lots are written back
 
 ### 3.6 Lazy instantiation and proxies
 
+> **Changed 2026-11-26:** Boundless Atlas docs/011 (2026-11-26, memory budget by consumer, "stream only what is heavy"). Stage L2 for objects is parked at every
+> world size up to a filled 4096 m world (objects are 88-200 MB there [inferred] and hard to page); L1 is no-go
+> (docs/344). L2 Sims (T4) stays and is the lazy item that counts. L3 stays out.
+
 | Stage | Far object | Far Sim | Saves | Risk | Gate |
 |---|---|---|---|---|---|
 | L0 kept | object exists, parked, timers held | T3: Sim kept, hidden, inert | CPU only | low; static check in docs/324 §5 | FO-5, FS-10 |
@@ -412,6 +416,11 @@ only changes are spelled out. **Repo:** Mod = this repo; Atlas = Boundless Atlas
 | FO-15 | Mod | World-lot and lot-less objects | F>O | 60 + ~60 min | FO-14 | repros PASS |
 
 ### 6.5 Phase L: lazy instantiation (13 packages)
+
+> **Parked 2026-11-26 (Atlas docs/011):** LZ-2 .. LZ-7 and LZ-9 (object record, strip, facade, object L2, L3 probe,
+> page-out API). **Kept:** LZ-1 (probe: bytes per class and lot) and LZ-8 (memory A/B, for far Sims). **Added:**
+> LZ-0, static read of the lot imposter allocation `0x5C32E2` and its callers (docs/215 gap G3), ~1 h, no game
+> run; it decides whether an imposter cap is a build. The rows below are kept for the record.
 
 | ID | Repo | Goal | M | Est | Dep | Gate |
 |---|---|---|---|---|---|---|

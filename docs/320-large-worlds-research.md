@@ -227,6 +227,8 @@ the bridge yet, so "the untracked 16 MB driver blocks are gone" is still [inferr
 
 ### 4.3 4x-world estimate (all [inferred])
 
+> Per-consumer version of this table for 2048 / 4096 / 8192 m, with the streaming decision: Boundless Atlas docs/011 (2026-11-26, memory budget by consumer, "stream only what is heavy").
+
 | Owner | Today MB | 4x area | Why |
 |---|---|---|---|
 | Boehm heap | ~380 | +150-400 | more objects and lots; Sims ~0.15 MB each (docs/66 M11), more if population scales |
