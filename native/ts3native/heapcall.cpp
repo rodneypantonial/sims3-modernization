@@ -14,6 +14,14 @@
 //     thread with a 30 s wait, so a held loader or heap lock costs a timeout, never a hang.
 // Rate limit: 48 lines (heap eip) + 8 lines (C0000096 / C000001D) + 2 dumps per process. Log only: XcptLog goes on as before
 // and returns EXCEPTION_CONTINUE_SEARCH (the game's handlers and Windows decide as without it).
+// m1124g tags (docs/260 §9, docs/51 §610):
+//   - " in GC heap sect N" after the eip region when eip lies in a Boehm heap section (GC_heap_sects 0x122D714 {start, bytes},
+//     GC_n_heap_sects [0x11F2FC0], docs/198 §3.2): heap bytes run as code are a managed object's or a free GC cell's;
+//   - "  heapcall #N: handled, continued" 3 s after a logged line when the process still runs and no unhandled-exception
+//     report started (g_crBusy): some __except swallowed it and the game went on (one timer-queue timer per logged line);
+//   - counter hcdAv656277 (v226, +0x6B8C): AVs at TS3W 0x656277, the in-module AV of Apex 4.1.0's stale bake lamp (a vtable
+//     +0x20 call on a light deleted in Buy mode, BakeTest via TerrainStamps::Update), so a queue can forbid it
+//     (nativeRequire "@hcdAv656277<=0"). Steam 1.67 only: the three addresses have 0 rows on EA 1.69 / retail.
 #include <dbghelp.h>  // MINIDUMP_* types only; dbghelp.dll is loaded on the helper thread, at the first dump
 
 extern "C" __declspec(dllexport) volatile LONG ts3native_reprostep = 0;  // a harness agent's step counter (profile-world.ts), 0 = none
@@ -21,6 +29,11 @@ static bool g_hcdOn;
 static volatile LONG g_hcdN, g_hcdWildN, g_hcdDumpN, g_hcdDumpBusy;
 static LONG g_hcdMax = 48, g_hcdWildMax = 8, g_hcdDumpMax = 2;
 static wchar_t g_hcdDir[MAX_PATH];  // the log's folder ("" = no dump)
+static const LONG* g_hcdSectN = (const LONG*)(uintptr_t)TS3A(0x011F2FC0);    // GC_n_heap_sects (0 on EA / retail: no tag)
+static const DWORD* g_hcdSects = (const DWORD*)(uintptr_t)TS3A(0x0122D714);  // GC_heap_sects[], {start, bytes} each
+static DWORD g_hcdAvEip = TS3A(0x00656277);  // Apex 4.1.0 stale bake lamp AV site (docs/260 §9); 0 = not counted
+static DWORD g_hcdAliveMs = 3000;            // "handled, continued" check delay; 0 = no timer (selftest)
+static DWORD g_hcdTid[2][64];                // [wild][#-1]: the faulting thread of each logged line
 
 // " \"path\"" when the 4 bytes of v (little-endian) are printable ASCII, as the 0x68746170 / 0x6867694C vtable slots were
 static int HcdAscii(DWORD v, char* out, size_t cap) {
@@ -59,6 +72,29 @@ static void HcdWhere(DWORD v, char* out, size_t cap) {
     const DWORD base = (DWORD)(uintptr_t)mi.AllocationBase;
     SFmt(out, cap, "%s 0x%08lX+0x%lX prot %02lX%s", mi.Type == MEM_MAPPED ? "mapped" : "heap", base, v - base, mi.Protect, a);
 }
+// the Boehm heap section that holds v, -1 = none / unknown (MAX_HEAP_SECTS 0x300, docs/542)
+static int HcdGcSect(DWORD v) {
+    if (!g_hcdSectN || !g_hcdSects || !Readable(g_hcdSectN, 4)) return -1;
+    const LONG n = *g_hcdSectN < 0x300 ? *g_hcdSectN : 0x300;
+    if (n <= 0 || !Readable(g_hcdSects, (size_t)n * 8)) return -1;
+    for (LONG i = 0; i < n; i++)
+        if (v - g_hcdSects[2 * i] < g_hcdSects[2 * i + 1]) return (int)i;
+    return -1;
+}
+// a logged line g_hcdAliveMs later: alive, no unhandled-exception report = an __except swallowed it and the game went on
+static void HcdAlive(UINT_PTR p) {
+    const int wild = (int)(p >> 16);
+    const LONG n = (LONG)(p & 0xFFFF);
+    if (g_crBusy || n < 1 || n > 64) return;
+    const DWORD tid = g_hcdTid[wild][n - 1];
+    DWORD ec = 0;
+    const HANDLE t = OpenThread(THREAD_QUERY_LIMITED_INFORMATION, FALSE, tid);
+    const bool run = t && GetExitCodeThread(t, &ec) && ec == STILL_ACTIVE;
+    if (t) CloseHandle(t);
+    Log("  heapcall #%ld%s: handled, continued (process alive %lu ms later, no crash report; thread %lu %s)", n, wild ? " wild" : "",
+        g_hcdAliveMs, tid, run ? "still runs" : "gone");
+}
+static VOID CALLBACK HcdAliveTimer(PVOID p, BOOLEAN) { HcdAlive((UINT_PTR)p); }
 // eip in no image and not in [MonoJit] code
 static bool HcdOutside(DWORD eip) {
     MEMORY_BASIC_INFORMATION mi;
@@ -117,6 +153,8 @@ static void HcdOnXcpt(const EXCEPTION_POINTERS* x) {
     const EXCEPTION_RECORD* r = x->ExceptionRecord;
     const CONTEXT* c = x->ContextRecord;
     const bool wild = XcptWild(r->ExceptionCode);
+    if (r->ExceptionCode == EXCEPTION_ACCESS_VIOLATION && g_hcdAvEip && c->Eip == g_hcdAvEip)
+        InterlockedIncrement(&ts3native_counters.hcdAv656277);  // in-module: no line here (XcptLog logs it), the counter only
     if (!wild && !HcdOutside(c->Eip)) return;
     const LONG n = InterlockedIncrement(wild ? &g_hcdWildN : &g_hcdN);
     if (n > (wild ? g_hcdWildMax : g_hcdMax)) return;
@@ -124,9 +162,12 @@ static void HcdOnXcpt(const EXCEPTION_POINTERS* x) {
     SYSTEMTIME st;
     GetLocalTime(&st);
     HcdWhere(c->Eip, w, sizeof(w));
-    int k = SFmt(b, "heapcall: #%ld%s code %08lX (info %08lX %08lX) eip %08lX [%s] thread %lu at %02u:%02u:%02u.%03u tick %lu step %ld; bytes at eip:",
+    const int gs = HcdGcSect(c->Eip);
+    char g[32] = "";
+    if (gs >= 0) SFmt(g, " in GC heap sect %d", gs);
+    int k = SFmt(b, "heapcall: #%ld%s code %08lX (info %08lX %08lX) eip %08lX [%s]%s thread %lu at %02u:%02u:%02u.%03u tick %lu step %ld; bytes at eip:",
                  n, wild ? " wild" : "", r->ExceptionCode, r->NumberParameters > 0 ? (DWORD)r->ExceptionInformation[0] : 0,
-                 r->NumberParameters > 1 ? (DWORD)r->ExceptionInformation[1] : 0, c->Eip, w, GetCurrentThreadId(), st.wHour, st.wMinute,
+                 r->NumberParameters > 1 ? (DWORD)r->ExceptionInformation[1] : 0, c->Eip, w, g, GetCurrentThreadId(), st.wHour, st.wMinute,
                  st.wSecond, st.wMilliseconds, GetTickCount(), ts3native_reprostep);
     if (Readable((const void*)(uintptr_t)c->Eip, 16))
         for (int i = 0; i < 16; i++) k += SFmt(b + k, sizeof(b) - k, " %02X", ((const u8*)(uintptr_t)c->Eip)[i]);
@@ -146,6 +187,11 @@ static void HcdOnXcpt(const EXCEPTION_POINTERS* x) {
     }
     Log("%s", b);
     if (wild) HcdDump(x);
+    g_hcdTid[wild][n - 1] = GetCurrentThreadId();
+    HANDLE tm;  // shortcut: fired one-shot timers are never deleted (56 per process at most)
+    if (g_hcdAliveMs && !CreateTimerQueueTimer(&tm, NULL, HcdAliveTimer, (PVOID)(UINT_PTR)((wild ? 1u << 16 : 0u) | (DWORD)n), g_hcdAliveMs,
+                                               0, WT_EXECUTEONLYONCE))
+        Log("  heapcall #%ld: no alive-check timer (err %lu)", n, GetLastError());
 }
 
 static void HcdInstall(const wchar_t* ini) {
@@ -155,5 +201,6 @@ static void HcdInstall(const wchar_t* ini) {
     WCpy(g_hcdDir, ini);
     if (wchar_t* s = wcsrchr(g_hcdDir, L'\\')) *s = 0; else g_hcdDir[0] = 0;
     Log("OK   crash log: heapcall detector (docs/51 §948): eip outside every module, C0000096 or C000001D -> context + 16 return "
-        "addresses, %ld + %ld lines, %ld minidumps at most", g_hcdMax, g_hcdWildMax, g_hcdDumpMax);
+        "addresses, %ld + %ld lines, %ld minidumps at most; tags in GC heap, handled/continued after %lu ms; AV count at 0x%08lX",
+        g_hcdMax, g_hcdWildMax, g_hcdDumpMax, g_hcdAliveMs, g_hcdAvEip);
 }

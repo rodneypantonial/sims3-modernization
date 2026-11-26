@@ -295,3 +295,35 @@ Apex logs, the 4.1.0 release `ApexRadiance.asi` (disassembly) and Apex source at
   ApexRadiance.asi, behind `[Crash] ApexDeadLampGuard` (default 0), standing down when the Apex binary carries the fix
   (its log line string present in the image). Risk: a second detour on a function Apex already redirects at
   `0x006A0C56` (only the call, not the function, so they do not collide). Not needed while the Apex PR is open.
+
+### 9.1 Second path: the stale bake lamp, and the "benign" AV at 0x656277 (2026-11-25)
+
+Run: chain-apex-lampdead-1125 (09:04 PHT), `apex-lampdead-stress-1125-m1124e`: 3 PASS, 2 FAIL (stress-3 N/A, its retry
+FAIL), **2 `heapcall:` lines in 5 jobs** (base 4.1.0: 31), 29 Apex "is destroyed: left out of the directional map step"
+lines. The basis path of §9 is gone; the 2 lines left have no `BasisStep` frame.
+
+- **The remaining path** [verified, log stacks]: both lines (jobs 3-retry and 4, main thread, esp `0x001AF43C`) return
+  through ApexRadiance+0x559BF6, +0x559DFA, +0x55A031 (twice), +0x32124E, +0x1005B3 / +0x100596, +0x4C59BA, then d3d9 and
+  S3SS frames. Per the fork build's map (lane brief): `TerrainStamps::Update` (+0x4C59BA) -> `StampOf` -> `ReadBakeFields`
+  -> `BakeTest` (+0x559BF6), which makes a vtable +0x20 call on the lamp. One line ran heap bytes at `0x4D880000` (section
+  `0x3F400000`, prot 40, the Boehm heap's protection [inferred: docs/51 I-610-8]), the other called address 0.
+- **The 0x656277 AV is the same call** [verified, log]: every m1124e job log of that queue has 10-12
+  `exception C0000005 at 0x00656277 ... esp 001AF43C` lines (0 in the N/A job), the same esp as the heapcall lines. It is
+  the in-module AV the VB guard exempts as benign: the freed lamp's vtable slot still points into TS3W code, so the call
+  lands at `0x656277` and faults there, swallowed. Reused memory turns the same call into a heap call.
+- **Cause** [inferred until the proof run, docs/51 I-610-6]: `rt_outdoor_lamps.cpp` takes the lot's lamps from
+  `LotLightBridge::CurrentBakeLamps()`, which is only re-read every 20 frames, so a lamp deleted in Buy mode is stamped
+  for up to 20 frames after its destructor ran.
+- **Fix (Apex fork, branch `fix/stale-bake-light`, `d20cb385` on `599155a4` / #153)**: the stamp list takes a bake lamp
+  only while `LevelLightShare::LightLive(id)` holds (vtable slot +0x24 == `0x009691E0`, the §9 test under SEH). Build
+  `apex.stale-obj-1125` (Release, 14662 KB, v4.1.0, sha256 `420f86af9f25...`), builds.json; it carries the §9 fix too.
+  No log line of its own.
+- **Detector tags, diag set m1124g** (`ts3native.asi.m1124g`, 0.36.305-m1124g = m1124e + tags, log only, docs/51 §610):
+  ` in GC heap sect N` when a heapcall eip lies in a `GC_heap_sects` entry; `  heapcall #N: handled, continued (...)` 3 s
+  after a line when the process runs and no unhandled-exception report started; counter `hcdAv656277` (v226, +0x6B8C) for
+  AVs at `0x00656277`, so a queue forbids it (`nativeRequire "@hcdAv656277<=0"`). Steam 1.67 only (0 rows on EA / retail).
+- **Proof queue** (NOT RUN): `apex-staleobj-stress-1125-m1124g`: 5 x vb-owner-delete-stress on m1124g + `apex.stale-obj-1125`
+  (Bin state `apex-fork-asi`, KB read-back 14662), each FAILs on a `heapcall:` line or `hcdAv656277` > 0; job 6 is the
+  Apex-alone control (asi none, ourMods false, same repro once) to rule out our P5c object parking; it judges game alive /
+  no crash only (our detector is not loaded). Chain `probe-out/queue/chain-apex-staleobj-1125.sh` in worktree
+  agent-a01d7b6743bc600ac, follower of chain-wdstuck3-m1124d. Pass: 5 PASS, 0 `heapcall:` lines, counter 0, control alive.
