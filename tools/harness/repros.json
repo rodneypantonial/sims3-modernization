@@ -126695,7 +126695,7 @@
     "bug": "Boundless Atlas docs/007 P1 (its docs/020): can EA's lot object save and load run a second time during play for one far lot? One far, unoccupied, unpinned lot of Sunset Valley is paged out to a page file, its objects are destroyed, and the page is loaded back; then the same lot once more, to see that freed memory is used again",
     "fix": "none: a probe. atlas.asi [PagedLots] Probe=1 plus the Atlas script mod (mod set atlas-p1)",
     "save": "Baseline-SV",
-    "note": "Never run before 2026-11-26 (written while the game was in use). Needs the queue key extraAsi (branch feature/atlas-p0-load-1126) and game-copy/atlas-p1/atlas.asi + game-copy/mod-sets/atlas-p1 (boundless-atlas docs/020 §6). Each probe command is started with Atlas.PagedLots.Start and polled with Atlas.PagedLots.State (pass / failed / command): a result that is not PASS fails the step at once, so the save step is never reached after a failed or refused step, and a damaged session refuses every later command. The verdict lines are in Bin\\atlas.log (extraAsi.logRequire). Household rule: the probe refuses the active lot, household homes and properties, lots with a household, lots with or near any Sim, lots a Sim routes to or refers to, and lots holding anything the household refers to; every object is checked again before the first destroy. Household autonomy is off between the first page-out and the last page-in so no household Sim starts toward the lot. REFUSED is not kill evidence (docs/007 kill 2): it means no lot was pageable at that moment, rerun. Leaves the save AtlasP1-SV in Saves (the harness has no command that deletes a save; remove it by hand); the page files are removed by the clean step. memory: true logs /memory per step beside the probe's own \"p1 mem\" lines.",
+    "note": "Never run before 2026-11-26 (written while the game was in use). Needs the queue key extraAsi (branch feature/atlas-p0-load-1126) and game-copy/atlas-p1/atlas.asi + game-copy/mod-sets/atlas-p1 (boundless-atlas docs/020 §6). Each probe command is started with Atlas.PagedLots.Start and polled with Atlas.PagedLots.State (pass / failed / command): a result that is not PASS fails the step at once, so the save step is never reached after a failed or refused step, and a damaged session refuses every later command. The verdict lines are in Bin\\atlas.log (extraAsi.logRequire). Household rule: the probe refuses the active lot, household homes and properties, lots with a household, lots with or near any Sim, lots a Sim routes to or refers to, and lots holding anything the household refers to; every object is checked again before the first destroy. Household autonomy is off between the first page-out and the last page-in so no household Sim starts toward the lot. REFUSED is not kill evidence (docs/007 kill 2): it means no lot was pageable at that moment, rerun. Saves Repro-atlas-p1-1126, a TEMP_SAVE name that tools/harness/cleanup.ts removes; the page files are removed by the clean step. memory: true logs /memory per step beside the probe's own \"p1 mem\" lines.",
     "expect": "inspect, out, drop, in and verify each log RESULT PASS, twice for the second cycle on the same lot; the verify after the save and the in-session reload logs PASS too (object count, ids and class per id equal to before page-out, no dangling reference); the imposter dirty byte is back at its value after each page-in; no script error. Recorded, not gated: \"p1 mem reuse\" within 5%",
     "steps": [
       {
@@ -127502,7 +127502,7 @@
       {
         "cmd": "save_game",
         "args": {
-          "name": "AtlasP1-SV"
+          "name": "Repro-atlas-p1-1126"
         },
         "waitS": 5,
         "until": {
@@ -127521,7 +127521,7 @@
       {
         "cmd": "load_save",
         "args": {
-          "file": "AtlasP1-SV.sims3",
+          "file": "Repro-atlas-p1-1126.sims3",
           "reload": true
         },
         "waitS": 10,
@@ -127534,7 +127534,7 @@
             },
             {
               "path": "load_file",
-              "equals": "AtlasP1-SV.sims3"
+              "equals": "Repro-atlas-p1-1126.sims3"
             },
             {
               "path": "sub_state",
