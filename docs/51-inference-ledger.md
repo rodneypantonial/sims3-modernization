@@ -7826,3 +7826,39 @@ m1124g tags (diag set m1124g = m1124e + these, 2026-11-25, docs/260 §9.1; log o
 | I-631-27 | 361 §2.4 holes | One guard in `EventTracker` dispatch that skips delegates owned by a held Sim, with target-died/deleted events let through, closes the key-0 listener hole | V-631-19 | FZ-2 `frozenListenerRan` | 0 outside the integrity ids | another listener changes the held Sim | inferred |
 | I-631-28 | 361 §2.4 holes | One-shot hour-of-day timers are found by callback method from a closed list of 13 sites and moved by whole days with their tied dates; the static School lists are dropped as a vanilla save would | V-631-18, V-631-20 | FZ-2: log held one-shot timers whose callback is not on the list | none | an unlisted callback | inferred |
 | I-631-29 | 361 §2.4 holes | NRaas StoryProgression refuses a held, selectable active-household Sim except in active-target scenarios; Overwatch `StuckCheck`/`ResetCheck` leave it alone; `CleanupAging` re-adds it to the aging list at load | NRaas source read (behaviour only) | FZ-2 compat job with the mods | no change on the held Sim | a change: stand down while the scenario is on | inferred |
+
+## 633. Boundless Atlas claims, cross-ref (2026-11-26, Atlas docs/017, 020, 021, 022, 023, 026; only claims about `TS3W.exe` addresses or EA behaviour)
+
+The Atlas repo (Boundless Atlas, private) keeps its own claim ids. This section lists the ones that bear on `TS3W.exe` or EA script behaviour, so a grep of docs/51 finds them. Text, checks and fail rules stay in the Atlas doc named in the row; the tag is the Atlas tag. Atlas claims about our own code (generators, plugin host, Apex wrapper, docs/025, I-026-3..5, V-026-13/14) are left out. Atlas docs/021 §11 corrections are already applied as notes on I-575-5 and I-629-7. Nothing here is run by this section; re-check an address in the exe before code depends on it.
+
+| Atlas ids | Atlas doc | Topic | Tag |
+|---|---|---|---|
+| V-017-1, V-017-4 | docs/017 §7 | WTXT-sized cell pointer table `0xC2C0D0`, runs only when the id grids cannot load | verified |
+| V-017-5, V-017-6 | docs/017 §7 | lot-monitor / scene-readiness waiters and the 60 s deadline | verified (who services the list: unread) |
+| I-017-1, I-017-2, I-017-5 | docs/017 §7 | packed CAW save loads as new game; 0x06DC847E payload accepted; uniform instance loads a grown thin world | inferred (jobs `atlas-p0-*`) |
+| I-017-3, I-017-4 | docs/017 §7 | empty-world stall cause; scene quadtree pointer chain of the Atlas ASI | inferred |
+| V-020-1 .. V-020-6 | docs/020 §10 | stream context, package create/commit, resource key table, per-lot save writer, `lot+0x75`, `Lot_FinishLoad` lock, `ret` forms of probe-called functions | verified (static, Capstone) |
+| I-020-1 .. I-020-4 | docs/020 §10 | page-out/page-in completeness, own stream context, dropped handle entries | inferred (first job) |
+| C-021-1, C-021-6, C-021-7 | docs/021 §12 | imposter show path, EA frees imposters only on rebuild/teardown, a live save does not re-render | verified (`0xAD9F80`, `0xAD9C00`, `0xAD9730`, `0xADAB00`) |
+| C-021-8, C-021-10, C-021-11 | docs/021 §12 | sky fog write, map view zoom stop, camera target clamp | verified (static) |
+| C-021-2, C-021-3, C-021-5, C-021-9, C-021-12 | docs/021 §12 | page-out leaves imposter objects, trees in scene, in-process imposter bytes, Apex fog, `cam+0x6D4/+0x6D8` | inferred |
+| V-022-1 .. V-022-5, V-022-8 .. V-022-12 | docs/022 §13 | EA travel save/return script order, former travellers' household, aging flag, instantiation, empty traveller list, buffs on export | verified (script) |
+| V-022-20 .. V-022-26 | docs/022 §13 | alarms as absolute tick deadlines, `Autonomy.Update` pump, aging alarms, relationship decay, weekly bill, catch-up, world-load household keep | verified (script) |
+| V-022-47 .. V-022-51 | docs/022 §13 | `GetActorsOfType`, alarm timer record, key-0 listeners, static field-trip lists, unsaved update stamp | verified (script) |
+| V-022-27 .. V-022-46 | docs/022 §13 | scene model writer `0x6FCF50`, lot-moved path `0xAB8CF0`, transform store, render message `0x958430`, lot index `0xC68680`, physics `0x6871C0`, camera `0x73D410`, routing quadtree and footprints, ponds, roads, floor manager `0xAA5270`, `0x705B70`, yielded task cells | verified (RB-1, RB-2); V-022-45 corrects docs/48 |
+| V-022-13, V-022-14, V-022-15 | docs/022 §13 | avoidance field reset `0x85D994`, lot routing entry `0x630CF0`, rig pose root `0x940430` | verified (RB-1) |
+| V-022-52, V-022-53 | docs/022 §13 | pause-flag callers `0x594300` / `0x594330` use bits 1, 2, 4; direct sim-thread calls `0x84170F`, `0xC65AFE` | verified (Capstone) |
+| I-022-1 | docs/022 §13 | home `.nhd` holds the travellers' Sim objects | verified in script order |
+| I-022-2, I-022-3 | docs/022 §13 | travel save with one member left; far-Sim park freeze | corrected / narrowed by F0 / F0b |
+| I-022-16 | docs/022 §13 | world lot routing quadtree in world space | verified (RB-2) |
+| I-022-10, I-022-11, I-022-22 | docs/022 §13 | merge of a kept member, Sim parked in another household, fetch as travel import | inferred (RG-3) |
+| I-022-20, I-022-21, I-022-23 | docs/022 §13 | release rule R, release before native save, stored times on the held Sim | inferred (FZ-2); I-022-23 closed statically |
+| I-022-4 .. I-022-9, I-022-15, I-022-24 .. I-022-27 | docs/022 §13 | seams, world switch threading, position holders, slide stall, managed pass, task stacks, sync wait `0x7D98C0`, scene hierarchy, parented effects, saved state for missing lots | inferred (RB-*); I-022-9 open |
+| I-022-28 .. I-022-34 | docs/022 §13 | held-Sim guards in household walks and listener dispatch, hour-of-day timers, NRaas StoryProgression, vacated-half test, group L stores, height readers | inferred (FZ-2, §8.1) |
+| V-023-1 .. V-023-8 | docs/023 §9 | script stream read `0x94FF00`, host method table, bind `0xD7EC50`, `PostLoad` path, script stopwatch, create loop `0xC70320`, lot vtable `+0x30`, `0x939B60` resource call | verified (Capstone); V-023-4 corrected by §9.8.2, replaced by V-023-14 |
+| V-023-9 .. V-023-16 | docs/023 §9 | stream handle cache, `SetValueInternal 0xE7B320`, reflection hash `0xEAC75B`, pending node `0xD80BC0`, `PostLoad` in `0xD7FE80`, Footprint load, `0xAB2910` | verified |
+| I-023-4 | docs/023 §9 | bound objects reach `PostLoad` through the pending list and `host+0x1708` | verified path (§9.8.2) |
+| I-023-1 .. I-023-3, I-023-5 .. I-023-12 | docs/023 | ms per lot, off-thread share, staged order, private reader on the second script thread, parking, page-in piece size | inferred |
+| V-026-1 .. V-026-12 | docs/026 | 14 patch-site byte patterns vs Steam 1.67, routing masks, paint tile index `0xC23BD4` / `0xC23F4A`, paint reader versions, `0x5FE380` / `0x4DDA90`, header check callers, site graphs, read-fail exits | verified (height at `+4` inferred in V-026-11) |
+| I-026-1, I-026-2 | docs/026 | routing world global and world manager origin; saver's third byte | inferred (job 2, gap 4) |
+| I-026-6, I-026-7 | docs/026 | game accepts grown paint data; portal reader runs with lots but no Sim | inferred (job 4) |
