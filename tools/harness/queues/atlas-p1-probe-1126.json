@@ -12,9 +12,9 @@
         "ts3native 0.36.306-m1126 2026-11-26 10:00:00"
       ]
     },
-    "^paged lots: probe on \\(Probe=1, FarM=250\\), 16 internal calls registered, ": {
+    "^paged lots: probe on \\(Probe=1, FarM=250\\), 17 internal calls registered, ": {
       "match": [
-        "paged lots: probe on (Probe=1, FarM=250), 16 internal calls registered, command file atlas-cmd.txt next to the asi"
+        "paged lots: probe on (Probe=1, FarM=250), 17 internal calls registered, command file atlas-cmd.txt next to the asi"
       ],
       "noMatch": [
         "paged lots: off (Probe=0)",
@@ -99,6 +99,24 @@
         "p1 imposter: lot+0xBA (imposter dirty) is 0 before page-out"
       ]
     },
+    "^p1 time in: file \\d+\\.\\d\\d open \\d+\\.\\d\\d table \\d+\\.\\d\\d load \\d+\\.\\d\\d \\(begin ": {
+      "match": [
+        "p1 time in: file 1.20 open 0.85 table 0.10 load 41.30 (begin 6.10 create 22.00 end 13.20, ea 18.90) names 0.40 scene 2.10 ms; 130 objects, list 61200 B, script 54800 B"
+      ],
+      "noMatch": [
+        "p1 time in: EA's script stopwatch is in rdtsc mode, raw sum 123456 ticks",
+        "p1 time init: tick after page-in 12.40 ms, base 3.10 ms (20 ticks), gc 4 / 5 / 5"
+      ]
+    },
+    "^p1 time init: tick after page-in \\d+\\.\\d\\d ms, base \\d+\\.\\d\\d ms \\(20 ticks\\), gc \\d+ / \\d+ / \\d+": {
+      "match": [
+        "p1 time init: tick after page-in 12.40 ms, base 3.10 ms (20 ticks), gc 4 / 5 / 5",
+        "p1 time init: tick after page-in 2.40 ms, base 3.10 ms (20 ticks), gc 4 / 5 / 5; not above base, next two ticks 9.00 and 3.00 ms"
+      ],
+      "noMatch": [
+        "p1 time in: file 1.20 open 0.85 table 0.10 load 41.30 (begin 6.10 create 22.00 end 13.20, ea 18.90) names 0.40 scene 2.10 ms; 130 objects, list 61200 B, script 54800 B"
+      ]
+    },
     "^p1 mem reuse: private committed after page-in ": {
       "match": [
         "p1 mem reuse: private committed after page-in 1510.2 MB (cycle 1) -> 1512.0 MB (cycle 2), +0.12%: within 5% (recorded, not a gate; main-heap core count not read)"
@@ -111,7 +129,7 @@
   "jobs": [
     {
       "id": "atlas-p1-probe-sv",
-      "note": "[est 18 min] docs/007 P1 on Sunset Valley (Baseline-SV, Keaton household): inspect, then two cycles of page-out, drop, page-in and verify on the farthest pageable lot, EA save, in-session reload, verify, clean. Pass: every step logs RESULT PASS in atlas.log, no script error. First run of every native call in this probe: a fault names its step in atlas.log (\"native fault ... step\") and the session then refuses every later command.",
+      "note": "[est 35 min] docs/007 P1 on Sunset Valley (Baseline-SV, Keaton household): inspect, then two cycles of page-out, drop, page-in and verify on each of three pageable lots picked by object count (10th percentile, median, largest; Atlas docs/023 §6 timers, \"p1 time in\" and \"p1 time init\" per page-in, recorded not gated), EA save, in-session reload, verify, clean. Pass: every step logs RESULT PASS in atlas.log, no script error. First run of every native call in this probe: a fault names its step in atlas.log (\"native fault ... step\") and the session then refuses every later command.",
       "asi": "game-copy/ts3native.asi.m1126b",
       "iniBase": "game-copy/ts3native.ini.m1126b",
       "fixesPackage": "game-copy/ts3fixes.package.m1126b",
@@ -121,26 +139,28 @@
       "rewind": false,
       "noiseCheck": false,
       "scriptErrorsMax": 0,
-      "timeoutMin": 40,
+      "timeoutMin": 75,
       "extraAsi": {
         "asi": "game-copy/atlas-p1/atlas.asi",
-        "sha256": "338d1c0b3c9bf2f7fa1bbd3c78ed8519cbeaf0a007152037730893d3681ff4d7",
+        "sha256": "955a520085c99ebb56d283b7d03ea02514fab70fda1ea23c1594d55784389a29",
         "ini": {
           "WorldSize.PhysicsRootM": 0,
           "PagedLots.Probe": 1,
           "PagedLots.FarM": 250
         },
         "logRequire": {
-          "^paged lots: probe on \\(Probe=1, FarM=250\\), 16 internal calls registered, ": 1,
+          "^paged lots: probe on \\(Probe=1, FarM=250\\), 17 internal calls registered, ": 1,
           "^p1 self-check: PASS \\(\\d+ checks, 0 failed\\), page format version 1, header 64 bytes$": 1,
           "^p1: RESULT PASS inspect lots \\d+ pageable [1-9]\\d* auto 0x[0-9A-F]{16}$": 1,
-          "^p1: RESULT PASS out lot 0x[0-9A-F]{16} objects [1-9]\\d*$": 2,
-          "^p1: RESULT PASS drop [1-9]\\d*$": 2,
-          "^p1: RESULT PASS in$": 2,
-          "^p1: RESULT PASS verify objects [1-9]\\d*$": 3,
+          "^p1: RESULT PASS out lot 0x[0-9A-F]{16} objects [1-9]\\d*$": 6,
+          "^p1: RESULT PASS drop [1-9]\\d*$": 6,
+          "^p1: RESULT PASS in$": 6,
+          "^p1: RESULT PASS verify objects [1-9]\\d*$": 7,
           "^p1: RESULT PASS clean \\d+ files$": 1,
-          "^p1 imposter: lot\\+0xBA \\d+ after page-in, ": 2,
-          "^p1 mem reuse: private committed after page-in ": 1
+          "^p1 imposter: lot\\+0xBA \\d+ after page-in, ": 6,
+          "^p1 mem reuse: private committed after page-in ": 3,
+          "^p1 time in: file \\d+\\.\\d\\d open \\d+\\.\\d\\d table \\d+\\.\\d\\d load \\d+\\.\\d\\d \\(begin ": 6,
+          "^p1 time init: tick after page-in \\d+\\.\\d\\d ms, base \\d+\\.\\d\\d ms \\(20 ticks\\), gc \\d+ / \\d+ / \\d+": 6
         }
       },
       "run": {

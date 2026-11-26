@@ -126741,7 +126741,7 @@
         "args": {
           "path": "Atlas.PagedLots.Start",
           "args": [
-            "out auto"
+            "out small"
           ]
         },
         "waitS": 1,
@@ -126757,14 +126757,14 @@
             },
             {
               "path": "command",
-              "equals": "out auto"
+              "equals": "out small"
             }
           ],
           "failOn": "failed",
           "everyS": 2,
           "maxS": 240
         },
-        "note": "page-out of the farthest pageable lot: EA save cycle over one lot into the page package, tokens seeded"
+        "note": "small lot, cycle 1: EA save cycle over one lot into the page package, tokens seeded"
       },
       {
         "cmd": "reflect_call",
@@ -126827,9 +126827,9 @@
           ],
           "failOn": "failed",
           "everyS": 2,
-          "maxS": 180
+          "maxS": 240
         },
-        "note": "page-in: lot vtable +0x24 with our I/O set on the page package"
+        "note": "page-in: lot vtable +0x24 with our I/O set on the page package; \"p1 time in\" and \"p1 time init\" lines"
       },
       {
         "cmd": "reflect_call",
@@ -126889,7 +126889,7 @@
           "everyS": 2,
           "maxS": 240
         },
-        "note": "second cycle on the same lot (memory reuse)"
+        "note": "small lot, cycle 2 (warm file and resource caches, memory reuse)"
       },
       {
         "cmd": "reflect_call",
@@ -126952,7 +126952,507 @@
           ],
           "failOn": "failed",
           "everyS": 2,
+          "maxS": 240
+        },
+        "note": "second page-in; the log gets the \"p1 mem reuse\" line"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.PagedLots.Start",
+          "args": [
+            "verify"
+          ]
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.PagedLots.State"
+          },
+          "all": [
+            {
+              "path": "pass",
+              "equals": true
+            },
+            {
+              "path": "command",
+              "equals": "verify"
+            }
+          ],
+          "failOn": "failed",
+          "everyS": 2,
+          "maxS": 240
+        },
+        "note": "second verify"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.PagedLots.Start",
+          "args": [
+            "out median"
+          ]
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.PagedLots.State"
+          },
+          "all": [
+            {
+              "path": "pass",
+              "equals": true
+            },
+            {
+              "path": "command",
+              "equals": "out median"
+            }
+          ],
+          "failOn": "failed",
+          "everyS": 2,
+          "maxS": 240
+        },
+        "note": "median lot, cycle 1: EA save cycle over one lot into the page package, tokens seeded"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.PagedLots.Start",
+          "args": [
+            "drop"
+          ]
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.PagedLots.State"
+          },
+          "all": [
+            {
+              "path": "pass",
+              "equals": true
+            },
+            {
+              "path": "command",
+              "equals": "drop"
+            }
+          ],
+          "failOn": "failed",
+          "everyS": 2,
           "maxS": 180
+        },
+        "note": "every object checked one by one, then destroyed through the script destroy path"
+      },
+      {
+        "cmd": "game_state",
+        "waitS": 20,
+        "note": "20 s of play with the lot empty"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.PagedLots.Start",
+          "args": [
+            "in"
+          ]
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.PagedLots.State"
+          },
+          "all": [
+            {
+              "path": "pass",
+              "equals": true
+            },
+            {
+              "path": "command",
+              "equals": "in"
+            }
+          ],
+          "failOn": "failed",
+          "everyS": 2,
+          "maxS": 240
+        },
+        "note": "page-in: lot vtable +0x24 with our I/O set on the page package; \"p1 time in\" and \"p1 time init\" lines"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.PagedLots.Start",
+          "args": [
+            "verify"
+          ]
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.PagedLots.State"
+          },
+          "all": [
+            {
+              "path": "pass",
+              "equals": true
+            },
+            {
+              "path": "command",
+              "equals": "verify"
+            }
+          ],
+          "failOn": "failed",
+          "everyS": 2,
+          "maxS": 240
+        },
+        "note": "census against the page header, dangling walk"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.PagedLots.Start",
+          "args": [
+            "out same"
+          ]
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.PagedLots.State"
+          },
+          "all": [
+            {
+              "path": "pass",
+              "equals": true
+            },
+            {
+              "path": "command",
+              "equals": "out same"
+            }
+          ],
+          "failOn": "failed",
+          "everyS": 2,
+          "maxS": 240
+        },
+        "note": "median lot, cycle 2 (warm file and resource caches, memory reuse)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.PagedLots.Start",
+          "args": [
+            "drop"
+          ]
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.PagedLots.State"
+          },
+          "all": [
+            {
+              "path": "pass",
+              "equals": true
+            },
+            {
+              "path": "command",
+              "equals": "drop"
+            }
+          ],
+          "failOn": "failed",
+          "everyS": 2,
+          "maxS": 180
+        },
+        "note": "second drop"
+      },
+      {
+        "cmd": "game_state",
+        "waitS": 10,
+        "note": "10 s of play with the lot empty"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.PagedLots.Start",
+          "args": [
+            "in"
+          ]
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.PagedLots.State"
+          },
+          "all": [
+            {
+              "path": "pass",
+              "equals": true
+            },
+            {
+              "path": "command",
+              "equals": "in"
+            }
+          ],
+          "failOn": "failed",
+          "everyS": 2,
+          "maxS": 240
+        },
+        "note": "second page-in; the log gets the \"p1 mem reuse\" line"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.PagedLots.Start",
+          "args": [
+            "verify"
+          ]
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.PagedLots.State"
+          },
+          "all": [
+            {
+              "path": "pass",
+              "equals": true
+            },
+            {
+              "path": "command",
+              "equals": "verify"
+            }
+          ],
+          "failOn": "failed",
+          "everyS": 2,
+          "maxS": 240
+        },
+        "note": "second verify"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.PagedLots.Start",
+          "args": [
+            "out dense"
+          ]
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.PagedLots.State"
+          },
+          "all": [
+            {
+              "path": "pass",
+              "equals": true
+            },
+            {
+              "path": "command",
+              "equals": "out dense"
+            }
+          ],
+          "failOn": "failed",
+          "everyS": 2,
+          "maxS": 240
+        },
+        "note": "dense lot, cycle 1: EA save cycle over one lot into the page package, tokens seeded"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.PagedLots.Start",
+          "args": [
+            "drop"
+          ]
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.PagedLots.State"
+          },
+          "all": [
+            {
+              "path": "pass",
+              "equals": true
+            },
+            {
+              "path": "command",
+              "equals": "drop"
+            }
+          ],
+          "failOn": "failed",
+          "everyS": 2,
+          "maxS": 180
+        },
+        "note": "every object checked one by one, then destroyed through the script destroy path"
+      },
+      {
+        "cmd": "game_state",
+        "waitS": 20,
+        "note": "20 s of play with the lot empty"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.PagedLots.Start",
+          "args": [
+            "in"
+          ]
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.PagedLots.State"
+          },
+          "all": [
+            {
+              "path": "pass",
+              "equals": true
+            },
+            {
+              "path": "command",
+              "equals": "in"
+            }
+          ],
+          "failOn": "failed",
+          "everyS": 2,
+          "maxS": 240
+        },
+        "note": "page-in: lot vtable +0x24 with our I/O set on the page package; \"p1 time in\" and \"p1 time init\" lines"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.PagedLots.Start",
+          "args": [
+            "verify"
+          ]
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.PagedLots.State"
+          },
+          "all": [
+            {
+              "path": "pass",
+              "equals": true
+            },
+            {
+              "path": "command",
+              "equals": "verify"
+            }
+          ],
+          "failOn": "failed",
+          "everyS": 2,
+          "maxS": 240
+        },
+        "note": "census against the page header, dangling walk"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.PagedLots.Start",
+          "args": [
+            "out same"
+          ]
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.PagedLots.State"
+          },
+          "all": [
+            {
+              "path": "pass",
+              "equals": true
+            },
+            {
+              "path": "command",
+              "equals": "out same"
+            }
+          ],
+          "failOn": "failed",
+          "everyS": 2,
+          "maxS": 240
+        },
+        "note": "dense lot, cycle 2 (warm file and resource caches, memory reuse)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.PagedLots.Start",
+          "args": [
+            "drop"
+          ]
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.PagedLots.State"
+          },
+          "all": [
+            {
+              "path": "pass",
+              "equals": true
+            },
+            {
+              "path": "command",
+              "equals": "drop"
+            }
+          ],
+          "failOn": "failed",
+          "everyS": 2,
+          "maxS": 180
+        },
+        "note": "second drop"
+      },
+      {
+        "cmd": "game_state",
+        "waitS": 10,
+        "note": "10 s of play with the lot empty"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.PagedLots.Start",
+          "args": [
+            "in"
+          ]
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.PagedLots.State"
+          },
+          "all": [
+            {
+              "path": "pass",
+              "equals": true
+            },
+            {
+              "path": "command",
+              "equals": "in"
+            }
+          ],
+          "failOn": "failed",
+          "everyS": 2,
+          "maxS": 240
         },
         "note": "second page-in; the log gets the \"p1 mem reuse\" line"
       },
