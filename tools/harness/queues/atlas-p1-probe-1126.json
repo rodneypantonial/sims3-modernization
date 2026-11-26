@@ -1,5 +1,5 @@
 {
-  "note": "atlas-p1-probe-1126: Boundless Atlas docs/007 P1 probe (its docs/019), one job on Sunset Valley. NOT RUNNABLE ON MASTER YET: the job key extraAsi comes with branch feature/atlas-p0-load-1126; run this queue after that branch is merged (dry-run verified against that branch's queue.ts on 2026-11-26). Never run so far. The asi and the script package are Atlas builds copied into game-copy (docs/019 §6); the asi bytes are pinned by extraAsi.sha256. A FAIL here is a result, not a harness problem: docs/007 kill criterion 2 is decided by three lots, so rerun with other lots (\"out 0x<lot id>\" from the inspect list) before calling it.",
+  "note": "atlas-p1-probe-1126: Boundless Atlas docs/007 P1 probe (its docs/020 §6), one job on Sunset Valley. NOT RUNNABLE ON MASTER YET: the job key extraAsi comes with branch feature/atlas-p0-load-1126; run this queue after that branch is merged (dry-run verified against that branch's queue.ts on 2026-11-26). Never run so far. The asi and the script package are Atlas builds copied into game-copy (docs/020 §6); the asi bytes are pinned by extraAsi.sha256. Reading the result: a RESULT FAIL of in or verify is evidence for docs/007 kill criterion 2, which is decided on three lots (rerun with \"out 0x<lot id>\" from the inspect list). A RESULT REFUSED is NOT kill evidence: it says no lot was pageable at that moment (a Sim near or routing to it, an object in use); rerun. The \"p1 mem reuse\" line is recorded, not gated.",
   "agentPackage": "game-copy/ts3agent.package.m1126",
   "stopQueueOnFail": false,
   "regexCases": {
@@ -12,22 +12,22 @@
         "ts3native 0.36.306-m1126 2026-11-26 10:00:00"
       ]
     },
-    "^paged lots: probe on \\(Probe=1, FarM=150\\), 12 internal calls registered, ": {
+    "^paged lots: probe on \\(Probe=1, FarM=250\\), 16 internal calls registered, ": {
       "match": [
-        "paged lots: probe on (Probe=1, FarM=150), 12 internal calls registered, command file C:\\Games\\Bin\\atlas-cmd.txt"
+        "paged lots: probe on (Probe=1, FarM=250), 16 internal calls registered, command file atlas-cmd.txt next to the asi"
       ],
       "noMatch": [
         "paged lots: off (Probe=0)",
         "paged lots: SKIP not TS3W.exe Steam 1.67 (link stamp 0xB91766EA, image size 0x00012000); EA 1.69 is not mapped",
-        "paged lots: probe on (Probe=1, FarM=150), 11 internal calls registered, command file x"
+        "paged lots: probe on (Probe=1, FarM=250), 12 internal calls registered, command file x"
       ]
     },
     "^p1 self-check: PASS \\(\\d+ checks, 0 failed\\), page format version 1, header 64 bytes$": {
       "match": [
-        "p1 self-check: PASS (26 checks, 0 failed), page format version 1, header 64 bytes"
+        "p1 self-check: PASS (28 checks, 0 failed), page format version 1, header 64 bytes"
       ],
       "noMatch": [
-        "p1 self-check: FAIL (26 checks, 1 failed), page format version 1, header 64 bytes",
+        "p1 self-check: FAIL (28 checks, 1 failed), page format version 1, header 64 bytes",
         "p1 self-check: FAIL crc-32 vector"
       ]
     },
@@ -77,39 +77,70 @@
       "noMatch": [
         "p1: RESULT FAIL verify census differs (3 lines)",
         "p1: RESULT FAIL verify dangling 2",
-        "p1: RESULT REFUSED no page header on disk"
+        "p1: RESULT REFUSED no paged-in lot in this session (stage 0)"
+      ]
+    },
+    "^p1: RESULT PASS clean \\d+ files$": {
+      "match": [
+        "p1: RESULT PASS clean 3 files"
+      ],
+      "noMatch": [
+        "p1: RESULT REFUSED a page is out (stage 2): its file may be the only copy of the lot's objects",
+        "p1 clean: 3 files removed under the page root"
+      ]
+    },
+    "^p1 imposter: lot\\+0xBA \\d+ after page-in, ": {
+      "match": [
+        "p1 imposter: lot+0xBA 1 after page-in, put back to 0",
+        "p1 imposter: lot+0xBA 0 after page-in, unchanged from 0"
+      ],
+      "noMatch": [
+        "p1 imposter: lot+0xBA 1 after drop, put back to 0",
+        "p1 imposter: lot+0xBA (imposter dirty) is 0 before page-out"
+      ]
+    },
+    "^p1 mem reuse: private committed after page-in ": {
+      "match": [
+        "p1 mem reuse: private committed after page-in 1510.2 MB (cycle 1) -> 1512.0 MB (cycle 2), +0.12%: within 5% (recorded, not a gate; main-heap core count not read)"
+      ],
+      "noMatch": [
+        "p1 mem after in: private committed 1510.2 MB in 4012 regions, free 1900.0 MB, largest free run 610.0 MB"
       ]
     }
   },
   "jobs": [
     {
       "id": "atlas-p1-probe-sv",
-      "note": "[est 12 min] docs/007 P1 on Sunset Valley (Baseline-SV, Keaton household): inspect, page-out of the farthest pageable lot, drop, page-in, verify, EA save, in-session reload, verify. Pass: every step logs RESULT PASS in atlas.log (two verify lines), no script error. First run of every native call in this probe: a crash names its step in atlas.log (\"native fault ... step\").",
+      "note": "[est 18 min] docs/007 P1 on Sunset Valley (Baseline-SV, Keaton household): inspect, then two cycles of page-out, drop, page-in and verify on the farthest pageable lot, EA save, in-session reload, verify, clean. Pass: every step logs RESULT PASS in atlas.log, no script error. First run of every native call in this probe: a fault names its step in atlas.log (\"native fault ... step\") and the session then refuses every later command.",
       "asi": "game-copy/ts3native.asi.m1126b",
       "iniBase": "game-copy/ts3native.ini.m1126b",
       "fixesPackage": "game-copy/ts3fixes.package.m1126b",
       "pinReason": "master set m1126b (0.36.306-m1126b asi + ini, ts3fixes m1126b, agent m1126); no sims3-modernization code change in this lane. Extra module: boundless-atlas atlas.asi with the paged-lot probe (game-copy/atlas-p1/atlas.asi, bytes pinned by extraAsi.sha256) and its script half as mod set game-copy/mod-sets/atlas-p1.",
       "save": "Baseline-SV",
       "modSet": "game-copy/mod-sets/atlas-p1",
+      "rewind": false,
       "noiseCheck": false,
       "scriptErrorsMax": 0,
-      "timeoutMin": 30,
+      "timeoutMin": 40,
       "extraAsi": {
         "asi": "game-copy/atlas-p1/atlas.asi",
-        "sha256": "573815458adc4678f76a55f7c5845f48b8b7be2379175034d88feb65ec5f20fc",
+        "sha256": "338d1c0b3c9bf2f7fa1bbd3c78ed8519cbeaf0a007152037730893d3681ff4d7",
         "ini": {
           "WorldSize.PhysicsRootM": 0,
           "PagedLots.Probe": 1,
-          "PagedLots.FarM": 150
+          "PagedLots.FarM": 250
         },
         "logRequire": {
-          "^paged lots: probe on \\(Probe=1, FarM=150\\), 12 internal calls registered, ": 1,
+          "^paged lots: probe on \\(Probe=1, FarM=250\\), 16 internal calls registered, ": 1,
           "^p1 self-check: PASS \\(\\d+ checks, 0 failed\\), page format version 1, header 64 bytes$": 1,
           "^p1: RESULT PASS inspect lots \\d+ pageable [1-9]\\d* auto 0x[0-9A-F]{16}$": 1,
-          "^p1: RESULT PASS out lot 0x[0-9A-F]{16} objects [1-9]\\d*$": 1,
-          "^p1: RESULT PASS drop [1-9]\\d*$": 1,
-          "^p1: RESULT PASS in$": 1,
-          "^p1: RESULT PASS verify objects [1-9]\\d*$": 2
+          "^p1: RESULT PASS out lot 0x[0-9A-F]{16} objects [1-9]\\d*$": 2,
+          "^p1: RESULT PASS drop [1-9]\\d*$": 2,
+          "^p1: RESULT PASS in$": 2,
+          "^p1: RESULT PASS verify objects [1-9]\\d*$": 3,
+          "^p1: RESULT PASS clean \\d+ files$": 1,
+          "^p1 imposter: lot\\+0xBA \\d+ after page-in, ": 2,
+          "^p1 mem reuse: private committed after page-in ": 1
         }
       },
       "run": {
