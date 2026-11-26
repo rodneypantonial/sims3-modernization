@@ -132545,6 +132545,28 @@
       {
         "cmd": "reflect_call",
         "args": {
+          "path": "Atlas.PagedLots.State"
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.PagedLots.State"
+          },
+          "all": [
+            {
+              "path": "native",
+              "equals": true
+            }
+          ],
+          "everyS": 2,
+          "maxS": 120,
+          "hollow": "the P1 internal calls were never registered (atlas.log: no 'paged lots: probe on' / 'atlas:icalls p1:' line, look for 'atlas:icalls p1 waiting' or SKIP)"
+        },
+        "note": "wait for the probe's internal calls (atlas.asi 'paged lots: probe on' = group 2 flag, asked through AtlasNative.Has, which never calls a missing call) before the first PagedLots.Start: the 0.3.6 run reached a missing call and crashed at EIP 0 (boundless-atlas docs/031 §12)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
           "path": "Atlas.PagedLots.Start",
           "args": [
             "inspect"

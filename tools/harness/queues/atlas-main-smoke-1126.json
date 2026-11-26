@@ -1,17 +1,16 @@
 {
-  "note": "atlas-main-smoke-1126: smoke for the merged Atlas main build (boundless-atlas 7c27eee, atlas 0.3.9; branch feature/atlas-main-queues-1126), about 10 min on Sunset Valley. RUN THIS QUEUE FIRST, before every other atlas-* queue (measurement-smoke rule): job 1 all switches off (startup line, loader A self-check, off lines, SaveBracket status, nothing installed), job 2 probe, loader A and rebase on (one P1 cycle, one loader A cycle, rebase 0 0, a save and a reload). Atlas build pinned by extraAsi.sha256, script half by the atlas-main mod set. NOT RUN: written 2026-11-26 while a game chain may be running; no game launch from this lane.",
+  "note": "atlas-main-smoke-1126: smoke for the merged Atlas main build (boundless-atlas d897d3a, atlas 0.3.10; branch feature/atlas-main-queues-1126), about 10 min on Sunset Valley. RUN THIS QUEUE FIRST, before every other atlas-* queue (measurement-smoke rule): job 1 all switches off (startup line, loader A self-check, off lines, SaveBracket status, nothing installed), job 2 probe, loader A and rebase on (one P1 cycle, one loader A cycle, rebase 0 0, a save and a reload). Atlas build pinned by extraAsi.sha256, script half by the atlas-main mod set. NOT RUN: written 2026-11-26 while a game chain may be running; no game launch from this lane. 2026-11-26 repin to atlas-main5 (0.3.10, docs/031 §12): the first smoke-on run (0.3.6) crashed at its first reflect_call because no Atlas internal call was ever registered (wait on the wrong domain offset); 0.3.10 registers through one wait, logs atlas:icalls lines, and the on job now polls PagedLots.State native=true before its first Start.",
   "agentPackage": "game-copy/ts3agent.package.m1126",
   "stopQueueOnFail": true,
   "regexCases": {
-    "^atlas 0\\.3\\.9 p1=2 loadA=4 w8192=1 rings=2 fz=1 rebase=2 oop=\\d+ seed=\\d+ built .*, TS3W\\.exe link stamp 0x[0-9A-F]{8}$": {
+    "^atlas 0\\.3\\.10 p1=2 loadA=4 w8192=1 rings=2 fz=1 rebase=2 oop=\\d+ seed=\\d+ built .*, TS3W\\.exe link stamp 0x[0-9A-F]{8}$": {
       "match": [
-        "atlas 0.3.9 p1=2 loadA=4 w8192=1 rings=2 fz=1 rebase=2 oop=1 seed=1 built Nov 26 2026 13:07:33, TS3W.exe link stamp 0x52DEC247"
+        "atlas 0.3.10 p1=2 loadA=4 w8192=1 rings=2 fz=1 rebase=2 oop=1 seed=1 built Nov 26 2026 22:59:49, TS3W.exe link stamp 0x52DEC247"
       ],
       "noMatch": [
-        "atlas 0.3.8 p1=2 loadA=4 w8192=1 rings=2 fz=1 rebase=2 oop=1 seed=1 built Nov 26 2026 13:07:33, TS3W.exe link stamp 0x52DEC247",
-        "atlas 0.3.9 p1=2 loadA=3 w8192=1 rings=2 fz=1 rebase=2 oop=1 seed=1 built Nov 26 2026 13:07:33, TS3W.exe link stamp 0x52DEC247",
-        "atlas 0.3.9 p1=2 loadA=4 w8192=1 rings=1 fz=1 rebase=2 oop=1 seed=1 built Nov 26 2026 13:07:33, TS3W.exe link stamp 0x52DEC247",
-        "atlas 0.2.2-rings built Nov 26 2026 20:24:50, TS3W.exe link stamp 0x52DEC247"
+        "atlas 0.3.9 p1=2 loadA=4 w8192=1 rings=2 fz=1 rebase=2 oop=1 seed=1 built Nov 26 2026 13:07:33, TS3W.exe link stamp 0x52DEC247",
+        "atlas 0.3.10 p1=2 loadA=3 w8192=1 rings=2 fz=1 rebase=2 oop=1 seed=1 built Nov 26 2026 22:59:49, TS3W.exe link stamp 0x52DEC247",
+        "atlas 0.3.100 p1=2 loadA=4 w8192=1 rings=2 fz=1 rebase=2 oop=1 seed=1 built Nov 26 2026 22:59:49, TS3W.exe link stamp 0x52DEC247"
       ]
     },
     "^physics root: off \\(PhysicsRootM=0\\), 0x00FEFBCC holds 4096$": {
@@ -306,6 +305,49 @@
         "[Rewind] PoolPark on: EA thread-pool workers wait for a job without the 500 ms idle end (004E1EEE, test-only)",
         "FAIL [Rewind] Park: mapping Local\\rewind-ts3n-1 (err 5)"
       ]
+    },
+    "^atlas:icalls log: 1 registered \\d+ ms after start of wait \\(domain 0x[0-9A-F]{8}\\), group 1 flag set$": {
+      "match": [
+        "atlas:icalls log: 1 registered 4180 ms after start of wait (domain 0x0A1B2C3D), group 1 flag set"
+      ],
+      "noMatch": [
+        "atlas:icalls p1: 24 registered 4180 ms after start of wait (domain 0x0A1B2C3D), group 2 flag set",
+        "atlas:icalls log SKIP no script domain in 600 s (host 0x00000000): 1 internal calls not registered"
+      ]
+    },
+    "^atlas:log native on, 1 internal call registered \\(Atlas\\.AtlasNative::Log\\)$": {
+      "match": [
+        "atlas:log native on, 1 internal call registered (Atlas.AtlasNative::Log)"
+      ],
+      "noMatch": [
+        "atlas:log SKIP not-steam-1.67, Atlas.AtlasNative::Log not registered"
+      ]
+    },
+    "^atlas:icalls p1: 24 registered \\d+ ms after start of wait \\(domain 0x[0-9A-F]{8}\\), group 2 flag set$": {
+      "match": [
+        "atlas:icalls p1: 24 registered 0 ms after start of wait (domain 0x0A1B2C3D), group 2 flag set"
+      ],
+      "noMatch": [
+        "atlas:icalls p1: 23 registered 0 ms after start of wait (domain 0x0A1B2C3D), group 2 flag set",
+        "atlas:icalls p1 waiting 10 s: host [0x011EE514] = 0x00000000, domain [host+0xACC] = 0"
+      ]
+    },
+    "^atlas:icalls rebase: 5 registered \\d+ ms after start of wait \\(domain 0x[0-9A-F]{8}\\), group 5 flag set$": {
+      "match": [
+        "atlas:icalls rebase: 5 registered 12 ms after start of wait (domain 0x0A1B2C3D), group 5 flag set"
+      ],
+      "noMatch": [
+        "atlas:icalls rebase SKIP no script domain in 600 s (host 0x00000000): 5 internal calls not registered"
+      ]
+    },
+    "^atlas:icalls \\S+ SKIP ": {
+      "match": [
+        "atlas:icalls p1 SKIP no script domain in 600 s (host 0x1234ABCD): 24 internal calls not registered"
+      ],
+      "noMatch": [
+        "atlas:icalls p1 waiting 10 s: host [0x011EE514] = 0x1234ABCD, domain [host+0xACC] = 0",
+        "atlas:icalls p1: 24 registered 3 ms after start of wait (domain 0x0A1B2C3D), group 2 flag set"
+      ]
     }
   },
   "jobs": [
@@ -315,16 +357,16 @@
       "asi": "game-copy/ts3native.asi.m1126b",
       "iniBase": "game-copy/ts3native.ini.m1126b",
       "fixesPackage": "game-copy/ts3fixes.package.m1126b",
-      "pinReason": "master set m1126b (0.36.306-m1126b asi + ini, ts3fixes m1126b, agent m1126); no sims3-modernization code change in this lane. Extra module: the merged Atlas main build (boundless-atlas 7c27eee, atlas 0.3.9): game-copy/atlas-main3/atlas.asi (sha256 b85a12829c9ed920ec011b5d1949bc01405fc9d18a6f241ae07aa6120a705b10, pinned by extraAsi.sha256) and its script half as mod set game-copy/mod-sets/atlas-main3 (atlas.package sha256 5780848d4d32c51d414ced432836d25dc55e36f0c42ab223008bbc1a1dbe523a). Every Atlas switch off.",
+      "pinReason": "master set m1126b (0.36.306-m1126b asi + ini, ts3fixes m1126b, agent m1126); no sims3-modernization code change in this lane. Extra module: the merged Atlas main build (boundless-atlas d897d3a, atlas 0.3.10): game-copy/atlas-main5/atlas.asi (sha256 fae05359661efbead58b2cf9930cba7222d9e6390889db9ba09fc4beba196e0d, pinned by extraAsi.sha256) and its script half as mod set game-copy/mod-sets/atlas-main5 (atlas.package sha256 6130df4592bf7563130ea8037cac34e96317ab842b487d5be1ba00165dc86331). Every Atlas switch off.",
       "save": "Baseline-SV",
-      "modSet": "game-copy/mod-sets/atlas-main3",
+      "modSet": "game-copy/mod-sets/atlas-main5",
       "rewind": false,
       "noiseCheck": false,
       "scriptErrorsMax": 0,
       "timeoutMin": 20,
       "extraAsi": {
-        "asi": "game-copy/atlas-main3/atlas.asi",
-        "sha256": "b85a12829c9ed920ec011b5d1949bc01405fc9d18a6f241ae07aa6120a705b10",
+        "asi": "game-copy/atlas-main5/atlas.asi",
+        "sha256": "fae05359661efbead58b2cf9930cba7222d9e6390889db9ba09fc4beba196e0d",
         "ini": {
           "WorldSize.PhysicsRootM": 0,
           "World8192.Routing": 0,
@@ -339,7 +381,7 @@
           "Rebase.Enable": 0
         },
         "logRequire": {
-          "^atlas 0\\.3\\.9 p1=2 loadA=4 w8192=1 rings=2 fz=1 rebase=2 oop=\\d+ seed=\\d+ built .*, TS3W\\.exe link stamp 0x[0-9A-F]{8}$": 1,
+          "^atlas 0\\.3\\.10 p1=2 loadA=4 w8192=1 rings=2 fz=1 rebase=2 oop=\\d+ seed=\\d+ built .*, TS3W\\.exe link stamp 0x[0-9A-F]{8}$": 1,
           "^physics root: off \\(PhysicsRootM=0\\), 0x00FEFBCC holds 4096$": 1,
           "^w8192 Routing: off \\(Routing=0\\)$": 1,
           "^w8192 PaintIndex: off \\(PaintIndex=0\\)$": 1,
@@ -348,13 +390,16 @@
           "^atlas:loadA start version 4 LoaderA=0 BudgetMs=3 Verbose=0 shape 11/11 self-check PASS: off, loadA takes EA's path$": 1,
           "^atlas:rebase off \\(Enable=0\\)$": 1,
           "^atlas:freeze off \\(FreezeLeftBehind=0\\)$": 1,
-          "^atlas:rings start version 2 Fog=0 ImposterPager=0 SaveGuard=0 EdgeClouds=0 MaxClouds=48 Verbose=0 SquareM=512 D1Rings=4 fog \\S+ m: off$": 1
+          "^atlas:rings start version 2 Fog=0 ImposterPager=0 SaveGuard=0 EdgeClouds=0 MaxClouds=48 Verbose=0 SquareM=512 D1Rings=4 fog \\S+ m: off$": 1,
+          "^atlas:icalls log: 1 registered \\d+ ms after start of wait \\(domain 0x[0-9A-F]{8}\\), group 1 flag set$": 1,
+          "^atlas:log native on, 1 internal call registered \\(Atlas\\.AtlasNative::Log\\)$": 1
         },
         "logForbid": {
           "^atlas:(loadA|rings|rebase|freeze) .*(FAIL|SKIP|installed)": 0,
           "^w8192 .*(installed|FAIL|SKIP)": 0,
           "^(paged lots: probe on|atlas:save bracket |atlas:freeze native|p1: script half ready|atlas:rings script ready|atlas:rebase script half ready)": 0,
-          "^(physics root: 4096 -> |paged lots: SKIP|w8192: SKIP)": 0
+          "^(physics root: 4096 -> |paged lots: SKIP|w8192: SKIP)": 0,
+          "^atlas:icalls \\S+ SKIP ": 0
         }
       },
       "run": {
@@ -373,16 +418,16 @@
         "Rewind.Park": 1
       },
       "fixesPackage": "game-copy/ts3fixes.package.m1126b",
-      "pinReason": "master set m1126b (0.36.306-m1126b asi + ini, ts3fixes m1126b, agent m1126); no sims3-modernization code change in this lane. Extra module: the merged Atlas main build (boundless-atlas 7c27eee, atlas 0.3.9): game-copy/atlas-main3/atlas.asi (sha256 b85a12829c9ed920ec011b5d1949bc01405fc9d18a6f241ae07aa6120a705b10, pinned by extraAsi.sha256) and its script half as mod set game-copy/mod-sets/atlas-main3 (atlas.package sha256 5780848d4d32c51d414ced432836d25dc55e36f0c42ab223008bbc1a1dbe523a). Job ini Rewind.Park=1 (the rebase gate parks the route worker through that channel); [MonoThread] Mode stays as m1126b ships it.",
+      "pinReason": "master set m1126b (0.36.306-m1126b asi + ini, ts3fixes m1126b, agent m1126); no sims3-modernization code change in this lane. Extra module: the merged Atlas main build (boundless-atlas d897d3a, atlas 0.3.10): game-copy/atlas-main5/atlas.asi (sha256 fae05359661efbead58b2cf9930cba7222d9e6390889db9ba09fc4beba196e0d, pinned by extraAsi.sha256) and its script half as mod set game-copy/mod-sets/atlas-main5 (atlas.package sha256 6130df4592bf7563130ea8037cac34e96317ab842b487d5be1ba00165dc86331). Job ini Rewind.Park=1 (the rebase gate parks the route worker through that channel); [MonoThread] Mode stays as m1126b ships it.",
       "save": "Baseline-SV",
-      "modSet": "game-copy/mod-sets/atlas-main3",
+      "modSet": "game-copy/mod-sets/atlas-main5",
       "rewind": false,
       "noiseCheck": false,
       "scriptErrorsMax": 0,
       "timeoutMin": 30,
       "extraAsi": {
-        "asi": "game-copy/atlas-main3/atlas.asi",
-        "sha256": "b85a12829c9ed920ec011b5d1949bc01405fc9d18a6f241ae07aa6120a705b10",
+        "asi": "game-copy/atlas-main5/atlas.asi",
+        "sha256": "fae05359661efbead58b2cf9930cba7222d9e6390889db9ba09fc4beba196e0d",
         "ini": {
           "WorldSize.PhysicsRootM": 0,
           "PagedLots.Probe": 1,
@@ -396,7 +441,7 @@
           "Rebase.Verbose": 0
         },
         "logRequire": {
-          "^atlas 0\\.3\\.9 p1=2 loadA=4 w8192=1 rings=2 fz=1 rebase=2 oop=\\d+ seed=\\d+ built .*, TS3W\\.exe link stamp 0x[0-9A-F]{8}$": 1,
+          "^atlas 0\\.3\\.10 p1=2 loadA=4 w8192=1 rings=2 fz=1 rebase=2 oop=\\d+ seed=\\d+ built .*, TS3W\\.exe link stamp 0x[0-9A-F]{8}$": 1,
           "^paged lots: probe on \\(Probe=1, FarM=250\\), 24 internal calls registered, ": 1,
           "^p1 self-check: PASS \\(\\d+ checks, 0 failed\\), page format version 1, header 64 bytes$": 1,
           "^atlas:loadA self-check PASS \\(\\d+ checks, 0 failed\\)$": 1,
@@ -412,13 +457,18 @@
           "^atlas:rebase on \\(Enable=1, SliceMs=8, FallbackMs=200, Verbose=0\\), version 2, shape 48/48, 5 internal calls registered$": 1,
           "^atlas:rebase script half ready \\(rebase-2\\), native version 2$": 1,
           "^atlas:rebase verify: slots [1-9]\\d*, mismatches 0, physics drops 0$": 1,
-          "^atlas:rebase RESULT PASS identity step \\(0, 0\\) slots [1-9]\\d*$": 1
+          "^atlas:rebase RESULT PASS identity step \\(0, 0\\) slots [1-9]\\d*$": 1,
+          "^atlas:icalls log: 1 registered \\d+ ms after start of wait \\(domain 0x[0-9A-F]{8}\\), group 1 flag set$": 1,
+          "^atlas:log native on, 1 internal call registered \\(Atlas\\.AtlasNative::Log\\)$": 1,
+          "^atlas:icalls p1: 24 registered \\d+ ms after start of wait \\(domain 0x[0-9A-F]{8}\\), group 2 flag set$": 1,
+          "^atlas:icalls rebase: 5 registered \\d+ ms after start of wait \\(domain 0x[0-9A-F]{8}\\), group 5 flag set$": 1
         },
         "logForbid": {
           "^(p1 self-check: FAIL|atlas:loadA self-check FAIL|atlas:rebase self-check: FAIL|atlas:loadA start .* self-check FAIL)": 0,
           "^(p1: RESULT FAIL|p1: RESULT REFUSED|atlas:rebase (RESULT (FAIL|REFUSED)|MISMATCH|FAULT|ERROR|DAMAGED|SKIP|off) )": 0,
           "^(atlas:save (gate-refused|bracket-error|travel-unrefusable)|atlas:loadA (shape-mismatch|save-hook-failed|no-park|release-all|w1-refused))": 0,
-          "^paged lots: (off|SKIP)": 0
+          "^paged lots: (off|SKIP)": 0,
+          "^atlas:icalls \\S+ SKIP ": 0
         }
       },
       "run": {
