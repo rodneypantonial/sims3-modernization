@@ -31,6 +31,7 @@
     { "file": "tools/harness/queues/stove-wall-player.json", "replace": [[" \\(docs: ts3-repro-gif\\)", ""]] },
     { "file": "docs/TESTING.md", "replace": [["^- Repro GIF: .*\\r?\\n", ""], [", GIF per case\\)", ")"]] },
     { "file": "docs/200-cc-build-edit-town-stress.md", "replace": [["\\[verified: GIF frames, gif_end status\\]", "[verified: repro run]"]] },
+    { "file": "docs/355-far-boundary-and-golive-contract.md", "replace": [[" \\(frames kept, `recordGif`\\)", " (frames kept)"]] },
     { "file": ".claude/skills/ts3-layout-repro/SKILL.md", "replace": [["correctness only, with GIF:", "correctness only:"]] }
   ]
 }
