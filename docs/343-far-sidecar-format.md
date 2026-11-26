@@ -45,8 +45,8 @@ it is read by another feature, and its content is household data, which this for
 <Documents>\Electronic Arts\The Sims 3\ts3native\far\<key>.far.jsonl.tmp      during a write only
 ```
 
-docs/340 §3.7 says "`<Save>.far.json` next to the save". This doc narrows that to the `ts3native\far\` folder, for
-three reasons:
+docs/340 §3.7 first said "`<Save>.far.json` next to the save". The file is in the `ts3native\far\` folder instead
+(Rodney 2026-11-26: outside the save folder; docs/340 §3.7 now says the same), for three reasons:
 
 1. EA's save deletes the whole `Saves\<name>.sims3` folder and copies the working copy `CurrentGame.sims3` over it
    (docs/15 "Where a save goes", step 9) [verified]. A file of ours inside the save folder would be deleted on every
@@ -341,6 +341,6 @@ Native (`played.cpp` style pure functions with selftests) and ts3fixes writer:
 | 3 | Do mod save paths (NRaas Saver and others) reach `OptionsModel.SaveGame`, or must the flush and the sidecar commit hook `LoadSaveManager.SaveGame`? | SD-4, compat row in docs/328 |
 | 4 | L2: is the repair file enough, or must each L2 record be on disk before its object is destroyed (write-ahead)? Decides whether L2 can go ON | SD-4, RX-9 |
 | 5 | World file name API for custom worlds | FO-5 |
-| 6 | Is "`ts3native\far\`" instead of "next to the save" accepted? docs/340 §3.7 still has the old wording | Rodney |
+| 6 | Closed. Rodney 2026-11-26: outside the save folder, `ts3native\far\<key>.far.jsonl`; docs/340 §3.7 updated to match | - |
 | 7 | Field list of `P.f` and of `S.c` | SD-4, SD-1 |
 | 8 | Object ids stable across save and load (the P and E lines assume it) | RX-4 |

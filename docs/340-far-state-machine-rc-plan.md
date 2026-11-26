@@ -264,8 +264,10 @@ Before every save, every machine flushes: all far Sims and lots are written back
 
 ### 3.7 Sidecar data
 
-One format for the far-Sim event log, the far-object event log and lot records (ST-14): `<Save>.far.json` next to the
-save, versioned, written after the `.sims3` succeeds. Contents: world seed, model version, per-Sim and per-lot event
+One format for the far-Sim event log, the far-object event log and lot records (ST-14, spec in docs/343):
+`ts3native\far\<key>.far.jsonl` in the game's user folder, outside the save folder (Rodney 2026-11-26: EA's save deletes
+and recopies the save folder, docs/15 step 9, so a file inside it would not survive), versioned, written after the
+`.sims3` succeeds. Contents: world seed, model version, per-Sim and per-lot event
 logs since the last flush, drift ledgers. Because every save flushes to EA state first, the sidecar is never needed to
 load a save correctly: missing, stale or other-version sidecar = discard, new seed, vanilla load. Size counter and a
 cap with compaction are part of ST-14.

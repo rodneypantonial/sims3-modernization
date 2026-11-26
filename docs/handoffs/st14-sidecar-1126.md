@@ -2,7 +2,7 @@
 
 ### ST-14 One sidecar format for far-Sim, far-object and lazy-instantiation data (2026-11-26 PHT, sub-agent / Fable)
 - State: done (design doc; nothing built, nothing run)
-- Changed: `docs/343-far-sidecar-format.md` (new), `docs/index.md` (one line), this file
+- Changed: `docs/343-far-sidecar-format.md` (new), `docs/index.md` (one line), `docs/340-far-state-machine-rc-plan.md` §3.7 (location wording), this file
 - Branch / commit: master, see `git log -1 -- docs/343-far-sidecar-format.md`
 - Build: none
 - Switches: none (the doc asks for one ini key per load-time cleanup step, named at build)
@@ -21,6 +21,6 @@
   - Do mod save paths reach `OptionsModel.SaveGame`, or must the flush hook `LoadSaveManager.SaveGame`? (SD-4)
   - L2: repair file enough, or write-ahead per record before destroy? (SD-4, RX-9)
   - World file name API for custom worlds (FO-5)
-  - Location `ts3native\far\` instead of "next to the save": docs/340 §3.7 still has the old wording (Rodney; then a one-line edit of §3.7)
+  - Closed: location. Rodney 2026-11-26: outside the save folder, `ts3native\far\<key>.far.jsonl`; docs/343 §13 #6 closed and docs/340 §3.7 updated
   - Field lists of `P.f` and `S.c` (SD-4, SD-1); object id stability across save and load (RX-4)
 - Next: FO-5 and FS-18 can cite docs/343; ST-15 is unblocked on its ST-14 edge; SD-4 should read docs/343 §7 and §13 before writing the save-flush spec
