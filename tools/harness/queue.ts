@@ -113,10 +113,10 @@
 // from a killed queue is restored at the next queue start; a job whose Bin/d3d9on12-proxy.log lacks 'path=9On12' or says 'FELL BACK' FAILs.
 // optionsIni the same for <user>/Options.ini ("options.<key>", e.g. options.lightingquality: 1; the game reads it at start; docs/338).
 // dxvkConf the same for Bin/dxvk.conf (plain "key = value" lines, e.g. "d3d9.textureMemory": 64; DXVK reads it at start).
-// extraAsi: { asi: "<repo-relative path>/<name>.asi", ini?: { "Section.Key": v }, logRequire?: { "<regex>": min lines }, sha256?: "<64 hex>" }:
+// extraAsi: { asi: "<repo-relative path>/<name>.asi", ini?: { "Section.Key": v }, logRequire?: { "<regex>": min lines }, logForbid?: { "<regex>": max lines }, sha256?: "<64 hex>" }:
 // another ASI module next to ours for the job (Boundless Atlas docs/008 P0): copied to Bin/<name>.asi with a fresh Bin/<name>.ini from `ini`,
 // both removed after the job; the module's own Bin/<name>.log is always copied to probe-out/queue, checked with logRequire rules (version and
-// switch read-back) and removed with the module. Refused before anything is written when the source's sha256 is not the pin or when
+// switch read-back) and logForbid rules (0 = the line must not be there) and removed with the module. Refused before anything is written when the source's sha256 is not the pin or when
 // Bin/<name>.asi or Bin/<name>.ini is there and no marker owns it. Cleanup (tools/harness/extra-asi.ts): probe-out/queue/extra-asi.json names
 // the two Bin files before the copy and goes away only once they are gone; they are removed after the job, in the exit handler when the game
 // is closed, at the next queue start (after closing the game) and by the Bin restore of tools/turbo-compat.ts.
@@ -395,7 +395,7 @@ const SRC_VERSION_RE = /#define TS3NATIVE_VERSION "(\d+\.\d+\.\d+(?!\d|-rftest)[
 // machine column / jsonl field only off the main machine: main-machine results stay byte-identical (docs/TESTING.md)
 function machineCols(tag: string) { return tag ? { head: ' machine |', sep: '---|', cell: (m: string) => ` ${m} |` } : { head: '', sep: '', cell: (_m: string) => '' }; }
 function machineField(tag: string): { machineTag?: string } { return tag ? { machineTag: tag } : {}; }
-type Job = { id: string; note?: string; asi: string; extraAsi?: { asi: string; ini?: Record<string, string | number>; logRequire?: Record<string, number>; sha256?: string }; ini?: Record<string, string | number | boolean>; fixes?: { install?: string[]; uninstall?: string[] };
+type Job = { id: string; note?: string; asi: string; extraAsi?: { asi: string; ini?: Record<string, string | number>; logRequire?: Record<string, number>; logForbid?: Record<string, number>; sha256?: string }; ini?: Record<string, string | number | boolean>; fixes?: { install?: string[]; uninstall?: string[] };
   save?: string; content?: string; ccSet?: string | string[]; ccLots?: string; modSet?: string; run: { repro?: string; saveReload?: string[]; script?: string[]; matrix?: string[]; soak?: { minutes: number; speed?: string }; menuMemory?: { waitS?: number; draws?: number };
     profile?: { minutes: number; seed?: number; repro?: string; mainstack?: string; ab?: string; fixedwork?: number | boolean; abOnFirst?: boolean; slice?: number; taskstall?: number; inroom?: boolean; watchstalk?: boolean | 'worker'; livereads2?: boolean; f4b?: boolean; vres?: boolean; noEnv?: boolean; quitJobs?: boolean; envGuard?: boolean; travel?: string }; routelock?: { minutes: number; speed?: string }; worldimage?: { captures: number; settleS?: number; gapS?: number; speed?: string }; age?: { days: number; checkpoint: number; keepAlive?: number | 'off'; save?: string }; rewindGames?: { n: number; profile: { minutes: number; seed?: number; fixesOn?: string; fixesOff?: string }; ab?: string } }; gameArgs?: string[]; defaultIni?: Record<string, string | number | boolean>; optionsIni?: Record<string, string | number | boolean>; s3ppIni?: Record<string, string | number | boolean>; s3ssToml?: Record<string, string | number | boolean>; apexProfiler?: boolean; apexToml?: Record<string, string | number | boolean>; dxvkConf?: Record<string, string | number | boolean>; d3d9Dll?: string; minCounters?: number; noiseCheck?: boolean; callSites?: boolean; releaseDefaults?: boolean; nativeRequire?: string; logRequire?: Record<string, number>; logForbid?: Record<string, number>; apexLogRequire?: Record<string, number>; apexLogForbid?: Record<string, number>; routingFailFast?: FailFast; earlyGates?: EarlyGate[]; report?: string[]; stopQueueOnFail?: boolean; crashHunt?: boolean; scriptErrorsMax?: number; scriptErrorsAllow?: string[]; scriptErrorsReport?: string[]; scriptErrorsReportBefore?: string; timeoutMin?: number; pin?: false | PinOpts;
   saveMatrix?: { fixes?: 'all' | 'shipped' }; regexCases?: Record<string, { match: string[]; noMatch: string[] }>; fixesBuild?: string; fixesPackage?: string; iniBase?: string; dogfood?: boolean; pinReason?: string; rerunOf?: string; retryOf?: string; kcOf?: string; expectHang?: string; shadowCheck?: boolean; quitsGame?: boolean; skipIfMissing?: boolean; ourMods?: false; recordGif?: RecordGif; rewind?: false; rewindRequire?: 'snapshot' | 'rewind'; checkAt?: 'end' | Record<string, 'end'>; expectFail?: boolean; agentPackage?: string };
@@ -546,11 +546,12 @@ export function parseQueue(json: unknown): Job[] {
     if (j.extraAsi !== undefined) {
       const x = j.extraAsi, name = typeof x?.asi === 'string' ? basename(x.asi) : '';
       if (!(typeof x?.asi === 'string' && /^[\w.\/-]+\.asi$/i.test(x.asi) && !x.asi.includes('..') && !x.asi.startsWith('/')) || !/^[\w-]+\.asi$/i.test(name) || /^(ts3native|ApexRadiance|Turbo)\.asi$/i.test(name)) throw new Error(`${at}: extraAsi.asi must be a repo-relative path to <name>.asi (not ts3native, ApexRadiance or Turbo)`);
-      for (const k of Object.keys(x)) if (!['asi', 'ini', 'logRequire', 'sha256'].includes(k)) throw new Error(`${at}: extraAsi has unknown key "${k}"`);
+      for (const k of Object.keys(x)) if (!['asi', 'ini', 'logRequire', 'logForbid', 'sha256'].includes(k)) throw new Error(`${at}: extraAsi has unknown key "${k}"`);
       if (x.ini !== undefined && (typeof x.ini !== 'object' || x.ini === null || Array.isArray(x.ini))) throw new Error(`${at}: extraAsi.ini must be an object of "Section.Key": value`);
       for (const [k, v] of Object.entries(x.ini ?? {})) if (!/^\w+\.\w+$/.test(k) || !(typeof v === 'string' ? /^[^\r\n]*$/.test(v) : typeof v === 'number' && Number.isFinite(v))) throw new Error(`${at}: extraAsi.ini key "${k}" must be Section.Key with a one-line string or a number`);
       if (x.sha256 !== undefined && !(typeof x.sha256 === 'string' && /^[0-9a-f]{64}$/i.test(x.sha256))) throw new Error(`${at}: extraAsi.sha256 must be 64 hex digits`);
       for (const [re, n] of Object.entries(x.logRequire ?? {})) { new RegExp(re); if (!(Number.isInteger(n) && (n as number) > 0)) throw new Error(`${at}: extraAsi.logRequire "${re}" must map to a line count >= 1`); }
+      for (const [re, n] of Object.entries(x.logForbid ?? {})) { new RegExp(re); if (!(Number.isInteger(n) && (n as number) >= 0)) throw new Error(`${at}: extraAsi.logForbid "${re}" must map to an integer >= 0`); }
     }
     if (j.gameArgs && !(Array.isArray(j.gameArgs) && j.gameArgs.every((x: unknown) => typeof x === 'string' && x.startsWith('-')))) throw new Error(`${at}: gameArgs must be a list of -switches`);
     for (const k of ['install', 'uninstall']) if (j.fixes?.[k] && !Array.isArray(j.fixes[k])) throw new Error(`${at}: fixes.${k} must be a list of ids`);
@@ -647,7 +648,7 @@ export function parseQueue(json: unknown): Job[] {
     if (j.expectFail !== undefined && typeof j.expectFail !== 'boolean') throw new Error(`${at}: expectFail must be true or false`);
     if (j.agentPackage === undefined && !Array.isArray(json) && (json as any).agentPackage !== undefined) j.agentPackage = (json as any).agentPackage; // queue-level default
     if (j.agentPackage !== undefined && !(typeof j.agentPackage === 'string' && /ts3agent\.package/.test(j.agentPackage) && !j.agentPackage.includes('..'))) throw new Error(`${at}: agentPackage must be a ts3agent package path (e.g. game-copy/ts3agent.package.<tag>)`);
-    if (j.regexCases !== undefined) checkRegexCases(j.regexCases, [...Object.keys(j.logRequire ?? {}), ...Object.keys(j.logForbid ?? {}), ...Object.keys(j.apexLogRequire ?? {}), ...Object.keys(j.apexLogForbid ?? {}), ...Object.keys(j.extraAsi?.logRequire ?? {}), ...(j.scriptErrorsReportBefore !== undefined ? j.scriptErrorsReport ?? [] : [])], at);
+    if (j.regexCases !== undefined) checkRegexCases(j.regexCases, [...Object.keys(j.logRequire ?? {}), ...Object.keys(j.logForbid ?? {}), ...Object.keys(j.apexLogRequire ?? {}), ...Object.keys(j.apexLogForbid ?? {}), ...Object.keys(j.extraAsi?.logRequire ?? {}), ...Object.keys(j.extraAsi?.logForbid ?? {}), ...(j.scriptErrorsReportBefore !== undefined ? j.scriptErrorsReport ?? [] : [])], at);
     if (j.scriptErrorsReportBefore !== undefined && (typeof j.scriptErrorsReportBefore !== 'string' || !j.scriptErrorsReport?.length || !j.run.profile?.repro)) throw new Error(`${at}: scriptErrorsReportBefore needs a step note string, scriptErrorsReport and profile.repro`);
     if (j.routingFailFast !== undefined) {
       checkFailFast(j.routingFailFast, at);
@@ -1376,8 +1377,8 @@ export function logForbidFails(text: string, forb: Record<string, number>): stri
 }
 // apexLogRequire / apexLogForbid over the kept Apex log: the same rules, failed ones prefixed "apex "
 export const apexLogFails = (text: string, req: Record<string, number>, forb: Record<string, number> = {}) => [...logFails(text, req), ...logForbidFails(text, forb)].map(f => `apex ${f}`);
-// extraAsi: its logRequire rules, failed ones prefixed "extraAsi " (install / remove / marker: tools/harness/extra-asi.ts)
-export const extraAsiLogFails = (text: string, req: Record<string, number>) => logFails(text, req).map(f => `extraAsi ${f}`);
+// extraAsi: its logRequire and logForbid rules, failed ones prefixed "extraAsi " (install / remove / marker: tools/harness/extra-asi.ts)
+export const extraAsiLogFails = (text: string, req: Record<string, number>, forb: Record<string, number> = {}) => [...logFails(text, req), ...logForbidFails(text, forb)].map(f => `extraAsi ${f}`);
 const delta = (a: any, b: any) => (a && b ?Object.fromEntries(Object.keys(b).filter(k => typeof b[k] === 'number' && typeof a[k] === 'number' && b[k] !== a[k]).map(k => [k, b[k] - a[k]])) : null);
 
 // verdict lines of a child's output: repro.ts "<id>: PASS (...)", "FAIL: ...", save-matrix.ts "<case>: PASS", "summary: ..."
@@ -1766,7 +1767,7 @@ if (values['self-check']) {
     const xj = (extraAsi: object, more: object = {}) => parseQueue([{ id: 'x', asi: 'tested', save: 'menu', extraAsi, run: { menuMemory: {} }, ...more }]);
     const line = 'physics root: 4096 -> 8192 m at 0x00FEFBCC, read back 0x46000000', off = 'physics root: off (PhysicsRootM=0), 0x00FEFBCC holds 4096', re = '^physics root: 4096 -> 8192 m at 0x00FEFBCC, read back 0x46000000$';
     assert.equal(xj({ asi: 'x/atlas.asi', ini: { 'WorldSize.PhysicsRootM': 8192 }, logRequire: { [re]: 1 } })[0].extraAsi!.ini!['WorldSize.PhysicsRootM'], 8192);
-    for (const bad of [{ asi: 'x/ts3native.asi' }, { asi: 'x/atlas.dll' }, { asi: 'x/atlas.asi', ini: { PhysicsRootM: 1 } }, { asi: 'x/atlas.asi', logRequire: { x: 0 } }, { asi: 'x/atlas.asi', log: 1 }, {},
+    for (const bad of [{ asi: 'x/ts3native.asi' }, { asi: 'x/atlas.dll' }, { asi: 'x/atlas.asi', ini: { PhysicsRootM: 1 } }, { asi: 'x/atlas.asi', logRequire: { x: 0 } }, { asi: 'x/atlas.asi', logForbid: { x: -1 } }, { asi: 'x/atlas.asi', logForbid: { x: 0.5 } }, { asi: 'x/atlas.asi', log: 1 }, {},
       { asi: '../x/atlas.asi' }, { asi: 'C:\\x\\atlas.asi' }, { asi: '/x/atlas.asi' }, { asi: 'x/atlas.asi', ini: { 'A.B': true } }, { asi: 'x/atlas.asi', ini: { 'A.B': 'a\nb' } }, { asi: 'x/atlas.asi', ini: [] }, { asi: 'x/atlas.asi', sha256: 'abc' }, { asi: 7 }]) assert.throws(() => xj(bad), /extraAsi/);
     assert.equal(xj({ asi: 'game-copy/atlas/atlas.asi', sha256: 'AB'.repeat(32), ini: { 'A.B': 'x', 'A.C': 1.5 } })[0].extraAsi!.sha256, 'AB'.repeat(32));
     extraAsiSelfCheck(); // install, refusals, marker, sweep, Default.ini backup and read-back in a temp dir
@@ -1774,6 +1775,13 @@ if (values['self-check']) {
     assert.equal(xj({ asi: 'x/atlas.asi', logRequire: { [re]: 1 } }, { regexCases: { [re]: { match: [line], noMatch: [off] } } }).length, 1);
     assert.deepEqual(extraAsiLogFails(`atlas 0.1.0-p0\r\n${line}\r\n`, { [re]: 1 }), []);
     assert.deepEqual(extraAsiLogFails(off, { [re]: 1 }), [`extraAsi log /${re}/ 0 lines (want >= 1)`]);
+    const fre = '^w8192 routing: fallback', fb = 'w8192 routing: fallback to the stored 14 bits: portal reference 0x00004123 at (0, 0), graph 256 x 256 chunks';
+    assert.throws(() => xj({ asi: 'x/atlas.asi', logForbid: { [fre]: 0 } }, { regexCases: {} }), /no case for/); // forbid rules need regex cases too
+    assert.equal(xj({ asi: 'x/atlas.asi', logForbid: { [fre]: 0 } }, { regexCases: { [fre]: { match: [fb], noMatch: ['w8192 counters: routing graph 256 x 256 chunks, rebuilt 1 (above 16383: 0), fallback 0'] } } })[0].extraAsi!.logForbid![fre], 0);
+    assert.deepEqual(extraAsiLogFails(['atlas 0.2.1', line, ''].join('\r\n'), { [re]: 1 }, { [fre]: 0 }), []);
+    assert.deepEqual(extraAsiLogFails(['atlas 0.2.1', line, fb, ''].join('\r\n'), { [re]: 1 }, { [fre]: 0 }), [`extraAsi log /${fre}/ 1 lines (want <= 0)`]);
+    assert.deepEqual(extraAsiLogFails([fb, fb, ''].join('\n'), {}, { [fre]: 1 }), [`extraAsi log /${fre}/ 2 lines (want <= 1)`]);
+    assert.deepEqual(extraAsiLogFails(off, { [re]: 1 }, { [fre]: 0 }), [`extraAsi log /${re}/ 0 lines (want >= 1)`]); // both kinds in one list
     assert.match(mergeIni('', { 'WorldSize.PhysicsRootM': 8192 }), /\[WorldSize\]\nPhysicsRootM=8192/);
     assert.equal(extraIni('C:\\Bin\\atlas.asi'), 'C:\\Bin\\atlas.ini'); assert.equal(extraLog('b/Atlas.ASI'), 'b/Atlas.log');
   }
@@ -2887,7 +2895,7 @@ if (values['dry-run']) {
     if (j.run.worldimage && !existsSync(String(ji!['WorldImage.Helper']))) console.log(`  3 ** helper MISSING: build native\\worldimage\\build.cmd; the job refuses before touching the game **`);
     if (j.defaultIni) console.log(`  3 Bin/Default.ini + ${Object.entries(j.defaultIni).map(([k, v]) => `${k}=${v}`).join(', ')}   (original kept at Default.ini.queue-bak, each key read back, put back after the job)${existsSync(DEFAULT_INI + INI_BAK) ? '  ** Default.ini.queue-bak PENDING **' : ''}`);
     if (j.optionsIni) console.log(`  3 <user>/Options.ini + ${Object.entries(j.optionsIni).map(([k, v]) => `${k}=${v}`).join(', ')}   (put back after the job)`);
-    if (j.extraAsi) console.log(`  3 extraAsi Bin/${basename(j.extraAsi.asi)} from ${j.extraAsi.asi} (sha256 ${sha(resolve(ROOT, j.extraAsi.asi))})${j.extraAsi.sha256 ? (existsSync(resolve(ROOT, j.extraAsi.asi)) && createHash('sha256').update(readFileSync(resolve(ROOT, j.extraAsi.asi))).digest('hex') === j.extraAsi.sha256.toLowerCase() ? ', pin ok' : '  ** NOT THE PINNED sha256 **') : ', no pin'}${[basename(j.extraAsi.asi), extraIni(basename(j.extraAsi.asi))].filter(f => existsSync(join(BIN, f)) && !extraOwned(EXTRA_MARKER).includes(f)).map(f => `  ** ${f} ALREADY IN Bin **`).join('')} + ini ${Object.entries(j.extraAsi.ini ?? {}).map(([k, v]) => `${k}=${v}`).join(', ') || '(empty)'}; log rules ${Object.keys(j.extraAsi.logRequire ?? {}).length}   (removed after the job)`);
+    if (j.extraAsi) console.log(`  3 extraAsi Bin/${basename(j.extraAsi.asi)} from ${j.extraAsi.asi} (sha256 ${sha(resolve(ROOT, j.extraAsi.asi))})${j.extraAsi.sha256 ? (existsSync(resolve(ROOT, j.extraAsi.asi)) && createHash('sha256').update(readFileSync(resolve(ROOT, j.extraAsi.asi))).digest('hex') === j.extraAsi.sha256.toLowerCase() ? ', pin ok' : '  ** NOT THE PINNED sha256 **') : ', no pin'}${[basename(j.extraAsi.asi), extraIni(basename(j.extraAsi.asi))].filter(f => existsSync(join(BIN, f)) && !extraOwned(EXTRA_MARKER).includes(f)).map(f => `  ** ${f} ALREADY IN Bin **`).join('')} + ini ${Object.entries(j.extraAsi.ini ?? {}).map(([k, v]) => `${k}=${v}`).join(', ') || '(empty)'}; log rules ${Object.keys(j.extraAsi.logRequire ?? {}).length} required, ${Object.keys(j.extraAsi.logForbid ?? {}).length} forbidden   (removed after the job)`);
     if (j.s3ppIni) console.log(`  3 Bin/Sims3Performance.ini + ${Object.entries(j.s3ppIni).map(([k, v]) => `${k}=${v}`).join(', ')}   (put back after the job)`);
     if (j.d3d9Dll) console.log(`  3 Bin/d3d9.dll replaced by ${j.d3d9Dll}${existsSync(join(ROOT, j.d3d9Dll)) ? '' : '  ** MISSING **'}   (DXVK dll saved as d3d9.dll.dxvk-bak, put back and read back after the job)`);
     if (j.dxvkConf) console.log(`  3 Bin/dxvk.conf + ${Object.entries(j.dxvkConf).map(([k, v]) => `${k} = ${v}`).join(', ')}${existsSync(DXVK_CONF) ? '' : '  ** MISSING **'}   (put back after the job)`);
@@ -4183,12 +4191,12 @@ for (const [n, j] of jobs.entries()) {
     }
   }
   if (j.extraAsi) { // the extra module's own log (this start's: removed before the launch) is always kept; restoreStart removes it with the module
-    const src = extraLog(join(BIN, basename(j.extraAsi.asi))), name = basename(src), req = j.extraAsi.logRequire ?? {};
-    if (!launched || !existsSync(src)) { if (Object.keys(req).length) { row.verdict.push(`FAIL: UNKNOWN: no Bin/${name}, extraAsi log rules not checked (module not loaded?)`); row.pass = false; } }
+    const src = extraLog(join(BIN, basename(j.extraAsi.asi))), name = basename(src), req = j.extraAsi.logRequire ?? {}, forb = j.extraAsi.logForbid ?? {};
+    if (!launched || !existsSync(src)) { if (Object.keys(req).length + Object.keys(forb).length) { row.verdict.push(`FAIL: UNKNOWN: no Bin/${name}, extraAsi log rules not checked (module not loaded?)`); row.pass = false; } }
     else {
-      const text = readFileSync(src, 'utf8'), fails = extraAsiLogFails(text, req);
+      const text = readFileSync(src, 'utf8'), fails = extraAsiLogFails(text, req, forb);
       try { writeFileSync(`${ap}-${name}`, text); } catch (e) { log(`${j.id}: keep ${name}: ${e}`); }
-      if (Object.keys(req).length) row.verdict.push(fails.length ? `FAIL: ${name} lines missing: ${fails.join('; ')}` : `PASS: ${name} lines present (${text.trim().split(/\r?\n/).join(' | ').slice(0, 300)})`);
+      if (Object.keys(req).length + Object.keys(forb).length) row.verdict.push(fails.length ? `FAIL: ${name} log rules: ${fails.join('; ')}` : `PASS: ${name} log rules (required present, forbidden absent) (${text.trim().split(/\r?\n/).join(' | ').slice(0, 300)})`);
       if (fails.length) row.pass = false;
     }
   }
