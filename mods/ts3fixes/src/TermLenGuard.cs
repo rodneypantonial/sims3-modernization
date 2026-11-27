@@ -166,8 +166,10 @@ namespace Ts3Fixes
                 specFi.SetValue(course, spec);
                 MethodInfo adj = typeof(AcademicCourse).GetMethod("AdjustAcademicPerformanceForTest", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public, null, new Type[] { typeof(bool) }, null);
                 AcademicCareer.sTermLengthEx = AcademicCareer.TermLength.kInvalid;
-                try { adj.Invoke(course, new object[] { true }); }
-                catch (TargetInvocationException e) { threw = e.InnerException == null ? "?" : e.InnerException.GetType().Name; }
+                // a delegate, not MethodInfo.Invoke: Invoke on a swapped method throws TargetException (tools/selftest/swapinvoke)
+                Action<bool> call = (Action<bool>)Delegate.CreateDelegate(typeof(Action<bool>), course, adj);
+                try { call(true); }
+                catch (IndexOutOfRangeException e) { threw = e.GetType().Name; }
                 after = sim.Motives.GetValue(Sims3.Gameplay.Autonomy.CommodityKind.AcademicPerformance);
             }
             catch (Exception e) { threw = "check error " + e.GetType().Name; }
