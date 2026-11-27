@@ -927,6 +927,8 @@ const move = (from: string, to: string) => {
   try { renameSync(from, to); } catch (e: any) { if (e.code !== 'EXDEV') throw e; copyFileSync(from, to); rmSync(from); }
 };
 const manifestOf = (stash: string) => join(stash, 'manifest.json');
+// files of `set` a running job moved into `stash` (its manifest names the set), else 0: a later dry-run of the same set is not MISSING
+export const setInUse = (set: string, stash = MOD_DIR): number => { try { const m = JSON.parse(readFileSync(manifestOf(stash), 'utf8')); return m.modSet === set && Array.isArray(m.files) ? m.files.length : 0; } catch { return 0; } };
 // read-back after a restore (docs/236 #16): '' when the file holds exactly `want`, else why
 export const readBack = (path: string, want: Buffer | string): string => {
   try { return readFileSync(path).equals(Buffer.from(want)) ? '' : `read-back mismatch: ${path} differs from what was restored`; }
@@ -2494,6 +2496,9 @@ assert.equal(parseQueue([{ ...pj('n'), noiseCheck: false, recordGif: { everySec:
   assert.throws(() => parseQueue([{ id: 'c', asi: 'x', save: 'S', ccSet: ['game-copy/cc-synth/a', 'game-copy/cc-synth/../a'], run: { soak: { minutes: 1 } } }]), /ccSet must be/);
   assert.throws(() => parseQueue([{ id: 'c', asi: 'x', save: 'S', ccLots: 'x/lots', run: { soak: { minutes: 1 } } }]), /ccLots must be/);
   // modSet: same move pair into Mods/Packages/mod-set; set.json stays in the set; a killed run's manifest restores it
+  { const st = join(tmp, 'inuse'); mkdirSync(st, { recursive: true }); assert.equal(setInUse('game-copy/mod-sets/x', st), 0, 'no manifest');
+    writeFileSync(join(st, 'manifest.json'), JSON.stringify({ queue: 'q', modSet: 'game-copy/mod-sets/x', files: ['atlas.package'] })); assert.equal(setInUse('game-copy/mod-sets/x', st), 1, 'set in use by a running job');
+    assert.equal(setInUse('game-copy/mod-sets/y', st), 0, 'another set'); rmSync(st, { recursive: true }); }
   for (const bad of ['../x', 'game-copy/cc-synth/a', 'game-copy/mod-sets/a/b', ['game-copy/mod-sets/a']]) assert.throws(() => parseQueue([{ id: 'm', asi: 'x', save: 'S', modSet: bad, run: { soak: { minutes: 1 } } }]), /modSet must be/);
   assert.equal(parseQueue([{ id: 'm', asi: 'x', save: 'S', modSet: 'game-copy/mod-sets/many-mods-s', run: { soak: { minutes: 1 } } }])[0].modSet, 'game-copy/mod-sets/many-mods-s');
   const mset = join(tmp, 'game-copy', 'mod-sets', 'mm'), mdir = join(tmp, 'Mods3', 'Packages', 'mod-set');
@@ -2987,9 +2992,11 @@ if (values['dry-run']) {
       console.log(`  0 ccSet ${[j.ccSet].flat().join(' + ')}: ${n ? `game closed, manifest, move ${n} packages to ${CC_DIR}; cache-clear; back to the set + cache-clear after the job` : '** MISSING or empty: make it with tools/cc-gen.ts; the job refuses before touching the game **'}`);
     }
     if (j.modSet) {
+      const inUse = ccSetReady(j.modSet) ? 0 : setInUse(j.modSet);
       const files = ccSetReady(j.modSet) ? ccPlan(j.modSet).files : [], clash = modClash(join(USER, 'Mods', 'Packages'), files, MOD_DIR);
       const msp = files.length ? modSetProblem(join(ROOT, j.modSet)) : '';
-      console.log(`  0 modSet ${j.modSet}: ${!files.length ? '** MISSING or empty: build it with tools/mod-set.ts build; the job refuses before touching the game **'
+      console.log(`  0 modSet ${j.modSet}: ${inUse ? `${inUse} packages in ${MOD_DIR} for a running job (manifest names this set); they go back before this job starts`
+        : !files.length ? '** MISSING or empty: build it with tools/mod-set.ts build; the job refuses before touching the game **'
         : msp ? `** REFUSED: ${msp} **`
         : clash.length ? `** REFUSED: already under Mods/Packages: ${clash.slice(0, 5).join(', ')}${clash.length > 5 ? ` +${clash.length - 5}` : ''} **`
         : `game closed, manifest, move ${files.length} packages to ${MOD_DIR}; cache-clear; inventory -> ${queueName}-<date>-${j.id}-modset.txt (set files, offload-override-scan --summary, script assemblies line); back + cache-clear after the job`}`);
