@@ -1,5 +1,5 @@
 {
-  "note": "atlas-main20d script half (2026-11-27): game-copy/mod-sets/atlas-main20d-1127 (boundless-atlas 58e0535, pkg=6ca205e2, [assembly: Tunable]) on the main20c asi. atlas-main20c repin (2026-11-27): Atlas main 0.3.21 (boundless-atlas d240e1f), asi 0943acb6, oop plugin 6afc79b5, script half atlas-main20c-1127 (pkg=273b675c). atlas-main20c-smoke-1127 (2026-11-27): 2-job diagnostic smoke for Atlas main 0.3.21 (boundless-atlas d240e1f, docs/031 §16.9.1), run first at the next job boundary. Big finding behind it: no atlas.log since 11-26 has a script-half line, so the script half may never have run in game; both jobs require atlas:script pkg=273b675c and dump AtlasNative.Groups including the new stage / early fields.",
+  "note": "atlas-main20d script half (2026-11-27): game-copy/mod-sets/atlas-main20d-1127 (boundless-atlas 58e0535, pkg=6ca205e2, [assembly: Tunable]) on the main20c asi. atlas-main20c repin (2026-11-27): Atlas main 0.3.21 (boundless-atlas d240e1f), asi 0943acb6, oop plugin 6afc79b5, script half atlas-main20c-1127 (pkg=273b675c). atlas-main20c-smoke-1127 (2026-11-27): 2-job diagnostic smoke for Atlas main 0.3.21 (boundless-atlas d240e1f, docs/031 §16.9.1), run first at the next job boundary. Big finding behind it: no atlas.log since 11-26 has a script-half line, so the script half may never have run in game; both jobs require atlas:script pkg=6ca205e2 (main20d package) and dump AtlasNative.Groups including the new stage / early fields.",
   "binState": "apex-oop-atlas",
   "binStage": {
     "game-copy/apex-oop-test/atlas-oop.dll": {
@@ -514,7 +514,7 @@
   "jobs": [
     {
       "id": "atlas-main20c-smoke-oop",
-      "note": "[est 12 min] Atlas 0.3.21 diagnostic smoke, job 1 of 2: the Oop=1 gate smoke of atlas-main18-smoke-1127 (AtlasStripSet.world, new game, live mode, Apex restart host with the store plugin). Dumps AtlasNative.Groups (stage, early) at the start and after the wait. Pass: atlas:script pkg=273b675c, the D6 first-call / wait-ended / pass lines, Groups stage load-finished, every read-back once, no script boot threw. The question it answers: does the script half run in game at all (no atlas.log since 11-26 has a script-half line).",
+      "note": "[est 12 min] Atlas 0.3.21 diagnostic smoke, job 1 of 2: the Oop=1 gate smoke of atlas-main18-smoke-1127 (AtlasStripSet.world, new game, live mode, Apex restart host with the store plugin). Dumps AtlasNative.Groups (stage, early) at the start and after the wait. Pass: atlas:script pkg=6ca205e2 (main20d package, [assembly: Tunable] fix), the D6 first-call / wait-ended / pass lines, Groups stage load-finished, every read-back once, no script boot threw. The question it answers: does the script half run in game at all (no atlas.log since 11-26 has a script-half line).",
       "asi": "game-copy/ts3native.asi.m1126b",
       "iniBase": "game-copy/ts3native.ini.m1126b",
       "fixesPackage": "game-copy/ts3fixes.package.m1126b",
@@ -631,7 +631,7 @@
     },
     {
       "id": "atlas-main20c-smoke-lotseam-sv",
-      "note": "[est 12 min] Atlas 0.3.21 diagnostic smoke, job 2 of 2: Oop=0 lot-seam slidecheck 0 512 on Baseline-SV (atlas-lotseam-r9-cells-sv). Dumps AtlasNative.Groups (stage, early). Pass: atlas:script pkg=273b675c, Groups stage load-finished, the lot footprint lines, no script boot threw. With Oop=0 the D6 gate is not in play, so this job separates a script-half problem from the oop gate.",
+      "note": "[est 12 min] Atlas 0.3.21 diagnostic smoke, job 2 of 2: Oop=0 lot-seam slidecheck 0 512 on Baseline-SV (atlas-lotseam-r9-cells-sv). Dumps AtlasNative.Groups (stage, early). Pass: atlas:script pkg=6ca205e2 (main20d package, [assembly: Tunable] fix), Groups stage load-finished, the lot footprint lines, no script boot threw. With Oop=0 the D6 gate is not in play, so this job separates a script-half problem from the oop gate.",
       "asi": "game-copy/ts3native.asi.m1126b",
       "iniBase": "game-copy/ts3native.ini.m1126b",
       "fixesPackage": "game-copy/ts3fixes.package.m1126b",
