@@ -197,7 +197,7 @@ namespace Ts3Fixes
         }
 
         // ---- plantroofshelter (player question 2026-11-25) ---------------------------------------------------------------
-        // [verified, decompiled; in game 2026-11-25 repro plant-shelter-probe] Plant.UpdateSeasonalState shelters a plant only
+        // [verified, decompiled; in game 2026-11-25, contributor repro plant-shelter-probe, kept in his harness tree, not in this repo] Plant.UpdateSeasonalState shelters a plant only
         // in a greenhouse or when !IsOutside && IsShelteredFromPrecipitation (roof or floor above). A plant under the roof of a
         // porch, carport, patio or balcony reads outside, so it goes dormant at the first frost although no rain reaches it
         // (EA's rain watering, Plant line `!IsShelteredFromPrecipitation`, already treats it as covered). plantroofshelter: a
