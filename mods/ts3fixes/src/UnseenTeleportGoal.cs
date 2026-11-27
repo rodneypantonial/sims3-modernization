@@ -188,6 +188,7 @@ namespace Ts3Fixes
             CallCensusWorldLoad();  // callcensus (CallCensus.cs): its hourly line rides on this world-load call
             DormantProbeWorldLoad();  // dormantprobe (DormantProbe.cs, docs/630): its hourly line, same ride
             QueueWakeWorldLoad();  // queuewake (QueueWake.cs, docs/686 §23): marks of the old world dropped, same ride
+            PartnerPullWorldLoad();  // partnerpull (PartnerPull.cs, docs/686 §21): its 0.5 sim-minute pass, same ride
             ReactOverlayWorldLoad();  // reactoverlay (ReactOverlay.cs, docs/686 §26): its 0.1 sim-minute pass, same ride
         }
 
