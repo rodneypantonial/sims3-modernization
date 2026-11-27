@@ -23,7 +23,7 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { appendFileSync, copyFileSync, cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { appendFileSync, copyFileSync, cpSync, existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
@@ -199,8 +199,20 @@ function buildLocalAsi() {
   const repo = join(REWIND, 'apex-repo'), d = localAsiDir(), log = join(REWIND, `build-asi-${FORK.sha.slice(0, 8)}.log`);
   const head = execFileSync('git', ['-C', repo, 'rev-parse', 'HEAD'], { encoding: 'utf8' }).trim();
   if (head !== FORK.sha) throw new Error(`build: ${repo} is at ${head.slice(0, 8)}, not FORK.sha ${FORK.sha.slice(0, 8)}`);
-  // the repo's own recipe (CONTRIBUTING.md): setup.ps1 once (pinned vcpkg deps), then build.ps1 -Flavor Public
-  const setup = existsSync(join(repo, 'vcpkg_installed', 'x86-windows-static', 'lib', 'detours.lib')) ? '' : `pwsh -NoProfile -File tools\\development\\setup.ps1 && `;
+  // the repo's own recipe (CONTRIBUTING.md): setup.ps1 once (pinned vcpkg deps), then build.ps1 -Flavor Public. Deps of
+  // another Apex clone in game-copy with the same vcpkg baseline are linked (junction) instead of rebuilt on one CPU.
+  const deps = (d: string) => existsSync(join(d, 'vcpkg_installed', 'x86-windows-static', 'lib', 'detours.lib'));
+  if (!deps(repo) && !existsSync(join(repo, 'vcpkg_installed'))) {
+    const cands = readdirSync(GC, { withFileTypes: true }).filter(e => e.isDirectory()).map(e => join(GC, e.name))
+      .map(dir => ({ dir, baseline: vcpkgBaseline(dir), hasDeps: deps(dir) }));
+    const donor = pickVcpkgDonor(vcpkgBaseline(repo), cands);
+    if (donor) {
+      const target = realpathSync(join(donor, 'vcpkg_installed')); // a donor's own junction: link its target, not a chain
+      execFileSync('cmd', ['/d', '/c', 'mklink', '/J', join(repo, 'vcpkg_installed'), target], { stdio: 'ignore' });
+      say(`build: vcpkg deps linked from ${target} (same baseline)`);
+    }
+  }
+  const setup = deps(repo) ? '' : `pwsh -NoProfile -File tools\\development\\setup.ps1 && `;
   say(`build: no CI asi for ${FORK.sha.slice(0, 8)}: Public asi from ${repo} (one CPU, log ${log})`);
   execFileSync('cmd', ['/d', '/c', `start "" /wait /low /affinity 1 cmd /d /c "cd /d "${repo}" && ${setup}pwsh -NoProfile -File tools\\development\\build.ps1 -Flavor Public > "${log}" 2>&1"`],
     { stdio: 'inherit', timeout: 3600000, windowsVerbatimArguments: true });
@@ -211,6 +223,13 @@ function buildLocalAsi() {
   writeFileSync(join(d, 'build.json'), JSON.stringify({ sha: FORK.sha, asiSha: sha(join(d, 'ApexRadiance.asi')), log }, null, 1));
   say(`build: local Public asi ${sha(join(d, 'ApexRadiance.asi')).slice(0, 12)}`);
 }
+
+const vcpkgBaseline = (dir: string): string | null => {
+  try { return JSON.parse(readFileSync(join(dir, 'vcpkg.json'), 'utf8'))['builtin-baseline'] ?? null; } catch { return null; }
+};
+// an Apex clone whose installed vcpkg deps were built from the same pinned baseline (none when the baseline is unknown)
+export const pickVcpkgDonor = (baseline: string | null, cands: { dir: string; baseline: string | null; hasDeps: boolean }[]) =>
+  baseline ? cands.find(c => c.hasDeps && c.baseline === baseline)?.dir ?? null : null;
 
 // CI asi first; else the local build of exactly forkSha (build.json names the commit, the file must still hash to it)
 export function chooseAsi(ci: string | null, local: { sha: string; asiSha: string } | null, forkSha: string, localFile: string, fileSha: (p: string) => string | null): { path: string; source: 'ci' | 'local' } {
@@ -472,7 +491,12 @@ function selfCheck() {
   assert.throws(() => chooseAsi(null, { ...loc, sha: 'e'.repeat(40) }, fs1, 'l.asi', hashOk), /built from eeeeeeee/);
   assert.throws(() => chooseAsi(null, loc, fs1, 'l.asi', () => 'h2'), /does not hash/);
   assert.throws(() => chooseAsi(null, loc, fs1, 'l.asi', () => null), /does not hash/, 'a missing file is no local build');
-  assert.match(REWIND_BUILT_ON, /^v\d+\.\d+\.\d+$/);
+  // vcpkg deps donor: same baseline and deps present only
+  const bl = 'd'.repeat(40);
+  assert.equal(pickVcpkgDonor(bl, [{ dir: 'a', baseline: 'e'.repeat(40), hasDeps: true }, { dir: 'b', baseline: bl, hasDeps: false }, { dir: 'c', baseline: bl, hasDeps: true }]), 'c');
+  assert.equal(pickVcpkgDonor(bl, [{ dir: 'a', baseline: 'e'.repeat(40), hasDeps: true }, { dir: 'b', baseline: null, hasDeps: true }]), null, 'other or unknown baseline: no donor');
+  assert.equal(pickVcpkgDonor(null, [{ dir: 'a', baseline: null, hasDeps: true }]), null, 'unknown repo baseline: setup.ps1');
+  assert.match(REWIND_BUILT_ON,/^v\d+\.\d+\.\d+$/);
   console.log('turbo-compat self-check OK');
 }
 
