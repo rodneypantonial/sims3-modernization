@@ -146594,6 +146594,240 @@
     ]
   },
   {
+    "id": "atlas-main20c-smoke-strip",
+    "memory": true,
+    "bug": "Atlas main 0.3.19 read-back smoke (atlas-main18 repin, 2026-11-27): does the pinned build start with every feature that registers internal calls on, on a generated test world",
+    "fix": "none: a smoke. atlas.asi 0.3.19 (91f004e) with P1, Oop, rebase + window restore, far desc shadow, long route guard, seed Sims, rings save guard, FreezeLeftBehind=1 (stood down)",
+    "save": "menu",
+    "note": "Atlas 0.3.21 diagnostic smoke (2026-11-27), Oop=1 job: Groups dumped before and after the wait, stage load-finished required. Copy of atlas-main18-smoke-1127. Never run (written 2026-11-27). Load steps from atlas-window-restore-load (new game in AtlasStripSet.world); no plant, no save, read-only after the load.",
+    "expect": "in_world; every internal-call group final (ready 3, nothing waiting); RebaseNative.Version answers; 30 s of play with no script error",
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330
+        },
+        "note": "wait at the main menu for the Mod Scripts Found dialog and accept it: a load requested under it never reaches the world (cycle.ts, new-save.ts)"
+      },
+      {
+        "cmd": "game_state",
+        "waitS": 8,
+        "note": "menu quiet"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 600,
+          "accept_all": true,
+          "all_seconds": 600
+        },
+        "note": "the autopilot accepts dialogs of the new-game flow"
+      },
+      {
+        "cmd": "load_world",
+        "args": {
+          "file": "AtlasStripSet.world",
+          "state": "LiveMode"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 600
+        },
+        "note": "new game in the generated world, live mode; the step time is the load time",
+        "timeoutS": 900
+      },
+      {
+        "cmd": "game_state",
+        "waitS": 20,
+        "note": "world settled after the load"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.AtlasNative.Groups"
+        },
+        "optional": true,
+        "note": "diagnostic dump: Groups before the wait (stage, early, every group flag), into the repro log"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.AtlasNative.Groups"
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.AtlasNative.Groups"
+          },
+          "all": [
+            {
+              "path": "rebase",
+              "equals": true
+            },
+            {
+              "path": "ready",
+              "equals": 3
+            },
+            {
+              "path": "waiting",
+              "equals": 0
+            },
+            {
+              "path": "stage",
+              "equals": "load-finished"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 120,
+          "hollow": "stage \"\" = Atlas.Instantiator's static constructor never ran (docs/052 §4.2); any other stage names how far the script half got (cctor done, startup-app, load-start, load-finished); atlas.asi never set the rebase internal-call flag, or not every group is final (Groups ready 3) or a script boot still waits (boundless-atlas docs/031 §16.2; atlas.log: 'atlas:icalls ready 3' and 'atlas:ready ... decided' lines; atlas.log: no 'atlas:icalls rebase:' line; look for 'atlas:icalls ... waiting' or SKIP)"
+        },
+        "note": "wait for atlas.asi's internal calls (rebase) before the first reflect_call into native code: AtlasNative.Groups never calls a missing call, a second call to a missing one crashes at EIP 0 (boundless-atlas docs/031 §12)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.AtlasNative.Groups"
+        },
+        "optional": true,
+        "note": "diagnostic dump: Groups after the wait"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.RebaseNative.Version"
+        },
+        "waitS": 1,
+        "note": "fail-fast prep: the rebase group is registered (Groups said so), so this call is safe"
+      },
+      {
+        "cmd": "game_state",
+        "waitS": 30,
+        "note": "30 s of play with every Atlas feature on and idle"
+      }
+    ]
+  },
+  {
+    "id": "atlas-main20c-lotseam-check-sv",
+    "memory": true,
+    "save": "Baseline-SV",
+    "bug": "Boundless Atlas docs/058 lot seams: a lot whose origin stays but a corner leaves the window (G-662), R-9 cells by the lot footprint (G-661), I-058-1 / I-058-5 / I-058-6",
+    "fix": "none: a dev check. atlas.asi [Rebase] Enable=1 GridKeys=1 CellKeys=1 and [PagedLots] Probe=1, TerrainSlide / StripBuild / LotCells per job",
+    "note": "Atlas 0.3.21 diagnostic smoke (2026-11-27), Oop=0 job: Groups dumped before and after the wait, stage load-finished required. Copy of atlas-lotseam-check-sv. Never run (written 2026-11-27, shape of atlas-rebase-r8-check-sv). Dry run only: one rebase slidecheck 0 512 (oneWay = 2: lists, gates, precheck and the lot footprint lines; nothing written, no lot paged, no Sim touched). Waits for the rebase and p1 internal-call flags before the first native call. Household rule: nothing written, so household Sims stay vanilla by construction; a household Sim in the dropped column makes the hub refuse first (VOID, see the queue note).",
+    "expect": "LotCells=1 / R-9 on: script and native footprint lines, native window count = R-9 cell count, every leaving lot inside its corner box, native refusal; LotCells=0 / R-9 off: dropped-column-occupied (native code -9), no script footprint line; no script error",
+    "steps": [
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.AtlasNative.Groups"
+        },
+        "optional": true,
+        "note": "diagnostic dump: Groups before the wait (stage, early, every group flag), into the repro log"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.AtlasNative.Groups"
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.AtlasNative.Groups"
+          },
+          "all": [
+            {
+              "path": "p1",
+              "equals": true
+            },
+            {
+              "path": "rebase",
+              "equals": true
+            },
+            {
+              "path": "ready",
+              "equals": 3
+            },
+            {
+              "path": "waiting",
+              "equals": 0
+            },
+            {
+              "path": "stage",
+              "equals": "load-finished"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 120,
+          "hollow": "stage \"\" = Atlas.Instantiator's static constructor never ran (docs/052 §4.2); any other stage names how far the script half got (cctor done, startup-app, load-start, load-finished); atlas.asi never set the rebase or p1 internal-call flag, or not every group is final (Groups ready 3) or a script boot still waits (boundless-atlas docs/031 §16.2; atlas.log: 'atlas:icalls ready 3' and 'atlas:ready ... decided' lines; atlas.log: no 'atlas:icalls rebase:' line; look for 'atlas:icalls ... waiting' or SKIP)"
+        },
+        "note": "wait for atlas.asi's internal calls (rebase) before the first reflect_call into native code: AtlasNative.Groups never calls a missing call, a second call to a missing one crashes at EIP 0 (boundless-atlas docs/031 §12)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.AtlasNative.Groups"
+        },
+        "optional": true,
+        "note": "diagnostic dump: Groups after the wait"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.RebaseNative.Version"
+        },
+        "waitS": 1,
+        "note": "fail-fast prep: the rebase group is registered (Groups said so), so this call is safe"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.Rebase.Start",
+          "args": [
+            "rebase slidecheck 0 512"
+          ]
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.Rebase.State"
+          },
+          "all": [
+            {
+              "path": "done",
+              "equals": true
+            },
+            {
+              "path": "command",
+              "equals": "rebase slidecheck 0 512"
+            }
+          ],
+          "failOn": "fail",
+          "everyS": 2,
+          "maxS": 300
+        },
+        "note": "one-way dry run two terrain cells north (Atlas docs/058 §8: 4 leaving lots, MountainPond corner-only): hub rules reported, native precheck and the footprint lines; nothing written"
+      }
+    ]
+  },
+  {
     "id": "sweep-ep1",
     "bug": "docs/267: EP1 World Adventures has 286 script types, 271 never seen in our runs; their interactions never ran under our routing / Mono changes",
     "fix": "measurement only: forced interaction sweep of every definition the pack brings (docs/268)",
