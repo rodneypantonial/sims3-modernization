@@ -480,6 +480,8 @@ namespace Ts3Fixes
         [Tunable] public static bool kPairSnap = false;  // pairsnap (docs/686 §20): a paired social (kiss, hug) of two Sims the player does not control, within 3 m on one level, whose placement or route fails is lined up by a short snap
         [Tunable] public static bool kPairSnapHousehold = false;  // pairsnaphh: pairsnap for pairs with a household or selected Sim (stands alone)
         [Tunable] public static bool kPairSnapLog = false;  // pairsnaplog: one ts3native.log line per act
+        [Tunable] public static bool kQueueWake = false;  // queuewake (docs/686 §23): the first action added to an idle household or selected Sim wakes its loop at once instead of after its 10 or 20 tick sleep
+        [Tunable] public static bool kQueueWakeLog = false;  // queuewakelog: one ts3native.log line per wake
         [Tunable] public static bool kLineSwitch = true;  // lineswitch (docs/686 §25): an NPC waiting in a toilet, sink, shower or bath line takes a free, reachable object of the same kind on the lot after kLineSwitchMinutes
         [Tunable] public static bool kLineSwitchHh = false;  // lineswitchhh: household and selected Sims too (actions they picked themselves only)
         [Tunable] public static bool kLineSwitchLog = false;  // lineswitchlog: one ts3native.log line per case

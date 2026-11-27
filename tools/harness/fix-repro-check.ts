@@ -31,6 +31,8 @@ export const EXEMPT: Record<string, string> = {
   spiralsharehh: 'as spiralshare (household scope of the same hooks)',
   lanewaitlog: 'log only (one lanewait: line per wait for a portal lane, docs/686 §8): on in both arms of the route storms of docs/686 §8.7 (storm runner, not a repro)',
   makebedbothlog: 'log only (one makebedboth: line per case, docs/686 §13): its forced repro makebedboth-force needs the agent step bed_setup, not upstream yet (results in docs/686 §13.5)',
+  queuewake: 'built 2026-11-24, default off: forced repro pending (docs/686 §23)',
+  queuewakelog: 'log only (queuewake lines, docs/686 §23): forced repro pending',
   pairsnaplog: 'built, not run in the game yet: forced repro pending (docs/686 §20)',
   woohoosnaplog: 'built, not run in the game yet: forced repro pending (docs/686 §20)',
   unstucklog: 'built, not run in the game as a forced repro yet (pending); storms s520-s529 in docs/686 §18.6',
