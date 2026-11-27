@@ -103,6 +103,7 @@
 # termlenguard (docs/692, EA IndexOutOfRange on every Sims University class change) is ON by default since the 2026-11-27 Dalexlol #751 import, so no longer listed
 # docs/686 §38 nextplan (Dalexlol #752, import 2026-11-27): next action picked as soon as the queue empties; changes household timing and picks, not proven exact, default off:
 #   nextplan nextplanhh nextplanlog
+# docs/686 section 39 doorseat, doorseathh, seatreach, seatreachhh, seatsnap (EA chairs near doors) are ON by default since the 2026-11-28 Dalexlol #764 import, so no longer listed
 # perf: viewer push ride set from hooks (docs/335 LC-4, 2026-11-23) and its diagnostic shadow, default off, NOT RUN:
 #   viewerridehooks viewerridehookshadow
 # far features (docs/358, 2026-11-26), default off, NOT RUN: FarHold parked-lot hook, FarLight pulse skip, their shadows and the pulse probe:

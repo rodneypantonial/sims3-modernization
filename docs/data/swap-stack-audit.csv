@@ -1386,3 +1386,6 @@ FfLeftHook.RunHook,sFfLeftType,Run,FridgeFf.cs,RunOrig,yes,Fridge_EatLeftovers::
 RinkExitHook.ExitHook,SkatingRink,FinishedWaitingAtExit,RinkExit.cs,ExitOrig,no,no path to a yield in 1 overload(s),"rinkexit (2026-11-27): queue edit only, no yield",keep
 RinkExitHook.CanHook,SkatingRink,CanSimExitNow,RinkExit.cs,CanOrig,no,no path to a yield in 1 overload(s),"rinkexit (2026-11-27): queue read/prune only, no yield",keep
 SurfLineHook.CleanupHook,sSuType,Cleanup,SurfLine.cs,CleanupOrig,no,no path to a yield in 1 overload(s),"surfline (2026-11-27): surf line edit only, then EA Cleanup (internal type by name)",keep
+DsChairHook.ScootHook,ChairDining,CanScootBack,DoorSeat.cs,ScootOrig,no,no path to a yield in 1 overload(s),docs/686 §39 (doorseat / seatreach): a placement test returning bool; no yield,keep
+DsChairHook.FeetHook,ChairDining,CanEnableFeetFootprint,DoorSeat.cs,FeetOrig,no,no path to a yield in 1 overload(s),docs/686 §39 (doorseat / seatreach): a placement test returning bool; no yield,keep
+DsStoolHook.ScootHook,ChairBarStool,CanScootBack,DoorSeat.cs,ScootOrig,no,no path to a yield in 1 overload(s),docs/686 §39 (doorseat / seatreach): a placement test returning bool; no yield,keep
