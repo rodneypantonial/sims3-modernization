@@ -892,6 +892,16 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kUnstuck value="True" />
     <kUnstuckHousehold value="False" />
     <kUnstuckLog value="False" />
+    <kElevSkip value="True" />
+    <kElevSkipHousehold value="False" />
+    <kElevSkipHhWait value="1" />
+    <kElevSkipHhUnseen value="False" />
+    <kElevSkipRepeatMin value="5" />
+    <kElevTripLog value="False" />
+    <kElevParked value="True" />
+    <kElevParkedHousehold value="False" />
+    <kPoolShare value="False" />
+    <kPoolShareHousehold value="False" />
     <kCrowdPort value="True" />
     <kCrowdPortHousehold value="False" />
     <kCrowdPortLog value="False" />
