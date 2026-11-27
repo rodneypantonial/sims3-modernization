@@ -308,6 +308,15 @@
       "noMatch": [
         "atlas:rebase P3: load hook 0xC6CF80 on; G map sites 5/5 (GridKeys=1); R-7 key sites 7/7 match (CellKeys=1); InferredSlots=0"
       ]
+    },
+    "^atlas:script pkg=6ca205e2 ": {
+      "match": [
+        "atlas:script pkg=6ca205e2 (script half loadA-4)"
+      ],
+      "noMatch": [
+        "atlas:script pkg=273b675c (script half loadA-4)",
+        "atlas:script pkg=8cda3053 (script half loadA-4)"
+      ]
     }
   },
   "jobs": [
@@ -345,7 +354,8 @@
           "^atlas:seed gen world=\\S+ pg=1 t=\\d+ lots=[1-9]\\d* members=[1-9]\\d* skip household=[1-9]\\d* ea=\\d+ collide=0 notResidential=\\d+ hash=[0-9a-f]{16}$": 1,
           "^atlas:seed write save world=\\S+ ticks=\\d+ sims=[1-9]\\d* lots=[1-9]\\d* hash=[0-9a-f]{16} rc=0$": 1,
           "^atlas:icalls ready 3: groups 0x[0-9A-F]{4}$": 1,
-          "^atlas 0\\.3\\.21 p1=2 loadA=4 w8192=1 rings=2 fz=3 rebase=13 oop=4 seed=2 born=4 tiles=1 paint=1 heights=1 fd=2 lr=1 built .*, TS3W\\.exe link stamp 0x[0-9A-F]{8}$": 1
+          "^atlas 0\\.3\\.21 p1=2 loadA=4 w8192=1 rings=2 fz=3 rebase=13 oop=4 seed=2 born=4 tiles=1 paint=1 heights=1 fd=2 lr=1 built .*, TS3W\\.exe link stamp 0x[0-9A-F]{8}$": 1,
+          "^atlas:script pkg=6ca205e2 ": 1
         },
         "logForbid": {
           "^atlas:seed ERROR ": 0,
@@ -408,7 +418,8 @@
           "^atlas:seed gen world=\\S+ pg=1 t=\\d+ lots=[1-9]\\d* members=[1-9]\\d* skip household=[1-9]\\d* ea=\\d+ collide=0 notResidential=\\d+ hash=[0-9a-f]{16}$": 1,
           "^atlas:seed regen match world=\\S+ lots=[1-9]\\d* hash=[0-9a-f]{16}$": 1,
           "^atlas:icalls ready 3: groups 0x[0-9A-F]{4}$": 1,
-          "^atlas 0\\.3\\.21 p1=2 loadA=4 w8192=1 rings=2 fz=3 rebase=13 oop=4 seed=2 born=4 tiles=1 paint=1 heights=1 fd=2 lr=1 built .*, TS3W\\.exe link stamp 0x[0-9A-F]{8}$": 1
+          "^atlas 0\\.3\\.21 p1=2 loadA=4 w8192=1 rings=2 fz=3 rebase=13 oop=4 seed=2 born=4 tiles=1 paint=1 heights=1 fd=2 lr=1 built .*, TS3W\\.exe link stamp 0x[0-9A-F]{8}$": 1,
+          "^atlas:script pkg=6ca205e2 ": 1
         },
         "logForbid": {
           "^atlas:seed ERROR ": 0,
@@ -490,7 +501,8 @@
           "^atlas:seed gen world=\\S+ pg=1 t=\\d+ lots=[1-9]\\d* members=[1-9]\\d* skip household=[1-9]\\d* ea=\\d+ collide=0 notResidential=\\d+ hash=[0-9a-f]{16}$": 1,
           "^atlas:seed regen match world=\\S+ lots=[1-9]\\d* hash=[0-9a-f]{16}$": 1,
           "^atlas:icalls ready 3: groups 0x[0-9A-F]{4}$": 1,
-          "^atlas 0\\.3\\.21 p1=2 loadA=4 w8192=1 rings=2 fz=3 rebase=13 oop=4 seed=2 born=4 tiles=1 paint=1 heights=1 fd=2 lr=1 built .*, TS3W\\.exe link stamp 0x[0-9A-F]{8}$": 1
+          "^atlas 0\\.3\\.21 p1=2 loadA=4 w8192=1 rings=2 fz=3 rebase=13 oop=4 seed=2 born=4 tiles=1 paint=1 heights=1 fd=2 lr=1 built .*, TS3W\\.exe link stamp 0x[0-9A-F]{8}$": 1,
+          "^atlas:script pkg=6ca205e2 ": 1
         },
         "logForbid": {
           "^atlas:seed ERROR ": 0,
@@ -555,7 +567,8 @@
           "^atlas:seed write travel-save world=SunsetValley ticks=\\d+ sims=[1-9]\\d* lots=[1-9]\\d* hash=[0-9a-f]{16} rc=0$": 1,
           "^atlas:seed load world=SunsetValley key=[0-9a-f]{16} status=(ok|stale) pg=1 seed=[0-9a-f]{16} ticks=\\d+ sims=[1-9]\\d*$": 1,
           "^atlas:icalls ready 3: groups 0x[0-9A-F]{4}$": 1,
-          "^atlas 0\\.3\\.21 p1=2 loadA=4 w8192=1 rings=2 fz=3 rebase=13 oop=4 seed=2 born=4 tiles=1 paint=1 heights=1 fd=2 lr=1 built .*, TS3W\\.exe link stamp 0x[0-9A-F]{8}$": 1
+          "^atlas 0\\.3\\.21 p1=2 loadA=4 w8192=1 rings=2 fz=3 rebase=13 oop=4 seed=2 born=4 tiles=1 paint=1 heights=1 fd=2 lr=1 built .*, TS3W\\.exe link stamp 0x[0-9A-F]{8}$": 1,
+          "^atlas:script pkg=6ca205e2 ": 1
         },
         "logForbid": {
           "^atlas:seed ERROR ": 0,
@@ -617,7 +630,8 @@
           "^atlas:seed load world=\\S+ key=[0-9a-f]{16} status=stale pg=1 seed=[0-9a-f]{16} ticks=\\d+ sims=[1-9]\\d*$": 1,
           "^atlas:seed gen world=\\S+ pg=1 t=\\d+ lots=[1-9]\\d* members=[1-9]\\d* skip household=[1-9]\\d* ea=\\d+ collide=0 notResidential=\\d+ hash=[0-9a-f]{16}$": 1,
           "^atlas:icalls ready 3: groups 0x[0-9A-F]{4}$": 1,
-          "^atlas 0\\.3\\.21 p1=2 loadA=4 w8192=1 rings=2 fz=3 rebase=13 oop=4 seed=2 born=4 tiles=1 paint=1 heights=1 fd=2 lr=1 built .*, TS3W\\.exe link stamp 0x[0-9A-F]{8}$": 1
+          "^atlas 0\\.3\\.21 p1=2 loadA=4 w8192=1 rings=2 fz=3 rebase=13 oop=4 seed=2 born=4 tiles=1 paint=1 heights=1 fd=2 lr=1 built .*, TS3W\\.exe link stamp 0x[0-9A-F]{8}$": 1,
+          "^atlas:script pkg=6ca205e2 ": 1
         },
         "logForbid": {
           "^atlas:seed ERROR ": 0,
@@ -676,7 +690,8 @@
         "logRequire": {
           "^atlas:seed off \\(SeedSims=0\\)$": 1,
           "^atlas:icalls ready 3: groups 0x[0-9A-F]{4}$": 1,
-          "^atlas 0\\.3\\.21 p1=2 loadA=4 w8192=1 rings=2 fz=3 rebase=13 oop=4 seed=2 born=4 tiles=1 paint=1 heights=1 fd=2 lr=1 built .*, TS3W\\.exe link stamp 0x[0-9A-F]{8}$": 1
+          "^atlas 0\\.3\\.21 p1=2 loadA=4 w8192=1 rings=2 fz=3 rebase=13 oop=4 seed=2 born=4 tiles=1 paint=1 heights=1 fd=2 lr=1 built .*, TS3W\\.exe link stamp 0x[0-9A-F]{8}$": 1,
+          "^atlas:script pkg=6ca205e2 ": 1
         },
         "logForbid": {
           "^atlas:seed (native|on) ": 0,

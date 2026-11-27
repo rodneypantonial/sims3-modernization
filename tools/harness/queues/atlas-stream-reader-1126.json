@@ -351,6 +351,15 @@
    "noMatch": [
     "atlas:rebase P3: load hook 0xC6CF80 on; G map sites 5/5 (GridKeys=1); R-7 key sites 7/7 match (CellKeys=1); InferredSlots=0"
    ]
+  },
+  "^atlas:script pkg=6ca205e2 ": {
+   "match": [
+    "atlas:script pkg=6ca205e2 (script half loadA-4)"
+   ],
+   "noMatch": [
+    "atlas:script pkg=273b675c (script half loadA-4)",
+    "atlas:script pkg=8cda3053 (script half loadA-4)"
+   ]
   }
  },
  "jobs": [
@@ -403,7 +412,8 @@
      "^atlas:reader summary lot=0x[0-9A-F]{16} run: our graph, loadA 0, ": 6,
      "^atlas:reader compare-result lot=0x[0-9A-F]{16} \\d+ records, 0 differ: PASS$": 6,
      "^paged lots: LotRect=[01] \\(docs/058 G-666: distance to the lot rectangle\\)$": 1,
-     "^atlas 0\\.3\\.21 p1=2 loadA=4 w8192=1 rings=2 fz=3 rebase=13 oop=4 seed=2 born=4 tiles=1 paint=1 heights=1 fd=2 lr=1 built .*, TS3W\\.exe link stamp 0x[0-9A-F]{8}$": 1
+     "^atlas 0\\.3\\.21 p1=2 loadA=4 w8192=1 rings=2 fz=3 rebase=13 oop=4 seed=2 born=4 tiles=1 paint=1 heights=1 fd=2 lr=1 built .*, TS3W\\.exe link stamp 0x[0-9A-F]{8}$": 1,
+     "^atlas:script pkg=6ca205e2 ": 1
     },
     "logForbid": {
      "^atlas:loadA dispatch-ea ": 0,
@@ -481,7 +491,8 @@
      "^atlas:reader start lot=0x0{16} OwnReader=0 ReaderK=64 ReaderBudgetUs=2000 Verbose=0 LoaderA=1$": 1,
      "^atlas:reader hook lot=0x0{16} OwnReader=0: nothing installed \\(reader-1\\)$": 1,
      "^paged lots: LotRect=[01] \\(docs/058 G-666: distance to the lot rectangle\\)$": 1,
-     "^atlas 0\\.3\\.21 p1=2 loadA=4 w8192=1 rings=2 fz=3 rebase=13 oop=4 seed=2 born=4 tiles=1 paint=1 heights=1 fd=2 lr=1 built .*, TS3W\\.exe link stamp 0x[0-9A-F]{8}$": 1
+     "^atlas 0\\.3\\.21 p1=2 loadA=4 w8192=1 rings=2 fz=3 rebase=13 oop=4 seed=2 born=4 tiles=1 paint=1 heights=1 fd=2 lr=1 built .*, TS3W\\.exe link stamp 0x[0-9A-F]{8}$": 1,
+     "^atlas:script pkg=6ca205e2 ": 1
     },
     "logForbid": {
      "^atlas:loadA dispatch-ea ": 0,
@@ -559,7 +570,8 @@
      "^atlas:reader hook lot=0x0{16} ok at (instantiator|world-load-started), mode 1, K 64, budget 2000 us, Verbose 0 \\(reader-1\\)$": 1,
      "^atlas:reader summary lot=0x[0-9A-F]{16} run: our graph, loadA 0, ": 6,
      "^paged lots: LotRect=[01] \\(docs/058 G-666: distance to the lot rectangle\\)$": 1,
-     "^atlas 0\\.3\\.21 p1=2 loadA=4 w8192=1 rings=2 fz=3 rebase=13 oop=4 seed=2 born=4 tiles=1 paint=1 heights=1 fd=2 lr=1 built .*, TS3W\\.exe link stamp 0x[0-9A-F]{8}$": 1
+     "^atlas 0\\.3\\.21 p1=2 loadA=4 w8192=1 rings=2 fz=3 rebase=13 oop=4 seed=2 born=4 tiles=1 paint=1 heights=1 fd=2 lr=1 built .*, TS3W\\.exe link stamp 0x[0-9A-F]{8}$": 1,
+     "^atlas:script pkg=6ca205e2 ": 1
     },
     "logForbid": {
      "^atlas:loadA dispatch-ea ": 0,

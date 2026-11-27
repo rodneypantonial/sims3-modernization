@@ -359,6 +359,15 @@
    "noMatch": [
     "atlas:rebase P3: load hook 0xC6CF80 on; G map sites 5/5 (GridKeys=1); R-7 key sites 7/7 match (CellKeys=1); InferredSlots=0"
    ]
+  },
+  "^atlas:script pkg=6ca205e2 ": {
+   "match": [
+    "atlas:script pkg=6ca205e2 (script half loadA-4)"
+   ],
+   "noMatch": [
+    "atlas:script pkg=273b675c (script half loadA-4)",
+    "atlas:script pkg=8cda3053 (script half loadA-4)"
+   ]
   }
  },
  "jobs": [
@@ -394,7 +403,8 @@
      "^p1: RESULT PASS born mark lots [1-9]\\d* objects [1-9]\\d* of \\d+ candidates$": 1,
      "^atlas:born pin-summary candidates=[1-9]\\d* pinned=\\d+ skippable=[1-9]\\d*$": 1,
      "^paged lots: LotRect=[01] \\(docs/058 G-666: distance to the lot rectangle\\)$": 1,
-     "^atlas 0\\.3\\.21 p1=2 loadA=4 w8192=1 rings=2 fz=3 rebase=13 oop=4 seed=2 born=4 tiles=1 paint=1 heights=1 fd=2 lr=1 built .*, TS3W\\.exe link stamp 0x[0-9A-F]{8}$": 1
+     "^atlas 0\\.3\\.21 p1=2 loadA=4 w8192=1 rings=2 fz=3 rebase=13 oop=4 seed=2 born=4 tiles=1 paint=1 heights=1 fd=2 lr=1 built .*, TS3W\\.exe link stamp 0x[0-9A-F]{8}$": 1,
+     "^atlas:script pkg=6ca205e2 ": 1
     },
     "logForbid": {
      "^p1: DAMAGED": 0,
@@ -457,7 +467,8 @@
      "^p1: RESULT PASS born recheck lot 0x[0-9A-F]{16} objects [1-9]\\d* worth \\d+$": 1,
      "^p1: RESULT PASS born in lots [1-9]\\d* census equal [1-9]\\d* differs 0 failed 0$": 1,
      "^paged lots: LotRect=[01] \\(docs/058 G-666: distance to the lot rectangle\\)$": 1,
-     "^atlas 0\\.3\\.21 p1=2 loadA=4 w8192=1 rings=2 fz=3 rebase=13 oop=4 seed=2 born=4 tiles=1 paint=1 heights=1 fd=2 lr=1 built .*, TS3W\\.exe link stamp 0x[0-9A-F]{8}$": 1
+     "^atlas 0\\.3\\.21 p1=2 loadA=4 w8192=1 rings=2 fz=3 rebase=13 oop=4 seed=2 born=4 tiles=1 paint=1 heights=1 fd=2 lr=1 built .*, TS3W\\.exe link stamp 0x[0-9A-F]{8}$": 1,
+     "^atlas:script pkg=6ca205e2 ": 1
     },
     "logForbid": {
      "^p1: DAMAGED": 0,
@@ -539,7 +550,8 @@
      "^p1: RESULT PASS born visit lot 0x[0-9A-F]{16}$": 1,
      "^atlas:born pagein lot=0x[0-9A-F]{16} why=(?!edit town|build mode|camera near|command|future world|a Sim is on the lot)[^=]+ rc=0 .* census=equal$": 1,
      "^paged lots: LotRect=[01] \\(docs/058 G-666: distance to the lot rectangle\\)$": 1,
-     "^atlas 0\\.3\\.21 p1=2 loadA=4 w8192=1 rings=2 fz=3 rebase=13 oop=4 seed=2 born=4 tiles=1 paint=1 heights=1 fd=2 lr=1 built .*, TS3W\\.exe link stamp 0x[0-9A-F]{8}$": 1
+     "^atlas 0\\.3\\.21 p1=2 loadA=4 w8192=1 rings=2 fz=3 rebase=13 oop=4 seed=2 born=4 tiles=1 paint=1 heights=1 fd=2 lr=1 built .*, TS3W\\.exe link stamp 0x[0-9A-F]{8}$": 1,
+     "^atlas:script pkg=6ca205e2 ": 1
     },
     "logForbid": {
      "^p1: DAMAGED": 0,
@@ -601,7 +613,8 @@
      "^atlas:born pagein lot=0x[0-9A-F]{16} why=edit town rc=0 .* census=equal$": 1,
      "^p1: RESULT PASS born status lots 0$": 1,
      "^paged lots: LotRect=[01] \\(docs/058 G-666: distance to the lot rectangle\\)$": 1,
-     "^atlas 0\\.3\\.21 p1=2 loadA=4 w8192=1 rings=2 fz=3 rebase=13 oop=4 seed=2 born=4 tiles=1 paint=1 heights=1 fd=2 lr=1 built .*, TS3W\\.exe link stamp 0x[0-9A-F]{8}$": 1
+     "^atlas 0\\.3\\.21 p1=2 loadA=4 w8192=1 rings=2 fz=3 rebase=13 oop=4 seed=2 born=4 tiles=1 paint=1 heights=1 fd=2 lr=1 built .*, TS3W\\.exe link stamp 0x[0-9A-F]{8}$": 1,
+     "^atlas:script pkg=6ca205e2 ": 1
     },
     "logForbid": {
      "^p1: DAMAGED": 0,
@@ -662,7 +675,8 @@
      "^atlas:born pagein lot=0x[0-9A-F]{16} why=edit town rc=0 .* census=equal$": 1,
      "^p1: RESULT PASS born status lots 0$": 1,
      "^paged lots: LotRect=[01] \\(docs/058 G-666: distance to the lot rectangle\\)$": 1,
-     "^atlas 0\\.3\\.21 p1=2 loadA=4 w8192=1 rings=2 fz=3 rebase=13 oop=4 seed=2 born=4 tiles=1 paint=1 heights=1 fd=2 lr=1 built .*, TS3W\\.exe link stamp 0x[0-9A-F]{8}$": 1
+     "^atlas 0\\.3\\.21 p1=2 loadA=4 w8192=1 rings=2 fz=3 rebase=13 oop=4 seed=2 born=4 tiles=1 paint=1 heights=1 fd=2 lr=1 built .*, TS3W\\.exe link stamp 0x[0-9A-F]{8}$": 1,
+     "^atlas:script pkg=6ca205e2 ": 1
     },
     "logForbid": {
      "^p1: DAMAGED": 0,
@@ -723,7 +737,8 @@
      "^atlas:born manifest-written lots=[1-9]\\d* foreign=\\d+ Repro-atlas-born(-travel)?-1126\\.sims3\\\\SunsetValley\\\\born\\.[0-9a-f]{16}\\.txt$": 2,
      "^atlas:born manifest-read lots=[1-9]\\d* of [1-9]\\d* \\(foreign \\d+, not empty \\d+, not found 0\\)( nearest earlier)? Repro-atlas-born(-travel)?-1126\\.sims3\\\\SunsetValley\\\\born\\.[0-9a-f]{16}\\.txt$": 1,
      "^paged lots: LotRect=[01] \\(docs/058 G-666: distance to the lot rectangle\\)$": 1,
-     "^atlas 0\\.3\\.21 p1=2 loadA=4 w8192=1 rings=2 fz=3 rebase=13 oop=4 seed=2 born=4 tiles=1 paint=1 heights=1 fd=2 lr=1 built .*, TS3W\\.exe link stamp 0x[0-9A-F]{8}$": 1
+     "^atlas 0\\.3\\.21 p1=2 loadA=4 w8192=1 rings=2 fz=3 rebase=13 oop=4 seed=2 born=4 tiles=1 paint=1 heights=1 fd=2 lr=1 built .*, TS3W\\.exe link stamp 0x[0-9A-F]{8}$": 1,
+     "^atlas:script pkg=6ca205e2 ": 1
     },
     "logForbid": {
      "^p1: DAMAGED": 0,
@@ -787,7 +802,8 @@
      "^atlas:born pagein lot=0x[0-9A-F]{16} why=[^=]+ rc=0 .* census=equal$": 1,
      "^p1: RESULT PASS born clean files \\d+$": 1,
      "^paged lots: LotRect=[01] \\(docs/058 G-666: distance to the lot rectangle\\)$": 1,
-     "^atlas 0\\.3\\.21 p1=2 loadA=4 w8192=1 rings=2 fz=3 rebase=13 oop=4 seed=2 born=4 tiles=1 paint=1 heights=1 fd=2 lr=1 built .*, TS3W\\.exe link stamp 0x[0-9A-F]{8}$": 1
+     "^atlas 0\\.3\\.21 p1=2 loadA=4 w8192=1 rings=2 fz=3 rebase=13 oop=4 seed=2 born=4 tiles=1 paint=1 heights=1 fd=2 lr=1 built .*, TS3W\\.exe link stamp 0x[0-9A-F]{8}$": 1,
+     "^atlas:script pkg=6ca205e2 ": 1
     },
     "logForbid": {
      "^p1: DAMAGED": 0,
