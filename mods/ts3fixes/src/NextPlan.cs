@@ -101,7 +101,13 @@ namespace Ts3Fixes
         }
 
         // world load: the old world's Sims, instances and objects are gone
-        static void NextPlanWorldLoad() { sNpGaps.Clear(); sNpOurs.Clear(); sNp.Clear(); sNpLots.Clear(); sNpStart = 0; }
+        static void NextPlanWorldLoad()
+        {
+            sNpGaps.Clear(); sNpOurs.Clear(); sNp.Clear(); sNpLots.Clear(); sNpStart = 0;
+            foreach (NextPlanCore.Hist[] hs in sNpHist) foreach (NextPlanCore.Hist h in hs) h.Reset();  // diagnostic tables: reset like the NextPlanReset path
+            sNpSameHh[0] = sNpSameHh[1] = 0;
+            for (int i = 0; i < 3; i++) { sNpLevelClaims[i] = 0; sNpLevelDown[i] = 0; }
+        }
 
         static bool NpOn(Sim s, bool hh) { return ShortcutOn("nextplan") && (!hh || ShortcutOn("nextplanhh")); }
 
@@ -135,6 +141,7 @@ namespace Ts3Fixes
             NpGap g;
             if (!sNpGaps.TryGetValue(me.ObjectId.Value, out g) || g.Passed || sNpMissing.Length > 0) return false;
             g.Passed = true;  // one pass per "queue ran empty": no retry loop
+            g.Hh = IsPlayerSim(me);  // re-checked at the pass, not the value from when the queue ran empty (unknown scope = household)
             InteractionQueue q = me.InteractionQueue;
             bool idle = q != null && q.Count == 0 && q.GetCurrentInteraction() == null && q.TransitionInteraction == null && Simulator.CurrentTask == me.ObjectId && !me.HasBeenDestroyed;
             Autonomy a = me.Autonomy;
@@ -158,6 +165,7 @@ namespace Ts3Fixes
             if (h == null) { c[kNpNothing]++; return false; }
             c[kNpQueued]++;
             if (!eaNow) c[kNpDelaySkip]++;
+            if (sNpOurs.Count >= 1024) sNpOurs.Clear();  // bounded like sNpGaps; a cleared Sim just misses one drop count
             sNpOurs[me.ObjectId.Value] = h;
             sNpLast = me.FullName + " -> " + h.GetType().Name + (h.Target != null ? " on " + h.Target.GetType().Name : "") + (eaNow ? "" : " (EA's delay skipped)")
                 + " after " + (System.Environment.TickCount - g.Ms0) + " ms";
@@ -383,6 +391,7 @@ namespace Ts3Fixes
             string lv = "";
             NpLot hl;
             if (act.LotHome != null && sNpLots.TryGetValue(act.LotHome.LotId, out hl)) lv = "home contention " + NextPlanCore.LevelNames[hl.Level] + " (ratio " + hl.Ratio.ToString("0.0") + ", " + hl.Name + "); ";
+            lv += "table sizes gaps/ours/lots " + sNpGaps.Count + "/" + sNpOurs.Count + "/" + sNpLots.Count + "; ";
             lv += "household same-target picks: claimed by another Sim " + sNpSameHh[0] + ", in use by another Sim " + sNpSameHh[1] + "; claims by level low/mid/high " + sNpLevelClaims[0] + "/" + sNpLevelClaims[1] + "/" + sNpLevelClaims[2] + ", scored down " + sNpLevelDown[0] + "/" + sNpLevelDown[1] + "/" + sNpLevelDown[2] + "; ";
             return lv + "household motives mean " + (n > 0 ? (sum / n).ToString("0.0") : "?") + " min " + min.ToString("0") + " (" + n + " values); household autonomous actions done "
                 + done + " in " + hours.ToString("0.00") + " sim-h (" + (hours > 0.01f ? (done / hours).ToString("0.0") : "?") + " per sim-h)";
