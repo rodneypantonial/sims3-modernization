@@ -351,15 +351,17 @@ node --no-warnings tools/harness/cleanup.ts gate </dev/null >> $L 2>&1 || { mk "
 [ "$(git rev-parse --abbrev-ref HEAD)" = master ] || { mk "CHAIN STOP: main checkout is not on master"; wake "STOP not on master"; exit 1; }
 [ -e "$D" ] && { mk "CHAIN STOP: $D already exists"; wake "STOP snapshot dir exists"; exit 1; }
 $TC snapshot $D > $O/$C-snapshot.out 2>&1 < /dev/null || { mk "CHAIN STOP: snapshot failed, Bin unchanged"; wake "STOP snapshot"; exit 1; }
-restore() { [ -n "$RGBPID" ] && kill $RGBPID 2>/dev/null; nogame; sleep 5; $TC restore $D > $O/$C-restore.out 2>&1 < /dev/null && mk "Bin restored" || mk "WARN: Bin restore failed";
+# the trap ignores INT / TERM / HUP: a signal during its nogame / sleep would end bash before the restore (2026-11-27 track stop)
+restore() { trap '' INT TERM HUP; [ -n "$RGBPID" ] && kill $RGBPID 2>/dev/null; nogame; sleep 5; $TC restore $D > $O/$C-restore.out 2>&1 < /dev/null && mk "Bin restored" || mk "WARN: Bin restore failed";
+  for k in $D/agent-*.wt; do [ -f "$k" ] && agentout "$(cat "$k")" "$(basename "$k" .wt | sed 's/^agent-//')"; done
   $NP --unlock $N </dev/null >/dev/null 2>&1; mk "CHAIN END"; wake "DONE $N"; }
 trap restore EXIT
 agentin() { # worktree agent tag: back up the worktree's build/ts3agent.package once, install the queue's agent
   local b=$1/build/ts3agent.package bak=$D/agent-$3.bak
   mkdir -p $1/build
-  [ -f "$b" ] && cp -p "$b" "$bak"
+  [ -f "$b" ] && cp -p "$b" "$bak" && echo "$1" > $D/agent-$3.wt
   cp "$2" "$b" && cmp -s "$b" "$2"; }
-agentout() { local b=$1/build/ts3agent.package bak=$D/agent-$2.bak; [ -f "$bak" ] && cp -p "$bak" "$b" && mk "agent put back in $1"; }
+agentout() { local b=$1/build/ts3agent.package bak=$D/agent-$2.bak; [ -f "$bak" ] && ! cmp -s "$bak" "$b" && cp -p "$bak" "$b" && mk "agent put back in $1"; }
 runq() { # worktree queue agent est timeout tag [--only ids]
   local w=$1 q=$2 a=$3 e=$4 to=$5 tag=$6 name=$(basename $2 .json); shift 6
   local st; st=$($NP --bin-state $q --wt $w --stage < /dev/null 2>&1) || { mk "SKIPPED $name$tag: Bin state refused ($(echo "$st" | tail -1 | cut -c1-140))"; return 1; }; st=$(echo "$st" | tail -1)
