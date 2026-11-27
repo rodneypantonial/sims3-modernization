@@ -29,6 +29,9 @@
 // worktree's tools/harness/queues/, or a path (relative to the worktree, then the main checkout). est (min): else the sum of the
 // jobs' "[est a-b min]" notes (upper bound), else refused. Times are machine-local (PHT on the test machine).
 // gate: true (a smoke the later runs depend on): when that queue does not pass (after its one rerun), the chain stops there.
+// holdOnFail (default true for atlas-* queues, false otherwise; false = opt-out, for baseline arms): a queue that does not pass
+// holds the chain at once: no auto rerun, probe-out/queue/<night>.held names the queue and its failed jobs, the chain exits
+// through its trap (Bin restored). Fix-triage-test cycles (2026-11-27): fix, rerun the smallest failing job, then start the rest.
 //
 // Preflight (each a refusal line): worktree + game-copy junction; every pinned file (asi, fixesPackage, agent) passes
 // `builds.ts check`; the agent package per queue (queue/job key agentPackage, else the newest builds.json ts3agent entry built on
@@ -37,7 +40,7 @@
 // logRequire regex has regexCases that pass; notes that say a job FAILs by design need expectFail; the disk gate; the total est
 // fits before the cutoff; the generated script has no rm/del/elevation and feeds every child /dev/null.
 import { execFileSync, spawn } from 'node:child_process';
-import { appendFileSync, copyFileSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, symlinkSync, unlinkSync, utimesSync, writeFileSync } from 'node:fs';
+import { appendFileSync, copyFileSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, symlinkSync, unlinkSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, dirname, isAbsolute, join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
@@ -60,9 +63,9 @@ const { values } = parseArgs({ allowPositionals: true, options: {
   'bin-state': { type: 'string' }, wt: { type: 'string' }, stage: { type: 'boolean' },
   'self-check': { type: 'boolean' } } });
 
-type Run = { worktree?: string; branch?: string; queue: string; est?: number; gate?: boolean };
+type Run = { worktree?: string; branch?: string; queue: string; est?: number; gate?: boolean; holdOnFail?: boolean };
 type Plan = { night: string; cutoff: string; rgbOffUntil?: string; runs: Run[] };
-type Resolved = { wt: string; q: string; name: string; est: number; agent: string; agentWhy: string; expectFail: string[]; gate?: boolean };
+type Resolved = { wt: string; q: string; name: string; est: number; agent: string; agentWhy: string; expectFail: string[]; gate?: boolean; hold?: boolean };
 
 // ---------------------------------------------------------------- pure parts (covered by --self-check)
 // repro steps whose reply can outlast the 8 s default (profile-world.ts ag): place_objects (vbowner 11-24), travel (Rodney); the
@@ -173,6 +176,21 @@ export function unlock(file: string, night: string): boolean {
   unlinkSync(file); return true;
 }
 // job ids of FAIL / VOID / CRASH rows in queue.ts output ("HH:MM:SS queue: <id>: FAIL in 3 min ...")
+// deterministic same-build failures: a rerun of the same build gives the same result, so the chain does not rerun them
+// (2026-11-27: Atlas P1 native inspect fault 0xC0000005 in Inspect, step 'inspect io set', -99 on every run of main 0.3.21)
+// (2026-11-27: hollow until the native lot lookup lands: no native lot for the script's lots, a rerun of the same build only repeats it)
+export const NO_RERUN: RegExp[] = [/native inspect -99\b/, /native lot not found/, /no pageable lot/, /lot footprint native: leaving 0 \(window\), 0 \(R-9 cells[^\n]*first 3: none/];
+// a job's text = its rows in the .out (first "queue: <id>:" row to its FAIL row, unprefixed lines included) + its newest extraAsi
+// log (<results stem>-<id>-HHMM-atlas.log next to the "queue: results:" jsonl): lotseam's "native lot not found" is only there
+export const atlasLogOf = (out: string) => (id: string): string => {
+  const r = /queue: results: ([^,\n]+?)\.jsonl/.exec(out); if (!r) return '';
+  const dir = dirname(r[1]), stem = basename(r[1]);
+  try { const f = readdirSync(dir).filter(n => n.startsWith(`${stem}-${id}-`) && /^\d{4}-atlas\.log$/.test(n.slice(stem.length + id.length + 2))).sort().pop(); return f ? readFileSync(join(dir, f), 'latin1') : ''; } catch { return ''; }
+};
+export const noRerunJobs = (out: string, logOf: (id: string) => string = atlasLogOf(out)): string[] => [...new Set([...out.matchAll(/^\d\d:\d\d:\d\d queue: ([\w.-]+): (?:FAIL|VOID|CRASH) in [^\n]*/gm)].filter(m => {
+  const from = out.indexOf(` queue: ${m[1]}: `), blk = out.slice(from < 0 ? m.index! : Math.min(from, m.index!), m.index! + m[0].length);
+  return NO_RERUN.some(re => re.test(blk) || re.test(logOf(m[1])));
+}).map(m => m[1]))];
 export const failedJobs = (out: string): string[] => [...new Set([...out.matchAll(/^\d\d:\d\d:\d\d queue: ([\w.-]+): (?:FAIL|VOID|CRASH) in /gm)].map(m => m[1]))];
 // first-pass triage: known failure patterns of a queue's output -> class + suggested fix (the night-all-1124 failures)
 export const CLASSES: { cls: string; re: RegExp; fix: (m: RegExpMatchArray) => string }[] = [
@@ -289,7 +307,8 @@ export function preflight(plan: Plan, now = new Date()): { problems: string[]; n
       if (bad.length) problems.push(`${at}: dry-run: ${bad.length} refusal line(s): ${bad[0].trim().slice(0, 160)}`);
     } catch (e: any) { problems.push(`${at}: dry-run refused: ${String(e.stderr ?? e.stdout ?? e.message).trim().split('\n').slice(-1)[0].slice(0, 200)}`); }
     if (r.gate !== undefined && typeof r.gate !== 'boolean') problems.push(`${at}: gate is true, false or left out`);
-    runs.push({ wt, q: qf, name, est: est ?? 0, agent, agentWhy: why, expectFail: expectFailIds(q), gate: r.gate === true });
+    if (r.holdOnFail !== undefined && typeof r.holdOnFail !== 'boolean') problems.push(`${at}: holdOnFail is true, false or left out`);
+    runs.push({ wt, q: qf, name, est: est ?? 0, agent, agentWhy: why, expectFail: expectFailIds(q), gate: r.gate === true, hold: holdOnFailOf(name, r.holdOnFail) });
   }
   const dup = runs.map(r => r.name).filter((n, i, a) => a.indexOf(n) !== i);
   if (dup.length) problems.push(`queue names twice (their .out files would mix): ${[...new Set(dup)].join(', ')}`);
@@ -303,14 +322,16 @@ export function preflight(plan: Plan, now = new Date()): { problems: string[]; n
   return { problems, notes, runs };
 }
 
+// holdOnFail: the plan row's value, else on for Atlas queues (atlas-*), off for the rest
+export const holdOnFailOf = (queue: string, v?: boolean): boolean => v ?? /^atlas-/.test(queue);
 const posix = (p: string) => process.platform === 'win32' ? p.replace(/\\/g, '/').replace(/^([A-Za-z]):/, (_, d) => `/${d.toLowerCase()}`) : p;
 export function chainScript(plan: Plan, runs: Resolved[], now = new Date(), alienfx = ''): string {
   const c = `chain-${plan.night}`, cut = Math.floor(nextAt(plan.cutoff, now).getTime() / 1000);
   const rgbUntil = plan.rgbOffUntil && alienfx ? Math.floor(nextAt(plan.rgbOffUntil, now).getTime() / 1000) : 0;
-  const rows = runs.map(r => [posix(r.wt), posix(r.q), posix(r.agent), r.est, queueTimeout(r.est), r.expectFail.join(',') || '-', r.gate ? 1 : 0].join('|')).join('\n');
+  const rows = runs.map(r => [posix(r.wt), posix(r.q), posix(r.agent), r.est, queueTimeout(r.est), r.expectFail.join(',') || '-', r.gate ? 1 : 0, r.hold ? 1 : 0].join('|')).join('\n');
   return `#!/bin/bash
 # ${plan.night}: generated by tools/harness/night-plan.ts (${now.toISOString()}); do not edit, regenerate with --write.
-# Fields: worktree|queue|agent|est min|timeout min (2x est, >= 30)|expectFail ids. Bin restore if killed: node tools/turbo-compat.ts restore probe-out/${c}
+# Fields: worktree|queue|agent|est min|timeout min (2x est, >= 30)|expectFail ids|gate|holdOnFail. Bin restore if killed: node tools/turbo-compat.ts restore probe-out/${c}
 M=${posix(M)}
 cd $M || exit 1
 export TS3_CHAIN=${c} TS3_NIGHT=1 TS3_AGENT_WAIT_S=900
@@ -336,15 +357,17 @@ node --no-warnings tools/harness/cleanup.ts gate </dev/null >> $L 2>&1 || { mk "
 [ "$(git rev-parse --abbrev-ref HEAD)" = master ] || { mk "CHAIN STOP: main checkout is not on master"; wake "STOP not on master"; exit 1; }
 [ -e "$D" ] && { mk "CHAIN STOP: $D already exists"; wake "STOP snapshot dir exists"; exit 1; }
 $TC snapshot $D > $O/$C-snapshot.out 2>&1 < /dev/null || { mk "CHAIN STOP: snapshot failed, Bin unchanged"; wake "STOP snapshot"; exit 1; }
-restore() { [ -n "$RGBPID" ] && kill $RGBPID 2>/dev/null; nogame; sleep 5; $TC restore $D > $O/$C-restore.out 2>&1 < /dev/null && mk "Bin restored" || mk "WARN: Bin restore failed";
+# the trap ignores INT / TERM / HUP: a signal during its nogame / sleep would end bash before the restore (2026-11-27 track stop)
+restore() { trap '' INT TERM HUP; [ -n "$RGBPID" ] && kill $RGBPID 2>/dev/null; nogame; sleep 5; $TC restore $D > $O/$C-restore.out 2>&1 < /dev/null && mk "Bin restored" || mk "WARN: Bin restore failed";
+  for k in $D/agent-*.wt; do [ -f "$k" ] && agentout "$(cat "$k")" "$(basename "$k" .wt | sed 's/^agent-//')"; done
   $NP --unlock $N </dev/null >/dev/null 2>&1; mk "CHAIN END"; wake "DONE $N"; }
 trap restore EXIT
 agentin() { # worktree agent tag: back up the worktree's build/ts3agent.package once, install the queue's agent
   local b=$1/build/ts3agent.package bak=$D/agent-$3.bak
   mkdir -p $1/build
-  [ -f "$b" ] && cp -p "$b" "$bak"
+  [ -f "$b" ] && cp -p "$b" "$bak" && echo "$1" > $D/agent-$3.wt
   cp "$2" "$b" && cmp -s "$b" "$2"; }
-agentout() { local b=$1/build/ts3agent.package bak=$D/agent-$2.bak; [ -f "$bak" ] && cp -p "$bak" "$b" && mk "agent put back in $1"; }
+agentout() { local b=$1/build/ts3agent.package bak=$D/agent-$2.bak; [ -f "$bak" ] && ! cmp -s "$bak" "$b" && cp -p "$bak" "$b" && mk "agent put back in $1"; }
 runq() { # worktree queue agent est timeout tag [--only ids]
   local w=$1 q=$2 a=$3 e=$4 to=$5 tag=$6 name=$(basename $2 .json); shift 6
   local st; st=$($NP --bin-state $q --wt $w --stage < /dev/null 2>&1) || { mk "SKIPPED $name$tag: Bin state refused ($(echo "$st" | tail -1 | cut -c1-140))"; return 1; }; st=$(echo "$st" | tail -1)
@@ -361,12 +384,15 @@ runq() { # worktree queue agent est timeout tag [--only ids]
   node --no-warnings tools/harness/night-plan.ts --triage --night $N --name $name$tag --out $O/$C-$name$tag.out --est $e --minutes $min --rc $rc < /dev/null >> $L 2>&1
   return $rc
 }
-echo "$RUNS" | while IFS='|' read -r w q a e to xf g; do
+echo "$RUNS" | while IFS='|' read -r w q a e to xf g h; do
   name=$(basename $q .json)
   [ $(date +%s) -ge $CUT ] && { mk "SKIPPED $name: past the ${plan.cutoff} cutoff"; continue; }
   [ $(( $(date +%s) + e * 60 )) -gt $(( CUT + 1800 )) ] && { mk "SKIPPED $name: est \${e}m runs > 30 min past the cutoff"; continue; }
   (cd $w && timeout 180 node --no-warnings tools/harness/queue.ts $q --dry-run < /dev/null > $O/$C-dry-$name.out 2>&1) || { mk "SKIPPED $name: dry-run refused ($(tail -1 $O/$C-dry-$name.out | cut -c1-100))"; wake "FAIL $name dry-run refused"; continue; }
   runq $w $q $a $e $to ""; rc=$?
+  if [ "$h" = 1 ] && [ $rc -ne 0 ]; then # holdOnFail: no auto rerun, nothing after it; the .held file names what failed
+    echo "$(ts) $name rc $rc: $(grep -oE 'queue: \\S+: (FAIL|N/A|VOID|CRASH|KILLED) in' $O/$C-$name.out | cut -d' ' -f2 | tr -d ':' | tr '\\n' ' ')" > $O/$N.held
+    mk "CHAIN HOLD: $name did not pass (rc $rc): no auto rerun, the runs after it are not started (holdOnFail: fix, rerun the failed job, then the rest)"; wake "HOLD $name"; exit 3; fi
   # one rerun of the FAIL/VOID/CRASH jobs only (expectFail ids never), never the whole queue
   ids=$(node --no-warnings tools/harness/night-plan.ts --triage --night $N --name $name --out $O/$C-$name.out --est $e --minutes 0 --rc 0 --rerun-ids "$xf" < /dev/null 2>/dev/null | tail -1)
   if [ -n "$ids" ] && [ "$ids" != "-" ] && [ $(date +%s) -lt $CUT ]; then
@@ -385,7 +411,8 @@ function triageCmd() {
   const n = values.night!, out = values.out!, txt = existsSync(out) ? readFileSync(out, 'latin1') : '';
   if (values['rerun-ids'] !== undefined) { // rerun list only: failed ids minus expectFail ids ("-" = none)
     const skip = new Set(values['rerun-ids'].split(',').filter(x => x && x !== '-'));
-    console.log(failedJobs(txt).filter(id => !skip.has(id)).join(',') || '-');
+    const det = new Set(noRerunJobs(txt));
+    console.log(failedJobs(txt).filter(id => !skip.has(id) && !det.has(id)).join(',') || '-');
     return;
   }
   const t = triage(txt, { est: Number(values.est), minutes: Number(values.minutes), rc: Number(values.rc) });
@@ -445,9 +472,25 @@ function selfCheck() {
   assert.deepEqual(scriptProblems(sh), []);
   { // gate: its row carries 1, a failed gate (after its rerun) stops the loop and the script, no DONE line
     const g = chainScript({ night: 'night-test', cutoff: '07:45', runs: [] }, [{ ...runs[0], gate: true }], now, '');
-    assert.match(g, /RUNS=".*\|20\|40\|off\|1"/); assert.match(g, /if \[ "\$g" = 1 \] && \[ \$rc -ne 0 \]; then mk "CHAIN STOP: gate/);
+    assert.match(g, /RUNS=".*\|20\|40\|off\|1\|0"/); assert.match(g, /if \[ "\$g" = 1 \] && \[ \$rc -ne 0 \]; then mk "CHAIN STOP: gate/);
     assert.ok(g.includes('exit 3; fi\ndone\n[ $' + '{PIPESTATUS[1]} -eq 3 ] && exit 1\nmk ') && g.includes('-rerun --only $ids; rc=$?'), 'gate after the rerun, script exits');
     assert.deepEqual(scriptProblems(g), []);
+  }
+  { // holdOnFail: atlas-* rows default on, opt-out false; a held row stops before the rerun, writes <night>.held, exits like a gate
+    assert.equal(holdOnFailOf('atlas-lotseam-1127'), true); assert.equal(holdOnFailOf('atlas-lotseam-1127', false), false);
+    assert.equal(holdOnFailOf('loadprof-switch-1126'), false); assert.equal(holdOnFailOf('loadprof-switch-1126', true), true);
+    const h = chainScript({ night: 'night-test', cutoff: '07:45', runs: [] }, [{ ...runs[0], hold: true }], now, '');
+    assert.match(h, /RUNS=".*\|20\|40\|off\|0\|1"/); assert.match(h, /read -r w q a e to xf g h; do/);
+    const hi = h.indexOf('CHAIN HOLD: $name'), ri = h.indexOf('--rerun-ids'), ru = h.indexOf('runq $w $q $a $e $to ""; rc=$?');
+    assert.ok(ru > 0 && ru < hi && hi < ri, 'hold check after the first run, before the rerun');
+    assert.ok(h.includes('> $O/$N.held') && h.includes("grep -oE 'queue: \\S+: (FAIL|N/A|VOID|CRASH|KILLED) in'"), '.held file with the failed ids');
+    assert.match(chainScript({ night: 'night-test', cutoff: '07:45', runs: [] }, runs, now, ''), /RUNS=".*\|off\|0\|0"/, 'no hold: 0');
+    assert.deepEqual(scriptProblems(h), []);
+    try { execFileSync('bash', ['-n'], { input: h, stdio: ['pipe', 'ignore', 'pipe'], timeout: 30000 }); } catch (e: any) { if (e.code !== 'ENOENT') assert.fail(`bash -n: ${e.stderr}`); }
+    // the .held id list from real queue.ts rows: FAIL ids only (an N/A row has no " in "), never PASS
+    const rows = '11:01:04 queue: atlas-sealocal-load-a-8192: FAIL in 6.6 min | FAIL: step failed\n11:08:04 queue: atlas-sealocal-frames-a-8192: N/A: save AtlasSea-8192-1127 missing in Saves/\n11:09:00 queue: ok-sv: PASS in 1 min\n';
+    try { const o = execFileSync('bash', ['-c', "grep -oE 'queue: \\S+: (FAIL|N/A|VOID|CRASH|KILLED) in' | cut -d' ' -f2 | tr -d ':' | tr '\\n' ' '"], { input: rows, encoding: 'utf8', timeout: 30000 });
+      assert.equal(o.trim(), 'atlas-sealocal-load-a-8192', 'FAIL id only'); } catch (e: any) { if (e.code !== 'ENOENT') throw e; }
   }
   // Bin state per queue: declared, unknown, staged, undeclared; the chain asks night-plan and puts apex back after a queue
   const ST = ['base', 'apex', 'apex-rewind', 'apex-oop-atlas'], H = 'a'.repeat(64);
@@ -477,7 +520,7 @@ function selfCheck() {
   assert.match(sh, /st=\$\(\$NP --bin-state \$q --wt \$w --stage < \/dev\/null 2>&1\) \|\| \{ mk "SKIPPED/, 'state from night-plan, refused = skipped');
   assert.ok(!/case "\$st"/.test(sh), 'no apex|apex-rewind whitelist forcing apex');
   assert.ok(sh.indexOf('$TC state $D $st') < sh.indexOf('queue.ts $q "$@"') && sh.indexOf('queue.ts $q "$@"') < sh.indexOf('$TC state $D apex >'), 'state before the queue, apex after');
-  assert.match(sh, /RUNS=".*\|20\|40\|off\|0"/); assert.match(sh, /setall=0,0,0 setdim=0/); assert.match(sh, /trap restore EXIT/); assert.match(sh, /--rerun-ids "\$xf"/); assert.ok(sh.includes('queue.ts $q "$@" > $O/$C-$name$tag.out 2>'), 'fresh .out per run: a rerun chain of the same night must not rerun old FAIL ids');
+  assert.match(sh, /RUNS=".*\|20\|40\|off\|0\|0"/); assert.match(sh, /setall=0,0,0 setdim=0/); assert.match(sh, /trap restore EXIT/); assert.match(sh, /--rerun-ids "\$xf"/); assert.ok(sh.includes('queue.ts $q "$@" > $O/$C-$name$tag.out 2>'), 'fresh .out per run: a rerun chain of the same night must not rerun old FAIL ids');
   // chain lock: taken before nogame / wait-job-end, released by the EXIT traps
   assert.ok(sh.indexOf('$NP --lock $N') > 0 && sh.indexOf('$NP --lock $N') < sh.indexOf('\nnogame;'), 'lock before the nogame wait');
   assert.match(sh, /restore\(\) \{[^}]*\$NP --unlock \$N/);
@@ -500,6 +543,25 @@ function selfCheck() {
   } finally { rmSync(td, { recursive: true, force: true }); }
   try { execFileSync('bash', ['-n'], { input: sh, stdio: ['pipe', 'ignore', 'pipe'], timeout: 30000 }); } catch (e: any) { if (e.code !== 'ENOENT') assert.fail(`bash -n: ${e.stderr}`); }
   // triage: the night-all-1124 lines
+  { const o = '08:45:11 queue: atlas-main-smoke-on-sv: FAIL in 2.3 min | FAIL: reflect_call failed: {"result":"p1: RESULT FAIL native inspect -99, inspect lots 93 pageable 0"}\n08:12:39 queue: atlas-main20c-smoke-lotseam-sv: FAIL in 2.8 min | FAIL: atlas.log log rules: x\n08:13:00 queue: ok-job: PASS in 1 min\n';
+    assert.deepEqual(noRerunJobs(o), ['atlas-main-smoke-on-sv'], 'the P1 inspect fault row is not rerun');
+    assert.deepEqual(failedJobs(o).filter(id => !noRerunJobs(o).includes(id)), ['atlas-main20c-smoke-lotseam-sv'], 'other FAILs still rerun');
+    assert.deepEqual(noRerunJobs('08:45:11 queue: j: FAIL in 2 min | FAIL: p1: RESULT FAIL native inspect -990\n'), [], 'only -99 itself');
+    // the real main20h line: unprefixed, between the job's rows and its FAIL row
+    const p = '09:16:24 queue: atlas-main-smoke-on-sv-20h: extraAsi Bin/atlas.asi\n09:18:00 FAIL: reflect_call failed: {"result":"p1: RESULT REFUSED no pageable lot in this world right now"}\n09:18:04 queue: atlas-main-smoke-on-sv-20h: FAIL in 2.3 min | x\n09:19:00 queue: other-sv: extraAsi Bin/atlas.asi\n09:20:00 queue: other-sv: FAIL in 1 min | FAIL: frame gap\n';
+    assert.deepEqual(noRerunJobs(p, () => ''), ['atlas-main-smoke-on-sv-20h'], 'no pageable lot in the job block: no rerun; the next job is not tainted');
+    // the real lotseam line lives only in the job's atlas.log
+    const ls = '09:23:14 queue: atlas-lotseam-r9-cells-sv: FAIL in 2.4 min | FAIL: atlas.log log rules: extraAsi log /^atlas:rebase lot footprint native/ 0 lines (want >= 1)\n09:25:51 queue: atlas-lotseam-oneway-sv: FAIL in 2.5 min | FAIL: atlas.log log rules: y\n';
+    const lg: Record<string, string> = { 'atlas-lotseam-r9-cells-sv': "atlas:rebase hub: RESULT CHECKED rebase slidecheck 0 512: native code -9 (refused), hub refuses: lot-in-leaving-strip: lot 0x0908001FDB5CDC40 'Stoney Falls': native lot not found; nothing written\n", 'atlas-lotseam-oneway-sv': 'atlas:rebase lot footprint native: leaving 0 (window)\n' };
+    assert.deepEqual(noRerunJobs(ls, id => lg[id] ?? ''), ['atlas-lotseam-r9-cells-sv'], 'native lot not found in the atlas.log: no rerun; a log without it still reruns');
+    lg['atlas-lotseam-oneway-sv'] = 'atlas:rebase lot footprint native: leaving 0 (window), 0 (R-9 cells, R-8 off), origin test misses 0, int bounds inside the corner box 0/0; world lot not listed; first 3: none\n';
+    assert.deepEqual(noRerunJobs(ls, id => lg[id] ?? ''), ['atlas-lotseam-r9-cells-sv', 'atlas-lotseam-oneway-sv'], 'the empty native lot list (the real oneway line): no rerun');
+    assert.deepEqual(noRerunJobs(ls, () => 'atlas:rebase lot footprint native: leaving 2 (window), 0 (R-9 cells), origin test misses 0; first 3: 0x1 [0 0 1 1]\n'), [], 'native lots found: reruns');
+    const td2 = mkdtempSync(join(tmpdir(), 'nr-'));
+    try { writeFileSync(join(td2, 'q-2026-11-27-j-sv-0920-atlas.log'), 'old\n'); writeFileSync(join(td2, 'q-2026-11-27-j-sv-0931-atlas.log'), 'native lot not found\n'); writeFileSync(join(td2, 'q-2026-11-27-j-sv2-0931-atlas.log'), 'x\n');
+      const lo = atlasLogOf(`09:40:00 queue: results: ${join(td2, 'q-2026-11-27.jsonl')}, other.csv\n`);
+      assert.equal(lo('j-sv'), 'native lot not found\n', 'newest log of that id'); assert.equal(lo('nope'), ''); assert.equal(atlasLogOf('no results line')('j-sv'), ''); }
+    finally { rmSync(td2, { recursive: true, force: true }); } }
   assert.deepEqual(failedJobs('18:42:44 queue: bp-cullrace-smoke: FAIL in 0 min | x\n18:44:48 queue: ip-c: PASS in 3 min\n21:12:13 queue: bp-l: CRASH in 11 min | y\n'), ['bp-cullrace-smoke', 'bp-l']);
   const cls = (out: string, o = { est: 30, minutes: 20, rc: 1 }) => triage(out, o);
   assert.deepEqual(cls('18:42:44 queue: bp-c: FAIL in 0 min | FAIL: asi missing: game-copy/ts3native.asi.cullrace1 (refused before touching the game)').classes, ['setup: build file missing']);
