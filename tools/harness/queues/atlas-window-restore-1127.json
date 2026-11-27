@@ -1,5 +1,5 @@
 {
-  "note": "atlas-window-restore-1127: Boundless Atlas docs/022 §8.8.18 window restore at load (G-606), live comparison: a save with a planted shift (-256, 0) reloaded equals the world built at the shifted origin, hashes per structure over the whole window. boundless-atlas feature/rebase-window-restore-1127 992210f (Atlas 0.3.16 + window restore, rebase=10). Job 1 window half on the generated set AtlasStripSet (plant, save, reload), job 2 reference half on AtlasStrip_8192.world; then node tools/strip-compare.ts <job 1 atlas.log> <job 2 atlas.log>. Needs queue key extraAsi, game-copy/atlas-wr-1127/atlas.asi (sha256 pinned), game-copy/mod-sets/atlas-wr-1127, AtlasStrip_8192.world and the AtlasStripSet set plus strip pack installed (as atlas-rebase-strip-compare-1127). Dry run validated only; not run (written 2026-11-27).",
+  "note": "atlas-window-restore-1127: Boundless Atlas docs/022 §8.8.18 window restore at load (G-606), live comparison: a save with a planted shift (-256, 0) reloaded equals the world built at the shifted origin, hashes per structure over the whole window. boundless-atlas feature/rebase-window-restore-1127 8536e4c (Atlas 0.3.16 + window restore, R-9 leaving column split and held re-entry, rebase=10). Job 1 window half on the generated set AtlasStripSet (plant, save, reload), job 2 reference half on AtlasStrip_8192.world; then node tools/strip-compare.ts <job 1 atlas.log> <job 2 atlas.log>. Needs queue key extraAsi, game-copy/atlas-wr-1127/atlas.asi (sha256 pinned), game-copy/mod-sets/atlas-wr-1127, AtlasStrip_8192.world and the AtlasStripSet set plus strip pack installed (as atlas-rebase-strip-compare-1127). Dry run validated only; not run (written 2026-11-27).",
   "agentPackage": "game-copy/ts3agent.package.m1126",
   "stopQueueOnFail": true,
   "regexCases": {
@@ -132,12 +132,12 @@
         "atlas 0.3.15 p1=0 rebase=10"
       ]
     },
-    "^atlas:rebase window restore: WindowRestore=1, sites 14/14, ": {
+    "^atlas:rebase window restore: WindowRestore=1, sites 17/17, ": {
       "match": [
-        "atlas:rebase window restore: WindowRestore=1, sites 14/14, H1 0xC6D16E H1b 0xC6AFCD H2 0xC6D3E4 patched; held roads refuse the restore (InferredSlots=0)"
+        "atlas:rebase window restore: WindowRestore=1, sites 17/17, H1 0xC6D16E H1b 0xC6AFCD H2 0xC6D3E4 patched; held roads refuse the restore (InferredSlots=0)"
       ],
       "noMatch": [
-        "atlas:rebase window restore off: sites 13/14, needs H1 push of world init 0xC622D0",
+        "atlas:rebase window restore off: sites 16/17, needs H1 push of world init 0xC622D0",
         "atlas:rebase window restore: WindowRestore=0 (a load of a slid save is marked damaged by WindowCheck)"
       ]
     },
@@ -228,7 +228,7 @@
   "jobs": [
     {
       "id": "atlas-window-restore-load",
-      "note": "[est 25 min] Atlas docs/022 §8.8.18 window restore, window half, on AtlasStripSet.world: rebase restoreplant -256 0 (test only), save AtlasWinRestore, reload it with [Rebase] WindowRestore=1 StripPack=AtlasStripSet StripProve=1. Pass: sites 14/14, plant and map saved, restore PASS (-256, 0), R-9 builds 8 cells with 0 differences, H2 scan ok, seven hash lines over 64 cells. Then: node tools/strip-compare.ts <this atlas.log> <atlas-window-restore-ref atlas.log> must say RESULT equal. Depends on the AtlasStripSet set and strip pack (as atlas-rebase-r9-compare-window). No household; one scratch save.",
+      "note": "[est 25 min] Atlas docs/022 §8.8.18 window restore, window half, on AtlasStripSet.world: rebase restoreplant -256 0 (test only), save AtlasWinRestore, reload it with [Rebase] WindowRestore=1 StripPack=AtlasStripSet StripProve=1. Pass: sites 17/17, plant and map saved, restore PASS (-256, 0), R-9 builds 8 cells with 0 differences, H2 scan ok, seven hash lines over 64 cells. Then: node tools/strip-compare.ts <this atlas.log> <atlas-window-restore-ref atlas.log> must say RESULT equal. Depends on the AtlasStripSet set and strip pack (as atlas-rebase-r9-compare-window). No household; one scratch save.",
       "asi": "game-copy/ts3native.asi.m1126b",
       "iniBase": "game-copy/ts3native.ini.m1126b",
       "fixesPackage": "game-copy/ts3fixes.package.m1126b",
@@ -239,7 +239,7 @@
       "ini": {
         "Rewind.Park": 1
       },
-      "pinReason": "master set m1126b (0.36.306-m1126b asi + ini, ts3fixes m1126b, agent m1126); no sims3-modernization code change in this lane. Job ini: Rewind.Park=1; [MonoThread] Mode as m1126b ships it. Extra module: boundless-atlas feature/rebase-window-restore-1127 992210f (Atlas 0.3.16 + window restore, rebase=10), game-copy/atlas-wr-1127/atlas.asi (bytes pinned by extraAsi.sha256), script half as mod set game-copy/mod-sets/atlas-wr-1127 ('rebase striphash', 'rebase restoreplant').",
+      "pinReason": "master set m1126b (0.36.306-m1126b asi + ini, ts3fixes m1126b, agent m1126); no sims3-modernization code change in this lane. Job ini: Rewind.Park=1; [MonoThread] Mode as m1126b ships it. Extra module: boundless-atlas feature/rebase-window-restore-1127 8536e4c (Atlas 0.3.16 + window restore, R-9 leaving column split and held re-entry, rebase=10), game-copy/atlas-wr-1127/atlas.asi (bytes pinned by extraAsi.sha256), script half as mod set game-copy/mod-sets/atlas-wr-1127 ('rebase striphash', 'rebase restoreplant').",
       "save": "menu",
       "gameArgs": [
         "-disablestoryprogression"
@@ -247,7 +247,7 @@
       "timeoutMin": 60,
       "extraAsi": {
         "asi": "game-copy/atlas-wr-1127/atlas.asi",
-        "sha256": "947b5a502c2945a7f6506bdfb0b1fa3df797221abcc3605f7fe9711afa903827",
+        "sha256": "3c42c4809afdd62ae95841e346175da47c6834aacf19b7b19951d15da3c5874f",
         "ini": {
           "WorldSize.PhysicsRootM": 0,
           "PagedLots.Probe": 1,
@@ -269,7 +269,7 @@
           "^atlas:rebase self-check: PASS \\(\\d+ checks, 0 failed\\)$": 1,
           "^atlas:icalls ready 3: groups 0x[0-9A-F]{4}$": 1,
           "^atlas:rebase R-9: StripBuild=1, EA builders 12/12 match; strip pack .*AtlasStripSet\\.strip\\.package; StripProve=1 ": 1,
-          "^atlas:rebase window restore: WindowRestore=1, sites 14/14, ": 1,
+          "^atlas:rebase window restore: WindowRestore=1, sites 17/17, ": 1,
           "^atlas:rebase hub: RESULT CHECKED rebase restoreplant: ": 1,
           "^atlas:rebase window restore: TEST PLANT: the next window save writes shift \\(-256, 0\\)": 1,
           "^atlas:rebase window restore: map saved key [0-9a-f]{16} shift \\(-256, 0\\) grid 8 x 8, held 0 \\(TEST PLANT\\)$": 1,
@@ -313,7 +313,7 @@
       "defaultIni": {
         "Config.SceneQuadTree": "8192,512,8"
       },
-      "pinReason": "master set m1126b (0.36.306-m1126b asi + ini, ts3fixes m1126b, agent m1126); no sims3-modernization code change in this lane. Job ini: Rewind.Park=1; [MonoThread] Mode as m1126b ships it. Extra module: boundless-atlas feature/rebase-window-restore-1127 992210f (Atlas 0.3.16 + window restore, rebase=10), game-copy/atlas-wr-1127/atlas.asi (bytes pinned by extraAsi.sha256), script half as mod set game-copy/mod-sets/atlas-wr-1127 ('rebase striphash', 'rebase restoreplant').",
+      "pinReason": "master set m1126b (0.36.306-m1126b asi + ini, ts3fixes m1126b, agent m1126); no sims3-modernization code change in this lane. Job ini: Rewind.Park=1; [MonoThread] Mode as m1126b ships it. Extra module: boundless-atlas feature/rebase-window-restore-1127 8536e4c (Atlas 0.3.16 + window restore, R-9 leaving column split and held re-entry, rebase=10), game-copy/atlas-wr-1127/atlas.asi (bytes pinned by extraAsi.sha256), script half as mod set game-copy/mod-sets/atlas-wr-1127 ('rebase striphash', 'rebase restoreplant').",
       "save": "menu",
       "gameArgs": [
         "-disablestoryprogression"
@@ -321,7 +321,7 @@
       "timeoutMin": 45,
       "extraAsi": {
         "asi": "game-copy/atlas-wr-1127/atlas.asi",
-        "sha256": "947b5a502c2945a7f6506bdfb0b1fa3df797221abcc3605f7fe9711afa903827",
+        "sha256": "3c42c4809afdd62ae95841e346175da47c6834aacf19b7b19951d15da3c5874f",
         "ini": {
           "World8192.Routing": 1,
           "World8192.PaintIndex": 1,
