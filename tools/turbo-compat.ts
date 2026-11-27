@@ -174,8 +174,9 @@ function buildFork() {
   if (existsSync(dxvk)) { mkdirSync(join(rb, 'out', 'package', '.trex'), { recursive: true }); copyFileSync(dxvk, join(rb, 'out', 'package', '.trex', 'd3d9vk_x64.dll')); }
   const log = join(REWIND, `build-${FORK.sha.slice(0, 8)}.log`);
   say(`build: ${FORK.branch} ${FORK.sha.slice(0, 8)} -> ${rb}\\out (one CPU, log ${log})`);
-  // start /affinity 1: ninja's jobs share one core, so a running timing job keeps its CPUs
-  execFileSync('cmd', ['/d', '/c', `start "" /wait /low /affinity 1 cmd /d /c "cd /d "${rb}" && set "PATH=${venv};%PATH%" && call build.cmd && call test-rewind.cmd > "${log}" 2>&1"`],
+  // start /affinity 1: ninja's jobs share one core, so a running timing job keeps its CPUs. .\ because cmd does not look in
+  // the current folder when NoDefaultCurrentDirectoryInExePath is set (agent shells set it): 'build.cmd' is not recognized
+  execFileSync('cmd', ['/d', '/c', `start "" /wait /low /affinity 1 cmd /d /c "cd /d "${rb}" && set "PATH=${venv};%PATH%" && call .\\build.cmd && call .\\test-rewind.cmd > "${log}" 2>&1"`],
     { stdio: 'inherit', timeout: 3600000, windowsVerbatimArguments: true });
   if (!/rewind tests passed/.test(readFileSync(log, 'utf8'))) throw new Error(`build: offline rewind tests did not pass, see ${log}`);
   say('build: pair built, rewind tests passed');
