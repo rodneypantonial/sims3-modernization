@@ -176,6 +176,10 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kRhSkipHhUnseen value="False" />
     <kLineSwitchPc value="False" />
     <kBookSkipUnseen value="True" />
+    <kAlibiWalk value="False" />
+    <kAlibiWalkLog value="False" />
+    <kAlibiWalkMinM value="60" />
+    <kAlibiWalkTailM value="10" />
     <kTermLenGuard value="True" />
     <kBookSkipHhUnseen value="False" />
     <kGymTwin value="True" />
