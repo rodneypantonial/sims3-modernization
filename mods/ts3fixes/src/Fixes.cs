@@ -311,6 +311,7 @@ namespace Ts3Fixes
             ApplyPetPoolGhost();   // docs/588 B10 §19
             ApplyEatPostOnce();   // docs/589 B11 §1
             ApplyMotiveMultOnce();   // docs/589 B11 §2
+            ApplyTermLenGuard();     // docs/692 §2 (TermLenGuard.cs): termlenguard, off; its decay step is in ApplyMotiveMultOnce's hook
             ApplyFightBroadcastEnd();   // docs/589 B11 §3
             ApplyReactionCopy();   // docs/589 B11 §4
             ApplyCarpoolSchoolSkip();   // docs/589 B11 §5
@@ -1759,6 +1760,8 @@ namespace Ts3Fixes
         // would; bookskip NPC / household / seen kept / would / no spot; gymtwin switched / would / unseen at once; servingsharehhunseen runs;
         // slidehang ended NPC / household / would / kept; errors; line waits begun unseen / their sim-min x10; rhdoor waits begun unseen /
         // their sim-min x10; 4804-4819 spare.
+        // [4904-4908] termlenguard (TermLenGuard.cs, docs/692 §2): decay updates / test adjustments / skipped-class grants
+        // guarded / would guard (off) / errors; 4900-4903 dnpcostlog on the combo branch; 4909-4919 spare.
         const int kCounterSlots = 4940;
         static int[] sCountersCache;
         static int[] PatchCounters()
@@ -2523,6 +2526,7 @@ namespace Ts3Fixes
                 case "petpoolghost": return Instantiator.kPetPoolGhost;
                 case "eatpostonce": return Instantiator.kEatPostOnce;
                 case "motivemultonce": return Instantiator.kMotiveMultOnce;
+                case "termlenguard": return Instantiator.kTermLenGuard;  // TermLenGuard.cs (docs/692 §2): academic multipliers with an out-of-range term length / course load count as 1 instead of throwing (Sim reset), every Sim, off
                 case "fightbroadcastend": return Instantiator.kFightBroadcastEnd;
                 case "reactioncopy": return Instantiator.kReactionCopy;
                 case "carpoolschoolskip": return Instantiator.kCarpoolSchoolSkip;
