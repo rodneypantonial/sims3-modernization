@@ -1,6 +1,6 @@
 {
   "note": "Dalexlol import batch (#739 harvestextras/chessdefeated, #731 petfireplan), 2026-11-27. WRITTEN, DRY-RUN ONLY, NOT RUN: game chains were running. fixesPackage ts3fixes.package.master-dalexlol-batch-1127 does not exist yet: the merger builds it from master + import/dalexlol-739-1127 + 731 + 740 and repins asi/ini/ts3fixes to the current master set. Three short repro jobs on release defaults (harvestextras, chessdefeated, petfireplan all ON). His own garden-tend-reset / chessdefeated-live / plant-shelter repros are in his local harness tree, not in the PRs: the *-check repros here are the in-repo ones. Run: node tools/harness/queue.ts tools/harness/queues/dalexlol-fixes-1127.json --dry-run",
-  "agentPackage": "game-copy/ts3agent.package.m1126c",
+  "agentPackage": "game-copy/ts3agent.package.master-dalexlol-batch-1127",
   "rewind": "off",
   "stopQueueOnFail": false,
   "regexCases": {},
