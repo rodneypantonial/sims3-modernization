@@ -133490,7 +133490,7 @@
         "args": {
           "path": "Atlas.SaveBracket.Status"
         },
-        "mustMatch": "^SaveGame not tried, SaveTravel not tried; gates; handlers; refused 0, travel-unrefusable 0, gate errors 0$",
+        "mustMatch": "^SaveGame not tried, SaveTravel not tried(, travel start not tried)?; gates; handlers; refused 0,( trips refused 0,)? travel-unrefusable 0, gate errors 0$",
         "hollow": "SaveBracket.Status did not answer, so the Atlas script half is not loaded",
         "note": "every switch off: no save method swapped, no gate, no handler"
       },
@@ -133504,19 +133504,22 @@
         "args": {
           "path": "Atlas.SaveBracket.Status"
         },
-        "mustMatch": "^SaveGame not tried, SaveTravel not tried; gates; handlers; refused 0, travel-unrefusable 0, gate errors 0$",
+        "mustMatch": "^SaveGame not tried, SaveTravel not tried(, travel start not tried)?; gates; handlers; refused 0,( trips refused 0,)? travel-unrefusable 0, gate errors 0$",
         "hollow": "SaveBracket.Status did not answer, so the Atlas script half is not loaded",
         "note": "still nothing swapped after play"
       }
     ],
     "regexCases": {
-      "^SaveGame not tried, SaveTravel not tried; gates; handlers; refused 0, travel-unrefusable 0, gate errors 0$": {
+      "^SaveGame not tried, SaveTravel not tried(, travel start not tried)?; gates; handlers; refused 0,( trips refused 0,)? travel-unrefusable 0, gate errors 0$": {
         "match": [
-          "SaveGame not tried, SaveTravel not tried; gates; handlers; refused 0, travel-unrefusable 0, gate errors 0"
+          "SaveGame not tried, SaveTravel not tried; gates; handlers; refused 0, travel-unrefusable 0, gate errors 0",
+          "SaveGame not tried, SaveTravel not tried, travel start not tried; gates; handlers; refused 0, trips refused 0, travel-unrefusable 0, gate errors 0"
         ],
         "noMatch": [
           "SaveGame ok, SaveTravel ok; gates rebase(20); handlers loadA(10); refused 0, travel-unrefusable 0, gate errors 0",
-          "SaveGame not tried, SaveTravel not tried; gates; handlers; refused 1, travel-unrefusable 0, gate errors 0"
+          "SaveGame not tried, SaveTravel not tried; gates; handlers; refused 1, travel-unrefusable 0, gate errors 0",
+          "SaveGame not tried, SaveTravel not tried, travel start ok; gates; handlers; refused 0, trips refused 0, travel-unrefusable 0, gate errors 0",
+          "SaveGame not tried, SaveTravel not tried, travel start not tried; gates; handlers; refused 0, trips refused 1, travel-unrefusable 0, gate errors 0"
         ]
       }
     }
@@ -133939,7 +133942,7 @@
         "args": {
           "path": "Atlas.SaveBracket.Status"
         },
-        "mustMatch": "^SaveGame ok, SaveTravel ok; gates rebase\\(20\\); handlers loadA\\(10\\) rebase\\(30\\); refused 0, travel-unrefusable 0, gate errors 0$",
+        "mustMatch": "^SaveGame ok, SaveTravel ok(, travel start (ok|not tried))?; gates rebase\\(20\\); handlers loadA\\(10\\) rebase\\(30\\); refused 0,( trips refused 0,)? travel-unrefusable 0, gate errors 0$",
         "hollow": "SaveBracket.Status did not answer, so the Atlas script half is not loaded",
         "note": "gate rebase and handler loadA registered, nothing refused so far"
       },
@@ -134039,7 +134042,7 @@
         "args": {
           "path": "Atlas.SaveBracket.Status"
         },
-        "mustMatch": "^SaveGame ok, SaveTravel ok; gates rebase\\(20\\); handlers loadA\\(10\\) rebase\\(30\\); refused 0, travel-unrefusable 0, gate errors 0$",
+        "mustMatch": "^SaveGame ok, SaveTravel ok(, travel start (ok|not tried))?; gates rebase\\(20\\); handlers loadA\\(10\\) rebase\\(30\\); refused 0,( trips refused 0,)? travel-unrefusable 0, gate errors 0$",
         "hollow": "SaveBracket.Status did not answer, so the Atlas script half is not loaded",
         "note": "after the save and the reload: same gate and handler, 0 refused"
       }
@@ -134074,14 +134077,17 @@
       }
     ],
     "regexCases": {
-      "^SaveGame ok, SaveTravel ok; gates rebase\\(20\\); handlers loadA\\(10\\) rebase\\(30\\); refused 0, travel-unrefusable 0, gate errors 0$": {
+      "^SaveGame ok, SaveTravel ok(, travel start (ok|not tried))?; gates rebase\\(20\\); handlers loadA\\(10\\) rebase\\(30\\); refused 0,( trips refused 0,)? travel-unrefusable 0, gate errors 0$": {
         "match": [
-          "SaveGame ok, SaveTravel ok; gates rebase(20); handlers loadA(10) rebase(30); refused 0, travel-unrefusable 0, gate errors 0"
+          "SaveGame ok, SaveTravel ok; gates rebase(20); handlers loadA(10) rebase(30); refused 0, travel-unrefusable 0, gate errors 0",
+          "SaveGame ok, SaveTravel ok, travel start ok; gates rebase(20); handlers loadA(10) rebase(30); refused 0, trips refused 0, travel-unrefusable 0, gate errors 0"
         ],
         "noMatch": [
           "SaveGame not tried, SaveTravel not tried; gates; handlers; refused 0, travel-unrefusable 0, gate errors 0",
           "SaveGame ok, SaveTravel ok; gates rebase(20); handlers loadA(10); refused 0, travel-unrefusable 0, gate errors 0",
-          "SaveGame ok, SaveTravel ok; gates rebase(20); handlers loadA(10) rebase(30); refused 1, travel-unrefusable 0, gate errors 0"
+          "SaveGame ok, SaveTravel ok; gates rebase(20); handlers loadA(10) rebase(30); refused 1, travel-unrefusable 0, gate errors 0",
+          "SaveGame ok, SaveTravel ok, travel start failed: no method; gates rebase(20); handlers loadA(10) rebase(30); refused 0, trips refused 0, travel-unrefusable 0, gate errors 0",
+          "SaveGame ok, SaveTravel ok, travel start ok; gates rebase(20); handlers loadA(10) rebase(30); refused 0, trips refused 2, travel-unrefusable 0, gate errors 0"
         ]
       }
     }
@@ -137871,7 +137877,7 @@
         "args": {
           "path": "Atlas.SaveBracket.Status"
         },
-        "mustMatch": "^SaveGame ok, SaveTravel ok; gates rebase\\(20\\); handlers loadA\\(10\\) rebase\\(30\\); refused 0, travel-unrefusable 0, gate errors 0$",
+        "mustMatch": "^SaveGame ok, SaveTravel ok(, travel start (ok|not tried))?; gates rebase\\(20\\); handlers loadA\\(10\\) rebase\\(30\\); refused 0,( trips refused 0,)? travel-unrefusable 0, gate errors 0$",
         "hollow": "SaveBracket.Status did not answer, so the Atlas script half is not loaded",
         "note": "gate rebase and handler loadA registered, nothing refused so far"
       },
@@ -137971,7 +137977,7 @@
         "args": {
           "path": "Atlas.SaveBracket.Status"
         },
-        "mustMatch": "^SaveGame ok, SaveTravel ok; gates rebase\\(20\\); handlers loadA\\(10\\) rebase\\(30\\); refused 0, travel-unrefusable 0, gate errors 0$",
+        "mustMatch": "^SaveGame ok, SaveTravel ok(, travel start (ok|not tried))?; gates rebase\\(20\\); handlers loadA\\(10\\) rebase\\(30\\); refused 0,( trips refused 0,)? travel-unrefusable 0, gate errors 0$",
         "hollow": "SaveBracket.Status did not answer, so the Atlas script half is not loaded",
         "note": "after the save and the reload: same gate and handler, 0 refused"
       }
@@ -138006,14 +138012,17 @@
       }
     ],
     "regexCases": {
-      "^SaveGame ok, SaveTravel ok; gates rebase\\(20\\); handlers loadA\\(10\\) rebase\\(30\\); refused 0, travel-unrefusable 0, gate errors 0$": {
+      "^SaveGame ok, SaveTravel ok(, travel start (ok|not tried))?; gates rebase\\(20\\); handlers loadA\\(10\\) rebase\\(30\\); refused 0,( trips refused 0,)? travel-unrefusable 0, gate errors 0$": {
         "match": [
-          "SaveGame ok, SaveTravel ok; gates rebase(20); handlers loadA(10) rebase(30); refused 0, travel-unrefusable 0, gate errors 0"
+          "SaveGame ok, SaveTravel ok; gates rebase(20); handlers loadA(10) rebase(30); refused 0, travel-unrefusable 0, gate errors 0",
+          "SaveGame ok, SaveTravel ok, travel start ok; gates rebase(20); handlers loadA(10) rebase(30); refused 0, trips refused 0, travel-unrefusable 0, gate errors 0"
         ],
         "noMatch": [
           "SaveGame not tried, SaveTravel not tried; gates; handlers; refused 0, travel-unrefusable 0, gate errors 0",
           "SaveGame ok, SaveTravel ok; gates rebase(20); handlers loadA(10); refused 0, travel-unrefusable 0, gate errors 0",
-          "SaveGame ok, SaveTravel ok; gates rebase(20); handlers loadA(10) rebase(30); refused 1, travel-unrefusable 0, gate errors 0"
+          "SaveGame ok, SaveTravel ok; gates rebase(20); handlers loadA(10) rebase(30); refused 1, travel-unrefusable 0, gate errors 0",
+          "SaveGame ok, SaveTravel ok, travel start failed: no method; gates rebase(20); handlers loadA(10) rebase(30); refused 0, trips refused 0, travel-unrefusable 0, gate errors 0",
+          "SaveGame ok, SaveTravel ok, travel start ok; gates rebase(20); handlers loadA(10) rebase(30); refused 0, trips refused 2, travel-unrefusable 0, gate errors 0"
         ]
       }
     }
