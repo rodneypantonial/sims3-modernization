@@ -302,6 +302,7 @@ import { EA_PACKAGE_LOCK } from '../dump-locks.ts';
 import { MARKER } from '../publish-public.ts';
 import { clickLines, dumpHungGame, GUARD_MS, logTail, type ModeSnap, modeExit, modeSnap, noSafeButton, PKG_ABBA, pkgAbba } from './game-alive.ts';
 import { defaultBranch } from '../default-branch.ts';
+import { ATLAS_KIT_INI, selfCheck as atlasKitSelfCheck } from '../release/atlas-kit.ts';
 import { BLOCKED as EXTRA_BLOCKED, extraAsiInstall, extraIni, extraLog, extraMarker, extraOwned, extraPending, extraSweep, strayAsi, INI_BAK, iniBackupRestore, iniBackupWrite, iniLine, selfCheck as extraAsiSelfCheck } from './extra-asi.ts';
 import { BIN, s3mmFiles, EA_LAUNCHER, EA_URI, GAME_EXE, gameRunning, isSteamGame, killLeftovers, LAUNCH, logUntrackedGame, MACHINE, machineTag, relaunched, seenPids } from './game-exe.ts';
 import { checkCfg as checkFailFast, describe as describeFailFast, routingGuard, type FailFast } from './routing-failfast.ts';
@@ -575,6 +576,11 @@ export function parseQueue(json: unknown): Job[] {
       if (x.ini !== undefined && (typeof x.ini !== 'object' || x.ini === null || Array.isArray(x.ini))) throw new Error(`${at}: extraAsi.ini must be an object of "Section.Key": value`);
       for (const [k, v] of Object.entries(x.ini ?? {})) if (!/^\w+\.\w+$/.test(k) || !(typeof v === 'string' ? /^[^\r\n]*$/.test(v) : typeof v === 'number' && Number.isFinite(v))) throw new Error(`${at}: extraAsi.ini key "${k}" must be Section.Key with a one-line string or a number`);
       if (!(typeof x.sha256 === 'string' && /^[0-9a-f]{64}$/i.test(x.sha256))) throw new Error(`${at}: extraAsi.sha256 is required: 64 hex digits (the pin of the module copied into Bin)`);
+      // a release job stages Atlas as a player gets it: [Kit] Release=1 (StripProve bypasses refused, tools/release/atlas-kit.ts)
+      if (/^atlas\.asi$/i.test(name) && releaseDefaults(j as Job)) {
+        if (x.ini?.['Kit.Release'] !== undefined && x.ini['Kit.Release'] !== 1) throw new Error(`${at}: a release job stages Atlas with [Kit] Release=1 (extraAsi.ini Kit.Release is ${x.ini['Kit.Release']})`);
+        x.ini = { ...x.ini, ...ATLAS_KIT_INI };
+      }
       for (const [re, n] of Object.entries(x.logRequire ?? {})) { new RegExp(re); if (!(Number.isInteger(n) && (n as number) > 0)) throw new Error(`${at}: extraAsi.logRequire "${re}" must map to a line count >= 1`); }
       for (const [re, n] of Object.entries(x.logForbid ?? {})) { new RegExp(re); if (!(Number.isInteger(n) && (n as number) >= 0)) throw new Error(`${at}: extraAsi.logForbid "${re}" must map to an integer >= 0`); }
     }
@@ -1828,6 +1834,13 @@ if (values['self-check']) {
     for (const bad of [{ asi: 'x/ts3native.asi' }, { asi: 'x/atlas.dll' }, { asi: 'x/atlas.asi', ini: { PhysicsRootM: 1 } }, { asi: 'x/atlas.asi', logRequire: { x: 0 } }, { asi: 'x/atlas.asi', logForbid: { x: -1 } }, { asi: 'x/atlas.asi', logForbid: { x: 0.5 } }, { asi: 'x/atlas.asi', log: 1 }, {},
       { asi: '../x/atlas.asi' }, { asi: 'C:\\x\\atlas.asi' }, { asi: '/x/atlas.asi' }, { asi: 'x/atlas.asi', ini: { 'A.B': true } }, { asi: 'x/atlas.asi', ini: { 'A.B': 'a\nb' } }, { asi: 'x/atlas.asi', ini: [] }, { asi: 'x/atlas.asi', sha256: 'abc' }, { asi: 7 }]) assert.throws(() => xj(bad), /extraAsi/);
     assert.equal(xj({ asi: 'game-copy/atlas/atlas.asi', sha256: 'AB'.repeat(32), ini: { 'A.B': 'x', 'A.C': 1.5 } })[0].extraAsi!.sha256, 'AB'.repeat(32));
+    // [Kit] Release=1: added to release jobs that stage Atlas, refused when set otherwise there, left alone in test jobs
+    assert.deepEqual(xj({ asi: 'x/atlas.asi', ini: { 'A.B': 1 } }, { releaseDefaults: true })[0].extraAsi!.ini, { 'A.B': 1, 'Kit.Release': 1 });
+    assert.equal(xj({ asi: 'x/atlas.asi' }, { asi: 'game-copy/ts3native.asi.rel5' })[0].extraAsi!.ini!['Kit.Release'], 1, 'a release asi counts as a release job');
+    assert.throws(() => xj({ asi: 'x/atlas.asi', ini: { 'Kit.Release': 0 } }, { releaseDefaults: true }), /Kit\] Release=1/);
+    assert.equal(xj({ asi: 'x/atlas.asi' })[0].extraAsi!.ini, undefined, 'test jobs keep their own ini');
+    assert.equal(xj({ asi: 'x/other.asi' }, { releaseDefaults: true })[0].extraAsi!.ini, undefined, 'only Atlas gets the kit switch');
+    atlasKitSelfCheck();
     extraAsiSelfCheck(); // install, refusals, marker, sweep, Default.ini backup and read-back in a temp dir
     assert.throws(() => xj({ asi: 'x/atlas.asi', logRequire: { [re]: 1 } }, { regexCases: {} }), /no case for/);
     assert.equal(xj({ asi: 'x/atlas.asi', logRequire: { [re]: 1 } }, { regexCases: { [re]: { match: [line], noMatch: [off] } } }).length, 1);
