@@ -11131,6 +11131,16 @@
       "what": "loadprof-switch-1126",
       "at": "2026-11-26T13:23:00.291Z",
       "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\loadprof-switch-1126"
+    },
+    {
+      "id": "ledger-635",
+      "kind": "ledger",
+      "from": 635,
+      "to": 635,
+      "by": "atlas-hs1-measure-1126",
+      "what": "ts3probe test-only squeeze exception (Atlas HS-1 T1b)",
+      "at": "2026-11-26T14:35:46.221Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\s3m-atlas-hs1-measure-1126"
     }
   ]
 }
