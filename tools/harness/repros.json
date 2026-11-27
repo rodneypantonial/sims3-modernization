@@ -124898,10 +124898,10 @@
   {
     "id": "atlas-p0-load-cawstitched-4096",
     "memory": true,
-    "bug": "Boundless Atlas P0 (its docs/017): first load of the stitched 4096 m world (four 2048 m worlds' terrain joined, Atlas docs/004) as Create a World made and saved it, with one empty lot per quadrant",
+    "bug": "Boundless Atlas P0 (its docs/017): first load of the stitched 4096 m world (four 2048 m worlds' terrain joined, Atlas docs/004) as Create a World made and saved it, with the 461 kept lots of the stitcher lot table (empty, flattened) and routing rebuilt in CAW",
     "fix": "none in code (4096 m fits, Atlas docs/006); Default.ini SceneQuadTree=4096,512,7 (B5); atlas.asi loaded with PhysicsRootM=0",
     "save": "menu",
-    "note": "Not run yet. Needs AtlasCawStitchedL_4096.world in InstalledWorlds: boundless-atlas `node tools/caw/caw-run.ts tools/caw/jobs/stitched-4096-lots.json` (CAW job, about 3 min, not run yet), then `node tools/world-pack.ts pack probe-out/caw/stitched-4096-lots-<stamp>/Stitched4096L.world <s3m>/game-copy/worlds/p0/AtlasCawStitchedL_4096.world`, then `node tools/world-gen.ts install <that file>`. The lot-free save of the first stitched job (AtlasCawStitched_4096.world) is not loaded here: a world with no lots does not leave the loading screen (Atlas docs/014 §3.1). New game to live mode with no household picked: nothing is played and nothing is saved. Household rule: no household is active; nothing here changes a Sim.",
+    "note": "Not run yet. Needs AtlasCawStitchedL_4096.world in InstalledWorlds: boundless-atlas `node tools/caw/caw-run.ts tools/caw/jobs/stitched-4096-lots.json` (CAW job: 461 lots, sea 29, RebuildRoutingData, save), then `node tools/world-pack.ts pack probe-out/caw/stitched-4096-lots-<stamp>/Stitched4096L.world <s3m>/game-copy/worlds/p0/AtlasCawStitchedL_4096.world`, then `node tools/world-gen.ts install <that file>`. The lot-free save of the first stitched job (AtlasCawStitched_4096.world) is not loaded here: a world with no lots does not leave the loading screen (Atlas docs/014 §3.1). New game to live mode with no household picked: nothing is played and nothing is saved. Household rule: no household is active; nothing here changes a Sim.",
     "expect": "in_world within 10 min (the step time is the load time); 2 min of camera poses over the origin quadrant and the three far corners with the game still alive; no script error",
     "steps": [
       {
