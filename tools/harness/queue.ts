@@ -409,7 +409,7 @@ function machineCols(tag: string) { return tag ? { head: ' machine |', sep: '---
 function machineField(tag: string): { machineTag?: string } { return tag ? { machineTag: tag } : {}; }
 type Job = { id: string; note?: string; asi: string; atlasSet?: AtlasSet; extraAsi?: { asi: string; ini?: Record<string, string | number>; logRequire?: Record<string, number>; logForbid?: Record<string, number>; sha256?: string }; ini?: Record<string, string | number | boolean>; fixes?: { install?: string[]; uninstall?: string[] };
   save?: string; content?: string; ccSet?: string | string[]; ccLots?: string; modSet?: string; run: { repro?: string; saveReload?: string[]; script?: string[]; matrix?: string[]; soak?: { minutes: number; speed?: string }; menuMemory?: { waitS?: number; draws?: number };
-    profile?: { minutes: number; seed?: number; repro?: string; mainstack?: string; ab?: string; fixedwork?: number | boolean; abOnFirst?: boolean; slice?: number; taskstall?: number; inroom?: boolean; watchstalk?: boolean | 'worker'; livereads2?: boolean; f4b?: boolean; vres?: boolean; noEnv?: boolean; quitJobs?: boolean; envGuard?: boolean; travel?: string }; routelock?: { minutes: number; speed?: string }; worldimage?: { captures: number; settleS?: number; gapS?: number; speed?: string }; age?: { days: number; checkpoint: number; keepAlive?: number | 'off'; save?: string }; rewindGames?: { n: number; profile: { minutes: number; seed?: number; fixesOn?: string; fixesOff?: string }; ab?: string } }; gameArgs?: string[]; launch?: 'direct' | 'menu'; defaultIni?: Record<string, string | number | boolean>; optionsIni?: Record<string, string | number | boolean>; s3ppIni?: Record<string, string | number | boolean>; s3ssToml?: Record<string, string | number | boolean>; apexProfiler?: boolean; apexToml?: Record<string, string | number | boolean>; dxvkConf?: Record<string, string | number | boolean>; d3d9Dll?: string; minCounters?: number; noiseCheck?: boolean; callSites?: boolean; releaseDefaults?: boolean; nativeRequire?: string; logRequire?: Record<string, number>; logForbid?: Record<string, number>; apexLogRequire?: Record<string, number>; apexLogForbid?: Record<string, number>; routingFailFast?: FailFast; earlyGates?: EarlyGate[]; report?: string[]; stopQueueOnFail?: boolean; crashHunt?: boolean; scriptErrorsMax?: number; scriptErrorsAllow?: string[]; scriptErrorsReport?: string[]; scriptErrorsReportBefore?: string; timeoutMin?: number; pin?: false | PinOpts;
+    profile?: { minutes: number; seed?: number; repro?: string; mainstack?: string; ab?: string; fixedwork?: number | boolean; abOnFirst?: boolean; slice?: number; taskstall?: number; inroom?: boolean; watchstalk?: boolean | 'worker'; livereads2?: boolean; f4b?: boolean; vres?: boolean; noEnv?: boolean; quitJobs?: boolean; envGuard?: boolean; travel?: string; loadWorld?: string }; routelock?: { minutes: number; speed?: string }; worldimage?: { captures: number; settleS?: number; gapS?: number; speed?: string }; age?: { days: number; checkpoint: number; keepAlive?: number | 'off'; save?: string }; rewindGames?: { n: number; profile: { minutes: number; seed?: number; fixesOn?: string; fixesOff?: string }; ab?: string } }; gameArgs?: string[]; launch?: 'direct' | 'menu'; defaultIni?: Record<string, string | number | boolean>; optionsIni?: Record<string, string | number | boolean>; s3ppIni?: Record<string, string | number | boolean>; s3ssToml?: Record<string, string | number | boolean>; apexProfiler?: boolean; apexToml?: Record<string, string | number | boolean>; dxvkConf?: Record<string, string | number | boolean>; d3d9Dll?: string; minCounters?: number; noiseCheck?: boolean; callSites?: boolean; releaseDefaults?: boolean; nativeRequire?: string; logRequire?: Record<string, number>; logForbid?: Record<string, number>; apexLogRequire?: Record<string, number>; apexLogForbid?: Record<string, number>; routingFailFast?: FailFast; earlyGates?: EarlyGate[]; report?: string[]; stopQueueOnFail?: boolean; crashHunt?: boolean; scriptErrorsMax?: number; scriptErrorsAllow?: string[]; scriptErrorsReport?: string[]; scriptErrorsReportBefore?: string; timeoutMin?: number; pin?: false | PinOpts;
   saveMatrix?: { fixes?: 'all' | 'shipped' }; regexCases?: Record<string, { match: string[]; noMatch: string[] }>; fixesBuild?: string; fixesPackage?: string; iniBase?: string; dogfood?: boolean; pinReason?: string; rerunOf?: string; retryOf?: string; kcOf?: string; expectHang?: string; shadowCheck?: boolean; quitsGame?: boolean; skipIfMissing?: boolean; ourMods?: false; recordGif?: RecordGif; rewind?: false; rewindRequire?: 'snapshot' | 'rewind'; checkAt?: 'end' | Record<string, 'end'>; expectFail?: boolean; agentPackage?: string; probeTestSqueeze?: true };
 
 function checkRegexCases(cases: Record<string, { match?: unknown; noMatch?: unknown }>, res: string[], at: string, requireAll = true) {
@@ -447,13 +447,18 @@ export const mdCell = (x: string, max = 400) => {
 };
 export const VANILLA_NA = ['asi build check', 'ts3fixes build check', 'ts3native.log version gate', 'ts3native.ini features', 'hook FAIL lines and route hook state', 'counter gate and /native counters', 'ts3fixes activity'];
 // "ourMods": false: a plain profile window or one repro (queue repros run --no-load, so no restart; its steps must not need ts3fixes); anything
-// that needs ts3native or ts3fixes, or restarts the game inside the job (cycle.ts would reinstall ts3fixes), is refused
+// that needs ts3native or ts3fixes, or restarts the game inside the job (cycle.ts would reinstall ts3fixes), is refused. Also the quit-cycle
+// script (exit-crash arms, docs/67 §47): ts3agent calls only (autopilot, save_game, quit_game), and the game quits, so nothing restarts in the job
+const QUIT_SCRIPT = (j: Job) => Array.isArray((j.run as any).script) && (j.run as any).script[0] === 'quit-cycle.ts';
 export const OURMODS_NA = VANILLA_NA.filter(c => c !== 'ts3fixes activity');
 export function ourModsRefusals(j: Job): string[] {
   const out = vanillaRefusals({ ...j, run: { ...j.run, profile: undefined } });
-  if (!j.run.profile && !j.run.repro) out.push('no run.profile');
   const kinds = Object.keys(j.run);
-  if (kinds.length > 1 || kinds.some(k => k !== 'profile' && k !== 'repro')) out.push('a run kind besides profile');
+  if (QUIT_SCRIPT(j) && kinds.length === 1) { if (!j.quitsGame) out.push('quit-cycle.ts without quitsGame'); }
+  else {
+    if (!j.run.profile && !j.run.repro) out.push('no run.profile');
+    if (kinds.length > 1 || kinds.some(k => k !== 'profile' && k !== 'repro')) out.push('a run kind besides profile');
+  }
   for (const k of ['repro', 'repros', 'ab', 'fixesOn', 'fixesOff', 'fixesReport', 'fixesRequire', 'untilCompares', 'frameLead', 'hitchTasks']) if ((j.run.profile as any)?.[k] !== undefined) out.push(`run.profile.${k}`);
   for (const k of ['reuseSession', 'd3d9Dll', 'iniBase'] as const) if (j[k] !== undefined) out.push(k);
   return out;
@@ -475,18 +480,22 @@ export function launchRefusals(j: Job, launch = LAUNCH): string[] {
 }
 // the proof of a clean baseline: no ts3native in the process, ts3fixes never started (Fixes.Apply sets ts3fixes.applied first), no counter
 // above 0 (the agent reads them from ts3fixes' array; without it a zero array, and -1 for rates). Switches are booleans with defaults: not activity
-export function ourModsFails(x: { logExists: boolean; native: unknown[]; patches: any[] }): string[] {
+// fixesOnDisk: Mods/Packages still holds a ts3fixes*.package. No patches reply is then UNKNOWN; with the package gone from
+// disk it is the expected answer (nothing loads ts3fixes), so it counts as absent (exit-crash-1127-apexalone, 2026-11-27)
+export function ourModsFails(x: { logExists: boolean; native: unknown[]; patches: any[]; fixesOnDisk?: boolean }): string[] {
   const out = new Set<string>();
   if (x.logExists) out.add('Bin/ts3native.log written: ts3native loaded');
   for (const c of x.native) if (c !== null && c !== undefined) out.add(`/native answered (${JSON.stringify(c).slice(0, 80)}): ts3native loaded`);
   for (const p of x.patches) {
-    if (!p) { out.add('UNKNOWN: no patches reply, ts3fixes not proven absent'); continue; }
+    if (!p) { if (x.fixesOnDisk !== false) out.add('UNKNOWN: no patches reply, ts3fixes not proven absent'); continue; }
     if (p.applied !== null && p.applied !== undefined) out.add('ts3fixes.applied set: ts3fixes ran');
     const busy = Object.entries(p).filter(([, v]) => typeof v === 'number' ? v > 0 : Array.isArray(v) ? v.length > 0 : typeof v === 'string' && v !== '').map(([k, v]) => `${k} ${typeof v === 'number' ? v : '[...]'}`);
     if (busy.length) out.add(`ts3fixes activity: ${busy.slice(0, 12).join(', ')}`);
   }
   return [...out];
 }
+// same file rule as vanilla.ts ourModsSpec stashing (Mods/Packages/ts3fixes*.package); an unreadable folder counts as present
+export const fixesPackagesOnDisk = (dir: string): boolean => { try { return readdirSync(dir).some(f => /^ts3fixes.*\.package$/i.test(f)); } catch { return true; } };
 export function vanillaRefusals(j: Job): string[] {
   const out: string[] = [];
   if (j.asi !== 'none') out.push(`asi "${j.asi}" (vanilla jobs say "none")`);
@@ -652,6 +661,8 @@ export function parseQueue(json: unknown): Job[] {
     if (j.run.profile?.envGuard !== undefined && typeof j.run.profile.envGuard !== 'boolean') throw new Error(`${at}: run.profile.envGuard must be true or false`);
     if (j.run.profile?.story !== undefined && (typeof j.run.profile.story !== 'object' || j.run.profile.story === null || Array.isArray(j.run.profile.story))) throw new Error(`${at}: run.profile.story must be a story config object (docs/171 §7)`);
     if (j.run.profile?.travel !== undefined && !['university', 'future', 'france', 'china', 'egypt'].includes(j.run.profile.travel)) throw new Error(`${at}: run.profile.travel must be university, future, france, china or egypt`);
+    // profile.loadWorld: a new game from the main menu before the window (profile-world.ts --load-world, live-wait.ts); needs save "menu"
+    if (j.run.profile?.loadWorld !== undefined) { const w = j.run.profile.loadWorld; if (typeof w !== 'string' || !/^[^"\/]+.world$/i.test(w)) throw new Error(`${at}: run.profile.loadWorld must be a .world file name`); if (j.save !== 'menu') throw new Error(`${at}: run.profile.loadWorld needs save "menu" (the window loads the world itself)`); if (j.run.profile.travel || j.run.profile.story) throw new Error(`${at}: run.profile.loadWorld: not with travel or story`); }
     if (j.run.profile?.mainstack !== undefined &&!/^(main|all|\d+)$/.test(String(j.run.profile.mainstack))) throw new Error(`${at}: run.profile.mainstack must be main, all or a thread id`);
     if (j.run.menuMemory?.draws !== undefined && !(Number.isInteger(j.run.menuMemory.draws) && j.run.menuMemory.draws > 0)) throw new Error(`${at}: run.menuMemory.draws must be a positive integer`);
     if (j.run.soak?.speed && !['normal', 'fast', 'ultra'].includes(j.run.soak.speed)) throw new Error(`${at}: run.soak.speed must be normal, fast or ultra`);
@@ -918,6 +929,8 @@ const move = (from: string, to: string) => {
   try { renameSync(from, to); } catch (e: any) { if (e.code !== 'EXDEV') throw e; copyFileSync(from, to); rmSync(from); }
 };
 const manifestOf = (stash: string) => join(stash, 'manifest.json');
+// files of `set` a running job moved into `stash` (its manifest names the set), else 0: a later dry-run of the same set is not MISSING
+export const setInUse = (set: string, stash = MOD_DIR): number => { try { const m = JSON.parse(readFileSync(manifestOf(stash), 'utf8')); return m.modSet === set && Array.isArray(m.files) ? m.files.length : 0; } catch { return 0; } };
 // read-back after a restore (docs/236 #16): '' when the file holds exactly `want`, else why
 export const readBack = (path: string, want: Buffer | string): string => {
   try { return readFileSync(path).equals(Buffer.from(want)) ? '' : `read-back mismatch: ${path} differs from what was restored`; }
@@ -1883,6 +1896,9 @@ if (values['self-check']) {
   assert.equal(storyCopy(sj({ seed: 1 }), 'Story-Baseline-BP-Spring-s1'), 'Story-Baseline-BP-Spring-s1');
   assert.equal(parseQueue([{ id: 't', asi: 'x', save: 'S', run: { profile: { minutes: 6, travel: 'university' } } }])[0].run.profile!.travel, 'university');
   assert.throws(() => parseQueue([{ id: 't', asi: 'x', save: 'S', run: { profile: { minutes: 6, travel: 'Moon' } } }]), /travel/);
+  assert.equal(parseQueue([{ id: 't', asi: 'x', save: 'menu', run: { profile: { minutes: 6, loadWorld: 'AtlasStripSet.world' } } }])[0].run.profile!.loadWorld, 'AtlasStripSet.world');
+  assert.throws(() => parseQueue([{ id: 't', asi: 'x', save: 'S', run: { profile: { minutes: 6, loadWorld: 'AtlasStripSet.world' } } }]), /needs save "menu"/);
+  assert.throws(() => parseQueue([{ id: 't', asi: 'x', save: 'menu', run: { profile: { minutes: 6, loadWorld: 'x.sims3' } } }]), /.world file name/);
 
   const c = { version: 14, enabled: 0, calls: 5, allocHitsK: 10, allocMode: 1, heightHits: 3, flushJobs: 2, workerCalls: 9, lotAdds: 4, pumpMaxUs: 9, lsMode: 1, lotsX: 1 };
   assert.deepEqual(pickCounters(c, ['LotStream']), { version: 14, lotAdds: 4, pumpMaxUs: 9, lsMode: 1 });
@@ -2483,6 +2499,9 @@ assert.equal(parseQueue([{ ...pj('n'), noiseCheck: false, recordGif: { everySec:
   assert.throws(() => parseQueue([{ id: 'c', asi: 'x', save: 'S', ccSet: ['game-copy/cc-synth/a', 'game-copy/cc-synth/../a'], run: { soak: { minutes: 1 } } }]), /ccSet must be/);
   assert.throws(() => parseQueue([{ id: 'c', asi: 'x', save: 'S', ccLots: 'x/lots', run: { soak: { minutes: 1 } } }]), /ccLots must be/);
   // modSet: same move pair into Mods/Packages/mod-set; set.json stays in the set; a killed run's manifest restores it
+  { const st = join(tmp, 'inuse'); mkdirSync(st, { recursive: true }); assert.equal(setInUse('game-copy/mod-sets/x', st), 0, 'no manifest');
+    writeFileSync(join(st, 'manifest.json'), JSON.stringify({ queue: 'q', modSet: 'game-copy/mod-sets/x', files: ['atlas.package'] })); assert.equal(setInUse('game-copy/mod-sets/x', st), 1, 'set in use by a running job');
+    assert.equal(setInUse('game-copy/mod-sets/y', st), 0, 'another set'); rmSync(st, { recursive: true }); }
   for (const bad of ['../x', 'game-copy/cc-synth/a', 'game-copy/mod-sets/a/b', ['game-copy/mod-sets/a']]) assert.throws(() => parseQueue([{ id: 'm', asi: 'x', save: 'S', modSet: bad, run: { soak: { minutes: 1 } } }]), /modSet must be/);
   { const as = { world: 'game-copy/worlds/p0/B.world', sha256: 'a'.repeat(64), set: 'PondSet', sea: 5, stage: 'game-copy/worlds/p0/sets/PondSet' };
     assert.deepEqual(parseQueue([{ id: 'a', asi: 'x', save: 'S', atlasSet: as, run: { soak: { minutes: 1 } } }])[0].atlasSet, as, 'atlasSet parses');
@@ -2612,6 +2631,13 @@ assert.equal(parseQueue([{ ...pj('n'), noiseCheck: false, recordGif: { everySec:
     assert.equal(mdCell('a 0->1, b 0->397', 14), 'a 0->1 [cut: full row in the jsonl]', 'md cell cut at an item boundary, not inside 397');
     assert.equal(mdCell('x|y\nz'), 'x/y<br>z', 'md cell: pipes and newlines escaped, short text untouched');
     assert.ok(OURMODS_NA.length === VANILLA_NA.length - 1 && !OURMODS_NA.includes('ts3fixes activity'), 'ts3fixes activity is checked, not N/A');
+    { // ourMods false: the quit-cycle script alone (with quitsGame) passes; any other script, or quit-cycle beside a profile, is refused
+      const qj = (run: any, quitsGame = true) => ({ id: 'q', asi: 'none', ourMods: false, quitsGame, run }) as any as Job;
+      assert.deepEqual(ourModsRefusals(qj({ script: ['quit-cycle.ts', '--minutes', '2'] })), []);
+      assert.deepEqual(ourModsRefusals(qj({ script: ['quit-cycle.ts'] }, false)), ['quit-cycle.ts without quitsGame']);
+      assert.ok(ourModsRefusals(qj({ script: ['other.ts'] })).includes('no run.profile'));
+      assert.ok(ourModsRefusals(qj({ script: ['quit-cycle.ts'], profile: { minutes: 2 } })).includes('a run kind besides profile'));
+    }
     // a reply without ts3fixes (PatchHandlers.cs Patches): applied null, counters 0, rates -1, switches at their defaults
     const clean = { applied: null, gohome: true, gohome_runs: 0, unseenroute_c_hit_pm: -1, recent: null };
     assert.deepEqual(ourModsFails({ logExists: false, native: [null, null], patches: [clean, clean] }), []);
@@ -2621,6 +2647,11 @@ assert.equal(parseQueue([{ ...pj('n'), noiseCheck: false, recordGif: { everySec:
     assert.match(ourModsFails({ logExists: false, native: [null], patches: [clean, { ...clean, owchain_alarms: 4 }] })[0], /ts3fixes activity: owchain_alarms 4/); // the bp-baseline-rel row
     assert.match(ourModsFails({ logExists: false, native: [null], patches: [{ ...clean, recent: ['x'] }] })[0], /ts3fixes activity: recent/);
     assert.match(ourModsFails({ logExists: false, native: [null], patches: [clean, undefined] })[0], /^UNKNOWN: no patches reply/);
+    assert.match(ourModsFails({ logExists: false, native: [null], patches: [undefined, undefined], fixesOnDisk: true })[0], /^UNKNOWN: no patches reply/, 'package still on disk: no reply stays UNKNOWN');
+    assert.deepEqual(ourModsFails({ logExists: false, native: [null, null], patches: [undefined, undefined], fixesOnDisk: false }), [], 'package gone from disk: no reply = absent (the apexalone rows)');
+    assert.match(ourModsFails({ logExists: false, native: [null], patches: [undefined, { ...clean, applied: [] }], fixesOnDisk: false })[0], /ts3fixes\.applied set/, 'a reply still counts when the disk says gone');
+    { const d = mkdtempSync(join(tmpdir(), 'fxdisk-')); assert.equal(fixesPackagesOnDisk(d), false); writeFileSync(join(d, 'ts3agent.package'), ''); assert.equal(fixesPackagesOnDisk(d), false, 'other packages do not count');
+      writeFileSync(join(d, 'ts3fixes.package'), ''); assert.equal(fixesPackagesOnDisk(d), true); assert.equal(fixesPackagesOnDisk(join(d, 'none')), true, 'unreadable = present'); rmSync(d, { recursive: true, force: true }); }
     assert.equal(ourModsFails({ logExists: true, native: [{ a: 1 }, { a: 1 }], patches: [{ ...clean, applied: [] }, { ...clean, applied: [] }] }).length, 3, 'one line per cause');
     assert.ok(isFail(`FAIL: our mods present: ${ourModsFails({ logExists: true, native: [], patches: [] })[0]}`));
     assert.ok(!isFail(`N/A (ourMods false): ${OURMODS_NA.join(', ')}`), 'the N/A line is no FAIL'); assert.ok(!naRow({ pass: true, verdict: [`N/A (ourMods false): x`] }), 'not an N/A row');
@@ -2822,7 +2853,7 @@ const rewindTag = (j: Job, k: number, arm: string) => subTag(profileTag(j), `g${
 const profileArgs = (j: Job, p: any = j.run.profile!, tag = profileTag(j), extra: string[] = []): string[] => [H('profile-world.ts'), '--tag', tag, '--minutes', String(p.minutes), ...(p.seed !== undefined ? ['--seed', String(p.seed)] : []),
       ...(p.repro ? ['--repro', p.repro] : []), ...(p.loopRule ? ['--loop-rule', JSON.stringify(p.loopRule)] : []),...(p.mainstack ? ['--mainstack', String(p.mainstack)] : []),
       ...(p.ab ? ['--ab', p.ab, '--slice', String(p.slice ?? 2), ...(p.abOnFirst ? ['--ab-on-first'] : []), ...(p.fixedwork ? ['--fixedwork', String(p.fixedwork === true ? 8 : p.fixedwork)] : [])] : []), ...(p.untilCompares ? ['--until-compares', String(p.untilCompares)] : []), ...(p.fixesOff ? ['--fixes-off', p.fixesOff] : []), ...(p.fixesOn ? ['--fixes-on', p.fixesOn] : []), ...(p.taskstall ? ['--taskstall', String(p.taskstall)] : []),
-      ...(p.inroom ? ['--inroom'] : []), ...(p.watchstalk ? ['--watchstalk'] : []), ...(p.watchstalk === 'worker' ? ['--watchstalk-worker'] : []), ...(p.livereads2 ? ['--livereads2'] : []), ...(p.f4b ? ['--f4b'] : []), ...(p.vres ? ['--vres'] : []), ...(p.vresDry ? ['--vres-dry', String(p.vresDry)] : []), ...(p.noSamplers ? ['--no-samplers'] : []), ...(p.noFrames ? ['--no-frames'] : []), ...(p.svcSplit ? ['--svcsplit'] : []), ...(p.cameraPan ? ['--camera-pan'] : []), ...(p.profOpts ? ['--prof-opts', JSON.stringify(p.profOpts)] : []), ...(p.quitJobs ? ['--quit-jobs'] : []), ...(p.noEnv ? ['--no-env'] : []), ...(p.envGuard === false ? ['--no-env-guard'] : []), ...(p.story ? ['--story', JSON.stringify(p.story)] : []), ...(Number(j.ini?.['ProbeSnap.Enabled']) || p.noProf ? ['--no-prof'] : []), ...(p.travel ? ['--travel', p.travel] : []), ...(p.fixesRequire ? ['--fixes-require', p.fixesRequire] : []), ...(p.frameLead ? ['--frame-lead', JSON.stringify(p.frameLead)] : []), ...(p.hitchTasks ? ['--hitch-tasks', JSON.stringify(p.hitchTasks)] : []), ...extra];
+      ...(p.inroom ? ['--inroom'] : []), ...(p.watchstalk ? ['--watchstalk'] : []), ...(p.watchstalk === 'worker' ? ['--watchstalk-worker'] : []), ...(p.livereads2 ? ['--livereads2'] : []), ...(p.f4b ? ['--f4b'] : []), ...(p.vres ? ['--vres'] : []), ...(p.vresDry ? ['--vres-dry', String(p.vresDry)] : []), ...(p.noSamplers ? ['--no-samplers'] : []), ...(p.noFrames ? ['--no-frames'] : []), ...(p.svcSplit ? ['--svcsplit'] : []), ...(p.cameraPan ? ['--camera-pan'] : []), ...(p.profOpts ? ['--prof-opts', JSON.stringify(p.profOpts)] : []), ...(p.quitJobs ? ['--quit-jobs'] : []), ...(p.noEnv ? ['--no-env'] : []), ...(p.envGuard === false ? ['--no-env-guard'] : []), ...(p.story ? ['--story', JSON.stringify(p.story)] : []), ...(Number(j.ini?.['ProbeSnap.Enabled']) || p.noProf ? ['--no-prof'] : []), ...(p.travel ? ['--travel', p.travel] : []), ...(p.loadWorld ? ['--load-world', p.loadWorld] : []), ...(p.fixesRequire ? ['--fixes-require', p.fixesRequire] : []), ...(p.frameLead ? ['--frame-lead', JSON.stringify(p.frameLead)] : []), ...(p.hitchTasks ? ['--hitch-tasks', JSON.stringify(p.hitchTasks)] : []), ...extra];
 const runArgs = (j: Job): string[] | null =>
   j.run.script ? [H(j.run.script[0]), ...j.run.script.slice(1)] : j.run.repro ? [H('repro.ts'), 'run', j.run.repro, '--no-load'] : j.run.saveReload ? [H('save-reload.ts'), ...j.run.saveReload, '--port', values.port!] : j.run.matrix ? [H('save-matrix.ts'), ...j.run.matrix, ...(j.saveMatrix?.fixes ? ['--fixes', j.saveMatrix.fixes] : [])]
     : j.run.profile ? profileArgs(j)
@@ -2968,9 +2999,11 @@ if (values['dry-run']) {
     }
     if (j.atlasSet) console.log(`  0 ${atlasSetPlan(j.atlasSet, USER)}`);
     if (j.modSet) {
+      const inUse = ccSetReady(j.modSet) ? 0 : setInUse(j.modSet);
       const files = ccSetReady(j.modSet) ? ccPlan(j.modSet).files : [], clash = modClash(join(USER, 'Mods', 'Packages'), files, MOD_DIR);
       const msp = files.length ? modSetProblem(join(ROOT, j.modSet)) : '';
-      console.log(`  0 modSet ${j.modSet}: ${!files.length ? '** MISSING or empty: build it with tools/mod-set.ts build; the job refuses before touching the game **'
+      console.log(`  0 modSet ${j.modSet}: ${inUse ? `${inUse} packages in ${MOD_DIR} for a running job (manifest names this set); they go back before this job starts`
+        : !files.length ? '** MISSING or empty: build it with tools/mod-set.ts build; the job refuses before touching the game **'
         : msp ? `** REFUSED: ${msp} **`
         : clash.length ? `** REFUSED: already under Mods/Packages: ${clash.slice(0, 5).join(', ')}${clash.length > 5 ? ` +${clash.length - 5}` : ''} **`
         : `game closed, manifest, move ${files.length} packages to ${MOD_DIR}; cache-clear; inventory -> ${queueName}-<date>-${j.id}-modset.txt (set files, offload-override-scan --summary, script assemblies line); back + cache-clear after the job`}`);
@@ -4166,8 +4199,9 @@ for (const [n, j] of jobs.entries()) {
       row.verdict.push(`FAIL: ${f}`); row.selfCheckFail ||= f;
     }
     if (j.ourMods === false) { // read while the game is up; a job that threw before this has row.error, and the jobGuard watched the Bin
-      const fails = ourModsFails({ logExists: existsSync(LOG), native: [c0, c1], patches: [fx0?.p, (await fixRead()).p] });
-      row.ourMods.proof = fails.length ? fails : 'clean: no Bin/ts3native.log, /native null, ts3fixes.applied null, no counter above 0';
+      const fixesOnDisk = fixesPackagesOnDisk(join(USER, 'Mods', 'Packages'));
+      const fails = ourModsFails({ logExists: existsSync(LOG), native: [c0, c1], patches: [fx0?.p, (await fixRead()).p], fixesOnDisk });
+      row.ourMods.proof = fails.length ? fails : `clean: no Bin/ts3native.log, /native null, ${fixesOnDisk ? '' : 'no ts3fixes*.package on disk, '}ts3fixes.applied null, no counter above 0`;
       for (const f of fails) { row.verdict.push(`FAIL: our mods present: ${f}`); row.selfCheckFail ||= f; }
       if (!fails.length) row.verdict.push(`PASS: clean baseline: ${row.ourMods.proof}`);
     } else if (fx0) {
