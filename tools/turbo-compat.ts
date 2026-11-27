@@ -13,8 +13,9 @@
 //   node tools/turbo-compat.ts restore <dir>       state base, Apex Documents folder back, Bin files not in the snapshot removed
 //                                                  (known Apex/bridge/Turbo outputs only), whole-Bin sha256 compare; exit 1 on a diff
 //   node tools/turbo-compat.ts install-copy [--build]  rewind arm (docs/270 §12): game-copy/rewind-bridge-1119/install = Apex release
-//                                                  files + our fork's FORK branch (pair, conf, CI asi), rewindMode = True; state
+//                                                  files + our fork's FORK branch (pair, conf, asi), rewindMode = True; state
 //                                                  apex-rewind uses it; --build first checks out FORK.sha, rebuilds + tests the pair on one CPU
+//                                                  and, when no green CI build of FORK.sha has the public asi, builds that asi locally
 //   node tools/turbo-compat.ts --self-check
 // TURBO_COMPAT_DRY=1 with TS3_BIN/TS3_USER on copies: dry run of snapshot/state/restore while a game runs.
 // Windows-only by nature (game Bin, 32-bit Windows PowerShell for the WOW64 thread walk). Turbo files never come from the web
@@ -50,8 +51,10 @@ export const ALL_ON = ['# TS3 Turbo Engine Configuration (all on, turbo-apex-111
 // docs/270 §12 + probe-out/apex-latest-switch-1119.md: the test install (Bin state apex-rewind) = the Apex release files of
 // REWIND_BUILT_ON, with the bridge pair, bridge/dxvk conf and public asi of our fork's integration branch (Apex main + our
 // open bug-fix PRs; Rodney 11-19 "use our Apex fork so we don't crash"). Pair built locally in REWIND/apex-repo, asi = the CI
-// artifact of that commit. Upstream main moved: rebase the branch in the fork, update FORK.sha, run install-copy --build.
-const REWIND = join(GC, 'rewind-bridge-1119'), REWIND_BUILT_ON = 'v4.0.6';
+// artifact of that commit when one exists, else the Public asi built locally from that exact commit (the fork's CI only runs
+// on PRs and main, so an integration merge has none). Upstream main moved: merge it into the branch in the fork, update
+// FORK.sha (and REWIND_BUILT_ON to the release the branch is based on), run install-copy --build.
+const REWIND = join(GC, 'rewind-bridge-1119'), REWIND_BUILT_ON = 'v4.1.5';
 export const FORK = { remote: 'https://github.com/rodneypantonial/Sims3-ApexRadiance.git', branch: 'ours/test-integration-1119', sha: 'a69a1bbc3d206bc15d56254c9fbe997ef5b4a64e' };
 type Src = string | null; // file to copy into Bin, null = absent
 export const STATES: Record<string, (unz: string) => Record<string, Src>> = {
@@ -174,8 +177,9 @@ function buildFork() {
   say('build: pair built, rewind tests passed');
 }
 
-// The CI's public asi of FORK.sha (Apex's "Windows build and CPU checks" artifact; upstream runs it on main, the fork on pushes)
-function forkAsi(): string {
+// The CI's public asi of FORK.sha (Apex's "Windows build and CPU checks" artifact; upstream runs it on main, the fork on PRs
+// and main), or null when neither repo has a green build of it. Never starts or waits on CI.
+function ciAsi(): string | null {
   const d = join(REWIND, `asi-${FORK.sha.slice(0, 8)}`), f = join(d, `ApexRadiance-public-${FORK.sha}`, 'Public', 'ApexRadiance.asi');
   if (existsSync(f)) return f;
   const env = { ...process.env, ...(process.env.PERSONAL_GITHUB_TOKEN ? { GH_TOKEN: process.env.PERSONAL_GITHUB_TOKEN } : {}) };
@@ -185,7 +189,43 @@ function forkAsi(): string {
     execFileSync('gh', ['run', 'download', id, '-R', r, '-n', `ApexRadiance-public-${FORK.sha}`, '-D', join(d, `ApexRadiance-public-${FORK.sha}`)], { env, timeout: 300000 });
     if (existsSync(f)) return f;
   }
-  throw new Error(`install-copy: no green CI build of ${FORK.sha.slice(0, 8)} with a public asi in ${APEX_REPO} or the fork`);
+  return null;
+}
+
+// The locally built Public asi of FORK.sha: REWIND/asi-<sha8>/local/ApexRadiance.asi + build.json { sha, asiSha }, made by
+// buildLocalAsi from REWIND/apex-repo checked out at FORK.sha (by buildFork).
+const localAsiDir = () => join(REWIND, `asi-${FORK.sha.slice(0, 8)}`, 'local');
+function buildLocalAsi() {
+  const repo = join(REWIND, 'apex-repo'), d = localAsiDir(), log = join(REWIND, `build-asi-${FORK.sha.slice(0, 8)}.log`);
+  const head = execFileSync('git', ['-C', repo, 'rev-parse', 'HEAD'], { encoding: 'utf8' }).trim();
+  if (head !== FORK.sha) throw new Error(`build: ${repo} is at ${head.slice(0, 8)}, not FORK.sha ${FORK.sha.slice(0, 8)}`);
+  // the repo's own recipe (CONTRIBUTING.md): setup.ps1 once (pinned vcpkg deps), then build.ps1 -Flavor Public
+  const setup = existsSync(join(repo, 'vcpkg_installed', 'x86-windows-static', 'lib', 'detours.lib')) ? '' : `pwsh -NoProfile -File tools\\development\\setup.ps1 && `;
+  say(`build: no CI asi for ${FORK.sha.slice(0, 8)}: Public asi from ${repo} (one CPU, log ${log})`);
+  execFileSync('cmd', ['/d', '/c', `start "" /wait /low /affinity 1 cmd /d /c "cd /d "${repo}" && ${setup}pwsh -NoProfile -File tools\\development\\build.ps1 -Flavor Public > "${log}" 2>&1"`],
+    { stdio: 'inherit', timeout: 3600000, windowsVerbatimArguments: true });
+  const asi = join(repo, 'Public', 'ApexRadiance.asi');
+  if (!existsSync(asi) || !/SHA256/.test(readFileSync(log, 'utf8'))) throw new Error(`build: Public asi build failed, see ${log}`);
+  rmSync(d, { recursive: true, force: true }); mkdirSync(d, { recursive: true });
+  copyFileSync(asi, join(d, 'ApexRadiance.asi'));
+  writeFileSync(join(d, 'build.json'), JSON.stringify({ sha: FORK.sha, asiSha: sha(join(d, 'ApexRadiance.asi')), log }, null, 1));
+  say(`build: local Public asi ${sha(join(d, 'ApexRadiance.asi')).slice(0, 12)}`);
+}
+
+// CI asi first; else the local build of exactly forkSha (build.json names the commit, the file must still hash to it)
+export function chooseAsi(ci: string | null, local: { sha: string; asiSha: string } | null, forkSha: string, localFile: string, fileSha: (p: string) => string | null): { path: string; source: 'ci' | 'local' } {
+  if (ci) return { path: ci, source: 'ci' };
+  if (!local) throw new Error(`install-copy: no green CI build of ${forkSha.slice(0, 8)} with a public asi and no local build: run install-copy --build`);
+  if (local.sha !== forkSha) throw new Error(`install-copy: the local asi was built from ${local.sha.slice(0, 8)}, FORK.sha is ${forkSha.slice(0, 8)}: run install-copy --build`);
+  if (fileSha(localFile) !== local.asiSha) throw new Error(`install-copy: ${localFile} does not hash to its build.json: run install-copy --build`);
+  return { path: localFile, source: 'local' };
+}
+function forkAsi(build: boolean) {
+  const ci = ciAsi(), d = localAsiDir(), bj = join(d, 'build.json'), f = join(d, 'ApexRadiance.asi');
+  const readLocal = () => existsSync(bj) ? JSON.parse(readFileSync(bj, 'utf8')) as { sha: string; asiSha: string } : null;
+  const pick = () => chooseAsi(ci, readLocal(), FORK.sha, f, p => existsSync(p) ? sha(p) : null);
+  if (!ci && build) { try { return pick(); } catch { buildLocalAsi(); } }
+  return pick();
 }
 
 // game-copy/rewind-bridge-1119/install/apex-unz: the Apex release files, our fork's pair, conf and asi, rewindMode = True in both
@@ -197,7 +237,7 @@ async function installCopy(build: boolean) {
   const head = execFileSync('git', ['-C', join(REWIND, 'apex-repo'), 'rev-parse', 'HEAD'], { encoding: 'utf8' }).trim();
   if (head !== FORK.sha) throw new Error(`install-copy: ${REWIND}/apex-repo is at ${head.slice(0, 8)}, FORK.sha is ${FORK.sha.slice(0, 8)}: run install-copy --build`);
   for (const p of pair) if (!existsSync(join(out, p))) throw new Error(`install-copy: ${join(out, p)} missing: run install-copy --build`);
-  const asi = forkAsi();
+  const { path: asi, source: asiSource } = forkAsi(build);
   mkdirSync(dir, { recursive: true });
   await fetchApex(dir);
   const tag = JSON.parse(readFileSync(join(dir, 'apex.json'), 'utf8')).tag;
@@ -206,8 +246,8 @@ async function installCopy(build: boolean) {
   copyFileSync(asi, join(unz, 'ApexRadiance.asi'));
   copyFileSync(join(rb, 'conf', 'dxvk.conf'), join(unz, 'dxvk.conf'));
   for (const c of ['bridge.conf', '.trex/bridge.conf']) { copyFileSync(join(rb, 'conf', 'bridge.conf'), join(unz, c)); appendFileSync(join(unz, c), '\r\nrewindMode = True\r\n'); }
-  writeFileSync(join(dir, 'fork.json'), JSON.stringify({ ...FORK, release: tag, asi: sha(join(unz, 'ApexRadiance.asi')), d3d9: sha(join(unz, pair[0])), server: sha(join(unz, pair[1])) }, null, 1));
-  say(`install-copy: ${unz} = Apex ${tag} files + fork ${FORK.branch} ${FORK.sha.slice(0, 8)}: asi ${sha(join(unz, 'ApexRadiance.asi')).slice(0, 12)}, d3d9.dll ${sha(join(unz, pair[0])).slice(0, 12)}, NvRemixBridge.exe ${sha(join(unz, pair[1])).slice(0, 12)}, rewindMode = True`);
+  writeFileSync(join(dir, 'fork.json'), JSON.stringify({ ...FORK, release: tag, asiSource, asi: sha(join(unz, 'ApexRadiance.asi')), d3d9: sha(join(unz, pair[0])), server: sha(join(unz, pair[1])) }, null, 1));
+  say(`install-copy: ${unz} = Apex ${tag} files + fork ${FORK.branch} ${FORK.sha.slice(0, 8)}: asi (${asiSource}) ${sha(join(unz, 'ApexRadiance.asi')).slice(0, 12)}, d3d9.dll ${sha(join(unz, pair[0])).slice(0, 12)}, NvRemixBridge.exe ${sha(join(unz, pair[1])).slice(0, 12)}, rewindMode = True`);
 }
 
 async function snapshot(dir: string) {
@@ -423,6 +463,16 @@ function selfCheck() {
   assert.equal(u16.subarray(2).toString('utf16le'), 'A=1\r\n');
   assert.equal(encodeLike(Buffer.from('x'), ['A=1']).toString('utf8'), 'A=1\r\n');
   assert.ok(ALL_ON.slice(1).every(l => /^\w+ = -?\d+$/.test(l)), 'integers only (docs/263 §1.1: stoi)');
+  // asi pick: CI wins; else only the local build of exactly FORK.sha whose file still hashes to its build.json
+  const fs1 = 'f'.repeat(40), loc = { sha: fs1, asiSha: 'h1' }, hashOk = () => 'h1';
+  assert.deepEqual(chooseAsi('ci.asi', loc, fs1, 'l.asi', hashOk), { path: 'ci.asi', source: 'ci' });
+  assert.deepEqual(chooseAsi('ci.asi', null, fs1, 'l.asi', () => null), { path: 'ci.asi', source: 'ci' }, 'CI needs no local build');
+  assert.deepEqual(chooseAsi(null, loc, fs1, 'l.asi', hashOk), { path: 'l.asi', source: 'local' });
+  assert.throws(() => chooseAsi(null, null, fs1, 'l.asi', hashOk), /no local build/);
+  assert.throws(() => chooseAsi(null, { ...loc, sha: 'e'.repeat(40) }, fs1, 'l.asi', hashOk), /built from eeeeeeee/);
+  assert.throws(() => chooseAsi(null, loc, fs1, 'l.asi', () => 'h2'), /does not hash/);
+  assert.throws(() => chooseAsi(null, loc, fs1, 'l.asi', () => null), /does not hash/, 'a missing file is no local build');
+  assert.match(REWIND_BUILT_ON, /^v\d+\.\d+\.\d+$/);
   console.log('turbo-compat self-check OK');
 }
 
