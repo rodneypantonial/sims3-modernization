@@ -383,7 +383,7 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kSpawnOffWorld value="False" />
     <kSocialFinish value="True" />
     <kSocialReceiveFail value="True" />
-    <kPetFirePlan value="False" />
+    <kPetFirePlan value="True" />
     <kBurntTileFloor value="False" />
     <kSplashRoof value="False" />
     <kShuffleboardBcast value="True" />
