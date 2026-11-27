@@ -8,7 +8,13 @@
 //   node tools/harness/night-plan.ts --watch <night> [--timeout 3600]   exits 0 on a new FAIL/STOP/DONE wake line (exit 2 = timeout: re-arm)
 //   node tools/harness/night-plan.ts --triage --night <n> --name <q> --out <file> --est <min> --minutes <m> --rc <rc>   (chain only)
 //   node tools/harness/night-plan.ts --lock <night> --pid <pid> | --unlock <night>   (chain only: one chain at a time)
+//   node tools/harness/night-plan.ts --bin-state <queue.json> --wt <worktree> [--stage]   (chain only: the queue's Bin state)
 //   node tools/harness/night-plan.ts --self-check
+//
+// Bin state per queue (2026-11-27): queue key "binState" names a tools/turbo-compat.ts state (unknown names refused), optional
+// "binStage" { "game-copy/<dest>": { "from": "game-copy/<src>", "sha256": "<hex>" } } the files the chain copies into that state's
+// source folder first (game-copy of this checkout, where turbo-compat.ts reads; each read back by sha256). Without binState: apex-rewind when the queue has rewind auto (queue-rewind.ts
+// state), else apex. The chain sets the state before a queue (and its rerun) and puts Bin back to apex after it.
 //
 // Chain lock (2026-11-27): two chains started with --start could both pass nogame / wait-job-end in the gap between one
 // chain's queues and run together. Each chain takes probe-out/queue/night-chain.lock (O_EXCL create) before its checks and
@@ -27,21 +33,25 @@
 // logRequire regex has regexCases that pass; notes that say a job FAILs by design need expectFail; the disk gate; the total est
 // fits before the cutoff; the generated script has no rm/del/elevation and feeds every child /dev/null.
 import { execFileSync, spawn } from 'node:child_process';
-import { appendFileSync, existsSync, lstatSync, mkdtempSync, readFileSync, rmSync, statSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs';
+import { appendFileSync, copyFileSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { basename, isAbsolute, join, resolve } from 'node:path';
+import { basename, dirname, isAbsolute, join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { loadDb, packageTuning } from '../builds.ts';
+import { STATES } from '../turbo-compat.ts';
 
 // the main checkout (also when this runs from a worktree): the chain, probe-out and game-copy live there
 const M = resolve(execFileSync('git', ['rev-parse', '--path-format=absolute', '--git-common-dir'], { cwd: import.meta.dirname, encoding: 'utf8', timeout: 30000 }).trim(), '..');
 const QOUT = join(M, 'probe-out', 'queue');
+// this checkout: turbo-compat.ts (imported) resolves its state sources here, so binStage reads and writes here too
+const OWN = resolve(import.meta.dirname, '..', '..');
 const { values } = parseArgs({ allowPositionals: true, options: {
   check: { type: 'string' }, write: { type: 'string' }, start: { type: 'string' }, watch: { type: 'string' }, timeout: { type: 'string', default: '3600' },
   triage: { type: 'boolean' }, night: { type: 'string' }, name: { type: 'string' }, out: { type: 'string' }, est: { type: 'string' }, minutes: { type: 'string' }, rc: { type: 'string' }, 'rerun-ids': { type: 'string' },
   lock: { type: 'string' }, unlock: { type: 'string' }, pid: { type: 'string' },
+  'bin-state': { type: 'string' }, wt: { type: 'string' }, stage: { type: 'boolean' },
   'self-check': { type: 'boolean' } } });
 
 type Run = { worktree?: string; branch?: string; queue: string; est?: number };
@@ -83,6 +93,24 @@ export function estFromNotes(q: any): number | null {
   for (const j of jobsOf(q)) { const m = String(j.note ?? '').match(/\[est (\d+)(?:\s*-\s*(\d+))? min\]/); if (!m) return null; sum += Number(m[2] ?? m[1]); }
   return jobsOf(q).length ? sum : null;
 }
+// queue keys binState / binStage (header): state null = not declared (the rewind rule decides)
+type Stage = { to: string; from: string; sha256: string };
+const GC_FILE = /^game-copy\/[\w.\/ -]+$/;
+export function binStateOf(q: any, states = Object.keys(STATES)): { state: string | null; stage: Stage[]; problems: string[] } {
+  const problems: string[] = [], stage: Stage[] = [], o = Array.isArray(q) ? {} : q ?? {}, s = o.binState, st = o.binStage;
+  if (s !== undefined && !(typeof s === 'string' && states.includes(s))) problems.push(`binState ${JSON.stringify(s)} is not a turbo-compat state (${states.join(', ')})`);
+  if (st !== undefined) {
+    if (s === undefined) problems.push('binStage without binState');
+    if (!st || typeof st !== 'object' || Array.isArray(st)) problems.push('binStage must be an object { "game-copy/<dest>": { from, sha256 } }');
+    else for (const [to, v] of Object.entries<any>(st)) {
+      const ok = (p: unknown) => typeof p === 'string' && GC_FILE.test(p) && !p.split('/').includes('..');
+      if (!ok(to) || !ok(v?.from) || !/^[0-9a-f]{64}$/.test(v?.sha256 ?? '')) problems.push(`binStage ${to}: dest and from must be game-copy/ files (no ..), sha256 64 lowercase hex`);
+      else stage.push({ to, from: v.from, sha256: v.sha256 });
+    }
+  }
+  return { state: problems.length ? null : s ?? null, stage, problems };
+}
+const fileSha = (p: string) => createHash('sha256').update(readFileSync(p)).digest('hex');
 export const queueTimeout = (est: number) => Math.max(30, 2 * est);
 // next local HH:MM after `now`
 export function nextAt(hhmm: string, now: Date): Date {
@@ -210,6 +238,14 @@ export function preflight(plan: Plan, now = new Date()): { problems: string[]; n
       if (slow.length) problems.push(`${at}: repro ${rp}: ${slow.length} slow step(s) without timeoutS: ${[...new Set(slow)].join(', ')}`);
     }
     for (const p of regexCaseProblems(q)) problems.push(`${at}: ${p}`);
+    const bs = binStateOf(q);
+    for (const p of bs.problems) problems.push(`${at}: ${p}`);
+    for (const f of bs.stage) if (!existsSync(join(OWN, f.from))) problems.push(`${at}: binStage from ${f.from} missing`); else if (fileSha(join(OWN, f.from)) !== f.sha256) problems.push(`${at}: binStage from ${f.from} sha256 ${fileSha(join(OWN, f.from)).slice(0, 12)}, want ${f.sha256.slice(0, 12)}`);
+    if (bs.state) { // the state's own sources (the chain's apex-unz comes at snapshot; staged files at the queue start)
+      const staged = new Set(bs.stage.map(f => resolve(OWN, f.to)));
+      for (const src of Object.values(STATES[bs.state]('\0unz'))) if (src && !src.startsWith('\0unz') && !staged.has(resolve(src)) && !existsSync(src)) problems.push(`${at}: Bin state ${bs.state}: ${src} missing`);
+      notes.push(`${at}: Bin state ${bs.state}${bs.stage.length ? `, stages ${bs.stage.length} file(s)` : ''}`);
+    }
     const unmarked = expectFailUnmarked(q);
     if (unmarked.length) problems.push(`${at}: note says FAIL by design but no expectFail: true: ${unmarked.join(', ')}`);
     try {
@@ -275,7 +311,7 @@ agentin() { # worktree agent tag: back up the worktree's build/ts3agent.package 
 agentout() { local b=$1/build/ts3agent.package bak=$D/agent-$2.bak; [ -f "$bak" ] && cp -p "$bak" "$b" && mk "agent put back in $1"; }
 runq() { # worktree queue agent est timeout tag [--only ids]
   local w=$1 q=$2 a=$3 e=$4 to=$5 tag=$6 name=$(basename $2 .json); shift 6
-  local st=apex; [ -f $w/tools/harness/queue-rewind.ts ] && st=$(cd $w && node --no-warnings tools/harness/queue-rewind.ts state $q < /dev/null 2>/dev/null | tail -1); case "$st" in apex|apex-rewind) ;; *) st=apex;; esac
+  local st; st=$($NP --bin-state $q --wt $w --stage < /dev/null 2>&1) || { mk "SKIPPED $name$tag: Bin state refused ($(echo "$st" | tail -1 | cut -c1-140))"; return 1; }; st=$(echo "$st" | tail -1)
   $TC state $D $st > $O/$C-state-$name$tag.out 2>&1 < /dev/null || { mk "SKIPPED $name$tag: Bin state $st failed"; return 1; }
   agentin $w $a $name || { mk "SKIPPED $name$tag: agent install failed ($a)"; return 1; }
   mk "queue $name$tag start ($(basename $w), agent $(basename $a), est \${e}m, timeout \${to}m, Bin $st)"
@@ -284,6 +320,7 @@ runq() { # worktree queue agent est timeout tag [--only ids]
   local rc=$? min=$(( ($(date +%s) - t0) / 60 ))
   [ $rc -ne 0 ] && { taskkill //F //T //IM TS3W.exe < /dev/null > /dev/null 2>&1; nogame; }
   agentout $w $name
+  [ "$st" != apex ] && { nogame; $TC state $D apex > $O/$C-state-$name$tag-back.out 2>&1 < /dev/null && mk "Bin back to apex after $name$tag" || mk "WARN: Bin back to apex failed after $name$tag (the next queue sets its own state)"; }
   mk "queue $name$tag exited $rc in \${min}m: $(grep -E 'queue: \\S+: (PASS|FAIL|N/A|VOID|CRASH|KILLED) in' $O/$C-$name$tag.out | cut -c1-110 | tr '\\n' ';')"
   node --no-warnings tools/harness/night-plan.ts --triage --night $N --name $name$tag --out $O/$C-$name$tag.out --est $e --minutes $min --rc $rc < /dev/null >> $L 2>&1
   return $rc
@@ -368,6 +405,23 @@ function selfCheck() {
   const runs: Resolved[] = [{ wt: M, q: join(M, 'tools/harness/queues/x.json'), name: 'x', est: 20, agent: join(M, 'game-copy/ts3agent.package.t'), agentWhy: 'k', expectFail: ['off'] }];
   const sh = chainScript({ night: 'night-test', cutoff: '07:45', rgbOffUntil: '09:00', runs: [] }, runs, now, 'C:\\x\\alienfx-cli.exe');
   assert.deepEqual(scriptProblems(sh), []);
+  // Bin state per queue: declared, unknown, staged, undeclared; the chain asks night-plan and puts apex back after a queue
+  const ST = ['base', 'apex', 'apex-rewind', 'apex-oop-atlas'], H = 'a'.repeat(64);
+  assert.deepEqual(binStateOf({ jobs: [] }, ST), { state: null, stage: [], problems: [] }, 'undeclared: the rewind rule decides');
+  assert.deepEqual(binStateOf([{ id: 'x' }], ST).state, null, 'array queue');
+  assert.equal(binStateOf({ binState: 'apex-oop-atlas' }, ST).state, 'apex-oop-atlas');
+  assert.match(binStateOf({ binState: 'apex-oop' }, ST).problems[0], /binState "apex-oop" is not a turbo-compat state/, 'unknown state refused');
+  assert.equal(binStateOf({ binState: 'apex-oop' }, ST).state, null);
+  assert.match(binStateOf({ binState: 7 }, ST).problems[0], /is not a turbo-compat state/);
+  assert.deepEqual(binStateOf({ binState: 'apex-oop-atlas', binStage: { 'game-copy/apex-oop-test/atlas-oop.dll': { from: 'game-copy/atlas-main13/atlas-oop.dll', sha256: H } } }, ST).stage,
+    [{ to: 'game-copy/apex-oop-test/atlas-oop.dll', from: 'game-copy/atlas-main13/atlas-oop.dll', sha256: H }]);
+  for (const bad of [{ 'game-copy/../x.dll': { from: 'game-copy/a', sha256: H } }, { 'C:/Bin/x.dll': { from: 'game-copy/a', sha256: H } }, { 'game-copy/x': { from: 'game-copy/a', sha256: 'abc' } }, { 'game-copy/x': { from: 'tools/a', sha256: H } }])
+    assert.equal(binStateOf({ binState: 'apex', binStage: bad }, ST).problems.length, 1, `bad binStage ${JSON.stringify(bad)}`);
+  assert.match(binStateOf({ binStage: {} }, ST).problems[0], /binStage without binState/);
+  assert.ok(['apex', 'apex-rewind', 'apex-oop-atlas'].every(k => k in STATES), 'turbo-compat names');
+  assert.match(sh, /st=\$\(\$NP --bin-state \$q --wt \$w --stage < \/dev\/null 2>&1\) \|\| \{ mk "SKIPPED/, 'state from night-plan, refused = skipped');
+  assert.ok(!/case "\$st"/.test(sh), 'no apex|apex-rewind whitelist forcing apex');
+  assert.ok(sh.indexOf('$TC state $D $st') < sh.indexOf('queue.ts $q "$@"') && sh.indexOf('queue.ts $q "$@"') < sh.indexOf('$TC state $D apex >'), 'state before the queue, apex after');
   assert.match(sh, /RUNS=".*\|20\|40\|off"/); assert.match(sh, /setall=0,0,0 setdim=0/); assert.match(sh, /trap restore EXIT/); assert.match(sh, /--rerun-ids "\$xf"/);
   // chain lock: taken before nogame / wait-job-end, released by the EXIT traps
   assert.ok(sh.indexOf('$NP --lock $N') > 0 && sh.indexOf('$NP --lock $N') < sh.indexOf('\nnogame;'), 'lock before the nogame wait');
@@ -424,6 +478,24 @@ if (values.lock) { // chain side: wait (no time limit, like nogame) until this c
     if (who !== said) { console.log(`${new Date().toTimeString().slice(0, 5)} chain lock held by ${who}: waiting`); said = who; }
     await new Promise(res => setTimeout(res, 20000));
   }
+}
+if (values['bin-state']) { // chain side: print the queue's Bin state (last line); --stage copies binStage first; exit 1 = refused
+  const qf = values['bin-state'], wt = values.wt ?? M, b = binStateOf(JSON.parse(readFileSync(qf, 'utf8')));
+  const refuse = (why: string) => { console.log(`refused: ${why}`); process.exit(1); };
+  if (b.problems.length) refuse(b.problems.join('; '));
+  if (!b.state) { // not declared: the worktree's rewind rule (old branches without queue-rewind.ts: apex)
+    let st = 'apex';
+    try { st = execFileSync(process.execPath, ['--no-warnings', 'tools/harness/queue-rewind.ts', 'state', qf], { cwd: wt, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], timeout: 60000 }).trim().split(/\r?\n/).pop() ?? 'apex'; } catch { /* apex */ }
+    console.log(st === 'apex-rewind' ? st : 'apex'); process.exit(0);
+  }
+  if (values.stage) for (const f of b.stage) {
+    const from = join(OWN, f.from), to = join(OWN, f.to);
+    if (!existsSync(from) || fileSha(from) !== f.sha256) refuse(`binStage from ${f.from} missing or not sha256 ${f.sha256.slice(0, 12)}`);
+    mkdirSync(dirname(to), { recursive: true }); copyFileSync(from, to);
+    if (fileSha(to) !== f.sha256) refuse(`binStage ${f.to}: read-back differs`);
+    console.log(`staged ${f.to} (${f.sha256.slice(0, 12)})`);
+  }
+  console.log(b.state); process.exit(0);
 }
 if (values.watch) await watchCmd(values.watch);
 const pf = values.check ?? values.write ?? values.start;

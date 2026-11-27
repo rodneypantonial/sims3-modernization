@@ -35,7 +35,8 @@ Plan file: `{ "night": "night-1125", "cutoff": "07:45", "rgbOffUntil": "09:00", 
   alone miss the gap between another chain's queues); a second chain waits for it, a dead owner's lock is taken over, the
   EXIT trap releases it
 - waits for TS3W.exe and the running job to end; main checkout on master; Bin snapshot + `trap restore EXIT` (Bin state per queue:
-  `queue-rewind.ts state` -> apex or apex-rewind, bridge only, no DXVK arms)
+  queue key `binState` (a `turbo-compat.ts` state, unknown refused = skipped; `binStage` files copied + sha256 checked first),
+  else `queue-rewind.ts state` -> apex or apex-rewind; Bin back to apex after a non-apex queue; bridge only, no DXVK arms)
 - per queue: dry-run (refused = skipped), agent copied into the worktree's `build/ts3agent.package` and put back after,
   `timeout` at 2x est (>= 30 min), skip on timeout / error / refusal, no queue starts past the cutoff
 - one rerun of the FAIL / VOID / CRASH jobs only (`--only`), never the whole queue, never expectFail jobs

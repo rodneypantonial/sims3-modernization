@@ -76,6 +76,8 @@ export const STATES: Record<string, (unz: string) => Record<string, Src>> = {
   'apex-oop': unz => ({ ...STATES.apex(unz), 'ApexRadiance.asi': join(GC, 'apex-oop-test', 'ApexRadiance.asi'), 'ts3wrap.exe': join(GC, 'apex-oop-test', 'ts3wrap.exe') }),
   // boundless-atlas docs/025: apex-oop (an Apex build with the plugin host, Apex PR #158) plus the Atlas region store plugin,
   // which the host loads from its own folder only; a chain copies all three into game-copy/apex-oop-test first
+  // not apex-rewind (checked 11-27 at FORK da4b80eb): its fork asi has the oop client (#157/#158), but install-copy installs no
+  // ts3wrap.exe (the restart host that loads 64-bit plugins) and no atlas-oop.dll
   'apex-oop-atlas': unz => ({ ...STATES['apex-oop'](unz), 'atlas-oop.dll': join(GC, 'apex-oop-test', 'atlas-oop.dll') }),
   // docs/260 §9: the latest Apex release with one fork build's ApexRadiance.asi (an Apex bug fix under test); a chain copies the
   // build under test into game-copy/apex-fork-asi-test first
@@ -540,6 +542,8 @@ function selfCheck() {
   console.log('turbo-compat self-check OK');
 }
 
+// imported by night-plan.ts for STATES: the CLI runs only when this file is the entry point
+if (import.meta.main) {
 const { values: v, positionals: [cmd, dir, arg] } = parseArgs({ allowPositionals: true, options: {
   'all-on': { type: 'boolean' }, build: { type: 'boolean' }, f7: { type: 'boolean' }, 'max-min': { type: 'string' }, 'self-check': { type: 'boolean' } } });
 if (v['self-check']) selfCheck();
@@ -550,3 +554,4 @@ else if (cmd === 'monitor' && dir && arg) monitor(resolve(dir), arg, { allOn: !!
 else if (cmd === 'collect' && dir && arg) collect(resolve(dir), arg);
 else if (cmd === 'restore' && dir) process.exit(restore(resolve(dir)) ? 0 : 1);
 else { console.error('usage: node tools/turbo-compat.ts snapshot|restore <dir> | state <dir> <base|apex|apex-turbo|apex-turbo-ual77|turbo> (or apex-rewind) | install-copy [--build] | monitor <dir> <arm> [--all-on] [--f7] | collect <dir> <arm> | --self-check'); process.exit(2); }
+}
