@@ -1,5 +1,5 @@
 {
-  "note": "atlas-rebase-strip-build-1127: Boundless Atlas docs/022 §8.8.15 rebase R-9 (entered-strip builder with EA's per-cell teardown and load-time build; the gate refuses in this build: no database answers the entered keys, grid half not built, so one-way slides stay refused), boundless-atlas branch feature/rebase-terrain-slide-1127 at 647ded8 (Atlas 0.3.15 + R-8 + R-9, rebase=8). Two jobs: Sunset Valley slidechecks east / north / west (dry run), and our generated AtlasStrip_8192.world with two slidechecks and one real one-way 'rebase slide -256 0', refused before any write. Needs the queue key extraAsi (queue.ts from 60310925f or later; dry run validated with bugfix/atlas-main13-repin-1127's queue.ts), game-copy/atlas-r9-1127/atlas.asi (sha256 pinned), game-copy/mod-sets/atlas-r8-1127 (managed half unchanged since R-8) and, for job 2, AtlasStrip_8192.world installed. Dry run validated only; not run (written 2026-11-27).",
+  "note": "atlas-rebase-strip-build-1127: Boundless Atlas docs/022 §8.8.15 rebase R-9 (entered-strip builder with EA's per-cell teardown and load-time build; the gate refuses in this build: no database answers the entered keys, no strip pack (StripPack empty), so one-way slides stay refused), boundless-atlas branch feature/rebase-terrain-slide-1127 at 647ded8 (Atlas 0.3.15 + R-8 + R-9, rebase=8). Two jobs: Sunset Valley slidechecks east / north / west (dry run), and our generated AtlasStrip_8192.world with two slidechecks and one real one-way 'rebase slide -256 0', refused before any write. Needs the queue key extraAsi (queue.ts from 60310925f or later; dry run validated with bugfix/atlas-main13-repin-1127's queue.ts), game-copy/atlas-r9b-1127/atlas.asi (sha256 pinned), game-copy/mod-sets/atlas-r9-1127 (managed half with rebase striphash) and, for job 2, AtlasStrip_8192.world installed. Dry run validated only; not run (written 2026-11-27). Repinned 2026-11-27 to boundless-atlas 000cede (game-copy/atlas-r9b-1127, mod set atlas-r9-1127): R-9 start line names the strip pack, plan lines carry the paged-shell count.",
   "agentPackage": "game-copy/ts3agent.package.m1126",
   "stopQueueOnFail": false,
   "regexCases": {
@@ -335,22 +335,22 @@
         "OK   ea fix: WorldAStarRefs (docs/67 §30): world A* neighbours outside the routing graph are skipped (0x00676F2A)"
       ]
     },
-    "^atlas:rebase R-9: StripBuild=1, EA builders 12/12 match; grid half not built \\(r9-grid-source\\); entered strip stays unmapped": {
+    "^atlas:rebase R-9: StripBuild=1, EA builders 12/12 match; strip pack \\(none: r9-no-source\\); StripProve=0 \\(entered strip stays unmapped": {
       "match": [
-        "atlas:rebase R-9: StripBuild=1, EA builders 12/12 match; grid half not built (r9-grid-source); entered strip stays unmapped until the live comparison passes"
+        "atlas:rebase R-9: StripBuild=1, EA builders 12/12 match; strip pack (none: r9-no-source); StripProve=0 (entered strip stays unmapped until the live comparison passes)"
       ],
       "noMatch": [
-        "atlas:rebase R-9: StripBuild=0, EA builders 12/12 match; grid half not built (r9-grid-source); entered strip stays unmapped until the live comparison passes",
-        "atlas:rebase R-9: StripBuild=1, EA builders 11/12 match, first mismatch: cell dtor; grid half not built (r9-grid-source); entered strip stays unmapped until the live comparison passes"
+        "atlas:rebase R-9: StripBuild=0, EA builders 12/12 match; strip pack (none: r9-no-source); StripProve=0 (entered strip stays unmapped until the live comparison passes)",
+        "atlas:rebase R-9: StripBuild=1, EA builders 11/12 match, first mismatch: cell dtor; strip pack (none: r9-no-source); StripProve=0 (entered strip stays unmapped until the live comparison passes)"
       ]
     },
-    "^atlas:rebase R-9 plan: step \\(-?\\d+, -?\\d+\\), entered [1-9]\\d* cells \\(first source \\(-?\\d+, -?\\d+\\)\\), sources \\d+/\\d+, lots in the leaving strip \\d+$": {
+    "^atlas:rebase R-9 plan: step \\(-?\\d+, -?\\d+\\), entered [1-9]\\d* cells \\(first source \\(-?\\d+, -?\\d+\\)\\), sources \\d+/\\d+, lots in the leaving strip \\d+ \\(paged shells \\d+\\)$": {
       "match": [
-        "atlas:rebase R-9 plan: step (-256, 0), entered 8 cells (first source (2048, 0)), sources 0/24, lots in the leaving strip 0",
-        "atlas:rebase R-9 plan: step (0, 256), entered 8 cells (first source (0, -256)), sources 0/0, lots in the leaving strip 0"
+        "atlas:rebase R-9 plan: step (-256, 0), entered 8 cells (first source (2048, 0)), sources 0/24, lots in the leaving strip 0 (paged shells 0)",
+        "atlas:rebase R-9 plan: step (0, 256), entered 8 cells (first source (0, -256)), sources 0/0, lots in the leaving strip 0 (paged shells 0)"
       ],
       "noMatch": [
-        "atlas:rebase R-9 plan: step (-256, 0), entered 8 cells, sources 24/24, lots in the leaving strip 0: ready",
+        "atlas:rebase R-9 plan: step (-256, 0), entered 8 cells, sources 24/24, lots in the leaving strip 0 (paged shells 0): ready",
         "atlas:rebase R-9 REFUSED r9-no-source: entered strip not built, it stays unmapped; nothing written"
       ]
     },
@@ -361,7 +361,7 @@
       ],
       "noMatch": [
         "atlas:rebase R-9 REFUSED r9-shape: entered strip not built, it stays unmapped; nothing written",
-        "atlas:rebase R-9 plan: step (-256, 0), entered 8 cells (first source (2048, 0)), sources 0/24, lots in the leaving strip 0"
+        "atlas:rebase R-9 plan: step (-256, 0), entered 8 cells (first source (2048, 0)), sources 0/24, lots in the leaving strip 0 (paged shells 0)"
       ]
     },
     "^atlas:rebase R-9 counters at run end: gates [1-3], ready 0, refused [1-3], built 0, undone 0$": {
@@ -376,10 +376,10 @@
     },
     "^atlas:rebase R-9 plan: .*: ready$": {
       "match": [
-        "atlas:rebase R-9 plan: step (-256, 0), entered 8 cells, sources 24/24, lots in the leaving strip 0: ready"
+        "atlas:rebase R-9 plan: step (-256, 0), entered 8 cells, sources 24/24, lots in the leaving strip 0 (paged shells 0): ready"
       ],
       "noMatch": [
-        "atlas:rebase R-9 plan: step (-256, 0), entered 8 cells (first source (2048, 0)), sources 0/24, lots in the leaving strip 0"
+        "atlas:rebase R-9 plan: step (-256, 0), entered 8 cells (first source (2048, 0)), sources 0/24, lots in the leaving strip 0 (paged shells 0)"
       ]
     },
     "^atlas:rebase R-9: entered strip (built|undone)": {
@@ -388,7 +388,7 @@
         "atlas:rebase R-9: entered strip undone, 8 cells rebuilt as the cells that wrapped in"
       ],
       "noMatch": [
-        "atlas:rebase R-9: StripBuild=1, EA builders 12/12 match; grid half not built (r9-grid-source); entered strip stays unmapped until the live comparison passes"
+        "atlas:rebase R-9: StripBuild=1, EA builders 12/12 match; strip pack (none: r9-no-source); StripProve=0 (entered strip stays unmapped until the live comparison passes)"
       ]
     },
     "^atlas:rebase R-9 off": {
@@ -396,7 +396,7 @@
         "atlas:rebase R-9 off: StripBuild=1 needs TerrainSlide=1"
       ],
       "noMatch": [
-        "atlas:rebase R-9: StripBuild=1, EA builders 12/12 match; grid half not built (r9-grid-source); entered strip stays unmapped until the live comparison passes"
+        "atlas:rebase R-9: StripBuild=1, EA builders 12/12 match; strip pack (none: r9-no-source); StripProve=0 (entered strip stays unmapped until the live comparison passes)"
       ]
     },
     "^atlas:rebase R-9 REFUSED r9-(shape|owner-shape|strip-too-large|resource-load)": {
@@ -410,11 +410,11 @@
     },
     "^atlas:rebase R-9: StripBuild=1, EA builders (\\d|1[01])/12 ": {
       "match": [
-        "atlas:rebase R-9: StripBuild=1, EA builders 11/12 match, first mismatch: FindDatabase; grid half not built (r9-grid-source); entered strip stays unmapped until the live comparison passes",
-        "atlas:rebase R-9: StripBuild=1, EA builders 0/12 match, first mismatch: cell dtor; grid half not built"
+        "atlas:rebase R-9: StripBuild=1, EA builders 11/12 match, first mismatch: FindDatabase; strip pack (none: r9-no-source); StripProve=0 (entered strip stays unmapped until the live comparison passes)",
+        "atlas:rebase R-9: StripBuild=1, EA builders 0/12 match, first mismatch: cell dtor; strip pack (none: r9-no-source)"
       ],
       "noMatch": [
-        "atlas:rebase R-9: StripBuild=1, EA builders 12/12 match; grid half not built (r9-grid-source); entered strip stays unmapped until the live comparison passes"
+        "atlas:rebase R-9: StripBuild=1, EA builders 12/12 match; strip pack (none: r9-no-source); StripProve=0 (entered strip stays unmapped until the live comparison passes)"
       ]
     },
     "^atlas:rebase lists R-8: terrain 32 x 32 cells, models [1-9]\\d*, ": {
@@ -425,21 +425,21 @@
         "atlas:rebase lists R-8: terrain 8 x 8 cells, models 64, road records 64, road keys 3, type map 512 x 512 blocks, blend layers 9 (128 x 128 tiles), G 513 x 512 (layer grids 2), shift (0, 0)"
       ]
     },
-    "^atlas:rebase R-9 plan: step \\(-256, 0\\), entered 32 cells \\(first source \\(8192, 0\\)\\), sources 0/96, lots in the leaving strip 0$": {
+    "^atlas:rebase R-9 plan: step \\(-256, 0\\), entered 32 cells \\(first source \\(8192, 0\\)\\), sources 0/96, lots in the leaving strip 0 \\(paged shells 0\\)$": {
       "match": [
-        "atlas:rebase R-9 plan: step (-256, 0), entered 32 cells (first source (8192, 0)), sources 0/96, lots in the leaving strip 0"
+        "atlas:rebase R-9 plan: step (-256, 0), entered 32 cells (first source (8192, 0)), sources 0/96, lots in the leaving strip 0 (paged shells 0)"
       ],
       "noMatch": [
-        "atlas:rebase R-9 plan: step (-256, 0), entered 32 cells (first source (8192, 0)), sources 3/96, lots in the leaving strip 0",
-        "atlas:rebase R-9 plan: step (256, 0), entered 32 cells (first source (-256, 0)), sources 0/0, lots in the leaving strip 0"
+        "atlas:rebase R-9 plan: step (-256, 0), entered 32 cells (first source (8192, 0)), sources 3/96, lots in the leaving strip 0 (paged shells 0)",
+        "atlas:rebase R-9 plan: step (256, 0), entered 32 cells (first source (-256, 0)), sources 0/0, lots in the leaving strip 0 (paged shells 0)"
       ]
     },
-    "^atlas:rebase R-9 plan: step \\(256, 0\\), entered 32 cells \\(first source \\(-256, 0\\)\\), sources 0/0, lots in the leaving strip 0$": {
+    "^atlas:rebase R-9 plan: step \\(256, 0\\), entered 32 cells \\(first source \\(-256, 0\\)\\), sources 0/0, lots in the leaving strip 0 \\(paged shells 0\\)$": {
       "match": [
-        "atlas:rebase R-9 plan: step (256, 0), entered 32 cells (first source (-256, 0)), sources 0/0, lots in the leaving strip 0"
+        "atlas:rebase R-9 plan: step (256, 0), entered 32 cells (first source (-256, 0)), sources 0/0, lots in the leaving strip 0 (paged shells 0)"
       ],
       "noMatch": [
-        "atlas:rebase R-9 plan: step (-256, 0), entered 32 cells (first source (8192, 0)), sources 0/96, lots in the leaving strip 0"
+        "atlas:rebase R-9 plan: step (-256, 0), entered 32 cells (first source (8192, 0)), sources 0/96, lots in the leaving strip 0 (paged shells 0)"
       ]
     },
     "^atlas:rebase R-9 REFUSED r9-no-source: ": {
@@ -471,23 +471,23 @@
   "jobs": [
     {
       "id": "atlas-rebase-r9-check-sv",
-      "note": "[est 12 min] Atlas docs/022 §8.8.15 rebase R-9 on Sunset Valley, [Rebase] CellKeys=1 GridKeys=1 TerrainSlide=1 StripBuild=1, dry run only: 'rebase slidecheck' east / north / west one 256 m cell. Pass: the R-9 start line (12/12 EA builders, grid half not built), per check a 'lists R-8' line, an 'R-9 plan' line and an 'R-9 REFUSED r9-...' line (lot in the leaving strip, source range, no source or grid source), the native refusal (one-way-unmapped or dropped-column-occupied) and three R-9 counter lines with ready 0 and built 0; never 'ready', 'entered strip built', 'RESULT CHECKED slide step', an r8- refusal, R-9 off, ERROR, FAULT or a script error. Nothing is written.",
+      "note": "[est 12 min] Atlas docs/022 §8.8.15 rebase R-9 on Sunset Valley, [Rebase] CellKeys=1 GridKeys=1 TerrainSlide=1 StripBuild=1, dry run only: 'rebase slidecheck' east / north / west one 256 m cell. Pass: the R-9 start line (12/12 EA builders, no strip pack), per check a 'lists R-8' line, an 'R-9 plan' line and an 'R-9 REFUSED r9-...' line (lot in the leaving strip, source range, no source or grid source), the native refusal (one-way-unmapped or dropped-column-occupied) and three R-9 counter lines with ready 0 and built 0; never 'ready', 'entered strip built', 'RESULT CHECKED slide step', an r8- refusal, R-9 off, ERROR, FAULT or a script error. Nothing is written.",
       "asi": "game-copy/ts3native.asi.m1126b",
       "iniBase": "game-copy/ts3native.ini.m1126b",
       "fixesPackage": "game-copy/ts3fixes.package.m1126b",
-      "modSet": "game-copy/mod-sets/atlas-r8-1127",
+      "modSet": "game-copy/mod-sets/atlas-r9-1127",
       "rewind": false,
       "noiseCheck": false,
       "scriptErrorsMax": 0,
       "ini": {
         "Rewind.Park": 1
       },
-      "pinReason": "master set m1126b (0.36.306-m1126b asi + ini, ts3fixes m1126b, agent m1126); no sims3-modernization code change in this lane. Job ini: Rewind.Park=1 (the gate parks the route worker through that channel); [MonoThread] Mode stays as m1126b ships it (1): the gate waits until that worker is idle. Extra module: boundless-atlas atlas.asi from feature/rebase-terrain-slide-1127 9583c6b (Atlas main 05a0e61 0.3.15 + R-8, rebase=7; game-copy/atlas-r8-1127/atlas.asi, bytes pinned by extraAsi.sha256) and its script half as mod set game-copy/mod-sets/atlas-r8-1127 (atlas.package sha256 0e020f4ccf83e3a2dad063aa738c4cd87900f74b1283dec3422777824d4eb0f5, 'rebase slidecheck' command, build rebase-4 read back by the \"script half ready\" line).",
+      "pinReason": "master set m1126b (0.36.306-m1126b asi + ini, ts3fixes m1126b, agent m1126); no sims3-modernization code change in this lane. Job ini: Rewind.Park=1 (the gate parks the route worker through that channel); [MonoThread] Mode stays as m1126b ships it (1): the gate waits until that worker is idle. Extra module: boundless-atlas atlas.asi from feature/rebase-terrain-slide-1127 000cede (Atlas main 05a0e61 0.3.15 + R-8, rebase=7; game-copy/atlas-r9b-1127/atlas.asi, bytes pinned by extraAsi.sha256) and its script half as mod set game-copy/mod-sets/atlas-r9-1127 (atlas.package sha256 0e020f4ccf83e3a2dad063aa738c4cd87900f74b1283dec3422777824d4eb0f5, 'rebase slidecheck' command, build rebase-4 read back by the \"script half ready\" line).",
       "save": "Baseline-SV",
       "timeoutMin": 30,
       "extraAsi": {
-        "asi": "game-copy/atlas-r9-1127/atlas.asi",
-        "sha256": "dbc176611ea89fda25d17f71ee984333758eae91a44c2ac574703c9dab9c978a",
+        "asi": "game-copy/atlas-r9b-1127/atlas.asi",
+        "sha256": "a4f846f8ba9a13a2f3403a4dbb208731c28f209b2a4fa172aee55cabe8d16e7d",
         "ini": {
           "WorldSize.PhysicsRootM": 0,
           "Rebase.Enable": 1,
@@ -515,8 +515,8 @@
           "^atlas:rebase precheck slide: .*terrain entered strip": 3,
           "^atlas:rebase RESULT REFUSED (one-way-unmapped|dropped-column-occupied): ": 3,
           "^atlas:rebase hub: RESULT CHECKED rebase slidecheck -?\\d+ -?\\d+: native code -(9|10) \\(refused\\)": 3,
-          "^atlas:rebase R-9: StripBuild=1, EA builders 12/12 match; grid half not built \\(r9-grid-source\\); entered strip stays unmapped": 1,
-          "^atlas:rebase R-9 plan: step \\(-?\\d+, -?\\d+\\), entered [1-9]\\d* cells \\(first source \\(-?\\d+, -?\\d+\\)\\), sources \\d+/\\d+, lots in the leaving strip \\d+$": 3,
+          "^atlas:rebase R-9: StripBuild=1, EA builders 12/12 match; strip pack \\(none: r9-no-source\\); StripProve=0 \\(entered strip stays unmapped": 1,
+          "^atlas:rebase R-9 plan: step \\(-?\\d+, -?\\d+\\), entered [1-9]\\d* cells \\(first source \\(-?\\d+, -?\\d+\\)\\), sources \\d+/\\d+, lots in the leaving strip \\d+ \\(paged shells \\d+\\)$": 3,
           "^atlas:rebase R-9 REFUSED r9-(lot-in-leaving-strip|source-range|no-source|grid-source): entered strip not built, it stays unmapped; nothing written$": 3,
           "^atlas:rebase R-9 counters at run end: gates [1-3], ready 0, refused [1-3], built 0, undone 0$": 3
         },
@@ -562,7 +562,7 @@
       "asi": "game-copy/ts3native.asi.m1126b",
       "iniBase": "game-copy/ts3native.ini.m1126b",
       "fixesPackage": "game-copy/ts3fixes.package.m1126b",
-      "modSet": "game-copy/mod-sets/atlas-r8-1127",
+      "modSet": "game-copy/mod-sets/atlas-r9-1127",
       "rewind": false,
       "noiseCheck": false,
       "scriptErrorsMax": 0,
@@ -573,15 +573,15 @@
       "defaultIni": {
         "Config.SceneQuadTree": "8192,512,8"
       },
-      "pinReason": "master set m1126b (0.36.306-m1126b asi + ini, ts3fixes m1126b, agent m1126); no sims3-modernization code change in this lane. Job ini: Rewind.Park=1 (the gate parks the route worker through that channel); [MonoThread] Mode stays as m1126b ships it (1): the gate waits until that worker is idle. Extra module: boundless-atlas atlas.asi from feature/rebase-terrain-slide-1127 9583c6b (Atlas main 05a0e61 0.3.15 + R-8, rebase=7; game-copy/atlas-r8-1127/atlas.asi, bytes pinned by extraAsi.sha256) and its script half as mod set game-copy/mod-sets/atlas-r8-1127 (atlas.package sha256 0e020f4ccf83e3a2dad063aa738c4cd87900f74b1283dec3422777824d4eb0f5, 'rebase slidecheck' command, build rebase-4 read back by the \"script half ready\" line).",
+      "pinReason": "master set m1126b (0.36.306-m1126b asi + ini, ts3fixes m1126b, agent m1126); no sims3-modernization code change in this lane. Job ini: Rewind.Park=1 (the gate parks the route worker through that channel); [MonoThread] Mode stays as m1126b ships it (1): the gate waits until that worker is idle. Extra module: boundless-atlas atlas.asi from feature/rebase-terrain-slide-1127 000cede (Atlas main 05a0e61 0.3.15 + R-8, rebase=7; game-copy/atlas-r9b-1127/atlas.asi, bytes pinned by extraAsi.sha256) and its script half as mod set game-copy/mod-sets/atlas-r9-1127 (atlas.package sha256 0e020f4ccf83e3a2dad063aa738c4cd87900f74b1283dec3422777824d4eb0f5, 'rebase slidecheck' command, build rebase-4 read back by the \"script half ready\" line).",
       "save": "menu",
       "gameArgs": [
         "-disablestoryprogression"
       ],
       "timeoutMin": 45,
       "extraAsi": {
-        "asi": "game-copy/atlas-r9-1127/atlas.asi",
-        "sha256": "dbc176611ea89fda25d17f71ee984333758eae91a44c2ac574703c9dab9c978a",
+        "asi": "game-copy/atlas-r9b-1127/atlas.asi",
+        "sha256": "a4f846f8ba9a13a2f3403a4dbb208731c28f209b2a4fa172aee55cabe8d16e7d",
         "ini": {
           "World8192.Routing": 1,
           "World8192.PaintIndex": 1,
@@ -605,10 +605,10 @@
           "^atlas:rebase R-8: TerrainSlide=1 ": 1,
           "^atlas:rebase R-7 on: 8/8 key sites, side table 12288 cells$": 1,
           "^atlas:rebase precheck slide: .*terrain entered strip": 3,
-          "^atlas:rebase R-9: StripBuild=1, EA builders 12/12 match; grid half not built \\(r9-grid-source\\); entered strip stays unmapped": 1,
+          "^atlas:rebase R-9: StripBuild=1, EA builders 12/12 match; strip pack \\(none: r9-no-source\\); StripProve=0 \\(entered strip stays unmapped": 1,
           "^atlas:rebase lists R-8: terrain 32 x 32 cells, models [1-9]\\d*, ": 3,
-          "^atlas:rebase R-9 plan: step \\(-256, 0\\), entered 32 cells \\(first source \\(8192, 0\\)\\), sources 0/96, lots in the leaving strip 0$": 2,
-          "^atlas:rebase R-9 plan: step \\(256, 0\\), entered 32 cells \\(first source \\(-256, 0\\)\\), sources 0/0, lots in the leaving strip 0$": 1,
+          "^atlas:rebase R-9 plan: step \\(-256, 0\\), entered 32 cells \\(first source \\(8192, 0\\)\\), sources 0/96, lots in the leaving strip 0 \\(paged shells 0\\)$": 2,
+          "^atlas:rebase R-9 plan: step \\(256, 0\\), entered 32 cells \\(first source \\(-256, 0\\)\\), sources 0/0, lots in the leaving strip 0 \\(paged shells 0\\)$": 1,
           "^atlas:rebase R-9 REFUSED r9-no-source: ": 2,
           "^atlas:rebase R-9 REFUSED r9-source-range: ": 1,
           "^atlas:rebase RESULT REFUSED (one-way-unmapped|dropped-column-occupied): ": 3,
