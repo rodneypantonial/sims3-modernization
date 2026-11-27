@@ -32,6 +32,7 @@
 #   simresetalarms
 #   firegreet
 # rinkexit (EA skater exit-queue ghost) is ON by default since the 2026-11-28 Dalexlol #765 import, so no longer listed
+# surfline (EA surf-line ghost id) is ON by default since the 2026-11-28 Dalexlol #766 import, so no longer listed
 #   fglinbound fglinboundhh
 #   standwaitfix standwaitfixhh standwaitlog standwaitsocial standwaitsocialhh reactoverlayhh reactoverlaylog
 #   sharelaneshh laddersharehh spiralsharehh simpass simpasshh angleentry angleentryhh lanewaitlog
