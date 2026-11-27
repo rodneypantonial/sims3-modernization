@@ -23,8 +23,8 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { appendFileSync, copyFileSync, cpSync, existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs';
-import { homedir } from 'node:os';
+import { appendFileSync, copyFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { homedir, tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { BIN, ensureVramSidecar, s3mmFiles } from './harness/game-exe.ts';
@@ -53,10 +53,12 @@ export const ALL_ON = ['# TS3 Turbo Engine Configuration (all on, turbo-apex-111
 // REWIND_BUILT_ON, with the bridge pair, bridge/dxvk conf and public asi of our fork's integration branch (Apex main + our
 // open bug-fix PRs; Rodney 11-19 "use our Apex fork so we don't crash"). Pair built locally in REWIND/apex-repo, asi = the CI
 // artifact of that commit when one exists, else the Public asi built locally from that exact commit (the fork's CI only runs
-// on PRs and main, so an integration merge has none). Upstream main moved: merge it into the branch in the fork, update
-// FORK.sha (and REWIND_BUILT_ON to the release the branch is based on), run install-copy --build.
-const REWIND = join(GC, 'rewind-bridge-1119'), REWIND_BUILT_ON = 'v4.1.5';
-export const FORK = { remote: 'https://github.com/rodneypantonial/Sims3-ApexRadiance.git', branch: 'ours/test-integration-1119', sha: '10bf7accbfac7f1c3574665c34d0e61946c0f105' };
+// on PRs and main, so an integration merge has none). install-copy takes the latest release's files and refuses only when
+// that release tag is not an ancestor of FORK.sha (git in REWIND/apex-repo); REWIND_BUILT_ON names the release the pin was
+// last merged with (a newer merged release only logs). A new release not merged yet: merge it into the branch in the fork,
+// update FORK.sha and REWIND_BUILT_ON, run install-copy --build.
+const REWIND = join(GC, 'rewind-bridge-1119'), REWIND_BUILT_ON = 'v4.1.7';
+export const FORK = { remote: 'https://github.com/rodneypantonial/Sims3-ApexRadiance.git', branch: 'ours/test-integration-1119', sha: 'da4b80eb0bf244cf04962b94ed97286827c3a4c0' };
 type Src = string | null; // file to copy into Bin, null = absent
 export const STATES: Record<string, (unz: string) => Record<string, Src>> = {
   base: () => ({}),
@@ -174,8 +176,9 @@ function buildFork() {
   if (existsSync(dxvk)) { mkdirSync(join(rb, 'out', 'package', '.trex'), { recursive: true }); copyFileSync(dxvk, join(rb, 'out', 'package', '.trex', 'd3d9vk_x64.dll')); }
   const log = join(REWIND, `build-${FORK.sha.slice(0, 8)}.log`);
   say(`build: ${FORK.branch} ${FORK.sha.slice(0, 8)} -> ${rb}\\out (one CPU, log ${log})`);
-  // start /affinity 1: ninja's jobs share one core, so a running timing job keeps its CPUs
-  execFileSync('cmd', ['/d', '/c', `start "" /wait /low /affinity 1 cmd /d /c "cd /d "${rb}" && set "PATH=${venv};%PATH%" && call build.cmd && call test-rewind.cmd > "${log}" 2>&1"`],
+  // start /affinity 1: ninja's jobs share one core, so a running timing job keeps its CPUs. .\ because cmd does not look in
+  // the current folder when NoDefaultCurrentDirectoryInExePath is set (agent shells set it): 'build.cmd' is not recognized
+  execFileSync('cmd', ['/d', '/c', `start "" /wait /low /affinity 1 cmd /d /c "cd /d "${rb}" && set "PATH=${venv};%PATH%" && call .\\build.cmd && call .\\test-rewind.cmd > "${log}" 2>&1"`],
     { stdio: 'inherit', timeout: 3600000, windowsVerbatimArguments: true });
   if (!/rewind tests passed/.test(readFileSync(log, 'utf8'))) throw new Error(`build: offline rewind tests did not pass, see ${log}`);
   say('build: pair built, rewind tests passed');
@@ -188,7 +191,10 @@ function ciAsi(): string | null {
   if (existsSync(f)) return f;
   const env = { ...process.env, ...(process.env.PERSONAL_GITHUB_TOKEN ? { GH_TOKEN: process.env.PERSONAL_GITHUB_TOKEN } : {}) };
   for (const r of [APEX_REPO, 'rodneypantonial/Sims3-ApexRadiance']) {
-    const id = execFileSync('gh', ['run', 'list', '-R', r, '--commit', FORK.sha, '--workflow', 'build.yml', '--status', 'success', '-L', '1', '--json', 'databaseId', '--jq', '.[0].databaseId // ""'], { encoding: 'utf8', env, timeout: 60000 }).trim();
+    let id = '';
+    // a repo without the workflow on its default branch (the fork: HTTP 404) has no CI build: next repo, then the local build
+    try { id = execFileSync('gh', ['run', 'list', '-R', r, '--commit', FORK.sha, '--workflow', 'build.yml', '--status', 'success', '-L', '1', '--json', 'databaseId', '--jq', '.[0].databaseId // ""'], { encoding: 'utf8', env, timeout: 60000, stdio: ['ignore', 'pipe', 'pipe'] }).trim(); }
+    catch (e: any) { say(`asi: no CI build list for ${r} (${String(e.stderr ?? e).split('\n')[0].slice(0, 120)})`); }
     if (!id) continue;
     execFileSync('gh', ['run', 'download', id, '-R', r, '-n', `ApexRadiance-public-${FORK.sha}`, '-D', join(d, `ApexRadiance-public-${FORK.sha}`)], { env, timeout: 300000 });
     if (existsSync(f)) return f;
@@ -251,6 +257,12 @@ function forkAsi(build: boolean) {
   return pick();
 }
 
+// is release tag <tag> an ancestor of (or equal to) commit sha in git repo <repo>? false when the tag is unknown there
+export function releaseInFork(repo: string, tag: string, sha: string): boolean {
+  try { execFileSync('git', ['-C', repo, 'merge-base', '--is-ancestor', `refs/tags/${tag}^{commit}`, sha], { stdio: 'ignore', timeout: 60000 }); return true; }
+  catch { return false; }
+}
+
 // game-copy/rewind-bridge-1119/install/apex-unz: the Apex release files, our fork's pair, conf and asi, rewindMode = True in both
 // bridge.conf. Apex's zip and anything Apex installed stay untouched.
 async function installCopy(build: boolean) {
@@ -264,7 +276,11 @@ async function installCopy(build: boolean) {
   mkdirSync(dir, { recursive: true });
   await fetchApex(dir);
   const tag = JSON.parse(readFileSync(join(dir, 'apex.json'), 'utf8')).tag;
-  if (tag !== REWIND_BUILT_ON) throw new Error(`install-copy: the latest Apex release is ${tag}, the install copy was made on ${REWIND_BUILT_ON}: check the fork branch has it (rebase), then update REWIND_BUILT_ON`);
+  const repo = join(REWIND, 'apex-repo');
+  try { execFileSync('git', ['-C', repo, 'fetch', '-q', '--no-tags', `https://github.com/${APEX_REPO}.git`, `+refs/tags/${tag}:refs/tags/${tag}`], { stdio: 'ignore', timeout: 120000 }); }
+  catch { say(`install-copy: WARN could not fetch tag ${tag} from ${APEX_REPO}; using the local tag if present`); }
+  if (!releaseInFork(repo, tag, FORK.sha)) throw new Error(`install-copy: the latest Apex release ${tag} is not merged into FORK.sha ${FORK.sha.slice(0, 8)}: merge it into ${FORK.branch} in the fork, then update FORK.sha (and REWIND_BUILT_ON)`);
+  if (tag !== REWIND_BUILT_ON) say(`install-copy: release ${tag} is merged into ${FORK.sha.slice(0, 8)} (REWIND_BUILT_ON ${REWIND_BUILT_ON} is older: update it with the next pin)`);
   for (const p of pair) copyFileSync(join(out, p), join(unz, p));
   copyFileSync(asi, join(unz, 'ApexRadiance.asi'));
   copyFileSync(join(rb, 'conf', 'dxvk.conf'), join(unz, 'dxvk.conf'));
@@ -510,6 +526,17 @@ function selfCheck() {
   assert.equal(pickVcpkgDonor(bl, [{ dir: 'a', baseline: 'e'.repeat(40), hasDeps: true }, { dir: 'b', baseline: null, hasDeps: true }]), null, 'other or unknown baseline: no donor');
   assert.equal(pickVcpkgDonor(null, [{ dir: 'a', baseline: null, hasDeps: true }]), null, 'unknown repo baseline: setup.ps1');
   assert.match(REWIND_BUILT_ON,/^v\d+\.\d+\.\d+$/);
+  // release check on a throwaway repo: main = A (tag v1) - B (merge target); side branch C (tag v2) not merged
+  const gr = mkdtempSync(join(tmpdir(), 'tc-rel-')), g = (...a: string[]) => execFileSync('git', ['-C', gr, '-c', 'user.name=t', '-c', 'user.email=t@t', ...a], { encoding: 'utf8' }).trim();
+  try {
+    g('init', '-q'); g('commit', '-q', '--allow-empty', '-m', 'A'); g('tag', '-a', 'v1', '-m', 'v1');
+    g('commit', '-q', '--allow-empty', '-m', 'B'); const b = g('rev-parse', 'HEAD');
+    g('checkout', '-q', '-b', 'side', 'v1'); g('commit', '-q', '--allow-empty', '-m', 'C'); g('tag', 'v2');
+    assert.ok(releaseInFork(gr, 'v1', b), 'an older release merged in passes (annotated tag)');
+    assert.ok(releaseInFork(gr, 'v2', g('rev-parse', 'HEAD')), 'the pin at the release itself passes');
+    assert.ok(!releaseInFork(gr, 'v2', b), 'a release not merged into the pin is refused');
+    assert.ok(!releaseInFork(gr, 'v9', b), 'an unknown tag is refused');
+  } finally { rmSync(gr, { recursive: true, force: true }); }
   console.log('turbo-compat self-check OK');
 }
 
