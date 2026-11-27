@@ -45,6 +45,7 @@
 #   socialreachhh socialreachlog
 #   unstuckhh unstucklog
 #   lineswitchhh lineswitchlog
+#   fridgelinehh fridgelinefill
 #   woohoosnap woohoosnaphh pairsnap pairsnaphh woohoosnaplog pairsnaplog
 #   crowdporthh crowdportlog
 #   awardkeep boatgetoutguard bsrefund convturn eanullguards indoorcap

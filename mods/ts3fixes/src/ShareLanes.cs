@@ -389,6 +389,7 @@ namespace Ts3Fixes
                 if (sOjsArmed > 0 && interaction != null && interaction.InstanceActor != null && OjsServeLine(interaction.InstanceActor, this)) return true;
                 // docs/686 §19 (CrowdPort.cs): a crowded elevator's line is answered "timed out" (the game's teleport skip follows) or gets a short timeout
                 if (interaction != null && CpLineHook(interaction, target, this, behavior, ref timeoutInMinutes)) return false;
+                FglBegin(interaction, this);
                 long start = SimClock.CurrentTicks;
                 int length = MemberCount();
                 // docs/686 §37 (UnseenSkip.cs): the view when the Sim asks a line with somebody in it (counters 4800-4801, linewaitlog)
@@ -399,6 +400,15 @@ namespace Ts3Fixes
                 try { got = WaitOrig(interaction, target, behavior, exitReasons, timeoutInMinutes); }
                 finally { if (lsw != null) LswEnd(interaction.InstanceActor, lsw); }
                 OjsLineWaitEnd(interaction, target, start, length, got, timeoutInMinutes, unsStart, viewStart);
+                // fridgeline (FridgeBusy.cs): after a soft fail made quiet, a clicked action pauses and asks the line again
+                while (!got && FglRetry(interaction, exitReasons))
+                {
+                    start = SimClock.CurrentTicks;
+                    length = MemberCount();
+                    got = WaitOrig(interaction, target, behavior, exitReasons, timeoutInMinutes);
+                    OjsLineWaitEnd(interaction, target, start, length, got, timeoutInMinutes, unsStart, viewStart);
+                }
+                FglEnd(interaction, got);
                 if (got && target is Sims3.Gameplay.Objects.Environment.JungleGym) UnsSlideGranted(this, interaction, target);  // docs/686 §37 (UnseenSkip.cs): slidehang
                 return got;
             }
