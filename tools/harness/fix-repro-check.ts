@@ -153,6 +153,7 @@ export const EXEMPT: Record<string, string> = {
   autt2local: 'docs/276 rank 5 piece 2: HouseholdToo local exact path (AutShadowLocalCore.cs), nothing reads it before piece 3; needs [Experimental] HouseholdToo=1',
   eventcost: DIAG + ' (docs/545 §5, EventTracker.ProcessEvent timing; ts3agent event_cost turns it on)',
   gm6trace: DIAG + ' (AutShadow.cs IL trace of bad methods)',
+  plantroofshelter: 'Dalexlol #740: ON 2026-11-27 on his in-game ABBA (plant-shelter-fix, Sunset Valley, forced frost), his repro is in his harness tree, not in this repo; add it when he sends it',
   safespotdedupe: 'Dalexlol #511: ON 2026-11-20 on his 17-job soak counters (5,854 repeats stopped), a search shortcut for unseen townies, no forced repro',
   rabbitholedirect: 'Dalexlol #507: ON 2026-11-20 on his 17-job soak counters (entered 7,667), unseen townies only, no forced repro',
   rhoutside: 'Dalexlol #507: ON 2026-11-20 on his 17-job soak counters (placed 2,700), unseen townies only, no forced repro',
