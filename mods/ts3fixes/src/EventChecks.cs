@@ -312,7 +312,7 @@ namespace Ts3Fixes
             }
             if (what == "startin")
             {
-                // docs/686 §31: a fire inside the house next to the front door (as in s550a: the pets outside, a horse can
+                // docs/546 §10.1: a fire inside the house next to the front door (as in s550a: the pets outside, a horse can
                 // not go in), so the pets' fire reactions run against an indoor fire
                 Door door = home.FindFrontDoor();
                 if (door == null) return "petfire check: no front door";

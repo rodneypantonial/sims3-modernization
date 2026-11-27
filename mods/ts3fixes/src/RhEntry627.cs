@@ -75,7 +75,7 @@ namespace Ts3Fixes
         }
 
         // The game frames that asked for the probe (Ts3Fixes frames left out), 6 at most, innermost first: which EA code checks
-        // spots with this Sim's door rights (docs/686 §31).
+        // spots with this Sim's door rights (docs/546 §10.1).
         static string RfpCaller()
         {
             System.Text.StringBuilder b = new System.Text.StringBuilder();

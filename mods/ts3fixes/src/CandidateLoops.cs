@@ -45,7 +45,7 @@ namespace Ts3Fixes
             public bool FrontDoorHook(Lot lot, out IGameObject reservedTile)
             {
                 Sim sim = (Sim)(object)this;
-                FrontDoorTrace(sim);  // docs/686 §31: which game code searches the front door for this Sim (routefaillog)
+                FrontDoorTrace(sim);  // docs/546 §10.1: which game code searches the front door for this Sim (routefaillog)
                 Sim.IsPointSafelyRoutable cur = Sim.sIsPointSafelyRoutable;
                 // shortcut: a call that starts while one of ours is in flight is capped even with the switch just turned
                 // off, since the game would otherwise read our checker (bound to another lot); runtime toggles only
