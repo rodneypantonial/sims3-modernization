@@ -1412,6 +1412,14 @@ export const missingWorlds = (steps: unknown, has: (f: string) => boolean): stri
   walk(steps);
   return [...out].filter(f => !has(f));
 };
+// EA's own worlds (Sunset Valley.world, the EP worlds) ship in <game root>[/<pack>]/GameData/Shared/NonPackaged/Worlds, not in
+// InstalledWorlds (atlas-born-paged-1126 was refused for Sunset Valley); game root = Bin/../..
+export function worldInstalled(f: string, user: string, gameRoot: string): boolean {
+  if (existsSync(join(user, 'InstalledWorlds', f))) return true;
+  const shipped = (d: string) => existsSync(join(d, 'GameData', 'Shared', 'NonPackaged', 'Worlds', f));
+  if (shipped(gameRoot)) return true;
+  try { return readdirSync(gameRoot, { withFileTypes: true }).some(e => e.isDirectory() && shipped(join(gameRoot, e.name))); } catch { return false; }
+}
 export const naRow = (row: { pass?: boolean; crashed?: boolean; timedOut?: boolean; error?: string | null; selfCheckFail?: string; verdict: string[] }): boolean =>
   !row.pass && !row.crashed && !row.timedOut && !row.error && !row.selfCheckFail && row.verdict.some(l => /^N\/A: /.test(l)) && !row.verdict.some(isFail);
 // a verdict line in the children's own format: "FAIL: why" (repro.ts, profile-world.ts, cycle.ts) or "<id>: FAIL" (repro.ts, save-matrix.ts);
@@ -2461,6 +2469,13 @@ assert.equal(parseQueue([{ ...pj('n'), noiseCheck: false, recordGif: { everySec:
   assert.deepEqual(missingWorlds(lw, () => false), ['AtlasP0thin_2048.world']);
   assert.deepEqual(missingWorlds(lw, f => f === 'AtlasP0thin_2048.world'), []);
   assert.deepEqual(missingWorlds(undefined, () => false), []);
+  { const d = mkdtempSync(join(tmpdir(), 'q-worlds-')), w = (...p: string[]) => { mkdirSync(join(d, ...p.slice(0, -1)), { recursive: true }); writeFileSync(join(d, ...p), ''); };
+    try {
+      w('user', 'InstalledWorlds', 'AtlasP0thin_2048.world'); w('game', 'GameData', 'Shared', 'NonPackaged', 'Worlds', 'Sunset Valley.world'); w('game', 'EP2', 'GameData', 'Shared', 'NonPackaged', 'Worlds', 'Twinbrook.world');
+      const has = (f: string) => worldInstalled(f, join(d, 'user'), join(d, 'game'));
+      assert.ok(has('AtlasP0thin_2048.world') && has('Sunset Valley.world') && has('Twinbrook.world'), 'InstalledWorlds, base game and pack worlds');
+      assert.ok(!has('AtlasP0thin_4096.world') && !worldInstalled('Sunset Valley.world', join(d, 'user'), join(d, 'nogame')));
+    } finally { rmSync(d, { recursive: true, force: true }); } }
   assert.throws(() => parseQueue([{ id: 'f5', asi: 'x', save: 'S', fixesPackage: 'p', fixesBuild: 'b', run: { soak: { minutes: 1 } } }]), /fixesPackage/);
   assert.equal(parseQueue([{ id: 'ib', asi: 'x', save: 'S', iniBase: 'game-copy/asi-v027/ts3native.ini', fixesPackage: 'game-copy/p', run: { script: ['idle-watch.ts'] } }])[0].iniBase, 'game-copy/asi-v027/ts3native.ini'); // idle-watch queue
   assert.equal(parseQueue([{ id: 'f6', asi: 'x', save: 'S', fixesPackage: 'game-copy/p', run: { matrix: ['--cases', 'reload'] }, saveMatrix: { fixes: 'shipped' } }])[0].fixesPackage, 'game-copy/p'); // reload on a pinned pair
@@ -2804,8 +2819,8 @@ for (const j of jobs) {
     try { if (loopOfId(it.id)) checkLoop(loopOfId(it.id)); } catch (e: any) { console.error(`${j.id}: repro ${it.id}: ${e.message}`); process.exit(2); }
   }
   if (!saveOf(j)) { console.error(`${j.id}: no save`); process.exit(2); }
-  const noWorld = [j.run.repro, j.run.profile?.repro, ...(itemsOf(j) ?? []).map(it => it.id)].flatMap(id => id ? missingWorlds(REPROS.find(r => r.id === id)?.steps, f => existsSync(join(USER, 'InstalledWorlds', f))) : []);
-  if (noWorld.length) { console.error(`${j.id}: world not installed: ${[...new Set(noWorld)].join(', ')} not in ${join(USER, 'InstalledWorlds')} (node tools/world-gen.ts install game-copy/worlds/...)`); process.exit(2); }
+  const noWorld = [j.run.repro, j.run.profile?.repro, ...(itemsOf(j) ?? []).map(it => it.id)].flatMap(id => id ? missingWorlds(REPROS.find(r => r.id === id)?.steps, f => worldInstalled(f, USER, dirname(dirname(BIN)))) : []);
+  if (noWorld.length) { console.error(`${j.id}: world not installed: ${[...new Set(noWorld)].join(', ')} not in ${join(USER, 'InstalledWorlds')} nor the game's GameData worlds (node tools/world-gen.ts install game-copy/worlds/...)`); process.exit(2); }
   const pinMiss = versionPinMiss(j, BUILDS as { name: string; version?: string }[]);
   if (pinMiss) { console.error(`${j.id}: ${pinMiss}`); process.exit(2); }
   if (j.fixesBuild && !BUILDS.some(b => b.name === j.fixesBuild && b.kind === 'ts3fixes')) { console.error(`${j.id}: fixesBuild ${j.fixesBuild} is not a ts3fixes entry in docs/data/builds.json (node tools/builds.ts list)`); process.exit(2); }
