@@ -107,3 +107,5 @@
 #   elevskiphhunseen elevtriplog poolshare poolsharehh
 # camsafe (docs/690) is ON by default since the 2026-11-27 Dalexlol #748 import; its diagnostic stays off:
 #   camsafelog
+# alibiwalk (docs/691, default off: safe in game, v3 not run, no gain shown): unseen off-lot NPC walks cut to the last 10 m:
+#   alibiwalk alibiwalklog
