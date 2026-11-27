@@ -4,6 +4,9 @@ Static only, Steam 1.67 decompiled script assemblies in `game-copy/decompiled` (
 `docs/data/alarm-callback-census.csv`, local NRaas clone (read and cited only). Nothing built, nothing run. Answers
 docs/346 Q5. Ledger: docs/51 §621. Handoff: `docs/handoff/st15-simreset-1126.md`.
 
+**Built 2026-11-26: docs/357** (probe, `simresetalarms`, repro, queue; the §6 side finding is fixed under
+`serviceleave`). "Not built" below describes the state when this doc was written.
+
 ## 0. Short answer
 
 - **Real EA bug, but it has two sides** [verified code path, effects inferred]. A reset asks only the manager of the

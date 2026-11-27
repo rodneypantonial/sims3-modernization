@@ -261,7 +261,7 @@ wrapper. Most code reaches descriptions through the household list (58 sites) in
 
 | Candidate | What | Why it might pay | First step |
 |---|---|---|---|
-| Description index | id -> `SimDescription` table kept exact by hooking the writers of the household lists, falling through to EA's scan on a miss | §4.3: every lookup is O(residents); the cost grows with the town and the lookup count grows with it too | count `SimDescription.Find` calls per second and misses per second in a bundle run (measure before build); check docs/333 for an overlap |
+| Description index (**built 2026-11-26, docs/359, default off, not run**) | id -> `SimDescription` table kept exact by hooking the writers of the household lists, falling through to EA's scan on a miss | §4.3: every lookup is O(residents); the cost grows with the town and the lookup count grows with it too | count `SimDescription.Find` calls per second and misses per second in a bundle run (measure before build); check docs/333 for an overlap |
 | Spawner world walks | the per-spawn "may I spawn more" tests walk the whole world (§3.4) | spawners times objects; the far-object machine already schedules spawners (docs/350), so far spawners stop calling it | read the three spawner callers; no build until a profile shows it |
 | `Camera.GetClosestVisibleLot` | all lots from the camera task | loop over every lot per camera update | check the cadence in the code; compare with docs/333 |
 

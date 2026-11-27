@@ -27445,7 +27445,7 @@
           "days": 2,
           "clear_recovery": true
         },
-        "note": "STRESS shortcut: trip 2 right after trip 1, so the WentToLocation recovery buff is cleared (EA refuses with 'still recovering from the previous vacation')",
+        "note": "out: queued car on the world lot",
         "waitS": 5,
         "until": {
           "cmd": "travel_state",
@@ -27464,8 +27464,7 @@
           ],
           "everyS": 10,
           "maxS": 600
-        },
-        "note": "out: queued car on the world lot"
+        }
       },
       {
         "cmd": "set_speed",
@@ -77092,10 +77091,10 @@
   {
     "id": "service-leave-reset",
     "bug": "A service NPC reset (stuck reset, any mod) deletes its DeleteOnReset timeouts and no service situation re-arms them: services that never arrive, maids/repairmen who never stop, service Sims standing on the lot for good; the repo man never leaves a lot with no mailbox; babysitters never notice parents leave/return after a reset; the repo man stands for good when a repo state pushes nothing (docs/564 §1-2)",
-    "fix": "ts3fixes ServiceLeave.cs: serviceleave (default off), docs/564 §1-2",
-    "save": "any world (pure check)",
-    "note": "ServiceLeaveCheck 'run' evaluates the re-arm and repo-man decisions with controls and lists the live service situations and their states (read-only).",
-    "expect": "off: 'verdict: BROKEN'. on: 'verdict: FIXED'.",
+    "fix": "ts3fixes ServiceLeave.cs: serviceleave (default on since v0.3.0), docs/564 §1-2",
+    "save": "Baseline-BP",
+    "note": "ServiceLeaveCheck 'run' evaluates the re-arm, repo-man and live-timeout decisions with controls, proves the live-timer lookup on a throwaway alarm (added and removed at once) and lists the live service situations (read-only). Live arms, UNVERIFIED (static only, 2026-11-26, never run): agent command service_leave_live (ServiceLeaveLiveHandlers.cs, agent build simresetalarms-1126) calls a repairman to the active household's home lot by EA's MakeServiceRequest and resets the worker (EA's SetObjectToReset) once while it waits on the world lot and once while it stands on the lot in Fixing / HangAroundBeforeLeaving. Only the service worker is touched (re-checked by the agent); the household pays EA's normal repairman fee in this session; nothing is saved. Needs an active household with a home lot.",
+    "expect": "off: 'verdict: BROKEN'. on: 'verdict: FIXED' with 'live lookup=True'. Street arm: the state's handle changes and [2517] +1 (log line 'serviceleave-live: arm=street ... verdict=PASS'). Lot arm: same handle, time left not above the value before the reset, [1832] +1, [2517] and [2518] +0 ('serviceleave-live: arm=lot ... verdict=PASS'). The last step and the cleanup leave serviceleave on (its default).",
     "steps": [
       {
         "cmd": "patches",
@@ -77154,18 +77153,599 @@
         }
       },
       {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2,
+        "note": "live arms (serviceleave on): a repairman called to the home lot"
+      },
+      {
+        "cmd": "service_leave_live",
+        "args": {
+          "op": "request"
+        },
+        "waitS": 2,
+        "note": "EA's Repairman.MakeServiceRequest (a phone call)",
+        "until": {
+          "cmd": "service_leave_live",
+          "args": {
+            "op": "status"
+          },
+          "all": [
+            {
+              "path": "found"
+            },
+            {
+              "path": "field"
+            }
+          ],
+          "maxS": 240,
+          "everyS": 2,
+          "hollow": "no repairman situation with an armed timeout appeared"
+        }
+      },
+      {
+        "cmd": "service_leave_live",
+        "args": {
+          "op": "street"
+        },
+        "waitS": 2,
+        "note": "street arm: the waiting worker on the world lot (moved there only if it spawned on a lot)",
+        "until": {
+          "cmd": "service_leave_live",
+          "args": {
+            "op": "status"
+          },
+          "all": [
+            {
+              "path": "street_ready"
+            }
+          ],
+          "maxS": 60,
+          "everyS": 2,
+          "hollow": "the worker never waited on the world lot (WaitToRoute)"
+        }
+      },
+      {
+        "cmd": "service_leave_live",
+        "args": {
+          "op": "reset"
+        },
+        "waitS": 1,
+        "note": "reset on the world lot: EA drops the arrive timeout, serviceleave arms it again",
+        "until": {
+          "cmd": "service_leave_live",
+          "args": {
+            "op": "status"
+          },
+          "all": [
+            {
+              "path": "street_pass"
+            }
+          ],
+          "maxS": 30,
+          "everyS": 2,
+          "hollow": "street arm: the handle did not change or [2517] did not rise"
+        }
+      },
+      {
+        "cmd": "service_leave_live",
+        "args": {
+          "op": "verdict",
+          "arm": "street"
+        },
+        "max": 600
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 1,
+        "note": "the worker walks in and works (about 1-2 sim hours)"
+      },
+      {
+        "cmd": "service_leave_live",
+        "args": {
+          "op": "status"
+        },
+        "note": "lot arm: wait for Fixing or HangAroundBeforeLeaving on the lot",
+        "until": {
+          "cmd": "service_leave_live",
+          "args": {
+            "op": "status"
+          },
+          "all": [
+            {
+              "path": "lot_ready"
+            }
+          ],
+          "maxS": 420,
+          "everyS": 2,
+          "hollow": "the repairman never stood on the lot in Fixing / HangAroundBeforeLeaving"
+        }
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 1
+      },
+      {
+        "cmd": "service_leave_live",
+        "args": {
+          "op": "reset"
+        },
+        "waitS": 1,
+        "note": "reset on the lot: the timeout is still live, serviceleave leaves it alone",
+        "until": {
+          "cmd": "service_leave_live",
+          "args": {
+            "op": "status"
+          },
+          "all": [
+            {
+              "path": "lot_pass"
+            }
+          ],
+          "maxS": 30,
+          "everyS": 2,
+          "hollow": "lot arm: the handle changed, the time left rose, [1832] did not rise or [2517] / [2518] rose"
+        }
+      },
+      {
+        "cmd": "service_leave_live",
+        "args": {
+          "op": "verdict",
+          "arm": "lot"
+        },
+        "max": 600
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.ServiceLeaveCheck",
+          "args": [
+            "result"
+          ]
+        },
+        "max": 600
+      },
+      {
+        "cmd": "service_leave_live",
+        "args": {
+          "op": "dismiss"
+        },
+        "note": "request withdrawn, the worker leaves"
+      },
+      {
         "cmd": "patches",
         "args": {
-          "serviceleave": false
+          "serviceleave": true
         },
-        "note": "back to the default"
+        "note": "back to the default (on)"
       }
     ],
     "cleanup": [
       {
+        "cmd": "service_leave_live",
+        "args": {
+          "op": "dismiss"
+        }
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        }
+      },
+      {
         "cmd": "patches",
         "args": {
-          "serviceleave": false
+          "serviceleave": true
+        }
+      }
+    ],
+    "switches": [
+      "serviceleave"
+    ],
+    "area": "services"
+  },
+  {
+    "id": "sim-reset-alarms",
+    "bug": "GameObject.DoReset asks only the current lot's AlarmManager, but a Sim's alarms sit on the global one: a Sim reset on the world lot (street) drops its DeleteOnReset and NeverPersisted alarms, among them the vampire sunset / sunrise alarms EA arms only at load, while a reset on a normal lot keeps them all (docs/352, EA bug I-614-1)",
+    "fix": "ts3fixes SimResetAlarms.cs: simresetalarms (default off; mode 1 keeps repeating NeverPersisted Sim timers on a world-lot reset), probe simresetalarmprobe (default off, log only); docs/357",
+    "save": "Baseline-BP",
+    "switches": [
+      "simresetalarms",
+      "simresetalarmprobe"
+    ],
+    "fixesRequire": "simresetalarms_world>=2,simresetalarms_other>=2,simresetalarms_kept>=2,simresetalarms_listdrops<=0,simresetalarms_errors<=0",
+    "note": "UNVERIFIED (static only, 2026-11-26): never run. Two townie NPCs (pick_sims townies, re-checked by the agent: never the active household, a selectable Sim or unknown scope), one per arm, each made a vampire and reset twice by EA's SetObjectToReset: on a normal lot, then on the world lot. vampire_alarms is read by the agent with EA's GetTimeLeft on the occult's two handles (no ts3fixes code). The probe is on in both arms (it counts the resets and writes the simresetalarm: lines). The vampire occult is removed in cleanup; nothing is saved. Not covered: waiting for sunset to see the callback run (docs/352 repro idea, last step). agent command sim_reset_alarms (SimResetAlarmsHandlers.cs, agent build simresetalarms-1126).",
+    "expect": "off arm (picked:1): normal lot vampire_alarms 2 after the reset, world lot 0 (the bug; hollow when it stays 2). fix arm (picked:2): 2 and 2, kept >= 2. SimResetAlarmsCheck run 'verdict: FIXED', last 'lot=world hh=0 mode=1 ... vampire=2>2'; simresetalarms_errors 0; 0 script errors",
+    "area": "alarms",
+    "steps": [
+      {
+        "cmd": "patches",
+        "args": {
+          "simresetalarms": false,
+          "simresetalarmprobe": true
+        },
+        "waitS": 1,
+        "note": "off arm: EA's path, probe on"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "pick_sims",
+        "args": {
+          "count": 2,
+          "age": "youngadult,adult",
+          "townies": true,
+          "noPets": true
+        },
+        "waitS": 1
+      },
+      {
+        "cmd": "sim_reset_alarms",
+        "args": {
+          "op": "start",
+          "sim": "picked:1"
+        },
+        "waitS": 1,
+        "note": "picked:1 becomes a vampire (EA's AddOccultType arms the sunset and sunrise alarms)",
+        "until": {
+          "cmd": "sim_reset_alarms",
+          "args": {
+            "op": "status",
+            "sim": "picked:1"
+          },
+          "all": [
+            {
+              "path": "vampire_alarms",
+              "equals": 2
+            }
+          ],
+          "maxS": 20,
+          "everyS": 2,
+          "hollow": "the two vampire alarms were never armed"
+        }
+      },
+      {
+        "cmd": "sim_reset_alarms",
+        "args": {
+          "op": "place",
+          "sim": "picked:1",
+          "where": "lot"
+        },
+        "waitS": 2,
+        "note": "onto a normal lot (Teleport Me Here, autonomy off)",
+        "until": {
+          "cmd": "sim_reset_alarms",
+          "args": {
+            "op": "status",
+            "sim": "picked:1"
+          },
+          "all": [
+            {
+              "path": "on_lot"
+            }
+          ],
+          "maxS": 60,
+          "everyS": 2
+        }
+      },
+      {
+        "cmd": "sim_reset_alarms",
+        "args": {
+          "op": "reset",
+          "sim": "picked:1"
+        },
+        "waitS": 1,
+        "note": "reset on a normal lot (fix off): EA keeps both alarms",
+        "until": {
+          "cmd": "sim_reset_alarms",
+          "args": {
+            "op": "status",
+            "sim": "picked:1"
+          },
+          "all": [
+            {
+              "path": "resets_other",
+              "atLeast": 1
+            },
+            {
+              "path": "vampire_alarms",
+              "equals": 2
+            }
+          ],
+          "maxS": 30,
+          "everyS": 2,
+          "hollow": "the reset did not run on a normal lot, or the alarms did not survive it"
+        }
+      },
+      {
+        "cmd": "sim_reset_alarms",
+        "args": {
+          "op": "place",
+          "sim": "picked:1",
+          "where": "street"
+        },
+        "waitS": 2,
+        "note": "onto the world lot (a land spot off every lot)",
+        "until": {
+          "cmd": "sim_reset_alarms",
+          "args": {
+            "op": "status",
+            "sim": "picked:1"
+          },
+          "all": [
+            {
+              "path": "world"
+            }
+          ],
+          "maxS": 60,
+          "everyS": 2,
+          "hollow": "the Sim never stood on the world lot"
+        }
+      },
+      {
+        "cmd": "sim_reset_alarms",
+        "args": {
+          "op": "reset",
+          "sim": "picked:1"
+        },
+        "waitS": 1,
+        "note": "reset on the world lot (fix off)",
+        "until": {
+          "cmd": "sim_reset_alarms",
+          "args": {
+            "op": "status",
+            "sim": "picked:1"
+          },
+          "all": [
+            {
+              "path": "resets_world",
+              "atLeast": 1
+            },
+            {
+              "path": "vampire_alarms",
+              "equals": 0
+            }
+          ],
+          "maxS": 30,
+          "everyS": 2,
+          "hollow": "vanilla kept the vampire alarms on the world lot: the bug did not trigger"
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.SimResetAlarmsCheck",
+          "args": [
+            "last"
+          ]
+        },
+        "max": 700
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "simresetalarms": true,
+          "simresetalarmprobe": true
+        },
+        "waitS": 1,
+        "note": "fix arm: mode 1 (keep), read back"
+      },
+      {
+        "cmd": "sim_reset_alarms",
+        "args": {
+          "op": "start",
+          "sim": "picked:2"
+        },
+        "waitS": 1,
+        "note": "picked:2 becomes a vampire (EA's AddOccultType arms the sunset and sunrise alarms)",
+        "until": {
+          "cmd": "sim_reset_alarms",
+          "args": {
+            "op": "status",
+            "sim": "picked:2"
+          },
+          "all": [
+            {
+              "path": "vampire_alarms",
+              "equals": 2
+            }
+          ],
+          "maxS": 20,
+          "everyS": 2,
+          "hollow": "the two vampire alarms were never armed"
+        }
+      },
+      {
+        "cmd": "sim_reset_alarms",
+        "args": {
+          "op": "place",
+          "sim": "picked:2",
+          "where": "lot"
+        },
+        "waitS": 2,
+        "note": "onto a normal lot (Teleport Me Here, autonomy off)",
+        "until": {
+          "cmd": "sim_reset_alarms",
+          "args": {
+            "op": "status",
+            "sim": "picked:2"
+          },
+          "all": [
+            {
+              "path": "on_lot"
+            }
+          ],
+          "maxS": 60,
+          "everyS": 2
+        }
+      },
+      {
+        "cmd": "sim_reset_alarms",
+        "args": {
+          "op": "reset",
+          "sim": "picked:2"
+        },
+        "waitS": 1,
+        "note": "reset on a normal lot (fix on): EA keeps both alarms",
+        "until": {
+          "cmd": "sim_reset_alarms",
+          "args": {
+            "op": "status",
+            "sim": "picked:2"
+          },
+          "all": [
+            {
+              "path": "resets_other",
+              "atLeast": 1
+            },
+            {
+              "path": "vampire_alarms",
+              "equals": 2
+            }
+          ],
+          "maxS": 30,
+          "everyS": 2,
+          "hollow": "the reset did not run on a normal lot, or the alarms did not survive it"
+        }
+      },
+      {
+        "cmd": "sim_reset_alarms",
+        "args": {
+          "op": "place",
+          "sim": "picked:2",
+          "where": "street"
+        },
+        "waitS": 2,
+        "note": "onto the world lot (a land spot off every lot)",
+        "until": {
+          "cmd": "sim_reset_alarms",
+          "args": {
+            "op": "status",
+            "sim": "picked:2"
+          },
+          "all": [
+            {
+              "path": "world"
+            }
+          ],
+          "maxS": 60,
+          "everyS": 2,
+          "hollow": "the Sim never stood on the world lot"
+        }
+      },
+      {
+        "cmd": "sim_reset_alarms",
+        "args": {
+          "op": "reset",
+          "sim": "picked:2"
+        },
+        "waitS": 1,
+        "note": "reset on the world lot (fix on)",
+        "until": {
+          "cmd": "sim_reset_alarms",
+          "args": {
+            "op": "status",
+            "sim": "picked:2"
+          },
+          "all": [
+            {
+              "path": "resets_world",
+              "atLeast": 1
+            },
+            {
+              "path": "vampire_alarms",
+              "equals": 2
+            }
+          ],
+          "maxS": 30,
+          "everyS": 2,
+          "hollow": "the fix did not keep the vampire alarms on the world lot"
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.SimResetAlarmsCheck",
+          "args": [
+            "last"
+          ]
+        },
+        "max": 700
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.SimResetAlarmsCheck",
+          "args": [
+            "run"
+          ]
+        },
+        "max": 700
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.SimResetAlarmsCheck",
+          "args": [
+            "result"
+          ]
+        },
+        "max": 700
+      },
+      {
+        "cmd": "sim_reset_alarms",
+        "args": {
+          "op": "cleanup"
+        },
+        "note": "the vampire occult removed again"
+      },
+      {
+        "cmd": "autonomy",
+        "args": {
+          "enabled": true
+        }
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "simresetalarms": false,
+          "simresetalarmprobe": false
+        },
+        "note": "back to the defaults"
+      }
+    ],
+    "cleanup": [
+      {
+        "cmd": "sim_reset_alarms",
+        "args": {
+          "op": "cleanup"
+        }
+      },
+      {
+        "cmd": "autonomy",
+        "args": {
+          "enabled": true
+        }
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "simresetalarms": false,
+          "simresetalarmprobe": false
         }
       }
     ]
@@ -112208,8 +112788,302 @@
       }
     ]
   },
-  {"id": "outfitmissing-check", "bug": "Sim.SwitchOutfitHelper.Init(Sim, OutfitCategories, int) dereferences a missing outfit (GetOutfit null): pregnant Sims' special outfits go to the maternity list but are read from the normal one (6/6 pregnant snorkelers, Bella Vista Beach, 2026-11-17/18)", "fix": "ts3fixes OutfitMissing.cs: outfitmissing (default off)", "save": "Baseline-BP", "note": "3 rounds off/on in one load, active Sim, a Special index past its outfit count. Off: EA's NullReferenceException (3986). On: no throw, no change (3985).", "expect": "every result step passes", "steps": [{"cmd": "patches", "args": {"outfitmissing": false}, "waitS": 1, "note": "switch off"}, {"cmd": "reflect_call", "args": {"path": "Ts3Fixes.Fixes.OutfitMissingCheck", "args": ["expect broken"]}, "waitS": 1, "note": "round 1 off: EA throws"}, {"cmd": "patches", "args": {"outfitmissing": true}, "waitS": 1, "note": "switch on"}, {"cmd": "reflect_call", "args": {"path": "Ts3Fixes.Fixes.OutfitMissingCheck", "args": ["expect fixed"]}, "waitS": 1, "note": "round 1 on: no change, no throw"}, {"cmd": "patches", "args": {"outfitmissing": false}, "waitS": 1, "note": "switch off"}, {"cmd": "reflect_call", "args": {"path": "Ts3Fixes.Fixes.OutfitMissingCheck", "args": ["expect broken"]}, "waitS": 1, "note": "round 2 off: EA throws"}, {"cmd": "patches", "args": {"outfitmissing": true}, "waitS": 1, "note": "switch on"}, {"cmd": "reflect_call", "args": {"path": "Ts3Fixes.Fixes.OutfitMissingCheck", "args": ["expect fixed"]}, "waitS": 1, "note": "round 2 on: no change, no throw"}, {"cmd": "patches", "args": {"outfitmissing": false}, "waitS": 1, "note": "switch off"}, {"cmd": "reflect_call", "args": {"path": "Ts3Fixes.Fixes.OutfitMissingCheck", "args": ["expect broken"]}, "waitS": 1, "note": "round 3 off: EA throws"}, {"cmd": "patches", "args": {"outfitmissing": true}, "waitS": 1, "note": "switch on"}, {"cmd": "reflect_call", "args": {"path": "Ts3Fixes.Fixes.OutfitMissingCheck", "args": ["expect fixed"]}, "waitS": 1, "note": "round 3 on: no change, no throw"}]},
-  {"id": "ageupdupinst-check", "bug": "Two SimDescription.Instantiate calls during one deferred age-up (#553): the second reads the age-up's SimBuilderTask after the first nulled it; NullReferenceException out of AgingState.PreInstantiateSim", "fix": "ts3fixes AgeUpDupInst.cs: ageupdupinst (default off)", "save": "Baseline-BP", "note": "3 rounds off/on in one load, a new townie each time (it ages up once and stays instantiated). Off: one call throws (3989). On: both get the same Sim (3988).", "expect": "every result step passes", "steps": [{"cmd": "patches", "args": {"ageupdupinst": false}, "waitS": 1, "note": "switch off"}, {"cmd": "reflect_call_async", "args": {"path": "Ts3Fixes.Fixes.AgeUpDupCheck", "args": ["expect broken"]}, "waitS": 90, "note": "round 1 off: two off-screen instantiations of a townie with a deferred age-up"}, {"cmd": "reflect_call", "args": {"path": "Ts3Fixes.Fixes.AgeUpDupResult"}, "waitS": 1, "note": "expect broken: throws unless the check ended as expected"}, {"cmd": "patches", "args": {"ageupdupinst": true}, "waitS": 1, "note": "switch on"}, {"cmd": "reflect_call_async", "args": {"path": "Ts3Fixes.Fixes.AgeUpDupCheck", "args": ["expect fixed"]}, "waitS": 90, "note": "round 1 on: two off-screen instantiations of a townie with a deferred age-up"}, {"cmd": "reflect_call", "args": {"path": "Ts3Fixes.Fixes.AgeUpDupResult"}, "waitS": 1, "note": "expect fixed: throws unless the check ended as expected"}, {"cmd": "patches", "args": {"ageupdupinst": false}, "waitS": 1, "note": "switch off"}, {"cmd": "reflect_call_async", "args": {"path": "Ts3Fixes.Fixes.AgeUpDupCheck", "args": ["expect broken"]}, "waitS": 90, "note": "round 2 off: two off-screen instantiations of a townie with a deferred age-up"}, {"cmd": "reflect_call", "args": {"path": "Ts3Fixes.Fixes.AgeUpDupResult"}, "waitS": 1, "note": "expect broken: throws unless the check ended as expected"}, {"cmd": "patches", "args": {"ageupdupinst": true}, "waitS": 1, "note": "switch on"}, {"cmd": "reflect_call_async", "args": {"path": "Ts3Fixes.Fixes.AgeUpDupCheck", "args": ["expect fixed"]}, "waitS": 90, "note": "round 2 on: two off-screen instantiations of a townie with a deferred age-up"}, {"cmd": "reflect_call", "args": {"path": "Ts3Fixes.Fixes.AgeUpDupResult"}, "waitS": 1, "note": "expect fixed: throws unless the check ended as expected"}, {"cmd": "patches", "args": {"ageupdupinst": false}, "waitS": 1, "note": "switch off"}, {"cmd": "reflect_call_async", "args": {"path": "Ts3Fixes.Fixes.AgeUpDupCheck", "args": ["expect broken"]}, "waitS": 90, "note": "round 3 off: two off-screen instantiations of a townie with a deferred age-up"}, {"cmd": "reflect_call", "args": {"path": "Ts3Fixes.Fixes.AgeUpDupResult"}, "waitS": 1, "note": "expect broken: throws unless the check ended as expected"}, {"cmd": "patches", "args": {"ageupdupinst": true}, "waitS": 1, "note": "switch on"}, {"cmd": "reflect_call_async", "args": {"path": "Ts3Fixes.Fixes.AgeUpDupCheck", "args": ["expect fixed"]}, "waitS": 90, "note": "round 3 on: two off-screen instantiations of a townie with a deferred age-up"}, {"cmd": "reflect_call", "args": {"path": "Ts3Fixes.Fixes.AgeUpDupResult"}, "waitS": 1, "note": "expect fixed: throws unless the check ended as expected"}]},
+  {
+    "id": "outfitmissing-check",
+    "bug": "Sim.SwitchOutfitHelper.Init(Sim, OutfitCategories, int) dereferences a missing outfit (GetOutfit null): pregnant Sims' special outfits go to the maternity list but are read from the normal one (6/6 pregnant snorkelers, Bella Vista Beach, 2026-11-17/18)",
+    "fix": "ts3fixes OutfitMissing.cs: outfitmissing (default off)",
+    "save": "Baseline-BP",
+    "note": "3 rounds off/on in one load, active Sim, a Special index past its outfit count. Off: EA's NullReferenceException (3986). On: no throw, no change (3985).",
+    "expect": "every result step passes",
+    "steps": [
+      {
+        "cmd": "patches",
+        "args": {
+          "outfitmissing": false
+        },
+        "waitS": 1,
+        "note": "switch off"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.OutfitMissingCheck",
+          "args": [
+            "expect broken"
+          ]
+        },
+        "waitS": 1,
+        "note": "round 1 off: EA throws"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "outfitmissing": true
+        },
+        "waitS": 1,
+        "note": "switch on"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.OutfitMissingCheck",
+          "args": [
+            "expect fixed"
+          ]
+        },
+        "waitS": 1,
+        "note": "round 1 on: no change, no throw"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "outfitmissing": false
+        },
+        "waitS": 1,
+        "note": "switch off"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.OutfitMissingCheck",
+          "args": [
+            "expect broken"
+          ]
+        },
+        "waitS": 1,
+        "note": "round 2 off: EA throws"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "outfitmissing": true
+        },
+        "waitS": 1,
+        "note": "switch on"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.OutfitMissingCheck",
+          "args": [
+            "expect fixed"
+          ]
+        },
+        "waitS": 1,
+        "note": "round 2 on: no change, no throw"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "outfitmissing": false
+        },
+        "waitS": 1,
+        "note": "switch off"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.OutfitMissingCheck",
+          "args": [
+            "expect broken"
+          ]
+        },
+        "waitS": 1,
+        "note": "round 3 off: EA throws"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "outfitmissing": true
+        },
+        "waitS": 1,
+        "note": "switch on"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.OutfitMissingCheck",
+          "args": [
+            "expect fixed"
+          ]
+        },
+        "waitS": 1,
+        "note": "round 3 on: no change, no throw"
+      }
+    ]
+  },
+  {
+    "id": "ageupdupinst-check",
+    "bug": "Two SimDescription.Instantiate calls during one deferred age-up (#553): the second reads the age-up's SimBuilderTask after the first nulled it; NullReferenceException out of AgingState.PreInstantiateSim",
+    "fix": "ts3fixes AgeUpDupInst.cs: ageupdupinst (default off)",
+    "save": "Baseline-BP",
+    "note": "3 rounds off/on in one load, a new townie each time (it ages up once and stays instantiated). Off: one call throws (3989). On: both get the same Sim (3988).",
+    "expect": "every result step passes",
+    "steps": [
+      {
+        "cmd": "patches",
+        "args": {
+          "ageupdupinst": false
+        },
+        "waitS": 1,
+        "note": "switch off"
+      },
+      {
+        "cmd": "reflect_call_async",
+        "args": {
+          "path": "Ts3Fixes.Fixes.AgeUpDupCheck",
+          "args": [
+            "expect broken"
+          ]
+        },
+        "waitS": 90,
+        "note": "round 1 off: two off-screen instantiations of a townie with a deferred age-up"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.AgeUpDupResult"
+        },
+        "waitS": 1,
+        "note": "expect broken: throws unless the check ended as expected"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "ageupdupinst": true
+        },
+        "waitS": 1,
+        "note": "switch on"
+      },
+      {
+        "cmd": "reflect_call_async",
+        "args": {
+          "path": "Ts3Fixes.Fixes.AgeUpDupCheck",
+          "args": [
+            "expect fixed"
+          ]
+        },
+        "waitS": 90,
+        "note": "round 1 on: two off-screen instantiations of a townie with a deferred age-up"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.AgeUpDupResult"
+        },
+        "waitS": 1,
+        "note": "expect fixed: throws unless the check ended as expected"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "ageupdupinst": false
+        },
+        "waitS": 1,
+        "note": "switch off"
+      },
+      {
+        "cmd": "reflect_call_async",
+        "args": {
+          "path": "Ts3Fixes.Fixes.AgeUpDupCheck",
+          "args": [
+            "expect broken"
+          ]
+        },
+        "waitS": 90,
+        "note": "round 2 off: two off-screen instantiations of a townie with a deferred age-up"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.AgeUpDupResult"
+        },
+        "waitS": 1,
+        "note": "expect broken: throws unless the check ended as expected"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "ageupdupinst": true
+        },
+        "waitS": 1,
+        "note": "switch on"
+      },
+      {
+        "cmd": "reflect_call_async",
+        "args": {
+          "path": "Ts3Fixes.Fixes.AgeUpDupCheck",
+          "args": [
+            "expect fixed"
+          ]
+        },
+        "waitS": 90,
+        "note": "round 2 on: two off-screen instantiations of a townie with a deferred age-up"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.AgeUpDupResult"
+        },
+        "waitS": 1,
+        "note": "expect fixed: throws unless the check ended as expected"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "ageupdupinst": false
+        },
+        "waitS": 1,
+        "note": "switch off"
+      },
+      {
+        "cmd": "reflect_call_async",
+        "args": {
+          "path": "Ts3Fixes.Fixes.AgeUpDupCheck",
+          "args": [
+            "expect broken"
+          ]
+        },
+        "waitS": 90,
+        "note": "round 3 off: two off-screen instantiations of a townie with a deferred age-up"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.AgeUpDupResult"
+        },
+        "waitS": 1,
+        "note": "expect broken: throws unless the check ended as expected"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "ageupdupinst": true
+        },
+        "waitS": 1,
+        "note": "switch on"
+      },
+      {
+        "cmd": "reflect_call_async",
+        "args": {
+          "path": "Ts3Fixes.Fixes.AgeUpDupCheck",
+          "args": [
+            "expect fixed"
+          ]
+        },
+        "waitS": 90,
+        "note": "round 3 on: two off-screen instantiations of a townie with a deferred age-up"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.AgeUpDupResult"
+        },
+        "waitS": 1,
+        "note": "expect fixed: throws unless the check ended as expected"
+      }
+    ]
+  },
   {
     "id": "ip-boat-raw-dispose2",
     "bug": "EA pure-call BREAKPOINT 0x58D996: a destroyed slave (driver / passenger) left on its vehicle master slave list (docs/143 s8.11)",
@@ -115969,39 +116843,39 @@
     ]
   },
   {
-   "id": "ip-jobyield-strand-storm",
-   "bug": "docs/183 §7: in 3 of 24 Isla Paradiso route storms with [RouteAsync] JobYield=1 (s229, s241, s265) every Collins household Sim that reaches the third floor of Colonial Casa (y 61, room 11) gets NoPathToDestination, blocker None, to every goal on the two floors below, async jobs and the stuck check's sync plans alike, until the end of the run and past the storm's stop; 0 of about 90 storms with JobYield=0 (7 of them with the same other keys). Associated with JobYield, cause not shown by a log line.",
-   "fix": "ts3native jobyield.cpp + ts3fixes StepAside (docs/183 §7.3): the refused START's records are held while the task sleeps and put back for its plan, no step-aside with a pending social jig or on a followed route ([RouteAsync] JobYieldFollowed=1 = old behaviour), every sleep closed exactly once.",
-   "save": "IslaParadiso.world fresh start, largest household (Collins) active: the storm-ab.sh load (the Linux rig's runner, not in the repo)",
-   "note": "UNVERIFIED in the game (2026-11-21: host test + C# selftest + clang-cl syntax check; MSVC selftest step 5 written for the CI build). Decision repro, one load per arm (the ini keys of s265: KindsUnseen=7, the BASE RO set, TaskServe=1, SmoothCut=1, PlayerFirst=0): fix arm JobYield=1, control arm JobYield=0, ts3fixes jobyield on in both; 8 fix and 4 control loads interleaved (fix, fix, control). The steps below are one arm's storm.",
-   "expect": "Per load: no two household Sims with 3 or more 'ts3fixes: routefail:' lines from y 61 to a goal below y 60 (scan: strand=0); 'route jobs sim waits:' line with records lost 0 and back + dropped = parked; 'ts3fixes: jobyield:' lines present in the fix arm (asides > 0), none in the control arm. A stuck load: the jobyield lines before its first y 61 routefail name the plan that stepped aside.",
-   "steps": [
-    {
-     "cmd": "set_speed",
-     "args": {
-      "speed": "normal"
-     },
-     "waitS": 2
-    },
-    {
-     "cmd": "route_storm",
-     "args": {
-      "count": 80,
-      "repeatS": 10,
-      "seed": 152
-     },
-     "waitS": 120,
-     "note": "the s265 storm: 80 forced routes every 10 s for 2 min"
-    },
-    {
-     "cmd": "route_storm",
-     "args": {
-      "stop": true
-     },
-     "waitS": 60,
-     "note": "calm tail: a stuck household keeps failing here"
-    }
-   ]
+    "id": "ip-jobyield-strand-storm",
+    "bug": "docs/183 §7: in 3 of 24 Isla Paradiso route storms with [RouteAsync] JobYield=1 (s229, s241, s265) every Collins household Sim that reaches the third floor of Colonial Casa (y 61, room 11) gets NoPathToDestination, blocker None, to every goal on the two floors below, async jobs and the stuck check's sync plans alike, until the end of the run and past the storm's stop; 0 of about 90 storms with JobYield=0 (7 of them with the same other keys). Associated with JobYield, cause not shown by a log line.",
+    "fix": "ts3native jobyield.cpp + ts3fixes StepAside (docs/183 §7.3): the refused START's records are held while the task sleeps and put back for its plan, no step-aside with a pending social jig or on a followed route ([RouteAsync] JobYieldFollowed=1 = old behaviour), every sleep closed exactly once.",
+    "save": "IslaParadiso.world fresh start, largest household (Collins) active: the storm-ab.sh load (the Linux rig's runner, not in the repo)",
+    "note": "UNVERIFIED in the game (2026-11-21: host test + C# selftest + clang-cl syntax check; MSVC selftest step 5 written for the CI build). Decision repro, one load per arm (the ini keys of s265: KindsUnseen=7, the BASE RO set, TaskServe=1, SmoothCut=1, PlayerFirst=0): fix arm JobYield=1, control arm JobYield=0, ts3fixes jobyield on in both; 8 fix and 4 control loads interleaved (fix, fix, control). The steps below are one arm's storm.",
+    "expect": "Per load: no two household Sims with 3 or more 'ts3fixes: routefail:' lines from y 61 to a goal below y 60 (scan: strand=0); 'route jobs sim waits:' line with records lost 0 and back + dropped = parked; 'ts3fixes: jobyield:' lines present in the fix arm (asides > 0), none in the control arm. A stuck load: the jobyield lines before its first y 61 routefail name the plan that stepped aside.",
+    "steps": [
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "route_storm",
+        "args": {
+          "count": 80,
+          "repeatS": 10,
+          "seed": 152
+        },
+        "waitS": 120,
+        "note": "the s265 storm: 80 forced routes every 10 s for 2 min"
+      },
+      {
+        "cmd": "route_storm",
+        "args": {
+          "stop": true
+        },
+        "waitS": 60,
+        "note": "calm tail: a stuck household keeps failing here"
+      }
+    ]
   },
   {
     "id": "ip-smoothcut-storm",
@@ -121176,14 +122050,58 @@
     "fix": "ts3native [LotHub] Enabled=1 (always on, measurement only): lhLotGen / lhAdds / lhRemoves / lhWorldGen, 'lot hub:' read-back lines at world events and powers of two",
     "save": "Baseline-BP-Spring",
     "steps": [
-      {"cmd": "camera", "args": {}, "note": "start pose, for the log"},
-      {"cmd": "set_speed", "args": {"speed": "ultra"}, "waitS": 2},
-      {"cmd": "sim_visit_lot", "args": {"lot": "far"}, "waitS": 90, "note": "the selected Sim goes to the farthest community lot (the game picks walk or drive)"},
-      {"cmd": "camera_pan", "args": {"lots": 8, "height": 25, "seconds": 30, "passes": 2}, "waitS": 65, "note": "streams lots in and out: add and remove executes run"},
-      {"cmd": "sim_visit_lot", "args": {"lot": "home"}, "waitS": 75, "note": "and home"},
-      {"cmd": "camera_pan", "args": {"stop": true}, "optional": true}
+      {
+        "cmd": "camera",
+        "args": {},
+        "note": "start pose, for the log"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "sim_visit_lot",
+        "args": {
+          "lot": "far"
+        },
+        "waitS": 90,
+        "note": "the selected Sim goes to the farthest community lot (the game picks walk or drive)"
+      },
+      {
+        "cmd": "camera_pan",
+        "args": {
+          "lots": 8,
+          "height": 25,
+          "seconds": 30,
+          "passes": 2
+        },
+        "waitS": 65,
+        "note": "streams lots in and out: add and remove executes run"
+      },
+      {
+        "cmd": "sim_visit_lot",
+        "args": {
+          "lot": "home"
+        },
+        "waitS": 75,
+        "note": "and home"
+      },
+      {
+        "cmd": "camera_pan",
+        "args": {
+          "stop": true
+        },
+        "optional": true
+      }
     ],
-    "watch": {"kind": "stuck", "sims": [], "minutes": 1},
+    "watch": {
+      "kind": "stuck",
+      "sims": [],
+      "minutes": 1
+    },
     "expect": "'lot hub:' lines with world gen >= 1 and removes >= 1; no script errors; household untouched (the hub changes nothing)"
   },
   {
@@ -121192,33 +122110,222 @@
     "fix": "ts3native lanea.cpp ([LaneA] keys) and ts3fixes LaneA.cs (laneaenvlist, lanealoop, laneatp, laneadoorgen) on the CP-1 hub / CP-2 hook",
     "save": "Baseline-BP-Spring",
     "steps": [
-      {"cmd": "set_speed", "args": {"speed": "ultra"}, "waitS": 2},
-      {"cmd": "sim_visit_lot", "args": {"lot": "far"}, "waitS": 90, "note": "the selected Sim goes to the farthest community lot"},
-      {"cmd": "camera_pan", "args": {"lots": 8, "height": 25, "seconds": 30, "passes": 2}, "waitS": 65, "note": "streams lots in and out: lot drops"},
-      {"cmd": "camera_pan", "args": {"stop": true}, "optional": true},
-      {"cmd": "sim_visit_lot", "args": {"lot": "home"}, "waitS": 75},
-      {"cmd": "set_motive", "args": {"sim": "household"}, "waitS": 2, "note": "a tired Sim drops the queued trip"},
-      {"cmd": "travel_vacation", "args": {"world": "france", "days": 2}, "waitS": 5,
-        "until": {"cmd": "travel_state", "all": [{"path": "on_vacation", "equals": true}, {"path": "in_travel", "equals": false}, {"path": "household"}], "everyS": 10, "maxS": 900},
-        "note": "world quit + load: every table reset"},
-      {"cmd": "camera_pan", "args": {"lots": 6, "height": 25, "seconds": 20, "passes": 1}, "waitS": 25, "note": "lot events in France"},
-      {"cmd": "camera_pan", "args": {"stop": true}, "optional": true},
-      {"cmd": "travel_home", "waitS": 5,
-        "until": {"cmd": "travel_state", "all": [{"path": "on_vacation", "equals": false}, {"path": "in_travel", "equals": false}, {"path": "household"}], "everyS": 10, "maxS": 900},
-        "note": "back to Bridgeport: tables as after the first load, not the sum"},
-      {"cmd": "camera_pan", "args": {"lots": 8, "height": 25, "seconds": 30, "passes": 1}, "waitS": 35},
-      {"cmd": "camera_pan", "args": {"stop": true}, "optional": true},
-      {"cmd": "save_game", "args": {"name": "LaneA-cp34-1123"}, "waitS": 5,
-        "until": {"cmd": "game_state", "all": [{"path": "save_in_progress", "equals": false}], "everyS": 2, "maxS": 180}, "note": "a scratch save, never the baseline"},
-      {"cmd": "load_save", "args": {"file": "LaneA-cp34-1123.sims3", "reload": true}, "waitS": 10,
-        "until": {"cmd": "game_state", "all": [{"path": "in_world", "equals": true}, {"path": "load_file", "equals": "LaneA-cp34-1123.sims3"}, {"path": "sub_state", "equals": "LiveModeState"}], "everyS": 5, "maxS": 300},
-        "note": "save-reload: one more world quit + load"},
-      {"cmd": "set_speed", "args": {"speed": "ultra"}, "waitS": 2},
-      {"cmd": "camera_pan", "args": {"lots": 8, "height": 25, "seconds": 30, "passes": 1}, "waitS": 35},
-      {"cmd": "camera_pan", "args": {"stop": true}, "optional": true}
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "sim_visit_lot",
+        "args": {
+          "lot": "far"
+        },
+        "waitS": 90,
+        "note": "the selected Sim goes to the farthest community lot"
+      },
+      {
+        "cmd": "camera_pan",
+        "args": {
+          "lots": 8,
+          "height": 25,
+          "seconds": 30,
+          "passes": 2
+        },
+        "waitS": 65,
+        "note": "streams lots in and out: lot drops"
+      },
+      {
+        "cmd": "camera_pan",
+        "args": {
+          "stop": true
+        },
+        "optional": true
+      },
+      {
+        "cmd": "sim_visit_lot",
+        "args": {
+          "lot": "home"
+        },
+        "waitS": 75
+      },
+      {
+        "cmd": "set_motive",
+        "args": {
+          "sim": "household"
+        },
+        "waitS": 2,
+        "note": "a tired Sim drops the queued trip"
+      },
+      {
+        "cmd": "travel_vacation",
+        "args": {
+          "world": "france",
+          "days": 2
+        },
+        "waitS": 5,
+        "until": {
+          "cmd": "travel_state",
+          "all": [
+            {
+              "path": "on_vacation",
+              "equals": true
+            },
+            {
+              "path": "in_travel",
+              "equals": false
+            },
+            {
+              "path": "household"
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "world quit + load: every table reset"
+      },
+      {
+        "cmd": "camera_pan",
+        "args": {
+          "lots": 6,
+          "height": 25,
+          "seconds": 20,
+          "passes": 1
+        },
+        "waitS": 25,
+        "note": "lot events in France"
+      },
+      {
+        "cmd": "camera_pan",
+        "args": {
+          "stop": true
+        },
+        "optional": true
+      },
+      {
+        "cmd": "travel_home",
+        "waitS": 5,
+        "until": {
+          "cmd": "travel_state",
+          "all": [
+            {
+              "path": "on_vacation",
+              "equals": false
+            },
+            {
+              "path": "in_travel",
+              "equals": false
+            },
+            {
+              "path": "household"
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "back to Bridgeport: tables as after the first load, not the sum"
+      },
+      {
+        "cmd": "camera_pan",
+        "args": {
+          "lots": 8,
+          "height": 25,
+          "seconds": 30,
+          "passes": 1
+        },
+        "waitS": 35
+      },
+      {
+        "cmd": "camera_pan",
+        "args": {
+          "stop": true
+        },
+        "optional": true
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "LaneA-cp34-1123"
+        },
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "save_in_progress",
+              "equals": false
+            }
+          ],
+          "everyS": 2,
+          "maxS": 180
+        },
+        "note": "a scratch save, never the baseline"
+      },
+      {
+        "cmd": "load_save",
+        "args": {
+          "file": "LaneA-cp34-1123.sims3",
+          "reload": true
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": true
+            },
+            {
+              "path": "load_file",
+              "equals": "LaneA-cp34-1123.sims3"
+            },
+            {
+              "path": "sub_state",
+              "equals": "LiveModeState"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "save-reload: one more world quit + load"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "camera_pan",
+        "args": {
+          "lots": 8,
+          "height": 25,
+          "seconds": 30,
+          "passes": 1
+        },
+        "waitS": 35
+      },
+      {
+        "cmd": "camera_pan",
+        "args": {
+          "stop": true
+        },
+        "optional": true
+      }
     ],
-    "watch": {"kind": "stuck", "sims": [], "minutes": 1},
-    "switches": ["laneaenvlist", "lanealoop", "laneatp", "laneadoorgen"],
+    "watch": {
+      "kind": "stuck",
+      "sims": [],
+      "minutes": 1
+    },
+    "switches": [
+      "laneaenvlist",
+      "lanealoop",
+      "laneatp",
+      "laneadoorgen"
+    ],
     "expect": "'lane a: world quit / load ... reset ok' at every world event (>= 3 each), 'lane a: autshadow reset at cut ... reset ok' at the cuts that follow (>= 2: a cut needs an autshadow search, events coalesce), 'ts3fixes: lanea: world load' lines with envlist 0 and loop 0 and subscribers 2 at every load; no FAIL / SKIP lane a; no script errors; household untouched"
   },
   {
@@ -121227,49 +122334,429 @@
     "fix": "ts3native lanea.cpp GhostSweepLot / ReplanDedupeLot behind the shared game-state gate (lotstream.cpp SimLiveNow, pushed by ts3fixes LotHub.cs); window checks through reflect_call Fixes.LaneAGate",
     "save": "Baseline-BP-Spring",
     "steps": [
-      {"cmd": "set_speed", "args": {"speed": "ultra"}, "waitS": 2},
-      {"cmd": "sim_visit_lot", "args": {"lot": "far"}, "waitS": 90, "note": "the selected Sim goes to the farthest community lot"},
-      {"cmd": "camera_pan", "args": {"lots": 8, "height": 25, "seconds": 30, "passes": 2}, "waitS": 65, "note": "lots unload while playing: per-lot sweeps run live"},
-      {"cmd": "camera_pan", "args": {"stop": true}, "optional": true},
-      {"cmd": "set_speed", "args": {"speed": "pause"}, "pausesClock": true, "waitS": 3, "note": "paused on purpose until the unpause step (clock guard excused)"},
-      {"cmd": "reflect_call", "args": {"path": "Ts3Fixes.Fixes.LaneAGate", "args": ["requeue"]}, "waitS": 1, "mustMatch": "requeue True", "note": "one whole-map pass waiting, queued after the pause: queued while live it ran and drained in ~1 s (bundle1124: drained True, all lots done before the mark)"},
-      {"cmd": "reflect_call", "args": {"path": "Ts3Fixes.Fixes.LaneAGate", "args": ["mark"]}, "waitS": 60, "mustMatch": "mark True", "note": "~60 s paused"},
-      {"cmd": "reflect_call", "args": {"path": "Ts3Fixes.Fixes.LaneAGate", "args": ["still"]}, "waitS": 1, "mustMatch": "still True", "note": "no sweep slice, job, removal or dedupe refusal while paused"},
-      {"cmd": "reflect_call", "args": {"path": "Ts3Fixes.Fixes.LaneAGate", "args": ["skipped"]}, "waitS": 1, "note": "informational [inferred]: GsTick runs at the end of a Simulate iteration, and none run while paused, so skipNotLive need not move here (night 1124: skipped False twice with still True); the gate is proven by still True and drained False"},
-      {"cmd": "reflect_call", "args": {"path": "Ts3Fixes.Fixes.LaneAGate", "args": ["drained"]}, "waitS": 1, "mustMatch": "drained False", "note": "still queued"},
-      {"cmd": "reflect_call", "args": {"path": "Ts3Fixes.Fixes.LaneAGate", "args": ["mark"]}, "waitS": 1, "mustMatch": "mark True"},
-      {"cmd": "cas_open", "waitS": 30, "until": {"cmd": "cas_state", "all": [{"path": "cas_ready", "equals": true}], "maxS": 180}},
-      {"cmd": "cas_close", "waitS": 20, "until": {"cmd": "cas_state", "all": [{"path": "state", "equals": "LiveModeState"}], "maxS": 180}},
-      {"cmd": "buy_open", "waitS": 15, "until": {"cmd": "cas_state", "all": [{"path": "buy_catalog"}], "maxS": 180}},
-      {"cmd": "buy_close", "waitS": 10, "until": {"cmd": "cas_state", "all": [{"path": "state", "equals": "LiveModeState"}], "maxS": 180}},
-      {"cmd": "reflect_call", "args": {"path": "Ts3Fixes.Fixes.LaneAGate", "args": ["still"]}, "waitS": 1, "mustMatch": "still True", "note": "nothing in CAS or Build/Buy either (game still paused)"},
-      {"cmd": "set_speed", "args": {"speed": "normal"}, "pausesClock": false, "waitS": 90, "note": "unpaused: the queued pass drains"},
-      {"cmd": "reflect_call", "args": {"path": "Ts3Fixes.Fixes.LaneAGate", "args": ["drained"]}, "waitS": 1, "mustMatch": "drained True"},
-      {"cmd": "reflect_call", "args": {"path": "Ts3Fixes.Fixes.LaneAGate", "args": ["still"]}, "waitS": 1, "mustMatch": "still False", "note": "work ran after the unpause"},
-      {"cmd": "set_speed", "args": {"speed": "ultra"}, "waitS": 2},
-      {"cmd": "sim_visit_lot", "args": {"lot": "home"}, "waitS": 75},
-      {"cmd": "set_motive", "args": {"sim": "household"}, "waitS": 2, "note": "a tired Sim drops the queued trip"},
-      {"cmd": "travel_vacation", "args": {"world": "france", "days": 2}, "waitS": 5,
-        "until": {"cmd": "travel_state", "all": [{"path": "on_vacation", "equals": true}, {"path": "in_travel", "equals": false}, {"path": "household"}], "everyS": 10, "maxS": 900},
-        "note": "world quit + load: queue cleared"},
-      {"cmd": "camera_pan", "args": {"lots": 6, "height": 25, "seconds": 20, "passes": 1}, "waitS": 25, "note": "lot unloads in France"},
-      {"cmd": "camera_pan", "args": {"stop": true}, "optional": true},
-      {"cmd": "travel_home", "waitS": 5,
-        "until": {"cmd": "travel_state", "all": [{"path": "on_vacation", "equals": false}, {"path": "in_travel", "equals": false}, {"path": "household"}], "everyS": 10, "maxS": 900}},
-      {"cmd": "camera_pan", "args": {"lots": 8, "height": 25, "seconds": 30, "passes": 1}, "waitS": 35},
-      {"cmd": "camera_pan", "args": {"stop": true}, "optional": true},
-      {"cmd": "save_game", "args": {"name": "LaneA-cp4b-1123"}, "waitS": 5,
-        "until": {"cmd": "game_state", "all": [{"path": "save_in_progress", "equals": false}], "everyS": 2, "maxS": 180}, "note": "a scratch save, never the baseline"},
-      {"cmd": "load_save", "args": {"file": "LaneA-cp4b-1123.sims3", "reload": true}, "waitS": 10,
-        "until": {"cmd": "game_state", "all": [{"path": "in_world", "equals": true}, {"path": "load_file", "equals": "LaneA-cp4b-1123.sims3"}, {"path": "sub_state", "equals": "LiveModeState"}], "everyS": 5, "maxS": 300}},
-      {"cmd": "set_speed", "args": {"speed": "ultra"}, "waitS": 2},
-      {"cmd": "camera_pan", "args": {"lots": 8, "height": 25, "seconds": 30, "passes": 1}, "waitS": 40},
-      {"cmd": "camera_pan", "args": {"stop": true}, "optional": true},
-      {"cmd": "reflect_call", "args": {"path": "Ts3Fixes.Fixes.LaneAGate", "args": ["ok"]}, "waitS": 1, "mustMatch": "ok True", "note": "verifyLeft, verifyOther, workNotLive, gaveUp, rdLotNotLive all 0"},
-      {"cmd": "reflect_call", "args": {"path": "Ts3Fixes.Fixes.LaneAGate", "args": ["m8"]}, "waitS": 1, "mustMatch": "m8 True", "note": "M8 A vs B report: m8: ... and m8 B-gain: X% of lookups lines into ts3native.log (docs/321 §11.2)"}
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "sim_visit_lot",
+        "args": {
+          "lot": "far"
+        },
+        "waitS": 90,
+        "note": "the selected Sim goes to the farthest community lot"
+      },
+      {
+        "cmd": "camera_pan",
+        "args": {
+          "lots": 8,
+          "height": 25,
+          "seconds": 30,
+          "passes": 2
+        },
+        "waitS": 65,
+        "note": "lots unload while playing: per-lot sweeps run live"
+      },
+      {
+        "cmd": "camera_pan",
+        "args": {
+          "stop": true
+        },
+        "optional": true
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "pause"
+        },
+        "pausesClock": true,
+        "waitS": 3,
+        "note": "paused on purpose until the unpause step (clock guard excused)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.LaneAGate",
+          "args": [
+            "requeue"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "requeue True",
+        "note": "one whole-map pass waiting, queued after the pause: queued while live it ran and drained in ~1 s (bundle1124: drained True, all lots done before the mark)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.LaneAGate",
+          "args": [
+            "mark"
+          ]
+        },
+        "waitS": 60,
+        "mustMatch": "mark True",
+        "note": "~60 s paused"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.LaneAGate",
+          "args": [
+            "still"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "still True",
+        "note": "no sweep slice, job, removal or dedupe refusal while paused"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.LaneAGate",
+          "args": [
+            "skipped"
+          ]
+        },
+        "waitS": 1,
+        "note": "informational [inferred]: GsTick runs at the end of a Simulate iteration, and none run while paused, so skipNotLive need not move here (night 1124: skipped False twice with still True); the gate is proven by still True and drained False"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.LaneAGate",
+          "args": [
+            "drained"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "drained False",
+        "note": "still queued"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.LaneAGate",
+          "args": [
+            "mark"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "mark True"
+      },
+      {
+        "cmd": "cas_open",
+        "waitS": 30,
+        "until": {
+          "cmd": "cas_state",
+          "all": [
+            {
+              "path": "cas_ready",
+              "equals": true
+            }
+          ],
+          "maxS": 180
+        }
+      },
+      {
+        "cmd": "cas_close",
+        "waitS": 20,
+        "until": {
+          "cmd": "cas_state",
+          "all": [
+            {
+              "path": "state",
+              "equals": "LiveModeState"
+            }
+          ],
+          "maxS": 180
+        }
+      },
+      {
+        "cmd": "buy_open",
+        "waitS": 15,
+        "until": {
+          "cmd": "cas_state",
+          "all": [
+            {
+              "path": "buy_catalog"
+            }
+          ],
+          "maxS": 180
+        }
+      },
+      {
+        "cmd": "buy_close",
+        "waitS": 10,
+        "until": {
+          "cmd": "cas_state",
+          "all": [
+            {
+              "path": "state",
+              "equals": "LiveModeState"
+            }
+          ],
+          "maxS": 180
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.LaneAGate",
+          "args": [
+            "still"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "still True",
+        "note": "nothing in CAS or Build/Buy either (game still paused)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "pausesClock": false,
+        "waitS": 90,
+        "note": "unpaused: the queued pass drains"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.LaneAGate",
+          "args": [
+            "drained"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "drained True"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.LaneAGate",
+          "args": [
+            "still"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "still False",
+        "note": "work ran after the unpause"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "sim_visit_lot",
+        "args": {
+          "lot": "home"
+        },
+        "waitS": 75
+      },
+      {
+        "cmd": "set_motive",
+        "args": {
+          "sim": "household"
+        },
+        "waitS": 2,
+        "note": "a tired Sim drops the queued trip"
+      },
+      {
+        "cmd": "travel_vacation",
+        "args": {
+          "world": "france",
+          "days": 2
+        },
+        "waitS": 5,
+        "until": {
+          "cmd": "travel_state",
+          "all": [
+            {
+              "path": "on_vacation",
+              "equals": true
+            },
+            {
+              "path": "in_travel",
+              "equals": false
+            },
+            {
+              "path": "household"
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "world quit + load: queue cleared"
+      },
+      {
+        "cmd": "camera_pan",
+        "args": {
+          "lots": 6,
+          "height": 25,
+          "seconds": 20,
+          "passes": 1
+        },
+        "waitS": 25,
+        "note": "lot unloads in France"
+      },
+      {
+        "cmd": "camera_pan",
+        "args": {
+          "stop": true
+        },
+        "optional": true
+      },
+      {
+        "cmd": "travel_home",
+        "waitS": 5,
+        "until": {
+          "cmd": "travel_state",
+          "all": [
+            {
+              "path": "on_vacation",
+              "equals": false
+            },
+            {
+              "path": "in_travel",
+              "equals": false
+            },
+            {
+              "path": "household"
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        }
+      },
+      {
+        "cmd": "camera_pan",
+        "args": {
+          "lots": 8,
+          "height": 25,
+          "seconds": 30,
+          "passes": 1
+        },
+        "waitS": 35
+      },
+      {
+        "cmd": "camera_pan",
+        "args": {
+          "stop": true
+        },
+        "optional": true
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "LaneA-cp4b-1123"
+        },
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "save_in_progress",
+              "equals": false
+            }
+          ],
+          "everyS": 2,
+          "maxS": 180
+        },
+        "note": "a scratch save, never the baseline"
+      },
+      {
+        "cmd": "load_save",
+        "args": {
+          "file": "LaneA-cp4b-1123.sims3",
+          "reload": true
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": true
+            },
+            {
+              "path": "load_file",
+              "equals": "LaneA-cp4b-1123.sims3"
+            },
+            {
+              "path": "sub_state",
+              "equals": "LiveModeState"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        }
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "camera_pan",
+        "args": {
+          "lots": 8,
+          "height": 25,
+          "seconds": 30,
+          "passes": 1
+        },
+        "waitS": 40
+      },
+      {
+        "cmd": "camera_pan",
+        "args": {
+          "stop": true
+        },
+        "optional": true
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.LaneAGate",
+          "args": [
+            "ok"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "ok True",
+        "note": "verifyLeft, verifyOther, workNotLive, gaveUp, rdLotNotLive all 0"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.LaneAGate",
+          "args": [
+            "m8"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "m8 True",
+        "note": "M8 A vs B report: m8: ... and m8 B-gain: X% of lookups lines into ts3native.log (docs/321 §11.2)"
+      }
     ],
-    "watch": {"kind": "stuck", "sims": [], "minutes": 1},
-    "switches": ["laneaenvlist", "lanealoop", "laneatp", "laneadoorgen"],
+    "watch": {
+      "kind": "stuck",
+      "sims": [],
+      "minutes": 1
+    },
+    "switches": [
+      "laneaenvlist",
+      "lanealoop",
+      "laneatp",
+      "laneadoorgen"
+    ],
     "expect": "every LaneAGate step answers as its mustMatch; 'ghost sweep lot: lot ... done' lines; 'lane a: world quit / load ... reset ok' >= 3 each; no FAIL / SKIP lane a, no 'FAIL left', no 'given up'; no script errors; household untouched"
   },
   {
@@ -121278,13 +122765,63 @@
     "fix": "ts3native lanea.cpp / replandedupe.cpp m8 counters (cp4b2); report through reflect_call Fixes.LaneAGate(\"m8\")",
     "save": "Baseline-IP-Spring",
     "steps": [
-      {"cmd": "set_speed", "args": {"speed": "ultra"}, "waitS": 2, "note": "speed 3: busy NPC routing"},
-      {"cmd": "camera_pan", "args": {"lots": 8, "height": 25, "seconds": 40, "dwellS": 3, "passes": 4}, "waitS": 260, "note": "densest cluster, 3 s still at each lot so lots activate, there and back twice (~256 s)"},
-      {"cmd": "camera_pan", "args": {"lots": 24, "height": 25, "seconds": 60, "dwellS": 2, "passes": 2}, "waitS": 220, "note": "the 24 lots nearest the densest one, in x order: spans the neighbouring clusters (~216 s)"},
-      {"cmd": "camera_pan", "args": {"stop": true}, "optional": true},
-      {"cmd": "reflect_call", "args": {"path": "Ts3Fixes.Fixes.LaneAGate", "args": ["m8"]}, "waitS": 1, "mustMatch": "m8 True", "note": "m8: report ... and m8 B-gain: X% of lookups into ts3native.log"}
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 2,
+        "note": "speed 3: busy NPC routing"
+      },
+      {
+        "cmd": "camera_pan",
+        "args": {
+          "lots": 8,
+          "height": 25,
+          "seconds": 40,
+          "dwellS": 3,
+          "passes": 4
+        },
+        "waitS": 260,
+        "note": "densest cluster, 3 s still at each lot so lots activate, there and back twice (~256 s)"
+      },
+      {
+        "cmd": "camera_pan",
+        "args": {
+          "lots": 24,
+          "height": 25,
+          "seconds": 60,
+          "dwellS": 2,
+          "passes": 2
+        },
+        "waitS": 220,
+        "note": "the 24 lots nearest the densest one, in x order: spans the neighbouring clusters (~216 s)"
+      },
+      {
+        "cmd": "camera_pan",
+        "args": {
+          "stop": true
+        },
+        "optional": true
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.LaneAGate",
+          "args": [
+            "m8"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "m8 True",
+        "note": "m8: report ... and m8 B-gain: X% of lookups into ts3native.log"
+      }
     ],
-    "watch": {"kind": "stuck", "sims": [], "minutes": 1},
+    "watch": {
+      "kind": "stuck",
+      "sims": [],
+      "minutes": 1
+    },
     "expect": "lot adds / removes all through the pans; the m8: report line has m8Hits + m8Misses >= 200 on the report (lookup floor) and lhLotGen >= 20 over the window (lot-event floor); m8LotDrops and m8WouldHit informational"
   },
   {
@@ -121293,27 +122830,183 @@
     "fix": "ts3fixes LotHub.cs + LotHubCore.cs (dispatch only, no consumer in release) fed by ts3native op 49 (lotstream.cpp queue); test consumer armed by reflect_call Fixes.LotHubDiag(\"arm\")",
     "save": "Baseline-BP-Spring",
     "steps": [
-      {"cmd": "reflect_call", "args": {"path": "Ts3Fixes.Fixes.LotHubDiag", "args": ["arm"]}, "waitS": 1, "note": "test consumer: subscribers 2"},
-      {"cmd": "set_speed", "args": {"speed": "ultra"}, "waitS": 2},
-      {"cmd": "sim_visit_lot", "args": {"lot": "far"}, "waitS": 90, "note": "the selected Sim goes to the farthest community lot"},
-      {"cmd": "camera_pan", "args": {"lots": 8, "height": 25, "seconds": 30, "passes": 2}, "waitS": 65, "note": "streams lots in and out"},
-      {"cmd": "camera_pan", "args": {"stop": true}, "optional": true},
-      {"cmd": "sim_visit_lot", "args": {"lot": "home"}, "waitS": 75},
-      {"cmd": "reflect_call", "args": {"path": "Ts3Fixes.Fixes.LotHubDiag", "args": ["result"]}, "waitS": 1, "note": "before travel"},
-      {"cmd": "set_motive", "args": {"sim": "household"}, "waitS": 2, "note": "a tired Sim drops the queued trip"},
-      {"cmd": "travel_vacation", "args": {"world": "france", "days": 2}, "waitS": 5,
-        "until": {"cmd": "travel_state", "all": [{"path": "on_vacation", "equals": true}, {"path": "in_travel", "equals": false}, {"path": "household"}], "everyS": 10, "maxS": 900},
-        "note": "world quit + load: one OnWorldChange each"},
-      {"cmd": "reflect_call", "args": {"path": "Ts3Fixes.Fixes.LotHubDiag", "args": ["result"]}, "waitS": 1, "note": "away"},
-      {"cmd": "travel_home", "waitS": 5,
-        "until": {"cmd": "travel_state", "all": [{"path": "on_vacation", "equals": false}, {"path": "in_travel", "equals": false}, {"path": "household"}], "everyS": 10, "maxS": 900},
-        "note": "back to Bridgeport"},
-      {"cmd": "reflect_call", "args": {"path": "Ts3Fixes.Fixes.LotHubDiag", "args": ["arm"]}, "waitS": 1, "note": "arm again after the reload: subscribers must stay 2"},
-      {"cmd": "camera_pan", "args": {"lots": 8, "height": 25, "seconds": 30, "passes": 1}, "waitS": 35, "note": "lot events after the return"},
-      {"cmd": "camera_pan", "args": {"stop": true}, "optional": true},
-      {"cmd": "reflect_call", "args": {"path": "Ts3Fixes.Fixes.LotHubDiag", "args": ["result"]}, "waitS": 1, "note": "end"}
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.LotHubDiag",
+          "args": [
+            "arm"
+          ]
+        },
+        "waitS": 1,
+        "note": "test consumer: subscribers 2"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "sim_visit_lot",
+        "args": {
+          "lot": "far"
+        },
+        "waitS": 90,
+        "note": "the selected Sim goes to the farthest community lot"
+      },
+      {
+        "cmd": "camera_pan",
+        "args": {
+          "lots": 8,
+          "height": 25,
+          "seconds": 30,
+          "passes": 2
+        },
+        "waitS": 65,
+        "note": "streams lots in and out"
+      },
+      {
+        "cmd": "camera_pan",
+        "args": {
+          "stop": true
+        },
+        "optional": true
+      },
+      {
+        "cmd": "sim_visit_lot",
+        "args": {
+          "lot": "home"
+        },
+        "waitS": 75
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.LotHubDiag",
+          "args": [
+            "result"
+          ]
+        },
+        "waitS": 1,
+        "note": "before travel"
+      },
+      {
+        "cmd": "set_motive",
+        "args": {
+          "sim": "household"
+        },
+        "waitS": 2,
+        "note": "a tired Sim drops the queued trip"
+      },
+      {
+        "cmd": "travel_vacation",
+        "args": {
+          "world": "france",
+          "days": 2
+        },
+        "waitS": 5,
+        "until": {
+          "cmd": "travel_state",
+          "all": [
+            {
+              "path": "on_vacation",
+              "equals": true
+            },
+            {
+              "path": "in_travel",
+              "equals": false
+            },
+            {
+              "path": "household"
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "world quit + load: one OnWorldChange each"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.LotHubDiag",
+          "args": [
+            "result"
+          ]
+        },
+        "waitS": 1,
+        "note": "away"
+      },
+      {
+        "cmd": "travel_home",
+        "waitS": 5,
+        "until": {
+          "cmd": "travel_state",
+          "all": [
+            {
+              "path": "on_vacation",
+              "equals": false
+            },
+            {
+              "path": "in_travel",
+              "equals": false
+            },
+            {
+              "path": "household"
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "back to Bridgeport"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.LotHubDiag",
+          "args": [
+            "arm"
+          ]
+        },
+        "waitS": 1,
+        "note": "arm again after the reload: subscribers must stay 2"
+      },
+      {
+        "cmd": "camera_pan",
+        "args": {
+          "lots": 8,
+          "height": 25,
+          "seconds": 30,
+          "passes": 1
+        },
+        "waitS": 35,
+        "note": "lot events after the return"
+      },
+      {
+        "cmd": "camera_pan",
+        "args": {
+          "stop": true
+        },
+        "optional": true
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.LotHubDiag",
+          "args": [
+            "result"
+          ]
+        },
+        "waitS": 1,
+        "note": "end"
+      }
     ],
-    "watch": {"kind": "stuck", "sims": [], "minutes": 1},
+    "watch": {
+      "kind": "stuck",
+      "sims": [],
+      "minutes": 1
+    },
     "expect": "'ts3fixes: lothub:' add and remove lines with lot ids; world quit / load lines from both trips; every read-back 'subscribers 2' and 'faults 0'; no script errors; household untouched"
   },
   {
@@ -123500,6 +125193,135 @@
         "args": {
           "instprobe": false
         }
+      }
+    ]
+  },
+  {
+    "id": "farsim-shadow-session",
+    "regexCases": {
+      "farsim: shadow started, model v1": {
+        "match": [
+          "farsim: shadow started, model v1"
+        ],
+        "noMatch": [
+          "farsim: shadow not started: switches farsim False farsimshadow False",
+          "farsim: shadow not started: not in a world"
+        ]
+      },
+      "farsim: shadow totals state: model v1 passes [1-9]\\d* ": {
+        "match": [
+          "farsim: shadow totals state: model v1 passes 48 sims 143 records 71 high 74 dwell 12 due 38 plans 61 snaps 38 transitions 212 goFar 30 goLive 2 goLiveFallback 0 noSafePoint 9 flap 0 catchUp 0 gone 0 stateOff 0 edgeOther 1 comparisons 40 skippedPaused 3 errors 0"
+        ],
+        "noMatch": [
+          "farsim: shadow totals state: model v1 passes 0 sims 143 records 71 high 74 dwell 12 due 38 plans 61 snaps 38 transitions 212 goFar 30 goLive 2 goLiveFallback 0 noSafePoint 9 flap 0 catchUp 0 gone 0 stateOff 0 edgeOther 1 comparisons 40 skippedPaused 3 errors 0",
+          "farsim: shadow totals state: off"
+        ]
+      },
+      "farsim: shadow household end: householdInFar 0 hhCaughtInFar 0 driftHousehold 0 ownerConflict 0 fViolations 0 illegal 0 stoodDown 0 ": {
+        "match": [
+          "farsim: shadow totals end: model v1 passes 96 errors 0 | farsim: shadow household end: householdInFar 0 hhCaughtInFar 0 driftHousehold 0 ownerConflict 0 fViolations 0 illegal 0 stoodDown 0 hhBlockedAtGoFar 0 scopePromoted 1"
+        ],
+        "noMatch": [
+          "farsim: shadow household end: householdInFar 1 hhCaughtInFar 0 driftHousehold 0 ownerConflict 0 fViolations 0 illegal 0 stoodDown 0 hhBlockedAtGoFar 0 scopePromoted 1",
+          "farsim: shadow household end: householdInFar 0 hhCaughtInFar 0 driftHousehold 0 ownerConflict 0 fViolations 0 illegal 0 stoodDown 1 hhBlockedAtGoFar 0 scopePromoted 1",
+          "farsim: shadow totals end: off"
+        ]
+      }
+    },
+    "bug": "docs/345 / docs/354 (shadow measurement, no bug): how far the far-Sim state machine is from what EA does with the same Sims (state, place, needs, relationship drift, visits), and that no household, selected or unknown-scope Sim ever gets a far record",
+    "fix": "ts3fixes farsim + farsimshadow (FarSimShadow.cs + FarSimModel.cs, compare only, default off; farsimwork / farsimvenue / farsimvisit / farsimdrift add those model parts to the comparison)",
+    "save": "any world (BP / IP / SV baselines); world-agnostic steps",
+    "note": "Shadow only: nothing is parked, hidden, moved, held or written; no EA method is hooked. About 9 sim hours at normal speed: go-far needs 30 sim minutes beyond the far radius plus a safe point, the hourly sample fills the \"hour\" tables, and the active Sim's player-directed visit to the farthest community lot brings far Sims near (the \"near\" tables). The household is touched only by that visit step.",
+    "steps": [
+      {
+        "cmd": "patches",
+        "args": {
+          "farsim": true,
+          "farsimshadow": true,
+          "farsimwork": true,
+          "farsimvenue": true,
+          "farsimvisit": true,
+          "farsimdrift": true
+        },
+        "waitS": 1,
+        "note": "all six switches on: the shadow compares the full model (work, venue, visit, drift)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarSimShadow",
+          "args": [
+            "start"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "farsim: shadow started, model v1",
+        "note": "FAILS unless the shadow task started"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 240,
+        "note": "natural play: dwell, go-far, hourly samples"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarSimShadow",
+          "args": [
+            "state"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "farsim: shadow totals state: model v1 passes [1-9]\\d* ",
+        "note": "boundary passes ran"
+      },
+      {
+        "cmd": "sim_visit_lot",
+        "args": {
+          "lot": "far",
+          "autonomous": false
+        },
+        "waitS": 150,
+        "note": "the active Sim visits the farthest community lot: far Sims around it come near (would-be go-lives)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarSimShadow",
+          "args": [
+            "state"
+          ]
+        },
+        "waitS": 130
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarSimShadow",
+          "args": [
+            "summary end"
+          ]
+        },
+        "mustMatch": "farsim: shadow household end: householdInFar 0 hhCaughtInFar 0 driftHousehold 0 ownerConflict 0 fViolations 0 illegal 0 stoodDown 0 ",
+        "note": "FAILS unless every household counter is 0; writes every table to the log"
+      }
+    ],
+    "expect": "no crash, 0 script errors; \"farsim: shadow on\" line; state / err / totals lines at the end; householdInFar, hhCaughtInFar, driftHousehold, ownerConflict, fViolations, illegal, stoodDown all 0; goFar > 0",
+    "cleanup": [
+      {
+        "cmd": "patches",
+        "args": {
+          "farsim": false,
+          "farsimshadow": false,
+          "farsimwork": false,
+          "farsimvenue": false,
+          "farsimvisit": false,
+          "farsimdrift": false
+        },
+        "note": "switch off: every record is released and the tables are reset"
       }
     ]
   },
@@ -127642,6 +129464,830 @@
     "expect": "no crash; final step passes (state done, rows >= 1); \"isweep done <pack> state done\" in ts3native.log; script errors from EA interactions are findings (scriptErrorsReport), a Ts3Fixes / Ts3Agent frame FAILs"
   },
   {
+    "id": "far-readback",
+    "bug": "none (read-back only, docs/358): a job that turns far switches on by fixesOn must show in the log that they were on",
+    "fix": "no fix: Fixes.FarObjDiag / FarHoldDiag / FarHubDiag print the switch values and counts at the start and 150 s into the window",
+    "save": "Baseline-BP-Spring",
+    "note": "NOT RUN (written 2026-11-26). Sets no switch: the queue job does (fixesOn / ab). Works on any save.",
+    "steps": [
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarObjDiag",
+          "args": [
+            "counts"
+          ]
+        },
+        "waitS": 1,
+        "note": "switch read-back at the start"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarHoldDiag",
+          "args": [
+            "counts"
+          ]
+        },
+        "waitS": 1,
+        "note": "switch read-back at the start"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarHubDiag",
+          "args": [
+            "start"
+          ]
+        },
+        "waitS": 1,
+        "note": "hub read-back"
+      },
+      {
+        "cmd": "time",
+        "args": {},
+        "waitS": 150,
+        "optional": true,
+        "note": "natural play"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarObjDiag",
+          "args": [
+            "counts"
+          ]
+        },
+        "waitS": 1,
+        "note": "read-back 150 s in"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarHubDiag",
+          "args": [
+            "end"
+          ]
+        },
+        "waitS": 1,
+        "note": "errors 0"
+      }
+    ],
+    "watch": {
+      "kind": "stuck",
+      "sims": [],
+      "minutes": 1
+    },
+    "expect": "'ts3fixes: farobj: counts; on .., light .., shadow .., probe ..' twice and 'ts3fixes: farhold: counts; on .., shadow ..' once with the values the job set; 'errors 0' on every line"
+  },
+  {
+    "id": "farobj-light-visit",
+    "bug": "none (feature check, docs/358): a lot past the far edge with no Sim on or near it runs its reaction pulses, zombie count and door privacy check every lot tick for nobody",
+    "fix": "ts3fixes farobj + farobjlight (FarObj.cs, FarObjModel.cs, default off): such a lot takes FarLight after the dwell and skips the three pulses; any viewer within 150 m, any Sim on the lot or any household row ends it on the same call, its pulse timers are reset and the skipped zombie time is paid once. farobjshadow counts instead of skipping, farobjpulseprobe times pulse bodies by distance band",
+    "save": "Baseline-BP-Spring",
+    "note": "NOT RUN (written 2026-11-26). Test settings shorten the dwell to 2 sim minutes and the pass to 1; the queue job sets the switches (fixesOn), so one repro serves the live and the shadow job. The household Sim then visits the farthest community lot: every FarLight lot on the way and at the goal must go live before the Sim is within 150 m.",
+    "steps": [
+      {
+        "cmd": "patches",
+        "args": {
+          "farobj": true,
+          "farobjlight": true,
+          "farobjpulseprobe": true
+        },
+        "waitS": 1,
+        "note": "arm (the shadow job adds farobjshadow by fixesOn)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarObjDiag",
+          "args": [
+            "dwell:2"
+          ]
+        },
+        "waitS": 1,
+        "note": "test setting: dwell 2 sim minutes"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarObjDiag",
+          "args": [
+            "passmin:1"
+          ]
+        },
+        "waitS": 1,
+        "note": "test setting: a boundary pass every sim minute"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarHubDiag",
+          "args": [
+            "start"
+          ]
+        },
+        "waitS": 1,
+        "note": "hub read-back: task True, wanted True, owners 1"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "time",
+        "args": {},
+        "waitS": 45,
+        "optional": true,
+        "note": "several passes at home: far lots take FarLight"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarObjDiag",
+          "args": [
+            "counts"
+          ]
+        },
+        "waitS": 1,
+        "note": "at home: light >= 1, skipped (or would) > 0, hh skip 0"
+      },
+      {
+        "cmd": "sim_visit_lot",
+        "args": {
+          "lot": "far"
+        },
+        "waitS": 120,
+        "note": "the selected Sim goes to the farthest community lot: go-near on every lot it comes within 150 m of"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarObjDiag",
+          "args": [
+            "counts"
+          ]
+        },
+        "waitS": 1,
+        "note": "away: go-near >= 1, hh skip 0"
+      },
+      {
+        "cmd": "sim_visit_lot",
+        "args": {
+          "lot": "home"
+        },
+        "waitS": 90
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarObjDiag",
+          "args": [
+            "counts"
+          ]
+        },
+        "waitS": 1,
+        "note": "back home"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarHubDiag",
+          "args": [
+            "end"
+          ]
+        },
+        "waitS": 1,
+        "note": "errors 0"
+      }
+    ],
+    "cleanup": [
+      {
+        "cmd": "patches",
+        "args": {
+          "farobj": false,
+          "farobjlight": false,
+          "farobjshadow": false,
+          "farobjpulseprobe": false,
+          "farhold": false,
+          "farholdshadow": false
+        },
+        "waitS": 3,
+        "note": "switch off: the hub drops every record on its next running frame"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarObjDiag",
+          "args": [
+            "dwell:30"
+          ]
+        },
+        "waitS": 1,
+        "note": "defaults back"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarObjDiag",
+          "args": [
+            "passmin:5"
+          ]
+        },
+        "waitS": 1,
+        "note": "defaults back"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarObjDiag",
+          "args": [
+            "counts"
+          ]
+        },
+        "waitS": 1,
+        "note": "records 0 after the switch-off drop"
+      }
+    ],
+    "watch": {
+      "kind": "stuck",
+      "sims": [],
+      "minutes": 1
+    },
+    "expect": "'ts3fixes: farobj:' read-backs: light >= 1 and skipped r/z/d > 0 at home (would > 0 and skipped 0/0/0 in the shadow job), go-near >= 1 after the trip, 'hh skip 0' and 'errors 0' on every line, 'records 0' after cleanup; no 'HOUSEHOLD CHECK MISSED' line; no script errors; household untouched (the trip runs as in vanilla)"
+  },
+  {
+    "id": "farobj-save-reload",
+    "bug": "none (feature check, docs/358 I-627-5): a save written while lots are FarLight (and while one test lot is parked in FarHold) must load back with every lot task alive and no script error; our hook frames sit on lot task stacks that can be saved",
+    "fix": "ts3fixes farobj + farobjlight + farhold: FarLight changes nothing a save holds beyond the lot state itself; hook frames load through the stub remap (SavedStacks.cs); world quit empties every far table",
+    "save": "Baseline-BP-Spring",
+    "note": "NOT RUN (written 2026-11-26). Saves to the scratch name FarLight-SR, never a Baseline save, and reloads it in the same session. This is one save and one reload, not the save matrix (the matrix is the gate for any ON decision).",
+    "steps": [
+      {
+        "cmd": "patches",
+        "args": {
+          "farobj": true,
+          "farobjlight": true,
+          "farhold": true
+        },
+        "waitS": 1,
+        "note": "arm"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarObjDiag",
+          "args": [
+            "dwell:2"
+          ]
+        },
+        "waitS": 1,
+        "note": "test setting: dwell 2 sim minutes"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarObjDiag",
+          "args": [
+            "passmin:1"
+          ]
+        },
+        "waitS": 1,
+        "note": "test setting: a boundary pass every sim minute"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarHoldDiag",
+          "args": [
+            "parkfar"
+          ]
+        },
+        "waitS": 1,
+        "note": "one far empty lot parked while the save is written"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "time",
+        "args": {},
+        "waitS": 45,
+        "optional": true,
+        "note": "far lots take FarLight; the parked lot is not simulated"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarObjDiag",
+          "args": [
+            "counts"
+          ]
+        },
+        "waitS": 1,
+        "note": "before the save: light >= 1, skipped > 0"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarHoldDiag",
+          "args": [
+            "counts"
+          ]
+        },
+        "waitS": 1,
+        "note": "before the save: lots 1, skipped > 0"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "FarLight-SR"
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "save_in_progress",
+              "equals": false
+            },
+            {
+              "path": "modal",
+              "equals": false
+            }
+          ],
+          "everyS": 1,
+          "maxS": 180
+        },
+        "note": "scratch name, never a Baseline save"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarObjDiag",
+          "args": [
+            "counts"
+          ]
+        },
+        "waitS": 1,
+        "note": "after the save"
+      },
+      {
+        "cmd": "load_save",
+        "args": {
+          "file": "FarLight-SR.sims3",
+          "reload": true
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": true
+            },
+            {
+              "path": "load_file",
+              "equals": "FarLight-SR.sims3"
+            },
+            {
+              "path": "sub_state",
+              "equals": "LiveModeState"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "reload the save in the same session: world quit empties every far table"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarHoldDiag",
+          "args": [
+            "counts"
+          ]
+        },
+        "waitS": 1,
+        "note": "after the reload: lots 0 (release all at world quit)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "time",
+        "args": {},
+        "waitS": 45,
+        "optional": true,
+        "note": "the reloaded world: lots take FarLight again"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarObjDiag",
+          "args": [
+            "counts"
+          ]
+        },
+        "waitS": 1,
+        "note": "after the reload: light grew, hh skip 0, errors 0"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarHubDiag",
+          "args": [
+            "end"
+          ]
+        },
+        "waitS": 1,
+        "note": "loads 2, quits 1, errors 0"
+      }
+    ],
+    "cleanup": [
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarHoldDiag",
+          "args": [
+            "releaseall"
+          ]
+        },
+        "waitS": 1,
+        "note": "safety"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "farobj": false,
+          "farobjlight": false,
+          "farobjshadow": false,
+          "farobjpulseprobe": false,
+          "farhold": false,
+          "farholdshadow": false
+        },
+        "waitS": 3,
+        "note": "switch off: the hub drops every record on its next running frame"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarObjDiag",
+          "args": [
+            "dwell:30"
+          ]
+        },
+        "waitS": 1,
+        "note": "defaults back"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarObjDiag",
+          "args": [
+            "passmin:5"
+          ]
+        },
+        "waitS": 1,
+        "note": "defaults back"
+      }
+    ],
+    "watch": {
+      "kind": "stuck",
+      "sims": [],
+      "minutes": 1
+    },
+    "expect": "counts lines before the save with skipped > 0 and 'lots 1'; after the reload 'farhold: counts; .. lots 0' and a farobj counts line with light above the value before the save; 'farhub: end, .. loads 2, quits 1'; 'errors 0', 'hh skip 0' everywhere; 0 script errors after the reload (no reset lot task); household untouched"
+  },
+  {
+    "id": "farobj-zombie-return",
+    "bug": "none (feature check, docs/358 I-627-2): a FarLight lot's zombie body is skipped, so its search interval and the lot's zombie-dance time-out stop; without L6 a zombie dance could restart late on a lot the player returns to",
+    "fix": "ts3fixes farobjlight L6 (FarObj.cs FoDrainLeft / FoPayZombie): the skipped minutes are kept per lot and added to the next UpdateNumZombiesOnLot call, once; broadcaster pulse timers are reset",
+    "save": "Baseline-BP-Spring",
+    "note": "NOT RUN (written 2026-11-26), UNVERIFIED sequence built from rare-zombies: zombies dance on the far community lot (time-out starts), every spawned Sim is removed, the lot goes FarLight past the 2-minute test dwell, the selected Sim returns to it. Needs Supernatural.",
+    "steps": [
+      {
+        "cmd": "patches",
+        "args": {
+          "farobj": true,
+          "farobjlight": true
+        },
+        "waitS": 1,
+        "note": "arm"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarObjDiag",
+          "args": [
+            "dwell:2"
+          ]
+        },
+        "waitS": 1,
+        "note": "test setting: dwell 2 sim minutes"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarObjDiag",
+          "args": [
+            "passmin:1"
+          ]
+        },
+        "waitS": 1,
+        "note": "test setting: a boundary pass every sim minute"
+      },
+      {
+        "cmd": "test_env",
+        "args": {
+          "mode": "fixed",
+          "season": "fall",
+          "weather": "fog",
+          "weather_hours": 12,
+          "moon_phase": 0,
+          "hour": 22
+        },
+        "waitS": 5
+      },
+      {
+        "cmd": "spawn_sims",
+        "args": {
+          "count": 6
+        },
+        "waitS": 20
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "zombies",
+        "args": {
+          "spawned": true,
+          "to": "far"
+        },
+        "waitS": 120,
+        "note": "the spawned Sims turn zombie and shamble to the far lot: enough of them there start the dance"
+      },
+      {
+        "cmd": "remove_sims",
+        "args": {},
+        "waitS": 10,
+        "note": "the lot is empty again"
+      },
+      {
+        "cmd": "time",
+        "args": {},
+        "waitS": 60,
+        "optional": true,
+        "note": "past the dwell: the far lot takes FarLight, its zombie body is skipped"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarObjDiag",
+          "args": [
+            "counts"
+          ]
+        },
+        "waitS": 1,
+        "note": "light >= 1, skipped zombie > 0"
+      },
+      {
+        "cmd": "sim_visit_lot",
+        "args": {
+          "lot": "far"
+        },
+        "waitS": 120,
+        "note": "return: go-near, timers reset, the zombie body gets the skipped minutes once"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarObjDiag",
+          "args": [
+            "counts"
+          ]
+        },
+        "waitS": 1,
+        "note": "catch-up >= 1, owed lots back to 0 for the visited lot"
+      },
+      {
+        "cmd": "sim_visit_lot",
+        "args": {
+          "lot": "home"
+        },
+        "waitS": 90
+      }
+    ],
+    "cleanup": [
+      {
+        "cmd": "remove_sims",
+        "args": {},
+        "waitS": 5,
+        "optional": true
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "farobj": false,
+          "farobjlight": false,
+          "farobjshadow": false,
+          "farobjpulseprobe": false,
+          "farhold": false,
+          "farholdshadow": false
+        },
+        "waitS": 3,
+        "note": "switch off: the hub drops every record on its next running frame"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarObjDiag",
+          "args": [
+            "dwell:30"
+          ]
+        },
+        "waitS": 1,
+        "note": "defaults back"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarObjDiag",
+          "args": [
+            "passmin:5"
+          ]
+        },
+        "waitS": 1,
+        "note": "defaults back"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2
+      }
+    ],
+    "watch": {
+      "kind": "stuck",
+      "sims": [],
+      "minutes": 1
+    },
+    "expect": "farobj counts line after the return with 'catch-up' >= 1; farobjCatchUp >= 1 and farobjTimerResets >= 1; no second zombie-dance stereo appears on the far lot right after the return (the time-out ran on); 'hh skip 0', 'errors 0'; no script errors"
+  },
+  {
+    "id": "farhold-park-testlot",
+    "bug": "none (feature check, docs/358, docs/346 §3): FarHold Hook A must not simulate the alarm manager of a parked, non-exempt lot, must never park an exempt lot, and must give every lot back on release",
+    "fix": "ts3fixes farhold (FarHold.cs, FarHoldCore.cs, default off) + farholdshadow (counts only). Nothing parks a lot in play yet; the test entry Fixes.FarHoldDiag parks the farthest empty lot that is neither exempt nor on a never-far row",
+    "save": "Baseline-BP-Spring",
+    "note": "NOT RUN (written 2026-11-26). Stress-labelled: the test entry parks a lot without a model, so that lot's alarms are late by the hold time (about 40 s of wall time) and fire once each at release (EA's own late-repeat rule, docs/346 §1). The shadow job adds farholdshadow by fixesOn: would > 0, skipped 0.",
+    "steps": [
+      {
+        "cmd": "patches",
+        "args": {
+          "farhold": true
+        },
+        "waitS": 1,
+        "note": "arm"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarObjDiag",
+          "args": [
+            "counts"
+          ]
+        },
+        "waitS": 1,
+        "note": "switch read-back: the far-object switches are off in this job"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarHoldDiag",
+          "args": [
+            "parkhome"
+          ]
+        },
+        "waitS": 1,
+        "note": "the active household's home lot: 'parked False', refused +1"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarHoldDiag",
+          "args": [
+            "parkfar"
+          ]
+        },
+        "waitS": 1,
+        "note": "farthest empty lot: 'parked True' (shadow job: False, the id is only counted)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "time",
+        "args": {},
+        "waitS": 40,
+        "optional": true,
+        "note": "the parked lot ticks: skipped (shadow: would) grows"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarHoldDiag",
+          "args": [
+            "counts"
+          ]
+        },
+        "waitS": 1,
+        "note": "lots 1, skipped > 0 (shadow: would > 0, skipped 0), evicted 0"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarHoldDiag",
+          "args": [
+            "releaseall"
+          ]
+        },
+        "waitS": 1,
+        "note": "lots 0"
+      },
+      {
+        "cmd": "time",
+        "args": {},
+        "waitS": 10,
+        "optional": true,
+        "note": "the lot's alarm manager runs again; overdue alarms fire once each"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarHoldDiag",
+          "args": [
+            "counts"
+          ]
+        },
+        "waitS": 1,
+        "note": "lots 0, skipped flat"
+      }
+    ],
+    "cleanup": [
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarHoldDiag",
+          "args": [
+            "releaseall"
+          ]
+        },
+        "waitS": 1,
+        "note": "safety: nothing stays parked"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "farobj": false,
+          "farobjlight": false,
+          "farobjshadow": false,
+          "farobjpulseprobe": false,
+          "farhold": false,
+          "farholdshadow": false
+        },
+        "waitS": 3,
+        "note": "switch off: the hub drops every record on its next running frame"
+      }
+    ],
+    "watch": {
+      "kind": "stuck",
+      "sims": [],
+      "minutes": 1
+    },
+    "expect": "'ts3fixes: farhold: parkhome: home lot 0x.., parked False'; 'farhold: parkfar: lot 0x.. at N m, parked True' (shadow: False); counts line with 'lots 1' and skipped > 0 (shadow: would > 0, skipped 0); after releaseall 'lots 0'; 'ownerConflict 0', 'errors 0' on every line; no script errors; household untouched"
+  },
+  {
     "id": "atlas-p1-probe-sv",
     "memory": true,
     "bug": "Boundless Atlas docs/007 P1 (its docs/020): can EA's lot object save and load run a second time during play for one far lot? One far, unoccupied, unpinned lot of Sunset Valley is paged out to a page file, its objects are destroyed, and the page is loaded back; then the same lot once more, to see that freed memory is used again",
@@ -129038,8 +131684,7 @@
         "note": "lot at (4000, 4000), chunk 32,125: above the 14-bit range"
       }
     ]
-  }
-,
+  },
   {
     "id": "atlas-loader-a-sv",
     "memory": true,
@@ -133819,6 +136464,1457 @@
         ]
       }
     }
+  },
+  {
+    "id": "atlas-born-mark-sv",
+    "memory": true,
+    "save": "menu",
+    "bug": "Boundless Atlas docs/036 BP-1, arm off: vanilla new game in Sunset Valley; writes the skip list for the next world-file load (born mark)",
+    "fix": "none: control and list writer. atlas.asi [PagedLots] Probe=1, BornPaged=0 (no thunk), mod set atlas-born",
+    "note": "Written 2026-11-26, never run. First step \"born clean\" removes skip lists, harness manifests and ledger lines of earlier runs. The load_world step time is the off-arm load time. \"born mark 20\" picks up to 20 community lots far from the camera and the household that pass P1's Refusal, are not purchasable venue types and hold none of the docs/038 pinned classes (T8: atlas:born pin-census per reason and pin-summary), and writes ts3native\\lw\\born-skip\\Sunset_Valley.world.txt with a world-file version header and each lot's vanilla object count, class census and worth: the unskipped arm T9 compares against. Nothing is saved. Household rule: born paged never skips the active lot, residential lots or lots a household lives on or owns; a born lot the household or selected Sim nears (FarM 250 m) or refers to, the camera nears, or any Sim stands on, pages in at once; Edit Town and build mode page every born lot in. Only community lots of non-purchasable venue types without docs/038 pins are on the skip list.",
+    "expect": "born clean and born mark log RESULT PASS with at least one lot; no script error",
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330
+        },
+        "note": "wait at the main menu for the Mod Scripts Found dialog and accept it: a load requested under it never reaches the world (cycle.ts, new-save.ts)"
+      },
+      {
+        "cmd": "game_state",
+        "waitS": 8,
+        "note": "menu quiet"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 600,
+          "accept_all": true,
+          "all_seconds": 600
+        },
+        "note": "the autopilot accepts dialogs of the new-game flow"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Sunset Valley.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 900
+        },
+        "note": "New Game > Sunset Valley (off arm): the step time is the vanilla load time"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "approve the first family in town and press Play: the household is known from here, the born approach rule starts"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 60,
+        "note": "one minute of play: born lots near the household or the camera page in (atlas:born pagein lines, recorded)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.AtlasNative.Groups"
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.AtlasNative.Groups"
+          },
+          "all": [
+            {
+              "path": "p1",
+              "equals": true
+            },
+            {
+              "path": "born",
+              "equals": true
+            }
+          ],
+          "everyS": 2,
+          "maxS": 120,
+          "hollow": "atlas.asi never set the p1 / born internal-call flags (atlas.log: no 'atlas:icalls p1:' or 'atlas:icalls born:' line; look for 'atlas:icalls ... waiting' or SKIP)"
+        },
+        "note": "wait for atlas.asi internal calls (p1, born) before the first reflect_call into native code: AtlasNative.Groups never calls a missing call, a second call to a missing one crashes at EIP 0 (boundless-atlas docs/031 §12, §13)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.PagedLots.Start",
+          "args": [
+            "born clean"
+          ]
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.PagedLots.State"
+          },
+          "all": [
+            {
+              "path": "pass",
+              "equals": true
+            },
+            {
+              "path": "command",
+              "equals": "born clean"
+            }
+          ],
+          "failOn": "failed",
+          "everyS": 2,
+          "maxS": 60
+        },
+        "note": "remove skip lists and harness manifests of earlier runs (the list is written again below)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.PagedLots.Start",
+          "args": [
+            "born mark 20"
+          ]
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.PagedLots.State"
+          },
+          "all": [
+            {
+              "path": "pass",
+              "equals": true
+            },
+            {
+              "path": "command",
+              "equals": "born mark 20"
+            }
+          ],
+          "failOn": "failed",
+          "everyS": 2,
+          "maxS": 300
+        },
+        "note": "skip list for the next world-file load of Sunset Valley"
+      }
+    ]
+  },
+  {
+    "id": "atlas-born-on-sv",
+    "memory": true,
+    "save": "menu",
+    "bug": "Boundless Atlas docs/036 BP-1/BP-2, arm on: new game in Sunset Valley with the listed far lots skipped at load; save with them empty, reload with Atlas, page every one in and compare with the unskipped arm",
+    "fix": "atlas.asi [PagedLots] Probe=1, BornPaged=1 (lot vtable +0x24 thunk through the patch registry), mod set atlas-born",
+    "note": "Written 2026-11-26, never run. Needs the skip list of atlas-born-mark-sv (same queue, run first). The load_world step time against the off arm's is the load-time gain; atlas:born load-summary counts the skipped lots. The save Repro-atlas-born-1126 holds the lots still empty (manifest temp in Pre, committed in Post: manifest-written); the in-job reload reads the manifest of that save (manifest-read). \"born recheck auto\" shows the recompute alone does not change a lot that was never skipped; T9 = \"born in all\": every lot paged in from the world file must equal the off arm's count, class census and worth (census equal, differs 0). Household rule: born paged never skips the active lot, residential lots or lots a household lives on or owns; a born lot the household or selected Sim nears (FarM 250 m) or refers to, the camera nears, or any Sim stands on, pages in at once; Edit Town and build mode page every born lot in. Only community lots of non-purchasable venue types without docs/038 pins are on the skip list.",
+    "expect": "skipped lots > 0 at load; manifest written after the save and read after the reload; born recheck PASS; born in all: census equal for every lot, none differs or fails; no script error",
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330
+        },
+        "note": "wait at the main menu for the Mod Scripts Found dialog and accept it: a load requested under it never reaches the world (cycle.ts, new-save.ts)"
+      },
+      {
+        "cmd": "game_state",
+        "waitS": 8,
+        "note": "menu quiet"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 600,
+          "accept_all": true,
+          "all_seconds": 600
+        },
+        "note": "the autopilot accepts dialogs of the new-game flow"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Sunset Valley.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 900
+        },
+        "note": "New Game > Sunset Valley (on arm): the step time is the born-paged load time"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "approve the first family in town and press Play: the household is known from here, the born approach rule starts"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 60,
+        "note": "one minute of play: born lots near the household or the camera page in (atlas:born pagein lines, recorded)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.AtlasNative.Groups"
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.AtlasNative.Groups"
+          },
+          "all": [
+            {
+              "path": "p1",
+              "equals": true
+            },
+            {
+              "path": "born",
+              "equals": true
+            }
+          ],
+          "everyS": 2,
+          "maxS": 120,
+          "hollow": "atlas.asi never set the p1 / born internal-call flags (atlas.log: no 'atlas:icalls p1:' or 'atlas:icalls born:' line; look for 'atlas:icalls ... waiting' or SKIP)"
+        },
+        "note": "wait for atlas.asi internal calls (p1, born) before the first reflect_call into native code: AtlasNative.Groups never calls a missing call, a second call to a missing one crashes at EIP 0 (boundless-atlas docs/031 §12, §13)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.PagedLots.Start",
+          "args": [
+            "born status"
+          ]
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.PagedLots.State"
+          },
+          "all": [
+            {
+              "path": "pass",
+              "equals": true
+            },
+            {
+              "path": "command",
+              "equals": "born status"
+            }
+          ],
+          "failOn": "failed",
+          "everyS": 2,
+          "maxS": 60
+        },
+        "note": "empty born lots left after a minute of play"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "Repro-atlas-born-1126"
+        },
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "save_in_progress",
+              "equals": false
+            }
+          ],
+          "everyS": 2,
+          "maxS": 300
+        },
+        "note": "EA save with the born lots still empty (allowed, Rodney 2026-11-26); after it the manifest lw\\<key>\\SunsetValley\\born.<clock>.txt"
+      },
+      {
+        "timeoutS": 600,
+        "cmd": "load_save",
+        "args": {
+          "file": "Repro-atlas-born-1126.sims3",
+          "reload": true
+        },
+        "waitS": 20,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "reload with Atlas: a save load (world-level script state) never skips; the manifest of this save brings the empty lots back as born lots"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.AtlasNative.Groups"
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.AtlasNative.Groups"
+          },
+          "all": [
+            {
+              "path": "p1",
+              "equals": true
+            },
+            {
+              "path": "born",
+              "equals": true
+            }
+          ],
+          "everyS": 2,
+          "maxS": 120,
+          "hollow": "atlas.asi never set the p1 / born internal-call flags (atlas.log: no 'atlas:icalls p1:' or 'atlas:icalls born:' line; look for 'atlas:icalls ... waiting' or SKIP)"
+        },
+        "note": "wait for atlas.asi internal calls (p1, born) before the first reflect_call into native code: AtlasNative.Groups never calls a missing call, a second call to a missing one crashes at EIP 0 (boundless-atlas docs/031 §12, §13)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.PagedLots.Start",
+          "args": [
+            "born recheck auto"
+          ]
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.PagedLots.State"
+          },
+          "all": [
+            {
+              "path": "pass",
+              "equals": true
+            },
+            {
+              "path": "command",
+              "equals": "born recheck auto"
+            }
+          ],
+          "failOn": "failed",
+          "everyS": 2,
+          "maxS": 120
+        },
+        "note": "a community lot that was never skipped, through the same recompute: unchanged"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.PagedLots.Start",
+          "args": [
+            "born in all"
+          ]
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.PagedLots.State"
+          },
+          "all": [
+            {
+              "path": "pass",
+              "equals": true
+            },
+            {
+              "path": "command",
+              "equals": "born in all"
+            }
+          ],
+          "failOn": "failed",
+          "everyS": 2,
+          "maxS": 900
+        },
+        "note": "T9: every born lot paged in from the world file; count, class census and worth against the unskipped off arm"
+      }
+    ]
+  },
+  {
+    "id": "atlas-born-noatlas-sv",
+    "memory": true,
+    "save": "menu",
+    "bug": "Boundless Atlas docs/036 no-mod rule: the save written with born lots empty loads without Atlas",
+    "fix": "none: no atlas.asi, no Atlas mod set (the stray-asi launch gate refuses a leftover Bin/atlas.asi)",
+    "note": "Written 2026-11-26, never run. Loads Repro-atlas-born-1126 (written by atlas-born-on-sv, same queue) with no Atlas module and no Atlas script: the born lots show empty (accepted 2026-11-26), the rest of the save is vanilla. Pass = in world after two minutes of play, no script error, no crash, no Atlas line in ts3native.log. Nothing is saved.",
+    "expect": "in world after two minutes of play; no script error; no crash",
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330
+        },
+        "note": "wait at the main menu for the Mod Scripts Found dialog and accept it: a load requested under it never reaches the world (cycle.ts, new-save.ts)"
+      },
+      {
+        "cmd": "game_state",
+        "waitS": 8,
+        "note": "menu quiet"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 600,
+          "accept_all": true,
+          "all_seconds": 600
+        },
+        "note": "the autopilot accepts dialogs of the new-game flow"
+      },
+      {
+        "timeoutS": 600,
+        "cmd": "load_save",
+        "args": {
+          "file": "Repro-atlas-born-1126.sims3"
+        },
+        "waitS": 20,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "vanilla load of the born save"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 120,
+        "note": "two minutes of play"
+      },
+      {
+        "cmd": "game_state",
+        "waitS": 1,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 30
+        },
+        "note": "still in world after play"
+      }
+    ]
+  },
+  {
+    "id": "atlas-born-route-sv",
+    "memory": true,
+    "save": "menu",
+    "bug": "Boundless Atlas docs/036 approach rule: the selected Sim routes to a born lot; the lot must be paged in before the Sim arrives",
+    "fix": "atlas.asi [PagedLots] Probe=1, BornPaged=1, mod set atlas-born",
+    "note": "Written 2026-11-26, never run. Needs the skip list of atlas-born-mark-sv. \"born visit\" queues VisitCommunityLot (user-directed, as a click) on the nearest born lot for the selected Sim; the approach rule pages it in when the Sim refers to it or nears it. Fail = a page-in for \"a Sim is on the lot\" (the Sim got there first) or any failed page-in. Household rule: born paged never skips the active lot, residential lots or lots a household lives on or owns; a born lot the household or selected Sim nears (FarM 250 m) or refers to, the camera nears, or any Sim stands on, pages in at once; Edit Town and build mode page every born lot in. Only community lots of non-purchasable venue types without docs/038 pins are on the skip list.",
+    "expect": "born visit PASS; a page-in with a household reason, rc=0, census equal; none with why=a Sim is on the lot",
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330
+        },
+        "note": "wait at the main menu for the Mod Scripts Found dialog and accept it: a load requested under it never reaches the world (cycle.ts, new-save.ts)"
+      },
+      {
+        "cmd": "game_state",
+        "waitS": 8,
+        "note": "menu quiet"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 600,
+          "accept_all": true,
+          "all_seconds": 600
+        },
+        "note": "the autopilot accepts dialogs of the new-game flow"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Sunset Valley.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 900
+        },
+        "note": "New Game > Sunset Valley (on arm)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "approve the first family in town and press Play: the household is known from here, the born approach rule starts"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 60,
+        "note": "one minute of play: born lots near the household or the camera page in (atlas:born pagein lines, recorded)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.AtlasNative.Groups"
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.AtlasNative.Groups"
+          },
+          "all": [
+            {
+              "path": "p1",
+              "equals": true
+            },
+            {
+              "path": "born",
+              "equals": true
+            }
+          ],
+          "everyS": 2,
+          "maxS": 120,
+          "hollow": "atlas.asi never set the p1 / born internal-call flags (atlas.log: no 'atlas:icalls p1:' or 'atlas:icalls born:' line; look for 'atlas:icalls ... waiting' or SKIP)"
+        },
+        "note": "wait for atlas.asi internal calls (p1, born) before the first reflect_call into native code: AtlasNative.Groups never calls a missing call, a second call to a missing one crashes at EIP 0 (boundless-atlas docs/031 §12, §13)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.PagedLots.Start",
+          "args": [
+            "born visit"
+          ]
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.PagedLots.State"
+          },
+          "all": [
+            {
+              "path": "pass",
+              "equals": true
+            },
+            {
+              "path": "command",
+              "equals": "born visit"
+            }
+          ],
+          "failOn": "failed",
+          "everyS": 2,
+          "maxS": 60
+        },
+        "note": "the selected Sim visits the nearest born lot"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 180,
+        "note": "three minutes for the trip; the page-in line names the reason"
+      }
+    ]
+  },
+  {
+    "id": "atlas-born-edittown-pre-sv",
+    "memory": true,
+    "save": "menu",
+    "bug": "Boundless Atlas docs/036: Edit Town before any household is picked pages every born lot in at once",
+    "fix": "atlas.asi [PagedLots] Probe=1, BornPaged=1, mod set atlas-born",
+    "note": "Written 2026-11-26, never run. Needs the skip list of atlas-born-mark-sv. New game straight into Edit Town (load_world state EditTown): no household exists; every born lot must page in at once (why=edit town), locked against edits until done. Pass = born status lots 0. Household rule: born paged never skips the active lot, residential lots or lots a household lives on or owns; a born lot the household or selected Sim nears (FarM 250 m) or refers to, the camera nears, or any Sim stands on, pages in at once; Edit Town and build mode page every born lot in. Only community lots of non-purchasable venue types without docs/038 pins are on the skip list.",
+    "expect": "page-ins why=edit town rc=0; born status lots 0; no script error",
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330
+        },
+        "note": "wait at the main menu for the Mod Scripts Found dialog and accept it: a load requested under it never reaches the world (cycle.ts, new-save.ts)"
+      },
+      {
+        "cmd": "game_state",
+        "waitS": 8,
+        "note": "menu quiet"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 600,
+          "accept_all": true,
+          "all_seconds": 600
+        },
+        "note": "the autopilot accepts dialogs of the new-game flow"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Sunset Valley.world",
+          "state": "EditTown"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "sub_state",
+              "equals": "EditTownState"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 900
+        },
+        "note": "New Game > Sunset Valley into Edit Town, no household"
+      },
+      {
+        "cmd": "game_state",
+        "waitS": 30,
+        "note": "Edit Town open (the game is paused by design)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.AtlasNative.Groups"
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.AtlasNative.Groups"
+          },
+          "all": [
+            {
+              "path": "p1",
+              "equals": true
+            },
+            {
+              "path": "born",
+              "equals": true
+            }
+          ],
+          "everyS": 2,
+          "maxS": 120,
+          "hollow": "atlas.asi never set the p1 / born internal-call flags (atlas.log: no 'atlas:icalls p1:' or 'atlas:icalls born:' line; look for 'atlas:icalls ... waiting' or SKIP)"
+        },
+        "note": "wait for atlas.asi internal calls (p1, born) before the first reflect_call into native code: AtlasNative.Groups never calls a missing call, a second call to a missing one crashes at EIP 0 (boundless-atlas docs/031 §12, §13)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.PagedLots.Start",
+          "args": [
+            "born status"
+          ]
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.PagedLots.State"
+          },
+          "all": [
+            {
+              "path": "pass",
+              "equals": true
+            },
+            {
+              "path": "command",
+              "equals": "born status"
+            }
+          ],
+          "failOn": "failed",
+          "everyS": 2,
+          "maxS": 120
+        },
+        "note": "every born lot paged in"
+      }
+    ]
+  },
+  {
+    "id": "atlas-born-edittown-post-sv",
+    "memory": true,
+    "save": "menu",
+    "bug": "Boundless Atlas docs/036: Edit Town after the household pick pages every born lot in at once",
+    "fix": "atlas.asi [PagedLots] Probe=1, BornPaged=1, mod set atlas-born",
+    "note": "Written 2026-11-26, never run. Needs the skip list of atlas-born-mark-sv. New game, household picked, then Edit Town from live mode (et_move_lot enter, the Options menu path): every born lot left must page in at once (why=edit town). Pass = born status lots 0. Household rule: born paged never skips the active lot, residential lots or lots a household lives on or owns; a born lot the household or selected Sim nears (FarM 250 m) or refers to, the camera nears, or any Sim stands on, pages in at once; Edit Town and build mode page every born lot in. Only community lots of non-purchasable venue types without docs/038 pins are on the skip list.",
+    "expect": "page-ins why=edit town rc=0; born status lots 0; no script error",
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330
+        },
+        "note": "wait at the main menu for the Mod Scripts Found dialog and accept it: a load requested under it never reaches the world (cycle.ts, new-save.ts)"
+      },
+      {
+        "cmd": "game_state",
+        "waitS": 8,
+        "note": "menu quiet"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 600,
+          "accept_all": true,
+          "all_seconds": 600
+        },
+        "note": "the autopilot accepts dialogs of the new-game flow"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Sunset Valley.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 900
+        },
+        "note": "New Game > Sunset Valley (on arm)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "approve the first family in town and press Play: the household is known from here, the born approach rule starts"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 60,
+        "note": "one minute of play: born lots near the household or the camera page in (atlas:born pagein lines, recorded)"
+      },
+      {
+        "cmd": "et_move_lot",
+        "args": {
+          "action": "enter"
+        },
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "sub_state",
+              "equals": "EditTownState"
+            }
+          ],
+          "everyS": 3,
+          "maxS": 120
+        },
+        "note": "live mode to Edit Town"
+      },
+      {
+        "cmd": "game_state",
+        "waitS": 30,
+        "note": "Edit Town open (the game is paused by design)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.AtlasNative.Groups"
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.AtlasNative.Groups"
+          },
+          "all": [
+            {
+              "path": "p1",
+              "equals": true
+            },
+            {
+              "path": "born",
+              "equals": true
+            }
+          ],
+          "everyS": 2,
+          "maxS": 120,
+          "hollow": "atlas.asi never set the p1 / born internal-call flags (atlas.log: no 'atlas:icalls p1:' or 'atlas:icalls born:' line; look for 'atlas:icalls ... waiting' or SKIP)"
+        },
+        "note": "wait for atlas.asi internal calls (p1, born) before the first reflect_call into native code: AtlasNative.Groups never calls a missing call, a second call to a missing one crashes at EIP 0 (boundless-atlas docs/031 §12, §13)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.PagedLots.Start",
+          "args": [
+            "born status"
+          ]
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.PagedLots.State"
+          },
+          "all": [
+            {
+              "path": "pass",
+              "equals": true
+            },
+            {
+              "path": "command",
+              "equals": "born status"
+            }
+          ],
+          "failOn": "failed",
+          "everyS": 2,
+          "maxS": 120
+        },
+        "note": "every born lot paged in"
+      }
+    ]
+  },
+  {
+    "id": "atlas-born-travel-sv",
+    "memory": true,
+    "save": "menu",
+    "bug": "Boundless Atlas docs/036 BP-2: a travel round trip keeps the born lots of the home world (travel save drained, manifest matched on return)",
+    "fix": "atlas.asi [PagedLots] Probe=1, BornPaged=1, mod set atlas-born",
+    "note": "Written 2026-11-26, never run. Needs the skip list of atlas-born-mark-sv. New game, save Repro-atlas-born-travel-1126, vacation to France for 2 days, back home. The travel saves cannot be refused; loader A's handler drains a page-in in flight. On return the home world loads from the travel save: the manifest of that clock or the newest earlier one of the same game must be read (manifest-read, maybe \"nearest earlier\"), not pages-missing. Household rule: born paged never skips the active lot, residential lots or lots a household lives on or owns; a born lot the household or selected Sim nears (FarM 250 m) or refers to, the camera nears, or any Sim stands on, pages in at once; Edit Town and build mode page every born lot in. Only community lots of non-purchasable venue types without docs/038 pins are on the skip list.",
+    "expect": "manifest written at the save and at the travel save; on return manifest-read lots > 0; no pages-missing; no script error",
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330
+        },
+        "note": "wait at the main menu for the Mod Scripts Found dialog and accept it: a load requested under it never reaches the world (cycle.ts, new-save.ts)"
+      },
+      {
+        "cmd": "game_state",
+        "waitS": 8,
+        "note": "menu quiet"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 600,
+          "accept_all": true,
+          "all_seconds": 600
+        },
+        "note": "the autopilot accepts dialogs of the new-game flow"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Sunset Valley.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 900
+        },
+        "note": "New Game > Sunset Valley (on arm)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "approve the first family in town and press Play: the household is known from here, the born approach rule starts"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 60,
+        "note": "one minute of play: born lots near the household or the camera page in (atlas:born pagein lines, recorded)"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "Repro-atlas-born-travel-1126"
+        },
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "save_in_progress",
+              "equals": false
+            }
+          ],
+          "everyS": 2,
+          "maxS": 300
+        },
+        "note": "a named save first, so the travel saves have a key"
+      },
+      {
+        "timeoutS": 300,
+        "cmd": "travel_vacation",
+        "args": {
+          "world": "france",
+          "days": 2
+        },
+        "waitS": 5,
+        "until": {
+          "timeoutS": 300,
+          "cmd": "travel_state",
+          "all": [
+            {
+              "path": "on_vacation",
+              "equals": true
+            },
+            {
+              "path": "in_travel",
+              "equals": false
+            },
+            {
+              "path": "household"
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "out: EA travel save of the home world with the born lots empty"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 30,
+        "note": "in France"
+      },
+      {
+        "timeoutS": 300,
+        "cmd": "travel_home",
+        "args": {},
+        "waitS": 30,
+        "until": {
+          "timeoutS": 300,
+          "cmd": "travel_state",
+          "all": [
+            {
+              "path": "on_vacation",
+              "equals": false
+            },
+            {
+              "path": "in_travel",
+              "equals": false
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "back: the home world loads from the travel save"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.AtlasNative.Groups"
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.AtlasNative.Groups"
+          },
+          "all": [
+            {
+              "path": "p1",
+              "equals": true
+            },
+            {
+              "path": "born",
+              "equals": true
+            }
+          ],
+          "everyS": 2,
+          "maxS": 120,
+          "hollow": "atlas.asi never set the p1 / born internal-call flags (atlas.log: no 'atlas:icalls p1:' or 'atlas:icalls born:' line; look for 'atlas:icalls ... waiting' or SKIP)"
+        },
+        "note": "wait for atlas.asi internal calls (p1, born) before the first reflect_call into native code: AtlasNative.Groups never calls a missing call, a second call to a missing one crashes at EIP 0 (boundless-atlas docs/031 §12, §13)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.PagedLots.Start",
+          "args": [
+            "born status"
+          ]
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.PagedLots.State"
+          },
+          "all": [
+            {
+              "path": "pass",
+              "equals": true
+            },
+            {
+              "path": "command",
+              "equals": "born status"
+            }
+          ],
+          "failOn": "failed",
+          "everyS": 2,
+          "maxS": 60
+        },
+        "note": "born lots of the home world known again"
+      }
+    ]
+  },
+  {
+    "id": "atlas-born-fail-sv",
+    "memory": true,
+    "save": "menu",
+    "bug": "Boundless Atlas docs/036 review: a page-in that fails backs off, is logged once per lot and code, notifies after 3 household failures and succeeds once the cause is gone",
+    "fix": "atlas.asi [PagedLots] Probe=1, BornPaged=1, mod set atlas-born; test hook \"born fail nearest 3\" (one lot)",
+    "note": "Written 2026-11-26, never run. Needs the skip list of atlas-born-mark-sv. \"born fail nearest 3\" makes the next 3 page-ins of the born lot nearest the selected Sim fail at the source check (other lots, e.g. camera page-ins, never use them up); \"born visit\" sends the selected Sim to that lot: 3 failures (back-off 5, 10, 20 s), one notice, then the page-in succeeds. The last step \"born clean\" removes the skip list, the harness manifests and their ledger lines. Household rule: born paged never skips the active lot, residential lots or lots a household lives on or owns; a born lot the household or selected Sim nears (FarM 250 m) or refers to, the camera nears, or any Sim stands on, pages in at once; Edit Town and build mode page every born lot in. Only community lots of non-purchasable venue types without docs/038 pins are on the skip list.",
+    "expect": "notify pagein-failing once; a later page-in rc=0; born clean PASS; no script error",
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330
+        },
+        "note": "wait at the main menu for the Mod Scripts Found dialog and accept it: a load requested under it never reaches the world (cycle.ts, new-save.ts)"
+      },
+      {
+        "cmd": "game_state",
+        "waitS": 8,
+        "note": "menu quiet"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 600,
+          "accept_all": true,
+          "all_seconds": 600
+        },
+        "note": "the autopilot accepts dialogs of the new-game flow"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Sunset Valley.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 900
+        },
+        "note": "New Game > Sunset Valley (on arm)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "approve the first family in town and press Play: the household is known from here, the born approach rule starts"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 60,
+        "note": "one minute of play: born lots near the household or the camera page in (atlas:born pagein lines, recorded)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.AtlasNative.Groups"
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.AtlasNative.Groups"
+          },
+          "all": [
+            {
+              "path": "p1",
+              "equals": true
+            },
+            {
+              "path": "born",
+              "equals": true
+            }
+          ],
+          "everyS": 2,
+          "maxS": 120,
+          "hollow": "atlas.asi never set the p1 / born internal-call flags (atlas.log: no 'atlas:icalls p1:' or 'atlas:icalls born:' line; look for 'atlas:icalls ... waiting' or SKIP)"
+        },
+        "note": "wait for atlas.asi internal calls (p1, born) before the first reflect_call into native code: AtlasNative.Groups never calls a missing call, a second call to a missing one crashes at EIP 0 (boundless-atlas docs/031 §12, §13)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.PagedLots.Start",
+          "args": [
+            "born fail nearest 3"
+          ]
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.PagedLots.State"
+          },
+          "all": [
+            {
+              "path": "pass",
+              "equals": true
+            },
+            {
+              "path": "command",
+              "equals": "born fail nearest 3"
+            }
+          ],
+          "failOn": "failed",
+          "everyS": 2,
+          "maxS": 30
+        },
+        "note": "the next 3 page-ins of the born lot nearest the selected Sim fail; other lots are not affected"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.PagedLots.Start",
+          "args": [
+            "born visit"
+          ]
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.PagedLots.State"
+          },
+          "all": [
+            {
+              "path": "pass",
+              "equals": true
+            },
+            {
+              "path": "command",
+              "equals": "born visit"
+            }
+          ],
+          "failOn": "failed",
+          "everyS": 2,
+          "maxS": 60
+        },
+        "note": "the selected Sim visits the armed lot"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 120,
+        "note": "two minutes: 3 failures with back-off, then the page-in"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.PagedLots.Start",
+          "args": [
+            "born clean"
+          ]
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.PagedLots.State"
+          },
+          "all": [
+            {
+              "path": "pass",
+              "equals": true
+            },
+            {
+              "path": "command",
+              "equals": "born clean"
+            }
+          ],
+          "failOn": "failed",
+          "everyS": 2,
+          "maxS": 60
+        },
+        "note": "clean up: skip lists, harness manifests, ledger lines"
+      }
+    ]
   },
   {
     "id": "atlas-oop-probe-sv",
