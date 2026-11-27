@@ -2604,3 +2604,66 @@ humans only. Ordinary walks never come here. Off = compare mode. Check: `DoorSea
 Counters 4980-4999 (`kCounterSlots` 5000): door retry cases / would / allowed scoot / feet / refused, no door near / kept /
 exempt / errors / scoot refused / feet refused / snaps faded / lines / check sit orders / seated / not seated / seat cases
 / walked after the grace / clip / snap / seat test allowed.
+## 22. The bedtime story's parent walks once (`readwalk`; 2026-11-24, `post/readwalk-1124`, built, ON since the 2026-11-28 import, proven §22.7)
+
+### 22.1 The walk [verified, decompiled `Bed.cs`, `EnterRelaxing.cs`, `BedData.cs`]
+`Bed_ReadToSleep.Run`: once the child's head is the story half and its transition targets a bed, the parent walks
+to 3-5 m of the bed (`RouteToObjectRadialRange(bed, 3, 5)`, only when farther than 5 m or standing in a routing
+slot's footprint). It then loops `LoopIdle` + `Sleep(0)` until `Bed_BeReadToSleep` runs, so it stands while the
+child walks and climbs in. Only then does it walk to `part.RoutingSlotForSit` (`RoutingSlot_0` to `_3`, `_1` to `_2`,
+`_4` to `_7`, `_5` to `_6`). `EnterRelaxing.Route` picks the part when the child reaches the bed (`mEntryPart`;
+`Bed.SetContainedObject` claims it).
+
+### 22.2 What is built
+- `readwalk` (`ReadWalk.cs`, `ReadWalkCore.cs`, counters 4590-4595, `ReadWalkCheck`, selftest `tools/selftest/readwalk`).
+  Swaps: `Sim.RouteToObjectRadialRange` and `Sim.LoopIdle` (both with a stub; `LoopIdle` is stacked with `queuewake`'s).
+  Once the child's part is known (claimed, `EnterRelaxing.mEntryPart`, or the bed's only part), the parent walks
+  straight to that part's sit slot. This replaces the 3-5 m walk, or happens from inside the idle loop on the
+  parent's own task. EA's last `RouteToSlot` then finds the parent already there.
+- The game's path is kept in these cases: the sit slot is within 0.7 m of the child's way (its position to its
+  entry slot); the part has no sit slot; or our plan (`DoRouteFail` off, so no balloon) or walk fails. One try per
+  story. One switch for every Sim. Off = compare mode. `readwalklog` writes one line per act.
+
+### 22.3 Limits [inferred]
+- On a double bed before the child reaches it, the part is unknown, so the 3-5 m walk stays and the early walk
+  happens once the child's `EnterRelaxing` has picked its part.
+
+### 22.4 Run in the game (2026-11-24, s532 off / s533 on) [verified]
+- One story in the on arm: kept, because the sit slot was on the child's way (Jack Bunch to Arlo Bunch's single bed,
+  while the child got in). No walk, no error. Off arm: no case. Not proven yet. Needs a forced story with the
+  parent more than 5 m away and the bed's sit side clear of the child's way.
+
+### 22.5 Forced repro (2026-11-24, repro `readwalk-pairjig-force`, runs r4-rp1 to r4-rp4): the story never started [verified]
+- A child not in bed never offers "Read to Sleep" on the parent's menu: `Sim_ReadToSleep_PickBook`'s test
+  (`SocialTest.TestReadToSleep`, `fromSocialization` false) answers false for a Child unless it already sits in the
+  bed, and then `Bed_ReadToSleep` finds it in (EA walks the parent at once, `kKeepChildIn`). Outside the bed the story
+  starts only from the socials ("Ask for Bedtime Story" by the child, the parent's social when offered).
+- With a single bed, a bookshelf and the Tired moodlet, Kit's "Ask for Bedtime Story" ran at 19:00-23:00 (actdelay
+  `SocialInteractionA:Request Bedtime Story`), but no book picker opened (`pending_dialogs` open false, 8 tries) and
+  no `Bed_ReadToSleep` followed: readwalk counted nothing in any arm (would 0, kept 0, errors 0). Why the accept did not
+  push the picker is not found yet. readwalk stays NOT PROVEN; next try: a parent and child of one family (made by
+  `make_household` with a parent link), or the parent's own social in the Friendly menu.
+
+### 22.6 Forced repro, second try (2026-11-24, `readwalk-force`, runs r6-rp1, r6-rp2): the story starts, readwalk keeps it [verified]
+- New start: `ReadWalkCheck force:Parent|Child` pushes EA's `Sim.Sim_ReadToSleep_PickBook` as the parent's autonomous pick
+  (`EffectivelyAutonomous`: a random book, no picker); its menu test hides it for a child out of bed, its running test
+  (`SocialTest.TestReadToSleep(..., running: true)`) does not. It fetches the book (`Sim_ReadToSleep_GetBook`) and runs
+  `Bed_ReadToSleep` + `Bed_BeReadToSleep` (r6-rp1: 3 of 3 arms; r6-rp2: 2 of 3, Kit went to sleep on her own once).
+- readwalk counted every story: kept 3 (r6-rp1, both Sims from the mailbox) and kept 2 (r6-rp2, Kit 0.8 m beside the
+  Left or Right entry slot, Bea 5+ m away), reason "sit slot on the child's way" (the sit slot lies within 0.7 m of
+  Kit's way to her entry slot at that single bed); would 0, walked 0, errors 0.
+- readwalk stays NOT PROVEN: the trigger works now, the single bed's sit slot is too close to its entry slots for the
+  rule to act. Next try (not run, two-load cap): a double bed, the child at the far part, the parent's side open.
+
+### 22.7 Forced repro on a double bed (2026-11-24, `readwalk-double-force`, runs r8-rp1, r8-rp2, build r8b): PROVEN [verified]
+- Lot as `readwalk-force`, a double bed (BedDoubleBrass, entry slots Left 1192.3/1182.4, Right 1194.9/1182.4) in place
+  of the single bed, Kit beside the Right part (away from Bea, who starts 5+ m off on the Left side). The readwalk line
+  now names the sit slot, the child, the entry slot and how far the slot lies off the child's way.
+- Off (r8-rp1): `would walk: ... RoutingSlot_2 1194.8/1182.8, child 1194.0/1182.3, entry RoutingSlot_1 1194.0/1182.3,
+  0.88 m off the way`. Bea's samples (3 s apart): routing to 1192.4/1185.6 (3.2 m from the sit slot), stopped there,
+  routing again, at the sit slot 15 s after the push: EA's stop and second walk.
+- On (r8-rp2, two arms): `walked` 2; Bea routed without a stop from 5+ m off to the sit slot in 9 s. The off arm of
+  r8-rp2 was `kept, sit slot on the child's way` (Kit's teleport landed on the entry slot, 0.50 m), as the rule asks.
+  Errors 0 in both loads.
+- r8-rp1's on arms were EA's child-in case (Kit stayed in the bed after the off arm, `setup_sims` said "already there"):
+  the repro now moves Kit 4 m away before each later arm.
