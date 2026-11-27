@@ -1,5 +1,5 @@
 {
-  "note": "atlas-main20c repin (2026-11-27): Atlas main 0.3.21 (boundless-atlas d240e1f), asi 0943acb6, oop plugin 6afc79b5, script half atlas-main20c-1127 (pkg=273b675c). atlas-water-window-1127 (2026-11-27, Atlas docs/059 D-039 gap sweep): sea follows the window on Atlas main 0.3.20, Boundless Atlas docs/030 G-680 (SeaWindow: the sea tiles rebuilt in the R-9 step, never a rollback) and G-681 (SeaRange: tiles clamped to [-8192, 8191] m), plus G-656 / G-682 (SeaLocal boot read-back), arm on (SeaWindow=1 SeaRange=1 SeaLocal=1) against arm off (all 0). NOT COVERED here, with why: (1) G-625 / G-626 pond surface and routing water grid in the moved window: no generated strip set has a pond (AtlasStripSet, AtlasStrip_8192 and the AtlasP0thin* 8192 m worlds hold 0 pond records, read 2026-11-27 with the world-gen reader; Isla Paradiso has 1 pond at x 1183..1263, inside 2048 m), so a pond test world past 2048 m needs a new strip set from the Atlas world tools first; (2) frame p99 against SeaWindow=0: a menu-start world load has no profile window (profile-world.ts needs live mode at the start, atlas-sealocal-8192-1127 notes), and a strip-set save reload is window-restore territory, so p99 waits for the same save-then-profile shape once a window save loads cleanly; the SeaLocal frames jobs in atlas-sealocal-8192-1127 carry the G-682 frame comparison.",
+  "note": "atlas-main20d script half (2026-11-27): game-copy/mod-sets/atlas-main20d-1127 (boundless-atlas 58e0535, pkg=6ca205e2, [assembly: Tunable]) on the main20c asi. atlas-main20c repin (2026-11-27): Atlas main 0.3.21 (boundless-atlas d240e1f), asi 0943acb6, oop plugin 6afc79b5, script half atlas-main20c-1127 (pkg=273b675c). atlas-water-window-1127 (2026-11-27, Atlas docs/059 D-039 gap sweep): sea follows the window on Atlas main 0.3.20, Boundless Atlas docs/030 G-680 (SeaWindow: the sea tiles rebuilt in the R-9 step, never a rollback) and G-681 (SeaRange: tiles clamped to [-8192, 8191] m), plus G-656 / G-682 (SeaLocal boot read-back), arm on (SeaWindow=1 SeaRange=1 SeaLocal=1) against arm off (all 0). NOT COVERED here, with why: (1) G-625 / G-626 pond surface and routing water grid in the moved window: no generated strip set has a pond (AtlasStripSet, AtlasStrip_8192 and the AtlasP0thin* 8192 m worlds hold 0 pond records, read 2026-11-27 with the world-gen reader; Isla Paradiso has 1 pond at x 1183..1263, inside 2048 m), so a pond test world past 2048 m needs a new strip set from the Atlas world tools first; (2) frame p99 against SeaWindow=0: a menu-start world load has no profile window (profile-world.ts needs live mode at the start, atlas-sealocal-8192-1127 notes), and a strip-set save reload is window-restore territory, so p99 waits for the same save-then-profile shape once a window save loads cleanly; the SeaLocal frames jobs in atlas-sealocal-8192-1127 carry the G-682 frame comparison.",
   "agentPackage": "game-copy/ts3agent.package.m1126",
   "stopQueueOnFail": false,
   "regexCases": {
@@ -313,6 +313,23 @@
         "atlas 0.3.20-pre p1=2 loadA=4 w8192=1 rings=2 fz=3 rebase=12 oop=3 seed=2 born=4 tiles=1 paint=1 heights=1 fd=2 lr=1 built Nov 27 2026 12:41:13, TS3W.exe link stamp 0x52DEC247",
         "atlas 0.3.20 p1=2 loadA=4 w8192=1 rings=2 fz=3 rebase=13 oop=3 seed=2 born=4 tiles=1 paint=1 heights=1 fd=2 lr=1 built Nov 27 2026 12:41:13, TS3W.exe link stamp 0x52DEC247"
       ]
+    },
+    "^atlas:script init failed: ": {
+      "match": [
+        "atlas:script init failed: Instantiator threw TypeInitializationException"
+      ],
+      "noMatch": [
+        "atlas:script pkg=6ca205e2 (script half loadA-4)",
+        "atlas:ready 3 early lines written late (said before the log call was registered)"
+      ]
+    },
+    "tuning: broken script mod AtlasMod": {
+      "match": [
+        "ts3fixes: tuning: broken script mod AtlasMod: GetTypes failed, missing assembly Sims3StoreBuilder; skipped, other mods tuned"
+      ],
+      "noMatch": [
+        "ts3fixes: tuning: broken script mod icarusallsorts.WOBakeWithAnyIngredient: GetTypes failed, missing assembly icarusallsorts.CookWithAnyIngredient; skipped"
+      ]
     }
   },
   "jobs": [
@@ -322,14 +339,16 @@
       "asi": "game-copy/ts3native.asi.m1126b",
       "iniBase": "game-copy/ts3native.ini.m1126b",
       "fixesPackage": "game-copy/ts3fixes.package.m1126b",
-      "modSet": "game-copy/mod-sets/atlas-main20c-1127",
+      "modSet": "game-copy/mod-sets/atlas-main20d-1127",
       "rewind": false,
       "noiseCheck": false,
       "scriptErrorsMax": 0,
       "ini": {
-        "Rewind.Park": 1
+        "Rewind.Park": 1,
+        "IlPatch.Enabled": 1,
+        "IlPatch.ilp_tuneisolate": 1
       },
-      "pinReason": "Repinned 2026-11-27 to Atlas main 0.3.21 (boundless-atlas d240e1f, docs/031 §16.9.1: D6 gate fix, guarded script boots, early lines, Groups stage/early, oop=4): game-copy/atlas-main20c-1127/atlas.asi (sha256 0943acb6e723c9ff1c3305c39ece47086a154357aab31d74cc0b77c660198798), oop plugin game-copy/atlas-main20c-1127/atlas-oop.dll (sha256 6afc79b5a60a2919907a73f6343d0bffd26b675dbfa622202e4c604f323e4062, unchanged), script half game-copy/mod-sets/atlas-main20c-1127 (atlas.package sha256 dcbe7bb1536e744370f601824f079e0fe570f7b16772d78ef906aa6b25e17630, pkg=273b675c). Before: Atlas main 0.3.20 as atlas-rebase-strip-compare-1127 (asi game-copy/atlas-main20-1127/atlas.asi sha256 7c972767..., mod set atlas-main20b-1127, Atlas 7ed0c75, pkg=8cda3053); master set m1126b.",
+      "pinReason": "Script half repinned 2026-11-27 to game-copy/mod-sets/atlas-main20d-1127 (boundless-atlas 58e0535: AtlasMod gets [assembly: Tunable], so the game runs its tuning and the Instantiator constructor; atlas.package sha256 886052ac42edd9abee3bf01bbb1fca2185eea252ceb958ce2cab97ad56167a6c, pkg=6ca205e2), asi and oop plugin as main20c; [IlPatch] ilp_tuneisolate=1 pinned so a failed Atlas GetTypes cannot kill other mods' tuning. Repinned 2026-11-27 to Atlas main 0.3.21 (boundless-atlas d240e1f, docs/031 §16.9.1: D6 gate fix, guarded script boots, early lines, Groups stage/early, oop=4): game-copy/atlas-main20c-1127/atlas.asi (sha256 0943acb6e723c9ff1c3305c39ece47086a154357aab31d74cc0b77c660198798), oop plugin game-copy/atlas-main20c-1127/atlas-oop.dll (sha256 6afc79b5a60a2919907a73f6343d0bffd26b675dbfa622202e4c604f323e4062, unchanged), script half game-copy/mod-sets/atlas-main20c-1127 (atlas.package sha256 dcbe7bb1536e744370f601824f079e0fe570f7b16772d78ef906aa6b25e17630, pkg=273b675c). Before: Atlas main 0.3.20 as atlas-rebase-strip-compare-1127 (asi game-copy/atlas-main20-1127/atlas.asi sha256 7c972767..., mod set atlas-main20b-1127, Atlas 7ed0c75, pkg=8cda3053); master set m1126b.",
       "save": "menu",
       "gameArgs": [
         "-disablestoryprogression"
@@ -390,7 +409,8 @@
           "^atlas:rebase PROVE bypass (effects|g-footprint|refused)": 0,
           "^atlas:rebase sea step: ": 0,
           "^atlas:rebase sea (window: SeaWindow|range: SeaRange|local: SeaLocal)=1": 0,
-          "^atlas: world script load: .* threw": 0
+          "^atlas: world script load: .* threw": 0,
+          "^atlas:script init failed: ": 0
         }
       },
       "run": {
@@ -399,6 +419,9 @@
       "logRequire": {
         "^ts3native 0\\.36\\.306-m1126b ": 1,
         "^\\[Rewind\\] Park on: ": 1
+      },
+      "logForbid": {
+        "tuning: broken script mod AtlasMod": 0
       }
     },
     {
@@ -407,14 +430,16 @@
       "asi": "game-copy/ts3native.asi.m1126b",
       "iniBase": "game-copy/ts3native.ini.m1126b",
       "fixesPackage": "game-copy/ts3fixes.package.m1126b",
-      "modSet": "game-copy/mod-sets/atlas-main20c-1127",
+      "modSet": "game-copy/mod-sets/atlas-main20d-1127",
       "rewind": false,
       "noiseCheck": false,
       "scriptErrorsMax": 0,
       "ini": {
-        "Rewind.Park": 1
+        "Rewind.Park": 1,
+        "IlPatch.Enabled": 1,
+        "IlPatch.ilp_tuneisolate": 1
       },
-      "pinReason": "Repinned 2026-11-27 to Atlas main 0.3.21 (boundless-atlas d240e1f, docs/031 §16.9.1: D6 gate fix, guarded script boots, early lines, Groups stage/early, oop=4): game-copy/atlas-main20c-1127/atlas.asi (sha256 0943acb6e723c9ff1c3305c39ece47086a154357aab31d74cc0b77c660198798), oop plugin game-copy/atlas-main20c-1127/atlas-oop.dll (sha256 6afc79b5a60a2919907a73f6343d0bffd26b675dbfa622202e4c604f323e4062, unchanged), script half game-copy/mod-sets/atlas-main20c-1127 (atlas.package sha256 dcbe7bb1536e744370f601824f079e0fe570f7b16772d78ef906aa6b25e17630, pkg=273b675c). Before: Atlas main 0.3.20 as atlas-rebase-strip-compare-1127 (asi game-copy/atlas-main20-1127/atlas.asi sha256 7c972767..., mod set atlas-main20b-1127, Atlas 7ed0c75, pkg=8cda3053); master set m1126b.",
+      "pinReason": "Script half repinned 2026-11-27 to game-copy/mod-sets/atlas-main20d-1127 (boundless-atlas 58e0535: AtlasMod gets [assembly: Tunable], so the game runs its tuning and the Instantiator constructor; atlas.package sha256 886052ac42edd9abee3bf01bbb1fca2185eea252ceb958ce2cab97ad56167a6c, pkg=6ca205e2), asi and oop plugin as main20c; [IlPatch] ilp_tuneisolate=1 pinned so a failed Atlas GetTypes cannot kill other mods' tuning. Repinned 2026-11-27 to Atlas main 0.3.21 (boundless-atlas d240e1f, docs/031 §16.9.1: D6 gate fix, guarded script boots, early lines, Groups stage/early, oop=4): game-copy/atlas-main20c-1127/atlas.asi (sha256 0943acb6e723c9ff1c3305c39ece47086a154357aab31d74cc0b77c660198798), oop plugin game-copy/atlas-main20c-1127/atlas-oop.dll (sha256 6afc79b5a60a2919907a73f6343d0bffd26b675dbfa622202e4c604f323e4062, unchanged), script half game-copy/mod-sets/atlas-main20c-1127 (atlas.package sha256 dcbe7bb1536e744370f601824f079e0fe570f7b16772d78ef906aa6b25e17630, pkg=273b675c). Before: Atlas main 0.3.20 as atlas-rebase-strip-compare-1127 (asi game-copy/atlas-main20-1127/atlas.asi sha256 7c972767..., mod set atlas-main20b-1127, Atlas 7ed0c75, pkg=8cda3053); master set m1126b.",
       "save": "menu",
       "gameArgs": [
         "-disablestoryprogression"
@@ -482,7 +507,8 @@
           "^atlas:rebase R-9 FAIL sea tiles not rebuilt": 0,
           "^atlas:rebase sea (window|range|local): .*: off$": 0,
           "^atlas:rebase sea step: .*: FAIL$": 0,
-          "^atlas: world script load: .* threw": 0
+          "^atlas: world script load: .* threw": 0,
+          "^atlas:script init failed: ": 0
         }
       },
       "run": {
@@ -491,6 +517,9 @@
       "logRequire": {
         "^ts3native 0\\.36\\.306-m1126b ": 1,
         "^\\[Rewind\\] Park on: ": 1
+      },
+      "logForbid": {
+        "tuning: broken script mod AtlasMod": 0
       }
     }
   ]
