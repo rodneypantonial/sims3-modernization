@@ -39,6 +39,7 @@
     "-disablestoryprogression"
    ],
    "timeoutMin": 20,
+   "modSet": "game-copy/mod-sets/atlas-main20m-1127",
    "extraAsi": {
     "asi": "game-copy/atlas-main20m-1127/atlas.asi",
     "sha256": "7424dce790eab843293bbb70d8a4f25ab07129f08c5fb28c9b527de80aa483bb",
