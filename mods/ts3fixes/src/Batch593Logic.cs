@@ -333,7 +333,7 @@ namespace Ts3Fixes
             {
                 MethodInfo m = hp.GetType().GetMethod("UpdateGardeningSkillJournal", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic, null,
                     new Type[] { typeof(Sims3.Gameplay.Skills.Gardening), typeof(PlantDefinition), typeof(List<GameObject>) }, null);
-                if (m != null && m.MethodHandle.Value != sHeJournal.MethodHandle.Value) ((HeJournalFn)Fixes.Bind(typeof(HeJournalFn), hp, m))(skill, hp.PlantDef, list);
+                if (m != null && sHeJournal != null && m.MethodHandle.Value != sHeJournal.MethodHandle.Value) ((HeJournalFn)Fixes.Bind(typeof(HeJournalFn), hp, m))(skill, hp.PlantDef, list);
                 else HeJournalFixed(hp, skill, hp.PlantDef, list);
             }
 
