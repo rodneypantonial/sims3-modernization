@@ -204,6 +204,9 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kNextPlan value="False" />
     <kNextPlanHh value="False" />
     <kNextPlanLog value="False" />
+    <kSinkFree value="True" />
+    <kSinkFreeHh value="False" />
+    <kSinkFreeLog value="False" />
     <kNextPlanNpcPerTick value="1" />
     <kNextPlanClaimMinutes value="5" />
     <kFacilityPlan value="False" />
