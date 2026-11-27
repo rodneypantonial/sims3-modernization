@@ -105,3 +105,5 @@
 #   elevskiphh elevparkedhh
 # elevator / pool, default off, NOT RUN or not proven (docs/686 33-35): household-unseen opt-in, trip log, pool ladder sharing (no pool wait came up in his run):
 #   elevskiphhunseen elevtriplog poolshare poolsharehh
+# camsafe (docs/690) is ON by default since the 2026-11-27 Dalexlol #748 import; its diagnostic stays off:
+#   camsafelog
