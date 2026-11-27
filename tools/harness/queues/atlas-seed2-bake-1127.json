@@ -161,7 +161,7 @@
         "^ts3native 0\\.36\\.306-m1126b ": 1
       },
       "timeoutMin": 25,
-      "modSet": "game-copy/mod-sets/atlas-main18-1127",
+      "modSet": "game-copy/mod-sets/atlas-main18c-1127",
       "extraAsi": {
         "asi": "game-copy/atlas-main18b-1127/atlas.asi",
         "sha256": "d09ee22f1e2881db475ae4f9dc0a63f4805b12e8f8ff8f13ca0d1d963f6ff2fd",
@@ -213,7 +213,7 @@
         "^ts3native 0\\.36\\.306-m1126b ": 1
       },
       "timeoutMin": 25,
-      "modSet": "game-copy/mod-sets/atlas-main18-1127",
+      "modSet": "game-copy/mod-sets/atlas-main18c-1127",
       "extraAsi": {
         "asi": "game-copy/atlas-main18b-1127/atlas.asi",
         "sha256": "d09ee22f1e2881db475ae4f9dc0a63f4805b12e8f8ff8f13ca0d1d963f6ff2fd",

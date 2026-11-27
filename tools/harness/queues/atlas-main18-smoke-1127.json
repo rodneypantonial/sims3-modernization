@@ -10,6 +10,22 @@
   "agentPackage": "game-copy/ts3agent.package.m1126",
   "stopQueueOnFail": true,
   "regexCases": {
+    "^atlas:script pkg=b9dd663e ": {
+      "match": [
+        "atlas:script pkg=b9dd663e (script half loadA-4)"
+      ],
+      "noMatch": [
+        "atlas:script pkg=4f0c21aa (script half loadA-4)"
+      ]
+    },
+    "^atlas: world load: started by fallback ": {
+      "match": [
+        "atlas: world load: started by fallback (load finished never reached our handler: a handler ahead of ours threw): p1 task, rebase task"
+      ],
+      "noMatch": [
+        "atlas: world load: fallback: rings task: NullReferenceException"
+      ]
+    },
     "^atlas 0\\.3\\.19 p1=2 loadA=4 w8192=1 rings=2 fz=3 rebase=12 oop=3 seed=2 born=4 tiles=1 paint=1 heights=1 fd=2 lr=1 built .*, TS3W\\.exe link stamp 0x[0-9A-F]{8}$": {
       "match": [
         "atlas 0.3.19 p1=2 loadA=4 w8192=1 rings=2 fz=3 rebase=12 oop=3 seed=2 born=4 tiles=1 paint=1 heights=1 fd=2 lr=1 built Nov 27 2026 12:41:13, TS3W.exe link stamp 0x52DEC247"
@@ -279,7 +295,7 @@
       "asi": "game-copy/ts3native.asi.m1126b",
       "iniBase": "game-copy/ts3native.ini.m1126b",
       "fixesPackage": "game-copy/ts3fixes.package.m1126b",
-      "modSet": "game-copy/mod-sets/atlas-main18-1127",
+      "modSet": "game-copy/mod-sets/atlas-main18c-1127",
       "rewind": false,
       "noiseCheck": false,
       "scriptErrorsMax": 0,
@@ -290,7 +306,7 @@
         "ui.restart_host": true,
         "oop.plugins": "[\"atlas-oop.dll\"]"
       },
-      "pinReason": "Atlas main 0.3.19 (boundless-atlas 91f004e): game-copy/atlas-main18b-1127/atlas.asi (sha256 d09ee22f1e2881db475ae4f9dc0a63f4805b12e8f8ff8f13ca0d1d963f6ff2fd), oop plugin game-copy/atlas-main18b-1127/atlas-oop.dll (sha256 08f6bb06d8250e7f2acd31c7e29674d8a9e11d77a49565b39226df2b5083d7e5), script half game-copy/mod-sets/atlas-main18-1127 (atlas.package sha256 770dd71098564d8271f5f8834489a176a7643f1f2efc3387631a2a5734795ae6)",
+      "pinReason": "Atlas main 0.3.19 (boundless-atlas 91f004e; script half main18c 86ccf60, pkg=b9dd663e, mod set game-copy/mod-sets/atlas-main18c-1127 d3b1adef): game-copy/atlas-main18b-1127/atlas.asi (sha256 d09ee22f1e2881db475ae4f9dc0a63f4805b12e8f8ff8f13ca0d1d963f6ff2fd), oop plugin game-copy/atlas-main18b-1127/atlas-oop.dll (sha256 08f6bb06d8250e7f2acd31c7e29674d8a9e11d77a49565b39226df2b5083d7e5), script half game-copy/mod-sets/atlas-main18-1127 (atlas.package sha256 770dd71098564d8271f5f8834489a176a7643f1f2efc3387631a2a5734795ae6)",
       "save": "menu",
       "gameArgs": [
         "-disablestoryprogression"
@@ -356,9 +372,11 @@
           "^atlas:seed native 2 on \\(SeedSims=1, Verbose=0\\), 7 internal calls registered, folder ok$": 1,
           "^atlas:born start version 4 BornPaged=0 Verbose=0 self-check PASS: off$": 1,
           "^atlas:freeze stood-down 0\\.2\\.2-fz3 \\(FreezeLeftBehind=1\\): household holds retired by the household rule \\(G-633\\)": 1,
-          "^atlas:icalls ready 3: groups 0x[0-9A-F]{4}$": 1
+          "^atlas:icalls ready 3: groups 0x[0-9A-F]{4}$": 1,
+          "^atlas:script pkg=b9dd663e ": 1
         },
         "logForbid": {
+          "^atlas: world load: started by fallback ": 1000,
           "^atlas:icalls \\S+ SKIP ": 0,
           "^atlas:(rebase|fd|seed|freeze|born|stream|rings|oop) .*(SKIP|FAULT|ERROR|self-check: FAIL|self-check FAIL)": 0,
           "^atlas:rebase window restore off: ": 0,

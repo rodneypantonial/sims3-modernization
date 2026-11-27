@@ -244,7 +244,7 @@
       "logRequire": {
         "^ts3native 0\\.36\\.306-m1126b ": 1
       },
-      "modSet": "game-copy/mod-sets/atlas-main18-1127",
+      "modSet": "game-copy/mod-sets/atlas-main18c-1127",
       "timeoutMin": 15,
       "extraAsi": {
         "asi": "game-copy/atlas-main18b-1127/atlas.asi",
@@ -285,7 +285,7 @@
       "logRequire": {
         "^ts3native 0\\.36\\.306-m1126b ": 1
       },
-      "modSet": "game-copy/mod-sets/atlas-main18-1127",
+      "modSet": "game-copy/mod-sets/atlas-main18c-1127",
       "timeoutMin": 20,
       "apexToml": {
         "ui.restart_host": true,
@@ -336,7 +336,7 @@
       "logRequire": {
         "^ts3native 0\\.36\\.306-m1126b ": 1
       },
-      "modSet": "game-copy/mod-sets/atlas-main18-1127",
+      "modSet": "game-copy/mod-sets/atlas-main18c-1127",
       "timeoutMin": 25,
       "apexToml": {
         "ui.restart_host": true,
@@ -392,7 +392,7 @@
         "^ts3native 0\\.36\\.306-m1126b ": 1,
         "^typegrowth: #\\d+ gc=": 5
       },
-      "modSet": "game-copy/mod-sets/atlas-main18-1127",
+      "modSet": "game-copy/mod-sets/atlas-main18c-1127",
       "timeoutMin": 25,
       "ini": {
         "MemDiag.TypeGrowth": 1,
