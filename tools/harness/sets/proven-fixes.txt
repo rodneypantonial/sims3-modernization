@@ -113,3 +113,6 @@
 #   alibiwalk alibiwalklog
 # unseenskip (docs/686 37): rhskipunseen, bookskipunseen and gymtwin are ON by default since the 2026-11-27 Dalexlol #744 import; household opt-ins, no-gain and not-proven parts stay off:
 #   rhskiphhunseen bookskiphhunseen servingsharehhunseen lineswitchpc slidehang slidehanghh
+# Dalexlol PR #743 / #741 (import 2026-11-27), default off, partly tested / no measured gain yet (docs/686 §36; fridgeff is ON, only its household opt-in and log are listed):
+#   privacyroom bathroomwait facilityplan facilityplanhh facilityplanlog facilityquick facilityquickhh facilitychain facilitychainhh
+#   showerpeeplan showerpeeplanhh showerdirty fridgeffunseen fridgefflog
