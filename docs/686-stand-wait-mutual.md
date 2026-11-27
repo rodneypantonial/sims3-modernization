@@ -1843,3 +1843,200 @@ objects | kept, <why>`, `...: snap out from ... to ...`; errors always: `woohoos
 - r6-rp1 found one bug, fixed in r6c: a queued reaction that became safe after the stale time was still played (Startled
   `overlaid from the queue after 9151 ms`); the stale test now comes first.
 - PROVEN by forced repro and storm (household and NPCs). Seated overlays seen in s538 only.
+
+## 36. The facility planner: who is in which bathroom until when (`facilityplan`, `facilityquick`, `facilitychain`, `showerpeeplan`, `showerdirty`; 2026-11-25, `post/facilityplan-1125`, built, default off, forced repros s590a-c, storms s590d/e)
+
+User (2026-11-25): "not only checking when the bathroom will be free but when the sims really needs it, or having both
+or sending to other bathroom, maybe be more holistic"; "if sims are needy they know what rooms are with sims until when
+and go do something else or somewhere else". Kept from the earlier rules: first-come order in a line, no walking
+reaction that interrupts the current action, no wait filler or idle animation, no walk-and-talk, EA's childcare carry
+walk, and no cut of another Sim's private use except by `facilityquick` (user, same day: "make sims be quicker at
+showering when someone is in a rush").
+
+### 36.1 What EA does [verified, decompiled; Motives XML from GameplayData.package]
+- Pick: `Autonomy` multiplies each candidate's score by `GameObject.GetInUseAutonomyMultiplier(actor)`: 0.2
+  (`kAutonomyMultiplierForObjectSelectionWhenInUse`) while `InUse`, else a route-pending factor, else 1. No object of the
+  plumbing namespace overrides it. Autonomy knows "busy now", never "busy until".
+- Wait: `SimQueue.WaitForTurn` (docs/686 §25.1): one substitution on the first pass (toilets only), then 1 sim-min
+  checks up to the timeout (15 sim-min and more). `privacyroom` (#741) found that `GenericPrivacySituation.
+  SimIsInPrivacySituation` counts every OtherSim as in the situation, so autonomy picks objects in a locked room.
+- Use lengths: `Toilet.UseToilet`: `Motives.LerpToFill(Bladder, kMaxLengthUseToilet = 30)`: the bladder fills in
+  30 sim-min from any start (`AddMotiveDelta((max - value) / 30 * 60)`), the loop ends on EA's exit reasons, then flush,
+  seat, `WashHands` pushed as a continuation. `Shower.TakeShower`: `GetShowerTime() = (max - Hygiene) / gain * 60`
+  sim-min (public: the planner reads EA's own number), `DuringShower` adds `ExitReason.Finished` at full Hygiene, then
+  `EndCommodityUpdates`, `WaitToLeaveShower`, post-shower effects, `StandardExit`. `TakeBath` the same loop shape
+  (`DoLoop(ExitReason.Default, DuringBath)`). Sinks: fixed animations, no motive fill to time.
+- No shorter-shower variant or duration parameter exists: the `TimedStage` is display only; the length is the motive.
+- Privacy: `ToiletSituation`, `ShowerPrivacySituation`, the bath's and the sponge bath's lock the room. `WashHands` and
+  `BrushTeeth` start no privacy situation: **a sink-only use does not lock the room** [verified, Sink.cs]; a sink in a
+  room someone holds for the toilet or shower is locked by that use.
+- Pass-through: `Portal_LockState 0x64F2C0` asks script for every portal the portal search tries (docs/105 §2), and
+  `PrivacySituation.OnPortalPathPlan` locks any portal whose `RoomTo` is the private room for an autonomous (or
+  below-UserDirected) Sim that may not ignore privacy. So a route **through** a private bathroom is locked too, not only
+  one into it: an en-suite or Jack-and-Jill bedroom whose only door is the bathroom's is unreachable (and cannot be left)
+  while somebody else uses the toilet or shower. Not changed: opening the lock for a passer makes the user react
+  (`ReactToPrivacyIntrusion` -> `TurnToFaceAndAskToLeave`), which ends the private use: a cut the user ruled out. The
+  planner counts a locked room's objects as busy until its user is done (36.3), and `facilityquick` ends the use early
+  for an urgent Sim held at that door where StandWaitLocked runs (combo branch; not on this branch).
+- Pee elsewhere: Island Paradise's `BuffWarmWetsuit.PeeInWetsuit` (`Motives.SetMax(Bladder)` in the sea) is EA's only
+  "pee without a toilet" interaction; there is none for showers. Toilet training is the toddler's `PottyChair`; children
+  and older use the toilet without a skill, so a child's shower-pee breaks nothing.
+
+### 36.2 EA's motive numbers (base game Motives XML; nothing here is changed)
+| Motive | Decay | Bands (buffs) | Urgent / end |
+|---|---|---|---|
+| Bladder, adult/teen/child (`VariableDecayByMoodlet`) | 13.33 pts/sim-h above -60, 14.5 in -61..-90, 9 in -91..-100 (elder, toddler: 16 above -60; baby 17.8) | HasToPee -61..-90, ReallyHasToPee -91..-100 | Intensity knee at -60 (0.25 -> 0.995): autonomy's "must"; `MotiveDistress` at -100: `Sim.BladderFailure` |
+| Hygiene, human (`FixedDecay` 42 h for the bar): 4.76 pts/sim-h; pets 84 h | Grungy -61..-80, Smelly -81..-100, SqueakyClean 81..100 | no accident |
+From -60 a bladder accident is 2.1 + 1.1 = 3.2 sim-hours away, so most lines (2-20 sim-min) are not urgent at all; a
+Sim at -91 has 1.1 sim-h. The planner reads the live `Motive.Decay` for the current band (it includes EA's trait and
+buff multipliers) and EA's band rates below it.
+
+### 36.3 The planner (FacilityPlan.cs, FacilityPlanCore.cs)
+State per facility object (toilet, shower, bath, sink; fridge for the pick only): the current use (user, interaction,
+start, motive at start: `InteractionInstance.Begin/EndCommodityUpdates`), its busy-until (`GetShowerTime` for a shower,
+else `(max - value) / gain-so-far`, else the learned mean length of the kind, prior toilet 30, shower 15, bath 30, sink
+2, fridge 2 sim-min), the line ahead (one mean use each), Sims that have the object queued behind their current action
+(a chained hand-off), and for a room another Sim holds with privacy, that user's rest. A romantic partner's running
+shower counts as free when `showertogether` would let the Sim join. Per Sim: minutes to its urgent level (Bladder -60,
+Hygiene -60, Hunger -60) and to a bladder accident, walk time = distance / 1.5 m per sim-min + 1.5 sim-min per floor.
+ETA of an object = max(walk, busy + line).
+- Pick (`GameObject.GetInUseAutonomyMultiplier`, cached per Sim, kind and tick): an object whose ETA is clearly worse
+  than the best of its kind on the lot (3 sim-min and 25 %) scores x0.1; when every one is 8 sim-min or more away and
+  the Sim is not urgent, x0.02: autonomy picks another real action now and the facility again once it is predicted free
+  (the factor goes back to 1 by itself). An accident that comes before the best ETA anyway: EA's score.
+- Wait (each sim-minute of a toilet, shower, bath or sink line, LineSwitch.cs's hook, before lineswitch's rule): move to
+  the object with the clearly best ETA (busy or free, other room, other floor; for a toilet line also a free shower with
+  `showerpeeplan` when Hygiene is below 70), through EA's own continuation + `FailedToStart` as lineswitch does; else, not
+  urgent and 8 sim-min or more to wait: leave the line (something else first, logged "came back" when it returns); else
+  wait. An accident before the turn with nothing better: EA's way (the accident stays). Per-Sim cooldown 20 sim-min
+  after a move; a failed plan or test leaves that object out of the wait's later checks. Player's orders: kept, unless
+  10 sim-min of wait and an identical free object (lineswitch's rule); never deferred.
+- `facilityquick` (36.5) and `facilitychain` (36.4) run on the same records.
+Scope: `facilityplan` NPCs, `facilityplanhh` household and selected Sims (a visible change: own switch, docs/271).
+Off: the waits are compare mode (`would` lines and counters); the pick hook runs only with `facilityplan` or
+`facilityplanlog` on (or `showertogether`, for the partner offer).
+
+### 36.4 `facilitychain` / `facilitychainhh`
+After a finished toilet use, a Sim whose Hygiene is below 0 or reaches -60 within 2 sim-hours takes a free shower (else
+bath) of the same room and level next; after a shower or bath, a due Bladder the same room's free toilet (not when
+`showerpee` filled it). EA's `PushAsContinuation` with EA's definitions (UseToilet's own, seen at the first toilet use;
+`Shower.TakeShower`, `Bathtub.TakeBath`); EA's `WashHands` continuation, pushed after ours, runs first. Only when nothing
+else is queued. The queued use counts in that object's busy-until for the others (36.3), so nobody is sent into the gap.
+Which comes first is EA's own pick (the more urgent need wins its score); the chain adds the other one.
+
+### 36.5 `facilityquick` / `facilityquickhh`
+A waiter (line check, or StandWaitLocked's privacy-locked cycle) whose need is urgent within 30 sim-min asks the current
+user of a shower, bath or toilet to end through EA's own `ExitReason.Finished` (the normal tail: rinse, step out, towel /
+flush, seat, wash hands) once the user's motive is at 70 (85 % of the bar, top of EA's neutral band; Hygiene stays far
+from Grungy) and the use is 5 sim-min old. Never without an urgent waiter, so a player's shower with nobody in a rush
+stays whole. The toilet qualifies: its loop end is the same tail as a full use (the bladder ends at 70 instead of 100).
+Scope is the user's (household users need `facilityquickhh`). Logged with the waiter, both motives and the time saved.
+
+### 36.6 Shower-pee and shared showers (`showerpeeplan`, `showerdirty`; ShowerShare.cs)
+- `showerpeeplan` / `showerpeeplanhh`: a shower that starts while the Sim has to pee, or will within 2 sim-hours, fills
+  the bladder whatever the toilets (base `showerpee` needs no usable toilet). The planner may send a long toilet line's
+  Sim to a free shower (36.3). User-approved behaviour change ("if they really need to piss").
+- `showerdirty`: a shower that filled the bladder ends at Hygiene 76 (`kPeeHygieneCap`, 88 %), a shared shower at 80
+  (`kShareHygieneCap`, 90 %) for both partners: `Motives.SetValue` as the Sim steps out (EA's commodity updates are over
+  by then). One switch for both; base `showerpee` and `showertogether` keep their old result with it off.
+- Tidy-ups found while there: a shower-pee entry that failed to begin stayed in `sShp` until the next bladder failure and
+  blocked every later shower of that Sim (the cool-down had no time check); `ShpToiletOnLot` walked every object of the
+  lot per call (now the typed toilet, all-in-one and shower lists).
+- Why `showertogether` rarely fires [verified]: it decides only when the second Sim's own Take Shower asks the line
+  while the partner showers, and autonomy almost never picks a shower that is in use (score x0.2). The planner's pick
+  hook now scores a partner's running shower as free for a Sim showertogether would let in (romantic, both young adult
+  or older, not disliked, nobody else in the line): the existing rules, more chances.
+
+### 36.7 Overlap with #738 (`fridgeline`) and #741 (`privacyroom`, `bathroomwait`)
+`bathroomwait` sends a waiting household Sim (Bladder at or below -20, all toilets busy) to the nearest toilet that
+frees; with `facilityplan` on it uses the planner: waiting starts at -20 or when the urgent level is within 2 sim-hours,
+Sims are served most urgent first, the target is the toilet (or with `showerpeeplan` the shower) with the best ETA
+including the walk and other floors, and a toilet that some Sim already has queued (not only one bathroomwait sent) is
+not free. `fridgeline` stays as it is; the pick hook covers the fridge (a 3-Sim line makes a needy Sim eat or cook
+elsewhere first). Details and bugs per branch: §36.9.
+
+### 36.8 Counters, checks, tests
+Counters 4740-4779 (registry), `FacilityPlanCheck run|result|reset|household`, selftests `facilityplan` (45) and
+`showershare` (+12), repros `facilityplan-rush`, `facilityplan-defer`, `facilityplan-urgent` (Sunset Valley, Bunch house:
+three toilets in two rooms, BathtubShowerModern). Swaps: `GameObject.GetInUseAutonomyMultiplier`,
+`InteractionInstance.BeginCommodityUpdates`, `InteractionInstance.EndCommodityUpdates` (stubs, swap-stack-audit).
+Limits [inferred]: walk speed is a constant, not a route plan (a plan is made before a move only); the fridge has no use
+record (busy = users and line); a route through a private room is not costed.
+
+### 36.9 Per branch (#738, #741) [verified by reading and building; not run yet]
+- `post/bathroomwait-1125` (#741), fixed on that branch: a toilet with Sims in its line counted as free (the push only
+  joined that line); each world load started one more `while (true)` loop beside the old one (loops now end when a
+  newer load starts); the switch was read only at world load (now every pass, off clears the waits); errors were
+  swallowed (the first three are logged); `privacyroom` / `bathroomwait` were missing from the agent's switch names, so
+  `fix-repro-check` failed on the branch. Kept as found: the -20 start, nearest-free choice and household order with the
+  planner off.
+- `post/fridgeline-1125` (#738): no behaviour change; the three switches were missing from the agent's names
+  (`fix-repro-check` failed). The planner's pick hook covers the fridge's busy-until; `fridgelinefill` stays the
+  "something useful first" case of a full fridge line.
+- `post/facilityplan-1125`: both branches merged plus the planner; with `facilityplan` + `facilityplanhh` on, bathroomwait
+  takes the planner's start, order and target (36.7, FacilityPlanBathroomWait.cs). Every PR switch keeps its meaning.
+
+### 36.10 Who stands on a fridge's or sink's slot, and for how long (FacilitySlot.cs probe; s591, s592d) [verified by logs + decompiled]
+Probe: `FacilityPlanCheck("slots start|slots|slots reset")` (starts by itself with `facilityplanlog`): every 3 ticks per fridge
+and sink of the home lot, the use length, the stand on the routing slot after the use (what the Sim does), and stalls
+(a Sim that does not use the object on its slot while another wants it).
+- After `Fridge_Have` the user stands on the slot **1.0-1.2 sim-min** (forced repro s591, 11 uses) and **1.6-2.4 sim-min**
+  under storm load (s592d, Sunset Valley 20 min: 33 fridge stands, 90 sim-min), "doing nothing, holding" and then
+  `FoodTray_Prepare` routing to a counter. No ReactionInteraction, no extra autonomy think and no seat wait: the gap is
+  EA's own start of the pushed continuation (queue hand-off, carry posture, `Food.RouteToFreeSurface` with
+  `GetClosestObject` + `GetNearestEmptySurfaceSlot` + the route plan), the general queued-to-moving delay of docs/684
+  (`actdelay` lines 650-1060 ms) that `queuewake` (§23) shortens for idle Sims. Not a fridge bug; nothing built for it.
+- It costs little: stalls s591 off 9 / 8.6 sim-min (max 1.1), clipwait on 8 / 7.8; s592d 6 stalls, 8 sim-min (max 2.4).
+  The stand is shorter than the user's clip grace (`kClipGraceMinutes` 2.5), so `clipwait` / `clipwaithh` (which already walk
+  into an object's slot through a non-user, `kClipWaitObjectDest` true) never act there, and an earlier clip would break
+  the 2-3 s rule. Kept as EA's; `fridgeff` (36.11) removes the wait for unseen Sims instead.
+- Sinks: after `WashHands` at a pedestal sink the user stands 5-7.5 sim-min "doing nothing" on the slot before EA's
+  `RouteAway` (s592d, 7 stands, 37 sim-min); nobody waited there in the run. WashDishes uses are 8.5-16 sim-min.
+- The 10-34 sim-min fridge line heads of the s532-s562 audit (linestale "kept ... counts as coming") were not reproduced:
+  forced uses 1-3.4 sim-min, storm `Fridge_Have` 5-6 sim-min (`Fridge_CleanOutBadFood` 10.4). In the one traced case
+  (s532-s562 Best household) the head ran other actions (a social, a toilet) during the hold and its `Fridge_Have`
+  instance was running when linestale looked, so linestale counted it as coming. EA releases a head's line record at
+  `StandardExit` (`RemoveFromUseList`) or at `Cleanup` (`RemoveFromLine`), also for an interrupted action
+  (`DeQueue` cleans it up unless `SuspensionRequested`, which only hobby objects set): no EA path that keeps the record
+  while another action runs was found [inferred]. Not fixed; the 19 sim-min mean wait of that audit is the line itself
+  (EatLeftovers behind EatLeftovers, 5-6 sim-min uses under load plus the walk), which `fridgeff` takes for unseen Sims.
+- Also seen in EA's `SimQueue.FindNewPlaceInLine`: the `OrderByProximity` branch compares a distance with a squared
+  distance (no fridge, toilet or sink line uses that flag; not fixed).
+
+### 36.11 `fridgeff` / `fridgeffunseen` / `fridgefflog` (FridgeFf.cs; counters 4770-4776)
+A Sim whose `Fridge_Have` or `Fridge_EatLeftovers` starts while the fridge is busy (another Sim uses it or heads its line)
+and that nobody sees takes its food at once: EA's own steps of the two Run bodies (ingredients used, the item created and
+initialised for the recipe, the cooking process to its next step, the item in hand through
+`CarrySystem.EnterWhileHolding`, the follow-up pushed as EA pushes it, the cooking skill element, the "Has Made Food" topic,
+the leftovers grab's commodity updates), without the walk to the slot, the line and the animations. The Sim stays where it
+stands, so it never steps onto a slot in use. Camera: decided once at the start (seen = EA's line); the grab takes no
+time, so a camera that arrives later finds the end state. NPCs: `fridgeff`, `TownieUnseen` + the fridge off screen and its
+slot away from viewers. Household: `fridgeffunseen` (the player's opt-in, CLAUDE.md household rule lifted for this case
+only), not the selected Sim, the Sim and the fridge off screen and both away from the **camera** (target and eye).
+Elevskip's household test uses `FarFromViewers`, which counts every active-household Sim as a viewer within 80 m, so for a
+household Sim at home it is never true (the Sim is a viewer of itself); FridgeFf uses the camera half only.
+Swaps `Fridge_Have.Run`, `Fridge_EatLeftovers.Run` (internal type, by name). Check `FacilityPlanCheck("fridgeff")`;
+repro `fridge-line-full` third arm (camera far away).
+Results, forced repro `fridge-line-full` s594 (Sunset Valley, Bunch house, 3 Sims click Have at once, 2 rounds per arm,
+40 sim-min each) [verified, one run]:
+
+| arm | fridge use sim-min (uses) | post-use stands (sim-min) | stalls on the slot (sim-min, max) | fast grabs | errors |
+|---|---|---|---|---|---|
+| off | 18.3 (5) | 5 (5.4) | 8 (7.9, 1.1) | - | 0 |
+| clipwait + clipwaithh | 20.5 (6) | 6 (6.6) | 8 (7.6, 1.1) | - | 0 |
+| fridgeff + fridgeffunseen, camera on a far lot | 10.2 (6) | 2 (0.9) | 0 (0.0) | 4 (Jack, Judy x2), the selected Sim on EA's line | 0 |
+
+The fast-grab Sims went on with EA's `FoodTray_Prepare` -> `CuttingBoard_Prepare` -> clean-up as after a normal grab
+(queue snapshots). Side effect: the three Sims now reach the counters together; Judy's `FoodTray_Prepare` replanned 7
+times for a counter spot ("FailedBecauseNoDestinationSpecified") in the ff arm. s593 (camera pose off the world) gave 0
+fast grabs: the target stayed on the house, so every start was "seen" (the camera rule works as meant).
+
+### 36.12 Planner runs and proof status (s590, s592; one run each)
+- s590 (Twinbrook storm 10 min, Sunset Valley repros at 07:00/10:00): no `facilityplan: error`, no script error, Bin pair
+  restored every load. Found: the pick's "all late" counted the walk as lateness and lowered free toilets 10 sim-min away
+  (x0.02); fixed (36.3: the wait after the walk decides). The 07:00/10:00 repros lost the Sims to work and school.
+- s592 (repros at 16:00/17:00/20:00, Sunset Valley storm 20 min, planner all on): errors 0. Rush: off total line wait 0,
+  on 4.1 sim-min (one wait), accidents 0 / 0, final Bladder and Hygiene alike; defer and urgent: no planner move was
+  needed (one 3.1 sim-min wait). Storm: 372 pick factors, 4 chains, no switch, no defer, 4 bathroom line waits, 61 sim-min.
+- Proof status: runs clean, decisions logged; no measured wait gain yet. The Bunch house (three toilets, two
+  bath/shower rooms) rarely makes a line; a house with one shared bathroom per floor is the next repro.

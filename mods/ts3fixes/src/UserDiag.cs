@@ -80,6 +80,7 @@ namespace Ts3Fixes
             sFglWaits.Clear();  // FridgeBusy.cs: fridgeline's open waits of the world just left
             sFglFills.Clear();  // FridgeBusy.cs: fridgelinefill's per-Sim fill counts
             // settings in effect: every tunable of Instantiator (the player's tuning), then any runtime test switch
+            try { BathroomWaitWorldLoad(); } catch (Exception) { }  // BathroomWait.cs: toilet retrigger when switch bathroomwait is on
             List<string> on = new List<string>(), off = new List<string>();
             foreach (FieldInfo f in typeof(Instantiator).GetFields(BindingFlags.Public | BindingFlags.Static))
             {
