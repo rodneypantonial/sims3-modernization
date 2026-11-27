@@ -27,6 +27,7 @@ import { homedir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { BIN, ensureVramSidecar, s3mmFiles } from './harness/game-exe.ts';
+import { extraMarker, extraOwned, extraSweep, iniBackupRestore, LEGACY_MARKER } from './harness/extra-asi.ts';
 
 const ROOT = resolve(import.meta.dirname, '..');
 const USER = process.env.TS3_USER ?? join(homedir(), 'Documents', 'Electronic Arts', 'The Sims 3');
@@ -68,14 +69,17 @@ export const STATES: Record<string, (unz: string) => Record<string, Src>> = {
   // d3d9.dll, .trex/NvRemixBridge.exe, bridge.conf with client.asyncReadback); a chain copies them into game-copy/apex-asyncrt-test
   'apex-asyncrt': unz => ({ ...STATES.apex(unz), ...Object.fromEntries(['ApexRadiance.asi', 'd3d9.dll', '.trex/NvRemixBridge.exe', 'bridge.conf'].map(k => [k, join(GC, 'apex-asyncrt-test', k)])) }),
   'apex-oop': unz => ({ ...STATES.apex(unz), 'ApexRadiance.asi': join(GC, 'apex-oop-test', 'ApexRadiance.asi'), 'ts3wrap.exe': join(GC, 'apex-oop-test', 'ts3wrap.exe') }),
+  // boundless-atlas docs/025: apex-oop (an Apex build with the plugin host, Apex PR #158) plus the Atlas region store plugin,
+  // which the host loads from its own folder only; a chain copies all three into game-copy/apex-oop-test first
+  'apex-oop-atlas': unz => ({ ...STATES['apex-oop'](unz), 'atlas-oop.dll': join(GC, 'apex-oop-test', 'atlas-oop.dll') }),
   // docs/260 §9: the latest Apex release with one fork build's ApexRadiance.asi (an Apex bug fix under test); a chain copies the
   // build under test into game-copy/apex-fork-asi-test first
   'apex-fork-asi': unz => ({ ...STATES.apex(unz), 'ApexRadiance.asi': join(GC, 'apex-fork-asi-test', 'ApexRadiance.asi') }),
 };
 // every path a state or a run can change; backed up at snapshot when present, reset to the snapshot before each state
-export const MANAGED = [...new Set([...Object.keys(STATES['apex-turbo-ual77']('')), 'ts3wrap.exe', 'Turbo.txt', 'imgui.ini', 'ts3native.asi', 'ts3native.ini'])];
+export const MANAGED = [...new Set([...Object.keys(STATES['apex-turbo-ual77']('')), 'ts3wrap.exe', 'atlas-oop.dll', 'Turbo.txt', 'imgui.ini', 'ts3native.asi', 'ts3native.ini'])];
 // Bin files absent from the snapshot that restore may delete (run outputs of Apex, the bridge, Turbo, the game)
-export const EXTRA_OK = /^(rtx-remix\/|\.trex\/|NvRemixBridge[^/]*$|bridge\.conf$|Turbo\.(asi|txt)$|ApexRadiance[^/]*$|ts3wrap\.exe$|Apex Radiance RTX Remix bridge\.txt$|imgui\.ini$|pccheck(-summary)?\.(txt|csv)$|[^/]*\.(log|jsonl|dmp)$)/i;
+export const EXTRA_OK = /^(rtx-remix\/|\.trex\/|NvRemixBridge[^/]*$|bridge\.conf$|Turbo\.(asi|txt)$|ApexRadiance[^/]*$|ts3wrap\.exe$|atlas-oop\.dll$|Apex Radiance RTX Remix bridge\.txt$|imgui\.ini$|pccheck(-summary)?\.(txt|csv)$|[^/]*\.(log|jsonl|dmp)$)/i;
 // runtime outputs, changed by every run: game and mod logs, the bridge logs, the pccheck report (the sha check stays strict for every other file)
 const IGNORE_DIFF = /^([^/]*\.(log|jsonl|dmp)|rtx-remix\/logs\/[^/]+\.log|pccheck(-summary)?\.(txt|csv))$/i;
 // docs/284: the DxDiagCache sidecar is a per-machine cache, kept across states and restores (never compared, never removed)
@@ -257,7 +261,15 @@ function setState(dir: string, name: string) {
 
 function restore(dir: string): boolean {
   setState(dir, 'base');
-  const snap = loadSnap(dir), cur = hashTree(BIN), problems: string[] = [];
+  const problems: string[] = [];
+  // a killed queue.ts job (keys extraAsi / defaultIni): exactly the Bin files its marker names are removed (no blanket *.asi rule), and the
+  // Default.ini it found goes back from Default.ini.queue-bak; a file the snapshot holds is never deleted here
+  // the marker is Bin/extra-asi.queue.json (any checkout's queue); the old probe-out marker of this checkout too, except DRY (a fake Bin, the real one is not its record)
+  const legacy = DRY ? '' : LEGACY_MARKER, snap = loadSnap(dir), kept = [extraMarker(BIN), legacy].filter(Boolean).flatMap(m => extraOwned(m)).filter(f => f in snap.files);
+  if (kept.length) problems.push(`extra-asi marker names snapshot files, left alone: ${kept.join(', ')}`);
+  else { const why = extraSweep(BIN, true, legacy); if (why) problems.push(`extraAsi files of a killed queue: ${why}`); }
+  { const why = iniBackupRestore(join(BIN, 'Default.ini')); if (why) problems.push(`Default.ini.queue-bak: ${why}`); }
+  const cur = hashTree(BIN);
   for (const f of Object.keys(cur)) if (!(f in snap.files) && !KEEP_CACHE.test(f)) {
     if (EXTRA_OK.test(f)) rmSync(join(BIN, f), { force: true }); else problems.push(`new file left in place: ${f}`);
   }
@@ -403,6 +415,7 @@ function selfCheck() {
   assert.ok(Object.keys(STATES['apex-asyncrt']('u')).every(k => MANAGED.includes(k)) && STATES['apex-asyncrt']('u')['.trex/NvRemixBridge.exe']!.includes('apex-asyncrt-test'), 'restore knows the bridge pair of the async read-back arm');
   assert.ok(STATES['apex-fork-asi']('u')['ApexRadiance.asi']!.includes('apex-fork-asi-test') && STATES['apex-fork-asi']('u')['d3d9.dll'] === STATES.apex('u')['d3d9.dll'], 'fork asi state: our asi, the release bridge');
   assert.ok(Object.keys(STATES['apex-oop']('u')).every(k => MANAGED.includes(k)) && STATES['apex-oop']('u')['ts3wrap.exe']!.includes('apex-oop-test'), 'restore knows the restart host of the oop arm');
+  assert.ok(Object.keys(STATES['apex-oop-atlas']('u')).every(k => MANAGED.includes(k)) && STATES['apex-oop-atlas']('u')['atlas-oop.dll']!.includes('apex-oop-test') && EXTRA_OK.test('atlas-oop.dll'), 'restore knows the Atlas store plugin');
   assert.ok(!('wininet.dll' in STATES['apex-turbo']('u')), 'arm 2 keeps our loader');
   const dg = `sha256:${'a'.repeat(64)}`, url = 'https://x/y';
   assert.equal(pickZip([{ name: 'ApexRadianceSetup.exe', digest: dg, browser_download_url: url }, { name: 'Apex-Radiance-3.2.1-Manual-install.zip', digest: dg, browser_download_url: url }])?.name, 'Apex-Radiance-3.2.1-Manual-install.zip');
