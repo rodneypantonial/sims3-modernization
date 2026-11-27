@@ -11159,6 +11159,15 @@
       "by": "dalexlol-743",
       "what": "facility planner + showerpeeplan/showerdirty + fridgeff (PR #743, docs/686 §36)",
       "at": "2026-11-27T11:38:28.336Z"
+    },
+    {
+      "id": "fixes-4940",
+      "kind": "fixes",
+      "from": 4940,
+      "to": 4959,
+      "by": "dalexlol-752",
+      "what": "nextplan (PR #752, docs/686 §38)",
+      "at": "2026-11-27T11:49:24.498Z"
     }
   ]
 }
