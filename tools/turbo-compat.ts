@@ -59,7 +59,7 @@ export const ALL_ON = ['# TS3 Turbo Engine Configuration (all on, turbo-apex-111
 // last merged with (a newer merged release only logs). A new release not merged yet: merge it into the branch in the fork,
 // update FORK.sha and REWIND_BUILT_ON, run install-copy --build.
 const REWIND = join(GC, 'rewind-bridge-1119'), REWIND_BUILT_ON = 'v4.1.7';
-export const FORK = { remote: 'https://github.com/rodneypantonial/Sims3-ApexRadiance.git', branch: 'ours/test-integration-1119', sha: 'da4b80eb0bf244cf04962b94ed97286827c3a4c0' };
+export const FORK = { remote: 'https://github.com/rodneypantonial/Sims3-ApexRadiance.git', branch: 'ours/test-integration-1119', sha: 'bfafc850647da996f66e61eeefea20208e0e0def' };
 const REWIND_UNZ = join(REWIND, 'install', 'apex-unz');
 // Rodney 11-19 (restated 11-27): every game test runs on our fork's integration build, never stock Apex. The fork install
 // (install-copy for FORK.sha) is ready when fork.json names FORK.sha and its asi, bridge pair and ts3wrap.exe still hash to the
