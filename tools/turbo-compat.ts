@@ -59,6 +59,14 @@ export const ALL_ON = ['# TS3 Turbo Engine Configuration (all on, turbo-apex-111
 // update FORK.sha and REWIND_BUILT_ON, run install-copy --build.
 const REWIND = join(GC, 'rewind-bridge-1119'), REWIND_BUILT_ON = 'v4.1.7';
 export const FORK = { remote: 'https://github.com/rodneypantonial/Sims3-ApexRadiance.git', branch: 'ours/test-integration-1119', sha: 'da4b80eb0bf244cf04962b94ed97286827c3a4c0' };
+const REWIND_UNZ = join(REWIND, 'install', 'apex-unz');
+// the fork install has the restart host: fork.json names FORK.sha and a ts3wrap sha256 that the installed file still hashes to
+export const forkHostOf = (fj: { sha?: string; ts3wrap?: string | null } | null, forkSha: string, fileSha: () => string | null): boolean =>
+  !!fj && fj.sha === forkSha && !!fj.ts3wrap && fileSha() === fj.ts3wrap;
+export const forkHost = () => {
+  let fj = null; try { fj = JSON.parse(readFileSync(join(REWIND, 'install', 'fork.json'), 'utf8')); } catch { /* no install copy */ }
+  return forkHostOf(fj, FORK.sha, () => existsSync(join(REWIND_UNZ, 'ts3wrap.exe')) ? sha(join(REWIND_UNZ, 'ts3wrap.exe')) : null);
+};
 type Src = string | null; // file to copy into Bin, null = absent
 export const STATES: Record<string, (unz: string) => Record<string, Src>> = {
   base: () => ({}),
@@ -67,18 +75,18 @@ export const STATES: Record<string, (unz: string) => Record<string, Src>> = {
   'apex-turbo-ual77': unz => ({ ...STATES['apex-turbo'](unz), 'wininet.dll': SRC.ual77.path }),
   turbo: () => ({ 'Turbo.asi': SRC.turbo.path }),
   // docs/270 §12: the install copy with our patched bridge pair and rewindMode = True (made by `install-copy`)
-  'apex-rewind': () => STATES.apex(join(REWIND, 'install', 'apex-unz')),
+  // plus the fork's ts3wrap.exe (restart host with the 64-bit plugin host, #158) when fork.json records it for FORK.sha
+  'apex-rewind': () => ({ ...STATES.apex(REWIND_UNZ), ...(forkHost() ? { 'ts3wrap.exe': join(REWIND_UNZ, 'ts3wrap.exe') } : {}) }),
   // docs/305: the latest Apex release with a fork build's ApexRadiance.asi and ts3wrap.exe (the restart host that runs the
   // out-of-process services); a chain copies the build under test into game-copy/apex-oop-test first
   // docs/309 §2: the latest Apex release with the fork build of feature/async-rt-reads-1120 (asi + bridge patches 0017/0018:
   // d3d9.dll, .trex/NvRemixBridge.exe, bridge.conf with client.asyncReadback); a chain copies them into game-copy/apex-asyncrt-test
   'apex-asyncrt': unz => ({ ...STATES.apex(unz), ...Object.fromEntries(['ApexRadiance.asi', 'd3d9.dll', '.trex/NvRemixBridge.exe', 'bridge.conf'].map(k => [k, join(GC, 'apex-asyncrt-test', k)])) }),
   'apex-oop': unz => ({ ...STATES.apex(unz), 'ApexRadiance.asi': join(GC, 'apex-oop-test', 'ApexRadiance.asi'), 'ts3wrap.exe': join(GC, 'apex-oop-test', 'ts3wrap.exe') }),
-  // boundless-atlas docs/025: apex-oop (an Apex build with the plugin host, Apex PR #158) plus the Atlas region store plugin,
-  // which the host loads from its own folder only; a chain copies all three into game-copy/apex-oop-test first
-  // not apex-rewind (checked 11-27 at FORK da4b80eb): its fork asi has the oop client (#157/#158), but install-copy installs no
-  // ts3wrap.exe (the restart host that loads 64-bit plugins) and no atlas-oop.dll
-  'apex-oop-atlas': unz => ({ ...STATES['apex-oop'](unz), 'atlas-oop.dll': join(GC, 'apex-oop-test', 'atlas-oop.dll') }),
+  // boundless-atlas docs/025: an Apex build with the plugin host (#158) plus the Atlas region store plugin, which the host loads
+  // from its own folder only (the chain stages it in game-copy/apex-oop-test). 2026-11-27: apex-rewind (the fork install, asi +
+  // ts3wrap.exe of FORK.sha) when it has the host; fallback apex-oop (PR158 asi + ts3wrap.exe staged in apex-oop-test)
+  'apex-oop-atlas': unz => ({ ...(forkHost() ? STATES['apex-rewind'](unz) : STATES['apex-oop'](unz)), 'atlas-oop.dll': join(GC, 'apex-oop-test', 'atlas-oop.dll') }),
   // docs/260 §9: the latest Apex release with one fork build's ApexRadiance.asi (an Apex bug fix under test); a chain copies the
   // build under test into game-copy/apex-fork-asi-test first
   'apex-fork-asi': unz => ({ ...STATES.apex(unz), 'ApexRadiance.asi': join(GC, 'apex-fork-asi-test', 'ApexRadiance.asi') }),
@@ -232,7 +240,9 @@ function buildLocalAsi() {
   if (!existsSync(asi) || !/SHA256/.test(readFileSync(log, 'utf8'))) throw new Error(`build: Public asi build failed, see ${log}`);
   rmSync(d, { recursive: true, force: true }); mkdirSync(d, { recursive: true });
   copyFileSync(asi, join(d, 'ApexRadiance.asi'));
-  writeFileSync(join(d, 'build.json'), JSON.stringify({ sha: FORK.sha, asiSha: sha(join(d, 'ApexRadiance.asi')), log }, null, 1));
+  const tw = join(repo, 'Public', 'ts3wrap.exe'); // the same Public build makes the restart host
+  if (existsSync(tw)) copyFileSync(tw, join(d, 'ts3wrap.exe'));
+  writeFileSync(join(d, 'build.json'), JSON.stringify({ sha: FORK.sha, asiSha: sha(join(d, 'ApexRadiance.asi')), ts3wrapSha: existsSync(tw) ? sha(join(d, 'ts3wrap.exe')) : null, log }, null, 1));
   say(`build: local Public asi ${sha(join(d, 'ApexRadiance.asi')).slice(0, 12)}`);
 }
 
@@ -258,6 +268,11 @@ function forkAsi(build: boolean) {
   if (!ci && build) { try { return pick(); } catch { buildLocalAsi(); } }
   return pick();
 }
+
+// the fork's ts3wrap.exe (restart host + 64-bit plugin host, #158): the first candidate that exists and hashes to its want
+// (no want = any); null = none, the install has no host and apex-oop-atlas falls back to the PR158 pair
+export const chooseTs3wrap = (cands: { path: string; want?: string | null }[], fileSha: (p: string) => string | null): string | null =>
+  cands.find(c => { const s = fileSha(c.path); return !!s && (!c.want || s === c.want); })?.path ?? null;
 
 // is release tag <tag> an ancestor of (or equal to) commit sha in git repo <repo>? false when the tag is unknown there
 export function releaseInFork(repo: string, tag: string, sha: string): boolean {
@@ -285,10 +300,16 @@ async function installCopy(build: boolean) {
   if (tag !== REWIND_BUILT_ON) say(`install-copy: release ${tag} is merged into ${FORK.sha.slice(0, 8)} (REWIND_BUILT_ON ${REWIND_BUILT_ON} is older: update it with the next pin)`);
   for (const p of pair) copyFileSync(join(out, p), join(unz, p));
   copyFileSync(asi, join(unz, 'ApexRadiance.asi'));
+  // next to the chosen asi (CI artifact; local build: its build.json sha256), else apex-repo's Public output (HEAD = FORK.sha above)
+  // shortcut: the Public fallback is not proven built from FORK.sha (an older build.json has no ts3wrapSha); fixed by install-copy --build
+  const bj = join(localAsiDir(), 'build.json'), lj = existsSync(bj) ? JSON.parse(readFileSync(bj, 'utf8')) : null;
+  const tw = chooseTs3wrap([{ path: join(dirname(asi), 'ts3wrap.exe'), want: asiSource === 'local' ? lj?.ts3wrapSha ?? '-' : null }, { path: join(repo, 'Public', 'ts3wrap.exe') }], p => existsSync(p) ? sha(p) : null);
+  if (tw) copyFileSync(tw, join(unz, 'ts3wrap.exe')); else say('install-copy: WARN no fork ts3wrap.exe: the install has no restart host (apex-oop-atlas falls back to the PR158 pair)');
   copyFileSync(join(rb, 'conf', 'dxvk.conf'), join(unz, 'dxvk.conf'));
   for (const c of ['bridge.conf', '.trex/bridge.conf']) { copyFileSync(join(rb, 'conf', 'bridge.conf'), join(unz, c)); appendFileSync(join(unz, c), '\r\nrewindMode = True\r\n'); }
-  writeFileSync(join(dir, 'fork.json'), JSON.stringify({ ...FORK, release: tag, asiSource, asi: sha(join(unz, 'ApexRadiance.asi')), d3d9: sha(join(unz, pair[0])), server: sha(join(unz, pair[1])) }, null, 1));
-  say(`install-copy: ${unz} = Apex ${tag} files + fork ${FORK.branch} ${FORK.sha.slice(0, 8)}: asi (${asiSource}) ${sha(join(unz, 'ApexRadiance.asi')).slice(0, 12)}, d3d9.dll ${sha(join(unz, pair[0])).slice(0, 12)}, NvRemixBridge.exe ${sha(join(unz, pair[1])).slice(0, 12)}, rewindMode = True`);
+  const twSha = tw ? sha(join(unz, 'ts3wrap.exe')) : null;
+  writeFileSync(join(dir, 'fork.json'), JSON.stringify({ ...FORK, release: tag, asiSource, asi: sha(join(unz, 'ApexRadiance.asi')), d3d9: sha(join(unz, pair[0])), server: sha(join(unz, pair[1])), ts3wrap: twSha }, null, 1));
+  say(`install-copy: ${unz} = Apex ${tag} files + fork ${FORK.branch} ${FORK.sha.slice(0, 8)}: asi (${asiSource}) ${sha(join(unz, 'ApexRadiance.asi')).slice(0, 12)}, d3d9.dll ${sha(join(unz, pair[0])).slice(0, 12)}, NvRemixBridge.exe ${sha(join(unz, pair[1])).slice(0, 12)}, ts3wrap.exe ${twSha?.slice(0, 12) ?? 'none'}, rewindMode = True`);
 }
 
 async function snapshot(dir: string) {
@@ -494,6 +515,18 @@ function selfCheck() {
   assert.ok(Object.keys(STATES['apex-oop']('u')).every(k => MANAGED.includes(k)) && STATES['apex-oop']('u')['ts3wrap.exe']!.includes('apex-oop-test'), 'restore knows the restart host of the oop arm');
   assert.ok(Object.keys(STATES['apex-oop-atlas']('u')).every(k => MANAGED.includes(k)) && STATES['apex-oop-atlas']('u')['atlas-oop.dll']!.includes('apex-oop-test') && EXTRA_OK.test('atlas-oop.dll'), 'restore knows the Atlas store plugin');
   assert.ok(!('wininet.dll' in STATES['apex-turbo']('u')), 'arm 2 keeps our loader');
+  // fork restart host: fork.json of FORK.sha with a ts3wrap sha256 the file still hashes to
+  const F = 'f'.repeat(40), T = 't'.repeat(64);
+  assert.deepEqual([forkHostOf({ sha: F, ts3wrap: T }, F, () => T), forkHostOf({ sha: F, ts3wrap: T }, F, () => 'x'), forkHostOf({ sha: 'old', ts3wrap: T }, F, () => T),
+    forkHostOf({ sha: F, ts3wrap: null }, F, () => T), forkHostOf({ sha: F }, F, () => null), forkHostOf(null, F, () => T)], [true, false, false, false, false, false]);
+  const oa = STATES['apex-oop-atlas']('u');
+  assert.ok(forkHost() ? oa['ApexRadiance.asi']!.includes('rewind-bridge-1119') && oa['ts3wrap.exe']!.includes('rewind-bridge-1119') : oa['ts3wrap.exe']!.includes('apex-oop-test'), 'apex-oop-atlas: the fork install with the host, else the PR158 pair');
+  assert.equal('ts3wrap.exe' in STATES['apex-rewind']('u'), forkHost(), 'apex-rewind copies ts3wrap.exe only when the install has the host');
+  const has = (m: Record<string, string>) => (p: string) => m[p] ?? null;
+  assert.equal(chooseTs3wrap([{ path: 'l', want: T }, { path: 'p' }], has({ l: T, p: 'y' })), 'l');
+  assert.equal(chooseTs3wrap([{ path: 'l', want: '-' }, { path: 'p' }], has({ l: T, p: 'y' })), 'p', 'local build without a recorded sha: the Public output');
+  assert.equal(chooseTs3wrap([{ path: 'l', want: T }, { path: 'p' }], has({})), null, 'none: no host');
+  assert.equal(chooseTs3wrap([{ path: 'c', want: null }], has({ c: 'z' })), 'c', 'CI artifact: any');
   const dg = `sha256:${'a'.repeat(64)}`, url = 'https://x/y';
   assert.equal(pickZip([{ name: 'ApexRadianceSetup.exe', digest: dg, browser_download_url: url }, { name: 'Apex-Radiance-3.2.1-Manual-install.zip', digest: dg, browser_download_url: url }])?.name, 'Apex-Radiance-3.2.1-Manual-install.zip');
   assert.equal(pickZip([{ name: 'Apex-Radiance-3.2.1-Manual-install.zip', browser_download_url: url }]), undefined, 'no digest = no pin');

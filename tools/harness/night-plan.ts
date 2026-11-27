@@ -13,8 +13,10 @@
 //
 // Bin state per queue (2026-11-27): queue key "binState" names a tools/turbo-compat.ts state (unknown names refused), optional
 // "binStage" { "game-copy/<dest>": { "from": "game-copy/<src>", "sha256": "<hex>" } } the files the chain copies into that state's
-// source folder first (game-copy of this checkout, where turbo-compat.ts reads; each read back by sha256). Without binState: apex-rewind when the queue has rewind auto (queue-rewind.ts
-// state), else apex. The chain sets the state before a queue (and its rerun) and puts Bin back to apex after it.
+// source folder first (game-copy of this checkout, where turbo-compat.ts reads; each read back by sha256).
+// Without binState: apex-rewind when the queue has rewind auto and the worktree has the rewind tool, its own or (sources sha256
+// equal) the main checkout's, which --stage copies in; else apex. --check warns when a queue that wants the fork gets plain apex
+// (or apex-oop-atlas on the PR158 fallback). The chain sets the state before a queue (and its rerun), Bin back to apex after it.
 //
 // Chain lock (2026-11-27): two chains started with --start could both pass nogame / wait-job-end in the gap between one
 // chain's queues and run together. Each chain takes probe-out/queue/night-chain.lock (O_EXCL create) before its checks and
@@ -33,14 +35,16 @@
 // logRequire regex has regexCases that pass; notes that say a job FAILs by design need expectFail; the disk gate; the total est
 // fits before the cutoff; the generated script has no rm/del/elevation and feeds every child /dev/null.
 import { execFileSync, spawn } from 'node:child_process';
-import { appendFileSync, copyFileSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs';
+import { appendFileSync, copyFileSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, symlinkSync, unlinkSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, dirname, isAbsolute, join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { loadDb, packageTuning } from '../builds.ts';
-import { STATES } from '../turbo-compat.ts';
+import { forkHost, STATES } from '../turbo-compat.ts';
+import { queueRewind } from './queue-rewind.ts';
+import { pickRewindExe } from './rewind-smoke.ts';
 
 // the main checkout (also when this runs from a worktree): the chain, probe-out and game-copy live there
 const M = resolve(execFileSync('git', ['rev-parse', '--path-format=absolute', '--git-common-dir'], { cwd: import.meta.dirname, encoding: 'utf8', timeout: 30000 }).trim(), '..');
@@ -111,6 +115,19 @@ export function binStateOf(q: any, states = Object.keys(STATES)): { state: strin
   return { state: problems.length ? null : s ?? null, stage, problems };
 }
 const fileSha = (p: string) => createHash('sha256').update(readFileSync(p)).digest('hex');
+// the state a queue gets, and a warning when it wants our Apex fork (rewind auto, binState apex-rewind / apex-oop-atlas) but gets
+// plain apex or the PR158 fallback. rewindExe: where the worktree's rewind tool comes from (pickRewindExe in rewind-smoke.ts)
+export function binChoice(declared: string | null, rewind: 'auto' | 'off', rewindExe: { from: 'own' | 'main' | 'none'; why: string }, host: boolean): { state: string; why: string; warn: string } {
+  if (declared) return { state: declared, why: 'binState', warn: declared === 'apex-oop-atlas' && !host ? 'wants the fork build, gets apex-oop-atlas on the PR158 fallback (the fork install has no ts3wrap.exe: install-copy)' : '' };
+  if (rewind !== 'auto') return { state: 'apex', why: 'no binState, rewind off', warn: '' };
+  if (rewindExe.from === 'none') return { state: 'apex', why: 'rewind auto', warn: `wants the fork build (rewind auto), gets plain apex: rewind tool ${rewindExe.why}` };
+  return { state: 'apex-rewind', why: `rewind auto, rewind tool ${rewindExe.from === 'own' ? 'built here' : rewindExe.why}`, warn: '' };
+}
+const rewindDir = (root: string) => join(root, 'tools', 'harness', 'rewind');
+function resolveBin(q: any, wt: string) {
+  const exe = pickRewindExe(rewindDir(wt), rewindDir(M));
+  return { ...binChoice(binStateOf(q).state, queueRewind(q), exe, forkHost()), exe };
+}
 export const queueTimeout = (est: number) => Math.max(30, 2 * est);
 // next local HH:MM after `now`
 export function nextAt(hhmm: string, now: Date): Date {
@@ -246,6 +263,7 @@ export function preflight(plan: Plan, now = new Date()): { problems: string[]; n
       for (const src of Object.values(STATES[bs.state]('\0unz'))) if (src && !src.startsWith('\0unz') && !staged.has(resolve(src)) && !existsSync(src)) problems.push(`${at}: Bin state ${bs.state}: ${src} missing`);
       notes.push(`${at}: Bin state ${bs.state}${bs.stage.length ? `, stages ${bs.stage.length} file(s)` : ''}`);
     }
+    if (!bs.problems.length) { const rb = resolveBin(q, wt); if (rb.warn) notes.push(`${at}: WARN ${rb.warn}`); else if (!bs.state) notes.push(`${at}: Bin state ${rb.state} (${rb.why})`); }
     const unmarked = expectFailUnmarked(q);
     if (unmarked.length) problems.push(`${at}: note says FAIL by design but no expectFail: true: ${unmarked.join(', ')}`);
     try {
@@ -419,6 +437,15 @@ function selfCheck() {
     assert.equal(binStateOf({ binState: 'apex', binStage: bad }, ST).problems.length, 1, `bad binStage ${JSON.stringify(bad)}`);
   assert.match(binStateOf({ binStage: {} }, ST).problems[0], /binStage without binState/);
   assert.ok(['apex', 'apex-rewind', 'apex-oop-atlas'].every(k => k in STATES), 'turbo-compat names');
+  // which state, and the fork warning
+  const own = { from: 'own' as const, why: 'built' }, main = { from: 'main' as const, why: "the main checkout's" }, none = { from: 'none' as const, why: 'not built' };
+  assert.deepEqual([binChoice(null, 'auto', own, false).state, binChoice(null, 'auto', main, false).state, binChoice(null, 'off', main, true).state], ['apex-rewind', 'apex-rewind', 'apex'], 'worktree borrows the main exe');
+  assert.match(binChoice(null, 'auto', none, true).warn, /wants the fork build \(rewind auto\), gets plain apex: rewind tool not built/);
+  assert.equal(binChoice(null, 'auto', none, true).state, 'apex');
+  assert.equal(binChoice(null, 'off', none, false).warn, '', 'rewind off: plain apex by design');
+  assert.match(binChoice('apex-oop-atlas', 'off', none, false).warn, /PR158 fallback/);
+  assert.equal(binChoice('apex-oop-atlas', 'off', none, true).warn, '', 'folded: the fork install has the host');
+  assert.deepEqual(binChoice('apex-rewind', 'off', none, false), { state: 'apex-rewind', why: 'binState', warn: '' });
   assert.match(sh, /st=\$\(\$NP --bin-state \$q --wt \$w --stage < \/dev\/null 2>&1\) \|\| \{ mk "SKIPPED/, 'state from night-plan, refused = skipped');
   assert.ok(!/case "\$st"/.test(sh), 'no apex|apex-rewind whitelist forcing apex');
   assert.ok(sh.indexOf('$TC state $D $st') < sh.indexOf('queue.ts $q "$@"') && sh.indexOf('queue.ts $q "$@"') < sh.indexOf('$TC state $D apex >'), 'state before the queue, apex after');
@@ -483,10 +510,15 @@ if (values['bin-state']) { // chain side: print the queue's Bin state (last line
   const qf = values['bin-state'], wt = values.wt ?? M, b = binStateOf(JSON.parse(readFileSync(qf, 'utf8')));
   const refuse = (why: string) => { console.log(`refused: ${why}`); process.exit(1); };
   if (b.problems.length) refuse(b.problems.join('; '));
-  if (!b.state) { // not declared: the worktree's rewind rule (old branches without queue-rewind.ts: apex)
-    let st = 'apex';
-    try { st = execFileSync(process.execPath, ['--no-warnings', 'tools/harness/queue-rewind.ts', 'state', qf], { cwd: wt, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], timeout: 60000 }).trim().split(/\r?\n/).pop() ?? 'apex'; } catch { /* apex */ }
-    console.log(st === 'apex-rewind' ? st : 'apex'); process.exit(0);
+  const rb = resolveBin(JSON.parse(readFileSync(qf, 'utf8')), wt);
+  if (rb.warn) console.log(`WARN ${rb.warn}`);
+  // a worktree without the rewind tool gets the main checkout's (same sources): copied in, so queue.ts of any branch finds it
+  if (values.stage && rb.state === 'apex-rewind' && rb.exe.from === 'main') {
+    const to = join(rewindDir(wt), 'out', 'rewind-spike.exe'), want = fileSha(rb.exe.exe);
+    mkdirSync(dirname(to), { recursive: true }); copyFileSync(rb.exe.exe, to);
+    if (fileSha(to) !== want) refuse(`rewind tool copy ${to}: read-back differs`);
+    utimesSync(to, new Date(), new Date()); // newer than the worktree's sources: queue.ts's stale check
+    console.log(`rewind tool from the main checkout (${want.slice(0, 12)}) -> ${to}`);
   }
   if (values.stage) for (const f of b.stage) {
     const from = join(OWN, f.from), to = join(OWN, f.to);
@@ -495,7 +527,7 @@ if (values['bin-state']) { // chain side: print the queue's Bin state (last line
     if (fileSha(to) !== f.sha256) refuse(`binStage ${f.to}: read-back differs`);
     console.log(`staged ${f.to} (${f.sha256.slice(0, 12)})`);
   }
-  console.log(b.state); process.exit(0);
+  console.log(rb.state); process.exit(0);
 }
 if (values.watch) await watchCmd(values.watch);
 const pf = values.check ?? values.write ?? values.start;

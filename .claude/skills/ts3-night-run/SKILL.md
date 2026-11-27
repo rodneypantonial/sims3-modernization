@@ -36,7 +36,9 @@ Plan file: `{ "night": "night-1125", "cutoff": "07:45", "rgbOffUntil": "09:00", 
   EXIT trap releases it
 - waits for TS3W.exe and the running job to end; main checkout on master; Bin snapshot + `trap restore EXIT` (Bin state per queue:
   queue key `binState` (a `turbo-compat.ts` state, unknown refused = skipped; `binStage` files copied + sha256 checked first),
-  else `queue-rewind.ts state` -> apex or apex-rewind; Bin back to apex after a non-apex queue; bridge only, no DXVK arms)
+  else rewind auto -> apex-rewind when the worktree has the rewind tool (its own, or the main checkout's built from the same
+  sources, copied in), else apex; `--check` WARNs when a queue that wants the fork gets plain apex or the PR158 fallback of
+  apex-oop-atlas (= apex-rewind with the fork ts3wrap.exe + atlas-oop.dll); Bin back to apex after a non-apex queue; bridge only)
 - per queue: dry-run (refused = skipped), agent copied into the worktree's `build/ts3agent.package` and put back after,
   `timeout` at 2x est (>= 30 min), skip on timeout / error / refusal, no queue starts past the cutoff
 - one rerun of the FAIL / VOID / CRASH jobs only (`--only`), never the whole queue, never expectFail jobs
