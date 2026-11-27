@@ -146596,7 +146596,7 @@
   {
     "id": "atlas-water-frames",
     "memory": true,
-    "save": "menu",
+    "save": "AtlasStripSet.world",
     "bug": "Boundless Atlas docs/030 G-680 / G-681: frame cost of the sea rebuild in the R-9 step and of clamped sea tiles, SeaWindow=0 against 1",
     "fix": "atlas.asi [Rebase] SeaWindow / SeaRange / SeaLocal per job (default 0)",
     "note": "Never run (written 2026-11-27). Runs inside a profile window that loaded AtlasStripSet.world itself (queue run.profile.loadWorld): the rebase group wait, slidecheck -256 0 and the real slide -256 0 of atlas-rebase-r9-compare-window (StripProve=1, test only), one camera pose and a camera_sweep for the per-segment frame times. Household rule: a new game in a generated world with no household; nothing touches a household Sim.",
