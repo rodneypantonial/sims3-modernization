@@ -101,3 +101,5 @@
 #   viewerridehooks viewerridehookshadow
 # far features (docs/358, 2026-11-26), default off, NOT RUN: FarHold parked-lot hook, FarLight pulse skip, their shadows and the pulse probe:
 #   farhold farholdshadow farobj farobjlight farobjshadow farobjpulseprobe
+# Dalexlol PR #711 (import 2026-11-27), default off by choice: household-only timing change (a new action of an idle household or selected Sim starts up to 10-20 ticks sooner), storm A/B only, no forced repro (docs/686 §23):
+#   queuewake queuewakelog
