@@ -1,5 +1,5 @@
 {
-  "note": "atlas-predict-1127: Boundless Atlas docs/050 predictive staged streaming (PS-8), feature/predictive-streaming-1127. Three jobs on Sunset Valley new games, order matters: the born off arm writes the skip list (setup), then arm A (Predict=0, reactive) and arm B (Predict=1) of the born route visit. M-2 smoke = arm B's read-back lines (native start line and script-on line with the same values, stream group registered, summary with plans >= 1 and faults 0); M-3 = arms A vs B on the visit (household wait from the born pagein lines; arm C HorizonS=10 and the M-4 dense-downtown world wait for recorded tracks). Needs queue key extraAsi, game-copy/atlas-predict-1127/atlas.asi (sha256 pinned) and game-copy/mod-sets/atlas-predict-1127. Dry run only; not run (written 2026-11-27).",
+  "note": "atlas-main18 repin (2026-11-27): Atlas main 0.3.19 (boundless-atlas 91f004e), asi d09ee22f, oop plugin 08f6bb06, script half atlas-main18-1127. atlas-predict-1127: Boundless Atlas docs/050 predictive staged streaming (PS-8), feature/predictive-streaming-1127. Three jobs on Sunset Valley new games, order matters: the born off arm writes the skip list (setup), then arm A (Predict=0, reactive) and arm B (Predict=1) of the born route visit. M-2 smoke = arm B's read-back lines (native start line and script-on line with the same values, stream group registered, summary with plans >= 1 and faults 0); M-3 = arms A vs B on the visit (household wait from the born pagein lines; arm C HorizonS=10 and the M-4 dense-downtown world wait for recorded tracks). Needs queue key extraAsi, game-copy/atlas-predict-1127/atlas.asi (sha256 pinned) and game-copy/mod-sets/atlas-predict-1127. Dry run only; not run (written 2026-11-27).",
   "agentPackage": "game-copy/ts3agent.package.m1126c",
   "stopQueueOnFail": true,
   "regexCases": {
@@ -29,22 +29,27 @@
         "p1 self-check: FAIL (30 checks, 1 failed), page format version 1, header 64 bytes"
       ]
     },
-    "^atlas:born start version 2 BornPaged=0 Verbose=0 self-check PASS: off$": {
+    "^atlas:born start version 4 BornPaged=0 Verbose=0 self-check PASS: off$": {
       "match": [
-        "atlas:born start version 2 BornPaged=0 Verbose=0 self-check PASS: off"
+        "atlas:born start version 4 BornPaged=0 Verbose=0 self-check PASS: off"
       ],
       "noMatch": [
         "atlas:born start version 1 BornPaged=0 Verbose=0 self-check PASS: off",
-        "atlas:born start version 2 BornPaged=1 Verbose=0 self-check PASS: on, lot vtable +0x24 slot 0x0106528C 0x00C70320 -> born thunk, read back ok"
+        "atlas:born start version 2 BornPaged=1 Verbose=0 self-check PASS: on, lot vtable +0x24 slot 0x0106528C 0x00C70320 -> born thunk, read back ok",
+        "atlas:born start version 2 BornPaged=0 Verbose=0 self-check PASS: off",
+        "atlas:born start version 4 BornPaged=1 Verbose=0 self-check PASS: on, lot vtable +0x24 slot 0x0106528C 0x00C70320 -> born thunk, read back ok"
       ]
     },
-    "^atlas:born start version 2 BornPaged=1 Verbose=0 self-check PASS: on, lot vtable \\+0x24 slot 0x0106528C 0x00C70320 -> born thunk, read back ok$": {
+    "^atlas:born start version 4 BornPaged=1 Verbose=0 self-check PASS: on, lot vtable \\+0x24 slot 0x0106528C 0x00C70320 -> born thunk, read back ok$": {
       "match": [
-        "atlas:born start version 2 BornPaged=1 Verbose=0 self-check PASS: on, lot vtable +0x24 slot 0x0106528C 0x00C70320 -> born thunk, read back ok"
+        "atlas:born start version 4 BornPaged=1 Verbose=0 self-check PASS: on, lot vtable +0x24 slot 0x0106528C 0x00C70320 -> born thunk, read back ok"
       ],
       "noMatch": [
         "atlas:born start version 2 BornPaged=1 Verbose=0 self-check PASS: SKIP slot does not hold the expected function (another module's hook or another build)",
-        "atlas:born start version 2 BornPaged=0 Verbose=0 self-check PASS: off"
+        "atlas:born start version 2 BornPaged=0 Verbose=0 self-check PASS: off",
+        "atlas:born start version 2 BornPaged=1 Verbose=0 self-check PASS: on, lot vtable +0x24 slot 0x0106528C 0x00C70320 -> born thunk, read back ok",
+        "atlas:born start version 4 BornPaged=1 Verbose=0 self-check PASS: SKIP slot does not hold the expected function (another module's hook or another build)",
+        "atlas:born start version 4 BornPaged=0 Verbose=0 self-check PASS: off"
       ]
     },
     "^patches: born installed \\(": {
@@ -187,13 +192,15 @@
         "atlas:icalls born: 10 registered 0 ms after start of wait (domain 0x0A1B2C3D), group 8 flag set"
       ]
     },
-    "^atlas 0\\.3\\.15 .*\\bborn=2\\b.* built .*, TS3W\\.exe link stamp 0x[0-9A-F]{8}$": {
+    "^atlas 0\\.3\\.19 p1=2 loadA=4 w8192=1 rings=2 fz=3 rebase=12 oop=3 seed=2 born=4 tiles=1 paint=1 heights=1 fd=2 lr=1 built .*, TS3W\\.exe link stamp 0x[0-9A-F]{8}$": {
       "match": [
-        "atlas 0.3.15 p1=1 loadA=0 w8192=0 rings=0 fz=0 rebase=0 oop=0 seed=0 born=2 tiles=0 paint=0 heights=0 built Nov 27 2026 08:00:00, TS3W.exe link stamp 0x4E5B1A2C"
+        "atlas 0.3.19 p1=2 loadA=4 w8192=1 rings=2 fz=3 rebase=12 oop=3 seed=2 born=4 tiles=1 paint=1 heights=1 fd=2 lr=1 built Nov 27 2026 08:00:00, TS3W.exe link stamp 0x4E5B1A2C"
       ],
       "noMatch": [
         "atlas 0.3.11 p1=1 loadA=0 w8192=0 rings=0 fz=0 rebase=0 oop=0 seed=0 born=2 tiles=0 paint=0 heights=0 built Nov 27 2026 08:00:00, TS3W.exe link stamp 0x4E5B1A2C",
-        "atlas 0.3.15 p1=1 loadA=0 w8192=0 rings=0 fz=0 rebase=0 oop=0 seed=0 born=0 tiles=0 paint=0 heights=0 built Nov 27 2026 08:00:00, TS3W.exe link stamp 0x4E5B1A2C"
+        "atlas 0.3.15 p1=1 loadA=0 w8192=0 rings=0 fz=0 rebase=0 oop=0 seed=0 born=0 tiles=0 paint=0 heights=0 built Nov 27 2026 08:00:00, TS3W.exe link stamp 0x4E5B1A2C",
+        "atlas 0.3.15 p1=1 loadA=0 w8192=0 rings=0 fz=0 rebase=0 oop=0 seed=0 born=2 tiles=0 paint=0 heights=0 built Nov 27 2026 08:00:00, TS3W.exe link stamp 0x4E5B1A2C",
+        "atlas 0.3.18 p1=2 loadA=4 w8192=1 rings=2 fz=3 rebase=12 oop=3 seed=2 born=4 tiles=1 paint=1 heights=1 fd=2 lr=1 built Nov 27 2026 08:00:00, TS3W.exe link stamp 0x4E5B1A2C"
       ]
     },
     "^atlas:icalls born: \\d+ registered \\d+ ms after start of wait \\(domain 0x[0-9A-F]{8}\\), group 8 flag set$": {
@@ -301,15 +308,15 @@
       "asi": "game-copy/ts3native.asi.m1126c",
       "iniBase": "game-copy/ts3native.ini.m1126c",
       "fixesPackage": "game-copy/ts3fixes.package.m1126c",
-      "pinReason": "Boundless Atlas feature/predictive-streaming-1127 (docs/050 PS-1..PS-6, Atlas main 212e136 0.3.15 merged): game-copy/atlas-predict-1127/atlas.asi (sha256 9fd045e86215d9f5e6d19e6a91b90d961b19e79a4dc4cc74b419c5ba0333170c, oop dll as atlas-main13) and game-copy/mod-sets/atlas-predict-1127 (atlas.package sha256 07cf49e8c00f2e09ee19faf6da4298d2a136f5a2eada8379d0c3f30ec4068b57). Master set m1126c as atlas-born-paged-1126. The stream internal calls are group 12 'stream'; Predict.cs asks AtlasNative.Has(kStream) before any call.",
-      "modSet": "game-copy/mod-sets/atlas-predict-1127",
+      "pinReason": "Repinned 2026-11-27 to Atlas main 0.3.19 (boundless-atlas 91f004e: 0.3.18 91e12c0 plus the config probe fix, docs/052 §3.1): game-copy/atlas-main18b-1127/atlas.asi (sha256 d09ee22f1e2881db475ae4f9dc0a63f4805b12e8f8ff8f13ca0d1d963f6ff2fd), oop plugin game-copy/atlas-main18b-1127/atlas-oop.dll (sha256 08f6bb06d8250e7f2acd31c7e29674d8a9e11d77a49565b39226df2b5083d7e5), script half game-copy/mod-sets/atlas-main18-1127 (atlas.package sha256 770dd71098564d8271f5f8834489a176a7643f1f2efc3387631a2a5734795ae6). Before: Boundless Atlas feature/predictive-streaming-1127 (docs/050 PS-1..PS-6, Atlas main 212e136 0.3.15 merged): game-copy/atlas-predict-1127/atlas.asi (sha256 9fd045e86215d9f5e6d19e6a91b90d961b19e79a4dc4cc74b419c5ba0333170c, oop dll as atlas-main13) and game-copy/mod-sets/atlas-predict-1127 (atlas.package sha256 07cf49e8c00f2e09ee19faf6da4298d2a136f5a2eada8379d0c3f30ec4068b57). Master set m1126c as atlas-born-paged-1126. The stream internal calls are group 12 'stream'; Predict.cs asks AtlasNative.Has(kStream) before any call.",
+      "modSet": "game-copy/mod-sets/atlas-main18-1127",
       "rewind": false,
       "noiseCheck": false,
       "scriptErrorsMax": 0,
       "timeoutMin": 30,
       "extraAsi": {
-        "asi": "game-copy/atlas-predict-1127/atlas.asi",
-        "sha256": "9fd045e86215d9f5e6d19e6a91b90d961b19e79a4dc4cc74b419c5ba0333170c",
+        "asi": "game-copy/atlas-main18b-1127/atlas.asi",
+        "sha256": "d09ee22f1e2881db475ae4f9dc0a63f4805b12e8f8ff8f13ca0d1d963f6ff2fd",
         "ini": {
           "WorldSize.PhysicsRootM": 0,
           "PagedLots.Probe": 1,
@@ -318,12 +325,12 @@
           "Stream.Predict": 0
         },
         "logRequire": {
-          "^atlas 0\\.3\\.15 .*\\bborn=2\\b.* built .*, TS3W\\.exe link stamp 0x[0-9A-F]{8}$": 1,
+          "^atlas 0\\.3\\.19 p1=2 loadA=4 w8192=1 rings=2 fz=3 rebase=12 oop=3 seed=2 born=4 tiles=1 paint=1 heights=1 fd=2 lr=1 built .*, TS3W\\.exe link stamp 0x[0-9A-F]{8}$": 1,
           "^atlas:icalls born: \\d+ registered \\d+ ms after start of wait \\(domain 0x[0-9A-F]{8}\\), group 8 flag set$": 1,
           "^paged lots: probe on \\(Probe=1, FarM=250\\), [1-9]\\d* internal calls registered, ": 1,
           "^p1 self-check: PASS \\(\\d+ checks, 0 failed\\), page format version 1, header 64 bytes$": 1,
           "^atlas:born self-check: PASS \\(\\d+ checks, 0 failed\\)$": 1,
-          "^atlas:born start version 2 BornPaged=0 Verbose=0 self-check PASS: off$": 1,
+          "^atlas:born start version 4 BornPaged=0 Verbose=0 self-check PASS: off$": 1,
           "^p1: RESULT PASS born clean files \\d+$": 1,
           "^atlas:born mark-written lots=[1-9]\\d* born-skip\\\\Sunset_Valley\\.world\\.txt$": 1,
           "^p1: RESULT PASS born mark lots [1-9]\\d* objects [1-9]\\d* of \\d+ candidates$": 1,
@@ -354,15 +361,15 @@
       "asi": "game-copy/ts3native.asi.m1126c",
       "iniBase": "game-copy/ts3native.ini.m1126c",
       "fixesPackage": "game-copy/ts3fixes.package.m1126c",
-      "pinReason": "Boundless Atlas feature/predictive-streaming-1127 (docs/050 PS-1..PS-6, Atlas main 212e136 0.3.15 merged): game-copy/atlas-predict-1127/atlas.asi (sha256 9fd045e86215d9f5e6d19e6a91b90d961b19e79a4dc4cc74b419c5ba0333170c, oop dll as atlas-main13) and game-copy/mod-sets/atlas-predict-1127 (atlas.package sha256 07cf49e8c00f2e09ee19faf6da4298d2a136f5a2eada8379d0c3f30ec4068b57). Master set m1126c as atlas-born-paged-1126. The stream internal calls are group 12 'stream'; Predict.cs asks AtlasNative.Has(kStream) before any call.",
-      "modSet": "game-copy/mod-sets/atlas-predict-1127",
+      "pinReason": "Repinned 2026-11-27 to Atlas main 0.3.19 (boundless-atlas 91f004e: 0.3.18 91e12c0 plus the config probe fix, docs/052 §3.1): game-copy/atlas-main18b-1127/atlas.asi (sha256 d09ee22f1e2881db475ae4f9dc0a63f4805b12e8f8ff8f13ca0d1d963f6ff2fd), oop plugin game-copy/atlas-main18b-1127/atlas-oop.dll (sha256 08f6bb06d8250e7f2acd31c7e29674d8a9e11d77a49565b39226df2b5083d7e5), script half game-copy/mod-sets/atlas-main18-1127 (atlas.package sha256 770dd71098564d8271f5f8834489a176a7643f1f2efc3387631a2a5734795ae6). Before: Boundless Atlas feature/predictive-streaming-1127 (docs/050 PS-1..PS-6, Atlas main 212e136 0.3.15 merged): game-copy/atlas-predict-1127/atlas.asi (sha256 9fd045e86215d9f5e6d19e6a91b90d961b19e79a4dc4cc74b419c5ba0333170c, oop dll as atlas-main13) and game-copy/mod-sets/atlas-predict-1127 (atlas.package sha256 07cf49e8c00f2e09ee19faf6da4298d2a136f5a2eada8379d0c3f30ec4068b57). Master set m1126c as atlas-born-paged-1126. The stream internal calls are group 12 'stream'; Predict.cs asks AtlasNative.Has(kStream) before any call.",
+      "modSet": "game-copy/mod-sets/atlas-main18-1127",
       "rewind": false,
       "noiseCheck": false,
       "scriptErrorsMax": 0,
       "timeoutMin": 30,
       "extraAsi": {
-        "asi": "game-copy/atlas-predict-1127/atlas.asi",
-        "sha256": "9fd045e86215d9f5e6d19e6a91b90d961b19e79a4dc4cc74b419c5ba0333170c",
+        "asi": "game-copy/atlas-main18b-1127/atlas.asi",
+        "sha256": "d09ee22f1e2881db475ae4f9dc0a63f4805b12e8f8ff8f13ca0d1d963f6ff2fd",
         "ini": {
           "WorldSize.PhysicsRootM": 0,
           "PagedLots.Probe": 1,
@@ -371,12 +378,12 @@
           "Stream.Predict": 0
         },
         "logRequire": {
-          "^atlas 0\\.3\\.15 .*\\bborn=2\\b.* built .*, TS3W\\.exe link stamp 0x[0-9A-F]{8}$": 1,
+          "^atlas 0\\.3\\.19 p1=2 loadA=4 w8192=1 rings=2 fz=3 rebase=12 oop=3 seed=2 born=4 tiles=1 paint=1 heights=1 fd=2 lr=1 built .*, TS3W\\.exe link stamp 0x[0-9A-F]{8}$": 1,
           "^atlas:icalls born: \\d+ registered \\d+ ms after start of wait \\(domain 0x[0-9A-F]{8}\\), group 8 flag set$": 1,
           "^paged lots: probe on \\(Probe=1, FarM=250\\), [1-9]\\d* internal calls registered, ": 1,
           "^p1 self-check: PASS \\(\\d+ checks, 0 failed\\), page format version 1, header 64 bytes$": 1,
           "^atlas:born self-check: PASS \\(\\d+ checks, 0 failed\\)$": 1,
-          "^atlas:born start version 2 BornPaged=1 Verbose=0 self-check PASS: on, lot vtable \\+0x24 slot 0x0106528C 0x00C70320 -> born thunk, read back ok$": 1,
+          "^atlas:born start version 4 BornPaged=1 Verbose=0 self-check PASS: on, lot vtable \\+0x24 slot 0x0106528C 0x00C70320 -> born thunk, read back ok$": 1,
           "^patches: born installed \\(": 1,
           "^atlas:born list world=born-skip\\\\Sunset_Valley\\.world\\.txt lots=[1-9]\\d*$": 1,
           "^atlas:born load-summary lots \\d+, skipped [1-9]\\d*, ": 1,
@@ -410,15 +417,15 @@
       "asi": "game-copy/ts3native.asi.m1126c",
       "iniBase": "game-copy/ts3native.ini.m1126c",
       "fixesPackage": "game-copy/ts3fixes.package.m1126c",
-      "pinReason": "Boundless Atlas feature/predictive-streaming-1127 (docs/050 PS-1..PS-6, Atlas main 212e136 0.3.15 merged): game-copy/atlas-predict-1127/atlas.asi (sha256 9fd045e86215d9f5e6d19e6a91b90d961b19e79a4dc4cc74b419c5ba0333170c, oop dll as atlas-main13) and game-copy/mod-sets/atlas-predict-1127 (atlas.package sha256 07cf49e8c00f2e09ee19faf6da4298d2a136f5a2eada8379d0c3f30ec4068b57). Master set m1126c as atlas-born-paged-1126. The stream internal calls are group 12 'stream'; Predict.cs asks AtlasNative.Has(kStream) before any call.",
-      "modSet": "game-copy/mod-sets/atlas-predict-1127",
+      "pinReason": "Repinned 2026-11-27 to Atlas main 0.3.19 (boundless-atlas 91f004e: 0.3.18 91e12c0 plus the config probe fix, docs/052 §3.1): game-copy/atlas-main18b-1127/atlas.asi (sha256 d09ee22f1e2881db475ae4f9dc0a63f4805b12e8f8ff8f13ca0d1d963f6ff2fd), oop plugin game-copy/atlas-main18b-1127/atlas-oop.dll (sha256 08f6bb06d8250e7f2acd31c7e29674d8a9e11d77a49565b39226df2b5083d7e5), script half game-copy/mod-sets/atlas-main18-1127 (atlas.package sha256 770dd71098564d8271f5f8834489a176a7643f1f2efc3387631a2a5734795ae6). Before: Boundless Atlas feature/predictive-streaming-1127 (docs/050 PS-1..PS-6, Atlas main 212e136 0.3.15 merged): game-copy/atlas-predict-1127/atlas.asi (sha256 9fd045e86215d9f5e6d19e6a91b90d961b19e79a4dc4cc74b419c5ba0333170c, oop dll as atlas-main13) and game-copy/mod-sets/atlas-predict-1127 (atlas.package sha256 07cf49e8c00f2e09ee19faf6da4298d2a136f5a2eada8379d0c3f30ec4068b57). Master set m1126c as atlas-born-paged-1126. The stream internal calls are group 12 'stream'; Predict.cs asks AtlasNative.Has(kStream) before any call.",
+      "modSet": "game-copy/mod-sets/atlas-main18-1127",
       "rewind": false,
       "noiseCheck": false,
       "scriptErrorsMax": 0,
       "timeoutMin": 30,
       "extraAsi": {
-        "asi": "game-copy/atlas-predict-1127/atlas.asi",
-        "sha256": "9fd045e86215d9f5e6d19e6a91b90d961b19e79a4dc4cc74b419c5ba0333170c",
+        "asi": "game-copy/atlas-main18b-1127/atlas.asi",
+        "sha256": "d09ee22f1e2881db475ae4f9dc0a63f4805b12e8f8ff8f13ca0d1d963f6ff2fd",
         "ini": {
           "WorldSize.PhysicsRootM": 0,
           "PagedLots.Probe": 1,
@@ -427,12 +434,12 @@
           "Stream.Predict": 1
         },
         "logRequire": {
-          "^atlas 0\\.3\\.15 .*\\bborn=2\\b.* built .*, TS3W\\.exe link stamp 0x[0-9A-F]{8}$": 1,
+          "^atlas 0\\.3\\.19 p1=2 loadA=4 w8192=1 rings=2 fz=3 rebase=12 oop=3 seed=2 born=4 tiles=1 paint=1 heights=1 fd=2 lr=1 built .*, TS3W\\.exe link stamp 0x[0-9A-F]{8}$": 1,
           "^atlas:icalls born: \\d+ registered \\d+ ms after start of wait \\(domain 0x[0-9A-F]{8}\\), group 8 flag set$": 1,
           "^paged lots: probe on \\(Probe=1, FarM=250\\), [1-9]\\d* internal calls registered, ": 1,
           "^p1 self-check: PASS \\(\\d+ checks, 0 failed\\), page format version 1, header 64 bytes$": 1,
           "^atlas:born self-check: PASS \\(\\d+ checks, 0 failed\\)$": 1,
-          "^atlas:born start version 2 BornPaged=1 Verbose=0 self-check PASS: on, lot vtable \\+0x24 slot 0x0106528C 0x00C70320 -> born thunk, read back ok$": 1,
+          "^atlas:born start version 4 BornPaged=1 Verbose=0 self-check PASS: on, lot vtable \\+0x24 slot 0x0106528C 0x00C70320 -> born thunk, read back ok$": 1,
           "^patches: born installed \\(": 1,
           "^atlas:born list world=born-skip\\\\Sunset_Valley\\.world\\.txt lots=[1-9]\\d*$": 1,
           "^atlas:born load-summary lots \\d+, skipped [1-9]\\d*, ": 1,
