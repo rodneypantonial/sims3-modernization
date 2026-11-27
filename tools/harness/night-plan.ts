@@ -15,8 +15,9 @@
 // "binStage" { "game-copy/<dest>": { "from": "game-copy/<src>", "sha256": "<hex>" } } the files the chain copies into that state's
 // source folder first (game-copy of this checkout, where turbo-compat.ts reads; each read back by sha256).
 // Without binState: apex-rewind when the queue has rewind auto and the worktree has the rewind tool, its own or (sources sha256
-// equal) the main checkout's, which --stage copies in; else apex. --check warns when a queue that wants the fork gets plain apex
-// (or apex-oop-atlas on the PR158 fallback). The chain sets the state before a queue (and its rerun), Bin back to apex after it.
+// equal) the main checkout's, which --stage copies in; else apex. apex and every state but base / turbo / apex-stock are our fork
+// build (turbo-compat.ts): --check and --bin-state refuse them while the fork install of FORK.sha is missing or stale (no stock
+// fallback), and --check notes the asi each queue gets. The chain sets the state before a queue (and its rerun), apex after it.
 //
 // Chain lock (2026-11-27): two chains started with --start could both pass nogame / wait-job-end in the gap between one
 // chain's queues and run together. Each chain takes probe-out/queue/night-chain.lock (O_EXCL create) before its checks and
@@ -42,7 +43,7 @@ import { parseArgs } from 'node:util';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { loadDb, packageTuning } from '../builds.ts';
-import { forkHost, STATES } from '../turbo-compat.ts';
+import { FORK, forkInstallProblem, STATES, STOCK_STATES } from '../turbo-compat.ts';
 import { queueRewind } from './queue-rewind.ts';
 import { pickRewindExe } from './rewind-smoke.ts';
 
@@ -115,18 +116,26 @@ export function binStateOf(q: any, states = Object.keys(STATES)): { state: strin
   return { state: problems.length ? null : s ?? null, stage, problems };
 }
 const fileSha = (p: string) => createHash('sha256').update(readFileSync(p)).digest('hex');
-// the state a queue gets, and a warning when it wants our Apex fork (rewind auto, binState apex-rewind / apex-oop-atlas) but gets
-// plain apex or the PR158 fallback. rewindExe: where the worktree's rewind tool comes from (pickRewindExe in rewind-smoke.ts)
-export function binChoice(declared: string | null, rewind: 'auto' | 'off', rewindExe: { from: 'own' | 'main' | 'none'; why: string }, host: boolean): { state: string; why: string; warn: string } {
-  if (declared) return { state: declared, why: 'binState', warn: declared === 'apex-oop-atlas' && !host ? 'wants the fork build, gets apex-oop-atlas on the PR158 fallback (the fork install has no ts3wrap.exe: install-copy)' : '' };
-  if (rewind !== 'auto') return { state: 'apex', why: 'no binState, rewind off', warn: '' };
-  if (rewindExe.from === 'none') return { state: 'apex', why: 'rewind auto', warn: `wants the fork build (rewind auto), gets plain apex: rewind tool ${rewindExe.why}` };
-  return { state: 'apex-rewind', why: `rewind auto, rewind tool ${rewindExe.from === 'own' ? 'built here' : rewindExe.why}`, warn: '' };
+// the state a queue gets; problem: it needs the fork install (every state but STOCK_STATES, Rodney 11-19: tests run on our fork
+// build) and that is not ready (forkProblem from turbo-compat); warn: rewind auto without a rewind tool (fork build, fresh starts)
+export function binChoice(declared: string | null, rewind: 'auto' | 'off', rewindExe: { from: 'own' | 'main' | 'none'; why: string }, forkProblem: string): { state: string; why: string; warn: string; problem: string } {
+  const c = declared ? { state: declared, why: 'binState', warn: '' }
+    : rewind !== 'auto' ? { state: 'apex', why: 'no binState, rewind off', warn: '' }
+    : rewindExe.from === 'none' ? { state: 'apex', why: 'rewind auto', warn: `rewind auto but no rewind tool (${rewindExe.why}): apex, every job starts fresh` }
+    : { state: 'apex-rewind', why: `rewind auto, rewind tool ${rewindExe.from === 'own' ? 'built here' : rewindExe.why}`, warn: '' };
+  return { ...c, problem: !STOCK_STATES.has(c.state) && forkProblem ? `Bin state ${c.state} needs the fork install of FORK.sha, not ready (${forkProblem}): run node tools/turbo-compat.ts install-copy` : '' };
+}
+// the Apex asi a state puts in Bin: the fork install's (fork.json asi), stock Apex, or none
+function apexAsiOf(state: string): string {
+  if (state === 'base' || state === 'turbo') return 'no Apex';
+  if (state === 'apex-stock') return 'stock Apex (latest release)';
+  if (state === 'apex-oop') return 'PR158 asi (game-copy/apex-oop-test)';
+  try { const fj = JSON.parse(readFileSync(join(OWN, 'game-copy', 'rewind-bridge-1119', 'install', 'fork.json'), 'utf8')); return `ApexRadiance.asi ${String(fj.asi).slice(0, 12)} (fork ${String(fj.sha).slice(0, 8)})`; } catch { return 'fork install missing'; }
 }
 const rewindDir = (root: string) => join(root, 'tools', 'harness', 'rewind');
 function resolveBin(q: any, wt: string) {
   const exe = pickRewindExe(rewindDir(wt), rewindDir(M));
-  return { ...binChoice(binStateOf(q).state, queueRewind(q), exe, forkHost()), exe };
+  return { ...binChoice(binStateOf(q).state, queueRewind(q), exe, forkInstallProblem()), exe };
 }
 export const queueTimeout = (est: number) => Math.max(30, 2 * est);
 // next local HH:MM after `now`
@@ -261,9 +270,14 @@ export function preflight(plan: Plan, now = new Date()): { problems: string[]; n
     if (bs.state) { // the state's own sources (the chain's apex-unz comes at snapshot; staged files at the queue start)
       const staged = new Set(bs.stage.map(f => resolve(OWN, f.to)));
       for (const src of Object.values(STATES[bs.state]('\0unz'))) if (src && !src.startsWith('\0unz') && !staged.has(resolve(src)) && !existsSync(src)) problems.push(`${at}: Bin state ${bs.state}: ${src} missing`);
-      notes.push(`${at}: Bin state ${bs.state}${bs.stage.length ? `, stages ${bs.stage.length} file(s)` : ''}`);
+      if (bs.stage.length) notes.push(`${at}: binStage ${bs.stage.length} file(s)`);
     }
-    if (!bs.problems.length) { const rb = resolveBin(q, wt); if (rb.warn) notes.push(`${at}: WARN ${rb.warn}`); else if (!bs.state) notes.push(`${at}: Bin state ${rb.state} (${rb.why})`); }
+    if (!bs.problems.length) {
+      const rb = resolveBin(q, wt);
+      if (rb.problem) problems.push(`${at}: ${rb.problem}`);
+      if (rb.warn) notes.push(`${at}: WARN ${rb.warn}`);
+      notes.push(`${at}: Bin state ${rb.state} (${rb.why}): ${apexAsiOf(rb.state)}`);
+    }
     const unmarked = expectFailUnmarked(q);
     if (unmarked.length) problems.push(`${at}: note says FAIL by design but no expectFail: true: ${unmarked.join(', ')}`);
     try {
@@ -437,15 +451,16 @@ function selfCheck() {
     assert.equal(binStateOf({ binState: 'apex', binStage: bad }, ST).problems.length, 1, `bad binStage ${JSON.stringify(bad)}`);
   assert.match(binStateOf({ binStage: {} }, ST).problems[0], /binStage without binState/);
   assert.ok(['apex', 'apex-rewind', 'apex-oop-atlas'].every(k => k in STATES), 'turbo-compat names');
-  // which state, and the fork warning
+  // which state; the fork install is required (no stock fallback); rewind auto without a tool = fork apex, fresh starts
   const own = { from: 'own' as const, why: 'built' }, main = { from: 'main' as const, why: "the main checkout's" }, none = { from: 'none' as const, why: 'not built' };
-  assert.deepEqual([binChoice(null, 'auto', own, false).state, binChoice(null, 'auto', main, false).state, binChoice(null, 'off', main, true).state], ['apex-rewind', 'apex-rewind', 'apex'], 'worktree borrows the main exe');
-  assert.match(binChoice(null, 'auto', none, true).warn, /wants the fork build \(rewind auto\), gets plain apex: rewind tool not built/);
-  assert.equal(binChoice(null, 'auto', none, true).state, 'apex');
-  assert.equal(binChoice(null, 'off', none, false).warn, '', 'rewind off: plain apex by design');
-  assert.match(binChoice('apex-oop-atlas', 'off', none, false).warn, /PR158 fallback/);
-  assert.equal(binChoice('apex-oop-atlas', 'off', none, true).warn, '', 'folded: the fork install has the host');
-  assert.deepEqual(binChoice('apex-rewind', 'off', none, false), { state: 'apex-rewind', why: 'binState', warn: '' });
+  assert.deepEqual([binChoice(null, 'auto', own, '').state, binChoice(null, 'auto', main, '').state, binChoice(null, 'off', main, '').state], ['apex-rewind', 'apex-rewind', 'apex'], 'worktree borrows the main exe');
+  assert.match(binChoice(null, 'auto', none, '').warn, /rewind auto but no rewind tool \(not built\): apex, every job starts fresh/);
+  assert.equal(binChoice(null, 'off', none, '').warn, '', 'rewind off: apex (the fork build) by design');
+  assert.match(binChoice(null, 'off', none, 'no fork.json').problem, /^Bin state apex needs the fork install of FORK.sha, not ready \(no fork.json\): run node tools\/turbo-compat.ts install-copy$/, 'no stock fallback');
+  assert.ok(binChoice('apex-oop-atlas', 'off', none, 'x').problem && binChoice('apex-rewind', 'off', none, 'x').problem);
+  assert.equal(binChoice('apex-stock', 'off', none, 'x').problem, '', 'stock only as the opt-in state');
+  assert.deepEqual(binChoice('apex-rewind', 'off', none, ''), { state: 'apex-rewind', why: 'binState', warn: '', problem: '' });
+  assert.ok(FORK.sha.length === 40);
   assert.match(sh, /st=\$\(\$NP --bin-state \$q --wt \$w --stage < \/dev\/null 2>&1\) \|\| \{ mk "SKIPPED/, 'state from night-plan, refused = skipped');
   assert.ok(!/case "\$st"/.test(sh), 'no apex|apex-rewind whitelist forcing apex');
   assert.ok(sh.indexOf('$TC state $D $st') < sh.indexOf('queue.ts $q "$@"') && sh.indexOf('queue.ts $q "$@"') < sh.indexOf('$TC state $D apex >'), 'state before the queue, apex after');
@@ -511,6 +526,7 @@ if (values['bin-state']) { // chain side: print the queue's Bin state (last line
   const refuse = (why: string) => { console.log(`refused: ${why}`); process.exit(1); };
   if (b.problems.length) refuse(b.problems.join('; '));
   const rb = resolveBin(JSON.parse(readFileSync(qf, 'utf8')), wt);
+  if (rb.problem) refuse(rb.problem);
   if (rb.warn) console.log(`WARN ${rb.warn}`);
   // a worktree without the rewind tool gets the main checkout's (same sources): copied in, so queue.ts of any branch finds it
   if (values.stage && rb.state === 'apex-rewind' && rb.exe.from === 'main') {
