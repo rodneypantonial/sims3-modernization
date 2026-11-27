@@ -172,6 +172,15 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kLineSwitch value="True" />
     <kLineSwitchHh value="False" />
     <kLineSwitchLog value="False" />
+    <kRhSkipUnseen value="True" />
+    <kRhSkipHhUnseen value="False" />
+    <kLineSwitchPc value="False" />
+    <kBookSkipUnseen value="True" />
+    <kBookSkipHhUnseen value="False" />
+    <kGymTwin value="True" />
+    <kServingShareHhUnseen value="False" />
+    <kSlideHang value="False" />
+    <kSlideHangHh value="False" />
     <kLineSwitchMinutes value="2" />
     <kSafeSpotYield value="False" />
     <kSafeSpotPlanYield value="True" />
