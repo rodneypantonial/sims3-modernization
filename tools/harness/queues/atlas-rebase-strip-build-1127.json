@@ -1,5 +1,5 @@
 {
-  "note": "atlas-rebase-strip-build-1127: Boundless Atlas docs/022 §8.8.15 rebase R-9 (entered-strip builder with EA's per-cell teardown and load-time build; the gate refuses in this build: no database answers the entered keys, no strip pack (StripPack empty), so one-way slides stay refused), boundless-atlas branch feature/rebase-terrain-slide-1127 at 647ded8 (Atlas 0.3.15 + R-8 + R-9, rebase=8). Two jobs: Sunset Valley slidechecks east / north / west (dry run), and our generated AtlasStrip_8192.world with two slidechecks and one real one-way 'rebase slide -256 0', refused before any write. Needs the queue key extraAsi (queue.ts from 60310925f or later; dry run validated with bugfix/atlas-main13-repin-1127's queue.ts), game-copy/atlas-r9b-1127/atlas.asi (sha256 pinned), game-copy/mod-sets/atlas-r9-1127 (managed half with rebase striphash) and, for job 2, AtlasStrip_8192.world installed. Dry run validated only; not run (written 2026-11-27). Repinned 2026-11-27 to boundless-atlas 000cede (game-copy/atlas-r9b-1127, mod set atlas-r9-1127): R-9 start line names the strip pack, plan lines carry the paged-shell count.",
+  "note": "atlas-rebase-strip-build-1127: Boundless Atlas docs/022 §8.8.15 rebase R-9 (entered-strip builder with EA's per-cell teardown and load-time build; the gate refuses in this build: no database answers the entered keys, no strip pack (StripPack empty), so one-way slides stay refused), boundless-atlas branch feature/rebase-terrain-slide-1127 at 647ded8 (Atlas 0.3.15 + R-8 + R-9, rebase=8). Two jobs: Sunset Valley slidechecks east / north / west (dry run), and our generated AtlasStrip_8192.world with two slidechecks and one real one-way 'rebase slide -256 0', refused before any write. Needs the queue key extraAsi (queue.ts from 60310925f or later; dry run validated with bugfix/atlas-main13-repin-1127's queue.ts), game-copy/atlas-r9b-1127/atlas.asi (sha256 pinned), game-copy/mod-sets/atlas-r9-1127 (managed half with rebase striphash) and, for job 2, AtlasStrip_8192.world installed. Dry run validated only; not run (written 2026-11-27). Repinned 2026-11-27 to boundless-atlas 7174381 (game-copy/atlas-r9b-1127, mod set atlas-r9-1127): R-9 start line names the strip pack, plan lines carry the paged-shell count.",
   "agentPackage": "game-copy/ts3agent.package.m1126",
   "stopQueueOnFail": false,
   "regexCases": {
@@ -482,12 +482,12 @@
       "ini": {
         "Rewind.Park": 1
       },
-      "pinReason": "master set m1126b (0.36.306-m1126b asi + ini, ts3fixes m1126b, agent m1126); no sims3-modernization code change in this lane. Job ini: Rewind.Park=1 (the gate parks the route worker through that channel); [MonoThread] Mode stays as m1126b ships it (1): the gate waits until that worker is idle. Extra module: boundless-atlas atlas.asi from feature/rebase-terrain-slide-1127 000cede (Atlas main 05a0e61 0.3.15 + R-8, rebase=7; game-copy/atlas-r9b-1127/atlas.asi, bytes pinned by extraAsi.sha256) and its script half as mod set game-copy/mod-sets/atlas-r9-1127 (atlas.package sha256 0e020f4ccf83e3a2dad063aa738c4cd87900f74b1283dec3422777824d4eb0f5, 'rebase slidecheck' command, build rebase-4 read back by the \"script half ready\" line).",
+      "pinReason": "master set m1126b (0.36.306-m1126b asi + ini, ts3fixes m1126b, agent m1126); no sims3-modernization code change in this lane. Job ini: Rewind.Park=1 (the gate parks the route worker through that channel); [MonoThread] Mode stays as m1126b ships it (1): the gate waits until that worker is idle. Extra module: boundless-atlas atlas.asi from feature/rebase-terrain-slide-1127 7174381 (Atlas main 05a0e61 0.3.15 + R-8, rebase=7; game-copy/atlas-r9b-1127/atlas.asi, bytes pinned by extraAsi.sha256) and its script half as mod set game-copy/mod-sets/atlas-r9-1127 (atlas.package sha256 0e020f4ccf83e3a2dad063aa738c4cd87900f74b1283dec3422777824d4eb0f5, 'rebase slidecheck' command, build rebase-4 read back by the \"script half ready\" line).",
       "save": "Baseline-SV",
       "timeoutMin": 30,
       "extraAsi": {
         "asi": "game-copy/atlas-r9b-1127/atlas.asi",
-        "sha256": "a4f846f8ba9a13a2f3403a4dbb208731c28f209b2a4fa172aee55cabe8d16e7d",
+        "sha256": "d84e9736de41fce80f10a0e7296ba78938fac3ae1905aac0d6c997d68140772d",
         "ini": {
           "WorldSize.PhysicsRootM": 0,
           "Rebase.Enable": 1,
@@ -573,7 +573,7 @@
       "defaultIni": {
         "Config.SceneQuadTree": "8192,512,8"
       },
-      "pinReason": "master set m1126b (0.36.306-m1126b asi + ini, ts3fixes m1126b, agent m1126); no sims3-modernization code change in this lane. Job ini: Rewind.Park=1 (the gate parks the route worker through that channel); [MonoThread] Mode stays as m1126b ships it (1): the gate waits until that worker is idle. Extra module: boundless-atlas atlas.asi from feature/rebase-terrain-slide-1127 000cede (Atlas main 05a0e61 0.3.15 + R-8, rebase=7; game-copy/atlas-r9b-1127/atlas.asi, bytes pinned by extraAsi.sha256) and its script half as mod set game-copy/mod-sets/atlas-r9-1127 (atlas.package sha256 0e020f4ccf83e3a2dad063aa738c4cd87900f74b1283dec3422777824d4eb0f5, 'rebase slidecheck' command, build rebase-4 read back by the \"script half ready\" line).",
+      "pinReason": "master set m1126b (0.36.306-m1126b asi + ini, ts3fixes m1126b, agent m1126); no sims3-modernization code change in this lane. Job ini: Rewind.Park=1 (the gate parks the route worker through that channel); [MonoThread] Mode stays as m1126b ships it (1): the gate waits until that worker is idle. Extra module: boundless-atlas atlas.asi from feature/rebase-terrain-slide-1127 7174381 (Atlas main 05a0e61 0.3.15 + R-8, rebase=7; game-copy/atlas-r9b-1127/atlas.asi, bytes pinned by extraAsi.sha256) and its script half as mod set game-copy/mod-sets/atlas-r9-1127 (atlas.package sha256 0e020f4ccf83e3a2dad063aa738c4cd87900f74b1283dec3422777824d4eb0f5, 'rebase slidecheck' command, build rebase-4 read back by the \"script half ready\" line).",
       "save": "menu",
       "gameArgs": [
         "-disablestoryprogression"
@@ -581,7 +581,7 @@
       "timeoutMin": 45,
       "extraAsi": {
         "asi": "game-copy/atlas-r9b-1127/atlas.asi",
-        "sha256": "a4f846f8ba9a13a2f3403a4dbb208731c28f209b2a4fa172aee55cabe8d16e7d",
+        "sha256": "d84e9736de41fce80f10a0e7296ba78938fac3ae1905aac0d6c997d68140772d",
         "ini": {
           "World8192.Routing": 1,
           "World8192.PaintIndex": 1,

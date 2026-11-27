@@ -1,5 +1,5 @@
 {
-  "note": "atlas-rebase-strip-compare-1127: Boundless Atlas docs/022 §8.8.16 R-9 live comparison (one-way slide plus strip build equals the world loaded at the shifted origin, hashes per structure), boundless-atlas feature/rebase-terrain-slide-1127 000cede (Atlas 0.3.15 + R-8 + R-9 grid half, rebase=8). Job 1 window half on the generated set AtlasStripSet, job 2 reference half on AtlasStrip_8192.world; then node tools/strip-compare.ts <job 1 atlas.log> <job 2 atlas.log>. Needs queue key extraAsi, game-copy/atlas-r9b-1127/atlas.asi (sha256 pinned), game-copy/mod-sets/atlas-r9-1127, AtlasStrip_8192.world and the AtlasStripSet set plus strip pack installed (see job 1 note). Dry run validated only; not run (written 2026-11-27).",
+  "note": "atlas-rebase-strip-compare-1127: Boundless Atlas docs/022 §8.8.16 R-9 live comparison (one-way slide plus strip build equals the world loaded at the shifted origin, hashes per structure), boundless-atlas feature/rebase-terrain-slide-1127 7174381 (Atlas 0.3.15 + R-8 + R-9 grid half, rebase=8). Job 1 window half on the generated set AtlasStripSet, job 2 reference half on AtlasStrip_8192.world; then node tools/strip-compare.ts <job 1 atlas.log> <job 2 atlas.log>. Needs queue key extraAsi, game-copy/atlas-r9b-1127/atlas.asi (sha256 pinned), game-copy/mod-sets/atlas-r9-1127, AtlasStrip_8192.world and the AtlasStripSet set plus strip pack installed (see job 1 note). Dry run validated only; not run (written 2026-11-27).",
   "agentPackage": "game-copy/ts3agent.package.m1126",
   "stopQueueOnFail": true,
   "regexCases": {
@@ -228,7 +228,7 @@
       "ini": {
         "Rewind.Park": 1
       },
-      "pinReason": "master set m1126b (0.36.306-m1126b asi + ini, ts3fixes m1126b, agent m1126); no sims3-modernization code change in this lane. Job ini: Rewind.Park=1; [MonoThread] Mode as m1126b ships it. Extra module: boundless-atlas feature/rebase-terrain-slide-1127 000cede (Atlas 0.3.15 + R-8 + R-9 grid half, rebase=8), game-copy/atlas-r9b-1127/atlas.asi (bytes pinned by extraAsi.sha256), script half as mod set game-copy/mod-sets/atlas-r9-1127 ('rebase striphash').",
+      "pinReason": "master set m1126b (0.36.306-m1126b asi + ini, ts3fixes m1126b, agent m1126); no sims3-modernization code change in this lane. Job ini: Rewind.Park=1; [MonoThread] Mode as m1126b ships it. Extra module: boundless-atlas feature/rebase-terrain-slide-1127 7174381 (Atlas 0.3.15 + R-8 + R-9 grid half, rebase=8), game-copy/atlas-r9b-1127/atlas.asi (bytes pinned by extraAsi.sha256), script half as mod set game-copy/mod-sets/atlas-r9-1127 ('rebase striphash').",
       "save": "menu",
       "gameArgs": [
         "-disablestoryprogression"
@@ -236,7 +236,7 @@
       "timeoutMin": 45,
       "extraAsi": {
         "asi": "game-copy/atlas-r9b-1127/atlas.asi",
-        "sha256": "a4f846f8ba9a13a2f3403a4dbb208731c28f209b2a4fa172aee55cabe8d16e7d",
+        "sha256": "d84e9736de41fce80f10a0e7296ba78938fac3ae1905aac0d6c997d68140772d",
         "ini": {
           "WorldSize.PhysicsRootM": 0,
           "PagedLots.Probe": 1,
@@ -300,7 +300,7 @@
       "defaultIni": {
         "Config.SceneQuadTree": "8192,512,8"
       },
-      "pinReason": "master set m1126b (0.36.306-m1126b asi + ini, ts3fixes m1126b, agent m1126); no sims3-modernization code change in this lane. Job ini: Rewind.Park=1; [MonoThread] Mode as m1126b ships it. Extra module: boundless-atlas feature/rebase-terrain-slide-1127 000cede (Atlas 0.3.15 + R-8 + R-9 grid half, rebase=8), game-copy/atlas-r9b-1127/atlas.asi (bytes pinned by extraAsi.sha256), script half as mod set game-copy/mod-sets/atlas-r9-1127 ('rebase striphash').",
+      "pinReason": "master set m1126b (0.36.306-m1126b asi + ini, ts3fixes m1126b, agent m1126); no sims3-modernization code change in this lane. Job ini: Rewind.Park=1; [MonoThread] Mode as m1126b ships it. Extra module: boundless-atlas feature/rebase-terrain-slide-1127 7174381 (Atlas 0.3.15 + R-8 + R-9 grid half, rebase=8), game-copy/atlas-r9b-1127/atlas.asi (bytes pinned by extraAsi.sha256), script half as mod set game-copy/mod-sets/atlas-r9-1127 ('rebase striphash').",
       "save": "menu",
       "gameArgs": [
         "-disablestoryprogression"
@@ -308,7 +308,7 @@
       "timeoutMin": 45,
       "extraAsi": {
         "asi": "game-copy/atlas-r9b-1127/atlas.asi",
-        "sha256": "a4f846f8ba9a13a2f3403a4dbb208731c28f209b2a4fa172aee55cabe8d16e7d",
+        "sha256": "d84e9736de41fce80f10a0e7296ba78938fac3ae1905aac0d6c997d68140772d",
         "ini": {
           "World8192.Routing": 1,
           "World8192.PaintIndex": 1,
