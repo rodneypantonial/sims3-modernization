@@ -143811,5 +143811,2681 @@
         }
       }
     ]
+  },
+  {
+    "id": "atlas-frozen-park-roundtrip-sv",
+    "memory": false,
+    "fix": "none: a test of Boundless Atlas frozen park and RG-3 placement file (atlas.asi [Regions] FreezeLeftBehind + FrozenPark + Placement plus the Atlas script mod, mod set atlas-park3)",
+    "save": "Baseline-SV",
+    "bug": "Boundless Atlas docs/042 (G-202): a held household Sim is parked (hidden, autonomy, own update body and queue stopped, aging re-adds blocked) and restored exactly at release; the FZ-1 check covers motives, buffs, age, relationships, careers, alarms, stamps plus every park item (position, lot, hidden flags, footprint, pie menu, autonomy counter, queue, decay flags)",
+    "note": "Never run (written 2026-11-26 without the game). Needs the queue key extraAsi, game-copy/atlas-park3/atlas.asi and game-copy/mod-sets/atlas-park3 (boundless-atlas feature/frozen-park-1126 on Atlas 0.3.10, freeze 0.2.1-fz2, park 0.3.0-pk3, asi fz=3). Parks the member that is not selected for 24 sim-hours at ultra, auto release with the check. Compare with atlas-frozen-park-control-sv (same Sim, same hours, no hold, no park).",
+    "expect": "park PASS; unpark PASS (auto) parked 24.xx h, drift 0.000 m, lod guard hits > 0, rehide 0, refoot 0; FZ-1 check PASS segments 1 diffs 0; no atlas:park ERROR / FAIL / REFUSED / drift / rehide / refoot line, no FZ-1 forbidden line; no script error",
+    "steps": [
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.AtlasNative.Groups"
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.AtlasNative.Groups"
+          },
+          "all": [
+            {
+              "path": "freeze",
+              "equals": true
+            }
+          ],
+          "everyS": 2,
+          "maxS": 120,
+          "hollow": "atlas.asi never set the freeze internal-call flags (atlas.log: no 'atlas:icalls freeze:' line; look for 'atlas:icalls ... waiting' or SKIP)"
+        },
+        "note": "wait for atlas.asi internal calls (freeze) before the first reflect_call into native code: AtlasNative.Groups never calls a missing call, a second call to a missing one crashes at EIP 0 (boundless-atlas docs/031 §12, §15)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.Freeze.State"
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.Freeze.State"
+          },
+          "all": [
+            {
+              "path": "on",
+              "equals": true
+            },
+            {
+              "path": "errors",
+              "equals": 0
+            }
+          ],
+          "everyS": 2,
+          "maxS": 60
+        },
+        "note": "FZ-1 booted (atlas.log startup line)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.Park.State"
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.Park.State"
+          },
+          "all": [
+            {
+              "path": "on",
+              "equals": true
+            },
+            {
+              "path": "errors",
+              "equals": 0
+            },
+            {
+              "path": "hookErrors",
+              "equals": 0
+            }
+          ],
+          "everyS": 2,
+          "maxS": 60
+        },
+        "note": "the park booted with [Regions] FrozenPark=1: 4 swaps in, save bracket order 15, self-check PASS"
+      },
+      {
+        "cmd": "autonomy",
+        "args": {
+          "sim": "household",
+          "enabled": false
+        },
+        "waitS": 1,
+        "note": "household autonomy off (EA's counter +1, undone at the end): lets the Sim reach the empty-queue safe point; the park adds its own +1 on top and must give back exactly its own"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2,
+        "note": "sim-minutes must pass for the safe-point wait"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.Park.Command",
+          "args": [
+            "park auto 24"
+          ]
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.Park.State"
+          },
+          "all": [
+            {
+              "path": "command",
+              "equals": "park"
+            },
+            {
+              "path": "parked",
+              "equals": 1
+            },
+            {
+              "path": "pending",
+              "equals": 0
+            },
+            {
+              "path": "errors",
+              "equals": 0
+            }
+          ],
+          "everyS": 2,
+          "maxS": 240,
+          "failOn": "failed"
+        },
+        "note": "hold (with the check snapshot) and park the household member that is not selected at its first safe point (ParkWaitMin=120), auto release after 24 sim-hours"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.Freeze.State"
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.Freeze.State"
+          },
+          "all": [
+            {
+              "path": "held",
+              "equals": 1
+            },
+            {
+              "path": "errors",
+              "equals": 0
+            }
+          ],
+          "everyS": 2,
+          "maxS": 60
+        },
+        "note": "held by FZ-1 as well"
+      },
+      {
+        "cmd": "set_motive",
+        "args": {
+          "sim": "active",
+          "motive": "all"
+        },
+        "waitS": 1,
+        "note": "the selected (not parked) member's motives to max every 6 sim-hours: keeps it from needs-driven noise at ultra; never the parked Sim (\"active\" = the selected Sim, which the park never takes)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 2,
+        "note": "ultra until 6 sim-hours",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.Freeze.State"
+          },
+          "all": [
+            {
+              "path": "heldHours",
+              "atLeast": 6
+            },
+            {
+              "path": "errors",
+              "equals": 0
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900,
+          "failOn": "failed"
+        }
+      },
+      {
+        "cmd": "set_motive",
+        "args": {
+          "sim": "active",
+          "motive": "all"
+        },
+        "waitS": 1,
+        "note": "the selected (not parked) member's motives to max every 6 sim-hours: keeps it from needs-driven noise at ultra; never the parked Sim (\"active\" = the selected Sim, which the park never takes)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 2,
+        "note": "ultra until 12 sim-hours",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.Freeze.State"
+          },
+          "all": [
+            {
+              "path": "heldHours",
+              "atLeast": 12
+            },
+            {
+              "path": "errors",
+              "equals": 0
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900,
+          "failOn": "failed"
+        }
+      },
+      {
+        "cmd": "set_motive",
+        "args": {
+          "sim": "active",
+          "motive": "all"
+        },
+        "waitS": 1,
+        "note": "the selected (not parked) member's motives to max every 6 sim-hours: keeps it from needs-driven noise at ultra; never the parked Sim (\"active\" = the selected Sim, which the park never takes)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 2,
+        "note": "ultra until 18 sim-hours",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.Freeze.State"
+          },
+          "all": [
+            {
+              "path": "heldHours",
+              "atLeast": 18
+            },
+            {
+              "path": "errors",
+              "equals": 0
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900,
+          "failOn": "failed"
+        }
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 2,
+        "note": "ultra until the auto release ran its check (unpark first, then the FZ-1 release and compare)",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.Freeze.State"
+          },
+          "all": [
+            {
+              "path": "command",
+              "equals": "release"
+            },
+            {
+              "path": "pass",
+              "equals": true
+            },
+            {
+              "path": "held",
+              "equals": 0
+            },
+            {
+              "path": "pending",
+              "equals": 0
+            },
+            {
+              "path": "checksPass",
+              "atLeast": 1
+            },
+            {
+              "path": "checksFail",
+              "equals": 0
+            },
+            {
+              "path": "errors",
+              "equals": 0
+            }
+          ],
+          "everyS": 10,
+          "maxS": 1200,
+          "failOn": "failed"
+        }
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.Park.State"
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.Park.State"
+          },
+          "all": [
+            {
+              "path": "parked",
+              "equals": 0
+            },
+            {
+              "path": "unparks",
+              "atLeast": 1
+            },
+            {
+              "path": "drift",
+              "equals": 0
+            },
+            {
+              "path": "errors",
+              "equals": 0
+            },
+            {
+              "path": "hookErrors",
+              "equals": 0
+            }
+          ],
+          "everyS": 2,
+          "maxS": 60
+        },
+        "note": "unparked, no drift"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.Park.Command",
+          "args": [
+            "status"
+          ]
+        },
+        "waitS": 1,
+        "note": "all park counters in one atlas.log line"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.Freeze.Command",
+          "args": [
+            "status"
+          ]
+        },
+        "waitS": 1,
+        "note": "all FZ-1 counters in one atlas.log line"
+      },
+      {
+        "cmd": "autonomy",
+        "args": {
+          "sim": "household",
+          "enabled": true
+        },
+        "waitS": 1,
+        "note": "back on (after the release, so the park's counter compare sees only its own write)"
+      }
+    ]
+  },
+  {
+    "id": "atlas-frozen-park-control-sv",
+    "memory": false,
+    "fix": "none: a test of Boundless Atlas frozen park and RG-3 placement file (atlas.asi [Regions] FreezeLeftBehind + FrozenPark + Placement plus the Atlas script mod, mod set atlas-park3)",
+    "save": "Baseline-SV",
+    "bug": "Control arm (vanilla twin) of atlas-frozen-park-roundtrip-sv: the same Sim and 24 sim-hours, snapshot and compare without a hold or park (FZ-1 watch). An unparked Sim must differ, else the check cannot see a change",
+    "note": "Never run (written 2026-11-26 without the game). Needs the queue key extraAsi, game-copy/atlas-park3/atlas.asi and game-copy/mod-sets/atlas-park3 (boundless-atlas feature/frozen-park-1126 on Atlas 0.3.10, freeze 0.2.1-fz2, park 0.3.0-pk3, asi fz=3). The park switch is on (same build and swaps as the round trip) but nothing is parked.",
+    "expect": "watch PASS; control diffs > 0; no park line other than the startup and status lines",
+    "steps": [
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.AtlasNative.Groups"
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.AtlasNative.Groups"
+          },
+          "all": [
+            {
+              "path": "freeze",
+              "equals": true
+            }
+          ],
+          "everyS": 2,
+          "maxS": 120,
+          "hollow": "atlas.asi never set the freeze internal-call flags (atlas.log: no 'atlas:icalls freeze:' line; look for 'atlas:icalls ... waiting' or SKIP)"
+        },
+        "note": "wait for atlas.asi internal calls (freeze) before the first reflect_call into native code: AtlasNative.Groups never calls a missing call, a second call to a missing one crashes at EIP 0 (boundless-atlas docs/031 §12, §15)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.Freeze.State"
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.Freeze.State"
+          },
+          "all": [
+            {
+              "path": "on",
+              "equals": true
+            },
+            {
+              "path": "errors",
+              "equals": 0
+            }
+          ],
+          "everyS": 2,
+          "maxS": 60
+        },
+        "note": "FZ-1 booted (atlas.log startup line)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.Park.State"
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.Park.State"
+          },
+          "all": [
+            {
+              "path": "on",
+              "equals": true
+            },
+            {
+              "path": "errors",
+              "equals": 0
+            },
+            {
+              "path": "hookErrors",
+              "equals": 0
+            }
+          ],
+          "everyS": 2,
+          "maxS": 60
+        },
+        "note": "the park booted with [Regions] FrozenPark=1: 4 swaps in, save bracket order 15, self-check PASS"
+      },
+      {
+        "cmd": "autonomy",
+        "args": {
+          "sim": "household",
+          "enabled": false
+        },
+        "waitS": 1,
+        "note": "household autonomy off (EA's counter +1, undone at the end): lets the Sim reach the empty-queue safe point; the park adds its own +1 on top and must give back exactly its own"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.Freeze.Command",
+          "args": [
+            "watch auto 24"
+          ]
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.Freeze.State"
+          },
+          "all": [
+            {
+              "path": "command",
+              "equals": "watch"
+            },
+            {
+              "path": "pass",
+              "equals": true
+            },
+            {
+              "path": "held",
+              "equals": 0
+            }
+          ],
+          "everyS": 2,
+          "maxS": 30,
+          "failOn": "failed"
+        },
+        "note": "snapshot of the same Sim, no hold, no park"
+      },
+      {
+        "cmd": "set_motive",
+        "args": {
+          "sim": "active",
+          "motive": "all"
+        },
+        "waitS": 1,
+        "note": "the selected (not parked) member's motives to max every 6 sim-hours: keeps it from needs-driven noise at ultra; never the parked Sim (\"active\" = the selected Sim, which the park never takes)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 2,
+        "note": "ultra until 6 sim-hours",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.Freeze.State"
+          },
+          "all": [
+            {
+              "path": "watchHours",
+              "atLeast": 6
+            },
+            {
+              "path": "errors",
+              "equals": 0
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900,
+          "failOn": "failed"
+        }
+      },
+      {
+        "cmd": "set_motive",
+        "args": {
+          "sim": "active",
+          "motive": "all"
+        },
+        "waitS": 1,
+        "note": "the selected (not parked) member's motives to max every 6 sim-hours: keeps it from needs-driven noise at ultra; never the parked Sim (\"active\" = the selected Sim, which the park never takes)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 2,
+        "note": "ultra until 12 sim-hours",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.Freeze.State"
+          },
+          "all": [
+            {
+              "path": "watchHours",
+              "atLeast": 12
+            },
+            {
+              "path": "errors",
+              "equals": 0
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900,
+          "failOn": "failed"
+        }
+      },
+      {
+        "cmd": "set_motive",
+        "args": {
+          "sim": "active",
+          "motive": "all"
+        },
+        "waitS": 1,
+        "note": "the selected (not parked) member's motives to max every 6 sim-hours: keeps it from needs-driven noise at ultra; never the parked Sim (\"active\" = the selected Sim, which the park never takes)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 2,
+        "note": "ultra until 18 sim-hours",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.Freeze.State"
+          },
+          "all": [
+            {
+              "path": "watchHours",
+              "atLeast": 18
+            },
+            {
+              "path": "errors",
+              "equals": 0
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900,
+          "failOn": "failed"
+        }
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 2,
+        "note": "ultra until the watch ends",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.Freeze.State"
+          },
+          "all": [
+            {
+              "path": "command",
+              "equals": "watch-end"
+            },
+            {
+              "path": "pass",
+              "equals": true
+            },
+            {
+              "path": "held",
+              "equals": 0
+            },
+            {
+              "path": "errors",
+              "equals": 0
+            }
+          ],
+          "everyS": 10,
+          "maxS": 1200,
+          "failOn": "failed"
+        }
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.Park.State"
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.Park.State"
+          },
+          "all": [
+            {
+              "path": "parks",
+              "equals": 0
+            },
+            {
+              "path": "parked",
+              "equals": 0
+            },
+            {
+              "path": "errors",
+              "equals": 0
+            }
+          ],
+          "everyS": 2,
+          "maxS": 60
+        },
+        "note": "nothing parked in the control"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.Park.Command",
+          "args": [
+            "status"
+          ]
+        },
+        "waitS": 1,
+        "note": "all park counters in one atlas.log line"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.Freeze.Command",
+          "args": [
+            "status"
+          ]
+        },
+        "waitS": 1,
+        "note": "all FZ-1 counters in one atlas.log line"
+      },
+      {
+        "cmd": "autonomy",
+        "args": {
+          "sim": "household",
+          "enabled": true
+        },
+        "waitS": 1,
+        "note": "back on (after the release, so the park's counter compare sees only its own write)"
+      }
+    ]
+  },
+  {
+    "id": "atlas-frozen-park-inserts-sv",
+    "memory": false,
+    "fix": "none: a test of Boundless Atlas frozen park and RG-3 placement file (atlas.asi [Regions] FreezeLeftBehind + FrozenPark + Placement plus the Atlas script mod, mod set atlas-park3)",
+    "save": "Baseline-SV",
+    "bug": "Boundless Atlas docs/042 §3 (C-042-6, C-042-7): inserts into a parked Sim's queue are refused the way EA refuses a failed Test. The other member's autonomy is on and an NPC from town is given EA's Chat social aimed at the parked Sim (user-directed): the refusals are counted, the NPC's queue drains, nobody is stuck, and the parked Sim still compares exact",
+    "note": "Never run (written 2026-11-26 without the game). Needs the queue key extraAsi, game-copy/atlas-park3/atlas.asi and game-copy/mod-sets/atlas-park3 (boundless-atlas feature/frozen-park-1126 on Atlas 0.3.10, freeze 0.2.1-fz2, park 0.3.0-pk3, asi fz=3). Household autonomy off only until the park is applied (safe point), then on again for the selected member; the parked Sim keeps the harness step, so its counter compares equal at the release. The NPC is the nearest Sim not of the household (Park probe social). N = 120 sim-minutes at fast speed for the NPC queue to drain.",
+    "expect": "park PASS; probe social queued True; insertBlocked > 0; probeNpcQueue 0 and not routing within 120 sim-minutes; unpark PASS (auto) insert > 0, drift 0.000; check PASS segments 1 diffs 0; no script error",
+    "steps": [
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.AtlasNative.Groups"
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.AtlasNative.Groups"
+          },
+          "all": [
+            {
+              "path": "freeze",
+              "equals": true
+            }
+          ],
+          "everyS": 2,
+          "maxS": 120,
+          "hollow": "atlas.asi never set the freeze internal-call flags (atlas.log: no 'atlas:icalls freeze:' line; look for 'atlas:icalls ... waiting' or SKIP)"
+        },
+        "note": "wait for atlas.asi internal calls (freeze) before the first reflect_call into native code: AtlasNative.Groups never calls a missing call, a second call to a missing one crashes at EIP 0 (boundless-atlas docs/031 §12, §15)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.Freeze.State"
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.Freeze.State"
+          },
+          "all": [
+            {
+              "path": "on",
+              "equals": true
+            },
+            {
+              "path": "errors",
+              "equals": 0
+            }
+          ],
+          "everyS": 2,
+          "maxS": 60
+        },
+        "note": "FZ-1 booted (atlas.log startup line)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.Park.State"
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.Park.State"
+          },
+          "all": [
+            {
+              "path": "on",
+              "equals": true
+            },
+            {
+              "path": "errors",
+              "equals": 0
+            },
+            {
+              "path": "hookErrors",
+              "equals": 0
+            }
+          ],
+          "everyS": 2,
+          "maxS": 60
+        },
+        "note": "the park booted with [Regions] FrozenPark=1: 4 swaps in, save bracket order 15, self-check PASS"
+      },
+      {
+        "cmd": "autonomy",
+        "args": {
+          "sim": "household",
+          "enabled": false
+        },
+        "waitS": 1,
+        "note": "household autonomy off (EA's counter +1, undone at the end): lets the Sim reach the empty-queue safe point; the park adds its own +1 on top and must give back exactly its own"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2,
+        "note": "sim-minutes must pass for the safe-point wait"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.Park.Command",
+          "args": [
+            "park auto 24"
+          ]
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.Park.State"
+          },
+          "all": [
+            {
+              "path": "command",
+              "equals": "park"
+            },
+            {
+              "path": "parked",
+              "equals": 1
+            },
+            {
+              "path": "pending",
+              "equals": 0
+            },
+            {
+              "path": "errors",
+              "equals": 0
+            }
+          ],
+          "everyS": 2,
+          "maxS": 240,
+          "failOn": "failed"
+        },
+        "note": "hold (with the check snapshot) and park the household member that is not selected at its first safe point (ParkWaitMin=120), auto release after 24 sim-hours"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.Freeze.State"
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.Freeze.State"
+          },
+          "all": [
+            {
+              "path": "held",
+              "equals": 1
+            },
+            {
+              "path": "errors",
+              "equals": 0
+            }
+          ],
+          "everyS": 2,
+          "maxS": 60
+        },
+        "note": "held by FZ-1 as well"
+      },
+      {
+        "cmd": "autonomy",
+        "args": {
+          "sim": "active",
+          "enabled": true
+        },
+        "waitS": 1,
+        "note": "the selected (other) member's autonomy on again: it may try to socialize with the parked Sim"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.Park.Command",
+          "args": [
+            "probe social Chat"
+          ]
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.Park.State"
+          },
+          "all": [
+            {
+              "path": "probeNpc",
+              "equals": true
+            },
+            {
+              "path": "errors",
+              "equals": 0
+            }
+          ],
+          "everyS": 2,
+          "maxS": 30,
+          "failOn": "failed"
+        },
+        "note": "an NPC with autonomy on is told to chat with the parked Sim"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "fast"
+        },
+        "waitS": 2,
+        "note": "the NPC walks over, its social is refused at the partner insert; its queue must drain within 120 sim-minutes (fast: ~3 sim-minutes per second)",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.Park.State"
+          },
+          "all": [
+            {
+              "path": "insertBlocked",
+              "atLeast": 1
+            },
+            {
+              "path": "probeNpcQueue",
+              "equals": 0
+            },
+            {
+              "path": "probeNpcRouting",
+              "equals": false
+            },
+            {
+              "path": "parked",
+              "equals": 1
+            },
+            {
+              "path": "errors",
+              "equals": 0
+            }
+          ],
+          "everyS": 2,
+          "maxS": 60
+        },
+        "hollow": "the NPC never reached a refused insert"
+      },
+      {
+        "cmd": "set_motive",
+        "args": {
+          "sim": "active",
+          "motive": "all"
+        },
+        "waitS": 1,
+        "note": "the selected (not parked) member's motives to max every 6 sim-hours: keeps it from needs-driven noise at ultra; never the parked Sim (\"active\" = the selected Sim, which the park never takes)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 2,
+        "note": "ultra until 6 sim-hours",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.Freeze.State"
+          },
+          "all": [
+            {
+              "path": "heldHours",
+              "atLeast": 6
+            },
+            {
+              "path": "errors",
+              "equals": 0
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900,
+          "failOn": "failed"
+        }
+      },
+      {
+        "cmd": "set_motive",
+        "args": {
+          "sim": "active",
+          "motive": "all"
+        },
+        "waitS": 1,
+        "note": "the selected (not parked) member's motives to max every 6 sim-hours: keeps it from needs-driven noise at ultra; never the parked Sim (\"active\" = the selected Sim, which the park never takes)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 2,
+        "note": "ultra until 12 sim-hours",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.Freeze.State"
+          },
+          "all": [
+            {
+              "path": "heldHours",
+              "atLeast": 12
+            },
+            {
+              "path": "errors",
+              "equals": 0
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900,
+          "failOn": "failed"
+        }
+      },
+      {
+        "cmd": "set_motive",
+        "args": {
+          "sim": "active",
+          "motive": "all"
+        },
+        "waitS": 1,
+        "note": "the selected (not parked) member's motives to max every 6 sim-hours: keeps it from needs-driven noise at ultra; never the parked Sim (\"active\" = the selected Sim, which the park never takes)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 2,
+        "note": "ultra until 18 sim-hours",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.Freeze.State"
+          },
+          "all": [
+            {
+              "path": "heldHours",
+              "atLeast": 18
+            },
+            {
+              "path": "errors",
+              "equals": 0
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900,
+          "failOn": "failed"
+        }
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 2,
+        "note": "ultra until the auto release ran its check (unpark first, then the FZ-1 release and compare)",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.Freeze.State"
+          },
+          "all": [
+            {
+              "path": "command",
+              "equals": "release"
+            },
+            {
+              "path": "pass",
+              "equals": true
+            },
+            {
+              "path": "held",
+              "equals": 0
+            },
+            {
+              "path": "pending",
+              "equals": 0
+            },
+            {
+              "path": "checksPass",
+              "atLeast": 1
+            },
+            {
+              "path": "checksFail",
+              "equals": 0
+            },
+            {
+              "path": "errors",
+              "equals": 0
+            }
+          ],
+          "everyS": 10,
+          "maxS": 1200,
+          "failOn": "failed"
+        }
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.Park.State"
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.Park.State"
+          },
+          "all": [
+            {
+              "path": "parked",
+              "equals": 0
+            },
+            {
+              "path": "unparks",
+              "atLeast": 1
+            },
+            {
+              "path": "drift",
+              "equals": 0
+            },
+            {
+              "path": "errors",
+              "equals": 0
+            },
+            {
+              "path": "hookErrors",
+              "equals": 0
+            }
+          ],
+          "everyS": 2,
+          "maxS": 60
+        },
+        "note": "unparked, no drift"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.Park.Command",
+          "args": [
+            "status"
+          ]
+        },
+        "waitS": 1,
+        "note": "all park counters in one atlas.log line"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.Freeze.Command",
+          "args": [
+            "status"
+          ]
+        },
+        "waitS": 1,
+        "note": "all FZ-1 counters in one atlas.log line"
+      },
+      {
+        "cmd": "autonomy",
+        "args": {
+          "sim": "household",
+          "enabled": true
+        },
+        "waitS": 1,
+        "note": "back on (after the release, so the park's counter compare sees only its own write)"
+      }
+    ]
+  },
+  {
+    "id": "atlas-frozen-park-selected-sv",
+    "memory": false,
+    "fix": "none: a test of Boundless Atlas frozen park and RG-3 placement file (atlas.asi [Regions] FreezeLeftBehind + FrozenPark + Placement plus the Atlas script mod, mod set atlas-park3)",
+    "save": "Baseline-SV",
+    "bug": "Boundless Atlas docs/042 §4 household rule: the selected Sim is never parked. Selecting the parked Sim (PlumbBob.SelectActor, the portrait click's call) releases it at once with the check, and nothing is left hidden or blocked",
+    "note": "Never run (written 2026-11-26 without the game). Needs the queue key extraAsi, game-copy/atlas-park3/atlas.asi and game-copy/mod-sets/atlas-park3 (boundless-atlas feature/frozen-park-1126 on Atlas 0.3.10, freeze 0.2.1-fz2, park 0.3.0-pk3, asi fz=3). Park probe select selects the parked Sim the way the portrait does; FZ-1's selection listener (or the park's minute tick) releases it. Read-backs on the now selected Sim (@sim) after the release.",
+    "expect": "probe select True; freeze selected line; unpark PASS (selected) drift 0.000; release PASS (selected); check PASS segments 1 diffs 0; @sim hidden flags without Model, pie menu on, footprint on",
+    "steps": [
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.AtlasNative.Groups"
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.AtlasNative.Groups"
+          },
+          "all": [
+            {
+              "path": "freeze",
+              "equals": true
+            }
+          ],
+          "everyS": 2,
+          "maxS": 120,
+          "hollow": "atlas.asi never set the freeze internal-call flags (atlas.log: no 'atlas:icalls freeze:' line; look for 'atlas:icalls ... waiting' or SKIP)"
+        },
+        "note": "wait for atlas.asi internal calls (freeze) before the first reflect_call into native code: AtlasNative.Groups never calls a missing call, a second call to a missing one crashes at EIP 0 (boundless-atlas docs/031 §12, §15)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.Freeze.State"
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.Freeze.State"
+          },
+          "all": [
+            {
+              "path": "on",
+              "equals": true
+            },
+            {
+              "path": "errors",
+              "equals": 0
+            }
+          ],
+          "everyS": 2,
+          "maxS": 60
+        },
+        "note": "FZ-1 booted (atlas.log startup line)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.Park.State"
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.Park.State"
+          },
+          "all": [
+            {
+              "path": "on",
+              "equals": true
+            },
+            {
+              "path": "errors",
+              "equals": 0
+            },
+            {
+              "path": "hookErrors",
+              "equals": 0
+            }
+          ],
+          "everyS": 2,
+          "maxS": 60
+        },
+        "note": "the park booted with [Regions] FrozenPark=1: 4 swaps in, save bracket order 15, self-check PASS"
+      },
+      {
+        "cmd": "autonomy",
+        "args": {
+          "sim": "household",
+          "enabled": false
+        },
+        "waitS": 1,
+        "note": "household autonomy off (EA's counter +1, undone at the end): lets the Sim reach the empty-queue safe point; the park adds its own +1 on top and must give back exactly its own"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2,
+        "note": "sim-minutes must pass for the safe-point wait"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.Park.Command",
+          "args": [
+            "park auto 24"
+          ]
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.Park.State"
+          },
+          "all": [
+            {
+              "path": "command",
+              "equals": "park"
+            },
+            {
+              "path": "parked",
+              "equals": 1
+            },
+            {
+              "path": "pending",
+              "equals": 0
+            },
+            {
+              "path": "errors",
+              "equals": 0
+            }
+          ],
+          "everyS": 2,
+          "maxS": 240,
+          "failOn": "failed"
+        },
+        "note": "hold (with the check snapshot) and park the household member that is not selected at its first safe point (ParkWaitMin=120), auto release after 24 sim-hours"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.Freeze.State"
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.Freeze.State"
+          },
+          "all": [
+            {
+              "path": "held",
+              "equals": 1
+            },
+            {
+              "path": "errors",
+              "equals": 0
+            }
+          ],
+          "everyS": 2,
+          "maxS": 60
+        },
+        "note": "held by FZ-1 as well"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 10,
+        "note": "a few sim-minutes parked"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.Park.Command",
+          "args": [
+            "probe select"
+          ]
+        },
+        "waitS": 1,
+        "note": "select the parked Sim"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.Park.State"
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.Park.State"
+          },
+          "all": [
+            {
+              "path": "parked",
+              "equals": 0
+            },
+            {
+              "path": "restoreMiss",
+              "equals": 0
+            },
+            {
+              "path": "errors",
+              "equals": 0
+            }
+          ],
+          "everyS": 2,
+          "maxS": 30
+        },
+        "note": "released at once (30 s, a sim-minute at most)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.Freeze.State"
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.Freeze.State"
+          },
+          "all": [
+            {
+              "path": "held",
+              "equals": 0
+            },
+            {
+              "path": "checksPass",
+              "atLeast": 1
+            },
+            {
+              "path": "checksFail",
+              "equals": 0
+            },
+            {
+              "path": "errors",
+              "equals": 0
+            }
+          ],
+          "everyS": 2,
+          "maxS": 30
+        },
+        "note": "the hold is gone and its check passed"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "@sim.GetHiddenFlags",
+          "args": []
+        },
+        "waitS": 1,
+        "mustMatch": "^(?![\\s\\S]*Model)[\\s\\S]*\\w",
+        "note": "nothing hidden is left"
+      },
+      {
+        "cmd": "reflect_get",
+        "args": {
+          "path": "@sim.DisablePieMenuOnSim"
+        },
+        "waitS": 1,
+        "mustMatch": "^(?![\\s\\S]*true)[\\s\\S]*false",
+        "note": "its pie menu is on"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "@sim.SimRoutingComponent.IsDynamicFootprintEnabled",
+          "args": []
+        },
+        "waitS": 1,
+        "mustMatch": "true",
+        "note": "its footprint is on"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.Park.Command",
+          "args": [
+            "status"
+          ]
+        },
+        "waitS": 1,
+        "note": "all park counters in one atlas.log line"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.Freeze.Command",
+          "args": [
+            "status"
+          ]
+        },
+        "waitS": 1,
+        "note": "all FZ-1 counters in one atlas.log line"
+      },
+      {
+        "cmd": "autonomy",
+        "args": {
+          "sim": "household",
+          "enabled": true
+        },
+        "waitS": 1,
+        "note": "back on (after the release, so the park's counter compare sees only its own write)"
+      }
+    ]
+  },
+  {
+    "id": "atlas-frozen-park-save-sv",
+    "memory": false,
+    "fix": "none: a test of Boundless Atlas frozen park and RG-3 placement file (atlas.asi [Regions] FreezeLeftBehind + FrozenPark + Placement plus the Atlas script mod, mod set atlas-park3)",
+    "save": "Baseline-SV",
+    "bug": "Boundless Atlas docs/042 §5: the park is undone before EA's native save (SaveBracket handler order 15, before FZ-1's release at 20) and applied again after; the placement file is written after the save; the parked Sim still compares exact over the two hold segments",
+    "note": "Never run (written 2026-11-26 without the game). Needs the queue key extraAsi, game-copy/atlas-park3/atlas.asi and game-copy/mod-sets/atlas-park3 (boundless-atlas feature/frozen-park-1126 on Atlas 0.3.10, freeze 0.2.1-fz2, park 0.3.0-pk3, asi fz=3). After 24 sim-hours parked, saves to the scratch save Repro-AtlasPark-1126 (never the loaded Baseline save; remove it by hand, the harness has no delete; atlas-frozen-park-reload-sv and atlas-frozen-park-nomod-sv load it), then stays parked until the auto release at 48 hold-hours. heldHours restarts at the re-hold after the save. The placement file <game guid>.place.jsonl in Documents\\Electronic Arts\\The Sims 3\\ts3native\\atlas is left for the reload job.",
+    "expect": "park PASS; park save unparked 1 / freeze save released 1 / freeze held again 1/1 / park parked again 1/1; place write rc=0 sims=1; unpark PASS (auto) drift 0.000; check PASS segments 2 diffs 0; no forbidden line; no script error",
+    "steps": [
+      {
+        "cmd": "delete_scratch",
+        "args": {
+          "saves": [
+            "Repro-AtlasPark-1126"
+          ],
+          "placement": true
+        },
+        "note": "local: the scratch save and the placement files of an earlier run (scratch-files.ts)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.AtlasNative.Groups"
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.AtlasNative.Groups"
+          },
+          "all": [
+            {
+              "path": "freeze",
+              "equals": true
+            },
+            {
+              "path": "place",
+              "equals": true
+            }
+          ],
+          "everyS": 2,
+          "maxS": 120,
+          "hollow": "atlas.asi never set the freeze / place internal-call flags (atlas.log: no 'atlas:icalls freeze:' or 'atlas:icalls place:' line; look for 'atlas:icalls ... waiting' or SKIP)"
+        },
+        "note": "wait for atlas.asi internal calls (freeze, place) before the first reflect_call into native code: AtlasNative.Groups never calls a missing call, a second call to a missing one crashes at EIP 0 (boundless-atlas docs/031 §12, §15)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.Freeze.State"
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.Freeze.State"
+          },
+          "all": [
+            {
+              "path": "on",
+              "equals": true
+            },
+            {
+              "path": "errors",
+              "equals": 0
+            }
+          ],
+          "everyS": 2,
+          "maxS": 60
+        },
+        "note": "FZ-1 booted (atlas.log startup line)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.Park.State"
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.Park.State"
+          },
+          "all": [
+            {
+              "path": "on",
+              "equals": true
+            },
+            {
+              "path": "errors",
+              "equals": 0
+            },
+            {
+              "path": "hookErrors",
+              "equals": 0
+            }
+          ],
+          "everyS": 2,
+          "maxS": 60
+        },
+        "note": "the park booted with [Regions] FrozenPark=1: 4 swaps in, save bracket order 15, self-check PASS"
+      },
+      {
+        "cmd": "autonomy",
+        "args": {
+          "sim": "household",
+          "enabled": false
+        },
+        "waitS": 1,
+        "note": "household autonomy off (EA's counter +1, undone at the end): lets the Sim reach the empty-queue safe point; the park adds its own +1 on top and must give back exactly its own"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2,
+        "note": "sim-minutes must pass for the safe-point wait"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.Park.Command",
+          "args": [
+            "park auto 48"
+          ]
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.Park.State"
+          },
+          "all": [
+            {
+              "path": "command",
+              "equals": "park"
+            },
+            {
+              "path": "parked",
+              "equals": 1
+            },
+            {
+              "path": "pending",
+              "equals": 0
+            },
+            {
+              "path": "errors",
+              "equals": 0
+            }
+          ],
+          "everyS": 2,
+          "maxS": 240,
+          "failOn": "failed"
+        },
+        "note": "hold (with the check snapshot) and park the household member that is not selected at its first safe point (ParkWaitMin=120), auto release after 48 sim-hours"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.Freeze.State"
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.Freeze.State"
+          },
+          "all": [
+            {
+              "path": "held",
+              "equals": 1
+            },
+            {
+              "path": "errors",
+              "equals": 0
+            }
+          ],
+          "everyS": 2,
+          "maxS": 60
+        },
+        "note": "held by FZ-1 as well"
+      },
+      {
+        "cmd": "set_motive",
+        "args": {
+          "sim": "active",
+          "motive": "all"
+        },
+        "waitS": 1,
+        "note": "the selected (not parked) member's motives to max every 6 sim-hours: keeps it from needs-driven noise at ultra; never the parked Sim (\"active\" = the selected Sim, which the park never takes)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 2,
+        "note": "ultra until 6 sim-hours",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.Freeze.State"
+          },
+          "all": [
+            {
+              "path": "heldHours",
+              "atLeast": 6
+            },
+            {
+              "path": "errors",
+              "equals": 0
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900,
+          "failOn": "failed"
+        }
+      },
+      {
+        "cmd": "set_motive",
+        "args": {
+          "sim": "active",
+          "motive": "all"
+        },
+        "waitS": 1,
+        "note": "the selected (not parked) member's motives to max every 6 sim-hours: keeps it from needs-driven noise at ultra; never the parked Sim (\"active\" = the selected Sim, which the park never takes)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 2,
+        "note": "ultra until 12 sim-hours",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.Freeze.State"
+          },
+          "all": [
+            {
+              "path": "heldHours",
+              "atLeast": 12
+            },
+            {
+              "path": "errors",
+              "equals": 0
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900,
+          "failOn": "failed"
+        }
+      },
+      {
+        "cmd": "set_motive",
+        "args": {
+          "sim": "active",
+          "motive": "all"
+        },
+        "waitS": 1,
+        "note": "the selected (not parked) member's motives to max every 6 sim-hours: keeps it from needs-driven noise at ultra; never the parked Sim (\"active\" = the selected Sim, which the park never takes)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 2,
+        "note": "ultra until 18 sim-hours",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.Freeze.State"
+          },
+          "all": [
+            {
+              "path": "heldHours",
+              "atLeast": 18
+            },
+            {
+              "path": "errors",
+              "equals": 0
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900,
+          "failOn": "failed"
+        }
+      },
+      {
+        "cmd": "set_motive",
+        "args": {
+          "sim": "active",
+          "motive": "all"
+        },
+        "waitS": 1,
+        "note": "the selected (not parked) member's motives to max every 6 sim-hours: keeps it from needs-driven noise at ultra; never the parked Sim (\"active\" = the selected Sim, which the park never takes)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 2,
+        "note": "ultra until 24 sim-hours",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.Freeze.State"
+          },
+          "all": [
+            {
+              "path": "heldHours",
+              "atLeast": 24
+            },
+            {
+              "path": "errors",
+              "equals": 0
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900,
+          "failOn": "failed"
+        }
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "Repro-AtlasPark-1126"
+        },
+        "waitS": 60,
+        "note": "a scratch save name: never the loaded Baseline save. Park order 15 unparks, FZ-1 order 20 releases, EA saves, FZ-1 holds again, the park parks again and writes the placement file"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.Freeze.State"
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.Freeze.State"
+          },
+          "all": [
+            {
+              "path": "held",
+              "equals": 1
+            },
+            {
+              "path": "errors",
+              "equals": 0
+            }
+          ],
+          "everyS": 2,
+          "maxS": 60
+        },
+        "note": "held again after the save"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.Park.State"
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.Park.State"
+          },
+          "all": [
+            {
+              "path": "parked",
+              "equals": 1
+            },
+            {
+              "path": "placeWritten",
+              "atLeast": 1
+            },
+            {
+              "path": "errors",
+              "equals": 0
+            }
+          ],
+          "everyS": 2,
+          "maxS": 60
+        },
+        "note": "parked again after the save, placement file written"
+      },
+      {
+        "cmd": "set_motive",
+        "args": {
+          "sim": "active",
+          "motive": "all"
+        },
+        "waitS": 1,
+        "note": "the selected (not parked) member's motives to max every 6 sim-hours: keeps it from needs-driven noise at ultra; never the parked Sim (\"active\" = the selected Sim, which the park never takes)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 2,
+        "note": "ultra until 6 sim-hours",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.Freeze.State"
+          },
+          "all": [
+            {
+              "path": "heldHours",
+              "atLeast": 6
+            },
+            {
+              "path": "errors",
+              "equals": 0
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900,
+          "failOn": "failed"
+        }
+      },
+      {
+        "cmd": "set_motive",
+        "args": {
+          "sim": "active",
+          "motive": "all"
+        },
+        "waitS": 1,
+        "note": "the selected (not parked) member's motives to max every 6 sim-hours: keeps it from needs-driven noise at ultra; never the parked Sim (\"active\" = the selected Sim, which the park never takes)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 2,
+        "note": "ultra until 12 sim-hours",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.Freeze.State"
+          },
+          "all": [
+            {
+              "path": "heldHours",
+              "atLeast": 12
+            },
+            {
+              "path": "errors",
+              "equals": 0
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900,
+          "failOn": "failed"
+        }
+      },
+      {
+        "cmd": "set_motive",
+        "args": {
+          "sim": "active",
+          "motive": "all"
+        },
+        "waitS": 1,
+        "note": "the selected (not parked) member's motives to max every 6 sim-hours: keeps it from needs-driven noise at ultra; never the parked Sim (\"active\" = the selected Sim, which the park never takes)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 2,
+        "note": "ultra until 18 sim-hours",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.Freeze.State"
+          },
+          "all": [
+            {
+              "path": "heldHours",
+              "atLeast": 18
+            },
+            {
+              "path": "errors",
+              "equals": 0
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900,
+          "failOn": "failed"
+        }
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 2,
+        "note": "ultra until the auto release ran its check (unpark first, then the FZ-1 release and compare)",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.Freeze.State"
+          },
+          "all": [
+            {
+              "path": "command",
+              "equals": "release"
+            },
+            {
+              "path": "pass",
+              "equals": true
+            },
+            {
+              "path": "held",
+              "equals": 0
+            },
+            {
+              "path": "pending",
+              "equals": 0
+            },
+            {
+              "path": "checksPass",
+              "atLeast": 1
+            },
+            {
+              "path": "checksFail",
+              "equals": 0
+            },
+            {
+              "path": "errors",
+              "equals": 0
+            }
+          ],
+          "everyS": 10,
+          "maxS": 1200,
+          "failOn": "failed"
+        }
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.Park.State"
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.Park.State"
+          },
+          "all": [
+            {
+              "path": "parked",
+              "equals": 0
+            },
+            {
+              "path": "unparks",
+              "atLeast": 1
+            },
+            {
+              "path": "drift",
+              "equals": 0
+            },
+            {
+              "path": "errors",
+              "equals": 0
+            },
+            {
+              "path": "hookErrors",
+              "equals": 0
+            }
+          ],
+          "everyS": 2,
+          "maxS": 60
+        },
+        "note": "unparked, no drift"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.Park.Command",
+          "args": [
+            "status"
+          ]
+        },
+        "waitS": 1,
+        "note": "all park counters in one atlas.log line"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.Freeze.Command",
+          "args": [
+            "status"
+          ]
+        },
+        "waitS": 1,
+        "note": "all FZ-1 counters in one atlas.log line"
+      },
+      {
+        "cmd": "autonomy",
+        "args": {
+          "sim": "household",
+          "enabled": true
+        },
+        "waitS": 1,
+        "note": "back on (after the release, so the park's counter compare sees only its own write)"
+      }
+    ]
+  },
+  {
+    "id": "atlas-frozen-park-reload-sv",
+    "memory": false,
+    "fix": "none: a test of Boundless Atlas frozen park and RG-3 placement file (atlas.asi [Regions] FreezeLeftBehind + FrozenPark + Placement plus the Atlas script mod, mod set atlas-park3)",
+    "save": "Repro-AtlasPark-1126",
+    "bug": "Boundless Atlas docs/042 §5 (RG-3 slice, G-203): a cold load of a save written while a Sim was parked reads the placement file (world and game clock equal), holds the Sim again and parks it again at its next safe point",
+    "note": "Never run (written 2026-11-26 without the game). Needs the queue key extraAsi, game-copy/atlas-park3/atlas.asi and game-copy/mod-sets/atlas-park3 (boundless-atlas feature/frozen-park-1126 on Atlas 0.3.10, freeze 0.2.1-fz2, park 0.3.0-pk3, asi fz=3). Loads Repro-AtlasPark-1126 (written by atlas-frozen-park-save-sv; run that job first) in a fresh game. The re-hold after a cold load has no check snapshot of the first session, so the job checks the park values: unpark by command with drift 0.000 and the FZ-1 release PASS. C-042-5 (the clock after the load equals the clock at the save) is tested here: status=stale would mean it is not.",
+    "expect": "place load status=ok sims=1; freeze load-rehold held; park PASS; unpark PASS (command) drift 0.000; release PASS (command); no forbidden line; no script error",
+    "steps": [
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.AtlasNative.Groups"
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.AtlasNative.Groups"
+          },
+          "all": [
+            {
+              "path": "freeze",
+              "equals": true
+            },
+            {
+              "path": "place",
+              "equals": true
+            }
+          ],
+          "everyS": 2,
+          "maxS": 120,
+          "hollow": "atlas.asi never set the freeze / place internal-call flags (atlas.log: no 'atlas:icalls freeze:' or 'atlas:icalls place:' line; look for 'atlas:icalls ... waiting' or SKIP)"
+        },
+        "note": "wait for atlas.asi internal calls (freeze, place) before the first reflect_call into native code: AtlasNative.Groups never calls a missing call, a second call to a missing one crashes at EIP 0 (boundless-atlas docs/031 §12, §15)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.Freeze.State"
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.Freeze.State"
+          },
+          "all": [
+            {
+              "path": "on",
+              "equals": true
+            },
+            {
+              "path": "errors",
+              "equals": 0
+            }
+          ],
+          "everyS": 2,
+          "maxS": 60
+        },
+        "note": "FZ-1 booted (atlas.log startup line)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.Park.State"
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.Park.State"
+          },
+          "all": [
+            {
+              "path": "on",
+              "equals": true
+            },
+            {
+              "path": "errors",
+              "equals": 0
+            },
+            {
+              "path": "hookErrors",
+              "equals": 0
+            }
+          ],
+          "everyS": 2,
+          "maxS": 60
+        },
+        "note": "the park booted with [Regions] FrozenPark=1: 4 swaps in, save bracket order 15, self-check PASS"
+      },
+      {
+        "cmd": "autonomy",
+        "args": {
+          "sim": "household",
+          "enabled": false
+        },
+        "waitS": 1,
+        "note": "household autonomy off (EA's counter +1, undone at the end): lets the Sim reach the empty-queue safe point; the park adds its own +1 on top and must give back exactly its own"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2,
+        "note": "sim-minutes pass: the re-hold runs 1 sim-minute after the load, the park at the next safe point",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.Park.State"
+          },
+          "all": [
+            {
+              "path": "parked",
+              "equals": 1
+            },
+            {
+              "path": "placeLoaded",
+              "atLeast": 1
+            },
+            {
+              "path": "errors",
+              "equals": 0
+            }
+          ],
+          "everyS": 2,
+          "maxS": 300
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.Freeze.State"
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.Freeze.State"
+          },
+          "all": [
+            {
+              "path": "held",
+              "equals": 1
+            },
+            {
+              "path": "errors",
+              "equals": 0
+            }
+          ],
+          "everyS": 2,
+          "maxS": 60
+        },
+        "note": "held by FZ-1 again"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 30,
+        "note": "a few sim-minutes parked: the minute tick runs (rehide / refoot must stay 0)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.Park.Command",
+          "args": [
+            "unpark all"
+          ]
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.Park.State"
+          },
+          "all": [
+            {
+              "path": "parked",
+              "equals": 0
+            },
+            {
+              "path": "unparks",
+              "atLeast": 1
+            },
+            {
+              "path": "drift",
+              "equals": 0
+            },
+            {
+              "path": "errors",
+              "equals": 0
+            }
+          ],
+          "everyS": 2,
+          "maxS": 60
+        },
+        "note": "unpark and release by command"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.Freeze.State"
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.Freeze.State"
+          },
+          "all": [
+            {
+              "path": "held",
+              "equals": 0
+            },
+            {
+              "path": "errors",
+              "equals": 0
+            }
+          ],
+          "everyS": 2,
+          "maxS": 60
+        },
+        "note": "released"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.Park.Command",
+          "args": [
+            "status"
+          ]
+        },
+        "waitS": 1,
+        "note": "all park counters in one atlas.log line"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.Freeze.Command",
+          "args": [
+            "status"
+          ]
+        },
+        "waitS": 1,
+        "note": "all FZ-1 counters in one atlas.log line"
+      },
+      {
+        "cmd": "autonomy",
+        "args": {
+          "sim": "household",
+          "enabled": true
+        },
+        "waitS": 1,
+        "note": "back on (after the release, so the park's counter compare sees only its own write)"
+      }
+    ]
+  },
+  {
+    "id": "atlas-frozen-park-nomod-sv",
+    "memory": false,
+    "fix": "none: Boundless Atlas docs/042 §5, a save written while parked loads without Atlas",
+    "save": "Repro-AtlasPark-1126",
+    "bug": "Boundless Atlas docs/042 §5: the save bracket leaves nothing of the park or the hold in the .sims3, so the save loads without the mod as a plain EA save (the parked Sim visible and normal, no script error)",
+    "note": "Never run (written 2026-11-26 without the game). No Atlas module and no Atlas mod set (plain master set). Loads Repro-AtlasPark-1126 (run atlas-frozen-park-save-sv first) and runs about 1 sim-hour; saves nothing.",
+    "expect": "the household is there twice (list_sims before and after 1 sim-hour); both members: hidden flags without Model, pie menu on, footprint on, autonomy disabled count 0, no motive with decay off; no script error",
+    "steps": [
+      {
+        "cmd": "list_sims",
+        "args": {},
+        "waitS": 2,
+        "note": "the household is there"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "@household.AllActors[0].GetHiddenFlags",
+          "args": []
+        },
+        "waitS": 1,
+        "mustMatch": "^(?![\\s\\S]*Model)[\\s\\S]*\\w",
+        "note": "member 0: not hidden"
+      },
+      {
+        "cmd": "reflect_get",
+        "args": {
+          "path": "@household.AllActors[0].DisablePieMenuOnSim"
+        },
+        "waitS": 1,
+        "mustMatch": "^(?![\\s\\S]*true)[\\s\\S]*false",
+        "note": "member 0: pie menu on"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "@household.AllActors[0].SimRoutingComponent.IsDynamicFootprintEnabled",
+          "args": []
+        },
+        "waitS": 1,
+        "mustMatch": "true",
+        "note": "member 0: footprint on"
+      },
+      {
+        "cmd": "reflect_get",
+        "args": {
+          "path": "@household.AllActors[0].Autonomy.mAutonomyDisabledCount"
+        },
+        "waitS": 1,
+        "mustMatch": "^\\D*0\\D*$",
+        "note": "member 0: autonomy disabled count 0"
+      },
+      {
+        "cmd": "reflect_get",
+        "args": {
+          "path": "@household.AllActors[0].Motives.mMotives",
+          "depth": 2
+        },
+        "waitS": 1,
+        "max": 400,
+        "mustMatch": "^(?![\\s\\S]*\"mInstanceHasDecay\"\\s*:\\s*false)[\\s\\S]*\"mInstanceHasDecay\"\\s*:\\s*true",
+        "hollow": "motive decay flags not readable",
+        "note": "member 0: every motive decays [inferred: vanilla Keatons have no motive without decay]"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "@household.AllActors[1].GetHiddenFlags",
+          "args": []
+        },
+        "waitS": 1,
+        "mustMatch": "^(?![\\s\\S]*Model)[\\s\\S]*\\w",
+        "note": "member 1: not hidden"
+      },
+      {
+        "cmd": "reflect_get",
+        "args": {
+          "path": "@household.AllActors[1].DisablePieMenuOnSim"
+        },
+        "waitS": 1,
+        "mustMatch": "^(?![\\s\\S]*true)[\\s\\S]*false",
+        "note": "member 1: pie menu on"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "@household.AllActors[1].SimRoutingComponent.IsDynamicFootprintEnabled",
+          "args": []
+        },
+        "waitS": 1,
+        "mustMatch": "true",
+        "note": "member 1: footprint on"
+      },
+      {
+        "cmd": "reflect_get",
+        "args": {
+          "path": "@household.AllActors[1].Autonomy.mAutonomyDisabledCount"
+        },
+        "waitS": 1,
+        "mustMatch": "^\\D*0\\D*$",
+        "note": "member 1: autonomy disabled count 0"
+      },
+      {
+        "cmd": "reflect_get",
+        "args": {
+          "path": "@household.AllActors[1].Motives.mMotives",
+          "depth": 2
+        },
+        "waitS": 1,
+        "max": 400,
+        "mustMatch": "^(?![\\s\\S]*\"mInstanceHasDecay\"\\s*:\\s*false)[\\s\\S]*\"mInstanceHasDecay\"\\s*:\\s*true",
+        "hollow": "motive decay flags not readable",
+        "note": "member 1: every motive decays [inferred: vanilla Keatons have no motive without decay]"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 70,
+        "note": "about 1 sim-hour"
+      },
+      {
+        "cmd": "list_sims",
+        "args": {},
+        "waitS": 2,
+        "note": "still there"
+      }
+    ]
+  },
+  {
+    "id": "atlas-frozen-park-off-sv",
+    "memory": false,
+    "fix": "none: a test of Boundless Atlas frozen park and RG-3 placement file (atlas.asi [Regions] FreezeLeftBehind + FrozenPark + Placement plus the Atlas script mod, mod set atlas-park3)",
+    "save": "Baseline-SV",
+    "bug": "OFF arm of docs/042: [Regions] FrozenPark=0 and Placement=0 with FZ-1 on: the park swaps nothing, registers no save handler and refuses every park command",
+    "note": "Never run (written 2026-11-26 without the game). Needs the queue key extraAsi, game-copy/atlas-park3/atlas.asi and game-copy/mod-sets/atlas-park3 (boundless-atlas feature/frozen-park-1126 on Atlas 0.3.10, freeze 0.2.1-fz2, park 0.3.0-pk3, asi fz=3). FZ-1 stays on so only the park is off.",
+    "expect": "park off line; park command REFUSED off; status on False hooks 0/0; no script error",
+    "steps": [
+      {
+        "cmd": "delete_scratch",
+        "args": {
+          "saves": [
+            "Repro-AtlasPark-1126"
+          ],
+          "placement": true
+        },
+        "note": "local, end of the queue: the scratch save and the placement files go (this job loads Baseline-SV)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.AtlasNative.Groups"
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.AtlasNative.Groups"
+          },
+          "all": [
+            {
+              "path": "freeze",
+              "equals": true
+            }
+          ],
+          "everyS": 2,
+          "maxS": 120,
+          "hollow": "atlas.asi never set the freeze internal-call flags (atlas.log: no 'atlas:icalls freeze:' line; look for 'atlas:icalls ... waiting' or SKIP)"
+        },
+        "note": "wait for atlas.asi internal calls (freeze) before the first reflect_call into native code: AtlasNative.Groups never calls a missing call, a second call to a missing one crashes at EIP 0 (boundless-atlas docs/031 §12, §15)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.Freeze.State"
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.Freeze.State"
+          },
+          "all": [
+            {
+              "path": "on",
+              "equals": true
+            },
+            {
+              "path": "errors",
+              "equals": 0
+            }
+          ],
+          "everyS": 2,
+          "maxS": 60
+        },
+        "note": "FZ-1 booted"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.Park.Command",
+          "args": [
+            "park auto 24"
+          ]
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.Park.State"
+          },
+          "all": [
+            {
+              "path": "on",
+              "equals": false
+            },
+            {
+              "path": "failed",
+              "equals": true
+            },
+            {
+              "path": "parked",
+              "equals": 0
+            }
+          ],
+          "everyS": 2,
+          "maxS": 30
+        },
+        "note": "refused: off"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 30
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.Park.Command",
+          "args": [
+            "status"
+          ]
+        },
+        "waitS": 1
+      }
+    ]
   }
 ]
