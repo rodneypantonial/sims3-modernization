@@ -146233,6 +146233,26 @@
     "expect": "PASS: camera sweep: 8 segments; three screenshots; no script errors",
     "steps": [
       {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": true
+            },
+            {
+              "path": "sub_state",
+              "equals": "LiveModeState"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 60,
+          "hollow": "the AtlasSea-8192-1127 load is not in live mode (the save has no active household: cycle.ts enter_live_mode did not leave the household picker / Edit Town); rerun the load job, or make the frames job load_world the generated world in its own repro"
+        },
+        "note": "fail fast: the scratch save has no active household; cycle.ts switched the load to live mode (enter_live_mode), as load_world LiveMode did when the save was written"
+      },
+      {
         "cmd": "camera",
         "args": {},
         "waitS": 60,
