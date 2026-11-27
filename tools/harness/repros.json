@@ -128738,6 +128738,142 @@
     ]
   },
   {
+    "id": "atlas-8192-load-thing-8192",
+    "memory": true,
+    "bug": "Boundless Atlas 8192 m patches (its docs/026): load of a thin generated 8192 m world with the all-uniform blend-layer id grid (its docs/017 §2.5; shipped Sunset Valley with its lots and waypoints in the origin quadrant, the rest flat and empty, origin (0, 0), WTXT 8192), with the in-memory patches of atlas.asi [World8192] on",
+    "fix": "atlas.asi [World8192] Routing=1 (seven portal-reference reader hooks), PaintIndex=1 (wide paint tile index, format version 4), PhysicsRoot=1 (physics quadtree root 0xFEFBCC = 8192) + Default.ini SceneQuadTree=8192,512,8; every switch off by default",
+    "save": "menu",
+    "note": "Copy of atlas-8192-load-thinu-8192 on AtlasP0thinG_8192.world (2026-11-27): thin 8192 m world from world-empty.ts --thin --grow-paint (one WTXT cell record per new 256 m cell, Atlas docs/017 §2.4; paint version 4, needs [World8192] PaintIndex=1). The --uniform-grid world crashed at 0xC83D0E reading 0xC (p0fix2-1127, twice), the thin one at 0xC2C1B5. NOT RUN (prepared 2026-11-26). Needs AtlasP0thinG_8192.world in <Documents>\\Electronic Arts\\The Sims 3\\InstalledWorlds (boundless-atlas: node tools/world-empty.ts build ... --size 8192 --thin --uniform-grid, then node tools/world-gen.ts install). Same steps as atlas-p0-load-8192 (Atlas P0 branch): new game to live mode with no household picked, nothing is played and nothing is saved; memory: true logs commit / private / largest free per step. The world keeps EA-format paint (version 3, first 65,536 tiles) and has waypoints only in chunks up to 16,191, so the routing stubs run on a 256 x 256 chunk graph but rebuild nothing above chunk 16,383 and the wide paint path is not read: the job proves install, load and no fallback, not the wide values (those need the strip world and a version-4 map, Atlas docs/026 §7). Household rule: no household is active; nothing here changes a Sim.",
+    "expect": "in_world within 10 min (the step time is the load time); 2 min of camera poses over the origin quadrant and the three far corners with the game still alive; no script error",
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330
+        },
+        "note": "wait at the main menu for the Mod Scripts Found dialog and accept it: a load requested under it never reaches the world (cycle.ts, new-save.ts)"
+      },
+      {
+        "cmd": "game_state",
+        "waitS": 8,
+        "note": "menu quiet"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 600,
+          "accept_all": true,
+          "all_seconds": 600
+        },
+        "note": "the autopilot accepts dialogs of the new-game flow"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "AtlasP0thinG_8192.world",
+          "state": "LiveMode"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 600
+        },
+        "note": "new game in the generated world, live mode; the step time is the load time"
+      },
+      {
+        "cmd": "camera",
+        "args": {},
+        "note": "start pose"
+      },
+      {
+        "cmd": "camera",
+        "args": {
+          "pos": {
+            "x": 0,
+            "y": 600,
+            "z": 0
+          },
+          "target": {
+            "x": 1024,
+            "y": 0,
+            "z": 1024
+          }
+        },
+        "waitS": 30,
+        "note": "origin quadrant"
+      },
+      {
+        "cmd": "camera",
+        "args": {
+          "pos": {
+            "x": 8192,
+            "y": 600,
+            "z": 8192
+          },
+          "target": {
+            "x": 7680,
+            "y": 0,
+            "z": 7680
+          }
+        },
+        "waitS": 30,
+        "note": "far corner"
+      },
+      {
+        "cmd": "camera",
+        "args": {
+          "pos": {
+            "x": 8192,
+            "y": 600,
+            "z": 0
+          },
+          "target": {
+            "x": 7680,
+            "y": 0,
+            "z": 512
+          }
+        },
+        "waitS": 30,
+        "note": "far x edge"
+      },
+      {
+        "cmd": "camera",
+        "args": {
+          "pos": {
+            "x": 0,
+            "y": 600,
+            "z": 8192
+          },
+          "target": {
+            "x": 512,
+            "y": 0,
+            "z": 7680
+          }
+        },
+        "waitS": 30,
+        "note": "far z edge"
+      }
+    ]
+  },
+  {
     "id": "atlas-8192-load-strip-8192",
     "memory": true,
     "bug": "Boundless Atlas 8192 m patches (its docs/026 §9): load of the strip world, the CAW-made flat 4096 m world (4 empty lots, no road, no Sim) grown to 8192 m by the Atlas generator (--strip: uniform id grid, a paint header cell record for every 256 m cell, paint map format version 4 with 262,144 tiles). Two of its lots and 3,973 of its 6,998 waypoints are above routing chunk 16,383, which the 14-bit lot portal reference cannot name",
