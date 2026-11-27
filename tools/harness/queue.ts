@@ -443,13 +443,18 @@ export const mdCell = (x: string, max = 400) => {
 };
 export const VANILLA_NA = ['asi build check', 'ts3fixes build check', 'ts3native.log version gate', 'ts3native.ini features', 'hook FAIL lines and route hook state', 'counter gate and /native counters', 'ts3fixes activity'];
 // "ourMods": false: a plain profile window or one repro (queue repros run --no-load, so no restart; its steps must not need ts3fixes); anything
-// that needs ts3native or ts3fixes, or restarts the game inside the job (cycle.ts would reinstall ts3fixes), is refused
+// that needs ts3native or ts3fixes, or restarts the game inside the job (cycle.ts would reinstall ts3fixes), is refused. Also the quit-cycle
+// script (exit-crash arms, docs/67 §47): ts3agent calls only (autopilot, save_game, quit_game), and the game quits, so nothing restarts in the job
+const QUIT_SCRIPT = (j: Job) => Array.isArray((j.run as any).script) && (j.run as any).script[0] === 'quit-cycle.ts';
 export const OURMODS_NA = VANILLA_NA.filter(c => c !== 'ts3fixes activity');
 export function ourModsRefusals(j: Job): string[] {
   const out = vanillaRefusals({ ...j, run: { ...j.run, profile: undefined } });
-  if (!j.run.profile && !j.run.repro) out.push('no run.profile');
   const kinds = Object.keys(j.run);
-  if (kinds.length > 1 || kinds.some(k => k !== 'profile' && k !== 'repro')) out.push('a run kind besides profile');
+  if (QUIT_SCRIPT(j) && kinds.length === 1) { if (!j.quitsGame) out.push('quit-cycle.ts without quitsGame'); }
+  else {
+    if (!j.run.profile && !j.run.repro) out.push('no run.profile');
+    if (kinds.length > 1 || kinds.some(k => k !== 'profile' && k !== 'repro')) out.push('a run kind besides profile');
+  }
   for (const k of ['repro', 'repros', 'ab', 'fixesOn', 'fixesOff', 'fixesReport', 'fixesRequire', 'untilCompares', 'frameLead', 'hitchTasks']) if ((j.run.profile as any)?.[k] !== undefined) out.push(`run.profile.${k}`);
   for (const k of ['reuseSession', 'd3d9Dll', 'iniBase'] as const) if (j[k] !== undefined) out.push(k);
   return out;
@@ -2590,6 +2595,13 @@ assert.equal(parseQueue([{ ...pj('n'), noiseCheck: false, recordGif: { everySec:
     assert.equal(mdCell('a 0->1, b 0->397', 14), 'a 0->1 [cut: full row in the jsonl]', 'md cell cut at an item boundary, not inside 397');
     assert.equal(mdCell('x|y\nz'), 'x/y<br>z', 'md cell: pipes and newlines escaped, short text untouched');
     assert.ok(OURMODS_NA.length === VANILLA_NA.length - 1 && !OURMODS_NA.includes('ts3fixes activity'), 'ts3fixes activity is checked, not N/A');
+    { // ourMods false: the quit-cycle script alone (with quitsGame) passes; any other script, or quit-cycle beside a profile, is refused
+      const qj = (run: any, quitsGame = true) => ({ id: 'q', asi: 'none', ourMods: false, quitsGame, run }) as any as Job;
+      assert.deepEqual(ourModsRefusals(qj({ script: ['quit-cycle.ts', '--minutes', '2'] })), []);
+      assert.deepEqual(ourModsRefusals(qj({ script: ['quit-cycle.ts'] }, false)), ['quit-cycle.ts without quitsGame']);
+      assert.ok(ourModsRefusals(qj({ script: ['other.ts'] })).includes('no run.profile'));
+      assert.ok(ourModsRefusals(qj({ script: ['quit-cycle.ts'], profile: { minutes: 2 } })).includes('a run kind besides profile'));
+    }
     // a reply without ts3fixes (PatchHandlers.cs Patches): applied null, counters 0, rates -1, switches at their defaults
     const clean = { applied: null, gohome: true, gohome_runs: 0, unseenroute_c_hit_pm: -1, recent: null };
     assert.deepEqual(ourModsFails({ logExists: false, native: [null, null], patches: [clean, clean] }), []);
