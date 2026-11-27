@@ -1843,3 +1843,202 @@ objects | kept, <why>`, `...: snap out from ... to ...`; errors always: `woohoos
 - r6-rp1 found one bug, fixed in r6c: a queued reaction that became safe after the stale time was still played (Startled
   `overlaid from the queue after 9151 ms`); the stale test now comes first.
 - PROVEN by forced repro and storm (household and NPCs). Seated overlays seen in s538 only.
+
+## 37. Skip when nobody sees it: rabbit hole slots, bookshelves, twin computers and gym machines, platters; the slide hang-out (`rhskipunseen`, `bookskipunseen`, `lineswitchpc`, `gymtwin`, `servingsharehhunseen`, `slidehang`; 2026-11-25, `post/unseenskip-1125`, built; since the 2026-11-27 import `rhskipunseen`, `bookskipunseen`, `gymtwin` are ON (NPC only; each acted in game s570 with 0 errors), the household opt-ins, `lineswitchpc` (no switch seen) and `slidehang` (fix not proven) stay off; rabbit hole doors PROVEN s570 with rhshare)
+
+`UnseenSkip.cs`, rules in `UnseenSkipCore.cs`, counters 4780-4803 (`kCounterSlots` 4820), check `UnseenSkipCheck result | run`,
+selftest `tools/selftest/unseenskip`. The log audit of s532-s562 (`linewait:` lines) ranked the waits: rabbit hole enter slots
+780 NPC waits / 3,489 sim-min (College of Business 1,101) and 78 / 303 household; computers and laptops 177 / 806 household
+(mostly cancelled long uses), 36 / 139 NPC; bookshelves ~225 household; workout bench and treadmill 20 / 452 NPC; serving
+platters and bowls 41 / 220 household.
+
+Camera rule for every part: the view is decided once, at the start of the wait (the Sim and its object off screen, the Sim
+away from the camera and from viewers). Seen then: EA's wait, unchanged. No walk is skipped or teleported; the second Sim
+never stands on a slot in use; nothing touches motives, skills or saves.
+
+Household rule (CLAUDE.md: household Sims never count as unseen). Each `...hhunseen` switch (`rhskiphhunseen`,
+`bookskiphhunseen`, `servingsharehhunseen`) is an explicit player opt-in, default off, that lifts that rule for its own case
+only: a household Sim that is not the selected Sim, off screen, with its object off screen and no other household Sim near.
+The selected Sim never counts as unseen.
+
+| Switch | Scope | What it does |
+| --- | --- | --- |
+| `rhskipunseen` / `rhskiphhunseen` | NPC / household opt-in | A Sim whose rabbit hole enter slot is held (any holder; rhshare only walks when the holder is in scope), unseen when it asks, walks to the slot now and goes in: rhshare's walk (§14), no reservation taken. A door portal: the two may clip at the door. |
+| `lineswitchpc` | NPC; household with `lineswitchhh` | lineswitch's free-twin rule (§25) for `Computer` (laptops too) and `Bookshelf`: a free, unclaimed, reachable object of the same kind on the lot, same room first. A running use is never shortened. |
+| `gymtwin` | NPC only | The same for `WorkoutBench` and `Treadmill`: an NPC that was unseen when its wait began takes the twin at the first check, others after `kLineSwitchMinutes`. A workout is never ended. |
+| `bookskipunseen` / `bookskiphhunseen` | NPC / household opt-in | `Bookshelf_ReadSomething.Run` for a Sim that would wait (line or other users): a walk to a free spot 0.6-1.3 m from the shelf's `Route` slot, facing it, then EA's own pick-up (`ChooseBook`, `Read_GetBook`: StandardEntry, take animation, carry, `ReadBook` pushed). No spot: EA's run. |
+| `servingsharehhunseen` | household opt-in, with `servingshare` | servingshare (§14) counts an unseen household Sim at an off-screen platter (and unseen household Sims in its line) as in scope. |
+| `slidehang` / `slidehanghh` | NPC heads / household heads on an autonomous hang-out | EA bug, below. |
+
+### 37.1 The slide hang-out [verified, decompiled `JungleGym`, `JungleGymSlide`, `SimQueue`, `InteractionInstance`]
+
+`JungleGymSlide.RouteToJungleGymLadder` waits in `mLineToGoUpTheLadder` (`SimQueueBehindSlot`, 4 long, `TimeToWaitInQueue` 20
+sim-min). The head keeps its place for the whole interaction: `SimQueue` removes a Sim only in `RemoveFromQueue`, and the
+interaction's own call is `InteractionInstance.Cleanup` -> `RemoveFromLine`. `PlayOn` ends its hang-around loop after
+`RandomUtil.GetFloat(HangOutTimeMin 10, HangOutTimeMax 20)` sim-min (`PlayOnLoopDelegate` adds `ExitReason.Finished`).
+`HangOutOn` runs the same `DoLoop(ExitReason.Default, ...)` with a delegate that only calls `TryGroupTalk`: it never reads
+the `HangOut*` tuning that names it, so a child on HangOutOn holds the ladder until something else ends it. Storm logs: Lisa
+Bunch (HangOutOn) held the Bunch slide 70-92 sim-min four times while Arlo and Darlene (PlayOn) timed out behind her.
+Fix (`slidehang`): the line hook records who took a jungle gym line's turn and when; a waiter's per-minute check (LineSwitch.cs `LswExitHook`) sees a head on
+`HangOutOn` that took the turn `HangOutTimeMax` sim-min ago and adds `ExitReason.Finished`, PlayOn's own exit: the head slides
+down and leaves through EA's code. Only with a Sim waiting behind it; the selected Sim and player orders keep theirs.
+
+### 37.2 Logging
+
+`linewaitlog` and `lanewaitlog` lines get `view <start>><end>` (seen / unseen, for the Sim and its object). Counters
+4800-4803 split line and rhdoor waits by the view at their start (with the log off too, and not capped like the log).
+
+### 37.3 Storm s570 (2026-11-25, Deck, new games from the world file, 30 min, seed 156, s562 setup, pkg r9f-unseen-1125) [verified in logs]
+
+a/d = off (logs only), b/e = NPC (`rhshare servingshare rhskipunseen lineswitchpc gymtwin bookskipunseen slidehang`),
+c/f = b + `rhskiphhunseen bookskiphhunseen servingsharehhunseen slidehanghh`. The s562 base list already has `lineswitch`,
+`lineswitchhh` and `petfireplan` on in every arm. Totals from the last `unscount:` line (uncapped counters). Bin pair
+restored after all six.
+
+| | SU a off | SU b NPC | SU c +hh | SV d off | SV e NPC | SV f +hh |
+| --- | --- | --- | --- | --- | --- | --- |
+| rhdoor waits / sim-min | 200 / 768.4 | 176 / 0.0 | 261 / 0.0 | 49 / 196.6 | 29 / 0.0 | 39 / 0.0 |
+| rhshare walked / rhskipunseen walked | would 200 / would 21 | 176 / 0 | 261 / 0 | would 49 / would 42 | 28 / 1 | 39 / 0 |
+| rhdoor waits begun unseen (NPC, logged) | 55 of 150 (228 of 521 sim-min) | | | 48 of 49 | | |
+| lineswitchpc switched | would 1 | 0 | 0 | 0 | 0 | 0 |
+| gymtwin switched | 0 | 0 | 0 | would 1 | 0 | 2 |
+| bookskip acts | seen kept 1 | 0 | 0 | 0 | 0 | 1 (NPC) |
+| servingshare lines skipped | would 2 | 2 | 1 | 0 | 1 | 0 |
+| slidehang | - | - | - | - | kept 1 (selected head) | - |
+| unseenskip / objshare / lineswitch errors | 0 | 0 | 0 | 0 | 0 | 0 |
+
+- Rabbit hole doors: **PROVEN**, every held-slot wait gone (768 and 197 sim-min to 0). rhshare does nearly all of it:
+  in these storms every holder was an NPC in scope, so `rhskipunseen` (which adds holders out of scope) acted once.
+- `lineswitchpc`: no gain measured (one would in 6 runs; the computer waits left are household Sims in view, no free twin).
+- `gymtwin`: acts (2 switches in f, 1 would in d); gym waits are few (10-28 sim-min a run), gain not measurable here.
+- `bookskipunseen`: acts (1 in f, EA's pick-up beside the slot, no error); too rare to measure.
+- `servingsharehhunseen`: 0 runs (no unseen household Sim at a busy platter); `servingshare` skipped 1-2 lines per run.
+- `slidehang`: the Bunch slide case came back in e (Lisa Bunch, HangOutOn, 138 sim-min, Darlene waiting); Lisa was the
+  selected Sim, so the rule kept it, as designed. Not proven. Note: the game's tuning has `HangOutTimeMax` = 2 for the
+  slide (the C# default 20 is overridden), so PlayOn ends its hang-around after 1-2 sim-min and slidehang ends a
+  HangOutOn after 2 sim-min with someone waiting.
+- Other line waits (fridge, dishwasher, toilets) differ run to run by up to 2x with the same seed; no switch here acts on
+  them. The `C0000005` lines in a, d (off) and the on arms are the known autshadow worker fault, also in s562.
+
+## 33. Elevator waits: the car is elsewhere (`elevskip`, `elevskiphh`, `elevtriplog`; 2026-11-25, `post/elevator-1125`, built, default ON for `elevskip` (NPC only; `elevskiphh`, `elevskiphhunseen` off), PROVEN s562)
+
+`ElevSkip.cs`, rules in `ElevSkipCore.cs`, counters 4700-4710 (`kCounterSlots` 4721), check `ElevSkipCheck result | run`,
+selftest `tools/selftest/elevskip`, repro `elevskip-check`. The line step is in `CrowdPort.cs` `CpLineHook`, before
+crowdport's own.
+
+### 33.1 Why Sims wait at elevators [verified, decompiled `ElevatorDoors`, `ElevatorInterior`, `PortalComponent.AcquireLaneRouteAction`; storm logs]
+
+Storm logs s532-s560 (48 logs, `lanewait` / `linewait` lines) give these totals, ranked:
+
+| Cause | Waits | Sim-min | Kind |
+| --- | --- | --- | --- |
+| Car in use on another floor: the doors give no lane (`GetStartSlotsForApproachingSim` answers no slots while `InUseIgnoringWooHoo`), the Sim loops in `WaitInLine` (a quarter sim-minute per ask, 30 sim-min `kElevatorGiveupTime`); lane waits with no holder | 667 NPC (341 gave up, mean 13.4) | 6,647 | capacity: one car per column |
+| The same behind a Sim that holds the doors lane (boarding at closed doors sleeps 7 sim-min `kLongEffectsTime` holding it) | 885 NPC | 3,747 | capacity + the parked-car flaw (§34) |
+| Line waits (`SimQueue`, crowdport's short timeout) | 783 NPC | 901 | queue around the above |
+| Household and selected | 117 | 712 | same causes |
+
+One trip keeps the whole column busy: a boarder joins the use list of every other floor's car object
+(`AddElevatorColumnToUseList`), then 7 sim-min of arrive effects when the doors are closed, a 5 sim-min hold for more
+riders (`kMinutesToHoldElevator`, renewed by each rider), 7 of leave effects and 7 more on the far floor.
+`elevtriplog` in s562a (Bridgeport, off): **400 logged launches (the log cap, §34), 1.08 riders per launch** (368 with one rider, 30 with two,
+2 with three), 6.1 sim-min in the car before launch. So the car's 6 slots are almost never used: the riders of one
+column rarely board on the same floor within the hold. Not found: a re-queue loop that loses time (`WaitInLine`'s
+remove and re-add each quarter minute is EA design and cheap), a long way round (the car hops one floor per portal, ticks
+each). EA's own skip (`TryTeleportSkip`) helps only when the car on the Sim's floor is free with open doors.
+
+Real limits: one car, many Sims. Poor logic: the parked-car call (§34), and a hold that waits for riders who are
+on other floors and cannot join.
+
+### 33.2 Fix
+
+A Sim the doors refused, whose route rides this column, is set at the outer slot of the doors its ride ends at (EA's
+exit spot: `FindGoodLocation` routable, empty tiles first, that room) and the game replans from there: the line answers
+"timed out", EA's `WaitInLine` calls `TryTeleportSkip`, our hook places the Sim and answers true, so EA's own
+after-skip path runs (`ContinueAndPopPathAndReplan`). The car, its use lists, riders and doors are untouched. An
+elevator is a portal: a player's rule allows clipping at portals, no teleport on ordinary walks.
+
+- `elevskip`: unseen NPCs (the Sim and the far doors off screen and away from viewers), at once, no fade.
+- `elevskiphh`: household and selected Sims and NPCs in view too, after `kElevSkipHhWait` (1) sim-minutes, with EA's fade.
+- `elevskiphhunseen` (default off, acts only with `elevskip` + `elevskiphh`; counter 4721, logged "household, unseen";
+  built 2026-11-25, NOT RUN): a household Sim that is not the selected Sim goes at once with no fade, like an unseen
+  NPC, when the Sim itself is off screen and away from viewers and the far doors are off screen and away from viewers.
+  The project rule is that household Sims never count as unseen; this switch is an explicit player opt-in that lifts
+  that rule for elevator skips only (asked for as a performance option). The selected Sim never counts as unseen, and
+  a household Sim on screen keeps `elevskiphh`'s wait and fade.
+- A Sim set through in the last `kElevSkipRepeatMin` (5) sim-minutes keeps the game's wait; horses, pets, carriers,
+  toddlers, WooHoo and the elevator's own interactions keep EA's code.
+- `elevtriplog`: one line per car launch (riders, wait in the car) and per Sim set through.
+
+### 33.3 Proof (storm s562, Bridgeport seed 156, s560 setup, 30 min, new game from the world file)
+
+s562a all off, s562b NPC switches on (`elevskip`, `elevparked`, `poolshare`, `elevtriplog`), s562c NPC and household
+switches on. Waits in sim-minutes (count / summed wait).
+
+| | s562a off | s562b NPC on | s562c NPC + hh on |
+|---|---|---|---|
+| elevator waits | 284 / 1338.3 | 205 / 374.8 | 196 / 328.6 |
+| NPC lane waits | 193 / 1204.4 | 191 / 307.0 | 188 / 297.6 |
+| NPC line waits | 84 / 94.4 | 5 / 5.7 | 0 |
+| household lane waits | 6 / 37.4 | 6 / 47.2 | 7 / 28.9 |
+| household max wait | 11.5 | 16.5 | 9.3 |
+| `elevskip` set through | 0 | 58 (unseen) | 62 (52 unseen, 10 with fade) |
+| `elevparked` boardings (log lines, capped, see §34) | 0 | 400 | 400 |
+| riders per launch (`elevtriplog`, first logged launches) | 1.08 | 1.05 | 1.03 |
+| fix errors | 0 | 0 | 0 |
+
+Elevator wait time down 72% (b) and 75% (c), NPC line waits gone with `elevskip`; household waits stay small (6-7 waits; max 9.3-16.5
+sim-min). Riders per launch stay near 1: the fixes cut the wait,
+not the column's one-car limit. PROVEN for `elevskip` / `elevskiphh` / `elevparked` (one storm per state, errors 0).
+
+## 34. A car parked on the Sim's floor is called for 7 sim-minutes (`elevparked`, `elevparkedhh`; 2026-11-25, `post/elevator-1125`, built, default ON for `elevparked` (NPC only; `elevparkedhh` off), proven with elevskip s562)
+
+`ElevParked.cs`, rules in `ElevParkedCore.cs`, counters 4711-4715, check `ElevParkedCheck`, selftest
+`tools/selftest/elevparked`, repro `elevparked-check`.
+
+[verified, decompiled `ElevatorDoorsPortalComponent.OnApproachingPortalObject`] A boarder at closed doors sleeps
+`kLongEffectsTime` (7 sim-min) with the arrive effects, so the car may come from another floor. EA keeps no car
+position, and the doors close when the last rider steps out (`IsElevatorEmpty && !IsElevatorRequested`) and 30
+sim-min after an empty call. So the next Sim boarding where the car stands waits 7 minutes for it, and every other floor
+of the column waits too (crowdport's "doors closed, car free" lines).
+
+Fix: the column (its lowest car) remembers the doors of the car's last stop (a ride ended there, or a boarding there
+was its last call). A boarder there at closed doors with the car empty gets EA's own `OpenElevatorDoors` first (door
+animation and muzak), so EA's open-doors branch runs: no arrive sleep, the hold as always. A car on another floor, or
+any car after a load until its next stop, keeps EA's 7 minutes. `elevparkedhh`: household and selected Sims too.
+
+Proof: see §33.3 (s562b/c).
+
+The 400 in s562b and s562c is not a count of boardings. Counter 4711 (`opened at once`) counts one per boarder whose
+doors `elevparked` opened, and `EpkCounters` / `ElevParkedCheck result` report it uncapped; the table row was counted
+from `elevparked:` lines in `ts3native.log`, and the native log keeps at most 400 lines per prefix
+(`[UserDiag] LinesPerPrefix`, `userdiag.cpp`), then logs `elevparked lines capped at 400`. So s562b and s562c had at
+least 400 parked boardings; the counter, not the log, holds the number. The same cap explains s562a's "400 launches"
+(§33.1): car launches log under the `elevskip:` prefix, so the riders-per-launch figures come from the first logged
+launches only (in b and c the set-through lines share that prefix). The counter code is right; no fix needed. Next
+storm: read counters 4708-4711 from `ElevSkipCheck` / `ElevParkedCheck` rather than counting log lines.
+
+## 35. Pool ladders shared in both directions (`poolshare`, `poolsharehh`; 2026-11-25, `post/elevator-1125`, built, default off)
+
+`PoolShare.cs` plus the pool ladder kind in `ShareLanes.cs` / `ShareLanesCore.cs` (sharelanes' search), counters
+4716-4720, check `PoolShareCheck result | run | lot`, selftest `tools/selftest/poolshare`, repro `poolshare-check`.
+
+[verified, decompiled `PoolPortalComponent`, `PoolLadder`, `PortalComponent.GetFreeRoutingLane`] A pool ladder has one
+lane (outside and inside slot). EA's table shares it with a Sim entering at the same end and refuses one coming the
+other way, which waits at a spot. The climb is one state machine per Sim (`PoolLadder.GetStateMachine` acquires it on
+the Sim, the ladder is only an actor; EA already runs two at once from the same end), and each climb turns on the
+footprint of its own lane end. Storm logs: 7 NPC waits that gave up, 14 sim-min (s550f, s558g, s560b: NPCs routing home
+across a pool, a follower behind its leader).
+
+Fix: a pool ladder lane refused only because it is held from the other end is searched again with the game's own steps
+(nearest start slot, the pool's extra checks and obstruction test, its fallback lane), as sharelanes does for stairs
+and doors; the two Sims may clip at the ladder. The pool's own edge portal and fountains keep EA's table.
+`poolsharehh`: household and selected Sims too.
+
+Proof: none. No Sim waited at a pool ladder in s562a-c, so `poolshare`
+never ran. NOT PROVEN: needs a forced repro (`poolshare-check`) or a storm on a lot with a busy pool.
+
+### 35.1 Checks (§33-35)
+
+- `node tools/selftest/elevskip/run.ts` (17), `elevparked` (7), `poolshare` (9), `sharelanes` (kind names updated);
+  `build-fixes.ts`; `swap-stack-audit.ts` (three new swaps, all yield, stub remap: `TryTeleportSkip`,
+  `ElevatorPortalComponent.OnPortalStart`, `ElevatorDoorsPortalComponent.OnApproachingPortalObject`); `fix-repro-check.ts`.
