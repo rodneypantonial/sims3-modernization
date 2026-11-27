@@ -167,7 +167,7 @@ namespace Ts3Fixes
                 MethodInfo adj = typeof(AcademicCourse).GetMethod("AdjustAcademicPerformanceForTest", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public, null, new Type[] { typeof(bool) }, null);
                 AcademicCareer.sTermLengthEx = AcademicCareer.TermLength.kInvalid;
                 // a delegate, not MethodInfo.Invoke: Invoke on a swapped method throws TargetException (tools/selftest/swapinvoke)
-                Action<bool> call = (Action<bool>)Delegate.CreateDelegate(typeof(Action<bool>), course, adj);
+                Action<bool> call = (Action<bool>)Fixes.Bind(typeof(Action<bool>), course, adj);
                 try { call(true); }
                 catch (IndexOutOfRangeException e) { threw = e.GetType().Name; }
                 after = sim.Motives.GetValue(Sims3.Gameplay.Autonomy.CommodityKind.AcademicPerformance);
