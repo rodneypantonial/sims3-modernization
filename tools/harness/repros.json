@@ -157250,5 +157250,389 @@
         "optional": true
       }
     ]
+  },
+  {
+    "id": "cas-accept-save-sv-1128",
+    "bug": "cas_accept then save_game refused on the Atlas verify (run h, result 2 after 0 ms); does it fail on a vanilla world too",
+    "fix": "none (harness limitation check)",
+    "save": "Baseline-BP",
+    "note": "Sunset Valley check, no Atlas: CAS hair accept, live, 10 s, save, reload, hair read-back.",
+    "steps": [
+      {
+        "cmd": "sim_hair",
+        "args": {},
+        "waitS": 2,
+        "note": "hair before"
+      },
+      {
+        "cmd": "cas_open",
+        "args": {},
+        "waitS": 30,
+        "until": {
+          "cmd": "cas_state",
+          "all": [
+            {
+              "path": "cas_ready",
+              "equals": true
+            }
+          ],
+          "maxS": 180
+        }
+      },
+      {
+        "cmd": "cas_category",
+        "args": {
+          "category": "hair"
+        },
+        "waitS": 10
+      },
+      {
+        "cmd": "cas_accept",
+        "args": {},
+        "waitS": 10,
+        "until": {
+          "cmd": "cas_state",
+          "all": [
+            {
+              "path": "state",
+              "equals": "LiveModeState"
+            }
+          ],
+          "maxS": 180
+        }
+      },
+      {
+        "cmd": "sim_hair",
+        "args": {},
+        "waitS": 10,
+        "note": "hair after accept, wait 10 s"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "CasAcceptSv"
+        },
+        "waitS": 60
+      },
+      {
+        "cmd": "load_save",
+        "args": {
+          "file": "CasAcceptSv.sims3",
+          "reload": true
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 300
+        }
+      },
+      {
+        "cmd": "sim_hair",
+        "args": {},
+        "waitS": 2,
+        "note": "hair after reload"
+      }
+    ]
+  },
+  {
+    "id": "atlas-cas-accept-save-wn2-1128",
+    "memory": true,
+    "bug": "Boundless Atlas P0 (its docs/063 §12): first load of the stitched 4096 m world with its 461 whole lots (buildings, objects, imposters carried from the source worlds by world-stitch.ts step 8, moved by the quadrant offset and sea lift, lot routing 0x046A7235 dropped), registered in the layer header lot index by tools/world-lots-inject.ts and packed offline (no CAW pass after the lots)",
+    "fix": "none in code (4096 m fits, Atlas docs/006); Default.ini SceneQuadTree=4096,512,7 (B5); atlas.asi loaded with PhysicsRootM=0",
+    "save": "menu",
+    "note": "Atlas rerun of cas-accept-save-sv-1128 on WN2 with agent 1128i: far-lot household, Ana CAS hair accept, 10 s, save, reload, hair read-back.",
+    "expect": "diagnostic: in world, move-in past 2048 m, then five logged plan results; the job passes unless a non-optional step fails or the game dies",
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330
+        },
+        "note": "wait at the main menu for the Mod Scripts Found dialog and accept it: a load requested under it never reaches the world (cycle.ts, new-save.ts)"
+      },
+      {
+        "cmd": "game_state",
+        "waitS": 8,
+        "note": "menu quiet"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 600,
+          "accept_all": true,
+          "all_seconds": 600
+        },
+        "note": "the autopilot accepts dialogs of the new-game flow"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "AtlasCawStitchedWN2_4096.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game in the whole-lots world: the family picker is up (a world with residential lots opens the picker, not live mode: runs 1-2 11-28, camera and make_household refused outside LiveModeState); the step time is the load time"
+      },
+      {
+        "cmd": "picker_bin",
+        "args": {},
+        "waitS": 3,
+        "note": "library flow: the first household-only bin entry (start-picker-bin)"
+      },
+      {
+        "cmd": "picker_lot",
+        "args": {},
+        "waitS": 3,
+        "until": {
+          "cmd": "picker_confirm",
+          "all": [
+            {
+              "path": "ready",
+              "equals": true
+            }
+          ],
+          "everyS": 3,
+          "maxS": 120
+        },
+        "note": "the first lot the library household can buy (run 3, 11-28: Baker, 20,500 funds, could not buy 325Oak at 86,387 and Play ended in live mode with no family)"
+      },
+      {
+        "cmd": "picker_nav",
+        "args": {
+          "nav": "Play"
+        },
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play: live mode with the moved-in household active, its Sim selected"
+      },
+      {
+        "cmd": "make_household",
+        "args": {
+          "name": "LotsFar",
+          "empty_lot": true,
+          "as_residential": true,
+          "funds": 300000,
+          "sims": [
+            {
+              "key": "a",
+              "first": "Ana",
+              "last": "Lots",
+              "age": "YoungAdult",
+              "gender": "Female",
+              "traits": [
+                "Artistic",
+                "Virtuoso"
+              ]
+            },
+            {
+              "key": "b",
+              "first": "Ben",
+              "last": "Lots",
+              "age": "YoungAdult",
+              "gender": "Male",
+              "traits": [
+                "Artistic",
+                "Virtuoso"
+              ]
+            }
+          ]
+        },
+        "timeoutS": 300,
+        "waitS": 5,
+        "note": "live mode: new household on the far-quadrant Champs Les Sims empty lot 0x83E000D95CDEDB30 (x 3050, z 3268; both over 2048 m); refused = not a lot a household can move into"
+      },
+      {
+        "cmd": "household_where",
+        "args": {},
+        "optional": true,
+        "max": 900,
+        "waitS": 2,
+        "note": "right after make_household: where every member stands, lot, interaction, queue (spawn vs walked)"
+      },
+      {
+        "cmd": "switch_household",
+        "args": {
+          "household": "LotsFar"
+        },
+        "timeoutS": 300,
+        "waitS": 30,
+        "note": "the household on the far lot is active, its Sim selected"
+      },
+      {
+        "cmd": "household_where",
+        "args": {},
+        "optional": true,
+        "max": 900,
+        "waitS": 2,
+        "note": "after switch_household (30 s later): same fields"
+      },
+      {
+        "cmd": "sim_hair",
+        "args": {
+          "sim": "Ana Lots"
+        },
+        "optional": true,
+        "max": 900,
+        "waitS": 2,
+        "note": "6a: Ana hair before CAS, with her SimDescription id"
+      },
+      {
+        "cmd": "cas_open",
+        "args": {
+          "sim": "Ana Lots"
+        },
+        "optional": true,
+        "max": 900,
+        "waitS": 30,
+        "note": "6b: CAS for Ana Lots",
+        "until": {
+          "cmd": "cas_state",
+          "all": [
+            {
+              "path": "cas_ready",
+              "equals": true
+            }
+          ],
+          "maxS": 180
+        }
+      },
+      {
+        "cmd": "cas_category",
+        "args": {
+          "category": "hair"
+        },
+        "optional": true,
+        "max": 900,
+        "waitS": 10,
+        "note": "6c: hair tab"
+      },
+      {
+        "cmd": "cas_accept",
+        "args": {},
+        "max": 900,
+        "waitS": 20,
+        "note": "6d: change one hair part, accept via RequestSaveSimToWorld, back to live mode",
+        "until": {
+          "cmd": "cas_state",
+          "all": [
+            {
+              "path": "state",
+              "equals": "LiveModeState"
+            }
+          ],
+          "maxS": 180
+        }
+      },
+      {
+        "cmd": "sim_hair",
+        "args": {
+          "sim": "Ana Lots"
+        },
+        "optional": true,
+        "max": 900,
+        "waitS": 10,
+        "note": "6e: Ana hair after accept, same sim id (must differ from 6a)"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "LotsFar-cas2"
+        },
+        "waitS": 60,
+        "note": "7a: save"
+      },
+      {
+        "cmd": "load_save",
+        "args": {
+          "file": "LotsFar-cas2.sims3",
+          "reload": true
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": true
+            },
+            {
+              "path": "load_file",
+              "equals": "LotsFar-cas2.sims3"
+            },
+            {
+              "path": "sub_state",
+              "equals": "LiveModeState"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 600
+        },
+        "note": "7b: reload in the same session"
+      },
+      {
+        "cmd": "sim_hair",
+        "args": {
+          "sim": "Ana Lots"
+        },
+        "optional": true,
+        "max": 900,
+        "waitS": 2,
+        "note": "7c: Ana hair after reload (must equal 6e)"
+      },
+      {
+        "cmd": "household_where",
+        "args": {},
+        "optional": true,
+        "max": 900,
+        "waitS": 2,
+        "note": "7d: household members after reload"
+      }
+    ]
   }
 ]
