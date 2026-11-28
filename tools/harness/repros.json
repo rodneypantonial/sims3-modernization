@@ -155127,6 +155127,7 @@
         "cmd": "make_household",
         "args": {
           "name": "LotsFar",
+          "empty_lot": true,
           "funds": 300000,
           "lot": "9502596147317758768",
           "sims": [
