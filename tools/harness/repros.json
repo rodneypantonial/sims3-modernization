@@ -155671,5 +155671,239 @@
         "note": "7e: far lot after reload"
       }
     ]
+  },
+  {
+    "id": "atlas-cawstitched-render-1128",
+    "memory": true,
+    "bug": "Boundless Atlas P0 (its docs/063 §12): first load of the stitched 4096 m world with its 461 whole lots (buildings, objects, imposters carried from the source worlds by world-stitch.ts step 8, moved by the quadrant offset and sea lift, lot routing 0x046A7235 dropped), registered in the layer header lot index by tools/world-lots-inject.ts and packed offline (no CAW pass after the lots)",
+    "fix": "none in code (4096 m fits, Atlas docs/006); Default.ini SceneQuadTree=4096,512,7 (B5); atlas.asi loaded with PhysicsRootM=0",
+    "save": "menu",
+    "note": "11-28 render check of the stitched world: lots and buildings past 2048 m, four camera shots",
+    "expect": "diagnostic: in world, move-in past 2048 m, then five logged plan results; the job passes unless a non-optional step fails or the game dies",
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330
+        },
+        "note": "wait at the main menu for the Mod Scripts Found dialog and accept it: a load requested under it never reaches the world (cycle.ts, new-save.ts)"
+      },
+      {
+        "cmd": "game_state",
+        "waitS": 8,
+        "note": "menu quiet"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 600,
+          "accept_all": true,
+          "all_seconds": 600
+        },
+        "note": "the autopilot accepts dialogs of the new-game flow"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "AtlasCawStitchedWN_4096.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game in the whole-lots world: the family picker is up (a world with residential lots opens the picker, not live mode: runs 1-2 11-28, camera and make_household refused outside LiveModeState); the step time is the load time"
+      },
+      {
+        "cmd": "picker_bin",
+        "args": {},
+        "waitS": 3,
+        "note": "library flow: the first household-only bin entry (start-picker-bin)"
+      },
+      {
+        "cmd": "picker_lot",
+        "args": {},
+        "waitS": 3,
+        "until": {
+          "cmd": "picker_confirm",
+          "all": [
+            {
+              "path": "ready",
+              "equals": true
+            }
+          ],
+          "everyS": 3,
+          "maxS": 120
+        },
+        "note": "the first lot the library household can buy (run 3, 11-28: Baker, 20,500 funds, could not buy 325Oak at 86,387 and Play ended in live mode with no family)"
+      },
+      {
+        "cmd": "picker_nav",
+        "args": {
+          "nav": "Play"
+        },
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play: live mode with the moved-in household active, its Sim selected"
+      },
+      {
+        "cmd": "camera",
+        "args": {
+          "pos": {
+            "x": 2000,
+            "y": 300,
+            "z": 1200
+          },
+          "target": {
+            "x": 3000,
+            "y": 40,
+            "z": 1200
+          }
+        },
+        "waitS": 25,
+        "note": "1: 300 m up at (2000,1200) looking to (3000,1200) (result logs camera pos/target)"
+      },
+      {
+        "cmd": "screenshot",
+        "args": {
+          "name": "render-1-2000-1200-east"
+        },
+        "optional": true,
+        "waitS": 3,
+        "note": "shot 1"
+      },
+      {
+        "cmd": "camera",
+        "args": {
+          "pos": {
+            "x": 3000,
+            "y": 300,
+            "z": 3000
+          },
+          "target": {
+            "x": 3584,
+            "y": 0,
+            "z": 3584
+          }
+        },
+        "waitS": 25,
+        "note": "2: 300 m up at (3000,3000) looking at the far quadrant (result logs camera pos/target)"
+      },
+      {
+        "cmd": "screenshot",
+        "args": {
+          "name": "render-2-3000-3000-far"
+        },
+        "optional": true,
+        "waitS": 3,
+        "note": "shot 2"
+      },
+      {
+        "cmd": "camera",
+        "args": {
+          "pos": {
+            "x": 2749,
+            "y": 50,
+            "z": 1221
+          },
+          "target": {
+            "x": 2949,
+            "y": 32,
+            "z": 1221
+          }
+        },
+        "waitS": 25,
+        "note": "3: near the ground 200 m west of 325Oak (2949,1221) looking at it (result logs camera pos/target)"
+      },
+      {
+        "cmd": "screenshot",
+        "args": {
+          "name": "render-3-325oak-200m"
+        },
+        "optional": true,
+        "waitS": 3,
+        "note": "shot 3"
+      },
+      {
+        "cmd": "camera",
+        "args": {
+          "pos": {
+            "x": 523,
+            "y": 58,
+            "z": 1388
+          },
+          "target": {
+            "x": 723,
+            "y": 41.6,
+            "z": 1388
+          }
+        },
+        "waitS": 25,
+        "note": "4: control, same height and 200 m from the unmoved Setra lot 0x464D003FD337A500 (723,1388) (result logs camera pos/target)"
+      },
+      {
+        "cmd": "screenshot",
+        "args": {
+          "name": "render-4-setra-200m-control"
+        },
+        "optional": true,
+        "waitS": 3,
+        "note": "shot 4"
+      },
+      {
+        "cmd": "object_details",
+        "args": {
+          "target": "lot:7787005367675808720"
+        },
+        "optional": true,
+        "max": 400,
+        "note": "325Oak lot object"
+      },
+      {
+        "cmd": "object_details",
+        "args": {
+          "target": "lot:5065705429988254976"
+        },
+        "optional": true,
+        "max": 400,
+        "note": "Setra control lot object"
+      }
+    ]
   }
 ]
