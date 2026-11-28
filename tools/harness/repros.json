@@ -154691,6 +154691,7 @@
           "file": "LotsFar-gate1128.sims3",
           "reload": true
         },
+        "timeoutS": 900,
         "waitS": 10,
         "note": "gate 6b: reload in the same session"
       },
