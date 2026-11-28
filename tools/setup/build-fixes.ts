@@ -935,6 +935,13 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kMakeBedBoth value="True" />
     <kMakeBedBothHousehold value="False" />
     <kMakeBedBothLog value="False" />
+    <kCasPropagateOutfits value="True" />
+    <kCasPropagateExtra value="True" />
+    <kCasDefaultSkin value="True" />
+    <kCasOccultLog value="False" />
+    <kCasTintReset value="False" />
+    <kElevatorLightRig value="True" />
+    <kOptionsNoopApply value="True" />
     <kClipWait value="False" />
     <kClipWaitHousehold value="False" />
     <kClipWaitMinutes value="3" />
