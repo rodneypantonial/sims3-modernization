@@ -138,3 +138,5 @@
 #   mopclaimhh mopclaimlog
 # docs/686 §44 familybath + familybathhh (Dalexlol #773) are ON by default since the 2026-11-28 import (storm A/B s703: 8 Sims, 25 min, 0 errors, 0 snaps; Rodney 2026-11-28); changes an EA privacy rule for household members, never past a player lock; the log line stays off:
 #   familybathlog
+# contributor PR spotwaitattr (docs/641, 2026-11-23): log and counters only, default off, NOT RUN:
+#   spotwaitattr
