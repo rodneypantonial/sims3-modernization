@@ -154681,7 +154681,8 @@
         "args": {
           "name": "LotsFar-gate1128"
         },
-        "waitS": 60,
+        "waitS": 5,
+        "until": {"cmd": "game_state", "all": [{"path": "save_in_progress", "equals": false}], "maxS": 900, "hollow": "the save never finished"},
         "note": "gate 6a: save in live mode"
       },
       {
