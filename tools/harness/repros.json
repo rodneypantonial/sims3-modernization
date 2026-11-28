@@ -124901,7 +124901,7 @@
     "bug": "Boundless Atlas P0 (its docs/063 §12): first load of the stitched 4096 m world with its 461 whole lots (buildings, objects, imposters carried from the source worlds by world-stitch.ts step 8, moved by the quadrant offset and sea lift, lot routing 0x046A7235 dropped), registered in the layer header lot index by tools/world-lots-inject.ts and packed offline (no CAW pass after the lots)",
     "fix": "none in code (4096 m fits, Atlas docs/006); Default.ini SceneQuadTree=4096,512,7 (B5); atlas.asi loaded with PhysicsRootM=0",
     "save": "menu",
-    "note": "Run f (11-28, diagnostic): every route plan optional and logged (no mustMatch). Run e (11-28): AtlasCawStitchedWR_4096.world = the whole-lots save after one CAW open + RebuildRoutingData + save (Atlas docs/063 §13: per-lot paint blocks written, 0x046A7235 back for 182 of 461 lots incl. 325Oak and 42_vacant; the Setra lot 0x464D003FD337A500 has none, so its route plan tests whether missing lot routing matters). Needs AtlasCawStitchedW_4096.world in InstalledWorlds: boundless-atlas `node tools/world-lots-inject.ts <copy of probe-out/caw/stitched-4096-wholelots-<stamp>/Stitched4096W.world> <s3m>/game-copy/worlds/stitched-whole`, then `node tools/world-pack.ts pack <that .world> <s3m>/game-copy/worlds/p0/AtlasCawStitchedW_4096.world`, then `node tools/world-gen.ts install <that file>`. New game to live mode, a library household played on its first affordable lot (family picker: the world opens it, not live mode), then make_household + switch_household on Great Sunset Valley lot 325OakGBLFNoSim (0x6C11001FE4606BD0, corner x 2949, z 1221: past 2048 m) and made active, then route plans of its Sim onto its home lot and onto a Setra lot in the origin quadrant (0x464D003FD337A500, corner x 723, z 1388). A failed plan on a lot without 0x046A7235 is the finding (docs/063 §6). No save. Household rule: test household made here; nothing here changes an existing Sim.",
+    "note": "Run g (11-28): AtlasCawStitchedWN_4096.world = run e world rebuilt with the 279 blank lot names set (stitcher setLotName), so CAW rewrites lot routing for every lot; lot: plans each followed by a point plan to that lot centre. Run f (11-28, diagnostic): every route plan optional and logged (no mustMatch). Run e (11-28): AtlasCawStitchedWR_4096.world = the whole-lots save after one CAW open + RebuildRoutingData + save (Atlas docs/063 §13: per-lot paint blocks written, 0x046A7235 back for 182 of 461 lots incl. 325Oak and 42_vacant; the Setra lot 0x464D003FD337A500 has none, so its route plan tests whether missing lot routing matters). Needs AtlasCawStitchedW_4096.world in InstalledWorlds: boundless-atlas `node tools/world-lots-inject.ts <copy of probe-out/caw/stitched-4096-wholelots-<stamp>/Stitched4096W.world> <s3m>/game-copy/worlds/stitched-whole`, then `node tools/world-pack.ts pack <that .world> <s3m>/game-copy/worlds/p0/AtlasCawStitchedW_4096.world`, then `node tools/world-gen.ts install <that file>`. New game to live mode, a library household played on its first affordable lot (family picker: the world opens it, not live mode), then make_household + switch_household on Great Sunset Valley lot 325OakGBLFNoSim (0x6C11001FE4606BD0, corner x 2949, z 1221: past 2048 m) and made active, then route plans of its Sim onto its home lot and onto a Setra lot in the origin quadrant (0x464D003FD337A500, corner x 723, z 1388). A failed plan on a lot without 0x046A7235 is the finding (docs/063 §6). No save. Household rule: test household made here; nothing here changes an existing Sim.",
     "expect": "diagnostic: in world, move-in past 2048 m, then five logged plan results; the job passes unless a non-optional step fails or the game dies",
     "steps": [
       {
@@ -124939,7 +124939,7 @@
         "cmd": "load_world",
         "timeoutS": 900,
         "args": {
-          "file": "AtlasCawStitchedWR_4096.world",
+          "file": "AtlasCawStitchedWN_4096.world",
           "state": "PlayFlow"
         },
         "waitS": 10,
@@ -125098,6 +125098,17 @@
       {
         "cmd": "sim_route_to",
         "args": {
+          "x": 2972.7,
+          "z": 1213.5
+        },
+        "optional": true,
+        "max": 300,
+        "waitS": 2,
+        "note": "g: point plan to the 325Oak centre (= its Lot.Position) from the lot record (corner + rotated half size), no destination object: the run f lot: form passes the Lot as destObj to PlanToPointRadius and aborted on every lot"
+      },
+      {
+        "cmd": "sim_route_to",
+        "args": {
           "x": 2948.8,
           "z": 1220.7
         },
@@ -125131,6 +125142,17 @@
       {
         "cmd": "sim_route_to",
         "args": {
+          "x": 437,
+          "z": 2967.7
+        },
+        "optional": true,
+        "max": 300,
+        "waitS": 2,
+        "note": "g: point plan to the 42_vacant centre from the lot record (corner + rotated half size), no destination object: the run f lot: form passes the Lot as destObj to PlanToPointRadius and aborted on every lot"
+      },
+      {
+        "cmd": "sim_route_to",
+        "args": {
           "target": "lot:5065705429988254976",
           "radius": 3
         },
@@ -125138,6 +125160,17 @@
         "max": 300,
         "waitS": 2,
         "note": "4: Setra lot 0x464D003FD337A500 (x 723, z 1388): carried, NO lot routing (blank lot name, CAW did not rewrite it)"
+      },
+      {
+        "cmd": "sim_route_to",
+        "args": {
+          "x": 739.1,
+          "z": 1380.3
+        },
+        "optional": true,
+        "max": 300,
+        "waitS": 2,
+        "note": "g: point plan to the Setra lot centre (no lot routing) from the lot record (corner + rotated half size), no destination object: the run f lot: form passes the Lot as destObj to PlanToPointRadius and aborted on every lot"
       },
       {
         "cmd": "sim_route_to",
