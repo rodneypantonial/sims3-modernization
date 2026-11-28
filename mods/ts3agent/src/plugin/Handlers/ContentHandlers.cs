@@ -36,6 +36,7 @@ namespace Ts3Agent
             Dispatcher.Register("camera", CameraView);
             Dispatcher.Register("camera_pan", CameraPan);
             Dispatcher.Register("camera_sweep", CameraSweep);
+            Dispatcher.Register("camera_line", CameraLine);
             Dispatcher.Register("camera_to_tagged", CameraToTagged);
         }
 

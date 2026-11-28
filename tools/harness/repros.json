@@ -157144,5 +157144,111 @@
         "note": "back to the normal view"
       }
     ]
+  },
+  {
+    "id": "atlas-pan-line-4096",
+    "bug": "Rodney 2026-11-28: panning the zoomed-out world view of the stitched 4096 m Atlas world stutters a bit (mouse input or real frame stutter?), docs/367",
+    "fix": "measurement only: agent camera_line (scripted pan, no mouse): 5 s still, 60 s at 200 m/s ping-pong on a line at 600 m height, 5 s still; frames split by camera-sweep-report.ts into <tag>-camsweep.json; camera dt / step stats per set",
+    "note": "Pan along z=2048 from x=200 to 3900 (about 18 s a leg) over the four quadrants of the stitched world.",
+    "steps": [
+      {
+        "cmd": "camera",
+        "args": {},
+        "waitS": 20,
+        "note": "lead-in: start pose, world settles"
+      },
+      {
+        "cmd": "map_view",
+        "args": {
+          "on": true
+        },
+        "waitS": 10,
+        "note": "the game's own world view (map view): its zoom-out height, no raw position"
+      },
+      {
+        "cmd": "camera_line",
+        "args": {
+          "x0": 200,
+          "z0": 2048,
+          "x1": 3900,
+          "z1": 2048,
+          "speed": 200,
+          "keepOffset": true,
+          "height": 600,
+          "pitchDeg": 60,
+          "seconds": 60
+        },
+        "waitS": 72,
+        "note": "still 5 s, pan 60 s, still 5 s"
+      },
+      {
+        "cmd": "camera_line",
+        "args": {
+          "status": true
+        },
+        "waitS": 1,
+        "note": "segments + per-set dt / step stats into <tag>-repro.jsonl"
+      },
+      {
+        "cmd": "camera_line",
+        "args": {
+          "stop": true
+        },
+        "optional": true
+      }
+    ]
+  },
+  {
+    "id": "atlas-pan-line-sv",
+    "bug": "Rodney 2026-11-28: panning the zoomed-out world view of the stitched 4096 m Atlas world stutters a bit (mouse input or real frame stutter?), docs/367",
+    "fix": "measurement only: agent camera_line (scripted pan, no mouse): 5 s still, 60 s at 200 m/s ping-pong on a line at 600 m height, 5 s still; frames split by camera-sweep-report.ts into <tag>-camsweep.json; camera dt / step stats per set",
+    "note": "Control: same 200 m/s and height on the vanilla Sunset Valley, ping-pong on a 750 m line (SV extent about 1 km is [inferred]; the stats show the camera set-read gap).",
+    "steps": [
+      {
+        "cmd": "camera",
+        "args": {},
+        "waitS": 20,
+        "note": "lead-in: start pose, world settles"
+      },
+      {
+        "cmd": "map_view",
+        "args": {
+          "on": true
+        },
+        "waitS": 10,
+        "note": "the game's own world view (map view): its zoom-out height, no raw position"
+      },
+      {
+        "cmd": "camera_line",
+        "args": {
+          "x0": 150,
+          "z0": 512,
+          "x1": 900,
+          "z1": 512,
+          "speed": 200,
+          "keepOffset": true,
+          "height": 600,
+          "pitchDeg": 60,
+          "seconds": 60
+        },
+        "waitS": 72,
+        "note": "still 5 s, pan 60 s, still 5 s"
+      },
+      {
+        "cmd": "camera_line",
+        "args": {
+          "status": true
+        },
+        "waitS": 1,
+        "note": "segments + per-set dt / step stats into <tag>-repro.jsonl"
+      },
+      {
+        "cmd": "camera_line",
+        "args": {
+          "stop": true
+        },
+        "optional": true
+      }
+    ]
   }
 ]
