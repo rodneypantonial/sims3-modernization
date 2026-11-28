@@ -60925,6 +60925,7 @@
         "args": {
           "name": "Layout",
           "empty_lot": true,
+          "as_residential": true,
           "sims": [
             {
               "key": "a",
