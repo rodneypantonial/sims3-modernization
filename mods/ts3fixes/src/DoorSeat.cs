@@ -245,6 +245,22 @@ namespace Ts3Fixes
             catch (Exception) { return true; }
         }
 
+        // seatsnaphh (docs/686 §39.4, Rodney 2026-11-28): the household / selected / unknown-scope Sim is snapped onto a seat only when it is unseen at
+        // its own position and at the slot: camsafe's household test (CsDecide: not the selected Sim, off screen, away from the camera). True = snap.
+        static bool SrHhSnapOk(Sim sim, Vector3 pos)
+        {
+            try
+            {
+                bool srcSeen = sim == null || sim == PlumbBob.SelectedActor || UcOnScreen(sim) || !FarFromCamera(sim.Position);
+                bool dstSeen = !FarFromCamera(pos);
+                bool ok = DoorSeatCore.HhSnapOk(ShortcutOn("seatsnaphh"), srcSeen, dstSeen);
+                DsLine("seatreach: " + (sim != null ? sim.FullName : "?") + " household snap " + (ok ? "allowed (unseen at both points)" : "refused (" + (!ShortcutOn("seatsnaphh") ? "seatsnaphh off" : srcSeen ? "seen at the Sim" : "seen at the seat") + "), the game walks"));
+                return ok;
+            }
+            catch (ResetException) { throw; }
+            catch (Exception) { return false; }
+        }
+
         static void SrSnapped(bool faded)
         {
             int[] c = PatchCounters();
