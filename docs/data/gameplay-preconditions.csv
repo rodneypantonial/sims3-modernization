@@ -299,6 +299,8 @@ sim_reset_alarms,SimResetAlarmsHandlers,Live,"none: one NPC per call made a vamp
 service_leave_live,ServiceLeaveLiveHandlers,Live,"none: a repairman called to the active household's home lot by EA's MakeServiceRequest (a phone call), the worker moved to a world-lot spot by Teleport Me Here if needed and reset by EA's Sim.SetObjectToReset on the street and on the lot; dismiss withdraws the request (repro service-leave-reset live arms, ServiceLeave.cs, docs/357 §4)",stress,"only the service worker is touched (re-checked: never the active household, a selectable Sim or unknown scope); the household pays EA's normal fee; status op is read-only",handler,live
 rink_state,HarnessHandlers,Live,"none: reads the exit queues of the nearest rink, ghost heads, and an EA-call dequeue test (docs/686 rinkexit repro)",stress,"a SkatingRink in the world; skaters in the exit line",handler,live
 surf_line,HarnessHandlers,Live,"none: reads the surf line and runs EA's own Surf.Cleanup for the 2nd Sim in line (surfline repro)",stress,"two Sims, a SurfArea (made out of the world when none is placed)",handler,live
+pond_skate,HarnessHandlers,Live,"none: reads the pond of a lot (corners, lanes, skaters, EA's skating path per lane); changes nothing (docs/686 skateoccult repro)",stress,"a lot with a frozen pond or a skating pond",handler,live
+skate_occult,HarnessHandlers,Live,"none: marks the next autonomous skater on a pond as an occult skater with a 1 sim-minute limit (docs/686 skateoccult repro)",stress,"an autonomous skater in state Skating on a pond",handler,live
 cas_accept,CasHandlers,CAS,Accept (check mark) in CAS,natural,in CAS,handler,none
 sim_hair,CasHandlers,Any,none (read),harness,,handler,none
 household_where,CasHandlers,Any,none (read),harness,,handler,none
