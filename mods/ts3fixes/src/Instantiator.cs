@@ -403,7 +403,7 @@ namespace Ts3Fixes
         [Tunable] public static bool kDoorGen = true;    // doorgen (docs/585, by Dalexlol, PR #430): bump ts3native's door generation for DoorMemoX=3; memo answers only unseen / seen-NPC jobs (docs/585 §5)
         [Tunable] public static bool kFglInBound = false;  // fglinbound (docs/682 §9): FindGoodLocationNearby's lot-wide indoors search is made by ts3fixes and announced to ts3native, whose [FglInside] skips the placement tests on tiles without a room (EA's answer); needs ts3native [FglInside] Enabled=1; NPC task Sims; off until the maintainer's run
         [Tunable] public static bool kFglnOneScan = true;   // fglnonescan (docs/675): FindGoodLocationNearby's indoors, outdoors and same-lot searches as one scan with EA's stage order (same spot, no second and third whole-lot scan); off until its in-game run
-        [Tunable] public static bool kFglnNearSpot = true;   // fglnnearspot (docs/675, relaxed rule): the nearest valid spot of the lot wins unless an indoor one lies within kFglnNearSpotMargin metres further out (EA: any indoor spot first); NPC Sims only; includes the one scan
+        [Tunable] public static bool kFglnNearSpot = false;  // fglnnearspot (docs/675, relaxed rule): the nearest valid spot of the lot wins unless an indoor one lies within kFglnNearSpotMargin metres further out (EA: any indoor spot first); NPC Sims only; includes the one scan
         [Tunable] public static float kFglnNearSpotMargin = 4f;  // fglnnearspot: metres an indoor spot may be further out than the nearest spot and still win
         [Tunable] public static bool kFollowerLastTry = true;   // followerlasttry (docs/675, relaxed rule): an NPC follower's last meet-up try plans to the full ring around the meeting point instead of the two side arcs
         [Tunable] public static bool kFglInBoundHousehold = false;  // fglinboundhh: fglinbound for household and selected Sims too (EA's answer; own switch until the shadow counts are in)
@@ -414,7 +414,7 @@ namespace Ts3Fixes
         [Tunable] public static bool kReactOverlay = true;  // reactoverlay (docs/686 §26): an NPC busy standing or seated reacts at once as EA's overlay instead of a ReactionInteraction queued behind its action; a queued one is dropped after kReactOverlayStaleMs
         [Tunable] public static bool kReactOverlayHh = false;  // reactoverlayhh: household and selected Sims too
         [Tunable] public static bool kReactOverlayLog = false;  // reactoverlaylog: one ts3native.log line per case
-        [Tunable] public static bool kReachCache = true;   // reachcache (docs/688): an NPC's route plan whose every destination room is behind portals the planner answers locked fails at once (no balloon); autonomy skips that pair until the lot's portals change
+        [Tunable] public static bool kReachCache = false;  // reachcache (docs/688): an NPC's route plan whose every destination room is behind portals the planner answers locked fails at once (no balloon); autonomy skips that pair until the lot's portals change
         [Tunable] public static bool kReachCacheHh = false;  // reachcachehh: household and selected Sims too (a player's order is never refused)
         [Tunable] public static bool kReachCacheLog = false;  // reachcachelog: run the real plan for every refusal verdict and count EA's answer (WRONG = it succeeded)
         [Tunable] public static int kReactOverlayStaleMs = 2000;  // reactoverlay: ms of real time after which a queued reaction with no safe overlay moment is dropped (500-10000)

@@ -932,7 +932,7 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kDoorShare value="False" />
     <kFglInBound value="False" />
     <kFglnOneScan value="True" />
-    <kFglnNearSpot value="True" />
+    <kFglnNearSpot value="False" />
     <kFglnNearSpotMargin value="4" />
     <kFollowerLastTry value="True" />
     <kFglInBoundHousehold value="False" />
@@ -944,7 +944,7 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kReactOverlayHh value="False" />
     <kReactOverlayLog value="False" />
     <kReactOverlayStaleMs value="2000" />
-    <kReachCache value="True" />
+    <kReachCache value="False" />
     <kReachCacheHh value="False" />
     <kReachCacheLog value="False" />
     <kStandWaitPassCycle value="2" />

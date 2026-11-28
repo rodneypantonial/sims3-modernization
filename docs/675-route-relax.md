@@ -145,11 +145,11 @@ room. A failed try that ends more than 3.5 m away moves the point 0.45 m in a ra
 the same goals. EA itself plans the full 360 degree ring for horses, boats and groups of four or more, and counts a
 follower within 3.5 m as arrived whatever its angle.
 
-Switch on: the last try (and any later one within 0.6 m and 60 sim minutes) of an NPC follower gets one full-ring
+Switch on: the last try (and any later one within 0.6 m and 60 sim minutes) of a follower gets one full-ring
 destination instead of the two arcs. Radius, room, footprint checks near goals and Sim pushing stay EA's.
 
 - Seen: an NPC follower may stand in front of or behind the leader instead of beside them.
-- Household followers keep EA's arcs (`Fixes.HouseholdExempt`).
+- Household and selected followers get the full ring too (Rodney 2026-11-28: the household exemption is lifted for followerlasttry only; fglnnearspot keeps its NPC-only exemption). Only a follower whose Sim is unknown keeps EA's arcs.
 - Expected: unknown. 49 failed plans in ten storms (287 ms); whether the ring has a reachable goal where the arcs had
   none is not in the logs. The 11 "no destination" ones (no valid goal on the arcs) are the likely gain; a follower
   with no path to the leader's room at all keeps failing.

@@ -78,7 +78,7 @@ static class RouteRelaxTest
         Check(Scan(7, new int[] { X, O }, new float[] { 3f, 5f }, 4f, out stop, out off) == 1, "margin: a better later stage inside the margin wins");
         Check(Scan(3, new int[] { X, X }, null, 0f, out stop, out off) == -1 && !stop, "spots no stage takes are passed over");
 
-        // follower tries
+        // follower tries (followerlasttry applies to every follower Sim since 2026-11-28; the hook exempts only an unknown Sim, so the core has no scope input)
         FlState st0 = new FlState();
         int[] want = new int[] { 1, 1, 2, 2, 3, 3 };
         for (int i = 0; i < 6; i++) Check(RouteRelaxCore.FlNote(st0, 10f + 0.45f * (i / 2), 20f, 100 + i, 1000) == want[i], "try of call " + i);

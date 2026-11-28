@@ -199,7 +199,7 @@ namespace Ts3Fixes
                         object self = this;
                         GoHereWithHoldingInteraction ia = self as GoHereWithHoldingInteraction;
                         Sim a = ia != null ? ia.Actor : null;
-                        if (a == null || IsPlayerSim(a)) sFlExempt++;  // a relaxed rule: HouseholdToo never lifts it
+                        if (a == null) sFlExempt++;  // unknown Sim only: Rodney 2026-11-28 lifted the household / selected-Sim exemption for followerlasttry (fglnnearspot keeps its own)
                         else
                         {
                             sFlSeen++;
@@ -307,7 +307,7 @@ namespace Ts3Fixes
         // FollowerLastTryCheck run: three tries 0.45 m apart (pure).
         public static object FollowerLastTryCheck(string what)
         {
-            string counters = "followerlasttry: arc calls of NPC followers " + sFlSeen + ", tries given the full ring " + sFlWidened + ", household or unknown Sim " + sFlExempt
+            string counters = "followerlasttry: arc calls of NPC followers " + sFlSeen + ", tries given the full ring " + sFlWidened + ", unknown Sim " + sFlExempt
                 + ", errors " + sFlErrors + "; " + GlMembers(CkLive("followerlasttry"));
             if (what == "result") return counters;
             if (what != "run") return "followerlasttry <run|result>";
