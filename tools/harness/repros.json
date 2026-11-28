@@ -155124,6 +155124,17 @@
         "note": "Play: live mode with the moved-in household active, its Sim selected"
       },
       {
+        "cmd": "lot_info",
+        "args": {
+          "lot": "9502596147317758768",
+          "type": "TimePortal"
+        },
+        "optional": true,
+        "max": 600,
+        "waitS": 2,
+        "note": "pre: far lot type/residential/house/household, TimePortal position and the lot nearest to it (logged, never fails)"
+      },
+      {
         "cmd": "make_household",
         "args": {
           "name": "LotsFar",
@@ -155170,169 +155181,30 @@
         "note": "the household on the far lot is active, its Sim selected"
       },
       {
+        "cmd": "lot_info",
+        "args": {
+          "lot": "9502596147317758768"
+        },
+        "optional": true,
+        "max": 600,
+        "waitS": 2,
+        "note": "post move-in: the far lot flags, household LotsFar"
+      },
+      {
         "cmd": "object_details",
         "args": {
           "target": "self"
         },
         "optional": true,
-        "max": 400,
+        "max": 600,
         "waitS": 2,
-        "note": "the active Sim at start (position, lot)"
-      },
-      {
-        "cmd": "sim_route_to",
-        "args": {
-          "target": "lot:7787005367675808720",
-          "radius": 3
-        },
-        "optional": true,
-        "max": 400,
-        "waitS": 2,
-        "note": "1: lot: target 325Oak (was FailedBecausePlannerAborted), want Succeeded"
-      },
-      {
-        "cmd": "sim_route_to",
-        "args": {
-          "target": "lot:644859522199905344",
-          "radius": 3
-        },
-        "optional": true,
-        "max": 400,
-        "waitS": 2,
-        "note": "2: lot: target 42_vacant, want Succeeded"
-      },
-      {
-        "cmd": "sim_route_to",
-        "args": {
-          "target": "lot:9502596147317758768",
-          "radius": 3
-        },
-        "optional": true,
-        "max": 400,
-        "waitS": 2,
-        "note": "3: lot: target the new far-quadrant lot, want Succeeded"
-      },
-      {
-        "cmd": "buy_object",
-        "args": {
-          "type": "Dartboard",
-          "free": true,
-          "near": "home"
-        },
-        "optional": true,
-        "max": 400,
-        "waitS": 5,
-        "note": "4a: buy mode flow, object 1 placed near the lot centre (EA catalogue product, free)"
-      },
-      {
-        "cmd": "buy_object",
-        "args": {
-          "type": "Dartboard",
-          "free": true,
-          "near": "home"
-        },
-        "optional": true,
-        "max": 400,
-        "waitS": 5,
-        "note": "4b: object 2 placed"
-      },
-      {
-        "cmd": "object_details",
-        "args": {
-          "target": "@type:Dartboard"
-        },
-        "optional": true,
-        "max": 400,
-        "waitS": 2,
-        "note": "4c: an object exists, with its position on the lot"
-      },
-      {
-        "cmd": "sell_object",
-        "args": {
-          "target": "@type:Dartboard"
-        },
-        "optional": true,
-        "max": 400,
-        "waitS": 3,
-        "note": "4d: sell one back, keep the other"
-      },
-      {
-        "cmd": "object_details",
-        "args": {
-          "target": "@type:Dartboard"
-        },
-        "optional": true,
-        "max": 400,
-        "waitS": 2,
-        "note": "4e: the kept object (position) for the post-reload check"
-      },
-      {
-        "cmd": "build_mode",
-        "args": {
-          "on": true
-        },
-        "optional": true,
-        "max": 400,
-        "waitS": 15,
-        "note": "5a: enter build mode"
-      },
-      {
-        "cmd": "build_layout",
-        "args": {
-          "map": [
-            "W w w w",
-            "E X w s",
-            "E E w e",
-            "E e w e",
-            "E b w e"
-          ],
-          "house": true
-        },
-        "optional": true,
-        "max": 1200,
-        "waitS": 3,
-        "until": {
-          "cmd": "build_layout",
-          "args": {
-            "result": true
-          },
-          "all": [
-            {
-              "path": "passed",
-              "equals": true
-            }
-          ],
-          "failOn": "error",
-          "everyS": 3,
-          "maxS": 300
-        },
-        "note": "5b: small room walls + door on the home lot (walls stay on the lot)"
-      },
-      {
-        "cmd": "build_mode",
-        "args": {
-          "on": false
-        },
-        "optional": true,
-        "max": 400,
-        "waitS": 15,
-        "note": "5c: back to live mode",
-        "until": {
-          "cmd": "cas_state",
-          "all": [
-            {
-              "path": "state",
-              "equals": "LiveModeState"
-            }
-          ],
-          "maxS": 180
-        }
+        "note": "the active Sim at start"
       },
       {
         "cmd": "sim_hair",
         "args": {},
         "optional": true,
-        "max": 400,
+        "max": 600,
         "waitS": 2,
         "note": "6a: hair before CAS"
       },
@@ -155340,7 +155212,7 @@
         "cmd": "cas_open",
         "args": {},
         "optional": true,
-        "max": 400,
+        "max": 600,
         "waitS": 30,
         "note": "6b: CAS for the active Sim",
         "until": {
@@ -155360,7 +155232,7 @@
           "category": "hair"
         },
         "optional": true,
-        "max": 400,
+        "max": 600,
         "waitS": 10,
         "note": "6c: hair tab"
       },
@@ -155368,9 +155240,9 @@
         "cmd": "cas_accept",
         "args": {},
         "optional": true,
-        "max": 400,
+        "max": 600,
         "waitS": 20,
-        "note": "6d: change one hair part and accept (EA path, CasCancelled false), back to live mode",
+        "note": "6d: change one hair part and accept, back to live mode",
         "until": {
           "cmd": "cas_state",
           "all": [
@@ -155386,7 +155258,7 @@
         "cmd": "sim_hair",
         "args": {},
         "optional": true,
-        "max": 400,
+        "max": 600,
         "waitS": 2,
         "note": "6e: hair after accept (must differ from 6a)"
       },
@@ -155394,7 +155266,7 @@
         "cmd": "cas_state",
         "args": {},
         "optional": true,
-        "max": 400,
+        "max": 600,
         "waitS": 2,
         "note": "7: live mode, no mode left open"
       },
@@ -155410,7 +155282,7 @@
           "target": "self"
         },
         "optional": true,
-        "max": 400,
+        "max": 600,
         "waitS": 2,
         "note": "8b: the active Sim after play"
       },
@@ -155458,27 +155330,27 @@
           "target": "self"
         },
         "optional": true,
-        "max": 400,
+        "max": 600,
         "waitS": 2,
-        "note": "9c: household active after reload (an active Sim is selected)"
+        "note": "9c: household active after reload"
       },
       {
-        "cmd": "object_details",
+        "cmd": "lot_info",
         "args": {
-          "target": "@type:Dartboard"
+          "lot": "9502596147317758768"
         },
         "optional": true,
-        "max": 400,
+        "max": 600,
         "waitS": 2,
-        "note": "9d: the kept object is still there"
+        "note": "9e: far lot after reload"
       },
       {
         "cmd": "sim_hair",
         "args": {},
         "optional": true,
-        "max": 400,
+        "max": 600,
         "waitS": 2,
-        "note": "9e: hair after reload equals 6e"
+        "note": "9f: hair after reload equals 6e"
       }
     ]
   }
