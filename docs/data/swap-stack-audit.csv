@@ -724,6 +724,8 @@ DoorGenOccultHook.RemHook,OccultManager,RemoveOccultType,DoorGen.cs,RemOrig,yes,
 DoorGenRoleHook.CreateHook,Role,CreateRole,DoorGen.cs,CreateOrig,yes,Role::CreateRole > Proprietor::StartRole > .. 3 .. > StateMachineClient::RequestState,DoorGen,"keep, stub remap (SavedStacks.cs)"
 DoorGenRoleHook.RemoveHook,Role,RemoveSimFromRole,DoorGen.cs,RemoveOrig,yes,Role::RemoveSimFromRole > RoleSpecialMerchant::EndRole > .. 4 .. > Simulator::Sleep,DoorGen,"keep, stub remap (SavedStacks.cs)"
 DoorGenRoleTaskHook.FillHook,RoleManagerTask,FillInWorldRole,DoorGen.cs,FillOrig,yes,RoleManagerTask::FillInWorldRole > Household::Add > .. 3 .. > StateMachineClient::RequestState,DoorGen,"keep, stub remap (SavedStacks.cs)"
+DoorGenServiceHook.EndHook,Sims3.Gameplay.Services.Service,EndService,DoorGen.cs,EndOrig,yes,Service::EndService > MailCarrierSituation::EndService > .. 3 .. > StateMachineClient::RequestState,"Si
+DoorGenServiceHook.NpcHook,Sims3.Gameplay.Services.Service,CreateNpcSim,DoorGen.cs,NpcOrig,yes,Service::CreateNpcSim > Butler::UpdateCreatedSim > .. 3 .. > StateMachineClient::RequestState,"SimDes
 DoorGenResortHook.ClosedHook,ResortManager,set_Closed,DoorGen.cs,ClosedOrig,yes,ResortManager::set_Closed > ResortManager::EvictVIP > .. 7 .. > StateMachineClient::RequestState,DoorGen,"keep, stub remap (SavedStacks.cs)"
 DoorGenResortHook.UpdateHook,ResortManager,DoUpdate,DoorGen.cs,UpdateOrig,yes,ResortManager::DoUpdate > Simulator::AddObject > .. 5 .. > SACS::SACS_AcquireDriverImpl,DoorGen,"keep, stub remap (SavedStacks.cs)"
 DoorGenResortHook.GroupHook,ResortManager,CreateNewVIPDoorGroup,DoorGen.cs,GroupOrig,no,no path to a yield in 1 overload(s),DoorGen,keep

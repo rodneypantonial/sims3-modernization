@@ -18,7 +18,7 @@
 #ifdef TS3N_RFTEST
 #define TS3NATIVE_VERSION "0.36.189-rftest1"  // docs/89 §18: repro ops 30-34, never a release
 #else
-#define TS3NATIVE_VERSION "0.36.308-sweep4"  // bugfix/dalexlol-sweep4-on-1128: m1128 + DoorMemoX self-check skips rows gone stale during the checked ask (Dalexlol #777, docs/585 §10)
+#define TS3NATIVE_VERSION "0.36.308-sweep5"  // bugfix/dalexlol-sweep5-on-1128: sweep4 + SwarmGuard (#677), PlayerFirst bound (#683), DoorGen op 42 mismatch naming (#718), standwaitlocked/strand lines (#668)
 // was "0.36.307-m1128"  // master set m1128 (merge/poc-1128): exithooks1 + Atlas 4096 PoC merge (ts3agent lot targets, camera_line); native source otherwise unchanged
 // was "0.36.307-exithooks1"  // bugfix/exit-hook-uaf-1127 (docs/67 section 47)
 // was "0.36.307-m1126c"  // master set m1126c (release/merge-window-1126): m1126b + simhc1 (IsSimThread, MainHeap, counters v227, PortalFlagRefs large graphs); ts3fixes adds simdescindex (OnSimThread), simresetalarms, farsim shadow, farlight/farhold, non-Sim lot push delta, all off
