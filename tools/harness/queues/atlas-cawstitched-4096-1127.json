@@ -1,5 +1,5 @@
 {
-  "note": "11-27: Atlas 4096 m RC: first game load of the stitched CAW world (G-008) on main20n, P1 off. One job; on FAIL hold.",
+  "note": "11-28: Atlas 4096 m RC: first game load of the stitched world with its 461 whole lots (Atlas docs/063 §12) on main20n, P1 off; household move-in and routing past 2048 m. One job; holdOnFail.",
   "agentPackage": "game-copy/ts3agent.package.m1126",
   "stopQueueOnFail": false,
   "regexCases": {
@@ -370,8 +370,8 @@
   },
   "jobs": [
     {
-      "id": "atlas-p0-cawstitched-4096",
-      "note": "[est 15 min] Atlas 4096 m RC world (G-008): the CAW-made stitched world (Setra + Great Sunset Valley + Isla Paradiso + Champs Les Sims terrain, 461 empty lots from the stitcher lot table, routing rebuilt in CAW; Atlas docs/004 §8.2, docs/017 §1), packed as AtlasCawStitchedL_4096.world. Same pins and switches as atlas-4096-a-load-save (main20m, [PagedLots] Probe=0). Load to live mode, config probe, four far poses, no save. Household rule: no household in this world; nothing here changes a Sim.",
+      "id": "atlas-p0-cawstitchedw-4096",
+      "note": "[est 20 min] Atlas 4096 m RC world (G-008) with its 461 whole lots (Atlas docs/063 §12): source lot ids, buildings, objects and imposters carried by world-stitch.ts step 8, registered in the layer header lot index (tools/world-lots-inject.ts), packed offline as AtlasCawStitchedW_4096.world, lot routing 0x046A7235 dropped. Same pins and switches as atlas-4096-a-load-save (main20n, [PagedLots] Probe=0). Load to live mode, make_household on 0x6C11001FE4606BD0 (x 2949, z 1221, past 2048 m), switch_household, route plans onto that lot and onto a Setra lot in the origin quadrant, four far poses, no save. Household rule: a test household made in this world; nothing here changes an existing Sim.",
       "asi": "game-copy/ts3native.asi.m1126b",
       "iniBase": "game-copy/ts3native.ini.m1126b",
       "fixesPackage": "game-copy/ts3fixes.package.m1126b",
@@ -424,7 +424,7 @@
         }
       },
       "run": {
-        "repro": "atlas-p0-load-cawstitched-4096"
+        "repro": "atlas-p0-load-cawstitchedw-4096"
       },
       "logRequire": {
         "^ts3native 0\\.36\\.306-m1126b ": 1,
