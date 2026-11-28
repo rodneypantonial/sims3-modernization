@@ -154450,6 +154450,308 @@
     ]
   },
   {
+    "id": "atlas-poc-gate-wn2-1128",
+    "memory": true,
+    "bug": "Atlas 4096 PoC final gate (2026-11-28): load WN2, move a household in past 2048 m on both axes, switch, lot: routes into two other quadrants, 5 min play, save, reload",
+    "fix": "none: merged master m1128 + Atlas main 00a6d72 gate; no CAS step (CAS parked until 12-03) and no buy placement",
+    "save": "menu",
+    "note": "Steam, P1 off, AtlasCawStitchedWN2_4096. Household rule: a test household made in this world; nothing here changes an existing Sim.",
+    "expect": "every until step holds; household LotsFar active with both Sims in world and the far lot residential after the reload; no script error",
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330
+        },
+        "note": "wait at the main menu for the Mod Scripts Found dialog and accept it: a load requested under it never reaches the world (cycle.ts, new-save.ts)"
+      },
+      {
+        "cmd": "game_state",
+        "waitS": 8,
+        "note": "menu quiet"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 600,
+          "accept_all": true,
+          "all_seconds": 600
+        },
+        "note": "the autopilot accepts dialogs of the new-game flow"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "AtlasCawStitchedWN2_4096.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game in the whole-lots world: the family picker is up (a world with residential lots opens the picker, not live mode: runs 1-2 11-28, camera and make_household refused outside LiveModeState); the step time is the load time"
+      },
+      {
+        "cmd": "picker_bin",
+        "args": {},
+        "waitS": 3,
+        "note": "library flow: the first household-only bin entry (start-picker-bin)"
+      },
+      {
+        "cmd": "picker_lot",
+        "args": {},
+        "waitS": 3,
+        "until": {
+          "cmd": "picker_confirm",
+          "all": [
+            {
+              "path": "ready",
+              "equals": true
+            }
+          ],
+          "everyS": 3,
+          "maxS": 120
+        },
+        "note": "the first lot the library household can buy (run 3, 11-28: Baker, 20,500 funds, could not buy 325Oak at 86,387 and Play ended in live mode with no family)"
+      },
+      {
+        "cmd": "picker_nav",
+        "args": {
+          "nav": "Play"
+        },
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play: live mode with the moved-in household active, its Sim selected"
+      },
+      {
+        "cmd": "lot_info",
+        "args": {
+          "lot": "9502596147317758768"
+        },
+        "waitS": 2,
+        "optional": true,
+        "note": "pre: far lot type, residential, household"
+      },
+      {
+        "cmd": "make_household",
+        "args": {
+          "name": "LotsFar",
+          "empty_lot": true,
+          "as_residential": true,
+          "funds": 300000,
+          "sims": [
+            {
+              "key": "a",
+              "first": "Ana",
+              "last": "Lots",
+              "age": "YoungAdult",
+              "gender": "Female",
+              "traits": [
+                "Artistic",
+                "Virtuoso"
+              ]
+            },
+            {
+              "key": "b",
+              "first": "Ben",
+              "last": "Lots",
+              "age": "YoungAdult",
+              "gender": "Male",
+              "traits": [
+                "Artistic",
+                "Virtuoso"
+              ]
+            }
+          ],
+          "lot": "9502596147317758768"
+        },
+        "timeoutS": 300,
+        "waitS": 5,
+        "note": "live mode: new household on the far empty lot 0x83E000D95CDEDB30 (x 3050, z 3268; both over 2048 m), as_residential; refused = not a lot a household can move into"
+      },
+      {
+        "cmd": "switch_household",
+        "args": {
+          "household": "LotsFar"
+        },
+        "waitS": 30,
+        "note": "the household on the far lot is active"
+      },
+      {
+        "cmd": "household_where",
+        "args": {},
+        "waitS": 1,
+        "until": {
+          "cmd": "household_where",
+          "args": {},
+          "all": [
+            {
+              "path": "household",
+              "equals": "LotsFar"
+            },
+            {
+              "path": "members.0.in_world",
+              "equals": true
+            }
+          ],
+          "maxS": 60
+        },
+        "note": "gate 3: LotsFar active, Sim in the world"
+      },
+      {
+        "cmd": "go_here",
+        "args": {
+          "target": "lot:5065705429988254976"
+        },
+        "waitS": 60,
+        "note": "gate 4a: lot: route to the Setra lot in the origin quadrant"
+      },
+      {
+        "cmd": "household_where",
+        "args": {},
+        "waitS": 2,
+        "optional": true,
+        "note": "where the Sim is after route 4a"
+      },
+      {
+        "cmd": "go_here",
+        "args": {
+          "target": "lot:7787005367675808720"
+        },
+        "waitS": 60,
+        "note": "gate 4b: lot: route to 325Oak in the GSV quadrant"
+      },
+      {
+        "cmd": "household_where",
+        "args": {},
+        "waitS": 2,
+        "optional": true,
+        "note": "where the Sim is after route 4b"
+      },
+      {
+        "cmd": "game_state",
+        "args": {},
+        "waitS": 300,
+        "note": "gate 5: 5 min of live play at normal speed"
+      },
+      {
+        "cmd": "household_where",
+        "args": {},
+        "waitS": 2,
+        "optional": true,
+        "note": "where the Sim is after play"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "LotsFar-gate1128"
+        },
+        "waitS": 60,
+        "note": "gate 6a: save in live mode"
+      },
+      {
+        "cmd": "load_save",
+        "args": {
+          "file": "LotsFar-gate1128.sims3",
+          "reload": true
+        },
+        "waitS": 10,
+        "note": "gate 6b: reload in the same session"
+      },
+      {
+        "cmd": "household_where",
+        "args": {},
+        "waitS": 1,
+        "until": {
+          "cmd": "household_where",
+          "args": {},
+          "all": [
+            {
+              "path": "household",
+              "equals": "LotsFar"
+            },
+            {
+              "path": "members.0.in_world",
+              "equals": true
+            },
+            {
+              "path": "members.1.in_world",
+              "equals": true
+            }
+          ],
+          "maxS": 180
+        },
+        "note": "gate 6c: after reload the household is active and both Sims are present"
+      },
+      {
+        "cmd": "lot_info",
+        "args": {
+          "lot": "9502596147317758768"
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "lot_info",
+          "args": {
+            "lot": "9502596147317758768"
+          },
+          "all": [
+            {
+              "path": "lot.residential",
+              "equals": true
+            }
+          ],
+          "maxS": 60
+        },
+        "note": "gate 6d: the far lot is residential after reload"
+      },
+      {
+        "cmd": "object_details",
+        "args": {
+          "target": "self"
+        },
+        "waitS": 2,
+        "optional": true,
+        "note": "gate 6e: the active Sim after reload"
+      }
+    ]
+  },
+  {
     "id": "sweep-ep1",
     "bug": "docs/267: EP1 World Adventures has 286 script types, 271 never seen in our runs; their interactions never ran under our routing / Mono changes",
     "fix": "measurement only: forced interaction sweep of every definition the pack brings (docs/268)",
