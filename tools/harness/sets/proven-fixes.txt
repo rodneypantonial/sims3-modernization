@@ -130,5 +130,5 @@
 #   sinkfreehh sinkfreelog
 # docs/686 section 22 readwalk (Dalexlol #710) is ON by default since the 2026-11-28 import; its log line stays off:
 #   readwalklog
-# docs/686 §42 seatclash (2026-11-27): chairs held from pick to seat, push wait ends after the shared grace; forced repro seatclash-force only, default off:
-#   seatclash seatclashhh seatclashlog
+# docs/686 §42 seatclash + seatclashhh (Dalexlol #771) are ON by default since the 2026-11-28 import (forced repro: push wait, 5 off cases of 15 sim-min, 0 in 113 on); the log line and seatclasharrive (taken on arrival, not proven) stay off:
+#   seatclashlog seatclasharrive

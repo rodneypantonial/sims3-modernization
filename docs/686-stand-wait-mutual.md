@@ -2882,7 +2882,7 @@ restriction plus a portal check for autonomous routes). Audit of the household f
 - reachcache sets doors to `Nobody` for a moment and restores them in the same call (its own measurement; docs/688).
 - familybath (§44) changes the privacy situation's rule only and refuses any room the player locked.
 
-## 42. Clashes at the dining table: the chair is held from pick to seat, the push wait ends after the grace (`seatclash`, `seatclashhh`, `seatclashlog`; 2026-11-27, `post/seatclash-1127`, built, default off, forced repros s702a / s702b)
+## 42. Clashes at the dining table: the chair is held from pick to seat, the push wait ends after the grace (`seatclash`, `seatclashhh`, `seatclashlog`; 2026-11-27, `post/seatclash-1127`, built, `seatclash` + `seatclashhh` default ON since the 2026-11-28 import (push-wait part proven), `seatclasharrive` (taken-on-arrival part: holds, repick, early end of a doomed approach; not proven) own switch, default off, forced repros s702a / s702b)
 
 The player's report: "the clashing animations when getting into the table". The wait logs (linewait, standwait,
 routefail) do not see these: the Sim walks to a chair, plays the route-fail shrug and gives up.

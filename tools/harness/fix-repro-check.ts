@@ -243,6 +243,7 @@ export const EXEMPT: Record<string, string> = {
   seatclash: 'the forced repros seatclash-force / seatclash-force6 (docs/686 §42) need the forced-repro agent tools (add_platter) of the combo branch (feat/taskserve-1117); exempt here until those land upstream',
   seatclashhh: 'the forced repros seatclash-force / seatclash-force6 (docs/686 §42) need the forced-repro agent tools (add_platter) of the combo branch (feat/taskserve-1117); exempt here until those land upstream',
   seatclashlog: 'the forced repros seatclash-force / seatclash-force6 (docs/686 §42) need the forced-repro agent tools (add_platter) of the combo branch (feat/taskserve-1117); exempt here until those land upstream',
+  seatclasharrive: 'the taken-on-arrival part of seatclash (docs/686 §42) is not proven in a forced repro (PR #771); default off, exempt here until it is',
 };
 
 // Every ts3fixes switch (a ShortcutOn("x") call or a SwDefault case in mods/ts3fixes/src) must be in the agent's names list,

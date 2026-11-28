@@ -14,7 +14,7 @@ using Sims3.SimIFace;
 
 namespace Ts3Fixes
 {
-    // seatclash / seatclashhh / seatclashlog (docs/686 §42, default off). The player's report: "the clashing animations when
+    // seatclash / seatclashhh / seatclashlog (docs/686 §42, ON since the 2026-11-28 import; the taken-on-arrival part is the own switch seatclasharrive, off). The player's report: "the clashing animations when
     // getting into the table". No wait log sees these: the Sim walks to a chair, plays the route-fail shrug and gives up.
     //
     // [verified, decompiled] Three ways a walk to a dining chair ends in a shrug (ChairDining.RouteToForSitting; the bar
@@ -230,7 +230,7 @@ namespace Ts3Fixes
                 run.Approach = true; run.Stool = stool; run.PushFailed = run.PushGrace = run.ScootRefused = false;
                 run.EnterTick = now; run.EnterMs = System.Environment.TickCount;
                 PatchCounters()[kScApproach]++;
-                if (HhHolder(id) == 0 && ScScope(s) == HhSharedCore.kGo && HhHold(id, s, Instantiator.kNextPlanClaimMinutes)) PatchCounters()[kScHolds]++;
+                if (ShortcutOn("seatclasharrive") && HhHolder(id) == 0 && ScScope(s) == HhSharedCore.kGo && HhHold(id, s, Instantiator.kNextPlanClaimMinutes)) PatchCounters()[kScHolds]++;
                 return run;
             }
             catch (ResetException) { throw; }
@@ -242,6 +242,7 @@ namespace Ts3Fixes
         // Sim stands a sim-minute (so a retry is not instant) and its action picks again, as after EA's own failure.
         static bool ScTakenEarly(GameObject seat, Sim s)
         {
+            if (!ShortcutOn("seatclasharrive")) return false;  // "taken on arrival" is not proven (PR #771): its own switch, off
             try
             {
                 ulong id = seat.ObjectId.Value;
@@ -306,6 +307,7 @@ namespace Ts3Fixes
 
         static SlotPair ScPick(IEatingSurface table, Sim sim, IEdible food, bool wantFood, ref bool hasFood, SlotPair r)
         {
+            if (!ShortcutOn("seatclasharrive")) return r;  // held-chair repick and pick holds: the "taken on arrival" part, own switch, off
             GameObject chair = table.GetContainedObject(r.ChairSlot) as GameObject;
             if (chair == null) return r;
             // the pick that is walked, not a score: SitHereForEating runs as the Sim's posture transition (the eat action is
