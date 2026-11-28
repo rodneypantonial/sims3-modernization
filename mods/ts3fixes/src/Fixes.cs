@@ -392,6 +392,7 @@ namespace Ts3Fixes
             ApplyLightningWeights();   // docs/593 L1 B13 §2
             ApplyPlantDormantFlip();   // docs/593 G1 B13 §3
             ApplyPlantDormantTime();   // docs/593 G2 B13 §4
+            ApplySkateLoop();   // SkateLoop.cs: skateloop (2026-11-26)
             ApplyRinkExit();   // RinkExit.cs: rinkexit (2026-11-27)
             ApplySurfLine();   // SurfLine.cs: surfline (2026-11-27)
             ApplySkateOccult();   // SkateOccult.cs: skateoccult (2026-11-27)
@@ -1084,6 +1085,7 @@ namespace Ts3Fixes
         // [3199-3201] lightningweights (Batch593Logic.cs, B13 §2, docs/593 L1): weights restored / left zeroed (switch off) / errors.
         // [3202-3204] plantdormantflip (Batch593Logic.cs, B13 §3, docs/593 G1): flips undone / flips seen (switch off) / errors.
         // [3205-3207] plantdormanttime (Batch593Logic.cs, B13 §4, docs/593 G2): times refreshed / spans left to drain (switch off) / errors.
+        // [4003-4005] skateloop (SkateLoop.cs, 2026-11-26): skating path spins ended / spins seen (switch off) / errors.
         // [4006-4008] rinkexit (RinkExit.cs, 2026-11-27): leaving skater removed where EA removed the exit queue head / ghost heads dropped / errors.
         // [4009-4011] surfline (SurfLine.cs, 2026-11-27): leaving surfer's own id removed from the surf line / ids of Sims not surfing dropped / errors.
         // [4012-4014] skateoccult (SkateOccult.cs, 2026-11-27): autonomous occult skates ended at EA's skate time-out / seen past it with the switch off / errors.
@@ -1378,6 +1380,7 @@ namespace Ts3Fixes
         // [3199-3201] lightningweights (Batch593Logic.cs, B13 §2, docs/593 L1): weights restored / left zeroed (switch off) / errors.
         // [3202-3204] plantdormantflip (Batch593Logic.cs, B13 §3, docs/593 G1): flips undone / flips seen (switch off) / errors.
         // [3205-3207] plantdormanttime (Batch593Logic.cs, B13 §4, docs/593 G2): times refreshed / spans left to drain (switch off) / errors.
+        // [4003-4005] skateloop (SkateLoop.cs, 2026-11-26): skating path spins ended / spins seen (switch off) / errors.
         // [4006-4008] rinkexit (RinkExit.cs, 2026-11-27): leaving skater removed where EA removed the exit queue head / ghost heads dropped / errors.
         // [4009-4011] surfline (SurfLine.cs, 2026-11-27): leaving surfer's own id removed from the surf line / ids of Sims not surfing dropped / errors.
         // [4012-4014] skateoccult (SkateOccult.cs, 2026-11-27): autonomous occult skates ended at EA's skate time-out / seen past it with the switch off / errors.
@@ -2741,6 +2744,7 @@ namespace Ts3Fixes
                 case "lightningweights": return Instantiator.kLightningWeights;
                 case "plantdormantflip": return Instantiator.kPlantDormantFlip;
                 case "plantdormanttime": return Instantiator.kPlantDormantTime;
+                case "skateloop": return Instantiator.kSkateLoop;  // SkateLoop.cs, EA bug fix, off
                 case "rinkexit": return Instantiator.kRinkExit;  // RinkExit.cs, EA bug fix, ON
                 case "surfline": return Instantiator.kSurfLine;  // SurfLine.cs, EA bug fix, ON
                 case "skateoccult": return Instantiator.kSkateOccult;  // SkateOccult.cs, EA bug fix, ON (2026-11-28 import, natural off/on runs two seeds)

@@ -757,6 +757,7 @@ namespace Ts3Fixes
         [Tunable] public static bool kLightningWeights = true;    // lightningweights (B13 §2, docs/593 L1): lightning can strike Sims and objects again after a strike that found none
         [Tunable] public static bool kPlantDormantFlip = true;    // plantdormantflip (B13 §3, docs/593 G1): a fruit tree with frost and leaf cover disagreeing stays dormant instead of flipping every evaluation
         [Tunable] public static bool kPlantDormantTime = true;    // plantdormanttime (B13 §4, docs/593 G2): a plant coming out of dormancy does not lose a whole dormant span of water at once
+        [Tunable] public static bool kSkateLoop = true;     // skateloop (2026-11-26): a skater whose path is rebuilt 20 times in one sim tick (EA's DoSkate loop spinning) leaves the rink
         [Tunable] public static bool kPlantRoofShelter = true;     // plantroofshelter (2026-11-25): a plant with a roof or floor above (porch, carport, patio) is sheltered from frost like one indoors
         [Tunable] public static bool kRinkExit = true;    // rinkexit (2026-11-27, ON since the 2026-11-28 import): a skater leaving a rink exit line removes its own place, not the head's; ghost heads that block an exit are dropped
         [Tunable] public static bool kSurfLine = true;    // surfline (2026-11-27, ON since the 2026-11-28 import): a surfer leaving the surf area's line removes its own id; ids of Sims not surfing there are dropped
