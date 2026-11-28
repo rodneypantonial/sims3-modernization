@@ -34,6 +34,9 @@ namespace Ts3Agent
             float x0 = (float)a.Double("x0", 0), z0 = (float)a.Double("z0", 0), x1 = (float)a.Double("x1", 4096), z1 = (float)a.Double("z1", 0);
             float speed = (float)a.Double("speed", 200), h = (float)a.Double("height", 600), pitch = (float)(a.Double("pitchDeg", 60) * Math.PI / 180);
             int panMs = (int)(a.Double("seconds", 60) * 1000);
+            // keepOffset: keep the camera-to-target offset the game has now (map view's own zoom-out height), move only the target
+            bool keep = a.Bool("keepOffset", false);
+            Vector3 off0 = CameraController.GetPosition() - CameraController.GetTarget();
             float len = (float)Math.Sqrt((x1 - x0) * (x1 - x0) + (z1 - z0) * (z1 - z0));
             if (!(len >= 10 && speed > 0 && h >= 2 && pitch > 0.05f && pitch < 1.5f && panMs >= 1000)) throw new McpException("line >= 10 m, speed > 0, height >= 2, pitchDeg 3..85, seconds >= 1");
             int gen = ++sPanGen;
@@ -71,7 +74,7 @@ namespace Ts3Agent
                         float dx = (x1 - x0) / len * (m <= len ? 1 : -1), dz = (z1 - z0) / len * (m <= len ? 1 : -1);
                         Vector3 tgt = new Vector3(x, World.GetTerrainHeight(x, z), z);
                         float back = h / (float)Math.Tan(pitch);
-                        Vector3 pos = new Vector3(x - dx * back, tgt.y + h, z - dz * back);
+                        Vector3 pos = keep ? new Vector3(x + off0.x, tgt.y + off0.y, z + off0.z) : new Vector3(x - dx * back, tgt.y + h, z - dz * back);
                         CameraController.SetPositionAndTarget(pos, tgt);
                         if (s == 1)
                         {
@@ -97,7 +100,7 @@ namespace Ts3Agent
                     sLineRunning = false;
                 }
             }));
-            r["epochMs0"] = epoch0; r["tickMs0"] = (long)(uint)t0; r["lineM"] = Math.Round(len); r["speed"] = speed; r["totalMs"] = ms[0] + ms[1] + ms[2];
+            r["epochMs0"] = epoch0; r["tickMs0"] = (long)(uint)t0; r["lineM"] = Math.Round(len); r["speed"] = speed; r["offset"] = Pos(off0); r["mapView"] = CameraController.IsMapViewModeEnabled(); r["totalMs"] = ms[0] + ms[1] + ms[2];
             return r;
         }
     }

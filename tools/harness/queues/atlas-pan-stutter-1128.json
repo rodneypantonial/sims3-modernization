@@ -1,6 +1,6 @@
 {
- "note": "RUN ORDER: control first (cheap), then stitched. Machine must be idle: node tools/harness/track.ts status. Atlas jobs need game-copy/atlas-main/atlas.asi (sha in the job).",
- "agentPackage": "game-copy/ts3agent.package.pan1128",
+ "note": "RUN ORDER: control first (cheap), then stitched. Machine must be idle: node tools/harness/track.ts status. Atlas jobs need game-copy/atlas-main/atlas.asi (sha in the job). RERUN 1128b: world view = the game's map view (map_view step, camera_line keepOffset), [LotStream] counters on (Enabled, Log, Thumb).",
+ "agentPackage": "game-copy/ts3agent.package.pan1128b",
  "stopQueueOnFail": true,
  "regexCases": {
   "^ts3native 0\\.36\\.307-m1126c ": {
@@ -49,7 +49,7 @@
    "asi": "game-copy/ts3native.asi.m1126c",
    "iniBase": "game-copy/ts3native.ini.m1126c",
    "fixesPackage": "game-copy/ts3fixes.package.m1126c",
-   "pinReason": "[est 12 min] pan-stutter measurement; asi/ini/ts3fixes as atlas-p0-caw-1126-m1126c, agent = ts3agent.package.pan-1128 (camera_line).",
+   "pinReason": "[est 12 min] pan-stutter measurement; asi/ini/ts3fixes as atlas-p0-caw-1126-m1126c, agent = ts3agent.package.pan1128b (camera_line).",
    "save": "menu",
    "noiseCheck": false,
    "scriptErrorsMax": 0,
@@ -68,6 +68,11 @@
    },
    "logRequire": {
     "^ts3native 0\\.36\\.307-m1126c ": 1
+   },
+   "ini": {
+    "LotStream.Enabled": 1,
+    "LotStream.Log": 1,
+    "LotStream.Thumb": 1
    }
   },
   {
@@ -76,7 +81,7 @@
    "asi": "game-copy/ts3native.asi.m1126c",
    "iniBase": "game-copy/ts3native.ini.m1126c",
    "fixesPackage": "game-copy/ts3fixes.package.m1126c",
-   "pinReason": "[est 12 min] pan-stutter measurement; asi/ini/ts3fixes as atlas-p0-caw-1126-m1126c, agent = ts3agent.package.pan-1128 (camera_line).",
+   "pinReason": "[est 12 min] pan-stutter measurement; asi/ini/ts3fixes as atlas-p0-caw-1126-m1126c, agent = ts3agent.package.pan1128b (camera_line).",
    "save": "menu",
    "noiseCheck": false,
    "scriptErrorsMax": 0,
@@ -110,6 +115,11 @@
    },
    "logRequire": {
     "^ts3native 0\\.36\\.307-m1126c ": 1
+   },
+   "ini": {
+    "LotStream.Enabled": 1,
+    "LotStream.Log": 1,
+    "LotStream.Thumb": 1
    }
   }
  ]

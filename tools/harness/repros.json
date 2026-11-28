@@ -150412,6 +150412,14 @@
         "note": "lead-in: start pose, world settles"
       },
       {
+        "cmd": "map_view",
+        "args": {
+          "on": true
+        },
+        "waitS": 10,
+        "note": "the game's own world view (map view): its zoom-out height, no raw position"
+      },
+      {
         "cmd": "camera_line",
         "args": {
           "x0": 200,
@@ -150419,6 +150427,7 @@
           "x1": 3900,
           "z1": 2048,
           "speed": 200,
+          "keepOffset": true,
           "height": 600,
           "pitchDeg": 60,
           "seconds": 60
@@ -150456,6 +150465,14 @@
         "note": "lead-in: start pose, world settles"
       },
       {
+        "cmd": "map_view",
+        "args": {
+          "on": true
+        },
+        "waitS": 10,
+        "note": "the game's own world view (map view): its zoom-out height, no raw position"
+      },
+      {
         "cmd": "camera_line",
         "args": {
           "x0": 150,
@@ -150463,6 +150480,7 @@
           "x1": 900,
           "z1": 512,
           "speed": 200,
+          "keepOffset": true,
           "height": 600,
           "pitchDeg": 60,
           "seconds": 60
