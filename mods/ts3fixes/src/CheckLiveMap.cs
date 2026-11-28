@@ -153,7 +153,7 @@ namespace Ts3Fixes
                 case "djcleanup": return EpJoin(EpLive(typeof(DjPlayHook), 0), EpLive(typeof(DjRequestHook), 1));
                 case "dnpdisposelistener": return EpLive(typeof(LfDnp), 0);
                 case "dnpupdateguard": return EpLive(typeof(WlMgr), 1);
-                case "doorgen": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(DoorGenBuffHook), 2), EpLive(typeof(DoorGenBuffHook2), 2)), EpLive(typeof(DoorGenDescHook), 4)), EpLive(typeof(DoorGenDoorHook), 5)), EpLive(typeof(DoorGenFireHook), 2)), EpLive(typeof(DoorGenHouseholdHook), 4)), EpLive(typeof(DoorGenLotHook), 2)), EpLive(typeof(DoorGenOccultHook), 1)), EpLive(typeof(DoorGenPoolHook), 2)), EpLive(typeof(DoorGenResortHook), 6)), EpLive(typeof(DoorGenRoleHook), 2)), EpLive(typeof(DoorGenRoleTaskHook), 1)), EpLive(typeof(DoorGenServiceHook), 2)), EpLive(typeof(DoorGenSimHook), 2)), EpLive(typeof(DoorGenVipHook), 2));
+                case "doorgen": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(DoorGenBuffHook), 2), EpLive(typeof(DoorGenBuffHook2), 2)), EpLive(typeof(DoorGenDescHook), 4)), EpLive(typeof(DoorGenDoorHook), 5)), EpLive(typeof(DoorGenFireHook), 2)), EpLive(typeof(DoorGenHouseholdHook), 4)), EpLive(typeof(DoorGenLotHook), 2)), EpLive(typeof(DoorGenOccultHook), 1)), EpLive(typeof(DoorGenPoolHook), 2)), EpLive(typeof(DoorGenResortHook), 6)), EpLive(typeof(DoorGenRoleHook), 2)), EpLive(typeof(DoorGenRoleTaskHook), 1)), EpLive(typeof(DoorGenServiceHook), 1)), EpLive(typeof(DoorGenSimHook), 2)), EpLive(typeof(DoorGenVipHook), 2));
                 case "doorlockowner": return EpLive(typeof(BDlHook), 2);
                 case "doormirror": return EpJoin(EpLive(typeof(DoorImportHook), 0), EpLive(typeof(RouteBackoffHook), 4));
                 case "doorprivacynull": return EpLive(typeof(B12DpHook), 1, "sDpNeed", sDpNeed, typeof(bool), "sDpHandler", sDpHandler, null, "sDpNeed", sDpNeed, null);
@@ -496,8 +496,8 @@ namespace Ts3Fixes
                 case "sinkfree": return EpJoin(EpLive(typeof(SnfHook), 1), EpLive(typeof(SnfWashHook), 1));
                 case "sinkfreehh": return EpLive(typeof(SnfHook), 1);
                 case "sinkfreelog": return EpJoin(EpLive(typeof(SnfHook), 1), EpLive(typeof(SnfWashHook), 1));
-                case "skateoccult": return EpLive(typeof(SkOccHook), 1, "sSoStarted", sSoStarted, null, "sSoLimit", sSoLimit, typeof(float));
                 case "skateloop": return EpLive(typeof(SkLoopHook), 1);
+                case "skateoccult": return EpLive(typeof(SkOccHook), 1, "sSoStarted", sSoStarted, null, "sSoLimit", sSoLimit, typeof(float));
                 case "slavewakereason": return EpLive(typeof(SbSyncHook), 1, "sSbMaster", sSbMaster, null);
                 case "sneakoutlistener": return EpLive(typeof(SneakOutHook), 0, "sSoOwner", sSoOwner, null, "sSoGoing", sSoGoing, 0, "sSoFrom", sSoFrom, null, "sSoOn", sSoOn, null);
                 case "snowfightjoinwait": return EpLive(typeof(SnowFightHook), 0);
@@ -544,8 +544,8 @@ namespace Ts3Fixes
                 case "stcsocialscheck": return EpLive(typeof(SocialStcHook), 1);
                 case "steadygigmiss": return EpLive(typeof(SteadyGigHook), 1, "sFtcSpec", sFtcSpec, null);
                 case "stereoupgrade": return EpJoin(EpJoin(EpLive(typeof(BSuDanceHook), 1), EpLive(typeof(BSuSpeakerHook), 1)), EpLive(typeof(BSuUpHook), 1));
-                case "streetparkinglisten": return EpLive(typeof(SplDelHook), 1);
                 case "strayleave": return EpLive(typeof(StrayLeaveHook), 1);
+                case "streetparkinglisten": return EpLive(typeof(SplDelHook), 1);
                 case "stuckcheckasync": return EpLive(typeof(StuckCheckBusyHook), 1);
                 case "stuckcheckbusy": return EpLive(typeof(StuckCheckBusyHook), 1);
                 case "stuckcheckown": return EpLive(typeof(RouteBackoffHook), 4);
