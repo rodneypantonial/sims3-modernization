@@ -925,6 +925,10 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kDoorGen value="True" />
     <kDoorShare value="False" />
     <kFglInBound value="False" />
+    <kFglnOneScan value="True" />
+    <kFglnNearSpot value="True" />
+    <kFglnNearSpotMargin value="4" />
+    <kFollowerLastTry value="True" />
     <kFglInBoundHousehold value="False" />
     <kFglInBoundShadow value="False" />
     <kStandWaitFix value="False" />

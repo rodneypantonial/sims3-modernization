@@ -109,6 +109,9 @@
 # docs/686 §7 (2026-11-21, contributor PR post/standwaitlocked-1123), default off, NOT RUN: a stand-and-wait at a privacy-locked room ends after 2 cycles; household behind standwaitlockedhh:
 #   standwaitlocked standwaitlockedhh
 # EA bug fixes firenre (docs/867) and firecount (docs/868) are ON by default since the 2026-11-23 Dalexlol 645-653 import, so no longer listed
+# contributor PR routerelax (docs/675, 2026-11-23), default off; one storm (s169: fglnonescan 3 fires), parked by the owner's "no per-rule relaxations"
+# call; fglnnearspot and followerlasttry are relaxed rules (another result than EA's), not fixes:
+#   fglnonescan fglnnearspot followerlasttry
 # docs/645-652, 654, 655 NPC loop fixes (built 2026-11-17..19), default off, no recorded in-game off/on verdict yet; move to the set once proven:
 #   picnicexit poolfailmemo trashoutsidefallback shuffleboardnpccap paparazzicooldown npcstallend objfailmemo
 #   streetparkinglisten socialunlinkend dishpilecap perfjobmissedlistener owelevidle
