@@ -46,6 +46,7 @@ namespace Ts3Agent
             Dispatcher.Register("buy_object", BuyObject);
             Dispatcher.Register("sell_object", SellObject);
             Dispatcher.Register("lot_info", LotInfo);
+            Dispatcher.Register("lot_objects", LotObjects);
             Dispatcher.Register("buy_delete_objects", BuyDeleteObjects);
             Dispatcher.Register("move_object", MoveObject);
             Dispatcher.Register("footprint_nudge", FootprintNudge);
@@ -1203,6 +1204,54 @@ namespace Ts3Agent
                 }
                 if (best != null) { r["nearest_lot"] = LotDesc(best); r["nearest_lot_m"] = Util.Round(bd); }
             }
+            return r;
+        }
+
+        // lot_objects {lot, samples?: 3}: what the lot holds: counts by kind (wall objects, doors, windows, other), objects off the lot or under the terrain
+        // (y below World.GetTerrainHeight - 0.3), the lot corners and the first samples with position, terrain height and LotLocation lot id
+        static object LotObjects(Args a)
+        {
+            Lot lot = FindLot(a.Str("lot"));
+            int samples = (int)a.Long("samples", 3), total = 0, walls = 0, doors = 0, windows = 0, below = 0, offLot = 0, sims = 0;
+            float minY = float.MaxValue, maxY = float.MinValue;
+            List<object> sample = new List<object>();
+            foreach (GameObject o in lot.GetObjects<GameObject>())
+            {
+                if (o is Sim) { sims++; continue; }
+                if (o is Lot) continue;
+                total++;
+                if (o.IsWallObject) walls++;
+                if (o is Door) doors++;
+                if (o is Window) windows++;
+                Vector3 p = o.Position;
+                float th = World.GetTerrainHeight(p.x, p.z);
+                if (p.y < th - 0.3f) below++;
+                if (p.y < minY) minY = p.y;
+                if (p.y > maxY) maxY = p.y;
+                LotLocation ll = new LotLocation();
+                bool on = World.GetLotLocation(p, ref ll) == lot.LotId;
+                if (!on) offLot++;
+                if (sample.Count < samples && !o.IsWallObject)
+                {
+                    Dictionary<string, object> d = Util.Obj();
+                    d["name"] = Util.ObjectName(o); d["pos"] = Pos(p); d["terrain_y"] = Util.Round(th); d["on_lot"] = on; d["in_world"] = o.InWorld;
+                    sample.Add(d);
+                }
+            }
+            Dictionary<string, object> r = Util.Obj();
+            r["lot"] = LotDesc(lot);
+            Corners k = lot.Corners;
+            List<object> cs = new List<object>();
+            foreach (Corner c in new Corner[] { Corner.Origin, Corner.XAxis, Corner.YAxis })
+            {
+                Vector2 v = k.GetVector2Corner(c);
+                Dictionary<string, object> d = Util.Obj(); d["x"] = Util.Round(v.x); d["z"] = Util.Round(v.y); cs.Add(d);
+            }
+            r["corners"] = cs;
+            r["objects"] = total; r["wall_objects"] = walls; r["doors"] = doors; r["windows"] = windows; r["sims"] = sims;
+            r["below_terrain"] = below; r["off_lot"] = offLot;
+            if (total > 0) { r["min_y"] = Util.Round(minY); r["max_y"] = Util.Round(maxY); }
+            r["samples"] = sample;
             return r;
         }
 
