@@ -571,6 +571,9 @@ namespace Ts3Fixes
         [Tunable] public static bool kAlibiWalkLog = false;  // alibiwalklog: count what alibiwalk would cut (and long NPC walks by interaction), behaviour unchanged
         [Tunable] public static float kAlibiWalkMinM = 60f;  // alibiwalk: shortest planned route (m) that is cut
         [Tunable] public static float kAlibiWalkTailM = 10f;  // alibiwalk: metres of the route's last walking path the Sim still walks
+        [Tunable] public static bool kCleanDefer = true;   // cleandefer (docs/686 §45): an NPC's own pick to clean a toilet ends quietly while other Sims wait for that toilet (line, queued, claimed, household bladder need); ordered cleans and toilets deferred 120 sim-min are cleaned (CleanDefer.cs)
+        [Tunable] public static bool kCleanDeferHh = true;   // cleandeferhh: the same for household and selected Sims
+        [Tunable] public static bool kCleanDeferLog = false;  // cleandeferlog: one ts3native.log line per deferred, would-be, ordered or capped clean
         [Tunable] public static bool kSeatClash = true;  // seatclash (docs/686 §42): an NPC's chair at a table is held from pick to seat, a pick of a held chair is made again, the push wait behind the chair ends after the shared grace (SeatClash.cs)
         [Tunable] public static bool kSeatClashHh = true;  // seatclashhh: the same for household and selected Sims
         [Tunable] public static bool kSeatClashLog = false;  // seatclashlog: one ts3native.log line per failed seat approach, push wait and changed pick
