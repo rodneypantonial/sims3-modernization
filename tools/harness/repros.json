@@ -156621,5 +156621,528 @@
         "note": "back to the normal view"
       }
     ]
+  },
+  {
+    "id": "atlas-cawstitched-render4-wn2-1128",
+    "memory": true,
+    "bug": "Boundless Atlas P0 (its docs/063 §12): first load of the stitched 4096 m world with its 461 whole lots (buildings, objects, imposters carried from the source worlds by world-stitch.ts step 8, moved by the quadrant offset and sea lift, lot routing 0x046A7235 dropped), registered in the layer header lot index by tools/world-lots-inject.ts and packed offline (no CAW pass after the lots)",
+    "fix": "none in code (4096 m fits, Atlas docs/006); Default.ini SceneQuadTree=4096,512,7 (B5); atlas.asi loaded with PhysicsRootM=0",
+    "save": "menu",
+    "note": "11-28 render 4: WN2 pack (France in 1-1, sea levels from the files): noon, one lot per quadrant incl. France ChateauLandgraab, world-view shots",
+    "expect": "diagnostic: in world, move-in past 2048 m, then five logged plan results; the job passes unless a non-optional step fails or the game dies",
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330
+        },
+        "note": "wait at the main menu for the Mod Scripts Found dialog and accept it: a load requested under it never reaches the world (cycle.ts, new-save.ts)"
+      },
+      {
+        "cmd": "game_state",
+        "waitS": 8,
+        "note": "menu quiet"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 600,
+          "accept_all": true,
+          "all_seconds": 600
+        },
+        "note": "the autopilot accepts dialogs of the new-game flow"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "AtlasCawStitchedWN2_4096.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game in the whole-lots world: the family picker is up (a world with residential lots opens the picker, not live mode: runs 1-2 11-28, camera and make_household refused outside LiveModeState); the step time is the load time"
+      },
+      {
+        "cmd": "picker_bin",
+        "args": {},
+        "waitS": 3,
+        "note": "library flow: the first household-only bin entry (start-picker-bin)"
+      },
+      {
+        "cmd": "picker_lot",
+        "args": {},
+        "waitS": 3,
+        "until": {
+          "cmd": "picker_confirm",
+          "all": [
+            {
+              "path": "ready",
+              "equals": true
+            }
+          ],
+          "everyS": 3,
+          "maxS": 120
+        },
+        "note": "the first lot the library household can buy (run 3, 11-28: Baker, 20,500 funds, could not buy 325Oak at 86,387 and Play ended in live mode with no family)"
+      },
+      {
+        "cmd": "picker_nav",
+        "args": {
+          "nav": "Play"
+        },
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play: live mode with the moved-in household active, its Sim selected"
+      },
+      {
+        "cmd": "clock_hour",
+        "setup": true,
+        "args": {
+          "hour": 12
+        },
+        "waitS": 2,
+        "optional": true,
+        "note": "daytime: noon"
+      },
+      {
+        "cmd": "camera",
+        "args": {
+          "lot": "lot:7787005367675808720",
+          "back": 60,
+          "up": 40
+        },
+        "optional": true,
+        "waitS": 5,
+        "note": "325Oak, GSV quadrant: 60 m behind, 40 m up, looking at the centre"
+      },
+      {
+        "cmd": "camera",
+        "args": {},
+        "optional": true,
+        "waitS": 1,
+        "note": "325Oak-gsv read-back 1"
+      },
+      {
+        "cmd": "camera",
+        "args": {
+          "lot": "lot:7787005367675808720",
+          "back": 60,
+          "up": 40
+        },
+        "optional": true,
+        "waitS": 5,
+        "note": "325Oak, GSV quadrant: 60 m behind, 40 m up, looking at the centre"
+      },
+      {
+        "cmd": "camera",
+        "args": {},
+        "optional": true,
+        "waitS": 1,
+        "note": "325Oak-gsv read-back 2, just before the shot (retry re-set done)"
+      },
+      {
+        "cmd": "screenshot",
+        "args": {
+          "name": "render4-325Oak-gsv"
+        },
+        "optional": true,
+        "waitS": 3,
+        "note": "shot 325Oak-gsv"
+      },
+      {
+        "cmd": "lot_objects",
+        "args": {
+          "lot": "7787005367675808720",
+          "samples": 2
+        },
+        "optional": true,
+        "max": 1200,
+        "waitS": 2,
+        "note": "325Oak-gsv name and object counts"
+      },
+      {
+        "cmd": "camera",
+        "args": {
+          "lot": "lot:644859522607683792",
+          "back": 60,
+          "up": 40
+        },
+        "optional": true,
+        "waitS": 5,
+        "note": "Isla Paradiso lot 5_Ichtaca (+2048 z): 60 m behind, 40 m up, looking at the centre"
+      },
+      {
+        "cmd": "camera",
+        "args": {},
+        "optional": true,
+        "waitS": 1,
+        "note": "5_Ichtaca-ipb read-back 1"
+      },
+      {
+        "cmd": "camera",
+        "args": {
+          "lot": "lot:644859522607683792",
+          "back": 60,
+          "up": 40
+        },
+        "optional": true,
+        "waitS": 5,
+        "note": "Isla Paradiso lot 5_Ichtaca (+2048 z): 60 m behind, 40 m up, looking at the centre"
+      },
+      {
+        "cmd": "camera",
+        "args": {},
+        "optional": true,
+        "waitS": 1,
+        "note": "5_Ichtaca-ipb read-back 2, just before the shot (retry re-set done)"
+      },
+      {
+        "cmd": "screenshot",
+        "args": {
+          "name": "render4-5_Ichtaca-ipb"
+        },
+        "optional": true,
+        "waitS": 3,
+        "note": "shot 5_Ichtaca-ipb"
+      },
+      {
+        "cmd": "camera",
+        "args": {
+          "lot": "lot:12765453327919499904",
+          "back": 60,
+          "up": 40
+        },
+        "optional": true,
+        "waitS": 5,
+        "note": "Isla Paradiso lot 5_Ichtaca (+2048 z): 60 m behind, 40 m up, looking at the centre"
+      },
+      {
+        "cmd": "camera",
+        "args": {},
+        "optional": true,
+        "waitS": 1,
+        "note": "5_Ichtaca-ipb read-back 1"
+      },
+      {
+        "cmd": "camera",
+        "args": {
+          "lot": "lot:12765453327919499904",
+          "back": 60,
+          "up": 40
+        },
+        "optional": true,
+        "waitS": 5,
+        "note": "Isla Paradiso lot 5_Ichtaca (+2048 z): 60 m behind, 40 m up, looking at the centre"
+      },
+      {
+        "cmd": "camera",
+        "args": {},
+        "optional": true,
+        "waitS": 1,
+        "note": "5_Ichtaca-ipb read-back 2, just before the shot (retry re-set done)"
+      },
+      {
+        "cmd": "screenshot",
+        "args": {
+          "name": "render4-ChateauLandgraab-france"
+        },
+        "optional": true,
+        "waitS": 3,
+        "note": "shot 5_Ichtaca-ipb"
+      },
+      {
+        "cmd": "lot_objects",
+        "args": {
+          "lot": "644859522607683792",
+          "samples": 2
+        },
+        "optional": true,
+        "max": 1200,
+        "waitS": 2,
+        "note": "5_Ichtaca-ipb name and object counts"
+      },
+      {
+        "cmd": "camera",
+        "args": {
+          "lot": "lot:5065705429988254976",
+          "back": 60,
+          "up": 40
+        },
+        "optional": true,
+        "waitS": 5,
+        "note": "Setra control lot: 60 m behind, 40 m up, looking at the centre"
+      },
+      {
+        "cmd": "camera",
+        "args": {},
+        "optional": true,
+        "waitS": 1,
+        "note": "Setra-control read-back 1"
+      },
+      {
+        "cmd": "camera",
+        "args": {
+          "lot": "lot:5065705429988254976",
+          "back": 60,
+          "up": 40
+        },
+        "optional": true,
+        "waitS": 5,
+        "note": "Setra control lot: 60 m behind, 40 m up, looking at the centre"
+      },
+      {
+        "cmd": "camera",
+        "args": {},
+        "optional": true,
+        "waitS": 1,
+        "note": "Setra-control read-back 2, just before the shot (retry re-set done)"
+      },
+      {
+        "cmd": "screenshot",
+        "args": {
+          "name": "render4-Setra-control"
+        },
+        "optional": true,
+        "waitS": 3,
+        "note": "shot Setra-control"
+      },
+      {
+        "cmd": "lot_objects",
+        "args": {
+          "lot": "5065705429988254976",
+          "samples": 2
+        },
+        "optional": true,
+        "max": 1200,
+        "waitS": 2,
+        "note": "Setra-control name and object counts"
+      },
+      {
+        "cmd": "map_view",
+        "args": {
+          "on": true
+        },
+        "optional": true,
+        "waitS": 8,
+        "note": "world view (map view mode)"
+      },
+      {
+        "cmd": "camera",
+        "args": {
+          "pos": {
+            "x": 1024,
+            "y": 3000,
+            "z": 1023
+          },
+          "target": {
+            "x": 1024,
+            "y": 0,
+            "z": 1024
+          }
+        },
+        "optional": true,
+        "waitS": 6,
+        "note": "world view over quadrant (1024,1024)"
+      },
+      {
+        "cmd": "camera",
+        "args": {},
+        "optional": true,
+        "waitS": 1,
+        "note": "q00-1024-1024 read-back"
+      },
+      {
+        "cmd": "screenshot",
+        "args": {
+          "name": "render4-world-q00-1024-1024"
+        },
+        "optional": true,
+        "waitS": 3,
+        "note": "shot world q00-1024-1024"
+      },
+      {
+        "cmd": "camera",
+        "args": {
+          "pos": {
+            "x": 3072,
+            "y": 3000,
+            "z": 1023
+          },
+          "target": {
+            "x": 3072,
+            "y": 0,
+            "z": 1024
+          }
+        },
+        "optional": true,
+        "waitS": 6,
+        "note": "world view over (3072,1024)"
+      },
+      {
+        "cmd": "camera",
+        "args": {},
+        "optional": true,
+        "waitS": 1,
+        "note": "q10-3072-1024 read-back"
+      },
+      {
+        "cmd": "screenshot",
+        "args": {
+          "name": "render4-world-q10-3072-1024"
+        },
+        "optional": true,
+        "waitS": 3,
+        "note": "shot world q10-3072-1024"
+      },
+      {
+        "cmd": "camera",
+        "args": {
+          "pos": {
+            "x": 1024,
+            "y": 3000,
+            "z": 3071
+          },
+          "target": {
+            "x": 1024,
+            "y": 0,
+            "z": 3072
+          }
+        },
+        "optional": true,
+        "waitS": 6,
+        "note": "world view over (1024,3072)"
+      },
+      {
+        "cmd": "camera",
+        "args": {},
+        "optional": true,
+        "waitS": 1,
+        "note": "q01-1024-3072 read-back"
+      },
+      {
+        "cmd": "screenshot",
+        "args": {
+          "name": "render4-world-q01-1024-3072"
+        },
+        "optional": true,
+        "waitS": 3,
+        "note": "shot world q01-1024-3072"
+      },
+      {
+        "cmd": "camera",
+        "args": {
+          "pos": {
+            "x": 3072,
+            "y": 3000,
+            "z": 3071
+          },
+          "target": {
+            "x": 3072,
+            "y": 0,
+            "z": 3072
+          }
+        },
+        "optional": true,
+        "waitS": 6,
+        "note": "world view over (3072,3072)"
+      },
+      {
+        "cmd": "camera",
+        "args": {},
+        "optional": true,
+        "waitS": 1,
+        "note": "q11-3072-3072 read-back"
+      },
+      {
+        "cmd": "screenshot",
+        "args": {
+          "name": "render4-world-q11-3072-3072"
+        },
+        "optional": true,
+        "waitS": 3,
+        "note": "shot world q11-3072-3072"
+      },
+      {
+        "cmd": "camera",
+        "args": {
+          "pos": {
+            "x": 2048,
+            "y": 3000,
+            "z": 2047
+          },
+          "target": {
+            "x": 2048,
+            "y": 0,
+            "z": 2048
+          }
+        },
+        "optional": true,
+        "waitS": 6,
+        "note": "overview from the centre (2048,2048)"
+      },
+      {
+        "cmd": "camera",
+        "args": {},
+        "optional": true,
+        "waitS": 1,
+        "note": "center-2048-2048 read-back"
+      },
+      {
+        "cmd": "screenshot",
+        "args": {
+          "name": "render4-world-center-2048-2048"
+        },
+        "optional": true,
+        "waitS": 3,
+        "note": "shot world center-2048-2048"
+      },
+      {
+        "cmd": "map_view",
+        "args": {
+          "on": false
+        },
+        "optional": true,
+        "waitS": 5,
+        "note": "back to the normal view"
+      }
+    ]
   }
 ]
