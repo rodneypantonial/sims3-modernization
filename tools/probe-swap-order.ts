@@ -21,7 +21,7 @@ export type Swap = { file: string; fn: string; line: number; key: string; hook: 
 export function fileSwaps(text: string, file: string): Swap[] {
   const out: Swap[] = [];
   let fn = '';
-  const lines = text.split('\n');
+  const lines = text.split(/\r?\n/);
   for (let i = 0; i < lines.length; i++) {
     const l = lines[i];
     const f = /^\s*(?:public |internal |private )?static (?:void|bool) (\w+)\(/.exec(l);
