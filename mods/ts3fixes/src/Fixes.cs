@@ -101,6 +101,7 @@ namespace Ts3Fixes
             ApplyOverwatchSpread(false);
             ApplyOverwatchNotice(false);
             ApplyOverwatchProbe(false);
+            ApplyOwElevIdle(false);   // docs/655 (OwElevIdle.cs)
             ApplyErrorTrapSpread(false);
             ApplyPortalAdaptorLeak();
             ApplyCasGrid();
@@ -202,6 +203,7 @@ namespace Ts3Fixes
             ApplySeasonsLogic();     // docs/571 §5-7 (SeasonsLogic.cs)
             ApplySupernaturalLogic(); // docs/571 §8 (SupernaturalLogic.cs)
             ApplyShowtimeLogic();    // docs/571 §9-11 (ShowtimeLogic.cs)
+            ApplyPerfJobMissedListener();  // docs/654 §1 (PerfJobMissedListener.cs)
             ApplyUniversityLogic();  // docs/572 §4-5 (UniversityLogic.cs)
             ApplyIslandParadiseLogic(); // docs/572 §6-7 (IslandParadiseLogic.cs)
             ApplyFutureLogic();      // docs/572 §9-12 (FutureLogic.cs)
@@ -238,6 +240,9 @@ namespace Ts3Fixes
             ApplyRouteCauseLog();   // docs/580 (RouteCauseLog.cs), logging only
             ApplyScarePriority();   // docs/580 §14 (ScarePriority.cs)
             ApplyGroupChatPriority();   // docs/638 §3 (GroupChatPriority.cs)
+            ApplyTrashOutsideFallback();   // docs/646 §2 (TrashOutsideFallback.cs)
+            ApplyShuffleboardNpcCap();   // docs/647 (ShuffleboardNpcCap.cs)
+            ApplyPaparazziCooldown();   // docs/648 (PaparazziCooldown.cs)
             ApplySandwichAlarm();   // docs/580 §16 (SandwichAlarm.cs)
             ApplyDreamCleanup();   // docs/580 §18 (DreamCleanup.cs), memory only
             ApplyVehicleFxHelper();   // docs/582 §1 (Batch582Logic.cs)
@@ -525,6 +530,7 @@ namespace Ts3Fixes
             ApplyAutOffload();
             ApplyReplanDefer();
             ApplyUnseenThrottle();
+            ApplyStreetParkingListen();   // docs/651 §4 (StreetParkingListen.cs; its spot part rides on UnseenThrottle's hook)
             ApplyEaSpread();
             ApplySeasonMarkerCache();
             ApplyRouteSources();
@@ -543,6 +549,8 @@ namespace Ts3Fixes
             ApplyCasTrimKeep();  // docs/539: hooks only with [CasTrim] save hooks in native
             ApplyUnseenOutfitDefer();  // issue #451, ON by default (UnseenOutfitDefer.cs)
             ApplyTagUnseen();          // docs/60 §3 (TagUnseen.cs), off by default
+            ApplyPicnicExit();         // docs/645 §1 (PicnicExit.cs), off by default
+            ApplyPoolFailMemo();       // docs/645 §2 (PoolFailMemo.cs), off by default
             ApplyUnseenOutfitNoSpin();  // docs/809, ON 2026-11-20, needs unseenoutfitdefer (UnseenOutfitNoSpin.cs)
             ApplyInstProbe();  // docs/325, measurement only, off (InstProbe.cs); last: its Instantiate hooks wrap the others
             ApplyFarSim();  // docs/345 far-Sim shadow (FarSimShadow.cs), off; no hooks, a world-load handler only
@@ -2239,6 +2247,18 @@ namespace Ts3Fixes
                 case "vehprotestcar": return Instantiator.kVehProtestCar;
                 case "buyiconleak": return Instantiator.kBuyIconLeak;
                 case "unseentraffic": return Instantiator.kUnseenTraffic;
+                case "trashoutsidefallback": return Instantiator.kTrashOutsideFallback;  // off (TrashOutsideFallback.cs, docs/646 §2)
+                case "shuffleboardnpccap": return Instantiator.kShuffleboardNpcCap;  // off (ShuffleboardNpcCap.cs, docs/647)
+                case "paparazzicooldown": return Instantiator.kPaparazziCooldown;  // off (PaparazziCooldown.cs, docs/648)
+                case "npcstallend": return Instantiator.kNpcStallEnd;  // off (NpcStallEnd.cs, docs/649)
+                case "streetparkinglisten": return Instantiator.kStreetParkingListen;  // off (StreetParkingListen.cs, docs/651 §4)
+                case "dishpilecap": return Instantiator.kDishPileCap;  // off (DishPileCap.cs, docs/652)
+                case "picnicexit": return Instantiator.kPicnicExit;  // off (PicnicExit.cs, docs/645 §1)
+                case "poolfailmemo": return Instantiator.kPoolFailMemo;  // off (PoolFailMemo.cs, docs/645 §2)
+                case "objfailmemo": return Instantiator.kObjFailMemo;  // off (ObjFailMemo.cs, docs/650)
+                case "owelevidle": return Instantiator.kOwElevIdle;  // off (OwElevIdle.cs, docs/655)
+                case "socialunlinkend": return Instantiator.kSocialUnlinkEnd;  // off (SocialUnlinkEnd.cs, docs/650 §3)
+                case "perfjobmissedlistener": return Instantiator.kPerfJobMissedListener;  // off (PerfJobMissedListener.cs, docs/654 §1)
                 case "npccarexit": return Instantiator.kNpcCarExit;
                 case "casrowleak": return Instantiator.kCasRowLeak;
                 case "compositorleak": return Instantiator.kCompositorLeak;
