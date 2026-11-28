@@ -547,7 +547,7 @@ namespace Ts3Fixes
         [Tunable] public static bool kSeatClashHh = true;  // seatclashhh: the same for household and selected Sims
         [Tunable] public static bool kSeatClashLog = false;  // seatclashlog: one ts3native.log line per failed seat approach, push wait and changed pick
         [Tunable] public static bool kSeatClashArrive = false;  // seatclasharrive: the "taken on arrival" part of seatclash (chair held from pick/approach, a pick of a held chair made again, no walk to a seat another Sim is on its way to); not proven in a forced repro (PR #771), off
-        [Tunable] public static bool kMopClaim = false;  // mopclaim (docs/686 §43): the puddle an NPC mops is held for it; another Sim's own pick of that puddle takes a free one or ends without a walk (MopClaim.cs)
+        [Tunable] public static bool kMopClaim = true;  // mopclaim (docs/686 §43): the puddle an NPC mops is held for it; another Sim's own pick of that puddle takes a free one or ends without a walk (MopClaim.cs)
         [Tunable] public static bool kMopClaimHh = false;  // mopclaimhh: the same for household and selected Sims
         [Tunable] public static bool kMopClaimLog = false;  // mopclaimlog: one ts3native.log line per pick of a held puddle and per failed mop run
         [Tunable] public static float kCamSafeMarginPct = 25f;  // camsafe: the camera reach (largest of the last kCamSafeHoldS s) grown by this many percent (screen-border margin)

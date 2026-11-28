@@ -132,5 +132,5 @@
 #   readwalklog
 # docs/686 §42 seatclash + seatclashhh (Dalexlol #771) are ON by default since the 2026-11-28 import (forced repro: push wait, 5 off cases of 15 sim-min, 0 in 113 on); the log line and seatclasharrive (taken on arrival, not proven) stay off:
 #   seatclashlog seatclasharrive
-# docs/686 §43 mopclaim (2026-11-27): a puddle being mopped is held in nextplan's claim table; forced repro mopclaim-force only, default off:
-#   mopclaim mopclaimhh
+# docs/686 §43 mopclaim (Dalexlol #772) is ON by default since the 2026-11-28 import (forced repro: failed walk or shrug 9/16 off, 2/14 on); the household variant is not shown in the repro, so it stays opt-in; the log line stays off:
+#   mopclaimhh mopclaimlog

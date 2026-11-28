@@ -259,7 +259,7 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kSeatClashHh value="True" />
     <kSeatClashLog value="False" />
     <kSeatClashArrive value="False" />
-    <kMopClaim value="False" />
+    <kMopClaim value="True" />
     <kMopClaimHh value="False" />
     <kMopClaimLog value="False" />
     <kWildLotSkip value="False" />
