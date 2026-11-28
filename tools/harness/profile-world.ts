@@ -734,7 +734,7 @@ if (reproEntry.stepsRequire) { // repro step answers (fixes-require.ts stepTally
   console.log(`${stamp()} ${fails.length ? `FAIL: repro steps: ${fails.join('; ')}` : `PASS: repro steps ${reproEntry.stepsRequire}`}`);
   if (fails.length) process.exitCode = 1;
 }
-if (reproSteps.some(s => s.cmd === 'camera_sweep')) { // camera sweep split per segment (camera-sweep-report.ts, docs/280)
+if (reproSteps.some(s => s.cmd === 'camera_sweep' || s.cmd === 'camera_line')) { // camera sweep split per segment (camera-sweep-report.ts, docs/280)
   // Apex's frame profiler timeline (Developer build + queue apexProfiler): taken when written during this window
   const apexTl = join(process.env.TS3_USER ?? join(homedir(), 'Documents', 'Electronic Arts', 'The Sims 3'), 'Apex Radiance', 'ApexRadiance_FrameTimeline.csv');
   const tl = existsSync(apexTl) && statSync(apexTl).mtimeMs >= t0 ? `${pre}-ApexRadiance_FrameTimeline.csv` : undefined;
@@ -744,7 +744,7 @@ if (reproSteps.some(s => s.cmd === 'camera_sweep')) { // camera sweep split per 
     const rows = camSweepReport(segs, readFileSync(`${pre}-${secs}-frames.csv`, 'utf8'), tl ? readFileSync(tl, 'utf8') : undefined);
     writeFileSync(`${pre}-camsweep.json`, JSON.stringify({ from, segs, rows, apexTimeline: tl ?? null }, null, 1));
     console.log(camSweepTable(rows));
-    const fails = camSweepVerdict(segs, from, rows);
+    const fails = camSweepVerdict(segs, from, rows, reproSteps.some(s => s.cmd === 'camera_line') ? 3 : 8);
     console.log(`${stamp()} ${fails.length ? `FAIL: camera sweep: ${fails.join('; ')}` : `PASS: camera sweep: ${segs.length} segments${tl ? ', Apex timeline split' : ', no Apex timeline (profiler off or public build)'}`}`);
     if (fails.length) process.exitCode = 1;
   } catch (e) { console.log(`${stamp()} FAIL: camera sweep report: ${(e as Error).message}`); process.exitCode = 1; }
