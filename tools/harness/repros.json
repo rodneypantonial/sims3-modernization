@@ -60925,7 +60925,6 @@
         "args": {
           "name": "Layout",
           "empty_lot": true,
-          "as_residential": true,
           "sims": [
             {
               "key": "a",
@@ -155129,6 +155128,7 @@
         "args": {
           "name": "LotsFar",
           "empty_lot": true,
+          "as_residential": true,
           "funds": 300000,
           "lot": "9502596147317758768",
           "sims": [
