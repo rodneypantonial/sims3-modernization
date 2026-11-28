@@ -208,6 +208,7 @@
   "removeMatch": [
     "^tools/harness/queues/atlas-[^/]*.json$",
     "^docs/data/results/[^/]*atlas[^/]*.md$",
-    "^docs/367-atlas-"
+    "^docs/367-atlas-",
+    "^docs/data/results/2026-11-28-manual-far-lot-buy-build[.]md$"
   ]
 }
