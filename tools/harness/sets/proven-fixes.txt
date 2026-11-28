@@ -131,4 +131,4 @@
 # docs/686 section 22 readwalk (Dalexlol #710) is ON by default since the 2026-11-28 import; its log line stays off:
 #   readwalklog
 # docs/686 §42 seatclash (2026-11-27): chairs held from pick to seat, push wait ends after the shared grace; forced repro seatclash-force only, default off:
-#   seatclash seatclashhh
+#   seatclash seatclashhh seatclashlog
