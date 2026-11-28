@@ -170,7 +170,12 @@ namespace Ts3Agent
                         if (l.Cost > funds || (k.GetVector2Corner(Corner.XAxis) - o0).Length() < 15.5f || (k.GetVector2Corner(Corner.YAxis) - o0).Length() < 15.5f) continue;
                         if (plan == null || l.Cost < plan.Price) { plan = new MoveInPlan(); plan.Lot = l; plan.Furnished = true; plan.Price = l.Cost; }
                     }
-                    if (plan == null) throw new McpException("no vacant empty residential lot of 16 x 16 tiles or more for " + funds);
+                    if (plan == null)
+                    {
+                        Lot g = a.Has("lot") ? LotManager.GetLot(a.ULong("lot")) : null;
+                        string whyNot = g == null ? "; lot id not found" : "; lot " + g.Name + ": world=" + g.IsWorldLot + " residential=" + g.IsResidentialLot + " apartment=" + g.IsApartmentLot + " dorm=" + g.IsDormitoryLot + " household=" + (g.Household != null) + " empty=" + World.LotIsEmpty(g.LotId) + " cost=" + g.Cost + " type=" + g.CommercialLotSubType;
+                        throw new McpException("no vacant empty residential lot of 16 x 16 tiles or more for " + funds + whyNot);
+                    }
                 }
                 else if (a.Has("lot"))
                 {
