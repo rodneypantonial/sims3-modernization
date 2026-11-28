@@ -20,6 +20,19 @@ Report (Rodney, 2026-11-28): zoomed out on the stitched 4096 m world `AtlasCawSt
 - Top cause: not decided [inferred]. Sim script ticks stall the sim thread but not the render frames; the two render freezes (4.2 s, 56 s) match no counter in this run (no GC mark, no route wait). Candidates left: lot streaming / imposter loads at the pan start and far end, or the Remix bridge present. Needs the next run with `WorldManager_ScoreAndStreamLots` (0xC6C290) and texture-load counters per frame (not built; new counters go behind an off-by-default switch).
 - Caveat [verified]: the game clamps the camera. Set-read gap is 558 to 582 m: the requested 600 m height is not reached (distEnd 400 m SV, 110 m stitched), so this is not the player's far world view. The stitched arm ran at 110 m camera distance, which streams more than a far view. Next run: use the `camera` command's far view pose or a clamp-aware height.
 
+
+## 1c. Rerun in the game's own world view (2026-11-28, build ts3agent.package.pan1128b, map_view step + camera_line keepOffset, Documents backed up first)
+- Camera: map view gives a 750 m camera distance (offset 430 / 614 / 0); set-read gap now 9 to 29 m (was 560 m): the game no longer clamps the pan [verified].
+- Counters used (no new native build: existing ones cover the list [verified]): frames.csv stage columns (`svcMs`, `drawMs`, `presentMs`, `loadMs`), `[LotStream]` Enabled/Log/Thumb (lot adds / removes / score per call), sim hitch log.
+| arm | pan frames | p50 | p99 | p99.9 | max | > 50 ms | camera dt max |
+|---|---|---|---|---|---|---|---|
+| Sunset Valley | 1635 | 17.4 | 41.1 | 94.5 | 96 | 8 | 109 ms |
+| stitched WN 4096 | 2489 | 16.9 | 33.3 | 43.0 | **2671** | 2 | 4844 ms |
+- One freeze of 2.67 s at 47.9 s into the stitched pan. Its frame: `svcMs` 2657, `drawMs` 0.6, `presentMs` 0.4, `loadMs` 0 [verified]. The sim hitch log has a 4.06 s tick at the same time (48.4 s) in a Sim ScriptProxy task (`threaded` bucket, 204 ms route search), and the camera task on the sim thread saw the same 4.8 s gap [verified].
+- Lot streaming: 0 adds and 0 removes during the pan (16895 adds all at load, 0 removes; `lotScoreUs` 374 ms over 2928 calls in the whole job) [verified]. Present 0.4 ms. No GC mark in the hitch.
+- Verdict: the stitched-world freeze is a sim-thread stall inside one Sim script task that the render frame waits for (service phase), NOT lot streaming, imposter or texture loads, GC, or the Remix present [verified for this sample; one sample]. The earlier second freeze (56 s, 2.4 s) in the clamped-camera run was also in `svcMs`. Which Sim and which call is not known: the sim stack file of the run was empty.
+- Plan (our lane): (1) rerun with `WatchStalk` / sim stall stack capture on to name the Sim task (static: `Sim.ScriptProxy` 4 s, 204 ms route search inside); (2) a stall that long on an unseen Sim is covered by the existing 2 s ceiling work (docs/242 style) once the task is named, with the household / selected-Sim exemption; (3) the pan itself (render side) is clean, so nothing for Apex.
+
 ## 2. Plan if real (nothing built; [inferred] until the numbers)
 1. Lot streaming: spread `WorldManager_ScoreAndStreamLots` (`0xC6C290`) work over frames with a per-frame budget; prefetch lots and imposters ahead of the pan direction.
 2. Move stream decode and texture upload work off the sim/render thread (our lane; docs/278 stream priority).
