@@ -55,3 +55,22 @@ Stopped: atlas-poc-gate-wn2-1128 failed (stopQueueOnFail): asi missing: game-cop
 
 Raw hook shadow log of this run, not kept: queue/atlas-poc-gate-wn2-1128-2026-11-28-atlas-poc-gate-wn2-1128-1030-autshadow.jsonl
 Raw logs of this run, not kept: queue/atlas-poc-gate-wn2-1128-2026-11-28-atlas-poc-gate-wn2-1128-1030-machine.jsonl, queue/atlas-poc-gate-wn2-1128-2026-11-28-atlas-poc-gate-wn2-1128-1030-shadow.jsonl
+Raw files of this run, not kept:
+- queue/atlas-poc-gate-wn2-1128-2026-11-28-atlas-poc-gate-wn2-1128-1030-ApexRadiance_LOG.txt
+- queue/atlas-poc-gate-wn2-1128-2026-11-28-atlas-poc-gate-wn2-1128-1030-atlas.log
+- queue/atlas-poc-gate-wn2-1128-2026-11-28-atlas-poc-gate-wn2-1128-1030-autshadow.jsonl
+- queue/atlas-poc-gate-wn2-1128-2026-11-28-atlas-poc-gate-wn2-1128-1030-bridge32.log
+- queue/atlas-poc-gate-wn2-1128-2026-11-28-atlas-poc-gate-wn2-1128-1030-bridge64.log
+- queue/atlas-poc-gate-wn2-1128-2026-11-28-atlas-poc-gate-wn2-1128-1030-machine.jsonl
+- queue/atlas-poc-gate-wn2-1128-2026-11-28-atlas-poc-gate-wn2-1128-1030-native.json
+- queue/atlas-poc-gate-wn2-1128-2026-11-28-atlas-poc-gate-wn2-1128-1030-shadow.jsonl
+- queue/atlas-poc-gate-wn2-1128-2026-11-28-atlas-poc-gate-wn2-1128-1030-ts3native.log
+- queue/atlas-poc-gate-wn2-1128-2026-11-28-atlas-poc-gate-wn2-1128-modset.txt
+- queue/atlas-poc-gate-wn2-1128-2026-11-28-atlas-poc-gate-wn2-1128-probe.log
+- queue/atlas-poc-gate-wn2-1128-2026-11-28-atlas-poc-gate-wn2-1128.log
+- queue/atlas-poc-gate-wn2-1128-2026-11-28.jsonl
+- probe-out/20261128-183123/events.jsonl
+- probe-out/20261128-183123/memory.csv
+- probe-out/callsites/db.json
+- probe-out/foreground.json
+- probe-out/scriptcache.stamp
