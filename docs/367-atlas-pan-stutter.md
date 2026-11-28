@@ -1,4 +1,4 @@
-# 367. Atlas world-view pan stutter: measure first (2026-11-28, built + dry-run, NOT RUN)
+# 367. Atlas world-view pan stutter: measure first (2026-11-28, built + run once per arm, one sample each)
 
 Report (Rodney, 2026-11-28): zoomed out on the stitched 4096 m world `AtlasCawStitchedWN*_4096`, panning the camera stutters a bit. Mouse input or real frame stutter? No fix before the numbers.
 
@@ -9,6 +9,16 @@ Report (Rodney, 2026-11-28): zoomed out on the stitched 4096 m world `AtlasCawSt
 - Repros `atlas-pan-line-4096` (z=2048, x 200..3900) and `atlas-pan-line-sv` (control, vanilla Sunset Valley, 150..900 on z=512; the SV extent is [inferred]). Queue `atlas-pan-stutter-1128.json`: control first, then stitched. Both are `run.profile` with `loadWorld`, 4 min, correctness + measurement, one sample each, needs a quiet machine. Dry-run OK.
 - Build `ts3agent.package.pan1128`. Harness change on this branch: `profile-world.ts` and `camera-sweep-report.ts` accept `camera_line` (merge only between game runs). No native counters were added: existing frame series, Apex timeline and the agent stats are used. Cause correlation per frame (lot streaming `0xC6C290`, imposter and texture loads, GC) is the follow-up if a hitch shows: use `frame-lead.ts` and the `[Atlas]` / stream lines of the same window.
 - Not built: synthetic mouse-drag arm (no SendInput helper in the harness [verified by grep of tools/harness]); Atlas on/off arm on 2048.
+
+
+## 1b. Result (2026-11-28, one 60 s pan per arm, not a quiet-machine timing, queue atlas-pan-stutter-1128, both PASS)
+| arm | pan frames | p50 ms | p99 | p99.9 | max | > 50 ms | > 100 ms | camera dt max (sim thread) |
+|---|---|---|---|---|---|---|---|---|
+| Sunset Valley (control) | 3309 | 16.8 | 37.3 | 78.7 | 424 | 10 | 1 | 94 ms |
+| stitched WN 4096 | 3098 | 16.7 | 37.1 | 94.8 | 2611 | 22 | 3 | 4547 ms |
+- Verdict: REAL stutter on the stitched world, not only input [verified, measured]. Median and p99 equal the control; the tail is worse: two render freezes of 2.4 to 2.6 s (at 4.2 s and 56 s into the pan), 22 frames over 50 ms (control 10). Camera steps stay even by wall clock; the sim-thread camera task saw a 4.5 s gap, and the sim hitch log shows 2.9 to 4.5 s Sim / RoleMan script ticks (`threaded`, `locomotion`) at 28, 38, 42, 52 s that are NOT the render freezes (different times).
+- Top cause: not decided [inferred]. Sim script ticks stall the sim thread but not the render frames; the two render freezes (4.2 s, 56 s) match no counter in this run (no GC mark, no route wait). Candidates left: lot streaming / imposter loads at the pan start and far end, or the Remix bridge present. Needs the next run with `WorldManager_ScoreAndStreamLots` (0xC6C290) and texture-load counters per frame (not built; new counters go behind an off-by-default switch).
+- Caveat [verified]: the game clamps the camera. Set-read gap is 558 to 582 m: the requested 600 m height is not reached (distEnd 400 m SV, 110 m stitched), so this is not the player's far world view. The stitched arm ran at 110 m camera distance, which streams more than a far view. Next run: use the `camera` command's far view pose or a clamp-aware height.
 
 ## 2. Plan if real (nothing built; [inferred] until the numbers)
 1. Lot streaming: spread `WorldManager_ScoreAndStreamLots` (`0xC6C290`) work over frames with a per-frame budget; prefetch lots and imposters ahead of the pan direction.

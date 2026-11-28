@@ -2841,3 +2841,5 @@ Budget per usage window (PLAN.md "Action plan"): lanes G + M 30%, lane H 50%, of
 | 2026-11-27 | 08:57 | 5h -, 7d 37% | G | atlas-8192-load-strip-8192 | |
 | 2026-11-27 | 09:03 | 5h -, 7d 38% | G | atlas-8192-load-thing-8192 | |
 | 2026-11-27 | 09:03 | 5h -, 7d 38% | G | atlas-8192-load-strip-8192 | |
+| 2026-11-28 | 12:30 | 5h -, 7d 75% | G | pan-sv-control | |
+| 2026-11-28 | 12:30 | 5h -, 7d 75% | G | pan-stitched-wn-4096 | |
