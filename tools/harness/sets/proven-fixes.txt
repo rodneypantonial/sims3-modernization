@@ -136,3 +136,5 @@
 #   seatclashlog seatclasharrive
 # docs/686 §43 mopclaim (Dalexlol #772) is ON by default since the 2026-11-28 import (forced repro: failed walk or shrug 9/16 off, 2/14 on); the household variant is not shown in the repro, so it stays opt-in; the log line stays off:
 #   mopclaimhh mopclaimlog
+# docs/686 §44 familybath + familybathhh (Dalexlol #773) are ON by default since the 2026-11-28 import (storm A/B s703: 8 Sims, 25 min, 0 errors, 0 snaps; Rodney 2026-11-28); changes an EA privacy rule for household members, never past a player lock; the log line stays off:
+#   familybathlog

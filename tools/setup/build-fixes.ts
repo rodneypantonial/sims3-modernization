@@ -265,6 +265,9 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kMopClaim value="True" />
     <kMopClaimHh value="False" />
     <kMopClaimLog value="False" />
+    <kFamilyBath value="True" />
+    <kFamilyBathHh value="True" />
+    <kFamilyBathLog value="False" />
     <kWildLotSkip value="False" />
     <kWildLotSkipHours value="6" />
     <kWildLotSkipWalkHours value="8" />
