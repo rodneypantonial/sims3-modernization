@@ -154867,6 +154867,7 @@
         "args": {
           "query": "residential"
         },
+        "max": 200000,
         "waitS": 2,
         "note": "all residential lots with household name"
       },
