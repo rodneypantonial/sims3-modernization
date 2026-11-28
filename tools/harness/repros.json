@@ -155012,5 +155012,472 @@
       }
     ],
     "expect": "no crash; final step passes (state done, rows >= 1); \"isweep done <pack> state done\" in ts3native.log; script errors from EA interactions are findings (scriptErrorsReport), a Ts3Fixes / Ts3Agent frame FAILs"
+  },
+  {
+    "id": "atlas-cawstitched-farlot-verify-1128",
+    "memory": true,
+    "bug": "Boundless Atlas P0 (its docs/063 §12): first load of the stitched 4096 m world with its 461 whole lots (buildings, objects, imposters carried from the source worlds by world-stitch.ts step 8, moved by the quadrant offset and sea lift, lot routing 0x046A7235 dropped), registered in the layer header lot index by tools/world-lots-inject.ts and packed offline (no CAW pass after the lots)",
+    "fix": "none in code (4096 m fits, Atlas docs/006); Default.ini SceneQuadTree=4096,512,7 (B5); atlas.asi loaded with PhysicsRootM=0",
+    "save": "menu",
+    "note": "11-28 ts3agent lot: target fix + far-quadrant lot buy/build/CAS/play/save-reload proof of concept (no soak)",
+    "expect": "diagnostic: in world, move-in past 2048 m, then five logged plan results; the job passes unless a non-optional step fails or the game dies",
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330
+        },
+        "note": "wait at the main menu for the Mod Scripts Found dialog and accept it: a load requested under it never reaches the world (cycle.ts, new-save.ts)"
+      },
+      {
+        "cmd": "game_state",
+        "waitS": 8,
+        "note": "menu quiet"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 600,
+          "accept_all": true,
+          "all_seconds": 600
+        },
+        "note": "the autopilot accepts dialogs of the new-game flow"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "AtlasCawStitchedWN_4096.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game in the whole-lots world: the family picker is up (a world with residential lots opens the picker, not live mode: runs 1-2 11-28, camera and make_household refused outside LiveModeState); the step time is the load time"
+      },
+      {
+        "cmd": "picker_bin",
+        "args": {},
+        "waitS": 3,
+        "note": "library flow: the first household-only bin entry (start-picker-bin)"
+      },
+      {
+        "cmd": "picker_lot",
+        "args": {},
+        "waitS": 3,
+        "until": {
+          "cmd": "picker_confirm",
+          "all": [
+            {
+              "path": "ready",
+              "equals": true
+            }
+          ],
+          "everyS": 3,
+          "maxS": 120
+        },
+        "note": "the first lot the library household can buy (run 3, 11-28: Baker, 20,500 funds, could not buy 325Oak at 86,387 and Play ended in live mode with no family)"
+      },
+      {
+        "cmd": "picker_nav",
+        "args": {
+          "nav": "Play"
+        },
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play: live mode with the moved-in household active, its Sim selected"
+      },
+      {
+        "cmd": "make_household",
+        "args": {
+          "name": "LotsFar",
+          "funds": 300000,
+          "lot": "9502596147317758768",
+          "sims": [
+            {
+              "key": "a",
+              "first": "Ana",
+              "last": "Lots",
+              "age": "YoungAdult",
+              "gender": "Female",
+              "traits": [
+                "Artistic",
+                "Virtuoso"
+              ]
+            },
+            {
+              "key": "b",
+              "first": "Ben",
+              "last": "Lots",
+              "age": "YoungAdult",
+              "gender": "Male",
+              "traits": [
+                "Artistic",
+                "Virtuoso"
+              ]
+            }
+          ]
+        },
+        "timeoutS": 300,
+        "waitS": 5,
+        "note": "live mode: new household on the far-quadrant Champs Les Sims empty lot 0x83E000D95CDEDB30 (x 3050, z 3268; both over 2048 m); refused = not a lot a household can move into"
+      },
+      {
+        "cmd": "switch_household",
+        "args": {
+          "household": "LotsFar"
+        },
+        "timeoutS": 300,
+        "waitS": 30,
+        "note": "the household on the far lot is active, its Sim selected"
+      },
+      {
+        "cmd": "object_details",
+        "args": {
+          "target": "self"
+        },
+        "optional": true,
+        "max": 400,
+        "waitS": 2,
+        "note": "the active Sim at start (position, lot)"
+      },
+      {
+        "cmd": "sim_route_to",
+        "args": {
+          "target": "lot:7787005367675808720",
+          "radius": 3
+        },
+        "optional": true,
+        "max": 400,
+        "waitS": 2,
+        "note": "1: lot: target 325Oak (was FailedBecausePlannerAborted), want Succeeded"
+      },
+      {
+        "cmd": "sim_route_to",
+        "args": {
+          "target": "lot:644859522199905344",
+          "radius": 3
+        },
+        "optional": true,
+        "max": 400,
+        "waitS": 2,
+        "note": "2: lot: target 42_vacant, want Succeeded"
+      },
+      {
+        "cmd": "sim_route_to",
+        "args": {
+          "target": "lot:9502596147317758768",
+          "radius": 3
+        },
+        "optional": true,
+        "max": 400,
+        "waitS": 2,
+        "note": "3: lot: target the new far-quadrant lot, want Succeeded"
+      },
+      {
+        "cmd": "buy_object",
+        "args": {
+          "type": "Dartboard",
+          "free": true,
+          "near": "home"
+        },
+        "optional": true,
+        "max": 400,
+        "waitS": 5,
+        "note": "4a: buy mode flow, object 1 placed near the lot centre (EA catalogue product, free)"
+      },
+      {
+        "cmd": "buy_object",
+        "args": {
+          "type": "Dartboard",
+          "free": true,
+          "near": "home"
+        },
+        "optional": true,
+        "max": 400,
+        "waitS": 5,
+        "note": "4b: object 2 placed"
+      },
+      {
+        "cmd": "object_details",
+        "args": {
+          "target": "@type:Dartboard"
+        },
+        "optional": true,
+        "max": 400,
+        "waitS": 2,
+        "note": "4c: an object exists, with its position on the lot"
+      },
+      {
+        "cmd": "sell_object",
+        "args": {
+          "target": "@type:Dartboard"
+        },
+        "optional": true,
+        "max": 400,
+        "waitS": 3,
+        "note": "4d: sell one back, keep the other"
+      },
+      {
+        "cmd": "object_details",
+        "args": {
+          "target": "@type:Dartboard"
+        },
+        "optional": true,
+        "max": 400,
+        "waitS": 2,
+        "note": "4e: the kept object (position) for the post-reload check"
+      },
+      {
+        "cmd": "build_mode",
+        "args": {
+          "on": true
+        },
+        "optional": true,
+        "max": 400,
+        "waitS": 15,
+        "note": "5a: enter build mode"
+      },
+      {
+        "cmd": "build_layout",
+        "args": {
+          "map": [
+            "W w w w",
+            "E X w s",
+            "E E w e",
+            "E e w e",
+            "E b w e"
+          ],
+          "house": true
+        },
+        "optional": true,
+        "max": 1200,
+        "waitS": 3,
+        "until": {
+          "cmd": "build_layout",
+          "args": {
+            "result": true
+          },
+          "all": [
+            {
+              "path": "passed",
+              "equals": true
+            }
+          ],
+          "failOn": "error",
+          "everyS": 3,
+          "maxS": 300
+        },
+        "note": "5b: small room walls + door on the home lot (walls stay on the lot)"
+      },
+      {
+        "cmd": "build_mode",
+        "args": {
+          "on": false
+        },
+        "optional": true,
+        "max": 400,
+        "waitS": 15,
+        "note": "5c: back to live mode",
+        "until": {
+          "cmd": "cas_state",
+          "all": [
+            {
+              "path": "state",
+              "equals": "LiveModeState"
+            }
+          ],
+          "maxS": 180
+        }
+      },
+      {
+        "cmd": "sim_hair",
+        "args": {},
+        "optional": true,
+        "max": 400,
+        "waitS": 2,
+        "note": "6a: hair before CAS"
+      },
+      {
+        "cmd": "cas_open",
+        "args": {},
+        "optional": true,
+        "max": 400,
+        "waitS": 30,
+        "note": "6b: CAS for the active Sim",
+        "until": {
+          "cmd": "cas_state",
+          "all": [
+            {
+              "path": "cas_ready",
+              "equals": true
+            }
+          ],
+          "maxS": 180
+        }
+      },
+      {
+        "cmd": "cas_category",
+        "args": {
+          "category": "hair"
+        },
+        "optional": true,
+        "max": 400,
+        "waitS": 10,
+        "note": "6c: hair tab"
+      },
+      {
+        "cmd": "cas_accept",
+        "args": {},
+        "optional": true,
+        "max": 400,
+        "waitS": 20,
+        "note": "6d: change one hair part and accept (EA path, CasCancelled false), back to live mode",
+        "until": {
+          "cmd": "cas_state",
+          "all": [
+            {
+              "path": "state",
+              "equals": "LiveModeState"
+            }
+          ],
+          "maxS": 180
+        }
+      },
+      {
+        "cmd": "sim_hair",
+        "args": {},
+        "optional": true,
+        "max": 400,
+        "waitS": 2,
+        "note": "6e: hair after accept (must differ from 6a)"
+      },
+      {
+        "cmd": "cas_state",
+        "args": {},
+        "optional": true,
+        "max": 400,
+        "waitS": 2,
+        "note": "7: live mode, no mode left open"
+      },
+      {
+        "cmd": "game_state",
+        "waitS": 300,
+        "optional": true,
+        "note": "8: 5 min of live play at normal speed"
+      },
+      {
+        "cmd": "object_details",
+        "args": {
+          "target": "self"
+        },
+        "optional": true,
+        "max": 400,
+        "waitS": 2,
+        "note": "8b: the active Sim after play"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "LotsFar-verify"
+        },
+        "optional": true,
+        "waitS": 60,
+        "note": "9a: save"
+      },
+      {
+        "cmd": "load_save",
+        "args": {
+          "file": "LotsFar-verify.sims3",
+          "reload": true
+        },
+        "optional": true,
+        "waitS": 10,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": true
+            },
+            {
+              "path": "load_file",
+              "equals": "LotsFar-verify.sims3"
+            },
+            {
+              "path": "sub_state",
+              "equals": "LiveModeState"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 600
+        },
+        "note": "9b: reload in the same session"
+      },
+      {
+        "cmd": "object_details",
+        "args": {
+          "target": "self"
+        },
+        "optional": true,
+        "max": 400,
+        "waitS": 2,
+        "note": "9c: household active after reload (an active Sim is selected)"
+      },
+      {
+        "cmd": "object_details",
+        "args": {
+          "target": "@type:Dartboard"
+        },
+        "optional": true,
+        "max": 400,
+        "waitS": 2,
+        "note": "9d: the kept object is still there"
+      },
+      {
+        "cmd": "sim_hair",
+        "args": {},
+        "optional": true,
+        "max": 400,
+        "waitS": 2,
+        "note": "9e: hair after reload equals 6e"
+      }
+    ]
   }
 ]
