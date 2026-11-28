@@ -154562,19 +154562,18 @@
       {
         "cmd": "lot_info",
         "args": {
-          "lot": "9502596147317758768"
+          "lot": "12765453330231307312"
         },
         "waitS": 2,
-        "optional": true,
-        "note": "pre: far lot type, residential, household"
+        
+        "until": {"cmd": "lot_info", "args": {"lot": "12765453330231307312"}, "all": [{"path": "lot.centre.x", "atLeast": 2048}, {"path": "lot.centre.z", "atLeast": 2048}, {"path": "lot.residential", "equals": true}], "maxS": 30},
+        "note": "pre: the lot is residential and past 2048 m on both axes"
       },
       {
         "cmd": "make_household",
         "args": {
           "name": "LotsFar",
-          "empty_lot": true,
-          "as_residential": true,
-          "funds": 300000,
+                              "funds": 300000,
           "sims": [
             {
               "key": "a",
@@ -154599,11 +154598,11 @@
               ]
             }
           ],
-          "lot": "9502596147317758768"
+          "lot": "12765453330231307312"
         },
         "timeoutS": 300,
         "waitS": 5,
-        "note": "live mode: new household on the far empty lot 0x83E000D95CDEDB30 (x 3050, z 3268; both over 2048 m), as_residential; refused = not a lot a household can move into"
+        "note": "live mode: new household in the vacant residential France-quadrant house The Ivy House (WN2: the WN Champs empty lots are gone, France is populated); refused = not a lot a household can move into"
       },
       {
         "cmd": "switch_household",
@@ -154723,13 +154722,13 @@
       {
         "cmd": "lot_info",
         "args": {
-          "lot": "9502596147317758768"
+          "lot": "12765453330231307312"
         },
         "waitS": 1,
         "until": {
           "cmd": "lot_info",
           "args": {
-            "lot": "9502596147317758768"
+            "lot": "12765453330231307312"
           },
           "all": [
             {
