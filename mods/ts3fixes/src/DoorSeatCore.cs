@@ -20,6 +20,11 @@ namespace Ts3Fixes
 
         // Scope: doorseat covers Sims the player does not control, doorseathh household and selected Sims; each stands alone.
         // With both off every case counts as "would". Humans only (a pet never sits on a dining chair).
+        // seatsnaphh (Rodney 2026-11-28): a household, selected or unknown-scope Sim is teleported onto a seat only when nobody can see it at
+        // BOTH points, where it stands and the seat slot (the camsafe household test: off screen, away from the camera). Either seen: no teleport,
+        // the game's own walk. NPCs are not asked here (their snap is faded when seen, as built).
+        public static bool HhSnapOk(bool on, bool sourceSeen, bool destSeen) { return on && !sourceSeen && !destSeen; }
+
         public static int Decide(bool kind, bool human, bool player, bool on, bool hhOn)
         {
             if (!kind) return kNone;

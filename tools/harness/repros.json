@@ -116333,6 +116333,371 @@
     ]
   },
   {
+    "id": "swarm-guard-storm",
+    "bug": "docs/678: main-thread crash in the Swarm effect update 0x92E0C0 (stack 0092E0DB 0091BC0F 009162EB 0071E6D2 0059ED59; phase-20261111-2105, phase-20261120-0347): a live cVisualEffect whose interface vtable word +4 holds a heap address (a list link of another object), about 1 in 100 sessions; writer unknown",
+    "fix": "guard only: ts3native [SwarmGuard] Enabled=1 (default 0): call-site retarget 0x91BC0A; an effect with +0 0x1042570 and +8 0x1042520 whose +4 is not 0x1042528 is skipped for the frame (Repair=1: the word is put back); Scan=1 checks the whole group vector; the hit lines dump the memory the bad word points at",
+    "save": "Baseline-IP-Spring",
+    "note": "UNVERIFIED in the game (2026-11-20: clang-cl syntax check, selftest on fakes). Job ini: [SwarmGuard] Enabled=1 Scan=1 (second arm Repair=1). The crash is rare: one run shows only that the hook is harmless; a hit needs many storm runs",
+    "expect": "'OK   swarm guard: Repair=.. Scan=..' at start; the minute line 'swarm guard: updates N, bad +4 0 ...' with updates rising; effects look as before; on a hit 'swarm guard: update found' or 'scan found' plus the memory line and no crash at 0x92E0DB",
+    "steps": [
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "route_storm",
+        "args": {
+          "count": 40,
+          "repeatS": 30,
+          "seed": 143
+        },
+        "waitS": 240,
+        "note": "40 forced routes every 30 s (lot, home, boat, meet, no-path), as ip-placetestro-storm; one profile arm, 4 min"
+      },
+      {
+        "cmd": "route_storm",
+        "args": {
+          "stop": true
+        },
+        "waitS": 5
+      }
+    ],
+    "cleanup": [
+      {
+        "cmd": "route_storm",
+        "args": {
+          "stop": true
+        }
+      }
+    ]
+  },
+  {
+    "id": "fglnonescan-check",
+    "bug": "docs/675 §3.1: GlobalFunctions.FindGoodLocationNearby runs its indoors, outdoors and same-lot searches one after the other from the same start with the same object and constraints; they differ only in the managed check, and a search that finds nothing walks the whole lot (s154-s158: a guitar jig's indoors search 654 / 675 ms with 196 passing spots refused as outdoors, then 271 / 273 ms for the outdoors search over the same tiles; laptop and toddler put-down two or three identical failed scans)",
+    "fix": "ts3fixes RouteRelax.cs + RouteRelaxCore.cs: fglnonescan (tuning kFglnOneScan, default off): one scan, EA's stage order decides among the spots it passes (docs/675)",
+    "save": "pure part needs no save",
+    "note": "FglnOneScanCheck run puts the logged jig shape and 24 control shapes through EA's stage order and through the one scan (pure); result prints the session's counts (one scans, ms, kept spots, kept spot not confirmed, errors) and the swap's live state. In-game effect: repro ip-routerelax-storm",
+    "expect": "off: 'verdict: BROKEN'. on: 'verdict: FIXED'.",
+    "steps": [
+      {
+        "cmd": "patches",
+        "args": {
+          "fglnonescan": false
+        },
+        "note": "off first",
+        "waitS": 1
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FglnOneScanCheck",
+          "args": [
+            "run"
+          ]
+        },
+        "waitS": 2,
+        "note": "off: EA's rule"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FglnOneScanCheck",
+          "args": [
+            "result"
+          ]
+        }
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "fglnonescan": true
+        },
+        "note": "on",
+        "waitS": 1
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FglnOneScanCheck",
+          "args": [
+            "run"
+          ]
+        },
+        "waitS": 2,
+        "note": "on: the relaxed or merged rule and its controls"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FglnOneScanCheck",
+          "args": [
+            "result"
+          ]
+        }
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "fglnonescan": false
+        },
+        "note": "back to the default"
+      }
+    ],
+    "cleanup": [
+      {
+        "cmd": "patches",
+        "args": {
+          "fglnonescan": false
+        }
+      }
+    ]
+  },
+  {
+    "id": "fglnnearspot-check",
+    "bug": "docs/675 §3.2: once the same room and the adjoining rooms have no space, FindGoodLocationNearby takes ANY indoor spot of the lot, however far, before the nearest outdoor one, and scans the whole lot for it (the rule behind the 654 ms indoors search of s154)",
+    "fix": "ts3fixes RouteRelax.cs: fglnnearspot (tuning kFglnNearSpot, default off; kFglnNearSpotMargin 4 m; includes the one scan): the nearest valid spot wins unless an indoor one lies within the margin further out; NPC Sims only (docs/675)",
+    "save": "pure part needs no save",
+    "note": "relaxed rule, not an exact speed-up: the spot can differ from EA's (outdoors near the Sim instead of a far room). FglnNearSpotCheck run: an outdoor spot 3 m out against an indoor one 30 m out, with controls (indoor spot inside the margin wins, no margin for household Sims). In-game effect: repro ip-routerelax-storm",
+    "expect": "off: 'verdict: BROKEN'. on: 'verdict: FIXED'.",
+    "steps": [
+      {
+        "cmd": "patches",
+        "args": {
+          "fglnnearspot": false
+        },
+        "note": "off first",
+        "waitS": 1
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FglnNearSpotCheck",
+          "args": [
+            "run"
+          ]
+        },
+        "waitS": 2,
+        "note": "off: EA's rule"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FglnNearSpotCheck",
+          "args": [
+            "result"
+          ]
+        }
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "fglnnearspot": true
+        },
+        "note": "on",
+        "waitS": 1
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FglnNearSpotCheck",
+          "args": [
+            "run"
+          ]
+        },
+        "waitS": 2,
+        "note": "on: the relaxed or merged rule and its controls"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FglnNearSpotCheck",
+          "args": [
+            "result"
+          ]
+        }
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "fglnnearspot": false
+        },
+        "note": "back to the default"
+      }
+    ],
+    "cleanup": [
+      {
+        "cmd": "patches",
+        "args": {
+          "fglnnearspot": false
+        }
+      }
+    ]
+  },
+  {
+    "id": "followerlasttry-check",
+    "bug": "docs/675 §3.3: a follower of a group walk (FollowerMeetUpAtPoint) plans three times to the same two 60 degree arcs beside the leader, 1-3.5 m from a meeting point that moves 0.45 m per failed try; s157-s166: 49 failed plans (38 no path, 11 no destination), docs/643 §7 the bursts",
+    "fix": "ts3fixes RouteRelax.cs: followerlasttry (tuning kFollowerLastTry, default off): the last try of an NPC follower plans to the full ring, as EA does for horses, boats and groups of four or more (docs/675)",
+    "save": "pure part needs no save",
+    "note": "relaxed rule: the follower may stand in front of or behind the leader. FollowerLastTryCheck run: three tries 0.45 m apart, with controls (tries 1 and 2 unchanged, a new meeting point or an old try starts over). In-game effect: repro ip-routerelax-storm",
+    "expect": "off: 'verdict: BROKEN'. on: 'verdict: FIXED'.",
+    "steps": [
+      {
+        "cmd": "patches",
+        "args": {
+          "followerlasttry": false
+        },
+        "note": "off first",
+        "waitS": 1
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FollowerLastTryCheck",
+          "args": [
+            "run"
+          ]
+        },
+        "waitS": 2,
+        "note": "off: EA's rule"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FollowerLastTryCheck",
+          "args": [
+            "result"
+          ]
+        }
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "followerlasttry": true
+        },
+        "note": "on",
+        "waitS": 1
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FollowerLastTryCheck",
+          "args": [
+            "run"
+          ]
+        },
+        "waitS": 2,
+        "note": "on: the relaxed or merged rule and its controls"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FollowerLastTryCheck",
+          "args": [
+            "result"
+          ]
+        }
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "followerlasttry": false
+        },
+        "note": "back to the default"
+      }
+    ],
+    "cleanup": [
+      {
+        "cmd": "patches",
+        "args": {
+          "followerlasttry": false
+        }
+      }
+    ]
+  },
+  {
+    "id": "ip-routerelax-storm",
+    "bug": "docs/675: in the Isla Paradiso route storms s152-s158 the slow placement searches that were not our own SafeSpot were FindGoodLocationNearby's lot-wide stages (guitar jig 925-948 ms per placement in two scans, laptop and put-down 100-171 ms in two or three failed scans), and FollowerMeetUpAtPoint failed 49 plans in s157-s166 on tries that repeat nearly the same goals",
+    "fix": "ts3fixes fglnonescan (same spot, one scan), fglnnearspot (relaxed: nearest valid spot unless an indoor one is within kFglnNearSpotMargin), followerlasttry (relaxed: full ring on the last try); all default off (docs/675)",
+    "save": "Baseline-IP-Spring",
+    "note": "UNVERIFIED in the game (2026-11-20: built with Roslyn, C# core selftest). One switch per arm on the s158 on-arm ini plus [FglProf] Enabled=1 LogMs=50 Frames=16: (A) none = baseline; (B) fglnonescan; (C) fglnnearspot; (D) followerlasttry. This repro turns all three on; for an arm edit the first step. The storm must make a Sim play an instrument or use a laptop from the inventory for the placement lines to appear (s154 / s157 / s158 did)",
+    "expect": "B: 'ts3fixes: fglnonescan: N ms, <jig>, stages 7 ... kept the outdoor spot' lines; 'fgl prof: search' lines with FindGoodLocationNearby in the caller: no 'repeat of a search ... (other result)' pair and no second FAILED line with the same object and start within 1 s; FglnOneScanCheck result: 'kept spot not confirmed 0, errors 0'. C: as B, the kept-spot lines end with 'scan ended by the 4 m margin' and their ms is well under arm B's for the same object; the jig or object stands on free ground (no Sim inside an object, none on a wall line). D: 'ts3fixes: followerlasttry: <Sim> try 3 of 3 ... the full ring' lines; 'routefail job:' lines with FollowerMeetUpAtPoint fewer than arm A (49 in ten storms); FollowerLastTryCheck result: tries given the full ring > 0, errors 0. All arms: no crash, no stuck Sim, 'fails/min' not higher than arm A.",
+    "steps": [
+      {
+        "cmd": "patches",
+        "args": {
+          "fglnonescan": true,
+          "fglnnearspot": true,
+          "followerlasttry": true
+        },
+        "note": "read at every search / every follower plan",
+        "waitS": 1
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "route_storm",
+        "args": {
+          "count": 40,
+          "repeatS": 30,
+          "seed": 143
+        },
+        "waitS": 120,
+        "note": "40 forced routes every 30 s (lot, home, boat, meet, no-path), as ip-doorshare-storm; 2 min"
+      },
+      {
+        "cmd": "route_storm",
+        "args": {
+          "stop": true
+        },
+        "waitS": 5
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FglnOneScanCheck",
+          "args": [
+            "result"
+          ]
+        },
+        "note": "one scans, kept spots, margin stops"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FollowerLastTryCheck",
+          "args": [
+            "result"
+          ]
+        },
+        "note": "tries given the full ring"
+      }
+    ],
+    "cleanup": [
+      {
+        "cmd": "route_storm",
+        "args": {
+          "stop": true
+        }
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "fglnonescan": false,
+          "fglnnearspot": false,
+          "followerlasttry": false
+        }
+      }
+    ]
+  },
+  {
     "id": "commodmap-fast-check",
     "bug": "CommodityInteractionMap.RemoveObject removes each pair of a moved object from each commodity list with List.Remove (one pair.Equals per element from the start): k pairs on a list of n cost ~k*n Equals chains; with ~1070 packages a mod moving many objects took 57 s / 13 s (docs/856 §4, I-566-1)",
     "fix": "ts3fixes CommodMapFast.cs: commodmapfast (exact one-pass removal per list) and commodmapshadow (plan + EA + compare), both default off, docs/313",
@@ -123031,6 +123396,1388 @@
           "routefaillog": false
         },
         "note": "log lines off again",
+        "waitS": 1,
+        "max": 300
+      }
+    ]
+  },
+  {
+    "id": "skate-rink-hammer",
+    "bug": "EA SkatingRink.Skate.DoSkate rebuilds its path (CreateIceSkatingPath, plan result forced to Succeeded) and calls DoRoute in a loop that never sleeps and ignores DoRoute's result: a DoRoute that returns at once spins the Sim's script thread and the whole simulation stops (one natural Sunset Valley run: heartbeat frozen 60 s in SkateEx.Run > DoSkate > CreateIceSkatingPath)",
+    "fix": "ts3fixes SkateLoop.cs skateloop (default off): the 20th CreateIceSkatingPath for one Sim in one sim tick gets a failed plan result, so EA's loop ends and the Sim leaves the rink as after any failed plan",
+    "save": "any world with a community lot (buys its own rink on the far lot)",
+    "note": "LOCAL 2026-11-26: one natural SV run hung 60 s with a Sim in NRaas Hybrid SkateEx > CreateIceSkatingPath > Route_InsertCustomPathAtIndex (RC m1124d asi). 8 Sims pushed to Skate / SkateBackward on one rink every ~58 s for 12 rounds; a hang shows as the heartbeat-frozen kill. Teleports Sims (setup_sims): not a play-like run. def:skate matches EA's rink definitions and NRaas Hybrid's SkateEx (both show as \"Definition\" in the menu).",
+    "switches": [
+      "skateloop"
+    ],
+    "steps": [
+      {
+        "cmd": "patches",
+        "args": {
+          "skateloop": true
+        },
+        "show": "skateloop",
+        "max": 100000,
+        "waitS": 1,
+        "note": "on: normal skating must never reach the guard ([4003] stays 0); the spin itself has no forced trigger yet"
+      },
+      {
+        "cmd": "pick_sims",
+        "args": {
+          "count": 8,
+          "age": "youngadult,adult,elder"
+        },
+        "waitS": 1
+      },
+      {
+        "cmd": "buy_object",
+        "args": {
+          "type": "SkatingRink",
+          "free": true,
+          "near": "@far",
+          "must_place": true,
+          "name": "ice"
+        },
+        "waitS": 3,
+        "note": "an ICE rink (name hint \"ice\"; without it the catalogue gave a Roller Skating Rink)"
+      },
+      {
+        "cmd": "setup_sims",
+        "args": {
+          "sims": [
+            "picked:1",
+            "picked:2",
+            "picked:3",
+            "picked:4",
+            "picked:5",
+            "picked:6",
+            "picked:7",
+            "picked:8"
+          ],
+          "near": "@type:SkatingRink"
+        },
+        "waitS": 5
+      },
+      {
+        "cmd": "sim_gone_watch",
+        "args": {
+          "on": true
+        },
+        "waitS": 1
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 1
+      },
+      {
+        "cmd": "camera",
+        "args": {
+          "target": "@type:SkatingRink"
+        },
+        "waitS": 1,
+        "optional": true
+      },
+      {
+        "cmd": "do_interaction",
+        "args": {
+          "sim": "picked:1",
+          "target": "@type:SkatingRink",
+          "interaction": "def:skate"
+        },
+        "waitS": 1,
+        "optional": true
+      },
+      {
+        "cmd": "do_interaction",
+        "args": {
+          "sim": "picked:2",
+          "target": "@type:SkatingRink",
+          "interaction": "def:skate"
+        },
+        "waitS": 1,
+        "optional": true
+      },
+      {
+        "cmd": "do_interaction",
+        "args": {
+          "sim": "picked:3",
+          "target": "@type:SkatingRink",
+          "interaction": "def:skate"
+        },
+        "waitS": 1,
+        "optional": true
+      },
+      {
+        "cmd": "do_interaction",
+        "args": {
+          "sim": "picked:4",
+          "target": "@type:SkatingRink",
+          "interaction": "def:skate"
+        },
+        "waitS": 1,
+        "optional": true
+      },
+      {
+        "cmd": "do_interaction",
+        "args": {
+          "sim": "picked:5",
+          "target": "@type:SkatingRink",
+          "interaction": "def:skate"
+        },
+        "waitS": 1,
+        "optional": true
+      },
+      {
+        "cmd": "do_interaction",
+        "args": {
+          "sim": "picked:6",
+          "target": "@type:SkatingRink",
+          "interaction": "def:skate"
+        },
+        "waitS": 1,
+        "optional": true
+      },
+      {
+        "cmd": "do_interaction",
+        "args": {
+          "sim": "picked:7",
+          "target": "@type:SkatingRink",
+          "interaction": "def:skate"
+        },
+        "waitS": 1,
+        "optional": true
+      },
+      {
+        "cmd": "do_interaction",
+        "args": {
+          "sim": "picked:8",
+          "target": "@type:SkatingRink",
+          "interaction": "def:skate"
+        },
+        "waitS": 1,
+        "optional": true
+      },
+      {
+        "cmd": "time",
+        "waitS": 50
+      },
+      {
+        "cmd": "do_interaction",
+        "args": {
+          "sim": "picked:1",
+          "target": "@type:SkatingRink",
+          "interaction": "def:skate"
+        },
+        "waitS": 1,
+        "optional": true
+      },
+      {
+        "cmd": "do_interaction",
+        "args": {
+          "sim": "picked:2",
+          "target": "@type:SkatingRink",
+          "interaction": "def:skate"
+        },
+        "waitS": 1,
+        "optional": true
+      },
+      {
+        "cmd": "do_interaction",
+        "args": {
+          "sim": "picked:3",
+          "target": "@type:SkatingRink",
+          "interaction": "def:skate"
+        },
+        "waitS": 1,
+        "optional": true
+      },
+      {
+        "cmd": "do_interaction",
+        "args": {
+          "sim": "picked:4",
+          "target": "@type:SkatingRink",
+          "interaction": "def:skate"
+        },
+        "waitS": 1,
+        "optional": true
+      },
+      {
+        "cmd": "do_interaction",
+        "args": {
+          "sim": "picked:5",
+          "target": "@type:SkatingRink",
+          "interaction": "def:skate"
+        },
+        "waitS": 1,
+        "optional": true
+      },
+      {
+        "cmd": "do_interaction",
+        "args": {
+          "sim": "picked:6",
+          "target": "@type:SkatingRink",
+          "interaction": "def:skate"
+        },
+        "waitS": 1,
+        "optional": true
+      },
+      {
+        "cmd": "do_interaction",
+        "args": {
+          "sim": "picked:7",
+          "target": "@type:SkatingRink",
+          "interaction": "def:skate"
+        },
+        "waitS": 1,
+        "optional": true
+      },
+      {
+        "cmd": "do_interaction",
+        "args": {
+          "sim": "picked:8",
+          "target": "@type:SkatingRink",
+          "interaction": "def:skate"
+        },
+        "waitS": 1,
+        "optional": true
+      },
+      {
+        "cmd": "time",
+        "waitS": 50
+      },
+      {
+        "cmd": "do_interaction",
+        "args": {
+          "sim": "picked:1",
+          "target": "@type:SkatingRink",
+          "interaction": "def:skate"
+        },
+        "waitS": 1,
+        "optional": true
+      },
+      {
+        "cmd": "do_interaction",
+        "args": {
+          "sim": "picked:2",
+          "target": "@type:SkatingRink",
+          "interaction": "def:skate"
+        },
+        "waitS": 1,
+        "optional": true
+      },
+      {
+        "cmd": "do_interaction",
+        "args": {
+          "sim": "picked:3",
+          "target": "@type:SkatingRink",
+          "interaction": "def:skate"
+        },
+        "waitS": 1,
+        "optional": true
+      },
+      {
+        "cmd": "do_interaction",
+        "args": {
+          "sim": "picked:4",
+          "target": "@type:SkatingRink",
+          "interaction": "def:skate"
+        },
+        "waitS": 1,
+        "optional": true
+      },
+      {
+        "cmd": "do_interaction",
+        "args": {
+          "sim": "picked:5",
+          "target": "@type:SkatingRink",
+          "interaction": "def:skate"
+        },
+        "waitS": 1,
+        "optional": true
+      },
+      {
+        "cmd": "do_interaction",
+        "args": {
+          "sim": "picked:6",
+          "target": "@type:SkatingRink",
+          "interaction": "def:skate"
+        },
+        "waitS": 1,
+        "optional": true
+      },
+      {
+        "cmd": "do_interaction",
+        "args": {
+          "sim": "picked:7",
+          "target": "@type:SkatingRink",
+          "interaction": "def:skate"
+        },
+        "waitS": 1,
+        "optional": true
+      },
+      {
+        "cmd": "do_interaction",
+        "args": {
+          "sim": "picked:8",
+          "target": "@type:SkatingRink",
+          "interaction": "def:skate"
+        },
+        "waitS": 1,
+        "optional": true
+      },
+      {
+        "cmd": "time",
+        "waitS": 50
+      },
+      {
+        "cmd": "do_interaction",
+        "args": {
+          "sim": "picked:1",
+          "target": "@type:SkatingRink",
+          "interaction": "def:skate"
+        },
+        "waitS": 1,
+        "optional": true
+      },
+      {
+        "cmd": "do_interaction",
+        "args": {
+          "sim": "picked:2",
+          "target": "@type:SkatingRink",
+          "interaction": "def:skate"
+        },
+        "waitS": 1,
+        "optional": true
+      },
+      {
+        "cmd": "do_interaction",
+        "args": {
+          "sim": "picked:3",
+          "target": "@type:SkatingRink",
+          "interaction": "def:skate"
+        },
+        "waitS": 1,
+        "optional": true
+      },
+      {
+        "cmd": "do_interaction",
+        "args": {
+          "sim": "picked:4",
+          "target": "@type:SkatingRink",
+          "interaction": "def:skate"
+        },
+        "waitS": 1,
+        "optional": true
+      },
+      {
+        "cmd": "do_interaction",
+        "args": {
+          "sim": "picked:5",
+          "target": "@type:SkatingRink",
+          "interaction": "def:skate"
+        },
+        "waitS": 1,
+        "optional": true
+      },
+      {
+        "cmd": "do_interaction",
+        "args": {
+          "sim": "picked:6",
+          "target": "@type:SkatingRink",
+          "interaction": "def:skate"
+        },
+        "waitS": 1,
+        "optional": true
+      },
+      {
+        "cmd": "do_interaction",
+        "args": {
+          "sim": "picked:7",
+          "target": "@type:SkatingRink",
+          "interaction": "def:skate"
+        },
+        "waitS": 1,
+        "optional": true
+      },
+      {
+        "cmd": "do_interaction",
+        "args": {
+          "sim": "picked:8",
+          "target": "@type:SkatingRink",
+          "interaction": "def:skate"
+        },
+        "waitS": 1,
+        "optional": true
+      },
+      {
+        "cmd": "time",
+        "waitS": 50
+      },
+      {
+        "cmd": "do_interaction",
+        "args": {
+          "sim": "picked:1",
+          "target": "@type:SkatingRink",
+          "interaction": "def:skate"
+        },
+        "waitS": 1,
+        "optional": true
+      },
+      {
+        "cmd": "do_interaction",
+        "args": {
+          "sim": "picked:2",
+          "target": "@type:SkatingRink",
+          "interaction": "def:skate"
+        },
+        "waitS": 1,
+        "optional": true
+      },
+      {
+        "cmd": "do_interaction",
+        "args": {
+          "sim": "picked:3",
+          "target": "@type:SkatingRink",
+          "interaction": "def:skate"
+        },
+        "waitS": 1,
+        "optional": true
+      },
+      {
+        "cmd": "do_interaction",
+        "args": {
+          "sim": "picked:4",
+          "target": "@type:SkatingRink",
+          "interaction": "def:skate"
+        },
+        "waitS": 1,
+        "optional": true
+      },
+      {
+        "cmd": "do_interaction",
+        "args": {
+          "sim": "picked:5",
+          "target": "@type:SkatingRink",
+          "interaction": "def:skate"
+        },
+        "waitS": 1,
+        "optional": true
+      },
+      {
+        "cmd": "do_interaction",
+        "args": {
+          "sim": "picked:6",
+          "target": "@type:SkatingRink",
+          "interaction": "def:skate"
+        },
+        "waitS": 1,
+        "optional": true
+      },
+      {
+        "cmd": "do_interaction",
+        "args": {
+          "sim": "picked:7",
+          "target": "@type:SkatingRink",
+          "interaction": "def:skate"
+        },
+        "waitS": 1,
+        "optional": true
+      },
+      {
+        "cmd": "do_interaction",
+        "args": {
+          "sim": "picked:8",
+          "target": "@type:SkatingRink",
+          "interaction": "def:skate"
+        },
+        "waitS": 1,
+        "optional": true
+      },
+      {
+        "cmd": "time",
+        "waitS": 50
+      },
+      {
+        "cmd": "do_interaction",
+        "args": {
+          "sim": "picked:1",
+          "target": "@type:SkatingRink",
+          "interaction": "def:skate"
+        },
+        "waitS": 1,
+        "optional": true
+      },
+      {
+        "cmd": "do_interaction",
+        "args": {
+          "sim": "picked:2",
+          "target": "@type:SkatingRink",
+          "interaction": "def:skate"
+        },
+        "waitS": 1,
+        "optional": true
+      },
+      {
+        "cmd": "do_interaction",
+        "args": {
+          "sim": "picked:3",
+          "target": "@type:SkatingRink",
+          "interaction": "def:skate"
+        },
+        "waitS": 1,
+        "optional": true
+      },
+      {
+        "cmd": "do_interaction",
+        "args": {
+          "sim": "picked:4",
+          "target": "@type:SkatingRink",
+          "interaction": "def:skate"
+        },
+        "waitS": 1,
+        "optional": true
+      },
+      {
+        "cmd": "do_interaction",
+        "args": {
+          "sim": "picked:5",
+          "target": "@type:SkatingRink",
+          "interaction": "def:skate"
+        },
+        "waitS": 1,
+        "optional": true
+      },
+      {
+        "cmd": "do_interaction",
+        "args": {
+          "sim": "picked:6",
+          "target": "@type:SkatingRink",
+          "interaction": "def:skate"
+        },
+        "waitS": 1,
+        "optional": true
+      },
+      {
+        "cmd": "do_interaction",
+        "args": {
+          "sim": "picked:7",
+          "target": "@type:SkatingRink",
+          "interaction": "def:skate"
+        },
+        "waitS": 1,
+        "optional": true
+      },
+      {
+        "cmd": "do_interaction",
+        "args": {
+          "sim": "picked:8",
+          "target": "@type:SkatingRink",
+          "interaction": "def:skate"
+        },
+        "waitS": 1,
+        "optional": true
+      },
+      {
+        "cmd": "time",
+        "waitS": 50
+      },
+      {
+        "cmd": "do_interaction",
+        "args": {
+          "sim": "picked:1",
+          "target": "@type:SkatingRink",
+          "interaction": "def:skate"
+        },
+        "waitS": 1,
+        "optional": true
+      },
+      {
+        "cmd": "do_interaction",
+        "args": {
+          "sim": "picked:2",
+          "target": "@type:SkatingRink",
+          "interaction": "def:skate"
+        },
+        "waitS": 1,
+        "optional": true
+      },
+      {
+        "cmd": "do_interaction",
+        "args": {
+          "sim": "picked:3",
+          "target": "@type:SkatingRink",
+          "interaction": "def:skate"
+        },
+        "waitS": 1,
+        "optional": true
+      },
+      {
+        "cmd": "do_interaction",
+        "args": {
+          "sim": "picked:4",
+          "target": "@type:SkatingRink",
+          "interaction": "def:skate"
+        },
+        "waitS": 1,
+        "optional": true
+      },
+      {
+        "cmd": "do_interaction",
+        "args": {
+          "sim": "picked:5",
+          "target": "@type:SkatingRink",
+          "interaction": "def:skate"
+        },
+        "waitS": 1,
+        "optional": true
+      },
+      {
+        "cmd": "do_interaction",
+        "args": {
+          "sim": "picked:6",
+          "target": "@type:SkatingRink",
+          "interaction": "def:skate"
+        },
+        "waitS": 1,
+        "optional": true
+      },
+      {
+        "cmd": "do_interaction",
+        "args": {
+          "sim": "picked:7",
+          "target": "@type:SkatingRink",
+          "interaction": "def:skate"
+        },
+        "waitS": 1,
+        "optional": true
+      },
+      {
+        "cmd": "do_interaction",
+        "args": {
+          "sim": "picked:8",
+          "target": "@type:SkatingRink",
+          "interaction": "def:skate"
+        },
+        "waitS": 1,
+        "optional": true
+      },
+      {
+        "cmd": "time",
+        "waitS": 50
+      },
+      {
+        "cmd": "do_interaction",
+        "args": {
+          "sim": "picked:1",
+          "target": "@type:SkatingRink",
+          "interaction": "def:skate"
+        },
+        "waitS": 1,
+        "optional": true
+      },
+      {
+        "cmd": "do_interaction",
+        "args": {
+          "sim": "picked:2",
+          "target": "@type:SkatingRink",
+          "interaction": "def:skate"
+        },
+        "waitS": 1,
+        "optional": true
+      },
+      {
+        "cmd": "do_interaction",
+        "args": {
+          "sim": "picked:3",
+          "target": "@type:SkatingRink",
+          "interaction": "def:skate"
+        },
+        "waitS": 1,
+        "optional": true
+      },
+      {
+        "cmd": "do_interaction",
+        "args": {
+          "sim": "picked:4",
+          "target": "@type:SkatingRink",
+          "interaction": "def:skate"
+        },
+        "waitS": 1,
+        "optional": true
+      },
+      {
+        "cmd": "do_interaction",
+        "args": {
+          "sim": "picked:5",
+          "target": "@type:SkatingRink",
+          "interaction": "def:skate"
+        },
+        "waitS": 1,
+        "optional": true
+      },
+      {
+        "cmd": "do_interaction",
+        "args": {
+          "sim": "picked:6",
+          "target": "@type:SkatingRink",
+          "interaction": "def:skate"
+        },
+        "waitS": 1,
+        "optional": true
+      },
+      {
+        "cmd": "do_interaction",
+        "args": {
+          "sim": "picked:7",
+          "target": "@type:SkatingRink",
+          "interaction": "def:skate"
+        },
+        "waitS": 1,
+        "optional": true
+      },
+      {
+        "cmd": "do_interaction",
+        "args": {
+          "sim": "picked:8",
+          "target": "@type:SkatingRink",
+          "interaction": "def:skate"
+        },
+        "waitS": 1,
+        "optional": true
+      },
+      {
+        "cmd": "time",
+        "waitS": 50
+      },
+      {
+        "cmd": "do_interaction",
+        "args": {
+          "sim": "picked:1",
+          "target": "@type:SkatingRink",
+          "interaction": "def:skate"
+        },
+        "waitS": 1,
+        "optional": true
+      },
+      {
+        "cmd": "do_interaction",
+        "args": {
+          "sim": "picked:2",
+          "target": "@type:SkatingRink",
+          "interaction": "def:skate"
+        },
+        "waitS": 1,
+        "optional": true
+      },
+      {
+        "cmd": "do_interaction",
+        "args": {
+          "sim": "picked:3",
+          "target": "@type:SkatingRink",
+          "interaction": "def:skate"
+        },
+        "waitS": 1,
+        "optional": true
+      },
+      {
+        "cmd": "do_interaction",
+        "args": {
+          "sim": "picked:4",
+          "target": "@type:SkatingRink",
+          "interaction": "def:skate"
+        },
+        "waitS": 1,
+        "optional": true
+      },
+      {
+        "cmd": "do_interaction",
+        "args": {
+          "sim": "picked:5",
+          "target": "@type:SkatingRink",
+          "interaction": "def:skate"
+        },
+        "waitS": 1,
+        "optional": true
+      },
+      {
+        "cmd": "do_interaction",
+        "args": {
+          "sim": "picked:6",
+          "target": "@type:SkatingRink",
+          "interaction": "def:skate"
+        },
+        "waitS": 1,
+        "optional": true
+      },
+      {
+        "cmd": "do_interaction",
+        "args": {
+          "sim": "picked:7",
+          "target": "@type:SkatingRink",
+          "interaction": "def:skate"
+        },
+        "waitS": 1,
+        "optional": true
+      },
+      {
+        "cmd": "do_interaction",
+        "args": {
+          "sim": "picked:8",
+          "target": "@type:SkatingRink",
+          "interaction": "def:skate"
+        },
+        "waitS": 1,
+        "optional": true
+      },
+      {
+        "cmd": "time",
+        "waitS": 50
+      },
+      {
+        "cmd": "do_interaction",
+        "args": {
+          "sim": "picked:1",
+          "target": "@type:SkatingRink",
+          "interaction": "def:skate"
+        },
+        "waitS": 1,
+        "optional": true
+      },
+      {
+        "cmd": "do_interaction",
+        "args": {
+          "sim": "picked:2",
+          "target": "@type:SkatingRink",
+          "interaction": "def:skate"
+        },
+        "waitS": 1,
+        "optional": true
+      },
+      {
+        "cmd": "do_interaction",
+        "args": {
+          "sim": "picked:3",
+          "target": "@type:SkatingRink",
+          "interaction": "def:skate"
+        },
+        "waitS": 1,
+        "optional": true
+      },
+      {
+        "cmd": "do_interaction",
+        "args": {
+          "sim": "picked:4",
+          "target": "@type:SkatingRink",
+          "interaction": "def:skate"
+        },
+        "waitS": 1,
+        "optional": true
+      },
+      {
+        "cmd": "do_interaction",
+        "args": {
+          "sim": "picked:5",
+          "target": "@type:SkatingRink",
+          "interaction": "def:skate"
+        },
+        "waitS": 1,
+        "optional": true
+      },
+      {
+        "cmd": "do_interaction",
+        "args": {
+          "sim": "picked:6",
+          "target": "@type:SkatingRink",
+          "interaction": "def:skate"
+        },
+        "waitS": 1,
+        "optional": true
+      },
+      {
+        "cmd": "do_interaction",
+        "args": {
+          "sim": "picked:7",
+          "target": "@type:SkatingRink",
+          "interaction": "def:skate"
+        },
+        "waitS": 1,
+        "optional": true
+      },
+      {
+        "cmd": "do_interaction",
+        "args": {
+          "sim": "picked:8",
+          "target": "@type:SkatingRink",
+          "interaction": "def:skate"
+        },
+        "waitS": 1,
+        "optional": true
+      },
+      {
+        "cmd": "time",
+        "waitS": 50
+      },
+      {
+        "cmd": "do_interaction",
+        "args": {
+          "sim": "picked:1",
+          "target": "@type:SkatingRink",
+          "interaction": "def:skate"
+        },
+        "waitS": 1,
+        "optional": true
+      },
+      {
+        "cmd": "do_interaction",
+        "args": {
+          "sim": "picked:2",
+          "target": "@type:SkatingRink",
+          "interaction": "def:skate"
+        },
+        "waitS": 1,
+        "optional": true
+      },
+      {
+        "cmd": "do_interaction",
+        "args": {
+          "sim": "picked:3",
+          "target": "@type:SkatingRink",
+          "interaction": "def:skate"
+        },
+        "waitS": 1,
+        "optional": true
+      },
+      {
+        "cmd": "do_interaction",
+        "args": {
+          "sim": "picked:4",
+          "target": "@type:SkatingRink",
+          "interaction": "def:skate"
+        },
+        "waitS": 1,
+        "optional": true
+      },
+      {
+        "cmd": "do_interaction",
+        "args": {
+          "sim": "picked:5",
+          "target": "@type:SkatingRink",
+          "interaction": "def:skate"
+        },
+        "waitS": 1,
+        "optional": true
+      },
+      {
+        "cmd": "do_interaction",
+        "args": {
+          "sim": "picked:6",
+          "target": "@type:SkatingRink",
+          "interaction": "def:skate"
+        },
+        "waitS": 1,
+        "optional": true
+      },
+      {
+        "cmd": "do_interaction",
+        "args": {
+          "sim": "picked:7",
+          "target": "@type:SkatingRink",
+          "interaction": "def:skate"
+        },
+        "waitS": 1,
+        "optional": true
+      },
+      {
+        "cmd": "do_interaction",
+        "args": {
+          "sim": "picked:8",
+          "target": "@type:SkatingRink",
+          "interaction": "def:skate"
+        },
+        "waitS": 1,
+        "optional": true
+      },
+      {
+        "cmd": "time",
+        "waitS": 50
+      },
+      {
+        "cmd": "do_interaction",
+        "args": {
+          "sim": "picked:1",
+          "target": "@type:SkatingRink",
+          "interaction": "def:skate"
+        },
+        "waitS": 1,
+        "optional": true
+      },
+      {
+        "cmd": "do_interaction",
+        "args": {
+          "sim": "picked:2",
+          "target": "@type:SkatingRink",
+          "interaction": "def:skate"
+        },
+        "waitS": 1,
+        "optional": true
+      },
+      {
+        "cmd": "do_interaction",
+        "args": {
+          "sim": "picked:3",
+          "target": "@type:SkatingRink",
+          "interaction": "def:skate"
+        },
+        "waitS": 1,
+        "optional": true
+      },
+      {
+        "cmd": "do_interaction",
+        "args": {
+          "sim": "picked:4",
+          "target": "@type:SkatingRink",
+          "interaction": "def:skate"
+        },
+        "waitS": 1,
+        "optional": true
+      },
+      {
+        "cmd": "do_interaction",
+        "args": {
+          "sim": "picked:5",
+          "target": "@type:SkatingRink",
+          "interaction": "def:skate"
+        },
+        "waitS": 1,
+        "optional": true
+      },
+      {
+        "cmd": "do_interaction",
+        "args": {
+          "sim": "picked:6",
+          "target": "@type:SkatingRink",
+          "interaction": "def:skate"
+        },
+        "waitS": 1,
+        "optional": true
+      },
+      {
+        "cmd": "do_interaction",
+        "args": {
+          "sim": "picked:7",
+          "target": "@type:SkatingRink",
+          "interaction": "def:skate"
+        },
+        "waitS": 1,
+        "optional": true
+      },
+      {
+        "cmd": "do_interaction",
+        "args": {
+          "sim": "picked:8",
+          "target": "@type:SkatingRink",
+          "interaction": "def:skate"
+        },
+        "waitS": 1,
+        "optional": true
+      },
+      {
+        "cmd": "time",
+        "waitS": 50
+      },
+      {
+        "cmd": "list_sims",
+        "args": {}
+      },
+      {
+        "cmd": "remove_sims",
+        "args": {}
+      },
+      {
+        "cmd": "leak_census",
+        "show": "fix_counters",
+        "max": 100000,
+        "waitS": 2,
+        "note": "patch counters: 4003 spins ended, 4004 spins seen (off), 4005 errors; absent = 0"
+      }
+    ],
+    "expect": "no heartbeat-frozen kill; Skate activity on the rink across the rounds; patch counter [4003] 0 and [4005] 0 (a spin shows as [4003] > 0 and the Sim leaving the rink, not a frozen game)"
+  },
+  {
+    "id": "reachcache-locked-bath",
+    "bug": "Household Sims plan routes (and show the RouteFail balloon) to rooms behind doors the planner answers locked for them: locked doors, privacy-locked bathrooms; 54 household locked-portal fails an hour in storms s560-s594, a third of them the same Sim and target again (docs/688)",
+    "fix": "ts3fixes ReachCache.cs: reachcache, reachcachehh, reachcachelog (default off), docs/688",
+    "save": "Sunset Valley new game: the Bunch house (the default active household; toilets in two rooms)",
+    "note": "Forced: every door of the toilet rooms locked (Nobody) by ReachCacheCheck lock, then a plan probe from the selected Sim and 30 sim-min of household autonomy with low Bladder, off (verify only) then on (acting + verify). reachcachelog runs the real plan for every refusal verdict, so WRONG counts any refused plan EA would have found.",
+    "expect": "off: refuse verdicts > 0, verified right = refuse verdicts, WRONG 0; on: refusals acted > 0 (household), autonomy pairs left out > 0, no RouteFail balloons for the locked toilets, WRONG 0, errors 0.",
+    "steps": [
+      {
+        "cmd": "clock_hour",
+        "args": {
+          "hour": 16
+        },
+        "note": "everybody home",
+        "waitS": 1,
+        "max": 300,
+        "setup": true
+      },
+      {
+        "cmd": "autonomy",
+        "args": {
+          "sim": "household",
+          "enabled": false
+        },
+        "note": "setup: autonomy off",
+        "waitS": 1,
+        "max": 300,
+        "setup": true
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "note": "speed x1",
+        "waitS": 2,
+        "max": 300
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.ReachCacheCheck",
+          "args": [
+            "run"
+          ]
+        },
+        "note": "reachcache: hooks found, rules",
+        "waitS": 1,
+        "max": 1500,
+        "mustMatch": "members found=True"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "reachcache": false,
+          "reachcachehh": false,
+          "reachcachelog": true,
+          "routefaillog": true
+        },
+        "note": "off arm: verify only (log on, refusals not acted)",
+        "waitS": 1,
+        "max": 300
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.ReachCacheCheck",
+          "args": [
+            "lock"
+          ]
+        },
+        "note": "lock every door of the toilet rooms (Nobody)",
+        "waitS": 1,
+        "max": 1500,
+        "mustMatch": "locked [1-9]"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.ReachCacheCheck",
+          "args": [
+            "probe"
+          ]
+        },
+        "note": "off: plans from the selected Sim to toilets, showers, beds, fridges; refusal verdicts verified",
+        "waitS": 1,
+        "max": 1500,
+        "mustMatch": "WRONG 0,"
+      },
+      {
+        "cmd": "set_motive",
+        "args": {
+          "sim": "Lisa Bunch",
+          "motive": "Bladder",
+          "value": -60
+        },
+        "note": "Lisa needs the (locked) toilet",
+        "waitS": 1,
+        "max": 300
+      },
+      {
+        "cmd": "set_motive",
+        "args": {
+          "sim": "Jack Bunch",
+          "motive": "Bladder",
+          "value": -60
+        },
+        "note": "Jack too",
+        "waitS": 1,
+        "max": 300
+      },
+      {
+        "cmd": "autonomy",
+        "args": {
+          "sim": "household",
+          "enabled": true
+        },
+        "note": "off: household autonomy on",
+        "waitS": 1,
+        "max": 300
+      },
+      {
+        "cmd": "queues",
+        "args": {},
+        "note": "off: 30 sim-min",
+        "waitS": 30,
+        "max": 800
+      },
+      {
+        "cmd": "autonomy",
+        "args": {
+          "sim": "household",
+          "enabled": false
+        },
+        "note": "off: autonomy off",
+        "waitS": 1,
+        "max": 300
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.ReachCacheCheck",
+          "args": [
+            "result"
+          ]
+        },
+        "note": "off: counters (refuse verdicts verified, WRONG 0)",
+        "waitS": 1,
+        "max": 1500,
+        "mustMatch": "WRONG 0,"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "reachcache": true,
+          "reachcachehh": true,
+          "reachcachelog": true,
+          "routefaillog": true
+        },
+        "note": "on arm: reachcache + reachcachehh acting, log verifies",
+        "waitS": 1,
+        "max": 300
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.ReachCacheCheck",
+          "args": [
+            "probe"
+          ]
+        },
+        "note": "on: same plans",
+        "waitS": 1,
+        "max": 1500,
+        "mustMatch": "WRONG 0,"
+      },
+      {
+        "cmd": "set_motive",
+        "args": {
+          "sim": "Lisa Bunch",
+          "motive": "Bladder",
+          "value": -60
+        },
+        "note": "Lisa again",
+        "waitS": 1,
+        "max": 300
+      },
+      {
+        "cmd": "set_motive",
+        "args": {
+          "sim": "Jack Bunch",
+          "motive": "Bladder",
+          "value": -60
+        },
+        "note": "Jack again",
+        "waitS": 1,
+        "max": 300
+      },
+      {
+        "cmd": "autonomy",
+        "args": {
+          "sim": "household",
+          "enabled": true
+        },
+        "note": "on: household autonomy on",
+        "waitS": 1,
+        "max": 300
+      },
+      {
+        "cmd": "queues",
+        "args": {},
+        "note": "on: 30 sim-min",
+        "waitS": 30,
+        "max": 800
+      },
+      {
+        "cmd": "autonomy",
+        "args": {
+          "sim": "household",
+          "enabled": false
+        },
+        "note": "on: autonomy off",
+        "waitS": 1,
+        "max": 300
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.ReachCacheCheck",
+          "args": [
+            "result"
+          ]
+        },
+        "note": "on: acted refusals, autonomy pairs left out; WRONG 0, errors 0",
+        "waitS": 1,
+        "max": 1500,
+        "mustMatch": "WRONG 0,.*errors 0"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.ReachCacheCheck",
+          "args": [
+            "unlock"
+          ]
+        },
+        "note": "doors back",
+        "waitS": 1,
+        "max": 1500
+      }
+    ],
+    "cleanup": [
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.ReachCacheCheck",
+          "args": [
+            "unlock"
+          ]
+        },
+        "note": "doors back",
+        "waitS": 1,
+        "max": 1500
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "reachcache": false,
+          "reachcachehh": false,
+          "reachcachelog": false
+        },
+        "note": "default off again",
         "waitS": 1,
         "max": 300
       }
@@ -158164,13 +159911,2198 @@
     ]
   },
   {
+    "id": "standwaitlocked-check",
+    "bug": "A Sim on its way to a room that goes private (toilet, shower, bath, woohoo) and then meets an obstacle stands outside the door for EA's whole obstacle stand-and-wait (20 sim-min in the tuning): every cycle's replan fails with DestinationPortalLocked and the cycle handler keeps waiting, while a route planned to that room from a standstill fails at once (docs/686 §7; storms s294-s365)",
+    "fix": "ts3fixes StandWaitLocked.cs: standwaitlocked (+ standwaitlockedhh for household and selected Sims), default off, docs/686 §7",
+    "save": "any world (pure check)",
+    "note": "UNVERIFIED (2026-11-21, offline only, never run). StandWaitLockedCheck 'run' evaluates the privacy-lock rules with controls (read-only); 'result' shows the counters 4340-4351 and the last wait's line; 'lot' lists the privacy situations on the selected Sim's lot. No forced repro: the wait needs a room going private while a Sim is on its way and an obstacle on that way; storms with standwaitlog show it (docs/686 §7.5).",
+    "expect": "off: 'verdict: BROKEN'. on: 'verdict: FIXED'. 'members found=True' in both.",
+    "steps": [
+      {
+        "cmd": "patches",
+        "args": {
+          "standwaitlocked": false,
+          "standwaitlockedhh": false
+        },
+        "note": "off first",
+        "waitS": 1
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.StandWaitLockedCheck",
+          "args": [
+            "run"
+          ]
+        },
+        "note": "off: EA's path",
+        "waitS": 2
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.StandWaitLockedCheck",
+          "args": [
+            "result"
+          ]
+        },
+        "note": "off: counters",
+        "waitS": 2
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "standwaitlocked": true,
+          "standwaitlockedhh": true
+        },
+        "note": "on",
+        "waitS": 1
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.StandWaitLockedCheck",
+          "args": [
+            "run"
+          ]
+        },
+        "note": "on: the fix",
+        "waitS": 2
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.StandWaitLockedCheck",
+          "args": [
+            "result"
+          ]
+        },
+        "note": "on: counters",
+        "waitS": 2
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "standwaitlocked": false,
+          "standwaitlockedhh": false
+        },
+        "note": "back to the default"
+      }
+    ],
+    "cleanup": [
+      {
+        "cmd": "patches",
+        "args": {
+          "standwaitlocked": false,
+          "standwaitlockedhh": false,
+          "standwaitlog": false
+        }
+      }
+    ]
+  },
+  {
+    "id": "cas-skin-probe",
+    "bug": "In CAS the body skin (neck, shoulders, back) sometimes shows lighter and greyer than the face, seen in swimwear and in the mirror; a hair change or leaving CAS clears it (docs/658 §3)",
+    "fix": "diagnostic first: cas_skin_probe (read only) at each tab. Candidate fix castintreset (CasTintReset.cs, UNCONFIRMED, default off) and casdefaultskin (CasDefaultSkin.cs, default off, logs the picked ramp)",
+    "save": "Baseline-BP",
+    "note": "Each step records CASModel.HighlightIndex / SelectionIndex / HighlightMode, CASLogic's dirty flags, SimSelectionModeEnabled, the pick id decoded to a body type, the builder skin key / index, LoadDB's default ramp and whether the human base ramp is installed, the outfit and its worn body types. A full-resolution spectacle capture needs a shell step the harness does not have; the game's own screenshot (key C) is taken instead. Compare the screenshots by eye for a lighter torso; a non-zero highlight_index whose highlight_body_type is FullBody / UpperBody with highlight_mode Parts while the panel is not the click-on-Sim one names H1.",
+    "steps": [
+      {
+        "cmd": "patches",
+        "args": {
+          "castintreset": "$on",
+          "casdefaultskin": "$on",
+          "optionsnoopapply": "$on"
+        },
+        "waitS": 1,
+        "note": "off arm: EA's behaviour, the probe records where a stale index sits; on arm: the unconfirmed candidate clears it"
+      },
+      {
+        "cmd": "cas_open",
+        "args": {
+          "outfit": "swimwear"
+        },
+        "waitS": 30,
+        "until": {
+          "cmd": "cas_state",
+          "all": [
+            {
+              "path": "cas_ready",
+              "equals": true
+            }
+          ],
+          "maxS": 180
+        },
+        "note": "CAS on the active Sim in swimwear"
+      },
+      {
+        "cmd": "cas_skin_probe",
+        "waitS": 1,
+        "note": "probe: open-swimwear"
+      },
+      {
+        "cmd": "screenshot",
+        "args": {
+          "name": "cas-skin-open-swimwear"
+        },
+        "waitS": 2,
+        "optional": true,
+        "note": "game screenshot (key C, full game resolution). spectacle -b -n -f -o is not possible: the harness has no shell step"
+      },
+      {
+        "cmd": "cas_category",
+        "args": {
+          "category": "tops"
+        },
+        "waitS": 15
+      },
+      {
+        "cmd": "cas_skin_probe",
+        "waitS": 1,
+        "note": "probe: clothing-tab"
+      },
+      {
+        "cmd": "screenshot",
+        "args": {
+          "name": "cas-skin-clothing-tab"
+        },
+        "waitS": 2,
+        "optional": true,
+        "note": "game screenshot (key C, full game resolution). spectacle -b -n -f -o is not possible: the harness has no shell step"
+      },
+      {
+        "cmd": "cas_category",
+        "args": {
+          "category": "body"
+        },
+        "waitS": 15
+      },
+      {
+        "cmd": "cas_skin_probe",
+        "waitS": 1,
+        "note": "probe: body"
+      },
+      {
+        "cmd": "screenshot",
+        "args": {
+          "name": "cas-skin-body"
+        },
+        "waitS": 2,
+        "optional": true,
+        "note": "game screenshot (key C, full game resolution). spectacle -b -n -f -o is not possible: the harness has no shell step"
+      },
+      {
+        "cmd": "cas_category",
+        "args": {
+          "category": "swimwear"
+        },
+        "waitS": 15
+      },
+      {
+        "cmd": "cas_skin_probe",
+        "waitS": 1,
+        "note": "probe: swimwear"
+      },
+      {
+        "cmd": "screenshot",
+        "args": {
+          "name": "cas-skin-swimwear"
+        },
+        "waitS": 2,
+        "optional": true,
+        "note": "game screenshot (key C, full game resolution). spectacle -b -n -f -o is not possible: the harness has no shell step"
+      },
+      {
+        "cmd": "cas_category",
+        "args": {
+          "category": "everyday"
+        },
+        "waitS": 15
+      },
+      {
+        "cmd": "cas_skin_probe",
+        "waitS": 1,
+        "note": "probe: everyday"
+      },
+      {
+        "cmd": "screenshot",
+        "args": {
+          "name": "cas-skin-everyday"
+        },
+        "waitS": 2,
+        "optional": true,
+        "note": "game screenshot (key C, full game resolution). spectacle -b -n -f -o is not possible: the harness has no shell step"
+      },
+      {
+        "cmd": "cas_category",
+        "args": {
+          "category": "basics"
+        },
+        "waitS": 15
+      },
+      {
+        "cmd": "cas_skin_probe",
+        "waitS": 1,
+        "note": "probe: basics"
+      },
+      {
+        "cmd": "screenshot",
+        "args": {
+          "name": "cas-skin-basics"
+        },
+        "waitS": 2,
+        "optional": true,
+        "note": "game screenshot (key C, full game resolution). spectacle -b -n -f -o is not possible: the harness has no shell step"
+      },
+      {
+        "cmd": "cas_category",
+        "args": {
+          "category": "hair"
+        },
+        "waitS": 15
+      },
+      {
+        "cmd": "cas_skin_probe",
+        "waitS": 1,
+        "note": "probe: hair"
+      },
+      {
+        "cmd": "screenshot",
+        "args": {
+          "name": "cas-skin-hair"
+        },
+        "waitS": 2,
+        "optional": true,
+        "note": "game screenshot (key C, full game resolution). spectacle -b -n -f -o is not possible: the harness has no shell step"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Sims3.UI.UIManager.ApplyOptions"
+        },
+        "waitS": 3,
+        "note": "player lead (Options menu in CAS, then exit): EA's native options re-apply, as OptionsDialog OK runs it; a lighter torso right after confirms the native re-apply as the trigger"
+      },
+      {
+        "cmd": "cas_skin_probe",
+        "waitS": 1,
+        "note": "probe: after-applyoptions"
+      },
+      {
+        "cmd": "screenshot",
+        "args": {
+          "name": "cas-skin-after-applyoptions"
+        },
+        "waitS": 2,
+        "optional": true,
+        "note": "game screenshot (key C, full game resolution). spectacle -b -n -f -o is not possible: the harness has no shell step"
+      },
+      {
+        "cmd": "patches",
+        "waitS": 1,
+        "note": "castintreset_cleared, casdefaultskin_loads / _changed read back"
+      },
+      {
+        "cmd": "cas_close",
+        "waitS": 20,
+        "until": {
+          "cmd": "cas_state",
+          "all": [
+            {
+              "path": "state",
+              "equals": "LiveModeState"
+            }
+          ],
+          "maxS": 180
+        }
+      }
+    ],
+    "watch": {
+      "kind": "stuck",
+      "sims": [],
+      "minutes": 1
+    },
+    "expect": "Both arms: every cas_skin_probe answers; ramps > 0; human_base_ramp_installed true on a base-game install; casdefaultskin line in the log naming EA's last-enumerated ramp. Off arm: record highlight_index / selection_index per tab (the trigger is where a non-zero value stays on a body part after the tab changed). On arm: castintreset_cleared >= 0 and highlight_index 0 after each tab switch away from the click-on-Sim panel; no lighter torso in the screenshots. After the ApplyOptions step: compare cas-skin-after-applyoptions with cas-skin-hair (both arms; optionsnoopapply cannot stop a direct ApplyOptions, it only skips no-op sets from the dialog's OK: its 'optionsnoopapply:' lines show up only when the Options dialog is used). No script errors, no crash.",
+    "switches": [
+      "castintreset",
+      "casdefaultskin",
+      "optionsnoopapply"
+    ]
+  },
+  {
+    "id": "cas-propagate",
+    "bug": "PropagatePhysicalProperties: an age / gender mismatched outfit dropped by EA leaves the current outfit index and CareerOutfitIndex stale; the performance-career Career[0] and non-primary categories keep the old skin, morphs and blends; occult and werewolf age exceptions are swallowed (docs/658 §6.1, §6.2, §6.4)",
+    "fix": "ts3fixes CasPropagate.cs (caspropagateoutfits, caspropagateextra) and CasOccultLog.cs (casoccultlog), all default off",
+    "save": "Baseline-BP",
+    "note": "Natural trigger only: every category switch in CAS runs CommitBuilder(bAllCategories) -> PropagatePhysicalProperties. caspropagateextra fires when the Sim has MartialArts / AuxCareer / Makeover / SkinnyDippingTowel / Massage / ChildImagination outfits or a performance career; caspropagateoutfits fires only with a stored outfit of another age or gender (legacy saves). A Sim without them is N/A for that counter, not FAIL; the run still judges side effects.",
+    "steps": [
+      {
+        "cmd": "patches",
+        "args": {
+          "caspropagateoutfits": "$on",
+          "caspropagateextra": "$on",
+          "casoccultlog": "$on"
+        },
+        "waitS": 1
+      },
+      {
+        "cmd": "cas_open",
+        "args": {
+          "outfit": "everyday"
+        },
+        "waitS": 30,
+        "until": {
+          "cmd": "cas_state",
+          "all": [
+            {
+              "path": "cas_ready",
+              "equals": true
+            }
+          ],
+          "maxS": 180
+        }
+      },
+      {
+        "cmd": "cas_category",
+        "args": {
+          "category": "swimwear"
+        },
+        "waitS": 15
+      },
+      {
+        "cmd": "cas_skin_probe",
+        "waitS": 1
+      },
+      {
+        "cmd": "cas_category",
+        "args": {
+          "category": "formal"
+        },
+        "waitS": 15
+      },
+      {
+        "cmd": "cas_category",
+        "args": {
+          "category": "everyday"
+        },
+        "waitS": 15
+      },
+      {
+        "cmd": "cas_skin_probe",
+        "waitS": 1
+      },
+      {
+        "cmd": "patches",
+        "waitS": 1,
+        "note": "caspropagateoutfits_* / caspropagateextra_* / casoccultlog_* counters"
+      },
+      {
+        "cmd": "cas_close",
+        "waitS": 20,
+        "until": {
+          "cmd": "cas_state",
+          "all": [
+            {
+              "path": "state",
+              "equals": "LiveModeState"
+            }
+          ],
+          "maxS": 180
+        }
+      }
+    ],
+    "watch": {
+      "kind": "stuck",
+      "sims": [],
+      "minutes": 1
+    },
+    "expect": "Both arms: outfit_category back to Everyday, stored_outfit_body_types non-empty (the builder was reloaded from a real outfit). On arm: caspropagateoutfits_errors 0, caspropagateextra_errors 0; caspropagateextra_rebuilt > 0 when the Sim has a listed outfit (else N/A); 'caspropagate: rebuilt ...' lines match it; no script errors, no crash.",
+    "switches": [
+      "caspropagateoutfits",
+      "caspropagateextra",
+      "casoccultlog"
+    ]
+  },
+  {
+    "id": "elevatorlightrig-check",
+    "bug": "An elevator rider reset or cut off without OnExitElevator keeps the CAS custom light rig in live mode (docs/658 §7.1)",
+    "fix": "ts3fixes ElevatorLightRig.cs: elevatorlightrig (default off), docs/658 §7.1",
+    "save": "any world (pure check); an elevator lot shows the live counters",
+    "note": "ElevatorLightRigCheck 'run' evaluates the fix's rule with controls and counts the elevators and registered riders (read-only); 'result' shows the counters. A live trigger (reset a rider mid-ride) is the next step: docs/658 §7.1.",
+    "expect": "off: 'verdict: BROKEN'. on: 'verdict: FIXED'.",
+    "steps": [
+      {
+        "cmd": "patches",
+        "args": {
+          "elevatorlightrig": false
+        },
+        "note": "off first",
+        "waitS": 1
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.ElevatorLightRigCheck",
+          "args": [
+            "run"
+          ]
+        },
+        "waitS": 2,
+        "note": "off: EA's path"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.ElevatorLightRigCheck",
+          "args": [
+            "result"
+          ]
+        }
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "elevatorlightrig": true
+        },
+        "note": "on",
+        "waitS": 1
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.ElevatorLightRigCheck",
+          "args": [
+            "run"
+          ]
+        },
+        "waitS": 2,
+        "note": "on: the fix"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.ElevatorLightRigCheck",
+          "args": [
+            "result"
+          ]
+        }
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "elevatorlightrig": false
+        },
+        "note": "back to the default"
+      }
+    ],
+    "cleanup": [
+      {
+        "cmd": "patches",
+        "args": {
+          "elevatorlightrig": false
+        }
+      }
+    ]
+  },
+  {
+    "id": "barcloseorphan-check",
+    "bug": "docs/661 §3.1: BartendingVenueHelper.OnClose re-arms itself every 30 sim-min while a bar of its type hosts a BachelorParty and each run overwrites mRemindVenueGuestsToLeave with a new repeating alarm without removing the old one [IL OnClose IL_00d1-IL_00fa]; the orphaned alarms push every guest of every bar of that type to the yard every 5 minutes, open hours included, until the world unloads",
+    "fix": "ts3fixes barcloseorphan (BarCloseOrphan.cs): while the venue is strictly open (after HourOpen, before the staggered exit) MakeSimLeaveVenueIfNecessary is skipped for non-exempt NPCs; 4230 skipped, 4231 exempt let through, 4232 errors",
+    "save": "Baseline-BP, during a bar's open hours (Bridgeport clubs: 16:00-24:00 is safe), an NPC guest inside a bar",
+    "note": "Forced. BarCloseOrphanCheck run calls EA's private RemindVenueGuestsToLeave once on the helper of an open bar with NPC guests, exactly what an orphaned alarm runs every 5 minutes. No open bar with an NPC inside = N/A, not FAIL. Household Sims on that lot keep EA's push (the check prefers a lot without one).",
+    "expect": "off: 'verdict: BROKEN' (NPC pushes >= 1, 4230 +0). on: 'verdict: FIXED' (pushes 0, skipped >= 1, 4230 +N, a 'barcloseorphan: ... skipped' line); no new exceptions",
+    "steps": [
+      {
+        "cmd": "patches",
+        "args": {
+          "barcloseorphan": false
+        },
+        "waitS": 1,
+        "note": "off first"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.BarCloseOrphanCheck",
+          "args": [
+            "run"
+          ]
+        },
+        "waitS": 2,
+        "note": "off: EA's path"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.BarCloseOrphanCheck",
+          "args": [
+            "result"
+          ]
+        }
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "barcloseorphan": true
+        },
+        "waitS": 1,
+        "note": "on"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.BarCloseOrphanCheck",
+          "args": [
+            "run"
+          ]
+        },
+        "waitS": 2,
+        "note": "on: the fix"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.BarCloseOrphanCheck",
+          "args": [
+            "result"
+          ]
+        }
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "barcloseorphan": false
+        },
+        "note": "back to the default"
+      }
+    ],
+    "cleanup": [
+      {
+        "cmd": "patches",
+        "args": {
+          "barcloseorphan": false
+        }
+      }
+    ]
+  },
+  {
+    "id": "venueintensity-check",
+    "bug": "docs/661 §3.2: MetaAutonomyTuning.GetIntensity reads IsDowntownWorld() ? Intensity : Intensity_Downtown [IL IL_0072-IL_0088], the columns swapped: every venue, park, pool, graveyard, rabbit hole and pond is weighted for NPCs with the other world's value wherever the Venues XML columns differ",
+    "fix": "ts3fixes venueintensity (VenueIntensity.cs): for a non-exempt NPC the two fields are swapped around EA's own GetIntensity body when the right column is set and differs (LotGameplayCore.ShouldSwap); each venue type's columns logged once; 4236 types logged, 4237 swapped, 4238 exempt, 4239 errors",
+    "save": "any world (Bridgeport = downtown, Isla Paradiso / Sunset Valley = not)",
+    "note": "Forced. VenueIntensityCheck run compares the hooked GetIntensity(null, npc) with EA's body for the columns as loaded and swapped, for each venue type whose columns differ. No such type = N/A (the Venues XML agrees with itself in this install): the fix then never changes anything. Run in one downtown and one non-downtown world.",
+    "expect": "off: 'verdict: BROKEN' (hook == ea != right) or N/A. on: 'verdict: FIXED' (hook == right), 'venueintensity: <type> Intensity a, Intensity_Downtown b' lines; no new exceptions",
+    "steps": [
+      {
+        "cmd": "patches",
+        "args": {
+          "venueintensity": false
+        },
+        "waitS": 1,
+        "note": "off first"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.VenueIntensityCheck",
+          "args": [
+            "run"
+          ]
+        },
+        "waitS": 2,
+        "note": "off: EA's path"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.VenueIntensityCheck",
+          "args": [
+            "result"
+          ]
+        }
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "venueintensity": true
+        },
+        "waitS": 1,
+        "note": "on"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.VenueIntensityCheck",
+          "args": [
+            "run"
+          ]
+        },
+        "waitS": 2,
+        "note": "on: the fix"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.VenueIntensityCheck",
+          "args": [
+            "result"
+          ]
+        }
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "venueintensity": false
+        },
+        "note": "back to the default"
+      }
+    ],
+    "cleanup": [
+      {
+        "cmd": "patches",
+        "args": {
+          "venueintensity": false
+        }
+      }
+    ]
+  },
+  {
+    "id": "dish-pile-census",
+    "bug": "docs/652: dirty Plate/Bowl servings pile up on one lot in Isla Paradiso night runs (91-179 dirty broadcasters, one lot 203)",
+    "fix": "ts3fixes dishpilecap (DishPileCap.cs): above kDishPileCapPerLot dirty dishes on an unseen lot with no household tie get EA's nightly throw-away early (Lot.DoesObjectNeedCleaning + ThrowAwayImmediately), counters 4130-4139; the active household's home is never touched",
+    "save": "Baseline-IP",
+    "area": "objects",
+    "note": "UNVERIFIED (static only, 2026-11-19): never run. Measurement first: dish_census names the pile lot and whether EA's 3 AM cleanup skips it (nightly_cleanup). Natural play needs sim-days to pile; run it after an IP night queue's idle phase or call it per snapshot.",
+    "steps": [
+      {
+        "cmd": "patches",
+        "args": {
+          "dishpilecap": "$on"
+        },
+        "waitS": 1
+      },
+      {
+        "cmd": "dish_census",
+        "args": {
+          "top": 8
+        },
+        "note": "per-lot dishes, nightly_cleanup verdict, history"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 600,
+        "note": "a few sim-hours: hourly passes"
+      },
+      {
+        "cmd": "dish_census",
+        "args": {
+          "top": 8
+        }
+      },
+      {
+        "cmd": "patches",
+        "args": {},
+        "note": "counters 4130-4139"
+      }
+    ],
+    "expect": "OFF: dishpilecap_removed 0, the biggest pile is the active home (nightly_cleanup 'skipped: active Sim's home'), other lots <= cap after a 3 AM; ON: same on the home lot (never touched), lots over the cap elsewhere drop to the cap when unseen"
+  },
+  {
+    "id": "owelevidle-check",
+    "bug": "NRaas Overwatch's nightly CleanupElevators destroys and re-makes at home every Sim in an elevator's assigned list, also NPCs whose entry outlived their ride (asleep at home at 05:00); ~10 resets a night, 50-85 ms each (docs/655)",
+    "fix": "ts3fixes OwElevIdle.cs: owelevidle (default off), docs/655",
+    "save": "Bridgeport after at least one sim-day of play (elevator towers; NRaas Overwatch installed)",
+    "note": "census is read-only; run calls Overwatch's own CleanupElevators.PerformAlarm (our pass first). Turn owresettime on to see the owreset Perform lines of the Sims Overwatch still resets.",
+    "expect": "census before: idle > 0. on + run: dropped == that idle count, owreset Perform lines only for riding or exempt Sims; census after: idle 0.",
+    "steps": [
+      {
+        "cmd": "patches",
+        "args": {
+          "owelevidle": false
+        },
+        "note": "off first",
+        "waitS": 1
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.OwElevIdleCheck",
+          "args": [
+            "census"
+          ]
+        },
+        "waitS": 2,
+        "note": "off: idle entries Overwatch would reset"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.OwElevIdleCheck",
+          "args": [
+            "result"
+          ]
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "owelevidle": true
+        },
+        "note": "on",
+        "waitS": 1
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.OwElevIdleCheck",
+          "args": [
+            "run"
+          ]
+        },
+        "waitS": 2,
+        "note": "on: Overwatch's cleanup with idle entries dropped first"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.OwElevIdleCheck",
+          "args": [
+            "census"
+          ]
+        },
+        "waitS": 2,
+        "note": "after: idle 0"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.OwElevIdleCheck",
+          "args": [
+            "result"
+          ]
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "owelevidle": false
+        },
+        "note": "cleanup",
+        "waitS": 1
+      }
+    ]
+  },
+  {
+    "id": "npcloops-natural",
+    "bug": "NPC loops, stalls, listener leaks and no-path retries in natural play (docs/645-651, 654): these fixes act on natural NPC traffic, so the repro is a natural off/on arm",
+    "fix": "ts3fixes perfjobmissedlistener, socialunlinkend, objfailmemo, paparazzicooldown, shuffleboardnpccap, picnicexit, poolfailmemo, trashoutsidefallback, npcstallend, streetparkinglisten",
+    "save": "Baseline-BP",
+    "note": "natural play: both arms run the same steps, only the patches value differs; read each switch's counters from leak_census fix_counters / patches at the end. NOT RUN in this form (the combo branch's combo-1119-natural, which also turned on switches from other PRs, has no recorded verdict).",
+    "steps": [
+      {
+        "cmd": "patches",
+        "args": {
+          "perfjobmissedlistener": "$on",
+          "socialunlinkend": "$on",
+          "objfailmemo": "$on",
+          "paparazzicooldown": "$on",
+          "shuffleboardnpccap": "$on",
+          "picnicexit": "$on",
+          "poolfailmemo": "$on",
+          "trashoutsidefallback": "$on",
+          "npcstallend": "$on",
+          "streetparkinglisten": "$on"
+        },
+        "waitS": 1
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 600,
+        "note": "about 10 min of natural NPC traffic"
+      },
+      {
+        "cmd": "leak_census",
+        "args": {},
+        "note": "fix_counters per switch"
+      }
+    ],
+    "expect": "each switch's fix_counters rise only in the ON arm where its case occurs in natural traffic; no new exceptions, no crash, no new hitches >= 300 ms from the switches"
+  },
+  {
+    "id": "stairflow-ladderfp",
+    "bug": "Two leads at Colonial Casa (Isla Paradiso): (A) docs/670 §29.3: the household's strands from the third floor, both ladder lanes free, cause not found; hypothesis: a footprint left on the ladder's top end (a climber's own) closes the down portal for planning. (B) one Sim alone on straight stairs stops (stop animation) before the first step and starts (start animation) after the last, even walking straight in and out (docs/686 §32).",
+    "fix": "ts3fixes StairFlow.cs: stairtimelog (log), stairflow + stairflowhh (default off), docs/686 §32; StairFlowCheck plan is the lead's probe",
+    "save": "IslaParadiso.world fresh start, largest household (Collins) active (lf-run.sh load, as ladderfoot-force-down)",
+    "area": "[930, 1205]",
+    "note": "A: per cycle a test plan (nobody moves) from Rosemarie on level 2 to the ground before, during and after Omar climbs down and up the ladder; 'stairflow plan:' lines say SUCCEEDS / fails with the lane ends' Route.IsPointRoutable and the Sims near them. B: Rosemarie alone walks up and down the stairs twice per arm (straight on and turning off at the top), arms off/on/off/on; 'stairtime:' and 'gohere end: ... N ms' lines per walk.",
+    "expect": "A, lead confirmed: a plan fails NoPathToDestination after the climb while 'A yes/B yes' ends and no Sim near; ruled out: every plan SUCCEEDS. B: on arms 'stop anim no' on the straight approaches and 'start anim no' on the straight exits, first step <= 30 deg and offset < 0.1 m (no snap, no slide), gohere ms lower than off; errors 4699 = 0.",
+    "cleanup": [
+      {
+        "cmd": "patches",
+        "args": {
+          "stairflow": false,
+          "stairflowhh": false
+        }
+      },
+      {
+        "cmd": "autonomy",
+        "args": {
+          "sim": "household",
+          "enabled": true
+        }
+      }
+    ],
+    "steps": [
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2,
+        "note": "normal speed: 1 sim-min = 1 s"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "stairtimelog": true,
+          "stairflow": false,
+          "stairflowhh": false,
+          "routefaillog": true
+        },
+        "note": "stairtimelog on in every arm",
+        "waitS": 1
+      },
+      {
+        "cmd": "setup_sims",
+        "args": {
+          "sims": [
+            "Rosemarie Collins",
+            "Omar Collins",
+            "Cristobel Collins",
+            "Christopher Collins"
+          ],
+          "x": 930,
+          "y": 61,
+          "z": 1202,
+          "teleport": false,
+          "autonomy": false
+        },
+        "note": "settle: queues cancelled, autonomy off",
+        "max": 400,
+        "waitS": 15
+      },
+      {
+        "cmd": "mem_mark",
+        "args": {
+          "tag": "ladderfp-lead1"
+        }
+      },
+      {
+        "cmd": "setup_sims",
+        "args": {
+          "sims": [
+            "Rosemarie Collins",
+            "Omar Collins",
+            "Cristobel Collins",
+            "Christopher Collins"
+          ],
+          "x": 930,
+          "y": 61,
+          "z": 1202,
+          "teleport": false,
+          "autonomy": false
+        },
+        "note": "lead1 queues cancelled",
+        "max": 400,
+        "waitS": 6
+      },
+      {
+        "cmd": "place_sim",
+        "args": {
+          "sim": "Rosemarie Collins",
+          "x": 932.4,
+          "y": 61.0,
+          "z": 1203.1
+        },
+        "note": "lead1 planner Rosemarie on level 2"
+      },
+      {
+        "cmd": "place_sim",
+        "args": {
+          "sim": "Omar Collins",
+          "x": 930.5,
+          "y": 61.0,
+          "z": 1203.6
+        },
+        "note": "lead1 climber Omar on level 2, 2.8 m from the ladder top"
+      },
+      {
+        "cmd": "place_sim",
+        "args": {
+          "sim": "Cristobel Collins",
+          "x": 936.0,
+          "y": 55.0,
+          "z": 1209.5
+        },
+        "note": "lead1 Cristobel on the ground, away"
+      },
+      {
+        "cmd": "place_sim",
+        "args": {
+          "sim": "Christopher Collins",
+          "x": 937.0,
+          "y": 55.0,
+          "z": 1210.5
+        },
+        "note": "lead1 Christopher on the ground, away",
+        "waitS": 5
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.StairFlowCheck",
+          "args": [
+            "plan 374A00554313DD00 936.2 55.0 1207.1"
+          ]
+        },
+        "note": "lead1 baseline: nobody near the ladder",
+        "max": 1500
+      },
+      {
+        "cmd": "go_here",
+        "args": {
+          "sim": "Omar Collins",
+          "x": 928.8,
+          "y": 58.0,
+          "z": 1203.4,
+          "exact": true
+        },
+        "note": "lead1 Omar down the ladder to level 1",
+        "max": 300,
+        "waitS": 3
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.StairFlowCheck",
+          "args": [
+            "plan 374A00554313DD00 936.2 55.0 1207.1"
+          ]
+        },
+        "note": "lead1 Omar on his way / climbing, 3 s",
+        "max": 1500,
+        "waitS": 3
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.StairFlowCheck",
+          "args": [
+            "plan 374A00554313DD00 936.2 55.0 1207.1"
+          ]
+        },
+        "note": "lead1 6 s",
+        "max": 1500,
+        "waitS": 4
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.StairFlowCheck",
+          "args": [
+            "plan 374A00554313DD00 936.2 55.0 1207.1"
+          ]
+        },
+        "note": "lead1 10 s",
+        "max": 1500,
+        "waitS": 5
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.StairFlowCheck",
+          "args": [
+            "plan 374A00554313DD00 936.2 55.0 1207.1"
+          ]
+        },
+        "note": "lead1 15 s",
+        "max": 1500,
+        "waitS": 10
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.StairFlowCheck",
+          "args": [
+            "plan 374A00554313DD00 936.2 55.0 1207.1"
+          ]
+        },
+        "note": "lead1 25 s: Omar idle at the foot",
+        "max": 1500,
+        "waitS": 1
+      },
+      {
+        "cmd": "go_here",
+        "args": {
+          "sim": "Omar Collins",
+          "x": 930.5,
+          "y": 61.0,
+          "z": 1203.6,
+          "exact": true
+        },
+        "note": "lead1 Omar up the ladder again",
+        "max": 300,
+        "waitS": 4
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.StairFlowCheck",
+          "args": [
+            "plan 374A00554313DD00 936.2 55.0 1207.1"
+          ]
+        },
+        "note": "lead1 Omar going up, 4 s",
+        "max": 1500,
+        "waitS": 4
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.StairFlowCheck",
+          "args": [
+            "plan 374A00554313DD00 936.2 55.0 1207.1"
+          ]
+        },
+        "note": "lead1 8 s",
+        "max": 1500,
+        "waitS": 6
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.StairFlowCheck",
+          "args": [
+            "plan 374A00554313DD00 936.2 55.0 1207.1"
+          ]
+        },
+        "note": "lead1 14 s",
+        "max": 1500,
+        "waitS": 10
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.StairFlowCheck",
+          "args": [
+            "plan 374A00554313DD00 936.2 55.0 1207.1"
+          ]
+        },
+        "note": "lead1 24 s: Omar idle on level 2",
+        "max": 1500
+      },
+      {
+        "cmd": "go_here",
+        "args": {
+          "sim": "Rosemarie Collins",
+          "x": 936.4,
+          "y": 55.0,
+          "z": 1206.5,
+          "exact": true
+        },
+        "note": "lead1 Rosemarie walks down for real (ladder, stairs)",
+        "max": 300,
+        "waitS": 30
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.HiddenRoomCheck",
+          "args": [
+            "sim 374A00554313DD00"
+          ]
+        },
+        "note": "lead1 planner after 30 s",
+        "max": 900
+      },
+      {
+        "cmd": "mem_mark",
+        "args": {
+          "tag": "ladderfp-lead2"
+        }
+      },
+      {
+        "cmd": "setup_sims",
+        "args": {
+          "sims": [
+            "Rosemarie Collins",
+            "Omar Collins",
+            "Cristobel Collins",
+            "Christopher Collins"
+          ],
+          "x": 930,
+          "y": 61,
+          "z": 1202,
+          "teleport": false,
+          "autonomy": false
+        },
+        "note": "lead2 queues cancelled",
+        "max": 400,
+        "waitS": 6
+      },
+      {
+        "cmd": "place_sim",
+        "args": {
+          "sim": "Rosemarie Collins",
+          "x": 932.4,
+          "y": 61.0,
+          "z": 1203.1
+        },
+        "note": "lead2 planner Rosemarie on level 2"
+      },
+      {
+        "cmd": "place_sim",
+        "args": {
+          "sim": "Omar Collins",
+          "x": 930.5,
+          "y": 61.0,
+          "z": 1203.6
+        },
+        "note": "lead2 climber Omar on level 2, 2.8 m from the ladder top"
+      },
+      {
+        "cmd": "place_sim",
+        "args": {
+          "sim": "Cristobel Collins",
+          "x": 936.0,
+          "y": 55.0,
+          "z": 1209.5
+        },
+        "note": "lead2 Cristobel on the ground, away"
+      },
+      {
+        "cmd": "place_sim",
+        "args": {
+          "sim": "Christopher Collins",
+          "x": 937.0,
+          "y": 55.0,
+          "z": 1210.5
+        },
+        "note": "lead2 Christopher on the ground, away",
+        "waitS": 5
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.StairFlowCheck",
+          "args": [
+            "plan 374A00554313DD00 936.2 55.0 1207.1"
+          ]
+        },
+        "note": "lead2 baseline: nobody near the ladder",
+        "max": 1500
+      },
+      {
+        "cmd": "go_here",
+        "args": {
+          "sim": "Omar Collins",
+          "x": 928.8,
+          "y": 58.0,
+          "z": 1203.4,
+          "exact": true
+        },
+        "note": "lead2 Omar down the ladder to level 1",
+        "max": 300,
+        "waitS": 3
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.StairFlowCheck",
+          "args": [
+            "plan 374A00554313DD00 936.2 55.0 1207.1"
+          ]
+        },
+        "note": "lead2 Omar on his way / climbing, 3 s",
+        "max": 1500,
+        "waitS": 3
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.StairFlowCheck",
+          "args": [
+            "plan 374A00554313DD00 936.2 55.0 1207.1"
+          ]
+        },
+        "note": "lead2 6 s",
+        "max": 1500,
+        "waitS": 4
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.StairFlowCheck",
+          "args": [
+            "plan 374A00554313DD00 936.2 55.0 1207.1"
+          ]
+        },
+        "note": "lead2 10 s",
+        "max": 1500,
+        "waitS": 5
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.StairFlowCheck",
+          "args": [
+            "plan 374A00554313DD00 936.2 55.0 1207.1"
+          ]
+        },
+        "note": "lead2 15 s",
+        "max": 1500,
+        "waitS": 10
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.StairFlowCheck",
+          "args": [
+            "plan 374A00554313DD00 936.2 55.0 1207.1"
+          ]
+        },
+        "note": "lead2 25 s: Omar idle at the foot",
+        "max": 1500,
+        "waitS": 1
+      },
+      {
+        "cmd": "go_here",
+        "args": {
+          "sim": "Omar Collins",
+          "x": 930.5,
+          "y": 61.0,
+          "z": 1203.6,
+          "exact": true
+        },
+        "note": "lead2 Omar up the ladder again",
+        "max": 300,
+        "waitS": 4
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.StairFlowCheck",
+          "args": [
+            "plan 374A00554313DD00 936.2 55.0 1207.1"
+          ]
+        },
+        "note": "lead2 Omar going up, 4 s",
+        "max": 1500,
+        "waitS": 4
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.StairFlowCheck",
+          "args": [
+            "plan 374A00554313DD00 936.2 55.0 1207.1"
+          ]
+        },
+        "note": "lead2 8 s",
+        "max": 1500,
+        "waitS": 6
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.StairFlowCheck",
+          "args": [
+            "plan 374A00554313DD00 936.2 55.0 1207.1"
+          ]
+        },
+        "note": "lead2 14 s",
+        "max": 1500,
+        "waitS": 10
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.StairFlowCheck",
+          "args": [
+            "plan 374A00554313DD00 936.2 55.0 1207.1"
+          ]
+        },
+        "note": "lead2 24 s: Omar idle on level 2",
+        "max": 1500
+      },
+      {
+        "cmd": "go_here",
+        "args": {
+          "sim": "Rosemarie Collins",
+          "x": 936.4,
+          "y": 55.0,
+          "z": 1206.5,
+          "exact": true
+        },
+        "note": "lead2 Rosemarie walks down for real (ladder, stairs)",
+        "max": 300,
+        "waitS": 30
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.HiddenRoomCheck",
+          "args": [
+            "sim 374A00554313DD00"
+          ]
+        },
+        "note": "lead2 planner after 30 s",
+        "max": 900
+      },
+      {
+        "cmd": "mem_mark",
+        "args": {
+          "tag": "ladderfp-lead3"
+        }
+      },
+      {
+        "cmd": "setup_sims",
+        "args": {
+          "sims": [
+            "Rosemarie Collins",
+            "Omar Collins",
+            "Cristobel Collins",
+            "Christopher Collins"
+          ],
+          "x": 930,
+          "y": 61,
+          "z": 1202,
+          "teleport": false,
+          "autonomy": false
+        },
+        "note": "lead3 queues cancelled",
+        "max": 400,
+        "waitS": 6
+      },
+      {
+        "cmd": "place_sim",
+        "args": {
+          "sim": "Rosemarie Collins",
+          "x": 932.4,
+          "y": 61.0,
+          "z": 1203.1
+        },
+        "note": "lead3 planner Rosemarie on level 2"
+      },
+      {
+        "cmd": "place_sim",
+        "args": {
+          "sim": "Omar Collins",
+          "x": 930.5,
+          "y": 61.0,
+          "z": 1203.6
+        },
+        "note": "lead3 climber Omar on level 2, 2.8 m from the ladder top"
+      },
+      {
+        "cmd": "place_sim",
+        "args": {
+          "sim": "Cristobel Collins",
+          "x": 936.0,
+          "y": 55.0,
+          "z": 1209.5
+        },
+        "note": "lead3 Cristobel on the ground, away"
+      },
+      {
+        "cmd": "place_sim",
+        "args": {
+          "sim": "Christopher Collins",
+          "x": 937.0,
+          "y": 55.0,
+          "z": 1210.5
+        },
+        "note": "lead3 Christopher on the ground, away",
+        "waitS": 5
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.StairFlowCheck",
+          "args": [
+            "plan 374A00554313DD00 936.2 55.0 1207.1"
+          ]
+        },
+        "note": "lead3 baseline: nobody near the ladder",
+        "max": 1500
+      },
+      {
+        "cmd": "go_here",
+        "args": {
+          "sim": "Omar Collins",
+          "x": 928.8,
+          "y": 58.0,
+          "z": 1203.4,
+          "exact": true
+        },
+        "note": "lead3 Omar down the ladder to level 1",
+        "max": 300,
+        "waitS": 3
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.StairFlowCheck",
+          "args": [
+            "plan 374A00554313DD00 936.2 55.0 1207.1"
+          ]
+        },
+        "note": "lead3 Omar on his way / climbing, 3 s",
+        "max": 1500,
+        "waitS": 3
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.StairFlowCheck",
+          "args": [
+            "plan 374A00554313DD00 936.2 55.0 1207.1"
+          ]
+        },
+        "note": "lead3 6 s",
+        "max": 1500,
+        "waitS": 4
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.StairFlowCheck",
+          "args": [
+            "plan 374A00554313DD00 936.2 55.0 1207.1"
+          ]
+        },
+        "note": "lead3 10 s",
+        "max": 1500,
+        "waitS": 5
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.StairFlowCheck",
+          "args": [
+            "plan 374A00554313DD00 936.2 55.0 1207.1"
+          ]
+        },
+        "note": "lead3 15 s",
+        "max": 1500,
+        "waitS": 10
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.StairFlowCheck",
+          "args": [
+            "plan 374A00554313DD00 936.2 55.0 1207.1"
+          ]
+        },
+        "note": "lead3 25 s: Omar idle at the foot",
+        "max": 1500,
+        "waitS": 1
+      },
+      {
+        "cmd": "go_here",
+        "args": {
+          "sim": "Omar Collins",
+          "x": 930.5,
+          "y": 61.0,
+          "z": 1203.6,
+          "exact": true
+        },
+        "note": "lead3 Omar up the ladder again",
+        "max": 300,
+        "waitS": 4
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.StairFlowCheck",
+          "args": [
+            "plan 374A00554313DD00 936.2 55.0 1207.1"
+          ]
+        },
+        "note": "lead3 Omar going up, 4 s",
+        "max": 1500,
+        "waitS": 4
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.StairFlowCheck",
+          "args": [
+            "plan 374A00554313DD00 936.2 55.0 1207.1"
+          ]
+        },
+        "note": "lead3 8 s",
+        "max": 1500,
+        "waitS": 6
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.StairFlowCheck",
+          "args": [
+            "plan 374A00554313DD00 936.2 55.0 1207.1"
+          ]
+        },
+        "note": "lead3 14 s",
+        "max": 1500,
+        "waitS": 10
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.StairFlowCheck",
+          "args": [
+            "plan 374A00554313DD00 936.2 55.0 1207.1"
+          ]
+        },
+        "note": "lead3 24 s: Omar idle on level 2",
+        "max": 1500
+      },
+      {
+        "cmd": "go_here",
+        "args": {
+          "sim": "Rosemarie Collins",
+          "x": 936.4,
+          "y": 55.0,
+          "z": 1206.5,
+          "exact": true
+        },
+        "note": "lead3 Rosemarie walks down for real (ladder, stairs)",
+        "max": 300,
+        "waitS": 30
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.HiddenRoomCheck",
+          "args": [
+            "sim 374A00554313DD00"
+          ]
+        },
+        "note": "lead3 planner after 30 s",
+        "max": 900
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "stairflow": false,
+          "stairflowhh": false,
+          "stairtimelog": true
+        },
+        "note": "arm off1",
+        "waitS": 1
+      },
+      {
+        "cmd": "mem_mark",
+        "args": {
+          "tag": "stairflow-off1"
+        }
+      },
+      {
+        "cmd": "setup_sims",
+        "args": {
+          "sims": [
+            "Rosemarie Collins",
+            "Omar Collins",
+            "Cristobel Collins",
+            "Christopher Collins"
+          ],
+          "x": 930,
+          "y": 61,
+          "z": 1202,
+          "teleport": false,
+          "autonomy": false
+        },
+        "note": "off1 queues cancelled",
+        "max": 400,
+        "waitS": 6
+      },
+      {
+        "cmd": "place_sim",
+        "args": {
+          "sim": "Omar Collins",
+          "x": 931.5,
+          "y": 61.0,
+          "z": 1203.0
+        },
+        "note": "off1 Omar on level 2, away"
+      },
+      {
+        "cmd": "place_sim",
+        "args": {
+          "sim": "Cristobel Collins",
+          "x": 932.5,
+          "y": 61.0,
+          "z": 1202.5
+        },
+        "note": "off1 Cristobel on level 2, away"
+      },
+      {
+        "cmd": "place_sim",
+        "args": {
+          "sim": "Christopher Collins",
+          "x": 931.0,
+          "y": 61.0,
+          "z": 1202.0
+        },
+        "note": "off1 Christopher on level 2, away"
+      },
+      {
+        "cmd": "place_sim",
+        "args": {
+          "sim": "Rosemarie Collins",
+          "x": 936.4,
+          "y": 55.0,
+          "z": 1206.5
+        },
+        "note": "off1 Rosemarie on the ground",
+        "waitS": 4
+      },
+      {
+        "cmd": "go_here",
+        "args": {
+          "sim": "Rosemarie Collins",
+          "x": 926.3,
+          "y": 58.0,
+          "z": 1205.6,
+          "exact": true
+        },
+        "note": "off1 up the stairs, straight on",
+        "max": 300,
+        "waitS": 16
+      },
+      {
+        "cmd": "go_here",
+        "args": {
+          "sim": "Rosemarie Collins",
+          "x": 936.4,
+          "y": 55.0,
+          "z": 1206.5,
+          "exact": true
+        },
+        "note": "off1 down again",
+        "max": 300,
+        "waitS": 16
+      },
+      {
+        "cmd": "go_here",
+        "args": {
+          "sim": "Rosemarie Collins",
+          "x": 929.0,
+          "y": 58.0,
+          "z": 1203.5,
+          "exact": true
+        },
+        "note": "off1 up the stairs, turn off",
+        "max": 300,
+        "waitS": 16
+      },
+      {
+        "cmd": "go_here",
+        "args": {
+          "sim": "Rosemarie Collins",
+          "x": 936.4,
+          "y": 55.0,
+          "z": 1206.5,
+          "exact": true
+        },
+        "note": "off1 down again",
+        "max": 300,
+        "waitS": 16
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.StairFlowCheck",
+          "args": [
+            "result"
+          ]
+        },
+        "note": "off1 counters",
+        "max": 1500
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "stairflow": true,
+          "stairflowhh": true,
+          "stairtimelog": true
+        },
+        "note": "arm on1",
+        "waitS": 1
+      },
+      {
+        "cmd": "mem_mark",
+        "args": {
+          "tag": "stairflow-on1"
+        }
+      },
+      {
+        "cmd": "setup_sims",
+        "args": {
+          "sims": [
+            "Rosemarie Collins",
+            "Omar Collins",
+            "Cristobel Collins",
+            "Christopher Collins"
+          ],
+          "x": 930,
+          "y": 61,
+          "z": 1202,
+          "teleport": false,
+          "autonomy": false
+        },
+        "note": "on1 queues cancelled",
+        "max": 400,
+        "waitS": 6
+      },
+      {
+        "cmd": "place_sim",
+        "args": {
+          "sim": "Omar Collins",
+          "x": 931.5,
+          "y": 61.0,
+          "z": 1203.0
+        },
+        "note": "on1 Omar on level 2, away"
+      },
+      {
+        "cmd": "place_sim",
+        "args": {
+          "sim": "Cristobel Collins",
+          "x": 932.5,
+          "y": 61.0,
+          "z": 1202.5
+        },
+        "note": "on1 Cristobel on level 2, away"
+      },
+      {
+        "cmd": "place_sim",
+        "args": {
+          "sim": "Christopher Collins",
+          "x": 931.0,
+          "y": 61.0,
+          "z": 1202.0
+        },
+        "note": "on1 Christopher on level 2, away"
+      },
+      {
+        "cmd": "place_sim",
+        "args": {
+          "sim": "Rosemarie Collins",
+          "x": 936.4,
+          "y": 55.0,
+          "z": 1206.5
+        },
+        "note": "on1 Rosemarie on the ground",
+        "waitS": 4
+      },
+      {
+        "cmd": "go_here",
+        "args": {
+          "sim": "Rosemarie Collins",
+          "x": 926.3,
+          "y": 58.0,
+          "z": 1205.6,
+          "exact": true
+        },
+        "note": "on1 up the stairs, straight on",
+        "max": 300,
+        "waitS": 16
+      },
+      {
+        "cmd": "go_here",
+        "args": {
+          "sim": "Rosemarie Collins",
+          "x": 936.4,
+          "y": 55.0,
+          "z": 1206.5,
+          "exact": true
+        },
+        "note": "on1 down again",
+        "max": 300,
+        "waitS": 16
+      },
+      {
+        "cmd": "go_here",
+        "args": {
+          "sim": "Rosemarie Collins",
+          "x": 929.0,
+          "y": 58.0,
+          "z": 1203.5,
+          "exact": true
+        },
+        "note": "on1 up the stairs, turn off",
+        "max": 300,
+        "waitS": 16
+      },
+      {
+        "cmd": "go_here",
+        "args": {
+          "sim": "Rosemarie Collins",
+          "x": 936.4,
+          "y": 55.0,
+          "z": 1206.5,
+          "exact": true
+        },
+        "note": "on1 down again",
+        "max": 300,
+        "waitS": 16
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.StairFlowCheck",
+          "args": [
+            "result"
+          ]
+        },
+        "note": "on1 counters",
+        "max": 1500
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "stairflow": false,
+          "stairflowhh": false,
+          "stairtimelog": true
+        },
+        "note": "arm off2",
+        "waitS": 1
+      },
+      {
+        "cmd": "mem_mark",
+        "args": {
+          "tag": "stairflow-off2"
+        }
+      },
+      {
+        "cmd": "setup_sims",
+        "args": {
+          "sims": [
+            "Rosemarie Collins",
+            "Omar Collins",
+            "Cristobel Collins",
+            "Christopher Collins"
+          ],
+          "x": 930,
+          "y": 61,
+          "z": 1202,
+          "teleport": false,
+          "autonomy": false
+        },
+        "note": "off2 queues cancelled",
+        "max": 400,
+        "waitS": 6
+      },
+      {
+        "cmd": "place_sim",
+        "args": {
+          "sim": "Omar Collins",
+          "x": 931.5,
+          "y": 61.0,
+          "z": 1203.0
+        },
+        "note": "off2 Omar on level 2, away"
+      },
+      {
+        "cmd": "place_sim",
+        "args": {
+          "sim": "Cristobel Collins",
+          "x": 932.5,
+          "y": 61.0,
+          "z": 1202.5
+        },
+        "note": "off2 Cristobel on level 2, away"
+      },
+      {
+        "cmd": "place_sim",
+        "args": {
+          "sim": "Christopher Collins",
+          "x": 931.0,
+          "y": 61.0,
+          "z": 1202.0
+        },
+        "note": "off2 Christopher on level 2, away"
+      },
+      {
+        "cmd": "place_sim",
+        "args": {
+          "sim": "Rosemarie Collins",
+          "x": 936.4,
+          "y": 55.0,
+          "z": 1206.5
+        },
+        "note": "off2 Rosemarie on the ground",
+        "waitS": 4
+      },
+      {
+        "cmd": "go_here",
+        "args": {
+          "sim": "Rosemarie Collins",
+          "x": 926.3,
+          "y": 58.0,
+          "z": 1205.6,
+          "exact": true
+        },
+        "note": "off2 up the stairs, straight on",
+        "max": 300,
+        "waitS": 16
+      },
+      {
+        "cmd": "go_here",
+        "args": {
+          "sim": "Rosemarie Collins",
+          "x": 936.4,
+          "y": 55.0,
+          "z": 1206.5,
+          "exact": true
+        },
+        "note": "off2 down again",
+        "max": 300,
+        "waitS": 16
+      },
+      {
+        "cmd": "go_here",
+        "args": {
+          "sim": "Rosemarie Collins",
+          "x": 929.0,
+          "y": 58.0,
+          "z": 1203.5,
+          "exact": true
+        },
+        "note": "off2 up the stairs, turn off",
+        "max": 300,
+        "waitS": 16
+      },
+      {
+        "cmd": "go_here",
+        "args": {
+          "sim": "Rosemarie Collins",
+          "x": 936.4,
+          "y": 55.0,
+          "z": 1206.5,
+          "exact": true
+        },
+        "note": "off2 down again",
+        "max": 300,
+        "waitS": 16
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.StairFlowCheck",
+          "args": [
+            "result"
+          ]
+        },
+        "note": "off2 counters",
+        "max": 1500
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "stairflow": true,
+          "stairflowhh": true,
+          "stairtimelog": true
+        },
+        "note": "arm on2",
+        "waitS": 1
+      },
+      {
+        "cmd": "mem_mark",
+        "args": {
+          "tag": "stairflow-on2"
+        }
+      },
+      {
+        "cmd": "setup_sims",
+        "args": {
+          "sims": [
+            "Rosemarie Collins",
+            "Omar Collins",
+            "Cristobel Collins",
+            "Christopher Collins"
+          ],
+          "x": 930,
+          "y": 61,
+          "z": 1202,
+          "teleport": false,
+          "autonomy": false
+        },
+        "note": "on2 queues cancelled",
+        "max": 400,
+        "waitS": 6
+      },
+      {
+        "cmd": "place_sim",
+        "args": {
+          "sim": "Omar Collins",
+          "x": 931.5,
+          "y": 61.0,
+          "z": 1203.0
+        },
+        "note": "on2 Omar on level 2, away"
+      },
+      {
+        "cmd": "place_sim",
+        "args": {
+          "sim": "Cristobel Collins",
+          "x": 932.5,
+          "y": 61.0,
+          "z": 1202.5
+        },
+        "note": "on2 Cristobel on level 2, away"
+      },
+      {
+        "cmd": "place_sim",
+        "args": {
+          "sim": "Christopher Collins",
+          "x": 931.0,
+          "y": 61.0,
+          "z": 1202.0
+        },
+        "note": "on2 Christopher on level 2, away"
+      },
+      {
+        "cmd": "place_sim",
+        "args": {
+          "sim": "Rosemarie Collins",
+          "x": 936.4,
+          "y": 55.0,
+          "z": 1206.5
+        },
+        "note": "on2 Rosemarie on the ground",
+        "waitS": 4
+      },
+      {
+        "cmd": "go_here",
+        "args": {
+          "sim": "Rosemarie Collins",
+          "x": 926.3,
+          "y": 58.0,
+          "z": 1205.6,
+          "exact": true
+        },
+        "note": "on2 up the stairs, straight on",
+        "max": 300,
+        "waitS": 16
+      },
+      {
+        "cmd": "go_here",
+        "args": {
+          "sim": "Rosemarie Collins",
+          "x": 936.4,
+          "y": 55.0,
+          "z": 1206.5,
+          "exact": true
+        },
+        "note": "on2 down again",
+        "max": 300,
+        "waitS": 16
+      },
+      {
+        "cmd": "go_here",
+        "args": {
+          "sim": "Rosemarie Collins",
+          "x": 929.0,
+          "y": 58.0,
+          "z": 1203.5,
+          "exact": true
+        },
+        "note": "on2 up the stairs, turn off",
+        "max": 300,
+        "waitS": 16
+      },
+      {
+        "cmd": "go_here",
+        "args": {
+          "sim": "Rosemarie Collins",
+          "x": 936.4,
+          "y": 55.0,
+          "z": 1206.5,
+          "exact": true
+        },
+        "note": "on2 down again",
+        "max": 300,
+        "waitS": 16
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.StairFlowCheck",
+          "args": [
+            "result"
+          ]
+        },
+        "note": "on2 counters",
+        "max": 1500
+      }
+    ]
+  },
+  {
+    "id": "slotretry-check",
+    "bug": "A failed walk to an object's slot list or seats ends the action with a route-fail shrug, though another free slot or seat of that object is left (docs/686 §24.1)",
+    "fix": "ts3fixes SlotRetry.cs: slotretry (default off), slotretrylog, docs/686 §24",
+    "save": "any (storm A/B s534/s535, Sunset Valley new game)",
+    "note": "RUN 2026-11-24 in storms s534 (off) / s535 (on): 1 retried case, 0 worked, errors 0 (docs/686 §24.4). Rules and counters only; storms give the cases.",
+    "expect": "run: 'controls ok' path true, members found=True; result: counters, errors 0.",
+    "steps": [
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.SlotRetryCheck",
+          "args": [
+            "run"
+          ]
+        },
+        "note": "rules, controls, swaps found",
+        "waitS": 1,
+        "max": 1500,
+        "mustMatch": "members found=True"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.SlotRetryCheck",
+          "args": [
+            "result"
+          ]
+        },
+        "note": "counters: errors 0",
+        "waitS": 1,
+        "max": 1500,
+        "mustMatch": "errors 0"
+      }
+    ]
+  },
+  {
     "id": "standwait-landing-crowd",
     "bug": "Household Sims that leave the third-floor landing of Colonial Casa together stand at a stair top replanning one short route every wait cycle (5-17 'Replan ... FailedBecause...' routefail lines per Sim, up to EA's 50 sim-min timeout): each stands in the other's footprint, the replan fails, and EA's cycle handler returns before it pushes or obeys a push (docs/686; storms s141-s291, repro upstairs-landing-jam arm c)",
     "fix": "ts3fixes StandWait.cs: standwaitfix + standwaitfixhh (default off), docs/686",
     "save": "IslaParadiso.world fresh start, largest household (Collins) active: the storm-ab.sh load (the Linux rig: landing-run.sh keys, not in the repo)",
     "area": [
       930.5,
-      1202.0
+      1202
     ],
     "note": "UNVERIFIED (2026-11-21, offline only: JSON and steps checked, never run). Four arms in one load, off / on / off / on, each a 'mem: standwait-<arm>' line in ts3native.log: the four Sims placed on the landing at their upstairs-landing-jam spots (setup_sims, autonomy off), then Go Here to the ground floor: arms 1 to the four separate goals of upstairs-landing-jam, arms 2 to four goals 0.5 m apart. standwaitlog is on in every arm, so each wait with blocked cycles writes one 'standwait:' line (off arms: what the fix would have done). The jam does not form in every load (upstairs-landing-jam: 1 of 5 arms): an off arm without a 'standwait:' line proves nothing, rerun. Read per arm: the 'standwait:' lines (blocked cycles, end kind), the routefail 'Replan' lines per Sim, HiddenRoomCheck level per Sim after 60 s (0 = ground floor reached), StandWaitCheck result.",
     "expect": "off arms: 'standwait:' lines with 'fix off', blocked cycles up to 13-17 and 'end timeout' or 'end other', 'would yield' / 'push' / 'pass' filled in; Sims may still be on level 2 or 1 after 60 s. on arms: every 'standwait:' line ends 'yield', 'pass' or 'replan ok after push' within 4 blocked cycles, all four Sims at level 0, no 'route false' in the gohere end lines, errors 0, no teleport (the Sims walk: gohere end lines 'route ok').",
@@ -158274,7 +162206,7 @@
           "sim": "Omar Collins",
           "x": 939.9,
           "y": 55,
-          "z": 1205.0
+          "z": 1205
         },
         "note": "off1 Omar go",
         "max": 300
@@ -158448,7 +162380,7 @@
           "sim": "Omar Collins",
           "x": 939.9,
           "y": 55,
-          "z": 1205.0
+          "z": 1205
         },
         "note": "on1 Omar go",
         "max": 300
@@ -158633,7 +162565,7 @@
           "sim": "Cristobel Collins",
           "x": 936.4,
           "y": 55,
-          "z": 1207.0
+          "z": 1207
         },
         "note": "off2 Cristobel go",
         "max": 300
@@ -158644,7 +162576,7 @@
           "sim": "Christopher Collins",
           "x": 936.9,
           "y": 55,
-          "z": 1207.0
+          "z": 1207
         },
         "note": "off2 Christopher go",
         "max": 300,
@@ -158807,7 +162739,7 @@
           "sim": "Cristobel Collins",
           "x": 936.4,
           "y": 55,
-          "z": 1207.0
+          "z": 1207
         },
         "note": "on2 Cristobel go",
         "max": 300
@@ -158818,7 +162750,7 @@
           "sim": "Christopher Collins",
           "x": 936.9,
           "y": 55,
-          "z": 1207.0
+          "z": 1207
         },
         "note": "on2 Christopher go",
         "max": 300,
@@ -158996,7 +162928,7 @@
         "args": {
           "sim": "Rosemarie Collins",
           "x": 936.2,
-          "y": 55.0,
+          "y": 55,
           "z": 1207.1
         },
         "note": "off1 planner Rosemarie to its start",
@@ -159007,7 +162939,7 @@
         "args": {
           "sim": "Omar Collins",
           "x": 927.6,
-          "y": 58.0,
+          "y": 58,
           "z": 1204.5
         },
         "note": "off1 Omar onto the ladder end"
@@ -159017,7 +162949,7 @@
         "args": {
           "sim": "Cristobel Collins",
           "x": 927.7,
-          "y": 58.0,
+          "y": 58,
           "z": 1203.8
         },
         "note": "off1 Cristobel next to it",
@@ -159028,7 +162960,7 @@
         "args": {
           "sim": "Omar Collins",
           "x": 927.6,
-          "y": 58.0,
+          "y": 58,
           "z": 1204.5
         },
         "note": "off1 Omar onto the ladder end again (a cancelled walk may have gone on)"
@@ -159038,7 +162970,7 @@
         "args": {
           "sim": "Cristobel Collins",
           "x": 927.7,
-          "y": 58.0,
+          "y": 58,
           "z": 1203.8
         },
         "note": "off1 Cristobel next to it again",
@@ -159060,7 +162992,7 @@
         "args": {
           "sim": "Rosemarie Collins",
           "x": 929.4,
-          "y": 61.0,
+          "y": 61,
           "z": 1201.5,
           "exact": true
         },
@@ -159301,7 +163233,7 @@
         "args": {
           "sim": "Rosemarie Collins",
           "x": 936.2,
-          "y": 55.0,
+          "y": 55,
           "z": 1207.1
         },
         "note": "on1 planner Rosemarie to its start",
@@ -159312,7 +163244,7 @@
         "args": {
           "sim": "Omar Collins",
           "x": 927.6,
-          "y": 58.0,
+          "y": 58,
           "z": 1204.5
         },
         "note": "on1 Omar onto the ladder end"
@@ -159322,7 +163254,7 @@
         "args": {
           "sim": "Cristobel Collins",
           "x": 927.7,
-          "y": 58.0,
+          "y": 58,
           "z": 1203.8
         },
         "note": "on1 Cristobel next to it",
@@ -159333,7 +163265,7 @@
         "args": {
           "sim": "Omar Collins",
           "x": 927.6,
-          "y": 58.0,
+          "y": 58,
           "z": 1204.5
         },
         "note": "on1 Omar onto the ladder end again (a cancelled walk may have gone on)"
@@ -159343,7 +163275,7 @@
         "args": {
           "sim": "Cristobel Collins",
           "x": 927.7,
-          "y": 58.0,
+          "y": 58,
           "z": 1203.8
         },
         "note": "on1 Cristobel next to it again",
@@ -159365,7 +163297,7 @@
         "args": {
           "sim": "Rosemarie Collins",
           "x": 929.4,
-          "y": 61.0,
+          "y": 61,
           "z": 1201.5,
           "exact": true
         },
@@ -159606,7 +163538,7 @@
         "args": {
           "sim": "Rosemarie Collins",
           "x": 936.2,
-          "y": 55.0,
+          "y": 55,
           "z": 1207.1
         },
         "note": "off2 planner Rosemarie to its start",
@@ -159617,7 +163549,7 @@
         "args": {
           "sim": "Omar Collins",
           "x": 927.6,
-          "y": 58.0,
+          "y": 58,
           "z": 1204.5
         },
         "note": "off2 Omar onto the ladder end"
@@ -159627,7 +163559,7 @@
         "args": {
           "sim": "Cristobel Collins",
           "x": 927.7,
-          "y": 58.0,
+          "y": 58,
           "z": 1203.8
         },
         "note": "off2 Cristobel next to it",
@@ -159638,7 +163570,7 @@
         "args": {
           "sim": "Omar Collins",
           "x": 927.6,
-          "y": 58.0,
+          "y": 58,
           "z": 1204.5
         },
         "note": "off2 Omar onto the ladder end again (a cancelled walk may have gone on)"
@@ -159648,7 +163580,7 @@
         "args": {
           "sim": "Cristobel Collins",
           "x": 927.7,
-          "y": 58.0,
+          "y": 58,
           "z": 1203.8
         },
         "note": "off2 Cristobel next to it again",
@@ -159670,7 +163602,7 @@
         "args": {
           "sim": "Rosemarie Collins",
           "x": 929.4,
-          "y": 61.0,
+          "y": 61,
           "z": 1201.5,
           "exact": true
         },
@@ -159911,7 +163843,7 @@
         "args": {
           "sim": "Rosemarie Collins",
           "x": 936.2,
-          "y": 55.0,
+          "y": 55,
           "z": 1207.1
         },
         "note": "on2 planner Rosemarie to its start",
@@ -159922,7 +163854,7 @@
         "args": {
           "sim": "Omar Collins",
           "x": 927.6,
-          "y": 58.0,
+          "y": 58,
           "z": 1204.5
         },
         "note": "on2 Omar onto the ladder end"
@@ -159932,7 +163864,7 @@
         "args": {
           "sim": "Cristobel Collins",
           "x": 927.7,
-          "y": 58.0,
+          "y": 58,
           "z": 1203.8
         },
         "note": "on2 Cristobel next to it",
@@ -159943,7 +163875,7 @@
         "args": {
           "sim": "Omar Collins",
           "x": 927.6,
-          "y": 58.0,
+          "y": 58,
           "z": 1204.5
         },
         "note": "on2 Omar onto the ladder end again (a cancelled walk may have gone on)"
@@ -159953,7 +163885,7 @@
         "args": {
           "sim": "Cristobel Collins",
           "x": 927.7,
-          "y": 58.0,
+          "y": 58,
           "z": 1203.8
         },
         "note": "on2 Cristobel next to it again",
@@ -159975,7 +163907,7 @@
         "args": {
           "sim": "Rosemarie Collins",
           "x": 929.4,
-          "y": 61.0,
+          "y": 61,
           "z": 1201.5,
           "exact": true
         },
@@ -160216,7 +164148,7 @@
         "args": {
           "sim": "Rosemarie Collins",
           "x": 936.2,
-          "y": 55.0,
+          "y": 55,
           "z": 1207.1
         },
         "note": "eaoff planner Rosemarie to its start",
@@ -160227,7 +164159,7 @@
         "args": {
           "sim": "Omar Collins",
           "x": 927.6,
-          "y": 58.0,
+          "y": 58,
           "z": 1204.5
         },
         "note": "eaoff Omar onto the ladder end"
@@ -160237,7 +164169,7 @@
         "args": {
           "sim": "Cristobel Collins",
           "x": 927.7,
-          "y": 58.0,
+          "y": 58,
           "z": 1203.8
         },
         "note": "eaoff Cristobel next to it",
@@ -160248,7 +164180,7 @@
         "args": {
           "sim": "Omar Collins",
           "x": 927.6,
-          "y": 58.0,
+          "y": 58,
           "z": 1204.5
         },
         "note": "eaoff Omar onto the ladder end again (a cancelled walk may have gone on)"
@@ -160258,7 +164190,7 @@
         "args": {
           "sim": "Cristobel Collins",
           "x": 927.7,
-          "y": 58.0,
+          "y": 58,
           "z": 1203.8
         },
         "note": "eaoff Cristobel next to it again",
@@ -160280,7 +164212,7 @@
         "args": {
           "sim": "Rosemarie Collins",
           "x": 929.4,
-          "y": 61.0,
+          "y": 61,
           "z": 1201.5,
           "exact": true
         },
@@ -160521,7 +164453,7 @@
         "args": {
           "sim": "Rosemarie Collins",
           "x": 936.2,
-          "y": 55.0,
+          "y": 55,
           "z": 1207.1
         },
         "note": "eaon planner Rosemarie to its start",
@@ -160532,7 +164464,7 @@
         "args": {
           "sim": "Omar Collins",
           "x": 927.6,
-          "y": 58.0,
+          "y": 58,
           "z": 1204.5
         },
         "note": "eaon Omar onto the ladder end"
@@ -160542,7 +164474,7 @@
         "args": {
           "sim": "Cristobel Collins",
           "x": 927.7,
-          "y": 58.0,
+          "y": 58,
           "z": 1203.8
         },
         "note": "eaon Cristobel next to it",
@@ -160553,7 +164485,7 @@
         "args": {
           "sim": "Omar Collins",
           "x": 927.6,
-          "y": 58.0,
+          "y": 58,
           "z": 1204.5
         },
         "note": "eaon Omar onto the ladder end again (a cancelled walk may have gone on)"
@@ -160563,7 +164495,7 @@
         "args": {
           "sim": "Cristobel Collins",
           "x": 927.7,
-          "y": 58.0,
+          "y": 58,
           "z": 1203.8
         },
         "note": "eaon Cristobel next to it again",
@@ -160585,7 +164517,7 @@
         "args": {
           "sim": "Rosemarie Collins",
           "x": 929.4,
-          "y": 61.0,
+          "y": 61,
           "z": 1201.5,
           "exact": true
         },
@@ -160887,7 +164819,7 @@
         "args": {
           "sim": "Rosemarie Collins",
           "x": 932.4,
-          "y": 61.0,
+          "y": 61,
           "z": 1203.1
         },
         "note": "off1 planner Rosemarie to its start",
@@ -160898,7 +164830,7 @@
         "args": {
           "sim": "Omar Collins",
           "x": 927.3,
-          "y": 61.0,
+          "y": 61,
           "z": 1205.2
         },
         "note": "off1 Omar onto the ladder end"
@@ -160908,7 +164840,7 @@
         "args": {
           "sim": "Cristobel Collins",
           "x": 927.6,
-          "y": 61.0,
+          "y": 61,
           "z": 1204.4
         },
         "note": "off1 Cristobel next to it",
@@ -160919,7 +164851,7 @@
         "args": {
           "sim": "Omar Collins",
           "x": 927.3,
-          "y": 61.0,
+          "y": 61,
           "z": 1205.2
         },
         "note": "off1 Omar onto the ladder end again (a cancelled walk may have gone on)"
@@ -160929,7 +164861,7 @@
         "args": {
           "sim": "Cristobel Collins",
           "x": 927.6,
-          "y": 61.0,
+          "y": 61,
           "z": 1204.4
         },
         "note": "off1 Cristobel next to it again",
@@ -160951,7 +164883,7 @@
         "args": {
           "sim": "Rosemarie Collins",
           "x": 936.4,
-          "y": 55.0,
+          "y": 55,
           "z": 1206.5,
           "exact": true
         },
@@ -161192,7 +165124,7 @@
         "args": {
           "sim": "Rosemarie Collins",
           "x": 932.4,
-          "y": 61.0,
+          "y": 61,
           "z": 1203.1
         },
         "note": "on1 planner Rosemarie to its start",
@@ -161203,7 +165135,7 @@
         "args": {
           "sim": "Omar Collins",
           "x": 927.3,
-          "y": 61.0,
+          "y": 61,
           "z": 1205.2
         },
         "note": "on1 Omar onto the ladder end"
@@ -161213,7 +165145,7 @@
         "args": {
           "sim": "Cristobel Collins",
           "x": 927.6,
-          "y": 61.0,
+          "y": 61,
           "z": 1204.4
         },
         "note": "on1 Cristobel next to it",
@@ -161224,7 +165156,7 @@
         "args": {
           "sim": "Omar Collins",
           "x": 927.3,
-          "y": 61.0,
+          "y": 61,
           "z": 1205.2
         },
         "note": "on1 Omar onto the ladder end again (a cancelled walk may have gone on)"
@@ -161234,7 +165166,7 @@
         "args": {
           "sim": "Cristobel Collins",
           "x": 927.6,
-          "y": 61.0,
+          "y": 61,
           "z": 1204.4
         },
         "note": "on1 Cristobel next to it again",
@@ -161256,7 +165188,7 @@
         "args": {
           "sim": "Rosemarie Collins",
           "x": 936.4,
-          "y": 55.0,
+          "y": 55,
           "z": 1206.5,
           "exact": true
         },
@@ -162288,7 +166220,7 @@
         "cmd": "order_at",
         "args": {
           "near": "@type:Door",
-          "forward": -2.0,
+          "forward": -2,
           "order": "def:LayDownHere+Definition",
           "sim": "pet"
         },
@@ -162329,7 +166261,7 @@
         "args": {
           "near": "@type:Door",
           "forward": -0.9,
-          "right": 1.0
+          "right": 1
         },
         "note": "off start: the Sim on the door side of the corridor",
         "max": 300,
@@ -162394,7 +166326,7 @@
         "args": {
           "near": "@type:Door",
           "forward": -0.9,
-          "right": 1.0
+          "right": 1
         },
         "note": "on start: the Sim on the door side of the corridor",
         "max": 300,
@@ -162443,7 +166375,7 @@
         "args": {
           "near": "@type:Door",
           "forward": -0.9,
-          "right": 1.0
+          "right": 1
         },
         "note": "on back: Go Here to the door side again, through the dog",
         "max": 300,
@@ -163039,7 +166971,7 @@
           },
           "target": {
             "x": 1192.9,
-            "y": 50.0,
+            "y": 50,
             "z": 1193.6
           }
         },
@@ -163449,8 +167381,8 @@
         "args": {
           "sim": "Cy Share",
           "near": "@type:Door",
-          "forward": -2.0,
-          "right": 2.0
+          "forward": -2,
+          "right": 2
         },
         "note": "bladder arms: Cy into the room (a Sim on the pavement is on no lot and outside the rule)",
         "max": 120
@@ -163460,8 +167392,8 @@
         "args": {
           "sim": "Di Share",
           "near": "@type:Door",
-          "forward": -2.0,
-          "right": -2.0
+          "forward": -2,
+          "right": -2
         },
         "note": "bladder arms: Di into the room",
         "max": 120,
@@ -163633,7 +167565,7 @@
           },
           "target": {
             "x": 1193.8,
-            "y": 50.0,
+            "y": 50,
             "z": 1193.6
           }
         },

@@ -22,6 +22,12 @@ static class DoorSeatTest
         Check(!DoorSeatCore.Kind(false, false, 1), "build-mode / load call (no Sim): no case");
         Check(!DoorSeatCore.Kind(false, true, 0), "no door near: no case");
 
+        // seatsnaphh: the four visibility combinations, and the switch off
+        Check(DoorSeatCore.HhSnapOk(true, false, false), "seatsnaphh: unseen at the source and the seat: snap");
+        Check(!DoorSeatCore.HhSnapOk(true, true, false), "seatsnaphh: seen at the source: no snap");
+        Check(!DoorSeatCore.HhSnapOk(true, false, true), "seatsnaphh: seen at the seat: no snap");
+        Check(!DoorSeatCore.HhSnapOk(true, true, true), "seatsnaphh: seen at both: no snap");
+        Check(!DoorSeatCore.HhSnapOk(false, false, false), "seatsnaphh off: no household snap even unseen");
         // Decide(kind, human, player, on, hhOn)
         Check(DoorSeatCore.Decide(false, true, false, true, true) == DoorSeatCore.kNone, "not a case");
         Check(DoorSeatCore.Decide(true, false, false, true, true) == DoorSeatCore.kExempt, "a pet: exempt");

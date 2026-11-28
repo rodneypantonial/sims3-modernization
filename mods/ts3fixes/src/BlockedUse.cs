@@ -146,7 +146,7 @@ namespace Ts3Fixes
         {
             public void BuDestHook(RouteDestination destination)
             {
-                try { BuNoteDest(Handle, destination); }
+                try { BuNoteDest(Handle, destination); RcNoteDest(Handle, destination); }  // RcNoteDest: reachcache (ReachCache.cs)
                 catch (Exception e) { BuError(3, e); }
                 BuDestOrig(destination);
             }
@@ -155,7 +155,7 @@ namespace Ts3Fixes
 
             public void BuClearHook()
             {
-                try { BuNoteClear(Handle); }
+                try { BuNoteClear(Handle); RcNoteClear(Handle); }
                 catch (Exception e) { BuError(3, e); }
                 BuClearOrig();
             }
@@ -348,6 +348,7 @@ namespace Ts3Fixes
             if (step == BlockedUseCore.kSnap && k.Seat && !ShortcutOn("seatsnap")) step = BlockedUseCore.kKeep;  // seatreach without seatsnap: clip only
             // the player's door lock wins: never a snap into a room whose doors the player locked against this Sim (HhShared.cs, docs/686 §41)
             if (step == BlockedUseCore.kSnap && s.Obj[pick].RoomId != sim.RoomId && HhDoorLockedAgainst(sim, s.Obj[pick].LotCurrent, s.Obj[pick].RoomId)) step = BlockedUseCore.kKeep;
+            if (step == BlockedUseCore.kSnap && k.Seat && IsPlayerSim(sim) && !SrHhSnapOk(sim, s.Pos[pick])) step = BlockedUseCore.kKeep;  // seatsnaphh (DoorSeat.cs): household, selected and unknown-scope Sims snap only when unseen at the Sim and at the seat
             if (step == BlockedUseCore.kSnap)
             {
                 GameObject target = s.Obj[pick];

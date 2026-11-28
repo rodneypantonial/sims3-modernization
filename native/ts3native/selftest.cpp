@@ -1569,6 +1569,17 @@ static void TestFallback() {
         assert(PfTake(kH1 + 1) == 0 && PfTake(kH1) == 0);  // used up by any START, its own or not
         PfSet(kH1);
         assert(PfTake(kH1) == 1 && PfTake(kH1) == 0);
+        // docs/631 §5 (playerfirst-core.h; the order cases are playerfirst-host-test.cpp): the bound and the repeat rule
+        assert(PfFirst(1, 0, kPfMaxPassed - 1) == 0 && PfFirst(1, 0, kPfMaxPassed) == 1 && PfFirst(2, 0, kPfMaxPassed) == 0 && PfFirst(0, 1, 0) == 0);
+        {
+            PfRetryTab t = {};
+            assert(!PfRepeat<PfAtomic>(t, 1, 1, kH1));
+            PfRetryNote<PfAtomic>(t, kH1, true);
+            assert(PfRepeat<PfAtomic>(t, 1, 1, kH1) && PfRepeat<PfAtomic>(t, 1, 3, kH1) && !PfRepeat<PfAtomic>(t, 1, 0, kH1) && !PfRepeat<PfAtomic>(t, 1, 2, kH1));
+            assert(!PfRepeat<PfAtomic>(t, 2, 1, kH1) && !PfRepeat<PfAtomic>(t, 1, 1, kH1 + 1));
+            PfRetryNote<PfAtomic>(t, kH1, false);
+            assert(!PfRepeat<PfAtomic>(t, 1, 1, kH1));
+        }
         // J_PEND audit: household and unknown scope park, known unseen queues; CANCEL frees; a world closing and a Plan without READY plan here
         g_discDraining = true;
         rec = DiscRec{};
@@ -13417,6 +13428,7 @@ static void TestP5() {
 #include "autraces-test.h"  // TestAutRaces ([AutShadow] Races: R1b pre-warm, R2b/R3a witness, docs/data/races-handoff.md)
 #include "threadstack-test.h"  // TestThreadStack ([ThreadStack], docs/66 §6)
 #include "userdiag-test.h"  // TestUserDiag ([UserDiag], docs/188)
+#include "swarmguard-test.h"   // TestSwarmGuardCore, TestSwarmGuardStub ([SwarmGuard], docs/678)
 #include "played-test.h"    // TestPlayed (played.cpp, docs/14 section 8.6)
 #include "memdiag-test.h"   // TestMemDiag ([MemDiag], docs/190 phase 1, docs/191)
 #include "memaccess-test.h"  // TestMemAccess ([MemDiag] Access, docs/190 phase 2)
@@ -15015,6 +15027,8 @@ int main(int argc, char** argv) {
     TestThreadStack();
     TestCrashReport();
     TestUserDiag();
+    TestSwarmGuardCore();   // docs/678
+    TestSwarmGuardStub();
     TestPlayed();
     TestMemDiag();
     TestMemAccess();

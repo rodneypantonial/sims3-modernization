@@ -150,6 +150,136 @@ Package `ts3fixes` of this branch (no native change). Storms as s266 (`s266-run.
   the code; the `gohere end` lines stay `route ok`).
 
 
+## 7. Waits at a privacy-locked room (`standwaitlocked`, 2026-11-21, `fix/privwait-1121`, built, default off, NOT RUN)
+
+### 7.1 What the logs show (`standwait:` lines of s294-s365, household and selected Sims)
+
+| Interaction on the line | Blocked cycles | Sim-minutes | End |
+|---|---|---|---|
+| `SocialInteractionA` / `B` target Sim (s294, s341 Rosemarie) | 10-13 | 21-22 | `timeout` |
+| `none` (s298 Cristobel, s295 / s336 Omar), standing at 927.5,58.0,1203.3 | 8-13 | 15-27 | `timeout` (s295: the lock ended in cycle 8) |
+| `PillowFight` / `PlayTag` target Sim | fewer | shorter | |
+
+All have plan `FailedBecauseDestinationPortalLocked`, blocker `None`.
+
+- **The wait is 20 sim-minutes [verified, game data].** `kDefaultStandAndWaitDuration` is 50 in the code and
+  `value="20"` in the game's tuning XML (`SimRoutingComponent`, `GameplayData.package`). `StandAndWaitController.Run`
+  tests the time after each cycle, so a wait of 13-14 cycles of about 1.6 sim-minutes ends at 20.8-22.4: the `timeout`
+  lines. Nothing else cuts it. §1's "13-14 cycles of 3.7 minutes = 50" was a wrong time estimate; the cycle counts stand.
+- **What the `none` route is [verified for s295 / s336, inferred for s298].** A posture transition:
+  `InteractionQueue` runs the transition interaction of the queue's head before the head counts as running, so
+  `Sim.CurrentInteraction` is null and the routefail / standwait lines say `none`. In s295 and s336 the next `actdelay`
+  line of the same Sim is `Bed_BeReadToSleep` (autonomous), "transitions 1-2 (6.7-7.0 s, 21-24 plans, last
+  EnterRelaxing)": the child called to bed for a bedtime story walks to its bed, the adult reading stands at
+  927.7,58.0,1202.7. Not the stuck check, not a follow-up of a social. A privacy lock needs an interaction to apply
+  (below), which a Sim with neither a running nor a transition interaction does not have. The `standwait:` line now
+  names the transition: `none (transition <X> for <head interaction>)`.
+- **Rooms [verified, positions and room ids of routefail lines].** On the second floor (y 58) room 9 is the hall the
+  waiters stand in, room 3 the stair area west of it (927-929, 1201-1202), room 15 the bathroom (toilet goal
+  931.4,58.0,1201.5), rooms 6 / 4 / 7 / 10 the others; the third floor (y 61) is room 11. The goal 930.4,58.0,1201.5
+  lies between the samples of room 3 and room 15; which of the two it belongs to is not known from the logs. The new
+  line part `lock privacy (<situation type> of <Sim>[, begun in room N])` names the situation and its Sim.
+
+### 7.2 What EA does [verified, decompiled, unless marked]
+
+- **The lock.** `PrivacySituation.OnPortalPathPlan` (subscribed to `Lot.PortalPathPlan`, asked by the planner for each
+  portal) locks a portal when its `RoomTo` is the room the situation's Sim (`SyncTarget`) is in **now**, for a planning
+  Sim whose running, else transition, interaction is autonomous with priority up to `Privacy`, or not autonomous with
+  priority below `UserDirected`, unless `OtherSimCanIgnorePrivacy` (toddlers and below, romantic partners, imaginary
+  friends: `Sim.CanIgnoreNormalPrivacySituationsWith`). So a **player's own order is never privacy-locked**, and neither
+  is a Sim without an interaction. Situations: toilet, urinal, shower, bath, sponge bath, woohoo (bed, shower, hot tub,
+  sauna). A toilet's is created after the Sim reached the toilet and exits at the end of `Run` and in `Cleanup`;
+  shower and bath alike.
+- **A route planned to that room fails at once**: plan result `FailedBecauseDestinationPortalLocked`, `DoRoute`
+  false, `DoRouteFailureBehavior`, the interaction ends. Autonomy does not pick targets in the room at all
+  (`Autonomy.CheckAvailabilityOnLot`: `IsAllowedInRoom`, fed by the situation's room callback; for a social it tests
+  the other Sim's room).
+- **A forced replan at the start of the obstacle wait fails at once too**: `PerformAction` with
+  `mbForceInitialReplan` returns `Terminate` when that replan fails, without waiting.
+- **Only the wait's own cycle is different.** A Sim already on its way when the room goes private, which then meets an
+  obstacle without the forced replan (a Sim it may wait for, or a portal action before it), enters the wait; each
+  cycle's replan fails on the lock; the handler's early return (§2) answers "keep waiting" until the 20 minutes are
+  over; then `Terminate`: the route fails exactly as it would have at once. The wait is built for people who move
+  away; a privacy lock does not move.
+- **After the timeout** [verified]: `mbElectedToExit` false, so `mReturnValue = Terminate`; EA's crowd rule and
+  route-fail animation as in §2; a posture transition is retried by `InteractionQueue` (up to 10 tries, each a new plan
+  that fails at once while the lock holds), then `PostureTransitionFailed`.
+- EA has a ready test, `Lot.RoomLockedByPrivacy(Sim, room)`, that nothing in the game's script assemblies calls.
+
+### 7.3 Fix (`StandWaitLocked.cs`, rules in `StandWaitLockedCore.cs`)
+
+In a blocked cycle (§3) whose plan failed with `FailedBecauseDestinationPortalLocked`, the lock is classified:
+
+- **privacy**: a privacy situation of the destination's room (`GetApproximateOriginalDestination`), or of the room the
+  interaction's target Sim is in, whose Sim is in that room now and which holds for the waiter by EA's own rule above
+  (same expression, same `OtherSimCanIgnorePrivacy`), and the waiter is not in that room itself;
+- **door**: no such situation and the Sim's own door rule refused a door in the plan (`LockedDoorsDuringPlan`: the
+  player's door locks, hidden rooms, pets);
+- **privacy situation that does not lock this Sim**, **other**: the rest.
+
+Only **privacy** acts: after `kStandWaitLockedCycles` (2) such cycles in a row, about 3 sim-minutes, the hook answers
+"stop" without electing an exit. That is the timeout's own exit: `Terminate`, EA's crowd rule, EA's route-fail, the
+interaction or transition ends as EA ends it and autonomy picks something else (not in that room: `IsAllowedInRoom`).
+A lock that ends within those cycles lets the Sim walk on as before. No teleport, no lock opened, no new search.
+
+Kept as EA has it: a player's own order (never locked, so never here); toddlers and partners (never locked); door locks
+and every other lock (the 20-minute wait); a Sim inside the room; with `standwaitfix` on, a pending push or cancel is
+answered first by its yield (§3 rule 1). A room that is privacy-locked and also behind a player-locked door counts as
+privacy: every portal into it is locked for the Sim whatever the door says.
+
+Why EA would plausibly do the same: it is EA's own answer for the same Sim, lock and route in the two neighbouring
+cases (plan from a standstill; forced replan at the start of the wait); the long wait only happens through the early
+return that §2 already shows to be an ordering slip; and the wait cannot succeed before the situation ends (how often
+it ends within the 20 minutes is not known yet: off-arm counter 4350 against 4349 measures it).
+
+**Scope.** `standwaitlocked`: Sims the player does not control. `standwaitlockedhh` in addition: household and selected
+Sims (`Fixes.HouseholdExempt`; `[Experimental] HouseholdToo=1` lifts it as well). The household result differs from EA's
+(the Sim gives up after 3 minutes instead of 20), hence the own switch. The harness's ungreeted visitors
+(`GoHere target Terrain`, plan `DestinationPortalLocked` at the front door) are not privacy locks and keep EA's wait.
+
+**Compare mode / log.** Hooks are §3's. Off: counters and the line say what would happen. The `standwait:` line gets
+a new end kind `gave up (privacy lock)` and, for a wait with locked cycles, a tail:
+
+`, lock <privacy (<SituationType> of <Sim>[, begun in room N]) | door | privacy situation that does not lock this Sim |
+other>: L locked cycles, P privacy, fix <on|off|exempt>: <gave up cycle N | would give up cycle N | exempt (household) |
+kept (...)>[, lock ended in cycle C]`
+
+Counters 4340-4351 (`docs/registry.md`): locked cycles / waits, privacy cycles / waits, gave up, would give up, exempt
+waits, waits at another lock, timeout cycles left of the ended waits, privacy waits that ran to the timeout, privacy
+waits whose lock ended while the Sim waited, errors. `StandWaitLockedCheck run | result | lot` (`lot`: the privacy
+situations on the selected Sim's lot and whether they lock it now; read-only).
+
+### 7.4 Third-floor strands (s321, s365): not this rule [static answer; the s366+ strand lines decide]
+
+Asked: can a privacy lock on the toilet's room close the stair from room 11, and can the situation outlive the toilet
+use? By the code: a situation locks only portals **into the room its Sim stands in at that moment**; it is created at
+the toilet and exits in `Run`'s end and in `Cleanup`, and no path that leaves it registered was found. The toilet goal
+931.4,58.0,1201.5 is in room 15, not in the hall (room 9). So a toilet situation closes the stair down from room 11
+only if that stair's lower end is in room 15, or if a situation's Sim stands in the room the stair lands in (the lock
+follows the Sim: a situation still alive while its Sim stands at the stair top in room 3 would lock every way into room
+3, stairs included, and plans through it would fail with `NoPathToDestination`, plans into it with
+`DestinationPortalLocked`). Whether that happened is in the `routefail strand privacy:` lines (`StrandLog.cs`) and in
+this section's `lock privacy (... begun in room N)` tail. A strand is a plan that fails at the start, not a wait:
+`standwaitlocked` does not change it, and would only make Sims at such a lock give up sooner.
+
+### 7.5 Checks (2026-11-21, no game) and run plan
+
+- `node tools/selftest/standwaitlocked/run.ts`: EA's gate for every flag / priority pair, lock kinds, the decision
+  table, and a wait model (off 20-22 minutes, on 2 cycles, a lock that ends in time is walked through, the fix never
+  lengthens a wait; 500 random waits). `standwait` selftest extended for the new end kind.
+- `StandWaitLockedCheck run` (repro `standwaitlocked-check`): off `BROKEN`, on `FIXED`, with controls. No forced repro:
+  it needs a room going private while a Sim is on its way there and an obstacle on that way; several of the storms
+  s294-s365 have one.
+- Storms as §6 with `standwaitlog`: off arm `MF_EXTRA="... standwaitlog"`, on arm
+  `... standwaitlog standwaitlocked standwaitlockedhh`.
+- Read, off arm: `standwait:` lines with `lock privacy (...)`: `would give up cycle 2`, their end (`timeout` or
+  `lock ended in cycle C`), the situation type and Sim, the transition named after `none`. On arm: the same waits end
+  `gave up (privacy lock)` with 2 blocked cycles and 3-4 sim-minutes; lines with `lock door` / `other` unchanged
+  (the ungreeted visitors); counter 4351 = 0; the `actdelay` line of the interaction ends (`ended without acting`) or
+  goes on to another target; no new stuck Sims, strands, `route false` or routefail kinds beyond the off arms; no Sim
+  repeating the same wait every few minutes (same Sim, same goal, 3 or more `gave up` lines in a run would be a retry
+  loop to look at).
+
 ## 8. Sims share stairs, doors and ladders and walk through each other (`sharelanes`, `laddershare`, `simpass`, `angleentry`; 2026-11-21, `feat/sharelanes-1121`, built, default off; storms s444-s495, see §8.7)
 
 A player's wish: Sims may use the same stairs and doors at the same time in both directions and enter stairs and
@@ -1719,6 +1849,71 @@ objects | kept, <why>`, `...: snap out from ... to ...`; errors always: `woohoos
 - Pass: 4575 = 0 and 4581 = 0, no `error at` line, no Sim left in furniture after its next walk, `applied` shows
   the two jig swaps `ok`, `blockeduse-force` and `showershare-force` unchanged.
 
+## 24. A failed walk to an object's slot list or seats is tried again (`slotretry`; 2026-11-24, `post/slotretry-1124`, built, default off, run §24.4)
+
+### 24.1 Which routes take a list [verified, decompiled `RoutingComponent.cs`, `SimRoutingComponent.cs`, `Sim.cs`, `Sit.cs`, `SittableComponent.cs`, `Sink.cs`, `Fridge.cs`, `TV.cs`]
+- `RoutingComponent.RouteToSlot(obj, Slot[], preferred, out index, petFacing, ignore)`: every `Slot[]` overload of
+  `Sim.RouteToSlot` and `SimRoutingComponent.RouteToSlotList` / `RouteToSlotListAndCheckInUse` (33 + 82 call sites in
+  the decompiled packs) end here. One plan to all slots, `DoRoute`, the chosen index from the plan's slot.
+- `SimRoutingComponent.RouteToUnusedPart(parts, preferred, ...)` (15 call sites): seats through
+  `SittableComponent` / `MultiSeatObject.RouteToForSitting` (nearby seats of a seating group included), beds
+  (`EnterRelaxing`, `EnterSleeping`), sauna, trampoline, sandbox. One plan to the routing slots of every free part
+  (`PlanToUnusedPart`, weights 1000 preferred / 500 / 250 taken on the way / 0 in use). EA loops (up to 5) only when
+  the walk reached a part someone took meanwhile; a failed plan or walk ends there.
+- A failed plan in `SimRoutingComponent.DoRoute` runs `DoRouteFailureBehavior` (balloon, route-fail animation; off
+  when `Sim.PlayRouteFailFrequency` is `NeverPlayRouteFail`) and adds `ExitReason.RouteFailed`.
+- Not list routes, so not touched: the five interactions with the most route fails in s496-s529 are WatchTV (24,
+  `TV.RouteToCone` or a sofa seat through `RouteToForSitting`), PillowFight (27) and PlayTag (17) (jigs: `pairsnap`
+  rule c), WashDishes (17, `Sink.RouteToSink` = `RouteToSlotAndCheckInUse` to slot 0, slot 1 for a child) and
+  Fridge_Have (9, `Fridge.RouteToOpen` = `PlanToSlot(RoutingSlot_0)`). A single-slot caller animates from that one slot.
+- "The nearest identical object" is not built: every caller keeps its own `Target`; `Sit.Run` would take another
+  container's part, the other part users (beds, sauna) would not.
+
+### 24.2 What is built
+- `slotretry` (`SlotRetry.cs`, `SlotRetryCore.cs`, counters 4602-4609, `SlotRetryCheck`, selftest
+  `tools/selftest/slotretry`). Swaps (both with a stub): `RoutingComponent.RouteToSlot` (the `Slot[]` core overload)
+  and `SimRoutingComponent.RouteToUnusedPart`.
+- The game's try runs with the Sim's route-fail behaviour off (`PlayRouteFailFrequency`, the pattern EA uses itself).
+  When it fails, a human Sim (not riding) on its own task gets up to 2 retries if: no exit reason besides
+  `RouteFailed` (cancelled or interrupted Sims keep the answer), the object stands, no other Sim uses it (slot lists;
+  parts in use are never planned to, as clipwait leaves objects in use alone), and a free slot or part is left.
+- The slot or part the failed walk led to is dropped when the Sim walked (at least 0.5 m) and another one is left; a
+  plan that failed where the Sim stands is tried again after 15 ticks. Retry 1 is quiet, retry 2 has the Sim's own
+  route-fail behaviour, so a case nothing helps ends as in the game (one balloon).
+- One switch for every human Sim (the result is a real walk, docs/686 user rule "routing: better, not identical").
+  Off = compare mode (`would`). `slotretrylog`: `slotretry: retry N worked | retries failed, the game's answer | would
+  retry | kept, <why>: <who> <Sim>, <Interaction> -> <Object> (<n> slots | parts, walked m | plan failed)`.
+
+### 24.3 Limits [inferred]
+- A plan that failed for a wall or a closed room fails again; the retry only costs one more plan (async with
+  `[RouteAsync]`) and 15 ticks before the game's answer.
+- The same object only. Single-slot routes (sinks, fridges, TV slots, toilets) are left as they are.
+
+### 24.4 Run in the game (2026-11-24, Deck, Sunset Valley new game, storm A/B s534 off / s535 on, 5 min each, seed 152) [verified]
+- Smoke first (repro `pairsnapjig-force` load r4-rp4, `SlotRetryCheck run`): both swaps applied (`members found=True`),
+  rules and controls as the selftest.
+- Route fails per interaction (`routefail:` lines, spot probes left out): off 30 (SocialInteractionA 19, TakeShower 3,
+  PillowFight 2, GetInCarpool 2, one each PlayOn, Contemplate, GoHome, SocialInteractionB); on 31
+  (SocialInteractionA 23, WashDishes 2, Bed_ReadToSleep 2, one each SocialInteractionB, PutAwayLeftovers, CleanSink,
+  Bake). Neither storm had a WatchTV or Fridge_Have fail; the s496-s529 top five are single-slot or jig routes
+  (§24.1), so slotretry could not change them.
+- slotretry cases: off 10 kept (9 with another exit reason, 1 with no free part: Jack Bunch to a loveseat with both
+  seats taken), would 0. On 7: 6 kept (5 another exit reason: DisposeOutside, VisitLot at a door, TakeBath, SitAndWait,
+  BedMakeBed; 1 no free part), 1 retried: `retries failed, the game's answer: household Ethan Bunch, none -> SofaClub
+  (3 parts, 1 free, walked 1.0 m)`. Retries that worked: 0. Errors 0 in both arms; no stuck Sim or odd walk seen.
+- Reading: a failed list or part route in a storm almost always ends with an exit reason besides `RouteFailed`, so the
+  gate keeps it; the gate is right for cancels, but which reasons these are is not known yet. The kept line now
+  names `Sim.ExitReason` (build r4b); run s536 (§24.5) reads them. NOT PROVEN: no retry has worked yet.
+
+### 24.5 Which exit reasons (2026-11-24, s536, slotretry on, build r4b, same storm) [verified]
+- 13 cases, 0 retried, errors 0. Kept: 11 with another exit reason (log lines: 20x `HigherPriorityNext`, 2x
+  `Finished`), 2 with no free part (both parts of a bed taken). Route fails per interaction: 27 (SocialInteractionA 9,
+  PlayCatchSocialInteraction 5, Sit 4, ...).
+- Reading: in a storm, a failed slot-list or part route is almost always a walk that was cancelled because the next
+  interaction had a higher priority, not a real route failure. Keeping these is right, since a retry would override
+  the queued action. The real case (RouteFailed alone, a free slot left) is rare: 1 in 3 storms (§24.4 Ethan Bunch ->
+  SofaClub, and the retry failed too). slotretry is harmless but has little to do. It stays default off, NOT PROVEN.
+
 ### 20.7 Rule c in the game: Pillow Fight by a bed (2026-11-24, Deck, Sunset Valley new game, repro `readwalk-pairjig-force`, runs r4-rp1 to r4-rp4) [verified]
 - Layout: Bo of the active household ringed by eight fridges (`box_in`), Bea 2.3 m away, a single bed by the ring.
   `Sim.PillowFight.CreateAndPlaceJig` puts its two-person jig by the bed nearest the target (`FindGoodLocationNearby`
@@ -1986,6 +2181,87 @@ autonomy's pick) waits for that sleep to end. `LoopIdle` itself can yield: its `
 - r6-rp1 found one bug, fixed in r6c: a queued reaction that became safe after the stale time was still played (Startled
   `overlaid from the queue after 9151 ms`); the stale test now comes first.
 - PROVEN by forced repro and storm (household and NPCs). Seated overlays seen in s538 only.
+
+## 32. Stairs that never hold a route up, and stairs for one Sim alone (`stairflow`, `stairflowhh`, `stairtimelog`; 2026-11-25, `post/stairflow-1125`, built, default off, forced repro s561: no gain measured)
+
+The goal: stairs, ladders and spiral stairs should not block, delay or strand a route unless the portal is locked, the
+same as doors. Also, a single Sim should get onto and off the stairs without a visible stop or turn. `StairFlow.cs`,
+rules in `StairFlowCore.cs`, counters 4692-4699 (`kCounterSlots` 4700), check `StairFlowCheck result | run | plan`,
+selftest `tools/selftest/stairflow`, repro `stairflow-ladderfp`.
+
+### 32.1 Audit: every way a stair portal can hold a route up [storm logs s532-s560, 46 logs, read-only; decompiled C#]
+
+| Case | What the player sees | Switch (upstream state) | Logs s532-s560 | Gap |
+|---|---|---|---|---|
+| Lane held from the other end (stairs, ladder: two lanes; one-lane portals) | Sim walks to a spot 0.75-3 m from the stairs and stands there | `sharelanes` (on), `sharelaneshh` (off) | stairs 1 lane wait (s544a, NPC, 1.6 sim-min, an arm with the fixes off); ladder 0; spiral 0 | none for stairs, ladders or spiral stairs. Pool ladders (`PoolLadder`, kind "other"): 7 NPC waits that gave up, 14 sim-min (s550f, s558g, s560b), not covered. Elevators: 1,462 waits, 9,730 sim-min (not stairs) |
+| Ladder line (one climber at a time, `Ladder.Line`) | second climber stands on the lane end | `laddershare` (on), `laddersharehh` (off) | no ladder wait line | none |
+| Spiral stairs (one lane + `SimQueue` line) | Sim waits for the whole line | `spiralshare` (on), `spiralsharehh` (off) | 0 | none |
+| Sims standing on a lane end close the portal (`DestinationPortalLocked` in the stand-and-wait) | Sim stands and replans every cycle | `sharelanes` pass, `ladderfootshoo` (on) / `ladderfootshoohh` (off), `standwaitfix(hh)` | 47 `standwait:` lines; the stair-top ones (Bunch lot, y 52.8, s534/s535/s558g/s560b) say `pass cycle 0 (4 plans)`: the people-free plans fail too, and the strand lines name a privacy situation (toilet, bath) | none: a privacy lock is a lock (`standwaitlocked(hh)` ends those waits early) |
+| A lane end closed by a footprint, discourage area or object | `NoPathToDestination` with the lanes free | `strandprobe` (diagnostic, off) | 81 `routefail strand:` lines in 10 runs, all with every lane end free: a bookshelf goal that cannot be reached (Bunch, goal 1217.2,53.9,1188.3 from three levels), a room with no room-graph link (Bunch room 13), fire scenes (Fox, Racket), a privacy lock; none closes a stair | the ladder lead, §32.2: ruled out in the forced repro |
+| Stand-and-wait at a stair top or foot | Sim stands 20 sim-min | `standwaitfix(hh)`, `simpass(hh)` (at once near a portal, §8.7) | see above | none |
+| Replans with no destination | "Replan FailedBecauseNoDestinationSpecified" | none | 190, e.g. s543c Bill Racket at the top of the stairs to a stove: lanes free, rooms 28>25>4>1 connected; the goal went away | not a stair case |
+| `PlanFromPoint` side plans | none (planning only) | none | 18,091 `PlanFromPoint ... DestinationPortalLocked`: all spot probes for NPC placement (`stand-in for a placed NPC`), fires | not a stair case |
+| Lane switch: the Sim did not get its planned lane | the game replans the approach (`GetPathToLane`) and replans after the portal (`ContinueAndPopPathAndReplan`) | `sharelanes` makes the planned lane free more often | s561: 0 of 95 stair uses, 7 of 7 ladder uses (ladders always: the slot plan) | small: one async plan after the climb |
+| Angle and entry rules | none visible: the approach ends on the lane line | `angleentry`, `angleentryhh` (off) | s561: 95 stair uses, end heading over 30 deg 0, first step over 5 deg 0, offset 0.00 m | none |
+| Pets and children | toddlers, puppies and kittens never take stairs (EA: `OnPortalStart` refuses them, they are carried); pets and toddlers never take ladders (portal flags) | none | the pet strands are fire scenes (Fox lot, `ReactToFire`, `PetRunAwayFromFire`) with both stairs free | EA design, no gap |
+| A stair walk that never ends | Sim frozen on the stairs | `stairwaitend` (off, docs/612 §2) | none | none |
+
+### 32.2 The ladder lead (docs/670 §29.3 on the combo branch) [verified, forced repro s561, Isla Paradiso new game, Collins, RO set on, `JobYield=1`]
+
+Three cycles: Omar climbs down Colonial Casa's ladder (927.3,61.0,1205.2 top) and stands at its foot, then climbs up
+again and stands 2.8 m from the top; Rosemarie stands on level 2. At 0, 3, 6, 10, 15 and 25 s of each climb a
+`StairFlowCheck plan` read `Route.IsPointRoutable` at both ends of both ladder lanes and both stair lanes for Rosemarie
+(her own route, Sims included), and after each cycle Rosemarie walked to the ground for real.
+
+- Lane ends: `A yes, B yes` on both ladder lanes in all 30 reads, with Omar on the lane end (`fp off routing`), during
+  the climb and idle at the foot or on level 2.
+- Real walks down after the climbs: 3 of 3 `route ok`, 10.50 / 10.53 / 10.56 s, `plans 3 failed 0`.
+- The test plans themselves are void: their goal (936.4,55.0,1206.5) is not routable (`goal NO`), go_here lands 0.7 m
+  away. The repro uses 936.2,55.0,1207.1 since.
+
+**Ruled out** for a climber: the ladder's down portal stays open while and after a Sim climbs either way. The
+strand of docs/670 §29.3 (combo branch) keeps an unknown cause; it was not seen in s532-s560 (no Collins strand line in 46 logs).
+
+### 32.3 One Sim alone on stairs [verified, decompiled `Sims3.Gameplay.Routing`, `Stairs`; measured s561]
+
+How the game does it: `PortalAnimateThroughAction.DoPortal` walks the approach with `RouteStartFlags.UseStopAnim` unless
+the portal is an `IPortalIgnoreStartStopAnim` (horse jumps, houseboats); the walk after a portal gets `UseStartAnim`
+while `UseStartAnimWhenExitingPortal` is true (false for horse jumps, the ocean, houseboats); the stair walk
+(`Route.StartStairTraversal`) places the Sim at the lane start facing along the lane; `HandleStairsCompleted` wakes the
+script task at once (no sleep latency); a replan after the portal only for a lane that was not the planned one.
+
+`stairflow` drops the two flags on straight stairs when the heading is within `kStairFlowDeg` (30) of the lane.
+`stairtimelog` writes one line per use. Repro part B: Rosemarie alone, up and down twice per arm, off/on/off/on.
+
+| Item (one Sim, Colonial Casa stairs) | Measured off | Measured on |
+|---|---|---|
+| approach, start of the portal action to the first step | 0.45 / 1.17 / 0.64 / 2.85 s (0.9-2.5 m) | 0.45 / 1.17 / 0.64 / 2.85-2.88 s, the same |
+| heading at the end of the approach, against the lane | 0 deg | 0 deg |
+| angle and offset left at the first step (a snap or slide) | 0 deg, 0.00 m | 0 deg, 0.00 m |
+| on the stairs (EA's animation) | 3.47 up, 3.60 down | the same |
+| heading of the walk after the stairs | 2-11 deg | the same |
+| replan after the stairs | none (`ContinueAndPopPath`) | none |
+| whole go_here, 4 walks | 10.87, 9.86, 11.47 (+ 1 failed on a door, a goal behind it) / 11.33, 10.87, 9.87, 11.46 s | 11.40, 10.76, 10.03, 11.60 / 11.39, 11.27, 9.96, 11.57 s |
+
+Ranked by visible time: the stair animation itself (3.5-3.6 s, EA's, not changed), the ladder's approach and climb (7.3
+s for 1.9 m, the climb animation, plus a replan after every climb), then nothing: the approach already ends on the lane
+line facing it, the first step needs no turn and no move, and the flags change no time at all (within 0.03 s per
+approach, trip times within the spread). The other 95 stair uses of the session: end heading over 30 deg 0, first step
+over 5 deg 0. Spiral stairs: 8 uses, all approached at over 30 deg (their walk is an interaction that turns the Sim).
+
+**Verdict.** No gap for one Sim on straight stairs at this lot: nothing to make smoother without changing the
+animation. `stairflow` is kept default off with no gain measured; whether the walk looks different without the stop
+and start animation was not checked by eye. `stairtimelog` stays as the measure. Counters in s561: uses 187, without
+the stop anim 25 (would 130), without the start anim 23 (would 123), kept 6, errors 0; no script error; `Bin pair restored`.
+
+### 32.4 Checks
+
+- `node tools/selftest/stairflow/run.ts` (13 checks), `build-fixes.ts`, `swap-stack-audit.ts` (two new swaps:
+  `FollowRouteAction.PerformRoute` with a stub, it can yield; the getter, no yield), `fix-repro-check.ts`.
+- Existing default-off stair switches: `sharelaneshh`, `laddersharehh`, `spiralsharehh`, `angleentry`, `angleentryhh`,
+  `simpasshh`, `standwaitfixhh` ran on in every storm s540-s560 (5-30 min, 10 worlds): no `sharelanes: error` line,
+  no stair lane wait left, no stair strand. Safe to turn on by those runs; `angleentry` changes nothing measurable at
+  Colonial Casa (the approach is already on the lane line).
 
 ### 26.6 Age-up kept out (2026-11-24, s542 all-on storm on Isla Paradiso, build r8b) [verified in the lines; fix built, not run in the game]
 - s542: `overlaid now: selected Omar Collins, Wave during AgeUpEx (StandingPosture)` twice during his birthday (the
@@ -2882,6 +3158,31 @@ restriction plus a portal check for autonomous routes). Audit of the household f
 - reachcache sets doors to `Nobody` for a moment and restores them in the same call (its own measurement; docs/688).
 - familybath (§44) changes the privacy situation's rule only and refuses any room the player locked.
 
+## 45. A toilet clean waits while Sims wait for the toilet (`cleandefer`, `cleandeferhh`, `cleandeferlog`; 2026-11-27, `post/cleandefer-1127`, built, default off, storm A/B s703)
+
+[verified, decompiled `Toilet.Clean`; s691 / s693 linewait lines "Clean target ToiletCheap"] Cleaning the toilet is an
+ordinary use of it: the cleaner walks to the toilet's slot, takes the toilet (or stands in its line) and other Sims
+wait behind the cleaning.
+
+Fix (`CleanDefer.cs`, rules in `CleanDeferCore.cs`): when a Sim's **own pick** to clean a toilet starts
+(`Toilet.Clean.Run`, before its walk) and other Sims wait for that toilet, the clean ends at once, quietly: no walk, no
+shrug; the Sim's autonomy picks something else and comes back to the cleaning later. Waiting means: in the toilet's
+line; the toilet as the target of a queued action; a claim or hold on it in nextplan's table (`HhHolder`, §41); or a
+household Sim at home whose bladder is at bathroomwait's level (-20). An ordered clean (the player's click, a maid's
+pushed job) is never deferred. A toilet is not deferred for more than 120 sim-min in a row (it would stay dirty in a
+house where someone always needs it). Ordering only: no autonomy weight, need or duration is changed.
+
+Scope: `cleandefer` = Sims the player does not control, `cleandeferhh` = household and selected Sims. Off = compare
+mode (`would`). Swap: `Toilet.Clean.Run`. Counters 5100-5107. Selftest `tools/selftest/cleandefer` (5 checks).
+
+**Storm s703** (see §44.3 for the set-up; arm b = planned set + familybath + cleandefer): 32 autonomous toilet
+cleans started, 31 deferred, 0 errors, 0 capped; in arm a (off) the one clean of the run hit a NullReferenceException in
+the waiters count (an empty line is null), caught by the hook and fixed before arm b. 31 of 32 is too many: almost
+all waited for "a household Sim with a bladder need at -20", which is nearly always true with 8 Sims and one toilet, so
+the toilet would only be cleaned at the 120 sim-min cap. The need now counts from EA's urgent level (-60); **that
+change is not run in game**. The toilet line was 23.3 sim-min per Sim-day in a and 17.7 in b (inside the run-to-run
+spread, §44.3), so the gain is not proven; what the run shows is that the deferral works and ends quietly.
+
 ## 42. Clashes at the dining table: the chair is held from pick to seat, the push wait ends after the grace (`seatclash`, `seatclashhh`, `seatclashlog`; 2026-11-27, `post/seatclash-1127`, built, `seatclash` + `seatclashhh` default ON since the 2026-11-28 import (push-wait part proven), `seatclasharrive` (taken-on-arrival part: holds, repick, early end of a doomed approach; not proven) own switch, default off, forced repros s702a / s702b)
 
 The player's report: "the clashing animations when getting into the table". The wait logs (linewait, standwait,
@@ -3205,3 +3506,9 @@ with the stander fix and clean-out ordering. Household fridge waits from `hhwait
   walk-throughs a 16 / b 11 / d 13 (all objects, its own rule).
 - The forced repro is the rush (Leo, Hana and Freya sent together every 4 min, player orders): their turns were kept
   (player orders are never moved).
+
+## 47. Sweep5 imports (2026-11-28, `bugfix/dalexlol-sweep5-on-1128`, 14 public PRs by Dalexlol) and the household seat snap rule
+
+Imported with Rodney's OK to switch the main switches ON: #481 gohomespot2, #668 standwaitlocked + standwaitlockedhh, #670 caspropagateoutfits / caspropagateextra / casdefaultskin / elevatorlightrig / optionsnoopapply, #674 barcloseorphan / venueintensity, #675 picnicexit / poolfailmemo / trashoutsidefallback / shuffleboardnpccap / paparazzicooldown / dishpilecap / npcstallend / objfailmemo / socialunlinkend / perfjobmissedlistener / owelevidle / streetparkinglisten (counters moved to 1926-1940), #676 fglnonescan + followerlasttry (followerlasttry for every follower, household and selected included: Rodney 2026-11-28), #677 [SwarmGuard] Enabled=1 Repair=0, #683 PlayerFirst bound, #714 slotretry, #718 DoorGen Service hooks and op 42, #737 stairflow, #749 skateloop, #774 cleandefer + cleandeferhh.
+Held OFF: fglnnearspot (#676; the pure check has no in-game verdict; NPC-only exemption kept, Rodney decides), reachcache / reachcachehh / reachcachelog (#747; 3 of 9 launches crashed in the contributor runs), stairflowhh and stairtimelog (#737), castintreset and casoccultlog (#670), slotretrylog, cleandeferlog.
+**seatsnaphh (new, ON, Rodney 2026-11-28):** seatreach's snap onto a seat slot for a household, selected or unknown-scope Sim runs only when nobody can see the Sim at BOTH points: where it stands and the seat slot (camsafe's household test: not the selected Sim, off screen, away from the camera). Either point seen: no teleport, the game's own walk. NPCs are unchanged (snap faded when seen). Pure rule `DoorSeatCore.HhSnapOk`, selftest `tools/selftest/doorseat` covers the four visibility combinations; hook `SrHhSnapOk` in DoorSeat.cs, called from blockeduse's snap step. Counters: none (a `seatreach:` log line per decision).
