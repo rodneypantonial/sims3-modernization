@@ -154677,18 +154677,25 @@
         "note": "where the Sim is after play"
       },
       {
+        "cmd": "game_state",
+        "args": {},
+        "waitS": 1,
+        "until": {"cmd": "game_state", "all": [{"path": "in_world", "equals": true}, {"path": "save_in_progress", "equals": false}], "maxS": 300},
+        "note": "gate 6a0: the game answers again after the 5 min of play (run 4: a 2 min blocked reply right here sent save_game into a pending request)"
+      },
+      {
         "cmd": "save_game",
         "args": {
-          "name": "LotsFar-gate1128"
+          "name": "LotsFar-gate1128b"
         },
-        "waitS": 5,
+        "waitS": 20,
         "until": {"cmd": "game_state", "all": [{"path": "save_in_progress", "equals": false}], "maxS": 900, "hollow": "the save never finished"},
         "note": "gate 6a: save in live mode"
       },
       {
         "cmd": "load_save",
         "args": {
-          "file": "LotsFar-gate1128.sims3",
+          "file": "LotsFar-gate1128b.sims3",
           "reload": true
         },
         "timeoutS": 900,
