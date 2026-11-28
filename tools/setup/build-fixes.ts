@@ -940,6 +940,9 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kReactOverlayHh value="False" />
     <kReactOverlayLog value="False" />
     <kReactOverlayStaleMs value="2000" />
+    <kReachCache value="True" />
+    <kReachCacheHh value="False" />
+    <kReachCacheLog value="False" />
     <kStandWaitPassCycle value="2" />
     <kStandWaitPassEvery value="3" />
     <kStandWaitSocial value="False" />
