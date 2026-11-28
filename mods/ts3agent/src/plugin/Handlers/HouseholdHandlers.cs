@@ -34,7 +34,7 @@ namespace Ts3Agent
         //   food?, music?, color?, zodiac?, voice?: A|B|C}], relations?: [{a, b, type: spouse|partner|parent|sibling|roommate}],
         //   lot?: lot id (else the most expensive vacant residential lot the funds buy that CanSupportPopulation), dry?: true,
         //   funds?: simoleons (the familyfunds cheat's effect: Household.SetFamilyFunds after creation, before the lot pick;
-        //   realism cheat, docs/181 §3.1), empty_lot?: true (a vacant empty lot, nothing to furnish: a player who builds)}
+        //   realism cheat, docs/181 §3.1), empty_lot?: true (a vacant empty lot, nothing to furnish: a player who builds; with lot: only that lot)}
         // CAS steps: SimUtils.SimCreationSpec.Instantiate (Genetics.MakeDescendant for a child of a man and a woman), the CAS
         // trait slots (TraitManager.RemoveAllElements + AddElement, age / visible / conflict / count checked like CAS), the CAS
         // favourites, zodiac and voice setters, SimDescription.LifetimeWish (DreamsAndPromisesManager.GetMajorDream must know it),
@@ -164,6 +164,7 @@ namespace Ts3Agent
                     {
                         Lot l = o as Lot;
                         if (l == null || l.IsWorldLot || !l.IsResidentialLot || l.IsApartmentLot || l.IsDormitoryLot || l.Household != null || !World.LotIsEmpty(l.LotId)) continue;
+                        if (a.Has("lot") && l.LotId != a.ULong("lot")) continue;  // empty_lot + lot: that vacant empty lot only (a far-quadrant lot of a stitched world)
                         Corners k = l.Corners;
                         Vector2 o0 = k.GetVector2Corner(Corner.Origin);
                         if (l.Cost > funds || (k.GetVector2Corner(Corner.XAxis) - o0).Length() < 15.5f || (k.GetVector2Corner(Corner.YAxis) - o0).Length() < 15.5f) continue;
