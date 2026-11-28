@@ -160,6 +160,12 @@ namespace Ts3Agent
                 {
                     // build_layout's house: the cheapest vacant empty residential lot at least 16 x 16 tiles the funds buy; nothing to furnish
                     plan = null;
+                    // as_residential + lot: that unoccupied community lot becomes residential through EA's own Lot.LotType setter (Edit Town's change-lot-type path); a stitched world's far lots are community lots
+                    if (a.Bool("as_residential", false) && a.Has("lot"))
+                    {
+                        Lot cl = LotManager.GetLot(a.ULong("lot"));
+                        if (cl != null && !cl.IsWorldLot && cl.Household == null && cl.LotType != LotType.Residential && World.LotIsEmpty(cl.LotId)) { cl.LotType = LotType.Residential; r["lot_made_residential"] = cl.Name; }
+                    }
                     foreach (object o in LotManager.AllLots)
                     {
                         Lot l = o as Lot;
