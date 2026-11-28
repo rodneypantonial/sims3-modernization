@@ -667,6 +667,7 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kPlantDormantTime value="True" />
     <kRinkExit value="True" />
     <kSurfLine value="True" />
+    <kSkateOccult value="True" />
     <kPlantRoofShelter value="True" />
     <kHarvestExtras value="True" />
     <kShroomSlots value="True" />
