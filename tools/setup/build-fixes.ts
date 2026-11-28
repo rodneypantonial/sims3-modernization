@@ -220,8 +220,8 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kShowerPeePlanHh value="False" />
     <kShowerDirty value="False" />
     <kFridgeFf value="True" />
-    <kFridgeShare value="False" />
-    <kFridgeShareHh value="False" />
+    <kFridgeShare value="True" />
+    <kFridgeShareHh value="True" />
     <kFridgeShareLog value="False" />
     <kFridgeFfUnseen value="False" />
     <kFridgeFfLog value="False" />

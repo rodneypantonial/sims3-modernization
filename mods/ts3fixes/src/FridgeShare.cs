@@ -329,7 +329,7 @@ namespace Ts3Fixes
                         && FrsTell(((long)w.ObjectId.Value) ^ ((long)head.ObjectId.Value << 1))) c[kFrsWouldShare]++;
                     return false;
                 }
-                bool unseen = sN > 0 && lN == 0 && FfUnseen(f, w, slot, FrsSide(f, 1));
+                bool unseen = !IsPlayerSim(w) && sN > 0 && lN == 0 && FfUnseen(f, w, slot, FrsSide(f, 1));  // household and selected Sims are never unseen: the on-screen (beside the slot) path
                 int d = FridgeShareCore.Share(on, FrsScope(w), othersIn, sN, lN, 0, unseen);
                 if (d == FridgeShareCore.kAtOnce || d == FridgeShareCore.kBeside)
                 {
@@ -435,7 +435,7 @@ namespace Ts3Fixes
             if (mineShort && sN + lN > 0 && FrsUsers(f, a) > 0)  // a share only next to a Sim really at it (a Sim let in that waits beside the slot is no user)
             {
                 int waiting = FrsWaiting(f, a);
-                bool unseen = sN > 0 && lN == 0 && waiting == 0 && FfUnseen(f, a, FrsSlot(f), FrsSide(f, 1));
+                bool unseen = !IsPlayerSim(a) && sN > 0 && lN == 0 && waiting == 0 && FfUnseen(f, a, FrsSlot(f), FrsSide(f, 1));  // household and selected Sims are never unseen: the on-screen (beside the slot) path
                 mode = FridgeShareCore.Share(true, true, othersIn, sN, lN, waiting, unseen);
                 if (mode == FridgeShareCore.kCapped) c[kFrsCapped]++;
                 else if (mode == FridgeShareCore.kExempt) c[kFrsExempt]++;
