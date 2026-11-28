@@ -260,9 +260,12 @@ namespace Ts3Agent
             GameSpeed prev = GF.CurrentGameSpeed;
             // read only: the active Sim is never touched; the case needs it idle (no head interaction)
             if (!TbWait(20000, delegate { return a.InteractionQueue.GetHeadInteraction() == null; })) return "skipped: active Sim never idle in 20 s";
-            sTbSetSpeed.Invoke(null, new object[] { GameSpeed.Skip, false });
-            row["speed_after_skip"] = GF.CurrentGameSpeed.ToString();
-            sTbSetSpeed.Invoke(null, new object[] { prev == GameSpeed.Skip ? GameSpeed.Normal : prev, false });
+            try
+            {
+                sTbSetSpeed.Invoke(null, new object[] { GameSpeed.Skip, false });
+                row["speed_after_skip"] = GF.CurrentGameSpeed.ToString();
+            }
+            finally { sTbSetSpeed.Invoke(null, new object[] { prev == GameSpeed.Skip ? GameSpeed.Normal : prev, false }); }  // import 2026-11-28: the speed always goes back
             return "ok";
         }
 
@@ -338,6 +341,7 @@ namespace Ts3Agent
             if (owner == null) return "skipped: no teen or older member";
             row["household"] = best.Name;
             row["owner"] = owner.FullName;
+            row["lock_before"] = bestDoor.LockType.ToString();  // import 2026-11-28: the test ends with Anybody, so it shows what it replaced
             bestDoor.SetLockTypeAndOwner(CommonDoor.tLock.SelectedActor, owner);
             try
             {
