@@ -1,6 +1,6 @@
 {
   "note": "11-28 ts3agent lot-target fix + far lot proof of concept. 11-28: Atlas 4096 m RC: first game load of the stitched world with its 461 whole lots (Atlas docs/063 §12) on main20n, P1 off; household move-in and routing past 2048 m. One job; holdOnFail.",
-  "agentPackage": "game-copy/ts3agent.package.lot-target-1128g",
+  "agentPackage": "game-copy/ts3agent.package.lot-target-1128h",
   "stopQueueOnFail": false,
   "regexCases": {
     "^physics root: 4096 -> 8192 m at 0x00FEFBCC, read back 0x46000000, \\[World8192\\] PhysicsRoot=1$": {
