@@ -13,3 +13,17 @@ Stopped: bp-lrv-on-m2 failed (stopQueueOnFail): FAIL: self check: ts3fixes error
 ## bp-lrv-on-m2 12:47 PHT: FAIL (real: lazy ret.vt returns wrong words)
 
 32 `jit: lazy ret.vt` sites compiled (the fix admits them), but Mode=2 caught 4 `Enumerator.get_Current` bodies returning a value type whose later words differ from the interpreter (e.g. word +4 compiled 00000000, interpreted 3F19999A); each was switched off for the session (8 MISMATCH lines, 4 "off for the session"). A correctness bug in the LazyRetVt / NewVt / VtOps path for multi-word value types. Not safe; the Mode=1 + reload job is not run. (The errortrapspread self check is a separate ts3fixes idle-pass check.)
+
+## 2026-11-29T05:42 UTC, build 6325fd783, jobs bp-lrv-on-m2, bp-lrv-on-m1-reload
+
+| job | start | min | result | verdict | exit | commit / private / largest free MB (before -> after) | counters changed | note |
+|---|---|---|---|---|---|---|---|---|
+| bp-lrv-on-m2 | 05:42 (13:42) | 13.5 | **FAIL** | PASS: profile 5 min, seed 12345 (rng-compare.ts)<br>ts3fixes activity: ts3fixes overwatchchain: not reached (sim 11:53 +329 min, no 03:00); ts3fixes stuckcheckasync: not reached (easpread_lots_passes rose 0: the 3 AM venue cleanup had not armed the stuck checks yet) [cut: full row in the jsonl] | 0 | 1899.6/1824.7/1773.2 -> 2042.4/1755.3/1619.6 | - | timing: invalid (job VOID: FAIL: self check: ts3fixes errortrapspread on but etspread_passes is 0 although sim time 11:53+329 min covered the after; noise medium); build: asi b93e67c95951 ts3native.asi.lazyretvt-1129d ts3native 0.36.308-lrv1129d (log ok); ts3fixes tuning 05c10aff1f60 ts3fixes.package.harness-1128 (expected game-copy/ts3fixes.package.harness-1128) [cut: full row in the jsonl]<br>sim ms/s 39.5; p99 811 ms, p99.9 2425, max 2425, >=300 102, >=1000 3 (3.0 min) |
+
+Stopped: bp-lrv-on-m2 failed (stopQueueOnFail): FAIL: self check: ts3fixes errortrapspread on but etspread_passes is 0 although sim time 11:53+329 min covered the after-load pass: fix idle, run void.
+
+## bp-lrv-on-m2 on 1129d (master + K_STINARGFP) 13:42 PHT: FAIL (harness self check, JIT counters clean)
+
+JIT side: LazyRetVt=1 with 17 get_Current rows; 32 lazy ret.vt sites compiled (Enumerator.get_Current 8 / 16 / 20 bytes, List`1.get_Item 8 / 28 bytes), Mode=2 MISMATCH 0, jitFaults 0, 0 script errors: the 1129c multi-word value-type mismatch is gone with the K_STINARGFP fix.
+
+Fail: `errortrapspread on but etspread_passes is 0 although sim time 11:53+329 min covered the after-load pass`. The 1129c run failed the same check (11:53+317) next to its MISMATCH lines, while every BP / SV yb job today (LazyRetVt off) got etspread_passes 0 -> 1 and the 1129c smoke (0 lazy ret.vt sites) also 0 -> 1. So with lazy ret.vt bodies live, ts3fixes ErrorTrapSpread checks ~530 inventories but its pass never reaches the end (c[167] never counted). Its loop iterates `inv.InventoryItems.Values` (a Dictionary value enumerator, the get_Current shape these rows compile). [inferred] LazyRetVt changes a managed result Mode=2 does not see (an exception inside the pass, or an enumerator that never ends). Held: bp-lrv-on-m1-reload not run; LazyRetVt stays default 0 and needs triage before any rerun.
