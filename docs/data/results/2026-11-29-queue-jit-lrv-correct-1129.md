@@ -1,0 +1,15 @@
+# Queue jit-lrv-correct-1129 2026-11-29
+
+Tool: `tools/harness/queue.ts` (docs/TESTING.md). Times UTC (PHT in brackets). Rows: `probe-out/queue/jit-lrv-correct-1129-2026-11-29.jsonl`.
+
+## 2026-11-29T04:47 UTC, build 9e12b05a3, jobs bp-lrv-on-m2, bp-lrv-on-m1-reload
+
+| job | start | min | result | verdict | exit | commit / private / largest free MB (before -> after) | counters changed | note |
+|---|---|---|---|---|---|---|---|---|
+| bp-lrv-on-m2 | 04:47 (12:47) | 14.1 | **FAIL** | PASS: profile 5 min, seed 12345 (rng-compare.ts)<br>ts3fixes activity: ts3fixes overwatchchain: not reached (sim 11:53 +317 min, no 03:00); ts3fixes stuckcheckasync: not reached (easpread_lots_passes rose 0: the 3 AM venue cleanup had not armed the stuck checks yet) [cut: full row in the jsonl] | 0 | 1897.8/1821.1/1782.8 -> 1957.3/1751.9/1734.9 | - | timing: invalid (job VOID: FAIL: self check: ts3fixes errortrapspread on but etspread_passes is 0 although sim time 11:53+317 min covered the after; noise medium); build: asi 121986d16cb3 ts3native.asi.lazyretvt-1129c ts3native 0.36.308-lrv1129c (log ok); ts3fixes tuning 05c10aff1f60 ts3fixes.package.harness-1128 (expected game-copy/ts3fixes.package.harness-1128) [cut: full row in the jsonl]<br>sim ms/s 39.4; p99 823 ms, p99.9 2341, max 2341, >=300 89, >=1000 2 (2.0 min) |
+
+Stopped: bp-lrv-on-m2 failed (stopQueueOnFail): FAIL: self check: ts3fixes errortrapspread on but etspread_passes is 0 although sim time 11:53+317 min covered the after-load pass: fix idle, run void | FAIL: forbidden log lines: log /jit verify MISMATCH/ 8 lines (want <= 0); log /jit verify: .* off for the session/ 4 lines (want <= 0).
+
+## bp-lrv-on-m2 12:47 PHT: FAIL (real: lazy ret.vt returns wrong words)
+
+32 `jit: lazy ret.vt` sites compiled (the fix admits them), but Mode=2 caught 4 `Enumerator.get_Current` bodies returning a value type whose later words differ from the interpreter (e.g. word +4 compiled 00000000, interpreted 3F19999A); each was switched off for the session (8 MISMATCH lines, 4 "off for the session"). A correctness bug in the LazyRetVt / NewVt / VtOps path for multi-word value types. Not safe; the Mode=1 + reload job is not run. (The errortrapspread self check is a separate ts3fixes idle-pass check.)

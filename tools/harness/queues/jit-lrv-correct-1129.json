@@ -5,7 +5,7 @@
  "jobs": [
   {
    "id": "bp-lrv-on-m2",
-   "note": "[est 15 min] [MonoJit] LazyRetVt=1 (docs/537 §35) ON with NewVt=1 + VtOps=1 + CoreModMatch=1 (RE 11-29: the hash gate and the VtOps ldelem.any.vt exit kept every site out; the 11-29 smoke compiled 0 lazy ret.vt sites with master NewVt=0: LazyRetVt alone is inert in game), BP 10 min natural play, Mode=2 (every 16th call of a compiled method re-run interpreted and compared) + Count=1 (jitcount lines). Pass: no crash, 0 script errors, version + switch read back, the new bodies compiled and entered, MISMATCH 0, faults 0. JIT is an exact speedup: household untouched = MISMATCH 0 + 0 script errors.",
+   "note": "[est 12 min] [MonoJit] LazyRetVt=1 (docs/537 §35) ON with NewVt=1 + VtOps=1 + CoreModMatch=1 (RE 11-29: the hash gate and the VtOps ldelem.any.vt exit kept every site out; the 11-29 smoke compiled 0 lazy ret.vt sites with master NewVt=0: LazyRetVt alone is inert in game), BP 5 min natural play (yb 11-29: every yield body compiled within the first ~4 min of play), Mode=2 (every 16th call of a compiled method re-run interpreted and compared) + Count=1 (jitcount lines). Pass: no crash, 0 script errors, version + switch read back, the new bodies compiled and entered, MISMATCH 0, faults 0. JIT is an exact speedup: household untouched = MISMATCH 0 + 0 script errors.",
    "asi": "game-copy/ts3native.asi.lazyretvt-1129c",
    "iniBase": "game-copy/ts3native.ini.lazyretvt-1129c",
    "fixesPackage": "game-copy/ts3fixes.package.harness-1128",
@@ -43,14 +43,14 @@
     "profile": {
      "seed": 12345,
      "noSamplers": true,
-     "minutes": 10
+     "minutes": 5
     }
    },
    "timeoutMin": 30
   },
   {
-   "id": "bp-lrv-on-m1",
-   "note": "[est 15 min] [MonoJit] LazyRetVt=1 ON in the shipped mode (Mode=1, no verify), BP 10 min: no crash, 0 script errors, no fault.",
+   "id": "bp-lrv-on-m1-reload",
+   "note": "[est 19 min] [MonoJit] LazyRetVt=1 ON in the shipped mode (Mode=1, no verify), one session: save-reload.ts plays 4 min (autopilot), saves, quits to the main menu, loads the save again and plays 2 min, twice (--native-flat needs 2 warm reload marks); JIT counters read at every mark, --native-flat fails a recompile per reload (method table / code / feature bodies grow). Pass: no crash, 0 script errors, no fault, counters flat. Folds the old M1 profile + save-matrix reload jobs (Rodney 11-29).",
    "asi": "game-copy/ts3native.asi.lazyretvt-1129c",
    "iniBase": "game-copy/ts3native.ini.lazyretvt-1129c",
    "fixesPackage": "game-copy/ts3fixes.package.harness-1128",
@@ -66,7 +66,9 @@
     "MonoJit.VtOps": 1,
     "MonoJit.CoreModMatch": 1,
     "MonoJit.Mode": 1,
-    "MonoJit.Count": 0
+    "MonoJit.Count": 0,
+    "MemDiag.Enabled": 1,
+    "UserDiag.Enabled": 1
    },
    "logRequire": {
     "^ts3native 0\\.36\\.308-lrv1129c ": 1,
@@ -83,54 +85,26 @@
    },
    "scriptErrorsMax": 0,
    "run": {
-    "profile": {
-     "seed": 12345,
-     "noSamplers": true,
-     "minutes": 10
-    }
-   },
-   "timeoutMin": 30
-  },
-  {
-   "id": "bp-lrv-reload",
-   "note": "[est 15 min] [MonoJit] LazyRetVt=1 ON: save, quit and reload (save-matrix reload case: both loads, households compared, 60 s at speed 3). Mode=1.",
-   "asi": "game-copy/ts3native.asi.lazyretvt-1129c",
-   "iniBase": "game-copy/ts3native.ini.lazyretvt-1129c",
-   "fixesPackage": "game-copy/ts3fixes.package.harness-1128",
-   "pinReason": "feature/monojit-lazyretvt-1129 (PR #569 rebased onto master 3fd078bbd): asi 0.36.308-lrv1129c, branch ini, ts3fixes + ts3agent of the harness-1128 master set",
-   "stopQueueOnFail": true,
-   "gameArgs": [
-    "-disablestoryprogression"
-   ],
-   "save": "Baseline-BP-Spring",
-   "ini": {
-    "MonoJit.LazyRetVt": 1,
-    "MonoJit.NewVt": 1,
-    "MonoJit.VtOps": 1,
-    "MonoJit.CoreModMatch": 1,
-    "MonoJit.Mode": 1,
-    "MonoJit.Count": 0
-   },
-   "logRequire": {
-    "^ts3native 0\\.36\\.308-lrv1129c ": 1,
-    "^jit: compiled ": 1,
-    "^jit: refusals by reason \\(first tick\\)": 1,
-    "OK   mono jit .*NewVt=1, ": 1
-   },
-   "logForbid": {
-    "jit verify MISMATCH": 0,
-    "jit: fault": 0,
-    "jit verify: .* off for the session": 0,
-    "^FAIL mono jit": 0
-   },
-   "scriptErrorsMax": 0,
-   "run": {
-    "matrix": [
-     "--cases",
-     "reload"
+    "script": [
+     "save-reload.ts",
+     "--world",
+     "BP",
+     "--play",
+     "4",
+     "--after",
+     "2",
+     "--cycles",
+     "2",
+     "--no-direct",
+     "--name",
+     "SaveReload-BP-lrv",
+     "--native",
+     "jitRegionKB,jitFaults,jitMismatch,jitRefused",
+     "--native-flat",
+     "jitCodeKB:1024,jitMethods:256,jitLazyBodies:64"
     ]
    },
-   "timeoutMin": 40
+   "timeoutMin": 35
   }
  ],
  "regexCases": {
