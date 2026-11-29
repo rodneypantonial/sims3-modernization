@@ -1,15 +1,15 @@
 {
- "note": "jit-ybc-stress-1129 (PREPARED, NOT RUN; docs/537 §37): crash + leak checks of [MonoJit] YieldBodiesClauses=1 on 0.36.308-ybc1129: BP crowd stress 25 min, IP crowd stress 20 min, 4 save/reload cycles with the JIT table and code counters flat (save-reload.ts --native-flat). Run after jit-ybc-correct-1129 passes. Apex + bridge; TS3_NO_PUBLISH=1; holdOnFail.",
+ "note": "worlds: BP because the clause-bearing yield bodies are the same BP targets (host corpus + yb run 2 ybrow counts); no world-specific content or known world issue, SV/IP cut (Rodney 11-29); a second world only if a target does not compile on BP. stress: BP crowd only. jit-ybc-stress-1129 (PREPARED, NOT RUN; docs/537 §37): crash + leak checks of [MonoJit] YieldBodiesClauses=1 on 0.36.308-ybc1129b: BP crowd stress 25 min, 4 save/reload cycles (one world, Rodney 11-29) with the JIT table and code counters flat (save-reload.ts --native-flat). Run after jit-ybc-correct-1129 passes. Apex + bridge; TS3_NO_PUBLISH=1; holdOnFail.",
  "agentPackage": "game-copy/ts3agent.package.harness-1128",
  "rewind": "auto",
  "jobs": [
   {
    "id": "bp-ybc-crowd-stress",
    "note": "[est 35 min] STRESS (labelled, not natural play): [MonoJit] YieldBodiesClauses=1 ON, BP 25 min, repro aut-live-crowd-view (30 spawned Sims inside the first minute, household needs maxed, the crowd sent onto the home lot every 150 s: yield-heavy interactions and Simulate / Lot updates on many Sims). Mode=1 + Count=1 (jitcount ybrow lines at save and exit). Pass: no crash, 0 script errors, no fault; watch commitMB.",
-   "asi": "game-copy/ts3native.asi.jit-ybclauses-1129",
-   "iniBase": "game-copy/ts3native.ini.jit-ybclauses-1129",
+   "asi": "game-copy/ts3native.asi.jit-ybclauses-1129b",
+   "iniBase": "game-copy/ts3native.ini.jit-ybclauses-1129b",
    "fixesPackage": "game-copy/ts3fixes.package.harness-1128",
-   "pinReason": "feature/jit-yieldbodies-clauses-1129 (PR #571 rebased onto master 3fd078bbd): asi 0.36.308-ybc1129, branch ini, ts3fixes + ts3agent of the harness-1128 master set",
+   "pinReason": "feature/jit-yieldbodies-clauses-1129 (PR #571 rebased onto master 3fd078bbd): asi 0.36.308-ybc1129b, branch ini, ts3fixes + ts3agent of the harness-1128 master set",
    "stopQueueOnFail": true,
    "gameArgs": [
     "-disablestoryprogression"
@@ -22,7 +22,7 @@
     "MonoJit.Count": 1
    },
    "logRequire": {
-    "^ts3native 0\\.36\\.308-ybc1129 ": 1,
+    "^ts3native 0\\.36\\.308-ybc1129b ": 1,
     "^jit: compiled ": 1,
     "^jit: refusals by reason \\(first tick\\)": 1,
     "YieldBodies=1, \\d+ rows; .*YieldBodiesClauses=1 \\(\\d+ clause rows": 1
@@ -45,53 +45,12 @@
    "timeoutMin": 50
   },
   {
-   "id": "ip-ybc-crowd-stress",
-   "note": "[est 30 min] STRESS: the same crowd repro on Isla Paradiso, [MonoJit] YieldBodiesClauses=1 ON, 20 min, Mode=1.",
-   "asi": "game-copy/ts3native.asi.jit-ybclauses-1129",
-   "iniBase": "game-copy/ts3native.ini.jit-ybclauses-1129",
-   "fixesPackage": "game-copy/ts3fixes.package.harness-1128",
-   "pinReason": "feature/jit-yieldbodies-clauses-1129 (PR #571 rebased onto master 3fd078bbd): asi 0.36.308-ybc1129, branch ini, ts3fixes + ts3agent of the harness-1128 master set",
-   "stopQueueOnFail": true,
-   "gameArgs": [
-    "-disablestoryprogression"
-   ],
-   "save": "Baseline-IP-Spring",
-   "ini": {
-    "MonoJit.YieldBodies": 1,
-    "MonoJit.YieldBodiesClauses": 1,
-    "MonoJit.Mode": 1,
-    "MonoJit.Count": 0
-   },
-   "logRequire": {
-    "^ts3native 0\\.36\\.308-ybc1129 ": 1,
-    "^jit: compiled ": 1,
-    "^jit: refusals by reason \\(first tick\\)": 1,
-    "YieldBodies=1, \\d+ rows; .*YieldBodiesClauses=1 \\(\\d+ clause rows": 1
-   },
-   "logForbid": {
-    "jit verify MISMATCH": 0,
-    "jit: fault": 0,
-    "jit verify: .* off for the session": 0,
-    "^FAIL mono jit": 0
-   },
-   "scriptErrorsMax": 0,
-   "run": {
-    "profile": {
-     "seed": 12345,
-     "noSamplers": true,
-     "minutes": 20,
-     "repro": "aut-live-crowd-view"
-    }
-   },
-   "timeoutMin": 45
-  },
-  {
    "id": "bp-ybc-reload-leak",
    "note": "[est 60 min] LEAK + save/load: [MonoJit] YieldBodiesClauses=1 ON, save-reload.ts 4 menu-route reload cycles (5 min play before, 5 min after each), JIT counters read at every mark; --native-flat fails the run when the code in use (jitCodeKB), the method table (jitMethods) or the feature's own body count grow from the first warm mark to the last beyond the slack (a recompile per reload = a leak). Needs [MemDiag] + [UserDiag].",
-   "asi": "game-copy/ts3native.asi.jit-ybclauses-1129",
-   "iniBase": "game-copy/ts3native.ini.jit-ybclauses-1129",
+   "asi": "game-copy/ts3native.asi.jit-ybclauses-1129b",
+   "iniBase": "game-copy/ts3native.ini.jit-ybclauses-1129b",
    "fixesPackage": "game-copy/ts3fixes.package.harness-1128",
-   "pinReason": "feature/jit-yieldbodies-clauses-1129 (PR #571 rebased onto master 3fd078bbd): asi 0.36.308-ybc1129, branch ini, ts3fixes + ts3agent of the harness-1128 master set",
+   "pinReason": "feature/jit-yieldbodies-clauses-1129 (PR #571 rebased onto master 3fd078bbd): asi 0.36.308-ybc1129b, branch ini, ts3fixes + ts3agent of the harness-1128 master set",
    "stopQueueOnFail": true,
    "gameArgs": [
     "-disablestoryprogression"
@@ -106,7 +65,7 @@
     "UserDiag.Enabled": 1
    },
    "logRequire": {
-    "^ts3native 0\\.36\\.308-ybc1129 ": 1,
+    "^ts3native 0\\.36\\.308-ybc1129b ": 1,
     "^jit: compiled ": 1,
     "^jit: refusals by reason \\(first tick\\)": 1,
     "YieldBodies=1, \\d+ rows; .*YieldBodiesClauses=1 \\(\\d+ clause rows": 1
@@ -142,13 +101,13 @@
   }
  ],
  "regexCases": {
-  "^ts3native 0\\.36\\.308-ybc1129 ": {
+  "^ts3native 0\\.36\\.308-ybc1129b ": {
    "match": [
-    "ts3native 0.36.308-ybc1129 2026-11-29 12:00:00"
+    "ts3native 0.36.308-ybc1129b 2026-11-29 12:00:00"
    ],
    "noMatch": [
     "ts3native 0.36.308-sweep5 2026-11-29 07:40:09",
-    "ts3native 0.36.308-ybc1129x 2026-11-29 12:00:00"
+    "ts3native 0.36.308-ybc1129bx 2026-11-29 12:00:00"
    ]
   },
   "jit verify MISMATCH": {
