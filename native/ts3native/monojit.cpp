@@ -158,7 +158,8 @@ static const int JIT_HOT_POS = 1792, JIT_HOT_WORDS = 4096;  // Motive.UpdateMoti
 static const int JIT_YB_POS = 1024, JIT_YB_WORDS = 4096;
 // §37: the three clause keys (1194 IL instructions) + 25%
 static const int JIT_YBC_POS = 1536, JIT_YBC_WORDS = 6144;
-static int g_jitHotPos;              // positions held with the reserve
+static int g_jitHotPos;              // positions held with the reserve (shrinks by each settled key's share, review 11-29)
+static int g_jitHotPosY, g_jitHotPosYb;  // one YRows key's / one yield-body key's share of g_jitHotPos
 static const char* JitYbKey(const char* full) {  // the yield-body row key this method name ends in (YieldBodies=1), else NULL
     for (int i = 0; g_jitYb && i < g_jitYbRowCnt; i++) if (JitYEnds(full, g_jitYbRowP[i].key)) return g_jitYbRowP[i].key;
     return NULL;
@@ -787,7 +788,7 @@ static void EmitExit(Em& e, const unsigned short* ip, DWORD op, bool ret) {
     if (g_jcn) JcnExitSite(e, ip, op);
     if (g_jcn && g_jitYbNow) {  // docs/537 §36 R-4 (count mode only): exits of the yield bodies, and the yield opcodes among them
         e.incAbs(&ts3native_counters.jitYbExits);
-        e.incAbs(!strncmp(JcnOpName(op), "ret", 3) ? &g_jcn->ybRet[g_jitMethN] : &g_jcn->ybEx[g_jitMethN]);  // as the site loop splits them
+        e.incAbs(ret ? &g_jcn->ybRet[g_jitMethN] : &g_jcn->ybEx[g_jitMethN]);  // K_RET (ret, ret.void, ret.vt); rethrow is an other exit (review 11-29)
         if (op >= 0x1A6 && op <= 0x1A8) e.incAbs(&ts3native_counters.jitYbYieldExits), e.incAbs(&g_jcn->ybYld[g_jitMethN]);
     }
     e.b(0xBF); e.d((DWORD)(uintptr_t)ip);   // mov edi, ip
@@ -1464,7 +1465,7 @@ static bool JitHotHold() {
     if (g_jitHotT0 && (LONG)(GetTickCount() - g_jitHotT0) > (LONG)JIT_HOT_DEADLINE_MS) {  // signed: T0 is the tick | 1, one ahead on an even tick
         Log("jit: HotReserve released (deadline: %d YRows keys not transformed %lu s after the first held compile) at code region %lu of %ld KB, %d methods; general compiles held back: %ld",
             g_jitHotPend, JIT_HOT_DEADLINE_MS / 1000, (unsigned long)(g_jitCodeUsed >> 10), ts3native_counters.jitRegionKB, g_jitMethN, ts3native_counters.jitHotHeld);
-        g_jitHotPend = 0, g_jitHotBytes = 0, ts3native_counters.jitHotKB = 0;
+        g_jitHotPend = 0, g_jitHotBytes = 0, g_jitHotPos = 0, ts3native_counters.jitHotKB = 0;
         return false;
     }
     return true;
@@ -3213,9 +3214,15 @@ static void JitRefSummary(const char* when) {
 static void JitHotSettle(const char* name, const char* why) {
     const char* key = JitHotKey(name);
     if (!key || (why && !strcmp(why, "another thread"))) return;
+    // review 11-29: a hash refusal (e.g. the alias stub under a ts3fixes swap: Sim.DoInteraction before Sim.DoOrig) is not this key's
+    // last word, the matching body can still come: settle only on a compile or a refusal of a hash-known body (the deadline covers the rest)
+    if (why && !strcmp(why, "the IL hash is not a known one")) return;
     for (int i = 0; i < 16; i++) if (g_jitHotSettled[i] && !strcmp(g_jitHotSettled[i], key)) return;
     for (int i = 0; i < 16; i++) if (!g_jitHotSettled[i]) { g_jitHotSettled[i] = key; break; }
+    g_jitHotPos -= JitYbKey(name) ? g_jitHotPosYb : g_jitHotPosY;  // review 11-29: the settled key's positions go back to general compiles
+    if (g_jitHotPos < 0) g_jitHotPos = 0;
     if (--g_jitHotPend > 0) return;
+    g_jitHotPos = 0;
     Log("jit: HotReserve released (%s %s%s) at code region %lu of %ld KB, %d methods; general compiles held back: %ld", name, why ? "refused: " : "compiled",
         why ? why : "", (unsigned long)(g_jitCodeUsed >> 10), ts3native_counters.jitRegionKB, g_jitMethN, ts3native_counters.jitHotHeld);
     g_jitHotBytes = 0, ts3native_counters.jitHotKB = 0;
@@ -3223,7 +3230,7 @@ static void JitHotSettle(const char* name, const char* why) {
 // docs/537 §32: [MonoJit] HotReserve (default 1) with YRows=1: the room JitCompile's bound asks for one Y body under this session's
 // Direct / Count switches (Direct + Count=1: 1800 KB; Direct only: 1352 KB; neither: 456 KB), at most half the region
 static void JitHotInit(const wchar_t* ini) {
-    g_jitHotPend = 0, g_jitHotBytes = 0, g_jitHotNow = false, g_jitHotT0 = 0, g_jitHotPos = 0;
+    g_jitHotPend = 0, g_jitHotBytes = 0, g_jitHotNow = false, g_jitHotT0 = 0, g_jitHotPos = 0, g_jitHotPosY = 0, g_jitHotPosYb = 0;
     memset(g_jitHotSettled, 0, sizeof(g_jitHotSettled));
     if ((!g_jitYRows && !g_jitYb) || !GetPrivateProfileIntW(L"MonoJit", L"HotReserve", 1, ini)) return;
     for (int i = 0; g_jitYRows && i < g_jitYRowCnt; i++) {
@@ -3240,9 +3247,9 @@ static void JitHotInit(const wchar_t* ini) {
     if (g_jitHotPend > 16) g_jitHotPend = 16;  // g_jitHotSettled's size; kJitYRows has one key, kJitYbRows five, kJitYbcRows three
     if (!g_jitHotPend) return;
     const size_t per = (g_jitLazy ? 768 : 256) + (g_jcn ? 256 : 0);  // JitCompile's bound per position
-    if (yKeys) g_jitHotBytes = per * JIT_HOT_POS + 2 * JIT_HOT_WORDS + 512, g_jitHotPos = JIT_HOT_POS;
+    if (yKeys) g_jitHotBytes = per * JIT_HOT_POS + 2 * JIT_HOT_WORDS + 512, g_jitHotPos = JIT_HOT_POS, g_jitHotPosY = JIT_HOT_POS / yKeys;
     const int ybPos = JIT_YB_POS + (g_jitYbc ? JIT_YBC_POS : 0), ybWords = JIT_YB_WORDS + (g_jitYbc ? JIT_YBC_WORDS : 0);  // §37: the clause keys' room too
-    if (g_jitHotPend > yKeys) g_jitHotBytes += per * ybPos + 2 * ybWords + 512 * (g_jitHotPend - yKeys), g_jitHotPos += ybPos;
+    if (g_jitHotPend > yKeys) g_jitHotBytes += per * ybPos + 2 * ybWords + 512 * (g_jitHotPend - yKeys), g_jitHotPos += ybPos, g_jitHotPosYb = ybPos / (g_jitHotPend - yKeys);
     if (g_jitHotBytes > g_jitCodeBytes / 2) g_jitHotBytes = g_jitCodeBytes / 2;
     ts3native_counters.jitHotKB = (LONG)(g_jitHotBytes >> 10);
     Log("OK   mono jit hot reserve (docs/537 §32): HotReserve=1, %lu KB of the %lu KB region, %d method slots, %d positions held for %d %s keys until they compile",

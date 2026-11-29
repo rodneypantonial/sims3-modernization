@@ -30,3 +30,17 @@ Stopped: bp-ybc-on-m1-reload failed (stopQueueOnFail): FAIL: native-flat: 1 warm
 | job | start | min | result | verdict | exit | commit / private / largest free MB (before -> after) | counters changed | note |
 |---|---|---|---|---|---|---|---|---|
 | bp-ybc-on-m1-reload | 04:32 (12:32) | 12.2 | PASS | PASS: C:\Users\rodne\IdeaProjects\sims-3-modernization\.claude\worktrees\jit-ybclauses-1129\probe-out\save-reload\BP-play-2026-11-29T0434Z.json<br>PASS: repro events fired<br>PASS: no forbidden log lines<br>PASS: 0 new script errors (max 0, 2 known EA ignored) | 0 | 1782.9/1714.7/1834 -> 2092.6/2043.8/1350.4 | - | timing: invalid (noise high; correctness-only tool ProbeSnap.CallSites); build: asi 957a26d256f8 ts3native.asi.jit-ybclauses-1129c ts3native 0.36.308-ybc1129c (log ok); ts3fixes tuning 05c10aff1f60 ts3fixes.package.harness-1128 (expected game-copy/ts3fixes.package.harness-1128); noise: high (other apps 19.4% of game CPUs); others on game CPUs 19.4%; clock avg/min 4015/3708 MHz [cut: full row in the jsonl] |
+
+## 2026-11-29T05:06 UTC, build 438bcc897, jobs bp-ybc-on-m1-reload
+
+| job | start | min | result | verdict | exit | commit / private / largest free MB (before -> after) | counters changed | note |
+|---|---|---|---|---|---|---|---|---|
+| bp-ybc-on-m1-reload | 05:06 (13:06) | 12.5 | **FAIL** | PASS: C:\Users\rodne\IdeaProjects\sims-3-modernization\.claude\worktrees\jit-ybclauses-1129\probe-out\save-reload\BP-play-2026-11-29T0508Z.json<br>PASS: repro events fired<br>PASS: no forbidden log lines<br>REPORT: ErrorTrap correction lines (not a FAIL, data loss to review): 0 SimDescription Removed, 1 Destroyed: Sims3 [cut: full row in the jsonl] | 0 | 1873.1/1720.8/1782.1 -> 2039.6/1991.8/1465.9 | - | timing: invalid (job FAIL: FAIL: 1 new script errors (max 0, 2 known EA ignored): ScriptError_LAPTOP-M15__11-29-2026__13-16-21__3912ADAF.xml; noise high; correctness-only tool ProbeSnap.CallSites); build: asi 2edae5aaf321 ts3native.asi.jit-ybclauses-1129d ts3native 0.36.308-ybc1129d (log ok) [cut: full row in the jsonl] |
+
+Stopped: bp-ybc-on-m1-reload failed (stopQueueOnFail): FAIL: 1 new script errors (max 0, 2 known EA ignored): ScriptError_LAPTOP-M15__11-29-2026__13-16-21__3912ADAF.xml.
+
+## bp-ybc-on-m1-reload on 1129d (review fixes) 13:06 PHT: FAIL, 1 new script error
+
+JIT side clean: all 8 yield-body keys compiled (3 clause keys: SimUpdate.Simulate, Motive.UpdateMotiveBuffs, Lot.ReactOrig = UpdateReactions under the ts3fixes swap), HotReserve released at ReactOrig, jitFaults 0 / jitMismatch 0 / jitYbMeth 8 / jitYbcMeth 3 at every mark (flat).
+
+Script error signature (to match later): `System.NullReferenceException` at `#0: 0x002a0 callvirt in Sims3.Gameplay.Autonomy.Motives:CreateOrig (Sim, InteractionScorer)` <- `#1: 0x0008f Ts3Fixes.Fixes+MotivesHook:CreateMotives` <- `#2: 0x000a0 Sim:CreOrig` <- `#3: 0x0001d Ts3Fixes.Fixes+IpSimHook:OnCreation` <- `GameObject:InitOrig` <- `ScriptProxy:SetLogic/CreateLogic`; 6 s after the second in-session reload finished; object a child Sim with No Household and `SimDescription Valid: False` (ScriptError ...13-16-21__3912ADAF). Neither Motives.CreateOrig nor MotivesHook was JIT-compiled. Seen once in the last 60 ScriptError files. Open: the build lacked the master K_STINARGFP lazy-body fix (151108230), so the rerun is on yb/ybc rebased onto it.
