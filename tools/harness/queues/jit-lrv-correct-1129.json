@@ -101,7 +101,7 @@
      "--native",
      "jitRegionKB,jitFaults,jitMismatch,jitRefused",
      "--native-flat",
-     "jitCodeKB:1024,jitMethods:256,jitLazyBodies:64",
+     "jitCodeKB:1024,jitMethods:256,jitLazyBodies:256",
      "--fixes-on",
      "errortrapspreaddiag",
      "--fixes-report",

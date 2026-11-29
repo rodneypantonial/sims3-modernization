@@ -73,6 +73,11 @@ function selfCheck() {
   assert.deepEqual(flatFails(ms, 'k:29'), ['native-flat k: 100 at sr-reload10 -> 130 at sr-reload10-3 (+30 > 29)']);
   assert.equal(flatFails(ms, 'q:5')[0], 'native-flat q: no value at sr-reload10 / sr-reload10-3');
   assert.equal(flatFails({ 'sr-reload10': mk({ k: 1 }) }, 'k:0')[0], 'native-flat: 1 warm reload marks (need --cycles >= 2)');
+  // bp-lrv-on-m1-reload 11-29 (LazyRetVt): lazy bodies are compiled methods (one cell a method, capped by MaxMethods), so their slack
+  // is jitMethods' 256; the real warm-window marks pass with it and failed with the old 64
+  const lrv = { 'sr-reload10': mk({ jitMethods: 6864, jitLazyBodies: 5822 }), 'sr-reload10-2': mk({ jitMethods: 7009, jitLazyBodies: 5958 }) };
+  assert.deepEqual(flatFails(lrv, 'jitMethods:256,jitLazyBodies:256'), []);
+  assert.equal(flatFails(lrv, 'jitLazyBodies:64')[0], 'native-flat jitLazyBodies: 5822 at sr-reload10 -> 5958 at sr-reload10-2 (+136 > 64)');
   console.log('save-reload self-check ok');
 }
 
