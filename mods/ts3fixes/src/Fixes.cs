@@ -2128,7 +2128,7 @@ namespace Ts3Fixes
                 case "overwatchchain": return Instantiator.kOverwatchChain;
                 case "overwatchspreadverify": case "overwatchspreadfakeupstream": return false; // test runs only
                 case "errortrapspread": return Instantiator.kErrorTrapSpread;
-                case "errortrapspreadverify": case "errortrapspreadfakeupstream": return false; // test runs only
+                case "errortrapspreadverify": case "errortrapspreadfakeupstream": case "errortrapspreaddiag": return false; // test runs only
                 case "autledger": return false; // ledger probe switch (docs/51 mono ledger): test runs only
                 case "unseenenv": return Instantiator.kUnseenEnvThrottle;
                 case "unseenmotives": return Instantiator.kUnseenMotiveThrottle;
