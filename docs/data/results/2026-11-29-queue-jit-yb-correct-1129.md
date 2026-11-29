@@ -30,3 +30,24 @@ Stopped 2026-11-29 10:45 PHT by PID (queue 63600, TS3W 9080) via track.ts stop o
 | bp-yb-on-m1 | 02:43 (10:43) | 12.2 | PASS | PASS: profile 10 min, seed 12345 (rng-compare.ts)<br>ts3fixes activity: owchain_alarms 0->4, owspread_types_run 0->80, stuckcheckasync_queued 0->315, stuckcheckasync_run 0->314, etspread_passes 0->1, stuckcheck_noplan 0->209, stuckcheck_notstuck 0->61, stuckcheck_rearmed 0->43, stuckcheck_reset 0->7<br>PASS: repro events fired<br>PASS: no forbidden log lines<br>PASS: 0 new script errors (max 0) | 0 | 1810.6/1712.9/1828.9 -> 2064/1996.1/1435.7 | - | timing: invalid (noise medium); build: asi 58de431d3077 ts3native.asi.jit-yieldbodies-1129b ts3native 0.36.308-yb1129b (log ok); ts3fixes tuning 05c10aff1f60 ts3fixes.package.harness-1128 (expected game-copy/ts3fixes.package.harness-1128); noise: medium (other CPUs 58.0% busy); others on game CPUs 0.3% (apps; incl. kernel 8.4%); clock avg/min 4061/3877 MHz [cut: full row in the jsonl]<br>sim ms/s 158.6; p99 68 ms, p99.9 128, max 293, >=300 0, >=1000 0 (6.3 min) |
 
 Paused after bp-yb-on-m1 (AI usage 5h - | 7d 80% (reset 14:00 PHT) | read 4 min ago); resume with `--from bp-yb-reload`.
+
+## 2026-11-29T03:15 UTC, build 076ff8946, jobs bp-yb-reload
+
+| job | start | min | result | verdict | exit | commit / private / largest free MB (before -> after) | counters changed | note |
+|---|---|---|---|---|---|---|---|---|
+| bp-yb-reload | 03:15 (11:15) | 2.4 | PASS | == reload: paused: save all off, then all on; load each (two restarts): households match, 60 s at speed 3, game alive; FAIL only on ScriptErrors with ON that OFF does not have<br>reload: PENDING (reload commands above)<br>summary: 0 cases, 0 passed, 0 failed, pending: reload<br>PASS: repro events fired<br>PASS: no forbidden log lines<br>PASS: 0 new script errors (max 0) | 0 | 1805.2/1701.2/1826.4 -> 1829.5/1601.3/1826.4 | - | timing: invalid (noise high; correctness-only tool ProbeSnap.CallSites); build: asi 4b4735ab4068 ts3native.asi.jit-yieldbodies-1129c ts3native 0.36.308-yb1129c (log ok); ts3fixes tuning 05c10aff1f60 ts3fixes.package.harness-1128 (expected game-copy/ts3fixes.package.harness-1128); noise: high (other apps 16.1% of game CPUs); others on game CPUs 16.1%; clock avg/min 4086/4057 MHz [cut: full row in the jsonl] |
+
+## bp-yb-reload 11:18 PHT: HOLLOW PASS (no data)
+
+The save-matrix reload case printed `reload: PENDING` and `summary: 0 cases` (the two restarts never ran): queue.ts ran the restarts only for `saveMatrix.fixes: "shipped"` jobs and rowed a plain `run.matrix` reload job PASS. Fixed in queue.ts (restarts for any matrix job whose run left the reload PENDING); rerun below.
+
+## 2026-11-29T03:19 UTC, build 076ff8946, jobs bp-yb-reload
+
+| job | start | min | result | verdict | exit | commit / private / largest free MB (before -> after) | counters changed | note |
+|---|---|---|---|---|---|---|---|---|
+
+## 2026-11-29T03:20 UTC, build 076ff8946, jobs bp-yb-reload
+
+| job | start | min | result | verdict | exit | commit / private / largest free MB (before -> after) | counters changed | note |
+|---|---|---|---|---|---|---|---|---|
+| bp-yb-reload | 03:20 (11:20) | 8.3 | PASS | == reload: paused: save all off, then all on; load each (two restarts): households match, 60 s at speed 3, game alive; FAIL only on ScriptErrors with ON that OFF does not have<br>reload off: reload: PASS<br>reload off: summary: 1 cases, 1 passed, 0 failed<br>PASS: repro events fired<br>PASS: no forbidden log lines<br>PASS: 0 new script errors (max 0) | 0 | 1812.3/1715.7/1832.3 -> 1834.9/1610.6/1832.3 | - | timing: invalid (noise high; correctness-only tool ProbeSnap.CallSites); build: asi 4b4735ab4068 ts3native.asi.jit-yieldbodies-1129c ts3native 0.36.308-yb1129c (log ok); ts3fixes tuning 05c10aff1f60 ts3fixes.package.harness-1128 (expected game-copy/ts3fixes.package.harness-1128); noise: high (other apps 19.3% of game CPUs); others on game CPUs 19.3%; clock avg/min 4086/3698 MHz [cut: full row in the jsonl] |

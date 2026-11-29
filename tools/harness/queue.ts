@@ -4135,8 +4135,9 @@ for (const [n, j] of jobs.entries()) {
       Object.assign(row, { exitCode: r.code, verdict: silentFail(r.code, r.out, r.timedOut), timedOut: r.timedOut });
       const lost = r.timedOut || stall ? '' : await childLost(basename(args[0], '.ts'), r, closeLost, s => log(`${j.id}: ${s}`));
       if (lost) row.error = lost;
-      // release mode: the matrix's reload case runs here (two restarts, as its printed commands), not by hand
-      if (j.saveMatrix?.fixes === 'shipped' && !lost && !r.timedOut && !stall && /\breload: PENDING/.test(r.out)) {
+      // the matrix's reload case runs here (two restarts, as its printed commands), not by hand: release mode and any other matrix job
+      // (2026-11-29 bp-yb-reload: a plain run.matrix reload job left PENDING and was rowed PASS)
+      if (j.run.matrix && !lost && !r.timedOut && !stall && /\breload: PENDING/.test(r.out)) {
         afterRun = { mem: await get('memory'), native: await get('native') }; // the matrix load's numbers, not the reload loads'
         if (existsSync(LOG)) { const f = join(OUT, `${queueName}-${date}-${j.id}-${t0.slice(11, 16).replace(':', '')}-matrix-ts3native.log`); copyFileSync(LOG, f); row.phaseLogs = [...(row.phaseLogs ?? []), f]; }
         const pend = JSON.parse(readFileSync(join(ROOT, 'probe-out', 'save-matrix', 'reload-pending.json'), 'utf8'));
