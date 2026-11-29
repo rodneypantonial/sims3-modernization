@@ -978,6 +978,78 @@ namespace MonoHostTest
             return s;
         }
     }
+    public static class JitKI8
+    {
+        static readonly long[] V = new long[] { 0L, 1L, -1L, 2L, long.MaxValue, long.MinValue, long.MinValue + 1, 0x7FFFFFFFL, 0x80000000L, 0xFFFFFFFFL,
+            0x100000000L, 0x7FFFFFFFFFFFFFFEL, 0x500000007L, 0x600000007L, unchecked((long)0xFFFFFFFF00000007UL), 7L, unchecked((long)0x8000000000000007UL),
+            0x7FFFFFFF00000000L, unchecked((long)0xFFFFFFFF00000000UL), unchecked((long)0x80000000FFFFFFFFUL) };
+        static int S(long a, long b)
+        {
+            int r = 0; ulong ua = (ulong)a, ub = (ulong)b;
+            if (a == b) r |= 1; if (a != b) r |= 2; if (a < b) r |= 4; if (a >= b) r |= 8; if (a > b) r |= 16; if (a <= b) r |= 32;
+            if (ua < ub) r |= 64; if (ua >= ub) r |= 128; if (ua > ub) r |= 256; if (ua <= ub) r |= 512;
+            if (a == 0x100000000L) r |= 1024; if (a < -0x100000001L) r |= 2048; if (ua > 0x8000000000000000UL) r |= 4096;
+            return r;
+        }
+        static int L(long a, long b)
+        {
+            int r = 1; ulong ua = (ulong)a, ub = (ulong)b;
+            if (a == b) { r = r * 31 + (int)(a >> 1) + 3; r = r * 31 + (int)(a >> 2) + 10; r = r * 31 + (int)(a >> 3) + 17; r = r * 31 + (int)(a >> 4) + 24; r = r * 31 + (int)(a >> 5) + 31; r = r * 31 + (int)(a >> 6) + 38; r = r * 31 + (int)(a >> 7) + 45; r = r * 31 + (int)(a >> 8) + 52; r = r * 31 + (int)(a >> 9) + 59; r = r * 31 + (int)(a >> 10) + 66; r = r * 31 + (int)(a >> 11) + 73; r = r * 31 + (int)(a >> 12) + 80; }
+            if (a != b) { r = r * 31 + (int)(b >> 1) + 3; r = r * 31 + (int)(b >> 2) + 10; r = r * 31 + (int)(b >> 3) + 17; r = r * 31 + (int)(b >> 4) + 24; r = r * 31 + (int)(b >> 5) + 31; r = r * 31 + (int)(b >> 6) + 38; r = r * 31 + (int)(b >> 7) + 45; r = r * 31 + (int)(b >> 8) + 52; r = r * 31 + (int)(b >> 9) + 59; r = r * 31 + (int)(b >> 10) + 66; r = r * 31 + (int)(b >> 11) + 73; r = r * 31 + (int)(b >> 12) + 80; }
+            if (a < b) { r = r * 31 + (int)(a >> 1) + 3; r = r * 31 + (int)(a >> 2) + 10; r = r * 31 + (int)(a >> 3) + 17; r = r * 31 + (int)(a >> 4) + 24; r = r * 31 + (int)(a >> 5) + 31; r = r * 31 + (int)(a >> 6) + 38; r = r * 31 + (int)(a >> 7) + 45; r = r * 31 + (int)(a >> 8) + 52; r = r * 31 + (int)(a >> 9) + 59; r = r * 31 + (int)(a >> 10) + 66; r = r * 31 + (int)(a >> 11) + 73; r = r * 31 + (int)(a >> 12) + 80; }
+            if (a >= b) { r = r * 31 + (int)(b >> 1) + 3; r = r * 31 + (int)(b >> 2) + 10; r = r * 31 + (int)(b >> 3) + 17; r = r * 31 + (int)(b >> 4) + 24; r = r * 31 + (int)(b >> 5) + 31; r = r * 31 + (int)(b >> 6) + 38; r = r * 31 + (int)(b >> 7) + 45; r = r * 31 + (int)(b >> 8) + 52; r = r * 31 + (int)(b >> 9) + 59; r = r * 31 + (int)(b >> 10) + 66; r = r * 31 + (int)(b >> 11) + 73; r = r * 31 + (int)(b >> 12) + 80; }
+            if (a > b) { r = r * 31 + (int)(a >> 1) + 3; r = r * 31 + (int)(a >> 2) + 10; r = r * 31 + (int)(a >> 3) + 17; r = r * 31 + (int)(a >> 4) + 24; r = r * 31 + (int)(a >> 5) + 31; r = r * 31 + (int)(a >> 6) + 38; r = r * 31 + (int)(a >> 7) + 45; r = r * 31 + (int)(a >> 8) + 52; r = r * 31 + (int)(a >> 9) + 59; r = r * 31 + (int)(a >> 10) + 66; r = r * 31 + (int)(a >> 11) + 73; r = r * 31 + (int)(a >> 12) + 80; }
+            if (a <= b) { r = r * 31 + (int)(b >> 1) + 3; r = r * 31 + (int)(b >> 2) + 10; r = r * 31 + (int)(b >> 3) + 17; r = r * 31 + (int)(b >> 4) + 24; r = r * 31 + (int)(b >> 5) + 31; r = r * 31 + (int)(b >> 6) + 38; r = r * 31 + (int)(b >> 7) + 45; r = r * 31 + (int)(b >> 8) + 52; r = r * 31 + (int)(b >> 9) + 59; r = r * 31 + (int)(b >> 10) + 66; r = r * 31 + (int)(b >> 11) + 73; r = r * 31 + (int)(b >> 12) + 80; }
+            if (ua < ub) { r = r * 31 + (int)(a >> 1) + 3; r = r * 31 + (int)(a >> 2) + 10; r = r * 31 + (int)(a >> 3) + 17; r = r * 31 + (int)(a >> 4) + 24; r = r * 31 + (int)(a >> 5) + 31; r = r * 31 + (int)(a >> 6) + 38; r = r * 31 + (int)(a >> 7) + 45; r = r * 31 + (int)(a >> 8) + 52; r = r * 31 + (int)(a >> 9) + 59; r = r * 31 + (int)(a >> 10) + 66; r = r * 31 + (int)(a >> 11) + 73; r = r * 31 + (int)(a >> 12) + 80; }
+            if (ua >= ub) { r = r * 31 + (int)(b >> 1) + 3; r = r * 31 + (int)(b >> 2) + 10; r = r * 31 + (int)(b >> 3) + 17; r = r * 31 + (int)(b >> 4) + 24; r = r * 31 + (int)(b >> 5) + 31; r = r * 31 + (int)(b >> 6) + 38; r = r * 31 + (int)(b >> 7) + 45; r = r * 31 + (int)(b >> 8) + 52; r = r * 31 + (int)(b >> 9) + 59; r = r * 31 + (int)(b >> 10) + 66; r = r * 31 + (int)(b >> 11) + 73; r = r * 31 + (int)(b >> 12) + 80; }
+            if (ua > ub) { r = r * 31 + (int)(a >> 1) + 3; r = r * 31 + (int)(a >> 2) + 10; r = r * 31 + (int)(a >> 3) + 17; r = r * 31 + (int)(a >> 4) + 24; r = r * 31 + (int)(a >> 5) + 31; r = r * 31 + (int)(a >> 6) + 38; r = r * 31 + (int)(a >> 7) + 45; r = r * 31 + (int)(a >> 8) + 52; r = r * 31 + (int)(a >> 9) + 59; r = r * 31 + (int)(a >> 10) + 66; r = r * 31 + (int)(a >> 11) + 73; r = r * 31 + (int)(a >> 12) + 80; }
+            if (ua <= ub) { r = r * 31 + (int)(b >> 1) + 3; r = r * 31 + (int)(b >> 2) + 10; r = r * 31 + (int)(b >> 3) + 17; r = r * 31 + (int)(b >> 4) + 24; r = r * 31 + (int)(b >> 5) + 31; r = r * 31 + (int)(b >> 6) + 38; r = r * 31 + (int)(b >> 7) + 45; r = r * 31 + (int)(b >> 8) + 52; r = r * 31 + (int)(b >> 9) + 59; r = r * 31 + (int)(b >> 10) + 66; r = r * 31 + (int)(b >> 11) + 73; r = r * 31 + (int)(b >> 12) + 80; }
+            return r;
+        }
+        public static long Run(int n)
+        {
+            long h = 17;
+            for (int k = 0; k < n; k++)
+                for (int i = 0; i < V.Length; i++)
+                    for (int j = 0; j < V.Length; j++) h = h * 31 + S(V[i], V[j]) * 7 + L(V[i], V[j]);
+            return h;
+        }
+    }
+    public static class JitKYB
+    {
+        static int sFlags = 0x4010;
+        static bool IsIn(int v) { return (sFlags & v) != 0; }
+        public static long Run(int n)
+        {
+            long r = 0; sFlags = 0x4010;  // each run starts from the same flags (the corpus runs a case three times)
+            List<int> list = new List<int>();
+            JitKYBO a = new JitKYBO(), b = new JitKYBO(), z = null;
+            for (int i = 0; i < n; i++)
+            {
+                if (IsIn(0x4000)) r += 3; if (IsIn(0x10)) r += 5; if (IsIn(1 << (i & 31))) r += 7 + i; if (!IsIn(0)) r += 11;
+                if ((i & 3) == 0) sFlags ^= 1 << (i & 15);
+                a.mNeed = (i % 3) == 0; b.mNeed = (i % 5) == 0;
+                a.Upd(); b.Upd(); a.Upd();
+                r = r * 31 + a.count + b.count * 7;
+                try { z.Upd(); r += 100; } catch (NullReferenceException) { r += 13; }
+                list.Add(i);
+                r += list.Count;
+            }
+            return r;
+        }
+    }
+    public class JitKYBO
+    {
+        public bool mNeed; public int count;
+        public void Upd()
+        {
+            if (mNeed)
+            {
+                try { count++; if (count % 7 == 3) throw new InvalidOperationException(); } catch (InvalidOperationException) { count += 100; }
+                mNeed = false;
+            }
+        }
+    }
     public static class JitKCL
     {
         public static int Fin;
@@ -1066,7 +1138,7 @@ namespace MonoHostTest
 
     public static class JitCorpus
     {
-        public const int Count = 252;
+        public const int Count = 254;
         static readonly int[] I4 = { 0, 1, -1, 2, -2, 3, 7, -7, 16, 31, 32, 33, 0x7FFF, 0x8000, 0xFFFF, 0x10000, 0x3FFFFFFF, 0x40000000, int.MaxValue, int.MinValue, int.MinValue + 1, int.MaxValue - 1 };
         static readonly long[] I8 = { 0L, 1L, -1L, 2L, -2L, 7L, 0x7FFFFFFFL, 0x80000000L, -0x80000000L, 0xFFFFFFFFL, 0x100000000L, long.MaxValue, long.MinValue, long.MinValue + 1, -3037000500L, 3037000500L };
         static readonly int[] SH = { 0, 1, 7, 15, 16, 31, 32, 33, 63, 64, 65, -1, int.MinValue };
@@ -2803,6 +2875,16 @@ namespace MonoHostTest
                 case 251: // Acc Motive.UpdateMotiveWithDecay (two finally clauses, buffs, deltas, throws through the finally, unlisted virtual targets)
                 {
             for (int i = 0; i < 576; i++) try { h = M(h, JitAcc.MotiveDecayCase(i)); } catch (Exception e) { h = X(h, e); }
+                    return h;
+                }
+                case 252: // JitKI8.Run (docs/537 §39 I8Tmpl: the ten i8 compare-and-branches, short and long forms, signed and unsigned, on 20 edge values)
+                {
+            try { h = M(h, JitKI8.Run(2)); } catch (Exception e) { h = X(h, e); }
+                    return h;
+                }
+                case 253: // JitKYB.Run (docs/537 §39 YbInline: a static leaf over a static field, an early-return guard with a try in the body, a null receiver, List.Count)
+                {
+            try { h = M(h, JitKYB.Run(60)); } catch (Exception e) { h = X(h, e); }
                     return h;
                 }
             }

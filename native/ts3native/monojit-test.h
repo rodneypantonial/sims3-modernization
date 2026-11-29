@@ -1569,6 +1569,7 @@ static void TestMonoJitLazyStinargFp() {
     JitTemplates(511);
     printf("mono jit lazy stinarg.r4: the arg from B_ARGS, not the outer frame's stack_args: ok\n");
 }
+#include "monojit-ybi-test.h"  // docs/537 §39
 static void TestMonoJit() {
     Ts3nCounters& C = ts3native_counters;
     // default: nothing installed without the switch, and the switch alone does nothing on another exe
@@ -2312,6 +2313,7 @@ static void TestMonoJit() {
     TestMonoJitRetTeardown();
     TestMonoJitFaultRecover();
     TestMonoJitCellHash();
+    TestMonoJitI8Ybi();
 
     // the region: code pages are not writable once a method is done
     MEMORY_BASIC_INFORMATION mbi;

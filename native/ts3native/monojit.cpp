@@ -288,6 +288,7 @@ enum JitKind : u8 {
     K_INITOBJ, K_ISINST, K_SHRUN8, K_LDFP, K_STFP, K_STINARGFP, K_LDCFP,  // round 10 C5 (docs/207 §16.3)
     K_STFLDVT, K_LDELEMVT, K_STELEMVT, K_LDOBJVT, K_STOBJVT,  // docs/537 §20 B1, group 1024 ([MonoJit] VtOps=1)
     K_FCMP, K_FBRS, K_FBR,  // docs/221, the float compares
+    K_BC8S, K_BC8, K_LDC8,  // docs/537 §39, group 2048 ([MonoJit] I8Tmpl=1): the i8 compare-and-branches and ldc.i8
     K_FARITH, K_FNEG, K_FILD, K_FR4R8, K_CVT, K_FISTT, K_LDINDFP, K_STINDFP, K_LDSTR, K_LDTOKEN, K_CASTCLASS  // S5, group 512: stay last
 };
 // width: 1 = i1, 2 = u1, 3 = i2, 4 = u2, 5 = 32-bit, 6 = 64-bit, 7 = r4 (x87), 8 = typed by the field or class at compile
@@ -333,6 +334,14 @@ static const struct { const char* name; u8 kind, width; int x; } kJitTmpl[] = {
     {"beq.i4", K_BC, 0, 0x84}, {"bne.un.i4", K_BC, 0, 0x85}, {"blt.i4", K_BC, 0, 0x8C}, {"ble.i4", K_BC, 0, 0x8E},
     {"bgt.i4", K_BC, 0, 0x8F}, {"bge.i4", K_BC, 0, 0x8D}, {"blt.un.i4", K_BC, 0, 0x82}, {"ble.un.i4", K_BC, 0, 0x86},
     {"bgt.un.i4", K_BC, 0, 0x87}, {"bge.un.i4", K_BC, 0, 0x83},
+    // docs/537 §39 [MonoJit] I8Tmpl (group 2048): x = jcc | 0x100 b - a | 0x200 equality (EmitBr8, monojit-ybi.h)
+    {"ldc.i8", K_LDC8, 6, 0},
+    {"beq.i8.s", K_BC8S, 0, 0x284}, {"bne.un.i8.s", K_BC8S, 0, 0x285}, {"blt.i8.s", K_BC8S, 0, 0x8C}, {"bge.i8.s", K_BC8S, 0, 0x8D},
+    {"bgt.i8.s", K_BC8S, 0, 0x18C}, {"ble.i8.s", K_BC8S, 0, 0x18D}, {"blt.un.i8.s", K_BC8S, 0, 0x82}, {"bge.un.i8.s", K_BC8S, 0, 0x83},
+    {"bgt.un.i8.s", K_BC8S, 0, 0x182}, {"ble.un.i8.s", K_BC8S, 0, 0x183},
+    {"beq.i8", K_BC8, 0, 0x284}, {"bne.un.i8", K_BC8, 0, 0x285}, {"blt.i8", K_BC8, 0, 0x8C}, {"bge.i8", K_BC8, 0, 0x8D},
+    {"bgt.i8", K_BC8, 0, 0x18C}, {"ble.i8", K_BC8, 0, 0x18D}, {"blt.un.i8", K_BC8, 0, 0x82}, {"bge.un.i8", K_BC8, 0, 0x83},
+    {"bgt.un.i8", K_BC8, 0, 0x182}, {"ble.un.i8", K_BC8, 0, 0x183},
     {"ldlen", K_LDLEN, 0, 0},
     {"ldelem.i1", K_LDELEM, 1, 0}, {"ldelem.u1", K_LDELEM, 2, 0}, {"ldelem.i2", K_LDELEM, 3, 0}, {"ldelem.u2", K_LDELEM, 4, 0},
     {"ldelem.i4", K_LDELEM, 5, 0}, {"ldelem.u4", K_LDELEM, 5, 0}, {"ldelem.i", K_LDELEM, 5, 0}, {"ldelem.ref", K_LDELEM, 5, 0},
@@ -1358,6 +1367,20 @@ static bool JitTryInline(Em& e, const unsigned short* ip, DWORD op, const u8* ca
     return true;
 }
 
+// docs/537 §39: I8Tmpl's emitters and YbInline (shared with monohost)
+#define JYB_FORCEJIT ((DWORD)(uintptr_t)g_jitForceJit)
+#define JYB_PROXY ((DWORD)(uintptr_t)g_jitProxyClassP)
+#define JYB_OPLEN(w) g_jitOpLen[w]
+#define JYB_SUPER(w) (g_jitSuper + 0x48 * ((w) - 0x1AA))
+#define JYB_OPNAME(op) g_jitOpNames[op]
+#define JYB_LOG(...) Log(__VA_ARGS__)
+#include "monojit-ybi.h"
+// a call site's inlining: JitTryInline (Inline=1|2), then YbInline's keyed callees. A yield body (docs/537 §36, feature/jit-yieldbodies)
+// calls this too when YbInline=1, before its "every call is EA's" exit.
+static bool JitInlineAt(Em& e, const unsigned short* ip, DWORD op, const u8* rm) {
+    if ((op == 0xEA || op == 0xEC || (op == 0xEB && g_jitInline >= 2)) && g_jitInline && JitTryInline(e, ip, op, rm)) return true;
+    return g_jitYbInline && JitYbiSite(e, ip, op, rm);
+}
 // a position whose straight run ends in throw is cold: its exit writes the frame, as a null or bound exit does, on the way to an
 // exception, so such a K_EXIT does not hold a lazy body back (docs/537 §8). No clauses here, so nothing resumes in the body.
 static bool JitFlowName(const char* s) {  // ends a straight run: ret*, branches, switch, leave, endfinally
@@ -1435,7 +1458,7 @@ static void JitPreTransform(u8* rm, void* ctx) {
             if (c && mm && !(*(const DWORD*)(c + 0x44) & 0x100) && (w == 0xEB || !(*(const unsigned short*)mm & 0x40))) {
                 char name[256];
                 JitMethodName(c, name, sizeof(name));
-                if (JitListed(name)) IlpXform(c, ctx);
+                if (JitListed(name) || (g_jitYbInline && !*(const DWORD*)(c + 0x24) && JybKeyName(name))) IlpXform(c, ctx);  // §39: a keyed callee's words are read at the site
             }
         }
         if (w == 0xF4 && g_jitNewVt && g_jitLazy) {  // B2b: a value-type ctor's site bakes in its frame sizes too
@@ -1808,6 +1831,11 @@ static const char* JitCompile(u8* rm) {
             e.op(0x8B, EAX, ESI, -16); e.addEsi(-16); e.op(0x3B, EAX, ESI, 8);
             fix[nf].rel = e.jcc(t.x), fix[nf].abs = false, fix[nf++].targetW = tw; break;
         }
+        case K_BC8S: case K_BC8: {  // docs/537 §39 I8Tmpl
+            const int tw = posW[k] + (t.kind == K_BC8S ? o16 : *(const int*)(ip + 1));
+            fix[nf].rel = EmitBr8(e, t.x), fix[nf].abs = false, fix[nf++].targetW = tw; break;
+        }
+        case K_LDC8: EmitLdc8(e, ip); break;
         case K_LDLEN: e.op(0x8B, EAX, ESI, -8); e.rr(0x85, EAX, EAX); exitRel[0] = e.jcc(0x84); e.op(0x8B, EAX, EAX, 8); e.op(0x89, EAX, ESI, -8); break;
         case K_LDELEM: {  // null and bounds checks exit before any change; element at data + 0x10
             int sz = w <= 2 ? 1 : w <= 4 ? 2 : w == 5 || w == 7 ? 4 : 8, sc = sz == 1 ? 0 : sz == 2 ? 1 : sz == 4 ? 2 : 3;
@@ -1977,14 +2005,17 @@ static const char* JitCompile(u8* rm) {
             else if (t.x >= 4) { e.load(t.x == 4 ? 1 : t.x == 5 ? 2 : t.x == 6 ? 3 : 4, EAX, ESI, -8); e.op(0x89, EAX, ESI, -8); }
             break;  // conv.i4.i8: the low word already is the result
         default:
-            if (yb) { EmitExit(e, ip, op, t.kind == K_RET); ex++; continue; }  // §36: every call, ret and yield opcode is EA's
+            if (yb) {  // §36: every call, ret and yield opcode is EA's; §39 YbInline: the keyed leaf calls (and Inline's getters) inline
+                if (g_jitYbInline && !ybc && posReal[k] && JitInlineAt(e, ip, op, rm)) { nat++; continue; }
+                EmitExit(e, ip, op, t.kind == K_RET); ex++; continue;
+            }
             if (op == 0xEA && (g_jitGroups & 256) && !g_jitLazyPass) {
                 if (const DWORD fn = JitIcallFn(ip, rm)) { exitRel[0] = EmitIcall(e, fn); break; }
             }
             if ((op == 0xEA || op == 0xEC) && (g_jitPureIcalls || g_jitFastCopy) && posReal[k])
                 if (const int pk = JitPureIcall(ip, op, rm)) { EmitPureIcall(e, pk, exitRel); pure++; break; }
             if (g_jitLazyPass && (op == 0x06 || op == 0x07)) { EmitLazyRet(e, ip, op, rm, op == 0x06); nat++; continue; }
-            if ((op == 0xEA || op == 0xEC || (op == 0xEB && g_jitInline >= 2)) && g_jitInline && posReal[k] && JitTryInline(e, ip, op, rm)) { nat++; continue; }
+            if (posReal[k] && JitInlineAt(e, ip, op, rm)) { nat++; continue; }
             if (((op >= 0xEA && op <= 0xED) || (op == 0xF4 && g_jitNewVt)) && g_jitLazy && !(g_jitLeafOnly && g_jitLazyPass) && posReal[k] && EmitLazyCall(e, ip, op, rm)) { nat++; continue; }
             EmitExit(e, ip, op, t.kind == K_RET);
             ex++;
@@ -3174,7 +3205,7 @@ static const char* JitOne(BYTE* rm, void* ctx, char* name, int nameN, char* note
     g_jitClauseOk = rm[0x41] && JitClauseAllowed(name, size, sha);
     g_jitDomain = ctx ? *(void**)ctx : NULL;
     g_jitObjectClass = *g_jitObjectClassP;
-    if (g_jitLazy || g_jitInline) JitPreTransform(rm, ctx);
+    if (g_jitLazy || g_jitInline || g_jitYbInline) JitPreTransform(rm, ctx);
     const int s0 = g_jcn ? g_jcn->siteN : 0, b0 = g_jcn ? g_jcn->bailN : 0;
     JtTagBegin();
     g_jitHotNow = g_jitHotPend > 0 && JitHotKey(name);
@@ -3323,11 +3354,11 @@ static bool JitFaultName(DWORD eip, char* out, int n) {
 }
 // the template table for this build's opcode numbers (names as the host; [MonoJit] Groups = MONOHOST_JITC2's bits: 1 float
 // fields + ldflda, 2 static fields, 4 array loads / stores, 8 stobj, 16 cknull / strlen / getchr, 32 div.un.i4 / rem.un.i4 /
-// rem.r8, 64 switch, 128 the value-type moves and ceq.i8, 256 initobj / isinst / shr.un.i8 and the direct internal calls, 512 Wide, 1024 VtOps); returns the rows that found their opcode
+// rem.r8, 64 switch, 128 the value-type moves and ceq.i8, 256 initobj / isinst / shr.un.i8 and the direct internal calls, 512 Wide, 1024 VtOps, 2048 I8Tmpl); returns the rows that found their opcode
 static int JitTemplates(unsigned groups) {
     int n = 0;
     for (auto& t : kJitTmpl) {
-        const unsigned g = t.kind >= K_FARITH ? 512 : t.kind == K_LDFLDA || !strcmp(t.name, "ldfld.r4") || !strcmp(t.name, "ldfld.r8") || !strcmp(t.name, "stfld.r4") || !strcmp(t.name, "stfld.r8") ? 1
+        const unsigned g = t.kind >= K_FARITH ? 512 : t.kind == K_BC8S || t.kind == K_BC8 || t.kind == K_LDC8 ? 2048 : t.kind == K_LDFLDA || !strcmp(t.name, "ldfld.r4") || !strcmp(t.name, "ldfld.r8") || !strcmp(t.name, "stfld.r4") || !strcmp(t.name, "stfld.r8") ? 1
             : t.kind == K_LDSFLD || t.kind == K_LDSFLDA || t.kind == K_STSFLD ? 2
             : t.kind == K_STELEM || t.kind == K_STELEMREF || !strcmp(t.name, "ldelem.r4") || !strcmp(t.name, "ldelem.r8") ? 4
             : t.kind == K_STOBJ ? 8 : t.kind == K_CKNULL || t.kind == K_STRLEN || t.kind == K_GETCHR ? 16
@@ -3438,6 +3469,8 @@ static bool ApplyMonoJit(const wchar_t* ini) {
     if ((g_jitVtOps = GetPrivateProfileIntW(L"MonoJit", L"VtOps", 0, ini) != 0)) g_jitGroups |= 1024;  // docs/537 §20 B1
     const int templates = JitTemplates((unsigned)g_jitGroups);
     if (!templates) { Log("SKIP mono jit: no template matches EA's opcode names"); return false; }
+    // docs/537 §39: [MonoJit] I8Tmpl=1 adds group 2048 (kept out of Groups, so the OK line's Groups= stays as queues read it)
+    const int i8Tmpl = GetPrivateProfileIntW(L"MonoJit", L"I8Tmpl", 0, ini) ? JitTemplates((unsigned)g_jitGroups | 2048) - templates : 0;
     // R1, docs/537 §20.0; T4096 (§25): 4096 KB held only ~2100 Mode=1 bodies; §30: 12288 KB default (merge: ~5.5k bodies x ~1.7 KB = 9.4 MB, 25% headroom; max 16384), 8192 KB held 4096 Mode=1 bodies
     // (jit-bundle-ab-1113: 6944-6986 KB, ~1.7 KB a method) and ~3860 Mode=2 ones (jit-bundle-verify-1113: full at 8188 KB)
     g_jitCodeBytes = JitCodeBytes(GetPrivateProfileIntW(L"MonoJit", L"CodeKB", 12288, ini));
@@ -3468,6 +3501,7 @@ static bool ApplyMonoJit(const wchar_t* ini) {
     g_jitLazy = GetPrivateProfileIntW(L"MonoJit", L"Direct", 0, ini) != 0;
     g_jitLeafOnly = GetPrivateProfileIntW(L"MonoJit", L"DirectLeaf", 1, ini) != 0;
     g_jitInline = GetPrivateProfileIntW(L"MonoJit", L"Inline", 0, ini);
+    g_jitYbInline = GetPrivateProfileIntW(L"MonoJit", L"YbInline", 0, ini) != 0;  // docs/537 §39
     g_jitCallExit = GetPrivateProfileIntW(L"MonoJit", L"CallExit", 0, ini) != 0;  // docs/537 §20 A
     g_jitPureIcalls = g_jitCallExit && JitPureIcallsOk();
     if (g_jitCallExit && !g_jitPureIcalls) Log("jit: CallExit: the Array icall bytes differ, pure icalls stay EA calls");
@@ -3518,6 +3552,9 @@ static bool ApplyMonoJit(const wchar_t* ini) {
     JitHotInit(ini);  // docs/537 §32: its own line; the OK line stays as it is (queues read it)
     if ((g_jitCoreMod = GetPrivateProfileIntW(L"MonoJit", L"CoreModMatch", 0, ini) != 0))  // docs/537 §34: its own line too
         Log("OK   mono jit core-mod match (docs/537 §34): CoreModMatch=1, %d normalized rows + %d YRows, form jn1", g_jitNormRowN, g_jitYNormRowN);
+    if (i8Tmpl) Log("OK   mono jit i8 templates (docs/537 §39): I8Tmpl=1, %d templates (ldc.i8 and the i8 compare-and-branches, short and long)", i8Tmpl);
+    if (g_jitYbInline) Log("OK   mono jit yield-body inlining (docs/537 §39): YbInline=1, %d keys (GameUtils.IsInstalled, Lot.UpdateDoorPrivacy guard, SimClock.get_CurrentTicks bound, List`1.get_Count with Inline=%d)",
+                           (int)(sizeof(kJybKeys) / sizeof(kJybKeys[0])), g_jitInline);
     g_jitPatched = true;
     C.jitSwitch = 1;
     C.jitOn = mode;
