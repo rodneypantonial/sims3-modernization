@@ -4,7 +4,7 @@ rank,method,frame,class,worlds,samples,ms_s_mean,il_bytes,assembly,host_list,hos
 "3","SimUpdate.Simulate","Sims3.Gameplay.Actors.SimUpdate.Simulate","Y","3","54","9.20","1817","Sims3GameplaySystems","","","","","opt-in Y clause body ([MonoJit] YieldBodiesClauses=1): region compile, handlers interpreted, docs/537 §37"
 "4","RuntimeTypeHandle.get_Value","System.RuntimeTypeHandle.get_Value","N","3","44","7.40","7","mscorlib","kJitList","","","","compile"
 "5","Enumerator.MoveNext","Enumerator.MoveNext","N","3","34","5.73","1603","ScriptCore+Sims3GameplaySystems+System.Xml+System+mscorlib","kJitList","55589","3220","call","compile"
-"6","Enumerator.get_Current","Enumerator.get_Current","N","3","33","5.50","937","ScriptCore+System.Xml+System+mscorlib","kJitList","54715","30250","newobj","template first: newobj, 0.6 exits per execution"
+"6","Enumerator.get_Current","Enumerator.get_Current","N","3","33","5.50","937","ScriptCore+System.Xml+System+mscorlib","kJitList","54715","30250","newobj","opt-in ret.vt ([MonoJit] LazyRetVt=1 + NewVt=1 + VtOps=1): host count 2026-11-29, docs/537 §35"
 "7","Lot.Simulate","Sims3.Gameplay.Core.Lot.Simulate","Y","3","30","5.27","214","Sims3GameplaySystems","","","","","opt-in Y body ([MonoJit] YieldBodies=1): region compile, docs/537 §36"
 "8","Array.Resize","System.Array.Resize","N","3","29","4.80","76","mscorlib","kJitList","50862","50463","call","template first: call, 1.0 exits per execution"
 "9","Dictionary`2.TryGetValue","System.Collections.Generic.Dictionary`2.TryGetValue","N","3","27","4.60","46","mscorlib","kJitList","76966","113","call","compile"

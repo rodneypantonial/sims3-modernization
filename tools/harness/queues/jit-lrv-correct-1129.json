@@ -1,15 +1,15 @@
 {
- "note": "jit-lrv-correct-1129 (PREPARED, NOT RUN; docs/537 §35, ledger §637, research docs/data/monojit-j9-research-1129.md): correctness of [MonoJit] LazyRetVt (default 0) on 0.36.308-lrv1129, PR #569 rebased onto master. BP / SV ON vs OFF pairs (same seed, Mode=2 + Count=1), IP ON, BP ON in Mode=1, a save-quit-reload. Pass = all PASS; ON stays a decision for Rodney after his review. Game jobs run on Apex + bridge (Bin state apex); run with TS3_NO_PUBLISH=1 and holdOnFail.",
+ "note": "worlds: BP because List`1 / Enumerator.get_Current run in every world and BP smokes reached them; no world-specific content or known world issue, SV/IP cut (Rodney 11-29); a second world only if no lazy ret.vt site compiles on BP. jit-lrv-correct-1129 (PREPARED, NOT RUN; docs/537 §35, ledger §637, research docs/data/monojit-j9-research-1129.md): correctness of [MonoJit] LazyRetVt (default 0) on 0.36.308-lrv1129c, PR #569 rebased onto master. BP ON Mode=2 + Count=1, BP ON Mode=1, a save-quit-reload (one world, Rodney 11-29). Pass = all PASS; ON stays a decision for Rodney after his review. Game jobs run on Apex + bridge (Bin state apex); run with TS3_NO_PUBLISH=1 and holdOnFail.",
  "agentPackage": "game-copy/ts3agent.package.harness-1128",
  "rewind": "auto",
  "jobs": [
   {
    "id": "bp-lrv-on-m2",
-   "note": "[est 15 min] [MonoJit] LazyRetVt=1 (docs/537 §35) ON with NewVt=1 (the 11-29 smoke compiled 0 lazy ret.vt sites with master NewVt=0: LazyRetVt alone is inert in game), BP 10 min natural play, Mode=2 (every 16th call of a compiled method re-run interpreted and compared) + Count=1 (jitcount lines). Pass: no crash, 0 script errors, version + switch read back, the new bodies compiled and entered, MISMATCH 0, faults 0. JIT is an exact speedup: household untouched = MISMATCH 0 + 0 script errors.",
-   "asi": "game-copy/ts3native.asi.lazyretvt-1129",
-   "iniBase": "game-copy/ts3native.ini.lazyretvt-1129",
+   "note": "[est 15 min] [MonoJit] LazyRetVt=1 (docs/537 §35) ON with NewVt=1 + VtOps=1 + CoreModMatch=1 (RE 11-29: the hash gate and the VtOps ldelem.any.vt exit kept every site out; the 11-29 smoke compiled 0 lazy ret.vt sites with master NewVt=0: LazyRetVt alone is inert in game), BP 10 min natural play, Mode=2 (every 16th call of a compiled method re-run interpreted and compared) + Count=1 (jitcount lines). Pass: no crash, 0 script errors, version + switch read back, the new bodies compiled and entered, MISMATCH 0, faults 0. JIT is an exact speedup: household untouched = MISMATCH 0 + 0 script errors.",
+   "asi": "game-copy/ts3native.asi.lazyretvt-1129c",
+   "iniBase": "game-copy/ts3native.ini.lazyretvt-1129c",
    "fixesPackage": "game-copy/ts3fixes.package.harness-1128",
-   "pinReason": "feature/monojit-lazyretvt-1129 (PR #569 rebased onto master 3fd078bbd): asi 0.36.308-lrv1129, branch ini, ts3fixes + ts3agent of the harness-1128 master set",
+   "pinReason": "feature/monojit-lazyretvt-1129 (PR #569 rebased onto master 3fd078bbd): asi 0.36.308-lrv1129c, branch ini, ts3fixes + ts3agent of the harness-1128 master set",
    "stopQueueOnFail": true,
    "gameArgs": [
     "-disablestoryprogression"
@@ -18,181 +18,13 @@
    "ini": {
     "MonoJit.LazyRetVt": 1,
     "MonoJit.NewVt": 1,
+    "MonoJit.VtOps": 1,
+    "MonoJit.CoreModMatch": 1,
     "MonoJit.Mode": 2,
     "MonoJit.Count": 1
    },
    "logRequire": {
-    "^ts3native 0\\.36\\.308-lrv1129 ": 1,
-    "^jit: compiled ": 1,
-    "^jit: refusals by reason \\(first tick\\)": 1,
-    "OK   mono jit \\(docs/527\\): Mode=2, .*Count=1, ": 1,
-    "OK   mono jit .*NewVt=1, ": 1,
-    "^jit: LazyRetVt=1: ret\\.vt returns natively": 1,
-    "^jit: lazy ret\\.vt \\S+ \\(\\d+ bytes\\)": 1
-   },
-   "logForbid": {
-    "jit verify MISMATCH": 0,
-    "jit: fault": 0,
-    "jit verify: .* off for the session": 0,
-    "^FAIL mono jit": 0
-   },
-   "scriptErrorsMax": 0,
-   "run": {
-    "profile": {
-     "seed": 12345,
-     "noSamplers": true,
-     "minutes": 10
-    }
-   },
-   "timeoutMin": 30
-  },
-  {
-   "id": "bp-lrv-off-m2",
-   "note": "[est 15 min] control: the same build with [MonoJit] LazyRetVt=0 (master default), BP 10 min, Mode=2 + Count=1: the OFF arm of the ON/OFF pair (same seed); the new paths must stay silent.",
-   "asi": "game-copy/ts3native.asi.lazyretvt-1129",
-   "iniBase": "game-copy/ts3native.ini.lazyretvt-1129",
-   "fixesPackage": "game-copy/ts3fixes.package.harness-1128",
-   "pinReason": "feature/monojit-lazyretvt-1129 (PR #569 rebased onto master 3fd078bbd): asi 0.36.308-lrv1129, branch ini, ts3fixes + ts3agent of the harness-1128 master set",
-   "stopQueueOnFail": true,
-   "gameArgs": [
-    "-disablestoryprogression"
-   ],
-   "save": "Baseline-BP-Spring",
-   "ini": {
-    "MonoJit.LazyRetVt": 0,
-    "MonoJit.NewVt": 0,
-    "MonoJit.Mode": 2,
-    "MonoJit.Count": 1
-   },
-   "logRequire": {
-    "^ts3native 0\\.36\\.308-lrv1129 ": 1,
-    "^jit: compiled ": 1,
-    "^jit: refusals by reason \\(first tick\\)": 1,
-    "OK   mono jit \\(docs/527\\): Mode=2, .*Count=1, ": 1
-   },
-   "logForbid": {
-    "jit verify MISMATCH": 0,
-    "jit: fault": 0,
-    "jit verify: .* off for the session": 0,
-    "^FAIL mono jit": 0,
-    "^jit: LazyRetVt=1": 0,
-    "^jit: lazy ret\\.vt ": 0
-   },
-   "scriptErrorsMax": 0,
-   "run": {
-    "profile": {
-     "seed": 12345,
-     "noSamplers": true,
-     "minutes": 10
-    }
-   },
-   "timeoutMin": 30
-  },
-  {
-   "id": "sv-lrv-on-m2",
-   "note": "[est 15 min] [MonoJit] LazyRetVt=1 (docs/537 §35) ON with NewVt=1 (the 11-29 smoke compiled 0 lazy ret.vt sites with master NewVt=0: LazyRetVt alone is inert in game), SV 10 min natural play, Mode=2 (every 16th call of a compiled method re-run interpreted and compared) + Count=1 (jitcount lines). Pass: no crash, 0 script errors, version + switch read back, the new bodies compiled and entered, MISMATCH 0, faults 0. JIT is an exact speedup: household untouched = MISMATCH 0 + 0 script errors.",
-   "asi": "game-copy/ts3native.asi.lazyretvt-1129",
-   "iniBase": "game-copy/ts3native.ini.lazyretvt-1129",
-   "fixesPackage": "game-copy/ts3fixes.package.harness-1128",
-   "pinReason": "feature/monojit-lazyretvt-1129 (PR #569 rebased onto master 3fd078bbd): asi 0.36.308-lrv1129, branch ini, ts3fixes + ts3agent of the harness-1128 master set",
-   "stopQueueOnFail": true,
-   "gameArgs": [
-    "-disablestoryprogression"
-   ],
-   "save": "Baseline-SV-Spring",
-   "ini": {
-    "MonoJit.LazyRetVt": 1,
-    "MonoJit.NewVt": 1,
-    "MonoJit.Mode": 2,
-    "MonoJit.Count": 1
-   },
-   "logRequire": {
-    "^ts3native 0\\.36\\.308-lrv1129 ": 1,
-    "^jit: compiled ": 1,
-    "^jit: refusals by reason \\(first tick\\)": 1,
-    "OK   mono jit \\(docs/527\\): Mode=2, .*Count=1, ": 1,
-    "OK   mono jit .*NewVt=1, ": 1,
-    "^jit: LazyRetVt=1: ret\\.vt returns natively": 1,
-    "^jit: lazy ret\\.vt \\S+ \\(\\d+ bytes\\)": 1
-   },
-   "logForbid": {
-    "jit verify MISMATCH": 0,
-    "jit: fault": 0,
-    "jit verify: .* off for the session": 0,
-    "^FAIL mono jit": 0
-   },
-   "scriptErrorsMax": 0,
-   "run": {
-    "profile": {
-     "seed": 12345,
-     "noSamplers": true,
-     "minutes": 10
-    }
-   },
-   "timeoutMin": 30
-  },
-  {
-   "id": "sv-lrv-off-m2",
-   "note": "[est 15 min] control: the same build with [MonoJit] LazyRetVt=0 (master default), SV 10 min, Mode=2 + Count=1: the OFF arm of the ON/OFF pair (same seed); the new paths must stay silent.",
-   "asi": "game-copy/ts3native.asi.lazyretvt-1129",
-   "iniBase": "game-copy/ts3native.ini.lazyretvt-1129",
-   "fixesPackage": "game-copy/ts3fixes.package.harness-1128",
-   "pinReason": "feature/monojit-lazyretvt-1129 (PR #569 rebased onto master 3fd078bbd): asi 0.36.308-lrv1129, branch ini, ts3fixes + ts3agent of the harness-1128 master set",
-   "stopQueueOnFail": true,
-   "gameArgs": [
-    "-disablestoryprogression"
-   ],
-   "save": "Baseline-SV-Spring",
-   "ini": {
-    "MonoJit.LazyRetVt": 0,
-    "MonoJit.NewVt": 0,
-    "MonoJit.Mode": 2,
-    "MonoJit.Count": 1
-   },
-   "logRequire": {
-    "^ts3native 0\\.36\\.308-lrv1129 ": 1,
-    "^jit: compiled ": 1,
-    "^jit: refusals by reason \\(first tick\\)": 1,
-    "OK   mono jit \\(docs/527\\): Mode=2, .*Count=1, ": 1
-   },
-   "logForbid": {
-    "jit verify MISMATCH": 0,
-    "jit: fault": 0,
-    "jit verify: .* off for the session": 0,
-    "^FAIL mono jit": 0,
-    "^jit: LazyRetVt=1": 0,
-    "^jit: lazy ret\\.vt ": 0
-   },
-   "scriptErrorsMax": 0,
-   "run": {
-    "profile": {
-     "seed": 12345,
-     "noSamplers": true,
-     "minutes": 10
-    }
-   },
-   "timeoutMin": 30
-  },
-  {
-   "id": "ip-lrv-on-m2",
-   "note": "[est 15 min] [MonoJit] LazyRetVt=1 (docs/537 §35) ON with NewVt=1 (the 11-29 smoke compiled 0 lazy ret.vt sites with master NewVt=0: LazyRetVt alone is inert in game), IP 10 min natural play, Mode=2 (every 16th call of a compiled method re-run interpreted and compared) + Count=1 (jitcount lines). Pass: no crash, 0 script errors, version + switch read back, the new bodies compiled and entered, MISMATCH 0, faults 0. JIT is an exact speedup: household untouched = MISMATCH 0 + 0 script errors.",
-   "asi": "game-copy/ts3native.asi.lazyretvt-1129",
-   "iniBase": "game-copy/ts3native.ini.lazyretvt-1129",
-   "fixesPackage": "game-copy/ts3fixes.package.harness-1128",
-   "pinReason": "feature/monojit-lazyretvt-1129 (PR #569 rebased onto master 3fd078bbd): asi 0.36.308-lrv1129, branch ini, ts3fixes + ts3agent of the harness-1128 master set",
-   "stopQueueOnFail": true,
-   "gameArgs": [
-    "-disablestoryprogression"
-   ],
-   "save": "Baseline-IP-Spring",
-   "ini": {
-    "MonoJit.LazyRetVt": 1,
-    "MonoJit.NewVt": 1,
-    "MonoJit.Mode": 2,
-    "MonoJit.Count": 1
-   },
-   "logRequire": {
-    "^ts3native 0\\.36\\.308-lrv1129 ": 1,
+    "^ts3native 0\\.36\\.308-lrv1129c ": 1,
     "^jit: compiled ": 1,
     "^jit: refusals by reason \\(first tick\\)": 1,
     "OK   mono jit \\(docs/527\\): Mode=2, .*Count=1, ": 1,
@@ -219,10 +51,10 @@
   {
    "id": "bp-lrv-on-m1",
    "note": "[est 15 min] [MonoJit] LazyRetVt=1 ON in the shipped mode (Mode=1, no verify), BP 10 min: no crash, 0 script errors, no fault.",
-   "asi": "game-copy/ts3native.asi.lazyretvt-1129",
-   "iniBase": "game-copy/ts3native.ini.lazyretvt-1129",
+   "asi": "game-copy/ts3native.asi.lazyretvt-1129c",
+   "iniBase": "game-copy/ts3native.ini.lazyretvt-1129c",
    "fixesPackage": "game-copy/ts3fixes.package.harness-1128",
-   "pinReason": "feature/monojit-lazyretvt-1129 (PR #569 rebased onto master 3fd078bbd): asi 0.36.308-lrv1129, branch ini, ts3fixes + ts3agent of the harness-1128 master set",
+   "pinReason": "feature/monojit-lazyretvt-1129 (PR #569 rebased onto master 3fd078bbd): asi 0.36.308-lrv1129c, branch ini, ts3fixes + ts3agent of the harness-1128 master set",
    "stopQueueOnFail": true,
    "gameArgs": [
     "-disablestoryprogression"
@@ -231,11 +63,13 @@
    "ini": {
     "MonoJit.LazyRetVt": 1,
     "MonoJit.NewVt": 1,
+    "MonoJit.VtOps": 1,
+    "MonoJit.CoreModMatch": 1,
     "MonoJit.Mode": 1,
     "MonoJit.Count": 0
    },
    "logRequire": {
-    "^ts3native 0\\.36\\.308-lrv1129 ": 1,
+    "^ts3native 0\\.36\\.308-lrv1129c ": 1,
     "^jit: compiled ": 1,
     "^jit: refusals by reason \\(first tick\\)": 1,
     "OK   mono jit \\(docs/527\\): Mode=1, ": 1,
@@ -258,53 +92,12 @@
    "timeoutMin": 30
   },
   {
-   "id": "bp-lrv-masterset-on-m2",
-   "note": "[est 15 min] LazyRetVt=1 on the master set (NewVt=0): the switch reads back, compiles no lazy ret.vt site (11-29 smoke: 0) and stays clean.",
-   "asi": "game-copy/ts3native.asi.lazyretvt-1129",
-   "iniBase": "game-copy/ts3native.ini.lazyretvt-1129",
-   "fixesPackage": "game-copy/ts3fixes.package.harness-1128",
-   "pinReason": "feature/monojit-lazyretvt-1129 (PR #569 rebased onto master 3fd078bbd): asi 0.36.308-lrv1129, branch ini, ts3fixes + ts3agent of the harness-1128 master set",
-   "stopQueueOnFail": true,
-   "gameArgs": [
-    "-disablestoryprogression"
-   ],
-   "save": "Baseline-BP-Spring",
-   "ini": {
-    "MonoJit.LazyRetVt": 1,
-    "MonoJit.NewVt": 0,
-    "MonoJit.Mode": 2,
-    "MonoJit.Count": 1
-   },
-   "logRequire": {
-    "^ts3native 0\\.36\\.308-lrv1129 ": 1,
-    "^jit: compiled ": 1,
-    "^jit: refusals by reason \\(first tick\\)": 1,
-    "OK   mono jit \\(docs/527\\): Mode=2, .*Count=1, ": 1,
-    "^jit: LazyRetVt=1: ret\\.vt returns natively": 1
-   },
-   "logForbid": {
-    "jit verify MISMATCH": 0,
-    "jit: fault": 0,
-    "jit verify: .* off for the session": 0,
-    "^FAIL mono jit": 0
-   },
-   "scriptErrorsMax": 0,
-   "run": {
-    "profile": {
-     "seed": 12345,
-     "noSamplers": true,
-     "minutes": 10
-    }
-   },
-   "timeoutMin": 30
-  },
-  {
    "id": "bp-lrv-reload",
    "note": "[est 15 min] [MonoJit] LazyRetVt=1 ON: save, quit and reload (save-matrix reload case: both loads, households compared, 60 s at speed 3). Mode=1.",
-   "asi": "game-copy/ts3native.asi.lazyretvt-1129",
-   "iniBase": "game-copy/ts3native.ini.lazyretvt-1129",
+   "asi": "game-copy/ts3native.asi.lazyretvt-1129c",
+   "iniBase": "game-copy/ts3native.ini.lazyretvt-1129c",
    "fixesPackage": "game-copy/ts3fixes.package.harness-1128",
-   "pinReason": "feature/monojit-lazyretvt-1129 (PR #569 rebased onto master 3fd078bbd): asi 0.36.308-lrv1129, branch ini, ts3fixes + ts3agent of the harness-1128 master set",
+   "pinReason": "feature/monojit-lazyretvt-1129 (PR #569 rebased onto master 3fd078bbd): asi 0.36.308-lrv1129c, branch ini, ts3fixes + ts3agent of the harness-1128 master set",
    "stopQueueOnFail": true,
    "gameArgs": [
     "-disablestoryprogression"
@@ -313,11 +106,13 @@
    "ini": {
     "MonoJit.LazyRetVt": 1,
     "MonoJit.NewVt": 1,
+    "MonoJit.VtOps": 1,
+    "MonoJit.CoreModMatch": 1,
     "MonoJit.Mode": 1,
     "MonoJit.Count": 0
    },
    "logRequire": {
-    "^ts3native 0\\.36\\.308-lrv1129 ": 1,
+    "^ts3native 0\\.36\\.308-lrv1129c ": 1,
     "^jit: compiled ": 1,
     "^jit: refusals by reason \\(first tick\\)": 1,
     "OK   mono jit .*NewVt=1, ": 1
@@ -339,13 +134,13 @@
   }
  ],
  "regexCases": {
-  "^ts3native 0\\.36\\.308-lrv1129 ": {
+  "^ts3native 0\\.36\\.308-lrv1129c ": {
    "match": [
-    "ts3native 0.36.308-lrv1129 2026-11-29 12:00:00"
+    "ts3native 0.36.308-lrv1129c 2026-11-29 12:00:00"
    ],
    "noMatch": [
     "ts3native 0.36.308-sweep5 2026-11-29 07:40:09",
-    "ts3native 0.36.308-lrv1129x 2026-11-29 12:00:00"
+    "ts3native 0.36.308-lrv1129cx 2026-11-29 12:00:00"
    ]
   },
   "OK   mono jit \\(docs/527\\): Mode=2, .*Count=1, ": {
@@ -435,22 +230,6 @@
    ],
    "noMatch": [
     "jit: LazyRetVt=1: ret.vt returns natively from lazy bodies (docs/537 §35)"
-   ]
-  },
-  "^jit: LazyRetVt=1": {
-   "match": [
-    "jit: LazyRetVt=1: ret.vt returns natively from lazy bodies (docs/537 §35)"
-   ],
-   "noMatch": [
-    "jit: compiled System.Single.IsNaN: 6 positions, 5 native, 1 exits, 357 bytes, lazy body"
-   ]
-  },
-  "^jit: lazy ret\\.vt ": {
-   "match": [
-    "jit: lazy ret.vt Sims3.Gameplay.Objects.Slots.GetParentId (8 bytes)"
-   ],
-   "noMatch": [
-    "jit: compiled System.Single.IsNaN: 6 positions, 5 native, 1 exits, 357 bytes, lazy body"
    ]
   }
  }

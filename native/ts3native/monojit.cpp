@@ -228,11 +228,15 @@ static const char* JitMethodName(const u8* rm, char* buf, int n) {  // "ns.Class
         memcpy(buf + n - 4, "...", 4);
     return buf;
 }
+// docs/537 §35: kJitLrvRows (Enumerator.get_Current) only with LazyRetVt=1 + NewVt=1 + VtOps=1; with any of them off those bodies
+// exit at newobj / ldelem.any.vt / ret.vt and run slower than EA's call (host count 2026-11-29), so they stay interpreted
+static bool JitLrvRowsOn() { return g_jitLazyRetVt && g_jitNewVt && g_jitVtOps; }
 static bool JitListed(const char* full) {
     bool hit = false;
     for (int i = 0; i < g_jitRowN && !hit; i++) hit = JitEndsWith(full, g_jitRows[i].key);
     for (int i = 0; g_jitYRows && i < g_jitYRowCnt && !hit; i++) hit = JitYEnds(full, g_jitYRowP[i].key);
     if (!hit) hit = JitYbKey(full) != NULL;
+    for (int i = 0; JitLrvRowsOn() && i < kJitLrvRowN && !hit; i++) hit = JitEndsWith(full, kJitLrvRows[i].key);
     if (!hit || !g_jitUserN) return hit;
     for (int i = 0; i < g_jitUserN; i++) if (JitEndsWith(full, g_jitUser[i])) return true;
     return false;
@@ -3184,6 +3188,8 @@ static bool JitHashKnown(const char* full, const char* mn, DWORD size, const BYT
         if (g_jitYRowP[i].size == size && !memcmp(g_jitYRowP[i].sha, sha, 32) && JitYEnds(full, g_jitYRowP[i].key)) return true;
     for (int i = 0; g_jitYb && i < g_jitYbRowCnt; i++)
         if (g_jitYbRowP[i].size == size && !memcmp(g_jitYbRowP[i].sha, sha, 32) && JitYEnds(full, g_jitYbRowP[i].key)) return true;
+    for (int i = 0; JitLrvRowsOn() && i < kJitLrvRowN; i++)
+        if (kJitLrvRows[i].size == size && !memcmp(kJitLrvRows[i].sha, sha, 32) && JitEndsWith(full, kJitLrvRows[i].key)) return true;
     for (int i = 0; i < kIlpSpecN; i++) {  // a core that carries an [IlPatch] fix in the converter's form (docs/527 §1)
         if (strcmp(mn, kIlpSpecs[i].name)) continue;
         for (DWORD b = 0; b < kIlpSpecs[i].nBuilds; b++) if (!memcmp(kIlpSpecs[i].builds[b].patched, sha, 32)) return true;
@@ -3201,6 +3207,8 @@ static bool JitNormKnown(const char* full, const BYTE* mm, const BYTE* code, DWO
         if (g_jitNormRows[i].size == size && !memcmp(g_jitNormRows[i].sha, sha, 32) && JitEndsWith(full, g_jitNormRows[i].key)) return true;
     for (int i = 0; g_jitYRows && i < g_jitYNormRowN; i++)
         if (g_jitYNormRows[i].size == size && !memcmp(g_jitYNormRows[i].sha, sha, 32) && JitYEnds(full, g_jitYNormRows[i].key)) return true;
+    for (int i = 0; JitLrvRowsOn() && i < kJitLrvNormRowN; i++)  // docs/537 §35: ScriptCore get_Current a core mod re-emits
+        if (kJitLrvNormRows[i].size == size && !memcmp(kJitLrvNormRows[i].sha, sha, 32) && JitEndsWith(full, kJitLrvNormRows[i].key)) return true;
     return false;
 }
 // NULL = compiled or nothing to do; else why not (name and note filled)
@@ -3538,7 +3546,8 @@ static bool ApplyMonoJit(const wchar_t* ini) {
     if (g_jitCallExit && !g_jitPureIcalls) Log("jit: CallExit: the Array icall bytes differ, pure icalls stay EA calls");
     g_jitNewVt = GetPrivateProfileIntW(L"MonoJit", L"NewVt", 0, ini) != 0;  // docs/537 §20 B2b (needs Direct=1)
     g_jitLazyRetVt = GetPrivateProfileIntW(L"MonoJit", L"LazyRetVt", 0, ini) != 0;  // docs/537 §35 (needs Direct=1)
-    if (g_jitLazyRetVt) Log("jit: LazyRetVt=1: ret.vt returns natively from lazy bodies (docs/537 §35)%s", g_jitLazy ? "" : "; inert: Direct=0");
+    if (g_jitLazyRetVt) Log("jit: LazyRetVt=1: ret.vt returns natively from lazy bodies (docs/537 §35)%s; %d get_Current rows %s", g_jitLazy ? "" : "; inert: Direct=0",
+        kJitLrvRowN, JitLrvRowsOn() ? "in force" : "off (need NewVt=1 and VtOps=1)");
     g_jitBc = (JitBoundStats*)&C.bcOn;  // docs/537 §22: BoundCall=1 (needs Direct=1, DirectLeaf=0 for guards), BoundCallMask = kJitBound rows
     if (GetPrivateProfileIntW(L"MonoJit", L"BoundCall", 0, ini)) {
         const unsigned want = (unsigned)GetPrivateProfileIntW(L"MonoJit", L"BoundCallMask", (1 << JIT_BOUND_N) - 1, ini);
