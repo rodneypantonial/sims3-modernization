@@ -812,6 +812,23 @@ static void TestMonoJitCount() {
     u0 = g_jitCodeUsed;
     JtMake(mZ1, z1, 3, 0);
     assert(g_jitCodeUsed - u0 > off);
+    {  // the exit-site table past capacity: the last slot fills, later sites are dropped and counted, the compile still succeeds
+        static unsigned short y[8][3];
+        static JtMeth mY[8];
+        for (int k = 0; k < 8; k++) y[k][0] = JT_LDC2, y[k][1] = JT_MYSTERY, y[k][2] = JT_RET;  // one fresh method per compile
+        // grow across chunks: a site in chunk 0 keeps its address while chunks 1-3 are committed; then the cap drops and counts
+        const int keepN = g_jcn->siteN, keepCap = g_jcnChunkCap, keepM = g_jitMethN;
+        const LONG drop0 = ts3native_counters.jcsDrop, chunks0 = ts3native_counters.jcsChunks;
+        JcnSite* const first = &JcnSiteAt(g_jcn, 0);
+        g_jcnChunkCap = 4;
+        for (int c = 1; c < 4; c++) { g_jcn->siteN = c * JCN_CHUNK - 1; JtMake(mY[2 * c - 2], y[2 * c - 2], 3, 0); JtMake(mY[2 * c - 1], y[2 * c - 1], 3, 0); assert(g_jcn->chunk[c]); }
+        assert(&JcnSiteAt(g_jcn, 0) == first && ts3native_counters.jcsChunks >= chunks0 && ts3native_counters.jcsKB >= 4 * 512);
+        g_jcn->siteN = 4 * JCN_CHUNK - 1;
+        JtMake(mY[6], y[6], 3, 0);
+        JtMake(mY[7], y[7], 3, 0);
+        assert(g_jcn->siteN == 4 * JCN_CHUNK && ts3native_counters.jcsDrop - drop0 >= 2 && g_jitMethN == keepM + 8);
+        g_jcn->siteN = keepN, g_jcnChunkCap = keepCap;
+    }
     // a callee with no lazy body, called twice: the bail and the exit at the call count 2
     static unsigned short g[] = {JT_MYSTERY, JT_RET}, f[] = {0xEA, 0, JT_RET};
     static JtMeth mG, mF;
@@ -927,7 +944,7 @@ static void TestMonoJitClauseLazy() {
     static JtMeth m0, m1, mF, mP, mE;
     const LONG bodies0 = C.jitLazyBodies;
     static_assert(offsetof(Ts3nCounters, clOn) == 0x62A8 && offsetof(Ts3nCounters, clVerRuns) == 0x62BC && offsetof(Ts3nCounters, clSpare) == 0x62C0 &&
-                      sizeof(Ts3nCounters) == 6894 * 4, "counters v195 layout after v194 (docs/registry.md)");
+                      sizeof(Ts3nCounters) == 6898 * 4, "counters v195 layout after v194 (docs/registry.md)");
     g_jitClauseOk = true;  // JitOne's allow-list answer (tested below)
     g_jitClauseLazy = false;
     assert(make(m0, c0, 4, cl, 1) && C.jitLazyBodies == bodies0);  // ClauseLazy=0: as before
@@ -1279,7 +1296,7 @@ static void TestMonoJitBoundCall() {
     g_jtLen[0xEC] = 4;
     g_jitBc = (JitBoundStats*)&C.bcOn;
     static_assert(offsetof(Ts3nCounters, bcOn) == 0x6278 && offsetof(Ts3nCounters, bcSpare) == 0x62A0 && sizeof(JitBoundStats) == 12 * 4 &&
-                      sizeof(Ts3nCounters) == 6894 * 4, "counters v194 layout after the v193 hold (docs/registry.md)");
+                      sizeof(Ts3nCounters) == 6898 * 4, "counters v194 layout after the v193 hold (docs/registry.md)");
     const JitBoundEntryFn entry0 = g_jitBoundEntry;
     g_jitBoundEntry = JtE525C0, g_jitBoundInv[0] = (DWORD)(uintptr_t)JtBoundInv, g_jitBoundInv[1] = 0, C.bcOn = 1, g_jitBoundMask = 1;
     // the cache's class and target: a transformed instance method with an EA native body, no lazy body, one int result
@@ -1568,7 +1585,7 @@ static void TestMonoJit() {
     assert(JitTemplates(511) == 29);  // Groups bit 256: the nine C5 rows above and two float compares
     assert(g_opInfo[JT_RET].kind == K_RET && g_opInfo[JT_MYSTERY].kind == K_EXIT);
     {  // T4096 (docs/537 §26): MaxMethods clamp, the fallback to 2048 / 4096 KB when the asked region does not fit, and the counters' place
-        static_assert(offsetof(Ts3nCounters, jitTableFull) == 0x62CC && offsetof(Ts3nCounters, jitMethCap) == 0x62D0 && sizeof(Ts3nCounters) == 6894 * 4,
+        static_assert(offsetof(Ts3nCounters, jitTableFull) == 0x62CC && offsetof(Ts3nCounters, jitMethCap) == 0x62D0 && sizeof(Ts3nCounters) == 6898 * 4,
                       "counters v196 layout after the v189-v195 / v918 gap (docs/registry.md)");
         assert(JitMaxMethods(0) == 512 && JitMaxMethods(3000) == 3000 && JitMaxMethods(1 << 20) == JIT_METH_MAX);
         const size_t code0 = g_jitCodeBytes;

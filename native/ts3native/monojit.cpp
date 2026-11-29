@@ -548,14 +548,21 @@ static void JitTrapCloseStub();
 // and positions run per compiled method. Off = no table, no emitted byte. Counters live in one VirtualAlloc block (never in a save);
 // JcnReport logs them as the host's jitbail / jitmat / jitnew / jitcalls / jitexit lines every 5 min, after each save and at exit.
 // Increments are plain `inc [abs]` (not locked): compiled code runs on the sim thread (and the loading thread before the first tick).
-static const int JCN_SITES = 32768, JCN_BAILS = 8192, JCN_MATS = 4096, JCN_LINES = 6000, JCN_REPORTS = 64;
+// Exit sites (docs/537 §38): compiled code increments each site's counter by its absolute address (EmitExit -> incAbs(&s.n)), so a
+// site never moves: the table is a list of 32768-entry chunks (16 bytes each, 512 KB), the next one committed at the insert that
+// needs it (compile time, under g_jitCs; the readers are JcnReport on the sim thread and the selftest). [MonoJit] ExitSiteMaxMB
+// (default 16, 1-64) caps the chunks; past it a site is dropped and counted (jcsDrop). The 11-18 fixed 32768 table was full on BP
+// 11-29 before the late compiles (the yield bodies), and their exit counts read 0.
+static const int JCN_CHUNK = 32768, JCN_CHUNKS_MAX = 128;
+static int g_jcnChunkCap = 32;  // ExitSiteMaxMB * 2
+static const int JCN_BAILS = 8192, JCN_MATS = 4096, JCN_LINES = 6000, JCN_REPORTS = 64;
 static const char* const kJcnBail[12] = {"null this", "null *this", "null vtable", "remoting", "boxed vt", "cache class", "no lazy body",
                                          "ForceJIT", "depth slot", "no MonoInvocation", "no arena chunk", "arena full"};
 struct JcnSite { int meth; unsigned short op; bool slow; volatile LONG n; const unsigned short* ip; };
 struct JcnBail { const u8* callerRm; const unsigned short* ip; unsigned short op; bool lazy, guard; volatile LONG r[12]; JitGuardSite* gs; };
 struct JcnMat { const u8* rm; DWORD ip; unsigned short op; LONG n; };
 struct JcnTabs {
-    JcnSite site[JCN_SITES]; JcnBail bail[JCN_BAILS]; JcnMat mat[JCN_MATS];
+    JcnSite* chunk[JCN_CHUNKS_MAX]; JcnBail bail[JCN_BAILS]; JcnMat mat[JCN_MATS];
     volatile LONG calls[JIT_METH_MAX], posRun[JIT_METH_MAX];
     int siteN, bailN, matN, matLast, meth, reports; bool slow; DWORD lastTick; LONG lastSave;
 };
@@ -565,10 +572,26 @@ static bool JcnOn() {
     if (g_jcn) g_jcn->lastTick = GetTickCount(), g_jcn->lastSave = ts3native_counters.saveCount;
     return g_jcn != NULL;
 }
+static JcnSite& JcnSiteAt(JcnTabs* t, int i) { return t->chunk[i / JCN_CHUNK][i % JCN_CHUNK]; }
+// the next site slot: a new chunk when the last one is full, NULL (counted) past the cap or when the commit fails
+static JcnSite* JcnSiteNew(JcnTabs* t) {
+    const int c = t->siteN / JCN_CHUNK;
+    if (c >= g_jcnChunkCap) { InterlockedIncrement(&ts3native_counters.jcsDrop); return NULL; }
+    if (!t->chunk[c]) {
+        t->chunk[c] = (JcnSite*)VirtualAlloc(NULL, sizeof(JcnSite) * JCN_CHUNK, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);
+        if (!t->chunk[c]) { InterlockedIncrement(&ts3native_counters.jcsDrop); return NULL; }
+        InterlockedIncrement(&ts3native_counters.jcsChunks);
+        InterlockedExchangeAdd(&ts3native_counters.jcsKB, (LONG)(sizeof(JcnSite) * JCN_CHUNK >> 10));
+    }
+    InterlockedIncrement(&ts3native_counters.jcsEntries);
+    return &t->chunk[c][t->siteN++ % JCN_CHUNK];
+}
 static void JcnExitSite(Em& e, const unsigned short* ip, DWORD op) {
     JcnTabs* t = g_jcn;
-    if (!t || t->siteN >= JCN_SITES) return;
-    JcnSite& s = t->site[t->siteN++];
+    if (!t) return;
+    JcnSite* const p = JcnSiteNew(t);
+    if (!p) return;
+    JcnSite& s = *p;
     s.meth = t->meth, s.op = (unsigned short)op, s.slow = t->slow, s.n = 0, s.ip = ip;
     e.incAbs(&s.n);
 }
@@ -607,7 +630,8 @@ static int JcnReportTo(const char* why, JcnOut out) {
     char line[640], cn[128];
     int lines = 0, cut = 0;
     auto put = [&]() { if (lines < JCN_LINES) out(line), lines++; else cut++; };
-    SFmt(line, "jitcount: begin %s #%d, %d methods, %d exit sites, %d call sites, %d mat rows", why, t->reports + 1, g_jitMethN, t->siteN, t->bailN, t->matN);
+    SFmt(line, "jitcount: begin %s #%d, %d methods, %d exit sites, %d call sites, %d mat rows, %ld site chunks (%ld KB), %ld sites dropped", why, t->reports + 1, g_jitMethN, t->siteN, t->bailN, t->matN,
+         ts3native_counters.jcsChunks, ts3native_counters.jcsKB, ts3native_counters.jcsDrop);
     out(line);
     for (int i = 0; i < t->bailN; i++) {
         const JcnBail& S = t->bail[i];
@@ -642,7 +666,7 @@ static int JcnReportTo(const char* why, JcnOut out) {
     }
     // "jitnew <meth> <word> <exits> <vt> <class flags +0x14> <ctor>", vt = EA's value-type test 0xE52160 (as the host's line)
     for (int s = 0; s < t->siteN; s++) {
-        const JcnSite& S = t->site[s];
+        const JcnSite& S = JcnSiteAt(t, s);
         if (S.op != 0xF4 || !S.n || S.meth >= g_jitMethN) continue;
         const u8* rm = g_jitMeth[S.meth].rm;
         const u8* c = (const u8*)(uintptr_t)(*(const DWORD* const*)(rm + 0x14))[S.ip[1]];
@@ -666,7 +690,7 @@ static int JcnReportTo(const char* why, JcnOut out) {
             put();
         }
     for (int s = 0; s < t->siteN; s++) {
-        const JcnSite& S = t->site[s];
+        const JcnSite& S = JcnSiteAt(t, s);
         if (!S.n || S.meth >= g_jitMethN) continue;
         SFmt(line, "jitexit %d %X %s %s %ld", S.meth, S.op, JcnOpName(S.op), S.slow ? "slow" : "op", S.n);
         put();
@@ -680,7 +704,7 @@ static int JcnReportTo(const char* why, JcnOut out) {
         LONG rets = 0, exits = 0;
         int taken = 0, callTaken = 0;
         for (int s = 0; s < t->siteN; s++) {
-            const JcnSite& S = t->site[s];
+            const JcnSite& S = JcnSiteAt(t, s);
             if (S.meth != m || !S.n) continue;
             const char* on = JcnOpName(S.op);
             taken++;
@@ -3316,7 +3340,12 @@ static bool ApplyMonoJit(const wchar_t* ini) {
         if (mode != 2) Log("jit: Time=1 needs Mode=2 (it times the two verify passes), timing off");
         else if (!JtOn(g_jitMethCap)) Log("jit: Time: no memory for the rows, timing off");
     }
-    if (GetPrivateProfileIntW(L"MonoJit", L"Count", 0, ini) && !JcnOn()) Log("jit: Count: no memory for the tables (%u KB), count mode off", (unsigned)(sizeof(JcnTabs) >> 10));
+    {  // docs/537 §38: the exit-site table cap, 1-64 MB in 512 KB chunks
+        const int mb = (int)GetPrivateProfileIntW(L"MonoJit", L"ExitSiteMaxMB", 16, ini);
+        g_jcnChunkCap = (mb < 1 ? 1 : mb > 64 ? 64 : mb) * 2;
+    }
+    if (GetPrivateProfileIntW(L"MonoJit", L"Count", 0, ini) && JcnOn()) Log("OK   mono jit count: exit sites in %d-entry chunks of %u KB, ExitSiteMaxMB=%d (docs/537 §38)", JCN_CHUNK, (unsigned)(sizeof(JcnSite) * JCN_CHUNK >> 10), g_jcnChunkCap / 2);
+    else if (GetPrivateProfileIntW(L"MonoJit", L"Count", 0, ini)) Log("jit: Count: no memory for the tables (%u KB), count mode off", (unsigned)(sizeof(JcnTabs) >> 10));
     const bool fcWant = GetPrivateProfileIntW(L"MonoJit", L"FastCopy", 0, ini) != 0;  // docs/537 §20 C3
     g_jitFastCopy = fcWant && JitFastCopyOk();
     if (fcWant && !g_jitFastCopy) Log("jit: FastCopy: EA's Array.FastCopy bytes differ, it stays an EA call");

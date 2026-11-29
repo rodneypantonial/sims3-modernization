@@ -1027,3 +1027,15 @@ Cost: the ip table is 8 MB instead of 4 MB, committed whenever the jit is on, at
 `MaxMethods=12288` (selftest: 16384 methods + 24 MB code = 37764 KB of address space; 12288 / 18 MB is less). Release ini
 unchanged. Smoke queue `kit-k2-smoke-1121` (Steam build of the same source, kit diag ini; version, the Mode=1 line with
 18432 KB / 12288 methods, `@jitMethCap>=12288`, no mismatch / fault). I-566-2.
+
+## 38. `[MonoJit] Count`: the exit-site table grows in chunks (`ExitSiteMaxMB`, 2026-11-29, branch `feature/jit-countsites-1129`, ts3native 0.36.308-jcs1129, counters v228)
+
+**Why.** Count mode (diagnostic, default 0) kept one fixed table of 32768 exit sites (16 bytes each, 512 KB). On BP 2026-11-29 (`jit-yb-correct-1129` run 1, 5,513 methods) it was full before the late compiles, so the yield bodies' sites were never recorded and their `ybrow` lines read 0 exits [measured]. Rodney 2026-11-29: grow it, the address space has room since the renderer left the process.
+
+**Static check [verified, our code].** Compiled code increments each site's counter by its absolute address (`EmitExit` -> `JcnExitSite` -> `e.incAbs(&s.n)`), so an entry must never move; nothing else holds a pointer into the table and no emitted code indexes it as an array. Sites are added only at compile time under `g_jitCs` (sim thread, or the loading thread before the first tick); the readers are `JcnReportTo` (sim thread: every 5 min, after saves, at exit) and the selftest. Chunked growth is therefore safe; the fixed-4x fallback was not needed.
+
+**Design.** A list of 32768-entry chunks (512 KB each, `VirtualAlloc` commit), the next one committed by the insert that needs it (compile time, never on a compiled path), up to `[MonoJit] ExitSiteMaxMB` (default 16 = 32 chunks = 524,288 sites; 1-64). Past the cap, or when a commit fails, the site is dropped and counted (`jcsDrop`); the compile goes on and that exit is not counted. Counters v228 (0x6BB8): `jcsChunks`, `jcsEntries`, `jcsKB`, `jcsDrop`; the `jitcount: begin` line adds `N site chunks (K KB), D sites dropped`; the Count install line reads `OK   mono jit count: exit sites in 32768-entry chunks of 512 KB, ExitSiteMaxMB=16`. Memory: before 512 KB committed with Count=1 (fixed); after 512 KB per chunk in use, at most 16 MB by default (BP needed > 32768 sites: about 1-2 chunks more) [measured before, inferred after]. Nothing changes with Count=0 (no table).
+
+**Lifetime (no-leaks rule).** Sites belong to compiled methods, which live for the session (the code region is never freed and survives world reloads), so the table is not per world: no reset on world quit, and growth stops once the method set is compiled. The chunks are not freed at DLL detach (process exit; compiled code may still run there). The leak check is `jcsKB` / `jcsEntries` flat across reload cycles (`save-reload.ts --native-flat`).
+
+**Selftest.** `TestMonoJitCount`: with a 4-chunk cap, sites at the end of chunks 0-2 commit chunks 1-3 while the address of site 0 stays the same, `jcsKB` >= 2 MB; at the end of chunk 3 two more compiles succeed with their sites dropped and counted.
