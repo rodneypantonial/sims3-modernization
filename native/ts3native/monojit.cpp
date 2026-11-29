@@ -228,9 +228,9 @@ static const char* JitMethodName(const u8* rm, char* buf, int n) {  // "ns.Class
         memcpy(buf + n - 4, "...", 4);
     return buf;
 }
-// docs/537 §35: kJitLrvRows (Enumerator.get_Current) only with LazyRetVt=1 + NewVt=1 + VtOps=1; with any of them off those bodies
+// docs/537 §35: kJitLrvRows (Enumerator.get_Current) only with LazyRetVt=1 + Direct=1 + NewVt=1 + VtOps=1; with any of them off those bodies
 // exit at newobj / ldelem.any.vt / ret.vt and run slower than EA's call (host count 2026-11-29), so they stay interpreted
-static bool JitLrvRowsOn() { return g_jitLazyRetVt && g_jitNewVt && g_jitVtOps; }
+static bool JitLrvRowsOn() { return g_jitLazyRetVt && g_jitLazy && g_jitNewVt && g_jitVtOps; }  // Direct=0: no lazy body, ret.vt an exit (review 11-29)
 static bool JitListed(const char* full) {
     bool hit = false;
     for (int i = 0; i < g_jitRowN && !hit; i++) hit = JitEndsWith(full, g_jitRows[i].key);
@@ -3547,7 +3547,7 @@ static bool ApplyMonoJit(const wchar_t* ini) {
     g_jitNewVt = GetPrivateProfileIntW(L"MonoJit", L"NewVt", 0, ini) != 0;  // docs/537 §20 B2b (needs Direct=1)
     g_jitLazyRetVt = GetPrivateProfileIntW(L"MonoJit", L"LazyRetVt", 0, ini) != 0;  // docs/537 §35 (needs Direct=1)
     if (g_jitLazyRetVt) Log("jit: LazyRetVt=1: ret.vt returns natively from lazy bodies (docs/537 §35)%s; %d get_Current rows %s", g_jitLazy ? "" : "; inert: Direct=0",
-        kJitLrvRowN, JitLrvRowsOn() ? "in force" : "off (need NewVt=1 and VtOps=1)");
+        kJitLrvRowN, JitLrvRowsOn() ? "in force" : "off (need Direct=1, NewVt=1 and VtOps=1)");
     g_jitBc = (JitBoundStats*)&C.bcOn;  // docs/537 §22: BoundCall=1 (needs Direct=1, DirectLeaf=0 for guards), BoundCallMask = kJitBound rows
     if (GetPrivateProfileIntW(L"MonoJit", L"BoundCall", 0, ini)) {
         const unsigned want = (unsigned)GetPrivateProfileIntW(L"MonoJit", L"BoundCallMask", (1 << JIT_BOUND_N) - 1, ini);
