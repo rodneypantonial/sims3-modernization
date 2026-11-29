@@ -82,6 +82,7 @@ const { values } = parseArgs({ options: {
   world: { type: 'string' }, play: { type: 'string', default: '25' }, after: { type: 'string', default: '10' }, name: { type: 'string' },
   control: { type: 'boolean' }, 'no-visits': { type: 'boolean' }, 'no-direct': { type: 'boolean' }, port: { type: 'string', default: '47891' },
   native: { type: 'string' }, 'native-flat': { type: 'string' }, // /native counters at each mark; slack per counter (flatFails)
+  'fixes-on': { type: 'string' }, 'fixes-report': { type: 'string' }, // ts3fixes test switches on after every load; patches keys with these prefixes at each mark
   cycles: { type: 'string', default: '1' }, // menu-route reloads in a row (memory stress; marks sr-reload, sr-reload-2 ...)
   'self-check': { type: 'boolean' },
 } });
@@ -94,6 +95,10 @@ if (!scratchOk(NAME)) { console.error(`--name ${NAME}: letters, digits, . _ - an
 const NATIVE = [...new Set([...(values.native ?? '').split(','), ...(values['native-flat'] ?? '').split(',').map(x => x.split(':')[0])].map(x => x.trim()).filter(Boolean))];
 const PORT = Number(values.port), base = `http://127.0.0.1:${PORT}`;
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms));
+const FIXES_ON = (values['fixes-on'] ?? '').split(',').map(x => x.trim()).filter(Boolean);
+const REPORT = [...new Set([...(values['fixes-report'] ?? '').split(','), ...FIXES_ON].map(x => x.trim()).filter(Boolean))];
+// the switches live in the script domain's data: set them again after every load
+const fixesOn = async () => { if (FIXES_ON.length) { const r = await ag('patches', Object.fromEntries(FIXES_ON.map(k => [k, true]))); if (!r.ok) throw new Error(`patches ${FIXES_ON}: ${r.error}`); } };
 const log = (m: string) => console.log(`${new Date().toISOString().slice(11, 19)} ${m}`);
 const ag = async (cmd: string, args?: object): Promise<any> => {
   const q = new URLSearchParams({ cmd, timeout: '8000' });
@@ -138,6 +143,11 @@ async function mark(tag: string) {
     const n = await get('native');
     out.marks[tag].native = Object.fromEntries(NATIVE.map(k => [k, typeof n?.[k] === 'number' ? n[k] : null]));
     log(`mark ${tag} native: ${NATIVE.map(k => `${k}=${out.marks[tag].native[k]}`).join(' ')}`);
+  }
+  if (REPORT.length) {
+    const p = (await ag('patches'))?.result ?? {};
+    out.marks[tag].fixes = Object.fromEntries(Object.keys(p).filter(k => REPORT.some(x => k.startsWith(x)) && typeof p[k] === 'number').map(k => [k, p[k]]));
+    log(`mark ${tag} fixes: ${Object.entries(out.marks[tag].fixes).map(([k, v]) => `${k}=${v}`).join(' ')}`);
   }
   const m = out.marks[tag].memory, g = out.marks[tag].gc;
   log(`mark ${tag}: commit ${m?.commitMB} private ${m?.privateMB} largest free ${m?.largestFreeMB} MB; bl spacing ${g.spacingKB} KB, strict/lenient ${g.gcStrictN}/${g.gcLenientN}, black ok ${g.gcBlackOk}, streak max ${g.gcExpandStreakMax}`);
@@ -228,6 +238,7 @@ const inLive = async () => (await get('agentstatus'))?.worldLoaded === true && (
 try {
   const st = await ag('game_state');
   if (!st.ok || st.result.sub_state !== 'LiveModeState') throw new Error(`needs a world in live mode (${st.error ?? st.result?.sub_state})`);
+  await fixesOn();
   if (values.control) {
     if (!String(st.result.load_file ?? '').includes(NAME)) throw new Error(`control needs ${NAME} loaded, not ${st.result.load_file}`);
     try {
@@ -262,6 +273,7 @@ try {
       (out.reloadPeak ??= {})[`menu${sfx}`] = await stopM(); // unload + load: the compaction itself must not run out of address space
       log(`menu route${sfx}: unload ${out.phases[`menuMs${sfx}`]} ms, load ${out.phases[`loadMs${sfx}`]} ms, cycle ${out.phases[`reloadCycleMs${sfx}`]} ms (save included)`);
       await ag('quiet_ui', { memories_off: true });
+      await fixesOn();
       await mark(`sr-reload${sfx}`);
       await play(Number(values.after));
       await mark(`sr-reload10${sfx}`);
@@ -277,6 +289,7 @@ try {
       out.phases.directCycleMs = Date.now() - td;
       out.reloadPeak.direct = await stopD();
       log(`direct route: cycle ${out.phases.directCycleMs} ms (save included)`);
+      await fixesOn();
       await mark('sr-direct');
       await play(Number(values.after));
       await mark('sr-direct10');
