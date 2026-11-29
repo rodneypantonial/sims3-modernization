@@ -18,7 +18,8 @@
 #ifdef TS3N_RFTEST
 #define TS3NATIVE_VERSION "0.36.189-rftest1"  // docs/89 §18: repro ops 30-34, never a release
 #else
-#define TS3NATIVE_VERSION "0.36.308-lrv1129e"  // review 11-29: get_Current rows need Direct=1 too; was lrv1129d: on master 151108230 (K_STINARGFP lazy-body fix); get_Current rows admitted only with NewVt=1 + VtOps=1 (+ normalized twins for CoreModMatch=1); feature/monojit-lazyretvt-1129: kJitLrvRows (get_Current, LazyRetVt + NewVt + VtOps)
+#define TS3NATIVE_VERSION "0.36.308-m669"  // master set m669-1129 (merge of import/dalexlol-669-1129, #669 hotpaths; no native change)
+// was "0.36.308-lrv1129e"  // review 11-29: get_Current rows need Direct=1 too; was lrv1129d: on master 151108230 (K_STINARGFP lazy-body fix); get_Current rows admitted only with NewVt=1 + VtOps=1 (+ normalized twins for CoreModMatch=1); feature/monojit-lazyretvt-1129: kJitLrvRows (get_Current, LazyRetVt + NewVt + VtOps)
 // was "0.36.308-i8yb1129d"  // feature/jit-i8-inline-yb-1129: [MonoJit] I8Tmpl + YbInline (docs/537 §39, default 0) on master 851616afd (YieldBodies + clauses ON); YbInline stays out of clause yield bodies (the host corpus does not inline there)
 // was "0.36.308-ybc1129e"  // on master 151108230 (K_STINARGFP lazy-body fix); review 11-29 fixes (ret split by K_RET, HotReserve settles only on hash-known, held positions shrink per settled key); feature/jit-yieldbodies-clauses-1129: [MonoJit] YieldBodiesClauses (docs/537 §37, default 0, needs YieldBodies=1) on feature/jit-yieldbodies-1129 0.36.308-yb1129c (master 5e4b9287b, count-mode site table in chunks §38)
 // was "0.36.308-lrv1129"  // feature/monojit-lazyretvt-1129: [MonoJit] LazyRetVt (docs/537 §35, default 0) on master 151108230
