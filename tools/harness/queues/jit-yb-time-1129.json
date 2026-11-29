@@ -1,11 +1,11 @@
 {
-  "note": "jit-yb-time-1129 (needs quiet machine, PREPARED, NOT RUN; docs/537 §36 R-5): the in-load A/B of [MonoJit] YieldBodies, --ab yieldbodies, on ts3native 0.36.308-yb1129b. Run only after jit-yb-correct-1129 passed and its ybrow lines meet the go gate (<= 0.25 exits per executed position); else park (YieldBodies stays 0). Default-on bar: >= 3 ms/s per world, 0 script errors, clean reload. Static R-0 says the gain is small: 39.8% of the top-10 Y IL sits in runs >= 8 (gate 40%), and the five clause-free keys cover 13.1 of 29.4 ms/s.",
+  "note": "jit-yb-time-1129 (needs quiet machine, PREPARED, NOT RUN; docs/537 §36 R-5): the in-load A/B of [MonoJit] YieldBodies, --ab yieldbodies, on ts3native 0.36.308-yb1129c. Run only after jit-yb-correct-1129 passed and its ybrow lines meet the go gate (<= 0.25 exits per executed position); else park (YieldBodies stays 0). Default-on bar: >= 3 ms/s per world, 0 script errors, clean reload. Static R-0 says the gain is small: 39.8% of the top-10 Y IL sits in runs >= 8 (gate 40%), and the five clause-free keys cover 13.1 of 29.4 ms/s.",
   "stopQueueOnFail": false,
   "smoke": {
-    "asi": "game-copy/ts3native.asi.jit-yieldbodies-1129b",
-    "iniBase": "game-copy/ts3native.ini.jit-yieldbodies-1129b",
+    "asi": "game-copy/ts3native.asi.jit-yieldbodies-1129c",
+    "iniBase": "game-copy/ts3native.ini.jit-yieldbodies-1129c",
     "fixesPackage": "game-copy/ts3fixes.package.harness-1128",
-    "pinReason": "ts3native.asi.jit-yieldbodies-1129 (0.36.308-yb1129b, sha256 ff2f310e49b7: master 3fd078bbd + [MonoJit] YieldBodies, docs/537 §36) with its own ini (ts3native.ini.jit-yieldbodies-1129, 8287d2ac: master ini + YieldBodies=0) and the master harness-1128 ts3fixes.package.harness-1128; only the [MonoJit] keys of each job differ",
+    "pinReason": "ts3native.asi.jit-yieldbodies-1129 (0.36.308-yb1129c, sha256 ff2f310e49b7: master 3fd078bbd + [MonoJit] YieldBodies, docs/537 §36) with its own ini (ts3native.ini.jit-yieldbodies-1129, 8287d2ac: master ini + YieldBodies=0) and the master harness-1128 ts3fixes.package.harness-1128; only the [MonoJit] keys of each job differ",
     "minCounters": 912,
     "gameArgs": [
       "-disablestoryprogression"
@@ -31,7 +31,7 @@
       }
     },
     "logRequire": {
-      "^ts3native 0\\.36\\.308-yb1129b ": 1,
+      "^ts3native 0\\.36\\.308-yb1129c ": 1,
       "^OK   mono jit yield bodies \\(docs/537 .{1,2}36\\): YieldBodies=1, 10 rows": 1,
       "OK   mono jit \\(docs/527\\): Mode=1, .*Count=0, ": 1,
       "^jit: compiled .*\\.(Lot\\.Simulate|Sim\\.(DoInteraction|DoOrig|WaitForExitReason|WaitOrig)|InteractionDefinitionUtilities\\.CommonTests|IdleManager\\.DistressIdle): [0-9]+ positions, .*, yield body": 3
@@ -51,9 +51,9 @@
       }
     ],
     "regexCases": {
-      "^ts3native 0\\.36\\.308-yb1129b ": {
+      "^ts3native 0\\.36\\.308-yb1129c ": {
         "match": [
-          "ts3native 0.36.308-yb1129b 2026-11-18 23:10:00"
+          "ts3native 0.36.308-yb1129c 2026-11-18 23:10:00"
         ],
         "noMatch": [
           "ts3native 0.36.285-g5p4 2026-11-18 21:00:00"
@@ -121,10 +121,10 @@
   "jobs": [
     {
       "id": "bp-yb-ab",
-      "asi": "game-copy/ts3native.asi.jit-yieldbodies-1129b",
-      "iniBase": "game-copy/ts3native.ini.jit-yieldbodies-1129b",
+      "asi": "game-copy/ts3native.asi.jit-yieldbodies-1129c",
+      "iniBase": "game-copy/ts3native.ini.jit-yieldbodies-1129c",
       "fixesPackage": "game-copy/ts3fixes.package.harness-1128",
-      "pinReason": "ts3native.asi.jit-yieldbodies-1129 (0.36.308-yb1129b, sha256 ff2f310e49b7: master 3fd078bbd + [MonoJit] YieldBodies, docs/537 §36) with its own ini (ts3native.ini.jit-yieldbodies-1129, 8287d2ac: master ini + YieldBodies=0) and the master harness-1128 ts3fixes.package.harness-1128; only the [MonoJit] keys of each job differ",
+      "pinReason": "ts3native.asi.jit-yieldbodies-1129 (0.36.308-yb1129c, sha256 ff2f310e49b7: master 3fd078bbd + [MonoJit] YieldBodies, docs/537 §36) with its own ini (ts3native.ini.jit-yieldbodies-1129, 8287d2ac: master ini + YieldBodies=0) and the master harness-1128 ts3fixes.package.harness-1128; only the [MonoJit] keys of each job differ",
       "minCounters": 912,
       "gameArgs": [
         "-disablestoryprogression"
@@ -150,7 +150,7 @@
         }
       },
       "logRequire": {
-        "^ts3native 0\\.36\\.308-yb1129b ": 1,
+        "^ts3native 0\\.36\\.308-yb1129c ": 1,
         "^OK   mono jit yield bodies \\(docs/537 .{1,2}36\\): YieldBodies=1, 10 rows": 1,
         "OK   mono jit \\(docs/527\\): Mode=1, .*Count=0, ": 1,
         "^jit: compiled .*\\.(Lot\\.Simulate|Sim\\.(DoInteraction|DoOrig|WaitForExitReason|WaitOrig)|InteractionDefinitionUtilities\\.CommonTests|IdleManager\\.DistressIdle): [0-9]+ positions, .*, yield body": 3
@@ -170,9 +170,9 @@
         }
       ],
       "regexCases": {
-        "^ts3native 0\\.36\\.308-yb1129b ": {
+        "^ts3native 0\\.36\\.308-yb1129c ": {
           "match": [
-            "ts3native 0.36.308-yb1129b 2026-11-18 23:10:00"
+            "ts3native 0.36.308-yb1129c 2026-11-18 23:10:00"
           ],
           "noMatch": [
             "ts3native 0.36.285-g5p4 2026-11-18 21:00:00"
@@ -239,10 +239,10 @@
     },
     {
       "id": "ip-yb-ab",
-      "asi": "game-copy/ts3native.asi.jit-yieldbodies-1129b",
-      "iniBase": "game-copy/ts3native.ini.jit-yieldbodies-1129b",
+      "asi": "game-copy/ts3native.asi.jit-yieldbodies-1129c",
+      "iniBase": "game-copy/ts3native.ini.jit-yieldbodies-1129c",
       "fixesPackage": "game-copy/ts3fixes.package.harness-1128",
-      "pinReason": "ts3native.asi.jit-yieldbodies-1129 (0.36.308-yb1129b, sha256 ff2f310e49b7: master 3fd078bbd + [MonoJit] YieldBodies, docs/537 §36) with its own ini (ts3native.ini.jit-yieldbodies-1129, 8287d2ac: master ini + YieldBodies=0) and the master harness-1128 ts3fixes.package.harness-1128; only the [MonoJit] keys of each job differ",
+      "pinReason": "ts3native.asi.jit-yieldbodies-1129 (0.36.308-yb1129c, sha256 ff2f310e49b7: master 3fd078bbd + [MonoJit] YieldBodies, docs/537 §36) with its own ini (ts3native.ini.jit-yieldbodies-1129, 8287d2ac: master ini + YieldBodies=0) and the master harness-1128 ts3fixes.package.harness-1128; only the [MonoJit] keys of each job differ",
       "minCounters": 912,
       "gameArgs": [
         "-disablestoryprogression"
@@ -268,7 +268,7 @@
         }
       },
       "logRequire": {
-        "^ts3native 0\\.36\\.308-yb1129b ": 1,
+        "^ts3native 0\\.36\\.308-yb1129c ": 1,
         "^OK   mono jit yield bodies \\(docs/537 .{1,2}36\\): YieldBodies=1, 10 rows": 1,
         "OK   mono jit \\(docs/527\\): Mode=1, .*Count=0, ": 1,
         "^jit: compiled .*\\.(Lot\\.Simulate|Sim\\.(DoInteraction|DoOrig|WaitForExitReason|WaitOrig)|InteractionDefinitionUtilities\\.CommonTests|IdleManager\\.DistressIdle): [0-9]+ positions, .*, yield body": 3
@@ -288,9 +288,9 @@
         }
       ],
       "regexCases": {
-        "^ts3native 0\\.36\\.308-yb1129b ": {
+        "^ts3native 0\\.36\\.308-yb1129c ": {
           "match": [
-            "ts3native 0.36.308-yb1129b 2026-11-18 23:10:00"
+            "ts3native 0.36.308-yb1129c 2026-11-18 23:10:00"
           ],
           "noMatch": [
             "ts3native 0.36.285-g5p4 2026-11-18 21:00:00"
@@ -357,10 +357,10 @@
     },
     {
       "id": "sv-yb-ab",
-      "asi": "game-copy/ts3native.asi.jit-yieldbodies-1129b",
-      "iniBase": "game-copy/ts3native.ini.jit-yieldbodies-1129b",
+      "asi": "game-copy/ts3native.asi.jit-yieldbodies-1129c",
+      "iniBase": "game-copy/ts3native.ini.jit-yieldbodies-1129c",
       "fixesPackage": "game-copy/ts3fixes.package.harness-1128",
-      "pinReason": "ts3native.asi.jit-yieldbodies-1129 (0.36.308-yb1129b, sha256 ff2f310e49b7: master 3fd078bbd + [MonoJit] YieldBodies, docs/537 §36) with its own ini (ts3native.ini.jit-yieldbodies-1129, 8287d2ac: master ini + YieldBodies=0) and the master harness-1128 ts3fixes.package.harness-1128; only the [MonoJit] keys of each job differ",
+      "pinReason": "ts3native.asi.jit-yieldbodies-1129 (0.36.308-yb1129c, sha256 ff2f310e49b7: master 3fd078bbd + [MonoJit] YieldBodies, docs/537 §36) with its own ini (ts3native.ini.jit-yieldbodies-1129, 8287d2ac: master ini + YieldBodies=0) and the master harness-1128 ts3fixes.package.harness-1128; only the [MonoJit] keys of each job differ",
       "minCounters": 912,
       "gameArgs": [
         "-disablestoryprogression"
@@ -386,7 +386,7 @@
         }
       },
       "logRequire": {
-        "^ts3native 0\\.36\\.308-yb1129b ": 1,
+        "^ts3native 0\\.36\\.308-yb1129c ": 1,
         "^OK   mono jit yield bodies \\(docs/537 .{1,2}36\\): YieldBodies=1, 10 rows": 1,
         "OK   mono jit \\(docs/527\\): Mode=1, .*Count=0, ": 1,
         "^jit: compiled .*\\.(Lot\\.Simulate|Sim\\.(DoInteraction|DoOrig|WaitForExitReason|WaitOrig)|InteractionDefinitionUtilities\\.CommonTests|IdleManager\\.DistressIdle): [0-9]+ positions, .*, yield body": 3
@@ -406,9 +406,9 @@
         }
       ],
       "regexCases": {
-        "^ts3native 0\\.36\\.308-yb1129b ": {
+        "^ts3native 0\\.36\\.308-yb1129c ": {
           "match": [
-            "ts3native 0.36.308-yb1129b 2026-11-18 23:10:00"
+            "ts3native 0.36.308-yb1129c 2026-11-18 23:10:00"
           ],
           "noMatch": [
             "ts3native 0.36.285-g5p4 2026-11-18 21:00:00"
