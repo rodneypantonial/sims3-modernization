@@ -211,9 +211,10 @@ static void TestMonoJitI8Ybi() {
         static DWORD it2[1], it3[1], it4[1];
         it2[0] = (DWORD)(uintptr_t)m2.rm, it3[0] = (DWORD)(uintptr_t)m3.rm, it4[0] = (DWORD)(uintptr_t)m4.rm;
         static unsigned short h2[] = {0xEA, 0, JT_RET}, h3[] = {0xEA, 0, JT_RET}, h4[] = {0xEA, 0, JT_RET};
-        const LONG n0 = g_jybNo;
+        const LONG n0 = g_jybNo, h0 = g_jybHits[1];  // refusals add no hit (the guard block above already hit once)
         JtMake(k2, h2, 3, 0, it2), JtMake(k3, h3, 3, 0, it3), JtMake(k4, h4, 3, 0, it4);
-        assert(g_jybNo == n0 + 3 && g_jybHits[1] == 1);
+        if (!(g_jybNo == n0 + 3 && g_jybHits[1] == h0)) printf("monojit: yb refusals no %ld (want %ld) hits %ld (want %ld)\n", g_jybNo, n0 + 3, g_jybHits[1], h0);
+        assert(g_jybNo == n0 + 3 && g_jybHits[1] == h0);
     }
 
     // kind 2: SimClock.get_CurrentTicks, an EA native body, called through the 0xE525C0 stand-in
