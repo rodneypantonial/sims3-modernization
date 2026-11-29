@@ -8014,6 +8014,17 @@ Exception to the probe's read-only rule, allowed by Rodney 2026-11-26 for the At
 | I-640-3 | YieldBodiesClauses gain | The three clause bodies (12.8 ms/s, 37-47% IL in long runs) give ~2-3 ms/s on BP-like worlds | R-0 split, rough halving of run cost | `jit-ybc-correct-1129` ybrow + an in-load ABBA (`--ab yieldbodies`) | 2-3 ms/s | < 1 ms/s | open |
 | I-640-4 | Arena chunks | Mint arena chunks come from `GC_malloc_explicitly_typed` (0xD718BB), so a native-held value in them survives a collection like EA's own | call site read, allocator type not traced | crowd stress + 4 reloads with the switches ON | 0 crashes, counters flat | a GC-time crash in a yield body | open |
 
+## 641. MonoJit I8Tmpl + YbInline (2026-11-29, docs/537 §39; disassembly + IL dump + native selftest + host corpus, no game run)
+
+| Id | Doc | Claim | Evidence so far | Test | Pass | Fail | Status |
+|---|---|---|---|---|---|---|---|
+| V-641-1 | 537 §39 | EA's i8 branches compare the high dwords (signed, or unsigned for `.un`) and then the low dwords unsigned, pop 16 bytes; short form i16 word offset, long form i32, from the instruction start | Capstone disassembly of 0xE55091 (`blt.i8.s`) and 0xE55837 (`blt.un.i8`), Steam 1.67 | native selftest: 8,000 compiled runs equal to C | yes | - | verified |
+| V-641-2 | 537 §39 | `SimClock.get_CurrentTicks` is an EA native body (invoker 0xE05860, 0x24 bytes, call at +0x1B; body 0xE057C0, 0x92 bytes), FNV-1a 0xC0259CA6 over both | disassembly; FNV over the Steam 1.67 bytes | - | - | - | verified |
+| I-641-3 | 537 §39 | I8Tmpl brings `Sim.WaitForExitReason` under 0.25 exits per position (~0.24), the CurrentTicks bound site to ~0.18 | IL: ~5 exits per loop iteration, one is the i8 `blt` | `jit-i8-inline-gate-1129` bp-i8yb-m2 ybrow | < 0.25 | >= 0.25 | open |
+| I-641-4 | 537 §39 | The UpdateDoorPrivacy guard + IsInstalled inline bring `Lot.Simulate` under 0.25 (~0.17-0.2); get_Count runs only when that EP is not installed | IL: 16 call sites = its 16 exits | same job, ybrow | < 0.25 | >= 0.25 | open |
+| I-641-5 | 537 §39 | Skipping the guarded ret skips EA's may-yield check there without effect: the callee never yields | docs/247 swap audit | Mode=2 MISMATCH 0 + 0 script errors | yes | MISMATCH or a hang in a door update | inferred |
+| I-641-6 | 537 §39 | ts3fixes' swaps of UpdateDoorPrivacy (B12DpHook, DoorHook) change its code pointer, so the guard site goes to EA's call (correct, but no gain) when one is on | runtime code-pointer check in `JybGuard` | `jit: ybinline guard ... in ...Lot.Simulate` present and the ratio moving | moves | site present, ratio flat | inferred |
+
 ## 642. Yield bodies keep refs in EA's arena frame, GC-safe by construction (2026-11-29, docs/537 §36 / §37; static, coordinator RE)
 
 | ID | Doc | Claim | Basis | Check | Pass | Fail | Status |

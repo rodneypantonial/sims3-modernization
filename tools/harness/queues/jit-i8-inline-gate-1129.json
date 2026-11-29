@@ -27,12 +27,12 @@
     "^jit: compiled ": 1,
     "^OK   mono jit i8 templates \\(docs/537 .{1,2}39\\): I8Tmpl=1, 21 templates": 1,
     "^OK   mono jit yield-body inlining \\(docs/537 .{1,2}39\\): YbInline=1, 4 keys": 1,
-    "^OK   mono jit yield bodies \\(docs/537 .{1,2}36\\): YieldBodies=1, \\d+ rows; region code only": 1,
     "OK   mono jit \\(docs/527\\): Mode=2, .*Count=1, ": 1,
     "^jit: refusals by reason \\(first tick\\)": 1,
     "^jitcount ybrow \\S+\\.(Lot\\.Simulate|Sim\\.WaitForExitReason): entries [1-9]": 2,
     "^jit: ybinline (static|guard|bound) \\S+ in \\S+\\.(Lot\\.Simulate|Sim\\.WaitForExitReason)$": 1,
-    "^jitcount: end ": 1
+    "^jitcount: end ": 1,
+    "^OK   mono jit yield bodies \\(docs/537 .{1,2}36(, .{1,2}37)?\\): YieldBodies=1, \\d+ rows; region code only": 1
    },
    "logForbid": {
     "jit verify MISMATCH": 0,
@@ -76,9 +76,9 @@
     "^jit: compiled ": 1,
     "^OK   mono jit i8 templates \\(docs/537 .{1,2}39\\): I8Tmpl=1, 21 templates": 1,
     "^OK   mono jit yield-body inlining \\(docs/537 .{1,2}39\\): YbInline=1, 4 keys": 1,
-    "^OK   mono jit yield bodies \\(docs/537 .{1,2}36\\): YieldBodies=1, \\d+ rows; region code only": 1,
     "OK   mono jit \\(docs/527\\): Mode=1, ": 1,
-    "^jit: refusals by reason (first tick)": 1
+    "^OK   mono jit yield bodies \\(docs/537 .{1,2}36(, .{1,2}37)?\\): YieldBodies=1, \\d+ rows; region code only": 1,
+    "^jit: refusals by reason \\(first tick\\)": 1
    },
    "logForbid": {
     "jit verify MISMATCH": 0,
@@ -134,14 +134,6 @@
    ],
    "noMatch": [
     "OK   mono jit yield-body inlining (docs/537 §38): YbInline=1, 4 keys (GameUtils.IsInstalled, Lot.UpdateDoorPrivacy guard, SimClock.get_CurrentTicks bound, List`1.get_Count with Inline=2)"
-   ]
-  },
-  "^OK   mono jit yield bodies \\(docs/537 .{1,2}36\\): YieldBodies=1, \\d+ rows; region code only": {
-   "match": [
-    "OK   mono jit yield bodies (docs/537 §36): YieldBodies=1, 10 rows; region code only (calls, rets and yield opcodes exit to EA), no clause bodies, never verified"
-   ],
-   "noMatch": [
-    "OK   mono jit yield bodies (docs/537 §34): YieldBodies=1, 10 rows; region code only (calls, rets and yield opcodes exit to EA), no clause bodies, never verified"
    ]
   },
   "OK   mono jit \\(docs/527\\): Mode=2, .*Count=1, ": {
@@ -233,6 +225,15 @@
    ],
    "noMatch": [
     "jitcount: begin exit #3, 900 methods, 20 exit sites, 30 call sites, 0 mat rows"
+   ]
+  },
+  "^OK   mono jit yield bodies \\(docs/537 .{1,2}36(, .{1,2}37)?\\): YieldBodies=1, \\d+ rows; region code only": {
+   "match": [
+    "OK   mono jit yield bodies (docs/537 §36): YieldBodies=1, 10 rows; region code only (calls, rets and yield opcodes exit to EA), no clause bodies, never verified",
+    "OK   mono jit yield bodies (docs/537 §36, §37): YieldBodies=1, 16 rows; region code only (calls, rets and yield opcodes exit to EA), YieldBodiesClauses=1"
+   ],
+   "noMatch": [
+    "OK   mono jit yield bodies (docs/537 §34): YieldBodies=1, 10 rows; region code only (calls, rets and yield opcodes exit to EA), no clause bodies, never verified"
    ]
   }
  }
