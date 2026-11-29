@@ -85,6 +85,8 @@ const { values } = parseArgs({ options: {
   cycles: { type: 'string', default: '1' }, // menu-route reloads in a row (memory stress; marks sr-reload, sr-reload-2 ...)
   'self-check': { type: 'boolean' },
 } });
+// --native-flat compares the first warm reload mark with the last: one cycle gives one mark, so refuse before the play (2026-11-29 bp-ybc-on-m1-reload)
+if (values['native-flat'] && !values.control && Number(values.cycles) < 2) { console.error('save-reload: --native-flat needs --cycles >= 2 (2 warm reload marks)'); process.exit(2); }
 if (values['self-check']) { selfCheck(); process.exit(0); }
 if (!values.world || !/^\w+$/.test(values.world)) { console.error('usage: save-reload.ts --world BP [--control] [--play 25] [--after 10] [--name SaveReload-BP] | --self-check'); process.exit(2); }
 const NAME = values.name ?? `SaveReload-${values.world}`;

@@ -1187,3 +1187,8 @@ Cost: one `JitEnter` round trip per native arrival at a boundary. `SimUpdate.Sim
 - Game run of the two jobs; `Lot.ReactOrig` alias [inferred] (the count job's `clause yield body` line names the body that compiled).
 - Handler bodies stay interpreted "at first". Compiling them needs nothing new from §37.1 (EA enters a handler by setting the ip and dispatching), but the gain is small: 2 to 6 positions per finally.
 - §36.6's other items stand (no host speedup number for the game rows).
+
+### 37.x Game correctness 2026-11-29 (0.36.308-ybc1129c, queue jit-ybc-correct-1129, BP only)
+- [measured] `bp-ybc-on-m2` (YieldBodies + YieldBodiesClauses = 1, Mode=2 + Count=1, 10 min, seed 12345): PASS, 0 script errors, MISMATCH 0. Clause yield bodies compiled: `SimUpdate.Simulate` (1 clause, 2 of 596 positions stay EA's in handlers), `Motive.UpdateMotiveBuffs` (2 clauses, 6 of 500), `Lot.ReactOrig` (1 clause, 3 of 87), all within the first ~4 min of play. The chunked exit-site table (§38) grew to 3 chunks (1536 KB, 76,990 sites, 0 dropped).
+- [measured] `bp-ybc-on-m1-reload` (Mode=1, one session: 4 min play, save, quit to menu, reload, 2 min play, twice): PASS; jitFaults 0, jitMismatch 0, jitYbMeth 8 and jitYbcMeth 3 at every mark (no recompile per reload); --native-flat within slack. The first try failed on the queue layout (`--cycles 1`, the flat check needs 2 warm marks); save-reload.ts now refuses that up front.
+- Stress dropped: GC during suspension is safe by construction (docs/51 §642). YieldBodiesClauses stays default 0; next step is the adversarial review.

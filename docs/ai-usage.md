@@ -2852,3 +2852,4 @@ Budget per usage window (PLAN.md "Action plan"): lanes G + M 30%, lane H 50%, of
 | 2026-11-29 | 10:51 | 5h -, 7d 80% | G | bp-yb-on-m1 | |
 | 2026-11-29 | 10:51 | 5h -, 7d 80% | G | bp-yb-reload | |
 | 2026-11-29 | 10:51 | 5h -, 7d 80% | G | bp-yb-reload | |
+| 2026-11-29 | 12:44 | 5h -, 7d 81% | G | bp-ybc-on-m1-reload | |
