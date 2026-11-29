@@ -29,3 +29,22 @@ JIT side: LazyRetVt=1 with 17 get_Current rows; 32 lazy ret.vt sites compiled (E
 Fail: `errortrapspread on but etspread_passes is 0 although sim time 11:53+329 min covered the after-load pass`. The 1129c run failed the same check (11:53+317) next to its MISMATCH lines, while every BP / SV yb job today (LazyRetVt off) got etspread_passes 0 -> 1 and the 1129c smoke (0 lazy ret.vt sites) also 0 -> 1. So with lazy ret.vt bodies live, ts3fixes ErrorTrapSpread checks ~530 inventories but its pass never reaches the end (c[167] never counted). Its loop iterates `inv.InventoryItems.Values` (a Dictionary value enumerator, the get_Current shape these rows compile). [inferred] LazyRetVt changes a managed result Mode=2 does not see (an exception inside the pass, or an enumerator that never ends). Held: bp-lrv-on-m1-reload not run; LazyRetVt stays default 0 and needs triage before any rerun.
 
 Update 14:50 PHT: ErrorTrapSpread is slow by design (Rodney); the self check now accepts a pass still in progress (etspread_inventories rising over the last two reads) and fails only on a stall or etspread_failed. bp-lrv-on-m1-reload runs next with errortrapspreaddiag on.
+
+## 2026-11-29T06:42 UTC, build 6ca65d42a, jobs bp-lrv-on-m1-reload
+
+| job | start | min | result | verdict | exit | commit / private / largest free MB (before -> after) | counters changed | note |
+|---|---|---|---|---|---|---|---|---|
+
+## 2026-11-29T06:45 UTC, build 6ca65d42a, jobs bp-lrv-on-m1-reload
+
+| job | start | min | result | verdict | exit | commit / private / largest free MB (before -> after) | counters changed | note |
+|---|---|---|---|---|---|---|---|---|
+| bp-lrv-on-m1-reload | 06:45 (14:45) | 11.9 | **FAIL** | FAIL: native-flat jitLazyBodies: 5822 at sr-reload10 -> 5958 at sr-reload10-2 (+136 > 64)<br>FAIL: C:\Users\rodne\IdeaProjects\sims-3-modernization\.claude\worktrees\monojit-lazyretvt-1129\probe-out\save-reload\BP-play-2026-11-29T0647Z.json<br>PASS: repro events fired<br>PASS: no forbidden log lines<br>PASS: 0 new script errors (max 0, 3 known EA ignored) | 1 | 1816.7/1660.7/1832.4 -> 2099.5/1962.7/1404.5 | - | timing: invalid (job FAIL: FAIL: native-flat jitLazyBodies: 5822 at sr-reload10 -> 5958 at sr-reload10-2 (+136 > 64); FAIL: C:\Users\rodne\IdeaProj; noise medium; correctness-only tool ProbeSnap.CallSites); build: asi b93e67c95951 ts3native.asi.lazyretvt-1129d ts3native 0.36.308-lrv1129d (log ok) [cut: full row in the jsonl] |
+
+Stopped: bp-lrv-on-m1-reload failed (stopQueueOnFail): FAIL: native-flat jitLazyBodies: 5822 at sr-reload10 -> 5958 at sr-reload10-2 (+136 > 64) | FAIL: C:\Users\rodne\IdeaProjects\sims-3-modernization\.claude\worktrees\monojit-lazyretvt-1129\probe-out\save-reload\BP-play-2026-11-29T0647Z.json.
+
+## bp-lrv-on-m1-reload on 1129d 14:47 PHT: FAIL on one --native-flat slack (jitLazyBodies), JIT and ErrorTrapSpread clean
+
+- JIT: 32 lazy ret.vt sites, jitFaults 0, jitMismatch 0, 0 script errors, save-reload otherwise PASS.
+- ErrorTrapSpread (errortrapspreaddiag on): one full pass per load, 659 / 1308 / 1934 inventories, etspread_passes 1 -> 2 -> 3, etspread_failed 0 (Mode=1: the pass completes).
+- The FAIL: jitLazyBodies 5822 at sr-reload10 -> 5958 at sr-reload10-2 (+136, slack 64). Marks: methods 6320 / 6586 / 6745 / 6864 / 6888 / 7009, lazy bodies 5318 / 5581 / 5723 / 5822 / 5846 / 5958. The reload step itself adds +24 methods / +24 bodies (sr-reload10 -> sr-reload-2); the rest comes during the 2 min of play after it (+121 methods, +112 bodies), as in cycle 1 (+119 / +99). So no recompile per reload [inferred from the marks]: new methods compiled in play, about 0.9 lazy bodies per new method. jitMethods (+145, slack 256) and jitCodeKB (+211, slack 1024) passed; the 64 slack on lazy bodies was set tighter than jitMethods although each lazy body is a compiled method.
