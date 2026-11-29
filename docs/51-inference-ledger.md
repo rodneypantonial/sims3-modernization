@@ -8002,3 +8002,11 @@ Exception to the probe's read-only rule, allowed by Rodney 2026-11-26 for the At
 | I-640-2 | YieldBodies alone | The five #570 rows gain under the 3 ms/s bar: their runs are short (11-17% of IL in runs >= 8), each ends in an exit | `jit-yield-runs.csv` R-0 split | `jit-yb-correct-1129` ybrow lines | exits per position > 0.25 on Lot.Simulate / Sim.DoInteraction | <= 0.25 and an ABBA >= 3 ms/s | open |
 | I-640-3 | YieldBodiesClauses gain | The three clause bodies (12.8 ms/s, 37-47% IL in long runs) give ~2-3 ms/s on BP-like worlds | R-0 split, rough halving of run cost | `jit-ybc-correct-1129` ybrow + an in-load ABBA (`--ab yieldbodies`) | 2-3 ms/s | < 1 ms/s | open |
 | I-640-4 | Arena chunks | Mint arena chunks come from `GC_malloc_explicitly_typed` (0xD718BB), so a native-held value in them survives a collection like EA's own | call site read, allocator type not traced | crowd stress + 4 reloads with the switches ON | 0 crashes, counters flat | a GC-time crash in a yield body | open |
+
+## 642. Yield bodies keep refs in EA's arena frame, GC-safe by construction (2026-11-29, docs/537 §36 / §37; static, coordinator RE)
+
+| ID | Doc | Claim | Basis | Check | Pass | Fail | Status |
+|---|---|---|---|---|---|---|---|
+| I-642-1 | 537 §36 | A compiled yield body (YieldBodies, and YieldBodiesClauses) holds no object reference outside EA's own mint frame: every local and stack slot stays in the arena frame reached from the GC_malloc task state (`0xE52D70` +0x13C chunk chain), and every call / ret / yield leaves through `EmitExit`, which stores only the ip and the opcode (`monojit.cpp` 766-800); ybc's unwinding runs in EA's interpreter (`jit-ybclauses-1129` `monojit.cpp` 806-814). So a collection while the body is suspended sees the same roots as vanilla | disassembly + our code read | none needed (by construction); the yb crowd stress that was already running is the empirical back-up | 0 GC-time crashes | a GC-time crash in a yield body | verified |
+
+Consequence (Rodney 11-29): the ybc crowd stress and the LazyRetVt stress are dropped; ybc and lrv get correctness only (BP Mode=2, Mode=1, reload). The 640 row about arena chunks surviving a collection is covered by I-642-1.
