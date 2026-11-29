@@ -27,7 +27,7 @@ static void TestMonoJitI8Ybi() {
         g_jtNames[JY_BR8 + 2 * i] = g_jyBr8Names[2 * i], g_jtLen[JY_BR8 + 2 * i] = 2;
         g_jtNames[JY_BR8 + 2 * i + 1] = g_jyBr8Names[2 * i + 1], g_jtLen[JY_BR8 + 2 * i + 1] = 3;
     }
-    assert(JitTemplates(511) == 29 + 1 && g_opInfo[JY_LDC8].kind == K_EXIT && g_opInfo[JY_BR8].kind == K_EXIT);  // + ldloc.i8; I8Tmpl rows not in 511
+    assert(JitTemplates(511) == 30 + 1 && g_opInfo[JY_LDC8].kind == K_EXIT && g_opInfo[JY_BR8].kind == K_EXIT);  // + ldloc.i8 (30: the ret.vt row of TestMonoJitLazyRetVt); I8Tmpl rows not in 511
     assert(JitTemplates(511 | 2048) - JitTemplates(511) == 21 && g_opInfo[JY_LDC8].kind == K_LDC8 && g_opInfo[JY_BR8].kind == K_BC8S && g_opInfo[JY_BR8 + 1].kind == K_BC8);
     static const long long kV[] = {0, 1, -1, 2, LLONG_MAX, LLONG_MIN, LLONG_MIN + 1, 0x7FFFFFFFLL, 0x80000000LL, 0xFFFFFFFFLL, 0x100000000LL,
                                    0x7FFFFFFFFFFFFFFELL, 0x500000007LL, 0x600000007LL, (long long)0xFFFFFFFF00000007ULL, 7, (long long)0x8000000000000007ULL,
@@ -73,7 +73,7 @@ static void TestMonoJitI8Ybi() {
     g_jtNames[JY_BFS] = "brfalse.i4.s", g_jtLen[JY_BFS] = 2, g_jtNames[JY_LDFLDU1] = "ldfld.u1", g_jtLen[JY_LDFLDU1] = 2;
     g_jtNames[JY_RETV] = "ret.void", g_jtNames[JY_AND] = "and.i4", g_jtNames[JY_CEQ0] = "ceq0.i4", g_jtNames[JY_LDARG] = "ldarg.i4", g_jtLen[JY_LDARG] = 2;
     g_jtNames[JY_LDSFLDI4] = "ldsfld.i4", g_jtLen[JY_LDSFLDI4] = 3;
-    assert(JitTemplates(511) == 29 + 1 + 7);
+    assert(JitTemplates(511) == 30 + 1 + 7);
     const LONG no0 = g_jybNo;
     // kind 0: static GameUtils.IsInstalled(v) = (flags & v) != 0 as ldsfld.i4, ldarg.i4, and.i4, ceq0, ceq0, ret
     static DWORD statics[4], vt[8], field[6];

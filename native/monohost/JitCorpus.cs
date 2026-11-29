@@ -1178,7 +1178,7 @@ namespace MonoHostTest
 
     public static class JitCorpus
     {
-        public const int Count = 254;
+        public const int Count = 256;
         static readonly int[] I4 = { 0, 1, -1, 2, -2, 3, 7, -7, 16, 31, 32, 33, 0x7FFF, 0x8000, 0xFFFF, 0x10000, 0x3FFFFFFF, 0x40000000, int.MaxValue, int.MinValue, int.MinValue + 1, int.MaxValue - 1 };
         static readonly long[] I8 = { 0L, 1L, -1L, 2L, -2L, 7L, 0x7FFFFFFFL, 0x80000000L, -0x80000000L, 0xFFFFFFFFL, 0x100000000L, long.MaxValue, long.MinValue, long.MinValue + 1, -3037000500L, 3037000500L };
         static readonly int[] SH = { 0, 1, 7, 15, 16, 31, 32, 33, 63, 64, 65, -1, int.MinValue };
@@ -2927,12 +2927,12 @@ namespace MonoHostTest
             for (int i = 0; i < 576; i++) try { h = M(h, JitAcc.MotiveDecayCase(i)); } catch (Exception e) { h = X(h, e); }
                     return h;
                 }
-                case 252: // JitKI8.Run (docs/537 §39 I8Tmpl: the ten i8 compare-and-branches, short and long forms, signed and unsigned, on 20 edge values)
+                case 254: // JitKI8.Run (docs/537 §39 I8Tmpl: the ten i8 compare-and-branches, short and long forms, signed and unsigned, on 20 edge values)
                 {
             try { h = M(h, JitKI8.Run(2)); } catch (Exception e) { h = X(h, e); }
                     return h;
                 }
-                case 253: // JitKYB.Run (docs/537 §39 YbInline: a static leaf over a static field, an early-return guard with a try in the body, a null receiver, List.Count)
+                case 255: // JitKYB.Run (docs/537 §39 YbInline: a static leaf over a static field, an early-return guard with a try in the body, a null receiver, List.Count)
                 {
             try { h = M(h, JitKYB.Run(60)); } catch (Exception e) { h = X(h, e); }
                     return h;
