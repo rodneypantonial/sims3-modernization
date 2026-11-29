@@ -41,16 +41,19 @@ namespace Ts3Fixes
     {
         const int kDoorShareClassOp = 40, kDoorShareNoteOp = 41;
         static bool sDoorShareOn;       // the switch (with doorgen armed), read at every plan
+        static bool sDoorShareNegOn;    // doorshareneg (docs/871): also mark class-wide locked answers, read at every plan
         static bool sDoorShareNative;   // ts3native answered the last op 40 with "DoorShare on"
         static bool sDoorShareReady;    // the hook and the reflection handles are in
         static string sDshMissing = "";
         static FieldInfo sDshLotHandlers, sDshWorldCb;
         static IntPtr sDshSimHandler, sDshLotMgrCb;
         static object sDshWorldOk;       // the event 59 delegate object last verified as the game's callback alone
+        static Household sDshLastActiveHh;  // last Household.ActiveHousehold seen; switch bumps doorgen kSrcHousehold
         static readonly Dictionary<ulong, object> sDshLotOk = new Dictionary<ulong, object>();  // lot id -> its verified handler list object
         static readonly Dictionary<Type, bool> sDshCommonRule = new Dictionary<Type, bool>();
         static readonly Type[] sDshCbArgs = { typeof(ulong), typeof(ulong), typeof(ulong), typeof(short), typeof(short), typeof(bool) };
         static int sDshClassSent, sDshOrdinarySent, sDshNoActorSent, sDshCommandSent, sDshNotes, sDshNoteDoor, sDshNoteInert, sDshNoteNoActor, sDshNotPure, sDshErrors;
+        static int sDshNegNotes, sDshNegDoor, sDshNegInert, sDshNegNoActor;
         static readonly int[] sDshWhy = new int[8];  // followers outside the class, by DoorShareCore.kWhy*
 
         static void ApplyDoorShare()
@@ -82,9 +85,21 @@ namespace Ts3Fixes
         public static void DoorShareWorldLoad()
         {
             sDoorShareOn = false;  // the first plan reads the switch
+            sDoorShareNegOn = false;
             sDoorShareNative = false;
             sDshWorldOk = null;
+            sDshLastActiveHh = null;
             sDshLotOk.Clear();
+        }
+
+        static void DshCheckActiveHh()
+        {
+            Household activeHh = Household.ActiveHousehold;
+            if (activeHh != sDshLastActiveHh)
+            {
+                sDshLastActiveHh = activeHh;
+                DoorGenBump(DoorShareCore.kSrcHousehold, 0);
+            }
         }
 
         // UfPlanBody, before the route's START or sync plan: the follower's class. A Sim: ordinary or the reason it is not.
@@ -102,7 +117,9 @@ namespace Ts3Fixes
             {
                 bool on = sDoorShareReady && sDoorGenOn && ShortcutOn("doorshare");
                 if (on != sDoorShareOn) { sDoorShareOn = on; sDoorShareNative = false; }  // off: no note goes out from here on
+                sDoorShareNegOn = on && ShortcutOn("doorshareneg");
                 if (!on || handle == 0 || proxy == null) return;
+                DshCheckActiveHh();
                 Sim cmdSim = sim != null ? sim : who;  // a vehicle's command is its driver's
                 InteractionInstance ia = ownCheck || cmdSim == null ? null : cmdSim.CurrentInteraction;
                 bool command = ia != null && DshIsPlayerCommand(cmdSim == PlumbBob.SelectedActor || cmdSim.IsSelectable, ia.Autonomous,
@@ -218,13 +235,70 @@ namespace Ts3Fixes
             catch (Exception) { sDshErrors++; }
         }
 
+        // docs/871: the ask was just answered "locked" (1) by the game's callback; mark when class-wide for non-household ordinary Sims
+        static void DshNoteNeg(ulong lotId, ulong simId, ulong portalId, int from, int to, bool initialLocked)
+        {
+            try
+            {
+                Lot lot = LotManager.GetLot(lotId);
+                Sim actor = new ObjectGuid(simId).ObjectFromId<Sim>();
+                GameObject p = new ObjectGuid(portalId).ObjectFromId<GameObject>();
+                if (lot == null) return;
+                if (actor == null)  // no-actor router: Sim.OnPortalPathPlan did nothing; locked came from initialLocked
+                {
+                    bool lp = DshLotPure(lot), wp = lp && DshWorldPure();
+                    if (DoorShareCore.KindNoActor(lp, wp) == DoorShareCore.kNone) { sDshNotPure++; return; }
+                    sDshNegNotes++;
+                    sDshNegNoActor++;
+                    DiagSend(kDoorShareNoteOp, DoorShareCore.NoteHash(portalId, simId, from, to), (ushort)(DoorShareCore.kNoActorOnly | DoorShareCore.kNoteLocked));
+                    return;
+                }
+                if (p == null || DshWhy(actor) != 0) return;
+                DshCheckActiveHh();
+                // strict household exemption: IsPlayerSim (never HouseholdExempt) so unknown scope counts as household and HouseholdToo=1 never lifts it
+                if (IsPlayerSim(actor)) return;
+                Household activeHh = Household.ActiveHousehold;
+                bool special = DshSpecial(p);
+                Door door = p as Door;
+                bool lotPure = DshLotPure(lot), worldPure = lotPure && DshWorldPure();
+                bool commonRule = door != null && DshCommonRule(door.GetType());
+                bool hiddenRoom = lot.IsRoomHidden(from) || lot.IsRoomHidden(to);
+                bool fireOnLot = lot.IsFireOnLot();
+                bool lockAnybody = false, lockNobody = false, lockActiveHh = false;
+                if (door != null)
+                {
+                    CommonDoor.tLock lt = door.LockType;
+                    lockAnybody = lt == CommonDoor.tLock.Anybody;
+                    lockNobody = lt == CommonDoor.tLock.Nobody;
+                    if (activeHh != null && (lt == CommonDoor.tLock.SelectedHousehold || lt == CommonDoor.tLock.SelectedActor))
+                    {
+                        SimDescription owner = door.LockOwner;
+                        lockActiveHh = owner != null && owner.Household == activeHh;
+                    }
+                }
+                int kind = DoorShareCore.KindNeg(lotPure, worldPure, special, door != null, commonRule,
+                    initialLocked, hiddenRoom, fireOnLot, lockAnybody, lockNobody, lockActiveHh);
+                if (kind == DoorShareCore.kNone) { if (!lotPure || !worldPure) sDshNotPure++; return; }
+                sDshNegNotes++;
+                if (kind == DoorShareCore.kDoor) sDshNegDoor++; else sDshNegInert++;
+                DiagSend(kDoorShareNoteOp, DoorShareCore.NoteHash(portalId, simId, from, to), (ushort)(kind | DoorShareCore.kNoteLocked));
+            }
+            catch (ResetException) { throw; }
+            catch (Exception) { sDshErrors++; }
+        }
+
         public class DoorShareCbHook
         {
             public static uint CbHook(ulong lotId, ulong routingObjectId, ulong portalObjectId, short roomFrom, short roomTo, bool initialLocked)
             {
                 uint r = CbOrig(lotId, routingObjectId, portalObjectId, roomFrom, roomTo, initialLocked);
-                if (sDoorShareOn && sDoorShareNative && r == (uint)PortalLockedCallbackResults.PortalUnlocked)
-                    DshNote(lotId, routingObjectId, portalObjectId, roomFrom, roomTo);
+                if (sDoorShareOn && sDoorShareNative)
+                {
+                    if (r == (uint)PortalLockedCallbackResults.PortalUnlocked)
+                        DshNote(lotId, routingObjectId, portalObjectId, roomFrom, roomTo);
+                    else if (sDoorShareNegOn && r == (uint)PortalLockedCallbackResults.PortalLocked)
+                        DshNoteNeg(lotId, routingObjectId, portalObjectId, roomFrom, roomTo, initialLocked);
+                }
                 if (sDoorGenOn && r == (uint)PortalLockedCallbackResults.PortalUnlocked)
                     DoorGenMemoNote(lotId, routingObjectId, portalObjectId, roomFrom, roomTo);  // DoorGen.cs, docs/585 §9
                 return r;
@@ -244,10 +318,12 @@ namespace Ts3Fixes
         // its selftest and its own sampled live check). result: what was sent this session.
         public static object DoorShareCheck(string what)
         {
-            string counters = "doorshare: on " + sDoorShareOn + " (hook " + sDoorShareReady + ", doorgen " + sDoorGenOn + ", ts3native DoorShare " + sDoorShareNative
+            string counters = "doorshare: on " + sDoorShareOn + " (neg " + sDoorShareNegOn + ", hook " + sDoorShareReady + ", doorgen " + sDoorGenOn + ", ts3native DoorShare " + sDoorShareNative
                 + "), class ops " + sDshClassSent + " (ordinary " + sDshOrdinarySent + ", no Sim " + sDshNoActorSent + ", no description " + sDshWhy[1] + ", horse " + sDshWhy[2]
                 + ", stray " + sDshWhy[3] + ", tomb mummy " + sDshWhy[4] + ", proprietor " + sDshWhy[5] + ", service " + sDshWhy[6] + ", IgnoreDoorLocks " + sDshWhy[7]
-                + "; player commands " + sDshCommandSent + "), notes " + sDshNotes + " (door " + sDshNoteDoor + ", inert " + sDshNoteInert + ", no actor " + sDshNoteNoActor + "), lot or event 59 handlers not the game's alone " + sDshNotPure + ", errors " + sDshErrors + "; "
+                + "; player commands " + sDshCommandSent + "), notes " + sDshNotes + " (door " + sDshNoteDoor + ", inert " + sDshNoteInert + ", no actor " + sDshNoteNoActor
+                + "), neg notes " + sDshNegNotes + " (door " + sDshNegDoor + ", inert " + sDshNegInert + ", no actor " + sDshNegNoActor
+                + "), lot or event 59 handlers not the game's alone " + sDshNotPure + ", errors " + sDshErrors + "; "
                 + GlMembers(EpJoin(sDshMissing, CkLive("doorshare")));
             if (what == "result") return counters;
             if (what != "run") return "doorshare <run|result>";
