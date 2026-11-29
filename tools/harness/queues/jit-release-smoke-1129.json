@@ -1,15 +1,15 @@
 {
-  "note": "worlds: BP because the JIT bodies and the known quit-time ScriptError both show on BP (jit-final-1129) and this is a one-cycle release smoke of the exact build; no second world needed. jit-release-smoke-1129 (Rodney 11-29: release with diag).",
-  "agentPackage": "game-copy/ts3agent.package.harness-etdiag-1129",
+  "note": "worlds: BP because the JIT bodies and the known quit-time ScriptError both show on BP (jit-final-1129) and this is a one-cycle release smoke of the exact build; no second world needed. jit-release-smoke-1129 (Rodney 11-29: release with diag; rerun on jit1129c after the bar-service yield fix).",
+  "agentPackage": "game-copy/ts3agent.package.jit-1129c",
   "rewind": "auto",
   "jobs": [
     {
-      "id": "bp-jit1129b-smoke",
-      "note": "[est 13 min] Release smoke (Rodney 11-29): 0.36.308-jit1129b + shipped ini (the 8 JIT switches ON, [YieldRefuseDiag] on), BP Mode=1, ONE save-reload cycle (play 4 min, save, quit to menu, load, play 2 min). Pass: JIT clean (0 faults, MISMATCH 0, no forbidden lines), every feature read back, the yield-refusal diag installed, 0 unknown script errors. The known rare quit / world-switch ScriptError (Services.Simulate sim_sleep, seen 11-26 sv-switch-warm-2 and 11-29 jit-final-1129) is REPORTED, not a FAIL; if it fires, its \"yieldrefuse: EA yield refused\" line must be in ts3native.log (checked when reading the result).",
-      "asi": "game-copy/ts3native.asi.jit-1129b",
-      "iniBase": "game-copy/ts3native.ini.jit-1129b",
-      "fixesPackage": "game-copy/ts3fixes.package.harness-etdiag-1129",
-      "pinReason": "release candidate: asi 0.36.308-jit1129b + shipped ini (builds.json ts3native.asi.jit-1129b / ts3native.ini.jit-1129b), ts3fixes + ts3agent harness-etdiag-1129",
+      "id": "bp-jit1129c-smoke",
+      "note": "[est 13 min] Release smoke rerun (Rodney 11-29): 0.36.308-jit1129c (on master 81da78314: bar service RunBehavior via a delegate) + shipped ini + ts3fixes jit-1129c (the 8 JIT switches ON, [YieldRefuseDiag] on), BP Mode=1, ONE save-reload cycle (play 4 min, save, quit to menu, load, play 2 min). Pass: JIT clean (0 faults, MISMATCH 0, no forbidden lines), every feature read back, the yield-refusal diag installed, 0 unknown script errors. The known rare quit / world-switch ScriptError (Services.Simulate sim_sleep, seen 11-26 sv-switch-warm-2 and 11-29 jit-final-1129) is REPORTED, not a FAIL; if it fires, its \"yieldrefuse: EA yield refused\" line must be in ts3native.log (checked when reading the result). Rerun pass adds: 0 \"yieldrefuse\" lines naming RunBehavior (logForbid), the unseen bar service counters (unseenservice_* at each mark) still rising; NRaas ErrorTrap's StackOverflowException (63-frame interpreter limit) is reported, not a FAIL.",
+      "asi": "game-copy/ts3native.asi.jit-1129c",
+      "iniBase": "game-copy/ts3native.ini.jit-1129c",
+      "fixesPackage": "game-copy/ts3fixes.package.jit-1129c",
+      "pinReason": "release candidate: asi 0.36.308-jit1129c + shipped ini + ts3fixes / ts3agent jit-1129c (builds.json)",
       "stopQueueOnFail": true,
       "gameArgs": [
         "-disablestoryprogression"
@@ -20,7 +20,7 @@
         "UserDiag.Enabled": 1
       },
       "logRequire": {
-        "^ts3native 0\\.36\\.308-jit1129b ": 1,
+        "^ts3native 0\\.36\\.308-jit1129c ": 1,
         "^OK   yield refusal diag \\(docs/537 .{1,2}40\\): EA yield refusals logged": 1,
         "^jit: compiled ": 1,
         "^jit: refusals by reason \\(first tick\\)": 1,
@@ -35,7 +35,8 @@
         "jit verify MISMATCH": 0,
         "jit: fault": 0,
         "jit verify: .* off for the session": 0,
-        "^FAIL mono jit": 0
+        "^FAIL mono jit": 0,
+        "^yieldrefuse: .*RunBehavior": 0
       },
       "scriptErrorsMax": 0,
       "run": {
@@ -51,18 +52,19 @@
           "1",
           "--no-direct",
           "--name",
-          "SaveReload-BP-jit1129b",
+          "SaveReload-BP-jit1129c",
           "--native",
           "jitRegionKB,jitFaults,jitMismatch,jitRefused",
           "--fixes-on",
           "errortrapspreaddiag",
           "--fixes-report",
-          "etspread"
+          "etspread,unseenservice"
         ]
       },
       "timeoutMin": 25,
       "scriptErrorsReport": [
-        "Attempting to yield in a non-yielding context"
+        "Attempting to yield in a non-yielding context",
+        "StackOverflowException: The maximum stack depth for the interpreter has been exceeded"
       ]
     }
   ],
@@ -165,15 +167,6 @@
         "OK   mono jit (docs/527): Mode=1, 254 templates (Groups=1023), 117 list rows, VerifyEvery=16, code region 12288 KB (CodeKB), 8192 methods (MaxMethods), Direct=2 (docs/537), Trap=0, VtOps=0, CallExit=0, NewVt=0, Count=0, FastCopy=0, Ldsflda=0, BoundCall=0x3, ClauseLazy=1, RetTeardown=0, FaultRecover=1, YRows=0"
       ]
     },
-    "^ts3native 0\\.36\\.308-jit1129b ": {
-      "match": [
-        "ts3native 0.36.308-jit1129b 2026-11-29 18:00:00"
-      ],
-      "noMatch": [
-        "ts3native 0.36.308-jit1129 2026-11-29 16:00:00",
-        "ts3native 0.36.308-jit1129bx 2026-11-29 18:00:00"
-      ]
-    },
     "^OK   yield refusal diag \\(docs/537 .{1,2}40\\): EA yield refusals logged": {
       "match": [
         "OK   yield refusal diag (docs/537 §40): EA yield refusals logged with cause, depth and records (MaxLines 16), logging only"
@@ -188,6 +181,31 @@
       ],
       "noMatch": [
         "System.NullReferenceException: Object reference not set to an instance of an object."
+      ]
+    },
+    "^ts3native 0\\.36\\.308-jit1129c ": {
+      "match": [
+        "ts3native 0.36.308-jit1129c 2026-11-29 19:00:00"
+      ],
+      "noMatch": [
+        "ts3native 0.36.308-jit1129b 2026-11-29 18:09:12",
+        "ts3native 0.36.308-jit1129cx 2026-11-29 19:00:00"
+      ]
+    },
+    "^yieldrefuse: .*RunBehavior": {
+      "match": [
+        "yieldrefuse: EA yield refused #1 (thread 27128): cause state+0x148 clear (not a yieldable state); depth (state+0x140) 5, state+0x148 0; in Sims3.SimIFace.StateMachineClient.RequestState ip 0xF5B0DA76; records: [0] fin=0 OrderDrink.RunBehavior [1] fin=0 Sims3.Gameplay.ActorSystems.CarrySystem.PickUpWithoutRouting"
+      ],
+      "noMatch": [
+        "yieldrefuse: EA yield refused #1 (thread 1): cause state+0x148 clear (not a yieldable state); depth (state+0x140) 1, state+0x148 0; in Sims3.Gameplay.Services.Services.Simulate ip 0x37; records: [0] fin=0 ScriptCore.ScriptProxy.Simulate"
+      ]
+    },
+    "StackOverflowException: The maximum stack depth for the interpreter has been exceeded": {
+      "match": [
+        "System.StackOverflowException: The maximum stack depth for the interpreter has been exceeded."
+      ],
+      "noMatch": [
+        "System.NotSupportedException: Attempting to yield in a non-yielding context!"
       ]
     }
   }
