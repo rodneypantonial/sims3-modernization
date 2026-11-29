@@ -17,6 +17,7 @@
    "save": "Baseline-BP-Spring",
    "ini": {
     "MonoJit.LazyRetVt": 1,
+    "MonoJit.NewVt": 1,
     "MonoJit.Mode": 1,
     "MonoJit.Count": 1
    },
@@ -24,7 +25,7 @@
     "^ts3native 0\\.36\\.308-lrv1129 ": 1,
     "^jit: compiled ": 1,
     "^jit: refusals by reason \\(first tick\\)": 1,
-    "^jit: LazyRetVt=1: ret\\.vt returns natively": 1
+    "OK   mono jit .*NewVt=1, ": 1
    },
    "logForbid": {
     "jit verify MISMATCH": 0,
@@ -57,6 +58,7 @@
    "save": "Baseline-IP-Spring",
    "ini": {
     "MonoJit.LazyRetVt": 1,
+    "MonoJit.NewVt": 1,
     "MonoJit.Mode": 1,
     "MonoJit.Count": 0
    },
@@ -64,7 +66,7 @@
     "^ts3native 0\\.36\\.308-lrv1129 ": 1,
     "^jit: compiled ": 1,
     "^jit: refusals by reason \\(first tick\\)": 1,
-    "^jit: LazyRetVt=1: ret\\.vt returns natively": 1
+    "OK   mono jit .*NewVt=1, ": 1
    },
    "logForbid": {
     "jit verify MISMATCH": 0,
@@ -97,6 +99,7 @@
    "save": "Baseline-BP-Spring",
    "ini": {
     "MonoJit.LazyRetVt": 1,
+    "MonoJit.NewVt": 1,
     "MonoJit.Mode": 1,
     "MonoJit.Count": 0,
     "MemDiag.Enabled": 1,
@@ -106,7 +109,7 @@
     "^ts3native 0\\.36\\.308-lrv1129 ": 1,
     "^jit: compiled ": 1,
     "^jit: refusals by reason \\(first tick\\)": 1,
-    "^jit: LazyRetVt=1: ret\\.vt returns natively": 1
+    "OK   mono jit .*NewVt=1, ": 1
    },
    "logForbid": {
     "jit verify MISMATCH": 0,
@@ -196,13 +199,12 @@
     "jit: refusals by reason (first tick): none; code region 36 of 12288 KB, 19 methods, 0 refused \"code region full\" asking 0 KB"
    ]
   },
-  "^jit: LazyRetVt=1: ret\\.vt returns natively": {
+  "OK   mono jit .*NewVt=1, ": {
    "match": [
-    "jit: LazyRetVt=1: ret.vt returns natively from lazy bodies (docs/537 §35)"
+    "OK   mono jit (docs/527): Mode=2, 254 templates (Groups=1023), 117 list rows, VerifyEvery=16, code region 12288 KB (CodeKB), 8192 methods (MaxMethods), Direct=2 (docs/537), Trap=0, VtOps=0, CallExit=0, NewVt=1, Count=1, FastCopy=0, Ldsflda=0, BoundCall=0x3, ClauseLazy=1, RetTeardown=0, FaultRecover=1, YRows=0"
    ],
    "noMatch": [
-    "jit: LazyRetVt=0",
-    "jit: lazy ret.vt Sims3.Gameplay.Abstracts.ScriptObject.get_ObjectId (8 bytes)"
+    "OK   mono jit (docs/527): Mode=1, 254 templates (Groups=1023), 117 list rows, VerifyEvery=16, code region 12288 KB (CodeKB), 8192 methods (MaxMethods), Direct=2 (docs/537), Trap=0, VtOps=0, CallExit=0, NewVt=0, Count=0, FastCopy=0, Ldsflda=0, BoundCall=0x3, ClauseLazy=1, RetTeardown=0, FaultRecover=1, YRows=0"
    ]
   }
  }

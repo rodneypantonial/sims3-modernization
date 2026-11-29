@@ -5,7 +5,7 @@
  "jobs": [
   {
    "id": "bp-lrv-on-m2",
-   "note": "[est 15 min] [MonoJit] LazyRetVt=1 (docs/537 §35) ON, BP 10 min natural play, Mode=2 (every 16th call of a compiled method re-run interpreted and compared) + Count=1 (jitcount lines). Pass: no crash, 0 script errors, version + switch read back, the new bodies compiled and entered, MISMATCH 0, faults 0. JIT is an exact speedup: household untouched = MISMATCH 0 + 0 script errors.",
+   "note": "[est 15 min] [MonoJit] LazyRetVt=1 (docs/537 §35) ON with NewVt=1 (the 11-29 smoke compiled 0 lazy ret.vt sites with master NewVt=0: LazyRetVt alone is inert in game), BP 10 min natural play, Mode=2 (every 16th call of a compiled method re-run interpreted and compared) + Count=1 (jitcount lines). Pass: no crash, 0 script errors, version + switch read back, the new bodies compiled and entered, MISMATCH 0, faults 0. JIT is an exact speedup: household untouched = MISMATCH 0 + 0 script errors.",
    "asi": "game-copy/ts3native.asi.lazyretvt-1129",
    "iniBase": "game-copy/ts3native.ini.lazyretvt-1129",
    "fixesPackage": "game-copy/ts3fixes.package.harness-1128",
@@ -17,6 +17,7 @@
    "save": "Baseline-BP-Spring",
    "ini": {
     "MonoJit.LazyRetVt": 1,
+    "MonoJit.NewVt": 1,
     "MonoJit.Mode": 2,
     "MonoJit.Count": 1
    },
@@ -25,6 +26,7 @@
     "^jit: compiled ": 1,
     "^jit: refusals by reason \\(first tick\\)": 1,
     "OK   mono jit \\(docs/527\\): Mode=2, .*Count=1, ": 1,
+    "OK   mono jit .*NewVt=1, ": 1,
     "^jit: LazyRetVt=1: ret\\.vt returns natively": 1,
     "^jit: lazy ret\\.vt \\S+ \\(\\d+ bytes\\)": 1
    },
@@ -58,6 +60,7 @@
    "save": "Baseline-BP-Spring",
    "ini": {
     "MonoJit.LazyRetVt": 0,
+    "MonoJit.NewVt": 0,
     "MonoJit.Mode": 2,
     "MonoJit.Count": 1
    },
@@ -87,7 +90,7 @@
   },
   {
    "id": "sv-lrv-on-m2",
-   "note": "[est 15 min] [MonoJit] LazyRetVt=1 (docs/537 §35) ON, SV 10 min natural play, Mode=2 (every 16th call of a compiled method re-run interpreted and compared) + Count=1 (jitcount lines). Pass: no crash, 0 script errors, version + switch read back, the new bodies compiled and entered, MISMATCH 0, faults 0. JIT is an exact speedup: household untouched = MISMATCH 0 + 0 script errors.",
+   "note": "[est 15 min] [MonoJit] LazyRetVt=1 (docs/537 §35) ON with NewVt=1 (the 11-29 smoke compiled 0 lazy ret.vt sites with master NewVt=0: LazyRetVt alone is inert in game), SV 10 min natural play, Mode=2 (every 16th call of a compiled method re-run interpreted and compared) + Count=1 (jitcount lines). Pass: no crash, 0 script errors, version + switch read back, the new bodies compiled and entered, MISMATCH 0, faults 0. JIT is an exact speedup: household untouched = MISMATCH 0 + 0 script errors.",
    "asi": "game-copy/ts3native.asi.lazyretvt-1129",
    "iniBase": "game-copy/ts3native.ini.lazyretvt-1129",
    "fixesPackage": "game-copy/ts3fixes.package.harness-1128",
@@ -99,6 +102,7 @@
    "save": "Baseline-SV-Spring",
    "ini": {
     "MonoJit.LazyRetVt": 1,
+    "MonoJit.NewVt": 1,
     "MonoJit.Mode": 2,
     "MonoJit.Count": 1
    },
@@ -107,6 +111,7 @@
     "^jit: compiled ": 1,
     "^jit: refusals by reason \\(first tick\\)": 1,
     "OK   mono jit \\(docs/527\\): Mode=2, .*Count=1, ": 1,
+    "OK   mono jit .*NewVt=1, ": 1,
     "^jit: LazyRetVt=1: ret\\.vt returns natively": 1,
     "^jit: lazy ret\\.vt \\S+ \\(\\d+ bytes\\)": 1
    },
@@ -140,6 +145,7 @@
    "save": "Baseline-SV-Spring",
    "ini": {
     "MonoJit.LazyRetVt": 0,
+    "MonoJit.NewVt": 0,
     "MonoJit.Mode": 2,
     "MonoJit.Count": 1
    },
@@ -169,7 +175,7 @@
   },
   {
    "id": "ip-lrv-on-m2",
-   "note": "[est 15 min] [MonoJit] LazyRetVt=1 (docs/537 §35) ON, IP 10 min natural play, Mode=2 (every 16th call of a compiled method re-run interpreted and compared) + Count=1 (jitcount lines). Pass: no crash, 0 script errors, version + switch read back, the new bodies compiled and entered, MISMATCH 0, faults 0. JIT is an exact speedup: household untouched = MISMATCH 0 + 0 script errors.",
+   "note": "[est 15 min] [MonoJit] LazyRetVt=1 (docs/537 §35) ON with NewVt=1 (the 11-29 smoke compiled 0 lazy ret.vt sites with master NewVt=0: LazyRetVt alone is inert in game), IP 10 min natural play, Mode=2 (every 16th call of a compiled method re-run interpreted and compared) + Count=1 (jitcount lines). Pass: no crash, 0 script errors, version + switch read back, the new bodies compiled and entered, MISMATCH 0, faults 0. JIT is an exact speedup: household untouched = MISMATCH 0 + 0 script errors.",
    "asi": "game-copy/ts3native.asi.lazyretvt-1129",
    "iniBase": "game-copy/ts3native.ini.lazyretvt-1129",
    "fixesPackage": "game-copy/ts3fixes.package.harness-1128",
@@ -181,6 +187,7 @@
    "save": "Baseline-IP-Spring",
    "ini": {
     "MonoJit.LazyRetVt": 1,
+    "MonoJit.NewVt": 1,
     "MonoJit.Mode": 2,
     "MonoJit.Count": 1
    },
@@ -189,6 +196,7 @@
     "^jit: compiled ": 1,
     "^jit: refusals by reason \\(first tick\\)": 1,
     "OK   mono jit \\(docs/527\\): Mode=2, .*Count=1, ": 1,
+    "OK   mono jit .*NewVt=1, ": 1,
     "^jit: LazyRetVt=1: ret\\.vt returns natively": 1,
     "^jit: lazy ret\\.vt \\S+ \\(\\d+ bytes\\)": 1
    },
@@ -222,6 +230,7 @@
    "save": "Baseline-BP-Spring",
    "ini": {
     "MonoJit.LazyRetVt": 1,
+    "MonoJit.NewVt": 1,
     "MonoJit.Mode": 1,
     "MonoJit.Count": 0
    },
@@ -230,7 +239,7 @@
     "^jit: compiled ": 1,
     "^jit: refusals by reason \\(first tick\\)": 1,
     "OK   mono jit \\(docs/527\\): Mode=1, ": 1,
-    "^jit: LazyRetVt=1: ret\\.vt returns natively": 1
+    "OK   mono jit .*NewVt=1, ": 1
    },
    "logForbid": {
     "jit verify MISMATCH": 0,
@@ -249,8 +258,8 @@
    "timeoutMin": 30
   },
   {
-   "id": "bp-lrv-newvt-on-m2",
-   "note": "[est 15 min] LazyRetVt with NewVt=1 (NewVt is off on master, host-only so far): the combination that compiles Enumerator.get_Current (the 5.5 ms/s row). Informational: a FAIL here blocks only a later NewVt=1 step, not LazyRetVt alone.",
+   "id": "bp-lrv-masterset-on-m2",
+   "note": "[est 15 min] LazyRetVt=1 on the master set (NewVt=0): the switch reads back, compiles no lazy ret.vt site (11-29 smoke: 0) and stays clean.",
    "asi": "game-copy/ts3native.asi.lazyretvt-1129",
    "iniBase": "game-copy/ts3native.ini.lazyretvt-1129",
    "fixesPackage": "game-copy/ts3fixes.package.harness-1128",
@@ -262,7 +271,7 @@
    "save": "Baseline-BP-Spring",
    "ini": {
     "MonoJit.LazyRetVt": 1,
-    "MonoJit.NewVt": 1,
+    "MonoJit.NewVt": 0,
     "MonoJit.Mode": 2,
     "MonoJit.Count": 1
    },
@@ -271,9 +280,7 @@
     "^jit: compiled ": 1,
     "^jit: refusals by reason \\(first tick\\)": 1,
     "OK   mono jit \\(docs/527\\): Mode=2, .*Count=1, ": 1,
-    "^jit: LazyRetVt=1: ret\\.vt returns natively": 1,
-    "^jit: lazy ret\\.vt \\S+ \\(\\d+ bytes\\)": 1,
-    "OK   mono jit .*NewVt=1, ": 1
+    "^jit: LazyRetVt=1: ret\\.vt returns natively": 1
    },
    "logForbid": {
     "jit verify MISMATCH": 0,
@@ -305,6 +312,7 @@
    "save": "Baseline-BP-Spring",
    "ini": {
     "MonoJit.LazyRetVt": 1,
+    "MonoJit.NewVt": 1,
     "MonoJit.Mode": 1,
     "MonoJit.Count": 0
    },
@@ -312,7 +320,7 @@
     "^ts3native 0\\.36\\.308-lrv1129 ": 1,
     "^jit: compiled ": 1,
     "^jit: refusals by reason \\(first tick\\)": 1,
-    "^jit: LazyRetVt=1: ret\\.vt returns natively": 1
+    "OK   mono jit .*NewVt=1, ": 1
    },
    "logForbid": {
     "jit verify MISMATCH": 0,
@@ -404,6 +412,14 @@
     "jit: refusals by reason (first tick): none; code region 36 of 12288 KB, 19 methods, 0 refused \"code region full\" asking 0 KB"
    ]
   },
+  "OK   mono jit .*NewVt=1, ": {
+   "match": [
+    "OK   mono jit (docs/527): Mode=2, 254 templates (Groups=1023), 117 list rows, VerifyEvery=16, code region 12288 KB (CodeKB), 8192 methods (MaxMethods), Direct=2 (docs/537), Trap=0, VtOps=0, CallExit=0, NewVt=1, Count=1, FastCopy=0, Ldsflda=0, BoundCall=0x3, ClauseLazy=1, RetTeardown=0, FaultRecover=1, YRows=0"
+   ],
+   "noMatch": [
+    "OK   mono jit (docs/527): Mode=1, 254 templates (Groups=1023), 117 list rows, VerifyEvery=16, code region 12288 KB (CodeKB), 8192 methods (MaxMethods), Direct=2 (docs/537), Trap=0, VtOps=0, CallExit=0, NewVt=0, Count=0, FastCopy=0, Ldsflda=0, BoundCall=0x3, ClauseLazy=1, RetTeardown=0, FaultRecover=1, YRows=0"
+   ]
+  },
   "^jit: LazyRetVt=1: ret\\.vt returns natively": {
    "match": [
     "jit: LazyRetVt=1: ret.vt returns natively from lazy bodies (docs/537 §35)"
@@ -435,14 +451,6 @@
    ],
    "noMatch": [
     "jit: compiled System.Single.IsNaN: 6 positions, 5 native, 1 exits, 357 bytes, lazy body"
-   ]
-  },
-  "OK   mono jit .*NewVt=1, ": {
-   "match": [
-    "OK   mono jit (docs/527): Mode=2, 254 templates (Groups=1023), 117 list rows, VerifyEvery=16, code region 12288 KB (CodeKB), 8192 methods (MaxMethods), Direct=2 (docs/537), Trap=0, VtOps=0, CallExit=0, NewVt=1, Count=1, FastCopy=0, Ldsflda=0, BoundCall=0x3, ClauseLazy=1, RetTeardown=0, FaultRecover=1, YRows=0"
-   ],
-   "noMatch": [
-    "OK   mono jit (docs/527): Mode=1, 254 templates (Groups=1023), 117 list rows, VerifyEvery=16, code region 12288 KB (CodeKB), 8192 methods (MaxMethods), Direct=2 (docs/537), Trap=0, VtOps=0, CallExit=0, NewVt=0, Count=0, FastCopy=0, Ldsflda=0, BoundCall=0x3, ClauseLazy=1, RetTeardown=0, FaultRecover=1, YRows=0"
    ]
   }
  }
