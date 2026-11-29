@@ -40,6 +40,20 @@ export function markFields(logText: string, tag: string): Record<string, number 
   return parseLog(logText).samples.filter(s => s.tag === 'mark' && s.ev === tag).at(-1)?.v ?? null;
 }
 export const scratchOk = (name: string) => /^[\w.-]+$/.test(name) && !/^baseline-/i.test(name);
+// --native-flat "jitCodeKB:64,jitMethods:32" (docs/data/monojit-j9-research-1129.md, no-leaks rule): /native counters read at each
+// mark; a counter that grows more than its slack from the first warm mark (sr-reload10: one reload and a play) to the last
+// (sr-reload10-N) fails the run. A counter missing at either mark fails too (no read is no proof).
+export function flatFails(marks: Record<string, { native?: Record<string, number | null> }>, rule: string): string[] {
+  const tags = Object.keys(marks).filter(t => /^sr-reload10(-\d+)?$/.test(t));
+  if (tags.length < 2) return [`native-flat: ${tags.length} warm reload marks (need --cycles >= 2)`];
+  const a = marks[tags[0]].native ?? {}, b = marks[tags.at(-1)!].native ?? {}, fails: string[] = [];
+  for (const part of rule.split(',').map(x => x.trim()).filter(Boolean)) {
+    const [name, slack] = part.split(':'), lim = Number(slack ?? 0), x = a[name], y = b[name];
+    if (typeof x !== 'number' || typeof y !== 'number') fails.push(`native-flat ${name}: no value at ${tags[0]} / ${tags.at(-1)}`);
+    else if (y - x > lim) fails.push(`native-flat ${name}: ${x} at ${tags[0]} -> ${y} at ${tags.at(-1)} (+${y - x} > ${lim})`);
+  }
+  return fails;
+}
 
 function selfCheck() {
   const log = 'ts3native 0.36.118 2026-10-30 01:00:00\nsave: end #1 result 1 after 8123 ms\nx\nsave: end #2 result 0 after 99 ms\n'
@@ -53,6 +67,12 @@ function selfCheck() {
   const pk = peakOf({ largestFreeMB: 900, commitMB: 2000 }, [{ largestFreeMB: 880, commitMB: 2050, freeMB: 1500 }, { largestFreeMB: 640, commitMB: 2300, freeMB: 1300 }, null]);
   assert.deepEqual([pk.reads, pk.minBig, pk.bigNeedMB, pk.minFree, pk.commitPeakMB], [3, 640, 260, 1300, 300]);
   assert.equal(peakOf(null, []).bigNeedMB, null);
+  const mk = (v: Record<string, number | null>) => ({ native: v });
+  const ms = { 'sr-reload': mk({ k: 1 }), 'sr-reload10': mk({ k: 100, m: 5 }), 'sr-reload10-2': mk({ k: 120, m: 5 }), 'sr-reload10-3': mk({ k: 130, m: 5 }) };
+  assert.deepEqual(flatFails(ms, 'k:30,m:0'), []);
+  assert.deepEqual(flatFails(ms, 'k:29'), ['native-flat k: 100 at sr-reload10 -> 130 at sr-reload10-3 (+30 > 29)']);
+  assert.equal(flatFails(ms, 'q:5')[0], 'native-flat q: no value at sr-reload10 / sr-reload10-3');
+  assert.equal(flatFails({ 'sr-reload10': mk({ k: 1 }) }, 'k:0')[0], 'native-flat: 1 warm reload marks (need --cycles >= 2)');
   console.log('save-reload self-check ok');
 }
 
@@ -61,6 +81,7 @@ function selfCheck() {
 const { values } = parseArgs({ options: {
   world: { type: 'string' }, play: { type: 'string', default: '25' }, after: { type: 'string', default: '10' }, name: { type: 'string' },
   control: { type: 'boolean' }, 'no-visits': { type: 'boolean' }, 'no-direct': { type: 'boolean' }, port: { type: 'string', default: '47891' },
+  native: { type: 'string' }, 'native-flat': { type: 'string' }, // /native counters at each mark; slack per counter (flatFails)
   cycles: { type: 'string', default: '1' }, // menu-route reloads in a row (memory stress; marks sr-reload, sr-reload-2 ...)
   'self-check': { type: 'boolean' },
 } });
@@ -68,6 +89,7 @@ if (values['self-check']) { selfCheck(); process.exit(0); }
 if (!values.world || !/^\w+$/.test(values.world)) { console.error('usage: save-reload.ts --world BP [--control] [--play 25] [--after 10] [--name SaveReload-BP] | --self-check'); process.exit(2); }
 const NAME = values.name ?? `SaveReload-${values.world}`;
 if (!scratchOk(NAME)) { console.error(`--name ${NAME}: letters, digits, . _ - and never Baseline-*`); process.exit(2); }
+const NATIVE = [...new Set([...(values.native ?? '').split(','), ...(values['native-flat'] ?? '').split(',').map(x => x.split(':')[0])].map(x => x.trim()).filter(Boolean))];
 const PORT = Number(values.port), base = `http://127.0.0.1:${PORT}`;
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms));
 const log = (m: string) => console.log(`${new Date().toISOString().slice(11, 19)} ${m}`);
@@ -110,6 +132,11 @@ async function mark(tag: string) {
   const r = await ag('mem_mark', { tag });
   if (!r.ok || !r.result?.accepted) throw new Error(`mem_mark ${tag}: ${r.error ?? 'not accepted ([MemDiag] / [UserDiag] off?)'}`);
   out.marks[tag] = { at: new Date().toISOString(), memory: await get('memory'), gc: await gcState() };
+  if (NATIVE.length) {
+    const n = await get('native');
+    out.marks[tag].native = Object.fromEntries(NATIVE.map(k => [k, typeof n?.[k] === 'number' ? n[k] : null]));
+    log(`mark ${tag} native: ${NATIVE.map(k => `${k}=${out.marks[tag].native[k]}`).join(' ')}`);
+  }
   const m = out.marks[tag].memory, g = out.marks[tag].gc;
   log(`mark ${tag}: commit ${m?.commitMB} private ${m?.privateMB} largest free ${m?.largestFreeMB} MB; bl spacing ${g.spacingKB} KB, strict/lenient ${g.gcStrictN}/${g.gcLenientN}, black ok ${g.gcBlackOk}, streak max ${g.gcExpandStreakMax}`);
   flush();
@@ -253,6 +280,7 @@ try {
       await mark('sr-direct10');
     }
   }
+  if (values['native-flat']) for (const f of flatFails(out.marks, values['native-flat'])) { out.errors.push(f); log(`FAIL: ${f}`); process.exitCode = 1; }
 } catch (e) {
   out.errors.push(String(e).split('\n')[0]);
   log(`FAIL: ${out.errors.at(-1)}`);

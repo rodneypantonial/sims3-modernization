@@ -1100,8 +1100,8 @@ Game saves do not hold interpreter frames, so "save-safety" here is the yield sa
 
 ### 34.5 Queues (NOT RUN) and gates
 
-- `jit-yieldbodies-correct-1118` (RUN FIRST): BP / IP / SV count runs (10 min, YieldBodies=1, Mode=2, Count=1; requires the OK line with 10 rows, >= 3 yield bodies compiled, >= 3 `ybrow` lines with entries, `jitYbYieldExits >= 1`, 0 mismatches, 0 faults, 0 script errors; forbids a region / table full refusal of a row), then `bp-yb-reload` (save-matrix reload case with YieldBodies=1: households compared across save, quit and reload).
-- `jit-yieldbodies-time-1118` (needs quiet machine): smoke, then BP / IP / SV 45 min in-load ABBAABBA `--ab yieldbodies`, Mode=1, Count=0.
+- `jit-yb-correct-1129` (RUN FIRST, replaces jit-yieldbodies-correct-1118): BP / SV ON vs OFF pairs (10 min, Mode=2, Count=1, same seed), IP ON, BP Mode=1, a save-quit-reload; requires the version, the OK line, >= 3 yield bodies compiled, >= 3 `ybrow` lines with entries; forbids mismatches, faults, verify off; 0 script errors. `jit-yb-stress-1129`: BP crowd stress 25 min (`aut-live-crowd-view`), IP crowd 20 min, 4 save/reload cycles with `save-reload.ts --native-flat jitCodeKB:1024,jitMethods:256,jitYbMeth:0`.
+- `jit-yb-time-1129` (was jit-yieldbodies-time-1118, repinned to 0.36.308-yb1129) (needs quiet machine): smoke, then BP / IP / SV 45 min in-load ABBAABBA `--ab yieldbodies`, Mode=1, Count=0.
 - **Go gates.** R-0 >= 40%: **39.8%, fail by 0.2 points** (static). Exits per executed position <= 0.25: from the count run's `ybrow` lines. Host speedup >= 1.10x per method: **not measured** (monohost has no YieldBodies port). Default-on: >= 3 ms/s per world, 0 script errors, clean reload.
 - **Stop rule.** Park (YieldBodies stays 0) when the count run shows more than 0.25 exits per position on the rows that carry the time (`Lot.Simulate`, `Sim.DoInteraction`), or when the A/B gain is under 3 ms/s on every world.
 
@@ -1110,3 +1110,9 @@ Game saves do not hold interpreter frames, so "save-safety" here is the yield sa
 - The clause bodies carry the long runs and 14.9 of the 29.4 ms/s. §31 already runs one (`UpdateMotiveWithDecay`, normal body, EA's clause handling). Admitting `SimUpdate.Simulate` the same way needs the may-yield rule checked for a compiled frame with a finally running (`+0x128`), which EA's handlers keep; not built, by the task's "excluded at first".
 - No monohost port, so no host corpus case and no host speedup number for these rows.
 - The yield bodies are never verified in game (Mode=2 skips them); their templates are the ones Mode=2 verifies in every other body.
+
+### 34.7 Rebase 2026-11-29 (`feature/jit-yieldbodies-1129`, 0.36.308-yb1129, research docs/data/monojit-j9-research-1129.md)
+
+- Section §34 -> §36, ledger §529 -> §638, counters v217 `jitYb*` 0x69C8-0x69E7 inside master's v215-v218 hold (block size unchanged).
+- **Correction to 34.2 [verified, Steam 1.67]:** a native code path does read opcode words: EA's exception handler 0xE53740 (registered at 0xE5A70A) calls 0xE529A0 before its longjmp (0xE537B2); 0xE529A0 walks the frames and, for each frame's +0x1C below 0x1AA, looks the word up in the opcode-name table 0x11949E0 to format a stack-trace line. A compiled position holds `JIT_OP` 0x1A9, so the trace text names a different opcode; nothing else reads it. Same on master today for every compiled method; not a correctness issue.
+- Verdict on the gate: worth it as the base of §37, not alone (the five rows are the short-run ones; I-640-2).
