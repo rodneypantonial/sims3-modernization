@@ -62,6 +62,9 @@ Plan file: `{ "night": "night-1125", "cutoff": "07:45", "rgbOffUntil": "09:00", 
   stopped only on night runs (`TS3_NIGHT=1`), other apps close only with `night-run.ts --close` on Rodney's go (needs lock or idle).
   Correctness queues may run in the daytime when they unblock work.
 - A timing queue over ~1 h starts with a smoke job (queue.ts runs it; per-arm split, heavy tools off, switch read-back).
+- Backups: never copy the user folder by hand. queue.ts runs `node tools/harness/backup-docs.ts` at its start (scoped: Saves, Mods,
+  CurrentGame.sims3, top-level .ini/.xml; `--full` for save-matrix jobs; skipped when identical) and rotates backups and prunes
+  harness saves at its end (docs/283 §7-8). A save-path test outside queue.ts: `node tools/harness/backup-docs.ts --full` first.
 - Fail fast: the 30 s guards stop dead games; early logRequire (below) stops a job whose repro line is already missing.
 - A crash gets crash triage before any further rerun (crash cause before fix); cancelled jobs are no data; read results as each
   queue ends. Times in PHT.
