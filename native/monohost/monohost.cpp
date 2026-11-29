@@ -141,6 +141,13 @@ static LONG CALLBACK Veh(EXCEPTION_POINTERS* e) {
         c->Eip - (DWORD)(uintptr_t)mod, GetCurrentThreadId());
     if (code == EXCEPTION_ACCESS_VIOLATION) Log(" (%s 0x%08lX)", e->ExceptionRecord->ExceptionInformation[0] ? "write" : "read", (DWORD)e->ExceptionRecord->ExceptionInformation[1]);
     Log("\n  eax=%08lX ebx=%08lX ecx=%08lX edx=%08lX esi=%08lX edi=%08lX ebp=%08lX esp=%08lX\n  exe return addresses on stack:", c->Eax, c->Ebx, c->Ecx, c->Edx, c->Esi, c->Edi, c->Ebp, c->Esp);
+    {  // the code bytes around EIP: game-copy disassembly can be misaligned, these are what ran
+        MEMORY_BASIC_INFORMATION m;
+        if (VirtualQuery((LPCVOID)(uintptr_t)(c->Eip - 16), &m, sizeof(m)) && m.State == MEM_COMMIT) {
+            Log("\n  bytes EIP-16:");
+            for (int i = -16; i < 16; i++) Log(" %02X", ((const u8*)(uintptr_t)c->Eip)[i]);
+        }
+    }
     DWORD* sp = (DWORD*)(uintptr_t)c->Esp;
     int n = 0;
     for (int i = 0; i < 2048 && n < 24; i++) {
@@ -930,6 +937,14 @@ static void __cdecl PushHostRoots() {
     g_pushOtherOrig();
     ((PushRange)0xE4CEE0)(g_tasks, g_tasks + 4);
 }
+// (re)chain PushHostRoots over whatever [0x11949CC] holds: M5 hands the hook back to the game's push and its quit puts
+// EA's back, so task states made after M5 (JitMotiveYieldOnce in the corpus) were collected, then GC_free'd at 0xE4BEE1
+static void HookHostRoots() {
+    void** at = (void**)(uintptr_t)0x11949CC;
+    if (*at == (void*)PushHostRoots) return;
+    g_pushOtherOrig = (void(__cdecl*)())*at;
+    *at = (void*)PushHostRoots;
+}
 
 static void __cdecl FakeTrap(int slot) {  // every vtable slot outside the contract: fail loud
     Log("FAIL fake host %s vtable slot +0x%X called (outside the M1.5 contract)\n", slot >= 1000 ? "host+8" : "main", (slot % 1000) * 4);
@@ -988,8 +1003,7 @@ static void FakeHostOnce() {  // M1.5 and the docs/139 §8 task test (which runs
     if (done) return;
     done = true;
     InstallFakeHost();
-    g_pushOtherOrig = *(void(__cdecl**)())(uintptr_t)0x11949CC;
-    *(void**)(uintptr_t)0x11949CC = (void*)PushHostRoots;  // without it the task state was collected before the 2nd resume
+    HookHostRoots();  // without it the task state was collected before the 2nd resume
 }
 static int M15() {
     FakeHostOnce();
@@ -1476,9 +1490,7 @@ static int AsG2() {
     mt::g_asMode = 1;  // R: reference on this thread, then the worker
     mt::MtTick();      // first Simulate entry: the AutShadowNative ICs register
     const int ver = I32(TA("Setup", 0, NULL));
-    // shortcut: 35 is stale (38 rows register since docs/362), so this FAIL skips the M5 AS-live suite; with 38 the suite runs and the
-    // host crashes at 0xE4BEE1 after GM4-sweep with MONOHOST_JIT on (LazyRetVt off too, 2026-11-29): triage that before fixing the count
-    if (!Check("AS-install", guards && k.descIcs == nIc && k.icRegistered == 35 && ver == 11 && p.workerState == 2,
+    if (!Check("AS-install", guards && k.descIcs == nIc && k.icRegistered == 38 && ver == 11 && p.workerState == 2,
                "guards %d (%ld descriptor ICs), AutShadowNative ICs %ld, Setup -> Version %d, worker state %ld", guards, k.descIcs,
                k.icRegistered, ver, p.workerState))
         return 160;
@@ -2207,6 +2219,7 @@ static int SelfTest(void* domain) {
     if (!rc) rc = M15();
     JitAtomic(false);  // docs/207 verify: M5 installs P3 detours on the GC entry points
     if (!rc) rc = M5();
+    HookHostRoots();  // M5 gave [0x11949CC] back to the game's push: the host tasks run after it need their roots again
     if (!rc) rc = GuardSweepTest();  // after M5: M5-arena-dedupe expects M1.5's arena state
     MintDump("selftest-rest");
     // docs/207: the JIT runs go on past an early stop (M5's [AutShadow] install check belongs to another lane)
