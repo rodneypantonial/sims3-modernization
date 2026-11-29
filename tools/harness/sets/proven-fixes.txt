@@ -156,3 +156,7 @@
 #   spotwaitattr
 # sweep5 2026-11-28: held OFF by Rodney (crash question, 3 of 9 launches) or log only
 #   reachcache reachcachehh reachcachelog slotretrylog
+# contributor PR hotpaths (2026-11-23), default off: minirelset and nearestlotlazy are exact speedups never exercised in game (NOT RUN / s189 0 calls);
+# stucktaskflag and watchdogbusydefer ran in the contributor's s174-s189 on set with no counter dump (not measured); safespotnospot ran
+# always-on in the contributor's branch (s152 -> s153 repeats 133 (966 ms) -> 123 (409 ms)), no off/on repro verdict yet:
+#   minirelset nearestlotlazy stucktaskflag watchdogbusydefer safespotnospot
