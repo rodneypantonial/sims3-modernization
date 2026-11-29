@@ -34,3 +34,12 @@ The only failed rule: the YieldBodies read-back line on master now reads "(docs/
 | bp-i8yb-m1-reload | 06:29 (14:29) | 12.1 | **FAIL** | PASS: C:\Users\rodne\IdeaProjects\sims-3-modernization\.claude\worktrees\jit-i8yb-combo-1129\probe-out\save-reload\BP-play-2026-11-29T0631Z.json<br>FAIL: events not fired: log /^jit: refusals by reason (first tick)/ 0 lines (want >= 1)<br>PASS: no forbidden log lines<br>REPORT: ErrorTrap correction lines (not a FAIL, data loss to review): 0 SimDescription Removed, 1 Destroyed: Sims3 [cut: full row in the jsonl] | 0 | 1778.9/1716.7/1834.4 -> 2119.9/2068.4/1392.9 | - | timing: invalid (job FAIL: FAIL: events not fired: log /^jit: refusals by reason (first tick)/ 0 lines (want >= 1); noise medium; correctness-only tool ProbeSnap.CallSites); build: asi fb174cb8dd28 ts3native.asi.jit-i8yb-1129d ts3native 0.36.308-i8yb1129d (log ok); ts3fixes tuning 05c10aff1f60 ts3fixes.package.harness-1128 (expected game-copy/ts3fixes.package.harness-1128) [cut: full row in the jsonl] |
 
 Stopped: bp-i8yb-m1-reload failed (stopQueueOnFail): FAIL: events not fired: log /^jit: refusals by reason (first tick)/ 0 lines (want >= 1).
+
+## Corrected verdicts (offline re-score, 2026-11-29 15:10 PHT)
+
+Both jobs were re-scored against their kept ts3native.log copies with the fixed queue rules (the same logRequire / logForbid logic as queue.ts, utf8 read), plus the row's other verdict lines, exit code and script errors:
+
+- bp-i8yb-m2 (2026-11-29T06:08:12.548Z): PASS on re-score; logRequire 10/10 met, logForbid clean, other FAIL lines none, exit 0, script errors 0
+- bp-i8yb-m1-reload (2026-11-29T06:29:27.004Z): PASS on re-score; logRequire 7/7 met, logForbid clean, other FAIL lines none, exit 0, script errors 0
+
+Fixed rules (regexCases use the real lines from these logs): the YieldBodies read-back `\(docs/537 .{1,2}36(, .{1,2}37)?\)` (master names §37 since YieldBodiesClauses is ON) and `^jit: refusals by reason \(first tick\)` in bp-i8yb-m1-reload (the parentheses were unescaped). **Corrected verdicts: bp-i8yb-m2 PASS, bp-i8yb-m1-reload PASS.**
