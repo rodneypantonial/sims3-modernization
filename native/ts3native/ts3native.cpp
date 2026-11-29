@@ -18,7 +18,7 @@
 #ifdef TS3N_RFTEST
 #define TS3NATIVE_VERSION "0.36.189-rftest1"  // docs/89 §18: repro ops 30-34, never a release
 #else
-#define TS3NATIVE_VERSION "0.36.308-yb1129"  // feature/jit-yieldbodies-1129: [MonoJit] YieldBodies (docs/537 §36, default 0; counters v217 jitYb* 0x69C8) on master 5e4b9287b (countsites §38)
+#define TS3NATIVE_VERSION "0.36.308-yb1129c"  // feature/jit-yieldbodies-1129: [MonoJit] YieldBodies (docs/537 §36, default 0; counters v217 jitYb* 0x69C8), ybrow exits per method, on master 5e4b9287b (count-mode site table in chunks, §38)
 // was "0.36.308-sweep5"  // bugfix/dalexlol-sweep5-on-1128: sweep4 + SwarmGuard (#677), PlayerFirst bound (#683), DoorGen op 42 mismatch naming (#718), standwaitlocked/strand lines (#668)
 // was "0.36.307-m1128"  // master set m1128 (merge/poc-1128): exithooks1 + Atlas 4096 PoC merge (ts3agent lot targets, camera_line); native source otherwise unchanged
 // was "0.36.307-exithooks1"  // bugfix/exit-hook-uaf-1127 (docs/67 section 47)

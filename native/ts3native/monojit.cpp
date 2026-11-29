@@ -581,6 +581,9 @@ struct JcnMat { const u8* rm; DWORD ip; unsigned short op; LONG n; };
 struct JcnTabs {
     JcnSite* chunk[JCN_CHUNKS_MAX]; JcnBail bail[JCN_BAILS]; JcnMat mat[JCN_MATS];
     volatile LONG calls[JIT_METH_MAX], posRun[JIT_METH_MAX];
+    // docs/537 §36 R-4: yield-body exits per method, apart from site[] (BP 11-29 filled all 32768 sites before the yield bodies
+    // compiled, so their ybrow lines read 0 exits)
+    volatile LONG ybRet[JIT_METH_MAX], ybEx[JIT_METH_MAX], ybYld[JIT_METH_MAX];
     int siteN, bailN, matN, matLast, meth, reports; bool slow; DWORD lastTick; LONG lastSave;
 };
 static JcnTabs* g_jcn;
@@ -736,13 +739,7 @@ static int JcnReportTo(const char* why, JcnOut out) {
     // docs/537 §36 R-4 (go gate: <= 0.25 exits per executed position): one uncapped line per compiled yield-body row
     for (int m = 0; g_jitYb && m < g_jitMethN; m++) {
         if (!g_jitMeth[m].yld || !JitYbKey(g_jitMeth[m].name)) continue;
-        LONG rets = 0, exits = 0, yields = 0;
-        for (int s = 0; s < t->siteN; s++) {
-            const JcnSite& S = t->site[s];
-            if (S.meth != m || !S.n) continue;
-            if (!strncmp(JcnOpName(S.op), "ret", 3)) rets += S.n; else exits += S.n;
-            if (S.op >= 0x1A6 && S.op <= 0x1A8) yields += S.n;
-        }
+        const LONG rets = t->ybRet[m], exits = t->ybEx[m], yields = t->ybYld[m];
         const LONG pos = t->posRun[m];
         SFmt(line, "jitcount ybrow %s: entries %ld, positions run %ld, ret exits %ld, other exits %ld, yield exits %ld, exits per position %.3f",
                   g_jitMeth[m].name, t->calls[m], pos, rets, exits, yields, pos > 0 ? (double)(rets + exits) / pos : 0.0);
@@ -771,7 +768,8 @@ static void EmitExit(Em& e, const unsigned short* ip, DWORD op, bool ret) {
     if (g_jcn) JcnExitSite(e, ip, op);
     if (g_jcn && g_jitYbNow) {  // docs/537 §36 R-4 (count mode only): exits of the yield bodies, and the yield opcodes among them
         e.incAbs(&ts3native_counters.jitYbExits);
-        if (op >= 0x1A6 && op <= 0x1A8) e.incAbs(&ts3native_counters.jitYbYieldExits);
+        e.incAbs(!strncmp(JcnOpName(op), "ret", 3) ? &g_jcn->ybRet[g_jitMethN] : &g_jcn->ybEx[g_jitMethN]);  // as the site loop splits them
+        if (op >= 0x1A6 && op <= 0x1A8) e.incAbs(&ts3native_counters.jitYbYieldExits), e.incAbs(&g_jcn->ybYld[g_jitMethN]);
     }
     e.b(0xBF); e.d((DWORD)(uintptr_t)ip);   // mov edi, ip
     if (g_jitLazyPass) {                     // lazy body: write the frame first, then the same exit

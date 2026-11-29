@@ -1,15 +1,15 @@
 {
- "note": "jit-yb-correct-1129 (PREPARED, NOT RUN; docs/537 §36, ledger §638, research docs/data/monojit-j9-research-1129.md): correctness of [MonoJit] YieldBodies (default 0) on 0.36.308-yb1129, PR #570 rebased onto master. BP / SV ON vs OFF pairs (same seed, Mode=2 + Count=1), IP ON, BP ON in Mode=1, a save-quit-reload. Pass = all PASS; ON stays a decision for Rodney after his review. Game jobs run on Apex + bridge (Bin state apex); run with TS3_NO_PUBLISH=1 and holdOnFail.",
+ "note": "jit-yb-correct-1129 (PREPARED, NOT RUN; docs/537 §36, ledger §638, research docs/data/monojit-j9-research-1129.md): correctness of [MonoJit] YieldBodies (default 0) on 0.36.308-yb1129b, PR #570 rebased onto master. BP / SV ON vs OFF pairs (same seed, Mode=2 + Count=1), IP ON, BP ON in Mode=1, a save-quit-reload. Pass = all PASS; ON stays a decision for Rodney after his review. Game jobs run on Apex + bridge (Bin state apex); run with TS3_NO_PUBLISH=1 and holdOnFail.",
  "agentPackage": "game-copy/ts3agent.package.harness-1128",
  "rewind": "auto",
  "jobs": [
   {
    "id": "bp-yb-on-m2",
    "note": "[est 15 min] [MonoJit] YieldBodies=1 (docs/537 §36) ON, BP 10 min natural play, Mode=2 (every 16th call of a compiled method re-run interpreted and compared) + Count=1 (jitcount lines). Pass: no crash, 0 script errors, version + switch read back, the new bodies compiled and entered, MISMATCH 0, faults 0. JIT is an exact speedup: household untouched = MISMATCH 0 + 0 script errors.",
-   "asi": "game-copy/ts3native.asi.jit-yieldbodies-1129",
-   "iniBase": "game-copy/ts3native.ini.jit-yieldbodies-1129",
+   "asi": "game-copy/ts3native.asi.jit-yieldbodies-1129b",
+   "iniBase": "game-copy/ts3native.ini.jit-yieldbodies-1129b",
    "fixesPackage": "game-copy/ts3fixes.package.harness-1128",
-   "pinReason": "feature/jit-yieldbodies-1129 (PR #570 rebased onto master 3fd078bbd): asi 0.36.308-yb1129, branch ini, ts3fixes + ts3agent of the harness-1128 master set",
+   "pinReason": "feature/jit-yieldbodies-1129 (PR #570 rebased onto master 3fd078bbd): asi 0.36.308-yb1129b, branch ini, ts3fixes + ts3agent of the harness-1128 master set",
    "stopQueueOnFail": true,
    "gameArgs": [
     "-disablestoryprogression"
@@ -21,7 +21,7 @@
     "MonoJit.Count": 1
    },
    "logRequire": {
-    "^ts3native 0\\.36\\.308-yb1129 ": 1,
+    "^ts3native 0\\.36\\.308-yb1129b ": 1,
     "^jit: compiled ": 1,
     "^jit: refusals by reason \\(first tick\\)": 1,
     "OK   mono jit \\(docs/527\\): Mode=2, .*Count=1, ": 1,
@@ -49,10 +49,10 @@
   {
    "id": "bp-yb-off-m2",
    "note": "[est 15 min] control: the same build with [MonoJit] YieldBodies=0 (master default), BP 10 min, Mode=2 + Count=1: the OFF arm of the ON/OFF pair (same seed); the new paths must stay silent.",
-   "asi": "game-copy/ts3native.asi.jit-yieldbodies-1129",
-   "iniBase": "game-copy/ts3native.ini.jit-yieldbodies-1129",
+   "asi": "game-copy/ts3native.asi.jit-yieldbodies-1129b",
+   "iniBase": "game-copy/ts3native.ini.jit-yieldbodies-1129b",
    "fixesPackage": "game-copy/ts3fixes.package.harness-1128",
-   "pinReason": "feature/jit-yieldbodies-1129 (PR #570 rebased onto master 3fd078bbd): asi 0.36.308-yb1129, branch ini, ts3fixes + ts3agent of the harness-1128 master set",
+   "pinReason": "feature/jit-yieldbodies-1129 (PR #570 rebased onto master 3fd078bbd): asi 0.36.308-yb1129b, branch ini, ts3fixes + ts3agent of the harness-1128 master set",
    "stopQueueOnFail": true,
    "gameArgs": [
     "-disablestoryprogression"
@@ -64,7 +64,7 @@
     "MonoJit.Count": 1
    },
    "logRequire": {
-    "^ts3native 0\\.36\\.308-yb1129 ": 1,
+    "^ts3native 0\\.36\\.308-yb1129b ": 1,
     "^jit: compiled ": 1,
     "^jit: refusals by reason \\(first tick\\)": 1,
     "OK   mono jit \\(docs/527\\): Mode=2, .*Count=1, ": 1
@@ -90,10 +90,10 @@
   {
    "id": "sv-yb-on-m2",
    "note": "[est 15 min] [MonoJit] YieldBodies=1 (docs/537 §36) ON, SV 10 min natural play, Mode=2 (every 16th call of a compiled method re-run interpreted and compared) + Count=1 (jitcount lines). Pass: no crash, 0 script errors, version + switch read back, the new bodies compiled and entered, MISMATCH 0, faults 0. JIT is an exact speedup: household untouched = MISMATCH 0 + 0 script errors.",
-   "asi": "game-copy/ts3native.asi.jit-yieldbodies-1129",
-   "iniBase": "game-copy/ts3native.ini.jit-yieldbodies-1129",
+   "asi": "game-copy/ts3native.asi.jit-yieldbodies-1129b",
+   "iniBase": "game-copy/ts3native.ini.jit-yieldbodies-1129b",
    "fixesPackage": "game-copy/ts3fixes.package.harness-1128",
-   "pinReason": "feature/jit-yieldbodies-1129 (PR #570 rebased onto master 3fd078bbd): asi 0.36.308-yb1129, branch ini, ts3fixes + ts3agent of the harness-1128 master set",
+   "pinReason": "feature/jit-yieldbodies-1129 (PR #570 rebased onto master 3fd078bbd): asi 0.36.308-yb1129b, branch ini, ts3fixes + ts3agent of the harness-1128 master set",
    "stopQueueOnFail": true,
    "gameArgs": [
     "-disablestoryprogression"
@@ -105,7 +105,7 @@
     "MonoJit.Count": 1
    },
    "logRequire": {
-    "^ts3native 0\\.36\\.308-yb1129 ": 1,
+    "^ts3native 0\\.36\\.308-yb1129b ": 1,
     "^jit: compiled ": 1,
     "^jit: refusals by reason \\(first tick\\)": 1,
     "OK   mono jit \\(docs/527\\): Mode=2, .*Count=1, ": 1,
@@ -133,10 +133,10 @@
   {
    "id": "sv-yb-off-m2",
    "note": "[est 15 min] control: the same build with [MonoJit] YieldBodies=0 (master default), SV 10 min, Mode=2 + Count=1: the OFF arm of the ON/OFF pair (same seed); the new paths must stay silent.",
-   "asi": "game-copy/ts3native.asi.jit-yieldbodies-1129",
-   "iniBase": "game-copy/ts3native.ini.jit-yieldbodies-1129",
+   "asi": "game-copy/ts3native.asi.jit-yieldbodies-1129b",
+   "iniBase": "game-copy/ts3native.ini.jit-yieldbodies-1129b",
    "fixesPackage": "game-copy/ts3fixes.package.harness-1128",
-   "pinReason": "feature/jit-yieldbodies-1129 (PR #570 rebased onto master 3fd078bbd): asi 0.36.308-yb1129, branch ini, ts3fixes + ts3agent of the harness-1128 master set",
+   "pinReason": "feature/jit-yieldbodies-1129 (PR #570 rebased onto master 3fd078bbd): asi 0.36.308-yb1129b, branch ini, ts3fixes + ts3agent of the harness-1128 master set",
    "stopQueueOnFail": true,
    "gameArgs": [
     "-disablestoryprogression"
@@ -148,7 +148,7 @@
     "MonoJit.Count": 1
    },
    "logRequire": {
-    "^ts3native 0\\.36\\.308-yb1129 ": 1,
+    "^ts3native 0\\.36\\.308-yb1129b ": 1,
     "^jit: compiled ": 1,
     "^jit: refusals by reason \\(first tick\\)": 1,
     "OK   mono jit \\(docs/527\\): Mode=2, .*Count=1, ": 1
@@ -174,10 +174,10 @@
   {
    "id": "ip-yb-on-m2",
    "note": "[est 15 min] [MonoJit] YieldBodies=1 (docs/537 §36) ON, IP 10 min natural play, Mode=2 (every 16th call of a compiled method re-run interpreted and compared) + Count=1 (jitcount lines). Pass: no crash, 0 script errors, version + switch read back, the new bodies compiled and entered, MISMATCH 0, faults 0. JIT is an exact speedup: household untouched = MISMATCH 0 + 0 script errors.",
-   "asi": "game-copy/ts3native.asi.jit-yieldbodies-1129",
-   "iniBase": "game-copy/ts3native.ini.jit-yieldbodies-1129",
+   "asi": "game-copy/ts3native.asi.jit-yieldbodies-1129b",
+   "iniBase": "game-copy/ts3native.ini.jit-yieldbodies-1129b",
    "fixesPackage": "game-copy/ts3fixes.package.harness-1128",
-   "pinReason": "feature/jit-yieldbodies-1129 (PR #570 rebased onto master 3fd078bbd): asi 0.36.308-yb1129, branch ini, ts3fixes + ts3agent of the harness-1128 master set",
+   "pinReason": "feature/jit-yieldbodies-1129 (PR #570 rebased onto master 3fd078bbd): asi 0.36.308-yb1129b, branch ini, ts3fixes + ts3agent of the harness-1128 master set",
    "stopQueueOnFail": true,
    "gameArgs": [
     "-disablestoryprogression"
@@ -189,7 +189,7 @@
     "MonoJit.Count": 1
    },
    "logRequire": {
-    "^ts3native 0\\.36\\.308-yb1129 ": 1,
+    "^ts3native 0\\.36\\.308-yb1129b ": 1,
     "^jit: compiled ": 1,
     "^jit: refusals by reason \\(first tick\\)": 1,
     "OK   mono jit \\(docs/527\\): Mode=2, .*Count=1, ": 1,
@@ -217,10 +217,10 @@
   {
    "id": "bp-yb-on-m1",
    "note": "[est 15 min] [MonoJit] YieldBodies=1 ON in the shipped mode (Mode=1, no verify), BP 10 min: no crash, 0 script errors, no fault.",
-   "asi": "game-copy/ts3native.asi.jit-yieldbodies-1129",
-   "iniBase": "game-copy/ts3native.ini.jit-yieldbodies-1129",
+   "asi": "game-copy/ts3native.asi.jit-yieldbodies-1129b",
+   "iniBase": "game-copy/ts3native.ini.jit-yieldbodies-1129b",
    "fixesPackage": "game-copy/ts3fixes.package.harness-1128",
-   "pinReason": "feature/jit-yieldbodies-1129 (PR #570 rebased onto master 3fd078bbd): asi 0.36.308-yb1129, branch ini, ts3fixes + ts3agent of the harness-1128 master set",
+   "pinReason": "feature/jit-yieldbodies-1129 (PR #570 rebased onto master 3fd078bbd): asi 0.36.308-yb1129b, branch ini, ts3fixes + ts3agent of the harness-1128 master set",
    "stopQueueOnFail": true,
    "gameArgs": [
     "-disablestoryprogression"
@@ -232,7 +232,7 @@
     "MonoJit.Count": 0
    },
    "logRequire": {
-    "^ts3native 0\\.36\\.308-yb1129 ": 1,
+    "^ts3native 0\\.36\\.308-yb1129b ": 1,
     "^jit: compiled ": 1,
     "^jit: refusals by reason \\(first tick\\)": 1,
     "OK   mono jit \\(docs/527\\): Mode=1, ": 1,
@@ -257,10 +257,10 @@
   {
    "id": "bp-yb-reload",
    "note": "[est 15 min] [MonoJit] YieldBodies=1 ON: save, quit and reload (save-matrix reload case: both loads, households compared, 60 s at speed 3). Mode=1.",
-   "asi": "game-copy/ts3native.asi.jit-yieldbodies-1129",
-   "iniBase": "game-copy/ts3native.ini.jit-yieldbodies-1129",
+   "asi": "game-copy/ts3native.asi.jit-yieldbodies-1129b",
+   "iniBase": "game-copy/ts3native.ini.jit-yieldbodies-1129b",
    "fixesPackage": "game-copy/ts3fixes.package.harness-1128",
-   "pinReason": "feature/jit-yieldbodies-1129 (PR #570 rebased onto master 3fd078bbd): asi 0.36.308-yb1129, branch ini, ts3fixes + ts3agent of the harness-1128 master set",
+   "pinReason": "feature/jit-yieldbodies-1129 (PR #570 rebased onto master 3fd078bbd): asi 0.36.308-yb1129b, branch ini, ts3fixes + ts3agent of the harness-1128 master set",
    "stopQueueOnFail": true,
    "gameArgs": [
     "-disablestoryprogression"
@@ -272,7 +272,7 @@
     "MonoJit.Count": 0
    },
    "logRequire": {
-    "^ts3native 0\\.36\\.308-yb1129 ": 1,
+    "^ts3native 0\\.36\\.308-yb1129b ": 1,
     "^jit: compiled ": 1,
     "^jit: refusals by reason \\(first tick\\)": 1,
     "^OK   mono jit yield bodies \\(docs/537 .{1,2}36\\): YieldBodies=1, \\d+ rows; region code only": 1
@@ -294,13 +294,13 @@
   }
  ],
  "regexCases": {
-  "^ts3native 0\\.36\\.308-yb1129 ": {
+  "^ts3native 0\\.36\\.308-yb1129b ": {
    "match": [
-    "ts3native 0.36.308-yb1129 2026-11-29 12:00:00"
+    "ts3native 0.36.308-yb1129b 2026-11-29 12:00:00"
    ],
    "noMatch": [
     "ts3native 0.36.308-sweep5 2026-11-29 07:40:09",
-    "ts3native 0.36.308-yb1129x 2026-11-29 12:00:00"
+    "ts3native 0.36.308-yb1129bx 2026-11-29 12:00:00"
    ]
   },
   "OK   mono jit \\(docs/527\\): Mode=2, .*Count=1, ": {

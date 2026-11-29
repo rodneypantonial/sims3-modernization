@@ -2845,3 +2845,8 @@ Budget per usage window (PLAN.md "Action plan"): lanes G + M 30%, lane H 50%, of
 | 2026-11-28 | 11:04 | 5h -, 7d 74% | G | atlas-cawstitched-render-1128 | |
 | 2026-11-28 | 11:13 | 5h -, 7d 74% | G | atlas-cawstitched-render2-1128 | |
 | 2026-11-28 | 18:44 | 5h -, 7d 76% | G | atlas-poc-gate-wn2-1128 | |
+| 2026-11-29 | 09:44 | 5h -, 7d 79% | G | bp-yb-on-m2 | |
+| 2026-11-29 | 10:00 | 5h -, 7d 79% | G | bp-yb-off-m2 | |
+| 2026-11-29 | 10:17 | 5h -, 7d 79% | G | sv-yb-on-m2 | |
+| 2026-11-29 | 10:31 | 5h -, 7d 79% | G | sv-yb-off-m2 | |
+| 2026-11-29 | 10:51 | 5h -, 7d 80% | G | bp-yb-on-m1 | |
