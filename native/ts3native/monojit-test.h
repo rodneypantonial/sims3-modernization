@@ -1531,6 +1531,44 @@ static void TestMonoJitCellHash() {
     printf("monojit: CellHash = linear on 20000 lookups (%d NULL at the cap)\n", nulls);
 }
 
+// stinarg.r4 in a lazy body (BP 11-29 jit-lrv-correct: KeyValuePair`2..ctor with a float arg under NewVt, 4 MISMATCH get_Current):
+// the arg comes from the call site's B_ARGS, not from [ebp-8]'s stack_args (the outer written frame's, a stale or foreign value)
+static void TestMonoJitLazyStinargFp() {
+    enum { OP_STINARGR4 = 0x1A0 };
+    g_jtNames[OP_STINARGR4] = "stinarg.r4", g_jtLen[OP_STINARGR4] = 2;
+    memset(g_opInfo, 0, sizeof(g_opInfo));
+    JitTemplates(511);
+    g_jitMode = 1, g_jitVerifyOn = 0, g_jitLazy = true, g_jitLeafOnly = true, g_jitCallExit = false;
+    g_jitForceJit = &g_jtForceByte, g_jitProxyClassP = (const void* const*)&g_jtProxy;
+    g_jtLen[0xEA] = 2;
+    static const DWORD argOff[1] = {8};
+    static unsigned short e[] = {OP_STINARGR4, 0, JT_LDC2, JT_RET};
+    static JtMeth m;
+    JtInit(m, e, 4);
+    *(DWORD*)(m.rm + 0x44) = 0x100;  // transformed, returns a value
+    *(WORD*)(m.rm + 0x38) = 256, *(WORD*)(m.rm + 0x34) = 64, *(WORD*)(m.rm + 0x36) = 8, *(WORD*)(m.rm + 0x3E) = 32;
+    *(const DWORD**)(m.rm + 0x1C) = argOff, m.rm[0x40] = 1;  // one float param at arena +8
+    const LONG bodies0 = ts3native_counters.jitLazyBodies;
+    assert(JitCompile(m.rm) == NULL && ts3native_counters.jitLazyBodies == bodies0 + 1);
+    static DWORD items[1];
+    items[0] = (DWORD)(uintptr_t)m.rm;
+    static unsigned short f[] = {0xEA, 0, JT_RET};
+    static JtMeth mF;
+    JtMake(mF, f, 3, 0, items);
+    JtLazyFrame();
+    static double decoy[1] = {99.0};
+    *(double**)(g_jtInvs[0] + 0x14) = decoy;  // the outer frame's stack_args: what the old code read
+    *(double*)g_jtArena = 0.6;               // the call site's arg slot (an r4 travels as a double)
+    const LONG calls0 = ts3native_counters.jitLazyCalls;
+    JtLazyGo(f, 2);
+    float got;
+    memcpy(&got, (const BYTE*)g_jtChunkWords + 8, 4);
+    assert(g_jtEax == JT_RET && ts3native_counters.jitLazyCalls == calls0 + 1 && got == 0.6f);
+    g_jtNames[OP_STINARGR4] = NULL, g_jtLen[OP_STINARGR4] = 1;
+    memset(g_opInfo, 0, sizeof(g_opInfo));
+    JitTemplates(511);
+    printf("mono jit lazy stinarg.r4: the arg from B_ARGS, not the outer frame's stack_args: ok\n");
+}
 static void TestMonoJit() {
     Ts3nCounters& C = ts3native_counters;
     // default: nothing installed without the switch, and the switch alone does nothing on another exe
@@ -2103,6 +2141,7 @@ static void TestMonoJit() {
     TestMonoJitCapture();
     TestMonoJitCallExit();
     TestMonoJitNewVt();
+    TestMonoJitLazyStinargFp();
     TestMonoJitCount();
     TestMonoJitFastCopy();
     TestMonoJitBoundCall();

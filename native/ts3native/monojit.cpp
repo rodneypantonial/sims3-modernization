@@ -1675,7 +1675,9 @@ static const char* JitCompile(u8* rm) {
             e.addEsi(8); break;
         case K_LDFP: if (w == 7) e.fld4(t.x ? EDI : EBX, u16); else e.fld8(t.x ? EDI : EBX, u16); e.fstp8(ESI, 0); e.addEsi(8); break;
         case K_STFP: e.fld8(ESI, -8); EmitFpStore(e, w, EDI, u16); e.addEsi(-8); break;
-        case K_STINARGFP: e.op(0x8B, ECX, EBP, -8); e.op(0x8B, ECX, ECX, 0x14); e.fld8(ECX, u16 * 8); EmitFpStore(e, w, EBX, (int)argOff[u16]); break;
+        case K_STINARGFP:  // a lazy body has no frame: the args are the call site's B_ARGS, as K_STINARG (the host had this already)
+            if (g_jitLazyPass) e.opEsp(0x8B, ECX, 4 + B_ARGS); else { e.op(0x8B, ECX, EBP, -8); e.op(0x8B, ECX, ECX, 0x14); }
+            e.fld8(ECX, u16 * 8); EmitFpStore(e, w, EBX, (int)argOff[u16]); break;
         case K_CKNULL: e.b(0x83); e.m(7, ESI, -8); e.b(0); exitRel[0] = e.jcc(0x84); break;  // cmp dword [esi-8], 0
         case K_STRLEN:  // EA strings: length at +4, chars at +8 (4-byte object header, docs/130 §2)
             e.op(0x8B, EAX, ESI, -8); e.rr(0x85, EAX, EAX); exitRel[0] = e.jcc(0x84);
