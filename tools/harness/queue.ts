@@ -235,6 +235,7 @@
 // until 2026-10-24 the asi came from native/ts3native/out/, which left an old build next to a job ini in Bin). The restored asi is
 // named from docs/data/builds.json; a WARN line says when it is not a release build. Windows-only by nature (TS3W.exe, taskkill).
 import { diskGate, sweepSaves } from './cleanup.ts';
+import { backupGate } from './backup-docs.ts';
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { appendFileSync, copyFileSync, cpSync, createWriteStream, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs';
@@ -3000,6 +3001,7 @@ const SMOKE_CACHE = join(OUT, 'smoke-cache.json');
 const smokeCache: Record<string, { at: string }> = (() => { try { return JSON.parse(readFileSync(SMOKE_CACHE, 'utf8')); } catch { return {}; } })();
 const smokeLine = smoke ? `measurement smoke ${smoke.id} (${smoke.run.profile!.minutes} min) before ${timingMinutes(jobs)} timing minutes${smokeCache[smokeKey] ? `: passed ${smokeCache[smokeKey].at}, skipped` : ''}${smokeHeavy.length ? `; heavy tools on, the queue would stop: ${smokeHeavy.join(', ')}` : ''}`
   : `measurement smoke: none (${values['no-smoke'] ? '--no-smoke' : `${timingMinutes(jobs)} timing minutes <= ${SMOKE_OVER_MIN}`})`;
+const backupFull = jobs.some(j => !!j.run.matrix); // save-matrix jobs test the save path: full user-folder copy
 
 if (values['dry-run']) {
   console.log(`queue ${queueName}: ${jobs.length} of ${all.length} jobs (dry run, nothing touched)`);
@@ -3118,8 +3120,12 @@ if (values['dry-run']) {
     if (j.minCounters !== undefined) console.log(`  7 refuse unless /native after the load reports counters >= v${j.minCounters}; full /native -> ${queueName}-<date>-${j.id}-native.json${j.ini?.['Verify.Enabled'] ? ' ([Verify] maxima zeroed after that read: live window)' : ''}`);
     console.log(`  8 /memory + /native (${['version', ...Object.keys(j.ini ?? {}).map(k => k.split('.')[0]).filter((v, i, x) => x.indexOf(v) === i)].join(', ')}) before/after; close game; ai-usage.ts G ${j.id}`);
   }
+  console.log(`backup: node tools/harness/backup-docs.ts${backupFull ? ' --full' : ''} --tag ${queueName} at the start (skipped when identical); end: cleanup.ts saves --apply --harness-only, backups --apply`);
   process.exit(0);
 }
+
+// user-folder backup before any game run, smoke included (CLAUDE.md, docs/283 §7): scoped; --full when a job runs the save matrix (save-path test)
+if (!process.env.TS3_SMOKE_PARENT) { const b = backupGate(backupFull, queueName); log(b.line); if (!b.ok) { log('STOP: user-folder backup failed (backup-docs.ts): fix it, then start again'); process.exit(5); } }
 
 // measurement smoke (header): the smoke job runs as a child queue (same game handling), then its outputs are judged
 if (smoke) {
