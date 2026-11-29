@@ -1120,6 +1120,46 @@ const KB2 = `
             return s;
         }
     }
+    // LazyRetVt (docs/537 §35) exceptions: Dictionary Enumerator.get_Current (ret.vt, KeyValuePair newobj, lazy CurrentSlot ->
+    // VerifyState) throwing "out of sync"; a throw two lazy levels under a ret.vt body. JitQLR is not listed: an interpreted
+    // caller with the try around the loop, as ErrorTrap's Inventories.CheckInventory (BP 11-29 etspread stall)
+    public static class JitKLR
+    {
+        static int Deep(int k) { if (k == 0) throw new InvalidOperationException("deep"); return 100 / k; }
+        static int Mid(int k) { return Deep(k) + 1; }
+        public static JitTPt Mk(int k) { int v = Mid(k); return new JitTPt(v, k, 3); }
+        public static KeyValuePair<uint, JitTPt> Cur(Dictionary<uint, JitTPt>.Enumerator e) { return e.Current; }
+        public static int Run(int n)
+        {
+            int s = 0;
+            for (int k = -2; k < n; k++) { try { s = s * 31 + Mk(k).Sum(); } catch (InvalidOperationException) { s += 7; } }
+            return s;
+        }
+    }
+    public static class JitQLR
+    {
+        public static int Inv(int n, int bump)
+        {
+            Dictionary<uint, JitTPt> d = new Dictionary<uint, JitTPt>(); Dictionary<uint, string> r = new Dictionary<uint, string>();
+            for (int i = 0; i < n; i++) { d[(uint)i] = new JitTPt(i, i * 2, 1); r[(uint)i] = (i & 1) == 0 ? "a" : null; }
+            int s = 0, seen = 0;
+            try
+            {
+                foreach (KeyValuePair<uint, JitTPt> kv in d) { s = s * 31 + kv.Value.Sum() + (int)kv.Key; if (++seen == bump) d[(uint)(n + seen)] = new JitTPt(1, 1, 1); }
+            }
+            catch (InvalidOperationException) { s += 1000; }
+            try
+            {
+                foreach (KeyValuePair<uint, string> kv in r) { s = s * 31 + (kv.Value == null ? 1 : 2); if (++seen == bump + n) r.Remove(kv.Key); }
+            }
+            catch (InvalidOperationException) { s += 2000; }
+            Dictionary<uint, JitTPt>.Enumerator e = d.GetEnumerator();
+            e.MoveNext(); d[(uint)(n + 77)] = new JitTPt(2, 2, 2);
+            try { s += JitKLR.Cur(e).Value.Sum(); } catch (InvalidOperationException) { s += 3000; }  // get_Current itself throws
+            try { s += e.Current.Value.Sum(); } catch (InvalidOperationException) { s += 4000; }
+            return s + seen;
+        }
+    }
 `;
 const NEWVT_CASES: Case[] = [
   { name: 'JitKN.Sizes (B2b newobj of 1-, 7-, 12-, 20-byte structs and one with references; stored, passed, returned, boxed, in arrays and fields; a ctor with : this())', body: `JitKN o = new JitKN(); ${T('JitKN.Sizes(o, 40)')} ${T('JitKN.Sizes(null, 2)')}` },
@@ -1127,9 +1167,11 @@ const NEWVT_CASES: Case[] = [
   { name: 'JitKN.Chain / ChainThrow (B2b newobj inside ctors four deep under a lazy chain three deep; the innermost ctor divides by zero)', body: `${T('JitKN.Chain(24)')} ${T('JitKN.ChainThrow(8)')} ${T('JitKN.ChainThrow(9)')}` },
   { name: 'JitKN.Guid (B2b ObjectGuid and an ObjectGuid-like struct via newobj, compared and stored in an array; a Dictionary<ObjectGuid, int> made here gave one verify MISMATCH with NewVt on and off, fresh-object pairing)', body: `ObjectGuid[] a = new ObjectGuid[5]; ${T('JitKN.Guid(a, 40)')}` },
   { name: 'JitKN.Coll (B2b foreach over List / Dictionary: Enumerator and KeyValuePair newobj; KeyValuePair of struct key and value)', body: T('JitKN.Coll(30)') },
+  { name: 'JitKLR.Run (LazyRetVt: a throw two lazy levels under a ret.vt body, caught by the caller)', body: T('JitKLR.Run(6)') },
+  { name: 'JitQLR.Inv (LazyRetVt: Dictionary get_Current / MoveNext "out of sync" mid-loop, try around the loop as ErrorTrap CheckInventory)', body: `${T('JitQLR.Inv(12, 5)')} ${T('JitQLR.Inv(3, 1)')} ${T('JitQLR.Inv(1, 9)')}` },
 ];
 // ctors by full name: "Class.*" (JitListed) splits at the last dot, so it never matches "Class..ctor"
-const NEWVT_LIST = ['JitKN.*', 'JitN20.*', 'JitN1..ctor', 'JitN7..ctor', 'JitN20..ctor', 'JitNRef..ctor', 'JitNPart..ctor', 'JitNThr..ctor', 'JitNMid..ctor', 'JitNOut..ctor', 'JitNDeep..ctor', 'JitNGuid..ctor', 'JitTPt..ctor', 'JitKey..ctor'];
+const NEWVT_LIST = ['JitKN.*', 'JitKLR.*', 'JitN20.*', 'JitN1..ctor', 'JitN7..ctor', 'JitN20..ctor', 'JitNRef..ctor', 'JitNPart..ctor', 'JitNThr..ctor', 'JitNMid..ctor', 'JitNOut..ctor', 'JitNDeep..ctor', 'JitNGuid..ctor', 'JitTPt..ctor', 'JitKey..ctor'];
 // ---- handoff C3 (MONOHOST_JITFASTCOPY=1) and LDSFLDA (MONOHOST_JITLDSFLDA=1). C3: Array.Copy (in kJitList) calls the FastCopy
 // icall: int, float, double, long, byte, enum, struct-without-references arrays (the inline memmove path), overlapping copies in
 // one array, lengths 0 to 16, the 3-arg overload; reference, struct-with-references, widening, boxing, unboxing, enum-to-int and
