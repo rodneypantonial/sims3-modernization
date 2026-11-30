@@ -141,7 +141,7 @@
 // profile.fixesOff: "name,name" -> profile-world.ts --fixes-off (those switches off for the whole run).
 // profile.fixesReport: "prefix,prefix": every ts3fixes `patches` key starting with one (numbers before/after, lists as read at the
 // end, e.g. unseenfbpre_callers) goes into row.fixActivity and the `ts3fixes activity:` line; every fixesOn switch name is a prefix too.
-// profile.fixesRequire: "name>=1,name<5000" -> profile-world.ts --fixes-require (ts3fixes counter rules checked at the end; FAIL verdict when one fails).
+// profile.fixesRequire: "name>=1,name<5000" -> profile-world.ts --fixes-require (ts3fixes counter rules checked at the end; FAIL verdict when one fails). Judged on the CHANGE during the job (end - start of patches; 2026-11-30, reused sessions carry earlier counts); "name:abs>=1" = absolute total/state, "*_ready" always absolute; no start reading = FAIL unknown.
 // profile.hitchTasks: ["<regex>[@ms]>=N" | "<regex>[@ms]<N"] -> profile-world.ts --hitch-tasks (hitch lines naming the expected script task, docs/169; FAIL verdict when one fails).
 // profile.fixesOn: "name,name" -> profile-world.ts --fixes-on (those switches on for the whole run; e.g. autshadow, whose tuning is off).
 // profile.ab: "name,name" -> profile-world.ts --ab (runtime switches alternate on/off in one load), profile.slice: minutes per side.
