@@ -391,6 +391,7 @@ One entry per doc or doc group, moved from `CLAUDE.md` (2026-10-31) so sessions 
 - `docs/165-main-thread-waits.md` (2026-10-22, static + one capture): which lock the render thread waits on in `ts3native.asi` frames; how much of the frame is ours.
 - `docs/168-hitch-confidence-scenarios.md` (2026-10-22, tools dry-run): hitch-ab.ts Confidence table, natural vs forced play, per-action scenario cost, profiler cost.
 - `docs/170-faster-tests.md` (2026-10-22, ledger §272): `run.profile.repros`, several repros per load in one queue job.
+- `docs/236-harness-trust-audit.md` + `tools/harness/fixes-require.ts` (2026-11-30, branch `bugfix/queue-require-delta-1130`): `fixesRequire` (profile-world.ts, verify-shortcut.ts) now judges the change of the `patches` counters (end - start) instead of absolute values, so a reused session (rewind, save/reload) cannot pass a rule the fix never moved in this job; `name:abs>=1` opts out (total/state), `*_ready` always absolute, no start reading = FAIL (UNKNOWN). nativeRequire was already a delta (flatDelta, `@name` = absolute).
 - `docs/173-crash-567121.md` (2026-10-22, triage, ledger §283): crash at `0x00567121`, SequenceController drains its node list, job `bp-profcost-on-2`.
 - `docs/176-foreign-replan.md` (2026-10-23, ts3native 0.36.29, counters v101, not run, ledger §286): `[RouteAsync] ForeignKinds`, Isla Paradiso ReplanFromPosition freezes.
 - `docs/177-route-job-goal-generation.md` (2026-10-23, static): route job goal candidate generation, duplicate ring, footprint refcount race; P-G, D1.
