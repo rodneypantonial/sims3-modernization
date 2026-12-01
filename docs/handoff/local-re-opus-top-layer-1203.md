@@ -56,6 +56,20 @@ Read the pilot doc table, baseline vs arm B.
 - **Adopt** when arm C (or B) is >= 90% correct after the validator and the Opus review cost is < 50% of Opus doing it directly.
 - **Runs only when `node tools/harness/track.ts status` is idle;** it pauses itself when a game job starts. No timing queue while it runs (CPU load).
 
+## Phases: partial map, grown outward (Rodney 2026-12-01)
+
+The map never needs to cover every function. Accuracy depends on how much of each function's neighborhood is covered, not on whole-game coverage.
+
+- **Coverage score:** each function's coverage score is the share of its depth-1 callers and callees that have a known name and summary in `context-map.json`. The pilot scores accuracy in bands 0-30% / 30-70% / 70%+ for the baseline and arm B. The measured band where accuracy reaches >= 90% sets the **coverage threshold** (the working guess until measured is 70%).
+- **One phase = one complete area:** a subsystem or call tree, started from verified anchors (docs/04, hook sites).
+  1. Map the area's functions.
+  2. Give the boundary ring (the functions just outside) a name and one line only.
+  3. Process only functions at or above the coverage threshold. The rest wait for a later phase.
+  4. The next phase grows outward from the reviewed area.
+- **Confidence from coverage:** below-threshold functions get a lower confidence cap and a higher Opus review rate (all of them under 30%).
+- **Boundary ring needs review:** a wrong one-line summary there misleads every function inside, so ring rows get the same review as everything else. Only reviewed rows feed the next phase.
+- **Claim per row:** "accurate in mapped areas, unknown outside", backed by the coverage score.
+
 ## Step 4: production use (after adoption)
 
 - **Scope:** first-pass naming and summaries for the RE lanes:
