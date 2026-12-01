@@ -45,7 +45,7 @@ export function vet(kind: Kind, name: string, buf: Buffer, version: string): Buf
   if (name !== want) throw new Error(`${kind}: input must be named ${want}, got ${name} (allow-list)`);
   const s = buf.toString('latin1');
   if (kind === 'runner' || kind === 'runnercs' || kind === 'manifest') {
-    if (/[\\/]Users[\\/]|rodne|\0/i.test(s)) throw new Error(`${kind}: personal path or binary content`);
+    if (/[\\/]Users[\\/]|\0/i.test(s)) throw new Error(`${kind}: personal path or binary content`);
     if (kind === 'manifest') { const m = JSON.parse(s); if (m.schema !== 1 || !m.tools?.length) throw new Error('manifest: bad shape'); }
     return buf;
   }
