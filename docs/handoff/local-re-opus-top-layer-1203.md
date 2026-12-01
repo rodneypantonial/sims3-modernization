@@ -20,6 +20,27 @@ Rodney 2026-12-01: lower Opus cost for reverse engineering while keeping correct
   - docs/04 (verified) and docs/51 (ledger).
 - **Model server:** Docker container `ollama-re` (`ollama/ollama:0.12.11`, port bound to 127.0.0.1, model volume kept).
 
+## Pilot result (2026-12-01, docs/871): qwen3:30b-a3b NOT adopted
+
+| | Arm A | Arm B |
+|---|---|---|
+| Name accuracy (exact, near, or same) | 49% | 48.5% |
+| Name accuracy including "close" | 75.5% | 77.5% |
+| Summary accuracy (n=50) | 56% | 51% |
+| Hallucination after validator | 2% | 3% |
+
+- Confidence is ~0.88 whether right or wrong, so it can't pick rows to skip.
+- Opus review cost is 0.79 of direct; the 0.14 figure assumed confidence-based skipping, which doesn't work here.
+- Richer neighbour context and OpenBarrio context gave no gain.
+- No coverage band reaches 90%.
+
+The partial-map phases below stay as a design, but no threshold was measured.
+
+**Decision at the reset:** do not start step 2 (Opus top layer) for this model.
+1. Rerun the same 200 on bigger models on contributor GPUs (24 GB+: dense 32B at Q5/Q8, 70B-class) against the same bars, plus a Sonnet-as-reviewer check.
+2. Only a model that passes goes on to steps 2-4.
+3. Meanwhile keep the free parts: packet exporter, validator and context map. They make direct Opus/Sonnet RE runs cheaper.
+
 ## Step 0: decide from the pilot (before any Opus spend, ~15 min)
 
 Read the pilot doc table, baseline vs arm B.
