@@ -2205,6 +2205,7 @@ Full mod today (bp-wab, 2026-10-12): Bridgeport 37.8-41 iterations/s (+25-30% vs
 | `tools/ghidra/*` (`run-headless.sh DecompileTo.java <out> 0 <addrs>`), `internal-calls-map.ts`, `extract-assemblies.ts`, `dbpf.ts` | RE tools. Decompiled C# in `game-copy/decompiled`, native decompiles in `game-copy/analysis/decomp`. |
 
 ## Next tasks (backlog, by area)
+- **[Local-model RE with Opus top layer] (Rodney 2026-12-01, start after the Thu 12-03 14:00 PHT reset):** plan `docs/handoff/local-re-opus-top-layer-1203.md`. Step 0 reads the pilot (baseline vs arm B, branch `feature/local-re-pilot-1201`, unmerged) and decides whether the Opus subsystem layer is needed; local runs only when the game track is idle.
 - **[Dalexlol imports after #395: run order] (2026-11-29, PAUSED at the 90% weekly-usage stop; resume after the 14:00 PHT reset; one game at a time, `node tools/harness/track.ts status` idle first; every import branch, build and queue below is NOT STARTED; rebase/repin each import branch onto the new master before its job):**
   1. **#671 NoPathMemo:** branch `import/dalexlol-671-1129` (ab3832556), build npm1129a, queue `tools/harness/queues/npm-shadow-ip-1129.json` (IP, NoPathMemoShadow=1). Pass = nonzero hits, 0 mismatches; then the exact NPC part ON, `npmfuzzy` and `npmhousehold` stay OFF.
   2. **#687 FloodMemo + #694 ClassMemo/OpenHint:** branch `import/dalexlol-687-694-1129` (a45afc0c7, stacked on #671), build fmx1129a, queue `fmx-crowd-shadow-1129.json` (BP Hogan's Deep-Fried Diner crowd). Acts + exact + time saved = ON, else park.
