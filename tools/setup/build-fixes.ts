@@ -265,6 +265,8 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kCleanDefer value="True" />
     <kCleanDeferHh value="True" />
     <kCleanDeferLog value="False" />
+    <kFollowVeh value="True" />
+    <kFollowVehHh value="True" />
     <kSeatClash value="True" />
     <kSeatClashHh value="True" />
     <kSeatClashLog value="False" />
