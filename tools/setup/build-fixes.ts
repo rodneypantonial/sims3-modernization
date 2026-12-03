@@ -267,6 +267,7 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kCleanDeferLog value="False" />
     <kFollowVeh value="True" />
     <kFollowVehHh value="True" />
+    <kRhImportCache value="True" />
     <kDnpSubjZero value="True" />
     <kOwResetHidden value="True" />
     <kSeatClash value="True" />
