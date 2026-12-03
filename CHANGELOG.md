@@ -41,6 +41,7 @@ Features that are on in Steam but still not ported to the EA app (docs/369): abo
 ### Known issues
 
 - A rare yield script error can show up at quit or when switching worlds. The game continues; it is being looked at.
+- Rare EA bug: if a boat is removed while an NPC is still sitting in it, getting out of the boat can show a script error (vanilla does the same). A guard (`kBoatRouteNull`, off by default) is being tested for the next release.
 - The door fast path's answering mode (`[DoorFast] Mode=2`) showed a mismatch in a test and is off. Mode=1 ships.
 - Apex Radiance 4.1.0: see the v0.3.2 note; update Apex if you see the lamp crash.
 - Everything listed under v0.3.0's, v0.3.1's and v0.3.2's known issues still applies.

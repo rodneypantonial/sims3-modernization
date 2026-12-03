@@ -23,3 +23,5 @@ Re-enable nothing else (the experimental task re-enable is a separate decision).
 - Credits: Dalexlol only. twopointjj rule (memory): only the Dalexlol PRs merged 2026-11-23, which already shipped in v0.3.2. Blastorix and IntelligentMight1124: their fixes shipped earlier (v0.2.6, v0.2.10), not credited here.
 - No new speed numbers (no new timing run); the v0.3.1 README table stands.
 - The stray DoorFast line in the v0.3.2 CHANGELOG section moved to v0.3.3.
+
+Waived by Rodney 2026-12-03: ip-natural-combined-rc1119 Steam final suite, 1 script error ScriptError_…C26B631F (EA bug, docs/51 §636); next release: run boatroutenull-ip-1127 + destroyed-boat GetOut check, then decide ON.
