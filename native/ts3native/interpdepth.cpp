@@ -5,7 +5,7 @@
 // at 64 frames. Almost every natural hit is an idle run from deep inside a route (car get-out, push wait) whose chat
 // balloon builds the topic list; our hooks add frames to those chains.
 //
-// What changes (Steam 1.67 only; kIdSites in interpdepth.h, all in place, same instruction lengths):
+// What changes (Steam 1.67 and EA 1.69.47 at +0x50, retail not yet; kIdSites in interpdepth.h, all in place, same instruction lengths):
 //   - ves_exec 0xE53EB0's C frame 0x4C74 -> 0x99A4 bytes, its record array ebp-0x4C74 -> ebp-0x99A4 (63 -> 128 records of
 //     0x130; the locals above the array keep their offsets), the two stack restores at the exits, the limit 0x3F -> 0x7F.
 //   - The pause check 0xE53550 (the only gate before a task saves its frames: sim_sleep, sim_chkyld, sim_chkyld2; the JIT
@@ -19,7 +19,7 @@
 // stack watch below logs the sim thread's committed stack each time it grows by another 64 KB.
 // Installs before any script runs (refused once the GC is up: a live activation would return through the new frame size).
 
-#ifndef TS3A_TABLE  // Steam 1.67 only: the EA / retail builds SKIP before the detour, so the detour is not compiled there (C4505)
+#ifndef TS3A_RETAIL  // Steam 1.67 and EA 1.69.47 (rows since 2026-12-03, docs/873 §8): retail SKIPs before the detour, so it is not compiled there (C4505)
 typedef int(__cdecl* IdPauseFn)(unsigned char* state, unsigned char* records);
 static IdPauseFn g_idPauseOrig;
 static volatile LONG g_idRefused;      // pause requests refused above depth 63
@@ -54,7 +54,7 @@ static const u8 kIdPausePro[11] = {0x8B, 0x44, 0x24, 0x04, 0x80, 0xB8, 0x48, 0x0
 
 static bool ApplyInterpDepth(const wchar_t* ini) {
     if (!GetPrivateProfileIntW(L"Interp", L"Depth128", 0, ini)) return false;
-#ifdef TS3A_TABLE
+#ifdef TS3A_RETAIL  // retail 1.67 rows are 0; EA 1.69.47 has its 22 rows (docs/873 §8)
     Log("SKIP interp depth ([Interp] Depth128): Steam 1.67 only so far, docs/873");
     return false;
 #else

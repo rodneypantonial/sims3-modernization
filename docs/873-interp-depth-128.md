@@ -67,7 +67,9 @@ exception where, without the patch, the depth error came earlier on the same cha
 - `monojit.cpp` / `monojit-ret.h` (`[MonoJit]`, on): two emitted displacements and four C++ reads use `g_idRecBase`;
   the same install hash as mintcall.
 - `monothread-m5.cpp` (`[MonoThread]` P4, on): its entry block `0xE53EBD` (37 bytes) contains `lea eax, [ebp-0x4C74]`;
-  it checks and copies `IdLive` (EA's block with the patched field).
+  it checks and copies `IdLive` (EA's block with the patched field). Steam compares the live block with `IdLive`; EA
+  (`TS3A_TABLE`, not retail) compares `IdOrig` (live, fields put back) with the EA table row `0xE53F0D`, because
+  `ExpectedAt` swaps the caller's literal (and so the overlay) for the table bytes (the first EA Depth128 run SKIPped P4).
 - Not patched with it: `native/monohost` (it never patches the exe; its own JIT copy keeps EA's offset) and the
   selftests' synthetic frames (the switch is off there).
 
@@ -110,5 +112,53 @@ Out walk (64 frames, 8 of them our hooks; docs/handoff/v033-gate-fails-1203.md);
 - CI fixes on import: 22 zero rows in ts3addr-ea169.h and ts3addr-retail167.h (C2975, follow-on C2737 for `kIdSites`;
   ts3addr-check), the detour code compiled only on Steam (C4505 `IdPauseOk` unreferenced on table builds),
   `tools/ini-sections.json` Interp -> interpdepth.cpp (ea-ini zeroes [Interp] on EA 1.69).
-- EA 1.69: SKIP today (zero rows). Address list to map: docs/handoff/release-v033-depth128.md.
+- EA 1.69: SKIP at import (zero rows); mapped 2026-12-03, see §8.
 - Test (Rodney 2026-12-03: one suite, one chain): `tools/harness/queues/v033-final-suite-1203.json` on `bugfix/v033-gate-fails-1203`, chain `v033-final-1203`: bp-rel-matrix-rc1119 + bp-wdasync-stuck-repro-rc1119 on set m1203d, each with Depth128 / DoorFast Mode=1 / version read-backs and 0 script errors.
+
+## 8. EA app 1.69.47 rows (2026-12-03, `bugfix/depth128-ea169-1203`) [verified: static, no game run]
+
+Method as docs/678 §10 and docs/537 §40.1: dumpbin listings of ves_exec on both builds (Steam `game-copy/bin/TS3W.exe`
+`0xE53EB0-0xE59880`, EA `probe-out/ts3-ea169-file.exe` `0xE53F00-0xE598D0`), paired instruction by instruction.
+
+- Both listings hold 7025 instructions; every EA instruction sits at its Steam address +0x50 (no exception, so the delta
+  is uniform over the whole function, both `ret`s included: `0xE597D1` / `0xE5987E` -> `0xE59821` / `0xE598CE`).
+- With 6-8 digit hex operands masked the two listings are identical. 206 instructions differ in raw bytes, all in an
+  absolute operand (calls, globals, string / data pointers, 3 jump-table and 2 data-table bases); none touches ebp/esp.
+  Every instruction with an ebp or esp operand is identical unmasked.
+- Completeness on Steam (I-657-2, until now the contributor's capstone pass): the Steam listing has exactly 20
+  instructions with an ebp displacement below -0x1A4 (all 20 rows below, -0x4C74 / -0x4C70 / -0x4C6C / -0x4C80) and one
+  `4C74h` immediate (the frame size); with the limit that is the 22. By the identity above the same holds on EA.
+- Each row's instruction bytes are identical on both builds (5, 6, 7 or 3 bytes, as `kIdSites` lists them). The pause
+  check `0xE53550` -> `0xE535A0` (existing row) starts with the same 11 bytes as `kIdPausePro`; `GC_IS_INITIALIZED`
+  has its row (`0x124D160`).
+
+| Steam 1.67 | EA 1.69.47 | Delta | Evidence |
+|---|---|---|---|
+| `0xE53EB3` | `0xE53F03` | +0x50 | same instruction bytes |
+| `0xE53ECF` | `0xE53F1F` | +0x50 | same instruction bytes |
+| `0xE53F34` | `0xE53F84` | +0x50 | same instruction bytes |
+| `0xE5405E` | `0xE540AE` | +0x50 | same instruction bytes |
+| `0xE54068` | `0xE540B8` | +0x50 | same instruction bytes |
+| `0xE5406F` | `0xE540BF` | +0x50 | same instruction bytes |
+| `0xE543EA` | `0xE5443A` | +0x50 | same instruction bytes |
+| `0xE543F1` | `0xE54441` | +0x50 | same instruction bytes |
+| `0xE543F8` | `0xE54448` | +0x50 | same instruction bytes |
+| `0xE543FF` | `0xE5444F` | +0x50 | same instruction bytes |
+| `0xE544BA` | `0xE5450A` | +0x50 | same instruction bytes |
+| `0xE544FA` | `0xE5454A` | +0x50 | same instruction bytes |
+| `0xE54535` | `0xE54585` | +0x50 | same instruction bytes |
+| `0xE56290` | `0xE562E0` | +0x50 | same instruction bytes |
+| `0xE562A4` | `0xE562F4` | +0x50 | same instruction bytes |
+| `0xE562F2` | `0xE56342` | +0x50 | same instruction bytes |
+| `0xE5939F` | `0xE593EF` | +0x50 | same instruction bytes |
+| `0xE59796` | `0xE597E6` | +0x50 | same instruction bytes |
+| `0xE597C5` | `0xE59815` | +0x50 | same instruction bytes |
+| `0xE597F0` | `0xE59840` | +0x50 | same instruction bytes |
+| `0xE59841` | `0xE59891` | +0x50 | same instruction bytes |
+| `0xE59872` | `0xE598C2` | +0x50 | same instruction bytes |
+
+Code: the 22 rows are filled in `ts3addr-ea169.h` (and `docs/data/ea169-overrides.csv` for a table regen); the SKIP in
+`ApplyInterpDepth` and the guard around the detour are retail-only now (`TS3A_RETAIL`; retail 1.67 rows stay 0, out of
+scope), so the Steam and retail asi compile as before and `tools/ea-ini.ts` keeps `[Interp]` for EA. EA read-back: the
+Steam OK line with EA addresses, `OK   interp depth ([Interp] Depth128): 128 frames per activation (was 63), C frame
+0x99A4 bytes (was 0x4C74), 22 fields 0x00E53F03-0x00E598C2; pauses refused above depth 64`. Ledger docs/51 §658.
