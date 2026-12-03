@@ -2,9 +2,10 @@
 // new docs/NNN numbers the base already has, docs/51 ledger sections, counter slots and versions (docs/registry.md and
 // docs/data/registry-reservations.json), ts3native version strings, files both sides changed (git merge-tree), index
 // lines in CLAUDE.md / PLAN.md that name a clashing doc, then check-docs-code and the changed scripts' self-checks.
-//   node tools/pr-preflight.ts [--base origin/main] [--pr <n>] [--repo <owner/name>] [--all] [--json] [--no-checks] [--no-prs] [--maintainer]
+//   node tools/pr-preflight.ts [--base origin/main] [--pr <n>] [--repo <owner/name>] [--all] [--json] [--no-checks] [--no-prs] [--maintainer] [--author <login>]
 // Contributor ranges are checked by default (new doc / docs/51 § / ts3fixes slot / ts3native counters version outside them,
-// and a changed TS3NATIVE_VERSION, are problems); --maintainer turns that off.
+// and a changed TS3NATIVE_VERSION, are problems); --maintainer turns that off. A new doc must sit in the author's own block when it has one
+// (registry.ts AUTHOR_DOC: alexvixell35-stack -> 900-999); author = --author, else the --pr author, else the gh user.
 //   node tools/pr-preflight.ts --self-check
 // Default output: one summary line, the problems, and "needs review: ..." last. --all adds what is fine, --json all of it.
 // --pr <n> fetches the PR head (gh) from the base's remote; checks then run in a temporary worktree. --no-prs skips the
@@ -14,7 +15,7 @@ import { mkdtempSync, rmSync, writeFileSync, mkdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
-import { CONTRIB, FIX_HEAD, NAT_HEAD, contribFrom, fixRow, inRanges, natRow, section } from './registry.ts';
+import { CONTRIB, FIX_HEAD, NAT_HEAD, contribFrom, docRanges, fixRow, inRanges, natRow, section } from './registry.ts';
 
 type Kind = 'range' | 'doc' | 'ledger' | 'registry' | 'version' | 'conflict' | 'index' | 'check' | 'note';
 export interface Finding { kind: Kind; problem: boolean; text: string }
@@ -29,6 +30,7 @@ export interface Input {
   openClaims: Map<number, number[]>; // new doc numbers other open PRs add -> PR numbers
   baseName: string;
   ranges?: boolean;                  // contributor mode: new numbers must sit in the CONTRIB ranges (docs/registry.md "Contributor ranges")
+  author?: string;                   // PR author / gh user: picks the per-author doc block (registry.ts AUTHOR_DOC)
 }
 
 const LEDGER = 'docs/51-inference-ledger.md', REGISTRY = 'docs/registry.md', RES = 'docs/data/registry-reservations.json';
@@ -113,12 +115,12 @@ export function analyze(x: Input): Finding[] {
   }
   if (x.ranges) {
     // each kind is a list of blocks (CONTRIB); "next free" is past the highest number in them, a run never straddles a block end
-    const { doc: dr, ledger: lr, fixes: fxr, nativeV: v0 } = CONTRIB;
+    const { ledger: lr, fixes: fxr, nativeV: v0 } = CONTRIB, dr = docRanges(x.author), byAuthor = dr !== CONTRIB.doc ? ` --author ${x.author}` : '';
     const note = (k: string) => `outside the contributor range (docs/registry.md "Contributor ranges"); ${k}`;
     const free = (n: number, s: string) => n < 0 ? 'none left (ranges full; ask the maintainers)' : s;
     // docs
     let nd = Math.max(dr[0][0] - 1, ...[...baseNums.keys(), ...newDocs.map(p => docNum(p)!), ...x.openClaims.keys()].filter(n => inRanges(n, dr)));
-    for (const p of newDocs.sort()) { const n = docNum(p)!; if (!inRanges(n, dr)) { nd = contribFrom(dr, nd); bad('range', `${p}: ${n} is ${note(`next free: ${free(nd, `${nd} (node tools/registry.ts reserve --contributor doc --for <topic>)`)}`)}`); } }
+    for (const p of newDocs.sort()) { const n = docNum(p)!; if (!inRanges(n, dr)) { nd = contribFrom(dr, nd); bad('range', `${p}: ${n} is ${note(`next free: ${free(nd, `${nd} (node tools/registry.ts reserve --contributor doc${byAuthor} --for <topic>)`)}`)}`); } }
     // docs/51
     let nl = Math.max(lr[0][0] - 1, ...[...baseL.keys(), ...headL.keys(), ...baseRes.filter(r => r.kind === 'ledger').map(r => r.to)].filter(n => inRanges(n, lr)));
     for (const [n, title] of headL) if (!mbL.has(n) && !inRanges(n, lr)) { nl = contribFrom(lr, nl); bad('range', `docs/51 §${n} "${title.slice(0, 40)}": ${note(`next free: ${free(nl, `§${nl} (reserve --contributor ledger --for <topic>)`)}`)}`); }
@@ -178,6 +180,11 @@ export function gather(cwd: string, baseRef: string, headRef: string, claims: Ma
 }
 
 // New doc numbers other open PRs add (gh): number -> PR numbers. null when gh is not there.
+// --author, else the PR's author (--pr), else the gh user; undefined without gh (shared contributor blocks then)
+function author(cwd: string, repo: string | undefined, pr: number | undefined): string | undefined {
+  try { return run('gh', pr ? ['pr', 'view', String(pr), '--json', 'author', '-q', '.author.login', ...(repo ? ['-R', repo] : [])] : ['api', 'user', '-q', '.login'], cwd).trim() || undefined; } catch { return undefined; }
+}
+
 function openClaims(cwd: string, repo: string | undefined, self: number | undefined, baseDocs: string[]) {
   try {
     const prs = JSON.parse(run('gh', ['pr', 'list', '--state', 'open', '--limit', '200', '--json', 'number,files', ...(repo ? ['-R', repo] : [])], cwd));
@@ -286,6 +293,9 @@ async function selfCheck() {
     g('add', '-A'); g('commit', '-qm', 'blocks');
     const br = analyze({ ...gather(dir, 'main', 'blocks', new Map()), ranges: true }), brr = br.filter(i => i.problem && i.kind === 'range');
     t(!brr.some(i => i.text.includes('docs/700')) && brr.some(i => i.text.includes('ts3fixes slots 2798-2801') && i.text.includes('next free: 2005-2008')), 'range: doc 700 fine, slots straddling 2799/2800 flagged, next free 2005-2008');
+    // per-author block: alexvixell35-stack takes docs 900-999 only, so 500/501/700 are outside for him
+    const ar = analyze({ ...gather(dir, 'main', 'blocks', new Map()), ranges: true, author: 'alexvixell35-stack' });
+    t(ar.some(i => i.problem && i.kind === 'range' && i.text.includes('docs/500-x.md: 500 is outside') && i.text.includes('next free: 900 (') && i.text.includes('--author alexvixell35-stack')), 'range: author alexvixell35-stack, doc 500 outside, next free 900');
     // no clash: the branch rebased on main
     g('checkout', '-qb', 'clean', 'main'); put({ 'docs/13-ok.md': '# ok\n' }); g('add', '-A'); g('commit', '-qm', 'ok');
     const f2 = analyze(gather(dir, 'main', 'clean', new Map()));
@@ -302,7 +312,7 @@ async function selfCheck() {
 if (process.argv[1]?.endsWith('pr-preflight.ts')) {
   const { values: v } = parseArgs({ options: {
     base: { type: 'string', default: 'origin/main' }, pr: { type: 'string' }, repo: { type: 'string' }, all: { type: 'boolean' }, json: { type: 'boolean' },
-    'no-checks': { type: 'boolean' }, 'no-prs': { type: 'boolean' }, maintainer: { type: 'boolean' }, 'self-check': { type: 'boolean' },
+    'no-checks': { type: 'boolean' }, 'no-prs': { type: 'boolean' }, maintainer: { type: 'boolean' }, 'self-check': { type: 'boolean' }, author: { type: 'string' },
   } });
   if (v['self-check']) await selfCheck();
   else {
@@ -318,7 +328,7 @@ if (process.argv[1]?.endsWith('pr-preflight.ts')) {
     label += ` (${run('git', ['rev-parse', '--short', headRef], cwd).trim()})`;
     const baseDocs = tree(cwd, v.base!).docs;
     const claims = v['no-prs'] ? null : openClaims(cwd, v.repo, self, baseDocs);
-    const x = { ...gather(cwd, v.base!, headRef, claims ?? new Map()), ranges: !v.maintainer };
+    const x = { ...gather(cwd, v.base!, headRef, claims ?? new Map()), ranges: !v.maintainer, author: v.author ?? author(cwd, v.repo, self) };
     const f = analyze(x);
     if (!v['no-prs'] && !claims) f.push({ kind: 'note', problem: false, text: 'open PRs not checked (gh not available or not logged in)' });
     if (!v.pr && run('git', ['status', '--porcelain'], cwd).trim()) f.push({ kind: 'note', problem: false, text: 'uncommitted changes are not part of this check' });

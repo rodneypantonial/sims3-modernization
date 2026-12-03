@@ -50,7 +50,7 @@ The public repo lags the private one, so contributor PRs (currently alexvixell35
 
 | Kind | Contributor range | Maintainers use |
 |---|---|---|
-| `docs/NNN-*.md` | 500-599, then 600-899 (added 2026-11-17) | below 500 |
+| `docs/NNN-*.md` | 500-599, then 600-899 (added 2026-11-17); alexvixell35-stack (Dalexlol) from 2026-12-03: 900-999 only (`reserve --contributor doc --author alexvixell35-stack`; pr-preflight takes the PR author) | below 500 (no other author takes 900 or above) |
 | docs/51 inference ledger `## N.` | §900-999, then §1000-1499 (added 2026-11-17) | below 900 |
 | ts3fixes counter slots | 2000-2199 (full), 2200-2799 (2400-2799 added 2026-11-14), 2800-3999 (added 2026-11-17, full), 4000-4089 (added 2026-11-19; `kCounterSlots` = 4200; 4090-4199 hold fork-local test counters) | below 2000 |
 | ts3native counter version blocks | v900+ | below v900 |
