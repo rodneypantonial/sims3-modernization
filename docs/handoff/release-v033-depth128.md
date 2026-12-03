@@ -1,6 +1,6 @@
 # Handoff: release/v033-depth128 (2026-12-03)
 
-Branch `release/v033-depth128` (from `bugfix/v033-gate-fails-1203` 7632782b5), worktree `.claude/worktrees/release-v033-depth128` (the smoke chain runs from it: keep it). Rodney 2026-12-03: Dalexlol's PR #816 `[Interp] Depth128` ships ON in v0.3.3 as a hotfix; no full gate, smoke only. `release/v0.3.3` is NOT moved here.
+Branch `release/v033-depth128` (from `bugfix/v033-gate-fails-1203` 7632782b5), worktree `.claude/worktrees/release-v033-depth128` (keep it: game-copy/*.m1203d builds came from it). Rodney 2026-12-03: Dalexlol's PR #816 `[Interp] Depth128` ships ON in v0.3.3 as a hotfix; no full gate: its checks ride in `v033-final-suite-1203.json` on bugfix/v033-gate-fails-1203 (chain `v033-final-1203`, from that worktree). `release/v0.3.3` is NOT moved here.
 
 ## What is on the branch
 

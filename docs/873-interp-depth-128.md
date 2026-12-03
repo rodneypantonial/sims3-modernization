@@ -111,5 +111,4 @@ Out walk (64 frames, 8 of them our hooks; docs/handoff/v033-gate-fails-1203.md);
   ts3addr-check), the detour code compiled only on Steam (C4505 `IdPauseOk` unreferenced on table builds),
   `tools/ini-sections.json` Interp -> interpdepth.cpp (ea-ini zeroes [Interp] on EA 1.69).
 - EA 1.69: SKIP today (zero rows). Address list to map: docs/handoff/release-v033-depth128.md.
-- Smoke: `tools/harness/queues/depth128-smoke-m1203d.json` (Depth128 / DoorFast / version read-backs, save-quit-reload,
-  bp-wdasync-stuck-repro with the repro v10 fix ccacac5e1).
+- Test (Rodney 2026-12-03: one suite, one chain): `tools/harness/queues/v033-final-suite-1203.json` on `bugfix/v033-gate-fails-1203`, chain `v033-final-1203`: bp-rel-matrix-rc1119 + bp-wdasync-stuck-repro-rc1119 on set m1203d, each with Depth128 / DoorFast Mode=1 / version read-backs and 0 script errors.
