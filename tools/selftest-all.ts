@@ -329,10 +329,15 @@ function walk(dir: string, out: string[]) {
 }
 
 type Res = { code: number | null; out: string; timedOut: boolean; ms: number };
+// Self-checks get a machine-neutral env: the EA laptop's harness vars (TS3_EXE=Sims3Launcher.exe, TS3_LAUNCH=ea, ...) failed
+// game-alive / cleanup / queue / track checks there, and a PSModulePath inherited from pwsh 7 hides Get-FileHash from the
+// Windows PowerShell 5.1 that kitbench starts (2026-12-03).
+const CHILD_ENV: NodeJS.ProcessEnv = { ...process.env, NODE_NO_WARNINGS: '1' };
+for (const k of Object.keys(CHILD_ENV)) if (/^(TS3_(EXE|LAUNCH|MACHINE|BIN)|PSModulePath)$/i.test(k)) delete CHILD_ENV[k];
 function run(args: string[], timeoutS: number): Promise<Res> {
   return new Promise(res => {
     const t0 = Date.now();
-    const c = spawn(process.execPath, args, { cwd: ROOT, stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, NODE_NO_WARNINGS: '1' } });
+    const c = spawn(process.execPath, args, { cwd: ROOT, stdio: ['ignore', 'pipe', 'pipe'], env: CHILD_ENV });
     let out = '', timedOut = false;
     c.stdout.on('data', d => out += d); c.stderr.on('data', d => out += d);
     const t = setTimeout(() => {
