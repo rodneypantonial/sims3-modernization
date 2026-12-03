@@ -1864,7 +1864,10 @@ namespace Ts3Fixes
         // [4980-4999] doorseat (DoorSeat.cs, docs/686 §39; reserved by hand 2026-11-27): seat tests refused with a door near / would /
         // allowed scoot / feet / kept: no door near / door allowed still refused / exempt / errors / scoot refused / feet refused /
         // snaps faded / lines / check sit orders / seated / not seated / seatreach: seat cases / walked after the grace / clip /
-        // snap / seat test allowed. 4960-4979 belong to other branches.
+        // snap / seat test allowed.
+        // [4960-4979] cartrip / cartriplog (CarTrip.cs, docs/693): NPC car legs / refused not a car, class, riders, no walk after;
+        // tracked / checks / short, active lot, seen; would cut / cut / placed / kill lost / late-seen; metres skipped; uncut drives'
+        // real s, sim-min x10, count; errors.
         // [5000-5019, 5080-5087] sinkfree (SinkFree.cs, docs/686 §40; 5000-5019 reserved by hand 2026-11-27): dish trips / EA's sink busy / switched /
         // would / no better sink / exempt / errors / EA's sink free / not a sink / lines / to kitchen / handed in / hand-in would / capped / washed / left down / moved while hidden / washer stopped first / shown again / merged dishes; 5080-5087 merge would / stack full / spare / carrier stopped or full / locked-room sink skipped / no surface by the sink (seen) / floor put-down (unseen) / put-down on screen; 5088-5089 spare.
         // [4692-4699] stairflow / stairtimelog (StairFlow.cs, docs/686 §32): stair, ladder and spiral uses timed / approaches without the stop anim / would, off / kept (angle over kStairFlowDeg) / exits without the start anim / exit would, off / exempt / errors.
@@ -2080,6 +2083,8 @@ namespace Ts3Fixes
                 case "portaladaptorleak": return Instantiator.kPortalAdaptorLeak;
                 case "casgrid": case "casmemo": return Instantiator.kCasGrid;
                 case "castfill": return Instantiator.kCastFill;
+                case "cartrip": return Instantiator.kCarTrip;  // CarTrip.cs (docs/693): an unseen NPC's car drive ended mid-trip at the leg end, EA's get-out follows, off
+                case "cartriplog": return Instantiator.kCarTripLog;  // CarTrip.cs: measure NPC drives, count what cartrip would cut, off
                 case "lanewaitspot": return Instantiator.kLaneWaitSpot;  // LaneWaitSpot.cs (docs/686 �49): a lane wait whose waiting-spot walk has a failed plan waits where the Sim stands instead of failing the route
                 case "lanewaitspothh": return Instantiator.kLaneWaitSpotHousehold;  // LaneWaitSpot.cs: lanewaitspot for household and selected Sims too
                 case "spatialcache": return Instantiator.kSpatialCache;
