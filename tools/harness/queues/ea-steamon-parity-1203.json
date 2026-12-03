@@ -97,6 +97,7 @@
      "seed": 12345,
      "minutes": 6,
      "noSamplers": true,
+     "noProf": true,
      "repro": "swarm-guard-storm"
     }
    },
