@@ -22,7 +22,7 @@
 // (personal account: GH_TOKEN="$PERSONAL_GITHUB_TOKEN"); the script never prints it.
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdtempSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync, copyFileSync } from 'node:fs';
-import { join, resolve, relative } from 'node:path';
+import { basename, join, resolve, relative } from 'node:path';
 import { tmpdir } from 'node:os';
 import { createHash } from 'node:crypto';
 import { parseArgs } from 'node:util';
@@ -347,14 +347,30 @@ export function publish(o: Opts): { clone: string; commit: string } {
     run('gh', ['release', 'download', tag, ...R, '--pattern', `ts3native-${tag}.zip`, '--dir', dl]);
     log(`   ok, enabled: ${verifyZip(readFileSync(join(dl, `ts3native-${tag}.zip`)), o.nativeVersion!, testedIni!).join(' ')}`);
   }, undefined);
-  remote(`gh release upload ${tag} ts3fixes.package`, () => run('gh', ['release', 'upload', tag, o.pkg, ...R]), '');
+  remote(`gh release upload ${tag} ts3fixes.package`, () => run('gh', ['release', 'upload', tag, assetAs(o.pkg, 'ts3fixes.package', tmp), ...R]), '');
   remote(`gh release edit ${tag} --draft=false --latest`, () => run('gh', ['release', 'edit', tag, ...R, '--draft=false', '--latest']), '');
   return { clone, commit };
+}
+
+// gh names an asset after the file (path#label is only a display label), so a differently named local file is copied under the asset name first.
+export function assetAs(file: string, name: string, dir: string): string {
+  if (basename(file) === name) return file;
+  const d = mkdtempSync(join(dir, 'asset-')), p = join(d, name);
+  copyFileSync(file, p);
+  return p;
 }
 
 // --- self-check (offline) ---
 
 function selfCheck(): void {
+  { // asset upload name
+    const d = mkdtempSync(join(tmpdir(), 'ts3-asset-check-')), f = join(d, 'ts3fixes.package.m1203d');
+    writeFileSync(f, 'x');
+    const p = assetAs(f, 'ts3fixes.package', d);
+    assert.equal(basename(p), 'ts3fixes.package'); assert.equal(readFileSync(p, 'latin1'), 'x');
+    assert.equal(assetAs(p, 'ts3fixes.package', d), p, 'right name: no copy');
+    rmSync(d, { recursive: true, force: true });
+  }
   { // non-interactive env + timeouts
     const e = childEnv({ A: '1' }, 'tok');
     assert.equal(e.GIT_TERMINAL_PROMPT, '0'); assert.equal(e.GCM_INTERACTIVE, 'never'); assert.equal(e.GIT_CONFIG_VALUE_0, '');
