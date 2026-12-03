@@ -25,6 +25,7 @@ namespace Ts3Fixes
                 RwIdleBefore(me);
                 if (!NpIdleBefore(me))
                 {
+                    if (me.BridgeOrigin != null) BgLoopIdle(me, ShortcutOn("bridgeguard"));  // BridgeGuard.cs, before the bridge is read
                     BridgeOrigin bo = me.BridgeOrigin;  // read after the steps above, as the bridge hook did
                     if (bo == null) IdleOrig();
                     else
