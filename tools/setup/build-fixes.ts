@@ -707,6 +707,7 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kFirefighterCount value="True" />
     <kRepairmanSkill value="True" />
     <kRoundUpReturn value="True" />
+    <kRoundUpGone value="True" />
     <kPetHarvestVfx value="True" />
     <kSuatGradeBonus value="True" />
     <kCatToyPickerRel value="True" />
