@@ -129,5 +129,6 @@
  "Diag": ["modtime.cpp", "nonsim.cpp", "taskseam.cpp"],
  "PcCheck": ["pccheck.cpp"],
  "AdaptDiag": ["adaptdiag.cpp"],
- "ImageGuard": ["imgguard.cpp"]
+ "ImageGuard": ["imgguard.cpp"],
+ "DirWatchGuard": ["dirwatch.cpp"]
 }
