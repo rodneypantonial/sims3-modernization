@@ -337,13 +337,13 @@ for (const k of Object.keys(CHILD_ENV)) if (/^(TS3_(EXE|LAUNCH|MACHINE|BIN)|PSMo
 function run(args: string[], timeoutS: number): Promise<Res> {
   return new Promise(res => {
     const t0 = Date.now();
-    const c = spawn(process.execPath, args, { cwd: ROOT, stdio: ['ignore', 'pipe', 'pipe'], env: CHILD_ENV });
+    const c = spawn(process.execPath, args, { windowsHide: true, cwd: ROOT, stdio: ['ignore', 'pipe', 'pipe'], env: CHILD_ENV });
     let out = '', timedOut = false;
     c.stdout.on('data', d => out += d); c.stderr.on('data', d => out += d);
     const t = setTimeout(() => {
       timedOut = true;
       // kill the tree (a self-check may start csc or a test exe)
-      if (process.platform === 'win32') spawn('taskkill', ['/T', '/F', '/PID', String(c.pid)], { stdio: 'ignore' }); else c.kill('SIGKILL');
+      if (process.platform === 'win32') spawn('taskkill', ['/T', '/F', '/PID', String(c.pid)], { windowsHide: true, stdio: 'ignore' }); else c.kill('SIGKILL');
     }, timeoutS * 1000);
     c.on('close', code => { clearTimeout(t); res({ code, out, timedOut, ms: Date.now() - t0 }); });
   });

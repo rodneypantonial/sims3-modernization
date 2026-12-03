@@ -45,7 +45,7 @@ export function stitch(dir: string, out: string, ffmpeg = 'ffmpeg'): string {
     const frames = pick(all), tmp = join(dir, '_lbl');
     rmSync(tmp, { recursive: true, force: true }); mkdirSync(tmp);
     const labels = fontOk();
-    const run = (args: string[]) => execFileSync(ffmpeg, ['-hide_banner', '-loglevel', 'error', '-y', ...args], { cwd: dir, stdio: ['ignore', 'pipe', 'pipe'], timeout: 120000 });
+    const run = (args: string[]) => execFileSync(ffmpeg, ['-hide_banner', '-loglevel', 'error', '-y', ...args], { windowsHide: true, cwd: dir, stdio: ['ignore', 'pipe', 'pipe'], timeout: 120000 });
     frames.forEach((f, i) => {
       const n = f.slice(0, 4), vf = (w: number) => `scale=${w}:-2:flags=bilinear` + (labels && existsSync(join(dir, `${n}.txt`))
         ? `,drawtext=fontfile='${FONT}':textfile=${n}.txt:x=6:y=h-th-6:fontsize=13:fontcolor=white:box=1:boxcolor=black@0.6:boxborderw=3` : '');
@@ -111,7 +111,7 @@ function selfCheck() {
   try {
     // fake game: recorder takes 5 frames from ffmpeg testsrc jpgs, labels follow the fed lines, stitch makes a GIF
     let k = 0;
-    const shot = async () => { const f = join(d, `_src${++k}.jpg`); execFileSync('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-y', '-f', 'lavfi', '-i', `testsrc=size=1280x720:rate=1`, '-frames:v', '1', f], { stdio: 'ignore' }); return k === 3 ? { err: 'fake failure' } : { file: f }; };
+    const shot = async () => { const f = join(d, `_src${++k}.jpg`); execFileSync('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-y', '-f', 'lavfi', '-i', `testsrc=size=1280x720:rate=1`, '-frames:v', '1', f], { windowsHide: true, stdio: 'ignore' }); return k === 3 ? { err: 'fake failure' } : { file: f }; };
     const rec = startRecorder({ dir: join(d, 'frames'), cfg: { everySec: 2 }, shot, log: m => console.log('  ' + m) });
     const feeds = ['stove-wall: arm 0 bin 0 route ok', 'stove-wall: arm 1 bin 1 route FAILED'];
     rec.feed(feeds[0]);

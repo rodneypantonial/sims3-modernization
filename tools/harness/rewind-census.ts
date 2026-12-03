@@ -29,10 +29,10 @@ export type Snap = {
   handles: [number, string, number][]; threads: [number, string, number][]; regions: Region[]; hashes: Record<string, string>;
 };
 
-const shell = () => { try { execFileSync('pwsh', ['-NoProfile', '-Command', 'exit 0'], { stdio: 'ignore', timeout: 30000 }); return 'pwsh'; } catch { return 'powershell'; } };
+const shell = () => { try { execFileSync('pwsh', ['-NoProfile', '-Command', 'exit 0'], { windowsHide: true, stdio: 'ignore', timeout: 30000 }); return 'pwsh'; } catch { return 'powershell'; } };
 
 export function pidOf(name: string): number {
-  const out = execFileSync('tasklist', ['/FI', `IMAGENAME eq ${name}`, '/FO', 'CSV', '/NH'], { encoding: 'utf8', timeout: 30000 });
+  const out = execFileSync('tasklist', ['/FI', `IMAGENAME eq ${name}`, '/FO', 'CSV', '/NH'], { windowsHide: true, encoding: 'utf8', timeout: 30000 });
   const m = out.match(/^"[^"]+","(\d+)"/m);
   if (!m) throw new Error(`${name} not running`);
   return +m[1];

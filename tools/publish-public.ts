@@ -46,7 +46,7 @@ const SECRETS: [string, RegExp][] = [
 const SHORTCUTS = ['GoHome', 'BuildingTrip', 'LotTrip', 'VirtualHome'];
 // the main checkout's probe-out: a queue run from a worktree reads the same marker (2026-11-16/17: each worktree had none, so
 // every worktree queue end re-synced as "no sync marker yet")
-const MAIN = (() => { try { return resolve(execFileSync('git', ['rev-parse', '--path-format=absolute', '--git-common-dir'], { cwd: ROOT, encoding: 'utf8', timeout: 30_000, stdio: ['ignore', 'pipe', 'ignore'] }).trim(), '..'); } catch { return ROOT; } })();
+const MAIN = (() => { try { return resolve(execFileSync('git', ['rev-parse', '--path-format=absolute', '--git-common-dir'], { windowsHide: true, cwd: ROOT, encoding: 'utf8', timeout: 30_000, stdio: ['ignore', 'pipe', 'ignore'] }).trim(), '..'); } catch { return ROOT; } })();
 export const MARKER = join(MAIN, 'probe-out', 'publish-public-last.json');
 const sha256 = (b: Buffer | string) => createHash('sha256').update(b).digest('hex');
 
@@ -201,7 +201,7 @@ const BIG = { maxBuffer: 1 << 30 };
 function run(cmd: string, args: string[], cwd?: string, input?: Buffer | string): string {
   const timeout = timeoutFor(cmd, args);
   try {
-    return execFileSync(cmd, args, { cwd, input, ...BIG, timeout, killSignal: 'SIGKILL', env: childEnv(process.env, token()),
+    return execFileSync(cmd, args, { windowsHide: true, cwd, input, ...BIG, timeout, killSignal: 'SIGKILL', env: childEnv(process.env, token()),
       stdio: [input === undefined ? 'ignore' : 'pipe', 'pipe', 'pipe'] }).toString().trim();
   } catch (e: any) {
     if (e?.code === 'ETIMEDOUT') {
@@ -322,7 +322,7 @@ export function publish(o: Opts): { clone: string; commit: string } {
     // code as a failed check: wait for the rollup to list any, then watch
     waitUntil(() => Number(run('gh', ['pr', 'view', pr, ...R, '--json', 'statusCheckRollup', '-q', '.statusCheckRollup | length'])) > 0,
       `checks on ${pr}`, 180_000, 10_000, sleep);
-    try { execFileSync('gh', ['pr', 'checks', pr, ...R, '--watch', '--interval', '20'], { stdio: 'inherit', timeout: 45 * 60_000, env: childEnv(process.env, token()) }); }
+    try { execFileSync('gh', ['pr', 'checks', pr, ...R, '--watch', '--interval', '20'], { windowsHide: true, stdio: 'inherit', timeout: 45 * 60_000, env: childEnv(process.env, token()) }); }
     catch { throw new Error(`gh pr checks ${pr}: a check failed`); }
   }, undefined);
   remote(`gh pr merge ${pr} --squash --admin`, () => run('gh', ['pr', 'merge', pr, ...R, '--squash', '--admin']), '');
@@ -337,7 +337,7 @@ export function publish(o: Opts): { clone: string; commit: string } {
     for (let i = 0; ; i++) {
       const runs = JSON.parse(run('gh', ['run', 'list', ...R, '--workflow', 'build.yml', '--branch', tag, '--json', 'databaseId,headSha,createdAt']) || '[]');
       const id = pickTagRun(runs, sha, pushedAt);
-      if (id) { execFileSync('gh', ['run', 'watch', String(id), ...R, '--exit-status', '--interval', '30'], { stdio: 'inherit', timeout: 45 * 60_000, env: childEnv(process.env, token()) }); return; }
+      if (id) { execFileSync('gh', ['run', 'watch', String(id), ...R, '--exit-status', '--interval', '30'], { windowsHide: true, stdio: 'inherit', timeout: 45 * 60_000, env: childEnv(process.env, token()) }); return; }
       if (i >= 18) throw new Error(`no build.yml run for ${tag} at ${sha} after 3 min (older runs of the tag name are skipped)`);
       sleep(10_000);
     }
@@ -360,7 +360,7 @@ function selfCheck(): void {
     assert.equal(e.GIT_TERMINAL_PROMPT, '0'); assert.equal(e.GCM_INTERACTIVE, 'never'); assert.equal(e.GIT_CONFIG_VALUE_0, '');
     assert.match(e.GIT_CONFIG_VALUE_1!, /^AUTHORIZATION: basic /); assert.equal(childEnv({}, '').GIT_CONFIG_COUNT, undefined);
     assert.equal(timeoutFor('git', ['clone', 'x']), 600_000); assert.equal(timeoutFor('git', ['fetch']), 120_000); assert.equal(timeoutFor('git', ['status']), 30_000); assert.equal(timeoutFor('git', ['-c', 'core.autocrlf=false', 'add', '-A']), 300_000); assert.equal(timeoutFor('gh', ['api']), 120_000);
-    assert.throws(() => execFileSync(process.execPath, ['-e', 'setTimeout(()=>{},9e4)'], { timeout: 300, killSignal: 'SIGKILL' }), (x: any) => x.code === 'ETIMEDOUT');
+    assert.throws(() => execFileSync(process.execPath, ['-e', 'setTimeout(()=>{},9e4)'], { windowsHide: true, timeout: 300, killSignal: 'SIGKILL' }), (x: any) => x.code === 'ETIMEDOUT');
   }
   const user = 'rod' + 'ne', pc = 'LAPTOP' + '-M15', pc2 = 'ALRPan' + 'tonial1', user2 = 'RPan' + 'tonial';
   assert.equal(scrub(`C:\\Users\\${user}\\x ${pc} ${user}y`), `C:\\Users\\<user>\\x <pc> ${user}y`, 'scrub');
