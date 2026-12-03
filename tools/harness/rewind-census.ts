@@ -147,7 +147,15 @@ async function selfCheck() {
   // toy outlives slow snaps under load (11-17: a 30 s toy exited mid-check while a game job ran)
   const toy = spawn('C:\\Windows\\SysWOW64\\ping.exe', ['-n', '300', '127.0.0.1'], { stdio: 'ignore', windowsHide: true });
   try {
-    await new Promise(r => setTimeout(r, 800));
+    // wait until the toy finished loading (handle + thread count equal on two snaps), not a fixed sleep: under load a
+    // half-started toy changes handles between snaps (flake 2026-12-03; was a fixed 800 ms; re-enable nothing, this is the fix)
+    let prev = '', settled = false;
+    for (let i = 0; i < 20 && !settled; i++) {
+      await new Promise(r => setTimeout(r, 300));
+      const p = snap(toy.pid!, join(dir, 'w.json'), false), k = `${p.handleCount}/${p.threads.length}`;
+      settled = k === prev && p.handles.length >= 1; prev = k;
+    }
+    assert.ok(settled, `toy never settled (${prev})`);
     const a = snap(toy.pid!, join(dir, 'a.json')), b = snap(toy.pid!, join(dir, 'b.json'));
     assert.equal(a.wow64, true, 'toy is 32-bit');
     assert.ok(a.threads.length >= 1 && a.regions.length > 10 && a.totals.image > 0 && a.totals.private > 0);
