@@ -1285,7 +1285,7 @@ both pointers hold the string `Attempting to yield in a non-yielding context!`. 
 Steam path are unchanged. The trampoline copies the live bytes, so the push operand is EA's own.
 
 Code: `ts3addr-ea169.h` row filled; the SKIP in `ApplyYieldRefuseDiag` is retail-only (`TS3A_RETAIL`, row still 0) and
-its literal is split into two adjacent literals (the same string) so `tools/ea-ini.ts` `eaSkipKeys` no longer reads it
+`tools/ea-ini.ts` `eaSkipKeys` ignores SKIP lines inside retail-only blocks (`#ifdef TS3A_RETAIL`, non-negated `defined(TS3A_RETAIL)`), so it no longer reads it
 as an EA SKIP: the EA ini keeps `[YieldRefuseDiag]`. Read-back on EA: `OK   detour yield refusal throw (yieldrefusediag)
 at 0x00E59407` and `OK   yield refusal diag (docs/537 §40): EA yield refusals logged with cause, depth and records
 (MaxLines 16), logging only`. Ledger docs/51 §648.
