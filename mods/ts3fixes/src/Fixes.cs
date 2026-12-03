@@ -107,6 +107,7 @@ namespace Ts3Fixes
             ApplyErrorTrapSpread(false);
             ApplyPortalAdaptorLeak();
             ApplyCasGrid();
+            ApplyCastFill();        // CastFill.cs, docs/875 (castfill: Create-a-Style pattern bin fill)
             ApplySwapInvokeDiag();  // SwapInvokeDiag.cs, docs/312 (load-time tuning kSwapInvokeDiag)
             ApplyBlankTns();        // BlankTns.cs, docs/869 (blanktns: names the sender of a blank notice; counts only while off)
             ApplySpatialCache();
@@ -1870,6 +1871,7 @@ namespace Ts3Fixes
         // [4820-4839] reachcache (ReachCache.cs, docs/688): verdicts / refuse / acted / right / WRONG / missed locked / unknown dest / start unplaced / order exempt / out of scope / autonomy pairs left out / memo records / memo stale / floods / flood hits / errors / household acted / right with locked / dest overflow; 4839 spare.
         // [5250-5255] followveh (FollowVeh.cs, docs/886): deleted followers dropped / trips fixed / trips left with no follower /
         // trips with a deleted follower seen while off / household trips left alone (followvehhh off) / errors.
+        // [5120-5123] castfill (CastFill.cs, docs/875; reserved 2026-11-29 after lanewaitspot 5110-5119): fills run by the hook / tiles added / yields / debug-only name builds skipped
         const int kCounterSlots = 5320;  // 5220-5227 rhimportcache (#819, docs/692); 5310-5319 dnpsubjzero (#832, docs/695); 5124-5127, 5140-5141 owresethidden (#806, below 5260), 5128-5139 rhexitshare (#805); 5260: followveh 5250-5259 (post/followveh-1202); 4960 from #752 (nextplan 4940-4959); 5110: doorseat 4980-4999, sinkfree 5000-5019 and 5080-5089, seatclash 5020-5039, fridgeshare 5040-5059, mopclaim 5060-5079, familybath 5090-5099, cleandefer 5100-5109 (other branches)
         // [5090-5099] familybath (FamilyBath.cs, docs/686 §44; reserved 2026-11-27): household members let in / would / joined Sim accepted /
         // modest / not family / door locked by the player / let in on screen / errors / lines / planner asks answered open.
@@ -2075,6 +2077,7 @@ namespace Ts3Fixes
                 case "stations": return Instantiator.kNoStationDetourOffscreen;
                 case "portaladaptorleak": return Instantiator.kPortalAdaptorLeak;
                 case "casgrid": case "casmemo": return Instantiator.kCasGrid;
+                case "castfill": return Instantiator.kCastFill;
                 case "spatialcache": return Instantiator.kSpatialCache;
                 case "routablecache": return Instantiator.kRoutableCache;
                 case "stuckcheckbusy": return Instantiator.kStuckCheckBusy;

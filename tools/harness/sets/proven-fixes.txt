@@ -170,3 +170,4 @@
 #   rhimportcacheverify
 # contributor PR #798 privacyshoo privacyshoohh privacyshoolog: default off at the 2026-12-03 import (ABBA measured only the household arm; the NPC arm had nothing to act on; log is diagnostics):
 #   privacyshoo privacyshoohh privacyshoolog
+# contributor PR #799 castfill: moved to default ON at the 2026-12-03 import (Create a Style pattern bins 5-8x faster, measured s718/s719), so no longer listed
