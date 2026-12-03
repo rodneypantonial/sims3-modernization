@@ -74,8 +74,26 @@ export const EA_SKIP_KEYS: Record<string, [string, string]> = {
 };
 // EA_SKIP_KEYS entries whose SKIP text is in the given source text
 export const handSkipKeys = (src: string) => Object.entries(EA_SKIP_KEYS).filter(([, [m]]) => src.includes(m)).map(([k]) => k);
+// cpp text without the lines of retail-only blocks (`#ifdef TS3A_RETAIL`, or `#if` with `defined(TS3A_RETAIL)` not negated and no
+// `||`) up to their #else / #elif / #endif: a SKIP there is retail 1.67's stand-down, never compiled into the EA asi
+export const dropRetailOnly = (cpp: string) => {
+    const out: string[] = [];
+    let depth = 0, skipAt = 0;  // skipAt: depth of the retail-only block being dropped (0 = none)
+    for (const l of cpp.split("\n")) {
+        const d = /^\s*#\s*(ifdef|ifndef|if|elif|else|endif)\b(.*)/.exec(l);
+        if (d && d[1].startsWith("if")) {
+            depth++;
+            const retail = d[1] === "ifdef" ? /^\s*TS3A_RETAIL\b/.test(d[2])
+                : d[1] === "if" && /(?<!!\s*)defined\s*\(\s*TS3A_RETAIL\s*\)/.test(d[2]) && !d[2].includes("||");
+            if (!skipAt && retail) { skipAt = depth; continue; }
+        } else if (d && skipAt === depth) { if (d[1] === "endif") depth--; skipAt = 0; continue; }
+        else if (d && d[1] === "endif") depth--;
+        if (!skipAt) out.push(l);
+    }
+    return out.join("\n");
+};
 // "Section.Key" named by EA SKIP lines in one cpp file's text; EA_SET keys are skipped (AutShadow.Races: bits 0-1 SKIP, bit 2 runs)
-export const eaSkipKeys = (cpp: string) => new Set([...cpp.matchAll(/Log\("SKIP [^"\n]*?\(\[(\w+)\](?: (\w+(?: \/ \w+)*))?[^)"\n]*\)[^"\n]*(?:no EA 1\.69 address|(?:Steam|TS3W) 1\.67 only)/g)]
+export const eaSkipKeys = (cpp: string) => new Set([...dropRetailOnly(cpp).matchAll(/Log\("SKIP [^"\n]*?\(\[(\w+)\](?: (\w+(?: \/ \w+)*))?[^)"\n]*\)[^"\n]*(?:no EA 1\.69 address|(?:Steam|TS3W) 1\.67 only)/g)]
     .flatMap((m) => (m[2] ?? "Enabled").split(" / ").map((k) => m[1] + "." + k)).filter((k) => EA_SET[k] === undefined));
 const keyed = new Set(Object.values(KEY_ADDRS).flat());
 // a parenthesised note may sit before the kind: `// unresolved: 0x00869360 (docs/51 ...) no-ea-1.69-address native/ts3native/f.cpp`
@@ -233,6 +251,11 @@ function selfCheck() {
     ok(/^SimNoTexture=1\s*$/m.test(eaRc) && /\r\n\[ImageGuard\]\r\n(;[^\r]*\r\n)*Enabled=0\r\n/.test(eaRc), "EA rc ini: SimNoTexture=1, [ImageGuard] Enabled=0");
     const sk = eaSkipKeys('Log("SKIP a ([A] X / Y): no EA 1.69 address");\nLog("SKIP b ([B]): Steam 1.67 only");\nLog("SKIP d ([D]): bytes checked on TS3W 1.67 only");\nLog("SKIP c ([C] Z): bytes differ");\nLog("SKIP r ([GC] BlackListCapKB, cap): no EA 1.69 address");');
     ok([...sk].sort().join() === "A.X,A.Y,B.Enabled,D.Enabled", "eaSkipKeys " + [...sk]);
+    const rs = eaSkipKeys(['#if defined(TS3A_TABLE) && defined(TS3A_RETAIL)', 'Log("SKIP r ([R]): TS3W 1.67 only");', '#ifdef X', '#endif', '#else',
+        'Log("SKIP e ([E]): no EA 1.69 address");', '#endif', '#ifdef TS3A_RETAIL', 'Log("SKIP q ([Q]): Steam 1.67 only");', '#endif',
+        '#if defined(TS3A_TABLE) && !defined(TS3A_RETAIL)', 'Log("SKIP n ([N]): no EA 1.69 address");', '#endif',
+        '#if defined(TS3N_EA_PORT) || defined(TS3A_RETAIL)', 'Log("SKIP o ([O]): no EA 1.69 address");', '#endif', 'Log("SKIP t ([T]): Steam 1.67 only");'].join("\n"));
+    ok([...rs].sort().join() === "E.Enabled,N.Enabled,O.Enabled,T.Enabled", "eaSkipKeys ignores retail-only blocks " + [...rs]);
     // the real sources: keys the EA asi SKIPs come out 0 in the rc ini (they were on until 2026-11-23)
     const L = load(), z = (s: string, k: string) => L.off.has(s + "." + k) || L.skip.has(s + "." + k);
     ok(L.skip.has("Startup.DxDiagCache") && L.skip.has("ResourceCache.TrimEveryMin"), "scan finds the named SKIP keys");
