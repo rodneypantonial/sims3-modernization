@@ -103,7 +103,7 @@ if (cmd === '--self-test') {
   const assert = (await import('node:assert')).strict;
   assert.deepEqual(parseSpec('tools/harness/queues/a.json', '/r'), { cwd: '/r', queue: 'tools/harness/queues/a.json' });
   assert.deepEqual(parseSpec('/x/wt:tools/harness/queues/a.json', '/r'), { cwd: resolve('/x/wt'), queue: 'tools/harness/queues/a.json' });
-  assert.deepEqual(parseSpec('C:\\x\\wt:tools/q/a.json', 'C:\\r'), { cwd: resolve('C:\\x\\wt'), queue: 'tools/q/a.json' });
+  if (process.platform === 'win32') assert.deepEqual(parseSpec('C:\\x\\wt:tools/q/a.json', 'C:\\r'), { cwd: resolve('C:\\x\\wt'), queue: 'tools/q/a.json' });
   assert.deepEqual(parseSpec('C:\\r\\q\\a.json', 'C:\\r'), { cwd: 'C:\\r', queue: 'C:\\r\\q\\a.json' });
   assert.deepEqual(parseSpec('.claude/worktrees/w:q/a.json', '/r'), { cwd: resolve('/r', '.claude/worktrees/w'), queue: 'q/a.json' });
   assert.throws(() => parseSpec('/x/wt:q/a.txt', '/r'), /\.json/); assert.throws(() => parseSpec('nope', '/r'), /expected/);

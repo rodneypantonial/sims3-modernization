@@ -94,6 +94,8 @@ static __declspec(naked) void YrThrowHook() {  // at 0xE593B7: ebp = the interpr
     }
 }
 
+#pragma warning(push)
+#pragma warning(disable : 4702)  // the TS3A_TABLE early return makes the detour install unreachable by design
 static bool ApplyYieldRefuseDiag(const wchar_t* ini) {
     if (GetPrivateProfileIntW(L"YieldRefuseDiag", L"Enabled", 1, ini) <= 0) return false;
 #ifdef TS3A_TABLE
@@ -109,3 +111,4 @@ static bool ApplyYieldRefuseDiag(const wchar_t* ini) {
     Log("OK   yield refusal diag (docs/537 §40): EA yield refusals logged with cause, depth and records (MaxLines %ld), logging only", g_yrMaxLines);
     return true;
 }
+#pragma warning(pop)
