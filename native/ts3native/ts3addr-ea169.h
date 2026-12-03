@@ -1187,11 +1187,24 @@ constexpr unsigned long ts3addr_pairs[][2] = {
     {0x00E535E0, 0x00000000},
     {0x00E53740, 0x00E53790},
     {0x00E53EB0, 0x00E53F00},
+    {0x00E53EB3, 0x00000000},
     {0x00E53EBD, 0x00E53F0D},
+    {0x00E53ECF, 0x00000000},
+    {0x00E53F34, 0x00000000},
     {0x00E5404D, 0x00000000},
+    {0x00E5405E, 0x00000000},
+    {0x00E54068, 0x00000000},
+    {0x00E5406F, 0x00000000},
     {0x00E543C7, 0x00E54417},
+    {0x00E543EA, 0x00000000},
+    {0x00E543F1, 0x00000000},
+    {0x00E543F8, 0x00000000},
+    {0x00E543FF, 0x00000000},
     {0x00E54453, 0x00E544A3},
+    {0x00E544BA, 0x00000000},
     {0x00E544D5, 0x00E54525},
+    {0x00E544FA, 0x00000000},
+    {0x00E54535, 0x00000000},
     {0x00E5493E, 0x00E5498E},
     {0x00E549EB, 0x00E54A3B},
     {0x00E54B28, 0x00E54B78},
@@ -1216,6 +1229,9 @@ constexpr unsigned long ts3addr_pairs[][2] = {
     {0x00E55C0F, 0x00E55C5F},
     {0x00E560CD, 0x00E5611D},
     {0x00E56287, 0x00E562D7},
+    {0x00E56290, 0x00000000},
+    {0x00E562A4, 0x00000000},
+    {0x00E562F2, 0x00000000},
     {0x00E5637D, 0x00E563CD},
     {0x00E563B2, 0x00E56402},
     {0x00E563BF, 0x00E5640F},
@@ -1276,11 +1292,17 @@ constexpr unsigned long ts3addr_pairs[][2] = {
     {0x00E591FF, 0x00E5924F},
     {0x00E59218, 0x00E59268},
     {0x00E59236, 0x00E59286},
+    {0x00E5939F, 0x00000000},
     {0x00E593B7, 0x00E59407},
     {0x00E593DF, 0x00E5942F},
     {0x00E596C2, 0x00E59712},
+    {0x00E59796, 0x00000000},
     {0x00E597BA, 0x00E5980A},
+    {0x00E597C5, 0x00000000},
+    {0x00E597F0, 0x00000000},
+    {0x00E59841, 0x00000000},
     {0x00E59866, 0x00E598B6},
+    {0x00E59872, 0x00000000},
     {0x00E59880, 0x00E598D0},
     {0x00E59FD0, 0x00E5A020},
     {0x00E5A600, 0x00E5A650},
@@ -1792,4 +1814,26 @@ constexpr unsigned long ts3addr_pairs[][2] = {
 // unresolved: 0x01183538 no-ea-1.69-address native/ts3native/watergrid.cpp (Steam-only [WaterGrid] Par, docs/100 §14)
 // unresolved: 0x0118353C no-ea-1.69-address native/ts3native/watergrid.cpp (Steam-only [WaterGrid] Par, docs/100 §14)
 // unresolved: 0x011835D4 no-ea-1.69-address native/ts3native/fglprof.cpp (docs/670, docs/671)
-constexpr int ts3addr_count = 1684;
+// unresolved: 0x00E53EB3 no-ea-1.69-address native/ts3native/interpdepth.cpp ([Interp] Depth128, kIdSites in interpdepth.h; Steam 1.67 only, docs/873)
+// unresolved: 0x00E53ECF no-ea-1.69-address native/ts3native/interpdepth.cpp ([Interp] Depth128, kIdSites in interpdepth.h; Steam 1.67 only, docs/873)
+// unresolved: 0x00E53F34 no-ea-1.69-address native/ts3native/interpdepth.cpp ([Interp] Depth128, kIdSites in interpdepth.h; Steam 1.67 only, docs/873)
+// unresolved: 0x00E5405E no-ea-1.69-address native/ts3native/interpdepth.cpp ([Interp] Depth128, kIdSites in interpdepth.h; Steam 1.67 only, docs/873)
+// unresolved: 0x00E54068 no-ea-1.69-address native/ts3native/interpdepth.cpp ([Interp] Depth128, kIdSites in interpdepth.h; Steam 1.67 only, docs/873)
+// unresolved: 0x00E5406F no-ea-1.69-address native/ts3native/interpdepth.cpp ([Interp] Depth128, kIdSites in interpdepth.h; Steam 1.67 only, docs/873)
+// unresolved: 0x00E543EA no-ea-1.69-address native/ts3native/interpdepth.cpp ([Interp] Depth128, kIdSites in interpdepth.h; Steam 1.67 only, docs/873)
+// unresolved: 0x00E543F1 no-ea-1.69-address native/ts3native/interpdepth.cpp ([Interp] Depth128, kIdSites in interpdepth.h; Steam 1.67 only, docs/873)
+// unresolved: 0x00E543F8 no-ea-1.69-address native/ts3native/interpdepth.cpp ([Interp] Depth128, kIdSites in interpdepth.h; Steam 1.67 only, docs/873)
+// unresolved: 0x00E543FF no-ea-1.69-address native/ts3native/interpdepth.cpp ([Interp] Depth128, kIdSites in interpdepth.h; Steam 1.67 only, docs/873)
+// unresolved: 0x00E544BA no-ea-1.69-address native/ts3native/interpdepth.cpp ([Interp] Depth128, kIdSites in interpdepth.h; Steam 1.67 only, docs/873)
+// unresolved: 0x00E544FA no-ea-1.69-address native/ts3native/interpdepth.cpp ([Interp] Depth128, kIdSites in interpdepth.h; Steam 1.67 only, docs/873)
+// unresolved: 0x00E54535 no-ea-1.69-address native/ts3native/interpdepth.cpp ([Interp] Depth128, kIdSites in interpdepth.h; Steam 1.67 only, docs/873)
+// unresolved: 0x00E56290 no-ea-1.69-address native/ts3native/interpdepth.cpp ([Interp] Depth128, kIdSites in interpdepth.h; Steam 1.67 only, docs/873)
+// unresolved: 0x00E562A4 no-ea-1.69-address native/ts3native/interpdepth.cpp ([Interp] Depth128, kIdSites in interpdepth.h; Steam 1.67 only, docs/873)
+// unresolved: 0x00E562F2 no-ea-1.69-address native/ts3native/interpdepth.cpp ([Interp] Depth128, kIdSites in interpdepth.h; Steam 1.67 only, docs/873)
+// unresolved: 0x00E5939F no-ea-1.69-address native/ts3native/interpdepth.cpp ([Interp] Depth128, kIdSites in interpdepth.h; Steam 1.67 only, docs/873)
+// unresolved: 0x00E59796 no-ea-1.69-address native/ts3native/interpdepth.cpp ([Interp] Depth128, kIdSites in interpdepth.h; Steam 1.67 only, docs/873)
+// unresolved: 0x00E597C5 no-ea-1.69-address native/ts3native/interpdepth.cpp ([Interp] Depth128, kIdSites in interpdepth.h; Steam 1.67 only, docs/873)
+// unresolved: 0x00E597F0 no-ea-1.69-address native/ts3native/interpdepth.cpp ([Interp] Depth128, kIdSites in interpdepth.h; Steam 1.67 only, docs/873)
+// unresolved: 0x00E59841 no-ea-1.69-address native/ts3native/interpdepth.cpp ([Interp] Depth128, kIdSites in interpdepth.h; Steam 1.67 only, docs/873)
+// unresolved: 0x00E59872 no-ea-1.69-address native/ts3native/interpdepth.cpp ([Interp] Depth128, kIdSites in interpdepth.h; Steam 1.67 only, docs/873)
+constexpr int ts3addr_count = 1706;
