@@ -274,6 +274,186 @@
         "Attempting to yield in a non-yielding context",
         "StackOverflowException: The maximum stack depth for the interpreter has been exceeded"
       ]
+    },
+    {
+      "id": "ip-natural-combined-rc1119",
+      "save": "Baseline-IP",
+      "noiseCheck": false,
+      "releaseDefaults": true,
+      "minCounters": 912,
+      "gameArgs": [
+        "-disablestoryprogression"
+      ],
+      "scriptErrorsMax": 0,
+      "ini": {
+        "RouteAsync.ForeignKinds": 4,
+        "RouteAsync.ForeignKindsMode": 1,
+        "RouteAsync.KdA10ForeignMs": 1000,
+        "HitchAttr.Enabled": 1,
+        "HitchAttr.Holders": 1,
+        "RouteAsync.LogFallbackMs": 20
+      },
+      "note": "[v033-final-suite 2026-12-03: added after the v0.3.3 gate FAIL (33.4 min): arWdPass=0 is by design since [RouteAsync] Kinds=2 (11-19, routableasync): every PlanFromPoint is an own async job (arStartedPlanFromPoint 2537, wdJobN 1829), none pass straight to the game, so arWdPass>=0 as in the BP jobs; the 1 script error (StackOverflow at 64 frames, AlwRoute frame on the stack) is the same frame-budget path as bp-wdasync-stuck-repro, fixed by the AlwRoute fold + Depth128] [release-verify-1112e: copy of release-verify-1111 on rc1111d asi/ini + rc1111e package] [release-verify-1111: copy of wdasync-fix2-1110 ip-natural-combined-wdfix2 on pair rc1111] [est 38 min] Correctness, one Baseline-IP natural load replacing ip-ubrel-hbstart-verify (unseenboat-release), ip-wdasync-shadow (wdasync-verify) and ip-foreignscope-natural (foreignscope-verify); all three were Baseline-IP natural, release config. Pass = all of: (a) unseenboatstart ((c) Natural houseboat starts on Baseline-IP (15 tries in 28 min on 11-07): --soft-tries runs the full 30 min and reports the count; FAIL only on stuck teleported, left_dirty or a dead game.) verify-shortcut.ts --soft-tries 30 min; (b) watchdog A1 shadow (docs/250 §7.1 correctness (1): IP natural play 15 min, watchdogasync + watchdogasyncshadow on. Pass: fixesRequire (0 mismatches, shadow ran, A1 started), 0 new script errors, no crash; read watchdogasync_stale and watchdog_* (against the ABBA off arms), and grep the run log for \"watchdog .* -> watchdog reset\": no active-household or selectable Sim. Correctness, not timing (the shadow re-check waits on +0x918 like today).) rules kept: --require watchdogasync_shadow_mismatch<1, _shadow_runs>=1, _started>=1, logForbid \"watchdogasync shadow mismatch:\", 0 script errors; (c) foreign scope (Correctness, IP natural play 10 min, pair foreignscope-1109 (ts3native 0.36.222 + ts3fixes from bugfix/foreign-job-scope). Copy of correctness-1109 ip-foreign-natural-on-1 (ForeignKinds=4 Mode=1 KdA10ForeignMs=1000). Pass: A10 foreign long jobs of NPC-only boat riders now log scope unseen (logRequire), no household-or-seen or unknown scope cut (logForbid on the kind-deadline summary), no watchdog. Then read: grep \"A10 foreign START\" lines by scope (gangway / boat stacks should be unseen, the rest seen-npc or household-or-seen) and node tools/harness/kd-arm-cuts.ts <ts3native.log>.) rules kept: logRequire \"A10 foreign START.*scope unseen\" >= 1, logForbid unknown-scope cuts, nativeRequire kdScopeN>=1, watchdogs<=0. Why sharing is safe: the shadow re-checks each A1 verdict sync on the same Sim, so which routes run does not change its mismatch rule; foreign scope is a per-START label; unseenboat/unseenboatstart remove some boat replans, so (c) can see fewer boat riders: if (c) alone fails with scope unseen 0 while unseenboat_shortcuts is high, rerun ip-foreignscope-natural from foreignscope-verify.json (git history) on master1109c, not a fix FAIL. Config change vs the old foreign-scope job: release ini (Mono stack, AutShadow Unseen=1 on) instead of its pre-autunseen pins; ForeignKinds 4 / Mode 1 / KdA10ForeignMs 1000 and LogFallbackMs 20 kept (long-job lines carry the scope).",
+      "run": {
+        "script": [
+          "verify-shortcut.ts",
+          "--name",
+          "unseenboatstart",
+          "--on",
+          "unseenboat,unseenboatstart,boatreplanlog,watchdogasync,watchdogasyncshadow,watchdoglockskip",
+          "--tries",
+          "15",
+          "--minutes",
+          "30",
+          "--soft-tries",
+          "--require",
+          "watchdogasync_shadow_mismatch<1,watchdogasync_shadow_runs>=1,watchdogasync_started>=1"
+        ]
+      },
+      "logRequire": {
+        "A10 foreign START.*scope unseen": 1,
+        "route async A10: .*WatchdogKind2=1": 1,
+        "^ts3native 0[.]36[.]310-m1203d ": 1,
+        "^OK   interp depth [(]\\[Interp\\] Depth128[)]: 128 frames per activation": 1,
+        "^OK   door fast: Mode=1 [(]shadow: predict, ask and compare[)]": 1
+      },
+      "logForbid": {
+        "^FAIL\\b": 0,
+        "watchdogasync shadow mismatch:": 0,
+        "cuts by scope unknown [1-9]": 0,
+        "cuts by scope unknown \\d+ seen [1-9]": 0,
+        "^OK   door fast: Mode=2": 0,
+        "^FAIL door fast": 0,
+        "^FAIL( |$)": 0,
+        "[\\/]Users[\\/][^<]": 0
+      },
+      "nativeRequire": "kdScopeN>=1,watchdogs<=0,arStartedPlanFromPoint>=1,wdJobN>=1,arWdPass>=0",
+      "timeoutMin": 45,
+      "asi": "game-copy/ts3native.asi.m1203d",
+      "pinReason": "repinned 2026-12-03 to set m1203d (release/v033-depth128 8bfeb6c6a, ts3native 0.36.310-m1203d: [Interp] Depth128=1 (#816, docs/873 §7), [DoorFast] Mode=1, ts3fixes v033gf1203 trim a18c322f113e, agent 2a34eeaa8850 with repro v10 ccacac5e1); read-backs Depth128 / DoorFast Mode=1 / version; 0 script errors [previous] stable v0.3.3 gate set m1203 (0.36.309-m1203, master 92a7d3a70): asi 7c55d66e5563, ini d905e47f58a2, ts3fixes 12fd00ced1da, agent 22696c34c103 [previous] master set m1124b (0.36.303-m1124b, merge/m1124b faeb5436e): asi d03869b4f9bf, ini 0a7cccaceef8, ts3fixes 619a552ed189, agent 891a73c45f1a; + Dalexlol #715 lineswitch, #716 reactoverlay [previous] [repinned 2026-11-19 to release candidate rc-1119b (0.36.295-rc1119b): asi/ini/ts3fixes/agent game-copy/*.rc-1119b] [pinned 2026-11-18 to placeholder rc-1119 (v0.3.0 release plan (Sat 11-21), probe-out/release-030-plan.md): asi game-copy/ts3native.asi.m1124 + ini game-copy/ts3native.ini.m1124 + ts3fixes game-copy/ts3fixes.package.m1124; 0.36.295-rc1119b = the rc ts3native version. Thu 11-19 after the build: replace 0.36.295-rc1119b (logRequire, regexCases) with the real version, register the three files in docs/data/builds.json, then --dry-run.]",
+      "iniBase": "game-copy/ts3native.ini.m1203d",
+      "regexCases": {
+        "A10 foreign START.*scope unseen": {
+          "match": [
+            "route async: long job 249 ms, A10 foreign START, IC kind 3, route 25A37C23, arm -, scope unseen, at 342546203 ms"
+          ],
+          "noMatch": [
+            "route async: long job 249 ms, A10 foreign START, IC kind 3, route 25A37C23, arm -, scope household, at 342546203 ms"
+          ]
+        },
+        "^FAIL\\b": {
+          "match": [
+            "FAIL cas trim: WriteTrap=1 needs Detect=1 (the save's inventory pass picks the cells): off",
+            "FAIL uaf check: ring (err 8)"
+          ],
+          "noMatch": [
+            "OK   cas trim realm shape sites: 5 call sites",
+            "FAILED to open x",
+            "SKIP uaf check: EA heap Free not as expected"
+          ]
+        },
+        "watchdogasync shadow mismatch:": {
+          "match": [
+            "watchdogasync shadow mismatch: Wogan Hemlock A1 True sync False @41.2,-17.85"
+          ],
+          "noMatch": [
+            "watchdogasync shadow: checks 12, mismatches 0"
+          ]
+        },
+        "cuts by scope unknown [1-9]": {
+          "match": [
+            "cuts by scope unknown 2 seen 0 unseen 5 npc 0; npc ceiling 2000 ms cuts 0; camera recheck"
+          ],
+          "noMatch": [
+            "cuts by scope unknown 0 seen 0 unseen 0 npc 0; npc ceiling 2000 ms cuts 0; camera recheck"
+          ]
+        },
+        "cuts by scope unknown \\d+ seen [1-9]": {
+          "match": [
+            "cuts by scope unknown 0 seen 3 unseen 5 npc 0; npc ceiling 2000 ms cuts 0; camera recheck"
+          ],
+          "noMatch": [
+            "cuts by scope unknown 0 seen 0 unseen 0 npc 0; npc ceiling 2000 ms cuts 0; camera recheck"
+          ]
+        },
+        "route async A10: .*WatchdogKind2=1": {
+          "match": [
+            "route async A10: Kinds=0 KindsMode=1 ForeignKinds=4 ForeignKindsMode=1, hooked mask 6, WatchdogKind2=1"
+          ],
+          "noMatch": [
+            "route async A10: Kinds=0 KindsMode=1 ForeignKinds=4 ForeignKindsMode=1, hooked mask 4, WatchdogKind2=0",
+            "route async A10: Kinds=0 KindsMode=1 ForeignKinds=4 ForeignKindsMode=1, hooked mask 4"
+          ]
+        },
+        "^ts3native 0[.]36[.]310-m1203d ": {
+          "match": [
+            "ts3native 0.36.310-m1203d 2026-12-03 08:00:00"
+          ],
+          "noMatch": [
+            "ts3native 0.36.309-m1203 2026-12-03 04:30:00",
+            "ts3native 0.36.310-m1203dm1 2026-12-03 08:00:00",
+            "ts3native 0.36.310-m1203 2026-12-03 08:00:00"
+          ]
+        },
+        "^OK   interp depth [(]\\[Interp\\] Depth128[)]: 128 frames per activation": {
+          "match": [
+            "OK   interp depth ([Interp] Depth128): 128 frames per activation (was 63), C frame 0x99A4 bytes (was 0x4C74), 22 fields 0x00E53EB3-0x00E59872; pauses refused above depth 64"
+          ],
+          "noMatch": [
+            "SKIP interp depth ([Interp] Depth128): Steam 1.67 only so far, docs/873",
+            "SKIP interp depth: bytes at 0x00E53EB3 differ (found B8 00 00 00 00), nothing written",
+            "interp depth: pause refused at depth 65 (EA's table holds 64 frames), 1 so far"
+          ]
+        },
+        "^OK   door fast: Mode=1 [(]shadow: predict, ask and compare[)]": {
+          "match": [
+            "OK   door fast: Mode=1 (shadow: predict, ask and compare), actor records 10000 ms, needs ts3fixes doormirror (switch dfAnswer +0x6428, --ab doorfast)"
+          ],
+          "noMatch": [
+            "OK   door fast: Mode=2 (answer: predict, skip the ask), actor records 10000 ms, needs ts3fixes doormirror (switch dfAnswer +0x6428, --ab doorfast)",
+            "SKIP door fast: Mode=0"
+          ]
+        },
+        "^OK   door fast: Mode=2": {
+          "match": [
+            "OK   door fast: Mode=2 (answer non-household asks, compare the rest), actor records 10000 ms, needs ts3fixes doormirror (switch dfAnswer +0x6428, --ab doorfast)"
+          ],
+          "noMatch": [
+            "OK   door fast: Mode=1 (shadow: predict, ask and compare), actor records 10000 ms, needs ts3fixes doormirror (switch dfAnswer +0x6428, --ab doorfast)"
+          ]
+        },
+        "^FAIL door fast": {
+          "match": [
+            "FAIL door fast: mismatch rule a"
+          ],
+          "noMatch": [
+            "OK   door fast: Mode=1 (shadow: predict, ask and compare), actor records 10000 ms, needs ts3fixes doormirror (switch dfAnswer +0x6428, --ab doorfast)"
+          ]
+        },
+        "^FAIL( |$)": {
+          "match": [
+            "FAIL cas trim: WriteTrap=1 needs Detect=1",
+            "FAIL uaf check: ring (err 8)"
+          ],
+          "noMatch": [
+            "OK   cas trim realm shape sites: 5 call sites",
+            "FAILED to open x"
+          ]
+        },
+        "[\\/]Users[\\/][^<]": {
+          "match": [
+            "lines in C:/Users/someone/x.log"
+          ],
+          "noMatch": [
+            "lines in <user>/AppData"
+          ]
+        }
+      },
+      "fixesPackage": "game-copy/ts3fixes.package.m1203d",
+      "scriptErrorsReport": [
+        "Attempting to yield in a non-yielding context",
+        "StackOverflowException: The maximum stack depth for the interpreter has been exceeded"
+      ]
     }
   ],
   "regexCases": {

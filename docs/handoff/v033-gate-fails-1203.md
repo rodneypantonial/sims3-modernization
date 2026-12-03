@@ -17,6 +17,14 @@ Queue `release-verify-v033-m1203` (Steam, set m1203, DoorFast Mode=2 ini). Branc
 - `AlwRoute` (alibiwalk import c23e6fea8, 11-27, default off) ran EA's DoRoute body one helper frame deeper on every planned walk. Fix: RouteHook calls `AlwBefore` + `RouteOrig` itself (same statements, -1 frame). Package `game-copy/ts3fixes.package.v033gf1203` (sha a18c322f113e, tuning 9b3a7a4fe5d3).
 - Not proven: at 63 frames ErrorTrap can report the first exception inside `SetLogic` (EA's laundry one-shot, cause never logged) instead, which would still be 1 script error. A rerun may still FAIL on this natural, rare path; next cut per docs/130 §11: floor hooks (RouteOutside, NsSimHook) or log the SetLogic inner exception.
 
+## 3. ip-natural-combined-rc1119: NOT accepted under the events-not-fired rule (also 1 script error)
+
+- FAIL line: `events not fired: arWdPass=0 (want >=1) | FAIL: 1 new script errors (max 0, 1 known EA ignored): ScriptError ...15-42-31__F014C5A6.xml`.
+- arWdPass: gate-criteria bug (stale rule). It counts PlanFromPoint calls passed straight to the game when only the watchdog's kind-2 call is async (Kinds=0 + WatchdogKind2=1, rc1111: arWdPass 2994-3793). Since 11-19 the release ini has `[RouteAsync] Kinds=2` (routableasync), so every PlanFromPoint is an own async job and none pass: arStartedPlanFromPoint 2537 (was ~1150-1280), wdJobN 1829, arWdPass 0. The forced jobs show 0 as well (bp-wdasync-stuck-repro 0 / arStartedPlanFromPoint 1077 / wdJobN 834; bp-wdasync-shadow 0 / 1319 / 1040), so no forced repro covers it: the counter cannot fire in this config. Fix: `arWdPass>=0`, as every BP job already has.
+- Script error: our bug, the same frame-budget path as §2. NPC Valerie Vidal (Vidal household, not active), Eat Out -> RouteOutside -> DoRouteWithFollowers -> LeaderGoHereWith -> DoRoute (`BuRouteHook.DoRoute` + `AlwRoute`) -> portal (`LaneSnapHook`, `SflRouteHook`) -> outfit spin (`NsSimHook`) -> laundry one-shot `SetLogic` error -> ErrorTrap StackOverflow at 64 frames, 8 hook frames of ours. Covered by 19dcf406b (AlwRoute fold, -1) and Depth128 (m1203d).
+- Fix: job added to `v033-final-suite-1203.json` (set m1203d, Depth128/DoorFast Mode=1/version read-backs, `arWdPass>=0`, same 30-min run), before chain v033-final-1203 started that queue.
+- Not proven: the laundry `SetLogic` inner exception is still never logged; natural IP may not hit that path again in 30 min.
+
 ## Open steps
 
 1. After PID 40580 (release-verify-v033-m1203) ends: from the worktree, `node tools/harness/queue.ts tools/harness/queues/v033-gate-rerun1-1203.json` (needs its save-matrix.ts).
