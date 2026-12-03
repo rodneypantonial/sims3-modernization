@@ -55,6 +55,8 @@ export const KEY_ADDRS: Record<string, number[]> = {
     "EaCrashFixes.BridgeHeightNaN": [0x00B745A0, 0x00C6133B, 0x00C61342, 0x00C6137B, 0x00C6A46B, 0x00C6A472, 0x00C6A4B3, 0x00C6A709, 0x00C6A710, 0x00C6A772],
     "EaCrashFixes.LotLevelPastEnd": [0x00AB70B0, 0x010652D4],
     "EaCrashFixes.FglStaleObject": [0x00B11A95, 0x00B11A9C, 0x00B11ABF],
+    // taskseam.cpp's 4 rows serve [Diag] TaskSeam only (NonSimSplit needs it and SKIPs by itself); modtime.cpp ([Diag] ModTime) is clean
+    "Diag.TaskSeam": [0x00D748C2, 0x00D80D14, 0x00E6F720, 0x00EA1090],
 };
 // Keys whose code the EA asi compiles out or stands down (#ifdef TS3A_TABLE / ts3a_noaddr): the EA asi logs SKIP, so every EA
 // ini writes them 0, never on. Found by eaSkipKeys in the cpp SKIP lines that name "([Section] Key / Key2)" and say
@@ -126,7 +128,10 @@ export function addEaKeys(lines: string[], add: Record<string, string[]> = EA_AD
 // [Decompress] RepeatLog are ea169-port only, not in the v0.2.11 tree)
 export const TEST_SET: Record<string, string> = { "CrashReport.Enabled": "1" };
 // a file that only serves one key group of a section (GC: memexp.cpp reads SqrtHeapLimit, shipped 0) does not count for that section
-export const IGNORE_FILE: Record<string, string[]> = { GC: ["memexp.cpp"] };
+// Rewind: dxdiagcache.cpp reads only [Rewind] Park (test-only ping-loop skip); its unresolved row is [Startup] DxDiagCache's
+export const IGNORE_FILE: Record<string, string[]> = { GC: ["memexp.cpp"], Rewind: ["dxdiagcache.cpp"] };
+// ini sections (EA_ADD included) with no tools/ini-sections.json entry: an unmapped section would count as clean and keep its shipped values on EA
+export const unmapped = (sections: string[], map: Record<string, string[]>) => sections.filter((s) => !map[s] && !EA_ONLY.has(s));
 const RG = ["RouteGate", "RouteAsync"];
 export const DEPENDS: Record<string, string[]> = {
     RouteGate: ["RouteAsync"], RouteAsync: ["RouteGate"], Discourage: RG, RouteSnap: RG, Watchpoint: ["RouteSnap"],
@@ -194,6 +199,8 @@ function load() {
     }
     for (const k of handSkipKeys(all)) skip.add(k);
     const map = JSON.parse(readFileSync(join(repo, "tools", "ini-sections.json"), "utf8"));
+    const miss = unmapped(sections, map);
+    if (miss.length) throw new Error("ini sections missing from tools/ini-sections.json (rebuild it, see its _how): " + miss.join(" "));
     const addrHdr = readFileSync(join(SRC, "ts3addr-ea169.h"), "utf8"), bad = badFiles(addrHdr, readFileSync(join(SRC, "ts3bytes-ea169.h"), "utf8"), includes);
     return { ini, sections, enabled, map, bad, off: keysOff(addrHdr), skip };
 }
@@ -230,6 +237,7 @@ function selfCheck() {
     ok(handSkipKeys('Log("SKIP crash forensics VB guard: Steam 1.67 only");').join() === "CrashForensics.VbGuard", "hand list follows its SKIP text");
     ok(handSkipKeys("mapped now, no SKIP line").length === 0, "hand list retires once the SKIP line is gone");
     for (const k of ["SlaveUnlink", "DeadSlaveTrip", "VbFreeDelayMs"]) if (L.skip.has("EaCrashFixes." + k)) ok(new RegExp("^" + k + "=0\\s*$", "m").test(eaFix), "EA rc ini [EaCrashFixes] " + k + " must be 0");
+    ok(unmapped(["A", "EaDiag", "B"], { B: ["b.cpp"] }).join() === "A", "unmapped section guard");
     console.log("ea-ini self-check: ok");
 }
 
