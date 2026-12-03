@@ -631,7 +631,7 @@ namespace Ts3Fixes
             ApplyStrayLeave();         // docs/656 Â§4.2 (StrayLeave.cs), off by default
             ApplyWildLotSkip();        // docs/656 Â§8.3 (WildLotSkip.cs; FindGoodLot rides wildhorselot's BEp4WhHook), off by default
             // Last, so its hooks are the outermost of every stacked swap: a hook patched later that answers without calling its
-            // original (initstacktrace's OnAddedToQueue) would cut the probe off (docs/684 §7; tools/probe-swap-order.ts checks)
+            // original (initstacktrace's OnAddedToQueue) would cut the probe off (docs/684 ï¿½7; tools/probe-swap-order.ts checks)
             ApplyActDelay();      // ActDelay.cs (docs/684): actdelay probe, pass-through (off)
             try { Alloc87Sync(); } catch (Exception) { }  // docs/625: before any save loads, when the tuning turns them on
         }
@@ -808,7 +808,7 @@ namespace Ts3Fixes
         // [854-861] scopegap (UnseenFallback.cs UfDriverless, UfSlowPlanLog; counters only): driverless routes (who == null) by Vehicle+IOwnableVehicle / Vehicle not ownable / household or selectable Sim in Occupants / not a Vehicle; plans of Sims in 80 m viewer range only (viewer bit, no on-screen, no reach), of those >= 250 ms, their total ms; driverless total.
         // [850-853] unseenboatstart (docs/248 Â§10): Sims leaving a houseboat: candidates, shortcuts, no spot, left dirty (must stay 0). Subsets of [845], [839], [840].
         // [2033-2034] buffupdate (BuffUpdate.cs, issue #166 build 20, docs/510): out-of-sync exceptions from UpdateBuffs, caught.
-        // [2020-2021] roundupgone (RoundUpGone.cs, #814 §1): prankster round-ups with a disposed requester sent away / seen with the switch off (EA throws).
+        // [2020-2021] roundupgone (RoundUpGone.cs, #814 ï¿½1): prankster round-ups with a disposed requester sent away / seen with the switch off (EA throws).
         // [2039-2040] carnoroute (CarNoRoute.cs, issue #166 build 33, docs/513): car drives with no car routing component, returned false.
         // [2031-2032] convturn (ConvTurn.cs, issue #166 build 19, docs/509): stuck conversation turns seen by a scoring call, turns taken.
         // [2041-2042] npcdriverpool (NpcDriverPool.cs, issue #166 build 37, docs/514): bad pooled driver descriptions EA would hand out, dropped.
@@ -1516,6 +1516,8 @@ namespace Ts3Fixes
         // [2443-2447] putdownplace (PutDownPlace.cs, docs/558 Â§2): put-down searches failed on routes (also off) / put down in place / children moved to a safe spot / declined / errors.
         // [2415-2416] etderefdiag (ErrorTrapDerefDiag.cs, docs/552 Â§11, log only, on): etderef: lines written / errors.
         // [2412-2414] cookclicklistener (CookClickListener.cs, docs/546 Â§17): clicked-object listeners of destroyed servings removed / ObjectDisposed handlers unhooked from the original object / errors.
+        // [5124-5127] owresethidden (OverwatchNotice.cs, docs/552 sec 13): Overwatch resets re-placed out of a hidden/closed room after the reset (backstop) / still bad after EA's placement / errors / landing predicted bad with the switch off.
+        // [5140-5141] owresethidden: Overwatch reset destinations replaced before the reset (prevented) / hiddenroomnpc daily tries restarted for an Overwatch re-trap (HiddenRoom.cs).
         // [2387-2390] hiddenroomspawn (HiddenRoomSpawn.cs, docs/552): reset fallbacks re-picked / corner spots re-picked / created service NPCs moved / errors.
         // [2400-2404] party fixes (PartyFixes.cs, docs/554; 2398-2399 unused): partyoutcome lame restored / guest tier changed / errors; partymotive motives removed / errors.
         // [2391-2397] aptleave (AptLeave.cs, docs/553): apartment room-change calls skipped (not leaving) / run with the switch on / seen (any state) / errors / deferred party removals applied at the real lot exit / deferrals dropped (back in the apartment) / household skips (of 2391).
@@ -1736,7 +1738,7 @@ namespace Ts3Fixes
         // left the queue before Run / dropped (table full or stale) / errors / lines written / plans inside records / summed queued -> act ms / longest queued -> act ms.
         // [4280-4289] actdelay overlays (ActDelay.cs, docs/684 Â§8): outfit waits that slept / their summed ms / longest ms / of them household or selected /
         // instances with a sync wait / their summed sync ms / instances whose Run began in a vehicle / inside a rabbit hole / long outfit waits with the Sim on screen / long outfit waits.
-        // [1943-1945] minirelset (AlgoSweep665.cs, docs/665 §3.1): GetMiniRelationships calls answered by the O(n) path / calls to EA's body while on / errors.
+        // [1943-1945] minirelset (AlgoSweep665.cs, docs/665 ï¿½3.1): GetMiniRelationships calls answered by the O(n) path / calls to EA's body while on / errors.
         // [1946-1949] docs/662 stutter sweep (StutterSweep.cs): [1946] stucktaskflag: other tasks' plans inside a stuck check's window (the old flag marked them);
         //   watchdogbusydefer: [1947] refused A1 STARTs seen, [1948] checks deferred, [1949] deferral cap reached (planned sync as before).
         // [1950-1951] safespotnospot (Fixes.cs SafeSpotBody, the s152-s189 runs): fresh searches skipped by the no-spot memo / failed fresh searches remembered.
@@ -1861,7 +1863,7 @@ namespace Ts3Fixes
         // [4820-4839] reachcache (ReachCache.cs, docs/688): verdicts / refuse / acted / right / WRONG / missed locked / unknown dest / start unplaced / order exempt / out of scope / autonomy pairs left out / memo records / memo stale / floods / flood hits / errors / household acted / right with locked / dest overflow; 4839 spare.
         // [5250-5255] followveh (FollowVeh.cs, docs/886): deleted followers dropped / trips fixed / trips left with no follower /
         // trips with a deleted follower seen while off / household trips left alone (followvehhh off) / errors.
-        const int kCounterSlots = 5260;  // 5260: followveh 5250-5259 (post/followveh-1202); 4960 from #752 (nextplan 4940-4959); 5110: doorseat 4980-4999, sinkfree 5000-5019 and 5080-5089, seatclash 5020-5039, fridgeshare 5040-5059, mopclaim 5060-5079, familybath 5090-5099, cleandefer 5100-5109 (other branches)
+        const int kCounterSlots = 5260;  // 5124-5127, 5140-5141 owresethidden (#806, below 5260); 5260: followveh 5250-5259 (post/followveh-1202); 4960 from #752 (nextplan 4940-4959); 5110: doorseat 4980-4999, sinkfree 5000-5019 and 5080-5089, seatclash 5020-5039, fridgeshare 5040-5059, mopclaim 5060-5079, familybath 5090-5099, cleandefer 5100-5109 (other branches)
         // [5090-5099] familybath (FamilyBath.cs, docs/686 Â§44; reserved 2026-11-27): household members let in / would / joined Sim accepted /
         // modest / not family / door locked by the player / let in on screen / errors / lines / planner asks answered open.
         // [4590-4595] readwalk (ReadWalk.cs, docs/686 Â§22): walks to the sit slot instead of the 3-5 m walk / while the child gets in / would, off /
@@ -2224,6 +2226,7 @@ namespace Ts3Fixes
                 case "safespotplanyield": return Instantiator.kSafeSpotPlanYield;
                 case "disposespread": return Instantiator.kDisposeSpread;
                 case "overwatchstucknotice": return Instantiator.kOverwatchStuckNoticeSummary;
+                case "owresethidden": return Instantiator.kOwResetHidden;  // OverwatchNotice.cs (docs/552 sec 13), off
                 case "preplancb": return Instantiator.kPrePlanCallback;
                 case "stuckcheckcap": return Instantiator.kStuckCheckCap;
                 case "owprobeplans": return Instantiator.kOverwatchIgnoreStuckProbes;
@@ -2385,10 +2388,10 @@ namespace Ts3Fixes
                 case "firegreet": return Instantiator.kFireGreet;
                 case "horseshoesolo": return Instantiator.kHorseshoeSolo;
                 case "fglinbound": return Instantiator.kFglInBound;  // FglInBound.cs (docs/682 Â§9): FindGoodLocationNearby's indoors stage announced to ts3native [FglInside] (no placement tests on tiles without a room; EA's answer), off
-                case "minirelset": return Instantiator.kMiniRelSet;  // on (AlgoSweep665.cs, docs/665 §3.1), exact speedup
+                case "minirelset": return Instantiator.kMiniRelSet;  // on (AlgoSweep665.cs, docs/665 ï¿½3.1), exact speedup
                 case "nearestlotlazy": return Instantiator.kNearestLotLazy;  // NearestLot.cs (docs/677): GetNearestLot tests the nearest lots first, on
-                case "stucktaskflag": return Instantiator.kStuckTaskFlag;  // docs/662 §2: the stuck check's flag per task (FewerPlans.cs), on
-                case "watchdogbusydefer": return Instantiator.kWatchdogBusyDefer;  // docs/662 §3: a refused A1 watchdog START answers no verdict now (StutterSweep.cs), off
+                case "stucktaskflag": return Instantiator.kStuckTaskFlag;  // docs/662 ï¿½2: the stuck check's flag per task (FewerPlans.cs), on
+                case "watchdogbusydefer": return Instantiator.kWatchdogBusyDefer;  // docs/662 ï¿½3: a refused A1 watchdog START answers no verdict now (StutterSweep.cs), off
                 case "safespotnospot": return Instantiator.kSafeSpotNoSpot;  // Fixes.cs SafeSpotBody (the s152-s189 runs): one failed fresh search ends the call, remembered 30 sim-min, off
                 case "fglnonescan": return Instantiator.kFglnOneScan;  // RouteRelax.cs (docs/675): one scan for FindGoodLocationNearby's lot-wide stages, ON (2026-11-28 import)
                 case "fglnnearspot": return Instantiator.kFglnNearSpot;  // RouteRelax.cs (docs/675): nearest valid spot instead of any indoor spot first (NPC Sims), relaxed rule, off

@@ -175818,5 +175818,141 @@
       }
     ],
     "expect": "no crash; final step passes (state done, rows >= 1); \"isweep done <pack> state done\" in ts3native.log; script errors from EA interactions are findings (scriptErrorsReport), a Ts3Fixes / Ts3Agent frame FAILs"
+  },
+  {
+    "id": "bar-hidden-room-trap",
+    "bug": "Player report 2026-11-30: a bartender stuck in a black world-builder hidden room next to a bar with a route-fail balloon, with hiddenroomnpc / hiddenroomspawn on (docs/552 sec 12). Entry path not found yet.",
+    "fix": "none (diagnostics): ts3fixes HiddenSafeSpot.cs HiddenSafeSpotCheck; the rescue is hiddenroomnpc (HiddenRoom.cs)",
+    "save": "Bridgeport new game (Eugi's, Bridgeport Sports Zone and other venues have hidden voids next to their bars)",
+    "note": "scan: hidden rooms whose FGL spot EA's reset test accepts (accepted = a reset leaves a Sim inside); barslots: bar routing slots in a hidden or closed room; run: a Bartender role Sim is put in a hidden room on its bar's lot, the reset placement runs once, then it is put back and followed by HiddenRoomCheck who.",
+    "expect": "scan accepted 0 and barslots 0 (s731/s732 2026-11-30, Bridgeport); run: reset lands outside the room; who: 'moved by fix (moved by the game's safe-spot placement) after N sim-min' with N <= 20, and no 'event in' for the same Sim afterwards. A row in scan/barslots, or the Sim back inside, names the case for a fix.",
+    "steps": [
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.HiddenSafeSpotCheck",
+          "args": [
+            "scan"
+          ]
+        },
+        "note": "read-only"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.HiddenSafeSpotCheck",
+          "args": [
+            "barslots"
+          ]
+        },
+        "note": "read-only"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.HiddenSafeSpotCheck",
+          "args": [
+            "run auto"
+          ]
+        },
+        "waitS": 40,
+        "note": "trap a bartender"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.HiddenRoomCheck",
+          "args": [
+            "who"
+          ]
+        },
+        "waitS": 40
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.HiddenRoomCheck",
+          "args": [
+            "who"
+          ]
+        },
+        "note": "moved by fix, not back inside"
+      }
+    ],
+    "cleanup": []
+  },
+  {
+    "id": "owreset-hidden-room",
+    "bug": "NRaas Overwatch's route-fail Stuck Check (StuckCheck.OnPostPlan, 10 failed plans from one spot over 30 sim-min) resets the Sim at the failed route's destination: Instantiation.AttemptToPutInSafeLocation(sim, r.GetDestPoint()) -> FindRoutableLocation = FindGoodLocation with no room test. A bartender whose bar-slot route keeps failing can be dropped into the world-builder hidden void next to the bar (docs/552 sec 13).",
+    "fix": "owresethidden (ts3fixes OverwatchNotice.cs OwResetHiddenAfter, default off): after Overwatch's reset, a Sim left in a hidden/closed room (HrSpotBad) is placed by EA's AttemptToPutInSafeLocation in the same tick",
+    "save": "Bridgeport new game with NRaas Overwatch (Eugi's, Bridgeport Sports Zone)",
+    "note": "bartenders alternate, off then on in one game; the on arm may start with a Sim still inside from the off arm; owresult 6 s after owreset (before hiddenroomnpc acts)",
+    "expect": "off: owresult BROKEN (Sim in the target hidden room), [5127] +1 each; on: FIXED with [5140] +1 each (destination replaced before the reset, the Sim never enters) and [5124]/[5125]/[5126] +0. s741 2026-11-30 (hiddenroomnpc default on): off 3/3 BROKEN, on 3/3 FIXED by prevention.",
+    "steps": [
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        }
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "owresethidden": false
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.HiddenSafeSpotCheck",
+          "args": [
+            "owreset"
+          ]
+        },
+        "note": "calls NRaas StuckCheck.ResetTask.Perform(sim, hidden-room spot, \"Unroutable\") as its route-fail check does; read owresult 6 s later (task runs after 1 sim-minute)",
+        "waitS": 6
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.HiddenSafeSpotCheck",
+          "args": [
+            "owresult"
+          ]
+        }
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "owresethidden": true
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.HiddenSafeSpotCheck",
+          "args": [
+            "owreset"
+          ]
+        },
+        "note": "calls NRaas StuckCheck.ResetTask.Perform(sim, hidden-room spot, \"Unroutable\") as its route-fail check does; read owresult 6 s later (task runs after 1 sim-minute)",
+        "waitS": 6
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.HiddenSafeSpotCheck",
+          "args": [
+            "owresult"
+          ]
+        }
+      }
+    ]
   }
 ]

@@ -161,3 +161,4 @@
 # so no longer listed; watchdogbusydefer and safespotnospot stay default off: their 2026-11-29 repros were hollow (no off/on verdict yet):
 #   watchdogbusydefer safespotnospot
 # contributor PR #826 followveh followvehhh: moved to default ON at the 2026-12-03 import (forced repro BROKEN to FIXED), so no longer listed
+# contributor PR #806 owresethidden: moved to default ON at the 2026-12-03 import (forced repro owreset-hidden-room off 3/3 trapped, on 0/3), so no longer listed
