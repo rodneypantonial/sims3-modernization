@@ -787,9 +787,9 @@ constexpr unsigned long ts3addr_pairs[][2] = {
     {0x008A79B0, 0x008A8720},
     {0x008CE574, 0x005CE074},
     {0x009158AB, 0x008CF42B},
-    {0x0091A8CC, 0x00000000},
-    {0x0091BC0A, 0x00000000},
-    {0x0092E0C0, 0x00000000},
+    {0x0091A8CC, 0x0091AF9C},
+    {0x0091BC0A, 0x0091C2DA},
+    {0x0092E0C0, 0x0092E690},
     {0x00935770, 0x00935BE0},
     {0x00935E1B, 0x009362BB},
     {0x00936BC0, 0x00936F90},
@@ -1440,9 +1440,9 @@ constexpr unsigned long ts3addr_pairs[][2] = {
     {0x01021CF0, 0x0106CD48},
     {0x01026E10, 0x01071E78},
     {0x01026E1C, 0x01071E84},
-    {0x01042520, 0x00000000},
-    {0x01042528, 0x00000000},
-    {0x01042570, 0x00000000},
+    {0x01042520, 0x0108D548},
+    {0x01042528, 0x0108D550},
+    {0x01042570, 0x0108D598},
     {0x01042CA8, 0x0108DCD0},
     {0x010433EC, 0x0108E414},
     {0x010434C4, 0x0100C7EC},
@@ -1792,12 +1792,3 @@ constexpr unsigned long ts3addr_pairs[][2] = {
 // unresolved: 0x011F4574 no-ea-1.69-address native/ts3native/satb.cpp:1477
 // unresolved: 0x011F45A0 no-ea-1.69-address native/ts3native/satb.cpp:1477
 constexpr int ts3addr_count = 1677;
-
-
-
-// unresolved: 0x0091A8CC no-ea-1.69-address native/ts3native/swarmguard.cpp
-// unresolved: 0x0091BC0A no-ea-1.69-address native/ts3native/swarmguard.cpp
-// unresolved: 0x0092E0C0 no-ea-1.69-address native/ts3native/swarmguard.cpp
-// unresolved: 0x01042520 no-ea-1.69-address native/ts3native/swarmguard.cpp
-// unresolved: 0x01042528 no-ea-1.69-address native/ts3native/swarmguard.cpp
-// unresolved: 0x01042570 no-ea-1.69-address native/ts3native/swarmguard.cpp
