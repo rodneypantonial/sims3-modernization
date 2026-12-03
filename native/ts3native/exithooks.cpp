@@ -21,10 +21,7 @@
 static const DWORD XH_SHUT_SLOT = 0x0101E5F0, XH_SHUT = 0x007F10B0, XH_REMOVE = 0x007F0EF0,
                    XH_CALL_IC = 0x007797A0, XH_CALL_SHUT = 0x007F10EF, XH_ADD_SLOT = 0x01161FF8, XH_ADD = 0x0077CC00;
 #elif !defined(TS3A_RETAIL)
-// EA 1.69.47 (docs/67 §47.1), raw EA addresses in an EA-only block as eadiag.cpp: TS3A literals would need retail rows, and the
-// retail asi carries its address table (stallwatch.cpp names), so it would change. ts3addr-ea169.h has the same pairs.
-static const DWORD XH_SHUT_SLOT = 0x01069778, XH_SHUT = 0x007F1000, XH_REMOVE = 0x007F0E40,
-                   XH_CALL_IC = 0x0077A8F0, XH_CALL_SHUT = 0x007F103F, XH_ADD_SLOT = 0x011B7DE8, XH_ADD = 0x0077DD70;
+#include "exithooks-ea169.h"  // EA 1.69.47 addresses (docs/67 §47.1)
 #endif
 #if !defined(TS3A_TABLE) || !defined(TS3A_RETAIL)
 static const u8 kXhCallIcPre[7] = {0x8B, 0x4C, 0x24, 0x04, 0x51, 0x8B, 0xC8};  // mov ecx,[esp+4]; push ecx; mov ecx,eax
