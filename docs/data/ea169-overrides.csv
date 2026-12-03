@@ -112,3 +112,4 @@ steam,ea,label,evidence
 0x01042528,0x0108D550,cVisualEffect interface vtable +4 (swarmguard),"the constructor's +4 word; vtable vote 47/47 shift 0; slot +0x44 0x930230 -> 0x930800 (docs/678 §10)"
 0x01042520,0x0108D548,cVisualEffect vtable +8 (swarmguard),"the constructor's +8 word; slots shift +0x5D0 like the effect code (docs/678 §10)"
 0x0091A8CC,0x0091AF9C,cVisualEffect allocation call in 0x91A870 (swarmguard Trace),"sigmap unique; same six pushes, call 0x4E41E0 (row of 0x4E3F90), add esp,18h; 0x91A870 -> 0x91AF40 identical masked (docs/678 §10)"
+0x00E593B7,0x00E59407,yield refusal throw block (yieldrefuse),"sigmap unique; interpreter 0xE53EB0 -> 0xE53F00 identical to ret with operands masked; bytes 8B 5D F8 68 + push operand 0x10D91CC (same message string) (docs/537 §40.1)"
