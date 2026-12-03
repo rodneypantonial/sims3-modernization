@@ -71,7 +71,7 @@ export const EA_SKIP_KEYS: Record<string, [string, string]> = {
 // EA_SKIP_KEYS entries whose SKIP text is in the given source text
 export const handSkipKeys = (src: string) => Object.entries(EA_SKIP_KEYS).filter(([, [m]]) => src.includes(m)).map(([k]) => k);
 // "Section.Key" named by EA SKIP lines in one cpp file's text; EA_SET keys are skipped (AutShadow.Races: bits 0-1 SKIP, bit 2 runs)
-export const eaSkipKeys = (cpp: string) => new Set([...cpp.matchAll(/Log\("SKIP [^"\n]*?\(\[(\w+)\](?: (\w+(?: \/ \w+)*))?[^)"\n]*\)[^"\n]*(?:no EA 1\.69 address|Steam 1\.67 only)/g)]
+export const eaSkipKeys = (cpp: string) => new Set([...cpp.matchAll(/Log\("SKIP [^"\n]*?\(\[(\w+)\](?: (\w+(?: \/ \w+)*))?[^)"\n]*\)[^"\n]*(?:no EA 1\.69 address|(?:Steam|TS3W) 1\.67 only)/g)]
     .flatMap((m) => (m[2] ?? "Enabled").split(" / ").map((k) => m[1] + "." + k)).filter((k) => EA_SET[k] === undefined));
 const keyed = new Set(Object.values(KEY_ADDRS).flat());
 const unresolvedRows = (addrHdr: string) => [...addrHdr.matchAll(/^\/\/ unresolved: (\S+) \S+ (?:native\/ts3native\/)?([\w-]+\.(?:cpp|h))/gm)];
@@ -221,8 +221,8 @@ function selfCheck() {
     ok(addEaKeys(["[A]", "x=1", "", "[B]", "y=1"], { A: ["k=2"], C: ["z=3"] }).join() === "[A],x=1,k=2,,[B],y=1,,[C],z=3", "addEaKeys");
     const eaRc = render(addEaKeys(readFileSync(join(SRC, "ts3native.ini"), "utf8").split(/\r?\n/)), () => false, () => false, rcZeroKey, EA_SET);
     ok(/^SimNoTexture=1\s*$/m.test(eaRc) && /\r\n\[ImageGuard\]\r\n(;[^\r]*\r\n)*Enabled=0\r\n/.test(eaRc), "EA rc ini: SimNoTexture=1, [ImageGuard] Enabled=0");
-    const sk = eaSkipKeys('Log("SKIP a ([A] X / Y): no EA 1.69 address");\nLog("SKIP b ([B]): Steam 1.67 only");\nLog("SKIP c ([C] Z): bytes differ");\nLog("SKIP r ([GC] BlackListCapKB, cap): no EA 1.69 address");');
-    ok([...sk].sort().join() === "A.X,A.Y,B.Enabled", "eaSkipKeys " + [...sk]);
+    const sk = eaSkipKeys('Log("SKIP a ([A] X / Y): no EA 1.69 address");\nLog("SKIP b ([B]): Steam 1.67 only");\nLog("SKIP d ([D]): bytes checked on TS3W 1.67 only");\nLog("SKIP c ([C] Z): bytes differ");\nLog("SKIP r ([GC] BlackListCapKB, cap): no EA 1.69 address");');
+    ok([...sk].sort().join() === "A.X,A.Y,B.Enabled,D.Enabled", "eaSkipKeys " + [...sk]);
     // the real sources: keys the EA asi SKIPs come out 0 in the rc ini (they were on until 2026-11-23)
     const L = load(), z = (s: string, k: string) => L.off.has(s + "." + k) || L.skip.has(s + "." + k);
     ok(L.skip.has("Startup.DxDiagCache") && L.skip.has("ResourceCache.TrimEveryMin"), "scan finds the named SKIP keys");
