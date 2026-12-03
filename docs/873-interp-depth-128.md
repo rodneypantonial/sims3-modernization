@@ -67,7 +67,9 @@ exception where, without the patch, the depth error came earlier on the same cha
 - `monojit.cpp` / `monojit-ret.h` (`[MonoJit]`, on): two emitted displacements and four C++ reads use `g_idRecBase`;
   the same install hash as mintcall.
 - `monothread-m5.cpp` (`[MonoThread]` P4, on): its entry block `0xE53EBD` (37 bytes) contains `lea eax, [ebp-0x4C74]`;
-  it checks and copies `IdLive` (EA's block with the patched field).
+  it checks and copies `IdLive` (EA's block with the patched field). Steam compares the live block with `IdLive`; EA
+  (`TS3A_TABLE`, not retail) compares `IdOrig` (live, fields put back) with the EA table row `0xE53F0D`, because
+  `ExpectedAt` swaps the caller's literal (and so the overlay) for the table bytes (the first EA Depth128 run SKIPped P4).
 - Not patched with it: `native/monohost` (it never patches the exe; its own JIT copy keeps EA's offset) and the
   selftests' synthetic frames (the switch is off there).
 

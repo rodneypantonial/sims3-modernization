@@ -620,7 +620,13 @@ static void MtInstallP4() {
     Ts3nMtProbe& m = ts3native_mtprobe;
     for (int i = 0; i < 3; i++) {
         u8 live[37];  // the entry block holds `lea eax, [ebp-0x4C74]`, rewritten by [Interp] Depth128 (interpdepth.h)
+#if defined(TS3A_TABLE) && !defined(TS3A_RETAIL)
+        // EA: ExpectedAt swaps in the table's unpatched EA bytes, which drops IdLive's overlay; compare EA's bytes with the live block's Depth128 fields put back
+        const void* at = (const void*)(uintptr_t)kMtBlocks[i].addr;
+        if (!(Readable(at, kMtBlocks[i].len) && !memcmp(IdOrig(kMtBlocks[i].addr, kMtBlocks[i].len, live), ExpectedAt(at, kMtBlocks[i].bytes, kMtBlocks[i].len), kMtBlocks[i].len))) {
+#else
         if (!Matches((void*)(uintptr_t)kMtBlocks[i].addr, IdLive(kMtBlocks[i].addr, kMtBlocks[i].bytes, kMtBlocks[i].len, live), kMtBlocks[i].len)) {
+#endif
             Log("SKIP mono thread P4: block 0x%08X differs (MonoPatcher? docs/68 conflict 12), nothing written", kMtBlocks[i].addr);
             return;
         }
