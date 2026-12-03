@@ -172,7 +172,11 @@ async function selfCheck() {
     assert.ok(d.pages.compared > 0 && d.pages.changedPct < 50, `toy churn ${JSON.stringify(d.pages)}`);
     // diff logic on a synthetic change: one thread, one handle, one allocation, one page
     const c: Snap = structuredClone(a);
-    c.threads.push([999999, '0x0', 1]); c.handles.push([0xfff0, 'Mutant', 0]); c.regions.push(['0x7F000000', 65536, '0x7F000000', 'C', 4, 'P', null]);
+    // synthetic base must not be a real allocation base of the toy: diff keys allocations by base, and WOW64 sometimes has one at
+    // 0x7F000000 (selftest-all FAIL 2026-12-03: allocated 0 / 0 MB), so take the first free 64 KB base below it
+    const used = new Set(a.regions.map(r => big(r[2]))); let fb = 0x7F000000n; while (used.has(fb)) fb -= 0x10000n;
+    const fbs = '0x' + fb.toString(16).toUpperCase().padStart(8, '0');
+    c.threads.push([999999, '0x0', 1]); c.handles.push([0xfff0, 'Mutant', 0]); c.regions.push([fbs, 65536, fbs, 'C', 4, 'P', null]);
     const [k0, h0] = Object.entries(c.hashes)[0]; const buf = Buffer.from(h0, 'base64'); buf.writeBigUInt64LE(12345n, 0); c.hashes[k0] = buf.toString('base64');
     const dc = diff(a, c);
     assert.deepEqual([dc.threads.created, dc.handles.opened, dc.handles.openedByType.Mutant, dc.regions.allocated, dc.regions.allocatedMB, dc.pages.changed], [1, 1, 1, 1, 0.1, 1]);
