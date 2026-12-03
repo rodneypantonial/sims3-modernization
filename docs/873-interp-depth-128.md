@@ -88,3 +88,28 @@ exception where, without the patch, the depth error came earlier on the same cha
 - Game: queue `depth128-1202d-local`, 60 min natural play each on the seeds of earlier runs with #92 hits (BP apartment
   save 56789 and 67890: 10 hits in 4.3 h on 11-30; TB-Pro 68024: one push-wait hit on 12-02), `[Interp] Depth128=1`.
   Results: not yet.
+
+## 7. Import and v0.3.3 (2026-12-03)
+
+Rodney 2026-12-03: Depth128 ships ON in v0.3.3 as a hotfix (ts3native 0.36.310-m1203d, set m1203d, branch
+`release/v033-depth128`). Why: the v0.3.3 gate job `bp-wdasync-stuck-repro-rc1119` hit the 63-frame limit on an NPC Eat
+Out walk (64 frames, 8 of them our hooks; docs/handoff/v033-gate-fails-1203.md); the 1-frame hook trim (19dcf406b) leaves
+1 frame of margin.
+
+- Evidence [contributor measurement, PR #816 comments]: 14 natural jobs, 15.7 h with Depth128=1: 0 "maximum stack depth"
+  errors, no crash; off arm 9 errors in 40.8 h (same saves minus the BP apartment save). Sim thread stack logged
+  `committed 512 KB of 1024 KB reserved` in every run and never grew; no pause-refusal lines. Not logged: the deepest
+  frame count reached (no depth high-water counter).
+- Static [verified 2026-12-03, docs/51 §657]: the 22 `kIdSites` bytes match the Steam 1.67 exe; the pause-check
+  prologue at 0xE53550 matches `kIdPausePro`. Completeness of the 22 (no other user of the record array) rests on the
+  contributor's capstone pass [community-verified].
+- Cost: 0x99A4 - 0x4C74 = 0x4D30 = 19,760 bytes more C stack per nested interpreter activation; nothing on the heap.
+  Not covered by a guard: a native stack overflow on the sim thread (1 MB reserved; `[ThreadStack]` ReserveKB=512 caps
+  only exe threads that ask for no reservation, docs/66 §6; S3SS stack settings were not checked here). The stack watch
+  line makes growth visible in ts3native.log.
+- CI fixes on import: 22 zero rows in ts3addr-ea169.h and ts3addr-retail167.h (C2975, follow-on C2737 for `kIdSites`;
+  ts3addr-check), the detour code compiled only on Steam (C4505 `IdPauseOk` unreferenced on table builds),
+  `tools/ini-sections.json` Interp -> interpdepth.cpp (ea-ini zeroes [Interp] on EA 1.69).
+- EA 1.69: SKIP today (zero rows). Address list to map: docs/handoff/release-v033-depth128.md.
+- Smoke: `tools/harness/queues/depth128-smoke-m1203d.json` (Depth128 / DoorFast / version read-backs, save-quit-reload,
+  bp-wdasync-stuck-repro with the repro v10 fix ccacac5e1).

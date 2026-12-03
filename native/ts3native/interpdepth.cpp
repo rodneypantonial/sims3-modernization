@@ -19,6 +19,7 @@
 // stack watch below logs the sim thread's committed stack each time it grows by another 64 KB.
 // Installs before any script runs (refused once the GC is up: a live activation would return through the new frame size).
 
+#ifndef TS3A_TABLE  // Steam 1.67 only: the EA / retail builds SKIP before the detour, so the detour is not compiled there (C4505)
 typedef int(__cdecl* IdPauseFn)(unsigned char* state, unsigned char* records);
 static IdPauseFn g_idPauseOrig;
 static volatile LONG g_idRefused;      // pause requests refused above depth 63
@@ -48,6 +49,8 @@ static int __cdecl IdPauseOk(unsigned char* state, unsigned char* records) {
 
 static const DWORD ID_PAUSE = TS3A(0x00E53550);
 static const u8 kIdPausePro[11] = {0x8B, 0x44, 0x24, 0x04, 0x80, 0xB8, 0x48, 0x01, 0x00, 0x00, 0x00};  // mov eax,[esp+4]; cmp byte [eax+148h],0
+
+#endif
 
 static bool ApplyInterpDepth(const wchar_t* ini) {
     if (!GetPrivateProfileIntW(L"Interp", L"Depth128", 0, ini)) return false;
