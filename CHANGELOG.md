@@ -9,7 +9,7 @@ A stable release on top of v0.3.2: all eight parts of the script compiler are no
 ### Download
 
 - `ts3native-v0.3.3.zip` (Steam 1.67): `ts3native.asi` and `ts3native.ini`; replace both. The log shows `ts3native 0.36.310-m1203d`.
-- `ts3native-ea169-v0.3.3.zip` (EA app 1.69.47, `TS3.exe`): `ts3native.asi` and `ts3native.ini`; replace both.
+- `ts3native-ea169-v0.3.3.zip` (EA app 1.69.47, `TS3.exe`): `ts3native.asi`, `ts3native.ini` and an EA `ts3fixes.package`; replace all three. EA app (1.69) players: use `ts3native-ea169-v0.3.3.zip`. It includes its own ts3fixes.package built for EA; use it instead of the Steam one.
 - `ts3fixes.package`: replace the v0.3.2 file.
 - Same setup as before (Apex Radiance with its RTX Remix bridge recommended), and nothing of ours is written into your save.
 
@@ -52,7 +52,7 @@ Dalexlol, for the fixes for Sims you do not control, the door fast path and the 
 
 ### Tested
 
-Steam 1.67 with Apex Radiance and its RTX Remix bridge, on the exact files above: the final suite on set m1203d (the stable gate, `v033-final-suite-1203`), the bar-service and compiler read-backs, and the save matrix. EA app 1.69.47 (laptop run): the parity items and the Depth128 rows. The results are listed in `docs/release-notes/v0.3.3.md`. We do not publish new speed numbers for this release.
+Steam 1.67 with Apex Radiance and its RTX Remix bridge, on the exact files above: the final suite on set m1203d (the stable gate, `v033-final-suite-1203`), the bar-service and compiler read-backs, and the save matrix. EA app 1.69.47 (laptop run): the parity items and the Depth128 rows; the EA suite (`ea2`) passed the release save matrix, the natural Isla Paradiso run and the book-carry crowd check, and the watchdog repro passed on both Steam and the EA app (the EA repro is still flaky and tracked). The results are listed in `docs/release-notes/v0.3.3.md`. We do not publish new speed numbers for this release.
 
 ## v0.3.2 (2026-11-25, maintenance release)
 
