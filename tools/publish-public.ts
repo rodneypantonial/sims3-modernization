@@ -122,6 +122,10 @@ export function publicStrip(clone: string): string[] {
   return s.edits.map(e => e.file);
 }
 
+// built files and kits never go public as tree files (Atlas asi/kit zips, our asi, EA exe/dll/package): release assets only
+const BINARY_PATH = /\.(asi|dll|exe|zip|7z|package|world)$/i;
+export const binaryPaths = (paths: string[]) => paths.filter(p => BINARY_PATH.test(p));
+
 export function enabledSections(ini: string): string[] {
   let s = ''; const on: string[] = [];
   for (const raw of ini.split(/\r?\n/)) {
@@ -264,6 +268,8 @@ export function publish(o: Opts): { clone: string; commit: string } {
   step('public-strip.json: held-back files and hooks');
   const stripped = publicStrip(clone);
   log(`   ${stripped.length} files edited`);
+  const bins = binaryPaths(walk(clone).map(f => relative(clone, f).replaceAll('\\', '/')));
+  if (bins.length) throw new Error(`binary or kit files in the tree (release assets only, never synced):\n${bins.join('\n')}`);
 
   step('scrub personal names');
   let changed = 0; const left: string[] = [];
@@ -442,6 +448,8 @@ function selfCheck(): void {
       assert.throws(() => publicStrip(d), /banned text left in:\s+a\.ts/, 'banned hit refused');
     } finally { rmSync(d, { recursive: true, force: true }); }
   }
+  assert.deepEqual(binaryPaths(['docs/367-atlas-x.md', 'tools/harness/queues/atlas-p0.json', 'game-copy/atlas-main/atlas.asi', 'kits/atlas-kit-12.zip', 'Bin/TS3W.EXE', 'a/ts3fixes.package']),
+    ['game-copy/atlas-main/atlas.asi', 'kits/atlas-kit-12.zip', 'Bin/TS3W.EXE', 'a/ts3fixes.package'], 'binaries and kits refused, Atlas docs and queues pass');
   if (existsSync(join(import.meta.dirname, 'public-strip.json'))) { // private only: the strip list is not in the public tree; repros.json strip rule: pretty-printed gif_* steps go, other steps stay, result is JSON (after trailing comma fix)
     const cfg = JSON.parse(readFileSync(join(import.meta.dirname, 'public-strip.json'), 'utf8')) as { edits: { file: string; replace: [string, string][] }[] };
     const re = new RegExp(cfg.edits.find(e => e.file === 'tools/harness/repros.json')!.replace[0][0], 'gm');

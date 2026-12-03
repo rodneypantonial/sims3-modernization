@@ -1,11 +1,11 @@
 {
-  "why": "Private list of what stays off the public repo; publish-public.ts applies it to the temp clone and removes this file there. Repro GIF tool: held back until Rodney calls it finished. To release it, delete its rules here. Atlas docs stay private (Rodney 2026-11-28): Atlas queues, results, docs/367 and Atlas lines and sections are cut.",
+  "why": "Private list of what stays off the public repo; publish-public.ts applies it to the temp clone and removes this file there. Repro GIF tool: held back until Rodney calls it finished. To release it, delete its rules here. Atlas docs, queues and results are public since 2026-12-03 (Rodney); Atlas binaries and kits stay off (publish-public.ts refuses .asi/.zip/... tree files). banned also stops OpenBarrio name rows copied from the local game-copy/names list (provenance tags), since OpenBarrio names stay local.",
   "remove": [
     "tools/harness/repro-gif.ts",
     ".claude/skills/ts3-repro-gif",
     "tools/public-strip.json"
   ],
-  "banned": "repro-gif|[rR]ecordGif|gif_(begin|label|end)|gifStep|gifWins|gifTail|gifDir|startRecorder",
+  "banned": "repro-gif|[rR]ecordGif|gif_(begin|label|end)|gifStep|gifWins|gifTail|gifDir|startRecorder|FUNCTIONS[.]csv:[0-9]+@|per the OpenBarrio function list",
   "edits": [
     {
       "file": "tools/harness/queues/modtime-master-smoke-1120.json",
@@ -158,58 +158,6 @@
           "correctness only:"
         ]
       ]
-    },
-    {
-      "file": "PLAN.md",
-      "replace": [
-        [
-          "^.*(?:Atlas|boundless-atlas|atlas-[a-z0-9-]*1\\d{3}).*\\r?\\n",
-          ""
-        ]
-      ]
-    },
-    {
-      "file": "docs/index.md",
-      "replace": [
-        [
-          "^.*(?:Atlas|atlas-pan).*\\r?\\n",
-          ""
-        ]
-      ]
-    },
-    {
-      "file": "docs/24-community-re-projects.md",
-      "replace": [
-        [
-          "^## Added 2026-11-28 \\(route graph tiles and baked routes; Atlas[\\s\\S]*?(?=^## |(?![\\s\\S]))",
-          ""
-        ]
-      ]
-    },
-    {
-      "file": "docs/51-inference-ledger.md",
-      "replace": [
-        [
-          "^## (?:633|635|950)\\. [\\s\\S]*?(?=^## |(?![\\s\\S]))",
-          ""
-        ]
-      ]
-    },
-    {
-      "file": "docs/ai-usage.md",
-      "replace": [
-        [
-          "^\\| [^\\n]*\\| atlas-[^\\n]*\\r?\\n",
-          ""
-        ]
-      ]
     }
-  ],
-  "removeMatch": [
-    "^tools/harness/queues/atlas-[^/]*.json$",
-    "^docs/data/results/[^/]*atlas[^/]*.md$",
-    "^docs/367-atlas-",
-    "^docs/data/results/2026-11-28-manual-far-lot-buy-build[.]md$",
-    "^tools/harness/fixtures/verdict/[^/]*atlas[^/]*.json$"
   ]
 }
