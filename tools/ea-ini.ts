@@ -27,7 +27,9 @@ export const ALWAYS_OFF: Record<string, string> = {
 // The other rows came with the merge of main (2026-11-06): on in the Steam ini, off on the port, never run on EA. Each leaves here after its EA smoke.
 // [UnseenRootMotion] Mode left 2026-11-13: all 29 unseenrm.cpp addresses compared on the decrypted exe (code 12 instructions,
 // the steering slot 0x10445C0 -> 0x108F5D0 holds 0x954C70 = TS3A(0x954580)), every byte expectation ok or ported
-export const RC_ZERO_KEYS: Record<string, string[]> = {};
+// [Diag] ModTimeHz held 0 (2026-12-03, docs/369 §6): the ini-sections refresh stopped zeroing [Diag] for taskseam.cpp, which
+// would ship the Steam 10 on EA for the first time; held until an EA run covers [Diag] ModTime, then this row leaves
+export const RC_ZERO_KEYS: Record<string, string[]> = { Diag: ["ModTimeHz"] };
 const rcZeroKey = (sec: string, key: string) => (RC_ZERO_KEYS[sec] ?? []).includes(key);
 // One key of a section that is clean otherwise: its unresolved rows zero that key on EA instead of flagging the whole file (eafix.cpp, wastar.cpp,
 // rtoro.cpp and idlero.cpp hold other, working features). The key comes back by itself once port-run resolves its addresses.
@@ -76,7 +78,8 @@ export const handSkipKeys = (src: string) => Object.entries(EA_SKIP_KEYS).filter
 export const eaSkipKeys = (cpp: string) => new Set([...cpp.matchAll(/Log\("SKIP [^"\n]*?\(\[(\w+)\](?: (\w+(?: \/ \w+)*))?[^)"\n]*\)[^"\n]*(?:no EA 1\.69 address|(?:Steam|TS3W) 1\.67 only)/g)]
     .flatMap((m) => (m[2] ?? "Enabled").split(" / ").map((k) => m[1] + "." + k)).filter((k) => EA_SET[k] === undefined));
 const keyed = new Set(Object.values(KEY_ADDRS).flat());
-const unresolvedRows = (addrHdr: string) => [...addrHdr.matchAll(/^\/\/ unresolved: (\S+) \S+ (?:native\/ts3native\/)?([\w-]+\.(?:cpp|h))/gm)];
+// a parenthesised note may sit before the kind: `// unresolved: 0x00869360 (docs/51 ...) no-ea-1.69-address native/ts3native/f.cpp`
+const unresolvedRows = (addrHdr: string) => [...addrHdr.matchAll(/^\/\/ unresolved: (\S+) (?:\([^)\n]*\) )?\S+ (?:native\/ts3native\/)?([\w-]+\.(?:cpp|h))/gm)];
 // "Section.Key" of every key with an unresolved address
 export const keysOff = (addrHdr: string) => { const un = new Set(unresolvedRows(addrHdr).map((m) => parseInt(m[1], 16))); return new Set(Object.keys(KEY_ADDRS).filter((k) => KEY_ADDRS[k].some((a) => un.has(a)))); };
 // EA-only shipped defaults: values both EA inis take in place of the Steam ini's (sections that are not zeroed only); the Steam
@@ -237,6 +240,8 @@ function selfCheck() {
     ok(handSkipKeys('Log("SKIP crash forensics VB guard: Steam 1.67 only");').join() === "CrashForensics.VbGuard", "hand list follows its SKIP text");
     ok(handSkipKeys("mapped now, no SKIP line").length === 0, "hand list retires once the SKIP line is gone");
     for (const k of ["SlaveUnlink", "DeadSlaveTrip", "VbFreeDelayMs"]) if (L.skip.has("EaCrashFixes." + k)) ok(new RegExp("^" + k + "=0\\s*$", "m").test(eaFix), "EA rc ini [EaCrashFixes] " + k + " must be 0");
+    ok(badFiles("// unresolved: 0x00869360 (docs/51 I-604-8: EA 0x8680B0 likely, inferred) no-ea-1.69-address native/ts3native/n.cpp (docs/670)\n", "", new Map()).has("n.cpp"), "trailer with a note before the kind");
+    ok(/^ModTimeHz=0\s*$/m.test(render(L.ini, () => false, () => false, rcZeroKey, EA_SET)), "EA rc ini holds [Diag] ModTimeHz=0");
     ok(unmapped(["A", "EaDiag", "B"], { B: ["b.cpp"] }).join() === "A", "unmapped section guard");
     console.log("ea-ini self-check: ok");
 }

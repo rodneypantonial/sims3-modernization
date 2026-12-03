@@ -79,8 +79,7 @@ comes with row 3.
 
 ## 4. The 134 zero rows
 
-114 carry a `// unresolved:` trailer; one of them (0x869360) has a trailer the `tools/ea-ini.ts` regex does not read (the note sits
-before the kind), harmless while fglprof.cpp has other trailers. 20 have no trailer, so `badFiles` cannot see them: every one sits
+114 carry a `// unresolved:` trailer; one of them (0x869360) has a note before the kind; `tools/ea-ini.ts` reads that form too since 2026-12-03 (self-check case). 20 have no trailer, so `badFiles` cannot see them: every one sits
 behind a run-time check (0 = skip) or a `ts3a_noaddr` stand-down, so no section is wrongly kept on [verified at the lines named]:
 
 | file | rows without trailer | what reads them |
@@ -129,9 +128,11 @@ rc ini diff vs dev/master (`ALLOW="Decompress OptsInit WaterJps HostMapIterFix" 
 test ini has the same lines, the minimal ini is unchanged):
 - `[StallWatch]` StallS 5->0, EveryS 10->0, Lines 6->0, StackKB 8->0, Frames 24->0: section now mapped, stallwatch.cpp has unresolved
   row 0xD82110 (the EA asi SKIPs it anyway; Enabled was 0 already).
-- `[Diag]` ModTimeHz 0->10: the section is no longer zeroed for taskseam.cpp, only TaskSeam (0 anyway).
+- `[Diag]` no change: the section is no longer zeroed for taskseam.cpp (only TaskSeam, 0 anyway), but ModTimeHz is held 0 by
+  `RC_ZERO_KEYS` (2026-12-03) until an EA run covers `[Diag] ModTime`; that run lifts the hold (ships the Steam 10).
 - `[WaterGrid]`, `[MonoDiag]` now zeroed (all keys 0 in the Steam ini: no line changes). `[Rewind]` kept (IGNORE_FILE).
 Before the refresh the 15 unmapped sections counted as clean; only these four had a flagged file, so no other EA value changes.
+rc ini sha256 after the refresh: e35b1366d81d4dbd54ebe36b3679a5125a429f5cd38a37873b7109f3d8a95c71 (dev/master 110b6ac8e: 2ee69766...4fbd71).
 
 ## 7. Open questions
 
@@ -272,6 +273,6 @@ Steam = `native/ts3native/ts3native.ini` with `EA_ADD`; EA rc = `node tools/ea-i
 | [Rewind] | - | kept | - | - |
 | [Startup] | - | zeroed | - | dxdiagcache.cpp (unresolved row) |
 | [Experimental] | - | kept | - | - |
-| [Diag] | - | kept | - | - |
+| [Diag] | - | kept, key(s) changed | ModTimeHz 10->0 | ModTimeHz: RC_ZERO_KEYS hold until an EA run covers ModTime |
 | [PcCheck] | 1 | kept | - | - |
 | [ImageGuard] | 0 | kept | - | - |
