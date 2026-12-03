@@ -16,10 +16,17 @@
 // the service lock (+0x380), so EA's own remove still unhooks the input map and erases the node but makes no call into the window.
 // A window freed but not yet reused still passes (vanilla behaviour). Not covered: the moment a window dies (no generic UTFWin
 // destructor mapped); the next hit's lines name the map and the window instead.
-// Steam 1.67 only (exact bytes at each site; another owner or exe = SKIP). EA 1.69 / retail builds: not installed.
+// Steam 1.67 and EA 1.69.47 (docs/67 §47.1: same code, exact bytes at each site; another owner or exe = SKIP). Retail: not installed.
 #ifndef TS3A_TABLE
 static const DWORD XH_SHUT_SLOT = 0x0101E5F0, XH_SHUT = 0x007F10B0, XH_REMOVE = 0x007F0EF0,
                    XH_CALL_IC = 0x007797A0, XH_CALL_SHUT = 0x007F10EF, XH_ADD_SLOT = 0x01161FF8, XH_ADD = 0x0077CC00;
+#elif !defined(TS3A_RETAIL)
+// EA 1.69.47 (docs/67 §47.1), raw EA addresses in an EA-only block as eadiag.cpp: TS3A literals would need retail rows, and the
+// retail asi carries its address table (stallwatch.cpp names), so it would change. ts3addr-ea169.h has the same pairs.
+static const DWORD XH_SHUT_SLOT = 0x01069778, XH_SHUT = 0x007F1000, XH_REMOVE = 0x007F0E40,
+                   XH_CALL_IC = 0x0077A8F0, XH_CALL_SHUT = 0x007F103F, XH_ADD_SLOT = 0x011B7DE8, XH_ADD = 0x0077DD70;
+#endif
+#if !defined(TS3A_TABLE) || !defined(TS3A_RETAIL)
 static const u8 kXhCallIcPre[7] = {0x8B, 0x4C, 0x24, 0x04, 0x51, 0x8B, 0xC8};  // mov ecx,[esp+4]; push ecx; mov ecx,eax
 static const u8 kXhCallShutPre[7] = {0x8B, 0x00, 0x8B, 0x00, 0x50, 0x8B, 0xCE};  // mov eax,[eax]; mov eax,[eax]; push eax; mov ecx,esi
 static const u8 kXhRemovePro[9] = {0x83, 0xEC, 0x08, 0x53, 0x55, 0x56, 0x8B, 0xF1, 0x57};
