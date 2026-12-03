@@ -1027,8 +1027,8 @@ constexpr unsigned long ts3addr_pairs[][2] = {
     {0x00D75FA0, 0x00D76200},
     {0x00D75FD8, 0x00D76238},
     {0x00D79CA0, 0x00D7A060},
-    {0x00D79EF0, 0x00000000},
-    {0x00D79F50, 0x00000000},
+    {0x00D79EF0, 0x00D7A2B0},
+    {0x00D79F50, 0x00D7A310},
     {0x00D7E560, 0x00D7E920},
     {0x00D7E62A, 0x00D7E9EA},
     {0x00D7F000, 0x00D7F3C0},
@@ -1648,15 +1648,15 @@ constexpr unsigned long ts3addr_pairs[][2] = {
     {0x011F30D8, 0x0124D168},
     {0x011F4120, 0x0124E1B0},
     {0x011F4124, 0x0124E1B4},
-    {0x011F4130, 0x00000000},
+    {0x011F4130, 0x0124E1C0},
     {0x011F4160, 0x0124E1F0},
     {0x011F416C, 0x0124E1FC},
     {0x011F4170, 0x0124E200},
     {0x011F424C, 0x0124E2DC},
     {0x011F43A8, 0x0124E438},
-    {0x011F43E4, 0x00000000},
-    {0x011F4574, 0x00000000},
-    {0x011F45A0, 0x00000000},
+    {0x011F43E4, 0x0124E474},
+    {0x011F4574, 0x0124E604},
+    {0x011F45A0, 0x0124E630},
     {0x01220E40, 0x0127B1C0},
     {0x01220E8C, 0x0127B20C},
     {0x01220EC0, 0x0127B240},
@@ -1767,8 +1767,6 @@ constexpr unsigned long ts3addr_pairs[][2] = {
 // unresolved: 0x00C68960 no-ea-1.69-address native/ts3native/ts3native.cpp:4940
 // unresolved: 0x00C6BBC0 no-ea-1.69-address native/ts3native/watergrid.cpp (Steam-only [WaterGrid] Par, docs/100 §14)
 // unresolved: 0x00D748C2 no-ea-1.69-address native/ts3native/taskseam.cpp
-// unresolved: 0x00D79EF0 no-ea-1.69-address native/ts3native/satb.cpp:1913
-// unresolved: 0x00D79F50 no-ea-1.69-address native/ts3native/satb.cpp:1914
 // unresolved: 0x00D80D14 no-ea-1.69-address native/ts3native/taskseam.cpp
 // unresolved: 0x00D82110 no-ea-1.69-address native/ts3native/stallwatch.cpp:20
 // unresolved: 0x00E535E0 no-ea-1.69-address native/ts3native/yielddiag.cpp (2026-11-19, docs/293 §6: not ported yet)
@@ -1787,8 +1785,4 @@ constexpr unsigned long ts3addr_pairs[][2] = {
 // unresolved: 0x01183538 no-ea-1.69-address native/ts3native/watergrid.cpp (Steam-only [WaterGrid] Par, docs/100 §14)
 // unresolved: 0x0118353C no-ea-1.69-address native/ts3native/watergrid.cpp (Steam-only [WaterGrid] Par, docs/100 §14)
 // unresolved: 0x011835D4 no-ea-1.69-address native/ts3native/fglprof.cpp (docs/670, docs/671)
-// unresolved: 0x011F4130 no-ea-1.69-address native/ts3native/satb.cpp:1477
-// unresolved: 0x011F43E4 no-ea-1.69-address native/ts3native/satb.cpp:1477
-// unresolved: 0x011F4574 no-ea-1.69-address native/ts3native/satb.cpp:1477
-// unresolved: 0x011F45A0 no-ea-1.69-address native/ts3native/satb.cpp:1477
 constexpr int ts3addr_count = 1677;

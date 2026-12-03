@@ -8097,3 +8097,9 @@ Update 2026-11-29 (Rodney): ErrorTrapSpread is slow by design (a small per-tick 
 | ID | Doc | Claim | Basis | Check | Pass | Fail | Status |
 |---|---|---|---|---|---|---|---|
 | I-651-1 | 539 §22.1 | On EA 1.69.47 `Camera speed threshold` is `WorldManager+0xEC` as on Steam, and the WorldManager slot is `0x1246C54` | registration `0xC66560` (sigmap unique for `0xC671E0`) identical to `ret` with only image addresses masked; `lea ecx,[esi+0ECh]` passed with the string pointer `0x10C3EF8`; scoring gate `0xC6B610` reads `[ebx+0ECh]`; 456 of 611 slot xrefs match once and agree | EA run with S3SS 1.6.3 after a travel: `s3ss compat: stale maintained write ... -> 0x........` (redirected, not `skipped`), no float-5 corruption | redirected lines only | `skipped` lines or a crash at the write | verified (static); live read-back pending |
+
+## 652. `[AutShadow]` Satb cold park on EA 1.69.47: the Mono lock rows (2026-12-03, docs/206 §18.1; static)
+
+| ID | Doc | Claim | Basis | Check | Pass | Fail | Status |
+|---|---|---|---|---|---|---|---|
+| I-652-1 | 206 §18.1 | On EA 1.69.47 the Mono locks are `0x124E1C0` / `0x124E474` / `0x124E604` / `0x124E630` (Steam `0x11F4130` / `0x11F43E4` / `0x11F4574` / `0x11F45A0`) and the tripwire setters `0xD7A2B0` / `0xD7A310` (`0xD79EF0` / `0xD79F50`) | per lock, every Steam xref that matches once in EA carries the same EA operand (2, 33, 5, 10 matches; none disagrees); all four are the `.data` block's `+0x5A090` shift; `0xE530C0` block identical with the lock pushed to the same critical-section imports; setters sigmap unique and identical to `ret` with the same 6 hooked bytes | EA run with Satb=2 (shipped): no `SKIP autshadow satb cold park` line; `autshadow satb cold park:` lines when a give-up happens; no hang (both waits capped at 250 ms) | no SKIP line, no new hang | SKIP line, or parks that always hit the worker cap (`worker cap` = `parked`) | verified (static); live read-back pending |
