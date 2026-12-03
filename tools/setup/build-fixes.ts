@@ -43,6 +43,7 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kNoStationDetourOffscreen value="True" />
     <kPortalAdaptorLeak value="True" />
     <kCasGrid value="False" />
+    <kCastFill value="True" />
     <kSpatialCache value="False" />
     <kRoutableCache value="False" />
     <kStuckCheckBusy value="False" />
@@ -127,6 +128,9 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kStairWaitEnd value="True" />
     <kPrivacyRoom value="True" />
     <kBathroomWait value="True" />
+    <kPrivacyShoo value="False" />
+    <kPrivacyShooHousehold value="False" />
+    <kPrivacyShooLog value="False" />
     <kFridgeLine value="True" />
     <kFridgeLineHousehold value="False" />
     <kFridgeLineFill value="False" />
@@ -265,6 +269,11 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kCleanDefer value="True" />
     <kCleanDeferHh value="True" />
     <kCleanDeferLog value="False" />
+    <kFollowVeh value="True" />
+    <kFollowVehHh value="True" />
+    <kRhImportCache value="True" />
+    <kDnpSubjZero value="True" />
+    <kOwResetHidden value="True" />
     <kSeatClash value="True" />
     <kSeatClashHh value="True" />
     <kSeatClashLog value="False" />
@@ -356,6 +365,7 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kErrorTrapLoop value="True" />
     <kFightStayCap value="True" />
     <kLoopIdleBridge value="True" />
+    <kBridgeGuard value="True" />
     <kBookHand value="True" />
     <kBookHandDiag value="False" />
     <kPetPoolOrphan value="True" />
@@ -705,6 +715,7 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kFirefighterCount value="True" />
     <kRepairmanSkill value="True" />
     <kRoundUpReturn value="True" />
+    <kRoundUpGone value="True" />
     <kPetHarvestVfx value="True" />
     <kSuatGradeBonus value="True" />
     <kCatToyPickerRel value="True" />
@@ -986,6 +997,8 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kClipPortalNear value="1.5" />
     <kAngleEntry value="False" />
     <kAngleEntryHousehold value="False" />
+    <kLaneWaitSpot value="True" />
+    <kLaneWaitSpotHousehold value="False" />
     <kLaneWaitLog value="False" />
     <kBlockedUse value="True" />
     <kBlockedUseHousehold value="False" />
@@ -1058,6 +1071,9 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kCrowdPortLog value="False" />
     <kCrowdPortMin value="3" />
     <kCrowdPortWait value="1" />
+    <kRhExitShare value="True" />
+    <kRhExitShareHh value="False" />
+    <kRhExitGap value="1" />
     <kTreasureSpawnInvDup value="True" />
     <kRouteFailProbe value="True" />
     <kRhEntryRelax value="True" />
