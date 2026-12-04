@@ -358,12 +358,13 @@
     "atlas:script init failed: x"
    ]
   },
-  "^atlas:rebase Rd registry census: \\d+ root types with positions, depth \\d+, root types seen \\d+, ": {
+  "^atlas:rebase Rd registry: type index \\d+ types in \\d+ ms \\(\\d+ assemblies\\)$": {
    "match": [
-    "atlas:rebase Rd registry census: 14 root types with positions, depth 6, root types seen 212, objects 236000"
+    "atlas:rebase Rd registry: type index 4210 types in 37 ms (61 assemblies)"
    ],
    "noMatch": [
-    "atlas:rebase Rd registry census: cut short (900 ms), registry kept"
+    "atlas:rebase Rd registry census: 14 root types with positions, depth 6, root types seen 212, objects 236000",
+    "atlas:rebase Rd registry check: equal (registry 10 objects, full 10)"
    ]
   },
   "^atlas:rebase hub: RESULT PASS rebase slide -?\\d+ -?\\d+": {
@@ -526,14 +527,6 @@
     "atlas:rebase UH: WorldLotTree=1 LotEntries=1"
    ]
   },
-  "^atlas:rebase Rd registry census: cut short": {
-   "match": [
-    "atlas:rebase Rd registry census: cut short (900 ms), registry kept"
-   ],
-   "noMatch": [
-    "atlas:rebase Rd registry census: 14 root types with positions, depth 6, root types seen 212, objects 236000"
-   ]
-  },
   "^atlas:rebase verify: .*mismatches [1-9]": {
    "match": [
     "atlas:rebase verify: slots 4210, mismatches 3, physics drops 0"
@@ -675,7 +668,7 @@
      "^atlas:rebase RESULT PASS roundtrip step \\(32, 0\\)": 1,
      "^atlas:rebase verify: slots [1-9]\\d*, mismatches 0, physics drops 0$": 1,
      "^atlas:rebase hub: slide check: window x \\[[-\\d.]+, [-\\d.]+\\) z \\[[-\\d.]+, [-\\d.]+\\), Sims in the dropped column \\d+ \\(household scope 0\\)": 1,
-     "^atlas:rebase Rd registry census: \\d+ root types with positions, depth \\d+, root types seen \\d+, ": 1,
+     "^atlas:rebase Rd registry: type index \\d+ types in \\d+ ms \\(\\d+ assemblies\\)$": 1,
      "hub: .*black layer off \\(NoBlackLayer, normal path\\)": 4,
      "Rd cost: .*black layer 0 ms": 4,
      "Rd view: 0 in-view models .*late kinds: none": 4,
@@ -698,7 +691,6 @@
      "^atlas:script init failed: ": 0,
      "^atlas:rebase P3: .*, off: shape\\)": 0,
      "^atlas:rebase UH off: ": 0,
-     "^atlas:rebase Rd registry census: cut short": 0,
      "^atlas:rebase verify: .*mismatches [1-9]": 0,
      "^atlas:rebase hub: slide check: .*household scope [1-9]": 0,
      "hub: '[^']+' black layer (on|skipped)": 0,
@@ -814,7 +806,7 @@
      "^atlas:rebase RESULT PASS roundtrip step \\(32, 0\\)": 1,
      "^atlas:rebase verify: slots [1-9]\\d*, mismatches 0, physics drops 0$": 1,
      "^atlas:rebase hub: slide check: window x \\[[-\\d.]+, [-\\d.]+\\) z \\[[-\\d.]+, [-\\d.]+\\), Sims in the dropped column \\d+ \\(household scope 0\\)": 1,
-     "^atlas:rebase Rd registry census: \\d+ root types with positions, depth \\d+, root types seen \\d+, ": 1,
+     "^atlas:rebase Rd registry: type index \\d+ types in \\d+ ms \\(\\d+ assemblies\\)$": 1,
      "hub: .*black layer off \\(NoBlackLayer, normal path\\)": 4,
      "Rd cost: .*black layer 0 ms": 4,
      "Rd view: 0 in-view models .*late kinds: none": 4,
@@ -838,7 +830,6 @@
      "^atlas:script init failed: ": 0,
      "^atlas:rebase P3: .*, off: shape\\)": 0,
      "^atlas:rebase UH off: ": 0,
-     "^atlas:rebase Rd registry census: cut short": 0,
      "^atlas:rebase verify: .*mismatches [1-9]": 0,
      "^atlas:rebase hub: slide check: .*household scope [1-9]": 0,
      "hub: '[^']+' black layer (on|skipped)": 0,
@@ -972,7 +963,6 @@
      "^atlas:script init failed: ": 0,
      "^atlas:rebase P3: .*, off: shape\\)": 0,
      "^atlas:rebase UH off: ": 0,
-     "^atlas:rebase Rd registry census: cut short": 0,
      "^atlas:rebase verify: .*mismatches [1-9]": 0,
      "^atlas:rebase hub: slide check: .*household scope [1-9]": 0,
      "Edge hold: .*household=1 .*gave up": 0,
