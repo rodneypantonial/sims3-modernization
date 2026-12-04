@@ -179548,6 +179548,12 @@
     "save": "menu",
     "note": "NOT RUN (2026-12-05). Game 1 marks, game 2 born and filled; one non-household lot gets an object moved and turned by the harness, re-clouded, paged in (pose equal), re-clouded, saved (the save pages it in), reloaded; status compares classes and pose lines (class, position, forward) with the save.",
     "expect": "recloud move x1, recloud out same=0 x2, recloud in census=equal pose=equal x1, recloud save page-in x1, after the reload status reload equal 1 differs 0 ... pose equal 1 differs 0",
+    "regexCases": {
+      "recloud: move lot=0x[0-9A-F]{16} class [^ ]+ from .* turned": {
+        "match": ["recloud: move lot=0x0908001F397A8970 class SoilAutoPlantLime from 488.60,933.14 to 489.78,931.45 turned"],
+        "noMatch": ["recloud: move none placed (born baselines 6)"]
+      }
+    },
     "steps": [
       {
         "cmd": "game_state",
@@ -179735,13 +179741,27 @@
       {
         "cmd": "reflect_call",
         "args": {
-          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-          "args": [
-            "recloud-move"
-          ]
+          "path": "Ts3Fixes.Fixes.CloudedBornLeft"
         },
-        "mustMatch": "recloud: move lot=0x[0-9A-F]{16} class [^ ]+ from .* turned",
-        "note": "move and turn one object on an unchanged, re-cloudable born lot (as an NPC would): the id:class census stays equal to the born baseline, the page does not (§23.10)"
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-move"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "recloud: move lot=0x[0-9A-F]{16} class [^ ]+ from .* turned"
+            }
+          ],
+          "everyS": 10,
+          "maxS": 300,
+          "hollow": "no born lot accepted the harness move in 300 s (the last answer names each lot's skip reason)"
+        },
+        "note": "move and turn one object on an unchanged, re-cloudable born lot (as an NPC would): the id:class census stays equal to the born baseline, the page does not (§23.10). Polled (rc1e): a Sim routing past or an object in use refuses a lot for a moment; the op places once, a refused call changes nothing"
       },
       {
         "cmd": "reflect_call",

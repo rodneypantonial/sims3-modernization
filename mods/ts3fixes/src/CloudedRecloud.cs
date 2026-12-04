@@ -1063,21 +1063,33 @@ namespace Ts3Fixes
 
         // harness: move and turn one object on an unchanged born lot RecloudDecide accepts (as an NPC would): the census stays
         // equal to the born baseline, the page does not (§23.10 moved-object case). Household lots are refused by RecloudDecide.
+        // rc1e: every lot can be refused for a moment (a Sim routing past, an object in use); the "none placed" answer names each
+        // lot's reason so the repro's poll (until matches) and the log show what blocked it.
         static string RcMove()
         {
             if (!RecloudOn() || !RcNative()) return "recloud: REFUSED switch or native off";
+            List<string> skips = new List<string>();
             foreach (KeyValuePair<ulong, List<string>> e in new List<KeyValuePair<ulong, List<string>>>(sRcBorn))
             {
                 Lot lot = LotManager.GetLot(e.Key);
-                if (lot == null || lot.Household != null || CbIndex(e.Key) >= 0 || sRcMoved.ContainsKey(e.Key)) continue;
+                string skip = lot == null ? "no lot" : lot.Household != null ? "household" : CbIndex(e.Key) >= 0 ? "clouded" : sRcMoved.ContainsKey(e.Key) ? "moved" : null;
+                if (skip != null) { skips.Add(e.Key.ToString("X16") + " " + skip); continue; }
                 List<ulong> ids = new List<ulong>();
-                if (!RecloudCore.SameLines(RcCensus(e.Key, ids), e.Value)) continue;
-                try { if (CloudedCore.RecloudDecide(RcFacts(lot, ids)) != CloudedCore.kCloudable || RcObjectsRefusal(lot, ids) != null) continue; } catch (Exception) { continue; }
+                if (!RecloudCore.SameLines(RcCensus(e.Key, ids), e.Value)) { skips.Add(e.Key.ToString("X16") + " census differs"); continue; }
+                try
+                {
+                    int d = CloudedCore.RecloudDecide(RcFacts(lot, ids));
+                    string obj = d == CloudedCore.kCloudable ? RcObjectsRefusal(lot, ids) : null;
+                    if (d != CloudedCore.kCloudable || obj != null) { skips.Add(e.Key.ToString("X16") + " " + (obj ?? CloudedCore.Name(d))); continue; }
+                }
+                catch (Exception x) { skips.Add(e.Key.ToString("X16") + " threw " + x.GetType().Name); continue; }
+                int tried = 0;
                 foreach (ulong o in ids)
                 {
                     IScriptProxy p = Simulator.GetProxy(new ObjectGuid(o));
                     GameObject g = p == null ? null : p.Target as GameObject;
                     if (g == null || g is Sim || g.Parent != null || g.InUse || !(g.LotCurrent == lot)) continue;
+                    tried++;
                     Vector3 was = g.Position, fwd = g.ForwardVector;
                     bool placed = false;
                     try { placed = GlobalFunctions.PlaceAtGoodLocation(g, new World.FindGoodLocationParams(was + new Vector3(1.5f, 0f, 0f)), false); } catch (Exception) { }
@@ -1094,8 +1106,11 @@ namespace Ts3Fixes
                     DiagLine(r);
                     return r;
                 }
+                skips.Add(e.Key.ToString("X16") + " no free object placed (tried " + tried + ")");
             }
-            return "recloud: move none placed (born baselines " + sRcBorn.Count + ")";
+            string none = "recloud: move none placed (born baselines " + sRcBorn.Count + ") skips " + string.Join("; ", skips.ToArray());
+            DiagLine(none);
+            return none;
         }
 
         // re-clouded lots still out plus their page-in checks not finished (harness until: 0)
