@@ -8149,6 +8149,15 @@ Update 2026-11-29 (Rodney): ErrorTrapSpread is slow by design (a small per-tick 
 | I-659-6 | 370 §2 | Situations (`Situation.sAllSituations`, abstract `Lot`), roles (`RoleGivingObject` lot; tourists are `RoleTourist`) and service requests (`Service.IsServiceRequested`) are every script source that sends a Sim to a lot with no Sim present; open-hours venues without one need no rule | decompiled Sims3GameplaySystems read (sources verified, completeness inferred); answers I-659-4 | census API 2 on SV + BP: lots with reason 19 load and nothing else routes into a cloudable lot before its page-in (P2 queue) | no route into a born lot from another script source | a source found = add it to `CldScriptRefs` | inferred |
 | I-659-7 | 370 §4.2 | Refilling a born lot from a changed world file gives the lot a new game would get (EA fills a never-seen lot from the world file the same way) | design read of Atlas born.inl BP-1 page-in (world file as page) | P2 manual case: change the world file, reload, lot objects = a new game's | counts match a new game | lot differs = keep manifest, notice | inferred |
 
+## 660. Clouded P2 native born core in ts3native (2026-12-04, docs/370 §9; built, selftested, not run)
+
+| ID | Doc | Claim | Basis | Check | Pass | Fail | Status |
+|---|---|---|---|---|---|---|---|
+| I-660-1 | 370 §9 | Atlas born.inl's addresses (slot 0x0106528C = 0x00C70320, lot vtable 0x01065268, package vtable 0xFB2600, script context vtable 0x01043F8C, table group 0xF0B54D, fix-up 0xAB5130) are valid unchanged for ts3native on Steam 1.67 | same exe; Atlas static reads (docs/016, docs/036), carried over, not re-read in this lane | `clouded-p2-1204` start line "read back ok" + born page-ins with census=ok | slot swapped, counts match | swap refused or census differs | inferred |
+| I-660-2 | 370 §9 | Lot type 0 (residential) loads empty and pages in from the world file like a community lot when the skip-list row is flagged vacant | Atlas only skipped type 1; same lot class and load path | P2 queue vacant job with `kCloudedVacant` | count and census match | partial lot or script error | inferred |
+| I-660-3 | 370 §9 | `EventTracker` `kMovedIntoLot` is sent inside `Lot.MoveIn` after `mHousehold` is set and before household objects reach the lot, so a synchronous page-in there finds the lot empty | decompiled `Lot.MoveIn(Household, bool)` order; dispatch timing of `SendEvent` not read | forced move-in repro | page-in rc 0 | rc -7 (foreign) | inferred |
+| I-660-4 | 370 §9 | Game guid + clock ticks identify a saved state (Save As and backups of the same state share them), so manifests keyed by them match the save being loaded | Atlas born.inl matched guid + ticks under a save key | save mid-fill then reload | manifest-read exact | nearest earlier or missing | inferred |
+
 ## 951. Far call surface: what the forward targets answer today (2026-11-29, docs/900; interface only, not built)
 
 | Id | Doc | Claim | Evidence so far | Test | Pass | Fail | Status |

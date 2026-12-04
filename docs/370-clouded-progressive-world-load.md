@@ -211,3 +211,13 @@ P3 and the Atlas handshake PR. Reason: the Atlas native half is not a self-conta
 an include of `pagedlots.cpp` (918) and uses its page-in `In()`, `OpenPackage`, `ScriptCtx`, `FindLot`, `Root()`,
 the probe's internal-call registration and loader A (`loadera.inl`, 569); moving it is a ~2,100-line native port that
 needs its own lane. Plan and order: `docs/handoff/clouded-p2-native-1204.md`.
+
+Third agent (2026-12-04): native core built, default off: `native/ts3native/clouded.cpp` (`[Clouded] Born=0`,
+`Verbose=0`; Steam 1.67 only; needs `[SaveWrite] Enabled=1`), the `ts3native_clouded` export (Abi 1), the skip thunk on
+slot `0x0106528C`, the world-file page-in (Atlas `In()` born path), refill from the current world file when it changed,
+residential rows flagged vacant, and the save manifest sidecar `ts3native\lw\clouded\<world key>\<game guid>\born.<ticks>.txt` (written by `SaveGameHook` after a save with result 0; newest 5; ledger). Keyed by game guid + clock ticks
+instead of the save key: the native save hook cannot rebuild ts3fixes' save id key (I-660-4). Selftest `clouded-test.h`
+(`selftest.exe --clouded`), mutation proofs on the active-lot refusal and the reload plan. Build `native.clouded-p2-1204`.
+Atlas is unchanged (12-10 release guard); switch-over: `docs/handoff/clouded-atlas-switch-1204.md`. NOT built: ts3fixes
+`cloudedborn` (mark, page-ins, vacant force-loads), queue `clouded-p2-1204`, P3: `docs/handoff/clouded-p2-managed-1204.md`.
+Ledger §660.
