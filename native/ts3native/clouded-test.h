@@ -33,6 +33,8 @@ static void TestClouded() {
     // reload plan: same file = born (0); changed size, changed time, unreadable or unknown size = refill (1), never empty
     assert(ClReloadPlan(10, 20, true, 10, 20) == 0 && ClReloadPlan(10, 20, true, 11, 20) == 1 && ClReloadPlan(10, 20, true, 10, 21) == 1);
     assert(ClReloadPlan(10, 20, false, 10, 20) == 1 && ClReloadPlan(0, 0, true, 0, 0) == 1);
+    // an unsaved new game has no guid: Open reports no born lots (0, the mark runs) instead of -1 (no mark, clouded-p2-1204 marks 0)
+    assert(ClNoGameYet(0) && !ClNoGameYet(0x1234));
     const char* lg = "Sunset_Valley.world 0000000000000001\r\nRiverview.world 0000000000000002\n";
     assert(ClLedgerHas(lg, strlen(lg), "Riverview.world 0000000000000002") && ClLedgerHas(lg, strlen(lg), "Sunset_Valley.world 0000000000000001"));
     assert(!ClLedgerHas(lg, strlen(lg), "Riverview.world 000000000000000") && !ClLedgerHas(lg, strlen(lg), "Valley.world 0000000000000001"));

@@ -633,9 +633,15 @@ static void ClSavePost(DWORD result) {
 }
 
 // a load from a save: the manifest of this game and clock time fills the set. -2 = manifests should exist, none usable
+// a game never saved has no guid yet: no manifest and no ledger line can exist, so a first-visit load has no born lots (0), the mark may run
+static bool ClNoGameYet(ClU64 guid) { return guid == 0; }
 static int ClOpenImpl() {
     if (!g_clLive) return -1;
+    // one line per world load: the thunk's refusal reasons (1 world manager busy, 2 not a lot, 3 active lot, 4 script state, 5 no world-file source, 6 not listed, 10 lot type)
+    Log("clouded: born open guid=%s set=%d thunk why [1 %ld, 2 %ld, 3 %ld, 4 %ld, 5 %ld, 6 %ld, 7 %ld, 8 %ld, 9 %ld, 10 %ld] skipped %ld calls %ld", g_clGuid ? "yes" : "none", g_clSetN,
+        g_clWhy[1], g_clWhy[2], g_clWhy[3], g_clWhy[4], g_clWhy[5], g_clWhy[6], g_clWhy[7], g_clWhy[8], g_clWhy[9], g_clWhy[10], (long)ts3native_clouded.skipped, (long)ts3native_clouded.calls);
     if (g_clSetN) return g_clSetN;  // a first-visit load: the thunk filled the set
+    if (ClNoGameYet(g_clGuid)) return 0;
     wchar_t dir[MAX_PATH], pat[MAX_PATH], f[MAX_PATH];
     if (!ClDir(dir)) return -1;
     _snwprintf_s(pat, MAX_PATH, _TRUNCATE, L"%s\\born.*.txt", dir);
@@ -711,7 +717,9 @@ static int ClMarkImpl(int op, ClU64 id, DWORD count, DWORD census, DWORD worth, 
     if (op == 0) {
         g_clMarkN = 0, g_clMarkFor[0] = 0;
         const DWORD lot = ClFindLot(id);
-        return lot && ClSource(lot, g_clMarkFor) ? 0 : -1;  // a save load has no world-file source: no mark
+        const int ok = lot && ClSource(lot, g_clMarkFor);
+        if (!ok) Log("clouded: born mark-refused lot=0x%016I64X found=%d (a save load has no world-file source: no mark)", id, lot ? 1 : 0);
+        return ok ? 0 : -1;  // a save load has no world-file source: no mark
     }
     if (op == 4) {
         wchar_t pat[MAX_PATH], f[MAX_PATH];
