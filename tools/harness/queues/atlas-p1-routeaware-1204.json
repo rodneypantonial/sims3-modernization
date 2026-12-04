@@ -3,7 +3,7 @@
   "agentPackage": "game-copy/ts3agent.package.m1203n",
   "stopQueueOnFail": false,
   "regexCases": {
-    "^paged lots: probe on \\(Probe=1, FarM=250\\), 26 internal calls registered, ": {
+    "^paged lots: probe on \\(Probe=1, FarM=250\\), 28 internal calls registered, ": {
       "match": [
         "paged lots: probe on (Probe=1, FarM=250), 28 internal calls registered, command file atlas-cmd.txt next to the asi"
       ],
@@ -329,7 +329,7 @@
           "Rings.CrossGate": 1
         },
         "logRequire": {
-          "^paged lots: probe on \\(Probe=1, FarM=250\\), 26 internal calls registered, ": 1,
+          "^paged lots: probe on \\(Probe=1, FarM=250\\), 28 internal calls registered, ": 1,
           "^paged lots: RouteAware=1 \\(docs/020 12: route-aware page-out, needs \\[Rings\\] CrossGate=1\\)$": 1,
           "^p1 routeaware routeaware-1 on \\(needs \\[Rings\\] CrossGate=1 for its route records\\)$": 1,
           "^atlas:fog gate fog-1 hooks sim in": 1,
@@ -398,7 +398,7 @@
           "Rings.CrossGate": 1
         },
         "logRequire": {
-          "^paged lots: probe on \\(Probe=1, FarM=250\\), 26 internal calls registered, ": 1,
+          "^paged lots: probe on \\(Probe=1, FarM=250\\), 28 internal calls registered, ": 1,
           "^paged lots: RouteAware=1 \\(docs/020 12: route-aware page-out, needs \\[Rings\\] CrossGate=1\\)$": 1,
           "^p1 routeaware routeaware-1 on \\(needs \\[Rings\\] CrossGate=1 for its route records\\)$": 1,
           "^atlas:fog gate fog-1 hooks sim in": 1,
@@ -465,7 +465,7 @@
           "Rings.CrossGate": 1
         },
         "logRequire": {
-          "^paged lots: probe on \\(Probe=1, FarM=250\\), 26 internal calls registered, ": 1,
+          "^paged lots: probe on \\(Probe=1, FarM=250\\), 28 internal calls registered, ": 1,
           "^paged lots: RouteAware=1 \\(docs/020 12: route-aware page-out, needs \\[Rings\\] CrossGate=1\\)$": 1,
           "^p1 routeaware routeaware-1 on \\(needs \\[Rings\\] CrossGate=1 for its route records\\)$": 1,
           "^atlas:fog gate fog-1 hooks sim in": 1,
@@ -532,7 +532,7 @@
           "Rings.CrossGate": 1
         },
         "logRequire": {
-          "^paged lots: probe on \\(Probe=1, FarM=250\\), 26 internal calls registered, ": 1,
+          "^paged lots: probe on \\(Probe=1, FarM=250\\), 28 internal calls registered, ": 1,
           "^paged lots: RouteAware=1 \\(docs/020 12: route-aware page-out, needs \\[Rings\\] CrossGate=1\\)$": 1,
           "^p1 routeaware routeaware-1 on \\(needs \\[Rings\\] CrossGate=1 for its route records\\)$": 1,
           "^atlas:fog gate fog-1 hooks sim in": 1,
@@ -596,7 +596,7 @@
           "Rings.CrossGate": 1
         },
         "logRequire": {
-          "^paged lots: probe on \\(Probe=1, FarM=250\\), 26 internal calls registered, ": 1,
+          "^paged lots: probe on \\(Probe=1, FarM=250\\), 28 internal calls registered, ": 1,
           "^paged lots: RouteAware=1 \\(docs/020 12: route-aware page-out, needs \\[Rings\\] CrossGate=1\\)$": 1,
           "^p1 routeaware routeaware-1 on \\(needs \\[Rings\\] CrossGate=1 for its route records\\)$": 1,
           "^atlas:fog gate fog-1 hooks sim in": 1,
