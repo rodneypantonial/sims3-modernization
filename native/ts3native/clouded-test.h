@@ -43,6 +43,18 @@ static void TestClouded() {
     // objects already on a born lot: none, or exactly the announced terrain ponds (Mark 5); anything else stays -7
     assert(ClBeforeOk(0, 0) && ClBeforeOk(0, 2) && ClBeforeOk(2, 2) && !ClBeforeOk(1, 0) && !ClBeforeOk(1, 2) && !ClBeforeOk(3, 2) && !ClBeforeOk(-1, 0));
     assert(ClMarkImpl(5, 0x77, 2, 0, 0, 0) == 0 && g_clPreId == 0x77 && g_clPreN == 2);
+    {  // docs/370 §19 manifest rows: every lot still born is written (rerun11 dropped two pond lots, count 1, not yet foreign);
+        // objects on it are of another source (flagged foreign), a lot not found is dropped; the reload takes empty or foreign rows
+        DWORD f = CL_VACANT;
+        assert(ClManifestRow(0, &f) && f == CL_VACANT);                              // empty: written, not foreign
+        assert(ClManifestRow(1, &f) && f == (CL_VACANT | CL_FOREIGN));               // pond only, before any -7: written foreign
+        f = CL_FOREIGN, assert(ClManifestRow(3, &f) && f == CL_FOREIGN);              // already foreign (a -7 ran)
+        f = 0, assert(!ClManifestRow(-1, &f) && f == 0);                              // lot not found: dropped
+        f = CL_FOREIGN, assert(ClReloadTakes(0, &f) && f == 0);                       // empty in the save: taken, foreign cleared
+        f = CL_FOREIGN, assert(ClReloadTakes(1, &f) && f == CL_FOREIGN);              // the saved pond: taken, layer loads beside it
+        f = 0, assert(!ClReloadTakes(5, &f) && !ClReloadTakes(-1, &f));               // filled after an earlier manifest / gone: kept as saved
+        f = CL_VACANT, ClManifestRow(1, &f), assert(ClReloadTakes(1, &f));            // write then read: the rerun11 lot comes back born
+    }
     g_clPreId = 0, g_clPreN = 0;
     // an unsaved new game has no guid: Open reports no born lots (0, the mark runs) instead of -1 (no mark, clouded-p2-1204 marks 0)
     assert(ClNoGameYet(0) && !ClNoGameYet(0x1234));

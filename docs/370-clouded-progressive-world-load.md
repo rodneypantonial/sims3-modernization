@@ -594,3 +594,41 @@ lot in with `census=equal` (WeatherStone lot `0xF57B0023FE0B9190` included, §17
    reload the `CloudedBornLeft` poll (path `""`) and `status left 0`. Queue `clouded-p2-rerun11-1204` (rerun10 + p2l + require
    `cloudedborn: hold left [1-9]`). Dry-run clean, NOT RUN. Open: a must-load near a household Sim could still page every
    born lot in before the save (rerun10: only 1 of 6 was must-load); the pre-save `left [1-9]` check FAILs that run as hollow.
+
+## 19. Rerun11: two pond lots left out of the manifest came back with only their pond (2026-12-04, triage, static)
+
+Log: `probe-out/queue/clouded-p2-rerun11-1204-2026-12-04-sv-clouded-p2-1421-ts3native.log`. The save landed mid-fill as §18
+designed (`hold left 6`, `status left 4` before the save). FAIL: `roundtrip listed 6 equal 4 differs 2 pending 0
+[0x0908001D21C2C960 objects 1/54 census 107acca7/9c2184e9; 0x0908001D2809F2B0 objects 1/46 census 107acca7/b6d96cb8]`.
+
+1. **Cause [verified, log + code].** 4 lots were born at the save, but `clouded: born manifest-written lots=2`. `ClManifestWrite`
+   kept a set lot only when it held 0 objects or was flagged foreign. The two failing lots are fishing parks whose marked classes
+   include one `LotPond` each: the terrain pond is made outside the object layer, so it is on the lot while it is born (§16). The
+   foreign flag is set only by a page-in attempt that ends -7; with the fill held, no attempt ran, so the lots were count 1, not
+   foreign, and left out. EA saved them with only the pond, the reload (`manifest-read lots=2 of 2`) did not list them, and they
+   stayed as saved. Census `107acca7` is not the empty lot (that is `811c9dc5`, §14): it is FNV-1a over exactly one class
+   `Sims3.Gameplay.Pools.LotPond` [verified, hash computed]. The 2 listed lots (0 objects) paged in `census=equal`.
+2. **Answers to the brief.** The manifest was written and read; the 2 lots did not match it because the write rule dropped them;
+   the refill itself works (the 2 listed lots and every rerun9/10 pond lot), and EA's save record does not win over a refill.
+3. **Fix (native.clouded-p2g-1204).** A lot still in the set never had its object layer loaded: `ClPageInImpl` refuses -7 before
+   the load, and `ClDoneImpl` takes the lot out on any other end. So everything on it is not world-file content (terrain ponds,
+   `EnsureLotObjects` placeholders, script spawns). `ClManifestRow`: every set lot found in the world is written, flagged foreign
+   when it holds objects; a lot not found is dropped. `ClReloadTakes` (the old reload rule, now a function): a listed lot is taken
+   when empty (foreign cleared) or foreign; a non-foreign listed lot with objects (filled after an earlier manifest) stays as
+   saved. On the reload the lot holds its saved pond, native page-in returns -7, the managed -7 path (`CbClearEnsure`: placeholders
+   destroyed, ponds and spawns kept, `Mark` op 5) loads the world file next to them: the same path as a fresh game (§16, §17).
+4. **Design choice: manifest, not fill-before-save.** Paging every born lot in before EA writes would also be correct, but it
+   costs the save time of every pending lot (rerun10: 6 lots, 16-35 ms each plus the script-init passes; a big world holds
+   hundreds) and takes the gain away from the next load, which is the point of clouded load. The manifest path is the recorded
+   design (§4, §10, Dalexlol #902 rule "skip only a lot equal to the world file that the save wrote empty": a born lot is never
+   changed by the player, its only objects are ones EA or script makes again), and the fix is one rule. The EA save holds no
+   mod data: the lot is saved as it is in memory (pond or placeholders only); the sidecar names it. A save loaded without the mod
+   keeps those lots as saved (EA-valid, no layer content): unchanged from §4, Rodney's accepted trade.
+5. **Household.** Household lots are never born (rule order in `CloudedCore.Decide`), so they never reach the manifest; the
+   managed -7 path also refuses any lot with a household.
+6. **Tests.** Native selftest `clouded-test.h` (manifest rows + reload rule, write-then-read of the rerun11 lot). Mutations, each
+   FAILs the selftest: the old write rule (count > 0 not foreign = dropped), no foreign flag on write, a lot not found written,
+   reload takes a non-foreign lot with objects, reload keeps the foreign flag on an empty lot.
+
+Queue `clouded-p2-rerun12-1204` = rerun11 with `native.clouded-p2g-1204` (ts3fixes `clouded-p2l-1204` unchanged). Dry-run clean,
+NOT RUN. Pass proof: `roundtrip ... differs 0 pending 0` after a save made with born pond lots.

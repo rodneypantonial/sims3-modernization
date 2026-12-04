@@ -626,13 +626,29 @@ static void ClSavePre() {  // empty born lots get imposter-dirty lot+0xBA 0 for 
     } __except (ClFault(GetExceptionInformation())) {
     }
 }
+// docs/370 §19: a lot still in the set never had its object layer loaded (-7 refuses before the load, any other end takes it out),
+// so whatever is on it is not world-file content: terrain ponds, EnsureLotObjects placeholders, script spawns. It goes in the
+// manifest whatever its count, flagged foreign when it holds objects, so the reload pages the world file in next to them.
+// rerun11: two pond lots (1 LotPond each, census 107acca7) held by `hold` were left out (count 1, not yet foreign) and came back
+// with only their pond. A lot not found (-1) is dropped.
+static bool ClManifestRow(int objects, DWORD* flags) {
+    if (objects < 0) return false;
+    if (objects > 0) *flags |= CL_FOREIGN;
+    return true;
+}
+// the reload side: a listed lot is taken when empty, or when it was written foreign (its saved objects are of another source);
+// a non-foreign listed lot that now holds objects was filled after the manifest (an earlier manifest) and stays as saved
+static bool ClReloadTakes(int objects, DWORD* flags) {
+    if (objects == 0) return *flags &= ~CL_FOREIGN, true;
+    return objects > 0 && (*flags & CL_FOREIGN);
+}
 static int ClManifestWrite() {
     ClLot keep[CL_MAX];
     int n = 0;
     for (int i = 0; i < g_clSetN; i++) {
         const DWORD lot = ClFindLot(g_clSet[i].id);
-        const int c = lot ? ClLotObjects(lot) : -1;
-        if (c == 0 || (c > 0 && (g_clSet[i].flags & CL_FOREIGN))) keep[n++] = g_clSet[i];
+        ClLot row = g_clSet[i];
+        if (ClManifestRow(lot ? ClLotObjects(lot) : -1, &row.flags)) keep[n++] = row;
     }
     wchar_t dir[MAX_PATH];
     // a save with no empty born lot still writes a 0-lot manifest when the ledger lists this game, so its load never falls back
@@ -732,8 +748,7 @@ static int ClOpenImpl() {
         const DWORD lot = ClFindLot(lots[i].id);
         const int c = lot ? ClLotObjects(lot) : -1;
         if (plan == 1) lots[i].flags |= CL_REFILL;
-        if (c == 0) lots[i].flags &= ~CL_FOREIGN, g_clSet[g_clSetN++] = lots[i];
-        else if (c > 0 && (lots[i].flags & CL_FOREIGN)) g_clSet[g_clSetN++] = lots[i];
+        if (ClReloadTakes(c, &lots[i].flags)) g_clSet[g_clSetN++] = lots[i];
         else if (c > 0) notEmpty++;
         else gone++;
     }
