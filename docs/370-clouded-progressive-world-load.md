@@ -858,3 +858,40 @@ Fix (ts3fixes.clouded-p2t-1205, `CloudedCore` api 7): (1) `Houseboat` and `Gangw
 +6 checks + a source check (replay, wait, finish order); mutations (Gangway pin dropped, wait always true, wait line removed) each
 FAIL. Harness: BP and IP jobs no longer require the SV-only lots `0x0908001FDB5CDC40` / `0xF57B0023FE0B9190` (rerun3 listed them
 in the FAIL). Queues `clouded-bp-rerun5-1205` (bp + ip) and `clouded-p2-rerun18-1205` (sv), NOT RUN.
+
+## 31. Stairs (and Pool) twins: the lot load's build managers make them on a born lot (2026-12-05, static + logs, built, not run)
+
+Evidence: `probe-out/queue/clouded-bp-rerun3-1205-*-ts3native.log` (BP, IP) and `clouded-p2-rerun16-1205-*-sv-clouded-p2-2038-ts3native.log`
+(SV, 17 marked lots, round trip `equal 6 differs 11`).
+
+1. **The pre-page-in objects are architecture objects, not script spawns** [verified, logs]: every `kept` line over the three
+   worlds lists only `Stairs` (BP+IP 29 lots, SV 9), `Pool` (1 each) and the forced `WeatherStone` (2). A lot marked with
+   `Stairsx3` (vanilla count 119) reads `pagein-native ... objects=123 vanilla=119` right after the page-in with `kept ... Stairsx3,Pool`:
+   the layer brought its full 119 including its own 3 Stairs and Pool, so the 4 pre-existing ones are additions. In a vanilla load
+   the count is 119, so whatever creates them does not run when the layer brought them. SV round trip: every listed `differs` lot
+   reads `objects now/vanilla` + exactly its kept `Stairs` count (e.g. `0x6C11001AF257C5D0` 180/175 with `Stairsx5`); after the
+   reload the kept list is gone (cleared at world load) and the saved twins count as lot content. SV does have stairs lots (7).
+2. **Who makes them** [verified for the call order, inferred for the Stairs creator]: `Lot_FinishLoad 0xACF170` runs
+   `Lot_LoadObjectLayer 0xACE0D0` (our born skip is its slot +0x24 call) and then, still in the lot load, the per-lot managers:
+   `+0x298 0xB552B0` (partition / rooms), `+0x2D8 0xC09FC0`, `+0x2BC 0xB6E4F0 -> 0xB6D8F0` (pool manager: `Lot/PoolManager/existingPoolObjects`,
+   creates `PoolHelper` / `PoolLadder` objects), `+0x2C0 0xB587D0 -> 0xB57F20` (platform manager: `existingPlatformObjects`; per
+   record looks the stored object up and creates one when the lookup fails), `+0x2E4`, then `+0x2C8 0xB675F0` (pond manager). The
+   managers keep a record per architecture element and create the object when it is missing, so with the layer skipped they make
+   fresh Stairs / Pool objects; the page-in calls only slot +0x24 and does not rerun them, so the layer's copies are extra. Which
+   manager makes `Stairs` (the modular stairs data) was not pinned (REA was down; headless decompile of the five managers only):
+   [inferred] the same create-if-missing pattern, by the count evidence in 1. Not a WorldBuilderData step and not EA script: the
+   objects exist before script init of the layer and in the born new game before any world-start initializer could add them.
+3. **Which copy stays** [inferred]: the pre-existing object is the one the manager's record now points to (it made it), so it is
+   kept; the layer's copy at the same spot is the duplicate. Destroying the pre-existing one instead would leave the record on a
+   dead object (the manager does not run again).
+
+Fix (ts3fixes.clouded-p2u-1205, `CloudedCore` api 8): `CbClearEnsure` no longer treats `Stairs` / `Pool` (`is` checks) as kept
+spawns: they are lot content (counted, census, never moved by `CbSettleKept`), recorded per lot (`arch lot=.. objects=N` line).
+`CbRunChecks`, before the replay: `CbDropArchTwins` pairs each pre-existing object with one layer object of the same class at the
+same spot (`CloudedCore.ArchTwins`: x/y/z within 0.05 m, same level, each pairs once) and destroys the layer copy (`arch-twins
+lot=.. arch=N layer=M dropped=D busy=B`); the check then waits until the dropped copies left the lot (same wait as the data
+objects). An unpaired or in-use copy stays and the check reads `differs` (fails closed); the lot is never a household's (the mark
+refuses those; the drop checks `Household == null` again). Selftest cloudedcensus +6 `ArchTwins` cases + a source check (drop
+before the replay, wait, architecture objects not kept); mutations (pair-once dropped, 1 m tolerance) FAIL. Queues
+`clouded-bp-rerun6-1205` (bp + ip) and `clouded-p2-rerun19-1205` (sv) = rerun5 / rerun18 on p2u (native p2h unchanged): require
+one `arch-twins ... dropped>=1 busy=0` line, forbid `busy>=1`; the twins, differs and round-trip `differs [1-9]` forbids stay. NOT RUN.
