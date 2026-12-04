@@ -799,3 +799,26 @@ Built (`CloudedReplay.cs`, `CloudedCore.PinLifted`, `CloudedCensus.CldPinOf`, `C
 
 Selftest cloudedcensus +5 checks (`PinLifted`, flag bits); mutation (world builder lifted without `HasData`) 2 FAIL. Native selftest
 +1 block (mark keeps bits 2|8 only). Not yet done (handoff): native build + ts3fixes registration, queue `clouded-bp-rerun2-1205`. Built 2026-12-05: native.clouded-p2h-1205 (selftest ok, sha ca6d2cde28e2), ts3fixes.clouded-p2q-1205 (kCloudedBorn, kCloudedVacant True), queue `clouded-bp-rerun2-1205` (bp + ip, marks >= 1 on both, replay read-back and no-threw regexes), NOT RUN. cloudedcensus run.ts also pins the replay step order by source text (mutation: dropping the door/light LoadWorldBuilderData step FAILs).
+
+## 28. Rerun2 marked 0 on both worlds: the mark ran before EA's world-start steps (2026-12-05, triage, static)
+
+`clouded-bp-rerun2-1205` (native.clouded-p2h-1205 + ts3fixes.clouded-p2q-1205, switches read back on: `ts3fixes: settings on: ...
+kCloudedBorn, kCloudedVacant`): `clouded: born mark-written lots=0` and `cloudedborn: hold left 0` on Bridgeport and Isla Paradiso.
+The per-lot `refused` lines still list `pins: world builder data`; the mark summary still counts it (IP `pin world builder data 49`,
+`pin rabbit hole 7`; BP sole-pin lots unchanged from §26). Counter/Bed/TV pins no longer show: those lifts are unconditional.
+The read-back `cloudedborn: mark replays world-builder data ...` had 0 lines: it went only to the 40-line ring, not ts3native.log.
+
+Cause [verified, decompiled Sims3GameplaySystems]: the mark ran from `World.OnWorldLoadFinishedEventHandler`. EA's own handler
+there (`ToInWorldState.OnWorldLoadFinished`) only queues the scene-ready task that later enters `InWorldState`, whose `Startup`
+runs the `PostWorldInitializers` (`WorldBuilderData.StartupBegin` first, `StartupComplete` last). So at mark time the
+StartupComplete hook had not run, `sCbWbData` was -1 and `CloudedCore.PinLifted("world builder data", false, ...)` kept the pin on
+every load. Our bug: the lift was wired, but read a value set later than its only reader.
+
+Fix (ts3fixes.clouded-p2r-1205, commit 6443aaaee): the world-loaded handler only flags the mark (`sCbMarkPending`, cleared on quit);
+`WbCompleteHook` reads `HasData`, runs EA's body, then runs the mark. The mark now records each lot after every world-start fixup
+(data objects destroyed, LoadWorldBuilderData applied), the same state the §27 page-in replay rebuilds, so the class check compares
+like with like. The read-back line also goes to ts3native.log. Rules and household exemptions unchanged. Selftest cloudedcensus:
+mark-timing source check (HasData, then EA body, then mark; no mark in CbWorldLoaded); mutation (mark back in the world-loaded
+handler) FAILs. Queue `clouded-bp-rerun3-1205` (bp + ip), dry-run clean. Expected [inferred, §26/§27]: BP up to 8 lots, IP up to
+46 (lots held only by world-builder data); lots that also hold a rabbit hole, role giver, vehicle or NPC home stay refused.
+Isla Paradiso's ErrorTrap ScriptError (destroyed doors found) is a correction log with 0 lots clouded: not ours.
