@@ -936,3 +936,32 @@ objects' classes were not logged].
 exercised by that object, and `kept lot= spawns=[1-9]` still has to fire in the log); otherwise it places the stone as before.
 Household lots stay skipped. Regex unchanged (it already matches); a regexCase for the `existing` line was added.
 Queue `clouded-bp-rerun8-1205` (BP + IP, NOT RUN). IP job of rerun6 was still running at write time (not read).
+
+## 35. IP rerun6: two round-trip lots; one is §33's case, one names no class (2026-12-05, triage, diag build, not run)
+
+Evidence: `probe-out/queue/clouded-bp-rerun6-1205-2026-12-04-ip-clouded-p2u-2142-ts3native.log` (native p2h + ts3fixes p2u, switches
+read back on). Every step passed but the round trip: `roundtrip listed 24 equal 22 differs 2 pending 0 [0x08F3005343EB3F30 objects
+113/105 census 9cb15388/22dd2f18; 0x08F30052956C2A80 objects 56/57 census 29a6b994/29a6b994]`.
+
+1. **`0x08F30052956C2A80` (56/57, census equal) is the §33 case, fixed in p2v** [verified, log arithmetic]. The stone lot paged in
+   again after the reload (game 3): `kept lot=.. spawns=1 hidden=2 classes WeatherStone`, `pagein-native .. objects=61 vanilla=57`,
+   `kept-settle .. moved=0 stuck=1 twins=0`, `pagein .. why=fill rc=0 .. census=equal`; the round trip read 56 = native 59 - stone 1
+   - hidden 2 (p2u's page-in snapshot). Script then saw 58 non-Sim objects, so `HiddenNow(2, 59, 58)` = 1 and the count is 57:
+   equal. No new code.
+2. **`0x08F3005343EB3F30` (113/105, census differs): the extra classes are not in the log** [verified that they cannot be read;
+   cause inferred]. The lot (vacant residential, 2 stories, a `StaircaseSpiralClassic`, `Stairsx2`) paged in at the start of game 2
+   (`why=play flow`): `arch lot=.. objects=2 classes Stairsx2`, `pagein-native .. objects=108 vanilla=105`, `arch-twins .. arch=2
+   layer=5 dropped=2 busy=0`, then `differs .. objects=106/105 .. diff extra WorldBuilderData+WorldBuilderDataObject` at
+   `passes=120` (the §30 wait cap, as on 11 other lots that round-tripped equal). Nothing names it in game 3: the round trip prints
+   counts and hashes only, the mark's class list was dropped after the page-in check, and the 470-char log cap cut the class
+   lists. Two facts point at the twin drop: `layer=5` against a vanilla `Stairsx2` (3 layer `Stairs` without a pre-existing twin;
+   the other spiral lot `0x08F30052D7B71A60` read `arch=3 layer=4`) and the lot being the only paged-in one that differs.
+   `StaircaseSpiral*` derives from `GameObject`, not `Stairs` (no architecture class here). [inferred, docs/51 I-660-16] the
+   unpaired layer `Stairs` ride into the save and come back with copies on the reload; spawner products, a household move-in and
+   data objects are not ruled out. No exact fix without the class names (a guess could hide a real difference).
+3. **Diag build (ts3fixes.clouded-p2x-1205, commit 5b9eeed06, `--on kCloudedBorn,kCloudedVacant`, builds.json read-back
+   true/true)**, no behaviour change: the mark's classes stay for the session (cleared at the next mark); `CbRoundTrip` logs
+   `roundtrip-diff lot=0x.. objects a/b diff <ClassDiff>` per differing lot; `arch-twins` appends `unpaired <Class@L<level>>` for
+   layer copies with no pre-existing twin. Selftest cloudedcensus source check; mutation (the page-in `Remove` back) FAILs. Queues
+   `clouded-bp-rerun9-1205` (BP + IP) and `clouded-p2-rerun21-1205` (SV) = rerun8 / rerun20 on p2x (native p2h unchanged), dry-run
+   clean. NOT RUN. Next: if rerun9 ip names `Stairs`, find which manager owns stairs records (§31.2) and pair by record, not by spot.
