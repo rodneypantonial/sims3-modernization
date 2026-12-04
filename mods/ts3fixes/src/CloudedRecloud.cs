@@ -65,8 +65,8 @@ namespace Ts3Fixes
     // - Out (harness op recloud:<lot>): CloudedCore.RecloudDecide on live facts (household, selected Sim, unknown scope refuse),
     //   per object ObjectsRefusal, page set (kept inventory / slotted contents stay live), native OutBegin -> Seed on EA's
     //   writer -> OutWrite (always, even when Seed threw), then detach the kept objects and Destroy the lot vector. The lot
-    //   becomes a row of the born set (native): a page row (CL_PAGED) when it changed since its born page-in, else a born row
-    //   (same=1: the world file is its source).
+    //   becomes a page row of the born set (native CL_PAGED). Every re-clouded lot is a page row (§21.10, RC1c): the census
+    //   cannot see a move or a state change, so no re-clouded lot is ever refilled from the world file.
     // - In: the born page-in (CbPageIn, must-load, recloud-in, the save); after script init RcFinish reattaches the kept
     //   objects and checks the native vector census against the census at re-cloud (id:class lines) and walks for dangling refs.
     // - Save (D3): DisposeSaveHook pages every page row in before EA writes, so no page file is read after a reload except the
@@ -81,12 +81,16 @@ namespace Ts3Fixes
 
         // one re-clouded lot of this session
         sealed class RcKept { public ulong Container; public GameObject Item; public int Kind; public uint Slot; }
-        sealed class RcLot { public ulong Id; public List<string> Census; public List<RcKept> Kept; public List<string> KeptLayout; public bool Same; }
+        sealed class RcLot { public ulong Id; public List<string> Census; public List<RcKept> Kept; public List<string> KeptLayout; public bool Same; public List<string> Pose; }
         static readonly Dictionary<ulong, RcLot> sRcLots = new Dictionary<ulong, RcLot>();
         // D3 baseline: census lines when the lot's born page-in check passed this session
         static readonly Dictionary<ulong, List<string>> sRcBorn = new Dictionary<ulong, List<string>>();
         // reload check: census at the save (paged-in or clouded-unchanged lots), kept across the world quit for the reload
         static readonly Dictionary<ulong, List<string>> sRcSaved = new Dictionary<ulong, List<string>>();
+        // pose lines (class, position, forward) at the save, for the reload check (the census sees no move, §21.10)
+        static readonly Dictionary<ulong, List<string>> sRcSavedPose = new Dictionary<ulong, List<string>>();
+        // lots the harness op recloud-move changed: picked first like a census change (a move leaves the census equal)
+        static readonly Dictionary<ulong, bool> sRcMoved = new Dictionary<ulong, bool>();
         static ulong sRcSavedGuid;
         static bool sRcDamaged;   // sticky: a step left the world in an unknown state; every later out is refused
         static int sRcNative = -1;
@@ -111,13 +115,13 @@ namespace Ts3Fixes
             sRcNative = -1;
             sRcLots.Clear(); sRcBorn.Clear(); RcDropTokens();
             ulong g = 0; try { g = LoadSaveManager.GetCurrentGameGuid(); } catch (Exception) { }
-            if (g != sRcSavedGuid) sRcSaved.Clear();
+            if (g != sRcSavedGuid) { sRcSaved.Clear(); sRcSavedPose.Clear(); }
         }
 
         static void RcWorldQuit()
         {
             if (sRcLots.Count > 0) DiagLine("recloud: world quit with " + sRcLots.Count + " re-clouded lots (their rows stay in the born set)");
-            sRcLots.Clear(); sRcBorn.Clear(); RcDropTokens(); sRcStatics = null;
+            sRcLots.Clear(); sRcBorn.Clear(); sRcMoved.Clear(); RcDropTokens(); sRcStatics = null;
         }
 
         static void RcDropTokens() { sRcTokObject = sRcTokSim = sRcTokDesc = sRcTokHh = sRcTokLot = null; }
@@ -135,6 +139,23 @@ namespace Ts3Fixes
                 object t = p == null ? null : p.Target;
                 lines.Add(RecloudCore.CensusLine(o, t == null ? null : t.GetType().FullName));
                 if (ids != null) ids.Add(o);
+            }
+            lines.Sort(string.CompareOrdinal);
+            return lines;
+        }
+
+        // class, position and forward of each native-vector object, sorted (RecloudCore.PoseLine)
+        static List<string> RcPose(ulong id)
+        {
+            List<string> lines = new List<string>();
+            int n = CloudedNative.LotCount(Lo(id), Hi(id));
+            for (int i = 0; i < n; i++)
+            {
+                IScriptProxy p = Simulator.GetProxy(new ObjectGuid(CloudedNative.LotObject(Lo(id), Hi(id), i)));
+                GameObject g = p == null ? null : p.Target as GameObject;
+                if (g == null) { lines.Add(RecloudCore.PoseLine(null, 0f, 0f, 0f, 0f, 0f)); continue; }
+                Vector3 v = g.Position, f = g.ForwardVector;
+                lines.Add(RecloudCore.PoseLine(g.GetType().FullName, v.x, v.y, v.z, f.x, f.z));
             }
             lines.Sort(string.CompareOrdinal);
             return lines;
@@ -715,6 +736,7 @@ namespace Ts3Fixes
             if (CbIndex(id) >= 0) return "recloud: REFUSED lot 0x" + id.ToString("X16") + " is clouded already";
             List<ulong> vector = new List<ulong>();
             List<string> before = RcCensus(id, vector);
+            List<string> pose = RcPose(id);
             string why = null;
             try
             {
@@ -783,7 +805,7 @@ namespace Ts3Fixes
             int outByDrop = RcDeadOutside().Count - outsideDead.Count, keptGone = 0;
             foreach (RcKept k in kept) if (k.Item.HasBeenDestroyed) keptGone++;
             CloudedNative.Imposter(lo, hi, 1);
-            RcLot rl2 = new RcLot(); rl2.Id = id; rl2.Census = before; rl2.Kept = kept; rl2.KeptLayout = keptLayout; rl2.Same = same;
+            RcLot rl2 = new RcLot(); rl2.Id = id; rl2.Census = before; rl2.Kept = kept; rl2.KeptLayout = keptLayout; rl2.Same = same; rl2.Pose = pose;
             sRcLots[id] = rl2;
             c[kRcOuts]++;
             if (!same) c[kRcWritten]++;
@@ -834,12 +856,13 @@ namespace Ts3Fixes
             if (why == null) try { why = RcReattach(r, out keptOk); } catch (Exception x) { why = "reattach threw " + x.GetType().Name; }
             List<string> now = RcCensus(k.Id, null);
             bool equal = RecloudCore.SameLines(r.Census, now);
+            bool poseEq = r.Pose == null || RecloudCore.SameLines(r.Pose, RcPose(k.Id));
             bool complete = true;
             int dangling = lot == null ? 0 : RcDangling(lot, out complete);
-            if (!equal || why != null || dangling != 0 || !complete || RcMarshaler.sUnresolved != 0) c[kRcInDiffer]++; else c[kRcInOk]++;
+            if (!equal || !poseEq || why != null || dangling != 0 || !complete || RcMarshaler.sUnresolved != 0) c[kRcInDiffer]++; else c[kRcInOk]++;
             string l = "recloud in lot=0x" + k.Id.ToString("X16") + " census=" + (equal ? "equal" : "differs") + " objects=" + now.Count + "/" + r.Census.Count
                 + " same=" + (r.Same ? 1 : 0) + " kept=" + keptOk + "/" + (r.Kept == null ? 0 : r.Kept.Count) + " tokens=" + RcMarshaler.sRead + " byref=" + RcMarshaler.sByRef
-                + " ms=" + k.Ms.ToString("F1") + " passes=" + k.Passes;
+                + " ms=" + k.Ms.ToString("F1") + " passes=" + k.Passes + " pose=" + (poseEq ? "equal" : "differs");
             if (RcMarshaler.sUnresolved != 0) l += " unresolved=" + RcMarshaler.sUnresolved + " first " + RcMarshaler.sFirstUnresolved;
             if (dangling != 0) l += " Dangling=" + dangling;
             if (!complete) l += " walk-incomplete";
@@ -892,12 +915,12 @@ namespace Ts3Fixes
         {
             if (sRcLots.Count == 0 || !RcNative()) return;
             try { sRcSavedGuid = LoadSaveManager.GetCurrentGameGuid(); } catch (Exception) { sRcSavedGuid = 0; }
-            sRcSaved.Clear();
+            sRcSaved.Clear(); sRcSavedPose.Clear();
             foreach (ulong id in new List<ulong>(sRcLots.Keys))
             {
                 RcLot r = sRcLots[id];
                 int st = CloudedNative.PagedState(Lo(id), Hi(id));
-                if (!RecloudCore.SavePageIn(st)) { sRcSaved[id] = r.Census; DiagLine("recloud save keep lot=0x" + id.ToString("X16") + " state=" + st + " same=" + (r.Same ? 1 : 0)); continue; }
+                if (!RecloudCore.SavePageIn(st)) { sRcSaved[id] = r.Census; sRcSavedPose[id] = RcPose(id); DiagLine("recloud save keep lot=0x" + id.ToString("X16") + " state=" + st + " same=" + (r.Same ? 1 : 0)); continue; }
                 long t0 = CbNowUs();
                 CbPageIn(id, "save");
                 // the check needs the objects' script init (the host's next simulate pass): yield when the save runs in a task
@@ -915,6 +938,7 @@ namespace Ts3Fixes
                 if (k != null) { sCbChecks.Remove(k); CbFinish(k, lot); }
                 int n = CloudedNative.LotCount(Lo(id), Hi(id));
                 sRcSaved[id] = RcCensus(id, null);
+                sRcSavedPose[id] = RcPose(id);
                 DiagLine("recloud save page-in lot=0x" + id.ToString("X16") + " objects=" + n + " ms=" + ((CbNowUs() - t0) / 1000.0).ToString("F1") + (k == null ? " rc-fail" : ""));
             }
         }
@@ -925,6 +949,7 @@ namespace Ts3Fixes
         {
             if (op == "recloud-status") return RcStatus();
             if (op == "recloud-spawn") return RcSpawn();
+            if (op == "recloud-move") return RcMove();
             if (op == "recloud-in" || op.StartsWith("recloud-in:"))
             {
                 List<ulong> ids = new List<ulong>();
@@ -968,7 +993,7 @@ namespace Ts3Fixes
                     if (CloudedCore.RecloudDecide(RcFacts(lot, ids)) != CloudedCore.kCloudable || RcObjectsRefusal(lot, ids) != null) continue;
                     List<string> born;
                     bool has = sRcBorn.TryGetValue(lot.LotId, out born);
-                    int rank = RecloudCore.PickRank(has && !RecloudCore.SameLines(now, born), has);
+                    int rank = RecloudCore.PickRank(sRcMoved.ContainsKey(lot.LotId) || has && !RecloudCore.SameLines(now, born), has);
                     if (rank < bestRank) { bestRank = rank; best = lot.LotId; }
                 }
                 catch (Exception) { }
@@ -1002,6 +1027,43 @@ namespace Ts3Fixes
             return "recloud: spawn none placed (born baselines " + sRcBorn.Count + ")";
         }
 
+        // harness: move and turn one object on an unchanged born lot RecloudDecide accepts (as an NPC would): the census stays
+        // equal to the born baseline, the page does not (§21.10 moved-object case). Household lots are refused by RecloudDecide.
+        static string RcMove()
+        {
+            if (!RecloudOn() || !RcNative()) return "recloud: REFUSED switch or native off";
+            foreach (KeyValuePair<ulong, List<string>> e in new List<KeyValuePair<ulong, List<string>>>(sRcBorn))
+            {
+                Lot lot = LotManager.GetLot(e.Key);
+                if (lot == null || lot.Household != null || CbIndex(e.Key) >= 0 || sRcMoved.ContainsKey(e.Key)) continue;
+                List<ulong> ids = new List<ulong>();
+                if (!RecloudCore.SameLines(RcCensus(e.Key, ids), e.Value)) continue;
+                try { if (CloudedCore.RecloudDecide(RcFacts(lot, ids)) != CloudedCore.kCloudable || RcObjectsRefusal(lot, ids) != null) continue; } catch (Exception) { continue; }
+                foreach (ulong o in ids)
+                {
+                    IScriptProxy p = Simulator.GetProxy(new ObjectGuid(o));
+                    GameObject g = p == null ? null : p.Target as GameObject;
+                    if (g == null || g is Sim || g.Parent != null || g.InUse || !(g.LotCurrent == lot)) continue;
+                    Vector3 was = g.Position, fwd = g.ForwardVector;
+                    bool placed = false;
+                    try { placed = GlobalFunctions.PlaceAtGoodLocation(g, new World.FindGoodLocationParams(was + new Vector3(1.5f, 0f, 0f)), false); } catch (Exception) { }
+                    if (!placed || g.LotCurrent != lot || (g.Position - was).Length() < 0.05f)
+                    {
+                        try { g.SetPosition(was); g.SetForward(fwd); g.AddToWorld(); } catch (Exception) { }
+                        continue;
+                    }
+                    try { g.SetForward(new Vector3(-fwd.x, fwd.y, -fwd.z)); } catch (Exception) { }
+                    sRcMoved[e.Key] = true;
+                    Vector3 now = g.Position;
+                    string r = "recloud: move lot=0x" + e.Key.ToString("X16") + " class " + g.GetType().Name + " from " + was.x.ToString("F2") + "," + was.z.ToString("F2")
+                        + " to " + now.x.ToString("F2") + "," + now.z.ToString("F2") + " turned";
+                    DiagLine(r);
+                    return r;
+                }
+            }
+            return "recloud: move none placed (born baselines " + sRcBorn.Count + ")";
+        }
+
         // re-clouded lots still out plus their page-in checks not finished (harness until: 0)
         public static int RecloudPending() { return sRcLots.Count; }
 
@@ -1009,19 +1071,24 @@ namespace Ts3Fixes
         static string RcStatus()
         {
             int[] c = PatchCounters();
-            int equal = 0, differ = 0, pending = 0;
+            int equal = 0, differ = 0, pending = 0, poseEqual = 0, poseDiffer = 0;
             foreach (KeyValuePair<ulong, List<string>> e in new List<KeyValuePair<ulong, List<string>>>(sRcSaved))
             {
                 if (sRcLots.ContainsKey(e.Key) || CbIndex(e.Key) >= 0) { pending++; continue; }   // not loaded (yet) in this world
                 List<string> now = RcCensus(e.Key, null);
                 bool eq = RecloudCore.SameLines(RecloudCore.Classes(e.Value), RecloudCore.Classes(now));
                 if (eq) equal++; else differ++;
+                List<string> poseSaved;
+                bool poseEq = !sRcSavedPose.TryGetValue(e.Key, out poseSaved) || RecloudCore.SameLines(poseSaved, RcPose(e.Key));
+                if (poseSaved != null) { if (poseEq) poseEqual++; else poseDiffer++; }
+                sRcSavedPose.Remove(e.Key);
                 DiagLine("recloud reload lot=0x" + e.Key.ToString("X16") + " census=" + (eq ? "equal" : "differs") + " objects=" + now.Count + "/" + e.Value.Count
-                    + " ids=" + (RecloudCore.SameLines(e.Value, now) ? "same" : "changed"));
+                    + " ids=" + (RecloudCore.SameLines(e.Value, now) ? "same" : "changed") + " pose=" + (poseEq ? "equal" : "differs"));
                 sRcSaved.Remove(e.Key);
             }
             string r = "recloud: status out " + sRcLots.Count + " reload equal " + equal + " differs " + differ + " pending " + pending + " damaged " + (sRcDamaged ? 1 : 0)
-                + " counters outs " + c[kRcOuts] + " in-ok " + c[kRcInOk] + " in-differ " + c[kRcInDiffer] + " refused " + c[kRcRefused] + " written " + c[kRcWritten] + " read " + c[kRcRead];
+                + " counters outs " + c[kRcOuts] + " in-ok " + c[kRcInOk] + " in-differ " + c[kRcInDiffer] + " refused " + c[kRcRefused] + " written " + c[kRcWritten] + " read " + c[kRcRead]
+                + " pose equal " + poseEqual + " differs " + poseDiffer;
             DiagLine(r);
             return r;
         }

@@ -111,12 +111,19 @@ namespace Ts3Fixes
             return h;
         }
 
-        // D3 (Rodney 2026-12-04): unchanged = the census at re-cloud equals the census taken when the lot's born page-in check
-        // passed this session, and nothing is kept live (a kept item outlives its container in memory: the save would write it
-        // next to a world-file copy of its container's inventory). No baseline = changed.
-        public static bool Unchanged(List<string> atRecloud, List<string> bornBaseline, int kept)
+        // D3, exact rule (docs/370 §21.10, RC1c): "unchanged" would have to mean page content == world-file content. The id:class
+        // census cannot see a move, a rotation, dirt, breakage, fire damage, an inventory or a script-field change, and no exact
+        // compare of EA's per-object save records against the world file is possible (the page carries live sim state: ages,
+        // timers, ids; the world file is the authored layer). So every re-clouded lot is changed: a page row, paged in by the
+        // save. RC1b's census rule (census at re-cloud == born census, nothing kept) refilled a moved object from the world file.
+        // Born lots (never paged in) keep the born rule; arguments kept so the call site and the log stay as they were.
+        public static bool Unchanged(List<string> atRecloud, List<string> bornBaseline, int kept) { return false; }
+
+        // reload and page-in check of position and orientation (the census sees neither): class, position and forward in cm /
+        // hundredths, invariant; callers sort. A float read back from a save is bit-equal, so rounding never splits equal values.
+        public static string PoseLine(string cls, float x, float y, float z, float fx, float fz)
         {
-            return kept == 0 && bornBaseline != null && SameLines(atRecloud, bornBaseline);
+            return string.Format(System.Globalization.CultureInfo.InvariantCulture, "{0}@{1:F2},{2:F2},{3:F2}/{4:F2},{5:F2}", cls ?? "?", x, y, z, fx, fz);
         }
 
         // the save pages in every re-clouded lot whose row is a page (CL_PAGED = 8); unchanged lots are born rows and stay clouded;

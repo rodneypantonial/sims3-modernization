@@ -198,11 +198,20 @@ static class RecloudTest
         Chk(RecloudCore.ClassOf(c1[0]) == "Bookshelf", "class part of a census line");
         Chk(RecloudCore.Hash(new List<string>()) == 2166136261u && RecloudCore.Hash(c1) != RecloudCore.Hash(new List<string> { c1[1], c1[0] }), "FNV over the sorted lines (order matters, callers sort)");
 
-        // ---- D3: unchanged = born baseline equal and nothing kept ----
-        Chk(RecloudCore.Unchanged(c1, c2, 0), "equal to the born baseline, nothing kept: unchanged");
+        // ---- D3, exact rule (§21.10): every re-clouded lot is changed (a page row, paged in by the save) ----
+        // moved-object fixture: an NPC moved the bookshelf; the id:class census still equals the born census
+        List<string> poseBorn = new List<string> { RecloudCore.PoseLine("Bookshelf", 10f, 0f, 20f, 1f, 0f), RecloudCore.PoseLine("Counter", 12f, 0f, 20f, 0f, 1f) };
+        List<string> poseMoved = new List<string> { RecloudCore.PoseLine("Bookshelf", 10.5f, 0f, 20f, 1f, 0f), RecloudCore.PoseLine("Counter", 12f, 0f, 20f, 0f, 1f) };
+        Chk(RecloudCore.SameLines(c1, c2) && !RecloudCore.SameLines(poseBorn, poseMoved), "moved fixture: census equal, pose differs");
+        Chk(!RecloudCore.Unchanged(c1, c2, 0), "moved object, census equal to the born baseline: changed (never refilled from the world file)");
+        // state-change fixture: rotated / dirtied / broken / an inventory or script-field change: census equal, page differs
+        List<string> poseTurned = new List<string> { RecloudCore.PoseLine("Bookshelf", 10f, 0f, 20f, -1f, 0f), poseBorn[1] };
+        Chk(!RecloudCore.SameLines(poseBorn, poseTurned), "state fixture: a rotation shows in the pose");
+        Chk(!RecloudCore.Unchanged(c2, c1, 0), "state change, census equal: changed");
         Chk(!RecloudCore.Unchanged(c1, null, 0), "no born baseline: changed");
         Chk(!RecloudCore.Unchanged(c1, new List<string> { c1[0] }, 0), "differs from the baseline (an NPC or a spawn changed it): changed");
-        Chk(!RecloudCore.Unchanged(c1, c2, 1), "a kept object: changed (it would outlive its container in the save)");
+        Chk(!RecloudCore.Unchanged(c1, c2, 1), "a kept object: changed");
+        Chk(RecloudCore.PoseLine("A", 1.004f, 0f, 0f, 0f, 1f) == "A@1.00,0.00,0.00/0.00,1.00" && RecloudCore.PoseLine(null, 0f, 0f, 0f, 0f, 0f).StartsWith("?@"), "pose line format (invariant, cm)");
 
         // ---- save page-in selection ----
         Chk(RecloudCore.SavePageIn(8) && RecloudCore.SavePageIn(8 | 16) && RecloudCore.SavePageIn(9), "page rows page in at the save");

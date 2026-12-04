@@ -969,9 +969,11 @@ static int ClOutWriteImpl(int count, DWORD census, int same) {
         DeleteFileW(g_clOut.page);
         return -23;
     }
-    // CL_SAME needs the world file as the born source of the set (a save writes the row as born)
-    const bool sameOk = same && g_clSrc[0] && ClWorldFile(g_clSrc);
-    if (same && !sameOk) Log("clouded: recloud same ignored lot=0x%016I64X: no world file in the set, kept as a paged row", id);
+    // docs/370 §21.10 (RC1c, exactness): every re-clouded lot is a page row; same=1 is never honoured, even from an older managed
+    // build, because the id:class census behind it cannot see a moved or state-changed object (the world file would refill it).
+    // shortcut: CL_SAME plumbing stays (rows, ClSaveRow, selftest), unused; delete it if no exact page == world-file compare comes.
+    const bool sameOk = false;
+    if (same) Log("clouded: recloud same ignored lot=0x%016I64X: every re-clouded lot is a page row (exact rule)", id);
     ClLot& row = g_clSet[g_clSetN++];
     row.id = id, row.count = (DWORD)count, row.census = census, row.worth = 0, row.flags = CL_PAGED | (sameOk ? CL_SAME : 0), row.gen = g_clOut.gen;
     InterlockedIncrement(&g_clPagesW);

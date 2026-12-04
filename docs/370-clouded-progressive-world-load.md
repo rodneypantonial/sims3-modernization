@@ -816,3 +816,39 @@ the option-B inventory fix 4a42969) moved into ts3fixes: `mods/ts3fixes/src/Clou
 - **Risks**: "unchanged" = the `id:class` census equals the born-check census: a move-only NPC change on a re-clouded lot counts
   as unchanged and is refilled from the world file at reload. The save page-in waits for script init inside the save hook;
   untested when the save runs outside a task. Every outside object is a token (shortcut: fine for RC1, revisit if pages grow).
+
+### 21.10 RC1c: "unchanged" made exact, every re-clouded lot is a page row (2026-12-05, static + selftest; NOT RUN)
+
+Gap (RC1b, §21.9 risks): `RecloudCore.Unchanged` called a re-clouded lot unchanged when its `id:class` census equalled the
+census of its born check. A lot where an NPC only moved, turned, dirtied, broke or burnt an object, or changed an inventory or
+a script field, kept the same census, was written as a born row (`CL_SAME`) and refilled from the world file at the reload:
+the change was lost. That breaks "fast paths exact, no gaps".
+
+**Rule chosen: every re-clouded lot is changed** (a `CL_PAGED` page row; D3 pages it in before EA writes the save).
+- An exact "page == world file" compare is not possible at a sane cost [inferred from §21.1 / §21.9]: the page is EA's
+  per-lot *save* writer (`+0x28`) output and carries live sim state (object ages, timers, script fields, token ids), the world
+  file holds the authored layer read through `+0x24`; byte equality would never hold even for an untouched lot, and a canonical
+  hash would have to walk every persisted field of every object (re-implementing EA's serializer). Lots that age or tick
+  (plants, timers) would almost never compare equal anyway, so the census shortcut saved little.
+- Born lots (never paged in) keep the born rule (manifest row, world file): untouched by this change.
+- Code: `RecloudCore.Unchanged` returns false (arguments kept, the `same=` log field stays and always reads 0); native
+  `ClOutWriteImpl` never honours `same=1` (logs `recloud same ignored`), so an older managed build cannot make a born row
+  either. `CL_SAME` plumbing stays unused (shortcut comment in `clouded.cpp`).
+- **Save cost**: one born-style page-in per re-clouded lot still out at the save, synchronous in the save hook. Logged per lot
+  as `recloud save page-in lot=.. objects=N ms=T`. Expected ~85-120 ms per lot (the born per-lot cost, §1 [verified as a
+  division of measured totals]) plus script init; measured by the queue below. A lot that is already paged in costs nothing.
+- **Pose check** (new, game side): `RcPose` = sorted `class@x,y,z/fx,fz` lines (`RecloudCore.PoseLine`, cm / hundredths,
+  invariant) of the native lot vector. Taken at re-cloud and compared at page-in (`recloud in ... pose=equal|differs`, a
+  difference counts as in-differ), taken at the save and compared after the reload (`recloud: status ... pose equal N differs M`,
+  appended at the end of the status line).
+- Harness op `recloud-move`: moves (`PlaceAtGoodLocation` 1.5 m off) and turns one free object (no parent, not in use, not a
+  Sim) on an unchanged born lot that `RecloudDecide` and the per-object refusals accept (household, selected-Sim and unknown
+  scope refused there); the moved lot is picked first by `recloud` with no id.
+- Selftest `tools/selftest/recloud` (53 checks): moved-object fixture (census equal, pose differs -> changed), state fixture
+  (rotation, census equal -> changed), pose format; mutations 10 of 10 FAIL, incl. "RC1b census rule restored" and "pose ignores
+  position".
+- Builds `native.recloud-rc1c-1204`, `ts3fixes.recloud-rc1c-1204` (kCloudedBorn, kCloudedVacant, kCloudedRecloud True); repro
+  `recloud-sv-move` (new id, so the armed `recloud-rc1-1204` / `recloud-sv` stay as pinned); queue `recloud-rc1c-1204.json`
+  (correctness), NOT armed.
+- Not covered by the pose check: dirt, breakage, fire damage, inventory and script-field state. They are exact by the rule (the
+  page / the save carries them), but only class, count, position and orientation are compared in game.
