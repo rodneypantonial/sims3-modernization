@@ -64,7 +64,8 @@ namespace Ts3Fixes
     // [1961] EnsureLotObjects placeholders removed before a page-in (docs/370 §13).
     public static partial class Fixes
     {
-        static bool sCbNative, sCbChecked, sCbRunning;
+        static bool sCbNative, sCbChecked;
+        static int sCbTaskEp = -1;   // the world epoch the live clouded task serves (-1 none)
         static bool sCbHold;   // harness "hold": no background fill until the world ends (save mid-fill test); must-loads still run
         static int sCbEpoch;
         static double sCbBank;
@@ -124,7 +125,16 @@ namespace Ts3Fixes
             string wl = "cloudedborn: world " + GameUtils.GetCurrentWorld() + " born lots " + n + " switch " + ShortcutOn("cloudedborn") + " vacant " + CbVacantOn();
             ShortcutLog(wl);
             DiagLine(wl);  // ts3native.log (the ring keeps 40 lines)
-            if (!sCbRunning) { sCbRunning = true; Simulator.AddObject(new CbTask()); }
+            CbEnsureTask();
+        }
+
+        // one task per world epoch; also called when a harness re-cloud is queued (a task that ended must not strand it)
+        static bool CbEnsureTask()
+        {
+            if (!RecloudCore.TaskNeeded(sCbTaskEp, sCbEpoch, CbLive())) return sCbTaskEp == sCbEpoch;
+            sCbTaskEp = sCbEpoch;
+            Simulator.AddObject(new CbTask());
+            return true;
         }
 
         static void CbWorldQuit(object sender, EventArgs e)
@@ -632,7 +642,7 @@ namespace Ts3Fixes
                         Simulator.Sleep(0);
                     }
                 }
-                finally { sCbRunning = false; }
+                finally { if (sCbTaskEp == ep) sCbTaskEp = -1; }
             }
         }
 

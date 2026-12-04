@@ -255,6 +255,12 @@ static class RecloudTest
         Console.WriteLine("recloud walk timing: " + walked + " nodes " + sw.ElapsedMilliseconds + " ms (host .NET; Mono 2 in game is slower)");
         Chk(walked == 60001 && sw.ElapsedMilliseconds < 500, "60000-node walk under 500 ms on the host");
 
+        // ---- clouded task per world epoch (docs/370 §32) ----
+        Chk(RecloudCore.TaskNeeded(-1, 3, true), "no task yet: start one");
+        Chk(!RecloudCore.TaskNeeded(3, 3, true), "task serves this epoch: no second one");
+        Chk(RecloudCore.TaskNeeded(2, 3, true), "world reloaded while the old task winds down: new task");
+        Chk(RecloudCore.TaskNeeded(-1, 3, true) && !RecloudCore.TaskNeeded(-1, 3, false), "native not live: none");
+
         Console.WriteLine("recloud selftest: " + (fail == 0 ? "PASS" : "FAIL") + " (" + n + " checks, " + fail + " failed)");
         return fail == 0 ? 0 : 1;
     }

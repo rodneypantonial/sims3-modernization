@@ -191,6 +191,11 @@ namespace Ts3Fixes
             return r;
         }
 
+        // the clouded task runs for one world epoch. A new epoch (world load) needs its own task even while the old one is still
+        // winding down (it only sees the epoch change on its next frame): the rc1g FAIL had `sCbRunning` still true then, so the
+        // new world got no task and no queued re-cloud ever ran (docs/370 §32). taskEpoch -1 = none.
+        public static bool TaskNeeded(int taskEpoch, int epoch, bool nativeLive) { return nativeLive && taskEpoch != epoch; }
+
         // the objects an object refers to: array elements, or the Fields values; false = more than limit children (the
         // caller's node budget would end the walk anyway: incomplete, never a silent accept)
         public static bool Children(object o, List<object> into, int limit)

@@ -969,7 +969,7 @@ namespace Ts3Fixes
             if (op == "recloud" || op.StartsWith("recloud:"))
             {
                 if (sRcJob != null) return "recloud: REFUSED busy with " + sRcJob;
-                if (!sCbRunning) return "recloud: REFUSED clouded task not running";
+                if (!CbEnsureTask()) return "recloud: REFUSED clouded native not live";   // starts the task if it ended (born fill done, world reload)
                 ulong id;
                 if (op.Length > 8 && !RcParse(op.Substring(8), out id)) return "recloud: REFUSED bad lot id";
                 sRcJob = op; sRcJobAnswer = null;

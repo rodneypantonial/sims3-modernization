@@ -38,6 +38,7 @@ const MUTATIONS: [string, string, string][] = [
   ['walk ignores the node budget on arrays', 'if (arr.Length > limit) return false;', ''],
   ['walk reads fields per node (no cache)', 'if (sFields.TryGetValue(type, out r)) return r;', ''],
   ['walk keeps ref-free struct fields', 'if (ft.IsValueType && ft != type && Fields(ft).Length == 0) continue;', ''],
+  ['no new task for a new epoch (old task still winding down)', 'return nativeLive && taskEpoch != epoch;', 'return nativeLive && taskEpoch < 0;'],
 ];
 const text = readFileSync(core, 'utf8');
 let bad = 0;
