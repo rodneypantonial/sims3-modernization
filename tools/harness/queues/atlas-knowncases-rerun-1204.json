@@ -1,5 +1,5 @@
 {
- "note": "atlas-knowncases-rerun-1204: correctness rerun of the Boundless Atlas \"slide known cases\" fixes (boundless-atlas main dec7ebe (PR #25, feature/slide-known-cases-1204), docs/022 §8.8.27..§8.8.37): one job per case, each driving it live on AtlasPondSet (Baseline-SV for the forced HoldFallback). Every job: [Rebase] SplitRender=1 HoldMain=0 Offload=4 HoldFallback=1, scriptErrorsMax 0, household-untouched check (slide-check household scope 0, no smaller-step / wait / park-throw line, rebase hhwatch 600 clean), the RESULT REFUSED reasons the fixes replace forbidden where the job drives that case. Asi game-copy/atlas-knowncases-1204/atlas.asi (sha256 60b07a7c, RB_VERSION 14) and mod set atlas-knowncases-1204 (atlas.package a1fcbfc0, pkg=a72cb03f), boundless-atlas main dec7ebe (PR #25). Correctness only, not a timing queue. Do not arm while another game job runs.",
+ "note": "atlas-knowncases-rerun-1204: correctness rerun of the Boundless Atlas \"slide known cases\" fixes (boundless-atlas main dec7ebe (PR #25, feature/slide-known-cases-1204), docs/022 §8.8.27..§8.8.37): one job per case, each driving it live on AtlasPondSet (Baseline-SV for the forced HoldFallback). Every job: [Rebase] SplitRender=1 HoldMain=0 Offload=4 HoldFallback=1, scriptErrorsMax 0, household-untouched check (slide-check household scope 0, no smaller-step / wait / park-throw line, rebase hhwatch 600 clean), the RESULT REFUSED reasons the fixes replace forbidden where the job drives that case. Asi game-copy/atlas-knowncases2-1204/atlas.asi (sha256 60b07a7c, RB_VERSION 14) and mod set atlas-knowncases-1204 (atlas.package a1fcbfc0, pkg=a72cb03f), boundless-atlas main dec7ebe (PR #25). Correctness only, not a timing queue. Do not arm while another game job runs.",
  "agentPackage": "game-copy/ts3agent.package.m1203n",
  "stopQueueOnFail": false,
  "regexCases": {
@@ -576,15 +576,15 @@
     "IlPatch.Enabled": 1,
     "IlPatch.ilp_tuneisolate": 1
    },
-   "pinReason": "Pinned 2026-12-04 to boundless-atlas main dec7ebe (PR #25, feature/slide-known-cases-1204) (docs/022 §8.8.27..§8.8.37): asi game-copy/atlas-knowncases-1204/atlas.asi, script half mod set atlas-knowncases-1204; sha256 60b07a7c (rebase self-check, RB_VERSION 14), package a1fcbfc0 (pkg=a72cb03f).",
+   "pinReason": "Repinned 2026-12-04 (self-check fix): asi game-copy/atlas-knowncases2-1204/atlas.asi sha256 54027213 (boundless-atlas dec7ebe + PR #36 self-check fix 53ffe23; mod set atlas-knowncases-1204 unchanged); the old asi SKIPped rebase under SplitRender=1 (startup self-check T failed). Before: Pinned 2026-12-04 to boundless-atlas main dec7ebe (PR #25, feature/slide-known-cases-1204) (docs/022 §8.8.27..§8.8.37): asi game-copy/atlas-knowncases2-1204/atlas.asi, script half mod set atlas-knowncases-1204; sha256 60b07a7c (rebase self-check, RB_VERSION 14), package a1fcbfc0 (pkg=a72cb03f).",
    "save": "menu",
    "gameArgs": [
     "-disablestoryprogression"
    ],
    "timeoutMin": 45,
    "extraAsi": {
-    "asi": "game-copy/atlas-knowncases-1204/atlas.asi",
-    "sha256": "60b07a7cdf4d6dd58b6465273764bc631c8661fa7ae761e6018fb86597e03d4e",
+    "asi": "game-copy/atlas-knowncases2-1204/atlas.asi",
+    "sha256": "54027213c6ac5675c6204bcd729388b63fa182a91beee1b7d24b86f4de1cc355",
     "ini": {
      "WorldSize.PhysicsRootM": 0,
      "PagedLots.Probe": 1,
@@ -686,15 +686,15 @@
     "IlPatch.Enabled": 1,
     "IlPatch.ilp_tuneisolate": 1
    },
-   "pinReason": "Pinned 2026-12-04 to boundless-atlas main dec7ebe (PR #25, feature/slide-known-cases-1204) (docs/022 §8.8.27..§8.8.37): asi game-copy/atlas-knowncases-1204/atlas.asi, script half mod set atlas-knowncases-1204; sha256 60b07a7c (rebase self-check, RB_VERSION 14), package a1fcbfc0 (pkg=a72cb03f).",
+   "pinReason": "Repinned 2026-12-04 (self-check fix): asi game-copy/atlas-knowncases2-1204/atlas.asi sha256 54027213 (boundless-atlas dec7ebe + PR #36 self-check fix 53ffe23; mod set atlas-knowncases-1204 unchanged); the old asi SKIPped rebase under SplitRender=1 (startup self-check T failed). Before: Pinned 2026-12-04 to boundless-atlas main dec7ebe (PR #25, feature/slide-known-cases-1204) (docs/022 §8.8.27..§8.8.37): asi game-copy/atlas-knowncases2-1204/atlas.asi, script half mod set atlas-knowncases-1204; sha256 60b07a7c (rebase self-check, RB_VERSION 14), package a1fcbfc0 (pkg=a72cb03f).",
    "save": "menu",
    "gameArgs": [
     "-disablestoryprogression"
    ],
    "timeoutMin": 45,
    "extraAsi": {
-    "asi": "game-copy/atlas-knowncases-1204/atlas.asi",
-    "sha256": "60b07a7cdf4d6dd58b6465273764bc631c8661fa7ae761e6018fb86597e03d4e",
+    "asi": "game-copy/atlas-knowncases2-1204/atlas.asi",
+    "sha256": "54027213c6ac5675c6204bcd729388b63fa182a91beee1b7d24b86f4de1cc355",
     "ini": {
      "WorldSize.PhysicsRootM": 0,
      "PagedLots.Probe": 1,
@@ -797,15 +797,15 @@
     "IlPatch.Enabled": 1,
     "IlPatch.ilp_tuneisolate": 1
    },
-   "pinReason": "Pinned 2026-12-04 to boundless-atlas main dec7ebe (PR #25, feature/slide-known-cases-1204) (docs/022 §8.8.27..§8.8.37): asi game-copy/atlas-knowncases-1204/atlas.asi, script half mod set atlas-knowncases-1204; sha256 60b07a7c (rebase self-check, RB_VERSION 14), package a1fcbfc0 (pkg=a72cb03f).",
+   "pinReason": "Repinned 2026-12-04 (self-check fix): asi game-copy/atlas-knowncases2-1204/atlas.asi sha256 54027213 (boundless-atlas dec7ebe + PR #36 self-check fix 53ffe23; mod set atlas-knowncases-1204 unchanged); the old asi SKIPped rebase under SplitRender=1 (startup self-check T failed). Before: Pinned 2026-12-04 to boundless-atlas main dec7ebe (PR #25, feature/slide-known-cases-1204) (docs/022 §8.8.27..§8.8.37): asi game-copy/atlas-knowncases2-1204/atlas.asi, script half mod set atlas-knowncases-1204; sha256 60b07a7c (rebase self-check, RB_VERSION 14), package a1fcbfc0 (pkg=a72cb03f).",
    "save": "menu",
    "gameArgs": [
     "-disablestoryprogression"
    ],
    "timeoutMin": 45,
    "extraAsi": {
-    "asi": "game-copy/atlas-knowncases-1204/atlas.asi",
-    "sha256": "60b07a7cdf4d6dd58b6465273764bc631c8661fa7ae761e6018fb86597e03d4e",
+    "asi": "game-copy/atlas-knowncases2-1204/atlas.asi",
+    "sha256": "54027213c6ac5675c6204bcd729388b63fa182a91beee1b7d24b86f4de1cc355",
     "ini": {
      "WorldSize.PhysicsRootM": 0,
      "PagedLots.Probe": 1,
@@ -907,15 +907,15 @@
     "IlPatch.Enabled": 1,
     "IlPatch.ilp_tuneisolate": 1
    },
-   "pinReason": "Pinned 2026-12-04 to boundless-atlas main dec7ebe (PR #25, feature/slide-known-cases-1204) (docs/022 §8.8.27..§8.8.37): asi game-copy/atlas-knowncases-1204/atlas.asi, script half mod set atlas-knowncases-1204; sha256 60b07a7c (rebase self-check, RB_VERSION 14), package a1fcbfc0 (pkg=a72cb03f).",
+   "pinReason": "Repinned 2026-12-04 (self-check fix): asi game-copy/atlas-knowncases2-1204/atlas.asi sha256 54027213 (boundless-atlas dec7ebe + PR #36 self-check fix 53ffe23; mod set atlas-knowncases-1204 unchanged); the old asi SKIPped rebase under SplitRender=1 (startup self-check T failed). Before: Pinned 2026-12-04 to boundless-atlas main dec7ebe (PR #25, feature/slide-known-cases-1204) (docs/022 §8.8.27..§8.8.37): asi game-copy/atlas-knowncases2-1204/atlas.asi, script half mod set atlas-knowncases-1204; sha256 60b07a7c (rebase self-check, RB_VERSION 14), package a1fcbfc0 (pkg=a72cb03f).",
    "save": "menu",
    "gameArgs": [
     "-disablestoryprogression"
    ],
    "timeoutMin": 45,
    "extraAsi": {
-    "asi": "game-copy/atlas-knowncases-1204/atlas.asi",
-    "sha256": "60b07a7cdf4d6dd58b6465273764bc631c8661fa7ae761e6018fb86597e03d4e",
+    "asi": "game-copy/atlas-knowncases2-1204/atlas.asi",
+    "sha256": "54027213c6ac5675c6204bcd729388b63fa182a91beee1b7d24b86f4de1cc355",
     "ini": {
      "WorldSize.PhysicsRootM": 0,
      "PagedLots.Probe": 1,
@@ -1016,15 +1016,15 @@
     "IlPatch.Enabled": 1,
     "IlPatch.ilp_tuneisolate": 1
    },
-   "pinReason": "Pinned 2026-12-04 to boundless-atlas main dec7ebe (PR #25, feature/slide-known-cases-1204) (docs/022 §8.8.27..§8.8.37): asi game-copy/atlas-knowncases-1204/atlas.asi, script half mod set atlas-knowncases-1204; sha256 60b07a7c (rebase self-check, RB_VERSION 14), package a1fcbfc0 (pkg=a72cb03f).",
+   "pinReason": "Repinned 2026-12-04 (self-check fix): asi game-copy/atlas-knowncases2-1204/atlas.asi sha256 54027213 (boundless-atlas dec7ebe + PR #36 self-check fix 53ffe23; mod set atlas-knowncases-1204 unchanged); the old asi SKIPped rebase under SplitRender=1 (startup self-check T failed). Before: Pinned 2026-12-04 to boundless-atlas main dec7ebe (PR #25, feature/slide-known-cases-1204) (docs/022 §8.8.27..§8.8.37): asi game-copy/atlas-knowncases2-1204/atlas.asi, script half mod set atlas-knowncases-1204; sha256 60b07a7c (rebase self-check, RB_VERSION 14), package a1fcbfc0 (pkg=a72cb03f).",
    "save": "menu",
    "gameArgs": [
     "-disablestoryprogression"
    ],
    "timeoutMin": 45,
    "extraAsi": {
-    "asi": "game-copy/atlas-knowncases-1204/atlas.asi",
-    "sha256": "60b07a7cdf4d6dd58b6465273764bc631c8661fa7ae761e6018fb86597e03d4e",
+    "asi": "game-copy/atlas-knowncases2-1204/atlas.asi",
+    "sha256": "54027213c6ac5675c6204bcd729388b63fa182a91beee1b7d24b86f4de1cc355",
     "ini": {
      "WorldSize.PhysicsRootM": 0,
      "PagedLots.Probe": 1,
@@ -1126,15 +1126,15 @@
     "IlPatch.Enabled": 1,
     "IlPatch.ilp_tuneisolate": 1
    },
-   "pinReason": "Pinned 2026-12-04 to boundless-atlas main dec7ebe (PR #25, feature/slide-known-cases-1204) (docs/022 §8.8.27..§8.8.37): asi game-copy/atlas-knowncases-1204/atlas.asi, script half mod set atlas-knowncases-1204; sha256 60b07a7c (rebase self-check, RB_VERSION 14), package a1fcbfc0 (pkg=a72cb03f).",
+   "pinReason": "Repinned 2026-12-04 (self-check fix): asi game-copy/atlas-knowncases2-1204/atlas.asi sha256 54027213 (boundless-atlas dec7ebe + PR #36 self-check fix 53ffe23; mod set atlas-knowncases-1204 unchanged); the old asi SKIPped rebase under SplitRender=1 (startup self-check T failed). Before: Pinned 2026-12-04 to boundless-atlas main dec7ebe (PR #25, feature/slide-known-cases-1204) (docs/022 §8.8.27..§8.8.37): asi game-copy/atlas-knowncases2-1204/atlas.asi, script half mod set atlas-knowncases-1204; sha256 60b07a7c (rebase self-check, RB_VERSION 14), package a1fcbfc0 (pkg=a72cb03f).",
    "save": "menu",
    "gameArgs": [
     "-disablestoryprogression"
    ],
    "timeoutMin": 45,
    "extraAsi": {
-    "asi": "game-copy/atlas-knowncases-1204/atlas.asi",
-    "sha256": "60b07a7cdf4d6dd58b6465273764bc631c8661fa7ae761e6018fb86597e03d4e",
+    "asi": "game-copy/atlas-knowncases2-1204/atlas.asi",
+    "sha256": "54027213c6ac5675c6204bcd729388b63fa182a91beee1b7d24b86f4de1cc355",
     "ini": {
      "WorldSize.PhysicsRootM": 0,
      "PagedLots.Probe": 1,
@@ -1227,12 +1227,12 @@
    "ini": {
     "Rewind.Park": 1
    },
-   "pinReason": "Pinned 2026-12-04 to boundless-atlas main dec7ebe (PR #25, feature/slide-known-cases-1204) (docs/022 §8.8.27..§8.8.37): asi game-copy/atlas-knowncases-1204/atlas.asi, script half mod set atlas-knowncases-1204; sha256 60b07a7c (rebase self-check, RB_VERSION 14), package a1fcbfc0 (pkg=a72cb03f).",
+   "pinReason": "Repinned 2026-12-04 (self-check fix): asi game-copy/atlas-knowncases2-1204/atlas.asi sha256 54027213 (boundless-atlas dec7ebe + PR #36 self-check fix 53ffe23; mod set atlas-knowncases-1204 unchanged); the old asi SKIPped rebase under SplitRender=1 (startup self-check T failed). Before: Pinned 2026-12-04 to boundless-atlas main dec7ebe (PR #25, feature/slide-known-cases-1204) (docs/022 §8.8.27..§8.8.37): asi game-copy/atlas-knowncases2-1204/atlas.asi, script half mod set atlas-knowncases-1204; sha256 60b07a7c (rebase self-check, RB_VERSION 14), package a1fcbfc0 (pkg=a72cb03f).",
    "save": "Baseline-SV",
    "timeoutMin": 30,
    "extraAsi": {
-    "asi": "game-copy/atlas-knowncases-1204/atlas.asi",
-    "sha256": "60b07a7cdf4d6dd58b6465273764bc631c8661fa7ae761e6018fb86597e03d4e",
+    "asi": "game-copy/atlas-knowncases2-1204/atlas.asi",
+    "sha256": "54027213c6ac5675c6204bcd729388b63fa182a91beee1b7d24b86f4de1cc355",
     "ini": {
      "WorldSize.PhysicsRootM": 0,
      "Rebase.Enable": 1,
