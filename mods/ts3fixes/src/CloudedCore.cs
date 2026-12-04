@@ -86,6 +86,21 @@ namespace Ts3Fixes
                 // holding one stays loaded until the role-window page-in exists
                 "Piano", "ShoppingRegister", "BaristaBar", "ShowStage", "FutureFoodSynthesizer", "StylingStation", "TattooChair",
                 "KissingBooth", "BotShopRegister" }) sPinClasses[c] = true;
+            // §41.1 H3: object classes in the 1.67 PostWorldInitializers list (227 entries, base game to EP11). Unknown effect = PIN.
+            H3(kRulePin, "BakeSaleTable", "BandInstrument", "BarProfessional", "BikeRack", "BotShopRegister", "BuffetTable", "ClothingPedestal",
+                "ConsignmentRegister", "Crib", "DigitalFishTank", "ElevatorInterior", "FishHere", "FishTank", "Gift", "HoloGraphicPlantObject",
+                "HorseJump", "KeystonePanel", "MagicGnomeCat", "MagicGnomeDog", "MagicGnomeElvis", "MagicGnomeHorse", "MagicGnomeVampire",
+                "Meteor", "MinorPetBirdLarge", "MountedFish", "Phone", "PoolBar", "Potion", "PotionShopConsignmentRegister", "Scrap",
+                "SculptingStation", "SeasonalGnome", "SeasonalLotMarker", "ShellWithDoor", "SlidingBookcase", "StereoCommunity", "TimeMachine",
+                "TimePortal", "TraitChip", "TreasureChestEP10", "TreasureSpawnPoint", "TubeElevator", "UberBoxPedestal", "Umbrella", "Urnstone",
+                "Vehicle", "VelvetRopes", "WeatherStone", "Wildflower");
+            // replayed by the page-in (§27 CloudedReplay, P6 CbMailboxFixup); ObjectSpawner lifted only when its statics are no-ops
+            H3(kRuleRp, "Bed", "Counter", "ParkingSpace", "MooringPost", "TV", "Mailbox", "ObjectSpawner");
+            // orphan prunes whose partners sit on the same (whole) lot (§36.5.2)
+            H3(kRuleWhole, "Plant", "PetToyCrate", "HotTubBasin", "FirefighterPoleRim", "Book", "PetFood");
+            foreach (string c in new string[] { "TombRoomMarker", "BuyModeSuite", "PublicRoomMarker", "BuildableShell", "Houseboat", "Gangway",
+                // role givers: IRoleGiver covers them; kept until the cross-check shows no disagreement
+                "Piano", "ShoppingRegister", "BaristaBar", "ShowStage", "FutureFoodSynthesizer", "StylingStation", "TattooChair", "KissingBooth" }) sH7[c] = true;
         }
 
         // Class pin by type name; the caller walks the base types and asks for each.
@@ -100,7 +115,7 @@ namespace Ts3Fixes
             switch (key)
             {
                 case kPinWorldBuilder: return wbKnown;
-                case "Counter": case "Bed": case "TV": case "ParkingSpace": case "MooringPost": return true;
+                case "Counter": case "Bed": case "TV": case "ParkingSpace": case "MooringPost": case "Mailbox": return true;
                 case "ObjectSpawner": return spawnerQuiet;
                 default: return false;
             }
@@ -262,6 +277,14 @@ namespace Ts3Fixes
         // script sees, never more than at the page-in. rerun19: the stone lot kept hidden=2 and later held 1 (script content equal,
         // census equal), read objects 15/16. A vanilla lot has none (mark: native minus fruit == script classes), so one that
         // appears after the page-in is counted (differs, fails closed); one that goes away was never lot content.
+        // docs/370 §41.5: the lot's content count. Kept script spawns (§17) are left out whether lot queries still see them or not:
+        // keptOff = kept spawns alive on the lot that GetObjects no longer returns (gapbc SV: the settle move of a WeatherStone left
+        // it in native's lot list only; the round trip then read 27/26). Both the page-in check and the round trip use this.
+        public static int CountNow(int native, int rand, int keptSeen, int keptOff, int hiddenAtPageIn, int visible)
+        {
+            return native - rand - keptSeen - keptOff - HiddenNow(hiddenAtPageIn, native, visible + keptOff);
+        }
+
         public static int HiddenNow(int atPageIn, int native, int visible)
         {
             if (atPageIn <= 0 || native < 0 || visible < 0) return 0;
@@ -278,6 +301,93 @@ namespace Ts3Fixes
             int twins = 0;
             foreach (KeyValuePair<string, int> e in kept) { int n; lot.TryGetValue(e.Key, out n); if (n > e.Value) twins++; }
             return twins;
+        }
+
+        // ---- docs/370 §41: CloudedHooks, the lot-object classifier keyed on hooks (interfaces, world-start initializers,
+        // overrides), not class names, so EP, store and CC types get the rule of the hook they carry (§36.0 table H1-H9).
+        // Fails closed: a world-start initializer type with no known rule, or a type from an assembly outside the catalogue
+        // (CC) that declares any hook (OnStartup/OnLoad/OnCreation/OnLoadFixup override, world-start static, static
+        // constructor = possible world-event subscription), pins its lot.
+        public const int kRuleWF = 0, kRuleRec = 1, kRuleRp = 2, kRuleEnsure = 3, kRulePin = 4, kRuleEng = 5, kRuleWhole = 6;
+        static readonly string[] sRuleNames = { "WF", "REC", "RP", "ENSURE", "PIN", "ENG", "WHOLE" };
+        public static string RuleName(int r) { return r >= 0 && r < sRuleNames.Length ? sRuleNames[r] : "rule " + r; }
+
+        // one class of an object's type chain (most derived first, GameObject and above left out)
+        public sealed class HookLevel
+        {
+            public string Name; public bool Known;   // Known: the class's assembly is one of EA's catalogued gameplay assemblies
+            public int Statics, Instance; public bool Cctor;   // declared world-start statics, hook overrides, static constructor
+            public HookLevel(string name, bool known, int statics, int instance, bool cctor) { Name = name; Known = known; Statics = statics; Instance = instance; Cctor = cctor; }
+        }
+        public sealed class HookResult { public int Rule, Mask; public string Hook, Key; public bool Pins; }   // Mask: bit per rule of every hook matched
+        public static bool Has(HookResult h, int rule) { return h != null && (h.Mask & (1 << rule)) != 0; }
+
+        // H3: object classes that declare a member of EA's PostWorldInitializers list (Steam 1.67, every pack; docs/370 §41.1).
+        // Value = rule; RP keys are lifted by PinLifted when the page-in replays them (§27), WHOLE = the initializer only prunes
+        // orphans whose partners sit on the same lot or re-validates state a whole born lot already has (§36.5.2).
+        static readonly Dictionary<string, int> sH3 = new Dictionary<string, int>();
+        // H7: lot-bound or cross-lot identity classes with no initializer (§36.0 H7, §27 list)
+        static readonly Dictionary<string, bool> sH7 = new Dictionary<string, bool>();
+        static readonly string[] kH1Rec = { "Stairs", "Pool", "Platform" };
+        static readonly string[] kH9 = { "IMailbox", "IResidentialTrashCan", "IResidentialHouseboatTrashCan", "IHelm", "IPostBox", "IResortFrontDesk" };
+        static readonly string[] kH3Targets = { "ITreasureSpawnableObject", "IPartOfCookingProcess", "IDataDrivenObject", "IHasFootprintOnWorldLot", "IArtPedestal" };
+        static void H3(int rule, params string[] names) { foreach (string n in names) sH3[n] = rule; }
+
+        static bool HasName(HookLevel[] chain, string n) { foreach (HookLevel l in chain) if (l.Name == n) return true; return false; }
+        static bool HasIface(string[] ifaces, string n) { return ifaces != null && Array.IndexOf(ifaces, n) >= 0; }
+
+        // lifts: the caller is cloudedborn's mark, whose page-in replays the RP keys PinLifted names (§27); else RP pins.
+        public static HookResult ClassifyHooks(HookLevel[] chain, string[] ifaces, bool lifts, bool wbKnown, bool spawnerQuiet)
+        {
+            List<HookResult> m = new List<HookResult>();
+            if (HasName(chain, "RabbitHole")) Add(m, kRulePin, "H7", "rabbit hole");
+            if (HasIface(ifaces, "IUrnstone")) Add(m, kRulePin, "H7", "urnstone");
+            if (HasIface(ifaces, "IHasWorldBuilderData")) Add(m, kRuleRp, "H2", kPinWorldBuilder);
+            if (HasIface(ifaces, "IRoleGiver")) Add(m, kRulePin, "H7", "role giver");
+            foreach (HookLevel l in chain)
+                if (!l.Known && (l.Statics > 0 || l.Instance > 0 || l.Cctor))
+                    Add(m, kRulePin, l.Instance > 0 ? "H4" : l.Statics > 0 ? "H3" : "H5", "unknown scope " + l.Name);
+            foreach (string n in kH1Rec) if (HasName(chain, n)) Add(m, kRuleRec, "H1", n);
+            if (HasName(chain, "LotPond")) Add(m, kRuleEng, "H1", "LotPond");
+            foreach (HookLevel l in chain)
+            {
+                int r;
+                if (l.Known && sH3.TryGetValue(l.Name, out r)) Add(m, r, "H3", l.Name);
+                if (l.Known && sH7.ContainsKey(l.Name)) Add(m, kRulePin, "H7", l.Name);
+            }
+            foreach (string n in kH9) if (HasIface(ifaces, n)) Add(m, kRuleEnsure, "H9", n);
+            if (HasName(chain, "SeasonalLotMarker")) Add(m, kRuleEnsure, "H9", "SeasonalLotMarker");
+            foreach (string n in kH3Targets) if (HasIface(ifaces, n)) Add(m, kRuleWhole, "H3t", n);
+            foreach (HookLevel l in chain) if (l.Known && l.Instance > 0) { Add(m, kRuleWF, "H4", l.Name); break; }
+            int mask = 0;
+            foreach (HookResult h in m) mask |= 1 << h.Rule;
+            foreach (HookResult h in m) h.Mask = mask;
+            foreach (HookResult h in m)
+            {
+                if (h.Rule == kRulePin) h.Pins = true;
+                else if (h.Rule == kRuleRp) h.Pins = !(lifts && PinLifted(h.Key, wbKnown, spawnerQuiet));
+                if (h.Pins) return h;
+            }
+            if (m.Count > 0) return m[0];
+            HookResult none = new HookResult(); none.Rule = kRuleWF; none.Hook = "-"; none.Key = chain.Length > 0 ? chain[0].Name : "?"; none.Mask = 1 << kRuleWF;
+            return none;
+        }
+        static void Add(List<HookResult> m, int rule, string hook, string key) { HookResult h = new HookResult(); h.Rule = rule; h.Hook = hook; h.Key = key; m.Add(h); }
+
+        // the line a type logs once: cloudedhooks: type=<T> hook=<H> rule=<R>
+        public static string HookLine(string type, HookResult h)
+        {
+            return "cloudedhooks: type=" + type + " hook=" + h.Hook + " rule=" + RuleName(h.Rule) + (h.Pins ? " pin=" + h.Key : "");
+        }
+
+        // docs/370 §41.3: twin pairing by record. Returns the layer copies to drop: every layer object of a record kind (H1 REC)
+        // that is not one the lot's build-manager records point to. recordIds = the ids the records hold after the page-in.
+        public static List<int> DropByRecord(int[] layerIds, bool[] layerRec, int[] recordIds)
+        {
+            List<int> drop = new List<int>();
+            for (int i = 0; i < layerIds.Length; i++)
+                if (layerRec[i] && Array.IndexOf(recordIds, layerIds[i]) < 0) drop.Add(i);
+            return drop;
         }
 
         // docs/370 §31: a born lot's architecture objects (Stairs, Pool) exist before its page-in: the lot load's build managers

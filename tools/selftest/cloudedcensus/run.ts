@@ -56,7 +56,7 @@ console.log('architecture twins dropped before the replay ok');
 // docs/370 §33: the check and the round trip count the page-in's native-only objects as the lot holds them now (HiddenNow),
 // never the page-in snapshot alone (rerun19: hidden 2 then 1 read objects 15/16 with the census equal).
 const state = body('static CbLotState CbState(');
-if (!/hidden = CloudedCore\.HiddenNow\(hidden, native, visible\);/.test(state) || !/visible\+\+;/.test(state) || !/s\.Count = native - s\.Rand - kept - hidden;/.test(state)) { console.log('FAIL CbState: hidden must be HiddenNow(page-in, native, visible)'); process.exit(1); }
+if (!state.includes('s.Count = CloudedCore.CountNow(native, s.Rand, kept, keptOff, hidden, visible);') || !state.includes('visible++;') || !state.includes('g.LotCurrent != lot')) { console.log('FAIL CbState: count via CountNow with kept spawns seen and off-query (§41.5)'); process.exit(1); }
 console.log('hidden objects counted as they are now ok');
 
 // docs/370 §35: the round trip names each differing lot's classes against the mark (rerun6 ip: 113/105 with no class named),
@@ -85,3 +85,31 @@ console.log('architecture twin world-builder data re-keyed before the drop ok');
 if (/lot\.Household != null\) return dropped;/.test(dropFn)) { console.log('FAIL CbDropArchTwins skips household move-in lots (duplicate Stairs stay)'); process.exit(1); }
 if (!clear.includes('"cloudedborn: household-born lot=0x"') || !/if \(lot\.Household != null\) \{[^\n]*return -7; \}/.test(clear)) { console.log('FAIL CbClearEnsure: household lot must stay untouched and be logged'); process.exit(1); }
 console.log('household move-in twin drop and household-born log ok');
+
+// docs/370 §41: the mark decides pins by hooks (CldHookPin), the page-in kinds (REC / ENG / ENSURE) come from the classifier.
+const cen = readFileSync(join(ROOT, 'mods', 'ts3fixes', 'src', 'CloudedCensus.cs'), 'utf8');
+if (!cen.includes('string pin = sCldLiftWb >= 0 ? CldHookPin(g, out key) : CldPinOf(g, out key);') || !cen.includes('"cloudedhooks: disagree type="')) { console.log('FAIL mark not wired to the hook classifier'); process.exit(1); }
+if (!born.includes('CbArchObj(GameObject g) { return CloudedCore.Has(CldHooksOf(g.GetType()), CloudedCore.kRuleRec)') || !born.includes('CloudedCore.kRuleEng)) l.Add(g);') || !born.includes('CloudedCore.kRuleEnsure)) l.Add(g);')) { console.log('FAIL page-in kinds not by hook'); process.exit(1); }
+console.log('hook classifier wired (mark + page-in) ok');
+
+// mutations: each must turn the selftest red (proves the tests see the rule)
+import { writeFileSync } from 'node:fs';
+const core = readFileSync(join(ROOT, 'mods', 'ts3fixes', 'src', 'CloudedCore.cs'), 'utf8');
+const mutants: [string, string, string][] = [
+  ['CC override no longer pins', 'if (!l.Known && (l.Statics > 0 || l.Instance > 0 || l.Cctor))', 'if (false)'],
+  ['unknown H3 default not PIN', 'H3(kRulePin, "BakeSaleTable"', 'H3(kRuleWhole, "BakeSaleTable"'],
+  ['RP always lifted', 'h.Pins = !(lifts && PinLifted(h.Key, wbKnown, spawnerQuiet));', 'h.Pins = false;'],
+  ['Platform not REC', '{ "Stairs", "Pool", "Platform" }', '{ "Stairs", "Pool" }'],
+  ['drop keeps unrecorded copies', 'Array.IndexOf(recordIds, layerIds[i]) < 0', 'Array.IndexOf(recordIds, layerIds[i]) >= 0'],
+  ['kept spawn off-query counted', 'native - rand - keptSeen - keptOff -', 'native - rand - keptSeen -'],
+];
+let killed = 0;
+for (const [name, from, to] of mutants) {
+  if (!core.includes(from)) { console.log('FAIL mutant anchor missing: ' + name); process.exit(1); }
+  const mf = join(out, 'CloudedCore.mutant.cs'), me = join(out, 'cloudedcensus-mutant.exe');
+  writeFileSync(mf, core.replace(from, to));
+  execFileSync(CSC, ['/nologo', '/platform:x86', '/langversion:5', `/out:${me}`, join(import.meta.dirname, 'CloudedCensusTest.cs'), mf], { stdio: 'ignore' });
+  try { execFileSync(me, [], { stdio: 'ignore' }); console.log('FAIL mutant survived: ' + name); } catch { killed++; }
+}
+if (killed !== mutants.length) process.exit(1);
+console.log(`mutations killed ${killed}/${mutants.length}`);

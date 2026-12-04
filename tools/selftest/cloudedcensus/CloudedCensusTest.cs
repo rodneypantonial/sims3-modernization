@@ -18,6 +18,48 @@ static class CloudedCensusTest
         return f;
     }
 
+    // docs/370 §41: fixture types per hook (chain most derived first; GameObject and above left out)
+    static CloudedCore.HookLevel EA(string n) { return new CloudedCore.HookLevel(n, true, 0, 0, false); }
+    static CloudedCore.HookLevel EAi(string n) { return new CloudedCore.HookLevel(n, true, 0, 1, false); }
+    static CloudedCore.HookResult C(CloudedCore.HookLevel[] chain, params string[] ifs) { return CloudedCore.ClassifyHooks(chain, ifs, true, true, true); }
+    static void Hooks()
+    {
+        CloudedCore.HookResult h;
+        h = C(new[] { EA("RabbitHole") }); Check(h.Pins && h.Hook == "H7", "H7 rabbit hole pins");
+        h = C(new[] { EA("StairsModern"), EA("Stairs") }, "IHasWorldBuilderData");
+        Check(!h.Pins && CloudedCore.Has(h, CloudedCore.kRuleRec) && CloudedCore.Has(h, CloudedCore.kRuleRp), "H1 stairs with lifted world-builder data: REC, no pin");
+        Check(CloudedCore.ClassifyHooks(new[] { EA("Stairs") }, new[] { "IHasWorldBuilderData" }, true, false, true).Pins, "world-builder data not seen at the mark (wbKnown=0): pins");
+        Check(CloudedCore.Has(C(new[] { EA("PlatformDeck"), EA("Platform") }), CloudedCore.kRuleRec), "H1 platform is REC (was missing from the class check)");
+        h = C(new[] { EA("LotPond") }); Check(!h.Pins && h.Rule == CloudedCore.kRuleEng, "H1 LotPond: ENG");
+        h = C(new[] { EA("MailboxColonial"), EA("Mailbox") }, "IMailbox"); Check(!h.Pins && CloudedCore.Has(h, CloudedCore.kRuleEnsure), "H9 mailbox: ENSURE, its H3 fixup replayed");
+        h = C(new[] { EA("PostBoxJobBoard"), EA("Mailbox") }, "IPostBox"); Check(!h.Pins && CloudedCore.Has(h, CloudedCore.kRuleEnsure), "gap D: PostBoxJobBoard covered (H9 + replayed Mailbox)");
+        h = C(new[] { EA("SeasonalLotMarker") }); Check(h.Pins && CloudedCore.Has(h, CloudedCore.kRuleEnsure), "festival marker: H9 member, H3 not replayed: pins");
+        Check(C(new[] { EA("CribModern"), EA("Crib") }).Pins, "H3 subclass of an initializer class pins (no class name needed)");
+        Check(C(new[] { EA("GuitarX"), EA("BandInstrument") }).Pins, "H3 BandInstrument (EP3) pins");
+        Check(!C(new[] { EA("CounterIsland"), EA("Counter") }).Pins, "H3 replayed Counter: lifted");
+        Check(CloudedCore.ClassifyHooks(new[] { EA("Counter") }, new string[0], false, true, true).Pins, "RP outside the mark (no lift): pins");
+        Check(!C(new[] { EA("PlantApple"), EA("Plant") }).Pins, "H3 whole-lot orphan prune: no pin");
+        Check(C(new[] { EA("TimePortal") }).Pins && C(new[] { EA("TubeElevator") }).Pins && C(new[] { EA("TreasureChestEP10") }).Pins, "EP9-11 initializer classes pin");
+        Check(CloudedCore.ClassifyHooks(new[] { EA("ObjectSpawner") }, new string[0], true, true, false).Pins && !C(new[] { EA("FishingSpawner7"), EA("ObjectSpawner") }).Pins, "spawner: pins unless its statics are no-ops");
+        Check(C(new[] { EA("Gangway") }).Pins && C(new[] { EA("TombRoomMarker") }).Pins, "H7 identity classes pin");
+        h = C(new[] { EAi("FireplaceMantle"), EA("Fireplace") }, "IHasWorldBuilderData"); Check(!h.Pins, "gap D: fireplace (H2 lifted + H4) no pin");
+        h = C(new[] { EAi("ChairDining") }); Check(!h.Pins && h.Rule == CloudedCore.kRuleWF && h.Hook == "H4", "EA OnStartup override: WF self-replaying");
+        // CC / unknown assemblies fail closed
+        h = C(new[] { new CloudedCore.HookLevel("CcChair", false, 0, 1, false), EA("ChairDining") }); Check(h.Pins && h.Hook == "H4" && h.Key == "unknown scope CcChair", "CC OnStartup override: PIN");
+        Check(C(new[] { new CloudedCore.HookLevel("CcThing", false, 1, 0, false) }).Pins, "CC world-start static: PIN");
+        Check(C(new[] { new CloudedCore.HookLevel("CcThing", false, 0, 0, true) }).Hook == "H5", "CC static constructor (event subscriber): PIN H5");
+        Check(!C(new[] { new CloudedCore.HookLevel("CcDecor", false, 0, 0, false), EA("Sculpture") }).Pins, "CC with no hook: WF");
+        Check(!C(new[] { EA("PlainThing") }).Pins && C(new[] { EA("PlainThing") }).Hook == "-", "no hook: WF");
+        Check(CloudedCore.HookLine("A.B", C(new[] { EA("RabbitHole") })) == "cloudedhooks: type=A.B hook=H7 rule=PIN pin=rabbit hole", "log line keys");
+        // §41.3 drop by record
+        List<int> d = CloudedCore.DropByRecord(new[] { 10, 11, 12, 13 }, new[] { true, true, true, false }, new[] { 11, 99 });
+        Check(d.Count == 2 && d[0] == 0 && d[1] == 2, "drop every REC layer object no record points to; non-REC kept");
+        // §41.5 kept spawn counted symmetrically: gapbc SV spawn lot (native 27 = 26 + 1 stone off the query, random 0)
+        Check(CloudedCore.CountNow(27, 0, 0, 1, 0, 26) == 26, "kept spawn no longer visible: out of the count (was 27/26)");
+        Check(CloudedCore.CountNow(31, 4, 1, 0, 0, 31) == 26, "kept spawn visible: out of the count");
+        Check(CloudedCore.CountNow(28, 0, 0, 1, 1, 26) == 26, "hidden object plus off-query kept spawn");
+    }
+
     static void Main()
     {
         Check(CloudedCore.Decide(Clear()) == CloudedCore.kCloudable, "a clear community lot is cloudable");
@@ -250,6 +292,7 @@ static class CloudedCensusTest
         Check(CloudedCore.TopTokens(top, 2) == "+Chair@L2 x3,+Stairs@L1 x3", "top classes: most frequent first, ties by name, capped");
         Check(CloudedCore.TopTokens(new Dictionary<string, int>(), 5) == "none", "no diff classes: none");
         Check(CloudedCore.Summary("IslaParadiso", 24, 22, 2, 0, 1, 2, 0, 3, "+Stairs@L1 x2") == "clouded summary: world=IslaParadiso lots=24 equal=22 differs=2 pending=0 kept=1 hidden=2 twins=0 unpaired=3 classes=+Stairs@L1 x2", "summary line keys");
+        Hooks();
         Console.WriteLine(sFails == 0 ? "cloudedcensus selftest: PASS" : "cloudedcensus selftest: " + sFails + " FAIL");
         Environment.Exit(sFails == 0 ? 0 : 1);
     }

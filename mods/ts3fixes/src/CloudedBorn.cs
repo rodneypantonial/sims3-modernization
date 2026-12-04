@@ -166,7 +166,7 @@ namespace Ts3Fixes
                 {
                     CloudedCore.LotFacts f = new CloudedCore.LotFacts();
                     sCldAllPins = true;
-                    sCldLiftWb = wbKnown ? 1 : 0; sCldLiftSpawner = spawnerQuiet ? 1 : 0;
+                    sCldLiftWb = wbKnown ? 1 : 0; sCldLiftSpawner = spawnerQuiet ? 1 : 0; CldHooksReset(wbKnown, spawnerQuiet);
                     try { CldFacts(f, lot, null, active, cam, sims, refs, refsKnown, future); } finally { sCldAllPins = false; sCldLiftWb = sCldLiftSpawner = -1; }
                     CloudedCore.MarkFacts(f);
                     CldScriptFact(f, lot, scriptRefs, scriptKnown);
@@ -276,11 +276,22 @@ namespace Ts3Fixes
                     else { s.Classes.Add(g.GetType().FullName); s.Lv.Add(g.GetType().FullName + "@L" + g.Level); }
                 }
             s.Census = CloudedCore.ClassCensus(s.Classes);
+            // §41.5: a kept spawn lot queries no longer return (moved by CbSettleKept) but still on this lot is still out of the count
+            int keptOff = 0;
+            if (keep != null && lot != null)
+                foreach (ObjectGuid o in keep)
+                {
+                    GameObject g = GameObject.GetObject<GameObject>(o);
+                    if (g == null || g.HasBeenDestroyed || g.LotCurrent != lot) continue;
+                    bool seen = false;
+                    foreach (GameObject v in lot.GetObjects<GameObject>()) if (v == g) { seen = true; break; }
+                    if (!seen) { keptOff++; keptValue += g.Value; }
+                }
             int hidden;
             sCbHidden.TryGetValue(id, out hidden);   // native-only objects kept at the page-in (§22)
             int native = CloudedNative.LotCount(Lo(id), Hi(id));
-            hidden = CloudedCore.HiddenNow(hidden, native, visible);   // as the lot holds them now, never more (§33)
-            s.Count = native - s.Rand - kept - hidden;
+            // hidden as the lot holds them now, never more (§33)
+            s.Count = CloudedCore.CountNow(native, s.Rand, kept, keptOff, hidden, visible);
             s.Worth = (uint)((int)CbWorth(id) - randValue - keptValue);
             return s;
         }
@@ -304,7 +315,8 @@ namespace Ts3Fixes
         // architecture objects (Stairs, Pool) the lot load's build managers made on a born lot before its page-in (docs/370 §31):
         // lot content, not spawns; the layer's copy at the same spot is dropped after the page-in. Bounded by the born lots.
         static readonly Dictionary<ulong, List<ObjectGuid>> sCbArch = new Dictionary<ulong, List<ObjectGuid>>();
-        static bool CbArchObj(GameObject g) { return g is Stairs || g is Sims3.Gameplay.Pools.Pool; }
+        // docs/370 §41: by hook H1 REC (Stairs, Pool, Platform: the native build-manager helper kinds), not by class
+        static bool CbArchObj(GameObject g) { return CloudedCore.Has(CldHooksOf(g.GetType()), CloudedCore.kRuleRec); }
 
         // everything on the lot that is no EnsureLotObjects placeholder, pond or Sim: made by script after the load (WeatherStone)
         static List<GameObject> CbSpawns(Lot lot)
@@ -318,7 +330,7 @@ namespace Ts3Fixes
         static List<GameObject> CbPonds(Lot lot)
         {
             List<GameObject> l = new List<GameObject>();
-            foreach (GameObject g in lot.GetObjects<GameObject>()) if (g is Sims3.Gameplay.Pools.LotPond && !g.HasBeenDestroyed) l.Add(g);
+            foreach (GameObject g in lot.GetObjects<GameObject>()) if (g != null && !g.HasBeenDestroyed && CloudedCore.Has(CldHooksOf(g.GetType()), CloudedCore.kRuleEng)) l.Add(g);   // H1 ENG (LotPond)
             return l;
         }
 
@@ -327,9 +339,7 @@ namespace Ts3Fixes
         {
             List<GameObject> l = new List<GameObject>();
             foreach (GameObject g in lot.GetObjects<GameObject>())
-                if (g is Sims3.Gameplay.Interfaces.IMailbox || g is Sims3.Gameplay.Interfaces.IResidentialTrashCan || g is Sims3.Gameplay.Interfaces.IResidentialHouseboatTrashCan
-                    || g is Sims3.Gameplay.Interfaces.IHelm || g is Sims3.Gameplay.Interfaces.IPostBox || g is Sims3.Gameplay.Interfaces.IResortFrontDesk || g is Sims3.Gameplay.Objects.SeasonalLotMarker)
-                    l.Add(g);
+                if (g != null && CloudedCore.Has(CldHooksOf(g.GetType()), CloudedCore.kRuleEnsure)) l.Add(g);   // H9 (docs/370 §41): the ensure interfaces + SeasonalLotMarker
             return l;
         }
 
