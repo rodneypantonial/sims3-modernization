@@ -630,6 +630,9 @@ namespace Ts3Fixes
                 return r;
             }
             if (op == "roundtrip") return CbRoundTrip();
+            // harness (docs/370 §20): force the §17 script spawn on a still-born lot (EA's TrySpawnWeatherStone did not land on one in rerun12).
+            // Same shape as EA's: an object made out of the world, placed with FindGoodLocation near a vacant community lot, added to the world.
+            if (op == "spawn") return CbForceSpawn();
             // harness: keep born lots unfilled so a save lands mid-fill (rerun10: the fill was done in 1 s, no manifest was written)
             if (op == "hold") { sCbHold = true; DiagLine("cloudedborn: hold left " + n); return "cloudedborn: hold left " + n; }
             // harness: a repro's first game must be a first visit (the mark); a skip list from an earlier job would make it a born game
@@ -637,6 +640,28 @@ namespace Ts3Fixes
             int[] c = PatchCounters();
             return "cloudedborn: status left " + n + " marks " + c[1952] + " ok " + c[1953] + " failed " + c[1954] + " refills " + c[1955] + " forced " + c[1956]
                 + " manifests " + c[1957] + " unknown " + c[1958] + " differs " + c[1959] + " sitpending " + c[1960] + " checks " + sCbChecks.Count;
+        }
+
+        static string CbForceSpawn()
+        {
+            int n = CbCount();
+            for (int i = 0; i < n; i++)
+            {
+                ulong id = CloudedNative.Id(i);
+                Lot lot = LotManager.GetLot(id);
+                if (lot == null || lot.Household != null || CbSpawns(lot).Count > 0) continue;   // household / unknown lots are never touched
+                GameObject o = null; string cls = "WeatherStone";
+                try { o = GlobalFunctions.CreateObjectOutOfWorld("WeatherStone", ProductVersion.EP8, null, null) as GameObject; } catch (Exception) { }
+                if (o == null) { cls = "CarServiceSedan"; try { o = GlobalFunctions.CreateObjectOutOfWorld("CarServiceSedan", ProductVersion.BaseGame, null, null) as GameObject; } catch (Exception) { } }
+                if (o == null) continue;
+                bool placed = false;
+                try { placed = GlobalFunctions.PlaceAtGoodLocation(o, new World.FindGoodLocationParams(lot.Position), false); } catch (Exception) { }
+                if (!placed || o.LotCurrent == null || o.LotCurrent.LotId != id) { try { o.Destroy(); } catch (Exception) { } continue; }
+                string r = "cloudedborn: spawn lot=0x" + id.ToString("X16") + " class " + cls + " left " + CbCount();
+                DiagLine(r);
+                return r;
+            }
+            return "cloudedborn: spawn none placed";
         }
 
         // save round trip gate: every lot of the world file's skip list (vanilla first-visit count + class census) that is not born
