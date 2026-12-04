@@ -502,8 +502,15 @@ static void ClClose(DWORD pkg) {
         Log("clouded: fault in package close");
     }
 }
+// objects already on a born lot that the page-in may load next to: none, or exactly the count ts3fixes announced for this lot
+// (Mark op 5: its terrain ponds, LotPond, which EA makes outside the object layer the skip leaves out; docs/370 §16)
+static ClU64 g_clPreId;
+static DWORD g_clPreN;
+static bool ClBeforeOk(int before, DWORD allowed) { return before == 0 || (before > 0 && (DWORD)before == allowed); }
 // 0 = the lot holds the source's objects; -1..-8 refused (nothing loaded); -20 / -21 the load ran and did not give them
 static int ClPageInImpl(ClU64 id) {
+    const DWORD pre = g_clPreId == id ? g_clPreN : 0;  // one page-in only
+    g_clPreId = 0, g_clPreN = 0;
     const int k = ClFind(g_clSet, g_clSetN, id);
     if (!g_clLive || k < 0) return -1;
     if (g_clReq) return -2;
@@ -522,7 +529,7 @@ static int ClPageInImpl(ClU64 id) {
     const DWORD lot = ClFindLot(id);
     if (!lot || !CL_RD(lot + 0x2D0)) return -5;
     const int before = ClLotObjects(lot);
-    if (before != 0) return -7;  // objects of another source on the lot: stays born, flagged foreign
+    if (!ClBeforeOk(before, pre)) return -7;  // objects of another source on the lot: stays born, flagged foreign
     const DWORD pkg = ClOpen(g_clSrc);
     if (!pkg) return -6;
     g_clReq = id;
@@ -660,6 +667,14 @@ static void ClSavePost(DWORD result) {
 // a load from a save: the manifest of this game and clock time fills the set. -2 = manifests should exist, none usable
 // a game never saved has no guid yet: no manifest and no ledger line can exist, so a first-visit load has no born lots (0), the mark may run
 static bool ClNoGameYet(ClU64 guid) { return guid == 0; }
+// the plan for the manifest's world file as it is on disk now. The stat runs first: passed as ClReloadPlan(..., ClStat(src,
+// &cs, &ct), cs, ct) the compiler read cs / ct (0) before the stat filled them, so every save reload was a refill with no
+// count check (rerun8 game 2: "world file changed" on an unchanged Sunset Valley.world)
+static int ClPlanFor(const wchar_t* src, ClU64 size, ClU64 time, ClU64* cs, ClU64* ct) {
+    *cs = *ct = 0;
+    const bool ok = ClStat(src, cs, ct);
+    return ClReloadPlan(size, time, ok, *cs, *ct);
+}
 static int ClOpenImpl() {
     if (!g_clLive) return -1;
     // one line per world load: the thunk's refusal reasons (kClWhy: 1 world manager busy, 2 not a lot, 3 active lot, 4 script state,
@@ -703,7 +718,7 @@ static int ClOpenImpl() {
         Log("clouded: born pages-missing %S: %s", ClRel(f), why);
         return -2;
     }
-    const int plan = k > 0 ? ClReloadPlan(size, time, ClStat(src, &cs, &ct), cs, ct) : 0;
+    const int plan = k > 0 ? ClPlanFor(src, size, time, &cs, &ct) : 0;
     if (plan == 1) {  // world file changed or gone (Rodney 2026-12-04): refill from the current file, never leave empty
         if (!ClStat(src, &cs, &ct)) {
             Log("clouded: born refill source %S missing: the lots stay in the set, page-ins refuse (-4) until the world file is back", ClRel(src));
@@ -764,6 +779,10 @@ static int ClMarkImpl(int op, ClU64 id, DWORD count, DWORD census, DWORD worth, 
         g_clSkipFor[0] = 0;
         Log("clouded: born clean skip lists=%d", k);
         return k;
+    }
+    if (op == 5) {  // the next page-in of this lot may find exactly `count` objects on it (its terrain ponds)
+        g_clPreId = id, g_clPreN = count;
+        return 0;
     }
     if (!g_clMarkFor[0]) return -1;
     if (op == 1) {

@@ -14,7 +14,8 @@ namespace Ts3Fixes
         // contract version Atlas checks before calling (docs/370 §4.3); bump on any change of rules or signatures
         // 2 (2026-12-04): ScriptRefers rule, vacant homes later (policy flag), RectDist, ReloadPlan
         // 3 (2026-12-04): nine role-giver pin classes, service defaults ignored (ServiceDefaultIgnored), AllReasons
-        public const int kApiVersion = 3;
+        // 4 (2026-12-04): WorldContentOnly (terrain ponds), ClassDiff
+        public const int kApiVersion = 4;
 
         public const int kNo = 0, kYes = 1, kUnknown = -1;
 
@@ -211,6 +212,28 @@ namespace Ts3Fixes
         // objects (objects = native count, ensure = those of the ensure classes): the mark gains nothing by skipping it, and before a
         // page-in they are EA's placeholders, removed so the world file's own copies load (EnsureLotObjects runs again after).
         public static bool EnsureOnly(int objects, int ensure) { return objects > 0 && objects == ensure; }
+
+        // docs/370 §16: a born lot whose only objects are EnsureLotObjects placeholders (removed first) and terrain ponds. EA makes
+        // a lot's LotPond objects from the lot's terrain ponds, outside the object layer the born skip leaves out (rerun8: 1-2
+        // LotPond on each skipped pond lot, the vanilla count includes them), so they stay and the page-in loads the rest next to them.
+        public static bool WorldContentOnly(int objects, int ensure, int ponds) { return objects > 0 && ensure >= 0 && ponds >= 0 && objects == ensure + ponds; }
+
+        // which classes differ between the mark and now (sorted multisets, full names): "missing A x2,B; extra C"; "" when equal
+        public static string ClassDiff(List<string> mark, List<string> now)
+        {
+            List<string> a = new List<string>(mark), b = new List<string>(now);
+            a.Sort(string.CompareOrdinal); b.Sort(string.CompareOrdinal);
+            List<string> miss = new List<string>(), extra = new List<string>();
+            int i = 0, j = 0;
+            while (i < a.Count || j < b.Count)
+            {
+                int c = i >= a.Count ? 1 : j >= b.Count ? -1 : string.CompareOrdinal(a[i], b[j]);
+                if (c == 0) { i++; j++; } else if (c < 0) miss.Add(a[i++]); else extra.Add(b[j++]);
+            }
+            string r = miss.Count > 0 ? "missing " + ClassList(miss) : "";
+            if (extra.Count > 0) r += (r.Length > 0 ? "; " : "") + "extra " + ClassList(extra);
+            return r;
+        }
 
         // docs/370 §14: a paged-in lot is checked once its objects finished script init (the host's next simulate pass): at least
         // two passes, and lot queries see as many objects as the native lot list holds; after kCheckMaxPasses it is checked anyway

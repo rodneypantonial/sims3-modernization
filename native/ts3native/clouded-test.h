@@ -33,6 +33,17 @@ static void TestClouded() {
     // reload plan: same file = born (0); changed size, changed time, unreadable or unknown size = refill (1), never empty
     assert(ClReloadPlan(10, 20, true, 10, 20) == 0 && ClReloadPlan(10, 20, true, 11, 20) == 1 && ClReloadPlan(10, 20, true, 10, 21) == 1);
     assert(ClReloadPlan(10, 20, false, 10, 20) == 1 && ClReloadPlan(0, 0, true, 0, 0) == 1);
+    {  // the plan of an unchanged file on disk is born (0): the stat fills size and time before the compare (rerun8: always refill)
+        wchar_t me[MAX_PATH];
+        ClU64 ms = 0, mt = 0, cs = 1, ct = 1;
+        assert(GetModuleFileNameW(NULL, me, MAX_PATH) && ClStat(me, &ms, &mt));
+        assert(ClPlanFor(me, ms, mt, &cs, &ct) == 0 && cs == ms && ct == mt);
+        assert(ClPlanFor(me, ms + 1, mt, &cs, &ct) == 1 && ClPlanFor(L"C:\\no\\such.world", ms, mt, &cs, &ct) == 1 && cs == 0);
+    }
+    // objects already on a born lot: none, or exactly the announced terrain ponds (Mark 5); anything else stays -7
+    assert(ClBeforeOk(0, 0) && ClBeforeOk(0, 2) && ClBeforeOk(2, 2) && !ClBeforeOk(1, 0) && !ClBeforeOk(1, 2) && !ClBeforeOk(3, 2) && !ClBeforeOk(-1, 0));
+    assert(ClMarkImpl(5, 0x77, 2, 0, 0, 0) == 0 && g_clPreId == 0x77 && g_clPreN == 2);
+    g_clPreId = 0, g_clPreN = 0;
     // an unsaved new game has no guid: Open reports no born lots (0, the mark runs) instead of -1 (no mark, clouded-p2-1204 marks 0)
     assert(ClNoGameYet(0) && !ClNoGameYet(0x1234));
     const char* lg = "Sunset_Valley.world 0000000000000001\r\nRiverview.world 0000000000000002\n";

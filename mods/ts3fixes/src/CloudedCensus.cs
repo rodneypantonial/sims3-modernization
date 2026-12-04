@@ -205,6 +205,9 @@ namespace Ts3Fixes
             if (g is RabbitHole) { key = "rabbit hole"; return key; }
             if (g is IUrnstone) { key = "urnstone"; return key; }
             if (g is IHasWorldBuilderData) { key = "world builder data"; return key; }
+            // RoleManagerTask fills roles from Queries.GetObjects<IRoleGiver>() every tick (docs/370 12.2, docs/901 §5): any role
+            // giver keeps its lot loaded, by interface, so classes not on the pin list are covered too
+            if (g is IRoleGiver) { key = "role giver"; return key; }
             if (Array.IndexOf(kCldGameplay, g.GetType().Assembly.GetName().Name) < 0) { key = "unknown scope " + g.GetType().Name; return "class of unknown scope " + g.GetType().FullName; }
             for (Type t = g.GetType(); t != null && t != typeof(object); t = t.BaseType)
                 if (CloudedCore.PinClass(t.Name)) { key = t.Name; return "world-start fixup class " + t.Name; }
@@ -238,7 +241,11 @@ namespace Ts3Fixes
             f.Residential = CldB(lot.IsResidentialLot);
             f.Occupied = CldB(lot.Household != null);
             f.PurchasableVenue = CldB(lot.IsCommunityLot && RealEstateData.IsPurchasableType(lot.CommercialLotSubType));
-            f.TombOrShell = CldB(lot.TombRoomManager != null || lot.HasVirtualResidentialSlots || lot.IsApartmentLot);
+            // tomb rooms = TombRoomMarker objects (EA's own test, TombRoomManager.CreateOrRemoveTombRoomManagerFromLotAsNecessary).
+            // Not TombRoomManager != null: a save load gives every lot with saved data an empty manager (Lot ObjectGroupsPostLoad)
+            // and only the world-builder first visit prunes them, so after a save every born lot read "tomb room" (rerun8 game 2).
+            // A born lot has no objects yet; the mark found no marker on it (TombRoomMarker is a pin class).
+            f.TombOrShell = CldB(lot.GetObjects<Sims3.Gameplay.Objects.TombRoomMarker>().Length != 0 || lot.HasVirtualResidentialSlots || lot.IsApartmentLot);
             int n = 0;
             foreach (GameObject g in lot.GetObjects<GameObject>())
             {

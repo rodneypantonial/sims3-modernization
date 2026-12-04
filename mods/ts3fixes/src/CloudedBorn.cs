@@ -130,6 +130,7 @@ namespace Ts3Fixes
             Lot first = null;
             foreach (Lot l in LotManager.AllLots) if (l != null && !l.IsWorldLot) { first = l; break; }
             if (first == null || CloudedNative.Mark(0, Lo(first.LotId), Hi(first.LotId), 0, 0, 0, 0) != 0) return;
+            sCbMarkClasses.Clear();
             Lot active = LotManager.ActiveLot;
             Vector3 cam = CameraController.GetTarget();
             Sim[] sims = Sims3.Gameplay.Queries.GetObjects<Sim>();
@@ -163,11 +164,15 @@ namespace Ts3Fixes
                     int count = CloudedNative.LotCount(Lo(lot.LotId), Hi(lot.LotId));
                     if (count <= 0) { noCount++; continue; }
                     // rerun5: 12 of 18 marked lots held only Mailbox + TrashcanOutside, which EnsureLotObjects recreates on the skipped lot
-                    if (CloudedCore.EnsureOnly(count, CbEnsureObjects(lot).Count)) { ensureOnly++; continue; }
-                    if (CloudedNative.Mark(1, Lo(lot.LotId), Hi(lot.LotId), (uint)count, CbCensus(lot), CbWorth(lot.LotId), vacant ? 2u : 0u) > 0)
+                    // ponds too (rerun8): EA makes LotPond from the lot's terrain, also on a skipped lot
+                    if (CloudedCore.WorldContentOnly(count, CbEnsureObjects(lot).Count, CbPonds(lot).Count)) { ensureOnly++; continue; }
+                    // recorded without the random fruit (docs/370 §16): the check compares what every vanilla load gives
+                    CbLotState st = CbState(lot, lot.LotId);
+                    if (CloudedNative.Mark(1, Lo(lot.LotId), Hi(lot.LotId), (uint)st.Count, st.Census, st.Worth, vacant ? 2u : 0u) > 0)
                     {
                         added++;
-                        if (added <= kCbRefusedLines) DiagLine("cloudedborn: marked lot=0x" + lot.LotId.ToString("X16") + " objects=" + count + " classes " + CloudedCore.ClassList(CbClasses(lot)));
+                        sCbMarkClasses[lot.LotId] = st.Classes;
+                        if (added <= kCbRefusedLines) DiagLine("cloudedborn: marked lot=0x" + lot.LotId.ToString("X16") + " objects=" + st.Count + " random=" + st.Rand + " classes " + CloudedCore.ClassList(st.Classes));
                     }
                 }
                 catch (Exception x) { ShortcutLog("cloudedborn: mark lot 0x" + lot.LotId.ToString("X16") + " threw " + x.GetType().Name + " (stays loaded)"); }
@@ -220,6 +225,33 @@ namespace Ts3Fixes
             }
         }
 
+        // docs/370 §16: objects EA creates at random during a lot's load: what hangs on a plant (fruit). HarvestPlant grows a
+        // Gaussian count between NumHarvestablesMin and Max with random quality, SoilAutoPlant starts its plant Mature or
+        // Harvest by coin flip, so two vanilla loads differ (rerun8 -21 lots: one Ingredient fewer, worth 10 / 30 lower).
+        static bool CbRandomObj(GameObject g) { return g.Parent is Sims3.Gameplay.Objects.Gardening.Plant; }
+
+        // the lot as the check compares it: native count, class census and worth without the random objects (Rand of them)
+        class CbLotState { public int Count, Rand; public uint Census, Worth; public List<string> Classes = new List<string>(); }
+        static CbLotState CbState(Lot lot, ulong id)
+        {
+            CbLotState s = new CbLotState();
+            int randValue = 0;
+            if (lot != null)
+                foreach (GameObject g in lot.GetObjects<GameObject>())
+                {
+                    if (g == null || g is Sim) continue;
+                    if (CbRandomObj(g)) { s.Rand++; randValue += g.Value; }
+                    else s.Classes.Add(g.GetType().FullName);
+                }
+            s.Census = CloudedCore.ClassCensus(s.Classes);
+            s.Count = CloudedNative.LotCount(Lo(id), Hi(id)) - s.Rand;
+            s.Worth = (uint)((int)CbWorth(id) - randValue);
+            return s;
+        }
+
+        // each marked lot's classes (diag only: names what a differing page-in lacks); bounded by one world's marked lots
+        static readonly Dictionary<ulong, List<string>> sCbMarkClasses = new Dictionary<ulong, List<string>>();
+
         static List<string> CbClasses(Lot lot)
         {
             List<string> names = new List<string>();
@@ -227,7 +259,12 @@ namespace Ts3Fixes
             return names;
         }
 
-        static uint CbCensus(Lot lot) { return CloudedCore.ClassCensus(CbClasses(lot)); }
+        static List<GameObject> CbPonds(Lot lot)
+        {
+            List<GameObject> l = new List<GameObject>();
+            foreach (GameObject g in lot.GetObjects<GameObject>()) if (g is Sims3.Gameplay.Pools.LotPond && !g.HasBeenDestroyed) l.Add(g);
+            return l;
+        }
 
         // the classes Lot.EnsureLotObjects creates when missing (docs/370 §13); the houseboat jig is left out (houseboat lots stay loaded)
         static List<GameObject> CbEnsureObjects(Lot lot)
@@ -241,22 +278,27 @@ namespace Ts3Fixes
         }
 
         // native -7 (objects already on the born lot): when they are only EnsureLotObjects' placeholders on a lot with no household
-        // and nobody uses them, destroy them and page in (the world file brings its own; EnsureLotObjects runs after). A destroy
+        // and nobody uses them, destroy them and page in (the world file brings its own; EnsureLotObjects runs after). Terrain
+        // ponds (LotPond) are lot content made outside the object layer: kept, and native told to load next to them (Mark 5). A destroy
         // that has not left the lot's native list yet keeps -7: the next try (after the backoff) finds the lot empty.
         static int CbClearEnsure(ulong id)
         {
             Lot lot = LotManager.GetLot(id);
             if (lot == null || lot.Household != null) return -7;   // household lots are never born; never touched here
             int n = CloudedNative.LotCount(Lo(id), Hi(id));
-            List<GameObject> e = CbEnsureObjects(lot);
-            if (!CloudedCore.EnsureOnly(n, e.Count))
+            List<GameObject> e = CbEnsureObjects(lot), p = CbPonds(lot);
+            if (!CloudedCore.WorldContentOnly(n, e.Count, p.Count))
             {
                 if (!sCbFails.ContainsKey(id)) DiagLine("cloudedborn: foreign lot=0x" + id.ToString("X16") + " objects=" + n + " classes " + CloudedCore.ClassList(CbClasses(lot)));
                 return -7;
             }
             foreach (GameObject g in e) if (g.ActorsUsingMe != null && g.ActorsUsingMe.Count > 0) return -7;
             foreach (GameObject g in e) if (!g.HasBeenDestroyed) { g.Destroy(); PatchCounters()[1961]++; }
-            return CloudedNative.LotCount(Lo(id), Hi(id)) == 0 ? CloudedNative.PageIn(Lo(id), Hi(id)) : -7;
+            if (CloudedNative.LotCount(Lo(id), Hi(id)) != p.Count) return -7;
+            // the terrain ponds stay (their pond ids tie them to the terrain); native loads the object layer next to exactly them,
+            // and the check (vanilla count includes them) catches a layer that brought a second copy
+            if (p.Count > 0) CloudedNative.Mark(5, Lo(id), Hi(id), (uint)p.Count, 0, 0, 0);
+            return CloudedNative.PageIn(Lo(id), Hi(id));
         }
 
         static uint CbWorth(ulong id) { try { return (uint)World.GetLotWorth(id); } catch (Exception) { return 0; } }
@@ -304,8 +346,8 @@ namespace Ts3Fixes
             k.Rc = rc; k.Ms = (CbNowUs() - t0) / 1000.0;
             // -21 = native's count right after the load, before script init and EnsureLotObjects: the lot is in, the check decides
             if (rc == 0 || rc == -21) { sCbFails.Remove(id); sCbBackoff.Remove(id); sCbChecks.Add(k); return true; }
-            PatchCounters()[1954]++;
             int f; sCbFails.TryGetValue(id, out f); sCbFails[id] = ++f;
+            if (f == 1) PatchCounters()[1954]++;   // lots, not retries (rerun8: failed 23 = 2 lots at -21 + 3 lots' -7 retries)
             sCbBackoff[id] = CbNowUs() + (long)Math.Min(300000000.0, 5000000.0 * Math.Pow(2, Math.Min(f - 1, 6)));   // 5 s doubling to 5 min
             if (f == 1)
                 DiagLine("cloudedborn: pagein lot=0x" + id.ToString("X16") + " why=" + why + " rc=" + rc + " ms=" + k.Ms.ToString("F1") + " objects=-1 vanilla=" + k.N
@@ -333,26 +375,32 @@ namespace Ts3Fixes
         static void CbFinish(CbCheck k, Lot lot)
         {
             ulong id = k.Id;
-            uint census = 0;
             if (lot != null)
             {
                 // EA's post-load step (LotManager.PostLoadLot) after init, so the world file's own mailbox / trash can are seen
                 try { lot.EnsureLotObjects(); lot.UpdateVirtualResidentialSlots(); lot.UpdateCachedValues(true); lot.MakeLotMetricsDirty(); lot.RefreshObjectCaches(); CbMailboxFixup(lot); }
                 catch (Exception x) { DiagLine("cloudedborn: recompute lot=0x" + id.ToString("X16") + " threw " + x.GetType().Name); }
-                census = CbCensus(lot);
             }
-            int count = CloudedNative.LotCount(Lo(id), Hi(id));
-            uint worth = CbWorth(id);
+            // without the random fruit, as the mark recorded it (docs/370 §16)
+            CbLotState st = CbState(lot, id);
+            int count = st.Count;
+            uint census = lot != null ? st.Census : 0, worth = st.Worth;
             bool refill = (k.Flags & 4) != 0;
             bool ok = refill || (count == (int)k.N && census == k.C && worth == k.W);
             int rc = k.Rc == -21 && ok && !refill ? 0 : k.Rc;
             int[] c = PatchCounters();
             if (rc == 0) { c[1953]++; if (refill) c[1955]++; if (!ok) c[1959]++; }
             else c[1954]++;
-            if (!ok && lot != null) DiagLine("cloudedborn: differs lot=0x" + id.ToString("X16") + " rc=" + rc + " objects=" + count + "/" + k.N + " census " + census.ToString("x8") + "/" + k.C.ToString("x8")
-                + " worth " + worth + "/" + k.W + " classes " + CloudedCore.ClassList(CbClasses(lot)));
+            if (!ok && lot != null)
+            {
+                List<string> mark;
+                string diff = sCbMarkClasses.TryGetValue(id, out mark) ? CloudedCore.ClassDiff(mark, st.Classes) : "mark classes not in this session";
+                DiagLine("cloudedborn: differs lot=0x" + id.ToString("X16") + " rc=" + rc + " objects=" + count + "/" + k.N + " census " + census.ToString("x8") + "/" + k.C.ToString("x8")
+                    + " worth " + worth + "/" + k.W + " random=" + st.Rand + " diff " + (diff.Length > 0 ? diff : "none") + " classes " + CloudedCore.ClassList(st.Classes));
+            }
+            sCbMarkClasses.Remove(id);
             DiagLine("cloudedborn: pagein lot=0x" + id.ToString("X16") + " why=" + k.Why + " rc=" + rc + " ms=" + k.Ms.ToString("F1") + " passes=" + k.Passes + " objects=" + count
-                + " vanilla=" + k.N + " worth=" + worth + " vanilla-worth=" + k.W + " census=" + (rc != 0 ? "none" : refill ? "refill" : ok ? "equal" : "differs"));
+                + " vanilla=" + k.N + " random=" + st.Rand + " worth=" + worth + " vanilla-worth=" + k.W + " census=" + (rc != 0 ? "none" : refill ? "refill" : ok ? "equal" : "differs"));
         }
 
         static long CbNowUs() { uint u = SrcNowUs(); sCbNow += unchecked(u - sCbLastUs); sCbLastUs = u; return sCbNow; }
@@ -535,8 +583,9 @@ namespace Ts3Fixes
                 if (count == uint.MaxValue) continue;
                 listed++;
                 if (CbIndex(lot.LotId) >= 0) { pending++; continue; }
-                int now = CloudedNative.LotCount(lo, hi);
-                uint census = CbCensus(lot), want = CloudedNative.ListRow(lo, hi, 1);
+                CbLotState st = CbState(lot, lot.LotId);   // without the random fruit, as marked
+                int now = st.Count;
+                uint census = st.Census, want = CloudedNative.ListRow(lo, hi, 1);
                 if (now == (int)count && census == want) equal++;
                 else diff.Add("0x" + lot.LotId.ToString("X16") + " objects " + now + "/" + count + " census " + census.ToString("x8") + "/" + want.ToString("x8"));
             }

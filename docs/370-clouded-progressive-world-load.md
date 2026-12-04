@@ -475,3 +475,52 @@ Build `ts3fixes.clouded-p2i-1204` (native unchanged `native.clouded-p2e-1204`), 
 ## 15. Rerun7 failed at the main menu: stale lists now deleted before launch (2026-12-04)
 
 Rerun7 FAILed in 1.3 min: step `CloudedBornCheck("clean")` runs at the main menu, where the native born gate is not live: `cloudedborn: REFUSED native born not live` [repro bug]. Fix: the step is gone; the job key `clearUserDirs: ["ts3native/lw/clouded/skip"]` (queue.ts, game closed, files only, `ts3native/` paths only) deletes the stale born lists before launch. Queue `clouded-p2-rerun8-1204`.
+
+## 16. Rerun8: first exact page-in; ponds, random fruit, save-load tomb rooms, refill-always (2026-12-04, triage, static)
+
+Log: `probe-out/queue/clouded-p2-rerun8-1204-2026-12-04-sv-clouded-p2-1152-ts3native.log`. First exact page-in:
+`pagein lot=0xF57B0023FE0B9190 ... objects=2 vanilla=2 worth=5640/5640 census=equal`. FAIL: `status left 3 marks 1 ok 1 failed 23 ... differs 0`.
+
+1. **3 lots -7 `foreign ... classes LotPond`: the ponds are lot content made outside the object layer** [verified, EA script +
+   log]. No script code creates `LotPond`; its `OnStartup` binds itself to a terrain pond through `World.GetAllPondIds` /
+   `GetPondInfo(...).mObjectID`, so the engine makes one `LotPond` per terrain pond of the lot. The born skip leaves out only the
+   lot's object layer (vtable +0x24), so the ponds still appear on the skipped lot, and the vanilla count (marked classes
+   `LotPondx2` / `LotPond`) includes them. They must not be destroyed (the layer does not bring them back). Fix: the -7 path
+   takes a lot whose objects are only EnsureLotObjects placeholders and ponds (`CloudedCore.WorldContentOnly`), destroys the
+   placeholders as before, keeps the ponds and announces them to native (`Mark` op 5: the next page-in of that lot may find exactly
+   that many objects, `ClBeforeOk`); the check (vanilla count includes the ponds) catches a layer that brought a second copy. The mark
+   also skips lots holding only placeholders and ponds (no gain).
+2. **`why=must-load: tomb room or apartment shell` in game 2: a save load gives every lot a TombRoomManager** [verified, EA
+   script]. `Lot`'s object-group post-load attaches an empty `TombRoomManager` to every lot with saved data; only the world-builder
+   first visit (`TombRoomManager.LoadWorldBuilderData` -> `CreateOrRemoveTombRoomManagerFromLotAsNecessary`) prunes them. So after a
+   save every born lot read "tomb room"; at the mark (first visit) the fact was right. Fix: the fact is EA's own test, the lot holds
+   a `TombRoomMarker` (a pin class, so a marked lot has none).
+3. **2 lots rc=-21 off by one object: one `Ingredient` (fruit) fewer, random per EA load** [verified, EA script + log class
+   lists `Ingredientx14` -> `x13`, `x9` -> `x8`]. `HarvestPlant` grows a Gaussian count between `NumHarvestablesMin` and `Max` with
+   random quality, and `SoilAutoPlant` starts its plant Mature or Harvest by coin flip, so two vanilla loads of the same lot differ.
+   Fix: objects hanging on a `Plant` (fruit) are left out of the mark's count, census and worth (worth minus their `Value`) and of the
+   check and the round trip; the mark and pagein lines say `random=N`. The differs line now has `diff missing X; extra Y` against
+   the mark's classes (kept in memory for the session). Worth minus `GameObject.Value` equal to the native lot worth's share of the
+   fruit is [inferred]: a mismatch shows as `differs` (fails closed).
+4. **`failed 23`** counted attempts: 2 lots at -21 plus every 5 s .. 5 min backoff retry of the 3 -7 lots (counters persist across
+   the two games). It now counts each failing lot once per load.
+5. **Every save reload was a refill (no count check)** [verified, capstone on `out-clouded-p2d\ts3native.asi` 0x10044B01..B2A:
+   no compare between the stat and the refill branch]. `ClReloadPlan(size, time, ClStat(src, &cs, &ct), cs, ct)` let MSVC read
+   `cs` / `ct` (0) before the stat; every manifest-read line of rerun5-8 says "world file changed" on an unchanged Sunset
+   Valley.world (size and time checked). Fix: `ClPlanFor` stats first; the new build compares (0x10044B69..B7B). The selftest case
+   covers the plan of an unchanged file; it does not catch the old argument order (MSVC evaluated it the other way in the test
+   build), the disassembly check does.
+6. **Dalexlol PR #902 (docs/901 §5) applied** [contributor data, checked]: (a) "skip only a lot equal to the world file that the
+   save wrote empty" is the design already: the native skip refuses every save load (refusal 4 / 11), and a reload takes only
+   manifest lots that are still empty (or foreign = ponds); fix 5 restores the count check on them. (b) `IRoleGiver` pinned by
+   interface (`CldPinOf`; `RoleManagerTask` walks `Queries.GetObjects<IRoleGiver>()`, verified in 12.2), so role givers outside
+   the nine class pins are covered. **Not applied, listed** (`docs/data/clouded-hot-type-pins.csv` on PR #902, coverage by class
+   name [inferred]): `IShowController`, `UnchartedIslandMarker` (repeating alarms), `FishingSpot`, `DiveWell`,
+   `IUnderwaterCaveDestination`, `IFieldTrippable` (world-wide destination picks), `Plant` / `Soil` / `LotPond` (weather and
+   garden events), and the rest of the 54 (visuals, collectibles, spawn points: a pending lot lacks them until page-in). Next: a
+   hierarchy pass over the 54 (docs/356 O1) to decide pin vs page-in trigger per type; `FishingSpot` / pond lots are the likely
+   first (the marked SV lots are fishing parks).
+
+Builds `native.clouded-p2f-1204` + `ts3fixes.clouded-p2j-1204` (kCloudedBorn, kCloudedVacant True), queue `clouded-p2-rerun9-1204`
+(SV only: BP still marks 0; `clearUserDirs` as rerun8). Open: whether the layer load next to the ponds gives exactly the vanilla
+count (rerun9 requires `pagein lot=0x0908001FDB5CDC40 ... census=equal`); the worth subtraction (3).

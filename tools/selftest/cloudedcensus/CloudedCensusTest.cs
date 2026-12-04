@@ -116,7 +116,7 @@ static class CloudedCensusTest
         Check(CloudedCore.ReloadPlan(100, 7, 100, 8, true) == CloudedCore.kPlanRefill, "plan time changed");
         Check(CloudedCore.ReloadPlan(0, 0, 0, 0, true) == CloudedCore.kPlanRefill, "plan unknown facts refill");
         Check(CloudedCore.ReloadPlan(100, 7, 100, 7, false) == CloudedCore.kPlanGone, "plan lot gone");
-        Check(CloudedCore.kApiVersion == 3, "api version 3");
+        Check(CloudedCore.kApiVersion == 4, "api version 4");
 
         // slack bank (P2 fill): light ticks deposit at most 8 ms, a heavy tick empties the positive bank, debt stays
         double bank = 0;
@@ -151,6 +151,18 @@ static class CloudedCensusTest
         Check(CloudedCore.CheckReady(CloudedCore.kCheckMaxPasses, 0, 2), "never visible: checked at the pass cap (logged as differs)");
         Check(!CloudedCore.CheckReady(CloudedCore.kCheckMaxPasses - 1, 0, 2), "below the cap: still waiting");
         Check(CloudedCore.ClassList(new List<string> { "B.Tv", "A.Bed", "B.Tv" }) == "Bed,Tvx2", "class list sorted, counted, short names");
+        // docs/370 §16: terrain ponds (LotPond) on a born lot are lot content, not foreign (rerun8 -7 on 3 pond lots)
+        Check(CloudedCore.WorldContentOnly(1, 0, 1), "one pond only: world content");
+        Check(CloudedCore.WorldContentOnly(4, 2, 2), "placeholders plus ponds: world content");
+        Check(!CloudedCore.WorldContentOnly(3, 0, 2), "one object besides the ponds: foreign");
+        Check(!CloudedCore.WorldContentOnly(0, 0, 0), "an empty lot is not world-content-only");
+        Check(CloudedCore.WorldContentOnly(2, 2, 0) == CloudedCore.EnsureOnly(2, 2), "no ponds: same answer as EnsureOnly");
+        // class diff of a differing page-in (rerun8 -21: one Ingredient fewer)
+        List<string> mk = new List<string> { "G.Ingredient", "G.Ingredient", "G.PlantBoxwood", "G.LotPond" };
+        Check(CloudedCore.ClassDiff(mk, new List<string> { "G.Ingredient", "G.PlantBoxwood", "G.LotPond" }) == "missing Ingredient", "diff names the missing class");
+        Check(CloudedCore.ClassDiff(mk, new List<string> { "G.Ingredient", "G.Ingredient", "G.PlantBoxwood", "G.LotPond", "G.Chair" }) == "extra Chair", "diff names an extra class");
+        Check(CloudedCore.ClassDiff(mk, new List<string> { "G.PlantBoxwood", "G.Chair", "G.LotPond" }) == "missing Ingredientx2; extra Chair", "diff both ways, counted");
+        Check(CloudedCore.ClassDiff(mk, new List<string>(mk)) == "", "equal lists: empty diff");
 
         Console.WriteLine(sFails == 0 ? "cloudedcensus selftest: PASS" : "cloudedcensus selftest: " + sFails + " FAIL");
         Environment.Exit(sFails == 0 ? 0 : 1);
