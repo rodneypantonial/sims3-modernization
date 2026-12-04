@@ -798,4 +798,4 @@ Built (`CloudedReplay.cs`, `CloudedCore.PinLifted`, `CloudedCensus.CldPinOf`, `C
   NPC homes (far-Sim), venues.
 
 Selftest cloudedcensus +5 checks (`PinLifted`, flag bits); mutation (world builder lifted without `HasData`) 2 FAIL. Native selftest
-+1 block (mark keeps bits 2|8 only). Not yet done (handoff): native build + ts3fixes registration, queue `clouded-bp-rerun2-1205`.
++1 block (mark keeps bits 2|8 only). Not yet done (handoff): native build + ts3fixes registration, queue `clouded-bp-rerun2-1205`. Built 2026-12-05: native.clouded-p2h-1205 (selftest ok, sha ca6d2cde28e2), ts3fixes.clouded-p2q-1205 (kCloudedBorn, kCloudedVacant True), queue `clouded-bp-rerun2-1205` (bp + ip, marks >= 1 on both, replay read-back and no-threw regexes), NOT RUN. cloudedcensus run.ts also pins the replay step order by source text (mutation: dropping the door/light LoadWorldBuilderData step FAILs).
