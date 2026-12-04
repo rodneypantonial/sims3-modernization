@@ -1387,3 +1387,66 @@ is the fallback (a). The WHOLE rule for H3 target interfaces is [inferred] (§36
   `ts3fixes: + ` piece; the gape queue regex accepts either line.
 - Lot `0xF590003344965830` 120/119 with census equal and no class diff: count-only, not explained statically; `CountNow` (§41.3)
   covers it only if the extra object is a kept spawn off the query. Watch it in the gape run.
+
+## 44. Lever 2: port + houseboat units (2026-12-05, static, built, not run)
+
+Rodney: "the goal is to be able to cloud lots as necessary". Branch `gaps/lever2-houseboat-1205` (from `fc55899ab`). Switch
+`kCloudedHouseboats` (ts3fixes tuning, default off, needs `kCloudedBorn`; `kCloudedVacant` for the houseboat lot). Files
+`CloudedHouseboats.cs` (glue), `CloudedHouseboatsCore.cs` (rules), native `clouded.cpp` (`CL_UNIT`).
+
+### 44.1 Houseboat model [verified, decompiled Steam 1.67 `Houseboat`, `Gangway`, `Lot`, `Helm`, `MovingDialog`, `GameEntryMaptagManager`]
+- **Port lot (dock):** `Lot.IsPortLot()` = commercial sub type `kEP10_Port`; `Lot.GetGangway()` = the lot's first `Gangway`.
+- **Hull:** `Houseboat` (`HouseboatSmall/Medium/Large`, `ICanExistNotOnLot`, `IHasWorldBuilderData`) keeps `mHouseboatLotId` and
+  `mPortGangwayId`; world-builder data (keys `HouseboatLotId`, `PortGangwayId`) sets both at world start (`LoadWorldBuilderData` ->
+  `SetHouseboatLot` -> `Lot.ParentToHouseboat`, `SetPortGangway` -> `Gangway.SetHouseboat`, docked fixup). Status `StationaryAtSea`,
+  `Routing`, `Docked`. The hull is a product of the dock's mooring-post block (§40), so it loads with the dock lot's layer.
+- **Houseboat lot:** a residential lot flagged in its record (§40); `Lot.mHouseboatParent` (save data) is the hull's id and
+  `Lot.PostWorldLoad` re-parents the lot to it (`World.ParentLotToHouseboat`). Its `EnsureLotObjects` makes the houseboat mailbox, the
+  `Helm` (`IHelm`), the houseboat trash can and the `HouseboatJig` (H9, already re-run by the page-in).
+- **Sailing:** `PushSimToMoveHouseboatToPort(sim, portLot)` routes the hull to a port's gangway (docking slots). NPC households move
+  ports by a daily alarm on the hull (`kNpcMovePortDailyChance` 0.15, 8-20 h, `Helm.GetRandomValidPortForHousehold`).
+- **Who lists ports:** the helm's port pick (`IsUnoccupiedPortLot`), the move dialog's port select (`MovingDialog`, every
+  `kEP10_Port` lot with `IsUnoccupiedPortLot`) and the map tags (`GameEntryMaptagManager` unoccupied ports) all read the live
+  `Gangway` object: a clouded port is not offered. So while the household lives on or stands on a houseboat every port stays loaded.
+
+### 44.2 Safe states
+| State | Clouds? |
+|---|---|
+| empty port (gangway, no hull) | yes, unit of 1 |
+| port + docked hull + houseboat lot with no household, hull idle (not in use, no driver), hull on the dock lot, lot bound to the hull | yes, unit of 2 |
+| port + docked NPC-household houseboat | only through UnloadDesim (§42, `UdOn`/`UdLive` found by reflection; absent: stays loaded) |
+| household houseboat, unknown scope, hull driven or in use, hull at sea or sailing | never |
+| any port while the household lives on or stands on a houseboat, or the household is unknown | never (live: every unit pages in) |
+
+### 44.3 Built
+- **Mark:** before the loop, candidate units are numbered (1-255) by `CloudedHouseboatsCore.Candidate` (household rules first); the
+  units' hull and gangway ids are skipped by `CldFacts`' pin pass (mark only), the houseboat lot's `houseboat` rule is lifted
+  (`HbMember`), NPC homes go to `HbDesim`. Members are deferred and marked after the loop only when every member passed every other
+  rule and filter (`Whole`), each row with the unit number in flag bits 16-23. Lines: `cloudedhouseboats: candidates units=`,
+  `port lot=... stays loaded: <why>`, `unit=N not whole`, `marked unit=N lot=`, `mark units whole=`.
+- **Native** (`clouded.cpp`): the mark keeps `CL_UNIT` (0x00FF0000) beside vacant and world-builder bits; skip list and manifest
+  carry it unchanged (rows already write flags). Selftest +1 assert.
+- **Page-in:** `CbPageIn` of any member (fill, must-load, move dialog, Edit Town, NPC pick) pages the whole unit in, port lot first
+  (`PageOrder`: the dock layer brings hull and gangway and the §27 replay binds them before the houseboat lot's layer).
+  `CbPageAll` (play flow, move dialog, NPC pick) now pages unit rows too, not only vacant ones.
+- **Live scan:** a born member is must-load (`houseboat`) when the switch is off or the household is on a houseboat or unknown;
+  else the same lifts as the mark.
+- **Split at load:** once per session in live mode, a unit whose skip-list members are partly born (native refused one at load:
+  script context, cap, other source) pages its born members in (`unit=N split at load`).
+- Self-check `tools/selftest/cloudedhouseboats` (14 rule checks, 8 glue-shape checks, 6 mutations killed); in selftest-all.
+
+### 44.4 Offline count (`tools/clouded-world-scan.ts --houseboats`, Isla Paradiso, kCloudedVacant on)
+Off: born 38 of 119. On: born 54 (+16): 8 empty ports, 4 port + houseboat-lot units (8 lots); 6 hull ports stay (their houseboat
+lots are household homes at a new game, 6 lots); 2 port lots read `household lives here`. Pairing is count-capped offline
+(`unitCap`: the world-builder `HouseboatLotId` is not decoded) [inferred]; the run's `mark units` line is the real count.
+
+### 44.5 Queue, risks, open
+- Queue `clouded-lever2-1205` (IP only, the gape repro's soft steps, unit read-backs, `kCloudedHouseboats` read-back), NOT ARMED.
+- [inferred] A page-in after a reload rebinds the fresh hull through the replayed world-builder data (flag 8 rows; the data objects
+  come with the dock layer). Not seen in a run.
+- [inferred] NPC houseboats loaded elsewhere never pick a clouded port (no live gangway); uncontrolled Sims only.
+- Houseboat lots marked vacant (flag 2) also page in with the vacant triggers (move-in, real estate), which page the unit.
+- Every residential born row carries flag 2 (the mark's `Decide(f, false)` refuses residential lots), so native skips a de-simmed
+  NPC houseboat lot like a vacant one; the vacant triggers then page its unit in too.
+- Not built: a houseboat sailing to a clouded port (cannot happen for the household: its pickers see loaded ports only, and every port
+  is loaded while it is on a houseboat); a per-unit round-trip line (the per-lot round trip covers each member).

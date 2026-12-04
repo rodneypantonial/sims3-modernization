@@ -137,6 +137,7 @@ namespace Ts3Fixes
             if (first == null || CloudedNative.Mark(0, Lo(first.LotId), Hi(first.LotId), 0, 0, 0, 0) != 0) return;
             sCbMarkClasses.Clear(); sCbMarkLv.Clear();
             sCbSumKept = sCbSumHidden = sCbSumTwins = sCbSumUnpaired = 0; sCbSumClasses.Clear();
+            HbBuildUnits();   // docs/370 §44 lever 2: port + houseboat units (kCloudedHouseboats; nothing when off)
             Lot active = LotManager.ActiveLot;
             Vector3 cam = CameraController.GetTarget();
             Sim[] sims = Sims3.Gameplay.Queries.GetObjects<Sim>();
@@ -171,6 +172,8 @@ namespace Ts3Fixes
                     CloudedCore.MarkFacts(f);
                     CldScriptFact(f, lot, scriptRefs, scriptKnown);
                     int r = CloudedCore.Decide(f, vacantOn);
+                    int hbUnit = HbUnitAtMark(lot.LotId);
+                    if (hbUnit > 0) r = HbMember(lot, f, vacantOn, r);   // docs/370 §44: the unit's houseboat-lot lift, NPC homes via UnloadDesim
                     if (r >= 0 && r < why.Length) why[r]++;
                     if (r != CloudedCore.kCloudable && r != CloudedCore.kWorldLot) CbRefusedLot(lot, f, vacantOn, ruleLots, pinLots, sole, ref lines);
                     if (r == CloudedCore.kPinned) { int k; pins.TryGetValue(f.PinnedObject, out k); pins[f.PinnedObject] = k + 1; }
@@ -183,7 +186,9 @@ namespace Ts3Fixes
                     if (CloudedCore.WorldContentOnly(count, CbEnsureObjects(lot).Count, CbPonds(lot).Count)) { ensureOnly++; continue; }
                     // recorded without the random fruit (docs/370 §16): the check compares what every vanilla load gives
                     CbLotState st = CbState(lot, lot.LotId);
-                    if (CloudedNative.Mark(1, Lo(lot.LotId), Hi(lot.LotId), (uint)st.Count, st.Census, st.Worth, (vacant ? 2u : 0u) | wbFlag) > 0)
+                    uint rowFlags = (vacant ? 2u : 0u) | wbFlag;
+                    if (hbUnit > 0) { HbDefer(hbUnit, lot, st, rowFlags); continue; }   // marked after the loop, only whole units
+                    if (CloudedNative.Mark(1, Lo(lot.LotId), Hi(lot.LotId), (uint)st.Count, st.Census, st.Worth, rowFlags) > 0)
                     {
                         added++;
                         sCbMarkClasses[lot.LotId] = st.Classes; sCbMarkLv[lot.LotId] = st.Lv;
@@ -192,6 +197,7 @@ namespace Ts3Fixes
                 }
                 catch (Exception x) { ShortcutLog("cloudedborn: mark lot 0x" + lot.LotId.ToString("X16") + " threw " + x.GetType().Name + " (stays loaded)"); }
             }
+            added += HbMarkUnits();
             if (CloudedNative.Mark(2, 0, 0, 0, 0, 0, 0) >= 0) PatchCounters()[1952]++;
             // why the other lots stay loaded (rerun3 marked 0 with no reason logged): Decide reasons, pins by class, no native count
             string mix = "";
@@ -505,6 +511,8 @@ namespace Ts3Fixes
         static bool CbPageIn(ulong id, string why)
         {
             if (CbCount() <= 0 || CbIndex(id) < 0) return true;
+            int hbU = sHbPaging ? 0 : HbUnitBorn(id);
+            if (hbU > 0) return HbPageUnit(id, hbU, why);   // docs/370 §44: a unit pages in whole, port lot first
             long t0 = CbNowUs();
             CbCheck k = new CbCheck();
             k.Id = id; k.Why = why;
@@ -602,7 +610,9 @@ namespace Ts3Fixes
             foreach (ulong id in ids)
             {
                 if (ep != sCbEpoch) break;
-                if (vacantOnly && (CloudedNative.Expect(Lo(id), Hi(id), 3) & 2) == 0) continue;
+                // docs/370 §44: port units page in with the vacant homes (the move dialog's port pick lists loaded gangways only)
+                uint fl = CloudedNative.Expect(Lo(id), Hi(id), 3);
+                if (vacantOnly && (fl & 2) == 0 && CloudedHouseboatsCore.UnitOf(fl) == 0) continue;
                 Lot lot = LotManager.GetLot(id);
                 if (structural != null && lot != null && !structural(lot)) continue;
                 if (CbBackedOff(id) || CbIndex(id) < 0) continue;
@@ -643,7 +653,9 @@ namespace Ts3Fixes
                     if (f.HouseholdKnown == CloudedCore.kYes) CldScriptFact(f, lot, scriptRefs, scriptKnown);
                     // the lot's contents were judged by the mark; live, only who is near it or needs it can change the answer
                     f.Objects = (int)CloudedNative.Expect(Lo(id), Hi(id), 0); f.ObjectsScanned = CloudedCore.kYes; f.PinnedObject = null;
-                    r = CloudedCore.Decide(f, (CloudedNative.Expect(Lo(id), Hi(id), 3) & 2) != 0);
+                    bool vac = (CloudedNative.Expect(Lo(id), Hi(id), 3) & 2) != 0;
+                    r = CloudedCore.Decide(f, vac);
+                    if (HbUnitBorn(id) > 0) r = HbLive(lot, f, vac, r);   // docs/370 §44 unit member
                 }
                 catch (Exception) { r = CloudedCore.kUnknownFact; }
                 if (r != CloudedCore.kCloudable) sCbMust.Add(new KeyValuePair<ulong, int>(id, r));
@@ -681,6 +693,7 @@ namespace Ts3Fixes
             if (GameStates.IsEditTownState) { CbPageAll("edit town", false, null); return; }
             if (GameStates.IsPlayFlowState) { CbPageAll("play flow", true, null); return; }
             if (!GameStates.IsLiveState) return;
+            HbSplitCheck();   // docs/370 §44: once per session, a unit split at load pages in
             long now = CbNowUs();
             if (now >= sCbNextScan) { sCbNextScan = now + 1000000; CbScan(); }
             while (sCbMust.Count > 0)

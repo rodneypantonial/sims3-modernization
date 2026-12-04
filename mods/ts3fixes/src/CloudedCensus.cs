@@ -325,6 +325,7 @@ namespace Ts3Fixes
             {
                 if (g == null || g is Sim) continue;
                 n++;
+                if (sHbObj.Count > 0 && sHbObj.ContainsKey(g.ObjectId)) continue;   // docs/370 §44: a unit's hull / gangway (mark only)
                 if (f.PinnedObject != null && !sCldAllPins) continue;
                 string key;
                 // the mark (cloudedborn) decides by hooks (docs/370 §41); live scan, census and Atlas keep the class lists
