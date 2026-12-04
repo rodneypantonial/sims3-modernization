@@ -202,19 +202,28 @@ namespace Ts3Fixes
         // the live scan keeps the early exit)
         static bool sCldAllPins;
 
+        // set only by cloudedborn's mark (docs/370 §27): pins its page-in replays exactly are not pins for the mark; every other
+        // caller (live scan, census, Atlas) keeps every pin. -1 = not marking.
+        static int sCldLiftWb = -1, sCldLiftSpawner = -1;
+        static bool CldLifted(string key) { return sCldLiftWb >= 0 && CloudedCore.PinLifted(key, sCldLiftWb == 1, sCldLiftSpawner == 1); }
+
         // the pin an object puts on its lot (null = none); key = short name for counts (class name, or the pin kind)
         static string CldPinOf(GameObject g, out string key)
         {
             key = null;
             if (g is RabbitHole) { key = "rabbit hole"; return key; }
             if (g is IUrnstone) { key = "urnstone"; return key; }
-            if (g is IHasWorldBuilderData) { key = "world builder data"; return key; }
+            if (g is IHasWorldBuilderData && !CldLifted(CloudedCore.kPinWorldBuilder)) { key = CloudedCore.kPinWorldBuilder; return key; }
             // RoleManagerTask fills roles from Queries.GetObjects<IRoleGiver>() every tick (docs/370 12.2, docs/901 §5): any role
             // giver keeps its lot loaded, by interface, so classes not on the pin list are covered too
             if (g is IRoleGiver) { key = "role giver"; return key; }
             if (Array.IndexOf(kCldGameplay, g.GetType().Assembly.GetName().Name) < 0) { key = "unknown scope " + g.GetType().Name; return "class of unknown scope " + g.GetType().FullName; }
             for (Type t = g.GetType(); t != null && t != typeof(object); t = t.BaseType)
-                if (CloudedCore.PinClass(t.Name)) { key = t.Name; return "world-start fixup class " + t.Name; }
+                if (CloudedCore.PinClass(t.Name))
+                {
+                    if (CldLifted(t.Name)) return null;   // replayed at page-in; a pinned subclass name was met first in the walk
+                    key = t.Name; return "world-start fixup class " + t.Name;
+                }
             return null;
         }
 

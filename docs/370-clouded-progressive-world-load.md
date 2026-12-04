@@ -738,3 +738,64 @@ rules on Bridgeport (expected FAIL at `marks [1-9]`; wanted: the full per-lot ta
 candidate (needs marks >= 1 and the rerun15 round trip). Unproven: Isla Paradiso marks > 0 (Dalexlol's 0 was before O1;
 houseboats, resorts and role givers may hold it too), and `load_world IslaParadiso.world` by name [inferred, like Bridgeport.world].
 If IP marks 0 too, the second world needs the `IHasWorldBuilderData` replay first.
+
+## 26. Isla Paradiso and Bridgeport: per-lot reason tables (2026-12-05, static, from `clouded-bp-rerun1-1205`)
+
+Evidence: `probe-out/queue/clouded-bp-rerun1-1205-2026-12-04-{bp,ip}-clouded-p2-*-ts3native.log` (this worktree), build
+`ts3fixes.clouded-p2p-1205`, every refused lot logged with all rules and pins. Both worlds: `hold left 0`. Counted [verified].
+
+| | Bridgeport | Isla Paradiso |
+|---|---|---|
+| refused lots logged | 80 | 103 |
+| NPC homes (Sim on lot / `LotHome` / occupied / household; one cause) | 31 | 27 |
+| apartment or tomb shell only (no Sim) | 5 (+8 with venue) | 0 |
+| purchasable venue (+ pins) | 17 | 16 |
+| no objects | 4 | 4 |
+| **pins only** | 23 | 56 |
+| pins only, no rabbit hole (liftable by replays) | 10 | 47 |
+
+IP pins-only lots by pin set: `ObjectSpawner`+wb 9, `MooringPost`+wb 8, `MooringPost`+`ParkingSpace`+wb 8, `Bed`+`Counter`+`TV`+wb 7,
+rabbit hole+wb 6 (+1 rabbit hole alone, +1 `BikeRack`, +1 `ParkingSpace`), wb alone 6, `Bed`+`Counter`+wb 3, `Counter`+wb 2,
+`Bed`+wb 1, `Bed`/`Counter`/`ParkingSpace`/`TV`/`Vehicle`+wb 1, `Bed`/`Counter`/`ParkingSpace`/`TV`+wb 1, `ParkingSpace`+wb 1
+(wb = `IHasWorldBuilderData`). BP pins-only without a rabbit hole: `Bed`+`Counter`+`ParkingSpace`+`TV`+wb 5 (one + `ObjectSpawner`,
+one + role giver), wb alone 2, `ParkingSpace`+wb 1 (+ the rabbit-hole lots, which stay).
+
+**Expected marks with §27** [inferred, mark rules unchanged otherwise]: IP up to 46 (47 minus the `Vehicle` lot), BP up to 8
+(10 minus the role-giver lot; the `ObjectSpawner` lot counts). Lots still go through the ensure-only and no-count filters.
+
+## 27. Pin lever: exact page-in replay of EA's world-start fixups (2026-12-05, built, not run)
+
+Static basis [verified, decompiled Sims3GameplaySystems / Sims3GameplayObjects, initializer order from EA's post-world initializer
+list as reproduced by NRaas `OriginalPostWorldInitializers.xml`]. World-builder data (`WorldBuilderData`): `StartupBegin` (first
+initializer) destroys empty data objects, all of a lot's when it holds more than one, replaces wrong instances, sets mode Read;
+readers in that window: `DonatableComponent` / `TreasureComponent` / `TombObjectData` statics (keyed by the data, so only lots
+with data objects), `TombRoomManager` (all `TombRoomMarker`s; still a pin), `AdventureComponent` (every object); `StartupComplete`
+(last initializer): if `HasData` (any data object left anywhere) calls `LoadWorldBuilderData()` on every `IHasWorldBuilderData`
+(54 classes; per-object data lookup by the object's `LotCurrent`; without data a door gets `SetLockType(Anybody)`, a light its
+default on, stairs `SetHiddenState`), clears the key remap after each, mode None, caches dropped, destroys every data object, runs
+and clears `PostLoadWorldBuilderData`. No consumer outside these reads the data (grep of every `WorldBuilderData.Get*` caller).
+Per-class fixups: `Bed.PostLoadFixup` (end table in a bed slot unparented to the slot), `Counter.PostWorldLoadFixup` (sink in the
+food-prep slot moved to the sink slot), `ParkingSpace.PostWorldLoadFixup` (parked vehicle reserved), `MooringPost.PostWorldLoadFixup`
+(boat reserved, idle, tether, water footprint; no boat: footprint off), `TV.PostWorldInit` (EP4: a TV on the home-movie channel
+replays it), `ObjectSpawner` statics (no-ops unless vacation pre-spawn or spawner warnings). All per-object, so restricting to the
+paged lot's objects gives the same result for them; each is idempotent on a fresh object (one-shot state moves).
+
+Built (`CloudedReplay.cs`, `CloudedCore.PinLifted`, `CloudedCensus.CldPinOf`, `CloudedBorn` mark + checks; native `clouded.cpp`):
+- Hook `WorldBuilderData.StartupComplete` (read only, only with `cloudedborn` on): records `HasData` before EA's body.
+- Mark: pins `world builder data` (only when `HasData` was seen and not edit-in-game), `Counter`, `Bed`, `TV`, `ParkingSpace`,
+  `MooringPost`, `ObjectSpawner` (only on a non-vacation, non-future world without spawner warnings) are not pins for the
+  cloudedborn mark; every other caller keeps them. Each row gets flag 8 when the mark load had `HasData`; native keeps bit 8
+  (was masked to 2). Subclass names on the pin list (`Crib`, `BarProfessional`, ...) still pin.
+- Page-in, after script init and before the census check (one pass later): EA's steps in EA's order on the lot's objects only:
+  Bed, Counter, ParkingSpace, MooringPost, world-builder data (StartupBegin per lot; with flag 8: mode Read + fresh caches, the
+  data-keyed statics (only when no other lot's data object exists), AdventureComponent per object, `LoadWorldBuilderData` per
+  `IHasWorldBuilderData` with remap cleared, mode restored, new `PostLoadWorldBuilderData` subscribers run once), destroy the
+  lot's data objects (always, as EA does), TV (EP4). One synchronous call, no yield: nothing else reads in the window.
+- Household: only lots the mark found cloudable (no household, no Sim, no refs); a move-in pages in before EA reads the lot. No Sim
+  is touched; results equal vanilla's world-start state. Known non-exact: `FuturisticWall` picks a random theme (random-equal,
+  like the random fruit of §16); spawner alarm phase starts at page-in (random spawns, [inferred] equal in distribution).
+- Not lifted: rabbit hole, urnstone, role giver, `Vehicle`, `BikeRack`, `TombRoomMarker`, `ElevatorInterior`/`BuildableShell`,
+  NPC homes (far-Sim), venues.
+
+Selftest cloudedcensus +5 checks (`PinLifted`, flag bits); mutation (world builder lifted without `HasData`) 2 FAIL. Native selftest
++1 block (mark keeps bits 2|8 only). Not yet done (handoff): native build + ts3fixes registration, queue `clouded-bp-rerun2-1205`.

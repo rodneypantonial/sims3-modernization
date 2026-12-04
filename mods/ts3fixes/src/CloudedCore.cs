@@ -85,6 +85,25 @@ namespace Ts3Fixes
         // Class pin by type name; the caller walks the base types and asks for each.
         public static bool PinClass(string typeName) { return typeName != null && sPinClasses.ContainsKey(typeName); }
 
+        // pins cloudedborn replays exactly at page-in (docs/370 §27; CloudedReplay.cs), so its mark does not count them.
+        // key = CldPinOf's key. wbKnown: the mark session saw EA's world-start world-builder step (its HasData is known);
+        // spawnerQuiet: ObjectSpawner's world-start statics are no-ops here (not a vacation or future world, no spawner warnings).
+        public const string kPinWorldBuilder = "world builder data";
+        public static bool PinLifted(string key, bool wbKnown, bool spawnerQuiet)
+        {
+            switch (key)
+            {
+                case kPinWorldBuilder: return wbKnown;
+                case "Counter": case "Bed": case "TV": case "ParkingSpace": case "MooringPost": return true;
+                case "ObjectSpawner": return spawnerQuiet;
+                default: return false;
+            }
+        }
+
+        // mark flag bits (CloudedNative.Mark flags; 2 vacant, 4 refill are taken): 8 = EA's world-start step ran with world-builder
+        // data (WorldBuilderData.HasData), so a page-in replays LoadWorldBuilderData on the lot
+        public const uint kFlagWbData = 8;
+
         public static int Decide(LotFacts f) { return Decide(f, false); }
 
         // vacantLater (Rodney 2026-12-04): a residential lot no household lives on may load later under fog. The caller

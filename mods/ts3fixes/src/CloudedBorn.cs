@@ -77,6 +77,7 @@ namespace Ts3Fixes
             Patch(typeof(LotManager), "SelectRandomLotForNPCMoveIn", typeof(CbHooks), "NpcPickHook", "NpcPickOrig");
             Patch(typeof(RealEstateManager), "ChooseLot", typeof(CbHooks), "ChooseLotHook", "ChooseLotOrig");
             Patch(typeof(Sims3.Gameplay.UI.MovingDialog), "Show", typeof(CbHooks), "MovingShowHook", "MovingShowOrig");
+            Patch(typeof(Sims3.Gameplay.WorldBuilderUtil.WorldBuilderData), "StartupComplete", typeof(CbHooks), "WbCompleteHook", "WbCompleteOrig");
         }
 
         // native first: CloudedNative is registered only when [Clouded] Born=1 went live
@@ -119,7 +120,7 @@ namespace Ts3Fixes
 
         static void CbWorldQuit(object sender, EventArgs e)
         {
-            sCbEpoch++; sCbHold = false;
+            sCbEpoch++; sCbHold = false; sCbWbData = -1;
             if (!CbLive()) return;
             try { CloudedNative.Quit(); } catch (Exception) { }
             sCbMust.Clear(); sCbSeenSit.Clear(); sCbChecks.Clear();
@@ -138,6 +139,12 @@ namespace Ts3Fixes
             bool refsKnown, scriptKnown;
             Dictionary<ulong, bool> refs = CldSimRefs(sims, out refsKnown), scriptRefs = CldScriptRefs(out scriptKnown);
             bool future = GameUtils.IsFutureWorld(), vacantOn = CbVacantOn();
+            // docs/370 §27 replays: world-builder data only when this load's StartupComplete was seen (its HasData goes into each
+            // row, flag 8); ObjectSpawner only where its world-start statics are no-ops (no vacation pre-spawn, no warnings)
+            bool wbKnown = sCbWbData >= 0 && !Sims3.SimIFace.Environment.HasEditInGameModeSwitch;
+            bool spawnerQuiet = !future && !GameUtils.IsOnVacation() && !Sims3.Gameplay.Abstracts.ObjectSpawner.EnableSpawnerWarnings;
+            uint wbFlag = wbKnown && sCbWbData == 1 ? CloudedCore.kFlagWbData : 0u;
+            ShortcutLog("cloudedborn: mark replays world-builder data " + (wbKnown ? (sCbWbData == 1 ? "yes" : "none in world") : "unknown (pin kept)") + ", spawner " + (spawnerQuiet ? "quiet" : "pin kept"));
             int added = 0, noCount = 0, ensureOnly = 0;
             int[] why = new int[CloudedCore.kReasonCount];
             Dictionary<string, int> pins = new Dictionary<string, int>();
@@ -153,7 +160,8 @@ namespace Ts3Fixes
                 {
                     CloudedCore.LotFacts f = new CloudedCore.LotFacts();
                     sCldAllPins = true;
-                    try { CldFacts(f, lot, null, active, cam, sims, refs, refsKnown, future); } finally { sCldAllPins = false; }
+                    sCldLiftWb = wbKnown ? 1 : 0; sCldLiftSpawner = spawnerQuiet ? 1 : 0;
+                    try { CldFacts(f, lot, null, active, cam, sims, refs, refsKnown, future); } finally { sCldAllPins = false; sCldLiftWb = sCldLiftSpawner = -1; }
                     CloudedCore.MarkFacts(f);
                     CldScriptFact(f, lot, scriptRefs, scriptKnown);
                     int r = CloudedCore.Decide(f, vacantOn);
@@ -169,7 +177,7 @@ namespace Ts3Fixes
                     if (CloudedCore.WorldContentOnly(count, CbEnsureObjects(lot).Count, CbPonds(lot).Count)) { ensureOnly++; continue; }
                     // recorded without the random fruit (docs/370 §16): the check compares what every vanilla load gives
                     CbLotState st = CbState(lot, lot.LotId);
-                    if (CloudedNative.Mark(1, Lo(lot.LotId), Hi(lot.LotId), (uint)st.Count, st.Census, st.Worth, vacant ? 2u : 0u) > 0)
+                    if (CloudedNative.Mark(1, Lo(lot.LotId), Hi(lot.LotId), (uint)st.Count, st.Census, st.Worth, (vacant ? 2u : 0u) | wbFlag) > 0)
                     {
                         added++;
                         sCbMarkClasses[lot.LotId] = st.Classes;
@@ -395,7 +403,7 @@ namespace Ts3Fixes
         // (ScriptProxy.PostLoad: OnLoad, PlaceObjectOnLot, OnStartup) runs in the host's next simulate pass, so until then lot
         // queries see none of them. rerun6: census 811c9dc5 (empty class list) on every page-in, and EnsureLotObjects in the
         // same call found no mailbox / trash can and created a second pair (objects=4 vanilla=2).
-        class CbCheck { public ulong Id; public int Rc, Passes; public uint N, C, W, Flags; public string Why; public double Ms; }
+        class CbCheck { public ulong Id; public int Rc, Passes; public uint N, C, W, Flags; public string Why; public double Ms; public bool Replayed; }
         static readonly List<CbCheck> sCbChecks = new List<CbCheck>();
 
         // page one born lot in and queue its check against the mark. True when the lot is in (or was not born).
@@ -439,6 +447,9 @@ namespace Ts3Fixes
                 int vis = 0;
                 if (lot != null) try { vis = lot.GetObjects<GameObject>().Length; } catch (Exception) { }
                 if (lot != null && !CloudedCore.CheckReady(k.Passes, vis, nat)) continue;
+                // docs/370 §27: EA's world-start fixups for this lot's objects once they finished init; the check comes a pass
+                // later, after the destroyed world-builder data objects left the lot
+                if (lot != null && !k.Replayed) { k.Replayed = true; CbWorldStartReplay(lot, k.Flags); continue; }
                 sCbChecks.RemoveAt(i);
                 CbFinish(k, lot);
             }
@@ -740,6 +751,15 @@ namespace Ts3Fixes
                 return MovingShowOrig(model);
             }
             public static bool MovingShowOrig(IMovingModel model) { return false; } // receives the original body
+
+            // docs/370 §27: EA's world-start step decides on HasData (any world-builder data object left) before it destroys them
+            // all; the mark keeps that answer per lot (flag 8) so a page-in replays it the same way. Read only, then EA's body.
+            public static void WbCompleteHook()
+            {
+                try { if (ShortcutOn("cloudedborn")) sCbWbData = Sims3.Gameplay.WorldBuilderUtil.WorldBuilderData.HasData ? 1 : 0; } catch (Exception) { sCbWbData = -1; }
+                WbCompleteOrig();
+            }
+            public static void WbCompleteOrig() { } // receives the original body
         }
     }
 }
