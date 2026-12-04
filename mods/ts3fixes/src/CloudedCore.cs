@@ -33,6 +33,9 @@ namespace Ts3Fixes
             public int PurchasableVenue = kUnknown, FutureWorld = kUnknown, TombOrShell = kUnknown;
             // a role giver, situation or service request points at the lot with no Sim present (tourists are RoleTourist roles)
             public int ScriptRefers = kUnknown;
+            // docs/370 §42 Sim-blocked unload (kCloudedDesimStub): kYes = every Sim behind the NPC-home rules can be cleared by
+            // UnloadDesim (non-household, known scope); Decide then skips those four rules. Default unknown = not lifted.
+            public int DesimClear = kUnknown;
             public int Objects = -1;              // -1 = unknown
             public string PinnedObject;           // null = none found; else "rabbit hole", "urnstone", "class X", "unknown scope X"
             public List<string> Pins;             // every distinct pin found (diagnostics only; Decide reads PinnedObject)
@@ -152,6 +155,7 @@ namespace Ts3Fixes
             for (int i = 0; i < rule.Length; i++)
             {
                 if (rule[i] == kResidential && val[i] == kYes && vacantLater && f.Occupied == kNo) continue;  // vacant home: later
+                if (f.DesimClear == kYes && UnloadDesimCore.Lifts(rule[i])) continue;   // docs/370 §42: UnloadDesim clears the Sims
                 if (val[i] == kYes) return rule[i];
                 if (val[i] != kNo) return kUnknownFact;
             }
@@ -174,6 +178,7 @@ namespace Ts3Fixes
             for (int i = 0; i < rule.Length; i++)
             {
                 if (rule[i] == kResidential && val[i] == kYes && vacantLater && f.Occupied == kNo) continue;
+                if (f.DesimClear == kYes && UnloadDesimCore.Lifts(rule[i])) continue;
                 if (val[i] == kYes) r.Add(rule[i]);
                 else if (val[i] != kNo && !r.Contains(kUnknownFact)) r.Add(kUnknownFact);
             }
