@@ -1441,7 +1441,7 @@ lots are household homes at a new game, 6 lots); 2 port lots read `household liv
 (`unitCap`: the world-builder `HouseboatLotId` is not decoded) [inferred]; the run's `mark units` line is the real count.
 
 ### 44.5 Queue, risks, open
-- Queue `clouded-lever2-1205` (IP only, the gape repro's soft steps, unit read-backs, `kCloudedHouseboats` read-back), NOT ARMED.
+- Queue `clouded-lever2-1205` (IP only, the gape repro's soft steps, unit read-backs, `kCloudedHouseboats` read-back), dry-run clean, NOT ARMED. Builds: native.clouded-lever2-1205 (sha 545407de5889), ts3fixes.clouded-lever2-1205 (sha d692db784633, commit 7bed6d43a, builds.json read-back kCloudedBorn/Vacant/Houseboats true). Native selftest ok on rerun (first run spun in the fbjc timing block 4c under load).
 - [inferred] A page-in after a reload rebinds the fresh hull through the replayed world-builder data (flag 8 rows; the data objects
   come with the dock layer). Not seen in a run.
 - [inferred] NPC houseboats loaded elsewhere never pick a clouded port (no live gangway); uncontrolled Sims only.
