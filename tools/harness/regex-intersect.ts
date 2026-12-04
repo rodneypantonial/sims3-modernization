@@ -243,6 +243,21 @@ function literalRuns(n: Node): string[] {
   return runs;
 }
 
+// adjacent word pairs of the rule's required literal text, with the text between them ("RESULT PASS", "stage general"); module
+// tag "x:y " skipped. preflight: a line joined at run time keeps most of its pairs inside single build strings.
+// run = the literal run holding the pair; a / b = the run offsets where the first word ends and the second word starts
+export type RulePair = { text: string; run: string; a: number; b: number };
+export function rulePairs(re: string): RulePair[] {
+  let runs: string[]; try { runs = literalRuns(parse(re)); } catch { return []; }
+  const tag = /^\^?(\w+:[\w-]+ )/.exec(re)?.[1], skip = tag && runs[0]?.startsWith(tag) ? tag.length : 0;
+  const out: RulePair[] = [];
+  runs.forEach((r, k) => {
+    const t = [...r.matchAll(/[A-Za-z0-9]*[A-Za-z][A-Za-z0-9]*/g)].filter(m => k || m.index >= skip);
+    for (let i = 1; i < t.length; i++) out.push({ text: r.slice(t[i - 1].index, t[i].index + t[i][0].length), run: r, a: t[i - 1].index + t[i - 1][0].length, b: t[i].index });
+  });
+  return out;
+}
+
 // letters in the rule's required literal text (coverage denominator)
 export const ruleLetters = (re: string) => { try { return literalRuns(parse(re)).join('').replace(/[^A-Za-z]/g, '').length; } catch { return 0; } };
 

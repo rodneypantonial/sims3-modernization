@@ -19,10 +19,11 @@ import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
-import { csFormatToRegex, escapeRe, isCsFormat, lineNfa, literalWords, minWildLetters, printfToRegex, ruleAnchor, ruleLetters, ruleNfa, ruleWords, Unsupported, WILD } from './regex-intersect.ts';
+import { csFormatToRegex, escapeRe, isCsFormat, lineNfa, literalWords, minWildLetters, printfToRegex, ruleAnchor, ruleLetters, ruleNfa, rulePairs, ruleWords, Unsupported, WILD } from './regex-intersect.ts';
 import { s3saImages } from '../extract-assemblies.ts';
 
 const HERE = import.meta.dirname, ROOT = resolve(HERE, '..', '..');
@@ -93,7 +94,9 @@ const VALUE = `${WILD}*`;
 const COVER = 0.6, COVER_FAIL = 0.75; // share of the rule's letters a match may take from values ("none", a path, a set name): above COVER = WARN, above COVER_FAIL = FAIL
 type Verdict = 'strict' | 'loose' | 'none' | 'unsupported';
 const texts = new WeakMap<Cand[], string>(), textOf = (c: Cand[]) => { let t = texts.get(c); if (t === undefined) texts.set(c, t = c.map(x => x.text).join('\n')); return t; };
-export function matchRule(re: string, cands: Cand[]): { v: Verdict; why?: string } {
+// relaxed: concatenation without the one-string anchor gate (a line joined at run time from pieces, "p1: RESULT " + "PASS drop " + n);
+// used only to lower a FAIL to WARN, never to pass a rule
+export function matchRule(re: string, cands: Cand[], relaxed = false): { v: Verdict; why?: string } {
   let r; try { r = ruleNfa(re); } catch (e) { return { v: 'unsupported', why: (e as Error).message }; }
   const words = ruleWords(re), pool = cands.filter(c => hasWord(c.text, words));
   // a lower-case rule word that no string of the build holds was removed or reworded ("Rd registry census"); CamelCase and
@@ -115,13 +118,81 @@ export function matchRule(re: string, cands: Cand[]): { v: Verdict; why?: string
     // order can spell nearly anything, so the rule's longest run of literal words must sit inside one managed string.
     const anchor = ruleAnchor(re), mtext = cands.filter(c => c.managed);
     const frags = [...new Set([...pool, ...cands.filter(c => c.managed && c.text.length <= 3)].filter(c => c.managed).map(c => c.lineRe))];
-    if (best > 0 && frags.length && (!anchor || mtext.some(c => c.text.includes(anchor)))) {
-      const k = minWildLetters(r, lineNfa(`(?:${[...frags.map(f => `(?:${f})`), VALUE].join('|')})*`)); if (k < Infinity) best = Math.min(best, k);
+    if (best > 0 && frags.length && (relaxed || !anchor || mtext.some(c => c.text.includes(anchor)))) {
+      const k = minWildLetters(r, lineNfa(`(?:${[...frags.map(f => `(?:${f})`), VALUE].join('|')})*`)); if (k < Infinity) best = Math.min(best, Math.max(0, k - tagLetters));   // the module tag comes from the logger here too
     }
   } catch (e) { if (e instanceof Unsupported) return { v: 'unsupported', why: e.message }; throw e; }
   if (process.env.PREFLIGHT_DEBUG) console.error(`cover ${best}/${total} /${re}/`);
   const why = `${best} of ${total} rule letters only from %s/{n} values`;
   return best <= COVER * total ? { v: 'strict' } : best <= COVER_FAIL * total ? { v: 'loose', why } : { v: 'none', why: best < Infinity ? why : undefined };
+}
+
+// ---- required rule verdict ----
+// strict = OK; a %s/{n}-only match = WARN. No match in the line formats: a line built at run time (a manifest `partial` format, or
+// managed pieces joined in code: "p1: RESULT " + r, "Fog tile " + name + ": stage " + StageName(s)) cannot be checked = WARN,
+// but only when every lower-case rule word is in the build's own strings; a word no string holds ("Rd registry census") = FAIL.
+export type Partial = { where: string; segs: unknown[] };
+export function requireLevel(re: string, cands: Cand[], bin: Cand[], partials: Partial[] = [], lf: LF | null = null): { level: Level; why: string } {
+  const m = matchRule(re, cands);
+  if (m.v === 'strict') return { level: 'OK', why: '' };
+  if (m.v === 'loose') return { level: 'WARN', why: 'matches only through a %s/{n} value (moved or reworded string?)' };
+  if (m.v === 'unsupported') return { level: 'WARN', why: `not checked (${m.why})` };
+  const fail = { level: 'FAIL' as Level, why: `matches no format in the pinned build${m.why ? ` (${m.why})` : ''}` };
+  const r = matchRule(re, bin, true);
+  if (r.v === 'none' && r.why?.startsWith('no build string')) return { ...fail, why: `matches no format in the pinned build (${r.why})` };
+  const p = lf ? partials.find(x => { try { return lf.ruleMatches(re, x.segs); } catch { return false; } }) : undefined;
+  if (p) return { level: 'WARN', why: `matches only a run-time-built (partial) format ${p.where}: not checkable` };
+  if ((r.v === 'strict' || r.v === 'loose') && pieceCover(re, bin) >= PIECE_COVER) return { level: 'WARN', why: 'matches no whole format, only string pieces the build joins at run time: not checkable' };
+  return fail;
+}
+// share of the rule's adjacent word pairs a joined line explains: one build string holds the pair as written ("PASS drop"), or the
+// pair sits on a join: a build string that is a piece of the rule's own text ends at the first word and another starts at the
+// second, one of them 2+ words ("atlas:save bracket SaveGame " + "ok"; "p1: RESULT " + "PASS drop "). Generic one-word fragments
+// ("registry ", "census", "types") can spell a dead line word by word but explain few pairs ("Rd registry census: N root types
+// with positions": 1 of 8). Fog tile x,z: stage general = 1 of 2 ("Fog tile" held; ": stage " + "general" both one word).
+const PIECE_COVER = 0.5;
+const WORD = /[A-Za-z0-9]*[A-Za-z][A-Za-z0-9]*/g, nWords = (s: string) => (s.match(WORD) ?? []).length;
+const textSets = new WeakMap<Cand[], string[]>();
+// offsets in run where piece s occurs with its last word ending at a (end) or its first word starting at b (start)
+function pieceAt(run: string, s: string, at: number, end: boolean): boolean {
+  const ws = [...s.matchAll(WORD)]; if (!ws.length) return false;
+  const off = end ? ws[ws.length - 1].index + ws[ws.length - 1][0].length : ws[0].index;
+  const i = at - off; return i >= 0 && run.startsWith(s, i);
+}
+export function pieceCover(re: string, bin: Cand[]): number {
+  const pairs = rulePairs(re);
+  if (!pairs.length) return 1;
+  let texts = textSets.get(bin); if (!texts) textSets.set(bin, texts = [...new Set(bin.map(c => c.text))].filter(t => /[A-Za-z]/.test(t)));
+  const all = textOf(bin), byRun = new Map<string, string[]>();
+  const ok = pairs.filter(p => {
+    if (all.includes(p.text)) return true;
+    let ps = byRun.get(p.run); if (!ps) byRun.set(p.run, ps = texts!.filter(t => p.run.includes(t)));
+    const l = ps.filter(s => pieceAt(p.run, s, p.a, true)), r = ps.filter(s => pieceAt(p.run, s, p.b, false));
+    return l.length > 0 && r.length > 0 && [...l, ...r].some(s => nWords(s) >= 2);
+  });
+  if (process.env.PREFLIGHT_DEBUG) console.error(`pieces ${ok.length}/${pairs.length} /${re}/ missing ${pairs.filter(p => !ok.includes(p)).map(p => JSON.stringify(p.text)).join(' ')}`);
+  return ok.length / pairs.length;
+}
+
+// ---- Atlas manifest matcher: boundless-atlas tools/log-formats.ts (ruleMatches, segsOf), reused, not re-implemented ----
+type LF = { ruleMatches(rule: string, segs: unknown[]): boolean; segsOf(e: unknown): unknown[] };
+const lfCache = new Map<string, LF | null>();
+export function atlasMatcher(repo: string, ref?: string): LF | null {
+  const k = `${repo}|${ref ?? ''}`; if (lfCache.has(k)) return lfCache.get(k)!;
+  let mod: LF | null = null;
+  try {
+    // the working-tree copy, else the file at the manifest's commit / origin/main (an older checkout); copied as .mts so Node
+    // loads it as ESM without a package.json
+    const wt = join(repo, 'tools', 'log-formats.ts');
+    let src = existsSync(wt) ? readFileSync(wt, 'utf8') : null;
+    for (const r of [ref, 'origin/main', 'main']) if (!src && r) src = git(repo, ['show', `${r}:tools/log-formats.ts`]);
+    if (src && /export function ruleMatches/.test(src)) {
+      const f = join(tmpdir(), `preflight-log-formats-${createHash('sha256').update(src).digest('hex').slice(0, 12)}.mts`);
+      if (!existsSync(f)) writeFileSync(f, src);
+      mod = createRequire(import.meta.url)(f);
+    }
+  } catch { mod = null; }
+  lfCache.set(k, mod); return mod;
 }
 
 // ---- manifest (boundless-atlas docs/handoff/log-formats-manifest-1204.md): log-formats.json next to atlas.asi ----
@@ -135,7 +206,7 @@ function readManifest(asi: string): Manifest | null {
 }
 
 // ---- commits ----
-const COMMIT_RE = /\bcommit ([0-9a-f]{7,40})(-dirty)?\b/;
+const COMMIT_RE = /\bcommit ([0-9a-f]{7,40})([-+]dirty)?\b/;
 export const buildCommit = (strings: string[], first: RegExp) => { for (const s of strings) if (first.test(s)) { const m = COMMIT_RE.exec(s); if (m) return { sha: m[1], dirty: !!m[2] }; } return null; };
 // "built Dec  4 2026 21:21:20" (__DATE__ __TIME__, local time of the build machine)
 export const buildStamp = (strings: string[]) => { for (const s of strings) { const m = /^atlas \d+\.\d+\.\d+ .*built (\w{3} [ \d]\d \d{4}) (\d\d:\d\d:\d\d)/.exec(s); if (m) { const t = Date.parse(`${m[1].replace(/\s+/g, ' ')} ${m[2]}`); if (!isNaN(t)) return t; } } return null; };
@@ -193,24 +264,24 @@ export function preflight(queueFile: string, o: Opts = {}): Row[] {
       else add('WARN', 'ts3native.log rules not checked (asi "tested" or missing)');
     }
     for (const rs of ruleSets) {
-      const cands = candidates(rs.srcs, rs.manifest);
+      const cands = candidates(rs.srcs, rs.manifest), bin = rs.manifest ? candidates(rs.srcs, null) : cands;
+      const lf = rs.manifest?.formats.some(f => f.partial) ? (atlasMatcher(repo, rs.manifest.commit?.replace(/[-+]dirty$/, '')) ?? atlasMatcher(atlasRepo())) : null;
+      const partials: Partial[] = lf ? rs.manifest!.formats.filter(f => f.partial).map(f => ({ where: `${f.file ?? '?'}:${(f as any).line ?? '?'}`, segs: lf.segsOf(f) })) : [];
       for (const [re, min] of Object.entries(rs.req)) {
         if (min <= 0) continue;
-        const m = matchRule(re, cands);
-        if (m.v === 'strict') add('OK', `${rs.log} require /${re}/`);
-        else if (m.v === 'loose') add('WARN', `${rs.log} require /${re}/ matches only through a %s/{n} value (moved or reworded string?)`);
-        else if (m.v === 'unsupported') add('WARN', `${rs.log} require /${re}/ not checked (${m.why})`);
-        else add('FAIL', `${rs.log} require /${re}/ matches no format in the pinned build${m.why ? ` (${m.why})` : ''}`);
+        const v = requireLevel(re, cands, bin, partials, lf);
+        add(v.level, `${rs.log} require /${re}/${v.why ? ' ' + v.why : ''}`);
       }
       for (const re of Object.keys(rs.forb)) {
-        const m = matchRule(re, cands);
-        if (m.v !== 'strict' && m.v !== 'unsupported' && !gone.includes(re)) add('WARN', `${rs.log} forbid /${re}/ ${m.v === 'none' ? 'matches no format in the build' : 'matches only through a %s/{n} value'}: likely a silent no-op (preflightGone lists expected ones)`);
+        const m = matchRule(re, cands), joined = m.v === 'none' && /run-time|joins at run time/.test(requireLevel(re, cands, bin, partials, lf).why);
+        if (joined) add('OK', `${rs.log} forbid /${re}/ (can match a run-time-built line)`);
+        else if (m.v !== 'strict' && m.v !== 'unsupported' && !gone.includes(re)) add('WARN', `${rs.log} forbid /${re}/ ${m.v === 'none' ? 'matches no format in the build' : 'matches only through a %s/{n} value'}: likely a silent no-op (preflightGone lists expected ones)`);
         else if (m.v === 'unsupported') add('WARN', `${rs.log} forbid /${re}/ not checked (${m.why})`);
         else add('OK', `${rs.log} forbid /${re}/`);
       }
     }
     // b. asi and package built from the same commit
-    const asiC = buildCommit(asiStrings, /^atlas \d+\.\d+/), pkgC = buildCommit(pkgStrings, /^atlas:script pkg=/), manC = manifest?.commit ? { sha: manifest.commit.replace(/-dirty$/, ''), dirty: /-dirty$/.test(manifest.commit) } : null;
+    const asiC = buildCommit(asiStrings, /^atlas \d+\.\d+/), pkgC = buildCommit(pkgStrings, /^atlas:script pkg=/), manC = manifest?.commit ? { sha: manifest.commit.replace(/[-+]dirty$/, ''), dirty: /[-+]dirty$/.test(manifest.commit) } : null;
     if (asiC && pkgC && !(asiC.sha.startsWith(pkgC.sha) || pkgC.sha.startsWith(asiC.sha))) add('FAIL', `pin: atlas.asi commit ${asiC.sha} but atlas.package commit ${pkgC.sha}`);
     for (const [w, c] of [['atlas.asi', asiC], ['atlas.package', pkgC]] as const) if (c?.dirty) add('WARN', `pin: ${w} built from a dirty tree (${c.sha}-dirty)`);
     // c. required commits
@@ -251,6 +322,10 @@ function selfCheck() {
       Buffer.from('precheck slide: dropped column items %d (parked objects\' items %d), unmapped holders %d%s%s\0', 'latin1'),
       Buffer.from('G map sites %d/%d\0Strip \xc2\xa78.8 ok\0', 'latin1')]);
     assert.ok(nativeStrings(asiBytes).includes('Strip §8.8 ok'), 'UTF-8 string');
+    // Atlas PR #74 stamps: "+dirty" (and the older "-dirty"), none on older builds
+    assert.deepEqual(buildCommit(['atlas:script pkg=3919ffa6 (script half loadA-5), commit 32596e6+dirty'], /^atlas:script pkg=/), { sha: '32596e6', dirty: true });
+    assert.deepEqual(buildCommit(['atlas 0.3.21 p1=1 built x, TS3W.exe link stamp 0x4A5B6C7D, commit 19eb1df'], /^atlas \d/), { sha: '19eb1df', dirty: false });
+    assert.equal(buildCommit(['atlas 0.3.21 p1=1 built x, TS3W.exe link stamp 0x4A5B6C7D'], /^atlas \d/), null);
     mkdirSync(join(d, 'b')); writeFileSync(join(d, 'b', 'atlas.asi'), asiBytes);
     const h = createHash('sha256').update(asiBytes).digest('hex');
     const job = (x: any) => ({ id: 'j', asi: 'tested', extraAsi: { asi: 'b/atlas.asi', sha256: h, ...x } });
@@ -285,6 +360,33 @@ function selfCheck() {
     assert.equal(matchRule('rings script ready \\(rings-7\\)', cands).v, 'strict');
     assert.equal(matchRule('rings script ready \\(rings-6\\)', cands).v, 'none');
     assert.equal(matchRule('^load \\w+ done in \\d+ ms$', cands).v, 'strict');
+    // run-time-built lines: pieces joined in code = WARN, a word no build string holds = FAIL (2026-12-04 false FAILs)
+    const pieces = candidates([{ file: 'p', kind: 'managed', strings: ['p1: RESULT ', 'PASS drop ', 'FAIL drop left ', 'Fog tile ', ': stage ', 'general', ' (lots pending '] }], null);
+    assert.equal(requireLevel(String.raw`^p1: RESULT PASS drop [1-9]\d*$`, pieces, pieces).level, 'WARN', 'joined p1 RESULT line');
+    assert.equal(requireLevel(String.raw`Fog tile -?\d+,-?\d+: stage general`, pieces, pieces).level, 'WARN', 'joined Fog tile line');
+    assert.equal(requireLevel(String.raw`^atlas:rebase Rd registry census: \d+ root types with positions`, pieces, pieces).level, 'FAIL', 'dead census rule');
+    assert.equal(requireLevel(String.raw`^p1: RESULT PASS drop [1-9]\d* refused$`, pieces, pieces).level, 'FAIL', 'word in no string');
+    // values between pieces ("ok") and generic one-word fragments: joins explain the first, not the second
+    const frag = candidates([{ file: 'p', kind: 'managed', strings: ['atlas:save bracket SaveGame ', ', SaveTravel ', ', travel start ', 'ok',
+      'Rd registry: type index ', 'registry ', 'census', 'root', ' types', 'with', 'positions', ', depth ', 'seen', ': ', ', ', 'atlas:rebase hub: '] }], null);
+    assert.equal(requireLevel(String.raw`^atlas:save bracket SaveGame ok, SaveTravel ok, travel start ok$`, frag, frag).level, 'WARN', 'joined save bracket line');
+    assert.equal(requireLevel(String.raw`^atlas:rebase Rd registry census: \d+ root types with positions, depth \d+, root types seen \d+, `, frag, frag).level, 'FAIL', 'dead census line from generic fragments');
+    // manifest partial formats through boundless-atlas tools/log-formats.ts ruleMatches (skipped when that repo is absent)
+    const lf = atlasMatcher(atlasRepo());
+    if (!lf) console.log('preflight self-check: boundless-atlas tools/log-formats.ts not found, manifest partial cases skipped');
+    else {
+      const man = { commit: 'abc1234', formats: [
+        { kind: 'managed', file: 'SaveBracket.cs', line: 84, format: 'atlas:save bracket SaveGame {sSaveGame}, SaveTravel {sSaveTravel}, travel start {sBoard}', partial: true },
+        { kind: 'managed', file: 'Rebase.cs', line: 9, format: 'atlas:rebase {what}: {n} root types with positions, depth {d}', partial: true },   // shares the dead rule's tail
+        { kind: 'printf', file: 'x.cpp', line: 1, format: 'G map sites %d/%d' }] };
+      writeFileSync(join(d, 'b', 'log-formats.json'), JSON.stringify(man));
+      const r4 = run([job({ logRequire: { '^atlas:save bracket SaveGame ok, SaveTravel ok, travel start ok$': 1, 'G map sites 5/5': 1, [String.raw`^atlas:rebase Rd registry census: \d+ root types with positions, depth \d+`]: 1 } })]);
+      assert.equal(lv(r4, /save bracket SaveGame ok, SaveTravel/), 'WARN', 'partial-only rule: ' + JSON.stringify(r4));
+      assert.match(r4.find(r => /SaveTravel/.test(r.what))!.what, /partial\) format SaveBracket\.cs:84/);
+      assert.equal(lv(r4, /G map sites/), 'OK');
+      assert.equal(lv(r4, /census/), 'FAIL', 'dead rule stays FAIL on a manifest build');
+      rmSync(join(d, 'b', 'log-formats.json'));
+    }
     // missing commit: a git repo with two commits, the build stamped with the first
     const g = join(d, 'atlas'); mkdirSync(g);
     const gx = (...a: string[]) => execFileSync('git', ['-C', g, '-c', 'user.name=t', '-c', 'user.email=t@t', ...a], { windowsHide: true, encoding: 'utf8' }).trim();

@@ -40,3 +40,14 @@ rebase rr4 / routeaware / slide-bounds / splitrender rerun3 / stream rr4: see th
 - Neither path catches changed values (`5/5` vs `%d/%d`).
 - Must keep: a required rule whose literal text exists nowhere in source FAILs (slide-bounds `Rd registry census ... root types
   with positions` is dead; preflight already FAILs it, and the same rule in lazyslide-pond-rerun1).
+
+## Update 2 (2026-12-04, later): open items 1-3 done
+- **1 fixed.** `requireLevel` (preflight.ts): no whole-format match = WARN when the line is built at run time (manifest `partial`
+  format via the Atlas `ruleMatches`/`segsOf`, or managed pieces with `pieceCover` >= 0.5), else FAIL; a lower-case word no build
+  string holds stays FAIL. Self-check fixtures for p1 RESULT, Fog tile, save bracket, dead census (binary and manifest path);
+  7 mutants killed. Concatenation coverage no longer counts the module tag.
+- **2 done.** Atlas PR #74 merged (main 593c30f): `commit <sha7>[+dirty]` on both version lines; preflight reads `+dirty`.
+- **3.** Queue fixes: lazyslide-pond-rerun1 dead census rule -> `Rd registry: type index` line (branch
+  `bugfix/atlas-lazyslide-queue-1204`). The routeaware2 mod-set had lost its atlas.package (restored from
+  `game-copy/atlas-routeaware2-1204/`, same sha256 6f76dfea): that was the cause of the routeaware / stream-rr4 FAILs.
+- **4 open:** merge via agent-merge.cjs between game runs.
