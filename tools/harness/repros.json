@@ -892,6 +892,14 @@
     "save": "new game",
     "steps": [
       {
+        "cmd": "switch_household",
+        "args": {
+          "household": "@other"
+        },
+        "note": "a new game has no active household (cas_open needs a selected Sim): the largest playable one, as a player picks one",
+        "waitS": 5
+      },
+      {
         "cmd": "patches",
         "args": {
           "castfill": "$on"
@@ -178348,6 +178356,14 @@
     "note": "bartenders alternate, off then on in one game; the on arm may start with a Sim still inside from the off arm; owresult 6 s after owreset (before hiddenroomnpc acts)",
     "expect": "off: owresult BROKEN (Sim in the target hidden room), [5127] +1 each; on: FIXED with [5140] +1 each (destination replaced before the reset, the Sim never enters) and [5124]/[5125]/[5126] +0. s741 2026-11-30 (hiddenroomnpc default on): off 3/3 BROKEN, on 3/3 FIXED by prevention.",
     "steps": [
+      {
+        "cmd": "switch_household",
+        "args": {
+          "household": "@other"
+        },
+        "note": "a new game has no active household, so every Sim's scope is unknown and counts as household (IsNpcSim false for all: EA 2026-12-03 'owreset: no adult NPC'): the largest playable one, as a player picks one",
+        "waitS": 5
+      },
       {
         "cmd": "set_speed",
         "args": {
