@@ -38,6 +38,7 @@ const ARGS: Record<string, string[]> = {
   'tools/harness/machine-load.ts': [],         // samples the machine for 15 s (5 s gives no sample)
   'tools/harness/repro-loop.ts': [],           // also validates every loop in repros.json
   'tools/harness/session-reuse.ts': [],
+  'tools/harness/spool.ts': ['--self-check'], // docs/906: packing rules, refusals, log segments, VOID on crash (mutation proofs)
   'tools/harness/story-census.ts': [],
   'tools/harness/story-day.ts': [],
   'tools/harness/story-fuzzer.ts': [],
@@ -145,6 +146,7 @@ const LOCAL_ONLY: Record<string, { why: string; needs?: string }> = {
   'tools/selftest/weddingcleanup/run.ts': CSC,
   'tools/selftest/actdelay/run.ts': CSC,
   'tools/selftest/ageupabort/run.ts': CSC,
+  'tools/selftest/cloudedcensus/run.ts': CSC,
   'tools/selftest/boatgetoutdiag/run.ts': CSC,
   'tools/selftest/reftable/run.ts': { why: 'Windows csc + game ScriptCore.dll', needs: 'game-copy/assemblies/ScriptCore.dll' },
   'tools/selftest/replandefer/run.ts': CSC,

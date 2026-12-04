@@ -232,7 +232,7 @@ export function extract(src: Src): { exp: Expect[]; unresolved: string[] } {
         if (!f || s.dims < 1 || typeof s.init === "string") continue;
         const idx = (re: RegExp, pred: (x: Field) => boolean = () => true) => f.findIndex((x) => re.test(x.name) && pred(x));
         const ia = idx(/^(at|addr|site|address|va)$/), ib = idx(/^(old|pro|orig|bytes|b|expect|prologue|want)$/, (x) => x.arr || x.ptr);
-        const il = idx(/^len$/), it = idx(/^(target|callee)$/), is = idx(/^slot$/), ifn = idx(/^(fn|expect|want|orig)$/, (x) => !x.arr && !x.ptr);
+        const il = idx(/^len$/), it = idx(/^(target|callee)$/), ih = idx(/^how$/), is = idx(/^slot$/), ifn = idx(/^(fn|expect|want|orig)$/, (x) => !x.arr && !x.ptr);
         for (const el of s.init) {
             if (typeof el === "string") continue;
             const sc = { file: s.file, pos: s.pos }, val = (i: number) => (i >= 0 && typeof el[i] === "string" ? evalExpr(src, el[i] as string, sc) : null);
@@ -240,7 +240,8 @@ export function extract(src: Src): { exp: Expect[]; unresolved: string[] } {
             if (ia >= 0) {
                 const a = val(ia), t = val(it), bytes = ib >= 0 && el[ib] !== undefined ? arrBytes(src, el[ib], sc) : null, len = val(il);
                 if (a === null || a === 0) continue;
-                if (bytes && bytes.length && (il < 0 || (len ?? 0) > 0)) add(a, bytes, where, label, len);
+                if (t && val(ih) === 2) exp.push({ addr: a >>> 0, bytes: [t & 255, (t >> 8) & 255, (t >> 16) & 255, (t >>> 24) & 255], kind: "slot", target: t >>> 0, where, name: label });  // how == 2: the dword at `at` holds target (loadprof.cpp)
+                else if (bytes && bytes.length && (il < 0 || (len ?? 0) > 0)) add(a, bytes, where, label, len);
                 else if (t) call(a >>> 0, t >>> 0, where, label);
             } else if (is >= 0 && ifn >= 0) {
                 const a = val(is), fn = val(ifn);
@@ -410,10 +411,13 @@ function selfCheck(refPath?: string) {
     put(0x500, [0x8b, 0x41, 0x08]);                              // changed in the other exe
     put(0x600, [0x6a, 0x01]); put(0x700, [0x6a, 0x02]);          // indexed pair
     put(0x900, [0x31, 0xc0]);                                    // row macro
+    put(0xb00, [0xe8]); code.writeInt32LE(0x100 - 0xb05, 0xb01); put(0xc00, [0x00, 0x11, 0x40, 0x00]);  // how-table: call to A, slot holding A
     const src = readSources([["t.cpp", [
         "struct Site { DWORD addr; u8 expect[8]; size_t len; size_t immOff; };",
         "struct CallSite { DWORD site, target; void* hook; };",
         "struct SnIc { DWORD slot; DWORD fn; const char* name; };",
+        "struct HowSite { DWORD at; u8 len; u8 pro[8]; DWORD target; u8 kind; const char* name; u8 how; };",
+        "static const HowSite kH[] = {{0x00401C00, 4, {}, FN_A, 1, \"s\", 2}, {0x00401B00, 5, {}, FN_A, 1, \"c\"}};",
         "static const DWORD FN_A = 0x00401100, AT_LOAD = 0x00401400; // 0x00401999",
         "#define AT_CHG (FN_A + 0x400)",
         "static const u8 kPro[] = {0x55, 0x8B, 0xEC, 0x83, 0xEC, 0x10};",
@@ -446,6 +450,7 @@ function selfCheck(refPath?: string) {
     const at = (a: number) => exp.filter((x) => x.addr === a);
     ok(at(0x401100).length === 1 && at(0x401100)[0].bytes.length === 6, "InstallDetour prologue");
     ok(at(0x401200)[0]?.bytes.length === 4 && at(0x401300)[0]?.kind === "call" && at(0x403010)[0]?.kind === "slot", "Site / CallSite / slot tables");
+    ok(at(0x401C00)[0]?.kind === "slot" && at(0x401C00)[0].bytes.join() === "0,17,64,0" && at(0x401B00)[0]?.kind === "call", "how == 2 row is a slot, other rows stay calls");
     ok(at(0x401800).some((x) => x.bytes.length === 2) && at(0x409999).length === 0, "Matches on a parameter resolves from the caller, not a same-named global");
     ok(at(0x401A00)[0]?.bytes.length === 2 && at(0x409997).length === 0, "Matches on `param - sizeof(x)` resolves from the caller, not a same-named global");
     ok(at(0x401900)[0]?.bytes.join() === "49,192", "row macro (VFT) expanded into a table row");

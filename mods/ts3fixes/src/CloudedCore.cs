@@ -1,0 +1,311 @@
+using System;
+using System.Collections.Generic;
+
+namespace Ts3Fixes
+{
+    // Game-independent must-load rules of clouded progressive world load (docs/370). One implementation: Boundless Atlas
+    // calls these rules (born-paged, P1 paging) instead of keeping its own copy (docs/370 §4). Self-check:
+    // tools/selftest/cloudedcensus.
+    //
+    // A lot is "cloudable" (may be born paged at world load and loaded progressively later) only when every fact is
+    // known and none makes it must-load. Unknown counts as must-load (household rule: unknown scope = household).
+    public static class CloudedCore
+    {
+        // contract version Atlas checks before calling (docs/370 §4.3); bump on any change of rules or signatures
+        // 2 (2026-12-04): ScriptRefers rule, vacant homes later (policy flag), RectDist, ReloadPlan
+        // 3 (2026-12-04): nine role-giver pin classes, service defaults ignored (ServiceDefaultIgnored), AllReasons
+        // 4 (2026-12-04): WorldContentOnly (terrain ponds), ClassDiff
+        // 5 (2026-12-04): KeepBeside (script spawns stay beside the layer), SpawnTwins
+        public const int kApiVersion = 5;
+
+        public const int kNo = 0, kYes = 1, kUnknown = -1;
+
+        // Facts of one lot at world load. Every field starts unknown, so a fact the caller forgot refuses.
+        public sealed class LotFacts
+        {
+            public int WorldLot = kUnknown, HouseholdKnown = kUnknown, ActiveLot = kUnknown, HouseholdHome = kUnknown;
+            public int Residential = kUnknown, Occupied = kUnknown, HouseholdProperty = kUnknown, Houseboat = kUnknown;
+            public int SimsOn = kUnknown, HouseholdNear = kUnknown, CameraNear = kUnknown, SimRefers = kUnknown;
+            public int PurchasableVenue = kUnknown, FutureWorld = kUnknown, TombOrShell = kUnknown;
+            // a role giver, situation or service request points at the lot with no Sim present (tourists are RoleTourist roles)
+            public int ScriptRefers = kUnknown;
+            // re-cloud on demand (docs/370 §21): live facts of a loaded lot; Decide does not read them
+            public int SelectedNear = kUnknown, ObjectsInUse = kUnknown, OpenInteractions = kUnknown, PendingRoutes = kUnknown;
+            public int Objects = -1;              // -1 = unknown
+            public string PinnedObject;           // null = none found; else "rabbit hole", "urnstone", "class X", "unknown scope X"
+            public List<string> Pins;             // every distinct pin found (diagnostics only; Decide reads PinnedObject)
+            public int ObjectsScanned = kUnknown; // kYes once every object was looked at
+        }
+
+        // Must-load reasons, in rule order (the first that holds is reported). 0 = cloudable.
+        public const int kCloudable = 0, kUnknownFact = 1, kWorldLot = 2, kNoHousehold = 3, kActive = 4, kHome = 5,
+            kHouseholdProperty = 6, kHouseboat = 7, kSimsOn = 8, kHouseholdNear = 9, kCameraNear = 10, kSimRefers = 11,
+            kFutureWorld = 12, kResidential = 13, kOccupied = 14, kPurchasable = 15, kTombOrShell = 16, kPinned = 17, kNoObjects = 18,
+            kScriptRefers = 19, kSelectedNear = 20, kObjectsInUse = 21, kOpenInteractions = 22, kPendingRoutes = 23, kReasonCount = 24;
+
+        static readonly string[] sNames = { "cloudable", "unknown fact", "world lot", "active household unknown", "active lot",
+            "household home", "household property", "houseboat", "a Sim is on the lot", "near a household Sim", "near the camera",
+            "a Sim refers to the lot", "future world", "residential (story progression needs it)", "a household lives here",
+            "purchasable venue type", "tomb room or apartment shell", "pinned object", "no objects",
+            "a role, situation or service refers to the lot", "near the selected Sim", "an object on the lot is in use",
+            "an interaction targets the lot or its objects", "a route ends on or crosses the lot" };
+
+        public static string Name(int reason) { return reason >= 0 && reason < sNames.Length ? sNames[reason] : "reason " + reason; }
+
+        // Services whose DefaultIsRequested() answers yes for every lot (docs/370 12.1) but that only deliver to the active
+        // household's home or the active lot, which rules 3-5 already keep loaded. Their default answer is ignored; an
+        // explicit per-lot request of any service, theirs included, still counts.
+        public static bool ServiceDefaultIgnored(string typeName) { return typeName == "MailCarrier" || typeName == "NewspaperDelivery"; }
+
+        // Does one service make the lot "requested"? typeChain = the service's type name and its base type names. The default
+        // answer of MailCarrier / NewspaperDelivery is skipped (explicitRequest still counts); every other service answers as is.
+        public static bool ServiceCounts(string[] typeChain, bool explicitRequest, bool answer)
+        {
+            if (typeChain != null) foreach (string t in typeChain) if (ServiceDefaultIgnored(t)) return explicitRequest;
+            return answer;
+        }
+
+        // Classes whose world-start fixup walks every lot or object once and never runs for an object created later
+        // (Atlas docs/038 §5; moved here from Atlas Born.cs). A lot holding one is must-load until that fixup is replayed
+        // at page-in (docs/370 package P6). Lifted (P6, 2026-12-04): Mailbox (its world-start fixup, the static
+        // OnPostWorldLoad, prunes destroyed objects from every mailbox's invisible list; cloudedborn CbPageIn replays it;
+        // every residential lot holds a mailbox, so the pin refused every vacant home).
+        static readonly Dictionary<string, bool> sPinClasses = new Dictionary<string, bool>();
+        static CloudedCore()
+        {
+            foreach (string c in new string[] { "Bed", "Crib", "Counter", "BarProfessional", "PoolBar", "DigitalFishTank", "FishTank",
+                "HoloGraphicPlantObject", "StereoCommunity", "TV", "HorseJump", "MinorPetBirdLarge", "BuffetTable", "TimePortal",
+                "VelvetRopes", "ClothingPedestal", "KeystonePanel", "TombRoomMarker", "ObjectSpawner", "BuyModeSuite",
+                "SeasonalLotMarker", "TreasureSpawnPoint", "TubeElevator", "ElevatorInterior", "Scrap", "BikeRack", "MooringPost",
+                "ParkingSpace", "Vehicle", "PublicRoomMarker", "BuildableShell",
+                // IRoleGiver objects (docs/370 12.2): RoleManagerTask fills their roles from the world's objects, so a lot
+                // holding one stays loaded until the role-window page-in exists
+                "Piano", "ShoppingRegister", "BaristaBar", "ShowStage", "FutureFoodSynthesizer", "StylingStation", "TattooChair",
+                "KissingBooth", "BotShopRegister" }) sPinClasses[c] = true;
+        }
+
+        // Class pin by type name; the caller walks the base types and asks for each.
+        public static bool PinClass(string typeName) { return typeName != null && sPinClasses.ContainsKey(typeName); }
+
+        public static int Decide(LotFacts f) { return Decide(f, false); }
+
+        // vacantLater (Rodney 2026-12-04): a residential lot no household lives on may load later under fog. The caller
+        // must page it in first when real estate, move-in or Edit Town touches it (docs/370 §6 P2). Off: P1 rule 12 holds.
+        public static int Decide(LotFacts f, bool vacantLater)
+        {
+            if (f == null) return kUnknownFact;
+            // order: identity, household and Sims first (the household exemption), then world state, then the lot's contents
+            if (f.WorldLot != kNo) return f.WorldLot == kYes ? kWorldLot : kUnknownFact;
+            if (f.HouseholdKnown != kYes) return f.HouseholdKnown == kNo ? kNoHousehold : kUnknownFact;
+            int[] rule = { kActive, kHome, kHouseholdProperty, kHouseboat, kSimsOn, kHouseholdNear, kCameraNear, kSimRefers, kScriptRefers, kFutureWorld, kResidential, kOccupied, kPurchasable, kTombOrShell };
+            int[] val = { f.ActiveLot, f.HouseholdHome, f.HouseholdProperty, f.Houseboat, f.SimsOn, f.HouseholdNear, f.CameraNear, f.SimRefers, f.ScriptRefers, f.FutureWorld, f.Residential, f.Occupied, f.PurchasableVenue, f.TombOrShell };
+            for (int i = 0; i < rule.Length; i++)
+            {
+                if (rule[i] == kResidential && val[i] == kYes && vacantLater && f.Occupied == kNo) continue;  // vacant home: later
+                if (val[i] == kYes) return rule[i];
+                if (val[i] != kNo) return kUnknownFact;
+            }
+            if (f.ObjectsScanned != kYes || f.Objects < 0) return kUnknownFact;
+            if (f.PinnedObject != null) return kPinned;
+            if (f.Objects == 0) return kNoObjects;
+            return kCloudable;
+        }
+
+        // Re-cloud on demand (docs/370 §21, Rodney 2026-12-04): may this LOADED lot be paged back out under fog? The never-re-cloud
+        // list: world lot, household lots (home, property, active lot, houseboat), near household or selected Sims, a Sim on it,
+        // a Sim / role / situation / service referring to it (NPC homes: their residents refer to them), objects in use, open
+        // interactions, pending routes. Unknown scope counts as household: any unknown fact refuses. Residential, venue type,
+        // pins and future world do not matter here: the page is the lot's current state, not the world file.
+        public static int RecloudDecide(LotFacts f)
+        {
+            if (f == null) return kUnknownFact;
+            if (f.WorldLot != kNo) return f.WorldLot == kYes ? kWorldLot : kUnknownFact;
+            if (f.HouseholdKnown != kYes) return f.HouseholdKnown == kNo ? kNoHousehold : kUnknownFact;
+            int[] rule = { kActive, kHome, kHouseholdProperty, kHouseboat, kSimsOn, kHouseholdNear, kSelectedNear, kSimRefers, kScriptRefers,
+                kObjectsInUse, kOpenInteractions, kPendingRoutes };
+            int[] val = { f.ActiveLot, f.HouseholdHome, f.HouseholdProperty, f.Houseboat, f.SimsOn, f.HouseholdNear, f.SelectedNear, f.SimRefers,
+                f.ScriptRefers, f.ObjectsInUse, f.OpenInteractions, f.PendingRoutes };
+            for (int i = 0; i < rule.Length; i++)
+            {
+                if (val[i] == kYes) return rule[i];
+                if (val[i] != kNo) return kUnknownFact;
+            }
+            if (f.ObjectsScanned != kYes || f.Objects < 0) return kUnknownFact;
+            if (f.Objects == 0) return kNoObjects;
+            return kCloudable;
+        }
+
+        // Every rule that refuses the lot, in rule order (Decide reports only the first). Same facts, same exemptions as
+        // Decide; AllReasons(f, v)[0] == Decide(f, v) whenever Decide refuses. Diagnostics: names every blocker of a lot.
+        public static List<int> AllReasons(LotFacts f, bool vacantLater)
+        {
+            List<int> r = new List<int>();
+            if (f == null) { r.Add(kUnknownFact); return r; }
+            if (f.WorldLot != kNo) { r.Add(f.WorldLot == kYes ? kWorldLot : kUnknownFact); return r; }
+            if (f.HouseholdKnown != kYes) { r.Add(f.HouseholdKnown == kNo ? kNoHousehold : kUnknownFact); return r; }
+            int[] rule = { kActive, kHome, kHouseholdProperty, kHouseboat, kSimsOn, kHouseholdNear, kCameraNear, kSimRefers, kScriptRefers, kFutureWorld, kResidential, kOccupied, kPurchasable, kTombOrShell };
+            int[] val = { f.ActiveLot, f.HouseholdHome, f.HouseholdProperty, f.Houseboat, f.SimsOn, f.HouseholdNear, f.CameraNear, f.SimRefers, f.ScriptRefers, f.FutureWorld, f.Residential, f.Occupied, f.PurchasableVenue, f.TombOrShell };
+            for (int i = 0; i < rule.Length; i++)
+            {
+                if (rule[i] == kResidential && val[i] == kYes && vacantLater && f.Occupied == kNo) continue;
+                if (val[i] == kYes) r.Add(rule[i]);
+                else if (val[i] != kNo && !r.Contains(kUnknownFact)) r.Add(kUnknownFact);
+            }
+            if (f.ObjectsScanned != kYes || f.Objects < 0) { if (!r.Contains(kUnknownFact)) r.Add(kUnknownFact); }
+            else
+            {
+                if (f.PinnedObject != null) r.Add(kPinned);
+                if (f.Objects == 0) r.Add(kNoObjects);
+            }
+            return r;
+        }
+
+        // [inferred, docs/51 §659] main-thread object instantiation cost at world load, Sunset Valley: LoadLots 9.85-10.08 s
+        // for 11,948 objects (Atlas docs/033 §3, s3 docs/39 §10.1) = 0.85 ms per object. Script PostLoad is extra, unmeasured.
+        public const double kMsPerObject = 0.85;
+        public static double EstimateMs(int objects) { return objects <= 0 ? 0 : objects * kMsPerObject; }
+
+        // Distance from (px, pz) to the rectangle of the lot's four corners (any order), 0 inside. Moved from Atlas
+        // LotFootprint.RectDist (G-666): corners sorted by angle around their mean, so a crossed list still gives the
+        // rectangle. Never farther than the centre distance, so near-lot refusals only get stricter.
+        public static float RectDist(float[] xs, float[] zs, float px, float pz)
+        {
+            double cx = (xs[0] + xs[1] + xs[2] + xs[3]) / 4.0, cz = (zs[0] + zs[1] + zs[2] + zs[3]) / 4.0;
+            int[] o = { 0, 1, 2, 3 };
+            double[] a = new double[4];
+            for (int i = 0; i < 4; i++) a[i] = Math.Atan2(zs[i] - cz, xs[i] - cx);
+            Array.Sort(a, o);
+            bool inside = true; double best = double.MaxValue;
+            for (int i = 0; i < 4; i++)
+            {
+                double x0 = xs[o[i]], z0 = zs[o[i]], x1 = xs[o[(i + 1) % 4]], z1 = zs[o[(i + 1) % 4]];
+                double ex = x1 - x0, ez = z1 - z0, wx = px - x0, wz = pz - z0;
+                if (ex * wz - ez * wx < 0) inside = false;   // counter-clockwise order: inside is left of every edge
+                double len = ex * ex + ez * ez, t = len > 0 ? (wx * ex + wz * ez) / len : 0;
+                if (t < 0) t = 0; else if (t > 1) t = 1;
+                double dx = px - (x0 + t * ex), dz = pz - (z0 + t * ez), d = dx * dx + dz * dz;
+                if (d < best) best = d;
+            }
+            return inside ? 0f : (float)Math.Sqrt(best);
+        }
+
+        // Reload of a save whose manifest names born (still empty) lots (docs/370 §4.2, Rodney 2026-12-04: never load them
+        // empty). Same world file (size and time match): the lot comes back born and pages in later, checked against its
+        // recorded vanilla object count. World file changed: refill the lot from the current world file the way EA fills a
+        // lot it has never seen (no count check, counts recorded anew, one notice per load). Lot gone from the current
+        // world: nothing to fill, logged. Unknown world-file facts (size or time 0) count as changed: refill, never empty.
+        public const int kPlanBornChecked = 0, kPlanRefill = 1, kPlanGone = 2;
+        public static int ReloadPlan(ulong manSize, ulong manTime, ulong curSize, ulong curTime, bool lotInWorld)
+        {
+            if (!lotInWorld) return kPlanGone;
+            bool same = manSize != 0 && manTime != 0 && manSize == curSize && manTime == curTime;
+            return same ? kPlanBornChecked : kPlanRefill;
+        }
+
+        // Slack budget for background page-ins (Rodney 2026-12-04: background work uses only a light tick's slack; Atlas
+        // Rebase.cs #44 pattern, docs/370 P7): a light tick (under the 33 ms target) puts its slack, at most 8 ms, into a
+        // bank; a heavy tick empties the positive bank (a busy machine never spends slack saved earlier). A lot whose
+        // estimated cost the bank covers may start in a light tick; its measured cost is then taken out (the bank may go
+        // negative: later light ticks repay it first). Until P3 splits one page-in over ticks, the cost of one lot lands in
+        // one frame; the bank keeps the average spend inside the slack.
+        public const double kSlackTargetMs = 33, kSlackCapMs = 8, kSlackBankMaxMs = 4000;
+        public static bool SlackStep(ref double bankMs, double tickMs, double needMs)
+        {
+            if (tickMs <= 0 || tickMs >= kSlackTargetMs) { if (bankMs > 0) bankMs = 0; return false; }
+            bankMs = Math.Min(kSlackBankMaxMs, bankMs + Math.Min(kSlackCapMs, kSlackTargetMs - tickMs));
+            return bankMs >= Math.Max(1.0, Math.Min(needMs, kSlackBankMaxMs));   // a lot past the bank's top still starts once it is full
+        }
+
+        // Facts for the mark (the skip list written after a first-visit load): the household, camera and active-lot facts
+        // are re-decided live at every load (cloudedborn pages a lot in at once when one holds), so the mark leaves them out.
+        public static void MarkFacts(LotFacts f)
+        {
+            if (f == null || f.WorldLot != kNo) return;
+            f.HouseholdKnown = kYes;
+            f.ActiveLot = kNo; f.HouseholdHome = kNo; f.HouseholdProperty = kNo; f.HouseholdNear = kNo; f.CameraNear = kNo;
+        }
+
+        // Class census of a lot: FNV-1a over the sorted class names (object ids differ between new games). Atlas Born.ClassCensus.
+        public static uint ClassCensus(List<string> classes)
+        {
+            List<string> l = new List<string>(classes);
+            l.Sort(string.CompareOrdinal);
+            uint h = 2166136261;
+            foreach (string s in l) { foreach (char c in s) { h ^= c; h *= 16777619; } h ^= 10; h *= 16777619; }
+            return h;
+        }
+
+        // docs/370 §13: EA's Lot.EnsureLotObjects (run for every lot after its load, LotManager.PostLoadLot) creates a missing
+        // mailbox, trash can, post box, helm, front desk or festival marker, also on a born (skipped) lot. A lot holding only such
+        // objects (objects = native count, ensure = those of the ensure classes): the mark gains nothing by skipping it, and before a
+        // page-in they are EA's placeholders, removed so the world file's own copies load (EnsureLotObjects runs again after).
+        public static bool EnsureOnly(int objects, int ensure) { return objects > 0 && objects == ensure; }
+
+        // docs/370 §16: a born lot whose only objects are EnsureLotObjects placeholders (removed first) and terrain ponds. EA makes
+        // a lot's LotPond objects from the lot's terrain ponds, outside the object layer the born skip leaves out (rerun8: 1-2
+        // LotPond on each skipped pond lot, the vanilla count includes them), so they stay and the page-in loads the rest next to them.
+        public static bool WorldContentOnly(int objects, int ensure, int ponds) { return objects > 0 && ensure >= 0 && ponds >= 0 && objects == ensure + ponds; }
+
+        // docs/370 §17: every other object on a born lot before its page-in was made by script after the load (the object layer is
+        // skipped), e.g. the Seasons WeatherStone that live-mode entry drops on a random community lot. It stays beside the layer
+        // and leaves the check. Only when script sees every native object (objects == ensure + ponds + spawns): a native-only
+        // object (script init not run yet) keeps the lot born until a later try.
+        public static bool KeepBeside(int objects, int ensure, int ponds, int spawns)
+        {
+            return objects > 0 && ensure >= 0 && ponds >= 0 && spawns >= 0 && objects == ensure + ponds + spawns;
+        }
+
+        // kept spawns of a class the layer also brought (lot classes after the page-in hold it more often than the kept list):
+        // a create-if-missing spawn the layer now duplicates; the page-in reads `differs` (fails closed)
+        public static int SpawnTwins(List<string> lotClasses, List<string> keptClasses)
+        {
+            Dictionary<string, int> lot = new Dictionary<string, int>(), kept = new Dictionary<string, int>();
+            foreach (string s in lotClasses) { int n; lot.TryGetValue(s, out n); lot[s] = n + 1; }
+            foreach (string s in keptClasses) { int n; kept.TryGetValue(s, out n); kept[s] = n + 1; }
+            int twins = 0;
+            foreach (KeyValuePair<string, int> e in kept) { int n; lot.TryGetValue(e.Key, out n); if (n > e.Value) twins++; }
+            return twins;
+        }
+
+        // which classes differ between the mark and now (sorted multisets, full names): "missing A x2,B; extra C"; "" when equal
+        public static string ClassDiff(List<string> mark, List<string> now)
+        {
+            List<string> a = new List<string>(mark), b = new List<string>(now);
+            a.Sort(string.CompareOrdinal); b.Sort(string.CompareOrdinal);
+            List<string> miss = new List<string>(), extra = new List<string>();
+            int i = 0, j = 0;
+            while (i < a.Count || j < b.Count)
+            {
+                int c = i >= a.Count ? 1 : j >= b.Count ? -1 : string.CompareOrdinal(a[i], b[j]);
+                if (c == 0) { i++; j++; } else if (c < 0) miss.Add(a[i++]); else extra.Add(b[j++]);
+            }
+            string r = miss.Count > 0 ? "missing " + ClassList(miss) : "";
+            if (extra.Count > 0) r += (r.Length > 0 ? "; " : "") + "extra " + ClassList(extra);
+            return r;
+        }
+
+        // docs/370 §14: a paged-in lot is checked once its objects finished script init (the host's next simulate pass): at least
+        // two passes, and lot queries see as many objects as the native lot list holds; after kCheckMaxPasses it is checked anyway
+        public const int kCheckMaxPasses = 60;
+        public static bool CheckReady(int passes, int visible, int native)
+        {
+            return passes >= kCheckMaxPasses || (passes >= 2 && visible >= native);
+        }
+
+        // sorted "Class xN" list for the diag lines (count or census differs: which classes)
+        public static string ClassList(List<string> classes)
+        {
+            List<string> l = new List<string>(classes);
+            l.Sort(string.CompareOrdinal);
+            string r = "";
+            for (int i = 0; i < l.Count; )
+            {
+                int j = i;
+                while (j < l.Count && l[j] == l[i]) j++;
+                r += (r.Length > 0 ? "," : "") + l[i].Substring(l[i].LastIndexOf('.') + 1) + (j - i > 1 ? "x" + (j - i) : "");
+                i = j;
+            }
+            return r;
+        }
+    }
+}

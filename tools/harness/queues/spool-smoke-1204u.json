@@ -1,0 +1,114 @@
+{
+  "note": "[spool-smoke-1204u 2026-12-04, written + dry-run, NOT ARMED] docs/906 §5 first live test of pack: three short fix-check repros that passed solo, packed into ONE Baseline-SV-Spring load (pack sv-fix, 21 min of jobs, cap 25). Pass: each job its own PASS row (its own log segment, fixesRequire incl. the household-untouched counters, scriptErrorsMax 0); rows 2-3 say start \"reused session\" with the carry-over line; one game start in the queue log. Correctness only, no timing. Bin state apex.",
+  "stopQueueOnFail": false,
+  "rewind": "off",
+  "agentPackage": "game-copy/ts3agent.package.m1204u",
+  "regexCases": {
+    "^ts3native 0[.]36[.]312-m1204u ": {
+      "match": [
+        "ts3native 0.36.312-m1204u 2026-12-04 19:27:21"
+      ],
+      "noMatch": [
+        "ts3native 0.36.311-m1203m 2026-12-03 10:00:00",
+        "ts3native 0.36.312-lpf1204 2026-12-04 10:00:00"
+      ]
+    }
+  },
+  "jobs": [
+    {
+      "id": "sv-pack-burnttile-on",
+      "note": "[est 6 min of the load] burnt-tile-floor-on (sv-burnttile-on PASS solo 2026-11-17): BurntTileFloor drops the mop route to a burnt tile",
+      "asi": "game-copy/ts3native.asi.m1204u",
+      "iniBase": "game-copy/ts3native.ini.m1204u",
+      "fixesPackage": "game-copy/ts3fixes.package.m1204u",
+      "pinReason": "Pinned 2026-12-04 to master set m1204u (ts3native 0.36.312-m1204u, asi sha256 fdab91c2; ini, ts3fixes, ts3agent m1204u), as dxdiag-cache-1204u.",
+      "pack": "sv-fix",
+      "save": "Baseline-SV-Spring",
+      "gameArgs": [
+        "-disablestoryprogression"
+      ],
+      "noiseCheck": false,
+      "shadowCheck": false,
+      "minCounters": 1,
+      "scriptErrorsMax": 0,
+      "timeoutMin": 25,
+      "nativeRequire": "watchdogs<=0",
+      "logRequire": {
+        "^ts3native 0[.]36[.]312-m1204u ": 1
+      },
+      "run": {
+        "profile": {
+          "minutes": 6,
+          "seed": 12345,
+          "noSamplers": true,
+          "repro": "burnt-tile-floor-on",
+          "fixesReport": "burnttile_",
+          "fixesOn": "burnttilefloor",
+          "fixesRequire": "burnttile_dropped>=1,burnttile_err<1,autliveseen_hh_post<1,householdtoo_lift<1"
+        }
+      }
+    },
+    {
+      "id": "sv-pack-firegreet",
+      "note": "[est 5 min of the load] fire-greet-lockout pure check (bp-firegreet-doorshare-pure PASS solo 2026-11-21; any world)",
+      "asi": "game-copy/ts3native.asi.m1204u",
+      "iniBase": "game-copy/ts3native.ini.m1204u",
+      "fixesPackage": "game-copy/ts3fixes.package.m1204u",
+      "pinReason": "Pinned 2026-12-04 to master set m1204u (ts3native 0.36.312-m1204u, asi sha256 fdab91c2; ini, ts3fixes, ts3agent m1204u), as dxdiag-cache-1204u.",
+      "pack": "sv-fix",
+      "save": "Baseline-SV-Spring",
+      "gameArgs": [
+        "-disablestoryprogression"
+      ],
+      "noiseCheck": false,
+      "shadowCheck": false,
+      "minCounters": 1,
+      "scriptErrorsMax": 0,
+      "timeoutMin": 25,
+      "nativeRequire": "watchdogs<=0",
+      "logRequire": {
+        "^ts3native 0[.]36[.]312-m1204u ": 1
+      },
+      "run": {
+        "profile": {
+          "minutes": 5,
+          "seed": 12345,
+          "noSamplers": true,
+          "repro": "fire-greet-lockout",
+          "fixesRequire": "autliveseen_hh_post<1,householdtoo_lift<1"
+        }
+      }
+    },
+    {
+      "id": "sv-pack-jgexit",
+      "note": "[est 10 min of the load] junglegymexitqueue-check pure check (bp-cp12-jgpurge PASS solo 2026-11-23; any world)",
+      "asi": "game-copy/ts3native.asi.m1204u",
+      "iniBase": "game-copy/ts3native.ini.m1204u",
+      "fixesPackage": "game-copy/ts3fixes.package.m1204u",
+      "pinReason": "Pinned 2026-12-04 to master set m1204u (ts3native 0.36.312-m1204u, asi sha256 fdab91c2; ini, ts3fixes, ts3agent m1204u), as dxdiag-cache-1204u.",
+      "pack": "sv-fix",
+      "save": "Baseline-SV-Spring",
+      "gameArgs": [
+        "-disablestoryprogression"
+      ],
+      "noiseCheck": false,
+      "shadowCheck": false,
+      "minCounters": 1,
+      "scriptErrorsMax": 0,
+      "timeoutMin": 25,
+      "nativeRequire": "watchdogs<=0",
+      "logRequire": {
+        "^ts3native 0[.]36[.]312-m1204u ": 1
+      },
+      "run": {
+        "profile": {
+          "minutes": 10,
+          "seed": 12345,
+          "noSamplers": true,
+          "repro": "junglegymexitqueue-check",
+          "fixesRequire": "autliveseen_hh_post<1,householdtoo_lift<1"
+        }
+      }
+    }
+  ]
+}

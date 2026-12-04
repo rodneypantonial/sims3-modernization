@@ -43,7 +43,7 @@ Not gaps (checked): `[EaCrashFixes] SlaveUnlink` / `DeadSlaveTrip` / `VbFreeDela
 ea169-parity-a; their `EA_SKIP_KEYS` texts are gone from the sources, so the rc ini keeps them on) [verified eafix.cpp:955, 1002-1006,
 1123-1151]. `[MonoThread]`, `[MonoJit]`, `[SaveWrite]`, `[GC]` have EA-only branches that do the same job with the build's own bytes
 (monothread-m5.cpp:321, 545; monojit.cpp:32; savewrite.cpp:546; gcgrow.cpp:255). Apex FastMemory bit cleared on EA (userdiag.cpp:984)
-is Apex's own Steam-only patch, not ours.
+is Apex's own Steam-only patch, not ours. The always-on `ts3native_simframe` export (no ini key, docs/160 "SimFrame export") uses the sim loop / sim pump rows already mapped (0xD81FF6 -> 0xD823B6, 0xFD97C8 -> 0x1024D4C, 0xD81FDC -> 0xD8239C); not run on EA, a refused hook leaves frames 0.
 
 ## 3. Gap table: features default off on Steam
 

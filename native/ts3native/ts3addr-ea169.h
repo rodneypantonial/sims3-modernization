@@ -139,6 +139,8 @@ constexpr unsigned long ts3addr_pairs[][2] = {
     {0x005E0872, 0x005E1742},
     {0x005E2050, 0x005E2F30},
     {0x005E299E, 0x005E37BE},
+    {0x005E2A00, 0x00000000},
+    {0x005E2C10, 0x00000000},
     {0x005E4EB0, 0x005E5CC0},
     {0x005E61A0, 0x005E6EB0},
     {0x005E621C, 0x005E6F2C},
@@ -181,6 +183,7 @@ constexpr unsigned long ts3addr_pairs[][2] = {
     {0x006112B9, 0x00612399},
     {0x006119F0, 0x00612A00},
     {0x00612640, 0x00000000},
+    {0x00613EA6, 0x00000000},
     {0x00619540, 0x0061A770},
     {0x00619770, 0x0061A9A0},
     {0x00619C80, 0x0061AE50},
@@ -590,6 +593,7 @@ constexpr unsigned long ts3addr_pairs[][2] = {
     {0x00765240, 0x00766200},
     {0x00765490, 0x00766450},
     {0x00765550, 0x00766510},
+    {0x00769470, 0x00000000},
     {0x00769993, 0x0076A913},
     {0x0076B1A0, 0x0076C090},
     {0x0076D290, 0x0076E1E0},
@@ -787,6 +791,7 @@ constexpr unsigned long ts3addr_pairs[][2] = {
     {0x0085FF30, 0x0085EBE0},
     {0x0085FFC2, 0x00000000},
     {0x0085FFE0, 0x0085EC90},
+    {0x008621C0, 0x00000000},
     {0x00862CC0, 0x008618C0},
     {0x00863DC0, 0x00862990},
     {0x00866E90, 0x00865BA0},
@@ -867,6 +872,8 @@ constexpr unsigned long ts3addr_pairs[][2] = {
     {0x00A891CA, 0x00A87CAA},
     {0x00A8963F, 0x00A8817F},
     {0x00A89696, 0x00A881D6},
+    {0x00AA9050, 0x00000000},
+    {0x00AAA360, 0x00000000},
     {0x00AABB80, 0x00AAA740},
     {0x00AABBC0, 0x00AAA780},
     {0x00AABE33, 0x00AAA9F3},
@@ -905,6 +912,7 @@ constexpr unsigned long ts3addr_pairs[][2] = {
     {0x00AC5C90, 0x00AC53E0},
     {0x00ACE060, 0x00ACD7B0},
     {0x00ACF3CF, 0x00ACEB1F},
+    {0x00ACF520, 0x00000000},
     {0x00ADAE50, 0x00ADA4F0},
     {0x00ADD2C0, 0x00ADC9D0},
     {0x00ADD860, 0x00ADCF70},
@@ -968,8 +976,22 @@ constexpr unsigned long ts3addr_pairs[][2] = {
     {0x00C62AC0, 0x00C61E50},
     {0x00C62D40, 0x00C620D0},
     {0x00C64630, 0x00C63A50},
+    {0x00C65A20, 0x00000000},
     {0x00C65E00, 0x00C65270},
+    {0x00C66310, 0x00000000},
+    {0x00C66600, 0x00000000},
+    {0x00C66EC0, 0x00000000},
     {0x00C678D0, 0x00C66C50},
+    {0x00C67917, 0x00000000},
+    {0x00C67951, 0x00000000},
+    {0x00C679B7, 0x00000000},
+    {0x00C67A16, 0x00000000},
+    {0x00C67A67, 0x00000000},
+    {0x00C67CFC, 0x00000000},
+    {0x00C67D11, 0x00000000},
+    {0x00C67D36, 0x00000000},
+    {0x00C67D82, 0x00000000},
+    {0x00C67E16, 0x00000000},
     {0x00C68680, 0x00C67A00},
     {0x00C688A0, 0x00C67C20},
     {0x00C68960, 0x00000000},
@@ -992,6 +1014,7 @@ constexpr unsigned long ts3addr_pairs[][2] = {
     {0x00C6D460, 0x00C6C7E0},
     {0x00C6D970, 0x00C6CCF0},
     {0x00C6D9E8, 0x00C6CD68},
+    {0x00C6DF00, 0x00000000},
     {0x00C7BF70, 0x00C7B2A0},
     {0x00C88D80, 0x00C88540},
     {0x00C88FD0, 0x00C88790},
@@ -1032,9 +1055,12 @@ constexpr unsigned long ts3addr_pairs[][2] = {
     {0x00D71C00, 0x00D71C40},
     {0x00D71E40, 0x00D71E80},
     {0x00D72170, 0x00000000},
+    {0x00D74390, 0x00000000},
+    {0x00D74540, 0x00000000},
     {0x00D748C2, 0x00000000},
     {0x00D75FA0, 0x00D76200},
     {0x00D75FD8, 0x00D76238},
+    {0x00D77920, 0x00000000},
     {0x00D79CA0, 0x00D7A060},
     {0x00D79EF0, 0x00D7A2B0},
     {0x00D79F50, 0x00D7A310},
@@ -1045,6 +1071,7 @@ constexpr unsigned long ts3addr_pairs[][2] = {
     {0x00D7FA74, 0x00D7FE34},
     {0x00D7FB53, 0x00D7FF13},
     {0x00D7FE01, 0x00D801C1},
+    {0x00D7FE80, 0x00000000},
     {0x00D800FC, 0x00D804BC},
     {0x00D80D14, 0x00000000},
     {0x00D814B6, 0x00D81876},
@@ -1350,6 +1377,7 @@ constexpr unsigned long ts3addr_pairs[][2] = {
     {0x00E81260, 0x00E81280},
     {0x00E81280, 0x00E812A0},
     {0x00E82550, 0x00E82570},
+    {0x00E84140, 0x00000000},
     {0x00E85020, 0x00E85050},
     {0x00E85030, 0x00E85060},
     {0x00E85040, 0x00E85070},
@@ -1390,11 +1418,15 @@ constexpr unsigned long ts3addr_pairs[][2] = {
     {0x00EBAB30, 0x00EBABA0},
     {0x00EC1180, 0x00EC0FE0},
     {0x00EC11B0, 0x00EC1010},
+    {0x00EC6A80, 0x00000000},
+    {0x00EC6C52, 0x00000000},
+    {0x00EC9F00, 0x00000000},
     {0x00EC9FD1, 0x00EC9FB1},
     {0x00ECA350, 0x00ECA330},
     {0x00ECA9E2, 0x00ECA9C2},
     {0x00ECA9ED, 0x00ECA9CD},
     {0x00ECAA65, 0x00ECAA45},
+    {0x00ECAAFC, 0x00000000},
     {0x00F20360, 0x0079BF70},
     {0x00F4AC60, 0x00E9DD80},
     {0x00F4F560, 0x00F4F520},
@@ -1485,7 +1517,11 @@ constexpr unsigned long ts3addr_pairs[][2] = {
     {0x0107396C, 0x01042B58},
     {0x0107A538, 0x010B2D5C},
     {0x01088F48, 0x010D3938},
+    {0x0108B6A0, 0x00000000},
     {0x0108B6B0, 0x010D60A8},
+    {0x0108B780, 0x00000000},
+    {0x0108B794, 0x00000000},
+    {0x0108B82C, 0x00000000},
     {0x0108FCD8, 0x010DA6D8},
     {0x010B5838, 0x01100248},
     {0x010B58CC, 0x011002DC},
@@ -1822,4 +1858,40 @@ constexpr unsigned long ts3addr_pairs[][2] = {
 // unresolved: 0x01183538 no-ea-1.69-address native/ts3native/watergrid.cpp (Steam-only [WaterGrid] Par, docs/100 §14)
 // unresolved: 0x0118353C no-ea-1.69-address native/ts3native/watergrid.cpp (Steam-only [WaterGrid] Par, docs/100 §14)
 // unresolved: 0x011835D4 no-ea-1.69-address native/ts3native/fglprof.cpp (docs/670, docs/671)
-constexpr int ts3addr_count = 1710;
+// unresolved: 0x00613EA6 no-ea-1.69-address native/ts3native/loadprof.cpp
+// unresolved: 0x00769470 no-ea-1.69-address native/ts3native/loadprof.cpp
+// unresolved: 0x00ACF520 no-ea-1.69-address native/ts3native/loadprof.cpp
+// unresolved: 0x00E84140 no-ea-1.69-address native/ts3native/loadprof.cpp
+// unresolved: 0x00EC6A80 no-ea-1.69-address native/ts3native/loadprof.cpp
+// unresolved: 0x00EC6C52 no-ea-1.69-address native/ts3native/loadprof.cpp
+// unresolved: 0x00EC9F00 no-ea-1.69-address native/ts3native/loadprof.cpp
+// unresolved: 0x00ECAAFC no-ea-1.69-address native/ts3native/loadprof.cpp
+// unresolved: 0x0108B6A0 no-ea-1.69-address native/ts3native/loadprof.cpp
+constexpr int ts3addr_count = 1746;
+// unresolved: 0x0108B780 no-ea-1.69-address native/ts3native/loadprof.cpp ([LoadProfile] phases 2, docs/371)
+// unresolved: 0x0108B794 no-ea-1.69-address native/ts3native/loadprof.cpp ([LoadProfile] phases 2, docs/371)
+// unresolved: 0x0108B82C no-ea-1.69-address native/ts3native/loadprof.cpp ([LoadProfile] phases 2, docs/371)
+// unresolved: 0x00C67917 no-ea-1.69-address native/ts3native/loadprof.cpp ([LoadProfile] phases 2, docs/371)
+// unresolved: 0x00C67951 no-ea-1.69-address native/ts3native/loadprof.cpp ([LoadProfile] phases 2, docs/371)
+// unresolved: 0x00C679B7 no-ea-1.69-address native/ts3native/loadprof.cpp ([LoadProfile] phases 2, docs/371)
+// unresolved: 0x00C67A16 no-ea-1.69-address native/ts3native/loadprof.cpp ([LoadProfile] phases 2, docs/371)
+// unresolved: 0x00C67A67 no-ea-1.69-address native/ts3native/loadprof.cpp ([LoadProfile] phases 2, docs/371)
+// unresolved: 0x00C67CFC no-ea-1.69-address native/ts3native/loadprof.cpp ([LoadProfile] phases 2, docs/371)
+// unresolved: 0x00C67D36 no-ea-1.69-address native/ts3native/loadprof.cpp ([LoadProfile] phases 2, docs/371)
+// unresolved: 0x00C67D82 no-ea-1.69-address native/ts3native/loadprof.cpp ([LoadProfile] phases 2, docs/371)
+// unresolved: 0x005E2A00 no-ea-1.69-address native/ts3native/loadprof.cpp ([LoadProfile] phases 2, docs/371)
+// unresolved: 0x005E2C10 no-ea-1.69-address native/ts3native/loadprof.cpp ([LoadProfile] phases 2, docs/371)
+// unresolved: 0x00D7FE80 no-ea-1.69-address native/ts3native/loadprof.cpp ([LoadProfile] phases 2, docs/371)
+// unresolved: 0x00C66310 no-ea-1.69-address native/ts3native/loadprof.cpp ([LoadProfile] phases 2, docs/371)
+// unresolved: 0x00C6DF00 no-ea-1.69-address native/ts3native/loadprof.cpp ([LoadProfile] phases 2, docs/371)
+// unresolved: 0x00C66600 no-ea-1.69-address native/ts3native/loadprof.cpp ([LoadProfile] phases 2, docs/371)
+// unresolved: 0x00C66EC0 no-ea-1.69-address native/ts3native/loadprof.cpp ([LoadProfile] phases 2, docs/371)
+// unresolved: 0x00AAA360 no-ea-1.69-address native/ts3native/loadprof.cpp ([LoadProfile] phases 2, docs/371)
+// unresolved: 0x00AA9050 no-ea-1.69-address native/ts3native/loadprof.cpp ([LoadProfile] phases 2, docs/371)
+// unresolved: 0x008621C0 no-ea-1.69-address native/ts3native/loadprof.cpp ([LoadProfile] phases 2, docs/371)
+// unresolved: 0x00C65A20 no-ea-1.69-address native/ts3native/loadprof.cpp ([LoadProfile] phases 2, docs/371)
+// unresolved: 0x00D74390 no-ea-1.69-address native/ts3native/loadprof.cpp ([LoadProfile] phases 2, docs/371)
+// unresolved: 0x00D74540 no-ea-1.69-address native/ts3native/loadprof.cpp ([LoadProfile] phases 2, docs/371)
+// unresolved: 0x00D77920 no-ea-1.69-address native/ts3native/loadprof.cpp ([LoadProfile] phases 2, docs/371)
+// unresolved: 0x00C67D11 no-ea-1.69-address native/ts3native/loadprof.cpp ([LoadProfile] phases 2, docs/371)
+// unresolved: 0x00C67E16 no-ea-1.69-address native/ts3native/loadprof.cpp ([LoadProfile] phases 2, docs/371)

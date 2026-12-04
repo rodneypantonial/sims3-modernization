@@ -1,0 +1,326 @@
+{
+  "note": "[load-profile-1204u: Repinned 2026-12-04 to master set m1204u (ts3native 0.36.312-m1204u, asi sha256 fdab91c2; ini, ts3fixes, ts3agent m1204u) and Atlas atlas-main-1204u (boundless-atlas main d644411 = 14c5b84 + PR #83/#84, log formats only; native rebase version 28; atlas.asi sha256 df052d3d, atlas.package 738c1041, script half pkg=482c9bb8 loadA-5). Load profile via the queue.ts job key loadProfile: true (no [LoadProfile] ini key).] load-profile-1204 (2026-12-04, written + dry-run, NOT RUN; Rodney arms it after the Atlas ladder): [LoadProfile] On=1 phase timeline (docs/371, ts3native 0.36.312-lpf1204 = m1203m + loadprof.cpp phases, counters v230). Correctness + measurement: every job must log the phase lines (loadphase startup / load N / first frame), 0 script errors; observe only, no Sim is touched (no behaviour change, so the household-untouched check is the unchanged-switch read-back plus scriptErrorsMax 0). Three cases, each twice: the first launch of a pair is the colder file cache (the queue does not purge the Windows standby list, so 'cold' = first load after another world's job, not a true cold boot), the second is warm. Sunset Valley new game from the menu (profile window with loadWorld: these are the timing-type jobs, so queue.ts runs its auto-smoke first), Sunset Valley save + menu reload + direct reload (save-reload.ts), and the big-save fixture with the many-mods script + CC set (Baseline-IP + many-mods-s + many-mods-cc, the load-split fixture of 2026-11-20). Bin state apex (tools/turbo-compat.ts snapshot -> state apex -> restore). Read: grep '^loadphase' in each job's ts3native.log; queue.ts row.loadSplit gives launch->menu and menu->live beside it. Timing use needs a quiet machine. SMOKE: 4 timing minutes, so queue.ts adds no auto-smoke (it smokes only past 60); sv-newgame-cold runs first and stopQueueOnFail stops the queue when its phase lines are missing. PREP for the big-save pair: game-copy/cc-synth/many-mods-cc is missing in this checkout; build it with tools/cc-gen.ts (the 2026-11-20 recipe of many-mods-load-split-1120) or the two bigsave jobs refuse before touching the game.",
+  "stopQueueOnFail": true,
+  "agentPackage": "game-copy/ts3agent.package.m1204u",
+  "regexCases": {
+    "^ts3native 0[.]36[.]312-m1204u ": {
+      "match": [
+        "ts3native 0.36.312-m1204u 2026-12-04 19:27:21"
+      ],
+      "noMatch": [
+        "ts3native 0.36.311-m1203m 2026-12-03 10:00:00",
+        "ts3native 0.36.312-lpf1204 2026-12-04 10:00:00"
+      ]
+    },
+    "^OK  load phase profile: 35 of 35 sites hooked ": {
+      "match": [
+        "OK  load phase profile: 35 of 35 sites hooked (0 skipped); process created 2140 ms ago"
+      ],
+      "noMatch": [
+        "PART load phase profile: 34 of 35 sites hooked (1 skipped); process created 2140 ms ago"
+      ]
+    },
+    "^loadphase startup \\d+: .+ -> .+: wall \\d+ ms, main (\\d+|-) ms, sim (\\d+|-) ms$": {
+      "match": [
+        "loadphase startup 3: MonoScriptHost_Init (Mono + script host init) enter -> MonoScriptHost_Init (Mono + script host init) leave: wall 812 ms, main 790 ms, sim - ms"
+      ],
+      "noMatch": [
+        "loadphase load 1 3: a -> b: wall 812 ms, main 790 ms, sim 2 ms"
+      ]
+    },
+    "^loadphase startup total: process created -> first LoadWorld entry \\d+ ms": {
+      "match": [
+        "loadphase startup total: process created -> first LoadWorld entry 61234 ms (includes the main menu and the harness's own wait)"
+      ],
+      "noMatch": [
+        "loadphase startup total: process created -> first LoadWorld entry -1 ms (includes the main menu and the harness's own wait)"
+      ]
+    },
+    "^loadphase load 1 lots: [1-9]\\d* lots, ": {
+      "match": [
+        "loadphase load 1 lots: 112 lots, 5321 ms in Lot_Load, max 410.220 ms"
+      ],
+      "noMatch": [
+        "loadphase load 1 lots: 0 lots, 0 ms in Lot_Load, max 0.000 ms"
+      ]
+    },
+    "^loadphase load 1 lot top 1: lot #\\d+ ": {
+      "match": [
+        "loadphase load 1 lot top 1: lot #17 (Lot 0x2A1B3C40) 410.220 ms"
+      ],
+      "noMatch": [
+        "loadphase load 1 lots: 112 lots, 5321 ms in Lot_Load, max 410.220 ms"
+      ]
+    },
+    "^loadphase load 1 window: LoadWorld entry -> event 7 \\d+ ms": {
+      "match": [
+        "loadphase load 1 window: LoadWorld entry -> event 7 17012 ms"
+      ],
+      "noMatch": [
+        "loadphase load 2 window: LoadWorld entry -> event 7 17012 ms"
+      ]
+    },
+    "^loadphase load 1 first frame: event 7 -> first frame \\d+ ms; total LoadWorld entry -> first frame \\d+ ms": {
+      "match": [
+        "loadphase load 1 first frame: event 7 -> first frame 95 ms; total LoadWorld entry -> first frame 17107 ms"
+      ],
+      "noMatch": [
+        "loadphase load 2 first frame: event 7 -> first frame 95 ms; total LoadWorld entry -> first frame 17107 ms"
+      ]
+    },
+    "^loadphase load 1 from start: process created -> first frame \\d+ ms": {
+      "match": [
+        "loadphase load 1 from start: process created -> first frame 80412 ms"
+      ],
+      "noMatch": [
+        "loadphase load 2 from start: process created -> first frame 80412 ms"
+      ]
+    },
+    "^loadphase load [23] window: LoadWorld entry -> event 7 \\d+ ms": {
+      "match": [
+        "loadphase load 2 window: LoadWorld entry -> event 7 12001 ms",
+        "loadphase load 3 window: LoadWorld entry -> event 7 9001 ms"
+      ],
+      "noMatch": [
+        "loadphase load 1 window: LoadWorld entry -> event 7 12001 ms"
+      ]
+    },
+    "^loadphase .*marks dropped past 64": {
+      "match": [
+        "loadphase load 1: 3 marks dropped past 64"
+      ],
+      "noMatch": [
+        "loadphase load 1 lots: 3 lots, 1 ms in Lot_Load, max 0.500 ms"
+      ]
+    }
+  },
+  "jobs": [
+    {
+      "id": "sv-newgame-cold",
+      "note": "[est 15 min] Sunset Valley new game from the main menu (load_world, LiveMode), 2 min profile window, quit. First launch of the pair.",
+      "asi": "game-copy/ts3native.asi.m1204u",
+      "iniBase": "game-copy/ts3native.ini.m1204u",
+      "fixesPackage": "game-copy/ts3fixes.package.m1204u",
+      "pinReason": "Repinned 2026-12-04 to master set m1204u (ts3native 0.36.312-m1204u, asi sha256 fdab91c2; ini, ts3fixes, ts3agent m1204u) and Atlas atlas-main-1204u (boundless-atlas main d644411 = 14c5b84 + PR #83/#84, log formats only; native rebase version 28; atlas.asi sha256 df052d3d, atlas.package 738c1041, script half pkg=482c9bb8 loadA-5).",
+      "releaseDefaults": true,
+      "callSites": false,
+      "save": "menu",
+      "gameArgs": [
+        "-disablestoryprogression"
+      ],
+      "scriptErrorsMax": 0,
+      "minCounters": 912,
+      "run": {
+        "profile": {
+          "minutes": 2,
+          "loadWorld": "Sunset Valley.world"
+        }
+      },
+      "timeoutMin": 30,
+      "logRequire": {
+        "^ts3native 0[.]36[.]312-m1204u ": 1,
+        "^OK  load phase profile: 35 of 35 sites hooked ": 1,
+        "^loadphase startup \\d+: .+ -> .+: wall \\d+ ms, main (\\d+|-) ms, sim (\\d+|-) ms$": 1,
+        "^loadphase startup total: process created -> first LoadWorld entry \\d+ ms": 1,
+        "^loadphase load 1 lots: [1-9]\\d* lots, ": 1,
+        "^loadphase load 1 lot top 1: lot #\\d+ ": 1,
+        "^loadphase load 1 window: LoadWorld entry -> event 7 \\d+ ms": 1,
+        "^loadphase load 1 first frame: event 7 -> first frame \\d+ ms; total LoadWorld entry -> first frame \\d+ ms": 1,
+        "^loadphase load 1 from start: process created -> first frame \\d+ ms": 1
+      },
+      "logForbid": {
+        "^loadphase .*marks dropped past 64": 0
+      },
+      "loadProfile": true
+    },
+    {
+      "id": "sv-newgame-warm",
+      "note": "[est 15 min] repeat of sv-newgame-cold (warm file cache).",
+      "asi": "game-copy/ts3native.asi.m1204u",
+      "iniBase": "game-copy/ts3native.ini.m1204u",
+      "fixesPackage": "game-copy/ts3fixes.package.m1204u",
+      "pinReason": "Repinned 2026-12-04 to master set m1204u (ts3native 0.36.312-m1204u, asi sha256 fdab91c2; ini, ts3fixes, ts3agent m1204u) and Atlas atlas-main-1204u (boundless-atlas main d644411 = 14c5b84 + PR #83/#84, log formats only; native rebase version 28; atlas.asi sha256 df052d3d, atlas.package 738c1041, script half pkg=482c9bb8 loadA-5).",
+      "releaseDefaults": true,
+      "callSites": false,
+      "save": "menu",
+      "gameArgs": [
+        "-disablestoryprogression"
+      ],
+      "scriptErrorsMax": 0,
+      "minCounters": 912,
+      "run": {
+        "profile": {
+          "minutes": 2,
+          "loadWorld": "Sunset Valley.world"
+        }
+      },
+      "timeoutMin": 30,
+      "logRequire": {
+        "^ts3native 0[.]36[.]312-m1204u ": 1,
+        "^OK  load phase profile: 35 of 35 sites hooked ": 1,
+        "^loadphase startup total: process created -> first LoadWorld entry \\d+ ms": 1,
+        "^loadphase load 1 lots: [1-9]\\d* lots, ": 1,
+        "^loadphase load 1 window: LoadWorld entry -> event 7 \\d+ ms": 1,
+        "^loadphase load 1 first frame: event 7 -> first frame \\d+ ms; total LoadWorld entry -> first frame \\d+ ms": 1
+      },
+      "logForbid": {
+        "^loadphase .*marks dropped past 64": 0
+      },
+      "loadProfile": true
+    },
+    {
+      "id": "sv-reload-cold",
+      "note": "[est 35 min] Sunset Valley save + reload: play 2 min, save, one menu-route reload (Quit to Main Menu, load the save), one direct reload; loads 2 and 3 are the reloads.",
+      "asi": "game-copy/ts3native.asi.m1204u",
+      "iniBase": "game-copy/ts3native.ini.m1204u",
+      "pinReason": "Repinned 2026-12-04 to master set m1204u (ts3native 0.36.312-m1204u, asi sha256 fdab91c2; ini, ts3fixes, ts3agent m1204u) and Atlas atlas-main-1204u (boundless-atlas main d644411 = 14c5b84 + PR #83/#84, log formats only; native rebase version 28; atlas.asi sha256 df052d3d, atlas.package 738c1041, script half pkg=482c9bb8 loadA-5).",
+      "releaseDefaults": true,
+      "noiseCheck": false,
+      "callSites": false,
+      "save": "Baseline-SV-Spring",
+      "gameArgs": [
+        "-disablestoryprogression"
+      ],
+      "scriptErrorsMax": 0,
+      "minCounters": 912,
+      "run": {
+        "saveReload": [
+          "--world",
+          "SV",
+          "--name",
+          "SaveReload-SV-m1204u",
+          "--play",
+          "2",
+          "--after",
+          "1",
+          "--cycles",
+          "1"
+        ]
+      },
+      "timeoutMin": 60,
+      "logRequire": {
+        "^ts3native 0[.]36[.]312-m1204u ": 1,
+        "^OK  load phase profile: 35 of 35 sites hooked ": 1,
+        "^loadphase load 1 window: LoadWorld entry -> event 7 \\d+ ms": 1,
+        "^loadphase load [23] window: LoadWorld entry -> event 7 \\d+ ms": 2,
+        "^loadphase load 1 lots: [1-9]\\d* lots, ": 1
+      },
+      "logForbid": {
+        "^loadphase .*marks dropped past 64": 0
+      },
+      "loadProfile": true
+    },
+    {
+      "id": "sv-reload-warm",
+      "note": "[est 35 min] repeat of sv-reload-cold (warm file cache).",
+      "asi": "game-copy/ts3native.asi.m1204u",
+      "iniBase": "game-copy/ts3native.ini.m1204u",
+      "pinReason": "Repinned 2026-12-04 to master set m1204u (ts3native 0.36.312-m1204u, asi sha256 fdab91c2; ini, ts3fixes, ts3agent m1204u) and Atlas atlas-main-1204u (boundless-atlas main d644411 = 14c5b84 + PR #83/#84, log formats only; native rebase version 28; atlas.asi sha256 df052d3d, atlas.package 738c1041, script half pkg=482c9bb8 loadA-5).",
+      "releaseDefaults": true,
+      "noiseCheck": false,
+      "callSites": false,
+      "save": "Baseline-SV-Spring",
+      "gameArgs": [
+        "-disablestoryprogression"
+      ],
+      "scriptErrorsMax": 0,
+      "minCounters": 912,
+      "run": {
+        "saveReload": [
+          "--world",
+          "SV",
+          "--name",
+          "SaveReload-SV-m1204u",
+          "--play",
+          "2",
+          "--after",
+          "1",
+          "--cycles",
+          "1"
+        ]
+      },
+      "timeoutMin": 60,
+      "logRequire": {
+        "^ts3native 0[.]36[.]312-m1204u ": 1,
+        "^loadphase load 1 window: LoadWorld entry -> event 7 \\d+ ms": 1,
+        "^loadphase load [23] window: LoadWorld entry -> event 7 \\d+ ms": 2
+      },
+      "logForbid": {
+        "^loadphase .*marks dropped past 64": 0
+      },
+      "loadProfile": true
+    },
+    {
+      "id": "bigsave-mods-cold",
+      "note": "[est 30 min] big-save fixture: Baseline-IP with the many-mods script set and the synthetic CC set (fixture of many-mods-load-split-1120), one load, 2 min idle, quit.",
+      "asi": "game-copy/ts3native.asi.m1204u",
+      "iniBase": "game-copy/ts3native.ini.m1204u",
+      "fixesPackage": "game-copy/ts3fixes.package.m1204u",
+      "pinReason": "Repinned 2026-12-04 to master set m1204u (ts3native 0.36.312-m1204u, asi sha256 fdab91c2; ini, ts3fixes, ts3agent m1204u) and Atlas atlas-main-1204u (boundless-atlas main d644411 = 14c5b84 + PR #83/#84, log formats only; native rebase version 28; atlas.asi sha256 df052d3d, atlas.package 738c1041, script half pkg=482c9bb8 loadA-5).",
+      "releaseDefaults": true,
+      "noiseCheck": false,
+      "callSites": false,
+      "save": "Baseline-IP",
+      "modSet": "game-copy/mod-sets/many-mods-s",
+      "ccSet": "game-copy/cc-synth/many-mods-cc",
+      "gameArgs": [
+        "-disablestoryprogression"
+      ],
+      "scriptErrorsMax": 0,
+      "minCounters": 912,
+      "run": {
+        "soak": {
+          "minutes": 2
+        }
+      },
+      "timeoutMin": 50,
+      "logRequire": {
+        "^ts3native 0[.]36[.]312-m1204u ": 1,
+        "^OK  load phase profile: 35 of 35 sites hooked ": 1,
+        "^loadphase startup total: process created -> first LoadWorld entry \\d+ ms": 1,
+        "^loadphase load 1 lots: [1-9]\\d* lots, ": 1,
+        "^loadphase load 1 window: LoadWorld entry -> event 7 \\d+ ms": 1,
+        "^loadphase load 1 first frame: event 7 -> first frame \\d+ ms; total LoadWorld entry -> first frame \\d+ ms": 1
+      },
+      "logForbid": {
+        "^loadphase .*marks dropped past 64": 0
+      },
+      "loadProfile": true
+    },
+    {
+      "id": "bigsave-mods-warm",
+      "note": "[est 30 min] repeat of bigsave-mods-cold (warm file cache).",
+      "asi": "game-copy/ts3native.asi.m1204u",
+      "iniBase": "game-copy/ts3native.ini.m1204u",
+      "fixesPackage": "game-copy/ts3fixes.package.m1204u",
+      "pinReason": "Repinned 2026-12-04 to master set m1204u (ts3native 0.36.312-m1204u, asi sha256 fdab91c2; ini, ts3fixes, ts3agent m1204u) and Atlas atlas-main-1204u (boundless-atlas main d644411 = 14c5b84 + PR #83/#84, log formats only; native rebase version 28; atlas.asi sha256 df052d3d, atlas.package 738c1041, script half pkg=482c9bb8 loadA-5).",
+      "releaseDefaults": true,
+      "noiseCheck": false,
+      "callSites": false,
+      "save": "Baseline-IP",
+      "modSet": "game-copy/mod-sets/many-mods-s",
+      "ccSet": "game-copy/cc-synth/many-mods-cc",
+      "gameArgs": [
+        "-disablestoryprogression"
+      ],
+      "scriptErrorsMax": 0,
+      "minCounters": 912,
+      "run": {
+        "soak": {
+          "minutes": 2
+        }
+      },
+      "timeoutMin": 50,
+      "logRequire": {
+        "^ts3native 0[.]36[.]312-m1204u ": 1,
+        "^loadphase load 1 lots: [1-9]\\d* lots, ": 1,
+        "^loadphase load 1 window: LoadWorld entry -> event 7 \\d+ ms": 1,
+        "^loadphase load 1 first frame: event 7 -> first frame \\d+ ms; total LoadWorld entry -> first frame \\d+ ms": 1
+      },
+      "logForbid": {
+        "^loadphase .*marks dropped past 64": 0
+      },
+      "loadProfile": true
+    }
+  ]
+}

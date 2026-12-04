@@ -124,3 +124,29 @@ Read the band rows as shares of a thread that carries ~2-3% tool load; a timing 
    `Ts3Fixes.Fixes+BookHandQueueHook.PutDownCarriedObjects` (calls the original). Same class as docs/251 (book in hand), new
    object (guitar); no measurement tool was on in that arm. Left for the docs/251 owner.
 6. Bin restore after the chain reported 5 differing files, all run outputs (pccheck, bridge logs, taskseam summary), no binary.
+
+## SimFrame export (`ts3native_simframe`, 2026-12-04, branch `bugfix/simframe-export-1204`)
+The m1122 result above (sim thread busy 949-984 ms/s, the limiter rarely sleeps) is the reason: Boundless Atlas sizes its
+per-tick census slice by the sim loop's real idle time instead of a fixed 33 ms target, and reads it from ts3native.
+- Export (data, `ts3native.asi`, by `GetModuleHandle` + `GetProcAddress("ts3native_simframe")`):
+  `struct Ts3SimFrame { uint32_t version; uint32_t frames; uint32_t lastIterUs; uint32_t lastIdleUs; uint32_t ewmaIterUs; };`
+  `extern "C" __declspec(dllexport) volatile Ts3SimFrame ts3native_simframe;` offsets 0/4/8/12/16, size 20, version 1
+  (static_assert in simloop.cpp and selftest `TestSimFrame`).
+- `frames`: Simulate loop-backs (0xD81FF6). `lastIterUs`: loop-back to loop-back time of the last iteration. `lastIdleUs`:
+  time from the post-pump stamp (sim pump slot 0xFD97C8 hook, after its callbacks; the pump returns to 0xD81FDC) to the
+  loop-back stamp (SlpThunk, before its callbacks) = the frame limiter `IdleSimulationCycle 0x7694B0` called at 0xD81FDE.
+  `ewmaIterUs`: EWMA of `lastIterUs`, alpha 1/8, seeded with the first sample. QPC, two reads per iteration; fields are
+  written by the sim thread only, readers read them unsynchronised (aligned 32-bit stores).
+- [verified: bytes of the Steam 1.67 exe] 0xD81FDA `call eax` (the pump), 0xD81FDC `mov ecx,esi`, 0xD81FDE `call 0x7694B0`,
+  then `xor ebx,ebx`, two byte tests and the loop-back `mov ecx,[esi+0xC08]; cmp ecx,1; je 0xD818C0` at 0xD81FF6; no other
+  call between the two stamps, so `lastIdleUs` is the limiter's time (its timing read and sleep). Slot 0xFD97C8 holds
+  RunJobs 0x59A430 in the file.
+- Always on, no ini key: pure timing. It installs the two existing simloop.cpp hooks (otherwise installed only by switches
+  that default off, e.g. `[HitchAttr] HitchMs`) without adding a callback; no sleep, limiter or Sim change. Read-back:
+  `OK   SimFrame export v1 (limiter idle at 0x00D81FDE..0x00D81FF6)` (PART = no pump hook, lastIdleUs stays 0; SKIP = no
+  loop hook, frames stay 0). A frame without a pump call (host+0xAC0 == 0, 0xD81FCB) reports `lastIdleUs` 0.
+- EA 1.69: the sites are rows of ts3addr-ea169.h (0xD81FF6 -> 0xD823B6 with an 11-byte check in ts3bytes-ea169.h,
+  0xD81FDC -> 0xD8239C, 0xFD97C8 -> 0x1024D4C, RunJobs -> 0x59AC20); the runtime checks refuse on any mismatch, then
+  version stays 1 and frames 0. Not run on EA (docs/369 §2 "Not gaps").
+- Queue `simframe-correct-1204.json` (correctness, BP 10 min, version line read back, 0 script errors), NOT RUN.
+  Build `native.simframe-1204` (builds.json).

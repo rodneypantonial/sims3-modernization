@@ -68,6 +68,8 @@ The waterjps self-test copies game code at test time from the user's own `TS3W.e
 - **More on an existing topic:** append a dated subsection to the relevant doc (for example `### 7c. ... (2026-10-20)` in `docs/14-save-cleanup.md`) instead of a new file. Correct earlier claims in place with a note, do not leave contradictions.
 - Findings that change priorities also go in `PLAN.md`.
 
+Small independent repros: put `"pack": "<group>"` on consecutive short fix-check jobs of the same save and build so they share one game load (docs/906 §6; never on timing, clouded, Atlas, load-profile or save-path jobs).
+
 ### Results submission format
 
 One file per run set: `docs/data/results/<YYYY-MM-DD>-<gh-user>-<topic>.md`, for example `docs/data/results/2026-10-20-octocat-alloc-cache.md`:
@@ -154,3 +156,6 @@ Several agents (or people) can work at once if they do not share mutable state:
 ## Licence and conduct
 
 The repository has no top-level licence yet (`mods/ts3agent` is MIT); until one is added, ask in your PR if licensing matters to you. By contributing you agree your contribution may be published under the licence the project adopts. Be kind, credit prior work (community mod authors, other contributors) and keep discussions about evidence.
+
+
+Harness chains: `chain.ts start` arming runs preflight per queue (about 1 min each, progress printed); use `timeout 900`, never `timeout 60`. An existing chain name is refused unless `--replace` (waiting chains only).
