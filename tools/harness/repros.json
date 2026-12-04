@@ -178755,13 +178755,27 @@
       {
         "cmd": "reflect_call",
         "args": {
-          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-          "args": [
-            "spawn"
-          ]
+          "path": "Ts3Fixes.Fixes.CloudedBornLeft"
         },
-        "mustMatch": "cloudedborn: spawn lot=0x[0-9A-F]{16} class ",
-        "note": "force the docs/370 §17 script spawn (EA's WeatherStone) onto a born lot before the save: the reload must keep it (kept line) and page in census=equal (rerun12: no EA spawn landed on a born lot)"
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "spawn"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "cloudedborn: spawn lot=0x[0-9A-F]{16} class "
+            }
+          ],
+          "everyS": 10,
+          "maxS": 300,
+          "hollow": "no born lot took the harness spawn in 300 s (the last answer names each lot's skip reason)"
+        },
+        "note": "force the docs/370 §17 script spawn (EA's WeatherStone) onto a born lot before the save: the reload must keep it (kept line) and page in census=equal (rerun12: no EA spawn landed on a born lot). Polled (cb1f): a Sim routing near or a vehicle can refuse a lot for a moment; a refused call changes nothing and the none-placed answer names each lot's reason"
       },
       {
         "cmd": "save_game",
@@ -178860,7 +178874,17 @@
         "note": "save round trip gate: every skip-listed lot holds its vanilla first-visit content again (object count + class census), none pending",
         "mustMatch": "cloudedborn: roundtrip listed [1-9][0-9]* equal [1-9][0-9]* differs 0 pending 0"
       }
-    ]
+    ],
+    "regexCases": {
+      "cloudedborn: spawn lot=0x[0-9A-F]{16} class ": {
+        "match": [
+          "cloudedborn: spawn lot=0x0908001F397A8970 class WeatherStone left 5"
+        ],
+        "noMatch": [
+          "cloudedborn: spawn none placed (born 3) skips 0908001F397A8970 has spawn"
+        ]
+      }
+    }
   },
   {
     "id": "clouded-born-bp",
@@ -179068,13 +179092,27 @@
       {
         "cmd": "reflect_call",
         "args": {
-          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-          "args": [
-            "spawn"
-          ]
+          "path": "Ts3Fixes.Fixes.CloudedBornLeft"
         },
-        "mustMatch": "cloudedborn: spawn lot=0x[0-9A-F]{16} class ",
-        "note": "force the docs/370 §17 script spawn (EA's WeatherStone) onto a born lot before the save: the reload must keep it (kept line) and page in census=equal (rerun12: no EA spawn landed on a born lot)"
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "spawn"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "cloudedborn: spawn lot=0x[0-9A-F]{16} class "
+            }
+          ],
+          "everyS": 10,
+          "maxS": 300,
+          "hollow": "no born lot took the harness spawn in 300 s (the last answer names each lot's skip reason)"
+        },
+        "note": "force the docs/370 §17 script spawn (EA's WeatherStone) onto a born lot before the save: the reload must keep it (kept line) and page in census=equal (rerun12: no EA spawn landed on a born lot). Polled (cb1f): a Sim routing near or a vehicle can refuse a lot for a moment; a refused call changes nothing and the none-placed answer names each lot's reason"
       },
       {
         "cmd": "save_game",
@@ -179173,7 +179211,17 @@
         "note": "save round trip gate: every skip-listed lot holds its vanilla first-visit content again (object count + class census), none pending",
         "mustMatch": "cloudedborn: roundtrip listed [1-9][0-9]* equal [1-9][0-9]* differs 0 pending 0"
       }
-    ]
+    ],
+    "regexCases": {
+      "cloudedborn: spawn lot=0x[0-9A-F]{16} class ": {
+        "match": [
+          "cloudedborn: spawn lot=0x0908001F397A8970 class WeatherStone left 5"
+        ],
+        "noMatch": [
+          "cloudedborn: spawn none placed (born 3) skips 0908001F397A8970 has spawn"
+        ]
+      }
+    }
   },
   {
     "id": "clouded-born-ip",
@@ -179381,13 +179429,27 @@
       {
         "cmd": "reflect_call",
         "args": {
-          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-          "args": [
-            "spawn"
-          ]
+          "path": "Ts3Fixes.Fixes.CloudedBornLeft"
         },
-        "mustMatch": "cloudedborn: spawn lot=0x[0-9A-F]{16} class ",
-        "note": "force the docs/370 §17 script spawn (EA's WeatherStone) onto a born lot before the save: the reload must keep it (kept line) and page in census=equal (rerun12: no EA spawn landed on a born lot)"
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "spawn"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "cloudedborn: spawn lot=0x[0-9A-F]{16} class "
+            }
+          ],
+          "everyS": 10,
+          "maxS": 300,
+          "hollow": "no born lot took the harness spawn in 300 s (the last answer names each lot's skip reason)"
+        },
+        "note": "force the docs/370 §17 script spawn (EA's WeatherStone) onto a born lot before the save: the reload must keep it (kept line) and page in census=equal (rerun12: no EA spawn landed on a born lot). Polled (cb1f): a Sim routing near or a vehicle can refuse a lot for a moment; a refused call changes nothing and the none-placed answer names each lot's reason"
       },
       {
         "cmd": "save_game",
@@ -179486,7 +179548,17 @@
         "note": "save round trip gate: every skip-listed lot holds its vanilla first-visit content again (object count + class census), none pending",
         "mustMatch": "cloudedborn: roundtrip listed [1-9][0-9]* equal [1-9][0-9]* differs 0 pending 0"
       }
-    ]
+    ],
+    "regexCases": {
+      "cloudedborn: spawn lot=0x[0-9A-F]{16} class ": {
+        "match": [
+          "cloudedborn: spawn lot=0x0908001F397A8970 class WeatherStone left 5"
+        ],
+        "noMatch": [
+          "cloudedborn: spawn none placed (born 3) skips 0908001F397A8970 has spawn"
+        ]
+      }
+    }
   },
   {
     "id": "sweep-ep1",

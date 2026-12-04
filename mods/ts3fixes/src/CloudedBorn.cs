@@ -669,27 +669,31 @@ namespace Ts3Fixes
         static string CbForceSpawn()
         {
             int n = CbCount();
+            List<string> skips = new List<string>();   // cb1f: the "none placed" answer names each lot's reason (repro polls, never a silent skip)
             for (int i = 0; i < n; i++)
             {
                 ulong id = CloudedNative.Id(i);
                 Lot lot = LotManager.GetLot(id);
-                if (lot == null || lot.Household != null || CbSpawns(lot).Count > 0) continue;   // household / unknown lots are never touched
+                string skip = lot == null ? "no lot" : lot.Household != null ? "household" : CbSpawns(lot).Count > 0 ? "has spawn" : null;   // household / unknown lots are never touched
+                if (skip != null) { skips.Add(id.ToString("X16") + " " + skip); continue; }
                 GameObject o = null; string cls = "WeatherStone";
                 try { o = GlobalFunctions.CreateObjectOutOfWorld("WeatherStone", ProductVersion.EP8, null, null) as GameObject; } catch (Exception) { }
                 if (o == null) { cls = "CarServiceSedan"; try { o = GlobalFunctions.CreateObjectOutOfWorld("CarServiceSedan", ProductVersion.BaseGame, null, null) as GameObject; } catch (Exception) { } }
-                if (o == null) continue;
+                if (o == null) { skips.Add(id.ToString("X16") + " object not created"); continue; }
                 bool placed = false;
                 try { placed = GlobalFunctions.PlaceAtGoodLocation(o, new World.FindGoodLocationParams(lot.Position), false); } catch (Exception) { }
-                if (!placed || o.LotCurrent == null || o.LotCurrent.LotId != id) { try { o.Destroy(); } catch (Exception) { } continue; }
+                if (!placed || o.LotCurrent == null || o.LotCurrent.LotId != id) { try { o.Destroy(); } catch (Exception) { } skips.Add(id.ToString("X16") + " no free spot on lot"); continue; }
                 // EA's PlaceAtGoodLocation only sets position and facing; TrySpawnWeatherStone adds the stone to the world after it.
                 // rerun14: without this the saved stone was out of the world and NRaas ErrorTrap destroyed it on the reload (§22)
                 try { o.AddToWorld(); } catch (Exception) { }
-                if (!o.InWorld) { try { o.Destroy(); } catch (Exception) { } continue; }
+                if (!o.InWorld) { try { o.Destroy(); } catch (Exception) { } skips.Add(id.ToString("X16") + " not in world after add"); continue; }
                 string r = "cloudedborn: spawn lot=0x" + id.ToString("X16") + " class " + cls + " left " + CbCount();
                 DiagLine(r);
                 return r;
             }
-            return "cloudedborn: spawn none placed";
+            string none = "cloudedborn: spawn none placed (born " + n + ") skips " + string.Join("; ", skips.ToArray());
+            DiagLine(none);
+            return none;
         }
 
         // save round trip gate: every lot of the world file's skip list (vanilla first-visit count + class census) that is not born

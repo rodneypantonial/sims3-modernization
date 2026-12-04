@@ -15,6 +15,7 @@ import { join, resolve } from 'node:path';
 import { mayBeStuck } from './stuck-rule.ts';
 import { stallGuard, watchGame } from './game-alive.ts';
 import { mustMatchFail } from './fixes-require.ts';
+import { condMet } from './repro-loop.ts';
 import { deleteScratch } from './scratch-files.ts';
 import { homedir } from 'node:os';
 import { probeReader, readLine } from './read-chain.ts';
@@ -147,8 +148,7 @@ for (const s of r.steps ?? []) {
   // "failOn": "<path>": a truthy value there is a FAIL at once (the wrong outcome is already known, e.g. compat_visit_status failed)
   if (s.until) {
     const u = s.until, t0 = Date.now(), get = (o: any, path: string) => path ? path.split('.').reduce((x, k) => x?.[k], o) : o;  // path "": the whole answer (a bare reflect_call value)
-    const ok = (res: any) => res?.ok && u.all.every((c: any) => { const v = get(res.result, c.path);
-      return c.equals !== undefined ? v === c.equals : c.atLeast !== undefined ? v >= c.atLeast : c.atMost !== undefined ? v <= c.atMost : !!v; });
+    const ok = (res: any) => res?.ok && u.all.every((c: any) => condMet(c, get(res.result, c.path)));
     let last: any = null;
     const guard = stallGuard(`${s.cmd} until`); // progress every 30 s, two misses fail (docs/236 #18)
     while (!ok(last = await ag(u.cmd, u.args ?? {}))) {
