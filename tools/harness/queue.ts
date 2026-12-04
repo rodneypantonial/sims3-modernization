@@ -416,7 +416,7 @@ const SRC_VERSION_RE = /#define TS3NATIVE_VERSION "(\d+\.\d+\.\d+(?!\d|-rftest)[
 function machineCols(tag: string) { return tag ? { head: ' machine |', sep: '---|', cell: (m: string) => ` ${m} |` } : { head: '', sep: '', cell: (_m: string) => '' }; }
 function machineField(tag: string): { machineTag?: string } { return tag ? { machineTag: tag } : {}; }
 type Job = { id: string; note?: string; asi: string; atlasSet?: AtlasSet; extraAsi?: { asi: string; ini?: Record<string, string | number>; logRequire?: Record<string, number>; logForbid?: Record<string, number>; sha256?: string }; ini?: Record<string, string | number | boolean>; fixes?: { install?: string[]; uninstall?: string[] };
-  save?: string; content?: string; ccSet?: string | string[]; ccLots?: string; modSet?: string; run: { repro?: string; saveReload?: string[]; script?: string[]; matrix?: string[]; soak?: { minutes: number; speed?: string }; menuMemory?: { waitS?: number; draws?: number };
+  save?: string; content?: string; ccSet?: string | string[]; ccLots?: string; clearUserDirs?: string[]; modSet?: string; run: { repro?: string; saveReload?: string[]; script?: string[]; matrix?: string[]; soak?: { minutes: number; speed?: string }; menuMemory?: { waitS?: number; draws?: number };
     profile?: { minutes: number; seed?: number; repro?: string; mainstack?: string; ab?: string; fixedwork?: number | boolean; abOnFirst?: boolean; slice?: number; taskstall?: number; routelockDiag?: boolean; inroom?: boolean; watchstalk?: boolean | 'worker'; livereads2?: boolean; f4b?: boolean; vres?: boolean; noEnv?: boolean; quitJobs?: boolean; envGuard?: boolean; travel?: string; loadWorld?: string }; routelock?: { minutes: number; speed?: string }; worldimage?: { captures: number; settleS?: number; gapS?: number; speed?: string }; age?: { days: number; checkpoint: number; keepAlive?: number | 'off'; save?: string }; rewindGames?: { n: number; profile: { minutes: number; seed?: number; fixesOn?: string; fixesOff?: string }; ab?: string } }; gameArgs?: string[]; launch?: 'direct' | 'menu'; defaultIni?: Record<string, string | number | boolean>; optionsIni?: Record<string, string | number | boolean>; s3ppIni?: Record<string, string | number | boolean>; s3ssToml?: Record<string, string | number | boolean>; apexProfiler?: boolean; apexToml?: Record<string, string | number | boolean>; dxvkConf?: Record<string, string | number | boolean>; d3d9Dll?: string; minCounters?: number; noiseCheck?: boolean; callSites?: boolean; releaseDefaults?: boolean; nativeRequire?: string; logRequire?: Record<string, number>; logForbid?: Record<string, number>; apexLogRequire?: Record<string, number>; apexLogForbid?: Record<string, number>; routingFailFast?: FailFast; earlyGates?: EarlyGate[]; report?: string[]; stopQueueOnFail?: boolean; crashHunt?: boolean; scriptErrorsMax?: number; scriptErrorsAllow?: string[]; scriptErrorsReport?: string[]; scriptErrorsReportBefore?: string; timeoutMin?: number; pin?: false | PinOpts;
   saveMatrix?: { fixes?: 'all' | 'shipped' }; regexCases?: Record<string, { match: string[]; noMatch: string[] }>; fixesBuild?: string; fixesPackage?: string; iniBase?: string; dogfood?: boolean; pinReason?: string; rerunOf?: string; retryOf?: string; kcOf?: string; expectHang?: string; shadowCheck?: boolean; quitsGame?: boolean; skipIfMissing?: boolean; ourMods?: false; recordGif?: RecordGif; rewind?: false; rewindRequire?: 'snapshot' | 'rewind'; checkAt?: 'end' | Record<string, 'end'>; expectFail?: boolean; agentPackage?: string; probeTestSqueeze?: true };
 
@@ -443,7 +443,7 @@ function versionPinMiss(j: { asi?: string; logRequire?: Record<string, number> }
 }
 
 // every top-level job key queue.ts reads (Job type plus the optional extras); anything else is a typo or a profile key at the wrong level
-const JOB_KEYS = new Set(['id', 'atlasSet', 'dogfood', 'quitsGame', 'note', 'expectHang', 'asi', 'ini', 'defaultIni', 'optionsIni', 's3ppIni', 's3ssToml', 'apexProfiler', 'apexToml', 'dxvkConf', 'd3d9Dll', 'gameArgs', 'launch', 'fixes', 'fixesBuild', 'fixesPackage', 'iniBase', 'scriptErrorsAllow', 'fixesRequire', 'save', 'content', 'ccSet', 'ccLots', 'modSet', 'callSites', 'run', 'saveMatrix', 'pin', 'pinReason', 'rerunOf', 'shadowCheck', 'timeoutMin', 'minCounters', 'nativeRequire', 'logRequire', 'logForbid', 'apexLogRequire', 'apexLogForbid', 'regexCases', 'noiseCheck', 'earlyGates', 'report', 'routingFailFast', 'scriptErrorsMax', 'scriptErrorsReport', 'scriptErrorsReportBefore', 'stopQueueOnFail', 'crashHunt', 'reuseSession', 'rewind', 'releaseDefaults', 'skipIfMissing', 'ourMods', 'agentArm', 'recordGif', 'rewindRequire', 'checkAt', 'expectFail', 'agentPackage', 'extraAsi', 'probeTestSqueeze']);
+const JOB_KEYS = new Set(['id', 'atlasSet', 'dogfood', 'quitsGame', 'note', 'expectHang', 'asi', 'ini', 'defaultIni', 'optionsIni', 's3ppIni', 's3ssToml', 'apexProfiler', 'apexToml', 'dxvkConf', 'd3d9Dll', 'gameArgs', 'launch', 'fixes', 'fixesBuild', 'fixesPackage', 'iniBase', 'scriptErrorsAllow', 'fixesRequire', 'save', 'content', 'ccSet', 'ccLots', 'clearUserDirs', 'modSet', 'callSites', 'run', 'saveMatrix', 'pin', 'pinReason', 'rerunOf', 'shadowCheck', 'timeoutMin', 'minCounters', 'nativeRequire', 'logRequire', 'logForbid', 'apexLogRequire', 'apexLogForbid', 'regexCases', 'noiseCheck', 'earlyGates', 'report', 'routingFailFast', 'scriptErrorsMax', 'scriptErrorsReport', 'scriptErrorsReportBefore', 'stopQueueOnFail', 'crashHunt', 'reuseSession', 'rewind', 'releaseDefaults', 'skipIfMissing', 'ourMods', 'agentArm', 'recordGif', 'rewindRequire', 'checkAt', 'expectFail', 'agentPackage', 'extraAsi', 'probeTestSqueeze']);
 // ---- vanilla mode (docs/236): what a job may not ask for without ts3native/ts3fixes, and the checks the row names as N/A
 // results md cell: at most `max` chars, cut at an item boundary (", " / "; " / "<br>") and marked, never inside a number
 // (docs/277 §1: the cut at 400 turned aut_l0_pairn_hh 397 / 3163 into "3" / "316"; full values stay in the jsonl row)
@@ -728,6 +728,7 @@ export function parseQueue(json: unknown): Job[] {
     const ccDir = (x: unknown) => typeof x === 'string' && /^game-copy\/cc-synth\/[\w.-]+$/.test(x);
     if (j.ccSet !== undefined && !(ccDir(j.ccSet) || (Array.isArray(j.ccSet) && j.ccSet.length && j.ccSet.every(ccDir) && new Set(j.ccSet.map(x => basename(x))).size === j.ccSet.length))) throw new Error(`${at}: ccSet must be "game-copy/cc-synth/<set>" (a tools/cc-gen.ts output dir) or a list of distinct ones`);
     if (j.ccLots !== undefined && !ccDir(j.ccLots)) throw new Error(`${at}: ccLots must be "game-copy/cc-synth/<dir>" (a tools/cc-lot-gen.ts output dir)`);
+    if (j.clearUserDirs !== undefined && !(Array.isArray(j.clearUserDirs) && j.clearUserDirs.length && j.clearUserDirs.every(d => USER_DIR_RE.test(d)))) throw new Error(`${at}: clearUserDirs must be a non-empty list of "ts3native/<dir>" paths under the Sims 3 user folder`);
     if (j.modSet !== undefined && !(typeof j.modSet === 'string' && MOD_SET_RE.test(j.modSet))) throw new Error(`${at}: modSet must be "game-copy/mod-sets/<set>" (a tools/mod-set.ts output dir)`);
     if (j.atlasSet !== undefined) checkAtlasSet(j.atlasSet, at);
     if (j.content !== undefined && !Object.hasOwn(CONTENT, j.content)) throw new Error(`${at}: content must be one of ${Object.keys(CONTENT).join(', ')}`);
@@ -950,6 +951,13 @@ export const ccPlan = (set: string | string[], root = ROOT) => typeof set === 's
   : { dir: join(root, 'game-copy', 'cc-synth'), files: set.flatMap(s => ccSetFiles(join(root, s)).map(f => `${basename(s)}/${f}`)) };
 const ccSetReady = (set: string | string[]) => [set].flat().every(s => existsSync(join(ROOT, s)) && ccSetFiles(join(ROOT, s)).length > 0);
 const lotFiles = (dir: string) => readdirSync(dir).filter(f => /^ebf_0x[0-9a-f]{16}\.package$/i.test(f)).sort();
+// clearUserDirs: delete the files (not folders) of ts3native/<dir> under the user folder before launch (e.g. the clouded born skip lists, docs/370 14)
+const USER_DIR_RE = /^ts3native\/(?!.*\.\.)[\w-]+(\/[\w-]+)*$/;
+export const clearUserDirs = (dirs: string[], user = USER): number => {
+  let n = 0;
+  for (const d of dirs) { const p = join(user, ...d.split('/')); let names: string[] = []; try { names = readdirSync(p, { withFileTypes: true }).filter(e => e.isFile()).map(e => e.name); } catch { continue; } for (const f of names) { rmSync(join(p, f)); n++; } }
+  return n;
+};
 // ccLots: manifest first, then copies; refuses when a manifest exists or a Library file of the same name exists
 export function installLots(dir: string, lib = LIBRARY, manifest = LOTS_MANIFEST): string[] {
   if (existsSync(manifest)) throw new Error(`ccLots manifest exists: ${manifest} (run --restore-content)`);
@@ -2591,6 +2599,12 @@ assert.equal(parseQueue([{ ...pj('n'), noiseCheck: false, recordGif: { everySec:
   assert.ok(existsSync(join(mdir, 'Buzz_MoarInteractions.package')) && existsSync(join(mset, 'set.json')) && !existsSync(join(mset, 'Buzz_MoarInteractions.package')), 'moved, set.json kept');
   assert.deepEqual(restoreContent(mdir), { restored: 2, problems: [] });
   assert.ok(!existsSync(mdir) && ccSetFiles(mset).length === 2, 'back in the set, Mods/Packages/mod-set gone');
+  // clearUserDirs: files of the named dir go, a sibling dir and a subfolder stay, bad paths are refused
+  const ud = join(tmp, 'user'); mkdirSync(join(ud, 'ts3native/lw/clouded/skip/sub'), { recursive: true }); mkdirSync(join(ud, 'ts3native/lw/other'), { recursive: true });
+  writeFileSync(join(ud, 'ts3native/lw/clouded/skip/a.world.txt'), 'x'); writeFileSync(join(ud, 'ts3native/lw/other/keep.txt'), 'x');
+  assert.equal(clearUserDirs(['ts3native/lw/clouded/skip', 'ts3native/lw/none'], ud), 1);
+  assert.ok(!existsSync(join(ud, 'ts3native/lw/clouded/skip/a.world.txt')) && existsSync(join(ud, 'ts3native/lw/other/keep.txt')) && existsSync(join(ud, 'ts3native/lw/clouded/skip/sub')));
+  assert.ok(USER_DIR_RE.test('ts3native/lw/clouded/skip') && !USER_DIR_RE.test('ts3native/../Saves') && !USER_DIR_RE.test('Saves') && !USER_DIR_RE.test('/ts3native/x'));
   // ccLots: copies in, a player's own Library lot untouched, removed after; a changed copy is kept
   const lots = join(tmp, 'lots'), lib = join(tmp, 'Library'), lm = join(tmp, 'cc-lots.json'), lotA = 'ebf_0x00000000000000aa.package';
   mkdirSync(lots, { recursive: true }); mkdirSync(lib, { recursive: true });
@@ -3901,6 +3915,11 @@ for (const [n, j] of jobs.entries()) {
       const files = installLots(join(ROOT, j.ccLots));
       row.ccLots = j.ccLots; row.ccLotsCopied = files.length;
       log(`${j.id}: ccLots ${j.ccLots}: ${files.length} lots copied to ${LIBRARY}`);
+    }
+    if (j.clearUserDirs) {
+      await closeGame();
+      if (gameRunning()) throw new Error(`clearUserDirs: ${GAME_EXE} still running, nothing deleted`);
+      log(`${j.id}: clearUserDirs ${j.clearUserDirs.join(', ')}: ${clearUserDirs(j.clearUserDirs)} files deleted`);
     }
     if (j.atlasSet && !values['dry-run']) { // atlas-set.ts: stage (offline, once) and install the generated set, game closed
       await closeGame();

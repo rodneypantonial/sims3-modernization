@@ -471,3 +471,7 @@ Log: `probe-out/queue/clouded-p2-rerun6-1204-2026-12-04-sv-clouded-p2-1120-ts3na
    Curious) and 3 destroyed doors at the save; other non-clouded runs show the same kind of entries, not proven ours or EA's.
 
 Build `ts3fixes.clouded-p2i-1204` (native unchanged `native.clouded-p2e-1204`), queue `clouded-p2-rerun7-1204` (SV only: BP marks 0).
+
+## 15. Rerun7 failed at the main menu: stale lists now deleted before launch (2026-12-04)
+
+Rerun7 FAILed in 1.3 min: step `CloudedBornCheck("clean")` runs at the main menu, where the native born gate is not live: `cloudedborn: REFUSED native born not live` [repro bug]. Fix: the step is gone; the job key `clearUserDirs: ["ts3native/lw/clouded/skip"]` (queue.ts, game closed, files only, `ts3native/` paths only) deletes the stale born lists before launch. Queue `clouded-p2-rerun8-1204`.

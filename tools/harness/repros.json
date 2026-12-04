@@ -178584,17 +178584,6 @@
         "note": "the autopilot accepts new-game dialogs"
       },
       {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-          "args": [
-            "clean"
-          ]
-        },
-        "note": "rerun6: the skip list of an earlier job made game 1 a born game (marks 0, left 5); delete every skip list so game 1 is a first visit (the mark)",
-        "mustMatch": "cloudedborn: clean skip lists [0-9]"
-      },
-      {
         "cmd": "load_world",
         "timeoutS": 900,
         "args": {
@@ -178866,17 +178855,6 @@
           "all_seconds": 1800
         },
         "note": "the autopilot accepts new-game dialogs"
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-          "args": [
-            "clean"
-          ]
-        },
-        "note": "rerun6: the skip list of an earlier job made game 1 a born game (marks 0, left 5); delete every skip list so game 1 is a first visit (the mark)",
-        "mustMatch": "cloudedborn: clean skip lists [0-9]"
       },
       {
         "cmd": "load_world",
