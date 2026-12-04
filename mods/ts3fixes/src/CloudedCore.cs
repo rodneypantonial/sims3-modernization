@@ -205,5 +205,27 @@ namespace Ts3Fixes
             foreach (string s in l) { foreach (char c in s) { h ^= c; h *= 16777619; } h ^= 10; h *= 16777619; }
             return h;
         }
+
+        // docs/370 §13: EA's Lot.EnsureLotObjects (run for every lot after its load, LotManager.PostLoadLot) creates a missing
+        // mailbox, trash can, post box, helm, front desk or festival marker, also on a born (skipped) lot. A lot holding only such
+        // objects (objects = native count, ensure = those of the ensure classes): the mark gains nothing by skipping it, and before a
+        // page-in they are EA's placeholders, removed so the world file's own copies load (EnsureLotObjects runs again after).
+        public static bool EnsureOnly(int objects, int ensure) { return objects > 0 && objects == ensure; }
+
+        // sorted "Class xN" list for the diag lines (count or census differs: which classes)
+        public static string ClassList(List<string> classes)
+        {
+            List<string> l = new List<string>(classes);
+            l.Sort(string.CompareOrdinal);
+            string r = "";
+            for (int i = 0; i < l.Count; )
+            {
+                int j = i;
+                while (j < l.Count && l[j] == l[i]) j++;
+                r += (r.Length > 0 ? "," : "") + l[i].Substring(l[i].LastIndexOf('.') + 1) + (j - i > 1 ? "x" + (j - i) : "");
+                i = j;
+            }
+            return r;
+        }
     }
 }

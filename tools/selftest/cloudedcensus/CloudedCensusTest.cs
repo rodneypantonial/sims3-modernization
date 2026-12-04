@@ -138,6 +138,13 @@ static class CloudedCensusTest
         uint h1 = CloudedCore.ClassCensus(new List<string> { "A.Chair", "B.Table" }), h2 = CloudedCore.ClassCensus(new List<string> { "B.Table", "A.Chair" });
         Check(h1 == h2 && h1 != CloudedCore.ClassCensus(new List<string> { "A.Chair", "B.Table", "B.Table" }) && h1 != CloudedCore.ClassCensus(new List<string> { "A.ChairB.Table" }), "class census");
 
+        // docs/370 §13: the rerun5 vacant census e0d1208f is Mailbox + TrashcanOutside (EnsureLotObjects' pair)
+        Check(CloudedCore.ClassCensus(new List<string> { "Sims3.Gameplay.Core.Mailbox", "Sims3.Gameplay.Objects.Miscellaneous.TrashcanOutside" }) == 0xe0d1208fu, "census e0d1208f = Mailbox + TrashcanOutside");
+        Check(CloudedCore.EnsureOnly(2, 2), "a lot of only EnsureLotObjects' objects: no gain");
+        Check(!CloudedCore.EnsureOnly(3, 2), "one other object: the lot is worth a mark");
+        Check(!CloudedCore.EnsureOnly(0, 0), "an empty lot is not ensure-only");
+        Check(CloudedCore.ClassList(new List<string> { "B.Tv", "A.Bed", "B.Tv" }) == "Bed,Tvx2", "class list sorted, counted, short names");
+
         Console.WriteLine(sFails == 0 ? "cloudedcensus selftest: PASS" : "cloudedcensus selftest: " + sFails + " FAIL");
         Environment.Exit(sFails == 0 ? 0 : 1);
     }

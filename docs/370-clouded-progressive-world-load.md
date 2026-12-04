@@ -399,3 +399,41 @@ the default-on decision (§11) should wait for those numbers.
 - O2(a): pin classes `Piano`, `ShoppingRegister`, `BaristaBar`, `ShowStage`, `FutureFoodSynthesizer`, `StylingStation`, `TattooChair`, `KissingBooth`, `BotShopRegister`. `kApiVersion` 3.
 - O4: counter `[1992]` (registry slots 1992-1993): situations first seen by the 1 s scan while their lot is still born; logged as `sitpending` in the status and the `cloudedborn: counters` line after the round trip. The seen-set holds only live situations and is cleared at world start and quit.
 - Selftest `tools/selftest/cloudedcensus`: service default, explicit request, nine pin classes, `AllReasons`. Mutations (each fails): `ServiceDefaultIgnored` returns false (4 FAIL), `ServiceCounts` ignoring the chain (3 FAIL), `Piano` dropped from the pins (1 FAIL).
+
+## 13. Rerun5: the mark works (SV 16, BP 2 lots), page-in does not (2026-12-04, triage, static)
+
+Logs: `probe-out/queue/clouded-p2-rerun5-1204-2026-12-04-{sv-clouded-p2-1048,bp-clouded-p2-1101}-ts3native.log`.
+
+1. **The status counters were not ours** [verified in code]. `UnseenOutfitDefer.cs` indexes `kOd = 1981` .. 1999 (its registry row
+   named only the contributor range 2570-2588), so `registry.ts reserve` handed 1980-1987 and 1992 to cloudedborn. With
+   `unseenoutfitdefer` on, "ok / failed / refills / manifests / unknown / differs / sitpending" were outfit-defer counts. Proof: the
+   first status of both jobs reads `left 0 ... sitpending 2` while no lot was born (`CbScan` never runs with 0 born lots). So
+   `failed 114`, `failed 16`, `sitpending 9` and `sitpending 7` say nothing about clouded. Fix: cloudedborn moved to 1952-1961; the
+   registry lists 1981-1999 for unseenoutfitdefer. The native lines are the ground truth for rerun5.
+2. **`foreign-objects ... objects=2` (SV 10 + BP 2 vacant lots) is EA's `Lot.EnsureLotObjects`** [verified: EA script, and the
+   lots' census `e0d1208f` equals the census of `Mailbox` + `TrashcanOutside`, hash checked by brute force over every class name].
+   `LotManager.PostLoadLot` runs `EnsureLotObjects` after each lot's load; on a skipped residential lot it creates a fresh mailbox
+   and trash can, so the lot is not empty and the native page-in refuses it (-7) forever (also after the save: the manifest keeps
+   them, `left 13` / `left 2`). These 12 lots held nothing else: skipping them gains nothing. Fixes: the mark skips a lot whose objects
+   are all of the ensure classes (`CloudedCore.EnsureOnly`, `ensure-only N` on the mark line); a -7 lot whose objects are only
+   ensure-class placeholders and has no household gets them destroyed (unused only) and pages in; the world file brings its own.
+   The SV community lots with 1-2 foreign objects (`0908001d21c2c960`, `0908001d2809f2b0`, `0908001fdb5cdc40`) are handled the
+   same when those are ensure classes; otherwise `cloudedborn: foreign lot=.. classes ..` names them [inferred: post box / trash can].
+3. **rc=-21 (`objects=18 vanilla=39`, `8 vanilla=27`)**: -21 = the lot load ran and the native object count differs from the mark's
+   [verified, `ClPageInImpl`]. The mark counted after `EnsureLotObjects`; native counts before it. That explains at most a few
+   objects; the missing 21 / 19 are not explained [open, inferred candidates: a second resource group per lot, or world-start code
+   creating children]. Fix: `CbPageIn` runs `EnsureLotObjects` (EA's post-load step) before the check and takes a -21 as 0 when count,
+   census and worth then equal the mark. For the rest the evidence is now logged: `cloudedborn: marked lot=.. classes ..` per marked
+   lot (vanilla classes) and `cloudedborn: differs lot=.. classes ..` after a page-in, so rerun6 names the missing classes.
+   Correctness note: a -21 lot still leaves the set with fewer objects than vanilla (native `ClDoneImpl` behaviour) and is saved
+   that way; rerun6 must show `differs` 0 before any default-on talk.
+4. **`rc=0 objects=2 vanilla=2 census=differs`** (`f57b0023fe0b9190`, vanilla classes `PlantBoxwood` + `TreePalmDate` by the same
+   census brute force): the count matched, so the class census or the lot worth differed; the managed line that says which went
+   only to the 40-line ring [verified]. It now goes to ts3native.log with both censuses and worths [cause open].
+5. **Thunk why codes** [verified, `kClWhy` / `ClWhy`]: 6 = not listed (first visit 92, second 76 + 16 skipped), 4 = script-context
+   load flags set, which is the save load (92: every lot refused, as §10 requires; the set comes from the manifest). `src vt` is only
+   written on a refusal 5; none happened, so 0 is expected, not a missing source class.
+6. **sitpending** is counter pollution (1). Whether situations start on pending lots is unproven until rerun6 reads slot 1960.
+
+Build `ts3fixes.clouded-p2h-1204` (native unchanged `native.clouded-p2e-1204`), queue `clouded-p2-rerun6-1204` (NOT RUN). BP now
+marks 0 lots (both were ensure-only): its job checks `ensure-only [1-9]` and `status left 0` instead of page-ins.
