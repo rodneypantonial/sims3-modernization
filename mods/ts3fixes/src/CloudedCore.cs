@@ -18,7 +18,8 @@ namespace Ts3Fixes
         // 5 (2026-12-04): KeepBeside (script spawns stay beside the layer), SpawnTwins
         // 6 (2026-12-05): KeepBeside(retry): native-only objects stay beside the layer on a retry
         // 7 (2026-12-05): Houseboat + Gangway pins, CheckAfterReplay
-        public const int kApiVersion = 7;
+        // 8 (2026-12-05): ArchTwins (architecture-made Stairs / Pool paired with the layer copy at the same spot)
+        public const int kApiVersion = 8;
 
         public const int kNo = 0, kYes = 1, kUnknown = -1;
 
@@ -266,6 +267,30 @@ namespace Ts3Fixes
             int twins = 0;
             foreach (KeyValuePair<string, int> e in kept) { int n; lot.TryGetValue(e.Key, out n); if (n > e.Value) twins++; }
             return twins;
+        }
+
+        // docs/370 §31: a born lot's architecture objects (Stairs, Pool) exist before its page-in: the lot load's build managers
+        // create one for each architecture record whose object the skipped layer did not bring. The layer then brings the world
+        // file's copy of the same object. Pairs each pre-existing object with one layer object of the same class at the same spot
+        // (x, y, z within kArchTol, same level); returns per layer object the paired index into the pre-existing list, or -1. Each
+        // pre-existing object pairs once. A layer object left unpaired stays on the lot (the check then reads differs).
+        public const float kArchTol = 0.05f;
+        public static int[] ArchTwins(string[] archCls, float[] archXyz, int[] archLvl, string[] layerCls, float[] layerXyz, int[] layerLvl)
+        {
+            int[] pair = new int[layerCls.Length];
+            bool[] used = new bool[archCls.Length];
+            for (int i = 0; i < layerCls.Length; i++)
+            {
+                pair[i] = -1;
+                for (int j = 0; j < archCls.Length && pair[i] < 0; j++)
+                {
+                    if (used[j] || archCls[j] != layerCls[i] || archLvl[j] != layerLvl[i]) continue;
+                    bool near = true;
+                    for (int a = 0; a < 3; a++) if (Math.Abs(archXyz[3 * j + a] - layerXyz[3 * i + a]) > kArchTol) near = false;
+                    if (near) { used[j] = true; pair[i] = j; }
+                }
+            }
+            return pair;
         }
 
         // which classes differ between the mark and now (sorted multisets, full names): "missing A x2,B; extra C"; "" when equal

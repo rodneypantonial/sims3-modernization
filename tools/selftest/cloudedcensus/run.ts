@@ -44,3 +44,11 @@ const checks = body('static void CbRunChecks(');
 const replay = checks.indexOf('CbWorldStartReplay('), wait = checks.indexOf('CloudedCore.CheckAfterReplay('), finish = checks.indexOf('CbFinish(');
 if (!(replay >= 0 && replay < wait && wait < finish) || !/WorldBuilderDataObject>\(\)\.Length/.test(checks)) { console.log('FAIL CbRunChecks: replay, wait for data objects, then finish'); process.exit(1); }
 console.log('check waits for data objects after the replay ok');
+
+// docs/370 §31: the layer's copies of pre-existing architecture objects (Stairs, Pool) are dropped before the replay, the check
+// waits until they left the lot, and the architecture objects are never spawns (not kept, never moved by CbSettleKept).
+const clear = body('static int CbClearEnsure(');
+const drop = checks.indexOf('CbDropArchTwins('), replay2 = checks.indexOf('CbWorldStartReplay(');
+if (!(drop >= 0 && drop < replay2) || !checks.includes('CbStillOnLot(lot, k.Dropped)')) { console.log('FAIL CbRunChecks: drop architecture twins before the replay, wait until they left'); process.exit(1); }
+if (!clear.includes('if (CbArchObj(g)) { arch.Add') || !clear.includes('sCbKept[id] = keep;')) { console.log('FAIL CbClearEnsure: architecture objects must not be kept spawns'); process.exit(1); }
+console.log('architecture twins dropped before the replay ok');

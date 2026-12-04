@@ -103,7 +103,7 @@ namespace Ts3Fixes
         {
             sCbChecked = false;
             if (!CbLive()) return;
-            sCbEpoch++; sCbHold = false; sCbBank = 0; sCbBackoff.Clear(); sCbFails.Clear(); sCbMust.Clear(); sCbSeenSit.Clear(); sCbChecks.Clear(); sCbKept.Clear(); sCbHidden.Clear(); sCbNextScan = 0;
+            sCbEpoch++; sCbHold = false; sCbBank = 0; sCbBackoff.Clear(); sCbFails.Clear(); sCbMust.Clear(); sCbSeenSit.Clear(); sCbChecks.Clear(); sCbKept.Clear(); sCbHidden.Clear(); sCbArch.Clear(); sCbNextScan = 0;
             int n = -1;
             try
             {
@@ -284,6 +284,10 @@ namespace Ts3Fixes
         // round trip both leave them out, §22); bounded by the born lots, cleared at world load
         static readonly Dictionary<ulong, List<ObjectGuid>> sCbKept = new Dictionary<ulong, List<ObjectGuid>>();
         static readonly Dictionary<ulong, int> sCbHidden = new Dictionary<ulong, int>();
+        // architecture objects (Stairs, Pool) the lot load's build managers made on a born lot before its page-in (docs/370 §31):
+        // lot content, not spawns; the layer's copy at the same spot is dropped after the page-in. Bounded by the born lots.
+        static readonly Dictionary<ulong, List<ObjectGuid>> sCbArch = new Dictionary<ulong, List<ObjectGuid>>();
+        static bool CbArchObj(GameObject g) { return g is Stairs || g is Sims3.Gameplay.Pools.Pool; }
 
         // everything on the lot that is no EnsureLotObjects placeholder, pond or Sim: made by script after the load (WeatherStone)
         static List<GameObject> CbSpawns(Lot lot)
@@ -337,14 +341,20 @@ namespace Ts3Fixes
             // and the check (vanilla count includes them) catches a layer that brought a second copy. Script spawns stay too (§17):
             // the check leaves them out, CbFinish re-places one the layer now overlaps and reads a twin of a layer class as differs.
             if (n - e.Count > 0) CloudedNative.Mark(5, Lo(id), Hi(id), (uint)(n - e.Count), 0, 0, 0);
-            List<ObjectGuid> keep = new List<ObjectGuid>();
-            foreach (GameObject g in sp) keep.Add(g.ObjectId);
+            List<ObjectGuid> keep = new List<ObjectGuid>(), arch = new List<ObjectGuid>();
+            List<GameObject> spKept = new List<GameObject>(), spArch = new List<GameObject>();
+            foreach (GameObject g in sp) if (CbArchObj(g)) { arch.Add(g.ObjectId); spArch.Add(g); } else { keep.Add(g.ObjectId); spKept.Add(g); }
             int rc = CloudedNative.PageIn(Lo(id), Hi(id));
             if ((rc == 0 || rc == -21) && keep.Count + hidden > 0)
             {
                 sCbKept[id] = keep;
                 sCbHidden[id] = hidden;
-                DiagLine("cloudedborn: kept lot=0x" + id.ToString("X16") + " spawns=" + keep.Count + " hidden=" + hidden + " classes " + CloudedCore.ClassList(CbClassesOf(sp)));
+                DiagLine("cloudedborn: kept lot=0x" + id.ToString("X16") + " spawns=" + keep.Count + " hidden=" + hidden + " classes " + CloudedCore.ClassList(CbClassesOf(spKept)));
+            }
+            if ((rc == 0 || rc == -21) && arch.Count > 0)
+            {
+                sCbArch[id] = arch;
+                DiagLine("cloudedborn: arch lot=0x" + id.ToString("X16") + " objects=" + arch.Count + " classes " + CloudedCore.ClassList(CbClassesOf(spArch)));
             }
             return rc;
         }
@@ -386,6 +396,44 @@ namespace Ts3Fixes
             return twins;
         }
 
+        // docs/370 §31: for each architecture object that was on the born lot before its page-in (the build managers' own,
+        // [inferred] the instance their records point to), the layer's copy of the same class at the same spot is destroyed, so the
+        // lot holds one, as vanilla does. An unpaired layer copy stays (count + 1: the check reads differs, fails closed). Born lots
+        // only (never a household's: the mark refuses those); one in use is left (differs).
+        static List<ObjectGuid> CbDropArchTwins(Lot lot, ulong id)
+        {
+            List<ObjectGuid> dropped = new List<ObjectGuid>(), ids;
+            if (!sCbArch.TryGetValue(id, out ids) || lot.Household != null) return dropped;
+            List<GameObject> arch = new List<GameObject>(), layer = new List<GameObject>();
+            foreach (ObjectGuid o in ids) { GameObject g = GameObject.GetObject<GameObject>(o); if (g != null && !g.HasBeenDestroyed) arch.Add(g); }
+            foreach (GameObject g in lot.GetObjects<GameObject>()) if (g != null && !g.HasBeenDestroyed && CbArchObj(g) && !ids.Contains(g.ObjectId)) layer.Add(g);
+            string[] ac = new string[arch.Count], lc = new string[layer.Count];
+            float[] ap = new float[3 * arch.Count], lp = new float[3 * layer.Count];
+            int[] al = new int[arch.Count], ll = new int[layer.Count];
+            for (int j = 0; j < arch.Count; j++) { GameObject g = arch[j]; Vector3 v = g.Position; ac[j] = g.GetType().FullName; ap[3 * j] = v.x; ap[3 * j + 1] = v.y; ap[3 * j + 2] = v.z; al[j] = g.Level; }
+            for (int i = 0; i < layer.Count; i++) { GameObject g = layer[i]; Vector3 v = g.Position; lc[i] = g.GetType().FullName; lp[3 * i] = v.x; lp[3 * i + 1] = v.y; lp[3 * i + 2] = v.z; ll[i] = g.Level; }
+            int[] pair = CloudedCore.ArchTwins(ac, ap, al, lc, lp, ll);
+            int busy = 0;
+            for (int i = 0; i < layer.Count; i++)
+            {
+                if (pair[i] < 0) continue;
+                GameObject g = layer[i];
+                if (g.ActorsUsingMe != null && g.ActorsUsingMe.Count > 0) { busy++; continue; }
+                dropped.Add(g.ObjectId);
+                try { g.Destroy(); } catch (Exception) { }
+            }
+            DiagLine("cloudedborn: arch-twins lot=0x" + id.ToString("X16") + " arch=" + arch.Count + " layer=" + layer.Count + " dropped=" + dropped.Count + " busy=" + busy);
+            return dropped;
+        }
+
+        static int CbStillOnLot(Lot lot, List<ObjectGuid> ids)
+        {
+            if (ids == null || ids.Count == 0) return 0;
+            int n = 0;
+            foreach (GameObject g in lot.GetObjects<GameObject>()) if (g != null && ids.Contains(g.ObjectId)) n++;
+            return n;
+        }
+
         static uint CbWorth(ulong id) { try { return (uint)World.GetLotWorth(id); } catch (Exception) { return 0; } }
 
         static int CbIndex(ulong id)
@@ -408,7 +456,7 @@ namespace Ts3Fixes
         // (ScriptProxy.PostLoad: OnLoad, PlaceObjectOnLot, OnStartup) runs in the host's next simulate pass, so until then lot
         // queries see none of them. rerun6: census 811c9dc5 (empty class list) on every page-in, and EnsureLotObjects in the
         // same call found no mailbox / trash can and created a second pair (objects=4 vanilla=2).
-        class CbCheck { public ulong Id; public int Rc, Passes; public uint N, C, W, Flags; public string Why; public double Ms; public bool Replayed; }
+        class CbCheck { public ulong Id; public int Rc, Passes; public uint N, C, W, Flags; public string Why; public double Ms; public bool Replayed; public List<ObjectGuid> Dropped; }
         static readonly List<CbCheck> sCbChecks = new List<CbCheck>();
 
         // page one born lot in and queue its check against the mark. True when the lot is in (or was not born).
@@ -454,8 +502,9 @@ namespace Ts3Fixes
                 if (lot != null && !CloudedCore.CheckReady(k.Passes, vis, nat)) continue;
                 // docs/370 §27: EA's world-start fixups for this lot's objects once they finished init; the check comes a pass
                 // later, after the destroyed world-builder data objects left the lot
-                if (lot != null && !k.Replayed) { k.Replayed = true; CbWorldStartReplay(lot, k.Flags); continue; }
-                if (lot != null && !CloudedCore.CheckAfterReplay(k.Passes, lot.GetObjects<Sims3.Gameplay.WorldBuilderUtil.WorldBuilderData.WorldBuilderDataObject>().Length)) continue;
+                // §31: the layer's copies of the pre-existing architecture objects go first, so the replay sees the lot as vanilla has it
+                if (lot != null && !k.Replayed) { k.Replayed = true; k.Dropped = CbDropArchTwins(lot, k.Id); CbWorldStartReplay(lot, k.Flags); continue; }
+                if (lot != null && !CloudedCore.CheckAfterReplay(k.Passes, lot.GetObjects<Sims3.Gameplay.WorldBuilderUtil.WorldBuilderData.WorldBuilderDataObject>().Length + CbStillOnLot(lot, k.Dropped))) continue;
                 sCbChecks.RemoveAt(i);
                 CbFinish(k, lot);
             }

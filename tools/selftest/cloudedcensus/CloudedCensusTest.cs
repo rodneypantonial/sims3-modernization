@@ -122,7 +122,24 @@ static class CloudedCensusTest
         Check(CloudedCore.ReloadPlan(100, 7, 100, 8, true) == CloudedCore.kPlanRefill, "plan time changed");
         Check(CloudedCore.ReloadPlan(0, 0, 0, 0, true) == CloudedCore.kPlanRefill, "plan unknown facts refill");
         Check(CloudedCore.ReloadPlan(100, 7, 100, 7, false) == CloudedCore.kPlanGone, "plan lot gone");
-        Check(CloudedCore.kApiVersion == 7, "api version 7");
+        Check(CloudedCore.kApiVersion == 8, "api version 8");
+        // §31: architecture objects (Stairs, Pool) made before the page-in pair with the layer copy of the same class at the same spot
+        {
+            string St = "Sims3.Gameplay.Core.Stairs", Po = "Sims3.Gameplay.Pools.Pool";
+            int[] r = CloudedCore.ArchTwins(new string[] { St, St, Po }, new float[] { 1, 0, 1, 5, 3, 5, 9, 0, 9 }, new int[] { 0, 1, 0 },
+                new string[] { Po, St, St }, new float[] { 9, 0, 9.02f, 5, 3, 5, 1, 0, 1 }, new int[] { 0, 1, 0 });
+            Check(r[0] == 2 && r[1] == 1 && r[2] == 0, "each layer copy pairs with its own spot");
+            r = CloudedCore.ArchTwins(new string[] { St }, new float[] { 1, 0, 1 }, new int[] { 0 }, new string[] { St }, new float[] { 1.1f, 0, 1 }, new int[] { 0 });
+            Check(r[0] == -1, "0.1 m away: no pair (differs)");
+            r = CloudedCore.ArchTwins(new string[] { St }, new float[] { 1, 0, 1 }, new int[] { 0 }, new string[] { Po }, new float[] { 1, 0, 1 }, new int[] { 0 });
+            Check(r[0] == -1, "other class at the spot: no pair");
+            r = CloudedCore.ArchTwins(new string[] { St }, new float[] { 1, 0, 1 }, new int[] { 0 }, new string[] { St }, new float[] { 1, 0, 1 }, new int[] { 1 });
+            Check(r[0] == -1, "other level: no pair");
+            r = CloudedCore.ArchTwins(new string[] { St }, new float[] { 1, 0, 1 }, new int[] { 0 }, new string[] { St, St }, new float[] { 1, 0, 1, 1, 0, 1 }, new int[] { 0, 0 });
+            Check(r[0] == 0 && r[1] == -1, "one pre-existing object pairs once (a second copy stays, differs)");
+            r = CloudedCore.ArchTwins(new string[0], new float[0], new int[0], new string[] { St }, new float[] { 1, 0, 1 }, new int[] { 0 });
+            Check(r[0] == -1, "no architecture object kept: nothing dropped");
+        }
         // §30: a dock's houseboat hull and gangway pin (IP rerun3: born docks left houseboat homes without hull or port)
         Check(CloudedCore.PinClass("Houseboat") && CloudedCore.PinClass("Gangway"), "houseboat hull and gangway pin");
         Check(!CloudedCore.PinLifted("Houseboat", true, true) && !CloudedCore.PinLifted("Gangway", true, true), "houseboat pins never lifted");
