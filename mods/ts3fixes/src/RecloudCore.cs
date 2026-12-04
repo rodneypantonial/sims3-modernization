@@ -135,6 +135,17 @@ namespace Ts3Fixes
         // born page-in), then lots with a born baseline (their same=1 path), then the rest; lower = earlier
         public static int PickRank(bool changed, bool hasBaseline) { return changed ? 0 : hasBaseline ? 1 : 2; }
 
+        // the order the pick checks candidates in: by rank, ties in world order (stable). The pick stops at the first lot the
+        // live checks accept, so it takes the same lot as checking every lot, at one facts walk instead of one per lot (rc1d:
+        // a facts walk per lot of the world blocked the sim thread past the harness reply timeout)
+        public static List<int> PickOrder(List<int> ranks)
+        {
+            List<int> order = new List<int>();
+            for (int r = 0; r <= 2; r++)
+                for (int i = 0; i < ranks.Count; i++) if (ranks[i] == r) order.Add(i);
+            return order;
+        }
+
         // Token key (D1, docs/51 I-666-1 / I-666-4): one place decides how an outside object is named in a page, so a switch to
         // stable keys stays local. Sims by SimDescriptionId (a Sim made after a load gets a new ObjectId), descriptions by
         // SimDescriptionId, households by HouseholdId, lots by LotId, other objects by ObjectGuid.

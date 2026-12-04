@@ -184,15 +184,30 @@ namespace Ts3Fixes
             return g != null && !g.HasBeenDestroyed && g.LotCurrent == lot;
         }
 
+        // the lot-independent walks of RcFacts (Sims, refs, the household and route reflection walks), shared by every lot one
+        // harness op checks: the op runs in one sim-thread call, so nothing changes between its lots. Null outside an op.
+        sealed class RcWalk
+        {
+            public Sim[] Sims; public Dictionary<ulong, bool> Refs, ScriptRefs; public bool RefsKnown, ScriptKnown;
+            public Dictionary<object, bool> Route, House; public bool RouteComplete, HouseComplete;
+        }
+        static RcWalk sRcOp;
+
         // live facts for CloudedCore.RecloudDecide; any walk that throws leaves its fact unknown (= refuse)
         static CloudedCore.LotFacts RcFacts(Lot lot, List<ulong> ids)
         {
             CloudedCore.LotFacts f = new CloudedCore.LotFacts();
             Household hh = Household.ActiveHousehold;
             Sim selected = Sim.ActiveActor;
-            Sim[] sims = Sims3.Gameplay.Queries.GetObjects<Sim>();
-            bool refsKnown, scriptKnown;
-            Dictionary<ulong, bool> refs = CldSimRefs(sims, out refsKnown), scriptRefs = CldScriptRefs(out scriptKnown);
+            RcWalk w = sRcOp ?? new RcWalk();
+            if (w.Sims == null)
+            {
+                w.Sims = Sims3.Gameplay.Queries.GetObjects<Sim>();
+                w.Refs = CldSimRefs(w.Sims, out w.RefsKnown); w.ScriptRefs = CldScriptRefs(out w.ScriptKnown);
+            }
+            Sim[] sims = w.Sims;
+            bool refsKnown = w.RefsKnown, scriptKnown = w.ScriptKnown;
+            Dictionary<ulong, bool> refs = w.Refs, scriptRefs = w.ScriptRefs;
             CldFacts(f, lot, hh, LotManager.ActiveLot, CameraController.GetTarget(), sims, refs, refsKnown, GameUtils.IsFutureWorld());
             if (f.WorldLot != CloudedCore.kNo) return f;
             if (hh == null || selected == null) { f.HouseholdKnown = CloudedCore.kUnknown; return f; }
@@ -214,15 +229,13 @@ namespace Ts3Fixes
                 f.PendingRoutes = noComp ? CloudedCore.kUnknown : CldB(routes);
                 if (f.PendingRoutes == CloudedCore.kNo)
                 {
-                    bool complete;
-                    Dictionary<object, bool> lots = RcRouteLots(sims, out complete);
-                    f.PendingRoutes = !complete ? CloudedCore.kUnknown : CldB(lots.ContainsKey(lot));
+                    if (w.Route == null) w.Route = RcRouteLots(sims, out w.RouteComplete);
+                    f.PendingRoutes = !w.RouteComplete ? CloudedCore.kUnknown : CldB(w.Route.ContainsKey(lot));
                 }
                 if (f.SimRefers == CloudedCore.kNo)
                 {
-                    bool complete;
-                    Dictionary<object, bool> house = RcHouseLots(hh, out complete);
-                    f.SimRefers = !complete ? CloudedCore.kUnknown : CldB(house.ContainsKey(lot));
+                    if (w.House == null) w.House = RcHouseLots(hh, out w.HouseComplete);
+                    f.SimRefers = !w.HouseComplete ? CloudedCore.kUnknown : CldB(w.House.ContainsKey(lot));
                 }
             }
             catch (Exception) { f.OpenInteractions = f.PendingRoutes = CloudedCore.kUnknown; }
@@ -947,6 +960,13 @@ namespace Ts3Fixes
 
         static string RcHarness(string op)
         {
+            sRcOp = new RcWalk();
+            try { return RcHarnessOp(op); }
+            finally { sRcOp = null; }
+        }
+
+        static string RcHarnessOp(string op)
+        {
             if (op == "recloud-status") return RcStatus();
             if (op == "recloud-spawn") return RcSpawn();
             if (op == "recloud-move") return RcMove();
@@ -982,7 +1002,9 @@ namespace Ts3Fixes
         static ulong RcPick()
         {
             if (!RcNative()) return 0;
-            ulong best = 0; int bestRank = int.MaxValue;
+            long t0 = CbNowUs();
+            // rank every lot by its census (native, cheap), then run the live checks in rank order and stop at the first accept
+            List<Lot> lots = new List<Lot>(); List<List<ulong>> vecs = new List<List<ulong>>(); List<int> ranks = new List<int>();
             foreach (Lot lot in LotManager.AllLots)
             {
                 if (lot == null || lot.IsWorldLot || CbIndex(lot.LotId) >= 0) continue;
@@ -990,14 +1012,26 @@ namespace Ts3Fixes
                 {
                     List<ulong> ids = new List<ulong>();
                     List<string> now = RcCensus(lot.LotId, ids);
-                    if (CloudedCore.RecloudDecide(RcFacts(lot, ids)) != CloudedCore.kCloudable || RcObjectsRefusal(lot, ids) != null) continue;
                     List<string> born;
                     bool has = sRcBorn.TryGetValue(lot.LotId, out born);
-                    int rank = RecloudCore.PickRank(sRcMoved.ContainsKey(lot.LotId) || has && !RecloudCore.SameLines(now, born), has);
-                    if (rank < bestRank) { bestRank = rank; best = lot.LotId; }
+                    ranks.Add(RecloudCore.PickRank(sRcMoved.ContainsKey(lot.LotId) || has && !RecloudCore.SameLines(now, born), has));
+                    lots.Add(lot); vecs.Add(ids);
                 }
                 catch (Exception) { }
             }
+            ulong best = 0; int checkedN = 0;
+            foreach (int i in RecloudCore.PickOrder(ranks))
+            {
+                checkedN++;
+                try
+                {
+                    if (CloudedCore.RecloudDecide(RcFacts(lots[i], vecs[i])) != CloudedCore.kCloudable || RcObjectsRefusal(lots[i], vecs[i]) != null) continue;
+                    best = lots[i].LotId;
+                    break;
+                }
+                catch (Exception) { }
+            }
+            DiagLine("recloud pick lot=0x" + best.ToString("X16") + " lots=" + lots.Count + " checked=" + checkedN + " ms=" + ((CbNowUs() - t0) / 1000.0).ToString("F1"));
             return best;
         }
 

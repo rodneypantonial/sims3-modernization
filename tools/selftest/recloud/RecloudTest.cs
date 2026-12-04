@@ -221,6 +221,8 @@ static class RecloudTest
         // ---- pick order ----
         Chk(RecloudCore.PickRank(true, true) < RecloudCore.PickRank(false, true), "changed lots first");
         Chk(RecloudCore.PickRank(false, true) < RecloudCore.PickRank(false, false), "then lots with a born baseline");
+        List<int> po = RecloudCore.PickOrder(new List<int> { 2, 1, 0, 1, 0 });
+        Chk(string.Join(",", po.ConvertAll(x => x.ToString()).ToArray()) == "2,4,1,3,0", "pick order: by rank, ties in world order, every lot once");
 
         // ---- D1 token key ----
         Chk(RecloudCore.TokenKind(true, false, false, false, true) == RecloudCore.kTokSim, "a Sim keys by SimDescriptionId, not its ObjectId");
