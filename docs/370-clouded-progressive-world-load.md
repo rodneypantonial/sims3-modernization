@@ -278,6 +278,12 @@ first-visit row, none pending (`cloudedborn: roundtrip listed N equal N differs 
 2. **Page out after a full load.** Load as EA does, then drop the cloudable lots' objects and page them back in from a
    sidecar copy of the lot's resources; no load-time gain (the point of clouded load), memory only. Not chosen.
 
+**Rerun2 marks 0 again (2026-12-04, sixth agent).** The sv job was a new game (load_world `Sunset Valley.world`, PlayFlow; script
+context `+0x42` clear, so refusal 5, not 4), and every lot source was PackedStream `0x00FFD790`, a standalone package reader with its
+path at `+0x1C/+0x20` (docs/51 V-660-8). `ClSource` takes it (`ClPathAt`); `ClOpen` still reopens the path as `0xFB2600` (inferred to work:
+the `.world` is a DBPF; a page-in rc -6 in rerun3 would disprove it). Build `native.clouded-p2e-1204`, queue `clouded-p2-rerun3-1204` (NOT RUN).
+Selftest case plus mutation proof (dropping the accept fails `clouded-test.h:64`).
+
 ## 11. Before clouded ships in Modernization (default off, then on)
 
 | Missing | Effort (wall clock with agents; runs separate) |

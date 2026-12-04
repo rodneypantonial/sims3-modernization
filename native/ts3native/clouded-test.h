@@ -59,7 +59,10 @@ static void TestClouded() {
     ctx[0x40] = 1, assert(ClWhy(W, L, S, &id, s2) == 4), ctx[0x40] = 0;
     *(DWORD*)ctx = 0, assert(ClWhy(W, L, S, &id, s2) == 4), *(DWORD*)ctx = CL_CTX_VT;
     *(DWORD*)pkg = 0x1234, assert(ClWhy(W, L, S, &id, s2) == 5), *(DWORD*)pkg = CL_PKG_VT;
-    *(DWORD*)pkg = CL_PSTREAM_VT, assert(ClWhy(W, L, S, &id, s2) == 5);  // PackedStream world database: not a page source
+    *(DWORD*)pkg = CL_PSTREAM_VT, assert(ClWhy(W, L, S, &id, s2) == 5);  // PackedStream with no path at +0x1C: refused
+    *(DWORD*)(pkg + 0x1C) = (DWORD)(uintptr_t)path, *(DWORD*)(pkg + 0x20) = (DWORD)(uintptr_t)(path + wcslen(path));
+    assert(ClWhy(W, L, S, &id, s2) == 0 && !wcscmp(s2, path));  // PackedStream: the new-game source (clouded-p2-rerun2 marks 0, V-660-8)
+    *(DWORD*)(pkg + 0x1C) = *(DWORD*)(pkg + 0x20) = 0, *(DWORD*)pkg = CL_PKG_VT;
     *(DWORD*)pkg = CL_PKG_VT2, assert(ClWhy(W, L, S, &id, s2) == 0 && !wcscmp(s2, path)), *(DWORD*)pkg = CL_PKG_VT;  // world database DBPF subclass (clouded-p2-rerun1 marks 0)
     *(DWORD*)(pkg + 0x28) += 2, assert(ClWhy(W, L, S, &id, s2) == 0 && !wcscmp(s2, path)), *(DWORD*)(pkg + 0x28) -= 2;  // counted string with its terminator
     {  // a save load: the lot comes from the save's .nhd (script objects pair by save index, V-660-5): never skipped, even when listed

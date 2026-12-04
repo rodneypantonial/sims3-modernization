@@ -11,7 +11,7 @@
 // layer) only when: a world load runs (world manager +0x41 = 0), plain lot vtable 0x01065268, not the active lot (+0xC1),
 // lot type +0x408 = 1 community (or 0 residential only for a list row flagged vacant), script context of the I/O set with
 // +0x40/+0x41/+0x42 = 0, the package of the lot's stream context +0x3A8 is a DBPF package (0xFB2600 or the world database
-// subclass 0x01048DA0, path +0x24/+0x28; V-660-2..4) whose path ends in .world (a save load reads the .nhd and its script
+// subclass 0x01048DA0, path +0x24/+0x28; or PackedStream 0x00FFD790, path +0x1C/+0x20, the new-game class; V-660-2..4, V-660-8) whose path ends in .world (a save load reads the .nhd and its script
 // objects bind by save index, V-660-5: never skipped, refusal 11) and the lot is on that world file's skip list (lw\clouded\skip\<key>.txt,
 // written by ts3fixes cloudedborn with CloudedCore.Decide, the file's size and time in its header). Else EA's call runs.
 // [verified in Atlas docs/036 + born.inl header; addresses carried over unchanged, Steam 1.67]
@@ -358,14 +358,16 @@ static DWORD ClScriptCtx(const u8* set) {
     }
     return 0;
 }
-// lot +0x3A8 is the lot's inline stream context, +0 its package (V-660-2). Only DBPF-kind packages (0xFB2600 or the world
-// database subclass 0x01048DA0; ClOpen reopens the path as 0xFB2600) are a page source; PackedStream is not (ClOpen cannot open it).
+// lot +0x3A8 is the lot's inline stream context, +0 its package (V-660-2). Page sources: the DBPF classes 0xFB2600 / 0x01048DA0
+// (path +0x24/+0x28) and PackedStream 0x00FFD790 (path +0x1C/+0x20; a new game reads the .world through it, V-660-8). ClOpen
+// reopens the path as 0xFB2600: the .world file is a DBPF on disk.
+static DWORD ClPathAt(DWORD vt) { return vt == CL_PSTREAM_VT ? 0x1C : 0x24; }  // counted UTF-16 path begin (end at +4)
 static bool ClSource(DWORD lot, wchar_t* out) {
     const DWORD pkg = CL_RD(lot + 0x3A8);
     if (!pkg || !Readable((const void*)(uintptr_t)pkg, 0x30)) return false;
     const DWORD vt = CL_RD(pkg);
-    if (vt != CL_PKG_VT && vt != CL_PKG_VT2) return false;
-    const DWORD b = CL_RD(pkg + 0x24), e = CL_RD(pkg + 0x28);
+    if (vt != CL_PKG_VT && vt != CL_PKG_VT2 && vt != CL_PSTREAM_VT) return false;
+    const DWORD at = ClPathAt(vt), b = CL_RD(pkg + at), e = CL_RD(pkg + at + 4);
     DWORD n = (e - b) / 2;
     if (!b || e <= b || n >= MAX_PATH || !Readable((const void*)(uintptr_t)b, n * 2)) return false;
     memcpy(out, (const void*)(uintptr_t)b, n * 2), out[n] = 0;
