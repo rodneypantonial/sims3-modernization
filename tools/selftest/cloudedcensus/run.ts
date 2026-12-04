@@ -67,6 +67,18 @@ const fin = body('static void CbFinish(');
 if (!/kCommercialUndefined\) \{ lot\.CalculateMetaAutonomyTypeAndConsiderAddingToPublicMetaObjects\(\);/.test(fin)) { console.log('FAIL CbFinish: recount the venue type of an untagged lot after the page-in'); process.exit(1); }
 console.log('untagged venue pinned and recounted ok');
 
+// docs/370 §43 lever 1: every destination hook pages the lot in before EA's body (VnDest / CbPageAll before *Orig), the mark,
+// the vacant flag, the blocker list and the live scan all pass the venue switch to Decide.
+const vn = readFileSync(join(ROOT, 'mods', 'ts3fixes', 'src', 'CloudedVenues.cs'), 'utf8');
+for (const [hook, orig] of [['RunHook', 'RunOrig'], ['InsertHook', 'InsertOrig'], ['CreateHook', 'CreateOrig'], ['RouteHook', 'RouteOrig'], ['SetLotHook', 'SetLotOrig'], ['ForSaleHook', 'ForSaleOrig'], ['ShowHook', 'ShowOrig']]) {
+  const at = vn.indexOf(' ' + hook + '('), page = vn.indexOf(hook === 'ForSaleHook' ? 'CbPageAll(' : 'VnDest(', at), call = vn.indexOf(orig + '(', at);
+  if (at < 0 || !(page > at && page < call)) { console.log('FAIL CloudedVenues ' + hook + ': page-in before ' + orig); process.exit(1); }
+}
+const bornSrc = born;
+if (!bornSrc.includes('CloudedCore.Decide(f, vacantOn, VnOn())') || !bornSrc.includes('CloudedCore.Decide(f, false, VnOn())') || !bornSrc.includes('CloudedCore.AllReasons(f, vacantOn, VnOn())') || !bornSrc.includes('CloudedCore.Decide(f, vac, VnOn())')) { console.log('FAIL CloudedBorn: mark, vacant flag, blockers and live scan pass VnOn()'); process.exit(1); }
+if (!/static bool VnOn\(\) \{ return Instantiator\.kCloudedVenues && ShortcutOn\("cloudedborn"\); \}/.test(vn) || !vn.includes('if (lot == null || !VnOn() ||')) { console.log('FAIL CloudedVenues: hooks gated by kCloudedVenues'); process.exit(1); }
+console.log('venue destination hooks page in first ok');
+
 // docs/370 §35: the round trip names each differing lot's classes against the mark (rerun6 ip: 113/105 with no class named),
 // so the mark's classes must outlive the page-in check (cleared only at the next mark).
 const trip = body('static string CbRoundTrip(');
@@ -110,6 +122,7 @@ const mutants: [string, string, string][] = [
   ['Platform not REC', '{ "Stairs", "Pool", "Platform" }', '{ "Stairs", "Pool" }'],
   ['drop keeps unrecorded copies', 'Array.IndexOf(recordIds, layerIds[i]) < 0', 'Array.IndexOf(recordIds, layerIds[i]) >= 0'],
   ['untagged venue not refused', 'f.PurchasableVenue, f.UntaggedVenue, f.TombOrShell', 'f.PurchasableVenue, kNo, f.TombOrShell'],
+  ['resort lifted', 'venuesLater && f.Resort == kNo) continue;   // venue', 'venuesLater && f.Resort != kUnknown) continue;   // venue'],
   ['kept spawn off-query counted', 'native - rand - keptSeen - keptOff -', 'native - rand - keptSeen -'],
 ];
 let killed = 0;

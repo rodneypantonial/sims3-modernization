@@ -106,6 +106,19 @@ static class CloudedCensusTest
         for (int r = 0; r < CloudedCore.kReasonCount; r++) Check(!CloudedCore.Name(r).StartsWith("reason "), "name of reason " + r);
         Check(CloudedCore.Name(CloudedCore.kReasonCount).StartsWith("reason "), "reason count matches the names");
 
+        // lever 1 venues (docs/370 §43): rule 14 lifted only with venues on and a known non-resort; untagged lots never
+        g = Clear(); g.PurchasableVenue = 1; g.Resort = 0;
+        Check(CloudedCore.Decide(g, false) == CloudedCore.kPurchasable && CloudedCore.Decide(g, false, false) == CloudedCore.kPurchasable, "venue refused with venues off");
+        Check(CloudedCore.Decide(g, false, true) == CloudedCore.kCloudable, "tagged venue cloudable with venues on");
+        g.Resort = 1; Check(CloudedCore.Decide(g, false, true) == CloudedCore.kPurchasable, "resort stays must-load");
+        g.Resort = -1; Check(CloudedCore.Decide(g, false, true) == CloudedCore.kPurchasable, "resort unknown = must load");
+        g = Clear(); g.PurchasableVenue = 1; g.Resort = 0; g.PinnedObject = "rabbit hole"; Check(CloudedCore.Decide(g, false, true) == CloudedCore.kPinned, "venue with a rabbit hole stays pinned");
+        g = Clear(); g.UntaggedVenue = 1; Check(CloudedCore.Decide(g, true, true) == CloudedCore.kUntaggedVenue, "untagged venue never lifted");
+        g = Clear(); g.PurchasableVenue = 1; g.Resort = 0; g.SimsOn = 1; Check(CloudedCore.Decide(g, false, true) == CloudedCore.kSimsOn, "venue lift keeps the Sim rules");
+        g = Clear(); g.PurchasableVenue = 1; g.Resort = 0;
+        Check(!CloudedCore.AllReasons(g, false, true).Contains(CloudedCore.kPurchasable) && CloudedCore.AllReasons(g, false, false).Contains(CloudedCore.kPurchasable), "AllReasons follows the venue lift");
+        Check(CloudedCore.kApiVersion == 12, "api version 12");
+
         // vacant homes later: only a known-vacant residential lot; occupied or unknown occupancy stays must-load
         g = Clear(); g.Residential = 1;
         Check(CloudedCore.Decide(g) == CloudedCore.kResidential && CloudedCore.Decide(g, true) == CloudedCore.kCloudable, "vacant home later");
@@ -164,7 +177,6 @@ static class CloudedCensusTest
         Check(CloudedCore.ReloadPlan(100, 7, 100, 8, true) == CloudedCore.kPlanRefill, "plan time changed");
         Check(CloudedCore.ReloadPlan(0, 0, 0, 0, true) == CloudedCore.kPlanRefill, "plan unknown facts refill");
         Check(CloudedCore.ReloadPlan(100, 7, 100, 7, false) == CloudedCore.kPlanGone, "plan lot gone");
-        Check(CloudedCore.kApiVersion == 11, "api version 11");
         // §31: architecture objects (Stairs, Pool) made before the page-in pair with the layer copy of the same class at the same spot
         {
             string St = "Sims3.Gameplay.Core.Stairs", Po = "Sims3.Gameplay.Pools.Pool";

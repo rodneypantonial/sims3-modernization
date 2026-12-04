@@ -36,3 +36,18 @@ Left (in order):
 
 Decisions for Rodney: role-giver lots pinned in role hours vs a native per-object stub; rabbit-hole lots pinned (careers bind at
 world start) unless the native skip gets per-object must-load.
+
+## Update (2026-12-05, second agent)
+
+Done: §43.4 untagged-venue pin (own commit 5f5b878bc, cherry-pick for `gaps/e-classifier-1205`), merge of `gaps/f-desim-stub-1205`,
+`CloudedVenues.cs` + hooks + Decide venuesLater (api 12), harness ops `venuenpc` / `venuehh`, repros `clouded-venue-sv/bp/ip`,
+queue `tools/harness/queues/clouded-lever1-1205.json` (NOT ARMED), swap-stack table rows, self-tests (cloudedcensus 8/8 mutants).
+A game-copy junction was added to this worktree (remove the worktree only with the cleanup tools).
+
+Left:
+1. If not done in the commit after this one: `node tools/setup/build-fixes.ts --on kCloudedBorn,kCloudedVacant,kCloudedVenues,kCloudedDesimStub --tag clouded-lever1-1205`,
+   read back True x4 in the tuning XML, copy `build/ts3fixes.package` to `game-copy/ts3fixes.package.clouded-lever1-1205`,
+   `node tools/builds.ts add game-copy/ts3fixes.package.clouded-lever1-1205 --name ts3fixes.clouded-lever1-1205 --commit <code commit>`,
+   `node tools/harness/queue.ts tools/harness/queues/clouded-lever1-1205.json --dry-run`.
+2. Gaps G5-G8 (docs/370 §43.5): replay `Lot.PostWorldLoad` caches and the daily cleanup on page-in, bar open state, horse jumps.
+3. docs/51 rows (ids at merge): untagged venue type from object count (§43.4, verified cause); careers bind rabbit holes at world start.

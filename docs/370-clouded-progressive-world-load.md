@@ -1524,3 +1524,34 @@ idempotent; diag `cloudedborn: untagged recount lot=... type ...`). New diag `cl
 for every non-residential lot the mark births (the next run names the SV lots' sub types). Offline scan: rule mirrored
 (`untagged venue type`); 13 lots on newer records now report it, born totals unchanged (they had pins too). Self-test: fact table,
 source shape, mutant "untagged venue not refused" (7/7 killed). Expected in game: SV born 17 -> 14 if all 3 are untagged.
+
+### 43.5 Built: CloudedVenues.cs, the mark lift and the destination hooks (2026-12-05, built, not run)
+
+- Mark: `CloudedCore.Decide(f, vacant, venues)` / `AllReasons(f, vacant, venues)` (api 12): rule 14 skipped when the venue switch
+  is on and the new fact `Resort` is known no (`kEP10_Resort` stays must-load; unknown refuses). Pins (rabbit hole, role givers,
+  urnstone, ...), the Sim rules and §43.4 untagged lots stay. `CbMark`, the vacant flag, the blocker list, the live scan and
+  `UdLive` (§42) pass `VnOn()` = `Instantiator.kCloudedVenues && ShortcutOn("cloudedborn")`. No row flag: the live scan reads the
+  switch itself (switch off on a later load = the lot refuses live = paged in).
+- Destination page-in, synchronous before EA's body, a lot not in the born list costs one `CbIndex`: H1
+  `InteractionInstance.RunInteractionWithoutCleanup` (target lot or the target's `LotCurrent`), H2 the private
+  `InteractionQueue.InsertInteraction` (every `Add` / `AddNext` / `AddNextIfPossible*` / `PushAsContinuation` / `ReplaceInteraction`
+  ends there [verified], so H7 `ForceSituationSpecificInteraction` needs no own hook; chains with CallCensus' hook), H5
+  `Service.CreateSituation`, H6 `ServiceSituation.DoRouteToLot`, H8 `Sim.InternalOnSetLotCurrent` (backstop: diag
+  `cloudedborn: venue-missed lot=` = a path the others missed; the queue forbids it), H9 `RealEstateModel.GetPropertiesForSale`
+  (`CbPageAll`), H10 `Gig.PrepareVenueForShow` (chains with gigpullaudience). H3 (route-to-lot) not built: H1/H2 come first.
+  Role Sims made for a venue page it in through §42 `BeforeEnter` (`SimDescription.Instantiate(Lot)`); unseen NPCs on a born
+  venue go through §42 `ClearArea` in `UdLive`. Household / selected / unknown Sims: nothing here changes a Sim.
+- Harness: `CloudedBornCheck venuenpc|venuehh` gives an NPC (or the selected Sim) EA's `VisitCommunityLot` to a born community lot
+  and reports `listed-after=False` when the queue insert paged it in. Repros `clouded-venue-sv/bp/ip` (= `clouded-born-*` + those two
+  soft steps). Self-test: Decide with venues on/off, resort / unknown resort / pinned / untagged / Sims-on refused, AllReasons,
+  source shape (each hook pages in before its `Orig`, every Decide caller passes `VnOn()`), mutant "resort lifted" (8/8).
+- G4 static pass (venue managers, store objects, saved roles) [verified unless marked]: show stages, velvet ropes and advanced bars
+  are `IRoleGiver`, so NPC shows, gig lot checks, celebrity and bar code only touch pinned lots. Open for a venue born with the
+  lever on (fix before arming the lever by default; the queue shows them): G5 `Lot.PostWorldLoad` also caches room portal objects,
+  buildable shells, the festival venue type (`SeasonalLotMarker`) and pet bowls (DogPark / CatJungle) on 0 objects: replay on page-in
+  or pin festival / pet-park lots; G6 `LotManager.CleanUpLotsAndInventories` (daily) skips the born lot's magic cleanup and season
+  change (also true for today's born homes): replay on page-in; G7 `Bartending.BartendingVenueHelper.OnOpen/Close` lights and music
+  of a bar-type lot with no bar (a bar is a role giver) [inferred rare]: set the open/closed state on page-in; G8 `HorseJump`
+  (new game) `CheckForConnectingJumps` on page-in (HorseJump lots are pinned today). Food trucks skip a born lot's wide parking
+  (accept). Saved roles with an absent giver: `Role.OnLoadFixUp` keeps a role whose giver comes back null (only non-standard
+  givers, role-giver lots stay loaded).

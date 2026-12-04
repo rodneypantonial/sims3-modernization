@@ -153,7 +153,7 @@ namespace Ts3Fixes
         static int UdLive(Lot lot, CloudedCore.LotFacts f, bool vacant, int r)
         {
             f.DesimClear = CloudedCore.kYes;
-            int r2 = CloudedCore.Decide(f, vacant);
+            int r2 = CloudedCore.Decide(f, vacant, VnOn());
             if (r2 != CloudedCore.kCloudable) return r2;
             string refs;
             return ClearArea(lot, "born", true, out refs) ? CloudedCore.kCloudable : r;
