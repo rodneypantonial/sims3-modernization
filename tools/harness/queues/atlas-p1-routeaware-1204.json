@@ -5,7 +5,7 @@
   "regexCases": {
     "^paged lots: probe on \\(Probe=1, FarM=250\\), 26 internal calls registered, ": {
       "match": [
-        "paged lots: probe on (Probe=1, FarM=250), 26 internal calls registered, command file atlas-cmd.txt next to the asi"
+        "paged lots: probe on (Probe=1, FarM=250), 28 internal calls registered, command file atlas-cmd.txt next to the asi"
       ],
       "noMatch": [
         "paged lots: probe on (Probe=1, FarM=250), 25 internal calls registered, command file atlas-cmd.txt next to the asi",
