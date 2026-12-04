@@ -136293,6 +136293,56 @@
         "cmd": "camera",
         "args": {
           "pos": {
+            "x": 150,
+            "y": 120,
+            "z": 150
+          },
+          "target": {
+            "x": 450,
+            "y": 0,
+            "z": 450
+          }
+        },
+        "waitS": 20,
+        "note": "low look a (added 2026-12-03 after rerun1: d0=2 at load but vetoes=0 drops=0, the D0 lots were never in view): target near corner a, camera low, looking across the world toward corner b, so far lots that are D0 are on screen and the per-frame show call (LotRenderer_Update, 0xAEB35F) reaches them: veto, drop"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.Rings.Status"
+        },
+        "waitS": 2,
+        "note": "pager counters at low look a: d0 > 0 and drops > 0 expected; d0 > 0 with vetoes 0 means the per-frame show call never reached a D0 lot (hook question), d0 0 means no lot was D0 (repro question)"
+      },
+      {
+        "cmd": "camera",
+        "args": {
+          "pos": {
+            "x": 1850,
+            "y": 120,
+            "z": 1850
+          },
+          "target": {
+            "x": 1550,
+            "y": 0,
+            "z": 1550
+          }
+        },
+        "waitS": 20,
+        "note": "low look b: target near corner b, looking back toward corner a: lots dropped at look a near corner b leave D0 and EA shows them again (shown), lots near corner a are D0 and on screen (veto, drop)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.Rings.Status"
+        },
+        "waitS": 2,
+        "note": "pager counters at low look b: shown > 0 expected once look a dropped a lot near corner b"
+      },
+      {
+        "cmd": "camera",
+        "args": {
+          "pos": {
             "x": 200,
             "y": 300,
             "z": 200
@@ -136484,6 +136534,12 @@
         },
         "waitS": 1,
         "note": "block source harness-test on"
+      },
+      {
+        "cmd": "auto_dialog",
+        "waitS": 2,
+        "optional": true,
+        "note": "close an EA dialog that popped up during the first save (rerun2 12-03: an opportunity offer blocked save_game with 'close the open dialog before saving')"
       },
       {
         "cmd": "save_game",
