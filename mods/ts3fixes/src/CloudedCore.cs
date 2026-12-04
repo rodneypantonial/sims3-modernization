@@ -20,7 +20,8 @@ namespace Ts3Fixes
         // 7 (2026-12-05): Houseboat + Gangway pins, CheckAfterReplay
         // 8 (2026-12-05): ArchTwins (architecture-made Stairs / Pool paired with the layer copy at the same spot)
         // 9 (2026-12-05): HiddenNow (native-only objects counted as they are now, never above the page-in count)
-        public const int kApiVersion = 10;
+        // 11 (2026-12-05): UntaggedVenue rule (docs/370 §43.4)
+        public const int kApiVersion = 11;
 
         public const int kNo = 0, kYes = 1, kUnknown = -1;
 
@@ -31,6 +32,8 @@ namespace Ts3Fixes
             public int Residential = kUnknown, Occupied = kUnknown, HouseholdProperty = kUnknown, Houseboat = kUnknown;
             public int SimsOn = kUnknown, HouseholdNear = kUnknown, CameraNear = kUnknown, SimRefers = kUnknown;
             public int PurchasableVenue = kUnknown, FutureWorld = kUnknown, TombOrShell = kUnknown;
+            // non-residential lot with no venue sub type: EA's Lot.PostWorldLoad counts its objects for the venue type (docs/370 §43.4)
+            public int UntaggedVenue = kUnknown;
             // a role giver, situation or service request points at the lot with no Sim present (tourists are RoleTourist roles)
             public int ScriptRefers = kUnknown;
             public int Objects = -1;              // -1 = unknown
@@ -43,13 +46,13 @@ namespace Ts3Fixes
         public const int kCloudable = 0, kUnknownFact = 1, kWorldLot = 2, kNoHousehold = 3, kActive = 4, kHome = 5,
             kHouseholdProperty = 6, kHouseboat = 7, kSimsOn = 8, kHouseholdNear = 9, kCameraNear = 10, kSimRefers = 11,
             kFutureWorld = 12, kResidential = 13, kOccupied = 14, kPurchasable = 15, kTombOrShell = 16, kPinned = 17, kNoObjects = 18,
-            kScriptRefers = 19, kReasonCount = 20;
+            kScriptRefers = 19, kUntaggedVenue = 20, kReasonCount = 21;
 
         static readonly string[] sNames = { "cloudable", "unknown fact", "world lot", "active household unknown", "active lot",
             "household home", "household property", "houseboat", "a Sim is on the lot", "near a household Sim", "near the camera",
             "a Sim refers to the lot", "future world", "residential (story progression needs it)", "a household lives here",
             "purchasable venue type", "tomb room or apartment shell", "pinned object", "no objects",
-            "a role, situation or service refers to the lot" };
+            "a role, situation or service refers to the lot", "untagged venue type (counted from objects at world load)" };
 
         public static string Name(int reason) { return reason >= 0 && reason < sNames.Length ? sNames[reason] : "reason " + reason; }
 
@@ -145,8 +148,8 @@ namespace Ts3Fixes
             // order: identity, household and Sims first (the household exemption), then world state, then the lot's contents
             if (f.WorldLot != kNo) return f.WorldLot == kYes ? kWorldLot : kUnknownFact;
             if (f.HouseholdKnown != kYes) return f.HouseholdKnown == kNo ? kNoHousehold : kUnknownFact;
-            int[] rule = { kActive, kHome, kHouseholdProperty, kHouseboat, kSimsOn, kHouseholdNear, kCameraNear, kSimRefers, kScriptRefers, kFutureWorld, kResidential, kOccupied, kPurchasable, kTombOrShell };
-            int[] val = { f.ActiveLot, f.HouseholdHome, f.HouseholdProperty, f.Houseboat, f.SimsOn, f.HouseholdNear, f.CameraNear, f.SimRefers, f.ScriptRefers, f.FutureWorld, f.Residential, f.Occupied, f.PurchasableVenue, f.TombOrShell };
+            int[] rule = { kActive, kHome, kHouseholdProperty, kHouseboat, kSimsOn, kHouseholdNear, kCameraNear, kSimRefers, kScriptRefers, kFutureWorld, kResidential, kOccupied, kPurchasable, kUntaggedVenue, kTombOrShell };
+            int[] val = { f.ActiveLot, f.HouseholdHome, f.HouseholdProperty, f.Houseboat, f.SimsOn, f.HouseholdNear, f.CameraNear, f.SimRefers, f.ScriptRefers, f.FutureWorld, f.Residential, f.Occupied, f.PurchasableVenue, f.UntaggedVenue, f.TombOrShell };
             for (int i = 0; i < rule.Length; i++)
             {
                 if (rule[i] == kResidential && val[i] == kYes && vacantLater && f.Occupied == kNo) continue;  // vacant home: later
@@ -167,8 +170,8 @@ namespace Ts3Fixes
             if (f == null) { r.Add(kUnknownFact); return r; }
             if (f.WorldLot != kNo) { r.Add(f.WorldLot == kYes ? kWorldLot : kUnknownFact); return r; }
             if (f.HouseholdKnown != kYes) { r.Add(f.HouseholdKnown == kNo ? kNoHousehold : kUnknownFact); return r; }
-            int[] rule = { kActive, kHome, kHouseholdProperty, kHouseboat, kSimsOn, kHouseholdNear, kCameraNear, kSimRefers, kScriptRefers, kFutureWorld, kResidential, kOccupied, kPurchasable, kTombOrShell };
-            int[] val = { f.ActiveLot, f.HouseholdHome, f.HouseholdProperty, f.Houseboat, f.SimsOn, f.HouseholdNear, f.CameraNear, f.SimRefers, f.ScriptRefers, f.FutureWorld, f.Residential, f.Occupied, f.PurchasableVenue, f.TombOrShell };
+            int[] rule = { kActive, kHome, kHouseholdProperty, kHouseboat, kSimsOn, kHouseholdNear, kCameraNear, kSimRefers, kScriptRefers, kFutureWorld, kResidential, kOccupied, kPurchasable, kUntaggedVenue, kTombOrShell };
+            int[] val = { f.ActiveLot, f.HouseholdHome, f.HouseholdProperty, f.Houseboat, f.SimsOn, f.HouseholdNear, f.CameraNear, f.SimRefers, f.ScriptRefers, f.FutureWorld, f.Residential, f.Occupied, f.PurchasableVenue, f.UntaggedVenue, f.TombOrShell };
             for (int i = 0; i < rule.Length; i++)
             {
                 if (rule[i] == kResidential && val[i] == kYes && vacantLater && f.Occupied == kNo) continue;

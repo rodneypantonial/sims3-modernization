@@ -188,6 +188,7 @@ namespace Ts3Fixes
                         added++;
                         sCbMarkClasses[lot.LotId] = st.Classes; sCbMarkLv[lot.LotId] = st.Lv;
                         if (added <= kCbRefusedLines) CbDiag("cloudedborn: marked lot=0x" + lot.LotId.ToString("X16") + " objects=" + st.Count + " random=" + st.Rand + " classes " + CloudedCore.ClassList(st.Classes));
+                        if (lot.LotType != LotType.Residential) CbDiag("cloudedborn: marked-venue lot=0x" + lot.LotId.ToString("X16") + " sub=" + lot.CommercialLotSubType + " type=" + lot.GetMetaAutonomyType);   // §43.4
                     }
                 }
                 catch (Exception x) { ShortcutLog("cloudedborn: mark lot 0x" + lot.LotId.ToString("X16") + " threw " + x.GetType().Name + " (stays loaded)"); }
@@ -597,7 +598,10 @@ namespace Ts3Fixes
             if (lot != null)
             {
                 // EA's post-load step (LotManager.PostLoadLot) after init, so the world file's own mailbox / trash can are seen
-                try { lot.EnsureLotObjects(); lot.UpdateVirtualResidentialSlots(); lot.UpdateCachedValues(true); lot.MakeLotMetricsDirty(); lot.RefreshObjectCaches(); CbMailboxFixup(lot); }
+                try { lot.EnsureLotObjects(); lot.UpdateVirtualResidentialSlots(); lot.UpdateCachedValues(true); lot.MakeLotMetricsDirty(); lot.RefreshObjectCaches(); CbMailboxFixup(lot);
+                      // §43.4: a list from a build before the UntaggedVenue pin may still birth an untagged lot; EA's world-load venue
+                      // count ran on 0 objects, so recount it now that they are in (idempotent public-meta add)
+                      if (lot.LotType != LotType.Residential && lot.CommercialLotSubType == CommercialLotSubType.kCommercialUndefined) { lot.CalculateMetaAutonomyTypeAndConsiderAddingToPublicMetaObjects(); CbDiag("cloudedborn: untagged recount lot=0x" + id.ToString("X16") + " type " + lot.GetMetaAutonomyType); } }
                 catch (Exception x) { DiagLine("cloudedborn: recompute lot=0x" + id.ToString("X16") + " threw " + x.GetType().Name); }
             }
             // without the random fruit, as the mark recorded it (docs/370 §16), and without the kept script spawns (§17)

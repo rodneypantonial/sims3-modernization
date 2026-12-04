@@ -1474,4 +1474,7 @@ queue `clouded-all-gape3-1205` (SV/BP/IP collect-all, dry-run clean, not armed).
   end the flowers' lifespan). Exact rules would need world-start owner ids and household-switch / winter event times recorded by the
   StartupComplete hook (next step). Offline scan: IP 38 class lists vs 32 hooks; only `TreasureChestEP10Land/Water` disagree (3 lots
   each); the queue forbids every other `cloudedhooks: disagree`.
-- **Lever 1 cherry-pick:** `gaps/lever1-venues-1205` has no fix for untyped community lots yet (docs + switch only): nothing picked.
+- **Lever 1 cherry-pick (5f5b878bc):** `Lot.PostWorldLoad` gives a non-residential lot without a venue sub type its type from an
+  object count; born it counts 0 (`MiscellaneousExpectingPeople`, never recounted). Picked: such lots stay loaded at the mark
+  (`UntaggedVenue`, CloudedCore api 11), a recount after page-in for lists from older builds, `marked-venue ... sub=` log, scan rule
+  `untagged venue type`. Lever 1's §43 text stays on its branch.
