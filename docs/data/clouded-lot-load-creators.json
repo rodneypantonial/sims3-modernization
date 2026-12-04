@@ -1,5 +1,5 @@
 {
- "doc": "docs/370 §36",
+ "doc": "docs/370 §36 (per-pack pass §36.5)",
  "edition": "Steam 1.67 TS3W.exe sha256 10b2423e...0609; managed = Steam 1.67 script DLLs",
  "date": "2026-12-05",
  "rules": {
@@ -8,7 +8,8 @@
   "engine-only": "created by a lot manager, never stored in the layer; keep",
   "script-recreate": "EA script re-creates or fixes it after load; skip on a born lot and replay on the lot's objects after page-in (docs/370 §27)",
   "spawn-beside": "script spawn at load or live-mode entry, not lot content; keep beside the layer (docs/370 §17, §22)",
-  "pin": "never cloud the lot"
+  "pin": "never cloud the lot",
+  "ensure": "Lot.EnsureLotObjects creates a placeholder on a born lot (count sees no layer objects); destroy unused placeholders before page-in, re-run the ensure after script init"
  },
  "hooks": [
   {
@@ -65,6 +66,13 @@
    "detect": "world type / marker type",
    "replayedByPageIn": false,
    "rule": "pin on future worlds; seasonal RP; targets paged in first",
+   "verified": true
+  },
+  {
+   "hook": "H9 ensure-by-interface (Lot.EnsureLotObjects, Lot.cs:6368/6453)",
+   "detect": "IMailbox, IResidentialTrashCan, IResidentialHouseboatTrashCan, IHelm, IPostBox, IResortFrontDesk, SeasonalLotMarker, houseboat jig",
+   "replayedByPageIn": true,
+   "rule": "ensure",
    "verified": true
   }
  ],
@@ -313,6 +321,204 @@
    "verified": false,
    "notes": "I-660-19: first candidate a Sim or Sim-carried object; second the live-mode stone before AddToWorld",
    "hook": "unknown (fails closed)"
+  },
+  {
+   "class": "IMailbox (MailboxColonial / MailboxFuture / MailboxHouseboat)",
+   "pack": "base, ITF, IP",
+   "creator": "Lot.EnsureLotObjects Lot.cs:6436",
+   "trigger": "LotManager.PostLoadLot LotManager.cs:921 after each lot load; SetLotType, Bulldoze, import, MailboxWall delete",
+   "pairingKey": "none",
+   "rule": "ensure",
+   "verified": true,
+   "notes": "residential 1; future base camp 1; other commercial 0 (extras destroyed)",
+   "hook": "H9"
+  },
+  {
+   "class": "IResidentialTrashCan / IResidentialHouseboatTrashCan",
+   "pack": "base, WA, University, ITF, IP",
+   "creator": "Lot.EnsureLotObjects Lot.cs:6437-6438",
+   "trigger": "as above",
+   "pairingKey": "none",
+   "rule": "ensure",
+   "verified": true,
+   "notes": "residential, base camp, dorm/frat/sorority, resort: 1; houseboat uses the houseboat can",
+   "hook": "H9"
+  },
+  {
+   "class": "IHelm + houseboat jig",
+   "pack": "IP",
+   "creator": "Lot.EnsureLotObjects Lot.cs:6439; EnsureHouseboatJigOnLot",
+   "trigger": "as above, houseboat lots with EP10",
+   "pairingKey": "none",
+   "rule": "ensure",
+   "verified": true,
+   "notes": "houseboat lots also pinned (Houseboat/Gangway, H7)",
+   "hook": "H9"
+  },
+  {
+   "class": "IPostBox (PostBoxJobBoard / jobBoardDorms)",
+   "pack": "WA, University",
+   "creator": "Lot.EnsureLotObjects Lot.cs:6440",
+   "trigger": "as above, base camp / dormitory / fraternity / sorority",
+   "pairingKey": "none",
+   "rule": "ensure",
+   "verified": true,
+   "notes": "",
+   "hook": "H9"
+  },
+  {
+   "class": "IResortFrontDesk (FrontDesk)",
+   "pack": "IP",
+   "creator": "Lot.EnsureLotObjects Lot.cs:6441",
+   "trigger": "as above, resort lots",
+   "pairingKey": "none",
+   "rule": "ensure",
+   "verified": false,
+   "notes": "at least 1, extras never destroyed; not yet seen on a born lot",
+   "hook": "H9"
+  },
+  {
+   "class": "SeasonalLotMarker (festival)",
+   "pack": "Seasons",
+   "creator": "Lot.EnsureLotObjects Lot.cs:6444; PostWorldLoad SeasonalLotMarker.cs:1172",
+   "trigger": "festival lots; PWI",
+   "pairingKey": "none",
+   "rule": "ensure + script-recreate (UpdateSeason)",
+   "verified": true,
+   "notes": "also IHasWorldBuilderData (H2)",
+   "hook": "H9"
+  },
+  {
+   "class": "ObjectSpawner subclasses",
+   "pack": "all packs",
+   "creator": "ObjectSpawner.PostWorldInit ObjectSpawner.cs:330; CheckAllObjectSpawnersPlacement :677",
+   "trigger": "PWI (vacation pre-spawn)",
+   "pairingKey": "none",
+   "rule": "spawn-beside",
+   "verified": true,
+   "notes": "Queries.GetObjects<ObjectSpawner> misses born-lot spawners",
+   "hook": "H3"
+  },
+  {
+   "class": "ITreasureSpawnableObject / IPartOfCookingProcess / IDataDrivenObject / IHasFootprintOnWorldLot / IArtPedestal",
+   "pack": "all packs",
+   "creator": "TreasureSpawnPoint.PostWorldInit :245; CookingProcess.PostWorldRecipeCheck :555; GameObject.ValidateDataDrivenObjects :6219; FixupObjectsWithFootprintsOnWorldLot :6277; UberBoxPedestal.AdoptObjects :115",
+   "trigger": "PWI",
+   "pairingKey": "none",
+   "rule": "script-recreate",
+   "verified": true,
+   "notes": "classifier keys on the enumerated interface (docs/370 §36.5.2)",
+   "hook": "H3"
+  },
+  {
+   "class": "Urnstone (graveyards, mausoleums)",
+   "pack": "base, Supernatural",
+   "creator": "SimDescription.Find SimDescription.cs:6293; GameStates.PostLoadEditTownFixup :2361; Urnstone.HandleWorldBuilderDeaths :3359",
+   "trigger": "lookups by loaded urnstone",
+   "pairingKey": "none",
+   "rule": "pin",
+   "verified": true,
+   "notes": "dead Sims on a born lot are not found until page-in",
+   "hook": "H7"
+  },
+  {
+   "class": "TimePortal",
+   "pack": "ITF",
+   "creator": "TimePortal.PostWorldInit :2093, random community lot :2329",
+   "trigger": "PWI (membership inferred) + timer",
+   "pairingKey": "none",
+   "rule": "spawn-beside",
+   "verified": true,
+   "notes": "pick must skip born lots",
+   "hook": "H6"
+  },
+  {
+   "class": "CauseEffectService / FutureDescendantService",
+   "pack": "ITF",
+   "creator": "PostFutureWorldLoadProcess CauseEffectService.cs:633; FutureDescendantService.cs:1733/:1860",
+   "trigger": "future world live mode",
+   "pairingKey": "none",
+   "rule": "pin",
+   "verified": true,
+   "notes": "PIN on future worlds",
+   "hook": "H8"
+  },
+  {
+   "class": "HoverTrain / HoverTrainStation / TubeElevator",
+   "pack": "ITF",
+   "creator": "ICanExistNotOnLot; RabbitHole + IHasWorldBuilderData; TubeElevator.PostWorldInit :573",
+   "trigger": "world start",
+   "pairingKey": "none",
+   "rule": "pin / script-recreate",
+   "verified": true,
+   "notes": "",
+   "hook": "H7"
+  },
+  {
+   "class": "Shell doors (BuildableShell / ShellWithDoor / HybridShellWithDoorAndRabbitHole)",
+   "pack": "Late Night",
+   "creator": "BuildableShell.PlaceDoor :599; PostLoadFixup ShellWithDoor.cs:16, Hybrid :97",
+   "trigger": "PWI / placement",
+   "pairingKey": "none",
+   "rule": "pin",
+   "verified": true,
+   "notes": "apartments and penthouses",
+   "hook": "H7"
+  },
+  {
+   "class": "Store OnObjectPlacedInLot subscribers (ChocolateFountain, DeepFryerVegas, FruitVeggieStand, IceCreamMaker, IndustrialOven, VoodooDoll)",
+   "pack": "store",
+   "creator": "World.OnObjectPlacedInLotEventHandler in OnStartup (ChocolateFountain.cs:1469, IndustrialOven.cs:1922, FruitVeggieStand.cs:609)",
+   "trigger": "per object",
+   "pairingKey": "none",
+   "rule": "world-file",
+   "verified": true,
+   "notes": "self-replaying",
+   "hook": "H4"
+  },
+  {
+   "class": "Wild horses, unicorns, strays, NPC animals, NPC shows, SimFest, paparazzi",
+   "pack": "Pets, Showtime, Late Night",
+   "creator": "WildHorses.FindGoodLot :285; UnicornPool.StartSpawnAlarm :275; StrayPets.StrayPetHelper :126; NPCAnimal.GetRandomLotToVisit :530; NPCShowManager.CreateNPCTipsPerformer :107; SimFestManager.Startup :22; RolePaparazzi :402",
+   "trigger": "live lot picks",
+   "pairingKey": "none",
+   "rule": "spawn-beside",
+   "verified": true,
+   "notes": "picks should skip born lots",
+   "hook": "H6"
+  },
+  {
+   "class": "Zombie dance stereo",
+   "pack": "Supernatural",
+   "creator": "Lot.AddZombieDanceStereo Lot.cs:6219 from UpdateNumZombiesOnLot :8406",
+   "trigger": "live (full moon)",
+   "pairingKey": "none",
+   "rule": "spawn-beside",
+   "verified": true,
+   "notes": "",
+   "hook": "H6"
+  },
+  {
+   "class": "UnchartedIslandMarker (hidden islands)",
+   "pack": "IP",
+   "creator": "IHasWorldBuilderData; GetRandomLotWithDiscoveryType :422",
+   "trigger": "world start / discovery",
+   "pairingKey": "none",
+   "rule": "script-recreate",
+   "verified": true,
+   "notes": "discovery pick should skip born lots",
+   "hook": "H2"
+  },
+  {
+   "class": "Ley lines, lighthouse",
+   "pack": "Supernatural, IP",
+   "creator": "no script class found (grep)",
+   "trigger": "world file / engine",
+   "pairingKey": "none",
+   "rule": "world-file",
+   "verified": false,
+   "notes": "inferred",
+   "hook": "none (layer object)"
   }
  ]
 }

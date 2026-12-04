@@ -990,6 +990,12 @@ does not know pins the lot (fails closed). EP, store and mod CC types get the ru
 | H6 | manager list with a lot pick (`ObjectSpawner` subclasses, `TrySpawn*` on a random community lot: `WeatherStone`, `TimePortal`; `WildHorsePool`) | base `ObjectSpawner`; static spawn on a lot pick | n/a (runs live) | spawner lots: §27 conditions; spawns on a born lot: SPAWN; lot picks should skip born lots |
 | H7 | lot-bound or cross-lot identity (`ICanExistNotOnLot`, `Houseboat`/`Gangway`, `RabbitHole`, `IRoleGiver`, `Vehicle`, `BikeRack`, `TombRoomMarker`, `ElevatorInterior`/`BuildableShell`, venues, NPC homes) | interface / base type | partly | PIN (§27 list) |
 | H8 | live-mode or future-world lot passes (`CauseEffectService`, `FutureDescendantService`, `SeasonalLotMarker.UpdateSeason`, `PlaceLotWizardCheck`, `WaitForLotLoad`) | world type / marker type on the lot | no | PIN on future worlds; seasonal markers RP; target lots paged in first |
+| H9 | ensure-by-interface: `Lot.EnsureLotObjects` (`Lot.cs:6368`, per type `:6453`) counts the lot's objects of an interface and creates (or destroys) to a target count, by lot type (§36.5.1) | type implements `IMailbox`, `IResidentialTrashCan`, `IResidentialHouseboatTrashCan`, `IHelm`, `IPostBox`, `IResortFrontDesk`, or is `SeasonalLotMarker` / the houseboat jig | yes: `CbPageIn` runs it after script init (§13.2, §14.3) | WF for the layer copy; the born-lot placeholder EA makes is ENSURE: destroy unused before page-in, re-run after init |
+
+H3 detection by target type (§36.5.2): a world-start initializer reaches lot objects through `Queries.GetObjects<T>()`, so a born
+lot's objects of `T` are skipped at world start and need the replay; the classifier keys on `T` (often an interface, e.g.
+`ITreasureSpawnableObject`, `IPartOfCookingProcess`, `IDataDrivenObject`, `IHasFootprintOnWorldLot`, `IArtPedestal`), not on the
+class that declares the initializer.
 
 ### 36.1 Native lot load (who makes objects)
 
@@ -1067,6 +1073,119 @@ code adds to `lot +0x14` is not traced.
 1. I-660-17: layer twin ids equal the pre-create record ids (native record dump at page-in).
 2. I-660-18: the IP unpaired `Stairs` have no record; rerun9 ip `unpaired` names.
 3. I-660-19: identity of the hidden objects (dump the lot vector: vtable, proxy, Sim flag).
-4. I-660-20: the `PostWorldInitializers` XML membership and order (extract the resource from the game package).
-6. Per-pack coverage (Into the Future, University, Seasons festivals, Supernatural, Pets, Showtime, Late Night apartments and subway, Island Paradise resorts/caves/islands, World Adventures tombs, Ambitions service lots): the sweep covered every DLL by hook (§36.2), but no per-pack pass by world type yet; see `docs/handoff/gaps-a-catalogue-1205.md`.
-5. I-660-21: whether page-in runs `OnLoad`/`OnStartup` like a world load. `RabbitHoleDoorJig` and the per-object creators above depend on it, and so does `sGameLoadedFromWorldFile` at page-in time.
+4. I-660-20: the `PostWorldInitializers` XML membership and order. Base game to EP8 now read from NRaas `OriginalPostWorldInitializers.xml` (§36.5.0, V-660-13); EP9-EP11 members (University, Island Paradise, Into the Future) still need the resource from the game package.
+6. Per-pack coverage: done in §36.5 (static). Open: I-660-22..27.
+5. I-660-21: whether page-in runs `OnLoad`/`OnStartup` like a world load. `RabbitHoleDoorJig` and the per-object creators above depend on it, and so does `sGameLoadedFromWorldFile` at page-in time. Partly answered by §14.3: the page-in binds proxies and the script init (`ScriptProxy.PostLoad`: `OnLoad`, `PlaceObjectOnLot`, `OnStartup`) runs in the next simulate pass [inferred there from Atlas docs/023 §9.8.2].
+
+### 36.5 Per-pack pass by world type (2026-12-05, static, nothing built)
+
+Sources: the decompiled Steam 1.67 script DLLs (Sims3GameplaySystems, Sims3GameplayObjects, Sims3StoreObjects; every EP and SP is
+in these three), scanned by hook family rather than by class: static world-start methods, instance `OnStartup`/`OnLoad`/
+`OnCreation` overrides, `World.On*EventHandler` subscribers, `Queries.GetObjects<T>` targets inside world-start methods,
+`LotManager.AllLots` walks and random lot picks, and `IsFutureWorld` / `IsUniversityWorld` / vacation gates. Ledger: V-660-13..18,
+I-660-22..27.
+
+#### 36.5.0 The initializer list (H3 membership)
+
+The NRaas source tree carries a copy of EA's `PostWorldInitializers` XML (`OriginalPostWorldInitializers.xml`, 188 `init` entries,
+product tags up to EP08; read and cited, not copied). It confirms for base game to Seasons [V-660-13]: `WorldBuilderData.StartupBegin`
+first, `StartupComplete` near the end; `LotManager.PostWorldLoad` (8th); `Mailbox.OnPostWorldLoad`; the 25 `Services.*.Create`;
+`LotManager.CleanupObjectsNotOnLot`; `GameObject.PostWorldLoadDeleteInvalidObjects`; `ObjectSpawner.CheckAllObjectSpawnersPlacement`
+then `ObjectSpawner.PostWorldInit`; `TombRoomManager.PostWorldStartup`; `SeasonalLotMarker.PostWorldLoad`; `WeatherStone.PostWorldInit`;
+`RabbitHole.NukeZombieRabbitHoles`. It has no EP9-EP11 entries (`TimePortal`, `TubeElevator`, `CauseEffectService`,
+`ImprovedProtestSituation`, `NPCMermaidManager.Startup`, `TreasureChestEP10.StartUp`), so their membership stays inferred (I-660-22).
+`Lot.EnsureAllLotObjects` (`Lot.cs:6342`) and `WorldBuilderData.RemoveDataForDeletedObjects` (`WorldBuilderData.cs:526`, drops
+world-builder data of every object guid without a proxy) have no C# caller and are not in the list [verified]; the second would
+erase a born lot's world-builder data if anything ran it during a born game (I-660-23).
+
+#### 36.5.1 H9: the ensure set ("mailbox-like"), by lot type
+
+`Lot.EnsureLotObjects(bRecheck, import)` (`Lot.cs:6368`) is run by `LotManager.PostLoadLot` (`LotManager.cs:921`) after each lot
+load, by `Lot.SetLotType` (`:3563`), `Bulldoze` (`:6599`), lot import (`:8730`), Edit Town placement and `MailboxWall` delete
+(`MailboxWall.cs:170`) [verified]. Per lot type it ensures [verified, `Lot.cs:6368-6447`]:
+
+| Lot type (pack) | Ensured interface: instance, count |
+|---|---|
+| Residential (base) | `IMailbox` `MailboxColonial` 1 (not a post box); `IResidentialTrashCan` `TrashcanOutdoor` 1 |
+| Residential, future world (ITF) | `MailboxFuture` 1, `trashcanOutdoorFuture` 1 |
+| Residential houseboat (IP) | `MailboxHouseboat` 1, `IHelm` `Helm` 1, `IResidentialHouseboatTrashCan` 1, outdoor trash 0, houseboat jig (`EnsureHouseboatJigOnLot`) |
+| Base camp (WA), dormitory, fraternity, sorority (University) | trash can 1; `IPostBox` 1: `PostBoxJobBoard`, dorm `jobBoardDorms` |
+| Future base camp (ITF) | mailbox 1, trash can 1 |
+| Resort (IP) | trash can 1; `IResortFrontDesk` `FrontDesk` at least 1 (never destroys extras) |
+| Festival (Seasons) | `SeasonalLotMarker` 1 |
+| Other commercial | none (counts 0, so extra mailboxes / trash cans / post boxes are destroyed) |
+
+Rule: on a born lot the count sees no layer objects, so EA creates a placeholder (§13.2 saw mailbox + trash can); the page-in
+already removes unused placeholders and re-runs the ensure after script init (§13.2, §14.3). The resort desk, helm, houseboat jig
+and festival marker have the same mechanism and the same fix [inferred: not seen in a run, no IP/Seasons festival lot was born yet].
+Note the destroy branch: a commercial lot whose layer holds a mailbox loses it only when the ensure runs after its layer is in.
+
+#### 36.5.2 H3 targets: types the world-start initializers enumerate
+
+A world-start initializer sees only loaded objects, so each `T` below is skipped on a born lot and must be replayed (RP) at page-in or
+the lot pinned. From the static hook bodies (one level of same-file callees) [verified unless marked]:
+
+| `T` (enumerated) | Initializer (file:line) | Effect | Rule |
+|---|---|---|---|
+| `ObjectSpawner` (all spawner subclasses: pets, seasons, IP marine, ITF cause-effect) | `ObjectSpawner.PostWorldInit` `:330` (vacation pre-spawn rolls); `CheckAllObjectSpawnersPlacement` `:677` | spawns, placement flag | SPAWN / RP placement flag |
+| `ITreasureSpawnableObject`, `TreasureSpawnPoint` | `TreasureSpawnPoint.PostWorldInit` `:245` | destroys duplicate treasure | RP |
+| `IPartOfCookingProcess` | `CookingProcess.PostWorldRecipeCheck` `:555` | recipe validity | RP |
+| `IDataDrivenObject` | `GameObject.ValidateDataDrivenObjects` `:6219` | destroys invalid data objects | RP |
+| `IHasFootprintOnWorldLot` | `GameObject.FixupObjectsWithFootprintsOnWorldLot` `:6277` | hidden flags | RP |
+| `IArtPedestal` | `UberBoxPedestal.AdoptObjects` `:115` | interactions on displayed object | RP |
+| `Urnstone` (graveyards, mausoleums, SN) | `SimDescription.Find` `:6293`, `GameStates.PostLoadEditTownFixup` `:2361` | dead Sims are found only through loaded urnstones | H7 PIN (already) |
+| `Plant`/`Soil`, `PetToy`, `HotTubBasin`, `FirefighterPoleRim`, `Book`, `PetFood`, `Scrap`, `RabbitHole` | `CleanupGardeningObjects` `:3000`, `ClearInvalidToys` `:216`, `CleanupMissingHottubBasins` `:11`, `CleanupOrphanedRims` `:36`, `DeleteBadWorldbuilderBooks` `:256`, `PetFoodFixup` `:122`, `PostLoadWorldFixup` `:203`, `NukeZombieRabbitHoles` `:4932` | destroy orphans; partners sit on the same lot | RP (born lots are whole, so no false orphan) |
+| `Counter`, `BarProfessional`, `PoolBar`, `Crib`, `TV`, `StereoCommunity`, `MinorPetBirdLarge`, `VelvetRopes`, `BikeRack`, `ParkingSpace`, `MooringPost`, `Vehicle`, `FishTank`, `DigitalFishTank`, `HoloGraphicPlantObject`, `ClothingPedestal`, `BuffetTable`, `SculptingStation`, `KeystonePanel`, `HorseJump`, `SeasonalLotMarker`, `TableEnd` (bed) | their PostWorld*/PostLoad* (§36.2) | state, slots, portals, adventure reset | RP (§27 list) |
+| `GameObject` (every object) | `RoutingComponent.PostWorldLoad` `:1140`, `ValidateAllReferenceListsAndUseLists` `:6240`, `LotManager.CleanupObjectsNotOnLot` `:2631` | routing init; prunes reference lists to missing objects; world-lot strays | RP; a loaded object's reference to a born-lot object is pruned (the mark refuses lots with refs) [inferred] |
+
+#### 36.5.3 Per pack
+
+| Pack | Feature | Entry (file:line) | Hook | Rule | Page-in replays | V/I |
+|---|---|---|---|---|---|---|
+| ITF | Oasis Landing world gate | `GameUtils.IsFutureWorld` in `CauseEffectService.PostWorldInit` `:389` (Sims only), `PostFutureWorldLoadProcess` `:633` (`AllLots` `:670`, creates sky VFX holder `:686`) | H8 | PIN on future worlds | no | V |
+| ITF | future descendants' homes | `FutureDescendantService.BuildAvailableLotLists` `:1733`, random commercial lot `:1860` | H6/H8 | born lots out of the pick, or PIN future worlds | no | V |
+| ITF | time portal | `TimePortal.PostWorldInit` `:2093`, random community lot `:2329` | H6 | SPAWN; pick skips born lots | no | V (PWI membership I) |
+| ITF | hover train, stations, tube elevators | `HoverTrain` (`ICanExistNotOnLot`), `HoverTrainStation` (`RabbitHole`, `IHasWorldBuilderData`), `TubeElevator.PostWorldInit` `:573` | H7, H2, H3 | PIN / PIN / RP | partly | V |
+| ITF | plumbots, bot station | Sims; `BotMakingStation` `OnStartup` | Sims refuse the mark; H4 | WF | yes | V |
+| ITF | future mailbox / trash, future base camp | `Lot.cs:6368` | H9 | ENSURE | yes | V |
+| University | dorm, fraternity, sorority lots | `Lot.cs:6368` (`jobBoardDorms`, trash) | H9 | ENSURE | yes | V |
+| University | dorm mailboxes | `Mailbox.OnPostWorldLoad` `:2366` (University world type branch) | H3 | RP (`CbMailboxFixup`) | yes | V |
+| University | campus rabbit holes, ServoBot arena | `RabbitHole`; `ServoBotArena : ShowVenue` | H7 | PIN | partly | V |
+| University | orientation, protests, mascot | `OrientationSituation.PostWorldLoad` `:282`, `ImprovedProtestSituation.PostWorldLoad` `:2652`, `MascotIntroSituation.PostWorldInit` `:448` | H3 (alarms) | situations start live; protest banners created live | n/a | V (PWI membership I) |
+| Seasons | festival lots | `Lot.cs:6444` ensures `SeasonalLotMarker`; `SeasonalLotMarker.PostWorldLoad` `:1172`; marker is `IHasWorldBuilderData` | H9, H3, H2 | ENSURE + RP `UpdateSeason` | yes | V |
+| Seasons | holiday lights, leaves, snow | `HolidayHouseLights.PostLoadInit` `:346` (`GetValidLots` `:430`); `SeasonsManager.DropLeaves` `:2344` (native per lot id) | H8 | engine per-lot call; a born lot misses one leaf/lights tick [inferred: cosmetic] | no | V / I |
+| Seasons | gnomes, umbrellas, wildflowers | `SeasonalGnome.PostWorldInit` `:19`, `Umbrella.StartUp` `:994`, `Wildflower.PostWorldInit` `:308` | H3 | listeners only, no lot objects | n/a | V |
+| Supernatural | graveyards, mausoleum urns | `Urnstone` (§36.5.2), `Urnstone.HandleWorldBuilderDeaths` `:3359` | H7 | PIN | partly | V |
+| Supernatural | zombie dance stereo | `Lot.AddZombieDanceStereo` `:6219` from `UpdateNumZombiesOnLot` `:8406`; `ZombieDanceTimeOut.PostWorldStartup` `:38` | H6 (live), H3 | SPAWN; RP | n/a | V |
+| Supernatural | magic gnomes, evil gnome, lunar cycle | `MagicGnome*.PostWorldInit`, `EvilMagicGnomeUtil.PostWorldInit` `:59`, `LunarCycleManager.CreateLunarCycle` `:76` | H3 (alarms), H6 | gnomes go to household lots only | n/a | V |
+| Supernatural | ley lines, fairy houses | no script class for ley lines (grep); `FairyHouse` has only `OnCreation`/`OnStartup` | WF/ENG; H4 | WF | yes | I (ley line = world/engine only) |
+| Pets | wild horses, unicorns, strays, NPC animals | `WildHorses.FindGoodLot` `:285`, `UnicornPool.StartSpawnAlarm` `:275`, `StrayPets.Startup` `:69` + `StrayPetHelper` `:126`, `NPCAnimal.GetRandomLotToVisit` `:530`; `PetPoolManager.PostWorldLoadStartup` `:55` (descriptions) | H6 | SPAWN; picks skip born lots | n/a | V |
+| Pets | horse jumps, pet toys, pet food | `HorseJump.PostWorldLoadStartup` `:1316`, `PetToyCrate.ClearInvalidToys`, `PetFood.PetFoodFixup` | H3 | RP | yes (§27 path) | V |
+| Showtime | venues, stages, SimFest | `ShowVenue : RabbitHole`; `NPCShowManager.CreateNPCShows` `:82` (alarm) + `CreateNPCTipsPerformer` `:107` (`AllLots`); `SimFestManager.Startup` `:22` | H7, H6 | PIN; picks skip born lots | n/a | V |
+| Late Night | apartments, penthouses | `ShellWithDoor.PostLoadFixup` `:16`, `HybridShellWithDoorAndRabbitHole.PostLoadFixup` `:97`, `BuildableShell.PlaceDoor` `:599` (creates the shell door), `ElevatorInterior.PostWorldLoadFixup` `:937`; penthouse `MailboxWall` | H7, H3, H9 | PIN (already) | partly | V |
+| Late Night | subway, celebrity, bars, velvet ropes | subway is a `RabbitHole` (`ISubway`); `CelebrityManager.PostWorldLoad` `:710` (Sims only); `RolePaparazzi` lot pick `:402`; `BarProfessional`, `PoolBar`, `VelvetRopes` | H7, H6, H3 | PIN / skip born / RP | partly | V |
+| Island Paradise | resorts | `Lot.cs:6441` front desk; `ResortManager.DailyUpdate` `:2437` (`AllLots`, live trash piles `:3696`) | H9, H8 | ENSURE; live pass skips born | partly | V |
+| Island Paradise | houseboats | `Lot.cs:6436-6439` (mailbox, helm, trash, jig); `Houseboat`/`Gangway`; `MooringPost.PostWorldLoadFixup` `:41` | H9, H7, H3 | PIN (already) | partly | V |
+| Island Paradise | hidden islands | `UnchartedIslandMarker` (`IHasWorldBuilderData`, `GetRandomLotWithDiscoveryType` `:422`) | H2, H6 | RP; discovery pick skips born | yes | V |
+| Island Paradise | dive lots, mermaids, treasure | `NPCMermaidManager.Startup` `:290` (alarm, requests on lot entry); `TreasureSpawnPoint`, `TreasureChestEP10.StartUp` `:388` (listener), `MarineLifeSpawner.GameplayInit` `:163` (data) | H6, H3 | Sims only; RP | n/a | V (PWI membership I) |
+| Island Paradise | lighthouse | no script class (grep); a rabbit hole or deco [inferred] | WF / H7 | WF | yes | I |
+| World Adventures | tombs, hidden rooms | `TombRoomManager.PostWorldStartup` `:985`, `TombRoomMarker` / `HiddenRoomMarker` (`IHasWorldBuilderData`), `KeystonePanel.PostWorldLoadAdventureFixup` `:215`, `TombObjectData` / `AdventureComponent` / `TreasureComponent` / `DonatableComponent` data loads | H7, H2, H3 | PIN (tomb lots) | partly | V |
+| World Adventures | base camps, rabbit holes, travel | `Lot.cs:6368` (post box, trash); `RabbitHole`; `Passport.OnWorldLoadFinished` `:995`, `MiniSimDescription.PostVacationWorldFixUp` `:761` (descriptions) | H9, H7, H5 | ENSURE / PIN / none | partly | V |
+| Ambitions | services, carpools, firefighter poles, scrap | `Services.PostWorldLoadStartup` `:101` + 25 `Services.*.Create`; `CarpoolManager.PostWorldFixup` `:928`; `FirefighterPoleRim.CleanupOrphanedRims` `:36`; `Scrap.PostLoadWorldFixup` `:203`; `ConsignmentRegister.Startup` | H3 | service NPCs only [inferred]; RP for rims/scrap | n/a / yes | V / I |
+| Generations | parties, sleeping bags, imaginary friend | `TeenParty`, `BonfireParty`, `VideoGameLANParty`, `TailgatingParty` PostLoadFixup; `SleepingBagUtil.Startup` `:31`; `OccultImaginaryFriend.PostLoadFixUp` `:1749` | H3 | situations / Sim state, no lot objects | n/a | V |
+| Store | fountain, fryer, veggie stand, ice cream, oven, voodoo doll | `World.OnObjectPlacedInLotEventHandler` subscribed in their `OnStartup` (`ChocolateFountain.cs:1469`, `IndustrialOven.cs:1922`, `FruitVeggieStand.cs:609`) | H4 | WF (self-replaying) | yes | V |
+
+#### 36.5.4 Mailbox-like items (vanilla re-creates or fixes at world or lot start), per pack
+
+- Base: mailbox, outdoor trash can (H9); `Mailbox.OnPostWorldLoad` prune (H3); orphan cleanups (soil, hot tub basin, books, data-driven objects).
+- WA: base-camp post box and trash can (H9); keystone panels reset (H3); tomb world-builder data (H2).
+- Ambitions: firefighter pole rims and scrap cleanups (H3).
+- Late Night: shell doors (`BuildableShell.PlaceDoor`), penthouse wall mailbox (H9 via `MailboxWall`), elevator portals (H3).
+- Generations: none on lot objects.
+- Pets: horse-jump links, pet toys, pet food cleanups (H3).
+- Showtime: none on lot objects (venues are rabbit holes).
+- Supernatural: zombie-dance stereo (live, `Lot.cs:6219`); urnstone-held dead Sims (H7).
+- Seasons: festival `SeasonalLotMarker` (H9) and its season item sets (H3 `UpdateSeason`).
+- University: dorm / Greek-house job boards and trash cans (H9); dorm mailbox branch (H3).
+- Island Paradise: resort front desk (H9, never destroyed), houseboat mailbox, helm, trash can and jig (H9), duplicate treasure (H3).
+- Into the Future: future mailbox and trash can (H9); time portal re-placement (H6); future-world lot pass (H8).
