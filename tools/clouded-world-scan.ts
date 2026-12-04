@@ -201,7 +201,16 @@ const GAMEPLAY = new Set(['Sims3GameplaySystems', 'Sims3GameplayObjects', 'Sims3
 export function pinLifted(key: string, wbKnown: boolean, spawnerQuiet: boolean) {
   return key === 'world builder data' ? wbKnown : ['Counter', 'Bed', 'TV', 'ParkingSpace', 'MooringPost'].includes(key) || (key === 'ObjectSpawner' && spawnerQuiet);
 }
-export function pinOf(h: Hierarchy, cls: string, wbKnown: boolean, spawnerQuiet: boolean): string | null {
+// Lever 1 (kCloudedVenues, docs/370 §43): pins the venue lever handles by destination page-in instead of a pin. Empty by the §43
+// table: rabbit holes (careers bind at world start), role givers (staff up to 30 sim-min late) stay pins.
+export const VENUE_LIFT = new Set<string>([]);
+// §43: rule 14 lifts only for tagged venue types; resorts stay (ResortManager reads the front desk and resort objects hourly)
+export const venueRuleLifted = (venue: string) => venue !== '' && venue !== 'kCommercialUndefined' && venue !== 'kEP10_Resort' && !venue.startsWith('sub ');
+export function pinOf(h: Hierarchy, cls: string, wbKnown: boolean, spawnerQuiet: boolean, venues = false): string | null {
+  const p = pinOfRaw(h, cls, wbKnown, spawnerQuiet);
+  return p !== null && venues && VENUE_LIFT.has(p) ? null : p;
+}
+function pinOfRaw(h: Hierarchy, cls: string, wbKnown: boolean, spawnerQuiet: boolean): string | null {
   const ch = h.chain(cls);
   if (!ch.length) return null;   // unknown class: not a pin by itself; reported as uncovered
   const has = (s: string) => ch.some(c => c.full.endsWith('.' + s) || c.ifaces.includes(s));
@@ -256,7 +265,7 @@ export function hooksOf(h: Hierarchy, cls: string): string[] {
 }
 
 // ---- world --------------------------------------------------------------------------------------------------------
-export type LotRow = { world: string; lot: string; kind: string; venue: string; objects: number; born: 'yes' | 'no' | 'venue?'; reason: string; uncovered: Map<string, number> };
+export type LotRow = { world: string; lot: string; kind: string; venue: string; objects: number; born: 'yes' | 'no' | 'venue?'; reason: string; bornVenues: 'yes' | 'no'; reasonVenues: string; uncovered: Map<string, number> };
 const VACATION = /^(China|Egypt|France).world$/i, FUTURE = /^(Oasis Landing|GPE8_Future).world$/i;
 export type Tuning = { commercial: string[]; residential: string[] };
 const last = (c: string) => c.split(/[.+]/).pop()!;
@@ -285,18 +294,22 @@ export function scanWorld(file: string, product: Map<bigint, string>, h: Hierarc
     const kind = all === null ? 'not decoded' : hbLot || has('Houseboat') ? 'houseboat' : has('Gangway') || has('MooringPost') ? 'dock'
       : venue === 'kEP9_Apartment' || has('BuildableShell') || has('ElevatorInterior') ? 'apartment' : has('RabbitHole') ? 'rabbit hole'
       : !cls.length ? 'empty' : !lt ? 'lot type ?' : lt.type === 0 ? 'residential' : lt.type === 1 ? 'community' : `type ${lt.type}`;
-    const pins = [...new Set(cls.map(c => pinOf(h, c, wbKnown, spawnerQuiet)).filter(Boolean))] as string[];
     const occ = script === null ? null : script.occupied.has(x.inst);
-    // CloudedCore.Decide order for the facts a file holds; Sims-on / refs / camera follow the occupied homes at a new game
-    const reason = all === null ? 'object list not decoded' : !lt ? 'lot type not decoded' : occ === null ? 'occupancy unknown'
-      : occ ? 'household lives here' : hbLot ? 'houseboat lot' : future ? 'future world' : lt.type === 1 && PURCHASABLE.has(venue) ? 'purchasable venue type'
-      : venue === 'kEP9_Apartment' || has('TombRoomMarker') ? 'tomb room or apartment shell' : pins.length ? 'pins: ' + pins.join(',')
-      : !cls.length ? 'no objects' : lt.type === 1 && lt.sub < 0 ? 'community: venue type not in this record version'
-      : lt.type === 1 && !NOT_PURCHASABLE.has(venue) ? 'community: purchasable not known for ' + venue : '';
-    const born = reason === '' ? 'yes' : reason.startsWith('community') ? 'venue?' : 'no';
+    // CloudedCore.Decide order for the facts a file holds; Sims-on / refs / camera follow the occupied homes at a new game.
+    // venues (lever 1): rule 14 off and VENUE_LIFT pins lifted, so the venue sub type no longer decides anything
+    const why = (venues: boolean) => {
+      const pins = [...new Set(cls.map(c => pinOf(h, c, wbKnown, spawnerQuiet, venues)).filter(Boolean))] as string[];
+      return all === null ? 'object list not decoded' : !lt ? 'lot type not decoded' : occ === null ? 'occupancy unknown'
+        : occ ? 'household lives here' : hbLot ? 'houseboat lot' : future ? 'future world' : lt.type === 1 && PURCHASABLE.has(venue) && !(venues && venueRuleLifted(venue)) ? 'purchasable venue type'
+        : venue === 'kEP9_Apartment' || has('TombRoomMarker') ? 'tomb room or apartment shell' : pins.length ? 'pins: ' + pins.join(',')
+        : !cls.length ? 'no objects' : venues && venueRuleLifted(venue) ? '' : lt.type === 1 && lt.sub < 0 ? 'community: venue type not in this record version'
+        : lt.type === 1 && !NOT_PURCHASABLE.has(venue) ? 'community: purchasable not known for ' + venue : '';
+    };
+    const reason = why(false), reasonVenues = why(true);
+    const born = reason === '' ? 'yes' : reason.startsWith('community') ? 'venue?' : 'no', bornVenues = reasonVenues === '' ? 'yes' : 'no';
     const uncovered = new Map<string, number>();
     if (born !== 'no') for (const c of cls) if (!covered(h, c, seen)) uncovered.set(c, (uncovered.get(c) ?? 0) + 1);
-    return { world: name, lot: '0x' + x.inst.toString(16).toUpperCase().padStart(16, '0'), kind, venue, objects: cls.length, born, reason, uncovered };
+    return { world: name, lot: '0x' + x.inst.toString(16).toUpperCase().padStart(16, '0'), kind, venue, objects: cls.length, born, reason, bornVenues, reasonVenues, uncovered };
   });
 }
 
@@ -370,6 +383,8 @@ export function selfCheck() {
   assert.equal(pinOf(h, 'Sims3.Gameplay.Objects.A.Hut', true, true), 'rabbit hole');
   assert.equal(pinOf(h, 'Sims3.Gameplay.Objects.A.Barista', true, true), 'role giver');
   assert.equal(pinOf(h, 'Sims3.Gameplay.Objects.A.Lamp', true, true), null);
+  assert.equal(pinOf(h, 'Sims3.Gameplay.Objects.A.Hut', true, true, true), 'rabbit hole');   // lever 1 keeps rabbit holes pinned (§43 D1/D2)
+  assert.equal(venueRuleLifted('kBigPark'), true); assert.equal(venueRuleLifted('kEP10_Resort'), false); assert.equal(venueRuleLifted('kCommercialUndefined'), false);
   assert.equal(covered(h, 'Sims3.Gameplay.Objects.A.StairsSpiral', new Set()), true);    // architecture by base walk
   assert.equal(covered(h, 'Sims3.Gameplay.Objects.A.Lamp', new Set()), false);
   assert.equal(covered(h, 'Sims3.Gameplay.Objects.A.Lamp', new Set(['Lamp'])), true);
@@ -459,8 +474,8 @@ if (import.meta.main) {
   for (const f of files) rows.push(...scanWorld(f, product, h, seen, await scriptFacts(readFileSync(f), atlas), tn));
   if (a.logs) calibrate(rows, a.logs.split(','), a['cal-out']);
   const esc = (s: string) => /[",]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
-  const csv = ['world,lot,kind,venue,objects,would_born,reason,uncovered_classes'].concat(rows.map(r => [r.world, r.lot, r.kind, r.venue, r.objects, r.born, r.reason,
-    [...r.uncovered].sort((x, y) => y[1] - x[1]).map(([c, n]) => `${c.split('.').pop()}x${n}`).join(';')].map(v => esc(String(v))).join(','))).join('\n') + '\n';
+  const csv = ['world,lot,kind,venue,objects,would_born,reason,uncovered_classes,would_born_venues,reason_venues'].concat(rows.map(r => [r.world, r.lot, r.kind, r.venue, r.objects, r.born, r.reason,
+    [...r.uncovered].sort((x, y) => y[1] - x[1]).map(([c, n]) => `${c.split('.').pop()}x${n}`).join(';'), r.bornVenues, r.reasonVenues].map(v => esc(String(v))).join(','))).join('\n') + '\n';
   if (a.out) writeFileSync(a.out, csv);
   // summary per world + ranked uncovered classes (lots, objects, flags)
   const agg = new Map<string, { lots: number; objs: number; worlds: Set<string> }>();
@@ -469,7 +484,7 @@ if (import.meta.main) {
     const rs = rows.filter(r => r.world === w), by = (k: string) => rs.filter(r => r.born === k).length;
     const kinds = new Map<string, number>(); rs.forEach(r => kinds.set(r.kind, (kinds.get(r.kind) ?? 0) + 1));
     const unc = new Map<string, number>(); rs.forEach(r => r.uncovered.forEach((n, c) => unc.set(c, (unc.get(c) ?? 0) + 1)));
-    console.log(`WORLD ${w} | lots ${rs.length} | born yes ${by('yes')} venue? ${by('venue?')} no ${by('no')} | kinds ${[...kinds].map(([k, n]) => `${k} ${n}`).join(', ')} | uncovered classes ${unc.size}: ${[...unc].sort((x, y) => y[1] - x[1]).slice(0, 6).map(([c, n]) => `${c.split('.').pop()} ${n}`).join(', ')}`);
+    console.log(`WORLD ${w} | lots ${rs.length} | born yes ${by('yes')} venue? ${by('venue?')} no ${by('no')} | venues lever on: born yes ${rs.filter(r => r.bornVenues === 'yes').length} (+${rs.filter(r => r.bornVenues === 'yes' && r.born !== 'yes').length} lots, +${rs.filter(r => r.bornVenues === 'yes' && r.born !== 'yes').reduce((n, r) => n + r.objects, 0)} objects) | kinds ${[...kinds].map(([k, n]) => `${k} ${n}`).join(', ')} | uncovered classes ${unc.size}: ${[...unc].sort((x, y) => y[1] - x[1]).slice(0, 6).map(([c, n]) => `${c.split('.').pop()} ${n}`).join(', ')}`);
     rs.forEach(r => r.uncovered.forEach((n, c) => { const v = agg.get(c) ?? { lots: 0, objs: 0, worlds: new Set() }; v.lots++; v.objs += n; v.worlds.add(w.replace('.world', '')); agg.set(c, v); }));
   }
   // uncovered classes grouped by gap A's hook table (only lots the offline rules would still let be born)
