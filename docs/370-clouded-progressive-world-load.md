@@ -311,3 +311,83 @@ adds `mark world .. lots [1-9]` and a page-in with `left=[1-9]`).
 | EA 1.69 parity (`clouded.cpp` is Steam 1.67 only: table rows for ~25 addresses, both DBPF vtables) | 2-3 h static RE + build + 1 EA laptop run |
 | World-file-changed refill (manual today) | ~30 min harness key + 1 run |
 | Default ON decision: correctness green on all above + the static gain (§1) | Rodney |
+
+## 12. Why rerun4 marks 0 lots, and what can be deferred (2026-12-04, static, nothing built)
+
+Rerun4 mark lines (new game, `kCloudedVacant` on, Mailbox pin lifted):
+
+| World | lots | world lot | a Sim is on the lot | a Sim refers to the lot | role, situation or service |
+|---|---|---|---|---|---|
+| Sunset Valley | 93 | 1 | 37 | 1 | 54 |
+| Bridgeport | 83 | 1 | 24 | 7 | 51 |
+
+`Decide` returns the first failing rule (`CloudedCore.cs:70-91`), so each lot is counted once, under the earliest reason.
+
+### 12.1 The 54 / 51 "role, situation or service" lots are a census bug
+
+- [verified] `Service.IsServiceRequested(lot)` returns the lot's `mLotsRequested` entry, else the virtual
+  `DefaultIsRequested()` (decompiled `Sims3GameplaySystems/Sims3.Gameplay.Services/Service.cs:307-314`, base `false` at
+  `:328-331`). Exactly two services override it to `true`: `MailCarrier` (`Sims3GameplayObjects/.../MailCarrier.cs:127-130`)
+  and `NewspaperDelivery` (`NewspaperDelivery.cs:122-125`). So `CldServiceRefers` (`CloudedCensus.cs:85-93`) answers yes
+  for **every** lot, and rule 10b refuses every lot that survives rules 1-10. The 54 / 51 are "all the rest", not real
+  references; the real role and situation counts are masked.
+- [verified] Neither service ever dispatches to a non-household lot: `MailCarrier.NeedsAssignment` (`MailCarrier.cs:106-108`)
+  and `NewspaperDelivery.NeedsAssignment` (`NewspaperDelivery.cs:107`) accept only the active actor's home, the active lot
+  or the player home lot. Those lots are household-exempt (rules 3-5) already, so ignoring the two default answers is exact.
+- [verified] Roles at the mark: on a new game `RoleManager.Load` clears `mRoles` (`Sims3GameplaySystems/Sims3.Gameplay.Roles/RoleManager.cs:46-63`)
+  and the mark runs from the world-loaded event, so the role walk adds nothing at the mark [the mark running before
+  `RoleManagerTask`'s first fill is inferred, docs/51 I-660-10].
+- [inferred, I-660-9] Situations at the mark: none or nearly none on a new game before Play; any that exist carry a Sim in
+  flight, which rule 10 already counts.
+- The same bug hits the live path: `CbScan` re-decides each born lot once a second with the same `CldScriptFact`, so a marked
+  lot would page in at once. And the in-game census (§9, rerun1: SV 21, BP 32 "role, situation or service") has it too.
+
+### 12.2 Role givers: a correctness gap the mark does not see
+
+[verified] `RoleManagerTask` fills object roles by walking `Queries.GetObjects<IRoleGiver>()` (`RoleManagerTask.cs:60`,
+`:295-298`). An `IRoleGiver` on a deferred lot is not in the world, so its role (bartender, pianist, stylist, register
+clerk, ...) is never filled: not EA-equal. The mark sees no role at a new game (12.1), and only some role-giver classes are
+pinned today (`BarProfessional`, `PoolBar`, `VelvetRopes`; `BarAdvanced` through `IHasWorldBuilderData`). Unpinned
+role givers [verified by class declaration]: `BaristaBar`, `FutureFoodSynthesizer`, `Piano`, `StylingStation`, `TattooChair`,
+`KissingBooth`, `ShowStage`, `BotShopRegister`, `ShoppingRegister`. Fix options: (a) pin any `IRoleGiver` object (one type
+test in `CldFacts`, exact, costs those lots); (b) page in a born lot whose census holds a role giver before its role window
+opens (`IRoleGiverExtended.GetRoleTimes` / `RoleData.IsValidTimeForRole`, the checks at `RoleManagerTask.cs:283-290`), from
+the live scan, ahead of the task's next fill [exactness of (b) depends on the task's fill period, I-660-11].
+
+### 12.3 Situations created later
+
+[verified] `Situation`'s base constructor adds itself to `sAllSituations` (`Sims3GameplaySystems/Sims3.Gameplay.Autonomy/Situation.cs:94-105`)
+while `Lot` is an abstract getter the subclass fills after (`:63`), so there is no single constructor hook that knows the lot.
+Coverage today: the 1 s live re-decide (rule 10b) plus rule 10 (a Sim's queued target) and the destination page-in. Gap
+[inferred, I-660-12]: a situation that reads the lot's objects in the same tick it is created (before a Sim queues anything)
+would see an empty lot. On a new game and in ordinary play the lots this concerns are community venues, which also hold
+role givers or rabbit holes (pinned), so the practical exposure is small; a counter (`situation on a pending born lot`)
+should prove it before default on.
+
+### 12.4 The 37 / 24 "a Sim is on the lot" lots: NPC homes
+
+[verified in the logs' order] At a new game every NPC household is instantiated at home, so its home lot fails rule 7 (and
+rule 13, `Occupied`, behind it; vacant-later only lifts `Occupied == no`). Deferring such a lot while its Sims exist means
+Sims standing on an empty lot (no beds, fridge, doors): their autonomy, needs and routing differ from EA, and paging in "on
+demand" is every tick they are home. The only exact way is not to instantiate those Sims at load either, which is the far-Sim
+work (Dalexlol FX / FS / FM, Atlas docs). **Out of scope for Modernization.** A partial (defer an NPC home while all its
+residents are away at work) has no load-time gain, since at load they are home.
+
+### 12.5 Options ranked
+
+| # | Option | Lots gained (SV / BP) | Effort | Exactness risk |
+|---|---|---|---|---|
+| O1 | Service fact: skip `MailCarrier` and `NewspaperDelivery` defaults (keep explicit `mLotsRequested` answers of every service); log every failing rule per lot in the mark (not only the first) | unblocks all 54 / 51 to rules 11-16; cloudable after it unknown, estimate 5-20 each [inferred: parks, beaches, fishing spots, empty-of-pins venues and vacant homes without `Bed`/`Counter`/`TV`] | ~30-45 min + 1 rerun (the mark logs the answer) | none (12.1: both services only serve household lots) |
+| O2 | Role givers: (a) pin `IRoleGiver` now; (b) role-window page-in later | (a) costs the few lots with role givers; (b) wins them back | (a) ~10 min, with O1; (b) ~1-2 h + 1 run | (a) none; (b) low, I-660-11 |
+| O3 | P6 replays for the next pins the O1 mark names (likely `Bed`, `Counter`, `TV` in vacant furnished homes) | vacant furnished homes: unknown, the O1 log counts them | ~30-60 min per class + run | medium per class (each fixup must be replayed exactly) |
+| O4 | Situation-on-pending-lot counter, then a hook if it ever fires | 0 (guard) | ~30 min | closes I-660-12 |
+| O5 | NPC homes | 37 / 24 | far-Sim scale | out of scope (12.4) |
+
+### 12.6 Recommendation
+
+Build O1 + O2(a) together on `bugfix/clouded-born-mark-1204` (one build, ~1 h with the selftest case: a lot with no
+explicit request and only the two default services must decide `cloudable`; mutation: restoring the default answer refuses
+it), then rerun the rerun4 queue. Its per-lot multi-reason mark line gives the real gain and names the next pin classes for
+O3. Add O4's counter in the same build. Do not start NPC-home deferral in Modernization. If O1 shows fewer than ~5 cloudable
+lots per world, clouded load in Modernization rests on O3 (vacant furnished homes) and on save-load born (§10 seam 1), and
+the default-on decision (§11) should wait for those numbers.
