@@ -897,3 +897,25 @@ then `pagein ... why=fill rc=-7`: the §22 stuck lot (EA's own stone, an engine 
 before clouded-p2o. Fix = merge `bugfix/clouded-born-mark-1204` (185b516f6, 6793f9e75); the re-cloud section moved from §21 to §23.
 Builds `native.recloud-rc1d-1204` (native source unchanged by the merge), `ts3fixes.recloud-rc1d-1204` (`--on kCloudedBorn,kCloudedVacant,
 kCloudedRecloud`, tuning equal to rc1c); queue `recloud-rc1d-1204.json`, dry-run clean, NOT RUN, not armed.
+
+## 25. recloud-rc1d FAIL: the harness pick stalled the sim thread, rc1e (2026-12-05, triage)
+
+recloud-rc1d-1204 FAIL (9.4 min): born fill reached `left 0`, `recloud-move` moved `SoilAutoPlantLime` on lot `0x0908001F397A8970`,
+then `CloudedBornCheck("recloud")` got `no reply to 'reflect_call'` (the harness agent timeout is 8 s). No crash report, no hang
+capture, no ScriptError from our code (the two NRaas ErrorTrap files are correction logs only) [verified, logs]. The game was alive:
+Apex logged render-thread lines until 02:18:49 and the probe detached cleanly [verified]. `ts3native.log` has no line after the move,
+so the stall came before the first native page-out call or any `recloud refused` / `out` line [verified]. The memory sampler shows
+the managed heap's free space falling 155 -> 5.9 MB in the 10 s after the call [verified, memory.csv]: heavy managed allocation.
+
+Cause [inferred, strong]: `RcPick` (the op without a lot id) ran `RcFacts` for every non-world lot before ranking. `RcFacts` builds
+the Sim refs, script refs, a household reflection walk (up to 60000 nodes) and the route walks; all are lot-independent. `recloud-move`
+(stops at its first accepted lot) alone took ~3 s, so ~60 lots run far past 8 s on the sim thread. Not lot specific: the plant /
+LotPond / WeatherStone lot never reached the page-out.
+
+Fix (rc1e, commit 612cb4cf0): `RcPick` ranks every lot by its census (native, cheap), checks them in `RecloudCore.PickOrder` (rank,
+then world order) and stops at the first accept, the same lot as before; the lot-independent walks are computed once per harness op
+(`RcWalk`, set in `RcHarness`, null outside it) and shared by the pick and `RcOut`. Detector: `recloud pick lot= lots= checked= ms=`.
+Selftest recloud 55 checks, mutation 11 (pick order ignores ranks) caught. Builds: native unchanged (`native.recloud-rc1d-1204`),
+`ts3fixes.recloud-rc1e-1204` (`--on kCloudedBorn,kCloudedVacant,kCloudedRecloud`, read back true); queue `recloud-rc1e-1204.json`,
+dry-run clean, NOT RUN, not armed. Open: the single facts walk in `RcOut` still blocks the sim thread ~1-3 s per re-cloud; a
+production trigger (not the harness) needs it cheaper or sliced.
