@@ -107,7 +107,9 @@ namespace Ts3Fixes
                 if (n == 0 && ShortcutOn("cloudedborn")) CbMark();
             }
             catch (Exception x) { ShortcutLog("cloudedborn: world load threw " + x.GetType().Name + ": " + x.Message); }
-            ShortcutLog("cloudedborn: world " + GameUtils.GetCurrentWorld() + " born lots " + n + " switch " + ShortcutOn("cloudedborn") + " vacant " + CbVacantOn());
+            string wl = "cloudedborn: world " + GameUtils.GetCurrentWorld() + " born lots " + n + " switch " + ShortcutOn("cloudedborn") + " vacant " + CbVacantOn();
+            ShortcutLog(wl);
+            DiagLine(wl);  // ts3native.log (the ring keeps 40 lines)
             if (!sCbRunning) { sCbRunning = true; Simulator.AddObject(new CbTask()); }
         }
 
@@ -150,7 +152,9 @@ namespace Ts3Fixes
                 catch (Exception x) { ShortcutLog("cloudedborn: mark lot 0x" + lot.LotId.ToString("X16") + " threw " + x.GetType().Name + " (stays loaded)"); }
             }
             if (CloudedNative.Mark(2, 0, 0, 0, 0, 0, 0) >= 0) PatchCounters()[1980]++;
-            ShortcutLog("cloudedborn: mark world " + GameUtils.GetCurrentWorld() + " lots " + added + " vacant-later " + vacantOn);
+            string ml = "cloudedborn: mark world " + GameUtils.GetCurrentWorld() + " lots " + added + " vacant-later " + vacantOn;
+            ShortcutLog(ml);
+            DiagLine(ml);
         }
 
         static uint CbCensus(Lot lot)

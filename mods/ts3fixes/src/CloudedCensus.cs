@@ -129,10 +129,12 @@ namespace Ts3Fixes
             }
             string mix = "";
             for (int i = 0; i < byReason.Length; i++) if (byReason[i] > 0) mix += (mix.Length > 0 ? ", " : "") + CloudedCore.Name(i) + " " + byReason[i];
-            ShortcutLog("cloudedcensus summary: world " + GameUtils.GetCurrentWorld() + ", lots " + lots + ", cloudable " + cloudable
+            string sum = ("cloudedcensus summary: world " + GameUtils.GetCurrentWorld() + ", lots " + lots + ", cloudable " + cloudable
                 + ", objects " + objs + ", cloudable objects " + cloudObjs + ", est skipped " + (int)CloudedCore.EstimateMs(cloudObjs)
                 + " ms of " + (int)CloudedCore.EstimateMs(objs) + " ms object instantiation (inferred 0.85 ms/object); vacant homes later +"
                 + vacant + " lots +" + vacantObjs + " objects; api " + CloudedCore.kApiVersion + "; " + mix);
+            ShortcutLog(sum);
+            DiagLine(sum);  // ts3native.log: the ring keeps 40 lines, queue log rules read the file (clouded-census-1204: 0 lines)
         }
 
         static int CldB(bool b) { return b ? CloudedCore.kYes : CloudedCore.kNo; }
