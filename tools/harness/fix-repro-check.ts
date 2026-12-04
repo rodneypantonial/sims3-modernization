@@ -25,6 +25,9 @@ const MONO ='Mono offload, parked: no Mono game runs allowed now (memory mono-pa
 const DEADSIM = 'opt-in, Dalexlol leak stress (#40, al342-al358)';
 // Switches with no repro on purpose. Dead ends: "dead end: <evidence>"; diagnostics; parked work.
 export const EXEMPT: Record<string, string> = {
+  petfloor: 'placement fix for pets EA puts on a floor they cannot leave (docs/887): proven on the s960 route-storm setup with story-progression AddPet, not a repros.json repro yet',
+  petfloorhh: 'household gate of petfloor (docs/887): same placement rule for household and selected pets; not run in game yet',
+  petfloorlog: DIAG,
   rhimportcache: 'load-time cache during the world-file character import (docs/130): measured by new-game load A/B on Sims University, not a forced live-mode repro',
   rhimportcacheverify: DIAG,
   lanewaitspot: 'docs/686 §49: stair_trial A/B s716 (docs/871 cases, agent step on post/stairstack-1128, not on main yet); a forced repro needs that step',
