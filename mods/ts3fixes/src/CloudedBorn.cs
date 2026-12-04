@@ -273,7 +273,8 @@ namespace Ts3Fixes
             return s;
         }
 
-        // each marked lot's classes (diag only: names what a differing page-in lacks); bounded by one world's marked lots
+        // each marked lot's classes (diag only: names what a differing page-in or round trip lacks); bounded by one world's marked
+        // lots, kept for the session (the round trip after a reload reads them, docs/370 §35), cleared at the next mark
         static readonly Dictionary<ulong, List<string>> sCbMarkClasses = new Dictionary<ulong, List<string>>();
 
         static List<string> CbClasses(Lot lot)
@@ -417,15 +418,17 @@ namespace Ts3Fixes
             for (int i = 0; i < layer.Count; i++) { GameObject g = layer[i]; Vector3 v = g.Position; lc[i] = g.GetType().FullName; lp[3 * i] = v.x; lp[3 * i + 1] = v.y; lp[3 * i + 2] = v.z; ll[i] = g.Level; }
             int[] pair = CloudedCore.ArchTwins(ac, ap, al, lc, lp, ll);
             int busy = 0;
+            List<string> unpaired = new List<string>();   // diag (§35): which layer copies found no pre-existing twin
             for (int i = 0; i < layer.Count; i++)
             {
-                if (pair[i] < 0) continue;
+                if (pair[i] < 0) { unpaired.Add(lc[i] + "@L" + ll[i]); continue; }
                 GameObject g = layer[i];
                 if (g.ActorsUsingMe != null && g.ActorsUsingMe.Count > 0) { busy++; continue; }
                 dropped.Add(g.ObjectId);
                 try { g.Destroy(); } catch (Exception) { }
             }
-            DiagLine("cloudedborn: arch-twins lot=0x" + id.ToString("X16") + " arch=" + arch.Count + " layer=" + layer.Count + " dropped=" + dropped.Count + " busy=" + busy);
+            DiagLine("cloudedborn: arch-twins lot=0x" + id.ToString("X16") + " arch=" + arch.Count + " layer=" + layer.Count + " dropped=" + dropped.Count + " busy=" + busy
+                + (unpaired.Count > 0 ? " unpaired " + CloudedCore.ClassList(unpaired) : ""));
             return dropped;
         }
 
@@ -540,7 +543,6 @@ namespace Ts3Fixes
                 DiagLine("cloudedborn: differs lot=0x" + id.ToString("X16") + " rc=" + rc + " objects=" + count + "/" + k.N + " census " + census.ToString("x8") + "/" + k.C.ToString("x8")
                     + " worth " + worth + "/" + k.W + " random=" + st.Rand + " diff " + (diff.Length > 0 ? diff : "none") + " classes " + CloudedCore.ClassList(st.Classes));
             }
-            sCbMarkClasses.Remove(id);
             DiagLine("cloudedborn: pagein lot=0x" + id.ToString("X16") + " why=" + k.Why + " rc=" + rc + " ms=" + k.Ms.ToString("F1") + " passes=" + k.Passes + " objects=" + count
                 + " vanilla=" + k.N + " random=" + st.Rand + (twins > 0 ? " twins=" + twins : "") + " worth=" + worth + " vanilla-worth=" + k.W + " census=" + (rc != 0 ? "none" : refill ? "refill" : ok ? "equal" : "differs"));
         }
@@ -777,7 +779,14 @@ namespace Ts3Fixes
                 int now = st.Count;
                 uint census = st.Census, want = CloudedNative.ListRow(lo, hi, 1);
                 if (now == (int)count && census == want) equal++;
-                else diff.Add("0x" + lot.LotId.ToString("X16") + " objects " + now + "/" + count + " census " + census.ToString("x8") + "/" + want.ToString("x8"));
+                else
+                {
+                    diff.Add("0x" + lot.LotId.ToString("X16") + " objects " + now + "/" + count + " census " + census.ToString("x8") + "/" + want.ToString("x8"));
+                    // names the differing classes (docs/370 §35: rerun6 ip 113/105 with no class named); one line per lot (470-char cap)
+                    List<string> mark;
+                    string cd = sCbMarkClasses.TryGetValue(lot.LotId, out mark) ? CloudedCore.ClassDiff(mark, st.Classes) : "mark classes not in this session";
+                    DiagLine("cloudedborn: roundtrip-diff lot=0x" + lot.LotId.ToString("X16") + " objects " + now + "/" + count + " diff " + (cd.Length > 0 ? cd : "none"));
+                }
             }
             string r = "cloudedborn: roundtrip listed " + listed + " equal " + equal + " differs " + diff.Count + " pending " + pending;
             if (diff.Count > 0) r += " [" + string.Join("; ", diff.ToArray()) + "]";

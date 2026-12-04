@@ -58,3 +58,9 @@ console.log('architecture twins dropped before the replay ok');
 const state = body('static CbLotState CbState(');
 if (!/hidden = CloudedCore\.HiddenNow\(hidden, native, visible\);/.test(state) || !/visible\+\+;/.test(state) || !/s\.Count = native - s\.Rand - kept - hidden;/.test(state)) { console.log('FAIL CbState: hidden must be HiddenNow(page-in, native, visible)'); process.exit(1); }
 console.log('hidden objects counted as they are now ok');
+
+// docs/370 §35: the round trip names each differing lot's classes against the mark (rerun6 ip: 113/105 with no class named),
+// so the mark's classes must outlive the page-in check (cleared only at the next mark).
+const trip = body('static string CbRoundTrip(');
+if (!trip.includes('"cloudedborn: roundtrip-diff lot=0x"') || !trip.includes('CloudedCore.ClassDiff(mark, st.Classes)') || /sCbMarkClasses\.Remove\(/.test(born)) { console.log('FAIL CbRoundTrip: differing lots must log roundtrip-diff with the mark classes kept for the session'); process.exit(1); }
+console.log('round trip names differing classes ok');
