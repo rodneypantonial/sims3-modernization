@@ -14,10 +14,7 @@ ledger V-660-22..24, I-660-29..31.
 - Build: `node tools/setup/build-fixes.ts --on kCloudedBorn,kCloudedVacant,kCloudedWorldTypes --tag clouded-lever3-1205` compiles.
 
 ## Left
-1. Register: copy `build/ts3fixes-on-kCloudedBorn-kCloudedVacant-kCloudedWorldTypes.package` to
-   `game-copy/ts3fixes.package.clouded-lever3-1205`, `node tools/builds.ts add <that file> --name ts3fixes.clouded-lever3-1205
-   --commit <code commit> --note "docs/370 §45 lever 3; --on kCloudedBorn,kCloudedVacant,kCloudedWorldTypes"`; check the tuning
-   read-back shows all three True.
+1. DONE: registered `ts3fixes.clouded-lever3-1205` (commit f5f0d257a, read-back kCloudedBorn/kCloudedVacant/kCloudedWorldTypes true).
 2. Queue `tools/harness/queues/clouded-lever3-1205.json`: the harness `load_world` of Oasis Landing / Egypt / Sims U is NOT a travel
    arrival (no `IsTravelling`, no arrival pass, no pre-spawn), so it only smoke-tests the mark. A real check needs a repro per world:
    new game in a home world -> `travel_future` / `travel_vacation` / `travel_university` (ts3agent TravelHandlers) = mark; `travel_home`,
