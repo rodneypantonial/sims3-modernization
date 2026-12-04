@@ -35,7 +35,8 @@ static class CloudedCensusTest
         h = C(new[] { EA("PostBoxJobBoard"), EA("Mailbox") }, "IPostBox"); Check(!h.Pins && CloudedCore.Has(h, CloudedCore.kRuleEnsure), "gap D: PostBoxJobBoard covered (H9 + replayed Mailbox)");
         h = C(new[] { EA("SeasonalLotMarker") }); Check(h.Pins && CloudedCore.Has(h, CloudedCore.kRuleEnsure), "festival marker: H9 member, H3 not replayed: pins");
         Check(C(new[] { EA("CribModern"), EA("Crib") }).Pins, "H3 subclass of an initializer class pins (no class name needed)");
-        Check(C(new[] { EA("GuitarX"), EA("BandInstrument") }).Pins, "H3 BandInstrument (EP3) pins");
+        Check(!C(new[] { EA("GuitarX"), EA("BandInstrument") }).Pins && C(new[] { EA("SculptingStation") }).Pins && C(new[] { EA("Urnstone") }).Pins, "H3 §41.8: BandInstrument WF; SculptingStation, Urnstone pin");
+        Check(!C(new[] { EA("Pedestal") }, "IArtPedestal").Pins && C(new[] { EA("Pedestal") }, "IArtPedestal").Rule == CloudedCore.kRuleRp && !C(new[] { EA("Phone") }).Pins, "H3 targets: IArtPedestal RP lifted; Phone WF");
         Check(!C(new[] { EA("CounterIsland"), EA("Counter") }).Pins, "H3 replayed Counter: lifted");
         Check(CloudedCore.ClassifyHooks(new[] { EA("Counter") }, new string[0], false, true, true).Pins, "RP outside the mark (no lift): pins");
         Check(!C(new[] { EA("PlantApple"), EA("Plant") }).Pins, "H3 whole-lot orphan prune: no pin");

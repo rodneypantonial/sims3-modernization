@@ -7,6 +7,8 @@ static void TestClouded() {
     const char* txt = "# x\n00000000004f3a21 214 0a0b0c0d 5120\r\nzz\n0000000000000007 3 0 0 2\n\n";
     assert(ClParseList(txt, strlen(txt), l, 4) == 2 && l[0].id == 0x4F3A21 && l[0].count == 214 && l[0].census == 0x0A0B0C0D && l[0].worth == 5120);
     assert(l[1].id == 7 && l[1].count == 3 && l[1].flags == CL_VACANT);
+    // §41.7 born gate: a born id not being paged in skips; the paged-in id, an unknown id and id 0 run the creator
+    assert(ClDeferPure(7, l, 2, 0) == 1 && ClDeferPure(7, l, 2, 7) == 0 && ClDeferPure(8, l, 2, 0) == 0 && ClDeferPure(0, l, 2, 0) == 0);
     assert(ClParseList(txt, strlen(txt), l, 1) == 1);  // capped
     static char buf[4096];
     static ClLot back[4];

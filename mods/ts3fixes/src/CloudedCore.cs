@@ -87,13 +87,20 @@ namespace Ts3Fixes
                 "Piano", "ShoppingRegister", "BaristaBar", "ShowStage", "FutureFoodSynthesizer", "StylingStation", "TattooChair",
                 "KissingBooth", "BotShopRegister" }) sPinClasses[c] = true;
             // §41.1 H3: object classes in the 1.67 PostWorldInitializers list (227 entries, base game to EP11). Unknown effect = PIN.
-            H3(kRulePin, "BakeSaleTable", "BandInstrument", "BarProfessional", "BikeRack", "BotShopRegister", "BuffetTable", "ClothingPedestal",
-                "ConsignmentRegister", "Crib", "DigitalFishTank", "ElevatorInterior", "FishHere", "FishTank", "Gift", "HoloGraphicPlantObject",
-                "HorseJump", "KeystonePanel", "MagicGnomeCat", "MagicGnomeDog", "MagicGnomeElvis", "MagicGnomeHorse", "MagicGnomeVampire",
-                "Meteor", "MinorPetBirdLarge", "MountedFish", "Phone", "PoolBar", "Potion", "PotionShopConsignmentRegister", "Scrap",
-                "SculptingStation", "SeasonalGnome", "SeasonalLotMarker", "ShellWithDoor", "SlidingBookcase", "StereoCommunity", "TimeMachine",
-                "TimePortal", "TraitChip", "TreasureChestEP10", "TreasureSpawnPoint", "TubeElevator", "UberBoxPedestal", "Umbrella", "Urnstone",
-                "Vehicle", "VelvetRopes", "WeatherStone", "Wildflower");
+            // §41.8: Potion, SculptingStation, SlidingBookcase, TraitChip need a per-lot replay not built yet (RP, pin until then);
+            // TreasureChestEP10 (static's event timing inferred) and Wildflower (winter ends loaded flowers' lifespan) stay pinned.
+            H3(kRulePin, "BarProfessional", "BikeRack", "BotShopRegister", "BuffetTable", "ClothingPedestal",
+                "Crib", "DigitalFishTank", "ElevatorInterior", "FishTank", "HoloGraphicPlantObject",
+                "HorseJump", "KeystonePanel", "MinorPetBirdLarge", "PoolBar", "Potion", "Scrap",
+                "SculptingStation", "SeasonalLotMarker", "SlidingBookcase", "StereoCommunity",
+                "TimePortal", "TraitChip", "TreasureChestEP10", "TreasureSpawnPoint", "TubeElevator", "Urnstone",
+                "Vehicle", "VelvetRopes", "Wildflower");
+            // §41.8 [verified]: the static acts on global alarms / statics / the active household, or is empty or shutdown-only; an
+            // object that loads later needs nothing from it (WF). WeatherStone: the static works on the saved singleton only; the
+            // stone itself is a kept spawn (§17, H6).
+            H3(kRuleWF, "BakeSaleTable", "BandInstrument", "ConsignmentRegister", "PotionShopConsignmentRegister", "FishHere", "Gift",
+                "MagicGnomeCat", "MagicGnomeDog", "MagicGnomeElvis", "MagicGnomeHorse", "MagicGnomeVampire", "Meteor", "MountedFish",
+                "ShellWithDoor", "Phone", "SeasonalGnome", "TimeMachine", "Umbrella", "WeatherStone", "UberBoxPedestal");
             // replayed by the page-in (§27 CloudedReplay, P6 CbMailboxFixup); ObjectSpawner lifted only when its statics are no-ops
             H3(kRuleRp, "Bed", "Counter", "ParkingSpace", "MooringPost", "TV", "Mailbox", "ObjectSpawner");
             // orphan prunes whose partners sit on the same (whole) lot (§36.5.2)
@@ -116,6 +123,7 @@ namespace Ts3Fixes
             {
                 case kPinWorldBuilder: return wbKnown;
                 case "Counter": case "Bed": case "TV": case "ParkingSpace": case "MooringPost": case "Mailbox": return true;
+                case "IPartOfCookingProcess": case "IDataDrivenObject": case "IArtPedestal": return true;   // §41.8 per-lot replay
                 case "ObjectSpawner": return spawnerQuiet;
                 default: return false;
             }
@@ -330,7 +338,11 @@ namespace Ts3Fixes
         static readonly Dictionary<string, bool> sH7 = new Dictionary<string, bool>();
         static readonly string[] kH1Rec = { "Stairs", "Pool", "Platform" };
         static readonly string[] kH9 = { "IMailbox", "IResidentialTrashCan", "IResidentialHouseboatTrashCan", "IHelm", "IPostBox", "IResortFrontDesk" };
-        static readonly string[] kH3Targets = { "ITreasureSpawnableObject", "IPartOfCookingProcess", "IDataDrivenObject", "IHasFootprintOnWorldLot", "IArtPedestal" };
+        // §41.8 [verified]: treasure is pruned only at a TreasureSpawnPoint (a pin class: its lot never born) -> WHOLE; the footprint fix acts on
+        // world-lot objects only -> WF; cooking recipe check, data-driven validity and art-pedestal interactions are per-object -> RP,
+        // replayed per lot by CbWorldStartReplay (keys lifted in PinLifted)
+        static readonly string[] kH3Targets = { "ITreasureSpawnableObject" };
+        static readonly string[] kH3TargetsRp = { "IPartOfCookingProcess", "IDataDrivenObject", "IArtPedestal" };
         static void H3(int rule, params string[] names) { foreach (string n in names) sH3[n] = rule; }
 
         static bool HasName(HookLevel[] chain, string n) { foreach (HookLevel l in chain) if (l.Name == n) return true; return false; }
@@ -358,6 +370,7 @@ namespace Ts3Fixes
             foreach (string n in kH9) if (HasIface(ifaces, n)) Add(m, kRuleEnsure, "H9", n);
             if (HasName(chain, "SeasonalLotMarker")) Add(m, kRuleEnsure, "H9", "SeasonalLotMarker");
             foreach (string n in kH3Targets) if (HasIface(ifaces, n)) Add(m, kRuleWhole, "H3t", n);
+            foreach (string n in kH3TargetsRp) if (HasIface(ifaces, n)) Add(m, kRuleRp, "H3t", n);
             foreach (HookLevel l in chain) if (l.Known && l.Instance > 0) { Add(m, kRuleWF, "H4", l.Name); break; }
             int mask = 0;
             foreach (HookResult h in m) mask |= 1 << h.Rule;

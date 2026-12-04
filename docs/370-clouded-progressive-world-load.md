@@ -1387,3 +1387,50 @@ is the fallback (a). The WHOLE rule for H3 target interfaces is [inferred] (§36
   `ts3fixes: + ` piece; the gape queue regex accepts either line.
 - Lot `0xF590003344965830` 120/119 with census equal and no class diff: count-only, not explained statically; `CountNow` (§41.3)
   covers it only if the extra object is a kept spawn off the query. Watch it in the gape run.
+
+### 41.7 Gape2: native helper creators deferred on born lots (pairing method b, built, not run)
+`[Clouded] Born` (no new switch; Born is default off) now also rewrites 9 `call rel32` sites [verified, capstone 1.67, V-660-23]:
+`0xACE1F5` (`Lot_LoadObjectLayer`) and `0x8351AA` (`0x835110` routing rebuild) to the stairs manager `0xB22B00`; `0xB6E4F2`,
+`0xB6E518`, `0xB6E52E` to the pool manager `0xB6D8F0`; `0xB587D4`, `0xB587F9`, `0xB58826` and `0xACF0EA` (active-lot change) to the
+platform manager `0xB57F20`. Contract: thiscall, ecx = manager, lot = `[mgr+0x18]` (stairs) or `[mgr]` (pool, platform), 1 / 1 / 2
+stack args, no caller reads eax. The gate skips the call (`ret 4` / `ret 8`) when the lot id (`+0x48/+0x4C`) is in the born set and is
+not the lot being paged in, and records the class in the row's `defer` bits; otherwise it tail-jumps to the creator (RouteSnap's
+`0xB57F20` detour stays). After the page-in's layer load and scene add, inside the lot CS, the page-in calls `0xB22B00(0)` on
+`lot+0x2B4`, `0xB6E4F0` on `lot+0x2BC` and `0xB587D0` on `lot+0x2C0` (each only when its call was skipped; also after a failed load,
+which then makes fresh helpers as vanilla would). Each record finds its layer copy by its stored id (`0xC6DE30` / `0xB201A0` for
+stairs; the room-to-id vector at `mgr+8` for pool and platform) and creates nothing; vanilla's delete list (`0xB1EC90`/`0xB1E2B0`) then
+removes the IP delete-listed copies (I-660-29). Log: `clouded: born pagein-native ... defer=0x<bits>` (1 stairs, 2 pool, 4 platform,
+0x100 late calls ran); `CloudedNative.Expect(id, 4)` returns the bits, top bit = gates written. Not deferred: `LotPond` (ENG,
+`0xB66910`, kept as before). The positional pairing (`CbDropArchTwins`) stays as the fallback: with the gates on it finds no
+pre-existing helper (arch=0) and drops nothing; the IP lot `0x08F3005343EB3F30` `unpaired Pool@L-1x3` (gapbc) is the case the
+deferral removes. Native selftest + build OK (one `unseenfbc-test.h:503` timing assert flaked under a running game job, rerun clean).
+
+### 41.8 New H3 pins reviewed (static, docs/51 V-660-24)
+The world-start statics of the classes gape pinned by default were read [verified unless marked]. **WF** (global alarms, statics, the
+active household, empty or shutdown-only; a later-loaded object needs nothing): `BakeSaleTable`, `BandInstrument`,
+`ConsignmentRegister`, `PotionShopConsignmentRegister`, `FishHere`, `Gift` (Debug-only entry), `MagicGnome*`, `Meteor`,
+`MountedFish`, `ShellWithDoor`, `Phone`, `SeasonalGnome`, `TimeMachine`, `Umbrella`, `WeatherStone` (static only; the stone is a kept
+spawn), `UberBoxPedestal` (its `AdoptObjects` is the `IArtPedestal` replay below). **Still PIN:** `Urnstone` (grave claim across lots,
+households), `Potion` / `SculptingStation` / `SlidingBookcase` / `TraitChip` (need a per-lot replay: `CheckVfxState`, the
+`StartUpInits` body, `FogIfUnexplored`, destroy owner-less chips; not built), `TreasureChestEP10` (listener timing [inferred]),
+`Wildflower` (winter ends loaded flowers' lifespan; a later page-in keeps them). **H3 targets (task 3):** `ITreasureSpawnableObject`
+WHOLE holds only because `TreasureSpawnPoint` pins its lot (the static prunes treasure at spawn points); `IHasFootprintOnWorldLot` WF
+(world-lot objects only); `IPartOfCookingProcess`, `IDataDrivenObject`, `IArtPedestal` are RP, now replayed per lot in
+`CbWorldStartReplay` (recipe check, invalid-data destroy, `AddInteractionsToDisplayedObject`) and lifted. I-660-28 closed.
+
+### 41.9 World-builder data left on paged lots (gapbc IP, 15 lots +1, lot 3F30 +7)
+Under play flow 16 native page-ins ran back to back, then their replays; each replay destroyed only data objects whose `LotCurrent`
+was its lot and skipped the data-keyed readers (`others` 15..2). EA's `StartupComplete` destroys every data object in the world
+[verified]; destroy is deferred to the script tick. The ones left settle on a lot later (lot 3F30: `others=7` at its replay, 7 at the
+round trip) [inferred, I-660-33]. Fix: once every queued page-in has been replayed, `CbRunChecks` destroys every data object left
+in the world (`cloudedborn: wbd-sweep destroyed=N`), as vanilla has none after world start. Open (not built): the skipped
+data-keyed readers (`DonatableComponent`, `TreasureComponent`, `TombObjectData`) are a correctness gap under play flow; fix = run
+their per-object loaders for the lot's objects only (I-660-34).
+
+### 41.10 Offline: expected born lots per world (tools/clouded-world-scan.ts, hook classifier port)
+The scan now reads the classifier's tables from `CloudedCore.cs` and reports `hooks:` beside the class lists plus `DISAGREE` lines
+(`--disagree-out`). New game, kCloudedVacant on, born yes (class lists = gape2 hooks): Sunset Valley 22, China 16, Egypt 10, France
+26, Twinbrook 18, Bridgeport 11, Appaloosa Plains 17, Starlight Shores 13, Moonlight Falls 22, Sims University 12; Isla Paradiso 38
+class lists vs 32 hooks (6 lots with `TreasureChestEP10`). Before gape2 (gape's H3 table) lots that flipped to not born held `Phone` (44, overlapping),
+`BandInstrument` 7, `UberBoxPedestal` 2, `PostBoxJobBoard` 2. Remaining offline disagreements: `TreasureChestEP10` (6 IP lots),
+`SculptingStation`, `SlidingBookcase` (no born change). Queue `clouded-all-gape2-1205` (copy of gape; requires the deferral OK line).

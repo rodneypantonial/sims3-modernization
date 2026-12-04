@@ -85,6 +85,23 @@ namespace Ts3Fixes
                     }
                     else fpOff.Invoke(mp, null);
                 }
+                // docs/370 §41.8: the per-object H3 target initializers, on this lot's objects only (EA runs them world-wide at world
+                // start: GameObject.ValidateDataDrivenObjects, CookingProcess.PostWorldRecipeCheck, UberBoxPedestal.AdoptObjects)
+                step = "H3 targets";
+                foreach (GameObject g in lot.GetObjects<GameObject>())
+                {
+                    if (g == null || g.HasBeenDestroyed) continue;
+                    Sims3.Gameplay.Interfaces.IDataDrivenObject dd = g as Sims3.Gameplay.Interfaces.IDataDrivenObject;
+                    if (dd != null && !dd.IsDataValid()) { GameObject x = dd.GetObjectToDeleteOnInvalidData(); if (x != null && !x.HasBeenDestroyed) x.Destroy(); continue; }
+                    Sims3.Gameplay.Interfaces.IPartOfCookingProcess cp = g as Sims3.Gameplay.Interfaces.IPartOfCookingProcess;
+                    if (cp != null && cp.CookingProcess != null && cp.CookingProcess.Recipe == null)
+                    {
+                        cp.OnRecipeUninstalled();
+                        if (Sims3.SimIFace.Objects.IsValid(g.ObjectId)) g.SetObjectToReset();
+                    }
+                    Sims3.Gameplay.InteractionsShared.IArtPedestal ap = g as Sims3.Gameplay.InteractionsShared.IArtPedestal;
+                    if (ap != null) ap.AddInteractionsToDisplayedObject();
+                }
                 step = "world builder data";
                 CbWorldBuilderReplay(lot, (flags & CloudedCore.kFlagWbData) != 0);
                 // TV.PostWorldInit (EP4 initializer): a TV left on the home-movie channel plays it again

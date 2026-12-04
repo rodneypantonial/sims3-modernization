@@ -56,7 +56,7 @@ typedef void* ClP;
 
 static const int CL_VERSION = 1, CL_MAX = 512, CL_KEEP = 5;
 static const DWORD CL_FOREIGN = 1, CL_VACANT = 2, CL_REFILL = 4, CL_WBDATA = 8;  // row flags: objects of another source; vacant home; refill from the current file; the mark load ran EA's world-builder step with data (docs/370 §27: page-in replays it)
-struct ClLot { ClU64 id; DWORD count, census, worth, flags; };
+struct ClLot { ClU64 id; DWORD count, census, worth, flags, defer; };  // defer: CL_DEF_* bits, this session only (never in a file)
 
 // ts3native_clouded (docs/370 §3): Atlas reads it with GetProcAddress; Abi 1. Counters are this block's own (no
 // ts3native_counters slot). RegisterPageSource / RegisterPolicy keep the caller's pointer for Abi 1 (no call site yet).
@@ -131,7 +131,7 @@ static int ClParseList(const char* p, size_t n, ClLot* out, int cap) {
         ClU64 id = 0;
         unsigned long c = 0, h = 0, w = 0, f = 0;
         if (line[0] == '#' || sscanf_s(line, "%I64x %lu %lx %lu %lu", &id, &c, &h, &w, &f) < 1 || !id) continue;
-        out[k].id = id, out[k].count = c, out[k].census = h, out[k].worth = w, out[k].flags = f;
+        out[k].id = id, out[k].count = c, out[k].census = h, out[k].worth = w, out[k].flags = f, out[k].defer = 0;
         k++;
     }
     return k;
@@ -465,6 +465,91 @@ static DWORD __fastcall ClThunk(ClP lot, ClP, DWORD ctx, DWORD table, DWORD set,
     return 1;
 }
 
+// ---- helper creators deferred on a born lot (docs/370 §41.7, pairing method b) ----
+// The stairs / pool / platform managers create a helper object for every record whose stored id no live object has. On a born
+// lot the layer is skipped, so they would make fresh helpers and the page-in would bring the layer copies as twins. Their calls
+// are gated: on a born lot not being paged in they do nothing; the page-in runs them after the layer load, so each record finds
+// its layer copy by id (vanilla ids, vanilla delete list). Sites [verified, docs/370 §41.7]: E8 rel32 to the creator, thiscall,
+// ecx = the lot's manager; lot = [mgr + lotOff]; the callers ignore eax.
+static const DWORD CL_DEF_STAIRS = 1, CL_DEF_POOL = 2, CL_DEF_PLAT = 4, CL_DEF_LATE = 0x100;
+static const DWORD CL_STAIRS_FN = 0x00B22B00, CL_POOL_FN = 0x00B6D8F0, CL_PLAT_FN = 0x00B57F20;
+static const DWORD CL_POOLS_ALL = 0x00B6E4F0, CL_PLATS_ALL = 0x00B587D0;  // the finish-load passes (pool, platform managers)
+static const DWORD CL_MGR_STAIRS = 0x2B4, CL_MGR_POOL = 0x2BC, CL_MGR_PLAT = 0x2C0;  // lot fields holding the managers
+static const char* volatile g_clStep = "";  // the page-in step running (fault log)
+static bool g_clDefer;  // call sites rewritten
+static volatile LONG g_clDefSkips[3], g_clDefLate[3];
+static DWORD g_clStairsFn = CL_STAIRS_FN, g_clPoolFn = CL_POOL_FN, g_clPlatFn = CL_PLAT_FN;  // tail-jump targets
+// 1 = skip the creator: the lot is a born lot still empty and not the one being paged in. Faults read as "run it" (vanilla).
+static int ClDeferPure(ClU64 id, const ClLot* set, int n, ClU64 req) { return id && id != req && ClFind(set, n, id) >= 0; }
+static int __fastcall ClDeferSkip(DWORD lot, DWORD bit) {
+    __try {
+        if (!lot || !Readable((const void*)(uintptr_t)lot, 0x50) || CL_RD(lot) != CL_LOT_VT) return 0;
+        const ClU64 id = CL_RD(lot + 0x48) | (ClU64)CL_RD(lot + 0x4C) << 32;
+        if (!ClDeferPure(id, g_clSet, g_clSetN, g_clReq)) return 0;
+        g_clSet[ClFind(g_clSet, g_clSetN, id)].defer |= bit;
+        InterlockedIncrement(&g_clDefSkips[bit == CL_DEF_STAIRS ? 0 : bit == CL_DEF_POOL ? 1 : 2]);
+        return 1;
+    } __except (ClOurFault(GetExceptionInformation()) ? EXCEPTION_EXECUTE_HANDLER : EXCEPTION_CONTINUE_SEARCH) {
+        return 0;
+    }
+}
+static __declspec(naked) void ClGateStairs() {  // ecx = stairs manager, lot = [ecx+0x18]; 1 stack arg
+    __asm {
+        push ecx
+        mov ecx, [ecx + 0x18]
+        mov edx, CL_DEF_STAIRS
+        call ClDeferSkip
+        pop ecx
+        test eax, eax
+        jnz skip
+        jmp dword ptr [g_clStairsFn]
+    skip:
+        ret 4
+    }
+}
+static __declspec(naked) void ClGatePool() {  // ecx = pool manager, lot = [ecx]; 1 stack arg
+    __asm {
+        push ecx
+        mov ecx, [ecx]
+        mov edx, CL_DEF_POOL
+        call ClDeferSkip
+        pop ecx
+        test eax, eax
+        jnz skip
+        jmp dword ptr [g_clPoolFn]
+    skip:
+        ret 4
+    }
+}
+static __declspec(naked) void ClGatePlat() {  // ecx = platform manager, lot = [ecx]; 2 stack args
+    __asm {
+        push ecx
+        mov ecx, [ecx]
+        mov edx, CL_DEF_PLAT
+        call ClDeferSkip
+        pop ecx
+        test eax, eax
+        jnz skip
+        jmp dword ptr [g_clPlatFn]
+    skip:
+        ret 8
+    }
+}
+static const CallSite kClDeferSites[] = {
+    {0x00ACE1F5, CL_STAIRS_FN, (void*)ClGateStairs}, {0x008351AA, CL_STAIRS_FN, (void*)ClGateStairs},
+    {0x00B6E4F2, CL_POOL_FN, (void*)ClGatePool},     {0x00B6E518, CL_POOL_FN, (void*)ClGatePool},     {0x00B6E52E, CL_POOL_FN, (void*)ClGatePool},
+    {0x00B587D4, CL_PLAT_FN, (void*)ClGatePlat},     {0x00B587F9, CL_PLAT_FN, (void*)ClGatePlat},     {0x00B58826, CL_PLAT_FN, (void*)ClGatePlat},
+    {0x00ACF0EA, CL_PLAT_FN, (void*)ClGatePlat}};  // active-lot change (build mode, 0xACF0C0): a born lot is never active; gated anyway
+// after the page-in's layer load (inside the lot CS, after scene add): the creators the born load skipped, in EA's order
+static DWORD ClDeferLate(DWORD lot, DWORD bits) {
+    if (!g_clDefer || !bits) return 0;
+    DWORD m;
+    if ((bits & CL_DEF_STAIRS) && (m = CL_RD(lot + CL_MGR_STAIRS)) != 0) g_clStep = "stairs manager (deferred)", CL_T1(CL_STAIRS_FN, m, 0), InterlockedIncrement(&g_clDefLate[0]);
+    if ((bits & CL_DEF_POOL) && (m = CL_RD(lot + CL_MGR_POOL)) != 0) g_clStep = "pool manager (deferred)", CL_T0(CL_POOLS_ALL, m), InterlockedIncrement(&g_clDefLate[1]);
+    if ((bits & CL_DEF_PLAT) && (m = CL_RD(lot + CL_MGR_PLAT)) != 0) g_clStep = "platform manager (deferred)", CL_T0(CL_PLATS_ALL, m), InterlockedIncrement(&g_clDefLate[2]);
+    return CL_DEF_LATE;
+}
+
 // ---- page-in (Atlas In() mode 0, born path) ----
 
 static struct {
@@ -473,7 +558,6 @@ static struct {
     __declspec(align(16)) u8 rd[0x200];
     __declspec(align(16)) u8 table[0x100];  // EA sizes: 0x18, 0x40, 0x2C (reader), 0x84
 } g_clIo;
-static const char* volatile g_clStep = "";
 static void ClQuiet(DWORD fn, void* self) {
     __try {
         CL_T0(fn, self);
@@ -555,6 +639,7 @@ static int ClPageInImpl(ClU64 id) {
             if (flag) g_clStep = "transform fix-up", CL_T0(CL_FIXUP, lot);  // as EA's world load at 0xACE1B2
             g_clStep = "object names", ctxOk ? CL_T3(CL_NAMES, lot, g_clIo.ctx, (DWORD)id, (DWORD)(id >> 32)) : 0;
             g_clStep = "scene add", CL_T2(CL_SCENE, lot, 1, CL_RB(lot + 0xC1) == 0);
+            g_clSet[k].defer |= ClDeferLate(lot, g_clSet[k].defer);  // §41.7: records adopt the layer copies by id (a failed load: fresh helpers, as vanilla)
         }
     } __finally {
         if (locked) LeaveCriticalSection(cs);
@@ -592,7 +677,7 @@ static int ClDoneImpl(ClU64 id, int rc, int censusOk) {
     if (k < 0) return -1;
     const DWORD lot = ClFindLot(id);
     const int now = lot ? ClLotObjects(lot) : -1;
-    const DWORD vanilla = g_clSet[k].count;
+    const DWORD vanilla = g_clSet[k].count, defer = g_clSet[k].defer;
     if (rc == -7) {
         if (!(g_clSet[k].flags & CL_FOREIGN)) Log("clouded: born foreign-objects lot=0x%016I64X objects=%d: stays born", id, now);
         g_clSet[k].flags |= CL_FOREIGN;
@@ -602,8 +687,8 @@ static int ClDoneImpl(ClU64 id, int rc, int censusOk) {
     if (rc == 0 || now != 0) g_clSet[k] = g_clSet[--g_clSetN];
     InterlockedIncrement(rc == 0 ? &ts3native_clouded.pagedIn : &ts3native_clouded.pageFail);
     if (rc == 0 && refill) InterlockedIncrement(&ts3native_clouded.refills);
-    Log("clouded: born pagein-native lot=0x%016I64X rc=%d objects=%d vanilla=%lu census=%s%s left=%d", id, rc, now, vanilla, censusOk ? "ok" : "differs",
-        refill ? " refill (world file changed: counts recorded anew)" : "", g_clSetN);
+    Log("clouded: born pagein-native lot=0x%016I64X rc=%d objects=%d vanilla=%lu census=%s%s defer=0x%X left=%d", id, rc, now, vanilla, censusOk ? "ok" : "differs",
+        refill ? " refill (world file changed: counts recorded anew)" : "", defer, g_clSetN);
     return now;
 }
 static int __cdecl ClExportPageIn(DWORD lo, DWORD hi) {  // Atlas / any caller: page-in and record it (no census check)
@@ -840,6 +925,7 @@ static int __cdecl ClIcCount() { return g_clLive ? g_clSetN : -1; }
 static ClU64 __cdecl ClIcId(int i) { return i >= 0 && i < g_clSetN ? g_clSet[i].id : 0; }
 static DWORD __cdecl ClIcExpect(DWORD lo, DWORD hi, int what) {
     const int k = ClFind(g_clSet, g_clSetN, ClU(lo, hi));
+    if (what == 4) return (k < 0 ? 0 : g_clSet[k].defer) | (g_clDefer ? 0x80000000u : 0);  // §41.7: deferred creators; top bit = gates on
     return k < 0 ? 0 : what == 3 ? g_clSet[k].flags : what == 2 ? g_clSet[k].worth : what ? g_clSet[k].census : g_clSet[k].count;
 }
 // the world file's skip-list row of a lot (round-trip check: content equals the vanilla first-visit load); ~0 = no row
@@ -903,6 +989,8 @@ static bool ApplyClouded(const wchar_t* ini) {
                       : !ts3native_counters.saveReady  ? "needs [SaveWrite] Enabled=1 (the save manifest rides its save hook)"
                                                        : NULL;
     if (!why) why = ClSwap(CL_SLOT, CL_EA_LOAD, (DWORD)(uintptr_t)ClThunk), g_clLive = !why;
+    // §41.7: without the gates the managers make fresh helpers on born lots and ts3fixes pairs the twins by position (fallback)
+    if (g_clLive) g_clDefer = PatchCalls("clouded: born helper creators deferred (stairs 0xB22B00 x2, pool 0xB6D8F0 x3, platform 0xB57F20 x4)", kClDeferSites, 9);
     ts3native_clouded.enabled = g_clLive ? 1 : 0;
     Log("%s clouded: born version %d Born=%d Verbose=%d: %s", g_clLive ? "OK  " : "SKIP", CL_VERSION, on, g_clVerbose,
         g_clLive ? "lot vtable +0x24 slot 0x0106528C 0x00C70320 -> born thunk, read back ok" : why);

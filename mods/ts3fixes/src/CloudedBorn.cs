@@ -533,6 +533,17 @@ namespace Ts3Fixes
         // once a frame: lots whose objects finished script init get EA's post-load step and the check against the mark
         static void CbRunChecks()
         {
+            // docs/370 §41.9: EA's StartupComplete destroys every world-builder data object in the world. Our replay destroys the
+            // ones whose LotCurrent is its lot; under play flow (many page-ins, then the replays) some settle on a lot later and stay
+            // (gapbc IP 0x08F3005343EB3F30: 7 at the round trip). Once no queued page-in waits for its replay, every data object
+            // left is one vanilla never has: destroy them all.
+            if (sCbChecks.Count > 0 && sCbChecks.TrueForAll(c => c.Replayed))
+            {
+                int swept = 0;
+                foreach (Sims3.Gameplay.WorldBuilderUtil.WorldBuilderData.WorldBuilderDataObject o in Sims3.Gameplay.Queries.GetObjects<Sims3.Gameplay.WorldBuilderUtil.WorldBuilderData.WorldBuilderDataObject>())
+                    if (o != null && !o.HasBeenDestroyed) { try { o.Destroy(); swept++; } catch (Exception) { } }
+                if (swept > 0) CbDiag("cloudedborn: wbd-sweep destroyed=" + swept + " checks=" + sCbChecks.Count);
+            }
             for (int i = sCbChecks.Count - 1; i >= 0; i--)
             {
                 CbCheck k = sCbChecks[i];

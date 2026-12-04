@@ -199,7 +199,7 @@ export const PIN_CLASSES = new Set(['Bed', 'Crib', 'Counter', 'BarProfessional',
   'StylingStation', 'TattooChair', 'KissingBooth', 'BotShopRegister']);
 const GAMEPLAY = new Set(['Sims3GameplaySystems', 'Sims3GameplayObjects', 'Sims3StoreObjects']);
 export function pinLifted(key: string, wbKnown: boolean, spawnerQuiet: boolean) {
-  return key === 'world builder data' ? wbKnown : ['Counter', 'Bed', 'TV', 'ParkingSpace', 'MooringPost'].includes(key) || (key === 'ObjectSpawner' && spawnerQuiet);
+  return key === 'world builder data' ? wbKnown : ['Counter', 'Bed', 'TV', 'ParkingSpace', 'MooringPost', 'Mailbox'].includes(key) || (key === 'ObjectSpawner' && spawnerQuiet);
 }
 export function pinOf(h: Hierarchy, cls: string, wbKnown: boolean, spawnerQuiet: boolean): string | null {
   const ch = h.chain(cls);
@@ -213,6 +213,35 @@ export function pinOf(h: Hierarchy, cls: string, wbKnown: boolean, spawnerQuiet:
   for (const c of ch) { const s = c.full.split('.').pop()!; if (PIN_CLASSES.has(s)) return pinLifted(s, wbKnown, spawnerQuiet) ? null : s; }
   return null;
 }
+// ---- the mark's hook classifier (CloudedCore.ClassifyHooks, docs/370 §41.2), offline. Its tables are read from CloudedCore.cs
+// itself (one source of truth): H3(kRuleX, "A", ...) calls and the sH7 list. lifts = true (the mark). Statics/instance from the
+// decompiled source (ClassInfo h3|h5 / h4); a static constructor is not seen offline (matters only for non-EA types).
+type HookTables = { h3: Map<string, string>; h7: Set<string> };
+export function hookTables(src: string): HookTables {
+  const h3 = new Map<string, string>(), h7 = new Set<string>();
+  for (const m of src.matchAll(/\bH3\(kRule(\w+),([^;]*)\);/g)) for (const n of m[2].matchAll(/"(\w+)"/g)) h3.set(n[1], m[1].toUpperCase());
+  const s7 = /foreach \(string c in new string\[\] \{ "TombRoomMarker"([^}]*)\}\) sH7\[c\] = true;/.exec(src);
+  if (s7) for (const n of ('"TombRoomMarker"' + s7[1]).matchAll(/"(\w+)"/g)) h7.add(n[1]);
+  if (h3.size < 50 || h7.size < 10) throw new Error(`CloudedCore.cs hook tables not parsed (H3 ${h3.size}, H7 ${h7.size})`);
+  return { h3, h7 };
+}
+// first pinning match (null = no pin), as ClassifyHooks with lifts: RP keys pin unless pinLifted
+export function hookPinOf(h: Hierarchy, t: HookTables, cls: string, wbKnown: boolean, spawnerQuiet: boolean): string | null {
+  const all = h.chain(cls);
+  if (!all.length) return null;   // as pinOf: reported as uncovered
+  const gi = all.findIndex(c => /[.](GameObject|ScriptObject)$/.test(c.full)), ch = gi >= 0 ? all.slice(0, gi) : all;
+  const ifs = new Set(all.flatMap(c => c.ifaces)), nm = (c: ClassInfo) => c.full.split(/[.+]/).pop()!, has = (n: string) => ch.some(c => nm(c) === n);
+  const m: [string, string][] = [];   // [rule, key]
+  if (has('RabbitHole')) m.push(['PIN', 'rabbit hole']);
+  if (ifs.has('IUrnstone')) m.push(['PIN', 'urnstone']);
+  if (ifs.has('IHasWorldBuilderData')) m.push(['RP', 'world builder data']);
+  if (ifs.has('IRoleGiver')) m.push(['PIN', 'role giver']);
+  for (const c of ch) if (!GAMEPLAY.has(c.asm) && (c.h3 || c.h5 || c.h4)) m.push(['PIN', 'unknown scope ' + nm(c)]);
+  for (const c of ch) { if (!GAMEPLAY.has(c.asm)) continue; const r = t.h3.get(nm(c)); if (r) m.push([r, nm(c)]); if (t.h7.has(nm(c))) m.push(['PIN', nm(c)]); }
+  for (const [r, k] of m) if (r === 'PIN' || (r === 'RP' && !pinLifted(k, wbKnown, spawnerQuiet))) return k;
+  return null;   // REC / ENSURE / WHOLE / WF never pin
+}
+
 // handled without a log sighting: architecture made by the lot managers (§31), replayed pins (§27), data objects, ponds (§16)
 const HANDLED = ['Stairs', 'Pool', 'WorldBuilderDataObject', 'LotPond', 'Counter', 'Bed', 'TV', 'ParkingSpace', 'MooringPost', 'ObjectSpawner'];
 export function covered(h: Hierarchy, cls: string, seen: Set<string>) {
@@ -256,12 +285,13 @@ export function hooksOf(h: Hierarchy, cls: string): string[] {
 }
 
 // ---- world --------------------------------------------------------------------------------------------------------
-export type LotRow = { world: string; lot: string; kind: string; venue: string; objects: number; born: 'yes' | 'no' | 'venue?'; reason: string; uncovered: Map<string, number> };
+export type LotRow = { world: string; lot: string; kind: string; venue: string; objects: number; born: 'yes' | 'no' | 'venue?'; reason: string; uncovered: Map<string, number>;
+  bornHooks?: 'yes' | 'no' | 'venue?'; reasonHooks?: string; disagree?: string[] };
 const VACATION = /^(China|Egypt|France).world$/i, FUTURE = /^(Oasis Landing|GPE8_Future).world$/i;
 export type Tuning = { commercial: string[]; residential: string[] };
 const last = (c: string) => c.split(/[.+]/).pop()!;
 
-export function scanWorld(file: string, product: Map<bigint, string>, h: Hierarchy, seen: Set<string>, script: Script | null, tn: Tuning): LotRow[] {
+export function scanWorld(file: string, product: Map<bigint, string>, h: Hierarchy, seen: Set<string>, script: Script | null, tn: Tuning, ht?: HookTables): LotRow[] {
   const w = readFileSync(file), e = readIndex(w), name = basename(file);
   const body = (x: Entry) => unpack(w.subarray(x.offset, x.offset + x.fileSize), x);
   const lists = new Map(e.filter(x => x.type === T_OBJLIST).map(x => [x.inst, x]));
@@ -288,15 +318,28 @@ export function scanWorld(file: string, product: Map<bigint, string>, h: Hierarc
     const pins = [...new Set(cls.map(c => pinOf(h, c, wbKnown, spawnerQuiet)).filter(Boolean))] as string[];
     const occ = script === null ? null : script.occupied.has(x.inst);
     // CloudedCore.Decide order for the facts a file holds; Sims-on / refs / camera follow the occupied homes at a new game
-    const reason = all === null ? 'object list not decoded' : !lt ? 'lot type not decoded' : occ === null ? 'occupancy unknown'
+    const why = (pins: string[]) => all === null ? 'object list not decoded' : !lt ? 'lot type not decoded' : occ === null ? 'occupancy unknown'
       : occ ? 'household lives here' : hbLot ? 'houseboat lot' : future ? 'future world' : lt.type === 1 && PURCHASABLE.has(venue) ? 'purchasable venue type'
       : venue === 'kEP9_Apartment' || has('TombRoomMarker') ? 'tomb room or apartment shell' : pins.length ? 'pins: ' + pins.join(',')
       : !cls.length ? 'no objects' : lt.type === 1 && lt.sub < 0 ? 'community: venue type not in this record version'
       : lt.type === 1 && !NOT_PURCHASABLE.has(venue) ? 'community: purchasable not known for ' + venue : '';
-    const born = reason === '' ? 'yes' : reason.startsWith('community') ? 'venue?' : 'no';
+    const reason = why(pins), bornOf = (r: string) => r === '' ? 'yes' as const : r.startsWith('community') ? 'venue?' as const : 'no' as const, born = bornOf(reason);
+    // the hook classifier (the mark since gap E) beside the class lists; disagree = one pins a class the other does not
+    const disagree: string[] = [];
+    let hpins: string[] | undefined;
+    if (ht) {
+      const hp = new Set<string>();
+      for (const c of new Set(cls)) {
+        const a = pinOf(h, c, wbKnown, spawnerQuiet), b = hookPinOf(h, ht, c, wbKnown, spawnerQuiet);
+        if (b) hp.add(b);
+        if (!a !== !b) disagree.push(`${last(c)} classlist=${a ?? 'none'} hooks=${b ?? 'none'}`);
+      }
+      hpins = [...hp];
+    }
     const uncovered = new Map<string, number>();
     if (born !== 'no') for (const c of cls) if (!covered(h, c, seen)) uncovered.set(c, (uncovered.get(c) ?? 0) + 1);
-    return { world: name, lot: '0x' + x.inst.toString(16).toUpperCase().padStart(16, '0'), kind, venue, objects: cls.length, born, reason, uncovered };
+    return { world: name, lot: '0x' + x.inst.toString(16).toUpperCase().padStart(16, '0'), kind, venue, objects: cls.length, born, reason, uncovered,
+      ...(hpins ? { bornHooks: bornOf(why(hpins)), reasonHooks: why(hpins), disagree } : {}) };
   });
 }
 
@@ -369,6 +412,16 @@ export function selfCheck() {
   assert.equal(pinOf(h, 'Sims3.Gameplay.Objects.Beds.Crib', true, true), 'Crib');         // subclass on the pin list still pins
   assert.equal(pinOf(h, 'Sims3.Gameplay.Objects.A.Hut', true, true), 'rabbit hole');
   assert.equal(pinOf(h, 'Sims3.Gameplay.Objects.A.Barista', true, true), 'role giver');
+  // hook classifier port: tables read from CloudedCore.cs; Bed RP lifted, Crib H3 PIN, Hut rabbit hole, CC override pins
+  const ht = hookTables(readFileSync(join(ROOT, 'mods/ts3fixes/src/CloudedCore.cs'), 'utf8'));
+  assert.equal(ht.h3.get('Bed'), 'RP'); assert.equal(ht.h3.get('Phone'), 'WF'); assert.equal(ht.h3.get('Urnstone'), 'PIN'); assert.ok(ht.h7.has('Gangway'));
+  assert.equal(hookPinOf(h, ht, 'Sims3.Gameplay.Objects.Beds.Bunk', true, true), null);
+  assert.equal(hookPinOf(h, ht, 'Sims3.Gameplay.Objects.Beds.Bunk', false, true), 'world builder data');
+  assert.equal(hookPinOf(h, ht, 'Sims3.Gameplay.Objects.Beds.Crib', true, true), 'Crib');
+  assert.equal(hookPinOf(h, ht, 'Sims3.Gameplay.Objects.A.Hut', true, true), 'rabbit hole');
+  add('namespace Cc.Mod;\npublic class Lamp2 : GameObject\n{ public override void OnStartup() {} }', 'CcMod');
+  assert.equal(hookPinOf(h, ht, 'Cc.Mod.Lamp2', true, true), 'unknown scope Lamp2');
+  assert.throws(() => hookTables('H3(kRulePin, "A");'));
   assert.equal(pinOf(h, 'Sims3.Gameplay.Objects.A.Lamp', true, true), null);
   assert.equal(covered(h, 'Sims3.Gameplay.Objects.A.StairsSpiral', new Set()), true);    // architecture by base walk
   assert.equal(covered(h, 'Sims3.Gameplay.Objects.A.Lamp', new Set()), false);
@@ -441,7 +494,7 @@ export function calibrate(rows: LotRow[], logs: string[], outFile?: string) {
 // ---- main ---------------------------------------------------------------------------------------------------------
 if (import.meta.main) {
   const { values: a } = parseArgs({ options: { 'self-check': { type: 'boolean' }, game: { type: 'string' }, decomp: { type: 'string' }, seen: { type: 'string' },
-    out: { type: 'string' }, worlds: { type: 'string' }, atlas: { type: 'string' }, logs: { type: 'string' }, 'cal-out': { type: 'string' }, 'hooks-out': { type: 'string' } } });
+    out: { type: 'string' }, worlds: { type: 'string' }, atlas: { type: 'string' }, logs: { type: 'string' }, 'cal-out': { type: 'string' }, 'hooks-out': { type: 'string' }, 'disagree-out': { type: 'string' } } });
   if (a['self-check']) { selfCheck(); process.exit(0); }
   const game = a.game ?? 'C:/Program Files (x86)/Steam/steamapps/common/The Sims 3';
   const decomp = a.decomp ?? join(ROOT, 'game-copy/decompiled');
@@ -456,10 +509,11 @@ if (import.meta.main) {
   const tn: Tuning = { commercial: enumNames(decomp, 'CommercialLotSubType'), residential: enumNames(decomp, 'ResidentialLotSubType') };
   console.log(`classes ${h.byFull.size}, products ${product.size}, worlds ${files.length}, seen ${seen.size}, atlas ${atlas ? 'yes' : 'no'} (${Date.now() - t0} ms)`);
   const rows: LotRow[] = [];
-  for (const f of files) rows.push(...scanWorld(f, product, h, seen, await scriptFacts(readFileSync(f), atlas), tn));
+  const ht = hookTables(readFileSync(join(ROOT, 'mods/ts3fixes/src/CloudedCore.cs'), 'utf8'));
+  for (const f of files) rows.push(...scanWorld(f, product, h, seen, await scriptFacts(readFileSync(f), atlas), tn, ht));
   if (a.logs) calibrate(rows, a.logs.split(','), a['cal-out']);
   const esc = (s: string) => /[",]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
-  const csv = ['world,lot,kind,venue,objects,would_born,reason,uncovered_classes'].concat(rows.map(r => [r.world, r.lot, r.kind, r.venue, r.objects, r.born, r.reason,
+  const csv = ['world,lot,kind,venue,objects,would_born,reason,would_born_hooks,reason_hooks,uncovered_classes'].concat(rows.map(r => [r.world, r.lot, r.kind, r.venue, r.objects, r.born, r.reason, r.bornHooks ?? '', r.reasonHooks ?? '',
     [...r.uncovered].sort((x, y) => y[1] - x[1]).map(([c, n]) => `${c.split('.').pop()}x${n}`).join(';')].map(v => esc(String(v))).join(','))).join('\n') + '\n';
   if (a.out) writeFileSync(a.out, csv);
   // summary per world + ranked uncovered classes (lots, objects, flags)
@@ -469,9 +523,15 @@ if (import.meta.main) {
     const rs = rows.filter(r => r.world === w), by = (k: string) => rs.filter(r => r.born === k).length;
     const kinds = new Map<string, number>(); rs.forEach(r => kinds.set(r.kind, (kinds.get(r.kind) ?? 0) + 1));
     const unc = new Map<string, number>(); rs.forEach(r => r.uncovered.forEach((n, c) => unc.set(c, (unc.get(c) ?? 0) + 1)));
-    console.log(`WORLD ${w} | lots ${rs.length} | born yes ${by('yes')} venue? ${by('venue?')} no ${by('no')} | kinds ${[...kinds].map(([k, n]) => `${k} ${n}`).join(', ')} | uncovered classes ${unc.size}: ${[...unc].sort((x, y) => y[1] - x[1]).slice(0, 6).map(([c, n]) => `${c.split('.').pop()} ${n}`).join(', ')}`);
+    const byH = (k: string) => rs.filter(r => r.bornHooks === k).length;
+    console.log(`WORLD ${w} | lots ${rs.length} | born yes ${by('yes')} venue? ${by('venue?')} no ${by('no')} | hooks: yes ${byH('yes')} venue? ${byH('venue?')} no ${byH('no')} | kinds ${[...kinds].map(([k, n]) => `${k} ${n}`).join(', ')} | uncovered classes ${unc.size}: ${[...unc].sort((x, y) => y[1] - x[1]).slice(0, 6).map(([c, n]) => `${c.split('.').pop()} ${n}`).join(', ')}`);
     rs.forEach(r => r.uncovered.forEach((n, c) => { const v = agg.get(c) ?? { lots: 0, objs: 0, worlds: new Set() }; v.lots++; v.objs += n; v.worlds.add(w.replace('.world', '')); agg.set(c, v); }));
   }
+  // cloudedhooks: disagree, offline (class lists vs hook classifier), per class with the lots it decides
+  const dis = new Map<string, { lots: number; flips: number; worlds: Set<string> }>();
+  for (const r of rows) for (const d of r.disagree ?? []) { const v = dis.get(d) ?? { lots: 0, flips: 0, worlds: new Set() }; v.lots++; if (r.born !== r.bornHooks) v.flips++; v.worlds.add(r.world.replace('.world', '')); dis.set(d, v); }
+  for (const [d, v] of [...dis].sort((x, y) => y[1].flips - x[1].flips || y[1].lots - x[1].lots)) console.log(`DISAGREE ${d} | lots ${v.lots} | born flips ${v.flips} | ${[...v.worlds].join('/')}`);
+  if (a['disagree-out']) writeFileSync(a['disagree-out'], ['class,lots,born_flips,worlds', ...[...dis].map(([d, v]) => [d, v.lots, v.flips, [...v.worlds].join('/')].map(x => esc(String(x))).join(','))].join('\n') + '\n');
   // uncovered classes grouped by gap A's hook table (only lots the offline rules would still let be born)
   const byHook = new Map<string, { classes: Set<string>; lots: Set<string> }>(), hookOfCls = new Map<string, string[]>();
   for (const r of rows) for (const c of r.uncovered.keys()) {
