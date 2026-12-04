@@ -51,6 +51,12 @@ static class CloudedCensusTest
         Check(C(new[] { new CloudedCore.HookLevel("CcThing", false, 0, 0, true) }).Hook == "H5", "CC static constructor (event subscriber): PIN H5");
         Check(!C(new[] { new CloudedCore.HookLevel("CcDecor", false, 0, 0, false), EA("Sculpture") }).Pins, "CC with no hook: WF");
         Check(!C(new[] { EA("PlainThing") }).Pins && C(new[] { EA("PlainThing") }).Hook == "-", "no hook: WF");
+        // docs/370 §47: BuffetTable / HorseJump replayed per lot (RP, lifted at the mark, pinned outside it); stray gnomes pin (H6 lot picks)
+        h = C(new[] { EA("BuffetTable") }); Check(!h.Pins && h.Hook == "H3", "BuffetTable: RP lifted at the mark");
+        Check(!C(new[] { EA("HorseJump") }).Pins && CloudedCore.ClassifyHooks(new[] { EA("HorseJump") }, new string[0], false, true, true).Pins, "HorseJump: RP, pins without the lift");
+        h = C(new[] { EAi("StrayWildlifeGnome"), EA("StrayGnome"), EA("GardenGnome") }, "IStrayWildlifeGnome", "IStrayGnome");
+        Check(h.Pins && h.Hook == "H6" && h.Key == "stray gnome", "stray wildlife gnome pins its lot (H6)");
+        Check(C(new[] { EA("StrayCatGnome") }, "IStrayCatGnome").Pins && C(new[] { EA("StrayDogGnome") }, "IStrayDogGnome").Pins, "stray cat / dog gnomes pin");
         Check(CloudedCore.HookLine("A.B", C(new[] { EA("RabbitHole") })) == "cloudedhooks: type=A.B hook=H7 rule=PIN pin=rabbit hole", "log line keys");
         // §41.3 drop by record
         List<int> d = CloudedCore.DropByRecord(new[] { 10, 11, 12, 13 }, new[] { true, true, true, false }, new[] { 11, 99 });

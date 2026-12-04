@@ -89,9 +89,9 @@ namespace Ts3Fixes
             // §41.1 H3: object classes in the 1.67 PostWorldInitializers list (227 entries, base game to EP11). Unknown effect = PIN.
             // §41.8: Potion, SculptingStation, SlidingBookcase, TraitChip need a per-lot replay not built yet (RP, pin until then);
             // TreasureChestEP10 (static's event timing inferred) and Wildflower (winter ends loaded flowers' lifespan) stay pinned.
-            H3(kRulePin, "BarProfessional", "BikeRack", "BotShopRegister", "BuffetTable", "ClothingPedestal",
+            H3(kRulePin, "BarProfessional", "BikeRack", "BotShopRegister", "ClothingPedestal",
                 "Crib", "DigitalFishTank", "ElevatorInterior", "FishTank", "HoloGraphicPlantObject",
-                "HorseJump", "KeystonePanel", "MinorPetBirdLarge", "PoolBar", "Potion", "Scrap",
+                "KeystonePanel", "MinorPetBirdLarge", "PoolBar", "Potion", "Scrap",
                 "SculptingStation", "SeasonalLotMarker", "SlidingBookcase", "StereoCommunity",
                 "TimePortal", "TraitChip", "TreasureChestEP10", "TreasureSpawnPoint", "TubeElevator", "Urnstone",
                 "Vehicle", "VelvetRopes", "Wildflower");
@@ -103,6 +103,9 @@ namespace Ts3Fixes
                 "ShellWithDoor", "Phone", "SeasonalGnome", "TimeMachine", "Umbrella", "WeatherStone", "UberBoxPedestal");
             // replayed by the page-in (§27 CloudedReplay, P6 CbMailboxFixup); ObjectSpawner lifted only when its statics are no-ops
             H3(kRuleRp, "Bed", "Counter", "ParkingSpace", "MooringPost", "TV", "Mailbox", "ObjectSpawner");
+            // docs/370 §47 [verified]: per-object, same-lot fixups replayed per lot by CbWorldStartReplay (BuffetTable.PostLoadFixup,
+            // HorseJump.PostWorldLoadStartup on a new game)
+            H3(kRuleRp, "BuffetTable", "HorseJump");
             // orphan prunes whose partners sit on the same (whole) lot (§36.5.2)
             H3(kRuleWhole, "Plant", "PetToyCrate", "HotTubBasin", "FirefighterPoleRim", "Book", "PetFood");
             foreach (string c in new string[] { "TombRoomMarker", "BuyModeSuite", "PublicRoomMarker", "BuildableShell", "Houseboat", "Gangway",
@@ -124,6 +127,7 @@ namespace Ts3Fixes
                 case kPinWorldBuilder: return wbKnown;
                 case "Counter": case "Bed": case "TV": case "ParkingSpace": case "MooringPost": case "Mailbox": return true;
                 case "IPartOfCookingProcess": case "IDataDrivenObject": case "IArtPedestal": return true;   // §41.8 per-lot replay
+                case "BuffetTable": case "HorseJump": return true;   // §47 per-lot replay
                 case "ObjectSpawner": return spawnerQuiet;
                 default: return false;
             }
@@ -337,6 +341,7 @@ namespace Ts3Fixes
         // H7: lot-bound or cross-lot identity classes with no initializer (§36.0 H7, §27 list)
         static readonly Dictionary<string, bool> sH7 = new Dictionary<string, bool>();
         static readonly string[] kH1Rec = { "Stairs", "Pool", "Platform" };
+        static readonly string[] kStrayGnome = { "IStrayCatGnome", "IStrayDogGnome", "IStrayWildlifeGnome" };
         static readonly string[] kH9 = { "IMailbox", "IResidentialTrashCan", "IResidentialHouseboatTrashCan", "IHelm", "IPostBox", "IResortFrontDesk" };
         // §41.8 [verified]: treasure is pruned only at a TreasureSpawnPoint (a pin class: its lot never born) -> WHOLE; the footprint fix acts on
         // world-lot objects only -> WF; cooking recipe check, data-driven validity and art-pedestal interactions are per-object -> RP,
@@ -367,6 +372,9 @@ namespace Ts3Fixes
                 if (l.Known && sH3.TryGetValue(l.Name, out r)) Add(m, r, "H3", l.Name);
                 if (l.Known && sH7.ContainsKey(l.Name)) Add(m, kRulePin, "H7", l.Name);
             }
+            // §47: stray / wildlife gnomes steer EA's lot picks (WildHorses.FindGoodLot, StrayPets, NPCAnimal, StrayGoToLot read
+            // them through Lot.GetObjects); a born lot would answer "no gnome" to the pick, so their lot stays loaded
+            foreach (string n in kStrayGnome) if (HasIface(ifaces, n)) Add(m, kRulePin, "H6", "stray gnome");
             foreach (string n in kH9) if (HasIface(ifaces, n)) Add(m, kRuleEnsure, "H9", n);
             if (HasName(chain, "SeasonalLotMarker")) Add(m, kRuleEnsure, "H9", "SeasonalLotMarker");
             foreach (string n in kH3Targets) if (HasIface(ifaces, n)) Add(m, kRuleWhole, "H3t", n);
