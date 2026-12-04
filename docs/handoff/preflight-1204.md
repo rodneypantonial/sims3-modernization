@@ -51,3 +51,18 @@ rebase rr4 / routeaware / slide-bounds / splitrender rerun3 / stream rr4: see th
   `bugfix/atlas-lazyslide-queue-1204`). The routeaware2 mod-set had lost its atlas.package (restored from
   `game-copy/atlas-routeaware2-1204/`, same sha256 6f76dfea): that was the cause of the routeaware / stream-rr4 FAILs.
 - **4 open:** merge via agent-merge.cjs between game runs.
+
+## Left (stopped at the context limit, 2026-12-04)
+- **Merge not done:** at commit time a game job ran (knowncases rerun2). Merge `bugfix/preflight-1204` with
+  `tools/agent-merge.cjs` once `track.ts status` shows no job and no game. All night1204 chains were armed before the merge, so
+  none of them run preflight (routeaware, knowncases3, stream-rr4, cloudedcensus, lazyslide-rr1, rebase-rr4, p1destroy-rr5,
+  oneway, clouded-p2, slidebounds, splitrender3).
+- **Last preflight run with the final code:** knowncases-rerun2 0F/22W, lazyslide-pond-rerun1 0F/3W (after fix), oneway-binade
+  0F/5W, p1-routeaware 0F/21W, p1destroy-rerun5 0F/7W. rebase-rr4 and stream-rr4 were still being checked: on the code before
+  the final pair-join and module-tag changes, rebase-rr4 had 1 FAIL (`hub: RESULT REFUSED (native precheck ...|one-way-unmapped-script: )`,
+  valid in source ef140f3: Rebase.cs:247/263/734, expected WARN now) and stream-rr4 0F. Rerun:
+  `node tools/harness/preflight.ts <queue>` on both.
+- Remaining WARNs are run-time lines and `%s` ternaries (`ponds: follow-up sites 7/7 (clamp, ...)`); none needs a queue edit.
+- Queues whose version regex ends in `$` after `link stamp 0x[0-9A-F]{8}` or `loadA-5\)` FAIL preflight once repinned to a
+  stamped Atlas build (main >= 593c30f): knowncases-rerun2 (8), lazyslide-pond-rerun1 (4), oneway-binade (3), p1destroy-rerun5
+  (2), rebase-rr4 (7), stream-rr4 (2), slide-bounds (3), splitrender rerun3/4 (4). Unstamped pins are unaffected.
