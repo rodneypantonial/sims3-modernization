@@ -254,6 +254,8 @@ namespace Ts3Fixes
         // the mark's pin: the hook classifier decides; the class-name lists (CldPinOf) are the cross-check (docs/370 §41.2)
         static string CldHookPin(GameObject g, out string key)
         {
+            string cwt = CwtPin(g);   // lever 3: future-world pins first (CloudedWorldTypesCore.Pin)
+            if (cwt != null) { key = cwt; return "world type " + cwt; }
             string oldKey;
             string old = CldPinOf(g, out oldKey);
             CloudedCore.HookResult h = CldHooksOf(g.GetType());

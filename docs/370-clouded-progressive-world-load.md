@@ -1387,3 +1387,34 @@ is the fallback (a). The WHOLE rule for H3 target interfaces is [inferred] (§36
   `ts3fixes: + ` piece; the gape queue regex accepts either line.
 - Lot `0xF590003344965830` 120/119 with census equal and no class diff: count-only, not explained statically; `CountNow` (§41.3)
   covers it only if the extra object is a kept spawn off the query. Watch it in the gape run.
+
+## 45. Lever 3: world-type rules per hook (2026-12-05, static, built, not run)
+
+Switch `kCloudedWorldTypes` (default off, needs `kCloudedBorn`); rules `CloudedWorldTypesCore.cs`, glue `CloudedWorldTypes.cs`,
+self-check `tools/selftest/cloudedworldtypes` (6 mutations), offline count `tools/clouded-world-scan.ts --world-types`.
+Ledger V-660-22..24, I-660-29..31. Branch `gaps/lever3-worldtypes-1205`, build `ts3fixes.clouded-lever3-1205`.
+
+| World type | Blanket rule today | Source of the rule | EA hook (decompiled 1.67) | Lever 3 rule | V/I |
+|---|---|---|---|---|---|
+| Future (Oasis Landing, `GPE8_Future`) | rule 12 refuses every lot | ours (P1, Atlas docs/038 §2.2), not EA | arrival only (`GameStates.cs:2652`, travel): `FutureDescendantService.PostFutureWorldLoadProcess` `:1158` reads cost + `World.LotIsEmpty` of every plain residential lot (`:1733`) and `MoveIn`s descendants (`:1872`) | residential lots stay refused (reason logged per lot: `cloudedworldtypes: refused lot=... why=future world: descendant home pick ...`); commercial lots go to the per-hook rules | V |
+| Future | (same) | | `CauseEffectService.PostFutureWorldLoadProcess` `:633`, only when `WorldStateDirty`: cause-effect spawners clear + populate (random) + alarm; not dystopia: `MeteorShower.DisposeMeteorShowerRocks` `:712` (meteors, uncollected space rocks, fires, burnt tiles per lot id); `Lot.CleanUpForMoving` `:7978` on every lot; `BuildTimeStatues` `:766` (statue from a Sim, buff on the Sim); sky VFX helper at a fixed point | read hook on the pass: dirty + dystopia read before EA clears them, born set taken; page-in replays meteor/rock/fire dispose (not dystopia) then `CleanUpForMoving` on lots still born at the pass; cause-effect spawners and time statues PIN (random repopulate; Sim buff) | V (exactness I-660-30, order I-660-31) |
+| Future | `ObjectSpawner` pin | ours | `ObjectSpawner.PostWorldInit` `:330` runs only vacation pre-spawn; future worlds are not `IsOnVacation` | `ObjectSpawner` lifted on future worlds (cause-effect spawners pinned above) | V |
+| Vacation (Al Simhara, Champs les Sims, Shang Simla) | `ObjectSpawner` pin | needed | pre-spawn only when `IsTravelling && IsNewGame` (`:315`): 2 random rolls per spawner; a vacation born load is always a first arrival | kept, per lot (pin key `ObjectSpawner`); tombs (`TombRoomMarker`), treasure points, base camp ENSURE, tourists (roles), visa (descriptions) unchanged | V / I-660-29 |
+| University (Sims U) | none | - | dorm/Greek lots are household homes, campus rabbit holes pin, `jobBoardDorms` ENSURE, `Mailbox.OnPostWorldLoad` dorm branch replayed (`CbMailboxFixup`) | no change | V-660-24 |
+
+**Offline count** (`--world-types` vs off, `--atlas`, 2026-12-05; born `yes` + `venue?`): Oasis Landing 0+0 -> 0+1 (the
+`kEP11_Wasteland` lot), `GPE8_Future` 0 -> 0 (key tables not decoded), every other world unchanged (vacation China 16+15,
+Egypt 10+3, France 26+5; Sims U 12+2). Lifting rule 12 alone frees almost nothing: Oasis Landing's 65 lots are held by
+households 21, descendant pick (residential) 11, purchasable venue 8, and pins on the rest, cause-effect spawner on 19 lots (4
+as the only pin, 11 with a rabbit hole). Vacation lots whose only blocker is the `ObjectSpawner` pin: China 2, Egypt 8, France 0.
+
+**Next levers** (by lots freed): cause-effect spawner pin only when the arrival pass will repopulate (state changed; not known at the
+mark, a mark-time snapshot of `Previous/CurrentCauseEffectWorldState` could decide it) - 4 Oasis lots; vacation pre-spawn replay at
+page-in (random-equal like §16's fruit, Rodney's call) - 10 lots; descendant pick: hand EA the mark's recorded worth for born lots
+(native) - 11 lots.
+
+**Open:** `TimePortal` intro placement on a random community lot (home worlds, live, `TimePortal.cs:2329`) can land on a born lot
+(spawn-beside, `FindGoodLocation` sees an empty lot: placement differs) - not a world-type rule, H6 spawn. Travel-house move-in
+(`TravelUtil.ProcessDeedsAndMoveInHousehold` / `MoveIntoUniversityHousehold`) goes through the `Lot.MoveIn` pre-hook, which pages
+in [inferred: `MoveIn(Household)` forwards to the hooked overload]. The harness cannot reach a future/vacation born load with
+`load_world` (that is not a travel arrival); the queue needs travel steps (handoff).
