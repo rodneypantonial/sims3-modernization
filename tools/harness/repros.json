@@ -178725,7 +178725,7 @@
     "save": "menu",
     "bug": "Boundless Atlas docs/022 §8.8.31: a non-household Sim in the dropped column refused the one-way slide (dropped-column-occupied); now it is parked (destroyed, description kept) and instantiated again when its place re-enters the window",
     "fix": "none: a dev check of boundless-atlas main dec7ebe (PR #25, feature/slide-known-cases-1204) (docs/022 §8.8.27..§8.8.37); atlas.asi [Rebase] Enable=1 SplitRender=1 HoldFallback=1",
-    "note": "Written 2026-12-04, never run. AtlasPondSet.world, a one-Sim household made and switched to, make_sim (a random non-household YA at the active Sim), pick_sims townies, autonomy off, place_sim at (128, 1024): x in [0, 256) is the dropped column of (-256, 0). Then rebase slide -256 0 (the NPC parked) and rebase slide 256 0 (its place is inside the window again: restored). Household rule: the generated world has no household until the job makes one; a slide never drops a household, selected or unknown-scope Sim (the hub takes a smaller step or waits; both lines are forbidden here); the hhwatch step proves the household was never in a dropped column.",
+    "note": "Written 2026-12-04, never run. AtlasPondSet.world, a two-human household (Kara and Sam) made and switched to, make_sim (a random non-household YA at the active Sim), pick_sims townies, autonomy off, place_sim at (128, 1024): x in [0, 256) is the dropped column of (-256, 0). Then rebase slide -256 0 (the NPC parked) and rebase slide 256 0 (its place is inside the window again: restored). Household rule: the generated world has no household until the job makes one; a slide never drops a household, selected or unknown-scope Sim (the hub takes a smaller step or waits; both lines are forbidden here); the hhwatch step proves the household was never in a dropped column.",
     "expect": "slide check: Sims in the dropped column >= 1 (household scope 0); hub: parked 1 non-household Sims; both slides PASS; the second hub PASS line ends with parked Sims: restored 1; hhwatch clean; 0 script errors",
     "steps": [
       {
@@ -178840,12 +178840,23 @@
                 "Artistic",
                 "Virtuoso"
               ]
+            },
+            {
+              "key": "b",
+              "first": "Sam",
+              "last": "Case",
+              "age": "YoungAdult",
+              "gender": "Male",
+              "traits": [
+                "Artistic",
+                "Virtuoso"
+              ]
             }
           ]
         },
         "timeoutS": 300,
         "waitS": 5,
-        "note": "live mode: a one-Sim household moves into a vacant empty residential lot of AtlasPondSet (make_household empty_lot, as build_layout); an active household is needed: with none, Scope.HouseholdExempt counts every Sim as household (never parked) and PagedLots refuses every lot (active household unknown)"
+        "note": "live mode: a two-human household (Kara, Sam: make_household needs 2..8 humans, R-HH-1; Kara is the tested household Sim) moves into a vacant empty residential lot of AtlasPondSet (make_household empty_lot, as build_layout); an active household is needed: with none, Scope.HouseholdExempt counts every Sim as household (never parked) and PagedLots refuses every lot (active household unknown)"
       },
       {
         "cmd": "switch_household",
@@ -179246,7 +179257,7 @@
     "save": "menu",
     "bug": "Boundless Atlas docs/022 §8.8.33: a pending whole-graph routing rebuild (RW+0x97C) refused the one-way slide (routing-rebuild-pending); now EA's rebuild 0x8349C0 runs first",
     "fix": "none: a dev check of boundless-atlas main dec7ebe (PR #25, feature/slide-known-cases-1204) (docs/022 §8.8.27..§8.8.37); atlas.asi [Rebase] Enable=1 SplitRender=1 HoldFallback=1",
-    "note": "Written 2026-12-04, never run. AtlasPondSet.world, Edit Town, et_lot_cycle (one library lot placed on an empty plot and bulldozed: EA's lot place / bulldoze path), Play, then rebase slidecheck -256 0 (logs the pending flag) and rebase slide -256 0. Inferred, not proven: the place / bulldoze sets RW+0x97C (0x829500); the slidecheck line shows it. Household rule: the generated world has no household until the job makes one; a slide never drops a household, selected or unknown-scope Sim (the hub takes a smaller step or waits; both lines are forbidden here); the hhwatch step proves the household was never in a dropped column.",
+    "note": "Written 2026-12-04, never run. AtlasPondSet.world loaded straight into Edit Town (load_world state EditTown), et_lot_cycle (one library lot placed on an empty plot and bulldozed: EA's lot place / bulldoze path), Play, then rebase slidecheck -256 0 (logs the pending flag) and rebase slide -256 0. Inferred, not proven: the place / bulldoze sets RW+0x97C (0x829500); the slidecheck line shows it. Household rule: the generated world has no household until the job makes one; a slide never drops a household, selected or unknown-scope Sim (the hub takes a smaller step or waits; both lines are forbidden here); the hhwatch step proves the household was never in a dropped column.",
     "expect": "slidecheck: routing: whole-graph rebuild pending (RW+0x97C); slide: routing: EA whole-graph rebuild before the slide: N ms, then PASS; never routing-rebuild-pending; hhwatch clean",
     "steps": [
       {
@@ -179284,21 +179295,21 @@
         "cmd": "load_world",
         "args": {
           "file": "AtlasPondSet.world",
-          "state": "LiveMode"
+          "state": "EditTown"
         },
         "waitS": 10,
         "until": {
           "cmd": "game_state",
           "all": [
             {
-              "path": "in_world",
-              "equals": true
+              "path": "sub_state",
+              "equals": "EditTownState"
             }
           ],
           "everyS": 5,
-          "maxS": 600
+          "maxS": 900
         },
-        "note": "new game in the generated world, live mode; the step time is the load time",
+        "note": "new game in the generated world straight into Edit Town (load_world state EditTown, the proven path of atlas-born-edittown-pre-sv; the earlier reflect_call_async TransitionToEditTown from live mode never left LiveModeState in 180 s on this world, rerun 03:37, and its sub_state value was wrong: game_state says EditTownState, not EditTown); the step time is the load time",
         "timeoutS": 900
       },
       {
@@ -179343,25 +179354,6 @@
         },
         "waitS": 1,
         "note": "fail-fast prep: the rebase group is registered (Groups said so), so this call is safe"
-      },
-      {
-        "cmd": "reflect_call_async",
-        "args": {
-          "path": "Sims3.Gameplay.GameStates.TransitionToEditTown"
-        },
-        "waitS": 20,
-        "until": {
-          "cmd": "game_state",
-          "all": [
-            {
-              "path": "sub_state",
-              "equals": "EditTown"
-            }
-          ],
-          "everyS": 5,
-          "maxS": 180
-        },
-        "note": "enter Edit Town as its button does: EditTownModel loads the height data (World.LoadHeightMapRelatedData, 0x787040 -> 0xC63840): height map 0xAA86FB (134.3 MB) + optimizer copy 0xC884A5 (268.5 MB) at 8192 m"
       },
       {
         "cmd": "et_lot_cycle",
@@ -179527,7 +179519,7 @@
     "save": "menu",
     "bug": "Boundless Atlas docs/022 §8.8.27 D-set page shift (PR #18, I-022-107): a lot paged out before a slide came back in the old frame; now <page>.shift is written at page-out and page-in moves the new root transforms by now - recorded",
     "fix": "none: a dev check of boundless-atlas main dec7ebe (PR #25, feature/slide-known-cases-1204) (docs/022 §8.8.27..§8.8.37); atlas.asi [Rebase] Enable=1 SplitRender=1 HoldFallback=1",
-    "note": "Written 2026-12-04, never run. AtlasPondSet.world, a one-Sim household (paging needs an active household), PagedLots out small + drop (an empty plot of the generated set unless the set lots hold objects), rebase slide -256 0, PagedLots in + verify. Household rule: the generated world has no household until the job makes one; a slide never drops a household, selected or unknown-scope Sim (the hub takes a smaller step or waits; both lines are forbidden here); the hhwatch step proves the household was never in a dropped column.",
+    "note": "Written 2026-12-04, never run. AtlasPondSet.world, a two-human household (Kara and Sam, R-HH-1; paging needs an active household), PagedLots out small + drop (an empty plot of the generated set unless the set lots hold objects), rebase slide -256 0, PagedLots in + verify. Household rule: the generated world has no household until the job makes one; a slide never drops a household, selected or unknown-scope Sim (the hub takes a smaller step or waits; both lines are forbidden here); the hhwatch step proves the household was never in a dropped column.",
     "expect": "p1 in: shift: page frame (0, 0), window (step): N objects moved, 0 inexact left in place; verify PASS; slide PASS; hhwatch clean",
     "steps": [
       {
@@ -179642,12 +179634,23 @@
                 "Artistic",
                 "Virtuoso"
               ]
+            },
+            {
+              "key": "b",
+              "first": "Sam",
+              "last": "Case",
+              "age": "YoungAdult",
+              "gender": "Male",
+              "traits": [
+                "Artistic",
+                "Virtuoso"
+              ]
             }
           ]
         },
         "timeoutS": 300,
         "waitS": 5,
-        "note": "live mode: a one-Sim household moves into a vacant empty residential lot of AtlasPondSet (make_household empty_lot, as build_layout); an active household is needed: with none, Scope.HouseholdExempt counts every Sim as household (never parked) and PagedLots refuses every lot (active household unknown)"
+        "note": "live mode: a two-human household (Kara, Sam: make_household needs 2..8 humans, R-HH-1; Kara is the tested household Sim) moves into a vacant empty residential lot of AtlasPondSet (make_household empty_lot, as build_layout); an active household is needed: with none, Scope.HouseholdExempt counts every Sim as household (never parked) and PagedLots refuses every lot (active household unknown)"
       },
       {
         "cmd": "switch_household",
