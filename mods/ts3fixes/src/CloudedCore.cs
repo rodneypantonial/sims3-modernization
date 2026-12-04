@@ -270,6 +270,18 @@ namespace Ts3Fixes
             return passes >= kCheckMaxPasses || (passes >= 2 && visible >= native);
         }
 
+        // DiagLine keeps 470 chars (UserDiag.cs): rerun5's BP "mark blockers" line lost its sole-blocker tail at 470, so long
+        // lines go out in pieces, each after the first marked "+ " (docs/370 §23)
+        public const int kDiagMax = 470;
+        public static List<string> DiagPieces(string s, int max)
+        {
+            List<string> r = new List<string>();
+            int step = max - 2;
+            r.Add(s.Length <= max ? s : s.Substring(0, max));
+            for (int i = max; i < s.Length; i += step) r.Add("+ " + s.Substring(i, Math.Min(step, s.Length - i)));
+            return r;
+        }
+
         // sorted "Class xN" list for the diag lines (count or census differs: which classes)
         public static string ClassList(List<string> classes)
         {

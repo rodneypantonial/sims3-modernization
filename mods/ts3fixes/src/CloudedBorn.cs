@@ -187,10 +187,10 @@ namespace Ts3Fixes
             for (int i = 1; i < ruleLots.Length; i++) if (ruleLots[i] > 0) bl += CloudedCore.Name(i) + " " + ruleLots[i] + ", ";
             bl += "| pin classes: " + CbTop(pinLots, 16) + "| sole blocker: " + CbTop(sole, 12);
             ShortcutLog(bl);
-            DiagLine(bl);
+            foreach (string p in CloudedCore.DiagPieces(bl, CloudedCore.kDiagMax)) DiagLine(p);
             string ml = "cloudedborn: mark world " + GameUtils.GetCurrentWorld() + " lots " + added + " vacant-later " + vacantOn + " no-count " + noCount + " ensure-only " + ensureOnly + " refused: " + mix;
             ShortcutLog(ml);
-            DiagLine(ml);
+            foreach (string p in CloudedCore.DiagPieces(ml, CloudedCore.kDiagMax)) DiagLine(p);
         }
 
         static string CbTop(Dictionary<string, int> d, int max)
@@ -202,7 +202,8 @@ namespace Ts3Fixes
             return r;
         }
 
-        const int kCbRefusedLines = 40;
+        // every lot of the biggest EA world (Isla Paradiso 120): one line per refused lot, once per first visit (docs/370 §23)
+        const int kCbRefusedLines = 160;
 
         // one compact line per refused lot (capped), every failing rule and every pin class; feeds the per-rule counts
         static void CbRefusedLot(Lot lot, CloudedCore.LotFacts f, bool vacantOn, int[] ruleLots, Dictionary<string, int> pinLots, Dictionary<string, int> sole, ref int lines)

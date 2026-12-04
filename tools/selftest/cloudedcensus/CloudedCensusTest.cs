@@ -151,6 +151,18 @@ static class CloudedCensusTest
         Check(CloudedCore.CheckReady(CloudedCore.kCheckMaxPasses, 0, 2), "never visible: checked at the pass cap (logged as differs)");
         Check(!CloudedCore.CheckReady(CloudedCore.kCheckMaxPasses - 1, 0, 2), "below the cap: still waiting");
         Check(CloudedCore.ClassList(new List<string> { "B.Tv", "A.Bed", "B.Tv" }) == "Bed,Tvx2", "class list sorted, counted, short names");
+        // docs/370 §23: rerun5 BP "mark blockers" was 471 chars and lost its sole-blocker tail at DiagLine's 470
+        string blk = "cloudedborn: mark blockers world NewDowntownWorld " + new string('x', 400) + "| sole blocker: pinned object world builder data 1, ";
+        List<string> pcs = CloudedCore.DiagPieces(blk, CloudedCore.kDiagMax);
+        string joined = pcs[0];
+        bool fit = pcs[0].Length <= CloudedCore.kDiagMax;
+        for (int i = 1; i < pcs.Count; i++) { fit &= pcs[i].Length <= CloudedCore.kDiagMax && pcs[i].StartsWith("+ "); joined += pcs[i].Substring(2); }
+        Check(pcs.Count == 2 && fit && joined == blk, "long mark line: every piece fits, the tail (sole blocker) survives");
+        Check(CloudedCore.DiagPieces("short", CloudedCore.kDiagMax).Count == 1 && CloudedCore.DiagPieces("short", CloudedCore.kDiagMax)[0] == "short", "short line: one piece, unchanged");
+        List<string> exact = CloudedCore.DiagPieces(new string('y', 470), 470);
+        Check(exact.Count == 1, "470 chars exactly: one piece");
+        List<string> three = CloudedCore.DiagPieces(new string('z', 1000), 470);
+        Check(three.Count == 3 && three[1].Length == 470 && three[2] == "+ " + new string('z', 1000 - 470 - 468), "1000 chars: three pieces, nothing lost");
         // docs/370 §16: terrain ponds (LotPond) on a born lot are lot content, not foreign (rerun8 -7 on 3 pond lots)
         Check(CloudedCore.WorldContentOnly(1, 0, 1), "one pond only: world content");
         Check(CloudedCore.WorldContentOnly(4, 2, 2), "placeholders plus ponds: world content");
