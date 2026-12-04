@@ -115,10 +115,16 @@ export async function nativeWindowStep(s: { cmd: string; args?: any }, native: (
 // Repro step "mustMatch": "<regex>": the step's answer (result text, or JSON when not a string) must match, else the step FAILs
 // (2026-11-15 bp-unseen-tp-goal PASSed hollow: trap "N/A", mark "no trapped NPC", cleanup "moved 0" were only logged)
 // "hollow": "<text>" next to mustMatch names the case that never happened: "hollow repro: <text>; ..." (profile-world FAIL line)
-export function mustMatchFail(s: { cmd: string; mustMatch?: string; hollow?: string }, r: { ok?: boolean; result?: unknown }): string | null {
-  if (!s.mustMatch || !r?.ok) return null;
+// A reflect_call answer that starts with "N/A" ("<check> <verb>: N/A (...)") says the case never happened: HOLLOW, with or
+// without a mustMatch (review-fixes-1203 rf-br-owreset-hh 2026-12-03 passed on "hiddensafespot owreset: N/A (no hidden room
+// with an FGL spot)"). "naOk": true on a step where N/A is a fine answer (a read-only scan).
+export const NA_ANSWER = /^(?:[\w./'-]+(?: [\w./'-]+){0,3}: )?N\/A\b/;
+export function mustMatchFail(s: { cmd: string; mustMatch?: string; hollow?: string; naOk?: boolean }, r: { ok?: boolean; result?: unknown }): string | null {
+  if (!r?.ok) return null;
+  const na = s.cmd === 'reflect_call' && !s.naOk && typeof r.result === 'string' && NA_ANSWER.test(r.result);
+  if (!s.mustMatch) return na ? `hollow repro: ${s.hollow ? `${s.hollow}; ` : ''}repro step reflect_call answered N/A: ${String(r.result).slice(0, 300)}` : null;
   const text = typeof r.result === 'string' ? r.result : JSON.stringify(r.result);
-  return new RegExp(s.mustMatch).test(text) ? null : `${s.hollow ? `hollow repro: ${s.hollow}; ` : ''}repro step ${s.cmd} answer does not match /${s.mustMatch}/: ${String(text).slice(0, 300)}`;
+  return new RegExp(s.mustMatch).test(text) ? null : `${s.hollow || na ? `hollow repro: ${s.hollow ?? 'answered N/A'}; ` : ''}repro step ${s.cmd} answer does not match /${s.mustMatch}/: ${String(text).slice(0, 300)}`;
 }
 
 // repros.json regex lint (2026-11-24 bp-dmx2s-venueclock-1 FAILed twice on an unescaped mustMatch /"adopted":[{/): every
@@ -236,6 +242,16 @@ if (import.meta.url === `file:///${process.argv[1]?.replace(/\\/g, '/').replace(
   assert.equal(mm(lsd, 'lineswitch check (switch on, lineswitchhh off): ...; verdict: FIXED; lineswitch: switched 0; off: would 0; kept 1; plans 0; errors 0; members found=True'), null);
   assert.match(mm(lsd, 'lineswitch: switched 1; off: would 0; kept 1; plans 1; errors 0') ?? '', /does not match/);
   assert.equal(mm('x', { a: 'x' }), null);  // object answers match against their JSON
+  // N/A answers are HOLLOW even without a mustMatch: the real 2026-12-03 rf-br-owreset-hh lines fail, real answers pass
+  const na = (result: unknown, x: object = {}) => mustMatchFail({ cmd: 'reflect_call', ...x }, { ok: true, result });
+  assert.match(na('hiddensafespot owreset: N/A (no hidden room with an FGL spot), owresethidden on, owresethiddenhhx off') ?? '', /^hollow repro: repro step reflect_call answered N\/A: hiddensafespot owreset: N\/A/);
+  assert.match(na('hiddensafespot owresult: N/A (no owreset Sim)') ?? '', /^hollow repro: /);
+  assert.match(na('N/A (no portal)') ?? '', /^hollow repro: /);
+  assert.equal(na('hiddensafespot owresult: Ann Kerr lot Eugi\'s room 0 hidden=False bad=False doing nothing; owresethidden on; FIXED (the Sim stands outside the hidden room)'), null);
+  assert.equal(na('goal: lot A\n  entry point outside: teleport ok\nN/A (no closed room on this lot): closed 0'), null);  // N/A not at the start
+  assert.equal(na('hiddensafespot owreset: N/A (no hidden room with an FGL spot)', { naOk: true }), null);
+  assert.equal(mustMatchFail({ cmd: 'game_state' }, { ok: true, result: 'N/A' }), null);  // only reflect_call answers
+  assert.match(mm('FIXED', 'trap: N/A (lot Air Spray has no hidden room)') ?? '', /^hollow repro: answered N\/A; repro step reflect_call answer does not match/);
   assert.equal(mustMatchFail({ cmd: 'c', mustMatch: 'x' }, { ok: false }), null);
   // hollow names the case (2026-11-24 bp-dmx2-venueclock-1: pet_adopt adopted [] and venue_hours crossings never flipped)
   const hol = mustMatchFail({ cmd: 'pet_adopt', mustMatch: '"adopted":\\[\\{', hollow: 'no adoptable pet' }, { ok: true, result: { adopted: [], skipped: ['AdoptDog pool empty'] } });
