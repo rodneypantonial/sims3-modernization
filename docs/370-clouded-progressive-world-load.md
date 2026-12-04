@@ -1326,3 +1326,64 @@ class, else pin the lots); (2) `Fireplace+Chimney` 20 lots (H2+H4; the chimney i
 households. Store worlds (ten) are still not installed: scan them once they are.
 
 Next: run the three calibration worlds on the final mark build, then the store worlds; settle (1) and (4) before the default-ON decision.
+
+## 41. Gap E: CloudedHooks classifier, pairing method, kept-spawn count (2026-12-05, built, not run)
+
+Branch `gaps/e-classifier-1205` = `gaps/bc-1205` + gaps A, A2, D (gap D's offline scan section renumbered §40). Build
+`ts3fixes.clouded-gape-1205` (`--on kCloudedBorn,kCloudedVacant`, builds.json read-back true/true); native stays
+`native.clouded-p2h-1205`. Queue `clouded-all-gape-1205` (copy of gapbc, same steps and rules, plus a required
+`cloudedhooks: type=` line; `cloudedhooks: disagree` lines listed, not forbidden, until reviewed). Not armed. Switches: none new
+(the classifier is part of `cloudedborn`, default off).
+
+### 41.1 Static answers
+- **H3 membership [verified]:** the 1.67 `PostWorldInitializers` resource (`GameplayData.package`, type `0x0333406C`, instance
+  fnv64 of the name, the only copy, no pack override) holds 227 actions, base game to EP11, 203 declaring types. Present: `TimePortal`,
+  `TubeElevator`, `CauseEffectService` (EP11), `OrientationSituation`, `ImprovedProtestSituation`, `MascotIntroSituation` (EP9),
+  `NPCMermaidManager.Startup` (EP10), `TreasureChestEP10.StartUp`. Absent: `MarineLifeSpawner.GameplayInit`,
+  `WorldBuilderData.RemoveDataForDeletedObjects`. **`Lot.EnsureAllLotObjects` is in the list** (18th action), so V-660-17 was wrong
+  for that half: it runs in every game and makes the mailbox / trash can placeholders the page-in already clears and re-ensures (§13.2).
+  Resolves I-660-20 / I-660-22.
+- **I-660-23 [verified]:** `RemoveDataForDeletedObjects` has no C# caller, is in no initializer list and no name string in TS3W.exe
+  or a DLL. Nothing to guard.
+- **Pairing (I-660-17/18) [verified, static]:** the born skip still reaches the managers' create step; `0xB1E2B0` destroys a
+  delete-listed record's object (id `+0x78`) and erases the record. The 3 unpaired IP Stairs are delete-list objects whose records
+  were erased at the born load, so their layer copies arrive with no record. Method (b), deferring the native creators on a born lot
+  until the page-in layer load, keeps vanilla ids by construction and lets vanilla delete those 3; (a) needs native record
+  enumeration and still re-creates ids. Chosen: (b). Not built (native; §41.4).
+- **H9 [verified]:** `LotManager.PostLoadLot` runs `lot.PostWorldLoad()` then `lot.EnsureLotObjects()`; `CbFinish` already runs
+  `EnsureLotObjects` after script init, so ensure counts follow vanilla. The classifier now names the ensure set.
+- **Gap D product keys:** 27 of 28 `?product` keys are OBJK stubs with no script class (rocks, kelp, planters, signs, road grates,
+  chimney tops): plain `GameObject`, no hook, WF. One (AppaloosaPlains) is in no installed package (store or CC): stays pinned offline.
+
+### 41.2 Classifier (CloudedCore.ClassifyHooks, CloudedCensus.CldHooksOf)
+Per type, cached: the chain below `GameObject` (declared world-start statics, `OnStartup`/`OnLoad`/`OnCreation`/`OnLoadFixup`
+overrides, static constructor, assembly in the catalogue or not) and the interfaces. Matches, in order: H7 rabbit hole / urnstone /
+role giver, H2 world-builder data (RP), CC fail-closed (any hook declared on a non-catalogue class: PIN), H1 REC (`Stairs`, `Pool`,
+`Platform`) / ENG (`LotPond`), H3 (initializer classes: RP for the §27 replay set + `Mailbox` + `ObjectSpawner`, WHOLE for orphan
+prunes, every other listed class PIN), H7 identity classes, H9 ENSURE, H3 targets (WHOLE), H4 (WF). First pinning match wins
+(RP pins unless the mark lifts it). Logged once per type: `cloudedhooks: type=<T> hook=<H> rule=<R>[ pin=<key>]`; the old class
+lists run beside it and log `cloudedhooks: disagree type=<T> classlist=<k> hooks=<k>`. Only the cloudedborn mark uses it; the live
+scan, census and Atlas keep the class lists. Page-in kinds (`CbArchObj` REC, `CbPonds` ENG, `CbEnsureObjects` ENSURE) come from it:
+`Platform` objects the born load made are now architecture, not kept spawns. Gap D risks: fishing spawners (ObjectSpawner, lifted
+when quiet), fireplaces (H2 lifted + H4), `PostBoxJobBoard` (Mailbox RP + H9) are covered; `BandInstrument` subclasses pin.
+New pins vs the class lists (fail closed, review from the disagree lines): `BandInstrument`, `FishHere`, `Phone`, `Umbrella`,
+`Gift`, `WeatherStone`, `SculptingStation`, `MagicGnome*`, `Meteor`, `Potion`, `TraitChip`, `TimeMachine` and other listed classes.
+
+### 41.3 Kept spawn count (gapbc SV 0x090800218A79BDF0, round trip 27/26)
+`CbState` subtracted a kept spawn only while lot queries returned it; the check ran before `CbSettleKept` moved the WeatherStone,
+the round trip after. Now `CloudedCore.CountNow` also leaves out kept spawns alive on the lot that queries no longer return.
+
+### 41.4 Left (handoff `docs/handoff/gaps-e-classifier-1205.md`)
+Native pairing (b): gate the rel32 calls at `0xACE1F5`, `0x8351AA` (`0xB22B00`), `0xB6E4F2`/`0xB6E518`/`0xB6E52E` (`0xB6D8F0`),
+`0xB587D4`/`0xB587F9`/`0xB58826` (`0xB57F20`) for born lots, re-call `0xB22B00(0)`, `0xB6E4F0`, `0xB587D0` after the page-in layer
+load; then drop `sCbArch` / `CbDropArchTwins` / re-key and the Mark op 5 pre-count of Stairs/Pool/Platform. `DropByRecord` (selftested)
+is the fallback (a). The WHOLE rule for H3 target interfaces is [inferred] (§36.5.2).
+
+### 41.6 Gapbc BP fixes (2026-12-05)
+- 5 lots read `differs` with one replayed `WorldBuilderData` data object still on the lot when the §30 wait hit 2x the check cap
+  (gone by the round trip, 9/9 equal). The wait now runs to `kWbdMaxPasses` (10x the cap); at that ceiling the check logs
+  `cloudedborn: wbd-pending lot=... left=N` instead of `differs` (the final `pagein` line still says `census=differs`).
+- The required `mark blockers ... | sole blocker:` line is split by the 470-char diag cap on BP (gap B), so the tail sits on a
+  `ts3fixes: + ` piece; the gape queue regex accepts either line.
+- Lot `0xF590003344965830` 120/119 with census equal and no class diff: count-only, not explained statically; `CountNow` (§41.3)
+  covers it only if the extra object is a kept spawn off the query. Watch it in the gape run.

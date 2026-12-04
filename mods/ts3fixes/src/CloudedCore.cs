@@ -503,9 +503,12 @@ namespace Ts3Fixes
         // docs/370 §30: after the world-start replay destroyed the lot's world-builder data objects, the check waits until none is
         // left on the lot (a destroy leaves the lot list a few passes later; rerun3 read `diff extra WorldBuilderDataObject` at
         // passes=6, none at 61); after 2 x kCheckMaxPasses it is checked anyway (fails closed as differs)
+        // §41.6 (gapbc BP: 5 lots read differs with one replayed data object still on the lot at 2x the cap, gone by the round
+        // trip): wait longer; at the ceiling the caller logs wbd-pending, not differs
+        public const int kWbdMaxPasses = 10 * kCheckMaxPasses;
         public static bool CheckAfterReplay(int passes, int dataObjectsLeft)
         {
-            return dataObjectsLeft <= 0 || passes >= 2 * kCheckMaxPasses;
+            return dataObjectsLeft <= 0 || passes >= kWbdMaxPasses;
         }
 
         // DiagLine keeps 470 chars (UserDiag.cs): rerun5's BP "mark blockers" line lost its sole-blocker tail at 470, so long

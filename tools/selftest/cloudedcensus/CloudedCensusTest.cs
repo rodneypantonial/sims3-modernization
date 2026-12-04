@@ -200,7 +200,8 @@ static class CloudedCensusTest
         // §30: the check waits for the replay's destroyed data objects to leave the lot, then a hard cap
         Check(!CloudedCore.CheckAfterReplay(6, 1), "data object still on the lot: wait");
         Check(CloudedCore.CheckAfterReplay(6, 0), "no data object left: check");
-        Check(CloudedCore.CheckAfterReplay(2 * CloudedCore.kCheckMaxPasses, 1), "cap: checked anyway");
+        Check(!CloudedCore.CheckAfterReplay(2 * CloudedCore.kCheckMaxPasses, 1), "§41.6: 2x the cap with a data object left: still waiting (gapbc BP differs)");
+        Check(CloudedCore.CheckAfterReplay(CloudedCore.kWbdMaxPasses, 1), "ceiling: checked anyway (caller logs wbd-pending)");
 
         // slack bank (P2 fill): light ticks deposit at most 8 ms, a heavy tick empties the positive bank, debt stays
         double bank = 0;
