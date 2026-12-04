@@ -133215,6 +133215,11 @@
             }
           ],
           "failOn": "failed",
+          "retryOn": {
+            "path": "result",
+            "matches": "^p1: RESULT REFUSED .*a Sim is routing",
+            "maxS": 60
+          },
           "everyS": 2,
           "maxS": 240
         },
@@ -133340,6 +133345,11 @@
             }
           ],
           "failOn": "failed",
+          "retryOn": {
+            "path": "result",
+            "matches": "^p1: RESULT REFUSED .*a Sim is routing",
+            "maxS": 60
+          },
           "everyS": 2,
           "maxS": 240
         },
@@ -133465,6 +133475,11 @@
             }
           ],
           "failOn": "failed",
+          "retryOn": {
+            "path": "result",
+            "matches": "^p1: RESULT REFUSED .*a Sim is routing",
+            "maxS": 60
+          },
           "everyS": 2,
           "maxS": 240
         },
@@ -133590,6 +133605,11 @@
             }
           ],
           "failOn": "failed",
+          "retryOn": {
+            "path": "result",
+            "matches": "^p1: RESULT REFUSED .*a Sim is routing",
+            "maxS": 60
+          },
           "everyS": 2,
           "maxS": 240
         },
@@ -133715,6 +133735,11 @@
             }
           ],
           "failOn": "failed",
+          "retryOn": {
+            "path": "result",
+            "matches": "^p1: RESULT REFUSED .*a Sim is routing",
+            "maxS": 60
+          },
           "everyS": 2,
           "maxS": 240
         },
@@ -133840,6 +133865,11 @@
             }
           ],
           "failOn": "failed",
+          "retryOn": {
+            "path": "result",
+            "matches": "^p1: RESULT REFUSED .*a Sim is routing",
+            "maxS": 60
+          },
           "everyS": 2,
           "maxS": 240
         },
@@ -134613,6 +134643,11 @@
             }
           ],
           "failOn": "failed",
+          "retryOn": {
+            "path": "result",
+            "matches": "^p1: RESULT REFUSED .*a Sim is routing",
+            "maxS": 60
+          },
           "everyS": 2,
           "maxS": 240
         },
@@ -134738,6 +134773,11 @@
             }
           ],
           "failOn": "failed",
+          "retryOn": {
+            "path": "result",
+            "matches": "^p1: RESULT REFUSED .*a Sim is routing",
+            "maxS": 60
+          },
           "everyS": 2,
           "maxS": 240
         },
@@ -134893,6 +134933,11 @@
             }
           ],
           "failOn": "failed",
+          "retryOn": {
+            "path": "result",
+            "matches": "^p1: RESULT REFUSED .*a Sim is routing",
+            "maxS": 60
+          },
           "everyS": 2,
           "maxS": 240
         },
@@ -135018,6 +135063,11 @@
             }
           ],
           "failOn": "failed",
+          "retryOn": {
+            "path": "result",
+            "matches": "^p1: RESULT REFUSED .*a Sim is routing",
+            "maxS": 60
+          },
           "everyS": 2,
           "maxS": 240
         },
@@ -135143,6 +135193,11 @@
             }
           ],
           "failOn": "failed",
+          "retryOn": {
+            "path": "result",
+            "matches": "^p1: RESULT REFUSED .*a Sim is routing",
+            "maxS": 60
+          },
           "everyS": 2,
           "maxS": 240
         },
@@ -135298,6 +135353,11 @@
             }
           ],
           "failOn": "failed",
+          "retryOn": {
+            "path": "result",
+            "matches": "^p1: RESULT REFUSED .*a Sim is routing",
+            "maxS": 60
+          },
           "everyS": 2,
           "maxS": 240
         },
@@ -135423,6 +135483,11 @@
             }
           ],
           "failOn": "failed",
+          "retryOn": {
+            "path": "result",
+            "matches": "^p1: RESULT REFUSED .*a Sim is routing",
+            "maxS": 60
+          },
           "everyS": 2,
           "maxS": 240
         },
@@ -135548,6 +135613,11 @@
             }
           ],
           "failOn": "failed",
+          "retryOn": {
+            "path": "result",
+            "matches": "^p1: RESULT REFUSED .*a Sim is routing",
+            "maxS": 60
+          },
           "everyS": 2,
           "maxS": 240
         },
@@ -135751,6 +135821,11 @@
             }
           ],
           "failOn": "failed",
+          "retryOn": {
+            "path": "result",
+            "matches": "^p1: RESULT REFUSED .*a Sim is routing",
+            "maxS": 60
+          },
           "everyS": 2,
           "maxS": 240
         },
@@ -136026,6 +136101,11 @@
             }
           ],
           "failOn": "failed",
+          "retryOn": {
+            "path": "result",
+            "matches": "^p1: RESULT REFUSED .*a Sim is routing",
+            "maxS": 60
+          },
           "everyS": 2,
           "maxS": 240
         },
@@ -136525,6 +136605,11 @@
             }
           ],
           "failOn": "failed",
+          "retryOn": {
+            "path": "result",
+            "matches": "^p1: RESULT REFUSED .*a Sim is routing",
+            "maxS": 60
+          },
           "everyS": 2,
           "maxS": 240
         },
@@ -140750,6 +140835,11 @@
             }
           ],
           "failOn": "failed",
+          "retryOn": {
+            "path": "result",
+            "matches": "^p1: RESULT REFUSED .*a Sim is routing",
+            "maxS": 60
+          },
           "everyS": 2,
           "maxS": 240
         },
@@ -140875,6 +140965,11 @@
             }
           ],
           "failOn": "failed",
+          "retryOn": {
+            "path": "result",
+            "matches": "^p1: RESULT REFUSED .*a Sim is routing",
+            "maxS": 60
+          },
           "everyS": 2,
           "maxS": 240
         },
@@ -142773,6 +142868,11 @@
             }
           ],
           "failOn": "failed",
+          "retryOn": {
+            "path": "result",
+            "matches": "^p1: RESULT REFUSED .*a Sim is routing",
+            "maxS": 60
+          },
           "everyS": 2,
           "maxS": 240
         },
@@ -144685,6 +144785,11 @@
             }
           ],
           "failOn": "failed",
+          "retryOn": {
+            "path": "result",
+            "matches": "^p1: RESULT REFUSED .*a Sim is routing",
+            "maxS": 60
+          },
           "everyS": 2,
           "maxS": 240
         },
@@ -144810,6 +144915,11 @@
             }
           ],
           "failOn": "failed",
+          "retryOn": {
+            "path": "result",
+            "matches": "^p1: RESULT REFUSED .*a Sim is routing",
+            "maxS": 60
+          },
           "everyS": 2,
           "maxS": 240
         },
@@ -146775,6 +146885,11 @@
             }
           ],
           "failOn": "failed",
+          "retryOn": {
+            "path": "result",
+            "matches": "^p1: RESULT REFUSED .*a Sim is routing",
+            "maxS": 60
+          },
           "everyS": 2,
           "maxS": 240
         },
@@ -146930,6 +147045,11 @@
             }
           ],
           "failOn": "failed",
+          "retryOn": {
+            "path": "result",
+            "matches": "^p1: RESULT REFUSED .*a Sim is routing",
+            "maxS": 60
+          },
           "everyS": 2,
           "maxS": 240
         },
@@ -147085,6 +147205,11 @@
             }
           ],
           "failOn": "failed",
+          "retryOn": {
+            "path": "result",
+            "matches": "^p1: RESULT REFUSED .*a Sim is routing",
+            "maxS": 60
+          },
           "everyS": 2,
           "maxS": 240
         },
@@ -147240,6 +147365,11 @@
             }
           ],
           "failOn": "failed",
+          "retryOn": {
+            "path": "result",
+            "matches": "^p1: RESULT REFUSED .*a Sim is routing",
+            "maxS": 60
+          },
           "everyS": 2,
           "maxS": 240
         },
@@ -147395,6 +147525,11 @@
             }
           ],
           "failOn": "failed",
+          "retryOn": {
+            "path": "result",
+            "matches": "^p1: RESULT REFUSED .*a Sim is routing",
+            "maxS": 60
+          },
           "everyS": 2,
           "maxS": 240
         },
@@ -147550,6 +147685,11 @@
             }
           ],
           "failOn": "failed",
+          "retryOn": {
+            "path": "result",
+            "matches": "^p1: RESULT REFUSED .*a Sim is routing",
+            "maxS": 60
+          },
           "everyS": 2,
           "maxS": 240
         },
@@ -150491,6 +150631,11 @@
             }
           ],
           "failOn": "failed",
+          "retryOn": {
+            "path": "result",
+            "matches": "^p1: RESULT REFUSED .*a Sim is routing",
+            "maxS": 60
+          },
           "everyS": 2,
           "maxS": 240
         },
@@ -150646,6 +150791,11 @@
             }
           ],
           "failOn": "failed",
+          "retryOn": {
+            "path": "result",
+            "matches": "^p1: RESULT REFUSED .*a Sim is routing",
+            "maxS": 60
+          },
           "everyS": 2,
           "maxS": 240
         },
@@ -150801,6 +150951,11 @@
             }
           ],
           "failOn": "failed",
+          "retryOn": {
+            "path": "result",
+            "matches": "^p1: RESULT REFUSED .*a Sim is routing",
+            "maxS": 60
+          },
           "everyS": 2,
           "maxS": 240
         },
@@ -150956,6 +151111,11 @@
             }
           ],
           "failOn": "failed",
+          "retryOn": {
+            "path": "result",
+            "matches": "^p1: RESULT REFUSED .*a Sim is routing",
+            "maxS": 60
+          },
           "everyS": 2,
           "maxS": 240
         },
@@ -151111,6 +151271,11 @@
             }
           ],
           "failOn": "failed",
+          "retryOn": {
+            "path": "result",
+            "matches": "^p1: RESULT REFUSED .*a Sim is routing",
+            "maxS": 60
+          },
           "everyS": 2,
           "maxS": 240
         },
@@ -151266,6 +151431,11 @@
             }
           ],
           "failOn": "failed",
+          "retryOn": {
+            "path": "result",
+            "matches": "^p1: RESULT REFUSED .*a Sim is routing",
+            "maxS": 60
+          },
           "everyS": 2,
           "maxS": 240
         },
@@ -179513,6 +179683,11 @@
             }
           ],
           "failOn": "failed",
+          "retryOn": {
+            "path": "result",
+            "matches": "^p1: RESULT REFUSED .*a Sim is routing",
+            "maxS": 60
+          },
           "everyS": 2,
           "maxS": 240
         },
