@@ -2069,6 +2069,7 @@ if (values['self-check']) {
   assert.deepEqual(fixActivity(owOnly, owOnly, bp, { minutes_total: 985 }).fails, []);
   assert.match(fixActivity(owOnly, owOnly, bp, { minutes_total: 985 }).notes[0], /overwatchchain: not reached/);
   assert.match(fixActivity(owOnly, owOnly, bp, { minutes_total: 1043 }).fails[0], /overwatchchain on but .* rose 0/);
+  assert.deepEqual(fixActivity(owOnly, owOnly, null, { minutes_total: 869.4, clock: '14:29' }).fails, []); // save "menu": t0 dropped (read at the main menu), not reached, never void
   const dayR = fixActivity(fx, fx, { minutes_total: 0, clock: '09:00' }, { minutes_total: 120 });
   assert.deepEqual(dayR.fails, []); assert.equal(dayR.notes.length, 2); assert.match(dayR.notes[0], /not reached \(sim 09:00 \+120 min, no 03:00\)/);
   const noEt = { ...fx, etspread_passes: 0, applied: ['errortrapspread: ErrorTrap not loaded, off'] };
@@ -2990,6 +2991,9 @@ for (const j of jobs) {
   try { if (loopOf(j)) { checkLoop(loopOf(j)); if (j.run.profile!.ab || j.run.profile!.untilCompares) throw new Error('a loop repro takes no profile.ab / untilCompares'); } } catch (e: any) { console.error(`${j.id}: repro ${j.run.profile!.repro}: ${e.message}`); process.exit(2); }
   for (const it of itemsOf(j) ?? []) {
     if (!REPROS.some(r => r.id === it.id)) { console.error(`${j.id}: profile.repros: no repro ${it.id} in tools/harness/repros.json`); process.exit(2); }
+    // the window end cuts fixed waits, later steps then act unsettled (next-release-on-1203: ageupdupinst 5 min < 9.2 min of waits)
+    const fm = fixedStepMin(REPROS.find(r => r.id === it.id)!.steps), wm = it.minutes ?? j.run.profile?.minutes;
+    if (wm && fm > wm) log(`WARN: ${j.id}: repro ${it.id} window ${wm} min < its fixed waits ${fm.toFixed(1)} min: waits past the end are cut, later steps act unsettled (repro-loop.ts runSteps); raise minutes`);
     try { if (loopOfId(it.id)) checkLoop(loopOfId(it.id)); } catch (e: any) { console.error(`${j.id}: repro ${it.id}: ${e.message}`); process.exit(2); }
   }
   if (!saveOf(j)) { console.error(`${j.id}: no save`); process.exit(2); }
@@ -3643,8 +3647,13 @@ async function reloadGame(j: Job, logFile: string, deadline: number, why: string
   writeFileSync(join(BIN, 'ts3native.ini'), mergeIni(baseIni(j), jobIni(j)));
   installFixesPackage(j);
   startProbe(j, isDirect(j) ? saveFile(saveOf(j)!) : undefined); stopPin = startPinner(pinConfig(j.pin));
-  const ls = await cycleSave(j, saveFile(saveOf(j)!), logFile, deadline);
-  if (ls.code !== 0) throw new Error(`reload: cycle.ts --save exit ${ls.code}${ls.timedOut ? ' (timeout)' : ''}`);
+  if (saveOf(j) === 'menu') { // save "menu" (profile.loadWorld): the next window loads the world itself; there is no menu.sims3 (EA 2026-12-03: "serious error loading 'menu.sims3'")
+    const end = Math.min(deadline, Date.now() + 300000);
+    while ((await agent('ping').catch(() => undefined))?.ok !== true) { if (Date.now() > end) throw new Error('reload: agent not answering at the menu within 300 s'); await sleep(2000); }
+  } else {
+    const ls = await cycleSave(j, saveFile(saveOf(j)!), logFile, deadline);
+    if (ls.code !== 0) throw new Error(`reload: cycle.ts --save exit ${ls.code}${ls.timedOut ? ' (timeout)' : ''}`);
+  }
   logVersionGate();
   loaded(j); sess!.base = await snapshot(ioAgent);
 }
@@ -4045,6 +4054,7 @@ for (const [n, j] of jobs.entries()) {
     if (gate) throw new Error(`${gate}; refused, nothing run`);
     const fixRead = async () => ({ p: (await agent('patches'))?.result, t: (await agent('time'))?.result }); // ts3fixes rows of ACTIVITY
     const fx0 = !VANILLA && (j.run.profile || j.run.soak || j.ourMods === false) ? await fixRead() : null;
+    if (fx0 && saveOf(j) === 'menu') fx0.t = null; // save "menu" (profile.loadWorld): this time was read at the main menu (00:00, before the world existed), so no 03:00 window is known (EA br-on1203-owreset 2026-12-03 voided on 00:00+869 min)
     // rewound after this run (docs/270 §36): no kept frames session and no repro save
     const items = itemsOf(j), args = j.run.profile && !items ? profileArgs(j, j.run.profile, profileTag(j), [...sessionFlags(j), ...(rwNext && sess!.rw ? ['--rewind-next'] : [])]) : runArgs(j);
     let afterRun: { mem: any; native: any } | null = null;
