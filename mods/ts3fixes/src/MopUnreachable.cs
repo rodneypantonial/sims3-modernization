@@ -59,7 +59,7 @@ namespace Ts3Fixes
             string miss = SpNames("Terrain+Mopping.mJig", sMuJig, "MopFloor.IsLocationMoppableBySim", sMuMoppable);
             if (miss.Length > 0) { AppliedLog().Add("mopunreachable: not found: " + miss); return; }
             Patch(typeof(Terrain.Mopping), "Run", Type.EmptyTypes, typeof(MopRunHook), "RunHook", "RunOrig");
-            Patch(typeof(Sim.MopFloor), "IsLocationMoppableBySim", new Type[] { typeof(Sim), typeof(Lot), typeof(LotLocation) }, typeof(MopFloorHook), "MoppableHook", "MoppableOrig");
+            sBtReady = Patch(typeof(Sim.MopFloor), "IsLocationMoppableBySim", new Type[] { typeof(Sim), typeof(Lot), typeof(LotLocation) }, typeof(MopFloorHook), "MoppableHook", "MoppableOrig");
         }
 
         static void ApplyPetPuddleTile()
@@ -273,6 +273,7 @@ namespace Ts3Fixes
             public static bool MoppableHook(Sim actor, Lot targetLot, LotLocation location)
             {
                 if (!MoppableOrig(actor, targetLot, location)) return false;
+                if (BtWithhold(actor, targetLot, location)) return false;  // burnttilefloor (BurntTileFloor.cs): hidden burnt tile, non-household Sim
                 try
                 {
                     MuMemo m;

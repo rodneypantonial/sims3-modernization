@@ -373,3 +373,18 @@ with the switch on: the Sims' own autonomy, no push.
   finds no destination, so the tile is never mopped either way. Nothing is written to the save.
 - Default ON since the PR #837 import (2026-12-03): contributor harness evidence, EA bug fix (household Sims included,
   outcome as vanilla), consistent cut of ~5x in every run, 0 script errors (`docs/data/results/2026-12-03-burnttilefloor-natural-dalexlol.md`).
+
+### 8.5 Design 3: household untouched, two failures, short memo (2026-12-03)
+
+Review Q5 (`docs/data/dalexlol-review-wave2-1203.md`): one NoDestination result can come from a temporary blocker (a Sim
+standing there, an object briefly in the way) [inferred, I-952-1], and design 2 then hid a reachable tile from every Sim
+on the lot for 7 sim-days, household included. Rule now (`BurntTileFloorCore.cs` `BtMemo`, branch
+`fix/burnttile-pernpc-1203`): only failed plans of non-household Sims teach (`Fixes.HouseholdExempt`, unknown scope =
+household); a tile is hidden only after a second such failure at least 1 sim-hour after the first (a lone first failure
+is forgotten after 24 sim-hours); it stays hidden 6 sim-hours (was 168); and it is hidden only from non-household Sims,
+in `MopFloor.IsLocationMoppableBySim` (the per-Sim check EA's Test and Run make on each listed tile; the
+`GetMoppableLocations` hook is gone). Household Sims always get EA's answer. Counters 1136 / 1137 changed meaning:
+household answers kept on a hidden tile / first failures held pending. Consequence [inferred from §8.4]: on the SV
+Keaton lot every failed plan came from the two household Sims, so the §8.4 cut (~5460 -> ~910 failed plans/h) does not
+carry over; the fix now only cuts NPC retries. Selftest `tools/selftest/burnttilefloor`; repro `burnttile-blocker-hh`
+(household Sim mops a tile hidden from NPCs).
