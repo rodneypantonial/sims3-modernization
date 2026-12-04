@@ -13,12 +13,7 @@ Done (gape2):
   repointed, deferral OK line required with regexCases).
 
 Left (next agent):
-1. Register both builds in `docs/data/builds.json` (`node tools/builds.ts add <file> --name native.clouded-gape2-1205 --commit <c>`;
-   ts3fixes with `--name ts3fixes.clouded-gape2-1205`), check the tuning read-back shows kCloudedBorn/kCloudedVacant true, then
-   dry-run the queue (`node tools/harness/queue.ts --dry-run ...`), and commit (separate commit, as fc55899ab did).
-2. Mutation for the native gate: `ClDeferPure` has no selftest yet (add to `clouded-test.h`: born id skips, req id runs, id 0 runs,
-   unknown id runs; flip one to see it fail).
-3. CloudedCensus selftest (`tools/selftest/cloudedcensus`) may assert old H3 pins (Phone etc.): update if selftest-all fails.
+1. Done: builds registered (447f17a88, read-back true/true), queue dry-run clean, ClDeferPure selftest + mutation caught, census selftest updated.
 4. `CbDropArchTwins`: log `path=defer` when `Expect(id,4)` top bit is set and no arch objects existed; only then remove `sCbArch`,
    re-key and the Mark op 5 Stairs/Pool/Platform pre-count (after a run shows `defer=` bits and no `unpaired`).
 5. I-660-34: per-object data-keyed readers for the lot's objects (Donatable/Treasure/Tomb) instead of skipping when `others` > 0.
