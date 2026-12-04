@@ -8210,6 +8210,14 @@ Update 2026-11-29 (Rodney): ErrorTrapSpread is slow by design (a small per-tick 
 | I-660-33 | 370 §41.9 | The world-builder data objects left on paged lots under play flow (IP 15 lots +1, lot `0x08F3005343EB3F30` +7) are data objects whose `LotCurrent` was not their lot when its replay ran, so the replay neither counted nor destroyed them; they settle on a lot later. Check: gape2 run `wbd-sweep destroyed=` > 0 and no `+WorldBuilderData` diff. |
 | I-660-34 | 370 §41.9 | With other lots' data objects present (`others` > 0, nearly always under play flow) the skipped data-keyed readers leave `DonatableComponent` / `TreasureComponent` / `TombObjectData` world-builder state unread on paged lots; per-object loaders for the lot's objects only would match vanilla. |
 | I-660-35 | 370 §41.8 | `TraitChip`'s initializer is `NukeZombieTraitChips` (EP11, not in the NRaas base-to-EP8 list; confirm from the 1.67 GameplayData resource). |
+| I-660-B01 | 370 §48 | [verified] `BuffetTable`, `StereoCommunity`, `BarProfessional`, `PoolBar`, `VelvetRopes` world-start statics act only on each object's own state and contained children; replaying their bodies per paged lot equals vanilla. Needs a clouded run on SS / IP / SU to confirm the census stays equal. |
+| I-660-B02 | 370 §48 | [verified] `RoleManagerTask.FillRoleGiverObjects` excludes givers not on a community lot, so a role giver on a residential lot never fills a role; role-giver pins on residential lots can be lifted (per-object skip lane). Removal of the excluded list from the fill read only to the branch. |
+| I-660-B03 | 370 §48 | `kHouseholdSelected` does not fire between `TreasureChestEP10.StartUp` and the cloudedborn mark at world load; if it does, born chests need `ResetToUnopened` at page-in unconditionally. Check with a counter log in one IP run. |
+| I-660-B04 | 370 §48 | A `Vehicle` with occupants never sits on a lot the mark lets be born (occupants are Sims on the lot); `CbReplayEpB` would log it. (Vehicle lane owns the lift.) |
+| I-660-B05 | 370 §48 | Replaying `ElevatorInterior.PostWorldLoadFixup`, `ShellWithDoor` / `HybridShellWithDoorAndRabbitHole` `PostLoadFixup` per lot is enough to page an NPC-only apartment lot back in exactly; shell doors (`BuildableShell.PlaceDoor`) may be re-created as twins like §31. |
+| I-660-B06 | 370 §48 | University influence and term state live on Sim descriptions and careers, not on lot objects; a clouded social-group or campus lot loses nothing besides its venue (lever 1). |
+| I-660-B07 | 370 §48 | The Isla Paradiso lighthouse is a deco object or rabbit hole with no world-start hook (no script class found by name). |
+| I-660-B08 | 370 §48 | SWE7UniversityTest's 11 lots with undecoded object lists hold nothing beyond Sims University's holder set (scan gap; recheck once the scan decodes v2 key tables). |
 
 ## 951. Far call surface: what the forward targets answer today (2026-11-29, docs/900; interface only, not built)
 

@@ -22,7 +22,7 @@ namespace Ts3Fixes
     // initializers that walk every object once; each step here is EA's own step, in EA's initializer order, restricted to the
     // objects of the lot paged in. Only lots the mark found cloudable come here, and those are never a household's lot at the
     // mark; a later move-in pages the lot in before EA reads it, so the objects are in their vanilla world-start state. No Sim
-    // is touched. Pins replayed: Bed, Counter, ParkingSpace, MooringPost, TV, world builder data (CloudedCore.PinLifted).
+    // is touched. Pins replayed: Bed, Counter, ParkingSpace, MooringPost, TV, world builder data, the §48 set (CloudedCore.PinLifted).
     public static partial class Fixes
     {
         // EA's HasData at this load's WorldBuilderData.StartupComplete: 1 yes, 0 no, -1 not seen (cloudedborn off, or no hook)
@@ -114,10 +114,83 @@ namespace Ts3Fixes
                     foreach (TV tv in Queries.GetObjects<TV>())
                         if (tv != null && tv.LotCurrent == lot && tv.IsTurnedOn() && (chan.GetValue(tv) as string) == kHome) play.Invoke(tv, new object[] { kHome });
                 }
+                step = "EP-B fixups";
+                CbReplayEpB(lot);
             }
             catch (Exception x) { DiagLine("cloudedborn: replay lot=0x" + id.ToString("X16") + " step " + step + " threw " + x.GetType().Name + ": " + x.Message); }
         }
 
+
+        // docs/370 §48: the per-object world-start statics of StereoCommunity, BuffetTable, PoolBar, BarProfessional and
+        // VelvetRopes (BikeRack, Crib, Vehicle: another lane), each EA's own body restricted to this lot's objects (EA walks every object of the type
+        // once at world start, so a born lot's objects miss it). Each step only reads or resets the object's own state and its
+        // contained children, which load with it. A throw is logged with its step and ends the remaining steps.
+        static void CbReplayEpB(Lot lot)
+        {
+            List<GameObject> objs = new List<GameObject>();
+            foreach (GameObject g in lot.GetObjects<GameObject>()) if (g != null && !g.HasBeenDestroyed) objs.Add(g);
+            string step = "StereoCommunity";
+            try
+            {
+                // StereoCommunity.PostWorldInit: timers restarted on the lot's bar hours (else the default hours), then on/off by time
+                Type sc = typeof(StereoCommunity);
+                MethodInfo stop = sc.GetMethod("StopTimers", kCbAny), start = sc.GetMethod("StartTimers", kCbAny),
+                    auto = sc.GetMethod("AutoTurnOnOrOffDependingOnStateAndTime", kCbAny);
+                FieldInfo onH = sc.GetField("mOnHour", kCbAny), offH = sc.GetField("mOffHour", kCbAny),
+                    dOn = sc.GetField("kCommunityStereoTimeOfDayStart", kCbAny), dOff = sc.GetField("kCommunityStereoTimeOfDayStop", kCbAny);
+                foreach (GameObject g in objs)
+                {
+                    StereoCommunity s = g as StereoCommunity;
+                    if (s == null) continue;
+                    stop.Invoke(s, null);
+                    float on = (float)onH.GetValue(s), off = (float)offH.GetValue(s);   // EA passes the fields by ref
+                    if (!Sims3.Gameplay.Skills.Bartending.TryGetHoursOfOperation(s.LotCurrent, ref on, ref off)) { on = (float)dOn.GetValue(null); off = (float)dOff.GetValue(null); }
+                    onH.SetValue(s, on); offH.SetValue(s, off);
+                    start.Invoke(s, null);
+                    auto.Invoke(s, null);
+                }
+                // BuffetTable.PostLoadFixup: served recipes and serving containers re-checked
+                step = "BuffetTable";
+                foreach (GameObject g in objs)
+                {
+                    Sims3.Gameplay.Objects.Miscellaneous.BuffetTable b = g as Sims3.Gameplay.Objects.Miscellaneous.BuffetTable;
+                    if (b != null) b.OnLoadFixup();
+                }
+                // PoolBar.PostWorldLoad: Sims using the bar get their posture effects back (none on a lot the mark let be born)
+                step = "PoolBar";
+                foreach (GameObject g in objs)
+                {
+                    PoolBar pb = g as PoolBar;
+                    if (pb == null) continue;
+                    foreach (Sims3.Gameplay.Actors.Sim sim in pb.ActorsUsingMe)
+                    {
+                        object post = sim == null ? null : sim.Posture;
+                        MethodInfo rv = post == null || post.GetType().Name != "PoolBarPosture" ? null : post.GetType().GetMethod("RestoreVfx", kCbAny);
+                        if (rv != null) rv.Invoke(post, null);
+                    }
+                }
+                // BarProfessional.PostWorldLoad: cabinetry list rebuilt, extenders found in their slots
+                step = "BarProfessional";
+                Type bp = typeof(BarProfessional);
+                MethodInfo cab = bp.GetMethod("BuildContiguousCabinetryList", kCbAny);
+                FieldInfo exE = bp.GetField("mExtenderEast", kCbAny), exW = bp.GetField("mExtenderWest", kCbAny);
+                foreach (GameObject g in objs)
+                {
+                    BarProfessional b = g as BarProfessional;
+                    if (b == null) continue;
+                    cab.Invoke(b, null);
+                    object e = b.GetContainedObject(BarProfessional.kExtenderSlotEast), w = b.GetContainedObject(BarProfessional.kExtenderSlotWest);   // EA: "as BarExtender"
+                    if (exE.GetValue(b) == null) exE.SetValue(b, exE.FieldType.IsInstanceOfType(e) ? e : null);
+                    if (exW.GetValue(b) == null) exW.SetValue(b, exW.FieldType.IsInstanceOfType(w) ? w : null);
+                }
+                // VelvetRopes.PostWorldLoad: the creation callback (rope placement, forced door visibility check on the lot)
+                step = "VelvetRopes";
+                MethodInfo vr = typeof(Sims3.Gameplay.Objects.Miscellaneous.VelvetRopes).GetMethod("OnCreationAlarmCallback", kCbAny);
+                foreach (GameObject g in objs)
+                    if (g is Sims3.Gameplay.Objects.Miscellaneous.VelvetRopes) vr.Invoke(g, null);
+            }
+            catch (Exception x) { DiagLine("cloudedborn: replay lot=0x" + lot.LotId.ToString("X16") + " step " + step + " threw " + x.GetType().Name + ": " + x.Message); }
+        }
 
         // WorldBuilderData.StartupBegin's per-lot steps, then (EA's HasData was true at the mark) the data readers between
         // StartupBegin and StartupComplete for this lot's objects, then StartupComplete's destroy. EA's world-start read window

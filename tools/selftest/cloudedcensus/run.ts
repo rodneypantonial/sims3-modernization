@@ -97,10 +97,11 @@ import { writeFileSync } from 'node:fs';
 const core = readFileSync(join(ROOT, 'mods', 'ts3fixes', 'src', 'CloudedCore.cs'), 'utf8');
 const mutants: [string, string, string][] = [
   ['CC override no longer pins', 'if (!l.Known && (l.Statics > 0 || l.Instance > 0 || l.Cctor))', 'if (false)'],
-  ['unknown H3 default not PIN', 'H3(kRulePin, "BakeSaleTable"', 'H3(kRuleWhole, "BakeSaleTable"'],
+  ['unknown H3 default not PIN', 'H3(kRulePin, "BikeRack"', 'H3(kRuleWhole, "BikeRack"'],
   ['RP always lifted', 'h.Pins = !(lifts && PinLifted(h.Key, wbKnown, spawnerQuiet));', 'h.Pins = false;'],
   ['Platform not REC', '{ "Stairs", "Pool", "Platform" }', '{ "Stairs", "Pool" }'],
   ['drop keeps unrecorded copies', 'Array.IndexOf(recordIds, layerIds[i]) < 0', 'Array.IndexOf(recordIds, layerIds[i]) >= 0'],
+  ['§48 replay keys not lifted', 'case "StereoCommunity": case "BuffetTable": case "PoolBar": case "BarProfessional": case "VelvetRopes": return true;', ''],
   ['kept spawn off-query counted', 'native - rand - keptSeen - keptOff -', 'native - rand - keptSeen -'],
 ];
 let killed = 0;

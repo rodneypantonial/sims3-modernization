@@ -199,7 +199,8 @@ export const PIN_CLASSES = new Set(['Bed', 'Crib', 'Counter', 'BarProfessional',
   'StylingStation', 'TattooChair', 'KissingBooth', 'BotShopRegister']);
 const GAMEPLAY = new Set(['Sims3GameplaySystems', 'Sims3GameplayObjects', 'Sims3StoreObjects']);
 export function pinLifted(key: string, wbKnown: boolean, spawnerQuiet: boolean) {
-  return key === 'world builder data' ? wbKnown : ['Counter', 'Bed', 'TV', 'ParkingSpace', 'MooringPost', 'Mailbox'].includes(key) || (key === 'ObjectSpawner' && spawnerQuiet);
+  return key === 'world builder data' ? wbKnown : ['Counter', 'Bed', 'TV', 'ParkingSpace', 'MooringPost', 'Mailbox', 'IPartOfCookingProcess', 'IDataDrivenObject', 'IArtPedestal',
+    'StereoCommunity', 'BuffetTable', 'PoolBar', 'BarProfessional', 'VelvetRopes'].includes(key) || (key === 'ObjectSpawner' && spawnerQuiet);
 }
 export function pinOf(h: Hierarchy, cls: string, wbKnown: boolean, spawnerQuiet: boolean): string | null {
   const ch = h.chain(cls);
@@ -401,6 +402,8 @@ export function selfCheck() {
   add('namespace Sims3.Gameplay.Objects.Beds;\npublic class Bed : GameObject, IHasWorldBuilderData\n{ void PostLoadFixup() {} }');
   add('namespace Sims3.Gameplay.Objects.Beds;\npublic class Bunk : Bed, IHasWorldBuilderData\n{');
   add('namespace Sims3.Gameplay.Objects.Beds;\npublic class Crib : Bed\n{');
+  add('namespace Sims3.Gameplay.Objects.Beds;\npublic class BuffetTable : GameObject\n{');
+  add('namespace Sims3.Gameplay.Objects.Beds;\npublic class Buffet : BuffetTable\n{');
   add('namespace Sims3.Gameplay.Objects.A;\npublic class Lamp : GameObject, IGameObject\n{');
   add('namespace Sims3.Gameplay.Objects.A;\npublic class Hut : RabbitHole\n{');
   add('namespace Sims3.Gameplay.Objects.A;\npublic abstract class RabbitHole : GameObject\n{');
@@ -410,7 +413,7 @@ export function selfCheck() {
   assert.equal(pinOf(h, 'Sims3.Gameplay.Objects.Beds.Bunk', true, true), null);          // Bed lifted, wb known
   assert.equal(pinOf(h, 'Sims3.Gameplay.Objects.Beds.Bunk', false, true), 'world builder data');
   assert.equal(pinOf(h, 'Sims3.Gameplay.Objects.Beds.Crib', true, true), 'Crib');         // subclass on the pin list still pins
-  assert.equal(pinOf(h, 'Sims3.Gameplay.Objects.A.Hut', true, true), 'rabbit hole');
+    assert.equal(pinOf(h, 'Sims3.Gameplay.Objects.A.Hut', true, true), 'rabbit hole');
   assert.equal(pinOf(h, 'Sims3.Gameplay.Objects.A.Barista', true, true), 'role giver');
   // hook classifier port: tables read from CloudedCore.cs; Bed RP lifted, Crib H3 PIN, Hut rabbit hole, CC override pins
   const ht = hookTables(readFileSync(join(ROOT, 'mods/ts3fixes/src/CloudedCore.cs'), 'utf8'));
@@ -418,6 +421,8 @@ export function selfCheck() {
   assert.equal(hookPinOf(h, ht, 'Sims3.Gameplay.Objects.Beds.Bunk', true, true), null);
   assert.equal(hookPinOf(h, ht, 'Sims3.Gameplay.Objects.Beds.Bunk', false, true), 'world builder data');
   assert.equal(hookPinOf(h, ht, 'Sims3.Gameplay.Objects.Beds.Crib', true, true), 'Crib');
+  assert.equal(pinOf(h, 'Sims3.Gameplay.Objects.Beds.Buffet', true, true), null);          // §48: BuffetTable replayed, lifted
+  assert.equal(hookPinOf(h, ht, 'Sims3.Gameplay.Objects.Beds.Buffet', true, true), null);
   assert.equal(hookPinOf(h, ht, 'Sims3.Gameplay.Objects.A.Hut', true, true), 'rabbit hole');
   add('namespace Cc.Mod;\npublic class Lamp2 : GameObject\n{ public override void OnStartup() {} }', 'CcMod');
   assert.equal(hookPinOf(h, ht, 'Cc.Mod.Lamp2', true, true), 'unknown scope Lamp2');

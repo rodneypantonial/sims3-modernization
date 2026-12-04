@@ -89,12 +89,15 @@ namespace Ts3Fixes
             // §41.1 H3: object classes in the 1.67 PostWorldInitializers list (227 entries, base game to EP11). Unknown effect = PIN.
             // §41.8: Potion, SculptingStation, SlidingBookcase, TraitChip need a per-lot replay not built yet (RP, pin until then);
             // TreasureChestEP10 (static's event timing inferred) and Wildflower (winter ends loaded flowers' lifespan) stay pinned.
-            H3(kRulePin, "BarProfessional", "BikeRack", "BotShopRegister", "BuffetTable", "ClothingPedestal",
-                "Crib", "DigitalFishTank", "ElevatorInterior", "FishTank", "HoloGraphicPlantObject",
-                "HorseJump", "KeystonePanel", "MinorPetBirdLarge", "PoolBar", "Potion", "Scrap",
-                "SculptingStation", "SeasonalLotMarker", "SlidingBookcase", "StereoCommunity",
+            H3(kRulePin, "BikeRack", "BotShopRegister", "ClothingPedestal", "Crib",
+                "DigitalFishTank", "ElevatorInterior", "FishTank", "HoloGraphicPlantObject",
+                "HorseJump", "KeystonePanel", "MinorPetBirdLarge", "Potion", "Scrap",
+                "SculptingStation", "SeasonalLotMarker", "SlidingBookcase",
                 "TimePortal", "TraitChip", "TreasureChestEP10", "TreasureSpawnPoint", "TubeElevator", "Urnstone",
-                "Vehicle", "VelvetRopes", "Wildflower");
+                "Vehicle", "Wildflower");
+            // §48 [verified]: per-object statics replayed by CbReplayEpB on the paged lot's objects (bars and velvet ropes stay
+            // pinned as IRoleGiver until the role-giver stub exists; their H3 part is covered here)
+            H3(kRuleRp, "StereoCommunity", "BuffetTable", "PoolBar", "BarProfessional", "VelvetRopes");
             // §41.8 [verified]: the static acts on global alarms / statics / the active household, or is empty or shutdown-only; an
             // object that loads later needs nothing from it (WF). WeatherStone: the static works on the saved singleton only; the
             // stone itself is a kept spawn (§17, H6).
@@ -124,6 +127,7 @@ namespace Ts3Fixes
                 case kPinWorldBuilder: return wbKnown;
                 case "Counter": case "Bed": case "TV": case "ParkingSpace": case "MooringPost": case "Mailbox": return true;
                 case "IPartOfCookingProcess": case "IDataDrivenObject": case "IArtPedestal": return true;   // §41.8 per-lot replay
+                case "StereoCommunity": case "BuffetTable": case "PoolBar": case "BarProfessional": case "VelvetRopes": return true;   // §48 CbReplayEpB
                 case "ObjectSpawner": return spawnerQuiet;
                 default: return false;
             }

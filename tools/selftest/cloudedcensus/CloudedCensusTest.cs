@@ -34,7 +34,11 @@ static class CloudedCensusTest
         h = C(new[] { EA("MailboxColonial"), EA("Mailbox") }, "IMailbox"); Check(!h.Pins && CloudedCore.Has(h, CloudedCore.kRuleEnsure), "H9 mailbox: ENSURE, its H3 fixup replayed");
         h = C(new[] { EA("PostBoxJobBoard"), EA("Mailbox") }, "IPostBox"); Check(!h.Pins && CloudedCore.Has(h, CloudedCore.kRuleEnsure), "gap D: PostBoxJobBoard covered (H9 + replayed Mailbox)");
         h = C(new[] { EA("SeasonalLotMarker") }); Check(h.Pins && CloudedCore.Has(h, CloudedCore.kRuleEnsure), "festival marker: H9 member, H3 not replayed: pins");
-        Check(C(new[] { EA("CribModern"), EA("Crib") }).Pins, "H3 subclass of an initializer class pins (no class name needed)");
+        Check(C(new[] { EA("FishTankModern"), EA("FishTank") }).Pins, "H3 subclass of an initializer class pins (no class name needed)");
+        // docs/370 §48: EP-B per-object statics replayed by CbReplayEpB: lifted at the mark, pinned elsewhere; bars stay role-giver pins
+        foreach (string k in new[] { "StereoCommunity", "BuffetTable", "PoolBar", "BarProfessional", "VelvetRopes" })
+            Check(!C(new[] { EA(k + "X"), EA(k) }).Pins && CloudedCore.ClassifyHooks(new[] { EA(k) }, new string[0], false, true, true).Pins && CloudedCore.PinLifted(k, false, false), "§48 " + k + ": RP lifted by the replay");
+        Check(C(new[] { EA("PoolBar") }, "IRoleGiver").Pins && C(new[] { EA("VelvetRopes") }, "IRoleGiver").Key == "role giver", "§48 bars / ropes: still pinned as role givers");
         Check(!C(new[] { EA("GuitarX"), EA("BandInstrument") }).Pins && C(new[] { EA("SculptingStation") }).Pins && C(new[] { EA("Urnstone") }).Pins, "H3 §41.8: BandInstrument WF; SculptingStation, Urnstone pin");
         Check(!C(new[] { EA("Pedestal") }, "IArtPedestal").Pins && C(new[] { EA("Pedestal") }, "IArtPedestal").Rule == CloudedCore.kRuleRp && !C(new[] { EA("Phone") }).Pins, "H3 targets: IArtPedestal RP lifted; Phone WF");
         Check(!C(new[] { EA("CounterIsland"), EA("Counter") }).Pins, "H3 replayed Counter: lifted");
@@ -68,7 +72,7 @@ static class CloudedCensusTest
         Check(CloudedCore.PinLifted("world builder data", true, false) && !CloudedCore.PinLifted("world builder data", false, true), "world builder data lifts only when HasData was seen");
         Check(CloudedCore.PinLifted("Counter", false, false) && CloudedCore.PinLifted("MooringPost", false, false) && CloudedCore.PinLifted("TV", false, false), "fixup replays lift always");
         Check(CloudedCore.PinLifted("ObjectSpawner", false, true) && !CloudedCore.PinLifted("ObjectSpawner", true, false), "spawner lifts only when quiet");
-        Check(!CloudedCore.PinLifted("rabbit hole", true, true) && !CloudedCore.PinLifted("Vehicle", true, true) && !CloudedCore.PinLifted("TombRoomMarker", true, true) && !CloudedCore.PinLifted(null, true, true), "other pins stay");
+        Check(!CloudedCore.PinLifted("rabbit hole", true, true) && !CloudedCore.PinLifted("Vehicle", true, true) && !CloudedCore.PinLifted("TreasureChestEP10", true, true) && !CloudedCore.PinLifted("TombRoomMarker", true, true) && !CloudedCore.PinLifted(null, true, true), "other pins stay");
         Check((CloudedCore.kFlagWbData & 6) == 0, "world-builder flag does not overlap vacant/refill");
         Check(CloudedCore.Decide(new CloudedCore.LotFacts()) == CloudedCore.kUnknownFact, "all unknown = must load");
         Check(CloudedCore.Decide(null) == CloudedCore.kUnknownFact, "null facts = must load");
