@@ -59,6 +59,16 @@ static void TestClouded() {
     ctx[0x40] = 1, assert(ClWhy(W, L, S, &id, s2) == 4), ctx[0x40] = 0;
     *(DWORD*)ctx = 0, assert(ClWhy(W, L, S, &id, s2) == 4), *(DWORD*)ctx = CL_CTX_VT;
     *(DWORD*)pkg = 0x1234, assert(ClWhy(W, L, S, &id, s2) == 5), *(DWORD*)pkg = CL_PKG_VT;
+    *(DWORD*)pkg = CL_PSTREAM_VT, assert(ClWhy(W, L, S, &id, s2) == 5);  // PackedStream world database: not a page source
+    *(DWORD*)pkg = CL_PKG_VT2, assert(ClWhy(W, L, S, &id, s2) == 0 && !wcscmp(s2, path)), *(DWORD*)pkg = CL_PKG_VT;  // world database DBPF subclass (clouded-p2-rerun1 marks 0)
+    *(DWORD*)(pkg + 0x28) += 2, assert(ClWhy(W, L, S, &id, s2) == 0 && !wcscmp(s2, path)), *(DWORD*)(pkg + 0x28) -= 2;  // counted string with its terminator
+    {  // a save load: the lot comes from the save's .nhd (script objects pair by save index, V-660-5): never skipped, even when listed
+        static wchar_t nhd[] = L"C:\\U\\CurrentGame.sims3\\Sunset Valley_0x0859db43ad4b8f2e.nhd";
+        *(DWORD*)(pkg + 0x24) = (DWORD)(uintptr_t)nhd, *(DWORD*)(pkg + 0x28) = (DWORD)(uintptr_t)(nhd + wcslen(nhd));
+        assert(ClWhy(W, L, S, &id, s2) == 11);
+        *(DWORD*)(pkg + 0x24) = (DWORD)(uintptr_t)path, *(DWORD*)(pkg + 0x28) = (DWORD)(uintptr_t)(path + wcslen(path));
+        assert(ClWorldFile(L"x.WORLD") && !ClWorldFile(L".world") && !ClWorldFile(L"a.world.nhd"));
+    }
     *(DWORD*)(lot + 0x48) = 8, assert(ClWhy(W, L, S, &id, s2) == 6), *(DWORD*)(lot + 0x48) = 0x4F3A21;
     *(DWORD*)lot = CL_LOT_VT + 4, assert(ClWhy(W, L, S, &id, s2) == 2), *(DWORD*)lot = CL_LOT_VT;
     *(DWORD*)(lot + 0x408) = 0, assert(ClWhy(W, L, S, &id, s2) == 10);  // residential, row not flagged vacant

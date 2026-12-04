@@ -29,6 +29,7 @@ namespace Ts3Fixes
         [MethodImpl(MethodImplOptions.InternalCall)] public static extern int Quit();
         [MethodImpl(MethodImplOptions.InternalCall)] public static extern int LotCount(uint lo, uint hi);
         [MethodImpl(MethodImplOptions.InternalCall)] public static extern void Log(string line);
+        [MethodImpl(MethodImplOptions.InternalCall)] public static extern uint ListRow(uint lo, uint hi, int what);   // skip-list row (0 count, 1 census, 2 worth, 3 flags); ~0 = none
     }
 
     // cloudedborn (docs/370 P2 managed half; tuning kCloudedBorn, vacant homes later only with kCloudedVacant; both off).
@@ -349,9 +350,34 @@ namespace Ts3Fixes
                 Lot l = LotManager.SelectRandomLotForNPCMoveIn(null);
                 return "cloudedborn: npcpick lot " + (l == null ? "none" : "0x" + l.LotId.ToString("X16")) + " forced " + (PatchCounters()[1984] - before) + " left " + CbCount();
             }
+            if (op == "roundtrip") return CbRoundTrip();
             int[] c = PatchCounters();
             return "cloudedborn: status left " + n + " marks " + c[1980] + " ok " + c[1981] + " failed " + c[1982] + " refills " + c[1983] + " forced " + c[1984]
                 + " manifests " + c[1985] + " unknown " + c[1986] + " differs " + c[1987];
+        }
+
+        // save round trip gate: every lot of the world file's skip list (vanilla first-visit count + class census) that is not born
+        // now holds exactly its vanilla content; differing lots are named. Worth is not compared (bills and depreciation move it).
+        static string CbRoundTrip()
+        {
+            int listed = 0, equal = 0, pending = 0;
+            List<string> diff = new List<string>();
+            foreach (Lot lot in LotManager.AllLots)
+            {
+                if (lot == null || lot.IsWorldLot) continue;
+                uint lo = Lo(lot.LotId), hi = Hi(lot.LotId), count = CloudedNative.ListRow(lo, hi, 0);
+                if (count == uint.MaxValue) continue;
+                listed++;
+                if (CbIndex(lot.LotId) >= 0) { pending++; continue; }
+                int now = CloudedNative.LotCount(lo, hi);
+                uint census = CbCensus(lot), want = CloudedNative.ListRow(lo, hi, 1);
+                if (now == (int)count && census == want) equal++;
+                else diff.Add("0x" + lot.LotId.ToString("X16") + " objects " + now + "/" + count + " census " + census.ToString("x8") + "/" + want.ToString("x8"));
+            }
+            string r = "cloudedborn: roundtrip listed " + listed + " equal " + equal + " differs " + diff.Count + " pending " + pending;
+            if (diff.Count > 0) r += " [" + string.Join("; ", diff.ToArray()) + "]";
+            DiagLine(r);
+            return r;
         }
 
         public class CbLotHook

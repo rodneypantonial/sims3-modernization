@@ -10,8 +10,9 @@
 // 0xACE0D0 at 0xACE19F) -> ClThunk. A lot is skipped (returns 1, transform flag cleared; EA names and scene-adds the empty
 // layer) only when: a world load runs (world manager +0x41 = 0), plain lot vtable 0x01065268, not the active lot (+0xC1),
 // lot type +0x408 = 1 community (or 0 residential only for a list row flagged vacant), script context of the I/O set with
-// +0x40/+0x41/+0x42 = 0 (a .world load; a save load is never skipped), the source package +0x3A8 is an EA DBPF file
-// package (vtable 0xFB2600, path +0x24/+0x28) and the lot is on that world file's skip list (lw\clouded\skip\<key>.txt,
+// +0x40/+0x41/+0x42 = 0, the package of the lot's stream context +0x3A8 is a DBPF package (0xFB2600 or the world database
+// subclass 0x01048DA0, path +0x24/+0x28; V-660-2..4) whose path ends in .world (a save load reads the .nhd and its script
+// objects bind by save index, V-660-5: never skipped, refusal 11) and the lot is on that world file's skip list (lw\clouded\skip\<key>.txt,
 // written by ts3fixes cloudedborn with CloudedCore.Decide, the file's size and time in its header). Else EA's call runs.
 // [verified in Atlas docs/036 + born.inl header; addresses carried over unchanged, Steam 1.67]
 //
@@ -35,6 +36,9 @@
 typedef unsigned __int64 ClU64;
 static const DWORD CL_SLOT = 0x0106528C, CL_EA_LOAD = 0x00C70320, CL_FIXUP = 0x00AB5130;
 static const DWORD CL_WM_PP = 0x011ECBC4, CL_LOT_VT = 0x01065268, CL_LAYER_VT = 0x010641B0, CL_CTX_VT = 0x01043F8C, CL_PKG_VT = 0x00FB2600;
+// the world database classes 0xC63500 opens (docs/51 V-660-4): DBPF subclass (World/userKey) and PackedStream; slot +0x0C kind id,
+// slot +0x28 returns the path pointer (DBPF +0x24, PackedStream +0x1C) [verified, capstone 1.67]
+static const DWORD CL_PKG_VT2 = 0x01048DA0, CL_PSTREAM_VT = 0x00FFD790;  // kind ids 0x2A43BD44 (both DBPF), 0x03C4B9A4
 static const DWORD CL_NEW = 0x004E4170, CL_PKG_CTOR = 0x004A8F70, CL_CTX_CTOR = 0x007D76F0, CL_CTX_DTOR = 0x007D7760;
 static const DWORD CL_SET_INIT = 0x00936EB0, CL_SET_FILL = 0x009375A0, CL_SET_DTOR = 0x00936CE0, CL_RD_CTOR = 0x007D3C30, CL_RD_DTOR = 0x007D3C60;
 static const DWORD CL_TAB_CTOR = 0x007D69B0, CL_TAB_DTOR = 0x007D6660, CL_TAB_LOAD = 0x007D71C0, CL_NAMES = 0x00C71740, CL_SCENE = 0x00AC1130;
@@ -83,9 +87,11 @@ static wchar_t g_clSrc[MAX_PATH];
 static ClU64 g_clSrcSize, g_clSrcTime;
 static ClU64 g_clReq, g_clGuid, g_clTicks;  // page-in in flight; game guid + clock ticks pushed by ts3fixes
 static char g_clWorld[128];
-static LONG g_clWhy[11];
-static const char* const kClWhy[11] = {"skip", "world loaded", "not a plain lot", "active lot", "save load (world-level script state)",
-                                       "source not a DBPF file", "not listed", "set full", "other world file", "fault", "lot type not listed"};
+static LONG g_clWhy[12];
+static const char* const kClWhy[12] = {"skip", "world loaded", "not a plain lot", "active lot", "script-context load flags set",
+                                       "source not a DBPF file package", "not listed", "set full", "other world file", "fault", "lot type not listed",
+                                       "source not a .world file (a save load: script state binds by save index, V-660-5)"};
+static DWORD g_clSrcVt;  // vtable of the last refusal-5 source (log only)
 static wchar_t g_clRoot[MAX_PATH];  // ...\The Sims 3\ts3native\lw\clouded\ (trailing backslash)
 
 // ---- pure helpers (selftest: clouded-test.h) ----
@@ -352,13 +358,29 @@ static DWORD ClScriptCtx(const u8* set) {
     }
     return 0;
 }
-static bool ClSource(DWORD lot, wchar_t* out) {  // path of the DBPF file package the lot was loaded from
+// lot +0x3A8 is the lot's inline stream context, +0 its package (V-660-2). Only DBPF-kind packages (0xFB2600 or the world
+// database subclass 0x01048DA0; ClOpen reopens the path as 0xFB2600) are a page source; PackedStream is not (ClOpen cannot open it).
+static bool ClSource(DWORD lot, wchar_t* out) {
     const DWORD pkg = CL_RD(lot + 0x3A8);
-    if (!pkg || !Readable((const void*)(uintptr_t)pkg, 0x30) || CL_RD(pkg) != CL_PKG_VT) return false;
-    const DWORD b = CL_RD(pkg + 0x24), e = CL_RD(pkg + 0x28), n = (e - b) / 2;
+    if (!pkg || !Readable((const void*)(uintptr_t)pkg, 0x30)) return false;
+    const DWORD vt = CL_RD(pkg);
+    if (vt != CL_PKG_VT && vt != CL_PKG_VT2) return false;
+    const DWORD b = CL_RD(pkg + 0x24), e = CL_RD(pkg + 0x28);
+    DWORD n = (e - b) / 2;
     if (!b || e <= b || n >= MAX_PATH || !Readable((const void*)(uintptr_t)b, n * 2)) return false;
     memcpy(out, (const void*)(uintptr_t)b, n * 2), out[n] = 0;
-    return true;
+    while (n && !out[n - 1]) n--;  // a counted string may hold its terminator
+    return out[0] != 0;
+}
+static DWORD ClPkgVt(DWORD lot) {  // log only
+    const DWORD pk = lot ? CL_RD(lot + 0x3A8) : 0;
+    return pk && Readable((const void*)(uintptr_t)pk, 4) ? CL_RD(pk) : 0;
+}
+// a first-visit load reads the lots from the .world file; a save load from the save's .nhd, whose script objects pair with their
+// native objects by save index (V-660-5): such a lot is never skipped
+static bool ClWorldFile(const wchar_t* p) {
+    const size_t n = wcslen(p);
+    return n > 6 && !_wcsicmp(p + n - 6, L".world");
 }
 static void ClReadList(const wchar_t* world) {
     if (!_wcsicmp(world, g_clSkipFor)) return;
@@ -390,7 +412,8 @@ static int ClWhy(DWORD wm, DWORD lot, DWORD set, ClU64* id, wchar_t* src) {
     if (type != 0 && type != 1) return 10;
     const DWORD sc = set && Readable((const void*)(uintptr_t)set, 0x40) ? ClScriptCtx((const u8*)(uintptr_t)set) : 0;
     if (!sc || CL_RB(sc + 0x42) || CL_RB(sc + 0x40) || CL_RB(sc + 0x41)) return 4;
-    if (!ClSource(lot, src)) return 5;
+    if (!ClSource(lot, src)) return g_clSrcVt = ClPkgVt(lot), 5;
+    if (!ClWorldFile(src)) return 11;
     ClReadList(src);
     *id = CL_RD(lot + 0x48) | (ClU64)CL_RD(lot + 0x4C) << 32;
     const int k = ClFind(g_clSkip, g_clSkipN, *id);
@@ -637,9 +660,10 @@ static void ClSavePost(DWORD result) {
 static bool ClNoGameYet(ClU64 guid) { return guid == 0; }
 static int ClOpenImpl() {
     if (!g_clLive) return -1;
-    // one line per world load: the thunk's refusal reasons (1 world manager busy, 2 not a lot, 3 active lot, 4 script state, 5 no world-file source, 6 not listed, 10 lot type)
-    Log("clouded: born open guid=%s set=%d thunk why [1 %ld, 2 %ld, 3 %ld, 4 %ld, 5 %ld, 6 %ld, 7 %ld, 8 %ld, 9 %ld, 10 %ld] skipped %ld calls %ld", g_clGuid ? "yes" : "none", g_clSetN,
-        g_clWhy[1], g_clWhy[2], g_clWhy[3], g_clWhy[4], g_clWhy[5], g_clWhy[6], g_clWhy[7], g_clWhy[8], g_clWhy[9], g_clWhy[10], (long)ts3native_clouded.skipped, (long)ts3native_clouded.calls);
+    // one line per world load: the thunk's refusal reasons (kClWhy: 1 world manager busy, 2 not a lot, 3 active lot, 4 script state,
+    // 5 not a DBPF package, 6 not listed, 10 lot type, 11 not a .world file = a save load) and the source class of the last refusal 5
+    Log("clouded: born open guid=%s set=%d thunk why [1 %ld, 2 %ld, 3 %ld, 4 %ld, 5 %ld, 6 %ld, 7 %ld, 8 %ld, 9 %ld, 10 %ld, 11 %ld] skipped %ld calls %ld src vt 0x%08X", g_clGuid ? "yes" : "none", g_clSetN,
+        g_clWhy[1], g_clWhy[2], g_clWhy[3], g_clWhy[4], g_clWhy[5], g_clWhy[6], g_clWhy[7], g_clWhy[8], g_clWhy[9], g_clWhy[10], g_clWhy[11], (long)ts3native_clouded.skipped, (long)ts3native_clouded.calls, g_clSrcVt);
     if (g_clSetN) return g_clSetN;  // a first-visit load: the thunk filled the set
     if (ClNoGameYet(g_clGuid)) return 0;
     wchar_t dir[MAX_PATH], pat[MAX_PATH], f[MAX_PATH];
@@ -704,7 +728,7 @@ static int ClOpenImpl() {
 static int ClQuitImpl() {
     const int n = g_clSetN;
     g_clSetN = 0, g_clReq = 0, g_clSrc[0] = 0, g_clHeldN = 0, g_clSkipFor[0] = 0;
-    memset(g_clWhy, 0, sizeof g_clWhy);
+    memset(g_clWhy, 0, sizeof g_clWhy), g_clSrcVt = 0;
     return n;
 }
 
@@ -718,8 +742,10 @@ static int ClMarkImpl(int op, ClU64 id, DWORD count, DWORD census, DWORD worth, 
         g_clMarkN = 0, g_clMarkFor[0] = 0;
         const DWORD lot = ClFindLot(id);
         const int ok = lot && ClSource(lot, g_clMarkFor);
-        if (!ok) Log("clouded: born mark-refused lot=0x%016I64X found=%d (a save load has no world-file source: no mark)", id, lot ? 1 : 0);
-        return ok ? 0 : -1;  // a save load has no world-file source: no mark
+        const bool world = ok && ClWorldFile(g_clMarkFor);
+        if (!world) Log("clouded: born mark-refused lot=0x%016I64X found=%d source=%d .world=%d src vt 0x%08X (only a first-visit .world load is marked)", id, lot ? 1 : 0, ok ? 1 : 0, world ? 1 : 0, ClPkgVt(lot));
+        if (!world) g_clMarkFor[0] = 0;
+        return world ? 0 : -1;
     }
     if (op == 4) {
         wchar_t pat[MAX_PATH], f[MAX_PATH];
@@ -780,6 +806,23 @@ static DWORD __cdecl ClIcExpect(DWORD lo, DWORD hi, int what) {
     const int k = ClFind(g_clSet, g_clSetN, ClU(lo, hi));
     return k < 0 ? 0 : what == 3 ? g_clSet[k].flags : what == 2 ? g_clSet[k].worth : what ? g_clSet[k].census : g_clSet[k].count;
 }
+// the world file's skip-list row of a lot (round-trip check: content equals the vanilla first-visit load); ~0 = no row
+static DWORD ClListRowImpl(ClU64 id, int what) {
+    const wchar_t* src = g_clSrc[0] ? g_clSrc : g_clSkipFor;
+    if (!src[0]) return ~0u;
+    wchar_t keep[MAX_PATH];
+    wcscpy_s(keep, src), ClReadList(keep);
+    const int k = ClFind(g_clSkip, g_clSkipN, id);
+    return k < 0 ? ~0u : what == 3 ? g_clSkip[k].flags : what == 2 ? g_clSkip[k].worth : what ? g_clSkip[k].census : g_clSkip[k].count;
+}
+static DWORD __cdecl ClIcListRow(DWORD lo, DWORD hi, int what) {
+    DWORD r = ~0u;
+    __try {
+        r = ClListRowImpl(ClU(lo, hi), what);
+    } __except (ClFault(GetExceptionInformation())) {
+    }
+    return r;
+}
 static int __cdecl ClIcPageIn(DWORD lo, DWORD hi) { CL_GUARDED(ClPageInImpl(ClU(lo, hi))) }
 static int __cdecl ClIcDone(DWORD lo, DWORD hi, int rc, int ok) { CL_GUARDED(ClDoneImpl(ClU(lo, hi), rc, ok)) }
 static int __cdecl ClIcMark(int op, DWORD lo, DWORD hi, DWORD count, DWORD census, DWORD worth, DWORD flags) { CL_GUARDED(ClMarkImpl(op, ClU(lo, hi), count, census, worth, flags)) }
@@ -809,6 +852,7 @@ static void ClRegisterIcs() {
         {"Ts3Fixes.CloudedNative::Mark", (const void*)ClIcMark},       {"Ts3Fixes.CloudedNative::Clock", (const void*)ClIcClock},
         {"Ts3Fixes.CloudedNative::Open", (const void*)ClIcOpen},       {"Ts3Fixes.CloudedNative::Quit", (const void*)ClIcQuit},
         {"Ts3Fixes.CloudedNative::LotCount", (const void*)ClIcLotCount}, {"Ts3Fixes.CloudedNative::Log", (const void*)ClIcLog},
+        {"Ts3Fixes.CloudedNative::ListRow", (const void*)ClIcListRow},
     };
     for (const auto& ic : kIcs) g_asAddIc(ic.name, ic.fn);
     g_clIcOk = true;

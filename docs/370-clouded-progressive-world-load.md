@@ -237,3 +237,58 @@ household (rule 2 then pages every lot in at once); the player path is the famil
 `picker_play`, repro `start-picker-existing` steps passed 2026-10-29), which queue `clouded-p2-1204` uses (NOT RUN).
 Remaining: P3 (multi-tick loader + save gate), the census of furnished vacant homes without a mailbox (the vacant repro is
 hollow without one), world-file-changed refill run (manual).
+
+## 10. Rerun1 marks 0 and the save-load source (2026-12-04, fifth agent)
+
+**Why rerun1 marked 0 lots.** The job was a new game from `Sunset Valley.world` (family picker), not a save load. Every lot
+hit refusal 5: lot `+0x3A8` is the lot's inline stream context and its `+0` package is the world database that `0xC63500`
+opens, the DBPF subclass vtable `0x01048DA0` (or PackedStream `0x00FFD790`), never the plain `0x00FB2600` the Atlas port
+compared against [verified, docs/51 V-660-2..4; slot `+0x28` of both DBPF vtables returns `[ecx+0x24]`, of PackedStream
+`[ecx+0x1C]`, capstone on Steam 1.67]. Fix: `ClSource` takes both DBPF classes (path `+0x24/+0x28`, a trailing terminator
+trimmed); PackedStream stays refused (ClOpen reopens the path as `0xFB2600`). The open line now names the refused source's
+vtable.
+
+**The save-load path [verified, V-660-5, I-660-8].** New game and save load run the same native path
+(`LoadGame_Impl 0x742AC0` -> `0xAABCF0` -> `LoadWorld 0xC6CF80`), and slot `+0x24` reads each lot's objects either way. The
+difference is the script side: on a save load `BeginLoadObjects` reads the whole OBJS graph into one reader, and native
+objects pair with their managed objects by a save-wide index queued while slot `+0x24` reads the lot; `EndLoadObjects` runs
+every `PersistPostLoad` and then clears the reader. A lot skipped on a save load leaves its script objects unbound (invalid
+`ObjectId`, post-load already run) and nothing is left to bind them to later. So a save-load lot is **never skipped**:
+`ClWorldFile` (the source must end in `.world`) gives refusal 11 for a `.nhd` source, whatever the skip list says
+[the `.nhd` source of a save load is inferred, I-660-8; the reload step of the queue proves it: its set must come from
+`manifest-read`, not the thunk].
+
+What does work on save loads today (built in §9, now reachable): a lot born in a new game and still empty at a save is
+saved empty (allowed: it is the world file's lot, untouched) and listed in the manifest sidecar; the reload is a save load,
+those lots are empty in the `.nhd`, the manifest puts them back in the set and they page in from the world file. Content
+equals vanilla because a born lot never left the world file's state. Gate: `CloudedBornCheck("roundtrip")` walks every lot
+on the world file's skip list (native `ListRow`) and requires its object count and class census to equal the vanilla
+first-visit row, none pending (`cloudedborn: roundtrip listed N equal N differs 0 pending 0`).
+
+**Born on an ordinary save (Rodney: content from the save's own lot data) - designed, NOT built.** Two seams:
+1. **Deferred bind (the real one).** Pre-hook `LoadSaveManager.EndLoadObjects`: for each skipped lot keep its reader
+   entries (the objects queued for the lot's save indexes, their task stacks) out of the clear and skip their
+   `PersistPostLoad`; at page-in open the working-copy `.nhd` read-only (DBPF, same `ClOpen`), run slot `+0x24` with a
+   context over it so EA queues the (id, index) pairs again, then bind them through the held reader and run their
+   post-load. Unknowns (RUN-FREE RE first, ~1-2 h): the native code that queues (id, index) and calls `BindLoadedObject`
+   (not traced, I-660-8), whether the working copy `.nhd` stays byte-stable until the next save, and which script
+   objects outside the lot point into the held set (references from Sims, households, situations: those lots are
+   must-load anyway by rules 7/10/10b). Before a save every pending lot pages in (the save rewrites every lot from
+   memory, docs/26 §1.2), so the next save holds the lot's content and never loses it. Effort ~4-6 h + 2 runs.
+2. **Page out after a full load.** Load as EA does, then drop the cloudable lots' objects and page them back in from a
+   sidecar copy of the lot's resources; no load-time gain (the point of clouded load), memory only. Not chosen.
+
+## 11. Before clouded ships in Modernization (default off, then on)
+
+| Missing | Effort (wall clock with agents; runs separate) |
+|---|---|
+| Rerun2 green (marks > 0, page-in census=ok, mid-fill save + reload, round trip) on SV + BP | queued: ~70 min run, ~15 min read |
+| Born on ordinary saves (§10 seam 1: deferred bind, page-all before save) | RE 1-2 h, build 4-6 h, 2 runs |
+| P3 multi-tick loader + decode-ahead worker + save gate (one lot per frame today) | 2-3 h, 1 run |
+| Vacant-home census (furnished vacant homes without a pin class per world; is `kCloudedVacant` worth it) | ~30 min + census run |
+| Edit Town / real estate / move-in force-load: built (§9); needs a non-hollow repro (a vacant born home) and an Edit Town job | ~1 h + 2 runs |
+| Fog visuals (P8, per-lot cloud while pending; today an empty lot shows bare) | ~2 h + 1 visual smoke; needed before default on |
+| Save round trip on big saves (BP big save, several save/reload cycles, travel) | ~1 h queue work + 2-3 runs (needs the save-load born seam to matter) |
+| EA 1.69 parity (`clouded.cpp` is Steam 1.67 only: table rows for ~25 addresses, both DBPF vtables) | 2-3 h static RE + build + 1 EA laptop run |
+| World-file-changed refill (manual today) | ~30 min harness key + 1 run |
+| Default ON decision: correctness green on all above + the static gain (§1) | Rodney |
