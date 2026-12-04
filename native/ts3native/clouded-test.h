@@ -120,6 +120,28 @@ static void TestClouded() {
     g_clSetN = 2, g_clSet[0] = l[0], g_clSet[1] = l[0], g_clSet[1].id = 0x99;
     ClDoneImpl(0x4F3A21, -7, 0);
     assert(g_clSetN == 2 && (g_clSet[0].flags & CL_FOREIGN));
+    {  // re-cloud page rows (docs/370 §21): generation survives the manifest round trip, old 5-column rows read gen 0
+        ClLot pr[2] = {};
+        pr[0].id = 0x0908001D21C2C960ull, pr[0].count = 54, pr[0].flags = CL_PAGED | CL_FOREIGN, pr[0].gen = 3;
+        pr[1].id = 0x0908001D2809F2B0ull, pr[1].count = 46, pr[1].gen = 9;  // not paged: gen is not kept
+        static ClLot rb[4];
+        const int pk = ClFormat(buf, sizeof buf, 0x77, 0xB0, 1, 2, L"C:\\G\\Sunset Valley.world", pr, 2);
+        assert(pk > 0 && ClParse(buf, (size_t)pk, &gid, &t, &s, &tm, src, rb, 4) == 2);
+        assert(rb[0].gen == 3 && rb[0].flags == (CL_PAGED | CL_FOREIGN) && rb[1].gen == 0);
+        const char* old = "0000000000000007 3 0 0 8\n";
+        assert(ClParseList(old, strlen(old), rb, 4) == 1 && rb[0].flags == CL_PAGED && rb[0].gen == 0);
+        ClU64 pid = 0;
+        DWORD pg = 0;
+        assert(ClPageNameParse(L"page.0908001d21c2c960.00000003.pkg", &pid, &pg) && pid == 0x0908001D21C2C960ull && pg == 3);
+        assert(!ClPageNameParse(L"page.0908001d21c2c960.00000000.pkg", &pid, &pg) && !ClPageNameParse(L"born.0908001d21c2c960.txt", &pid, &pg));
+        assert(!ClPageNameParse(L"page.0908001d21c2c960.00000003.pkg.temp", &pid, &pg));
+        assert(ClPageKept(0x0908001D21C2C960ull, 3, pr, 2));                  // named by a paged row
+        assert(!ClPageKept(0x0908001D21C2C960ull, 2, pr, 2));                                  // an older generation goes
+        assert(!ClPageKept(0x0908001D2809F2B0ull, 9, pr, 2));                                  // a born row never keeps a page
+        assert(ClPlanFlags(CL_PAGED, 1) == CL_PAGED && ClPlanFlags(0, 1) == CL_REFILL && ClPlanFlags(0, 0) == 0);  // world file changed: born refills, pages do not
+        DWORD rf = CL_PAGED | CL_FOREIGN;
+        assert(ClManifestRow(2, &rf) && ClReloadTakes(2, &rf) && (rf & CL_PAGED));            // a re-clouded lot with its pond: saved, taken back
+    }
     g_clSetN = 0;
     assert(ClQuitImpl() == 0 && g_clSetN == 0);
     printf("clouded: PASS\n");

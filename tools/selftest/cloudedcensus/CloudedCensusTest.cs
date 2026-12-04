@@ -18,6 +18,15 @@ static class CloudedCensusTest
         return f;
     }
 
+    static CloudedCore.LotFacts RcClear()
+    {
+        CloudedCore.LotFacts f = new CloudedCore.LotFacts();
+        f.WorldLot = f.ActiveLot = f.HouseholdHome = f.HouseholdProperty = f.Houseboat = f.SimsOn = f.HouseholdNear = f.SelectedNear = 0;
+        f.SimRefers = f.ScriptRefers = f.ObjectsInUse = f.OpenInteractions = f.PendingRoutes = 0;
+        f.HouseholdKnown = 1; f.ObjectsScanned = 1; f.Objects = 40;
+        return f;
+    }
+
     static void Main()
     {
         Check(CloudedCore.Decide(Clear()) == CloudedCore.kCloudable, "a clear community lot is cloudable");
@@ -173,6 +182,30 @@ static class CloudedCensusTest
         Check(CloudedCore.ClassDiff(mk, new List<string> { "G.Ingredient", "G.Ingredient", "G.PlantBoxwood", "G.LotPond", "G.Chair" }) == "extra Chair", "diff names an extra class");
         Check(CloudedCore.ClassDiff(mk, new List<string> { "G.PlantBoxwood", "G.Chair", "G.LotPond" }) == "missing Ingredientx2; extra Chair", "diff both ways, counted");
         Check(CloudedCore.ClassDiff(mk, new List<string>(mk)) == "", "equal lists: empty diff");
+
+        // re-cloud on demand (docs/370 §21): every never-re-cloud fact refuses at yes and at unknown; pins and residential do not
+        CloudedCore.LotFacts rc = RcClear();
+        Check(CloudedCore.RecloudDecide(rc) == CloudedCore.kCloudable, "recloud: a clear loaded lot re-clouds");
+        Check(CloudedCore.RecloudDecide(null) == CloudedCore.kUnknownFact && CloudedCore.RecloudDecide(new CloudedCore.LotFacts()) == CloudedCore.kUnknownFact, "recloud: no facts refuse");
+        string[] rcNames = { "ActiveLot", "HouseholdHome", "HouseholdProperty", "Houseboat", "SimsOn", "HouseholdNear", "SelectedNear", "SimRefers", "ScriptRefers", "ObjectsInUse", "OpenInteractions", "PendingRoutes" };
+        int[] rcWant = { CloudedCore.kActive, CloudedCore.kHome, CloudedCore.kHouseholdProperty, CloudedCore.kHouseboat, CloudedCore.kSimsOn, CloudedCore.kHouseholdNear, CloudedCore.kSelectedNear,
+            CloudedCore.kSimRefers, CloudedCore.kScriptRefers, CloudedCore.kObjectsInUse, CloudedCore.kOpenInteractions, CloudedCore.kPendingRoutes };
+        for (int i = 0; i < rcNames.Length; i++)
+            foreach (int v in new int[] { 1, -1, 2 })
+            {
+                CloudedCore.LotFacts g2 = RcClear();
+                typeof(CloudedCore.LotFacts).GetField(rcNames[i]).SetValue(g2, v);
+                int got = CloudedCore.RecloudDecide(g2);
+                Check(got == (v == 1 ? rcWant[i] : CloudedCore.kUnknownFact), "recloud: " + rcNames[i] + "=" + v + " gives " + CloudedCore.Name(got));
+            }
+        rc = RcClear(); rc.WorldLot = 1; Check(CloudedCore.RecloudDecide(rc) == CloudedCore.kWorldLot, "recloud: world lot");
+        rc = RcClear(); rc.HouseholdKnown = -1; Check(CloudedCore.RecloudDecide(rc) == CloudedCore.kUnknownFact, "recloud: unknown active household = household");
+        rc = RcClear(); rc.HouseholdKnown = 0; Check(CloudedCore.RecloudDecide(rc) == CloudedCore.kNoHousehold, "recloud: no active household");
+        rc = RcClear(); rc.ObjectsScanned = 0; Check(CloudedCore.RecloudDecide(rc) == CloudedCore.kUnknownFact, "recloud: objects not scanned");
+        rc = RcClear(); rc.Objects = 0; Check(CloudedCore.RecloudDecide(rc) == CloudedCore.kNoObjects, "recloud: empty lot has nothing to page");
+        rc = RcClear(); rc.PinnedObject = "class Mailbox"; rc.Residential = 1; rc.PurchasableVenue = 1; rc.FutureWorld = -1;
+        Check(CloudedCore.RecloudDecide(rc) == CloudedCore.kCloudable, "recloud: pins, residential, venue, future world do not refuse (the page is current state)");
+        rc = RcClear(); rc.SimsOn = 1; rc.ActiveLot = 1; Check(CloudedCore.RecloudDecide(rc) == CloudedCore.kActive, "recloud: household rules first");
 
         Console.WriteLine(sFails == 0 ? "cloudedcensus selftest: PASS" : "cloudedcensus selftest: " + sFails + " FAIL");
         Environment.Exit(sFails == 0 ? 0 : 1);

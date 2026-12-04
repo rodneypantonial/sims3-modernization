@@ -648,3 +648,100 @@ Logs: `probe-out/queue/clouded-p2-rerun12-1204-*`. The §19 fix works: after a s
    path and must log `kept lot=.. spawns=[1-9]`, then page in `census=equal` (forbids `differs`, `foreign`, `twins=[1-9]` stay).
 3. Queue `clouded-p2-rerun13-1204` (rerun12 + p2m + require `spawn lot=`). Dry-run clean, NOT RUN. Unproven: that the saved spawn
    survives the reload as the same object (the kept line and `roundtrip ... differs 0` decide).
+
+## 21. Re-cloud on demand (2026-12-04, design + RC1 core, static; NOT RUN)
+
+Rodney 2026-12-04 (memory `recloud-on-demand`, Atlas docs/071): a loaded lot can be paged back out under fog and page in on
+approach like a born lot. Difference from a born lot: the page is the lot's **current** state (player and NPC changes), so it
+comes from a page file, never from the world file. Branch `feature/recloud-1204` (from `bugfix/clouded-born-mark-1204` 20c6218b1).
+
+### 21.1 Reuse: Atlas P1 page-out is the code, moved here (option a, §3)
+
+Atlas P1 (Atlas `native/atlas/pagedlots.cpp` `OutBegin` :413 / `OutWrite` :463 / `In` :584, `mods/atlas/src/PagedLots.cs`
+`Out` :1152, `Seed` :1259, `PageMarshaler` :341, `Drop` :1317, `Detach` / `Reattach` :1093-1150, `Verify` :1622, `PageSetCore.cs`)
+is the only page-out implementation. It moves into ts3native `clouded.cpp` + ts3fixes the way born.inl did (§9): Modernization
+owns it, Atlas calls it through `ts3native_clouded` and deletes its copy. Nothing is rewritten [verified, Atlas origin/main b7cbf13].
+
+What EA's own path offers [verified in Atlas code + docs/016; addresses Steam 1.67]:
+- **Write**: EA's per-lot object-layer save, the lot vtable slot `+0x28` (`0xC6F520`, the inverse of the `+0x24` load the born
+  page-in uses), into a fresh DBPF package (`0x4A8F70`) with a writer set (`0x7D3F70`, mode `0x936DB0(set, 0)` = per-lot tables),
+  script save cycle `0x94ED90` (managed `BeginSaveObjects`), resource table `0x7D6710` in group `0x00F0B54D` keyed by lot id.
+  `lot+0x75` cleared so no group record is written (docs/016 §6.4). This is the same serializer EA's travel / save writer calls per lot.
+- **Read**: the exact page-in this branch already runs for born lots (`ClPageInImpl`: context, set, table `0x7D71C0`, slot `+0x24`,
+  names `0xC71740`, scene add `0xAC1130`), with the page file as the package instead of the world file.
+- **Destroy**: managed `GameObject.Destroy` per object (EA's own teardown removes autonomy entries, broadcasters, effects, alarms,
+  routing footprints and the object from the lot's lists, as a lot reset does).
+
+### 21.2 Holder checklist for page-out
+
+| Holder | Handling | Source |
+|---|---|---|
+| Lot objects (native lot vector) | written by `+0x28`, destroyed by `Destroy`, vector must read 0 after | P1 `OutWrite`, `Drop` |
+| Terrain ponds (`LotPond`) | kept beside the page (made outside the layer, §16); counted in the census as for born lots | §16, `CloudedCore.KeepBeside` |
+| Script spawns / `EnsureLotObjects` placeholders | page includes them (they are current state); after the drop `EnsureLotObjects` may re-add placeholders: the -7 path (`CbClearEnsure`) destroys them before page-in, as born | §13, §17 |
+| Inventories (object inventories on the lot) | P1 page set: contents of an inventory on the lot ride in the page; a lot object in a **Sim's** inventory is never paged (refused per object) | `PageSetCore.cs`, P1 rerun1 169 vs 167 |
+| Slotted children / parent chains | `Detach` before write, `Reattach` after page-in (kept slotted objects outside the lot) | `Detach` / `Reattach` |
+| Script fields of outside objects referencing lot objects | instance-field walk after the drop (`Dangling`): any outside reference to a paged object = re-cloud must not have run; refused before the out by `SimRefers` / `ScriptRefers` and the per-object scan | `Verify` :1673 |
+| Script statics referencing lot objects / outside objects referenced by lot objects | tokens: `Seed` puts every outside object, Sim, SimDescription, household and static in EA's writer `mVisited`, `PageMarshaler` answers them as tokens and resolves them at page-in; an unresolved token fails the page-in | `Seed`, `PageMarshaler` |
+| Routing footprints, effects, broadcasters, alarms, autonomy lists | EA `Destroy` removes, EA load (`OnStartup` / `PostLoad`) re-adds | docs/007 :166 [verified Atlas] |
+| Static `ReactionBroadcasterParams` | **open**: copied, not tokenised (Atlas docs/020 §7) | design question D2 |
+| Script message scope (`0x7D2DB0`, `0xB22B00`) | **open**: not mirrored (Atlas docs/020 §7) | design question D2 |
+| World-lot tree | the lot shell stays (only its object layer goes); `ClFindLot` walks it | `ClFindLot` |
+| Sims' references (interactions, routes, home lot, roles, situations, services) | never re-cloud (21.4); NPC homes are refused by "a Sim refers to the lot" until far-Sim | `CloudedCore.RecloudDecide` |
+| Imposter dirty byte `lot+0xBA` | saved and restored around the out and every save (`ClSavePre` already covers set lots) | P1 `Imposter`, §4 |
+
+### 21.3 Page file and the save path
+
+- **Name**: `ts3native\lw\clouded\<world key>\<game guid>\page.<lot id 16 hex>.<generation 8 hex>.pkg` (+ the Atlas 64-byte
+  `PageHeader` 'ATLP' v1 sidecar `.hdr`: lot, generation, world hash, game guid, sim ticks, link stamp, length, CRC-32, object
+  count, census hash). Pages are immutable: a new generation per re-cloud.
+- **Keyed like the born manifest**: by game guid, beside `born.<ticks>.txt` in the same folder. Save-as and rename keep the guid,
+  so the page follows the game, never the save name [inferred from the manifest keying, §9; checked by the repro's save-as-free
+  reload only].
+- **Manifest row**: a re-clouded lot is a row of the born set with flag `CL_PAGED` (8) and its generation as a 6th column
+  (old 5-column rows read generation 0). The save writes the lot as it is in memory (empty, or ponds / placeholders = foreign);
+  the row names its page. Reload: `ClReloadTakes` as for born rows; a changed world file refills born rows only (`ClPlanFlags`):
+  a paged row's source is always its page file. **Built** (selftest `--clouded`).
+- **Prune**: `ClPrunePages` after each manifest write deletes a page that no kept manifest (newest 5) and no live row names; an
+  unreadable manifest keeps every page. **Built**.
+- **Save while a page-out is in flight**: refused (the script save cycle is open, Atlas `AtlasSaveBlock`); the page-out takes one
+  frame and runs only from the harness op or a trigger, never during a save (`wm+0x45`).
+- Nothing goes in the `.sims3`. A save loaded without the mod keeps the lot as saved (empty shell): the trade Rodney accepted for
+  born lots (§19.4) now covers player changes too. **Decision for Rodney (D3)**: acceptable for re-clouded lots?
+
+### 21.4 Never re-cloud (`CloudedCore.RecloudDecide`, built)
+
+World lot; unknown active household (unknown scope = household); active lot; household home and property; houseboat; a Sim on the
+lot; near a household Sim (250 m rectangle distance) or the selected Sim; a Sim, role, situation or service refers to the lot
+(NPC homes included); an object in use; an interaction targets the lot or its objects; a route ends on or crosses it. Any unknown
+fact refuses. Pins, residential, venue type and future world do not matter (the page is current state, not the world file).
+Per object (P1 `ObjectsRefusal`): no script proxy, a Sim, in use, held by a Sim, in a Sim's inventory, current lot elsewhere,
+parent chain too long, unknown class scope. These are the never-list, not stopgaps: each names a Sim-side holder that stays live.
+
+### 21.5 Triggers
+
+1. RC1: harness op `CloudedBornCheck("recloud:<lot id>")` and `("recloud-in:<lot id>")` (switch `cloudedrecloud`, tuning
+   `kCloudedRecloud`, default off).
+2. Later, default off: memory pressure (`[MemDiag]` budget), distance from every household Sim > 3 x FarM.
+
+### 21.6 RC1 status
+
+Built (this branch): never-re-cloud rule + selftests and one mutation per rule (each FAILs `cloudedcensus`); native page rows,
+page-name parse, page-keep and plan rules, `ClPrunePages`, selftest `--clouded` and mutations. Counter slots reserved:
+ts3fixes 2006-2011 (re-clouds, page-ins ok, page-ins differ, refused, page files written, page files read); ledger §666.
+
+NOT built (handoff `docs/handoff/recloud-rc1b-1204.md`): the move of P1 `OutBegin` / `OutWrite` / page-file `In` into
+`clouded.cpp`, and of `Seed` / `PageMarshaler` / page set / `Detach` / `Reattach` / `Drop` / `Verify` into ts3fixes; the harness
+ops; build registration; repro `recloud-sv` and queue `recloud-rc1-1204.json`. Reason: ~1,000 lines of port that has never passed
+an out / drop / in / equal round trip in game (Atlas P1 rerun1-1204: 169 vs 167, inventory paged inline, fix not rerun), larger
+than this agent's context budget; a queue pinned to a build that does not exist cannot dry-run.
+
+### 21.7 Design questions for Rodney
+
+- **D1 (tokens across a reload)**: `PageMarshaler` tokens name outside objects by id. A page written before a save and read after
+  the reload needs the same ids. EA keeps object ids across a save [inferred, docs/51 §666]; the repro's save/reload step is the
+  proof. If ids change, the page needs the save's id map (a second sidecar).
+- **D2 (two open holders)**: static `ReactionBroadcasterParams` and the script message scope are not handled by P1. Options:
+  (a) tokenise both in `Seed` (preferred: no refusal), (b) refuse lots holding a broadcaster with static params (a stopgap, not
+  allowed). RC1b does (a) or stops.
+- **D3**: a save loaded without the mod loses re-clouded lots' content (player changes), not only world-file content.

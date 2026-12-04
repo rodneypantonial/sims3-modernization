@@ -56,7 +56,8 @@ typedef void* ClP;
 
 static const int CL_VERSION = 1, CL_MAX = 512, CL_KEEP = 5;
 static const DWORD CL_FOREIGN = 1, CL_VACANT = 2, CL_REFILL = 4;  // row flags: objects of another source; vacant home; refill from the current file
-struct ClLot { ClU64 id; DWORD count, census, worth, flags; };
+static const DWORD CL_PAGED = 8;  // re-clouded (docs/370 §21): the source is the page file <guid dir>\page.<id>.<gen>.pkg, not the world file
+struct ClLot { ClU64 id; DWORD count, census, worth, flags, gen; };  // gen: page generation of a CL_PAGED row (0 otherwise)
 
 // ts3native_clouded (docs/370 §3): Atlas reads it with GetProcAddress; Abi 1. Counters are this block's own (no
 // ts3native_counters slot). RegisterPageSource / RegisterPolicy keep the caller's pointer for Abi 1 (no call site yet).
@@ -129,9 +130,9 @@ static int ClParseList(const char* p, size_t n, ClLot* out, int cap) {
         i++;
         line[j] = 0;
         ClU64 id = 0;
-        unsigned long c = 0, h = 0, w = 0, f = 0;
-        if (line[0] == '#' || sscanf_s(line, "%I64x %lu %lx %lu %lu", &id, &c, &h, &w, &f) < 1 || !id) continue;
-        out[k].id = id, out[k].count = c, out[k].census = h, out[k].worth = w, out[k].flags = f;
+        unsigned long c = 0, h = 0, w = 0, f = 0, g = 0;
+        if (line[0] == '#' || sscanf_s(line, "%I64x %lu %lx %lu %lu %lx", &id, &c, &h, &w, &f, &g) < 1 || !id) continue;
+        out[k].id = id, out[k].count = c, out[k].census = h, out[k].worth = w, out[k].flags = f, out[k].gen = (f & CL_PAGED) ? g : 0;
         k++;
     }
     return k;
@@ -155,7 +156,7 @@ static int ClFormat(char* out, size_t cap, ClU64 guid, ClU64 ticks, ClU64 size, 
     if (!WideCharToMultiByte(CP_UTF8, 0, src, -1, path, sizeof path, NULL, NULL)) return -1;
     int k = _snprintf_s(out, cap, _TRUNCATE, "clouded-born 1 guid=%016I64x ticks=%016I64x size=%I64u time=%016I64x src=%s\n", guid, ticks, size, time, path);
     for (int i = 0; i < n && k > 0 && (size_t)k < cap; i++) {
-        const int m = _snprintf_s(out + k, cap - k, _TRUNCATE, "%016I64x %lu %08lx %lu %lu\n", lots[i].id, lots[i].count, lots[i].census, lots[i].worth, lots[i].flags);
+        const int m = _snprintf_s(out + k, cap - k, _TRUNCATE, "%016I64x %lu %08lx %lu %lu %08lx\n", lots[i].id, lots[i].count, lots[i].census, lots[i].worth, lots[i].flags, lots[i].gen);
         k = m < 0 ? -1 : k + m;
     }
     return k > 0 && (size_t)k < cap ? k : -1;
@@ -173,6 +174,23 @@ static int ClParse(const char* p, size_t n, ClU64* guid, ClU64* ticks, ClU64* si
     if (!MultiByteToWideChar(CP_UTF8, 0, head + at, -1, src, MAX_PATH) || !src[0]) return -1;
     return ClParseList(e + 1, n - hl - 1, lots, cap);
 }
+// ---- re-cloud page files (docs/370 §21): <guid dir>\page.<lot id 16 hex>.<generation 8 hex>.pkg, immutable, beside the manifests
+// of the same game guid, so save-as / rename keep them (manifests are keyed by guid + clock ticks, never by the save name)
+static bool ClPageNameParse(const wchar_t* name, ClU64* id, DWORD* gen) {
+    unsigned long g = 0;
+    if (wcslen(name) != 34 || _wcsnicmp(name, L"page.", 5) || name[21] != L'.' || _wcsicmp(name + 30, L".pkg")) return false;
+    if (swscanf_s(name + 5, L"%16I64x", id) != 1 || swscanf_s(name + 22, L"%8lx", &g) != 1 || !g) return false;
+    *gen = g;
+    return true;
+}
+// a page file stays while a kept manifest or the live set names it (same lot, CL_PAGED, same generation)
+static bool ClPageKept(ClU64 id, DWORD gen, const ClLot* rows, int n) {
+    for (int i = 0; i < n; i++)
+        if (rows[i].id == id && (rows[i].flags & CL_PAGED) && rows[i].gen == gen) return true;
+    return false;
+}
+// a changed world file refills born rows only: a paged row's source is its page file (the lot's state at re-cloud time)
+static DWORD ClPlanFlags(DWORD flags, int plan) { return plan == 1 && !(flags & CL_PAGED) ? flags | CL_REFILL : flags; }
 // clock ticks from "born.<16 hex>.txt"
 static bool ClNameTicks(const wchar_t* name, ClU64* t) {
     return wcslen(name) == 25 && !_wcsnicmp(name, L"born.", 5) && !_wcsicmp(name + 21, L".txt") && swscanf_s(name + 5, L"%16I64x", t) == 1;
@@ -311,6 +329,47 @@ static void ClPrune(const wchar_t* dir) {  // keep the newest CL_KEEP manifests 
         _snwprintf_s(p, MAX_PATH, _TRUNCATE, L"%s\\born.%016I64x.txt", dir, oldest);
         if (!DeleteFileW(p)) return;
     }
+}
+
+// re-cloud page files no kept manifest and no live row names are deleted (after ClPrune; a page of the live set stays even when
+// no save has listed it yet). A manifest that cannot be read keeps every page (fails safe: nothing a save may need is deleted).
+static void ClPrunePages(const wchar_t* dir) {
+    static ClLot rows[CL_MAX * (CL_KEEP + 1)];
+    int n = 0;
+    for (int i = 0; i < g_clSetN; i++) rows[n++] = g_clSet[i];
+    wchar_t pat[MAX_PATH], f[MAX_PATH];
+    WIN32_FIND_DATAW d;
+    _snwprintf_s(pat, MAX_PATH, _TRUNCATE, L"%s\\born.*.txt", dir);
+    HANDLE h = FindFirstFileW(pat, &d);
+    if (h != INVALID_HANDLE_VALUE) {
+        do {
+            ClU64 t = 0, gid, tk, sz, tm;
+            if (!ClNameTicks(d.cFileName, &t)) continue;
+            _snwprintf_s(f, MAX_PATH, _TRUNCATE, L"%s\\%s", dir, d.cFileName);
+            DWORD len = 0;
+            u8* p = ClReadAll(f, &len);
+            static wchar_t src[MAX_PATH];
+            const int k = p && n <= CL_MAX * CL_KEEP ? ClParse((const char*)p, len, &gid, &tk, &sz, &tm, src, rows + n, CL_MAX) : -1;
+            free(p);
+            if (k < 0) {
+                FindClose(h);
+                return;
+            }
+            n += k;
+        } while (FindNextFileW(h, &d));
+        FindClose(h);
+    }
+    _snwprintf_s(pat, MAX_PATH, _TRUNCATE, L"%s\\page.*.pkg", dir);
+    h = FindFirstFileW(pat, &d);
+    if (h == INVALID_HANDLE_VALUE) return;
+    do {
+        ClU64 id = 0;
+        DWORD gen = 0;
+        if (!ClPageNameParse(d.cFileName, &id, &gen) || ClPageKept(id, gen, rows, n)) continue;
+        _snwprintf_s(f, MAX_PATH, _TRUNCATE, L"%s\\%s", dir, d.cFileName);
+        if (DeleteFileW(f)) Log("clouded: recloud page pruned %S", ClRel(f));
+    } while (FindNextFileW(h, &d));
+    FindClose(h);
 }
 
 // ---- lots ----
@@ -660,7 +719,7 @@ static int ClManifestWrite() {
     wchar_t f[MAX_PATH];
     _snwprintf_s(f, MAX_PATH, _TRUNCATE, L"%s\\born.%016I64x.txt", dir, g_clTicks);
     if (len <= 0 || !ClWriteAll(f, buf, (DWORD)len)) return -1;
-    ClLedger(true), ClPrune(dir);
+    ClLedger(true), ClPrune(dir), ClPrunePages(dir);
     InterlockedIncrement(&ts3native_clouded.manifestsWritten);
     return n;
 }
@@ -747,7 +806,7 @@ static int ClOpenImpl() {
     for (int i = 0; i < k; i++) {
         const DWORD lot = ClFindLot(lots[i].id);
         const int c = lot ? ClLotObjects(lot) : -1;
-        if (plan == 1) lots[i].flags |= CL_REFILL;
+        lots[i].flags = ClPlanFlags(lots[i].flags, plan);
         if (ClReloadTakes(c, &lots[i].flags)) g_clSet[g_clSetN++] = lots[i];
         else if (c > 0) notEmpty++;
         else gone++;

@@ -8181,3 +8181,11 @@ Update 2026-11-29 (Rodney): ErrorTrapSpread is slow by design (a small per-tick 
 | I-951-2 | 900 §3, Q5 | `FarHoldCore` accepts a lot only under owner tag `OwnerFO`; a park under any other tag raises the must-be-0 counter `ownerConflict` | read `FarHoldCore.cs:14`, `:29-45` | FX-1 job 2 (park of an `Other` lot through the surface, `ownerConflict` 0) | the read | - | verified (code); tag choice open |
 | I-951-3 | 900 §7, Q12 | A non-null answer from a `Find` miss callback differs from the game's walk, so with `simdescindexverify` the index's own check counts a mismatch and switches the index off for the session; with `simdescindex` off no callback runs | read `SimDescIndex.cs:304-337`, docs/359 §1 | stub caller with `simdescindex` + verify on, one forced miss | - | - | inferred from code, not run |
 | I-951-4 | 900 §9, Q19 | No native code calls into script code on the sim thread for a scope answer; the native household table (32 rows, object-id keyed, 2 s wall clock) cannot back `ts3native_far` | read `unseen.cpp:85-90`, `:446-447`; grep not complete | grep of `native/ts3native` for mono invoke paths before the build | - | - | inferred |
+
+## 666. Re-cloud on demand (2026-12-04, docs/370 §21; RC1 core built, selftested, not run)
+
+| Id | Doc | Claim | Basis | How to confirm | Run | Result | Status |
+|---|---|---|---|---|---|---|---|
+| I-666-1 | 370 §21.3 | EA keeps object ids across a save and reload, so page tokens written before a save resolve after it | Atlas `PageMarshaler` tokens by object id; not read in EA's load path | repro `recloud-sv` save while re-clouded, reload, census equal, no unresolved token | - | - | inferred |
+| I-666-2 | 370 §21.3 | Save-as and rename keep the game guid, so pages keyed by guid follow the game | born manifest keying (§9) works across reloads of one save name only | save-as step in a later repro; read `GameGuid` before and after | - | - | inferred |
+| I-666-3 | 370 §21.1 | Lot vtable `+0x28` (`0xC6F520`) writes the lot's current object layer readable by `+0x24` | Atlas P1 rerun1-1204: out / drop / in gave 167 of 167 page objects (169 with inline inventory) | RC1b round trip `census=equal` against the pre-re-cloud census | - | - | verified in Atlas run (count), equality not yet |

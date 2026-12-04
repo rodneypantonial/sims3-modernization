@@ -29,6 +29,8 @@ namespace Ts3Fixes
             public int PurchasableVenue = kUnknown, FutureWorld = kUnknown, TombOrShell = kUnknown;
             // a role giver, situation or service request points at the lot with no Sim present (tourists are RoleTourist roles)
             public int ScriptRefers = kUnknown;
+            // re-cloud on demand (docs/370 §21): live facts of a loaded lot; Decide does not read them
+            public int SelectedNear = kUnknown, ObjectsInUse = kUnknown, OpenInteractions = kUnknown, PendingRoutes = kUnknown;
             public int Objects = -1;              // -1 = unknown
             public string PinnedObject;           // null = none found; else "rabbit hole", "urnstone", "class X", "unknown scope X"
             public List<string> Pins;             // every distinct pin found (diagnostics only; Decide reads PinnedObject)
@@ -39,13 +41,14 @@ namespace Ts3Fixes
         public const int kCloudable = 0, kUnknownFact = 1, kWorldLot = 2, kNoHousehold = 3, kActive = 4, kHome = 5,
             kHouseholdProperty = 6, kHouseboat = 7, kSimsOn = 8, kHouseholdNear = 9, kCameraNear = 10, kSimRefers = 11,
             kFutureWorld = 12, kResidential = 13, kOccupied = 14, kPurchasable = 15, kTombOrShell = 16, kPinned = 17, kNoObjects = 18,
-            kScriptRefers = 19, kReasonCount = 20;
+            kScriptRefers = 19, kSelectedNear = 20, kObjectsInUse = 21, kOpenInteractions = 22, kPendingRoutes = 23, kReasonCount = 24;
 
         static readonly string[] sNames = { "cloudable", "unknown fact", "world lot", "active household unknown", "active lot",
             "household home", "household property", "houseboat", "a Sim is on the lot", "near a household Sim", "near the camera",
             "a Sim refers to the lot", "future world", "residential (story progression needs it)", "a household lives here",
             "purchasable venue type", "tomb room or apartment shell", "pinned object", "no objects",
-            "a role, situation or service refers to the lot" };
+            "a role, situation or service refers to the lot", "near the selected Sim", "an object on the lot is in use",
+            "an interaction targets the lot or its objects", "a route ends on or crosses the lot" };
 
         public static string Name(int reason) { return reason >= 0 && reason < sNames.Length ? sNames[reason] : "reason " + reason; }
 
@@ -104,6 +107,30 @@ namespace Ts3Fixes
             }
             if (f.ObjectsScanned != kYes || f.Objects < 0) return kUnknownFact;
             if (f.PinnedObject != null) return kPinned;
+            if (f.Objects == 0) return kNoObjects;
+            return kCloudable;
+        }
+
+        // Re-cloud on demand (docs/370 §21, Rodney 2026-12-04): may this LOADED lot be paged back out under fog? The never-re-cloud
+        // list: world lot, household lots (home, property, active lot, houseboat), near household or selected Sims, a Sim on it,
+        // a Sim / role / situation / service referring to it (NPC homes: their residents refer to them), objects in use, open
+        // interactions, pending routes. Unknown scope counts as household: any unknown fact refuses. Residential, venue type,
+        // pins and future world do not matter here: the page is the lot's current state, not the world file.
+        public static int RecloudDecide(LotFacts f)
+        {
+            if (f == null) return kUnknownFact;
+            if (f.WorldLot != kNo) return f.WorldLot == kYes ? kWorldLot : kUnknownFact;
+            if (f.HouseholdKnown != kYes) return f.HouseholdKnown == kNo ? kNoHousehold : kUnknownFact;
+            int[] rule = { kActive, kHome, kHouseholdProperty, kHouseboat, kSimsOn, kHouseholdNear, kSelectedNear, kSimRefers, kScriptRefers,
+                kObjectsInUse, kOpenInteractions, kPendingRoutes };
+            int[] val = { f.ActiveLot, f.HouseholdHome, f.HouseholdProperty, f.Houseboat, f.SimsOn, f.HouseholdNear, f.SelectedNear, f.SimRefers,
+                f.ScriptRefers, f.ObjectsInUse, f.OpenInteractions, f.PendingRoutes };
+            for (int i = 0; i < rule.Length; i++)
+            {
+                if (val[i] == kYes) return rule[i];
+                if (val[i] != kNo) return kUnknownFact;
+            }
+            if (f.ObjectsScanned != kYes || f.Objects < 0) return kUnknownFact;
             if (f.Objects == 0) return kNoObjects;
             return kCloudable;
         }
