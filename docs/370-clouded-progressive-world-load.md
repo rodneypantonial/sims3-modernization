@@ -941,3 +941,43 @@ linted like `mustMatch` with `regexCases` (real rc1d / rc1e lines); repro-loop s
 Build `ts3fixes.recloud-rc1f-1204` (`--on kCloudedBorn,kCloudedVacant,kCloudedRecloud`), native unchanged (`native.recloud-rc1d-1204`);
 queue `recloud-rc1f-1204.json`, NOT RUN, not armed. Open: step 12 (`recloud`, no id) can still find the moved lot refused for a moment
 and page out another lot; the reasons in the log will show it.
+
+## 29. recloud-rc1f FAIL: the pick's census walked the world per object, rc1g (2026-12-05, triage)
+
+recloud-rc1f-1204 FAIL (9.2 min): the move worked (`recloud: move lot=0x0908001F397A8970 class SoilAutoPlantLime ... turned`, 1 s),
+then `CloudedBornCheck("recloud")` got `ERROR no reply to 'reflect_call'` (8 s) [verified, job log]. `ts3native.log` has no line
+after the move: not even `recloud pick ... ms=`, which `RcPick` writes before `RcOut` starts, so the stall was inside `RcPick`
+[verified, log + source]. No hang capture; the two ErrorTrap files are NRaas correction logs. The managed heap stayed flat during
+the stall (memory.csv `gcFreeMB` 161.9 -> 159.1 at 03:51:39, inside the call) [verified]: not the heavy-allocation picture of rc1d.
+
+Cause [inferred, strong; timing not measured]: `RcPick` (rc1e) ranked every lot of the world by its census first. `RcCensus` asks
+native `LotCount` once and `LotObject` per index; every `LotObject` ran `ClFindLot`, which walks every lot node of the world tree with
+a `VirtualQuery` (`Readable`) per node. So the pick cost (objects on all lots) x (a full world walk), thousands of world walks on
+Sunset Valley, on the sim thread. `recloud-move` was fast because it censuses only the six born lots. The same cost sits in every
+census and pose read (page-in checks, the save page-in), smaller there. The reflection walks of §25 are not ruled out as a second
+cost, so they were made cheaper too.
+
+Fix (rc1g, commit bb6d42423):
+- native `clouded.cpp`: `LotCount` finds the lot afresh and arms a one-entry memo; `LotObject` reuses it for the same id while the
+  node still reads as that lot (vtable, id). The managed census asks both in one sim-thread call with no yield between. Every other
+  `ClFindLot` caller still walks (the OutWrite "lot left the tree" check stays exact). Memo cleared on quit.
+- `RcPick`: only lots with a born baseline are censused for the rank; the others are censused when their turn to be checked comes
+  (rank order, first accept, as rc1e).
+- reflection walks (`RcReach`, `RcDangling`): `RecloudCore.Fields` caches the walkable fields per type; ref-free structs and
+  ref-free struct arrays are skipped (no children, the lots found stay the same); `Children` gets the node budget left and answers
+  incomplete when a node has more children than that (the same refusal as the cap: `SimRefers` / `PendingRoutes` unknown); the walk
+  stops once walked + queued nodes pass the cap (every queued node would be counted: same answer, sooner).
+- harness op begin + poll: `recloud[:id]` only queues (`recloud: begun recloud`), `CbStep` runs it on the next unpaused frame of
+  the clouded task (one call, so every fact is read at one moment, and no sim-state work while paused), `recloud-poll` answers
+  `recloud: running ...` and then the result. Before each stage a `recloud stage=<name> ms=` line goes to `ts3native.log`
+  (pick-rank, pick-check, census, facts, refs, walk-route, walk-house, pageset, begin, seed, write, detach, destroy, done): a stall
+  names its stage. Repros `recloud-sv` / `recloud-sv-move`: each `recloud` step is begin + `until` poll (every 2 s, maxS 90).
+- Not sliced over ticks: the decision needs every fact at one moment (exactness); slicing would need a re-check of every walked fact
+  at the end. Expected cost per re-cloud [inferred]: tens to a few hundred ms (one world walk per lot checked plus one VirtualQuery per
+  object; the walks with cached fields). The rc1g `stage=` lines measure it; if a stage still costs seconds, that stage is next.
+
+Selftest recloud 63 checks (walk steps, a 60000-node walk 8 ms on host .NET), mutations 15 of 15 caught (4 new: struct arrays boxed,
+array budget ignored, no field cache, ref-free struct fields kept). Native selftest `clouded: PASS` (the memo has no offline test:
+it needs the game's lot tree). Builds `native.recloud-rc1g-1204` (asi 3b48c819a3d9, version 0.36.311-m1203m) and
+`ts3fixes.recloud-rc1g-1204` (`--on kCloudedBorn,kCloudedVacant,kCloudedRecloud`, read back true); queue `recloud-rc1g-1204.json`
+(logRequire `recloud stage=done` x2), dry-run clean, NOT RUN, not armed.
