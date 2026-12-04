@@ -17,18 +17,23 @@ import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFile
 import { homedir, tmpdir } from 'node:os';
 import { dirname, join, relative, resolve } from 'node:path';
 
-export type AtlasSet = { world: string; sha256: string; set: string; sea?: number; stage: string };
+// prebuilt (a set the harness cannot split, e.g. CAW road + routing jobs): never staged here; the job refuses before the launch
+// unless the stage is complete and every region of the manifest has routing "built" (Atlas world-regions.ts: 'stale' | 'built')
+export type AtlasSet = { world?: string; sha256?: string; set: string; sea?: number; stage: string; prebuilt?: string };
 const ROOT = resolve(import.meta.dirname, '..', '..');
 const SET_RE = /^[A-Za-z0-9][A-Za-z0-9-]{0,47}$/, REL_RE = /^game-copy\/[A-Za-z0-9_./-]+$/;
 
 export function checkAtlasSet(a: unknown, at: string): AtlasSet {
   const o = a as AtlasSet;
   if (!o || typeof o !== 'object') throw new Error(`${at}: atlasSet must be an object`);
-  for (const k of Object.keys(o)) if (!['world', 'sha256', 'set', 'sea', 'stage'].includes(k)) throw new Error(`${at}: atlasSet key ${k} unknown`);
-  if (typeof o.world !== 'string' || !REL_RE.test(o.world) || !/\.world$/i.test(o.world) || o.world.includes('..')) throw new Error(`${at}: atlasSet.world must be game-copy/.../<name>.world`);
+  for (const k of Object.keys(o)) if (!['world', 'sha256', 'set', 'sea', 'stage', 'prebuilt'].includes(k)) throw new Error(`${at}: atlasSet key ${k} unknown`);
+  if (o.prebuilt !== undefined) {
+    if (typeof o.prebuilt !== 'string' || !o.prebuilt.trim()) throw new Error(`${at}: atlasSet.prebuilt must say how the set is built`);
+    if (o.world !== undefined || o.sha256 !== undefined || o.sea !== undefined) throw new Error(`${at}: atlasSet.prebuilt takes no world, sha256 or sea (the harness never splits it)`);
+  } else if (typeof o.world !== 'string' || !REL_RE.test(o.world) || !/\.world$/i.test(o.world) || o.world.includes('..')) throw new Error(`${at}: atlasSet.world must be game-copy/.../<name>.world`);
   if (typeof o.stage !== 'string' || !REL_RE.test(o.stage) || o.stage.includes('..')) throw new Error(`${at}: atlasSet.stage must be game-copy/...`);
   if (typeof o.set !== 'string' || !SET_RE.test(o.set)) throw new Error(`${at}: atlasSet.set must match ${SET_RE}`);
-  if (typeof o.sha256 !== 'string' || !/^[0-9a-f]{64}$/.test(o.sha256)) throw new Error(`${at}: atlasSet.sha256 must be 64 lower-case hex`);
+  if (o.prebuilt === undefined && typeof o.sha256 !== 'string' || typeof o.sha256 === 'string' && !/^[0-9a-f]{64}$/.test(o.sha256)) throw new Error(`${at}: atlasSet.sha256 must be 64 lower-case hex`);
   if (o.sea !== undefined && !(typeof o.sea === 'number' && Number.isFinite(o.sea))) throw new Error(`${at}: atlasSet.sea must be a number`);
   return o;
 }
@@ -39,6 +44,16 @@ export const stageReady = (a: AtlasSet, root = ROOT) => existsSync(manifestOf(a,
 // the staged main world, for the dry run's world check (a real file once staged)
 export const stagedWorldPath = (a: AtlasSet, root = ROOT) => join(stageDir(a, root), 'InstalledWorlds', setWorld(a));
 
+export function staleRegions(a: AtlasSet, root = ROOT): string[] {
+  const m = JSON.parse(readFileSync(manifestOf(a, root), 'utf8')) as { regions?: { file: string; routing?: string; closed?: unknown }[] };
+  return (m.regions ?? []).filter(r => r.routing !== 'built' && !r.closed).map(r => r.file);
+}
+// '' when a prebuilt set is ready, else why not
+export function prebuiltProblem(a: AtlasSet, root = ROOT): string {
+  if (!stageReady(a, root)) return `atlasSet ${a.set}: prebuilt set not ready at ${a.stage} (needs InstalledWorlds/${setWorld(a)}, ${a.set}.atlas.json and ${a.set}.strip.package): ${a.prebuilt}`;
+  const st = staleRegions(a, root);
+  return st.length ? `atlasSet ${a.set}: routing not built for ${st.join(', ')} (manifest routing not "built"): ${a.prebuilt}` : '';
+}
 const sha = (f: string) => createHash('sha256').update(readFileSync(f)).digest('hex');
 export function atlasRoot(): string {
   if (process.env.ATLAS_ROOT) return resolve(process.env.ATLAS_ROOT);
@@ -50,7 +65,8 @@ export function atlasRoot(): string {
 }
 // offline: split + strip pack into the stage; returns the log lines. run = the node runner (self-check fakes it)
 export function stage(a: AtlasSet, o: { root?: string; atlas?: string; run?: (args: string[], cwd: string) => string } = {}): string[] {
-  const root = o.root ?? ROOT, w = join(root, a.world), log: string[] = [];
+  const root = o.root ?? ROOT, w = join(root, a.world ?? ''), log: string[] = [];
+  if (a.prebuilt !== undefined) { const why = prebuiltProblem(a, root); if (why) throw new Error(`${why}; refused before the launch, game untouched`); return [`atlasSet ${a.set}: prebuilt stage ready at ${a.stage}, routing built`]; }
   if (stageReady(a, root)) return [`atlasSet ${a.set}: stage ready at ${a.stage}`];
   if (!existsSync(w)) throw new Error(`atlasSet ${a.set}: block world ${a.world} missing`);
   const got = sha(w); if (got !== a.sha256) throw new Error(`atlasSet ${a.set}: ${a.world} sha256 ${got.slice(0, 12)}, pinned ${a.sha256.slice(0, 12)}`);
@@ -91,6 +107,7 @@ export function install(a: AtlasSet, user: string, root = ROOT): Plan {
   return p;
 }
 export const planLine = (a: AtlasSet, user: string, root = ROOT) => {
+  if (a.prebuilt !== undefined && prebuiltProblem(a, root)) return `${prebuiltProblem(a, root)}: the job refuses before the launch (RUN FIRST: build the set)`;
   if (!stageReady(a, root)) return `atlasSet ${a.set}: stage missing at ${a.stage}: the job stages it (split + strip pack from ${a.world}) before the launch`;
   const p = installPlan(a, user, root);
   return `atlasSet ${a.set}: stage ready; game closed, install ${p.copy.length} files, ${p.same.length} already installed${p.differ.length ? `, ** ${p.differ.length} DIFFER: the job refuses (${p.differ.slice(0, 2).join(', ')}) **` : ''}`;
@@ -128,6 +145,18 @@ export function selfCheck() {
     rmSync(join(t, a.stage), { recursive: true }); mkdirSync(join(t, a.stage));
     assert.throws(() => stage(a, { root: t, atlas: t, run: fake }), /not a complete stage/); n++;
     ok(/stage missing/.test(planLine(a, user, t)), 'plan: stage missing');
+    // prebuilt: never split; refused until complete with routing built
+    const pb = checkAtlasSet({ prebuilt: 'build it with the CAW jobs', set: 'Pre', stage: 'game-copy/worlds/sets/Pre' }, 't');
+    for (const bad of [{ ...pb, world: 'game-copy/w.world' }, { ...pb, sha256: '0'.repeat(64) }, { ...pb, prebuilt: ' ' }]) { assert.throws(() => checkAtlasSet(bad, 't')); n++; }
+    const none = () => { throw new Error('prebuilt must not run split or pack'); };
+    assert.throws(() => stage(pb, { root: t, atlas: t, run: none }), /prebuilt set not ready .*build it with the CAW jobs; refused before the launch/); n++;
+    ok(/prebuilt set not ready.*RUN FIRST/.test(planLine(pb, user, t)), 'plan: prebuilt missing names RUN FIRST');
+    const ps = join(t, pb.stage), pm = manifestOf(pb, t); mkdirSync(join(ps, 'InstalledWorlds'), { recursive: true }); writeFileSync(join(ps, 'InstalledWorlds', 'Pre.world'), 'w');
+    mkdirSync(dirname(pm), { recursive: true }); writeFileSync(join(dirname(pm), 'Pre.strip.package'), 'p');
+    writeFileSync(pm, JSON.stringify({ regions: [{ file: 'Pre.world', routing: 'built' }, { file: 'Pre_r01_00.world', routing: 'stale' }] }));
+    assert.throws(() => stage(pb, { root: t, atlas: t, run: none }), /routing not built for Pre_r01_00\.world/); n++;
+    writeFileSync(pm, JSON.stringify({ regions: [{ file: 'Pre.world', routing: 'built' }, { file: 'Pre_r01_00.world', routing: 'built' }] }));
+    ok(/prebuilt stage ready/.test(stage(pb, { root: t, atlas: t, run: none })[0]) && /install 3 files/.test(planLine(pb, user, t)), 'prebuilt: ready, routing built, plan installs');
   } finally { rmSync(t, { recursive: true, force: true }); }
   console.log(`atlas-set self-check OK (${n} checks)`);
 }
