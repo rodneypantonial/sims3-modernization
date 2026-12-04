@@ -684,3 +684,57 @@ Logs: `probe-out/queue/clouded-p2-rerun14-1204-2026-12-04-sv-clouded-p2*` (+ `-1
    `retry` ignored (strict) and `>=` always each FAIL. Queue `clouded-p2-rerun15-1204` = rerun14 with p2o; regex cases for the
    `kept ... hidden=` line and the real rerun14 foreign line. Unproven: the identity of the native-only object, and that the
    rerun15 spawn survives the reload in the world (the kept line decides).
+
+## 23. Bridgeport: which rule holds every lot (2026-12-05, static, from rerun5's mark)
+
+Evidence: `probe-out/queue/clouded-p2-rerun5-1204-2026-12-04-bp-clouded-p2-1101-ts3native.log` (this worktree), new game,
+`kCloudedVacant` on, O1 (MailCarrier/Newspaper default) already fixed. Its `mark blockers` line counts **every** failing rule per
+lot; the 40 `refused lot=` lines give all rules and pins per lot for 40 of the 82 non-world lots. The line was 471 chars and
+`DiagLine` keeps 470 (`UserDiag.cs`), so the `sole blocker` tail and the urnstone count were cut: fixed below. Dalexlol's census
+(PR #877, older head before O1, after 3-10 min of play, first reason only: BP 39 Sim on lot / 32 role-situation-service) is
+consistent: his role-situation-service lots are the O1 default answer, his extra "Sim on the lot" lots are visitors after Play.
+
+| Rule (every failing rule, BP 83 lots) | Lots | First reason | Verdict |
+|---|---|---|---|
+| world lot | 1 | 1 | (a) stays |
+| a Sim is on the lot (NPC residents at home at the mark) | 24 | 24 | (a) now, (c) far-Sim |
+| a Sim refers to the lot (an NPC's `LotHome`) | 31 | 7 | (a) now, (c) far-Sim: the same 31 homes |
+| residential, occupied (`vacant-later` lifts only unoccupied) | 31 | 0 | (a) now, (c) far-Sim |
+| a household lives here | 31 | 0 | (a) now, (c) far-Sim |
+| purchasable venue type (rule 14) | 17 | 17 | later: real-estate page-in exists (§9 pre-hooks); every venue also holds pins, so lifting it alone gains 0 |
+| pinned object | 76 | 28 | per class below |
+| no objects | 4 | 4 | nothing to gain |
+| marked, then ensure-only (§13.2) | 2 | - | nothing to gain |
+
+Pin classes (lots holding one): `IHasWorldBuilderData` 72, `Counter` 54, `Bed` 43, `ParkingSpace` 39, `TV` 37,
+`ElevatorInterior` 36, `BuildableShell` 33, rabbit hole 19, `ObjectSpawner` 18, `Piano` 17 (now any `IRoleGiver`, p2o), `Vehicle`
+8, `Crib` 3, `DigitalFishTank` 3, urnstone (count cut). Of the 40 logged lots, 15 are held by pins only: 9 by a rabbit hole (stays:
+(a)), 5 by `IHasWorldBuilderData` + `Counter`/`Bed`/`TV`/`ParkingSpace` (+ `ElevatorInterior`/`BuildableShell` on apartments;
+furnished vacant homes), 1 by `IHasWorldBuilderData` alone (14 objects).
+
+**No exact one-line bug like O1 in Bridgeport.** Every remaining holder is a real world-start fixup, a Sim, or a venue.
+
+**`IHasWorldBuilderData` (72 lots) is the widest pin, and it is replayable** [verified, decompiled
+`Sims3GameplaySystems/.../WorldBuilderUtil/WorldBuilderData.cs` `StartupBegin` / `StartupComplete` / `GetWorldBuilderDataObject`]:
+`CommonDoor`, `LightGameObject`, `Stairs`, `Pool` and 50 other classes implement it. At world start, if any `WorldBuilderDataObject`
+exists, EA calls `LoadWorldBuilderData()` on every such object, then destroys every `WorldBuilderDataObject`. The data lookup is
+per lot (the data object on the object's own `LotCurrent`), but the call is not a no-op without data: a door gets
+`SetLockType(Anybody)`, a light `SwitchLightInternal(true)`, stairs `SetHiddenState()`. Exact replay at page-in (O3, not built):
+record `HasData` at the born load's `StartupComplete`; on page-in apply `StartupBegin`'s per-lot steps to the lot's data objects
+(destroy empty, destroy all when more than one, replace wrong instances), set the read mode with fresh caches, call
+`LoadWorldBuilderData()` on the lot's objects (key remap cleared after each), destroy the lot's data objects, restore the mode;
+the mark census must then leave out `WorldBuilderDataObject` (it is gone at the mark, present at page-in). Gain in BP alone:
+~1 lot of 40 logged; with `Counter`/`Bed`/`TV`/`ParkingSpace` replays ~5 more (furnished vacant homes).
+
+**Needs far-Sim (c):** the 31 NPC homes (Sim on lot, `LotHome` refers, occupied, household lives here: one cause, four rules).
+**Needs P6 replays (O3), in gain order:** `IHasWorldBuilderData` (above), then `Counter`, `Bed`, `TV`, `ParkingSpace`,
+`ElevatorInterior` / `BuildableShell` (apartments). **Stays (a):** world lot, rabbit holes, urnstones, household and near lots.
+
+Built: `ts3fixes.clouded-p2p-1205` (commit a277d5022, `--on kCloudedBorn,kCloudedVacant`, read back True/True in builds.json):
+`CloudedCore.DiagPieces` splits a mark line longer than 470 chars into `+ ` pieces, so `sole blocker` reaches ts3native.log;
+every refused lot is logged (cap 40 -> 160). Diagnostics only. Selftest cloudedcensus 4 cases; mutation (tail loop dropped) 2 FAIL.
+Repro `clouded-born-ip` = `clouded-born-bp` on `IslaParadiso.world`. Queue `clouded-bp-rerun1-1205` (NOT RUN): bp job = rerun15's
+rules on Bridgeport (expected FAIL at `marks [1-9]`; wanted: the full per-lot table on the current pins), ip job = the second-world
+candidate (needs marks >= 1 and the rerun15 round trip). Unproven: Isla Paradiso marks > 0 (Dalexlol's 0 was before O1;
+houseboats, resorts and role givers may hold it too), and `load_world IslaParadiso.world` by name [inferred, like Bridgeport.world].
+If IP marks 0 too, the second world needs the `IHasWorldBuilderData` replay first.
