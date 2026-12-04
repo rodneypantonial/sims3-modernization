@@ -24,6 +24,7 @@ import { tmpdir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
 import { GAME_EXE } from './game-exe.ts';
 import { CHECKOUT, MAIN_ROOT, QUEUE_DIR, holdOwner, holdText, mayRelease, readOwners, samePath } from './hold.ts';
+import { pubPaths, statusLine as publishLine } from './publish-bg.ts';
 import { pending as modsPending, restoreMods, snapshotMods } from './mods-restore.ts';
 
 // mppid: Windows pid of the MSYS (Git Bash) parent; differs from ppid after an exec (the exec'ing Windows process exits)
@@ -320,6 +321,19 @@ export async function stop(e: Env, afterJob: boolean, forceHold = false, everyth
   return did.length ? did : ['nothing to stop'];
 }
 
+// one line per live `chain.ts run <name>` process: name, pid, --after target, state file; DUPLICATE = two pids for one name, STRAY = pid is not the
+// state file's pid (a re-armed chain left the old one waiting, 2026-12-04)
+export function chainProcLines(chains: { pid: number; script: string; start?: string }[], dir: string): string[] {
+  const nodes = chains.filter(p => /^chain-[\w.-]+\.ts$/.test(p.script)), byName = new Map<string, number>();
+  for (const p of nodes) { const n = p.script.slice(6, -3); byName.set(n, (byName.get(n) ?? 0) + 1); }
+  return nodes.map(p => {
+    const n = p.script.slice(6, -3), f = join(dir, `chain-${n}.json`);
+    let st: any = null; try { st = JSON.parse(readFileSync(f, 'utf8')); } catch { /* no state file */ }
+    const flags = [(byName.get(n) ?? 0) > 1 ? 'DUPLICATE' : '', !st ? 'NO-STATE' : st.pid !== p.pid ? `STRAY (state pid ${st.pid})` : ''].filter(Boolean);
+    return `  chain proc:  ${n} pid ${p.pid} --after ${st?.after?.join(',') || '-'} state ${f}${flags.length ? ` ${flags.join(' ')}` : ''}`;
+  });
+}
+
 export function status(e: Env) {
   const c = classify(e.procs()), L: string[] = [];
   const h = read(holdFile(e));
@@ -329,7 +343,9 @@ export function status(e: Env) {
   L.push(`job:         ${j ? `${j.id} pid ${j.pid} ${j.alive ? 'alive' : 'DEAD (stale marker)'}${j.owner ? ` owner ${j.owner}` : ''}` : '-'}`);
   L.push(`game:        ${c.game.length ? `${GAME_EXE} ${c.game.map(g => g.pid).join(', ')}` : '-'}`);
   L.push(`chains:      ${c.chains.length ? c.chains.map(p => `${p.script} pid ${p.pid} since ${p.start ?? '?'}`).join('; ') : '-'}`);
+  L.push(...chainProcLines(c.chains, e.dir));
   L.push(`queues:      ${c.queues.length ? c.queues.map(p => `${p.queue} pid ${p.pid}`).join('; ') : '-'}`);
+  L.push(`publish:     ${publishLine(pubPaths(e.dir))}`);
   const la = ageMin(join(e.dir, 'main.lock'));
   L.push(`main.lock:   ${la < 0 ? '-' : `${la.toFixed(0)} min${la > 30 || !c.builds.length ? ' STALE' : ''}${c.builds.length ? ` (build running: ${c.builds.length})` : ''}`}`);
   const orph = c.tails.filter(t => t.orphan).length;
@@ -388,6 +404,19 @@ if (import.meta.main) {
       // chain.ts run <name> (detached node) is a chain named chain-<name>.ts; its self-test / start / status calls are not
       const nc = classify([...ps, { pid: 70, ppid: 1, name: 'node.exe', cmd: 'node C:/r/tools/harness/chain.ts run night1' }, { pid: 71, ppid: 1, name: 'node.exe', cmd: 'node tools/harness/chain.ts status night1' }], 0).chains;
       assert.deepEqual(nc.filter(p => p.pid >= 70).map(p => [p.pid, p.script]), [[70, 'chain-night1.ts']]); assert.equal(chainName('chain-night1.ts'), 'chain-night1');
+      { // status lists every live chain.ts run process with name, pid, --after, state file; DUPLICATE / STRAY flagged (2026-12-04)
+        const sd = mkdtempSync(join(tmpdir(), 'track-cp-'));
+        try {
+          writeFileSync(join(sd, 'chain-night1.json'), JSON.stringify({ name: 'night1', pid: 70, after: ['p1', 'p2'] })); writeFileSync(join(sd, 'chain-solo.json'), JSON.stringify({ name: 'solo', pid: 80 }));
+          const L = chainProcLines([{ pid: 70, script: 'chain-night1.ts' }, { pid: 71, script: 'chain-night1.ts' }, { pid: 80, script: 'chain-solo.ts' }, { pid: 90, script: 'chain-gone.ts' }, { pid: 10, script: 'chain-mono.sh' }], sd);
+          assert.equal(L.length, 4, 'the bash chain is not a chain.ts proc');
+          assert.match(L[0], /night1 pid 70 --after p1,p2 state .*chain-night1\.json DUPLICATE$/); assert.match(L[1], /night1 pid 71 .* DUPLICATE STRAY \(state pid 70\)$/);
+          assert.match(L[2], /solo pid 80 --after - state [^ ]+chain-solo\.json$/); assert.match(L[3], /gone pid 90 .* NO-STATE$/);
+          for (const [t, ok] of [['chain-a.ts', true], ['chain-a.b-c_1.ts', true], ['chain-mono.sh', false], ['chain-.x', false], ['chain-a b.ts', false]] as const) assert.equal(/^chain-[\w.-]+\.ts$/.test(t), ok, t);
+          writeFileSync(join(sd, 'publish-last.json'), JSON.stringify({ ok: false, at: '2026-12-04 10:00:00', queue: 'q', what: 'HTTP 401' }));
+          assert.match(publishLine(pubPaths(sd)), /^last FAILED 2026-12-04 10:00:00 \(q\): HTTP 401$/);
+        } finally { rmSync(sd, { recursive: true, force: true }); }
+      }
       // stale job-running (dead pid) + stale main.lock (no build process)
       writeFileSync(join(d, 'job-running'), 'j1 777'); mkdirSync(join(d, 'main.lock'));
       assert.ok(status(e).some(l => /DEAD/.test(l)) && status(e).some(l => /main\.lock: .*STALE/.test(l)));

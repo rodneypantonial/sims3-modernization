@@ -48,9 +48,9 @@ export const stableKey = (v: unknown): string => JSON.stringify(v, (_k, x) => ty
 // '' when the job's run may share a load with its neighbours, else why not
 export function reuseBlock(j: any): string {
   const kind = Object.keys(j.run ?? {})[0];
-  if (!j.run?.profile) return `run.${kind} starts its own game`;
+  if (!j.run?.profile && !(j.packLoad && j.run?.repro)) return `run.${kind} starts its own game`; // docs/906 §5: a packed run.repro shares its load
   if (j.run.profile.travel) return 'profile.travel changes the world';
-  if (!j.save || j.save === 'menu') return 'no save to share';
+  if ((!j.save && !j.packLoad) || j.save === 'menu') return 'no save to share'; // packed run.repro: the repro's save (spool.ts packRefusals refuses menu)
   return '';
 }
 

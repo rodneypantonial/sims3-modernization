@@ -1,0 +1,63 @@
+{
+  "note": "simframe-correct-1204 (2026-12-04, bugfix/simframe-export-1204, docs/160 \"SimFrame export\"): correctness of the always-on ts3native_simframe export (pure timing: the sim pump slot and loop-back hooks with two QPC stamps per iteration, no sleep or limiter change, no Sim touched, so the household-untouched check is N/A). One BP load, 10 min natural play. Pass: version line 'OK   SimFrame export v1 (limiter idle at 0x00D81FDE..0x00D81FF6)' read back once, no SKIP / PART of the export or the two hooks, 0 script errors, no crash. Apex latest + bridge (Bin state apex). Never while a chain or job runs (track.ts status).",
+  "stopQueueOnFail": true,
+  "agentPackage": "game-copy/ts3agent.package.m1203n",
+  "jobs": [
+    {
+      "id": "bp-simframe-correct-1204",
+      "note": "[est 15 min] BP Spring, 10 min profile, seed 12345. Pass: SimFrame export v1 line, sim loop + sim pump hooks OK, no SKIP/PART SimFrame, 0 script errors, no crash.",
+      "asi": "game-copy/ts3native.asi.simframe-1204",
+      "iniBase": "game-copy/ts3native.ini.m1203n",
+      "fixesPackage": "game-copy/ts3fixes.package.m1203n",
+      "pinReason": "native.simframe-1204 (builds.json, sha256 28c6a16fed78, 0.36.311-m1203m string, bugfix/simframe-export-1204 on master dfe7113d1) + master set m1203n ini / ts3fixes / agent unchanged.",
+      "stopQueueOnFail": true,
+      "gameArgs": ["-disablestoryprogression"],
+      "save": "Baseline-BP-Spring",
+      "noiseCheck": false,
+      "ini": {},
+      "logRequire": {
+        "^OK   SimFrame export v1 \\(limiter idle at 0x00D81FDE\\.\\.0x00D81FF6\\)$": 1,
+        "^OK   sim loop: je at 0x00D81FFF -> SlpThunk": 1,
+        "^OK   sim pump: slot 0x00FD97C8 -> SppHook": 1
+      },
+      "logForbid": {
+        "^(SKIP|PART) SimFrame export": 0,
+        "^FAIL( |$)": 0,
+        "[\\/]Users[\\/][^<]": 0
+      },
+      "regexCases": {
+        "^OK   SimFrame export v1 \\(limiter idle at 0x00D81FDE\\.\\.0x00D81FF6\\)$": {
+          "match": ["OK   SimFrame export v1 (limiter idle at 0x00D81FDE..0x00D81FF6)"],
+          "noMatch": [
+            "PART SimFrame export v1 (limiter idle at 0x00D81FDE..0x00D81FF6): no pump hook, lastIdleUs stays 0",
+            "OK   SimFrame export v2 (limiter idle at 0x00D81FDE..0x00D81FF6)",
+            "OK   SimFrame export v1 (limiter idle at 0x00D8239E..0x00D823B6)"
+          ]
+        },
+        "^OK   sim loop: je at 0x00D81FFF -> SlpThunk": {
+          "match": ["OK   sim loop: je at 0x00D81FFF -> SlpThunk, then 0x00D818C0 (every Simulate iteration)"],
+          "noMatch": ["SKIP sim loop: bytes at 0x00D81FF6 differ (not the Steam 1.67 Simulate loop-back), nothing written"]
+        },
+        "^OK   sim pump: slot 0x00FD97C8 -> SppHook": {
+          "match": ["OK   sim pump: slot 0x00FD97C8 -> SppHook, then 0x0059A430 (callbacks after the pump returns to 0x00D81FDC)"],
+          "noMatch": ["SKIP sim pump: slot 0x00FD97C8 holds 0x12345678 (not RunJobs 0x0059A430 or our stub), nothing written"]
+        },
+        "^FAIL( |$)": {
+          "match": ["FAIL mono jit clause lazy: bad table", "FAIL"],
+          "noMatch": ["OK   SimFrame export v1 (limiter idle at 0x00D81FDE..0x00D81FF6)", "FAILED x"]
+        },
+        "[\\/]Users[\\/][^<]": {
+          "match": ["log at C:/Users/<user>/Documents"],
+          "noMatch": ["log at <user folder>\\Documents"]
+        },
+        "^(SKIP|PART) SimFrame export": {
+          "match": ["SKIP SimFrame export v1 (limiter idle at 0x00D81FDE..0x00D81FF6): no loop hook, frames stay 0"],
+          "noMatch": ["OK   SimFrame export v1 (limiter idle at 0x00D81FDE..0x00D81FF6)"]
+        }
+      },
+      "scriptErrorsMax": 0,
+      "run": { "profile": { "seed": 12345, "minutes": 10 } },
+      "timeoutMin": 30
+    }
+  ]
+}

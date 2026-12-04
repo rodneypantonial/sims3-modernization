@@ -1,6 +1,7 @@
 // [LoadProf] report (docs/39 §10): per job, the load time, the routing build time by function and the routing share.
 //   node tools/harness/load-profile-report.ts probe-out/queue/load-profile-<date>.jsonl [more .jsonl or -native.json files]
 //   node tools/harness/load-profile-report.ts --self-check
+//   node tools/harness/load-profile-report.ts --loads [loads.jsonl] [--compare <buildA> <buildB>]   (collector rows, docs/371 §6)
 // Reads each row's native dump (`after`, counters v59 lp*: the window rows freeze at world event 7, so no before/after delta)
 // and the job log next to it (`<job>.log`: cycle.ts "world loaded after N s", the harness load time from load_save to the
 // agent's world-loaded flag). Site names and kinds come from the kLpSites table in native/ts3native/loadprof.cpp, so the
@@ -8,6 +9,46 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import assert from 'node:assert/strict';
+import { LOADS } from './load-profile-collect.ts';
+
+// --- loads.jsonl (load-profile-collect.ts): per phase median / p90 by world + modset + cold/warm, per build ---
+export const groupKey = (r: any) => `${r.world ?? '?'} | ${r.modSet ?? 'no modset'} | ${r.temp}`;
+const pctile = (v: number[], q: number) => { const s = [...v].sort((a, b) => a - b); return s[Math.min(s.length - 1, Math.ceil(q * s.length) - 1)]; };
+export const median = (v: number[]) => { const s = [...v].sort((a, b) => a - b), h = s.length >> 1; return s.length % 2 ? s[h] : (s[h - 1] + s[h]) / 2; };
+type Stat = { n: number; med: number; p90: number };
+type Agg = Map<string, Map<string, Map<string, Stat>>>;  // group -> build -> metric -> stat
+export function aggregate(rows: any[]): Agg {
+  const acc = new Map<string, Map<string, Map<string, number[]>>>();
+  for (const r of rows.filter(r => r.profile === 'loadphase')) {  // profile none rows are not counted
+    const g = acc.get(groupKey(r)) ?? acc.set(groupKey(r), new Map()).get(groupKey(r))!;
+    const m = g.get(r.build ?? '?') ?? g.set(r.build ?? '?', new Map()).get(r.build ?? '?')!;
+    const add = (k: string, v: unknown) => { if (typeof v === 'number') (m.get(k) ?? m.set(k, []).get(k)!).push(v); };
+    add('window', r.windowMs); add('first frame', r.firstFrameMs); add('Lot_Load', r.lotMs);
+    for (const [k, v] of Object.entries(r.phases ?? {})) add(k, v);
+  }
+  const out: Agg = new Map();
+  for (const [g, bs] of acc) out.set(g, new Map([...bs].map(([b, ms]) => [b, new Map([...ms].map(([k, v]) => [k, { n: v.length, med: median(v), p90: pctile(v, 0.9) }]))])));
+  return out;
+}
+// two builds are only compared inside one group (same world + modset + cold/warm); other groups are listed as not comparable
+export function compareBuilds(rows: any[], a: string, b: string): { lines: string[]; compared: number; skipped: string[] } {
+  const lines: string[] = [], skipped: string[] = []; let compared = 0;
+  for (const [g, bs] of aggregate(rows)) {
+    const A = bs.get(a), B = bs.get(b);
+    if (!A || !B) { skipped.push(`${g}: only ${A ? a : B ? b : 'other builds'} has this world+modset+cold/warm, not comparable`); continue; }
+    compared++; lines.push(`== ${g}: ${a} vs ${b} (median ms, n)`);
+    for (const [k, x] of A) { const y = B.get(k); if (y) lines.push(`  ${k.padEnd(60)} ${x.med.toFixed(0).padStart(7)} (${x.n}) -> ${y.med.toFixed(0).padStart(7)} (${y.n})  ${(y.med >= x.med ? '+' : '') + (y.med - x.med).toFixed(0)} ms`); }
+  }
+  return { lines, compared, skipped };
+}
+export function loadsReport(rows: any[]): string[] {
+  const out: string[] = [];
+  for (const [g, bs] of aggregate(rows)) for (const [b, ms] of bs) {
+    out.push(`== ${g} | build ${b}`);
+    for (const [k, s] of ms) out.push(`  ${k.padEnd(60)} median ${s.med.toFixed(0).padStart(7)} ms  p90 ${s.p90.toFixed(0).padStart(7)} ms  n ${s.n}`);
+  }
+  return out;
+}
 
 type Counters = Record<string, number>;
 type Site = { name: string; routing: boolean };
@@ -16,7 +57,8 @@ const SRC = join(import.meta.dirname, '..', '..', 'native', 'ts3native', 'loadpr
 export function sites(src = readFileSync(SRC, 'utf8')): Site[] {
   const body = src.slice(src.indexOf('kLpSites[LP_N] = {'), src.indexOf('};', src.indexOf('kLpSites[LP_N] = {')));
   return [...body.matchAll(/\{(?:TS3A\()?0x[0-9A-Fa-f]+\)?, \d+, \{[^}]*\}, (?:(?:TS3A\()?0x[0-9A-Fa-f]+\)?|0), (LPK_\w+), "([^"]+)"\}/g)]  // TS3A(): addr-codemod
-    .map(m => ({ name: m[2], routing: m[1] === 'LPK_ROUTING' }));
+    .map(m => ({ name: m[2], routing: m[1] === 'LPK_ROUTING' }))
+    .slice(0, 28);  // LP_V59: the lpSite counter rows; the [LoadProfile] sites after them log their own loadphase lines (docs/371)
 }
 
 const ms = (us: number) => (us / 1000).toFixed(0);
@@ -61,7 +103,13 @@ function jobs(files: string[]): { id: string; dump: string }[] {
 if (process.argv[1] && import.meta.filename === process.argv[1]) {
   const args = process.argv.slice(2);
   const list = sites();
-  if (args[0] === '--self-check') {
+  if (args[0] === '--loads') {
+    const rest = args.slice(1), ci = rest.indexOf('--compare');
+    const file = rest[0] && !rest[0].startsWith('--') ? rest[0] : LOADS;
+    const rows = existsSync(file) ? readFileSync(file, 'utf8').split(/\r?\n/).filter(Boolean).map(l => JSON.parse(l)) : [];
+    if (ci >= 0) { const c = compareBuilds(rows, rest[ci + 1], rest[ci + 2]); console.log([...c.lines, ...c.skipped].join('\n')); process.exitCode = c.compared ? 0 : 1; }
+    else console.log(loadsReport(rows).join('\n') || 'no loads');
+  } else if (args[0] === '--self-check') {
     assert.equal(list.length, 28);
     assert.ok(list[3].name === 'LotGraph_Build' && list[3].routing && !list[12].routing && list[22].name.startsWith('WorldManager_LoadWorld'));
     const a: Counters = { version: 59, lpReady: 1, lpEv7: 1, lpHooks: 28, lpSkipped: 0, lpWindowMs: 40000, lpRtUs_0: 4000000, lpRtUs_1: 250000,
@@ -74,6 +122,18 @@ if (process.argv[1] && import.meta.filename === process.argv[1]) {
     assert.match(t, /LotGraph_Build +900 ms +80 calls +max +40\.0 \| 60 ms 5 calls/);
     assert.match(t, /window outside LoadWorld \(script side\) 10000 ms/);
     assert.ok(!report({ ...a, lpEv7: 0 }, null, list).ok);
+    const R = (build: string, world: string, temp: string, w: number, ph: number, modSet: string | null = null) => ({ profile: 'loadphase', build, world, temp, modSet, windowMs: w, firstFrameMs: 50, lotMs: null, phases: { 'a -> b': ph } });
+    const rows = [R('A', 'SV', 'cold', 100, 10), R('A', 'SV', 'cold', 300, 30), R('A', 'SV', 'cold', 200, 20), R('B', 'SV', 'cold', 90, 8), R('A', 'SV', 'warm', 80, 5),
+      R('B', 'BP', 'cold', 1, 1), R('B', 'SV', 'cold', 110, 12, 'many'), { profile: 'none', build: 'A' }];
+    assert.equal(aggregate(rows).size, 4, 'world + modset + temp are separate groups');
+    assert.deepEqual(aggregate(rows).get('SV | no modset | cold')!.get('A')!.get('window'), { n: 3, med: 200, p90: 300 });
+    const c = compareBuilds(rows, 'A', 'B');
+    assert.equal(c.compared, 1, 'only SV|cold|no modset has both builds');
+    assert.match(c.lines.join('\n'), /window +200 \(3\) ->      90 \(1\)  -110 ms/);
+    assert.equal(c.skipped.length, 3);
+    assert.ok(c.skipped.some(s => /SV \| no modset \| warm: only A/.test(s)) && c.skipped.some(s => /many \| cold: only B/.test(s)));
+    assert.equal(compareBuilds(rows, 'A', 'Z').compared, 0);
+    assert.ok(loadsReport(rows).length > 0);
     console.log('load-profile-report self-check ok');
   } else {
     let ok = true;

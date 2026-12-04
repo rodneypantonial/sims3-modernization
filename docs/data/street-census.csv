@@ -1,0 +1,470 @@
+world,group,class,footprint,model,script,physics,lighting,effect,tree,roots,children,notPlaced,treeInstances
+Sunset Valley,fx-nomodel,NS:?,0,0,0,0,0,1,0,0,108,0,0
+Sunset Valley,fx-nomodel,NS:birdsflock,0,0,0,1,0,1,0,4,0,0,0
+Sunset Valley,fx-nomodel,NS:geeseflying,0,0,0,1,0,1,0,1,0,0,0
+Sunset Valley,fx-nomodel,NS:hotairballoon,0,0,0,1,0,1,0,1,0,0,0
+Sunset Valley,fx-nomodel,NS:jettrailfx,0,0,0,1,0,1,0,1,0,0,0
+Sunset Valley,fx-nomodel,NS:lighthousefx,0,0,0,1,0,1,0,1,0,0,0
+Sunset Valley,fx-nomodel,NS:meteorshower,0,0,0,1,0,1,0,1,0,0,0
+Sunset Valley,fx-nomodel,NS:oceansurf,0,0,0,1,0,1,0,13,0,0,0
+Sunset Valley,fx-nomodel,NS:oceansurfsplash,0,0,0,1,0,1,0,6,0,0,0
+Sunset Valley,fx-nomodel,NS:sailboat,0,0,0,1,0,1,0,1,0,0,0
+Sunset Valley,fx-nomodel,NS:seagullsfx,0,0,0,1,0,1,0,5,0,0,0
+Sunset Valley,fx-nomodel,NS:waterbuoy,0,0,0,1,0,1,0,3,0,0,0
+Sunset Valley,fx-nomodel,NS:waterfall_2_tall,0,0,0,1,0,1,0,1,0,0,0
+Sunset Valley,fx-nomodel,NS:waterfall_2_tallsplash,0,0,0,1,0,1,0,1,0,0,0
+Sunset Valley,fx-nomodel,NS:waterfall_3_tall,0,0,0,1,0,1,0,1,0,0,0
+Sunset Valley,fx-nomodel,NS:waterfall_3_tallsplash,0,0,0,1,0,1,0,1,0,0,0
+Sunset Valley,light,Sims3.Gameplay.Objects.Lighting.LightOutdoorStreet,1,1,1,1,1,0,0,123,0,0,0
+Sunset Valley,not-placed,NS:?,0,0,0,0,0,0,0,0,0,1,0
+Sunset Valley,not-placed,Sims3.Gameplay.Core.Null,1,1,1,1,1,0,0,0,0,3,0
+Sunset Valley,not-placed,Sims3.Gameplay.Core.Package,1,1,1,1,1,0,0,0,0,1,0
+Sunset Valley,not-placed,Sims3.Gameplay.Objects.Appliances.FoodProcessor,1,1,1,1,1,0,0,0,0,1,0
+Sunset Valley,not-placed,Sims3.Gameplay.Objects.BookGeneral,1,1,1,1,1,0,0,0,0,76,0
+Sunset Valley,not-placed,Sims3.Gameplay.Objects.BookSkill,1,1,1,1,1,0,0,0,0,23,0
+Sunset Valley,not-placed,Sims3.Gameplay.Objects.Electronics.ComputerLaptop,1,1,1,1,1,0,0,0,0,17,0
+Sunset Valley,not-placed,Sims3.Gameplay.Objects.Electronics.PhoneCell,1,1,1,1,1,0,0,0,0,94,0
+Sunset Valley,not-placed,Sims3.Gameplay.Objects.Electronics.StereoCheap,1,1,1,1,1,0,0,0,0,6,0
+Sunset Valley,not-placed,Sims3.Gameplay.Objects.FoodObjects.Ingredient,1,1,1,1,1,0,0,0,0,52,0
+Sunset Valley,not-placed,Sims3.Gameplay.Objects.HobbiesSkills.Guitar,1,1,1,1,1,0,0,0,0,5,0
+Sunset Valley,not-placed,Sims3.Gameplay.Objects.MedicalJournal,1,1,1,1,1,0,0,0,0,2,0
+Sunset Valley,not-placed,Sims3.Gameplay.Objects.Miscellaneous.MedicalBeeper,1,1,1,1,1,0,0,0,0,2,0
+Sunset Valley,not-placed,Sims3.Gameplay.Objects.Toys.BaseBall,1,1,1,1,1,0,0,0,0,4,0
+Sunset Valley,not-placed,Sims3.Gameplay.Objects.Toys.Football,1,1,1,1,1,0,0,0,0,3,0
+Sunset Valley,not-placed,Sims3.Gameplay.Objects.Vehicles.CarPolice,1,1,1,1,1,0,0,0,0,1,0
+Sunset Valley,other-script,Sims3.Gameplay.Core.Null,1,1,1,1,1,0,0,1,0,0,0
+Sunset Valley,other-script,Sims3.Gameplay.Core.PlumbBob,1,1,1,1,1,0,0,1,0,0,0
+Sunset Valley,other-script,Sims3.Gameplay.Objects.Decorations.Mimics.SculptureHutchBathroom,1,1,1,1,1,0,0,11,0,0,0
+Sunset Valley,sim,Sims3.Gameplay.Actors.Sim,1,1,1,1,0,0,0,96,0,0,0
+Sunset Valley,spawner,Sims3.Gameplay.Objects.Fishing.FishingSpawner1,1,1,1,1,1,0,0,4,0,0,0
+Sunset Valley,spawner,Sims3.Gameplay.Objects.Fishing.FishingSpawner2,1,1,1,1,1,0,0,4,0,0,0
+Sunset Valley,spawner,Sims3.Gameplay.Objects.Fishing.FishingSpawner3,1,1,1,1,1,0,0,3,0,0,0
+Sunset Valley,spawner,Sims3.Gameplay.Objects.Fishing.FishingSpawner4,1,1,1,1,1,0,0,3,0,0,0
+Sunset Valley,spawner,Sims3.Gameplay.Objects.Fishing.FishingSpawner5,1,1,1,1,1,0,0,3,0,0,0
+Sunset Valley,spawner,Sims3.Gameplay.Objects.Gardening.SeedSpawnerCommon1,1,1,1,1,1,0,0,3,0,0,0
+Sunset Valley,spawner,Sims3.Gameplay.Objects.Gardening.SeedSpawnerCommon2,1,1,1,1,1,0,0,4,0,0,0
+Sunset Valley,spawner,Sims3.Gameplay.Objects.Gardening.SeedSpawnerCommon3,1,1,1,1,1,0,0,14,0,0,0
+Sunset Valley,spawner,Sims3.Gameplay.Objects.Gardening.SeedSpawnerCommon4,1,1,1,1,1,0,0,3,0,0,0
+Sunset Valley,spawner,Sims3.Gameplay.Objects.Gardening.SeedSpawnerRare1,1,1,1,1,1,0,0,5,0,0,0
+Sunset Valley,spawner,Sims3.Gameplay.Objects.Gardening.SeedSpawnerRare2,1,1,1,1,1,0,0,14,0,0,0
+Sunset Valley,spawner,Sims3.Gameplay.Objects.Gardening.SeedSpawnerSpecial1,1,1,1,1,1,0,0,4,0,0,0
+Sunset Valley,spawner,Sims3.Gameplay.Objects.Gardening.SeedSpawnerSpecial2,1,1,1,1,1,0,0,13,0,0,0
+Sunset Valley,spawner,Sims3.Gameplay.Objects.Gardening.SeedSpawnerUncommon1,1,1,1,1,1,0,0,4,0,0,0
+Sunset Valley,spawner,Sims3.Gameplay.Objects.Gardening.SeedSpawnerUncommon2,1,1,1,1,1,0,0,11,0,0,0
+Sunset Valley,spawner,Sims3.Gameplay.Objects.Gardening.SeedSpawnerUncommon3,1,1,1,1,1,0,0,7,0,0,0
+Sunset Valley,spawner,Sims3.Gameplay.Objects.Spawners.InsectSpawner10,1,1,1,1,1,0,0,2,0,0,0
+Sunset Valley,spawner,Sims3.Gameplay.Objects.Spawners.InsectSpawner11,1,1,1,1,1,0,0,1,0,0,0
+Sunset Valley,spawner,Sims3.Gameplay.Objects.Spawners.InsectSpawner12,1,1,1,1,1,0,0,1,0,0,0
+Sunset Valley,spawner,Sims3.Gameplay.Objects.Spawners.InsectSpawner14,1,1,1,1,1,0,0,3,0,0,0
+Sunset Valley,spawner,Sims3.Gameplay.Objects.Spawners.InsectSpawner15,1,1,1,1,1,0,0,3,0,0,0
+Sunset Valley,spawner,Sims3.Gameplay.Objects.Spawners.InsectSpawner16,1,1,1,1,1,0,0,4,0,0,0
+Sunset Valley,spawner,Sims3.Gameplay.Objects.Spawners.InsectSpawner17,1,1,1,1,1,0,0,8,0,0,0
+Sunset Valley,spawner,Sims3.Gameplay.Objects.Spawners.InsectSpawner18,1,1,1,1,1,0,0,5,0,0,0
+Sunset Valley,spawner,Sims3.Gameplay.Objects.Spawners.InsectSpawner19,1,1,1,1,1,0,0,1,0,0,0
+Sunset Valley,spawner,Sims3.Gameplay.Objects.Spawners.InsectSpawner2,1,1,1,1,1,0,0,4,0,0,0
+Sunset Valley,spawner,Sims3.Gameplay.Objects.Spawners.InsectSpawner20,1,1,1,1,1,0,0,3,0,0,0
+Sunset Valley,spawner,Sims3.Gameplay.Objects.Spawners.InsectSpawner21,1,1,1,1,1,0,0,2,0,0,0
+Sunset Valley,spawner,Sims3.Gameplay.Objects.Spawners.InsectSpawner22,1,1,1,1,1,0,0,2,0,0,0
+Sunset Valley,spawner,Sims3.Gameplay.Objects.Spawners.InsectSpawner23,1,1,1,1,1,0,0,2,0,0,0
+Sunset Valley,spawner,Sims3.Gameplay.Objects.Spawners.InsectSpawner3,1,1,1,1,1,0,0,5,0,0,0
+Sunset Valley,spawner,Sims3.Gameplay.Objects.Spawners.InsectSpawner4,1,1,1,1,1,0,0,6,0,0,0
+Sunset Valley,spawner,Sims3.Gameplay.Objects.Spawners.InsectSpawner5,1,1,1,1,1,0,0,4,0,0,0
+Sunset Valley,spawner,Sims3.Gameplay.Objects.Spawners.InsectSpawner6,1,1,1,1,1,0,0,5,0,0,0
+Sunset Valley,spawner,Sims3.Gameplay.Objects.Spawners.InsectSpawner7,1,1,1,1,1,0,0,4,0,0,0
+Sunset Valley,spawner,Sims3.Gameplay.Objects.Spawners.InsectSpawner8,1,1,1,1,1,0,0,5,0,0,0
+Sunset Valley,spawner,Sims3.Gameplay.Objects.Spawners.InsectSpawner9,1,1,1,1,1,0,0,2,0,0,0
+Sunset Valley,spawner,Sims3.Gameplay.Objects.Spawners.RockGemMetalSpawner1,1,1,1,1,1,0,0,8,0,0,0
+Sunset Valley,spawner,Sims3.Gameplay.Objects.Spawners.RockGemMetalSpawner10,1,1,1,1,1,0,0,3,0,0,0
+Sunset Valley,spawner,Sims3.Gameplay.Objects.Spawners.RockGemMetalSpawner11,1,1,1,1,1,0,0,8,0,0,0
+Sunset Valley,spawner,Sims3.Gameplay.Objects.Spawners.RockGemMetalSpawner12,1,1,1,1,1,0,0,6,0,0,0
+Sunset Valley,spawner,Sims3.Gameplay.Objects.Spawners.RockGemMetalSpawner13,1,1,1,1,1,0,0,5,0,0,0
+Sunset Valley,spawner,Sims3.Gameplay.Objects.Spawners.RockGemMetalSpawner14,1,1,1,1,1,0,0,7,0,0,0
+Sunset Valley,spawner,Sims3.Gameplay.Objects.Spawners.RockGemMetalSpawner15,1,1,1,1,1,0,0,8,0,0,0
+Sunset Valley,spawner,Sims3.Gameplay.Objects.Spawners.RockGemMetalSpawner16,1,1,1,1,1,0,0,2,0,0,0
+Sunset Valley,spawner,Sims3.Gameplay.Objects.Spawners.RockGemMetalSpawner17,1,1,1,1,1,0,0,4,0,0,0
+Sunset Valley,spawner,Sims3.Gameplay.Objects.Spawners.RockGemMetalSpawner2,1,1,1,1,1,0,0,5,0,0,0
+Sunset Valley,spawner,Sims3.Gameplay.Objects.Spawners.RockGemMetalSpawner3,1,1,1,1,1,0,0,7,0,0,0
+Sunset Valley,spawner,Sims3.Gameplay.Objects.Spawners.RockGemMetalSpawner4,1,1,1,1,1,0,0,8,0,0,0
+Sunset Valley,spawner,Sims3.Gameplay.Objects.Spawners.RockGemMetalSpawner5,1,1,1,1,1,0,0,3,0,0,0
+Sunset Valley,spawner,Sims3.Gameplay.Objects.Spawners.RockGemMetalSpawner6,1,1,1,1,1,0,0,3,0,0,0
+Sunset Valley,spawner,Sims3.Gameplay.Objects.Spawners.RockGemMetalSpawner7,1,1,1,1,1,0,0,7,0,0,0
+Sunset Valley,spawner,Sims3.Gameplay.Objects.Spawners.RockGemMetalSpawner8,1,1,1,1,1,0,0,2,0,0,0
+Sunset Valley,spawner,Sims3.Gameplay.Objects.Spawners.RockGemMetalSpawner9,1,1,1,1,1,0,0,4,0,0,0
+Sunset Valley,static-deco,NS:?,1,1,0,1,1,0,0,8,0,0,0
+Sunset Valley,static-deco,NS:airStrip,1,1,0,1,1,0,0,1,0,0,0
+Sunset Valley,static-deco,NS:GameObject,1,1,0,1,1,0,0,8,0,0,0
+Sunset Valley,static-deco,NS:LightHouse,1,1,0,1,1,0,0,1,0,0,0
+Sunset Valley,static-deco,NS:MineEntrance,1,1,0,1,1,0,0,1,0,0,0
+Sunset Valley,static-deco,NS:nbhFenceSplitrail,1,1,0,1,1,0,0,39,0,0,0
+Sunset Valley,static-deco,NS:nbhFenceSplitrailPost,1,1,0,1,1,0,0,8,0,0,0
+Sunset Valley,static-deco,NS:nbhGuardRailStraightLong,1,1,0,1,1,0,0,22,0,0,0
+Sunset Valley,static-deco,NS:nbhPierPylons,1,1,0,1,1,0,0,1,0,0,0
+Sunset Valley,static-deco,NS:nbhRockBeachArch,1,1,0,1,1,0,0,1,0,0,0
+Sunset Valley,static-deco,NS:nbhRockBeachCliff,1,1,0,1,1,0,0,2,0,0,0
+Sunset Valley,static-deco,NS:nbhRockBeachLargeA,1,1,0,1,1,0,0,4,0,0,0
+Sunset Valley,static-deco,NS:nbhRockBeachLargeB,1,1,0,1,1,0,0,5,0,0,0
+Sunset Valley,static-deco,NS:nbhRockBeachMediumA,1,1,0,1,1,0,0,1,0,0,0
+Sunset Valley,static-deco,NS:nbhRockBeachMediumB,1,1,0,1,1,0,0,8,0,0,0
+Sunset Valley,static-deco,NS:nbhRockBeachSmallA,1,1,0,1,1,0,0,3,0,0,0
+Sunset Valley,static-deco,NS:nbhRockBeachSmallB,1,1,0,1,1,0,0,6,0,0,0
+Sunset Valley,static-deco,NS:nbhRockBeachSmallC,1,1,0,1,1,0,0,5,0,0,0
+Sunset Valley,static-deco,NS:nbhRockBeachXLargeA,1,1,0,1,1,0,0,3,0,0,0
+Sunset Valley,static-deco,NS:nbhWallStone_post,1,1,0,1,1,0,0,63,0,0,0
+Sunset Valley,static-deco,NS:NbhWallStone_rail,1,1,0,1,1,0,0,47,0,0,0
+Sunset Valley,static-deco,NS:RadioTower,1,1,0,1,0,0,0,1,0,0,0
+Sunset Valley,static-deco,NS:RoadGrateDrain,1,1,0,1,1,0,0,134,0,0,0
+Sunset Valley,static-deco,NS:RoadSewer,1,1,0,1,1,0,0,40,0,0,0
+Sunset Valley,static-deco,NS:RockBeachXLargeTall,1,1,0,1,1,0,0,2,0,0,0
+Sunset Valley,static-deco,NS:RockGraniteSmoothL,1,1,0,1,1,0,0,4,0,0,0
+Sunset Valley,static-deco,NS:RockGraniteXL,1,1,0,1,1,0,0,3,0,0,0
+Sunset Valley,static-deco,NS:rockMountainLargeA,1,1,0,1,1,0,0,7,0,0,0
+Sunset Valley,static-deco,NS:rockMountainLargeB,1,1,0,1,1,0,0,11,0,0,0
+Sunset Valley,static-deco,NS:rockMountainMediumA,1,1,0,1,1,0,0,7,0,0,0
+Sunset Valley,static-deco,NS:rockMountainMediumB,1,1,0,1,1,0,0,7,0,0,0
+Sunset Valley,static-deco,NS:rockMountainMediumC,1,1,0,1,1,0,0,6,0,0,0
+Sunset Valley,static-deco,NS:rockMountainSmallA,1,1,0,1,1,0,0,5,0,0,0
+Sunset Valley,static-deco,NS:rockMountainSmallB,1,1,0,1,1,0,0,9,0,0,0
+Sunset Valley,static-deco,NS:rockMountainSmallC,1,1,0,1,1,0,0,2,0,0,0
+Sunset Valley,static-deco,NS:rockMountainWaterfall,1,1,0,1,1,0,0,2,0,0,0
+Sunset Valley,static-deco,NS:rockMountainXLarge,1,1,0,1,1,0,0,5,0,0,0
+Sunset Valley,static-deco,NS:rockPetroglyphs,1,1,0,1,1,0,0,2,0,0,0
+Sunset Valley,static-deco,NS:rockSimhenge,1,1,0,1,1,0,0,1,0,0,0
+Sunset Valley,static-deco,NS:rockSimhengeSingleRock,1,1,0,1,1,0,0,6,0,0,0
+Sunset Valley,static-deco,NS:SatelliteDish,1,1,0,1,1,0,0,5,0,0,0
+Sunset Valley,static-deco,NS:ScienceDome,1,1,0,1,0,0,0,1,0,0,0
+Sunset Valley,static-deco,NS:SignBillboard,1,1,0,1,1,0,0,4,0,0,0
+Sunset Valley,static-deco,NS:signTraffic_crossing,1,1,0,1,1,0,0,43,0,0,0
+Sunset Valley,static-deco,NS:signTraffic_curvedLeft,1,1,0,1,1,0,0,4,0,0,0
+Sunset Valley,static-deco,NS:signTraffic_curvedRight,1,1,0,1,1,0,0,4,0,0,0
+Sunset Valley,static-deco,NS:signTraffic_curvedRoad,1,1,0,1,1,0,0,4,0,0,0
+Sunset Valley,static-deco,NS:signTraffic_schoolCrossing,1,1,0,1,1,0,0,3,0,0,0
+Sunset Valley,static-deco,NS:signTraffic_speed,1,1,0,1,1,0,0,5,0,0,0
+Sunset Valley,static-deco,NS:signTraffic_yield,1,1,0,1,1,0,0,28,0,0,0
+Sunset Valley,static-deco,NS:SignWelcome,1,1,0,1,1,0,0,2,0,0,0
+Sunset Valley,static-deco,NS:TerrainDistant,1,1,0,1,1,0,0,1,0,0,0
+Sunset Valley,static-deco,NS:treePanoA,1,1,0,1,1,0,0,35,0,0,0
+Sunset Valley,static-deco,NS:treePanoB,1,1,0,1,1,0,0,15,0,0,0
+Sunset Valley,static-deco,NS:treePanoSlope,1,1,0,1,1,0,0,12,0,0,0
+Sunset Valley,tree-batch,NS:?,0,0,0,1,0,0,1,128,0,0,3406
+Sunset Valley,tree-batch,NS:GameObject,0,0,0,1,0,0,1,1,0,0,1
+Sunset Valley,tree-batch,NS:treeBlackgum,0,0,0,1,0,0,1,1,0,0,1
+Sunset Valley,tree-batch,NS:treeFir,0,0,0,1,0,0,1,1,0,0,1
+Bridgeport,fx-nomodel,NS:birds,0,0,0,1,0,1,0,2,0,0,0
+Bridgeport,fx-nomodel,NS:ep3pigeonstandingfive,0,0,0,1,0,1,0,1,0,0,0
+Bridgeport,fx-nomodel,NS:ep3pigeonstandingone,0,0,0,1,0,1,0,1,0,0,0
+Bridgeport,fx-nomodel,NS:ep3pigeonstandingthree,0,0,0,1,0,1,0,1,0,0,0
+Bridgeport,fx-nomodel,NS:ep3pigeonwalkingfive,0,0,0,1,0,1,0,2,0,0,0
+Bridgeport,fx-nomodel,NS:ep3pigeonwalkingthree,0,0,0,1,0,1,0,1,0,0,0
+Bridgeport,fx-nomodel,NS:Flock of Birds,0,0,0,1,0,1,0,2,0,0,0
+Bridgeport,fx-nomodel,NS:Flying Seagulls,0,0,0,1,0,1,0,4,0,0,0
+Bridgeport,fx-nomodel,NS:Game Object,0,0,0,1,0,1,0,1,0,0,0
+Bridgeport,fx-nomodel,NS:Hot Air Balloon,0,0,0,1,0,1,0,1,0,0,0
+Bridgeport,fx-nomodel,NS:Jet Trails,0,0,0,1,0,1,0,1,0,0,0
+Bridgeport,fx-nomodel,NS:Meteor Shower,0,0,0,1,0,1,0,1,0,0,0
+Bridgeport,fx-nomodel,NS:Ocean Surf,0,0,0,1,0,1,0,4,0,0,0
+Bridgeport,fx-nomodel,NS:Ocean Surf - Long,0,0,0,1,0,1,0,4,0,0,0
+Bridgeport,fx-nomodel,NS:Ocean Wave Crash,0,0,0,1,0,1,0,1,0,0,0
+Bridgeport,fx-nomodel,NS:River Rapids - Narrow,0,0,0,1,0,1,0,1,0,0,0
+Bridgeport,fx-nomodel,NS:River Rapids with Rock,0,0,0,1,0,1,0,3,0,0,0
+Bridgeport,fx-nomodel,NS:Sailboat,0,0,0,1,0,1,0,1,0,0,0
+Bridgeport,fx-nomodel,NS:Water Buoy,0,0,0,1,0,1,0,5,0,0,0
+Bridgeport,fx-nomodel,NS:Waterfall 1 - Medium Splash,0,0,0,1,0,1,0,1,0,0,0
+Bridgeport,fx-nomodel,NS:Waterfall 1 - Tall,0,0,0,1,0,1,0,2,0,0,0
+Bridgeport,fx-nomodel,NS:Waterfall 1 - Tall Splash,0,0,0,1,0,1,0,1,0,0,0
+Bridgeport,fx-nomodel,NS:Waterfall 2 - Short,0,0,0,1,0,1,0,1,0,0,0
+Bridgeport,fx-nomodel,Sims3.Gameplay.WorldBuilderUtil.WorldBuilderData+WorldBuilderDataObject,0,0,1,1,0,0,0,1,0,0,0
+Bridgeport,light,Sims3.Gameplay.Objects.Lighting.LightOutdoorStreet,1,1,1,1,1,0,0,184,0,0,0
+Bridgeport,not-placed,Sims3.Gameplay.Objects.Electronics.PhoneCell,1,1,1,1,1,0,0,0,0,71,0
+Bridgeport,not-placed,Sims3.Gameplay.Objects.RabbitHoles.Bistro,1,1,1,1,0,0,0,0,0,1,0
+Bridgeport,not-placed,Sims3.Gameplay.Objects.RabbitHoles.Bookstore,1,1,1,1,0,0,0,0,0,1,0
+Bridgeport,not-placed,Sims3.Gameplay.Objects.RabbitHoles.BusinessAndJournalismRabbitHole,1,1,1,1,0,0,0,0,0,1,0
+Bridgeport,not-placed,Sims3.Gameplay.Objects.RabbitHoles.CityHall,1,1,1,1,0,0,0,0,0,1,0
+Bridgeport,not-placed,Sims3.Gameplay.Objects.RabbitHoles.DaySpa,1,1,1,1,0,0,0,0,0,1,0
+Bridgeport,not-placed,Sims3.Gameplay.Objects.RabbitHoles.MilitaryBase,1,1,1,1,0,0,0,0,0,1,0
+Bridgeport,not-placed,Sims3.Gameplay.Objects.RabbitHoles.PoliceStation,1,1,1,1,0,0,0,0,0,1,0
+Bridgeport,other-script,NS:craneLarge,1,1,1,1,1,0,0,1,0,0,0
+Bridgeport,other-script,NS:radioTowers,1,1,1,1,1,0,0,1,0,0,0
+Bridgeport,other-script,NS:sculptureDandelion,1,1,1,1,1,0,0,1,0,0,0
+Bridgeport,other-script,Sims3.Gameplay.Core.PlumbBob,1,1,1,1,1,0,0,1,0,0,0
+Bridgeport,other-script,Sims3.Gameplay.Objects.Decorations.Mimics.ClutterTablePaperTowelRoll,1,1,1,1,1,0,0,26,0,0,0
+Bridgeport,other-script,Sims3.Gameplay.Objects.Decorations.Mimics.FlagPole,1,1,1,1,1,0,0,6,0,0,0
+Bridgeport,other-script,Sims3.Gameplay.Objects.Decorations.Mimics.SculptureHutchBathroom,1,1,1,1,1,0,0,1,0,0,0
+Bridgeport,other-script,Sims3.Gameplay.Objects.Environment.FountainJet,1,1,1,1,1,0,0,6,0,0,0
+Bridgeport,other-script,Sims3.Gameplay.Objects.Miscellaneous.SubwayGrate,1,1,1,1,1,0,0,1,0,0,0
+Bridgeport,sim,Sims3.Gameplay.Actors.Sim,1,1,1,1,0,0,0,73,0,0,0
+Bridgeport,spawner,Sims3.Gameplay.Objects.Fishing.FishingSpawner1,1,1,1,1,1,0,0,4,0,0,0
+Bridgeport,spawner,Sims3.Gameplay.Objects.Fishing.FishingSpawner10,1,1,1,1,1,0,0,2,0,0,0
+Bridgeport,spawner,Sims3.Gameplay.Objects.Fishing.FishingSpawner11,1,1,1,1,1,0,0,2,0,0,0
+Bridgeport,spawner,Sims3.Gameplay.Objects.Fishing.FishingSpawner2,1,1,1,1,1,0,0,4,0,0,0
+Bridgeport,spawner,Sims3.Gameplay.Objects.Fishing.FishingSpawner3,1,1,1,1,1,0,0,2,0,0,0
+Bridgeport,spawner,Sims3.Gameplay.Objects.Fishing.FishingSpawner32,1,1,1,1,1,0,0,3,0,0,0
+Bridgeport,spawner,Sims3.Gameplay.Objects.Fishing.FishingSpawner33,1,1,1,1,1,0,0,4,0,0,0
+Bridgeport,spawner,Sims3.Gameplay.Objects.Fishing.FishingSpawner34,1,1,1,1,1,0,0,4,0,0,0
+Bridgeport,spawner,Sims3.Gameplay.Objects.Fishing.FishingSpawner4,1,1,1,1,1,0,0,2,0,0,0
+Bridgeport,spawner,Sims3.Gameplay.Objects.Fishing.FishingSpawner5,1,1,1,1,1,0,0,2,0,0,0
+Bridgeport,spawner,Sims3.Gameplay.Objects.Fishing.FishingSpawner6,1,1,1,1,1,0,0,2,0,0,0
+Bridgeport,spawner,Sims3.Gameplay.Objects.Fishing.FishingSpawner7,1,1,1,1,1,0,0,3,0,0,0
+Bridgeport,spawner,Sims3.Gameplay.Objects.Fishing.FishingSpawner8,1,1,1,1,1,0,0,2,0,0,0
+Bridgeport,spawner,Sims3.Gameplay.Objects.Fishing.FishingSpawner9,1,1,1,1,1,0,0,2,0,0,0
+Bridgeport,spawner,Sims3.Gameplay.Objects.Gardening.SeedSpawnerCommon3,1,1,1,1,1,0,0,3,0,0,0
+Bridgeport,spawner,Sims3.Gameplay.Objects.Gardening.SeedSpawnerCommon4,1,1,1,1,1,0,0,4,0,0,0
+Bridgeport,spawner,Sims3.Gameplay.Objects.Gardening.SeedSpawnerRare2,1,1,1,1,1,0,0,5,0,0,0
+Bridgeport,spawner,Sims3.Gameplay.Objects.Gardening.SeedSpawnerRare3,1,1,1,1,1,0,0,7,0,0,0
+Bridgeport,spawner,Sims3.Gameplay.Objects.Gardening.SeedSpawnerSpecial2,1,1,1,1,1,0,0,4,0,0,0
+Bridgeport,spawner,Sims3.Gameplay.Objects.Gardening.SeedSpawnerSpecial3,1,1,1,1,1,0,0,6,0,0,0
+Bridgeport,spawner,Sims3.Gameplay.Objects.Gardening.SeedSpawnerUncommon2,1,1,1,1,1,0,0,4,0,0,0
+Bridgeport,spawner,Sims3.Gameplay.Objects.Gardening.SeedSpawnerUncommon3,1,1,1,1,1,0,0,4,0,0,0
+Bridgeport,spawner,Sims3.Gameplay.Objects.Spawners.InsectSpawner10,1,1,1,1,1,0,0,2,0,0,0
+Bridgeport,spawner,Sims3.Gameplay.Objects.Spawners.InsectSpawner11,1,1,1,1,1,0,0,2,0,0,0
+Bridgeport,spawner,Sims3.Gameplay.Objects.Spawners.InsectSpawner12,1,1,1,1,1,0,0,1,0,0,0
+Bridgeport,spawner,Sims3.Gameplay.Objects.Spawners.InsectSpawner13,1,1,1,1,1,0,0,2,0,0,0
+Bridgeport,spawner,Sims3.Gameplay.Objects.Spawners.InsectSpawner14,1,1,1,1,1,0,0,3,0,0,0
+Bridgeport,spawner,Sims3.Gameplay.Objects.Spawners.InsectSpawner15,1,1,1,1,1,0,0,1,0,0,0
+Bridgeport,spawner,Sims3.Gameplay.Objects.Spawners.InsectSpawner16,1,1,1,1,1,0,0,3,0,0,0
+Bridgeport,spawner,Sims3.Gameplay.Objects.Spawners.InsectSpawner17,1,1,1,1,1,0,0,5,0,0,0
+Bridgeport,spawner,Sims3.Gameplay.Objects.Spawners.InsectSpawner19,1,1,1,1,1,0,0,2,0,0,0
+Bridgeport,spawner,Sims3.Gameplay.Objects.Spawners.InsectSpawner2,1,1,1,1,1,0,0,9,0,0,0
+Bridgeport,spawner,Sims3.Gameplay.Objects.Spawners.InsectSpawner20,1,1,1,1,1,0,0,1,0,0,0
+Bridgeport,spawner,Sims3.Gameplay.Objects.Spawners.InsectSpawner21,1,1,1,1,1,0,0,2,0,0,0
+Bridgeport,spawner,Sims3.Gameplay.Objects.Spawners.InsectSpawner22,1,1,1,1,1,0,0,1,0,0,0
+Bridgeport,spawner,Sims3.Gameplay.Objects.Spawners.InsectSpawner3,1,1,1,1,1,0,0,8,0,0,0
+Bridgeport,spawner,Sims3.Gameplay.Objects.Spawners.InsectSpawner35,1,1,1,1,1,0,0,3,0,0,0
+Bridgeport,spawner,Sims3.Gameplay.Objects.Spawners.InsectSpawner37,1,1,1,1,1,0,0,6,0,0,0
+Bridgeport,spawner,Sims3.Gameplay.Objects.Spawners.InsectSpawner4,1,1,1,1,1,0,0,7,0,0,0
+Bridgeport,spawner,Sims3.Gameplay.Objects.Spawners.InsectSpawner6,1,1,1,1,1,0,0,5,0,0,0
+Bridgeport,spawner,Sims3.Gameplay.Objects.Spawners.InsectSpawner7,1,1,1,1,1,0,0,2,0,0,0
+Bridgeport,spawner,Sims3.Gameplay.Objects.Spawners.InsectSpawner8,1,1,1,1,1,0,0,2,0,0,0
+Bridgeport,spawner,Sims3.Gameplay.Objects.Spawners.InsectSpawner9,1,1,1,1,1,0,0,2,0,0,0
+Bridgeport,spawner,Sims3.Gameplay.Objects.Spawners.RockGemMetalSpawner1,1,1,1,1,1,0,0,3,0,0,0
+Bridgeport,spawner,Sims3.Gameplay.Objects.Spawners.RockGemMetalSpawner10,1,1,1,1,1,0,0,2,0,0,0
+Bridgeport,spawner,Sims3.Gameplay.Objects.Spawners.RockGemMetalSpawner11,1,1,1,1,1,0,0,2,0,0,0
+Bridgeport,spawner,Sims3.Gameplay.Objects.Spawners.RockGemMetalSpawner12,1,1,1,1,1,0,0,4,0,0,0
+Bridgeport,spawner,Sims3.Gameplay.Objects.Spawners.RockGemMetalSpawner13,1,1,1,1,1,0,0,3,0,0,0
+Bridgeport,spawner,Sims3.Gameplay.Objects.Spawners.RockGemMetalSpawner14,1,1,1,1,1,0,0,4,0,0,0
+Bridgeport,spawner,Sims3.Gameplay.Objects.Spawners.RockGemMetalSpawner15,1,1,1,1,1,0,0,3,0,0,0
+Bridgeport,spawner,Sims3.Gameplay.Objects.Spawners.RockGemMetalSpawner16,1,1,1,1,1,0,0,4,0,0,0
+Bridgeport,spawner,Sims3.Gameplay.Objects.Spawners.RockGemMetalSpawner17,1,1,1,1,1,0,0,3,0,0,0
+Bridgeport,spawner,Sims3.Gameplay.Objects.Spawners.RockGemMetalSpawner2,1,1,1,1,1,0,0,4,0,0,0
+Bridgeport,spawner,Sims3.Gameplay.Objects.Spawners.RockGemMetalSpawner3,1,1,1,1,1,0,0,6,0,0,0
+Bridgeport,spawner,Sims3.Gameplay.Objects.Spawners.RockGemMetalSpawner4,1,1,1,1,1,0,0,4,0,0,0
+Bridgeport,spawner,Sims3.Gameplay.Objects.Spawners.RockGemMetalSpawner49,1,1,1,1,1,0,0,5,0,0,0
+Bridgeport,spawner,Sims3.Gameplay.Objects.Spawners.RockGemMetalSpawner5,1,1,1,1,1,0,0,4,0,0,0
+Bridgeport,spawner,Sims3.Gameplay.Objects.Spawners.RockGemMetalSpawner51,1,1,1,1,1,0,0,5,0,0,0
+Bridgeport,spawner,Sims3.Gameplay.Objects.Spawners.RockGemMetalSpawner52,1,1,1,1,1,0,0,3,0,0,0
+Bridgeport,spawner,Sims3.Gameplay.Objects.Spawners.RockGemMetalSpawner6,1,1,1,1,1,0,0,2,0,0,0
+Bridgeport,spawner,Sims3.Gameplay.Objects.Spawners.RockGemMetalSpawner7,1,1,1,1,1,0,0,3,0,0,0
+Bridgeport,spawner,Sims3.Gameplay.Objects.Spawners.RockGemMetalSpawner8,1,1,1,1,1,0,0,5,0,0,0
+Bridgeport,spawner,Sims3.Gameplay.Objects.Spawners.RockGemMetalSpawner9,1,1,1,1,1,0,0,3,0,0,0
+Bridgeport,static-deco,NS:bollardsCylindrical,1,1,0,1,1,0,0,28,0,0,0
+Bridgeport,static-deco,NS:bridgePier,1,1,0,1,1,0,0,1,0,0,0
+Bridgeport,static-deco,NS:bridgeSuspension,1,1,0,1,1,0,0,1,0,0,0
+Bridgeport,static-deco,NS:cautionBarrier,1,1,0,1,1,0,0,28,0,0,0
+Bridgeport,static-deco,NS:cautionBarrierLight,1,1,0,1,1,0,0,12,0,0,0
+Bridgeport,static-deco,NS:craneMedium,1,1,0,1,1,0,0,2,0,0,0
+Bridgeport,static-deco,NS:cratesWooden,1,1,0,1,1,0,0,4,0,0,0
+Bridgeport,static-deco,NS:fenceChainLinkCity,1,1,0,1,1,0,0,3,0,0,0
+Bridgeport,static-deco,NS:fenceChainLinkCity_halfSpan,1,1,0,1,1,0,0,1,0,0,0
+Bridgeport,static-deco,NS:fenceChainLinkCity_long,1,1,0,1,1,0,0,5,0,0,0
+Bridgeport,static-deco,NS:fenceChainLinkCity_medium,1,1,0,1,1,0,0,10,0,0,0
+Bridgeport,static-deco,NS:fenceChainLinkCityPost,1,1,0,1,1,0,0,4,0,0,0
+Bridgeport,static-deco,NS:Game Object,1,1,0,1,1,0,0,2,0,0,0
+Bridgeport,static-deco,NS:MineEntrance,1,1,0,1,1,0,0,1,0,0,0
+Bridgeport,static-deco,NS:nbhFenceSplitrail,1,1,0,1,1,0,0,17,0,0,0
+Bridgeport,static-deco,NS:nbhGuardRailCurveIn,1,1,0,1,1,0,0,2,0,0,0
+Bridgeport,static-deco,NS:nbhGuardRailStraightLong,1,1,0,1,1,0,0,16,0,0,0
+Bridgeport,static-deco,NS:nbhGuardRailStraightShort,1,1,0,1,1,0,0,8,0,0,0
+Bridgeport,static-deco,NS:nbhRockBeachArch,1,1,0,1,1,0,0,1,0,0,0
+Bridgeport,static-deco,NS:nbhRockBeachLargeA,1,1,0,1,1,0,0,2,0,0,0
+Bridgeport,static-deco,NS:nbhRockBeachLargeB,1,1,0,1,1,0,0,4,0,0,0
+Bridgeport,static-deco,NS:nbhRockBeachMediumA,1,1,0,1,1,0,0,4,0,0,0
+Bridgeport,static-deco,NS:nbhRockBeachMediumB,1,1,0,1,1,0,0,2,0,0,0
+Bridgeport,static-deco,NS:nbhRockBeachSmallB,1,1,0,1,1,0,0,1,0,0,0
+Bridgeport,static-deco,NS:nbhRockBeachSmallC,1,1,0,1,1,0,0,1,0,0,0
+Bridgeport,static-deco,NS:nbhRockBeachXLargeA,1,1,0,1,1,0,0,1,0,0,0
+Bridgeport,static-deco,NS:oilBarrel,1,1,0,1,1,0,0,4,0,0,0
+Bridgeport,static-deco,NS:planterCityLong,1,1,0,1,1,0,0,2,0,0,0
+Bridgeport,static-deco,NS:planterCitySquareBrick,1,1,0,1,1,0,0,13,0,0,0
+Bridgeport,static-deco,NS:planterPlazaHuge,1,1,0,1,1,0,0,6,0,0,0
+Bridgeport,static-deco,NS:RoadSewer,1,1,0,1,1,0,0,1,0,0,0
+Bridgeport,static-deco,NS:rockMountainLargeA,1,1,0,1,1,0,0,2,0,0,0
+Bridgeport,static-deco,NS:rockMountainLargeB,1,1,0,1,1,0,0,2,0,0,0
+Bridgeport,static-deco,NS:rockMountainMediumA,1,1,0,1,1,0,0,3,0,0,0
+Bridgeport,static-deco,NS:rockMountainMediumB,1,1,0,1,1,0,0,1,0,0,0
+Bridgeport,static-deco,NS:rockMountainMediumC,1,1,0,1,1,0,0,3,0,0,0
+Bridgeport,static-deco,NS:rockMountainSmallA,1,1,0,1,1,0,0,3,0,0,0
+Bridgeport,static-deco,NS:rockMountainSmallB,1,1,0,1,1,0,0,4,0,0,0
+Bridgeport,static-deco,NS:rockMountainSmallC,1,1,0,1,1,0,0,3,0,0,0
+Bridgeport,static-deco,NS:rockMountainWaterfall,1,1,0,1,1,0,0,1,0,0,0
+Bridgeport,static-deco,NS:rockMountainXLarge,1,1,0,1,1,0,0,3,0,0,0
+Bridgeport,static-deco,NS:SatelliteDish,1,1,0,1,1,0,0,1,0,0,0
+Bridgeport,static-deco,NS:scaffoldingUrban,1,1,0,1,1,0,0,1,0,0,0
+Bridgeport,static-deco,NS:SculptureSignDiner,1,1,0,1,1,0,0,2,0,0,0
+Bridgeport,static-deco,NS:SignBillboard,1,1,0,1,1,0,0,3,0,0,0
+Bridgeport,static-deco,NS:signBillboardUrban,1,1,0,1,1,0,0,5,0,0,0
+Bridgeport,static-deco,NS:signBillboardUrbanVar,1,1,0,1,1,0,0,5,0,0,0
+Bridgeport,static-deco,NS:signTraffic_crossing,1,1,0,1,1,0,0,1,0,0,0
+Bridgeport,static-deco,NS:signTraffic_curvedLeft,1,1,0,1,1,0,0,3,0,0,0
+Bridgeport,static-deco,NS:signTraffic_curvedRight,1,1,0,1,1,0,0,4,0,0,0
+Bridgeport,static-deco,NS:signTraffic_curvedRoad,1,1,0,1,1,0,0,2,0,0,0
+Bridgeport,static-deco,NS:signTraffic_schoolCrossing,1,1,0,1,1,0,0,1,0,0,0
+Bridgeport,static-deco,NS:signTraffic_speed,1,1,0,1,1,0,0,3,0,0,0
+Bridgeport,static-deco,NS:signTraffic_yield,1,1,0,1,1,0,0,2,0,0,0
+Bridgeport,static-deco,NS:terrainDistantEP,1,1,0,1,1,0,0,1,0,0,0
+Bridgeport,static-deco,NS:trafficSignal,1,1,0,1,1,0,0,43,0,0,0
+Bridgeport,static-deco,NS:trashcanCityClean,1,1,0,1,1,0,0,14,0,0,0
+Bridgeport,static-deco,NS:trashcanCityDirty,1,1,0,1,1,0,0,2,0,0,0
+Bridgeport,static-deco,NS:wallRetainingBridgeRamp,1,1,0,1,1,0,0,1,0,0,0
+Bridgeport,static-deco,NS:wallRetainingCity,1,1,0,1,1,0,0,3,0,0,0
+Bridgeport,static-deco,NS:wallRetainingCityHall,1,1,0,1,1,0,0,2,0,0,0
+Bridgeport,static-deco,NS:wallRetainingIndustrial,1,1,0,1,1,0,0,1,0,0,0
+Bridgeport,static-deco,NS:wallRetainingRoadLarge,1,1,0,1,1,0,0,1,0,0,0
+Bridgeport,static-deco,NS:wallRetainingRoadLargeVar,1,1,0,1,1,0,0,2,0,0,0
+Bridgeport,static-deco,NS:warfBuildings,1,1,0,1,1,0,0,1,0,0,0
+Bridgeport,tree-batch,NS:?,0,0,0,1,0,0,1,91,0,0,1424
+Bridgeport,tree-batch,NS:Game Object,0,0,0,1,0,0,1,1,0,0,1
+Bridgeport,tree-batch,NS:plantHeatherVar,0,0,0,1,0,0,1,1,0,0,1
+Bridgeport,tree-batch,NS:Tree - Juniper,0,0,0,1,0,0,1,1,0,0,1
+Bridgeport,tree-batch,NS:treeScotchPine,0,0,0,1,0,0,1,3,0,0,3
+IslaParadiso,fx-nomodel,NS:?,0,0,0,0,0,1,0,0,150,0,0
+IslaParadiso,fx-nomodel,NS:ep10hiddenislandfiller,0,0,0,1,0,1,0,10,0,0,0
+IslaParadiso,fx-nomodel,NS:ep10oceansurf,0,0,0,1,0,1,0,17,0,0,0
+IslaParadiso,fx-nomodel,NS:Flock of Birds,0,0,0,1,0,1,0,5,0,0,0
+IslaParadiso,fx-nomodel,NS:Flying Seagulls,0,0,0,1,0,1,0,7,0,0,0
+IslaParadiso,fx-nomodel,NS:Ocean Wave Crash,0,0,0,1,0,1,0,2,0,0,0
+IslaParadiso,fx-nomodel,NS:sciencesmokestack,0,0,0,1,0,1,0,4,0,0,0
+IslaParadiso,fx-nomodel,NS:Water Buoy,0,0,0,1,0,1,0,1,0,0,0
+IslaParadiso,fx-nomodel,NS:Waterfall 1 - Medium,0,0,0,1,0,1,0,1,0,0,0
+IslaParadiso,fx-nomodel,NS:Waterfall 1 - Short,0,0,0,1,0,1,0,2,0,0,0
+IslaParadiso,fx-nomodel,NS:Waterfall 1 - Tall,0,0,0,1,0,1,0,1,0,0,0
+IslaParadiso,fx-nomodel,NS:Waterfall 2 - Medium,0,0,0,1,0,1,0,2,0,0,0
+IslaParadiso,fx-nomodel,NS:Waterfall 2 - Medium Splash,0,0,0,1,0,1,0,1,0,0,0
+IslaParadiso,fx-nomodel,NS:Waterfall 2 - Short,0,0,0,1,0,1,0,1,0,0,0
+IslaParadiso,fx-nomodel,NS:Waterfall 2 - Tall Splash,0,0,0,1,0,1,0,2,0,0,0
+IslaParadiso,fx-nomodel,NS:Waterfall 3 - Medium  Splash,0,0,0,1,0,1,0,1,0,0,0
+IslaParadiso,fx-nomodel,NS:Waterfall 3 - Tall Splash,0,0,0,1,0,1,0,1,0,0,0
+IslaParadiso,light,Sims3.Gameplay.Objects.Lighting.LightOutdoorStreet,1,1,1,1,1,0,0,62,0,0,0
+IslaParadiso,not-placed,Sims3.Gameplay.Objects.Electronics.PhoneCell,1,1,1,1,1,0,0,0,0,56,0
+IslaParadiso,not-placed,Sims3.Gameplay.Objects.RabbitHoles.Bistro,1,1,1,1,0,0,0,0,0,1,0
+IslaParadiso,not-placed,Sims3.Gameplay.Objects.RabbitHoles.Bookstore,1,1,1,1,0,0,0,0,0,1,0
+IslaParadiso,not-placed,Sims3.Gameplay.Objects.RabbitHoles.BusinessAndJournalismRabbitHole,1,1,1,1,0,0,0,0,0,1,0
+IslaParadiso,not-placed,Sims3.Gameplay.Objects.RabbitHoles.CityHall,1,1,1,1,0,0,0,0,0,1,0
+IslaParadiso,not-placed,Sims3.Gameplay.Objects.RabbitHoles.DaySpa,1,1,1,1,0,0,0,0,0,1,0
+IslaParadiso,not-placed,Sims3.Gameplay.Objects.RabbitHoles.Diner,1,1,1,1,0,0,0,0,0,1,0
+IslaParadiso,not-placed,Sims3.Gameplay.Objects.RabbitHoles.Grocery,1,1,1,1,0,0,0,0,0,1,0
+IslaParadiso,not-placed,Sims3.Gameplay.Objects.RabbitHoles.MilitaryBase,1,1,1,1,0,0,0,0,0,1,0
+IslaParadiso,not-placed,Sims3.Gameplay.Objects.RabbitHoles.PoliceStation,1,1,1,1,0,0,0,0,0,1,0
+IslaParadiso,not-placed,Sims3.Gameplay.Objects.RabbitHoles.SchoolRabbitHole,1,1,1,1,0,0,0,0,0,1,0
+IslaParadiso,not-placed,Sims3.Gameplay.Objects.RabbitHoles.Stadium,1,1,1,1,0,0,0,0,0,1,0
+IslaParadiso,not-placed,Sims3.Gameplay.Pools.Ocean,1,1,1,1,1,0,0,0,0,1,0
+IslaParadiso,not-placed,Sims3.Gameplay.Pools.WorldPondHelper,1,1,1,1,1,0,0,0,0,1,0
+IslaParadiso,not-placed,Sims3.Gameplay.WorldBuilderUtil.WorldBuilderData+WorldBuilderDataObject,0,0,1,1,0,0,0,0,0,1,0
+IslaParadiso,other-script,NS:sculptureFloorTIArchBroken4x2_world,1,1,1,1,1,0,0,8,0,0,0
+IslaParadiso,other-script,NS:sculptureFloorTIBrokenPottery2x2_world,1,1,1,1,1,0,0,2,0,0,0
+IslaParadiso,other-script,NS:sculptureFloorTIFishSign2x1_world,1,1,1,1,1,0,0,1,0,0,0
+IslaParadiso,other-script,NS:sculptureFloorTIHead3x3_world,1,1,1,1,1,0,0,2,0,0,0
+IslaParadiso,other-script,NS:sculptureFloorTIMermaid3x1_world,1,1,1,1,1,0,0,5,0,0,0
+IslaParadiso,other-script,NS:sculptureFloorTIStairsBroken4x4_world,1,1,1,1,1,0,0,3,0,0,0
+IslaParadiso,other-script,Sims3.Gameplay.Core.PlumbBob,1,1,1,1,1,0,0,1,0,0,0
+IslaParadiso,other-script,Sims3.Gameplay.Objects.Decorations.Mimics.ClutterTablePaperTowelRoll,1,1,1,1,1,0,0,5,0,0,0
+IslaParadiso,other-script,Sims3.Gameplay.Objects.Decorations.Mimics.SculptureHutchBathroom,1,1,1,1,1,0,0,5,0,0,0
+IslaParadiso,other-script,Sims3.Gameplay.Objects.Decorations.Mimics.SculptureUmbrellaBeach,1,1,1,1,1,0,0,1,0,0,0
+IslaParadiso,other-script,Sims3.Gameplay.Objects.Decorations.Mimics.StackableRock,1,1,1,1,1,0,0,20,0,0,0
+IslaParadiso,other-script,Sims3.Gameplay.Objects.Flora.Mimics.TreeCemetery,1,1,1,1,1,0,0,6,0,0,0
+IslaParadiso,other-script,Sims3.Gameplay.Objects.Island.HouseboatLarge,1,1,1,1,1,0,0,1,0,0,0
+IslaParadiso,other-script,Sims3.Gameplay.Objects.Island.HouseboatSmall,1,1,1,1,1,0,0,1,0,0,0
+IslaParadiso,sim,Sims3.Gameplay.Actors.Sim,1,1,1,1,0,0,0,60,0,0,0
+IslaParadiso,spawner,Sims3.Gameplay.Objects.Fishing.FishingSpawner1,1,1,1,1,1,0,0,5,0,0,0
+IslaParadiso,spawner,Sims3.Gameplay.Objects.Fishing.FishingSpawner10,1,1,1,1,1,0,0,1,0,0,0
+IslaParadiso,spawner,Sims3.Gameplay.Objects.Fishing.FishingSpawner11,1,1,1,1,1,0,0,1,0,0,0
+IslaParadiso,spawner,Sims3.Gameplay.Objects.Fishing.FishingSpawner2,1,1,1,1,1,0,0,3,0,0,0
+IslaParadiso,spawner,Sims3.Gameplay.Objects.Fishing.FishingSpawner3,1,1,1,1,1,0,0,3,0,0,0
+IslaParadiso,spawner,Sims3.Gameplay.Objects.Fishing.FishingSpawner4,1,1,1,1,1,0,0,4,0,0,0
+IslaParadiso,spawner,Sims3.Gameplay.Objects.Fishing.FishingSpawner5,1,1,1,1,1,0,0,2,0,0,0
+IslaParadiso,spawner,Sims3.Gameplay.Objects.Fishing.FishingSpawner6,1,1,1,1,1,0,0,1,0,0,0
+IslaParadiso,spawner,Sims3.Gameplay.Objects.Fishing.FishingSpawner7,1,1,1,1,1,0,0,3,0,0,0
+IslaParadiso,spawner,Sims3.Gameplay.Objects.Fishing.FishingSpawner8,1,1,1,1,1,0,0,1,0,0,0
+IslaParadiso,spawner,Sims3.Gameplay.Objects.Fishing.FishingSpawner9,1,1,1,1,1,0,0,1,0,0,0
+IslaParadiso,spawner,Sims3.Gameplay.Objects.Gardening.SeedSpawnerCommon1,1,1,1,1,1,0,0,3,0,0,0
+IslaParadiso,spawner,Sims3.Gameplay.Objects.Gardening.SeedSpawnerCommon2,1,1,1,1,1,0,0,4,0,0,0
+IslaParadiso,spawner,Sims3.Gameplay.Objects.Gardening.SeedSpawnerCommon3,1,1,1,1,1,0,0,7,0,0,0
+IslaParadiso,spawner,Sims3.Gameplay.Objects.Gardening.SeedSpawnerCommon4,1,1,1,1,1,0,0,3,0,0,0
+IslaParadiso,spawner,Sims3.Gameplay.Objects.Gardening.SeedSpawnerRare1,1,1,1,1,1,0,0,4,0,0,0
+IslaParadiso,spawner,Sims3.Gameplay.Objects.Gardening.SeedSpawnerRare2,1,1,1,1,1,0,0,6,0,0,0
+IslaParadiso,spawner,Sims3.Gameplay.Objects.Gardening.SeedSpawnerSpecial1,1,1,1,1,1,0,0,2,0,0,0
+IslaParadiso,spawner,Sims3.Gameplay.Objects.Gardening.SeedSpawnerSpecial2,1,1,1,1,1,0,0,4,0,0,0
+IslaParadiso,spawner,Sims3.Gameplay.Objects.Gardening.SeedSpawnerUncommon1,1,1,1,1,1,0,0,4,0,0,0
+IslaParadiso,spawner,Sims3.Gameplay.Objects.Gardening.SeedSpawnerUncommon2,1,1,1,1,1,0,0,5,0,0,0
+IslaParadiso,spawner,Sims3.Gameplay.Objects.Gardening.SeedSpawnerUncommon3,1,1,1,1,1,0,0,5,0,0,0
+IslaParadiso,spawner,Sims3.Gameplay.Objects.Spawners.InsectSpawner11,1,1,1,1,1,0,0,1,0,0,0
+IslaParadiso,spawner,Sims3.Gameplay.Objects.Spawners.InsectSpawner12,1,1,1,1,1,0,0,1,0,0,0
+IslaParadiso,spawner,Sims3.Gameplay.Objects.Spawners.InsectSpawner13,1,1,1,1,1,0,0,4,0,0,0
+IslaParadiso,spawner,Sims3.Gameplay.Objects.Spawners.InsectSpawner14,1,1,1,1,1,0,0,2,0,0,0
+IslaParadiso,spawner,Sims3.Gameplay.Objects.Spawners.InsectSpawner15,1,1,1,1,1,0,0,2,0,0,0
+IslaParadiso,spawner,Sims3.Gameplay.Objects.Spawners.InsectSpawner16,1,1,1,1,1,0,0,5,0,0,0
+IslaParadiso,spawner,Sims3.Gameplay.Objects.Spawners.InsectSpawner17,1,1,1,1,1,0,0,5,0,0,0
+IslaParadiso,spawner,Sims3.Gameplay.Objects.Spawners.InsectSpawner18,1,1,1,1,1,0,0,3,0,0,0
+IslaParadiso,spawner,Sims3.Gameplay.Objects.Spawners.InsectSpawner19,1,1,1,1,1,0,0,3,0,0,0
+IslaParadiso,spawner,Sims3.Gameplay.Objects.Spawners.InsectSpawner20,1,1,1,1,1,0,0,2,0,0,0
+IslaParadiso,spawner,Sims3.Gameplay.Objects.Spawners.InsectSpawner21,1,1,1,1,1,0,0,3,0,0,0
+IslaParadiso,spawner,Sims3.Gameplay.Objects.Spawners.InsectSpawner22,1,1,1,1,1,0,0,1,0,0,0
+IslaParadiso,spawner,Sims3.Gameplay.Objects.Spawners.InsectSpawner3,1,1,1,1,1,0,0,4,0,0,0
+IslaParadiso,spawner,Sims3.Gameplay.Objects.Spawners.InsectSpawner4,1,1,1,1,1,0,0,4,0,0,0
+IslaParadiso,spawner,Sims3.Gameplay.Objects.Spawners.InsectSpawner5,1,1,1,1,1,0,0,4,0,0,0
+IslaParadiso,spawner,Sims3.Gameplay.Objects.Spawners.InsectSpawner6,1,1,1,1,1,0,0,3,0,0,0
+IslaParadiso,spawner,Sims3.Gameplay.Objects.Spawners.InsectSpawner7,1,1,1,1,1,0,0,4,0,0,0
+IslaParadiso,spawner,Sims3.Gameplay.Objects.Spawners.InsectSpawner8,1,1,1,1,1,0,0,4,0,0,0
+IslaParadiso,spawner,Sims3.Gameplay.Objects.Spawners.InsectSpawner9,1,1,1,1,1,0,0,3,0,0,0
+IslaParadiso,spawner,Sims3.Gameplay.Objects.Spawners.InsectSpawnerMosquito,1,1,1,1,1,0,0,5,0,0,0
+IslaParadiso,spawner,Sims3.Gameplay.Objects.Spawners.MarineLifeSurfaceSpawner,1,1,1,1,1,0,0,6,0,0,0
+IslaParadiso,spawner,Sims3.Gameplay.Objects.Spawners.RockGemMetalSpawner10,1,1,1,1,1,0,0,1,0,0,0
+IslaParadiso,spawner,Sims3.Gameplay.Objects.Spawners.RockGemMetalSpawner12,1,1,1,1,1,0,0,4,0,0,0
+IslaParadiso,spawner,Sims3.Gameplay.Objects.Spawners.RockGemMetalSpawner13,1,1,1,1,1,0,0,4,0,0,0
+IslaParadiso,spawner,Sims3.Gameplay.Objects.Spawners.RockGemMetalSpawner14,1,1,1,1,1,0,0,4,0,0,0
+IslaParadiso,spawner,Sims3.Gameplay.Objects.Spawners.RockGemMetalSpawner15,1,1,1,1,1,0,0,4,0,0,0
+IslaParadiso,spawner,Sims3.Gameplay.Objects.Spawners.RockGemMetalSpawner16,1,1,1,1,1,0,0,5,0,0,0
+IslaParadiso,spawner,Sims3.Gameplay.Objects.Spawners.RockGemMetalSpawner17,1,1,1,1,1,0,0,1,0,0,0
+IslaParadiso,spawner,Sims3.Gameplay.Objects.Spawners.RockGemMetalSpawner4,1,1,1,1,1,0,0,6,0,0,0
+IslaParadiso,spawner,Sims3.Gameplay.Objects.Spawners.RockGemMetalSpawner5,1,1,1,1,1,0,0,3,0,0,0
+IslaParadiso,spawner,Sims3.Gameplay.Objects.Spawners.RockGemMetalSpawner6,1,1,1,1,1,0,0,3,0,0,0
+IslaParadiso,spawner,Sims3.Gameplay.Objects.Spawners.RockGemMetalSpawner7,1,1,1,1,1,0,0,5,0,0,0
+IslaParadiso,spawner,Sims3.Gameplay.Objects.Spawners.RockGemMetalSpawner8,1,1,1,1,1,0,0,4,0,0,0
+IslaParadiso,spawner,Sims3.Gameplay.Objects.Spawners.RockGemMetalSpawner9,1,1,1,1,1,0,0,1,0,0,0
+IslaParadiso,spawner,Sims3.Gameplay.Objects.Spawners.SeashellSpawner1,1,1,1,1,1,0,0,6,0,0,0
+IslaParadiso,spawner,Sims3.Gameplay.Objects.Spawners.SeashellSpawner2,1,1,1,1,1,0,0,1,0,0,0
+IslaParadiso,spawner,Sims3.Gameplay.Objects.Spawners.SeashellSpawner3,1,1,1,1,1,0,0,3,0,0,0
+IslaParadiso,spawner,Sims3.Gameplay.Objects.Spawners.SeashellSpawner6,1,1,1,1,1,0,0,1,0,0,0
+IslaParadiso,static-deco,NS:FenceChainLinkUrban_long,1,1,0,1,1,0,0,2,0,0,0
+IslaParadiso,static-deco,NS:FenceChainLinkUrbanPost,1,1,0,1,1,0,0,1,0,0,0
+IslaParadiso,static-deco,NS:Game Object,1,1,0,1,1,0,0,4,0,0,0
+IslaParadiso,static-deco,NS:giantStatueEP,1,1,0,1,1,0,0,1,0,0,0
+IslaParadiso,static-deco,NS:nbhFenceSplitrail,1,1,0,1,1,0,0,2,0,0,0
+IslaParadiso,static-deco,NS:nbhFenceSplitrailPost,1,1,0,1,1,0,0,2,0,0,0
+IslaParadiso,static-deco,NS:nbhGuardRailStraightLong,1,1,0,1,1,0,0,3,0,0,0
+IslaParadiso,static-deco,NS:nbhGuardRailStraightShort,1,1,0,1,1,0,0,3,0,0,0
+IslaParadiso,static-deco,NS:nbhPierPylons,1,1,0,1,1,0,0,1,0,0,0
+IslaParadiso,static-deco,NS:nbhRockBeachSmallA,1,1,0,1,1,0,0,1,0,0,0
+IslaParadiso,static-deco,NS:nbhRockBeachSmallC,1,1,0,1,1,0,0,1,0,0,0
+IslaParadiso,static-deco,NS:nbhWallStone_post,1,1,0,1,1,0,0,8,0,0,0
+IslaParadiso,static-deco,NS:RadioTower,1,1,0,1,0,0,0,1,0,0,0
+IslaParadiso,static-deco,NS:rockBeachEP10Version,1,1,0,1,1,0,0,28,0,0,0
+IslaParadiso,static-deco,NS:rockMountainLargeB,1,1,0,1,1,0,0,4,0,0,0
+IslaParadiso,static-deco,NS:rockMountainMediumA,1,1,0,1,1,0,0,2,0,0,0
+IslaParadiso,static-deco,NS:rockMountainMediumC,1,1,0,1,1,0,0,8,0,0,0
+IslaParadiso,static-deco,NS:rockMountainSmallA,1,1,0,1,1,0,0,6,0,0,0
+IslaParadiso,static-deco,NS:rockMountainSmallB,1,1,0,1,1,0,0,5,0,0,0
+IslaParadiso,static-deco,NS:rockMountainSmallC,1,1,0,1,1,0,0,7,0,0,0
+IslaParadiso,static-deco,NS:rockMountainXLarge,1,1,0,1,1,0,0,5,0,0,0
+IslaParadiso,static-deco,NS:signTraffic_crossing,1,1,0,1,1,0,0,13,0,0,0
+IslaParadiso,static-deco,NS:signTraffic_curvedLeft,1,1,0,1,1,0,0,5,0,0,0
+IslaParadiso,static-deco,NS:signTraffic_curvedRight,1,1,0,1,1,0,0,6,0,0,0
+IslaParadiso,static-deco,NS:signTraffic_curvedRoad,1,1,0,1,1,0,0,6,0,0,0
+IslaParadiso,static-deco,NS:signTraffic_schoolCrossing,1,1,0,1,1,0,0,2,0,0,0
+IslaParadiso,static-deco,NS:signTraffic_speed,1,1,0,1,1,0,0,7,0,0,0
+IslaParadiso,static-deco,NS:signTraffic_yield,1,1,0,1,1,0,0,6,0,0,0
+IslaParadiso,static-deco,NS:TerrainDistantEP,1,1,0,1,1,0,0,1,0,0,0
+IslaParadiso,static-deco,NS:wallRetainingVersion,1,1,0,1,1,0,0,13,0,0,0
+IslaParadiso,tree-batch,NS:?,0,0,0,1,0,0,1,145,0,0,3421
+IslaParadiso,tree-batch,NS:Tree – Oak – Small,0,0,0,1,0,0,1,2,0,0,2
+IslaParadiso,tree-batch,NS:treeFlossSilk,0,0,0,1,0,0,1,1,0,0,1
+IslaParadiso,tree-batch,NS:treePalmTropical,0,0,0,1,0,0,1,1,0,0,1
+IslaParadiso,tree-batch,NS:treeTropical,0,0,0,1,0,0,1,1,0,0,1

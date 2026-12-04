@@ -11196,6 +11196,42 @@
       "by": "alexvixell35-stack",
       "what": "bridgeguard (BridgeGuard.cs; first built as carseatbridge), contributor range, reserved by hand: free in source and registry",
       "at": "2026-12-02T16:00:00.000Z"
+    },
+    {
+      "id": "fixes-4255",
+      "kind": "fixes",
+      "from": 4255,
+      "to": 4258,
+      "by": "alexvixell35-stack",
+      "what": "dognospot, contributor (Dalexlol), approved on #841, reserved by hand",
+      "at": "2026-12-04T12:30:00.000Z"
+    },
+    {
+      "id": "fixes-5142",
+      "kind": "fixes",
+      "from": 5142,
+      "to": 5219,
+      "by": "alexvixell35-stack",
+      "what": "far-package block (FX-1, FS-5..FS-9, FO-4/FO-5, LZ-1, DT-1), contributor (Dalexlol), approved on #841, reserved by hand",
+      "at": "2026-12-04T12:30:00.000Z"
+    },
+    {
+      "id": "fixes-5272",
+      "kind": "fixes",
+      "from": 5272,
+      "to": 5299,
+      "by": "alexvixell35-stack",
+      "what": "far-package block continued (FX-1, FS-5..FS-9, FO-4/FO-5, LZ-1, DT-1), contributor (Dalexlol), approved on #841, reserved by hand",
+      "at": "2026-12-04T12:30:00.000Z"
+    },
+    {
+      "id": "fixes-5320",
+      "kind": "fixes",
+      "from": 5320,
+      "to": 5519,
+      "by": "alexvixell35-stack",
+      "what": "next contributor block; kCounterSlots to 5520 in his first PR that uses it, contributor (Dalexlol), approved on #841, reserved by hand",
+      "at": "2026-12-04T12:30:00.000Z"
     }
   ]
 }

@@ -234,6 +234,7 @@
 // until 2026-10-24 the asi came from native/ts3native/out/, which left an old build next to a job ini in Bin). The restored asi is
 // named from docs/data/builds.json; a WARN line says when it is not a release build. Windows-only by nature (TS3W.exe, taskkill).
 import { diskGate, sweepSaves } from './cleanup.ts';
+import { collectLoads } from './load-profile-collect.ts';
 import { backupGate } from './backup-docs.ts';
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -305,9 +306,8 @@ export function allowedCorrection(xml: string, allow: string[]): boolean {
   return lines.length > 0 && lines.every(l => res.some(r => r.test(l)));
 }
 import { EA_PACKAGE_LOCK } from '../dump-locks.ts';
-import { MARKER } from '../publish-public.ts';
+import { publishMessage, publishPlan, publishReason, spawnPublish } from './publish-bg.ts';
 import { clickLines, dumpHungGame, GUARD_MS, logTail, type ModeSnap, modeExit, modeSnap, noSafeButton, PKG_ABBA, pkgAbba } from './game-alive.ts';
-import { defaultBranch } from '../default-branch.ts';
 import { ATLAS_KIT_INI, selfCheck as atlasKitSelfCheck } from '../release/atlas-kit.ts';
 import { checkAtlasSet, install as atlasSetInstall, planLine as atlasSetPlan, selfCheck as atlasSetSelfCheck, setWorld, stage as atlasSetStage, stagedWorldPath, type AtlasSet } from './atlas-set.ts';
 import { BLOCKED as EXTRA_BLOCKED, extraAsiInstall, extraIni, extraLog, extraMarker, extraOwned, extraPending, extraSweep, strayAsi, INI_BAK, iniBackupRestore, iniBackupWrite, iniLine, selfCheck as extraAsiSelfCheck } from './extra-asi.ts';
@@ -322,6 +322,7 @@ import { checkLoop, ruleText, STOP_LINE, withRule, type Loop } from './repro-loo
 import { drift, driftLine, failMode, logCopy, parseReuse, readSwitches, REUSE_DEFAULTS, reproItems, restoreSwitches, reuseBlock, snapshot, stableKey, subTag, type Extra, type ReproItem, type ReuseOpts, type WorldSnap } from './session-reuse.ts';
 import { bySaveGain, COMBASE_KEPT, groupBySave, parseRewindMode, rewindRequireFail, SETTLE_S, queueRewind, REWIND_INI, rewindBlock, rewindGroups, rewindReady, rewindSession, rewindSummary, startLine, switchDiff } from './queue-rewind.ts';
 import { recordRefusals, REFUSALS } from './rewind-refusals.ts';
+import { packRefusals, planPacks, voidRest } from './spool.ts';
 import { EXE as REWIND_EXE, pidOf, REWIND_ON } from './rewind-smoke.ts';
 // rewind-spike.exe: false = missing, 'stale' = older than a source next to it (rewindReady refuses both)
 const rewindExe = (): boolean | 'stale' => !existsSync(REWIND_EXE) ? false : ['rewind-spike.cpp', 'rewind-toy.h', 'rewind-selftest.inl'].map(s => join(dirname(REWIND_EXE), '..', s)).some(s => existsSync(s) && statSync(s).mtimeMs > statSync(REWIND_EXE).mtimeMs) ? 'stale' : true;
@@ -354,6 +355,7 @@ const USER = process.env.TS3_USER ?? join(homedir(), 'Documents', 'Electronic Ar
 // next to the user folder (same volume, so moves are renames), outside Mods so the game never mounts it
 const CONTENT_STASH = process.env.TS3_CONTENT_STASH ?? join(dirname(USER), 'The Sims 3 content-stash');
 const CC_DIR = join(USER, 'Mods', 'Packages', 'cc-synth'); // ccSet packages while a job runs (manifest.json here = installed)
+const OPERATOR_AGENT_WAIT_S = process.env.TS3_AGENT_WAIT_S; // before the per-job default below
 const MOD_DIR = join(USER, 'Mods', 'Packages', 'mod-set'); // modSet packages while a job runs (manifest.json here = installed)
 const LIBRARY = join(USER, 'Library'), LOTS_MANIFEST = join(dirname(USER), 'The Sims 3 cc-lots.json'); // ccLots copies while a job runs
 const FIXES_STATE = join(process.env.LOCALAPPDATA ?? join(homedir(), '.local', 'share'), 'ts3-fixes', 'state.json');
@@ -415,9 +417,9 @@ const SRC_VERSION_RE = /#define TS3NATIVE_VERSION "(\d+\.\d+\.\d+(?!\d|-rftest)[
 function machineCols(tag: string) { return tag ? { head: ' machine |', sep: '---|', cell: (m: string) => ` ${m} |` } : { head: '', sep: '', cell: (_m: string) => '' }; }
 function machineField(tag: string): { machineTag?: string } { return tag ? { machineTag: tag } : {}; }
 type Job = { id: string; note?: string; asi: string; atlasSet?: AtlasSet; extraAsi?: { asi: string; ini?: Record<string, string | number>; logRequire?: Record<string, number>; logForbid?: Record<string, number>; sha256?: string }; ini?: Record<string, string | number | boolean>; fixes?: { install?: string[]; uninstall?: string[] };
-  save?: string; content?: string; ccSet?: string | string[]; ccLots?: string; modSet?: string; run: { repro?: string; saveReload?: string[]; script?: string[]; matrix?: string[]; soak?: { minutes: number; speed?: string }; menuMemory?: { waitS?: number; draws?: number };
+  save?: string; content?: string; ccSet?: string | string[]; ccLots?: string; clearUserDirs?: string[]; modSet?: string; run: { repro?: string; saveReload?: string[]; script?: string[]; matrix?: string[]; soak?: { minutes: number; speed?: string }; menuMemory?: { waitS?: number; draws?: number };
     profile?: { minutes: number; seed?: number; repro?: string; mainstack?: string; ab?: string; fixedwork?: number | boolean; abOnFirst?: boolean; slice?: number; taskstall?: number; routelockDiag?: boolean; inroom?: boolean; watchstalk?: boolean | 'worker'; livereads2?: boolean; f4b?: boolean; vres?: boolean; noEnv?: boolean; quitJobs?: boolean; envGuard?: boolean; travel?: string; loadWorld?: string }; routelock?: { minutes: number; speed?: string }; worldimage?: { captures: number; settleS?: number; gapS?: number; speed?: string }; age?: { days: number; checkpoint: number; keepAlive?: number | 'off'; save?: string }; rewindGames?: { n: number; profile: { minutes: number; seed?: number; fixesOn?: string; fixesOff?: string }; ab?: string } }; gameArgs?: string[]; launch?: 'direct' | 'menu'; defaultIni?: Record<string, string | number | boolean>; optionsIni?: Record<string, string | number | boolean>; s3ppIni?: Record<string, string | number | boolean>; s3ssToml?: Record<string, string | number | boolean>; apexProfiler?: boolean; apexToml?: Record<string, string | number | boolean>; dxvkConf?: Record<string, string | number | boolean>; d3d9Dll?: string; minCounters?: number; noiseCheck?: boolean; callSites?: boolean; releaseDefaults?: boolean; nativeRequire?: string; logRequire?: Record<string, number>; logForbid?: Record<string, number>; apexLogRequire?: Record<string, number>; apexLogForbid?: Record<string, number>; routingFailFast?: FailFast; earlyGates?: EarlyGate[]; report?: string[]; stopQueueOnFail?: boolean; crashHunt?: boolean; scriptErrorsMax?: number; scriptErrorsAllow?: string[]; scriptErrorsReport?: string[]; scriptErrorsReportBefore?: string; timeoutMin?: number; pin?: false | PinOpts;
-  saveMatrix?: { fixes?: 'all' | 'shipped' }; regexCases?: Record<string, { match: string[]; noMatch: string[] }>; fixesBuild?: string; fixesPackage?: string; iniBase?: string; dogfood?: boolean; pinReason?: string; rerunOf?: string; retryOf?: string; kcOf?: string; expectHang?: string; shadowCheck?: boolean; quitsGame?: boolean; skipIfMissing?: boolean; ourMods?: false; rewind?: false; rewindRequire?: 'snapshot' | 'rewind'; checkAt?: 'end' | Record<string, 'end'>; expectFail?: boolean; agentPackage?: string; probeTestSqueeze?: true };
+  saveMatrix?: { fixes?: 'all' | 'shipped' }; regexCases?: Record<string, { match: string[]; noMatch: string[] }>; fixesBuild?: string; loadProfile?: boolean; loadKind?: 'slide'; fixesPackage?: string; iniBase?: string; dogfood?: boolean; pinReason?: string; rerunOf?: string; retryOf?: string; kcOf?: string; expectHang?: string; shadowCheck?: boolean; quitsGame?: boolean; skipIfMissing?: boolean; ourMods?: false; rewind?: false; rewindRequire?: 'snapshot' | 'rewind'; checkAt?: 'end' | Record<string, 'end'>; expectFail?: boolean; agentPackage?: string; probeTestSqueeze?: true; pack?: string; packLoad?: string; packVoided?: string };
 
 function checkRegexCases(cases: Record<string, { match?: unknown; noMatch?: unknown }>, res: string[], at: string, requireAll = true) {
   if (requireAll) for (const re of res) if (!cases[re]) throw new Error(`${at}: regexCases has no case for /${re}/`);
@@ -442,7 +444,7 @@ function versionPinMiss(j: { asi?: string; logRequire?: Record<string, number> }
 }
 
 // every top-level job key queue.ts reads (Job type plus the optional extras); anything else is a typo or a profile key at the wrong level
-const JOB_KEYS = new Set(['id', 'atlasRequires', 'preflightGone', 'atlasSet', 'dogfood', 'quitsGame', 'note', 'expectHang', 'asi', 'ini', 'defaultIni', 'optionsIni', 's3ppIni', 's3ssToml', 'apexProfiler', 'apexToml', 'dxvkConf', 'd3d9Dll', 'gameArgs', 'launch', 'fixes', 'fixesBuild', 'fixesPackage', 'iniBase', 'scriptErrorsAllow', 'fixesRequire', 'save', 'content', 'ccSet', 'ccLots', 'modSet', 'callSites', 'run', 'saveMatrix', 'pin', 'pinReason', 'rerunOf', 'shadowCheck', 'timeoutMin', 'minCounters', 'nativeRequire', 'logRequire', 'logForbid', 'apexLogRequire', 'apexLogForbid', 'regexCases', 'noiseCheck', 'earlyGates', 'report', 'routingFailFast', 'scriptErrorsMax', 'scriptErrorsReport', 'scriptErrorsReportBefore', 'stopQueueOnFail', 'crashHunt', 'reuseSession', 'rewind', 'releaseDefaults', 'skipIfMissing', 'ourMods', 'agentArm', 'rewindRequire', 'checkAt', 'expectFail', 'agentPackage', 'extraAsi', 'probeTestSqueeze']);
+const JOB_KEYS = new Set(['id', 'pack', 'atlasRequires', 'preflightGone', 'atlasSet', 'dogfood', 'quitsGame', 'note', 'expectHang', 'asi', 'ini', 'defaultIni', 'optionsIni', 's3ppIni', 's3ssToml', 'apexProfiler', 'apexToml', 'dxvkConf', 'd3d9Dll', 'gameArgs', 'launch', 'fixes', 'fixesBuild', 'fixesPackage', 'iniBase', 'scriptErrorsAllow', 'fixesRequire', 'save', 'content', 'ccSet', 'ccLots', 'clearUserDirs', 'modSet', 'callSites', 'run', 'saveMatrix', 'pin', 'pinReason', 'rerunOf', 'shadowCheck', 'timeoutMin', 'minCounters', 'nativeRequire', 'logRequire', 'logForbid', 'apexLogRequire', 'apexLogForbid', 'regexCases', 'noiseCheck', 'earlyGates', 'report', 'routingFailFast', 'scriptErrorsMax', 'scriptErrorsReport', 'scriptErrorsReportBefore', 'stopQueueOnFail', 'crashHunt', 'reuseSession', 'rewind', 'releaseDefaults', 'skipIfMissing', 'ourMods', 'agentArm', 'rewindRequire', 'checkAt', 'expectFail', 'agentPackage', 'extraAsi', 'probeTestSqueeze', 'loadProfile', 'loadKind', 'holderWaive']); // holderWaive: read by boundless-atlas tools/holder-coverage.ts only
 // ---- vanilla mode (docs/236): what a job may not ask for without ts3native/ts3fixes, and the checks the row names as N/A
 // results md cell: at most `max` chars, cut at an item boundary (", " / "; " / "<br>") and marked, never inside a number
 // (docs/277 §1: the cut at 400 turned aut_l0_pairn_hh 397 / 3163 into "3" / "316"; full values stay in the jsonl row)
@@ -677,6 +679,8 @@ export function parseQueue(json: unknown): Job[] {
     if (j.run.routelock?.speed && !['normal', 'fast', 'ultra'].includes(j.run.routelock.speed)) throw new Error(`${at}: run.routelock.speed must be normal, fast or ultra`);
     if (j.run.menuMemory && j.save && j.save !== 'menu') throw new Error(`${at}: menuMemory runs at the menu, set save "menu" or leave it out`);
     if (!j.save && !j.run.repro && !j.run.menuMemory) throw new Error(`${at}: save is required (a save name or "menu")`);
+    if (j.loadProfile !== undefined && typeof j.loadProfile !== 'boolean') throw new Error(`${at}: loadProfile must be true or false`);
+    if (j.loadKind !== undefined && (j.loadKind !== 'slide' || j.loadProfile !== true)) throw new Error(`${at}: loadKind must be "slide" and needs loadProfile: true`); // row kind in load-profile-collect.ts
     if (j.skipIfMissing !== undefined && !(j.skipIfMissing === true && j.fixes?.install?.length)) throw new Error(`${at}: skipIfMissing must be true and needs fixes.install`);
     if (j.noiseCheck !== undefined && typeof j.noiseCheck !== 'boolean') throw new Error(`${at}: noiseCheck must be true or false`);
     if (j.callSites !== undefined && typeof j.callSites !== 'boolean') throw new Error(`${at}: callSites must be true or false`);
@@ -726,6 +730,7 @@ export function parseQueue(json: unknown): Job[] {
     const ccDir = (x: unknown) => typeof x === 'string' && /^game-copy\/cc-synth\/[\w.-]+$/.test(x);
     if (j.ccSet !== undefined && !(ccDir(j.ccSet) || (Array.isArray(j.ccSet) && j.ccSet.length && j.ccSet.every(ccDir) && new Set(j.ccSet.map(x => basename(x))).size === j.ccSet.length))) throw new Error(`${at}: ccSet must be "game-copy/cc-synth/<set>" (a tools/cc-gen.ts output dir) or a list of distinct ones`);
     if (j.ccLots !== undefined && !ccDir(j.ccLots)) throw new Error(`${at}: ccLots must be "game-copy/cc-synth/<dir>" (a tools/cc-lot-gen.ts output dir)`);
+    if (j.clearUserDirs !== undefined && !(Array.isArray(j.clearUserDirs) && j.clearUserDirs.length && j.clearUserDirs.every(d => USER_DIR_RE.test(d)))) throw new Error(`${at}: clearUserDirs must be a non-empty list of "ts3native/<dir>" paths under the Sims 3 user folder`);
     if (j.modSet !== undefined && !(typeof j.modSet === 'string' && MOD_SET_RE.test(j.modSet))) throw new Error(`${at}: modSet must be "game-copy/mod-sets/<set>" (a tools/mod-set.ts output dir)`);
     if (j.atlasSet !== undefined) checkAtlasSet(j.atlasSet, at);
     if (j.content !== undefined && !Object.hasOwn(CONTENT, j.content)) throw new Error(`${at}: content must be one of ${Object.keys(CONTENT).join(', ')}`);
@@ -734,6 +739,10 @@ export function parseQueue(json: unknown): Job[] {
     try { pinConfig(j.pin); } catch (e) { throw new Error(`${at}: pin: ${(e as Error).message}`); }
     if (j.reuseSession === undefined && !Array.isArray(json) && (json as any).reuseSession !== undefined) j.reuseSession = (json as any).reuseSession; // queue-level default
     parseReuse(j.reuseSession, `${at}: reuseSession`);
+    if (j.pack !== undefined) { // docs/906 §5: short independent fix-check jobs only; spool.ts packRefusals is the list (preflight FAILs it too)
+      if (typeof j.pack !== 'string' || !/^[\w.-]+$/.test(j.pack)) throw new Error(`${at}: pack must be a group name [A-Za-z0-9_.-]`);
+      const why = packRefusals(j); if (why.length) throw new Error(`${at}: pack refuses: ${why.join('; ')}`);
+    }
     if (j.rewind !== undefined && j.rewind !== false) throw new Error(`${at}: rewind must be false (opt-out; the queue-level "rewind": "auto" turns it on)`);
     if (j.run.rewindGames !== undefined) checkRewindGames(j, at);
     if (j.run.profile?.repros !== undefined) {
@@ -861,7 +870,8 @@ export const releaseDefaults = (j: Job) => !!j.releaseDefaults || /ts3native\.as
 // 11-18), same in every arm; no Sim effect (resource system). A job's own PkgLock keys win (pkg-abba proof's Mode 0 arm)
 // docs/135 keep-crash-logging (2026-11-20: the thread-census bp job, releaseDefaults, died 0xC0000096 with no fault record):
 // [CrashReport] Enabled=1 in every job, release-defaults jobs too (crash-time report only, no game-path cost); a job's own key wins
-export const lightIni = (j: Job): Record<string, number> => j.run.worldimage ? {} : releaseDefaults(j) ? { 'CrashReport.Enabled': 1 }
+// docs/284 §8 (12-04): DxDiagCache is a release default now, so release-defaults jobs get it too (a job's own key wins, e.g. the off arm's 0)
+export const lightIni = (j: Job): Record<string, number> => j.run.worldimage ? {} : releaseDefaults(j) ? { 'CrashReport.Enabled': 1, 'Startup.DxDiagCache': 1 }
   : { 'CrashReport.Enabled': 1, 'CrashForensics.Light': 1, 'Startup.DxDiagCache': 1, 'PkgLock.Mode': 1, 'PkgLock.Detect': 1 };
 // docs/279 "Dogfood" (Rodney 2026-11-18): every correctness job (not a timing job) runs the v0.3.0 release-candidate ON set:
 // tools/harness/dogfood.json (tools/release/dogfood.ts: the keys where that set differs from the repo ini) under the job's own ini.
@@ -877,7 +887,9 @@ export const dogfoodIni = (j: Job) => (dogfoodOn(j) ? DOGFOOD!.ini : {});
 // the row's base (natural-hits.ts counts runs per base)
 export const rowBase = (j: Job) => (j.ourMods === false ? 'none' : dogfoodOn(j) ? `dogfood ${DOGFOOD!.id}${j.iniBase ? ` over ${j.iniBase}` : ''}` : j.iniBase ? `iniBase ${j.iniBase}` : releaseDefaults(j) ? 'release' : 'repo');
 // the ini overrides a row records (job ini + the coverage key + Light; worldimage's filled-in paths stay out of the row)
-export const rowIni = (j: Job) => (j.ourMods === false ? {} : { ...callSitesIni(j), ...dogfoodIni(j), ...lightIni(j), ...j.ini }); // no ts3native: no ini tools
+// docs/371 §6: `loadProfile: true` turns the [LoadProfile] timeline on (default off; a job's own ini key wins)
+export const loadProfileIni = (j: Job): Record<string, number> => (j.loadProfile === true ? { 'LoadProfile.On': 1 } : {});
+export const rowIni = (j: Job) => (j.ourMods === false ? {} : { ...callSitesIni(j), ...dogfoodIni(j), ...lightIni(j), ...loadProfileIni(j), ...j.ini }); // no ts3native: no ini tools
 const captureAbs = (ini: Job['ini']) => ini?.['MonoJit.CaptureFile'] ? { ...ini, 'MonoJit.CaptureFile': resolve(ROOT, String(ini['MonoJit.CaptureFile'])) } : ini;  // the game's cwd is Bin
 export const jobIni = (j: Job): Record<string, string | number | boolean> | undefined => !j.run.worldimage ? captureAbs(Object.keys(rowIni(j)).length ? rowIni(j) : j.ini)
   : { 'WorldImage.OutDir': join(GAME_COPY, 'worldimage'), 'WorldImage.Helper': join(ROOT, 'native', 'worldimage', 'out', 'worldimage.exe'), ...j.ini,
@@ -948,6 +960,13 @@ export const ccPlan = (set: string | string[], root = ROOT) => typeof set === 's
   : { dir: join(root, 'game-copy', 'cc-synth'), files: set.flatMap(s => ccSetFiles(join(root, s)).map(f => `${basename(s)}/${f}`)) };
 const ccSetReady = (set: string | string[]) => [set].flat().every(s => existsSync(join(ROOT, s)) && ccSetFiles(join(ROOT, s)).length > 0);
 const lotFiles = (dir: string) => readdirSync(dir).filter(f => /^ebf_0x[0-9a-f]{16}\.package$/i.test(f)).sort();
+// clearUserDirs: delete the files (not folders) of ts3native/<dir> under the user folder before launch (e.g. the clouded born skip lists, docs/370 14)
+const USER_DIR_RE = /^ts3native\/(?!.*\.\.)[\w-]+(\/[\w-]+)*$/;
+export const clearUserDirs = (dirs: string[], user = USER): number => {
+  let n = 0;
+  for (const d of dirs) { const p = join(user, ...d.split('/')); let names: string[] = []; try { names = readdirSync(p, { withFileTypes: true }).filter(e => e.isFile()).map(e => e.name); } catch { continue; } for (const f of names) { rmSync(join(p, f)); n++; } }
+  return n;
+};
 // ccLots: manifest first, then copies; refuses when a manifest exists or a Library file of the same name exists
 export function installLots(dir: string, lib = LIBRARY, manifest = LOTS_MANIFEST): string[] {
   if (existsSync(manifest)) throw new Error(`ccLots manifest exists: ${manifest} (run --restore-content)`);
@@ -1580,58 +1599,22 @@ export function crashStop(crashed: boolean, earlierCrashesOfJob: number, prevCra
   return '';
 }
 
-// End-of-queue public sync (Rodney 2026-11-08): after Bin restore and results, publish-public.ts sync --if-behind pushes master
-// to the public repo when it moved (it decides itself: marker probe-out/publish-public-last.json, min gap 60 min). Needs a token,
-// off with --no-publish or TS3_NO_PUBLISH=1, never on a --dry-run; a failure never fails the queue (publish: FAILED + probe-out/queue/publish-failed).
-function publishPlan(env: Record<string, string | undefined>, noPublishFlag: boolean, dryRun: boolean): { run: boolean; why: string; token: string } {
-  const token = env.PERSONAL_GITHUB_TOKEN || env.GH_TOKEN || '';
-  if (dryRun) return { run: false, why: 'dry run', token };
-  if (noPublishFlag || env.TS3_NO_PUBLISH === '1') return { run: false, why: 'opted out (--no-publish / TS3_NO_PUBLISH=1)', token };
-  if (!token) return { run: false, why: 'no GH_TOKEN / PERSONAL_GITHUB_TOKEN', token };
-  return { run: true, why: '', token };
-}
-function publishMessage(sha: string, queueName: string, subjects: string[], cap = 30): string {
-  const more = subjects.length - cap;
-  return `\u{1F4DD} Sync: local master ${sha} after queue ${queueName}\n\n${subjects.slice(0, cap).map(x => `- ${x}`).join('\n')}${more > 0 ? `\n- ... and ${more} more` : ''}\n`;
-}
-// the cause is gh's/git's own stderr on the row after "Command failed: <cmd>" (2026-11-17: only that first row was kept)
-function publishReason(rows: string[]): string {
-  const at = Math.max(rows.findIndex(l => /^publish-public:/.test(l)), 0);
-  return (rows.slice(at, at + 2).join(' | ').replace(/^publish-public: /, '') || 'unknown').slice(0, 400);
-}
+// End-of-queue public sync (Rodney 2026-11-08, non-blocking since 2026-12-04): publish-bg.ts runs detached, one at a time, the next
+// queue starts at once; a failure never fails the queue (probe-out/queue/publish-failed + publish-bg.log, shown by track.ts status).
 function publishAtEnd(queueName: string): void {
   const plan = publishPlan(process.env, !!values['no-publish'], !!values['dry-run']);
-  const failed = join(OUT, 'publish-failed');
   if (!plan.run) { log(`publish: skipped: ${plan.why}`); return; }
-  try {
-    const git = (...a: string[]) => execFileSync('git', a, { windowsHide: true, cwd: ROOT, encoding: 'utf8', timeout: 30000 }).trim();
-    const MAIN = defaultBranch(ROOT);
-    const sha = git('rev-parse', '--short=8', MAIN);
-    let subjects: string[] = [];
-    try {
-      const m = JSON.parse(readFileSync(MARKER, 'utf8'));
-      subjects = git('log', '--format=%s', '-n', '200', `${m.sha}..${MAIN}`).split(/\r?\n/).filter(Boolean);
-    } catch { subjects = git('log', '--format=%s', '-n', '20', MAIN).split(/\r?\n/).filter(Boolean); }
-    const msg = join(OUT, 'publish-message.txt');
-    writeFileSync(msg, publishMessage(sha, queueName, subjects));
-    const out = execFileSync(process.execPath, [join(ROOT, 'tools', 'publish-public.ts'), 'sync', '--if-behind', '--yes', '--message-file', msg],
-      { windowsHide: true, cwd: ROOT, encoding: 'utf8', timeout: 15 * 60000, killSignal: 'SIGKILL', env: { ...process.env, GH_TOKEN: plan.token, GIT_TERMINAL_PROMPT: '0', GCM_INTERACTIVE: 'never' }, stdio: ['ignore', 'pipe', 'pipe'] });
-    const lines = out.split(/\r?\n/).filter(Boolean);
-    log(`publish: ${lines.find(l => /^publish-public: /.test(l))?.replace(/^publish-public: /, '') ?? lines.pop() ?? 'done'}${/^done$/m.test(out) ? ' (synced)' : ''}`);
-    rmSync(failed, { force: true });
-  } catch (e: any) {
-    const text = `${e?.stderr ?? ''}\n${e?.message ?? e}`.split(plan.token).join('<token>');
-    const rows = text.split(/\r?\n/).filter(Boolean);
-    const reason = publishReason(rows);
-    log(`publish: FAILED: ${reason}`);
-    try { writeFileSync(failed, `${new Date().toISOString()} ${reason}\n`); } catch { /* best effort */ }
-  }
+  try { log(`publish: started in the background (pid ${spawnPublish(ROOT, queueName)}, log probe-out/queue/publish-bg.log)`); }
+  catch (e: any) { log(`publish: FAILED to start: ${e?.message ?? e}`); }
 }
+
+// copy into a folder that may not exist yet (2026-12-04: a fresh worktree has no build/, the agentPackage copy died with ENOENT mid-queue)
+export function copyInto(src: string, dest: string): void { mkdirSync(dirname(dest), { recursive: true }); copyFileSync(src, dest); }
 
 // Preflight (2026-11-30, before the game is touched, --dry-run too): game-copy junction in a worktree, every pinned build file, every repro id.
 // One line per problem, the whole queue refused up front (a worktree without its junction failed job by job: "asi missing: game-copy/ts3native.asi.x").
 export const PIN_FILE_KEYS = ['asi', 'iniBase', 'fixesPackage', 'agentPackage', 'd3d9Dll', 'defaultIni', 'optionsIni', 's3ppIni'] as const;
-export function preflightProblems(jobs: Job[], o: { root: string; mainRoot: string; exists: (p: string) => boolean; link: (target: string, path: string) => void; reproIds: (j: Job) => string[]; knownRepros: Set<string>; log?: (m: string) => void }): string[] {
+export function preflightProblems(jobs: Job[], o: { root: string; mainRoot: string; exists: (p: string) => boolean; link: (target: string, path: string) => void; modSetProblem?: (dir: string) => string; reproIds: (j: Job) => string[]; knownRepros: Set<string>; log?: (m: string) => void }): string[] {
   const out: string[] = [], gc = resolve(o.root, 'game-copy'), mainGc = resolve(o.mainRoot, 'game-copy');
   if (!o.exists(gc)) {
     if (resolve(o.root) !== resolve(o.mainRoot) && o.exists(mainGc)) { try { o.link(mainGc, gc); o.log?.(`preflight: game-copy junction created: ${gc} -> ${mainGc}`); } catch (e: any) { out.push(`game-copy missing in ${o.root} and the junction to ${mainGc} failed: ${e.message}`); } }
@@ -1641,6 +1624,7 @@ export function preflightProblems(jobs: Job[], o: { root: string; mainRoot: stri
     const pins: [string, unknown][] = PIN_FILE_KEYS.filter(k => !(k === 'asi' && j.asi === 'tested')).map(k => [k, (j as any)[k]]);
     pins.push(['extraAsi.asi', j.extraAsi?.asi]);
     for (const [k, v] of pins) if (typeof v === 'string' && v && !o.exists(resolve(o.root, v))) out.push(`${j.id}: ${k} missing: ${v}`);
+    if (j.modSet && o.modSetProblem) { const m = o.modSetProblem(resolve(o.root, j.modSet)); if (m) out.push(`${j.id}: modSet ${m}`); }
     for (const id of o.reproIds(j)) if (!o.knownRepros.has(id)) out.push(`${j.id}: repro ${id} not in tools/harness/repros.json`);
   }
   return out;
@@ -1660,6 +1644,12 @@ if (values['self-check']) {
     assert.deepEqual(bare, ['j: asi missing: game-copy/ts3native.asi.npm671-1129a', 'j: iniBase missing: game-copy/x.ini', 'j: repro nope not in tools/harness/repros.json']);
     assert.match(preflightProblems([mk({})], o('/other', new Set()))[0], /^game-copy missing in /);
     assert.deepEqual(preflightProblems([mk({ asi: 'tested' })], o('/main', new Set(have))), [], 'tested asi is not a path');
+    // modSet whose set.json is missing: refused up front, not at the job
+    assert.deepEqual(preflightProblems([mk({ modSet: 'game-copy/mod-sets/x' })], { ...o('/main', new Set(have)), modSetProblem: d => `no ${norm(d)}/set.json` }), ['j: modSet no /main/game-copy/mod-sets/x/set.json']);
+    assert.deepEqual(preflightProblems([mk({ modSet: 'game-copy/mod-sets/x' })], { ...o('/main', new Set(have)), modSetProblem: () => '' }), []);
+    { // copyInto creates the missing folder (build	s3agent.package ENOENT, 2026-12-04)
+      const d = mkdtempSync(join(tmpdir(), 'q-copyinto-')); try { writeFileSync(join(d, 's'), 'x'); copyInto(join(d, 's'), join(d, 'build', 'sub', 'ts3agent.package')); assert.equal(readFileSync(join(d, 'build', 'sub', 'ts3agent.package'), 'utf8'), 'x'); } finally { rmSync(d, { recursive: true, force: true }); }
+    }
   }
   { // keep-crash-logging: log, bridge logs, Apex crash file, new ScriptError xml kept; old ones and missing sources skipped
     const d = mkdtempSync(join(tmpdir(), 'q-crashkeep-')), bin = join(d, 'bin'), user = join(d, 'user'), ap = join(user, 'Apex Radiance');
@@ -1750,6 +1740,10 @@ if (values['self-check']) {
   const rq = parseQueue({ reuseSession: { maxJobs: 3 }, jobs: [{ id: 'r1', asi: 'tested', save: 'S', run: { profile: { minutes: 5, repros: ['a', { id: 'b', minutes: 3, nativeRequire: 'x>=1' }] } } },
     { id: 'r2', asi: 'tested', save: 'S', reuseSession: false, run: { profile: { minutes: 5 } } }] });
   assert.deepEqual(rq[0].reuseSession, { maxJobs: 3 }); assert.equal(rq[1].reuseSession, false);
+  // docs/906 §5: pack = a group name on short fix-check jobs; a forbidden kind refuses the queue
+  assert.equal(parseQueue([{ id: 'pk1', asi: 'tested', save: 'S', noiseCheck: false, pack: 'g', run: { profile: { minutes: 5, repro: 'fire-greet-lockout' } } }])[0].pack, 'g');
+  for (const [x, re] of [[{ pack: 'g', run: { profile: { minutes: 5, repro: 'fire-greet-lockout' } } }, /pack refuses: timing job/], [{ pack: 'g', noiseCheck: false, loadProfile: true, run: { profile: { minutes: 5, repro: 'fire-greet-lockout' } } }, /pack refuses: loadProfile/],
+    [{ pack: 'a b', noiseCheck: false, run: { profile: { minutes: 5, repro: 'fire-greet-lockout' } } }, /pack must be a group name/]] as [any, RegExp][]) assert.throws(() => parseQueue([{ id: 'pk2', asi: 'tested', save: 'S', ...x }]), re);
   for (const [j, re] of [[{ reuseSession: { maxJobs: 0 }, run: { profile: { minutes: 5 } } }, /maxJobs/], [{ run: { profile: { minutes: 5, repros: [] } } }, /non-empty/],
     [{ run: { profile: { minutes: 5, repros: ['a', 'a'] } } }, /twice/], [{ run: { profile: { minutes: 5, repro: 'x', repros: ['a'] } } }, /takes no profile.repro/],
     [{ run: { profile: { minutes: 5, ab: 'gohome', repros: ['a'] } } }, /takes no profile.ab/], [{ run: { profile: { minutes: 5, fixedwork: 8 } } }, /fixedwork must be/], [{ run: { profile: { minutes: 5, ab: 'fwnull', fixedwork: 0 } } }, /fixedwork must be/], [{ run: { profile: { minutes: 5, repros: [{ id: 'a', fixesRequire: 'x=>1' }] } } }, /./]] as [any, RegExp][])
@@ -1868,8 +1862,8 @@ if (values['self-check']) {
     assert.deepEqual(jobIni(pj({})), { 'CrashReport.Enabled': 1, 'CrashForensics.Light': 1, 'Startup.DxDiagCache': 1, 'PkgLock.Mode': 1, 'PkgLock.Detect': 1 }, 'docs/67 §18: timing jobs get Light too');
     assert.deepEqual(rowIni(pj({ ini: { 'CrashForensics.Light': 0, 'Startup.DxDiagCache': 0 } })), { 'CrashForensics.Light': 0, 'Startup.DxDiagCache': 0, 'PkgLock.Mode': 1, 'PkgLock.Detect': 1, 'CrashReport.Enabled': 1 }, 'a job can drop them');
     assert.deepEqual(rowIni(pj({ ini: { 'PkgLock.Mode': 0, 'PkgLock.ReproWiden': 50 } }))['PkgLock.Mode'], 0, 'the pkg-abba off arm keeps Mode 0');
-    assert.deepEqual(rowIni(pj({ releaseDefaults: true })), { 'CrashReport.Enabled': 1 }, 'release tests run the shipped ini, only the crash report on (no PkgLock overlay)');
-    assert.deepEqual(rowIni(pj({ releaseDefaults: true, ini: { 'CrashReport.Enabled': 0 } })), { 'CrashReport.Enabled': 0 }, 'a job can still drop the crash report');
+    assert.deepEqual(rowIni(pj({ releaseDefaults: true })), { 'CrashReport.Enabled': 1, 'Startup.DxDiagCache': 1 }, 'release tests run the shipped ini, crash report + DxDiagCache (release default since 12-04) on (no PkgLock overlay)');
+    assert.deepEqual(rowIni(pj({ releaseDefaults: true, ini: { 'CrashReport.Enabled': 0 } })), { 'CrashReport.Enabled': 0, 'Startup.DxDiagCache': 1 }, 'a job can still drop the crash report');
     // docs/279 "Dogfood": correctness jobs only, job keys win, no own iniBase, opt-out
     const nc = (o: object) => pj({ noiseCheck: false, ...o });
     assert.equal(isTimingJob(pj({})), true); assert.equal(dogfoodOn(pj({})), false, 'timing jobs keep master defaults');
@@ -1883,8 +1877,8 @@ if (values['self-check']) {
       for (const k of Object.keys(DOGFOOD.ini)) assert.equal(rowIni(nc({ ini: { [k]: 42 } }))[k], 42, 'the job (an A/B arm) sets its own value');
     }
     assert.throws(() => parseQueue([{ id: 'd', asi: 'tested', save: 'S', dogfood: 1, run: { soak: { minutes: 1 } } }]), /dogfood must be true or false/);
-    assert.deepEqual(jobIni(pj({ asi: 'game-copy/ts3native.asi.rel015' })), { 'CrashReport.Enabled': 1 }, 'release asi: shipped ini plus the crash report');
-    assert.deepEqual(jobIni(cj({ releaseDefaults: true })), { 'ProbeSnap.CallSites': 1, 'CrashReport.Enabled': 1 }, 'releaseDefaults: no Light, crash report on');
+    assert.deepEqual(jobIni(pj({ asi: 'game-copy/ts3native.asi.rel015' })), { 'CrashReport.Enabled': 1, 'Startup.DxDiagCache': 1 }, 'release asi: shipped ini plus the crash report');
+    assert.deepEqual(jobIni(cj({ releaseDefaults: true })), { 'ProbeSnap.CallSites': 1, 'CrashReport.Enabled': 1, 'Startup.DxDiagCache': 1 }, 'releaseDefaults: no Light, crash report on');
     assert.throws(() => cj({ releaseDefaults: 1 }), /releaseDefaults/);
     assert.throws(() => cj({ callSites: 1 }), /callSites/);
   }
@@ -2228,6 +2222,19 @@ if (values['self-check']) {
     ['WARN pair bp-d-offfirst / bp-d-onfirst differ in profiler tools: profOpts {"stages":false} vs - (cost known? else not comparable)']);
   assert.deepEqual(pairWarnings(parseQueue([pj('bp-e-off-1', { fixesOff: 'a' }), pj('bp-e-on-1', { fixesOff: 'b' })])), []);
   assert.throws(() => parseQueue([{ ...pj('n'), noiseCheck: 'no' }]), /noiseCheck/);
+{ // docs/371 §6: [LoadProfile] is opt-in per job, never injected by default
+  const lp = (x: any) => parseQueue([{ ...pj('n'), ...x }])[0];
+  assert.deepEqual(loadProfileIni(lp({})), {}, 'default: no [LoadProfile] key');
+  assert.equal(rowIni(lp({}))['LoadProfile.On'], undefined);
+  assert.equal(rowIni(lp({ loadProfile: true }))['LoadProfile.On'], 1);
+  assert.equal(rowIni(lp({ loadProfile: false }))['LoadProfile.On'], undefined);
+  assert.equal(rowIni(lp({ loadProfile: true, ini: { 'LoadProfile.On': 0 } }))['LoadProfile.On'], 0, 'the job ini wins');
+  assert.equal(rowIni({ ...lp({ loadProfile: true }), ourMods: false }).hasOwnProperty('LoadProfile.On'), false);
+  assert.throws(() => lp({ loadProfile: 'yes' }), /loadProfile must be true or false/);
+  assert.equal(lp({ loadProfile: true, loadKind: 'slide' }).loadKind, 'slide');
+  assert.throws(() => lp({ loadKind: 'slide' }), /needs loadProfile: true/);
+  assert.throws(() => lp({ loadProfile: true, loadKind: 'reload' }), /loadKind must be "slide"/);
+}
   assert.throws(() => parseQueue([{ id: 'v', asi: 'x', save: 'S', nativeRequire: 'a=>1', run: { soak: { minutes: 1 } } }]), /not name/);
   // saveMatrix: release mode reaches save-matrix.ts; the release queue's rel-matrix jobs use it
   assert.equal(parseQueue([{ id: 'm', asi: 'x', save: 'S', run: { matrix: [] }, saveMatrix: { fixes: 'shipped' } }])[0].saveMatrix?.fixes, 'shipped'); // -> --fixes shipped (--dry-run shows it)
@@ -2587,6 +2594,12 @@ if (values['self-check']) {
   assert.ok(existsSync(join(mdir, 'Buzz_MoarInteractions.package')) && existsSync(join(mset, 'set.json')) && !existsSync(join(mset, 'Buzz_MoarInteractions.package')), 'moved, set.json kept');
   assert.deepEqual(restoreContent(mdir), { restored: 2, problems: [] });
   assert.ok(!existsSync(mdir) && ccSetFiles(mset).length === 2, 'back in the set, Mods/Packages/mod-set gone');
+  // clearUserDirs: files of the named dir go, a sibling dir and a subfolder stay, bad paths are refused
+  const ud = join(tmp, 'user'); mkdirSync(join(ud, 'ts3native/lw/clouded/skip/sub'), { recursive: true }); mkdirSync(join(ud, 'ts3native/lw/other'), { recursive: true });
+  writeFileSync(join(ud, 'ts3native/lw/clouded/skip/a.world.txt'), 'x'); writeFileSync(join(ud, 'ts3native/lw/other/keep.txt'), 'x');
+  assert.equal(clearUserDirs(['ts3native/lw/clouded/skip', 'ts3native/lw/none'], ud), 1);
+  assert.ok(!existsSync(join(ud, 'ts3native/lw/clouded/skip/a.world.txt')) && existsSync(join(ud, 'ts3native/lw/other/keep.txt')) && existsSync(join(ud, 'ts3native/lw/clouded/skip/sub')));
+  assert.ok(USER_DIR_RE.test('ts3native/lw/clouded/skip') && !USER_DIR_RE.test('ts3native/../Saves') && !USER_DIR_RE.test('Saves') && !USER_DIR_RE.test('/ts3native/x'));
   // ccLots: copies in, a player's own Library lot untouched, removed after; a changed copy is kept
   const lots = join(tmp, 'lots'), lib = join(tmp, 'Library'), lm = join(tmp, 'cc-lots.json'), lotA = 'ebf_0x00000000000000aa.package';
   mkdirSync(lots, { recursive: true }); mkdirSync(lib, { recursive: true });
@@ -2941,7 +2954,7 @@ const fixesSrc = (j: Job) => (j.fixesPackage ? resolve(ROOT, j.fixesPackage) : F
 // after cycle.ts --restart (installs build/ts3fixes.package): the job's shipped package instead; the next restart puts build/ back
 const installFixesPackage = (j: Job) => {
   if (!j.fixesPackage) return;
-  copyFileSync(fixesSrc(j), FIXES_INST);
+  copyInto(fixesSrc(j), FIXES_INST);
   rmSync(join(USER, 'scriptCache.package'), { force: true });
 };
 const LOG = join(BIN, 'ts3native.log');
@@ -2960,8 +2973,10 @@ function binApex(): string {
   return apexAsiLabel(existsSync(p) ? createHash('sha256').update(readFileSync(p)).digest('hex') : null, fork);
 }
 // docs/170: jobs with the same key need the same game start (what is written before the launch); reuseOf null = reuse off
-const reuseOf = (j: Job): ReuseOpts | null => parseReuse(j.reuseSession);
-const keyOf = (j: Job) => stableKey({ asi: asiPath(j), sha: sha(asiPath(j)), ini: jobIni(j) ?? {}, fixes: j.fixes ?? null, fixesPackage: j.fixesPackage ?? null, save: saveFile(saveOf(j) ?? ''), ...(isDirect(j) ? { launch: 'direct' } : {}), content: j.content ?? 'as-is', ccSet: j.ccSet ?? null, ccLots: j.ccLots ?? null, modSet: j.modSet ?? null,
+// docs/906 §5: a packed job (packLoad set by planPacks) reuses its load; a FAIL ends the session (fresh load for the rest), never the queue
+const PACK_REUSE: ReuseOpts = { ...REUSE_DEFAULTS, maxJobs: 25, onFail: 'restart' };
+const reuseOf = (j: Job): ReuseOpts | null => parseReuse(j.reuseSession) ?? (j.packLoad ? PACK_REUSE : null);
+const keyOf = (j: Job) => stableKey({ ...(j.packLoad ? { packLoad: j.packLoad } : {}), asi: asiPath(j), sha: sha(asiPath(j)), ini: jobIni(j) ?? {}, fixes: j.fixes ?? null, fixesPackage: j.fixesPackage ?? null, save: saveFile(saveOf(j) ?? ''), ...(isDirect(j) ? { launch: 'direct' } : {}), content: j.content ?? 'as-is', ccSet: j.ccSet ?? null, ccLots: j.ccLots ?? null, modSet: j.modSet ?? null,
   gameArgs: j.gameArgs ?? [], defaultIni: j.defaultIni ?? null, optionsIni: j.optionsIni ?? null, s3ppIni: j.s3ppIni ?? null, s3ssToml: j.s3ssToml ?? null, apexProfiler: j.apexProfiler ?? false, apexToml: j.apexToml ?? null, dxvkConf: j.dxvkConf ?? null, d3d9Dll: j.d3d9Dll ?? null, pin: pinConfig(j.pin) ?? null, ...(j.extraAsi ? { extraAsi: j.extraAsi, extraAsiSha: sha(resolve(ROOT, j.extraAsi.asi)) } : {}), ...(j.agentPackage ? { agent: sha(resolve(ROOT, j.agentPackage)) } : {}) });
 const itemsOf = (j: Job): ReproItem[] | null => (j.run.profile?.repros ? reproItems(j.run.profile.repros) : null);
 // the next job may take over the running game: reuse on for it, same key, a profile run that can share a load
@@ -2975,6 +2990,8 @@ const rwBarrier = (j: Job) => rewindBlock(j, VANILLA) || (j.stopQueueOnFail ? 's
 const BY_SAVE = queueJson?.rewindGroupBySave === true, grouped = groupBySave(all, rwKey, rwBarrier);
 const bySaveLine = bySaveGain(all, grouped, rwBarrier, rwKey, BY_SAVE);
 if (BY_SAVE) { all.splice(0, all.length, ...grouped); jobs = selectJobs(); }
+// docs/906 §5: "pack" groups -> one load per packed run of jobs (spool.ts rules, Dalexlol PR #893); a job that fits no other runs solo
+if (jobs.some(j => j.pack)) { const p = planPacks(jobs, j => ({ start: keyOf(j), save: saveOf(j) ?? '' }), () => REPROS); jobs = p.jobs; for (const l of p.lines) log(l); }
 const rwGroups = rewindGroups(jobs, () => REWIND === 'auto', j => rewindBlock(j, VANILLA), rwKey);
 const rwPlanned = rewindSummary({ groups: new Set(rwGroups.values()).size, members: rwGroups.size, jobs: jobs.length });
 if (!values['dry-run'] && rwGroups.size && !rwBin) { log('rewind: Bin state is not apex-rewind (no rewindMode = True in Bin\\bridge.conf): every job starts fresh, no [Rewind] ini added'); rwGroups.clear(); }
@@ -2984,7 +3001,7 @@ const armRuns: ArmSummary[] = []; // docs/272 §4: this run's per-arm profile da
 const rwRun = { rewinds: [] as number[], fresh: [] as number[], refused: 0, failed: 0 };
 // preflight (docs/283): one line per problem for the whole queue, in the first second, --dry-run too
 {
-  const pf = preflightProblems(jobs, { root: ROOT, mainRoot: MAIN_ROOT, exists: existsSync, link: (t, l) => symlinkSync(t, l, 'junction'), log, knownRepros: new Set(REPROS.map(r => r.id)),
+  const pf = preflightProblems(jobs, { root: ROOT, mainRoot: MAIN_ROOT, exists: existsSync, link: (t, l) => symlinkSync(t, l, 'junction'), modSetProblem, log, knownRepros: new Set(REPROS.map(r => r.id)),
     reproIds: j => [j.run.repro, j.run.profile?.repro, ...(j.run.profile?.repros ? reproItems(j.run.profile.repros).map(i => i.id) : [])].filter((x): x is string => !!x) });
   if (pf.length) { console.error(pf.map(l => `preflight: ${l}`).join('\n')); console.error(`preflight: ${pf.length} problem(s), queue refused before touching the game`); process.exit(2); }
 }
@@ -3471,8 +3488,8 @@ function installAgent(src: string): string {
   const dbp = agentDb(src);
   if (dbp.refuse) throw new Error(`agentPackage ${src} ${dbp.text} (refused before touching the game)`);
   if (dbp.text) console.log(`WARN: agentPackage ${src} ${dbp.text}`);
-  if (!agentSaved && existsSync(AGENT_PKG)) { copyFileSync(AGENT_PKG, AGENT_BAK); agentSaved = true; }
-  if (sha(AGENT_PKG) !== sha(p)) copyFileSync(p, AGENT_PKG);
+  if (!agentSaved && existsSync(AGENT_PKG)) { copyInto(AGENT_PKG, AGENT_BAK); agentSaved = true; }
+  if (sha(AGENT_PKG) !== sha(p)) copyInto(p, AGENT_PKG);
   if (sha(AGENT_PKG) !== sha(p)) throw new Error(`agentPackage ${src}: build/ts3agent.package read-back differs`);
   return sha(p);
 }
@@ -3806,12 +3823,17 @@ for (const [n, j] of jobs.entries()) {
   let closedByUs = false;
   const closeLost = () => { closedByUs = gameRunning(); return closeGame(probe?.pid); };
   const logFile = join(OUT, `${queueName}-${date}-${j.id}.log`), logOff = existsSync(logFile) ? statSync(logFile).size : 0;
+  // modSet/ccSet jobs: a cleared script cache plus 47 script mods compile on one core for >300 s before the agent answers (bigsave-mods-cold 2026-12-04: ts3w 7% = one core, FAIL at 300 s); an operator/chain value wins.
+  // ccSet (20k loose CC packages after a cache clear): still before the menu at 900 s but working (bigsave-mods-cold 1204b: decompress
+  // calls 154 -> 15542 and commit 387 -> 788 MB over 15 min, one core busy), so 2400 s; a flat-commit stall still fails in ~90 s (launchGuard)
+  const agentWait = OPERATOR_AGENT_WAIT_S ?? (j.ccSet ? '2400' : j.modSet ? '900' : undefined);
+  if (agentWait) process.env.TS3_AGENT_WAIT_S = agentWait; else delete process.env.TS3_AGENT_WAIT_S;
   process.env.TS3_AGENT_ARM = (j as any).agentArm ?? ''; // agentArm: agent command cycle.ts sends with {arm:true} before load_save
   process.env.TS3_HANG_DIR = join(OUT, `${profileTag(j)}-hang`); // children capture a hung game here before the kill (game-alive.ts captureHang)
   const sections = [...new Set(Object.keys(j.ini ?? {}).map(k => k.split('.')[0]))];
   const s = saveOf(j)!;
   log(`== ${j.id} (${n + 1}/${jobs.length})${j.note ? `: ${j.note}` : ''}; log ${logFile}`);
-  const row: any = { time: t0, apexAsi: binApex(), ...machineField(machineTag()), queue: queueName, build, job: j.id, base: rowBase(j), note: j.note ?? null, asi: j.asi, asiSha: sha(asiPath(j)), ini: rowIni(j), fixes: j.fixes ?? null,
+  const row: any = { time: t0, apexAsi: binApex(), ...machineField(machineTag()), queue: queueName, build, job: j.id, base: rowBase(j), note: j.note ?? null, asi: j.asi, asiSha: sha(asiPath(j)), ini: rowIni(j), fixes: j.fixes ?? null, ...(j.loadKind ? { loadKind: j.loadKind } : {}),
     save: s, content: j.content ?? 'as-is', contentMoved: 0, run: j.run, gameArgs: j.gameArgs ?? [], defaultIni: j.defaultIni ?? null, s3ppIni: j.s3ppIni ?? null, s3ssToml: j.s3ssToml ?? null, dxvkConf: j.dxvkConf ?? null, profileTag: j.run.profile ? profileTag(j) : null, exitCode: null, verdict: [], pass: false, crashed: false, crash: null, timedOut: false, memory: {}, counters: {}, error: null };
   log(`${j.id}: Bin ApexRadiance.asi ${row.apexAsi}`);
   const pin = pinConfig(j.pin, process.env, undefined, isTimingJob(j)), machineFile = join(OUT, `${queueName}-${date}-${j.id}-${t0.slice(11, 16).replace(':', '')}-machine.jsonl`);
@@ -3822,6 +3844,13 @@ for (const [n, j] of jobs.entries()) {
   if (j.rerunOf) row.rerunOf = j.rerunOf;
   if (j.retryOf) row.retryOf = j.retryOf;
   if (j.kcOf) row.kcOf = j.kcOf;
+  if (j.packVoided) { // docs/906 §5: its pack's game crashed or hung before this job ran; its solo rerun is queued right after it
+    row.verdict = [j.packVoided]; row.end = t0; row.minutes = 0; row.packVoid = true;
+    appendFileSync(jsonl, JSON.stringify(row) + '\n');
+    appendFileSync(md, `| ${j.id} | ${t0.slice(11, 16)} (${pht(t0)}) | 0 | **VOID** | ${row.verdict[0].replace(/\|/g, '/')} | - | - | - | - |${machineCols(machineTag()).cell(MACHINE)}\n`);
+    log(`${j.id}: ${row.verdict[0]}`); clearJob(); continue;
+  }
+  if (j.packLoad) row.pack = j.packLoad;
   let miss: string[] = [];
   if (j.skipIfMissing) try { miss = missingFixes(execFileSync(process.execPath, [fixesTool, 'plan', '--only', j.fixes!.install!.join(',')], { windowsHide: true, cwd: ROOT, encoding: 'utf8' })); } catch (e) { log(`${j.id}: install-fixes plan: ${String(e).split('\n')[0]}`); } // the install below then decides
   if (miss.length) {
@@ -3904,6 +3933,11 @@ for (const [n, j] of jobs.entries()) {
       const files = installLots(join(ROOT, j.ccLots));
       row.ccLots = j.ccLots; row.ccLotsCopied = files.length;
       log(`${j.id}: ccLots ${j.ccLots}: ${files.length} lots copied to ${LIBRARY}`);
+    }
+    if (j.clearUserDirs) {
+      await closeGame();
+      if (gameRunning()) throw new Error(`clearUserDirs: ${GAME_EXE} still running, nothing deleted`);
+      log(`${j.id}: clearUserDirs ${j.clearUserDirs.join(', ')}: ${clearUserDirs(j.clearUserDirs)} files deleted`);
     }
     if (j.atlasSet && !values['dry-run']) { // atlas-set.ts: stage (offline, once) and install the generated set, game closed
       await closeGame();
@@ -4195,7 +4229,7 @@ for (const [n, j] of jobs.entries()) {
       if (afterFile) { rmSync(afterFile, { force: true }); process.env.TS3_AFTERRUN_FILE = afterFile; } // the script's numbers before it quits
       const r = await node(args, logFile, deadline);
       if (afterFile) { delete process.env.TS3_AFTERRUN_FILE; try { afterRun = JSON.parse(readFileSync(afterFile, 'utf8')); } catch { /* quit before the numbers: c1 stays null */ } }
-      if (j.run.profile) { sess!.windows++; row.stuck = stuckOf(profileTag(j)); row.cleanupFailed = /cleanup \S+: ERROR/.test(r.out); } // for the carry-over check
+      if (j.run.profile || j.packLoad) { sess!.windows++; row.stuck = j.run.profile ? stuckOf(profileTag(j)) : 0; row.cleanupFailed = /cleanup \S+: ERROR/.test(r.out); } // for the carry-over check
       Object.assign(row, { exitCode: r.code, verdict: silentFail(r.code, r.out, r.timedOut), timedOut: r.timedOut });
       const lost = r.timedOut || stall ? '' : await childLost(basename(args[0], '.ts'), r, closeLost, s => log(`${j.id}: ${s}`));
       if (lost) row.error = lost;
@@ -4377,6 +4411,8 @@ for (const [n, j] of jobs.entries()) {
   // the game rewrites Bin/ts3native.log at every start: keep this job's copy (travel save lines, hook OK lines); in a shared load
   // the start-up part plus this job's own lines (session-reuse.ts logCopy)
   if (launched && existsSync(LOG)) try { writeFileSync(row.nativeLog = join(OUT, `${queueName}-${date}-${j.id}-${t0.slice(11, 16).replace(':', '')}-ts3native.log`), sess && (sess.reuse || sess.rwUsed || row.repros) ? logCopy(readFileSync(LOG), sess.logOff, jobLogOff) : readFileSync(LOG)); } catch (e) { log(`${j.id}: copy ts3native.log: ${e}`); }
+  // docs/371 §6: the load phases of this job's log -> probe-out/load-profile/loads.jsonl (no loadphase line: no row; never a job failure)
+  if (launched && row.nativeLog) try { const n = collectLoads(row, readFileSync(row.nativeLog, 'utf8')); if (n) log(`${j.id}: load profile: ${n} load row(s) in probe-out/load-profile/loads.jsonl`); } catch (e) { log(`${j.id}: load profile collect: ${e}`); }
   // [Diag] ModTime (docs/298) writes these next to the log and the next job overwrites them: keep this job's copy
   for (const f of ['modtime-summary.txt', 'modtime.csv']) try {
     const p = join(BIN, f);
@@ -4518,6 +4554,8 @@ for (const [n, j] of jobs.entries()) {
     rwGroups.size || row.start !== 'fresh' ? `start: ${row.start}${row.startMs ? ` (${Math.round(row.startMs / 1000)} s)` : ''}${row.snapshot ? `; snapshot ${row.snapshot}` : ''}` : '', row.noiseNote, row.hangCapture, j.note, row.content !== 'as-is' ? `content ${row.content} (${row.contentMoved} moved)` : '', row.crashed ? row.crash.split('\n')[1]?.trim() : '', row.killed ? `killed by the harness: ${row.killed}` : '', row.error && row.verdict.length ? row.error : ''].filter(Boolean).join('; ') || '')}${row.armMs ? `<br>${row.armMs.line}` : ''} |${machineCols(machineTag()).cell(MACHINE)}\n`);
   log(`${j.id}: ${row.pass ? 'PASS' : row.knownCause ? 'VOID' : row.na ? 'N/A' : row.killed ? 'KILLED' : row.crashed ? 'CRASH' : 'FAIL'} in ${row.minutes} min${row.pass || row.na ? (row.pass && j.expectFail ? ' | failed as expected (expectFail)' : '') : row.knownCause ? ` | ${row.verdict[0]}` : ` | ${(failText(row.verdict) || row.error || '').replace(/\s+/g, ' ').slice(0, 400)}`}`); // after "in N min": log greps match that prefix
   if (!row.pass && !row.na && !row.knownCause) exitCode = 1;
+  // docs/906 §5: a crash or hang inside a pack voids the rest of its load (VOID rows, each relaunched once solo)
+  if (j.packLoad && (row.crashed || row.timedOut)) { const v = voidRest(jobs, n, `${j.id} ${row.crashed ? 'crashed' : 'hung'}`); if (v.length) log(`${j.id}: pack ${j.packLoad} ended: ${v.join(', ')} void, each relaunched once solo`); }
 
   const earlierCrashes = earlier.filter(r => r.job === j.id && r.crashed).length;
   if (!row.knownCause) stopWhy ||= crashStop(row.crashed, earlierCrashes, prevCrashed, !!j.crashHunt); // VOID: its relaunch runs next

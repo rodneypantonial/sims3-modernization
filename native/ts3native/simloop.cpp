@@ -9,6 +9,42 @@
 // (host stopping) returns through the normal epilogue, where the slot owners' return hooks still fire once.
 // The written bytes 0xD82001-0xD82004 are outside the S3SS window 0xD81FC3-0xD81FE0 (docs/68 §4 #2; 30 bytes after it)
 // and outside every other known plugin site in Simulate (docs/68 §1, #9). Installed at load, before the sim thread runs.
+// ts3native_simframe (docs/160 "SimFrame export"): a data export Boundless Atlas reads by GetProcAddress for the sim loop's real idle time.
+// Pure timing, installed always (no switch): the pump hook's stamp after its callbacks (right before the frame limiter
+// IdleSimulationCycle 0x7694B0, called at 0xD81FDE) and the loop-back stamp before its callbacks (0xD81FF6). Between the
+// two only the limiter call and the loop test run [verified: bytes 0xD81FDC-0xD82004 of the Steam 1.67 exe], so
+// lastIdleUs = the limiter's sleep. Two QPC reads per iteration; fields are written by the sim thread only and read
+// unsynchronised (aligned 32-bit stores). No pump this iteration (host+0xAC0 == 0, or the slot refused) = lastIdleUs 0.
+#include <stdint.h>
+struct Ts3SimFrame { uint32_t version; uint32_t frames; uint32_t lastIterUs; uint32_t lastIdleUs; uint32_t ewmaIterUs; };
+static_assert(offsetof(Ts3SimFrame, frames) == 4 && offsetof(Ts3SimFrame, lastIterUs) == 8 && offsetof(Ts3SimFrame, lastIdleUs) == 12 &&
+              offsetof(Ts3SimFrame, ewmaIterUs) == 16 && sizeof(Ts3SimFrame) == 20, "ts3native_simframe layout");
+extern "C" __declspec(dllexport) volatile Ts3SimFrame ts3native_simframe = {1, 0, 0, 0, 0};
+static LONG g_sfxOn;
+static LONGLONG g_sfxFreq, g_sfxPump, g_sfxLast;  // QPC ticks/s; pump stamp of this iteration (0 = none); last loop-back
+
+static uint32_t SfxUs(LONGLONG ticks) {
+    const LONGLONG us = ticks > 0 ? ticks * 1000000 / g_sfxFreq : 0;
+    return us > 0xFFFFFFFFll ? 0xFFFFFFFFu : (uint32_t)us;
+}
+static void SfxPumpAt(LONGLONG t) { g_sfxPump = t; }
+static void SfxLoopAt(volatile Ts3SimFrame& f, LONGLONG t) {
+    if (g_sfxLast) {
+        const uint32_t it = SfxUs(t - g_sfxLast);
+        f.lastIterUs = it;
+        const LONGLONG e = f.ewmaIterUs;  // alpha 1/8, seeded with the first sample
+        f.ewmaIterUs = f.frames > 1 ? (uint32_t)(e + ((LONGLONG)it - e) / 8) : it;
+    }
+    f.lastIdleUs = g_sfxPump ? SfxUs(t - g_sfxPump) : 0;
+    g_sfxPump = 0, g_sfxLast = t;
+    f.frames = f.frames + 1;
+}
+static LONGLONG SfxNow() {
+    LARGE_INTEGER t;
+    QueryPerformanceCounter(&t);
+    return t.QuadPart;
+}
+
 static const DWORD SLP_SITE = TS3A(0x00D81FF6), SLP_LOOP_TOP = TS3A(0x00D818C0);
 static const u8 kSlpSite[11] = {0x8B, 0x8E, 0x08, 0x0C, 0x00, 0x00, 0x83, 0xF9, 0x01, 0x0F, 0x84};  // mov ecx,[esi+0xC08]; cmp ecx,1; je
 typedef void(__cdecl* SlpFn)();
@@ -18,6 +54,7 @@ static DWORD g_slpBack;  // the je's original target (the loop head)
 static LONG g_slpState;  // 0 not tried, 1 installed, -1 refused
 
 static void __cdecl SlpRun() {
+    if (g_sfxOn) SfxLoopAt(ts3native_simframe, SfxNow());  // before the callbacks: they are frame work, not idle
     for (LONG i = 0; i < g_slpN; i++) g_slpFns[i]();
 }
 
@@ -51,6 +88,7 @@ static bool SimLoopAdd(SlpFn fn, const char* who, u8* site = (u8*)(uintptr_t)SLP
         if (g_slpState > 0) Log("OK   sim loop: je at 0x%08X -> SlpThunk, then 0x%08X (every Simulate iteration)", (DWORD)(uintptr_t)(site + 9), wantTarget);
         else Log("SKIP sim loop: bytes at 0x%08X differ (not the Steam 1.67 Simulate loop-back), nothing written", (DWORD)(uintptr_t)site);
     }
+    if (!fn) return g_slpState > 0;  // install only (ts3native_simframe)
     if (g_slpState < 0 || g_slpN >= 16) { Log("SKIP sim loop: %s not added", who); return false; }
     g_slpFns[g_slpN] = fn;
     InterlockedIncrement(&g_slpN);
@@ -78,8 +116,10 @@ static LONG g_sppState;  // 0 not tried, 1 installed, -1 refused
 static DWORD __fastcall SppHook(void* jm, void* edx, void* rec, DWORD deadline, DWORD nonblock) {
     const DWORD ret = (DWORD)(uintptr_t)_ReturnAddress();
     const DWORD r = g_sppNext(jm, edx, rec, deadline, nonblock);
-    if (ret == g_sppRet)
+    if (ret == g_sppRet) {
         for (LONG i = 0; i < g_sppN; i++) g_sppFns[i]();
+        if (g_sfxOn) SfxPumpAt(SfxNow());  // after the callbacks: only the limiter call is left before the loop-back
+    }
     return r;
 }
 
@@ -96,9 +136,22 @@ static bool SimPumpAdd(SlpFn fn, const char* who, DWORD* slot = (DWORD*)(uintptr
         if (g_sppState > 0) Log("OK   sim pump: slot 0x%08X -> SppHook, then 0x%08X (callbacks after the pump returns to 0x%08X)", (DWORD)(uintptr_t)slot, cur, g_sppRet);
         else Log("SKIP sim pump: slot 0x%08X holds 0x%08X (not RunJobs 0x%08X or our stub), nothing written", (DWORD)(uintptr_t)slot, cur, runJobs);
     }
+    if (!fn) return g_sppState > 0;  // install only (ts3native_simframe)
     if (g_sppState < 0 || g_sppN >= 4) { Log("SKIP sim pump: %s not added", who); return false; }
     g_sppFns[g_sppN] = fn;
     InterlockedIncrement(&g_sppN);
     Log("OK   sim pump: %s runs after every sim pump, before the frame limiter", who);
     return true;
+}
+
+// ts3native_simframe: always on (pure timing). Version read-back: "SimFrame export v1 (...)".
+static bool ApplySimFrame() {
+    LARGE_INTEGER f;
+    QueryPerformanceFrequency(&f);
+    g_sfxFreq = f.QuadPart;
+    const bool loop = SimLoopAdd(NULL, "simframe export"), pump = loop && SimPumpAdd(NULL, "simframe export");
+    if (loop) InterlockedExchange(&g_sfxOn, 1);
+    Log("%s SimFrame export v%u (limiter idle at 0x%08X..0x%08X)%s", loop ? (pump ? "OK  " : "PART") : "SKIP", ts3native_simframe.version,
+        (DWORD)SPP_RET + 2, (DWORD)SLP_SITE, loop ? (pump ? "" : ": no pump hook, lastIdleUs stays 0") : ": no loop hook, frames stay 0");
+    return loop;
 }

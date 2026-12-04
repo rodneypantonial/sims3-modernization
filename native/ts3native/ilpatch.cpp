@@ -434,17 +434,31 @@ static int YdKeep(const BYTE* rm, unsigned short* old, const unsigned short** at
         return w;
     } __except (EXCEPTION_EXECUTE_HANDLER) { return -1; }
 }
+// [LoadProfile] phases 2 (loadprof.cpp, docs/371): EA's transform time per method, outermost call per thread only (a nested
+// transform stays inside its caller's time). NULL = off; the client never changes the call or its result.
+static void (*g_ilpTimed)(BYTE* rm, LONGLONG t0);
+static __declspec(thread) int t_ilpDepth;
+static void* IlpTransformTimed(BYTE* rm, void* ctx) {
+    if (!g_ilpTimed || t_ilpDepth) return IlpTransform(rm, ctx);
+    LARGE_INTEGER q;
+    QueryPerformanceCounter(&q);
+    t_ilpDepth++;
+    void* r = IlpTransform(rm, ctx);
+    t_ilpDepth--;
+    if (g_ilpTimed) g_ilpTimed(rm, q.QuadPart);
+    return r;
+}
 static void* __cdecl IlpXform(BYTE* rm, void* ctx) {
     if (g_ydOn && rm) {
         unsigned short old[2048];
         const unsigned short* at = NULL;
         const int ow = YdKeep(rm, old, &at);
-        void* r = IlpTransform(rm, ctx);
+        void* r = IlpTransformTimed(rm, ctx);
         if (!r && g_ilpPost) g_ilpPost(rm, ctx);
         if (!r && ow >= 0) YdRetransform(rm, old, ow, at);
         return r;
     }
-    void* r = IlpTransform(rm, ctx);
+    void* r = IlpTransformTimed(rm, ctx);
     if (!r && rm && g_ilpPost) g_ilpPost(rm, ctx);
     return r;
 }

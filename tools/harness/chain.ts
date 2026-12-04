@@ -1,8 +1,10 @@
 // A chain of game test queues run one at a time, outside any AI session (replaces the hand-written probe-out/queue/chain-*.sh).
-//   node tools/harness/chain.ts start <name> [--stop-on-fail] [--after <chain>[,<chain>]] <queue-spec>...   detach, print PID and log path
+//   node tools/harness/chain.ts start <name> [--stop-on-fail] [--replace] [--after <chain>[,<chain>]] <queue-spec>...   detach, print PID and log path
+//     an existing name (running, ended or stopped) is refused; --replace stops a chain of that name that still waits (not one running a queue).
+//     Arming runs preflight.ts on every queue (about 1 min per queue, progress printed): never wrap it in `timeout 60`, use `timeout 900`.
 //     --after: wait until each named chain has ended, stopped or died before the first queue (Phase B after Phase A lanes)
 //   node tools/harness/chain.ts status <name>                                   current queue, done / left, exit codes
-//   node tools/harness/chain.ts stop <name>                                     kill the chain and its queue child, by PID only
+//   node tools/harness/chain.ts stop <name>                                     kill the queue child and EVERY live `chain.ts run <name>` process, by PID only
 //   node tools/harness/chain.ts --self-test
 // queue-spec: `path/to/queue.json` (relative to this checkout's repo root) or `<worktree-dir>:<queue.json path>` (the queue lives in
 // that worktree; it runs with cwd = the worktree, so its own queue.ts, game-copy junction and pinned builds are used). A relative
@@ -16,7 +18,8 @@ import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { closeSync, existsSync, mkdirSync, openSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { isAbsolute, join, resolve } from 'node:path';
 import { QUEUE_DIR } from './hold.ts';
-import { failed, preflight, PREFLIGHT_EXIT, report as preflightReport } from './preflight.ts';
+import { classify, type Proc, realProcs } from './track.ts';
+import { failed, preflight, type Row, PREFLIGHT_EXIT, report as preflightReport } from './preflight.ts';
 
 const HERE = import.meta.dirname, ROOT = resolve(HERE, '..', '..');
 const stamp = () => new Date().toISOString().replace('T', ' ').slice(0, 19);
@@ -86,6 +89,39 @@ export const summary = (s: State) => {
 function killPid(pid: number) { // by PID only, with its children
   try { if (process.platform === 'win32') execFileSync('taskkill', ['/T', '/F', '/PID', String(pid)], { windowsHide: true, stdio: 'ignore', timeout: 15000 }); else process.kill(pid, 'SIGTERM'); return true; } catch { return false; }
 }
+
+// arm-time preflight with progress (each queue takes about a minute: a silent arm looked hung and got wrapped in `timeout 60`)
+export function armPreflight(queues: Q[], run: (q: Q) => Row[], out: (m: string) => void, now: () => number = Date.now): { q: Q; rows: Row[] } | null {
+  for (const q of queues) {
+    const t0 = now(); out(`preflight ${q.queue} ...`);
+    const rows = run(q);
+    if (failed(rows)) return { q, rows };
+    out(`preflight ${q.queue}: ok (${Math.round((now() - t0) / 1000)} s)`);
+  }
+  return null;
+}
+
+// every live `node chain.ts run <name>` process, not only the pid in the state file (2026-12-04: a re-armed chain left the old waiting
+// one alive; both then started the same queues)
+export const runProcs = (all: Proc[], name: string, self = process.pid): Proc[] => classify(all, self).chains.filter(p => p.script === `chain-${name}.ts`);
+
+// start guard: an existing chain name (running, ended or stopped) is refused unless --replace; --replace only takes over a chain that
+// still WAITS (no queue running) and names every process to kill. { error } = refuse, else { kill: pids }
+export function armCheck(name: string, old: State | null, replace: boolean, procs: Proc[], isAlive: (pid: number) => boolean = alive): { error?: string; kill: number[] } {
+  const live = [...new Set([...(old && !old.ended && !old.stopped && old.pid && isAlive(old.pid) ? [old.pid] : []), ...procs.map(p => p.pid)])];
+  const what = !old ? `${live.length} stray process(es)` : old.ended ? `ended ${old.ended}` : old.stopped ? `stopped ${old.stopped}` : live.length ? `running (pid ${live.join(', ')})` : 'DEAD';
+  if (!old && !live.length) return { kill: [] };
+  if (!replace) return { error: `chain ${name} exists (${what}): pick another name, or --replace (stops it first, only while it still waits)`, kill: [] };
+  const busy = old?.queues.filter(q => q.status === 'run').map(q => q.queue) ?? [];
+  if (live.length && (busy.length || (old?.child && isAlive(old.child)))) return { error: `chain ${name} runs a queue now (${busy.join(', ') || `pid ${old?.child}`}): --replace only takes over a waiting chain; node tools/harness/chain.ts stop ${name} first`, kill: [] };
+  return { kill: live };
+}
+// stop: the queue child, the state pid and every other live `chain.ts run <name>` process
+export const stopTargets = (s: State | null, procs: Proc[]): { label: string; pid: number }[] => {
+  const seen = new Set<number>(), out: { label: string; pid: number }[] = [];
+  for (const [label, pid] of [['queue', s?.child], ['chain', s?.pid], ...procs.map(p => ['chain', p.pid] as const)] as [string, number | undefined][]) if (pid && !seen.has(pid)) { seen.add(pid); out.push({ label, pid }); }
+  return out;
+};
 
 function realDeps(name: string): Deps {
   const p = paths(name);
@@ -172,6 +208,31 @@ ${SP}'a', ['b'], {
     const d = join(QUEUE_DIR, '..', `chain-selftest-${process.pid}`); mkdirSync(d, { recursive: true });
     try { const p = paths('t', d); writeState(p.state, mkS(false)); assert.equal(readState(p.state)!.queues.length, 3); assert.equal(readState(join(d, 'none.json')), null);
       mkdirSync(p.lock); writeFileSync(join(p.lock, 'pid'), String(process.pid)); assert.ok(existsSync(p.lock)); } finally { rmSync(d, { recursive: true, force: true }); } }
+  { // guard: chain names (2026-12-04) and stop-all, fake process list
+    const np = (pid: number, name: string, cmd = `node C:/r/tools/harness/chain.ts run ${name}`): Proc => ({ pid, ppid: 1, name: 'node.exe', cmd });
+    const procs = [np(10, 'n1'), np(11, 'n1'), np(12, 'other'), { pid: 13, ppid: 1, name: 'node.exe', cmd: 'node tools/harness/chain.ts status n1' }, { pid: 14, ppid: 1, name: 'node.exe', cmd: 'node tools/harness/chain.ts run n10' }];
+    assert.deepEqual(runProcs(procs, 'n1', 0).map(p => p.pid), [10, 11], 'only chain.ts run <exact name>');
+    const st = (x: Partial<State>): State => ({ ...mkS(false), name: 'n1', pid: 10, ...x });
+    const up = (pid: number) => [10, 11, 12].includes(pid);
+    assert.deepEqual(armCheck('new', null, false, [], up), { kill: [] }, 'free name');
+    assert.match(armCheck('n1', st({ ended: 'x' }), false, [], up).error!, /exists \(ended x\).*--replace/, 'ended chain: name refused');
+    assert.match(armCheck('n1', st({ stopped: 'x' }), false, [], up).error!, /exists \(stopped x\)/);
+    assert.match(armCheck('n1', st({}), false, runProcs(procs, 'n1', 0), up).error!, /running \(pid 10, 11\)/);
+    assert.match(armCheck('n1', null, false, runProcs(procs, 'n1', 0), up).error!, /stray/, 'state file gone, process left');
+    assert.deepEqual(armCheck('n1', st({ ended: 'x' }), true, [], up), { kill: [] }, '--replace of an ended chain: nothing to kill');
+    assert.deepEqual(armCheck('n1', st({}), true, runProcs(procs, 'n1', 0), up).kill.sort(), [10, 11], '--replace kills the state pid and the duplicate');
+    const busy = st({ child: 12, queues: [{ ...mkS(false).queues[0], status: 'run' }] });
+    assert.match(armCheck('n1', busy, true, runProcs(procs, 'n1', 0), up).error!, /runs a queue now/, '--replace never takes over a running queue');
+    assert.deepEqual(stopTargets(st({ child: 12 }), runProcs(procs, 'n1', 0)), [{ label: 'queue', pid: 12 }, { label: 'chain', pid: 10 }, { label: 'chain', pid: 11 }], 'stop: child, state pid, duplicate');
+    assert.deepEqual(stopTargets(null, runProcs(procs, 'n1', 0)).map(t => t.pid), [10, 11]);
+  }
+  { // guard: arm-time preflight prints progress per queue, stops at the first FAIL
+    const out: string[] = [], qs = mkS(false).queues; let t = 0;
+    assert.equal(armPreflight(qs, () => [], m => out.push(m), () => (t += 61000)), null);
+    assert.deepEqual(out, ['preflight a.json ...', 'preflight a.json: ok (61 s)', 'preflight b.json ...', 'preflight b.json: ok (61 s)', 'preflight c.json ...', 'preflight c.json: ok (61 s)']);
+    out.length = 0; const r = armPreflight(qs, q => (q.queue === 'b.json' ? [{ job: 'j', level: 'FAIL', what: 'x' }] : []), m => out.push(m));
+    assert.equal(r?.q.queue, 'b.json'); assert.equal(out.length, 3, 'no ok line for the failed queue, c never runs');
+  }
   console.log('chain self-test ok');
 } else if (cmd === 'run') { // internal: the detached process
   const name = rest[0], p = paths(name), s = readState(p.state);
@@ -182,13 +243,18 @@ ${SP}'a', ['b'], {
   const ai = rest.indexOf('--after'), after = ai >= 0 ? rest.splice(ai, 2)[1]?.split(',').filter(Boolean) ?? [] : [];
   if (ai >= 0 && !after.length) { console.error('--after needs <chain>[,<chain>]'); process.exit(2); }
   for (const a of after) if (!readState(paths(a).state)) { console.error(`--after: no chain "${a}" (${paths(a).state})`); process.exit(2); }
-  const stopOnFail = rest.includes('--stop-on-fail'), noPreflight = rest.includes('--no-preflight'), [name, ...specs] = rest.filter(a => a !== '--stop-on-fail' && a !== '--no-preflight');
-  if (!name || !/^[\w.-]+$/.test(name) || !specs.length) { console.error('usage: node tools/harness/chain.ts start <name> [--stop-on-fail] [--after <chain>[,<chain>]] <queue-spec>...'); process.exit(2); }
+  const stopOnFail = rest.includes('--stop-on-fail'), noPreflight = rest.includes('--no-preflight'), replace = rest.includes('--replace'), [name, ...specs] = rest.filter(a => a !== '--stop-on-fail' && a !== '--no-preflight' && a !== '--replace');
+  if (!name || !/^[\w.-]+$/.test(name) || !specs.length) { console.error('usage: node tools/harness/chain.ts start <name> [--stop-on-fail] [--replace] [--after <chain>[,<chain>]] <queue-spec>...'); process.exit(2); }
   const p = paths(name), old = readState(p.state);
-  if (old && !old.ended && !old.stopped && alive(old.pid)) { console.error(`chain ${name} already runs (pid ${old.pid})`); process.exit(2); }
+  const gate = armCheck(name, old, replace, runProcs(realProcs(), name));
+  if (gate.error) { console.error(gate.error); process.exit(2); }
   const queues: Q[] = specs.map(spec => { const { cwd, queue } = parseSpec(spec); const f = resolve(cwd, queue); if (!existsSync(f)) { console.error(`queue not found: ${f}`); process.exit(2); } return { spec, cwd, queue, status: 'wait' as const }; });
   // preflight.ts at arm time: a FAIL refuses to arm the chain (--no-preflight skips; the run still checks each queue before it starts)
-  if (!noPreflight) for (const q of queues) { const rows = preflight(resolve(q.cwd, q.queue), { cwd: q.cwd }); if (failed(rows)) { console.error(`refusing to arm ${name}: preflight FAIL in ${q.queue}`); for (const l of preflightReport(rows)) console.error(`  ${l}`); process.exit(2); } }
+  if (!noPreflight) {
+    const bad = armPreflight(queues, q => preflight(resolve(q.cwd, q.queue), { cwd: q.cwd }), m => console.log(m));
+    if (bad) { console.error(`refusing to arm ${name}: preflight FAIL in ${bad.q.queue}`); for (const l of preflightReport(bad.rows)) console.error(`  ${l}`); process.exit(2); }
+  }
+  for (const pid of gate.kill) console.log(`--replace: chain ${name} pid ${pid}: ${killPid(pid) ? 'stopped' : 'not running'}`);
   mkdirSync(QUEUE_DIR, { recursive: true });
   writeState(p.state, { name, pid: 0, stopOnFail, ...(after.length ? { after } : {}), started: stamp(), queues });
   const out = openSync(p.log, 'a');
@@ -200,9 +266,10 @@ ${SP}'a', ['b'], {
   const s = readState(paths(rest[0] ?? '').state); if (!s) { console.error(`no chain "${rest[0]}" (${paths(rest[0] ?? '').state})`); process.exit(2); }
   for (const l of summary(s)) console.log(l);
 } else if (cmd === 'stop') {
-  const p = paths(rest[0] ?? ''), s = readState(p.state); if (!s) { console.error(`no chain "${rest[0]}"`); process.exit(2); }
-  const did = [s.child ? `queue ${s.child}: ${killPid(s.child) ? 'killed' : 'not running'}` : '', s.pid ? `chain ${s.pid}: ${killPid(s.pid) ? 'killed' : 'not running'}` : ''].filter(Boolean);
+  const p = paths(rest[0] ?? ''), s = readState(p.state), procs = runProcs(realProcs(), rest[0] ?? ''); if (!s && !procs.length) { console.error(`no chain "${rest[0]}"`); process.exit(2); }
+  const did = stopTargets(s, procs).map(t => `${t.label} ${t.pid}: ${killPid(t.pid) ? 'killed' : 'not running'}`);
+  if (!s) { console.log(did.join('; ') || 'nothing running'); process.exit(0); }
   s.stopped = stamp(); s.child = undefined; for (const q of s.queues) if (q.status === 'run') { q.status = 'done'; q.exit = 130; q.end = stamp(); }
   writeState(p.state, s); rmSync(p.lock, { recursive: true, force: true });
   console.log(did.join('; ') || 'nothing running'); console.log('a running game is not closed here: node tools/harness/track.ts stop --after-job is the clean stop');
-} else { console.error('usage: node tools/harness/chain.ts start <name> [--stop-on-fail] [--after <chain>[,<chain>]] <queue-spec>... | status <name> | stop <name> | --self-test'); process.exit(2); }
+} else { console.error('usage: node tools/harness/chain.ts start <name> [--stop-on-fail] [--replace] [--after <chain>[,<chain>]] <queue-spec>... | status <name> | stop <name> | --self-test'); process.exit(2); }

@@ -14,7 +14,7 @@ import { homedir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { focusGame, giveFocusBack } from './focus-game.ts';
-import { captureHang, hangDir, launchGuard, stallGuard } from './game-alive.ts';
+import { captureHang, hangDir, launchGuard, ownFrame, stallGuard } from './game-alive.ts';
 import { BIN, GAME_EXE, killLeftovers } from './game-exe.ts';
 import { defaultSpec, problems, vanilla } from './vanilla.ts';
 import { atMenu, directLoadLine, loadSplitLine, peakPrivateMB, sameSave } from './load-split.ts';
@@ -128,15 +128,29 @@ if (values.save) {
   const startGuard = stallGuard('game start', { port: Number(values.port), liveOnly: true }), hang = launchGuard(Number(values.port));
   // TS3_AGENT_WAIT_S: many-mods saves with a cleared script cache can need more than 300 s at the menu (kit-ab-1121 rerun3)
   // direct: the world may load before the agent answers (the save loads from MainMenuState.Startup), so a loaded world counts too
-  await until('agent answering', Number(process.env.TS3_AGENT_WAIT_S ?? 300), async () => (await agent('ping')).ok === true
-    || (direct && (await get('agentstatus', 5000)).worldLoaded === true), 1000, async () => {
-    const why = await startGuard();
-    if (why) return why;
-    const h = await hang();
-    if (!h) return '';
-    await get('detach', 10000).catch(() => {});
-    return `${h}; killed: ${killLeftovers().join('; ') || 'nothing left running'}`;
-  });
+  // a launch that keeps working but never reaches the agent left no stack (bigsave-mods-cold 1204b: 900 s, one core busy, commit
+  // growing): the main thread's top frame every 300 s, and a hang capture (all thread stacks + dump) before the timeout fails it
+  const mainTop = async () => {
+    const r = await get('threadstack?which=main&frames=24', 15000).catch(e => ({ error: String(e?.message ?? e) }));
+    const s: string[] | undefined = r?.threads?.[0]?.stack;
+    return s?.length ? `${ownFrame(s)} (top ${s[0]})` : `no stack (${r?.error ?? 'empty'})`;
+  };
+  let nextTop = Date.now() + 300e3;
+  try {
+    await until('agent answering', Number(process.env.TS3_AGENT_WAIT_S ?? 300), async () => (await agent('ping')).ok === true
+      || (direct && (await get('agentstatus', 5000)).worldLoaded === true), 1000, async () => {
+      const why = await startGuard();
+      if (why) return why;
+      if (Date.now() >= nextTop) { nextTop = Date.now() + 300e3; log(`agent wait ${Math.round((Date.now() - tStart) / 1000)} s: main thread ${await mainTop()}`); }
+      const h = await hang();
+      if (!h) return '';
+      await get('detach', 10000).catch(() => {});
+      return `${h}; killed: ${killLeftovers().join('; ') || 'nothing left running'}`;
+    });
+  } catch (e: any) {
+    if (!/^agent answering: not reached/.test(String(e?.message)) || !gameRunning()) throw e;
+    throw new Error(`${e.message}; main thread ${await mainTop()}; ${await captureHang(hangDir(), { port: Number(values.port) }).catch(x => `hang capture failed: ${x}`)}`);
+  }
   // "Mod Scripts Found" (native, script mods present) opens at the menu seconds after the agent answers, but 110-150+ s
   // after it under [MonoJit] Mode=2 (2026-11-06: 1M verified calls before the menu). A load sent before the menu is lost: the
   // queued main-menu transition quits the fresh world. The menu guard fails a real stall; this cap only ends a menu without the dialog.

@@ -1,0 +1,213 @@
+using System;
+using System.Collections.Generic;
+using Ts3Fixes;
+
+// Offline self-check of CloudedCore (docs/370): the must-load rules of clouded progressive world load.
+static class CloudedCensusTest
+{
+    static int sFails;
+    static void Check(bool ok, string what) { if (!ok) { sFails++; Console.WriteLine("FAIL " + what); } }
+
+    // a community lot that passes every rule
+    static CloudedCore.LotFacts Clear()
+    {
+        CloudedCore.LotFacts f = new CloudedCore.LotFacts();
+        f.WorldLot = f.ActiveLot = f.HouseholdHome = f.HouseholdProperty = f.Houseboat = f.SimsOn = f.HouseholdNear = f.CameraNear = 0;
+        f.SimRefers = f.ScriptRefers = f.FutureWorld = f.Residential = f.Occupied = f.PurchasableVenue = f.TombOrShell = 0;
+        f.HouseholdKnown = 1; f.ObjectsScanned = 1; f.Objects = 120;
+        return f;
+    }
+
+    static CloudedCore.LotFacts RcClear()
+    {
+        CloudedCore.LotFacts f = new CloudedCore.LotFacts();
+        f.WorldLot = f.ActiveLot = f.HouseholdHome = f.HouseholdProperty = f.Houseboat = f.SimsOn = f.HouseholdNear = f.SelectedNear = 0;
+        f.SimRefers = f.ScriptRefers = f.ObjectsInUse = f.OpenInteractions = f.PendingRoutes = 0;
+        f.HouseholdKnown = 1; f.ObjectsScanned = 1; f.Objects = 40;
+        return f;
+    }
+
+    static void Main()
+    {
+        Check(CloudedCore.Decide(Clear()) == CloudedCore.kCloudable, "a clear community lot is cloudable");
+        Check(CloudedCore.Decide(new CloudedCore.LotFacts()) == CloudedCore.kUnknownFact, "all unknown = must load");
+        Check(CloudedCore.Decide(null) == CloudedCore.kUnknownFact, "null facts = must load");
+
+        // every single fact: unknown refuses, yes refuses with its own reason
+        string[] names = { "ActiveLot", "HouseholdHome", "HouseholdProperty", "Houseboat", "SimsOn", "HouseholdNear", "CameraNear", "SimRefers",
+            "ScriptRefers", "FutureWorld", "Residential", "Occupied", "PurchasableVenue", "TombOrShell" };
+        int[] reasons = { CloudedCore.kActive, CloudedCore.kHome, CloudedCore.kHouseholdProperty, CloudedCore.kHouseboat, CloudedCore.kSimsOn,
+            CloudedCore.kHouseholdNear, CloudedCore.kCameraNear, CloudedCore.kSimRefers, CloudedCore.kScriptRefers, CloudedCore.kFutureWorld, CloudedCore.kResidential,
+            CloudedCore.kOccupied, CloudedCore.kPurchasable, CloudedCore.kTombOrShell };
+        for (int i = 0; i < names.Length; i++)
+        {
+            foreach (int v in new int[] { 1, -1, 2 })
+            {
+                CloudedCore.LotFacts f = Clear();
+                typeof(CloudedCore.LotFacts).GetField(names[i]).SetValue(f, v);
+                int want = v == 1 ? reasons[i] : CloudedCore.kUnknownFact;
+                Check(CloudedCore.Decide(f) == want, names[i] + "=" + v + " gives " + CloudedCore.Name(CloudedCore.Decide(f)));
+            }
+        }
+
+        CloudedCore.LotFacts g = Clear(); g.WorldLot = 1; Check(CloudedCore.Decide(g) == CloudedCore.kWorldLot, "world lot");
+        g = Clear(); g.WorldLot = -1; Check(CloudedCore.Decide(g) == CloudedCore.kUnknownFact, "world lot unknown");
+        g = Clear(); g.HouseholdKnown = 0; Check(CloudedCore.Decide(g) == CloudedCore.kNoHousehold, "no active household = must load");
+        g = Clear(); g.HouseholdKnown = -1; Check(CloudedCore.Decide(g) == CloudedCore.kUnknownFact, "household unknown");
+        g = Clear(); g.ObjectsScanned = 0; Check(CloudedCore.Decide(g) == CloudedCore.kUnknownFact, "objects not scanned");
+        g = Clear(); g.Objects = -1; Check(CloudedCore.Decide(g) == CloudedCore.kUnknownFact, "object count unknown");
+        g = Clear(); g.Objects = 0; Check(CloudedCore.Decide(g) == CloudedCore.kNoObjects, "empty lot has nothing to skip");
+        g = Clear(); g.PinnedObject = "rabbit hole"; Check(CloudedCore.Decide(g) == CloudedCore.kPinned, "pinned object");
+        // household rules win over contents: the active lot with a pin reports the active lot
+        g = Clear(); g.ActiveLot = 1; g.PinnedObject = "x"; Check(CloudedCore.Decide(g) == CloudedCore.kActive, "household reason first");
+
+        Check(CloudedCore.PinClass("ParkingSpace") && CloudedCore.PinClass("Counter") && !CloudedCore.PinClass("Chair") && !CloudedCore.PinClass(null), "pin classes");
+        Check(!CloudedCore.PinClass("Mailbox"), "Mailbox pin lifted (P6: cloudedborn CbPageIn replays its world-start prune)");
+        Check(Math.Abs(CloudedCore.EstimateMs(100) - 85) < 0.001 && CloudedCore.EstimateMs(-1) == 0, "estimate");
+        for (int r = 0; r < CloudedCore.kReasonCount; r++) Check(!CloudedCore.Name(r).StartsWith("reason "), "name of reason " + r);
+        Check(CloudedCore.Name(CloudedCore.kReasonCount).StartsWith("reason "), "reason count matches the names");
+
+        // vacant homes later: only a known-vacant residential lot; occupied or unknown occupancy stays must-load
+        g = Clear(); g.Residential = 1;
+        Check(CloudedCore.Decide(g) == CloudedCore.kResidential && CloudedCore.Decide(g, true) == CloudedCore.kCloudable, "vacant home later");
+        g.Occupied = 1; Check(CloudedCore.Decide(g, true) == CloudedCore.kResidential, "occupied home stays");
+        g.Occupied = -1; Check(CloudedCore.Decide(g, true) == CloudedCore.kResidential, "occupancy unknown stays");
+        g = Clear(); g.Residential = 1; g.ScriptRefers = 1; Check(CloudedCore.Decide(g, true) == CloudedCore.kScriptRefers, "script ref wins over vacant later");
+        g = Clear(); g.Residential = 1; g.HouseholdHome = 1; Check(CloudedCore.Decide(g, true) == CloudedCore.kHome, "household home never later");
+        g = Clear(); g.Residential = 1; g.PinnedObject = "x"; Check(CloudedCore.Decide(g, true) == CloudedCore.kPinned, "vacant home with pin stays");
+
+        // O1 (docs/370 12.1): MailCarrier / NewspaperDelivery answer yes by default for every lot; that default must not refuse
+        string[] mail = { "MailCarrier", "Service", "Object" }, news = { "NewspaperDelivery", "Service" }, other = { "Repo", "Service" };
+        Check(CloudedCore.ServiceDefaultIgnored("MailCarrier") && CloudedCore.ServiceDefaultIgnored("NewspaperDelivery") && !CloudedCore.ServiceDefaultIgnored("Repo") && !CloudedCore.ServiceDefaultIgnored(null), "service defaults ignored: the two");
+        Check(!CloudedCore.ServiceCounts(mail, false, true) && !CloudedCore.ServiceCounts(news, false, true), "default yes of MailCarrier / NewspaperDelivery does not count");
+        Check(CloudedCore.ServiceCounts(mail, true, true) && CloudedCore.ServiceCounts(news, true, false), "an explicit request of those services still counts");
+        Check(CloudedCore.ServiceCounts(other, false, true) && !CloudedCore.ServiceCounts(other, false, false), "other services answer as is");
+        // a lot with only the two default services and nothing else: cloudable; fold as CldServiceRefers does
+        bool refers = CloudedCore.ServiceCounts(mail, false, true) || CloudedCore.ServiceCounts(news, false, true) || CloudedCore.ServiceCounts(other, false, false);
+        g = Clear(); g.ScriptRefers = refers ? 1 : 0;
+        Check(CloudedCore.Decide(g) == CloudedCore.kCloudable, "lot with only default services decides cloudable");
+        refers = refers || CloudedCore.ServiceCounts(other, true, true);
+        g.ScriptRefers = refers ? 1 : 0; Check(CloudedCore.Decide(g) == CloudedCore.kScriptRefers, "a real service request refuses");
+
+        // O2(a): the nine IRoleGiver classes pin their lot
+        foreach (string rg in new string[] { "Piano", "ShoppingRegister", "BaristaBar", "ShowStage", "FutureFoodSynthesizer", "StylingStation", "TattooChair", "KissingBooth", "BotShopRegister" })
+            Check(CloudedCore.PinClass(rg), "role giver pinned: " + rg);
+        Check(!CloudedCore.PinClass("Chair") && !CloudedCore.PinClass("Stereo"), "role-giver pins do not widen");
+
+        // AllReasons: every failing rule, same first answer as Decide
+        g = Clear(); g.SimsOn = 1; g.Residential = 1; g.PinnedObject = "x";
+        List<int> all = CloudedCore.AllReasons(g, false);
+        Check(all.Count == 3 && all[0] == CloudedCore.kSimsOn && all[1] == CloudedCore.kResidential && all[2] == CloudedCore.kPinned, "all reasons listed in rule order");
+        Check(all[0] == CloudedCore.Decide(g), "first reason = Decide");
+        g = Clear(); g.Residential = 1; Check(CloudedCore.AllReasons(g, true).Count == 0, "vacant home later: no reason left");
+        g = Clear(); g.CameraNear = -1; g.Objects = 0; all = CloudedCore.AllReasons(g, false);
+        Check(all.Count == 2 && all[0] == CloudedCore.kUnknownFact && all[1] == CloudedCore.kNoObjects && all[0] == CloudedCore.Decide(g), "unknown fact and empty lot both named");
+        g = Clear(); g.WorldLot = 1; Check(CloudedCore.AllReasons(g, false).Count == 1, "world lot stops at once");
+        Check(CloudedCore.AllReasons(null, false)[0] == CloudedCore.kUnknownFact, "null facts: unknown");
+        Check(CloudedCore.AllReasons(Clear(), false).Count == 0, "clear lot: no reasons");
+
+        // lot rectangle distance: inside 0, edge distance, crossed corner order, rotated lot
+        float[] xs = { 0, 20, 20, 0 }, zs = { 0, 0, 30, 30 };
+        Check(CloudedCore.RectDist(xs, zs, 10, 10) == 0f, "rect inside");
+        Check(Math.Abs(CloudedCore.RectDist(xs, zs, 25, 10) - 5) < 1e-4, "rect side");
+        Check(Math.Abs(CloudedCore.RectDist(xs, zs, 23, 34) - 5) < 1e-4, "rect corner");
+        float[] cx = { 0, 20, 0, 20 }, cz = { 0, 30, 30, 0 };
+        Check(Math.Abs(CloudedCore.RectDist(cx, cz, 25, 10) - 5) < 1e-4 && CloudedCore.RectDist(cx, cz, 10, 10) == 0f, "rect crossed order");
+        float[] rx = { 0, 10, 0, -10 }, rz = { -10, 0, 10, 0 };   // 45 degree diamond
+        Check(CloudedCore.RectDist(rx, rz, 0, 0) == 0f && Math.Abs(CloudedCore.RectDist(rx, rz, 10, 10) - (float)Math.Sqrt(50)) < 1e-3, "rect rotated");
+        // the rectangle is never farther than the P1 centre-minus-64 m rule for a 64 m lot
+        float[] bx = { 0, 64, 64, 0 }, bz = { 0, 0, 64, 64 };
+        Check(CloudedCore.RectDist(bx, bz, 300, 32) <= (float)Math.Sqrt(268 * 268) , "rect never farther than centre distance");
+
+        // reload plan: same world file = born checked; changed or unknown = refill (never empty); lot gone = gone
+        Check(CloudedCore.ReloadPlan(100, 7, 100, 7, true) == CloudedCore.kPlanBornChecked, "plan same file");
+        Check(CloudedCore.ReloadPlan(100, 7, 101, 7, true) == CloudedCore.kPlanRefill, "plan size changed");
+        Check(CloudedCore.ReloadPlan(100, 7, 100, 8, true) == CloudedCore.kPlanRefill, "plan time changed");
+        Check(CloudedCore.ReloadPlan(0, 0, 0, 0, true) == CloudedCore.kPlanRefill, "plan unknown facts refill");
+        Check(CloudedCore.ReloadPlan(100, 7, 100, 7, false) == CloudedCore.kPlanGone, "plan lot gone");
+        Check(CloudedCore.kApiVersion == 5, "api version 5");
+
+        // slack bank (P2 fill): light ticks deposit at most 8 ms, a heavy tick empties the positive bank, debt stays
+        double bank = 0;
+        Check(!CloudedCore.SlackStep(ref bank, 10, 20) && Math.Abs(bank - 8) < 1e-9, "light tick deposits the 8 ms cap");
+        Check(CloudedCore.SlackStep(ref bank, 30, 10) && Math.Abs(bank - 11) < 1e-9, "slack 3 ms, bank covers 10 ms");
+        Check(!CloudedCore.SlackStep(ref bank, 40, 1) && bank == 0, "heavy tick: nothing starts, bank emptied");
+        bank = -5; Check(!CloudedCore.SlackStep(ref bank, 50, 1) && bank == -5, "heavy tick keeps the debt");
+        Check(!CloudedCore.SlackStep(ref bank, 25, 4) && Math.Abs(bank - 3) < 1e-9 && CloudedCore.SlackStep(ref bank, 25, 4), "light ticks repay the debt first");
+        bank = CloudedCore.kSlackBankMaxMs; Check(CloudedCore.SlackStep(ref bank, 1, 1e9), "a lot past the bank's top starts once the bank is full");
+        bank = 0; Check(!CloudedCore.SlackStep(ref bank, 0, 0), "no tick time = heavy");
+
+        // mark facts: household, camera and active facts decided live; lot facts kept
+        g = Clear(); g.HouseholdKnown = 0; g.CameraNear = 1; g.ActiveLot = 1;
+        CloudedCore.MarkFacts(g); Check(CloudedCore.Decide(g) == CloudedCore.kCloudable, "mark facts: no household yet, cloudable on lot facts");
+        g.SimsOn = 1; Check(CloudedCore.Decide(g) == CloudedCore.kSimsOn, "mark facts keep a Sim on the lot");
+        g = Clear(); g.WorldLot = 1; CloudedCore.MarkFacts(g); Check(CloudedCore.Decide(g) == CloudedCore.kWorldLot, "mark facts leave a world lot");
+
+        // class census: order-free, content-sensitive
+        uint h1 = CloudedCore.ClassCensus(new List<string> { "A.Chair", "B.Table" }), h2 = CloudedCore.ClassCensus(new List<string> { "B.Table", "A.Chair" });
+        Check(h1 == h2 && h1 != CloudedCore.ClassCensus(new List<string> { "A.Chair", "B.Table", "B.Table" }) && h1 != CloudedCore.ClassCensus(new List<string> { "A.ChairB.Table" }), "class census");
+
+        // docs/370 §13: the rerun5 vacant census e0d1208f is Mailbox + TrashcanOutside (EnsureLotObjects' pair)
+        Check(CloudedCore.ClassCensus(new List<string> { "Sims3.Gameplay.Core.Mailbox", "Sims3.Gameplay.Objects.Miscellaneous.TrashcanOutside" }) == 0xe0d1208fu, "census e0d1208f = Mailbox + TrashcanOutside");
+        Check(CloudedCore.EnsureOnly(2, 2), "a lot of only EnsureLotObjects' objects: no gain");
+        Check(!CloudedCore.EnsureOnly(3, 2), "one other object: the lot is worth a mark");
+        Check(!CloudedCore.EnsureOnly(0, 0), "an empty lot is not ensure-only");
+        // docs/370 §14 rerun6: the check waits for script init (lot queries saw 0 of 2 objects in the page-in call)
+        Check(!CloudedCore.CheckReady(1, 2, 2), "the page-in pass itself is never checked (init runs in the next simulate pass)");
+        Check(!CloudedCore.CheckReady(2, 0, 2), "objects not visible to lot queries yet: wait");
+        Check(CloudedCore.CheckReady(2, 2, 2), "all objects visible after two passes: check");
+        Check(CloudedCore.CheckReady(3, 3, 2), "more visible than native (a Sim walked on): check");
+        Check(CloudedCore.CheckReady(CloudedCore.kCheckMaxPasses, 0, 2), "never visible: checked at the pass cap (logged as differs)");
+        Check(!CloudedCore.CheckReady(CloudedCore.kCheckMaxPasses - 1, 0, 2), "below the cap: still waiting");
+        Check(CloudedCore.ClassList(new List<string> { "B.Tv", "A.Bed", "B.Tv" }) == "Bed,Tvx2", "class list sorted, counted, short names");
+        // docs/370 §16: terrain ponds (LotPond) on a born lot are lot content, not foreign (rerun8 -7 on 3 pond lots)
+        Check(CloudedCore.WorldContentOnly(1, 0, 1), "one pond only: world content");
+        Check(CloudedCore.WorldContentOnly(4, 2, 2), "placeholders plus ponds: world content");
+        Check(!CloudedCore.WorldContentOnly(3, 0, 2), "one object besides the ponds: foreign");
+        Check(!CloudedCore.WorldContentOnly(0, 0, 0), "an empty lot is not world-content-only");
+        Check(CloudedCore.WorldContentOnly(2, 2, 0) == CloudedCore.EnsureOnly(2, 2), "no ponds: same answer as EnsureOnly");
+        // docs/370 §17: script spawns (rerun9: WeatherStone on 0xF57B0023FE0B9190) stay beside the layer when script sees them all
+        Check(CloudedCore.KeepBeside(1, 0, 0, 1), "one WeatherStone (rerun9 game 1): kept, page in");
+        Check(!CloudedCore.KeepBeside(2, 0, 0, 1), "a native object script does not see yet (rerun9 game 2): stays born");
+        Check(CloudedCore.KeepBeside(5, 2, 2, 1), "placeholders, ponds and a spawn");
+        Check(!CloudedCore.KeepBeside(0, 0, 0, 0), "an empty lot needs no keep");
+        Check(CloudedCore.KeepBeside(3, 1, 2, 0) == CloudedCore.WorldContentOnly(3, 1, 2), "no spawns: same answer as WorldContentOnly");
+        List<string> kept = new List<string> { "G.WeatherStone" };
+        Check(CloudedCore.SpawnTwins(new List<string> { "G.PlantBoxwood", "G.TreePalmDate", "G.WeatherStone" }, kept) == 0, "stone of no layer class: no twin");
+        Check(CloudedCore.SpawnTwins(new List<string> { "G.WeatherStone", "G.PlantBoxwood", "G.WeatherStone" }, kept) == 1, "the layer brought the spawn's class too: twin");
+        Check(CloudedCore.SpawnTwins(new List<string> { "G.Chair" }, new List<string>()) == 0, "nothing kept: no twin");
+        // class diff of a differing page-in (rerun8 -21: one Ingredient fewer)
+        List<string> mk = new List<string> { "G.Ingredient", "G.Ingredient", "G.PlantBoxwood", "G.LotPond" };
+        Check(CloudedCore.ClassDiff(mk, new List<string> { "G.Ingredient", "G.PlantBoxwood", "G.LotPond" }) == "missing Ingredient", "diff names the missing class");
+        Check(CloudedCore.ClassDiff(mk, new List<string> { "G.Ingredient", "G.Ingredient", "G.PlantBoxwood", "G.LotPond", "G.Chair" }) == "extra Chair", "diff names an extra class");
+        Check(CloudedCore.ClassDiff(mk, new List<string> { "G.PlantBoxwood", "G.Chair", "G.LotPond" }) == "missing Ingredientx2; extra Chair", "diff both ways, counted");
+        Check(CloudedCore.ClassDiff(mk, new List<string>(mk)) == "", "equal lists: empty diff");
+
+        // re-cloud on demand (docs/370 §21): every never-re-cloud fact refuses at yes and at unknown; pins and residential do not
+        CloudedCore.LotFacts rc = RcClear();
+        Check(CloudedCore.RecloudDecide(rc) == CloudedCore.kCloudable, "recloud: a clear loaded lot re-clouds");
+        Check(CloudedCore.RecloudDecide(null) == CloudedCore.kUnknownFact && CloudedCore.RecloudDecide(new CloudedCore.LotFacts()) == CloudedCore.kUnknownFact, "recloud: no facts refuse");
+        string[] rcNames = { "ActiveLot", "HouseholdHome", "HouseholdProperty", "Houseboat", "SimsOn", "HouseholdNear", "SelectedNear", "SimRefers", "ScriptRefers", "ObjectsInUse", "OpenInteractions", "PendingRoutes" };
+        int[] rcWant = { CloudedCore.kActive, CloudedCore.kHome, CloudedCore.kHouseholdProperty, CloudedCore.kHouseboat, CloudedCore.kSimsOn, CloudedCore.kHouseholdNear, CloudedCore.kSelectedNear,
+            CloudedCore.kSimRefers, CloudedCore.kScriptRefers, CloudedCore.kObjectsInUse, CloudedCore.kOpenInteractions, CloudedCore.kPendingRoutes };
+        for (int i = 0; i < rcNames.Length; i++)
+            foreach (int v in new int[] { 1, -1, 2 })
+            {
+                CloudedCore.LotFacts g2 = RcClear();
+                typeof(CloudedCore.LotFacts).GetField(rcNames[i]).SetValue(g2, v);
+                int got = CloudedCore.RecloudDecide(g2);
+                Check(got == (v == 1 ? rcWant[i] : CloudedCore.kUnknownFact), "recloud: " + rcNames[i] + "=" + v + " gives " + CloudedCore.Name(got));
+            }
+        rc = RcClear(); rc.WorldLot = 1; Check(CloudedCore.RecloudDecide(rc) == CloudedCore.kWorldLot, "recloud: world lot");
+        rc = RcClear(); rc.HouseholdKnown = -1; Check(CloudedCore.RecloudDecide(rc) == CloudedCore.kUnknownFact, "recloud: unknown active household = household");
+        rc = RcClear(); rc.HouseholdKnown = 0; Check(CloudedCore.RecloudDecide(rc) == CloudedCore.kNoHousehold, "recloud: no active household");
+        rc = RcClear(); rc.ObjectsScanned = 0; Check(CloudedCore.RecloudDecide(rc) == CloudedCore.kUnknownFact, "recloud: objects not scanned");
+        rc = RcClear(); rc.Objects = 0; Check(CloudedCore.RecloudDecide(rc) == CloudedCore.kNoObjects, "recloud: empty lot has nothing to page");
+        rc = RcClear(); rc.PinnedObject = "class Mailbox"; rc.Residential = 1; rc.PurchasableVenue = 1; rc.FutureWorld = -1;
+        Check(CloudedCore.RecloudDecide(rc) == CloudedCore.kCloudable, "recloud: pins, residential, venue, future world do not refuse (the page is current state)");
+        rc = RcClear(); rc.SimsOn = 1; rc.ActiveLot = 1; Check(CloudedCore.RecloudDecide(rc) == CloudedCore.kActive, "recloud: household rules first");
+
+        Console.WriteLine(sFails == 0 ? "cloudedcensus selftest: PASS" : "cloudedcensus selftest: " + sFails + " FAIL");
+        Environment.Exit(sFails == 0 ? 0 : 1);
+    }
+}

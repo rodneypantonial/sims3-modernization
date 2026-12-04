@@ -1,0 +1,266 @@
+{
+  "note": "world-census-1204 (2026-12-04, written + dry-run, NOT ARMED): one game load per world measures the street census (docs/372 SC0, ts3fixes streetcensus, log only) and the load-phase timeline (docs/371, loadProfile). Read only, no gameplay switch changes; Bin state apex. Pinned 2026-12-04 to world-census-1204 (one ts3native with routing + phases 2 + streetcensus ts3fixes); not armed.",
+  "stopQueueOnFail": true,
+  "agentPackage": "game-copy/ts3agent.package.world-census-1204",
+  "regexCases": {
+    "^ts3native 0[.]36[.]314-wc1204 ": {
+      "match": [
+        "ts3native 0.36.314-wc1204 2026-12-04 23:00:00"
+      ],
+      "noMatch": [
+        "ts3native 0.36.312-lpf1204 2026-12-04 10:00:00",
+        "ts3native 0.36.313-lpf2 2026-12-04 23:45:00"
+      ]
+    },
+    "^(OK  |PART )load phase profile: (2[1-9]|3[0-5]) of 49 sites hooked ": {
+      "match": [
+        "OK  load phase profile: 35 of 49 sites hooked (0 skipped); process created 2140 ms ago",
+        "PART load phase profile: 21 of 49 sites hooked (14 skipped); process created 1062 ms ago"
+      ],
+      "noMatch": [
+        "PART load phase profile: 3 of 49 sites hooked (46 skipped); process created 1062 ms ago",
+        "FAIL load phase profile: 21 of 49 sites hooked (28 skipped)",
+        "OK  load phase profile: 35 of 35 sites hooked (0 skipped); process created 2140 ms ago"
+      ]
+    },
+    "^loadphase startup \\d+: .+ -> .+: wall \\d+ ms, main (\\d+|-) ms, sim (\\d+|-) ms$": {
+      "match": [
+        "loadphase startup 3: MonoScriptHost_Init (Mono + script host init) enter -> MonoScriptHost_Init (Mono + script host init) leave: wall 812 ms, main 790 ms, sim - ms"
+      ],
+      "noMatch": [
+        "loadphase load 1 3: a -> b: wall 812 ms, main 790 ms, sim 2 ms"
+      ]
+    },
+    "^loadphase startup total: process created -> first LoadWorld entry \\d+ ms": {
+      "match": [
+        "loadphase startup total: process created -> first LoadWorld entry 61234 ms (includes the main menu and the harness's own wait)"
+      ],
+      "noMatch": [
+        "loadphase startup total: process created -> first LoadWorld entry -1 ms (includes the main menu and the harness's own wait)"
+      ]
+    },
+    "^loadphase load 1 lots: [1-9]\\d* lots, ": {
+      "match": [
+        "loadphase load 1 lots: 112 lots, 5321 ms in Lot_Load, max 410.220 ms"
+      ],
+      "noMatch": [
+        "loadphase load 1 lots: 0 lots, 0 ms in Lot_Load, max 0.000 ms"
+      ]
+    },
+    "^loadphase load 1 lot top 1: lot #\\d+ ": {
+      "match": [
+        "loadphase load 1 lot top 1: lot #17 (Lot 0x2A1B3C40) 410.220 ms"
+      ],
+      "noMatch": [
+        "loadphase load 1 lots: 112 lots, 5321 ms in Lot_Load, max 410.220 ms"
+      ]
+    },
+    "^loadphase load 1 window: LoadWorld entry -> event 7 \\d+ ms": {
+      "match": [
+        "loadphase load 1 window: LoadWorld entry -> event 7 17012 ms"
+      ],
+      "noMatch": [
+        "loadphase load 2 window: LoadWorld entry -> event 7 17012 ms"
+      ]
+    },
+    "^loadphase load 1 first frame: event 7 -> first frame \\d+ ms; total LoadWorld entry -> first frame \\d+ ms": {
+      "match": [
+        "loadphase load 1 first frame: event 7 -> first frame 95 ms; total LoadWorld entry -> first frame 17107 ms"
+      ],
+      "noMatch": [
+        "loadphase load 2 first frame: event 7 -> first frame 95 ms; total LoadWorld entry -> first frame 17107 ms"
+      ]
+    },
+    "^loadphase load 1 from start: process created -> first frame \\d+ ms": {
+      "match": [
+        "loadphase load 1 from start: process created -> first frame 80412 ms"
+      ],
+      "noMatch": [
+        "loadphase load 2 from start: process created -> first frame 80412 ms"
+      ]
+    },
+    "^loadphase load [23] window: LoadWorld entry -> event 7 \\d+ ms": {
+      "match": [
+        "loadphase load 2 window: LoadWorld entry -> event 7 12001 ms",
+        "loadphase load 3 window: LoadWorld entry -> event 7 9001 ms"
+      ],
+      "noMatch": [
+        "loadphase load 1 window: LoadWorld entry -> event 7 12001 ms"
+      ]
+    },
+    "^loadphase .*marks dropped past 64": {
+      "match": [
+        "loadphase load 1: 3 marks dropped past 64"
+      ],
+      "noMatch": [
+        "loadphase load 1 lots: 3 lots, 1 ms in Lot_Load, max 0.500 ms"
+      ]
+    },
+    "^streetcensus: world .* objects [1-9]\\d* sims \\d+ classes [1-9]\\d* footprint \\d+ enabled \\d+ extents \\d+ centreRoutable \\d+ centreBlocked \\d+ noprobe \\d+ ms \\d+$": {
+      "match": [
+        "streetcensus: world Sunset Valley objects 1590 sims 0 classes 85 footprint 900 enabled 880 extents 870 centreRoutable 20 centreBlocked 850 noprobe 0 ms 180"
+      ],
+      "noMatch": [
+        "streetcensus: world Sunset Valley objects 0 sims 0 classes 0 footprint 0 enabled 0 extents 0 centreRoutable 0 centreBlocked 0 noprobe 0 ms 1"
+      ]
+    },
+    "^streetcensus: class \\S+ n [1-9]\\d* footprint \\d+ enabled \\d+ extents \\d+ routable \\d+ blocked \\d+$": {
+      "match": [
+        "streetcensus: class Sims3.Gameplay.Objects.Lighting.LightOutdoorStreet n 123 footprint 123 enabled 123 extents 123 routable 3 blocked 120"
+      ],
+      "noMatch": [
+        "streetcensus: class X n 0 footprint 0 enabled 0 extents 0 routable 0 blocked 0"
+      ]
+    },
+    "^(OK   |PART )load phase profile 2: ([6-9]|1[0-4]) of 14 sites hooked \\(\\d+ skipped\\), mint transform timing on": {
+      "match": [
+        "OK   load phase profile 2: 14 of 14 sites hooked (0 skipped), mint transform timing on",
+        "PART load phase profile 2: 11 of 14 sites hooked (3 skipped), mint transform timing on"
+      ],
+      "noMatch": [
+        "OK   load phase profile 2: 14 of 14 sites hooked (0 skipped), mint transform timing OFF (no IL transform detour: [IlPatch] HeaderGuard=0 or another owner of 0xE643B0)",
+        "PART load phase profile 2: 3 of 14 sites hooked (11 skipped), mint transform timing on",
+        "OK  load phase profile: 35 of 49 sites hooked (0 skipped); process created 2140 ms ago"
+      ]
+    },
+    "^loadroute load 1: R \\d+\\.\\d{3} ms, water grid (\\d+\\.\\d{3} ms \\(\\d+ builds\\)|skipped \\(sites owned by another section\\)), floor update \\d+ calls \\d+\\.\\d{3} ms max \\d+\\.\\d{3} ms, postload tail -?\\d+ ms$": {
+      "match": [
+        "loadroute load 1: R 1234.567 ms, water grid 812.250 ms (3 builds), floor update 12 calls 40.100 ms max 9.870 ms, postload tail 1250 ms",
+        "loadroute load 1: R 12.000 ms, water grid skipped (sites owned by another section), floor update 0 calls 0.000 ms max 0.000 ms, postload tail -1 ms"
+      ],
+      "noMatch": [
+        "loadroute load 2: R 12.000 ms, water grid skipped (sites owned by another section), floor update 0 calls 0.000 ms max 0.000 ms, postload tail -1 ms",
+        "loadroute floor 3: lot 0x2A1B3C40 version 0x45, 1.250 ms",
+        "loadroute load 1: R 12 ms, water grid 3 ms (1 builds), floor update 0 calls 0 ms max 0 ms, postload tail 5 ms"
+      ]
+    },
+    "^loadphase load 1 loadlots split: LoadLots \\d+ ms = lot loop \\d+ ms \\(\\d+\\) \\+ world lot \\d+ ms \\(\\d+\\) \\+ other Lot_Load \\d+ ms \\(\\d+\\) \\+ script outside lots \\d+ ms \\+ rest -?\\d+ ms; script inside lots \\d+ ms$": {
+      "match": [
+        "loadphase load 1 loadlots split: LoadLots 9000 ms = lot loop 5200 ms (112) + world lot 300 ms (1) + other Lot_Load 40 ms (3) + script outside lots 900 ms + rest 2560 ms; script inside lots 1100 ms",
+        "loadphase load 1 loadlots split: LoadLots 100 ms = lot loop 50 ms (2) + world lot 10 ms (1) + other Lot_Load 0 ms (0) + script outside lots 60 ms + rest -20 ms; script inside lots 5 ms"
+      ],
+      "noMatch": [
+        "loadphase load 2 loadlots split: LoadLots 9000 ms = lot loop 5200 ms (112) + world lot 300 ms (1) + other Lot_Load 40 ms (3) + script outside lots 900 ms + rest 2560 ms; script inside lots 1100 ms",
+        "loadphase load 1 loadlots split: LoadLots 9000 ms = lot loop 5200 ms (112) + world lot 300 ms (1) + other Lot_Load 40 ms (3) + script outside lots 900 ms + rest x ms; script inside lots 1100 ms",
+        "loadphase load 1 lots: 112 lots, 5321 ms in Lot_Load, max 410.220 ms"
+      ]
+    },
+    "^loadphase load 1 mint: load [1-9]\\d* transforms, \\d+ ms, max \\d+\\.\\d{3} ms; post \\d+ transforms, \\d+ ms, max \\d+\\.\\d{3} ms$": {
+      "match": [
+        "loadphase load 1 mint: load 4200 transforms, 3100 ms, max 45.300 ms; post 800 transforms, 500 ms, max 9.100 ms"
+      ],
+      "noMatch": [
+        "loadphase load 1 mint: load 0 transforms, 0 ms, max 0.000 ms; post 0 transforms, 0 ms, max 0.000 ms",
+        "loadphase load 1 mint top 1: 45.300 ms Sims3.Gameplay.Foo.Bar",
+        "loadphase load 2 mint: load 4200 transforms, 3100 ms, max 45.300 ms; post 800 transforms, 500 ms, max 9.100 ms"
+      ]
+    },
+    "^loadphase load 1 site2 \\S.*: load [1-9]\\d* calls, \\d+ ms, max \\d+\\.\\d{3} ms; post \\d+ calls, \\d+ ms, max \\d+\\.\\d{3} ms$": {
+      "match": [
+        "loadphase load 1 site2 BindLoadedObject: load 5000 calls, 1200 ms, max 3.400 ms; post 0 calls, 0 ms, max 0.000 ms"
+      ],
+      "noMatch": [
+        "loadphase load 1 site2 BindLoadedObject: load 0 calls, 0 ms, max 0.000 ms; post 3 calls, 1 ms, max 0.500 ms",
+        "loadphase load 2 site2 BindLoadedObject: load 5000 calls, 1200 ms, max 3.400 ms; post 0 calls, 0 ms, max 0.000 ms"
+      ]
+    }
+  },
+  "jobs": [
+    {
+      "id": "sv-newgame",
+      "note": "[est 15 min] Sunset Valley new game from the main menu (load_world, LiveMode), 4 min window, quit. READ ONLY: [LoadProfile] timeline + streetcensus diag (docs/372 SC0, ts3fixes switch streetcensus via profile.fixesOn, log only). Reads: grep ^loadphase and ^streetcensus in ts3native.log.",
+      "asi": "game-copy/ts3native.asi.world-census-1204",
+      "iniBase": "game-copy/ts3native.ini.world-census-1204",
+      "fixesPackage": "game-copy/ts3fixes.package.world-census-1204",
+      "pinReason": "asi/ini/fixes world-census-1204 (merged lpf-routing-phase + lpf-phases2 + streetcensus on feature/street-cloud-1204, 0.36.314-wc1204, counters v232); ini = merged ts3native.ini, [LoadProfile] On=1 comes from loadProfile:true",
+      "releaseDefaults": true,
+      "callSites": false,
+      "save": "menu",
+      "gameArgs": [
+        "-disablestoryprogression"
+      ],
+      "scriptErrorsMax": 0,
+      "minCounters": 912,
+      "run": {
+        "profile": {
+          "minutes": 4,
+          "loadWorld": "Sunset Valley.world",
+          "fixesOn": "streetcensus"
+        }
+      },
+      "timeoutMin": 30,
+      "logRequire": {
+        "^ts3native 0[.]36[.]314-wc1204 ": 1,
+        "^(OK  |PART )load phase profile: (2[1-9]|3[0-5]) of 49 sites hooked ": 1,
+        "^(OK   |PART )load phase profile 2: ([6-9]|1[0-4]) of 14 sites hooked \\(\\d+ skipped\\), mint transform timing on": 1,
+        "^loadroute load 1: R \\d+\\.\\d{3} ms, water grid (\\d+\\.\\d{3} ms \\(\\d+ builds\\)|skipped \\(sites owned by another section\\)), floor update \\d+ calls \\d+\\.\\d{3} ms max \\d+\\.\\d{3} ms, postload tail -?\\d+ ms$": 1,
+        "^loadphase load 1 loadlots split: LoadLots \\d+ ms = lot loop \\d+ ms \\(\\d+\\) \\+ world lot \\d+ ms \\(\\d+\\) \\+ other Lot_Load \\d+ ms \\(\\d+\\) \\+ script outside lots \\d+ ms \\+ rest -?\\d+ ms; script inside lots \\d+ ms$": 1,
+        "^loadphase load 1 mint: load [1-9]\\d* transforms, \\d+ ms, max \\d+\\.\\d{3} ms; post \\d+ transforms, \\d+ ms, max \\d+\\.\\d{3} ms$": 1,
+        "^loadphase load 1 site2 \\S.*: load [1-9]\\d* calls, \\d+ ms, max \\d+\\.\\d{3} ms; post \\d+ calls, \\d+ ms, max \\d+\\.\\d{3} ms$": 1,
+        "^loadphase startup \\d+: .+ -> .+: wall \\d+ ms, main (\\d+|-) ms, sim (\\d+|-) ms$": 1,
+        "^loadphase startup total: process created -> first LoadWorld entry \\d+ ms": 1,
+        "^loadphase load 1 lots: [1-9]\\d* lots, ": 1,
+        "^loadphase load 1 lot top 1: lot #\\d+ ": 1,
+        "^loadphase load 1 window: LoadWorld entry -> event 7 \\d+ ms": 1,
+        "^loadphase load 1 first frame: event 7 -> first frame \\d+ ms; total LoadWorld entry -> first frame \\d+ ms": 1,
+        "^loadphase load 1 from start: process created -> first frame \\d+ ms": 1,
+        "^streetcensus: world .* objects [1-9]\\d* sims \\d+ classes [1-9]\\d* footprint \\d+ enabled \\d+ extents \\d+ centreRoutable \\d+ centreBlocked \\d+ noprobe \\d+ ms \\d+$": 1,
+        "^streetcensus: class \\S+ n [1-9]\\d* footprint \\d+ enabled \\d+ extents \\d+ routable \\d+ blocked \\d+$": 1
+      },
+      "logForbid": {
+        "^loadphase .*marks dropped past 64": 0,
+        "^streetcensus: error": 1,
+        "^streetcensus: no world lot": 0
+      },
+      "loadProfile": true
+    },
+    {
+      "id": "bp-newgame",
+      "note": "[est 15 min] Bridgeport new game from the main menu (load_world, LiveMode), 4 min window, quit. READ ONLY: [LoadProfile] timeline + streetcensus diag (docs/372 SC0, ts3fixes switch streetcensus via profile.fixesOn, log only). Reads: grep ^loadphase and ^streetcensus in ts3native.log.",
+      "asi": "game-copy/ts3native.asi.world-census-1204",
+      "iniBase": "game-copy/ts3native.ini.world-census-1204",
+      "fixesPackage": "game-copy/ts3fixes.package.world-census-1204",
+      "pinReason": "asi/ini/fixes world-census-1204 (merged lpf-routing-phase + lpf-phases2 + streetcensus on feature/street-cloud-1204, 0.36.314-wc1204, counters v232); ini = merged ts3native.ini, [LoadProfile] On=1 comes from loadProfile:true",
+      "releaseDefaults": true,
+      "callSites": false,
+      "save": "menu",
+      "gameArgs": [
+        "-disablestoryprogression"
+      ],
+      "scriptErrorsMax": 0,
+      "minCounters": 912,
+      "run": {
+        "profile": {
+          "minutes": 4,
+          "loadWorld": "Bridgeport.world",
+          "fixesOn": "streetcensus"
+        }
+      },
+      "timeoutMin": 30,
+      "logRequire": {
+        "^ts3native 0[.]36[.]314-wc1204 ": 1,
+        "^(OK  |PART )load phase profile: (2[1-9]|3[0-5]) of 49 sites hooked ": 1,
+        "^(OK   |PART )load phase profile 2: ([6-9]|1[0-4]) of 14 sites hooked \\(\\d+ skipped\\), mint transform timing on": 1,
+        "^loadroute load 1: R \\d+\\.\\d{3} ms, water grid (\\d+\\.\\d{3} ms \\(\\d+ builds\\)|skipped \\(sites owned by another section\\)), floor update \\d+ calls \\d+\\.\\d{3} ms max \\d+\\.\\d{3} ms, postload tail -?\\d+ ms$": 1,
+        "^loadphase load 1 loadlots split: LoadLots \\d+ ms = lot loop \\d+ ms \\(\\d+\\) \\+ world lot \\d+ ms \\(\\d+\\) \\+ other Lot_Load \\d+ ms \\(\\d+\\) \\+ script outside lots \\d+ ms \\+ rest -?\\d+ ms; script inside lots \\d+ ms$": 1,
+        "^loadphase load 1 mint: load [1-9]\\d* transforms, \\d+ ms, max \\d+\\.\\d{3} ms; post \\d+ transforms, \\d+ ms, max \\d+\\.\\d{3} ms$": 1,
+        "^loadphase load 1 site2 \\S.*: load [1-9]\\d* calls, \\d+ ms, max \\d+\\.\\d{3} ms; post \\d+ calls, \\d+ ms, max \\d+\\.\\d{3} ms$": 1,
+        "^loadphase startup \\d+: .+ -> .+: wall \\d+ ms, main (\\d+|-) ms, sim (\\d+|-) ms$": 1,
+        "^loadphase startup total: process created -> first LoadWorld entry \\d+ ms": 1,
+        "^loadphase load 1 lots: [1-9]\\d* lots, ": 1,
+        "^loadphase load 1 lot top 1: lot #\\d+ ": 1,
+        "^loadphase load 1 window: LoadWorld entry -> event 7 \\d+ ms": 1,
+        "^loadphase load 1 first frame: event 7 -> first frame \\d+ ms; total LoadWorld entry -> first frame \\d+ ms": 1,
+        "^loadphase load 1 from start: process created -> first frame \\d+ ms": 1,
+        "^streetcensus: world .* objects [1-9]\\d* sims \\d+ classes [1-9]\\d* footprint \\d+ enabled \\d+ extents \\d+ centreRoutable \\d+ centreBlocked \\d+ noprobe \\d+ ms \\d+$": 1,
+        "^streetcensus: class \\S+ n [1-9]\\d* footprint \\d+ enabled \\d+ extents \\d+ routable \\d+ blocked \\d+$": 1
+      },
+      "logForbid": {
+        "^loadphase .*marks dropped past 64": 0,
+        "^streetcensus: error": 1,
+        "^streetcensus: no world lot": 0
+      },
+      "loadProfile": true
+    }
+  ]
+}

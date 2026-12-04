@@ -1,0 +1,230 @@
+{
+  "note": "[dxdiag-cache-1204u 2026-12-04, written + dry-run, NOT RUN] [Startup] DxDiagCache (docs/284, built 0.36.270-ddc1, now in master set m1204u, first live test) with the [LoadProfile] phases (docs/371): off / on first launch (miss, mode 3) / on second launch (hit, mode 1), Sunset Valley new game from the menu, loadProfile on every job, pinned to m1204u (ts3native 0.36.312-m1204u). Per job: version line, DxDiagCache line (hit vs miss), loadphase startup 3 (DxDiag phase), answer 0 MB on the on-arms (bridge answer, docs/284 s2). The harness cannot compare the VRAM value across jobs: each on-arm line pins 0 MB literally, so the verdict must check the off arm reads 0 too (DeviceConfig.log Texture memory 1024MB <<OVERRIDE>> in the off job). Correctness, not timing: the phase ms are for information; read startup 3 per arm from each job's ts3native.log (grep ^loadphase startup 3). Bin state apex. Do not arm until the load-profile job running now has finished.",
+  "stopQueueOnFail": true,
+  "agentPackage": "game-copy/ts3agent.package.m1204u",
+  "regexCases": {
+    "^ts3native 0[.]36[.]312-m1204u ": {
+      "match": [
+        "ts3native 0.36.312-m1204u 2026-12-04 19:27:21"
+      ],
+      "noMatch": [
+        "ts3native 0.36.311-m1203m 2026-12-03 10:00:00",
+        "ts3native 0.36.312-lpf1204 2026-12-04 10:00:00"
+      ]
+    },
+    "^(OK  |PART) load phase profile: \\d+ of 35 sites hooked ": {
+      "match": [
+        "OK   load phase profile: 35 of 35 sites hooked (0 skipped); process created 900 ms ago",
+        "PART load phase profile: 34 of 35 sites hooked (1 skipped); process created 900 ms ago"
+      ],
+      "noMatch": [
+        "OK   load profile: 12 of 12 sites hooked (0 skipped), window on"
+      ]
+    },
+    "^loadphase startup 3: .+ -> .+: wall \\d+ ms, main (\\d+|-) ms, sim (\\d+|-) ms$": {
+      "match": [
+        "loadphase startup 3: DxDiag enter -> DxDiag leave: wall 5300 ms, main 5300 ms, sim - ms"
+      ],
+      "noMatch": [
+        "loadphase startup total: process created -> first LoadWorld entry 20000 ms",
+        "loadphase startup 13: a -> b: wall 1 ms, main 1 ms, sim 1 ms"
+      ]
+    },
+    "^DxDiag cache off \\(DxDiagCache=0\\)$": {
+      "match": [
+        "DxDiag cache off (DxDiagCache=0)"
+      ],
+      "noMatch": [
+        "DxDiag cache: DxDiagCache=1 (cache), sidecar ts3native-vram.ini"
+      ]
+    },
+    "^DxDiag cache: DxDiagCache=3 \\(refresh: probe and rewrite\\), sidecar ts3native-vram[.]ini$": {
+      "match": [
+        "DxDiag cache: DxDiagCache=3 (refresh: probe and rewrite), sidecar ts3native-vram.ini"
+      ],
+      "noMatch": [
+        "DxDiag cache: DxDiagCache=1 (cache), sidecar ts3native-vram.ini"
+      ]
+    },
+    "^DxDiag cache: DxDiagCache=1 \\(cache\\), sidecar ts3native-vram[.]ini$": {
+      "match": [
+        "DxDiag cache: DxDiagCache=1 (cache), sidecar ts3native-vram.ini"
+      ],
+      "noMatch": [
+        "DxDiag cache: DxDiagCache=3 (refresh: probe and rewrite), sidecar ts3native-vram.ini"
+      ]
+    },
+    "^DxDiagCache: miss, probed and written -> 0 MB \\(mode 3, \\d+ device\\(s\\), sig [0-9A-Fa-f]+\\) in \\d+ ms, ~0 ms saved$": {
+      "match": [
+        "DxDiagCache: miss, probed and written -> 0 MB (mode 3, 2 device(s), sig 0011AABB22334455) in 61020 ms, ~0 ms saved"
+      ],
+      "noMatch": [
+        "DxDiagCache: miss, probed and written -> 1024 MB (mode 3, 2 device(s), sig 0011AABB22334455) in 61020 ms, ~0 ms saved",
+        "DxDiagCache: miss, probe or write failed (nothing cached) -> 0 MB (mode 3, 0 device(s), sig 0011AABB22334455) in 20 ms, ~0 ms saved"
+      ]
+    },
+    "^DxDiagCache: hit -> 0 MB \\(mode 1, \\d+ device\\(s\\), sig [0-9A-Fa-f]+, sidecar by game\\) in \\d+ ms, ~[1-9]\\d* ms saved$": {
+      "match": [
+        "DxDiagCache: hit -> 0 MB (mode 1, 2 device(s), sig 0011AABB22334455, sidecar by game) in 3 ms, ~61234 ms saved"
+      ],
+      "noMatch": [
+        "DxDiagCache: hit -> 0 MB (mode 1, 2 device(s), sig 0011AABB22334455, sidecar by helper) in 3 ms, ~61234 ms saved",
+        "DxDiagCache: hit -> 1024 MB (mode 1, 2 device(s), sig 0011AABB22334455, sidecar by game) in 3 ms, ~61234 ms saved",
+        "DxDiagCache: hit -> 0 MB (mode 1, 2 device(s), sig 0011AABB22334455, sidecar by game) in 3 ms, ~0 ms saved",
+        "DxDiagCache: miss, probed and written -> 0 MB (mode 3, 2 device(s), sig 0011AABB22334455) in 61020 ms, ~0 ms saved"
+      ]
+    },
+    "^DxDiagCache: ": {
+      "match": [
+        "DxDiagCache: hit -> 0 MB (mode 1, 2 device(s), sig 0011, sidecar by game) in 3 ms, ~1 ms saved"
+      ],
+      "noMatch": [
+        "DxDiag cache off (DxDiagCache=0)",
+        "DxDiag cache: DxDiagCache=1 (cache), sidecar ts3native-vram.ini"
+      ]
+    },
+    "^(SKIP|FAIL) DxDiag cache": {
+      "match": [
+        "SKIP DxDiag cache: VRAM_DxDiag 0x612640 bytes differ, nothing written",
+        "FAIL DxDiag cache: VirtualProtect at 0x612640 (err 5)"
+      ],
+      "noMatch": [
+        "DxDiag cache off (DxDiagCache=0)"
+      ]
+    },
+    "^DxDiagCache: miss, probe or write failed": {
+      "match": [
+        "DxDiagCache: miss, probe or write failed (nothing cached) -> 0 MB (mode 3, 0 device(s), sig 0011) in 20 ms, ~0 ms saved"
+      ],
+      "noMatch": [
+        "DxDiagCache: miss, probed and written -> 0 MB (mode 3, 2 device(s), sig 0011) in 61020 ms, ~0 ms saved"
+      ]
+    },
+    "^loadphase .*marks dropped past 64": {
+      "match": [
+        "loadphase load 1 marks dropped past 64: 3"
+      ],
+      "noMatch": [
+        "loadphase load 1 window: LoadWorld entry -> event 7 100 ms"
+      ]
+    }
+  },
+  "jobs": [
+    {
+      "id": "ddc-off",
+      "note": "[est 6 min] OFF arm: DxDiagCache=0, the game's own query. Reference: DxDiag phase time (loadphase startup 3, ~5.3 s measured, docs/371) and the VRAM answer (bridge: 0 MB expected, docs/284 s2; Texture memory line in DeviceConfig.log, devcfg-check.ts --record is not usable here because run.profile and run.script exclude each other: compare Texture memory by eye in the verdict).",
+      "asi": "game-copy/ts3native.asi.m1204u",
+      "iniBase": "game-copy/ts3native.ini.m1204u",
+      "fixesPackage": "game-copy/ts3fixes.package.m1204u",
+      "pinReason": "Repinned 2026-12-04 to master set m1204u (ts3native 0.36.312-m1204u, asi sha256 fdab91c2; ini, ts3fixes, ts3agent m1204u) and Atlas atlas-main-1204u (boundless-atlas main d644411 = 14c5b84 + PR #83/#84, log formats only; native rebase version 28; atlas.asi sha256 df052d3d, atlas.package 738c1041, script half pkg=482c9bb8 loadA-5).",
+      "releaseDefaults": true,
+      "callSites": false,
+      "save": "menu",
+      "gameArgs": [
+        "-disablestoryprogression"
+      ],
+      "scriptErrorsMax": 0,
+      "minCounters": 912,
+      "run": {
+        "profile": {
+          "minutes": 2,
+          "loadWorld": "Sunset Valley.world"
+        }
+      },
+      "timeoutMin": 30,
+      "logRequire": {
+        "^ts3native 0[.]36[.]312-m1204u ": 1,
+        "^(OK  |PART) load phase profile: \\d+ of 35 sites hooked ": 1,
+        "^loadphase startup 3: .+ -> .+: wall \\d+ ms, main (\\d+|-) ms, sim (\\d+|-) ms$": 1,
+        "^DxDiag cache off \\(DxDiagCache=0\\)$": 1
+      },
+      "logForbid": {
+        "^(SKIP|FAIL) DxDiag cache": 0,
+        "^DxDiagCache: miss, probe or write failed": 0,
+        "^loadphase .*marks dropped past 64": 0
+      },
+      "loadProfile": true,
+      "ini": {
+        "Startup.DxDiagCache": 0
+      }
+    },
+    {
+      "id": "ddc-on-first",
+      "note": "[est 6 min] ON, first launch = miss: DxDiagCache=3 (always probe + rewrite sidecar). Mode 1 cannot give a true empty cache here: turbo-compat state runs dxdiag-vram.exe and rewrites ts3native-vram.ini before every job, and no queue key deletes a Bin file (clearUserDirs only does ts3native/<dir> in the user folder, and is not in this queue.ts anyway). Mode 3 = the miss path (docs/284 s3), writes the sidecar as By=game for the next job. Answer must be 0 MB, same as off.",
+      "asi": "game-copy/ts3native.asi.m1204u",
+      "iniBase": "game-copy/ts3native.ini.m1204u",
+      "fixesPackage": "game-copy/ts3fixes.package.m1204u",
+      "pinReason": "Repinned 2026-12-04 to master set m1204u (ts3native 0.36.312-m1204u, asi sha256 fdab91c2; ini, ts3fixes, ts3agent m1204u) and Atlas atlas-main-1204u (boundless-atlas main d644411 = 14c5b84 + PR #83/#84, log formats only; native rebase version 28; atlas.asi sha256 df052d3d, atlas.package 738c1041, script half pkg=482c9bb8 loadA-5).",
+      "releaseDefaults": true,
+      "callSites": false,
+      "save": "menu",
+      "gameArgs": [
+        "-disablestoryprogression"
+      ],
+      "scriptErrorsMax": 0,
+      "minCounters": 912,
+      "run": {
+        "profile": {
+          "minutes": 2,
+          "loadWorld": "Sunset Valley.world"
+        }
+      },
+      "timeoutMin": 30,
+      "logRequire": {
+        "^ts3native 0[.]36[.]312-m1204u ": 1,
+        "^(OK  |PART) load phase profile: \\d+ of 35 sites hooked ": 1,
+        "^loadphase startup 3: .+ -> .+: wall \\d+ ms, main (\\d+|-) ms, sim (\\d+|-) ms$": 1,
+        "^DxDiag cache: DxDiagCache=3 \\(refresh: probe and rewrite\\), sidecar ts3native-vram[.]ini$": 1,
+        "^DxDiagCache: miss, probed and written -> 0 MB \\(mode 3, \\d+ device\\(s\\), sig [0-9A-Fa-f]+\\) in \\d+ ms, ~0 ms saved$": 1
+      },
+      "logForbid": {
+        "^(SKIP|FAIL) DxDiag cache": 0,
+        "^DxDiagCache: miss, probe or write failed": 0,
+        "^loadphase .*marks dropped past 64": 0
+      },
+      "loadProfile": true,
+      "ini": {
+        "Startup.DxDiagCache": 3
+      }
+    },
+    {
+      "id": "ddc-on-second",
+      "note": "[est 6 min] ON, second launch = hit: DxDiagCache=1 replays the sidecar the previous job wrote (By=game). Requires the hit line: same 0 MB, sidecar by game, ~N ms saved > 0. DxDiag phase (startup 3) should drop to near 0 vs ddc-off. Must run right after ddc-on-first (no turbo-compat state in between rewriting By=helper: if it does, the hit line shows sidecar by helper and fails).",
+      "asi": "game-copy/ts3native.asi.m1204u",
+      "iniBase": "game-copy/ts3native.ini.m1204u",
+      "fixesPackage": "game-copy/ts3fixes.package.m1204u",
+      "pinReason": "Repinned 2026-12-04 to master set m1204u (ts3native 0.36.312-m1204u, asi sha256 fdab91c2; ini, ts3fixes, ts3agent m1204u) and Atlas atlas-main-1204u (boundless-atlas main d644411 = 14c5b84 + PR #83/#84, log formats only; native rebase version 28; atlas.asi sha256 df052d3d, atlas.package 738c1041, script half pkg=482c9bb8 loadA-5).",
+      "releaseDefaults": true,
+      "callSites": false,
+      "save": "menu",
+      "gameArgs": [
+        "-disablestoryprogression"
+      ],
+      "scriptErrorsMax": 0,
+      "minCounters": 912,
+      "run": {
+        "profile": {
+          "minutes": 2,
+          "loadWorld": "Sunset Valley.world"
+        }
+      },
+      "timeoutMin": 30,
+      "logRequire": {
+        "^ts3native 0[.]36[.]312-m1204u ": 1,
+        "^(OK  |PART) load phase profile: \\d+ of 35 sites hooked ": 1,
+        "^loadphase startup 3: .+ -> .+: wall \\d+ ms, main (\\d+|-) ms, sim (\\d+|-) ms$": 1,
+        "^DxDiag cache: DxDiagCache=1 \\(cache\\), sidecar ts3native-vram[.]ini$": 1,
+        "^DxDiagCache: hit -> 0 MB \\(mode 1, \\d+ device\\(s\\), sig [0-9A-Fa-f]+, sidecar by game\\) in \\d+ ms, ~[1-9]\\d* ms saved$": 1
+      },
+      "logForbid": {
+        "^(SKIP|FAIL) DxDiag cache": 0,
+        "^DxDiagCache: miss, probe or write failed": 0,
+        "^loadphase .*marks dropped past 64": 0
+      },
+      "loadProfile": true,
+      "ini": {
+        "Startup.DxDiagCache": 1
+      }
+    }
+  ]
+}
