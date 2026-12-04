@@ -178753,6 +178753,17 @@
         "note": "born lots still empty at the save (else the manifest step is hollow)"
       },
       {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "spawn"
+          ]
+        },
+        "mustMatch": "cloudedborn: spawn lot=0x[0-9A-F]{16} class ",
+        "note": "force the docs/370 §17 script spawn (EA's WeatherStone) onto a born lot before the save: the reload must keep it (kept line) and page in census=equal (rerun12: no EA spawn landed on a born lot)"
+      },
+      {
         "cmd": "save_game",
         "args": {
           "name": "CloudedP2-sv"
@@ -179053,6 +179064,17 @@
         },
         "mustMatch": "cloudedborn: status left [1-9]",
         "note": "born lots still empty at the save (else the manifest step is hollow)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "spawn"
+          ]
+        },
+        "mustMatch": "cloudedborn: spawn lot=0x[0-9A-F]{16} class ",
+        "note": "force the docs/370 §17 script spawn (EA's WeatherStone) onto a born lot before the save: the reload must keep it (kept line) and page in census=equal (rerun12: no EA spawn landed on a born lot)"
       },
       {
         "cmd": "save_game",

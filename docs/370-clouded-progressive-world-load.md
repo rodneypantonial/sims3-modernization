@@ -632,3 +632,19 @@ designed (`hold left 6`, `status left 4` before the save). FAIL: `roundtrip list
 
 Queue `clouded-p2-rerun12-1204` = rerun11 with `native.clouded-p2g-1204` (ts3fixes `clouded-p2l-1204` unchanged). Dry-run clean,
 NOT RUN. Pass proof: `roundtrip ... differs 0 pending 0` after a save made with born pond lots.
+
+## 20. Rerun12: save mid-fill round trip 6/6 equal; the kept line needs a forced spawn (2026-12-04, triage)
+
+Logs: `probe-out/queue/clouded-p2-rerun12-1204-*`. The §19 fix works: after a save made mid-fill (`manifests 1`) the reload reads
+`cloudedborn: roundtrip listed 6 equal 6 differs 0 pending 0` (both pond lots included) [verified, log]. The only FAIL was
+`events not fired: ^ts3fixes: cloudedborn: kept lot=... spawns=[1-9]` (0 lines).
+
+1. **Verdict: hollow repro.** The §17 path (script spawn on a still-born lot) needs EA's `WeatherStone.TrySpawnWeatherStone` to
+   pick a born lot; it picks a random community lot, so in this run it landed on none. Nothing in the fix changed.
+2. **Fix (ts3fixes.clouded-p2m-1204, harness only).** `CloudedBornCheck("spawn")` makes an object out of the world (WeatherStone,
+   else a base-game fallback) and places it with `PlaceAtGoodLocation` near the first vacant born lot (never a household lot, none
+   with a spawn already), logging `cloudedborn: spawn lot=0x.. class ..`. Repros `clouded-born-sv` / `-bp` call it after the
+   pre-save `status left [1-9]` step: the save then holds a born lot with a spawn (manifest: foreign), the reload takes the -7
+   path and must log `kept lot=.. spawns=[1-9]`, then page in `census=equal` (forbids `differs`, `foreign`, `twins=[1-9]` stay).
+3. Queue `clouded-p2-rerun13-1204` (rerun12 + p2m + require `spawn lot=`). Dry-run clean, NOT RUN. Unproven: that the saved spawn
+   survives the reload as the same object (the kept line and `roundtrip ... differs 0` decide).
