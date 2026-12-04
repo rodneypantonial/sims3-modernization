@@ -727,8 +727,19 @@ namespace Ts3Fixes
             {
                 ulong id = CloudedNative.Id(i);
                 Lot lot = LotManager.GetLot(id);
-                string skip = lot == null ? "no lot" : lot.Household != null ? "household" : CbSpawns(lot).Count > 0 ? "has spawn" : null;   // household / unknown lots are never touched
+                string skip = lot == null ? "no lot" : lot.Household != null ? "household" : null;   // household / unknown lots are never touched
                 if (skip != null) { skips.Add(id.ToString("X16") + " " + skip); continue; }
+                // rerun6: the only born lot already held a script spawn, so the kept path is exercised by that object (CbClearEnsure
+                // keeps it and logs "kept lot= spawns=N"): answer with it, a real proof, not a refusal. Architecture (Stairs, Pool) is
+                // lot content, not a spawn (§31): it does not count, a stone is placed beside it.
+                GameObject have = null;
+                foreach (GameObject g in CbSpawns(lot)) if (!CbArchObj(g)) { have = g; break; }
+                if (have != null)
+                {
+                    string er = "cloudedborn: spawn lot=0x" + id.ToString("X16") + " class " + have.GetType().Name + " existing left " + CbCount();
+                    DiagLine(er);
+                    return er;
+                }
                 GameObject o = null; string cls = "WeatherStone";
                 try { o = GlobalFunctions.CreateObjectOutOfWorld("WeatherStone", ProductVersion.EP8, null, null) as GameObject; } catch (Exception) { }
                 if (o == null) { cls = "CarServiceSedan"; try { o = GlobalFunctions.CreateObjectOutOfWorld("CarServiceSedan", ProductVersion.BaseGame, null, null) as GameObject; } catch (Exception) { } }
