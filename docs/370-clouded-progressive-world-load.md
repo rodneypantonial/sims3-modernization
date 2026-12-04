@@ -966,7 +966,7 @@ read back on). Every step passed but the round trip: `roundtrip listed 24 equal 
    `clouded-bp-rerun9-1205` (BP + IP) and `clouded-p2-rerun21-1205` (SV) = rerun8 / rerun20 on p2x (native p2h unchanged), dry-run
    clean. NOT RUN. Next: if rerun9 ip names `Stairs`, find which manager owns stairs records (§31.2) and pair by record, not by spot.
 
-## 39. Offline world scan: every installed world against the current mark rules (2026-12-05, static, gaps D, PRELIMINARY)
+## 39. Offline world scan: every installed world against the current mark rules (2026-12-05, static, gaps D, calibrated)
 
 Tool `tools/clouded-world-scan.ts` (self-check: synthetic object list, key table, lot record, class rules), output
 `docs/data/clouded-world-scan-1205.csv` (world, lot id, kind, venue sub type, objects, would_born, first reason, unseen classes),
@@ -982,39 +982,62 @@ Bridgeport, Appaloosa Plains, Starlight Shores, Moonlight Falls, Sims University
 install or `InstalledWorlds`, which holds only our generated Atlas worlds): Riverview, Barnacle Bay, Hidden Springs, Lunar Lakes,
 Lucky Palms, Sunlit Tides, Monte Vista, Aurora Skies, Dragon Valley, Midnight Hollow; no other CAW world. They need a download first.
 
-| World | lots | would born | venue? | no | world-type flag | unseen classes on born / venue? lots |
+| World | lots | would born | venue? | no | agreement with the game mark | world-type flag |
 |---|---|---|---|---|---|---|
-| Sunset Valley | 92 | 10 | 8 | 74 | - (record v32: no venue sub type) | 6 |
-| Al Simhara | 51 | 10 | 3 | 38 | vacation: `ObjectSpawner` pin kept | 53 |
-| Champs les Sims | 60 | 26 | 7 | 27 | vacation | 203 |
-| Shang Simla | 54 | 16 | 22 | 16 | vacation (v38: no sub type) | 182 |
-| Twinbrook | 83 | 33 | 21 | 29 | - (v39) | 267 |
-| Bridgeport | 82 | 17 | 0 | 65 | - | 93 |
-| Appaloosa Plains | 69 | 35 | 2 | 32 | - | 225 |
-| Starlight Shores | 73 | 30 | 6 | 37 | - | 223 |
-| Moonlight Falls | 83 | 34 | 3 | 46 | - | 192 |
-| Sims University | 56 | 17 | 5 | 34 | university: no rule differs today [inferred]; dorms (kEP9_Dormitory) read venue? | 112 |
-| Isla Paradiso | 119 | 77 | 0 | 42 | - | 215 |
-| Oasis Landing | 65 | 0 | 0 | 65 | future world: rule 12 refuses every lot | 0 |
-| GPE8_Future / SWE7 test | 31 / 19 | 0 | 0 | all | future / v2 key tables not decoded | 0 |
+| GPE8_Future | 31 | 0 | 0 | 31 | no mark log | future / v2 key tables not decoded |
+| Sunset Valley | 92 | 22 | 13 | 57 | 56 of 58 (96.6%), 13 venue unknown | - (record v32: no venue sub type) |
+| SWE7UniversityTest | 19 | 0 | 0 | 19 | no mark log | future / v2 key tables not decoded |
+| China | 54 | 16 | 15 | 23 | no mark log | vacation (v38: no sub type) |
+| Egypt | 51 | 10 | 3 | 38 | no mark log | vacation: `ObjectSpawner` pin kept |
+| France | 60 | 26 | 5 | 29 | no mark log | vacation |
+| IslaParadiso | 119 | 38 | 0 | 81 | 101 of 103 (98.1%) | houseboat flag (v69) refuses 10 lots |
+| Oasis Landing | 65 | 0 | 0 | 65 | no mark log | future world: rule 12 refuses every lot |
+| Twinbrook | 83 | 18 | 13 | 52 | no mark log | - |
+| Bridgeport | 82 | 11 | 0 | 71 | 80 of 80 (100%) | - |
+| AppaloosaPlains | 69 | 17 | 2 | 50 | no mark log | - |
+| Starlight Shores | 73 | 13 | 0 | 60 | no mark log | - |
+| Moonlight Falls | 83 | 22 | 2 | 59 | no mark log | - |
+| Sims University | 56 | 12 | 2 | 42 | no mark log | university: no rule differs today [inferred]; dorms read venue? |
 
-**Calibration against the game (Isla Paradiso, rerun6 p2u mark): the offline verdict is too generous.** 24 lots the game marked
-read yes offline (all agree), 42 refused read no, but **37 lots the game refused read yes offline**: (1) NPC homes the world
-script stream does not list (`a household lives here` in the log, no `Household.mLotId` offline: premade households come from
-elsewhere [inferred]); (2) houseboat lots (`rules: houseboat`: `mbIsEP10HouseboatLot`, not found in the lot record yet); (3)
-rabbit holes the class walk missed (objects without a product key, or a class the decompiled tree does not resolve). So the
-would-born counts above are upper bounds; the uncovered-class lists still name real classes on those lots.
+**Calibration (2026-12-05, `--logs`):** the offline verdict is compared per lot with the first `cloudedborn: marked|refused` line of the latest
+run per world (SV p2 rerun19, BP and IP p2u rerun6; fixture `docs/data/clouded-marks-fixture-1205.csv`, 254 lots, checked by
+`--self-check`). Agreement on lots whose venue is decidable: **Sunset Valley 56 of 58 (96.6%; 13 community lots have no venue sub type in
+record v32: 10 refused, 3 marked, kept as `venue?`), Isla Paradiso 101 of 103 (98.1%), Bridgeport 80 of 80 (100%)**. First pass was 73% / 64% /
+93%. Offline too generous: 0 lots in all three. The three causes and what fixed them:
+- **NPC homes:** the `Household` record keeps `mLotId` at offset 13 in Sunset Valley and 21 in Isla Paradiso (layouts differ per world
+  version): any u64 in the record head that equals a lot id of the world is the home [verified: IP 36 of 36 households].
+- **Houseboat lots:** `World.IsHouseboatLot` is byte 6 from the end of a lot record of version 69 or later [verified: 10 of 119 IP lots, the
+  10 the game refused as `houseboat`; 0 of 65 Oasis Landing, none in the 12 older record versions].
+- **Rabbit holes, houseboats, gangways, vehicles:** they are not (all) in the lot object list. (a) Script stream records that reference
+  the lot's `Lot` record and are GameObjects (a bookstore rabbit hole on a plain community lot) [verified]; (b) a key block holds several
+  products: the block of a mooring post also names the Gangway and the Houseboat, so every product of a block counts [verified on the IP
+  docks; over-approximate by design, a block can span neighbours].
+- **World-builder pin:** Sunset Valley has no `WorldBuilderDataObject` yet the game lifted all 12 wb pins; any `WorldBuilder*` record in the
+  script stream now counts as data [inferred from that one world; the others hold the object itself].
+Left (4 lots, offline too strict = the safe side): 2 Sunset Valley and 2 Isla Paradiso lots a script `Household` points at but the game
+marked: likely households without Sims [inferred, not read]. `venue?` stays undecided: the 8 Sunset Valley lots are unknowable offline.
 
-**Unseen classes, 848 over all worlds; 460 are in a family no log has seen or carry a flag** (world-start hook in the class
-chain, `ICanExistNotOnLot`, `IHasWorldBuilderData`, spawner/manager name). Ranked by lots (family = top ancestor below
-`GameObject`): `Fireplace+Chimney` 40 lots (nested; chimney made by the fireplace [inferred: script-created, for gaps A]),
-`LightInvisible` 20 lots (new family, wb data), door / light / lamp Mimics (wb data, families seen: replayed by §27),
-`Guitar` 15 (new family `MusicalInstrument`), `?product b85` 12 lots (product with no OBJK class: native-only or a build
-object), `FishingSpawnerN` (SV, Egypt, France, IP, Twinbrook: spawner family, check against the `ObjectSpawner` lift),
-`PoolLadder` (pool manager object, §31: should count as architecture), `HouseboatJig` (IP, 7 lots: houseboat build helper),
-`SoilAutoPlant*` (University), `PicnicBlanketPublic`, `BonFire`, `Telescope`, `PetBowl`, trees and plants (EP families).
-**For gaps A (`gaps/a-catalogue-1205`)**: `Fireplace+Chimney`, `HouseboatJig`, `PoolLadder`, `FishingSpawner*`, `LightInvisible`,
-`SoilAutoPlant*`, `?product` keys look manager- or script-created; check their create path and world-start hooks.
+**Uncovered classes by gap A's hook table** (`docs/data/clouded-uncovered-by-hook-1205.csv`, 691 classes on lots the rules still let be
+born; hook = text detection over the base chain below `GameObject`, `--hooks-out`; A's table `docs/data/clouded-lot-load-creators.json`,
+§36; pack agent A2's branch `gaps/a2-packs-1205` has no commit past A's yet). Pins (rabbit hole, urnstone, role giver, vehicle, gangway,
+mooring post, houseboat) are already pinned, so H7 and H8 classes never reach this list.
 
-Next (handoff `docs/handoff/gaps-d-worldscan-1205.md`): close the three calibration gaps until IP offline = IP mark, then group
-the 460 by base class / interface / hook with gap A's rule table, and rerun on BP and SV logs.
+| Hook | classes | lots | rule |
+|---|---|---|---|
+| H1 native build-manager record | 1 (`Platform`) | 2 | engine-record: pair by record id (A) |
+| H2 `IHasWorldBuilderData` | 126 (door/window frames, light and lamp mimics, `Fireplace+Chimney`, all with H4) | 121 | script-recreate, replayed by §27 |
+| H3 static `PostWorld*`/`PostLoad*` | 2 (`Guitar` 7 lots, `PostBoxJobBoard` 2) | 9 | known: script-recreate if in the §27 replay list, else pin: **check both** |
+| H4 `OnStartup`/`OnLoad`/`OnCreation`/`OnLoadFixup` override | 569 (trash cans, tubs, shelves, sinks, dressers, ...) | 161 | world file, self-replaying |
+| H5 world-load subscriber | 0 detected | 0 | text rule finds none below `GameObject` [inferred: subscribers sit in managers, not objects] |
+| H6 spawner | 16 (`FishingSpawner*` x15, `VisualEffectSpawnerFog`) | 21 | spawn-beside; `ObjectSpawner` lift already in the mark |
+| none (no creator in the chain) | 94 (trees, plants, columns, `StoveExpensive`, a class named `Null`) | 116 | world file is the source, safe |
+| **unknown** (class not in the decompiled tree) | **28, all `?product <id>`** (no OBJK class: `b85` 9 lots, `b87` 5, `98b44a` 4, `98b4c5` 4, `e4c` 3, `98b317` 3, 16 singles) | 29 | **pin until resolved** |
+
+**Next surprises, ranked by lots affected:** (1) the 28 `?product` keys (29 lots: native-only or build objects; resolve their product to a
+class, else pin the lots); (2) `Fireplace+Chimney` 20 lots (H2+H4; the chimney is made by the fireplace: A's engine-record question);
+(3) `FishingSpawner*` 21 lots (H6; the Egypt and France vacation lots keep the `ObjectSpawner` pin, the rest need the spawn-beside rule);
+(4) `Guitar` and `PostBoxJobBoard` (H3, 9 lots: confirm they are in the replay list); (5) `Platform` 2 lots (H1: pair by record id);
+(6) door and window frames 40+ lots (H2, §27 replay, seen families); (7) the 4 lots the game marked with a household home: read their
+households. Store worlds (ten) are still not installed: scan them once they are.
+
+Next: run the three calibration worlds on the final mark build, then the store worlds; settle (1) and (4) before the default-ON decision.
