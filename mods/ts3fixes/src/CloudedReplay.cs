@@ -171,5 +171,33 @@ namespace Ts3Fixes
             foreach (WorldBuilderData.WorldBuilderDataObject o in Queries.GetObjects<WorldBuilderData.WorldBuilderDataObject>())
                 if (o != null && o.LotCurrent == lot) o.Destroy();
         }
+
+        // docs/370 §38 G1: before an architecture twin's layer copy (world-file id) is dropped, its world-builder data (EA keys it by
+        // object id: Stairs mIsHidden, Pool) moves to the kept copy's id in the lot's data objects, so the replay's
+        // LoadWorldBuilderData finds it as vanilla's world start does. Returns the entries moved, -1 when the kept id already
+        // has data or the data cannot be read (the caller then keeps the layer copy: differs, fails closed).
+        static int CbRekeyWbd(Lot lot, ObjectGuid from, ObjectGuid to)
+        {
+            try
+            {
+                FieldInfo fr = typeof(WorldBuilderData).GetField("mRoots", kCbAny), fa = typeof(WorldBuilderData).GetField("mAttributes", kCbAny);
+                if (fr == null || fa == null) return -1;
+                List<WorldBuilderData> data = new List<WorldBuilderData>();
+                foreach (WorldBuilderData.WorldBuilderDataObject o in lot.GetObjects<WorldBuilderData.WorldBuilderDataObject>())
+                    if (o != null && !o.HasBeenDestroyed && o.WorldBuilderData != null) data.Add(o.WorldBuilderData);
+                int n = 0;
+                for (int pass = 0; pass < 2; pass++)
+                    foreach (WorldBuilderData d in data)
+                    {
+                        var roots = fr.GetValue(d) as Dictionary<string, Dictionary<ObjectGuid, IWorldBuilderData>>;
+                        var attrs = fa.GetValue(d) as Dictionary<string, Dictionary<ObjectGuid, Dictionary<string, IWorldBuilderData>>>;
+                        int a = CloudedCore.Rekey(roots, from, to, pass == 1), b = CloudedCore.Rekey(attrs, from, to, pass == 1);
+                        if (a < 0 || b < 0) return -1;
+                        if (pass == 1) n += a + b;
+                    }
+                return n;
+            }
+            catch (Exception) { return -1; }
+        }
     }
 }

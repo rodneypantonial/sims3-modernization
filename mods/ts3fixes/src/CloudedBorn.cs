@@ -103,7 +103,7 @@ namespace Ts3Fixes
         {
             sCbChecked = false;
             if (!CbLive()) return;
-            sCbEpoch++; sCbHold = false; sCbBank = 0; sCbBackoff.Clear(); sCbFails.Clear(); sCbMust.Clear(); sCbSeenSit.Clear(); sCbChecks.Clear(); sCbKept.Clear(); sCbHidden.Clear(); sCbArch.Clear(); sCbNextScan = 0;
+            sCbEpoch++; sCbHold = false; sCbBank = 0; sCbBackoff.Clear(); sCbFails.Clear(); sCbMust.Clear(); sCbSeenSit.Clear(); sCbChecks.Clear(); sCbKept.Clear(); sCbHidden.Clear(); sCbArch.Clear(); sCbHhBorn.Clear(); sCbNextScan = 0;
             int n = -1;
             try
             {
@@ -327,7 +327,10 @@ namespace Ts3Fixes
         static int CbClearEnsure(ulong id)
         {
             Lot lot = LotManager.GetLot(id);
-            if (lot == null || lot.Household != null) return -7;   // household lots are never born; never touched here
+            if (lot == null) return -7;
+            // household lots are never born; a move-in pages in first (CbLotHook), so a household here means that page-in failed and
+            // the household now lives on a born lot (docs/370 §38 G10): never touched, logged once so a run shows it
+            if (lot.Household != null) { if (sCbHhBorn.Add(id)) DiagLine("cloudedborn: household-born lot=0x" + id.ToString("X16") + " tries=" + (sCbFails.ContainsKey(id) ? sCbFails[id] : 0)); return -7; }
             int n = CloudedNative.LotCount(Lo(id), Hi(id)), tries;
             sCbFails.TryGetValue(id, out tries);
             List<GameObject> e = CbEnsureObjects(lot), p = CbPonds(lot), sp = CbSpawns(lot);
@@ -403,11 +406,13 @@ namespace Ts3Fixes
         // docs/370 §31: for each architecture object that was on the born lot before its page-in (the build managers' own,
         // [inferred] the instance their records point to), the layer's copy of the same class at the same spot is destroyed, so the
         // lot holds one, as vanilla does. An unpaired layer copy stays (count + 1: the check reads differs, fails closed). Born lots
-        // only (never a household's: the mark refuses those); one in use is left (differs).
+        // only; a lot a household moved into after its page-in included (§38 G9); one in use is left (differs).
         static List<ObjectGuid> CbDropArchTwins(Lot lot, ulong id)
         {
             List<ObjectGuid> dropped = new List<ObjectGuid>(), ids;
-            if (!sCbArch.TryGetValue(id, out ids) || lot.Household != null) return dropped;
+            // a household that moved in after the page-in (Lot.MoveIn pre-hook pages in, the drop comes frames later) still gets the
+            // drop: the layer copy is an extra object vanilla never has (docs/370 §38 G9); a copy in use stays (busy, differs)
+            if (!sCbArch.TryGetValue(id, out ids)) return dropped;
             List<GameObject> arch = new List<GameObject>(), layer = new List<GameObject>();
             foreach (ObjectGuid o in ids) { GameObject g = GameObject.GetObject<GameObject>(o); if (g != null && !g.HasBeenDestroyed) arch.Add(g); }
             foreach (GameObject g in lot.GetObjects<GameObject>()) if (g != null && !g.HasBeenDestroyed && CbArchObj(g) && !ids.Contains(g.ObjectId)) layer.Add(g);
@@ -417,18 +422,22 @@ namespace Ts3Fixes
             for (int j = 0; j < arch.Count; j++) { GameObject g = arch[j]; Vector3 v = g.Position; ac[j] = g.GetType().FullName; ap[3 * j] = v.x; ap[3 * j + 1] = v.y; ap[3 * j + 2] = v.z; al[j] = g.Level; }
             for (int i = 0; i < layer.Count; i++) { GameObject g = layer[i]; Vector3 v = g.Position; lc[i] = g.GetType().FullName; lp[3 * i] = v.x; lp[3 * i + 1] = v.y; lp[3 * i + 2] = v.z; ll[i] = g.Level; }
             int[] pair = CloudedCore.ArchTwins(ac, ap, al, lc, lp, ll);
-            int busy = 0;
+            int busy = 0, rekeyed = 0, wbdKept = 0;
             List<string> unpaired = new List<string>();   // diag (§35): which layer copies found no pre-existing twin
             for (int i = 0; i < layer.Count; i++)
             {
                 if (pair[i] < 0) { unpaired.Add(lc[i] + "@L" + ll[i]); continue; }
                 GameObject g = layer[i];
                 if (g.ActorsUsingMe != null && g.ActorsUsingMe.Count > 0) { busy++; continue; }
+                // §38 G1: the layer copy's world-builder data (keyed by its world-file id) moves to the kept twin first
+                int rk = CbRekeyWbd(lot, g.ObjectId, arch[pair[i]].ObjectId);
+                if (rk < 0) { wbdKept++; continue; }
+                rekeyed += rk;
                 dropped.Add(g.ObjectId);
                 try { g.Destroy(); } catch (Exception) { }
             }
             DiagLine("cloudedborn: arch-twins lot=0x" + id.ToString("X16") + " arch=" + arch.Count + " layer=" + layer.Count + " dropped=" + dropped.Count + " busy=" + busy
-                + (unpaired.Count > 0 ? " unpaired " + CloudedCore.ClassList(unpaired) : ""));
+                + " wbd=" + rekeyed + (wbdKept > 0 ? " wbdkept=" + wbdKept : "") + (unpaired.Count > 0 ? " unpaired " + CloudedCore.ClassList(unpaired) : ""));
             return dropped;
         }
 
@@ -464,6 +473,7 @@ namespace Ts3Fixes
         // same call found no mailbox / trash can and created a second pair (objects=4 vanilla=2).
         class CbCheck { public ulong Id; public int Rc, Passes; public uint N, C, W, Flags; public string Why; public double Ms; public bool Replayed; public List<ObjectGuid> Dropped; }
         static readonly List<CbCheck> sCbChecks = new List<CbCheck>();
+        static readonly HashSet<ulong> sCbHhBorn = new HashSet<ulong>();   // §38 G10: household-born lots already logged
 
         // page one born lot in and queue its check against the mark. True when the lot is in (or was not born).
         static bool CbPageIn(ulong id, string why)
