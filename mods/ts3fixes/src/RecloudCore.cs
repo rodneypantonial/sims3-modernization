@@ -1,4 +1,6 @@
+using System;
 using System.Collections.Generic;
+using System.Reflection;
 
 namespace Ts3Fixes
 {
@@ -158,6 +160,58 @@ namespace Ts3Fixes
             if (lot) return kTokLot;
             if (gameObject) return kTokObject;
             return 0; // not tokenised by kind (statics are tokenised by their field)
+        }
+
+        // ---- reflection walk steps (CloudedRecloud RcReach / RcDangling; pure, offline-tested) ----
+
+        public static bool Leaf(object v)
+        {
+            return v == null || v is string || v is Type || v is Delegate || v is MemberInfo || v.GetType().IsPrimitive || v.GetType().IsEnum;
+        }
+
+        // the instance fields (up the class chain) that can hold a non-leaf value, per type, once (GetFields per node allocated
+        // a field array per node of a walk of up to 60000 nodes, docs/370 §29). A struct field whose struct holds no such field is left out
+        // (it has no children: the lots the walk finds stay the same, it only costs fewer nodes).
+        static readonly Dictionary<Type, FieldInfo[]> sFields = new Dictionary<Type, FieldInfo[]>();
+        public static FieldInfo[] Fields(Type type)
+        {
+            FieldInfo[] r;
+            if (sFields.TryGetValue(type, out r)) return r;
+            List<FieldInfo> l = new List<FieldInfo>();
+            for (Type t = type; t != null && t != typeof(object); t = t.BaseType)
+                foreach (FieldInfo f in t.GetFields(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly))
+                {
+                    Type ft = f.FieldType;
+                    if (ft.IsPrimitive || ft.IsEnum || ft == typeof(string) || ft.IsPointer) continue;
+                    if (ft.IsValueType && ft != type && Fields(ft).Length == 0) continue;   // a struct cannot hold itself by value
+                    l.Add(f);
+                }
+            r = l.ToArray();
+            sFields[type] = r;
+            return r;
+        }
+
+        // the objects an object refers to: array elements, or the Fields values; false = more than limit children (the
+        // caller's node budget would end the walk anyway: incomplete, never a silent accept)
+        public static bool Children(object o, List<object> into, int limit)
+        {
+            into.Clear();
+            Array arr = o as Array;
+            if (arr != null)
+            {
+                Type et = arr.GetType().GetElementType();
+                if (arr.Rank != 1 || et.IsPrimitive || et.IsEnum || et == typeof(string) || et.IsValueType && Fields(et).Length == 0) return true;
+                if (arr.Length > limit) return false;
+                foreach (object x in arr) if (!Leaf(x)) into.Add(x);
+                return true;
+            }
+            foreach (FieldInfo f in Fields(o.GetType()))
+            {
+                object v = null;
+                try { v = f.GetValue(o); } catch (Exception) { }
+                if (!Leaf(v)) into.Add(v);
+            }
+            return into.Count <= limit;
         }
     }
 }

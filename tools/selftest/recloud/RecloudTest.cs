@@ -232,7 +232,38 @@ static class RecloudTest
         Chk(RecloudCore.TokenKind(false, false, false, false, true) == RecloudCore.kTokObject, "other objects by ObjectGuid");
         Chk(RecloudCore.TokenKind(false, false, false, false, false) == 0, "anything else is no kind token");
 
+        // ---- reflection walk steps (docs/370 §29) ----
+        List<object> kids = new List<object>();
+        Holder h = new Holder(); h.I = 3; h.S = "x"; h.E = DayOfWeek.Monday; h.P = new Plain(); h.R = new RefStruct(); h.R.O = new object(); h.O = new object();
+        h.Pts = new Plain[100000]; h.Objs = new object[] { new object(), null, "leaf", new object() };
+        System.Reflection.FieldInfo[] hf = RecloudCore.Fields(typeof(Holder));
+        Chk(string.Join(",", Array.ConvertAll(hf, f => f.Name)) == "R,O,Pts,Objs", "fields: primitive, string, enum and ref-free struct fields left out (" + string.Join(",", Array.ConvertAll(hf, f => f.Name)) + ")");
+        Chk(ReferenceEquals(hf, RecloudCore.Fields(typeof(Holder))), "fields read once per type (cached)");
+        Chk(RecloudCore.Children(h, kids, 100) && kids.Count == 4, "children: the boxed ref struct, the object and both arrays");
+        Chk(RecloudCore.Children(h.Pts, kids, 10) && kids.Count == 0, "a ref-free struct array has no children (not 100000 boxes)");
+        Chk(RecloudCore.Children(h.Objs, kids, 10) && kids.Count == 2, "an object array: its non-leaf elements");
+        Chk(!RecloudCore.Children(h.Objs, kids, 3), "more elements than the budget: incomplete (false), never a silent partial list");
+        Chk(!RecloudCore.Children(h, kids, 3), "more fields than the budget: incomplete");
+        Chk(RecloudCore.Children(new Derived(), kids, 10) && kids.Count == 2, "fields up the class chain");
+        // timing self-check: a 60000-node walk (the household walk's cap) must stay well under a frame budget per 1000 nodes
+        Node root = new Node(), cur = root;
+        for (int i = 0; i < 60000; i++) { cur.Next = new Node(); cur = cur.Next; }
+        System.Diagnostics.Stopwatch sw = System.Diagnostics.Stopwatch.StartNew();
+        int walked = 0;
+        for (object o = root; o != null; walked++) { RecloudCore.Children(o, kids, 10); o = kids.Count > 0 ? kids[0] : null; }
+        sw.Stop();
+        Console.WriteLine("recloud walk timing: " + walked + " nodes " + sw.ElapsedMilliseconds + " ms (host .NET; Mono 2 in game is slower)");
+        Chk(walked == 60001 && sw.ElapsedMilliseconds < 500, "60000-node walk under 500 ms on the host");
+
         Console.WriteLine("recloud selftest: " + (fail == 0 ? "PASS" : "FAIL") + " (" + n + " checks, " + fail + " failed)");
         return fail == 0 ? 0 : 1;
     }
 }
+
+#pragma warning disable 649 // shape-only test types
+struct Plain { public int A; public float B; public DayOfWeek C; }
+struct RefStruct { public int A; public object O; }
+class Holder { public int I; public string S; public DayOfWeek E; public Plain P; public RefStruct R; public object O; public Plain[] Pts; public object[] Objs; }
+class Base { public object B1 = new object(); }
+class Derived : Base { public object D1 = new object(); public Plain P; }
+class Node { public Node Next; public int V; }

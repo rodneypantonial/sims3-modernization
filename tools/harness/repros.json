@@ -179182,6 +179182,12 @@
     "save": "menu",
     "note": "NOT RUN (2026-12-05). Game 1 marks (first visit), game 2 is born and fills completely; then two non-household lots are re-clouded (one changed by a harness spawn), paged in, re-clouded again, saved (the changed one is paged in by the save), reloaded.",
     "expect": "recloud out x4, recloud in census=equal x2, recloud save page-in x1, after the reload left 0 and recloud status reload equal 2 differs 0",
+    "regexCases": {
+      "^recloud: begun recloud$": {
+        "match": ["recloud: begun recloud"],
+        "noMatch": ["recloud: REFUSED busy with recloud", "recloud: running recloud", "recloud: begun recloud:0x0908001F397A8970"]
+      }
+    },
     "steps": [
       {
         "cmd": "game_state",
@@ -179385,7 +179391,24 @@
             "recloud"
           ]
         },
-        "mustMatch": "recloud: recloud out lot=0x[0-9A-F]{16} objects=[1-9][0-9]* census=0x[0-9A-F]{8} same=0 ",
+        "mustMatch": "^recloud: begun recloud$",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-poll"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "recloud: recloud out lot=0x[0-9A-F]{16} objects=[1-9][0-9]* census=0x[0-9A-F]{8} same=0 "
+            }
+          ],
+          "everyS": 2,
+          "maxS": 90
+        },
         "note": "re-cloud 1: no id = changed lots first (the spawned lot): a page row (same=0)"
       },
       {
@@ -179396,7 +179419,24 @@
             "recloud"
           ]
         },
-        "mustMatch": "recloud: recloud out lot=0x[0-9A-F]{16} objects=[1-9][0-9]* census=0x[0-9A-F]{8} same=[01] ",
+        "mustMatch": "^recloud: begun recloud$",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-poll"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "recloud: recloud out lot=0x[0-9A-F]{16} objects=[1-9][0-9]* census=0x[0-9A-F]{8} same=[01] "
+            }
+          ],
+          "everyS": 2,
+          "maxS": 90
+        },
         "note": "re-cloud 2: the next lot RecloudDecide accepts (household, selected-Sim and unknown-scope lots refused)"
       },
       {
@@ -179439,7 +179479,24 @@
             "recloud"
           ]
         },
-        "mustMatch": "recloud: recloud out lot=0x[0-9A-F]{16} .* same=0 ",
+        "mustMatch": "^recloud: begun recloud$",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-poll"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "recloud: recloud out lot=0x[0-9A-F]{16} .* same=0 "
+            }
+          ],
+          "everyS": 2,
+          "maxS": 90
+        },
         "note": "re-cloud the changed lot again (a page row)"
       },
       {
@@ -179450,7 +179507,24 @@
             "recloud"
           ]
         },
-        "mustMatch": "recloud: recloud out lot=0x[0-9A-F]{16} ",
+        "mustMatch": "^recloud: begun recloud$",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-poll"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "recloud: recloud out lot=0x[0-9A-F]{16} "
+            }
+          ],
+          "everyS": 2,
+          "maxS": 90
+        },
         "note": "re-cloud the second lot again"
       },
       {
@@ -179549,6 +179623,10 @@
     "note": "NOT RUN (2026-12-05). Game 1 marks, game 2 born and filled; one non-household lot gets an object moved and turned by the harness, re-clouded, paged in (pose equal), re-clouded, saved (the save pages it in), reloaded; status compares classes and pose lines (class, position, forward) with the save.",
     "expect": "recloud move x1, recloud out same=0 x2, recloud in census=equal pose=equal x1, recloud save page-in x1, after the reload status reload equal 1 differs 0 ... pose equal 1 differs 0",
     "regexCases": {
+      "^recloud: begun recloud$": {
+        "match": ["recloud: begun recloud"],
+        "noMatch": ["recloud: REFUSED busy with recloud", "recloud: running recloud", "recloud: begun recloud:0x0908001F397A8970"]
+      },
       "recloud: move lot=0x[0-9A-F]{16} class [^ ]+ from .* turned": {
         "match": ["recloud: move lot=0x0908001F397A8970 class SoilAutoPlantLime from 488.60,933.14 to 489.78,931.45 turned"],
         "noMatch": ["recloud: move none placed (born baselines 6)"]
@@ -179771,7 +179849,24 @@
             "recloud"
           ]
         },
-        "mustMatch": "recloud: recloud out lot=0x[0-9A-F]{16} objects=[1-9][0-9]* census=0x[0-9A-F]{8} same=0 ",
+        "mustMatch": "^recloud: begun recloud$",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-poll"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "recloud: recloud out lot=0x[0-9A-F]{16} objects=[1-9][0-9]* census=0x[0-9A-F]{8} same=0 "
+            }
+          ],
+          "everyS": 2,
+          "maxS": 90
+        },
         "note": "re-cloud the moved lot (no id: moved lots first): a page row, same=0 (RC1b wrote same=1 here: census equal)"
       },
       {
@@ -179814,7 +179909,24 @@
             "recloud"
           ]
         },
-        "mustMatch": "recloud: recloud out lot=0x[0-9A-F]{16} objects=[1-9][0-9]* census=0x[0-9A-F]{8} same=0 ",
+        "mustMatch": "^recloud: begun recloud$",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-poll"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "recloud: recloud out lot=0x[0-9A-F]{16} objects=[1-9][0-9]* census=0x[0-9A-F]{8} same=0 "
+            }
+          ],
+          "everyS": 2,
+          "maxS": 90
+        },
         "note": "re-cloud the moved lot again (a page row)"
       },
       {

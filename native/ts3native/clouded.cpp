@@ -503,6 +503,8 @@ static DWORD ClFindLot(ClU64 id) {
     const DWORD wm = ClWorld();
     return wm && Readable((const void*)(uintptr_t)wm, 0xB4) ? ClFindIn(CL_RD(wm + 0x9C), CL_RD(wm + 0xA0), id) : 0;
 }
+static DWORD g_clMemoLot;  // LotCount -> LotObject memo (ClIcLotCount)
+static ClU64 g_clMemoId;
 static int ClLotObjects(DWORD lot) {  // lot object vector +0x14 / +0x18; -1 unreadable
     const DWORD b = CL_RD(lot + 0x14), e = CL_RD(lot + 0x18);
     if (!b) return 0;
@@ -1148,7 +1150,7 @@ static int ClOpenImpl() {
 static int ClQuitImpl() {
     if (g_clOut.pkg) ClOutAbortImpl();
     const int n = g_clSetN;
-    g_clSetN = 0, g_clReq = 0, g_clSrc[0] = 0, g_clHeldN = 0, g_clSkipFor[0] = 0;
+    g_clSetN = 0, g_clReq = 0, g_clSrc[0] = 0, g_clHeldN = 0, g_clSkipFor[0] = 0, g_clMemoLot = 0;
     memset(g_clWhy, 0, sizeof g_clWhy), g_clSrcVt = 0;
     return n;
 }
@@ -1258,8 +1260,13 @@ static int __cdecl ClIcOpen(const void* world, DWORD gLo, DWORD gHi, DWORD tLo, 
     CL_GUARDED(ClOpenImpl())
 }
 static int __cdecl ClIcQuit() { return ClQuitImpl(); }
+// LotCount -> LotObject memo (docs/370 §29): a managed census asks LotCount once, then LotObject per index for the same lot, in
+// one sim-thread call with no yield between. Each ClFindLot walks every lot node of the world with a VirtualQuery per node, so
+// a find per index made a census of every lot (rc1f's re-cloud pick) cost seconds. LotCount always finds afresh and arms the
+// memo; LotObject reuses it only for that same id while the node still reads as that lot. Sim thread only.
 static int __cdecl ClIcLotCount(DWORD lo, DWORD hi) {
     const DWORD lot = ClFindLot(ClU(lo, hi));
+    g_clMemoLot = lot, g_clMemoId = ClU(lo, hi);
     return lot ? ClLotObjects(lot) : -1;
 }
 static void __cdecl ClIcLog(const void* line) {
@@ -1287,7 +1294,9 @@ static int __cdecl ClIcOutAbort() { CL_GUARDED(ClOutAbortImpl()) }
 static ClU64 __cdecl ClIcLotObject(DWORD lo, DWORD hi, int index) {  // object id (+8 / +0xC) of lot vector entry index; 0 out of range
     ClU64 id = 0;
     __try {
-        const DWORD lot = ClFindLot(ClU(lo, hi));
+        const ClU64 want = ClU(lo, hi);
+        const DWORD m = g_clMemoLot;
+        const DWORD lot = m && g_clMemoId == want && CL_RD(m) == CL_LOT_VT && CL_RD(m + 0x48) == lo && CL_RD(m + 0x4C) == hi ? m : ClFindLot(want);
         const int n = lot ? ClLotObjects(lot) : 0;
         const DWORD obj = index >= 0 && index < n ? CL_RD(CL_RD(lot + 0x14) + (DWORD)index * 4) : 0;
         if (obj && Readable((const void*)(uintptr_t)obj, 0x10)) id = CL_RD(obj + 8) | (ClU64)CL_RD(obj + 0xC) << 32;

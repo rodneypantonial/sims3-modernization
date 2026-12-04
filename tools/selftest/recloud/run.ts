@@ -34,6 +34,10 @@ const MUTATIONS: [string, string, string][] = [
   ['lot keyed by ObjectId', 'if (lot) return kTokLot;', 'if (lot && !gameObject) return kTokLot;'],
   ['pick ignores changed', 'return changed ? 0 : hasBaseline ? 1 : 2;', 'return hasBaseline ? 1 : 2;'],
   ['pick order in world order (ranks ignored)', 'if (ranks[i] == r) order.Add(i);', 'if (r == 0) order.Add(i);'],
+  ['walk boxes ref-free struct arrays', ' || et.IsValueType && Fields(et).Length == 0) return true;', ') return true;'],
+  ['walk ignores the node budget on arrays', 'if (arr.Length > limit) return false;', ''],
+  ['walk reads fields per node (no cache)', 'if (sFields.TryGetValue(type, out r)) return r;', ''],
+  ['walk keeps ref-free struct fields', 'if (ft.IsValueType && ft != type && Fields(ft).Length == 0) continue;', ''],
 ];
 const text = readFileSync(core, 'utf8');
 let bad = 0;

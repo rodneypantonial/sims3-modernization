@@ -577,6 +577,7 @@ namespace Ts3Fixes
         {
             int n = CbCount();
             if (GameStates.IsTravelling || GameStates.IsWorldShuttingDown || GameStates.IsGameShuttingDown) return;
+            RcStep();   // a queued harness re-cloud (docs/370 §29), before the fill: it needs no born lot left
             if (sCbChecks.Count > 0) CbRunChecks();   // also after the last born lot is in
             if (n <= 0) return;
             CbClock();
