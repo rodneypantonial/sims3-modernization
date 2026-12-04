@@ -2,6 +2,9 @@ using System;
 using System.Collections.Generic;
 using Sims3.Gameplay.Abstracts;
 using Sims3.Gameplay.Actors;
+using Sims3.Gameplay.Autonomy;
+using Sims3.Gameplay.Roles;
+using Sims3.Gameplay.Services;
 using Sims3.Gameplay.CAS;
 using Sims3.Gameplay.Core;
 using Sims3.Gameplay.Interactions;
@@ -19,6 +22,7 @@ namespace Ts3Fixes
     // by construction). This is the RUN FIRST census that sizes the clouded load gain per world before packages P2+.
     // Counters [1974] lots, [1975] cloudable, [1976] objects on all lots, [1977] objects on cloudable lots,
     // [1978] lots refused for an unknown fact, [1979] lots whose check threw.
+    // API 2: role / situation / service scan (rule ScriptRefers), lot-rectangle distance, vacant-homes-later count.
     public static partial class Fixes
     {
         const float kCldFarM = 250f;  // Atlas [PagedLots] FarM default: household Sims and the camera keep lots this near loaded
@@ -37,9 +41,54 @@ namespace Ts3Fixes
             catch (Exception x) { ShortcutLog("cloudedcensus: census threw " + x.GetType().Name + ": " + x.Message); }
         }
 
-        // shortcut: lot distance is centre distance minus a 64 m half-lot margin (Atlas uses the lot rectangle,
-        // LotFootprint.RectDist); conservative (more lots near), upgrade when the rectangle helper moves here (docs/370 §4).
-        static bool CldNear(Vector3 p, Lot lot) { return (p - lot.GetCenterPosition()).Length() < kCldFarM + 64f; }
+        // distance to the lot rectangle (CloudedCore.RectDist, moved from Atlas); no corners = centre distance minus a 64 m
+        // half-lot margin (the P1 rule, never less strict)
+        static bool CldNear(Vector3 p, Lot lot)
+        {
+            float[] xs = new float[4], zs = new float[4]; bool ok = false;
+            try { Corners k = lot.Corners; if (k != null) { for (int i = 0; i < 4; i++) { Vector3 q = k[i]; xs[i] = q.x; zs[i] = q.z; } ok = true; } }
+            catch (Exception) { ok = false; }
+            if (ok) return CloudedCore.RectDist(xs, zs, p.x, p.z) < kCldFarM;
+            return (p - lot.GetCenterPosition()).Length() < kCldFarM + 64f;
+        }
+
+        // Lots a role giver, situation or service request points at (docs/370 §2 gap, P2): Situation.sAllSituations
+        // (abstract Lot), RoleManager roles (RoleGivingObject's lot; tourists are RoleTourist), and per lot
+        // Service.IsServiceRequested in CldFacts. known=false when a walk threw: the fact is then unknown = must load.
+        static Dictionary<ulong, bool> CldScriptRefs(out bool known)
+        {
+            Dictionary<ulong, bool> d = new Dictionary<ulong, bool>();
+            known = true;
+            try
+            {
+                foreach (Situation s in new List<Situation>(Situation.sAllSituations))
+                {
+                    Lot l = s == null ? null : s.Lot;
+                    if (l != null) d[l.LotId] = true;
+                }
+                RoleManager rm = RoleManager.sRoleManager;
+                if (rm != null && rm.mRoles != null)
+                    foreach (List<Role> list in rm.mRoles.Values)
+                        if (list != null)
+                            foreach (Role r in list)
+                            {
+                                GameObject g = r == null ? null : r.RoleGivingObject as GameObject;
+                                if (g != null && g.LotCurrent != null) d[g.LotCurrent.LotId] = true;
+                            }
+            }
+            catch (Exception) { known = false; }
+            return d;
+        }
+
+        static int CldServiceRefers(Lot lot)
+        {
+            try
+            {
+                foreach (Service s in Services.AllServices) if (s != null && s.IsServiceRequested(lot)) return CloudedCore.kYes;
+                return CloudedCore.kNo;
+            }
+            catch (Exception) { return CloudedCore.kUnknown; }
+        }
 
         static void CldRun()
         {
@@ -65,16 +114,29 @@ namespace Ts3Fixes
                 catch (Exception) { refsKnown = false; }
             }
             bool future = GameUtils.IsFutureWorld();
-            int lots = 0, cloudable = 0, objs = 0, cloudObjs = 0;
-            int[] byReason = new int[CloudedCore.kNoObjects + 1];
+            bool scriptKnown;
+            Dictionary<ulong, bool> scriptRefs = CldScriptRefs(out scriptKnown);
+            int lots = 0, cloudable = 0, objs = 0, cloudObjs = 0, vacant = 0, vacantObjs = 0;
+            int[] byReason = new int[CloudedCore.kReasonCount];
             foreach (Lot lot in LotManager.AllLots)
             {
                 if (lot == null) continue;
                 lots++; c[1974]++;
                 CloudedCore.LotFacts f = new CloudedCore.LotFacts();
-                try { CldFacts(f, lot, hh, active, cam, sims, refs, refsKnown, future); }
+                try
+                {
+                    CldFacts(f, lot, hh, active, cam, sims, refs, refsKnown, future);
+                    if (f.ScriptRefers == CloudedCore.kUnknown && f.HouseholdKnown == CloudedCore.kYes && f.WorldLot == CloudedCore.kNo)
+                    {
+                        int svc = CldServiceRefers(lot);
+                        f.ScriptRefers = !scriptKnown || svc == CloudedCore.kUnknown ? CloudedCore.kUnknown
+                            : CldB(scriptRefs.ContainsKey(lot.LotId) || svc == CloudedCore.kYes);
+                    }
+                }
                 catch (Exception x) { c[1979]++; f.PinnedObject = "check threw " + x.GetType().Name; }
                 int r = CloudedCore.Decide(f);
+                // vacant homes later (Rodney 2026-12-04): what P2 with vacant-later would add, logged beside the P1 answer
+                if (r == CloudedCore.kResidential && CloudedCore.Decide(f, true) == CloudedCore.kCloudable) { vacant++; vacantObjs += f.Objects; }
                 byReason[r]++;
                 if (r == CloudedCore.kUnknownFact) c[1978]++;
                 if (f.Objects > 0) { objs += f.Objects; c[1976] += f.Objects; }
@@ -86,7 +148,8 @@ namespace Ts3Fixes
             for (int i = 0; i < byReason.Length; i++) if (byReason[i] > 0) mix += (mix.Length > 0 ? ", " : "") + CloudedCore.Name(i) + " " + byReason[i];
             ShortcutLog("cloudedcensus summary: world " + GameUtils.GetCurrentWorld() + ", lots " + lots + ", cloudable " + cloudable
                 + ", objects " + objs + ", cloudable objects " + cloudObjs + ", est skipped " + (int)CloudedCore.EstimateMs(cloudObjs)
-                + " ms of " + (int)CloudedCore.EstimateMs(objs) + " ms object instantiation (inferred 0.85 ms/object); " + mix);
+                + " ms of " + (int)CloudedCore.EstimateMs(objs) + " ms object instantiation (inferred 0.85 ms/object); vacant homes later +"
+                + vacant + " lots +" + vacantObjs + " objects; api " + CloudedCore.kApiVersion + "; " + mix);
         }
 
         static int CldB(bool b) { return b ? CloudedCore.kYes : CloudedCore.kNo; }

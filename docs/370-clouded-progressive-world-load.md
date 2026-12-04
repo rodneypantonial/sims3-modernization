@@ -64,10 +64,22 @@ starts unknown, any unknown or exception refuses. In rule order:
 | 15 | tomb room manager, apartment / buildable shell | world-start fixups |
 | 16 | pinned object: rabbit hole, urnstone, `IHasWorldBuilderData`, a non-EA class, or a class with a world-start fixup (`ParkingSpace`, `Counter`, `Mailbox`, `ObjectSpawner`, `Bed`, `TV`, ... 32 classes) | fixups that run once at world start (Atlas docs/038 §5) |
 
-Not covered by an explicit rule [inferred gap]: a role, situation, tourist or event that holds only a lot reference in
-script state with no Sim present (rule 10 sees Sims only). P2 adds a scan of `Situation` / `Role` lot fields and
-open-hours venues before it skips anything; until then such a lot loads late, never wrongly (it loads on first
-approach, and the crossing gate holds any route into it).
+Rule 10b, built 2026-12-04 (API 2, `ScriptRefers`): a lot that a role giver, situation or service request points at,
+with no Sim present, is must-load. Sources [verified in the decompiled Sims3GameplaySystems]: every
+`Situation.sAllSituations` entry's abstract `Lot`; every role in `RoleManager.sRoleManager.mRoles` through
+`RoleGivingObject`'s `LotCurrent` (tourists are `RoleTourist : Role`, so they are covered); per lot
+`Service.IsServiceRequested(lot)` over `Services.AllServices` (the public view of `mLotsRequested`). A walk that throws
+makes the fact unknown = must-load. Not scanned: open-hours venues without a role or situation (venue type rule 14
+already keeps purchasable ones) [inferred: no other script state holds a bare lot reference that drives a Sim there;
+docs/51 §659].
+
+Distance (rules 8 and 9) is now the lot rectangle (`CloudedCore.RectDist`, moved from Atlas `LotFootprint.RectDist`,
+G-666): distance to the nearest point of the four `Lot.Corners`, 0 inside; no corners = the P1 centre minus 64 m rule.
+
+Vacant homes (Rodney 2026-12-04): `Decide(f, vacantLater: true)` lets a residential lot with `Occupied == no` load
+later; occupied or unknown occupancy stays must-load. The P2 caller must page such a lot in first when real estate
+(buy / sell / price), move-in (household move, story progression move-in, `Household.MoveIn`) or Edit Town touches it.
+The census logs the vacant-later gain beside the P1 answer (`vacant homes later +N lots +M objects`).
 
 ## 3. Architecture: option a (core in Modernization, Atlas calls it)
 
@@ -178,11 +190,24 @@ P2 stays first (P1 is its measurement). P6 may move ahead of P3 if the census sh
 - Self-test `tools/selftest/cloudedcensus` (every fact x yes / unknown / out-of-range, rule order, pins, estimate).
 - Builds `ts3fixes.clouded-load-1204` (switch off) and `ts3fixes.clouded-census-1204` (`kCloudedCensus=True`).
 - Queue `tools/harness/queues/clouded-census-1204.json` (RUN FIRST + P1 correctness, dry-run OK, NOT RUN).
+- API 2 (§2, §9): repinned to `ts3fixes.clouded-census2-1204`; the summary must carry `api 2;`.
 
-## 8. Decisions for Rodney
+## 8. Decisions (Rodney 2026-12-04)
 
-1. World-file mismatch on reload (§4.2): re-populate from the current world file with a notice (proposed), or keep
-   Atlas's "stay empty + notice".
-2. Vacant residential lots: cloudable from P2 (page in when a household moves in), or keep them must-load.
-3. Option a means Atlas PRs that delete `born.inl` / loader A once Modernization ships the API; Atlas stays gated on
-   the minimum Modernization version.
+1. World-file mismatch on reload (§4.2): **refill** the lots from the current world file, the way EA fills a lot it
+   has never seen; never load them empty. Pure rule built: `CloudedCore.ReloadPlan` (same size and time = born,
+   checked against the recorded count; changed or unknown = refill, counts recorded anew, one notice; lot gone = log).
+2. Vacant residential lots: **may load later under fog**; real estate, move-in and Edit Town force them first
+   (`Decide(f, true)`, §2).
+3. Option a stands: Atlas PRs delete `born.inl` / loader A once Modernization ships the API.
+4. No timing run: static evidence of the load-time gain is enough; correctness queues still apply.
+
+## 9. P2 lane state (2026-12-04, second agent)
+
+Built (managed, API 2, self-tested, census builds `ts3fixes.clouded-load2-1204` / `ts3fixes.clouded-census2-1204`,
+census queue repinned in place before its chain started): rule 10b scan, rectangle distance, vacant-later policy,
+`ReloadPlan`. NOT built: the native born core (`[Clouded] Born`), the `ts3native_clouded` export, the save manifest,
+P3 and the Atlas handshake PR. Reason: the Atlas native half is not a self-contained module. `born.inl` (621 lines) is
+an include of `pagedlots.cpp` (918) and uses its page-in `In()`, `OpenPackage`, `ScriptCtx`, `FindLot`, `Root()`,
+the probe's internal-call registration and loader A (`loadera.inl`, 569); moving it is a ~2,100-line native port that
+needs its own lane. Plan and order: `docs/handoff/clouded-p2-native-1204.md`.
