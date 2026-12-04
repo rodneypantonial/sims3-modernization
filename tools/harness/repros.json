@@ -70582,7 +70582,7 @@
     "fix": "ts3fixes BurntTileFloor.cs: burnttilefloor (default off, design 2, docs/277 §8): EA's own planner decides. When the last plan of an autonomous Terrain.MopBurnt (EA's fallback, footprint check off) ends FailedBecauseNoDestinationSpecified, its goal tile is learned as unreachable (24 sim-hours, forgotten on build/buy on that lot and at world quit) and left out of MopBurntTiles' GetMoppableLocations, so Test no longer offers it and Run goes to the next tile. Player-ordered MopBurnt is never learned from or filtered; unknown scope learns nothing; outcome as vanilla (the tile is never mopped either way). Check: BurntTileCheck (list, push, result)",
     "save": "Baseline-SV-Spring",
     "note": "On arm. Needs the Keatons (active household) on their lot. 'push' queues EA's MopBurntTiles (autonomous, as EA pushes it) for every household human on the active lot and says why a Sim was not queued (forces the try; the Sims also try on their own every few sim-minutes). 'list' runs before and after the tries: burnt tiles, levels, solid floor, learned unreachable, first 12 with room and world position. The routefail line (routefaillog, on in release) names MopBurnt and the goal.",
-    "expect": "on: the goal-1064.7,52.8,1243.2 tile is learned after one try (<= 4 MopBurnt NoDestination routefail lines for that goal: 2 plans per try, 2 Sims), then no more; burnttile_learned >= 1, burnttile_dropped >= 1, burnttile_repeat 0, burnttile_err 0; the second 'list' shows learned unreachable >= 1 and the tile still burnt (save unchanged)",
+    "expect": "on (design 3, docs/277 §8.5): the Keatons are household, so their failures never teach: MopBurnt NoDestination routefail lines for goal 1064.7,52.8,1243.2 continue as vanilla; burnttile_learned 0, burnttile_pending 0, burnttile_dropped 0, burnttile_err 0; the second 'list' shows learned unreachable 0 and the tile still burnt (save unchanged)",
     "steps": [
       {
         "cmd": "patches",
@@ -70666,6 +70666,137 @@
           "burnttilefloor": false
         },
         "note": "back to the default"
+      }
+    ]
+  },
+  {
+    "id": "burnttile-blocker-hh",
+    "bug": "burnttilefloor design 2 (PR #837): one FailedBecauseNoDestinationSpecified MopBurnt plan hid the goal tile from every Sim on the lot for 168 sim-hours, household included; a temporary blocker (a Sim standing there, an object briefly in the way) can give that result, so a household Sim never mopped a reachable tile for 7 sim-days (review docs/data/dalexlol-review-wave2-1203.md Q5)",
+    "fix": "ts3fixes BurntTileFloor.cs + BurntTileFloorCore.cs (design 3, docs/277 §8.5): only non-household failures teach, a tile hides only after 2 of them >= 1 sim-hour apart, for 6 sim-hours, and only from non-household Sims (MopFloor.IsLocationMoppableBySim, via MopUnreachable's hook); household Sims always get EA's answer",
+    "save": "Baseline-SV-Spring",
+    "note": "Forced, no waiting for a natural fire. 'burnhere' burns the floor tile 1.5 m in front of the active Sim (reachable). 'teach' records two synthetic non-household NoDestination failures on it 1.5 sim-hours apart (the result a temporary blocker would give twice) and asks MopFloor.IsLocationMoppableBySim for the active (household) Sim through the live hook: the core must say hidden for an NPC and not for household, and the live answer must stay true. 'push' queues EA's MopBurntTiles on the household; after 90 s 'unburn' reports whether the tile was still burnt (False = mopped) and clears it and the memo. NPC case: offline selftest tools/selftest/burnttilefloor plus the 'hidden npc True' read-back here; a live NPC mop on the tile is not forced (no NPC push step).",
+    "expect": "burnhere 'burnt now True'; teach 'fail1 0 fail2 1, hidden npc True, hidden household False, active Sim household True moppable True (switch on)'; result household kept 1136 >= 1, errors 1138 = 0; unburn 'was burnt False' (a household Sim mopped the tile the memo hides from NPCs)",
+    "regexCases": {
+      "^burnttilefloor burnhere: burnt \\d+,\\d+ L\\d+ burnt now True$": {
+        "match": [
+          "burnttilefloor burnhere: burnt 31,12 L0 burnt now True"
+        ],
+        "noMatch": [
+          "burnttilefloor burnhere: burnt 31,12 L0 burnt now False",
+          "burnttilefloor burnhere: tile in front is not on the lot"
+        ]
+      },
+      "^burnttilefloor teach: fail1 0 fail2 1, hidden npc True, hidden household False, active Sim household True moppable True \\(switch on\\)$": {
+        "match": [
+          "burnttilefloor teach: fail1 0 fail2 1, hidden npc True, hidden household False, active Sim household True moppable True (switch on)"
+        ],
+        "noMatch": [
+          "burnttilefloor teach: fail1 0 fail2 1, hidden npc True, hidden household False, active Sim household True moppable False (switch on)",
+          "burnttilefloor teach: fail1 0 fail2 0, hidden npc False, hidden household False, active Sim household True moppable True (switch on)"
+        ]
+      },
+      "^burnttilefloor: withheld npc 1135=\\d+, household kept 1136=[1-9]\\d*, pending 1137=\\d+, errors 1138=0, ": {
+        "match": [
+          "burnttilefloor: withheld npc 1135=0, household kept 1136=4, pending 1137=0, errors 1138=0, learned 1139=0, repeat 1140=0"
+        ],
+        "noMatch": [
+          "burnttilefloor: withheld npc 1135=0, household kept 1136=0, pending 1137=0, errors 1138=0, learned 1139=0, repeat 1140=0",
+          "burnttilefloor: withheld npc 1135=0, household kept 1136=3, pending 1137=0, errors 1138=1, learned 1139=0, repeat 1140=0"
+        ]
+      },
+      "^burnttilefloor unburn: was burnt False$": {
+        "match": [
+          "burnttilefloor unburn: was burnt False"
+        ],
+        "noMatch": [
+          "burnttilefloor unburn: was burnt True",
+          "burnttilefloor unburn: no burnhere tile on this lot"
+        ]
+      }
+    },
+    "steps": [
+      {
+        "cmd": "patches",
+        "args": {
+          "burnttilefloor": true
+        },
+        "waitS": 1
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.BurntTileCheck",
+          "args": [
+            "burnhere"
+          ]
+        },
+        "note": "burn a reachable tile in front of the active Sim",
+        "mustMatch": "^burnttilefloor burnhere: burnt \\d+,\\d+ L\\d+ burnt now True$",
+        "hollow": "no burnt tile made"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.BurntTileCheck",
+          "args": [
+            "teach"
+          ]
+        },
+        "note": "two synthetic non-household failures, live household answer",
+        "mustMatch": "^burnttilefloor teach: fail1 0 fail2 1, hidden npc True, hidden household False, active Sim household True moppable True \\(switch on\\)$"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.BurntTileCheck",
+          "args": [
+            "push"
+          ]
+        },
+        "note": "household MopBurntTiles (autonomous, as EA pushes it)",
+        "waitS": 90
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.BurntTileCheck",
+          "args": [
+            "result"
+          ]
+        },
+        "note": "counters 1135-1140",
+        "mustMatch": "^burnttilefloor: withheld npc 1135=\\d+, household kept 1136=[1-9]\\d*, pending 1137=\\d+, errors 1138=0, ",
+        "hollow": "no household answer on the hidden tile"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.BurntTileCheck",
+          "args": [
+            "unburn"
+          ]
+        },
+        "note": "False = a household Sim mopped it; clears tile and memo",
+        "mustMatch": "^burnttilefloor unburn: was burnt False$"
+      }
+    ],
+    "cleanup": [
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.BurntTileCheck",
+          "args": [
+            "unburn"
+          ]
+        },
+        "note": "clears the tile if still there"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "burnttilefloor": false
+        },
+        "note": "back to the test default"
       }
     ]
   },
@@ -178409,6 +178540,81 @@
     ]
   },
   {
+    "id": "owreset-hidden-room-hh",
+    "bug": "NRaas Overwatch's route-fail Stuck Check (StuckCheck.OnPostPlan, 10 failed plans from one spot over 30 sim-min) resets the Sim at the failed route's destination: Instantiation.AttemptToPutInSafeLocation(sim, r.GetDestPoint()) -> FindRoutableLocation = FindGoodLocation with no room test. A bartender whose bar-slot route keeps failing can be dropped into the world-builder hidden void next to the bar (docs/552 sec 13). Overwatch has no household filter: household Sims take the same path (docs/552 sec 13, decision 2026-12-03).",
+    "fix": "owresethidden applies to household Sims (bug fix, household allowed); owresethiddenhhx (opt-out, default off) leaves household, selected and unknown-scope Sims to Overwatch landing",
+    "save": "Bridgeport new game with NRaas Overwatch (Eugi's, Bridgeport Sports Zone)",
+    "note": "needs 2 human teen+ household Sims in the world (the second reset picks another Sim); off arm not repeated here (owreset-hidden-room covers it)",
+    "expect": "hhx off: owresult FIXED for the household Sim with [5140] +1 and [5124]/[5125]/[5126] +0; hhx on: owresult BROKEN (Overwatch own landing kept, opt-out works), [5140]/[5124] +0.",
+    "steps": [
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        }
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "owresethidden": true,
+          "owresethiddenhhx": false
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.HiddenSafeSpotCheck",
+          "args": [
+            "owreset hh"
+          ]
+        },
+        "note": "Overwatch ResetTask.Perform on an active-household Sim with a hidden-room destination; owresult 6 s later",
+        "waitS": 6
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.HiddenSafeSpotCheck",
+          "args": [
+            "owresult"
+          ]
+        }
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "owresethiddenhhx": true
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.HiddenSafeSpotCheck",
+          "args": [
+            "owreset hh"
+          ]
+        },
+        "note": "same with the opt-out on",
+        "waitS": 6
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.HiddenSafeSpotCheck",
+          "args": [
+            "owresult"
+          ]
+        }
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "owresethiddenhhx": false
+        }
+      }
+    ]
+  },
+  {
     "id": "burnttilefloor-natural",
     "bug": "SV-Spring active lot: 80 burnt tiles on an L2 floor with no route up; autonomy offers Sim+MopBurntTiles again after every failed try. In 4 local SV natural runs without the fix (2026-12-01 to 12-03, release defaults, mopunreachable on) 4690-6030 failed MopBurnt plans per 60 min, all FailedBecauseNoDestinationSpecified, all at one goal tile",
     "fix": "ts3fixes BurntTileFloor.cs, burnttilefloor (default on since 2026-12-03, docs/277 s8): the goal tile of an autonomous MopBurnt whose last plan ends FailedBecauseNoDestinationSpecified is learned unreachable for 7 sim-days and left out of MopBurntTiles",
@@ -178443,6 +178649,197 @@
         "note": "back to the default (on since the PR #837 import 2026-12-03)"
       }
     ]
+  },
+  {
+    "id": "lanewaitspot-force",
+    "bug": "EA bug (docs/686 §49): PortalComponent.WaitForLaneAndPlantToItRouteInterruptCallback queues a walk to a waiting spot (PlanToPointRadialRange 0.75-3 m, own room) before the lane wait and never checks its plan; with no spot (small landing, basement corner) the walk fails and the whole route fails, the Sim's order is dropped while the lane is only busy",
+    "fix": "ts3fixes LaneWaitSpot.cs: lanewaitspot (ON), lanewaitspothh (OFF, household scope), docs/686 §49",
+    "save": "any lived save, live mode, selected Sim on a lot with a door or stairs within 40 m, townies in the world",
+    "note": "UNVERIFIED (2026-12-03, compiled only, never run). Fixes.LaneWaitSpotCheck 'force npc|household' calls the game's lane-wait callback on the nearest portal (not an elevator) through the ShareLanes.cs WaitHook patch, for a Sim that is following a route, with that Sim's waiting-spot plan counted as failed (sLwsForceFail, one call: the dead-end landing cannot be forced on any save). It prints whether the game's walk is still queued after the hook and the counter deltas (5110-5116). Arms: A NPC with lanewaitspot off (compare mode: walk kept, would +1); B NPC with it on (walk taken out, waited in place +1, the NPC now waits for the lane where it stands); C the household Sim walks off the lot past that waiting NPC and gets the same forced lane wait with lanewaitspothh off: exempt +1, walk kept (vanilla).",
+    "expect": "A: 'walk kept=True', would +1, waited in place +0. B: 'walk kept=False', waited in place +1. C (household): 'walk kept=True', exempt +1, waited in place +0. errors +0 in every arm.",
+    "regexCases": {
+      "^lanewaitspot force: npc .*; switch off, hh off; walk kept=True; delta: failed walks \\+1, waited in place \\+0, would \\+1, exempt \\+0, errors \\+0;": {
+        "match": [
+          "lanewaitspot force: npc Ann Lee (npc) at Door; switch off, hh off; walk kept=True; delta: failed walks +1, waited in place +0, would +1, exempt +0, errors +0; lanewaitspot on: failed waiting-spot walks 2, waited in place 1 (got the lane 0, gave up 0), would 1, exempt 0, errors 0; last: lanewaitspot: x"
+        ],
+        "noMatch": [
+          "lanewaitspot force: npc Ann Lee (npc) at Door; switch off, hh off; walk kept=True; delta: failed walks +0, waited in place +0, would +0, exempt +0, errors +0; lanewaitspot on: failed waiting-spot walks 2, waited in place 1 (got the lane 0, gave up 0), would 1, exempt 0, errors 0; last: lanewaitspot: x",
+          "lanewaitspot force: hollow: no routing NPC"
+        ]
+      },
+      "^lanewaitspot force: npc .*; switch on, hh off; walk kept=False; delta: failed walks \\+1, waited in place \\+1, would \\+0, exempt \\+0, errors \\+0;": {
+        "match": [
+          "lanewaitspot force: npc Ann Lee (npc) at StairsWoodModern; switch on, hh off; walk kept=False; delta: failed walks +1, waited in place +1, would +0, exempt +0, errors +0; lanewaitspot on: failed waiting-spot walks 2, waited in place 1 (got the lane 0, gave up 0), would 1, exempt 0, errors 0; last: lanewaitspot: x"
+        ],
+        "noMatch": [
+          "lanewaitspot force: npc Ann Lee (npc) at Door; switch on, hh off; walk kept=True; delta: failed walks +1, waited in place +0, would +0, exempt +0, errors +1; lanewaitspot on: failed waiting-spot walks 2, waited in place 1 (got the lane 0, gave up 0), would 1, exempt 0, errors 0; last: lanewaitspot: x",
+          "lanewaitspot force: hollow: Ann Lee is not following a route"
+        ]
+      },
+      "^lanewaitspot force: household .*; switch on, hh off; walk kept=True; delta: failed walks \\+1, waited in place \\+0, would \\+0, exempt \\+1, errors \\+0;": {
+        "match": [
+          "lanewaitspot force: household Bob Day (selected) at Door; switch on, hh off; walk kept=True; delta: failed walks +1, waited in place +0, would +0, exempt +1, errors +0; lanewaitspot on: failed waiting-spot walks 2, waited in place 1 (got the lane 0, gave up 0), would 1, exempt 0, errors 0; last: lanewaitspot: x"
+        ],
+        "noMatch": [
+          "lanewaitspot force: household Bob Day (selected) at Door; switch on, hh off; walk kept=False; delta: failed walks +1, waited in place +1, would +0, exempt +0, errors +0; lanewaitspot on: failed waiting-spot walks 2, waited in place 1 (got the lane 0, gave up 0), would 1, exempt 0, errors 0; last: lanewaitspot: x",
+          "lanewaitspot force: npc Ann Lee (npc) at Door; switch on, hh off; walk kept=True; delta: failed walks +1, waited in place +0, would +0, exempt +1, errors +0; lanewaitspot on: failed waiting-spot walks 2, waited in place 1 (got the lane 0, gave up 0), would 1, exempt 0, errors 0; last: lanewaitspot: x"
+        ]
+      }
+    },
+    "steps": [
+      {
+        "cmd": "patches",
+        "args": {
+          "lanewaitspot": false,
+          "lanewaitspothh": false
+        },
+        "note": "A: off first (compare mode)",
+        "waitS": 1
+      },
+      {
+        "cmd": "pick_sims",
+        "setup": true,
+        "args": {
+          "count": 1,
+          "townies": true,
+          "noPets": true
+        },
+        "waitS": 0,
+        "note": "a townie (NPC)"
+      },
+      {
+        "cmd": "go_here",
+        "args": {
+          "sim": "picked:1",
+          "target": "home"
+        },
+        "waitS": 4,
+        "note": "the NPC walks toward the household lot: it is following a route"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.LaneWaitSpotCheck",
+          "args": [
+            "force npc"
+          ]
+        },
+        "mustMatch": "^lanewaitspot force: npc .*; switch off, hh off; walk kept=True; delta: failed walks \\+1, waited in place \\+0, would \\+1, exempt \\+0, errors \\+0;",
+        "hollow": "the check answered hollow: no routing Sim or no portal within 40 m",
+        "waitS": 2,
+        "note": "A: switch off: the game's walk stays, would +1"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "lanewaitspot": true
+        },
+        "note": "B: on (household scope stays off)",
+        "waitS": 1
+      },
+      {
+        "cmd": "go_here",
+        "args": {
+          "sim": "picked:1",
+          "target": "home"
+        },
+        "waitS": 4,
+        "note": "the NPC routes again"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.LaneWaitSpotCheck",
+          "args": [
+            "force npc"
+          ]
+        },
+        "mustMatch": "^lanewaitspot force: npc .*; switch on, hh off; walk kept=False; delta: failed walks \\+1, waited in place \\+1, would \\+0, exempt \\+0, errors \\+0;",
+        "hollow": "the check answered hollow: no routing Sim or no portal within 40 m",
+        "waitS": 2,
+        "note": "B: the failed walk is taken out, the NPC waits for the lane where it stands"
+      },
+      {
+        "cmd": "go_here",
+        "args": {
+          "sim": "active",
+          "to": "far"
+        },
+        "waitS": 4,
+        "note": "C: the household Sim walks off the lot, past the NPC waiting at its lane"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.LaneWaitSpotCheck",
+          "args": [
+            "force household"
+          ]
+        },
+        "mustMatch": "^lanewaitspot force: household .*; switch on, hh off; walk kept=True; delta: failed walks \\+1, waited in place \\+0, would \\+0, exempt \\+1, errors \\+0;",
+        "hollow": "the check answered hollow: no routing Sim or no portal within 40 m",
+        "waitS": 2,
+        "note": "C: household Sim: exempt +1, its walk kept (vanilla)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.LaneWaitSpotCheck",
+          "args": [
+            "result"
+          ]
+        },
+        "waitS": 1,
+        "note": "counters"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "lanewaitspot": true,
+          "lanewaitspothh": false
+        },
+        "note": "back to the defaults"
+      }
+    ],
+    "cleanup": [
+      {
+        "cmd": "patches",
+        "args": {
+          "lanewaitspot": true,
+          "lanewaitspothh": false
+        }
+      }
+    ]
+  },
+  {
+    "id": "stackguard-forced",
+    "bug": "[Interp] Depth128 doubles ves_exec's C frame (0x4C74 -> 0x99A4 bytes): only ~22 nested native->managed activations fit in the 1 MB sim thread stack (~45 vanilla); one more is a native stack overflow and the process dies (docs/873 §9, docs/data/dalexlol-review-wave2-1203.md \"Depth128: C stack headroom\")",
+    "fix": "ts3native [Interp] StackGuardKB=N (interpdepth.cpp IdExecGuard, 38d8cefb7, default 0): a fresh activation (state+0x140 == -1) with less than C frame + N KB left above the reservation gets EA's own StackOverflowException instead",
+    "save": "any world (pure check)",
+    "note": "ts3agent TEST-ONLY stackguard_repro: every level calls the next through MethodInfo.Invoke (mono_runtime_invoke -> 0xE5A489), so each is a fresh activation; depth 200 is far past the ~22 that fit. The managed code catches the exception (unwrapped from the TargetInvocationException chain), so no ScriptError is expected [inferred: EA writes ScriptError xml only for uncaught task exceptions; confirm in the first run]. Arms are queue jobs (native ini applies at load): ON = ini Interp.Depth128 1 + Interp.StackGuardKB 128 (also in every non-release test job via queue.ts lightIni), scriptErrorsMax 0, logRequire \"^OK   interp stack guard: a fresh activation needs 38 KB C frame [+] 128 KB headroom\" 1, \"^interp depth: stack guard refused an activation, \\d+ KB left above the reservation, \\d+ so far\" 1, \"^OK   interp depth [(]\\[Interp\\] Depth128[)]: 128 frames per activation\" 1 (with regexCases). OFF arm (StackGuardKB 0) = native crash by design: queue.ts has no expected-crash job (expectFail leaves crashed rows as crashes, crashHunt only keeps the queue going), so it is not queued.",
+    "expect": "ON: \"stackguard-repro: refused at depth N of 200\" with N about 20-24, one ts3native \"stack guard refused an activation\" line, the game goes on. OFF: the game dies (native stack overflow) at about the same depth.",
+    "steps": [
+      {
+        "cmd": "stackguard_repro",
+        "args": {
+          "depth": 200
+        },
+        "waitS": 2,
+        "mustMatch": "\"line\":\"stackguard-repro: refused at depth \\d+ of \\d+\"",
+        "hollow": "the guard never refused (cap reached, guard not installed, or another exception)"
+      }
+    ],
+    "regexCases": {
+      "\"line\":\"stackguard-repro: refused at depth \\d+ of \\d+\"": {
+        "match": [
+          "{\"line\":\"stackguard-repro: refused at depth 22 of 200\",\"deepest\":21,\"cap\":200}"
+        ],
+        "noMatch": [
+          "{\"line\":\"stackguard-repro: not refused, reached depth 200 of 200\",\"deepest\":200,\"cap\":200}",
+          "{\"line\":\"stackguard-repro: other exception at depth 21 of 200: NullReferenceException: x\",\"deepest\":21,\"cap\":200}"
+        ]
+      }
+    }
   },
   {
     "id": "sweep-ep1",

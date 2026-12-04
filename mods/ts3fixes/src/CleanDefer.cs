@@ -32,6 +32,7 @@ namespace Ts3Fixes
         const float kCdBladder = -60f;  // EA's urgent bladder level
 
         static readonly Dictionary<ulong, long> sCdFirst = new Dictionary<ulong, long>();  // by toilet: tick of the first deferral in a row
+        static void CleanDeferWorldLoad() { sCdFirst.Clear(); }  // toilet ids and sim ticks of the old world mean nothing in the next
         static readonly LineCapCore sCdCap = new LineCapCore(20, 60000, 300);
         static string sCdLast = "", sCdLastError = "";
 

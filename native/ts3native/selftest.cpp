@@ -15174,6 +15174,9 @@ int main(int argc, char** argv) {
     TestMovedWaits();
     TestP6Waits();
     TestInterpDepth();
+#ifndef TS3A_RETAIL
+    TestInterpStackGuard();  // docs/873 §9
+#endif
     TestLauncherFix();
     TestHostBuild();
     TestThumbLod();
