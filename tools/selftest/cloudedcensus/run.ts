@@ -37,3 +37,10 @@ const hasData = hook.indexOf('WorldBuilderData.HasData'), orig = hook.indexOf('W
 if (!loaded || /CbMark\(\)/.test(loaded) || !/sCbMarkPending = /.test(loaded)) { console.log('FAIL the mark runs from CbWorldLoaded (before StartupComplete)'); process.exit(1); }
 if (!(hasData >= 0 && hasData < orig && orig < mark)) { console.log('FAIL WbCompleteHook order: HasData, EA body, then the mark'); process.exit(1); }
 console.log('mark timing ok (after StartupComplete)');
+
+// docs/370 §30: CbRunChecks waits (CheckAfterReplay) after the replay until the lot's destroyed world-builder data objects left
+// it, before CbFinish (rerun3: `diff extra WorldBuilderDataObject` on every check at passes=6).
+const checks = body('static void CbRunChecks(');
+const replay = checks.indexOf('CbWorldStartReplay('), wait = checks.indexOf('CloudedCore.CheckAfterReplay('), finish = checks.indexOf('CbFinish(');
+if (!(replay >= 0 && replay < wait && wait < finish) || !/WorldBuilderDataObject>\(\)\.Length/.test(checks)) { console.log('FAIL CbRunChecks: replay, wait for data objects, then finish'); process.exit(1); }
+console.log('check waits for data objects after the replay ok');

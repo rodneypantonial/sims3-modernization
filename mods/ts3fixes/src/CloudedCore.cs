@@ -17,7 +17,8 @@ namespace Ts3Fixes
         // 4 (2026-12-04): WorldContentOnly (terrain ponds), ClassDiff
         // 5 (2026-12-04): KeepBeside (script spawns stay beside the layer), SpawnTwins
         // 6 (2026-12-05): KeepBeside(retry): native-only objects stay beside the layer on a retry
-        public const int kApiVersion = 6;
+        // 7 (2026-12-05): Houseboat + Gangway pins, CheckAfterReplay
+        public const int kApiVersion = 7;
 
         public const int kNo = 0, kYes = 1, kUnknown = -1;
 
@@ -76,6 +77,9 @@ namespace Ts3Fixes
                 "VelvetRopes", "ClothingPedestal", "KeystonePanel", "TombRoomMarker", "ObjectSpawner", "BuyModeSuite",
                 "SeasonalLotMarker", "TreasureSpawnPoint", "TubeElevator", "ElevatorInterior", "Scrap", "BikeRack", "MooringPost",
                 "ParkingSpace", "Vehicle", "PublicRoomMarker", "BuildableShell",
+                // docs/370 §30: a dock's Houseboat is the hull of a houseboat lot (often a household home) bound to the dock's
+                // Gangway by world-builder data; the Gangway is a port a player's houseboat can sail to. Never replayed: pins.
+                "Houseboat", "Gangway",
                 // IRoleGiver objects (docs/370 12.2): RoleManagerTask fills their roles from the world's objects, so a lot
                 // holding one stays loaded until the role-window page-in exists
                 "Piano", "ShoppingRegister", "BaristaBar", "ShowStage", "FutureFoodSynthesizer", "StylingStation", "TattooChair",
@@ -287,6 +291,14 @@ namespace Ts3Fixes
         public static bool CheckReady(int passes, int visible, int native)
         {
             return passes >= kCheckMaxPasses || (passes >= 2 && visible >= native);
+        }
+
+        // docs/370 §30: after the world-start replay destroyed the lot's world-builder data objects, the check waits until none is
+        // left on the lot (a destroy leaves the lot list a few passes later; rerun3 read `diff extra WorldBuilderDataObject` at
+        // passes=6, none at 61); after 2 x kCheckMaxPasses it is checked anyway (fails closed as differs)
+        public static bool CheckAfterReplay(int passes, int dataObjectsLeft)
+        {
+            return dataObjectsLeft <= 0 || passes >= 2 * kCheckMaxPasses;
         }
 
         // DiagLine keeps 470 chars (UserDiag.cs): rerun5's BP "mark blockers" line lost its sole-blocker tail at 470, so long

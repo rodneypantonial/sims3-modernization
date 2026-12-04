@@ -122,7 +122,15 @@ static class CloudedCensusTest
         Check(CloudedCore.ReloadPlan(100, 7, 100, 8, true) == CloudedCore.kPlanRefill, "plan time changed");
         Check(CloudedCore.ReloadPlan(0, 0, 0, 0, true) == CloudedCore.kPlanRefill, "plan unknown facts refill");
         Check(CloudedCore.ReloadPlan(100, 7, 100, 7, false) == CloudedCore.kPlanGone, "plan lot gone");
-        Check(CloudedCore.kApiVersion == 6, "api version 6");
+        Check(CloudedCore.kApiVersion == 7, "api version 7");
+        // §30: a dock's houseboat hull and gangway pin (IP rerun3: born docks left houseboat homes without hull or port)
+        Check(CloudedCore.PinClass("Houseboat") && CloudedCore.PinClass("Gangway"), "houseboat hull and gangway pin");
+        Check(!CloudedCore.PinLifted("Houseboat", true, true) && !CloudedCore.PinLifted("Gangway", true, true), "houseboat pins never lifted");
+        Check(CloudedCore.PinLifted("MooringPost", true, true), "mooring post lift stays");
+        // §30: the check waits for the replay's destroyed data objects to leave the lot, then a hard cap
+        Check(!CloudedCore.CheckAfterReplay(6, 1), "data object still on the lot: wait");
+        Check(CloudedCore.CheckAfterReplay(6, 0), "no data object left: check");
+        Check(CloudedCore.CheckAfterReplay(2 * CloudedCore.kCheckMaxPasses, 1), "cap: checked anyway");
 
         // slack bank (P2 fill): light ticks deposit at most 8 ms, a heavy tick empties the positive bank, debt stays
         double bank = 0;

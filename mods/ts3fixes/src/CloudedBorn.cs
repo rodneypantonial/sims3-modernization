@@ -455,6 +455,7 @@ namespace Ts3Fixes
                 // docs/370 §27: EA's world-start fixups for this lot's objects once they finished init; the check comes a pass
                 // later, after the destroyed world-builder data objects left the lot
                 if (lot != null && !k.Replayed) { k.Replayed = true; CbWorldStartReplay(lot, k.Flags); continue; }
+                if (lot != null && !CloudedCore.CheckAfterReplay(k.Passes, lot.GetObjects<Sims3.Gameplay.WorldBuilderUtil.WorldBuilderData.WorldBuilderDataObject>().Length)) continue;
                 sCbChecks.RemoveAt(i);
                 CbFinish(k, lot);
             }

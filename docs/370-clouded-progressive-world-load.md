@@ -822,3 +822,39 @@ mark-timing source check (HasData, then EA body, then mark; no mark in CbWorldLo
 handler) FAILs. Queue `clouded-bp-rerun3-1205` (bp + ip), dry-run clean. Expected [inferred, §26/§27]: BP up to 8 lots, IP up to
 46 (lots held only by world-builder data); lots that also hold a rabbit hole, role giver, vehicle or NPC home stay refused.
 Isla Paradiso's ErrorTrap ScriptError (destroyed doors found) is a correction log with 0 lots clouded: not ours.
+
+## 30. IP rerun3: born docks held houseboat hulls; replayed data objects read as extra; kept Stairs twins (2026-12-05, triage, static)
+
+(§29 is reserved for re-cloud.) `clouded-bp-rerun3-1205` job `ip-clouded-p2r` (native.clouded-p2h-1205 + ts3fixes.clouded-p2r-1205,
+switches read back on): mark 42 lots, born load hold 26, spawn `lot=0x08F300546D514270 class WeatherStone`, save mid-fill
+(`manifest-written lots=25`), reload (`manifest-read lots=25 of 25`), fill to `left=2`, then `CloudedBornLeft` stayed 2 for 1200 s.
+
+1. **The 2 pending lots are Isla Paradiso docks holding a houseboat hull** [verified, log + decompiled `Houseboat` / `Gangway`].
+   `pagein lot=0x08F300536B484D30 why=fill rc=-7` and `0x08F3005353628460 ... rc=-7`, then `foreign lot=0x08F300536B484D30
+   objects=1 classes Stairs,HouseboatSmall` / `... 8460 objects=1 classes Stairs,HouseboatLarge`: native sees 1 object, script 2,
+   so `KeepBeside` (script seeing more than native refuses, §22) keeps -7 on every backoff retry. Both were marked with
+   `Gangway,Houseboat*,MooringPostWater` classes; the p2r `MooringPost` lift (§27) let every IP dock be born (18 docks, 10 with a
+   houseboat). `Houseboat` (`ICanExistNotOnLot`, `IHasWorldBuilderData`) is the hull of a houseboat lot: its world-builder data binds
+   it to its houseboat lot (`HouseboatLotId`) and to the dock's `Gangway` (`PortGangwayId`). The 10 refused `houseboat` lots (6 with
+   a household) are the hulls' lots, so a born dock leaves a loaded (household) houseboat lot without its hull, or with a hull and no
+   gangway port. How 2 hulls reached the save while their docks were born is [inferred, not traced]: not needed for the fix.
+2. **GoHome route failures**: 36 `routefail autonomyfailcooldown: <NPC>, GoHome on Lot ...` lines, all in the reloaded session
+   (load #3), 8 Sims of 5 families; the 40 most recent IP logs without clouded have 0-1. [inferred] houseboat households whose hull
+   or gangway sat on a born dock (no port to walk home through). NPC homes were not born (every lot with a household is refused).
+   No mark bug for homes; the dock pin covers it.
+3. **Every play-flow check read `diff extra WorldBuilderData+WorldBuilderDataObject`** (IP 16, BP 5) at `passes=6`, while the
+   checks that came at `passes=61` read `diff none`: the replay destroys the lot's data objects (§27, as EA does), and the destroyed
+   object leaves the lot list some passes later than the one-pass gap. Our bug (check timing).
+4. **Open, not fixed: kept `Stairs` twins.** Every page-in of a lot with stairs logs `kept lot=.. spawns=N classes Stairs` (a
+   `Stairs` object exists on the born lot before its page-in, in the born new game too), the layer brings its own, and the check
+   reads `kept-settle .. twins=1` -> `differs` (IP 19 `diff none` + twins, BP 6). Who makes the pre-page-in stairs (lot
+   architecture load vs script) is not known; the next step is static RE of the `Stairs` create path. rerun5 forbids `twins=[1-9]`,
+   so it stays FAIL on this until fixed.
+
+Fix (ts3fixes.clouded-p2t-1205, `CloudedCore` api 7): (1) `Houseboat` and `Gangway` are pin classes (base-type walk, so
+`HouseboatSmall/Medium/Large`), never lifted; IP docks stay loaded (expected mark ~42 -> ~24 lots [inferred]). (3)
+`CloudedCore.CheckAfterReplay`: after the replay `CbRunChecks` waits until the lot lists no `WorldBuilderDataObject`, capped at
+2 x `kCheckMaxPasses` (then checked, fails closed). Household rules unchanged (household lots never born). Selftest cloudedcensus
++6 checks + a source check (replay, wait, finish order); mutations (Gangway pin dropped, wait always true, wait line removed) each
+FAIL. Harness: BP and IP jobs no longer require the SV-only lots `0x0908001FDB5CDC40` / `0xF57B0023FE0B9190` (rerun3 listed them
+in the FAIL). Queues `clouded-bp-rerun5-1205` (bp + ip) and `clouded-p2-rerun18-1205` (sv), NOT RUN.
