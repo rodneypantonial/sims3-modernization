@@ -895,3 +895,30 @@ refuses those; the drop checks `Household == null` again). Selftest cloudedcensu
 before the replay, wait, architecture objects not kept); mutations (pair-once dropped, 1 m tolerance) FAIL. Queues
 `clouded-bp-rerun6-1205` (bp + ip) and `clouded-p2-rerun19-1205` (sv) = rerun5 / rerun18 on p2u (native p2h unchanged): require
 one `arch-twins ... dropped>=1 busy=0` line, forbid `busy>=1`; the twins, differs and round-trip `differs [1-9]` forbids stay. NOT RUN.
+
+## 33. Rerun19: the stone lot's hidden object left after the page-in; hidden objects counted as they are now (2026-12-05, triage, static)
+
+Logs: `probe-out/queue/clouded-p2-rerun19-1205-2026-12-04-sv-clouded-p2*` (`-2113-ts3native.log`). FAIL on one step only:
+`roundtrip listed 17 equal 16 differs 1 pending 0 [0x0908001F397A8970 objects 15/16 census ab3f6ad7/ab3f6ad7]`. The §31 fix
+held (10 `arch-twins` lines, no `busy>=1`, no `differs` at any page-in). (§32 is the re-cloud lane's.)
+
+1. **The lot is exact; the count rule was not** [verified, log arithmetic]. Vanilla (mark, game 1): `marked lot=0x0908001F397A8970
+   objects=16 random=10` and the listed classes sum to 16, so native minus fruit equals what script sees: no native-only object
+   in vanilla. After the reload (game 3) the lot was still born: `kept lot=.. spawns=1 hidden=2 classes WeatherStone` (the forced
+   stone from game 2 + 2 native-only objects), the page-in read `objects=16 vanilla=16 census=equal`, and the round trip a few
+   seconds later `15/16` with the census still equal. `CbState` counts `native - fruit - kept - hidden` with `hidden` fixed at the
+   page-in, and the class census (everything script sees) did not change, so the drop of one is a native-only object that went
+   away: 2 then 1. The other stone lot (`0x090800218A79BDF0`, `spawns=1 hidden=1`) stayed equal, as did rerun14's stone lot
+   (native 2 / script 1): one native-only object rides with a stone [inferred], the second one on this lot was transient. What
+   it is: [inferred, not verified] EA's own stone of this live-mode entry (§17.4: `sInstance` is not set on load, so live mode
+   spawns another stone) seen natively while `TrySpawnWeatherStone` placed it before it was added to the world or moved on.
+   Neither copy is lot content (vanilla has none), so nothing was lost.
+2. **Fix (ts3fixes.clouded-p2v-1205, `CloudedCore` api 9)**: `CloudedCore.HiddenNow(atPageIn, native, visible)` = the native-only
+   objects as the lot holds them now (native count minus every non-Sim object script sees), never more than at the page-in.
+   `CbState` (page-in check and round trip) subtracts that instead of the snapshot. Fails closed both ways: a native-only object
+   that appears after the page-in is not subtracted (count differs); one script sees more than native subtracts none. Lots
+   without a page-in hidden count (every lot but kept ones) are unchanged; household lots are never born (unchanged).
+3. **Tests**: cloudedcensus +6 `HiddenNow` cases (the rerun19 numbers read 16/16) and a source check that `CbState` uses it;
+   mutations (snapshot only, `Max` instead of `Min`, no cap) each FAIL. Queues `clouded-p2-rerun20-1205` (SV) and
+   `clouded-bp-rerun7-1205` (BP + IP) = rerun19 / rerun6 repinned to p2v (native p2h unchanged). Unproven: the identity of the
+   native-only objects (a native lot-object dump would name them), and BP/IP on p2u/p2v (rerun6 had not run at this writing). NOT RUN.
