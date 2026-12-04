@@ -571,3 +571,26 @@ Builds `native.clouded-p2f-1204` (unchanged) + `ts3fixes.clouded-p2k-1204` (kClo
 `clouded-p2-rerun10-1204` (rerun9 + `pagein lot=0xF57B0023FE0B9190 ... census=equal`, `kept lot=`, forbid `twins=[1-9]`).
 Self-tests: `KeepBeside`, `SpawnTwins` (mutations `==` -> `>=` and `>` -> `>=` each FAIL). Open: the worth subtraction for kept
 spawns (3) and the game-2 native-only object (4).
+
+## 18. Rerun10: all 6 born lots exact; the reload poll could not hold, the save came after the fill (2026-12-04, triage, static)
+
+Log: `probe-out/queue/clouded-p2-rerun10-1204-2026-12-04-sv-clouded-p2.log` (+ `-1329-ts3native.log`). Game 2 pages every born
+lot in with `census=equal` (WeatherStone lot `0xF57B0023FE0B9190` included, §17 fix works); after the reload
+`status left 0 marks 1 ok 6 failed 0 ... differs 0`. FAIL after 31.7 min:
+`reflect_call until [{"path":"result","equals":0}] not met in 1200 s: 0`, plus missing `manifest-written` / `manifest-read`.
+
+1. **The poll was a harness bug** [verified, code]: `reflect_call` answers the method's bare value (`CloudedBornLeft` = int 0);
+   the runner (`repro.ts`, `repro-loop.ts`) read path `result` on it, which is undefined, so `equals 0` never held although left
+   was 0 at the first poll. Fix: path `""` = the whole answer (self-test: bare 0 holds with `""`, times out with `result`; the
+   mutation that drops the `""` case FAILs). The runner also checks `mustMatch` on the first answer, before the poll, so a
+   reload that starts with born lots would fail `status left 0` at once: the poll is now its own step before that match.
+2. **The manifest lines were a hollow save** [verified, log]: the background fill paged the last lots in within ~1 s of
+   `npcpick` (`pagein-native ... left=0` at log line 3593), 45 s before `save_game`, so the save had no born lot; native writes
+   no manifest then (`ClSavePost`: no line without lots or a set), the reload found none and ran the mark (`mark-refused`,
+   a forbid hit too). Not a fix result.
+3. **Fix (ts3fixes.clouded-p2l-1204, harness only)**: `CloudedBornCheck("hold")` stops the background fill (not must-loads near
+   household Sims) until the world ends; world load and quit clear it, so the reload fills. Repro `clouded-born-sv` / `-bp`:
+   `hold` right after game 2's load (mustMatch `hold left [1-9]`), `status left [1-9]` right before the save, then after the
+   reload the `CloudedBornLeft` poll (path `""`) and `status left 0`. Queue `clouded-p2-rerun11-1204` (rerun10 + p2l + require
+   `cloudedborn: hold left [1-9]`). Dry-run clean, NOT RUN. Open: a must-load near a household Sim could still page every
+   born lot in before the save (rerun10: only 1 of 6 was must-load); the pre-save `left [1-9]` check FAILs that run as hollow.
