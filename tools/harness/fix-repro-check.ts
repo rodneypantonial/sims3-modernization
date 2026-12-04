@@ -25,6 +25,14 @@ const MONO ='Mono offload, parked: no Mono game runs allowed now (memory mono-pa
 const DEADSIM = 'opt-in, Dalexlol leak stress (#40, al342-al358)';
 // Switches with no repro on purpose. Dead ends: "dead end: <evidence>"; diagnostics; parked work.
 export const EXEMPT: Record<string, string> = {
+  safespotradius: 'docs/960 §4.5: perf, SafeSpot\'s placement searches bounded to kSafeSpotRadius m (unbounded failures scan the whole lot); judged by storm off/on (census max ms, hitches), no forced repro',
+  safespotnonestop: 'docs/960 §4.1: exact speedup (a failed fresh SafeSpot search is not repeated from the same start); judged by the s1401 storm off/on (census ms + hitches), no forced repro',
+  watchdogactors: 'docs/960 §4.2: perf, the stuck watchdog reads LotManager.Actors instead of a world query; judged by the s1401 storm off/on, no forced repro',
+  horseshoeactors: 'docs/960 §4.3: perf, horseshoesolo finds courts from the Sims\' interactions instead of a world query; judged by the s1401 storm off/on, no forced repro',
+  paparazziradius: 'docs/960 §4.6: perf + futile re-route loop, the paparazzo spot search stops at the 10 m refollow range; judged by a celebrity storm off/on, not run yet',
+  carpetfailmemo: 'docs/960 §4.4: perf, a pet\'s repeated failing carpet search (32 of 32 failed in s1401 arm a) is answered from a 10 sim-minute memo; judged by a storm off/on, no forced repro',
+  carpetfailmemohh: 'household gate of carpetfailmemo (docs/960 §4.4), same storm off/on',
+  hotcallcensus: DIAG + ' (read-only caller census of World_FindGoodLocation / Query_GetObjects, docs/960; swaps only with tuning kHotCallCensus; judged by a storm run, it changes no answer)',
   rhimportcache: 'load-time cache during the world-file character import (docs/130): measured by new-game load A/B on Sims University, not a forced live-mode repro',
   rhimportcacheverify: DIAG,
   lanewaitspot: 'docs/686 §49: stair_trial A/B s716 (docs/871 cases, agent step on post/stairstack-1128, not on main yet); a forced repro needs that step',
