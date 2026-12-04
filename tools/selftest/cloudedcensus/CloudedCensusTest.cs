@@ -230,6 +230,15 @@ static class CloudedCensusTest
         Check(CloudedCore.ClassDiff(mk, new List<string> { "G.PlantBoxwood", "G.Chair", "G.LotPond" }) == "missing Ingredientx2; extra Chair", "diff both ways, counted");
         Check(CloudedCore.ClassDiff(mk, new List<string>(mk)) == "", "equal lists: empty diff");
 
+        // docs/370 §37: level diff, session top classes, the end summary line
+        List<string> lm = new List<string> { "G.Stairs@L0", "G.Stairs@L1", "G.Mailbox@L0" };
+        Check(CloudedCore.LevelDiff(lm, new List<string> { "G.Stairs@L0", "G.Stairs@L1", "G.Stairs@L1", "G.Stairs@L1", "G.Mailbox@L0" }) == "+Stairs@L1 x2", "level diff: two extra Stairs on level 1");
+        Check(CloudedCore.LevelDiff(lm, new List<string> { "G.Stairs@L0", "G.Chair@L2", "G.Mailbox@L0" }) == "+Chair@L2,-Stairs@L1", "level diff both ways, signed, sorted");
+        Check(CloudedCore.LevelDiff(lm, new List<string>(lm)) == "", "level diff equal: empty");
+        Dictionary<string, int> top = new Dictionary<string, int>(); top["+Stairs@L1"] = 3; top["-Mailbox@L0"] = 1; top["+Chair@L2"] = 3;
+        Check(CloudedCore.TopTokens(top, 2) == "+Chair@L2 x3,+Stairs@L1 x3", "top classes: most frequent first, ties by name, capped");
+        Check(CloudedCore.TopTokens(new Dictionary<string, int>(), 5) == "none", "no diff classes: none");
+        Check(CloudedCore.Summary("IslaParadiso", 24, 22, 2, 0, 1, 2, 0, 3, "+Stairs@L1 x2") == "clouded summary: world=IslaParadiso lots=24 equal=22 differs=2 pending=0 kept=1 hidden=2 twins=0 unpaired=3 classes=+Stairs@L1 x2", "summary line keys");
         Console.WriteLine(sFails == 0 ? "cloudedcensus selftest: PASS" : "cloudedcensus selftest: " + sFails + " FAIL");
         Environment.Exit(sFails == 0 ? 0 : 1);
     }

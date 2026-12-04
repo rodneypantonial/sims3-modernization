@@ -64,3 +64,12 @@ console.log('hidden objects counted as they are now ok');
 const trip = body('static string CbRoundTrip(');
 if (!trip.includes('"cloudedborn: roundtrip-diff lot=0x"') || !trip.includes('CloudedCore.ClassDiff(mark, st.Classes)') || /sCbMarkClasses\.Remove\(/.test(born)) { console.log('FAIL CbRoundTrip: differing lots must log roundtrip-diff with the mark classes kept for the session'); process.exit(1); }
 console.log('round trip names differing classes ok');
+
+// docs/370 §37: every clouded diag line goes out whole (split pieces, never cut at 470), the level diff rides on the differs and
+// roundtrip-diff lines, and the round trip ends with the summary line.
+const diagBody = born.slice(born.indexOf('static void CbDiag('), born.indexOf('static void CbDiag(') + 200);
+if (!diagBody.includes('DiagPieces(s, CloudedCore.kDiagMax)')) { console.log('FAIL CbDiag must split with DiagPieces'); process.exit(1); }
+for (const t of ['CbDiag("cloudedborn: roundtrip-diff lot=', 'CbDiag("cloudedborn: differs lot=', 'CbDiag("cloudedborn: pagein lot=0x" + id.ToString("X16") + " why=" + k.Why', 'CbDiag("cloudedborn: kept lot=', 'CbDiag("cloudedborn: arch-twins lot=', 'CbDiag(l);', 'CbDiag(CloudedCore.Summary(', '" leveldiff "'])
+  if (!born.includes(t)) { console.log('FAIL CloudedBorn lost a whole-line diag: ' + t); process.exit(1); }
+if (/DiagLine\("cloudedborn: (roundtrip-diff|differs|kept|arch-twins|foreign) /.test(born)) { console.log('FAIL a long clouded diag line bypasses CbDiag (470 cap)'); process.exit(1); }
+console.log('clouded diag lines whole + summary ok');

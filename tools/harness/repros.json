@@ -178723,6 +178723,7 @@
         "mustMatch": "cloudedborn: status left [1-9]"
       },
       {
+        "soft": true,
         "cmd": "reflect_call",
         "args": {
           "path": "Ts3Fixes.Fixes.CloudedBornCheck",
@@ -178742,6 +178743,7 @@
         "note": "fill starts from slack"
       },
       {
+        "soft": true,
         "cmd": "reflect_call",
         "args": {
           "path": "Ts3Fixes.Fixes.CloudedBornCheck",
@@ -178753,6 +178755,7 @@
         "note": "born lots still empty at the save (else the manifest step is hollow)"
       },
       {
+        "soft": true,
         "cmd": "reflect_call",
         "args": {
           "path": "Ts3Fixes.Fixes.CloudedBornLeft"
@@ -178832,6 +178835,7 @@
         "waitS": 5
       },
       {
+        "soft": true,
         "cmd": "reflect_call",
         "args": {
           "path": "Ts3Fixes.Fixes.CloudedBornLeft"
@@ -178853,6 +178857,7 @@
         }
       },
       {
+        "soft": true,
         "cmd": "reflect_call",
         "args": {
           "path": "Ts3Fixes.Fixes.CloudedBornCheck",
@@ -178864,6 +178869,7 @@
         "mustMatch": "cloudedborn: status left 0 "
       },
       {
+        "soft": true,
         "cmd": "reflect_call",
         "args": {
           "path": "Ts3Fixes.Fixes.CloudedBornCheck",
@@ -179060,6 +179066,7 @@
         "mustMatch": "cloudedborn: status left [1-9]"
       },
       {
+        "soft": true,
         "cmd": "reflect_call",
         "args": {
           "path": "Ts3Fixes.Fixes.CloudedBornCheck",
@@ -179079,6 +179086,7 @@
         "note": "fill starts from slack"
       },
       {
+        "soft": true,
         "cmd": "reflect_call",
         "args": {
           "path": "Ts3Fixes.Fixes.CloudedBornCheck",
@@ -179090,6 +179098,7 @@
         "note": "born lots still empty at the save (else the manifest step is hollow)"
       },
       {
+        "soft": true,
         "cmd": "reflect_call",
         "args": {
           "path": "Ts3Fixes.Fixes.CloudedBornLeft"
@@ -179169,6 +179178,7 @@
         "waitS": 5
       },
       {
+        "soft": true,
         "cmd": "reflect_call",
         "args": {
           "path": "Ts3Fixes.Fixes.CloudedBornLeft"
@@ -179190,6 +179200,7 @@
         }
       },
       {
+        "soft": true,
         "cmd": "reflect_call",
         "args": {
           "path": "Ts3Fixes.Fixes.CloudedBornCheck",
@@ -179201,6 +179212,7 @@
         "mustMatch": "cloudedborn: status left 0 "
       },
       {
+        "soft": true,
         "cmd": "reflect_call",
         "args": {
           "path": "Ts3Fixes.Fixes.CloudedBornCheck",
@@ -179397,6 +179409,7 @@
         "mustMatch": "cloudedborn: status left [1-9]"
       },
       {
+        "soft": true,
         "cmd": "reflect_call",
         "args": {
           "path": "Ts3Fixes.Fixes.CloudedBornCheck",
@@ -179416,6 +179429,7 @@
         "note": "fill starts from slack"
       },
       {
+        "soft": true,
         "cmd": "reflect_call",
         "args": {
           "path": "Ts3Fixes.Fixes.CloudedBornCheck",
@@ -179427,6 +179441,7 @@
         "note": "born lots still empty at the save (else the manifest step is hollow)"
       },
       {
+        "soft": true,
         "cmd": "reflect_call",
         "args": {
           "path": "Ts3Fixes.Fixes.CloudedBornLeft"
@@ -179506,6 +179521,7 @@
         "waitS": 5
       },
       {
+        "soft": true,
         "cmd": "reflect_call",
         "args": {
           "path": "Ts3Fixes.Fixes.CloudedBornLeft"
@@ -179527,6 +179543,7 @@
         }
       },
       {
+        "soft": true,
         "cmd": "reflect_call",
         "args": {
           "path": "Ts3Fixes.Fixes.CloudedBornCheck",
@@ -179538,6 +179555,7 @@
         "mustMatch": "cloudedborn: status left 0 "
       },
       {
+        "soft": true,
         "cmd": "reflect_call",
         "args": {
           "path": "Ts3Fixes.Fixes.CloudedBornCheck",

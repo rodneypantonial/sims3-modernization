@@ -321,6 +321,48 @@ namespace Ts3Fixes
             return r;
         }
 
+        // docs/370 §37 (collect-all runs): the class diff with each object's level, as the class entry "<FullName>@L<level>":
+        // tokens "+Class@L1 x2" (now holds more than the mark) and "-Class@L0" (now holds fewer), sorted, "" when equal
+        public static List<KeyValuePair<string, int>> DiffTokens(List<string> mark, List<string> now)
+        {
+            List<string> a = new List<string>(mark), b = new List<string>(now);
+            a.Sort(string.CompareOrdinal); b.Sort(string.CompareOrdinal);
+            Dictionary<string, int> d = new Dictionary<string, int>();
+            int i = 0, j = 0;
+            while (i < a.Count || j < b.Count)
+            {
+                int c = i >= a.Count ? 1 : j >= b.Count ? -1 : string.CompareOrdinal(a[i], b[j]);
+                if (c == 0) { i++; j++; continue; }
+                string k = (c < 0 ? "-" : "+") + ShortName(c < 0 ? a[i++] : b[j++]);
+                int n; d.TryGetValue(k, out n); d[k] = n + 1;
+            }
+            List<KeyValuePair<string, int>> r = new List<KeyValuePair<string, int>>(d);
+            r.Sort(delegate(KeyValuePair<string, int> x, KeyValuePair<string, int> y) { return string.CompareOrdinal(x.Key, y.Key); });
+            return r;
+        }
+        static string ShortName(string full) { return full.Substring(full.LastIndexOf('.') + 1); }
+        public static string LevelDiff(List<string> mark, List<string> now)
+        {
+            string r = "";
+            foreach (KeyValuePair<string, int> p in DiffTokens(mark, now)) r += (r.Length > 0 ? "," : "") + p.Key + (p.Value > 1 ? " x" + p.Value : "");
+            return r;
+        }
+        // the session's diff classes, most frequent first: "+Stairs@L1 x2,-Mailbox@L0 x1" (ties by name), at most max tokens
+        public static string TopTokens(Dictionary<string, int> d, int max)
+        {
+            List<KeyValuePair<string, int>> l = new List<KeyValuePair<string, int>>(d);
+            l.Sort(delegate(KeyValuePair<string, int> x, KeyValuePair<string, int> y) { return y.Value != x.Value ? y.Value.CompareTo(x.Value) : string.CompareOrdinal(x.Key, y.Key); });
+            string r = "";
+            for (int i = 0; i < l.Count && i < max; i++) r += (r.Length > 0 ? "," : "") + l[i].Key + " x" + l[i].Value;
+            return r.Length > 0 ? r : "none";
+        }
+        // the one-line end summary of a clouded run (docs/370 §37); the harness digest and the queue regexes read these keys
+        public static string Summary(string world, int lots, int equal, int differs, int pending, int kept, int hidden, int twins, int unpaired, string classes)
+        {
+            return "clouded summary: world=" + world + " lots=" + lots + " equal=" + equal + " differs=" + differs + " pending=" + pending + " kept=" + kept
+                + " hidden=" + hidden + " twins=" + twins + " unpaired=" + unpaired + " classes=" + classes;
+        }
+
         // docs/370 §14: a paged-in lot is checked once its objects finished script init (the host's next simulate pass): at least
         // two passes, and lot queries see as many objects as the native lot list holds; after kCheckMaxPasses it is checked anyway
         public const int kCheckMaxPasses = 60;
