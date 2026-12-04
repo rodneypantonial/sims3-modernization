@@ -295,6 +295,7 @@
       "timeoutMin": 60,
       "ini": {
         "Clouded.Born": 1,
+        "Startup.DxDiagCache": 1,
         "Clouded.Verbose": 0
       },
       "run": {
