@@ -178445,6 +178445,4024 @@
     ]
   },
   {
+    "id": "atlas-slide4096-load",
+    "memory": true,
+    "save": "menu",
+    "bug": "sliding 4096: the set loads with every slide switch read back (config probe on), no slide",
+    "fix": "boundless-atlas atlas.asi [Rebase] SplitRender=1 HoldMain=0 HoldFallback=1 Offload=4 + slide switches, script mod atlas.package; set AtlasSlide4096 (Atlas docs/067)",
+    "note": "Sliding 4096 release gate (Atlas PLAN.md \"Release: sliding 4096\", s3 queue atlas-4096-sliding-release-1204). Frame: engine x = set x - window origin x (same for z); a 'rebase slide dx dz' moves the origin by -dx, -dz. Set seams (docs/067 §3): x = 2048 south (z 0..2048): two walk corridors at set (2048, 614) and (2048, 1434) between (0,0) and (1,0) (30 m fill for this set, Rodney 2026-12-04); x = 2048 north and z = 2048 west are water seams; the road gate at set (3169.22, 2048.00) between (1,0) and (1,1). Household rule: the slide never moves or parks household, selected or unknown-scope Sims (Scope.HouseholdExempt); the hub waits instead.",
+    "expect": "in world in the picker household; every switch line read back; no script error",
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330
+        },
+        "note": "wait at the main menu for the Mod Scripts Found dialog and accept it (cycle.ts, new-save.ts)"
+      },
+      {
+        "cmd": "game_state",
+        "waitS": 8,
+        "note": "menu quiet"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 600,
+          "accept_all": true,
+          "all_seconds": 600
+        },
+        "note": "the autopilot accepts dialogs of the new-game flow"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "AtlasSlide4096.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game in AtlasSlide4096.world (region (0,0) of the set, WN2 lots): the family picker is up; the job's atlasSet refused before the launch if the set is not built"
+      },
+      {
+        "cmd": "picker_bin",
+        "args": {},
+        "waitS": 3,
+        "note": "library flow: the first household-only bin entry"
+      },
+      {
+        "cmd": "picker_lot",
+        "args": {},
+        "waitS": 3,
+        "until": {
+          "cmd": "picker_confirm",
+          "all": [
+            {
+              "path": "ready",
+              "equals": true
+            }
+          ],
+          "everyS": 3,
+          "maxS": 120
+        },
+        "note": "the first lot the library household can buy [risk: its home lot may lie in a dropped column; then the hub waits (household never dropped) and the slide step times out with the hollow text; repin to a lot id at x >= 1280, z >= 768 of region (0,0)]"
+      },
+      {
+        "cmd": "picker_nav",
+        "args": {
+          "nav": "Play"
+        },
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play: live mode with the moved-in household active, its Sim selected"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.AtlasNative.Groups"
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.AtlasNative.Groups"
+          },
+          "all": [
+            {
+              "path": "p1",
+              "equals": true
+            },
+            {
+              "path": "rebase",
+              "equals": true
+            },
+            {
+              "path": "ready",
+              "equals": 3
+            },
+            {
+              "path": "waiting",
+              "equals": 0
+            }
+          ],
+          "everyS": 2,
+          "maxS": 180,
+          "hollow": "atlas.asi never set the p1 / rebase internal-call flags or a script boot still waits (atlas.log: atlas:icalls lines)"
+        },
+        "note": "wait for the atlas.asi internal calls before the first reflect_call into native code (boundless-atlas docs/031 §12)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.RebaseNative.Version"
+        },
+        "waitS": 1,
+        "note": "fail-fast prep: the rebase internal calls are registered"
+      },
+      {
+        "cmd": "game_state",
+        "args": {},
+        "waitS": 60,
+        "note": "one minute of live play"
+      }
+    ]
+  },
+  {
+    "id": "atlas-slide4096-identity",
+    "memory": true,
+    "save": "menu",
+    "bug": "sliding 4096: identity rebase on the set",
+    "fix": "boundless-atlas atlas.asi [Rebase] SplitRender=1 HoldMain=0 HoldFallback=1 Offload=4 + slide switches, script mod atlas.package; set AtlasSlide4096 (Atlas docs/067)",
+    "note": "Sliding 4096 release gate (Atlas PLAN.md \"Release: sliding 4096\", s3 queue atlas-4096-sliding-release-1204). Frame: engine x = set x - window origin x (same for z); a 'rebase slide dx dz' moves the origin by -dx, -dz. Set seams (docs/067 §3): x = 2048 south (z 0..2048): two walk corridors at set (2048, 614) and (2048, 1434) between (0,0) and (1,0) (30 m fill for this set, Rodney 2026-12-04); x = 2048 north and z = 2048 west are water seams; the road gate at set (3169.22, 2048.00) between (1,0) and (1,1). Household rule: the slide never moves or parks household, selected or unknown-scope Sims (Scope.HouseholdExempt); the hub waits instead.",
+    "expect": "rebase 0 0 RESULT PASS identity with one cost and cost-classes line; household untouched",
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330
+        },
+        "note": "wait at the main menu for the Mod Scripts Found dialog and accept it (cycle.ts, new-save.ts)"
+      },
+      {
+        "cmd": "game_state",
+        "waitS": 8,
+        "note": "menu quiet"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 600,
+          "accept_all": true,
+          "all_seconds": 600
+        },
+        "note": "the autopilot accepts dialogs of the new-game flow"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "AtlasSlide4096.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game in AtlasSlide4096.world (region (0,0) of the set, WN2 lots): the family picker is up; the job's atlasSet refused before the launch if the set is not built"
+      },
+      {
+        "cmd": "picker_bin",
+        "args": {},
+        "waitS": 3,
+        "note": "library flow: the first household-only bin entry"
+      },
+      {
+        "cmd": "picker_lot",
+        "args": {},
+        "waitS": 3,
+        "until": {
+          "cmd": "picker_confirm",
+          "all": [
+            {
+              "path": "ready",
+              "equals": true
+            }
+          ],
+          "everyS": 3,
+          "maxS": 120
+        },
+        "note": "the first lot the library household can buy [risk: its home lot may lie in a dropped column; then the hub waits (household never dropped) and the slide step times out with the hollow text; repin to a lot id at x >= 1280, z >= 768 of region (0,0)]"
+      },
+      {
+        "cmd": "picker_nav",
+        "args": {
+          "nav": "Play"
+        },
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play: live mode with the moved-in household active, its Sim selected"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.AtlasNative.Groups"
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.AtlasNative.Groups"
+          },
+          "all": [
+            {
+              "path": "p1",
+              "equals": true
+            },
+            {
+              "path": "rebase",
+              "equals": true
+            },
+            {
+              "path": "ready",
+              "equals": 3
+            },
+            {
+              "path": "waiting",
+              "equals": 0
+            }
+          ],
+          "everyS": 2,
+          "maxS": 180,
+          "hollow": "atlas.asi never set the p1 / rebase internal-call flags or a script boot still waits (atlas.log: atlas:icalls lines)"
+        },
+        "note": "wait for the atlas.asi internal calls before the first reflect_call into native code (boundless-atlas docs/031 §12)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.RebaseNative.Version"
+        },
+        "waitS": 1,
+        "note": "fail-fast prep: the rebase internal calls are registered"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.Rebase.Start",
+          "args": [
+            "rebase 0 0"
+          ]
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.Rebase.State"
+          },
+          "all": [
+            {
+              "path": "done",
+              "equals": true
+            },
+            {
+              "path": "command",
+              "equals": "rebase 0 0"
+            },
+            {
+              "path": "pass",
+              "equals": true
+            }
+          ],
+          "failOn": "failed",
+          "everyS": 2,
+          "maxS": 600,
+          "hollow": "'rebase 0 0' never finished: the hub waits on a household-scope Sim in the dropped column (atlas.log 'hub: waiting') or the gate hangs"
+        },
+        "note": "identity run (nothing moves): gate, cost line, R-set"
+      },
+      {
+        "cmd": "household_where",
+        "args": {},
+        "waitS": 1,
+        "until": {
+          "cmd": "household_where",
+          "args": {},
+          "all": [
+            {
+              "path": "members.0.in_world",
+              "equals": true
+            }
+          ],
+          "maxS": 60
+        },
+        "note": "household untouched: the household is active and its first Sim in the world (never parked or reset by the slide)"
+      },
+      {
+        "cmd": "game_state",
+        "args": {},
+        "waitS": 30
+      }
+    ]
+  },
+  {
+    "id": "atlas-slide4096-slides",
+    "memory": true,
+    "save": "menu",
+    "bug": "sliding 4096: one-way slides +x, -x, +z, -z with a route across a 256 m cell line after each (window-local: the x seam is closed and the z seam is water at x < 2048, docs/067 §3)",
+    "fix": "boundless-atlas atlas.asi [Rebase] SplitRender=1 HoldMain=0 HoldFallback=1 Offload=4 + slide switches, script mod atlas.package; set AtlasSlide4096 (Atlas docs/067)",
+    "note": "Sliding 4096 release gate (Atlas PLAN.md \"Release: sliding 4096\", s3 queue atlas-4096-sliding-release-1204). Frame: engine x = set x - window origin x (same for z); a 'rebase slide dx dz' moves the origin by -dx, -dz. Set seams (docs/067 §3): x = 2048 south (z 0..2048): two walk corridors at set (2048, 614) and (2048, 1434) between (0,0) and (1,0) (30 m fill for this set, Rodney 2026-12-04); x = 2048 north and z = 2048 west are water seams; the road gate at set (3169.22, 2048.00) between (1,0) and (1,1). Household rule: the slide never moves or parks household, selected or unknown-scope Sims (Scope.HouseholdExempt); the hub waits instead.",
+    "expect": "four slides PASS with their R-9 strip lines, then +x 1280 and back PASS; household untouched; every route arrives, including both ways over the x = 2048 south seam walk corridor at set (2048, 614)",
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330
+        },
+        "note": "wait at the main menu for the Mod Scripts Found dialog and accept it (cycle.ts, new-save.ts)"
+      },
+      {
+        "cmd": "game_state",
+        "waitS": 8,
+        "note": "menu quiet"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 600,
+          "accept_all": true,
+          "all_seconds": 600
+        },
+        "note": "the autopilot accepts dialogs of the new-game flow"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "AtlasSlide4096.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game in AtlasSlide4096.world (region (0,0) of the set, WN2 lots): the family picker is up; the job's atlasSet refused before the launch if the set is not built"
+      },
+      {
+        "cmd": "picker_bin",
+        "args": {},
+        "waitS": 3,
+        "note": "library flow: the first household-only bin entry"
+      },
+      {
+        "cmd": "picker_lot",
+        "args": {},
+        "waitS": 3,
+        "until": {
+          "cmd": "picker_confirm",
+          "all": [
+            {
+              "path": "ready",
+              "equals": true
+            }
+          ],
+          "everyS": 3,
+          "maxS": 120
+        },
+        "note": "the first lot the library household can buy [risk: its home lot may lie in a dropped column; then the hub waits (household never dropped) and the slide step times out with the hollow text; repin to a lot id at x >= 1280, z >= 768 of region (0,0)]"
+      },
+      {
+        "cmd": "picker_nav",
+        "args": {
+          "nav": "Play"
+        },
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play: live mode with the moved-in household active, its Sim selected"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.AtlasNative.Groups"
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.AtlasNative.Groups"
+          },
+          "all": [
+            {
+              "path": "p1",
+              "equals": true
+            },
+            {
+              "path": "rebase",
+              "equals": true
+            },
+            {
+              "path": "ready",
+              "equals": 3
+            },
+            {
+              "path": "waiting",
+              "equals": 0
+            }
+          ],
+          "everyS": 2,
+          "maxS": 180,
+          "hollow": "atlas.asi never set the p1 / rebase internal-call flags or a script boot still waits (atlas.log: atlas:icalls lines)"
+        },
+        "note": "wait for the atlas.asi internal calls before the first reflect_call into native code (boundless-atlas docs/031 §12)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.RebaseNative.Version"
+        },
+        "waitS": 1,
+        "note": "fail-fast prep: the rebase internal calls are registered"
+      },
+      {
+        "cmd": "place_sim",
+        "args": {
+          "x": 1956,
+          "z": 1420
+        },
+        "waitS": 3,
+        "note": "set (1956, 1420): near the Setra B27100 lot (1914.8, 1419.9), outside every dropped column of this job"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.Rebase.Start",
+          "args": [
+            "rebase slide -256 0"
+          ]
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.Rebase.State"
+          },
+          "all": [
+            {
+              "path": "done",
+              "equals": true
+            },
+            {
+              "path": "command",
+              "equals": "rebase slide -256 0"
+            },
+            {
+              "path": "pass",
+              "equals": true
+            }
+          ],
+          "failOn": "failed",
+          "everyS": 2,
+          "maxS": 900,
+          "hollow": "'rebase slide -256 0' never finished: the hub waits on a household-scope Sim in the dropped column (atlas.log 'hub: waiting') or the gate hangs"
+        },
+        "note": "+x: the window enters 256 m of region (1,0) (set x 2048..2304, R-9 from the strip pack)"
+      },
+      {
+        "cmd": "household_where",
+        "args": {},
+        "waitS": 1,
+        "until": {
+          "cmd": "household_where",
+          "args": {},
+          "all": [
+            {
+              "path": "members.0.in_world",
+              "equals": true
+            }
+          ],
+          "maxS": 60
+        },
+        "note": "household untouched: the household is active and its first Sim in the world (never parked or reset by the slide)"
+      },
+      {
+        "cmd": "go_here",
+        "args": {
+          "x": 1450,
+          "z": 1420
+        },
+        "waitS": 2,
+        "note": "window origin (256, 0): the Sim at engine 1700 walks west across the cell line engine x 1536 (set 1792)"
+      },
+      {
+        "cmd": "sim_where",
+        "args": {},
+        "until": {
+          "cmd": "sim_where",
+          "args": {},
+          "all": [
+            {
+              "path": "x",
+              "atMost": 1500
+            },
+            {
+              "path": "routing",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 300,
+          "hollow": "the Sim did not route to x <= 1500 (window-local frame) in 300 s: route failed after the slide"
+        },
+        "note": "route success: arrived and stopped"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.Rebase.Start",
+          "args": [
+            "rebase slide 256 0"
+          ]
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.Rebase.State"
+          },
+          "all": [
+            {
+              "path": "done",
+              "equals": true
+            },
+            {
+              "path": "command",
+              "equals": "rebase slide 256 0"
+            },
+            {
+              "path": "pass",
+              "equals": true
+            }
+          ],
+          "failOn": "failed",
+          "everyS": 2,
+          "maxS": 900,
+          "hollow": "'rebase slide 256 0' never finished: the hub waits on a household-scope Sim in the dropped column (atlas.log 'hub: waiting') or the gate hangs"
+        },
+        "note": "-x: back to origin (0, 0); entered column set x 0..256"
+      },
+      {
+        "cmd": "household_where",
+        "args": {},
+        "waitS": 1,
+        "until": {
+          "cmd": "household_where",
+          "args": {},
+          "all": [
+            {
+              "path": "members.0.in_world",
+              "equals": true
+            }
+          ],
+          "maxS": 60
+        },
+        "note": "household untouched: the household is active and its first Sim in the world (never parked or reset by the slide)"
+      },
+      {
+        "cmd": "go_here",
+        "args": {
+          "x": 1700,
+          "z": 1420
+        },
+        "waitS": 2,
+        "note": "origin (0, 0): the Sim at engine 1450 walks east across x 1536"
+      },
+      {
+        "cmd": "sim_where",
+        "args": {},
+        "until": {
+          "cmd": "sim_where",
+          "args": {},
+          "all": [
+            {
+              "path": "x",
+              "atLeast": 1650
+            },
+            {
+              "path": "routing",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 300,
+          "hollow": "the Sim did not route to x >= 1650 (window-local frame) in 300 s: route failed after the slide"
+        },
+        "note": "route success: arrived and stopped"
+      },
+      {
+        "cmd": "place_sim",
+        "args": {
+          "x": 1414,
+          "z": 1956
+        },
+        "waitS": 3,
+        "note": "set (1414, 1956): near the Setra 7F39B0 lot (1414.2, 1546.5)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.Rebase.Start",
+          "args": [
+            "rebase slide 0 -256"
+          ]
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.Rebase.State"
+          },
+          "all": [
+            {
+              "path": "done",
+              "equals": true
+            },
+            {
+              "path": "command",
+              "equals": "rebase slide 0 -256"
+            },
+            {
+              "path": "pass",
+              "equals": true
+            }
+          ],
+          "failOn": "failed",
+          "everyS": 2,
+          "maxS": 900,
+          "hollow": "'rebase slide 0 -256' never finished: the hub waits on a household-scope Sim in the dropped column (atlas.log 'hub: waiting') or the gate hangs"
+        },
+        "note": "+z: the window enters 256 m of region (0,1) (set z 2048..2304)"
+      },
+      {
+        "cmd": "household_where",
+        "args": {},
+        "waitS": 1,
+        "until": {
+          "cmd": "household_where",
+          "args": {},
+          "all": [
+            {
+              "path": "members.0.in_world",
+              "equals": true
+            }
+          ],
+          "maxS": 60
+        },
+        "note": "household untouched: the household is active and its first Sim in the world (never parked or reset by the slide)"
+      },
+      {
+        "cmd": "go_here",
+        "args": {
+          "x": 1414,
+          "z": 1450
+        },
+        "waitS": 2,
+        "note": "origin (0, 256): the Sim at engine z 1700 walks south across z 1536"
+      },
+      {
+        "cmd": "sim_where",
+        "args": {},
+        "until": {
+          "cmd": "sim_where",
+          "args": {},
+          "all": [
+            {
+              "path": "z",
+              "atMost": 1500
+            },
+            {
+              "path": "routing",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 300,
+          "hollow": "the Sim did not route to z <= 1500 (window-local frame) in 300 s: route failed after the slide"
+        },
+        "note": "route success: arrived and stopped"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.Rebase.Start",
+          "args": [
+            "rebase slide 0 256"
+          ]
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.Rebase.State"
+          },
+          "all": [
+            {
+              "path": "done",
+              "equals": true
+            },
+            {
+              "path": "command",
+              "equals": "rebase slide 0 256"
+            },
+            {
+              "path": "pass",
+              "equals": true
+            }
+          ],
+          "failOn": "failed",
+          "everyS": 2,
+          "maxS": 900,
+          "hollow": "'rebase slide 0 256' never finished: the hub waits on a household-scope Sim in the dropped column (atlas.log 'hub: waiting') or the gate hangs"
+        },
+        "note": "-z: back to origin (0, 0)"
+      },
+      {
+        "cmd": "household_where",
+        "args": {},
+        "waitS": 1,
+        "until": {
+          "cmd": "household_where",
+          "args": {},
+          "all": [
+            {
+              "path": "members.0.in_world",
+              "equals": true
+            }
+          ],
+          "maxS": 60
+        },
+        "note": "household untouched: the household is active and its first Sim in the world (never parked or reset by the slide)"
+      },
+      {
+        "cmd": "go_here",
+        "args": {
+          "x": 1414,
+          "z": 1700
+        },
+        "waitS": 2,
+        "note": "origin (0, 0): the Sim at engine z 1450 walks north across z 1536"
+      },
+      {
+        "cmd": "sim_where",
+        "args": {},
+        "until": {
+          "cmd": "sim_where",
+          "args": {},
+          "all": [
+            {
+              "path": "z",
+              "atLeast": 1650
+            },
+            {
+              "path": "routing",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 300,
+          "hollow": "the Sim did not route to z >= 1650 (window-local frame) in 300 s: route failed after the slide"
+        },
+        "note": "route success: arrived and stopped"
+      },
+      {
+        "cmd": "place_sim",
+        "args": {
+          "x": 1898,
+          "z": 614
+        },
+        "waitS": 3,
+        "note": "set (1898, 614): the west end of the walk corridor over the x = 2048 south seam (docs/067 §3, 30 m fill for this set, Rodney 2026-12-04), outside the dropped columns x < 1280"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.Rebase.Start",
+          "args": [
+            "rebase slidecheck -1280 0"
+          ]
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.Rebase.State"
+          },
+          "all": [
+            {
+              "path": "done",
+              "equals": true
+            },
+            {
+              "path": "command",
+              "equals": "rebase slidecheck -1280 0"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 300
+        },
+        "note": "dry run: the R-9 leaving strip classification over set x 0..1280 (as in atlas-slide4096-seams-travel)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.Rebase.Start",
+          "args": [
+            "rebase slide -1280 0"
+          ]
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.Rebase.State"
+          },
+          "all": [
+            {
+              "path": "done",
+              "equals": true
+            },
+            {
+              "path": "command",
+              "equals": "rebase slide -1280 0"
+            },
+            {
+              "path": "pass",
+              "equals": true
+            }
+          ],
+          "failOn": "failed",
+          "everyS": 2,
+          "maxS": 1200,
+          "hollow": "'rebase slide -1280 0' never finished: the hub waits on a household-scope Sim in the dropped column (atlas.log 'hub: waiting') or the gate hangs"
+        },
+        "note": "+x: window origin (1280, 0), set x 1280..3328: the x = 2048 south seam lies at engine x 768 inside the window"
+      },
+      {
+        "cmd": "household_where",
+        "args": {},
+        "waitS": 1,
+        "until": {
+          "cmd": "household_where",
+          "args": {},
+          "all": [
+            {
+              "path": "members.0.in_world",
+              "equals": true
+            }
+          ],
+          "maxS": 60
+        },
+        "note": "household untouched: the household is active and its first Sim in the world (never parked or reset by the slide)"
+      },
+      {
+        "cmd": "go_here",
+        "args": {
+          "x": 918,
+          "z": 614
+        },
+        "waitS": 2,
+        "note": "walk corridor (2048, 614): the Sim at engine (618, 614) = set (1898, 614) in region (0,0) walks east over the seam (engine x 768) to set (2198, 614) in region (1,0)"
+      },
+      {
+        "cmd": "sim_where",
+        "args": {},
+        "until": {
+          "cmd": "sim_where",
+          "args": {},
+          "all": [
+            {
+              "path": "x",
+              "atLeast": 890
+            },
+            {
+              "path": "routing",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600,
+          "hollow": "the Sim did not route to x >= 890 (window-local frame) in 600 s: the walk corridor across the x = 2048 south seam at set z 614 did not route east"
+        },
+        "note": "route success: arrived and stopped"
+      },
+      {
+        "cmd": "go_here",
+        "args": {
+          "x": 618,
+          "z": 614
+        },
+        "waitS": 2,
+        "note": "and back west over the seam into region (0,0), so the slide back drops no column holding the Sim"
+      },
+      {
+        "cmd": "sim_where",
+        "args": {},
+        "until": {
+          "cmd": "sim_where",
+          "args": {},
+          "all": [
+            {
+              "path": "x",
+              "atMost": 650
+            },
+            {
+              "path": "routing",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600,
+          "hollow": "the Sim did not route to x <= 650 (window-local frame) in 600 s: the walk corridor across the x = 2048 south seam at set z 614 did not route west"
+        },
+        "note": "route success: arrived and stopped"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.Rebase.Start",
+          "args": [
+            "rebase slide 1280 0"
+          ]
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.Rebase.State"
+          },
+          "all": [
+            {
+              "path": "done",
+              "equals": true
+            },
+            {
+              "path": "command",
+              "equals": "rebase slide 1280 0"
+            },
+            {
+              "path": "pass",
+              "equals": true
+            }
+          ],
+          "failOn": "failed",
+          "everyS": 2,
+          "maxS": 1200,
+          "hollow": "'rebase slide 1280 0' never finished: the hub waits on a household-scope Sim in the dropped column (atlas.log 'hub: waiting') or the gate hangs"
+        },
+        "note": "-x: back to origin (0, 0)"
+      },
+      {
+        "cmd": "household_where",
+        "args": {},
+        "waitS": 1,
+        "until": {
+          "cmd": "household_where",
+          "args": {},
+          "all": [
+            {
+              "path": "members.0.in_world",
+              "equals": true
+            }
+          ],
+          "maxS": 60
+        },
+        "note": "household untouched: the household is active and its first Sim in the world (never parked or reset by the slide)"
+      },
+      {
+        "cmd": "main_menu",
+        "args": {},
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": false
+            }
+          ],
+          "maxS": 600
+        },
+        "waitS": 5,
+        "note": "world quit (world-quit counters, R-9 strip pack removed)"
+      }
+    ]
+  },
+  {
+    "id": "atlas-slide4096-restore",
+    "memory": true,
+    "save": "menu",
+    "bug": "sliding 4096: a save of a slid window reloads with the window restored ([Rebase] WindowRestore=1)",
+    "fix": "boundless-atlas atlas.asi [Rebase] SplitRender=1 HoldMain=0 HoldFallback=1 Offload=4 + slide switches, script mod atlas.package; set AtlasSlide4096 (Atlas docs/067)",
+    "note": "Sliding 4096 release gate (Atlas PLAN.md \"Release: sliding 4096\", s3 queue atlas-4096-sliding-release-1204). Frame: engine x = set x - window origin x (same for z); a 'rebase slide dx dz' moves the origin by -dx, -dz. Set seams (docs/067 §3): x = 2048 south (z 0..2048): two walk corridors at set (2048, 614) and (2048, 1434) between (0,0) and (1,0) (30 m fill for this set, Rodney 2026-12-04); x = 2048 north and z = 2048 west are water seams; the road gate at set (3169.22, 2048.00) between (1,0) and (1,1). Household rule: the slide never moves or parks household, selected or unknown-scope Sims (Scope.HouseholdExempt); the hub waits instead.",
+    "expect": "slide PASS; save; reload: window restore RESULT PASS shift (-256, 0); slide back PASS; household in world after the reload",
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330
+        },
+        "note": "wait at the main menu for the Mod Scripts Found dialog and accept it (cycle.ts, new-save.ts)"
+      },
+      {
+        "cmd": "game_state",
+        "waitS": 8,
+        "note": "menu quiet"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 600,
+          "accept_all": true,
+          "all_seconds": 600
+        },
+        "note": "the autopilot accepts dialogs of the new-game flow"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "AtlasSlide4096.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game in AtlasSlide4096.world (region (0,0) of the set, WN2 lots): the family picker is up; the job's atlasSet refused before the launch if the set is not built"
+      },
+      {
+        "cmd": "picker_bin",
+        "args": {},
+        "waitS": 3,
+        "note": "library flow: the first household-only bin entry"
+      },
+      {
+        "cmd": "picker_lot",
+        "args": {},
+        "waitS": 3,
+        "until": {
+          "cmd": "picker_confirm",
+          "all": [
+            {
+              "path": "ready",
+              "equals": true
+            }
+          ],
+          "everyS": 3,
+          "maxS": 120
+        },
+        "note": "the first lot the library household can buy [risk: its home lot may lie in a dropped column; then the hub waits (household never dropped) and the slide step times out with the hollow text; repin to a lot id at x >= 1280, z >= 768 of region (0,0)]"
+      },
+      {
+        "cmd": "picker_nav",
+        "args": {
+          "nav": "Play"
+        },
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play: live mode with the moved-in household active, its Sim selected"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.AtlasNative.Groups"
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.AtlasNative.Groups"
+          },
+          "all": [
+            {
+              "path": "p1",
+              "equals": true
+            },
+            {
+              "path": "rebase",
+              "equals": true
+            },
+            {
+              "path": "ready",
+              "equals": 3
+            },
+            {
+              "path": "waiting",
+              "equals": 0
+            }
+          ],
+          "everyS": 2,
+          "maxS": 180,
+          "hollow": "atlas.asi never set the p1 / rebase internal-call flags or a script boot still waits (atlas.log: atlas:icalls lines)"
+        },
+        "note": "wait for the atlas.asi internal calls before the first reflect_call into native code (boundless-atlas docs/031 §12)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.RebaseNative.Version"
+        },
+        "waitS": 1,
+        "note": "fail-fast prep: the rebase internal calls are registered"
+      },
+      {
+        "cmd": "place_sim",
+        "args": {
+          "x": 1956,
+          "z": 1420
+        },
+        "waitS": 3,
+        "note": "outside the dropped column"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.Rebase.Start",
+          "args": [
+            "rebase slide -256 0"
+          ]
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.Rebase.State"
+          },
+          "all": [
+            {
+              "path": "done",
+              "equals": true
+            },
+            {
+              "path": "command",
+              "equals": "rebase slide -256 0"
+            },
+            {
+              "path": "pass",
+              "equals": true
+            }
+          ],
+          "failOn": "failed",
+          "everyS": 2,
+          "maxS": 900,
+          "hollow": "'rebase slide -256 0' never finished: the hub waits on a household-scope Sim in the dropped column (atlas.log 'hub: waiting') or the gate hangs"
+        },
+        "note": "+x: window origin (256, 0)"
+      },
+      {
+        "cmd": "household_where",
+        "args": {},
+        "waitS": 1,
+        "until": {
+          "cmd": "household_where",
+          "args": {},
+          "all": [
+            {
+              "path": "members.0.in_world",
+              "equals": true
+            }
+          ],
+          "maxS": 60
+        },
+        "note": "household untouched: the household is active and its first Sim in the world (never parked or reset by the slide)"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "AtlasSlide4096-slid"
+        },
+        "waitS": 20,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "save_in_progress",
+              "equals": false
+            }
+          ],
+          "maxS": 900,
+          "hollow": "the save never finished"
+        },
+        "note": "save of the slid window (the window map goes to the <guid>.window.atlas sidecar)"
+      },
+      {
+        "cmd": "load_save",
+        "args": {
+          "file": "AtlasSlide4096-slid.sims3",
+          "reload": true
+        },
+        "timeoutS": 900,
+        "waitS": 10,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": true
+            },
+            {
+              "path": "load_file",
+              "equals": "AtlasSlide4096-slid.sims3"
+            }
+          ],
+          "maxS": 900
+        },
+        "note": "reload in the same session: window restore at world init"
+      },
+      {
+        "cmd": "game_state",
+        "args": {},
+        "waitS": 20
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.AtlasNative.Groups"
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.AtlasNative.Groups"
+          },
+          "all": [
+            {
+              "path": "p1",
+              "equals": true
+            },
+            {
+              "path": "rebase",
+              "equals": true
+            },
+            {
+              "path": "ready",
+              "equals": 3
+            },
+            {
+              "path": "waiting",
+              "equals": 0
+            }
+          ],
+          "everyS": 2,
+          "maxS": 180,
+          "hollow": "atlas.asi never set the p1 / rebase internal-call flags or a script boot still waits (atlas.log: atlas:icalls lines)"
+        },
+        "note": "wait for the atlas.asi internal calls before the first reflect_call into native code (boundless-atlas docs/031 §12)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.RebaseNative.Version"
+        },
+        "waitS": 1,
+        "note": "fail-fast prep: the rebase internal calls are registered"
+      },
+      {
+        "cmd": "household_where",
+        "args": {},
+        "waitS": 1,
+        "until": {
+          "cmd": "household_where",
+          "args": {},
+          "all": [
+            {
+              "path": "members.0.in_world",
+              "equals": true
+            }
+          ],
+          "maxS": 60
+        },
+        "note": "after the reload: household active, its Sim in the world"
+      },
+      {
+        "cmd": "go_here",
+        "args": {
+          "x": 1450,
+          "z": 1420
+        },
+        "waitS": 2,
+        "note": "restored origin (256, 0): route across engine x 1536"
+      },
+      {
+        "cmd": "sim_where",
+        "args": {},
+        "until": {
+          "cmd": "sim_where",
+          "args": {},
+          "all": [
+            {
+              "path": "x",
+              "atMost": 1500
+            },
+            {
+              "path": "routing",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 300,
+          "hollow": "the Sim did not route to x <= 1500 (window-local frame) in 300 s: route failed after the slide"
+        },
+        "note": "route success: arrived and stopped"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.Rebase.Start",
+          "args": [
+            "rebase slide 256 0"
+          ]
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.Rebase.State"
+          },
+          "all": [
+            {
+              "path": "done",
+              "equals": true
+            },
+            {
+              "path": "command",
+              "equals": "rebase slide 256 0"
+            },
+            {
+              "path": "pass",
+              "equals": true
+            }
+          ],
+          "failOn": "failed",
+          "everyS": 2,
+          "maxS": 900,
+          "hollow": "'rebase slide 256 0' never finished: the hub waits on a household-scope Sim in the dropped column (atlas.log 'hub: waiting') or the gate hangs"
+        },
+        "note": "slide back from the restored window"
+      },
+      {
+        "cmd": "household_where",
+        "args": {},
+        "waitS": 1,
+        "until": {
+          "cmd": "household_where",
+          "args": {},
+          "all": [
+            {
+              "path": "members.0.in_world",
+              "equals": true
+            }
+          ],
+          "maxS": 60
+        },
+        "note": "household untouched: the household is active and its first Sim in the world (never parked or reset by the slide)"
+      },
+      {
+        "cmd": "main_menu",
+        "args": {},
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": false
+            }
+          ],
+          "maxS": 600
+        },
+        "waitS": 5,
+        "note": "world quit (world-quit counters, R-9 strip pack removed)"
+      }
+    ]
+  },
+  {
+    "id": "atlas-slide4096-pageshift",
+    "memory": true,
+    "save": "menu",
+    "bug": "sliding 4096: a lot paged out (P1) before a one-way slide pages in at its slid place (Atlas I-022-107 page shift)",
+    "fix": "boundless-atlas atlas.asi [Rebase] SplitRender=1 HoldMain=0 HoldFallback=1 Offload=4 + slide switches, script mod atlas.package; set AtlasSlide4096 (Atlas docs/067)",
+    "note": "Sliding 4096 release gate (Atlas PLAN.md \"Release: sliding 4096\", s3 queue atlas-4096-sliding-release-1204). Frame: engine x = set x - window origin x (same for z); a 'rebase slide dx dz' moves the origin by -dx, -dz. Set seams (docs/067 §3): x = 2048 south (z 0..2048): two walk corridors at set (2048, 614) and (2048, 1434) between (0,0) and (1,0) (30 m fill for this set, Rodney 2026-12-04); x = 2048 north and z = 2048 west are water seams; the road gate at set (3169.22, 2048.00) between (1,0) and (1,1). Household rule: the slide never moves or parks household, selected or unknown-scope Sims (Scope.HouseholdExempt); the hub waits instead.",
+    "expect": "out + drop PASS; slide PASS; in PASS with the p1 in: shift line (N objects moved, 0 inexact)",
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330
+        },
+        "note": "wait at the main menu for the Mod Scripts Found dialog and accept it (cycle.ts, new-save.ts)"
+      },
+      {
+        "cmd": "game_state",
+        "waitS": 8,
+        "note": "menu quiet"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 600,
+          "accept_all": true,
+          "all_seconds": 600
+        },
+        "note": "the autopilot accepts dialogs of the new-game flow"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "AtlasSlide4096.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game in AtlasSlide4096.world (region (0,0) of the set, WN2 lots): the family picker is up; the job's atlasSet refused before the launch if the set is not built"
+      },
+      {
+        "cmd": "picker_bin",
+        "args": {},
+        "waitS": 3,
+        "note": "library flow: the first household-only bin entry"
+      },
+      {
+        "cmd": "picker_lot",
+        "args": {},
+        "waitS": 3,
+        "until": {
+          "cmd": "picker_confirm",
+          "all": [
+            {
+              "path": "ready",
+              "equals": true
+            }
+          ],
+          "everyS": 3,
+          "maxS": 120
+        },
+        "note": "the first lot the library household can buy [risk: its home lot may lie in a dropped column; then the hub waits (household never dropped) and the slide step times out with the hollow text; repin to a lot id at x >= 1280, z >= 768 of region (0,0)]"
+      },
+      {
+        "cmd": "picker_nav",
+        "args": {
+          "nav": "Play"
+        },
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play: live mode with the moved-in household active, its Sim selected"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.AtlasNative.Groups"
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.AtlasNative.Groups"
+          },
+          "all": [
+            {
+              "path": "p1",
+              "equals": true
+            },
+            {
+              "path": "rebase",
+              "equals": true
+            },
+            {
+              "path": "ready",
+              "equals": 3
+            },
+            {
+              "path": "waiting",
+              "equals": 0
+            }
+          ],
+          "everyS": 2,
+          "maxS": 180,
+          "hollow": "atlas.asi never set the p1 / rebase internal-call flags or a script boot still waits (atlas.log: atlas:icalls lines)"
+        },
+        "note": "wait for the atlas.asi internal calls before the first reflect_call into native code (boundless-atlas docs/031 §12)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.RebaseNative.Version"
+        },
+        "waitS": 1,
+        "note": "fail-fast prep: the rebase internal calls are registered"
+      },
+      {
+        "cmd": "place_sim",
+        "args": {
+          "x": 1956,
+          "z": 1420
+        },
+        "waitS": 3,
+        "note": "outside the dropped column"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.PagedLots.Start",
+          "args": [
+            "out small"
+          ]
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.PagedLots.State"
+          },
+          "all": [
+            {
+              "path": "pass",
+              "equals": true
+            },
+            {
+              "path": "command",
+              "equals": "out small"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 300
+        },
+        "note": "P1 page-out of a small non-household lot [risk: if it lies in set x 0..256 it leaves the window; repin to a lot id]"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.PagedLots.Start",
+          "args": [
+            "drop"
+          ]
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.PagedLots.State"
+          },
+          "all": [
+            {
+              "path": "pass",
+              "equals": true
+            },
+            {
+              "path": "command",
+              "equals": "drop"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 300
+        },
+        "note": "drop the lot objects (the page holds them)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.Rebase.Start",
+          "args": [
+            "rebase slide -256 0"
+          ]
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.Rebase.State"
+          },
+          "all": [
+            {
+              "path": "done",
+              "equals": true
+            },
+            {
+              "path": "command",
+              "equals": "rebase slide -256 0"
+            },
+            {
+              "path": "pass",
+              "equals": true
+            }
+          ],
+          "failOn": "failed",
+          "everyS": 2,
+          "maxS": 900,
+          "hollow": "'rebase slide -256 0' never finished: the hub waits on a household-scope Sim in the dropped column (atlas.log 'hub: waiting') or the gate hangs"
+        },
+        "note": "+x one way while the lot is paged out"
+      },
+      {
+        "cmd": "household_where",
+        "args": {},
+        "waitS": 1,
+        "until": {
+          "cmd": "household_where",
+          "args": {},
+          "all": [
+            {
+              "path": "members.0.in_world",
+              "equals": true
+            }
+          ],
+          "maxS": 60
+        },
+        "note": "household untouched: the household is active and its first Sim in the world (never parked or reset by the slide)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.PagedLots.Start",
+          "args": [
+            "in"
+          ]
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.PagedLots.State"
+          },
+          "all": [
+            {
+              "path": "pass",
+              "equals": true
+            },
+            {
+              "path": "command",
+              "equals": "in"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 300
+        },
+        "note": "page-in in the slid window: objects move by the page frame / window difference (p1 in: shift line)"
+      },
+      {
+        "cmd": "game_state",
+        "args": {},
+        "waitS": 30
+      },
+      {
+        "cmd": "main_menu",
+        "args": {},
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": false
+            }
+          ],
+          "maxS": 600
+        },
+        "waitS": 5,
+        "note": "world quit (world-quit counters, R-9 strip pack removed)"
+      }
+    ]
+  },
+  {
+    "id": "atlas-slide4096-seams-travel",
+    "memory": true,
+    "save": "menu",
+    "bug": "sliding 4096: lot seams (lots in the leaving strip paged by the R-9 pre-page, LotCells=1) and travel through the one land crossing (gate at set (3169.22, 2048)) to a lot past the z seam",
+    "fix": "boundless-atlas atlas.asi [Rebase] SplitRender=1 HoldMain=0 HoldFallback=1 Offload=4 + slide switches, script mod atlas.package; set AtlasSlide4096 (Atlas docs/067)",
+    "note": "Sliding 4096 release gate (Atlas PLAN.md \"Release: sliding 4096\", s3 queue atlas-4096-sliding-release-1204). Frame: engine x = set x - window origin x (same for z); a 'rebase slide dx dz' moves the origin by -dx, -dz. Set seams (docs/067 §3): x = 2048 south (z 0..2048): two walk corridors at set (2048, 614) and (2048, 1434) between (0,0) and (1,0) (30 m fill for this set, Rodney 2026-12-04); x = 2048 north and z = 2048 west are water seams; the road gate at set (3169.22, 2048.00) between (1,0) and (1,1). Household rule: the slide never moves or parks household, selected or unknown-scope Sims (Scope.HouseholdExempt); the hub waits instead.",
+    "expect": "slidecheck line; two slides PASS with lots paged; the Sim crosses the gate and reaches 100RueDesRoses_OwnableCastle in region (1,1)",
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330
+        },
+        "note": "wait at the main menu for the Mod Scripts Found dialog and accept it (cycle.ts, new-save.ts)"
+      },
+      {
+        "cmd": "game_state",
+        "waitS": 8,
+        "note": "menu quiet"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 600,
+          "accept_all": true,
+          "all_seconds": 600
+        },
+        "note": "the autopilot accepts dialogs of the new-game flow"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "AtlasSlide4096.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game in AtlasSlide4096.world (region (0,0) of the set, WN2 lots): the family picker is up; the job's atlasSet refused before the launch if the set is not built"
+      },
+      {
+        "cmd": "picker_bin",
+        "args": {},
+        "waitS": 3,
+        "note": "library flow: the first household-only bin entry"
+      },
+      {
+        "cmd": "picker_lot",
+        "args": {},
+        "waitS": 3,
+        "until": {
+          "cmd": "picker_confirm",
+          "all": [
+            {
+              "path": "ready",
+              "equals": true
+            }
+          ],
+          "everyS": 3,
+          "maxS": 120
+        },
+        "note": "the first lot the library household can buy [risk: its home lot may lie in a dropped column; then the hub waits (household never dropped) and the slide step times out with the hollow text; repin to a lot id at x >= 1280, z >= 768 of region (0,0)]"
+      },
+      {
+        "cmd": "picker_nav",
+        "args": {
+          "nav": "Play"
+        },
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play: live mode with the moved-in household active, its Sim selected"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.AtlasNative.Groups"
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.AtlasNative.Groups"
+          },
+          "all": [
+            {
+              "path": "p1",
+              "equals": true
+            },
+            {
+              "path": "rebase",
+              "equals": true
+            },
+            {
+              "path": "ready",
+              "equals": 3
+            },
+            {
+              "path": "waiting",
+              "equals": 0
+            }
+          ],
+          "everyS": 2,
+          "maxS": 180,
+          "hollow": "atlas.asi never set the p1 / rebase internal-call flags or a script boot still waits (atlas.log: atlas:icalls lines)"
+        },
+        "note": "wait for the atlas.asi internal calls before the first reflect_call into native code (boundless-atlas docs/031 §12)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.RebaseNative.Version"
+        },
+        "waitS": 1,
+        "note": "fail-fast prep: the rebase internal calls are registered"
+      },
+      {
+        "cmd": "place_sim",
+        "args": {
+          "x": 1900,
+          "z": 1480
+        },
+        "waitS": 3,
+        "note": "set (1900, 1480): outside the dropped columns x < 1280 and z < 768"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.Rebase.Start",
+          "args": [
+            "rebase slidecheck -1280 0"
+          ]
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.Rebase.State"
+          },
+          "all": [
+            {
+              "path": "done",
+              "equals": true
+            },
+            {
+              "path": "command",
+              "equals": "rebase slidecheck -1280 0"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 300
+        },
+        "note": "dry run: the R-9 leaving strip classification over set x 0..1280 (docs/058 lot seams; no lot lies within 90 m of a region seam, docs/067 §4, so the window edge is put over lots by the slide amount)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.Rebase.Start",
+          "args": [
+            "rebase slide -1280 0"
+          ]
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.Rebase.State"
+          },
+          "all": [
+            {
+              "path": "done",
+              "equals": true
+            },
+            {
+              "path": "command",
+              "equals": "rebase slide -1280 0"
+            },
+            {
+              "path": "pass",
+              "equals": true
+            }
+          ],
+          "failOn": "failed",
+          "everyS": 2,
+          "maxS": 1200,
+          "hollow": "'rebase slide -1280 0' never finished: the hub waits on a household-scope Sim in the dropped column (atlas.log 'hub: waiting') or the gate hangs"
+        },
+        "note": "window origin (1280, 0): leaving-strip lots paged out, region (1,0) up to set x 3328 entered"
+      },
+      {
+        "cmd": "household_where",
+        "args": {},
+        "waitS": 1,
+        "until": {
+          "cmd": "household_where",
+          "args": {},
+          "all": [
+            {
+              "path": "members.0.in_world",
+              "equals": true
+            }
+          ],
+          "maxS": 60
+        },
+        "note": "household untouched: the household is active and its first Sim in the world (never parked or reset by the slide)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.Rebase.Start",
+          "args": [
+            "rebase slide 0 -768"
+          ]
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.Rebase.State"
+          },
+          "all": [
+            {
+              "path": "done",
+              "equals": true
+            },
+            {
+              "path": "command",
+              "equals": "rebase slide 0 -768"
+            },
+            {
+              "path": "pass",
+              "equals": true
+            }
+          ],
+          "failOn": "failed",
+          "everyS": 2,
+          "maxS": 1200,
+          "hollow": "'rebase slide 0 -768' never finished: the hub waits on a household-scope Sim in the dropped column (atlas.log 'hub: waiting') or the gate hangs"
+        },
+        "note": "window origin (1280, 768): the gate (set 3169, 2048) and the castle lot (corner 3052, 2592) inside"
+      },
+      {
+        "cmd": "household_where",
+        "args": {},
+        "waitS": 1,
+        "until": {
+          "cmd": "household_where",
+          "args": {},
+          "all": [
+            {
+              "path": "members.0.in_world",
+              "equals": true
+            }
+          ],
+          "maxS": 60
+        },
+        "note": "household untouched: the household is active and its first Sim in the world (never parked or reset by the slide)"
+      },
+      {
+        "cmd": "place_sim",
+        "args": {
+          "x": 1889,
+          "z": 1182
+        },
+        "waitS": 3,
+        "note": "set (3169, 1950): the Sim on the (1,0) side of the gate road"
+      },
+      {
+        "cmd": "go_here",
+        "args": {
+          "x": 1889,
+          "z": 1330
+        },
+        "waitS": 2,
+        "note": "walk north over the gate: engine z 1280 = set z 2048 (region (1,0) -> (1,1))"
+      },
+      {
+        "cmd": "sim_where",
+        "args": {},
+        "until": {
+          "cmd": "sim_where",
+          "args": {},
+          "all": [
+            {
+              "path": "z",
+              "atLeast": 1300
+            },
+            {
+              "path": "routing",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600,
+          "hollow": "the Sim did not route to z >= 1300 (window-local frame) in 600 s: route failed after the slide"
+        },
+        "note": "route success: arrived and stopped"
+      },
+      {
+        "cmd": "go_here",
+        "args": {
+          "target": "lot:12765453327048797472"
+        },
+        "waitS": 2,
+        "note": "travel to 100RueDesRoses_OwnableCastle 0xB128002AAB926D20 (corner set (3052, 2592) = engine (1772, 1824)) past the seam"
+      },
+      {
+        "cmd": "sim_where",
+        "args": {},
+        "until": {
+          "cmd": "sim_where",
+          "args": {},
+          "all": [
+            {
+              "path": "z",
+              "atLeast": 1700
+            },
+            {
+              "path": "routing",
+              "equals": false
+            }
+          ],
+          "everyS": 5,
+          "maxS": 900,
+          "hollow": "the Sim did not reach the castle lot past the z seam in 900 s"
+        },
+        "note": "arrived on the lot side of the seam"
+      },
+      {
+        "cmd": "household_where",
+        "args": {},
+        "waitS": 1,
+        "until": {
+          "cmd": "household_where",
+          "args": {},
+          "all": [
+            {
+              "path": "members.0.in_world",
+              "equals": true
+            }
+          ],
+          "maxS": 60
+        },
+        "note": "household untouched: the household is active and its first Sim in the world (never parked or reset by the slide)"
+      },
+      {
+        "cmd": "main_menu",
+        "args": {},
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": false
+            }
+          ],
+          "maxS": 600
+        },
+        "waitS": 5,
+        "note": "world quit (world-quit counters, R-9 strip pack removed)"
+      }
+    ]
+  },
+  {
+    "id": "atlas-slide4096-parking",
+    "memory": true,
+    "save": "menu",
+    "bug": "sliding 4096: a non-household NPC in the dropped column is parked (EA destroy, description kept) and comes back when its place re-enters; household never moved (Atlas docs/022 §8.8.29)",
+    "fix": "boundless-atlas atlas.asi [Rebase] SplitRender=1 HoldMain=0 HoldFallback=1 Offload=4 + slide switches, script mod atlas.package; set AtlasSlide4096 (Atlas docs/067)",
+    "note": "Sliding 4096 release gate (Atlas PLAN.md \"Release: sliding 4096\", s3 queue atlas-4096-sliding-release-1204). Frame: engine x = set x - window origin x (same for z); a 'rebase slide dx dz' moves the origin by -dx, -dz. Set seams (docs/067 §3): x = 2048 south (z 0..2048): two walk corridors at set (2048, 614) and (2048, 1434) between (0,0) and (1,0) (30 m fill for this set, Rodney 2026-12-04); x = 2048 north and z = 2048 west are water seams; the road gate at set (3169.22, 2048.00) between (1,0) and (1,1). Household rule: the slide never moves or parks household, selected or unknown-scope Sims (Scope.HouseholdExempt); the hub waits instead.",
+    "expect": "hub parked >= 1; slide PASS; slide back restores >= 1; household untouched",
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330
+        },
+        "note": "wait at the main menu for the Mod Scripts Found dialog and accept it (cycle.ts, new-save.ts)"
+      },
+      {
+        "cmd": "game_state",
+        "waitS": 8,
+        "note": "menu quiet"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 600,
+          "accept_all": true,
+          "all_seconds": 600
+        },
+        "note": "the autopilot accepts dialogs of the new-game flow"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "AtlasSlide4096.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game in AtlasSlide4096.world (region (0,0) of the set, WN2 lots): the family picker is up; the job's atlasSet refused before the launch if the set is not built"
+      },
+      {
+        "cmd": "picker_bin",
+        "args": {},
+        "waitS": 3,
+        "note": "library flow: the first household-only bin entry"
+      },
+      {
+        "cmd": "picker_lot",
+        "args": {},
+        "waitS": 3,
+        "until": {
+          "cmd": "picker_confirm",
+          "all": [
+            {
+              "path": "ready",
+              "equals": true
+            }
+          ],
+          "everyS": 3,
+          "maxS": 120
+        },
+        "note": "the first lot the library household can buy [risk: its home lot may lie in a dropped column; then the hub waits (household never dropped) and the slide step times out with the hollow text; repin to a lot id at x >= 1280, z >= 768 of region (0,0)]"
+      },
+      {
+        "cmd": "picker_nav",
+        "args": {
+          "nav": "Play"
+        },
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play: live mode with the moved-in household active, its Sim selected"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.AtlasNative.Groups"
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.AtlasNative.Groups"
+          },
+          "all": [
+            {
+              "path": "p1",
+              "equals": true
+            },
+            {
+              "path": "rebase",
+              "equals": true
+            },
+            {
+              "path": "ready",
+              "equals": 3
+            },
+            {
+              "path": "waiting",
+              "equals": 0
+            }
+          ],
+          "everyS": 2,
+          "maxS": 180,
+          "hollow": "atlas.asi never set the p1 / rebase internal-call flags or a script boot still waits (atlas.log: atlas:icalls lines)"
+        },
+        "note": "wait for the atlas.asi internal calls before the first reflect_call into native code (boundless-atlas docs/031 §12)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.RebaseNative.Version"
+        },
+        "waitS": 1,
+        "note": "fail-fast prep: the rebase internal calls are registered"
+      },
+      {
+        "cmd": "place_sim",
+        "args": {
+          "x": 1956,
+          "z": 1420
+        },
+        "waitS": 3,
+        "note": "household Sim outside the dropped column"
+      },
+      {
+        "cmd": "pick_sims",
+        "args": {
+          "age": "teen,youngadult,adult,elder",
+          "count": 1,
+          "townies": true,
+          "noPets": true
+        },
+        "waitS": 1,
+        "note": "one in-world non-household Sim"
+      },
+      {
+        "cmd": "place_sim",
+        "args": {
+          "sim": "picked:1",
+          "x": 120,
+          "z": 1420
+        },
+        "waitS": 0,
+        "note": "the NPC into the dropped column of +x (set x 0..256)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.Rebase.Start",
+          "args": [
+            "rebase slide -256 0"
+          ]
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.Rebase.State"
+          },
+          "all": [
+            {
+              "path": "done",
+              "equals": true
+            },
+            {
+              "path": "command",
+              "equals": "rebase slide -256 0"
+            },
+            {
+              "path": "pass",
+              "equals": true
+            }
+          ],
+          "failOn": "failed",
+          "everyS": 2,
+          "maxS": 900,
+          "hollow": "'rebase slide -256 0' never finished: the hub waits on a household-scope Sim in the dropped column (atlas.log 'hub: waiting') or the gate hangs"
+        },
+        "note": "+x: the NPC is parked before the dry run and the slide"
+      },
+      {
+        "cmd": "household_where",
+        "args": {},
+        "waitS": 1,
+        "until": {
+          "cmd": "household_where",
+          "args": {},
+          "all": [
+            {
+              "path": "members.0.in_world",
+              "equals": true
+            }
+          ],
+          "maxS": 60
+        },
+        "note": "household untouched: the household is active and its first Sim in the world (never parked or reset by the slide)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.Rebase.Start",
+          "args": [
+            "rebase slide 256 0"
+          ]
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.Rebase.State"
+          },
+          "all": [
+            {
+              "path": "done",
+              "equals": true
+            },
+            {
+              "path": "command",
+              "equals": "rebase slide 256 0"
+            },
+            {
+              "path": "pass",
+              "equals": true
+            }
+          ],
+          "failOn": "failed",
+          "everyS": 2,
+          "maxS": 900,
+          "hollow": "'rebase slide 256 0' never finished: the hub waits on a household-scope Sim in the dropped column (atlas.log 'hub: waiting') or the gate hangs"
+        },
+        "note": "-x: the parked place (set 120) re-enters: instantiated back"
+      },
+      {
+        "cmd": "household_where",
+        "args": {},
+        "waitS": 1,
+        "until": {
+          "cmd": "household_where",
+          "args": {},
+          "all": [
+            {
+              "path": "members.0.in_world",
+              "equals": true
+            }
+          ],
+          "maxS": 60
+        },
+        "note": "household untouched: the household is active and its first Sim in the world (never parked or reset by the slide)"
+      },
+      {
+        "cmd": "game_state",
+        "args": {},
+        "waitS": 30
+      },
+      {
+        "cmd": "main_menu",
+        "args": {},
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": false
+            }
+          ],
+          "maxS": 600
+        },
+        "waitS": 5,
+        "note": "world quit (world-quit counters, R-9 strip pack removed)"
+      }
+    ]
+  },
+  {
+    "id": "atlas-slide4096-holdfallback",
+    "memory": true,
+    "save": "menu",
+    "bug": "sliding 4096: forced split-R failure ([Rebase] ForceFallback=1, test only) rolls back and re-runs under HoldMain (Atlas docs/022 §8.8.28)",
+    "fix": "boundless-atlas atlas.asi [Rebase] SplitRender=1 HoldMain=0 HoldFallback=1 Offload=4 + slide switches, script mod atlas.package; set AtlasSlide4096 (Atlas docs/067)",
+    "note": "Sliding 4096 release gate (Atlas PLAN.md \"Release: sliding 4096\", s3 queue atlas-4096-sliding-release-1204). Frame: engine x = set x - window origin x (same for z); a 'rebase slide dx dz' moves the origin by -dx, -dz. Set seams (docs/067 §3): x = 2048 south (z 0..2048): two walk corridors at set (2048, 614) and (2048, 1434) between (0,0) and (1,0) (30 m fill for this set, Rodney 2026-12-04); x = 2048 north and z = 2048 west are water seams; the road gate at set (3169.22, 2048.00) between (1,0) and (1,1). Household rule: the slide never moves or parks household, selected or unknown-scope Sims (Scope.HouseholdExempt); the hub waits instead.",
+    "expect": "forced r-readback fallback, rollback, re-run PASS under HoldMain; next slide normal",
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330
+        },
+        "note": "wait at the main menu for the Mod Scripts Found dialog and accept it (cycle.ts, new-save.ts)"
+      },
+      {
+        "cmd": "game_state",
+        "waitS": 8,
+        "note": "menu quiet"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 600,
+          "accept_all": true,
+          "all_seconds": 600
+        },
+        "note": "the autopilot accepts dialogs of the new-game flow"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "AtlasSlide4096.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game in AtlasSlide4096.world (region (0,0) of the set, WN2 lots): the family picker is up; the job's atlasSet refused before the launch if the set is not built"
+      },
+      {
+        "cmd": "picker_bin",
+        "args": {},
+        "waitS": 3,
+        "note": "library flow: the first household-only bin entry"
+      },
+      {
+        "cmd": "picker_lot",
+        "args": {},
+        "waitS": 3,
+        "until": {
+          "cmd": "picker_confirm",
+          "all": [
+            {
+              "path": "ready",
+              "equals": true
+            }
+          ],
+          "everyS": 3,
+          "maxS": 120
+        },
+        "note": "the first lot the library household can buy [risk: its home lot may lie in a dropped column; then the hub waits (household never dropped) and the slide step times out with the hollow text; repin to a lot id at x >= 1280, z >= 768 of region (0,0)]"
+      },
+      {
+        "cmd": "picker_nav",
+        "args": {
+          "nav": "Play"
+        },
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play: live mode with the moved-in household active, its Sim selected"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.AtlasNative.Groups"
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.AtlasNative.Groups"
+          },
+          "all": [
+            {
+              "path": "p1",
+              "equals": true
+            },
+            {
+              "path": "rebase",
+              "equals": true
+            },
+            {
+              "path": "ready",
+              "equals": 3
+            },
+            {
+              "path": "waiting",
+              "equals": 0
+            }
+          ],
+          "everyS": 2,
+          "maxS": 180,
+          "hollow": "atlas.asi never set the p1 / rebase internal-call flags or a script boot still waits (atlas.log: atlas:icalls lines)"
+        },
+        "note": "wait for the atlas.asi internal calls before the first reflect_call into native code (boundless-atlas docs/031 §12)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.RebaseNative.Version"
+        },
+        "waitS": 1,
+        "note": "fail-fast prep: the rebase internal calls are registered"
+      },
+      {
+        "cmd": "place_sim",
+        "args": {
+          "x": 1956,
+          "z": 1420
+        },
+        "waitS": 3,
+        "note": "outside the dropped column"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.Rebase.Start",
+          "args": [
+            "rebase slide -256 0"
+          ]
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.Rebase.State"
+          },
+          "all": [
+            {
+              "path": "done",
+              "equals": true
+            },
+            {
+              "path": "command",
+              "equals": "rebase slide -256 0"
+            },
+            {
+              "path": "pass",
+              "equals": true
+            }
+          ],
+          "failOn": "failed",
+          "everyS": 2,
+          "maxS": 900,
+          "hollow": "'rebase slide -256 0' never finished: the hub waits on a household-scope Sim in the dropped column (atlas.log 'hub: waiting') or the gate hangs"
+        },
+        "note": "first split run: ForceFallback=1 forces trigger r-readback once"
+      },
+      {
+        "cmd": "household_where",
+        "args": {},
+        "waitS": 1,
+        "until": {
+          "cmd": "household_where",
+          "args": {},
+          "all": [
+            {
+              "path": "members.0.in_world",
+              "equals": true
+            }
+          ],
+          "maxS": 60
+        },
+        "note": "household untouched: the household is active and its first Sim in the world (never parked or reset by the slide)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.Rebase.Start",
+          "args": [
+            "rebase slide 256 0"
+          ]
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.Rebase.State"
+          },
+          "all": [
+            {
+              "path": "done",
+              "equals": true
+            },
+            {
+              "path": "command",
+              "equals": "rebase slide 256 0"
+            },
+            {
+              "path": "pass",
+              "equals": true
+            }
+          ],
+          "failOn": "failed",
+          "everyS": 2,
+          "maxS": 900,
+          "hollow": "'rebase slide 256 0' never finished: the hub waits on a household-scope Sim in the dropped column (atlas.log 'hub: waiting') or the gate hangs"
+        },
+        "note": "normal split run"
+      },
+      {
+        "cmd": "household_where",
+        "args": {},
+        "waitS": 1,
+        "until": {
+          "cmd": "household_where",
+          "args": {},
+          "all": [
+            {
+              "path": "members.0.in_world",
+              "equals": true
+            }
+          ],
+          "maxS": 60
+        },
+        "note": "household untouched: the household is active and its first Sim in the world (never parked or reset by the slide)"
+      },
+      {
+        "cmd": "main_menu",
+        "args": {},
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": false
+            }
+          ],
+          "maxS": 600
+        },
+        "waitS": 5,
+        "note": "world quit (world-quit counters, R-9 strip pack removed)"
+      }
+    ]
+  },
+  {
+    "id": "atlas-slide4096-soak",
+    "memory": true,
+    "save": "menu",
+    "bug": "sliding 4096: 30 min of live play with a slide cycle (+x, -x, +z, -z) every ~10 min",
+    "fix": "boundless-atlas atlas.asi [Rebase] SplitRender=1 HoldMain=0 HoldFallback=1 Offload=4 + slide switches, script mod atlas.package; set AtlasSlide4096 (Atlas docs/067)",
+    "note": "Sliding 4096 release gate (Atlas PLAN.md \"Release: sliding 4096\", s3 queue atlas-4096-sliding-release-1204). Frame: engine x = set x - window origin x (same for z); a 'rebase slide dx dz' moves the origin by -dx, -dz. Set seams (docs/067 §3): x = 2048 south (z 0..2048): two walk corridors at set (2048, 614) and (2048, 1434) between (0,0) and (1,0) (30 m fill for this set, Rodney 2026-12-04); x = 2048 north and z = 2048 west are water seams; the road gate at set (3169.22, 2048.00) between (1,0) and (1,1). Household rule: the slide never moves or parks household, selected or unknown-scope Sims (Scope.HouseholdExempt); the hub waits instead.",
+    "expect": "12 slides PASS, no refusal, household untouched",
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330
+        },
+        "note": "wait at the main menu for the Mod Scripts Found dialog and accept it (cycle.ts, new-save.ts)"
+      },
+      {
+        "cmd": "game_state",
+        "waitS": 8,
+        "note": "menu quiet"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 600,
+          "accept_all": true,
+          "all_seconds": 600
+        },
+        "note": "the autopilot accepts dialogs of the new-game flow"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "AtlasSlide4096.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game in AtlasSlide4096.world (region (0,0) of the set, WN2 lots): the family picker is up; the job's atlasSet refused before the launch if the set is not built"
+      },
+      {
+        "cmd": "picker_bin",
+        "args": {},
+        "waitS": 3,
+        "note": "library flow: the first household-only bin entry"
+      },
+      {
+        "cmd": "picker_lot",
+        "args": {},
+        "waitS": 3,
+        "until": {
+          "cmd": "picker_confirm",
+          "all": [
+            {
+              "path": "ready",
+              "equals": true
+            }
+          ],
+          "everyS": 3,
+          "maxS": 120
+        },
+        "note": "the first lot the library household can buy [risk: its home lot may lie in a dropped column; then the hub waits (household never dropped) and the slide step times out with the hollow text; repin to a lot id at x >= 1280, z >= 768 of region (0,0)]"
+      },
+      {
+        "cmd": "picker_nav",
+        "args": {
+          "nav": "Play"
+        },
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play: live mode with the moved-in household active, its Sim selected"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.AtlasNative.Groups"
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.AtlasNative.Groups"
+          },
+          "all": [
+            {
+              "path": "p1",
+              "equals": true
+            },
+            {
+              "path": "rebase",
+              "equals": true
+            },
+            {
+              "path": "ready",
+              "equals": 3
+            },
+            {
+              "path": "waiting",
+              "equals": 0
+            }
+          ],
+          "everyS": 2,
+          "maxS": 180,
+          "hollow": "atlas.asi never set the p1 / rebase internal-call flags or a script boot still waits (atlas.log: atlas:icalls lines)"
+        },
+        "note": "wait for the atlas.asi internal calls before the first reflect_call into native code (boundless-atlas docs/031 §12)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.RebaseNative.Version"
+        },
+        "waitS": 1,
+        "note": "fail-fast prep: the rebase internal calls are registered"
+      },
+      {
+        "cmd": "place_sim",
+        "args": {
+          "x": 1700,
+          "z": 1420
+        },
+        "waitS": 3,
+        "note": "household Sim in the middle band"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.Rebase.Start",
+          "args": [
+            "rebase slide -256 0"
+          ]
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.Rebase.State"
+          },
+          "all": [
+            {
+              "path": "done",
+              "equals": true
+            },
+            {
+              "path": "command",
+              "equals": "rebase slide -256 0"
+            },
+            {
+              "path": "pass",
+              "equals": true
+            }
+          ],
+          "failOn": "failed",
+          "everyS": 2,
+          "maxS": 900,
+          "hollow": "'rebase slide -256 0' never finished: the hub waits on a household-scope Sim in the dropped column (atlas.log 'hub: waiting') or the gate hangs"
+        },
+        "note": "cycle 1 +x"
+      },
+      {
+        "cmd": "household_where",
+        "args": {},
+        "waitS": 1,
+        "until": {
+          "cmd": "household_where",
+          "args": {},
+          "all": [
+            {
+              "path": "members.0.in_world",
+              "equals": true
+            }
+          ],
+          "maxS": 60
+        },
+        "note": "household untouched: the household is active and its first Sim in the world (never parked or reset by the slide)"
+      },
+      {
+        "cmd": "game_state",
+        "args": {},
+        "waitS": 120
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.Rebase.Start",
+          "args": [
+            "rebase slide 256 0"
+          ]
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.Rebase.State"
+          },
+          "all": [
+            {
+              "path": "done",
+              "equals": true
+            },
+            {
+              "path": "command",
+              "equals": "rebase slide 256 0"
+            },
+            {
+              "path": "pass",
+              "equals": true
+            }
+          ],
+          "failOn": "failed",
+          "everyS": 2,
+          "maxS": 900,
+          "hollow": "'rebase slide 256 0' never finished: the hub waits on a household-scope Sim in the dropped column (atlas.log 'hub: waiting') or the gate hangs"
+        },
+        "note": "cycle 1 -x"
+      },
+      {
+        "cmd": "household_where",
+        "args": {},
+        "waitS": 1,
+        "until": {
+          "cmd": "household_where",
+          "args": {},
+          "all": [
+            {
+              "path": "members.0.in_world",
+              "equals": true
+            }
+          ],
+          "maxS": 60
+        },
+        "note": "household untouched: the household is active and its first Sim in the world (never parked or reset by the slide)"
+      },
+      {
+        "cmd": "game_state",
+        "args": {},
+        "waitS": 120
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.Rebase.Start",
+          "args": [
+            "rebase slide 0 -256"
+          ]
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.Rebase.State"
+          },
+          "all": [
+            {
+              "path": "done",
+              "equals": true
+            },
+            {
+              "path": "command",
+              "equals": "rebase slide 0 -256"
+            },
+            {
+              "path": "pass",
+              "equals": true
+            }
+          ],
+          "failOn": "failed",
+          "everyS": 2,
+          "maxS": 900,
+          "hollow": "'rebase slide 0 -256' never finished: the hub waits on a household-scope Sim in the dropped column (atlas.log 'hub: waiting') or the gate hangs"
+        },
+        "note": "cycle 1 +z"
+      },
+      {
+        "cmd": "household_where",
+        "args": {},
+        "waitS": 1,
+        "until": {
+          "cmd": "household_where",
+          "args": {},
+          "all": [
+            {
+              "path": "members.0.in_world",
+              "equals": true
+            }
+          ],
+          "maxS": 60
+        },
+        "note": "household untouched: the household is active and its first Sim in the world (never parked or reset by the slide)"
+      },
+      {
+        "cmd": "game_state",
+        "args": {},
+        "waitS": 120
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.Rebase.Start",
+          "args": [
+            "rebase slide 0 256"
+          ]
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.Rebase.State"
+          },
+          "all": [
+            {
+              "path": "done",
+              "equals": true
+            },
+            {
+              "path": "command",
+              "equals": "rebase slide 0 256"
+            },
+            {
+              "path": "pass",
+              "equals": true
+            }
+          ],
+          "failOn": "failed",
+          "everyS": 2,
+          "maxS": 900,
+          "hollow": "'rebase slide 0 256' never finished: the hub waits on a household-scope Sim in the dropped column (atlas.log 'hub: waiting') or the gate hangs"
+        },
+        "note": "cycle 1 -z"
+      },
+      {
+        "cmd": "household_where",
+        "args": {},
+        "waitS": 1,
+        "until": {
+          "cmd": "household_where",
+          "args": {},
+          "all": [
+            {
+              "path": "members.0.in_world",
+              "equals": true
+            }
+          ],
+          "maxS": 60
+        },
+        "note": "household untouched: the household is active and its first Sim in the world (never parked or reset by the slide)"
+      },
+      {
+        "cmd": "game_state",
+        "args": {},
+        "waitS": 120
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.Rebase.Start",
+          "args": [
+            "rebase slide -256 0"
+          ]
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.Rebase.State"
+          },
+          "all": [
+            {
+              "path": "done",
+              "equals": true
+            },
+            {
+              "path": "command",
+              "equals": "rebase slide -256 0"
+            },
+            {
+              "path": "pass",
+              "equals": true
+            }
+          ],
+          "failOn": "failed",
+          "everyS": 2,
+          "maxS": 900,
+          "hollow": "'rebase slide -256 0' never finished: the hub waits on a household-scope Sim in the dropped column (atlas.log 'hub: waiting') or the gate hangs"
+        },
+        "note": "cycle 2 +x"
+      },
+      {
+        "cmd": "household_where",
+        "args": {},
+        "waitS": 1,
+        "until": {
+          "cmd": "household_where",
+          "args": {},
+          "all": [
+            {
+              "path": "members.0.in_world",
+              "equals": true
+            }
+          ],
+          "maxS": 60
+        },
+        "note": "household untouched: the household is active and its first Sim in the world (never parked or reset by the slide)"
+      },
+      {
+        "cmd": "game_state",
+        "args": {},
+        "waitS": 120
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.Rebase.Start",
+          "args": [
+            "rebase slide 256 0"
+          ]
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.Rebase.State"
+          },
+          "all": [
+            {
+              "path": "done",
+              "equals": true
+            },
+            {
+              "path": "command",
+              "equals": "rebase slide 256 0"
+            },
+            {
+              "path": "pass",
+              "equals": true
+            }
+          ],
+          "failOn": "failed",
+          "everyS": 2,
+          "maxS": 900,
+          "hollow": "'rebase slide 256 0' never finished: the hub waits on a household-scope Sim in the dropped column (atlas.log 'hub: waiting') or the gate hangs"
+        },
+        "note": "cycle 2 -x"
+      },
+      {
+        "cmd": "household_where",
+        "args": {},
+        "waitS": 1,
+        "until": {
+          "cmd": "household_where",
+          "args": {},
+          "all": [
+            {
+              "path": "members.0.in_world",
+              "equals": true
+            }
+          ],
+          "maxS": 60
+        },
+        "note": "household untouched: the household is active and its first Sim in the world (never parked or reset by the slide)"
+      },
+      {
+        "cmd": "game_state",
+        "args": {},
+        "waitS": 120
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.Rebase.Start",
+          "args": [
+            "rebase slide 0 -256"
+          ]
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.Rebase.State"
+          },
+          "all": [
+            {
+              "path": "done",
+              "equals": true
+            },
+            {
+              "path": "command",
+              "equals": "rebase slide 0 -256"
+            },
+            {
+              "path": "pass",
+              "equals": true
+            }
+          ],
+          "failOn": "failed",
+          "everyS": 2,
+          "maxS": 900,
+          "hollow": "'rebase slide 0 -256' never finished: the hub waits on a household-scope Sim in the dropped column (atlas.log 'hub: waiting') or the gate hangs"
+        },
+        "note": "cycle 2 +z"
+      },
+      {
+        "cmd": "household_where",
+        "args": {},
+        "waitS": 1,
+        "until": {
+          "cmd": "household_where",
+          "args": {},
+          "all": [
+            {
+              "path": "members.0.in_world",
+              "equals": true
+            }
+          ],
+          "maxS": 60
+        },
+        "note": "household untouched: the household is active and its first Sim in the world (never parked or reset by the slide)"
+      },
+      {
+        "cmd": "game_state",
+        "args": {},
+        "waitS": 120
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.Rebase.Start",
+          "args": [
+            "rebase slide 0 256"
+          ]
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.Rebase.State"
+          },
+          "all": [
+            {
+              "path": "done",
+              "equals": true
+            },
+            {
+              "path": "command",
+              "equals": "rebase slide 0 256"
+            },
+            {
+              "path": "pass",
+              "equals": true
+            }
+          ],
+          "failOn": "failed",
+          "everyS": 2,
+          "maxS": 900,
+          "hollow": "'rebase slide 0 256' never finished: the hub waits on a household-scope Sim in the dropped column (atlas.log 'hub: waiting') or the gate hangs"
+        },
+        "note": "cycle 2 -z"
+      },
+      {
+        "cmd": "household_where",
+        "args": {},
+        "waitS": 1,
+        "until": {
+          "cmd": "household_where",
+          "args": {},
+          "all": [
+            {
+              "path": "members.0.in_world",
+              "equals": true
+            }
+          ],
+          "maxS": 60
+        },
+        "note": "household untouched: the household is active and its first Sim in the world (never parked or reset by the slide)"
+      },
+      {
+        "cmd": "game_state",
+        "args": {},
+        "waitS": 120
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.Rebase.Start",
+          "args": [
+            "rebase slide -256 0"
+          ]
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.Rebase.State"
+          },
+          "all": [
+            {
+              "path": "done",
+              "equals": true
+            },
+            {
+              "path": "command",
+              "equals": "rebase slide -256 0"
+            },
+            {
+              "path": "pass",
+              "equals": true
+            }
+          ],
+          "failOn": "failed",
+          "everyS": 2,
+          "maxS": 900,
+          "hollow": "'rebase slide -256 0' never finished: the hub waits on a household-scope Sim in the dropped column (atlas.log 'hub: waiting') or the gate hangs"
+        },
+        "note": "cycle 3 +x"
+      },
+      {
+        "cmd": "household_where",
+        "args": {},
+        "waitS": 1,
+        "until": {
+          "cmd": "household_where",
+          "args": {},
+          "all": [
+            {
+              "path": "members.0.in_world",
+              "equals": true
+            }
+          ],
+          "maxS": 60
+        },
+        "note": "household untouched: the household is active and its first Sim in the world (never parked or reset by the slide)"
+      },
+      {
+        "cmd": "game_state",
+        "args": {},
+        "waitS": 120
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.Rebase.Start",
+          "args": [
+            "rebase slide 256 0"
+          ]
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.Rebase.State"
+          },
+          "all": [
+            {
+              "path": "done",
+              "equals": true
+            },
+            {
+              "path": "command",
+              "equals": "rebase slide 256 0"
+            },
+            {
+              "path": "pass",
+              "equals": true
+            }
+          ],
+          "failOn": "failed",
+          "everyS": 2,
+          "maxS": 900,
+          "hollow": "'rebase slide 256 0' never finished: the hub waits on a household-scope Sim in the dropped column (atlas.log 'hub: waiting') or the gate hangs"
+        },
+        "note": "cycle 3 -x"
+      },
+      {
+        "cmd": "household_where",
+        "args": {},
+        "waitS": 1,
+        "until": {
+          "cmd": "household_where",
+          "args": {},
+          "all": [
+            {
+              "path": "members.0.in_world",
+              "equals": true
+            }
+          ],
+          "maxS": 60
+        },
+        "note": "household untouched: the household is active and its first Sim in the world (never parked or reset by the slide)"
+      },
+      {
+        "cmd": "game_state",
+        "args": {},
+        "waitS": 120
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.Rebase.Start",
+          "args": [
+            "rebase slide 0 -256"
+          ]
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.Rebase.State"
+          },
+          "all": [
+            {
+              "path": "done",
+              "equals": true
+            },
+            {
+              "path": "command",
+              "equals": "rebase slide 0 -256"
+            },
+            {
+              "path": "pass",
+              "equals": true
+            }
+          ],
+          "failOn": "failed",
+          "everyS": 2,
+          "maxS": 900,
+          "hollow": "'rebase slide 0 -256' never finished: the hub waits on a household-scope Sim in the dropped column (atlas.log 'hub: waiting') or the gate hangs"
+        },
+        "note": "cycle 3 +z"
+      },
+      {
+        "cmd": "household_where",
+        "args": {},
+        "waitS": 1,
+        "until": {
+          "cmd": "household_where",
+          "args": {},
+          "all": [
+            {
+              "path": "members.0.in_world",
+              "equals": true
+            }
+          ],
+          "maxS": 60
+        },
+        "note": "household untouched: the household is active and its first Sim in the world (never parked or reset by the slide)"
+      },
+      {
+        "cmd": "game_state",
+        "args": {},
+        "waitS": 120
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.Rebase.Start",
+          "args": [
+            "rebase slide 0 256"
+          ]
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.Rebase.State"
+          },
+          "all": [
+            {
+              "path": "done",
+              "equals": true
+            },
+            {
+              "path": "command",
+              "equals": "rebase slide 0 256"
+            },
+            {
+              "path": "pass",
+              "equals": true
+            }
+          ],
+          "failOn": "failed",
+          "everyS": 2,
+          "maxS": 900,
+          "hollow": "'rebase slide 0 256' never finished: the hub waits on a household-scope Sim in the dropped column (atlas.log 'hub: waiting') or the gate hangs"
+        },
+        "note": "cycle 3 -z"
+      },
+      {
+        "cmd": "household_where",
+        "args": {},
+        "waitS": 1,
+        "until": {
+          "cmd": "household_where",
+          "args": {},
+          "all": [
+            {
+              "path": "members.0.in_world",
+              "equals": true
+            }
+          ],
+          "maxS": 60
+        },
+        "note": "household untouched: the household is active and its first Sim in the world (never parked or reset by the slide)"
+      },
+      {
+        "cmd": "game_state",
+        "args": {},
+        "waitS": 120
+      },
+      {
+        "cmd": "main_menu",
+        "args": {},
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": false
+            }
+          ],
+          "maxS": 600
+        },
+        "waitS": 5,
+        "note": "world quit (world-quit counters, R-9 strip pack removed)"
+      }
+    ]
+  },
+  {
+    "id": "atlas-slide4096-rd-outside",
+    "memory": true,
+    "save": "menu",
+    "bug": "sliding 4096: after a one-way slide a lot that was outside the old window (region (1,0)) has its script position at its slid world position (Rd epoch shift; Atlas PR #19 shifts only in-window fields)",
+    "fix": "boundless-atlas atlas.asi [Rebase] SplitRender=1 HoldMain=0 HoldFallback=1 Offload=4 + slide switches, script mod atlas.package; set AtlasSlide4096 (Atlas docs/067)",
+    "note": "Sliding 4096 release gate (Atlas PLAN.md \"Release: sliding 4096\", s3 queue atlas-4096-sliding-release-1204). Frame: engine x = set x - window origin x (same for z); a 'rebase slide dx dz' moves the origin by -dx, -dz. Set seams (docs/067 §3): x = 2048 south (z 0..2048): two walk corridors at set (2048, 614) and (2048, 1434) between (0,0) and (1,0) (30 m fill for this set, Rodney 2026-12-04); x = 2048 north and z = 2048 west are water seams; the road gate at set (3169.22, 2048.00) between (1,0) and (1,1). Household rule: the slide never moves or parks household, selected or unknown-scope Sims (Scope.HouseholdExempt); the hub waits instead.",
+    "expect": "slide PASS; RichGuyBeach lot centre within its expected engine box; the Sim routes to it",
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330
+        },
+        "note": "wait at the main menu for the Mod Scripts Found dialog and accept it (cycle.ts, new-save.ts)"
+      },
+      {
+        "cmd": "game_state",
+        "waitS": 8,
+        "note": "menu quiet"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 600,
+          "accept_all": true,
+          "all_seconds": 600
+        },
+        "note": "the autopilot accepts dialogs of the new-game flow"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "AtlasSlide4096.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game in AtlasSlide4096.world (region (0,0) of the set, WN2 lots): the family picker is up; the job's atlasSet refused before the launch if the set is not built"
+      },
+      {
+        "cmd": "picker_bin",
+        "args": {},
+        "waitS": 3,
+        "note": "library flow: the first household-only bin entry"
+      },
+      {
+        "cmd": "picker_lot",
+        "args": {},
+        "waitS": 3,
+        "until": {
+          "cmd": "picker_confirm",
+          "all": [
+            {
+              "path": "ready",
+              "equals": true
+            }
+          ],
+          "everyS": 3,
+          "maxS": 120
+        },
+        "note": "the first lot the library household can buy [risk: its home lot may lie in a dropped column; then the hub waits (household never dropped) and the slide step times out with the hollow text; repin to a lot id at x >= 1280, z >= 768 of region (0,0)]"
+      },
+      {
+        "cmd": "picker_nav",
+        "args": {
+          "nav": "Play"
+        },
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play: live mode with the moved-in household active, its Sim selected"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.AtlasNative.Groups"
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.AtlasNative.Groups"
+          },
+          "all": [
+            {
+              "path": "p1",
+              "equals": true
+            },
+            {
+              "path": "rebase",
+              "equals": true
+            },
+            {
+              "path": "ready",
+              "equals": 3
+            },
+            {
+              "path": "waiting",
+              "equals": 0
+            }
+          ],
+          "everyS": 2,
+          "maxS": 180,
+          "hollow": "atlas.asi never set the p1 / rebase internal-call flags or a script boot still waits (atlas.log: atlas:icalls lines)"
+        },
+        "note": "wait for the atlas.asi internal calls before the first reflect_call into native code (boundless-atlas docs/031 §12)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.RebaseNative.Version"
+        },
+        "waitS": 1,
+        "note": "fail-fast prep: the rebase internal calls are registered"
+      },
+      {
+        "cmd": "place_sim",
+        "args": {
+          "x": 1900,
+          "z": 1480
+        },
+        "waitS": 3,
+        "note": "outside the dropped column x < 1280"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Atlas.Rebase.Start",
+          "args": [
+            "rebase slide -1280 0"
+          ]
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Atlas.Rebase.State"
+          },
+          "all": [
+            {
+              "path": "done",
+              "equals": true
+            },
+            {
+              "path": "command",
+              "equals": "rebase slide -1280 0"
+            },
+            {
+              "path": "pass",
+              "equals": true
+            }
+          ],
+          "failOn": "failed",
+          "everyS": 2,
+          "maxS": 1200,
+          "hollow": "'rebase slide -1280 0' never finished: the hub waits on a household-scope Sim in the dropped column (atlas.log 'hub: waiting') or the gate hangs"
+        },
+        "note": "window origin (1280, 0): RichGuyBeach 0x0908001F397A8970 (corner set (2522.9, 924.2) = engine (1242.9, 924.2)) was outside the old window"
+      },
+      {
+        "cmd": "household_where",
+        "args": {},
+        "waitS": 1,
+        "until": {
+          "cmd": "household_where",
+          "args": {},
+          "all": [
+            {
+              "path": "members.0.in_world",
+              "equals": true
+            }
+          ],
+          "maxS": 60
+        },
+        "note": "household untouched: the household is active and its first Sim in the world (never parked or reset by the slide)"
+      },
+      {
+        "cmd": "lot_info",
+        "args": {
+          "lot": "650770280263354736"
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "lot_info",
+          "args": {
+            "lot": "650770280263354736"
+          },
+          "all": [
+            {
+              "path": "lot.centre.x",
+              "atLeast": 1180
+            },
+            {
+              "path": "lot.centre.x",
+              "atMost": 1310
+            },
+            {
+              "path": "lot.centre.z",
+              "atLeast": 860
+            },
+            {
+              "path": "lot.centre.z",
+              "atMost": 990
+            }
+          ],
+          "maxS": 30,
+          "hollow": "the script lot centre is not at its slid place (Rd epoch shift missing)"
+        },
+        "note": "script position of the lot vs its expected engine box (corner +- 65 m)"
+      },
+      {
+        "cmd": "place_sim",
+        "args": {
+          "x": 1120,
+          "z": 1000
+        },
+        "waitS": 3,
+        "note": "set (2400, 1000): the Sim in region (1,0) (the x seam is closed)"
+      },
+      {
+        "cmd": "go_here",
+        "args": {
+          "target": "lot:650770280263354736"
+        },
+        "waitS": 2,
+        "note": "route to the lot"
+      },
+      {
+        "cmd": "sim_where",
+        "args": {},
+        "until": {
+          "cmd": "sim_where",
+          "args": {},
+          "all": [
+            {
+              "path": "x",
+              "atLeast": 1150
+            },
+            {
+              "path": "x",
+              "atMost": 1350
+            },
+            {
+              "path": "routing",
+              "equals": false
+            }
+          ],
+          "everyS": 5,
+          "maxS": 600,
+          "hollow": "the Sim did not reach RichGuyBeach at its slid place"
+        },
+        "note": "arrived at the slid lot"
+      },
+      {
+        "cmd": "household_where",
+        "args": {},
+        "waitS": 1,
+        "until": {
+          "cmd": "household_where",
+          "args": {},
+          "all": [
+            {
+              "path": "members.0.in_world",
+              "equals": true
+            }
+          ],
+          "maxS": 60
+        },
+        "note": "household untouched: the household is active and its first Sim in the world (never parked or reset by the slide)"
+      },
+      {
+        "cmd": "main_menu",
+        "args": {},
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": false
+            }
+          ],
+          "maxS": 600
+        },
+        "waitS": 5,
+        "note": "world quit (world-quit counters, R-9 strip pack removed)"
+      }
+    ]
+  },
+  {
     "id": "sweep-ep1",
     "bug": "docs/267: EP1 World Adventures has 286 script types, 271 never seen in our runs; their interactions never ran under our routing / Mono changes",
     "fix": "measurement only: forced interaction sweep of every definition the pack brings (docs/268)",
