@@ -1441,9 +1441,7 @@ others), urnstone 5, `StereoCommunity` 4 (+5), `BuffetTable` 3, `Vehicle` 2, `Ho
 
 ### 43.3 Gaps (open)
 
-- G1 untagged venue type: born untagged community lots get an object-count venue type of 0 objects at `PostWorldLoad`. Today's
-  mark can already birth such lots on record-v32 worlds (SV marked 3 `venue?` lots in game); check their sub type in a mark log,
-  else carry the vanilla type in the mark row and restore it after `PostWorldLoad` [verified cause, exposure inferred].
+- G1 untagged venue type: fixed in the mark, §43.4.
 - G2 role givers: a must-load stub (giver object only) or a role-hours pin needs native per-object skip; not built.
 - G3 rabbit holes: same per-object stub; careers bind at world start, so a page-in cannot repair them [verified].
 - G4 not checked: every enqueue passes H2; bistro / dance club / university / future venue managers; Sims3StoreObjects;
@@ -1453,3 +1451,26 @@ others), urnstone 5, `StereoCommunity` 4 (+5), `BuffetTable` 3, `Vehicle` 2, `Ho
 
 Built: switch `kCloudedVenues` (default False, `Instantiator.cs` + `build-fixes.ts` tuning XML), scan columns. Not built:
 `CloudedVenues.cs`, hooks, build, queue (handoff).
+
+### 43.4 Untagged venue type: the mark pinned too little (2026-12-05, static + fix; own commit, cherry-pick for `gaps/e-classifier-1205`)
+
+Cause [verified, decompile]: `Lot.PostWorldLoad` reads the lot's sub type from the world file, then calls
+`CalculateMetaAutonomyTypeAndConsiderAddingToPublicMetaObjects`; for a non-residential lot whose sub type is
+`kCommercialUndefined`, `UpdateCommercialMetaAutonomyType` sets the venue type (`GetMetaAutonomyType`) from object counts (graveyard
+objects, gym objects, bookshelves, art, pools, beach objects, fishing spots, park objects, school / police / business / criminal /
+science / military rabbit holes). A born lot has 0 objects at that point, so it reads `MiscellaneousExpectingPeople` (vanilla could
+be `SmallPark`, `BigPark`, `Library`, ...). The other callers are Edit Town exit, the active lot's build/buy exit and an options
+change, so nothing recounts it after a page-in. The type feeds venue picks (`HowMuchItWantsSimToCome`, public meta objects, active
+topics), household autonomy included. Exposure [inferred]: the mark's `IsPurchasableType` test answers no for
+`kCommercialUndefined`, so untagged lots passed; SV's 3 born community lots (`0x090800218A79BDF0` with `ChessTableOutdoorPark`,
+`0xF57B0023FE0B9190`, `0x0908001F397A8970`; mark log `clouded-all-gapbc-1205`, rerun logs `clouded-p2-rerun*`) are record-v32 lots
+with no sub type in the file; the logs never printed their in-game sub type, so whether they were untagged is not proven.
+
+Fix (CloudedCore api 11): fact `UntaggedVenue` = `LotType != Residential && CommercialLotSubType == kCommercialUndefined` (EA's
+own condition), rule `kUntaggedVenue` ("untagged venue type (counted from objects at world load)") after rule 14: such lots stay
+must-load. Unknown = refuse as for every fact. A skip list written by an older build can still birth one for one load: `CbFinish`
+then recounts the type after the page-in (`CalculateMetaAutonomyTypeAndConsiderAddingToPublicMetaObjects`, the public meta add is
+idempotent; diag `cloudedborn: untagged recount lot=... type ...`). New diag `cloudedborn: marked-venue lot=... sub=... type=...`
+for every non-residential lot the mark births (the next run names the SV lots' sub types). Offline scan: rule mirrored
+(`untagged venue type`); 13 lots on newer records now report it, born totals unchanged (they had pins too). Self-test: fact table,
+source shape, mutant "untagged venue not refused" (7/7 killed). Expected in game: SV born 17 -> 14 if all 3 are untagged.
