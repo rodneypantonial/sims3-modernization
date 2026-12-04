@@ -30,3 +30,13 @@ Branch `bugfix/preflight-1204`, worktree `.claude/worktrees/preflight-1204`. Des
 clouded-p2 0F/0W, clouded-census 0F/0W, knowncases-rerun2 15F/20W, lazyslide-pond-rerun1 4F/7W (one real: `Rd registry census`
 still required in one job), oneway-binade 3F/6W, p1destroy-rerun5 7F/2W (all `p1: RESULT ...` concat lines, likely false),
 rebase rr4 / routeaware / slide-bounds / splitrender rerun3 / stream rr4: see the run log in the report.
+
+## Update: Atlas manifest landed (boundless-atlas PR #70, main 8c5f151)
+- Handoff: boundless-atlas `docs/handoff/log-formats-manifest-1204.md`; staged builds carry `game-copy/<build>/log-formats.json`
+  (example `game-copy/atlas-manifest-1204/`). Its `tools/log-formats.ts` exports `ruleMatches` and `classifyRules`: next step is
+  to import/reuse them in `preflight.ts` for manifest builds (keep the binary-string path for older builds), not re-implement.
+- `partial` formats (lines built at run time, e.g. `RESULT PASS slide ...`) cannot be checked: rules matching only partial
+  formats should be WARN, never FAIL. That also removes open item 1's false FAILs on manifest builds.
+- Neither path catches changed values (`5/5` vs `%d/%d`).
+- Must keep: a required rule whose literal text exists nowhere in source FAILs (slide-bounds `Rd registry census ... root types
+  with positions` is dead; preflight already FAILs it, and the same rule in lazyslide-pond-rerun1).
