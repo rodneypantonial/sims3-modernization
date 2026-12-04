@@ -2990,6 +2990,9 @@ for (const j of jobs) {
   try { if (loopOf(j)) { checkLoop(loopOf(j)); if (j.run.profile!.ab || j.run.profile!.untilCompares) throw new Error('a loop repro takes no profile.ab / untilCompares'); } } catch (e: any) { console.error(`${j.id}: repro ${j.run.profile!.repro}: ${e.message}`); process.exit(2); }
   for (const it of itemsOf(j) ?? []) {
     if (!REPROS.some(r => r.id === it.id)) { console.error(`${j.id}: profile.repros: no repro ${it.id} in tools/harness/repros.json`); process.exit(2); }
+    // the window end cuts fixed waits, later steps then act unsettled (next-release-on-1203: ageupdupinst 5 min < 9.2 min of waits)
+    const fm = fixedStepMin(REPROS.find(r => r.id === it.id)!.steps), wm = it.minutes ?? j.run.profile?.minutes;
+    if (wm && fm > wm) log(`WARN: ${j.id}: repro ${it.id} window ${wm} min < its fixed waits ${fm.toFixed(1)} min: waits past the end are cut, later steps act unsettled (repro-loop.ts runSteps); raise minutes`);
     try { if (loopOfId(it.id)) checkLoop(loopOfId(it.id)); } catch (e: any) { console.error(`${j.id}: repro ${it.id}: ${e.message}`); process.exit(2); }
   }
   if (!saveOf(j)) { console.error(`${j.id}: no save`); process.exit(2); }
