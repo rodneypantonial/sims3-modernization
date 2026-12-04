@@ -73,3 +73,15 @@ for (const t of ['CbDiag("cloudedborn: roundtrip-diff lot=', 'CbDiag("cloudedbor
   if (!born.includes(t)) { console.log('FAIL CloudedBorn lost a whole-line diag: ' + t); process.exit(1); }
 if (/DiagLine\("cloudedborn: (roundtrip-diff|differs|kept|arch-twins|foreign) /.test(born)) { console.log('FAIL a long clouded diag line bypasses CbDiag (470 cap)'); process.exit(1); }
 console.log('clouded diag lines whole + summary ok');
+// docs/370 §38 G1: a layer twin's world-builder data (keyed by its world-file id) moves to the kept twin before the drop; a
+// conflict or unreadable data keeps the layer copy (differs). Without it a kept Stairs loses its world-file mIsHidden.
+const dropFn = body('static List<ObjectGuid> CbDropArchTwins(');
+const rk = dropFn.indexOf('CbRekeyWbd(lot, g.ObjectId, arch[pair[i]].ObjectId)'), add = dropFn.indexOf('dropped.Add(g.ObjectId)');
+if (!(rk >= 0 && rk < add) || !dropFn.includes('if (rk < 0) { wbdKept++; continue; }')) { console.log('FAIL CbDropArchTwins: re-key world-builder data before the drop, keep the copy on conflict'); process.exit(1); }
+console.log('architecture twin world-builder data re-keyed before the drop ok');
+
+// docs/370 §38 G9/G10: the twin drop does not skip a lot a household moved into after its page-in (the drop restores vanilla);
+// a household found on a still-born lot is never cleared and is logged (household-born).
+if (/lot\.Household != null\) return dropped;/.test(dropFn)) { console.log('FAIL CbDropArchTwins skips household move-in lots (duplicate Stairs stay)'); process.exit(1); }
+if (!clear.includes('"cloudedborn: household-born lot=0x"') || !/if \(lot\.Household != null\) \{[^\n]*return -7; \}/.test(clear)) { console.log('FAIL CbClearEnsure: household lot must stay untouched and be logged'); process.exit(1); }
+console.log('household move-in twin drop and household-born log ok');

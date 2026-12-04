@@ -20,7 +20,7 @@ namespace Ts3Fixes
         // 7 (2026-12-05): Houseboat + Gangway pins, CheckAfterReplay
         // 8 (2026-12-05): ArchTwins (architecture-made Stairs / Pool paired with the layer copy at the same spot)
         // 9 (2026-12-05): HiddenNow (native-only objects counted as they are now, never above the page-in count)
-        public const int kApiVersion = 9;
+        public const int kApiVersion = 10;
 
         public const int kNo = 0, kYes = 1, kUnknown = -1;
 
@@ -302,6 +302,25 @@ namespace Ts3Fixes
                 }
             }
             return pair;
+        }
+
+        // docs/370 §38 G1: world-builder data is keyed per system by the object's id (EA WorldBuilderData mRoots / mAttributes), and
+        // the layer copy of a dropped architecture twin carries the world-file id, the kept twin a new one. Moves every system's
+        // entry from `from` to `to`. apply=false only checks: -1 when `to` already holds an entry where `from` has one (nothing is
+        // moved; the caller keeps the layer copy and the check reads differs), else the count that would move.
+        public static int Rekey<K, V>(Dictionary<string, Dictionary<K, V>> bySystem, K from, K to, bool apply)
+        {
+            if (bySystem == null) return 0;
+            int n = 0;
+            foreach (Dictionary<K, V> d in bySystem.Values)
+            {
+                V v;
+                if (d == null || !d.TryGetValue(from, out v)) continue;
+                if (d.ContainsKey(to)) return -1;
+                n++;
+                if (apply) { d.Remove(from); d[to] = v; }
+            }
+            return n;
         }
 
         // which classes differ between the mark and now (sorted multisets, full names): "missing A x2,B; extra C"; "" when equal

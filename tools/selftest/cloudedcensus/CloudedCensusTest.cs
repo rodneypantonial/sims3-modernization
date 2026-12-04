@@ -122,7 +122,7 @@ static class CloudedCensusTest
         Check(CloudedCore.ReloadPlan(100, 7, 100, 8, true) == CloudedCore.kPlanRefill, "plan time changed");
         Check(CloudedCore.ReloadPlan(0, 0, 0, 0, true) == CloudedCore.kPlanRefill, "plan unknown facts refill");
         Check(CloudedCore.ReloadPlan(100, 7, 100, 7, false) == CloudedCore.kPlanGone, "plan lot gone");
-        Check(CloudedCore.kApiVersion == 9, "api version 9");
+        Check(CloudedCore.kApiVersion == 10, "api version 10");
         // §31: architecture objects (Stairs, Pool) made before the page-in pair with the layer copy of the same class at the same spot
         {
             string St = "Sims3.Gameplay.Core.Stairs", Po = "Sims3.Gameplay.Pools.Pool";
@@ -139,6 +139,17 @@ static class CloudedCensusTest
             Check(r[0] == 0 && r[1] == -1, "one pre-existing object pairs once (a second copy stays, differs)");
             r = CloudedCore.ArchTwins(new string[0], new float[0], new int[0], new string[] { St }, new float[] { 1, 0, 1 }, new int[] { 0 });
             Check(r[0] == -1, "no architecture object kept: nothing dropped");
+        }
+        // §38 G1: world-builder data of a dropped layer twin (world-file id) moves to the kept twin's id
+        {
+            var d = new Dictionary<string, Dictionary<int, string>> { { "Stairs", new Dictionary<int, string> { { 7, "hidden" } } }, { "Pool", new Dictionary<int, string> { { 8, "x" } } } };
+            Check(CloudedCore.Rekey(d, 7, 70, false) == 1 && d["Stairs"].ContainsKey(7), "check pass counts, moves nothing");
+            Check(CloudedCore.Rekey(d, 7, 70, true) == 1 && d["Stairs"][70] == "hidden" && !d["Stairs"].ContainsKey(7), "apply moves the entry to the kept id");
+            Check(d["Pool"].Count == 1 && d["Pool"][8] == "x", "other ids untouched");
+            d["Stairs"][9] = "a"; d["Stairs"][90] = "b";
+            Check(CloudedCore.Rekey(d, 9, 90, false) == -1 && d["Stairs"][9] == "a", "kept id already has data: conflict, nothing moved");
+            Check(CloudedCore.Rekey(d, 5, 50, true) == 0, "no data for the layer copy: nothing to move");
+            Check(CloudedCore.Rekey<int, string>(null, 1, 2, true) == 0, "no data dictionary: 0");
         }
         // §30: a dock's houseboat hull and gangway pin (IP rerun3: born docks left houseboat homes without hull or port)
         Check(CloudedCore.PinClass("Houseboat") && CloudedCore.PinClass("Gangway"), "houseboat hull and gangway pin");
