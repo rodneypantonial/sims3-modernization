@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using Ts3Fixes;
 
-// Offline self-check of RecloudCore (docs/370 §21): the page set (moved from Atlas PageSetCore, option B), the census, the
+// Offline self-check of RecloudCore (docs/370 §23): the page set (moved from Atlas PageSetCore, option B), the census, the
 // D3 "unchanged" and save page-in rules, the pick order and the D1 token key. The page-set round trip models EA's destroy
 // semantics as read in the script DLLs (container dispose destroys its inventory items, Destroy cascades over containment
 // slots); the in-game queue recloud-rc1-1204 proves it on real lots. run.ts also applies one mutation per rule and expects FAIL.
@@ -198,7 +198,7 @@ static class RecloudTest
         Chk(RecloudCore.ClassOf(c1[0]) == "Bookshelf", "class part of a census line");
         Chk(RecloudCore.Hash(new List<string>()) == 2166136261u && RecloudCore.Hash(c1) != RecloudCore.Hash(new List<string> { c1[1], c1[0] }), "FNV over the sorted lines (order matters, callers sort)");
 
-        // ---- D3, exact rule (§21.10): every re-clouded lot is changed (a page row, paged in by the save) ----
+        // ---- D3, exact rule (§23.10): every re-clouded lot is changed (a page row, paged in by the save) ----
         // moved-object fixture: an NPC moved the bookshelf; the id:class census still equals the born census
         List<string> poseBorn = new List<string> { RecloudCore.PoseLine("Bookshelf", 10f, 0f, 20f, 1f, 0f), RecloudCore.PoseLine("Counter", 12f, 0f, 20f, 0f, 1f) };
         List<string> poseMoved = new List<string> { RecloudCore.PoseLine("Bookshelf", 10.5f, 0f, 20f, 1f, 0f), RecloudCore.PoseLine("Counter", 12f, 0f, 20f, 0f, 1f) };

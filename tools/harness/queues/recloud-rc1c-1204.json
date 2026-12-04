@@ -1,5 +1,5 @@
 {
-  "note": "recloud-rc1c-1204: docs/370 §21.10 RC1c correctness (exact re-cloud: a moved object survives re-cloud, save and reload). Pinned to native.recloud-rc1c-1204 and ts3fixes.recloud-rc1c-1204 (builds.json). Dry-run clean, NOT RUN, not armed. Independent of recloud-rc1-1204 (own builds, own repro).",
+  "note": "recloud-rc1c-1204: docs/370 §23.10 RC1c correctness (exact re-cloud: a moved object survives re-cloud, save and reload). Pinned to native.recloud-rc1c-1204 and ts3fixes.recloud-rc1c-1204 (builds.json). Dry-run clean, NOT RUN, not armed. Independent of recloud-rc1-1204 (own builds, own repro).",
   "stopQueueOnFail": false,
   "agentPackage": "game-copy/ts3agent.package.m1203n",
   "regexCases": {
@@ -221,7 +221,7 @@
   "jobs": [
     {
       "id": "sv-recloud-rc1c",
-      "note": "CORRECTNESS (Bin state apex, BP-free, ~40 min): docs/370 §21.10 RC1c exact re-cloud. Repro recloud-sv-move: game 1 marks, game 2 born and filled (each passed born check = baseline), the harness moves and turns one object on a re-cloudable non-household lot (census stays equal to the born census), the lot is re-clouded (same=0: a page row; RC1b wrote same=1 here), paged in (census=equal and pose=equal), re-clouded again, saved (the save pages it in: recloud save page-in ms= is the per-lot save cost), reloaded (left 0, recloud reload census=equal pose=equal, status pose equal 1 differs 0). Pass: steps, switch read-back (kCloudedBorn, kCloudedRecloud), 0 script errors, no census or pose differs, no unresolved / Dangling, no FAIL, no same=1 sent to native. Household untouched: RecloudDecide and the per-object refusals refuse household home, property, active lot, near household / selected Sim and unknown scope before the move and the re-cloud; logForbid on a household-rule refusal line.",
+      "note": "CORRECTNESS (Bin state apex, BP-free, ~40 min): docs/370 §23.10 RC1c exact re-cloud. Repro recloud-sv-move: game 1 marks, game 2 born and filled (each passed born check = baseline), the harness moves and turns one object on a re-cloudable non-household lot (census stays equal to the born census), the lot is re-clouded (same=0: a page row; RC1b wrote same=1 here), paged in (census=equal and pose=equal), re-clouded again, saved (the save pages it in: recloud save page-in ms= is the per-lot save cost), reloaded (left 0, recloud reload census=equal pose=equal, status pose equal 1 differs 0). Pass: steps, switch read-back (kCloudedBorn, kCloudedRecloud), 0 script errors, no census or pose differs, no unresolved / Dangling, no FAIL, no same=1 sent to native. Household untouched: RecloudDecide and the per-object refusals refuse household home, property, active lot, near household / selected Sim and unknown scope before the move and the re-cloud; logForbid on a household-rule refusal line.",
       "asi": "game-copy/ts3native.asi.recloud-rc1c-1204",
       "iniBase": "game-copy/ts3native.ini.clouded-p2-1204",
       "fixesPackage": "game-copy/ts3fixes.package.recloud-rc1c-1204",

@@ -2,7 +2,7 @@ using System.Collections.Generic;
 
 namespace Ts3Fixes
 {
-    // Re-cloud on demand (docs/370 §21), pure rules: the page set, the census, "unchanged since the born page-in", the token key
+    // Re-cloud on demand (docs/370 §23), pure rules: the page set, the census, "unchanged since the born page-in", the token key
     // and the save page-in pick. Offline-tested (tools/selftest/recloud, one mutation per rule must FAIL).
     //
     // Page set: moved from Boundless Atlas PageSetCore (P1 option B, Atlas commit 4a42969, "keep contents loaded"):
@@ -111,7 +111,7 @@ namespace Ts3Fixes
             return h;
         }
 
-        // D3, exact rule (docs/370 §21.10, RC1c): "unchanged" would have to mean page content == world-file content. The id:class
+        // D3, exact rule (docs/370 §23.10, RC1c): "unchanged" would have to mean page content == world-file content. The id:class
         // census cannot see a move, a rotation, dirt, breakage, fire damage, an inventory or a script-field change, and no exact
         // compare of EA's per-object save records against the world file is possible (the page carries live sim state: ages,
         // timers, ids; the world file is the authored layer). So every re-clouded lot is changed: a page row, paged in by the

@@ -16,7 +16,7 @@ using Sims3.SimIFace;
 
 namespace Ts3Fixes
 {
-    // Boundary token of a re-cloud page (docs/370 §21, moved from Atlas P1 PageToken): stands in EA's writer for an object that
+    // Boundary token of a re-cloud page (docs/370 §23, moved from Atlas P1 PageToken): stands in EA's writer for an object that
     // stays outside the page. EA writes it as a record through RcMarshaler; at page-in the marshaler hands back the live object.
     [Persistable]
     [PersistableGroup(MarshalerType = typeof(RcMarshaler))]
@@ -59,13 +59,13 @@ namespace Ts3Fixes
         public void Register(object obj) { }
     }
 
-    // recloud (docs/370 §21 RC1b; switch cloudedrecloud, tuning kCloudedRecloud, default off). Atlas P1 page-out moved here (Atlas
+    // recloud (docs/370 §23 RC1b; switch cloudedrecloud, tuning kCloudedRecloud, default off). Atlas P1 page-out moved here (Atlas
     // mods/atlas/src/PagedLots.cs Refusal / ObjectsRefusal / SimRefers / Census / PageSet / Detach / Reattach / Out / Seed /
     // BuildStatics / Drop / Verify + PageSetCore -> RecloudCore); Atlas later calls this copy and deletes its own.
     // - Out (harness op recloud:<lot>): CloudedCore.RecloudDecide on live facts (household, selected Sim, unknown scope refuse),
     //   per object ObjectsRefusal, page set (kept inventory / slotted contents stay live), native OutBegin -> Seed on EA's
     //   writer -> OutWrite (always, even when Seed threw), then detach the kept objects and Destroy the lot vector. The lot
-    //   becomes a page row of the born set (native CL_PAGED). Every re-clouded lot is a page row (§21.10, RC1c): the census
+    //   becomes a page row of the born set (native CL_PAGED). Every re-clouded lot is a page row (§23.10, RC1c): the census
     //   cannot see a move or a state change, so no re-clouded lot is ever refilled from the world file.
     // - In: the born page-in (CbPageIn, must-load, recloud-in, the save); after script init RcFinish reattaches the kept
     //   objects and checks the native vector census against the census at re-cloud (id:class lines) and walks for dangling refs.
@@ -87,7 +87,7 @@ namespace Ts3Fixes
         static readonly Dictionary<ulong, List<string>> sRcBorn = new Dictionary<ulong, List<string>>();
         // reload check: census at the save (paged-in or clouded-unchanged lots), kept across the world quit for the reload
         static readonly Dictionary<ulong, List<string>> sRcSaved = new Dictionary<ulong, List<string>>();
-        // pose lines (class, position, forward) at the save, for the reload check (the census sees no move, §21.10)
+        // pose lines (class, position, forward) at the save, for the reload check (the census sees no move, §23.10)
         static readonly Dictionary<ulong, List<string>> sRcSavedPose = new Dictionary<ulong, List<string>>();
         // lots the harness op recloud-move changed: picked first like a census change (a move leaves the census equal)
         static readonly Dictionary<ulong, bool> sRcMoved = new Dictionary<ulong, bool>();
@@ -1028,7 +1028,7 @@ namespace Ts3Fixes
         }
 
         // harness: move and turn one object on an unchanged born lot RecloudDecide accepts (as an NPC would): the census stays
-        // equal to the born baseline, the page does not (§21.10 moved-object case). Household lots are refused by RecloudDecide.
+        // equal to the born baseline, the page does not (§23.10 moved-object case). Household lots are refused by RecloudDecide.
         static string RcMove()
         {
             if (!RecloudOn() || !RcNative()) return "recloud: REFUSED switch or native off";

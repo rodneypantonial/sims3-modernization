@@ -1,4 +1,4 @@
-// Offline self-check of the re-cloud rules (mods/ts3fixes/src/RecloudCore.cs, docs/370 §21): page set (kept inventory, the
+// Offline self-check of the re-cloud rules (mods/ts3fixes/src/RecloudCore.cs, docs/370 §23): page set (kept inventory, the
 // Atlas 169 vs 167 case), census, D3 unchanged and save page-in, pick order, D1 token key. Then one mutation per rule is
 // compiled from a copy of the core and must FAIL (a mutation that passes = the test does not guard that rule).
 // Windows (.NET Framework csc).

@@ -179177,7 +179177,7 @@
   },
   {
     "id": "recloud-sv",
-    "bug": "docs/370 §21 RC1b: re-cloud on demand (page a loaded lot back out, page it in, save, reload)",
+    "bug": "docs/370 §23 RC1b: re-cloud on demand (page a loaded lot back out, page it in, save, reload)",
     "fix": "ts3native clouded.cpp OutBegin/OutWrite/page rows + ts3fixes CloudedRecloud.cs cloudedrecloud",
     "save": "menu",
     "note": "NOT RUN (2026-12-05). Game 1 marks (first visit), game 2 is born and fills completely; then two non-household lots are re-clouded (one changed by a harness spawn), paged in, re-clouded again, saved (the changed one is paged in by the save), reloaded.",
@@ -179543,7 +179543,7 @@
   },
   {
     "id": "recloud-sv-move",
-    "bug": "docs/370 §21.10 RC1c: a re-clouded lot whose object an NPC only moved (census equal) must keep the move through save and reload",
+    "bug": "docs/370 §23.10 RC1c: a re-clouded lot whose object an NPC only moved (census equal) must keep the move through save and reload",
     "fix": "ts3fixes RecloudCore.Unchanged = false (every re-clouded lot is a page row, paged in by the save) + native OutWrite never honours same=1",
     "save": "menu",
     "note": "NOT RUN (2026-12-05). Game 1 marks, game 2 born and filled; one non-household lot gets an object moved and turned by the harness, re-clouded, paged in (pose equal), re-clouded, saved (the save pages it in), reloaded; status compares classes and pose lines (class, position, forward) with the save.",
@@ -179741,7 +179741,7 @@
           ]
         },
         "mustMatch": "recloud: move lot=0x[0-9A-F]{16} class [^ ]+ from .* turned",
-        "note": "move and turn one object on an unchanged, re-cloudable born lot (as an NPC would): the id:class census stays equal to the born baseline, the page does not (§21.10)"
+        "note": "move and turn one object on an unchanged, re-cloudable born lot (as an NPC would): the id:class census stays equal to the born baseline, the page does not (§23.10)"
       },
       {
         "cmd": "reflect_call",

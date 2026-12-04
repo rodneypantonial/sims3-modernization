@@ -30,7 +30,7 @@ namespace Ts3Fixes
         [MethodImpl(MethodImplOptions.InternalCall)] public static extern int LotCount(uint lo, uint hi);
         [MethodImpl(MethodImplOptions.InternalCall)] public static extern void Log(string line);
         [MethodImpl(MethodImplOptions.InternalCall)] public static extern uint ListRow(uint lo, uint hi, int what);   // skip-list row (0 count, 1 census, 2 worth, 3 flags); ~0 = none
-        // re-cloud (docs/370 §21, CloudedRecloud.cs): page-out begin (0 ok, -1..-8 refused, <= -9 fail, -99 fault), write
+        // re-cloud (docs/370 §23, CloudedRecloud.cs): page-out begin (0 ok, -1..-8 refused, <= -9 fail, -99 fault), write
         // (0 ok, -20 cycle not ended, -99 fault), abort, lot vector object by index, imposter byte (0 save, 1 restore),
         // row state (-1 no row, else flags: 8 page row, 16 same)
         [MethodImpl(MethodImplOptions.InternalCall)] public static extern int OutBegin(uint lo, uint hi);
@@ -111,7 +111,7 @@ namespace Ts3Fixes
             sCbChecked = false;
             RcWorldLoaded();   // re-cloud (CloudedRecloud.cs): this world's state starts empty
             if (!CbLive()) return;
-            sCbEpoch++; sCbHold = false; sCbBank = 0; sCbBackoff.Clear(); sCbFails.Clear(); sCbMust.Clear(); sCbSeenSit.Clear(); sCbChecks.Clear(); sCbKept.Clear(); sCbNextScan = 0;
+            sCbEpoch++; sCbHold = false; sCbBank = 0; sCbBackoff.Clear(); sCbFails.Clear(); sCbMust.Clear(); sCbSeenSit.Clear(); sCbChecks.Clear(); sCbKept.Clear(); sCbHidden.Clear(); sCbNextScan = 0;
             int n = -1;
             try
             {
@@ -260,7 +260,9 @@ namespace Ts3Fixes
                     else s.Classes.Add(g.GetType().FullName);
                 }
             s.Census = CloudedCore.ClassCensus(s.Classes);
-            s.Count = CloudedNative.LotCount(Lo(id), Hi(id)) - s.Rand - kept;
+            int hidden;
+            sCbHidden.TryGetValue(id, out hidden);   // native-only objects kept at the page-in (§22), counted as they were then
+            s.Count = CloudedNative.LotCount(Lo(id), Hi(id)) - s.Rand - kept - hidden;
             s.Worth = (uint)((int)CbWorth(id) - randValue - keptValue);
             return s;
         }
@@ -275,8 +277,10 @@ namespace Ts3Fixes
             return names;
         }
 
-        // script spawns kept on a born lot through its page-in (docs/370 §17), per lot until its check; bounded by the born lots
+        // script spawns kept on a born lot through its page-in (docs/370 §17), per lot for this world session (the check and the
+        // round trip both leave them out, §22); bounded by the born lots, cleared at world load
         static readonly Dictionary<ulong, List<ObjectGuid>> sCbKept = new Dictionary<ulong, List<ObjectGuid>>();
+        static readonly Dictionary<ulong, int> sCbHidden = new Dictionary<ulong, int>();
 
         // everything on the lot that is no EnsureLotObjects placeholder, pond or Sim: made by script after the load (WeatherStone)
         static List<GameObject> CbSpawns(Lot lot)
@@ -313,27 +317,31 @@ namespace Ts3Fixes
         {
             Lot lot = LotManager.GetLot(id);
             if (lot == null || lot.Household != null) return -7;   // household lots are never born; never touched here
-            int n = CloudedNative.LotCount(Lo(id), Hi(id));
+            int n = CloudedNative.LotCount(Lo(id), Hi(id)), tries;
+            sCbFails.TryGetValue(id, out tries);
             List<GameObject> e = CbEnsureObjects(lot), p = CbPonds(lot), sp = CbSpawns(lot);
-            if (!CloudedCore.KeepBeside(n, e.Count, p.Count, sp.Count))
+            if (!CloudedCore.KeepBeside(n, e.Count, p.Count, sp.Count, tries > 0))
             {
-                if (!sCbFails.ContainsKey(id)) DiagLine("cloudedborn: foreign lot=0x" + id.ToString("X16") + " objects=" + n + " classes " + CloudedCore.ClassList(CbClasses(lot)));
+                // the first try may see a native object before its script init: only a refused retry is a real foreign lot (§22)
+                if (tries == 1) DiagLine("cloudedborn: foreign lot=0x" + id.ToString("X16") + " objects=" + n + " classes " + CloudedCore.ClassList(CbClasses(lot)));
                 return -7;
             }
+            int hidden = n - e.Count - p.Count - sp.Count;   // native objects script does not see (retry only, §22): not layer content
             foreach (GameObject g in e) if (g.ActorsUsingMe != null && g.ActorsUsingMe.Count > 0) return -7;
             foreach (GameObject g in e) if (!g.HasBeenDestroyed) { g.Destroy(); PatchCounters()[1961]++; }
-            if (CloudedNative.LotCount(Lo(id), Hi(id)) != p.Count + sp.Count) return -7;
+            if (CloudedNative.LotCount(Lo(id), Hi(id)) != n - e.Count) return -7;
             // the terrain ponds stay (their pond ids tie them to the terrain); native loads the object layer next to exactly them,
             // and the check (vanilla count includes them) catches a layer that brought a second copy. Script spawns stay too (§17):
             // the check leaves them out, CbFinish re-places one the layer now overlaps and reads a twin of a layer class as differs.
-            if (p.Count + sp.Count > 0) CloudedNative.Mark(5, Lo(id), Hi(id), (uint)(p.Count + sp.Count), 0, 0, 0);
+            if (n - e.Count > 0) CloudedNative.Mark(5, Lo(id), Hi(id), (uint)(n - e.Count), 0, 0, 0);
             List<ObjectGuid> keep = new List<ObjectGuid>();
             foreach (GameObject g in sp) keep.Add(g.ObjectId);
             int rc = CloudedNative.PageIn(Lo(id), Hi(id));
-            if ((rc == 0 || rc == -21) && keep.Count > 0)
+            if ((rc == 0 || rc == -21) && keep.Count + hidden > 0)
             {
                 sCbKept[id] = keep;
-                DiagLine("cloudedborn: kept lot=0x" + id.ToString("X16") + " spawns=" + keep.Count + " classes " + CloudedCore.ClassList(CbClassesOf(sp)));
+                sCbHidden[id] = hidden;
+                DiagLine("cloudedborn: kept lot=0x" + id.ToString("X16") + " spawns=" + keep.Count + " hidden=" + hidden + " classes " + CloudedCore.ClassList(CbClassesOf(sp)));
             }
             return rc;
         }
@@ -351,8 +359,7 @@ namespace Ts3Fixes
         static int CbSettleKept(Lot lot, ulong id, List<string> lotClasses)
         {
             List<ObjectGuid> keep;
-            if (!sCbKept.TryGetValue(id, out keep)) return 0;
-            sCbKept.Remove(id);
+            if (!sCbKept.TryGetValue(id, out keep)) return 0;   // the entry stays: the round trip leaves the spawns out too (§22)
             List<GameObject> objs = new List<GameObject>();
             foreach (ObjectGuid o in keep) { GameObject g = GameObject.GetObject<GameObject>(o); if (g != null && !g.HasBeenDestroyed) objs.Add(g); }
             int moved = 0, stuck = 0;
@@ -636,7 +643,7 @@ namespace Ts3Fixes
         {
             int n = CbCount();
             if (n < 0) return "cloudedborn: REFUSED native born not live";
-            // re-cloud on demand (docs/370 §21, CloudedRecloud.cs): recloud[:<hex id>], recloud-in[:<hex id>], recloud-spawn, recloud-status
+            // re-cloud on demand (docs/370 §23, CloudedRecloud.cs): recloud[:<hex id>], recloud-in[:<hex id>], recloud-spawn, recloud-status
             if (op != null && op.StartsWith("recloud")) return RcHarness(op) ?? "recloud: REFUSED unknown op " + op;
             if (op == "npcpick")
             {
@@ -674,6 +681,10 @@ namespace Ts3Fixes
                 bool placed = false;
                 try { placed = GlobalFunctions.PlaceAtGoodLocation(o, new World.FindGoodLocationParams(lot.Position), false); } catch (Exception) { }
                 if (!placed || o.LotCurrent == null || o.LotCurrent.LotId != id) { try { o.Destroy(); } catch (Exception) { } continue; }
+                // EA's PlaceAtGoodLocation only sets position and facing; TrySpawnWeatherStone adds the stone to the world after it.
+                // rerun14: without this the saved stone was out of the world and NRaas ErrorTrap destroyed it on the reload (§22)
+                try { o.AddToWorld(); } catch (Exception) { }
+                if (!o.InWorld) { try { o.Destroy(); } catch (Exception) { } continue; }
                 string r = "cloudedborn: spawn lot=0x" + id.ToString("X16") + " class " + cls + " left " + CbCount();
                 DiagLine(r);
                 return r;
