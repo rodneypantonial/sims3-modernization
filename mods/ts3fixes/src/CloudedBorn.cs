@@ -63,6 +63,7 @@ namespace Ts3Fixes
         static readonly Dictionary<ulong, int> sCbFails = new Dictionary<ulong, int>();
         static readonly List<KeyValuePair<ulong, int>> sCbMust = new List<KeyValuePair<ulong, int>>();   // lot, must-load reason
         static long sCbNow, sCbNextScan;
+        static bool sCbMarkPending;   // world loaded with no list: mark after EA's WorldBuilderData.StartupComplete (docs/370 §28)
         static uint sCbLastUs;
 
         static bool CbVacantOn() { return ShortcutOn("cloudedborn") && Instantiator.kCloudedVacant; }
@@ -109,7 +110,9 @@ namespace Ts3Fixes
                 ulong g = LoadSaveManager.GetCurrentGameGuid(); long t = SimClock.CurrentTicks;
                 n = CloudedNative.Open(GameUtils.GetCurrentWorld().ToString(), Lo(g), Hi(g), Lo((ulong)t), Hi((ulong)t));
                 if (n > 0 && !GameStates.IsNewGame) PatchCounters()[1957]++;
-                if (n == 0 && ShortcutOn("cloudedborn")) CbMark();
+                // docs/370 §28: this event runs before InWorldState.Startup's PostWorldInitializers (EA's ToInWorldState queues the
+                // state change from it), so HasData is not known yet; the mark runs at the end of WorldBuilderData.StartupComplete
+                sCbMarkPending = n == 0 && ShortcutOn("cloudedborn");
             }
             catch (Exception x) { ShortcutLog("cloudedborn: world load threw " + x.GetType().Name + ": " + x.Message); }
             string wl = "cloudedborn: world " + GameUtils.GetCurrentWorld() + " born lots " + n + " switch " + ShortcutOn("cloudedborn") + " vacant " + CbVacantOn();
@@ -120,7 +123,7 @@ namespace Ts3Fixes
 
         static void CbWorldQuit(object sender, EventArgs e)
         {
-            sCbEpoch++; sCbHold = false; sCbWbData = -1;
+            sCbEpoch++; sCbHold = false; sCbWbData = -1; sCbMarkPending = false;
             if (!CbLive()) return;
             try { CloudedNative.Quit(); } catch (Exception) { }
             sCbMust.Clear(); sCbSeenSit.Clear(); sCbChecks.Clear();
@@ -144,7 +147,9 @@ namespace Ts3Fixes
             bool wbKnown = sCbWbData >= 0 && !Sims3.SimIFace.Environment.HasEditInGameModeSwitch;
             bool spawnerQuiet = !future && !GameUtils.IsOnVacation() && !Sims3.Gameplay.Abstracts.ObjectSpawner.EnableSpawnerWarnings;
             uint wbFlag = wbKnown && sCbWbData == 1 ? CloudedCore.kFlagWbData : 0u;
-            ShortcutLog("cloudedborn: mark replays world-builder data " + (wbKnown ? (sCbWbData == 1 ? "yes" : "none in world") : "unknown (pin kept)") + ", spawner " + (spawnerQuiet ? "quiet" : "pin kept"));
+            string rl = "cloudedborn: mark replays world-builder data " + (wbKnown ? (sCbWbData == 1 ? "yes" : "none in world") : "unknown (pin kept)") + ", spawner " + (spawnerQuiet ? "quiet" : "pin kept");
+            ShortcutLog(rl);
+            DiagLine(rl);  // ts3native.log: the queue read-back (rerun2 had it only in the 40-line ring)
             int added = 0, noCount = 0, ensureOnly = 0;
             int[] why = new int[CloudedCore.kReasonCount];
             Dictionary<string, int> pins = new Dictionary<string, int>();
@@ -758,6 +763,11 @@ namespace Ts3Fixes
             {
                 try { if (ShortcutOn("cloudedborn")) sCbWbData = Sims3.Gameplay.WorldBuilderUtil.WorldBuilderData.HasData ? 1 : 0; } catch (Exception) { sCbWbData = -1; }
                 WbCompleteOrig();
+                // last post-world initializer done: the mark sees EA's whole world-start state, the one a page-in replay rebuilds
+                if (!sCbMarkPending) return;
+                sCbMarkPending = false;
+                try { if (ShortcutOn("cloudedborn")) CbMark(); }
+                catch (Exception x) { string t = "cloudedborn: mark threw " + x.GetType().Name + ": " + x.Message; ShortcutLog(t); DiagLine(t); }
             }
             public static void WbCompleteOrig() { } // receives the original body
         }
