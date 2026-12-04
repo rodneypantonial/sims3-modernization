@@ -1,4 +1,4 @@
-// Offline self-check of clouded lever 3, the world-type rules (mods/ts3fixes/src/CloudedWorldTypesCore.cs, docs/370 §45).
+// Offline self-check of clouded lever 3, the world-type rules (mods/ts3fixes/src/CloudedWorldTypesCore.cs, docs/370 §45, §46).
 // Windows (.NET Framework csc).
 //   node tools/selftest/cloudedworldtypes/run.ts
 import { execFileSync, CSC } from '../csc-shim.ts';
@@ -21,8 +21,14 @@ const glue = readFileSync(join(SRC, 'CloudedWorldTypes.cs'), 'utf8'), inst = rea
 if (!inst.includes('[Tunable] public static bool kCloudedWorldTypes = false;')) fail('kCloudedWorldTypes must exist, default off');
 if (!glue.includes('ShortcutOn("cloudedborn") && Instantiator.kCloudedWorldTypes')) fail('lever must need cloudedborn');
 if (!born.includes('bool spawnerQuiet = CwtSpawnerQuiet(future);')) fail('mark spawner rule not from CloudedWorldTypes');
+if (!(born.indexOf('CwtMarkStart(future);') >= 0 && born.indexOf('CwtMarkStart(future);') < born.indexOf('CwtFutureRefuses(future, lot)'))) fail('mark must read the cause-effect dirty flag before the lot loop');
+if (!born.includes('Patch(typeof(Lot), "MoveOut", new Type[] { typeof(Household) }, typeof(CbLotHook), "MoveOutHook", "MoveOutOrig");') || !born.includes('CbFirst((Lot)(object)this, "move-out");')) fail('Lot.MoveOut must page a born lot in first');
+if (!glue.includes('Patch(typeof(FutureDescendantService), "BuildAvailableLotLists", null, typeof(CwtHook), "PickHook", "PickOrig")')) fail('descendant pick hook missing');
+const pick = glue.slice(glue.indexOf('public void PickHook()'), glue.indexOf('public void PickOrig()'));
+if (!pick.includes('lot.Household.IsFutureDescendantHousehold') || !pick.includes('ResidentialLotSubType.kResidentialUndefined') || !pick.includes('lot.UpdateCachedCost();') || !pick.includes('CbIndex(lot.LotId) >= 0')) fail('pick copy must keep EA filters and read live lots live');
+if (!glue.includes('cc.SetValue(sd, keep);')) fail('mark must restore the cached cost it computed');
 if (!born.includes('CldFacts(f, lot, null, active, cam, sims, refs, refsKnown, CwtFutureRefuses(future, lot))')) fail('mark rule 12 not per lot');
-if (!born.includes('CloudedWorldTypes.FutureRefuses(future, CwtOn(), sCwtHooked, lot.IsResidentialLot)')) fail('live scan rule 12 differs from the mark (would page every future lot in)');
+if (!born.includes('CloudedWorldTypes.FutureRefuses(future, CwtOn(), sCwtHooked, lot.IsResidentialLot, sCwtPickHooked && sCwtPick.ContainsKey(lot.LotId))')) fail('live scan rule 12 differs from the mark (would page every future lot in)');
 if (!born.includes('CbWorldStartReplay(lot, k.Flags); CwtReplay(lot);')) fail('arrival-pass replay must follow the world-start replay');
 if (!born.includes('ApplyCloudedWorldTypes();')) fail('hook not applied');
 if (!cen.includes('string cwt = CwtPin(g);')) fail('mark pin must ask CwtPin first');
@@ -36,10 +42,14 @@ if (!rep.includes('m.LotCurrent == lot') || !rep.includes('r.LotCurrent == lot')
 // mutations: each must turn the selftest red
 const core = readFileSync(join(SRC, 'CloudedWorldTypesCore.cs'), 'utf8');
 const mutants: [string, string, string][] = [
-  ['residential lifted', 'return !FutureOn(future, on, hooked) || residential;', 'return !FutureOn(future, on, hooked);'],
+  ['residential lifted without the pick hook', 'return !FutureOn(future, on, hooked) || (residential && !pickServed);', 'return !FutureOn(future, on, hooked);'],
+  ['residential kept with the pick hook', '(residential && !pickServed)', 'residential'],
+  ['dirty spawner lifted', 'if (ceSpawner && ceDirty != false) return kPinCauseEffect;', 'if (ceSpawner && ceDirty == null) return kPinCauseEffect;'],
+  ['unread dirty lifts', 'if (ceSpawner && ceDirty != false) return kPinCauseEffect;', 'if (ceSpawner && ceDirty == true) return kPinCauseEffect;'],
+  ['bucket off by one', 'if (cost < thr[idx[2]]) return 1;', 'if (cost <= thr[idx[2]]) return 1;'],
   ['vacation quiet', 'return !vacation && !warnings &&', 'return !warnings &&'],
   ['future quiet without lever', '(!future || FutureOn(future, on, hooked))', 'true'],
-  ['cause-effect spawner not pinned', 'if (ceSpawner) return kPinCauseEffect;', ''],
+  
   ['replay ignores page-in before pass', 'if (!bornAtPass || pass < 1) return 0;', 'if (pass < 1) return 0;'],
   ['dystopia disposes meteors', 'return pass == 1 ? kReplayClean | kReplayMeteor : kReplayClean;', 'return kReplayClean | kReplayMeteor;'],
 ];

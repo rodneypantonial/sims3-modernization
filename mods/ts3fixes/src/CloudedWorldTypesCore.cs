@@ -14,12 +14,27 @@ namespace Ts3Fixes
 
         // Rule 12 per lot. FutureDescendantService.BuildAvailableLotLists reads cost and World.LotIsEmpty of every plain
         // residential lot at arrival and moves descendant households in: a born lot reads empty and cheap, so the pick
-        // differs. Only residential lots stay refused; commercial lots have no future-world lot pass that a page-in cannot
-        // replay (CauseEffectService pass: Replay below).
-        public static bool FutureRefuses(bool future, bool on, bool hooked, bool residential)
+        // differs. pickServed = the pick hook went in (lever 3b, docs/370 §46): born lots then get the cost and emptiness the
+        // mark recorded with EA's own UpdateCachedCost, and the picked lot pages in at MoveOut / MoveIn, so residential lots
+        // are cloudable too. Without it only residential lots stay refused; commercial lots have no future-world lot pass
+        // that a page-in cannot replay (CauseEffectService pass: Replay below).
+        public static bool FutureRefuses(bool future, bool on, bool hooked, bool residential, bool pickServed)
         {
             if (!future) return false;
-            return !FutureOn(future, on, hooked) || residential;
+            return !FutureOn(future, on, hooked) || (residential && !pickServed);
+        }
+
+        // the descendant pick's two reads for one lot: a lot still born at the pick with a mark record is served from the
+        // record, any other lot is read live (EA's own calls). Returns true = served.
+        public static bool PickServed(bool bornNow, bool recorded) { return bornNow && recorded; }
+
+        // EA's wealth bucket of BuildAvailableLotLists: 0 ultra poor, 1 poor, 2 middle, 3 rich
+        public static int Bucket(int cost, int[] thr, int[] idx)
+        {
+            if (cost < thr[idx[1]]) return 0;
+            if (cost < thr[idx[2]]) return 1;
+            if (cost < thr[idx[3]]) return 2;
+            return 3;
         }
 
         // ObjectSpawner's world-start statics are no-ops: no vacation pre-spawn (a vacation world's born load is always its
@@ -30,11 +45,14 @@ namespace Ts3Fixes
             return !vacation && !warnings && (!future || FutureOn(future, on, hooked));
         }
 
-        // the pin the lever adds for one object on a future world (null = none)
-        public static string Pin(bool futureOn, bool ceSpawner, bool timeStatue)
+        // the pin the lever adds for one object on a future world (null = none). ceDirty: CauseEffectService's
+        // WorldStateDirty read at the mark (null = unread). The arrival pass touches spawners only when dirty, and a dirty
+        // state always differs from the previous one (SetCurrentCauseEffectWorldState returns on equal), so dirty = clear +
+        // random repopulate (pin) and clean = no spawner step at all (no pin, exact). Unread pins.
+        public static string Pin(bool futureOn, bool ceSpawner, bool timeStatue, bool? ceDirty)
         {
             if (!futureOn) return null;
-            if (ceSpawner) return kPinCauseEffect;
+            if (ceSpawner && ceDirty != false) return kPinCauseEffect;
             if (timeStatue) return kPinTimeStatue;
             return null;
         }

@@ -10,11 +10,23 @@ static class CloudedWorldTypesTest
     static int Main()
     {
         // rule 12: off (or no hook) = every future-world lot; on = residential only; other worlds never
-        Check(CloudedWorldTypes.FutureRefuses(true, false, true, false), "off refuses a future commercial lot");
-        Check(CloudedWorldTypes.FutureRefuses(true, true, false, false), "no hook refuses a future commercial lot");
-        Check(!CloudedWorldTypes.FutureRefuses(true, true, true, false), "on lets a future commercial lot be born");
-        Check(CloudedWorldTypes.FutureRefuses(true, true, true, true), "on keeps a future residential lot (descendant pick)");
-        Check(!CloudedWorldTypes.FutureRefuses(false, true, true, true) && !CloudedWorldTypes.FutureRefuses(false, false, false, true), "no rule 12 off future worlds");
+        Check(CloudedWorldTypes.FutureRefuses(true, false, true, false, false), "off refuses a future commercial lot");
+        Check(CloudedWorldTypes.FutureRefuses(true, true, false, false, false), "no hook refuses a future commercial lot");
+        Check(!CloudedWorldTypes.FutureRefuses(true, true, true, false, false), "on lets a future commercial lot be born");
+        Check(CloudedWorldTypes.FutureRefuses(true, true, true, true, false), "on keeps a future residential lot (descendant pick)");
+        Check(!CloudedWorldTypes.FutureRefuses(false, true, true, true, false) && !CloudedWorldTypes.FutureRefuses(false, false, false, true, false), "no rule 12 off future worlds");
+
+        // lever 3b: residential lots cloudable once the pick is served; served only while born with a record
+        Check(!CloudedWorldTypes.FutureRefuses(true, true, true, true, true), "pick served lifts a future residential lot");
+        Check(CloudedWorldTypes.FutureRefuses(true, false, true, true, true), "pick served but lever off still refuses");
+        Check(CloudedWorldTypes.PickServed(true, true) && !CloudedWorldTypes.PickServed(false, true) && !CloudedWorldTypes.PickServed(true, false), "served only born + recorded");
+        int[] thr = { 5000, 10000, 20000, 40000, 80000, 120000, 160000, 200000, 300000, 400000 }, idx = { 2, 3, 5, 9 };
+        Check(CloudedWorldTypes.Bucket(39999, thr, idx) == 0 && CloudedWorldTypes.Bucket(40000, thr, idx) == 1, "bucket ultra/poor edge");
+        Check(CloudedWorldTypes.Bucket(119999, thr, idx) == 1 && CloudedWorldTypes.Bucket(120000, thr, idx) == 2, "bucket poor/middle edge");
+        Check(CloudedWorldTypes.Bucket(399999, thr, idx) == 2 && CloudedWorldTypes.Bucket(400000, thr, idx) == 3, "bucket middle/rich edge");
+        // cause-effect spawner: pinned when the pass will repopulate (dirty) or the flag is unread; clean = no pin
+        Check(CloudedWorldTypes.Pin(true, true, false, false) == null, "clean world state lifts the spawner pin");
+        Check(CloudedWorldTypes.Pin(true, true, false, null) == CloudedWorldTypes.kPinCauseEffect, "unread dirty flag pins");
 
         // spawner quiet: vacation always pinned (first-arrival rolls); future only with the lever; warnings always pinned
         Check(CloudedWorldTypes.SpawnerQuiet(false, false, false, false, false), "home world quiet");
@@ -25,10 +37,10 @@ static class CloudedWorldTypesTest
         Check(!CloudedWorldTypes.SpawnerQuiet(true, false, true, true, true), "warnings pin");
 
         // pins on a future world with the lever
-        Check(CloudedWorldTypes.Pin(true, true, false) == CloudedWorldTypes.kPinCauseEffect, "cause-effect spawner pins");
-        Check(CloudedWorldTypes.Pin(true, false, true) == CloudedWorldTypes.kPinTimeStatue, "time statue pins");
-        Check(CloudedWorldTypes.Pin(true, false, false) == null, "plain object no pin");
-        Check(CloudedWorldTypes.Pin(false, true, true) == null, "no lever pin off future / lever off");
+        Check(CloudedWorldTypes.Pin(true, true, false, true) == CloudedWorldTypes.kPinCauseEffect, "cause-effect spawner pins");
+        Check(CloudedWorldTypes.Pin(true, false, true, true) == CloudedWorldTypes.kPinTimeStatue, "time statue pins");
+        Check(CloudedWorldTypes.Pin(true, false, false, true) == null, "plain object no pin");
+        Check(CloudedWorldTypes.Pin(false, true, true, true) == null, "no lever pin off future / lever off");
 
         // arrival-pass replay
         Check(CloudedWorldTypes.Replay(-1, true) == 0, "pass not run: no replay");

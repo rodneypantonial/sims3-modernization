@@ -1468,3 +1468,25 @@ page-in (random-equal like §16's fruit, Rodney's call) - 10 lots; descendant pi
 (`TravelUtil.ProcessDeedsAndMoveInHousehold` / `MoveIntoUniversityHousehold`) goes through the `Lot.MoveIn` pre-hook, which pages
 in [inferred: `MoveIn(Household)` forwards to the hooked overload]. The harness cannot reach a future/vacation born load with
 `load_world` (that is not a travel arrival); the queue needs travel steps (handoff).
+
+## 46. Lever 3b: future-world holders served or replayed (2026-12-05, static, built, not run)
+
+Branch `gaps/lever3-worldtypes-1205` (+ `gaps/f-desim-stub-1205` merged). Same switch `kCloudedWorldTypes` (default off); no new switch.
+Self-check `tools/selftest/cloudedworldtypes` (9 mutations). Offline count `tools/clouded-world-scan.ts --lever3b [--desim]`.
+
+| Holder (Oasis Landing, 65 lots) | Lots (first reason, lever 3) | EA step | Lever 3b | V/I |
+|---|---|---|---|---|
+| Descendant home pick | 11 | `FutureDescendantService.BuildAvailableLotLists` at travel arrival: residential, `!World.LotIsEmpty`, not a descendant home, plain subtype; `UpdateCachedCost` writes the cached cost; random pick per wealth bucket, then `Lot.MoveOut` of an NPC household and `Lot.MoveIn` | the mark records each residential lot's cost with EA's own `UpdateCachedCost` (cached value put back) and `LotIsEmpty`; hook `PickHook` runs EA's loop with lots still born served from the record (cost written to the cached field as EA would), live lots read live, same `AllLots` order; picked lot pages in at the new `Lot.MoveOut` pre-hook or the `Lot.MoveIn` pre-hook. Fallback on any throw: page every recorded born lot in, EA's own loop | V (code); cost equal between mark and pick I-660-32 |
+| Cause-effect spawners | 19 (4 sole) | `CauseEffectService.PostFutureWorldLoadProcess`: spawners touched only when `WorldStateDirty`; `SetCurrentCauseEffectWorldState` returns on equal, so dirty = state changed = clear + random repopulate + alarm | the mark reads `WorldStateDirty` once (`cloudedworldtypes: mark ce-dirty=`): clean = pin lifted (the pass never touches them, exact); dirty or unread = pin kept (random) | V |
+| Time statue | 1 | `BuildTimeStatues` every arrival: statue built from the record holder, buff on that Sim (may be a played Sim) | pin kept: a clouded statue would drop the buff on a played Sim. Exact path (buff at the pass from the mark's statue type, `BuildStatue` at page-in) not built | V |
+| NPC homes (household lives here) | 21 | - | lifted by `kCloudedDesimStub` (§42); the pick's `MoveOut` of a born NPC home now pages in first (also fixes story-progression move-outs of born homes) | V |
+| Travel-house move-in | - | `TravelUtil.ProcessDeedsAndMoveInHousehold` / `MoveIntoUniversityHousehold` call `Lot.MoveIn(Household)` | `MoveIn(Household)` forwards to `MoveIn(household, false)`, the hooked overload: pages in. The home picker reads only the cached `Cost` field (equal) | V (resolves §45 open) |
+| Other pins (not world-type) | rest | rabbit hole 11, purchasable venue 8, role giver, Vehicle, BikeRack, TubeElevator, HoloGraphicPlantObject, StereoCommunity, BuildableShell, ClothingPedestal, Crib, TimePortal | unchanged, open | - |
+
+**Offline count** (Oasis Landing, `--atlas`, born yes + venue?): lever 3 0+1 -> lever 3b 11+2 -> lever 3b + desim 12+2. The 21
+NPC homes become pinned by Vehicle / BikeRack / role giver instead (desim alone frees 1). Household Sims: the descendant households
+are NPC (`IsFutureDescendantHousehold`); the player's travel household lives on the base camp / a vacation home, which the household
+rules keep loaded; a born lot never holds a played household, so `MoveOut` on it never touches one.
+
+**Open:** queue `clouded-lever3b-1205` not written (handoff `docs/handoff/lever3b-1205.md`); the harness has `travel_future`
+(`TravelHandlers.cs`) so no new op is needed. Next holders by lots: Vehicle and BikeRack on NPC homes, role givers, rabbit holes.

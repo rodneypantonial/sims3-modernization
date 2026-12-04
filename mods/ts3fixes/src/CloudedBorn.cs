@@ -75,6 +75,7 @@ namespace Ts3Fixes
             World.OnWorldQuitEventHandler -= CbWorldQuit;
             World.OnWorldQuitEventHandler += CbWorldQuit;
             Patch(typeof(Lot), "MoveIn", new Type[] { typeof(Household), typeof(bool) }, typeof(CbLotHook), "MoveInHook", "MoveInOrig");
+            Patch(typeof(Lot), "MoveOut", new Type[] { typeof(Household) }, typeof(CbLotHook), "MoveOutHook", "MoveOutOrig");
             Patch(typeof(LotManager), "SelectRandomLotForNPCMoveIn", typeof(CbHooks), "NpcPickHook", "NpcPickOrig");
             Patch(typeof(RealEstateManager), "ChooseLot", typeof(CbHooks), "ChooseLotHook", "ChooseLotOrig");
             Patch(typeof(Sims3.Gameplay.UI.MovingDialog), "Show", typeof(CbHooks), "MovingShowHook", "MovingShowOrig");
@@ -147,6 +148,7 @@ namespace Ts3Fixes
             // docs/370 §27 replays: world-builder data only when this load's StartupComplete was seen (its HasData goes into each
             // row, flag 8); ObjectSpawner only where its world-start statics are no-ops (no vacation pre-spawn, no warnings)
             bool wbKnown = sCbWbData >= 0 && !Sims3.SimIFace.Environment.HasEditInGameModeSwitch;
+            CwtMarkStart(future);   // lever 3b: cause-effect dirty flag + descendant pick records (CloudedWorldTypes.cs)
             bool spawnerQuiet = CwtSpawnerQuiet(future);   // lever 3 off: !future && !vacation && !warnings (CloudedWorldTypesCore)
             uint wbFlag = wbKnown && sCbWbData == 1 ? CloudedCore.kFlagWbData : 0u;
             string rl = "cloudedborn: mark replays world-builder data " + (wbKnown ? (sCbWbData == 1 ? "yes" : "none in world") : "unknown (pin kept)") + ", spawner " + (spawnerQuiet ? "quiet" : "pin kept");
@@ -643,7 +645,7 @@ namespace Ts3Fixes
                 try
                 {
                     if (lot == null) continue;   // gone from the world: nothing to fill (native logs it)
-                    CldFacts(f, lot, hh, active, cam, sims, refs, refsKnown, CloudedWorldTypes.FutureRefuses(future, CwtOn(), sCwtHooked, lot.IsResidentialLot));
+                    CldFacts(f, lot, hh, active, cam, sims, refs, refsKnown, CloudedWorldTypes.FutureRefuses(future, CwtOn(), sCwtHooked, lot.IsResidentialLot, sCwtPickHooked && sCwtPick.ContainsKey(lot.LotId)));
                     if (f.HouseholdKnown == CloudedCore.kYes) CldScriptFact(f, lot, scriptRefs, scriptKnown);
                     // the lot's contents were judged by the mark; live, only who is near it or needs it can change the answer
                     f.Objects = (int)CloudedNative.Expect(Lo(id), Hi(id), 0); f.ObjectsScanned = CloudedCore.kYes; f.PinnedObject = null;
@@ -757,7 +759,7 @@ namespace Ts3Fixes
                 return r;
             }
             if (op == "roundtrip") return CbRoundTrip();
-            if (op == "desimhome") return UdHomeCheck();   // docs/370 �42: a de-instantiated resident comes home (destination page-in)
+            if (op == "desimhome") return UdHomeCheck();   // docs/370 �42: a de-instantiated resident comes home (destination page-in)
             // harness (docs/370 §20): force the §17 script spawn on a still-born lot (EA's TrySpawnWeatherStone did not land on one in rerun12).
             // Same shape as EA's: an object made out of the world, placed with FindGoodLocation near a vacant community lot, added to the world.
             if (op == "spawn") return CbForceSpawn();
@@ -856,6 +858,14 @@ namespace Ts3Fixes
                 MoveInOrig(household, bOnLoad);
             }
             public void MoveInOrig(Household household, bool bOnLoad) { } // receives Lot.MoveIn(Household,bool)'s original body
+            // EA's MoveOut reads the mailbox, house parties and shared inventories on the lot: a born NPC home (desim stub,
+            // descendant pick, story progression) pages in first. Household homes are never born (rules 3-5).
+            public Household MoveOutHook(Household household)
+            {
+                CbFirst((Lot)(object)this, "move-out");
+                return MoveOutOrig(household);
+            }
+            public Household MoveOutOrig(Household household) { return null; } // receives Lot.MoveOut(Household)'s original body
         }
 
         public class CbHooks

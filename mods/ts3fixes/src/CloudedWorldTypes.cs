@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Reflection;
 using Sims3.Gameplay.Abstracts;
+using Sims3.Gameplay.CAS;
 using Sims3.Gameplay.Core;
 using Sims3.Gameplay.Interfaces;
 using Sims3.Gameplay.Objects.Miscellaneous;
@@ -26,24 +27,70 @@ namespace Ts3Fixes
         static int sCwtPass = -1;
         static readonly Dictionary<ulong, bool> sCwtBornAtPass = new Dictionary<ulong, bool>();
         static int sCwtReplayed;
+        // lever 3b (docs/370 §46): descendant pick served for born lots, cause-effect dirty flag read at the mark
+        static bool sCwtPickHooked;
+        static bool? sCwtCeDirty;
+        // lot id -> { cost as EA's UpdateCachedCost computes it, 1 = World.LotIsEmpty false }, recorded at the mark
+        static readonly Dictionary<ulong, int[]> sCwtPick = new Dictionary<ulong, int[]>();
+        static int sCwtServed;
 
         static bool CwtOn() { return ShortcutOn("cloudedborn") && Instantiator.kCloudedWorldTypes; }
 
         static void ApplyCloudedWorldTypes()
         {
             sCwtHooked = Patch(typeof(CauseEffectService), "PostFutureWorldLoadProcess", null, typeof(CwtHook), "PassHook", "PassOrig");
+            sCwtPickHooked = Patch(typeof(FutureDescendantService), "BuildAvailableLotLists", null, typeof(CwtHook), "PickHook", "PickOrig");
             World.OnWorldQuitEventHandler -= CwtWorldQuit;
             World.OnWorldQuitEventHandler += CwtWorldQuit;
         }
 
-        static void CwtWorldQuit(object sender, EventArgs e) { sCwtPass = -1; sCwtBornAtPass.Clear(); sCwtReplayed = 0; }
+        static void CwtWorldQuit(object sender, EventArgs e) { sCwtPass = -1; sCwtBornAtPass.Clear(); sCwtReplayed = 0; sCwtPick.Clear(); sCwtCeDirty = null; sCwtServed = 0; }
+
+        static object CwtCePd()
+        {
+            FieldInfo f = typeof(CauseEffectService).GetField("sPersistableData", BindingFlags.Static | BindingFlags.NonPublic);
+            return f == null ? null : f.GetValue(null);
+        }
+        static bool? CwtCeDirtyNow()
+        {
+            try { object pd = CwtCePd(); FieldInfo d = pd == null ? null : pd.GetType().GetField("WorldStateDirty"); return d == null ? (bool?)null : (bool)d.GetValue(pd); }
+            catch (Exception) { return null; }
+        }
+
+        // once per mark, before the lot loop: the dirty flag the arrival pass will read (nothing clears it in between)
+        static void CwtMarkStart(bool future)
+        {
+            sCwtPick.Clear();
+            sCwtCeDirty = CwtFutureOn(future) ? CwtCeDirtyNow() : null;
+            if (CwtFutureOn(future)) DiagLine("cloudedworldtypes: mark ce-dirty=" + (sCwtCeDirty.HasValue ? sCwtCeDirty.Value.ToString() : "unread") + " pick-hook=" + sCwtPickHooked);
+        }
+
+        static readonly FieldInfo sCwtSaved = typeof(Lot).GetField("mSavedData", BindingFlags.Instance | BindingFlags.NonPublic);
+        static FieldInfo CwtCostField(object sd) { return sd == null ? null : sd.GetType().GetField("mCachedCost"); }
+
+        // mark: EA's own UpdateCachedCost on the live lot, its cached value put back (the pick writes it at arrival)
+        static void CwtRecordPick(Lot lot)
+        {
+            if (!lot.IsResidentialLot || lot.LotId == ulong.MaxValue) return;
+            try
+            {
+                object sd = sCwtSaved.GetValue(lot); FieldInfo cc = CwtCostField(sd);
+                int keep = (int)cc.GetValue(sd);
+                lot.UpdateCachedCost();
+                int cost = lot.Cost;
+                cc.SetValue(sd, keep);
+                sCwtPick[lot.LotId] = new int[] { cost, World.LotIsEmpty(lot.LotId) ? 0 : 1 };
+            }
+            catch (Exception x) { DiagLine("cloudedworldtypes: pick record lot=0x" + lot.LotId.ToString("X16") + " threw " + x.GetType().Name); }
+        }
 
         static bool CwtFutureOn(bool future) { return CloudedWorldTypes.FutureOn(future, CwtOn(), sCwtHooked); }
 
         // the mark's rule 12 for one lot (false = the lot is not refused for being on a future world)
         static bool CwtFutureRefuses(bool future, Lot lot)
         {
-            bool r = CloudedWorldTypes.FutureRefuses(future, CwtOn(), sCwtHooked, lot.IsResidentialLot);
+            if (CwtFutureOn(future) && sCwtPickHooked) CwtRecordPick(lot);
+            bool r = CloudedWorldTypes.FutureRefuses(future, CwtOn(), sCwtHooked, lot.IsResidentialLot, sCwtPickHooked && sCwtPick.ContainsKey(lot.LotId));
             if (r && CwtFutureOn(future)) CbDiag("cloudedworldtypes: refused lot=0x" + lot.LotId.ToString("X16") + " why=" + CloudedWorldTypes.kWhyDescendant);
             return r;
         }
@@ -57,7 +104,7 @@ namespace Ts3Fixes
         static bool sCwtMarkFuture;
         static string CwtPin(GameObject g)
         {
-            return CloudedWorldTypes.Pin(sCwtMarkFuture, g is ICauseEffectSpawner, g is ITimeStatue);
+            return CloudedWorldTypes.Pin(sCwtMarkFuture, g is ICauseEffectSpawner, g is ITimeStatue, sCwtCeDirty);
         }
 
         // page-in, after the world-start replay (EA runs the arrival pass after every post-world initializer)
@@ -125,6 +172,46 @@ namespace Ts3Fixes
                 if (pass >= 0) DiagLine("cloudedworldtypes: arrival pass=" + pass + " born=" + sCwtBornAtPass.Count);
             }
             public void PassOrig() { } // receives CauseEffectService.PostFutureWorldLoadProcess's original body
+
+            // FutureDescendantService.BuildAvailableLotLists, EA's loop with a lot still born at the pick served from the
+            // mark's record (cost written to the cached field as EA's UpdateCachedCost would); every other lot read live.
+            // The picked lot pages in at Lot.MoveOut (an NPC household moved out first) or Lot.MoveIn, before EA touches it.
+            public void PickHook()
+            {
+                if (!CwtOn() || !sCwtPickHooked || sCwtPick.Count == 0 || CbCount() <= 0) { PickOrig(); return; }
+                List<Lot>[] lists = { new List<Lot>(), new List<Lot>(), new List<Lot>(), new List<Lot>() };
+                string[] names = { "mAvailableUltraPoorLots", "mAvailablePoorLots", "mAvailableMiddleLots", "mAvailableRichLots" };
+                try
+                {
+                    Type ft = typeof(FutureDescendantService);
+                    const BindingFlags st = BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.Public;
+                    int[] thr = (int[])ft.GetField("kHouseholdWorthUiThresholds", st).GetValue(null), idx = (int[])ft.GetField("kHouseholdWorthUiIndices", st).GetValue(null);
+                    int served = 0;
+                    foreach (Lot lot in LotManager.AllLots)
+                    {
+                        if (lot.LotType != LotType.Residential || lot.LotId == ulong.MaxValue) continue;
+                        int[] rec;
+                        bool serve = CloudedWorldTypes.PickServed(CbIndex(lot.LotId) >= 0, sCwtPick.TryGetValue(lot.LotId, out rec));
+                        bool notEmpty = serve ? rec[1] != 0 : !World.LotIsEmpty(lot.LotId);
+                        if (!notEmpty || (lot.Household != null && lot.Household.IsFutureDescendantHousehold) || lot.ResidentialLotSubType != ResidentialLotSubType.kResidentialUndefined) continue;
+                        int cost;
+                        if (serve) { object sd = sCwtSaved.GetValue(lot); CwtCostField(sd).SetValue(sd, rec[0]); cost = rec[0]; served++; }
+                        else { lot.UpdateCachedCost(); cost = lot.Cost; }
+                        lists[CloudedWorldTypes.Bucket(cost, thr, idx)].Add(lot);
+                    }
+                    for (int i = 0; i < 4; i++) ft.GetField(names[i], BindingFlags.Instance | BindingFlags.NonPublic).SetValue(this, lists[i]);
+                    sCwtServed += served;
+                    DiagLine("cloudedworldtypes: descendant pick served=" + served + " lists=" + lists[0].Count + "/" + lists[1].Count + "/" + lists[2].Count + "/" + lists[3].Count);
+                }
+                catch (Exception x) { DiagLine("cloudedworldtypes: descendant pick threw " + x.GetType().Name + ", born residential lots page in"); CwtPickFallback(); PickOrig(); }
+            }
+            public void PickOrig() { } // receives FutureDescendantService.BuildAvailableLotLists's original body
+        }
+
+        // fallback when the served pick cannot run: page every born recorded lot in first, then EA's own loop is exact
+        static void CwtPickFallback()
+        {
+            foreach (ulong id in new List<ulong>(sCwtPick.Keys)) if (CbIndex(id) >= 0) CbPageIn(id, "descendant pick fallback");
         }
     }
 }
