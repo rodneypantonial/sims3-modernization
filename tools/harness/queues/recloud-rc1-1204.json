@@ -1,5 +1,5 @@
 {
-  "note": "recloud-rc1-1204: docs/370 §21 RC1b correctness (re-cloud on demand: out, in, save page-in, reload). Builds are placeholders (PIN ...): the coordinator registers native.recloud-rc1-1204 and ts3fixes.recloud-rc1-1204 in builds.json, repins and dry-runs. NOT RUN.",
+  "note": "recloud-rc1-1204: docs/370 §21 RC1b correctness (re-cloud on demand: out, in, save page-in, reload). Pinned to native.recloud-rc1-1204 and ts3fixes.recloud-rc1-1204 (builds.json). Dry-run clean, NOT RUN.",
   "stopQueueOnFail": false,
   "agentPackage": "game-copy/ts3agent.package.m1203n",
   "regexCases": {
@@ -187,10 +187,10 @@
     {
       "id": "sv-recloud-rc1",
       "note": "CORRECTNESS (Bin state apex, BP-free, ~40 min): docs/370 §21 RC1b re-cloud on demand. Repro recloud-sv: game 1 marks, game 2 born and filled completely (each passed born check = the D3 baseline), a harness spawn changes one lot, two non-household lots are re-clouded (RecloudDecide: household, selected-Sim and unknown-scope lots refused; per-object refusals as Atlas P1), paged in (recloud in census=equal: id:class census of the native lot vector, kept inventory outside it), re-clouded again, saved (D3: the page-row lot pages in before EA writes, recloud save page-in), reloaded (left 0, recloud reload census=equal for both). Pass: steps, switch read-back (kCloudedBorn, kCloudedRecloud), 0 script errors, no census=differs, no unresolved / Dangling, no FAIL. Household untouched: RecloudDecide refuses household home, property, active lot, near household / selected Sim and unknown scope (selftest cloudedcensus), and logForbid on a household-rule refusal line proves no household lot was even picked.",
-      "asi": "PIN native.recloud-rc1-1204",
+      "asi": "game-copy/ts3native.asi.recloud-rc1-1204",
       "iniBase": "game-copy/ts3native.ini.clouded-p2-1204",
-      "fixesPackage": "PIN ts3fixes.recloud-rc1-1204",
-      "pinReason": "native.recloud-rc1-1204 ([Clouded] Born=1 + the RC1b re-cloud internal calls) + ts3fixes.recloud-rc1-1204 (kCloudedBorn, kCloudedVacant, kCloudedRecloud True; branch feature/recloud-1204). Placeholders: the coordinator registers both builds and pins the game-copy paths.",
+      "fixesPackage": "game-copy/ts3fixes.package.recloud-rc1-1204",
+      "pinReason": "native.recloud-rc1-1204 ([Clouded] Born=1 + the RC1b re-cloud internal calls) + ts3fixes.recloud-rc1-1204 (kCloudedBorn, kCloudedVacant, kCloudedRecloud True; branch feature/recloud-1204). Registered in builds.json.",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",

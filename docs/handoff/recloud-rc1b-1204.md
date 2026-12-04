@@ -30,3 +30,10 @@ Coordinator note: the clouded branch owns docs/370 §20 (rerun13 spawn op); `Clo
    in, `census=equal`; re-cloud them again, save, quit, reload, `left 0`, `census=equal` for both. Queue
    `tools/harness/queues/recloud-rc1-1204.json`: BP-free SV correctness, switch read-back, `scriptErrorsMax: 0`, household
    untouched, require the census lines, forbid `differs`, `unresolved`, `Dangling`. Dry-run, do not arm.
+
+## Status 2026-12-05 (RC1b built, NOT RUN)
+All six steps above are built (docs/370 §21.8-21.9): native page-out moved into `clouded.cpp`, `CloudedRecloud.cs` +
+`RecloudCore.cs`, harness ops, builds `native.recloud-rc1-1204` / `ts3fixes.recloud-rc1-1204` (builds.json, staged in
+game-copy), repro `recloud-sv`, queue `tools/harness/queues/recloud-rc1-1204.json` (dry-run clean, not armed). D1 verified static
+(§21.9), D2 tokenised, D3 page-in before save. Counters 5230-5235. Next: run the queue; on FAIL use ts3-fail-triage. Then Atlas
+deletes its P1 copy and calls `Ts3Fixes.CloudedNative` / `CloudedRecloud` (separate Atlas lane).
