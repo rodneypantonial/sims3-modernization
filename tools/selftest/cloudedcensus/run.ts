@@ -52,3 +52,9 @@ const drop = checks.indexOf('CbDropArchTwins('), replay2 = checks.indexOf('CbWor
 if (!(drop >= 0 && drop < replay2) || !checks.includes('CbStillOnLot(lot, k.Dropped)')) { console.log('FAIL CbRunChecks: drop architecture twins before the replay, wait until they left'); process.exit(1); }
 if (!clear.includes('if (CbArchObj(g)) { arch.Add') || !clear.includes('sCbKept[id] = keep;')) { console.log('FAIL CbClearEnsure: architecture objects must not be kept spawns'); process.exit(1); }
 console.log('architecture twins dropped before the replay ok');
+
+// docs/370 §33: the check and the round trip count the page-in's native-only objects as the lot holds them now (HiddenNow),
+// never the page-in snapshot alone (rerun19: hidden 2 then 1 read objects 15/16 with the census equal).
+const state = body('static CbLotState CbState(');
+if (!/hidden = CloudedCore\.HiddenNow\(hidden, native, visible\);/.test(state) || !/visible\+\+;/.test(state) || !/s\.Count = native - s\.Rand - kept - hidden;/.test(state)) { console.log('FAIL CbState: hidden must be HiddenNow(page-in, native, visible)'); process.exit(1); }
+console.log('hidden objects counted as they are now ok');

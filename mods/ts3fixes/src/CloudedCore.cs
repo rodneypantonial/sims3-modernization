@@ -19,7 +19,8 @@ namespace Ts3Fixes
         // 6 (2026-12-05): KeepBeside(retry): native-only objects stay beside the layer on a retry
         // 7 (2026-12-05): Houseboat + Gangway pins, CheckAfterReplay
         // 8 (2026-12-05): ArchTwins (architecture-made Stairs / Pool paired with the layer copy at the same spot)
-        public const int kApiVersion = 8;
+        // 9 (2026-12-05): HiddenNow (native-only objects counted as they are now, never above the page-in count)
+        public const int kApiVersion = 9;
 
         public const int kNo = 0, kYes = 1, kUnknown = -1;
 
@@ -255,6 +256,16 @@ namespace Ts3Fixes
         {
             int seen = ensure + ponds + spawns;
             return objects > 0 && ensure >= 0 && ponds >= 0 && spawns >= 0 && (retry ? objects >= seen : objects == seen);
+        }
+
+        // docs/370 §33: native-only objects kept at the page-in (§22) as the lot holds them now: native count minus every object
+        // script sees, never more than at the page-in. rerun19: the stone lot kept hidden=2 and later held 1 (script content equal,
+        // census equal), read objects 15/16. A vanilla lot has none (mark: native minus fruit == script classes), so one that
+        // appears after the page-in is counted (differs, fails closed); one that goes away was never lot content.
+        public static int HiddenNow(int atPageIn, int native, int visible)
+        {
+            if (atPageIn <= 0 || native < 0 || visible < 0) return 0;
+            return Math.Min(atPageIn, Math.Max(0, native - visible));
         }
 
         // kept spawns of a class the layer also brought (lot classes after the page-in hold it more often than the kept list):

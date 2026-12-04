@@ -250,13 +250,14 @@ namespace Ts3Fixes
         static CbLotState CbState(Lot lot, ulong id)
         {
             CbLotState s = new CbLotState();
-            int randValue = 0, keptValue = 0, kept = 0;
+            int randValue = 0, keptValue = 0, kept = 0, visible = 0;
             List<ObjectGuid> keep;
             sCbKept.TryGetValue(id, out keep);
             if (lot != null)
                 foreach (GameObject g in lot.GetObjects<GameObject>())
                 {
                     if (g == null || g is Sim) continue;
+                    visible++;
                     // script spawns kept beside the layer (docs/370 §17) are not lot content: out of count, census and worth
                     if (keep != null && keep.Contains(g.ObjectId)) { kept++; keptValue += g.Value; }
                     else if (CbRandomObj(g)) { s.Rand++; randValue += g.Value; }
@@ -264,8 +265,10 @@ namespace Ts3Fixes
                 }
             s.Census = CloudedCore.ClassCensus(s.Classes);
             int hidden;
-            sCbHidden.TryGetValue(id, out hidden);   // native-only objects kept at the page-in (§22), counted as they were then
-            s.Count = CloudedNative.LotCount(Lo(id), Hi(id)) - s.Rand - kept - hidden;
+            sCbHidden.TryGetValue(id, out hidden);   // native-only objects kept at the page-in (§22)
+            int native = CloudedNative.LotCount(Lo(id), Hi(id));
+            hidden = CloudedCore.HiddenNow(hidden, native, visible);   // as the lot holds them now, never more (§33)
+            s.Count = native - s.Rand - kept - hidden;
             s.Worth = (uint)((int)CbWorth(id) - randValue - keptValue);
             return s;
         }
