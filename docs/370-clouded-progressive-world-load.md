@@ -888,3 +888,12 @@ the change was lost. That breaks "fast paths exact, no gaps".
   (correctness), NOT armed.
 - Not covered by the pose check: dirt, breakage, fire damage, inventory and script-field state. They are exact by the rule (the
   page / the save carries them), but only class, count, position and orientation are compared in game.
+
+## 24. recloud-rc1c FAIL: the §22 stuck lot, rc1d = rc1c + p2o (2026-12-05, triage)
+
+recloud-rc1c-1204 FAIL (29.5 min): the born fill never finished (`status left 2 ... failed 1`, then `left` stuck at 1 for 1200 s), so
+no `recloud out/in` line ran [verified, log]. `ts3native.log`: `foreign lot=0x0908001D21C2C960 objects=3 classes WeatherStone,LotPond`,
+then `pagein ... why=fill rc=-7`: the §22 stuck lot (EA's own stone, an engine object scripts cannot see); recloud-1204 was branched
+before clouded-p2o. Fix = merge `bugfix/clouded-born-mark-1204` (185b516f6, 6793f9e75); the re-cloud section moved from §21 to §23.
+Builds `native.recloud-rc1d-1204` (native source unchanged by the merge), `ts3fixes.recloud-rc1d-1204` (`--on kCloudedBorn,kCloudedVacant,
+kCloudedRecloud`, tuning equal to rc1c); queue `recloud-rc1d-1204.json`, dry-run clean, NOT RUN, not armed.
