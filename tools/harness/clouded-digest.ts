@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-const P = /^ts3fixes: (cloudedborn: |clouded summary: |\+ )/;
+const P = /^ts3fixes: (cloudedborn: |clouded summary: |routefail |\+ )/;
 export function joinPieces(text: string): string[] {
   const out: string[] = [];
   for (const l of text.split(/\r?\n/)) {
@@ -18,17 +18,20 @@ export function joinPieces(text: string): string[] {
 }
 
 export type Row = { lot: string; signals: string[]; classes: string[] };
-export type Digest = { rows: Map<string, Row>; summary: string[]; roundtrip: string[]; refused: Map<string, number>; marked: number };
+export type Digest = { rows: Map<string, Row>; summary: string[]; roundtrip: string[]; refused: Map<string, number>; marked: number; routefails: string[] };
 const LOT = /lot=(0x[0-9A-F]{16})/;
 
 export function digest(lines: string[]): Digest {
-  const d: Digest = { rows: new Map(), summary: [], roundtrip: [], refused: new Map(), marked: 0 };
+  const d: Digest = { rows: new Map(), summary: [], roundtrip: [], refused: new Map(), marked: 0, routefails: [] };
   const row = (lot: string) => { let r = d.rows.get(lot); if (!r) d.rows.set(lot, r = { lot, signals: [], classes: [] }); return r; };
   const sig = (lot: string, s: string, cls?: string) => { const r = row(lot); if (!r.signals.includes(s)) r.signals.push(s); if (cls) for (const c of cls.split(',')) if (c && !r.classes.includes(c)) r.classes.push(c); };
   const last = new Map<string, string>();
+  const paged = new Set<string>(), rfl: string[] = [];   // docs/370 §38 G3: routefail lines naming a lot that was paged in (soft, informational)
   for (const l of lines) {
     const m = l.replace(/^ts3fixes: (cloudedborn: )?/, '');
     const lot = LOT.exec(m)?.[1];
+    if (m.startsWith('routefail ')) { rfl.push(m); continue; }
+    if (lot && m.startsWith('pagein lot=') && /rc=0 /.test(m)) paged.add(BigInt(lot).toString());
     if (m.startsWith('clouded summary:')) { d.summary.push(m); continue; }
     if (m.startsWith('marked lot=')) { d.marked++; continue; }
     if (m.startsWith('refused lot=')) { for (const r of /rules: ([^|]*)/.exec(m)?.[1].split('; ') ?? []) d.refused.set(r.trim(), (d.refused.get(r.trim()) ?? 0) + 1); continue; }
@@ -49,6 +52,7 @@ export function digest(lines: string[]): Digest {
     else if (m.startsWith('foreign lot=')) sig(lot, `foreign ${/objects=(\d+)/.exec(m)?.[1]}`, /classes (.*)$/.exec(m)?.[1]);
   }
   for (const [lot, s] of last) if (s) sig(lot, s);
+  for (const l of rfl) for (const h of l.matchAll(/0x([0-9A-Fa-f]{1,16})/g)) if (paged.has(BigInt('0x' + h[1]).toString())) { d.routefails.push(l.slice(0, 300)); break; }
   return d;
 }
 
@@ -57,6 +61,7 @@ export function render(world: string, d: Digest): string {
   for (const r of [...d.rows.values()].sort((a, b) => a.lot.localeCompare(b.lot))) o.push(`  ${r.lot}  ${r.signals.join(' | ')}`);
   for (const l of d.roundtrip) o.push(`  ${l}`);
   for (const l of d.summary) o.push(`  ${l}`);
+  for (const l of d.routefails) o.push(`  routefail on a paged-in lot: ${l}`);
   if (d.refused.size) o.push(`  mark refusals: ${[...d.refused].sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${v}`).join(', ')}`);
   return o.join('\n');
 }
@@ -97,6 +102,8 @@ if (import.meta.url === `file:///${process.argv[1]?.replace(/\\/g, '/').replace(
     assert.deepEqual(d2.rows.get('0x08F3005343EB3F30')!.classes, ['+Stairs@L1', '-Mailbox@L0']);
     assert.equal(d2.marked, 0); assert.equal(d2.refused.get('pinned object'), 1); assert.equal(d2.refused.get('no objects'), 1);
     assert.match(d2.summary[0], /^clouded summary: world=IslaParadiso lots=24 /);
+    const d3 = digest(joinPieces(['ts3fixes: cloudedborn: pagein lot=0x0908001F397A8970 why=fill rc=0 ms=1 objects=3 vanilla=3 census=equal', 'ts3fixes: routefail job: lot 0x908001F397A8970 Sim x', 'ts3fixes: routefail job: lot 0x1 Sim y'].join('\n')));
+    assert.equal(d3.routefails.length, 1); assert.match(render('x', d3), /routefail on a paged-in lot: routefail job: lot 0x908001F397A8970/);
     const t = classTable(new Map([['sv', d1], ['ip', d2]]));
     assert.match(t, /\+Stairs@L1 +ip 1/); assert.match(render('ip', d2), /== ip: marked 0 lots, 3 lots with a signal/);
     assert.match(classTable(new Map([['sv', d1]])), /none named/);
