@@ -134,7 +134,9 @@ namespace Ts3Fixes
             bool refsKnown, scriptKnown;
             Dictionary<ulong, bool> refs = CldSimRefs(sims, out refsKnown), scriptRefs = CldScriptRefs(out scriptKnown);
             bool future = GameUtils.IsFutureWorld(), vacantOn = CbVacantOn();
-            int added = 0;
+            int added = 0, noCount = 0;
+            int[] why = new int[CloudedCore.kReasonCount];
+            Dictionary<string, int> pins = new Dictionary<string, int>();
             foreach (Lot lot in LotManager.AllLots)
             {
                 if (lot == null) continue;
@@ -144,16 +146,23 @@ namespace Ts3Fixes
                     CldFacts(f, lot, null, active, cam, sims, refs, refsKnown, future);
                     CloudedCore.MarkFacts(f);
                     CldScriptFact(f, lot, scriptRefs, scriptKnown);
-                    if (CloudedCore.Decide(f, vacantOn) != CloudedCore.kCloudable) continue;
+                    int r = CloudedCore.Decide(f, vacantOn);
+                    if (r >= 0 && r < why.Length) why[r]++;
+                    if (r == CloudedCore.kPinned) { int k; pins.TryGetValue(f.PinnedObject, out k); pins[f.PinnedObject] = k + 1; }
+                    if (r != CloudedCore.kCloudable) continue;
                     bool vacant = CloudedCore.Decide(f, false) != CloudedCore.kCloudable;
                     int count = CloudedNative.LotCount(Lo(lot.LotId), Hi(lot.LotId));
-                    if (count <= 0) continue;
+                    if (count <= 0) { noCount++; continue; }
                     if (CloudedNative.Mark(1, Lo(lot.LotId), Hi(lot.LotId), (uint)count, CbCensus(lot), CbWorth(lot.LotId), vacant ? 2u : 0u) > 0) added++;
                 }
                 catch (Exception x) { ShortcutLog("cloudedborn: mark lot 0x" + lot.LotId.ToString("X16") + " threw " + x.GetType().Name + " (stays loaded)"); }
             }
             if (CloudedNative.Mark(2, 0, 0, 0, 0, 0, 0) >= 0) PatchCounters()[1980]++;
-            string ml = "cloudedborn: mark world " + GameUtils.GetCurrentWorld() + " lots " + added + " vacant-later " + vacantOn;
+            // why the other lots stay loaded (rerun3 marked 0 with no reason logged): Decide reasons, pins by class, no native count
+            string mix = "";
+            for (int i = 0; i < why.Length; i++) if (why[i] > 0 && i != CloudedCore.kCloudable) mix += (mix.Length > 0 ? ", " : "") + CloudedCore.Name(i) + " " + why[i];
+            foreach (KeyValuePair<string, int> p in pins) mix += "; pin " + p.Key + " " + p.Value;
+            string ml = "cloudedborn: mark world " + GameUtils.GetCurrentWorld() + " lots " + added + " vacant-later " + vacantOn + " no-count " + noCount + " refused: " + mix;
             ShortcutLog(ml);
             DiagLine(ml);
         }
@@ -174,6 +183,15 @@ namespace Ts3Fixes
             return -1;
         }
 
+        // P6 Mailbox pin lift: the world-start prune EA's Mailbox.OnPostWorldLoad runs on every mailbox, for the mailboxes of a
+        // lot paged in after it (destroyed or invalid objects leave the invisible list)
+        static void CbMailboxFixup(Lot lot)
+        {
+            foreach (Mailbox m in lot.GetObjects<Mailbox>())
+                if (m != null && m.InvisibleObjectList != null)
+                    m.InvisibleObjectList.RemoveAll(delegate(Sims3.Gameplay.Interfaces.IGameObject o) { return o == null || o.HasBeenDestroyed || !Sims3.SimIFace.Objects.IsValid(o.ObjectId); });
+        }
+
         // page one born lot in, check it against the mark, record it. True when the lot is in (or was not born).
         static bool CbPageIn(ulong id, string why)
         {
@@ -191,7 +209,7 @@ namespace Ts3Fixes
                     Lot lot = LotManager.GetLot(id);
                     if (lot != null)
                     {
-                        try { lot.UpdateVirtualResidentialSlots(); lot.UpdateCachedValues(true); lot.MakeLotMetricsDirty(); lot.RefreshObjectCaches(); }
+                        try { lot.UpdateVirtualResidentialSlots(); lot.UpdateCachedValues(true); lot.MakeLotMetricsDirty(); lot.RefreshObjectCaches(); CbMailboxFixup(lot); }
                         catch (Exception x) { ShortcutLog("cloudedborn: recompute lot=0x" + id.ToString("X16") + " threw " + x.GetType().Name); }
                         census = CbCensus(lot);
                     }

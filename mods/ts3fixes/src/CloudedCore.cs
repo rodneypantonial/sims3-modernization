@@ -47,13 +47,15 @@ namespace Ts3Fixes
 
         // Classes whose world-start fixup walks every lot or object once and never runs for an object created later
         // (Atlas docs/038 §5; moved here from Atlas Born.cs). A lot holding one is must-load until that fixup is replayed
-        // at page-in (docs/370 package P6).
+        // at page-in (docs/370 package P6). Lifted (P6, 2026-12-04): Mailbox (its world-start fixup, the static
+        // OnPostWorldLoad, prunes destroyed objects from every mailbox's invisible list; cloudedborn CbPageIn replays it;
+        // every residential lot holds a mailbox, so the pin refused every vacant home).
         static readonly Dictionary<string, bool> sPinClasses = new Dictionary<string, bool>();
         static CloudedCore()
         {
             foreach (string c in new string[] { "Bed", "Crib", "Counter", "BarProfessional", "PoolBar", "DigitalFishTank", "FishTank",
                 "HoloGraphicPlantObject", "StereoCommunity", "TV", "HorseJump", "MinorPetBirdLarge", "BuffetTable", "TimePortal",
-                "VelvetRopes", "ClothingPedestal", "KeystonePanel", "TombRoomMarker", "ObjectSpawner", "Mailbox", "BuyModeSuite",
+                "VelvetRopes", "ClothingPedestal", "KeystonePanel", "TombRoomMarker", "ObjectSpawner", "BuyModeSuite",
                 "SeasonalLotMarker", "TreasureSpawnPoint", "TubeElevator", "ElevatorInterior", "Scrap", "BikeRack", "MooringPost",
                 "ParkingSpace", "Vehicle", "PublicRoomMarker", "BuildableShell" }) sPinClasses[c] = true;
         }

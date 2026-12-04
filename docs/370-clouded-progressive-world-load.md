@@ -284,6 +284,19 @@ path at `+0x1C/+0x20` (docs/51 V-660-8). `ClSource` takes it (`ClPathAt`); `ClOp
 the `.world` is a DBPF; a page-in rc -6 in rerun3 would disprove it). Build `native.clouded-p2e-1204`, queue `clouded-p2-rerun3-1204` (NOT RUN).
 Selftest case plus mutation proof (dropping the accept fails `clouded-test.h:64`).
 
+**Rerun3 marks 0, third cause (2026-12-04, seventh agent).** Refusal 5 is gone; SV refused all 92 lots and BP all 82 with
+reason 6 (not listed). That is the expected first visit: no skip list exists yet, the load keeps every lot, then the managed
+mark writes the list for the next visit (`src vt 0` only means no refusal 5 happened; the second load reads the 0-lot list).
+The fault is the mark: `CloudedCore.Decide` refused every lot. Cause [inferred, not logged per lot]: the pin class `Mailbox`.
+Every residential lot holds a mailbox, so every vacant-home candidate ended `kPinned`; community lots end on Sims, roles,
+rabbit holes and the other pins (census rerun1). Mailbox's only world-start fixup is the static `Mailbox.OnPostWorldLoad`:
+alarms (global), a return listener on the active actor's home (household, never born), and a prune of destroyed objects from
+every mailbox's invisible list. P6 for Mailbox: the pin is lifted and `CbPageIn` replays that prune on the paged-in lot
+(`CbMailboxFixup`). The mark line now logs the refusal mix (`no-count`, reasons, `pin <object> n`), so rerun4 proves the
+cause or names the next pin. Selftest case plus mutation proof (Mailbox back in the list fails "Mailbox pin lifted").
+Build `ts3fixes.clouded-p2f-1204` (native unchanged, `native.clouded-p2e-1204`), queue `clouded-p2-rerun4-1204` (NOT RUN;
+adds `mark world .. lots [1-9]` and a page-in with `left=[1-9]`).
+
 ## 11. Before clouded ships in Modernization (default off, then on)
 
 | Missing | Effort (wall clock with agents; runs separate) |
