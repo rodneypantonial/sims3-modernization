@@ -435,5 +435,5 @@ Logs: `probe-out/queue/clouded-p2-rerun5-1204-2026-12-04-{sv-clouded-p2-1048,bp-
    written on a refusal 5; none happened, so 0 is expected, not a missing source class.
 6. **sitpending** is counter pollution (1). Whether situations start on pending lots is unproven until rerun6 reads slot 1960.
 
-Build `ts3fixes.clouded-p2h-1204` (native unchanged `native.clouded-p2e-1204`), queue `clouded-p2-rerun6-1204` (NOT RUN). BP now
-marks 0 lots (both were ensure-only): its job checks `ensure-only [1-9]` and `status left 0` instead of page-ins.
+Build `ts3fixes.clouded-p2h-1204` (native unchanged `native.clouded-p2e-1204`), queue `clouded-p2-rerun6-1204` (NOT RUN, SV only). BP now
+marks 0 lots (both were ensure-only), so its repro would be hollow: dropped from rerun6 until the mark finds a BP lot.
