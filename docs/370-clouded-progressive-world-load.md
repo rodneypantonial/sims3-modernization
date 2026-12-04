@@ -524,3 +524,50 @@ Log: `probe-out/queue/clouded-p2-rerun8-1204-2026-12-04-sv-clouded-p2-1152-ts3na
 Builds `native.clouded-p2f-1204` + `ts3fixes.clouded-p2j-1204` (kCloudedBorn, kCloudedVacant True), queue `clouded-p2-rerun9-1204`
 (SV only: BP still marks 0; `clearUserDirs` as rerun8). Open: whether the layer load next to the ponds gives exactly the vanilla
 count (rerun9 requires `pagein lot=0x0908001FDB5CDC40 ... census=equal`); the worth subtraction (3).
+
+## 17. Rerun9: 5 of 6 lots exact; script spawns on a born lot (WeatherStone) stay beside the layer (2026-12-04, triage, static)
+
+Log: `probe-out/queue/clouded-p2-rerun9-1204-2026-12-04-sv-clouded-p2-1241-ts3native.log`. Five marked lots page in with
+`census=equal` (pond lot `0x0908001FDB5CDC40` included: the layer next to the kept ponds gives exactly the vanilla count, §16 open
+point closed). FAIL: `status left 1 marks 1 ok 5 failed 2`, the sixth lot:
+`foreign lot=0xF57B0023FE0B9190 objects=1 classes WeatherStone` then `pagein ... why=must-load: near a household Sim rc=-7`, in both games.
+
+1. **The WeatherStone is a Seasons script spawn, not lot content** [verified, EA script]. Live-mode entry (`LiveModeState`, also the
+   intro tutorial) calls `Responder.TrySpawnWeatherStone` -> `WeatherStone.TrySpawnWeatherStone`: with Seasons installed and enabled,
+   outside travel worlds and the tutorial, when no stone exists, it creates one stone out of the world, picks a random community lot
+   (not a port), places it with `FindGoodLocation` near the lot position (routable, empty tiles preferred, grass/dirt/sand) and adds
+   it to the world (up to 10 lots tried). The mark runs before live mode (marked classes `PlantBoxwood,TreePalmDate`), so the vanilla
+   count never holds it; the stone landed on the born lot, whose layer was skipped, so FGL saw an empty lot.
+2. **The general mechanism**: the born skip leaves out only the lot's object layer. Everything on a born lot before its page-in was
+   therefore made by something else, in three kinds: (a) `Lot.EnsureLotObjects` placeholders (closed class set, §13: destroyed, the
+   layer brings its own), (b) terrain ponds (`LotPond`, §16: kept, in the vanilla count), (c) **any other object = made by script
+   after the load** (WeatherStone at live-mode entry; also anything a world-start or gameplay pass drops on a random lot, a Sim leaves
+   behind, and so on). There is no single EA pass to enumerate: the static sweep of every script DLL for code that creates an object
+   and adds it to the world on a lot it picks from `LotManager` (all EPs/SPs/store) finds 24 files, from rabbit holes and careers to
+   vehicles, so a class list would always miss one. The rule covers kind (c) by what it is, not by class: it stays beside the layer.
+3. **Fix (ts3fixes.clouded-p2k-1204)**, the -7 path (`CbClearEnsure`): when script sees every native object on the lot
+   (`CloudedCore.KeepBeside`: native count == placeholders + ponds + spawns; a native object whose script init has not run keeps -7
+   and a later retry), placeholders go, ponds and spawns stay, native is told to load next to all of them (`Mark` op 5 with ponds +
+   spawns), and the spawns' ids are kept for that lot's check (`cloudedborn: kept lot=.. spawns=N classes ..`). The check (`CbState`)
+   leaves kept spawns out of count, census and worth (worth minus their `Value`, as for the fruit: [inferred], a mismatch reads
+   `differs`). After the check (`CbSettleKept`): each kept spawn the layer now overlaps is moved by EA's `FindGoodLocationNearby`
+   from its own spot (ignoring itself; its `SamePosition` pass tests the current spot first [verified, EA script], so a free spawn
+   stays put); a spawn in use, slotted, a vehicle (may be a household car) or out of the world is never moved. A kept spawn whose
+   class the layer also brought (`CloudedCore.SpawnTwins`: a create-if-missing spawn the layer now duplicates) makes the page-in read
+   `differs` (fails closed, `kept-settle ... twins=N`). Household lots are never born and never reach this path.
+4. **Second game `objects=2 classes WeatherStone`**: native counted 2 objects, script saw one stone, at load before live mode. With
+   the fix this is `KeepBeside` false (native-only object, init pending): -7 once, then the backoff retry finds both visible
+   [inferred; rerun10 shows it]. Side note [verified, EA script]: `sInstance` is set only by `TrySpawnWeatherStone` and never on
+   load, so every live-mode entry after a save load can spawn another stone while the saved one stays (EA bug, no switch yet;
+   candidate: bind `sInstance` to a loaded stone in `OnStartup`).
+5. **The missing required lines were not the fix**: the repro stops at the first failed `mustMatch` (step 15, status after the
+   reload), so `roundtrip ...` and `counters ...` (step 16) never ran. `cloudedborn: npcpick lot` ran in game 1 but answered only to
+   the reflect call; `logRequire` reads ts3native.log (0 hits in every rerun so far), so `npcpick` now logs its line too.
+   `clouded: born pagein-native ... rc=0 ... left=[1-9]` was met only when a lot without fruit paged in first: native compares its
+   count right after the load, before script init, so every fruit lot reads -21 and the managed check decides (§13/§14). The
+   require now takes `rc=(0|-21)`.
+
+Builds `native.clouded-p2f-1204` (unchanged) + `ts3fixes.clouded-p2k-1204` (kCloudedBorn, kCloudedVacant True), queue
+`clouded-p2-rerun10-1204` (rerun9 + `pagein lot=0xF57B0023FE0B9190 ... census=equal`, `kept lot=`, forbid `twins=[1-9]`).
+Self-tests: `KeepBeside`, `SpawnTwins` (mutations `==` -> `>=` and `>` -> `>=` each FAIL). Open: the worth subtraction for kept
+spawns (3) and the game-2 native-only object (4).

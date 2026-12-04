@@ -15,7 +15,8 @@ namespace Ts3Fixes
         // 2 (2026-12-04): ScriptRefers rule, vacant homes later (policy flag), RectDist, ReloadPlan
         // 3 (2026-12-04): nine role-giver pin classes, service defaults ignored (ServiceDefaultIgnored), AllReasons
         // 4 (2026-12-04): WorldContentOnly (terrain ponds), ClassDiff
-        public const int kApiVersion = 4;
+        // 5 (2026-12-04): KeepBeside (script spawns stay beside the layer), SpawnTwins
+        public const int kApiVersion = 5;
 
         public const int kNo = 0, kYes = 1, kUnknown = -1;
 
@@ -217,6 +218,27 @@ namespace Ts3Fixes
         // a lot's LotPond objects from the lot's terrain ponds, outside the object layer the born skip leaves out (rerun8: 1-2
         // LotPond on each skipped pond lot, the vanilla count includes them), so they stay and the page-in loads the rest next to them.
         public static bool WorldContentOnly(int objects, int ensure, int ponds) { return objects > 0 && ensure >= 0 && ponds >= 0 && objects == ensure + ponds; }
+
+        // docs/370 §17: every other object on a born lot before its page-in was made by script after the load (the object layer is
+        // skipped), e.g. the Seasons WeatherStone that live-mode entry drops on a random community lot. It stays beside the layer
+        // and leaves the check. Only when script sees every native object (objects == ensure + ponds + spawns): a native-only
+        // object (script init not run yet) keeps the lot born until a later try.
+        public static bool KeepBeside(int objects, int ensure, int ponds, int spawns)
+        {
+            return objects > 0 && ensure >= 0 && ponds >= 0 && spawns >= 0 && objects == ensure + ponds + spawns;
+        }
+
+        // kept spawns of a class the layer also brought (lot classes after the page-in hold it more often than the kept list):
+        // a create-if-missing spawn the layer now duplicates; the page-in reads `differs` (fails closed)
+        public static int SpawnTwins(List<string> lotClasses, List<string> keptClasses)
+        {
+            Dictionary<string, int> lot = new Dictionary<string, int>(), kept = new Dictionary<string, int>();
+            foreach (string s in lotClasses) { int n; lot.TryGetValue(s, out n); lot[s] = n + 1; }
+            foreach (string s in keptClasses) { int n; kept.TryGetValue(s, out n); kept[s] = n + 1; }
+            int twins = 0;
+            foreach (KeyValuePair<string, int> e in kept) { int n; lot.TryGetValue(e.Key, out n); if (n > e.Value) twins++; }
+            return twins;
+        }
 
         // which classes differ between the mark and now (sorted multisets, full names): "missing A x2,B; extra C"; "" when equal
         public static string ClassDiff(List<string> mark, List<string> now)

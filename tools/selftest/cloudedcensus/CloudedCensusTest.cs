@@ -116,7 +116,7 @@ static class CloudedCensusTest
         Check(CloudedCore.ReloadPlan(100, 7, 100, 8, true) == CloudedCore.kPlanRefill, "plan time changed");
         Check(CloudedCore.ReloadPlan(0, 0, 0, 0, true) == CloudedCore.kPlanRefill, "plan unknown facts refill");
         Check(CloudedCore.ReloadPlan(100, 7, 100, 7, false) == CloudedCore.kPlanGone, "plan lot gone");
-        Check(CloudedCore.kApiVersion == 4, "api version 4");
+        Check(CloudedCore.kApiVersion == 5, "api version 5");
 
         // slack bank (P2 fill): light ticks deposit at most 8 ms, a heavy tick empties the positive bank, debt stays
         double bank = 0;
@@ -157,6 +157,16 @@ static class CloudedCensusTest
         Check(!CloudedCore.WorldContentOnly(3, 0, 2), "one object besides the ponds: foreign");
         Check(!CloudedCore.WorldContentOnly(0, 0, 0), "an empty lot is not world-content-only");
         Check(CloudedCore.WorldContentOnly(2, 2, 0) == CloudedCore.EnsureOnly(2, 2), "no ponds: same answer as EnsureOnly");
+        // docs/370 §17: script spawns (rerun9: WeatherStone on 0xF57B0023FE0B9190) stay beside the layer when script sees them all
+        Check(CloudedCore.KeepBeside(1, 0, 0, 1), "one WeatherStone (rerun9 game 1): kept, page in");
+        Check(!CloudedCore.KeepBeside(2, 0, 0, 1), "a native object script does not see yet (rerun9 game 2): stays born");
+        Check(CloudedCore.KeepBeside(5, 2, 2, 1), "placeholders, ponds and a spawn");
+        Check(!CloudedCore.KeepBeside(0, 0, 0, 0), "an empty lot needs no keep");
+        Check(CloudedCore.KeepBeside(3, 1, 2, 0) == CloudedCore.WorldContentOnly(3, 1, 2), "no spawns: same answer as WorldContentOnly");
+        List<string> kept = new List<string> { "G.WeatherStone" };
+        Check(CloudedCore.SpawnTwins(new List<string> { "G.PlantBoxwood", "G.TreePalmDate", "G.WeatherStone" }, kept) == 0, "stone of no layer class: no twin");
+        Check(CloudedCore.SpawnTwins(new List<string> { "G.WeatherStone", "G.PlantBoxwood", "G.WeatherStone" }, kept) == 1, "the layer brought the spawn's class too: twin");
+        Check(CloudedCore.SpawnTwins(new List<string> { "G.Chair" }, new List<string>()) == 0, "nothing kept: no twin");
         // class diff of a differing page-in (rerun8 -21: one Ingredient fewer)
         List<string> mk = new List<string> { "G.Ingredient", "G.Ingredient", "G.PlantBoxwood", "G.LotPond" };
         Check(CloudedCore.ClassDiff(mk, new List<string> { "G.Ingredient", "G.PlantBoxwood", "G.LotPond" }) == "missing Ingredient", "diff names the missing class");
