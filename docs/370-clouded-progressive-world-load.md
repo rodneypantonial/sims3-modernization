@@ -922,3 +922,17 @@ held (10 `arch-twins` lines, no `busy>=1`, no `differs` at any page-in). (§32 i
    mutations (snapshot only, `Max` instead of `Min`, no cap) each FAIL. Queues `clouded-p2-rerun20-1205` (SV) and
    `clouded-bp-rerun7-1205` (BP + IP) = rerun19 / rerun6 repinned to p2v (native p2h unchanged). Unproven: the identity of the
    native-only objects (a native lot-object dump would name them), and BP/IP on p2u/p2v (rerun6 had not run at this writing). NOT RUN.
+
+## 34. Rerun6 bp: the harness spawn skipped the only born lot as "has spawn" (2026-12-05, triage, built, not run)
+
+Evidence: `probe-out/queue/clouded-bp-rerun6-1205-2026-12-04-bp-clouded-p2u-2130-ts3native.log` (p2u). `hold left 3` is unchanged
+from rerun3; after npcpick and the fill 2, then 1 lot was born (forced 7), so the count is not a regression. The step failed:
+`spawn none placed (born 1) skips F5900032D8AD2250 has spawn` for 300 s. That lot was marked with `Stairsx6,PlantHedge,...` (15 objects),
+and `CbSpawns` counts every object that is no placeholder or pond, Stairs included; since §31 architecture is lot content, not a spawn.
+No `kept` or `foreign` line names the lot, so the answer came from architecture or lot objects, not a script spawn [inferred: the
+objects' classes were not logged].
+**Fix (ts3fixes.clouded-p2w-1205, `--on kCloudedBorn,kCloudedVacant`, builds.json read-back True/True):** `CbForceSpawn` ignores
+`CbArchObj` objects; a lot that holds a real script spawn answers `spawn lot=0x... class <X> existing left N` (the kept path is
+exercised by that object, and `kept lot= spawns=[1-9]` still has to fire in the log); otherwise it places the stone as before.
+Household lots stay skipped. Regex unchanged (it already matches); a regexCase for the `existing` line was added.
+Queue `clouded-bp-rerun8-1205` (BP + IP, NOT RUN). IP job of rerun6 was still running at write time (not read).
