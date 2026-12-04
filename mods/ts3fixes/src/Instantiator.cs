@@ -602,6 +602,7 @@ namespace Ts3Fixes
         [Tunable] public static bool kFamilyBathHh = true;  // familybathhh: the same for the active household
         [Tunable] public static bool kFamilyBathLog = false;  // familybathlog: one ts3native.log line per new answer
         [Tunable] public static bool kCloudedBorn = false;  // cloudedborn (docs/370 P2, CloudedBorn.cs): marks the skip list after a new game and fills born lots back in; needs ts3native [Clouded] Born=1
+        [Tunable] public static bool kCloudedDesimStub = false;  // unloaddesim (UnloadDesim.cs, docs/370 §42): non-household Sims blocking an unload are de-instantiated (seen: walk off first); needs kCloudedBorn
         [Tunable] public static bool kCloudedVacant = false;  // cloudedborn: vacant homes may be born too (loaded first by real estate, move-in, Edit Town); needs kCloudedBorn
         [Tunable] public static bool kCloudedWorldTypes = false;  // cloudedborn lever 3 (docs/370 §45, CloudedWorldTypes.cs): per-hook world-type rules instead of refusing every future-world lot; needs kCloudedBorn
         [Tunable] public static bool kCloudedCensus = false;  // cloudedcensus (docs/370): one log line per lot with its clouded-load must-load reason at world load; changes nothing
