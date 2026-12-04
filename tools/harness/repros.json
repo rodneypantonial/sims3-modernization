@@ -179359,6 +179359,7 @@
         "cmd": "et_lot_cycle",
         "args": {
           "cycles": 1,
+          "library": true,
           "stay": true,
           "prefix": "kc",
           "dwell_ticks": 60
