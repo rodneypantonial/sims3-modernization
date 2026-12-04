@@ -1,5 +1,5 @@
 {
-  "note": "docs/370 §42 Sim-blocked unload stub (gap F), NOT ARMED: Rodney arms it once the §42 gap list is closed. BP + IP, soft steps as clouded-all-gapbc-1205. Marks must rise above gapbc (BP 9, IP 24); round trip equal; household never touched (household-touched forbidden); a de-instantiated resident comes back through the destination page-in. Correctness only.",
+  "note": "SUPERSEDED by clouded-desim-gapf2-1205 (gap list closed). docs/370 §42 Sim-blocked unload stub (gap F), NOT ARMED: Rodney arms it once the §42 gap list is closed. BP + IP, soft steps as clouded-all-gapbc-1205. Marks must rise above gapbc (BP 9, IP 24); round trip equal; household never touched (household-touched forbidden); a de-instantiated resident comes back through the destination page-in. Correctness only.",
   "stopQueueOnFail": false,
   "agentPackage": "game-copy/ts3agent.package.m1203n",
   "regexCases": {
@@ -516,7 +516,7 @@
         "cloudedborn: mark replays world-builder data (unknown|none in world)": 0,
         "^ts3fixes: cloudedborn: arch-twins lot=0x[0-9A-F]{16} .* busy=[1-9]": 0,
         "^ts3fixes: cloudedborn: household-born lot=0x": 0,
-        "clouded-desim: household-touched": 1
+        "clouded-desim: household-touched": 0
       },
       "clearUserDirs": [
         "ts3native/lw/clouded/skip"
@@ -596,7 +596,7 @@
         "cloudedborn: mark replays world-builder data (unknown|none in world)": 0,
         "^ts3fixes: cloudedborn: arch-twins lot=0x[0-9A-F]{16} .* busy=[1-9]": 0,
         "^ts3fixes: cloudedborn: household-born lot=0x": 0,
-        "clouded-desim: household-touched": 1
+        "clouded-desim: household-touched": 0
       },
       "clearUserDirs": [
         "ts3native/lw/clouded/skip"

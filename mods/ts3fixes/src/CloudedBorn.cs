@@ -755,7 +755,8 @@ namespace Ts3Fixes
                 return r;
             }
             if (op == "roundtrip") return CbRoundTrip();
-            if (op == "desimhome") return UdHomeCheck();   // docs/370 ง42: a de-instantiated resident comes home (destination page-in)
+            if (op == "desimhome" || op == "desimhomepos") return UdHomeCheck(op == "desimhomepos");
+            if (op == "desimstate") return UdState();   // docs/370 ง42: fades by kind, inventory stashed / restored, beds released   // docs/370 ง42: a de-instantiated resident comes home (destination page-in)
             // harness (docs/370 ยง20): force the ยง17 script spawn on a still-born lot (EA's TrySpawnWeatherStone did not land on one in rerun12).
             // Same shape as EA's: an object made out of the world, placed with FindGoodLocation near a vacant community lot, added to the world.
             if (op == "spawn") return CbForceSpawn();

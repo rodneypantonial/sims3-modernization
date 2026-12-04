@@ -1,19 +1,25 @@
 # Handoff: gap F, Sim-blocked unload stub (2026-12-05)
 
 Branch `gaps/f-desim-stub-1205` (on `gaps/e-classifier-1205` fc55899ab), worktree `.claude/worktrees/gaps-f-1205`. Design and
-gap table: docs/370 §42. Build `ts3fixes.clouded-gapf-1205`, queue `clouded-desim-gapf-1205` (dry-run clean, NOT ARMED).
+gap table: docs/370 §42 (§42.1 table, §42.2 closure). Build `ts3fixes.clouded-gapf2-1205`, queue `clouded-desim-gapf2-1205`
+(supersedes `clouded-desim-gapf-1205`; dry-run clean, NOT ARMED).
 
-## Open (in order)
-1. **Re-cloud port (D10)**, separate commit on `feature/recloud-1204`: in `RecloudDecide`, before refusing on a Sim on the lot / a
-   Sim's `LotHome` / occupied (R4), call `ClearArea(lot, "recloud", false, out refs)` when `UdOn()`; lift those refusals only when it
-   returns true; R4's occupied fact still added for every NPC home when the switch is off. Mutation: drop the `UdOn()` gate -> the
-   R4 selftest case must fail. Needs `UnloadDesim.cs` + `UnloadDesimCore.cs` cherry-picked first.
-2. **docs/372 pointer (D11)** on `feature/street-cloud-1204` (file not on this branch): "Sim-blocked page-out of a street uses
-   docs/370 §42 `UnloadDesim.ClearArea` / `BeforeEnter`; no own de-sim code." Atlas tile page-out and paging: same note in the Atlas docs.
-3. D4: `SimDescription.Instantiate(Vector3 ..)` callers that put a Sim on a born lot by position (grep callers, hook the base overload with `LotManager.GetLotAtPoint`).
-4. D2 / D7 / D13 (docs/51 I-660-29, I-660-30): trace description-held lot references field by field; pets/horses.
-5. Then Rodney arms the queue.
+## Done (gapf2)
+- D2 / D13: bed owners released (EA `RelinquishOwnership`), resident inventory to the family inventory and back on re-instantiation.
+- D4: base `SimDescription.Instantiate(Vector3, ResourceKey, bool, bool)` hooked (page-in by point; EA `SendSimHome` path).
+- D7: odd Sims keep the area; babies / toddlers fade without Go Here. R8: EA pattern (`RoleManagerTask` -> `MakeSimGoHome`).
+- Area held until each touched Sim is destroyed (EA fade = one sim-minute alarm) or has left the lot.
+- D10: branch `gaps/f2-recloud-desim-1205` (worktree `.claude/worktrees/gaps-f2-1205`, off `feature/recloud-1204`): module
+  cherry-picked (3-way apply of 66299ffd5 code files, conflicts resolved), then the gapf2 module copied over; `RcFacts` sets
+  `DesimClear`, `RecloudDecide` lifts the NPC-home rules, `RecloudOut` calls `ClearArea`. Build `ts3fixes.recloud-rc1j-1204`,
+  queue `recloud-rc1j-1204` (NOT ARMED).
+- D11: docs/372 §7 pointer committed on `feature/street-cloud-1204` (054fbcf10).
+
+## Open
+1. Rodney arms `clouded-desim-gapf2-1205` and `recloud-rc1j-1204`.
+2. Merger: `UnloadDesim.cs` / `UnloadDesimCore.cs` are identical on both branches; `CbDiag` is defined on both (same line).
+3. docs/51 I-660-31..33 need runtime (soft steps `desimstate`, re-cloud refusal reasons).
 
 ## Notes
 - `IsPlayerSim` (not `HouseholdExempt`): de-instantiation is a fake/teleport class change, `HouseholdToo` never lifts it.
-- selftest: `tools/selftest/unloaddesim/run.ts` (+ `--mutate`: 7 mutations, all killed).
+- selftest: `tools/selftest/unloaddesim/run.ts` (+ `--mutate`); D10 cases + mutation in `tools/selftest/cloudedcensus/run.ts` (f2 branch).
