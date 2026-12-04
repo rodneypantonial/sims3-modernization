@@ -13,7 +13,7 @@ static class CloudedCensusTest
     {
         CloudedCore.LotFacts f = new CloudedCore.LotFacts();
         f.WorldLot = f.ActiveLot = f.HouseholdHome = f.HouseholdProperty = f.Houseboat = f.SimsOn = f.HouseholdNear = f.CameraNear = 0;
-        f.SimRefers = f.ScriptRefers = f.FutureWorld = f.Residential = f.Occupied = f.PurchasableVenue = f.TombOrShell = 0;
+        f.SimRefers = f.ScriptRefers = f.FutureWorld = f.Residential = f.Occupied = f.PurchasableVenue = f.UntaggedVenue = f.TombOrShell = 0;
         f.HouseholdKnown = 1; f.ObjectsScanned = 1; f.Objects = 120;
         return f;
     }
@@ -75,10 +75,10 @@ static class CloudedCensusTest
 
         // every single fact: unknown refuses, yes refuses with its own reason
         string[] names = { "ActiveLot", "HouseholdHome", "HouseholdProperty", "Houseboat", "SimsOn", "HouseholdNear", "CameraNear", "SimRefers",
-            "ScriptRefers", "FutureWorld", "Residential", "Occupied", "PurchasableVenue", "TombOrShell" };
+            "ScriptRefers", "FutureWorld", "Residential", "Occupied", "PurchasableVenue", "UntaggedVenue", "TombOrShell" };
         int[] reasons = { CloudedCore.kActive, CloudedCore.kHome, CloudedCore.kHouseholdProperty, CloudedCore.kHouseboat, CloudedCore.kSimsOn,
             CloudedCore.kHouseholdNear, CloudedCore.kCameraNear, CloudedCore.kSimRefers, CloudedCore.kScriptRefers, CloudedCore.kFutureWorld, CloudedCore.kResidential,
-            CloudedCore.kOccupied, CloudedCore.kPurchasable, CloudedCore.kTombOrShell };
+            CloudedCore.kOccupied, CloudedCore.kPurchasable, CloudedCore.kUntaggedVenue, CloudedCore.kTombOrShell };
         for (int i = 0; i < names.Length; i++)
         {
             foreach (int v in new int[] { 1, -1, 2 })
@@ -165,7 +165,7 @@ static class CloudedCensusTest
         Check(CloudedCore.ReloadPlan(100, 7, 100, 8, true) == CloudedCore.kPlanRefill, "plan time changed");
         Check(CloudedCore.ReloadPlan(0, 0, 0, 0, true) == CloudedCore.kPlanRefill, "plan unknown facts refill");
         Check(CloudedCore.ReloadPlan(100, 7, 100, 7, false) == CloudedCore.kPlanGone, "plan lot gone");
-        Check(CloudedCore.kApiVersion == 10, "api version 10");
+        Check(CloudedCore.kApiVersion == 11, "api version 11");
         // §31: architecture objects (Stairs, Pool) made before the page-in pair with the layer copy of the same class at the same spot
         {
             string St = "Sims3.Gameplay.Core.Stairs", Po = "Sims3.Gameplay.Pools.Pool";
