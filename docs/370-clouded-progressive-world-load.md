@@ -919,3 +919,25 @@ Selftest recloud 55 checks, mutation 11 (pick order ignores ranks) caught. Build
 `ts3fixes.recloud-rc1e-1204` (`--on kCloudedBorn,kCloudedVacant,kCloudedRecloud`, read back true); queue `recloud-rc1e-1204.json`,
 dry-run clean, NOT RUN, not armed. Open: the single facts walk in `RcOut` still blocks the sim thread ~1-3 s per re-cloud; a
 production trigger (not the harness) needs it cheaper or sliced.
+
+## 26. recloud-rc1e FAIL: the harness move found no lot free at that moment, rc1f (2026-12-05, triage)
+
+recloud-rc1e-1204 FAIL (9.1 min): `recloud-move` answered `recloud: move none placed (born baselines 6)`; in rc1d the same step
+moved `SoilAutoPlantLime` on `0x0908001F397A8970` [verified, logs]. Not a race with the fill: `born baselines 6` means all six born
+checks had passed and recorded their baseline (`RcBornPassed`) before the move, and `CloudedBornLeft` read 0 at 18:50:55, one second
+before it [verified, log]. Not the rc1e pick change: `RcMove` does not use `RcPick` / `PickOrder`, and the shared `RcWalk` holds only
+the lot-independent walks of one call, the same values the per-lot walks gave in rc1d [verified, source 612cb4cf0].
+
+Cause [inferred, not provable from rc1e's logs]: `RcMove` skipped every born lot silently. It needs, at the one moment of the call, the
+census equal to the baseline and `RecloudDecide` plus the object refusals to accept; several of those are live and short-lived (a Sim
+routing near the lot, an object in use, the household or selected Sim near). The game ran at normal speed for the fill, so one call
+can find all six refused; rc1d's call found one free. A hollow repro: the move under test never happened.
+
+Fix (rc1f, harness + a detector; fix behaviour unchanged): the `none placed` answer and a log line now name each born lot's skip
+reason (`skips <lot> census differs | <RecloudDecide reason> | object ...: in use | no free object placed (tried N)`); the repro
+step polls the op (`until` with the new `matches` condition, a regex on the answer, every 10 s, maxS 300, hollow text names the
+skips) until it places one object; a refused call changes nothing. `matches` is shared by repro.ts and repro-loop.ts (`condMet`),
+linted like `mustMatch` with `regexCases` (real rc1d / rc1e lines); repro-loop self-check covers it, mutation (`&&` to `||`) caught.
+Build `ts3fixes.recloud-rc1f-1204` (`--on kCloudedBorn,kCloudedVacant,kCloudedRecloud`), native unchanged (`native.recloud-rc1d-1204`);
+queue `recloud-rc1f-1204.json`, NOT RUN, not armed. Open: step 12 (`recloud`, no id) can still find the moved lot refused for a moment
+and page out another lot; the reasons in the log will show it.
