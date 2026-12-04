@@ -1,0 +1,361 @@
+// Offline clouded-load scan of installed worlds (docs/370 §39): per lot of every .world file, its kind, its object classes,
+// whether the current cloudedborn mark rules would let it be born, and which classes on would-born lots no rule covers yet
+// (not seen in a clouded run log, not a pin, not architecture or a replayed pin). Read only; no game run.
+//
+//   node tools/clouded-world-scan.ts [--game <TS3 install dir>] [--decomp <decompiled script dir>] [--seen <class list>]
+//        [--out docs/data/clouded-world-scan-1205.csv] [--worlds a.world,b.world]
+//   node tools/clouded-world-scan.ts --self-check        synthetic fixtures, no game data
+//
+// Formats [verified on file 2026-12-05, Sunset Valley + 13 other worlds; Atlas docs/063 for the object list]:
+//   object list 0x4D1A5589 (instance = lot id): u32 20, u32 1, u32 0x02DC343F, u32 K, K x 12 B, u32 M, M x (u32, u32 c,
+//     c x 12 B), lot block 32 B (+28: u32 section length), u32 count, then records: u64 id, u32 10, u32 n, n x u32 component
+//     hash, 3 x u16 key-table index. The first index starts the object's key block in the lot's key table.
+//   key table 0x05ED1226 group 0xF0B54D (same instance): u8 3, u16, u32 count, count x (u32 type, u32 group, u64 instance,
+//     u16). An object's block runs from its first index to the next larger first index in the list; its OBJK 0x02DC343F (or
+//     OBJD 0x319E4F1D, same instance) names the product, whose OBJK holds the "scriptClass" string.
+//   lot record 0xD063545B: u32 at length - 16 = lot type (0 residential, 1 community) [verified: 42 HouseName lots read 0,
+//     14 named venues read 1, Sunset Valley]. The commercial sub type (venue) is not in it [verified by value search]: rule 14
+//     (purchasable venue) cannot be told offline, so community lots without a pin read "venue?".
+//   script stream 0x06B981ED (Atlas lot-census parseStream layout): Household records, u64 mLotId at record offset 13
+//     [verified: 38 of 45 Sunset Valley households hit a lot id, 7 read 0 (no home)]. Occupied = a household's mLotId.
+// Mark rules applied (CloudedCore.Decide + CldPinOf + PinLifted, docs/370 §27/§30/§31, new game, kCloudedVacant on,
+// mark after EA's world-start steps): occupied home, future world, pins (rabbit hole, IUrnstone, IRoleGiver, unknown
+// assembly, pin classes by base walk; Counter/Bed/TV/ParkingSpace/MooringPost lifted, ObjectSpawner lifted off vacation and
+// future worlds, IHasWorldBuilderData lifted when the world holds a WorldBuilderDataObject), no objects. Sims on the lot,
+// refs, camera and household rules need a live game: at a new game they hit the occupied homes (docs/370 §12.4) [inferred].
+import assert from 'node:assert/strict';
+import { closeSync, existsSync, openSync, readdirSync, readFileSync, readSync, statSync, writeFileSync } from 'node:fs';
+import { basename, join, resolve } from 'node:path';
+import { parseArgs } from 'node:util';
+import { readIndex, refpack, type Entry } from './extract-assemblies.ts';
+import { fnv64 } from './dbpf.ts';
+
+const ROOT = resolve(import.meta.dirname, '..');
+const T_OBJLIST = 0x4d1a5589, T_REFS = 0x05ed1226, G_REFS = 0xf0b54d, T_LOT = 0xd063545b, T_OBJS = 0x06b981ed;
+const T_OBJK = 0x02dc343f, T_OBJD = 0x319e4f1d;
+
+// ---- DBPF --------------------------------------------------------------------------------------------------------
+// index of a package without reading its body (game packages are 0.1-1.8 GB)
+function packageIndex(path: string): { fd: number; e: Entry[] } {
+  const fd = openSync(path, 'r'), h = Buffer.alloc(96);
+  readSync(fd, h, 0, 96, 0);
+  const off = h.readUInt32LE(64), size = h.readUInt32LE(44), ib = Buffer.alloc(size);
+  readSync(fd, ib, 0, size, off);
+  const fake = Buffer.concat([h, ib]);
+  fake.writeUInt32LE(96, 64);
+  return { fd, e: readIndex(fake) };
+}
+const unpack = (raw: Buffer, e: Entry) => e.compressed === 0xffff ? refpack(raw) : raw;
+
+export function scriptClassOf(objk: Buffer): string | null {
+  const m = /scriptClass[\s\S]{1,8}?(Sims3\.[A-Za-z0-9_.+]+)/.exec(objk.toString('latin1'));
+  return m ? m[1] : null;
+}
+
+// Purchasable venue types (RealEstateData.IsPurchasableType reads the "RealEstate" XmlDbData table, not found by name or
+// by a <Venues> scan of every installed _XML resource). Taken from the in-game mark instead [verified, 2026-12-05]: of 253
+// lots the clouded runs refused (SV/BP/IP), the 46 refused as "purchasable venue type" decode to these sub types, and the 207
+// others never to one of them. Types in neither set read "venue?" (unknown until a mark line names them).
+export const PURCHASABLE = new Set(['kArtGallery', 'kBeach', 'kBigPark', 'kEP10_Resort', 'kEP3_CocktailLoungeAsian', 'kEP3_CocktailLoungeCelebrity',
+  'kEP3_CocktailLoungeVampire', 'kEP3_DanceClubLiveMusic', 'kEP3_DanceClubPool', 'kEP3_DanceClubRave', 'kEP3_DiveBarCriminal', 'kEP3_DiveBarIrish',
+  'kEP3_DiveBarSports', 'kFishingSpot', 'kGraveyard', 'kGym', 'kLibrary', 'kPool']);
+export const NOT_PURCHASABLE = new Set(['kCommercialUndefined', 'kEP10_Port', 'kHospital', 'kMisc_NoVisitors', 'kMisc_Visitors', 'kRestaurant', 'kSmallPark']);
+// enum member names in declaration order (decompiled SimIFace)
+function enumNames(decomp: string, name: string): string[] {
+  const src = readFileSync(join(decomp, 'SimIFace/Sims3.SimIFace', name + '.cs'), 'utf8');
+  return (/\{([^}]*)\}/.exec(src)?.[1] ?? '').split(',').map(s => s.trim()).filter(Boolean);
+}
+
+// lot type (0 residential, 1 community) right after the record's last string; from version 43 on the sub type follows
+// (CommercialLotSubType / ResidentialLotSubType). Found by the last length-prefixed UTF-16 string, since the fields before
+// it change with the record version (32 .. 69). null = no string found (fails closed).
+export function lotType(b: Buffer): { type: number; sub: number } | null {
+  for (let p = b.length - 8; p > b.length - 120 && p > 30; p--)
+    for (let n = 3; n < 80; n++) {
+      const s = p - 2 * n - 4; if (s < 0) break;
+      if (b.readUInt32LE(s) === n && /^[ -~]+$/.test(b.toString('utf16le', s + 4, p))) return { type: b.readUInt32LE(p), sub: b.readUInt16LE(0) >= 43 ? b.readUInt32LE(p + 4) : -1 };
+    }
+  return null;
+}
+
+// product instance -> script class, from every OBJK of the install (later packages win: EP / SP after base, delta after full)
+function productClasses(game: string): Map<bigint, string> {
+  const dirs = [join(game, 'GameData/Shared/Packages')];
+  for (const d of readdirSync(game)) if (/^(EP|SP)\d+$/.test(d)) dirs.push(join(game, d, 'GameData/Shared/Packages'));
+  const map = new Map<bigint, string>();
+  for (const dir of dirs) {
+    if (!existsSync(dir)) continue;
+    const files = readdirSync(dir).filter(f => /^(FullBuild|DeltaBuild)/i.test(f) && f.endsWith('.package')).sort((a, b) => (a.startsWith('Delta') ? 1 : 0) - (b.startsWith('Delta') ? 1 : 0));
+    for (const f of files) {
+      const { fd, e } = packageIndex(join(dir, f));
+      for (const x of e) if (x.type === T_OBJK) {
+        const raw = Buffer.alloc(x.fileSize); readSync(fd, raw, 0, x.fileSize, x.offset);
+        const c = scriptClassOf(unpack(raw, x));
+        if (c) map.set(x.inst, c);
+      }
+      closeSync(fd);
+    }
+  }
+  return map;
+}
+
+// ---- object list + key table -------------------------------------------------------------------------------------
+export function objectKeyStarts(b: Buffer): number[] {
+  if (b.readUInt32LE(0) !== 20 || b.readUInt32LE(8) !== T_OBJK) throw new Error('object list: header not version 20 / OBJK');
+  let p = 16 + b.readUInt32LE(12) * 12;
+  const M = b.readUInt32LE(p); p += 4;
+  for (let m = 0; m < M; m++) p += 8 + b.readUInt32LE(p + 4) * 12;
+  const sectionEnd = p + 32 + b.readUInt32LE(p + 28); p += 32;
+  const count = b.readUInt32LE(p);
+  // record heads: id != 0, u32 10, n 1..40 distinct hashes > 0xffff (a chance match inside a record fails the count check)
+  const starts: number[] = [];
+  for (let q = p + 4; q + 20 <= sectionEnd && starts.length < count; q++) {
+    if (b.readUInt32LE(q + 8) !== 10 || b.readBigUInt64LE(q) === 0n) continue;
+    const n = b.readUInt32LE(q + 12);
+    if (n < 1 || n > 40 || q + 16 + 4 * n + 6 > sectionEnd) continue;
+    const hs = Array.from({ length: n }, (_, i) => b.readUInt32LE(q + 16 + 4 * i));
+    if (!hs.every(h => h > 0xffff) || new Set(hs).size !== n) continue;
+    starts.push(b.readUInt16LE(q + 16 + 4 * n));
+    q += 15 + 4 * n;
+  }
+  if (starts.length !== count) throw new Error(`object list: ${starts.length} record heads for a count of ${count}`);
+  return starts;
+}
+
+export function keyTable(b: Buffer): { type: number; inst: bigint }[] {
+  if (b[0] !== 3) throw new Error(`key table: version ${b[0]} not decoded`);   // version 2 only in the SWE7 test world
+  const n = b.readUInt32LE(3);
+  if (7 + n * 18 > b.length) throw new Error(`key table: ${n} entries do not fit ${b.length} bytes`);
+  return Array.from({ length: n }, (_, i) => ({ type: b.readUInt32LE(7 + i * 18), inst: b.readBigUInt64LE(7 + i * 18 + 8) }));
+}
+
+// script class per object (null = no product key in its block, e.g. a bare decor piece)
+export function objectClasses(list: Buffer, refs: Buffer, product: Map<bigint, string>): (string | null)[] {
+  const starts = objectKeyStarts(list), keys = keyTable(refs);
+  const sorted = [...new Set(starts)].sort((a, b) => a - b);
+  return starts.map(s => {
+    const end = sorted.find(x => x > s) ?? keys.length;
+    let cls: string | null = null;
+    for (let i = s; i < end && i < keys.length; i++)
+      if (keys[i].type === T_OBJK || keys[i].type === T_OBJD) { cls = product.get(keys[i].inst) ?? cls ?? `?product ${keys[i].inst.toString(16)}`; if (keys[i].type === T_OBJK) break; }
+    return cls;
+  });
+}
+
+// ---- class hierarchy (decompiled script sources: one file per type, ILSpy lists every interface) -------------------
+export type ClassInfo = { full: string; asm: string; base: string | null; ifaces: string[]; hook: boolean };
+const HOOK = /PostWorldLoadFixup|OnWorldLoadFinished|PostWorldInit|OnPostWorldLoad|WorldLoadFixup|PostLoadFixup|OnStartupApp/;
+export function parseClassFile(src: string, asm: string): ClassInfo | null {
+  const ns = /^namespace ([\w.]+);/m.exec(src)?.[1] ?? '';
+  const m = /^(?:public |internal )?(?:abstract |sealed |static )*(?:partial )?class (\w+)(?:<[^>]*>)?(?: : ([^\r\n{]+))?/m.exec(src);
+  if (!m) return null;
+  const list = (m[2] ?? '').split(',').map(s => s.trim().replace(/<.*$/, '').split('.').pop()!).filter(Boolean);
+  const base = list.length && !/^I[A-Z]/.test(list[0]) ? list[0] : null;
+  return { full: ns ? `${ns}.${m[1]}` : m[1], asm, base, ifaces: list.filter(s => /^I[A-Z]/.test(s)), hook: HOOK.test(src) };
+}
+export class Hierarchy {
+  byFull = new Map<string, ClassInfo>(); bySimple = new Map<string, ClassInfo>();
+  add(c: ClassInfo) { this.byFull.set(c.full, c); const s = c.full.split('.').pop()!; if (!this.bySimple.has(s) || c.asm !== 'UI') this.bySimple.set(s, c); }
+  static load(dir: string): Hierarchy {
+    const h = new Hierarchy();
+    const walk = (d: string, asm: string) => { for (const f of readdirSync(d)) { const p = join(d, f); if (statSync(p).isDirectory()) walk(p, asm); else if (f.endsWith('.cs')) { const c = parseClassFile(readFileSync(p, 'utf8'), asm); if (c) h.add(c); } } };
+    for (const asm of readdirSync(dir)) if (statSync(join(dir, asm)).isDirectory()) walk(join(dir, asm), asm);
+    return h;
+  }
+  // nested classes (A+B) resolve to their outer file only for the assembly; their chain is unknown
+  info(full: string) { return this.byFull.get(full.replace(/\+.*$/, '')) ?? null; }
+  chain(full: string): ClassInfo[] {
+    const out: ClassInfo[] = []; let c = this.info(full);
+    while (c && out.length < 40 && !out.includes(c)) { out.push(c); c = c.base ? this.bySimple.get(c.base) ?? null : null; }
+    return out;
+  }
+  is(full: string, simple: string) { return this.chain(full).some(c => c.full.endsWith('.' + simple) || c.ifaces.includes(simple)); }
+}
+
+// ---- mark rules (CloudedCensus.CldPinOf + CloudedCore.PinClass / PinLifted) -----------------------------------------
+export const PIN_CLASSES = new Set(['Bed', 'Crib', 'Counter', 'BarProfessional', 'PoolBar', 'DigitalFishTank', 'FishTank',
+  'HoloGraphicPlantObject', 'StereoCommunity', 'TV', 'HorseJump', 'MinorPetBirdLarge', 'BuffetTable', 'TimePortal', 'VelvetRopes',
+  'ClothingPedestal', 'KeystonePanel', 'TombRoomMarker', 'ObjectSpawner', 'BuyModeSuite', 'SeasonalLotMarker', 'TreasureSpawnPoint',
+  'TubeElevator', 'ElevatorInterior', 'Scrap', 'BikeRack', 'MooringPost', 'ParkingSpace', 'Vehicle', 'PublicRoomMarker',
+  'BuildableShell', 'Houseboat', 'Gangway', 'Piano', 'ShoppingRegister', 'BaristaBar', 'ShowStage', 'FutureFoodSynthesizer',
+  'StylingStation', 'TattooChair', 'KissingBooth', 'BotShopRegister']);
+const GAMEPLAY = new Set(['Sims3GameplaySystems', 'Sims3GameplayObjects', 'Sims3StoreObjects']);
+export function pinLifted(key: string, wbKnown: boolean, spawnerQuiet: boolean) {
+  return key === 'world builder data' ? wbKnown : ['Counter', 'Bed', 'TV', 'ParkingSpace', 'MooringPost'].includes(key) || (key === 'ObjectSpawner' && spawnerQuiet);
+}
+export function pinOf(h: Hierarchy, cls: string, wbKnown: boolean, spawnerQuiet: boolean): string | null {
+  const ch = h.chain(cls);
+  if (!ch.length) return null;   // unknown class: not a pin by itself; reported as uncovered
+  const has = (s: string) => ch.some(c => c.full.endsWith('.' + s) || c.ifaces.includes(s));
+  if (has('RabbitHole')) return 'rabbit hole';
+  if (has('IUrnstone')) return 'urnstone';
+  if (has('IHasWorldBuilderData') && !wbKnown) return 'world builder data';
+  if (has('IRoleGiver')) return 'role giver';
+  if (!GAMEPLAY.has(ch[0].asm)) return 'unknown scope ' + cls;
+  for (const c of ch) { const s = c.full.split('.').pop()!; if (PIN_CLASSES.has(s)) return pinLifted(s, wbKnown, spawnerQuiet) ? null : s; }
+  return null;
+}
+// handled without a log sighting: architecture made by the lot managers (§31), replayed pins (§27), data objects, ponds (§16)
+const HANDLED = ['Stairs', 'Pool', 'WorldBuilderDataObject', 'LotPond', 'Counter', 'Bed', 'TV', 'ParkingSpace', 'MooringPost', 'ObjectSpawner'];
+export function covered(h: Hierarchy, cls: string, seen: Set<string>) {
+  const simple = cls.split(/[.+]/).pop()!;   // nested classes (A+B) by their own name
+  return seen.has(simple) || HANDLED.includes(simple) || h.chain(cls).some(c => HANDLED.includes(c.full.split('.').pop()!));
+}
+// why a class needs gaps A's look: world-start hook in its chain, lives off-lot, world-builder data, spawner-like
+export function flags(h: Hierarchy, cls: string): string {
+  const ch = h.chain(cls), f: string[] = [];
+  if (!ch.length) f.push('class not found');
+  if (ch.some(c => c.hook)) f.push('world-start hook');
+  if (ch.some(c => c.ifaces.includes('ICanExistNotOnLot'))) f.push('off-lot');
+  if (ch.some(c => c.ifaces.includes('IHasWorldBuilderData'))) f.push('wb data');
+  if (ch.some(c => /Spawn|Manager/.test(c.full.split('.').pop()!) || c.ifaces.some(i => /Spawn/.test(i)))) f.push('spawn/manager');
+  return f.join('+');
+}
+
+export function family(h: Hierarchy, cls: string): string {
+  const ch = h.chain(cls), i = ch.findIndex(c => /.(GameObject|ScriptObject)$/.test(c.full));
+  return (i > 0 ? ch[i - 1] : ch[ch.length - 1] ?? { full: cls }).full.split(/[.+]/).pop()!;
+}
+
+// ---- world --------------------------------------------------------------------------------------------------------
+export type LotRow = { world: string; lot: string; kind: string; venue: string; objects: number; born: 'yes' | 'no' | 'venue?'; reason: string; uncovered: Map<string, number> };
+const VACATION = /^(China|Egypt|France).world$/i, FUTURE = /^(Oasis Landing|GPE8_Future).world$/i;
+export type Tuning = { commercial: string[]; residential: string[] };
+const last = (c: string) => c.split(/[.+]/).pop()!;
+
+export function scanWorld(file: string, product: Map<bigint, string>, h: Hierarchy, seen: Set<string>, occupied: Set<bigint> | null, tn: Tuning): LotRow[] {
+  const w = readFileSync(file), e = readIndex(w), name = basename(file);
+  const body = (x: Entry) => unpack(w.subarray(x.offset, x.offset + x.fileSize), x);
+  const lists = new Map(e.filter(x => x.type === T_OBJLIST).map(x => [x.inst, x]));
+  const refs = new Map(e.filter(x => x.type === T_REFS && x.group === G_REFS).map(x => [x.inst, x]));
+  const lots = e.filter(x => x.type === T_LOT);
+  const cache = new Map<bigint, (string | null)[] | null>();
+  const classesOf = (inst: bigint): (string | null)[] | null => {
+    if (!cache.has(inst)) { const l = lists.get(inst), r = refs.get(inst); let v: (string | null)[] | null; try { v = l && r ? objectClasses(body(l), body(r), product) : []; } catch { v = null; } cache.set(inst, v); }
+    return cache.get(inst)!;
+  };
+  // EA's StartupComplete sees HasData when any data object exists (lot or layer list): the mark then lifts the wb pin
+  const wbKnown = [...lists.keys()].some(i => (classesOf(i) ?? []).some(c => c !== null && last(c) === 'WorldBuilderDataObject'));
+  const future = FUTURE.test(name), spawnerQuiet = !VACATION.test(name) && !future;
+  return lots.map(x => {
+    const lt = lotType(body(x)), all = classesOf(x.inst), cls = (all ?? []).filter((c): c is string => !!c);
+    const has = (s: string) => cls.some(c => h.is(c, s));
+    const venue = !lt ? '?' : lt.sub < 0 ? '' : lt.type === 1 ? tn.commercial[lt.sub] ?? `sub ${lt.sub}` : lt.sub ? tn.residential[lt.sub] ?? `sub ${lt.sub}` : '';
+    const kind = all === null ? 'not decoded' : has('Houseboat') ? 'houseboat' : has('Gangway') || has('MooringPost') ? 'dock'
+      : venue === 'kEP9_Apartment' || has('BuildableShell') || has('ElevatorInterior') ? 'apartment' : has('RabbitHole') ? 'rabbit hole'
+      : !cls.length ? 'empty' : !lt ? 'lot type ?' : lt.type === 0 ? 'residential' : lt.type === 1 ? 'community' : `type ${lt.type}`;
+    const pins = [...new Set(cls.map(c => pinOf(h, c, wbKnown, spawnerQuiet)).filter(Boolean))] as string[];
+    const occ = occupied === null ? null : occupied.has(x.inst);
+    // CloudedCore.Decide order for the facts a file holds; Sims-on / refs / camera follow the occupied homes at a new game
+    const reason = all === null ? 'object list not decoded' : !lt ? 'lot type not decoded' : occ === null ? 'occupancy unknown'
+      : occ ? 'household lives here' : future ? 'future world' : lt.type === 1 && PURCHASABLE.has(venue) ? 'purchasable venue type'
+      : venue === 'kEP9_Apartment' || has('TombRoomMarker') ? 'tomb room or apartment shell' : pins.length ? 'pins: ' + pins.join(',')
+      : !cls.length ? 'no objects' : lt.type === 1 && lt.sub < 0 ? 'community: venue type not in this record version'
+      : lt.type === 1 && !NOT_PURCHASABLE.has(venue) ? 'community: purchasable not known for ' + venue : '';
+    const born = reason === '' ? 'yes' : reason.startsWith('community') ? 'venue?' : 'no';
+    const uncovered = new Map<string, number>();
+    if (born !== 'no') for (const c of cls) if (!covered(h, c, seen)) uncovered.set(c, (uncovered.get(c) ?? 0) + 1);
+    return { world: name, lot: '0x' + x.inst.toString(16).toUpperCase().padStart(16, '0'), kind, venue, objects: cls.length, born, reason, uncovered };
+  });
+}
+
+// Household mLotId values of a world's script stream, through the Atlas parser when its checkout is next to this repo
+async function occupiedLots(w: Buffer, atlas: string | null): Promise<Set<bigint> | null> {
+  if (!atlas) return null;
+  const e = readIndex(w), o = e.find(x => x.type === T_OBJS);
+  if (!o) return new Set();
+  const { parseStream, className } = await import(new URL('file:///' + join(atlas, 'tools/lot-census.ts').replace(/\\/g, '/')).href);
+  const s = parseStream(unpack(w.subarray(o.offset, o.offset + o.fileSize), o)), out = new Set<bigint>();
+  for (let r = 0; r < s.n; r++) if (className(s, r) === 'Sims3.Gameplay.CAS.Household') { const v = s.u64(r, 13); if (v) out.add(v); }
+  return out;
+}
+
+// ---- self-check ---------------------------------------------------------------------------------------------------
+export function selfCheck() {
+  // object list with 3 records (key starts 0, 3, 0) and a key table of 5 entries
+  const rec = (id: bigint, start: number) => { const b = Buffer.alloc(16 + 8 + 6); b.writeBigUInt64LE(id, 0); b.writeUInt32LE(10, 8); b.writeUInt32LE(2, 12); b.writeUInt32LE(0x54cb7ebb, 16); b.writeUInt32LE(0x23177498, 20); b.writeUInt16LE(start, 24); return b; };
+  const recs = Buffer.concat([rec(1n, 0), rec(2n, 3), rec(3n, 0)]);
+  const head = Buffer.alloc(24); head.writeUInt32LE(20, 0); head.writeUInt32LE(1, 4); head.writeUInt32LE(T_OBJK, 8); head.writeUInt32LE(0, 12); head.writeUInt32LE(0, 16);
+  const block = Buffer.alloc(32); block.writeUInt32LE(4 + recs.length, 28);
+  const cnt = Buffer.alloc(4); cnt.writeUInt32LE(3);
+  const list = Buffer.concat([head.subarray(0, 20), block, cnt, recs]);
+  assert.deepEqual(objectKeyStarts(list), [0, 3, 0]);
+  const keys = [[0x736884f1, 9n], [T_OBJD, 0x50n], [T_OBJK, 0x50n], [0x01661233, 7n], [T_OBJD, 0x60n]];
+  const refs = Buffer.alloc(7 + keys.length * 18); refs[0] = 3; refs.writeUInt32LE(keys.length, 3);
+  keys.forEach(([t, i], k) => { refs.writeUInt32LE(Number(t), 7 + k * 18); refs.writeBigUInt64LE(i as bigint, 7 + k * 18 + 8); });
+  const product = new Map([[0x50n, 'Sims3.Gameplay.Objects.A.Lamp'], [0x60n, 'Sims3.Gameplay.Objects.B.Bunk']]);
+  assert.deepEqual(objectClasses(list, refs, product), ['Sims3.Gameplay.Objects.A.Lamp', 'Sims3.Gameplay.Objects.B.Bunk', 'Sims3.Gameplay.Objects.A.Lamp']);
+  // a count that does not match the heads is refused
+  const bad = Buffer.from(list); bad.writeUInt32LE(4, 52); assert.throws(() => objectKeyStarts(bad));
+  assert.equal(scriptClassOf(Buffer.from('\x00modelKey\x00scriptClass\x05\x00\x00Sims3.Gameplay.Objects.Beds.BedDouble\x00')), 'Sims3.Gameplay.Objects.Beds.BedDouble');
+  // lot type after the last string; sub type only from record version 43 on
+  const lotRec = (ver: number, tail: number[]) => { const str = Buffer.from('World/X/HouseName:abc', 'utf16le'), n = Buffer.alloc(4), v = Buffer.alloc(40); v.writeUInt16LE(ver); n.writeUInt32LE(str.length / 2);
+    return Buffer.concat([v, n, str, Buffer.from(Uint32Array.from(tail).buffer)]); };
+  assert.deepEqual(lotType(lotRec(43, [1, 15, 0, 0, 0, 0, 0])), { type: 1, sub: 15 });
+  assert.deepEqual(lotType(lotRec(32, [1, 0, 0, 0])), { type: 1, sub: -1 });
+  assert.equal(lotType(Buffer.alloc(80)), null);
+  // hierarchy + rules
+  const h = new Hierarchy();
+  const add = (src: string, asm = 'Sims3GameplayObjects') => h.add(parseClassFile(src, asm)!);
+  add('namespace Sims3.Gameplay.Abstracts;\npublic class GameObject : ScriptObject, IGameObject\n{', 'Sims3GameplaySystems');
+  add('namespace Sims3.Gameplay.Objects.Beds;\npublic class Bed : GameObject, IHasWorldBuilderData\n{ void PostLoadFixup() {} }');
+  add('namespace Sims3.Gameplay.Objects.Beds;\npublic class Bunk : Bed, IHasWorldBuilderData\n{');
+  add('namespace Sims3.Gameplay.Objects.Beds;\npublic class Crib : Bed\n{');
+  add('namespace Sims3.Gameplay.Objects.A;\npublic class Lamp : GameObject, IGameObject\n{');
+  add('namespace Sims3.Gameplay.Objects.A;\npublic class Hut : RabbitHole\n{');
+  add('namespace Sims3.Gameplay.Objects.A;\npublic abstract class RabbitHole : GameObject\n{');
+  add('namespace Sims3.Gameplay.Objects.A;\npublic class Barista : GameObject, IRoleGiver\n{');
+  add('namespace Sims3.Gameplay.Objects.A;\npublic class Stairs : GameObject\n{');
+  add('namespace Sims3.Gameplay.Objects.A;\npublic class StairsSpiral : Stairs\n{');
+  assert.equal(pinOf(h, 'Sims3.Gameplay.Objects.Beds.Bunk', true, true), null);          // Bed lifted, wb known
+  assert.equal(pinOf(h, 'Sims3.Gameplay.Objects.Beds.Bunk', false, true), 'world builder data');
+  assert.equal(pinOf(h, 'Sims3.Gameplay.Objects.Beds.Crib', true, true), 'Crib');         // subclass on the pin list still pins
+  assert.equal(pinOf(h, 'Sims3.Gameplay.Objects.A.Hut', true, true), 'rabbit hole');
+  assert.equal(pinOf(h, 'Sims3.Gameplay.Objects.A.Barista', true, true), 'role giver');
+  assert.equal(pinOf(h, 'Sims3.Gameplay.Objects.A.Lamp', true, true), null);
+  assert.equal(covered(h, 'Sims3.Gameplay.Objects.A.StairsSpiral', new Set()), true);    // architecture by base walk
+  assert.equal(covered(h, 'Sims3.Gameplay.Objects.A.Lamp', new Set()), false);
+  assert.equal(covered(h, 'Sims3.Gameplay.Objects.A.Lamp', new Set(['Lamp'])), true);
+  assert.equal(flags(h, 'Sims3.Gameplay.Objects.Beds.Bunk'), 'world-start hook+wb data');
+  assert.equal(flags(h, 'Sims3.Gameplay.Objects.Z.Missing'), 'class not found');
+  console.log('clouded-world-scan self-check ok');
+}
+
+// ---- main ---------------------------------------------------------------------------------------------------------
+if (import.meta.main) {
+  const { values: a } = parseArgs({ options: { 'self-check': { type: 'boolean' }, game: { type: 'string' }, decomp: { type: 'string' }, seen: { type: 'string' },
+    out: { type: 'string' }, worlds: { type: 'string' }, atlas: { type: 'string' } } });
+  if (a['self-check']) { selfCheck(); process.exit(0); }
+  const game = a.game ?? 'C:/Program Files (x86)/Steam/steamapps/common/The Sims 3';
+  const decomp = a.decomp ?? join(ROOT, 'game-copy/decompiled');
+  const atlas = a.atlas ?? (existsSync(join(ROOT, '../boundless-atlas/tools/lot-census.ts')) ? join(ROOT, '../boundless-atlas') : null);
+  const seen = new Set(existsSync(a.seen ?? '') ? readFileSync(a.seen!, 'utf8').split(/\r?\n/).filter(Boolean) : []);
+  const files: string[] = [];
+  for (const d of ['', ...readdirSync(game).filter(d => /^(EP|SP)\d+$/.test(d))]) {
+    const wd = join(game, d, 'GameData/Shared/NonPackaged/Worlds');
+    if (existsSync(wd)) for (const f of readdirSync(wd)) if (f.endsWith('.world') && (!a.worlds || a.worlds.split(',').includes(f))) files.push(join(wd, f));
+  }
+  const t0 = Date.now(), h = Hierarchy.load(decomp), product = productClasses(game);
+  const tn: Tuning = { commercial: enumNames(decomp, 'CommercialLotSubType'), residential: enumNames(decomp, 'ResidentialLotSubType') };
+  console.log(`classes ${h.byFull.size}, products ${product.size}, worlds ${files.length}, seen ${seen.size}, atlas ${atlas ? 'yes' : 'no'} (${Date.now() - t0} ms)`);
+  const rows: LotRow[] = [];
+  for (const f of files) rows.push(...scanWorld(f, product, h, seen, await occupiedLots(readFileSync(f), atlas), tn));
+  const esc = (s: string) => /[",]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+  const csv = ['world,lot,kind,venue,objects,would_born,reason,uncovered_classes'].concat(rows.map(r => [r.world, r.lot, r.kind, r.venue, r.objects, r.born, r.reason,
+    [...r.uncovered].sort((x, y) => y[1] - x[1]).map(([c, n]) => `${c.split('.').pop()}x${n}`).join(';')].map(v => esc(String(v))).join(','))).join('\n') + '\n';
+  if (a.out) writeFileSync(a.out, csv);
+  // summary per world + ranked uncovered classes (lots, objects, flags)
+  const agg = new Map<string, { lots: number; objs: number; worlds: Set<string> }>();
+  const seenFam = new Set([...seen].map(c => h.bySimple.get(c)).filter(Boolean).map(c => family(h, c!.full)));
+  for (const w of [...new Set(rows.map(r => r.world))]) {
+    const rs = rows.filter(r => r.world === w), by = (k: string) => rs.filter(r => r.born === k).length;
+    const kinds = new Map<string, number>(); rs.forEach(r => kinds.set(r.kind, (kinds.get(r.kind) ?? 0) + 1));
+    const unc = new Map<string, number>(); rs.forEach(r => r.uncovered.forEach((n, c) => unc.set(c, (unc.get(c) ?? 0) + 1)));
+    console.log(`WORLD ${w} | lots ${rs.length} | born yes ${by('yes')} venue? ${by('venue?')} no ${by('no')} | kinds ${[...kinds].map(([k, n]) => `${k} ${n}`).join(', ')} | uncovered classes ${unc.size}: ${[...unc].sort((x, y) => y[1] - x[1]).slice(0, 6).map(([c, n]) => `${c.split('.').pop()} ${n}`).join(', ')}`);
+    rs.forEach(r => r.uncovered.forEach((n, c) => { const v = agg.get(c) ?? { lots: 0, objs: 0, worlds: new Set() }; v.lots++; v.objs += n; v.worlds.add(w.replace('.world', '')); agg.set(c, v); }));
+  }
+  const risky = [...agg].filter(([c]) => !seenFam.has(family(h, c)) || flags(h, c));
+  console.log(`UNCOVERED ${agg.size} classes; new family or flagged ${risky.length}; seen families ${seenFam.size}`);
+  for (const [c, v] of risky.sort((x, y) => y[1].lots - x[1].lots).slice(0, Number(process.env.SCAN_TOP ?? 60)))
+    console.log(`CLASS ${c} | lots ${v.lots} | objects ${v.objs} | worlds ${[...v.worlds].join('/')} | family ${family(h, c)}${seenFam.has(family(h, c)) ? ' (seen)' : ' (new)'} | ${flags(h, c) || '-'}`);
+}

@@ -1,0 +1,938 @@
+world,lot,kind,venue,objects,would_born,reason,uncovered_classes
+GPE8_Future.world,0x6C11002992EB16F0,empty,?,0,no,lot type not decoded,
+GPE8_Future.world,0x6C110028E5F5A880,rabbit hole,?,1,no,lot type not decoded,
+GPE8_Future.world,0x6C110028E5F5A890,rabbit hole,?,1,no,lot type not decoded,
+GPE8_Future.world,0x6C110028E5F5A8A0,rabbit hole,?,1,no,lot type not decoded,
+GPE8_Future.world,0x6C110028E5F5A8B0,rabbit hole,?,1,no,lot type not decoded,
+GPE8_Future.world,0x6C110028E5F5A8C0,rabbit hole,?,1,no,lot type not decoded,
+GPE8_Future.world,0x6C110028E5F5A8D0,rabbit hole,?,1,no,lot type not decoded,
+GPE8_Future.world,0x6C110028E5F5A8E0,rabbit hole,?,1,no,lot type not decoded,
+GPE8_Future.world,0x6C110028E5F5A8F0,rabbit hole,?,1,no,lot type not decoded,
+GPE8_Future.world,0x6C110028E5F5A900,rabbit hole,?,1,no,lot type not decoded,
+GPE8_Future.world,0x6C110028E5F5A910,rabbit hole,?,1,no,lot type not decoded,
+GPE8_Future.world,0x6C110028E5F5A920,rabbit hole,?,1,no,lot type not decoded,
+GPE8_Future.world,0x6C110028E5F5A930,rabbit hole,?,1,no,lot type not decoded,
+GPE8_Future.world,0x6C110028E5F5A950,rabbit hole,?,1,no,lot type not decoded,
+GPE8_Future.world,0x6C110028E5F5A960,rabbit hole,?,1,no,lot type not decoded,
+GPE8_Future.world,0x6C110028E5F5A970,rabbit hole,?,1,no,lot type not decoded,
+GPE8_Future.world,0x6C110028E5F5A980,rabbit hole,?,4,no,lot type not decoded,
+GPE8_Future.world,0x6C110028E5F5A990,empty,?,0,no,lot type not decoded,
+GPE8_Future.world,0x6C110028E5F5A9C0,residential,,50,no,household lives here,
+GPE8_Future.world,0x6C110028E5F5A9D0,residential,,50,no,household lives here,
+GPE8_Future.world,0x9F63003C7AF09980,empty,?,0,no,lot type not decoded,
+GPE8_Future.world,0x6C110028E5F5A9E0,residential,,89,no,household lives here,
+GPE8_Future.world,0x6C110028E5F5A9F0,residential,,89,no,household lives here,
+GPE8_Future.world,0x6C110028E5F5AA10,residential,,26,no,household lives here,
+GPE8_Future.world,0x6C110028E5F5AA20,residential,,30,no,household lives here,
+GPE8_Future.world,0x6C110028E5F5AA30,residential,kEP1_Residential_TownieOnly,64,no,future world,
+GPE8_Future.world,0x6C110028E5F5AA40,residential,,69,no,household lives here,
+GPE8_Future.world,0x6C11002917AC3A60,empty,?,0,no,lot type not decoded,
+GPE8_Future.world,0x29BC00547443E170,lot type ?,?,137,no,lot type not decoded,
+GPE8_Future.world,0x29BC00547443E180,lot type ?,?,85,no,lot type not decoded,
+GPE8_Future.world,0x29BC00547443E190,residential,,30,no,future world,
+Sunset Valley.world,0x6C11001B1FD9D1B0,residential,,30,no,household lives here,
+Sunset Valley.world,0x0908001D21C2C960,community,,14,venue?,community: venue type not in this record version,FishingSpawner7x1
+Sunset Valley.world,0x090800218A79BDF0,community,,9,venue?,community: venue type not in this record version,
+Sunset Valley.world,0x0908002170D57180,community,,71,no,pins: world builder data,
+Sunset Valley.world,0x6C11001A7E037850,residential,,1,yes,,
+Sunset Valley.world,0x6C11001D6BAE29A0,residential,,125,no,household lives here,
+Sunset Valley.world,0x6C11001A7D98EA10,residential,,69,no,household lives here,
+Sunset Valley.world,0x6C1100205ACAE180,residential,,1,yes,,
+Sunset Valley.world,0x0908001DD57AED50,community,,11,no,pins: world builder data,
+Sunset Valley.world,0x6C11001D9B59B580,residential,,84,no,pins: world builder data,
+Sunset Valley.world,0x6C11001E9341C330,residential,,59,no,"pins: world builder data,BikeRack",
+Sunset Valley.world,0x6C11001EA465DAA0,rabbit hole,,11,no,"pins: rabbit hole,BikeRack,world builder data",
+Sunset Valley.world,0x6C1100229223EE50,rabbit hole,,12,no,"pins: rabbit hole,BikeRack",
+Sunset Valley.world,0x6C1100229223EE60,rabbit hole,,3,no,pins: rabbit hole,
+Sunset Valley.world,0x6C11001B182E9ED0,community,,19,no,pins: world builder data,
+Sunset Valley.world,0x6C11001BA7277E30,residential,,65,no,household lives here,
+Sunset Valley.world,0x6C11001DA75281F0,community,,4,venue?,community: venue type not in this record version,FlagPolex1;TreePlumbPurpleSmallx1
+Sunset Valley.world,0x0908002189152770,rabbit hole,,5,no,pins: rabbit hole,
+Sunset Valley.world,0x6C11001BA7277F80,residential,,40,no,"pins: world builder data,Crib",
+Sunset Valley.world,0x6C11001BA7277F90,residential,,44,no,pins: world builder data,
+Sunset Valley.world,0x6C11001C113080A0,residential,,2,no,household lives here,
+Sunset Valley.world,0x6C1100205AEE57E0,residential,,2,no,household lives here,
+Sunset Valley.world,0x6C11001C94514660,residential,,1,no,household lives here,
+Sunset Valley.world,0xC49C001BCF2DEA20,residential,,79,no,household lives here,
+Sunset Valley.world,0x6C11001BA64BDAF0,residential,,38,no,pins: world builder data,
+Sunset Valley.world,0xF57B0023FE0B9190,community,,1,venue?,community: venue type not in this record version,
+Sunset Valley.world,0x0908001FD5991D50,rabbit hole,,7,no,pins: rabbit hole,
+Sunset Valley.world,0x6C11001BA64BDBA0,residential,,30,no,household lives here,
+Sunset Valley.world,0x0908001F82494770,residential,,1,yes,,
+Sunset Valley.world,0x0908001F824947A0,community,,11,no,pins: world builder data,
+Sunset Valley.world,0x6C11001ADE9027C0,residential,,89,no,household lives here,
+Sunset Valley.world,0x6C11001C82372890,residential,,86,no,household lives here,
+Sunset Valley.world,0x6C11001CCF084CC0,community,,67,no,pins: world builder data,
+Sunset Valley.world,0x6C11001CC6D05A30,community,,99,no,pins: world builder data,
+Sunset Valley.world,0x0908001C9C3DC200,community,,44,no,pins: world builder data,
+Sunset Valley.world,0x6C11001B18CA1000,residential,,2,yes,,
+Sunset Valley.world,0x6C11001B51A4D8B0,residential,,102,no,"pins: world builder data,Crib",
+Sunset Valley.world,0x6C11001BA6A74840,residential,,2,yes,,
+Sunset Valley.world,0x6C11001B58EF0580,residential,,94,no,pins: world builder data,
+Sunset Valley.world,0x0908001E410F7200,community,,11,no,pins: world builder data,
+Sunset Valley.world,0x6C11001AE960E9E0,residential,,65,no,pins: world builder data,
+Sunset Valley.world,0x6C11001B58EF05C0,residential,,65,no,household lives here,
+Sunset Valley.world,0x6C11001AE960E9F0,residential,,92,no,household lives here,
+Sunset Valley.world,0x7D6F0014C9E07310,rabbit hole,,6,no,pins: rabbit hole,
+Sunset Valley.world,0x0908001FDB5CDC40,community,,10,venue?,community: venue type not in this record version,FishingSpawner9x2
+Sunset Valley.world,0x6C11001D738A2AE0,residential,,93,no,household lives here,
+Sunset Valley.world,0x6C11001C941BF710,residential,,2,no,household lives here,
+Sunset Valley.world,0x6C11001BE6105FC0,residential,,1,yes,,
+Sunset Valley.world,0x6C11001D27D24720,community,,125,no,"pins: world builder data,BikeRack",
+Sunset Valley.world,0x6C11001FE4606BD0,residential,,109,no,pins: world builder data,
+Sunset Valley.world,0x6C11001C941BF980,residential,,55,no,household lives here,
+Sunset Valley.world,0x6C11001CBE300EE0,residential,,102,no,household lives here,
+Sunset Valley.world,0x6C11001C85236210,residential,,2,no,household lives here,
+Sunset Valley.world,0x6C11001CBF267060,residential,,46,no,household lives here,
+Sunset Valley.world,0x6C1100205B200DE0,residential,,2,yes,,
+Sunset Valley.world,0x6C11001C51CC9160,residential,,96,no,household lives here,
+Sunset Valley.world,0x6C11001EB472B610,rabbit hole,,2,no,pins: rabbit hole,
+Sunset Valley.world,0x6C11001AEE894380,residential,,91,no,household lives here,
+Sunset Valley.world,0x6C11001CBE301160,residential,,71,no,household lives here,
+Sunset Valley.world,0xF32A0015C37424A0,residential,,2,yes,,
+Sunset Valley.world,0x6C11001D9CE90DE0,community,,12,venue?,community: venue type not in this record version,ChairLoungeDanishModernx3;PoolLadderx3
+Sunset Valley.world,0x6C11001D9CE90DF0,residential,,85,no,household lives here,
+Sunset Valley.world,0x6C11001B93EA37D0,residential,,52,no,household lives here,
+Sunset Valley.world,0x0908001F377383F0,community,,27,no,pins: world builder data,
+Sunset Valley.world,0x6C11001C59069580,residential,,94,no,household lives here,
+Sunset Valley.world,0x6C11001AFEEEF710,residential,,79,no,pins: world builder data,
+Sunset Valley.world,0x6C11001AF257C5D0,residential,,83,no,pins: world builder data,
+Sunset Valley.world,0x6C11001C10891B60,residential,,1,no,household lives here,
+Sunset Valley.world,0x0908001F397A8970,community,,7,venue?,community: venue type not in this record version,
+Sunset Valley.world,0x6C11001C10891B70,residential,,2,no,household lives here,
+Sunset Valley.world,0x6C11001C10891B80,residential,,2,no,household lives here,
+Sunset Valley.world,0x6C11001C10891B90,residential,,1,no,household lives here,
+Sunset Valley.world,0x6C11001B93EA3950,residential,,81,no,household lives here,
+Sunset Valley.world,0x6C11001B93EA3960,residential,,2,no,household lives here,
+Sunset Valley.world,0x6C11001B93EA3970,residential,,64,no,household lives here,
+Sunset Valley.world,0x6C11001B8B52BB30,residential,,53,no,household lives here,
+Sunset Valley.world,0x6C11001D1F197260,community,,14,no,pins: world builder data,
+Sunset Valley.world,0x0908001D2809F2B0,community,,14,venue?,community: venue type not in this record version,
+Sunset Valley.world,0x6C11001C7C4DC0F0,residential,,40,no,pins: world builder data,
+Sunset Valley.world,0x7D6F0019FAF78910,community,,21,no,pins: world builder data,
+Sunset Valley.world,0x09080020A1D28850,empty,,0,no,no objects,
+Sunset Valley.world,0x09080020A1D28860,residential,,2,yes,,
+Sunset Valley.world,0x6C11001BCDB061F0,residential,,30,no,pins: world builder data,
+Sunset Valley.world,0x6C11001B933089B0,residential,,79,no,pins: world builder data,
+Sunset Valley.world,0x6C11001BCDB06290,residential,,157,no,household lives here,
+Sunset Valley.world,0x6C11001BA3DC4EF0,residential,,82,no,household lives here,
+Sunset Valley.world,0x4522001BE6BBCA40,residential,,88,no,household lives here,
+Sunset Valley.world,0x6C11001AE6152170,residential,,53,no,pins: world builder data,
+Sunset Valley.world,0x6C11001AE9B8F4F0,residential,,2,no,household lives here,
+Sunset Valley.world,0x6C11001BCDB06340,residential,,1,yes,,
+Sunset Valley.world,0x7D6F001A00D62480,community,,66,no,pins: world builder data,
+Sunset Valley.world,0x6C11001BCDB063E0,residential,,140,no,household lives here,
+SWE7UniversityTest.world,0xEADF001BCE9609F0,not decoded,?,0,no,object list not decoded,
+SWE7UniversityTest.world,0xEADF001BCE960A20,not decoded,?,0,no,object list not decoded,
+SWE7UniversityTest.world,0x29BC004E136A3560,lot type ?,?,152,no,lot type not decoded,
+SWE7UniversityTest.world,0x29BC004E136A3570,lot type ?,?,143,no,lot type not decoded,
+SWE7UniversityTest.world,0x29BC004E136A3580,lot type ?,?,148,no,lot type not decoded,
+SWE7UniversityTest.world,0x29BC004E136A3590,rabbit hole,?,1,no,lot type not decoded,
+SWE7UniversityTest.world,0x29BC004E136A35A0,rabbit hole,?,1,no,lot type not decoded,
+SWE7UniversityTest.world,0x29BC004E136A35B0,rabbit hole,?,1,no,lot type not decoded,
+SWE7UniversityTest.world,0x29BC004E136A35C0,rabbit hole,?,1,no,lot type not decoded,
+SWE7UniversityTest.world,0x29BC004E136A35E0,empty,?,0,no,lot type not decoded,
+SWE7UniversityTest.world,0xEADF001BCE95E970,not decoded,?,0,no,object list not decoded,
+SWE7UniversityTest.world,0xEADF001BCE95F040,not decoded,?,0,no,object list not decoded,
+SWE7UniversityTest.world,0xEADF001BCE95F9B0,not decoded,?,0,no,object list not decoded,
+SWE7UniversityTest.world,0xEADF001BCE960080,not decoded,?,0,no,object list not decoded,
+SWE7UniversityTest.world,0xEADF001C16E8D0F0,not decoded,?,0,no,object list not decoded,
+SWE7UniversityTest.world,0xEADF001BCE5C0AC0,not decoded,?,0,no,object list not decoded,
+SWE7UniversityTest.world,0xEADF001BCE5C0AD0,not decoded,?,0,no,object list not decoded,
+SWE7UniversityTest.world,0xEADF001BCE5C0AF0,not decoded,?,0,no,object list not decoded,
+SWE7UniversityTest.world,0xEADF001BFFD60510,not decoded,?,0,no,object list not decoded,
+China.world,0xADE5002A1176CAC0,residential,,59,no,household lives here,
+China.world,0xADE5002A1176CAD0,residential,,135,no,household lives here,
+China.world,0xADE5002A1176CB00,residential,,95,no,household lives here,
+China.world,0xADE5002A1176CB10,residential,,71,no,household lives here,
+China.world,0xADE5002A1176CB50,residential,,130,yes,,LightingFloorFunx10;LightingTableCandleHurricaneModernx8;Nullx8;TreeFirx5;ChairLivingFrancex4;FishingSpawner9x4;TableCoffeeDesignerx4;LightingOutdoorFranceChateaux4;BathtubShowerModernx4;RugTraditionalSquare3x2x4;DoorDoubleContemporaryArch3x1x2;PlantWaterlilyChinax2;DoorDoubleAsianx2;FenceIronCemetery_Gate2x1x1;WindowEuroMullion2x1x1;LightingTableColonialx1
+China.world,0xADE500295BB04B30,community,,42,no,pins: ObjectSpawner,
+China.world,0x6C11002A33F08A60,residential,,40,yes,,SculptureFloorAsianBonsaiTablex7;WindowEuroMullion2x1x4;DoorDoubleModern2x1x3;TreeMapleChineseSmallx3;TableEndModernx3;LightingTableCandleHurricaneModernx1;StoveExpensivex1;ToiletExpensivex1;DresserModernx1;SculptureWallAsianFansx1;TableDiningQuaintx1
+China.world,0x6C11002A33F08A70,residential,,42,yes,,SculptureFloorAsianBonsaiTablex7;WindowEuroMullion2x1x4;DoorDoubleModern2x1x3;TableDiningQuaintx3;SinkPedestalExpensivex2;WindowTraditionalRoundx1;LightingTableCandleHurricaneModernx1;StoveExpensivex1;TableCoffeeDesignerx1;TreeMapleChineseSmallx1;ToiletExpensivex1;LoveseatMissionx1;LoveseatAsianx1;WindowAsianGardenx1
+China.world,0xADE500295BB04B70,community,,200,venue?,community: venue type not in this record version,LogicGatex38;DoorDoubleFranceCatacombs3x1x32;DoorDoubleEgyptx11;FloorSwitchx9;DiveWellx8;ColumnColonialOnex7;DoorSingleAsianx7;WindowTraditionalRoundx6;DoorSingleTraditional2x1x6;TableEndTombx5;TreeMapleChineseSmallx5;RugTraditionalSquare3x2x5;BoardBreakerx4;InscriptionPlaquex4;LightingWallSconceClubx3;LightInvisiblex3;BathtubValuex2;BookshelfColonialx2;RotatingWallDoorx1;TreasureChestChinax1;SculptureWallEgyptKhopeshx1;LightingWallTorchx1
+China.world,0xADE500295BB04BF0,community,,142,venue?,community: venue type not in this record version,TreeWillowx22;TreeElmChineseSmallx17;DoorDoubleContemporaryArch3x1x15;FloorSwitchx10;LightingWallSconceClubx7;PlantChineseLanternx6;SculptureClutterEgyptScrollsx3;BookshelfTraditionalHigh3x1x2;DiveWellx2;TreeFirx2;TreasureChestChinax2;InscriptionPlaquex2;SculptureFloorEgyptClayPotStack2x1x2;ColumnAsianFancyx2;PushableStatuex1;AncientCoinPilex1;TableEndTombx1;LightingWallTorchx1;?product 989a24x1;LightingCeilingAsianx1;SculptureFloorAsianBonsaiTablex1;TableEndMissionx1;TreeBambooSmallx1
+China.world,0xADE5002AE71D8B80,residential,,2,yes,,
+China.world,0xADE500295BB04C30,community,,39,venue?,community: venue type not in this record version,TreeBamboox7;TreeCypressItalianx5;FishingSpawner22x5;TreeBambooChinesex3;LightingFloorFunx2;SculptureFloorMuseumx1;TreeCypressMontereyx1;TreeCypressChinesex1;TreeCherryx1;?product 989a24x1;?product 989a27x1;?product 989a28x1;LightingFloorAsianx1;FishingSpawner25x1
+China.world,0xADE5002AE71D8BA0,residential,,2,yes,,
+China.world,0xADE50029CF5C2340,community,,66,venue?,community: venue type not in this record version,Treadmillx6;ChairDiningColonial2x6;LoveseatBenchConcretex4;ShowerLoftx4;DeskContemporaryx2;DoorDoubleModern2x1x1;WindowTraditionalRoundx1;RugTraditionalSquare5x3x1;WorkoutBenchx1;LightingTableColonialx1;ColumnColonialOnex1
+China.world,0xADE50029CF5C2370,community,,53,venue?,community: venue type not in this record version,BoardBreakerx5;?product b86x4;DoorFrenchArch2x1x4;DoorDoubleAsianGardenArch2x1x3;SoilAutoPlantCherriesx3;TreeCemeteryx2;TreeCypressMontereySmallx2;RugTraditionalSquare5x3x1;?product e4cx1;ChairLoungeDanishModernx1;FountainModernx1;BookshelfColonialx1;Nullx1;SculptureScholarRock3x1;SculptureScholarRock2x1;Curtain2TileLoftx1;?product b89x1;WindowEuroMullion2x1x1;FishingSpawner23x1
+China.world,0xADE5002BEF3F9850,community,,12,venue?,community: venue type not in this record version,TreeMapleChineseSmallx1
+China.world,0xADE5002BEF3F9860,community,,15,venue?,community: venue type not in this record version,DoorDoubleModern2x1x3
+China.world,0xADE500296BBFA0E0,residential,,34,no,household lives here,
+China.world,0xADE500296BBFA260,community,,237,venue?,community: venue type not in this record version,Keystonex29;?product b87x16;DoorDoubleModern2x1x15;BookshelfCountryMed2x1x14;DoorSingleModernArchx12;DoorDoubleAsianGardenArch2x1x12;HayBaleSquarex11;DoorDoubleContemporaryArch3x1x9;RotatingWallDoorx9;SculpturePartitionMission2x1x9;TreasureChestChinax8;TreeBambooChineseSmallx6;AncientCoinPilex4;SculptureScholarRock2x4;LightInvisiblex4;BarstoolBrasseriex3;PushableStatuex3;DoorFrenchArch2x1x3;BookshelfMissionx3;LightingWallMissionx2;DiveWellx2;RubblePileWallDarkx2;PlantBulRushesx2;TreeCypressItalianx2;ShowerLoftx2;RugTraditionalSquare3x2x2;FishingSpawner21x2;TreeBamboox2;LightingWallSconceClubx1;FloorSwitchx1;SmallHoleFloorx1;TreeCypressMontereyx1;FishingSpawner12x1;LightingWallTorchx1;FishingSpawner25x1;SculptureFloorPlantAsianBamboo2x1x1;SculptureFloorAsianBonsaiTablex1
+China.world,0xADE500296BBFA360,community,,14,venue?,community: venue type not in this record version,SculptureFloorBarrelStack3x1x2;Nullx1;HayBaleStackedx1
+China.world,0xADE50029638144C0,community,,42,venue?,community: venue type not in this record version,PlantHedgeRoundx4;ChairDiningMissionx4;SculptureFloorLionMale2x1x3;SculptureScholarRock2x2;HayBaleSquarex2;?product 989a25x2;Nullx2;LightingWallAsianx1
+China.world,0xADE50029638144D0,community,,119,venue?,community: venue type not in this record version,LightingWallTorchx24;LightingWallSconceClubx16;DoorFrenchArch2x1x10;FloorSwitchx7;TreasureChestChinax4;RotatingWallDoorx2;HayBaleSquarex2;GardenGnomex2;LightInvisiblex2;FenceDeckAgedWood_Gate2x1x1;PushableStatuex1;DiveWellx1;FloorTrapx1;SmallHoleWallx1;TreeMapleChineseSmallx1;SculptureFloorEgyptClayPotStack2x1x1;SculptureRelicFudogStatuex1;LightingCeilingMissionx1
+China.world,0xADE50029638144F0,community,,208,no,tomb room or apartment shell,
+China.world,0xADE50029F6F3FF30,community,,26,venue?,community: venue type not in this record version,LightingCeilingMissionx4;SculptureScholarRock2x2;PlantChineseLanternx2;LightingFloorFunx2;TreeCypressMontereyx2;SculpturePartitionMission2x1x2;LightingFloorAsianx2;HayBaleSquarex1;?product b85x1;GroundCoverBlueKnollx1;?product 989a26x1;DoorDoubleAsianGardenArch2x1x1
+China.world,0xADE5002963814510,community,,131,venue?,community: venue type not in this record version,TableEndDesignerx22;TrashCompactorx19;?product b85x15;TreeWillowx13;DeskMissionx10;BookshelfContemporaryx8;DoorDoubleContemporaryArch3x1x2;BathtubClawfootx2;SofaOutdoorAdiorndackx1;CabinetShelfCountrySuitex1;StereoCheapx1;TableDiningMissionx1;LoveseatAdirondackx1
+China.world,0xADE5002BB5D06810,residential,,61,yes,,LoveseatMissionx12;WindowTraditionalRoundx9;LightingWallCandlesSculpturex4;DoorDoubleEgyptArch2x1x4;DoorDoubleModern2x1x2;TrashcanIndoorWithLidx2;ChessTablex2;PaintingAnimatedCharactersx1;LightingCeilingFrancePendantx1;TableEndCountryx1;FountainAsia2x2x1;ToiletExpensivex1;SinkCounterExpensivex1;DoorSingleAsianx1;TableDiningQuaintx1;LightingTableLuxuryx1
+China.world,0xADE5002BB5D06820,community,,16,venue?,community: venue type not in this record version,DoorFrenchArch2x1x4;DoorDoubleModern2x1x3
+China.world,0xADE5002BB5D06830,community,,12,venue?,community: venue type not in this record version,DoorDoubleModern2x1x3
+China.world,0xADE5002A5306D280,community,,20,no,pins: ObjectSpawner,
+China.world,0xADE5002BB5D06840,residential,,64,yes,,LoveseatMissionx12;ToiletExpensivex10;WindowTraditionalRoundx9;LightingWallCandlesSculpturex4;DoorDoubleEgyptArch2x1x4;DoorDoubleModern2x1x2;RugTraditionalSquare5x3x2;TrashcanIndoorWithLidx2;ChessTablex2;PaintingAnimatedCharactersx1;TreeCypressMontereySmallx1;TableCoffeeDesignerx1;WindowEuroMullion2x1x1;LoveseatAsianx1;DoorSingleAsianx1;TableDiningQuaintx1;LightingTableLuxuryx1
+China.world,0xADE5002A0F7E8240,residential,,84,yes,,CabinetShelfCountrySuitex21;ChairLivingMissionx8;PlantHydrangeaPinkx4;Curtain2TileLoftx4;DoorDoubleModern2x1x3;SinkCounterModeratex3;PaintingAnimatedCharactersx2;WindowEuroMullion2x1x2;RugCountryRound2x2x2;LightingWallMissionx1;LightingWallSconceClubx1;RugTraditionalSquare4x4x1;TableEndFrancex1;SculptureFloorBarrelStack3x1x1;WindowAsianGardenx1;ColumnAsianPlainx1
+China.world,0xADE5002A19000420,community,,195,venue?,community: venue type not in this record version,LightInvisiblex68;Keystonex22;LogicGatex12;DoorSingleMission2x1x12;RugTraditionalSquare3x2x11;SculptureWallBroadswordx8;SculptureFloorAsianBonsaiTablex6;Nullx4;TableEndMissionx4;DragonCavex3;LightingWallSconceClubx3;PaintingSocialBunnyx3;MirrorFullWallWidex2;SculptureFloorBarrelStack3x1x2;?product b85x2;TableCoffeeMission2x1x1;FloorTrapx1;SculptureFloorMuseumx1;RugTraditionalSquare5x3x1
+China.world,0x6C11002A2FC18860,residential,,38,yes,,SculptureFloorAsianBonsaiTablex7;WindowEuroMullion2x1x4;DoorDoubleModern2x1x3;TreeMapleChineseSmallx3;LightingWallSignLampx2;LightingTableCandleHurricaneModernx1;StoveExpensivex1;ToiletExpensivex1;LoveseatAsianx1;WindowAsianGardenx1
+China.world,0x6C11002A2FC18870,residential,,40,yes,,SculptureFloorAsianBonsaiTablex7;WindowEuroMullion2x1x4;DoorDoubleModern2x1x3;SinkPedestalExpensivex2;WindowCasementMissionx1;LightingTableCandleHurricaneModernx1;StoveExpensivex1;BookshelfCountryMed2x1x1;TreeMapleChineseSmallx1;ToiletExpensivex1;LoveseatMissionx1;TableCoffeeAsianx1;SculptureWallAsianFansx1;TableDiningQuaintx1
+China.world,0xADE5002A7211E140,community,,15,venue?,community: venue type not in this record version,Dumpsterx2;ToiletModernx2;TreeWillowx2;DoorDoubleAsianGardenArch2x1x2;DoorFrenchArch2x1x1;FirePitCommunityx1;LightingWallCandlesx1;TreeElmChineseSmallx1
+China.world,0xADE5002AAC086E40,community,,9,venue?,community: venue type not in this record version,ToiletModernx2;FirePitCommunityx1;LightingWallCandlesx1
+China.world,0xADE5002A7211E160,community,,10,venue?,community: venue type not in this record version,PlantChineseLanternx2;DoorFrenchArch2x1x1
+China.world,0xADE5002A7211E170,residential,,2,yes,,
+China.world,0xADE5002A7211E180,residential,,2,yes,,
+China.world,0xADE5002A7211E190,residential,,2,yes,,
+China.world,0xADE5002AAC086F00,community,,15,venue?,community: venue type not in this record version,ToiletModernx2;DoorDoubleAsianGardenArch2x1x2;DoorFrenchArch2x1x1;Nullx1;LightingWallCandlesx1;PlantChineseLanternx1
+China.world,0xADE5002A01D1AC30,residential,,61,no,household lives here,
+China.world,0xADE5002A01D1AC40,residential,,80,no,household lives here,
+China.world,0xADE5002A01D1AC50,residential,,88,no,household lives here,
+China.world,0xADE5002A01D1AC60,residential,,1,yes,,
+China.world,0xADE5002A01D1AC70,residential,,46,no,household lives here,
+China.world,0xADE50029A42894B0,community,,698,venue?,community: venue type not in this record version,SculptureFloorEgyptPond2x2x166;PushableStatuex102;IncenseHolderChinax99;LightingFloorFunx82;PaintingMissionx25;?product b85x15;MirrorFullWallWidex8;SculptureWallBroadswordx8;HayBaleSquarex8;Candlex6;RubblePileWallDarkx6;FloorTrapx6;WindowEuroMullion2x1x6;UberBoxPedestalx6;PlantBramblesx6;?product e4cx6;?product 989a26x5;SculptureFloorMuseumx5;LightInvisiblex3;RotatingWallDoorx2;PlantChineseLanternx2;LightingWallTorchx2;RugCountryRound2x2x2;SculptureFloorLionMale2x1x2;DoorSingleExteriorCountryArchx2;DoorDoubleAsianArch2x1x2;TreeCypressMontereySmallx2;TableCoffeeTomb2x1x1;TableEndTombx1;TableEndDesignerx1;LogicGatex1;LightingTableCandleHurricaneModernx1;DoorSingleAsianArchx1;PaintingSocialBunnyx1
+China.world,0xADE5002A01D1AC80,residential,,117,no,household lives here,
+China.world,0xADE5002A01D1ACA0,residential,,70,no,household lives here,
+China.world,0xADE5002A01D1ACC0,residential,,69,no,household lives here,
+China.world,0xADE5002A01D1ACF0,residential,,68,no,household lives here,
+China.world,0xADE5002A5306FE70,community,,2,venue?,community: venue type not in this record version,
+China.world,0xADE5002A01D1AD70,residential,,1,yes,,
+China.world,0xADE5002A5306FF00,residential,,67,yes,,LightingTableClubContemporaryx19;ColumnDanishModernx6;SinkCounterExpensivex3;BathtubRectanglex2;PlantPeonyx2;ChairLivingEgyptx2;WindowEuroMullion2x1x1;TrashcanIndoorWithLidx1;RugTraditionalSquare3x2x1
+Egypt.world,0xF590002A5134DE50,community,,10,venue?,community: venue type not in this record version,DoorSingleModernArchx1;FirePitCommunityx1;TreePalmCairox1;TreePalmCairoSmallx1;TreeCherryx1;TreeOliveSmallx1
+Egypt.world,0xF5900029A8491AD0,community,,100,no,tomb room or apartment shell,
+Egypt.world,0xF590002B338F43D0,community,,44,no,pins: ObjectSpawner,
+Egypt.world,0x6C11002AADDB2F20,residential,,79,yes,,SinkCounterExpensivex7;ChairLivingColonialx3;TreePalmCairoSmallx2;BarstoolBrasseriex2;BarContemporaryx2;StoveExpensivex2;LightingWallSignLampx2;Fireplace+Chimneyx1;RugTraditionalSquare3x2x1;DresserModernx1;LightingTableClubContemporaryx1;WindowEgyptLatticex1;TableEndClubx1;WindowInt3x1x1;TreeCypressMontereyx1;FireplaceMantleModern2x1x1;LightingTableCandleHurricaneModernx1;BarstoolValuex1;RugTraditionalSquare5x3x1
+Egypt.world,0xF5900029D8C915A0,community,,68,no,"pins: ObjectSpawner,TreasureSpawnPoint",
+Egypt.world,0xF590002A16541DB0,residential,,3,no,pins: ObjectSpawner,
+Egypt.world,0xF5900029235C4B40,residential,,108,yes,,WindowColonialTallArchx24;CurtainCellularAccordionColonialArch2x1x16;DoorDoubleEgyptx16;TreeCherrySmallx12;ColumnColonialOnex4;TableDiningLongVictorianx3;LightingWallColonialx3;LightingCeilingFrancePendantx2;TrashCompactorx2;RugTraditionalSquare3x2x2;LightingWallSignLampx2;FishingSpawner23x2;FishingSpawner9x1;SinkCounterExpensivex1;FridgeExpensivex1;LightingTableColonialx1;LoveseatExpensiveCamelBackx1
+Egypt.world,0xF5900029235C4BE0,residential,,44,no,household lives here,
+Egypt.world,0xF5900029235C4BF0,residential,,81,no,household lives here,
+Egypt.world,0xF5900029235C4C00,residential,,133,no,household lives here,
+Egypt.world,0xF5900029235C4C20,community,,249,no,tomb room or apartment shell,
+Egypt.world,0xF5900029235C4C40,community,,37,no,pins: ObjectSpawner,
+Egypt.world,0xF5900029235C4C80,residential,,105,no,household lives here,
+Egypt.world,0xF5900029235C4C90,residential,,53,no,household lives here,
+Egypt.world,0xF5900029235C4D00,residential,,66,no,household lives here,
+Egypt.world,0xF5900029235C4D10,residential,,87,no,household lives here,
+Egypt.world,0xF5900029235C4D60,residential,,39,no,household lives here,
+Egypt.world,0xF5900029235C4D70,residential,,70,no,household lives here,
+Egypt.world,0xF5900029235C4D80,residential,,243,no,household lives here,
+Egypt.world,0xF5900029235C4DA0,residential,,54,no,household lives here,
+Egypt.world,0xF590002BBF2FB520,residential,,31,no,pins: ObjectSpawner,
+Egypt.world,0xF5900029D4F39FC0,residential,,1,yes,,
+Egypt.world,0xF5900029A6EC3CD0,residential,,1,yes,,
+Egypt.world,0xF5900029D67A4E20,community,,309,no,pins: ObjectSpawner,
+Egypt.world,0x6C11002A4B3CE340,community,,50,no,pins: ObjectSpawner,
+Egypt.world,0x6C11002A4B3CE350,community,,165,no,"pins: ObjectSpawner,TreasureSpawnPoint",
+Egypt.world,0xF590002B0CDED610,empty,?,0,no,lot type not decoded,
+Egypt.world,0xF5900029188E5620,community,,257,no,pins: ObjectSpawner,
+Egypt.world,0xF590002ABDE286A0,community,,7,venue?,community: venue type not in this record version,FirePitCommunityx1
+Egypt.world,0xF590002A520BA690,community,,11,no,pins: ObjectSpawner,
+Egypt.world,0xF5900029A6EC4110,empty,,0,no,no objects,
+Egypt.world,0xF5900029194B7BF0,community,,19,no,pins: ObjectSpawner,
+Egypt.world,0xF5900029A6EC4130,community,,15,no,pins: ObjectSpawner,
+Egypt.world,0xF590002A75C8BA40,community,,64,no,pins: TreasureSpawnPoint,
+Egypt.world,0xF590002927CF51C0,residential,,179,no,household lives here,
+Egypt.world,0xF590002927CF51F0,residential,,49,no,household lives here,
+Egypt.world,0xF590002927CF5200,residential,,55,no,household lives here,
+Egypt.world,0xF590002927CF5210,residential,,39,no,household lives here,
+Egypt.world,0x6C11002A71FF4980,community,,171,no,pins: KeystonePanel,
+Egypt.world,0xF590002AA5C9BB80,community,,38,no,tomb room or apartment shell,
+Egypt.world,0xF5900029CEDB6670,community,,221,no,pins: urnstone,
+Egypt.world,0xF590002A00335F20,community,,440,no,tomb room or apartment shell,
+Egypt.world,0xF590002AE07FF5C0,residential,,1,yes,,
+Egypt.world,0xF590002961E37C60,residential,,1,yes,,
+Egypt.world,0xF590002961E37C90,residential,,25,no,pins: ObjectSpawner,
+Egypt.world,0xF5900029A603E6D0,community,,5,venue?,community: venue type not in this record version,FishingSpawner15x2;FishingSpawner6x1;FishingSpawner10x1;FishingSpawner16x1
+Egypt.world,0xF590002951264980,residential,,1,yes,,
+Egypt.world,0xF590002A16541600,residential,,2,yes,,
+Egypt.world,0xF5900029345D23A0,residential,,40,no,household lives here,
+Egypt.world,0xF5900029345D23B0,residential,,56,yes,,WindowColonialTallArch2x1x9;LightingWallCandlesx6;TreeBougainvilleax5;BookshelfTraditionalHigh3x1x3;BathtubClawfootx2;MirrorFullWallWidex1;TreeCherrySmallx1;TreeBananax1;LightingCeilingEgyptx1;TreePalmSagox1;SinkCounterModeratex1;LightingFloorMissionx1
+Egypt.world,0xF5900029345D23C0,residential,,1,yes,,
+France.world,0xB128002AAB926D00,community,,11,venue?,community: venue type not in this record version,TreeWillowx1
+France.world,0xB128002AAB926D20,residential,,87,yes,,CabinetShelfCountrySuitex23;Fireplace+Chimneyx9;Nullx6;LightingWallSconceClubx4;DoorFrenchArch2x1x3;ChairLivingColonialx3;TrashcanIndoorWithLidx2;PaintingFrancex2;RugTraditionalSquare3x2x2;DeskTraditionalx2;SculptureFloorParisPedMalex2;FireplaceMantleColonial3x1x1;WindowFrance3x1x1;TableEndColonial2x1;LightingTableClubContemporaryx1;SculptureWallEgyptTapestryx1;TableCoffeeEndColonial1x1;WindowInt3x1x1;SculptureFloorParisFemalex1;FenceBrickWall_Gate2x1x1;RugContemporaryHalfRound2x1x1
+France.world,0xB128002996900480,community,,884,venue?,community: venue type not in this record version,ChairLivingFrancex106;TableCoffeeEndColonial1x76;FenceDeckMetal_Gate2x1x75;ColumnRusticIvyx36;RugTraditionalSquare5x3x29;SculptureFloorBarrelStack3x1x25;PaintingFairytaleFantasyx21;LogicGatex19;LightingWallSconceClubx18;DoorDoubleTraditional3x1Tombx14;SculpturePartitionModern2x1x13;TreasureChestFrancex12;SculptureWallEgyptFan3x1x11;LightingTableMissionx8;HayBaleStackedx8;ToiletModeratex7;LightingWallCandlesx6;DoorDoubleContemporary3x1x6;TableEndTombx6;SculptureWallShelfEgyptCanopicJars2x1x5;TableDiningMissionx4;ChairDiningColonial2x4;?product b85x4;LightingOutdoorFranceChateaux4;TrashcanIndoorWithLidx3;SculptureWallTowelBarWTowelsx3;SculptureFloorMuseumx3;LightingFloorTorchAnubisx3;Fireplace+Chimneyx2;LightingTableClubContemporaryx2;WindowTraditionalRoundx2;BathtubValuex2;TableEndFrancex2;ColumnCollectionDisplaySingleItemx2;InscriptionPlaquex2;LightInvisiblex2;DresserMediumCountryx1;SofaClubx1;RugTraditionalSquare3x2x1;GardenGnomex1;StuffedAnimalx1;RugCountryRound2x2x1;RugModernSquare2x1x1;DoorSingleTraditionalArch2x1x1;UberBoxPedestalx1;SculpturePartitionMission2x1x1;PlantBramblesx1;DoorDoubleEgyptArch2x1x1;WindowEgyptRusticx1;LightingWallTorchx1;PushableStatuex1
+France.world,0xB128002AA55C5700,community,,11,venue?,community: venue type not in this record version,TreeAshSmallx1;TreeWillowx1
+France.world,0xB128002A0B0B08A0,community,,53,no,tomb room or apartment shell,
+France.world,0xB128002ADF784A80,community,,261,no,tomb room or apartment shell,
+France.world,0xB1280029969006C0,residential,,127,no,household lives here,
+France.world,0xB1280029969006D0,residential,,1,yes,,
+France.world,0xB128002A108209E0,residential,,94,yes,,LightingWallCandlesx14;StoveExpensivex13;PushableStatuex6;LightingCeilingColonialx5;SoilAutoPlantGrapesBluex4;DoorSingleTraditionalInsideArchx2;AncientCoinPilex2;Fireplace+Chimneyx2;ToiletExpensivex2;BathtubShowerModernx2;CurtainsTraditional2x1x2;WindowCountryFlowerboxx1;TreeFirx1;SculptureFloorBarrelStack3x1x1;LightingCeilingFrancePendantx1;BathtubClawfootx1;ShowerLoftx1;SinkCounterModeratex1
+France.world,0xB128002B7155CFB0,residential,,40,yes,,TrashcanIndoorWithLidx4;TableEndClubx1;BathtubClawfootx1;WindowHalfRoundPalladianx1;ChairLivingClubx1;SinkCounterModeratex1;PlantHydrangeaPinkx1
+France.world,0xB128002B7155CFD0,residential,,47,yes,,DresserMissionx2;LightingTableClubContemporaryx2;CurtainShutterShort2x1x1;DoorDoubleModernArch2x1x1;WindowBay3x1x1;TreeAshSmallx1;PlantPeonyx1;PlantBulRushesx1;PlantRoseredWildx1;TrashcanIndoorWithLidx1;TableEndDesignerx1;RugCountryRound2x2x1
+France.world,0xB128002B7BBB8C80,residential,,93,yes,,WindowBrasserie2x1x25;BookshelfTraditionalHigh3x1x12;FountainFranceStatue2x2x6;TrashcanIndoorWithLidx6;FenceIronCemetery_Gate2x1x5;DoorFrenchArch2x1x4;DoorDoubleContemporary3x1x2;SofaClubx2;TableEndDanishModernx2;LoveseatBenchConcretex1;LightingCeilingFrancePendantx1;BathtubClawfootx1;WindowEgyptRusticx1;ChairDiningModernx1;TableDiningModernx1
+France.world,0xB128002B7BBB8C90,residential,,74,no,household lives here,
+France.world,0xB1280029A3E73EA0,community,,120,venue?,community: venue type not in this record version,TableEndDesignerx12;TableCoffeeDesignerx6;PostBoxJobBoardx6;ChessTablex5;FenceIronCemetery_Gate2x1x4;SinkPedestalTraditionalx3;TableEndBrassx3;TableCoffeeDesigner2x1x3;TrashcanIndoorWithLidx2;RugTraditionalSquare5x3x2;FenceWroughtIronGothic_Gatex1;ToiletExpensivex1;SinkCounterExpensivex1
+France.world,0xB1280029A446CB40,residential,,60,yes,,ColumnCountryx5;WindowFrenchArch2x1x2;LightingWallCandlesSculpturex2;WindowFranceShutteredOpen2x1x2;LightingWallCandlesx1;Fireplace+Chimneyx1;BookshelfMissionx1;Guitarx1
+France.world,0xB1280029A446CB70,residential,,88,no,household lives here,
+France.world,0xB1280029A446CB90,residential,,58,no,household lives here,
+France.world,0xB1280029A446CBB0,residential,,1,yes,,
+France.world,0xB128002A5117E750,residential,,37,yes,,LightingCeilingLuxuryx7;SculptureplantIvyBallTopiaryx4;RugTraditionalSquare5x3x2;TrashcanIndoorWithLidx2;PaintingAnimatedCharactersx1;WindowBrasserie2x1x1;LightingWallCandlesx1;PaintingFrancex1;BookshelfColonialx1;CabinetShelfCountrySuitex1;LightingTableClubContemporaryx1;SinkCounterModeratex1;LightingWallEgyptTorchx1
+France.world,0xB128002B8A0AC630,residential,,66,no,household lives here,
+France.world,0xB128002B8A0AC640,residential,,76,yes,,CurtainShutterShort2x1x14;WindowFrenchArch2x1x14;TableEndBrassx4;LightingCeilingFrancePendantx3;TableEndDesignerx2;WindowFranceShutteredOpen2x1x2;LoveseatCountryx1;DresserEgyptx1;DoorSingleTraditional2x1x1;SinkCounterModeratex1;TableEndModernx1
+France.world,0xB128002B8A0AC650,community,,93,no,pins: role giver,
+France.world,0xB128002B61C89D80,residential,,100,yes,,DresserMediumCountryx7;WindowCountryFlowerboxx5;PlantLilacYellowx3;CurtainShutterShort2x1x2;DoorSingleMissionArchx2;Fireplace+Chimneyx2;SinkCounterModeratex2;PaintingAnimatedCharactersx1;TableEndFrancex1;LightingTableFranceShadeFrillx1;DoorDoubleEgyptArch2x1x1;BathtubShowerModernx1;DoorDoubleFranceCellarx1;TrashcanIndoorWithLidx1;DresserMediumColonialx1;ChairDiningColonial1x1;TableEndBrassx1;PlantAgapanthusx1;FireplaceMantleFrance2x1x1
+France.world,0xB128002B61C89D90,residential,,1,yes,,
+France.world,0xB128002B61C89DB0,residential,,52,no,household lives here,
+France.world,0xB128002B61C89DE0,residential,,83,no,household lives here,
+France.world,0xB128002B61C89DF0,residential,,75,no,household lives here,
+France.world,0xB128002B61C89E00,residential,,76,no,household lives here,
+France.world,0xB128002B61C89E30,residential,,86,no,household lives here,
+France.world,0xB128002B61C89E40,residential,,69,no,pins: Crib,
+France.world,0xB128002B61C89E70,residential,,45,no,household lives here,
+France.world,0xB128002B61C89E80,residential,,107,no,household lives here,
+France.world,0xB128002B61C89EA0,residential,,63,yes,,WindowMission2x1x10;LightingCeilingFrancePendantx5;BookshelfTraditionalHigh3x1x4;DoorDoubleFranceCatacombs3x1x3;PlantTopiaryBall3x2;CurtainShutterShort2x1x1;FenceIronCemetery_Gatex1;SculptureFloorEgyptLotusx1;?product 989a16x1;WindowEuroMullion2x1x1;TrashcanIndoorWithLidx1;ShowerLoftx1;ChairDiningOfficeModernx1;LightingFloorModernx1;DoorSingleTraditional2x1x1;SculpturePlanterStreetParis2x1x1;SculptureTreeStreetParisx1;ChairLivingModernx1;SofaModernSteelFramex1
+France.world,0xB1280029A5356BC0,community,,222,no,"pins: TreasureSpawnPoint,ObjectSpawner",
+France.world,0xB1280029A5356BE0,community,,108,no,"pins: ObjectSpawner,urnstone",
+France.world,0xB1280029950F0CA0,community,,139,no,tomb room or apartment shell,
+France.world,0xB1280029A5356C40,community,,182,no,"pins: ObjectSpawner,TreasureSpawnPoint",
+France.world,0xB128002B6943ABA0,residential,,60,no,household lives here,
+France.world,0xB128002B6943ABB0,residential,,1,yes,,
+France.world,0xB128002B6943ABC0,residential,,53,yes,,SofaEgyptx3;CurtainShutterShort2x1x2;SofaClubx2;DresserMissionx2;TableEndClubx1;WindowCountryFlowerboxx1;SinkPedestalExpensivex1;LightingTableClubContemporaryx1;BookshelfTallLibraryx1
+France.world,0xB128002B6943ABD0,residential,,53,yes,,LoveseatCountryx12;ChairDiningFrancex6;TableEndDesignerx4;TableDiningFrance2x1x3;TrashcanIndoorWithLidx2;PlantLavenderx2;Nullx1;PlantPeonyx1;SofaCountryx1;DoorDoubleEgyptArch2x1x1;WindowFrenchArch2x1x1;BathtubValuex1;DresserMissionx1
+France.world,0xB128002B6943ABE0,residential,,51,yes,,TrashcanIndoorWithLidx4;TableEndDesignerx3;WindowFrenchArch2x1x2;ChairDiningAsianx2;ChairLivingModernx2;LightingCeilingFrancePendantx1;TableDiningEgypt2x1x1;DresserMissionx1;TableDiningMissionx1;DoorSingleFranceLouverx1
+France.world,0xB128002B6943ABF0,type 46,,52,yes,,SofaClubx4;LightingCeilingFrancePendantx2;TableDiningCountryRoundx1;DoorDoubleEgyptArch2x1x1;DoorFrenchArch2x1x1;TrashCompactorx1;LightingWallCandlesx1;SinkPedestalExpensivex1;GroundCoverBlueKnollx1;DoorSingleTraditional2x1x1;PlantHydrangeaPinkx1;LightingOutdoorFranceChateaux1
+France.world,0xB128002B6943AC20,residential,,66,no,household lives here,
+France.world,0xB128002B6943AC30,residential,,61,yes,,RugTraditionalSquare3x2x2;WindowFranceShutteredOpen2x1x2;LightingCeilingFrancePendantx1;PlantLilacYellowx1;?product 989a25x1;?product b87x1;SinkCounterExpensivex1;ChairDiningClubx1;DresserMissionx1;BookshelfContemporaryx1;SinkPedestalTraditionalx1
+France.world,0xB128002B6943AC40,lot type ?,?,1,no,lot type not decoded,
+France.world,0xB128002B6943AC50,residential,,79,yes,,WindowColonialTallArchx16;DresserMissionx4;TableDiningFrance2x1x3;DresserMediumCountryx3;DoorDoubleEgyptArch2x1x2;DoorDoubleFranceCellarx2;LightingTableClubContemporaryx2;SinkCounterModeratex2;RugCountryRound2x2x2;MirrorWallFrancex1;SofaEgyptx1;FenceRedBrickWall_Gate2x1x1;ChairDiningClubx1;RugTraditionalSquare3x2x1;ChessTablex1;TableCoffeeDanishModernx1;LightingCeilingLuxuryx1;PlantRoseOrangex1
+France.world,0xB128002B6943AC60,residential,,53,yes,,FencePicket_Gate2x1x12;SinkCounterExpensivex4;WindowColonialDoubleHungx3;DoorFrenchArch2x1x2;TableDiningQuaintx1;CabinetShelfCountrySuitex1;DoorDoubleEgyptArch2x1x1;LightingTableClubContemporaryx1;LightingCeilingFrancePendantx1;BookshelfTallFrancex1;DoorSingleFranceLouverx1;LightingOutdoorFranceChateaux1
+France.world,0xB128002B6943AC70,residential,,52,yes,,TableDiningEgypt2x1x7;LightingCeilingLuxuryx6;ToiletExpensivex3;TableEndDesignerx3;NectarRackExpensivex1;TableEndTombx1;DoorFrenchArch2x1x1;SinkPedestalExpensivex1;LightingWallAsianx1;WindowFranceShutteredOpen2x1x1
+France.world,0xB128002B6943ACF0,residential,,44,no,household lives here,
+France.world,0xB128002B6943AD10,residential,,49,yes,,SculptureFloorEgyptLotusx11;DoorSingleExteriorCountryArchx5;ChairDiningMissionx3;TableEndClubx1;BookshelfCountryMed2x1x1;DoorDoubleEgyptArch2x1x1;LightingWallSconceClubx1;DoorFrenchArch2x1x1;TrashcanIndoorWithLidx1;TableDiningClubx1;DoorSingleTraditional2x1x1;ChairLivingFrancex1;LoveseatExpensiveCamelBackx1
+France.world,0x6C11002BCC502250,community,,25,venue?,community: venue type not in this record version,GroundCoverCloverx10;SculptureUmbrellaTablex4;SculptureFloorEgyptStreetSignx3;TreeCypressMontereyx3;PlantLavenderx1;FountainFranceGarden3x3x1;TreeOlivex1
+France.world,0xB128002B8215A080,lot type ?,?,45,no,lot type not decoded,
+France.world,0xB128002B8215A0A0,residential,,1,yes,,
+France.world,0xB128002B8215A0D0,community,,97,no,pins: role giver,
+France.world,0xB128002B8215A110,community,,49,venue?,community: venue type not in this record version,ChairLivingMissionx5;WindowCountryFlowerboxx4;DoorDoubleFranceCellarx3;ClutterMagazinex2;TreeOakChestnutSmallx2;WindowEuroMullion2x1x2;TableDiningMissionx2;PaintingSocialBunnyx1;SculptureWallMagazineHolderx1;WindowCountryx1;DoorDoubleEgyptArch2x1x1;TreeCypressItalianx1;RugTraditionalSquare3x2x1;BookshelfContemporaryx1;BookshelfTallLibraryx1;TableEndBrassx1;SculptureWallFranceAwning2x1x1
+France.world,0xB128002B8215A140,residential,,94,yes,,LightingWallMissionx22;ChairDiningCountryCushionx6;DoorDoubleFranceCellarx3;SculptureTreeStreetParisx3;LightingOutdoorFranceChateaux2;LightingTableColonialx2;DoorSingleFranceLouverx2;DoorDoubleContemporary3x1x1;GroundCoverCloverx1;TableEndFrancex1;TableDiningFrance2x1x1;LightOutdoorFencex1;SofaEgyptx1;TrashcanIndoorWithLidx1;TableEndDesignerx1;LightingWallAsianx1
+France.world,0xB12800299D1906E0,community,,8,venue?,community: venue type not in this record version,TreeCherryx1;FishingSpawner27x1;FishingSpawner7x1
+France.world,0xB128002B8215A150,residential,,43,yes,,FenceFieldstone_Gate2x1x9;RugTraditionalSquare3x2x2;SinkCounterModeratex2;TableCoffeeClub1x1x1;CurtainShutterShort2x1x1;WindowHalfRoundPalladianx1;FenceExteriorFrance_Gate2x1x1;DresserMissionx1;DoorSingleFranceLouverx1;PlantLavenderx1
+France.world,0xB128002B8215A170,community,,129,no,pins: role giver,
+IslaParadiso.world,0x08F30052BF12F580,community,kGraveyard,3,no,purchasable venue type,
+IslaParadiso.world,0xC768005559E62CA0,residential,,34,yes,,ChairDiningOfficeStandardx5;ChairLoungeTIAdix2;TrashcanIndoorModernHouseboatx2;TableCoffeeCountryOval2x1x1;Ladderx1;TableEndDeckAdiorondackx1;Helmx1;HouseboatJigx1;TableCoffeeTICoolers2x1x1;WindowMission2x1x1
+IslaParadiso.world,0x08F30052BF12F5B0,dock,,46,yes,,TreeOakx4;SculpturePartitionMission2x1x2;PaintingOutdoorSportx1;WindowVictorianx1;HayBaleSquarex1;TreeEucalyptusx1;RugTraditionalSquare3x2x1;RecycleBinOutdoorx1;TableDiningBistrox1;WindowTiResortBlinds2x1x1;WindowTIResortBlindsx1;Guitarx1;Telescopex1;ChairDiningTiPlasticSleekx1;ChairLoungeTIAdix1;LightingTableTILocalx1;SculptureCeilingTIParrotx1
+IslaParadiso.world,0x08F30052BF12F680,residential,,61,yes,,LightingWallSconceClubx6;PaintingPosterPopstarMaleGuitarx1;WindowMission2x1x1;ChairDiningCountryCushionx1;BathtubShowerModernx1;TrashcanIndoorWithLidx1;TableEndDesignerx1;PaintingTIx1;SculptureWallTIRoofTilesTileablex1;SculptureWallTowelBarWTowelsx1;TableDiningQuaintx1;SofaMissionx1;Treadmillx1;LightingFloorTILanternTropicsx1
+IslaParadiso.world,0x08F30052BF12F720,residential,,53,yes,,TreeCypressMontereyx4;TableEndDeckAdiorondackx2;Footballx2;RecycleBinOutdoorx2;SculptureUmbrellaBeachx2;SculpturePlantZincPerennialsx1;PaintingPosterPopstarMaleGuitarx1;WindowMission2x1x1;TreeCypressMontereySmallx1;TableDiningCountryRoundx1;WindowEuroMullion2x1x1;SofaClubx1;ChairDiningOfficeStandardx1;CabinetContemporarySuitex1;TableDiningOutdoorWood1x1x1;PlantBramblesx1
+IslaParadiso.world,0x08F300557D13E920,community,kMisc_NoVisitors,12,yes,,FenceDeckMetal_Gate2x1x2
+IslaParadiso.world,0x08F300531997D750,community,kGym,126,no,purchasable venue type,
+IslaParadiso.world,0x3A7A00553AA63140,residential,,22,yes,,DresserMissionx5;Ladderx2;TableDiningBistrox2;LoveseatTICurvedLocalx1;TrashcanIndoorWithLidx1;HouseboatJigx1;WallClockx1;LoveseatDanishModernx1
+IslaParadiso.world,0x08F300530335B030,residential,,28,yes,,?product b85x1;TreasureChestEP10Landx1;FishingSpawner5x1;SculptureFloorTIStairsBroken4x4x1;SculptureFloorTIBrokenPottery2x2x1;?product e40x1;?product e4cx1
+IslaParadiso.world,0x3A7A00554BD6F550,residential,,87,yes,,FridgeExpensivex8;HotTubBasinx5;Ladderx2;ToiletModernx1;BarstoolMissionx1;BathtubShowerModernx1;TrashcanIndoorWithLidx1;ChairLoungeTIEcox1;LightingWallTIDoublex1
+IslaParadiso.world,0x3A7A00554BD6F560,residential,,68,yes,,DoorSingleContemporaryArch2x1x4;ChairDiningMissionx3;RugTraditionalSquare3x2x2;WindowInt3x1x2;BarstoolMissionx2;Helmx2;ChairLoungeTIAdix1;TableDiningTICrossedx1;TrashcanIndoorModernHouseboatx1;DresserMediumCountryx1;ClutterTablePaperTowelRollx1;BarMissionx1;BathtubShowerModernx1;AlarmClockCheapx1;SofaDanishModernx1;ClutterTableTissueBoxx1;SculptureKitchenUtensilsCountryx1;HouseboatJigx1;SculptureWallShelfKnickKnacksx1;SculptureFloorTITravelersPalm2x1x1;WindowMission2x1x1
+IslaParadiso.world,0x08F30053B5BAE670,residential,,18,yes,,TableCoffeeTICoolers2x1x2;TableDiningOutdoorWood1x1x1;RugModernSquare2x1x1
+IslaParadiso.world,0x08F30052DFC0CAA0,residential,kEP1_Residential_TownieOnly,129,yes,,VisualEffectSpawnerFogx38;ScaryCavex17;?product 98b44ax15;SculptureFloorTIMermaid3x1x7;ScubaBuoyx5;?product 98b473x5;?product 98b317x3;?product 98b4c5x1;TreasureChestEP10Waterx1;SculptureFloorTIStairsBroken4x4x1
+IslaParadiso.world,0x08F30052DFC0CAB0,residential,kEP1_Residential_TownieOnly,71,yes,,SculptureFloorTITableCoral23x3x22;?product 98b44ax15;VisualEffectSpawnerFogx4;SculptureFloorTIShipwreck6x4x3;?product 98b4c5x2;ScubaBuoyx1
+IslaParadiso.world,0x08F30052DC063AB0,rabbit hole,kEP10_Resort,125,no,purchasable venue type,
+IslaParadiso.world,0x08F30052DFC0CB10,residential,kEP1_Residential_TownieOnly,73,yes,,SculptureFloorTIStairsBroken4x4x9;ScaryCavex5;?product 98b4c5x5;?product 98b44ax4;SculptureFloorTIArchBroken4x2x4;VisualEffectSpawnerFogx2;?product 98b317x2;SculptureFloorTIMermaid3x1x1
+IslaParadiso.world,0x08F30052DFC0CB20,residential,kEP1_Residential_TownieOnly,137,yes,,?product 98b317x60;TreasureChestEP10Waterx31;ScubaBuoyx16;?product 98b44ax8;VisualEffectSpawnerFogx3;?product 98b4c5x1
+IslaParadiso.world,0x08F30052DC063B30,residential,,6,yes,,
+IslaParadiso.world,0x08F30053094A3A10,residential,,1,yes,,
+IslaParadiso.world,0x08F3005501B73BF0,community,kMisc_Visitors,183,no,pins: StereoCommunity,
+IslaParadiso.world,0x08F30051AE995E50,residential,,74,yes,,PaintingNeoclassicalFigurex8;PaintingPosterTeenRoomx6;PaintingPosterPopStarx4;SinkPedestalExpensivex4;WindowIntlx3;LightingTableModernx3;LightingCeilingLuxuryx3;WindowInt3x1x2;LightingWallTIDoublex2;ToiletModernx1;ToiletExpensivex1;SinkCounterExpensivex1;TrashcanIndoorWithLidx1;Guitarx1;SculptureWallTowelBarWTowelsx1;DaylightLightx1;TableCoffeeDanishModernx1
+IslaParadiso.world,0x08F3005284FC98B0,residential,,127,no,"pins: role giver,Vehicle",
+IslaParadiso.world,0x08F3005284FC9920,empty,kMisc_NoVisitors,0,no,no objects,
+IslaParadiso.world,0x08F30051AE995F40,residential,,56,yes,,BookshelfColonialx14;FenceTallMetalMesh_Gatex9;SculpturePartitionModern2x1x2;TableEndDesignerx2;PlantBramblesx2;DoorDoubleModern2x1x1;FireplaceHearthValuex1;WindowCountryx1;FireplaceToolRackx1;GardenGnomex1;ChessTablex1;ChairLivingColonialx1;LoveseatExpensiveCamelBackx1;SculptureWallMaskx1;Telescopex1;Ladderx1;LightingFloorMissionx1
+IslaParadiso.world,0x08F3005284FC9A50,residential,,106,no,pins: Crib,
+IslaParadiso.world,0x08F300539EC88670,rabbit hole,kMisc_NoVisitors,4,no,pins: rabbit hole,
+IslaParadiso.world,0x08F30051AE996000,rabbit hole,kEP10_Resort,132,no,purchasable venue type,
+IslaParadiso.world,0x08F3005284FC9A60,residential,,101,no,pins: Vehicle,
+IslaParadiso.world,0x08F300536B484BF0,residential,,1,yes,,
+IslaParadiso.world,0x08F300536B484C00,dock,kEP10_Port,12,no,pins: Gangway,
+IslaParadiso.world,0x08F300536B484C10,dock,kEP10_Port,10,yes,,DoorSingleContemporaryArch2x1x2
+IslaParadiso.world,0x08F300536B484C20,community,kEP10_Port,14,yes,,
+IslaParadiso.world,0x08F300539EC88710,residential,,2,yes,,
+IslaParadiso.world,0x08F30051AE9960F0,residential,,59,yes,,WindowMission2x1x2;ChairDiningOfficeStandardx2;DoorFrenchArch2x1x1;SculptureFloorTITravelersPalm2x1x1
+IslaParadiso.world,0x08F300536B484CF0,dock,kEP10_Port,7,yes,,
+IslaParadiso.world,0x08F300536B484D00,dock,kEP10_Port,7,yes,,
+IslaParadiso.world,0x08F300536B484D30,dock,kEP10_Port,6,no,pins: Gangway,
+IslaParadiso.world,0x08F300536B484D40,community,kEP10_Port,13,yes,,
+IslaParadiso.world,0x08F300519EC0E440,residential,,1,yes,,
+IslaParadiso.world,0x08F300519EC0E4C0,residential,,1,yes,,
+IslaParadiso.world,0x08F300536B484DF0,community,kEP10_Port,8,yes,,
+IslaParadiso.world,0x08F300536B484E10,houseboat,kEP10_Port,35,no,pins: Houseboat,
+IslaParadiso.world,0x08F300519EC0E4F0,residential,,1,yes,,
+IslaParadiso.world,0x08F300536B484E30,dock,kEP10_Port,7,yes,,
+IslaParadiso.world,0x08F300519EC0E540,residential,,37,yes,,WindowMission2x1x2;RugModernSquare2x1x1;RugMissionSquare3x2x1;BathtubValuex1;WindowCountryx1;LightingFloorTILantern2x1x1;SofaDesignerx1
+IslaParadiso.world,0x08F300519EC0E560,community,kMisc_NoVisitors,15,yes,,TableDiningBistrox2;ChairDiningTiPlasticSleekx1;?product 98d93dx1
+IslaParadiso.world,0x08F300519EC0E570,community,kSmallPark,37,yes,,
+IslaParadiso.world,0x08F300519EC0E590,community,kArtGallery,74,no,purchasable venue type,
+IslaParadiso.world,0x08F300519EC0E5A0,community,kFishingSpot,8,no,purchasable venue type,
+IslaParadiso.world,0x08F300519EC0E5D0,empty,kMisc_NoVisitors,0,no,no objects,
+IslaParadiso.world,0x08F300519EC0E5F0,empty,kMisc_NoVisitors,0,no,no objects,
+IslaParadiso.world,0x08F300519EC0E690,dock,,27,no,pins: Vehicle,
+IslaParadiso.world,0x08F300536EBE9820,dock,kEP10_Port,6,no,pins: Gangway,
+IslaParadiso.world,0x08F300546D514270,community,kMisc_NoVisitors,88,yes,,GroundCoverLithodorax4;DoorDoubleModern2x1x2;WindowVictorianx2;FountainModernx2;GroundCoverMossRosex2;GroundCoverBlueKnollx2;PlantAgapanthusx2;FenceRedwood_Gatex1;WindowTIResortBlindsx1;SculptureWallMaskx1
+IslaParadiso.world,0x08F300546D514280,community,kSmallPark,10,yes,,
+IslaParadiso.world,0x08F300528D07CC90,community,kGraveyard,190,no,purchasable venue type,
+IslaParadiso.world,0x08F300528D07CCB0,residential,,1,yes,,
+IslaParadiso.world,0x08F300528D07CCE0,residential,,1,yes,,
+IslaParadiso.world,0x08F300528D07CD10,residential,,75,no,pins: Vehicle,
+IslaParadiso.world,0x08F300528D07CD20,residential,,24,yes,,WindowIntlx3
+IslaParadiso.world,0x08F300528D07CDD0,empty,kMisc_Visitors,0,no,no objects,
+IslaParadiso.world,0x08F30054B95E63B0,residential,,1,yes,,
+IslaParadiso.world,0x08F30052CF70AD60,rabbit hole,kMisc_Visitors,40,no,"pins: BikeRack,rabbit hole",
+IslaParadiso.world,0x08F30052D7B71A60,residential,,87,yes,,WindowIntlx22;TableEndDesignerx4;FirepitTIEcox3;SinkPedestalExpensivex2;LightingTableModernx2;BathtubModernx1;ToiletModernx1;RugTraditionalSquare4x4x1;SculpturePartitionModern2x1x1;SinkCounterExpensivex1;LightingCeilingColonialx1;TableCoffeeDanishModernx1;Treadmillx1;LightingFloorTIPaperx1;SculptureFloorTIPlanterColeus2x2x1
+IslaParadiso.world,0x08F30052D7B71A90,residential,,1,yes,,
+IslaParadiso.world,0x08F30052D7B71AE0,residential,,1,yes,,
+IslaParadiso.world,0x08F30051B70F1770,community,kMisc_NoVisitors,47,yes,,FlagPolex4
+IslaParadiso.world,0x08F30052CF70AEE0,residential,,1,yes,,
+IslaParadiso.world,0x08F30051B70F17C0,residential,,34,yes,,TableEndDeckAdiorondackx1;DoorDoubleModern2x1x1;DoorSingleContemporaryArch2x1x1
+IslaParadiso.world,0x08F30052CF70AF10,residential,,31,yes,,FenceWroughtIronClassic_Gatex6;ChairDiningCountryCushionx2;Footballx2;FireplaceHearthValuex1;FireplaceToolRackx1;ChairDiningOfficeStandardx1;Guitarx1;CurtainsLoftx1
+IslaParadiso.world,0x08F30051B70F18D0,residential,,204,yes,,PaintingPosterPopstarMaleGuitarx36;BathtubShowerModernx14;StuffedAnimalx11;PaintingAnimalGiraffex7;DeskTraditionalx6;FireplaceToolRackx4;ChessTablex4;FountainModernx4;DoorSingleModularGenericArchx4;DoorFrenchArch2x1x3;WindowColonialTallArchx3;ChairLoungeDanishModernx3;ChairLivingColonialx2;ToyboxContemporaryx2;PaintingPosterTeenRoomx2;LightingWallTIDoublex1;BathtubClawfootx1;FireplaceHearthValuex1;LightOutdoorFencex1;StereoExpensivex1;DoorSingleIntlCapFullArchx1;LightingPoolLightx1;SculptureWallTowelBarWTowelsx1;ChairLivingTraditionalx1;LoveseatModernSteelFramex1;Treadmillx1;DoorSingletraditionalInsidex1;WindowVictorianx1;DoorDoubleContemporary3x1x1;PaintingMission2x1x1;PaintingSocialBunnyx1;SculptureWallChildButterfliesx1;SculptureWallChildTrainx1;SculpturePartitionMission2x1x1;SculptureFloorEP10Fish2x2x1;FirepitTIx1;LightingFloorFunx1
+IslaParadiso.world,0x08F300529F1B3FF0,community,kFishingSpot,14,no,purchasable venue type,
+IslaParadiso.world,0x08F30052D7B71D20,residential,,28,yes,,RugContemporaryHalfRound1x1x3;WindowCountryx1;RugTraditionalSquare3x2x1;ChairDiningOfficeStandardx1;SculptureWallTowelBarWTowelsx1;SculptureWallTrophyShelfx1
+IslaParadiso.world,0x08F30053B61F3F90,residential,,3,yes,,
+IslaParadiso.world,0x08F30053B61F3FB0,residential,,7,yes,,TreasureChestEP10Landx1
+IslaParadiso.world,0x08F30053ADCBDF10,residential,,5,yes,,
+IslaParadiso.world,0x08F30054A57E8950,community,kEP10_Resort,87,no,purchasable venue type,
+IslaParadiso.world,0x08F30052956C2A80,community,kSmallPark,42,yes,,SculptureFloorEP10Fish2x2x1;SculptureFloorTIPlanterColeus2x2x1
+IslaParadiso.world,0x08F300536F64EA00,dock,kEP10_Port,14,no,pins: Gangway,
+IslaParadiso.world,0x08F30052956C2A90,community,kLibrary,193,no,purchasable venue type,
+IslaParadiso.world,0x08F30052956C2AA0,community,kBigPark,27,no,purchasable venue type,
+IslaParadiso.world,0x08F30052956C2AB0,community,kArtGallery,133,no,purchasable venue type,
+IslaParadiso.world,0x08F30052956C2AC0,rabbit hole,kMisc_NoVisitors,12,no,pins: rabbit hole,
+IslaParadiso.world,0x08F300536F64EAB0,residential,,43,yes,,BathtubValuex2;BookshelfContemporaryx2;ClutterMagazinex1;CabinetContemporarySuitex1;WindowCountryx1;DoorFrenchArch2x1x1;ChairDiningOfficeStandardx1;LightingCeilingMissionx1;ChairLivingTILocalCurvedx1
+IslaParadiso.world,0x08F300536F64EAC0,residential,,1,yes,,
+IslaParadiso.world,0x08F300527E43D7F0,residential,,87,yes,,DoorSingletraditionalInsidex24;WindowMission2x1x9;LightingTableColonialx4;ToiletModeratex2;ChairDiningOfficeStandardx2;DoorFrenchArch2x1x1;RugTraditionalSquare3x2x1;CabinetContemporarySuitex1
+IslaParadiso.world,0x08F30054EB322CE0,rabbit hole,kMisc_NoVisitors,12,no,pins: rabbit hole,
+IslaParadiso.world,0x08F3005363F38240,dock,kEP10_Port,12,yes,,?product b87x1
+IslaParadiso.world,0x08F3005363F38250,dock,kEP10_Port,8,no,pins: Gangway,
+IslaParadiso.world,0x08F3005343EB3EF0,residential,,140,yes,,CabinetTraditionalSuitex7;FountainModernx4;SculptureFloorTITravelersPalm2x1x4;ChairLivingCountryx3;DeskTraditionalx3;WindowColonialTallArch2x1x3;SculptureFloorMuseumx3;WindowTIPillarx3;LightingCeilingColonialx2;SculptureWallShelfKnickKnacksx2;LightInvisiblex2;LightingCeilingTICandles3x3x1;TrashcanIndoorWithLidx1;TableEndColonial2x1;ChairLivingColonialx1;LoveseatExpensiveCamelBackx1;PaitingNighttimeCityscapex1;DoorSingleModularGenericArchx1;BookshelfTallLibraryx1;SculptureFloorEP10Fish2x2x1
+IslaParadiso.world,0x08F3005363F382A0,houseboat,kEP10_Port,8,no,pins: Houseboat,
+IslaParadiso.world,0x08F3005363F382B0,community,kEP10_Port,8,yes,,
+IslaParadiso.world,0x08F3005343EB3F30,residential,,63,yes,,WindowCountryx4;DoorFrenchArch2x1x4;WindowColonialTallArch2x1x2;RugTraditionalSquare4x4x2;RugTraditionalSquare3x2x2;RugModernSquare2x1x1;DoorDoubleModern2x1x1;DeskContemporaryx1
+IslaParadiso.world,0x08F3005343EB3F40,community,kPool,85,no,purchasable venue type,
+IslaParadiso.world,0x08F3005343EB3F60,residential,,81,no,pins: Vehicle,
+IslaParadiso.world,0x3A7A005540D45ED0,residential,,60,yes,,WindowRibbonModern3x1x6;ComputerLaptopx3;TableDiningClubx2;ChairDiningOfficeModernx2;ChairLoungeTIEcox2;ChairLoungeDanishModernx1;ToiletModernx1;BarstoolMissionx1;WindowRibbonModernDiag3x1x1;WindowIntlx1;HouseboatJigx1;SinkPedestalExpensivex1;DresserMediumLuxuryx1;SinkCounterExpensivex1;LightingFloorTIPaperx1
+IslaParadiso.world,0x3A7A005540D45EE0,residential,,38,yes,,SinkPedestalExpensivex6;HouseboatJigx4;BathtubModernx3;DoorDoubleTIGlassx2;ToiletModernx1;Helmx1;SculptureWallTIRoofTilesTileablex1
+IslaParadiso.world,0x3A7A005540D45EF0,residential,,55,yes,,TrashcanIndoorModernHouseboatx6;ShowerLoftx5;Guitarx3;ToiletModernx2;PaintingPosterPopstarMalex2;TableCoffeeDesigner2x1x1;ComputerLaptopx1;BathtubShowerModernx1;Helmx1;SinkCounterExpensivex1;TrashcanIndoorWithLidx1;SinkPedestalExpensivex1;SculpturePartitionMission2x1x1;DoorDoubleTISlatsx1;ChairLivingModernx1;LoveseatModernSteelFramex1;LightingFloorTIPaperx1;LightingWallTIDoublex1
+IslaParadiso.world,0x08F3005343EB3FB0,residential,,68,yes,,SculptureCDRackx6;PaintingPosterTeenRoomx5;CabinetContemporarySuitex3;RugMissionSquare3x2x2;Footballx2;ClutterMagazinex2;SculptureWallMedicineCabinetx2;LightingFloorTILantern2x1x2;SculptureCeilingTISwordfish2x1x2;ChairLoungeTIAdix2;TableEndDeckAdiorondackx1;BathtubValuex1;PaintingPosterPopstarMalex1;PaintingSocialBunnyx1;StereoCheapx1;ChairDiningOfficeStandardx1;PaintingTIx1;SculptureWallShelfKnickKnacksx1;ChairLivingModernx1;TableEndMissionx1
+IslaParadiso.world,0x3A7A005540D45F00,residential,,64,yes,,BarContemporaryx18;BarstoolCountryx2;PaintingTIx2;WindowTITriplex2;SculptureWallMaskx2;SculpturePartitionModern2x1x1;ChairDiningCountryCushionx1;BookshelfCountryMed2x1x1;SculptureFloorTIGiantClam2x2x1;SculptureWallTrophyShelfx1;TableDiningQuaintx1;TableEndMissionx1;SculptureCeilingTIParrotx1
+IslaParadiso.world,0x08F3005343EB3FC0,residential,,38,yes,,TableDiningOutdoorWood1x1x1;DeskContemporaryx1;DoorSingleContemporaryArch2x1x1
+IslaParadiso.world,0x3A7A005540D45F10,residential,,83,yes,,BathtubValuex4;SculptureWallMaskx4;SculptureWallShelfKnickKnacksx3;WindowIntlx2;PaintingTIx2;TrashcanIndoorModernHouseboatx1;WindowRibbonModern3x1x1;PaintingPosterPopstarMalex1;PaintingPosterTeenRoomx1;HouseboatJigx1;SculptureFloorTIGiantClam2x2x1;DresserMissionx1;TableDiningBistrox1;BookshelfModernHigh1x1x1;DaylightLightx1;TableDiningOutdoorWood1x1x1;LightingWallTIDoublex1;SculptureTableUmbrellaTI2x2x1
+IslaParadiso.world,0x08F300533282EBE0,residential,,58,no,pins: Crib,
+IslaParadiso.world,0x3A7A005540D45F20,residential,,33,yes,,ChairLoungeDanishModernx2;DoorDoubleTISlatsx2;TableEndLuxuryx1;TrashcanIndoorModernHouseboatx1;ToiletModernx1;BathtubShowerModernx1;Helmx1;HouseboatJigx1;UberBoxPedestalx1;SinkPedestalExpensivex1;DresserMediumLuxuryx1;TableDiningBistrox1;LightingWallSignLampx1;WindowTITriplex1
+IslaParadiso.world,0x08F3005353628020,residential,,1,yes,,
+IslaParadiso.world,0x08F300533282EC00,residential,,39,yes,,PaintingPosterTeenRoomx4;FountainModernx2;PaintingPosterPopStarx1;DoorSingleModernArchx1;WindowFrenchArch2x1x1;BathtubValuex1;LightingWallMissionx1;FenceValueConcrete_Gate2x1x1;PlantTopiaryBall3x1;SofaClubx1;TableCoffeeClub1x1x1;LightingFloorMissionx1
+IslaParadiso.world,0x08F300533282EC10,residential,,60,no,pins: Vehicle,
+IslaParadiso.world,0x08F3005502D12B00,community,kMisc_NoVisitors,5,yes,,
+IslaParadiso.world,0x08F3005353628150,community,kMisc_Visitors,73,no,pins: StereoCommunity,
+IslaParadiso.world,0x08F3005353628250,community,kBeach,13,no,purchasable venue type,
+IslaParadiso.world,0x08F30053A8953CF0,residential,,3,yes,,
+IslaParadiso.world,0x08F3005353628460,community,kEP10_Port,16,yes,,
+IslaParadiso.world,0x08F3005353628480,dock,kEP10_Port,8,yes,,
+IslaParadiso.world,0x08F30052C1488F80,residential,,1,yes,,
+IslaParadiso.world,0x08F30053536284B0,community,kBeach,33,no,purchasable venue type,
+IslaParadiso.world,0x08F30053536284C0,community,kBeach,27,no,purchasable venue type,
+IslaParadiso.world,0x08F30053536284F0,residential,,1,yes,,
+IslaParadiso.world,0x08F30052BF12F480,residential,,1,yes,,
+IslaParadiso.world,0x08F3005353628570,rabbit hole,kMisc_Visitors,36,no,pins: rabbit hole,
+Oasis Landing.world,0x5DE500574031EB30,residential,,89,no,future world,
+Oasis Landing.world,0x37020058F6654360,community,kEP11_BaseCampFuture,369,no,future world,
+Oasis Landing.world,0x37020057BB38CB80,residential,kEP1_PlayerOwnable,270,no,future world,
+Oasis Landing.world,0x5DE50055C371AA00,community,kCommercialUndefined,18,no,future world,
+Oasis Landing.world,0x5DE500575FBE5220,residential,kEP1_PlayerOwnable,1,no,future world,
+Oasis Landing.world,0x29BC00580DD107C0,community,kFishingSpot,8,no,future world,
+Oasis Landing.world,0x29BC005A3FCA96D0,community,kFishingSpot,19,no,future world,
+Oasis Landing.world,0x29BC005A412DEE70,rabbit hole,kMisc_NoVisitors,22,no,future world,
+Oasis Landing.world,0x5DE500575FBDC270,residential,kEP1_PlayerOwnable,1,no,future world,
+Oasis Landing.world,0x5DE500575FBDC280,residential,kEP1_PlayerOwnable,1,no,future world,
+Oasis Landing.world,0x5DE500575FBDC290,residential,kEP1_PlayerOwnable,1,no,future world,
+Oasis Landing.world,0x5DE500575FBDC2A0,residential,kEP1_PlayerOwnable,1,no,future world,
+Oasis Landing.world,0x5DE500575FBDC2C0,residential,kEP1_PlayerOwnable,1,no,future world,
+Oasis Landing.world,0x29BC005A3ED55E50,community,kFishingSpot,16,no,future world,
+Oasis Landing.world,0x5DE500554088C700,residential,,152,no,future world,
+Oasis Landing.world,0x5DE50056CDC513F0,residential,,155,no,future world,
+Oasis Landing.world,0x5DE500554047DE10,residential,,190,no,future world,
+Oasis Landing.world,0x5DE50055422C04E0,rabbit hole,kMisc_NoVisitors,26,no,future world,
+Oasis Landing.world,0x5DE50055422C04F0,apartment,kEP11_FutureBar,115,no,future world,
+Oasis Landing.world,0x5DE50055422C0500,rabbit hole,kMisc_NoVisitors,38,no,future world,
+Oasis Landing.world,0x5DE50055422C0510,rabbit hole,kMisc_NoVisitors,20,no,future world,
+Oasis Landing.world,0x5DE50055422C0520,community,kScienceLab,35,no,future world,
+Oasis Landing.world,0x5DE5005539E22E10,residential,,112,no,future world,
+Oasis Landing.world,0x5DE5005539E22E20,residential,kEP1_PlayerOwnable,118,no,future world,
+Oasis Landing.world,0x5DE5005539E22E30,residential,,145,no,future world,
+Oasis Landing.world,0x5DE5005539E22E40,residential,,133,no,future world,
+Oasis Landing.world,0x37020055B4226450,community,kEP11_FutureBar,197,no,future world,
+Oasis Landing.world,0x5DE50057603B9C90,residential,,77,no,future world,
+Oasis Landing.world,0x5DE5005541097CC0,residential,,71,no,future world,
+Oasis Landing.world,0x37020057B32750C0,residential,,74,no,future world,
+Oasis Landing.world,0x29BC005A3DEE2830,community,kFishingSpot,16,no,future world,
+Oasis Landing.world,0x3702005847536CA0,residential,,114,no,future world,
+Oasis Landing.world,0x5DE5005825DE6B80,residential,kEP1_PlayerOwnable,1,no,future world,
+Oasis Landing.world,0x5DE50058608E53B0,residential,kEP1_PlayerOwnable,1,no,future world,
+Oasis Landing.world,0x5DE50057B2CDFB00,community,kEP11_Wasteland,32,no,future world,
+Oasis Landing.world,0x29BC0057C419A520,community,kEP11_DerelictFutureBeach,57,no,future world,
+Oasis Landing.world,0x370200578AB69A80,community,kLibrary,300,no,future world,
+Oasis Landing.world,0x5DE50055E483E080,residential,,100,no,future world,
+Oasis Landing.world,0x5DE50055482D9E00,rabbit hole,kEP11_ServoBotArena,30,no,future world,
+Oasis Landing.world,0x5DE50055482D9E50,community,kEP11_RecreationPark,75,no,future world,
+Oasis Landing.world,0x5DE50055482D9E80,community,kCommercialUndefined,15,no,future world,
+Oasis Landing.world,0x5DE50055482D9EE0,rabbit hole,kMisc_NoVisitors,31,no,future world,
+Oasis Landing.world,0x3702005827A9EFD0,residential,,309,no,future world,
+Oasis Landing.world,0x5DE5005760A4D640,community,kSmallPark,13,no,future world,
+Oasis Landing.world,0x5DE50055511F82C0,residential,,184,no,future world,
+Oasis Landing.world,0x5DE50055511F82D0,residential,,157,no,future world,
+Oasis Landing.world,0x5DE50055511F82E0,residential,kEP1_PlayerOwnable,169,no,future world,
+Oasis Landing.world,0x5DE50055511F82F0,residential,,106,no,future world,
+Oasis Landing.world,0x5DE50055511F8300,community,kEP11_GalleryShop,73,no,future world,
+Oasis Landing.world,0x5DE50055511F8310,community,kEP11_Cafeteria,121,no,future world,
+Oasis Landing.world,0x5DE50055484B5820,residential,kEP1_PlayerOwnable,29,no,future world,
+Oasis Landing.world,0x5DE50055BD901680,community,kSmallPark,19,no,future world,
+Oasis Landing.world,0x5DE50055484B5830,residential,,121,no,future world,
+Oasis Landing.world,0x5DE50055BD901690,community,kBigPark,88,no,future world,
+Oasis Landing.world,0x5DE50055484B5840,community,kEP11_FutureBar,50,no,future world,
+Oasis Landing.world,0x5DE50055484B5860,residential,,160,no,future world,
+Oasis Landing.world,0x5DE50055484B5880,residential,,174,no,future world,
+Oasis Landing.world,0x5DE50055484B5890,residential,,150,no,future world,
+Oasis Landing.world,0x5DE50055484B58D0,community,kEP11_Wasteland,10,no,future world,
+Oasis Landing.world,0x5DE50055484B5900,community,kCommercialUndefined,20,no,future world,
+Oasis Landing.world,0x5DE50055484B5920,community,kCommercialUndefined,15,no,future world,
+Oasis Landing.world,0x5DE50055484B5930,community,kGraveyard,36,no,future world,
+Oasis Landing.world,0x5DE50055C4890F80,community,kSmallPark,35,no,future world,
+Oasis Landing.world,0x5DE50055C4890F90,community,kPool,107,no,future world,
+Oasis Landing.world,0x5DE5005670984D10,community,kEP11_BotEmporium,74,no,future world,
+Twinbrook.world,0x6C11002F4691C510,community,,10,venue?,community: venue type not in this record version,TreeShrubx2;FishingSpawner6x1;FishingSpawner10x1;TreeBirchx1
+Twinbrook.world,0x6C11002F4691C520,community,,7,venue?,community: venue type not in this record version,TreeBanyanx1;PlantSwampRushes02x1;FishingSpawner8x1;PlantSwampCattailx1
+Twinbrook.world,0x6C11002F4691C530,community,,7,venue?,community: venue type not in this record version,TreeWillowx1;PlantSwampRushesx1;FishingSpawner6x1;TreeWillowWeepingx1
+Twinbrook.world,0x6C11003045443A00,rabbit hole,,14,no,pins: rabbit hole,
+Twinbrook.world,0x6C11003045443A10,community,,16,venue?,community: venue type not in this record version,PlantRoseWhitex6;FountainSciencex1
+Twinbrook.world,0xF590002FB5D2AC20,community,,95,venue?,community: venue type not in this record version,CabinetShelfCountrySuitex13;TrashcanIndoorWithLidx6;LightingCeilingBulbExposedx6;DoorDoubleContemporary3x1x4;WindowCountryx1;WindowEuroMullion2x1x1;TableDiningBistrox1;SculptureHangingStoreSign2x1;ColumnColonialOnex1
+Twinbrook.world,0x6C11002FED8BD860,community,,163,no,pins: Vehicle,
+Twinbrook.world,0x6C11002FED8BD8D0,rabbit hole,,34,no,pins: rabbit hole,
+Twinbrook.world,0x8C41002FB373B140,community,,20,venue?,community: venue type not in this record version,SculptureFloorMermaid2x2x2;LightingPoolLightx1
+Twinbrook.world,0x6C11002F389BF950,residential,,88,yes,,LightingCeilingIndustrialx7;LightingTableModernx5;Guitarx5;DeskTraditionalx4;LightingTableSwingArmx3;DoorDoubleModernArch2x1x3;SculptureWallShelfKnickKnacksx3;FireplaceToolRackx2;PaintingMissionx2;TableDiningLongVictorianx2;WindowColonialDoubleHungx2;StoveExpensivex2;LightingWallSignLampx2;BookshelfCountryMed2x1x1;DryerCheapx1;Fireplace+Chimneyx1;?product 3cex1;StereoCheapx1;CurtainVictorianLongx1;ChairDiningDanishModernx1;BookshelfTraditionalHigh3x1x1;DoorDoubleContemporary3x1x1;BookshelfTallLibraryx1;ToyboxThemedx1;BathtubValuex1
+Twinbrook.world,0x6C11002F389BF970,residential,,75,no,pins: Vehicle,
+Twinbrook.world,0x6C11002FBA05E770,residential,,60,no,pins: Vehicle,
+Twinbrook.world,0x6C11002FBA05E780,residential,,43,no,pins: Vehicle,
+Twinbrook.world,0x6C11002FBA05E790,residential,,54,yes,,DraftingTablex3;Clotheslinex2;WindowCountryx2;TableEndDeckAdiorondackx1;BarstoolColonialx1;TreeCemeteryx1;FenceRiverRock_Gate2x1x1;TrampolineLargex1;BarstoolDraftingx1;ColumnCorinthianx1;LightingTableModernx1;TreeBirchSmallx1;SculptureWallAwningFGRQuarterEnd2x1;LightingCeilingColonialx1;Telescopex1;ClutterTablePaperTowelRollx1;BarstoolValuex1;SculptureWallWheels2x1x1;LightingCeilingBulbExposedx1;LightingWallOutdoorIndustrialx1
+Twinbrook.world,0x6C11002FBA05E7A0,residential,,73,no,pins: urnstone,
+Twinbrook.world,0x6C11002FBA05E7E0,residential,,122,yes,,DraftingTablex40;Fireplace+Chimneyx10;DryerCheapx6;TrashcanIndoorWithLidx4;LightingWallSconceFederalx2;TableCoffeeCountryOval2x1x2;CurtainVictorianLongx2;LightingFloorColonialx2;WindowColonialDoubleHungx2;BarstoolDraftingx1;InventionWorkbenchx1;LightingCeilingFederalx1;LightingTableSwingArmx1;ComputerLaptopx1;BathtubShowerModernx1;DoorFrenchArch2x1x1;RugTraditionalSquare3x2x1;SinkPedestalExpensivex1;DeskOfficeModernx1;ChairLivingColonialx1;SculptureWallTowelBarWTowelsx1;TableDiningModernx1;RugCountryRound2x2x1;CurtainShutterShort2x1x1;BookshelfTraditionalHigh3x1x1;ToyboxContemporaryx1;ToyPegBoxx1;SculptureToddlerMobilex1;FenceDeckMetal_Gate2x1x1;SculptureWallShelfKnickKnacksx1;BarstoolValuex1;LightingFloorFunx1;ToyboxThemedx1;RugContemporaryHalfRound2x1x1
+Twinbrook.world,0x6C11003057E91140,community,,124,venue?,community: venue type not in this record version,SculptureFoldedClothingx42;DeskMissionx6;SculptureplantWallFlowerPotx6;PaintingPosterTeenRoomx6;TableDiningBistrox3;ShelfFloorConsignmentEnd2x2x2;WindowEuroMullion2x1x2;LightingTableClubContemporaryx2;SinkPedestalTraditionalx2;ClutterTableTrayWMakeupx2;LightingWallCandlesx2;SculptureKitchenUtensilsCountryx2;SculptureHangingStoreSign2x1;LightingTableSwingArmx1;SculptureTableBustSocratesx1;LightingFloorFederalx1;TableCoffeeCushion2x1x1;WindowCountryx1;TableCoffeeColonial1x1;TreePlumbPurpleSmallx1;ClockCityx1;UberBoxPedestalx1;FenceTallMetalMesh_Gatex1;SculptureWallMountedFishx1;ToyboxThemedx1;RugTraditionalSquare5x3x1
+Twinbrook.world,0x6C11002FE2D1BAD0,community,,87,venue?,community: venue type not in this record version,TableDiningOutdoorWood1x1x6;GroundCoverBlueKnollx6;SoilAutoPlantPotatox1
+Twinbrook.world,0x8C41002E4967A750,rabbit hole,,19,no,pins: rabbit hole,
+Twinbrook.world,0x8C41002E4967A780,rabbit hole,,4,no,pins: rabbit hole,
+Twinbrook.world,0x8C41002E4967A790,residential,,27,yes,,TableEndClubx1;DoorSingleSimplex1;?product d3dx1;TreeWillowx1;PlantSwampRushes02x1;TreeWillowWeepingx1;WindowTransomFederal2x1x1;TreeCemeteryx1
+Twinbrook.world,0xF590003051B07840,community,,13,venue?,community: venue type not in this record version,TreeBirchx4;LoveseatBenchConcretex2;LightingPoolLightx1
+Twinbrook.world,0x8C41002EBC718AC0,community,,83,venue?,community: venue type not in this record version,ClutterTableTrayWMakeupx34;StereoCheapx5;TableDiningModernx4;DoorDoubleModern2x1x3;WallClockx2;WashingMachineExpensivex1;FenceRedwood_Gate2x1x1
+Twinbrook.world,0xF590002FB90B8A50,community,,35,venue?,community: venue type not in this record version,SculptureStandingStoreSignx2
+Twinbrook.world,0x6C11003058028C80,rabbit hole,,11,no,pins: rabbit hole,
+Twinbrook.world,0x6C11003058028CA0,rabbit hole,,13,no,pins: rabbit hole,
+Twinbrook.world,0x8C41002E5095D9D0,residential,,35,yes,,PlantBramblesx5;TreeWillowx2;BathtubValuex1;TreeWillowWeepingx1;SinkPedestalExpensivex1;LightingCeilingBulbExposedx1;TreeCemeteryx1
+Twinbrook.world,0x8C41002E5095D9F0,residential,,36,yes,,?product d3dx2;SofaDesignerx1;WindowCountryFlowerboxx1;TreeWillowx1;TreeBanyanx1;TreeShrubx1;LightingWallOutdoorIndustrialx1;TreeFirx1;SinkPedestalTraditionalx1;PlantSwampCattailx1
+Twinbrook.world,0x8C41002E5095DA00,residential,,67,yes,,DryerCheapx10;TableDiningBistrox3;WindowCountryBayx2;TrashcanIndoorWithLidx2;StoveExpensivex1;WindowIntlx1;ToiletExpensivex1;?product b85x1;TableEndDesignerx1;SinkPedestalExpensivex1;LightingTableModernx1;ChairLivingModernx1;LightingCeilingLuxuryx1
+Twinbrook.world,0x8C41002E57895020,community,,102,venue?,community: venue type not in this record version,Dumpsterx6;HayBaleSquarex5;ChairDiningOfficeMissionx2;WindowCountryx1;SculptureFloorTirePile2x2x1
+Twinbrook.world,0x8C41002E5095DA30,residential,,45,yes,,TrashcanIndoorWithLidx5;DryerCheapx4;LightingCeilingFederalRound2x2x3;WindowColonialTallArchx2;ChairLivingMissionx2;TableEndDeckAdiorondackx1;DeskCountryx1;DoorSingleTraditional2x1x1;ColumnTraditionalx1;TableEndPatiox1;DoorSingleWarehousex1
+Twinbrook.world,0x6C11003045444B20,rabbit hole,,8,no,pins: rabbit hole,
+Twinbrook.world,0x8C41002E5095DA60,residential,,47,no,pins: Crib,
+Twinbrook.world,0x6C11003045444B30,community,,14,venue?,community: venue type not in this record version,TreeWillowx7;TreeWillowWeepingx3
+Twinbrook.world,0x8C41002E5095DA80,residential,,1,yes,,
+Twinbrook.world,0x8C41002E5095DAA0,residential,,1,yes,,
+Twinbrook.world,0x8C41002E5095DAB0,residential,,1,yes,,
+Twinbrook.world,0x8C41002E578950B0,rabbit hole,,3,no,pins: rabbit hole,
+Twinbrook.world,0x8C41002E5095DAC0,residential,,62,yes,,DryerCheapx3;CurtainCellularAccordionColonialArchx2;LightingCeilingIndustrialx2;TableEndDeckAdiorondackx1;DoorFrenchArch2x1x1;TrashcanIndoorWithLidx1;GroundCoverBlueKnollx1;TreeWillowWeepingx1;ColumnColonialOnex1;TableCoffeeClub1x1x1
+Twinbrook.world,0x8C41002E5095DAD0,residential,,69,yes,,SculptureplantIvyBallTopiaryx2;FenceDeckAgedWood_Gate2x1x2;Fireplace+Chimneyx2;LightingWallSignLampx2;DoorSingleTraditional2x1x2;WindowFederal2x1x1;PaintingOutdoorSportx1;BookshelfTraditionalHigh3x1x1;DryerCheapx1;DoorSingleMissionArchx1;ComputerLaptopx1;CurtainCountryBayWindowx1;PlantTopiaryBall3x1;InventionWorkbenchx1;DoorSlidingPatioArch2x1x1;WindowEuroMullion2x1x1;VideoGameSystemx1;LightingTableClubContemporaryx1;TableDiningQuaintx1;DoorDoubleFederalArchx1;LightingCeilingFederalRound2x2x1
+Twinbrook.world,0x8C41002E4010A060,residential,,30,yes,,?product b85x2;TreeWillowx1;PlantSwampRushes02x1;TreeWillowWeepingx1;LightingWallOutdoorIndustrialx1;PlantSwampCattailx1
+Twinbrook.world,0x8C41002E4010A090,community,,67,venue?,community: venue type not in this record version,WindowColonialTallArchx8;WindowIntlx6;LightingCeilingFederalRound2x2x4;WindowMission2x1x3;BarContemporaryx3;SofaDesignerx3;StereoMediocrex2;SculptureRoofWeatherVaneRoosterCFx1;MirrorFullWallWidex1;TrampolineLargex1;WorkoutBenchx1;ShowerLoftx1;Treadmillx1
+Twinbrook.world,0x8C41002E5095DB80,community,,104,no,pins: urnstone,
+Twinbrook.world,0x8C41002E4010A0A0,community,,90,no,pins: role giver,
+Twinbrook.world,0x6C11002F7FEC4A50,residential,,60,yes,,LightingFloorLuxuryx3;WindowInt3x1x3;DraftingTablex2;ChairDiningMetalScrapsx2;WindowFullContemporary2x1x1;BookshelfTraditionalHigh3x1x1;DryerCheapx1;StoveExpensivex1;ChairLivingCountryx1;SofaCountryx1;ToiletExpensivex1;BarstoolDraftingx1;LightingWallSignLampx1;DeskMissionx1;TableDiningBistrox1;TreeBirchSmallx1;Guitarx1;ChairDiningOfficeMissionx1;LightingFloorFederalx1;LightingWallOutdoorIndustrialx1
+Twinbrook.world,0x6C11002F7FEC4A60,residential,,73,no,pins: Vehicle,
+Twinbrook.world,0x8C41002E5095DBA0,community,,31,venue?,community: venue type not in this record version,LightingCeilingFlourescent2x1x4;FenceIronCemetery_Gate2x1x3;WindowIntlx2;ShowerLoftx1;ColumnColonialOnex1
+Twinbrook.world,0x8C41002E4010A0C0,community,,47,venue?,community: venue type not in this record version,LightOutdoorFencex10;FountainPlazax8;TreeLiveOakMossx3;LightingCeilingBulbExposedx2;TreeOakx2;SculptureFigureParkx1;LightOutdoorStreetx1
+Twinbrook.world,0x6C11002F7FEC4A70,residential,,75,yes,,WindowRibbonModern3x1x13;FountainModernx5;DryerCheapx3;SculptureKitchenUtensilsCountryx2;SinkCounterModeratex2;LightingFloorFunx1;SculptureWallChildButterfliesx1;WindowIntlx1;ToiletExpensivex1;CabinetShelfCountrySuitex1;ShowerLoftx1;TableDiningClubx1;ChairDiningModernx1;DresserMediumColonialx1;StereoMediocrex1;TreeBirchSmallx1;LightingCeilingFederalx1;TableEndBrassx1;LightingCeilingMissionx1;ChairDiningMetalScrapsx1
+Twinbrook.world,0x6C11002F7FEC4A80,residential,,62,no,pins: Vehicle,
+Twinbrook.world,0x6C11002F7FEC4A90,residential,,62,yes,,ClutterTableTissueBoxx6;WindowFrenchArch2x1x4;WashingMachineExpensivex2;LightingFloorFederalx2;SofaFederalx1;DeskCountryx1;WindowIntlx1;Hamperx1;ShowerLoftx1;TableEndDesignerx1;FridgeExpensivex1;BookshelfModernx1;LightingTableModernx1;Guitarx1;SculptureWallTowelBarWTowelsx1;LightingCeilingBulbExposedx1;LightingWallOutdoorIndustrialx1
+Twinbrook.world,0x8C41002E5095DBD0,residential,,29,yes,,TableDiningOutdoorWood1x1x1;WindowCountryx1;LightingFloorFunx1
+Twinbrook.world,0x6C11002F7FEC4AA0,residential,,53,no,pins: Vehicle,
+Twinbrook.world,0x8C41002E5095DBF0,residential,,87,yes,,BookshelfMissionx16;LoveseatCountryx7;LightingTableCandleHurricaneModernx4;TableEndDesignerx3;TrashcanIndoorWithLidx2;ChairDiningMissionx2;LightingWallMissionx1;LightingWallSconceClubx1;DryerCheapx1;HayBaleSquarex1;Fireplace+Chimneyx1;WindowEuroMullion2x1x1;SinkCounterExpensivex1;TableDiningMissionx1;ChessTablex1;TableEndModernx1;TableEndMissionx1;LightingCeilingBulbExposedx1
+Twinbrook.world,0x8C41002E4010A110,residential,,1,yes,,
+Twinbrook.world,0x6C11002F7FEC4AD0,residential,,59,yes,,BarContemporaryx6;BathtubValuex3;DoorDoubleModern2x1x1;DryerCheapx1;FireplaceHearthValuex1;StereoCheapx1;TrashcanIndoorWithLidx1;TableEndDesignerx1;LightingWallSignLampx1;TableDiningBistrox1;CabinetIslandContemporarySuitex1;LightingTableClubContemporaryx1;Easelx1;SculptureWallShelfKnickKnacksx1;TableDiningOutdoorWood1x1x1;LightingCeilingDrumx1;LightingWallOutdoorIndustrialx1
+Twinbrook.world,0x8C41002E4010A160,rabbit hole,,13,no,pins: rabbit hole,
+Twinbrook.world,0x8C41002E4010A180,community,,62,venue?,community: venue type not in this record version,BookshelfTraditionalHigh3x1x16;TreeBirchSmallx8;BookshelfColonialx3;Fireplace+Chimneyx2;DoorFrenchArch2x1x2;ChairDiningOfficeMissionx2;DoorDoubleTraditional3x1x1;DollHousex1;BookshelfTallLibraryx1;SculptureHangingStoreSignx1;LightingWallColonialx1
+Twinbrook.world,0x8C41002E4010A1C0,rabbit hole,,49,no,"pins: urnstone,rabbit hole",
+Twinbrook.world,0x8C41002E4010A1D0,residential,,110,yes,,ColumnCorinthianx13;TreeWillowWeepingx10;CurtainVictorianLongx9;DresserModernx9;WashingMachineCheapx8;LightingCeilingFederalx4;PlantRoseWhitex3;WindowHalfRoundPalladianx3;ToyboxContemporaryx2;CurtainCellularAccordionColonialArchx2;Candlex1;Fireplace+Chimneyx1;ToiletExpensivex1;BathtubShowerModernx1;TrashcanIndoorWithLidx1;ShowerLoftx1;DollHousex1;TableEndColonial2x1;ChessTablex1;LightingTableColonialx1;LoveseatExpensiveCamelBackx1;Easelx1;TableEndBrassx1;TableEndMissionx1;DoorDoubleTraditional3x1x1;BarstoolBrasseriex1;BookshelfTallLibraryx1;ToyboxThemedx1;TreeWillowx1
+Twinbrook.world,0x8C41002E4010A1E0,residential,,185,no,pins: Vehicle,
+Twinbrook.world,0x8C41002E4010A1F0,residential,,144,yes,,MirrorFullWallWidex38;ToiletExpensivex8;LightingTableSwingArmx6;TableEndDesignerx5;TableCoffeeCountryOval2x1x3;ChairLivingModernx3;CurtainShutterShort2x1x3;SinkCounterExpensivex2;TrashcanIndoorWithLidx2;DoorSingleMissionArch2x1x2;LightingWallMissionx2;FenceRedwood_Gate2x1x2;SculptureWallShelfKnickKnacksx2;DoorSingleFederal2x1x1;LightingCeilingFederal2x2x1;BookshelfCountryMed2x1x1;FireplaceMantleColonial3x1x1;CabinetShelfCountrySuitex1;StereoCheapx1;ChairDiningOfficeModernx1;DresserMissionx1;SculpturePlantFernx1;BookshelfContemporaryx1;ChairDiningColonial2x1;LightingTableClubContemporaryx1;PaintingFairytaleFantasyx1;WindowColonialDoubleHungx1;CurtainsLoftx1;SculpturePartitionModern2x1x1;FenceRiverRock_Gate2x1x1;SculpturePartitionMission2x1x1;SoilAutoPlantPotatox1
+Twinbrook.world,0x8C41002E4010A200,residential,,93,no,pins: Vehicle,
+Twinbrook.world,0x8C41002E4010A210,residential,,234,no,pins: Vehicle,
+Twinbrook.world,0x8C41002E4010A220,residential,,129,no,pins: Vehicle,
+Twinbrook.world,0x8C41002E4010A230,residential,,151,yes,,ColumnCorinthianx54;PlantSwampPampasGrassx9;TreeWillowx8;TreeWillowWeepingx5;Treadmillx4;LightingWallCandlesx3;DryerCheapx2;DoorSingleIntlCapFullArchx2;DoorSingleMissionArchx2;TrampolineLargex1;BathtubRectanglex1;Fireplace+Chimneyx1;WorkoutBenchx1;ShowerLoftx1;ChairLivingColonialx1;LoveseatModernSteelFramex1;WindowColonialTallArch2x1x1;LightingWallCandlesSculpturex1;CurtainCellularAccordionColonialArch2x1x1;TreeCemeteryx1;FishingSpawner8x1;FenceIronCemetery_Gate2x1x1;BookshelfTallLibraryx1;PlantBramblesx1
+Twinbrook.world,0x8C41002E4010A240,residential,,1,yes,,
+Twinbrook.world,0x8C41002E4010A250,residential,,225,yes,,LightingCeilingFederalRound2x2x41;LightOutdoorStreetx17;Hamperx10;MirrorWallFederal2x1x8;BathtubRectanglex5;RugTraditionalSquare4x4x3;ColumnTraditionalx3;SculpturePartitionMission2x1x3;Fireplace+Chimneyx2;CabinetShelfCountrySuitex2;SinkCounterExpensivex2;ShowerLoftx2;SinkPedestalExpensivex2;TableDiningLongVictorianx2;RugCountryRound2x2x2;ClutterTableTissueBoxx2;CurtainsLoftx2;DoorSingleSimplex1;ComputerLaptopx1;FireplaceToolRackx1;RugTraditionalSquare3x2x1;DeskMissionx1;TableEndColonial2x1;ChessTablex1;ChairLivingColonialx1;CurtainCafex1;LightingTableClubContemporaryx1;CurtainShutterShort2x1x1;WindowColonialTallArch2x1x1;WindowFullContemporary2x1x1;TreeOakx1;ClutterMagazinex1;FenceBrickWall_Gate2x1x1;LightingWallSignLampx1;RugTraditionalSquare5x3x1
+Twinbrook.world,0x8C41002E4010A260,residential,,82,yes,,WindowColonialDoubleHungx6;TableEndDesignerx4;Fireplace+Chimneyx2;DryerCheapx1;RugTraditionalSquare4x4x1;StoveExpensivex1;ChairDiningCountryCushionx1;ToiletExpensivex1;SinkCounterExpensivex1;TrashcanIndoorWithLidx1;DeskMissionx1;TreeBirchx1;RugCountryRound2x2x1;LightingCeilingBulbExposedx1;LightingFloorFederalx1
+Twinbrook.world,0x8C41002E4010A270,residential,,1,yes,,
+Twinbrook.world,0x8C41002E4010A290,residential,,1,yes,,
+Twinbrook.world,0x8C41002E4010A2C0,residential,,158,no,"pins: Vehicle,BikeRack",
+Twinbrook.world,0x8C41002EBBD0DD10,community,,60,venue?,community: venue type not in this record version,JunkPileLargex5;SculptureFloorSawHorsex3;PlantBramblesx3;UberBoxPedestalx2;SculptureFloorMetalHorse2x1x1;?product e4cx1;?product 989ffax1;?product 8eex1;?product 947x1;ChairDiningCountryCushionx1;SofaCountryx1;TableEndDesignerx1;TableEndClubx1;DoorDoubleIndustrialArchx1;SculptureWallWheels2x1x1;LightingCeilingBulbExposedx1;LightingWallOutdoorIndustrialx1
+Twinbrook.world,0x8C41002E4010A2D0,residential,,65,no,pins: Vehicle,
+Twinbrook.world,0x8C41002E4010A2F0,residential,,93,yes,,BookshelfTallLibraryx7;ChairDiningOfficeModernx6;ToiletExpensivex5;LightingWallColonialx4;LightingWallCandlesSculpturex3;LightingCeilingIndustrialx2;DryerCheapx2;BookshelfColonialx1;Fireplace+Chimneyx1;FireplaceToolRackx1;TrashcanIndoorWithLidx1;ShowerLoftx1;RugTraditionalSquare3x2x1;DresserMediumColonialx1;TableEndDanishModernx1;TableEndLuxuryx1;DoorDoubleModern2x1x1;WindowColonialTallArch2x1x1;LightingTableCandleHurricaneModernx1;LightingWallSconceClubx1;LightingWallSignLampx1;RugTraditionalSquare5x3x1
+Twinbrook.world,0x8C41002E4010A380,community,,27,no,pins: urnstone,
+Twinbrook.world,0xF590002FDA485FC0,residential,,1,yes,,
+Twinbrook.world,0x8C41002E4010A3D0,residential,,38,yes,,WashingMachineCheapx7;TreeFirx3;TreeBanyanx2;TableEndCountryx1;TableEndDeckAdiorondackx1;TreeWillowx1;TreeWillowWeepingx1;RugTraditionalSquare3x2x1;LightingWallOutdoorIndustrialx1;PlantSwampCattailx1
+Twinbrook.world,0x8C41002E8A3EC4D0,residential,,87,no,pins: urnstone,
+Twinbrook.world,0x8C41002E8A3EC4E0,residential,,99,yes,,CaseBoardx7;MirrorFullWallWidex5;InventionWorkbenchx4;ChairDiningOfficeModernx4;LightingCeilingFederal2x2x4;ShowerLoftx3;DraftingTablex3;SculptureKitchenUtensilsCountryx2;SofaCountryx2;TheatreSandwichBoardx1;LightingWallSconceClubx1;DryerCheapx1;BathtubRectanglex1;BarstoolDraftingx1;WorkoutBenchx1;TrashcanIndoorWithLidx1;SinkPedestalExpensivex1;BookshelfModernx1;LightingFloorLuxuryx1;SinkCounterModeratex1;DoorSingleTransomContemporaryArchx1;BarstoolValuex1;SculptureClutterToolsx1;TableDiningQuaintx1;Treadmillx1
+Twinbrook.world,0x6C110030582A5F40,community,,26,venue?,community: venue type not in this record version,DoorDoubleModern2x1x8;Dumpsterx3;FenceTallMetalMesh_Gate2x1x3;ClutterTablePaperTowelRollx2;?product 989fe0x1;SculptureFloorTrafficConesx1
+Twinbrook.world,0x8C41002E1EB04710,community,,32,venue?,community: venue type not in this record version,LightOutdoorStreetx19;ColumnColonialOnex7;TreeShrubx4
+Twinbrook.world,0xF590003103E0F4C0,community,,19,venue?,community: venue type not in this record version,LightingCeilingFederalRound2x2x8;PicnicBlanketPublicx5;SculptureUmbrellaBeachx1
+Bridgeport.world,0xF59000329F015050,rabbit hole,kRestaurant,10,no,pins: rabbit hole,
+Bridgeport.world,0x285900358E706260,apartment,kEP3_CocktailLoungeVampire,120,no,purchasable venue type,
+Bridgeport.world,0xF5900033F6B25870,empty,kMisc_NoVisitors,0,no,no objects,
+Bridgeport.world,0xF5900033F6B258B0,residential,,32,yes,,SinkPedestalExpensivex1
+Bridgeport.world,0x6C110033F0DC7D60,community,kArtGallery,191,no,purchasable venue type,
+Bridgeport.world,0xF5900033F6B258E0,residential,,26,yes,,TableCoffeeClub1x1x1;WindowCountryx1;SinkPedestalExpensivex1
+Bridgeport.world,0xF5900033F6B258F0,residential,,20,yes,,SinkPedestalExpensivex1
+Bridgeport.world,0xF5900033F6B25900,residential,,105,no,pins: Piano,
+Bridgeport.world,0xF5900033F6B25920,residential,,33,yes,,WindowEuroMullion2x1x2;BookshelfCountryMed2x1x1;WindowCountryx1;SinkPedestalExpensivex1
+Bridgeport.world,0x6C11003475223B90,rabbit hole,kHospital,39,no,pins: rabbit hole,
+Bridgeport.world,0xF590003344965790,rabbit hole,kMisc_NoVisitors,17,no,pins: rabbit hole,
+Bridgeport.world,0xF5900033449657E0,residential,,57,no,pins: Piano,
+Bridgeport.world,0xF590003344965800,residential,,61,yes,,ShowerLoftx5;TableEndDesignerx5;TableEndDanishModernx3;LightingTableColonialx3;ChairDiningCountryCushionx2;BarstoolLoungex2;CabinetShelfCountrySuitex1;TrashcanIndoorWithLidx1;DresserModernx1;ChessTablex1;TableDiningLongVictorianx1;BookshelfStudentHighx1;BarstoolMissionx1;?product c1fx1;LightingWallSignLampx1;RugContemporaryHalfRound2x1x1
+Bridgeport.world,0xF590003344965820,residential,,116,no,pins: Piano,
+Bridgeport.world,0xF590003344965830,residential,,69,yes,,LightingWallSconceClubx8;FountainLounge2x2x4;Fireplace+Chimneyx2;?product c1fx2;PaintingAnimatedCharactersx1;WindowFullContemporary2x1x1;DoorDoubleContemporary3x1x1;WindowIntlx1;BathtubShowerModernx1;SinkCounterExpensivex1;TrashcanIndoorWithLidx1;SinkPedestalExpensivex1;ChairDiningModernx1;DeskMissionx1;LightingFloorLuxuryx1;LoveseatDanishModernx1
+Bridgeport.world,0xF590003344965840,residential,,120,no,"pins: role giver,Piano",
+Bridgeport.world,0xF5900033BA9E89D0,community,kEP3_DanceClubRave,64,no,purchasable venue type,
+Bridgeport.world,0xF590003344965890,residential,,73,yes,,MirrorFullWallWidex7;Fireplace+Chimneyx4;BookshelfTallLibraryx4;TrashcanIndoorWithLidx3;ToyBoxx2;WindowRibbonModern3x1x2;Footballx2;UrinalDesignerx2;DeskCountryx1;ComputerLaptopx1;StereoCheapx1;ShowerLoftx1;SofaClubx1;SinkPedestalExpensivex1;BarbequeGrillGrandx1;ChairLivingDanishModernx1;SculptureWallMaskx1;TableDiningModernx1;Treadmillx1;BarstoolBrasseriex1;BaseBallx1;HotTubGrottox1;LightingCeilingDivePool2x1x1;ChairLoungeCelebx1
+Bridgeport.world,0xF5900033449658C0,residential,,146,no,pins: Piano,
+Bridgeport.world,0xF5900033BA9E8A30,residential,,85,no,tomb room or apartment shell,
+Bridgeport.world,0xF5900033BA9E8AF0,residential,,50,no,tomb room or apartment shell,
+Bridgeport.world,0xF59000346014B4A0,apartment,,49,no,tomb room or apartment shell,
+Bridgeport.world,0xF59000346014B4C0,rabbit hole,kMisc_NoVisitors,13,no,pins: rabbit hole,
+Bridgeport.world,0xF5900033BA9E8B20,community,kEP3_DiveBarCriminal,135,no,purchasable venue type,
+Bridgeport.world,0xF5900033BA9E8B40,residential,,136,no,pins: PublicRoomMarker,
+Bridgeport.world,0xF59000346014B530,apartment,,64,no,"pins: ElevatorInterior,BuildableShell,PublicRoomMarker,Crib,Vehicle",
+Bridgeport.world,0xF59000346014B550,apartment,,86,no,"pins: BuildableShell,PublicRoomMarker",
+Bridgeport.world,0xF5900033BA9E8C10,residential,,84,no,pins: Piano,
+Bridgeport.world,0xF5900033BA9E8C60,community,kBigPark,25,no,purchasable venue type,
+Bridgeport.world,0xF59000345CBEA780,apartment,,39,no,pins: BuildableShell,
+Bridgeport.world,0xF59000345CBEA790,apartment,kGym,87,no,purchasable venue type,
+Bridgeport.world,0xF59000345CBEA7A0,apartment,kEP3_DanceClubLiveMusic,97,no,purchasable venue type,
+Bridgeport.world,0xF59000345CBEA7B0,community,kMisc_Visitors,9,no,pins: urnstone,
+Bridgeport.world,0xF59000345CBEA7C0,apartment,kEP3_DiveBarIrish,80,no,purchasable venue type,
+Bridgeport.world,0xF59000333BC47BD0,community,kGraveyard,62,no,purchasable venue type,
+Bridgeport.world,0xF59000345CBEA810,apartment,,75,no,"pins: BuildableShell,PublicRoomMarker",
+Bridgeport.world,0x6C1100337657B720,residential,,53,yes,,ToiletExpensivex6;TrashcanIndoorWithLidx2;SinkPedestalExpensivex2;FridgeExpensivex2;LightingCeilingColonialx2;PoolLadderx2;DoorDoubleContemporaryArch3x1x1;BookshelfTraditionalHigh3x1x1;DoorDoubleContemporary3x1x1;BookshelfCountryMed2x1x1;WindowEuroMullion2x1x1;SinkCounterExpensivex1;TableEndColonial2x1;WindowInt3x1x1
+Bridgeport.world,0xF59000345CBEA870,rabbit hole,kCommercialUndefined,25,no,"pins: rabbit hole,role giver",
+Bridgeport.world,0xF59000345CBEA900,apartment,kEP3_DanceClubPool,104,no,purchasable venue type,
+Bridgeport.world,0xF59000345CBEAA20,community,kBigPark,25,no,purchasable venue type,
+Bridgeport.world,0xF5900033F11ED270,apartment,,70,no,"pins: BuildableShell,PublicRoomMarker",
+Bridgeport.world,0xF59000345CBEAAC0,apartment,,42,no,pins: ElevatorInterior,
+Bridgeport.world,0xF59000345CBEAAE0,apartment,,69,no,"pins: BuildableShell,Vehicle",
+Bridgeport.world,0x6C1100346E873E20,community,kBeach,20,no,purchasable venue type,
+Bridgeport.world,0xF5900033F11ED590,apartment,,81,no,"pins: Vehicle,BuildableShell",
+Bridgeport.world,0xF59000345CBEAD70,apartment,,63,no,"pins: BuildableShell,PublicRoomMarker,Piano",
+Bridgeport.world,0xF5900033F11ED5B0,residential,,43,no,pins: PublicRoomMarker,
+Bridgeport.world,0xF5900033F11ED640,rabbit hole,,41,no,pins: rabbit hole,
+Bridgeport.world,0xF59000345CBEAE20,apartment,,75,no,tomb room or apartment shell,
+Bridgeport.world,0xF59000345CBEAE40,residential,,52,no,"pins: PublicRoomMarker,Piano",
+Bridgeport.world,0xF5900033F11ED680,apartment,,98,no,"pins: BuildableShell,PublicRoomMarker",
+Bridgeport.world,0xF5900033F11ED6D0,apartment,,60,no,tomb room or apartment shell,
+Bridgeport.world,0xF5900032D8AD2250,community,kMisc_Visitors,8,yes,,?product 98a1a9x2
+Bridgeport.world,0xF5900033F11ED700,empty,kMisc_NoVisitors,0,no,no objects,
+Bridgeport.world,0xF590003350CDCE20,community,kCommercialUndefined,68,yes,,MovieSetPiecex13;DoorSingleTraditional2x1x11;FencePicket_Gate2x1x10;WindowEuroMullion2x1x5;WindowFullContemporary2x1x3;FenceDeckMetal_Gate2x1x2;SculptureJetMemorialx2;WindowDiveStained2x1x2;FenceBrickWall_Gate2x1x1;FlagPolex1;DoorDoubleDivex1
+Bridgeport.world,0xF5900033F11ED750,rabbit hole,kCommercialUndefined,5,no,pins: rabbit hole,
+Bridgeport.world,0xF5900033F11ED760,empty,kMisc_NoVisitors,0,no,no objects,
+Bridgeport.world,0xF5900033F11ED770,empty,kMisc_NoVisitors,0,no,no objects,
+Bridgeport.world,0x9F630034D9568DB0,community,kEP3_CocktailLoungeAsian,100,no,purchasable venue type,
+Bridgeport.world,0xF5900032FA9306A0,rabbit hole,kMisc_NoVisitors,13,no,pins: rabbit hole,
+Bridgeport.world,0xF59000346E08A220,apartment,,47,no,pins: BuildableShell,
+Bridgeport.world,0xF59000346E08A230,residential,,62,no,tomb room or apartment shell,
+Bridgeport.world,0xF59000346E08A240,apartment,,66,no,"pins: ElevatorInterior,BuildableShell,PublicRoomMarker,Piano",
+Bridgeport.world,0xF590003595C3CD20,apartment,kEP3_DiveBarSports,69,no,purchasable venue type,
+Bridgeport.world,0xF590003595C3CD30,apartment,,48,no,tomb room or apartment shell,
+Bridgeport.world,0xF59000354AE64BD0,residential,,66,no,tomb room or apartment shell,
+Bridgeport.world,0x6C110033E84B4190,community,kLibrary,128,no,purchasable venue type,
+Bridgeport.world,0x6C1100342B1C14A0,community,kBigPark,78,no,purchasable venue type,
+Bridgeport.world,0x6C1100342B1C14C0,community,kSmallPark,20,yes,,
+Bridgeport.world,0xF5900032D8AD2670,rabbit hole,kMisc_NoVisitors,22,no,pins: rabbit hole,
+Bridgeport.world,0xF5900035A77CC6D0,community,kCommercialUndefined,4,yes,,
+Bridgeport.world,0xF59000357FA54820,residential,,49,no,pins: PublicRoomMarker,
+Bridgeport.world,0x6C11003475C24E60,community,kSmallPark,44,yes,,ChairLivingCountryx16;HotTubGrottox4;SofaCountryx1;TableEndDeckAdiorondackx1;DoorSingleMission2x1x1;WindowCountryx1;BathtubShowerModernx1;SinkPedestalTraditionalx1
+Bridgeport.world,0xF590003351D91480,rabbit hole,kMisc_NoVisitors,27,no,"pins: rabbit hole,BikeRack",
+Bridgeport.world,0xF59000350AF186A0,residential,,75,no,pins: PublicRoomMarker,
+Bridgeport.world,0xF59000350AF186B0,residential,,75,yes,,WindowFullContemporary2x1x6;WindowUrbanPlainx5;StereoExpensivex5;RugTraditionalSquare5x3x4;SinkPedestalLoungex4;ToiletExpensivex3;RugCountryRound2x2x3;ChairLoungeDanishModernx2;PaintingLoungeModClubx2;SculpturePartitionModern2x1x2;LightingTableColonialx2;HeroDoorx1;Callboxx1;LightingCeilingCirclesx1;DeskCountryx1;SinkCounterExpensivex1;PaintingMissionx1;ShowerLoftx1;TableDiningClubx1;SinkPedestalExpensivex1;ChairLivingDanishModernx1;ChairLivingModernx1
+Bridgeport.world,0x6C1100338F9DADD0,residential,,113,no,"pins: Vehicle,Piano",
+Bridgeport.world,0x28590035BEC1DF80,apartment,kEP3_CocktailLoungeCelebrity,119,no,purchasable venue type,
+Bridgeport.world,0xF59000347AA52210,residential,,1,yes,,
+Bridgeport.world,0x6C1100337D1DB570,residential,,32,yes,,TableEndClubx1;ChairDiningCountryCushionx1;WindowCountryx1;BathtubValuex1;SinkCounterExpensivex1
+Bridgeport.world,0xF59000337EE2C7B0,rabbit hole,kMisc_NoVisitors,7,no,pins: rabbit hole,
+Bridgeport.world,0xF5900033BBD27C30,residential,,1,yes,,
+AppaloosaPlains.world,0xE898003E1C935BC0,community,kBeach,22,no,purchasable venue type,
+AppaloosaPlains.world,0x08F3003F68AE5AC0,residential,,1,yes,,
+AppaloosaPlains.world,0x08F3003F68AE5AD0,residential,,1,yes,,
+AppaloosaPlains.world,0x08F3003F68AE5AE0,residential,,1,yes,,
+AppaloosaPlains.world,0x08F3003FEA5024A0,community,kMisc_Visitors,20,yes,,TreeOakx9;SculptureFloorTreeGuardCivicx6;FenceTallMetalMesh_Gatex2
+AppaloosaPlains.world,0x08F3003FEA5024B0,rabbit hole,kMisc_Visitors,36,no,pins: rabbit hole,
+AppaloosaPlains.world,0x08F3003DCC09BAA0,community,kMisc_Visitors,38,yes,,PlantHedgeRoundx5;TreeOranamentalx5;TreeOakx3;LightOutdoorStreetx3;ColumnRusticx2
+AppaloosaPlains.world,0x08F3003DCC09BAB0,community,kEP5_CatJungle,56,venue?,community: purchasable not known for kEP5_CatJungle,ScratchingPostx11;CatToyWallDancerFeatherx7;PetBedSmallx7;CatJungleGymx2;PetBowlx1;PlantAzaleaRedx1;PlantHeatherPurplex1
+AppaloosaPlains.world,0x08F3003DCC09BAD0,community,kPool,81,no,purchasable venue type,
+AppaloosaPlains.world,0x08F3003E891C28B0,community,kMisc_Visitors,46,yes,,Dumpsterx7;TreeEucalyptusx5;?product 98af9dx4;BarMissionx2
+AppaloosaPlains.world,0x08F3003E891C28C0,rabbit hole,kMisc_Visitors,16,no,pins: rabbit hole,
+AppaloosaPlains.world,0x08F3003E891C28D0,community,kEP5_DogPark,58,venue?,community: purchasable not known for kEP5_DogPark,HitchingPostx4;DogBallx4;TreeOranamentalx2;GroundCoverCloverx2;FenceBrickWall_Gatex2;TreeMapleFallx1
+AppaloosaPlains.world,0x08F3003DA0FDCE80,residential,,145,yes,,RugTraditionalSquare4x4x29;LightingTableCandleHurricaneModernx17;PetBowlx13;ToiletExpensivex11;PetHousex8;PetToyCratex6;WallClockx3;UberBoxPedestalx3;RugTraditionalSquare5x3x3;Platformx2;ShowerLoftx2;SculpturePartitionModern2x1x2;TableCoffeeMission2x1x1;Candlex1;Fireplace+Chimneyx1;SculptureTableRanchHorseLittlex1;LightingCeilingRanchKitchen2x1x1;SinkPedestalExpensivex1;FridgeExpensivex1;TableDiningMissionx1;ChairLoungeRanchx1;SculptureFloorRanchHorseAbstract2x1x1;SinkCounterModeratex1;TableEndMissionx1;PaintingAnimalGiraffex1;BarstoolMissionx1;LightingWallCandlesx1;BookshelfTallLibraryx1
+AppaloosaPlains.world,0x08F3003CFCC87880,community,kLibrary,177,no,purchasable venue type,
+AppaloosaPlains.world,0x08F3003CFCC87890,rabbit hole,kMisc_Visitors,33,no,pins: rabbit hole,
+AppaloosaPlains.world,0x08F3003CFCC87900,community,kGym,73,no,purchasable venue type,
+AppaloosaPlains.world,0x08F3003CFCC87930,empty,kMisc_NoVisitors,0,no,no objects,
+AppaloosaPlains.world,0x08F3003CFCC87940,community,kArtGallery,170,no,purchasable venue type,
+AppaloosaPlains.world,0x08F3003CFCC87950,rabbit hole,kMisc_Visitors,32,no,pins: rabbit hole,
+AppaloosaPlains.world,0x08F3003DA94F5900,residential,,73,yes,,PaintingWallPuppyPosterx8;Fireplace+Chimneyx4;DeskContemporaryx3;TableCoffeeDesigner2x1x3;BookshelfTraditionalHigh3x1x3;LightingTableRanchx2;PaintingMissionx2;TableEndModernx2;RugCountryRound2x2x2;RugTraditionalSquare4x4x1;?product 98ab10x1;CabinetRanchSuitex1;StereoExpensivex1;Guitarx1;DoorDoubleContemporaryArch3x1x1;DoorDoubleContemporary3x1x1;PaintingSocialBunnyx1;?product b85x1;RugMissionSquare3x2x1;RugTraditionalSquare5x3x1
+AppaloosaPlains.world,0x08F3003DA94F5910,residential,,160,no,"pins: HorseJump,Vehicle",
+AppaloosaPlains.world,0x08F3003F6A3FF9F0,residential,,1,yes,,
+AppaloosaPlains.world,0x08F3003CEC427690,residential,,138,no,pins: Vehicle,
+AppaloosaPlains.world,0x08F3003CEC4276A0,residential,,1,yes,,
+AppaloosaPlains.world,0x08F3003CEC4276B0,residential,,120,yes,,PaintingWallPuppyPosterx10;ScratchingPostx8;SculptureWallLonghornx7;TreeOakx7;SofaCountryx6;?product c1fx6;MinorPetRodentx5;WindowEuroMullion2x1x4;PaintingMissionx3;CabinetContemporarySuitex3;PaintingWallSnakeSkinx2;ComputerLaptopx2;TreeFirx2;Fireplace+Chimneyx2;BirdCagex1;TableCoffeeCountryOval2x1x1;LightingCeilingRanchKitchen2x1x1;CurtainMissionx1;SculptureWallMaskx1;LoveseatModernSteelFramex1;LightingTableCandleHurricaneModernx1;BarstoolMissionx1;DoorDoubleContemporary3x1x1;PaintingSocialBunnyx1;PaintingPosterTeenRoomx1;CurtainCountryBayWindowx1;TreeMapleFallx1;BathtubValuex1
+AppaloosaPlains.world,0x08F3003CEC4276D0,residential,,98,yes,,Curtain2TileLoftx6;CurtainsTraditional2x1x6;SculptureWallTrophyShelfx6;LightingWallMissionx4;Fireplace+Chimneyx4;SinkCounterQuaintx3;chairLivingRanchx2;ChairLivingClubx2;TreeFirx2;WindowFullContemporary2x1x2;?product c1fx2;LightingWallSignLampx2;SculptureUmbrellaBeachx2;LightingCeilingRanchKitchen2x1x1;BarbequeGrillGrandx1;LightingTableColonialx1;DoorDoubleContemporary3x1x1;StoveExpensivex1;SculpturePartitionModern2x1x1;RugTraditionalSquare5x3x1;PlantHeatherPurplex1
+AppaloosaPlains.world,0x08F3003CEC4276E0,residential,,28,yes,,WindowFullContemporary2x1x1;WindowEuroMullion2x1x1
+AppaloosaPlains.world,0x08F3003CEC427820,residential,,69,no,pins: Vehicle,
+AppaloosaPlains.world,0x08F3003CEC427830,residential,,33,yes,,TableEndDeckAdiorondackx3;TreeFirx1
+AppaloosaPlains.world,0x08F3003CEC427840,residential,,107,yes,,DeskOfficeModernx11;DoorDoubleContemporary3x1x8;WindowIntlx4;Treadmillx3;BarstoolBrasseriex2;ToiletExpensivex2;Fireplace+Chimneyx2;SofaOutdoorAdiorndackx1;RugTraditionalSquare5x3x1;FountainModernx1;BaseBallx1;Footballx1;TreePlumbPurpleSmallx1;StereoCheapx1;TrashCompactorx1;ChairDiningClubx1;WallClockx1;LightingTableModernx1;ChairDiningColonial2x1;Guitarx1;TableCoffeeDanishModernx1;TableDiningModernx1
+AppaloosaPlains.world,0x08F3003CEC427850,residential,,61,no,pins: Vehicle,
+AppaloosaPlains.world,0x08F3003CEC427860,residential,,81,yes,,RugTraditionalSquare4x4x4;SculpturePartyBalloonsx4;SculptureWallShelfKnickKnacksx3;Telescopex2;PaitingNighttimeCityscapex2;ClutterTablePerfumesx2;ChairDiningClubx1;RugTraditionalSquare3x2x1;TableDiningBistrox1;ChessTablex1;TableDiningOutdoorWood1x1x1;DoorDoubleModernArch2x1x1;BarstoolBrasseriex1;BarContemporaryx1;LightingWallSconceClubx1;DoorDoubleContemporary3x1x1;TreePlumbPurpleSmallx1;SculpturePartitionModern2x1x1;Fireplace+Chimneyx1;?product b3fx1;PlantRoseOrangex1;RugContemporaryHalfRound2x1x1;BathtubValuex1
+AppaloosaPlains.world,0x08F3003CEC427880,residential,,29,yes,,PetHousex4;TableEndDeckAdiorondackx2
+AppaloosaPlains.world,0x08F3003CEC427890,residential,,87,no,pins: Vehicle,
+AppaloosaPlains.world,0x08F3003CEC4278C0,residential,,1,yes,,
+AppaloosaPlains.world,0x08F3003CEC4278D0,residential,,144,yes,,SinkCounterExpensivex8;ColumnRusticx6;CurtainVictorianLongx5;BookshelfModernHigh1x1x5;TrashcanIndoorWithLidx4;MirrorFullWallWidex2;TreeOakx2;TrashCompactorx2;DoorFrenchArch2x1x2;RugTraditionalSquare3x2x2;DoorSingleTransomContemporaryArchx2;SculptureWallLonghornx1;SculptureWallHangingBridlesx1;DoorBarn4x1x1;FireplaceMantleColonial3x1x1;WindowCountryx1;CabinetRanchSuitex1;CurtainsTraditional2x1x1;PaintingRanchBig2x1x1;TableEndMissionx1;RugCountryRound2x2x1;PaintingFairytaleFantasyx1;WindowBrasserie2x1x1;SculptureplantIvyBallTopiaryx1;BarstoolMissionx1;SculpturePartitionModern2x1x1;RugTraditionalSquare5x3x1;WaterTroughx1
+AppaloosaPlains.world,0x08F3003CEC4278E0,residential,,18,yes,,CurtainShutterShort2x1x1;WindowCountryx1
+AppaloosaPlains.world,0x08F3003CEC427900,residential,,166,no,pins: MinorPetBirdLarge,
+AppaloosaPlains.world,0xE898003E242E3F00,empty,kMisc_NoVisitors,0,no,no objects,
+AppaloosaPlains.world,0x08F3003CEC427A40,residential,,86,yes,,CatToyWallDancerBirdx16;Candlex2;RugTraditionalSquare3x2x2;PetBowlx2;PetHousex1;PetBedSmallx1;DeskCountryx1;Fireplace+Chimneyx1;?product 3cfx1;Curtain2TileLoftx1;SculptureFloorMuseumx1;LightingCeilingRanchKitchen2x1x1;SinkCounterExpensivex1;LoveseatClubx1;TrashcanIndoorWithLidx1;ChairLivingMissionx1;DoorSingletraditionalInsidex1;SculptureplantIvyBallTopiaryx1;SculpturePlantZincPerennialsx1;ClutterMagazinex1;CurtainsLoftx1;FencePicket_Gate2x1x1;BarstoolValuex1;TreeWillowx1;TreeCottonwoodx1
+AppaloosaPlains.world,0x08F3003CEC427A70,residential,,106,yes,,PetBedSmallx22;SculptureFloorRanchWheelbarrow2x1x9;Fireplace+Chimneyx6;SculptureWallCoiledRopex5;PaintingMissionx2;DoorSingletraditionalInsidex2;PetToyCratex1;TableCoffeeCountryOval2x1x1;DeskRanchRolltopx1;CabinetShelfCountrySuitex1;StereoCheapx1;DoorFrenchArch2x1x1;CurtainVictorianLongx1;DeskMissionx1;SinkPedestalRanchx1;TableDiningDanishModernx1;PaintingFairytaleFantasyx1;WindowCasementMissionx1;LightingTableCandleHurricaneModernx1;LightingWallSconceClubx1;SculpturePartitionModern2x1x1;PetBowlx1;FencePicket_Gate2x1x1;SculpturePartitionMission2x1x1;SoilAutoPlantPotatox1;SculptureWallShelfKnickKnacksx1;PlantRoseOrangex1
+AppaloosaPlains.world,0x08F3003CEC427A90,residential,,92,yes,,SculptureWallTowelBarWTowelsx7;PaintingRanchTallx6;CurtainsLoftx5;AlarmClockCheapx3;ChairDiningModernx2;PaintingPosterPopStarx1;BathtubValuex1;SculptureFloorTractorBrokenx1;MirrorFullWallWidex1;PaintingSocialBunnyx1;BookshelfCountryMed2x1x1;DogBallx1;ColumnCountryx1;TableEndDesignerx1;CurtainBlindMiniHorizontalx1;DresserMissionx1;LightingTableClubContemporaryx1;SculptureWallShelfKnickKnacksx1;TableEndLuxuryx1;TableDiningOutdoorWood1x1x1;TableDiningModernx1
+AppaloosaPlains.world,0x08F3003CEC427AA0,residential,,206,no,"pins: HorseJump,Vehicle",
+AppaloosaPlains.world,0x08F3003CEC427AB0,residential,,1,yes,,
+AppaloosaPlains.world,0x08F3003CE42AA5C0,residential,,149,no,"pins: urnstone,HorseJump,Vehicle",
+AppaloosaPlains.world,0x08F3003CE42AA5E0,residential,,1,yes,,
+AppaloosaPlains.world,0x08F3003CE42AA5F0,residential,,94,no,pins: Vehicle,
+AppaloosaPlains.world,0x08F3003CEC427B30,community,kGraveyard,98,no,purchasable venue type,
+AppaloosaPlains.world,0x08F3003DA300A2F0,residential,,124,no,"pins: HorseJump,Vehicle",
+AppaloosaPlains.world,0x08F3003CEC427BA0,empty,kMisc_NoVisitors,0,no,no objects,
+AppaloosaPlains.world,0x08F3003CEC427BB0,empty,kMisc_NoVisitors,0,no,no objects,
+AppaloosaPlains.world,0x08F3003F6A4001C0,residential,,1,yes,,
+AppaloosaPlains.world,0x08F3003CEC427BF0,empty,kMisc_NoVisitors,0,no,no objects,
+AppaloosaPlains.world,0x08F3003DA300A360,residential,,31,yes,,BookshelfCountryMed2x1x1;PlantAgapanthusx1;WindowCountryx1;SculptureHorseRanchSignx1
+AppaloosaPlains.world,0x08F30040C7993EF0,community,kMisc_Visitors,20,yes,,HayBaleSquarex2;?product 98af9dx2;PlantRanchWeedsDryx2;TreeCemeteryx1;TreeCottonwoodx1;HitchingPostx1;TreeFirx1;SculptureFloorMetalPailsx1;SculptureFloorMilkBarrelx1;?product e4cx1;SculptureFloorWagonWheelsx1
+AppaloosaPlains.world,0x08F3003CEC427C40,community,kFishingSpot,24,no,purchasable venue type,
+AppaloosaPlains.world,0x08F3003F6A400260,community,kSmallPark,16,yes,,PicnicBlanketPublicx4;SculptureFloorHistoricalSignx3;LightingTableOldLanternx1;?product b87x1;?product 98aac8x1
+AppaloosaPlains.world,0x08F3003CEC427C70,community,kFishingSpot,54,no,purchasable venue type,
+AppaloosaPlains.world,0x08F3003F76825550,residential,,1,yes,,
+AppaloosaPlains.world,0x08F3003F76825560,residential,,1,yes,,
+AppaloosaPlains.world,0x08F3003DA1F65370,residential,,105,yes,,LoveseatAdirondackx9;TreeOakx8;?product 98ab10x8;WindowEuroMullion2x1x8;SculptureFloorRanchWheelbarrow2x1x4;RugCountryOval2x1x3;TableEndDanishModernx3;RugTraditionalSquare5x3x3;WindowRanch2x1x2;TrashcanIndoorWithLidx2;Telescopex2;TableDiningLongVictorianx2;LightingFloorMissionx2;Treadmillx2;WindowBrasserie2x1x2;BarstoolMissionx2;RugTraditionalSquare4x4x1;DoorBarn2x1x1;TableEndCountryx1;Fireplace+Chimneyx1;?product 3cex1;HayBaleStackedx1;PlantHeatherPurplex1
+AppaloosaPlains.world,0x08F3003F5F1156E0,community,kEP5_HorseRanch,81,no,pins: HorseJump,
+AppaloosaPlains.world,0x08F3003DA1F65380,residential,,106,yes,,PaintingWallPuppyPosterx6;Fireplace+Chimneyx6;DoorDoubleModern2x1x6;SculptureUmbrellaBeachx5;WindowEuroMullion2x1x4;SculptureFloorRanchUmbrella3x3x4;MinorPetLizardx2;BoxStallWesternx2;BookshelfTraditionalHigh3x1x2;CurtainRollerShadeModern3x1x2;TreeWillowx2;TerrariumLizardx1;PaintingWallSnakeSkinx1;DoorBarn4x1x1;PaintingMissionx1;TableDiningClubx1;TreeElmChinesex1;TableEndMissionx1;WindowInt3x1x1;PaintingSocialBunnyx1;HayBaleStackedx1;WaterTroughx1;PlantAzaleaRedx1
+AppaloosaPlains.world,0x08F3003DA1F65390,residential,,140,no,pins: Vehicle,
+AppaloosaPlains.world,0x08F3003F5F115700,empty,kMisc_NoVisitors,0,no,no objects,
+AppaloosaPlains.world,0x08F3003DA1F653A0,residential,,110,yes,,PaintingWallSnakeSkinx8;TreePlumbPurpleSmallx8;TableEndDesignerx5;FireplaceToolRackx4;CabinetRanchSuitex4;TreeWillowx4;PaintingWallPuppyPosterx2;DeskRanchRolltopx2;doorDoubleSlidingRanchx2;DeskMissionx2;Easelx2;LightingWallSignLampx2;BookshelfTallLibraryx2;PetBowlx1;PetBedLargex1;ToiletExpensivex1;PaintingMissionx1;StereoExpensivex1;LightingCeilingRanch2x2x1;CurtainsRanchFolded2x1x1;TableDiningLongVictorianx1;LightingCeilingMissionx1;TableCoffeeDesigner2x1x1;DoorDoubleModern2x1x1;WindowBrasserie2x1x1;PaintingMission2x1x1;PlantRoseOrangex1
+AppaloosaPlains.world,0x08F3003DA1F653B0,residential,,34,yes,,WindowCountryx2;TableDiningQuaintx1;BookshelfCountryMed2x1x1;TreeWillowx1;TableEndDesignerx1
+AppaloosaPlains.world,0x08F3003DA1F653D0,rabbit hole,kMisc_Visitors,37,no,pins: rabbit hole,
+AppaloosaPlains.world,0x08F3003D1FC1BA40,residential,,105,no,pins: urnstone,
+Starlight Shores.world,0x370200446D07FAD0,community,kBigPark,57,no,purchasable venue type,
+Starlight Shores.world,0x3702004386E390A0,rabbit hole,kMisc_Visitors,10,no,pins: rabbit hole,
+Starlight Shores.world,0x37020043135FC530,community,kEP6_PrivateVenue,146,no,pins: role giver,
+Starlight Shores.world,0x37020043447D1B10,community,kBeach,112,no,purchasable venue type,
+Starlight Shores.world,0x37020042F1386020,community,kFishingSpot,105,no,purchasable venue type,
+Starlight Shores.world,0x5DE50043534E05B0,rabbit hole,kMisc_Visitors,4,no,pins: rabbit hole,
+Starlight Shores.world,0x5DE50043DFC2F810,residential,,60,yes,,WindowBungalowx4;PaintingPosterPopstarMaleGuitarx4;PaintingPosterVertical2x1x2;TreeCypressMontereyx2;CurtainVictorianLongx2;LightingFloorModernx2;WindowInt3x1x2;treeOliveLAx1;WindowBungalow3x1x1;WindowCountryx1;ChairDiningClubx1;DeskContemporaryx1;ChairDiningOfficeMissionx1;TableEndLuxuryx1;JukeboxCheapx1
+Starlight Shores.world,0x5DE50043DFC2F820,residential,,48,no,pins: Vehicle,
+Starlight Shores.world,0x5DE50043DFC2F830,residential,,88,no,pins: Vehicle,
+Starlight Shores.world,0x5DE50043DFC2F840,residential,,97,no,"pins: Vehicle,BikeRack",
+Starlight Shores.world,0x29BC0043FA85E7E0,rabbit hole,kMisc_Visitors,8,no,pins: rabbit hole,
+Starlight Shores.world,0x370200438EF97950,community,kMisc_Visitors,12,yes,,TreeCypressMontereyx1;treePalmLASagox1;Dumpsterx1
+Starlight Shores.world,0x370200438EF97960,community,kMisc_Visitors,26,yes,,treePalmLASagox5;TableDiningBistrox3;?product 98d22dx2;ClutterTablePaperTowelRollx1;TreeCypressMontereyx1;TheatreSandwichBoardx1;Guitarx1
+Starlight Shores.world,0x370200437DCED9F0,community,kMisc_Visitors,19,yes,,TreeCypressMontereyx1
+Starlight Shores.world,0x5DE500436D822C80,residential,,193,yes,,ChinUpBarx18;MirrorFullWallWidex15;TableCoffeeDesignerx9;SofaModernSteelFramex9;VideoGameSystemx8;DresserModernx8;Fireplace+Chimneyx6;WindowColonialTallArch2x1x6;treePalmDateDesatx4;TrashCompactorx4;ShowerLoftx4;CabinetTraditionalSuitex4;SculptureWallTowelBarWTowelsx3;TableEndClubx3;LoveseatAdirondackx2;RugTraditionalSquare5x3x2;WindowCountryx1;ChairDiningClubx1;BarbequeGrillGrandx1;PoolLadderx1;Treadmillx1;WindowRoundHoodSashx1;BarstoolBrasseriex1;ClutterTableNotepadCupWPensx1;LightingWallSconceClubx1;SculptureCDRackx1;SculptureUmbrellaBeachx1;BarstoolValuex1
+Starlight Shores.world,0x5DE50042F8B87B60,residential,,102,no,pins: Vehicle,
+Starlight Shores.world,0x5DE50042F8B87B80,residential,,23,yes,,TreeOakx2;BookshelfCountryMed2x1x1
+Starlight Shores.world,0x5DE50042F8B87B90,community,kSmallPark,7,yes,,
+Starlight Shores.world,0x5DE5004548BB76B0,residential,,1,yes,,
+Starlight Shores.world,0x5DE5004548BB76C0,residential,,1,yes,,
+Starlight Shores.world,0x37020042F92F5100,community,kLibrary,137,no,purchasable venue type,
+Starlight Shores.world,0x5DE5004548BB76D0,residential,,1,yes,,
+Starlight Shores.world,0x5DE5004548BB76E0,residential,,1,yes,,
+Starlight Shores.world,0x5DE5004548BB76F0,residential,,1,yes,,
+Starlight Shores.world,0x5DE50042E8863180,community,kArtGallery,135,no,purchasable venue type,
+Starlight Shores.world,0x37020043ADBCD2E0,residential,,104,no,pins: Vehicle,
+Starlight Shores.world,0x5DE50042E8863190,community,kEP6_PrivateVenue,184,venue?,community: purchasable not known for kEP6_PrivateVenue,DJTurntableUltrax14;treePalmLASagox9;LightingFloorMidCPopCircles2x1x6;BubbleColumnx5;ClutterTablePaperTowelRollx5;BarstoolMidCPopx4;LightingWallSconceClubx4;KaraokeMachinex3;PoolTablex3;HeroDoorx3;PaintingPosterLarge3x1x3;ProprietorWaitingAreax3;Platformx2;ArcadeTableCaptainBlasterx1;PaintingPosterVertical2x1x1;SculptureFloorSleekSopCabinet3x1x1;PlantFernBostonx1;WindowInt3x1x1;ClutterTablePerfumesx1;SearchLightx1;LightInvisiblex1;ColumnDanishModernx1
+Starlight Shores.world,0x5DE50043F16AC400,residential,,156,no,pins: Vehicle,
+Starlight Shores.world,0x5DE50042E88631A0,community,kSmallPark,60,yes,,LightOutdoorFencex16;SculptureUmbrellaTablex4
+Starlight Shores.world,0x5DE50042E88631C0,community,kEP6_BigShow,44,no,pins: role giver,
+Starlight Shores.world,0x5DE50043E887CD00,community,kEP6_PerformanceClub,108,venue?,community: purchasable not known for kEP6_PerformanceClub,LightingFloorModernx11;Platformx6;treePalmLASagox5;ProprietorWaitingAreax5;TreeBambooSmallx4;LightingFloorMidCPopCircles2x1x2;SculpturePartitionModern2x1x2;SculptureWallSignNeonTextx1;SculptureWallSignNeonMusicx1;MirrorFullWallWidex1;Candlex1;LightInvisiblex1;WindowEuroMullion2x1x1;TableDiningBistrox1;BarstoolValuex1;TableEndBrassx1;ArcadeTableRobotsVsMonstersx1;FXTowerx1;ShowFloorWithTablesx1;PoolTablex1;DominoTablex1
+Starlight Shores.world,0x5DE50042E8863210,community,kEP6_Bistro,47,venue?,community: purchasable not known for kEP6_Bistro,GoboStageCorner4x4x17;treePalmDateDesatx4;MilkshakeGlassStagePropx4;IceCreamParlorBackDropx3;SculptureUmbrellaTablex1
+Starlight Shores.world,0x37020043BF066C40,residential,,222,no,"pins: Vehicle,Crib",
+Starlight Shores.world,0x5DE50042E8863240,community,kGym,122,no,purchasable venue type,
+Starlight Shores.world,0x5DE50042E8863250,community,kEP6_PerformanceClub,93,venue?,community: purchasable not known for kEP6_PerformanceClub,WindowColonialTallArch2x1x5;BarContemporaryx5;Dumpsterx4;ProprietorWaitingAreax4;HayBaleStackedx4;Curtain2TileLoftx3;SculptureFloorMidCPopCabinet2x1x2;WindowEuroMullion2x1x2;LightingCeilingColonialx2;PoolTablex2;CactusStagePropx1;MirrorFullWallWidex1;WindowSpanColBalcony2x1x1;ChairDiningCountryCushionx1;Fireplace+Chimneyx1;Platformx1;DoorSlidingPatioArch2x1x1;CurtainFloorLengthPuddleValance3x1x1;CurtainsTraditional2x1x1;StereoMediocrex1;BarstoolValuex1;LightStripx1;ShowFloorWithTablesx1
+Starlight Shores.world,0x5DE50042EBBC5E60,residential,,78,no,pins: Vehicle,
+Starlight Shores.world,0x5DE50042EBBC5E70,residential,,68,yes,,ClutterTableTissueBoxx6;DoorSingleMission2x1x4;TreeCemeteryx3;WindowMission2x1x2;Footballx2;ComputerLaptopx2;SofaMissionx2;VRGogglesx1;ClutterMagazinex1;FenceTallPrivacy_Gatex1;StereoCheapx1;?product b85x1;AlarmClockCheapx1;VideoGameSystemx1;CurtainBlindMiniHorizontalx1;AlarmClockModernx1;LightingTableTikiTorchx1;LightingTableClubContemporaryx1;TableEndClubx1
+Starlight Shores.world,0x5DE50042E8863270,community,kEP6_PerformanceClub,79,venue?,community: purchasable not known for kEP6_PerformanceClub,ChairLivingCountryx5;TableDiningCountryRoundx4;LightInvisiblex4;Ep6EffectsMachinex3;treePalmLASagox2;SculptureFloorMidCPopCabinet2x1x2;PaintingPosterPopstarMaleGuitarx2;ProprietorWaitingAreax2;TrashPilex2;Platformx2;TrashcanIndoorWithLidx2;LightingFloorColonialx2;TableCoffeeEndColonial1x2;PlantDandelionsx2;FXTowerx2;LightingWallSconceClubx1;?product 98d279x1;PaintingPosterLarge3x1x1;PaintingPosterVertical2x1x1;TreeCypressMontereyx1;SculpturePartitionModern2x1x1;WindowEuroMullion2x1x1;TableEndBrassx1;ShowFloorWithTablesx1
+Starlight Shores.world,0x5DE50042E8863280,community,kEP6_PrivateVenue,174,venue?,community: purchasable not known for kEP6_PrivateVenue,ClutterTablePaperTowelRollx32;LightOutdoorStreetx23;DoorDoubleContemporary3x1x21;WindowBungalowx20;LightingWallSconceClubx10;DoorDoubleSleekSopx6;TrunkWithExoticStickersx4;ProprietorWaitingAreax4;LightInvisiblex4;DoorDoubleSpanishArch3x1x2;ClockCityx2;WindowCountryx2;CabinetContemporarySuitex2;TableEndLuxuryx2;LightTowerx2;VanityDresserStagex2;LoveseatBenchConcretex1;RugModernSquare2x1x1;TableCoffeeDesignerx1;WindowIntlx1;RugTraditionalSquare3x2x1;SinkPedestalExpensivex1;CurtainFloorLengthPuddleValance3x1x1;DresserMediumLuxuryx1;SinkCounterModeratex1;ShowFloorWithTablesx1;GoboStageCorner4x4x1
+Starlight Shores.world,0x5DE50042E88632F0,rabbit hole,kMisc_Visitors,6,no,pins: rabbit hole,
+Starlight Shores.world,0x5DE50042E8863300,community,kEP6_BigShow,56,no,pins: role giver,
+Starlight Shores.world,0x5DE50042E8863320,residential,,297,yes,,FountainModernx20;Platformx15;treePalmLASagoSmallx10;CrystalBallx9;RugTraditionalSquare5x3x6;DrivingRangeGolfTeex4;ShowerLoftx4;TableCoffeeDanishModernx4;LightingWallSconceClubx4;SofaDesignerx3;ToiletExpensivex2;TableDiningBistrox2;Treadmillx2;BookshelfTallLibraryx2;BarstoolValuex2;Ep6EffectsMachinex1;treeOliveLAx1;BathtubClawfootx1;TableEndMidCPopx1;TableCoffeeMidCPop2x1x1;SculptureFloorSleekSopPlanter3x1x1;WindowInt3x1x1;TreeCypressMontereyx1;SculpturePartitionModern2x1x1;Fireplace+Chimneyx1;?product b85x1;FenceRedwood_Gate2x1x1;CurtainRollerShadeModern3x1x1;?product e4cx1
+Starlight Shores.world,0x5DE50042E8863330,residential,,158,no,pins: Vehicle,
+Starlight Shores.world,0x5DE50042E8863350,residential,,122,no,"pins: Vehicle,BikeRack",
+Starlight Shores.world,0x5DE50042E8863360,residential,,126,yes,,SculpturePartitionModern2x1x24;ShowerLoftx11;LoveseatExpensiveCamelBackx8;TableEndMissionx5;WindowCountryx4;WindowSpanColFence2x1x4;TrashCompactorx3;TreeCypressMontereyx3;treePalmLASagox2;TableEndColonial2x2;ColumnColonialOnex2;VanityDresserAntiquex1;CurtainFloorLengthPuddleValance3x1x1;CurtainCellularAccordionColonialArchx1;CurtainsLoftx1;SculpturePartitionMission2x1x1;BookshelfTallLibraryx1;RugPoolMosaicx1;RugTraditionalSquare5x3x1
+Starlight Shores.world,0x5DE50042E8863380,residential,,137,yes,,TableCoffeeDesigner2x1x8;LightingWallSconceClubx6;LightOutdoorFencex5;LightingTableColonialx4;PaintingSocialBunnyx4;PottyChairx3;SculptureWallTowelBarWTowelsx3;PaintingAnimalGiraffex3;DoorSingletraditionalInsidex3;WindowMission2x1x3;BarstoolBrasseriex3;RugTraditionalSquare3x2x2;Xylophonex2;DeskContemporaryx2;CabinetTraditionalSuitex2;RugCountryRound2x2x2;MirrorFullWallWidex1;treePalmDateDesatx1;TableEndCountryx1;DoorDoubleSpanishArch3x1x1;Candlex1;ChairLivingClubx1;ShowerLoftx1;SinkPedestalExpensivex1;TableCoffeeMission1x1x1;ChairLivingModernx1;TableDiningOutdoorWood1x1x1;WindowColonialTallArch2x1x1;ClutterTableTrayWMakeupx1;LightingWallCandlesx1;DoorDoubleContemporary3x1x1;Footballx1;Ponyx1;SculptureKitchenUtensilsCountryx1;SculptureToddlerMobilex1;SculptureUmbrellaBeachx1;LightInvisiblex1;ToyboxThemedx1;RecycleBinOutdoorx1;RugTraditionalSquare5x3x1
+Starlight Shores.world,0x5DE50042E88633B0,residential,,76,no,pins: Vehicle,
+Starlight Shores.world,0x5DE50042E88633C0,residential,,120,yes,,RugTraditionalSquare4x4x16;WindowColonialTallArch2x1x5;WindowEuroMullion2x1x4;CabinetContemporarySuitex3;TableDiningOutdoorWood1x1x3;TableCoffeeCountryOval2x1x2;DoorDoubleSpanishArch3x1x2;Fireplace+Chimneyx2;StereoCheapx2;ColumnCountryx2;RugCountryRound2x2x2;LightingWallSconceClubx2;StoveExpensivex2;LightInvisiblex2;treePalmDateDesatx1;WindowCountryx1;AlarmClockCheapx1;RugTraditionalSquare3x2x1;FridgeExpensivex1;PoolLadderx1;ChairDiningColonial1x1;DoorDoubleTraditionalArch3x1x1;BarContemporaryx1;RugContemporaryHalfRound2x1x1
+Starlight Shores.world,0x5DE50042E88633E0,residential,,219,yes,,RugTraditionalRunner4x1x23;RugTraditionalSquare3x2x12;Fireplace+Chimneyx10;TrashCompactorx10;ColumnColonialOnex6;KaraokeMachinex5;treePalmLASagox5;LightingFloorColonialx4;WindowColonialTallArch2x1x4;CurtainsLoftx4;RugTraditionalSquare5x3x3;GardenGnomex2;DeskContemporaryx2;LightingWallSconceClubx2;BarstoolValuex2;ChairDiningCountryCushionx1;FireplaceToolRackx1;TableEndColonial2x1;TableCoffeeColonial1x1;ClutterTablePerfumesx1;CurtainCellularAccordionColonialArch2x1x1;TreeCypressMontereyx1;ClutterMagazinex1;FenceIronCemetery_Gate2x1x1
+Starlight Shores.world,0x5DE50042E88633F0,residential,,96,yes,,LoveseatClubx11;ColumnColonialOnex5;RugTraditionalSquare4x4x4;treePalmLASagox3;Fireplace+Chimneyx3;TreeCypressMontereyx3;CurtainsLoftx3;CurtainVictorianLongx2;PoolTablex1;ChairDiningOfficeStandardx1;CurtainCafex1;LightingFloorColonialx1;WindowColonialTallArch2x1x1;CurtainCellularAccordionColonialArch2x1x1;PaintingMission2x1x1;SculptureWallShelfKnickKnacksx1;RugTraditionalSquare5x3x1
+Starlight Shores.world,0x5DE50042E8863420,residential,,120,yes,,PaintingPosterPopstarMaleGuitarx26;CurtainCellularAccordionColonialArchx8;ChairDiningClubx7;DrivingRangeGolfTeex4;WindowColonialTallArch2x1x4;SculptureFloorSpanColPlanter2x1x3;BarbequeGrillGrandx2;treePalmLASagox1;TableCoffeeMission2x1x1;WindowCountryx1;ShowerLoftx1;VideoGameSystemx1;DeskOfficeModernx1;DresserMediumColonialx1;TableEndColonial2x1;ChairLivingColonialx1;LightingTableColonialx1;ChairDiningColonial1x1;SofaColonial2x1;LightingWallColonialx1;TreeCypressMontereyx1;BookshelfTallLibraryx1;RugTraditionalSquare5x3x1
+Starlight Shores.world,0x5DE50042E8863450,residential,,145,no,pins: Vehicle,
+Starlight Shores.world,0x5DE50042E8863460,residential,,31,yes,,WindowCountryx4;DoorDoubleSpanColArch2x1x3;ChairDiningClubx2;BookshelfCountryMed2x1x1;WindowSpanColFence2x1x1;DoorFrenchArch2x1x1;WindowEuroMullion2x1x1;TableDiningBistrox1
+Starlight Shores.world,0x5DE50042E88634A0,residential,,89,yes,,treePalmLASagox9;CabinetTraditionalSuitex4;AlarmClockCheapx4;Fireplace+Chimneyx3;RugCountryRound2x2x3;DresserMissionx2;TableDiningBistrox2;TableCoffeeClub1x1x2;WindowColonialTallArch2x1x2;GroundCoverIcePlantx1;FireplaceToolRackx1;WindowEuroMullion2x1x1;ChairDiningClubx1;LightingFloorColonialx1;LightingWallSconceClubx1;TreeCypressMontereyx1;?product b86x1;SculptureWallShelfKnickKnacksx1;RecycleBinOutdoorx1
+Starlight Shores.world,0x5DE5004548AB8E40,empty,kMisc_NoVisitors,0,no,no objects,
+Starlight Shores.world,0x5DE5004548AB8E50,empty,kMisc_NoVisitors,0,no,no objects,
+Starlight Shores.world,0x5DE5004548AB8E60,empty,kCommercialUndefined,0,no,no objects,
+Starlight Shores.world,0x5DE5004548AB8E70,empty,kMisc_NoVisitors,0,no,no objects,
+Starlight Shores.world,0x5DE50042EBF16270,residential,,122,no,pins: BikeRack,
+Starlight Shores.world,0x5DE500433BA00F90,community,kFishingSpot,12,no,purchasable venue type,
+Starlight Shores.world,0x5DE5004548D2AD00,residential,,1,yes,,
+Starlight Shores.world,0x5DE50042E9F4D000,residential,,87,no,"pins: Vehicle,BikeRack",
+Starlight Shores.world,0x5DE50042E9F4D010,residential,,33,yes,,WindowBungalowx6;WindowBungalow3x1x1;TableDiningCountryRoundx1;TableEndDesignerx1;LightingTableColonialx1
+Starlight Shores.world,0x5DE50042E9F4D070,residential,,63,yes,,ClutterTableTrayWMakeupx5;DoorDoubleContemporaryArch3x1x4;ClutterMagazinex4;SculptureWallTowelBarWTowelsx4;RugModernSquare2x1x1;TreeOakx1;WindowBungalow3x1x1;PaintingPosterPopstarMalex1;SculptureKitchenUtensilsCountryx1;FenceRedwood_Gatex1;WindowEuroMullion2x1x1;AlarmClockCheapx1;RugTraditionalSquare3x2x1;CurtainBlindMiniHorizontalx1;WindowInt3x1x1
+Starlight Shores.world,0x5DE50042E9F4D110,residential,,81,no,"pins: Vehicle,BikeRack",
+Starlight Shores.world,0x5DE50042E9F4D120,residential,,30,yes,,BathtubValuex5;TableDiningOutdoorWood1x1x1;DoorSingleMission2x1x1;WindowCountryx1
+Starlight Shores.world,0x5DE50042E9F4D140,residential,,233,no,pins: Vehicle,
+Starlight Shores.world,0x5DE50042E9F4D160,residential,,66,yes,,WindowEuroMullion2x1x4;SculptureWallChildTrainx3;DollHousex3;TreeOakx2;PaintingAnimalGiraffex1;RugModernSquare2x1x1;ClutterTableTrayWMakeupx1;TableEndCountryx1;WindowCountryx1;TrashcanIndoorWithLidx1;AlarmClockCheapx1;ChairDiningOfficeStandardx1;DresserModernx1;SculptureWallMountedFishx1;TableCoffeeClub1x1x1;SofaDesignerx1
+Starlight Shores.world,0x5DE5004594C1A290,empty,kCommercialUndefined,0,no,no objects,
+Starlight Shores.world,0x5DE50042E9F4D180,residential,,35,yes,,WindowCountryx5;WindowBungalow3x1x1;ChairDiningClubx1;TableDiningBistrox1;WindowBungalowx1
+Starlight Shores.world,0x5DE5004594DBC9A0,empty,kMisc_NoVisitors,0,no,no objects,
+Starlight Shores.world,0x5DE50042E7C88600,community,kGraveyard,84,no,purchasable venue type,
+Starlight Shores.world,0x5DE5004352AA89C0,residential,,28,yes,,TableDiningOutdoorWood1x1x1;TreeOakx1;ChairDiningOfficeStandardx1
+Moonlight Falls.world,0x5DE50049185FEE30,residential,,96,no,"pins: Vehicle,BikeRack",
+Moonlight Falls.world,0x29BC004A48603CE0,residential,,129,no,"pins: Vehicle,BikeRack",
+Moonlight Falls.world,0x5DE5004915C31E00,residential,,55,no,pins: Vehicle,
+Moonlight Falls.world,0x5DE5004915C31E10,residential,,39,no,pins: Vehicle,
+Moonlight Falls.world,0x5DE5004915C31E20,residential,,32,yes,,WindowCountryx5;TableDiningOutdoorWood1x1x1;TreeWillowx1;WindowMission2x1x1
+Moonlight Falls.world,0x5DE5004915C31E40,residential,,165,no,"pins: Vehicle,BikeRack",
+Moonlight Falls.world,0x5DE5004915C31E50,residential,,133,no,"pins: Crib,Vehicle",
+Moonlight Falls.world,0x29BC004ADC73C760,rabbit hole,kGraveyard,22,no,purchasable venue type,
+Moonlight Falls.world,0x5DE50048D31615A0,residential,,37,yes,,BookshelfStudentHighx4;WindowCountryBayx3;TableCoffeeClub1x1x1
+Moonlight Falls.world,0x5DE50048D31615B0,empty,kMisc_Visitors,0,no,no objects,
+Moonlight Falls.world,0x5DE50048F4B760A0,residential,,228,yes,,PaintingPosterPopstarMaleGuitarx20;SculptureCDRackx17;BookshelfTallVictorianx14;PlantHuckleberryEP07x12;TreeWillowx12;VanityDresserDarkLuxx11;ComputerLaptopx8;LightingPoolLightx6;RugCountryRound2x2x5;SculptureWallDarkLuxCanopy2x1x5;RugTraditionalSquare3x2x4;FountainModernx4;WindowVictorianEP72x1x4;LightingCeilingColonialx3;ToyboxThemedx3;WorkoutBenchx2;TrashcanIndoorWithLidx2;Treadmillx2;StereoExpensivex2;CurtainAntiquex2;CabinetTraditionalSuitex1;Platformx1;DeskTraditionalx1;WindowVictorianTwoStoryBottom2x1x1;CurtainsLoftx1;SculptureFloorAntiqueMannequinx1;BookshelfTallLibraryx1;LightInvisiblex1
+Moonlight Falls.world,0x5DE5004879BB1020,community,kGym,88,no,purchasable venue type,
+Moonlight Falls.world,0x5DE500499AE9A790,community,kFishingSpot,25,no,purchasable venue type,
+Moonlight Falls.world,0x29BC004AC29CCB20,community,kMisc_Visitors,21,yes,,LightOutdoorStreetx13;TreeCottonwoodEP07x1;TreeWillowx1
+Moonlight Falls.world,0x5DE5004979805750,rabbit hole,kMisc_NoVisitors,59,no,"pins: rabbit hole,BikeRack",
+Moonlight Falls.world,0x5DE5004916ABF980,residential,,41,no,pins: Vehicle,
+Moonlight Falls.world,0x5DE5004979805760,community,kEP7_WerewolfBar,120,venue?,community: purchasable not known for kEP7_WerewolfBar,LightingWallSignLampx14;Dumpsterx8;BarContemporaryx5;MirrorFullWallWidex4;LevelSkipMarkerx4;MagicMirrorx4;ChangingPaintingPortraitCouplex4;LightOutdoorStreetx3;LightingCeilingColonialx3;AncientPortalx3;LightInvisiblex3;TableDiningCountryRoundx2;WindowMission2x1x2;?product 98d795x2;ChairDiningCountryCushionx1;ChairDiningColonial1x1;LightingWallSconceClubx1;?product 98d22cx1;WindowVictorianTwoStoryBottom2x1x1;WhackASupernaturalx1;?product cebx1
+Moonlight Falls.world,0x5DE5004916ABF9A0,residential,,29,yes,,CurtainBlindMiniHorizontalx2;SculptureRoofWeatherVaneRoosterCFx1;WindowCountryBayx1;SculptureWallMountedFishx1;SoilAutoPlantRedToadstoolsx1;TableDiningOutdoorWood1x1x1
+Moonlight Falls.world,0x5DE500491C8D3040,residential,,74,no,pins: Crib,
+Moonlight Falls.world,0x5DE500491C8D3070,community,kSmallPark,34,yes,,PlantHuckleberryEP07x6;SoilAutoPlantRedValerianx3;CurtainAntiquex2;RockingRiderx2;ChairDiningDanishModernx1;TreeFirx1;MagicBroomArenax1
+Moonlight Falls.world,0x5DE5004991D19730,community,kBeach,57,no,purchasable venue type,
+Moonlight Falls.world,0x29BC004A8A363610,rabbit hole,kSmallPark,115,no,pins: rabbit hole,
+Moonlight Falls.world,0x29BC004BCBB5CAE0,empty,kCommercialUndefined,0,no,no objects,
+Moonlight Falls.world,0x29BC004BCBB5CAF0,empty,kCommercialUndefined,0,no,no objects,
+Moonlight Falls.world,0x29BC004BCBB5CB00,empty,kCommercialUndefined,0,no,no objects,
+Moonlight Falls.world,0x29BC004BCBB5CB10,empty,kCommercialUndefined,0,no,no objects,
+Moonlight Falls.world,0x29BC004BCBB5CB20,empty,kCommercialUndefined,0,no,no objects,
+Moonlight Falls.world,0x5DE500499AE9E590,community,kSmallPark,26,yes,,SculptureFigureParkx8;FairyBungalowx2;TreeCottonwoodEP07x1
+Moonlight Falls.world,0x29BC004BCBB5CB30,empty,kCommercialUndefined,0,no,no objects,
+Moonlight Falls.world,0x5DE50049F4EC9EE0,residential,,1,yes,,
+Moonlight Falls.world,0x5DE50049F4EC9F00,community,kSmallPark,4,yes,,TreeFirx2;TreeCottonwoodEP07x1;PicnicBlanketPublicx1
+Moonlight Falls.world,0x5DE50049F4EC9F10,residential,,1,yes,,
+Moonlight Falls.world,0x5DE50049F4EC9F20,community,kSmallPark,1,yes,,TreeFirx1
+Moonlight Falls.world,0x5DE50049F4EC9F30,community,kSmallPark,1,yes,,TreeFirx1
+Moonlight Falls.world,0x5DE50049F4EC9F40,community,kSmallPark,1,yes,,TreeFirx1
+Moonlight Falls.world,0x5DE50049F4EC9F50,community,kEP7_WerewolfBar,140,venue?,community: purchasable not known for kEP7_WerewolfBar,BarContemporaryx14;LightingFloorMissionx7;SofaCountryx6;Candlex5;SculptureClutterTableBooksLargex5;?product 98d89dx4;SculptureTableAntiqueTantalusx4;LightingWallSignLampx4;FridgeExpensivex3;LightInvisiblex3;MoodLampx3;FireplaceMantleModern2x1x2;Guitarx2;Dumpsterx2;WindowVictorianEP72x1x2;SculptureWallMountedFishx2;RecycleBinOutdoorx2;WallClockx1;LoveseatAdirondackx1;RugModernSquare2x1x1;WindowMission2x1x1;TreeCottonwoodEP07x1;DoorDoubleFrenchEP72x1x1;FireplaceMantleDarkLux2x1x1;AncientPortalx1;RugDarkLuxNaturalHide3x3x1;SculptureWallGenCanopy3x1x1;?product cebx1;?product dafx1;TreeWillowx1;?product 98d7cdx1
+Moonlight Falls.world,0x5DE50049F4EC9F60,community,kSmallPark,4,yes,,TreeCottonwoodEP07x2;PicnicBlanketPublicx1;TreeFirx1
+Moonlight Falls.world,0x5DE50049F4EC9F70,community,kSmallPark,2,yes,,PlantHuckleberryEP07x1;TreeCottonwoodEP07x1
+Moonlight Falls.world,0x5DE50049F4EC9F80,community,kSmallPark,2,yes,,PlantHuckleberryEP07x1;TreeFirx1
+Moonlight Falls.world,0x5DE50049F4EC9F90,empty,kMisc_Visitors,0,no,no objects,
+Moonlight Falls.world,0x5DE50049F4EC9FC0,residential,,125,no,pins: Vehicle,
+Moonlight Falls.world,0x5DE50048F49A7FF0,residential,,153,no,"pins: Vehicle,BikeRack",
+Moonlight Falls.world,0x5DE5004991D1D540,empty,?,0,no,lot type not decoded,
+Moonlight Falls.world,0x29BC004A7A510020,empty,,0,no,no objects,
+Moonlight Falls.world,0x5DE500484FFF3660,rabbit hole,kMisc_Visitors,20,no,pins: rabbit hole,
+Moonlight Falls.world,0x5DE500484FFF3670,community,kBigPark,43,no,purchasable venue type,
+Moonlight Falls.world,0x29BC004AC3EA0520,community,kPool,150,no,purchasable venue type,
+Moonlight Falls.world,0x5DE50049CA2A8C60,residential,,91,no,pins: Vehicle,
+Moonlight Falls.world,0x5DE500484FFF3680,community,kMisc_NoVisitors,9,yes,,TreeWillowx2;LightOutdoorStreetx2
+Moonlight Falls.world,0x5DE500484FFF36D0,rabbit hole,kMisc_NoVisitors,9,no,pins: rabbit hole,
+Moonlight Falls.world,0x5DE500484FFF36E0,community,kEP7_PotionShopConsignmentStore,93,venue?,community: purchasable not known for kEP7_PotionShopConsignmentStore,ClockCityx8;WindowMission2x1x5;LightingTableCandleHurricaneModernx4;CurtainsLoftx4;ChangingPaintingOvalFairyx3;DeskMissionx3;TableEndColonial2x3;TableEndDarkLuxx2;FenceWroughtIronGothic_GateDblx2;ToiletModeratex2;JellyBeanBushx2;SculptureClutterWallWandsx1;SculptureJarOddityAlienx1;TreeCherrySmallx1;TableEndCountryx1;BookshelfCountryMed2x1x1;?product 3cex1;UberBoxPedestalx1;RugTraditionalSquare3x2x1;BeekeepingBoxx1;BroomStandx1;StereoExpensivex1;?product 98d779x1;ChairLivingColonialx1;LightingCeilingColonialx1;GemCuttingMachinex1;SoilAutoPlantGhostChilix1;BookshelfDarkLux2x1x1;LightingFloorDarkLuxx1;SculptureFloorDarkLuxHutch2x1x1;LightingWallDarkLuxCorsetx1
+Moonlight Falls.world,0x5DE500484FFF36F0,community,kMisc_Visitors,16,yes,,LightOutdoorStreetx10;FenceTallPrivacy_Gatex2;LightInvisiblex1
+Moonlight Falls.world,0x5DE500484FFF3760,community,kArtGallery,85,no,purchasable venue type,
+Moonlight Falls.world,0x5DE500484FFF37A0,residential,,150,no,pins: Vehicle,
+Moonlight Falls.world,0x5DE50048D52A90D0,community,kEP3_CocktailLoungeVampire,113,no,purchasable venue type,
+Moonlight Falls.world,0x5DE5004980B7D9C0,community,kSmallPark,66,yes,,RugModernSquare2x1x8;BarMissionx3;Platformx2;RugTraditionalSquare3x2x2;LightInvisiblex2;WindowMission2x1x1;LightingWallMissionx1;PicnicBlanketPublicx1;RugModernRound1x1x1;DoorDoubleContemporary3x1x1;TrashCompactorx1;CurtainVictorianLongx1;WindowVictorianTwoStoryBottom2x1x1;WindowVictorianEP7x1;TableDiningOutdoorWood1x1x1;SofaMissionx1;AncientPortalx1
+Moonlight Falls.world,0x5DE5004AAB6566C0,community,kFishingSpot,15,no,purchasable venue type,
+Moonlight Falls.world,0x5DE50049BBD61A80,rabbit hole,kMisc_NoVisitors,45,no,pins: rabbit hole,
+Moonlight Falls.world,0x5DE5004860A63210,community,kLibrary,163,no,purchasable venue type,
+Moonlight Falls.world,0x5DE5004956FCE9F0,rabbit hole,kSmallPark,13,no,pins: rabbit hole,
+Moonlight Falls.world,0x29BC004A7AF7CF90,rabbit hole,kMisc_NoVisitors,17,no,pins: rabbit hole,
+Moonlight Falls.world,0x5DE50049C45ED3D0,residential,,87,no,"pins: Vehicle,BikeRack",
+Moonlight Falls.world,0x5DE50049C45ED3E0,residential,,135,yes,,CurtainAntiquex14;SoilAutoPlantRedToadstoolsx13;SoilAutoPlantWolfsbanex4;Fireplace+Chimneyx3;ChairDiningClubx3;RugTraditionalSquare3x2x3;ColumnCountryx2;StereoMediocrex2;CabinetContemporarySuitex1;WindowCountryx1;Platformx1;ChairLivingClubx1;LightingCeilingColonialx1;LightingFloorColonialx1;LightingWallColonialx1;Treadmillx1;BarContemporaryx1;DoorSingleMissionArchx1;CurtainsLoftx1;TreeCottonwoodEP07x1;SculptureTableAntiqueBasinx1;BookshelfTallLibraryx1;RecycleBinOutdoorx1;TreeWillowx1
+Moonlight Falls.world,0x5DE50049C45ED3F0,residential,,84,no,"pins: Vehicle,BikeRack",
+Moonlight Falls.world,0x5DE50048B26162E0,residential,,131,no,pins: Vehicle,
+Moonlight Falls.world,0x5DE50048B2616300,residential,,166,no,pins: Vehicle,
+Moonlight Falls.world,0x5DE50048B2616320,residential,,1,yes,,
+Moonlight Falls.world,0x5DE50048B2616330,residential,,1,yes,,
+Moonlight Falls.world,0x5DE50048B2616370,residential,,82,no,pins: Crib,
+Moonlight Falls.world,0x5DE5004A0DBF7200,residential,,106,no,pins: Vehicle,
+Moonlight Falls.world,0x5DE5004A0DBF7210,residential,,1,yes,,
+Moonlight Falls.world,0x5DE50048B26163B0,residential,,34,yes,,WindowCountryBayx3;LoveseatModernSteelFramex1;ChairLivingClubx1;GardenGnomex1
+Moonlight Falls.world,0x5DE50048B26163C0,residential,,38,yes,,TableEndDeckAdiorondackx1;WindowCountryBayx1;TableCoffeeCountryOval2x1x1;WindowIntlx1;AlarmClockCheapx1;SinkPedestalExpensivex1;SculpturePlantFernx1;SoilAutoPlantRedToadstoolsx1;LoveseatModernSteelFramex1
+Moonlight Falls.world,0x5DE50048B26163E0,residential,,1,yes,,
+Moonlight Falls.world,0x5DE5004A0DBF1A50,community,kSmallPark,2,yes,,TreeWillowx1;TreeCottonwoodEP07x1
+Moonlight Falls.world,0x5DE5004A0DBF1A60,community,kSmallPark,5,yes,,TreeFirx3;TreeCottonwoodEP07x1;PicnicBlanketPublicx1
+Moonlight Falls.world,0x5DE50048B2616400,residential,,1,yes,,
+Moonlight Falls.world,0x5DE50048B2616420,residential,,235,yes,,StuffedAnimalx17;CabinetContemporarySuitex12;ComputerLaptopx7;TableEndBrassx7;BookshelfColonialx6;RugCountryRound2x2x6;ClutterTablePerfumesx6;AlchemyStationx6;BarbequeGrillGrandx5;?product 3cfx4;Fireplace+Chimneyx4;SculptureClutterTableBooksMediumx4;ColumnCountryx3;DollHousex3;DoorDoubleContemporaryArch3x1x3;ChairDiningClubx2;MagicMirrorx2;Robotx2;RugTraditionalSquare4x4x1;WindowCountryx1;StereoCheapx1;ShowerLoftx1;RugTraditionalSquare3x2x1;RugTraditionalRunner4x1x1;WindowMission2x1x1;DoorSingleMissionArchx1;RockingRiderx1;WindowVictorianEP72x1x1;TreeCottonwoodEP07x1;DoorDoubleFrenchEP72x1x1;PlantHuckleberryEP07x1;MoodLampx1;ElegantWandx1;MagicFateBallx1;?product 98d89cx1;RecycleBinOutdoorx1;TreeWillowx1;Alligatorx1;BookshelfTallVictorianx1;ColumnColonialOnex1
+Moonlight Falls.world,0x5DE50048B2616430,residential,,163,no,pins: Vehicle,
+Moonlight Falls.world,0x5DE50048F52979B0,residential,,94,yes,,CurtainAntiquex6;Fireplace+Chimneyx4;ClockCityx4;SoilAutoPlantMandrakex4;LightingTableLuxuryx3;TableEndDeckAdiorondackx3;RockingChairClassicx3;WindowCountryx2;FireplaceToolRackx2;ChairLivingColonialx2;TableEndMissionx2;RugCountryRound2x2x2;TableEndDarkLuxx2;BathtubRectanglex1;AlarmClockCheapx1;RugTraditionalSquare3x2x1;TableEndColonial2x1;CabinetContemporarySuitex1;LightingTableClubContemporaryx1;SculptureWallTowelBarWTowelsx1;TableEndBrassx1;Footballx1;WindowVictorianEP72x1x1;TreeCottonwoodEP07x1;SculptureFloorDarkLuxHutch2x1x1;StoveAntiqueDecoModx1;RecycleBinOutdoorx1;TreeWillowx1
+Moonlight Falls.world,0x5DE50048F52979C0,residential,,132,yes,,WindowCountryx12;Fireplace+Chimneyx6;ChairLivingColonialx6;ChairDiningClubx4;RugTraditionalSquare4x4x3;CabinetTraditionalSuitex3;VideoGameSystemx3;DoorDoubleContemporaryArch3x1x3;BookshelfColonialx2;TrashCompactorx2;RugTraditionalSquare3x2x2;TableCoffeeEndColonial1x2;WindowVictorianTwoStoryTop2x1x2;DoorDoubleFrenchEP72x1x2;?product 3cax1;LightingTableColonialx1;Easelx1;SculptureWallTowelBarWTowelsx1;DoorDoubleModernArch2x1x1;WindowVictorianTwoStoryBottom2x1x1;WindowVictorianEP72x1x1;TreeCottonwoodEP07x1;SculpturePartitionModern2x1x1;SoilAutoPlantGhostChilix1;SculptureFloorDarkLuxHutch2x1x1;WallClockx1;?product 98d89cx1;BookshelfTallLibraryx1;RecycleBinOutdoorx1;TreeWillowx1
+Moonlight Falls.world,0x3702004A4EF9DF60,residential,,137,yes,,LightingWallSconceClubx10;RugTraditionalSquare4x4x4;TableCoffeeDesignerx4;WindowIntlx4;LightingPoolLightx3;PlantHuckleberryEP07x3;PaintingMissionx2;DeskOfficeModernx2;LightingTableModernx2;TableDiningBistrox2;LightingTableClubContemporaryx2;Treadmillx2;?product 3cfx1;ComputerLaptopx1;WorkoutBenchx1;SculpturePlantFernx1;TableDiningModernx1;SculpturePartitionModern2x1x1;AncientPortalx1;?product 98d89cx1;ChangingPaintingLandscapeScenex1;StereoCheapx1;BarstoolValuex1;RecycleBinOutdoorx1;TreeWillowx1;BookshelfTallVictorianx1
+Moonlight Falls.world,0x3702004A4EF9DF70,residential,,224,yes,,WindowCountryBayx10;RugTraditionalSquare4x4x9;StereoCheapx6;LightingTableModernx5;FireplaceMantleModern2x1x4;ChairDiningOfficeModernx4;ChairLivingDanishModernx4;Platformx3;WindowInt3x1x3;TableCoffeeDesigner2x1x3;WorkoutBenchx2;ShowerLoftx2;ChairLoungeDanishModernx2;LightingTableDarkLuxCurvex2;ChangingPaintingLandscapeScenex2;WindowIntlx1;?product 3cfx1;RugTraditionalSquare3x2x1;StereoMediocrex1;TableDiningLongVictorianx1;Treadmillx1;TreeCottonwoodEP07x1;PlantHuckleberryEP07x1;LightingTableDarkLuxBasicx1;BarstoolValuex1;TreeWillowx1;BookshelfTallVictorianx1
+Sims University.world,0x3702004E4EE9D480,community,kEP9_RebelHangout,243,venue?,community: purchasable not known for kEP9_RebelHangout,RugTraditionalSquare4x4x42;SoilAutoPlantPeppermintx29;PaintingMission2x1x19;WindowIntlx14;UberBoxPedestalx12;RugTraditionalSquare3x2x7;DeskMissionx7;SculptureTableUnivCutoutsx6;LoveseatCountryx6;SculptureWallUnivShelfBottlesTileablex3;SculptureWallSignHipsterAx3;SoilAutoPlantBasilx2;SculptureTableUnivPaintbrushesx2;PaintingPosterPopStarx2;SoilAutoPlantPotatox2;SculptureWallTrophyShelfx2;SculptureWallUnivAwning1x1x2;StereoMediocrex1;Guitarx1;DoorSingleMission2x1x1;WindowFullContemporary2x1x1;LightingTableMissionx1;BarContemporaryx1;LightingWallSconceClubx1;ClutterMagazinex1;SculpturePartitionModern2x1x1;SculptureWallChildButterfliesx1;BarstoolValuex1;LightInvisiblex1;WindowStoreSimplex1;WindowStoreSimple2x1x1;PoolTablex1;RugTraditionalSquare5x3x1;WindowMission2x1x1;?product 98d7ccx1;SculptureWallSignHipsterx1;SoilAutoPlantElderSwanx1
+Sims University.world,0x5DE5004DD999B670,community,kMisc_Visitors,30,yes,,PlantEverygreenCylinderx16;LightOutdoorFencex4;SoilAutoPlantBuzzberryx1;TreeMapleEP09x1;SoilAutoPlantSweetGrassx1
+Sims University.world,0x5DE5004E3B4F78B0,residential,,49,yes,,WindowMission2x1x6;TableEndDeckAdiorondackx4;WindowCountryx2;TableDiningOutdoorWood1x1x1;BookshelfCountryMed2x1x1;TrashcanIndoorWithLidx1;LightingTableColonialx1
+Sims University.world,0x5DE5004E3B4F78C0,residential,,93,no,pins: Vehicle,
+Sims University.world,0x5DE5004E3B4F7900,community,kMisc_Visitors,15,yes,,LightOutdoorStreetx5;SoilAutoPlantGinsengx3
+Sims University.world,0x3702004E4D118160,community,kEP9_CoffeeShop,148,no,"pins: role giver,StereoCommunity,BikeRack",
+Sims University.world,0x5DE5004E3B4F7970,community,kEP9_Arcade,212,venue?,community: purchasable not known for kEP9_Arcade,MirrorFullWallWidex39;ClutterTablePaperTowelRollx26;SculptureWallUnivCrestNeonx20;LightingTableClubContemporaryx14;FenceTallMetalMesh_Gate2x1x12;SculptureWallSignBowlingx10;SculptureWallChildButterfliesx6;?product cebx5;SculptureWallUnivTileable2x1x3;LightingWallSconceClubx3;Dumpsterx3;LightInvisiblex3;SoilAutoPlantElderSwanx3;PhotoBoothx2;TreeWillowx2;SoilAutoPlantPeppermintx1;WindowIntlx1;SofaClubx1;Guitarx1;DoorSingleMission2x1x1;BarContemporaryx1;BarstoolValuex1;BowlingLanex1;ArcadeTableVintagex1;TreeMapleEP09x1;SculptureWallSignSportsBarx1
+Sims University.world,0x3702004EB7C5D930,residential,,98,no,"pins: Vehicle,BikeRack",
+Sims University.world,0x3702004F45B93B10,community,kPool,128,no,purchasable venue type,
+Sims University.world,0x3702004F45B93B20,community,kGym,260,no,purchasable venue type,
+Sims University.world,0x5DE5004E441C51A0,community,kEP9_UniversityHangout,81,venue?,community: purchasable not known for kEP9_UniversityHangout,SoilAutoPlantKonaBeanx24;SoccerBallObjectx4;?product 98dc29x4;SoilAutoPlantGinsengx2;PicnicBlanketPublicx2;Footballx2;SoilAutoPlantBumbleleafx1;LightOutdoorFencex1;TreeMapleEP09x1;?product 98dc2ax1
+Sims University.world,0x5DE5004E441C51B0,rabbit hole,kMisc_Visitors,29,no,pins: rabbit hole,
+Sims University.world,0x5DE5004DE9EDFD40,rabbit hole,kMisc_Visitors,18,no,pins: rabbit hole,
+Sims University.world,0x5DE5004E441C51F0,rabbit hole,kMisc_Visitors,25,no,pins: rabbit hole,
+Sims University.world,0x5DE50050CFF68A90,community,kBigPark,22,no,purchasable venue type,
+Sims University.world,0x3702004E87A4FE90,residential,,118,no,pins: Vehicle,
+Sims University.world,0x3702004E87A4FEC0,community,kEP9_NerdShop,156,no,pins: StereoCommunity,
+Sims University.world,0x5DE5004F9C9E93E0,community,kBeach,49,no,purchasable venue type,
+Sims University.world,0x5DE5004DD2655EA0,community,kMisc_Visitors,26,yes,,Telescopex2;SoilAutoPlantBasilx1;TreeMapleFallEP09x1;TreeMapleEP09x1
+Sims University.world,0x5DE5004F0A515F60,community,kEP9_StudentUnion,183,venue?,community: purchasable not known for kEP9_StudentUnion,VendingMachineHealthyx72;SoilAutoPlantKonaBeanx33;LightingWallSconceClubx8;SoilAutoPlantPotatox6;HeroDoorx4;PaintingNeoclassicalFigurex3;EventLotMarkerx2;LightOutdoorFencex2;PaintingWallOrientationHorizontalx1;PlantEverygreenCylinderx1;PingPongTablex1;PoolTablex1;DeskDormSimplex1;TreeMapleEP09x1;ArcadeMachineZombiex1;ArcadeMachineUFOx1
+Sims University.world,0x5DE5004E4BF83120,community,kSmallPark,26,yes,,BonFirex1;?product b85x1
+Sims University.world,0x5DE5004E24904DF0,community,kEP9_Dormitory,181,no,"pins: Vehicle,BikeRack",
+Sims University.world,0x5DE5004F0B695F70,apartment,kLibrary,158,no,purchasable venue type,
+Sims University.world,0x5DE5004E24904E20,community,kEP9_Dormitory,205,no,pins: Vehicle,
+Sims University.world,0x5DE5004E24904E40,community,kEP9_Dormitory,179,no,pins: BikeRack,
+Sims University.world,0x5DE5004E3B4F8730,rabbit hole,kMisc_Visitors,38,no,pins: rabbit hole,
+Sims University.world,0x29BC004FB897AFE0,rabbit hole,kCommercialUndefined,49,no,pins: rabbit hole,
+Sims University.world,0x5DE5004E3B4F8750,residential,,91,no,pins: Vehicle,
+Sims University.world,0x5DE5004E3B4F8760,residential,,163,no,"pins: Vehicle,BikeRack",
+Sims University.world,0x5DE5004E3B4F8770,residential,,87,no,"pins: Vehicle,BikeRack",
+Sims University.world,0x5DE5004E44E09C40,residential,,156,no,pins: Vehicle,
+Sims University.world,0x5DE5004E3B4F8780,residential,,110,no,"pins: Vehicle,BikeRack",
+Sims University.world,0x5DE5004E44E09C50,community,kEP9_Sorority,245,no,pins: Vehicle,
+Sims University.world,0x5DE5004E3B4F8790,residential,,159,no,"pins: Vehicle,BikeRack",
+Sims University.world,0x5DE5004E44E09C60,community,kEP9_Fraternity,168,no,pins: Vehicle,
+Sims University.world,0x5DE5004E44E09C70,residential,,149,no,"pins: Vehicle,BikeRack",
+Sims University.world,0x5DE5004E44E09C90,residential,,1,yes,,
+Sims University.world,0x3702004EF1DE4A20,residential,,168,no,"pins: Vehicle,BikeRack",
+Sims University.world,0x5DE5004E44E09CC0,residential,,179,no,"pins: Vehicle,BikeRack",
+Sims University.world,0x5DE5004E44E09D30,residential,,131,no,pins: Vehicle,
+Sims University.world,0x3702004F2D8EB130,residential,,109,no,"pins: Vehicle,BikeRack",
+Sims University.world,0x5DE5004E44E09D50,community,kSmallPark,24,yes,,SoilAutoPlantElderSwanx2;BonFirex2;PlantBramblesx1;SoilAutoPlantLavenderx1;Guitarx1;?product e4cx1;TreeMapleEP09x1
+Sims University.world,0x37020050B9259390,residential,,24,yes,,CabinetContemporarySuitex3;TableDiningOutdoorWood1x1x1;BathtubClawfootx1;WindowCountryx1;WindowMission2x1x1
+Sims University.world,0x5DE5004E44E09D60,community,kSmallPark,15,yes,,SoilAutoPlantSweetGrassx1;BonFirex1;TreeMapleFallEP09x1;TreeMapleEP09x1
+Sims University.world,0x29BC005064335160,residential,,1,yes,,
+Sims University.world,0x29BC00501A33C200,residential,,1,yes,,
+Sims University.world,0x29BC00501A33C210,residential,,1,yes,,
+Sims University.world,0x5DE5004E56B11AE0,residential,,1,yes,,
+Sims University.world,0x5DE5004E56B11B00,residential,,1,yes,,
+Sims University.world,0x5DE5004E56B11B10,residential,,133,no,"pins: Vehicle,BikeRack",
+Sims University.world,0x5DE5004E56B11B20,residential,,128,no,"pins: Vehicle,BikeRack",
+Sims University.world,0x3702004F04B1B330,residential,,100,no,"pins: Vehicle,BikeRack",
+Sims University.world,0x29BC0050C0AD99A0,community,kEP9_GroupSciencePark,9,venue?,community: purchasable not known for kEP9_GroupSciencePark,GroupScienceStationx4
+Sims University.world,0x5DE5004DD0330CB0,community,kMisc_Visitors,17,yes,,SoilAutoPlantPotatox4;PlantEverygreenCylinderx1;SoilAutoPlantKonaBeanx1;TreeMapleEP09x1;SoilAutoPlantWonderpetalx1
+Sims University.world,0x5DE5004E54A1BD20,residential,,112,yes,,SculptureWallUniversityBannerx20;LightingFloorColonialx12;DoorSinglefrat2x1x5;TableCoffeeMission2x1x4;WindowFratx4;Platformx3;RugTraditionalSquare4x4x2;ClutterTablePaperTowelRollx2;LoveseatCountryx2;BarContemporaryx2;CurtainsLoftx2;WindowFrat2x1x2;CabinetContemporarySuitex1;Fireplace+Chimneyx1;StereoCheapx1;ChairDiningClubx1;RugTraditionalSquare3x2x1;BarbequeGrillGrandx1;LoveseatMissionx1;RugCountryRound2x2x1;CurtainShutterShort2x1x1;ClutterTableNotepadCupWPensx1;DoorSingleMissionArchx1;SculpturePartitionModern2x1x1;ChairLivingTapedx1;TreeWillowx1;BookshelfTallVictorianx1;ComputerLaptopModernx1
+Sims University.world,0x5DE500506DD84560,community,kSmallPark,22,yes,,SoilAutoPlantBumbleleafx1

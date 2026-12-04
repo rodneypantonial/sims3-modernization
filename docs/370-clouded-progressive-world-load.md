@@ -965,3 +965,56 @@ read back on). Every step passed but the round trip: `roundtrip listed 24 equal 
    layer copies with no pre-existing twin. Selftest cloudedcensus source check; mutation (the page-in `Remove` back) FAILs. Queues
    `clouded-bp-rerun9-1205` (BP + IP) and `clouded-p2-rerun21-1205` (SV) = rerun8 / rerun20 on p2x (native p2h unchanged), dry-run
    clean. NOT RUN. Next: if rerun9 ip names `Stairs`, find which manager owns stairs records (§31.2) and pair by record, not by spot.
+
+## 39. Offline world scan: every installed world against the current mark rules (2026-12-05, static, gaps D, PRELIMINARY)
+
+Tool `tools/clouded-world-scan.ts` (self-check: synthetic object list, key table, lot record, class rules), output
+`docs/data/clouded-world-scan-1205.csv` (world, lot id, kind, venue sub type, objects, would_born, first reason, unseen classes),
+seen-class list `docs/data/clouded-seen-classes-1205.txt` (308 leaf names from every `marked/kept/foreign/arch/refused` line of the
+SV/BP/IP clouded logs; lines are cut at 470 chars, so it is a lower bound). Formats and rules: tool header. Lot classes come from
+the lot object list `0x4D1A5589` -> key table `0x05ED1226`/`0xF0B54D` -> OBJK `scriptClass` [verified on file]; lot type and
+(from record version 43) venue sub type from the lot record [verified: the 46 lots the game refused as purchasable decode to 18
+venue types, the 207 other refused lots never to one of them]; occupancy from the world script stream's `Household.mLotId`.
+
+**Installed worlds (Steam):** Sunset Valley, Al Simhara (Egypt), Champs les Sims (France), Shang Simla (China), Twinbrook,
+Bridgeport, Appaloosa Plains, Starlight Shores, Moonlight Falls, Sims University, Isla Paradiso, Oasis Landing, plus EA's
+`GPE8_Future` and `SWE7UniversityTest` dev worlds. Generations and Seasons ship no world. **Not installed** (no file under the
+install or `InstalledWorlds`, which holds only our generated Atlas worlds): Riverview, Barnacle Bay, Hidden Springs, Lunar Lakes,
+Lucky Palms, Sunlit Tides, Monte Vista, Aurora Skies, Dragon Valley, Midnight Hollow; no other CAW world. They need a download first.
+
+| World | lots | would born | venue? | no | world-type flag | unseen classes on born / venue? lots |
+|---|---|---|---|---|---|---|
+| Sunset Valley | 92 | 10 | 8 | 74 | - (record v32: no venue sub type) | 6 |
+| Al Simhara | 51 | 10 | 3 | 38 | vacation: `ObjectSpawner` pin kept | 53 |
+| Champs les Sims | 60 | 26 | 7 | 27 | vacation | 203 |
+| Shang Simla | 54 | 16 | 22 | 16 | vacation (v38: no sub type) | 182 |
+| Twinbrook | 83 | 33 | 21 | 29 | - (v39) | 267 |
+| Bridgeport | 82 | 17 | 0 | 65 | - | 93 |
+| Appaloosa Plains | 69 | 35 | 2 | 32 | - | 225 |
+| Starlight Shores | 73 | 30 | 6 | 37 | - | 223 |
+| Moonlight Falls | 83 | 34 | 3 | 46 | - | 192 |
+| Sims University | 56 | 17 | 5 | 34 | university: no rule differs today [inferred]; dorms (kEP9_Dormitory) read venue? | 112 |
+| Isla Paradiso | 119 | 77 | 0 | 42 | - | 215 |
+| Oasis Landing | 65 | 0 | 0 | 65 | future world: rule 12 refuses every lot | 0 |
+| GPE8_Future / SWE7 test | 31 / 19 | 0 | 0 | all | future / v2 key tables not decoded | 0 |
+
+**Calibration against the game (Isla Paradiso, rerun6 p2u mark): the offline verdict is too generous.** 24 lots the game marked
+read yes offline (all agree), 42 refused read no, but **37 lots the game refused read yes offline**: (1) NPC homes the world
+script stream does not list (`a household lives here` in the log, no `Household.mLotId` offline: premade households come from
+elsewhere [inferred]); (2) houseboat lots (`rules: houseboat`: `mbIsEP10HouseboatLot`, not found in the lot record yet); (3)
+rabbit holes the class walk missed (objects without a product key, or a class the decompiled tree does not resolve). So the
+would-born counts above are upper bounds; the uncovered-class lists still name real classes on those lots.
+
+**Unseen classes, 848 over all worlds; 460 are in a family no log has seen or carry a flag** (world-start hook in the class
+chain, `ICanExistNotOnLot`, `IHasWorldBuilderData`, spawner/manager name). Ranked by lots (family = top ancestor below
+`GameObject`): `Fireplace+Chimney` 40 lots (nested; chimney made by the fireplace [inferred: script-created, for gaps A]),
+`LightInvisible` 20 lots (new family, wb data), door / light / lamp Mimics (wb data, families seen: replayed by §27),
+`Guitar` 15 (new family `MusicalInstrument`), `?product b85` 12 lots (product with no OBJK class: native-only or a build
+object), `FishingSpawnerN` (SV, Egypt, France, IP, Twinbrook: spawner family, check against the `ObjectSpawner` lift),
+`PoolLadder` (pool manager object, §31: should count as architecture), `HouseboatJig` (IP, 7 lots: houseboat build helper),
+`SoilAutoPlant*` (University), `PicnicBlanketPublic`, `BonFire`, `Telescope`, `PetBowl`, trees and plants (EP families).
+**For gaps A (`gaps/a-catalogue-1205`)**: `Fireplace+Chimney`, `HouseboatJig`, `PoolLadder`, `FishingSpawner*`, `LightInvisible`,
+`SoilAutoPlant*`, `?product` keys look manager- or script-created; check their create path and world-start hooks.
+
+Next (handoff `docs/handoff/gaps-d-worldscan-1205.md`): close the three calibration gaps until IP offline = IP mark, then group
+the 460 by base class / interface / hook with gap A's rule table, and rerun on BP and SV logs.
