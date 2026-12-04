@@ -648,3 +648,9 @@ Logs: `probe-out/queue/clouded-p2-rerun12-1204-*`. The §19 fix works: after a s
    path and must log `kept lot=.. spawns=[1-9]`, then page in `census=equal` (forbids `differs`, `foreign`, `twins=[1-9]` stay).
 3. Queue `clouded-p2-rerun13-1204` (rerun12 + p2m + require `spawn lot=`). Dry-run clean, NOT RUN. Unproven: that the saved spawn
    survives the reload as the same object (the kept line and `roundtrip ... differs 0` decide).
+
+## 21. rerun13 FAIL: p2m built without the switches (hollow)
+
+`ts3fixes.clouded-p2m-1204` was built with plain `build-fixes.ts`, whose default tuning has `kCloudedBorn`/`kCloudedVacant` False (builds.json tuning showed it); the game log had no `settings on: ... kCloudedBorn` (833 on vs 835 in rerun12), nothing was marked (`status left 0 marks 0`), native `born open ... set=0`. Not a code bug: same source as p2l. Fix: `ts3fixes.clouded-p2n-1204` = `node tools/setup/build-fixes.ts --tag clouded-p2n-1204 --on kCloudedBorn,kCloudedVacant`, copy `build/ts3fixes-on-kCloudedBorn-kCloudedVacant.package`. The spawn op already uses `CreateObjectOutOfWorld` by name (no hard EP type reference). Queue `clouded-p2-rerun14-1204` (rerun13 + p2n). Dry-run clean, NOT RUN.
+
+p2n also carries Dalexlol's (alexvixell35-stack) CldLog fix 73c7f4aa (cherry-picked as 608516b54; census lines reach ts3native.log), and the inputs `docs/data/clouded-hot-type-pins.csv` and `docs/data/rx6-createdsim-readers.csv` are copied from his PR #902 head (3feeff16d), PR not merged.
