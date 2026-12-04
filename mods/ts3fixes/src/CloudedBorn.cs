@@ -56,6 +56,7 @@ namespace Ts3Fixes
     public static partial class Fixes
     {
         static bool sCbNative, sCbChecked, sCbRunning;
+        static bool sCbHold;   // harness "hold": no background fill until the world ends (save mid-fill test); must-loads still run
         static int sCbEpoch;
         static double sCbBank;
         static readonly Dictionary<ulong, long> sCbBackoff = new Dictionary<ulong, long>();   // lot -> retry time (us)
@@ -100,7 +101,7 @@ namespace Ts3Fixes
         {
             sCbChecked = false;
             if (!CbLive()) return;
-            sCbEpoch++; sCbBank = 0; sCbBackoff.Clear(); sCbFails.Clear(); sCbMust.Clear(); sCbSeenSit.Clear(); sCbChecks.Clear(); sCbKept.Clear(); sCbNextScan = 0;
+            sCbEpoch++; sCbHold = false; sCbBank = 0; sCbBackoff.Clear(); sCbFails.Clear(); sCbMust.Clear(); sCbSeenSit.Clear(); sCbChecks.Clear(); sCbKept.Clear(); sCbNextScan = 0;
             int n = -1;
             try
             {
@@ -118,7 +119,7 @@ namespace Ts3Fixes
 
         static void CbWorldQuit(object sender, EventArgs e)
         {
-            sCbEpoch++;
+            sCbEpoch++; sCbHold = false;
             if (!CbLive()) return;
             try { CloudedNative.Quit(); } catch (Exception) { }
             sCbMust.Clear(); sCbSeenSit.Clear(); sCbChecks.Clear();
@@ -570,7 +571,7 @@ namespace Ts3Fixes
                 CbPageIn(id, "must-load: " + CloudedCore.Name(r));
                 return;   // one per frame
             }
-            if (Sims3.Gameplay.Gameflow.CurrentGameSpeed == Sims3.SimIFace.Gameflow.GameSpeed.Pause) return;   // background fill: never while paused
+            if (sCbHold || Sims3.Gameplay.Gameflow.CurrentGameSpeed == Sims3.SimIFace.Gameflow.GameSpeed.Pause) return;   // background fill: never while paused (or held)
             ulong best = 0; float bestD = float.MaxValue;
             Vector3 cam = CameraController.GetTarget();
             for (int i = 0; i < n; i++)
@@ -629,6 +630,8 @@ namespace Ts3Fixes
                 return r;
             }
             if (op == "roundtrip") return CbRoundTrip();
+            // harness: keep born lots unfilled so a save lands mid-fill (rerun10: the fill was done in 1 s, no manifest was written)
+            if (op == "hold") { sCbHold = true; DiagLine("cloudedborn: hold left " + n); return "cloudedborn: hold left " + n; }
             // harness: a repro's first game must be a first visit (the mark); a skip list from an earlier job would make it a born game
             if (op == "clean") return "cloudedborn: clean skip lists " + CloudedNative.Mark(4, 0, 0, 0, 0, 0, 0);
             int[] c = PatchCounters();

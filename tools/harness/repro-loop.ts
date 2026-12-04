@@ -58,7 +58,7 @@ export type Until1 = { cmd: string; args?: unknown; all: { path: string; equals?
 export const HOLLOW = /^hollow repro: /;
 // one `until` (see top): resolves with the last answer once met, null when the window ended first; throws when not met in maxS
 export async function untilMet(u: Until1, io: Pick<StepIO, 'ag' | 'sleep' | 'now' | 'halted'>): Promise<any> {
-  const t0 = io.now(), get = (o: any, path: string) => path.split('.').reduce((x, k) => x?.[k], o);
+  const t0 = io.now(), get = (o: any, path: string) => path ? path.split('.').reduce((x, k) => x?.[k], o) : o;  // path "": the whole answer (a bare reflect_call value)
   const ok = (res: any) => res?.ok && u.all.every(c => { const v = get(res.result, c.path);
     return c.equals !== undefined ? v === c.equals : c.atLeast !== undefined ? v >= c.atLeast : c.atMost !== undefined ? v <= c.atMost : !!v; });
   for (;;) {
@@ -473,6 +473,10 @@ if (import.meta.url === `file:///${process.argv[1]?.replace(/\\/g, '/').replace(
     // "hollow": the timeout names the condition under test that never happened (profile-world prints "FAIL: hollow repro: ...")
     await assert.rejects(runStep({ cmd: 'loop', until: { cmd: 'never', all: [{ path: 'done', equals: true }], everyS: 3, maxS: 9, hollow: 'no line formed' } }, io),
       /^Error: hollow repro: no line formed; never until .* not met in 9 s: .*\(step loop\)$/);
+    // path "": the whole answer, for a bare reflect_call value (clouded-p2-rerun10: path "result" on a bare 0 never held)
+    const bare: StepIO = { ...io, ag: async () => ({ ok: true, result: 0 }) };
+    await runStep({ cmd: 'loop', until: { cmd: 'left', all: [{ path: '', equals: 0 }], everyS: 3, maxS: 9 } }, bare);
+    await assert.rejects(runStep({ cmd: 'loop', until: { cmd: 'left', all: [{ path: 'result', equals: 0 }], everyS: 3, maxS: 9 } }, bare), /not met in 9 s: 0/);
   }
   g = game({}); d = await runStep({ cmd: 'strand_many', waitS: 3, between: 'normal' }, g.io);
   assert.deepEqual([d.why, d.secs, g.calls], ['fixed', 3, ['set_speed ultra', 'set_speed normal']]);

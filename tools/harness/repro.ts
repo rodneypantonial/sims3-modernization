@@ -146,7 +146,7 @@ for (const s of r.steps ?? []) {
   // "hollow": "<text>": a timed-out poll says the condition under test never happened (FAIL: hollow repro: <text>)
   // "failOn": "<path>": a truthy value there is a FAIL at once (the wrong outcome is already known, e.g. compat_visit_status failed)
   if (s.until) {
-    const u = s.until, t0 = Date.now(), get = (o: any, path: string) => path.split('.').reduce((x, k) => x?.[k], o);
+    const u = s.until, t0 = Date.now(), get = (o: any, path: string) => path ? path.split('.').reduce((x, k) => x?.[k], o) : o;  // path "": the whole answer (a bare reflect_call value)
     const ok = (res: any) => res?.ok && u.all.every((c: any) => { const v = get(res.result, c.path);
       return c.equals !== undefined ? v === c.equals : c.atLeast !== undefined ? v >= c.atLeast : c.atMost !== undefined ? v <= c.atMost : !!v; });
     let last: any = null;

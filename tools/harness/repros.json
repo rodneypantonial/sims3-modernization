@@ -178681,6 +178681,17 @@
         "note": "new game 2: the marked lots are skipped at load (born), must-load lots load as vanilla"
       },
       {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "hold"
+          ]
+        },
+        "mustMatch": "cloudedborn: hold left [1-9]",
+        "note": "hold the background fill (must-loads still run) so the save lands mid-fill; the reload clears it (rerun10: fill done in 1 s, no manifest)"
+      },
+      {
         "cmd": "picker_play",
         "args": {},
         "until": {
@@ -178729,6 +178740,17 @@
         },
         "waitS": 45,
         "note": "fill starts from slack"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "mustMatch": "cloudedborn: status left [1-9]",
+        "note": "born lots still empty at the save (else the manifest step is hollow)"
       },
       {
         "cmd": "save_game",
@@ -178787,12 +178809,9 @@
       {
         "cmd": "reflect_call",
         "args": {
-          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-          "args": [
-            "status"
-          ]
+          "path": "Ts3Fixes.Fixes.CloudedBornLeft"
         },
-        "note": "fill done",
+        "note": "the rest fills after the reload (bare int answer: path \"\")",
         "until": {
           "cmd": "reflect_call",
           "args": {
@@ -178800,13 +178819,23 @@
           },
           "all": [
             {
-              "path": "result",
+              "path": "",
               "equals": 0
             }
           ],
           "everyS": 20,
           "maxS": 1200
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
         },
+        "note": "fill done",
         "mustMatch": "cloudedborn: status left 0 "
       },
       {
@@ -178954,6 +178983,17 @@
         "note": "new game 2: the marked lots are skipped at load (born), must-load lots load as vanilla"
       },
       {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "hold"
+          ]
+        },
+        "mustMatch": "cloudedborn: hold left [1-9]",
+        "note": "hold the background fill (must-loads still run) so the save lands mid-fill; the reload clears it (rerun10: fill done in 1 s, no manifest)"
+      },
+      {
         "cmd": "picker_play",
         "args": {},
         "until": {
@@ -179002,6 +179042,17 @@
         },
         "waitS": 45,
         "note": "fill starts from slack"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "mustMatch": "cloudedborn: status left [1-9]",
+        "note": "born lots still empty at the save (else the manifest step is hollow)"
       },
       {
         "cmd": "save_game",
@@ -179060,12 +179111,9 @@
       {
         "cmd": "reflect_call",
         "args": {
-          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-          "args": [
-            "status"
-          ]
+          "path": "Ts3Fixes.Fixes.CloudedBornLeft"
         },
-        "note": "fill done",
+        "note": "the rest fills after the reload (bare int answer: path \"\")",
         "until": {
           "cmd": "reflect_call",
           "args": {
@@ -179073,13 +179121,23 @@
           },
           "all": [
             {
-              "path": "result",
+              "path": "",
               "equals": 0
             }
           ],
           "everyS": 20,
           "maxS": 1200
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
         },
+        "note": "fill done",
         "mustMatch": "cloudedborn: status left 0 "
       },
       {
