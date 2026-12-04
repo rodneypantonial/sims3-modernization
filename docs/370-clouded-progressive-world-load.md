@@ -965,3 +965,32 @@ read back on). Every step passed but the round trip: `roundtrip listed 24 equal 
    layer copies with no pre-existing twin. Selftest cloudedcensus source check; mutation (the page-in `Remove` back) FAILs. Queues
    `clouded-bp-rerun9-1205` (BP + IP) and `clouded-p2-rerun21-1205` (SV) = rerun8 / rerun20 on p2x (native p2h unchanged), dry-run
    clean. NOT RUN. Next: if rerun9 ip names `Stairs`, find which manager owns stairs records (§31.2) and pair by record, not by spot.
+
+## 37. Collect-all runs: one clouded run reports every difference (2026-12-05, built, not run)
+
+Rodney's rule: a clouded game run must report **every** difference, not stop at the first. Harness + diag only, no behaviour change.
+
+1. **Soft steps** (`tools/harness/repro.ts`, `repro-loop.ts` `softGate` / `softVerdict`): `"soft": true` on a repro step records a
+   failure (step error, `mustMatch`, `until` timeout) as `SOFT FAIL step N <cmd>: ...` and the repro goes on; the run ends
+   `FAIL: N soft step failure(s): ...` with every one listed. Crash, hang (stall guard, `watchGame`) and a hard step stay immediate stops;
+   a hard stop after soft failures prints them first. `repros.json` `clouded-born-sv/bp/ip`: steps 10 (npcpick), 12 (still empty at the save),
+   13 (script spawn), 18 (fill wait), 19 (fill done), 20 (round trip) are soft. repro-loop self-check: gate, verdict, source wiring;
+   mutation (`mustMatch` back on a hard `fail()`) FAILs.
+2. **Whole diag lines** (`CbDiag` = `DiagPieces` at 470, the a277d5022 split, continuation lines `ts3fixes: + ...`): marked, refused (mark
+   refusal reasons + pins), foreign, kept (spawns, hidden, classes), arch, arch-twins (unpaired), pagein, differs, kept-settle,
+   roundtrip-diff and the round trip list. `differs` and `roundtrip-diff` add `leveldiff +Class@L1 x2,-Class@L0` (`+` = the lot now holds more
+   than the mark, `-` fewer; level = the object's `Level`; the mark's `Lv` list rides next to its class list, cleared at the next mark).
+3. **End summary** after the round trip: `clouded summary: world=<w> lots=<listed> equal differs pending kept hidden twins unpaired
+   classes=<top diff classes, "+Class@L1 x2,...", at most 12, or none>`. `world=` (one world per run) stands where the brief said `worlds`.
+   kept / hidden / twins / unpaired / classes are session totals (reset with the mark).
+4. **Offline digest** `node tools/harness/clouded-digest.ts <job log dir> [--prefix <queue>]`: joins the pieces, prints per world every lot
+   with a signal (last page-in line not equal, differs, roundtrip-diff, kept, twins, unpaired, foreign), the round trip and summary lines, the
+   mark refusal counts, and a class-by-world table. Self-check uses real rerun19 sv and rerun6 ip lines (page-in, kept, round trip,
+   arch-twins, a mark-blockers continuation, refusals) plus the new §37 line shapes. Run on rerun6's logs it lists 8 bp / 18 ip lots whose
+   check differed at `rc=-21` and the two round-trip lots.
+5. **Build** `ts3fixes.clouded-gapb-1205` (commit 120ae0f93, `--on kCloudedBorn,kCloudedVacant`, builds.json read-back true/true,
+   sha256 25b7cd7b...); native `clouded-p2h-1205` unchanged. Queue `clouded-all-gapb-1205` (SV + BP + IP in one queue = rerun21 + rerun9
+   rules, repinned, plus the summary line required; regexCases for it), dry-run clean, NOT RUN, correctness only (one game per job, ~35 min each).
+   Read it with the digest.
+6. Not done: the page-in check still runs inside the game's frame loop and its `census=differs` stays a logForbid (the job ends FAIL by design);
+   `kept-settle` / `kept` still print classes only for script spawns (hidden native-only objects have no class name; count only).
