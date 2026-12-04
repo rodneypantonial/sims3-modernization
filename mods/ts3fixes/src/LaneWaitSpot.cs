@@ -1,7 +1,9 @@
 using System;
 using System.Collections.Generic;
 using System.Reflection;
+using Sims3.Gameplay.Abstracts;
 using Sims3.Gameplay.Actors;
+using Sims3.Gameplay.Core;
 using Sims3.Gameplay.ObjectComponents;
 using Sims3.Gameplay.Routing;
 using Sims3.SimIFace;
@@ -54,7 +56,7 @@ namespace Ts3Fixes
                 BasicFollowRouteAction walk = cur == null ? null : s.RoutingComponent.GetRouteActionAfter(cur) as BasicFollowRouteAction;
                 if (walk == null) return;   // elevator doors: the game queued the wait alone
                 Route r = walk.RouteToBeFollowed;
-                bool failed = r != null && !r.PlanResult.Succeeded();
+                bool failed = r != null && (!r.PlanResult.Succeeded() || s.ObjectId.Value == sLwsForceFail);
                 int d = LaneWaitSpotCore.Decide(failed, ShortcutOn("lanewaitspot"), ShlScope(s, ShortcutOn("lanewaitspothh")));
                 if (d == LaneWaitSpotCore.kKeep) return;
                 c[kLwsFailedWalks]++;
@@ -78,6 +80,54 @@ namespace Ts3Fixes
         {
             if (s == null || sLwsStaying.Count == 0 || !sLwsStaying.Remove(s.ObjectId.Value)) return;
             PatchCounters()[got ? kLwsGotLane : kLwsGaveUp]++;
+        }
+
+        // LaneWaitSpotCheck (repro lanewaitspot-force): "force npc" takes the routing NPC nearest the selected Sim, "force household"
+        // the selected Sim (it must be routing: a go_here step first). It calls the game's lane-wait callback on the nearest
+        // portal (not an elevator) through our hook, as the game does when every lane is refused, with that Sim's waiting-spot
+        // plan counted as failed (sLwsForceFail: the dead-end landing geometry cannot be forced on any save). Prints whether the
+        // game's walk is still queued after the hook and the counter deltas. "result": the counters.
+        static ulong sLwsForceFail;  // set only by LaneWaitSpotCheck for one call
+
+        public static object LaneWaitSpotCheck(string what)
+        {
+            if (what == "result") return LwsCheck();
+            bool hh = what == "force household";
+            if (!hh && what != "force npc") return "lanewaitspot <force npc|force household|result>";
+            Sim sel = PlumbBob.SelectedActor, s = hh ? sel : null;
+            if (!hh)
+            {
+                float best = float.MaxValue;
+                foreach (Sim x in LotManager.Actors)
+                {
+                    if (x == null || x.HasBeenDestroyed || IsPlayerSim(x) || x.RoutingComponent == null || !x.RoutingComponent.IsRouting) continue;
+                    float d = sel == null ? 0f : (x.Position - sel.Position).LengthSqr();
+                    if (d < best) { best = d; s = x; }
+                }
+            }
+            if (s == null) return "lanewaitspot force: hollow: no " + (hh ? "selected Sim" : "routing NPC");
+            FollowRouteAction cur = s.RoutingComponent == null ? null : s.RoutingComponent.GetCurrentRouteAction() as FollowRouteAction;
+            if (cur == null || cur.RouteToBeFollowed == null) return "lanewaitspot force: hollow: " + s.FullName + " is not following a route";
+            PortalComponent pc = null;
+            string kind = "";
+            float bd = float.MaxValue;
+            foreach (GameObject o in Sims3.Gameplay.Queries.GetObjects<GameObject>(s.Position, 40f))
+            {
+                if (o == null || o.PortalComponent == null || o.GetType().Name.IndexOf("Elevator") >= 0) continue;
+                float d = (o.Position - s.Position).LengthSqr();
+                if (d < bd) { bd = d; pc = o.PortalComponent; kind = o.GetType().Name; }
+            }
+            if (pc == null) return "lanewaitspot force: hollow: no portal within 40 m of " + s.FullName;
+            int[] c = PatchCounters();
+            int f0 = c[kLwsFailedWalks], st0 = c[kLwsStayed], w0 = c[kLwsWould], x0 = c[kLwsExempt], e0 = c[kLwsErrors];
+            sLwsForceFail = s.ObjectId.Value;
+            try { pc.WaitForLaneAndPlantToItRouteInterruptCallback(s, cur.RouteToBeFollowed); }  // patched: runs ShareLanes.cs WaitHook
+            finally { sLwsForceFail = 0; }
+            RouteAction head = s.RoutingComponent.GetCurrentRouteAction();
+            bool walkKept = head != null && s.RoutingComponent.GetRouteActionAfter(head) is BasicFollowRouteAction;
+            return "lanewaitspot force: " + (hh ? "household" : "npc") + " " + s.FullName + " (" + ShlWho(s) + ") at " + kind + "; switch " + (ShortcutOn("lanewaitspot") ? "on" : "off")
+                + ", hh " + (ShortcutOn("lanewaitspothh") ? "on" : "off") + "; walk kept=" + walkKept + "; delta: failed walks +" + (c[kLwsFailedWalks] - f0)
+                + ", waited in place +" + (c[kLwsStayed] - st0) + ", would +" + (c[kLwsWould] - w0) + ", exempt +" + (c[kLwsExempt] - x0) + ", errors +" + (c[kLwsErrors] - e0) + "; " + LwsCheck();
         }
 
         static string LwsCheck()

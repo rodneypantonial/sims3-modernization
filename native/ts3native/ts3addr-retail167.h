@@ -1061,6 +1061,7 @@ constexpr unsigned long ts3addr_pairs[][2] = {
     {0x00D89C60, 0x00D8A090},
     {0x00D89CD0, 0x00D8A100},
     {0x00D8A8E0, 0x00D8AC80},
+    {0x00D8A956, 0x00000000},
     {0x00DA4200, 0x00DA4440},
     {0x00DA9790, 0x00DA99D0},
     {0x00DB0940, 0x00DB0B80},
@@ -1299,6 +1300,7 @@ constexpr unsigned long ts3addr_pairs[][2] = {
     {0x00E5939F, 0x00000000},
     {0x00E593B7, 0x00000000},  // yieldrefuse.cpp (docs/537 §40): unresolved, the diag SKIPs on other builds
     {0x00E593DF, 0x00E596CF},
+    {0x00E59414, 0x00000000},
     {0x00E596C2, 0x00E599B2},
     {0x00E59796, 0x00000000},
     {0x00E597BA, 0x00E59AAA},
@@ -1311,6 +1313,7 @@ constexpr unsigned long ts3addr_pairs[][2] = {
     {0x00E598D0, 0x00000000},
     {0x00E59B70, 0x00000000},
     {0x00E59FD0, 0x00E5A2C0},
+    {0x00E5A489, 0x00000000},
     {0x00E5A600, 0x00E5A8F0},
     {0x00E5C8CA, 0x00E5CBBA},
     {0x00E5CA90, 0x00E5CD80},
@@ -1752,7 +1755,7 @@ constexpr unsigned long ts3addr_pairs[][2] = {
 // unresolved: 0x00E597F0 no-retail-row native/ts3native/interpdepth.cpp ([Interp] Depth128, kIdSites in interpdepth.h; Steam 1.67 only, docs/873)
 // unresolved: 0x00E59841 no-retail-row native/ts3native/interpdepth.cpp ([Interp] Depth128, kIdSites in interpdepth.h; Steam 1.67 only, docs/873)
 // unresolved: 0x00E59872 no-retail-row native/ts3native/interpdepth.cpp ([Interp] Depth128, kIdSites in interpdepth.h; Steam 1.67 only, docs/873)
-constexpr int ts3addr_count = 1724;
+constexpr int ts3addr_count = 1727;
 // unresolved: 0x0061A340 no-retail-row native/ts3native/eafix.cpp (VbFreeDelay, retail stub logs SKIP; docs/314 §5)
 // unresolved: 0x0061A410 no-retail-row native/ts3native/eafix.cpp (VbFreeDelay, retail stub logs SKIP; docs/314 §5)
 // unresolved: 0x005A2C00 xref-none native/ts3native/allocsites-owners.h:16 (+1)
@@ -1888,3 +1891,6 @@ constexpr int ts3addr_count = 1724;
 // unresolved: 0x004DAED1 no-retail-1.67-address native/ts3native/dirwatch.cpp
 // unresolved: 0x004DAF06 no-retail-1.67-address native/ts3native/dirwatch.cpp
 // unresolved: 0x004DAF22 no-retail-1.67-address native/ts3native/dirwatch.cpp
+// unresolved: 0x00D8A956 no-retail-row native/ts3native/interpdepth.cpp ([Interp] StackGuardKB, Steam 1.67 and EA 1.69 only, docs/873 §9)
+// unresolved: 0x00E59414 no-retail-row native/ts3native/interpdepth.cpp ([Interp] StackGuardKB, Steam 1.67 and EA 1.69 only, docs/873 §9)
+// unresolved: 0x00E5A489 no-retail-row native/ts3native/interpdepth.cpp ([Interp] StackGuardKB, Steam 1.67 and EA 1.69 only, docs/873 §9)

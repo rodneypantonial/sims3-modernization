@@ -1,0 +1,197 @@
+{
+  "note": "review-fixes-1203-rerun3-1204: rf-bp-lanewait-stackguard only (lanewaitspot-force arm C: active Sim autonomy off before cancel + Go Here). Not run.",
+  "stopQueueOnFail": false,
+  "agentPackage": "game-copy/ts3agent.package.m1203rv2",
+  "regexCases": {},
+  "jobs": [
+    {
+      "id": "rf-bp-lanewait-stackguard",
+      "note": "RERUN 2 of review-fixes-1203 rf-bp-lanewait-stackguard (rerun1-1204: arms A/B PASS with NPCs, arm C hollow: cancel_interactions took Sleep 48779 out but autonomy queued a new Sleep 49044 ahead of Go Here 49181 at 3 AM, Tiara Angelista not following a route; repro now turns the active Sim autonomy off before the cancel and back on after arm C). stackguard-forced PASSed in rerun1 (refused at depth 21 of 200, one ts3native refusal line, game alive) and rides along as the regression check. [est 15 min]",
+      "asi": "game-copy/ts3native.asi.m1203rv2",
+      "iniBase": "game-copy/ts3native.ini.m1203rv",
+      "fixesPackage": "game-copy/ts3fixes.package.m1203rv",
+      "releaseDefaults": true,
+      "noiseCheck": false,
+      "save": "Baseline-BP",
+      "gameArgs": [
+        "-disablestoryprogression"
+      ],
+      "scriptErrorsMax": 0,
+      "minCounters": 912,
+      "ini": {
+        "MemDiag.Enabled": 1,
+        "UserDiag.Enabled": 1,
+        "Interp.Depth128": 1,
+        "Interp.StackGuardKB": 128
+      },
+      "run": {
+        "profile": {
+          "minutes": 3,
+          "seed": 12345,
+          "noSamplers": true,
+          "noProf": true,
+          "repros": [
+            {
+              "id": "lanewaitspot-force",
+              "minutes": 6
+            },
+            {
+              "id": "stackguard-forced",
+              "minutes": 1
+            }
+          ]
+        }
+      },
+      "timeoutMin": 35,
+      "logRequire": {
+        "^ts3native 0[.]36[.]312-m1203rv2 ": 1,
+        "^OK   interp depth [(]\\[Interp\\] Depth128[)]: 128 frames per activation": 1,
+        "^OK   interp stack guard: a fresh activation needs 38 KB C frame [+] 128 KB headroom": 1,
+        "^ts3fixes: settings on: (.*, )?kOwResetHidden(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kRhExitShare(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kRhExitShareClear(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kLaneWaitSpot(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kBurntTileFloor(, |$)": 1,
+        "^interp depth: stack guard refused an activation, \\d+ KB left above the reservation, \\d+ so far": 1
+      },
+      "logForbid": {
+        "^FAIL( |$)": 0,
+        "^SKIP interp stack guard": 0,
+        "[\\/]Users[\\/][^<]": 0,
+        "^ts3fixes: settings on: (.*, )?kOwResetHiddenHhExempt(, |$)": 0,
+        "^ts3fixes: settings on: (.*, )?kLaneWaitSpotHousehold(, |$)": 0
+      },
+      "regexCases": {
+        "^ts3native 0[.]36[.]312-m1203rv2 ": {
+          "match": [
+            "ts3native 0.36.312-m1203rv2 2026-12-04 08:00:00"
+          ],
+          "noMatch": [
+            "ts3native 0.36.312-m1203rv 2026-12-03 21:00:00",
+            "ts3native 0.36.312-m1203rv20 2026-12-04 08:00:00"
+          ]
+        },
+        "^OK   interp depth [(]\\[Interp\\] Depth128[)]: 128 frames per activation": {
+          "match": [
+            "OK   interp depth ([Interp] Depth128): 128 frames per activation (was 63), C frame 0x99A4 bytes (was 0x4C74), 22 fields 0x00E53EB3-0x00E59872; pauses refused above depth 64"
+          ],
+          "noMatch": [
+            "SKIP interp depth ([Interp] Depth128): byte check failed"
+          ]
+        },
+        "^OK   interp stack guard: a fresh activation needs 38 KB C frame [+] 128 KB headroom": {
+          "match": [
+            "OK   interp stack guard: a fresh activation needs 38 KB C frame + 128 KB headroom, else EA's StackOverflowException"
+          ],
+          "noMatch": [
+            "OK   interp stack guard: a fresh activation needs 38 KB C frame + 16 KB headroom, else EA's StackOverflowException",
+            "SKIP interp stack guard: depth-error block at 0x00E59414 differs at +7, nothing written"
+          ]
+        },
+        "^interp depth: stack guard refused an activation, \\d+ KB left above the reservation, \\d+ so far": {
+          "match": [
+            "interp depth: stack guard refused an activation, 150 KB left above the reservation, 1 so far"
+          ],
+          "noMatch": [
+            "interp depth: pause refused at depth 65 (EA's table holds 64 frames), 1 so far"
+          ]
+        },
+        "^SKIP interp stack guard": {
+          "match": [
+            "SKIP interp stack guard: message string unreadable"
+          ],
+          "noMatch": [
+            "OK   interp stack guard: a fresh activation needs 38 KB C frame + 128 KB headroom"
+          ]
+        },
+        "^FAIL( |$)": {
+          "match": [
+            "FAIL interp stack guard",
+            "FAIL"
+          ],
+          "noMatch": [
+            "FAILED nothing"
+          ]
+        },
+        "[\\/]Users[\\/][^<]": {
+          "match": [
+            "C:/Users/<user>/x"
+          ],
+          "noMatch": [
+            "C:/Users/<user>/x"
+          ]
+        },
+        "^ts3fixes: settings on: (.*, )?kOwResetHidden(, |$)": {
+          "match": [
+            "ts3fixes: settings on: kBookHand, kOwResetHidden",
+            "ts3fixes: settings on: kOwResetHidden, kZzz"
+          ],
+          "noMatch": [
+            "ts3fixes: settings on: kBookHand, kOwResetHiddenX",
+            "ts3fixes: settings on: XkOwResetHidden"
+          ]
+        },
+        "^ts3fixes: settings on: (.*, )?kRhExitShare(, |$)": {
+          "match": [
+            "ts3fixes: settings on: kBookHand, kRhExitShare",
+            "ts3fixes: settings on: kRhExitShare, kZzz"
+          ],
+          "noMatch": [
+            "ts3fixes: settings on: kBookHand, kRhExitShareX",
+            "ts3fixes: settings on: XkRhExitShare"
+          ]
+        },
+        "^ts3fixes: settings on: (.*, )?kRhExitShareClear(, |$)": {
+          "match": [
+            "ts3fixes: settings on: kBookHand, kRhExitShareClear",
+            "ts3fixes: settings on: kRhExitShareClear, kZzz"
+          ],
+          "noMatch": [
+            "ts3fixes: settings on: kBookHand, kRhExitShareClearX",
+            "ts3fixes: settings on: XkRhExitShareClear"
+          ]
+        },
+        "^ts3fixes: settings on: (.*, )?kLaneWaitSpot(, |$)": {
+          "match": [
+            "ts3fixes: settings on: kBookHand, kLaneWaitSpot",
+            "ts3fixes: settings on: kLaneWaitSpot, kZzz"
+          ],
+          "noMatch": [
+            "ts3fixes: settings on: kBookHand, kLaneWaitSpotX",
+            "ts3fixes: settings on: XkLaneWaitSpot"
+          ]
+        },
+        "^ts3fixes: settings on: (.*, )?kBurntTileFloor(, |$)": {
+          "match": [
+            "ts3fixes: settings on: kBookHand, kBurntTileFloor",
+            "ts3fixes: settings on: kBurntTileFloor, kZzz"
+          ],
+          "noMatch": [
+            "ts3fixes: settings on: kBookHand, kBurntTileFloorX",
+            "ts3fixes: settings on: XkBurntTileFloor"
+          ]
+        },
+        "^ts3fixes: settings on: (.*, )?kOwResetHiddenHhExempt(, |$)": {
+          "match": [
+            "ts3fixes: settings on: kBookHand, kOwResetHiddenHhExempt"
+          ],
+          "noMatch": [
+            "ts3fixes: settings on: kBookHand, kOwResetHiddenHhExemptX",
+            "ts3fixes: settings on: kOwResetHidden, kLaneWaitSpot"
+          ]
+        },
+        "^ts3fixes: settings on: (.*, )?kLaneWaitSpotHousehold(, |$)": {
+          "match": [
+            "ts3fixes: settings on: kBookHand, kLaneWaitSpotHousehold"
+          ],
+          "noMatch": [
+            "ts3fixes: settings on: kBookHand, kLaneWaitSpotHouseholdX",
+            "ts3fixes: settings on: kOwResetHidden, kLaneWaitSpot"
+          ]
+        }
+      },
+      "rerunOf": "rf-bp-lanewait-stackguard",
+      "pinReason": "set m1203rv2 (bugfix/rv-menu-reload-1204 373004e8c, ts3native 0.36.312-m1203rv2 + ts3agent m1203rv2; ini and ts3fixes stay m1203rv): stack guard re-entry fix"
+    }
+  ]
+}
