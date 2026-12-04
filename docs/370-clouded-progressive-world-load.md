@@ -1028,3 +1028,107 @@ native p2h unchanged), NOT RUN. Re-cloud items are on `feature/recloud-1204` and
 ## 39. Gaps B + C merged: one diagnostic build and queue (2026-12-05, built, not run)
 
 Branch `gaps/bc-1205` = `gaps/clouded-1205` + B (collect-all, section 37) + C (audit, section 38). Build `ts3fixes.clouded-gapbc-1205` (`--on kCloudedBorn,kCloudedVacant`, builds.json read-back true/true); native stays `native.clouded-p2h-1205` (no native change). Queue `clouded-all-gapbc-1205` (SV + BP + IP, soft steps, summary line) adds the gap-C checks: `household-born lot=` forbidden (G10), `arch-twins ... wbd=` required (G1), the `arch-twins ... unpaired` line (G4, IP 3F30 classes) and `routefail` lines naming a paged-in born lot (G3) are listed by `clouded-digest.ts` (soft, not gated: the queue has no soft log rule). Not armed.
+## 36. Catalogue: what EA creates, re-creates or changes when a lot loads (2026-12-05, static, nothing built)
+
+Sources: headless Ghidra decompile of TS3W.exe Steam 1.67 (REA could not start its Ghidra client) and the decompiled Steam 1.67
+script DLLs (Sims3GameplaySystems, Sims3GameplayObjects, Sims3StoreObjects, SimIFace, UI, ScriptCore, ~9,700 files). Machine-readable
+copy: `docs/data/clouded-lot-load-creators.json`. Ledger: V-660-10..12, I-660-17..21 (I-660-13 now verified). Rules: **WF** world file
+is the source; **REC** engine re-creates from a record, pair by record id; **ENG** engine-only, never in the layer, keep; **RP**
+script re-creates or fixes, skip on a born lot and replay on the lot's objects after page-in (§27); **SPAWN** keep beside the layer
+(§17, §22); **PIN** never cloud.
+
+### 36.0 Hook -> rule (classify by behaviour, for a runtime type classifier)
+
+A classifier inspects each object's type (reflection, cached per type) and takes the first matching row; any world-start hook it
+does not know pins the lot (fails closed). EP, store and mod CC types get the rule of the hook they carry, not of their name.
+
+| # | Hook (how EA reaches the object) | Detect | Replayed by a page-in? | Rule |
+|---|---|---|---|---|
+| H1 | native build-manager record (§36.1): helper kinds of `0x76D190` | type is `Stairs`, `Pool`, `Platform`, `LotPond` (closed native set, V-660-11) | no: created at born load | REC (`Stairs`/`Pool`/`Platform`), ENG (`LotPond`) |
+| H2 | `IHasWorldBuilderData` (`WorldBuilderData.StartupComplete`) | interface | yes, by the §27 replay | RP |
+| H3 | static PostWorld*/PostLoad* method in the `PostWorldInitializers` XML (I-660-20) | declaring type (or a base) has a static method of that name family no C# calls | only when listed in the §27 replay | known per-object fix-ups (§27, §36.2): RP; any other: PIN |
+| H4 | instance `OnStartup` / `OnLoad` / `OnCreation` / `OnLoadFixup` override | declared override below `GameObject` | yes, the page-in's script init runs them (I-660-21) | WF (self-replaying); children they make are not layer content |
+| H5 | `World.OnWorldLoadFinishedEventHandler` (or other world-start event) subscriber | subscriber's declaring type present on the lot | no | EA: none touch lot objects; unknown subscriber: PIN |
+| H6 | manager list with a lot pick (`ObjectSpawner` subclasses, `TrySpawn*` on a random community lot: `WeatherStone`, `TimePortal`; `WildHorsePool`) | base `ObjectSpawner`; static spawn on a lot pick | n/a (runs live) | spawner lots: §27 conditions; spawns on a born lot: SPAWN; lot picks should skip born lots |
+| H7 | lot-bound or cross-lot identity (`ICanExistNotOnLot`, `Houseboat`/`Gangway`, `RabbitHole`, `IRoleGiver`, `Vehicle`, `BikeRack`, `TombRoomMarker`, `ElevatorInterior`/`BuildableShell`, venues, NPC homes) | interface / base type | partly | PIN (§27 list) |
+| H8 | live-mode or future-world lot passes (`CauseEffectService`, `FutureDescendantService`, `SeasonalLotMarker.UpdateSeason`, `PlaceLotWizardCheck`, `WaitForLotLoad`) | world type / marker type on the lot | no | PIN on future worlds; seasonal markers RP; target lots paged in first |
+
+### 36.1 Native lot load (who makes objects)
+
+Order [verified]: `Lot_FinishLoad 0xACF170` -> architecture load `0xACA060` via `0xACBC90` (deck/foundation and basement layers,
+terrain, partitions `+0x298`, roofs `+0x2AC`, ceilings `+0x2B0`, modular stairs `+0x2B4` data `0xB23080`, stilted foundations
+`+0x2B8`, pools `+0x2BC`, platforms `+0x2C0`, curved pools `+0x2C4`, ponds `+0x2C8`, fireplaces, compositors, rugs `+0x2D8`, rain
+puddles, sea life `+0x2E4`; manager table from `0xAC9B10`) -> `Lot_LoadObjectLayer 0xACE0D0` (slot `+0x24`, our born skip; then
+fix-up `0xAB5130`, `Lot_AddLotObjectsToScene`, then **the modular stairs manager `0xB22B00(0)`**) -> partitions `0xB552B0`, rugs
+`0xC09FC0`, pools `0xB6E4F0`, platforms `0xB587D0`, sea life -> floors `0xA952C0` -> ponds `0xB675F0` -> old-version fix-ups
+(`0xAC72E0`, `0xACF080`, `0x834DC0`) -> `0xACE220`, `0xAB69F0`, lot-loaded message `0x421EECC`.
+
+Only one function makes the native "helper" objects, `0x76D190`, and it has five callers [verified, V-660-11]:
+
+| Class (managed) | Native kind | Creator | Record (pairing key) | Rule |
+|---|---|---|---|---|
+| `Stairs` (modular stairs) | `StairsHelper` | `0xB22B00` inside `Lot_LoadObjectLayer` (also `0xB229A0`) | stair record in the `+0x2B4` manager map, object id at record `+0x78` | REC |
+| `Pool` | `PoolHelper` | `0xB6D8F0` (finish load; partition refresh) | pool room id -> object id (`existingPoolObjects`) | REC |
+| `Platform` | `PlatformHelper` | `0xB57F20` (finish load) | platform room id -> object id (`existingPlatformObjects`) | REC |
+| `LotPond` | pond helper | `0xB66910` (finish load) | pond record | ENG (kept, §16) |
+| `PoolLadder` | layer object | layer; `0xB6D8F0` removes ladders not on a pool | ladder id | WF |
+| `StaircaseSpiral*`, every other buy object | - | layer | - | WF |
+
+Every creator does create-if-missing: look the record's stored id up, create a fresh helper when the lookup fails, store the new
+id. On a born lot the lookup fails (layer skipped), so the record now owns a fresh object; the page-in loads the layer copy with the
+old id, which no record owns. **This is the twin of §30/§31, and the creator of `Stairs` is the stairs manager in the object-layer
+step itself, not a finish-load manager** (I-660-13 closed).
+
+**Page-in rule for REC (replaces the §31 position pairing):** exact by record, two options. (a) Drop, after the layer load, every
+layer object of the helper kind that no record of the lot's manager points to (native walk: stairs map `+0x20`/`+0x24`, next
+`+0x80`, id `+0x78`; pool/platform maps by room). It also removes I-660-16's orphans, which position pairing cannot. (b) Better
+(vanilla identity): on a born lot let `0xACE0D0` skip `0xB22B00`, and have the finish load skip `0xB6E4F0` / `0xB587D0`. The
+page-in then runs them after slot `+0x24`, so the records find the layer copies by id and create nothing. The cost of (b) is that a born
+lot has no stairs, pool or platform portal before its page-in. Nobody routes there, because the mark refuses lots with Sims or refs. Both rest on I-660-17
+(the layer copy carries the record's id); (b) also needs the partition refresh (`0xB6E520`) not to run the pool manager before the
+page-in [inferred]. The 3 unpaired IP `Stairs` (I-660-16) are explained by I-660-18 (layer helpers with no live record).
+
+### 36.2 Script side (load, world start, live mode, per-object)
+
+`World.OnWorldLoadFinished` subscribers change no lot objects [verified]. The `PostWorldInitializers` list is an XML resource
+(`InWorldState.cs:235`, `Initializers.cs:261`), not in the decompiled code; members below are the static PostWorld*/PostLoad*
+methods no C# calls [membership inferred, I-660-20]. New (not in §27) [verified unless marked]:
+
+| Class | Method (file:line) | Trigger | Effect on lots | Rule |
+|---|---|---|---|---|
+| `SeasonalLotMarker` | `PostWorldLoad` -> `UpdateSeason` (`SeasonalLotMarker.cs:1172`, `:809`) | PWI, EP8 | adds/removes seasonal item sets, moves or destroys intersecting objects, other-lot objects to that household's inventory | RP: `UpdateSeason(false)` after page-in; PIN if a household object can move |
+| `Lot.PostWorldLoad` | `LotManager.cs:904`, `Lot.cs:3957` | PWI | lot metadata, houseboat parenting, street parking, room cache | RP per lot (EA's own add-lot path `LotManager.PostLoadLot` `:913` is the model) |
+| `GameObject.PostWorldLoadDeleteInvalidObjects` | `GameObject.cs:3626` (+15 `OnLoad` registrants) | PWI | destroys objects whose pack data is gone | RP (same check at page-in) |
+| `TreasureSpawnPoint` | `PostWorldInit` `:245` | PWI, new game | destroys duplicate treasure at a spot | RP |
+| `ZombieDanceTimeOut`, `Scrap` | `PostWorldStartup` `:38`, `PostLoadWorldFixup` `:203` | PWI, save | destroy orphan stereo targets / scrap | RP |
+| `TubeElevator`, `ElevatorInterior` | `:573`, `:937` | PWI | shaft state, route portals (no objects) | RP per lot (`ElevatorInterior` already a pin) |
+| `BuyModeSuite` | `PostWorldFixup` `:1069` | PWI | modular unit piece swaps [inferred] | RP |
+| `TombRoomManager` | `PostWorldStartup` `:985` | PWI | per-lot tomb room manager, fog rooms | PIN (already) |
+| `Crib`, `BarProfessional`, `BikeRack`, `PoolBar`, `StereoCommunity`, `VelvetRopes`, `HorseJump`, `SlidingBookcase`, `MinorPetBirdLarge` | PostWorld* | PWI | state, slots, portals | RP (state) |
+| `TimePortal` | `PostWorldInit` -> `TrySpawnTimePortal` (`TimePortal.cs:2093`, `:2289-2329`) | PWI + timer, EP11 until intro done | portal out of world, placed near the home mailbox or a random community lot | SPAWN; a portal on a born lot is not seen by the exists check -> duplicate: page in the chosen lot first or leave born lots out of the pick |
+| `CauseEffectService` | `PostFutureWorldLoadProcess` (`CauseEffectService.cs:633`) | live mode, future world | spawners repopulated, helper created, `CleanUpForMoving` on every lot, statues | PIN on future worlds (as §27 spawners) |
+| `FutureDescendantService` | `:1158`, `:1822` | live mode, future world | descendant houses on lots [inferred] | PIN on future worlds |
+| `LiveModeState.WaitForLotLoad` | `LiveModeState.cs:277` | live mode | waits for the active Sim's lot objects | page that lot in first (a save on a born lot would wait) [hang inferred] |
+| `InWorldSubState.PlaceLotWizardCheck` | `:490` | live mode, new EP on an old save | places new venue lots onto target lots | page targets in first |
+| `RabbitHole` | `OnLoad`/`OnCreation` -> door jigs (`RabbitHole.cs:4834`, `:4867`) | per object | creates `RabbitHoleDoorJig` per door slot; layer jigs destroy themselves in `OnLoad` when `sGameLoadedFromWorldFile` (`RabbitHoleDoorJig.cs:18-25`) | PIN (already); if lifted: drop layer jigs, the hole re-creates |
+| `FirefighterPole`, `DrillHole`, `GnubbField`, `MusicBox`, `ToyBox`, `PetToyCrate`, `Bookshelf`, `ChickenCoopClassic`, `Vehicle` | `OnStartup` | per object | create child/jig/inventory objects when missing | RP (they run on the page-in's script init) |
+| `ObjectSpawner` vacation pre-spawn, `WildHorsePool`, magic gnomes | timers | live | spawns | SPAWN (gnomes go to household lots only) |
+
+Known and unchanged: §27's world-builder data, `Bed`, `Counter`, `ParkingSpace`, `MooringPost`, `TV`, spawner statics; `WeatherStone`
+(§17); `Houseboat`/`Gangway` pins.
+
+### 36.3 Native-only ("hidden") objects
+
+The native count is the lot object vector `lot +0x14/+0x18` (`ClLotObjects`); the census compares it with the non-Sim objects
+script sees. `WeatherStone` creates no child objects (effects, a state machine, fog emitters only during a summon). The hidden
+objects are therefore lot-vector entries the census does not count. First candidate: a Sim on the lot, or an object a Sim carries,
+because the census drops Sims only on the script side. Second: the §17.4 live-mode stone before `AddToWorld` (I-660-19). Which
+code adds to `lot +0x14` is not traced.
+
+### 36.4 Open, needs a run or a dump
+1. I-660-17: layer twin ids equal the pre-create record ids (native record dump at page-in).
+2. I-660-18: the IP unpaired `Stairs` have no record; rerun9 ip `unpaired` names.
+3. I-660-19: identity of the hidden objects (dump the lot vector: vtable, proxy, Sim flag).
+4. I-660-20: the `PostWorldInitializers` XML membership and order (extract the resource from the game package).
+6. Per-pack coverage (Into the Future, University, Seasons festivals, Supernatural, Pets, Showtime, Late Night apartments and subway, Island Paradise resorts/caves/islands, World Adventures tombs, Ambitions service lots): the sweep covered every DLL by hook (§36.2), but no per-pack pass by world type yet; see `docs/handoff/gaps-a-catalogue-1205.md`.
+5. I-660-21: whether page-in runs `OnLoad`/`OnStartup` like a world load. `RabbitHoleDoorJig` and the per-object creators above depend on it, and so does `sGameLoadedFromWorldFile` at page-in time.
