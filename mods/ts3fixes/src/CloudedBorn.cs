@@ -30,6 +30,15 @@ namespace Ts3Fixes
         [MethodImpl(MethodImplOptions.InternalCall)] public static extern int LotCount(uint lo, uint hi);
         [MethodImpl(MethodImplOptions.InternalCall)] public static extern void Log(string line);
         [MethodImpl(MethodImplOptions.InternalCall)] public static extern uint ListRow(uint lo, uint hi, int what);   // skip-list row (0 count, 1 census, 2 worth, 3 flags); ~0 = none
+        // re-cloud (docs/370 §21, CloudedRecloud.cs): page-out begin (0 ok, -1..-8 refused, <= -9 fail, -99 fault), write
+        // (0 ok, -20 cycle not ended, -99 fault), abort, lot vector object by index, imposter byte (0 save, 1 restore),
+        // row state (-1 no row, else flags: 8 page row, 16 same)
+        [MethodImpl(MethodImplOptions.InternalCall)] public static extern int OutBegin(uint lo, uint hi);
+        [MethodImpl(MethodImplOptions.InternalCall)] public static extern int OutWrite(int objectCount, uint census, int same);
+        [MethodImpl(MethodImplOptions.InternalCall)] public static extern int OutAbort();
+        [MethodImpl(MethodImplOptions.InternalCall)] public static extern ulong LotObject(uint lo, uint hi, int index);
+        [MethodImpl(MethodImplOptions.InternalCall)] public static extern int Imposter(uint lo, uint hi, int op);
+        [MethodImpl(MethodImplOptions.InternalCall)] public static extern int PagedState(uint lo, uint hi);
     }
 
     // cloudedborn (docs/370 P2 managed half; tuning kCloudedBorn, vacant homes later only with kCloudedVacant; both off).
@@ -100,6 +109,7 @@ namespace Ts3Fixes
         static void CbWorldLoaded(object sender, EventArgs e)
         {
             sCbChecked = false;
+            RcWorldLoaded();   // re-cloud (CloudedRecloud.cs): this world's state starts empty
             if (!CbLive()) return;
             sCbEpoch++; sCbHold = false; sCbBank = 0; sCbBackoff.Clear(); sCbFails.Clear(); sCbMust.Clear(); sCbSeenSit.Clear(); sCbChecks.Clear(); sCbKept.Clear(); sCbNextScan = 0;
             int n = -1;
@@ -120,6 +130,7 @@ namespace Ts3Fixes
         static void CbWorldQuit(object sender, EventArgs e)
         {
             sCbEpoch++; sCbHold = false;
+            RcWorldQuit();
             if (!CbLive()) return;
             try { CloudedNative.Quit(); } catch (Exception) { }
             sCbMust.Clear(); sCbSeenSit.Clear(); sCbChecks.Clear();
@@ -402,6 +413,7 @@ namespace Ts3Fixes
             int rc = -40;
             try
             {
+                RcBeforePageIn(id);   // re-cloud: token counters start fresh, page rows counted
                 rc = CloudedNative.PageIn(Lo(id), Hi(id));
                 if (rc == -7) rc = CbClearEnsure(id);
             }
@@ -445,6 +457,8 @@ namespace Ts3Fixes
                 try { lot.EnsureLotObjects(); lot.UpdateVirtualResidentialSlots(); lot.UpdateCachedValues(true); lot.MakeLotMetricsDirty(); lot.RefreshObjectCaches(); CbMailboxFixup(lot); }
                 catch (Exception x) { DiagLine("cloudedborn: recompute lot=0x" + id.ToString("X16") + " threw " + x.GetType().Name); }
             }
+            // a lot re-clouded this session: checked against its census at re-cloud, not the world-file mark (CloudedRecloud.cs)
+            if (RcIsOut(id)) { sCbKept.Remove(id); RcFinish(k, lot); return; }
             // without the random fruit, as the mark recorded it (docs/370 §16), and without the kept script spawns (§17)
             CbLotState st = CbState(lot, id);
             int twins = CbSettleKept(lot, id, st.Classes);
@@ -464,6 +478,7 @@ namespace Ts3Fixes
                     + " worth " + worth + "/" + k.W + " random=" + st.Rand + " diff " + (diff.Length > 0 ? diff : "none") + " classes " + CloudedCore.ClassList(st.Classes));
             }
             sCbMarkClasses.Remove(id);
+            if (rc == 0 && ok && !refill) RcBornPassed(id);   // re-cloud D3 baseline: the census now equals the world file's
             DiagLine("cloudedborn: pagein lot=0x" + id.ToString("X16") + " why=" + k.Why + " rc=" + rc + " ms=" + k.Ms.ToString("F1") + " passes=" + k.Passes + " objects=" + count
                 + " vanilla=" + k.N + " random=" + st.Rand + (twins > 0 ? " twins=" + twins : "") + " worth=" + worth + " vanilla-worth=" + k.W + " census=" + (rc != 0 ? "none" : refill ? "refill" : ok ? "equal" : "differs"));
         }
@@ -577,7 +592,7 @@ namespace Ts3Fixes
             for (int i = 0; i < n; i++)
             {
                 ulong id = CloudedNative.Id(i);
-                if (CbBackedOff(id)) continue;
+                if (CbBackedOff(id) || RcIsOut(id)) continue;   // a re-clouded lot comes back on a must-load, never by the fill
                 Lot lot = LotManager.GetLot(id);
                 float d = lot == null ? float.MaxValue - 1 : CldDist(cam, lot);
                 if (d < bestD) { bestD = d; best = id; }
@@ -621,6 +636,8 @@ namespace Ts3Fixes
         {
             int n = CbCount();
             if (n < 0) return "cloudedborn: REFUSED native born not live";
+            // re-cloud on demand (docs/370 §21, CloudedRecloud.cs): recloud[:<hex id>], recloud-in[:<hex id>], recloud-spawn, recloud-status
+            if (op != null && op.StartsWith("recloud")) return RcHarness(op) ?? "recloud: REFUSED unknown op " + op;
             if (op == "npcpick")
             {
                 int before = PatchCounters()[1956];

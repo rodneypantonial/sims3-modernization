@@ -11196,6 +11196,15 @@
       "by": "alexvixell35-stack",
       "what": "bridgeguard (BridgeGuard.cs; first built as carseatbridge), contributor range, reserved by hand: free in source and registry",
       "at": "2026-12-02T16:00:00.000Z"
+    },
+    {
+      "id": "fixes-5230",
+      "kind": "fixes",
+      "from": 5230,
+      "to": 5235,
+      "by": "recloud-1204",
+      "what": "cloudedrecloud (CloudedRecloud.cs, docs/370 §21): re-clouds, page-ins ok, page-ins differ, refused, page files written, page rows paged in; reserved by hand under kCounterSlots 5320 (registry tool range 2006-2011 clashed with ageupswap/outfitwaitpoll, released)",
+      "at": "2026-12-05T00:00:00.000Z"
     }
   ]
 }

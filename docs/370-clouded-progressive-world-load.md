@@ -738,10 +738,81 @@ than this agent's context budget; a queue pinned to a build that does not exist 
 
 ### 21.7 Design questions for Rodney
 
-- **D1 (tokens across a reload)**: `PageMarshaler` tokens name outside objects by id. A page written before a save and read after
+- **D1 (tokens across a reload)**: answered in §21.9 (ids survive for objects in memory at save; Sims key on `SimDescriptionId`). Original question: `PageMarshaler` tokens name outside objects by id. A page written before a save and read after
   the reload needs the same ids. EA keeps object ids across a save [inferred, docs/51 §666]; the repro's save/reload step is the
   proof. If ids change, the page needs the save's id map (a second sidecar).
 - **D2 (two open holders)**: static `ReactionBroadcasterParams` and the script message scope are not handled by P1. Options:
   (a) tokenise both in `Seed` (preferred: no refusal), (b) refuse lots holding a broadcaster with static params (a stopgap, not
   allowed). RC1b does (a) or stops.
 - **D3**: a save loaded without the mod loses re-clouded lots' content (player changes), not only world-file content.
+
+### 21.8 RC1b managed half (2026-12-05, static + offline selftest; NOT RUN)
+
+Branch `feature/recloud-1204`. Atlas P1 page-out script half (Atlas origin/main b7cbf13 `PagedLots.cs` + `PageSetCore.cs` with
+the option-B inventory fix 4a42969) moved into ts3fixes: `mods/ts3fixes/src/CloudedRecloud.cs` (game side) and
+`RecloudCore.cs` (pure). Switch `cloudedrecloud`, tuning `kCloudedRecloud` (default off). Atlas later calls this copy.
+
+- **Out** (`CloudedBornCheck("recloud[:<hex id>]")`): live facts -> `CloudedCore.RecloudDecide` (household, selected Sim,
+  unknown scope refuse; `SelectedNear`, `ObjectsInUse`, `OpenInteractions`, `PendingRoutes` filled here, the household reference
+  walk folds into `SimRefers`), per-object refusals as P1 `ObjectsRefusal`, page set, `OutBegin` -> `RcSeed` on
+  `ScriptCore.LoadSaveManager.mObjectGroupWriter.mVisited` -> `OutWrite(count, census, same)`; a managed exception in Seed ends
+  the cycle through `OutAbort` (native contract, lot untouched). Then detach kept objects and `Destroy` the vector; any outside
+  or kept object destroyed, or objects left, sets the sticky damaged flag. Log `recloud out lot=<id> objects=<n> census=0x.. same=0|1 kept=..`.
+- **In**: the born page-in (`CbPageIn`: must-load, `recloud-in`, the save); the fill never takes a re-clouded lot. After script
+  init `RcFinish` reattaches kept objects and compares the native-vector `id:class` census with the census at re-cloud:
+  `recloud in lot=<id> census=equal|differs ...`; `unresolved=` / `Dangling=` appear only when non-zero.
+- **D1** (tokens): one function (`RcTokenFor` / `RecloudCore.TokenKind`): Sims by `SimDescriptionId` (docs/51 I-666-4),
+  descriptions by `SimDescriptionId`, households by `HouseholdId`, lots by `LotId`, other objects by `ObjectGuid`.
+- **D2**: static `ReactionBroadcasterParams` are tokens at any depth that matters: a static field of type RBP (as P1) and, new,
+  an RBP held in an instance field of a static object (`WashingMachineTuning.kRudeAwakeningParameters`,
+  `IncenseHolderTuning.kBroadcasterParams`, `MinorPetTerrarium.Tuning.kMournReactionBroadcasterParams`,
+  `FireworksBase.Tuning.kWatchFireworksBroadcasterParams`, `BuffBaseTan.Tuning.kTanReactionBroadcasterParams`: the five
+  instance RBP fields in the script DLLs [verified, script read]) as token kind 8 (type, static field, instance field).
+  `ReactionBroadcaster.BroadcasterParams` is a persisted public field [verified], so without the token the page held a copy.
+  Script message scope: it is a native page-in step; `AddLotObjectsToScene 0xAC1130`, which the born page-in calls, opens it
+  itself (docs/50 [verified]); the outer scope of `Lot_LoadObjectLayer` and `0xB22B00` belong to native. No managed handler for
+  message ids `0x4C55E8C` / `0x4C55EFA` exists in the decompiled ScriptCore / SimIFace / gameplay DLLs (searched hex and decimal).
+- **D3** (save): `DisposeSaveHook.SaveHook` (installed always by `Apply`, not under its switch) calls `RecloudSavePageIn` before
+  `SaveOrig`: each re-clouded lot whose row is a page (`PagedState & 8`) pages in synchronously (yields for script init when the
+  save runs in a task), reattach + census check, `recloud save page-in lot=<id> objects=<n> ms=<t>`. Unchanged =
+  `RecloudCore.Unchanged`: census at re-cloud equals the census recorded when the lot's born check passed this session, and no
+  kept object (a kept item would be saved beside a world-file copy of its container); unchanged lots pass `same=1` and stay clouded.
+- **169 vs 167**: `RecloudCore.Token` makes every non-vector kind a token (kept inventory never inline) and the census reads the
+  native lot vector only (`RcCensus`), so kept inventory objects are outside both the page and the count; selftest
+  `tools/selftest/recloud` (49 checks, 10 mutations each FAIL, one is the pre-option-B Seed).
+- Counters 5230-5235 (re-clouds, page-ins ok, page-ins differ, refused, page files written, page rows paged in): the
+  registry tool's 2006-2011 are `ageupswap` / `outfitwaitpoll` slots in code, so a free block under `kCounterSlots` 5320
+  (outside Dalexlol's far block) was reserved by hand in `registry-reservations.json` + docs/registry.md; the 2006-2011 rows are released.
+- Repro `recloud-sv`, queue `tools/harness/queues/recloud-rc1-1204.json` (correctness; build pins are placeholders).
+
+### 21.9 RC1b native half, D1 answer, builds (2026-12-05, static + selftest; NOT RUN)
+
+- **Native** (`clouded.cpp`, moved from Atlas `pagedlots.cpp` `OutBegin` / `OutWrite`): internal calls on `Ts3Fixes.CloudedNative`
+  `OutBegin(lo, hi)` (0; -1 switch off or a page-out open, -2 no world or a save running, -3 no lot, -4 no object layer,
+  -5 no objects, -6 no guid / folder, -7 page-in in flight, already clouded or set full, -8 no free generation, -9 package,
+  -10..-13 script context, -99 fault), `OutWrite(count, census, same)` (0; -1 nothing open, -20 cycle did not end, -21 package
+  incomplete or set full, -22 rename, -23 header, -25 lot left the world, -99), `OutAbort`, `LotObject`, `Imposter`,
+  `PagedState` (flags: 8 paged, 16 same). Page `page.<id>.<gen>.pkg` + 64-byte `.hdr` (CRC-32, length) in `ClDir()`;
+  `ClPageInImpl` takes the page for a `CL_PAGED` row (header check instead of the world-file size/time). A `CL_SAME` row is
+  written as a plain 5-column born row (`same` is ignored when the set has no `.world` source). Save backstop: a paged row still
+  clouded at save keeps its page and logs `clouded: save kept paged lot=..`. Addresses re-read with capstone on Steam 1.67:
+  writer `0x7D3EC0` / `0x7D3F70` / `0x7D4420`, table save `0x7D6710`, set mode `0x936DB0`, script save begin `0x94ED90` and
+  end `0x94F3D0` (vtable +0x1C, `ret 4`, new: used by `OutAbort`), lot save `0xC6F520`, package `0x4A8F70` (docs/68 row).
+  Selftest `--clouded`: page name round trip, next generation, `CL_SAME` rows as born rows, header CRC; 5 mutations FAIL.
+- **D1 (object ids across save/reload)** [verified, static]: EA's lot load (`0xC70320` -> `ObjectService_CreateFromStream
+  0x939B60`, call `0xC71067`) reserves each saved object's own id (`0x9399F0`); no old-to-new map. Ids survive only for objects
+  in memory at the save; a script create after load draws a random id (`0x939680`), so a Sim instantiated after load gets a new
+  `ObjectId` [inferred, I-666-4]. EA links objects inside a save by `PersistWriter` table index, never by id. Tokens therefore
+  key Sims and descriptions on `SimDescriptionId`, households on `HouseholdId`, lots on `LotId` and only plain objects on
+  `ObjectGuid` (docs/51 I-666-1 now verified for the load path). With D3 a page is read after a reload only in the backstop case.
+- **169 vs 167 (Atlas P1 rerun1-1204)**: cause [verified in atlas.log, mechanism inferred, Atlas `docs/handoff/p1-inventory-page-set-1204.md`]:
+  inventory contents are not in the lot vector, so the page writer wrote each content object inline as a script record with no
+  native object; after page-in EA's inventory fix-up dropped those unbound copies into the world on the lot (`ComputerLaptop`,
+  `UberBoxPedestal`: 167 -> 169 during init). Fixed in the moved code: kept inventory / slotted children are tokens (stay live,
+  reattached), the census counts the native vector only.
+- **Counters** 5230-5235 (§21.8). **Builds**: `native.recloud-rc1-1204`, `ts3fixes.recloud-rc1-1204` (kCloudedBorn,
+  kCloudedVacant, kCloudedRecloud True) in builds.json. **Queue** `recloud-rc1-1204` (repro `recloud-sv`): correctness, dry-run
+  clean, NOT armed.
+- **Risks**: "unchanged" = the `id:class` census equals the born-check census: a move-only NPC change on a re-clouded lot counts
+  as unchanged and is refilled from the world file at reload. The save page-in waits for script init inside the save hook;
+  untested when the save runs outside a task. Every outside object is a token (shortcut: fine for RC1, revisit if pages grow).

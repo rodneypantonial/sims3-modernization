@@ -141,6 +141,60 @@ static void TestClouded() {
         assert(ClPlanFlags(CL_PAGED, 1) == CL_PAGED && ClPlanFlags(0, 1) == CL_REFILL && ClPlanFlags(0, 0) == 0);  // world file changed: born refills, pages do not
         DWORD rf = CL_PAGED | CL_FOREIGN;
         assert(ClManifestRow(2, &rf) && ClReloadTakes(2, &rf) && (rf & CL_PAGED));            // a re-clouded lot with its pond: saved, taken back
+        // RC1b: page name build / parse round trip
+        wchar_t nm[40];
+        ClPageName(nm, 40, 0x0908001D21C2C960ull, 0x1A);
+        assert(!wcscmp(nm, L"page.0908001d21c2c960.0000001a.pkg") && ClPageNameParse(nm, &pid, &pg) && pid == 0x0908001D21C2C960ull && pg == 0x1A);
+        // next generation: highest of this lot's pages + 1 (gaps never reused); other lots, headers and temps do not count
+        const wchar_t* pn[] = {L"page.0908001d21c2c960.00000001.pkg", L"page.0908001d21c2c960.00000003.pkg", L"page.0908001d2809f2b0.00000007.pkg",
+                               L"page.0908001d21c2c960.00000009.pkg.hdr", L"page.0908001d21c2c960.00000008.pkg.temp"};
+        assert(ClNextGen(0x0908001D21C2C960ull, pn, 5) == 4 && ClNextGen(0x0908001D2809F2B0ull, pn, 5) == 8 && ClNextGen(0x55, pn, 5) == 1 && ClNextGen(1, pn, 0) == 1);
+        // CL_SAME: a paged row saved as a plain born row (5 columns, no CL_PAGED, gen 0); CL_SAME is never written
+        ClLot sr[2] = {};
+        sr[0].id = 0x31, sr[0].count = 12, sr[0].flags = CL_PAGED | CL_SAME, sr[0].gen = 4;
+        sr[1].id = 0x32, sr[1].count = 13, sr[1].flags = CL_PAGED | CL_FOREIGN, sr[1].gen = 5;
+        ClSaveRow(&sr[0]), ClSaveRow(&sr[1]);
+        assert(sr[0].flags == 0 && sr[0].gen == 0 && sr[1].flags == (CL_PAGED | CL_FOREIGN) && sr[1].gen == 5);
+        ClLot so = {};
+        so.flags = CL_SAME, ClSaveRow(&so), assert(so.flags == 0);
+        const int sk = ClFormat(buf, sizeof buf, 0x77, 0xB1, 1, 2, L"C:\\G\\Sunset Valley.world", sr, 2);
+        assert(sk > 0 && strstr(buf, "\n0000000000000031 12 00000000 0 0\n") && strstr(buf, " 00000005\n"));
+        assert(ClParse(buf, (size_t)sk, &gid, &t, &s, &tm, src, rb, 4) == 2 && rb[0].flags == 0 && rb[0].gen == 0 && rb[1].gen == 5);
+        const char* withSame = "0000000000000031 12 0 0 24 00000004\n";  // a stray CL_SAME bit in a file is dropped on read
+        assert(ClParseList(withSame, strlen(withSame), rb, 4) == 1 && rb[0].flags == CL_PAGED && rb[0].gen == 4);
+        // page header: CRC-32 vector, sealed header accepted; each changed field or page byte refused
+        assert(ClCrc32((const u8*)"123456789", 9) == 0xCBF43926 && ClFnv("a") == 0xE40C292C);
+        static u8 pkgb[100];
+        for (int i = 0; i < 100; i++) pkgb[i] = (u8)(i * 7);
+        ClPageHdr ph;
+        memset(&ph, 0, sizeof ph);
+        ph.lotId = 0x31, ph.generation = 4, ph.worldHash = 0xAB, ph.gameGuid = 0x77, ph.linkStamp = 0x52DEC247, ph.pkgLength = 100, ph.pkgCrc = ClCrc32(pkgb, 100), ph.objectCount = 12;
+        ClHdrSeal(&ph);
+        const u8* hp = (const u8*)&ph;
+        assert(!ClPageCheck(hp, 64, pkgb, 100, 0x31, 4, 0x77, 0xAB, 0x52DEC247));
+        assert(ClPageCheck(hp, 63, pkgb, 100, 0x31, 4, 0x77, 0xAB, 0x52DEC247) && ClPageCheck(NULL, 0, pkgb, 100, 0x31, 4, 0x77, 0xAB, 0x52DEC247));
+        assert(ClPageCheck(hp, 64, pkgb, 99, 0x31, 4, 0x77, 0xAB, 0x52DEC247) && ClPageCheck(hp, 64, NULL, 0, 0x31, 4, 0x77, 0xAB, 0x52DEC247));
+        assert(ClPageCheck(hp, 64, pkgb, 100, 0x31, 5, 0x77, 0xAB, 0x52DEC247) && ClPageCheck(hp, 64, pkgb, 100, 0x32, 4, 0x77, 0xAB, 0x52DEC247));
+        assert(ClPageCheck(hp, 64, pkgb, 100, 0x31, 4, 0x78, 0xAB, 0x52DEC247) && ClPageCheck(hp, 64, pkgb, 100, 0x31, 4, 0x77, 0xAC, 0x52DEC247));
+        assert(ClPageCheck(hp, 64, pkgb, 100, 0x31, 4, 0x77, 0xAB, 0x11111111));
+        pkgb[50] ^= 1, assert(ClPageCheck(hp, 64, pkgb, 100, 0x31, 4, 0x77, 0xAB, 0x52DEC247)), pkgb[50] ^= 1;
+        ph.objectCount ^= 1, assert(ClPageCheck(hp, 64, pkgb, 100, 0x31, 4, 0x77, 0xAB, 0x52DEC247)), ph.objectCount ^= 1;  // header crc
+        assert(!ClPageCheck(hp, 64, pkgb, 100, 0x31, 4, 0x77, 0xAB, 0x52DEC247));
+        // DBPF index walk: object list of the lot and the script stream found; truncated / wrong version refused
+        static u8 pkd[256];
+        memset(pkd, 0, sizeof pkd), memcpy(pkd, "DBPF", 4);
+        DWORD* dw = (DWORD*)pkd;
+        dw[1] = 2, dw[9] = 2, dw[16] = 110;
+        DWORD *q = (DWORD*)(pkd + 110), *q0 = q;
+        *q++ = 0;
+        *q++ = CL_T_OBJECTS, *q++ = 0, *q++ = 0, *q++ = 0x31, *q++ = 96, *q++ = 5 | 0x80000000, *q++ = 5, *q++ = 0x10000;
+        *q++ = CL_T_SCRIPT, *q++ = 0, *q++ = 0, *q++ = 1, *q++ = 101, *q++ = 9 | 0x80000000, *q++ = 9, *q++ = 0x10000;
+        dw[11] = (DWORD)((u8*)q - (u8*)q0);
+        const size_t pl = (size_t)((u8*)q - pkd);
+        DWORD sz = 0;
+        assert(ClDbpf(pkd, pl, CL_T_OBJECTS, 0x31, &sz) == 2 && sz == 5 && ClDbpf(pkd, pl, CL_T_SCRIPT, 1, &sz) == 2 && sz == 9);
+        assert(ClDbpf(pkd, pl, CL_T_OBJECTS, 0x32, &sz) == 2 && sz == 0 && ClDbpf(pkd, pl - 8, CL_T_OBJECTS, 0x31, &sz) == -1);
+        dw[1] = 1, assert(ClDbpf(pkd, pl, CL_T_OBJECTS, 0x31, &sz) == -1);
     }
     g_clSetN = 0;
     assert(ClQuitImpl() == 0 && g_clSetN == 0);

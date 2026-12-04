@@ -160,6 +160,8 @@
 #   cloudedcensus
 # docs/370 P2 cloudedborn (2026-12-04): born-paged mark and fill, needs ts3native [Clouded] Born=1, NOT RUN (queue clouded-p2-1204):
 #   cloudedborn
+# docs/370 §21 cloudedrecloud (2026-12-05): re-cloud on demand RC1b, harness ops only, needs the ts3native re-cloud calls, NOT RUN (queue recloud-rc1-1204):
+#   cloudedrecloud
 # contributor PR spotwaitattr (docs/641, 2026-11-23): log and counters only, default off, NOT RUN:
 #   spotwaitattr
 # sweep5 2026-11-28: held OFF by Rodney (crash question, 3 of 9 launches) or log only

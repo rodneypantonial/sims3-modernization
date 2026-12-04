@@ -1,0 +1,145 @@
+using System.Collections.Generic;
+
+namespace Ts3Fixes
+{
+    // Re-cloud on demand (docs/370 §21), pure rules: the page set, the census, "unchanged since the born page-in", the token key
+    // and the save page-in pick. Offline-tested (tools/selftest/recloud, one mutation per rule must FAIL).
+    //
+    // Page set: moved from Boundless Atlas PageSetCore (P1 option B, Atlas commit 4a42969, "keep contents loaded"):
+    // Paged = the native lot vector, exactly what EA's lot save writes and what the drop destroys. Slotted children in the
+    // vector go with their parent's Destroy (GameObject.Destroy destroys every containment-slot child) and come back from
+    // the page.
+    // Kept live = everything else the drop would reach: the direct inventory contents of a paged container (EA's dispose
+    // destroys them: InventoryComponent.Dispose -> Inventory.Dispose -> DestroyItems) and a containment-slot child of a paged
+    // object that is not in the vector itself. The drop detaches them first; page-in hands the same live objects back to the
+    // new container (token) and reattaches them.
+    // Riding = reached only through a kept object (a box in a bookshelf, the box's own contents): untouched.
+    // Household = the chain meets a Sim or an owner of unknown scope: untouched, never paged.
+    // Every class but Paged gets a token in the page, so nothing outside the vector is ever written inline (Atlas P1
+    // rerun1-1204 wrote inventory contents inline: 169 objects after page-in for 167 in the page).
+    public static class RecloudCore
+    {
+        public sealed class PageNode
+        {
+            public bool InVector, IsSim;
+            public ulong InvOwner;   // owner object id of the inventory this object is in, 0 none, ulong.MaxValue unknown
+            public ulong Parent;     // slot parent object id, 0 none
+        }
+
+        public const int kOutside = 0, kPaged = 1, kKeptInventory = 2, kKeptSlotted = 3, kRiding = 4, kHousehold = 5;
+        public static readonly string[] kNames = { "outside", "paged", "kept inventory", "kept slotted", "riding", "household" };
+        const int kMaxHops = 64;
+
+        public static int Classify(ulong id, Dictionary<ulong, PageNode> nodes)
+        {
+            PageNode n;
+            if (!nodes.TryGetValue(id, out n)) return kHousehold; // unknown scope counts as household
+            if (n.InVector) return kPaged;
+            if (n.IsSim) return kHousehold;
+            PageNode cur = n;
+            for (int hop = 0; hop < kMaxHops; hop++)
+            {
+                bool viaInv = cur.InvOwner != 0;
+                ulong up = viaInv ? cur.InvOwner : cur.Parent;
+                if (up == 0) return hop == 0 ? kOutside : kRiding; // chain ends without a paged object: not the drop's business
+                PageNode u;
+                if (!nodes.TryGetValue(up, out u) || u.IsSim) return kHousehold;
+                if (u.InVector) return hop > 0 ? kRiding : viaInv ? kKeptInventory : kKeptSlotted;
+                cur = u;
+            }
+            return kHousehold; // chain too long or a cycle: unknown scope
+        }
+
+        public static Dictionary<ulong, int> ClassifyAll(Dictionary<ulong, PageNode> nodes)
+        {
+            Dictionary<ulong, int> r = new Dictionary<ulong, int>();
+            foreach (ulong id in nodes.Keys) r[id] = Classify(id, nodes);
+            return r;
+        }
+
+        // the page writes an object inline only when the drop destroys it and EA's lot save writes its native object
+        public static bool Token(int kind) { return kind != kPaged; }
+
+        // one inventory slot of a kept item: "<container>:<stack>:<index>:<item>", sorted lists compare as the layout
+        public static string Slot(ulong container, uint stack, int index, ulong item)
+        {
+            return container.ToString("X16") + ":" + stack + ":" + index + ":" + item.ToString("X16");
+        }
+
+        // lines in a and not in b (a multiset difference); empty both ways = equal
+        public static List<string> Missing(List<string> a, List<string> b)
+        {
+            Dictionary<string, int> have = new Dictionary<string, int>();
+            foreach (string s in b) { int c; have.TryGetValue(s, out c); have[s] = c + 1; }
+            List<string> r = new List<string>();
+            foreach (string s in a)
+            {
+                int c;
+                if (have.TryGetValue(s, out c) && c > 0) { have[s] = c - 1; continue; }
+                r.Add(s);
+            }
+            return r;
+        }
+
+        public static bool SameLines(List<string> a, List<string> b)
+        {
+            return a != null && b != null && a.Count == b.Count && Missing(a, b).Count == 0;
+        }
+
+        // census line of one native lot-vector object; the census is the vector only, so kept (outside the vector) never counts
+        public static string CensusLine(ulong id, string cls) { return id.ToString("X16") + ":" + (cls ?? "<no script>"); }
+
+        // the class part of a census line (a reload check that does not depend on ids)
+        public static string ClassOf(string line) { int i = line.IndexOf(':'); return i < 0 ? line : line.Substring(i + 1); }
+
+        public static List<string> Classes(List<string> lines)
+        {
+            List<string> r = new List<string>();
+            foreach (string s in lines) r.Add(ClassOf(s));
+            r.Sort(string.CompareOrdinal);
+            return r;
+        }
+
+        public static uint Hash(List<string> lines)
+        {
+            uint h = 2166136261; // FNV-1a over the sorted lines, '\n' between (Atlas PagedLots.Hash)
+            foreach (string s in lines)
+            {
+                foreach (char c in s) { h ^= (byte)c; h *= 16777619; }
+                h ^= 10; h *= 16777619;
+            }
+            return h;
+        }
+
+        // D3 (Rodney 2026-12-04): unchanged = the census at re-cloud equals the census taken when the lot's born page-in check
+        // passed this session, and nothing is kept live (a kept item outlives its container in memory: the save would write it
+        // next to a world-file copy of its container's inventory). No baseline = changed.
+        public static bool Unchanged(List<string> atRecloud, List<string> bornBaseline, int kept)
+        {
+            return kept == 0 && bornBaseline != null && SameLines(atRecloud, bornBaseline);
+        }
+
+        // the save pages in every re-clouded lot whose row is a page (CL_PAGED = 8); unchanged lots are born rows and stay clouded;
+        // flags < 0 = no row (paged in already)
+        public const int kClPaged = 8;
+        public static bool SavePageIn(int pagedState) { return pagedState >= 0 && (pagedState & kClPaged) != 0; }
+
+        // which lot the harness op "recloud" without an id takes: changed lots first (an NPC or the harness changed them since the
+        // born page-in), then lots with a born baseline (their same=1 path), then the rest; lower = earlier
+        public static int PickRank(bool changed, bool hasBaseline) { return changed ? 0 : hasBaseline ? 1 : 2; }
+
+        // Token key (D1, docs/51 I-666-1 / I-666-4): one place decides how an outside object is named in a page, so a switch to
+        // stable keys stays local. Sims by SimDescriptionId (a Sim made after a load gets a new ObjectId), descriptions by
+        // SimDescriptionId, households by HouseholdId, lots by LotId, other objects by ObjectGuid.
+        public const int kTokObject = 1, kTokStatic = 2, kTokStaticKey = 3, kTokDescription = 4, kTokHousehold = 5, kTokSim = 6, kTokLot = 7, kTokStaticPath = 8;
+        public static int TokenKind(bool sim, bool description, bool household, bool lot, bool gameObject)
+        {
+            if (sim) return kTokSim;
+            if (description) return kTokDescription;
+            if (household) return kTokHousehold;
+            if (lot) return kTokLot;
+            if (gameObject) return kTokObject;
+            return 0; // not tokenised by kind (statics are tokenised by their field)
+        }
+    }
+}

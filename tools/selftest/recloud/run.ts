@@ -1,0 +1,50 @@
+// Offline self-check of the re-cloud rules (mods/ts3fixes/src/RecloudCore.cs, docs/370 §21): page set (kept inventory, the
+// Atlas 169 vs 167 case), census, D3 unchanged and save page-in, pick order, D1 token key. Then one mutation per rule is
+// compiled from a copy of the core and must FAIL (a mutation that passes = the test does not guard that rule).
+// Windows (.NET Framework csc).
+//   node tools/selftest/recloud/run.ts
+import { execFileSync, CSC } from '../csc-shim.ts';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+
+const ROOT = resolve(import.meta.dirname, '..', '..', '..');
+const out = join(ROOT, 'build', 'selftest');
+mkdirSync(out, { recursive: true });
+const test = join(import.meta.dirname, 'RecloudTest.cs');
+const core = join(ROOT, 'mods', 'ts3fixes', 'src', 'RecloudCore.cs');
+
+function build(src: string, exe: string) {
+  execFileSync(CSC, ['/nologo', '/optimize+', '/platform:x86', '/langversion:5', '/warnaserror+', `/out:${exe}`, test, src], { stdio: 'inherit' });
+}
+
+const exe = join(out, 'recloud-test.exe');
+build(core, exe);
+execFileSync(exe, [], { stdio: 'inherit' });
+
+// one mutation per rule: [name, exact text in RecloudCore.cs, replacement]
+const MUTATIONS: [string, string, string][] = [
+  ['kept inventory written inline (pre-option-B Seed, Atlas 169/167)', 'return kind != kPaged;', 'return kind != kPaged && kind != kKeptInventory;'],
+  ['unknown inventory owner not household', 'if (!nodes.TryGetValue(up, out u) || u.IsSim) return kHousehold;', 'if (!nodes.TryGetValue(up, out u)) return kOutside; if (u.IsSim) return kHousehold;'],
+  ['riding treated as kept', 'return hop > 0 ? kRiding : viaInv', 'return hop > 99 ? kRiding : viaInv'],
+  ['unchanged ignores kept objects', 'return kept == 0 && bornBaseline != null', 'return bornBaseline != null'],
+  ['no baseline counts as unchanged', 'return kept == 0 && bornBaseline != null && SameLines(atRecloud, bornBaseline);', 'return kept == 0 && (bornBaseline == null || SameLines(atRecloud, bornBaseline));'],
+  ['save pages in born rows too', 'return pagedState >= 0 && (pagedState & kClPaged) != 0;', 'return pagedState >= 0;'],
+  ['census multiset ignores twins', 'return a != null && b != null && a.Count == b.Count && Missing(a, b).Count == 0;', 'return a != null && b != null && Missing(a, b).Count == 0 && Missing(b, a).Count == 0 || (a != null && b != null && a.Count != b.Count && Missing(b, a).Count == 0);'],
+  ['Sim keyed by ObjectId', 'if (sim) return kTokSim;', 'if (sim) return kTokObject;'],
+  ['lot keyed by ObjectId', 'if (lot) return kTokLot;', 'if (lot && !gameObject) return kTokLot;'],
+  ['pick ignores changed', 'return changed ? 0 : hasBaseline ? 1 : 2;', 'return hasBaseline ? 1 : 2;'],
+];
+const text = readFileSync(core, 'utf8');
+let bad = 0;
+MUTATIONS.forEach(([name, from, to], i) => {
+  if (!text.includes(from)) { console.log(`MUTATION ${i + 1} NOT APPLIED (text moved): ${name}`); bad++; return; }
+  const src = join(out, `recloud-mut${i + 1}.cs`), mexe = join(out, `recloud-mut${i + 1}.exe`);
+  writeFileSync(src, text.replace(from, to));
+  build(src, mexe);
+  let failed = false;
+  try { execFileSync(mexe, [], { stdio: 'pipe' }); } catch { failed = true; }
+  console.log(`mutation ${i + 1} (${name}): ${failed ? 'FAIL as expected' : 'PASSED - the test does not guard this rule'}`);
+  if (!failed) bad++;
+});
+if (bad) { console.log(`recloud mutations: ${bad} not caught`); process.exit(1); }
+console.log(`recloud mutations: ${MUTATIONS.length} of ${MUTATIONS.length} caught`);
