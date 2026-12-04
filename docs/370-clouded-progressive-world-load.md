@@ -981,3 +981,21 @@ array budget ignored, no field cache, ref-free struct fields kept). Native selft
 it needs the game's lot tree). Builds `native.recloud-rc1g-1204` (asi 3b48c819a3d9, version 0.36.311-m1203m) and
 `ts3fixes.recloud-rc1g-1204` (`--on kCloudedBorn,kCloudedVacant,kCloudedRecloud`, read back true); queue `recloud-rc1g-1204.json`
 (logRequire `recloud stage=done` x2), dry-run clean, NOT RUN, not armed.
+
+## 32. recloud-rc1g FAIL: no clouded task after the world reload, rc1h (2026-12-05, triage)
+
+recloud-rc1g-1204 FAIL (9.5 min): the move step worked (`recloud: move lot=0x0908001F397A8970 ... turned`), then
+`CloudedBornCheck("recloud")` answered `recloud: REFUSED clouded task not running` (job log 21:06:25) [verified]. The log has two
+`cloudedborn: world SunsetValley` lines (born lots 0, then 6): the job loads a world twice [verified].
+
+Cause [inferred from source; no log line proves the task state]: `CbWorldLoaded` started the task only when `sCbRunning` was false.
+At the second load the first task was still winding down (it sees the epoch change on its next frame and only then cleared
+`sCbRunning`), so the new world got no task; the old one then ended. Nothing ran the queued re-cloud, and the begin op refused. Not
+a "task exits at left 0" case: the loop runs until the epoch changes or the world shuts down.
+
+Fix (rc1h, commit e44774c08): one task per world epoch (`sCbTaskEp`, `RecloudCore.TaskNeeded`); a stale task's exit no longer
+clears the new one's flag; the begin op calls `CbEnsureTask()`, so a task that ended is restarted when an op is queued (refuses only
+when the native is not live). The task still ends with its world; no idle exit (the loop is a cheap `Sleep(0)`, and must-loads and
+checks need it). Pause/CAS gating unchanged (`RcStep` waits while paused). Selftest recloud 67 checks, mutation 16 of 16 caught (new:
+a new epoch gets no task). Native unchanged (`native.recloud-rc1g-1204`); `ts3fixes.recloud-rc1h-1204` (`--on
+kCloudedBorn,kCloudedVacant,kCloudedRecloud`, read back true); queue `recloud-rc1h-1204.json`, dry-run clean, NOT RUN, not armed.
