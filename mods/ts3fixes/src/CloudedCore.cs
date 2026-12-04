@@ -212,6 +212,14 @@ namespace Ts3Fixes
         // page-in they are EA's placeholders, removed so the world file's own copies load (EnsureLotObjects runs again after).
         public static bool EnsureOnly(int objects, int ensure) { return objects > 0 && objects == ensure; }
 
+        // docs/370 §14: a paged-in lot is checked once its objects finished script init (the host's next simulate pass): at least
+        // two passes, and lot queries see as many objects as the native lot list holds; after kCheckMaxPasses it is checked anyway
+        public const int kCheckMaxPasses = 60;
+        public static bool CheckReady(int passes, int visible, int native)
+        {
+            return passes >= kCheckMaxPasses || (passes >= 2 && visible >= native);
+        }
+
         // sorted "Class xN" list for the diag lines (count or census differs: which classes)
         public static string ClassList(List<string> classes)
         {

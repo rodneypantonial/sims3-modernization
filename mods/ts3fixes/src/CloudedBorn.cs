@@ -46,7 +46,8 @@ namespace Ts3Fixes
     //   lot in, Play Flow every vacant one; pre-hooks page in before EA reads the lot: Lot.MoveIn (any move-in, player or
     //   NPC), LotManager.SelectRandomLotForNPCMoveIn (the NPC pick: its predicates read beds and worth), RealEstateManager
     //   .ChooseLot (purchase prices), MovingDialog.Show (the player's move dialog lists lots with prices).
-    // - Every page-in: census check (native object count, class census, worth vs the mark), Recompute as Atlas, Done.
+    // - Every page-in: Done at once; once the objects finished script init (next simulate pass, docs/370 §14) EnsureLotObjects,
+    //   Recompute as Atlas, and the census check (native object count, class census, worth vs the mark).
     // The born set lives in ts3native (skip list, save manifest sidecar; never inside the .sims3). With born lots present the
     // fill runs whatever the switch says: a lot is never left empty. Counters [1952] marks, [1953] page-ins ok, [1954]
     // page-ins failed, [1955] refills, [1956] forced-first loads (real estate, move-in, Edit Town, Play Flow), [1957]
@@ -99,7 +100,7 @@ namespace Ts3Fixes
         {
             sCbChecked = false;
             if (!CbLive()) return;
-            sCbEpoch++; sCbBank = 0; sCbBackoff.Clear(); sCbFails.Clear(); sCbMust.Clear(); sCbSeenSit.Clear(); sCbNextScan = 0;
+            sCbEpoch++; sCbBank = 0; sCbBackoff.Clear(); sCbFails.Clear(); sCbMust.Clear(); sCbSeenSit.Clear(); sCbChecks.Clear(); sCbNextScan = 0;
             int n = -1;
             try
             {
@@ -120,7 +121,7 @@ namespace Ts3Fixes
             sCbEpoch++;
             if (!CbLive()) return;
             try { CloudedNative.Quit(); } catch (Exception) { }
-            sCbMust.Clear(); sCbSeenSit.Clear();
+            sCbMust.Clear(); sCbSeenSit.Clear(); sCbChecks.Clear();
         }
 
         // the skip list of this world file (native refuses a save load: no world-file source)
@@ -276,51 +277,82 @@ namespace Ts3Fixes
                     m.InvisibleObjectList.RemoveAll(delegate(Sims3.Gameplay.Interfaces.IGameObject o) { return o == null || o.HasBeenDestroyed || !Sims3.SimIFace.Objects.IsValid(o.ObjectId); });
         }
 
-        // page one born lot in, check it against the mark, record it. True when the lot is in (or was not born).
+        // a paged-in lot waiting for its check (docs/370 §14): the lot load binds the objects' script proxies, but their init
+        // (ScriptProxy.PostLoad: OnLoad, PlaceObjectOnLot, OnStartup) runs in the host's next simulate pass, so until then lot
+        // queries see none of them. rerun6: census 811c9dc5 (empty class list) on every page-in, and EnsureLotObjects in the
+        // same call found no mailbox / trash can and created a second pair (objects=4 vanilla=2).
+        class CbCheck { public ulong Id; public int Rc, Passes; public uint N, C, W, Flags; public string Why; public double Ms; }
+        static readonly List<CbCheck> sCbChecks = new List<CbCheck>();
+
+        // page one born lot in and queue its check against the mark. True when the lot is in (or was not born).
         static bool CbPageIn(ulong id, string why)
         {
             if (CbCount() <= 0 || CbIndex(id) < 0) return true;
             long t0 = CbNowUs();
-            uint wantN = CloudedNative.Expect(Lo(id), Hi(id), 0), wantC = CloudedNative.Expect(Lo(id), Hi(id), 1);
-            uint wantW = CloudedNative.Expect(Lo(id), Hi(id), 2), flags = CloudedNative.Expect(Lo(id), Hi(id), 3);
-            int rc = -40, count = -1; uint census = 0, worth = 0; bool ok = false;
-            int[] c = PatchCounters();
+            CbCheck k = new CbCheck();
+            k.Id = id; k.Why = why;
+            k.N = CloudedNative.Expect(Lo(id), Hi(id), 0); k.C = CloudedNative.Expect(Lo(id), Hi(id), 1);
+            k.W = CloudedNative.Expect(Lo(id), Hi(id), 2); k.Flags = CloudedNative.Expect(Lo(id), Hi(id), 3);
+            int rc = -40;
             try
             {
                 rc = CloudedNative.PageIn(Lo(id), Hi(id));
                 if (rc == -7) rc = CbClearEnsure(id);
-                // -21 = native's count before EnsureLotObjects; the mark counted after it (EA runs it after each lot load), so the
-                // check is made here once it ran
-                if (rc == 0 || rc == -21)
-                {
-                    Lot lot = LotManager.GetLot(id);
-                    if (lot != null)
-                    {
-                        try { lot.EnsureLotObjects(); lot.UpdateVirtualResidentialSlots(); lot.UpdateCachedValues(true); lot.MakeLotMetricsDirty(); lot.RefreshObjectCaches(); CbMailboxFixup(lot); }
-                        catch (Exception x) { DiagLine("cloudedborn: recompute lot=0x" + id.ToString("X16") + " threw " + x.GetType().Name); }
-                        census = CbCensus(lot);
-                    }
-                    count = CloudedNative.LotCount(Lo(id), Hi(id));
-                    worth = CbWorth(id);
-                    ok = (flags & 4) != 0 || (count == (int)wantN && census == wantC && worth == wantW);
-                    if (rc == -21 && ok && (flags & 4) == 0) rc = 0;
-                    if (!ok && lot != null) DiagLine("cloudedborn: differs lot=0x" + id.ToString("X16") + " rc=" + rc + " objects=" + count + "/" + wantN + " census " + census.ToString("x8") + "/" + wantC.ToString("x8")
-                        + " worth " + worth + "/" + wantW + " classes " + CloudedCore.ClassList(CbClasses(lot)));
-                }
             }
-            finally { CloudedNative.Done(Lo(id), Hi(id), rc, ok ? 1 : 0); }
-            if (rc == 0) { c[1953]++; if ((flags & 4) != 0) c[1955]++; if (!ok) c[1959]++; sCbFails.Remove(id); sCbBackoff.Remove(id); }
-            else
+            // native's census field is not the check any more (that comes after init): the managed pagein line is the result
+            finally { CloudedNative.Done(Lo(id), Hi(id), rc, 1); }
+            k.Rc = rc; k.Ms = (CbNowUs() - t0) / 1000.0;
+            // -21 = native's count right after the load, before script init and EnsureLotObjects: the lot is in, the check decides
+            if (rc == 0 || rc == -21) { sCbFails.Remove(id); sCbBackoff.Remove(id); sCbChecks.Add(k); return true; }
+            PatchCounters()[1954]++;
+            int f; sCbFails.TryGetValue(id, out f); sCbFails[id] = ++f;
+            sCbBackoff[id] = CbNowUs() + (long)Math.Min(300000000.0, 5000000.0 * Math.Pow(2, Math.Min(f - 1, 6)));   // 5 s doubling to 5 min
+            if (f == 1)
+                DiagLine("cloudedborn: pagein lot=0x" + id.ToString("X16") + " why=" + why + " rc=" + rc + " ms=" + k.Ms.ToString("F1") + " objects=-1 vanilla=" + k.N
+                    + " worth=0 vanilla-worth=" + k.W + " census=none");
+            return false;
+        }
+
+        // once a frame: lots whose objects finished script init get EA's post-load step and the check against the mark
+        static void CbRunChecks()
+        {
+            for (int i = sCbChecks.Count - 1; i >= 0; i--)
             {
-                c[1954]++;
-                int f; sCbFails.TryGetValue(id, out f); sCbFails[id] = ++f;
-                sCbBackoff[id] = CbNowUs() + (long)Math.Min(300000000.0, 5000000.0 * Math.Pow(2, Math.Min(f - 1, 6)));   // 5 s doubling to 5 min
+                CbCheck k = sCbChecks[i];
+                k.Passes++;
+                Lot lot = LotManager.GetLot(k.Id);
+                int nat = CloudedNative.LotCount(Lo(k.Id), Hi(k.Id));
+                int vis = 0;
+                if (lot != null) try { vis = lot.GetObjects<GameObject>().Length; } catch (Exception) { }
+                if (lot != null && !CloudedCore.CheckReady(k.Passes, vis, nat)) continue;
+                sCbChecks.RemoveAt(i);
+                CbFinish(k, lot);
             }
-            double ms = (CbNowUs() - t0) / 1000.0;
-            if (rc == 0 || sCbFails[id] == 1)
-                DiagLine("cloudedborn: pagein lot=0x" + id.ToString("X16") + " why=" + why + " rc=" + rc + " ms=" + ms.ToString("F1") + " objects=" + count
-                    + " vanilla=" + wantN + " worth=" + worth + " vanilla-worth=" + wantW + " census=" + (rc != 0 ? "none" : (flags & 4) != 0 ? "refill" : ok ? "equal" : "differs"));
-            return rc == 0;
+        }
+
+        static void CbFinish(CbCheck k, Lot lot)
+        {
+            ulong id = k.Id;
+            uint census = 0;
+            if (lot != null)
+            {
+                // EA's post-load step (LotManager.PostLoadLot) after init, so the world file's own mailbox / trash can are seen
+                try { lot.EnsureLotObjects(); lot.UpdateVirtualResidentialSlots(); lot.UpdateCachedValues(true); lot.MakeLotMetricsDirty(); lot.RefreshObjectCaches(); CbMailboxFixup(lot); }
+                catch (Exception x) { DiagLine("cloudedborn: recompute lot=0x" + id.ToString("X16") + " threw " + x.GetType().Name); }
+                census = CbCensus(lot);
+            }
+            int count = CloudedNative.LotCount(Lo(id), Hi(id));
+            uint worth = CbWorth(id);
+            bool refill = (k.Flags & 4) != 0;
+            bool ok = refill || (count == (int)k.N && census == k.C && worth == k.W);
+            int rc = k.Rc == -21 && ok && !refill ? 0 : k.Rc;
+            int[] c = PatchCounters();
+            if (rc == 0) { c[1953]++; if (refill) c[1955]++; if (!ok) c[1959]++; }
+            else c[1954]++;
+            if (!ok && lot != null) DiagLine("cloudedborn: differs lot=0x" + id.ToString("X16") + " rc=" + rc + " objects=" + count + "/" + k.N + " census " + census.ToString("x8") + "/" + k.C.ToString("x8")
+                + " worth " + worth + "/" + k.W + " classes " + CloudedCore.ClassList(CbClasses(lot)));
+            DiagLine("cloudedborn: pagein lot=0x" + id.ToString("X16") + " why=" + k.Why + " rc=" + rc + " ms=" + k.Ms.ToString("F1") + " passes=" + k.Passes + " objects=" + count
+                + " vanilla=" + k.N + " worth=" + worth + " vanilla-worth=" + k.W + " census=" + (rc != 0 ? "none" : refill ? "refill" : ok ? "equal" : "differs"));
         }
 
         static long CbNowUs() { uint u = SrcNowUs(); sCbNow += unchecked(u - sCbLastUs); sCbLastUs = u; return sCbNow; }
@@ -409,7 +441,9 @@ namespace Ts3Fixes
         static void CbStep(double tickMs)
         {
             int n = CbCount();
-            if (n <= 0 || GameStates.IsTravelling || GameStates.IsWorldShuttingDown || GameStates.IsGameShuttingDown) return;
+            if (GameStates.IsTravelling || GameStates.IsWorldShuttingDown || GameStates.IsGameShuttingDown) return;
+            if (sCbChecks.Count > 0) CbRunChecks();   // also after the last born lot is in
+            if (n <= 0) return;
             CbClock();
             if (GameStates.IsEditTownState) { CbPageAll("edit town", false, null); return; }
             if (GameStates.IsPlayFlowState) { CbPageAll("play flow", true, null); return; }
@@ -481,9 +515,11 @@ namespace Ts3Fixes
                 return "cloudedborn: npcpick lot " + (l == null ? "none" : "0x" + l.LotId.ToString("X16")) + " forced " + (PatchCounters()[1956] - before) + " left " + CbCount();
             }
             if (op == "roundtrip") return CbRoundTrip();
+            // harness: a repro's first game must be a first visit (the mark); a skip list from an earlier job would make it a born game
+            if (op == "clean") return "cloudedborn: clean skip lists " + CloudedNative.Mark(4, 0, 0, 0, 0, 0, 0);
             int[] c = PatchCounters();
             return "cloudedborn: status left " + n + " marks " + c[1952] + " ok " + c[1953] + " failed " + c[1954] + " refills " + c[1955] + " forced " + c[1956]
-                + " manifests " + c[1957] + " unknown " + c[1958] + " differs " + c[1959] + " sitpending " + c[1960];
+                + " manifests " + c[1957] + " unknown " + c[1958] + " differs " + c[1959] + " sitpending " + c[1960] + " checks " + sCbChecks.Count;
         }
 
         // save round trip gate: every lot of the world file's skip list (vanilla first-visit count + class census) that is not born

@@ -437,3 +437,37 @@ Logs: `probe-out/queue/clouded-p2-rerun5-1204-2026-12-04-{sv-clouded-p2-1048,bp-
 
 Build `ts3fixes.clouded-p2h-1204` (native unchanged `native.clouded-p2e-1204`), queue `clouded-p2-rerun6-1204` (NOT RUN, SV only). BP now
 marks 0 lots (both were ensure-only), so its repro would be hollow: dropped from rerun6 until the mark finds a BP lot.
+
+## 14. Rerun6: page-in loads, the check ran too early (2026-12-04, triage, static)
+
+Log: `probe-out/queue/clouded-p2-rerun6-1204-2026-12-04-sv-clouded-p2-1120-ts3native.log`. Status after game 1:
+`left 5 marks 0 ok 11 failed 0 refills 0 forced 10 manifests 0 unknown 0 differs 11 sitpending 0`.
+
+1. **marks 0, left 5: harness bug, a stale skip list** [verified, log + file times]. `lw\clouded\skip\Sunset_Valley.world.txt` was
+   written by rerun5 (18:50, build p2g, 16 lots) and nothing deleted it, so rerun6's game 1 read it (`clouded: born list
+   Sunset_Valley.world.txt lots=16`, `born lots 16`) and was a born game, not the first visit: `CbMark` runs only when the set is
+   empty, so no mark line and `marks 0` (the slot move to 1952-1961 is fine). `left 5` = 16 - 10 Play Flow - 1 must-load at the
+   status step, 10 s into live (the fill had not run). The list also predates p2h, which no longer marks ensure-only lots: 10 of its
+   16 lots were Mailbox + TrashcanOutside only. Fix: `CloudedBornCheck("clean")` (native `Mark(4)`: deletes every skip list) is the
+   first step of repros `clouded-born-sv` / `-bp`, at the main menu.
+2. **forced 10 is by design** (§8 decision: Play Flow pages every vacant born lot in at once, `CbPageAll("play flow")`).
+3. **census `811c9dc5` on every page-in, objects=4 vanilla=2: our bug, the check ran before script init** [log verified; mechanism
+   inferred from Atlas docs/023 §9.8.2, verified there]. `811c9dc5` is the FNV-1a offset basis, the census of an empty class list:
+   right after the native load, `Lot.GetObjects` (a native query by lot id) saw none of the lot's objects, also on the -21 lots with
+   8 and 18 native objects. The load binds the script proxies; their init (`ScriptProxy.PostLoad`: `OnLoad`, `PlaceObjectOnLot`,
+   `OnStartup`) runs in the host's next simulate pass. So `EnsureLotObjects`, called in the same script call, counted 0 mailboxes
+   and 0 trash cans and created a second pair next to the world file's own: the doubled placeholders (4 = 2 + 2, same worth). EA's
+   own `PostLoadLot` did not add any during the page-in (else the count would be 6). The worth gap of `f57b0023fe0b9190`
+   (3900/5640) and the -21 count gaps (8/27, 18/39: the mark counts after init, `OnStartup` children included) have the same
+   cause [inferred]. Fix: `CbPageIn` calls `Done` at once and queues the lot; `CbRunChecks` (each frame, also after the last born
+   lot) waits until `CloudedCore.CheckReady` (two passes and lot queries see as many objects as the native list, cap 60 passes),
+   then runs `EnsureLotObjects` + recompute and the check. The native `pagein-native ... census=` field is now always `ok`; the
+   managed `cloudedborn: pagein ... passes=N ... census=` line is the result. Self-test + mutation (`passes >= 1`) in
+   `tools/selftest/cloudedcensus`.
+4. **Open.** (a) Lot `6c11001be6105fc0` stayed 2/2 after our `EnsureLotObjects` (no pair added) [cause open]. (b) The first hooks
+   (`Lot.MoveIn`, NPC pick, `RealEstateManager.ChooseLot`, `MovingDialog.Show`) page a lot in and hand it to EA in the same call,
+   before script init: EA's predicates then see an empty lot [inferred, same mechanism]; Play Flow pages vacant lots in long before
+   a pick, but a must-be-exact fix needs the init to run first. (c) NRaas ErrorTrap logged 7 `SimDescription Removed` (Flores,
+   Curious) and 3 destroyed doors at the save; other non-clouded runs show the same kind of entries, not proven ours or EA's.
+
+Build `ts3fixes.clouded-p2i-1204` (native unchanged `native.clouded-p2e-1204`), queue `clouded-p2-rerun7-1204` (SV only: BP marks 0).

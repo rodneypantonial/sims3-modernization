@@ -143,6 +143,13 @@ static class CloudedCensusTest
         Check(CloudedCore.EnsureOnly(2, 2), "a lot of only EnsureLotObjects' objects: no gain");
         Check(!CloudedCore.EnsureOnly(3, 2), "one other object: the lot is worth a mark");
         Check(!CloudedCore.EnsureOnly(0, 0), "an empty lot is not ensure-only");
+        // docs/370 §14 rerun6: the check waits for script init (lot queries saw 0 of 2 objects in the page-in call)
+        Check(!CloudedCore.CheckReady(1, 2, 2), "the page-in pass itself is never checked (init runs in the next simulate pass)");
+        Check(!CloudedCore.CheckReady(2, 0, 2), "objects not visible to lot queries yet: wait");
+        Check(CloudedCore.CheckReady(2, 2, 2), "all objects visible after two passes: check");
+        Check(CloudedCore.CheckReady(3, 3, 2), "more visible than native (a Sim walked on): check");
+        Check(CloudedCore.CheckReady(CloudedCore.kCheckMaxPasses, 0, 2), "never visible: checked at the pass cap (logged as differs)");
+        Check(!CloudedCore.CheckReady(CloudedCore.kCheckMaxPasses - 1, 0, 2), "below the cap: still waiting");
         Check(CloudedCore.ClassList(new List<string> { "B.Tv", "A.Bed", "B.Tv" }) == "Bed,Tvx2", "class list sorted, counted, short names");
 
         Console.WriteLine(sFails == 0 ? "cloudedcensus selftest: PASS" : "cloudedcensus selftest: " + sFails + " FAIL");
