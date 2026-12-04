@@ -37,9 +37,9 @@
         "atlas 0.3.21 p1=3 loadA=5 w8192=1 rings=7 fz=3 rebase=13 oop=4 seed=2 born=4 tiles=1 paint=1 heights=1 fd=2 lr=1 built Nov 27 2026 21:21:20, TS3W.exe link stamp 0x52DEC247"
       ]
     },
-    "^atlas:script pkg=6b93b7bd ": {
+    "^atlas:script pkg=8c529c76 ": {
       "match": [
-        "atlas:script pkg=6b93b7bd (script half 37)"
+        "atlas:script pkg=8c529c76 (script half loadA-5)"
       ],
       "noMatch": [
         "atlas:script pkg=3ebc2ddb (script half 36)"
@@ -137,10 +137,11 @@
         "atlas:rebase RESULT PASS slide step (-256, 0) slots 1234 (S-set; R-set handed to the main thread)"
       ]
     },
-    "^atlas:rebase hub: RESULT PASS rebase slide -?\\d+ -?\\d+, script half: shifted \\d+ of \\d+ recorded holders, .*, parked Sims: restored \\d+, skipped 0, still parked \\d+ \\(total parked \\d+\\), parked objects: (none|restored \\d+, skipped \\d+, still parked \\d+ \\(total parked \\d+\\)), black layer off$": {
+    "^atlas:rebase hub: RESULT PASS rebase slide -?\\d+ -?\\d+, script half: shifted \\d+ of \\d+ recorded holders, .*, parked Sims: restored \\d+, skipped 0, still parked \\d+ \\(total parked \\d+\\), parked objects: (none|restored \\d+( \\(\\d+ moved to their tile-local record\\))?, skipped \\d+, still parked \\d+ \\(total parked \\d+\\)), black layer off$": {
       "match": [
         "atlas:rebase hub: RESULT PASS rebase slide -256 0, script half: shifted 12 of 12 recorded holders, page-in: none entered, parked Sims: restored 0, skipped 0, still parked 1 (total parked 1), parked objects: restored 0, skipped 0, still parked 37 (total parked 37), black layer off",
-        "atlas:rebase hub: RESULT PASS rebase slide -256 0, script half: shifted 12 of 12 recorded holders, page-in: none entered, parked Sims: restored 0, skipped 0, still parked 0 (total parked 0), parked objects: none, black layer off"
+        "atlas:rebase hub: RESULT PASS rebase slide -256 0, script half: shifted 12 of 12 recorded holders, page-in: none entered, parked Sims: restored 0, skipped 0, still parked 0 (total parked 0), parked objects: none, black layer off",
+        "atlas:rebase hub: RESULT PASS rebase slide -256 0, script half: shifted 12 of 12 recorded holders, page-in: none entered, parked Sims: restored 0, skipped 0, still parked 0 (total parked 0), parked objects: restored 30 (7 moved to their tile-local record), skipped 0, still parked 5 (total parked 35), black layer off"
       ],
       "noMatch": [
         "atlas:rebase hub: RESULT PASS rebase slide -256 0, script half: shifted 12 of 12 recorded holders, page-in: none entered, parked Sims: restored 0, skipped 1, still parked 1 (total parked 1), parked objects: none, black layer off",
@@ -232,14 +233,6 @@
       ],
       "noMatch": [
         "atlas:icalls rebase: 9 registered 4210 ms after start of wait (domain 0x0A1B2C3D), group 5 flag set"
-      ]
-    },
-    "^atlas: world script load: .* threw": {
-      "match": [
-        "atlas: world script load: rebase boot threw NullReferenceException: Object reference not set to an instance of an object"
-      ],
-      "noMatch": [
-        "atlas: world script load: rebase boot ok"
       ]
     },
     "^atlas:script init failed: ": {
@@ -377,13 +370,13 @@
         "atlas:rebase routing: whole-graph rebuild pending (RW+0x97C): the slide runs EA's rebuild first"
       ]
     },
-    "^p1 in: shift: page frame \\(0, 0\\), window \\(-?[1-9]\\d*, -?\\d+\\): \\d+ objects moved, 0 inexact left in place$": {
+    "^p1 in: shift: page frame \\(0, 0\\), window \\(-?[1-9]\\d*, -?\\d+\\): \\d+ objects moved \\(0 rounded to the nearest float\\)$": {
       "match": [
-        "p1 in: shift: page frame (0, 0), window (-256, 0): 41 objects moved, 0 inexact left in place"
+        "p1 in: shift: page frame (0, 0), window (-256, 0): 41 objects moved (0 rounded to the nearest float)"
       ],
       "noMatch": [
-        "p1 in: shift: page frame (0, 0), window (0, 0): 0 objects moved, 0 inexact left in place",
-        "p1 in: shift: page frame (0, 0), window (-256, 0): 41 objects moved, 2 inexact left in place"
+        "p1 in: shift: page frame (0, 0), window (0, 0): 0 objects moved (0 rounded to the nearest float)",
+        "p1 in: shift: page frame (0, 0), window (-256, 0): 41 objects moved (2 rounded to the nearest float)"
       ]
     },
     "^p1 in: shift: object list not readable ": {
@@ -445,9 +438,10 @@
         "atlas:rebase precheck slide: dropped column items 37, unmapped holders 1: 4 ponds: lookup +0x8C..+0x9C / +0xB8 and the terrain registration"
       ]
     },
-    "^atlas:rebase hub: RESULT PASS rebase slide 256 0, .*, parked objects: restored [1-9]\\d*, skipped 0, still parked 0 \\(total parked [1-9]\\d*\\), black layer off$": {
+    "^atlas:rebase hub: RESULT PASS rebase slide 256 0, .*, parked objects: restored [1-9]\\d*( \\(\\d+ moved to their tile-local record\\))?, skipped 0, still parked 0 \\(total parked [1-9]\\d*\\), black layer off$": {
       "match": [
-        "atlas:rebase hub: RESULT PASS rebase slide 256 0, script half: shifted 12 of 12 recorded holders, page-in: none entered, parked Sims: restored 0, skipped 0, still parked 0 (total parked 0), parked objects: restored 37, skipped 0, still parked 0 (total parked 37), black layer off"
+        "atlas:rebase hub: RESULT PASS rebase slide 256 0, script half: shifted 12 of 12 recorded holders, page-in: none entered, parked Sims: restored 0, skipped 0, still parked 0 (total parked 0), parked objects: restored 37, skipped 0, still parked 0 (total parked 37), black layer off",
+        "atlas:rebase hub: RESULT PASS rebase slide 256 0, script half: shifted 12 of 12 recorded holders, page-in: none entered, parked Sims: restored 0, skipped 0, still parked 0 (total parked 0), parked objects: restored 37 (5 moved to their tile-local record), skipped 0, still parked 0 (total parked 37), black layer off"
       ],
       "noMatch": [
         "atlas:rebase hub: RESULT PASS rebase slide 256 0, script half: shifted 12 of 12 recorded holders, page-in: none entered, parked Sims: restored 0, skipped 0, still parked 0 (total parked 0), parked objects: restored 0, skipped 0, still parked 37 (total parked 37), black layer off",
@@ -605,6 +599,26 @@
       "noMatch": [
         "atlas:rebase Rd statics: native init reader PASS on its probe class: before its initializer 0, after 1"
       ]
+    },
+    "^atlas:selfscope (meta FAIL |\\S+ LEAK)": {
+      "match": [
+        "atlas:selfscope rebase LEAK: the self-check left changed (restored now) g_forceFb",
+        "atlas:selfscope meta FAIL every self-check export ran"
+      ],
+      "noMatch": [
+        "atlas:selfscope meta: PASS (6 checks, 0 failed; 15 self-checks ran, 912 guarded globals, 535 driven restores, 0 leaks)",
+        "atlas:rebase self-check: PASS (935 checks, 0 failed)"
+      ]
+    },
+    "^atlas:rebase self-check: FAIL ": {
+      "match": [
+        "atlas:rebase self-check: FAIL the ini HoldFallback / ForceFallback were not restored",
+        "atlas:rebase self-check: FAIL self-check leaves live state as the ini set it"
+      ],
+      "noMatch": [
+        "atlas:rebase self-check: PASS (935 checks, 0 failed)",
+        "atlas:rebase self-check run 4: HoldFallback=1 ForceFallback=3 (a fallback job's ini)"
+      ]
     }
   },
   "jobs": [
@@ -621,7 +635,7 @@
       "asi": "game-copy/ts3native.asi.m1203n",
       "iniBase": "game-copy/ts3native.ini.m1203n",
       "fixesPackage": "game-copy/ts3fixes.package.m1203n",
-      "modSet": "game-copy/mod-sets/atlas-main-1204e",
+      "modSet": "game-copy/mod-sets/atlas-main-1204f",
       "rewind": false,
       "noiseCheck": false,
       "scriptErrorsMax": 0,
@@ -630,15 +644,15 @@
         "IlPatch.Enabled": 1,
         "IlPatch.ilp_tuneisolate": 1
       },
-      "pinReason": "Repinned 2026-12-04 (boundless-atlas main a765121: PR #59 unread statics RB_VERSION 19, PR #63 straddling objects, PR #56 pass-cull fix): asi game-copy/atlas-main-1204e/atlas.asi sha256 9104d258 with its own script half, mod set atlas-main-1204e (package sha256 9dfa8f0c, pkg=6b93b7bd, script half rebase-5, p1=3 loadA=5, rebase=19); the asi and package ship together. Version read-backs now p1=3 loadA=5 rebase=19, pkg=6b93b7bd, native version 19; slide jobs also require the statics read (unread 0 in 0 types) and the native init reader PASS and forbid the type-initializers-in-slide MISMATCH and reader FAIL. The s3 m1203n pins are unchanged. Before: Repinned 2026-12-04 (HoldFallback self-check restore): asi game-copy/atlas-knowncases4-1204/atlas.asi sha256 1b97ad46 (722a144 + cherry-pick of boundless-atlas PR #53 d16cad1, branch bugfix/kc4-holdfb-restore-1204 b7de333: SelfCheckHoldFallback ended with ForceFallback=0, so the ini ForceFallback=1 never reached the game (gate line ForceFallback=0 in atlas-knowncases-rerun-1204 atlas-kc-forcefallback-sv), and its fake off-main SplitTick left R from sim 1 in every live cost classes and split R done line); native only, script half and mod set atlas-rdclass-1204 (pkg=65bc969f) unchanged. Before: Repinned 2026-12-04 (R from sim fix): asi game-copy/atlas-knowncases3-1204/atlas.asi sha256 8c7c7ac4 (53ffe23 + cherry-pick of boundless-atlas PR #39 c72f869, branch bugfix/kc3-rfromsim-1204 722a144: the startup self-check left 2 fake off-main SplitTick calls in the R from sim counter, which failed the from sim 0 rules in atlas-splitrender-rerun2-1204). Before: Repinned 2026-12-04 (self-check fix): asi game-copy/atlas-knowncases3-1204/atlas.asi sha256 54027213 (boundless-atlas dec7ebe + PR #36 self-check fix 53ffe23; mod set atlas-knowncases-1204 unchanged); the old asi SKIPped rebase under SplitRender=1 (startup self-check T failed). Before: Pinned 2026-12-04 to boundless-atlas main dec7ebe (PR #25, feature/slide-known-cases-1204) (docs/022 §8.8.27..§8.8.37): asi game-copy/atlas-knowncases3-1204/atlas.asi, script half mod set atlas-knowncases-1204; sha256 60b07a7c (rebase self-check, RB_VERSION 14), package a1fcbfc0 (pkg=65bc969f).",
+      "pinReason": "Repinned 2026-12-04 (boundless-atlas main 430820d, 1204f: PR #65 SelfCheckScope, PR #67 MW tracker on top of a765121): asi game-copy/atlas-main-1204f/atlas.asi sha256 49448b15 with its own script half, mod set atlas-main-1204f (package sha256 60637624, pkg=8c529c76, script half rebase-5, p1=3 loadA=5, rebase=19, native version 19); the asi and package ship together. PR #65: with ForceFallback or HoldFallback in the ini the startup self-check no longer fails \"double shift\", so rebase stands down in no ForceFallback job (the 1204e asi did); the start line and every read-back version are unchanged, only pkg moved. New forbids: atlas:selfscope LEAK / meta FAIL lines and the rebase self-check FAIL line (a self-check leak shows in the game log as selfscope LEAK plus SKIP self-check failed). The selfscope meta PASS line is written only by rundll32 AtlasSelfCheckScope (asi-selfcheck.ts), not at game start, so it has no require. Stale-rule audit against the source at 430820d (the RB 14 to 17 gap): \"p1 in: shift\" now ends \"(N rounded to the nearest float)\" (was \"N inexact left in place\"); \"parked objects: restored N\" may carry \" (M moved to their tile-local record)\"; \"atlas: world script load\" no longer exists in the source (rule dropped, atlas:script init failed stays). Before: Repinned 2026-12-04 (boundless-atlas main a765121: PR #59 unread statics RB_VERSION 19, PR #63 straddling objects, PR #56 pass-cull fix): asi game-copy/atlas-main-1204e/atlas.asi sha256 9104d258 with its own script half, mod set atlas-main-1204e (package sha256 9dfa8f0c, pkg=6b93b7bd, script half rebase-5, p1=3 loadA=5, rebase=19); the asi and package ship together. Version read-backs now p1=3 loadA=5 rebase=19, pkg=6b93b7bd, native version 19; slide jobs also require the statics read (unread 0 in 0 types) and the native init reader PASS and forbid the type-initializers-in-slide MISMATCH and reader FAIL. The s3 m1203n pins are unchanged. Before: Repinned 2026-12-04 (HoldFallback self-check restore): asi game-copy/atlas-knowncases4-1204/atlas.asi sha256 1b97ad46 (722a144 + cherry-pick of boundless-atlas PR #53 d16cad1, branch bugfix/kc4-holdfb-restore-1204 b7de333: SelfCheckHoldFallback ended with ForceFallback=0, so the ini ForceFallback=1 never reached the game (gate line ForceFallback=0 in atlas-knowncases-rerun-1204 atlas-kc-forcefallback-sv), and its fake off-main SplitTick left R from sim 1 in every live cost classes and split R done line); native only, script half and mod set atlas-rdclass-1204 (pkg=65bc969f) unchanged. Before: Repinned 2026-12-04 (R from sim fix): asi game-copy/atlas-knowncases3-1204/atlas.asi sha256 8c7c7ac4 (53ffe23 + cherry-pick of boundless-atlas PR #39 c72f869, branch bugfix/kc3-rfromsim-1204 722a144: the startup self-check left 2 fake off-main SplitTick calls in the R from sim counter, which failed the from sim 0 rules in atlas-splitrender-rerun2-1204). Before: Repinned 2026-12-04 (self-check fix): asi game-copy/atlas-knowncases3-1204/atlas.asi sha256 54027213 (boundless-atlas dec7ebe + PR #36 self-check fix 53ffe23; mod set atlas-knowncases-1204 unchanged); the old asi SKIPped rebase under SplitRender=1 (startup self-check T failed). Before: Pinned 2026-12-04 to boundless-atlas main dec7ebe (PR #25, feature/slide-known-cases-1204) (docs/022 §8.8.27..§8.8.37): asi game-copy/atlas-knowncases3-1204/atlas.asi, script half mod set atlas-knowncases-1204; sha256 60b07a7c (rebase self-check, RB_VERSION 14), package a1fcbfc0 (pkg=65bc969f).",
       "save": "menu",
       "gameArgs": [
         "-disablestoryprogression"
       ],
       "timeoutMin": 45,
       "extraAsi": {
-        "asi": "game-copy/atlas-main-1204e/atlas.asi",
-        "sha256": "9104d258f62a37c188cf0568709682df388b99d52f0e64e6f88801c63970c394",
+        "asi": "game-copy/atlas-main-1204f/atlas.asi",
+        "sha256": "49448b15de53488f361a59b75ca0d02b63a751c7647095ad5c3d26d972098437",
         "ini": {
           "WorldSize.PhysicsRootM": 0,
           "PagedLots.Probe": 1,
@@ -671,7 +685,7 @@
         },
         "logRequire": {
           "^atlas 0\\.3\\.21 p1=3 loadA=5 w8192=1 rings=7 fz=3 rebase=19 oop=4 seed=2 born=4 tiles=1 paint=1 heights=1 fd=2 lr=1 built .*, TS3W\\.exe link stamp 0x[0-9A-F]{8}$": 1,
-          "^atlas:script pkg=6b93b7bd ": 1,
+          "^atlas:script pkg=8c529c76 ": 1,
           "^atlas:rebase script half ready \\(rebase-5\\), native version 19$": 1,
           "^atlas:rebase on \\(Enable=1, SliceMs=8, FallbackMs=200, Verbose=0\\), version \\d+, shape (\\d+)/\\1, \\d+ internal calls registered$": 1,
           "^atlas:rebase self-check: PASS \\(\\d+ checks, 0 failed\\)$": 1,
@@ -683,7 +697,7 @@
           "^atlas:rebase P3: load hook 0xC6CF80 on; G map sites 13/13 \\(GridKeys=1\\); R-7 key sites 7/7 match \\(CellKeys=1\\); InferredSlots=1$": 1,
           "^atlas:rebase hub: slide check: window x .*, Sims in the dropped column \\d+ \\(household scope 0\\), position unreadable 0, paging on$": 2,
           "^atlas:rebase RESULT PASS slide step \\(-?\\d+, -?\\d+\\) slots [1-9]\\d* \\(S-set; R-set done on the main thread\\)$": 2,
-          "^atlas:rebase hub: RESULT PASS rebase slide -?\\d+ -?\\d+, script half: shifted \\d+ of \\d+ recorded holders, .*, parked Sims: restored \\d+, skipped 0, still parked \\d+ \\(total parked \\d+\\), parked objects: (none|restored \\d+, skipped \\d+, still parked \\d+ \\(total parked \\d+\\)), black layer off$": 2,
+          "^atlas:rebase hub: RESULT PASS rebase slide -?\\d+ -?\\d+, script half: shifted \\d+ of \\d+ recorded holders, .*, parked Sims: restored \\d+, skipped 0, still parked \\d+ \\(total parked \\d+\\), parked objects: (none|restored \\d+( \\(\\d+ moved to their tile-local record\\))?, skipped \\d+, still parked \\d+ \\(total parked \\d+\\)), black layer off$": 2,
           "^atlas:rebase split R done: ok, models \\d+ \\(in view \\d+, frustum (yes|no)\\), chunks [1-9]\\d* over [1-9]\\d* frames, .*, mismatches 0, R from sim 0$": 2,
           "^atlas:rebase hub: RESULT PASS rebase hhwatch 600: clean ticks 600, dirty 0$": 1,
           "^atlas:rebase hub: slide check: window x .*, Sims in the dropped column [1-9]\\d* \\(household scope 0\\), ": 1,
@@ -698,7 +712,6 @@
           "^atlas:rebase (hub: )?RESULT FAIL ": 0,
           "^atlas:rebase (SKIP|off) ": 0,
           "^atlas:icalls rebase SKIP ": 0,
-          "^atlas: world script load: .* threw": 0,
           "^atlas:script init failed: ": 0,
           "^atlas:rebase P3: .*, off: shape\\)": 0,
           "^atlas:rebase hub: (smaller step|waiting: household Sim|park: )": 0,
@@ -707,7 +720,9 @@
           "^atlas:rebase hold fallback: ": 0,
           "^atlas:rebase RESULT REFUSED (dropped-column-occupied|one-way-unmapped): ": 0,
           "MISMATCH statics: type initializers run inside the slide": 0,
-          "Rd statics: native init reader FAIL": 0
+          "Rd statics: native init reader FAIL": 0,
+          "^atlas:selfscope (meta FAIL |\\S+ LEAK)": 0,
+          "^atlas:rebase self-check: FAIL ": 0
         }
       },
       "run": {
@@ -735,7 +750,7 @@
       "asi": "game-copy/ts3native.asi.m1203n",
       "iniBase": "game-copy/ts3native.ini.m1203n",
       "fixesPackage": "game-copy/ts3fixes.package.m1203n",
-      "modSet": "game-copy/mod-sets/atlas-main-1204e",
+      "modSet": "game-copy/mod-sets/atlas-main-1204f",
       "rewind": false,
       "noiseCheck": false,
       "scriptErrorsMax": 0,
@@ -744,15 +759,15 @@
         "IlPatch.Enabled": 1,
         "IlPatch.ilp_tuneisolate": 1
       },
-      "pinReason": "Repinned 2026-12-04 (boundless-atlas main a765121: PR #59 unread statics RB_VERSION 19, PR #63 straddling objects, PR #56 pass-cull fix): asi game-copy/atlas-main-1204e/atlas.asi sha256 9104d258 with its own script half, mod set atlas-main-1204e (package sha256 9dfa8f0c, pkg=6b93b7bd, script half rebase-5, p1=3 loadA=5, rebase=19); the asi and package ship together. Version read-backs now p1=3 loadA=5 rebase=19, pkg=6b93b7bd, native version 19; slide jobs also require the statics read (unread 0 in 0 types) and the native init reader PASS and forbid the type-initializers-in-slide MISMATCH and reader FAIL. The s3 m1203n pins are unchanged. Before: Repinned 2026-12-04 (HoldFallback self-check restore): asi game-copy/atlas-knowncases4-1204/atlas.asi sha256 1b97ad46 (722a144 + cherry-pick of boundless-atlas PR #53 d16cad1, branch bugfix/kc4-holdfb-restore-1204 b7de333: SelfCheckHoldFallback ended with ForceFallback=0, so the ini ForceFallback=1 never reached the game (gate line ForceFallback=0 in atlas-knowncases-rerun-1204 atlas-kc-forcefallback-sv), and its fake off-main SplitTick left R from sim 1 in every live cost classes and split R done line); native only, script half and mod set atlas-rdclass-1204 (pkg=65bc969f) unchanged. Before: Repinned 2026-12-04 (R from sim fix): asi game-copy/atlas-knowncases3-1204/atlas.asi sha256 8c7c7ac4 (53ffe23 + cherry-pick of boundless-atlas PR #39 c72f869, branch bugfix/kc3-rfromsim-1204 722a144: the startup self-check left 2 fake off-main SplitTick calls in the R from sim counter, which failed the from sim 0 rules in atlas-splitrender-rerun2-1204). Before: Repinned 2026-12-04 (self-check fix): asi game-copy/atlas-knowncases3-1204/atlas.asi sha256 54027213 (boundless-atlas dec7ebe + PR #36 self-check fix 53ffe23; mod set atlas-knowncases-1204 unchanged); the old asi SKIPped rebase under SplitRender=1 (startup self-check T failed). Before: Pinned 2026-12-04 to boundless-atlas main dec7ebe (PR #25, feature/slide-known-cases-1204) (docs/022 §8.8.27..§8.8.37): asi game-copy/atlas-knowncases3-1204/atlas.asi, script half mod set atlas-knowncases-1204; sha256 60b07a7c (rebase self-check, RB_VERSION 14), package a1fcbfc0 (pkg=65bc969f).",
+      "pinReason": "Repinned 2026-12-04 (boundless-atlas main 430820d, 1204f: PR #65 SelfCheckScope, PR #67 MW tracker on top of a765121): asi game-copy/atlas-main-1204f/atlas.asi sha256 49448b15 with its own script half, mod set atlas-main-1204f (package sha256 60637624, pkg=8c529c76, script half rebase-5, p1=3 loadA=5, rebase=19, native version 19); the asi and package ship together. PR #65: with ForceFallback or HoldFallback in the ini the startup self-check no longer fails \"double shift\", so rebase stands down in no ForceFallback job (the 1204e asi did); the start line and every read-back version are unchanged, only pkg moved. New forbids: atlas:selfscope LEAK / meta FAIL lines and the rebase self-check FAIL line (a self-check leak shows in the game log as selfscope LEAK plus SKIP self-check failed). The selfscope meta PASS line is written only by rundll32 AtlasSelfCheckScope (asi-selfcheck.ts), not at game start, so it has no require. Stale-rule audit against the source at 430820d (the RB 14 to 17 gap): \"p1 in: shift\" now ends \"(N rounded to the nearest float)\" (was \"N inexact left in place\"); \"parked objects: restored N\" may carry \" (M moved to their tile-local record)\"; \"atlas: world script load\" no longer exists in the source (rule dropped, atlas:script init failed stays). Before: Repinned 2026-12-04 (boundless-atlas main a765121: PR #59 unread statics RB_VERSION 19, PR #63 straddling objects, PR #56 pass-cull fix): asi game-copy/atlas-main-1204e/atlas.asi sha256 9104d258 with its own script half, mod set atlas-main-1204e (package sha256 9dfa8f0c, pkg=6b93b7bd, script half rebase-5, p1=3 loadA=5, rebase=19); the asi and package ship together. Version read-backs now p1=3 loadA=5 rebase=19, pkg=6b93b7bd, native version 19; slide jobs also require the statics read (unread 0 in 0 types) and the native init reader PASS and forbid the type-initializers-in-slide MISMATCH and reader FAIL. The s3 m1203n pins are unchanged. Before: Repinned 2026-12-04 (HoldFallback self-check restore): asi game-copy/atlas-knowncases4-1204/atlas.asi sha256 1b97ad46 (722a144 + cherry-pick of boundless-atlas PR #53 d16cad1, branch bugfix/kc4-holdfb-restore-1204 b7de333: SelfCheckHoldFallback ended with ForceFallback=0, so the ini ForceFallback=1 never reached the game (gate line ForceFallback=0 in atlas-knowncases-rerun-1204 atlas-kc-forcefallback-sv), and its fake off-main SplitTick left R from sim 1 in every live cost classes and split R done line); native only, script half and mod set atlas-rdclass-1204 (pkg=65bc969f) unchanged. Before: Repinned 2026-12-04 (R from sim fix): asi game-copy/atlas-knowncases3-1204/atlas.asi sha256 8c7c7ac4 (53ffe23 + cherry-pick of boundless-atlas PR #39 c72f869, branch bugfix/kc3-rfromsim-1204 722a144: the startup self-check left 2 fake off-main SplitTick calls in the R from sim counter, which failed the from sim 0 rules in atlas-splitrender-rerun2-1204). Before: Repinned 2026-12-04 (self-check fix): asi game-copy/atlas-knowncases3-1204/atlas.asi sha256 54027213 (boundless-atlas dec7ebe + PR #36 self-check fix 53ffe23; mod set atlas-knowncases-1204 unchanged); the old asi SKIPped rebase under SplitRender=1 (startup self-check T failed). Before: Pinned 2026-12-04 to boundless-atlas main dec7ebe (PR #25, feature/slide-known-cases-1204) (docs/022 §8.8.27..§8.8.37): asi game-copy/atlas-knowncases3-1204/atlas.asi, script half mod set atlas-knowncases-1204; sha256 60b07a7c (rebase self-check, RB_VERSION 14), package a1fcbfc0 (pkg=65bc969f).",
       "save": "menu",
       "gameArgs": [
         "-disablestoryprogression"
       ],
       "timeoutMin": 45,
       "extraAsi": {
-        "asi": "game-copy/atlas-main-1204e/atlas.asi",
-        "sha256": "9104d258f62a37c188cf0568709682df388b99d52f0e64e6f88801c63970c394",
+        "asi": "game-copy/atlas-main-1204f/atlas.asi",
+        "sha256": "49448b15de53488f361a59b75ca0d02b63a751c7647095ad5c3d26d972098437",
         "ini": {
           "WorldSize.PhysicsRootM": 0,
           "PagedLots.Probe": 1,
@@ -785,7 +800,7 @@
         },
         "logRequire": {
           "^atlas 0\\.3\\.21 p1=3 loadA=5 w8192=1 rings=7 fz=3 rebase=19 oop=4 seed=2 born=4 tiles=1 paint=1 heights=1 fd=2 lr=1 built .*, TS3W\\.exe link stamp 0x[0-9A-F]{8}$": 1,
-          "^atlas:script pkg=6b93b7bd ": 1,
+          "^atlas:script pkg=8c529c76 ": 1,
           "^atlas:rebase script half ready \\(rebase-5\\), native version 19$": 1,
           "^atlas:rebase on \\(Enable=1, SliceMs=8, FallbackMs=200, Verbose=0\\), version \\d+, shape (\\d+)/\\1, \\d+ internal calls registered$": 1,
           "^atlas:rebase self-check: PASS \\(\\d+ checks, 0 failed\\)$": 1,
@@ -797,7 +812,7 @@
           "^atlas:rebase P3: load hook 0xC6CF80 on; G map sites 13/13 \\(GridKeys=1\\); R-7 key sites 7/7 match \\(CellKeys=1\\); InferredSlots=1$": 1,
           "^atlas:rebase hub: slide check: window x .*, Sims in the dropped column \\d+ \\(household scope 0\\), position unreadable 0, paging on$": 2,
           "^atlas:rebase RESULT PASS slide step \\(-?\\d+, -?\\d+\\) slots [1-9]\\d* \\(S-set; R-set done on the main thread\\)$": 2,
-          "^atlas:rebase hub: RESULT PASS rebase slide -?\\d+ -?\\d+, script half: shifted \\d+ of \\d+ recorded holders, .*, parked Sims: restored \\d+, skipped 0, still parked \\d+ \\(total parked \\d+\\), parked objects: (none|restored \\d+, skipped \\d+, still parked \\d+ \\(total parked \\d+\\)), black layer off$": 2,
+          "^atlas:rebase hub: RESULT PASS rebase slide -?\\d+ -?\\d+, script half: shifted \\d+ of \\d+ recorded holders, .*, parked Sims: restored \\d+, skipped 0, still parked \\d+ \\(total parked \\d+\\), parked objects: (none|restored \\d+( \\(\\d+ moved to their tile-local record\\))?, skipped \\d+, still parked \\d+ \\(total parked \\d+\\)), black layer off$": 2,
           "^atlas:rebase split R done: ok, models \\d+ \\(in view \\d+, frustum (yes|no)\\), chunks [1-9]\\d* over [1-9]\\d* frames, .*, mismatches 0, R from sim 0$": 2,
           "^atlas:rebase hub: RESULT PASS rebase hhwatch 600: clean ticks 600, dirty 0$": 1,
           "^atlas:rebase precheck slide P3: .*; G keys on, in the dropped column \\(erased in pass Rt\\): (shoreline [1-9]|.*blocked [1-9])": 1,
@@ -811,7 +826,6 @@
           "^atlas:rebase (hub: )?RESULT FAIL ": 0,
           "^atlas:rebase (SKIP|off) ": 0,
           "^atlas:icalls rebase SKIP ": 0,
-          "^atlas: world script load: .* threw": 0,
           "^atlas:script init failed: ": 0,
           "^atlas:rebase P3: .*, off: shape\\)": 0,
           "^atlas:rebase hub: (smaller step|waiting: household Sim|park: )": 0,
@@ -822,7 +836,9 @@
           "^atlas:rebase precheck slide P3: .*, map shape BAD$": 0,
           "^atlas:rebase rollback: G entries ": 0,
           "MISMATCH statics: type initializers run inside the slide": 0,
-          "Rd statics: native init reader FAIL": 0
+          "Rd statics: native init reader FAIL": 0,
+          "^atlas:selfscope (meta FAIL |\\S+ LEAK)": 0,
+          "^atlas:rebase self-check: FAIL ": 0
         }
       },
       "run": {
@@ -850,7 +866,7 @@
       "asi": "game-copy/ts3native.asi.m1203n",
       "iniBase": "game-copy/ts3native.ini.m1203n",
       "fixesPackage": "game-copy/ts3fixes.package.m1203n",
-      "modSet": "game-copy/mod-sets/atlas-main-1204e",
+      "modSet": "game-copy/mod-sets/atlas-main-1204f",
       "rewind": false,
       "noiseCheck": false,
       "scriptErrorsMax": 0,
@@ -859,15 +875,15 @@
         "IlPatch.Enabled": 1,
         "IlPatch.ilp_tuneisolate": 1
       },
-      "pinReason": "Repinned 2026-12-04 (boundless-atlas main a765121: PR #59 unread statics RB_VERSION 19, PR #63 straddling objects, PR #56 pass-cull fix): asi game-copy/atlas-main-1204e/atlas.asi sha256 9104d258 with its own script half, mod set atlas-main-1204e (package sha256 9dfa8f0c, pkg=6b93b7bd, script half rebase-5, p1=3 loadA=5, rebase=19); the asi and package ship together. Version read-backs now p1=3 loadA=5 rebase=19, pkg=6b93b7bd, native version 19; slide jobs also require the statics read (unread 0 in 0 types) and the native init reader PASS and forbid the type-initializers-in-slide MISMATCH and reader FAIL. The s3 m1203n pins are unchanged. Before: Repinned 2026-12-04 (HoldFallback self-check restore): asi game-copy/atlas-knowncases4-1204/atlas.asi sha256 1b97ad46 (722a144 + cherry-pick of boundless-atlas PR #53 d16cad1, branch bugfix/kc4-holdfb-restore-1204 b7de333: SelfCheckHoldFallback ended with ForceFallback=0, so the ini ForceFallback=1 never reached the game (gate line ForceFallback=0 in atlas-knowncases-rerun-1204 atlas-kc-forcefallback-sv), and its fake off-main SplitTick left R from sim 1 in every live cost classes and split R done line); native only, script half and mod set atlas-rdclass-1204 (pkg=65bc969f) unchanged. Before: Repinned 2026-12-04 (R from sim fix): asi game-copy/atlas-knowncases3-1204/atlas.asi sha256 8c7c7ac4 (53ffe23 + cherry-pick of boundless-atlas PR #39 c72f869, branch bugfix/kc3-rfromsim-1204 722a144: the startup self-check left 2 fake off-main SplitTick calls in the R from sim counter, which failed the from sim 0 rules in atlas-splitrender-rerun2-1204). Before: Repinned 2026-12-04 (self-check fix): asi game-copy/atlas-knowncases3-1204/atlas.asi sha256 54027213 (boundless-atlas dec7ebe + PR #36 self-check fix 53ffe23; mod set atlas-knowncases-1204 unchanged); the old asi SKIPped rebase under SplitRender=1 (startup self-check T failed). Before: Pinned 2026-12-04 to boundless-atlas main dec7ebe (PR #25, feature/slide-known-cases-1204) (docs/022 §8.8.27..§8.8.37): asi game-copy/atlas-knowncases3-1204/atlas.asi, script half mod set atlas-knowncases-1204; sha256 60b07a7c (rebase self-check, RB_VERSION 14), package a1fcbfc0 (pkg=65bc969f).",
+      "pinReason": "Repinned 2026-12-04 (boundless-atlas main 430820d, 1204f: PR #65 SelfCheckScope, PR #67 MW tracker on top of a765121): asi game-copy/atlas-main-1204f/atlas.asi sha256 49448b15 with its own script half, mod set atlas-main-1204f (package sha256 60637624, pkg=8c529c76, script half rebase-5, p1=3 loadA=5, rebase=19, native version 19); the asi and package ship together. PR #65: with ForceFallback or HoldFallback in the ini the startup self-check no longer fails \"double shift\", so rebase stands down in no ForceFallback job (the 1204e asi did); the start line and every read-back version are unchanged, only pkg moved. New forbids: atlas:selfscope LEAK / meta FAIL lines and the rebase self-check FAIL line (a self-check leak shows in the game log as selfscope LEAK plus SKIP self-check failed). The selfscope meta PASS line is written only by rundll32 AtlasSelfCheckScope (asi-selfcheck.ts), not at game start, so it has no require. Stale-rule audit against the source at 430820d (the RB 14 to 17 gap): \"p1 in: shift\" now ends \"(N rounded to the nearest float)\" (was \"N inexact left in place\"); \"parked objects: restored N\" may carry \" (M moved to their tile-local record)\"; \"atlas: world script load\" no longer exists in the source (rule dropped, atlas:script init failed stays). Before: Repinned 2026-12-04 (boundless-atlas main a765121: PR #59 unread statics RB_VERSION 19, PR #63 straddling objects, PR #56 pass-cull fix): asi game-copy/atlas-main-1204e/atlas.asi sha256 9104d258 with its own script half, mod set atlas-main-1204e (package sha256 9dfa8f0c, pkg=6b93b7bd, script half rebase-5, p1=3 loadA=5, rebase=19); the asi and package ship together. Version read-backs now p1=3 loadA=5 rebase=19, pkg=6b93b7bd, native version 19; slide jobs also require the statics read (unread 0 in 0 types) and the native init reader PASS and forbid the type-initializers-in-slide MISMATCH and reader FAIL. The s3 m1203n pins are unchanged. Before: Repinned 2026-12-04 (HoldFallback self-check restore): asi game-copy/atlas-knowncases4-1204/atlas.asi sha256 1b97ad46 (722a144 + cherry-pick of boundless-atlas PR #53 d16cad1, branch bugfix/kc4-holdfb-restore-1204 b7de333: SelfCheckHoldFallback ended with ForceFallback=0, so the ini ForceFallback=1 never reached the game (gate line ForceFallback=0 in atlas-knowncases-rerun-1204 atlas-kc-forcefallback-sv), and its fake off-main SplitTick left R from sim 1 in every live cost classes and split R done line); native only, script half and mod set atlas-rdclass-1204 (pkg=65bc969f) unchanged. Before: Repinned 2026-12-04 (R from sim fix): asi game-copy/atlas-knowncases3-1204/atlas.asi sha256 8c7c7ac4 (53ffe23 + cherry-pick of boundless-atlas PR #39 c72f869, branch bugfix/kc3-rfromsim-1204 722a144: the startup self-check left 2 fake off-main SplitTick calls in the R from sim counter, which failed the from sim 0 rules in atlas-splitrender-rerun2-1204). Before: Repinned 2026-12-04 (self-check fix): asi game-copy/atlas-knowncases3-1204/atlas.asi sha256 54027213 (boundless-atlas dec7ebe + PR #36 self-check fix 53ffe23; mod set atlas-knowncases-1204 unchanged); the old asi SKIPped rebase under SplitRender=1 (startup self-check T failed). Before: Pinned 2026-12-04 to boundless-atlas main dec7ebe (PR #25, feature/slide-known-cases-1204) (docs/022 §8.8.27..§8.8.37): asi game-copy/atlas-knowncases3-1204/atlas.asi, script half mod set atlas-knowncases-1204; sha256 60b07a7c (rebase self-check, RB_VERSION 14), package a1fcbfc0 (pkg=65bc969f).",
       "save": "menu",
       "gameArgs": [
         "-disablestoryprogression"
       ],
       "timeoutMin": 45,
       "extraAsi": {
-        "asi": "game-copy/atlas-main-1204e/atlas.asi",
-        "sha256": "9104d258f62a37c188cf0568709682df388b99d52f0e64e6f88801c63970c394",
+        "asi": "game-copy/atlas-main-1204f/atlas.asi",
+        "sha256": "49448b15de53488f361a59b75ca0d02b63a751c7647095ad5c3d26d972098437",
         "ini": {
           "WorldSize.PhysicsRootM": 0,
           "PagedLots.Probe": 1,
@@ -900,7 +916,7 @@
         },
         "logRequire": {
           "^atlas 0\\.3\\.21 p1=3 loadA=5 w8192=1 rings=7 fz=3 rebase=19 oop=4 seed=2 born=4 tiles=1 paint=1 heights=1 fd=2 lr=1 built .*, TS3W\\.exe link stamp 0x[0-9A-F]{8}$": 1,
-          "^atlas:script pkg=6b93b7bd ": 1,
+          "^atlas:script pkg=8c529c76 ": 1,
           "^atlas:rebase script half ready \\(rebase-5\\), native version 19$": 1,
           "^atlas:rebase on \\(Enable=1, SliceMs=8, FallbackMs=200, Verbose=0\\), version \\d+, shape (\\d+)/\\1, \\d+ internal calls registered$": 1,
           "^atlas:rebase self-check: PASS \\(\\d+ checks, 0 failed\\)$": 1,
@@ -912,7 +928,7 @@
           "^atlas:rebase P3: load hook 0xC6CF80 on; G map sites 13/13 \\(GridKeys=1\\); R-7 key sites 7/7 match \\(CellKeys=1\\); InferredSlots=1$": 1,
           "^atlas:rebase hub: slide check: window x .*, Sims in the dropped column \\d+ \\(household scope 0\\), position unreadable 0, paging on$": 1,
           "^atlas:rebase RESULT PASS slide step \\(-?\\d+, -?\\d+\\) slots [1-9]\\d* \\(S-set; R-set done on the main thread\\)$": 1,
-          "^atlas:rebase hub: RESULT PASS rebase slide -?\\d+ -?\\d+, script half: shifted \\d+ of \\d+ recorded holders, .*, parked Sims: restored \\d+, skipped 0, still parked \\d+ \\(total parked \\d+\\), parked objects: (none|restored \\d+, skipped \\d+, still parked \\d+ \\(total parked \\d+\\)), black layer off$": 1,
+          "^atlas:rebase hub: RESULT PASS rebase slide -?\\d+ -?\\d+, script half: shifted \\d+ of \\d+ recorded holders, .*, parked Sims: restored \\d+, skipped 0, still parked \\d+ \\(total parked \\d+\\), parked objects: (none|restored \\d+( \\(\\d+ moved to their tile-local record\\))?, skipped \\d+, still parked \\d+ \\(total parked \\d+\\)), black layer off$": 1,
           "^atlas:rebase split R done: ok, models \\d+ \\(in view \\d+, frustum (yes|no)\\), chunks [1-9]\\d* over [1-9]\\d* frames, .*, mismatches 0, R from sim 0$": 1,
           "^atlas:rebase hub: RESULT PASS rebase hhwatch 600: clean ticks 600, dirty 0$": 1,
           "^atlas:rebase routing: whole-graph rebuild pending \\(RW\\+0x97C\\): the slide runs EA's rebuild first$": 1,
@@ -926,7 +942,6 @@
           "^atlas:rebase (hub: )?RESULT FAIL ": 0,
           "^atlas:rebase (SKIP|off) ": 0,
           "^atlas:icalls rebase SKIP ": 0,
-          "^atlas: world script load: .* threw": 0,
           "^atlas:script init failed: ": 0,
           "^atlas:rebase P3: .*, off: shape\\)": 0,
           "^atlas:rebase hub: (smaller step|waiting: household Sim|park: )": 0,
@@ -936,7 +951,9 @@
           "^atlas:rebase RESULT REFUSED (routing-rebuild-pending): ": 0,
           "^atlas:rebase routing: whole-graph rebuild pending(,| but) ": 0,
           "MISMATCH statics: type initializers run inside the slide": 0,
-          "Rd statics: native init reader FAIL": 0
+          "Rd statics: native init reader FAIL": 0,
+          "^atlas:selfscope (meta FAIL |\\S+ LEAK)": 0,
+          "^atlas:rebase self-check: FAIL ": 0
         }
       },
       "run": {
@@ -964,7 +981,7 @@
       "asi": "game-copy/ts3native.asi.m1203n",
       "iniBase": "game-copy/ts3native.ini.m1203n",
       "fixesPackage": "game-copy/ts3fixes.package.m1203n",
-      "modSet": "game-copy/mod-sets/atlas-main-1204e",
+      "modSet": "game-copy/mod-sets/atlas-main-1204f",
       "rewind": false,
       "noiseCheck": false,
       "scriptErrorsMax": 0,
@@ -973,15 +990,15 @@
         "IlPatch.Enabled": 1,
         "IlPatch.ilp_tuneisolate": 1
       },
-      "pinReason": "Repinned 2026-12-04 (boundless-atlas main a765121: PR #59 unread statics RB_VERSION 19, PR #63 straddling objects, PR #56 pass-cull fix): asi game-copy/atlas-main-1204e/atlas.asi sha256 9104d258 with its own script half, mod set atlas-main-1204e (package sha256 9dfa8f0c, pkg=6b93b7bd, script half rebase-5, p1=3 loadA=5, rebase=19); the asi and package ship together. Version read-backs now p1=3 loadA=5 rebase=19, pkg=6b93b7bd, native version 19; slide jobs also require the statics read (unread 0 in 0 types) and the native init reader PASS and forbid the type-initializers-in-slide MISMATCH and reader FAIL. The s3 m1203n pins are unchanged. Before: Repinned 2026-12-04 (HoldFallback self-check restore): asi game-copy/atlas-knowncases4-1204/atlas.asi sha256 1b97ad46 (722a144 + cherry-pick of boundless-atlas PR #53 d16cad1, branch bugfix/kc4-holdfb-restore-1204 b7de333: SelfCheckHoldFallback ended with ForceFallback=0, so the ini ForceFallback=1 never reached the game (gate line ForceFallback=0 in atlas-knowncases-rerun-1204 atlas-kc-forcefallback-sv), and its fake off-main SplitTick left R from sim 1 in every live cost classes and split R done line); native only, script half and mod set atlas-rdclass-1204 (pkg=65bc969f) unchanged. Before: Repinned 2026-12-04 (R from sim fix): asi game-copy/atlas-knowncases3-1204/atlas.asi sha256 8c7c7ac4 (53ffe23 + cherry-pick of boundless-atlas PR #39 c72f869, branch bugfix/kc3-rfromsim-1204 722a144: the startup self-check left 2 fake off-main SplitTick calls in the R from sim counter, which failed the from sim 0 rules in atlas-splitrender-rerun2-1204). Before: Repinned 2026-12-04 (self-check fix): asi game-copy/atlas-knowncases3-1204/atlas.asi sha256 54027213 (boundless-atlas dec7ebe + PR #36 self-check fix 53ffe23; mod set atlas-knowncases-1204 unchanged); the old asi SKIPped rebase under SplitRender=1 (startup self-check T failed). Before: Pinned 2026-12-04 to boundless-atlas main dec7ebe (PR #25, feature/slide-known-cases-1204) (docs/022 §8.8.27..§8.8.37): asi game-copy/atlas-knowncases3-1204/atlas.asi, script half mod set atlas-knowncases-1204; sha256 60b07a7c (rebase self-check, RB_VERSION 14), package a1fcbfc0 (pkg=65bc969f).",
+      "pinReason": "Repinned 2026-12-04 (boundless-atlas main 430820d, 1204f: PR #65 SelfCheckScope, PR #67 MW tracker on top of a765121): asi game-copy/atlas-main-1204f/atlas.asi sha256 49448b15 with its own script half, mod set atlas-main-1204f (package sha256 60637624, pkg=8c529c76, script half rebase-5, p1=3 loadA=5, rebase=19, native version 19); the asi and package ship together. PR #65: with ForceFallback or HoldFallback in the ini the startup self-check no longer fails \"double shift\", so rebase stands down in no ForceFallback job (the 1204e asi did); the start line and every read-back version are unchanged, only pkg moved. New forbids: atlas:selfscope LEAK / meta FAIL lines and the rebase self-check FAIL line (a self-check leak shows in the game log as selfscope LEAK plus SKIP self-check failed). The selfscope meta PASS line is written only by rundll32 AtlasSelfCheckScope (asi-selfcheck.ts), not at game start, so it has no require. Stale-rule audit against the source at 430820d (the RB 14 to 17 gap): \"p1 in: shift\" now ends \"(N rounded to the nearest float)\" (was \"N inexact left in place\"); \"parked objects: restored N\" may carry \" (M moved to their tile-local record)\"; \"atlas: world script load\" no longer exists in the source (rule dropped, atlas:script init failed stays). Before: Repinned 2026-12-04 (boundless-atlas main a765121: PR #59 unread statics RB_VERSION 19, PR #63 straddling objects, PR #56 pass-cull fix): asi game-copy/atlas-main-1204e/atlas.asi sha256 9104d258 with its own script half, mod set atlas-main-1204e (package sha256 9dfa8f0c, pkg=6b93b7bd, script half rebase-5, p1=3 loadA=5, rebase=19); the asi and package ship together. Version read-backs now p1=3 loadA=5 rebase=19, pkg=6b93b7bd, native version 19; slide jobs also require the statics read (unread 0 in 0 types) and the native init reader PASS and forbid the type-initializers-in-slide MISMATCH and reader FAIL. The s3 m1203n pins are unchanged. Before: Repinned 2026-12-04 (HoldFallback self-check restore): asi game-copy/atlas-knowncases4-1204/atlas.asi sha256 1b97ad46 (722a144 + cherry-pick of boundless-atlas PR #53 d16cad1, branch bugfix/kc4-holdfb-restore-1204 b7de333: SelfCheckHoldFallback ended with ForceFallback=0, so the ini ForceFallback=1 never reached the game (gate line ForceFallback=0 in atlas-knowncases-rerun-1204 atlas-kc-forcefallback-sv), and its fake off-main SplitTick left R from sim 1 in every live cost classes and split R done line); native only, script half and mod set atlas-rdclass-1204 (pkg=65bc969f) unchanged. Before: Repinned 2026-12-04 (R from sim fix): asi game-copy/atlas-knowncases3-1204/atlas.asi sha256 8c7c7ac4 (53ffe23 + cherry-pick of boundless-atlas PR #39 c72f869, branch bugfix/kc3-rfromsim-1204 722a144: the startup self-check left 2 fake off-main SplitTick calls in the R from sim counter, which failed the from sim 0 rules in atlas-splitrender-rerun2-1204). Before: Repinned 2026-12-04 (self-check fix): asi game-copy/atlas-knowncases3-1204/atlas.asi sha256 54027213 (boundless-atlas dec7ebe + PR #36 self-check fix 53ffe23; mod set atlas-knowncases-1204 unchanged); the old asi SKIPped rebase under SplitRender=1 (startup self-check T failed). Before: Pinned 2026-12-04 to boundless-atlas main dec7ebe (PR #25, feature/slide-known-cases-1204) (docs/022 §8.8.27..§8.8.37): asi game-copy/atlas-knowncases3-1204/atlas.asi, script half mod set atlas-knowncases-1204; sha256 60b07a7c (rebase self-check, RB_VERSION 14), package a1fcbfc0 (pkg=65bc969f).",
       "save": "menu",
       "gameArgs": [
         "-disablestoryprogression"
       ],
       "timeoutMin": 45,
       "extraAsi": {
-        "asi": "game-copy/atlas-main-1204e/atlas.asi",
-        "sha256": "9104d258f62a37c188cf0568709682df388b99d52f0e64e6f88801c63970c394",
+        "asi": "game-copy/atlas-main-1204f/atlas.asi",
+        "sha256": "49448b15de53488f361a59b75ca0d02b63a751c7647095ad5c3d26d972098437",
         "ini": {
           "WorldSize.PhysicsRootM": 0,
           "PagedLots.Probe": 1,
@@ -1014,7 +1031,7 @@
         },
         "logRequire": {
           "^atlas 0\\.3\\.21 p1=3 loadA=5 w8192=1 rings=7 fz=3 rebase=19 oop=4 seed=2 born=4 tiles=1 paint=1 heights=1 fd=2 lr=1 built .*, TS3W\\.exe link stamp 0x[0-9A-F]{8}$": 1,
-          "^atlas:script pkg=6b93b7bd ": 1,
+          "^atlas:script pkg=8c529c76 ": 1,
           "^atlas:rebase script half ready \\(rebase-5\\), native version 19$": 1,
           "^atlas:rebase on \\(Enable=1, SliceMs=8, FallbackMs=200, Verbose=0\\), version \\d+, shape (\\d+)/\\1, \\d+ internal calls registered$": 1,
           "^atlas:rebase self-check: PASS \\(\\d+ checks, 0 failed\\)$": 1,
@@ -1026,10 +1043,10 @@
           "^atlas:rebase P3: load hook 0xC6CF80 on; G map sites 13/13 \\(GridKeys=1\\); R-7 key sites 7/7 match \\(CellKeys=1\\); InferredSlots=1$": 1,
           "^atlas:rebase hub: slide check: window x .*, Sims in the dropped column \\d+ \\(household scope 0\\), position unreadable 0, paging on$": 1,
           "^atlas:rebase RESULT PASS slide step \\(-?\\d+, -?\\d+\\) slots [1-9]\\d* \\(S-set; R-set done on the main thread\\)$": 1,
-          "^atlas:rebase hub: RESULT PASS rebase slide -?\\d+ -?\\d+, script half: shifted \\d+ of \\d+ recorded holders, .*, parked Sims: restored \\d+, skipped 0, still parked \\d+ \\(total parked \\d+\\), parked objects: (none|restored \\d+, skipped \\d+, still parked \\d+ \\(total parked \\d+\\)), black layer off$": 1,
+          "^atlas:rebase hub: RESULT PASS rebase slide -?\\d+ -?\\d+, script half: shifted \\d+ of \\d+ recorded holders, .*, parked Sims: restored \\d+, skipped 0, still parked \\d+ \\(total parked \\d+\\), parked objects: (none|restored \\d+( \\(\\d+ moved to their tile-local record\\))?, skipped \\d+, still parked \\d+ \\(total parked \\d+\\)), black layer off$": 1,
           "^atlas:rebase split R done: ok, models \\d+ \\(in view \\d+, frustum (yes|no)\\), chunks [1-9]\\d* over [1-9]\\d* frames, .*, mismatches 0, R from sim 0$": 1,
           "^atlas:rebase hub: RESULT PASS rebase hhwatch 600: clean ticks 600, dirty 0$": 1,
-          "^p1 in: shift: page frame \\(0, 0\\), window \\(-?[1-9]\\d*, -?\\d+\\): \\d+ objects moved, 0 inexact left in place$": 1,
+          "^p1 in: shift: page frame \\(0, 0\\), window \\(-?[1-9]\\d*, -?\\d+\\): \\d+ objects moved \\(0 rounded to the nearest float\\)$": 1,
           "statics read \\d+ in \\d+ types, unread 0 in 0 types, skipped by type \\d+, uninitialized \\d+ in \\d+ types": 1,
           "Rd statics: native init reader PASS": 1
         },
@@ -1039,7 +1056,6 @@
           "^atlas:rebase (hub: )?RESULT FAIL ": 0,
           "^atlas:rebase (SKIP|off) ": 0,
           "^atlas:icalls rebase SKIP ": 0,
-          "^atlas: world script load: .* threw": 0,
           "^atlas:script init failed: ": 0,
           "^atlas:rebase P3: .*, off: shape\\)": 0,
           "^atlas:rebase hub: (smaller step|waiting: household Sim|park: )": 0,
@@ -1049,7 +1065,9 @@
           "^p1 in: shift: object list not readable ": 0,
           "^atlas:rebase RESULT REFUSED (dropped-column-occupied|one-way-unmapped): ": 0,
           "MISMATCH statics: type initializers run inside the slide": 0,
-          "Rd statics: native init reader FAIL": 0
+          "Rd statics: native init reader FAIL": 0,
+          "^atlas:selfscope (meta FAIL |\\S+ LEAK)": 0,
+          "^atlas:rebase self-check: FAIL ": 0
         }
       },
       "run": {
@@ -1077,7 +1095,7 @@
       "asi": "game-copy/ts3native.asi.m1203n",
       "iniBase": "game-copy/ts3native.ini.m1203n",
       "fixesPackage": "game-copy/ts3fixes.package.m1203n",
-      "modSet": "game-copy/mod-sets/atlas-main-1204e",
+      "modSet": "game-copy/mod-sets/atlas-main-1204f",
       "rewind": false,
       "noiseCheck": false,
       "scriptErrorsMax": 0,
@@ -1086,15 +1104,15 @@
         "IlPatch.Enabled": 1,
         "IlPatch.ilp_tuneisolate": 1
       },
-      "pinReason": "Repinned 2026-12-04 (boundless-atlas main a765121: PR #59 unread statics RB_VERSION 19, PR #63 straddling objects, PR #56 pass-cull fix): asi game-copy/atlas-main-1204e/atlas.asi sha256 9104d258 with its own script half, mod set atlas-main-1204e (package sha256 9dfa8f0c, pkg=6b93b7bd, script half rebase-5, p1=3 loadA=5, rebase=19); the asi and package ship together. Version read-backs now p1=3 loadA=5 rebase=19, pkg=6b93b7bd, native version 19; slide jobs also require the statics read (unread 0 in 0 types) and the native init reader PASS and forbid the type-initializers-in-slide MISMATCH and reader FAIL. The s3 m1203n pins are unchanged. Before: Repinned 2026-12-04 (HoldFallback self-check restore): asi game-copy/atlas-knowncases4-1204/atlas.asi sha256 1b97ad46 (722a144 + cherry-pick of boundless-atlas PR #53 d16cad1, branch bugfix/kc4-holdfb-restore-1204 b7de333: SelfCheckHoldFallback ended with ForceFallback=0, so the ini ForceFallback=1 never reached the game (gate line ForceFallback=0 in atlas-knowncases-rerun-1204 atlas-kc-forcefallback-sv), and its fake off-main SplitTick left R from sim 1 in every live cost classes and split R done line); native only, script half and mod set atlas-rdclass-1204 (pkg=65bc969f) unchanged. Before: Repinned 2026-12-04 (R from sim fix): asi game-copy/atlas-knowncases3-1204/atlas.asi sha256 8c7c7ac4 (53ffe23 + cherry-pick of boundless-atlas PR #39 c72f869, branch bugfix/kc3-rfromsim-1204 722a144: the startup self-check left 2 fake off-main SplitTick calls in the R from sim counter, which failed the from sim 0 rules in atlas-splitrender-rerun2-1204). Before: Repinned 2026-12-04 (self-check fix): asi game-copy/atlas-knowncases3-1204/atlas.asi sha256 54027213 (boundless-atlas dec7ebe + PR #36 self-check fix 53ffe23; mod set atlas-knowncases-1204 unchanged); the old asi SKIPped rebase under SplitRender=1 (startup self-check T failed). Before: Pinned 2026-12-04 to boundless-atlas main dec7ebe (PR #25, feature/slide-known-cases-1204) (docs/022 §8.8.27..§8.8.37): asi game-copy/atlas-knowncases3-1204/atlas.asi, script half mod set atlas-knowncases-1204; sha256 60b07a7c (rebase self-check, RB_VERSION 14), package a1fcbfc0 (pkg=65bc969f).",
+      "pinReason": "Repinned 2026-12-04 (boundless-atlas main 430820d, 1204f: PR #65 SelfCheckScope, PR #67 MW tracker on top of a765121): asi game-copy/atlas-main-1204f/atlas.asi sha256 49448b15 with its own script half, mod set atlas-main-1204f (package sha256 60637624, pkg=8c529c76, script half rebase-5, p1=3 loadA=5, rebase=19, native version 19); the asi and package ship together. PR #65: with ForceFallback or HoldFallback in the ini the startup self-check no longer fails \"double shift\", so rebase stands down in no ForceFallback job (the 1204e asi did); the start line and every read-back version are unchanged, only pkg moved. New forbids: atlas:selfscope LEAK / meta FAIL lines and the rebase self-check FAIL line (a self-check leak shows in the game log as selfscope LEAK plus SKIP self-check failed). The selfscope meta PASS line is written only by rundll32 AtlasSelfCheckScope (asi-selfcheck.ts), not at game start, so it has no require. Stale-rule audit against the source at 430820d (the RB 14 to 17 gap): \"p1 in: shift\" now ends \"(N rounded to the nearest float)\" (was \"N inexact left in place\"); \"parked objects: restored N\" may carry \" (M moved to their tile-local record)\"; \"atlas: world script load\" no longer exists in the source (rule dropped, atlas:script init failed stays). Before: Repinned 2026-12-04 (boundless-atlas main a765121: PR #59 unread statics RB_VERSION 19, PR #63 straddling objects, PR #56 pass-cull fix): asi game-copy/atlas-main-1204e/atlas.asi sha256 9104d258 with its own script half, mod set atlas-main-1204e (package sha256 9dfa8f0c, pkg=6b93b7bd, script half rebase-5, p1=3 loadA=5, rebase=19); the asi and package ship together. Version read-backs now p1=3 loadA=5 rebase=19, pkg=6b93b7bd, native version 19; slide jobs also require the statics read (unread 0 in 0 types) and the native init reader PASS and forbid the type-initializers-in-slide MISMATCH and reader FAIL. The s3 m1203n pins are unchanged. Before: Repinned 2026-12-04 (HoldFallback self-check restore): asi game-copy/atlas-knowncases4-1204/atlas.asi sha256 1b97ad46 (722a144 + cherry-pick of boundless-atlas PR #53 d16cad1, branch bugfix/kc4-holdfb-restore-1204 b7de333: SelfCheckHoldFallback ended with ForceFallback=0, so the ini ForceFallback=1 never reached the game (gate line ForceFallback=0 in atlas-knowncases-rerun-1204 atlas-kc-forcefallback-sv), and its fake off-main SplitTick left R from sim 1 in every live cost classes and split R done line); native only, script half and mod set atlas-rdclass-1204 (pkg=65bc969f) unchanged. Before: Repinned 2026-12-04 (R from sim fix): asi game-copy/atlas-knowncases3-1204/atlas.asi sha256 8c7c7ac4 (53ffe23 + cherry-pick of boundless-atlas PR #39 c72f869, branch bugfix/kc3-rfromsim-1204 722a144: the startup self-check left 2 fake off-main SplitTick calls in the R from sim counter, which failed the from sim 0 rules in atlas-splitrender-rerun2-1204). Before: Repinned 2026-12-04 (self-check fix): asi game-copy/atlas-knowncases3-1204/atlas.asi sha256 54027213 (boundless-atlas dec7ebe + PR #36 self-check fix 53ffe23; mod set atlas-knowncases-1204 unchanged); the old asi SKIPped rebase under SplitRender=1 (startup self-check T failed). Before: Pinned 2026-12-04 to boundless-atlas main dec7ebe (PR #25, feature/slide-known-cases-1204) (docs/022 §8.8.27..§8.8.37): asi game-copy/atlas-knowncases3-1204/atlas.asi, script half mod set atlas-knowncases-1204; sha256 60b07a7c (rebase self-check, RB_VERSION 14), package a1fcbfc0 (pkg=65bc969f).",
       "save": "menu",
       "gameArgs": [
         "-disablestoryprogression"
       ],
       "timeoutMin": 45,
       "extraAsi": {
-        "asi": "game-copy/atlas-main-1204e/atlas.asi",
-        "sha256": "9104d258f62a37c188cf0568709682df388b99d52f0e64e6f88801c63970c394",
+        "asi": "game-copy/atlas-main-1204f/atlas.asi",
+        "sha256": "49448b15de53488f361a59b75ca0d02b63a751c7647095ad5c3d26d972098437",
         "ini": {
           "WorldSize.PhysicsRootM": 0,
           "PagedLots.Probe": 1,
@@ -1127,7 +1145,7 @@
         },
         "logRequire": {
           "^atlas 0\\.3\\.21 p1=3 loadA=5 w8192=1 rings=7 fz=3 rebase=19 oop=4 seed=2 born=4 tiles=1 paint=1 heights=1 fd=2 lr=1 built .*, TS3W\\.exe link stamp 0x[0-9A-F]{8}$": 1,
-          "^atlas:script pkg=6b93b7bd ": 1,
+          "^atlas:script pkg=8c529c76 ": 1,
           "^atlas:rebase script half ready \\(rebase-5\\), native version 19$": 1,
           "^atlas:rebase on \\(Enable=1, SliceMs=8, FallbackMs=200, Verbose=0\\), version \\d+, shape (\\d+)/\\1, \\d+ internal calls registered$": 1,
           "^atlas:rebase self-check: PASS \\(\\d+ checks, 0 failed\\)$": 1,
@@ -1139,7 +1157,7 @@
           "^atlas:rebase P3: load hook 0xC6CF80 on; G map sites 13/13 \\(GridKeys=1\\); R-7 key sites 7/7 match \\(CellKeys=1\\); InferredSlots=1$": 1,
           "^atlas:rebase hub: slide check: window x .*, Sims in the dropped column \\d+ \\(household scope 0\\), position unreadable 0, paging on$": 2,
           "^atlas:rebase RESULT PASS slide step \\(-?\\d+, -?\\d+\\) slots [1-9]\\d* \\(S-set; R-set done on the main thread\\)$": 2,
-          "^atlas:rebase hub: RESULT PASS rebase slide -?\\d+ -?\\d+, script half: shifted \\d+ of \\d+ recorded holders, .*, parked Sims: restored \\d+, skipped 0, still parked \\d+ \\(total parked \\d+\\), parked objects: (none|restored \\d+, skipped \\d+, still parked \\d+ \\(total parked \\d+\\)), black layer off$": 2,
+          "^atlas:rebase hub: RESULT PASS rebase slide -?\\d+ -?\\d+, script half: shifted \\d+ of \\d+ recorded holders, .*, parked Sims: restored \\d+, skipped 0, still parked \\d+ \\(total parked \\d+\\), parked objects: (none|restored \\d+( \\(\\d+ moved to their tile-local record\\))?, skipped \\d+, still parked \\d+ \\(total parked \\d+\\)), black layer off$": 2,
           "^atlas:rebase split R done: ok, models \\d+ \\(in view \\d+, frustum (yes|no)\\), chunks [1-9]\\d* over [1-9]\\d* frames, .*, mismatches 0, R from sim 0$": 2,
           "^atlas:rebase hub: RESULT PASS rebase hhwatch 600: clean ticks 600, dirty 0$": 1,
           "^atlas:rebase RESULT PASS slide step \\(0, -256\\) ": 1,
@@ -1153,7 +1171,6 @@
           "^atlas:rebase (hub: )?RESULT FAIL ": 0,
           "^atlas:rebase (SKIP|off) ": 0,
           "^atlas:icalls rebase SKIP ": 0,
-          "^atlas: world script load: .* threw": 0,
           "^atlas:script init failed: ": 0,
           "^atlas:rebase P3: .*, off: shape\\)": 0,
           "^atlas:rebase hub: (smaller step|waiting: household Sim|park: )": 0,
@@ -1163,7 +1180,9 @@
           "^atlas:rebase RESULT REFUSED (dropped-column-occupied|one-way-unmapped|pond-buffer-range): ": 0,
           "^atlas:rebase precheck slide: .*\\d+ ponds: ": 0,
           "MISMATCH statics: type initializers run inside the slide": 0,
-          "Rd statics: native init reader FAIL": 0
+          "Rd statics: native init reader FAIL": 0,
+          "^atlas:selfscope (meta FAIL |\\S+ LEAK)": 0,
+          "^atlas:rebase self-check: FAIL ": 0
         }
       },
       "run": {
@@ -1191,7 +1210,7 @@
       "asi": "game-copy/ts3native.asi.m1203n",
       "iniBase": "game-copy/ts3native.ini.m1203n",
       "fixesPackage": "game-copy/ts3fixes.package.m1203n",
-      "modSet": "game-copy/mod-sets/atlas-main-1204e",
+      "modSet": "game-copy/mod-sets/atlas-main-1204f",
       "rewind": false,
       "noiseCheck": false,
       "scriptErrorsMax": 0,
@@ -1200,15 +1219,15 @@
         "IlPatch.Enabled": 1,
         "IlPatch.ilp_tuneisolate": 1
       },
-      "pinReason": "Repinned 2026-12-04 (boundless-atlas main a765121: PR #59 unread statics RB_VERSION 19, PR #63 straddling objects, PR #56 pass-cull fix): asi game-copy/atlas-main-1204e/atlas.asi sha256 9104d258 with its own script half, mod set atlas-main-1204e (package sha256 9dfa8f0c, pkg=6b93b7bd, script half rebase-5, p1=3 loadA=5, rebase=19); the asi and package ship together. Version read-backs now p1=3 loadA=5 rebase=19, pkg=6b93b7bd, native version 19; slide jobs also require the statics read (unread 0 in 0 types) and the native init reader PASS and forbid the type-initializers-in-slide MISMATCH and reader FAIL. The s3 m1203n pins are unchanged. Before: Repinned 2026-12-04 (HoldFallback self-check restore): asi game-copy/atlas-knowncases4-1204/atlas.asi sha256 1b97ad46 (722a144 + cherry-pick of boundless-atlas PR #53 d16cad1, branch bugfix/kc4-holdfb-restore-1204 b7de333: SelfCheckHoldFallback ended with ForceFallback=0, so the ini ForceFallback=1 never reached the game (gate line ForceFallback=0 in atlas-knowncases-rerun-1204 atlas-kc-forcefallback-sv), and its fake off-main SplitTick left R from sim 1 in every live cost classes and split R done line); native only, script half and mod set atlas-rdclass-1204 (pkg=65bc969f) unchanged. Before: Repinned 2026-12-04 (R from sim fix): asi game-copy/atlas-knowncases3-1204/atlas.asi sha256 8c7c7ac4 (53ffe23 + cherry-pick of boundless-atlas PR #39 c72f869, branch bugfix/kc3-rfromsim-1204 722a144: the startup self-check left 2 fake off-main SplitTick calls in the R from sim counter, which failed the from sim 0 rules in atlas-splitrender-rerun2-1204). Before: Repinned 2026-12-04 (self-check fix): asi game-copy/atlas-knowncases3-1204/atlas.asi sha256 54027213 (boundless-atlas dec7ebe + PR #36 self-check fix 53ffe23; mod set atlas-knowncases-1204 unchanged); the old asi SKIPped rebase under SplitRender=1 (startup self-check T failed). Before: Pinned 2026-12-04 to boundless-atlas main dec7ebe (PR #25, feature/slide-known-cases-1204) (docs/022 §8.8.27..§8.8.37): asi game-copy/atlas-knowncases3-1204/atlas.asi, script half mod set atlas-knowncases-1204; sha256 60b07a7c (rebase self-check, RB_VERSION 14), package a1fcbfc0 (pkg=65bc969f).",
+      "pinReason": "Repinned 2026-12-04 (boundless-atlas main 430820d, 1204f: PR #65 SelfCheckScope, PR #67 MW tracker on top of a765121): asi game-copy/atlas-main-1204f/atlas.asi sha256 49448b15 with its own script half, mod set atlas-main-1204f (package sha256 60637624, pkg=8c529c76, script half rebase-5, p1=3 loadA=5, rebase=19, native version 19); the asi and package ship together. PR #65: with ForceFallback or HoldFallback in the ini the startup self-check no longer fails \"double shift\", so rebase stands down in no ForceFallback job (the 1204e asi did); the start line and every read-back version are unchanged, only pkg moved. New forbids: atlas:selfscope LEAK / meta FAIL lines and the rebase self-check FAIL line (a self-check leak shows in the game log as selfscope LEAK plus SKIP self-check failed). The selfscope meta PASS line is written only by rundll32 AtlasSelfCheckScope (asi-selfcheck.ts), not at game start, so it has no require. Stale-rule audit against the source at 430820d (the RB 14 to 17 gap): \"p1 in: shift\" now ends \"(N rounded to the nearest float)\" (was \"N inexact left in place\"); \"parked objects: restored N\" may carry \" (M moved to their tile-local record)\"; \"atlas: world script load\" no longer exists in the source (rule dropped, atlas:script init failed stays). Before: Repinned 2026-12-04 (boundless-atlas main a765121: PR #59 unread statics RB_VERSION 19, PR #63 straddling objects, PR #56 pass-cull fix): asi game-copy/atlas-main-1204e/atlas.asi sha256 9104d258 with its own script half, mod set atlas-main-1204e (package sha256 9dfa8f0c, pkg=6b93b7bd, script half rebase-5, p1=3 loadA=5, rebase=19); the asi and package ship together. Version read-backs now p1=3 loadA=5 rebase=19, pkg=6b93b7bd, native version 19; slide jobs also require the statics read (unread 0 in 0 types) and the native init reader PASS and forbid the type-initializers-in-slide MISMATCH and reader FAIL. The s3 m1203n pins are unchanged. Before: Repinned 2026-12-04 (HoldFallback self-check restore): asi game-copy/atlas-knowncases4-1204/atlas.asi sha256 1b97ad46 (722a144 + cherry-pick of boundless-atlas PR #53 d16cad1, branch bugfix/kc4-holdfb-restore-1204 b7de333: SelfCheckHoldFallback ended with ForceFallback=0, so the ini ForceFallback=1 never reached the game (gate line ForceFallback=0 in atlas-knowncases-rerun-1204 atlas-kc-forcefallback-sv), and its fake off-main SplitTick left R from sim 1 in every live cost classes and split R done line); native only, script half and mod set atlas-rdclass-1204 (pkg=65bc969f) unchanged. Before: Repinned 2026-12-04 (R from sim fix): asi game-copy/atlas-knowncases3-1204/atlas.asi sha256 8c7c7ac4 (53ffe23 + cherry-pick of boundless-atlas PR #39 c72f869, branch bugfix/kc3-rfromsim-1204 722a144: the startup self-check left 2 fake off-main SplitTick calls in the R from sim counter, which failed the from sim 0 rules in atlas-splitrender-rerun2-1204). Before: Repinned 2026-12-04 (self-check fix): asi game-copy/atlas-knowncases3-1204/atlas.asi sha256 54027213 (boundless-atlas dec7ebe + PR #36 self-check fix 53ffe23; mod set atlas-knowncases-1204 unchanged); the old asi SKIPped rebase under SplitRender=1 (startup self-check T failed). Before: Pinned 2026-12-04 to boundless-atlas main dec7ebe (PR #25, feature/slide-known-cases-1204) (docs/022 §8.8.27..§8.8.37): asi game-copy/atlas-knowncases3-1204/atlas.asi, script half mod set atlas-knowncases-1204; sha256 60b07a7c (rebase self-check, RB_VERSION 14), package a1fcbfc0 (pkg=65bc969f).",
       "save": "menu",
       "gameArgs": [
         "-disablestoryprogression"
       ],
       "timeoutMin": 45,
       "extraAsi": {
-        "asi": "game-copy/atlas-main-1204e/atlas.asi",
-        "sha256": "9104d258f62a37c188cf0568709682df388b99d52f0e64e6f88801c63970c394",
+        "asi": "game-copy/atlas-main-1204f/atlas.asi",
+        "sha256": "49448b15de53488f361a59b75ca0d02b63a751c7647095ad5c3d26d972098437",
         "ini": {
           "WorldSize.PhysicsRootM": 0,
           "PagedLots.Probe": 1,
@@ -1241,7 +1260,7 @@
         },
         "logRequire": {
           "^atlas 0\\.3\\.21 p1=3 loadA=5 w8192=1 rings=7 fz=3 rebase=19 oop=4 seed=2 born=4 tiles=1 paint=1 heights=1 fd=2 lr=1 built .*, TS3W\\.exe link stamp 0x[0-9A-F]{8}$": 1,
-          "^atlas:script pkg=6b93b7bd ": 1,
+          "^atlas:script pkg=8c529c76 ": 1,
           "^atlas:rebase script half ready \\(rebase-5\\), native version 19$": 1,
           "^atlas:rebase on \\(Enable=1, SliceMs=8, FallbackMs=200, Verbose=0\\), version \\d+, shape (\\d+)/\\1, \\d+ internal calls registered$": 1,
           "^atlas:rebase self-check: PASS \\(\\d+ checks, 0 failed\\)$": 1,
@@ -1253,12 +1272,12 @@
           "^atlas:rebase P3: load hook 0xC6CF80 on; G map sites 13/13 \\(GridKeys=1\\); R-7 key sites 7/7 match \\(CellKeys=1\\); InferredSlots=1$": 1,
           "^atlas:rebase hub: slide check: window x .*, Sims in the dropped column \\d+ \\(household scope 0\\), position unreadable 0, paging on$": 2,
           "^atlas:rebase RESULT PASS slide step \\(-?\\d+, -?\\d+\\) slots [1-9]\\d* \\(S-set; R-set done on the main thread\\)$": 2,
-          "^atlas:rebase hub: RESULT PASS rebase slide -?\\d+ -?\\d+, script half: shifted \\d+ of \\d+ recorded holders, .*, parked Sims: restored \\d+, skipped 0, still parked \\d+ \\(total parked \\d+\\), parked objects: (none|restored \\d+, skipped \\d+, still parked \\d+ \\(total parked \\d+\\)), black layer off$": 2,
+          "^atlas:rebase hub: RESULT PASS rebase slide -?\\d+ -?\\d+, script half: shifted \\d+ of \\d+ recorded holders, .*, parked Sims: restored \\d+, skipped 0, still parked \\d+ \\(total parked \\d+\\), parked objects: (none|restored \\d+( \\(\\d+ moved to their tile-local record\\))?, skipped \\d+, still parked \\d+ \\(total parked \\d+\\)), black layer off$": 2,
           "^atlas:rebase split R done: ok, models \\d+ \\(in view \\d+, frustum (yes|no)\\), chunks [1-9]\\d* over [1-9]\\d* frames, .*, mismatches 0, R from sim 0$": 2,
           "^atlas:rebase hub: RESULT PASS rebase hhwatch 600: clean ticks 600, dirty 0$": 1,
           "^atlas:rebase hub: parked [1-9]\\d* objects outside lots in the dropped column \\(-256, 0\\), left \\d+ \\(unreadable or kept in the world\\); parked objects now [1-9]\\d*$": 1,
           "^atlas:rebase precheck slide: dropped column items \\d+ \\(parked objects' items leaving with the step \\d+, parked ids [1-9]\\d*\\), unmapped holders 0$": 1,
-          "^atlas:rebase hub: RESULT PASS rebase slide 256 0, .*, parked objects: restored [1-9]\\d*, skipped 0, still parked 0 \\(total parked [1-9]\\d*\\), black layer off$": 1,
+          "^atlas:rebase hub: RESULT PASS rebase slide 256 0, .*, parked objects: restored [1-9]\\d*( \\(\\d+ moved to their tile-local record\\))?, skipped 0, still parked 0 \\(total parked [1-9]\\d*\\), black layer off$": 1,
           "statics read \\d+ in \\d+ types, unread 0 in 0 types, skipped by type \\d+, uninitialized \\d+ in \\d+ types": 1,
           "Rd statics: native init reader PASS": 1
         },
@@ -1268,7 +1287,6 @@
           "^atlas:rebase (hub: )?RESULT FAIL ": 0,
           "^atlas:rebase (SKIP|off) ": 0,
           "^atlas:icalls rebase SKIP ": 0,
-          "^atlas: world script load: .* threw": 0,
           "^atlas:script init failed: ": 0,
           "^atlas:rebase P3: .*, off: shape\\)": 0,
           "^atlas:rebase hub: (smaller step|waiting: household Sim|park: )": 0,
@@ -1277,7 +1295,9 @@
           "^atlas:rebase hold fallback: ": 0,
           "^atlas:rebase RESULT REFUSED (dropped-column-occupied): ": 0,
           "MISMATCH statics: type initializers run inside the slide": 0,
-          "Rd statics: native init reader FAIL": 0
+          "Rd statics: native init reader FAIL": 0,
+          "^atlas:selfscope (meta FAIL |\\S+ LEAK)": 0,
+          "^atlas:rebase self-check: FAIL ": 0
         }
       },
       "run": {
@@ -1298,19 +1318,19 @@
       "asi": "game-copy/ts3native.asi.m1203n",
       "iniBase": "game-copy/ts3native.ini.m1203n",
       "fixesPackage": "game-copy/ts3fixes.package.m1203n",
-      "modSet": "game-copy/mod-sets/atlas-main-1204e",
+      "modSet": "game-copy/mod-sets/atlas-main-1204f",
       "rewind": false,
       "noiseCheck": false,
       "scriptErrorsMax": 0,
       "ini": {
         "Rewind.Park": 1
       },
-      "pinReason": "Repinned 2026-12-04 (boundless-atlas main a765121: PR #59 unread statics RB_VERSION 19, PR #63 straddling objects, PR #56 pass-cull fix): asi game-copy/atlas-main-1204e/atlas.asi sha256 9104d258 with its own script half, mod set atlas-main-1204e (package sha256 9dfa8f0c, pkg=6b93b7bd, script half rebase-5, p1=3 loadA=5, rebase=19); the asi and package ship together. Version read-backs now p1=3 loadA=5 rebase=19, pkg=6b93b7bd, native version 19; slide jobs also require the statics read (unread 0 in 0 types) and the native init reader PASS and forbid the type-initializers-in-slide MISMATCH and reader FAIL. The s3 m1203n pins are unchanged. Before: Repinned 2026-12-04 (HoldFallback self-check restore): asi game-copy/atlas-knowncases4-1204/atlas.asi sha256 1b97ad46 (722a144 + cherry-pick of boundless-atlas PR #53 d16cad1, branch bugfix/kc4-holdfb-restore-1204 b7de333: SelfCheckHoldFallback ended with ForceFallback=0, so the ini ForceFallback=1 never reached the game (gate line ForceFallback=0 in atlas-knowncases-rerun-1204 atlas-kc-forcefallback-sv), and its fake off-main SplitTick left R from sim 1 in every live cost classes and split R done line); native only, script half and mod set atlas-rdclass-1204 (pkg=65bc969f) unchanged. Before: Repinned 2026-12-04 (R from sim fix): asi game-copy/atlas-knowncases3-1204/atlas.asi sha256 8c7c7ac4 (53ffe23 + cherry-pick of boundless-atlas PR #39 c72f869, branch bugfix/kc3-rfromsim-1204 722a144: the startup self-check left 2 fake off-main SplitTick calls in the R from sim counter, which failed the from sim 0 rules in atlas-splitrender-rerun2-1204). Before: Repinned 2026-12-04 (self-check fix): asi game-copy/atlas-knowncases3-1204/atlas.asi sha256 54027213 (boundless-atlas dec7ebe + PR #36 self-check fix 53ffe23; mod set atlas-knowncases-1204 unchanged); the old asi SKIPped rebase under SplitRender=1 (startup self-check T failed). Before: Pinned 2026-12-04 to boundless-atlas main dec7ebe (PR #25, feature/slide-known-cases-1204) (docs/022 §8.8.27..§8.8.37): asi game-copy/atlas-knowncases3-1204/atlas.asi, script half mod set atlas-knowncases-1204; sha256 60b07a7c (rebase self-check, RB_VERSION 14), package a1fcbfc0 (pkg=65bc969f).",
+      "pinReason": "Repinned 2026-12-04 (boundless-atlas main 430820d, 1204f: PR #65 SelfCheckScope, PR #67 MW tracker on top of a765121): asi game-copy/atlas-main-1204f/atlas.asi sha256 49448b15 with its own script half, mod set atlas-main-1204f (package sha256 60637624, pkg=8c529c76, script half rebase-5, p1=3 loadA=5, rebase=19, native version 19); the asi and package ship together. PR #65: with ForceFallback or HoldFallback in the ini the startup self-check no longer fails \"double shift\", so rebase stands down in no ForceFallback job (the 1204e asi did); the start line and every read-back version are unchanged, only pkg moved. New forbids: atlas:selfscope LEAK / meta FAIL lines and the rebase self-check FAIL line (a self-check leak shows in the game log as selfscope LEAK plus SKIP self-check failed). The selfscope meta PASS line is written only by rundll32 AtlasSelfCheckScope (asi-selfcheck.ts), not at game start, so it has no require. Stale-rule audit against the source at 430820d (the RB 14 to 17 gap): \"p1 in: shift\" now ends \"(N rounded to the nearest float)\" (was \"N inexact left in place\"); \"parked objects: restored N\" may carry \" (M moved to their tile-local record)\"; \"atlas: world script load\" no longer exists in the source (rule dropped, atlas:script init failed stays). Before: Repinned 2026-12-04 (boundless-atlas main a765121: PR #59 unread statics RB_VERSION 19, PR #63 straddling objects, PR #56 pass-cull fix): asi game-copy/atlas-main-1204e/atlas.asi sha256 9104d258 with its own script half, mod set atlas-main-1204e (package sha256 9dfa8f0c, pkg=6b93b7bd, script half rebase-5, p1=3 loadA=5, rebase=19); the asi and package ship together. Version read-backs now p1=3 loadA=5 rebase=19, pkg=6b93b7bd, native version 19; slide jobs also require the statics read (unread 0 in 0 types) and the native init reader PASS and forbid the type-initializers-in-slide MISMATCH and reader FAIL. The s3 m1203n pins are unchanged. Before: Repinned 2026-12-04 (HoldFallback self-check restore): asi game-copy/atlas-knowncases4-1204/atlas.asi sha256 1b97ad46 (722a144 + cherry-pick of boundless-atlas PR #53 d16cad1, branch bugfix/kc4-holdfb-restore-1204 b7de333: SelfCheckHoldFallback ended with ForceFallback=0, so the ini ForceFallback=1 never reached the game (gate line ForceFallback=0 in atlas-knowncases-rerun-1204 atlas-kc-forcefallback-sv), and its fake off-main SplitTick left R from sim 1 in every live cost classes and split R done line); native only, script half and mod set atlas-rdclass-1204 (pkg=65bc969f) unchanged. Before: Repinned 2026-12-04 (R from sim fix): asi game-copy/atlas-knowncases3-1204/atlas.asi sha256 8c7c7ac4 (53ffe23 + cherry-pick of boundless-atlas PR #39 c72f869, branch bugfix/kc3-rfromsim-1204 722a144: the startup self-check left 2 fake off-main SplitTick calls in the R from sim counter, which failed the from sim 0 rules in atlas-splitrender-rerun2-1204). Before: Repinned 2026-12-04 (self-check fix): asi game-copy/atlas-knowncases3-1204/atlas.asi sha256 54027213 (boundless-atlas dec7ebe + PR #36 self-check fix 53ffe23; mod set atlas-knowncases-1204 unchanged); the old asi SKIPped rebase under SplitRender=1 (startup self-check T failed). Before: Pinned 2026-12-04 to boundless-atlas main dec7ebe (PR #25, feature/slide-known-cases-1204) (docs/022 §8.8.27..§8.8.37): asi game-copy/atlas-knowncases3-1204/atlas.asi, script half mod set atlas-knowncases-1204; sha256 60b07a7c (rebase self-check, RB_VERSION 14), package a1fcbfc0 (pkg=65bc969f).",
       "save": "Baseline-SV",
       "timeoutMin": 30,
       "extraAsi": {
-        "asi": "game-copy/atlas-main-1204e/atlas.asi",
-        "sha256": "9104d258f62a37c188cf0568709682df388b99d52f0e64e6f88801c63970c394",
+        "asi": "game-copy/atlas-main-1204f/atlas.asi",
+        "sha256": "49448b15de53488f361a59b75ca0d02b63a751c7647095ad5c3d26d972098437",
         "ini": {
           "WorldSize.PhysicsRootM": 0,
           "Rebase.Enable": 1,
@@ -1325,7 +1345,7 @@
         },
         "logRequire": {
           "^atlas 0\\.3\\.21 p1=3 loadA=5 w8192=1 rings=7 fz=3 rebase=19 oop=4 seed=2 born=4 tiles=1 paint=1 heights=1 fd=2 lr=1 built .*, TS3W\\.exe link stamp 0x[0-9A-F]{8}$": 1,
-          "^atlas:script pkg=6b93b7bd ": 1,
+          "^atlas:script pkg=8c529c76 ": 1,
           "^atlas:rebase script half ready \\(rebase-5\\), native version 19$": 1,
           "^atlas:rebase on \\(Enable=1, SliceMs=8, FallbackMs=200, Verbose=0\\), version \\d+, shape (\\d+)/\\1, \\d+ internal calls registered$": 1,
           "^atlas:rebase self-check: PASS \\(\\d+ checks, 0 failed\\)$": 1,
@@ -1352,7 +1372,6 @@
           "^atlas:rebase (hub: )?RESULT FAIL ": 0,
           "^atlas:rebase (SKIP|off) ": 0,
           "^atlas:icalls rebase SKIP ": 0,
-          "^atlas: world script load: .* threw": 0,
           "^atlas:script init failed: ": 0,
           "^atlas:rebase P3: .*, off: shape\\)": 0,
           "^atlas:rebase R-7: terrain cells not shifted this run ": 0,
@@ -1361,7 +1380,9 @@
           "^atlas:rebase hold fallback: .*result (?!1,)": 0,
           "^atlas:rebase cost classes: .*, from sim [1-9]": 0,
           "MISMATCH statics: type initializers run inside the slide": 0,
-          "Rd statics: native init reader FAIL": 0
+          "Rd statics: native init reader FAIL": 0,
+          "^atlas:selfscope (meta FAIL |\\S+ LEAK)": 0,
+          "^atlas:rebase self-check: FAIL ": 0
         }
       },
       "run": {
