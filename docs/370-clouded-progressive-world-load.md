@@ -391,3 +391,11 @@ it), then rerun the rerun4 queue. Its per-lot multi-reason mark line gives the r
 O3. Add O4's counter in the same build. Do not start NPC-home deferral in Modernization. If O1 shows fewer than ~5 cloudable
 lots per world, clouded load in Modernization rests on O3 (vacant furnished homes) and on save-load born (§10 seam 1), and
 the default-on decision (§11) should wait for those numbers.
+
+### 12.7 Built (2026-12-04, branch `bugfix/clouded-born-mark-1204`, ts3fixes `clouded-p2g-1204`, queue `clouded-p2-rerun5-1204`, NOT RUN)
+
+- O1: `CloudedCore.ServiceCounts` skips the default answer of `MailCarrier` and `NewspaperDelivery` (an explicit per-lot request of any service still counts); `CldServiceRefers` uses it for the census, the mark and the live re-check (all three share `CldScriptFact`). The explicit request is read through reflection; a missing field counts as none (both services serve household lots only, 12.1).
+- Refusal log: per refused lot one line `cloudedborn: refused lot=0x.. objects=N rules: <every failing rule> | pins: <classes>` (capped at 40 per mark), and one `cloudedborn: mark blockers` line with lots per failing rule, lots per pin class and the sole blocker per lot (the next class to replay for O3). `CloudedCore.AllReasons` (first entry equals `Decide`). Census and mark name every pin of a lot; the live scan keeps the early exit.
+- O2(a): pin classes `Piano`, `ShoppingRegister`, `BaristaBar`, `ShowStage`, `FutureFoodSynthesizer`, `StylingStation`, `TattooChair`, `KissingBooth`, `BotShopRegister`. `kApiVersion` 3.
+- O4: counter `[1992]` (registry slots 1992-1993): situations first seen by the 1 s scan while their lot is still born; logged as `sitpending` in the status and the `cloudedborn: counters` line after the round trip. The seen-set holds only live situations and is cleared at world start and quit.
+- Selftest `tools/selftest/cloudedcensus`: service default, explicit request, nine pin classes, `AllReasons`. Mutations (each fails): `ServiceDefaultIgnored` returns false (4 FAIL), `ServiceCounts` ignoring the chain (3 FAIL), `Piano` dropped from the pins (1 FAIL).

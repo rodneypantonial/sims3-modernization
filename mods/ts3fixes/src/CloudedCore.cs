@@ -13,7 +13,8 @@ namespace Ts3Fixes
     {
         // contract version Atlas checks before calling (docs/370 §4.3); bump on any change of rules or signatures
         // 2 (2026-12-04): ScriptRefers rule, vacant homes later (policy flag), RectDist, ReloadPlan
-        public const int kApiVersion = 2;
+        // 3 (2026-12-04): nine role-giver pin classes, service defaults ignored (ServiceDefaultIgnored), AllReasons
+        public const int kApiVersion = 3;
 
         public const int kNo = 0, kYes = 1, kUnknown = -1;
 
@@ -28,6 +29,7 @@ namespace Ts3Fixes
             public int ScriptRefers = kUnknown;
             public int Objects = -1;              // -1 = unknown
             public string PinnedObject;           // null = none found; else "rabbit hole", "urnstone", "class X", "unknown scope X"
+            public List<string> Pins;             // every distinct pin found (diagnostics only; Decide reads PinnedObject)
             public int ObjectsScanned = kUnknown; // kYes once every object was looked at
         }
 
@@ -45,6 +47,19 @@ namespace Ts3Fixes
 
         public static string Name(int reason) { return reason >= 0 && reason < sNames.Length ? sNames[reason] : "reason " + reason; }
 
+        // Services whose DefaultIsRequested() answers yes for every lot (docs/370 12.1) but that only deliver to the active
+        // household's home or the active lot, which rules 3-5 already keep loaded. Their default answer is ignored; an
+        // explicit per-lot request of any service, theirs included, still counts.
+        public static bool ServiceDefaultIgnored(string typeName) { return typeName == "MailCarrier" || typeName == "NewspaperDelivery"; }
+
+        // Does one service make the lot "requested"? typeChain = the service's type name and its base type names. The default
+        // answer of MailCarrier / NewspaperDelivery is skipped (explicitRequest still counts); every other service answers as is.
+        public static bool ServiceCounts(string[] typeChain, bool explicitRequest, bool answer)
+        {
+            if (typeChain != null) foreach (string t in typeChain) if (ServiceDefaultIgnored(t)) return explicitRequest;
+            return answer;
+        }
+
         // Classes whose world-start fixup walks every lot or object once and never runs for an object created later
         // (Atlas docs/038 §5; moved here from Atlas Born.cs). A lot holding one is must-load until that fixup is replayed
         // at page-in (docs/370 package P6). Lifted (P6, 2026-12-04): Mailbox (its world-start fixup, the static
@@ -57,7 +72,11 @@ namespace Ts3Fixes
                 "HoloGraphicPlantObject", "StereoCommunity", "TV", "HorseJump", "MinorPetBirdLarge", "BuffetTable", "TimePortal",
                 "VelvetRopes", "ClothingPedestal", "KeystonePanel", "TombRoomMarker", "ObjectSpawner", "BuyModeSuite",
                 "SeasonalLotMarker", "TreasureSpawnPoint", "TubeElevator", "ElevatorInterior", "Scrap", "BikeRack", "MooringPost",
-                "ParkingSpace", "Vehicle", "PublicRoomMarker", "BuildableShell" }) sPinClasses[c] = true;
+                "ParkingSpace", "Vehicle", "PublicRoomMarker", "BuildableShell",
+                // IRoleGiver objects (docs/370 12.2): RoleManagerTask fills their roles from the world's objects, so a lot
+                // holding one stays loaded until the role-window page-in exists
+                "Piano", "ShoppingRegister", "BaristaBar", "ShowStage", "FutureFoodSynthesizer", "StylingStation", "TattooChair",
+                "KissingBooth", "BotShopRegister" }) sPinClasses[c] = true;
         }
 
         // Class pin by type name; the caller walks the base types and asks for each.
@@ -85,6 +104,31 @@ namespace Ts3Fixes
             if (f.PinnedObject != null) return kPinned;
             if (f.Objects == 0) return kNoObjects;
             return kCloudable;
+        }
+
+        // Every rule that refuses the lot, in rule order (Decide reports only the first). Same facts, same exemptions as
+        // Decide; AllReasons(f, v)[0] == Decide(f, v) whenever Decide refuses. Diagnostics: names every blocker of a lot.
+        public static List<int> AllReasons(LotFacts f, bool vacantLater)
+        {
+            List<int> r = new List<int>();
+            if (f == null) { r.Add(kUnknownFact); return r; }
+            if (f.WorldLot != kNo) { r.Add(f.WorldLot == kYes ? kWorldLot : kUnknownFact); return r; }
+            if (f.HouseholdKnown != kYes) { r.Add(f.HouseholdKnown == kNo ? kNoHousehold : kUnknownFact); return r; }
+            int[] rule = { kActive, kHome, kHouseholdProperty, kHouseboat, kSimsOn, kHouseholdNear, kCameraNear, kSimRefers, kScriptRefers, kFutureWorld, kResidential, kOccupied, kPurchasable, kTombOrShell };
+            int[] val = { f.ActiveLot, f.HouseholdHome, f.HouseholdProperty, f.Houseboat, f.SimsOn, f.HouseholdNear, f.CameraNear, f.SimRefers, f.ScriptRefers, f.FutureWorld, f.Residential, f.Occupied, f.PurchasableVenue, f.TombOrShell };
+            for (int i = 0; i < rule.Length; i++)
+            {
+                if (rule[i] == kResidential && val[i] == kYes && vacantLater && f.Occupied == kNo) continue;
+                if (val[i] == kYes) r.Add(rule[i]);
+                else if (val[i] != kNo && !r.Contains(kUnknownFact)) r.Add(kUnknownFact);
+            }
+            if (f.ObjectsScanned != kYes || f.Objects < 0) { if (!r.Contains(kUnknownFact)) r.Add(kUnknownFact); }
+            else
+            {
+                if (f.PinnedObject != null) r.Add(kPinned);
+                if (f.Objects == 0) r.Add(kNoObjects);
+            }
+            return r;
         }
 
         // [inferred, docs/51 §659] main-thread object instantiation cost at world load, Sunset Valley: LoadLots 9.85-10.08 s

@@ -82,11 +82,34 @@ namespace Ts3Fixes
             return d;
         }
 
+        // explicit per-lot request of a service (not its DefaultIsRequested answer); a missing or unexpected field = none
+        static bool CldExplicitRequest(Service s, Lot lot)
+        {
+            System.Reflection.FieldInfo fi = typeof(Service).GetField("mLotsRequested",
+                System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic);
+            System.Collections.IDictionary d = fi == null ? null : fi.GetValue(s) as System.Collections.IDictionary;
+            if (d == null) return false;
+            foreach (System.Collections.DictionaryEntry e in d)
+            {
+                bool match = e.Key is ulong ? (ulong)e.Key == lot.LotId : ReferenceEquals(e.Key, lot);
+                if (match && !(e.Value is bool && !(bool)e.Value)) return true;
+            }
+            return false;
+        }
+
+        // docs/370 12.1: MailCarrier and NewspaperDelivery answer yes by default for every lot, but serve only household lots
+        // (already kept loaded); their default is skipped, every other answer (default of other services, explicit requests) counts
         static int CldServiceRefers(Lot lot)
         {
             try
             {
-                foreach (Service s in Services.AllServices) if (s != null && s.IsServiceRequested(lot)) return CloudedCore.kYes;
+                foreach (Service s in Services.AllServices)
+                {
+                    if (s == null) continue;
+                    List<string> chain = new List<string>();
+                    for (Type t = s.GetType(); t != null && t != typeof(object); t = t.BaseType) chain.Add(t.Name);
+                    if (CloudedCore.ServiceCounts(chain.ToArray(), CldExplicitRequest(s, lot), s.IsServiceRequested(lot))) return CloudedCore.kYes;
+                }
                 return CloudedCore.kNo;
             }
             catch (Exception) { return CloudedCore.kUnknown; }
@@ -113,10 +136,12 @@ namespace Ts3Fixes
                 CloudedCore.LotFacts f = new CloudedCore.LotFacts();
                 try
                 {
+                    sCldAllPins = true;
                     CldFacts(f, lot, hh, active, cam, sims, refs, refsKnown, future);
                     if (f.HouseholdKnown == CloudedCore.kYes) CldScriptFact(f, lot, scriptRefs, scriptKnown);
                 }
                 catch (Exception x) { c[1979]++; f.PinnedObject = "check threw " + x.GetType().Name; }
+                finally { sCldAllPins = false; }
                 int r = CloudedCore.Decide(f);
                 // vacant homes later (Rodney 2026-12-04): what P2 with vacant-later would add, logged beside the P1 answer
                 if (r == CloudedCore.kResidential && CloudedCore.Decide(f, true) == CloudedCore.kCloudable) { vacant++; vacantObjs += f.Objects; }
@@ -169,6 +194,23 @@ namespace Ts3Fixes
                 : CldB(scriptRefs.ContainsKey(lot.LotId) || svc == CloudedCore.kYes);
         }
 
+        // true while the mark or the census runs: CldFacts then names every pin of a lot, not only the first (diagnostics;
+        // the live scan keeps the early exit)
+        static bool sCldAllPins;
+
+        // the pin an object puts on its lot (null = none); key = short name for counts (class name, or the pin kind)
+        static string CldPinOf(GameObject g, out string key)
+        {
+            key = null;
+            if (g is RabbitHole) { key = "rabbit hole"; return key; }
+            if (g is IUrnstone) { key = "urnstone"; return key; }
+            if (g is IHasWorldBuilderData) { key = "world builder data"; return key; }
+            if (Array.IndexOf(kCldGameplay, g.GetType().Assembly.GetName().Name) < 0) { key = "unknown scope " + g.GetType().Name; return "class of unknown scope " + g.GetType().FullName; }
+            for (Type t = g.GetType(); t != null && t != typeof(object); t = t.BaseType)
+                if (CloudedCore.PinClass(t.Name)) { key = t.Name; return "world-start fixup class " + t.Name; }
+            return null;
+        }
+
         static void CldFacts(CloudedCore.LotFacts f, Lot lot, Household hh, Lot active, Vector3 cam, Sim[] sims,
             Dictionary<ulong, bool> refs, bool refsKnown, bool future)
         {
@@ -202,13 +244,16 @@ namespace Ts3Fixes
             {
                 if (g == null || g is Sim) continue;
                 n++;
-                if (f.PinnedObject != null) continue;
-                if (g is RabbitHole) f.PinnedObject = "rabbit hole";
-                else if (g is IUrnstone) f.PinnedObject = "urnstone";
-                else if (g is IHasWorldBuilderData) f.PinnedObject = "world builder data";
-                else if (Array.IndexOf(kCldGameplay, g.GetType().Assembly.GetName().Name) < 0) f.PinnedObject = "class of unknown scope " + g.GetType().FullName;
-                else for (Type t = g.GetType(); t != null && t != typeof(object); t = t.BaseType)
-                        if (CloudedCore.PinClass(t.Name)) { f.PinnedObject = "world-start fixup class " + t.Name; break; }
+                if (f.PinnedObject != null && !sCldAllPins) continue;
+                string key;
+                string pin = CldPinOf(g, out key);
+                if (pin == null) continue;
+                if (f.PinnedObject == null) f.PinnedObject = pin;
+                if (sCldAllPins)
+                {
+                    if (f.Pins == null) f.Pins = new List<string>();
+                    if (f.Pins.IndexOf(key) < 0) f.Pins.Add(key);
+                }
             }
             f.Objects = n;
             f.ObjectsScanned = CloudedCore.kYes;

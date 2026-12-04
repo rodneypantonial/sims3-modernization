@@ -67,6 +67,36 @@ static class CloudedCensusTest
         g = Clear(); g.Residential = 1; g.HouseholdHome = 1; Check(CloudedCore.Decide(g, true) == CloudedCore.kHome, "household home never later");
         g = Clear(); g.Residential = 1; g.PinnedObject = "x"; Check(CloudedCore.Decide(g, true) == CloudedCore.kPinned, "vacant home with pin stays");
 
+        // O1 (docs/370 12.1): MailCarrier / NewspaperDelivery answer yes by default for every lot; that default must not refuse
+        string[] mail = { "MailCarrier", "Service", "Object" }, news = { "NewspaperDelivery", "Service" }, other = { "Repo", "Service" };
+        Check(CloudedCore.ServiceDefaultIgnored("MailCarrier") && CloudedCore.ServiceDefaultIgnored("NewspaperDelivery") && !CloudedCore.ServiceDefaultIgnored("Repo") && !CloudedCore.ServiceDefaultIgnored(null), "service defaults ignored: the two");
+        Check(!CloudedCore.ServiceCounts(mail, false, true) && !CloudedCore.ServiceCounts(news, false, true), "default yes of MailCarrier / NewspaperDelivery does not count");
+        Check(CloudedCore.ServiceCounts(mail, true, true) && CloudedCore.ServiceCounts(news, true, false), "an explicit request of those services still counts");
+        Check(CloudedCore.ServiceCounts(other, false, true) && !CloudedCore.ServiceCounts(other, false, false), "other services answer as is");
+        // a lot with only the two default services and nothing else: cloudable; fold as CldServiceRefers does
+        bool refers = CloudedCore.ServiceCounts(mail, false, true) || CloudedCore.ServiceCounts(news, false, true) || CloudedCore.ServiceCounts(other, false, false);
+        g = Clear(); g.ScriptRefers = refers ? 1 : 0;
+        Check(CloudedCore.Decide(g) == CloudedCore.kCloudable, "lot with only default services decides cloudable");
+        refers = refers || CloudedCore.ServiceCounts(other, true, true);
+        g.ScriptRefers = refers ? 1 : 0; Check(CloudedCore.Decide(g) == CloudedCore.kScriptRefers, "a real service request refuses");
+
+        // O2(a): the nine IRoleGiver classes pin their lot
+        foreach (string rg in new string[] { "Piano", "ShoppingRegister", "BaristaBar", "ShowStage", "FutureFoodSynthesizer", "StylingStation", "TattooChair", "KissingBooth", "BotShopRegister" })
+            Check(CloudedCore.PinClass(rg), "role giver pinned: " + rg);
+        Check(!CloudedCore.PinClass("Chair") && !CloudedCore.PinClass("Stereo"), "role-giver pins do not widen");
+
+        // AllReasons: every failing rule, same first answer as Decide
+        g = Clear(); g.SimsOn = 1; g.Residential = 1; g.PinnedObject = "x";
+        List<int> all = CloudedCore.AllReasons(g, false);
+        Check(all.Count == 3 && all[0] == CloudedCore.kSimsOn && all[1] == CloudedCore.kResidential && all[2] == CloudedCore.kPinned, "all reasons listed in rule order");
+        Check(all[0] == CloudedCore.Decide(g), "first reason = Decide");
+        g = Clear(); g.Residential = 1; Check(CloudedCore.AllReasons(g, true).Count == 0, "vacant home later: no reason left");
+        g = Clear(); g.CameraNear = -1; g.Objects = 0; all = CloudedCore.AllReasons(g, false);
+        Check(all.Count == 2 && all[0] == CloudedCore.kUnknownFact && all[1] == CloudedCore.kNoObjects && all[0] == CloudedCore.Decide(g), "unknown fact and empty lot both named");
+        g = Clear(); g.WorldLot = 1; Check(CloudedCore.AllReasons(g, false).Count == 1, "world lot stops at once");
+        Check(CloudedCore.AllReasons(null, false)[0] == CloudedCore.kUnknownFact, "null facts: unknown");
+        Check(CloudedCore.AllReasons(Clear(), false).Count == 0, "clear lot: no reasons");
+
         // lot rectangle distance: inside 0, edge distance, crossed corner order, rotated lot
         float[] xs = { 0, 20, 20, 0 }, zs = { 0, 0, 30, 30 };
         Check(CloudedCore.RectDist(xs, zs, 10, 10) == 0f, "rect inside");
@@ -86,7 +116,7 @@ static class CloudedCensusTest
         Check(CloudedCore.ReloadPlan(100, 7, 100, 8, true) == CloudedCore.kPlanRefill, "plan time changed");
         Check(CloudedCore.ReloadPlan(0, 0, 0, 0, true) == CloudedCore.kPlanRefill, "plan unknown facts refill");
         Check(CloudedCore.ReloadPlan(100, 7, 100, 7, false) == CloudedCore.kPlanGone, "plan lot gone");
-        Check(CloudedCore.kApiVersion == 2, "api version 2");
+        Check(CloudedCore.kApiVersion == 3, "api version 3");
 
         // slack bank (P2 fill): light ticks deposit at most 8 ms, a heavy tick empties the positive bank, debt stays
         double bank = 0;

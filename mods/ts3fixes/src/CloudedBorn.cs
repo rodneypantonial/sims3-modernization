@@ -50,7 +50,7 @@ namespace Ts3Fixes
     // The born set lives in ts3native (skip list, save manifest sidecar; never inside the .sims3). With born lots present the
     // fill runs whatever the switch says: a lot is never left empty. Counters [1980] marks, [1981] page-ins ok, [1982]
     // page-ins failed, [1983] refills, [1984] forced-first loads (real estate, move-in, Edit Town, Play Flow), [1985]
-    // manifests read, [1986] unknown-scope page-ins, [1987] census differs.
+    // manifests read, [1986] unknown-scope page-ins, [1987] census differs, [1992] situations created on a pending lot (docs/370 12.3).
     public static partial class Fixes
     {
         static bool sCbNative, sCbChecked, sCbRunning;
@@ -98,7 +98,7 @@ namespace Ts3Fixes
         {
             sCbChecked = false;
             if (!CbLive()) return;
-            sCbEpoch++; sCbBank = 0; sCbBackoff.Clear(); sCbFails.Clear(); sCbMust.Clear(); sCbNextScan = 0;
+            sCbEpoch++; sCbBank = 0; sCbBackoff.Clear(); sCbFails.Clear(); sCbMust.Clear(); sCbSeenSit.Clear(); sCbNextScan = 0;
             int n = -1;
             try
             {
@@ -119,7 +119,7 @@ namespace Ts3Fixes
             sCbEpoch++;
             if (!CbLive()) return;
             try { CloudedNative.Quit(); } catch (Exception) { }
-            sCbMust.Clear();
+            sCbMust.Clear(); sCbSeenSit.Clear();
         }
 
         // the skip list of this world file (native refuses a save load: no world-file source)
@@ -137,17 +137,24 @@ namespace Ts3Fixes
             int added = 0, noCount = 0;
             int[] why = new int[CloudedCore.kReasonCount];
             Dictionary<string, int> pins = new Dictionary<string, int>();
+            // every failing rule per refused lot (rerun4 named only the first): lots failing each rule, lots holding each pin
+            // class, lots refused by one rule only (the next blocker to lift); per-lot lines capped, Verbose=0-safe
+            int[] ruleLots = new int[CloudedCore.kReasonCount];
+            Dictionary<string, int> pinLots = new Dictionary<string, int>(), sole = new Dictionary<string, int>();
+            int lines = 0;
             foreach (Lot lot in LotManager.AllLots)
             {
                 if (lot == null) continue;
                 try
                 {
                     CloudedCore.LotFacts f = new CloudedCore.LotFacts();
-                    CldFacts(f, lot, null, active, cam, sims, refs, refsKnown, future);
+                    sCldAllPins = true;
+                    try { CldFacts(f, lot, null, active, cam, sims, refs, refsKnown, future); } finally { sCldAllPins = false; }
                     CloudedCore.MarkFacts(f);
                     CldScriptFact(f, lot, scriptRefs, scriptKnown);
                     int r = CloudedCore.Decide(f, vacantOn);
                     if (r >= 0 && r < why.Length) why[r]++;
+                    if (r != CloudedCore.kCloudable && r != CloudedCore.kWorldLot) CbRefusedLot(lot, f, vacantOn, ruleLots, pinLots, sole, ref lines);
                     if (r == CloudedCore.kPinned) { int k; pins.TryGetValue(f.PinnedObject, out k); pins[f.PinnedObject] = k + 1; }
                     if (r != CloudedCore.kCloudable) continue;
                     bool vacant = CloudedCore.Decide(f, false) != CloudedCore.kCloudable;
@@ -162,9 +169,47 @@ namespace Ts3Fixes
             string mix = "";
             for (int i = 0; i < why.Length; i++) if (why[i] > 0 && i != CloudedCore.kCloudable) mix += (mix.Length > 0 ? ", " : "") + CloudedCore.Name(i) + " " + why[i];
             foreach (KeyValuePair<string, int> p in pins) mix += "; pin " + p.Key + " " + p.Value;
+            string bl = "cloudedborn: mark blockers world " + GameUtils.GetCurrentWorld() + " (every failing rule, lots) ";
+            for (int i = 1; i < ruleLots.Length; i++) if (ruleLots[i] > 0) bl += CloudedCore.Name(i) + " " + ruleLots[i] + ", ";
+            bl += "| pin classes: " + CbTop(pinLots, 16) + "| sole blocker: " + CbTop(sole, 12);
+            ShortcutLog(bl);
+            DiagLine(bl);
             string ml = "cloudedborn: mark world " + GameUtils.GetCurrentWorld() + " lots " + added + " vacant-later " + vacantOn + " no-count " + noCount + " refused: " + mix;
             ShortcutLog(ml);
             DiagLine(ml);
+        }
+
+        static string CbTop(Dictionary<string, int> d, int max)
+        {
+            List<KeyValuePair<string, int>> l = new List<KeyValuePair<string, int>>(d);
+            l.Sort(delegate(KeyValuePair<string, int> a, KeyValuePair<string, int> b) { return b.Value != a.Value ? b.Value.CompareTo(a.Value) : string.CompareOrdinal(a.Key, b.Key); });
+            string r = "";
+            for (int i = 0; i < l.Count && i < max; i++) r += l[i].Key + " " + l[i].Value + ", ";
+            return r;
+        }
+
+        const int kCbRefusedLines = 40;
+
+        // one compact line per refused lot (capped), every failing rule and every pin class; feeds the per-rule counts
+        static void CbRefusedLot(Lot lot, CloudedCore.LotFacts f, bool vacantOn, int[] ruleLots, Dictionary<string, int> pinLots, Dictionary<string, int> sole, ref int lines)
+        {
+            List<int> all = CloudedCore.AllReasons(f, vacantOn);
+            string rs = "", ps = "";
+            foreach (int x in all) { if (x >= 0 && x < ruleLots.Length) ruleLots[x]++; rs += (rs.Length > 0 ? "; " : "") + CloudedCore.Name(x); }
+            if (f.Pins != null)
+                foreach (string k in f.Pins) { int n; pinLots.TryGetValue(k, out n); pinLots[k] = n + 1; ps += (ps.Length > 0 ? "," : "") + k; }
+            if (all.Count == 1)
+            {
+                string key = CloudedCore.Name(all[0]) + (all[0] == CloudedCore.kPinned ? " " + ps : "");
+                int n; sole.TryGetValue(key, out n); sole[key] = n + 1;
+            }
+            if (lines < kCbRefusedLines)
+            {
+                lines++;
+                string l = "cloudedborn: refused lot=0x" + lot.LotId.ToString("X16") + " objects=" + f.Objects + " rules: " + rs + (ps.Length > 0 ? " | pins: " + ps : "");
+                ShortcutLog(l);
+                DiagLine(l);
+            }
         }
 
         static uint CbCensus(Lot lot)
@@ -266,6 +311,7 @@ namespace Ts3Fixes
         static void CbScan()
         {
             sCbMust.Clear();
+            CbCountPendingSituations();
             Household hh = Household.ActiveHousehold;
             Lot active = LotManager.ActiveLot;
             Vector3 cam = CameraController.GetTarget();
@@ -292,6 +338,27 @@ namespace Ts3Fixes
                 catch (Exception) { r = CloudedCore.kUnknownFact; }
                 if (r != CloudedCore.kCloudable) sCbMust.Add(new KeyValuePair<ulong, int>(id, r));
             }
+        }
+
+        // docs/370 12.3 (O4): situations new since the last scan whose lot is still born (a pending lot reads empty to EA code).
+        // The set keeps only live situations, so it cannot grow past the game's own list. Counter [1992].
+        static Dictionary<Sims3.Gameplay.Autonomy.Situation, bool> sCbSeenSit = new Dictionary<Sims3.Gameplay.Autonomy.Situation, bool>();
+        static void CbCountPendingSituations()
+        {
+            try
+            {
+                Dictionary<Sims3.Gameplay.Autonomy.Situation, bool> now = new Dictionary<Sims3.Gameplay.Autonomy.Situation, bool>();
+                foreach (Sims3.Gameplay.Autonomy.Situation s in new List<Sims3.Gameplay.Autonomy.Situation>(Sims3.Gameplay.Autonomy.Situation.sAllSituations))
+                {
+                    if (s == null) continue;
+                    now[s] = true;
+                    if (sCbSeenSit.ContainsKey(s)) continue;
+                    Lot l = s.Lot;
+                    if (l != null && CbIndex(l.LotId) >= 0) PatchCounters()[1992]++;
+                }
+                sCbSeenSit = now;
+            }
+            catch (Exception) { }
         }
 
         static void CbStep(double tickMs)
@@ -371,7 +438,7 @@ namespace Ts3Fixes
             if (op == "roundtrip") return CbRoundTrip();
             int[] c = PatchCounters();
             return "cloudedborn: status left " + n + " marks " + c[1980] + " ok " + c[1981] + " failed " + c[1982] + " refills " + c[1983] + " forced " + c[1984]
-                + " manifests " + c[1985] + " unknown " + c[1986] + " differs " + c[1987];
+                + " manifests " + c[1985] + " unknown " + c[1986] + " differs " + c[1987] + " sitpending " + c[1992];
         }
 
         // save round trip gate: every lot of the world file's skip list (vanilla first-visit count + class census) that is not born
@@ -395,6 +462,8 @@ namespace Ts3Fixes
             string r = "cloudedborn: roundtrip listed " + listed + " equal " + equal + " differs " + diff.Count + " pending " + pending;
             if (diff.Count > 0) r += " [" + string.Join("; ", diff.ToArray()) + "]";
             DiagLine(r);
+            int[] cc = PatchCounters();
+            DiagLine("cloudedborn: counters marks " + cc[1980] + " ok " + cc[1981] + " failed " + cc[1982] + " forced " + cc[1984] + " unknown " + cc[1986] + " differs " + cc[1987] + " sitpending " + cc[1992]);
             return r;
         }
 
