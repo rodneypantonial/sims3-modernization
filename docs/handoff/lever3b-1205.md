@@ -14,8 +14,8 @@ Branch `gaps/lever3-worldtypes-1205`, worktree `.claude/worktrees/lever3-worldty
 - `node tools/setup/build-fixes.ts --on kCloudedBorn,kCloudedVacant,kCloudedWorldTypes,kCloudedDesimStub --tag clouded-lever3b-1205` compiles.
 
 ## Left
-1. Register the build: rebuild at the commit, then `node tools/builds.ts add build/ts3fixes-on-kCloudedBorn-kCloudedVacant-kCloudedWorldTypes-kCloudedDesimStub.package --name ts3fixes.clouded-lever3b-1205 --commit <c>`;
-   check the read-back of all four switches; stage to `game-copy/ts3fixes.package.clouded-lever3b-1205`.
+1. DONE: registered `ts3fixes.clouded-lever3b-1205` (commit 9a1818154, sha256 dfe48d5a..., read-back all four true). Stage it to
+   `game-copy/ts3fixes.package.clouded-lever3b-1205` with the queue.
 2. Queue `tools/harness/queues/clouded-lever3b-1205.json` from `clouded-all-gape-1205.json` job 0 (asi `clouded-p2h-1205`, ini
    `Clouded.Born=1`, `clearUserDirs`), new repro in `tools/harness/repros.json`: `load_world` Sunset Valley PlayFlow + `picker_play`
    (as `clouded-born-sv`), `portal_prepare`, `travel_future {prepare:true}` (TravelHandlers.cs:467; first arrival of a new save = born
