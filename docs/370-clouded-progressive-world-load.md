@@ -654,3 +654,33 @@ Logs: `probe-out/queue/clouded-p2-rerun12-1204-*`. The §19 fix works: after a s
 `ts3fixes.clouded-p2m-1204` was built with plain `build-fixes.ts`, whose default tuning has `kCloudedBorn`/`kCloudedVacant` False (builds.json tuning showed it); the game log had no `settings on: ... kCloudedBorn` (833 on vs 835 in rerun12), nothing was marked (`status left 0 marks 0`), native `born open ... set=0`. Not a code bug: same source as p2l. Fix: `ts3fixes.clouded-p2n-1204` = `node tools/setup/build-fixes.ts --tag clouded-p2n-1204 --on kCloudedBorn,kCloudedVacant`, copy `build/ts3fixes-on-kCloudedBorn-kCloudedVacant.package`. The spawn op already uses `CreateObjectOutOfWorld` by name (no hard EP type reference). Queue `clouded-p2-rerun14-1204` (rerun13 + p2n). Dry-run clean, NOT RUN.
 
 p2n also carries Dalexlol's (alexvixell35-stack) CldLog fix 73c7f4aa (cherry-picked as 608516b54; census lines reach ts3native.log), and the inputs `docs/data/clouded-hot-type-pins.csv` and `docs/data/rx6-createdsim-readers.csv` are copied from his PR #902 head (3feeff16d), PR not merged.
+
+## 22. Rerun14: a native-only object kept one born lot back; the forced spawn was never in the world (2026-12-05, triage, static)
+
+Logs: `probe-out/queue/clouded-p2-rerun14-1204-2026-12-04-sv-clouded-p2*` (+ `-1638-ts3native.log`, 3 NRaas ErrorTrap xml). FAIL 31.7 min:
+`CloudedBornLeft` stayed 1 for 1200 s after the reload; `roundtrip` / `counters` (later steps) and `kept lot=` absent; forbid
+`foreign lot=` 2 lines.
+
+1. **Stuck lot is `0x0908001F397A8970`, not the spawn lot** [verified, log]: `foreign lot=0x0908001F397A8970 objects=2 classes
+   WeatherStone` then `pagein ... why=fill rc=-7`, and no later page-in. It holds EA's own stone (live-mode entry after a save load
+   spawns another one, §17.4). Native counts 2 objects, script sees 1: `KeepBeside` wants them equal, so every retry (5 s doubling
+   to 5 min) stayed -7, silently (the foreign line logs once). Same pattern as rerun9 game 2 (`objects=2 classes WeatherStone`,
+   also stuck at left 1). What the native-only object is: [inferred] something tied to the stone (the spawn lot read native 3 /
+   script 2, stone + pond, and dropped both together); not verified.
+2. **The forced spawn was out of the world** [verified, EA script + log]: EA's `GlobalFunctions.PlaceAtGoodLocation` only sets
+   position and facing; `TrySpawnWeatherStone` calls `AddToWorld` itself, the §20 spawn op did not. The saved stone on
+   `0x0908001D2809F2B0` came back out of the world; NRaas ErrorTrap logged `Out of World Object Found 2: ...WeatherStone` and
+   destroyed it ~13 s after the reload, after which that lot paged in `census=equal` with nothing to keep, so no `kept` line.
+3. **Fix (ts3fixes.clouded-p2o-1204)**. (a) `CloudedCore.KeepBeside(.., retry)` (api 6): the first try stays exact (a native
+   object before its script init keeps -7); on a retry, after the 5 s backoff, a native object script still does not see is no
+   layer object either (the layer of a still-born lot was never loaded, §19.3), so it stays beside the layer like a spawn:
+   `Mark` 5 with the whole remaining native count, `kept lot=.. spawns=N hidden=M`. Script seeing more than native still refuses.
+   (b) The check and the round trip leave kept spawns and the `hidden` count out (`sCbKept` / `sCbHidden` now live for the world
+   session, cleared at world load, so `roundtrip` does not count the stone as lot content). Hidden objects are counted as they
+   were at the page-in: one that later disappears reads `differs` (fails closed). (c) `foreign lot=` logs only on a refused
+   retry (the first try is expected to refuse while init is pending). (d) Spawn op: `AddToWorld` after placement, destroyed when
+   not in the world. Household lots return -7 before any of this (unchanged).
+4. **Tests.** cloudedcensus selftest: retry cases (native 2 / stone 1, stone + pond + hidden, script > native refuses); mutations
+   `retry` ignored (strict) and `>=` always each FAIL. Queue `clouded-p2-rerun15-1204` = rerun14 with p2o; regex cases for the
+   `kept ... hidden=` line and the real rerun14 foreign line. Unproven: the identity of the native-only object, and that the
+   rerun15 spawn survives the reload in the world (the kept line decides).

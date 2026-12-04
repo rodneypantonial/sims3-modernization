@@ -16,7 +16,8 @@ namespace Ts3Fixes
         // 3 (2026-12-04): nine role-giver pin classes, service defaults ignored (ServiceDefaultIgnored), AllReasons
         // 4 (2026-12-04): WorldContentOnly (terrain ponds), ClassDiff
         // 5 (2026-12-04): KeepBeside (script spawns stay beside the layer), SpawnTwins
-        public const int kApiVersion = 5;
+        // 6 (2026-12-05): KeepBeside(retry): native-only objects stay beside the layer on a retry
+        public const int kApiVersion = 6;
 
         public const int kNo = 0, kYes = 1, kUnknown = -1;
 
@@ -223,9 +224,13 @@ namespace Ts3Fixes
         // skipped), e.g. the Seasons WeatherStone that live-mode entry drops on a random community lot. It stays beside the layer
         // and leaves the check. Only when script sees every native object (objects == ensure + ponds + spawns): a native-only
         // object (script init not run yet) keeps the lot born until a later try.
-        public static bool KeepBeside(int objects, int ensure, int ponds, int spawns)
+        // retry (§22): after the first -7 and its backoff (5 s, script init long done) a native object script still does not see is
+        // no layer object either (the layer was never loaded, §19.3), so it stays beside the layer too. rerun14: the reloaded
+        // WeatherStone lot read native 2 / script 1 for 20 min and never paged in. Script seeing more than native still refuses.
+        public static bool KeepBeside(int objects, int ensure, int ponds, int spawns, bool retry)
         {
-            return objects > 0 && ensure >= 0 && ponds >= 0 && spawns >= 0 && objects == ensure + ponds + spawns;
+            int seen = ensure + ponds + spawns;
+            return objects > 0 && ensure >= 0 && ponds >= 0 && spawns >= 0 && (retry ? objects >= seen : objects == seen);
         }
 
         // kept spawns of a class the layer also brought (lot classes after the page-in hold it more often than the kept list):

@@ -116,7 +116,7 @@ static class CloudedCensusTest
         Check(CloudedCore.ReloadPlan(100, 7, 100, 8, true) == CloudedCore.kPlanRefill, "plan time changed");
         Check(CloudedCore.ReloadPlan(0, 0, 0, 0, true) == CloudedCore.kPlanRefill, "plan unknown facts refill");
         Check(CloudedCore.ReloadPlan(100, 7, 100, 7, false) == CloudedCore.kPlanGone, "plan lot gone");
-        Check(CloudedCore.kApiVersion == 5, "api version 5");
+        Check(CloudedCore.kApiVersion == 6, "api version 6");
 
         // slack bank (P2 fill): light ticks deposit at most 8 ms, a heavy tick empties the positive bank, debt stays
         double bank = 0;
@@ -158,11 +158,17 @@ static class CloudedCensusTest
         Check(!CloudedCore.WorldContentOnly(0, 0, 0), "an empty lot is not world-content-only");
         Check(CloudedCore.WorldContentOnly(2, 2, 0) == CloudedCore.EnsureOnly(2, 2), "no ponds: same answer as EnsureOnly");
         // docs/370 §17: script spawns (rerun9: WeatherStone on 0xF57B0023FE0B9190) stay beside the layer when script sees them all
-        Check(CloudedCore.KeepBeside(1, 0, 0, 1), "one WeatherStone (rerun9 game 1): kept, page in");
-        Check(!CloudedCore.KeepBeside(2, 0, 0, 1), "a native object script does not see yet (rerun9 game 2): stays born");
-        Check(CloudedCore.KeepBeside(5, 2, 2, 1), "placeholders, ponds and a spawn");
-        Check(!CloudedCore.KeepBeside(0, 0, 0, 0), "an empty lot needs no keep");
-        Check(CloudedCore.KeepBeside(3, 1, 2, 0) == CloudedCore.WorldContentOnly(3, 1, 2), "no spawns: same answer as WorldContentOnly");
+        Check(CloudedCore.KeepBeside(1, 0, 0, 1, false), "one WeatherStone (rerun9 game 1): kept, page in");
+        Check(!CloudedCore.KeepBeside(2, 0, 0, 1, false), "a native object script does not see yet (rerun9 game 2): stays born on the first try");
+        Check(CloudedCore.KeepBeside(5, 2, 2, 1, false), "placeholders, ponds and a spawn");
+        Check(!CloudedCore.KeepBeside(0, 0, 0, 0, false), "an empty lot needs no keep");
+        Check(CloudedCore.KeepBeside(3, 1, 2, 0, false) == CloudedCore.WorldContentOnly(3, 1, 2), "no spawns: same answer as WorldContentOnly");
+        // docs/370 §22: rerun14 lot 0x0908001F397A8970 native 2 / script 1 (WeatherStone) for 20 min; 0x0908001D2809F2B0 native 3 / stone + pond
+        Check(CloudedCore.KeepBeside(2, 0, 0, 1, true), "retry: a native-only object stays beside the layer (rerun14 stone lot)");
+        Check(CloudedCore.KeepBeside(3, 0, 1, 1, true), "retry: stone, pond and a native-only object");
+        Check(CloudedCore.KeepBeside(2, 0, 0, 2, true), "retry: all seen still pages in");
+        Check(!CloudedCore.KeepBeside(1, 0, 0, 2, true), "retry: script sees more than native: stays born");
+        Check(!CloudedCore.KeepBeside(0, 0, 0, 0, true), "retry: empty lot needs no keep");
         List<string> kept = new List<string> { "G.WeatherStone" };
         Check(CloudedCore.SpawnTwins(new List<string> { "G.PlantBoxwood", "G.TreePalmDate", "G.WeatherStone" }, kept) == 0, "stone of no layer class: no twin");
         Check(CloudedCore.SpawnTwins(new List<string> { "G.WeatherStone", "G.PlantBoxwood", "G.WeatherStone" }, kept) == 1, "the layer brought the spawn's class too: twin");
