@@ -14,8 +14,8 @@
 //     u16). An object's block runs from its first index to the next larger first index in the list; its OBJK 0x02DC343F (or
 //     OBJD 0x319E4F1D, same instance) names the product, whose OBJK holds the "scriptClass" string.
 //   lot record 0xD063545B: u32 at length - 16 = lot type (0 residential, 1 community) [verified: 42 HouseName lots read 0,
-//     14 named venues read 1, Sunset Valley]. The commercial sub type (venue) is not in it [verified by value search]: rule 14
-//     (purchasable venue) cannot be told offline, so community lots without a pin read "venue?".
+//     14 named venues read 1, Sunset Valley]. Record versions 32 .. 69 (see lotType): the sub type (venue) follows the type from
+//     version 38 on; version 32 (Sunset Valley) has none, so its community lots without a pin read "venue?".
 //   script stream 0x06B981ED (Atlas lot-census parseStream layout): Household records, u64 mLotId at record offset 13
 //     [verified: 38 of 45 Sunset Valley households hit a lot id, 7 read 0 (no home)]. Occupied = a household's mLotId.
 // Mark rules applied (CloudedCore.Decide + CldPinOf + PinLifted, docs/370 §27/§30/§31, new game, kCloudedVacant on,
@@ -66,16 +66,23 @@ function enumNames(decomp: string, name: string): string[] {
   return (/\{([^}]*)\}/.exec(src)?.[1] ?? '').split(',').map(s => s.trim()).filter(Boolean);
 }
 
-// lot type (0 residential, 1 community) right after the record's last string; from version 43 on the sub type follows
-// (CommercialLotSubType / ResidentialLotSubType). Found by the last length-prefixed UTF-16 string, since the fields before
-// it change with the record version (32 .. 69). null = no string found (fails closed).
+// lot type (0 residential, 1 community) right after the record's last string; from version 38 on the sub type follows
+// (CommercialLotSubType / ResidentialLotSubType) [verified 2026-12-05: 38/39 sub values name the lots sensibly, e.g. Egypt tombs 26/27, Twinbrook
+// fishing spots 12; SWE7 dormitory / fraternity / sorority 70-72; version 32 (Sunset Valley) has no sub field: the 28 community lots read type 1 and a
+// zero word, and the purchasable ones cannot be told apart by any field]. Found by the last length-prefixed UTF-16 string (any printable character, not
+// only ASCII: "rue de la Riviere" with an accent broke it), since the fields before it change with the record version (32 .. 69).
+// Stub records (no strings at all: v45 / v56 / v57, 127 B) keep the same trailer, so the type sits 29 bytes before the end [verified: the stub
+// words read 1 + sub 12 / 70 / 71 / 72 where the named records of the same worlds read the same shape]. A type word above 1 or a sub word above 255 is
+// refused (a chance string match). null = not decodable (fails closed).
 export function lotType(b: Buffer): { type: number; sub: number } | null {
+  const ver = b.readUInt16LE(0), subOn = ver >= 38, ok = (p: number) => p + 8 <= b.length && b.readUInt32LE(p) <= 1 && (!subOn || b.readUInt32LE(p + 4) < 256);
+  const at = (p: number) => ({ type: b.readUInt32LE(p), sub: subOn ? b.readUInt32LE(p + 4) : -1 });
   for (let p = b.length - 8; p > b.length - 120 && p > 30; p--)
     for (let n = 3; n < 80; n++) {
       const s = p - 2 * n - 4; if (s < 0) break;
-      if (b.readUInt32LE(s) === n && /^[ -~]+$/.test(b.toString('utf16le', s + 4, p))) return { type: b.readUInt32LE(p), sub: b.readUInt16LE(0) >= 43 ? b.readUInt32LE(p + 4) : -1 };
+      if (b.readUInt32LE(s) === n && /^[^\u0000-\u001f]+$/.test(b.toString('utf16le', s + 4, p)) && ok(p)) return at(p);
     }
-  return null;
+  return ver >= 43 && b.length > 60 && b.length < 140 && ok(b.length - 29) ? at(b.length - 29) : null;
 }
 
 // World.IsHouseboatLot flag: byte 6 from the end of a lot record of version 69+ (EP10) [verified: 10 of 119 Isla Paradiso lots read 1, the 10 lots
@@ -423,8 +430,17 @@ export function selfCheck() {
   const lotRec = (ver: number, tail: number[]) => { const str = Buffer.from('World/X/HouseName:abc', 'utf16le'), n = Buffer.alloc(4), v = Buffer.alloc(40); v.writeUInt16LE(ver); n.writeUInt32LE(str.length / 2);
     return Buffer.concat([v, n, str, Buffer.from(Uint32Array.from(tail).buffer)]); };
   assert.deepEqual(lotType(lotRec(43, [1, 15, 0, 0, 0, 0, 0])), { type: 1, sub: 15 });
-  assert.deepEqual(lotType(lotRec(32, [1, 0, 0, 0])), { type: 1, sub: -1 });
+  assert.deepEqual(lotType(lotRec(38, [1, 23, 0, 0, 0, 0])), { type: 1, sub: 23 });     // v38 / v39 carry the sub type too
+  assert.deepEqual(lotType(lotRec(32, [1, 0, 0, 0])), { type: 1, sub: -1 });            // v32 has none
+  assert.deepEqual(lotType(lotRec(38, [46, 0, 0, 0, 0, 0])), null);                      // type word above 1: a chance string match, refused
   assert.equal(lotType(Buffer.alloc(80)), null);
+  // accented name: the string test is not ASCII only
+  const acc = lotRec(38, [0, 2, 0, 0, 0, 0]); acc.write('è', 4 + 40 + 4 + 2, 'utf16le'); assert.deepEqual(lotType(acc), { type: 0, sub: 2 });
+  // stub record (no string): type and sub 29 bytes before the end, version 43+ only
+  const stub = (ver: number, t: number, sub: number) => { const b = Buffer.alloc(127); b.writeUInt16LE(ver); b.writeUInt32LE(t, 127 - 29); b.writeUInt32LE(sub, 127 - 25); return b; };
+  assert.deepEqual(lotType(stub(56, 1, 70)), { type: 1, sub: 70 });
+  assert.deepEqual(lotType(stub(45, 0, 0)), { type: 0, sub: 0 });
+  assert.equal(lotType(stub(35, 1, 70)), null);
   // hierarchy + rules
   const h = new Hierarchy();
   const add = (src: string, asm = 'Sims3GameplayObjects') => h.add(parseClassFile(src, asm)!);
