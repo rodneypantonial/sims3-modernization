@@ -145178,6 +145178,13 @@
         "note": "scratch name, never a Baseline save; SaveBracket order 30 writes <guid>.rebase.jsonl and <guid>.window.atlas"
       },
       {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 0
+        },
+        "note": "close the new-game accept_all window before the reload: under it the reload's 'new lots available' dialog got 'place lots' and Edit Town paused the sim (night 12-03 pond FAIL); the autopilot's rules answer don't place"
+      },
+      {
         "cmd": "load_save",
         "args": {
           "file": "AtlasWinRestore.sims3",
