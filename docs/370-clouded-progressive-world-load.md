@@ -221,3 +221,19 @@ instead of the save key: the native save hook cannot rebuild ts3fixes' save id k
 Atlas is unchanged (12-10 release guard); switch-over: `docs/handoff/clouded-atlas-switch-1204.md`. NOT built: ts3fixes
 `cloudedborn` (mark, page-ins, vacant force-loads), queue `clouded-p2-1204`, P3: `docs/handoff/clouded-p2-managed-1204.md`.
 Ledger §660.
+
+Fourth agent (2026-12-04): managed half built, default off: ts3fixes `CloudedBorn.cs` (switch `cloudedborn`, tunings
+`kCloudedBorn`, `kCloudedVacant` false; counters 1980-1987). Mark after a first-visit load with no born set (lot facts only,
+`CloudedCore.MarkFacts`: household, camera and active facts are decided live); live must-load scan once a second (household /
+near / Sims / role / unknown scope / no active household = page in, one per frame); fill nearest the camera first, live and
+unpaused only, from a light tick's slack (`CloudedCore.SlackStep`: 33 ms target, 8 ms cap, heavy tick empties the bank; until
+P3 one lot's page-in still lands in one frame, the bank keeps the average inside the slack). Load-first (Rodney 2026-12-04):
+Edit Town pages every born lot in, Play Flow every vacant one; pre-hooks `Lot.MoveIn(Household,bool)` (any move-in),
+`LotManager.SelectRandomLotForNPCMoveIn` (vacant born lots passing EA's structural filter, then the result),
+`RealEstateManager.ChooseLot` (candidates, prices), `MovingDialog.Show` (vacant lots, prices). With born lots present the fill
+runs whatever the switch says (never left empty). Native hook sites re-read on Steam 1.67 (capstone): all verified (V-660-1).
+"New game from the menu" check: `run.profile.loadWorld` / `load_world state LiveMode` goes to live mode with no active
+household (rule 2 then pages every lot in at once); the player path is the family picker (`load_world state PlayFlow` +
+`picker_play`, repro `start-picker-existing` steps passed 2026-10-29), which queue `clouded-p2-1204` uses (NOT RUN).
+Remaining: P3 (multi-tick loader + save gate), the census of furnished vacant homes without a mailbox (the vacant repro is
+hollow without one), world-file-changed refill run (manual).

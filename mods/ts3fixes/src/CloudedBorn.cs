@@ -1,0 +1,392 @@
+using System;
+using System.Collections.Generic;
+using System.Runtime.CompilerServices;
+using Sims3.Gameplay;
+using Sims3.Gameplay.Abstracts;
+using Sims3.Gameplay.Actors;
+using Sims3.Gameplay.CAS;
+using Sims3.Gameplay.Core;
+using Sims3.Gameplay.RealEstate;
+using Sims3.Gameplay.Utilities;
+using Sims3.SimIFace;
+using Sims3.UI;
+
+namespace Ts3Fixes
+{
+    // Internal calls of ts3native clouded.cpp ([Clouded] Born, docs/370 P2). u64 lot ids as (low, high). Call none of them
+    // before viewer code 38 answers 1 (CloudedNative is registered then).
+    public static class CloudedNative
+    {
+        [MethodImpl(MethodImplOptions.InternalCall)] public static extern int Version();
+        [MethodImpl(MethodImplOptions.InternalCall)] public static extern int Count();
+        [MethodImpl(MethodImplOptions.InternalCall)] public static extern ulong Id(int i);
+        [MethodImpl(MethodImplOptions.InternalCall)] public static extern uint Expect(uint lo, uint hi, int what);
+        [MethodImpl(MethodImplOptions.InternalCall)] public static extern int PageIn(uint lo, uint hi);
+        [MethodImpl(MethodImplOptions.InternalCall)] public static extern int Done(uint lo, uint hi, int rc, int censusOk);
+        [MethodImpl(MethodImplOptions.InternalCall)] public static extern int Mark(int op, uint lo, uint hi, uint count, uint census, uint worth, uint flags);
+        [MethodImpl(MethodImplOptions.InternalCall)] public static extern void Clock(uint gLo, uint gHi, uint tLo, uint tHi);
+        [MethodImpl(MethodImplOptions.InternalCall)] public static extern int Open(string world, uint gLo, uint gHi, uint tLo, uint tHi);
+        [MethodImpl(MethodImplOptions.InternalCall)] public static extern int Quit();
+        [MethodImpl(MethodImplOptions.InternalCall)] public static extern int LotCount(uint lo, uint hi);
+        [MethodImpl(MethodImplOptions.InternalCall)] public static extern void Log(string line);
+    }
+
+    // cloudedborn (docs/370 P2 managed half; tuning kCloudedBorn, vacant homes later only with kCloudedVacant; both off).
+    // - Mark: after a first-visit load (a new game from a .world file) with no born set, the skip list of the world file:
+    //   every lot CloudedCore.Decide finds cloudable on its lot facts (household, camera and active-lot facts are decided
+    //   live at each load), with its vanilla object count, class census and worth. The next new game on that world file
+    //   skips those lots at load (native), and this file pages them back in.
+    // - Live: once a second every born lot is re-decided on live facts; a must-load lot (household home / property / near,
+    //   active, a Sim on it or referring to it, a role / situation / service, camera near, unknown scope, no active
+    //   household) pages in at once, one per frame. Unknown scope counts as household.
+    // - Fill: the rest page in nearest the camera first, only in live mode, unpaused, and only from a light tick's slack
+    //   (CloudedCore.SlackStep: 33 ms target, 8 ms cap per tick, nothing in heavy ticks).
+    // - First (Rodney 2026-12-04: real estate, move-in and Edit Town force a lot to load first): Edit Town pages every born
+    //   lot in, Play Flow every vacant one; pre-hooks page in before EA reads the lot: Lot.MoveIn (any move-in, player or
+    //   NPC), LotManager.SelectRandomLotForNPCMoveIn (the NPC pick: its predicates read beds and worth), RealEstateManager
+    //   .ChooseLot (purchase prices), MovingDialog.Show (the player's move dialog lists lots with prices).
+    // - Every page-in: census check (native object count, class census, worth vs the mark), Recompute as Atlas, Done.
+    // The born set lives in ts3native (skip list, save manifest sidecar; never inside the .sims3). With born lots present the
+    // fill runs whatever the switch says: a lot is never left empty. Counters [1980] marks, [1981] page-ins ok, [1982]
+    // page-ins failed, [1983] refills, [1984] forced-first loads (real estate, move-in, Edit Town, Play Flow), [1985]
+    // manifests read, [1986] unknown-scope page-ins, [1987] census differs.
+    public static partial class Fixes
+    {
+        static bool sCbNative, sCbChecked, sCbRunning;
+        static int sCbEpoch;
+        static double sCbBank;
+        static readonly Dictionary<ulong, long> sCbBackoff = new Dictionary<ulong, long>();   // lot -> retry time (us)
+        static readonly Dictionary<ulong, int> sCbFails = new Dictionary<ulong, int>();
+        static readonly List<KeyValuePair<ulong, int>> sCbMust = new List<KeyValuePair<ulong, int>>();   // lot, must-load reason
+        static long sCbNow, sCbNextScan;
+        static uint sCbLastUs;
+
+        static bool CbVacantOn() { return ShortcutOn("cloudedborn") && Instantiator.kCloudedVacant; }
+
+        static void ApplyCloudedBorn()
+        {
+            World.OnWorldLoadFinishedEventHandler -= CbWorldLoaded;
+            World.OnWorldLoadFinishedEventHandler += CbWorldLoaded;
+            World.OnWorldQuitEventHandler -= CbWorldQuit;
+            World.OnWorldQuitEventHandler += CbWorldQuit;
+            Patch(typeof(Lot), "MoveIn", new Type[] { typeof(Household), typeof(bool) }, typeof(CbLotHook), "MoveInHook", "MoveInOrig");
+            Patch(typeof(LotManager), "SelectRandomLotForNPCMoveIn", typeof(CbHooks), "NpcPickHook", "NpcPickOrig");
+            Patch(typeof(RealEstateManager), "ChooseLot", typeof(CbHooks), "ChooseLotHook", "ChooseLotOrig");
+            Patch(typeof(Sims3.Gameplay.UI.MovingDialog), "Show", typeof(CbHooks), "MovingShowHook", "MovingShowOrig");
+        }
+
+        // native first: CloudedNative is registered only when [Clouded] Born=1 went live
+        static bool CbLive()
+        {
+            if (!sCbChecked) { sCbChecked = true; try { sCbNative = ViewerSend(38, 0) && CloudedNative.Version() >= 1; } catch (Exception) { sCbNative = false; } }
+            return sCbNative;
+        }
+
+        static int CbCount() { try { return CbLive() ? CloudedNative.Count() : -1; } catch (Exception) { return -1; } }
+        static uint Lo(ulong v) { return (uint)v; }
+        static uint Hi(ulong v) { return (uint)(v >> 32); }
+
+        static void CbClock()
+        {
+            ulong g = 0; long t = 0;
+            try { g = LoadSaveManager.GetCurrentGameGuid(); t = SimClock.CurrentTicks; } catch (Exception) { }
+            CloudedNative.Clock(Lo(g), Hi(g), Lo((ulong)t), Hi((ulong)t));
+        }
+
+        static void CbWorldLoaded(object sender, EventArgs e)
+        {
+            sCbChecked = false;
+            if (!CbLive()) return;
+            sCbEpoch++; sCbBank = 0; sCbBackoff.Clear(); sCbFails.Clear(); sCbMust.Clear(); sCbNextScan = 0;
+            int n = -1;
+            try
+            {
+                ulong g = LoadSaveManager.GetCurrentGameGuid(); long t = SimClock.CurrentTicks;
+                n = CloudedNative.Open(GameUtils.GetCurrentWorld().ToString(), Lo(g), Hi(g), Lo((ulong)t), Hi((ulong)t));
+                if (n > 0 && !GameStates.IsNewGame) PatchCounters()[1985]++;
+                if (n == 0 && ShortcutOn("cloudedborn")) CbMark();
+            }
+            catch (Exception x) { ShortcutLog("cloudedborn: world load threw " + x.GetType().Name + ": " + x.Message); }
+            ShortcutLog("cloudedborn: world " + GameUtils.GetCurrentWorld() + " born lots " + n + " switch " + ShortcutOn("cloudedborn") + " vacant " + CbVacantOn());
+            if (!sCbRunning) { sCbRunning = true; Simulator.AddObject(new CbTask()); }
+        }
+
+        static void CbWorldQuit(object sender, EventArgs e)
+        {
+            sCbEpoch++;
+            if (!CbLive()) return;
+            try { CloudedNative.Quit(); } catch (Exception) { }
+            sCbMust.Clear();
+        }
+
+        // the skip list of this world file (native refuses a save load: no world-file source)
+        static void CbMark()
+        {
+            Lot first = null;
+            foreach (Lot l in LotManager.AllLots) if (l != null && !l.IsWorldLot) { first = l; break; }
+            if (first == null || CloudedNative.Mark(0, Lo(first.LotId), Hi(first.LotId), 0, 0, 0, 0) != 0) return;
+            Lot active = LotManager.ActiveLot;
+            Vector3 cam = CameraController.GetTarget();
+            Sim[] sims = Sims3.Gameplay.Queries.GetObjects<Sim>();
+            bool refsKnown, scriptKnown;
+            Dictionary<ulong, bool> refs = CldSimRefs(sims, out refsKnown), scriptRefs = CldScriptRefs(out scriptKnown);
+            bool future = GameUtils.IsFutureWorld(), vacantOn = CbVacantOn();
+            int added = 0;
+            foreach (Lot lot in LotManager.AllLots)
+            {
+                if (lot == null) continue;
+                try
+                {
+                    CloudedCore.LotFacts f = new CloudedCore.LotFacts();
+                    CldFacts(f, lot, null, active, cam, sims, refs, refsKnown, future);
+                    CloudedCore.MarkFacts(f);
+                    CldScriptFact(f, lot, scriptRefs, scriptKnown);
+                    if (CloudedCore.Decide(f, vacantOn) != CloudedCore.kCloudable) continue;
+                    bool vacant = CloudedCore.Decide(f, false) != CloudedCore.kCloudable;
+                    int count = CloudedNative.LotCount(Lo(lot.LotId), Hi(lot.LotId));
+                    if (count <= 0) continue;
+                    if (CloudedNative.Mark(1, Lo(lot.LotId), Hi(lot.LotId), (uint)count, CbCensus(lot), CbWorth(lot.LotId), vacant ? 2u : 0u) > 0) added++;
+                }
+                catch (Exception x) { ShortcutLog("cloudedborn: mark lot 0x" + lot.LotId.ToString("X16") + " threw " + x.GetType().Name + " (stays loaded)"); }
+            }
+            if (CloudedNative.Mark(2, 0, 0, 0, 0, 0, 0) >= 0) PatchCounters()[1980]++;
+            ShortcutLog("cloudedborn: mark world " + GameUtils.GetCurrentWorld() + " lots " + added + " vacant-later " + vacantOn);
+        }
+
+        static uint CbCensus(Lot lot)
+        {
+            List<string> names = new List<string>();
+            foreach (GameObject g in lot.GetObjects<GameObject>()) if (g != null && !(g is Sim)) names.Add(g.GetType().FullName);
+            return CloudedCore.ClassCensus(names);
+        }
+
+        static uint CbWorth(ulong id) { try { return (uint)World.GetLotWorth(id); } catch (Exception) { return 0; } }
+
+        static int CbIndex(ulong id)
+        {
+            int n = CloudedNative.Count();
+            for (int i = 0; i < n; i++) if (CloudedNative.Id(i) == id) return i;
+            return -1;
+        }
+
+        // page one born lot in, check it against the mark, record it. True when the lot is in (or was not born).
+        static bool CbPageIn(ulong id, string why)
+        {
+            if (CbCount() <= 0 || CbIndex(id) < 0) return true;
+            long t0 = CbNowUs();
+            uint wantN = CloudedNative.Expect(Lo(id), Hi(id), 0), wantC = CloudedNative.Expect(Lo(id), Hi(id), 1);
+            uint wantW = CloudedNative.Expect(Lo(id), Hi(id), 2), flags = CloudedNative.Expect(Lo(id), Hi(id), 3);
+            int rc = -40, count = -1; uint census = 0, worth = 0; bool ok = false;
+            int[] c = PatchCounters();
+            try
+            {
+                rc = CloudedNative.PageIn(Lo(id), Hi(id));
+                if (rc == 0)
+                {
+                    Lot lot = LotManager.GetLot(id);
+                    if (lot != null)
+                    {
+                        try { lot.UpdateVirtualResidentialSlots(); lot.UpdateCachedValues(true); lot.MakeLotMetricsDirty(); lot.RefreshObjectCaches(); }
+                        catch (Exception x) { ShortcutLog("cloudedborn: recompute lot=0x" + id.ToString("X16") + " threw " + x.GetType().Name); }
+                        census = CbCensus(lot);
+                    }
+                    count = CloudedNative.LotCount(Lo(id), Hi(id));
+                    worth = CbWorth(id);
+                    ok = (flags & 4) != 0 || (count == (int)wantN && census == wantC && worth == wantW);
+                }
+            }
+            finally { CloudedNative.Done(Lo(id), Hi(id), rc, ok ? 1 : 0); }
+            if (rc == 0) { c[1981]++; if ((flags & 4) != 0) c[1983]++; if (!ok) c[1987]++; sCbFails.Remove(id); sCbBackoff.Remove(id); }
+            else
+            {
+                c[1982]++;
+                int f; sCbFails.TryGetValue(id, out f); sCbFails[id] = ++f;
+                sCbBackoff[id] = CbNowUs() + (long)Math.Min(300000000.0, 5000000.0 * Math.Pow(2, Math.Min(f - 1, 6)));   // 5 s doubling to 5 min
+            }
+            double ms = (CbNowUs() - t0) / 1000.0;
+            if (rc == 0 || sCbFails[id] == 1)
+                ShortcutLog("cloudedborn: pagein lot=0x" + id.ToString("X16") + " why=" + why + " rc=" + rc + " ms=" + ms.ToString("F1") + " objects=" + count
+                    + " vanilla=" + wantN + " worth=" + worth + " vanilla-worth=" + wantW + " census=" + (rc != 0 ? "none" : (flags & 4) != 0 ? "refill" : ok ? "equal" : "differs"));
+            return rc == 0;
+        }
+
+        static long CbNowUs() { uint u = SrcNowUs(); sCbNow += unchecked(u - sCbLastUs); sCbLastUs = u; return sCbNow; }
+
+        static bool CbBackedOff(ulong id) { long t; return sCbBackoff.TryGetValue(id, out t) && CbNowUs() < t; }
+
+        // every born lot (Edit Town) or every vacant one (Play Flow, move dialog, NPC pick), now
+        static void CbPageAll(string why, bool vacantOnly, LotManager.LotPredicate structural)
+        {
+            if (CbCount() <= 0) return;
+            List<ulong> ids = new List<ulong>();
+            for (int i = 0; i < CloudedNative.Count(); i++) ids.Add(CloudedNative.Id(i));
+            int ep = sCbEpoch;
+            foreach (ulong id in ids)
+            {
+                if (ep != sCbEpoch) break;
+                if (vacantOnly && (CloudedNative.Expect(Lo(id), Hi(id), 3) & 2) == 0) continue;
+                Lot lot = LotManager.GetLot(id);
+                if (structural != null && lot != null && !structural(lot)) continue;
+                if (CbBackedOff(id) || CbIndex(id) < 0) continue;
+                if (CbPageIn(id, why)) PatchCounters()[1984]++;
+            }
+        }
+
+        static void CbFirst(Lot lot, string why)
+        {
+            if (lot == null || CbCount() <= 0) return;
+            try { if (CbIndex(lot.LotId) >= 0 && CbPageIn(lot.LotId, why)) PatchCounters()[1984]++; }
+            catch (Exception x) { ShortcutLog("cloudedborn: " + why + " threw " + x.GetType().Name); }
+        }
+
+        // the live must-load scan (once a second): lots whose live facts are not cloudable go to sCbMust
+        static void CbScan()
+        {
+            sCbMust.Clear();
+            Household hh = Household.ActiveHousehold;
+            Lot active = LotManager.ActiveLot;
+            Vector3 cam = CameraController.GetTarget();
+            Sim[] sims = Sims3.Gameplay.Queries.GetObjects<Sim>();
+            bool refsKnown, scriptKnown;
+            Dictionary<ulong, bool> refs = CldSimRefs(sims, out refsKnown), scriptRefs = CldScriptRefs(out scriptKnown);
+            bool future = GameUtils.IsFutureWorld();
+            int n = CloudedNative.Count();
+            for (int i = 0; i < n; i++)
+            {
+                ulong id = CloudedNative.Id(i);
+                Lot lot = LotManager.GetLot(id);
+                int r;
+                CloudedCore.LotFacts f = new CloudedCore.LotFacts();
+                try
+                {
+                    if (lot == null) continue;   // gone from the world: nothing to fill (native logs it)
+                    CldFacts(f, lot, hh, active, cam, sims, refs, refsKnown, future);
+                    if (f.HouseholdKnown == CloudedCore.kYes) CldScriptFact(f, lot, scriptRefs, scriptKnown);
+                    // the lot's contents were judged by the mark; live, only who is near it or needs it can change the answer
+                    f.Objects = (int)CloudedNative.Expect(Lo(id), Hi(id), 0); f.ObjectsScanned = CloudedCore.kYes; f.PinnedObject = null;
+                    r = CloudedCore.Decide(f, (CloudedNative.Expect(Lo(id), Hi(id), 3) & 2) != 0);
+                }
+                catch (Exception) { r = CloudedCore.kUnknownFact; }
+                if (r != CloudedCore.kCloudable) sCbMust.Add(new KeyValuePair<ulong, int>(id, r));
+            }
+        }
+
+        static void CbStep(double tickMs)
+        {
+            int n = CbCount();
+            if (n <= 0 || GameStates.IsTravelling || GameStates.IsWorldShuttingDown || GameStates.IsGameShuttingDown) return;
+            CbClock();
+            if (GameStates.IsEditTownState) { CbPageAll("edit town", false, null); return; }
+            if (GameStates.IsPlayFlowState) { CbPageAll("play flow", true, null); return; }
+            if (!GameStates.IsLiveState) return;
+            long now = CbNowUs();
+            if (now >= sCbNextScan) { sCbNextScan = now + 1000000; CbScan(); }
+            while (sCbMust.Count > 0)
+            {
+                ulong id = sCbMust[0].Key; int r = sCbMust[0].Value; sCbMust.RemoveAt(0);
+                if (CbBackedOff(id) || CbIndex(id) < 0) continue;
+                if (r == CloudedCore.kUnknownFact || r == CloudedCore.kNoHousehold) PatchCounters()[1986]++;   // unknown scope counts as household
+                CbPageIn(id, "must-load: " + CloudedCore.Name(r));
+                return;   // one per frame
+            }
+            if (Sims3.Gameplay.Gameflow.CurrentGameSpeed == Sims3.SimIFace.Gameflow.GameSpeed.Pause) return;   // background fill: never while paused
+            ulong best = 0; float bestD = float.MaxValue;
+            Vector3 cam = CameraController.GetTarget();
+            for (int i = 0; i < n; i++)
+            {
+                ulong id = CloudedNative.Id(i);
+                if (CbBackedOff(id)) continue;
+                Lot lot = LotManager.GetLot(id);
+                float d = lot == null ? float.MaxValue - 1 : CldDist(cam, lot);
+                if (d < bestD) { bestD = d; best = id; }
+            }
+            if (best == 0) return;
+            double need = CloudedCore.EstimateMs((int)CloudedNative.Expect(Lo(best), Hi(best), 0));
+            if (!CloudedCore.SlackStep(ref sCbBank, tickMs, need)) return;
+            long t0 = CbNowUs();
+            CbPageIn(best, "fill");
+            sCbBank -= (CbNowUs() - t0) / 1000.0;
+        }
+
+        // real-time loop (Sleep(0): once a frame, also while paused); ends with the world
+        class CbTask : Task
+        {
+            public override void Simulate()
+            {
+                int ep = sCbEpoch;
+                long last = CbNowUs();
+                try
+                {
+                    while (ep == sCbEpoch && !GameStates.IsWorldShuttingDown)
+                    {
+                        long now = CbNowUs();
+                        double tickMs = (now - last) / 1000.0;
+                        last = now;
+                        try { CbStep(tickMs); }
+                        catch (Exception x) { ShortcutLog("cloudedborn: step threw " + x.GetType().Name + ": " + x.Message); }
+                        Simulator.Sleep(0);
+                    }
+                }
+                finally { sCbRunning = false; }
+            }
+        }
+
+        // harness check (reflect_call Ts3Fixes.Fixes.CloudedBornCheck): "status" = born lots left; "npcpick" = EA's NPC
+        // move-in pick (null predicate), which pages every vacant born lot in first
+        public static int CloudedBornLeft() { return CbCount(); }   // harness until: born lots left (-1 native off)
+
+        public static string CloudedBornCheck(string op)
+        {
+            int n = CbCount();
+            if (n < 0) return "cloudedborn: REFUSED native born not live";
+            if (op == "npcpick")
+            {
+                int before = PatchCounters()[1984];
+                Lot l = LotManager.SelectRandomLotForNPCMoveIn(null);
+                return "cloudedborn: npcpick lot " + (l == null ? "none" : "0x" + l.LotId.ToString("X16")) + " forced " + (PatchCounters()[1984] - before) + " left " + CbCount();
+            }
+            int[] c = PatchCounters();
+            return "cloudedborn: status left " + n + " marks " + c[1980] + " ok " + c[1981] + " failed " + c[1982] + " refills " + c[1983] + " forced " + c[1984]
+                + " manifests " + c[1985] + " unknown " + c[1986] + " differs " + c[1987];
+        }
+
+        public class CbLotHook
+        {
+            public void MoveInHook(Household household, bool bOnLoad)
+            {
+                if (!bOnLoad) CbFirst((Lot)(object)this, "move-in");   // before EA reads the lot (beds, bills, worth)
+                MoveInOrig(household, bOnLoad);
+            }
+            public void MoveInOrig(Household household, bool bOnLoad) { } // receives Lot.MoveIn(Household,bool)'s original body
+        }
+
+        public class CbHooks
+        {
+            // EA's own structural filter of the pick, so only lots it could return load
+            static bool NpcCandidate(Lot l) { return !l.IsWorldLot && !l.IsReservedForPlayer && !l.IsApartmentLot && !l.IsDormitoryLot; }
+
+            public static Lot NpcPickHook(LotManager.LotPredicate predicate)
+            {
+                try { CbPageAll("npc move-in pick", true, NpcCandidate); } catch (Exception x) { ShortcutLog("cloudedborn: npc pick threw " + x.GetType().Name); }
+                Lot r = NpcPickOrig(predicate);
+                CbFirst(r, "npc move-in lot");   // a null-predicate caller may get a born community lot
+                return r;
+            }
+            public static Lot NpcPickOrig(LotManager.LotPredicate predicate) { return null; } // receives the original body
+
+            public static Lot ChooseLotHook(List<Lot> candidates, Sim sim, string confirmText, bool doFundsCheck)
+            {
+                if (candidates != null) foreach (Lot l in new List<Lot>(candidates)) CbFirst(l, "real estate");
+                return ChooseLotOrig(candidates, sim, confirmText, doFundsCheck);
+            }
+            public static Lot ChooseLotOrig(List<Lot> candidates, Sim sim, string confirmText, bool doFundsCheck) { return null; } // receives the original body
+
+            public static bool MovingShowHook(IMovingModel model)
+            {
+                try { CbPageAll("move dialog", true, null); } catch (Exception x) { ShortcutLog("cloudedborn: move dialog threw " + x.GetType().Name); }
+                return MovingShowOrig(model);
+            }
+            public static bool MovingShowOrig(IMovingModel model) { return false; } // receives the original body
+        }
+    }
+}

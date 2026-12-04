@@ -126,5 +126,38 @@ namespace Ts3Fixes
             bool same = manSize != 0 && manTime != 0 && manSize == curSize && manTime == curTime;
             return same ? kPlanBornChecked : kPlanRefill;
         }
+
+        // Slack budget for background page-ins (Rodney 2026-12-04: background work uses only a light tick's slack; Atlas
+        // Rebase.cs #44 pattern, docs/370 P7): a light tick (under the 33 ms target) puts its slack, at most 8 ms, into a
+        // bank; a heavy tick empties the positive bank (a busy machine never spends slack saved earlier). A lot whose
+        // estimated cost the bank covers may start in a light tick; its measured cost is then taken out (the bank may go
+        // negative: later light ticks repay it first). Until P3 splits one page-in over ticks, the cost of one lot lands in
+        // one frame; the bank keeps the average spend inside the slack.
+        public const double kSlackTargetMs = 33, kSlackCapMs = 8, kSlackBankMaxMs = 4000;
+        public static bool SlackStep(ref double bankMs, double tickMs, double needMs)
+        {
+            if (tickMs <= 0 || tickMs >= kSlackTargetMs) { if (bankMs > 0) bankMs = 0; return false; }
+            bankMs = Math.Min(kSlackBankMaxMs, bankMs + Math.Min(kSlackCapMs, kSlackTargetMs - tickMs));
+            return bankMs >= Math.Max(1.0, Math.Min(needMs, kSlackBankMaxMs));   // a lot past the bank's top still starts once it is full
+        }
+
+        // Facts for the mark (the skip list written after a first-visit load): the household, camera and active-lot facts
+        // are re-decided live at every load (cloudedborn pages a lot in at once when one holds), so the mark leaves them out.
+        public static void MarkFacts(LotFacts f)
+        {
+            if (f == null || f.WorldLot != kNo) return;
+            f.HouseholdKnown = kYes;
+            f.ActiveLot = kNo; f.HouseholdHome = kNo; f.HouseholdProperty = kNo; f.HouseholdNear = kNo; f.CameraNear = kNo;
+        }
+
+        // Class census of a lot: FNV-1a over the sorted class names (object ids differ between new games). Atlas Born.ClassCensus.
+        public static uint ClassCensus(List<string> classes)
+        {
+            List<string> l = new List<string>(classes);
+            l.Sort(string.CompareOrdinal);
+            uint h = 2166136261;
+            foreach (string s in l) { foreach (char c in s) { h ^= c; h *= 16777619; } h ^= 10; h *= 16777619; }
+            return h;
+        }
     }
 }

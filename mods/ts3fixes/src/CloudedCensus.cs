@@ -43,13 +43,15 @@ namespace Ts3Fixes
 
         // distance to the lot rectangle (CloudedCore.RectDist, moved from Atlas); no corners = centre distance minus a 64 m
         // half-lot margin (the P1 rule, never less strict)
-        static bool CldNear(Vector3 p, Lot lot)
+        static bool CldNear(Vector3 p, Lot lot) { return CldDist(p, lot) < kCldFarM; }
+
+        static float CldDist(Vector3 p, Lot lot)
         {
             float[] xs = new float[4], zs = new float[4]; bool ok = false;
             try { Corners k = lot.Corners; if (k != null) { for (int i = 0; i < 4; i++) { Vector3 q = k[i]; xs[i] = q.x; zs[i] = q.z; } ok = true; } }
             catch (Exception) { ok = false; }
-            if (ok) return CloudedCore.RectDist(xs, zs, p.x, p.z) < kCldFarM;
-            return (p - lot.GetCenterPosition()).Length() < kCldFarM + 64f;
+            if (ok) return CloudedCore.RectDist(xs, zs, p.x, p.z);
+            return (p - lot.GetCenterPosition()).Length() - 64f;
         }
 
         // Lots a role giver, situation or service request points at (docs/370 §2 gap, P2): Situation.sAllSituations
@@ -97,22 +99,8 @@ namespace Ts3Fixes
             Lot active = LotManager.ActiveLot;
             Vector3 cam = CameraController.GetTarget();
             Sim[] sims = Sims3.Gameplay.Queries.GetObjects<Sim>();
-            Dictionary<ulong, bool> refs = new Dictionary<ulong, bool>();   // lots a Sim refers to: home, current or queued target
-            bool refsKnown = true;
-            foreach (Sim s in sims)
-            {
-                try
-                {
-                    if (s.LotHome != null) refs[s.LotHome.LotId] = true;
-                    if (s.InteractionQueue != null)
-                        foreach (InteractionInstance ii in s.InteractionQueue.InteractionList)
-                        {
-                            GameObject t = ii == null ? null : ii.Target as GameObject;
-                            if (t != null && t.LotCurrent != null) refs[t.LotCurrent.LotId] = true;
-                        }
-                }
-                catch (Exception) { refsKnown = false; }
-            }
+            bool refsKnown;
+            Dictionary<ulong, bool> refs = CldSimRefs(sims, out refsKnown);
             bool future = GameUtils.IsFutureWorld();
             bool scriptKnown;
             Dictionary<ulong, bool> scriptRefs = CldScriptRefs(out scriptKnown);
@@ -126,12 +114,7 @@ namespace Ts3Fixes
                 try
                 {
                     CldFacts(f, lot, hh, active, cam, sims, refs, refsKnown, future);
-                    if (f.ScriptRefers == CloudedCore.kUnknown && f.HouseholdKnown == CloudedCore.kYes && f.WorldLot == CloudedCore.kNo)
-                    {
-                        int svc = CldServiceRefers(lot);
-                        f.ScriptRefers = !scriptKnown || svc == CloudedCore.kUnknown ? CloudedCore.kUnknown
-                            : CldB(scriptRefs.ContainsKey(lot.LotId) || svc == CloudedCore.kYes);
-                    }
+                    if (f.HouseholdKnown == CloudedCore.kYes) CldScriptFact(f, lot, scriptRefs, scriptKnown);
                 }
                 catch (Exception x) { c[1979]++; f.PinnedObject = "check threw " + x.GetType().Name; }
                 int r = CloudedCore.Decide(f);
@@ -154,23 +137,57 @@ namespace Ts3Fixes
 
         static int CldB(bool b) { return b ? CloudedCore.kYes : CloudedCore.kNo; }
 
+        // lots a Sim refers to: home, current or queued target; known=false when a walk threw
+        static Dictionary<ulong, bool> CldSimRefs(Sim[] sims, out bool known)
+        {
+            Dictionary<ulong, bool> refs = new Dictionary<ulong, bool>();
+            known = true;
+            foreach (Sim s in sims)
+            {
+                try
+                {
+                    if (s.LotHome != null) refs[s.LotHome.LotId] = true;
+                    if (s.InteractionQueue != null)
+                        foreach (InteractionInstance ii in s.InteractionQueue.InteractionList)
+                        {
+                            GameObject t = ii == null ? null : ii.Target as GameObject;
+                            if (t != null && t.LotCurrent != null) refs[t.LotCurrent.LotId] = true;
+                        }
+                }
+                catch (Exception) { known = false; }
+            }
+            return refs;
+        }
+
+        static void CldScriptFact(CloudedCore.LotFacts f, Lot lot, Dictionary<ulong, bool> scriptRefs, bool scriptKnown)
+        {
+            if (f.ScriptRefers != CloudedCore.kUnknown || f.WorldLot != CloudedCore.kNo) return;
+            int svc = CldServiceRefers(lot);
+            f.ScriptRefers = !scriptKnown || svc == CloudedCore.kUnknown ? CloudedCore.kUnknown
+                : CldB(scriptRefs.ContainsKey(lot.LotId) || svc == CloudedCore.kYes);
+        }
+
         static void CldFacts(CloudedCore.LotFacts f, Lot lot, Household hh, Lot active, Vector3 cam, Sim[] sims,
             Dictionary<ulong, bool> refs, bool refsKnown, bool future)
         {
             f.WorldLot = CldB(lot.IsWorldLot);
             if (f.WorldLot == CloudedCore.kYes) return;
             f.HouseholdKnown = CldB(hh != null);
-            if (hh == null) return;
+            // no household (a new game before Play): the household facts stay unknown (Decide stops at rule 2 first); the
+            // lot facts below are still filled for cloudedborn's mark, which re-decides the household facts live
             f.ActiveLot = CldB(lot == active || lot == LotManager.ActiveLotPending);
-            f.HouseholdHome = CldB(lot.Household == hh || hh.LotHome == lot);
-            bool owned = false;
-            foreach (Sims3.UI.IPropertyData p in hh.RealEstateManager.AllProperties) if (p.LotId == lot.LotId) owned = true;
-            f.HouseholdProperty = CldB(owned);
+            if (hh != null)
+            {
+                f.HouseholdHome = CldB(lot.Household == hh || hh.LotHome == lot);
+                bool owned = false;
+                foreach (Sims3.UI.IPropertyData p in hh.RealEstateManager.AllProperties) if (p.LotId == lot.LotId) owned = true;
+                f.HouseholdProperty = CldB(owned);
+                bool near = false;
+                foreach (Sim s in hh.AllActors) if (s != null && CldNear(s.Position, lot)) near = true;
+                f.HouseholdNear = CldB(near);
+            }
             f.Houseboat = CldB(lot.IsHouseboatLot());
             f.SimsOn = CldB(lot.GetSimsCount() != 0);
-            bool near = false;
-            foreach (Sim s in hh.AllActors) if (s != null && CldNear(s.Position, lot)) near = true;
-            f.HouseholdNear = CldB(near);
             f.CameraNear = CldB(CldNear(cam, lot));
             f.SimRefers = refsKnown ? CldB(refs.ContainsKey(lot.LotId)) : CloudedCore.kUnknown;
             f.FutureWorld = CldB(future);

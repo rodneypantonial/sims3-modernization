@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using Ts3Fixes;
 
 // Offline self-check of CloudedCore (docs/370): the must-load rules of clouded progressive world load.
@@ -85,6 +86,26 @@ static class CloudedCensusTest
         Check(CloudedCore.ReloadPlan(0, 0, 0, 0, true) == CloudedCore.kPlanRefill, "plan unknown facts refill");
         Check(CloudedCore.ReloadPlan(100, 7, 100, 7, false) == CloudedCore.kPlanGone, "plan lot gone");
         Check(CloudedCore.kApiVersion == 2, "api version 2");
+
+        // slack bank (P2 fill): light ticks deposit at most 8 ms, a heavy tick empties the positive bank, debt stays
+        double bank = 0;
+        Check(!CloudedCore.SlackStep(ref bank, 10, 20) && Math.Abs(bank - 8) < 1e-9, "light tick deposits the 8 ms cap");
+        Check(CloudedCore.SlackStep(ref bank, 30, 10) && Math.Abs(bank - 11) < 1e-9, "slack 3 ms, bank covers 10 ms");
+        Check(!CloudedCore.SlackStep(ref bank, 40, 1) && bank == 0, "heavy tick: nothing starts, bank emptied");
+        bank = -5; Check(!CloudedCore.SlackStep(ref bank, 50, 1) && bank == -5, "heavy tick keeps the debt");
+        Check(!CloudedCore.SlackStep(ref bank, 25, 4) && Math.Abs(bank - 3) < 1e-9 && CloudedCore.SlackStep(ref bank, 25, 4), "light ticks repay the debt first");
+        bank = CloudedCore.kSlackBankMaxMs; Check(CloudedCore.SlackStep(ref bank, 1, 1e9), "a lot past the bank's top starts once the bank is full");
+        bank = 0; Check(!CloudedCore.SlackStep(ref bank, 0, 0), "no tick time = heavy");
+
+        // mark facts: household, camera and active facts decided live; lot facts kept
+        g = Clear(); g.HouseholdKnown = 0; g.CameraNear = 1; g.ActiveLot = 1;
+        CloudedCore.MarkFacts(g); Check(CloudedCore.Decide(g) == CloudedCore.kCloudable, "mark facts: no household yet, cloudable on lot facts");
+        g.SimsOn = 1; Check(CloudedCore.Decide(g) == CloudedCore.kSimsOn, "mark facts keep a Sim on the lot");
+        g = Clear(); g.WorldLot = 1; CloudedCore.MarkFacts(g); Check(CloudedCore.Decide(g) == CloudedCore.kWorldLot, "mark facts leave a world lot");
+
+        // class census: order-free, content-sensitive
+        uint h1 = CloudedCore.ClassCensus(new List<string> { "A.Chair", "B.Table" }), h2 = CloudedCore.ClassCensus(new List<string> { "B.Table", "A.Chair" });
+        Check(h1 == h2 && h1 != CloudedCore.ClassCensus(new List<string> { "A.Chair", "B.Table", "B.Table" }) && h1 != CloudedCore.ClassCensus(new List<string> { "A.ChairB.Table" }), "class census");
 
         Console.WriteLine(sFails == 0 ? "cloudedcensus selftest: PASS" : "cloudedcensus selftest: " + sFails + " FAIL");
         Environment.Exit(sFails == 0 ? 0 : 1);
