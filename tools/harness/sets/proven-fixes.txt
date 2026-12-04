@@ -176,3 +176,7 @@
 #   lanewaitspothh
 # cartrip (docs/693), default off at the 2026-12-03 import, not proven: placement proven in game (SV, BP), no CPU gain (docs/693 §5):
 #   cartrip cartriplog
+# post/rworld-1204 landmemo vehpick (docs/984): built, default off, not yet run in game; the verify switch is a diagnostic:
+#   landmemo landmemoverify vehpick vehpickhh
+# post/rworld-1204 docs/984 §6 leads: built, default off, not yet run in game; islandmemoverify is a diagnostic:
+#   limoleak mailroute mailroutehh lockvisit lockvisithh islandmemo islandmemoverify
