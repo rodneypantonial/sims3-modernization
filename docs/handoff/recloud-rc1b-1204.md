@@ -1,6 +1,6 @@
 # Handoff: re-cloud on demand RC1b (2026-12-04)
 
-Branch `feature/recloud-1204` (worktree `.claude/worktrees/recloud-1204`), design docs/370 §21, ledger §666.
+Branch `feature/recloud-1204` (worktree `.claude/worktrees/recloud-1204`), design docs/370 §36, ledger §666.
 Coordinator note: the clouded branch owns docs/370 §20 (rerun13 spawn op); `CloudedBornCheck("spawn")` exists there. Rebase onto
 `bugfix/clouded-born-mark-1204` head (8930cf3e0 or later) before editing CloudedBorn.cs, or keep the re-cloud ops in their own case block.
 
@@ -20,7 +20,7 @@ Coordinator note: the clouded branch owns docs/370 §20 (rerun13 spawn op); `Clo
    header CRC instead); the -7 / foreign path unchanged. New internal calls `OutBegin(lo, hi)`, `OutWrite(count, census)`; a set
    row is added by OutWrite with `CL_PAGED` + gen, count / census = the pre-re-cloud census.
 3. ts3fixes `CloudedRecloud.cs` (switch `cloudedrecloud`, tuning `kCloudedRecloud` false): facts for `RecloudDecide`, the P1 per-object
-   refusals, `Seed` + `PageMarshaler` (tokens; tokenise static `ReactionBroadcasterParams` and mirror the message scope, D2 in §21.7,
+   refusals, `Seed` + `PageMarshaler` (tokens; tokenise static `ReactionBroadcasterParams` and mirror the message scope, D2 in §36.7,
    or stop and report), page set + `Detach` / `Reattach`, `Drop` (`Destroy`, vector 0), page-in via the existing born fill (the lot
    is a set row now), check = count + class census vs the pre-re-cloud census (not the mark), `Dangling` walk.
 4. Harness ops in their own case block: `recloud:<hex id>` (pick: when no id, the first NPC lot `RecloudDecide` accepts, one of
@@ -32,8 +32,8 @@ Coordinator note: the clouded branch owns docs/370 §20 (rerun13 spawn op); `Clo
    untouched, require the census lines, forbid `differs`, `unresolved`, `Dangling`. Dry-run, do not arm.
 
 ## Status 2026-12-05 (RC1b built, NOT RUN)
-All six steps above are built (docs/370 §21.8-21.9): native page-out moved into `clouded.cpp`, `CloudedRecloud.cs` +
+All six steps above are built (docs/370 §36.8-21.9): native page-out moved into `clouded.cpp`, `CloudedRecloud.cs` +
 `RecloudCore.cs`, harness ops, builds `native.recloud-rc1-1204` / `ts3fixes.recloud-rc1-1204` (builds.json, staged in
 game-copy), repro `recloud-sv`, queue `tools/harness/queues/recloud-rc1-1204.json` (dry-run clean, not armed). D1 verified static
-(§21.9), D2 tokenised, D3 page-in before save. Counters 5230-5235. Next: run the queue; on FAIL use ts3-fail-triage. Then Atlas
+(§36.9), D2 tokenised, D3 page-in before save. Counters 5230-5235. Next: run the queue; on FAIL use ts3-fail-triage. Then Atlas
 deletes its P1 copy and calls `Ts3Fixes.CloudedNative` / `CloudedRecloud` (separate Atlas lane).

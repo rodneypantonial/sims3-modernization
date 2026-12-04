@@ -16,7 +16,7 @@ using Sims3.SimIFace;
 
 namespace Ts3Fixes
 {
-    // Boundary token of a re-cloud page (docs/370 §23, moved from Atlas P1 PageToken): stands in EA's writer for an object that
+    // Boundary token of a re-cloud page (docs/370 §36, moved from Atlas P1 PageToken): stands in EA's writer for an object that
     // stays outside the page. EA writes it as a record through RcMarshaler; at page-in the marshaler hands back the live object.
     [Persistable]
     [PersistableGroup(MarshalerType = typeof(RcMarshaler))]
@@ -59,13 +59,13 @@ namespace Ts3Fixes
         public void Register(object obj) { }
     }
 
-    // recloud (docs/370 §23 RC1b; switch cloudedrecloud, tuning kCloudedRecloud, default off). Atlas P1 page-out moved here (Atlas
+    // recloud (docs/370 §36 RC1b; switch cloudedrecloud, tuning kCloudedRecloud, default off). Atlas P1 page-out moved here (Atlas
     // mods/atlas/src/PagedLots.cs Refusal / ObjectsRefusal / SimRefers / Census / PageSet / Detach / Reattach / Out / Seed /
     // BuildStatics / Drop / Verify + PageSetCore -> RecloudCore); Atlas later calls this copy and deletes its own.
     // - Out (harness op recloud:<lot>): CloudedCore.RecloudDecide on live facts (household, selected Sim, unknown scope refuse),
     //   per object ObjectsRefusal, page set (kept inventory / slotted contents stay live), native OutBegin -> Seed on EA's
     //   writer -> OutWrite (always, even when Seed threw), then detach the kept objects and Destroy the lot vector. The lot
-    //   becomes a page row of the born set (native CL_PAGED). Every re-clouded lot is a page row (§23.10, RC1c): the census
+    //   becomes a page row of the born set (native CL_PAGED). Every re-clouded lot is a page row (§36.10, RC1c): the census
     //   cannot see a move or a state change, so no re-clouded lot is ever refilled from the world file.
     // - In: the born page-in (CbPageIn, must-load, recloud-in, the save); after script init RcFinish reattaches the kept
     //   objects and checks the native vector census against the census at re-cloud (id:class lines) and walks for dangling refs.
@@ -87,7 +87,7 @@ namespace Ts3Fixes
         static readonly Dictionary<ulong, List<string>> sRcBorn = new Dictionary<ulong, List<string>>();
         // reload check: census at the save (paged-in or clouded-unchanged lots), kept across the world quit for the reload
         static readonly Dictionary<ulong, List<string>> sRcSaved = new Dictionary<ulong, List<string>>();
-        // pose lines (class, position, forward) at the save, for the reload check (the census sees no move, §23.10)
+        // pose lines (class, position, forward) at the save, for the reload check (the census sees no move, §36.10)
         static readonly Dictionary<ulong, List<string>> sRcSavedPose = new Dictionary<ulong, List<string>>();
         // lots the harness op recloud-move changed: picked first like a census change (a move leaves the census equal)
         static readonly Dictionary<ulong, bool> sRcMoved = new Dictionary<ulong, bool>();
@@ -545,46 +545,43 @@ namespace Ts3Fixes
             return r;
         }
 
-        // Rebuilt at every re-cloud: tuning objects are set lazily (IncenseHolderChina sets its tuning in its own init).
+        // The field list is scanned once per session (R2, docs/370 §40: RecloudCore.FieldScan; types never change); the values are
+        // read at every re-cloud: tuning objects are set lazily (IncenseHolderChina sets its tuning in its own init).
+        static readonly RecloudCore.FieldScan sRcScan = new RecloudCore.FieldScan();
+        static readonly Dictionary<Type, List<FieldInfo>> sRcParamMemo = new Dictionary<Type, List<FieldInfo>>();
         static string RcBuildStatics()
         {
             sRcStatics = new Dictionary<object, RcToken>(new RcByRef());
-            Dictionary<Type, List<FieldInfo>> memo = new Dictionary<Type, List<FieldInfo>>();
-            int types = 0, paths = 0;
-            foreach (Assembly a in AppDomain.CurrentDomain.GetAssemblies())
+            Dictionary<Type, List<FieldInfo>> memo = sRcParamMemo;
+            int paths = 0;
+            List<Assembly> asms = new List<Assembly>();
+            foreach (Assembly a in AppDomain.CurrentDomain.GetAssemblies()) if (Array.IndexOf(kRcGameplay, a.GetName().Name) >= 0) asms.Add(a);
+            // only fields that can hold a shared object are read (no stray type init)
+            List<FieldInfo> fields = sRcScan.Get(asms.ToArray(), delegate(FieldInfo f) { return RcStaticType(f.FieldType) || RcParamFields(f.FieldType, memo).Count > 0; });
+            foreach (FieldInfo f in fields)
             {
-                if (Array.IndexOf(kRcGameplay, a.GetName().Name) < 0) continue;
-                foreach (Type t in a.GetTypes())
+                Type t = f.DeclaringType;
+                bool whole = RcStaticType(f.FieldType);
+                object v = null;
+                try { v = f.GetValue(null); } catch (Exception) { }
+                if (v == null) continue;
+                if (whole && !sRcStatics.ContainsKey(v))
                 {
-                    if (t.ContainsGenericParameters) continue;
-                    foreach (FieldInfo f in t.GetFields(BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly))
-                    {
-                        if (f.IsLiteral) continue;
-                        bool whole = RcStaticType(f.FieldType);
-                        List<FieldInfo> inner = RcParamFields(f.FieldType, memo);
-                        if (!whole && inner.Count == 0) continue;   // read only fields that can hold a shared object (no stray type init)
-                        object v = null;
-                        try { v = f.GetValue(null); } catch (Exception) { }
-                        if (v == null) continue;
-                        if (whole && !sRcStatics.ContainsKey(v))
-                        {
-                            RcToken k = new RcToken(); k.Kind = RecloudCore.kTokStatic; k.Type = t.FullName; k.Field = f.Name;
-                            sRcStatics.Add(v, k);
-                        }
-                        // D2: ReactionBroadcasterParams inside a static tuning object (WashingMachineTuning, IncenseHolderTuning, ...):
-                        // a broadcaster on a lot object refers to that shared instance; the page names it, never copies it
-                        foreach (FieldInfo pf in RcParamFields(v.GetType(), memo))
-                        {
-                            object pv = null;
-                            try { pv = pf.GetValue(v); } catch (Exception) { }
-                            if (pv == null || sRcStatics.ContainsKey(pv)) continue;
-                            RcToken k = new RcToken(); k.Kind = RecloudCore.kTokStaticPath; k.Type = t.FullName; k.Field = f.Name; k.Key = pf.Name;
-                            sRcStatics.Add(pv, k); paths++;
-                        }
-                    }
-                    types++;
+                    RcToken k = new RcToken(); k.Kind = RecloudCore.kTokStatic; k.Type = t.FullName; k.Field = f.Name;
+                    sRcStatics.Add(v, k);
+                }
+                // D2: ReactionBroadcasterParams inside a static tuning object (WashingMachineTuning, IncenseHolderTuning, ...):
+                // a broadcaster on a lot object refers to that shared instance; the page names it, never copies it
+                foreach (FieldInfo pf in RcParamFields(v.GetType(), memo))
+                {
+                    object pv = null;
+                    try { pv = pf.GetValue(v); } catch (Exception) { }
+                    if (pv == null || sRcStatics.ContainsKey(pv)) continue;
+                    RcToken k = new RcToken(); k.Kind = RecloudCore.kTokStaticPath; k.Type = t.FullName; k.Field = f.Name; k.Key = pf.Name;
+                    sRcStatics.Add(pv, k); paths++;
                 }
             }
+            int types = sRcScan.Types;
             // by key: plant definitions (static dictionary by plant name, docs/016 §2)
             Type pd = RcFindType("Sims3.Gameplay.Objects.Gardening.PlantDefinition");
             FieldInfo pfd = pd == null ? null : pd.GetField("mDictionary", BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic);
@@ -913,11 +910,28 @@ namespace Ts3Fixes
             if (sRcLots.Count == 0 || !RcNative()) return;
             try { sRcSavedGuid = LoadSaveManager.GetCurrentGameGuid(); } catch (Exception) { sRcSavedGuid = 0; }
             sRcSaved.Clear(); sRcSavedPose.Clear();
-            foreach (ulong id in new List<ulong>(sRcLots.Keys))
+            sRcSaving = true;   // R5: RcStep must not page a lot out while this yields (EA sets SaveGameInProgress after the hook)
+            try { foreach (ulong id in new List<ulong>(sRcLots.Keys)) RcSavePageInLot(id); }
+            finally { sRcSaving = false; }
+        }
+
+        static bool sRcSaving;
+
+        // one lot of RecloudSavePageIn; a check that finished during an earlier lot's yield may have removed this lot already
+        // (paged in, R5): skip it; a throw is logged and the next lot still pages in
+        static void RcSavePageInLot(ulong id)
+        {
+            RcLot r;
+            if (!sRcLots.TryGetValue(id, out r)) { DiagLine("recloud save skip lot=0x" + id.ToString("X16") + " (paged in meanwhile)"); return; }
+            try { RcSavePageInOne(id, r); }
+            catch (Exception x) { DiagLine("recloud save page-in lot=0x" + id.ToString("X16") + " threw " + x.GetType().Name + ": " + x.Message); }
+        }
+
+        static void RcSavePageInOne(ulong id, RcLot r)
+        {
             {
-                RcLot r = sRcLots[id];
                 int st = CloudedNative.PagedState(Lo(id), Hi(id));
-                if (!RecloudCore.SavePageIn(st)) { sRcSaved[id] = r.Census; sRcSavedPose[id] = RcPose(id); DiagLine("recloud save keep lot=0x" + id.ToString("X16") + " state=" + st + " same=" + (r.Same ? 1 : 0)); continue; }
+                if (!RecloudCore.SavePageIn(st)) { sRcSaved[id] = r.Census; sRcSavedPose[id] = RcPose(id); DiagLine("recloud save keep lot=0x" + id.ToString("X16") + " state=" + st + " same=" + (r.Same ? 1 : 0)); return; }
                 long t0 = CbNowUs();
                 CbPageIn(id, "save");
                 // the check needs the objects' script init (the host's next simulate pass): yield when the save runs in a task
@@ -932,7 +946,7 @@ namespace Ts3Fixes
                     if (lot == null || CloudedCore.CheckReady(k.Passes, vis, nat)) break;
                     try { Simulator.Sleep(0); } catch (Exception) { break; } // not in a task: check what is there
                 }
-                if (k != null) { sCbChecks.Remove(k); CbFinish(k, lot); }
+                if (k != null && sCbChecks.Remove(k)) CbFinish(k, lot);   // the task may have finished this check in the yield
                 int n = CloudedNative.LotCount(Lo(id), Hi(id));
                 sRcSaved[id] = RcCensus(id, null);
                 sRcSavedPose[id] = RcPose(id);
@@ -993,7 +1007,8 @@ namespace Ts3Fixes
 
         static void RcStep()
         {
-            if (sRcJob == null || RcPaused()) return;   // no sim-state work while paused
+            // no sim-state work while paused; none during a save or our pre-save page-in (R5, docs/370 §40): the job waits
+            if (!RecloudCore.StepRuns(sRcJob != null, RcPaused(), sRcSaving || SaveInProgress())) return;
             string op = sRcJob;
             sRcOp = new RcWalk(); sRcT0 = CbNowUs();
             string r;
@@ -1086,7 +1101,7 @@ namespace Ts3Fixes
         }
 
         // harness: move and turn one object on an unchanged born lot RecloudDecide accepts (as an NPC would): the census stays
-        // equal to the born baseline, the page does not (§23.10 moved-object case). Household lots are refused by RecloudDecide.
+        // equal to the born baseline, the page does not (§36.10 moved-object case). Household lots are refused by RecloudDecide.
         // rc1e: every lot can be refused for a moment (a Sim routing past, an object in use); the "none placed" answer names each
         // lot's reason so the repro's poll (until matches) and the log show what blocked it.
         static string RcMove()

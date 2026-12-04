@@ -4,7 +4,7 @@ using System.Reflection;
 
 namespace Ts3Fixes
 {
-    // Re-cloud on demand (docs/370 §23), pure rules: the page set, the census, "unchanged since the born page-in", the token key
+    // Re-cloud on demand (docs/370 §36), pure rules: the page set, the census, "unchanged since the born page-in", the token key
     // and the save page-in pick. Offline-tested (tools/selftest/recloud, one mutation per rule must FAIL).
     //
     // Page set: moved from Boundless Atlas PageSetCore (P1 option B, Atlas commit 4a42969, "keep contents loaded"):
@@ -113,7 +113,7 @@ namespace Ts3Fixes
             return h;
         }
 
-        // D3, exact rule (docs/370 §23.10, RC1c): "unchanged" would have to mean page content == world-file content. The id:class
+        // D3, exact rule (docs/370 §36.10, RC1c): "unchanged" would have to mean page content == world-file content. The id:class
         // census cannot see a move, a rotation, dirt, breakage, fire damage, an inventory or a script-field change, and no exact
         // compare of EA's per-object save records against the world file is possible (the page carries live sim state: ages,
         // timers, ids; the world file is the authored layer). So every re-clouded lot is changed: a page row, paged in by the
@@ -128,9 +128,9 @@ namespace Ts3Fixes
             return string.Format(System.Globalization.CultureInfo.InvariantCulture, "{0}@{1:F2},{2:F2},{3:F2}/{4:F2},{5:F2}", cls ?? "?", x, y, z, fx, fz);
         }
 
-        // the save pages in every re-clouded lot whose row is a page (CL_PAGED = 8); unchanged lots are born rows and stay clouded;
+        // the save pages in every re-clouded lot whose row is a page (CL_PAGED = 16); unchanged lots are born rows and stay clouded;
         // flags < 0 = no row (paged in already)
-        public const int kClPaged = 8;
+        public const int kClPaged = 16;
         public static bool SavePageIn(int pagedState) { return pagedState >= 0 && (pagedState & kClPaged) != 0; }
 
         // which lot the harness op "recloud" without an id takes: changed lots first (an NPC or the harness changed them since the
@@ -195,6 +195,39 @@ namespace Ts3Fixes
         // winding down (it only sees the epoch change on its next frame): the rc1g FAIL had `sCbRunning` still true then, so the
         // new world got no task and no queued re-cloud ever ran (docs/370 §32). taskEpoch -1 = none.
         public static bool TaskNeeded(int taskEpoch, int epoch, bool nativeLive) { return nativeLive && taskEpoch != epoch; }
+
+        // R3 (docs/370 §40): a task serves the epoch it was created for, never the epoch at its first frame. A task queued for
+        // epoch 3 that first runs after two more world loads (epoch 5 has its own task) ends at once: one task per epoch.
+        public static bool TaskRuns(int createdEpoch, int epoch, bool shuttingDown) { return createdEpoch == epoch && !shuttingDown; }
+
+        // R5 (docs/370 §40): a queued re-cloud runs only unpaused and never during a save, including our pre-save page-in (EA sets
+        // SaveGameInProgress inside OptionsModel.SaveGame, after the hook; the page-in yields to the clouded task).
+        public static bool StepRuns(bool job, bool paused, bool saving) { return job && !paused && !saving; }
+
+        // R2 (docs/370 §40): the static-field scan behind RcBuildStatics, once per set of loaded assemblies (types never change
+        // inside a session). Values are still read at every re-cloud: tuning objects are set lazily.
+        public sealed class FieldScan
+        {
+            List<FieldInfo> mFields;
+            int mAsms = -1;
+            public int Builds, Types;
+            public List<FieldInfo> Get(Assembly[] asms, Predicate<FieldInfo> keep)
+            {
+                if (mFields != null && mAsms == asms.Length) return mFields;
+                List<FieldInfo> r = new List<FieldInfo>();
+                int types = 0;
+                foreach (Assembly a in asms)
+                    foreach (Type t in a.GetTypes())
+                    {
+                        if (t.ContainsGenericParameters) continue;
+                        types++;
+                        foreach (FieldInfo f in t.GetFields(BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly))
+                            if (!f.IsLiteral && keep(f)) r.Add(f);
+                    }
+                mFields = r; mAsms = asms.Length; Types = types; Builds++;
+                return r;
+            }
+        }
 
         // the objects an object refers to: array elements, or the Fields values; false = more than limit children (the
         // caller's node budget would end the walk anyway: incomplete, never a silent accept)

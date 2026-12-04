@@ -607,7 +607,7 @@ when the other holds it). Calls only (no patch): stream context `0x007D76F0` / `
 `0x007D71C0`, transform fix-up `0x00AB5130`, names `0x00C71740`, scene add `0x00AC1130`. Save manifest rides
 `SaveGameHook` (savewrite.cpp, `0x742A95`).
 
-Re-cloud page-out (docs/370 §21, `cloudedrecloud`, default off; moved from Atlas P1 `pagedlots.cpp`): calls only (no patch):
+Re-cloud page-out (docs/370 §36, `cloudedrecloud`, default off; moved from Atlas P1 `pagedlots.cpp`): calls only (no patch):
 writer `0x007D3EC0` / `0x007D3F70` / `0x007D4420`, table save `0x007D6710`, I/O set mode `0x00936DB0`, script save cycle
 begin `0x0094ED90` / end `0x0094F3D0`, lot object-layer save (vtable +0x28) `0x00C6F520`, package `0x004A8F70`. Same sites
 as the paged lots P1 row above; Atlas calls ours once it drops its copy.

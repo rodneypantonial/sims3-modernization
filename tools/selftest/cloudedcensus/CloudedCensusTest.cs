@@ -12,7 +12,7 @@ static class CloudedCensusTest
     static CloudedCore.LotFacts Clear()
     {
         CloudedCore.LotFacts f = new CloudedCore.LotFacts();
-        f.WorldLot = f.ActiveLot = f.HouseholdHome = f.HouseholdProperty = f.Houseboat = f.SimsOn = f.HouseholdNear = f.CameraNear = 0;
+        f.WorldLot = f.ActiveLot = f.HouseholdHome = f.HouseholdProperty = f.Houseboat = f.Occupied = f.SimsOn = f.HouseholdNear = f.CameraNear = 0;
         f.SimRefers = f.ScriptRefers = f.FutureWorld = f.Residential = f.Occupied = f.PurchasableVenue = f.TombOrShell = 0;
         f.HouseholdKnown = 1; f.ObjectsScanned = 1; f.Objects = 120;
         return f;
@@ -21,7 +21,7 @@ static class CloudedCensusTest
     static CloudedCore.LotFacts RcClear()
     {
         CloudedCore.LotFacts f = new CloudedCore.LotFacts();
-        f.WorldLot = f.ActiveLot = f.HouseholdHome = f.HouseholdProperty = f.Houseboat = f.SimsOn = f.HouseholdNear = f.SelectedNear = 0;
+        f.WorldLot = f.ActiveLot = f.HouseholdHome = f.HouseholdProperty = f.Houseboat = f.Occupied = f.SimsOn = f.HouseholdNear = f.SelectedNear = 0;
         f.SimRefers = f.ScriptRefers = f.ObjectsInUse = f.OpenInteractions = f.PendingRoutes = 0;
         f.HouseholdKnown = 1; f.ObjectsScanned = 1; f.Objects = 40;
         return f;
@@ -30,6 +30,12 @@ static class CloudedCensusTest
     static void Main()
     {
         Check(CloudedCore.Decide(Clear()) == CloudedCore.kCloudable, "a clear community lot is cloudable");
+        // docs/370 §27: replayed pins lift only under their condition; every other pin stays
+        Check(CloudedCore.PinLifted("world builder data", true, false) && !CloudedCore.PinLifted("world builder data", false, true), "world builder data lifts only when HasData was seen");
+        Check(CloudedCore.PinLifted("Counter", false, false) && CloudedCore.PinLifted("MooringPost", false, false) && CloudedCore.PinLifted("TV", false, false), "fixup replays lift always");
+        Check(CloudedCore.PinLifted("ObjectSpawner", false, true) && !CloudedCore.PinLifted("ObjectSpawner", true, false), "spawner lifts only when quiet");
+        Check(!CloudedCore.PinLifted("rabbit hole", true, true) && !CloudedCore.PinLifted("Vehicle", true, true) && !CloudedCore.PinLifted("TombRoomMarker", true, true) && !CloudedCore.PinLifted(null, true, true), "other pins stay");
+        Check((CloudedCore.kFlagWbData & 6) == 0, "world-builder flag does not overlap vacant/refill");
         Check(CloudedCore.Decide(new CloudedCore.LotFacts()) == CloudedCore.kUnknownFact, "all unknown = must load");
         Check(CloudedCore.Decide(null) == CloudedCore.kUnknownFact, "null facts = must load");
 
@@ -125,7 +131,32 @@ static class CloudedCensusTest
         Check(CloudedCore.ReloadPlan(100, 7, 100, 8, true) == CloudedCore.kPlanRefill, "plan time changed");
         Check(CloudedCore.ReloadPlan(0, 0, 0, 0, true) == CloudedCore.kPlanRefill, "plan unknown facts refill");
         Check(CloudedCore.ReloadPlan(100, 7, 100, 7, false) == CloudedCore.kPlanGone, "plan lot gone");
-        Check(CloudedCore.kApiVersion == 6, "api version 6");
+        Check(CloudedCore.kApiVersion == 9, "api version 9");
+        // §31: architecture objects (Stairs, Pool) made before the page-in pair with the layer copy of the same class at the same spot
+        {
+            string St = "Sims3.Gameplay.Core.Stairs", Po = "Sims3.Gameplay.Pools.Pool";
+            int[] r = CloudedCore.ArchTwins(new string[] { St, St, Po }, new float[] { 1, 0, 1, 5, 3, 5, 9, 0, 9 }, new int[] { 0, 1, 0 },
+                new string[] { Po, St, St }, new float[] { 9, 0, 9.02f, 5, 3, 5, 1, 0, 1 }, new int[] { 0, 1, 0 });
+            Check(r[0] == 2 && r[1] == 1 && r[2] == 0, "each layer copy pairs with its own spot");
+            r = CloudedCore.ArchTwins(new string[] { St }, new float[] { 1, 0, 1 }, new int[] { 0 }, new string[] { St }, new float[] { 1.1f, 0, 1 }, new int[] { 0 });
+            Check(r[0] == -1, "0.1 m away: no pair (differs)");
+            r = CloudedCore.ArchTwins(new string[] { St }, new float[] { 1, 0, 1 }, new int[] { 0 }, new string[] { Po }, new float[] { 1, 0, 1 }, new int[] { 0 });
+            Check(r[0] == -1, "other class at the spot: no pair");
+            r = CloudedCore.ArchTwins(new string[] { St }, new float[] { 1, 0, 1 }, new int[] { 0 }, new string[] { St }, new float[] { 1, 0, 1 }, new int[] { 1 });
+            Check(r[0] == -1, "other level: no pair");
+            r = CloudedCore.ArchTwins(new string[] { St }, new float[] { 1, 0, 1 }, new int[] { 0 }, new string[] { St, St }, new float[] { 1, 0, 1, 1, 0, 1 }, new int[] { 0, 0 });
+            Check(r[0] == 0 && r[1] == -1, "one pre-existing object pairs once (a second copy stays, differs)");
+            r = CloudedCore.ArchTwins(new string[0], new float[0], new int[0], new string[] { St }, new float[] { 1, 0, 1 }, new int[] { 0 });
+            Check(r[0] == -1, "no architecture object kept: nothing dropped");
+        }
+        // §30: a dock's houseboat hull and gangway pin (IP rerun3: born docks left houseboat homes without hull or port)
+        Check(CloudedCore.PinClass("Houseboat") && CloudedCore.PinClass("Gangway"), "houseboat hull and gangway pin");
+        Check(!CloudedCore.PinLifted("Houseboat", true, true) && !CloudedCore.PinLifted("Gangway", true, true), "houseboat pins never lifted");
+        Check(CloudedCore.PinLifted("MooringPost", true, true), "mooring post lift stays");
+        // §30: the check waits for the replay's destroyed data objects to leave the lot, then a hard cap
+        Check(!CloudedCore.CheckAfterReplay(6, 1), "data object still on the lot: wait");
+        Check(CloudedCore.CheckAfterReplay(6, 0), "no data object left: check");
+        Check(CloudedCore.CheckAfterReplay(2 * CloudedCore.kCheckMaxPasses, 1), "cap: checked anyway");
 
         // slack bank (P2 fill): light ticks deposit at most 8 ms, a heavy tick empties the positive bank, debt stays
         double bank = 0;
@@ -160,6 +191,18 @@ static class CloudedCensusTest
         Check(CloudedCore.CheckReady(CloudedCore.kCheckMaxPasses, 0, 2), "never visible: checked at the pass cap (logged as differs)");
         Check(!CloudedCore.CheckReady(CloudedCore.kCheckMaxPasses - 1, 0, 2), "below the cap: still waiting");
         Check(CloudedCore.ClassList(new List<string> { "B.Tv", "A.Bed", "B.Tv" }) == "Bed,Tvx2", "class list sorted, counted, short names");
+        // docs/370 §23: rerun5 BP "mark blockers" was 471 chars and lost its sole-blocker tail at DiagLine's 470
+        string blk = "cloudedborn: mark blockers world NewDowntownWorld " + new string('x', 400) + "| sole blocker: pinned object world builder data 1, ";
+        List<string> pcs = CloudedCore.DiagPieces(blk, CloudedCore.kDiagMax);
+        string joined = pcs[0];
+        bool fit = pcs[0].Length <= CloudedCore.kDiagMax;
+        for (int i = 1; i < pcs.Count; i++) { fit &= pcs[i].Length <= CloudedCore.kDiagMax && pcs[i].StartsWith("+ "); joined += pcs[i].Substring(2); }
+        Check(pcs.Count == 2 && fit && joined == blk, "long mark line: every piece fits, the tail (sole blocker) survives");
+        Check(CloudedCore.DiagPieces("short", CloudedCore.kDiagMax).Count == 1 && CloudedCore.DiagPieces("short", CloudedCore.kDiagMax)[0] == "short", "short line: one piece, unchanged");
+        List<string> exact = CloudedCore.DiagPieces(new string('y', 470), 470);
+        Check(exact.Count == 1, "470 chars exactly: one piece");
+        List<string> three = CloudedCore.DiagPieces(new string('z', 1000), 470);
+        Check(three.Count == 3 && three[1].Length == 470 && three[2] == "+ " + new string('z', 1000 - 470 - 468), "1000 chars: three pieces, nothing lost");
         // docs/370 §16: terrain ponds (LotPond) on a born lot are lot content, not foreign (rerun8 -7 on 3 pond lots)
         Check(CloudedCore.WorldContentOnly(1, 0, 1), "one pond only: world content");
         Check(CloudedCore.WorldContentOnly(4, 2, 2), "placeholders plus ponds: world content");
@@ -178,6 +221,13 @@ static class CloudedCensusTest
         Check(CloudedCore.KeepBeside(2, 0, 0, 2, true), "retry: all seen still pages in");
         Check(!CloudedCore.KeepBeside(1, 0, 0, 2, true), "retry: script sees more than native: stays born");
         Check(!CloudedCore.KeepBeside(0, 0, 0, 0, true), "retry: empty lot needs no keep");
+        // §33: hidden objects as the lot holds them now, capped at the page-in count
+        Check(CloudedCore.HiddenNow(2, 1 + 1 + 6 + 16, 1 + 6 + 16) == 1, "rerun19 stone lot: hidden 2 at the page-in, 1 now: counts 1 (objects 16/16, not 15)");
+        Check(CloudedCore.HiddenNow(1, 1 + 26, 26) == 1, "hidden still there: unchanged");
+        Check(CloudedCore.HiddenNow(1, 2 + 26, 26) == 1, "a new native-only object after the page-in: not hidden, the count differs");
+        Check(CloudedCore.HiddenNow(0, 1 + 26, 26) == 0, "nothing kept hidden: none subtracted");
+        Check(CloudedCore.HiddenNow(2, 25, 26) == 0, "script sees more than native: none subtracted");
+        Check(CloudedCore.HiddenNow(2, -1, 26) == 0, "unreadable native count: none subtracted");
         List<string> kept = new List<string> { "G.WeatherStone" };
         Check(CloudedCore.SpawnTwins(new List<string> { "G.PlantBoxwood", "G.TreePalmDate", "G.WeatherStone" }, kept) == 0, "stone of no layer class: no twin");
         Check(CloudedCore.SpawnTwins(new List<string> { "G.WeatherStone", "G.PlantBoxwood", "G.WeatherStone" }, kept) == 1, "the layer brought the spawn's class too: twin");
@@ -189,12 +239,12 @@ static class CloudedCensusTest
         Check(CloudedCore.ClassDiff(mk, new List<string> { "G.PlantBoxwood", "G.Chair", "G.LotPond" }) == "missing Ingredientx2; extra Chair", "diff both ways, counted");
         Check(CloudedCore.ClassDiff(mk, new List<string>(mk)) == "", "equal lists: empty diff");
 
-        // re-cloud on demand (docs/370 §21): every never-re-cloud fact refuses at yes and at unknown; pins and residential do not
+        // re-cloud on demand (docs/370 §36): every never-re-cloud fact refuses at yes and at unknown; pins and residential do not
         CloudedCore.LotFacts rc = RcClear();
         Check(CloudedCore.RecloudDecide(rc) == CloudedCore.kCloudable, "recloud: a clear loaded lot re-clouds");
         Check(CloudedCore.RecloudDecide(null) == CloudedCore.kUnknownFact && CloudedCore.RecloudDecide(new CloudedCore.LotFacts()) == CloudedCore.kUnknownFact, "recloud: no facts refuse");
-        string[] rcNames = { "ActiveLot", "HouseholdHome", "HouseholdProperty", "Houseboat", "SimsOn", "HouseholdNear", "SelectedNear", "SimRefers", "ScriptRefers", "ObjectsInUse", "OpenInteractions", "PendingRoutes" };
-        int[] rcWant = { CloudedCore.kActive, CloudedCore.kHome, CloudedCore.kHouseholdProperty, CloudedCore.kHouseboat, CloudedCore.kSimsOn, CloudedCore.kHouseholdNear, CloudedCore.kSelectedNear,
+        string[] rcNames = { "ActiveLot", "HouseholdHome", "HouseholdProperty", "Houseboat", "Occupied", "SimsOn", "HouseholdNear", "SelectedNear", "SimRefers", "ScriptRefers", "ObjectsInUse", "OpenInteractions", "PendingRoutes" };
+        int[] rcWant = { CloudedCore.kActive, CloudedCore.kHome, CloudedCore.kHouseholdProperty, CloudedCore.kHouseboat, CloudedCore.kOccupied, CloudedCore.kSimsOn, CloudedCore.kHouseholdNear, CloudedCore.kSelectedNear,
             CloudedCore.kSimRefers, CloudedCore.kScriptRefers, CloudedCore.kObjectsInUse, CloudedCore.kOpenInteractions, CloudedCore.kPendingRoutes };
         for (int i = 0; i < rcNames.Length; i++)
             foreach (int v in new int[] { 1, -1, 2 })
@@ -211,6 +261,8 @@ static class CloudedCensusTest
         rc = RcClear(); rc.Objects = 0; Check(CloudedCore.RecloudDecide(rc) == CloudedCore.kNoObjects, "recloud: empty lot has nothing to page");
         rc = RcClear(); rc.PinnedObject = "class Mailbox"; rc.Residential = 1; rc.PurchasableVenue = 1; rc.FutureWorld = -1;
         Check(CloudedCore.RecloudDecide(rc) == CloudedCore.kCloudable, "recloud: pins, residential, venue, future world do not refuse (the page is current state)");
+        // R4 (docs/370 §40): an NPC home with no resident in the world (no SimRefers, no SimsOn) is still refused
+        rc = RcClear(); rc.Occupied = 1; Check(CloudedCore.RecloudDecide(rc) == CloudedCore.kOccupied, "recloud: NPC home, residents not instantiated: refused");
         rc = RcClear(); rc.SimsOn = 1; rc.ActiveLot = 1; Check(CloudedCore.RecloudDecide(rc) == CloudedCore.kActive, "recloud: household rules first");
 
         Console.WriteLine(sFails == 0 ? "cloudedcensus selftest: PASS" : "cloudedcensus selftest: " + sFails + " FAIL");

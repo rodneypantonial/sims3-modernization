@@ -43,6 +43,11 @@ static void TestClouded() {
     // objects already on a born lot: none, or exactly the announced terrain ponds (Mark 5); anything else stays -7
     assert(ClBeforeOk(0, 0) && ClBeforeOk(0, 2) && ClBeforeOk(2, 2) && !ClBeforeOk(1, 0) && !ClBeforeOk(1, 2) && !ClBeforeOk(3, 2) && !ClBeforeOk(-1, 0));
     assert(ClMarkImpl(5, 0x77, 2, 0, 0, 0) == 0 && g_clPreId == 0x77 && g_clPreN == 2);
+    {  // docs/370 §27: the mark keeps the vacant and world-builder bits, never refill or foreign
+        const int n0 = g_clMarkN; wchar_t f0[MAX_PATH]; wcscpy_s(f0, g_clMarkFor), wcscpy_s(g_clMarkFor, L"C:\\G\\x.world");
+        assert(ClMarkImpl(1, 0x78, 3, 0, 0, CL_FOREIGN | CL_VACANT | CL_REFILL | CL_WBDATA) == n0 + 1 && g_clMark[n0].flags == (CL_VACANT | CL_WBDATA));
+        g_clMarkN = n0, wcscpy_s(g_clMarkFor, f0);
+    }
     {  // docs/370 §19 manifest rows: every lot still born is written (rerun11 dropped two pond lots, count 1, not yet foreign);
         // objects on it are of another source (flagged foreign), a lot not found is dropped; the reload takes empty or foreign rows
         DWORD f = CL_VACANT;
@@ -120,7 +125,7 @@ static void TestClouded() {
     g_clSetN = 2, g_clSet[0] = l[0], g_clSet[1] = l[0], g_clSet[1].id = 0x99;
     ClDoneImpl(0x4F3A21, -7, 0);
     assert(g_clSetN == 2 && (g_clSet[0].flags & CL_FOREIGN));
-    {  // re-cloud page rows (docs/370 §21): generation survives the manifest round trip, old 5-column rows read gen 0
+    {  // re-cloud page rows (docs/370 §36): generation survives the manifest round trip, old 5-column rows read gen 0
         ClLot pr[2] = {};
         pr[0].id = 0x0908001D21C2C960ull, pr[0].count = 54, pr[0].flags = CL_PAGED | CL_FOREIGN, pr[0].gen = 3;
         pr[1].id = 0x0908001D2809F2B0ull, pr[1].count = 46, pr[1].gen = 9;  // not paged: gen is not kept
@@ -128,13 +133,27 @@ static void TestClouded() {
         const int pk = ClFormat(buf, sizeof buf, 0x77, 0xB0, 1, 2, L"C:\\G\\Sunset Valley.world", pr, 2);
         assert(pk > 0 && ClParse(buf, (size_t)pk, &gid, &t, &s, &tm, src, rb, 4) == 2);
         assert(rb[0].gen == 3 && rb[0].flags == (CL_PAGED | CL_FOREIGN) && rb[1].gen == 0);
-        const char* old = "0000000000000007 3 0 0 8\n";
+        const char* old = "0000000000000007 3 0 0 16\n";  // CL_PAGED = 16 (8 is CL_WBDATA since the gaps/clouded merge)
         assert(ClParseList(old, strlen(old), rb, 4) == 1 && rb[0].flags == CL_PAGED && rb[0].gen == 0);
         ClU64 pid = 0;
         DWORD pg = 0;
         assert(ClPageNameParse(L"page.0908001d21c2c960.00000003.pkg", &pid, &pg) && pid == 0x0908001D21C2C960ull && pg == 3);
         assert(!ClPageNameParse(L"page.0908001d21c2c960.00000000.pkg", &pid, &pg) && !ClPageNameParse(L"born.0908001d21c2c960.txt", &pid, &pg));
         assert(!ClPageNameParse(L"page.0908001d21c2c960.00000003.pkg.temp", &pid, &pg));
+        {  // R5 (docs/370 §40): a manifest with a page is never pruned; beyond the newest CL_KEEP the oldest unpaged goes
+            const ClU64 tk[7] = {10, 20, 30, 40, 50, 60, 70};
+            bool pgd[7] = {true, false, false, false, false, false, false};
+            ClU64 v = 0;
+            assert(ClPruneVictim(tk, pgd, 7, 5, &v) && v == 20);           // 10 holds a page: 20 goes, 10 stays
+            assert(!ClPruneVictim(tk, pgd, 6, 5, &v));                      // 10 paged + newest 5 (20..60): nothing to prune
+            pgd[1] = true;
+            assert(!ClPruneVictim(tk, pgd, 7, 5, &v));                      // 10, 20 paged, 30..70 newest: nothing
+            assert(!ClPruneVictim(tk, pgd, 5, 5, &v));                      // at most CL_KEEP: nothing
+            const ClU64 t0[6] = {0, 5, 6, 7, 8, 9};                         // clock 0 (a new game's first save) is a real manifest
+            const bool p0[6] = {};
+            assert(ClPruneVictim(t0, p0, 6, 5, &v) && v == 0);
+            assert(ClHasPaged(pr, 2) && !ClHasPaged(pr + 1, 1));
+        }
         assert(ClPageKept(0x0908001D21C2C960ull, 3, pr, 2));                  // named by a paged row
         assert(!ClPageKept(0x0908001D21C2C960ull, 2, pr, 2));                                  // an older generation goes
         assert(!ClPageKept(0x0908001D2809F2B0ull, 9, pr, 2));                                  // a born row never keeps a page
@@ -160,7 +179,7 @@ static void TestClouded() {
         const int sk = ClFormat(buf, sizeof buf, 0x77, 0xB1, 1, 2, L"C:\\G\\Sunset Valley.world", sr, 2);
         assert(sk > 0 && strstr(buf, "\n0000000000000031 12 00000000 0 0\n") && strstr(buf, " 00000005\n"));
         assert(ClParse(buf, (size_t)sk, &gid, &t, &s, &tm, src, rb, 4) == 2 && rb[0].flags == 0 && rb[0].gen == 0 && rb[1].gen == 5);
-        const char* withSame = "0000000000000031 12 0 0 24 00000004\n";  // a stray CL_SAME bit in a file is dropped on read
+        const char* withSame = "0000000000000031 12 0 0 48 00000004\n";  // a stray CL_SAME bit in a file is dropped on read
         assert(ClParseList(withSame, strlen(withSame), rb, 4) == 1 && rb[0].flags == CL_PAGED && rb[0].gen == 4);
         // page header: CRC-32 vector, sealed header accepted; each changed field or page byte refused
         assert(ClCrc32((const u8*)"123456789", 9) == 0xCBF43926 && ClFnv("a") == 0xE40C292C);

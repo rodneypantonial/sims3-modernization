@@ -11203,7 +11203,7 @@
       "from": 5230,
       "to": 5235,
       "by": "recloud-1204",
-      "what": "cloudedrecloud (CloudedRecloud.cs, docs/370 §21): re-clouds, page-ins ok, page-ins differ, refused, page files written, page rows paged in; reserved by hand under kCounterSlots 5320 (registry tool range 2006-2011 clashed with ageupswap/outfitwaitpoll, released)",
+      "what": "cloudedrecloud (CloudedRecloud.cs, docs/370 §36): re-clouds, page-ins ok, page-ins differ, refused, page files written, page rows paged in; reserved by hand under kCounterSlots 5320 (registry tool range 2006-2011 clashed with ageupswap/outfitwaitpoll, released)",
       "at": "2026-12-05T00:00:00.000Z"
     }
   ]

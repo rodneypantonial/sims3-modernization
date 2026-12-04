@@ -17,7 +17,10 @@ namespace Ts3Fixes
         // 4 (2026-12-04): WorldContentOnly (terrain ponds), ClassDiff
         // 5 (2026-12-04): KeepBeside (script spawns stay beside the layer), SpawnTwins
         // 6 (2026-12-05): KeepBeside(retry): native-only objects stay beside the layer on a retry
-        public const int kApiVersion = 6;
+        // 7 (2026-12-05): Houseboat + Gangway pins, CheckAfterReplay
+        // 8 (2026-12-05): ArchTwins (architecture-made Stairs / Pool paired with the layer copy at the same spot)
+        // 9 (2026-12-05): HiddenNow (native-only objects counted as they are now, never above the page-in count)
+        public const int kApiVersion = 9;
 
         public const int kNo = 0, kYes = 1, kUnknown = -1;
 
@@ -30,7 +33,7 @@ namespace Ts3Fixes
             public int PurchasableVenue = kUnknown, FutureWorld = kUnknown, TombOrShell = kUnknown;
             // a role giver, situation or service request points at the lot with no Sim present (tourists are RoleTourist roles)
             public int ScriptRefers = kUnknown;
-            // re-cloud on demand (docs/370 §23): live facts of a loaded lot; Decide does not read them
+            // re-cloud on demand (docs/370 §36): live facts of a loaded lot; Decide does not read them
             public int SelectedNear = kUnknown, ObjectsInUse = kUnknown, OpenInteractions = kUnknown, PendingRoutes = kUnknown;
             public int Objects = -1;              // -1 = unknown
             public string PinnedObject;           // null = none found; else "rabbit hole", "urnstone", "class X", "unknown scope X"
@@ -79,6 +82,9 @@ namespace Ts3Fixes
                 "VelvetRopes", "ClothingPedestal", "KeystonePanel", "TombRoomMarker", "ObjectSpawner", "BuyModeSuite",
                 "SeasonalLotMarker", "TreasureSpawnPoint", "TubeElevator", "ElevatorInterior", "Scrap", "BikeRack", "MooringPost",
                 "ParkingSpace", "Vehicle", "PublicRoomMarker", "BuildableShell",
+                // docs/370 §30: a dock's Houseboat is the hull of a houseboat lot (often a household home) bound to the dock's
+                // Gangway by world-builder data; the Gangway is a port a player's houseboat can sail to. Never replayed: pins.
+                "Houseboat", "Gangway",
                 // IRoleGiver objects (docs/370 12.2): RoleManagerTask fills their roles from the world's objects, so a lot
                 // holding one stays loaded until the role-window page-in exists
                 "Piano", "ShoppingRegister", "BaristaBar", "ShowStage", "FutureFoodSynthesizer", "StylingStation", "TattooChair",
@@ -87,6 +93,25 @@ namespace Ts3Fixes
 
         // Class pin by type name; the caller walks the base types and asks for each.
         public static bool PinClass(string typeName) { return typeName != null && sPinClasses.ContainsKey(typeName); }
+
+        // pins cloudedborn replays exactly at page-in (docs/370 §27; CloudedReplay.cs), so its mark does not count them.
+        // key = CldPinOf's key. wbKnown: the mark session saw EA's world-start world-builder step (its HasData is known);
+        // spawnerQuiet: ObjectSpawner's world-start statics are no-ops here (not a vacation or future world, no spawner warnings).
+        public const string kPinWorldBuilder = "world builder data";
+        public static bool PinLifted(string key, bool wbKnown, bool spawnerQuiet)
+        {
+            switch (key)
+            {
+                case kPinWorldBuilder: return wbKnown;
+                case "Counter": case "Bed": case "TV": case "ParkingSpace": case "MooringPost": return true;
+                case "ObjectSpawner": return spawnerQuiet;
+                default: return false;
+            }
+        }
+
+        // mark flag bits (CloudedNative.Mark flags; 2 vacant, 4 refill are taken): 8 = EA's world-start step ran with world-builder
+        // data (WorldBuilderData.HasData), so a page-in replays LoadWorldBuilderData on the lot
+        public const uint kFlagWbData = 8;
 
         public static int Decide(LotFacts f) { return Decide(f, false); }
 
@@ -112,19 +137,20 @@ namespace Ts3Fixes
             return kCloudable;
         }
 
-        // Re-cloud on demand (docs/370 §23, Rodney 2026-12-04): may this LOADED lot be paged back out under fog? The never-re-cloud
+        // Re-cloud on demand (docs/370 §36, Rodney 2026-12-04): may this LOADED lot be paged back out under fog? The never-re-cloud
         // list: world lot, household lots (home, property, active lot, houseboat), near household or selected Sims, a Sim on it,
         // a Sim / role / situation / service referring to it (NPC homes: their residents refer to them), objects in use, open
-        // interactions, pending routes. Unknown scope counts as household: any unknown fact refuses. Residential, venue type,
+        // interactions, pending routes, and every NPC home (Occupied: lot.Household set) until far-Sim exists: its residents need not
+        // be instantiated, so no Sim refers to it (gap R4, docs/370 §40). Unknown scope counts as household: any unknown fact refuses. Residential, venue type,
         // pins and future world do not matter here: the page is the lot's current state, not the world file.
         public static int RecloudDecide(LotFacts f)
         {
             if (f == null) return kUnknownFact;
             if (f.WorldLot != kNo) return f.WorldLot == kYes ? kWorldLot : kUnknownFact;
             if (f.HouseholdKnown != kYes) return f.HouseholdKnown == kNo ? kNoHousehold : kUnknownFact;
-            int[] rule = { kActive, kHome, kHouseholdProperty, kHouseboat, kSimsOn, kHouseholdNear, kSelectedNear, kSimRefers, kScriptRefers,
+            int[] rule = { kActive, kHome, kHouseholdProperty, kHouseboat, kOccupied, kSimsOn, kHouseholdNear, kSelectedNear, kSimRefers, kScriptRefers,
                 kObjectsInUse, kOpenInteractions, kPendingRoutes };
-            int[] val = { f.ActiveLot, f.HouseholdHome, f.HouseholdProperty, f.Houseboat, f.SimsOn, f.HouseholdNear, f.SelectedNear, f.SimRefers,
+            int[] val = { f.ActiveLot, f.HouseholdHome, f.HouseholdProperty, f.Houseboat, f.Occupied, f.SimsOn, f.HouseholdNear, f.SelectedNear, f.SimRefers,
                 f.ScriptRefers, f.ObjectsInUse, f.OpenInteractions, f.PendingRoutes };
             for (int i = 0; i < rule.Length; i++)
             {
@@ -260,6 +286,16 @@ namespace Ts3Fixes
             return objects > 0 && ensure >= 0 && ponds >= 0 && spawns >= 0 && (retry ? objects >= seen : objects == seen);
         }
 
+        // docs/370 §33: native-only objects kept at the page-in (§22) as the lot holds them now: native count minus every object
+        // script sees, never more than at the page-in. rerun19: the stone lot kept hidden=2 and later held 1 (script content equal,
+        // census equal), read objects 15/16. A vanilla lot has none (mark: native minus fruit == script classes), so one that
+        // appears after the page-in is counted (differs, fails closed); one that goes away was never lot content.
+        public static int HiddenNow(int atPageIn, int native, int visible)
+        {
+            if (atPageIn <= 0 || native < 0 || visible < 0) return 0;
+            return Math.Min(atPageIn, Math.Max(0, native - visible));
+        }
+
         // kept spawns of a class the layer also brought (lot classes after the page-in hold it more often than the kept list):
         // a create-if-missing spawn the layer now duplicates; the page-in reads `differs` (fails closed)
         public static int SpawnTwins(List<string> lotClasses, List<string> keptClasses)
@@ -270,6 +306,30 @@ namespace Ts3Fixes
             int twins = 0;
             foreach (KeyValuePair<string, int> e in kept) { int n; lot.TryGetValue(e.Key, out n); if (n > e.Value) twins++; }
             return twins;
+        }
+
+        // docs/370 §31: a born lot's architecture objects (Stairs, Pool) exist before its page-in: the lot load's build managers
+        // create one for each architecture record whose object the skipped layer did not bring. The layer then brings the world
+        // file's copy of the same object. Pairs each pre-existing object with one layer object of the same class at the same spot
+        // (x, y, z within kArchTol, same level); returns per layer object the paired index into the pre-existing list, or -1. Each
+        // pre-existing object pairs once. A layer object left unpaired stays on the lot (the check then reads differs).
+        public const float kArchTol = 0.05f;
+        public static int[] ArchTwins(string[] archCls, float[] archXyz, int[] archLvl, string[] layerCls, float[] layerXyz, int[] layerLvl)
+        {
+            int[] pair = new int[layerCls.Length];
+            bool[] used = new bool[archCls.Length];
+            for (int i = 0; i < layerCls.Length; i++)
+            {
+                pair[i] = -1;
+                for (int j = 0; j < archCls.Length && pair[i] < 0; j++)
+                {
+                    if (used[j] || archCls[j] != layerCls[i] || archLvl[j] != layerLvl[i]) continue;
+                    bool near = true;
+                    for (int a = 0; a < 3; a++) if (Math.Abs(archXyz[3 * j + a] - layerXyz[3 * i + a]) > kArchTol) near = false;
+                    if (near) { used[j] = true; pair[i] = j; }
+                }
+            }
+            return pair;
         }
 
         // which classes differ between the mark and now (sorted multisets, full names): "missing A x2,B; extra C"; "" when equal
@@ -295,6 +355,26 @@ namespace Ts3Fixes
         public static bool CheckReady(int passes, int visible, int native)
         {
             return passes >= kCheckMaxPasses || (passes >= 2 && visible >= native);
+        }
+
+        // docs/370 §30: after the world-start replay destroyed the lot's world-builder data objects, the check waits until none is
+        // left on the lot (a destroy leaves the lot list a few passes later; rerun3 read `diff extra WorldBuilderDataObject` at
+        // passes=6, none at 61); after 2 x kCheckMaxPasses it is checked anyway (fails closed as differs)
+        public static bool CheckAfterReplay(int passes, int dataObjectsLeft)
+        {
+            return dataObjectsLeft <= 0 || passes >= 2 * kCheckMaxPasses;
+        }
+
+        // DiagLine keeps 470 chars (UserDiag.cs): rerun5's BP "mark blockers" line lost its sole-blocker tail at 470, so long
+        // lines go out in pieces, each after the first marked "+ " (docs/370 §23)
+        public const int kDiagMax = 470;
+        public static List<string> DiagPieces(string s, int max)
+        {
+            List<string> r = new List<string>();
+            int step = max - 2;
+            r.Add(s.Length <= max ? s : s.Substring(0, max));
+            for (int i = max; i < s.Length; i += step) r.Add("+ " + s.Substring(i, Math.Min(step, s.Length - i)));
+            return r;
         }
 
         // sorted "Class xN" list for the diag lines (count or census differs: which classes)

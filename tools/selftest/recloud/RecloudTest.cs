@@ -1,14 +1,17 @@
 using System;
 using System.Collections.Generic;
+using System.Reflection;
 using Ts3Fixes;
 
-// Offline self-check of RecloudCore (docs/370 §23): the page set (moved from Atlas PageSetCore, option B), the census, the
+// Offline self-check of RecloudCore (docs/370 §36): the page set (moved from Atlas PageSetCore, option B), the census, the
 // D3 "unchanged" and save page-in rules, the pick order and the D1 token key. The page-set round trip models EA's destroy
 // semantics as read in the script DLLs (container dispose destroys its inventory items, Destroy cascades over containment
 // slots); the in-game queue recloud-rc1-1204 proves it on real lots. run.ts also applies one mutation per rule and expects FAIL.
 static class RecloudTest
 {
     static int n, fail;
+    public static string sScanProbe = "probe";
+    public const string kScanConst = "const";
     static void Chk(bool c, string what) { n++; if (!c) { fail++; Console.WriteLine("FAIL " + what); } }
 
     class Obj
@@ -198,7 +201,7 @@ static class RecloudTest
         Chk(RecloudCore.ClassOf(c1[0]) == "Bookshelf", "class part of a census line");
         Chk(RecloudCore.Hash(new List<string>()) == 2166136261u && RecloudCore.Hash(c1) != RecloudCore.Hash(new List<string> { c1[1], c1[0] }), "FNV over the sorted lines (order matters, callers sort)");
 
-        // ---- D3, exact rule (§23.10): every re-clouded lot is changed (a page row, paged in by the save) ----
+        // ---- D3, exact rule (§36.10): every re-clouded lot is changed (a page row, paged in by the save) ----
         // moved-object fixture: an NPC moved the bookshelf; the id:class census still equals the born census
         List<string> poseBorn = new List<string> { RecloudCore.PoseLine("Bookshelf", 10f, 0f, 20f, 1f, 0f), RecloudCore.PoseLine("Counter", 12f, 0f, 20f, 0f, 1f) };
         List<string> poseMoved = new List<string> { RecloudCore.PoseLine("Bookshelf", 10.5f, 0f, 20f, 1f, 0f), RecloudCore.PoseLine("Counter", 12f, 0f, 20f, 0f, 1f) };
@@ -214,8 +217,8 @@ static class RecloudTest
         Chk(RecloudCore.PoseLine("A", 1.004f, 0f, 0f, 0f, 1f) == "A@1.00,0.00,0.00/0.00,1.00" && RecloudCore.PoseLine(null, 0f, 0f, 0f, 0f, 0f).StartsWith("?@"), "pose line format (invariant, cm)");
 
         // ---- save page-in selection ----
-        Chk(RecloudCore.SavePageIn(8) && RecloudCore.SavePageIn(8 | 16) && RecloudCore.SavePageIn(9), "page rows page in at the save");
-        Chk(!RecloudCore.SavePageIn(16) && !RecloudCore.SavePageIn(0), "born rows (unchanged) stay clouded");
+        Chk(RecloudCore.SavePageIn(16) && RecloudCore.SavePageIn(16 | 32) && RecloudCore.SavePageIn(17), "page rows (CL_PAGED 16) page in at the save");
+        Chk(!RecloudCore.SavePageIn(32) && !RecloudCore.SavePageIn(0) && !RecloudCore.SavePageIn(8), "born rows (unchanged, CL_SAME 32, CL_WBDATA 8) stay clouded");
         Chk(!RecloudCore.SavePageIn(-1), "no row: nothing to page in");
 
         // ---- pick order ----
@@ -261,6 +264,23 @@ static class RecloudTest
         Chk(RecloudCore.TaskNeeded(2, 3, true), "world reloaded while the old task winds down: new task");
         Chk(RecloudCore.TaskNeeded(-1, 3, true) && !RecloudCore.TaskNeeded(-1, 3, false), "native not live: none");
 
+        // R3 (docs/370 §40): a task serves the epoch it was created for
+        Chk(RecloudCore.TaskRuns(3, 3, false), "task of this epoch runs");
+        Chk(!RecloudCore.TaskRuns(3, 5, false), "task queued for epoch 3, first frame at epoch 5 (two reloads): ends, epoch 5 has its own");
+        Chk(!RecloudCore.TaskRuns(3, 3, true), "world shutting down: ends");
+        // R5: a queued re-cloud waits while paused or saving (our pre-save page-in included)
+        Chk(RecloudCore.StepRuns(true, false, false), "job, live, no save: runs");
+        Chk(!RecloudCore.StepRuns(true, false, true), "job during the save page-in: waits");
+        Chk(!RecloudCore.StepRuns(true, true, false) && !RecloudCore.StepRuns(false, false, false), "paused or no job: nothing");
+        // R2: the static-field scan runs once per set of assemblies; values are read by the caller each time
+        RecloudCore.FieldScan scan = new RecloudCore.FieldScan();
+        Predicate<FieldInfo> strings = delegate(FieldInfo f) { return f.FieldType == typeof(string); };
+        System.Reflection.Assembly[] one = { typeof(RecloudTest).Assembly };
+        List<FieldInfo> s1 = scan.Get(one, strings), s2 = scan.Get(one, strings);
+        Chk(scan.Builds == 1 && ReferenceEquals(s1, s2), "statics scanned once, reused at the next re-cloud");
+        Chk(s1.Exists(delegate(FieldInfo f) { return f.Name == "sScanProbe"; }) && !s1.Exists(delegate(FieldInfo f) { return f.Name == "kScanConst"; }), "scan keeps static fields, skips literals");
+        scan.Get(new System.Reflection.Assembly[] { typeof(RecloudTest).Assembly, typeof(object).Assembly }, strings);
+        Chk(scan.Builds == 2, "a new assembly set rescans");
         Console.WriteLine("recloud selftest: " + (fail == 0 ? "PASS" : "FAIL") + " (" + n + " checks, " + fail + " failed)");
         return fail == 0 ? 0 : 1;
     }
