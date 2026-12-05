@@ -983,7 +983,7 @@ namespace Ts3Fixes
                 + " vanilla=" + k.N + " random=" + st.Rand + (twins > 0 ? " twins=" + twins : "") + (k.ReplayFail > 0 ? " replay-fail=" + k.ReplayFail : "") + " worth=" + worth + " vanilla-worth=" + k.W + " census=" + (rc != 0 ? "none" : refill ? "refill" : ok ? "equal" : "differs"));
             // §43.6 G6/G7: after the check (world-file state), what vanilla did to these objects while the lot was born
             if (rc == 0 && lot != null) CiPageIn(lot, id, st.Ids, st.Classes, "pagein");   // docs/370 sec. 65: ids against the mark, released holders reattached
-            if (rc == 0 && lot != null) { CbDayReplay(lot, id); CxCatchUp(lot, id); }   // §54: then the objects' own missed alarms
+            if (rc == 0 && lot != null) { CbDayReplay(lot, id); if (!CxCatchUp(lot, id)) CbCatchUpFailed(id, ok, refill); }   // §54: then the objects' own missed alarms
             if (rc == 0 && lot != null) CtsReplay(lot, id);   // §72: time statues built as the last pass left them
         }
 

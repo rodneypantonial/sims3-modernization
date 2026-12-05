@@ -477,7 +477,8 @@ namespace Ts3Fixes
                     DiagLine("cloudedborn: apartment-replay lot=0x" + lot.LotId.ToString("X16") + " households=" + hh + " sims=" + lot.VirtualSlotsFilled);
                 }
             }
-            catch (Exception x) { DiagLine("cloudedborn: replay lot=0x" + lot.LotId.ToString("X16") + " step " + step + " threw " + x.GetType().Name + ": " + x.Message); }
+            // to the step runner (CbReplayStep "EP-B fixups"): logged in its FAIL form with the sub-step, counted, census failed
+            catch (Exception x) { throw new InvalidOperationException(step + ": " + x.GetType().Name + ": " + x.Message, x); }
         }
 
         // docs/370 §50 (kCloudedOwnables lifts these pins at the mark): EA's three per-object world-start statics, on this lot's objects.

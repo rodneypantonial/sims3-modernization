@@ -480,12 +480,16 @@
         "clouded-desim: lot=0x1 sims=1 walkoff=0 refs=recloud"
       ]
     },
-    "cloudedborn: replay lot=0x[0-9A-F]{16} step [^ ]+ threw ": {
+    "cloudedborn: replay (lot=0x[0-9A-F]{16} step [^ ]+ threw |step .+ FAIL )": {
       "match": [
-        "ts3fixes: cloudedborn: replay lot=0x0908001F397A8970 step UpdateSeason threw NullReferenceException: x"
+        "ts3fixes: cloudedborn: replay lot=0x0908001FDB5CDC40 step Counter threw NullReferenceException: x",
+        "ts3fixes: cloudedborn: replay step tomb FAIL TargetException: Unable to invoke an invalid target. lot=0x6C11001AFEEEF710",
+        "ts3fixes: cloudedborn: replay step EP-B fixups FAIL InvalidOperationException: BarProfessional: NullReferenceException: x lot=0x0908001FDB5CDC40"
       ],
       "noMatch": [
-        "ts3fixes: cloudedborn: replay lot=0x0908001F397A8970 wbd-adopted=1 old-instance=0 others=0"
+        "ts3fixes: cloudedborn: pagein lot=0x0908001FDB5CDC40 why=x rc=0 census=equal",
+        "ts3fixes: cloudedborn: apartment-replay lot=0x0908001FDB5CDC40 households=1 sims=2",
+        "ts3fixes: cloudedborn: day-replay lot=0x0908001FDB5CDC40 cleanup=unknown-scope"
       ]
     },
     "[/]Users[/][^<]": {
@@ -1026,13 +1030,17 @@
         "ts3fixes: cloudedborn: pagein lot=0xF57B0023FE0B9190 why=must-load: near a household Sim rc=-7 ms=9.2 objects=-1 vanilla=2 worth=0 vanilla-worth=5640 census=none"
       ]
     },
-    "cloudedborn: replay lot=0x[0-9A-F]{16} (step [^ ]+ threw |data-keyed readers skipped)": {
+    "cloudedborn: replay (lot=0x[0-9A-F]{16} (step [^ ]+ threw |data-keyed readers skipped)|step .+ FAIL )": {
       "match": [
         "ts3fixes: cloudedborn: replay lot=0x0908001FDB5CDC40 step Counter threw NullReferenceException: x",
-        "ts3fixes: cloudedborn: replay lot=0x0908001FDB5CDC40 data-keyed readers skipped: 3 data objects of other lots"
+        "ts3fixes: cloudedborn: replay lot=0x0908001FDB5CDC40 data-keyed readers skipped: 3 data objects of other lots",
+        "ts3fixes: cloudedborn: replay step tomb FAIL TargetException: Unable to invoke an invalid target. lot=0x6C11001AFEEEF710",
+        "ts3fixes: cloudedborn: replay step EP-B fixups FAIL InvalidOperationException: BarProfessional: NullReferenceException: x lot=0x0908001FDB5CDC40"
       ],
       "noMatch": [
-        "ts3fixes: cloudedborn: pagein lot=0x0908001FDB5CDC40 why=x rc=0 census=equal"
+        "ts3fixes: cloudedborn: pagein lot=0x0908001FDB5CDC40 why=x rc=0 census=equal",
+        "ts3fixes: cloudedborn: apartment-replay lot=0x0908001FDB5CDC40 households=1 sims=2",
+        "ts3fixes: cloudedborn: day-replay lot=0x0908001FDB5CDC40 cleanup=unknown-scope"
       ]
     },
     "^ts3fixes: cloudedborn: mark world \\S+ lots (1[0-9]|[2-9][0-9]|[1-9][0-9]{2,}) ": {

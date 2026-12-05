@@ -38,8 +38,8 @@ namespace Ts3Fixes
             "Wildflower.OnBaseLifespanEnded", "Wildflower.OnLifespanEnded",
             "BeekeepingBox.ProduceHoney", "NectarRack.GenerateDailyBottles" };
 
-        static FieldInfo sCxTimers, sCxTicks, sCxCb, sCxRepLen, sCxOwner;
-        static PropertyInfo sCxRepeating, sCxUnit, sCxYield, sCxCleared;
+        static FieldInfo sCxTimers, sCxTicks, sCxCb, sCxRepLen, sCxOwner, sCxData;
+        static PropertyInfo sCxRepeating, sCxUnit, sCxCleared;
         static ulong sCxPick;   // harness: the lot the catch-up check compares (catchuppick)
 
         // docs/370 §63 kCloudedSpawnerCatchUp (random-equal, own sub-switch): spawner spawn / prune alarms. Spawn picks and
@@ -64,24 +64,36 @@ namespace Ts3Fixes
 
         static bool CxReflect()
         {
-            if (sCxTimers != null) return sCxCleared != null;
+            if (sCxTimers != null) return sCxCleared != null && sCxData != null;
             sCxTimers = typeof(AlarmManager).GetField("mTimers", kInstAll);
             Type tt = typeof(AlarmManager).GetNestedType("Timer", BindingFlags.NonPublic);
             if (sCxTimers == null || tt == null) return false;
             sCxTicks = tt.GetField("AlarmDateAndTime"); sCxCb = tt.GetField("CallBack"); sCxRepLen = tt.GetField("RepeatLength"); sCxOwner = tt.GetField("ObjectRef");
-            sCxRepeating = tt.GetProperty("Repeating"); sCxUnit = tt.GetProperty("UnitOfTime"); sCxYield = tt.GetProperty("YieldRequired");
-            if (sCxTicks == null || sCxCb == null || sCxRepLen == null || sCxOwner == null || sCxRepeating == null || sCxUnit == null || sCxYield == null) return false;
+            sCxRepeating = tt.GetProperty("Repeating"); sCxUnit = tt.GetProperty("UnitOfTime");
+            if (sCxTicks == null || sCxCb == null || sCxRepLen == null || sCxOwner == null || sCxRepeating == null || sCxUnit == null) return false;
             sCxCleared = tt.GetProperty("Cleared");
-            return sCxCleared != null;
+            sCxData = tt.GetField("mData", kInstAll);
+            return sCxCleared != null && sCxData != null;
         }
 
         // page-in entry (CbFinish). Re-cloud (§54.3) calls the same with the page-out clock as t0.
-        static void CxCatchUp(Lot lot, ulong id) { if (lot != null && CxOn()) CxCatchUp(lot, id, CbBornSince(SimClock.ConvertToTicks(1f, TimeUnit.Hours))); }
+        // false = the catch-up itself threw (logged as FAIL; CbFinish fails the lot's check)
+        static bool CxCatchUp(Lot lot, ulong id) { return lot == null || !CxOn() || !CxCatchUp(lot, id, CbBornSince(SimClock.ConvertToTicks(1f, TimeUnit.Hours))).StartsWith("FAIL "); }
+
+        // a page-in whose catch-up threw fails its check after the fact (the census ran first, §54 order): counted as differs once,
+        // no reload verdict "equal", no re-cloud D3 baseline; the differs line is what every clouded queue forbids
+        static void CbCatchUpFailed(ulong id, bool ok, bool refill)
+        {
+            if (ok) PatchCounters()[6010]++;
+            if (sCbReloadIn.ContainsKey(id)) sCbReloadIn[id] = false;
+            if (ok && !refill) sRcBorn.Remove(id);
+            CbDiag("cloudedborn: differs lot=0x" + id.ToString("X16") + " rc=0 catchup-fail (clouded-catchup FAIL line above)");
+        }
 
         internal static string CxCatchUp(Lot lot, ulong id, long t0)
         {
             string r;
-            try { r = CxRun(lot, t0); } catch (Exception x) { r = "threw " + x.GetType().Name; }
+            try { r = CxRun(lot, t0); } catch (Exception x) { r = "FAIL " + x.GetType().Name + ": " + x.Message; }
             CbDiag("clouded-catchup: lot=0x" + id.ToString("X16") + " " + r);
             return r;
         }
@@ -127,7 +139,7 @@ namespace Ts3Fixes
                     double period = rep ? (double)SimClock.ConvertToTicks((float)sCxRepLen.GetValue(t), (TimeUnit)sCxUnit.GetValue(t, null)) / tph : 0;
                     CloudedCore.CatchUpAlarm a = new CloudedCore.CatchUpAlarm();
                     a.Key = e.Key; a.Name = name; a.PeriodH = period; a.LeftH = Math.Max(0, (double)(ticks - nowT) / tph);
-                    a.Allowed = name != null && !(bool)sCxYield.GetValue(t, null);   // a yielding alarm needs its own task: not replayed
+                    a.Allowed = name != null && ((byte)sCxData.GetValue(t) & 0x40) == 0;   // not YieldRequired: a yielding alarm needs its own task, not replayed. EA's getter body, read from mData: get_YieldRequired is swapped (GameSpeed78 AzTimerHook) and Invoke on a swapped method throws TargetException (c1205c8)
                     a.Once = once;
                     if (a.Allowed) cbs[e.Key] = (AlarmTimerCallback)cb;
                     l.Add(a);

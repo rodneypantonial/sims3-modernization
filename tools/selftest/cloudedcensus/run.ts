@@ -95,7 +95,7 @@ console.log('untagged venue pinned and recounted ok');
 
 // docs/370 §43.6 G6/G7: the day replay runs after the census line, only for a page-in that passed (rc 0), and the cleanup
 // never runs for an unknown scope or the active household's lot
-const pinLine = fin.indexOf('CbDiag("cloudedborn: pagein lot=0x"'), dayCall = fin.indexOf('if (rc == 0 && lot != null) { CbDayReplay(lot, id); CxCatchUp(lot, id); }');
+const pinLine = fin.indexOf('CbDiag("cloudedborn: pagein lot=0x"'), dayCall = fin.indexOf('if (rc == 0 && lot != null) { CbDayReplay(lot, id); if (!CxCatchUp(lot, id)) CbCatchUpFailed(id, ok, refill); }');
 if (pinLine < 0 || dayCall < pinLine) { console.log('FAIL CbFinish: day replay must follow the census check'); process.exit(1); }
 const cl = day.slice(day.indexOf('static string CbCleanupReplay('), day.indexOf('static FieldInfo sCbWindInst'));
 const iUnk = cl.indexOf('if (active == null || Household.ActiveHousehold == null) return "unknown-scope'), iHh = cl.indexOf('lot.Household == Household.ActiveHousehold) return "household'), iLoop = cl.indexOf('foreach (GameObject item in lot.FindAllObjectsToClean())');
@@ -164,10 +164,10 @@ const cu = readFileSync(join(ROOT, 'mods', 'ts3fixes', 'src', 'CloudedCatchUp.cs
 const cuRun = cu.slice(cu.indexOf('static string CxRun('), cu.indexOf('static string CxCheck('));
 const iU = cuRun.indexOf('if (Household.ActiveHousehold == null) return'), iH = cuRun.indexOf('lot.Household == Household.ActiveHousehold) return'), iR = cuRun.indexOf('CloudedCore.CatchUpRun(');
 if (iU < 0 || iH < 0 || iR < 0 || iU > iR || iH > iR) { console.log('FAIL CxRun: unknown-scope / household exits before the replay'); process.exit(1); }
-if (!cuRun.includes('if (owner == null || owner is Sim) continue;') || !cuRun.includes('!(bool)sCxYield.GetValue(t, null)')) { console.log('FAIL CxRun: object alarms only, no yielding alarm'); process.exit(1); }
+if (!cuRun.includes('if (owner == null || owner is Sim) continue;') || !cuRun.includes('((byte)sCxData.GetValue(t) & 0x40) == 0')) { console.log('FAIL CxRun: object alarms only, no yielding alarm'); process.exit(1); }
 const iRm = cuRun.indexOf('if (a.PeriodH <= 0) mgr.RemoveAlarm((AlarmHandle)a.Key);'), iCb = cuRun.indexOf('try { cb(); }');
 if (iRm < 0 || iCb < 0 || iRm > iCb) { console.log('FAIL CxRun: a one-shot is removed before its callback'); process.exit(1); }
-if (!/static bool CxOn\(\) \{ return Instantiator\.kCloudedCatchUp && ShortcutOn\("cloudedcatchup"\) && ShortcutOn\("cloudedborn"\); \}/.test(cu) || !cu.includes('if (lot != null && CxOn())')) { console.log('FAIL CloudedCatchUp: gated by kCloudedCatchUp + cloudedborn'); process.exit(1); }
+if (!/static bool CxOn\(\) \{ return Instantiator\.kCloudedCatchUp && ShortcutOn\("cloudedcatchup"\) && ShortcutOn\("cloudedborn"\); \}/.test(cu) || !cu.includes('return lot == null || !CxOn() || !CxCatchUp(')) { console.log('FAIL CloudedCatchUp: gated by kCloudedCatchUp + cloudedborn'); process.exit(1); }
 // docs/376 GC-9: the alarm park is gated by its own switch under catch-up, and the catch-up snapshot marks lot-local alarms once
 const ap = readFileSync(join(ROOT, 'mods', 'ts3fixes', 'src', 'CloudedAlarmPark.cs'), 'utf8');
 if (!/internal static bool ApOn\(\) \{ return Instantiator\.kCloudedAlarmPark && CxOn\(\); \}/.test(ap) || !cu.includes('bool once = name == null && ApOnce(cb, owner, lot);') || !cu.includes('a.Once = once;')) { console.log('FAIL CloudedAlarmPark: gate or catch-up wiring'); process.exit(1); }
@@ -404,4 +404,43 @@ console.log(`mutations killed ${killed}/${mutants.length}`);
     k2++;
   }
   console.log(`replay steps isolated, tomb via bound delegates ok; mutations killed ${k2}/${mut.length}`);
+}
+
+// c8 smoke: `clouded-catchup: lot=.. threw TargetException` (3 lots): CxRun read Timer.YieldRequired with PropertyInfo.GetValue,
+// and get_YieldRequired is swapped (GameSpeed78 AzTimerHook). Pinned: EA's getter body read from mData (no Invoke, no hook side
+// effect), a catch-up throw logs FAIL with its message and fails the lot's check, and EP-B sub-step throws reach the step runner.
+{
+  const rd = (n: string) => readFileSync(join(ROOT, 'mods', 'ts3fixes', 'src', n), 'utf8');
+  const srcs = { cx: rd('CloudedCatchUp.cs'), born: rd('CloudedBorn.cs'), replay: rd('CloudedReplay.cs') };
+  type S = typeof srcs;
+  const fn = (t: string, sig: string) => { const i = t.indexOf(sig); return i < 0 ? '' : t.slice(i, t.indexOf('\n        }', i)); };
+  const cxCheck = (s: S): string[] => {
+    const bad: string[] = [];
+    if (/YieldRequired"\)/.test(s.cx)) bad.push('catch-up: reflects the swapped get_YieldRequired');
+    if (!s.cx.includes('((byte)sCxData.GetValue(t) & 0x40) == 0') || !s.cx.includes('sCxData = tt.GetField("mData", kInstAll);')) bad.push('catch-up: yield flag not read from mData');
+    if (!s.cx.includes('catch (Exception x) { r = "FAIL " + x.GetType().Name + ": " + x.Message; }')) bad.push('catch-up: throw not logged as FAIL with its message');
+    if (!s.cx.includes('.StartsWith("FAIL ")')) bad.push('catch-up: failure not returned to CbFinish');
+    const f = fn(s.cx, 'static void CbCatchUpFailed(');
+    if (!f.includes('PatchCounters()[6010]++') || !f.includes('sCbReloadIn[id] = false') || !f.includes('sRcBorn.Remove(id)') || !f.includes('"cloudedborn: differs lot=0x"')) bad.push('CbCatchUpFailed: check not failed');
+    if (!s.born.includes('if (!CxCatchUp(lot, id)) CbCatchUpFailed(id, ok, refill);')) bad.push('CbFinish: catch-up failure ignored');
+    const epb = fn(s.replay, 'static void CbReplayEpB(');
+    if (!epb.includes('catch (Exception x) { throw new InvalidOperationException(step + ": "') || /DiagLine\("cloudedborn: replay lot=/.test(epb)) bad.push('EP-B: sub-step throw swallowed in the old line form');
+    return bad;
+  };
+  const base = cxCheck(srcs);
+  if (base.length) { for (const b of base) console.log('FAIL ' + b); process.exit(1); }
+  const mut: [string, keyof S, string, string][] = [
+    ['yield back to the swapped getter', 'cx', '((byte)sCxData.GetValue(t) & 0x40) == 0', '!(bool)tt.GetProperty("YieldRequired").GetValue(t, null)'],
+    ['catch-up throw silent', 'cx', 'r = "FAIL " + x.GetType().Name + ": " + x.Message;', 'r = "threw " + x.GetType().Name;'],
+    ['catch-up result dropped', 'born', 'if (!CxCatchUp(lot, id)) CbCatchUpFailed(id, ok, refill);', 'CxCatchUp(lot, id);'],
+    ['catch-up fail keeps the D3 baseline', 'cx', 'sRcBorn.Remove(id);', ''],
+    ['EP-B swallows', 'replay', 'catch (Exception x) { throw new InvalidOperationException(step + ": " + x.GetType().Name + ": " + x.Message, x); }', 'catch (Exception x) { DiagLine("cloudedborn: replay lot=0x" + step + x.Message); }'],
+  ];
+  let k3 = 0;
+  for (const [name, file, from, to] of mut) {
+    if (!srcs[file].includes(from)) { console.log(`FAIL catch-up mutation anchor missing: ${name}`); process.exit(1); }
+    if (cxCheck({ ...srcs, [file]: srcs[file].replace(from, to) } as S).length === 0) { console.log(`FAIL catch-up mutation survived: ${name}`); process.exit(1); }
+    k3++;
+  }
+  console.log(`catch-up yield via mData, failures logged + check failed ok; mutations killed ${k3}/${mut.length}`);
 }
