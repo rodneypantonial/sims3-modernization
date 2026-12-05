@@ -18,8 +18,9 @@ execFileSync(exe, [], { stdio: 'inherit' });
 // pinned by text. A dropped step (door/light LoadWorldBuilderData, the key-remap clear, a pin step) must fail here.
 import { readFileSync } from 'node:fs';
 const src = readFileSync(join(ROOT, 'mods', 'ts3fixes', 'src', 'CloudedReplay.cs'), 'utf8');
-const steps = ['step = "Bed"', 'step = "Counter"', 'step = "ParkingSpace"', 'step = "MooringPost"', 'step = "SlidingBookcase"', 'step = "world builder data"', 'step = "TV"',
-  'CbOwnablesReplay(lot, ref step);', 'step = "Vehicle"', 'OnStartupFogSnow', 'CreateHoverEffectHelper', 'step = "BikeRack"', 'mReservedBikes', 'step = "Crib"', 'ParentStuffedAnimal',
+const steps = ['"Bed", ref fail', '"Counter", ref fail', '"ParkingSpace", ref fail', '"MooringPost", ref fail', '"SlidingBookcase", ref fail', '"world builder data", ref fail',
+  '"tomb", ref fail', '"TV", ref fail', 'CbOwnablesReplay(lot, ref fail);', 'CbSpecialReplay(lot, ref fail);',
+  '"Vehicle", ref fail', 'OnStartupFogSnow', 'CreateHoverEffectHelper', '"BikeRack", ref fail', 'mReservedBikes', '"Crib", ref fail', 'ParentStuffedAnimal',
   'o.DestroyIfEmpty()', 'CbReadKeyed(lot)',
   'WorldBuilderData.Get("AdventureComponent"', 'h.LoadWorldBuilderData()', 'WorldBuilderData.ClearKeyRemap()', 'd.Method.Invoke', 'o.Destroy()'];
 let at = 0, bad = 0;
@@ -355,4 +356,52 @@ console.log(`mutations killed ${killed}/${mutants.length}`);
     console.log('FAIL CbPageIn / CbClearEnsure: a lag must settle before the counted failure, the forced retry logs its own line'); process.exit(1);
   }
   console.log('settle mutation (no cap): FAIL as expected; first-try lag settles uncounted ok');
+}
+
+// c1205c8 0x6C11001AFEEEF710: the "tomb" step threw TargetException (MethodInfo.Invoke on the swapped TombRoomManager methods),
+// and the one try around the whole replay skipped every later step. Pinned: the tomb calls go through bound delegates, each
+// step runs in CbReplayStep (logs `replay step <name> FAIL`, counts, never rethrows), and a failed step fails the census.
+{
+  const rd = (n: string) => readFileSync(join(ROOT, 'mods', 'ts3fixes', 'src', n), 'utf8');
+  const srcs = { replay: rd('CloudedReplay.cs'), tomb: rd('CloudedTomb.cs'), special: rd('CloudedSpecial.cs'), born: rd('CloudedBorn.cs'), rc: rd('CloudedRecloud.cs') };
+  type S = typeof srcs;
+  const fn = (t: string, sig: string) => { const i = t.indexOf(sig); return i < 0 ? '' : t.slice(i, t.indexOf('\n        }', i)); };
+  const isoCheck = (s: S): string[] => {
+    const bad: string[] = [];
+    const tombAfter = fn(s.tomb, 'static void CbTombAfter(');
+    for (const m of ['DeleteExtraneousDesiredOpacityEntries', 'FogAppropriateRooms'])
+      if (!tombAfter.includes(`((CbVoidFn)Bind(typeof(CbVoidFn), mgr, typeof(TombRoomManager).GetMethod("${m}", kCbAny)))();`)) bad.push(`tomb: ${m} not called through a bound delegate`);
+    if (/\.Invoke\(mgr/.test(tombAfter)) bad.push('tomb: MethodInfo.Invoke on a swapped TombRoomManager method');
+    const step = fn(s.replay, 'static void CbReplayStep(');
+    if (!step.includes('try { f(); }') || !step.includes('fail++;') || !step.includes('"cloudedborn: replay step " + step + " FAIL "') || /throw/.test(step)) bad.push('CbReplayStep: must log FAIL, count and not rethrow');
+    const ws = fn(s.replay, 'static int CbWorldStartReplay(');
+    if (!ws || /\btry\b|catch \(|step = "/.test(ws) || !ws.includes('return fail;')) bad.push('CbWorldStartReplay: one shared try (steps not isolated)');
+    const own = fn(s.replay, 'static void CbOwnablesReplay('), sp = fn(s.special, 'static void CbSpecialReplay(');
+    if (/step = "|\btry\b/.test(own) || (own.match(/CbReplayStep\(id, /g) || []).length !== 3) bad.push('CbOwnablesReplay: Vehicle / BikeRack / Crib not isolated');
+    if (/step = "|\btry\b/.test(sp) || (sp.match(/CbReplayStep\(id, /g) || []).length !== 4) bad.push('CbSpecialReplay: sub-steps not isolated');
+    if ((s.born.match(/k\.ReplayFail = CbWorldStartReplay\(lot, k\.Flags\);/g) || []).length !== 2) bad.push('callers: replay failures not kept on the check');
+    if (!s.born.includes('bool ok = k.ReplayFail == 0 && (refill ||')) bad.push('CbFinish: a failed replay step must fail the census');
+    if (!s.rc.includes('bool equal = k.ReplayFail == 0 && RecloudCore.SameLines(')) bad.push('RcFinish: a failed replay step must fail the re-cloud census');
+    return bad;
+  };
+  const base = isoCheck(srcs);
+  if (base.length) { for (const b of base) console.log('FAIL ' + b); process.exit(1); }
+  const mut: [string, keyof S, string, string][] = [
+    ['tomb back to Invoke', 'tomb', '((CbVoidFn)Bind(typeof(CbVoidFn), mgr, typeof(TombRoomManager).GetMethod("FogAppropriateRooms", kCbAny)))();', 'typeof(TombRoomManager).GetMethod("FogAppropriateRooms", kCbAny).Invoke(mgr, null);'],
+    ['step rethrows', 'replay', 'fail++;', 'fail++; throw;'],
+    ['step does not count', 'replay', '                fail++;\r\n', ''],
+    ['one try around the replay', 'replay', '            int fail = 0;\r\n            CbReplayStep(', '            int fail = 0;\r\n            try { } catch (Exception) { }\r\n            CbReplayStep('],
+    ['special sub-steps share one step', 'special', '            CbReplayStep(id, "adventure keys", ref fail, delegate { CbAdvKeysReplay(lot); });\r\n', ''],
+    ['census ignores a failed step', 'born', 'bool ok = k.ReplayFail == 0 && (refill ||', 'bool ok = (refill ||'],
+    ['re-cloud census ignores a failed step', 'rc', 'bool equal = k.ReplayFail == 0 && RecloudCore.SameLines(', 'bool equal = RecloudCore.SameLines('],
+  ];
+  let k2 = 0;
+  for (const [name, file, from, to] of mut) {
+    const t = srcs[file].replace(/\r?\n/g, '\r\n');
+    if (!t.includes(from)) { console.log(`FAIL replay-isolation mutation anchor missing: ${name}`); process.exit(1); }
+    const m = { ...srcs, [file]: t.replace(from, to) } as S;
+    if (isoCheck(m).length === 0) { console.log(`FAIL replay-isolation mutation survived: ${name}`); process.exit(1); }
+    k2++;
+  }
+  console.log(`replay steps isolated, tomb via bound delegates ok; mutations killed ${k2}/${mut.length}`);
 }

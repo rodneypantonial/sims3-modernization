@@ -140,15 +140,13 @@ namespace Ts3Fixes
         }
 
         // page-in: EA's SeasonalLotMarker.PostWorldLoad body per marker of this lot
-        static void CbSpecialReplay(Lot lot, ref string step)
+        static void CbSpecialReplay(Lot lot, ref int fail)
         {
-            CbSpecialState(lot, "pagein");
-            step = "seasonal marker";
-            foreach (SeasonalLotMarker m in lot.GetObjects<SeasonalLotMarker>()) if (m != null) m.UpdateSeason(false);
-            step = "adventure keys";
-            CbAdvKeysReplay(lot);
-            step = "tomb treasure";
-            CbTreasureReplay(lot);
+            ulong id = lot.LotId;
+            CbReplayStep(id, "special state", ref fail, delegate { CbSpecialState(lot, "pagein"); });
+            CbReplayStep(id, "seasonal marker", ref fail, delegate { foreach (SeasonalLotMarker m in lot.GetObjects<SeasonalLotMarker>()) if (m != null) m.UpdateSeason(false); });
+            CbReplayStep(id, "adventure keys", ref fail, delegate { CbAdvKeysReplay(lot); });
+            CbReplayStep(id, "tomb treasure", ref fail, delegate { CbTreasureReplay(lot); });
         }
 
         // ---- docs/370 §70.7 tomb treasure rolls (kCloudedTombTreasure, random-equal, Rodney 2026-12-05) ------------------------------

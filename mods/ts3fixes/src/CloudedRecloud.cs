@@ -1097,7 +1097,7 @@ namespace Ts3Fixes
             if (k.Rc != 0 && k.Rc != -21) why = "page-in rc " + k.Rc;
             if (why == null) try { why = RcReattach(r, out keptOk); } catch (Exception x) { why = "reattach threw " + x.GetType().Name; }
             List<string> now = RcCensus(k.Id, null);
-            bool equal = RecloudCore.SameLines(r.Census, now);
+            bool equal = k.ReplayFail == 0 && RecloudCore.SameLines(r.Census, now);   // a failed replay step fails the census too
             // §83 duplicate guard: an id on the lot now that was neither on it at the page-out nor a kept item = created by the page-in
             List<ulong> keptIds = new List<ulong>();
             if (r.Kept != null) foreach (RcKept kk in r.Kept) keptIds.Add(kk.Item.ObjectId.Value);

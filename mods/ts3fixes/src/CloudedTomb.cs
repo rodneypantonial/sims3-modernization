@@ -94,8 +94,10 @@ namespace Ts3Fixes
                 sCbTombReplay = true;
                 try
                 {
-                    typeof(TombRoomManager).GetMethod("DeleteExtraneousDesiredOpacityEntries", kCbAny).Invoke(mgr, null);
-                    typeof(TombRoomManager).GetMethod("FogAppropriateRooms", kCbAny).Invoke(mgr, null);
+                    // bound delegates, not Invoke: both are swapped (CbTombMgrHook), and Invoke on a swapped method throws TargetException
+                    // (c1205c8 0x6C11001AFEEEF710); the hook sees sCbTombReplay and runs EA's body on mgr, as EA's own callers do
+                    ((CbVoidFn)Bind(typeof(CbVoidFn), mgr, typeof(TombRoomManager).GetMethod("DeleteExtraneousDesiredOpacityEntries", kCbAny)))();
+                    ((CbVoidFn)Bind(typeof(CbVoidFn), mgr, typeof(TombRoomManager).GetMethod("FogAppropriateRooms", kCbAny)))();
                 }
                 finally { sCbTombReplay = false; }
             }
