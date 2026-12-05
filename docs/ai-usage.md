@@ -2935,3 +2935,6 @@ Budget per usage window (PLAN.md "Action plan"): lanes G + M 30%, lane H 50%, of
 | 2026-12-06 | 04:09 | 5h -, 7d 77% | G | sv-rhaway-sp-c1205c | |
 | 2026-12-06 | 04:39 | 5h -, 7d 77% | G | mh-lane-d-alarms-c1205c | |
 | 2026-12-06 | 04:39 | 5h -, 7d 77% | G | bp-lane-d-alarms-c1205c | |
+| 2026-12-05 | 15:11 | 5h -, 7d 66% | G | sv-player-baseline-smoke | |
+| 2026-12-05 | 15:28 | 5h -, 7d 67% | G | sv-player-baseline-smoke | |
+| 2026-12-05 | 19:17 | 5h -, 7d 74% | G | as-clouded-store-census | |
