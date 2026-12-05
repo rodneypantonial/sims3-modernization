@@ -52,5 +52,33 @@ namespace Ts3Fixes
             for (int i = 0; i < isPort.Length; i++) if (!isPort[i]) o[k++] = i;
             return o;
         }
+
+        // ---- unit re-cloud (docs/370 §77.2, switch cloudedrecloudunits, default off) ----
+
+        // lowest unit number no live row holds (born and re-clouded units share 1..15); 0 = full
+        public static int FreeUnit(int[] used)
+        {
+            for (int u = 1; u <= kMaxUnits; u++)
+            {
+                bool taken = false;
+                foreach (int x in used) if (x == u) taken = true;
+                if (!taken) return u;
+            }
+            return 0;
+        }
+
+        // which unit member the re-cloud unit refusal lets through: the op's houseboat lot first, its port lot only once the
+        // houseboat lot is out (the hull rides in the port layer; its Dispose would delete a houseboat lot that is still live)
+        public static bool UnitLift(ulong lot, ulong opHb, ulong opPort, bool hbOut)
+        {
+            if (lot == 0) return false;
+            if (lot == opHb) return true;
+            return lot == opPort && hbOut;
+        }
+
+        // the port lot refused after the houseboat lot went out: true = page the houseboat lot back in now (a unit is out
+        // whole or not at all); false = a retry (desim in flight) keeps it out until kUnitRetryUs
+        public const long kUnitRetryUs = 55000000L;
+        public static bool UnitUndo(bool retry, long waitedUs) { return !retry || waitedUs >= kUnitRetryUs; }
     }
 }

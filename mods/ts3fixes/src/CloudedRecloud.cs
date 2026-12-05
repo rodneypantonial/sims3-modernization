@@ -122,6 +122,7 @@ namespace Ts3Fixes
         {
             if (sRcLots.Count > 0) DiagLine("recloud: world quit with " + sRcLots.Count + " re-clouded lots (their rows stay in the born set)");
             sRcLots.Clear(); sRcBorn.Clear(); sRcMoved.Clear(); RcDropTokens(); sRcStatics = null; sRcJob = sRcJobAnswer = null;
+            RcUnitWorldQuit();
         }
 
         static void RcDropTokens() { sRcTokObject = sRcTokSim = sRcTokDesc = sRcTokHh = sRcTokLot = null; }
@@ -838,6 +839,7 @@ namespace Ts3Fixes
             try
             {
                 CloudedCore.LotFacts rf = RcFacts(lot, vector);
+                if (sRcUnitHb != 0 && id == sRcUnitHb) rf.Houseboat = CloudedCore.kNo;   // docs/370 §77.2: the unit op lifts the houseboat-lot rule
                 int r = CloudedCore.RecloudDecide(rf);
                 if (r != CloudedCore.kCloudable) why = CloudedCore.Name(r);
                 else
@@ -894,6 +896,8 @@ namespace Ts3Fixes
             rc = CloudedNative.OutWrite(before.Count, census, same ? 1 : 0);
             if (rc == -20 || rc == -99) { sRcDamaged = true; DiagLine("recloud: out lot=0x" + id.ToString("X16") + " FAIL write " + rc + " tokens " + seeded); return "recloud: FAIL write " + rc; }
             if (rc != 0) { CiReattach(id); DiagLine("recloud: out lot=0x" + id.ToString("X16") + " fail write " + rc + " (lot untouched)"); return "recloud: FAIL write " + rc + " (lot untouched)"; }
+            string hullWhy = RcHullsOut(vector);   // docs/370 §77.2: a hull's Dispose must not delete its re-clouded houseboat lot
+            if (hullWhy != null) { sRcDamaged = true; DiagLine("recloud: out lot=0x" + id.ToString("X16") + " FAIL " + hullWhy); return "recloud: FAIL " + hullWhy; }
             CiResAdd(id, vector);   // docs/370 §65.8: the paged ids into the native reserve (a script create never draws them while out)
             // native ignores same=1 when the set has no .world source (the lot stays a page row): the row says what was written
             int state = CloudedNative.PagedState(lo, hi);
@@ -992,6 +996,7 @@ namespace Ts3Fixes
             if (why != null) l += " problem: " + why;
             if (!equal) l += " missing [" + string.Join(", ", RecloudCore.Missing(r.Census, now).ToArray()) + "] extra [" + string.Join(", ", RecloudCore.Missing(now, r.Census).ToArray()) + "]";
             DiagLine(l);
+            RcHullRebind();   // docs/370 §77.2: a paged-in hull re-parents its houseboat lot
             if (sRcLots.Count == 0) RcDropTokens(); // nothing out: no page-out reference is needed any more
         }
 
@@ -1109,7 +1114,7 @@ namespace Ts3Fixes
                 return r;
             }
             if (op == "recloud-poll") return sRcJob != null ? "recloud: running " + sRcJob + (RcPaused() ? " (waits: paused)" : "") : sRcJobAnswer ?? "recloud: idle";
-            if (op == "recloud" || op == "recloud-npc" || op.StartsWith("recloud:") || op.StartsWith("recloud-kind:"))
+            if (op == "recloud" || op == "recloud-npc" || op.StartsWith("recloud:") || op.StartsWith("recloud-kind:") || op.StartsWith("recloud-unit"))
             {
                 if (sRcJob != null) return "recloud: REFUSED busy with " + sRcJob;
                 if (!CbEnsureTask()) return "recloud: REFUSED clouded native not live";   // starts the task if it ended (born fill done, world reload)
@@ -1159,6 +1164,7 @@ namespace Ts3Fixes
 
         static string RcRun(string op)
         {
+            if (op.StartsWith("recloud-unit")) return RcUnitRun(op);   // docs/370 §77.2 (CloudedRecloudUnit.cs)
             ulong id = 0;
             if (op.StartsWith("recloud:")) RcParse(op.Substring(8), out id);   // parsed at begin
             if (op == "recloud-npc") { id = RcPickNpc(); if (id == 0) return "recloud: REFUSED no loaded NPC home"; }
@@ -1169,9 +1175,11 @@ namespace Ts3Fixes
         }
 
         // a houseboat unit member (port lot, houseboat lot, or a unit at the mark): native OutWrite writes ext = 0 on a page row, so
-        // the unit word (§55, lever 3c) would be lost; refused with a log line until the row carries it. Unreadable = refused.
+        // the unit word (§55, lever 3c) would be lost; refused with a log line. Unreadable = refused. Only the unit op (recloud-unit,
+        // docs/370 §77.2, CloudedRecloudUnit.cs) re-clouds a unit: houseboat lot, then port lot, PagedExt sets the unit word.
         static string RcUnitRefusal(Lot lot)
         {
+            if (RcUnitLifted(lot.LotId)) return null;   // docs/370 §77.2: the unit op's own members (switch cloudedrecloudunits)
             bool unit;
             try { unit = HbUnitAtMark(lot.LotId) > 0 || lot.IsPortLot() || lot.GetHouseboat() != null; }
             catch (Exception) { unit = true; }

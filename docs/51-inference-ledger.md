@@ -8346,3 +8346,26 @@ Update 2026-11-29 (Rodney): ErrorTrapSpread is slow by design (a small per-tick 
 - I-674-2 [inferred]: this shift is what left `Plant.PlantDef` null / wrong after the rc1k page-in (and the reload delete).
   Check: `recloud-rc1k` rerun on the fixed build shows `recloud in ... census=equal` with no `nulled=` / `changed=` part and
   no `Plant.StartVFX` script error; the build before shows `changed=` > 0.
+
+## 675. Houseboat unit re-cloud: the hull's Dispose deletes its houseboat lot (2026-12-05, docs/370 §77.2; built, not run)
+
+- I-675-1 [verified static, decompiled Sims3GameplaySystems 1.67]: `Houseboat.Dispose` calls `DetachAndDestroyHouseboatLot`,
+  which (EP10 installed) unparents the lot and calls `World.DeleteHouseboatLot(mHouseboatLotId)`. A re-cloud of the port lot
+  destroys the hull, so without a guard it would delete the (already re-clouded) houseboat lot from the world.
+- I-675-2 [verified disassembly, Steam 1.67 TS3W.exe]: `World_DeleteHouseboatLotImpl 0x788800` looks the lot up (`0xC62D40`)
+  and returns false without side effects when the lookup gives null or the lot's houseboat flag (`+0x4BC`) is clear.
+  [verified disassembly, Steam 1.67, 2026-12-05 lane B3 re-check]: the lookup gives null for lot id 0. `0x788800` passes
+  the 64-bit id (`[esp+0x10]` lo, `[esp+0x14]` hi) and 0 to `0xC62D40`, which calls `0xC60D30` with the same id; `0xC60D30`
+  starts `xor eax,eax; mov ecx,lo; or ecx,hi; je ret` (`0xC60D3F..0xC60D43`), so id 0 returns null before any table walk,
+  `0xC62D40` returns null (`0xC62D57`), and `0x788800` jumps to `0x788873` (`xor al,al`, return false) with no write and no
+  call. Clearing the hull's `mHouseboatLotId` before its Dispose therefore makes the delete a no-op. Live check still in the
+  `recloud-hb-unit-1205` job: `recloud reload lot=... census=equal` for the houseboat lot (it still exists after the port
+  page-out and the reload).
+- I-675-3 [inferred]: a page-in through EA's persist reader keeps the hull's `mHouseboatLotId` and `mPortGangwayId` and the
+  gangway's `mHouseboatId` (written before the destroys), and keeps the hull's ObjectGuid. Check: `recloud unit rebind ...
+  id=same` and census equal on both lots.
+- I-675-4 [inferred]: unparenting the houseboat lot natively (`World.ParentLotToHouseboat(lot, Invalid)`) while it is clouded
+  and re-parenting through `Lot.ParentToHouseboat(hull)` after the port page-in restores the vanilla state; nothing reads
+  the lot's display transform while it has no objects. `Lot.mSavedData.mHouseboatParent` is never changed, so a save or
+  reload re-parents as vanilla (`Lot` setup at load). Open: whether the paged-in hull needs `EnableDynamicFootprint` (the
+  world-builder fixup calls it; a persist load does not) — watch for Sims or boats routing through the docked hull.

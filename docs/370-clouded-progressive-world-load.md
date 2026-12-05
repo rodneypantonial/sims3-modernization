@@ -4331,7 +4331,7 @@ Branch `gaps/lane-b-recloud-1205` off `gaps/clouded-integ-1205b` (9196a2430).
   name); the page-in `recloud in` line now reports `nulled=N changed=M repaired=K [Type.field xN, Type.field changed xN]`,
   both count as in-differ. The `PlantDefinition` set-back by name stays as a logged backstop (also for `changed`).
 
-### 77.2 Houseboat unit lots: native carries the ext word of a page row (native built; managed unit re-cloud NOT built)
+### 77.2 Houseboat unit lots: native carries the ext word of a page row (native + managed built, lane B3; NOT RUN)
 - Native `PagedExt(lo, hi, ext)` (`ClPagedExtImpl`): sets the ext word of a `CL_PAGED` row of the live set (-1 no row,
   -2 not a page row). Rows already save and reload ext on paged rows (6th column). Native selftest asserts.
 - Managed (next, design): a unit op re-clouds the houseboat lot first, then the port lot (hull + gangway ride in the port
@@ -4339,6 +4339,28 @@ Branch `gaps/lane-b-recloud-1205` off `gaps/clouded-integ-1205b` (9196a2430).
   (household / selected / unknown scope refuse; hull idle and docked) and both members pass `RecloudDecide` without the
   houseboat rule. Page-in: existing unit grouping (`PageOrder`, port first); after the houseboat lot pages in, re-bind
   `World.ParentLotToHouseboat` (open: a page row has no §27 world-builder replay). `RcUnitRefusal` stays until then.
+- Managed half built (lane B3, branch `gaps/lane-b3-houseboat-1205`, `CloudedRecloudUnit.cs`; switch `cloudedrecloudunits`,
+  tuning `kCloudedRecloudUnits`, default off, needs `cloudedrecloud`; counters [6000] units out, [6001] units refused,
+  [6002] hull re-parents). Harness ops `recloud-unit[:<port or houseboat lot>]` (vacant houseboat first) and
+  `recloud-unit-npc` (houseboat lot with an NPC household; its Sims go through UnloadDesim, retried like `recloud-npc`).
+  - Gate: `CloudedHouseboatsCore.Candidate` with `HbHouseholdSails()` (household on or living on any houseboat, or no active
+    household = unknown scope, refuses every unit), household or unknown-owner houseboat refuses, hull docked on its dock,
+    bound to its lot, not in use or driven. Both members then pass `RecloudDecide` and every `RcOut` check; the op lifts only
+    the houseboat-lot rule (houseboat lot) and the hull / gangway pins (port lot, `sHbObj` for the op).
+  - Order: houseboat lot out, `PagedExt(unit)`; port lot out, `PagedExt(unit)`. Unit number = lowest 1..15 no live row holds
+    (`FreeUnit`). Port refused for good (or retry past 55 s): the houseboat lot pages back in (`UnitUndo`), never half out.
+    `RcUnitRefusal` lets only the op's houseboat lot and, once that is out, its port lot through (`UnitLift`).
+  - Hull: EA `Houseboat.Dispose` deletes its houseboat lot (`World.DeleteHouseboatLot`, docs/51 §675). After `OutWrite` (the
+    page holds the hull as it was) and before the destroys, `RcHullsOut` sets the hull's `mHouseboatLotId` to 0 and unparents
+    the lot natively; `Lot.mSavedData.mHouseboatParent` stays. A hull bound to a houseboat lot that is not out = FAIL (damaged).
+  - Page-in: `CbPageIn` of either member reads the unit from the row (`Expect(..., 5)`) and pages both, port first
+    (`HbPageUnit`). `RcFinish` of any lot calls `RcHullRebind`: the paged-in hull (its own `mHouseboatLotId` came back) calls
+    EA `Lot.ParentToHouseboat`. Lines: `recloud unit out unit=N houseboat=0x.. port=0x.. household=none|npc`,
+    `recloud unit hull 0x.. detached from houseboat lot=0x..`, `recloud unit rebind houseboat lot=0x.. hull=0x.. id=same|new`.
+  - Selftest `cloudedhouseboats`: 8 new checks, 4 new mutations caught (10/10), glue shape 21.
+  - Queue `recloud-hb-unit-1205` (Isla Paradiso, jobs `hb-unit-recloud` and `hb-unit-recloud-npc`, repros `recloud-hb-unit`,
+    `recloud-hb-unit-npc`): dry-run clean, NOT RUN, not armed. Hollow when the played family lives on a houseboat.
+  - Open: `EnableDynamicFootprint` on the paged-in hull (docs/51 I-675-4); a dock without a hull stays refused.
 
 ### 77.3 Re-cloud retry while Sims or urn ghosts leave a lot
 - Before: `RcStep` reran the whole op (census, pose, refs, facts walks) every unpaused frame for up to 60 s; the save-complete
