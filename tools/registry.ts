@@ -47,7 +47,11 @@ export function contribFrom(rs: Ranges, max: number, n = 1): number {
   return -1;
 }
 export const contribFixFrom = (max: number, n: number) => contribFrom(CONTRIB.fixes, max, n);
-export const isContribFix = (a: number) => a >= CONTRIB.fixes[0][0];
+// Maintainer ts3fixes blocks (Rodney 2026-12-05): 0-1999 full, then 6000-6999 (kCounterSlots must reach 7000 in a build that uses them).
+// Everything else above 1999 (contributor blocks and the fork-local 4090-5320 area) counts as contributor side and is never handed to maintainers.
+export const MAINT_FIXES: Ranges = [[0, 1999], [6000, 6999]];
+export const isMaintFix = (a: number) => inRanges(a, MAINT_FIXES);
+export const isContribFix = (a: number) => !isMaintFix(a);
 export const isContribVer = (v: number) => v >= CONTRIB.nativeV;
 
 export const FIX_HEAD = '## ts3fixes counters';
@@ -250,8 +254,12 @@ function reserve(args: string[], c: boolean) {
     let fixesMax = Math.max(...u.map(x => c ? x.cFixesMax : x.fixesMax)), nativeVer = Math.max(...u.map(x => c ? x.cNativeVer : x.nativeVer)), nativeEnd = Math.max(...u.map(x => x.nativeEnd));
     for (const r of res) if (r.kind === 'fixes') { if (isContribFix(r.from) === c) fixesMax = Math.max(fixesMax, r.to); } else if (r.kind === 'native') { if (isContribVer(r.version!) === c) nativeVer = Math.max(nativeVer, r.version!); nativeEnd = Math.max(nativeEnd, r.to); }
     if (kind === 'fixes') {
-      for (const n2 of srcOf([wt, main])) if (isContribFix(n2) === c && n2 < 4200) fixesMax = Math.max(fixesMax, n2);
-      if (!c && fixesMax + n >= CONTRIB.fixes[0][0]) throw new Error(`maintainer ts3fixes slots below ${CONTRIB.fixes[0][0]} are full (highest taken ${fixesMax}, ${n} asked): 2000+ belongs to contributors (docs/registry.md "Contributor ranges"); ask Rodney for a new maintainer block`);
+      for (const n2 of srcOf([wt, main])) if (c ? isContribFix(n2) && n2 < 4200 : isMaintFix(n2)) fixesMax = Math.max(fixesMax, n2);
+      if (!c) {
+        const from = contribFrom(MAINT_FIXES, fixesMax, n);
+        if (from < 0) throw new Error(`maintainer ts3fixes blocks ${rangesText(MAINT_FIXES)} are full (highest taken ${fixesMax}, ${n} asked): everything else belongs to contributors (docs/registry.md "Contributor ranges"); ask Rodney for a new maintainer block`);
+        fixesMax = from - 1;
+      }
     }
     if (c && kind === 'fixes') {
       const from = contribFixFrom(fixesMax, n);
@@ -404,7 +412,15 @@ async function selfCheck() {
     const R = (id: string, from: number, to: number, by: string): Res => ({ id, kind: 'fixes', from, to, by, what: 'w', at: '', worktree: 'w' });
     let t1 = mk('const int kOd = 1981;\nc[kOd]++; c[kOd + 18]++;', ['| 0-1980 | a | b |', '| **1981+** | next free | reserve here  |'], []);
     const ex1 = await runIn(t1, ['reserve', 'fixes', '1', '--by', 'u', '--what', 'x']);
-    ok(ex1 !== 0 && loadRes(t1).length === 0, 'reserve: slots 1981-1999 used in source but unreserved + maintainer block full -> refused, nothing reserved');
+    ok(ex1 === 0 && loadRes(t1).map(r => r.from + '-' + r.to).join() === '6000-6000', 'reserve: slots 1981-1999 used in source + 0-1999 full -> maintainer lands at 6000, not 2000+');
+    await runIn(t1, ['reserve', 'fixes', '3', '--by', 'u', '--what', 'y']);
+    ok(loadRes(t1).map(r => r.from + '-' + r.to).join() === '6000-6000,6001-6003', 'reserve: maintainer run continues past the highest taken in 6000-6999');
+    ok(!isMaintFix(2000) && !isMaintFix(4090) && !isMaintFix(5320) && !isMaintFix(7000) && isMaintFix(1999) && isMaintFix(6000) && isMaintFix(6999) && contribFrom(MAINT_FIXES, 1998, 3) === 6000 && contribFrom(MAINT_FIXES, 6998, 2) === -1, 'maintainer blocks: 0-1999 and 6000-6999 only, a run never straddles or leaves them');
+    ok(!CONTRIB.fixes.some(([a, b]) => MAINT_FIXES.some(([c, d]) => a <= d && c <= b)), 'maintainer blocks never overlap a contributor block');
+    const rc = await runIn(t1, ['reserve', 'fixes', '2', '--contributor', '--by', 'c', '--what', 'z']);
+    ok(rc === 0 && loadRes(t1).some(r => r.by === 'c' && r.from === 2000) && !loadRes(t1).some(r => r.by === 'c' && r.from >= 6000), 'reserve --contributor stays in the contributor blocks while 6000+ rows exist');
+    ok(checkSlots(readFileSync(join(t1, 'docs', 'registry.md'), 'utf8'), loadRes(t1), new Set([6000, 6002])).length === 0, 'check: slots 6000-6003 used in source and reserved pass');
+    ok(checkSlots('', [], new Set([6500])).some(p => p.includes('6500')), 'check: a slot used in 6000-6999 with no row is reported');
     rmSync(t1, { recursive: true, force: true });
     t1 = mk('const int kOd = 1981;\nc[kOd]++; c[kOd + 5]++;', ['| 0-1980 | a | b |', '| **1981+** | next free | reserve here  |'], []);
     await runIn(t1, ['reserve', 'fixes', '2', '--by', 'u', '--what', 'x']);
