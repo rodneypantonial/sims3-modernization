@@ -4308,3 +4308,41 @@ runs EA's TravelComplete bodies on that lot's objects: `TreasureChest.ResetTreas
 static `OnTravelComplete`). Paged in before TravelComplete: the objects' startup subscribed them and EA rolls them itself. Log:
 `cloudedborn: tomb treasure replay lot=.. chests=N treasure=N spawn=N`. Rolls are EA's own draws, not vanilla's sequence
 (random-equal) [inferred, I-660-91]. Selftest cloudedcensus +2 checks, mutation `§59.7 treasure lift ignored`.
+
+## 77. Lane B re-cloud (2026-12-05): rc1k root cause, houseboat unit ext word, retry throttle (static + selftest, NOT RUN)
+
+Branch `gaps/lane-b-recloud-1205` off `gaps/clouded-integ-1205b` (9196a2430).
+
+### 77.1 rc1k root cause: the seed put 0-based slots into EA's 1-based visited table [verified static, effect in game inferred, docs/51 §674]
+- EA `ScriptCore.PersistWriter` (decompiled Steam 1.67): `ReferenceHashtable.TryAdd` gives `index = ++mElementCount` (1-based);
+  `GetObjectIndex` returns that and an `ObjectRef` field writes it; `PersistReader` reads `table[ref - 1]`, `ref 0` = null.
+  `AddObject` returns `objectIndex - 1`, the 0-based slot (what `LoadSaveManager.SaveObject` hands native code for the
+  reader's indexer). `RcSeed` (moved from Atlas P1 `Seed`) did `mVisited.Add(outside, AddObject(token))`: every reference from
+  a page object to an outside object wrote the slot, so the page-in read the record **before** its token.
+- Effect: the previous token's object (tokens are added in one run: lot-vector-outside objects, households + descriptions,
+  then statics, then `PlantDefinition.mDictionary` by key). A `Plant.PlantDef` read the neighbouring plant definition (wrong
+  species: `StartVFX` with a VFX name the model has no joint for), or a non-`PlantDefinition` record (type check fails, field
+  left null), or null for the first token. Every token still resolved (`unresolved=0`), which is why the null looked
+  unexplained. Same shift on Sim / description / household / lot / object / tuning references; nothing checked identity.
+- Fix: `RecloudCore.VisitedIndex(slot) = slot + 1` at all four seed sites. Selftest `recloud`: writer/reader model check,
+  mutation "seed maps the 0-based AddObject slot" caught. **Atlas P1 `PagedLots.Seed` has the same line** (Atlas repo, not
+  changed here; it calls this copy once moved).
+- Detector: `RcRefs` records each reference's identity (`plant:<name>`, `sim:` / `desc:` / `hh:` / `lot:` id, else type
+  name); the page-in `recloud in` line now reports `nulled=N changed=M repaired=K [Type.field xN, Type.field changed xN]`,
+  both count as in-differ. The `PlantDefinition` set-back by name stays as a logged backstop (also for `changed`).
+
+### 77.2 Houseboat unit lots: native carries the ext word of a page row (native built; managed unit re-cloud NOT built)
+- Native `PagedExt(lo, hi, ext)` (`ClPagedExtImpl`): sets the ext word of a `CL_PAGED` row of the live set (-1 no row,
+  -2 not a page row). Rows already save and reload ext on paged rows (6th column). Native selftest asserts.
+- Managed (next, design): a unit op re-clouds the houseboat lot first, then the port lot (hull + gangway ride in the port
+  layer), each `OutWrite` followed by `PagedExt(unit)`, only when `CloudedHouseboatsCore.Candidate` accepts the unit
+  (household / selected / unknown scope refuse; hull idle and docked) and both members pass `RecloudDecide` without the
+  houseboat rule. Page-in: existing unit grouping (`PageOrder`, port first); after the houseboat lot pages in, re-bind
+  `World.ParentLotToHouseboat` (open: a page row has no §27 world-builder replay). `RcUnitRefusal` stays until then.
+
+### 77.3 Re-cloud retry while Sims or urn ghosts leave a lot
+- Before: `RcStep` reran the whole op (census, pose, refs, facts walks) every unpaused frame for up to 60 s; the save-complete
+  queue (`ScStep`) requeued a "(retry)" lot and ran it again the next frame.
+- Now: a retry waits `RecloudCore.RetryGapUs(waited)` = waited / 8, clamped 100 ms .. 1 s, in both loops (`sRcRetryAt`,
+  `sScDue`); the decision is still the op's own, so the outcome is exact, only up to 1 s later. Line on finish:
+  `recloud retries=N waited-ms=M`. Selftest `recloud`: 3 checks, 2 mutations caught.

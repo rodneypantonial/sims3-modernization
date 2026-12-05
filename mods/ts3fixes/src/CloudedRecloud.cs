@@ -172,18 +172,30 @@ namespace Ts3Fixes
                     object v = null;
                     try { v = f.GetValue(t); } catch (Exception) { }
                     if (v == null) continue;
-                    Sims3.Gameplay.Objects.Gardening.PlantDefinition pd = v as Sims3.Gameplay.Objects.Gardening.PlantDefinition;
-                    refs[o.ToString("X16") + ":" + f.DeclaringType.Name + "." + f.Name] = pd != null ? "plant:" + pd.PlantName : v.GetType().Name;
+                    refs[o.ToString("X16") + ":" + f.DeclaringType.Name + "." + f.Name] = RcIdent(v);
                 }
             }
             return refs;
         }
 
+        // what a reference names, for the page-in compare (docs/370 §77): outside-token kinds by their key (a plant definition by
+        // name, Sims / descriptions / households / lots by id), anything else by type (in-page object ids may be remapped)
+        static string RcIdent(object v)
+        {
+            Sims3.Gameplay.Objects.Gardening.PlantDefinition pd = v as Sims3.Gameplay.Objects.Gardening.PlantDefinition;
+            if (pd != null) return "plant:" + pd.PlantName;
+            Lot lot = v as Lot; if (lot != null) return "lot:" + lot.LotId.ToString("X16");
+            Sim sim = v as Sim; if (sim != null) return "sim:" + (sim.SimDescription == null ? "?" : sim.SimDescription.SimDescriptionId.ToString("X16"));
+            SimDescription d = v as SimDescription; if (d != null) return "desc:" + d.SimDescriptionId.ToString("X16");
+            Household h = v as Household; if (h != null) return "hh:" + h.HouseholdId.ToString("X16");
+            return v.GetType().Name;
+        }
+
         // the fields RcRefs saw set that read null now, grouped "Type.field xN"; a PlantDefinition field is set back from the
         // plant list by its name (EA's own ImportContent rule; Plant.OnLoad deletes a plant whose PlantDef is null at the next load)
-        static string RcNulled(Dictionary<string, string> refs, out int nulled, out int repaired)
+        static string RcNulled(Dictionary<string, string> refs, out int nulled, out int repaired, out int changed)
         {
-            nulled = repaired = 0;
+            nulled = repaired = changed = 0;
             if (refs == null) return "";
             Dictionary<string, int> by = new Dictionary<string, int>();
             foreach (KeyValuePair<string, string> e in refs)
@@ -196,9 +208,14 @@ namespace Ts3Fixes
                 foreach (FieldInfo x in RcRefFields(t.GetType())) if (x.DeclaringType.Name + "." + x.Name == e.Key.Substring(c + 1)) { f = x; break; }
                 object v = null;
                 try { v = f == null ? null : f.GetValue(t); } catch (Exception) { }
-                if (f == null || v != null) continue;
-                nulled++;
+                if (f == null) continue;
                 string k = e.Key.Substring(c + 1);
+                if (v != null)
+                {
+                    if (RcIdent(v) == e.Value) continue;
+                    changed++; k += " changed";   // names another object than at re-cloud (the rc1k off-by-one class)
+                }
+                else nulled++;
                 int n; by.TryGetValue(k, out n); by[k] = n + 1;
                 if (e.Value.StartsWith("plant:"))
                 {
@@ -779,7 +796,7 @@ namespace Ts3Fixes
                 if (!RecloudCore.Token(kind)) continue; // the lot vector is the page; everything else is a token
                 RcToken k = RcTokenFor(o);
                 if (k == null) continue;
-                add(o, writer.AddObject(k));
+                add(o, RecloudCore.VisitedIndex(writer.AddObject(k)));
                 if (!proved)
                 {
                     if (!(bool)containsM.Invoke(visited, new object[] { o })) throw new InvalidOperationException("token map not filled: Add on " + addM.DeclaringType.FullName);
@@ -790,10 +807,10 @@ namespace Ts3Fixes
             foreach (Household h in Household.sHouseholdList)
             {
                 if (h == null) continue;
-                add(h, writer.AddObject(RcTokenFor(h))); hhs++;
-                foreach (SimDescription d in h.AllSimDescriptions) if (d != null) { add(d, writer.AddObject(RcTokenFor(d))); descs++; }
+                add(h, RecloudCore.VisitedIndex(writer.AddObject(RcTokenFor(h)))); hhs++;
+                foreach (SimDescription d in h.AllSimDescriptions) if (d != null) { add(d, RecloudCore.VisitedIndex(writer.AddObject(RcTokenFor(d)))); descs++; }
             }
-            foreach (KeyValuePair<object, RcToken> e in sRcStatics) add(e.Key, writer.AddObject(e.Value));
+            foreach (KeyValuePair<object, RcToken> e in sRcStatics) add(e.Key, RecloudCore.VisitedIndex(writer.AddObject(e.Value)));
             if (!proved) throw new InvalidOperationException("token map not proved: no outside object");
             return "object " + objects + " sim " + sims + " lot " + lots + " description " + descs + " household " + hhs + " " + statics;
         }
@@ -959,16 +976,17 @@ namespace Ts3Fixes
             List<string> poseNow = RcPose(k.Id);
             bool poseEq = r.Pose == null || RecloudCore.SameLines(r.Pose, poseNow);
             int nulled, repaired;
-            string nulledBy = RcNulled(r.Refs, out nulled, out repaired);
+            int changed;
+            string nulledBy = RcNulled(r.Refs, out nulled, out repaired, out changed);
             bool complete = true;
             int dangling = lot == null ? 0 : RcDangling(lot, out complete);
-            if (!equal || !poseEq || nulled != 0 || why != null || dangling != 0 || !complete || RcMarshaler.sUnresolved != 0) c[kRcInDiffer]++; else c[kRcInOk]++;
+            if (!equal || !poseEq || nulled != 0 || changed != 0 || why != null || dangling != 0 || !complete || RcMarshaler.sUnresolved != 0) c[kRcInDiffer]++; else c[kRcInOk]++;
             string l = "recloud in lot=0x" + k.Id.ToString("X16") + " census=" + (equal ? "equal" : "differs") + " objects=" + now.Count + "/" + r.Census.Count
                 + " same=" + (r.Same ? 1 : 0) + " kept=" + keptOk + "/" + (r.Kept == null ? 0 : r.Kept.Count) + " tokens=" + RcMarshaler.sRead + " byref=" + RcMarshaler.sByRef
                 + " ms=" + k.Ms.ToString("F1") + " passes=" + k.Passes + " pose=" + (poseEq ? "equal" : "differs");
             if (RcMarshaler.sUnresolved != 0) l += " unresolved=" + RcMarshaler.sUnresolved + " first " + RcMarshaler.sFirstUnresolved;
             if (!poseEq) l += RcPoseDiff(r.Pose, poseNow);
-            if (nulled != 0) l += " nulled=" + nulled + " repaired=" + repaired + " [" + nulledBy + "]";
+            if (nulled != 0 || changed != 0) l += " nulled=" + nulled + " changed=" + changed + " repaired=" + repaired + " [" + nulledBy + "]";
             if (dangling != 0) l += " Dangling=" + dangling;
             if (!complete) l += " walk-incomplete";
             if (why != null) l += " problem: " + why;
@@ -1098,7 +1116,7 @@ namespace Ts3Fixes
                 ulong id;
                 if (op.StartsWith("recloud:") && !RcParse(op.Substring(8), out id)) return "recloud: REFUSED bad lot id";
                 sRcNpcT0 = CbNowUs();
-                sRcJob = op; sRcJobAnswer = null;
+                sRcJob = op; sRcJobAnswer = null; sRcRetryAt = 0; sRcRetries = 0;
                 DiagLine("recloud begun " + op);
                 return "recloud: begun " + op;
             }
@@ -1110,7 +1128,8 @@ namespace Ts3Fixes
         // (one sim-thread call, so every fact is read at one moment); "recloud-poll" answers "recloud: running ..." until then,
         // then the op's answer (kept until the next begin). A stall inside the op no longer costs the harness its reply.
         static string sRcJob, sRcJobAnswer;
-        static long sRcT0;
+        static long sRcT0, sRcRetryAt;
+        static int sRcRetries;
 
         static bool RcPaused() { return Sims3.Gameplay.Gameflow.CurrentGameSpeed == Sims3.SimIFace.Gameflow.GameSpeed.Pause; }
 
@@ -1121,6 +1140,7 @@ namespace Ts3Fixes
         {
             // no sim-state work while paused; none during a save or our pre-save page-in (R5, docs/370 §66): the job waits
             if (!RecloudCore.StepRuns(sRcJob != null, RcPaused(), sRcSaving || SaveInProgress())) return;
+            if (sRcRetryAt > CbNowUs()) return;   // docs/370 §77.3: a waiting retry reruns once per gap, not every frame
             string op = sRcJob;
             sRcOp = new RcWalk(); sRcT0 = CbNowUs();
             string r;
@@ -1129,7 +1149,10 @@ namespace Ts3Fixes
             finally { sRcOp = null; sRcJob = null; }
             // docs/370 §42 D10: an NPC home waits for its de-instantiated Sims (EA's fade destroys one sim-minute later): retry
             // the same op on the next steps for up to 60 s real time; urn ghosts too (docs/370 §65.11, any op)
-            if (r != null && r.Contains("desim in flight") && CbNowUs() - sRcNpcT0 < 60000000L) { sRcJob = op; return; }
+            long waited = CbNowUs() - sRcNpcT0;
+            if (r != null && r.Contains("desim in flight") && waited < 60000000L) { sRcJob = op; sRcRetryAt = CbNowUs() + RecloudCore.RetryGapUs(waited); sRcRetries++; return; }
+            sRcRetryAt = 0;
+            if (sRcRetries > 0) { DiagLine("recloud retries=" + sRcRetries + " waited-ms=" + (waited / 1000)); sRcRetries = 0; }
             RcStage("done");
             sRcJobAnswer = r;
         }
