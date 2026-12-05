@@ -1,0 +1,144 @@
+using System;
+using System.Collections.Generic;
+
+namespace Ts3Fixes
+{
+    // Clouded objects keep stable ids, one central reattach list (docs/370 §56, switch kCloudedStableIds, default off).
+    // Game-independent part: the holder catalogue, the page-out plan (fail closed on an unknown holder), the reattach pass and
+    // the id comparison. Game side: CloudedIdentity.cs. Self-check: tools/selftest/cloudedidentity.
+    //
+    // Ids need no code of ours: a lot's objects come back through EA's stream create, which restores each saved id
+    // (LotObjects_LoadFromStream 0xC70320 -> ObjectService_CreateFromStream 0x939B60, docs/344 §2.2 [verified]); a born lot's
+    // objects carry their world-file ids the same way (docs/370 §38 G1 [verified]). What breaks is a holder outside the lot
+    // that keeps a direct reference: those are released to an id at page-out and reattached by id at page-in.
+    public static class CloudedIdentityCore
+    {
+        // how a holder survives a page-out
+        public const int kById = 1;       // EA keeps the ObjectGuid and resolves it on use: stable ids are enough
+        public const int kRelease = 2;    // direct reference: released to the id at page-out, reattached at page-in (catalogue descriptor)
+        public const int kLifecycle = 3;  // EA's Destroy removes it, EA's load (OnStartup / PostLoad) adds it back
+        public const int kCustom = 4;     // not ref -> id -> ref (a proxy, a replay, a hold): its own module must be live
+
+        public sealed class Holder
+        {
+            public string Key, Note; public int Kind;
+            public Holder(string key, int kind, string note) { Key = key; Kind = kind; Note = note; }
+        }
+
+        // One row per holder kind ("Type.member" as the reference walk names it). A new holder kind is a row here (plus, for
+        // kRelease, a descriptor in CloudedIdentity.cs), never a new page-out path. Unknown = refuse (fail closed).
+        static readonly Holder[] sCatalogue =
+        {
+            new Holder("Career.mCareerLoc", kRelease, "job / school building; EA keeps mCareerLocOwnerGuid beside it [verified]"),
+            new Holder("Career.mCareerLocOwnerGuid", kById, "the id EA's OnLoadFixup rebinds from [verified]"),
+            new Holder("SimDescription.mPreferredVehicleGuid", kById, "preferred car [verified field]"),
+            new Holder("SimDescription.mPreferredBoatGuid", kById, "preferred boat [verified field]"),
+            new Holder("CareerLocation.Owner", kLifecycle, "belongs to the rabbit hole: made again with it"),
+            new Holder("CareerLocation.Workers", kLifecycle, "inside the CareerLocation; the reattach adds the worker back (EA's fixup does the same)"),
+            new Holder("WorldBuilderData.byObjectGuid", kById, "world-builder data keyed by id (docs/370 §38 G1)"),
+            new Holder("Lot.mObjects", kLifecycle, "the lot's own index; EA's add/remove"),
+            new Holder("RabbitHole.job-hold", kCustom, "rh-live job hold (gaps/rh-live-1205): pins bound jobs, rebinds per Sim"),
+            new Holder("Vehicle.proxy", kCustom, "resident-vehicle reader proxy (gaps/reader-proxy-1205)"),
+            new Holder("RoleGiver.proxy", kCustom, "role-giver reader proxy (gaps/reader-proxy-1205)"),
+            new Holder("TombObject.replay", kCustom, "tomb / keystone replay (CloudedTomb.cs)"),
+        };
+
+        public static Holder Find(string key)
+        {
+            if (key == null) return null;
+            foreach (Holder h in sCatalogue) if (h.Key == key) return h;
+            return null;
+        }
+
+        public static int Count { get { return sCatalogue.Length; } }
+
+        // Page-out plan for one lot. hits = every outside reference to an object of the lot ("Type.member"); liveCustom = the
+        // custom modules running now. Returns null when every hit is covered, else the refusal reason naming the first holder.
+        // unknown gets every uncovered hit (logged by the caller).
+        public static string Refuse(IEnumerable<string> hits, ICollection<string> liveCustom, List<string> unknown)
+        {
+            if (hits == null) return "no reference walk";   // a page-out without the walk is never safe
+            foreach (string k in hits)
+            {
+                Holder h = Find(k);
+                bool ok = h != null && (h.Kind != kCustom || (liveCustom != null && liveCustom.Contains(k)));
+                if (!ok && unknown != null && !unknown.Contains(k)) unknown.Add(k ?? "(null)");
+            }
+            return unknown != null && unknown.Count > 0 ? "unknown holder " + unknown[0] : null;
+        }
+
+        // A direct reference released at page-out: which descriptor, which holder (its own stable key), which object.
+        public struct Ref
+        {
+            public string Key; public ulong Holder; public ulong Id;
+            public Ref(string key, ulong holder, ulong id) { Key = key; Holder = holder; Id = id; }
+        }
+
+        // Page-in: every released ref whose object is back is reattached (attach returns false = could not), the rest stays in
+        // the list for the next page-in. A ref whose object is back but cannot attach is dangling: removed and reported, never kept.
+        public delegate bool IdBack(ulong id);
+        public delegate bool RefAttach(Ref r);
+        public static int Reattach(List<Ref> refs, IdBack back, RefAttach attach, List<Ref> dangling)
+        {
+            int done = 0;
+            for (int i = refs.Count - 1; i >= 0; i--)
+            {
+                Ref r = refs[i];
+                if (!back(r.Id)) continue;
+                refs.RemoveAt(i);
+                if (attach(r)) done++;
+                else if (dangling != null) dangling.Add(r);
+            }
+            return done;
+        }
+
+        // Ids of a lot now against the mark: "" when equal as sets, else "-<id> ... +<id> ..." (at most max of each).
+        public static string IdDiff(List<ulong> mark, List<ulong> now, int max)
+        {
+            Dictionary<ulong, int> m = new Dictionary<ulong, int>();
+            foreach (ulong v in mark) { int c; m.TryGetValue(v, out c); m[v] = c + 1; }
+            List<ulong> extra = new List<ulong>();
+            foreach (ulong v in now) { int c; if (m.TryGetValue(v, out c) && c > 0) m[v] = c - 1; else extra.Add(v); }
+            List<ulong> gone = new List<ulong>();
+            foreach (KeyValuePair<ulong, int> kv in m) for (int i = 0; i < kv.Value; i++) gone.Add(kv.Key);
+            if (gone.Count == 0 && extra.Count == 0) return "";
+            gone.Sort(); extra.Sort();
+            System.Text.StringBuilder b = new System.Text.StringBuilder();
+            b.Append("gone " + gone.Count + " new " + extra.Count);
+            for (int i = 0; i < gone.Count && i < max; i++) b.Append(" -" + gone[i].ToString("X16"));
+            for (int i = 0; i < extra.Count && i < max; i++) b.Append(" +" + extra[i].ToString("X16"));
+            return b.ToString();
+        }
+
+        // First page-in of a born lot against the mark game: an id kept = the world-file id came back (EA stream create). An object
+        // EA makes by script on every load (EnsureLotObjects mailbox, trash can) gets a random id in vanilla too (docs/344 §2.2): a
+        // gone id paired with a new id of the same class is "remade", fixed from this page-in on. Returns the unpaired count.
+        public static int Pair(List<ulong> markIds, List<string> markCls, List<ulong> nowIds, List<string> nowCls, out int kept, out int remade, List<string> remadeCls)
+        {
+            kept = remade = 0;
+            Dictionary<ulong, int> m = new Dictionary<ulong, int>();
+            for (int i = 0; i < markIds.Count; i++) { int c; m.TryGetValue(markIds[i], out c); m[markIds[i]] = c + 1; }
+            Dictionary<string, int> goneCls = new Dictionary<string, int>();
+            List<string> extra = new List<string>();
+            for (int i = 0; i < nowIds.Count; i++) { int c; if (m.TryGetValue(nowIds[i], out c) && c > 0) { m[nowIds[i]] = c - 1; kept++; } else extra.Add(nowCls[i]); }
+            for (int i = 0; i < markIds.Count; i++) { int c = m[markIds[i]]; if (c > 0) { m[markIds[i]] = c - 1; int g; goneCls.TryGetValue(markCls[i], out g); goneCls[markCls[i]] = g + 1; } }
+            int unpaired = 0;
+            foreach (string cls in extra)
+            {
+                int g;
+                if (goneCls.TryGetValue(cls, out g) && g > 0) { goneCls[cls] = g - 1; remade++; if (remadeCls != null && !remadeCls.Contains(cls)) remadeCls.Add(cls); }
+                else unpaired++;
+            }
+            foreach (int g in goneCls.Values) unpaired += g;
+            return unpaired;
+        }
+
+        // order-free fingerprint of a lot's ids (log only)
+        public static uint IdHash(List<ulong> ids)
+        {
+            uint h = 0;
+            foreach (ulong v in ids) { ulong x = v * 0x9E3779B97F4A7C15UL; h += (uint)(x >> 32) ^ (uint)x; }
+            return h;
+        }
+    }
+}

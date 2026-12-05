@@ -2090,3 +2090,60 @@ and lever 3c (bits 4-31) overlapped the reader-proxy record (bits 4-31). About 6
   CL_PROXY_WSTART | CL_PROXY_WEND` (bits 6-22), so the venue type keeps bits 24-31.
 - Self-checks: `native/ts3native/clouded-test.h` (masks per word pairwise disjoint and covering 32 bits, 5- and 6-column reads,
   header 1 and 2, `MarkExt`), `tools/selftest/cloudedcensus` (managed masks pairwise disjoint), `cloudedhouseboats` (unit cap 15).
+
+## 56. Stable object ids and one central reattach list (2026-12-05, static, built, not run)
+
+Rodney 2026-12-05 ~10:00 PHT: clouded objects keep stable ids; one catalogue of outside holders replaces per-holder rebinds.
+Switch `kCloudedStableIds` (default off, needs `kCloudedBorn`). Branch `gaps/clouded-identity-1205` (base `gaps/clouded-integ-1205`
+e15d1db97, before reader-proxy / savesafe were merged there). Code: `CloudedIdentityCore.cs` (pure), `CloudedIdentity.cs` (game),
+selftest `tools/selftest/cloudedidentity` (17 checks, 8 mutations killed).
+
+### 56.1 How EA assigns ids (static)
+
+- Stream create (world load, lot load, save load) restores the id stored in the lot's object stream: `LotObjects_LoadFromStream
+  0xC70320` -> `ObjectService_CreateFromStream 0x939B60`; `ReserveId 0x9399F0` returns the stored id when no live object has it,
+  else the create fails [verified, docs/344 §2.2, V-613-3]. A born lot's page-in reads the world-file stream, so its objects get
+  their world-file ids, the ids a normal load gives [verified for the layer copy, §38 G1; the live equality is what the queue checks].
+- Script create (`Simulator.CreateObject`, EA's `EnsureLotObjects` mailbox / trash can, spawns) draws a random unused id
+  (`0x939680`) [verified, docs/344]. Such objects differ between two new games in vanilla too.
+- Forced id: natively possible (`ObjectService_CreateObject 0x93A1E0` and both factories take the id; only the script caller
+  passes 0) [verified, docs/344]; no managed call carries one. Not needed: every paged object comes back through the stream path.
+- Collision: the stream create fails closed when the id is live (the page-in then differs, never a twin). A random script id
+  taking a not-yet-created born id is a 64-bit draw against a few thousand ids [inferred, I-660-56a: not guarded].
+
+### 56.2 Id rules
+
+- Born lot: the world-file id. An object EA script-creates at each load gets its id at the first page-in ("remade", paired by
+  class with the mark game's), fixed from then on. Reference = ids at the first page-in this process session; every later
+  page-in, round trip and the ids op must equal it exactly.
+- Save / reload: S4 option A pages everything in before a save, so the save holds the real ids and the reload restores them.
+  No mod data in the save.
+- Re-cloud (page-out, branch `gaps/f2-recloud-desim-1205`, not in this base): the page file is EA's own writer and the page-in
+  its own reader, so ids come back through the same stream path [inferred until the recloud merge runs the queue].
+
+### 56.3 Central reattach list
+
+`CloudedIdentityCore` catalogue rows: `kById` (EA keeps the ObjectGuid: `Career.mCareerLocOwnerGuid`,
+`SimDescription.mPreferredVehicleGuid` / `mPreferredBoatGuid`, world-builder data by id [verified fields]), `kRelease`
+(`Career.mCareerLoc`: released by a field write that keeps EA's guid, reattached as EA's `Career.OnLoadFixup` does, worker added),
+`kLifecycle` (`CareerLocation.Owner` / `Workers`, `Lot.mObjects`: EA's destroy / load), `kCustom` (needs its module live).
+`Fixes.CiRelease(lot, walkHits)` is the one page-out entry: hits from the recloud reference walk; an uncatalogued hit, a custom
+holder without its module, or no walk refuses the lot (logged `clouded-ids: refused`). Household, selected or unknown-scope
+descriptions (`IsPlayerDesc`) and live Sims are never released: their lot refuses. All-or-nothing: nothing is released on a
+refusal. Page-in: `CiReattach` by id; a ref whose object is back but cannot attach is logged `dangling` and dropped, never kept.
+A null `CareerLoc` on a not-instantiated non-household description while its building is out is safe [inferred, I-660-56b].
+
+### 56.4 Folded and custom holders
+
+- Folded (catalogue): career / school building (`Career.mCareerLoc`), preferred car / boat ids, world-builder data ids.
+- Stay custom (not ref -> id -> ref; listed as `kCustom`, refuse until live): rh-live job hold (gaps/rh-live-1205, pins bound
+  jobs), resident-vehicle and role-giver reader proxies (gaps/reader-proxy-1205), tomb / keystone replay (`CloudedTomb.cs`, live).
+  At their merge: add their names to `CiLiveCustom`; the rh-live hold's rebind can call `CiAttach` (same EA binding).
+- Not done: urnstones (Rodney 10:15 added scope, handoff `docs/handoff/clouded-identity-1205.md`); the recloud call site of
+  `CiRelease` (recloud merge).
+
+### 56.5 Checks
+
+Lines `clouded-ids: mark|first|differs|refused|released|reattached|dangling`, harness `CloudedBornCheck("ids")` /
+`("idsrefs")` (career buildings destroyed, preferred-vehicle ids naming no object beyond the mark game's count). Queue
+`clouded-ids-1205` (handoff): not written yet.
