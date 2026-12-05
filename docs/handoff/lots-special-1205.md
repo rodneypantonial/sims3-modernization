@@ -30,8 +30,7 @@ Next (in order):
    (c) festival: Seasons new game, B4 placement makes one; `kind=festival` due line, `UpdateSeason` replay without a throw.
    Read-back `ts3fixes: settings on:` for the 5 new switches (regexCases with match/noMatch), `scriptErrorsMax: 0`, household
    untouched check. Dry-run + `chain.ts` preflight; do not arm.
-2. Register the build: `node tools/builds.ts add build/ts3fixes.clouded-special-1205.package --name ts3fixes.clouded-special-1205
-   --kind ts3fixes --sha256 <sha> --commit <head>`; pair with the integ native.
+2. Build registered in builds.json (ts3fixes.clouded-special-1205, sha256 5d149f92..., commit 9af8b8c99); pair with the integ native in the queue.
 3. `tools/clouded-holders-matrix.ts`: add the §59.4 flag (adventure key served under kCloudedTombKeys) if the matrix knows
    §59 flags, regenerate CSV/md, report lots gained per world (offline scan cannot see adventure keys: upper bound, I-660-S01).
 4. `node tools/selftest-all.ts` 0 FAIL (an `offload3-closure` timeout: rerun it alone).
