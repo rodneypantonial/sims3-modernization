@@ -179,6 +179,9 @@ export function needsOf(changed: string[], pins: Record<string, string[]>): Need
 }
 export const versionSlug = (name: string, n: number) => { const s = `${name}p${n}`.toLowerCase().replace(/[^a-z0-9]/g, ''); return /^[a-z]/.test(s) ? s : `p${s}`; };
 
+// the asi row of a set: lane agents register it as ts3native.asi.<set> or, in some lines' builds.json, as native.<set> / asi.<set>
+export const findAsiRow = (db: Build[], set: string) => db.find(b => b.kind === 'asi' && [`ts3native.asi.${set}`, `native.${set}`, `asi.${set}`].includes(b.name));
+
 // build what the merges touched into set <line>-p<n>, register it in the worktree's builds.json; throws on any failure
 function buildSet(l: Line, needs: Needs, pins: Record<string, string[]>, log: (m: string) => void): { set: string; built: string[] } | undefined {
   if (!needs.native && !needs.ini && !needs.fixes && !needs.agent) return undefined;
@@ -203,7 +206,7 @@ function buildSet(l: Line, needs: Needs, pins: Record<string, string[]>, log: (m
     copyFileSync(join(out, 'ts3native.asi'), join(gc, `ts3native.asi.${set}`));
     db.push({ name: `ts3native.asi.${set}`, kind: 'asi', sha256: sha256(buf), version: ver, commit, created, note: `propagate.ts: ${l.name} at ${commit}` }); built.push(`asi ${ver}`);
   } else { // a set needs its asi entry (repin.ts): the current one under the new name
-    const old = basename(one('asi')).replace(/^ts3native\.asi\./, ''), e = db.find(b => b.name === `ts3native.asi.${old}`);
+    const old = basename(one('asi')).replace(/^ts3native\.asi\./, ''), e = findAsiRow(db, old);
     if (!e || !existsSync(join(gc, `ts3native.asi.${old}`))) throw new Error(`asi ${old}: not in builds.json or not in game-copy`);
     copyFileSync(join(gc, `ts3native.asi.${old}`), join(gc, `ts3native.asi.${set}`));
     db.push({ ...e, name: `ts3native.asi.${set}`, created, note: `propagate.ts: same file as ts3native.asi.${old} (native unchanged)` } as Build);
@@ -380,6 +383,8 @@ function selfTest() {
   assert.equal(resolveHunks('<<<<<<< HEAD\nx\n||||||| base\no\n=======\ny\nx\n>>>>>>> f\n', unionPick), 'x\ny\n', 'diff3 base dropped, union keeps order');
   assert.equal(resolveHunks('<<<<<<< HEAD\nint a;\n=======\nint b;\n>>>>>>> f', versionPick), null);
   assert.ok(inScope({ scope: 'clouded' } as Fix, { name: 'clouded-integ-1205b' }) && inScope({ scope: 'all' } as Fix, { name: 'x' }) && !inScope({ scope: 'clouded' } as Fix, { name: 'world-census' }) && inScope({ scope: 'x,npchome' } as Fix, { name: 'q' }, 'bugfix/clouded-npchome-row'));
+  { const row = (name: string, kind = 'asi') => ({ name, kind, sha256: '0', created: 'x' }) as unknown as Build, d = [row('ts3native.ini.s', 'ini'), row('native.s'), row('ts3native.asi.t')];
+    assert.equal(findAsiRow(d, 's')?.name, 'native.s', 'short-named asi row found'); assert.equal(findAsiRow(d, 't')?.name, 'ts3native.asi.t'); assert.equal(findAsiRow(d, 'u'), undefined); }
   assert.equal(versionSlug('clouded-integ-1205b', 2), 'cloudedinteg1205bp2'); assert.equal(versionSlug('1205-x', 1), 'p1205xp1');
   assert.match(`ts3native 0.36.311-${versionSlug('clouded-integ-1205b', 2)} %04d`, /ts3native (\d+\.\d+\.\d+[a-z]?(?:-[a-z][a-z0-9]*)?) %04d/, 'slug passes builds.ts asiVersion');
   const pins = queuePins(JSON.stringify({ agentPackage: 'game-copy/ts3agent.package.a', jobs: [{ asi: 'game-copy/ts3native.asi.s', fixesPackage: 'game-copy/ts3fixes.package.f' }, { asi: 'game-copy/ts3native.asi.old', pinReason: 'baseline' }] }));
