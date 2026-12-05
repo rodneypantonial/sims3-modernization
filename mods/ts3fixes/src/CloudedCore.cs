@@ -22,7 +22,9 @@ namespace Ts3Fixes
         // 9 (2026-12-05): HiddenNow (native-only objects counted as they are now, never above the page-in count)
         // 11 (2026-12-05): UntaggedVenue rule (docs/370 §43.4)
         // 12 (2026-12-05): Decide / AllReasons venuesLater (lever 1, §43): rule 14 lifted for tagged non-resort venues; Resort fact
-        public const int kApiVersion = 12;
+        // 13 (2026-12-05): B3 stored venue type (kFlagVenueShift / CountedVenueType, docs/370 §47)
+        // 14 (2026-12-05): B4 EpVenueTargets (docs/370 §47)
+        public const int kApiVersion = 14;
 
         public const int kNo = 0, kYes = 1, kUnknown = -1;
 
@@ -95,12 +97,13 @@ namespace Ts3Fixes
                 "Piano", "ShoppingRegister", "BaristaBar", "ShowStage", "FutureFoodSynthesizer", "StylingStation", "TattooChair",
                 "KissingBooth", "BotShopRegister" }) sPinClasses[c] = true;
             // §41.1 H3: object classes in the 1.67 PostWorldInitializers list (227 entries, base game to EP11). Unknown effect = PIN.
+            // docs/370 §47 [verified]: BuffetTable and HorseJump moved to the per-lot replay (RP below)
             // §41.8: Potion, SculptingStation, SlidingBookcase are replayed per lot (RP below). Still PIN: TraitChip (the destroy
             // reads owner validity at world start, page-in can only read it now), TreasureChestEP10 and Wildflower (their static
             // only adds a listener; a household switch / winter that fires while the lot is paged out never reaches its objects).
-            H3(kRulePin, "BarProfessional", "BikeRack", "BotShopRegister", "BuffetTable", "ClothingPedestal",
+            H3(kRulePin, "BarProfessional", "BikeRack", "BotShopRegister", "ClothingPedestal",
                 "Crib", "DigitalFishTank", "ElevatorInterior", "FishTank", "HoloGraphicPlantObject",
-                "HorseJump", "KeystonePanel", "MinorPetBirdLarge", "PoolBar", "Scrap",
+                "KeystonePanel", "MinorPetBirdLarge", "PoolBar", "Scrap",
                 "SeasonalLotMarker", "StereoCommunity",
                 "TimePortal", "TraitChip", "TreasureChestEP10", "TreasureSpawnPoint", "TubeElevator", "Urnstone",
                 "Vehicle", "VelvetRopes", "Wildflower");
@@ -112,6 +115,9 @@ namespace Ts3Fixes
                 "ShellWithDoor", "Phone", "SeasonalGnome", "TimeMachine", "Umbrella", "WeatherStone", "UberBoxPedestal");
             // replayed by the page-in (§27 CloudedReplay, P6 CbMailboxFixup); ObjectSpawner lifted only when its statics are no-ops
             H3(kRuleRp, "Bed", "Counter", "ParkingSpace", "MooringPost", "TV", "Mailbox", "ObjectSpawner", "Potion", "SculptingStation", "SlidingBookcase");
+            // docs/370 §47 [verified]: per-object, same-lot fixups replayed per lot by CbWorldStartReplay (BuffetTable.PostLoadFixup,
+            // HorseJump.PostWorldLoadStartup on a new game)
+            H3(kRuleRp, "BuffetTable", "HorseJump");
             // orphan prunes whose partners sit on the same (whole) lot (§36.5.2)
             H3(kRuleWhole, "Plant", "PetToyCrate", "HotTubBasin", "FirefighterPoleRim", "Book", "PetFood");
             foreach (string c in new string[] { "TombRoomMarker", "BuyModeSuite", "PublicRoomMarker", "BuildableShell", "Houseboat", "Gangway",
@@ -134,6 +140,7 @@ namespace Ts3Fixes
                 case "Counter": case "Bed": case "TV": case "ParkingSpace": case "MooringPost": case "Mailbox": return true;
                 case "IPartOfCookingProcess": case "IDataDrivenObject": case "IArtPedestal": return true;   // §41.8 per-lot replay
                 case "Potion": case "SculptingStation": case "SlidingBookcase": return true;   // §41.8 per-lot replay
+                case "BuffetTable": case "HorseJump": return true;   // §47 per-lot replay
                 case "ObjectSpawner": return spawnerQuiet;
                 default: return false;
             }
@@ -142,6 +149,53 @@ namespace Ts3Fixes
         // mark flag bits (CloudedNative.Mark flags; 2 vacant, 4 refill are taken): 8 = EA's world-start step ran with world-builder
         // data (WorldBuilderData.HasData), so a page-in replays LoadWorldBuilderData on the lot
         public const uint kFlagWbData = 8;
+        // docs/370 §47 B3: bits 16-23 = the counted MetaAutonomyType of an untagged venue lot (0 = none), stored at the mark when
+        // CountedVenueType over EA's own counters equals EA's world-load result; the born load sets it in place of the 0-object count
+        public const int kFlagVenueShift = 16;
+        public const uint kFlagVenueMask = 0xFF0000;
+        public static int StoredVenue(uint flags) { return (int)((flags & kFlagVenueMask) >> kFlagVenueShift); }
+
+        // MetaAutonomyType ordinals EA's untagged count can give (Lot.MetaAutonomyType enum order, checked live before use)
+        public const int kMtBigPark = 2, kMtSmallPark = 3, kMtPool = 4, kMtGraveyard = 5, kMtLibrary = 6, kMtGym = 7, kMtArtGallery = 8,
+            kMtFishing = 9, kMtBeach = 10, kMtMiscExpecting = 11, kMtMiscEmpty = 12;
+        // counts: EA's Lot.CountObjects of each kind (kC*); thr: EA's Lot.kNum* tunables (kT*)
+        public const int kCPark = 0, kCGraveyard = 1, kCMausoleum = 2, kCGym = 3, kCBookshelf = 4, kCArt = 5, kCPools = 6, kCBeach = 7,
+            kCFishing = 8, kCRabbitHole = 9, kCJobRabbitHole = 10, kCCount = 11;
+        public const int kTGraveyard = 0, kTMausoleum = 1, kTGym = 2, kTLibrary = 3, kTArt = 4, kTPool = 5, kTBeach = 6, kTPark = 7,
+            kTFishing = 8, kTBigPark = 9, kTCount = 10;
+        // EA's rule for a non-residential lot with sub type kCommercialUndefined (Lot.UpdateCommercialMetaAutonomyType, first match
+        // wins); kCJobRabbitHole = school + police + business + criminal + science lab + military base rabbit holes
+        public static int CountedVenueType(long[] c, long[] t)
+        {
+            if (c == null || t == null || c.Length < kCCount || t.Length < kTCount) return -1;
+            if (c[kCGraveyard] >= t[kTGraveyard] || c[kCMausoleum] >= t[kTMausoleum]) return kMtGraveyard;
+            if (c[kCGym] >= t[kTGym]) return kMtGym;
+            if (c[kCBookshelf] >= t[kTLibrary]) return kMtLibrary;
+            if (c[kCArt] >= t[kTArt]) return kMtArtGallery;
+            if (c[kCPools] >= t[kTPool]) return kMtPool;
+            if (c[kCBeach] >= t[kTBeach]) return kMtBeach;
+            if (c[kCPark] < t[kTPark] && c[kCFishing] >= t[kTFishing]) return kMtFishing;
+            if (c[kCPark] >= t[kTPark] && c[kCRabbitHole] == 0) return c[kCPark] >= t[kTBigPark] ? kMtBigPark : kMtSmallPark;
+            if (c[kCJobRabbitHole] != 0) return kMtMiscEmpty;
+            return kMtMiscExpecting;
+        }
+        // docs/370 §47 B4: the lots EA's required-venue placement (InWorldSubState.PlaceRequiredEPVenues / PlaceLotWizardCheck) can
+        // write onto: this world's AutoVenuePlacement row target per venue type (rowType[i] -> rowLot[i]) whose type no commercial lot
+        // of the world has yet (worldTypes). EA's own check reads the bin, not the lot: a type in alwaysMissing (parks, which EA never
+        // counts as present, and the EP2/EP3 types an EP5 tag reads as) counts as missing, so the list is a superset of EA's targets.
+        // Null on bad input: the caller pages every born lot in.
+        public static List<ulong> EpVenueTargets(int[] rowType, ulong[] rowLot, int[] worldTypes, int[] alwaysMissing)
+        {
+            if (rowType == null || rowLot == null || rowType.Length != rowLot.Length || worldTypes == null || alwaysMissing == null) return null;
+            List<ulong> r = new List<ulong>();
+            for (int i = 0; i < rowType.Length; i++)
+            {
+                if (rowLot[i] == 0 || r.Contains(rowLot[i])) continue;   // EA skips a row without a lot id
+                bool present = Array.IndexOf(alwaysMissing, rowType[i]) < 0 && Array.IndexOf(worldTypes, rowType[i]) >= 0;
+                if (!present) r.Add(rowLot[i]);
+            }
+            return r;
+        }
 
         public static int Decide(LotFacts f) { return Decide(f, false); }
 
@@ -366,6 +420,7 @@ namespace Ts3Fixes
         // H7: lot-bound or cross-lot identity classes with no initializer (§36.0 H7, §27 list)
         static readonly Dictionary<string, bool> sH7 = new Dictionary<string, bool>();
         static readonly string[] kH1Rec = { "Stairs", "Pool", "Platform" };
+        static readonly string[] kStrayGnome = { "IStrayCatGnome", "IStrayDogGnome", "IStrayWildlifeGnome" };
         static readonly string[] kH9 = { "IMailbox", "IResidentialTrashCan", "IResidentialHouseboatTrashCan", "IHelm", "IPostBox", "IResortFrontDesk" };
         // §41.8 [verified]: treasure is pruned only at a TreasureSpawnPoint (a pin class: its lot never born) -> WHOLE; the footprint fix acts on
         // world-lot objects only -> WF; cooking recipe check, data-driven validity and art-pedestal interactions are per-object -> RP,
@@ -396,6 +451,9 @@ namespace Ts3Fixes
                 if (l.Known && sH3.TryGetValue(l.Name, out r)) Add(m, r, "H3", l.Name);
                 if (l.Known && sH7.ContainsKey(l.Name)) Add(m, kRulePin, "H7", l.Name);
             }
+            // §47: stray / wildlife gnomes steer EA's lot picks (WildHorses.FindGoodLot, StrayPets, NPCAnimal, StrayGoToLot read
+            // them through Lot.GetObjects); a born lot would answer "no gnome" to the pick, so their lot stays loaded
+            foreach (string n in kStrayGnome) if (HasIface(ifaces, n)) Add(m, kRulePin, "H6", "stray gnome");
             foreach (string n in kH9) if (HasIface(ifaces, n)) Add(m, kRuleEnsure, "H9", n);
             if (HasName(chain, "SeasonalLotMarker")) Add(m, kRuleEnsure, "H9", "SeasonalLotMarker");
             foreach (string n in kH3Targets) if (HasIface(ifaces, n)) Add(m, kRuleWhole, "H3t", n);

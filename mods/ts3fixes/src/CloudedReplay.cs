@@ -131,6 +131,9 @@ namespace Ts3Fixes
                     if (sb != null && sb.LotCurrent == lot) sb.FogIfUnexplored();
                 step = "world builder data";
                 CbWorldBuilderReplay(lot, (flags & CloudedCore.kFlagWbData) != 0);
+                // docs/370 §47 B2: tomb opacity cleanup + fog, keystone panels, treasure dedupe
+                step = "tomb";
+                CbTombAfter(lot);
                 // TV.PostWorldInit (EP4 initializer): a TV left on the home-movie channel plays it again
                 step = "TV";
                 if (GameUtils.IsInstalled(ProductVersion.EP4))
@@ -141,10 +144,40 @@ namespace Ts3Fixes
                     foreach (TV tv in Queries.GetObjects<TV>())
                         if (tv != null && tv.LotCurrent == lot && tv.IsTurnedOn() && (chan.GetValue(tv) as string) == kHome) play.Invoke(tv, new object[] { kHome });
                 }
+                // docs/370 §47: BuffetTable.PostLoadFixup (per table: served recipes vs the serving containers in its slots)
+                step = "BuffetTable";
+                foreach (Sims3.Gameplay.Objects.Miscellaneous.BuffetTable bt in lot.GetObjects<Sims3.Gameplay.Objects.Miscellaneous.BuffetTable>())
+                    if (bt != null && !bt.HasBeenDestroyed) bt.OnLoadFixup();
+                // docs/370 §47: HorseJump.PostWorldLoadStartup (new game only) links jumps whose end and start slots meet, on the
+                // jump's own lot. EA's CheckForConnectingJumps reads the active lot when one is set (none at a new game's world
+                // start [inferred, I-660-A03]); at page-in the active lot is the household's, so the link runs on LotCurrent here.
+                step = "HorseJump";
+                if (GameStates.IsNewGame) CbLinkHorseJumps(lot);
             }
             catch (Exception x) { DiagLine("cloudedborn: replay lot=0x" + id.ToString("X16") + " step " + step + " threw " + x.GetType().Name + ": " + x.Message); }
         }
 
+
+        // EA's CheckForConnectingJumps loop for each jump of the lot, in lot order (first previous and first next match win)
+        static void CbLinkHorseJumps(Lot lot)
+        {
+            Type hj = typeof(Sims3.Gameplay.Objects.HobbiesSkills.HorseJump);
+            FieldInfo prev = hj.GetField("mPreviousConnectingJump", kCbAny), next = hj.GetField("mNextConnectingJump", kCbAny);
+            PropertyInfo ss = hj.GetProperty("StartSlots", kCbAny), es = hj.GetProperty("EndSlots", kCbAny);
+            Sims3.Gameplay.Objects.HobbiesSkills.HorseJump[] all = lot.GetObjects<Sims3.Gameplay.Objects.HobbiesSkills.HorseJump>();
+            foreach (Sims3.Gameplay.Objects.HobbiesSkills.HorseJump me in all)
+            {
+                if (me == null) continue;
+                Vector3 meStart = me.GetSlotPosition(((Slot[])ss.GetValue(me, null))[0]), meEnd = me.GetSlotPosition(((Slot[])es.GetValue(me, null))[0]);
+                foreach (Sims3.Gameplay.Objects.HobbiesSkills.HorseJump o in all)
+                {
+                    if (prev.GetValue(me) != null && next.GetValue(me) != null) break;
+                    if (o == null || o == me || o.IsCavaletti != me.IsCavaletti) continue;
+                    if (o.GetSlotPosition(((Slot[])es.GetValue(o, null))[0]).IsSimilarTo(meStart, 0.05f)) { prev.SetValue(me, o); next.SetValue(o, me); }
+                    else if (o.GetSlotPosition(((Slot[])ss.GetValue(o, null))[0]).IsSimilarTo(meEnd, 0.05f)) { next.SetValue(me, o); prev.SetValue(o, me); }
+                }
+            }
+        }
 
         // WorldBuilderData.StartupBegin's per-lot steps, then (EA's HasData was true at the mark) the data readers between
         // StartupBegin and StartupComplete for this lot's objects, then StartupComplete's destroy. EA's world-start read window
@@ -199,6 +232,8 @@ namespace Ts3Fixes
                     // data objects are still in the world, so play-flow page-ins (others > 0) no longer skip them
                     int keyed = CbReadKeyed(lot);
                     DiagLine("cloudedborn: replay lot=0x" + lot.LotId.ToString("X16") + " data-keyed readers ran: objects=" + keyed + " others=" + others);
+                    // docs/370 §47 B2: TombRoomManager.PostWorldStartup's data step for this lot (markers per object, by LotCurrent)
+                    CbTombWb(lot);
                     // AdventureComponent's reader walks every object: this lot's only
                     FieldInfo adv = typeof(AdventureComponent).GetField("mAdventureKey", kCbAny);
                     foreach (GameObject g in lot.GetObjects<GameObject>())

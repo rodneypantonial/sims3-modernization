@@ -1858,3 +1858,89 @@ passes a run. Order by lots freed: the offline scan did not split which of the 5
 
 **Offline count** (Oasis Landing, `--lever3b --desim --atlas`, 2026-12-05): 12 born + 2 venue?, 51 no. This is unchanged from §46:
 the scan already treated spawners as lifted, and the fix makes that true at a real born load.
+## 47. Holders: EP worlds A (WA, Pets, Supernatural, Seasons, Twinbrook) (2026-12-05, static, small fixes built, not run)
+
+Branch `gaps/holders-epA-1205` (from `gaps/e-classifier-1205`). Offline scan (`tools/clouded-world-scan.ts --atlas`, new game,
+kCloudedVacant): China 16 born + 15 `venue?` of 54, Egypt 10+3 of 51, France 26+5 of 60, Twinbrook 18+13 of 83, Appaloosa Plains
+17+2 of 69, Moonlight Falls 22+2 of 83 (unchanged by the fixes below: every lot they free still has another holder). Riverview is not
+installed (§40). Out of scope here (other owners): NPC homes (§42 de-sim stub: China 13, Egypt 16, France 15, Twinbrook 30,
+AP 23, MF 23), venues (§43), rabbit holes / role givers (native per-object skip, `gaps/rh-roleskip-1205`), `Vehicle`, `BikeRack`,
+`Crib`, `BuildableShell` (another agent). Ledger I-660-A01..A06.
+
+| World | Holder | Lots (scan) | EA behaviour while the lot is clouded | Fix | V/I | Effort |
+|---|---|---|---|---|---|---|
+| China, Egypt | `ObjectSpawner` (relic, plant, rock spawners) vacation pre-spawn | Egypt 9 (8 sole), China 2 (2 sole) | `ObjectSpawner.PostWorldInit` (`ObjectSpawner.cs:330`) only when `IsTravelling && IsNewGame` on a vacation world: up to `kInitialVacationRolls` `TrySpawnObject` per loaded spawner, in object order, then the spawn alarm; a born lot's spawners are not loaded, so they get no rolls and every later spawner draws other random numbers | exact: keep the spawner objects loaded on the born lot (native per-object skip) so EA's loop runs in vanilla order; the spawns sit beside the layer as kept spawns (§17 SPAWN). Today: PIN (`ObjectSpawner` key, `spawnerQuiet` false). Not exact alternative: roll at page-in (random-equal, §45, Rodney's call) | V (code), I-660-A01 (order) | build item B1, ~1 h after `rh-roleskip` |
+| China, Egypt, France | tomb lots (`TombRoomMarker`, rule 15 `kTombOrShell`) | China 7, Egypt 11, France 7 (holder matrix: 29 / 31 / 22 lots touched) | `TombRoomManager.PostWorldStartup` (`TombRoomManager.cs:985`): with world-builder data, markers load their data (`:116`) and every lot gets or **loses** its tomb manager by marker count (`CreateOrRemoveTombRoomManagerFromLotAsNecessary` `:1375`: a born lot counts 0); then `DeleteExtraneousDesiredOpacityEntries` (`:836`) and `FogAppropriateRooms` (`:717`) per manager; `KeystonePanel.PostWorldLoadAdventureFixup` (`KeystonePanel.cs:215`, reads the travel household's used panels); `TreasureSpawnPoint.PostWorldInit` (`:245`, new game, destroys duplicate treasure); the tomb data readers (`TombObjectData`, `TreasureComponent`, `DonatableComponent`, I-660-34) | build item B2 (per-lot tomb replay at page-in, in EA order): §27 world-builder replay (markers already `IHasWorldBuilderData`) -> create manager + `RetrieveTombRoomInfoFromTombRoomMarkers` -> opacity cleanup -> fog -> keystone reset with the travel household's list -> treasure dedupe (new game) -> the three data readers for the lot's objects. Must-pin until then: a household adventure (opportunity targets, explored rooms) reads these lots, and the `Remove` branch would drop a saved manager if a save-load ever runs with data (I-660-A02) | V (code), I-660-A02 | B2 ~3 h + tomb repro on a travel arrival |
+| all | urnstones (graveyards, mausoleums) | Twinbrook 5, China 1, Egypt 1, AP 1 (matrix 31 touched) | dead Sims are found only through loaded urnstones (`SimDescription.Find`, §36.5.2); ghosts rise live from them | keep the urnstone objects loaded (native per-object skip, `rh-roleskip`), the rest of the lot clouds | V | with `rh-roleskip` |
+| Appaloosa Plains | `HorseJump` | 2 (always with another holder) | `HorseJump.PostWorldLoadStartup` (`HorseJump.cs:1316`, new game only) links each jump to jumps on its lot whose slots meet (`CheckForConnectingJumps`, active lot if set, else `LotCurrent`) | **built**: H3 RP, replayed per lot (`CbLinkHorseJumps`, `GameStates.IsNewGame`, on `LotCurrent`) | V; I-660-A03 (active lot null at world start) | done |
+| Appaloosa Plains (also SV, SU, Starlight) | `BuffetTable` | 1 (with `HorseJump`, on the `kEP5_HorseRanch` venue) | `BuffetTable.PostLoadFixup` (`BuffetTable.cs:620`): per table `OnLoadFixup` (served recipes vs serving containers in its slots) | **built**: H3 RP, replayed per lot (`OnLoadFixup` on the lot's tables) | V | done |
+| Appaloosa Plains | wild horses, stray pets, NPC animals: lot picks | 0 in world files | `WildHorses.FindGoodLot` (`WildHorses.cs:285`), `StrayPets` (`:189`), `NPCAnimal` (`:546`), `StrayGoToLot` (`:41`) weight or refuse a lot by its stray / wildlife gnomes (`Lot.GetObjects<IStray*Gnome>`); a born lot reads "no gnome" | **built**: classifier H6 PIN for `IStrayCatGnome` / `IStrayDogGnome` / `IStrayWildlifeGnome` (fails closed; world files hold none). The animals themselves are Sims: destination page-in (§42 `BeforeEnter`; position-placed spawns are §42 D4, open) | V | done; D4 with §42 |
+| Appaloosa Plains | equestrian center, horse ranch, cat jungle, dog park | 1+2 venues | venue type and role givers | §43 (venue lever) | V | §43 |
+| Moonlight Falls | lunar cycle, zombies, gnomes | 0 lot pins | `LunarCycleManager` alarms only; zombies are Sims (full moon spawns go through instantiate -> §42); `Lot.AddZombieDanceStereo` (`Lot.cs:6219`) live SPAWN; magic gnomes household lots only | none needed (Sims: §42) | V (§36.5.3) | - |
+| Moonlight Falls | fairy houses, witch / werewolf lots, elixir consignment | `kEP7_WerewolfBar` 2 (venue?), 1 role giver | `FairyHouse` H4 (self-replaying); `PotionShopConsignmentRegister` WF (§41.8); werewolf bar = venue | none (WF) / §43 | V | - |
+| Moonlight Falls | untagged venue type | 6 | §43.4: venue type counted from objects at `Lot.PostWorldLoad`; a born lot counts 0 | build item B3: store each lot's meta autonomy type in the mark's skip-list row (counted while the lot was loaded) and set it after EA's `PostWorldLoad` on the born load (exact: same objects, same count); then lift `kUntaggedVenue` | V (§43.4), I-660-A04 | B3 ~1 h |
+| Moonlight Falls | `SlidingBookcase` | 2 (flips 0) | world-start fog of unexplored hidden rooms (§41.8) | stays PIN until a `FogIfUnexplored` per-lot replay (with B2) | V | with B2 |
+| Twinbrook | `SculptingStation` | 2 (flips 0) | `StartUpInits` body (§41.8) | stays PIN (per-lot replay not built) | V | 30 min |
+| every world (Seasons) | festival lots (`SeasonalLotMarker`), festival lot placement | 0 in these world files | marker: H9 ENSURE + H3 `UpdateSeason` (pinned today); `InWorldSubState.PlaceLotWizardCheck` (`InWorldSubState.cs:490`) places the festival venue onto a target lot on the first live load with Seasons; a born target would get the venue while its old layer is still to page in [inferred] | build item B4: pre-hook the wizard, page in every born lot before it runs (rare, once per save); marker RP `UpdateSeason(false)` after page-in to lift the pin | V / I-660-A05 | B4 ~1 h |
+| every world (Seasons) | holiday lights, leaves, weather | engine per lot | `HolidayHouseLights.PostLoadInit`, `SeasonsManager.DropLeaves` (native per lot id): a born lot misses one tick (cosmetic) [inferred]; weather is global | none | I (§36.5.3) | - |
+| WA | base camp, visa, tourists | - | base camp post box + trash can: H9 ENSURE (page-in re-ensures); visa and tourists live on descriptions / Sims (`Passport.OnWorldLoadFinished` `:995`) | none (Sims: §42) | V | - |
+
+**Must-pin with reason (today):** tomb lots (B2), vacation spawner lots (B1), urnstone lots (per-object skip), `SlidingBookcase`,
+`SculptingStation`, `SeasonalLotMarker` (B4). **Arrival note:** a vacation born load is always a travel arrival; the harness has no
+travel step yet (§45), so B1/B2 need a travel repro before any of them is lifted (I-660-A06).
+Selftest `tools/selftest/cloudedcensus` +5 checks, mutations 9/9 (3 new; the stale `BakeSaleTable` anchor re-pointed to
+`BarProfessional`, it was red on the base branch).
+
+### 47.1 Built: B3 stored venue type, B2 tomb replay + guards, I-660-A03 log (2026-12-05, built, not run)
+
+Branch `gaps/holders-epA-1205` (lever 1 `gaps/lever1-venues-1205` merged first). Builds `ts3fixes.clouded-epA-1205`
+(`--on kCloudedBorn,kCloudedVacant,kCloudedVenues`) and `native.clouded-epA-1205` (needed: the mark mask keeps bits 16-23).
+- **B3** (`CloudedVenueType.cs`, CloudedCore api 13): with venues on, the mark counts an untagged lot with EA's own counters
+  (`Lot.CountObjects<...>`, `GetSwimmingPoolCount`) and EA's `kNum*` tunables (reflection), runs `CloudedCore.CountedVenueType`
+  (EA's first-match rule, own code) and stores the type in row flag bits 16-23 only when it equals EA's world-load answer
+  (`lot.GetMetaAutonomyType`, line `venue-type mark ... equal=`); else the §43.4 pin stays. Born load: a hook on
+  `Lot.UpdateCommercialMetaAutonomyType` sets the stored type on a born untagged lot (then EA's own switch adds the public meta
+  object; `OnLotUpdateType` when it changed), line `venue-type set from list N lots`. Page-in: EA's count with the hook bypassed,
+  line `venue-type page-in ... stored=X counted=Y equal=yes|no|none` (the queue's soft step). A list from before api 13 has no
+  type: the pin rule kept those lots loaded, and an older list that birthed one is recounted as before. Self-test: 18 synthetic
+  object sets against EA's rule, bit packing, 2 new mutants (13/13), native assert on the mark mask.
+- **B2** (`CloudedTomb.cs`): guards on `TombRoomManager.CreateOrRemoveTombRoomManagerFromLotAsNecessary`,
+  `DeleteExtraneousDesiredOpacityEntries`, `FogAppropriateRooms` skip a born lot (saved manager and opacities kept, I-660-A02
+  settled: `HasData` needs a loaded data object and `StartupComplete` destroys them all, so the remove branch cannot run on a
+  save-load [verified]; the opacity cleanup could, now deferred). Page-in replay in EA's order: inside the §27 world-builder window
+  (row flag 8) markers' `LoadWorldBuilderData`, create-or-remove, `RetrieveTombRoomInfoFromTombRoomMarkers`; after it opacity
+  cleanup, fog, keystone panels against the travel household's used list copied at world start, treasure dedupe (new game).
+  **The tomb pins stay** (`kTombOrShell`, TombRoomMarker / KeystonePanel / TreasureSpawnPoint classes) until a travel arrival
+  repro (lever 3b, `gaps/lever3-worldtypes-1205`) runs this replay (I-660-A06): no tomb lot is born yet, the guards are idle.
+- **I-660-A03**: lines `cloudedborn: active-lot at world-load|world-start` (new game, travelling, active lot id or null).
+- **Not built:** B1 (waits on `rh-roleskip`), SlidingBookcase / SculptingStation (gap E3), the `SeasonalLotMarker` pin lift
+  (RP `UpdateSeason(false)` after page-in; the marker keeps its lot loaded, so a festival lot is never born today).
+
+### 47.2 Built: B4 EA venue placement page-in (2026-12-05, built, not run)
+
+Static [verified, decompiled `InWorldSubState`, `PlayFlowState`, `EditTownState`, `LiveModeState`, `EditTownModel`]: EA places
+a missing EP venue (Seasons festival grounds among them, `kEP8_Festival`) on two paths. **New game:** `PlayFlowState.Startup`
+calls `PlaceRequiredEPVenues` first (gate `ShouldPlaceRequiredEPVenues`: new game, not travelling, not edit-in-game, no previous
+sub state), before any frame of our fill runs; for each type in `EditTownModel.LotTypesToPrompt` (an EP's venue types no
+in-world community lot has yet, from the bin info list; parks never count as present) it takes the world's
+`AutoVenuePlacement` row (`GetPlacementDataByWorldName`: highest installed product version), bulldozes the row's target lot
+(`PlaceLotContents(..., forceBulldozeSpawners: true)`) and places the venue. A born target would get the venue while its own
+layer is still to page in (§47 B4 [inferred: no run yet]). **Old save:** `PlaceLotWizardCheck` (Play Flow, Edit Town, Live
+Mode startup; gate: not a new game, Base or Downtown world, no previous sub state, no world move) prompts, then forced
+locations go through Edit Town.
+
+Fix (`CloudedBorn.cs` `CbEpVenueHook`, rides `kCloudedBorn`, idle when no lot is born): pre-hooks on both methods, each behind
+EA's own first gate, page in the target lots first. `CloudedCore.EpVenueTargets` picks them: per venue type of this world's
+rows, EA's row pick, kept unless a commercial lot of the world already has that type; parks and the EP2/EP3 types an EP5 tag
+reads as (`Lot.GetOutwardFacingLotSubType`) always count as missing, so the set is a superset of EA's targets. EA's
+`LotTypesToPrompt` is not read (its first read caches the answer before EA fills the export bin). EA's table is parsed and
+shut down only when not loaded (a second `Parse` would double EA's rows). Any exception: every born lot pages in. Line
+`cloudedborn: ep venue placement|wizard rows=R targets=T born=B`; harness verb `CloudedBornCheck venuetype` (mark / page-in
+equality counts and the B4 runs). No harness step forces a festival or the wizard; B4 runs on its own at every new game.
+Self-tests in `tools/selftest/cloudedcensus` (3 mutations). Queue `clouded-epA-1205` (Moonlight Falls + Twinbrook).
+
+Offline rescan (2026-12-05, `docs/data/clouded-world-scan-1205.csv`, untagged rule off with venues on): born lots with the
+venues lever, Sunset Valley 22, China 16, Egypt 10, France 26, Isla Paradiso 49, Twinbrook 18, Bridgeport 16, Appaloosa
+Plains 25, Starlight Shores 16, Moonlight Falls 30, Sims University 16, Oasis Landing / future / test world 0. Untagged lots
+still read "no" with venues on (13 lots: other pins hold them), so B3 adds no offline count; it lifts them live only when
+the mark's equality holds.

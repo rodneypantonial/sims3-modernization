@@ -302,7 +302,7 @@ export function hooksOf(h: Hierarchy, cls: string): string[] {
 
 // ---- world --------------------------------------------------------------------------------------------------------
 export type LotRow = { world: string; lot: string; kind: string; venue: string; objects: number; born: 'yes' | 'no' | 'venue?'; reason: string; bornVenues: 'yes' | 'no'; reasonVenues: string; uncovered: Map<string, number>;
-  bornHooks?: 'yes' | 'no' | 'venue?'; reasonHooks?: string; disagree?: string[]; hull?: boolean; hbLot?: boolean };
+  bornHooks?: 'yes' | 'no' | 'venue?'; reasonHooks?: string; disagree?: string[]; hull?: boolean; hbLot?: boolean; hookPins?: string[]; classPins?: string[]; occupied?: string };
 const VACATION = /^(China|Egypt|France).world$/i, FUTURE = /^(Oasis Landing|GPE8_Future).world$/i;
 export type Tuning = { commercial: string[]; residential: string[] };
 const last = (c: string) => c.split(/[.+]/).pop()!;
@@ -342,13 +342,14 @@ export function scanWorld(file: string, product: Map<bigint, string>, h: Hierarc
       if (future && worldTypes) { if (has('ICauseEffectSpawner') && !lever3b) pins.push('cause-effect spawner'); if (has('ITimeStatue')) pins.push('time statue'); }
       return all === null ? 'object list not decoded' : !lt ? 'lot type not decoded' : occ === null ? 'occupancy unknown'
         : occ && !desim ? 'household lives here' : hbLot && !HB.on ? 'houseboat lot' : future && !worldTypes ? 'future world' : future && lt.type === 0 && !lever3b ? 'future world: descendant home pick' : lt.type === 1 && PURCHASABLE.has(venue) && !(venues && venueRuleLifted(venue)) ? 'purchasable venue type'
-        : lt.type === 1 && venue === 'kCommercialUndefined' ? 'untagged venue type' // docs/370 §43.4: EA counts objects for the type
+        : !venues && lt.type === 1 && venue === 'kCommercialUndefined' ? 'untagged venue type' // §43.4; venues on: B3 stores the counted type (docs/370 §47), live equality checked at the mark
         : venue === 'kEP9_Apartment' || has('TombRoomMarker') ? 'tomb room or apartment shell' : pins.length ? 'pins: ' + pins.join(',')
         : !cls.length ? 'no objects' : venues && venueRuleLifted(venue) ? '' : lt.type === 1 && lt.sub < 0 ? 'community: venue type not in this record version'
         : lt.type === 1 && !NOT_PURCHASABLE.has(venue) ? 'community: purchasable not known for ' + venue : '';
     };
     const reason = why(false), reasonVenues = why(true), bornOf = (r: string) => r === '' ? 'yes' as const : r.startsWith('community') ? 'venue?' as const : 'no' as const;
     const born = bornOf(reason), bornVenues = reasonVenues === '' ? 'yes' as const : 'no' as const;
+    const classPins = [...new Set(cls.map(c => pinOf(h, c, wbKnown, spawnerQuiet, false)).filter(Boolean))] as string[];
     // the hook classifier (the mark since gap E) beside the class lists; disagree = one pins a class the other does not
     const disagree: string[] = [];
     let hpins: string[] | undefined;
@@ -363,8 +364,8 @@ export function scanWorld(file: string, product: Map<bigint, string>, h: Hierarc
     }
     const uncovered = new Map<string, number>();
     if (born !== 'no') for (const c of cls) if (!covered(h, c, seen)) uncovered.set(c, (uncovered.get(c) ?? 0) + 1);
-    return { world: name, lot: '0x' + x.inst.toString(16).toUpperCase().padStart(16, '0'), kind, venue, objects: cls.length, born, reason, bornVenues, reasonVenues, uncovered, hull: has('Houseboat') && !hbLot, hbLot,
-      ...(hpins ? { bornHooks: bornOf(why(false, hpins)), reasonHooks: why(false, hpins), disagree } : {}) };
+    return { world: name, lot: '0x' + x.inst.toString(16).toUpperCase().padStart(16, '0'), kind, venue, objects: cls.length, born, reason, bornVenues, reasonVenues, uncovered, hull: has('Houseboat') && !hbLot, hbLot, classPins,
+      ...(hpins ? { bornHooks: bornOf(why(false, hpins)), reasonHooks: why(false, hpins), disagree, hookPins: hpins } : {}) };
   });
   return HB.on ? unitCap(rows) : rows;
 }
@@ -559,8 +560,8 @@ if (import.meta.main) {
   for (const f of files) rows.push(...scanWorld(f, product, h, seen, await scriptFacts(readFileSync(f), atlas), tn, ht, !!a['world-types'] || !!a.lever3b, !!a.lever3b, !!a.desim));
   if (a.logs) calibrate(rows, a.logs.split(','), a['cal-out']);
   const esc = (s: string) => /[",]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
-  const csv = ['world,lot,kind,venue,objects,would_born,reason,would_born_hooks,reason_hooks,uncovered_classes,would_born_venues,reason_venues'].concat(rows.map(r => [r.world, r.lot, r.kind, r.venue, r.objects, r.born, r.reason, r.bornHooks ?? '', r.reasonHooks ?? '',
-    [...r.uncovered].sort((x, y) => y[1] - x[1]).map(([c, n]) => `${c.split('.').pop()}x${n}`).join(';'), r.bornVenues, r.reasonVenues].map(v => esc(String(v))).join(','))).join('\n') + '\n';
+  const csv = ['world,lot,kind,venue,objects,would_born,reason,would_born_hooks,reason_hooks,uncovered_classes,would_born_venues,reason_venues,hook_pins,class_pins,occupied'].concat(rows.map(r => [r.world, r.lot, r.kind, r.venue, r.objects, r.born, r.reason, r.bornHooks ?? '', r.reasonHooks ?? '',
+    [...r.uncovered].sort((x, y) => y[1] - x[1]).map(([c, n]) => `${c.split('.').pop()}x${n}`).join(';'), r.bornVenues, r.reasonVenues, (r.hookPins ?? []).join(';'), (r.classPins ?? []).join(';'), r.occupied ?? ''].map(v => esc(String(v))).join(','))).join('\n') + '\n';
   if (a.out) writeFileSync(a.out, csv);
   // summary per world + ranked uncovered classes (lots, objects, flags)
   const agg = new Map<string, { lots: number; objs: number; worlds: Set<string> }>();

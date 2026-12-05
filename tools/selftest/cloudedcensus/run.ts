@@ -75,6 +75,11 @@ if (!(fin.indexOf('CbVenueReplay(lot, id); }') > fin.indexOf('lot.EnsureLotObjec
 const day = readFileSync(join(ROOT, 'mods', 'ts3fixes', 'src', 'CloudedDayReplay.cs'), 'utf8');
 const ven = day.slice(day.indexOf('static void CbVenueReplay('), day.indexOf('static string CbCleanupReplay('));
 if (!ven.includes('lot.CalculateMetaAutonomyTypeAndConsiderAddingToPublicMetaObjects();') || !ven.includes('if (untagged && lot.IsCommunityLot)') || !ven.includes('Lot.GetCommercialLotSubTypeFromMetaAutonomyType(')) { console.log('FAIL CbVenueReplay: EA venue step (type, pet bowls, untagged sub type)'); process.exit(1); }
+if (!/kCommercialUndefined\) \{ CbVenueRecount\(lot, k\.Flags\);/.test(fin)) { console.log('FAIL CbFinish: recount the venue type of an untagged lot after the page-in'); process.exit(1); }
+// docs/370 §47 B3: the page-in recount runs EA's count with the stored-type hook bypassed; the mark stores only an equal type
+const vt = readFileSync(join(ROOT, 'mods', 'ts3fixes', 'src', 'CloudedVenueType.cs'), 'utf8');
+if (!/sCbVenueBypass = true;\s*try \{ lot\.CalculateMetaAutonomyTypeAndConsiderAddingToPublicMetaObjects\(\); \} finally \{ sCbVenueBypass = false; \}/.test(vt)) { console.log('FAIL CbVenueRecount: EA count with the hook bypassed'); process.exit(1); }
+if (!/return ours == ea && ours > 0/.test(vt)) { console.log('FAIL CbCountedVenueType: store only when our count equals EA\'s'); process.exit(1); }
 console.log('untagged venue pinned and recounted ok');
 
 // docs/370 §43.6 G6/G7: the day replay runs after the census line, only for a page-in that passed (rc 0), and the cleanup
@@ -152,6 +157,14 @@ const mutants: [string, string, string][] = [
   ['daily run at t1 not counted', 'return (int)(Math.Floor(h1 / 24.0) - Math.Floor(h0 / 24.0));', 'return (int)(Math.Ceiling(h1 / 24.0) - Math.Ceiling(h0 / 24.0));'],
   ['daily run hour ignored', 'double h0 = (double)t0 / tph - hourOfDay, h1 = (double)t1 / tph - hourOfDay;', 'double h0 = (double)t0 / tph, h1 = (double)t1 / tph;'],
   ['kept spawn off-query counted', 'native - rand - keptSeen - keptOff -', 'native - rand - keptSeen -'],
+  ['§47 stray gnome not pinned', 'Add(m, kRulePin, "H6", "stray gnome")', 'Add(m, kRuleWF, "H6", "stray gnome")'],
+  ['§47 buffet/jump replay not lifted', 'case "BuffetTable": case "HorseJump": return true;', 'case "BuffetTable": case "HorseJump": return false;'],
+  ['§47 buffet/jump not RP', 'H3(kRuleRp, "BuffetTable", "HorseJump");', 'H3(kRuleWF, "BuffetTable", "HorseJump");'],
+  ['§47 B3 gym count off by one', 'if (c[kCGym] >= t[kTGym]) return kMtGym;', 'if (c[kCGym] > t[kTGym]) return kMtGym;'],
+  ['§47 B3 park with rabbit hole', 'c[kCPark] >= t[kTPark] && c[kCRabbitHole] == 0', 'c[kCPark] >= t[kTPark]'],
+  ['§47 B4 present type still paged', 'Array.IndexOf(worldTypes, rowType[i]) >= 0;', 'Array.IndexOf(worldTypes, rowType[i]) < -1;'],
+  ['§47 B4 always-missing ignored', 'bool present = Array.IndexOf(alwaysMissing, rowType[i]) < 0 &&', 'bool present ='],
+  ['§47 B4 zero lot id paged', 'if (rowLot[i] == 0 || r.Contains', 'if (r.Contains'],
 ];
 let killed = 0;
 for (const [name, from, to] of mutants) {

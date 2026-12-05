@@ -52,6 +52,12 @@ static class CloudedCensusTest
         Check(C(new[] { new CloudedCore.HookLevel("CcThing", false, 0, 0, true) }).Hook == "H5", "CC static constructor (event subscriber): PIN H5");
         Check(!C(new[] { new CloudedCore.HookLevel("CcDecor", false, 0, 0, false), EA("Sculpture") }).Pins, "CC with no hook: WF");
         Check(!C(new[] { EA("PlainThing") }).Pins && C(new[] { EA("PlainThing") }).Hook == "-", "no hook: WF");
+        // docs/370 §47: BuffetTable / HorseJump replayed per lot (RP, lifted at the mark, pinned outside it); stray gnomes pin (H6 lot picks)
+        h = C(new[] { EA("BuffetTable") }); Check(!h.Pins && h.Hook == "H3", "BuffetTable: RP lifted at the mark");
+        Check(!C(new[] { EA("HorseJump") }).Pins && CloudedCore.ClassifyHooks(new[] { EA("HorseJump") }, new string[0], false, true, true).Pins, "HorseJump: RP, pins without the lift");
+        h = C(new[] { EAi("StrayWildlifeGnome"), EA("StrayGnome"), EA("GardenGnome") }, "IStrayWildlifeGnome", "IStrayGnome");
+        Check(h.Pins && h.Hook == "H6" && h.Key == "stray gnome", "stray wildlife gnome pins its lot (H6)");
+        Check(C(new[] { EA("StrayCatGnome") }, "IStrayCatGnome").Pins && C(new[] { EA("StrayDogGnome") }, "IStrayDogGnome").Pins, "stray cat / dog gnomes pin");
         Check(CloudedCore.HookLine("A.B", C(new[] { EA("RabbitHole") })) == "cloudedhooks: type=A.B hook=H7 rule=PIN pin=rabbit hole", "log line keys");
         // §41.3 drop by record
         List<int> d = CloudedCore.DropByRecord(new[] { 10, 11, 12, 13 }, new[] { true, true, true, false }, new[] { 11, 99 });
@@ -119,7 +125,47 @@ static class CloudedCensusTest
         g = Clear(); g.PurchasableVenue = 1; g.Resort = 0; g.SimsOn = 1; Check(CloudedCore.Decide(g, false, true) == CloudedCore.kSimsOn, "venue lift keeps the Sim rules");
         g = Clear(); g.PurchasableVenue = 1; g.Resort = 0;
         Check(!CloudedCore.AllReasons(g, false, true).Contains(CloudedCore.kPurchasable) && CloudedCore.AllReasons(g, false, false).Contains(CloudedCore.kPurchasable), "AllReasons follows the venue lift");
-        Check(CloudedCore.kApiVersion == 12, "api version 12");
+        Check(CloudedCore.kApiVersion == 14, "api version 14");
+
+        // docs/370 §47 B3: EA's untagged venue count (Lot.UpdateCommercialMetaAutonomyType) on synthetic object sets, EA's tunables
+        long[] thr = new long[CloudedCore.kTCount];
+        thr[CloudedCore.kTGraveyard] = 4; thr[CloudedCore.kTMausoleum] = 1; thr[CloudedCore.kTGym] = 6; thr[CloudedCore.kTLibrary] = 4; thr[CloudedCore.kTArt] = 10;
+        thr[CloudedCore.kTPool] = 1; thr[CloudedCore.kTBeach] = 1; thr[CloudedCore.kTPark] = 1; thr[CloudedCore.kTFishing] = 1; thr[CloudedCore.kTBigPark] = 10;
+        // { kind, count, kind, count, ... } -> expected type
+        int[][] sets = {
+            new int[] { },                                                                   // empty: expecting people
+            new int[] { CloudedCore.kCGraveyard, 4 }, new int[] { CloudedCore.kCGraveyard, 3 }, new int[] { CloudedCore.kCMausoleum, 1 },
+            new int[] { CloudedCore.kCGraveyard, 4, CloudedCore.kCGym, 6 },                   // graveyard wins over gym
+            new int[] { CloudedCore.kCGym, 6, CloudedCore.kCBookshelf, 4 }, new int[] { CloudedCore.kCBookshelf, 4, CloudedCore.kCArt, 10 },
+            new int[] { CloudedCore.kCArt, 10, CloudedCore.kCPools, 1 }, new int[] { CloudedCore.kCArt, 9 },
+            new int[] { CloudedCore.kCPools, 1, CloudedCore.kCBeach, 1 }, new int[] { CloudedCore.kCBeach, 1, CloudedCore.kCFishing, 1 },
+            new int[] { CloudedCore.kCFishing, 1 }, new int[] { CloudedCore.kCFishing, 1, CloudedCore.kCPark, 1 },    // a park object turns fishing into a park
+            new int[] { CloudedCore.kCPark, 9 }, new int[] { CloudedCore.kCPark, 10 },
+            new int[] { CloudedCore.kCPark, 3, CloudedCore.kCRabbitHole, 1 },                 // park with a rabbit hole: expecting people
+            new int[] { CloudedCore.kCPark, 3, CloudedCore.kCRabbitHole, 1, CloudedCore.kCJobRabbitHole, 1 }, // ... with a job rabbit hole: empty
+            new int[] { CloudedCore.kCJobRabbitHole, 2 },
+        };
+        int[] wantVt = { CloudedCore.kMtMiscExpecting, CloudedCore.kMtGraveyard, CloudedCore.kMtMiscExpecting, CloudedCore.kMtGraveyard, CloudedCore.kMtGraveyard,
+            CloudedCore.kMtGym, CloudedCore.kMtLibrary, CloudedCore.kMtArtGallery, CloudedCore.kMtMiscExpecting, CloudedCore.kMtPool, CloudedCore.kMtBeach,
+            CloudedCore.kMtFishing, CloudedCore.kMtSmallPark, CloudedCore.kMtSmallPark, CloudedCore.kMtBigPark, CloudedCore.kMtMiscExpecting,
+            CloudedCore.kMtMiscEmpty, CloudedCore.kMtMiscEmpty };
+        for (int i = 0; i < sets.Length; i++)
+        {
+            long[] c = new long[CloudedCore.kCCount];
+            for (int j = 0; j + 1 < sets[i].Length; j += 2) c[sets[i][j]] = sets[i][j + 1];
+            Check(CloudedCore.CountedVenueType(c, thr) == wantVt[i], "venue count set " + i + " gives " + wantVt[i]);
+        }
+        Check(CloudedCore.CountedVenueType(new long[3], thr) == -1, "venue count refuses a short count array");
+        Check(CloudedCore.StoredVenue((uint)CloudedCore.kMtBigPark << CloudedCore.kFlagVenueShift | 8u | 2u) == CloudedCore.kMtBigPark && CloudedCore.StoredVenue(10u) == 0, "stored venue type bits 16-23");
+
+        // §47 B4: EA's venue placement targets: a row whose type the world lacks pages its lot in; a present type does not, unless
+        // EA never counts it present (parks, EP5-tag types); no lot id or the same lot twice adds nothing; bad input: page all (null)
+        {
+            List<ulong> t = CloudedCore.EpVenueTargets(new int[] { 10, 20, 30, 40, 50 }, new ulong[] { 0xA, 0xB, 0xC, 0, 0xA }, new int[] { 20, 30 }, new int[] { 30 });
+            Check(t != null && t.Count == 2 && t[0] == 0xA && t[1] == 0xC, "ep venue targets: missing type and always-missing park, present type skipped, no id / repeat lot skipped");
+            Check(CloudedCore.EpVenueTargets(new int[] { 10 }, new ulong[0], new int[0], new int[0]) == null && CloudedCore.EpVenueTargets(new int[] { 10 }, new ulong[] { 1 }, null, new int[0]) == null, "ep venue targets: bad input gives null (page all)");
+            Check(CloudedCore.EpVenueTargets(new int[0], new ulong[0], new int[0], new int[0]).Count == 0, "ep venue targets: no row, no page-in");
+        }
 
         // vacant homes later: only a known-vacant residential lot; occupied or unknown occupancy stays must-load
         g = Clear(); g.Residential = 1;
