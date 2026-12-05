@@ -338,13 +338,24 @@ static void caseRefusals(const char* exe) {  // states no snapshot is taken in
       // the holder the tool cannot open is named from the system handle table when it shows object addresses: audiodg.exe,
       // the audio engine. A change there (the engine moving its stream) does not stop the rewind under --allow-audio.
       if (!t.S.s.audioViews.empty()) {
-        ULONG_PTR av = *t.S.s.audioViews.begin();
-        unsigned char x = 0;
-        CHECK(ReadProcessMemory(t.S.p, (void*)av, &x, 1, nullptr));
-        x ^= 0x5A;
-        CHECK(WriteProcessMemory(t.S.p, (void*)av, &x, 1, nullptr));
+        // The sound stack (audioses.dll) runs thread-pool workers of its own. One that wakes for work between the snapshot and
+        // the rewind (idle in NtWaitForWorkViaWorkerFactory both times, a register differs) is a correct refusal of the tool and
+        // environmental noise for this check, which is about the audio view: a fresh snapshot and another go, up to 3 times.
         t.S.o.reapWorkers = true;  // the sound stack starts idle pool workers of its own after the snapshot now and then
-        Result r = rewind(t.S, false);
+        Result r;
+        for (int tries = 0; tries < 3; ++tries) {
+          if (tries) { CHECK(ok(snapshot(t.S))); if (t.S.s.audioViews.empty()) break; }
+          ULONG_PTR av = *t.S.s.audioViews.begin();
+          unsigned char x = 0;
+          CHECK(ReadProcessMemory(t.S.p, (void*)av, &x, 1, nullptr));
+          x ^= 0x5A;
+          CHECK(WriteProcessMemory(t.S.p, (void*)av, &x, 1, nullptr));
+          r = rewind(t.S, false);
+          bool poolNoise = r.code == 2 && !r.why.empty();
+          for (auto& w : r.why) poolNoise = poolNoise && w.find("NtWaitForWorkViaWorkerFactory") != std::string::npos;
+          if (!poolNoise) break;
+          printf("  note: audio stack pool worker moved between snapshot and rewind, new snapshot (try %d)\n", tries + 1);
+        }
         CHECK(ok(r) && r.stat("viewsAudioMoved") == 1 && t.advancing());
         t.S.o.allowAudio = false;  // without it, the same change (still there: the view is not put back) refuses before any change
         CHECK(refused(rewind(t.S, false), "changed since the snapshot"));
