@@ -186,7 +186,7 @@ the Mono interpreter: 2-5 us per object. A heavy CC lot of 3,000 objects costs 6
 0.1-0.3 s for the whole mark, spread one lot per frame like the current mark. The query hook adds one dictionary lookup per typed
 query (type id -> out rows count), which matters only on hot query sites (docs/370 §69 hot site: station queries per route).
 
-## 9. Build plan (lanes)
+## 9. Build plan (lanes; superseded by §11.5)
 
 Wall-clock for Claude with agents; game runs listed apart.
 
@@ -205,7 +205,7 @@ GC-1, GC-6 and the GC-4 RE pass can run in parallel. The first useful build is G
 (Dragon Valley, Monte Vista, Sunlit Tides, Lucky Palms) and logs the bucket of every CC object; Midnight Hollow needs GC-4 and
 GC-5.
 
-## 10. Open decisions (Rodney)
+## 10. Decisions (Rodney; all decided 12-05, see §11.4)
 
 - **D1.** Deadline page-in period floor: lots whose idle objects have alarms shorter than N hours stay pinned. Proposed N = 6 h.
 - **D2.** Broad queries (`GameObject`, `IGameObject`, `object`) from non-catalogue callers: keep today's behaviour (out objects
@@ -215,3 +215,113 @@ GC-5.
   page-in).
 - **D4.** `Simulator.GetProxy(id)` for an out object: return null as today, or page in synchronously when the caller is not EA
   (needs a hook on the proxy lookup, not designed here).
+
+## 11. Rule: clouded = away (Rodney 2026-12-05)
+
+Rodney's calls of 12-05 on D2, D3, D4 and the holder kinds, as one rule. It overrides §3 (READ, TIMED), §4 (M1, M2) and §9
+where they differ; §11.5 is the lane plan that replaces §9. Ledger: docs/51 §670.
+
+A clouded object counts as gone for now. Nothing new is invented for it: whatever reads it or depends on it gets the answer or
+the fallback EA already has for an object that is not there.
+
+### 11.1 Readers, dependants, time, bulk readers
+
+1. **Readers get EA's not-there answer.** A query, count or lookup that would find a clouded object gets what EA returns when
+   the object does not exist. No lot is paged in to serve a reader. The one exception is a planned household target (§11.3):
+   that lot is held loaded or paged in for the plan, not for the reader. Existing exact reader paths behind their own switches
+   (role-giver reader proxy §52, rabbit-hole deferred query §69, rabbit-hole household §74) stay as built.
+2. **Dependants take EA's existing missing-object fallback:**
+   - a ghost leaves when its urn's lot clouds (the same as a ghost leaving anyway);
+   - an NPC whose car sits on a clouded lot gets a newly spawned car (EA's own spawn path); once the NPC is off screen, the NPC
+     and that car are removed (§11.2 NPC Sim);
+   - opportunities that target a clouded lot are not offered;
+   - wishes about clouded objects drop.
+3. **Time stands still on a clouded lot.** Its alarms are ended or parked (§11.2 Alarm) and caught up once when the lot comes
+   back (random-equal, the tomb-treasure rule; the GalleryShop daily sale is one catch-up fire, D3).
+4. **Bulk mod readers (NRaas) miss clouded objects** (D2, as today for born EA objects). When a lot loads back in, their walk
+   over its objects is spread over several ticks instead of one hitch.
+
+### 11.2 Holders
+
+| holder | what happens | lane |
+|---|---|---|
+| Alarm | try to end it cleanly first (EA's own finish or cancel path), then cloud. Every alarm is ended or parked; the lot stays loaded only when the alarm's callback reaches outside the lot and cannot be ended (replaces D1) | GC-9 |
+| NPC Sim | cleared safely by the sim-blocked-unload design (cancel, walk off screen when seen, de-instantiate; `UnloadDesim.cs`, docs/370 §42) | existing + GC-12 |
+| Household Sim referring to a lot | near lot: hold. Far lot with no plan: forget the lot (drop the reference: the wish drops, the opportunity is not offered). Planned lot: hold, or page in | GC-10 |
+
+"Ended or parked" per alarm, first match wins:
+
+1. callback on the catch-up list (`CxAllowed`, docs/370 §54.2): park + catch-up (built, `kCloudedCatchUp`);
+2. callback target is the lot's own object (instance method of an object or component on the lot, or the owner is that object)
+   and the callback reaches nothing outside the lot: park. Born: the alarm never exists; re-cloud: it goes with the object's
+   `Dispose` (`GameObject.cs:3561-3573`); the page-in's own `OnStartup` re-adds startup alarms; one catch-up fire at page-in
+   (random-equal);
+3. the alarm belongs to a use in progress (an NPC user's interaction): end it through EA's own interaction cancel (the cancel's
+   cleanup removes the alarm), then rule 2;
+4. the callback targets an NPC Sim: clear the Sim (sim-blocked-unload), then rule 2;
+5. anything else (static callback, a household / selected / unknown-scope Sim, an object on another lot, unreadable target):
+   the lot stays loaded, logged `why=alarm reaches outside <callback>`.
+
+This is an approved narrow exception to the household-untouched rule: only far, unplanned lots are forgotten, and only through
+EA's own drop paths. `[Experimental] HouseholdToo` plays no part: forgetting is never a realistic-only site.
+
+### 11.3 "Near" and "plan", from the code
+
+Household scope = `Fixes.IsPlayerSim` (household, selected, selectable or unknown scope; `PlayerSims.cs`). Not `HouseholdExempt`:
+a forget is a drop, and drops keep `IsPlayerSim` (`PlayerSims.cs` header, docs/271). An unknown active household = every lot
+near (hold everything).
+
+**Near** = the mark's existing lot facts, the ones that already keep a lot loaded (`CloudedCensus.cs` `CldFacts`):
+- `ActiveLot`: the lot is `LotManager.ActiveLot` or `ActiveLotPending`;
+- `HouseholdNear`: the lot's rectangle is within `kCldFarM` = 250 m (`CldNear` / `CldDist`, the Atlas `[PagedLots] FarM`
+  default) of any active-household Sim (`hh.AllActors`);
+- `CameraNear`: the same 250 m from the camera position;
+- the household's home and owned properties (`HouseholdHome`, `HouseholdProperty`) never cloud at all.
+Near covers every Sim-level "seen" answer (`FarFromViewers`: camera reach or 80 m of a household Sim, `Fixes.cs`), so no seen
+household Sim ever loses a reference.
+
+**Plan** = any of these, for any household-scope Sim; a walk that throws or stops early (`complete=false`) = plan (hold):
+- a queued interaction targets an object on the lot, or the lot is the Sim's home (`CldSimRefs`);
+- the lot is on the Sim's route: `RcRouteLots` (routing component + queue reach, `CloudedRecloud.cs:421`);
+- the lot is reachable from the household's roots (household, Sims, descriptions; depth 6, 60,000 nodes): owned vehicles,
+  career and school locations, accepted opportunity targets, carried objects (`RcHouseLots`, `CloudedRecloud.cs`);
+- a job or school lot while the Sim works there or is on the way (docs/370 §74, `CloudedRhHouseholdCore`);
+- an event on the lot: any `Situation` in `Situation.sAllSituations` whose lot is this lot (`CldScriptRefs`; household and NPC
+  events alike, the conservative superset).
+
+Not near and no plan = far and unplanned: the reference is forgotten (GC-10). Near or planned = held; a planned lot that is
+already out pages in through the destination page-in (docs/370 §74).
+
+### 11.4 What changes in §3 and §4
+
+| was | now |
+|---|---|
+| READ bucket: typed query pages the row in (M2) | READ is not a holder. Readers get not-there; the bucket stays a log tag only (`reads=<n>`) |
+| M2 any-type query hook | dropped. Planned household targets use the existing destination page-in |
+| TIMED: deadline page-in before the earliest alarm (M1) | dropped. TIMED = ended or parked (§11.2); only rule 5 alarms pin |
+| D1 period floor (6 h) | replaced by §11.2: end or park every alarm; keep the lot only when the callback reaches outside the lot and cannot be ended |
+| D2 broad queries | decided: they keep missing clouded objects; page-in spread over ticks (GC-11) |
+| D3 GalleryShop sale | decided: one catch-up fire at page-in |
+| D4 `GetProxy(id)` | decided by the rule: null (not there), no page-in |
+
+Until GC-9 is built, the GC-2 build pins every TIMED object whose alarm is not on the catch-up list (fail closed,
+`why=alarm park not built`), and a born lot's startup alarms are counted, not caught up.
+
+### 11.5 Lane plan (replaces §9)
+
+| lane | content | depends | model | estimate | state |
+|---|---|---|---|---|---|
+| GC-1 | `CloudedCore.BehaviourOf` pure classifier + selftest | - | Opus | 45-60 min | building 12-05 |
+| GC-2 | live fact collector (B1-B9 maps per mark), `kCloudedGenericClass` (default off) replaces the allowlist sites of §1 | GC-1 | Sonnet | 1-1.5 h | building 12-05 |
+| GC-3 | M3 lot-local world-event list + M4 statics over every assembly | GC-2 | Sonnet | 30 min | building 12-05 |
+| GC-4 | dropped (M2): readers get not-there | - | - | - | - |
+| GC-5 | dropped (M1): replaced by GC-9 | - | - | - | - |
+| GC-6 | M6 offline behaviour scan for S3SA into `clouded-world-scan.ts` | - | Sonnet | 45 min | open |
+| GC-7 | M5 generic re-cloud capture | re-cloud lane | Opus | 3-4 h (design doc first) | open |
+| GC-8 | queue: store census with the switch on (11 worlds) + heavy-CC lot | GC-2..GC-3 | Sonnet | 30 min; 11 runs x 25-40 min | short correctness queue written 12-05 |
+| GC-9 | alarm end or park: §11.2 rules 2-5 per alarm at mark and page-out, generic once-on-return catch-up (random-equal) | GC-2, catch-up | Opus | RE 45 min + 2-3 h | new |
+| GC-10 | household near/plan check (§11.3) + forget: drop the wish through EA's own removal, opportunity offer check refuses a clouded target lot | GC-2; RE of the wish and opportunity offer paths | Opus | RE 45 min + 2 h | new |
+| GC-11 | NRaas tick-spreading: page-in exposes a lot's objects to bulk walks over several ticks | RE of which event or query NRaas walks on lot load | Opus + Sonnet | RE 45 min + 1-1.5 h | new |
+| GC-12 | NPC car cleanup: NPC on a clouded lot's car gets EA's spawned car; NPC + car removed once off screen (de-sim stub check) | de-sim stub | Sonnet | 1 h | new |
+
+Game runs apart: GC-8 short queue ~3 jobs x 25-40 min; the full 11-world census after GC-9 and GC-10.
