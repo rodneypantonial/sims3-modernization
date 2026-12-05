@@ -189,7 +189,9 @@ namespace Ts3Fixes
                 try { OdFlushAll(); } catch (Exception) { } // unseenoutfitdefer: every waiting outfit is on its Sim before the save (UnseenOutfitDefer.cs)
                 try { DeadRefSavePass(); } catch (Exception) { } // deadrefsweep: cheap final pass, the rest is spread hourly (DeadRefs.cs)
                 try { RecloudSavePageIn(); } catch (Exception) { } // re-cloud D3: changed re-clouded lots page in before EA writes (CloudedRecloud.cs; no-op without re-clouded lots)
+                try { BuSaveAttach(); } catch (Exception) { } // born cemeteries: parked urn logics ride in the write as vanilla's (CloudedBornUrn.cs)
                 bool saved = SaveOrig(synchronous, forceUseSaveName, forceSaveAs);
+                try { BuSaveDetach(); } catch (Exception) { } // no-op while EA's save is still in progress (CbStep detaches later)
                 try { PlayedSyncKey(); } catch (Exception) { } // Save As: the played-household sidecar follows the new name (PlayedHouseholds.cs)
                 return saved;
             }

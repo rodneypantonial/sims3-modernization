@@ -2236,7 +2236,7 @@ mutations, 16/16 killed). Under `kCloudedStableIds` only:
   Sim on the lot, which `RecloudDecide` refuses [inferred]. `ScienceLab.mUrn` reads only urns in the actor's inventory (never paged)
   [verified, decompiled].
 
-## 60. Born cemeteries: where a world-file urn's dead Sim lives (2026-12-05, static only; code NOT built)
+## 60. Born cemeteries: where a world-file urn's dead Sim lives (2026-12-05; §60.6 built, NOT RUN)
 
 Rodney 2026-12-05 ~11:00 PHT chose option B (urn lots born at world load, the dead Sims' descriptions held and served, links
 reattached at page-in). Branch `gaps/born-urn-1205` (base `gaps/clouded-identity-1205` ba5db2812). Static pass done; the build
@@ -2276,7 +2276,11 @@ born urn it is stranded on the urn logic that has no native urn to bind to.
 
 ### 60.3 What happens to a born urn's logic today, and the gaps
 
-- I-660-60a [inferred, `0x76CC70` not read]: with no native object for the guid, `AddObjectImpl` either registers a
+- **[V] V-660-60c (closes I-660-60a, Steam 1.67 headless Ghidra):** `0x76CC70` -> host `0xD77920` registers the stranded logic
+  script-only under its own guid, without reading the native object map; a fresh id is never used (0 only when the id is already a
+  proxy). `ReserveId` reads only the native map, so the page-in create succeeds, but its proxy add under the same id is refused
+  (`0xD74300`): the urn would come back with no script half. So the design is **park**, not attach (§60.6).
+  Old text kept: I-660-60a [inferred, `0x76CC70` not read]: with no native object for the guid, `AddObjectImpl` either registers a
   script-only urn under that guid or fails and `Gameflow` adds it under a fresh id. Either way the old logic, with its
   description, is a live script-only urn. Then (a) urn queries find it (vanilla-looking by accident), (b) the page-in stream
   create of that guid fails in `ReserveId` (id live, §58.1) and the urn never comes back natively, or (c) with a fresh id, the
@@ -2297,7 +2301,7 @@ born urn it is stranded on the urn logic that has no native urn to bind to.
 | story progression, homeless list | `GetSimDescriptionsInWorld`, purge roots | served by the §58.9 hooks from the held set |
 | `DoesUrnstoneExistForSimDescriptionId`, `IsSimDescriptionIdUnique`, `FindGhostsGrave` | urn queries | not served (as §58.9) [inferred safe: id clash 64-bit; no ghost out at world load] |
 
-### 60.4 Plan (NOT built; `kCloudedBornUrns`, default off, needs `kCloudedStableIds`)
+### 60.4 Plan (built as §60.6; step 2 became park + destroy, step 3 transplant by guid)
 
 1. Mark (game 1): lift the urn pin in `ClassifyHooks` (new `CloudedCore.UrnLift`, cache context bit 8) and in `CldPinOf`
    only for an urn that `UrnDecide` would release: not in an inventory, no claiming Sim, no ghost out, not player scope.
@@ -2325,6 +2329,36 @@ born urn it is stranded on the urn logic that has no native urn to bind to.
 - Born applies to world-file loads (new games) only; dead Sims made in play live in saves, and save loads are never born
   (§51.4). Those cemeteries are re-clouded after load by §58.9. **Decision:** build §60.4 for one MF lot, or keep the mark pin
   and rely on re-cloud for cemeteries.
+
+### 60.6 Built: park and transplant (`kCloudedBornUrns`, default off, needs `kCloudedStableIds` + cloudedborn; NOT RUN)
+
+Branch `gaps/born-urn-1205`, own file `CloudedBornUrn.cs`, pure rules in `CloudedIdentityCore` (`BornDescPlayer`, `BornStranded`,
+`BornHold`, `BornFieldCopies`; selftest `cloudedidentity` + 9 mutations). Build `ts3fixes.clouded-bornurn-1205`.
+
+1. **Mark:** `CloudedCore.UrnLift` (hook cache context bit 8) drops the type-level urnstone pin; each urn decides in the census loop
+   (`BuMarkHold`): `UrnDecide` with `BornDescPlayer` (a dead description with no household and no live Sim is non-player even before
+   a household is active, it is only held unchanged; any other shape keeps the §58.9 rule, unknown = household), an inventory urn,
+   a claimed grave, a ghost out, a haunt (any Sim) or travel keep the pin.
+2. **Born world load** (`CbWorldLoaded`, born lots > 0): every `Urnstone` attached to a script object group (`ScriptCore.LoadSaveManager
+   .mObjectGroups`, reflection) whose guid has no native object (`Objects.IsValid`, native map only) or is a born lot's mark id is
+   parked: claimed grave kept (Dispose would destroy the claiming Sim), ghost alarm removed from the `AlarmManager` (the field keeps
+   its value), `DeadSimsDescription` set null, detached from its group, `Simulator.DestroyObject` (script-only: disposed and erased
+   at the next script tick). Its description is held in `sCiHeld` (the §58.9 lookups serve it) unless the duplicate guard refuses
+   (`BornHold`: one per dead Sim id, never one a bound urn holds). Other stranded classes are only counted (I-660-60c).
+3. **Page-in** (`CiUrnsReattach` -> `BuReattach`, by guid, so a fresh process needs no lot map): the urn the page-in made under
+   the guid gets the parked logic's own persisted value fields (`BornFieldCopies`: declared on `Urnstone`, value type or string,
+   never `AlarmHandle`), the description, `Fixup`, the ghost alarm when the world file had one (else a creation alarm is removed),
+   its material.
+4. **Save** (`DisposeSaveHook`): parked logics are attached again with their description, and their dead proxy reports the guid
+   (`ScriptProxy.mObjectId`, reflection) so `ScriptObjectGroup.Save` writes what vanilla writes; detached again after the write
+   (`CbStep` while `SaveGameInProgress`). The reload strands and parks them again. No mod data in the save.
+5. **Harness:** `CloudedBornCheck("urnsref")` / `("urns")`: hash of every dead Sim's relationships (other id, liking, LTR) and
+   family tree (parents, children, spouse, siblings) over live urns + held, alarm count, ghosts out, per-lot urn map, compared
+   with the game-1 reference. Queue `clouded-bornurn-1205.json` (MF + SV control, dry-run clean, NOT ARMED), repros
+   `clouded-bornurn-mf` / `-sv`.
+
+Risks: the field copy and save attach run on a disposed logic (fields only); the save's detach waits for `CbStep` (a save from a
+paused game detaches at the next live step); store or custom worlds with other urn classes (`IUrnstone` not `Urnstone`) keep the pin.
 
 ## 36. Re-cloud on demand (2026-12-04, design + RC1 core, static; NOT RUN)
 

@@ -15,7 +15,7 @@ execFileSync(exe, [], { stdio: 'inherit' });
 
 // glue shape (game DLLs not loadable here)
 const src = (f: string) => readFileSync(join(ROOT, 'mods', 'ts3fixes', 'src', f), 'utf8');
-const glue = src('CloudedIdentity.cs'), born = src('CloudedBorn.cs'), hb = src('CloudedHouseboats.cs'), inst = src('Instantiator.cs');
+const glue = src('CloudedIdentity.cs'), born = src('CloudedBorn.cs'), hb = src('CloudedHouseboats.cs'), inst = src('Instantiator.cs'), bu = src('CloudedBornUrn.cs');
 const need: [string, string, string][] = [
   [inst, 'public static bool kCloudedStableIds = false;', 'switch default off'],
   [glue, 'Instantiator.kCloudedStableIds', 'switch gate'],
@@ -28,6 +28,17 @@ const need: [string, string, string][] = [
   [born, 'CiPageIn(lot, id, st.Ids, st.Classes, "pagein");', 'ids checked at page-in'],
   [born, 'CiPageIn(lot, lot.LotId, st.Ids, st.Classes, "roundtrip");', 'ids checked in the round trip'],
   [born, 's.Ids.Add(g.ObjectId.Value);', 'ids counted as the check counts objects'],
+  [inst, 'public static bool kCloudedBornUrns = false;', 'born urns switch default off'],
+  [bu, 'static bool BuOn() { return CiOn() && Instantiator.kCloudedBornUrns; }', 'born urns need stable ids'],
+  [bu, 'u.DeadSimsDescription = null;                         // the script tick', 'description detached before the destroy'],
+  [bu, 'if (wb != null && wb.ClaimedGrave.Value == p.Guid)', 'claimed grave never parked'],
+  [bu, 'CloudedIdentityCore.BornHold(', 'duplicate guard used'],
+  [born, 'CloudedCore.UrnLift = BuOn();', 'urn lift only with the switch'],
+  [born, 'BuWorldLoaded(n);', 'park at the born world load'],
+  [src('CloudedCensus.cs'), 'if (pin == null && sCldLiftWb >= 0 && CloudedCore.UrnLift && g is IUrnstone) pin = key = BuMarkHold(g);', 'per-urn mark decision'],
+  [src('CloudedCore.cs'), 'if (HasIface(ifaces, "IUrnstone") && !UrnLift)', 'type pin kept when off'],
+  [src('CloudedIdentityUrn.cs'), 'BuReattach();', 'page-in transplant'],
+  [src('DisposeSpread.cs'), 'BuSaveAttach();', 'save carries parked urns'],
 ];
 let bad = 0;
 for (const [s, n, w] of need) if (!s.includes(n)) { console.log('FAIL glue missing: ' + w); bad++; }
@@ -55,6 +66,15 @@ const mutants: [string, string, string][] = [
   ['urn player desc released', 'if (descPlayer) return', 'if (false) return'],
   ['urn claimed checked after empty', 'if (claimedBySim) return', 'if (claimedBySim && hasDesc) return'],
   ['dead homeless unknown active', 'if (!activeKnown) return true;', ''],
+  ['born player check ignored', 'return activeKnown && playerCheck;', 'return false;'],
+  ['born household desc lifted', 'return DeadDescPlayer(activeKnown, isDead, hasHousehold, hasCreatedSim, playerCheck);', 'return false;'],
+  ['born mark ignored', 'return inBornMark || !nativeValid;', 'return !nativeValid;'],
+  ['born guidless stranded', 'if (guid == 0) return false;', ''],
+  ['born dup held kept', 'if (heldAlready) return kBornDupHeld;', ''],
+  ['born dup live kept', 'if (liveUrnHolds) return kBornDupLive;', ''],
+  ['born alarm copied', 'if (typeName == "AlarmHandle") return false;', ''],
+  ['born refs copied', 'return isValueType || isString;', 'return true;'],
+  ['born base fields copied', 'if (isStatic || !declaredOnUrn) return false;', 'if (isStatic) return false;'],
 ];
 let killed = 0;
 for (const [name, from, to] of mutants) {

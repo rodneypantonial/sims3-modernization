@@ -271,7 +271,7 @@ namespace Ts3Fixes
         static int sCldHooksCtx = -1;
         static void CldHooksReset(bool wb, bool spawner)
         {
-            int ctx = (wb ? 1 : 0) | (spawner ? 2 : 0) | (CloudedCore.OwnablesLift ? 4 : 0);
+            int ctx = (wb ? 1 : 0) | (spawner ? 2 : 0) | (CloudedCore.OwnablesLift ? 4 : 0) | (CloudedCore.UrnLift ? 8 : 0);
             if (ctx != sCldHooksCtx) { sCldHooks.Clear(); sCldHooksApt.Clear(); sCldHooksCtx = ctx; }
         }
 
@@ -299,7 +299,7 @@ namespace Ts3Fixes
         {
             key = null;
             if (g is RabbitHole) { key = "rabbit hole"; return key; }
-            if (g is IUrnstone) { key = "urnstone"; return key; }
+            if (g is IUrnstone && !(sCldLiftWb >= 0 && CloudedCore.UrnLift)) { key = "urnstone"; return key; }
             if (g is IHasWorldBuilderData && !CldLifted(CloudedCore.kPinWorldBuilder)) { key = CloudedCore.kPinWorldBuilder; return key; }
             // RoleManagerTask fills roles from Queries.GetObjects<IRoleGiver>() every tick (docs/370 12.2, docs/901 §5): any role
             // giver keeps its lot loaded, by interface, so classes not on the pin list are covered too
@@ -370,6 +370,8 @@ namespace Ts3Fixes
                     key = CloudedCore.OwnableHold(lot.Household != null, owner != null && owner != lot, sCldVehPicks.ContainsKey(g.ObjectId));
                     pin = key;
                 }
+                // docs/370 §60.4: a lifted urn still pins unless its dead Sim can be parked and served while born
+                if (pin == null && sCldLiftWb >= 0 && CloudedCore.UrnLift && g is IUrnstone) pin = key = BuMarkHold(g);
                 if (pin == null) continue;
                 if (f.PinnedObject == null) f.PinnedObject = pin;
                 if (sCldAllPins)

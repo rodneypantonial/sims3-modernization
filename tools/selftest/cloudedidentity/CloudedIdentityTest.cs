@@ -85,6 +85,26 @@ static class CloudedIdentityTest
         Check(CloudedIdentityCore.DeadDescPlayer(true, true, true, false, true), "dead but still in a household: the player check decides");
         Check(CloudedIdentityCore.DeadDescPlayer(true, false, false, false, true), "alive homeless: the player check decides");
 
+        // born cemeteries (docs/370 §60.4)
+        Check(!CloudedIdentityCore.BornDescPlayer(false, true, false, false, true), "born: dead homeless no Sim, no active household: held unchanged");
+        Check(CloudedIdentityCore.BornDescPlayer(true, true, false, false, true), "born: active known, player check true: refused");
+        Check(!CloudedIdentityCore.BornDescPlayer(true, true, false, false, false), "born: active known, non-player: lifted");
+        Check(CloudedIdentityCore.BornDescPlayer(false, true, true, false, false), "born: dead in a household, active unknown: refused");
+        Check(CloudedIdentityCore.BornDescPlayer(false, true, false, true, false), "born: live Sim, active unknown: refused");
+        Check(CloudedIdentityCore.BornStranded(0x10, false, false), "born: no native object: stranded");
+        Check(CloudedIdentityCore.BornStranded(0x10, true, true), "born: guid of a born lot's mark: stranded");
+        Check(!CloudedIdentityCore.BornStranded(0x10, true, false), "born: bound urn: untouched");
+        Check(!CloudedIdentityCore.BornStranded(0, false, true), "born: no guid: untouched");
+        Check(CloudedIdentityCore.BornHold(true, false) == CloudedIdentityCore.kBornDupHeld, "born: second description of a held id refused");
+        Check(CloudedIdentityCore.BornHold(false, true) == CloudedIdentityCore.kBornDupLive, "born: id a live urn holds refused");
+        Check(CloudedIdentityCore.BornHold(false, false) == null, "born: first description held");
+        Check(CloudedIdentityCore.BornFieldCopies(false, true, true, false, "Int32"), "born: value field copied");
+        Check(CloudedIdentityCore.BornFieldCopies(false, true, false, true, "String"), "born: epitaph copied");
+        Check(!CloudedIdentityCore.BornFieldCopies(false, true, true, false, "AlarmHandle"), "born: alarm handle never copied");
+        Check(!CloudedIdentityCore.BornFieldCopies(false, true, false, false, "SimDescription"), "born: references never copied");
+        Check(!CloudedIdentityCore.BornFieldCopies(true, true, true, false, "Int32"), "born: statics never copied");
+        Check(!CloudedIdentityCore.BornFieldCopies(false, false, true, false, "Int32"), "born: base-class fields never copied");
+
         if (fails > 0) { Console.WriteLine(fails + " checks FAILED"); return 1; }
         Console.WriteLine("cloudedidentity: all checks ok");
         return 0;

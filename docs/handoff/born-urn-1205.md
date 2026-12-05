@@ -1,24 +1,21 @@
 # Handoff: born cemeteries, option B (2026-12-05)
 
 Branch `gaps/born-urn-1205` (worktree `.claude/worktrees/born-urn-1205`, base `gaps/clouded-identity-1205` ba5db2812).
-Read docs/370 §60 first (static answers, gap table, plan), then §58.9 (`CloudedIdentityUrn.cs`, the code to extend).
+Read docs/370 §60.3 (V-660-60c) and §60.6 (what is built).
 
 ## Done
-- Static pass (§60.1-§60.3): description location, EA's load and bind path, gap table. Ledger V-660-60a/b, I-660-60a/b.
-- Offline count: urn records per installed EA world (only Moonlight Falls: 5). Method: decompress resource `0x06B981ED` of each
-  `.world` and count records by class with the parser of `tools/harness/save-sources.ts` (`readObjs`).
+- Static pass (§60.1-§60.3), offline urn count (only Moonlight Falls: 5).
+- I-660-60a closed [V] (V-660-60c): the stranded urn logic is script-only under its guid; the page-in proxy would be refused. Design = park.
+- Built §60.6 behind `kCloudedBornUrns` (default off, needs `kCloudedStableIds`): `CloudedBornUrn.cs`, core rules + selftest/mutations
+  in `cloudedidentity`, hooks in CloudedCore / CloudedCensus / CloudedBorn / CloudedIdentityUrn / DisposeSpread.
+- Build `ts3fixes.clouded-bornurn-1205` (--on kCloudedBorn,kCloudedVacant,kCloudedDesimStub,kCloudedStableIds,kCloudedBornUrns), staged as
+  `game-copy/ts3fixes.package.clouded-bornurn-1205`, registered in docs/data/builds.json.
+- Queue `tools/harness/queues/clouded-bornurn-1205.json` (repros `clouded-bornurn-mf`, `clouded-bornurn-sv`), dry-run clean, NOT ARMED.
 
-## Not done (in order)
-1. Wait for Rodney's decision (§60.5): the gain is at most one MF lot.
-2. If go: read `Simulator_AddObjectImpl` `0x76CC70` (closes I-660-60a: script-only urn under the guid, or failure + fresh id).
-3. Build §60.4 in `CloudedBornUrn.cs` (own file) + `CloudedIdentityCore.BornUrnDecide` / duplicate check (selftest
-   `cloudedidentity`, + mutation), switch `kCloudedBornUrns` (Instantiator + `tools/setup/build-fixes.ts` xml, default off).
-   Hooks: `CloudedCore.UrnLift` at line `if (HasIface(ifaces, "IUrnstone"))`, `CldPinOf` urn line, ctx bit 8 in
-   `CldHooksReset`, capture call in `CbWorldLoaded` after `CloudedNative.Open`, lot-0 list in `CiUrnsReattach`, clear in
-   `CbWorldQuit`.
-4. Per-lot mapping of MF's 5 urns: decode `ScriptObjectGroupData.mObjectGuids` (record 168 in MF's graph points at lists) and
-   find the guids as the u64 record ids in the lot layers, or take it from the game-1 census.
-5. Build `ts3fixes.clouded-bornurn-1205`, register; queue `clouded-bornurn-1205.json` (MF + SV control), dry-run.
+## Next
+1. Run the queue (correctness only). Per-lot MF urn map comes from the game-1 `urnsref` line (`lots 0x..:n`).
+2. Read the `other` count of the world-load line (I-660-60c): other world-file script halves stranded on born lots need the same park.
+3. Rodney: decide whether `BornDescPlayer` (dead, no household, no Sim = non-player before a household is active) is acceptable.
 
 ## Rules kept
-No commits on `gaps/clouded-identity-1205`; no game runs; no counters reserved.
+No game runs; no counters reserved; native unchanged.

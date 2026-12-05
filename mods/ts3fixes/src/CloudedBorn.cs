@@ -140,6 +140,7 @@ namespace Ts3Fixes
                 // docs/370 §28: this event runs before InWorldState.Startup's PostWorldInitializers (EA's ToInWorldState queues the
                 // state change from it), so HasData is not known yet; the mark runs at the end of WorldBuilderData.StartupComplete
                 sCbMarkPending = n == 0 && ShortcutOn("cloudedborn");
+                BuWorldLoaded(n);   // docs/370 §60.4: world-file urns stranded on born lots parked (kCloudedBornUrns)
             }
             catch (Exception x) { ShortcutLog("cloudedborn: world load threw " + x.GetType().Name + ": " + x.Message); }
             sCbVenueSet = 0;
@@ -163,6 +164,7 @@ namespace Ts3Fixes
         {
             sCbEpoch++; sCbHold = false; sCbWbData = -1; sCbMarkPending = false; UdReset();
             RcWorldQuit();
+            BuReset();
             if (!CbLive()) return;
             try { CloudedNative.Quit(); } catch (Exception) { }
             sCbMust.Clear(); sCbSeenSit.Clear(); sCbChecks.Clear();
@@ -191,6 +193,7 @@ namespace Ts3Fixes
             bool spawnerQuiet = CwtSpawnerQuiet(future);   // lever 3 off: !future && !vacation && !warnings (CloudedWorldTypesCore)
             uint wbFlag = wbKnown && sCbWbData == 1 ? CloudedCore.kFlagWbData : 0u;
             // docs/370 sec. 50: Vehicle / BikeRack / Crib replayed at page-in; vehicles read from other lots keep theirs (OwnableHold)
+            CloudedCore.UrnLift = BuOn(); BuMarkStart();   // docs/370 §60.4 born cemeteries (CloudedBornUrn.cs)
             CloudedCore.OwnablesLift = CbOwnablesOn();
             if (CloudedCore.OwnablesLift) CldVehPicksFill(sims);
             string rl = "cloudedborn: mark replays world-builder data " + (wbKnown ? (sCbWbData == 1 ? "yes" : "none in world") : "unknown (pin kept)") + ", spawner " + (spawnerQuiet ? "quiet" : "pin kept");
@@ -874,6 +877,7 @@ namespace Ts3Fixes
         {
             int n = CbCount();
             if (GameStates.IsTravelling || GameStates.IsWorldShuttingDown || GameStates.IsGameShuttingDown) return;
+            BuSaveDetach();   // docs/370 §60.4: parked urns leave the groups again once the save is written
             RcStep();   // a queued harness re-cloud (docs/370 §29), before the fill: it needs no born lot left
             if (sCbChecks.Count > 0) CbRunChecks();   // also after the last born lot is in
             UdTick();   // docs/370 §42 walk-offs in flight
@@ -957,6 +961,7 @@ namespace Ts3Fixes
             }
             if (op == "roundtrip") return CbRoundTrip();
             if (op == "ids" || op == "idsrefs") return CiCheckOp(op == "idsrefs");   // docs/370 sec. 58 stable ids
+            if (op == "urns" || op == "urnsref") return BuUrnsOp(op == "urnsref");   // docs/370 §60.4 dead Sims' relationship / family-tree hash
             // docs/370 §47 B3/B4: venue-type equality at the mark and at page-in (no = 0 expected), EA venue placement page-ins
             if (op == "venuetype")
             {

@@ -197,6 +197,42 @@ namespace Ts3Fixes
             return playerCheck;
         }
 
+        // ---- born cemeteries (docs/370 §60.4, kCloudedBornUrns) ----
+        // Mark: a dead description with no household and no live Sim can never be a household or selected Sim, and a born urn only
+        // holds it unchanged (served by the §58.9 lookups) until its lot pages in, so it is known non-player even before a household
+        // is active. Any other shape: DeadDescPlayer (unknown = household, refused).
+        public static bool BornDescPlayer(bool activeKnown, bool isDead, bool hasHousehold, bool hasCreatedSim, bool playerCheck)
+        {
+            if (isDead && !hasHousehold && !hasCreatedSim) return activeKnown && playerCheck;
+            return DeadDescPlayer(activeKnown, isDead, hasHousehold, hasCreatedSim, playerCheck);
+        }
+
+        // World load: a world-file urn logic whose native object was skipped (born lot) is stranded: EA registered it script-only
+        // under its guid (0xD77920 [verified]), which would refuse the page-in's own proxy. guid 0 = attached without a guid.
+        public static bool BornStranded(ulong guid, bool nativeValid, bool inBornMark)
+        {
+            if (guid == 0) return false;
+            return inBornMark || !nativeValid;
+        }
+
+        // Duplicate guard: one held description per dead Sim id, never one a live urn already holds.
+        public const string kBornDupHeld = "dup held", kBornDupLive = "dup live";
+        public static string BornHold(bool heldAlready, bool liveUrnHolds)
+        {
+            if (heldAlready) return kBornDupHeld;
+            if (liveUrnHolds) return kBornDupLive;
+            return null;
+        }
+
+        // Page-in: the persisted value fields of the world-file logic copied onto the fresh urn (epitaph, time of death, original
+        // household, plaque, ghost hour, flags); never handles (alarms), references (description, effects, broadcasters) or statics.
+        public static bool BornFieldCopies(bool isStatic, bool declaredOnUrn, bool isValueType, bool isString, string typeName)
+        {
+            if (isStatic || !declaredOnUrn) return false;
+            if (typeName == "AlarmHandle") return false;
+            return isValueType || isString;
+        }
+
         public static uint IdHash(List<ulong> ids)
         {
             uint h = 0;
