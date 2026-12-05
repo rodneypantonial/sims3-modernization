@@ -36,7 +36,10 @@ must(/return RhScope\(kv\.Key\) == CloudedRhLiveCore\.kUnseen \? 'rabbit hole co
 must(/masked = RhHhMaskAll\(cm\);/.test(proxy) && /finally \{ if \(masked != null\) RhHhUnmask\(cm, masked\); \}/.test(proxy), 'FixHook masks household owner ids and always restores them');
 must(/sRhOwner\.SetValue\(c, ObjectGuid\.InvalidObjectGuid\)/.test(hh) && /RhScope\(c\.OwnerDescription\) == CloudedRhLiveCore\.kUnseen\) continue;/.test(hh), 'only household-scope careers are masked (unseen NPCs never park)');
 must(/if \(!RhHhOn\(\) \|\| !sRhHhReadersOk \|\| CbCount\(\) <= 0\) return null;/.test(hh), 'readers not ok = no park (fail closed)');
-must(/RhHhLotOf\(c\) == 0\) continue;/.test(hh), 'a career with no unique out row is not masked (fail closed)');
+must(/RhHhLotOf\(c\) == 0\) \{ CbDiag\([^;]*\); continue; \}/.test(hh), 'a career with no unique out row is not masked (fail closed, logged)');
+must(/RhHhNoPark\(c\)\) continue;/.test(hh) && hh.includes('static bool RhHhNoPark(Career c) { return c is ProSports; }'), 'ProSports never parks');
+must(/"CreateWorkInteractionInstance", Type\.EmptyTypes, typeof\(RhHhWorkHook\)/.test(hh) && /if \(RhHhParkedOcc\(c\) && c\.OwnerDescription\.CreatedSim != null\) \{ sRhHhGuardHits\+\+; return RhHhStandIn\(c, null\); \}/.test(hh), 'work-trip choke point returns the stand-in for a parked job');
+must(/while \(RhHhParkedOcc\(c\)\)/.test(hh) && /Actor\.InteractionQueue\.PushAsContinuation\(w, true\)/.test(hh), 'stand-in waits for the bind, then runs EA\'s interaction');
 must(/RhHhBind\(d\)\) \{ RhHhAfterRebind\(d\);/.test(proxy), 'rebind of a parked Sim is EA\'s bind step only');
 must(!/\w\.CareerLoc = /.test(hh), 'never the CareerLoc setter (clears the owner id)');
 must(/"StartWorking", Type\.EmptyTypes, typeof\(RhHhStartHook\)/.test(hh) && /StartOrig\(\); RhHhCompensate/.test(hh), 'Career.StartWorking compensation hook after EA');

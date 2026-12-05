@@ -13,10 +13,10 @@ Career.ChooseBoss/AddCoworker (Career.cs:4527-4557,4631-4656)	SetCoworkersAndBos
 Career.ChooseBossFromSet (Career.cs:4686)	same	no	W	[I] at work	-
 Career.SetCoworkersAndBoss (Career.cs:4699)	StartWorking, OnLoadFixup fallback	no	W	[V] StartWorking path; OnLoadFixup fallback path covered by OnLoadFixup row	-
 Occupation.OccupationParametersForCoworker (Occupation.cs:3088)	coworker creation from AddCoworker	n/a	W	[I] at work	-
-Career.CreateWorkInteractionInstance (Career.cs:2238)	go-to-work alarm, HUD buttons, carpool arrival	no (NRE)	P	[V] CHOKE POINT: all commute/manual paths build WorkInRabbitHole on CareerLoc.Owner here; page in + rebind first	lotId,ownerGuid
-Career.CreateWorkOrCarpoolInteractionInstance (Career.cs:2241)	HUD Go to Work / Go to School	via choke	P	[V] carpool get-in does not need CareerLoc; fallback calls CreateWorkInteractionInstance	-
-Career.GetInteractionToTakeSimToWork (Career.cs:2194)	HudModel.PushGoWork:2641	via choke	P	[V] UI event	-
-HudModel.PushGoWork / PushGoSchool (HudModel.cs:2641,2674)	UI click	via choke	P	[V] PushGoSchool calls School.CreateWorkOrCarpoolInteractionInstance then .Test()	-
+Career.CreateWorkInteractionInstance (Career.cs:2238)	go-to-work alarm, HUD buttons, carpool arrival	no (NRE)	P	[V] CHOKE POINT: all commute/manual paths build WorkInRabbitHole on CareerLoc.Owner here; page in + rebind first [built 12-05b: parked = stand-in RhHhWaitWork on the Sim: pages in, waits for the bind, then EA's own work interaction as continuation]	lotId,ownerGuid
+Career.CreateWorkOrCarpoolInteractionInstance (Career.cs:2241)	HUD Go to Work / Go to School	via choke	P	[V] carpool get-in does not need CareerLoc; fallback calls CreateWorkInteractionInstance [built 12-05b: via the choke-point stand-in]	-
+Career.GetInteractionToTakeSimToWork (Career.cs:2194)	HudModel.PushGoWork:2641	via choke	P	[V] UI event [built 12-05b: via the choke-point stand-in]	-
+HudModel.PushGoWork / PushGoSchool (HudModel.cs:2641,2674)	UI click	via choke	P	[V] PushGoSchool calls School.CreateWorkOrCarpoolInteractionInstance then .Test() [built 12-05b: via the stand-in; its Test is EA's work / school test minus the building match (true in vanilla)]	-
 Career.RegularWorkDayGoToWorkHandle (Career.cs:2872)	alarm at start - AverageTimeToReachWork, never earlier than start-2h	via choke	P	[V] alarm created by 2h-before handler with delay clamped >=0, so lot paged in at start-3h is in; household only if AutonomyLevel>=Two	lotId
 Career.StartWorking(Sim,Lot,bool) static (Career.cs:5031)	carpool drop-off delegate	via choke	P	[V] carpool OnArrived at work lot (pickup start-1h)	-
 School.StartSchool (School.cs:1720)	school bus drop-off delegate	via choke	P	[V] same as above for school	-
@@ -61,11 +61,11 @@ Astronomer.StartWorking/FinishWorking (Astronomer.cs:194,203)	at work	no	W	[V]	-
 CareerEventManager.IsValidToTriggerCareerEvent (CareerEventManager.cs:214)	career events	no	W	[V] guarded by Career.IsAtWork	-
 Criminal.RunEvent (Criminal.cs:182)	career event at work	no	W	[I]	-
 LawEnforcement.AddCoworker / HasValidPartner (LawEnforcement.cs:620,695)	at work	no	W	[I]	-
-LawEnforcement.BeeperEventHandler (LawEnforcement.cs:960)	beeper alarm off-shift, Sim at home	no (NRE)	P	[V] pushes WorkInRabbitHole on CareerLoc.Owner directly (bypasses choke)	lotId
-Medical.BeeperEventHandler (Medical.cs:1071)	emergency beeper off-shift	no (NRE)	P	[V] same, bypasses choke	lotId
-ProSports PlayGame push (ProSports.cs:650)	game-day alarm	via Sim.CareerLocation (null)	P	[V] CreateInstance on createdSim.CareerLocation, bypasses choke	lotId
-ProSports.ScheduleGameDayCarpool (ProSports.cs:746,750)	OnStartup/reschedule	no	G	[I] needs end Lot	lotId
-ProSports.GamesTillSeasonEnds (ProSports.cs:483)	career panel/tooltips [I]	no (NRE)	P	[V] reads IStadium state from the live RH	-
+LawEnforcement.BeeperEventHandler (LawEnforcement.cs:960)	beeper alarm off-shift, Sim at home	no (NRE)	P	[V] pushes WorkInRabbitHole on CareerLoc.Owner directly (bypasses choke) [built 12-05b: EA's handler runs (alarms, TNS); its last step, the CareerLoc.Owner push, is replaced by the stand-in]	lotId
+Medical.BeeperEventHandler (Medical.cs:1071)	emergency beeper off-shift	no (NRE)	P	[V] same, bypasses choke [built 12-05b: as the LawEnforcement beeper]	lotId
+ProSports PlayGame push (ProSports.cs:650)	game-day alarm	via Sim.CareerLocation (null)	G	[V] CreateInstance on createdSim.CareerLocation, bypasses choke [built 12-05b: ProSports never parks (RhHhNoPark, old hold)]	lotId
+ProSports.ScheduleGameDayCarpool (ProSports.cs:746,750)	OnStartup/reschedule	no	G	[I] needs end Lot [built 12-05b: ProSports never parks]	lotId
+ProSports.GamesTillSeasonEnds (ProSports.cs:483)	career panel/tooltips [I]	no (NRE)	G	[V] reads IStadium state from the live RH [built 12-05b: ProSports never parks (live stadium state has no record stand-in)]	-
 ProSports.GameDayEndAlarmHandler / StartGame (ProSports.cs:678,850)	game day at stadium	no	W	[I]	-
 Stadium.PlayerWinPercentage (Stadium.cs:1267)	game in stadium	no	W	[V] this==stadium present	-
 Restaurant.GetCostForSim (Restaurant.cs:391)	ordering at any restaurant	no (NRE when Culinary level >= discount level)	G	[V] answer = (this is the clouded RH) = false; needs NRE guard	ownerGuid

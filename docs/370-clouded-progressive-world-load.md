@@ -2010,3 +2010,28 @@ worker [V]; build/buy exit runs `FixUpCareersAndCareerLocations` [V]; `Career.On
   `Locations` page-in fills the list only after replay), `OfficeLocation`, `Sim.CareerLocation`, `WorkMapTag.Target`,
   `Opportunity.MapTagTarget`. Map tag: page in the household's job lots on map-view open is the default plan; not built (no map-view
   hook yet); `kCloudedRhHouseholdMapTagRecord` not added.
+
+### 56.7 Third pass (2026-12-05): work-trip stand-in, beepers, ProSports; 46 of 73, 27 still `RhHhTodo`
+- **Choke point:** `Career.CreateWorkInteractionInstance` (non-virtual, the only builder of the work interaction [V]; callers: go-to-work
+  alarm, `CreateWorkOrCarpoolInteractionInstance` fallback, carpool and bus drop-off, `CarpoolManager`, `SchoolRabbitHole`) returns,
+  for a parked job, a stand-in `RhHhWaitWork` on the Sim: `RhHhDemand` pages the lot in, `Run` sleeps a frame at a time until RhTick
+  has bound the job (replay done + `RhLiveReady`, the same readiness the rebind uses; ceiling 5 min real, cancel = vanilla cancel),
+  then pushes EA's own work interaction as its continuation (must-run). Its `Test` is EA's `WorkInRabbitHole` / `GoToSchoolInRabbitHole`
+  test without the building match (that clause holds in vanilla for the bound building) [V]; greyed-out tooltips are not ported (the
+  stand-in never shows in a pie menu). Leave time unchanged; a wait past the vanilla leave hour is logged and paid back (§56.6).
+  The type name contains "Work", so `RhHhCommuting` keeps the lot in while it is queued.
+- **Beepers** (LawEnforcement, Medical): EA's handler runs (alarms, TNS, counters); its last statement, the push on `CareerLoc.Owner`,
+  throws on a parked job and is replaced by the stand-in (same `AddNext`, priority, flags) [V: the push is the only building read].
+- **ProSports never parks** (`RhHhNoPark`, old hold): `GamesTillSeasonEnds` reads live stadium state any time and the game-day push
+  uses `Sim.CareerLocation` from an alarm outside the work-day window; no record can stand in.
+- **Multi-building careers** (no unique out row) keep the old hold, now logged (`rhhh no park`).
+- **Static reads for the next pass [V unless marked]:** hide-the-job wrapper equals vanilla for `BeforeExitRabbitHoleAndRouteAway` (548)
+  and `InRabbitHole` (3290, same RNG draws), NOT for `Restaurant.GetCostForSim` (all-restaurant chef discount lost) nor
+  `Opportunity.CheckRequirement` NotWorkplace (guid 7 restaurant branch flips the answer): those two need the record (rabbit-hole
+  type / career level) instead. Performance: accrues per tick in `UpdatePerformance`, independent of `mTimeStartedWork`; a late
+  arrival of N min loses r·N/60 (r = at-work `LastPerfChange` x multipliers), and `mHoursToReachWork[0]` records the longer commute
+  (shifts later leave hours): both need compensation (credit r·N/60 once after the first at-work `UpdatePerformance`; skip the
+  commute-history sample of a waited trip) [I: exact only if perf metrics do not change in those minutes]. Carpool end lot:
+  `RabbitHoleProxy` is the building itself except for combo-building pieces, whose proxy is the combo building (its lot) [V], so
+  `RhHhLotOf`'s row lot is right for both [I: combo row = combo lot]. Map view: `CameraController.OnCameraMapViewEnabledCallback`
+  (static event, raised by the native callback and `EnableCameraMapView`) is the map-open hook for the household page-in.
