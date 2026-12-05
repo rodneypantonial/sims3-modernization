@@ -221,6 +221,8 @@ export const atlasRepo = () => process.env.ATLAS_REPO ?? resolve(mainRoot, '..',
 
 const PIN_PATH_KEYS = ['asi', 'iniBase', 'fixesPackage', 'agentPackage', 'd3d9Dll', 'defaultIni', 'optionsIni', 's3ppIni'];
 export type Opts = { cwd?: string; atlasRepo?: string };
+const requireLevelRaw = requireLevel, matchRuleRaw = matchRule;
+const candCache = new Map<string, [Cand[], Cand[] | null]>(), verdicts = new Map<string, Map<string, any>>(); // per process: pins are files on disk
 export function preflight(queueFile: string, o: Opts = {}): Row[] {
   const q = JSON.parse(readFileSync(queueFile, 'utf8')), jobs: any[] = Array.isArray(q) ? q : q.jobs, top = Array.isArray(q) ? {} : q;
   const root = o.cwd ?? repoOf(queueFile), repo = o.atlasRepo ?? atlasRepo(), rows: Row[] = [];
@@ -267,7 +269,12 @@ export function preflight(queueFile: string, o: Opts = {}): Row[] {
       else add('WARN', 'ts3native.log rules not checked (asi "tested" or missing)');
     }
     for (const rs of ruleSets) {
-      const cands = candidates(rs.srcs, rs.manifest), bin = rs.manifest ? candidates(rs.srcs, null) : cands;
+      // jobs pinning the same build share candidates and verdicts: 25 jobs x ~75 rules took >5 min, ~140 distinct rules ~30 s
+      const ck = `${rs.log}|${rs.srcs.map(s => s.file).join('|')}`, memo = (verdicts.get(ck) ?? verdicts.set(ck, new Map()).get(ck))!;
+      const cc = candCache.get(ck) ?? (candCache.set(ck, [candidates(rs.srcs, rs.manifest), rs.manifest ? candidates(rs.srcs, null) : null]).get(ck))!;
+      const cands = cc[0], bin = cc[1] ?? cands;
+      const requireLevel = (re: string, ...a: [Cand[], Cand[], Partial[], LF | null]) => memo.get('r' + re) ?? (memo.set('r' + re, requireLevelRaw(re, ...a)).get('r' + re));
+      const matchRule = (re: string, c: Cand[]) => memo.get('m' + re) ?? (memo.set('m' + re, matchRuleRaw(re, c)).get('m' + re));
       const lf = rs.manifest?.formats.some(f => f.partial) ? (atlasMatcher(repo, rs.manifest.commit?.replace(/[-+]dirty$/, '')) ?? atlasMatcher(atlasRepo())) : null;
       const partials: Partial[] = lf ? rs.manifest!.formats.filter(f => f.partial).map(f => ({ where: `${f.file ?? '?'}:${(f as any).line ?? '?'}`, segs: lf.segsOf(f) })) : [];
       for (const [re, min] of Object.entries(rs.req)) {
