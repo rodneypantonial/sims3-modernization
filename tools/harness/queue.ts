@@ -238,7 +238,7 @@ import { diskGate, sweepSaves } from './cleanup.ts';
 import { backupGate } from './backup-docs.ts';
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { appendFileSync, copyFileSync, cpSync, createWriteStream, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, symlinkSync, renameSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs';
+import { appendFileSync, copyFileSync, cpSync, createWriteStream, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, symlinkSync, renameSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import { basename, dirname, join, normalize, resolve, sep } from 'node:path';
 import { parseArgs } from 'node:util';
@@ -1580,6 +1580,9 @@ export function loadCrashError(error: string | null | undefined, crash: string):
   return `crashed during load (code ${code}${x ? ` at ${x[2]}` : ''}); ${error}`;
 }
 // stop rule after a job: same job crashed twice (earlier rows count), or this and the previous job both crashed
+// 2026-12-05: a setup error before the game started (pinned file or build/ unreachable, ENOENT on copyfile) is the harness's, not the job's:
+// the row is VOID (harness) and the queue stops, instead of failing every later job in 0 min.
+export const harnessSetupError = (error: string | null | undefined, launched: boolean): boolean => !launched && !!error && /refused before touching the game|ENOENT|EPERM.*copyfile|copyfile|junction/i.test(error);
 export function crashStop(crashed: boolean, earlierCrashesOfJob: number, prevCrashed: boolean, crashHunt = false): string {
   if (!crashed || crashHunt) return '';
   if (earlierCrashesOfJob >= 1) return 'same job crashed twice';
@@ -1638,12 +1641,21 @@ function publishAtEnd(queueName: string): void {
 // Preflight (2026-11-30, before the game is touched, --dry-run too): game-copy junction in a worktree, every pinned build file, every repro id.
 // One line per problem, the whole queue refused up front (a worktree without its junction failed job by job: "asi missing: game-copy/ts3native.asi.x").
 export const PIN_FILE_KEYS = ['asi', 'iniBase', 'fixesPackage', 'agentPackage', 'd3d9Dll', 'defaultIni', 'optionsIni', 's3ppIni'] as const;
-export function preflightProblems(jobs: Job[], o: { root: string; mainRoot: string; exists: (p: string) => boolean; link: (target: string, path: string) => void; reproIds: (j: Job) => string[]; knownRepros: Set<string>; log?: (m: string) => void }): string[] {
-  const out: string[] = [], gc = resolve(o.root, 'game-copy'), mainGc = resolve(o.mainRoot, 'game-copy');
-  if (!o.exists(gc)) {
-    if (resolve(o.root) !== resolve(o.mainRoot) && o.exists(mainGc)) { try { o.link(mainGc, gc); o.log?.(`preflight: game-copy junction created: ${gc} -> ${mainGc}`); } catch (e: any) { out.push(`game-copy missing in ${o.root} and the junction to ${mainGc} failed: ${e.message}`); } }
-    else out.push(`game-copy missing in ${o.root} (no main checkout game-copy to link to)`);
-  }
+export function preflightProblems(jobs: Job[], o: { root: string; mainRoot: string; exists: (p: string) => boolean; link: (target: string, path: string) => void; reproIds: (j: Job) => string[]; knownRepros: Set<string>; log?: (m: string) => void; kind?: (p: string) => 'none' | 'link' | 'other'; real?: (p: string) => string; unlink?: (p: string) => void; mkdir?: (p: string) => void }): string[] {
+  const out: string[] = [], gc = resolve(o.root, 'game-copy'), mainGc = resolve(o.mainRoot, 'game-copy'), wt = resolve(o.root) !== resolve(o.mainRoot);
+  // 2026-12-05: 62 worktrees lost their game-copy junction, 26 their build/ -> every job died in 0 min on copyfile. Heal both before the first job.
+  if (wt) {
+    const kind = o.kind?.(gc) ?? (o.exists(gc) ? 'link' : 'none');
+    if (kind === 'other') out.push(`game-copy in ${o.root} is a real file or directory, not a link to ${mainGc} (move its contents out or delete it, then rerun)`);
+    else if (kind === 'link' && o.exists(gc) && o.real && o.real(gc) !== o.real(mainGc)) out.push(`game-copy in ${o.root} links to ${o.real(gc)}, not to ${mainGc}`);
+    else if (kind === 'link' && !o.exists(gc)) { try { o.unlink?.(gc); o.link(mainGc, gc); o.log?.(`preflight: dangling game-copy link relinked: ${gc} -> ${mainGc}`); } catch (e: any) { out.push(`game-copy in ${o.root} is a dangling link and relinking to ${mainGc} failed: ${e.message}`); } }
+    else if (kind === 'none') {
+      if (o.exists(mainGc)) { try { o.link(mainGc, gc); o.log?.(`preflight: game-copy junction created: ${gc} -> ${mainGc}`); } catch (e: any) { out.push(`game-copy missing in ${o.root} and the junction to ${mainGc} failed: ${e.message}`); } }
+      else out.push(`game-copy missing in ${o.root} (no main checkout game-copy to link to)`);
+    }
+    const bd = resolve(o.root, 'build');
+    if (!o.exists(bd) && o.mkdir) { try { o.mkdir(bd); o.log?.(`preflight: build/ created: ${bd}`); } catch (e: any) { out.push(`build/ missing in ${o.root} and mkdir failed: ${e.message}`); } }
+  } else if (!o.exists(gc)) out.push(`game-copy missing in ${o.root} (no main checkout game-copy to link to)`);
   for (const j of jobs) {
     const pins: [string, unknown][] = PIN_FILE_KEYS.filter(k => !(k === 'asi' && j.asi === 'tested')).map(k => [k, (j as any)[k]]);
     pins.push(['extraAsi.asi', j.extraAsi?.asi]);
@@ -1667,6 +1679,15 @@ if (values['self-check']) {
     assert.deepEqual(bare, ['j: asi missing: game-copy/ts3native.asi.npm671-1129a', 'j: iniBase missing: game-copy/x.ini', 'j: repro nope not in tools/harness/repros.json']);
     assert.match(preflightProblems([mk({})], o('/other', new Set()))[0], /^game-copy missing in /);
     assert.deepEqual(preflightProblems([mk({ asi: 'tested' })], o('/main', new Set(have))), [], 'tested asi is not a path');
+    assert.ok(harnessSetupError("ENOENT: no such file or directory, copyfile 'a' -> 'b'", false) && harnessSetupError('asi missing: x (refused before touching the game)', false) && !harnessSetupError('ENOENT x', true) && !harnessSetupError('world load: nothing moved', false), 'harness setup error = VOID + stop');
+    { // heal: build/ created, dangling link relinked, real dir / foreign link refused
+      const ex = new Set(['/main/game-copy', '/main/game-copy/ts3native.asi.ok', '/main/wt/game-copy', '/main/wt/game-copy/ts3native.asi.ok']), dirs: string[] = [], logs: string[] = [];
+      const h = (kind: 'none' | 'link' | 'other', real = '/main/game-copy') => ({ ...o('/main/wt', ex), kind: () => kind, real: (p: string) => norm(p) === '/main/game-copy' ? '/main/game-copy' : real, unlink: () => {}, mkdir: (p: string) => { dirs.push(norm(p)); }, log: (m: string) => logs.push(m) });
+      assert.deepEqual(preflightProblems([mk({})], h('link')), []); assert.deepEqual(dirs, ['/main/wt/build'], 'missing build/ created'); assert.equal(logs.length, 1);
+      assert.match(preflightProblems([mk({})], h('other'))[0], /real file or directory/);
+      assert.match(preflightProblems([mk({})], h('link', '/elsewhere/game-copy'))[0], /not to /);
+      made.length = 0; ex.delete('/main/wt/game-copy'); assert.deepEqual(preflightProblems([mk({ asi: 'tested' })], h('none')), []); assert.deepEqual(made, ['/main/wt/game-copy'], 'missing link recreated');
+    }
   }
   { // keep-crash-logging: log, bridge logs, Apex crash file, new ScriptError xml kept; old ones and missing sources skipped
     const d = mkdtempSync(join(tmpdir(), 'q-crashkeep-')), bin = join(d, 'bin'), user = join(d, 'user'), ap = join(user, 'Apex Radiance');
@@ -2994,7 +3015,7 @@ const armRuns: ArmSummary[] = []; // docs/272 §4: this run's per-arm profile da
 const rwRun = { rewinds: [] as number[], fresh: [] as number[], refused: 0, failed: 0 };
 // preflight (docs/283): one line per problem for the whole queue, in the first second, --dry-run too
 {
-  const pf = preflightProblems(jobs, { root: ROOT, mainRoot: MAIN_ROOT, exists: existsSync, link: (t, l) => symlinkSync(t, l, 'junction'), log, knownRepros: new Set(REPROS.map(r => r.id)),
+  const pf = preflightProblems(jobs, { root: ROOT, mainRoot: MAIN_ROOT, exists: existsSync, link: (t, l) => symlinkSync(t, l, 'junction'), kind: p => { try { return lstatSync(p).isSymbolicLink() ? 'link' : 'other'; } catch { return 'none'; } }, real: p => realpathSync(p), unlink: p => rmSync(p, { force: true }), mkdir: p => { mkdirSync(p, { recursive: true }); }, log, knownRepros: new Set(REPROS.map(r => r.id)),
     reproIds: j => [j.run.repro, j.run.profile?.repro, ...(j.run.profile?.repros ? reproItems(j.run.profile.repros).map(i => i.id) : [])].filter((x): x is string => !!x) });
   if (pf.length) { console.error(pf.map(l => `preflight: ${l}`).join('\n')); console.error(`preflight: ${pf.length} problem(s), queue refused before touching the game`); process.exit(2); }
 }
@@ -4359,7 +4380,7 @@ for (const [n, j] of jobs.entries()) {
       else row.verdict.push(`PASS: d3d9on12 proxy: ${row.d3d9on12}`);
     }
     for (const f of counterGaps(j.ini ?? {}, row.counters.after)) { row.verdict.push(`FAIL: ${f}`); row.selfCheckFail ||= f; }
-  } catch (e) { row.error = String((e as Error).message ?? e); log(`${j.id}: ${row.error}`); }
+  } catch (e) { row.error = String((e as Error).message ?? e); log(`${j.id}: ${row.error}`); if (harnessSetupError(row.error, launched)) { row.harnessVoid = true; row.verdict.push(`VOID (harness): ${row.error}`); } }
   noiseGuard = null; routeGuard = null; gateGuard = null; earlyLog = null; // modeGuard stays for the next job of a shared load
   // a machine-load failure never ends the queue (2026-11-15: EBUSY here killed ilpatch-b80-b87 mid-job)
   if (stopLoad) try { await stopLoad(); const ml = loadSummary(machineFile); Object.assign(row, { machine: ml.line, noise: ml.noise, noiseNote: ml.short, machineLog: machineFile }); log(`${j.id}: ${ml.line}`); if (/unread/.test(ml.short)) (row.verdict ??= []).push('note: machine load unread'); }
@@ -4546,14 +4567,15 @@ for (const [n, j] of jobs.entries()) {
   clearJob();
   const cd = row.counters.delta ? Object.entries(row.counters.delta).map(([k, v]) => `${k} ${(v as number) > 0 ? '+' : ''}${v}`).join(', ') : '-';
   const cell = (x: string) => mdCell(x);
-  appendFileSync(md, `| ${j.id} | ${t0.slice(11, 16)} (${pht(t0)}) | ${row.minutes} | ${row.pass ? 'PASS' : row.knownCause ? '**VOID**' : row.na ? '**N/A**' : row.killed ? '**KILLED**' : row.crashed ? '**CRASH**' : '**FAIL**'} | ${cell(row.verdict.join('<br>') || row.error || '-')} | ${row.exitCode ?? '-'} | ${memLine(row.memory.before)} -> ${memLine(row.memory.after)} | ${cell(cd || '-')} | ${cell([countsNote(row), `timing: ${timingText({ timing: row.timing, why: row.timingWhy })}`, buildLine(row.buildCheck), row.saveHashes.after && saveDrift(row.saveHashes.before, row.saveHashes.after).length ? 'BASELINE SAVE CHANGED' : '', row.session.line !== 'fresh load' || row.session.after ? [row.session.line, row.session.after, row.session.next].filter(Boolean).join('; ') : '',
+  appendFileSync(md, `| ${j.id} | ${t0.slice(11, 16)} (${pht(t0)}) | ${row.minutes} | ${row.pass ? 'PASS' : row.knownCause || row.harnessVoid ? '**VOID**' : row.na ? '**N/A**' : row.killed ? '**KILLED**' : row.crashed ? '**CRASH**' : '**FAIL**'} | ${cell(row.verdict.join('<br>') || row.error || '-')} | ${row.exitCode ?? '-'} | ${memLine(row.memory.before)} -> ${memLine(row.memory.after)} | ${cell(cd || '-')} | ${cell([countsNote(row), `timing: ${timingText({ timing: row.timing, why: row.timingWhy })}`, buildLine(row.buildCheck), row.saveHashes.after && saveDrift(row.saveHashes.before, row.saveHashes.after).length ? 'BASELINE SAVE CHANGED' : '', row.session.line !== 'fresh load' || row.session.after ? [row.session.line, row.session.after, row.session.next].filter(Boolean).join('; ') : '',
     rwGroups.size || row.start !== 'fresh' ? `start: ${row.start}${row.startMs ? ` (${Math.round(row.startMs / 1000)} s)` : ''}${row.snapshot ? `; snapshot ${row.snapshot}` : ''}` : '', row.noiseNote, row.hangCapture, j.note, row.content !== 'as-is' ? `content ${row.content} (${row.contentMoved} moved)` : '', row.crashed ? row.crash.split('\n')[1]?.trim() : '', row.killed ? `killed by the harness: ${row.killed}` : '', row.error && row.verdict.length ? row.error : ''].filter(Boolean).join('; ') || '')}${row.armMs ? `<br>${row.armMs.line}` : ''} |${machineCols(machineTag()).cell(MACHINE)}\n`);
-  log(`${j.id}: ${row.pass ? 'PASS' : row.knownCause ? 'VOID' : row.na ? 'N/A' : row.killed ? 'KILLED' : row.crashed ? 'CRASH' : 'FAIL'} in ${row.minutes} min${row.pass || row.na ? (row.pass && j.expectFail ? ' | failed as expected (expectFail)' : '') : row.knownCause ? ` | ${row.verdict[0]}` : ` | ${(failText(row.verdict) || row.error || '').replace(/\s+/g, ' ').slice(0, 400)}`}`); // after "in N min": log greps match that prefix
+  log(`${j.id}: ${row.pass ? 'PASS' : row.knownCause || row.harnessVoid ? 'VOID' : row.na ? 'N/A' : row.killed ? 'KILLED' : row.crashed ? 'CRASH' : 'FAIL'} in ${row.minutes} min${row.pass || row.na ? (row.pass && j.expectFail ? ' | failed as expected (expectFail)' : '') : row.knownCause ? ` | ${row.verdict[0]}` : ` | ${(failText(row.verdict) || row.error || '').replace(/\s+/g, ' ').slice(0, 400)}`}`); // after "in N min": log greps match that prefix
   if (!row.pass && !row.na && !row.knownCause) exitCode = 1;
 
   const earlierCrashes = earlier.filter(r => r.job === j.id && r.crashed).length;
   if (!row.knownCause) stopWhy ||= crashStop(row.crashed, earlierCrashes, prevCrashed, !!j.crashHunt); // VOID: its relaunch runs next
   // stopQueueOnFail / --stop-on-fail (Rodney 2026-10-31): a FAIL row ends the queue; a noisy timing job with its rerun queued does not
+  if (row.harnessVoid) stopWhy ||= `harness setup error, job VOID (not a game FAIL): ${String(row.error).slice(0, 300)}`;
   stopWhy ||= failStop(j, row, !!values['stop-on-fail']);
   prevCrashed = row.crashed;
   earlier.push(row);
