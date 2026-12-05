@@ -207,6 +207,25 @@ namespace Ts3Fixes
         static int sCldLiftWb = -1, sCldLiftSpawner = -1;
         static bool CldLifted(string key) { return sCldLiftWb >= 0 && CloudedCore.PinLifted(key, sCldLiftWb == 1, sCldLiftSpawner == 1); }
 
+        // docs/370 §50: every Sim's preferred vehicle (SimDescription, all households) and every live Sim's reserved vehicle, filled by
+        // the mark when kCloudedOwnables is on; bounded by the world's Sims, cleared at each mark
+        static readonly Dictionary<ObjectGuid, bool> sCldVehPicks = new Dictionary<ObjectGuid, bool>();
+        static void CldVehPicksFill(Sim[] sims)
+        {
+            sCldVehPicks.Clear();
+            foreach (Household h in Household.sHouseholdList)
+                if (h != null) foreach (SimDescription d in h.AllSimDescriptions)
+                    {
+                        IGameObject v = d == null ? null : d.GetPreferredVehicle();
+                        if (v != null) sCldVehPicks[v.ObjectId] = true;
+                    }
+            foreach (Sim s in sims)
+            {
+                GameObject r = s == null ? null : s.GetReservedVehicle();
+                if (r != null) sCldVehPicks[r.ObjectId] = true;
+            }
+        }
+
         // docs/370 §41 CloudedHooks: per-type hook classification (reflection once per type; bounded by the loaded types)
         static readonly Dictionary<Type, CloudedCore.HookResult> sCldHooks = new Dictionary<Type, CloudedCore.HookResult>();
         static readonly Dictionary<Type, bool> sCldHookLogged = new Dictionary<Type, bool>();
@@ -252,7 +271,7 @@ namespace Ts3Fixes
         static int sCldHooksCtx = -1;
         static void CldHooksReset(bool wb, bool spawner)
         {
-            int ctx = (wb ? 1 : 0) | (spawner ? 2 : 0);
+            int ctx = (wb ? 1 : 0) | (spawner ? 2 : 0) | (CloudedCore.OwnablesLift ? 4 : 0);
             if (ctx != sCldHooksCtx) { sCldHooks.Clear(); sCldHooksApt.Clear(); sCldHooksCtx = ctx; }
         }
 
@@ -344,6 +363,13 @@ namespace Ts3Fixes
                 string key;
                 // the mark (cloudedborn) decides by hooks (docs/370 §41); live scan, census and Atlas keep the class lists
                 string pin = sCldLiftWb >= 0 ? CldHookPin(g, aptUnit, out key) : CldPinOf(g, out key);
+                // docs/370 §50: a lifted vehicle still holds its lot when it is read from another lot while the lot is out
+                if (pin == null && sCldLiftWb >= 0 && CloudedCore.OwnablesLift && g is Sims3.Gameplay.Objects.Vehicles.Vehicle)
+                {
+                    Lot owner = g.GetOwnerLot();
+                    key = CloudedCore.OwnableHold(lot.Household != null, owner != null && owner != lot, sCldVehPicks.ContainsKey(g.ObjectId));
+                    pin = key;
+                }
                 if (pin == null) continue;
                 if (f.PinnedObject == null) f.PinnedObject = pin;
                 if (sCldAllPins)

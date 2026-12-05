@@ -19,6 +19,7 @@ execFileSync(exe, [], { stdio: 'inherit' });
 import { readFileSync } from 'node:fs';
 const src = readFileSync(join(ROOT, 'mods', 'ts3fixes', 'src', 'CloudedReplay.cs'), 'utf8');
 const steps = ['step = "Bed"', 'step = "Counter"', 'step = "ParkingSpace"', 'step = "MooringPost"', 'step = "SlidingBookcase"', 'step = "world builder data"', 'step = "TV"',
+  'CbOwnablesReplay(lot, ref step);', 'step = "Vehicle"', 'OnStartupFogSnow', 'CreateHoverEffectHelper', 'step = "BikeRack"', 'mReservedBikes', 'step = "Crib"', 'ParentStuffedAnimal',
   'o.DestroyIfEmpty()', 'CbReadKeyed(lot)',
   'WorldBuilderData.Get("AdventureComponent"', 'h.LoadWorldBuilderData()', 'WorldBuilderData.ClearKeyRemap()', 'd.Method.Invoke', 'o.Destroy()'];
 let at = 0, bad = 0;
@@ -149,7 +150,7 @@ import { writeFileSync } from 'node:fs';
 const core = readFileSync(join(ROOT, 'mods', 'ts3fixes', 'src', 'CloudedCore.cs'), 'utf8');
 const mutants: [string, string, string][] = [
   ['CC override no longer pins', 'if (!l.Known && (l.Statics > 0 || l.Instance > 0 || l.Cctor))', 'if (false)'],
-  ['unknown H3 default not PIN', 'H3(kRulePin, "BikeRack"', 'H3(kRuleWhole, "BikeRack"'],
+  ['unknown H3 default not PIN', 'H3(kRulePin, "BotShopRegister"', 'H3(kRuleWhole, "BotShopRegister"'],
   ['RP always lifted', 'h.Pins = !(lifts && PinLifted(h.Key, wbKnown, spawnerQuiet));', 'h.Pins = false;'],
   ['Platform not REC', '{ "Stairs", "Pool", "Platform" }', '{ "Stairs", "Pool" }'],
   ['drop keeps unrecorded copies', 'Array.IndexOf(recordIds, layerIds[i]) < 0', 'Array.IndexOf(recordIds, layerIds[i]) >= 0'],
@@ -168,6 +169,9 @@ const mutants: [string, string, string][] = [
   ['§47 B4 present type still paged', 'Array.IndexOf(worldTypes, rowType[i]) >= 0;', 'Array.IndexOf(worldTypes, rowType[i]) < -1;'],
   ['§47 B4 always-missing ignored', 'bool present = Array.IndexOf(alwaysMissing, rowType[i]) < 0 &&', 'bool present ='],
   ['§47 B4 zero lot id paged', 'if (rowLot[i] == 0 || r.Contains', 'if (r.Contains'],
+  ['ownables lifted without the switch', 'case "Crib": return OwnablesLift;', 'case "Crib": return true;'],
+  ['resident vehicle released', 'if (resident) return "resident vehicle";', 'if (false) return "resident vehicle";'],
+  ['ownables pin again', 'H3(kRuleRp, "Vehicle", "BikeRack", "Crib");', 'H3(kRulePin, "Vehicle", "BikeRack", "Crib");'],
 ];
 let killed = 0;
 for (const [name, from, to] of mutants) {

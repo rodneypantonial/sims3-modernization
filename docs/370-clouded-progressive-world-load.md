@@ -2011,6 +2011,49 @@ Selftest `cloudedcensus`: B1/B2 Decide and classifier checks, mutation `B2 apart
 Build `ts3fixes.clouded-epB-1205` (`--on kCloudedBorn,kCloudedVacant,kCloudedDesimStub`), queue `clouded-epB-1205` (correctness,
 collect-all: BP apartment round trip + household visit, IP chest lots + household switch). Offline rescan per world: see the table below.
 
+## 50. No-owner pin families: Vehicle, BikeRack, Crib, BuildableShell (2026-12-05, static, built, not run)
+
+Master holder matrix (`docs/data/clouded-holders-matrix-1205.md`, before this section): after every lever, `Vehicle` held 169 lots,
+`BikeRack` 74, `Crib` 40, `BuildableShell` 28, all without an owner. Source: decompiled Steam 1.67 script DLLs (not committed).
+
+| family | why it pins today | what EA does with it while the lot is clouded | fix | status |
+|---|---|---|---|---|
+| `Vehicle` (all subclasses: `CarOwnable`, `Bicycle`, `Motorcycle`, `Scooter`, `MagicBroom`, boats) | H3: `Vehicle.PostWorldLoadFixup` walks every vehicle once at world start [verified]: occupants' household map tags, `OnStartupFogSnow` (EP8), hover effect of a vehicle in use (EP11) | Not created; its parking space / rack is not either. Read from other lots only through a Sim: `Sim.GetOwnedAndUsableVehicle` (parked vehicles on `LotHome`: `ParkingSpace`, `BikeRack`, `BroomStand`; preferred vehicle by guid), `SocialTest.TestHasNewCar` / `TestHasExpensiveNewCar` / `TestBoastAboutCar` / `TestBoastAboutBicycle` (`actor.LotHome`), `Vehicle.IsOwnershipMeaningful` (`a.LotHome`) [verified]. `GetPreferredVehicle()` comparisons with a loaded vehicle answer as vanilla (the preferred one is never the loaded target when its lot is out). Headlights: `OnStartup` sets them from the clock [verified] | RP: `CbOwnablesReplay` replays the static on the lot's vehicles at page-in (EA's body, same order). A vehicle that is read from another lot keeps its lot (`CloudedCore.OwnableHold`): **resident vehicle** (a household lives on the lot: its Sims read `LotHome` from away), **owned elsewhere** (`GetOwnerLot()` is another lot), **preferred vehicle** (some Sim's preferred or reserved vehicle) | built, switch `kCloudedOwnables` |
+| `BikeRack` | H3: `BikeRack.PostWorldLoadFixup` sets each slot's reserved bike from the contained bicycle [verified] | Not created; read from away only via `LotHome` (above) | RP replay (`step = "BikeRack"`); the bikes are vehicles, so a resident's rack lot stays held by the vehicle rule | built, same switch |
+| `Crib` | H3: `Crib.PostWorldLoad` clears a gone stuffed-animal guid or re-parents the stuffed animal (no fade) [verified] | Not created; every reader is on the crib's own lot (`PutChildInCrib`, `InteractionQueue`, `GetObjects<ICrib>(LotCurrent)`) [verified, grep]. NPC babies live on the lot (occupied home: de-sim stub rules) | RP replay (`step = "Crib"`) | built, same switch |
+| `BuildableShell` (apartments, EP6 clubs, EP9 library / union, EP11 shells) | H7 by name (no world-start static of its own; `ShellWithDoor.PostLoadFixup` is WF) | `Lot.BuildableShells` (cached `GetObjects<BuildableShell>()` per lot) is read world-wide: `DreamsAndPromisesDelegateFunctions` and `ChallengeDelegateFunctions` walk every lot's shells for household wishes, `MapTagsModel`, `Camera` (all lots), `LotManager` active-lot switch [verified, grep]. A born lot answers an empty array: a household wish would differ | **no exact rule here**: keep the shell (and its door children) loaded = native per-object keep (`gaps/rh-roleskip-1205`, planned); rule 15 (apartment) holds Bridgeport's lots anyway | pin stays, owner reassigned |
+
+**Why the resident rule, not a page-in on demand.** A pre-hook on the readers could page the home in, but page-in is synchronous
+only for the native load: script init (`ScriptProxy.PostLoad`, `OnStartup`) runs in the next simulate pass (§14.3, §14.4b), so
+the reader's own call still sees no `ParkingSpace` / car [verified §14]. A home page-in when a resident becomes live (de-sim
+`Instantiate` pre-hook) would precede the first read by at least a pass [inferred, timing not traced]. Not built: it pages every
+NPC home whose residents go anywhere. Exact owner: native per-object keep of the vehicles plus their holders (`ParkingSpace`,
+`BikeRack`, `BroomStand`), so every reader sees the real objects.
+
+**Built** (`kCloudedOwnables`, default **off**, needs `kCloudedBorn`; household lots are never marked: rules 3-5 stay live and no
+Sim is touched): `CloudedCore` H3 `Vehicle` / `BikeRack` / `Crib` now RP, lifted by `PinLifted` only with `OwnablesLift` (set by
+`CbMark`); `OwnableHold` per lot; `CldVehPicksFill` (all households' preferred vehicles, live Sims' reserved vehicles); hook cache
+context includes the switch; `CbOwnablesReplay` in `CloudedReplay.cs` (runs on every page-in; lots marked without the switch hold
+none). Self-test `tools/selftest/cloudedcensus`: 8 new checks, mutants "ownables lifted without the switch", "resident vehicle
+released", "ownables pin again" (10/10 killed; the stale "unknown H3 default" anchor fixed). Offline scan `--ownables`.
+
+**Lots freed** (offline, `clouded-world-scan.ts --houseboats --world-types --ownables`, all levers incl. de-sim stub): born with
+all levers 330 -> **368 (+38)**: Moonlight Falls +9, China +4, Isla Paradiso +4, Sunset Valley +4, Sims University +3, Starlight
+Shores +3, Twinbrook +3, Appaloosa Plains +2, France +2, GPE8_Future +2, Bridgeport +1, Egypt +1, Oasis Landing 0, SWE7 0. Families
+after the lever: `BikeRack` 74 -> 0, `Crib` 40 -> 0, `Vehicle` 169 -> 0 as a class pin, of which **155 lots (116 sole) stay held as
+"resident vehicle"** (owner: native per-object keep), `BuildableShell` 28 unchanged. [inferred] offline: owner-elsewhere and
+preferred vehicles need a live game (the world file's vehicles are taken as owned by their own lot).
+
+**Found on the way** [verified, read]: `IceCreamTruck` picks a parking space on its destination community lot
+(`mDestinationLot.GetObjects<ParkingSpace>()`); the truck is no Sim, so no destination page-in covers a born venue lot there (the
+§27 `ParkingSpace` lift). Open, owner §43 venues.
+
+Ledger candidates (not reserved, merger assigns I-660 ids): parked vehicles of a world file have no occupants (the map-tag part of
+the replay is then a no-op); a resident page-in at instantiation precedes the first vehicle read.
+
+Build `ts3fixes.clouded-veh-1205` (`--on kCloudedBorn,kCloudedVacant,kCloudedOwnables`), queue `clouded-veh-1205` (SV + BP,
+collect-all), dry-run clean, **NOT ARMED**.
+
 ## 55. Skip-list row layout: flags word + ext word (2026-12-05, static, built, not run)
 
 One layout for every clouded skip-list / manifest row bit (native `clouded.cpp` `CL_*` comment block, managed `CloudedCore`

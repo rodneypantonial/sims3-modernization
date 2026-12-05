@@ -8,6 +8,7 @@
 //        [--lever3b] (implies --world-types: descendant pick served, cause-effect spawners lifted at a clean world state, §46)
 //        [--desim]   (kCloudedDesimStub: NPC homes no longer refused for their household, §42)
 //        [--apartments]   (needs --desim: apartment lots lose rule 16 and the apartment pins, docs/370 §48)
+//        [--ownables]   (kCloudedOwnables: Vehicle / BikeRack / Crib replayed at page-in, docs/370 §50)
 //   node tools/clouded-world-scan.ts --self-check        synthetic fixtures, no game data
 //
 // Formats [verified on file 2026-12-05, Sunset Valley + 13 other worlds; Atlas docs/063 for the object list]:
@@ -212,6 +213,10 @@ const GAMEPLAY = new Set(['Sims3GameplaySystems', 'Sims3GameplayObjects', 'Sims3
 // --houseboats (lever 2, docs/370 §44, kCloudedHouseboats): a dock and its moored houseboat lot are one unit, so the Houseboat hull and
 // the Gangway are no pins and the houseboat-lot rule is lifted; a unit is born only whole (unitCap below)
 export const HB = { on: false };
+// --ownables (kCloudedOwnables, docs/370 §50): Vehicle / BikeRack / Crib replayed at page-in; a vehicle on an occupied home stays a
+// pin ('resident vehicle': its household reads its LotHome from other lots). Owner-elsewhere and preferred vehicles need a live game.
+export const OWN = { on: false };
+export const OWNABLES = ['Vehicle', 'BikeRack', 'Crib'];
 // --desim / --apartments (docs/370 §42/§48, kCloudedDesimStub): with the stub the occupied-home rule is lifted (the household is decided live);
 // with --apartments (needs --desim) an apartment lot also loses rule 16 and the four apartment pins (CloudedCore.AptUnitLifted)
 export const DS = { desim: false, apt: false };
@@ -220,6 +225,7 @@ export const aptLifted = (kind: string) => DS.desim && DS.apt && kind === 'apart
 const dropApt = (kind: string, pins: string[]) => aptLifted(kind) ? pins.filter(p => !APT_PINS.includes(p)) : pins;
 export function pinLifted(key: string, wbKnown: boolean, spawnerQuiet: boolean) {
   if (HB.on && (key === 'Houseboat' || key === 'Gangway')) return true;
+  if (OWN.on && OWNABLES.includes(key)) return true;
   return key === 'world builder data' ? wbKnown : ['Counter', 'Bed', 'TV', 'ParkingSpace', 'MooringPost', 'Mailbox', 'IPartOfCookingProcess', 'IDataDrivenObject', 'IArtPedestal',
     'StereoCommunity', 'BuffetTable', 'PoolBar', 'BarProfessional', 'VelvetRopes', 'TreasureChestEP10'].includes(key) || (key === 'ObjectSpawner' && spawnerQuiet);
 }
@@ -376,6 +382,7 @@ export function scanWorld(file: string, product: Map<bigint, string>, h: Hierarc
         if (!a !== !b) disagree.push(`${last(c)} classlist=${a ?? 'none'} hooks=${b ?? 'none'}`);
       }
       extraPins().forEach(x => hp.add(x));
+      if (OWN.on && occ && has('Vehicle')) hp.add('resident vehicle');
       hpins = dropApt(kind, [...hp]);
     }
     const uncovered = new Map<string, number>();
@@ -515,6 +522,9 @@ export function selfCheck() {
   assert.equal(aptLifted('apartment'), false); DS.desim = true; assert.equal(aptLifted('apartment'), false); DS.apt = true;
   assert.equal(aptLifted('apartment'), true); assert.equal(aptLifted('residential'), false);
   assert.deepEqual(dropApt('apartment', ['BuildableShell', 'TV']), ['TV']); assert.deepEqual(dropApt('community', ['BuildableShell']), ['BuildableShell']); DS.desim = DS.apt = false;
+  // --ownables: Vehicle / BikeRack / Crib lift only with the flag
+  assert.equal(pinLifted('Crib', true, true), false); OWN.on = true;
+  assert.equal(pinLifted('Crib', true, true), true); assert.equal(pinLifted('Vehicle', true, true), true); assert.equal(pinLifted('BuildableShell', true, true), false); OWN.on = false;
   const hk = new Hierarchy(), hadd = (src: string) => hk.add(parseClassFile(src, 'Sims3GameplayObjects')!);
   hadd('namespace N;\npublic class GameObject : ScriptObject\n{ public override void OnStartup() {} }');
   hadd('namespace N;\npublic class Plain : GameObject\n{');
@@ -573,9 +583,9 @@ export function calibrate(rows: LotRow[], logs: string[], outFile?: string) {
 // ---- main ---------------------------------------------------------------------------------------------------------
 if (import.meta.main) {
   const { values: a } = parseArgs({ options: { 'self-check': { type: 'boolean' }, game: { type: 'string' }, decomp: { type: 'string' }, seen: { type: 'string' },
-    out: { type: 'string' }, houseboats: { type: 'boolean' }, worlds: { type: 'string' }, atlas: { type: 'string' }, logs: { type: 'string' }, 'cal-out': { type: 'string' }, 'hooks-out': { type: 'string' }, 'disagree-out': { type: 'string' }, 'world-types': { type: 'boolean' }, lever3b: { type: 'boolean' }, desim: { type: 'boolean' }, apartments: { type: 'boolean' } } });
+    out: { type: 'string' }, houseboats: { type: 'boolean' }, worlds: { type: 'string' }, atlas: { type: 'string' }, logs: { type: 'string' }, 'cal-out': { type: 'string' }, 'hooks-out': { type: 'string' }, 'disagree-out': { type: 'string' }, ownables: { type: 'boolean' }, 'world-types': { type: 'boolean' }, lever3b: { type: 'boolean' }, desim: { type: 'boolean' }, apartments: { type: 'boolean' } } });
   if (a['self-check']) { selfCheck(); process.exit(0); }
-  HB.on = !!a.houseboats; DS.desim = !!a.desim; DS.apt = !!a.apartments;
+  HB.on = !!a.houseboats; OWN.on = !!a.ownables; DS.desim = !!a.desim; DS.apt = !!a.apartments;
   if (DS.apt && !DS.desim) throw new Error('--apartments needs --desim');
   const game = a.game ?? 'C:/Program Files (x86)/Steam/steamapps/common/The Sims 3';
   const decomp = a.decomp ?? join(ROOT, 'game-copy/decompiled');

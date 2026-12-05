@@ -207,6 +207,7 @@ namespace Ts3Fixes
                 // docs/370 §47 BuffetTable.PostLoadFixup runs once, inside CbReplayEpB (§48)
                 step = "EP-B fixups";
                 CbReplayEpB(lot);
+                CbOwnablesReplay(lot, ref step);
             }
             catch (Exception x) { DiagLine("cloudedborn: replay lot=0x" + id.ToString("X16") + " step " + step + " threw " + x.GetType().Name + ": " + x.Message); }
         }
@@ -330,6 +331,57 @@ namespace Ts3Fixes
                 }
             }
             catch (Exception x) { DiagLine("cloudedborn: replay lot=0x" + lot.LotId.ToString("X16") + " step " + step + " threw " + x.GetType().Name + ": " + x.Message); }
+        }
+
+        // docs/370 §50 (kCloudedOwnables lifts these pins at the mark): EA's three per-object world-start statics, on this lot's objects.
+        // Lots marked without the switch hold none of these objects, so the steps find nothing there.
+        delegate void CbVoidFn();   // the game mscorlib (2.0) has no plain Action
+        static void CbOwnablesReplay(Lot lot, ref string step)
+        {
+            // Vehicle.PostWorldLoadFixup: map tags of the occupants' household, fog/snow look (EP8), hover effect of a vehicle in use (EP11)
+            step = "Vehicle";
+            MethodInfo fog = typeof(Vehicle).GetMethod("OnStartupFogSnow", kCbAny), hover = typeof(Vehicle).GetMethod("CreateHoverEffectHelper", kCbAny);
+            bool ep8 = GameUtils.IsInstalled(ProductVersion.EP8), ep11 = GameUtils.IsInstalled(ProductVersion.EP11);
+            foreach (Vehicle v in Queries.GetObjects<Vehicle>())
+            {
+                if (v == null || v.LotCurrent != lot) continue;
+                foreach (Sims3.Gameplay.Actors.Sim sim in v.Occupants)
+                {
+                    if (sim == null || sim.MapTagManager == null || sim.Household == null) continue;
+                    foreach (Sims3.Gameplay.Actors.Sim a in sim.Household.AllActors)
+                        if (a != null && a.MapTagManager != null && a.MapTagManager.HasTag(sim))
+                        {
+                            if (a.MapTagManager.HasTag(v)) a.MapTagManager.RefreshTag(v); else a.MapTagManager.AddTag(v);
+                        }
+                }
+                // bound delegates, not Invoke: ts3fixes swaps CreateHoverEffectHelper (Batch582), and Invoke on a swapped method throws
+                if (ep8) ((CbVoidFn)Delegate.CreateDelegate(typeof(CbVoidFn), v, fog))();
+                if (ep11 && v.InUse) ((CbVoidFn)Delegate.CreateDelegate(typeof(CbVoidFn), v, hover))();
+            }
+            // BikeRack.PostWorldLoadFixup: each bike slot's contained bicycle becomes the reserved one
+            step = "BikeRack";
+            FieldInfo bikes = typeof(BikeRack).GetField("mReservedBikes", kCbAny), slots = typeof(BikeRack).GetField("kBikeSlots", kCbAny);
+            foreach (BikeRack r in Queries.GetObjects<BikeRack>())
+            {
+                if (r == null || r.LotCurrent != lot) continue;
+                Bicycle[] res = (Bicycle[])bikes.GetValue(r);
+                Slot[] sl = (Slot[])slots.GetValue(null);
+                for (int i = 0; i < sl.Length; i++) res[i] = r.GetContainedObject(sl[i]) as Bicycle;
+            }
+            // Crib.PostWorldLoad: a held stuffed animal that is gone (or no stuffed animal) is cleared, else parented again without fade
+            step = "Crib";
+            FieldInfo held = typeof(Crib).GetField("mContainedStuffedAnimal", kCbAny);
+            MethodInfo parent = typeof(Crib).GetMethod("ParentStuffedAnimal", kCbAny);
+            foreach (Crib c in Queries.GetObjects<Crib>())
+            {
+                if (c == null || c.LotCurrent != lot) continue;
+                ObjectGuid g = (ObjectGuid)held.GetValue(c);
+                if (g == ObjectGuid.InvalidObjectGuid) continue;
+                IScriptProxy p = Simulator.GetProxy(g);
+                IStuffedAnimal sa = p == null ? null : p.Target as IStuffedAnimal;
+                if (sa == null) held.SetValue(c, ObjectGuid.InvalidObjectGuid);
+                else parent.Invoke(c, new object[] { sa, false });
+            }
         }
 
         // WorldBuilderData.StartupBegin's per-lot steps, then (EA's HasData was true at the mark) the data readers between

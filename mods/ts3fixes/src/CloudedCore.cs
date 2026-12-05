@@ -106,17 +106,19 @@ namespace Ts3Fixes
             // §41.8: Potion, SculptingStation, SlidingBookcase are replayed per lot (RP below). Still PIN: TraitChip (the destroy
             // reads owner validity at world start, page-in can only read it now) and Wildflower (winter ends loaded flowers'
             // lifespan; a winter that fires while the lot is paged out never reaches its objects).
-            H3(kRulePin, "BikeRack", "BotShopRegister", "ClothingPedestal", "Crib",
+            H3(kRulePin, "BotShopRegister", "ClothingPedestal",
                 "DigitalFishTank", "ElevatorInterior", "FishTank", "HoloGraphicPlantObject",
                 "KeystonePanel", "MinorPetBirdLarge", "Scrap", "SeasonalLotMarker",
-                "TimePortal", "TraitChip", "TreasureSpawnPoint", "TubeElevator", "Urnstone",
-                "Vehicle", "Wildflower");
+                "TimePortal", "TraitChip", "TreasureSpawnPoint", "TubeElevator", "Urnstone", "Wildflower");
             // §48 [verified]: per-object statics replayed by CbReplayEpB on the paged lot's objects (bars and velvet ropes stay
             // pinned as IRoleGiver until the role-giver stub exists; their H3 part is covered here)
             H3(kRuleRp, "StereoCommunity", "BuffetTable", "PoolBar", "BarProfessional", "VelvetRopes");
             // §48 B1: TreasureChestEP10.StartUp only adds the household-select listener; CbReplayEpB resets the lot's chests when
             // the listener ran since the lot left the world (counted inside EA's handler, CbChestHooks)
             H3(kRuleRp, "TreasureChestEP10");
+            // docs/370 §50 [verified]: per-object statics on the lot's own objects (Vehicle.PostWorldLoadFixup, BikeRack.PostWorldLoadFixup,
+            // Crib.PostWorldLoad); CbOwnablesReplay replays them at page-in. Lifted only with kCloudedOwnables (OwnablesLift), else they pin.
+            H3(kRuleRp, "Vehicle", "BikeRack", "Crib");
             // §41.8 [verified]: the static acts on global alarms / statics / the active household, or is empty or shutdown-only; an
             // object that loads later needs nothing from it (WF). WeatherStone: the static works on the saved singleton only; the
             // stone itself is a kept spawn (§17, H6).
@@ -153,8 +155,25 @@ namespace Ts3Fixes
                 case "HorseJump": return true;   // §47 per-lot replay
                 case "StereoCommunity": case "BuffetTable": case "PoolBar": case "BarProfessional": case "VelvetRopes": case "TreasureChestEP10": return true;   // §48 CbReplayEpB (BuffetTable: §47)
                 case "ObjectSpawner": return spawnerQuiet;
+                case "Vehicle": case "BikeRack": case "Crib": return OwnablesLift;   // §50: replayed by CbOwnablesReplay
                 default: return false;
             }
+        }
+
+        // docs/370 §50 (kCloudedOwnables, default off): set by cloudedborn's mark. Off: Vehicle, BikeRack and Crib pin as before.
+        public static bool OwnablesLift;
+
+        // docs/370 §50 [verified reads]: a vehicle on a born lot is read from another lot only through a Sim's LotHome
+        // (Sim.GetOwnedAndUsableVehicle, SocialTest car/bike tests, Vehicle.IsOwnershipMeaningful) or a Sim's preferred / reserved
+        // vehicle. Those reads happen while the lot is out, so such a vehicle keeps its lot loaded (null = it may be born):
+        // resident = a household lives on the lot (its Sims read their LotHome from elsewhere); ownerElsewhere = the vehicle's
+        // owner lot is another lot; someonesPick = some Sim's preferred or reserved vehicle.
+        public static string OwnableHold(bool resident, bool ownerElsewhere, bool someonesPick)
+        {
+            if (resident) return "resident vehicle";
+            if (ownerElsewhere) return "vehicle owned elsewhere";
+            if (someonesPick) return "preferred vehicle";
+            return null;
         }
 
         // mark flag bits (CloudedNative.Mark flags; 2 vacant, 4 refill are taken): 8 = EA's world-start step ran with world-builder

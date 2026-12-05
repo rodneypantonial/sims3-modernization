@@ -1,5 +1,5 @@
 // Master holder matrix for clouded load (docs/370): joins two clouded-world-scan runs (today = no lever flags; levers = --houseboats
-// --world-types, plus the venue columns) into one row per lot and a holder family ranking.
+// --world-types [--ownables], plus the venue columns) into one row per lot and a holder family ranking.
 //   node tools/clouded-holders-matrix.ts --base base.csv --levers all.csv [--csv docs/data/clouded-holders-matrix-1205.csv] [--md docs/data/clouded-holders-matrix-1205.md]
 //   node tools/clouded-holders-matrix.ts --self-check
 // Offline facts only: the world files list NPC households (occupied homes), never the player's, so 'occupied' = NPC home here.
@@ -25,7 +25,10 @@ export const FAMILY: Record<string, [string, string, string]> = {
   'future world': ['future world (rule 12)', 'H8', 'lever 3b (Oasis Landing, §45)'],
   'future world: descendant home pick': ['future world residential: descendant home pick', 'H8', 'lever 3b (Oasis Landing, §45)'],
   'rabbit hole': ['rabbit hole', 'H7', 'native per-object skip (planned)'], 'role giver': ['role giver (IRoleGiver)', 'H7', 'native per-object skip (planned)'],
-  urnstone: ['urnstone (IUrnstone)', 'H7', 'native per-object skip (planned)'], Vehicle: ['vehicle', 'H7', NONE],
+  urnstone: ['urnstone (IUrnstone)', 'H7', 'native per-object skip (planned)'], Vehicle: ['vehicle', 'H3', 'kCloudedOwnables (docs/370 §50): replayed at page-in'],
+  'resident vehicle': ['vehicle of a resident household (read from other lots)', 'H7', 'native per-object keep (rh-roleskip; docs/370 §50)'],
+  BikeRack: ['pin class BikeRack', 'H3', 'kCloudedOwnables (docs/370 §50): replayed at page-in'], Crib: ['pin class Crib', 'H3', 'kCloudedOwnables (docs/370 §50): replayed at page-in'],
+  BuildableShell: ['pin class BuildableShell', 'H7', 'native per-object keep (rh-roleskip; docs/370 §50: Lot.BuildableShells read world-wide)'],
   ObjectSpawner: ['ObjectSpawner', 'H6', NONE], 'cause-effect spawner': ['cause-effect spawner (future worlds)', 'H6', NONE], 'time statue': ['time statue (future worlds)', 'H8', NONE], TimePortal: ['time portal', 'H8', NONE],
   TombRoomMarker: ['tomb room / apartment shell (rule 15)', 'H8', NONE],
   'tomb room or apartment shell': ['tomb room / apartment shell (rule 15)', 'H8', NONE],
@@ -88,7 +91,7 @@ if (import.meta.main) {
   const worlds = [...new Set(rows.map(r => r.world))].sort(), md: string[] = [];
   md.push('# Clouded holder matrix, 2026-12-05', '', 'One row per lot in `clouded-holders-matrix-1205.csv`. Offline scan (`tools/clouded-world-scan.ts`, joined by `tools/clouded-holders-matrix.ts`) over the 14 installed worlds',
     '(Riverview is not installed). **born today** = the hook classifier mark (gap E), no lever flags. **born with all levers** = `--houseboats` (lever 2) + `--world-types` (lever 3) + venue lift',
-    '(lever 1) + the de-sim stub (gap F) lifting the occupied-home rules. Pins that no lever touches still hold. [inferred] offline: pins come from class lists and the hook table, not from a game run;',
+    '(lever 1) + the de-sim stub (gap F) lifting the occupied-home rules + `--ownables` (kCloudedOwnables, docs/370 §50). Pins that no lever touches still hold. [inferred] offline: pins come from class lists and the hook table, not from a game run;',
     'the world files list NPC households only, so every occupied lot is an NPC home; household lots of a player save stay held by rule.', '',
     '## Per-world totals', '', '| world | lots | born today | born all levers | still held | NPC homes | held by pins |', '|---|---:|---:|---:|---:|---:|---:|');
   let tl = 0, tb = 0, ta = 0;
