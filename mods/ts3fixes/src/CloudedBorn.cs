@@ -795,7 +795,8 @@ namespace Ts3Fixes
         {
             sCbFreezeChecks = false;
             try { CtsTick(); } catch (Exception) { }   // §72: a changed statue holder pages in before the save (the reload takes the load's holders)
-            if (sCbChecks.Count == 0 || !CbLive()) { CbSaveSnapAfterFlush(travel); return; }
+            if (sCbChecks.Count == 0 || !CbLive()) CbSaveSnapAfterFlush(travel);   // nothing to drain: the §82 snapshot now
+            if (sCbChecks.Count == 0 || !CbLive()) return;
             int pending = sCbChecks.Count, frames = 0, forced = 0, swept = 0;
             sCbSaving = true;
             try
