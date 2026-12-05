@@ -14,7 +14,8 @@ namespace Ts3Fixes
 {
     // Clouded lever 3 (docs/370 §45; rules in CloudedWorldTypesCore.cs; switch kCloudedWorldTypes, default off, needs
     // kCloudedBorn). Replaces the blanket world-type refusals of the cloudedborn mark with per-hook rules:
-    // - future world: rule 12 only for residential lots (descendant home pick); cause-effect spawners and time statues pin;
+    // - future world: rule 12 only for residential lots without a pick record (lever 3b/3c: the row serves the pick); time
+    //   statues pin; cause-effect spawner lots page in before a dirty arrival pass (lever 3c, docs/370 §47);
     //   CauseEffectService.PostFutureWorldLoadProcess's per-lot steps replayed at page-in on lots still born when it ran;
     // - vacation: ObjectSpawner pin kept (first-arrival pre-spawn rolls are random), logged per lot by the mark;
     // - University: no blanket rule existed (verified), nothing changes.
@@ -30,8 +31,11 @@ namespace Ts3Fixes
         // lever 3b (docs/370 §46): descendant pick served for born lots, cause-effect dirty flag read at the mark
         static bool sCwtPickHooked;
         static bool? sCwtCeDirty;
-        // lot id -> { cost as EA's UpdateCachedCost computes it, 1 = World.LotIsEmpty false }, recorded at the mark
+        // lot id -> { cost as EA's UpdateCachedCost computes it, 1 = World.LotIsEmpty false }, recorded at the mark; written into
+        // the lot's skip-list row (CwtRow, lever 3c, docs/370 §47): the born load is a later game, the pick serves the row
         static readonly Dictionary<ulong, int[]> sCwtPick = new Dictionary<ulong, int[]>();
+        // lots holding a cause-effect spawner at the mark (row bit: a dirty arrival pass pages them in first)
+        static readonly Dictionary<ulong, bool> sCwtCeLots = new Dictionary<ulong, bool>();
         static int sCwtServed;
 
         static bool CwtOn() { return ShortcutOn("cloudedborn") && Instantiator.kCloudedWorldTypes; }
@@ -60,8 +64,14 @@ namespace Ts3Fixes
         // once per mark, before the lot loop: the dirty flag the arrival pass will read (nothing clears it in between)
         static void CwtMarkStart(bool future)
         {
-            sCwtPick.Clear();
+            sCwtPick.Clear(); sCwtCeLots.Clear();
             sCwtCeDirty = CwtFutureOn(future) ? CwtCeDirtyNow() : null;
+            if (CwtFutureOn(future))
+                foreach (ICauseEffectSpawner c in Queries.GetObjects<ICauseEffectSpawner>())
+                {
+                    IGameObject g = c as IGameObject;
+                    if (g != null && g.LotCurrent != null) sCwtCeLots[g.LotCurrent.LotId] = true;
+                }
             if (CwtFutureOn(future)) DiagLine("cloudedworldtypes: mark ce-dirty=" + (sCwtCeDirty.HasValue ? sCwtCeDirty.Value.ToString() : "unread") + " pick-hook=" + sCwtPickHooked);
         }
 
@@ -86,6 +96,18 @@ namespace Ts3Fixes
 
         static bool CwtFutureOn(bool future) { return CloudedWorldTypes.FutureOn(future, CwtOn(), sCwtHooked); }
 
+        // the lever's bits of one marked lot's skip-list row (0 off a future world or with the lever off)
+        static uint CwtRow(bool future, ulong id)
+        {
+            if (!CwtFutureOn(future)) return 0;
+            int[] rec;
+            if (!sCwtPick.TryGetValue(id, out rec)) rec = null;
+            return CloudedWorldTypes.Row(sCwtCeLots.ContainsKey(id), sCwtPickHooked && rec != null, rec != null ? rec[0] : -1, rec != null && rec[1] != 0);
+        }
+        static uint CwtRowOf(ulong id) { return CloudedNative.Expect(Lo(id), Hi(id), 3); }
+        // the live scan's rule 12: a born residential lot stays cloudable only when its row carries the pick record
+        static bool CwtLivePickServed(ulong id) { return sCwtPickHooked && CloudedWorldTypes.RowPick(CwtRowOf(id)); }
+
         // the mark's rule 12 for one lot (false = the lot is not refused for being on a future world)
         static bool CwtFutureRefuses(bool future, Lot lot)
         {
@@ -104,7 +126,7 @@ namespace Ts3Fixes
         static bool sCwtMarkFuture;
         static string CwtPin(GameObject g)
         {
-            return CloudedWorldTypes.Pin(sCwtMarkFuture, g is ICauseEffectSpawner, g is ITimeStatue, sCwtCeDirty);
+            return CloudedWorldTypes.Pin(sCwtMarkFuture, g is ITimeStatue);
         }
 
         // page-in, after the world-start replay (EA runs the arrival pass after every post-world initializer)
@@ -150,8 +172,6 @@ namespace Ts3Fixes
                 {
                     if (CwtOn())
                     {
-                        sCwtBornAtPass.Clear();
-                        for (int i = 0; i < CloudedNative.Count(); i++) sCwtBornAtPass[CloudedNative.Id(i)] = true;
                         FieldInfo f = typeof(CauseEffectService).GetField("sPersistableData", BindingFlags.Static | BindingFlags.NonPublic);
                         object pd = f == null ? null : f.GetValue(null);
                         FieldInfo d = pd == null ? null : pd.GetType().GetField("WorldStateDirty");
@@ -161,6 +181,15 @@ namespace Ts3Fixes
                             bool dys = ((CauseEffectService)(object)this).GetCurrentCauseEffectWorldState() == CauseEffectWorldState.kDystopiaState;
                             pass = !dirty ? 0 : dys ? 2 : 1;
                         }
+                        // lever 3c: EA's spawner clear + repopulate runs on live objects only (CloudedWorldTypes.PassPageIn)
+                        List<ulong> ids = new List<ulong>();
+                        for (int i = 0; i < CloudedNative.Count(); i++) ids.Add(CloudedNative.Id(i));
+                        int paged = 0;
+                        foreach (ulong id in ids)
+                            if (CloudedWorldTypes.PassPageIn(pass != 0, CwtRowOf(id))) { CbPageIn(id, "cause-effect pass"); paged++; }
+                        if (paged > 0) DiagLine("cloudedworldtypes: pass paged-in=" + paged + " (spawner lots or rows without lever bits, dirty=" + (pass != 0) + ")");
+                        sCwtBornAtPass.Clear();
+                        for (int i = 0; i < CloudedNative.Count(); i++) sCwtBornAtPass[CloudedNative.Id(i)] = true;
                         // shortcut: dirty unread (EA field renamed) = no replay, logged; born lots then miss EA's cleanup pass.
                         // Upgrade to a mark-time refusal if this line is ever seen.
                         if (pass < 0) DiagLine("cloudedworldtypes: arrival pass state unknown, no replay");
@@ -178,7 +207,7 @@ namespace Ts3Fixes
             // The picked lot pages in at Lot.MoveOut (an NPC household moved out first) or Lot.MoveIn, before EA touches it.
             public void PickHook()
             {
-                if (!CwtOn() || !sCwtPickHooked || sCwtPick.Count == 0 || CbCount() <= 0) { PickOrig(); return; }
+                if (!CwtOn() || !sCwtPickHooked || CbCount() <= 0) { PickOrig(); return; }
                 List<Lot>[] lists = { new List<Lot>(), new List<Lot>(), new List<Lot>(), new List<Lot>() };
                 string[] names = { "mAvailableUltraPoorLots", "mAvailablePoorLots", "mAvailableMiddleLots", "mAvailableRichLots" };
                 try
@@ -186,22 +215,26 @@ namespace Ts3Fixes
                     Type ft = typeof(FutureDescendantService);
                     const BindingFlags st = BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.Public;
                     int[] thr = (int[])ft.GetField("kHouseholdWorthUiThresholds", st).GetValue(null), idx = (int[])ft.GetField("kHouseholdWorthUiIndices", st).GetValue(null);
-                    int served = 0;
+                    int served = 0, paged = 0;
                     foreach (Lot lot in LotManager.AllLots)
                     {
                         if (lot.LotType != LotType.Residential || lot.LotId == ulong.MaxValue) continue;
-                        int[] rec;
-                        bool serve = CloudedWorldTypes.PickServed(CbIndex(lot.LotId) >= 0, sCwtPick.TryGetValue(lot.LotId, out rec));
-                        bool notEmpty = serve ? rec[1] != 0 : !World.LotIsEmpty(lot.LotId);
-                        if (!notEmpty || (lot.Household != null && lot.Household.IsFutureDescendantHousehold) || lot.ResidentialLotSubType != ResidentialLotSubType.kResidentialUndefined) continue;
+                        if ((lot.Household != null && lot.Household.IsFutureDescendantHousehold) || lot.ResidentialLotSubType != ResidentialLotSubType.kResidentialUndefined) continue;
+                        bool born = CbIndex(lot.LotId) >= 0;
+                        uint row = born ? CwtRowOf(lot.LotId) : 0u;
+                        bool serve = CloudedWorldTypes.PickServed(born, CloudedWorldTypes.RowPick(row));
+                        // born without a record (older mark, refused live but not yet filled): page in, then EA's live reads
+                        if (born && !serve) { CbPageIn(lot.LotId, "descendant pick: no record"); paged++; }
+                        bool notEmpty = serve ? CloudedWorldTypes.RowNotEmpty(row) : !World.LotIsEmpty(lot.LotId);
+                        if (!notEmpty) continue;
                         int cost;
-                        if (serve) { object sd = sCwtSaved.GetValue(lot); CwtCostField(sd).SetValue(sd, rec[0]); cost = rec[0]; served++; }
+                        if (serve) { cost = CloudedWorldTypes.RowCost(row); object sd = sCwtSaved.GetValue(lot); CwtCostField(sd).SetValue(sd, cost); served++; }
                         else { lot.UpdateCachedCost(); cost = lot.Cost; }
                         lists[CloudedWorldTypes.Bucket(cost, thr, idx)].Add(lot);
                     }
                     for (int i = 0; i < 4; i++) ft.GetField(names[i], BindingFlags.Instance | BindingFlags.NonPublic).SetValue(this, lists[i]);
                     sCwtServed += served;
-                    DiagLine("cloudedworldtypes: descendant pick served=" + served + " lists=" + lists[0].Count + "/" + lists[1].Count + "/" + lists[2].Count + "/" + lists[3].Count);
+                    DiagLine("cloudedworldtypes: descendant pick served=" + served + " paged-in=" + paged + " lists=" + lists[0].Count + "/" + lists[1].Count + "/" + lists[2].Count + "/" + lists[3].Count);
                 }
                 catch (Exception x) { DiagLine("cloudedworldtypes: descendant pick threw " + x.GetType().Name + ", born residential lots page in"); CwtPickFallback(); PickOrig(); }
             }
@@ -211,7 +244,9 @@ namespace Ts3Fixes
         // fallback when the served pick cannot run: page every born recorded lot in first, then EA's own loop is exact
         static void CwtPickFallback()
         {
-            foreach (ulong id in new List<ulong>(sCwtPick.Keys)) if (CbIndex(id) >= 0) CbPageIn(id, "descendant pick fallback");
+            List<ulong> ids = new List<ulong>();
+            for (int i = 0; i < CloudedNative.Count(); i++) ids.Add(CloudedNative.Id(i));
+            foreach (ulong id in ids) { Lot lot = LotManager.GetLot(id); if (lot != null && lot.LotType == LotType.Residential) CbPageIn(id, "descendant pick fallback"); }
         }
     }
 }

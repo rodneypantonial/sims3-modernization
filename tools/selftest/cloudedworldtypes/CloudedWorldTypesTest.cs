@@ -24,9 +24,18 @@ static class CloudedWorldTypesTest
         Check(CloudedWorldTypes.Bucket(39999, thr, idx) == 0 && CloudedWorldTypes.Bucket(40000, thr, idx) == 1, "bucket ultra/poor edge");
         Check(CloudedWorldTypes.Bucket(119999, thr, idx) == 1 && CloudedWorldTypes.Bucket(120000, thr, idx) == 2, "bucket poor/middle edge");
         Check(CloudedWorldTypes.Bucket(399999, thr, idx) == 2 && CloudedWorldTypes.Bucket(400000, thr, idx) == 3, "bucket middle/rich edge");
-        // cause-effect spawner: pinned when the pass will repopulate (dirty) or the flag is unread; clean = no pin
-        Check(CloudedWorldTypes.Pin(true, true, false, false) == null, "clean world state lifts the spawner pin");
-        Check(CloudedWorldTypes.Pin(true, true, false, null) == CloudedWorldTypes.kPinCauseEffect, "unread dirty flag pins");
+        // lever 3c rows (docs/370 §47): the pick record and the spawner bit survive in the skip-list row
+        uint row = CloudedWorldTypes.Row(true, true, 123456, true);
+        Check(CloudedWorldTypes.RowPick(row) && CloudedWorldTypes.RowCost(row) == 123456 && CloudedWorldTypes.RowNotEmpty(row), "row keeps cost + not-empty");
+        Check(!CloudedWorldTypes.RowNotEmpty(CloudedWorldTypes.Row(false, true, 5, false)) && CloudedWorldTypes.RowPick(CloudedWorldTypes.Row(false, true, 0, false)), "empty lot recorded, cost 0 kept");
+        Check(!CloudedWorldTypes.RowPick(CloudedWorldTypes.Row(false, true, CloudedWorldTypes.kRowCostMax + 1, true)) && !CloudedWorldTypes.RowPick(CloudedWorldTypes.Row(false, true, -1, true)), "cost out of range: no record");
+        Check(!CloudedWorldTypes.RowPick(CloudedWorldTypes.Row(true, false, 10, true)) && !CloudedWorldTypes.RowPick(~0u) && !CloudedWorldTypes.RowPick(2u), "no record / no row / old row");
+        Check((CloudedWorldTypes.Row(false, true, CloudedWorldTypes.kRowCostMax, true) & 0x5u) == 0, "row never sets native-owned bits (foreign 1, refill 4)");
+        // dirty pass: spawner lots and rows without the lever's bits page in first; clean pass never
+        Check(CloudedWorldTypes.PassPageIn(true, CloudedWorldTypes.Row(true, false, 0, false)), "dirty pages a spawner lot in");
+        Check(!CloudedWorldTypes.PassPageIn(true, CloudedWorldTypes.Row(false, true, 10, true)), "dirty leaves a plain lever row born");
+        Check(CloudedWorldTypes.PassPageIn(true, 2u) && CloudedWorldTypes.PassPageIn(true, ~0u), "dirty pages an old or missing row in");
+        Check(!CloudedWorldTypes.PassPageIn(false, CloudedWorldTypes.Row(true, false, 0, false)) && !CloudedWorldTypes.PassPageIn(false, 2u), "clean pass pages nothing in");
 
         // spawner quiet: vacation always pinned (first-arrival rolls); future only with the lever; warnings always pinned
         Check(CloudedWorldTypes.SpawnerQuiet(false, false, false, false, false), "home world quiet");
@@ -36,11 +45,10 @@ static class CloudedWorldTypesTest
         Check(CloudedWorldTypes.SpawnerQuiet(true, false, false, true, true), "future quiet with the lever");
         Check(!CloudedWorldTypes.SpawnerQuiet(true, false, true, true, true), "warnings pin");
 
-        // pins on a future world with the lever
-        Check(CloudedWorldTypes.Pin(true, true, false, true) == CloudedWorldTypes.kPinCauseEffect, "cause-effect spawner pins");
-        Check(CloudedWorldTypes.Pin(true, false, true, true) == CloudedWorldTypes.kPinTimeStatue, "time statue pins");
-        Check(CloudedWorldTypes.Pin(true, false, false, true) == null, "plain object no pin");
-        Check(CloudedWorldTypes.Pin(false, true, true, true) == null, "no lever pin off future / lever off");
+        // pins on a future world with the lever: the time statue only
+        Check(CloudedWorldTypes.Pin(true, true) == CloudedWorldTypes.kPinTimeStatue, "time statue pins");
+        Check(CloudedWorldTypes.Pin(true, false) == null, "plain object or spawner no pin");
+        Check(CloudedWorldTypes.Pin(false, true) == null, "no lever pin off future / lever off");
 
         // arrival-pass replay
         Check(CloudedWorldTypes.Replay(-1, true) == 0, "pass not run: no replay");

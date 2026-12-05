@@ -7,7 +7,6 @@ namespace Ts3Fixes
     public static class CloudedWorldTypes
     {
         public const string kWhyDescendant = "future world: descendant home pick reads lot cost and emptiness";
-        public const string kPinCauseEffect = "cause-effect spawner (future arrival repopulates at random)";
         public const string kPinTimeStatue = "time statue (future arrival builds it from a Sim, buffs the Sim)";
 
         public static bool FutureOn(bool future, bool on, bool hooked) { return future && on && hooked; }
@@ -45,16 +44,36 @@ namespace Ts3Fixes
             return !vacation && !warnings && (!future || FutureOn(future, on, hooked));
         }
 
-        // the pin the lever adds for one object on a future world (null = none). ceDirty: CauseEffectService's
-        // WorldStateDirty read at the mark (null = unread). The arrival pass touches spawners only when dirty, and a dirty
-        // state always differs from the previous one (SetCurrentCauseEffectWorldState returns on equal), so dirty = clear +
-        // random repopulate (pin) and clean = no spawner step at all (no pin, exact). Unread pins.
-        public static string Pin(bool futureOn, bool ceSpawner, bool timeStatue, bool? ceDirty)
+        // the pin the lever adds for one object on a future world (null = none). Cause-effect spawners no longer pin (lever
+        // 3c, docs/370 §47): the arrival pass touches them only when WorldStateDirty, and the pass hook then pages their
+        // born lots in before EA's body (PassPageIn), so EA's own clear + random repopulate runs on live objects. The time
+        // statue pins: BuildTimeStatues finds statues with Queries.GetObjects every arrival and buffs the record holder,
+        // who may be a played Sim; the exact path is the per-object skip (statue kept loaded), not a lot page-in.
+        public static string Pin(bool futureOn, bool timeStatue)
         {
-            if (!futureOn) return null;
-            if (ceSpawner && ceDirty != false) return kPinCauseEffect;
-            if (timeStatue) return kPinTimeStatue;
-            return null;
+            return futureOn && timeStatue ? kPinTimeStatue : null;
+        }
+
+        // Skip-list row bits ts3fixes owns (native keeps every flag bit but foreign 1 / refill 4, docs/370 §47). A future-world
+        // row written with the lever carries kRowCwt; kRowPick = the descendant pick record (cost in bits 8..31, kRowNotEmpty =
+        // !World.LotIsEmpty at the mark); kRowCeSpawner = the lot holds a cause-effect spawner. The record outlives the mark
+        // session (the born load is a later game): the pick serves it from the row, not from memory.
+        public const uint kRowCwt = 0x10, kRowPick = 0x20, kRowNotEmpty = 0x40, kRowCeSpawner = 0x80;
+        public const int kRowCostMax = 0xFFFFFF;
+        public static uint Row(bool ceSpawner, bool recorded, int cost, bool notEmpty)
+        {
+            uint r = kRowCwt | (ceSpawner ? kRowCeSpawner : 0u);
+            if (!recorded || cost < 0 || cost > kRowCostMax) return r;   // no record: the lot stays refused (FutureRefuses)
+            return r | kRowPick | (notEmpty ? kRowNotEmpty : 0u) | ((uint)cost << 8);
+        }
+        public static bool RowPick(uint row) { return row != ~0u && (row & kRowPick) != 0; }
+        public static int RowCost(uint row) { return (int)(row >> 8); }
+        public static bool RowNotEmpty(uint row) { return (row & kRowNotEmpty) != 0; }
+        // a dirty arrival pass (clear + repopulate spawners, meteor dispose, CleanUpForMoving) runs on live objects only: a
+        // born lot with a spawner, or a row without the lever's bits (mark by an older build or native), pages in first
+        public static bool PassPageIn(bool dirty, uint row)
+        {
+            return dirty && (row == ~0u || (row & kRowCwt) == 0 || (row & kRowCeSpawner) != 0);
         }
 
         // CauseEffectService's arrival pass, replayed on one born lot at page-in. pass: -1 not run yet, 0 ran without a

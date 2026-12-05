@@ -189,7 +189,7 @@ namespace Ts3Fixes
                     if (CloudedCore.WorldContentOnly(count, CbEnsureObjects(lot).Count, CbPonds(lot).Count)) { ensureOnly++; continue; }
                     // recorded without the random fruit (docs/370 §16): the check compares what every vanilla load gives
                     CbLotState st = CbState(lot, lot.LotId);
-                    if (CloudedNative.Mark(1, Lo(lot.LotId), Hi(lot.LotId), (uint)st.Count, st.Census, st.Worth, (vacant ? 2u : 0u) | wbFlag) > 0)
+                    if (CloudedNative.Mark(1, Lo(lot.LotId), Hi(lot.LotId), (uint)st.Count, st.Census, st.Worth, (vacant ? 2u : 0u) | wbFlag | CwtRow(future, lot.LotId)) > 0)
                     {
                         added++;
                         sCbMarkClasses[lot.LotId] = st.Classes; sCbMarkLv[lot.LotId] = st.Lv;
@@ -645,7 +645,7 @@ namespace Ts3Fixes
                 try
                 {
                     if (lot == null) continue;   // gone from the world: nothing to fill (native logs it)
-                    CldFacts(f, lot, hh, active, cam, sims, refs, refsKnown, CloudedWorldTypes.FutureRefuses(future, CwtOn(), sCwtHooked, lot.IsResidentialLot, sCwtPickHooked && sCwtPick.ContainsKey(lot.LotId)));
+                    CldFacts(f, lot, hh, active, cam, sims, refs, refsKnown, CloudedWorldTypes.FutureRefuses(future, CwtOn(), sCwtHooked, lot.IsResidentialLot, CwtLivePickServed(lot.LotId)));
                     if (f.HouseholdKnown == CloudedCore.kYes) CldScriptFact(f, lot, scriptRefs, scriptKnown);
                     // the lot's contents were judged by the mark; live, only who is near it or needs it can change the answer
                     f.Objects = (int)CloudedNative.Expect(Lo(id), Hi(id), 0); f.ObjectsScanned = CloudedCore.kYes; f.PinnedObject = null;

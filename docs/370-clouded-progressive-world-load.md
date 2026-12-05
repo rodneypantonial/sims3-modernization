@@ -1490,3 +1490,56 @@ rules keep loaded; a born lot never holds a played household, so `MoveOut` on it
 
 **Open:** queue `clouded-lever3b-1205` not written (handoff `docs/handoff/lever3b-1205.md`); the harness has `travel_future`
 (`TravelHandlers.cs`) so no new op is needed. Next holders by lots: Vehicle and BikeRack on NPC homes, role givers, rabbit holes.
+
+## 47. Lever 3c: the pick record survives to the born game; spawner lots page in before a dirty pass (2026-12-05, static, built, not run)
+
+Branch `gaps/lever3-worldtypes-1205`. Same switch `kCloudedWorldTypes` (default off). Builds `native.clouded-lever3c-1205` (row bits)
++ `ts3fixes.clouded-lever3c-1205` (`--on kCloudedBorn,kCloudedVacant,kCloudedWorldTypes,kCloudedDesimStub`). Queue
+`clouded-lever3b-1205` (not armed). Ledger V-660-25, I-660-32, I-660-33.
+
+**Bug found in lever 3b (V-660-25):** the pick record lived in the mark session's memory and was cleared at world quit, but the
+mark only runs on a first-visit load with no skip list, so the born load is always a later game. At a real born arrival the pick
+hook fell through to EA's loop and born residential lots read empty: they dropped out of the descendant pick. The live scan also
+refused them (no record), so they paged in a second later anyway.
+
+**Fix:** the record rides in the lot's skip-list row. Native now keeps every flag bit the managed mark passes except the two it owns
+(foreign 1, refill 4); before it kept only vacant 2 and world-builder 8. Row bits (`CloudedWorldTypesCore`): `kRowCwt` 0x10 (row
+written with the lever), `kRowPick` 0x20 (pick recorded), `kRowNotEmpty` 0x40, `kRowCeSpawner` 0x80, cost in bits 8..31 (above
+16,777,215 = no record, lot stays refused).
+
+| Step | Lever 3c |
+|---|---|
+| Mark | `CwtRow` adds the bits to each future-world row: pick record from EA's own `UpdateCachedCost` + `LotIsEmpty`, spawner bit from `Queries.GetObjects<ICauseEffectSpawner>` |
+| Live scan rule 12 | reads the row (`CwtLivePickServed`), not memory |
+| Descendant pick | a born lot with `kRowPick` is served from its row; a born lot without one (older mark or native) pages in first and is read live (`paged-in=` on the diag line). The picked lot pages in at `MoveOut` / `MoveIn` as before |
+| Arrival pass | when `WorldStateDirty` (or unread), every born lot with `kRowCeSpawner` or without `kRowCwt` pages in before EA's body, so EA clears and repopulates live spawners (I-660-33). The born set for the per-lot replay is taken after those page-ins |
+| Cause-effect spawner pin | gone (the pass page-in covers it, whatever the save's world state) |
+
+Older native (mask 2 \| 8): rows lose the bits, so born residential lots page in at the pick, and spawner lots page in on a dirty
+pass. That is exact, with no gain.
+
+**Cost between mark and pick (I-660-32):** EA's pick (`GameStates.cs:2655`) runs before the cause-effect pass, and the only step
+between the last post-world initializer and the pick works on the travel house. `UpdateCachedCost` is native lot worth, which
+includes the world-start random fruit (§16) and subtracts parked non-owner vehicles. So the served cost is one vanilla sample, not
+the same roll. It differs only when a lot's fruit value crosses a wealth bucket edge. Rodney decides (same call as §16 fruit).
+
+**Time statue: pin kept, exact path chosen.** `BuildTimeStatues` runs on every arrival. It finds statues with
+`Queries.GetObjects<ITimeStatue>` and buffs the record holder, who may be a played Sim.
+- Paging the lot in at the pass is exact, but it frees nothing: the lot would page in at every arrival.
+- The exact path is the per-object skip (branch `gaps/rh-roleskip-1205`): the statue stays loaded, the rest of the lot is born, and EA's pass sees the live statue.
+- Not built here, because it depends on that branch. Oasis Landing has 1 such lot.
+
+**Future-only pins without an owner** (static read, `CloudedCore` `sPinClasses` + H3 `kRulePin`; EA file:line in the decompiled
+1.67 scripts, not in the repo):
+
+| Class | EA world-start step | Cross-lot reader | Exact fix (designed, not built) | Now |
+|---|---|---|---|---|
+| `TubeElevator` | `PostWorldInit` (`TubeElevator.cs:573`) runs only when `IsNewGame` (a born load is one): `UpdateTubeElevatorsOnLot` per lot (shaft geometry + `TubePortal.AddTubeElevatorPortals`) | routing reads portals; no static list [verified] | replay `UpdateTubeElevatorsOnLot(lot)` at page-in (EA's own hand-placement call, `:614`); idempotent [inferred] | pin |
+| `HoloGraphicPlantObject` | static `PostLoadFixup` destroys a plant with no parent (orphan prune) | none; partner pedestal on the same lot [verified] | add it to the H3 WHOLE rule (orphan prune, same-lot partner), which needs the pedestal to always be created with the plant [inferred] | pin |
+| `StereoCommunity` | `PostWorldInit` (`StereoCommunity.cs:404`): stop timers, on/off hours from the lot's hours of operation, start timers, auto on/off | none; per-lot readers [verified]; station name from world-builder data, already replayed (flag 8) | replay the per-stereo body at page-in (idempotent: stops timers first) [verified] | pin |
+
+All three are per-lot state with no cross-lot reader, so each is a small replay package. They stay pins until a replay is built and
+passes a run. Order by lots freed: the offline scan did not split which of the 51 refused Oasis Landing lots these pins hold alone.
+
+**Offline count** (Oasis Landing, `--lever3b --desim --atlas`, 2026-12-05): 12 born + 2 venue?, 51 no. This is unchanged from §46:
+the scan already treated spawners as lifted, and the fix makes that true at a real born load.

@@ -27,3 +27,18 @@ Branch `gaps/lever3-worldtypes-1205`, worktree `.claude/worktrees/lever3-worldty
 3. Next holders (offline): Vehicle / BikeRack on NPC homes, role givers, rabbit holes (11), purchasable venues (8); time statue exact
    path (buff at the pass from the mark's statue type, `BuildStatue` at page-in).
 4. Ledger: I-660-32 (cost equal between mark and pick: nothing touches a born lot in between) to docs/51 via the registry tool.
+
+## Lever 3c (2026-12-05, second agent): done
+- Bug fixed: the pick record never reached the born game (V-660-25). It now lives in the skip-list row bits (docs/370 §47). Native
+  mask change in `clouded.cpp` (`CL_NATIVE_ONLY`), with a selftest row.
+- Spawner lots page in before a dirty pass, so the spawner pin is gone. The time statue pin is kept, and its exact path is the
+  per-object skip (`gaps/rh-roleskip-1205`). The TubeElevator / HoloGraphicPlantObject / StereoCommunity replays are designed in
+  §47, and their pins are kept.
+- Builds `native.clouded-lever3c-1205` + `ts3fixes.clouded-lever3c-1205` are staged in game-copy. The queue
+  `clouded-lever3b-1205` (repro `clouded-lever3c-ol`) is not armed.
+
+## Left
+1. Arm `clouded-lever3b-1205` (two portal trips, ~60-120 min). On FAIL use `clouded-digest.ts` and `ts3-fail-triage`.
+2. Build the StereoCommunity replay first (verified idempotent), then TubeElevator, then the HoloGraphicPlantObject WHOLE rule.
+3. The docs/51 merge left the desim rows I-660-29/30 under the §951 table, with ids that clash with the §45 rows. Renumber them at
+   the merge.

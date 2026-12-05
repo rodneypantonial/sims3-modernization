@@ -28,7 +28,10 @@ const pick = glue.slice(glue.indexOf('public void PickHook()'), glue.indexOf('pu
 if (!pick.includes('lot.Household.IsFutureDescendantHousehold') || !pick.includes('ResidentialLotSubType.kResidentialUndefined') || !pick.includes('lot.UpdateCachedCost();') || !pick.includes('CbIndex(lot.LotId) >= 0')) fail('pick copy must keep EA filters and read live lots live');
 if (!glue.includes('cc.SetValue(sd, keep);')) fail('mark must restore the cached cost it computed');
 if (!born.includes('CldFacts(f, lot, null, active, cam, sims, refs, refsKnown, CwtFutureRefuses(future, lot))')) fail('mark rule 12 not per lot');
-if (!born.includes('CloudedWorldTypes.FutureRefuses(future, CwtOn(), sCwtHooked, lot.IsResidentialLot, sCwtPickHooked && sCwtPick.ContainsKey(lot.LotId))')) fail('live scan rule 12 differs from the mark (would page every future lot in)');
+if (!born.includes('CloudedWorldTypes.FutureRefuses(future, CwtOn(), sCwtHooked, lot.IsResidentialLot, CwtLivePickServed(lot.LotId))')) fail('live scan rule 12 must read the row record (would page every future lot in)');
+if (!born.includes('| wbFlag | CwtRow(future, lot.LotId)) > 0)')) fail('mark row must carry the lever bits (pick record, spawner)');
+if (!(glue.indexOf('PassPageIn(pass != 0') < glue.lastIndexOf('sCwtBornAtPass.Clear();'))) fail('spawner lots page in before the born set is taken');
+if (!pick.includes('CloudedWorldTypes.RowPick(row)') || pick.includes('sCwtPick.')) fail('pick must serve the persisted row, not mark-session memory');
 if (!born.includes('CbWorldStartReplay(lot, k.Flags); CwtReplay(lot);')) fail('arrival-pass replay must follow the world-start replay');
 if (!born.includes('ApplyCloudedWorldTypes();')) fail('hook not applied');
 if (!cen.includes('string cwt = CwtPin(g);')) fail('mark pin must ask CwtPin first');
@@ -44,8 +47,12 @@ const core = readFileSync(join(SRC, 'CloudedWorldTypesCore.cs'), 'utf8');
 const mutants: [string, string, string][] = [
   ['residential lifted without the pick hook', 'return !FutureOn(future, on, hooked) || (residential && !pickServed);', 'return !FutureOn(future, on, hooked);'],
   ['residential kept with the pick hook', '(residential && !pickServed)', 'residential'],
-  ['dirty spawner lifted', 'if (ceSpawner && ceDirty != false) return kPinCauseEffect;', 'if (ceSpawner && ceDirty == null) return kPinCauseEffect;'],
-  ['unread dirty lifts', 'if (ceSpawner && ceDirty != false) return kPinCauseEffect;', 'if (ceSpawner && ceDirty == true) return kPinCauseEffect;'],
+  ['statue lifted', 'return futureOn && timeStatue ? kPinTimeStatue : null;', 'return null;'],
+  ['row cost range unchecked', 'if (!recorded || cost < 0 || cost > kRowCostMax) return r;', 'if (!recorded) return r;'],
+  ['row drops not-empty', '(notEmpty ? kRowNotEmpty : 0u)', '0u'],
+  ['dirty pass leaves spawner lots born', '|| (row & kRowCeSpawner) != 0);', ');'],
+  ['dirty pass trusts old rows', '(row == ~0u || (row & kRowCwt) == 0 ||', '('],
+  ['clean pass pages in', 'return dirty && (row', 'return (row'],
   ['bucket off by one', 'if (cost < thr[idx[2]]) return 1;', 'if (cost <= thr[idx[2]]) return 1;'],
   ['vacation quiet', 'return !vacation && !warnings &&', 'return !warnings &&'],
   ['future quiet without lever', '(!future || FutureOn(future, on, hooked))', 'true'],
