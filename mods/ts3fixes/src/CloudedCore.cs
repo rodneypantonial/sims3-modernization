@@ -22,7 +22,8 @@ namespace Ts3Fixes
         // 9 (2026-12-05): HiddenNow (native-only objects counted as they are now, never above the page-in count)
         // 11 (2026-12-05): UntaggedVenue rule (docs/370 §43.4)
         // 12 (2026-12-05): Decide / AllReasons venuesLater (lever 1, §43): rule 14 lifted for tagged non-resort venues; Resort fact
-        public const int kApiVersion = 12;
+        // 13 (2026-12-05): B3 stored venue type (kFlagVenueShift / CountedVenueType, docs/370 §47)
+        public const int kApiVersion = 13;
 
         public const int kNo = 0, kYes = 1, kUnknown = -1;
 
@@ -144,6 +145,36 @@ namespace Ts3Fixes
         // mark flag bits (CloudedNative.Mark flags; 2 vacant, 4 refill are taken): 8 = EA's world-start step ran with world-builder
         // data (WorldBuilderData.HasData), so a page-in replays LoadWorldBuilderData on the lot
         public const uint kFlagWbData = 8;
+        // docs/370 §47 B3: bits 16-23 = the counted MetaAutonomyType of an untagged venue lot (0 = none), stored at the mark when
+        // CountedVenueType over EA's own counters equals EA's world-load result; the born load sets it in place of the 0-object count
+        public const int kFlagVenueShift = 16;
+        public const uint kFlagVenueMask = 0xFF0000;
+        public static int StoredVenue(uint flags) { return (int)((flags & kFlagVenueMask) >> kFlagVenueShift); }
+
+        // MetaAutonomyType ordinals EA's untagged count can give (Lot.MetaAutonomyType enum order, checked live before use)
+        public const int kMtBigPark = 2, kMtSmallPark = 3, kMtPool = 4, kMtGraveyard = 5, kMtLibrary = 6, kMtGym = 7, kMtArtGallery = 8,
+            kMtFishing = 9, kMtBeach = 10, kMtMiscExpecting = 11, kMtMiscEmpty = 12;
+        // counts: EA's Lot.CountObjects of each kind (kC*); thr: EA's Lot.kNum* tunables (kT*)
+        public const int kCPark = 0, kCGraveyard = 1, kCMausoleum = 2, kCGym = 3, kCBookshelf = 4, kCArt = 5, kCPools = 6, kCBeach = 7,
+            kCFishing = 8, kCRabbitHole = 9, kCJobRabbitHole = 10, kCCount = 11;
+        public const int kTGraveyard = 0, kTMausoleum = 1, kTGym = 2, kTLibrary = 3, kTArt = 4, kTPool = 5, kTBeach = 6, kTPark = 7,
+            kTFishing = 8, kTBigPark = 9, kTCount = 10;
+        // EA's rule for a non-residential lot with sub type kCommercialUndefined (Lot.UpdateCommercialMetaAutonomyType, first match
+        // wins); kCJobRabbitHole = school + police + business + criminal + science lab + military base rabbit holes
+        public static int CountedVenueType(long[] c, long[] t)
+        {
+            if (c == null || t == null || c.Length < kCCount || t.Length < kTCount) return -1;
+            if (c[kCGraveyard] >= t[kTGraveyard] || c[kCMausoleum] >= t[kTMausoleum]) return kMtGraveyard;
+            if (c[kCGym] >= t[kTGym]) return kMtGym;
+            if (c[kCBookshelf] >= t[kTLibrary]) return kMtLibrary;
+            if (c[kCArt] >= t[kTArt]) return kMtArtGallery;
+            if (c[kCPools] >= t[kTPool]) return kMtPool;
+            if (c[kCBeach] >= t[kTBeach]) return kMtBeach;
+            if (c[kCPark] < t[kTPark] && c[kCFishing] >= t[kTFishing]) return kMtFishing;
+            if (c[kCPark] >= t[kTPark] && c[kCRabbitHole] == 0) return c[kCPark] >= t[kTBigPark] ? kMtBigPark : kMtSmallPark;
+            if (c[kCJobRabbitHole] != 0) return kMtMiscEmpty;
+            return kMtMiscExpecting;
+        }
 
         public static int Decide(LotFacts f) { return Decide(f, false); }
 

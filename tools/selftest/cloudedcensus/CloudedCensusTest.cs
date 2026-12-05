@@ -124,7 +124,38 @@ static class CloudedCensusTest
         g = Clear(); g.PurchasableVenue = 1; g.Resort = 0; g.SimsOn = 1; Check(CloudedCore.Decide(g, false, true) == CloudedCore.kSimsOn, "venue lift keeps the Sim rules");
         g = Clear(); g.PurchasableVenue = 1; g.Resort = 0;
         Check(!CloudedCore.AllReasons(g, false, true).Contains(CloudedCore.kPurchasable) && CloudedCore.AllReasons(g, false, false).Contains(CloudedCore.kPurchasable), "AllReasons follows the venue lift");
-        Check(CloudedCore.kApiVersion == 12, "api version 12");
+        Check(CloudedCore.kApiVersion == 13, "api version 13");
+
+        // docs/370 §47 B3: EA's untagged venue count (Lot.UpdateCommercialMetaAutonomyType) on synthetic object sets, EA's tunables
+        long[] thr = new long[CloudedCore.kTCount];
+        thr[CloudedCore.kTGraveyard] = 4; thr[CloudedCore.kTMausoleum] = 1; thr[CloudedCore.kTGym] = 6; thr[CloudedCore.kTLibrary] = 4; thr[CloudedCore.kTArt] = 10;
+        thr[CloudedCore.kTPool] = 1; thr[CloudedCore.kTBeach] = 1; thr[CloudedCore.kTPark] = 1; thr[CloudedCore.kTFishing] = 1; thr[CloudedCore.kTBigPark] = 10;
+        // { kind, count, kind, count, ... } -> expected type
+        int[][] sets = {
+            new int[] { },                                                                   // empty: expecting people
+            new int[] { CloudedCore.kCGraveyard, 4 }, new int[] { CloudedCore.kCGraveyard, 3 }, new int[] { CloudedCore.kCMausoleum, 1 },
+            new int[] { CloudedCore.kCGraveyard, 4, CloudedCore.kCGym, 6 },                   // graveyard wins over gym
+            new int[] { CloudedCore.kCGym, 6, CloudedCore.kCBookshelf, 4 }, new int[] { CloudedCore.kCBookshelf, 4, CloudedCore.kCArt, 10 },
+            new int[] { CloudedCore.kCArt, 10, CloudedCore.kCPools, 1 }, new int[] { CloudedCore.kCArt, 9 },
+            new int[] { CloudedCore.kCPools, 1, CloudedCore.kCBeach, 1 }, new int[] { CloudedCore.kCBeach, 1, CloudedCore.kCFishing, 1 },
+            new int[] { CloudedCore.kCFishing, 1 }, new int[] { CloudedCore.kCFishing, 1, CloudedCore.kCPark, 1 },    // a park object turns fishing into a park
+            new int[] { CloudedCore.kCPark, 9 }, new int[] { CloudedCore.kCPark, 10 },
+            new int[] { CloudedCore.kCPark, 3, CloudedCore.kCRabbitHole, 1 },                 // park with a rabbit hole: expecting people
+            new int[] { CloudedCore.kCPark, 3, CloudedCore.kCRabbitHole, 1, CloudedCore.kCJobRabbitHole, 1 }, // ... with a job rabbit hole: empty
+            new int[] { CloudedCore.kCJobRabbitHole, 2 },
+        };
+        int[] wantVt = { CloudedCore.kMtMiscExpecting, CloudedCore.kMtGraveyard, CloudedCore.kMtMiscExpecting, CloudedCore.kMtGraveyard, CloudedCore.kMtGraveyard,
+            CloudedCore.kMtGym, CloudedCore.kMtLibrary, CloudedCore.kMtArtGallery, CloudedCore.kMtMiscExpecting, CloudedCore.kMtPool, CloudedCore.kMtBeach,
+            CloudedCore.kMtFishing, CloudedCore.kMtSmallPark, CloudedCore.kMtSmallPark, CloudedCore.kMtBigPark, CloudedCore.kMtMiscExpecting,
+            CloudedCore.kMtMiscEmpty, CloudedCore.kMtMiscEmpty };
+        for (int i = 0; i < sets.Length; i++)
+        {
+            long[] c = new long[CloudedCore.kCCount];
+            for (int j = 0; j + 1 < sets[i].Length; j += 2) c[sets[i][j]] = sets[i][j + 1];
+            Check(CloudedCore.CountedVenueType(c, thr) == wantVt[i], "venue count set " + i + " gives " + wantVt[i]);
+        }
+        Check(CloudedCore.CountedVenueType(new long[3], thr) == -1, "venue count refuses a short count array");
+        Check(CloudedCore.StoredVenue((uint)CloudedCore.kMtBigPark << CloudedCore.kFlagVenueShift | 8u | 2u) == CloudedCore.kMtBigPark && CloudedCore.StoredVenue(10u) == 0, "stored venue type bits 16-23");
 
         // vacant homes later: only a known-vacant residential lot; occupied or unknown occupancy stays must-load
         g = Clear(); g.Residential = 1;

@@ -79,6 +79,8 @@ namespace Ts3Fixes
             Patch(typeof(RealEstateManager), "ChooseLot", typeof(CbHooks), "ChooseLotHook", "ChooseLotOrig");
             Patch(typeof(Sims3.Gameplay.UI.MovingDialog), "Show", typeof(CbHooks), "MovingShowHook", "MovingShowOrig");
             Patch(typeof(Sims3.Gameplay.WorldBuilderUtil.WorldBuilderData), "StartupComplete", typeof(CbHooks), "WbCompleteHook", "WbCompleteOrig");
+            ApplyCloudedVenueType();   // docs/370 §47 B3
+            ApplyCloudedTomb();        // docs/370 §47 B2
         }
 
         // native first: CloudedNative is registered only when [Clouded] Born=1 went live
@@ -115,6 +117,8 @@ namespace Ts3Fixes
                 sCbMarkPending = n == 0 && ShortcutOn("cloudedborn");
             }
             catch (Exception x) { ShortcutLog("cloudedborn: world load threw " + x.GetType().Name + ": " + x.Message); }
+            sCbVenueSet = 0;
+            CbActiveLotLine("world-load");   // I-660-A03
             string wl = "cloudedborn: world " + GameUtils.GetCurrentWorld() + " born lots " + n + " switch " + ShortcutOn("cloudedborn") + " vacant " + CbVacantOn();
             ShortcutLog(wl);
             DiagLine(wl);  // ts3native.log (the ring keeps 40 lines)
@@ -172,6 +176,9 @@ namespace Ts3Fixes
                     CldScriptFact(f, lot, scriptRefs, scriptKnown);
                     // docs/370 §42: NPC homes mark too; their Sims are cleared live by UnloadDesim (household decided live, rules 3-5)
                     if (UdOn()) f.DesimClear = CloudedCore.kYes;
+                    // docs/370 §47 B3: an untagged venue whose counted type our rule reproduces is stored in the row, not pinned
+                    int venueType = 0;
+                    if (VnOn() && f.UntaggedVenue == CloudedCore.kYes) { venueType = CbCountedVenueType(lot); if (venueType > 0) f.UntaggedVenue = CloudedCore.kNo; else venueType = 0; }
                     int r = CloudedCore.Decide(f, vacantOn, VnOn());
                     if (r >= 0 && r < why.Length) why[r]++;
                     if (r != CloudedCore.kCloudable && r != CloudedCore.kWorldLot) CbRefusedLot(lot, f, vacantOn, ruleLots, pinLots, sole, ref lines);
@@ -185,7 +192,7 @@ namespace Ts3Fixes
                     if (CloudedCore.WorldContentOnly(count, CbEnsureObjects(lot).Count, CbPonds(lot).Count)) { ensureOnly++; continue; }
                     // recorded without the random fruit (docs/370 §16): the check compares what every vanilla load gives
                     CbLotState st = CbState(lot, lot.LotId);
-                    if (CloudedNative.Mark(1, Lo(lot.LotId), Hi(lot.LotId), (uint)st.Count, st.Census, st.Worth, (vacant ? 2u : 0u) | wbFlag) > 0)
+                    if (CloudedNative.Mark(1, Lo(lot.LotId), Hi(lot.LotId), (uint)st.Count, st.Census, st.Worth, (vacant ? 2u : 0u) | wbFlag | ((uint)venueType << CloudedCore.kFlagVenueShift)) > 0)
                     {
                         added++;
                         sCbMarkClasses[lot.LotId] = st.Classes; sCbMarkLv[lot.LotId] = st.Lv;
@@ -576,7 +583,7 @@ namespace Ts3Fixes
                 try { lot.EnsureLotObjects(); lot.UpdateVirtualResidentialSlots(); lot.UpdateCachedValues(true); lot.MakeLotMetricsDirty(); lot.RefreshObjectCaches(); CbMailboxFixup(lot);
                       // §43.4: a list from a build before the UntaggedVenue pin may still birth an untagged lot; EA's world-load venue
                       // count ran on 0 objects, so recount it now that they are in (idempotent public-meta add)
-                      if (lot.LotType != LotType.Residential && lot.CommercialLotSubType == CommercialLotSubType.kCommercialUndefined) { lot.CalculateMetaAutonomyTypeAndConsiderAddingToPublicMetaObjects(); CbDiag("cloudedborn: untagged recount lot=0x" + id.ToString("X16") + " type " + lot.GetMetaAutonomyType); } }
+                      if (lot.LotType != LotType.Residential && lot.CommercialLotSubType == CommercialLotSubType.kCommercialUndefined) { CbVenueRecount(lot, k.Flags); } }
                 catch (Exception x) { DiagLine("cloudedborn: recompute lot=0x" + id.ToString("X16") + " threw " + x.GetType().Name); }
             }
             // without the random fruit, as the mark recorded it (docs/370 §16), and without the kept script spawns (§17)
@@ -906,6 +913,7 @@ namespace Ts3Fixes
             {
                 try { if (ShortcutOn("cloudedborn")) sCbWbData = Sims3.Gameplay.WorldBuilderUtil.WorldBuilderData.HasData ? 1 : 0; } catch (Exception) { sCbWbData = -1; }
                 WbCompleteOrig();
+                try { if (ShortcutOn("cloudedborn")) { CbActiveLotLine("world-start"); CbTombWorldStart(); DiagLine("cloudedborn: venue-type set from list " + sCbVenueSet + " lots"); } } catch (Exception) { }
                 // last post-world initializer done: the mark sees EA's whole world-start state, the one a page-in replay rebuilds
                 if (!sCbMarkPending) return;
                 sCbMarkPending = false;

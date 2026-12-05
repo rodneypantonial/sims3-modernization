@@ -64,7 +64,11 @@ console.log('hidden objects counted as they are now ok');
 const census = readFileSync(join(ROOT, 'mods', 'ts3fixes', 'src', 'CloudedCensus.cs'), 'utf8');
 if (!census.includes('f.UntaggedVenue = CldB(lot.LotType != LotType.Residential && lot.CommercialLotSubType == CommercialLotSubType.kCommercialUndefined);')) { console.log('FAIL CloudedCensus: UntaggedVenue must use the EA condition'); process.exit(1); }
 const fin = body('static void CbFinish(');
-if (!/kCommercialUndefined\) \{ lot\.CalculateMetaAutonomyTypeAndConsiderAddingToPublicMetaObjects\(\);/.test(fin)) { console.log('FAIL CbFinish: recount the venue type of an untagged lot after the page-in'); process.exit(1); }
+if (!/kCommercialUndefined\) \{ CbVenueRecount\(lot, k\.Flags\);/.test(fin)) { console.log('FAIL CbFinish: recount the venue type of an untagged lot after the page-in'); process.exit(1); }
+// docs/370 §47 B3: the page-in recount runs EA's count with the stored-type hook bypassed; the mark stores only an equal type
+const vt = readFileSync(join(ROOT, 'mods', 'ts3fixes', 'src', 'CloudedVenueType.cs'), 'utf8');
+if (!/sCbVenueBypass = true;\s*try \{ lot\.CalculateMetaAutonomyTypeAndConsiderAddingToPublicMetaObjects\(\); \} finally \{ sCbVenueBypass = false; \}/.test(vt)) { console.log('FAIL CbVenueRecount: EA count with the hook bypassed'); process.exit(1); }
+if (!/return ours == ea && ours > 0/.test(vt)) { console.log('FAIL CbCountedVenueType: store only when our count equals EA\'s'); process.exit(1); }
 console.log('untagged venue pinned and recounted ok');
 
 // docs/370 §43 lever 1: every destination hook pages the lot in before EA's body (VnDest / CbPageAll before *Orig), the mark,
@@ -127,6 +131,8 @@ const mutants: [string, string, string][] = [
   ['§47 stray gnome not pinned', 'Add(m, kRulePin, "H6", "stray gnome")', 'Add(m, kRuleWF, "H6", "stray gnome")'],
   ['§47 buffet/jump replay not lifted', 'case "BuffetTable": case "HorseJump": return true;', 'case "BuffetTable": case "HorseJump": return false;'],
   ['§47 buffet/jump not RP', 'H3(kRuleRp, "BuffetTable", "HorseJump");', 'H3(kRuleWF, "BuffetTable", "HorseJump");'],
+  ['§47 B3 gym count off by one', 'if (c[kCGym] >= t[kTGym]) return kMtGym;', 'if (c[kCGym] > t[kTGym]) return kMtGym;'],
+  ['§47 B3 park with rabbit hole', 'c[kCPark] >= t[kTPark] && c[kCRabbitHole] == 0', 'c[kCPark] >= t[kTPark]'],
 ];
 let killed = 0;
 for (const [name, from, to] of mutants) {

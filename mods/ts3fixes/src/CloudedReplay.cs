@@ -104,6 +104,9 @@ namespace Ts3Fixes
                 }
                 step = "world builder data";
                 CbWorldBuilderReplay(lot, (flags & CloudedCore.kFlagWbData) != 0);
+                // docs/370 §47 B2: tomb opacity cleanup + fog, keystone panels, treasure dedupe
+                step = "tomb";
+                CbTombAfter(lot);
                 // TV.PostWorldInit (EP4 initializer): a TV left on the home-movie channel plays it again
                 step = "TV";
                 if (GameUtils.IsInstalled(ProductVersion.EP4))
@@ -187,6 +190,8 @@ namespace Ts3Fixes
                         TombObjectData.LoadWorldBuilderData();
                     }
                     else DiagLine("cloudedborn: replay lot=0x" + lot.LotId.ToString("X16") + " data-keyed readers skipped: " + others + " data objects of other lots");
+                    // docs/370 §47 B2: TombRoomManager.PostWorldStartup's data step for this lot (markers per object, by LotCurrent)
+                    CbTombWb(lot);
                     // AdventureComponent's reader walks every object: this lot's only
                     FieldInfo adv = typeof(AdventureComponent).GetField("mAdventureKey", kCbAny);
                     foreach (GameObject g in lot.GetObjects<GameObject>())

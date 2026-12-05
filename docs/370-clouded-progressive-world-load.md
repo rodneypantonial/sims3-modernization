@@ -1635,3 +1635,28 @@ AP 23, MF 23), venues (§43), rabbit holes / role givers (native per-object skip
 travel step yet (§45), so B1/B2 need a travel repro before any of them is lifted (I-660-A06).
 Selftest `tools/selftest/cloudedcensus` +5 checks, mutations 9/9 (3 new; the stale `BakeSaleTable` anchor re-pointed to
 `BarProfessional`, it was red on the base branch).
+
+### 47.1 Built: B3 stored venue type, B2 tomb replay + guards, I-660-A03 log (2026-12-05, built, not run)
+
+Branch `gaps/holders-epA-1205` (lever 1 `gaps/lever1-venues-1205` merged first). Builds `ts3fixes.clouded-epA-1205`
+(`--on kCloudedBorn,kCloudedVacant,kCloudedVenues`) and `native.clouded-epA-1205` (needed: the mark mask keeps bits 16-23).
+- **B3** (`CloudedVenueType.cs`, CloudedCore api 13): with venues on, the mark counts an untagged lot with EA's own counters
+  (`Lot.CountObjects<...>`, `GetSwimmingPoolCount`) and EA's `kNum*` tunables (reflection), runs `CloudedCore.CountedVenueType`
+  (EA's first-match rule, own code) and stores the type in row flag bits 16-23 only when it equals EA's world-load answer
+  (`lot.GetMetaAutonomyType`, line `venue-type mark ... equal=`); else the §43.4 pin stays. Born load: a hook on
+  `Lot.UpdateCommercialMetaAutonomyType` sets the stored type on a born untagged lot (then EA's own switch adds the public meta
+  object; `OnLotUpdateType` when it changed), line `venue-type set from list N lots`. Page-in: EA's count with the hook bypassed,
+  line `venue-type page-in ... stored=X counted=Y equal=yes|no|none` (the queue's soft step). A list from before api 13 has no
+  type: the pin rule kept those lots loaded, and an older list that birthed one is recounted as before. Self-test: 18 synthetic
+  object sets against EA's rule, bit packing, 2 new mutants (13/13), native assert on the mark mask.
+- **B2** (`CloudedTomb.cs`): guards on `TombRoomManager.CreateOrRemoveTombRoomManagerFromLotAsNecessary`,
+  `DeleteExtraneousDesiredOpacityEntries`, `FogAppropriateRooms` skip a born lot (saved manager and opacities kept, I-660-A02
+  settled: `HasData` needs a loaded data object and `StartupComplete` destroys them all, so the remove branch cannot run on a
+  save-load [verified]; the opacity cleanup could, now deferred). Page-in replay in EA's order: inside the §27 world-builder window
+  (row flag 8) markers' `LoadWorldBuilderData`, create-or-remove, `RetrieveTombRoomInfoFromTombRoomMarkers`; after it opacity
+  cleanup, fog, keystone panels against the travel household's used list copied at world start, treasure dedupe (new game).
+  **The tomb pins stay** (`kTombOrShell`, TombRoomMarker / KeystonePanel / TreasureSpawnPoint classes) until a travel arrival
+  repro (lever 3b, `gaps/lever3-worldtypes-1205`) runs this replay (I-660-A06): no tomb lot is born yet, the guards are idle.
+- **I-660-A03**: lines `cloudedborn: active-lot at world-load|world-start` (new game, travelling, active lot id or null).
+- **Not built:** B4 (festival lot placement: pre-hook `InWorldSubState.PlaceLotWizardCheck`, page in born lots first), B1
+  (waits on `rh-roleskip`), SlidingBookcase / SculptingStation (gap E3).
