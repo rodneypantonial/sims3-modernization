@@ -712,6 +712,11 @@ static class CloudedCensusTest
             Check(CloudedCore.RuleRoundTrip(rm, n3, l3, new List<string>(), new List<string> { "V.CarUsed1@L0" }, w3) == 0 && n3.Count == 2, "ruled: away car never added when the lot already holds the marked count (no twin)");
             List<string> m4 = new List<string> { "S.Spirit" }, n4 = new List<string> { "S.Spirit" }, l4 = new List<string> { "S.Spirit@L0" }, w4 = new List<string>();
             Check(CloudedCore.RuleRoundTrip(m4, n4, l4, new List<string> { "S.Spirit" }, new List<string>(), w4) == 0 && n4.Count == 1, "ruled: a marked spirit is lot content, not dropped");
+            // §82 round trip baseline
+            Check(CloudedCore.RoundTripBase(false, true, true) == CloudedCore.kRtRow, "rt base: no reload of this save = world-file row");
+            Check(CloudedCore.RoundTripBase(true, true, false) == CloudedCore.kRtSave, "rt base: live at the save = save vs reload snapshot");
+            Check(CloudedCore.RoundTripBase(true, false, true) == CloudedCore.kRtPageIn, "rt base: born at the save = its page-in after the reload");
+            Check(CloudedCore.RoundTripBase(true, false, false) == CloudedCore.kRtRow, "rt base: neither snapshot = row (fail closed)");
         }
 
         // docs/370 §37: level diff, session top classes, the end summary line

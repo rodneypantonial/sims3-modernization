@@ -181,6 +181,8 @@ console.log('catch-up gated, household / unknown skip, one-shot order ok');
 const mutants: [string, string, string][] = [
   ['ruled spirit drops marked content', 'if (Count(now, c) > Count(mark, c))', 'if (Count(now, c) > 0)'],
   ['ruled away car adds a twin', 'if (Count(mark, c) <= Count(now, c)) continue;', 'if (Count(mark, c) < 0) continue;'],
+  ['rt base ignores the reload', 'if (!reloaded) return kRtRow;', 'if (false) return kRtRow;'],
+  ['rt base born lot skips its page-in', 'return reloadIn ? kRtPageIn : kRtRow;', 'return kRtRow;'],
   ['CC override no longer pins', 'if (!l.Known && (l.Statics > 0 || l.Instance > 0 || l.Cctor))', 'if (false)'],
   ['unknown H3 default not PIN', 'H3(kRulePin, "BotShopRegister"', 'H3(kRuleWhole, "BotShopRegister"'],
   ['RP always lifted', 'h.Pins = !(lifts && PinLifted(h.Key, wbKnown, spawnerQuiet));', 'h.Pins = false;'],

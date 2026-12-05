@@ -1106,6 +1106,16 @@ namespace Ts3Fixes
         }
         static int Count(List<string> l, string c) { int n = 0; foreach (string s in l) if (s == c) n++; return n; }
 
+        // docs/370 §82: which baseline the round trip gate uses for a lot: the world-file row (no reload of this session's save),
+        // the save-time state (live at the save, snapshot after the reload), or its page-in check after the reload (born at the save)
+        public const int kRtRow = 0, kRtSave = 1, kRtPageIn = 2;
+        public static int RoundTripBase(bool reloaded, bool loadSnap, bool reloadIn)
+        {
+            if (!reloaded) return kRtRow;
+            if (loadSnap) return kRtSave;
+            return reloadIn ? kRtPageIn : kRtRow;
+        }
+
         // the session's diff classes, most frequent first: "+Stairs@L1 x2,-Mailbox@L0 x1" (ties by name), at most max tokens
         public static string TopTokens(Dictionary<string, int> d, int max)
         {

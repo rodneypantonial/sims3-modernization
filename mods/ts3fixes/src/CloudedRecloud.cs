@@ -1509,6 +1509,31 @@ namespace Ts3Fixes
             return none;
         }
 
+        // §82 CbFinish of a reloaded re-cloud row: the native vector's classes now (kept script spawns left out, they are beside the
+        // layer, docs/370 §17) against the classes at the save (RcStatus later checks ids and pose)
+        static bool RcReloadSame(ulong id)
+        {
+            List<string> saved;
+            if (!sRcSaved.TryGetValue(id, out saved)) return false;
+            List<ObjectGuid> keep;
+            sCbKept.TryGetValue(id, out keep);
+            List<ulong> ids = new List<ulong>();
+            RcCensus(id, ids);
+            List<string> now = new List<string>();
+            foreach (ulong o in ids)
+            {
+                if (keep != null && keep.Contains(new ObjectGuid(o))) continue;
+                IScriptProxy p = Simulator.GetProxy(new ObjectGuid(o));
+                object t = p == null ? null : p.Target;
+                now.Add(RecloudCore.CensusLine(o, t == null ? null : t.GetType().FullName));
+            }
+            List<string> a = RecloudCore.Classes(saved), b = RecloudCore.Classes(now);
+            bool eq = RecloudCore.SameLines(a, b);
+            DiagLine("recloud reload-in lot=0x" + id.ToString("X16") + " census=" + (eq ? "equal" : "differs") + " objects=" + now.Count + "/" + saved.Count + " kept-out=" + (ids.Count - now.Count)
+                + (eq ? "" : " missing [" + string.Join(", ", RecloudCore.Missing(a, b).ToArray()) + "] extra [" + string.Join(", ", RecloudCore.Missing(b, a).ToArray()) + "]"));
+            return eq;
+        }
+
         // re-clouded lots still out plus their page-in checks not finished (harness until: 0)
         public static int RecloudPending() { return sRcLots.Count; }
 

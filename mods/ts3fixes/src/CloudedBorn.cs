@@ -255,7 +255,7 @@ namespace Ts3Fixes
             foreach (Lot l in LotManager.AllLots) if (l != null && !l.IsWorldLot) { first = l; break; }
             if (first == null || CloudedNative.Mark(0, Lo(first.LotId), Hi(first.LotId), 0, 0, 0, 0) != 0) return;
             sCbBornT0 = SimClock.CurrentTicks;   // §43.6: lots marked now are born from this clock on
-            sCbMarkClasses.Clear(); sCbMarkLv.Clear(); CiMarkClear();
+            sCbMarkClasses.Clear(); sCbMarkLv.Clear(); CiMarkClear(); CbSnapClear();
             sCbSumKept = sCbSumHidden = sCbSumTwins = sCbSumUnpaired = sCbSumKeepLots = sCbSumProxy = sCbSumNpcHomes = 0; sCbSumClasses.Clear();
             HbBuildUnits();   // docs/370 §44 lever 2: port + houseboat units (kCloudedHouseboats; nothing when off)
             Lot active = LotManager.ActiveLot;
@@ -825,6 +825,7 @@ namespace Ts3Fixes
                 long t0 = CbNowUs();
                 List<ulong> sc = ScPageInAll();   // docs/370 §67 save-complete (off: empty, no-op)
                 CbSaveFlush(bIsTravelling);
+                if (!bIsTravelling) try { if (CbLive()) CbSaveSnapTake(); } catch (Exception) { }   // §82 round trip baseline, never blocks a save
                 double ms = (CbNowUs() - t0) / 1000.0;
                 uint r = SaveGameOrig(info, bIsTravelling);
                 ScAfterSave(sc, bIsTravelling, r, ms);
@@ -886,7 +887,11 @@ namespace Ts3Fixes
             int count = st.Count;
             uint census = lot != null ? st.Census : 0, worth = st.Worth;
             bool refill = (k.Flags & 4) != 0;
-            bool ok = refill || (count == (int)k.N && census == k.C && worth == k.W && twins == 0);
+            // §82: a re-cloud row of this session's save, reloaded: its row holds the native-vector count and RecloudCore census, not
+            // the born formula (c1205c4 0x6C11001AFEEEF710 152/153 "diff none"): judged by its classes at the save
+            bool rcRow = sRcSaved.ContainsKey(id);
+            bool ok = refill || (rcRow ? RcReloadSame(id) && twins == 0 : count == (int)k.N && census == k.C && worth == k.W && twins == 0);
+            if (sCbReloaded && sCbSaveBorn.Contains(id)) sCbReloadIn[id] = k.Rc == 0 || k.Rc == -21 ? ok : false;
             int rc = k.Rc == -21 && ok && !refill ? 0 : k.Rc;
             int[] c = PatchCounters();
             if (rc == 0) { c[6004]++; if (refill) c[6006]++; if (!ok) c[6010]++; }
@@ -1322,11 +1327,50 @@ namespace Ts3Fixes
             return none;
         }
 
+        // docs/370 §82: the save round trip compares only what the save and the reload can change. A lot live at the save: its state
+        // at the save against its state right after the reload (world start, before any sim time). A lot born at the save: its
+        // page-in check after the reload. The world-file row only without a save in this session: live play on a paged-in lot
+        // (cars driven away, social jigs, Sims' native objects; c1205c4 18 of 19 diffs) is EA churn, not the round trip.
+        static readonly Dictionary<ulong, CbLotState> sCbSaveSnap = new Dictionary<ulong, CbLotState>(), sCbLoadSnap = new Dictionary<ulong, CbLotState>();
+        static readonly List<ulong> sCbSaveBorn = new List<ulong>();
+        static readonly Dictionary<ulong, bool> sCbReloadIn = new Dictionary<ulong, bool>();
+        static ulong sCbSaveGuid;
+        static bool sCbReloaded;
+
+        static void CbSnapClear() { sCbSaveSnap.Clear(); sCbLoadSnap.Clear(); sCbSaveBorn.Clear(); sCbReloadIn.Clear(); sCbReloaded = false; sCbSaveGuid = 0; }
+
+        static void CbSaveSnapTake()
+        {
+            CbSnapClear();
+            try { sCbSaveGuid = LoadSaveManager.GetCurrentGameGuid(); } catch (Exception) { sCbSaveGuid = 0; }
+            foreach (Lot lot in LotManager.AllLots)
+            {
+                if (lot == null || lot.IsWorldLot || CloudedNative.ListRow(Lo(lot.LotId), Hi(lot.LotId), 0) == uint.MaxValue) continue;
+                if (CbIndex(lot.LotId) >= 0) sCbSaveBorn.Add(lot.LotId); else sCbSaveSnap[lot.LotId] = CbState(lot, lot.LotId);
+            }
+            CbDiag("cloudedborn: save-snap live " + sCbSaveSnap.Count + " born " + sCbSaveBorn.Count + " guid " + (sCbSaveGuid != 0 ? "set" : "none"));
+        }
+
+        static void CbLoadSnapTake()
+        {
+            if (sCbSaveSnap.Count == 0 && sCbSaveBorn.Count == 0) return;
+            ulong g = 0;
+            try { g = LoadSaveManager.GetCurrentGameGuid(); } catch (Exception) { }
+            if (g == 0 || g != sCbSaveGuid) { CbSnapClear(); return; }   // another game: the row path
+            sCbLoadSnap.Clear(); sCbReloadIn.Clear(); sCbReloaded = true;
+            foreach (KeyValuePair<ulong, CbLotState> e in sCbSaveSnap)
+            {
+                Lot lot = LotManager.GetLot(e.Key);
+                if (lot != null && CbIndex(e.Key) < 0) sCbLoadSnap[e.Key] = CbState(lot, e.Key);
+            }
+            CbDiag("cloudedborn: load-snap live " + sCbLoadSnap.Count + "/" + sCbSaveSnap.Count + " born " + sCbSaveBorn.Count);
+        }
+
         // save round trip gate: every lot of the world file's skip list (vanilla first-visit count + class census) that is not born
         // now holds exactly its vanilla content; differing lots are named. Worth is not compared (bills and depreciation move it).
         static string CbRoundTrip()
         {
-            int listed = 0, equal = 0, pending = 0, ruled = 0;
+            int listed = 0, equal = 0, pending = 0, ruled = 0, viaSave = 0, viaIn = 0;
             List<string> diff = new List<string>();
             foreach (Lot lot in LotManager.AllLots)
             {
@@ -1337,6 +1381,25 @@ namespace Ts3Fixes
                 if (CbIndex(lot.LotId) >= 0) { pending++; continue; }
                 CbLotState st = CbState(lot, lot.LotId);   // without the random fruit, as marked
                 CiPageIn(lot, lot.LotId, st.Ids, st.Classes, "roundtrip");   // docs/370 sec. 65
+                int via = CloudedCore.RoundTripBase(sCbReloaded, sCbLoadSnap.ContainsKey(lot.LotId), sCbReloadIn.ContainsKey(lot.LotId));
+                if (via == CloudedCore.kRtSave)
+                {
+                    viaSave++;
+                    CbLotState a = sCbSaveSnap[lot.LotId], b = sCbLoadSnap[lot.LotId];
+                    if (a.Count == b.Count && a.Census == b.Census) { equal++; continue; }
+                    diff.Add("0x" + lot.LotId.ToString("X16") + " save objects " + b.Count + "/" + a.Count + " census " + b.Census.ToString("x8") + "/" + a.Census.ToString("x8"));
+                    string sd = CloudedCore.ClassDiff(a.Classes, b.Classes), sl = CloudedCore.LevelDiff(a.Lv, b.Lv);
+                    CbDiag("cloudedborn: roundtrip-diff lot=0x" + lot.LotId.ToString("X16") + " via=save objects " + b.Count + "/" + a.Count + " native " + b.Native + "/" + a.Native + " sims " + b.Sims + "/" + a.Sims + " diff " + (sd.Length > 0 ? sd : "none") + " leveldiff " + (sl.Length > 0 ? sl : "none"));
+                    continue;
+                }
+                if (via == CloudedCore.kRtPageIn)
+                {
+                    viaIn++;
+                    if (sCbReloadIn[lot.LotId]) { equal++; continue; }
+                    diff.Add("0x" + lot.LotId.ToString("X16") + " pagein differs (cloudedborn: differs line)");
+                    CbDiag("cloudedborn: roundtrip-diff lot=0x" + lot.LotId.ToString("X16") + " via=pagein (born at the save, its page-in check after the reload failed: see its differs line)");
+                    continue;
+                }
                 int now = st.Count;
                 uint census = st.Census, want = CloudedNative.ListRow(lo, hi, 1);
                 List<string> mk;
@@ -1363,7 +1426,8 @@ namespace Ts3Fixes
                     CbDiag("cloudedborn: roundtrip-diff lot=0x" + lot.LotId.ToString("X16") + " objects " + now + "/" + count + " native " + st.Native + " sims " + st.Sims + " diff " + (cd.Length > 0 ? cd : "none") + " leveldiff " + (lvd.Length > 0 ? lvd : "none"));
                 }
             }
-            string r = "cloudedborn: roundtrip listed " + listed + " equal " + equal + " differs " + diff.Count + " pending " + pending + " ruled " + ruled;
+            string r = "cloudedborn: roundtrip listed " + listed + " equal " + equal + " differs " + diff.Count + " pending " + pending + " ruled " + ruled
+                + " via save " + viaSave + " pagein " + viaIn + " row " + (listed - pending - viaSave - viaIn);
             if (diff.Count > 0) r += " [" + string.Join("; ", diff.ToArray()) + "]";
             CbDiag(r);
             CbDiag(CloudedCore.Summary(GameUtils.GetCurrentWorld().ToString(), listed, equal, diff.Count, pending, sCbSumKept, sCbSumHidden, sCbSumTwins, sCbSumUnpaired, CloudedCore.TopTokens(sCbSumClasses, 12)));
@@ -1466,6 +1530,7 @@ namespace Ts3Fixes
                 try { if (ShortcutOn("cloudedborn")) sCbWbData = Sims3.Gameplay.WorldBuilderUtil.WorldBuilderData.HasData ? 1 : 0; } catch (Exception) { sCbWbData = -1; }
                 WbCompleteOrig();
                 try { if (ShortcutOn("cloudedborn")) { CbActiveLotLine("world-start"); CbTombWorldStart(); CbAdvKeysSeed("world-start"); DiagLine("cloudedborn: venue-type set from list " + sCbVenueSet + " lots"); } } catch (Exception) { }
+                try { if (ShortcutOn("cloudedborn")) CbLoadSnapTake(); } catch (Exception) { }   // §82: the reloaded lots before any sim time
                 // last post-world initializer done: the mark sees EA's whole world-start state, the one a page-in replay rebuilds
                 if (!sCbMarkPending) return;
                 sCbMarkPending = false;
