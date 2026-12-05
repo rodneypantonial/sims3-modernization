@@ -8210,6 +8210,13 @@ Update 2026-11-29 (Rodney): ErrorTrapSpread is slow by design (a small per-tick 
 | I-660-33 | 370 §41.9 | The world-builder data objects left on paged lots under play flow (IP 15 lots +1, lot `0x08F3005343EB3F30` +7) are data objects whose `LotCurrent` was not their lot when its replay ran, so the replay neither counted nor destroyed them; they settle on a lot later. Check: gape2 run `wbd-sweep destroyed=` > 0 and no `+WorldBuilderData` diff. |
 | I-660-34 | 370 §41.9 | With other lots' data objects present (`others` > 0, nearly always under play flow) the skipped data-keyed readers leave `DonatableComponent` / `TreasureComponent` / `TombObjectData` world-builder state unread on paged lots; per-object loaders for the lot's objects only would match vanilla. |
 | I-660-35 | 370 §41.8 | `TraitChip`'s initializer is `NukeZombieTraitChips` (EP11, not in the NRaas base-to-EP8 list; confirm from the 1.67 GameplayData resource). |
+| V-660-25 | 370 §51.1 S1 | EA's missing-content path never steps over a record: `0x939B60` reads the head, resolves or substitutes the keys, always allocates (`0x9361D0`) and runs the component readers through `0x935A70` (vtable +8 per mask bit, no length); unresolved objects become placeholders. |
+| V-660-26 | 370 §51.1 S2 | The object layer (`0xC70320`, type `0x4D1A5589`) has no per-record offset or size; only the record block has a byte size (version >= 8), followed by per-component-type shared sections (`0x937260`). |
+| V-660-27 | 370 §51.1 S3 | The layer reader can tell (stream vtable +0x24, `0x7D8240`) and seek (vtable +0x28, `0x7D8260`); EA seeks over the record block and back on this stream. |
+| V-660-28 | 370 §51.1 S4 | The record loop continues after a create that returns 0 and, with the preset flag set, posts message `0x7E44AD3` via `0x7692C0`. |
+| I-660-36 | 370 §51.1 S4 | Which `0x939B60` argument pointer holds the missing-object report flag that a seek skip must clear. |
+| I-660-37 | 370 §51.1 S6 | The lot save writer (around `0xC6F520`) writes live objects only, so skipped records are missing from a save. |
+| I-660-38 | 370 §51.3 | Re-running the layer preamble (`0x936D40`, `0x936E80`, `0x937580`, `0x937260`) on a lot with live objects is safe for a subset page-in. |
 
 ## 951. Far call surface: what the forward targets answer today (2026-11-29, docs/900; interface only, not built)
 
