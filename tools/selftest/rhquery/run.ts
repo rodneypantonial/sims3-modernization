@@ -60,6 +60,20 @@ for (const m of q.matchAll(/Patch\(typeof\(RabbitHole\), "(\w+)", typeof\(RhqHel
 }
 must(helpers === 2, 'both helper hooks (GetRabbitHolesOfType, GetClosestRabbitHoleOfType)');
 must(q.includes('if (outs == null) n = RhqNarrow(typeof(RabbitHole), t, "query closest "'), 'closest: unusable records fail closed');
+// docs/370 sec. 77 kCloudedRhAway: off by default, needs the deferred query, checked before any page-in at both query hooks
+const aw = readFileSync(join(SRC, 'CloudedRhAway.cs'), 'utf8');
+must(/kCloudedRhAway = false;/.test(inst), 'away switch defaults off');
+must(/<kCloudedRhAway value="False" \/>/.test(tuning), 'away tuning XML default off');
+must(/static bool RhAwayOn\(\) \{ return RhqOn\(\) && Instantiator\.kCloudedRhAway; \}/.test(aw), 'away needs the deferred query');
+must(/if \(Instantiator\.kCloudedRhAway\) ApplyCloudedRhAway\(\);/.test(live), 'away hooks only with the switch on');
+must(/if \(RhAwayOn\(\) && CloudedRhQueryCore\.Away\(cls, site\)\) \{ RhqNote\(CloudedRhQueryCore\.kAway, site, 0\); return OfTypeOrig\(t\); \}[^\n]*\s*List<RhqRec> outs = RhqOut/.test(q), 'H3: away before the narrow page-in');
+must(/if \(RhAwayOn\(\) && CloudedRhQueryCore\.Away\(cls, site\)\) \{ RhqNote\(CloudedRhQueryCore\.kAway, site, 0\); return GetObjectsOrig\(type\); \}[^\n]*\s*if \(RhqObjects\(/.test(live), 'GetObjects: away before the narrow page-in');
+must(/GameStates\.IsLiveState && !RhLocAway\(\)\)/.test(live), 'job list: away skips the page-in');
+must(/!RhAwayPlayer\(s\)\) sRhLocAwaySim = true;/.test(aw) && /finally \{ sRhLocAwaySim = was; \}/.test(aw), 'job search: household scope pages in, flag restored');
+must(/return d == null \|\| \(d\.CreatedSim != null \? IsPlayerSim\(d\.CreatedSim\) : IsPlayerDesc\(d\)\);/.test(aw) && /catch \(Exception\) \{ return true; \}/.test(aw), 'unknown scope = household');
+must(/"station", "away" \};/.test(q), 'rhqstats names the away class');
+must((aw.match(/^\s*"Sims3\.[\w.+]+",/gm) || []).length === 4, '4 away sites registered (docs/data/clouded-rhq48-sites-1205.tsv AWAY rows)');
+must(/if \(op == "rhaway"\) return RhAwayStats\(\);/.test(born), 'harness op rhaway');
 
 // mutants of the core: each must make the test fail
 const core = readFileSync(join(SRC, 'CloudedRhQueryCore.cs'), 'utf8');
@@ -79,6 +93,10 @@ const mutants: [string, string, string][] = [
   ['order duplicate accepted', 'if (ranks[idx[i]] == ranks[idx[i - 1]]) return null;', '{ }'],
   ['order unsorted', 'Array.Sort((int[])ranks.Clone(), idx);', ''],
   ['single candidate draws', 'public static bool Draws(int n) { return n > 1; }', 'public static bool Draws(int n) { return n > 0; }'],
+  ['away ignores class', 'if (cls == kAway) return true;', ''],
+  ['away for every unknown', 'return cls == kUnknown && IsModSite(site);', 'return cls == kUnknown;'],
+  ['away for EA frames', 'return !(site.StartsWith("Sims3.") ||', 'return !(false ||'],
+  ['away for unreadable caller', "if (site == null || site.Length == 0 || site[0] == '?') return false;", 'if (site == null) return true;'],
   ['random draw unclamped', 'return draw < 0 ? 0 : draw >= n ? n - 1 : draw;', 'return draw;'],
 ];
 let killed = 0;

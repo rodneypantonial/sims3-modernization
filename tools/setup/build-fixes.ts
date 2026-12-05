@@ -311,6 +311,7 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kCloudedSaveComplete value="False" />
     <kCloudedRabbitHoleLive value="False" />
     <kCloudedRabbitHoleDeferredQuery value="False" />
+    <kCloudedRhAway value="False" />
     <kCloudedMapTags value="False" />
     <kCloudedRabbitHoleHousehold value="False" />
     <kCloudedTombs value="False" />

@@ -204000,6 +204000,672 @@
     ]
   },
   {
+    "id": "clouded-rhaway-sv-prosports",
+    "bug": "docs/370 sec. 77.1: household ProSports job while rabbit-hole lots are clouded (Sunset Valley)",
+    "fix": "ts3fixes CloudedRhAway.cs (kCloudedRhAway) on rh-live / rh-household / deferred query",
+    "save": "menu",
+    "note": "NOT RUN (2026-12-05). Game 1 vanilla control: the active Sim joins ProSports, careers stored, 2 sim-days. Game 2 born: join again with the stadium out (page-in = the plan), held and bound through 2 sim-days, careers equal.",
+    "expect": "prosports join ok=True bound=True; rhaway prosports 1 bound 1; careers differs 0",
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330
+        },
+        "note": "accept Mod Scripts Found at the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 1800,
+          "accept_all": true,
+          "all_seconds": 1800
+        },
+        "note": "the autopilot accepts new-game dialogs"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Sunset Valley.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 1 (first visit): every lot loads, cloudedborn writes the skip list (mark)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "after the mark: no born lots in this game (game 1 runs after the clean step)",
+        "mustMatch": "cloudedborn: status left 0 marks [1-9]"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "prosports-join"
+          ]
+        },
+        "mustMatch": "cloudedborn: prosports join ok=True bound=True",
+        "note": "EA's job path for the active Sim: the household job search pages the stadium in (the plan)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "careers-base"
+          ]
+        },
+        "mustMatch": "cloudedborn: careers stored [1-9]",
+        "note": "vanilla control after the join"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "fastest"
+        },
+        "waitS": 900,
+        "note": "~2 sim-days"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 5
+      },
+      {
+        "cmd": "main_menu",
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600
+        },
+        "note": "quit to the main menu"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Sunset Valley.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 2: the marked lots are skipped at load (born), must-load lots load as vanilla"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "mustMatch": "cloudedborn: status left [1-9]",
+        "note": "born lots right after load"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "rhaway"
+          ]
+        },
+        "mustMatch": "cloudedborn: rhaway on True sites 4 away \\d+ rhout (?:True|False) ",
+        "note": "stadium state before the join"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "prosports-join"
+          ]
+        },
+        "mustMatch": "cloudedborn: prosports join ok=True bound=True",
+        "note": "EA's job path for the active Sim: the household job search pages the stadium in (the plan)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "rhaway"
+          ]
+        },
+        "mustMatch": "cloudedborn: rhaway on True sites 4 away \\d+ rhout (?:True|False) prosports [1-9]\\d* bound [1-9]\\d*$",
+        "note": "household athlete bound right after the join"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "fastest"
+        },
+        "waitS": 900,
+        "note": "~2 sim-days"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 5
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "rhaway"
+          ]
+        },
+        "mustMatch": "cloudedborn: rhaway on True sites 4 away \\d+ rhout (?:True|False) prosports ([1-9]\\d*) bound \\1$",
+        "note": "still held and bound after 2 sim-days (game days ran)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "rhqstats"
+          ]
+        },
+        "mustMatch": "cloudedborn: rhqstats on True ",
+        "note": "per-class answers incl. away"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "careers"
+          ]
+        },
+        "mustMatch": "cloudedborn: careers equal [1-9][0-9]* differs 0 missing 0",
+        "note": "household jobs, levels and buildings equal the control"
+      }
+    ],
+    "regexCases": {
+      "cloudedborn: prosports join ok=True bound=True": {
+        "match": [
+          "cloudedborn: prosports join ok=True bound=True"
+        ],
+        "noMatch": [
+          "cloudedborn: prosports join ok=False why=no stadium",
+          "cloudedborn: prosports join ok=True bound=False"
+        ]
+      },
+      "cloudedborn: rhaway on True sites 4 away \\d+ rhout (?:True|False) ": {
+        "match": [
+          "cloudedborn: rhaway on True sites 4 away 0 rhout True prosports 0 bound 0"
+        ],
+        "noMatch": [
+          "cloudedborn: rhaway on False sites 4 away 0 rhout True prosports 0 bound 0"
+        ]
+      },
+      "cloudedborn: rhaway on True sites 4 away \\d+ rhout (?:True|False) prosports [1-9]\\d* bound [1-9]\\d*$": {
+        "match": [
+          "cloudedborn: rhaway on True sites 4 away 2 rhout True prosports 1 bound 1"
+        ],
+        "noMatch": [
+          "cloudedborn: rhaway on True sites 4 away 2 rhout True prosports 1 bound 0",
+          "cloudedborn: rhaway on True sites 4 away 2 rhout True prosports 0 bound 0"
+        ]
+      },
+      "cloudedborn: rhaway on True sites 4 away \\d+ rhout (?:True|False) prosports ([1-9]\\d*) bound \\1$": {
+        "match": [
+          "cloudedborn: rhaway on True sites 4 away 0 rhout False prosports 1 bound 1"
+        ],
+        "noMatch": [
+          "cloudedborn: rhaway on True sites 4 away 0 rhout False prosports 2 bound 1"
+        ]
+      },
+      "cloudedborn: rhqstats on True ": {
+        "match": [
+          "cloudedborn: rhqstats on True records 40 lookups 1/2us"
+        ],
+        "noMatch": [
+          "cloudedborn: rhqstats on False records unread"
+        ]
+      },
+      "cloudedborn: careers equal [1-9][0-9]* differs 0 missing 0": {
+        "match": [
+          "cloudedborn: careers equal 3 differs 0 missing 0 jobs 3 held 0"
+        ],
+        "noMatch": [
+          "cloudedborn: careers equal 3 differs 1 missing 0"
+        ]
+      },
+      "cloudedborn: careers stored [1-9]": {
+        "match": [
+          "cloudedborn: careers stored 4"
+        ],
+        "noMatch": [
+          "cloudedborn: careers stored 0"
+        ]
+      },
+      "cloudedborn: status left [1-9]": {
+        "match": [
+          "cloudedborn: status left 12 marks 1"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 0 marks 1"
+        ]
+      },
+      "cloudedborn: status left 0 marks [1-9]": {
+        "match": [
+          "cloudedborn: status left 0 marks 1"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 3 marks 1"
+        ]
+      }
+    }
+  },
+  {
+    "id": "clouded-rhaway-sv-sp",
+    "bug": "docs/370 sec. 77.3: NRaas StoryProgression job finder and mod walks with rabbit-hole lots clouded (Sunset Valley)",
+    "fix": "ts3fixes CloudedRhAway.cs (kCloudedRhAway)",
+    "save": "menu",
+    "note": "NOT RUN (2026-12-05). Mod set lc7-nraas-1123 (NRaas StoryProgression), story progression on. Game 1 marks + careers control; game 2 born, 2 sim-days: away answers > 0 (soft: needs an NPC job search), household careers equal.",
+    "expect": "rhaway away>0 (soft); careers differs 0; scriptErrorsMax 0",
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330
+        },
+        "note": "accept Mod Scripts Found at the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 1800,
+          "accept_all": true,
+          "all_seconds": 1800
+        },
+        "note": "the autopilot accepts new-game dialogs"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Sunset Valley.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 1 (first visit): every lot loads, cloudedborn writes the skip list (mark)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "after the mark: no born lots in this game (game 1 runs after the clean step)",
+        "mustMatch": "cloudedborn: status left 0 marks [1-9]"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "careers-base"
+          ]
+        },
+        "mustMatch": "cloudedborn: careers stored [1-9]",
+        "note": "vanilla control"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "fastest"
+        },
+        "waitS": 900,
+        "note": "~2 sim-days"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 5
+      },
+      {
+        "cmd": "main_menu",
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600
+        },
+        "note": "quit to the main menu"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Sunset Valley.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 2: the marked lots are skipped at load (born), must-load lots load as vanilla"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "mustMatch": "cloudedborn: status left [1-9]",
+        "note": "born lots right after load"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "fastest"
+        },
+        "waitS": 900,
+        "note": "~2 sim-days"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 5
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "rhaway"
+          ]
+        },
+        "mustMatch": "cloudedborn: rhaway on True sites 4 away \\d+ rhout (?:True|False) ",
+        "note": "switch read back"
+      },
+      {
+        "soft": true,
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "rhaway"
+          ]
+        },
+        "mustMatch": "cloudedborn: rhaway on True sites 4 away [1-9]\\d* ",
+        "note": "NPC job search / mod walks answered not-there"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "rhqstats"
+          ]
+        },
+        "mustMatch": "cloudedborn: rhqstats on True ",
+        "note": "per-class answers incl. away"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "careers"
+          ]
+        },
+        "mustMatch": "cloudedborn: careers equal [1-9][0-9]* differs 0 missing 0",
+        "note": "household careers untouched (SP may move NPCs only)"
+      }
+    ],
+    "regexCases": {
+      "cloudedborn: rhaway on True sites 4 away \\d+ rhout (?:True|False) ": {
+        "match": [
+          "cloudedborn: rhaway on True sites 4 away 0 rhout True prosports 0 bound 0"
+        ],
+        "noMatch": [
+          "cloudedborn: rhaway on False sites 4 away 0 rhout True prosports 0 bound 0"
+        ]
+      },
+      "cloudedborn: rhaway on True sites 4 away [1-9]\\d* ": {
+        "match": [
+          "cloudedborn: rhaway on True sites 4 away 3 rhout True prosports 0 bound 0"
+        ],
+        "noMatch": [
+          "cloudedborn: rhaway on True sites 4 away 0 rhout True prosports 0 bound 0"
+        ]
+      },
+      "cloudedborn: rhqstats on True ": {
+        "match": [
+          "cloudedborn: rhqstats on True records 40 lookups 1/2us"
+        ],
+        "noMatch": [
+          "cloudedborn: rhqstats on False records unread"
+        ]
+      },
+      "cloudedborn: careers equal [1-9][0-9]* differs 0 missing 0": {
+        "match": [
+          "cloudedborn: careers equal 3 differs 0 missing 0 jobs 3 held 0"
+        ],
+        "noMatch": [
+          "cloudedborn: careers equal 3 differs 1 missing 0"
+        ]
+      },
+      "cloudedborn: careers stored [1-9]": {
+        "match": [
+          "cloudedborn: careers stored 4"
+        ],
+        "noMatch": [
+          "cloudedborn: careers stored 0"
+        ]
+      },
+      "cloudedborn: status left [1-9]": {
+        "match": [
+          "cloudedborn: status left 12 marks 1"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 0 marks 1"
+        ]
+      },
+      "cloudedborn: status left 0 marks [1-9]": {
+        "match": [
+          "cloudedborn: status left 0 marks 1"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 3 marks 1"
+        ]
+      }
+    }
+  },
+  {
     "id": "sweep-ep1",
     "bug": "docs/267: EP1 World Adventures has 286 script types, 271 never seen in our runs; their interactions never ran under our routing / Mono changes",
     "fix": "measurement only: forced interaction sweep of every definition the pack brings (docs/268)",

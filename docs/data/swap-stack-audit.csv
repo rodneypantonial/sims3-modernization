@@ -1397,3 +1397,4 @@ ZdHook.TimeOutHook,ZombieDanceTimeOut,UpdateTimeOutOnTheLots,WriterMemos.cs,Time
 BuffAddHook.AddHook,BuffManager,AddBuff,WriterMemos.cs,AddOrig,yes,BuffManager::AddBuff > BuffManager::AddBuff > .. 2 .. > Simulator::Sleep,docs/275 M1 decaymemo: add generation bumped around every buff add,"keep, stub remap (SavedStacks.cs)"
 BuffAddHook.AddFullHook,BuffManager,AddBuff,WriterMemos.cs,AddFullOrig,yes,BuffManager::AddBuff > BuffManager::AddBuff > .. 2 .. > Simulator::Sleep,docs/275 M1 decaymemo: add generation bumped around every buff add,"keep, stub remap (SavedStacks.cs)"
 DecayMultHook.MultHook,Motive,GetCommodityDecayMultiplier,WriterMemos.cs,MultOrig,no,no path to a yield in 1 overload(s),docs/275 M1 decaymemo: decay multiplier 1 while the three reward buffs are absent,keep
+RhAwayHooks.FindHook,Career,FindClosestCareerLocation,CloudedRhAway.cs,FindOrig,no,no path to a yield in 3 overload(s),CloudedRhAway,keep
