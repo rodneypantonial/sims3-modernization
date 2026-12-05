@@ -255,7 +255,7 @@ namespace Ts3Fixes
             foreach (Lot l in LotManager.AllLots) if (l != null && !l.IsWorldLot) { first = l; break; }
             if (first == null || CloudedNative.Mark(0, Lo(first.LotId), Hi(first.LotId), 0, 0, 0, 0) != 0) return;
             sCbBornT0 = SimClock.CurrentTicks;   // §43.6: lots marked now are born from this clock on
-            sCbMarkClasses.Clear(); sCbMarkLv.Clear(); CiMarkClear(); CbSnapClear();
+            sCbMarkClasses.Clear(); sCbMarkLv.Clear(); CiMarkClear(); CbSnapClear(); sCbPageIn.Clear();
             sCbSumKept = sCbSumHidden = sCbSumTwins = sCbSumUnpaired = sCbSumKeepLots = sCbSumProxy = sCbSumNpcHomes = 0; sCbSumClasses.Clear();
             HbBuildUnits();   // docs/370 §44 lever 2: port + houseboat units (kCloudedHouseboats; nothing when off)
             Lot active = LotManager.ActiveLot;
@@ -962,6 +962,7 @@ namespace Ts3Fixes
             bool rcRow = sRcSaved.ContainsKey(id);
             bool ok = k.ReplayFail == 0 && (refill || (rcRow ? RcReloadSame(id) && twins == 0 : count == (int)k.N && census == k.C && worth == k.W && twins == 0));
             if (sCbReloaded && sCbSaveBorn.Contains(id)) sCbReloadIn[id] = k.Rc == 0 || k.Rc == -21 ? ok : false;
+            sCbPageIn[id] = k.Rc == 0 || k.Rc == -21 ? ok : false;   // §82.1: the no-reload round trip judges this check
             int rc = k.Rc == -21 && ok && !refill ? 0 : k.Rc;
             int[] c = PatchCounters();
             if (rc == 0) { c[6004]++; if (refill) c[6006]++; if (!ok) c[6010]++; }
@@ -1405,6 +1406,9 @@ namespace Ts3Fixes
         static readonly Dictionary<ulong, CbLotState> sCbSaveSnap = new Dictionary<ulong, CbLotState>(), sCbLoadSnap = new Dictionary<ulong, CbLotState>();
         static readonly List<ulong> sCbSaveBorn = new List<ulong>();
         static readonly Dictionary<ulong, bool> sCbReloadIn = new Dictionary<ulong, bool>();
+        // §82.1: every page-in check of this world (cleared at the mark). Without a reload a paged-in lot is judged by its page-in
+        // check (same row: count, census, worth), not the row after live play (OL c1205c: 10 of 28 lots HoloPet / car / caregiver churn)
+        static readonly Dictionary<ulong, bool> sCbPageIn = new Dictionary<ulong, bool>();
         static ulong sCbSaveGuid;
         static bool sCbReloaded;
 
@@ -1459,7 +1463,7 @@ namespace Ts3Fixes
                 if (CbIndex(lot.LotId) >= 0) { pending++; continue; }
                 CbLotState st = CbState(lot, lot.LotId);   // without the random fruit, as marked
                 CiPageIn(lot, lot.LotId, st.Ids, st.Classes, "roundtrip");   // docs/370 sec. 65
-                int via = CloudedCore.RoundTripBase(sCbReloaded, sCbLoadSnap.ContainsKey(lot.LotId), sCbReloadIn.ContainsKey(lot.LotId));
+                int via = CloudedCore.RoundTripBase(sCbReloaded, sCbLoadSnap.ContainsKey(lot.LotId), sCbReloadIn.ContainsKey(lot.LotId), sCbPageIn.ContainsKey(lot.LotId));
                 if (via == CloudedCore.kRtSave)
                 {
                     viaSave++;
@@ -1473,9 +1477,9 @@ namespace Ts3Fixes
                 if (via == CloudedCore.kRtPageIn)
                 {
                     viaIn++;
-                    if (sCbReloadIn[lot.LotId]) { equal++; continue; }
+                    if (sCbReloaded ? sCbReloadIn[lot.LotId] : sCbPageIn[lot.LotId]) { equal++; continue; }
                     diff.Add("0x" + lot.LotId.ToString("X16") + " pagein differs (cloudedborn: differs line)");
-                    CbDiag("cloudedborn: roundtrip-diff lot=0x" + lot.LotId.ToString("X16") + " via=pagein (born at the save, its page-in check after the reload failed: see its differs line)");
+                    CbDiag("cloudedborn: roundtrip-diff lot=0x" + lot.LotId.ToString("X16") + " via=pagein (" + (sCbReloaded ? "born at the save, its page-in check after the reload" : "its page-in check this world") + " failed: see its differs line)");
                     continue;
                 }
                 int now = st.Count;

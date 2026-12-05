@@ -86,6 +86,7 @@ namespace Ts3Fixes
         {
             if (ok) PatchCounters()[6010]++;
             if (sCbReloadIn.ContainsKey(id)) sCbReloadIn[id] = false;
+            if (sCbPageIn.ContainsKey(id)) sCbPageIn[id] = false;
             if (ok && !refill) sRcBorn.Remove(id);
             CbDiag("cloudedborn: differs lot=0x" + id.ToString("X16") + " rc=0 catchup-fail (clouded-catchup FAIL line above)");
         }
