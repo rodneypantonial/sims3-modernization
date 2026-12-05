@@ -39,6 +39,9 @@ static class MapTagTest
         // bounded page-in: 3 tries, then stop; any failed try pins the lot for the session
         Check(CloudedMapTagCore.RetryPageIn(0) && CloudedMapTagCore.RetryPageIn(2) && !CloudedMapTagCore.RetryPageIn(3), "3 tries, bounded");
         Check(!CloudedMapTagCore.PinAfter(1, true) && CloudedMapTagCore.PinAfter(2, true) && CloudedMapTagCore.PinAfter(3, false) && CloudedMapTagCore.PinAfter(1, false), "pin after any failed try");
+        // sec. 62.7 shells: EA's CreateMapTag rule (community lot, or not a BuildableShell)
+        Check(CloudedMapTagCore.ShellTagged(true, true) && CloudedMapTagCore.ShellTagged(false, false) && !CloudedMapTagCore.ShellTagged(false, true), "shell tag rule");
+        Check(CloudedMapTagCore.kShellsMarkedLot != 0, "marker lot id nonzero (native skips lot 0)");
         Console.WriteLine(sFails == 0 ? "maptag core ok" : "maptag core FAIL " + sFails);
         return sFails == 0 ? 0 : 1;
     }

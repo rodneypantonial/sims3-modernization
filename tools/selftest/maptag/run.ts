@@ -45,7 +45,16 @@ must(/"maptag: unknown caller " : "maptag: needs object "\) \+ "asm=" \+ MtAsm \
 // known readers: per-caller flags, no stack read
 must(/if \(sMtReset != null && type == typeof\(RabbitHole\) && MtResetQuery\(\)\)/.test(live), 'Reset query answered by flag');
 must((m.match(/Patch\(typeof\((MapTag|RabbitHoleMapTag|MapTagsModel|MapTagWin|MapTagManager)\), "/g) || []).length === 16, '16 hooks');
-must(/MtDropOwner\(m\.Actor\);/.test(m) && /finally \{ sMtReset = null; sMtAfterRh = false; sMtReplace = null; \}/.test(m), 'Reset: stale entries dropped, flags cleared on every path');
+must(/MtDropOwner\(m\.Actor\);/.test(m) && /finally \{ sMtReset = null; sMtAfterRh = false; sMtReplace = null; sMtAfterShell = false; sMtShellLots = null; \}/.test(m), 'Reset: stale entries dropped, flags cleared on every path');
+// sec. 62.7: born draw point at the mark (native op 9, IC version 2), shells as EA ShellMapTag served from the Lot, City Hall from records
+const rhq = readFileSync(join(SRC, 'CloudedRhQuery.cs'), 'utf8');
+must(/MtMarkTag\(lot\.LotId, rh\);/.test(rhq) && /CloudedNative\.Mark\(9, /.test(m) && /CloudedNative\.Version\(\) >= 2/.test(m), 'born draw point marked (op 9, native IC 2 only)');
+must(/r\.Tag = e\.Tag;/.test(m) && /if \(CloudedNative\.RhRec\(i, 13\) == 1\)/.test(rhq), 'born tag point served');
+must(/new ShellMapTag\(null, m\.Actor\)/.test(m) && (m.match(/Patch\(typeof\(ShellMapTag\), "/g) || []).length === 9, 'shells: EA class, 9 getters served');
+must(/sMtShellRecs = shellsMarked \? shells : null;/.test(rhq) && /if \(RhqRecs\(\) == null \|\| sMtShellRecs == null\) return null;/.test(m), 'shells without the marker: fail closed (no tag)');
+must(/if \(sMtReset != null && type == typeof\(Shell\)\) sMtAfterShell = true;/.test(live) && /SuppressLotTag\(true, sMtAfterShell, true, sMtShellLots\.ContainsKey\(lot\.LotId\)\)/.test(m), 'shell lot tag suppressed only after the shell query');
+must(/if \(t == RabbitHoleType\.CityHall && MtCityHallServed\(\)\)/.test(rhq) && /if \(sMtRecloud\.ContainsKey\(e\.Lot\)\) return false;/.test(m), 'City Hall served, re-clouded halls page in');
+must(/r\.Shell \? Vector3\.Invalid/.test(m) && /return r == null \? CustomOrig\(t\) : !r\.Shell;/.test(m), 'shell position / custom = EA (lot box draw)');
 must(/if \(p == null\) return false;/.test(m), 'a type that cannot be served: Reset pages in as before');
 // reattach list
 must(/sMtTargetField\.SetValue\(t, o\);/.test(m) && /AddEventHandler\(o, MtHandler\(t\)\)/.test(m), 'page-in: target back + destroy re-subscribed');
@@ -71,6 +80,8 @@ const mutants: [string, string, string][] = [
   ['no retry', 'return triesSoFar < kPageInTries;', 'return triesSoFar < 1;'],
   ['no pin after a retry', 'return tries > 1 || !ok;', 'return !ok;'],
   ['no pin after failure', 'return tries > 1 || !ok;', 'return tries > 1;'],
+  ['buildable shell tagged', 'return communityLot || !buildableShell;', 'return true;'],
+  ['community shell untagged', 'return communityLot || !buildableShell;', 'return !buildableShell;'],
 ];
 let killed = 0;
 for (const [name, from, to] of mutants) {

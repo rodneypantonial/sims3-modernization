@@ -54,7 +54,8 @@ typedef void* ClP;
 #define CL_T4(f, s, a, b, c, d) ((DWORD(__fastcall*)(ClP, ClP, DWORD, DWORD, DWORD, DWORD))(uintptr_t)(f))((ClP)(uintptr_t)(s), 0, (DWORD)(uintptr_t)(a), (DWORD)(uintptr_t)(b), (DWORD)(uintptr_t)(c), (DWORD)(uintptr_t)(d))
 #define CL_T5(f, s, a, b, c, d, e) ((DWORD(__fastcall*)(ClP, ClP, DWORD, DWORD, DWORD, DWORD, DWORD))(uintptr_t)(f))((ClP)(uintptr_t)(s), 0, (DWORD)(uintptr_t)(a), (DWORD)(uintptr_t)(b), (DWORD)(uintptr_t)(c), (DWORD)(uintptr_t)(d), (DWORD)(uintptr_t)(e))
 
-static const int CL_VERSION = 1, CL_MAX = 512, CL_KEEP = 5;
+// CL_IC_VERSION: the internal-call surface (2 = Mark op 9 + RhRec what 10..13, docs/370 sec. 62.7); the export struct stays CL_VERSION
+static const int CL_VERSION = 1, CL_IC_VERSION = 2, CL_MAX = 512, CL_KEEP = 5;
 static const DWORD CL_FOREIGN = 1, CL_VACANT = 2, CL_REFILL = 4, CL_WBDATA = 8, CL_KEEPS = 16, CL_PROXY = 32;  // 16: born with its kept objects (docs/370 §46); 32: reader proxy, managed due rules (§52)
 static const DWORD CL_PROXY_REC = 0xFFFFFFC0u;  // §52: bits 6..31 = the managed reader-proxy record (families, role window), stored and returned as is
                                                           // row flags: objects of another source; vacant home; refill from the current file; the mark load ran EA's world-builder step with data (docs/370 §27: page-in replays it)
@@ -404,8 +405,10 @@ static ClCloud g_clMarkCloud[CL_CLOUD_MAX];
 static int g_clMarkCloudN;
 // docs/370 sec. 56: rabbit-hole records of born proxy lots ("r <lot> v0..v7": object id, type hash, career bits, position);
 // managed-only data, native keeps it with the skip list (old readers skip 'r' lines; old lists have none: managed fails closed)
+// sec. 62.7: optional v8..v10 = EA's map-tag draw point (x, y, z) at the mark, v11 = 1 when set ("r <lot> v0..v11"); a reader that
+// expects 8 words stops after v7 (sscanf ignores the rest), a 9-field line reads with v8..v11 = 0 (no draw point)
 static const int CL_RH_MAX = 1024;
-struct ClRh { ClU64 lot; DWORD v[8]; };
+struct ClRh { ClU64 lot; DWORD v[12]; };
 static ClRh g_clRh[CL_RH_MAX], g_clMarkRh[CL_RH_MAX];
 static int g_clRhN, g_clMarkRhN;
 static int ClParseRh(const char* p, size_t n, ClRh* out, int cap) {  // pure: selftest
@@ -420,9 +423,10 @@ static int ClParseRh(const char* p, size_t n, ClRh* out, int cap) {  // pure: se
         i++;
         line[j] = 0;
         ClRh r = {};
-        unsigned long v[8] = {};
-        if (line[0] != 'r' || sscanf_s(line + 1, "%I64x %lx %lx %lx %lx %lx %lx %lx %lx", &r.lot, &v[0], &v[1], &v[2], &v[3], &v[4], &v[5], &v[6], &v[7]) != 9 || !r.lot) continue;
-        for (int q = 0; q < 8; q++) r.v[q] = v[q];
+        unsigned long v[12] = {};
+        const int got = line[0] != 'r' ? 0 : sscanf_s(line + 1, "%I64x %lx %lx %lx %lx %lx %lx %lx %lx %lx %lx %lx %lx", &r.lot, &v[0], &v[1], &v[2], &v[3], &v[4], &v[5], &v[6], &v[7], &v[8], &v[9], &v[10], &v[11]);
+        if ((got != 9 && got != 13) || !r.lot || (got == 13 && v[11] != 1)) continue;
+        for (int q = 0; q < 12; q++) r.v[q] = v[q];
         out[k++] = r;
     }
     return k;
@@ -1005,6 +1009,12 @@ static int ClMarkImpl(int op, ClU64 id, DWORD count, DWORD census, DWORD worth, 
         g_clMarkCloud[g_clMarkCloudN].lot = id, g_clMarkCloud[g_clMarkCloudN].obj = count | (ClU64)census << 32;
         return ++g_clMarkCloudN;
     }
+    if (op == 9) {  // sec. 62.7: EA's map-tag draw point of the last record (v8..v10 = x, y, z bits; v11 = 1)
+        if (!g_clMarkRhN || g_clMarkRh[g_clMarkRhN - 1].lot != id) return -6;
+        DWORD* v = g_clMarkRh[g_clMarkRhN - 1].v;
+        v[8] = count, v[9] = census, v[10] = worth, v[11] = 1;
+        return g_clMarkRhN;
+    }
     if (op == 7 || op == 8) {  // sec. 56: rabbit-hole record of lot id, first (7) or second (8) half of v0..v7
         if (op == 7 && g_clMarkRhN >= CL_RH_MAX) return -2;
         if (op == 8 && (!g_clMarkRhN || g_clMarkRh[g_clMarkRhN - 1].lot != id)) return -6;
@@ -1024,7 +1034,7 @@ static int ClMarkImpl(int op, ClU64 id, DWORD count, DWORD census, DWORD worth, 
     ClU64 size = 0, time = 0;
     if (!ClListPath(g_clMarkFor, f)) return -3;
     if (!ClStat(g_clMarkFor, &size, &time)) return -5;
-    static char buf[CL_MAX * 64 + CL_CLOUD_MAX * 40 + CL_RH_MAX * 100 + 160];
+    static char buf[CL_MAX * 64 + CL_CLOUD_MAX * 40 + CL_RH_MAX * 136 + 160];
     int k = _snprintf_s(buf, sizeof buf, _TRUNCATE, "# clouded born-skip 1 size=%I64u time=%016I64x\n# lot id, vanilla objects, class census, lot worth, flags (2 = vacant home)\n", size, time);
     for (int i = 0; i < g_clMarkN && k > 0; i++) {
         const int m = _snprintf_s(buf + k, sizeof buf - k, _TRUNCATE, "%016I64x %lu %08lx %lu %lu\n", g_clMark[i].id, g_clMark[i].count, g_clMark[i].census, g_clMark[i].worth, g_clMark[i].flags);
@@ -1036,7 +1046,8 @@ static int ClMarkImpl(int op, ClU64 id, DWORD count, DWORD census, DWORD worth, 
     }
     for (int i = 0; i < g_clMarkRhN && k > 0; i++) {  // sec. 56 rabbit-hole records
         const DWORD* v = g_clMarkRh[i].v;
-        const int m = _snprintf_s(buf + k, sizeof buf - k, _TRUNCATE, "r %016I64x %lx %lx %lx %lx %lx %lx %lx %lx\n", g_clMarkRh[i].lot, v[0], v[1], v[2], v[3], v[4], v[5], v[6], v[7]);
+        const int m = v[11] ? _snprintf_s(buf + k, sizeof buf - k, _TRUNCATE, "r %016I64x %lx %lx %lx %lx %lx %lx %lx %lx %lx %lx %lx %lx\n", g_clMarkRh[i].lot, v[0], v[1], v[2], v[3], v[4], v[5], v[6], v[7], v[8], v[9], v[10], v[11])
+                            : _snprintf_s(buf + k, sizeof buf - k, _TRUNCATE, "r %016I64x %lx %lx %lx %lx %lx %lx %lx %lx\n", g_clMarkRh[i].lot, v[0], v[1], v[2], v[3], v[4], v[5], v[6], v[7]);
         k = m < 0 ? -1 : k + m;
     }
     const bool ok = k > 0 && ClWriteAll(f, buf, (DWORD)k);
@@ -1058,7 +1069,7 @@ static void ClStr(const void* ms, char* out, size_t cap) {  // EA MonoString {vt
     for (; i < (size_t)n && i + 1 < cap; i++) out[i] = w[i] >= 0x20 && w[i] < 0x7F ? (char)w[i] : '_';
     out[i] = 0;
 }
-static int __cdecl ClIcVersion() { return g_clLive ? CL_VERSION : 0; }
+static int __cdecl ClIcVersion() { return g_clLive ? CL_IC_VERSION : 0; }
 static int __cdecl ClIcCount() { return g_clLive ? g_clSetN : -1; }
 static ClU64 __cdecl ClIcId(int i) { return i >= 0 && i < g_clSetN ? g_clSet[i].id : 0; }
 static DWORD __cdecl ClIcExpect(DWORD lo, DWORD hi, int what) {
@@ -1075,10 +1086,10 @@ static DWORD ClListRowImpl(ClU64 id, int what) {
     const int k = ClFind(g_clSkip, g_clSkipN, id);
     return k < 0 ? ~0u : what == 3 ? g_clSkip[k].flags : what == 2 ? g_clSkip[k].worth : what ? g_clSkip[k].census : g_clSkip[k].count;
 }
-// sec. 56: rabbit-hole record i of the loaded skip list; i < 0 = count; what 0 / 1 = lot lo / hi, 2..9 = v0..v7
+// sec. 56: rabbit-hole record i of the loaded skip list; i < 0 = count; what 0 / 1 = lot lo / hi, 2..13 = v0..v11 (sec. 62.7)
 static DWORD ClRhRecImpl(int i, int what) {
     if (i < 0) return (DWORD)g_clRhN;
-    if (i >= g_clRhN || what < 0 || what > 9) return 0;
+    if (i >= g_clRhN || what < 0 || what > 13) return 0;
     return what == 0 ? (DWORD)g_clRh[i].lot : what == 1 ? (DWORD)(g_clRh[i].lot >> 32) : g_clRh[i].v[what - 2];
 }
 static DWORD __cdecl ClIcRhRec(int i, int what) {

@@ -2175,3 +2175,39 @@ branch; at the merge it runs before this hook's sweep, which then finds nothing 
 4. Fold `sMt` into the §58.3 identity catalogue (`kCustom` entry `maptag`) at the identity merge.
 Ledger candidates (ids at merge): map tags never saved through the manager, only as owner-event orphans [V]; no mod in the local
 copies reads a rabbit-hole / shell tag's `Target` or reads tags from a Test [V, grep]; native page-in failure is the only null left [I].
+
+### 62.8 Second step: born tag height, shells, City Hall (2026-12-05, static, built, not run)
+Items 1-3 of §62.7 built on `gaps/maptag-c-1205`; build `ts3fixes.clouded-maptag-1205b` (same switch set as 1205) +
+`native.clouded-maptag-1205b`; queue `clouded-maptag-1205b.json` (SV + BP, NOT ARMED, dry-run clean). The armed
+`clouded-maptag-1205` queue and its build are unchanged.
+- **Born tag height** [built]: native `Mark` op 9 (x, y, z bits of EA's draw point on the last record; `r` lines get v8..v11,
+  v11 = 1 when set). Parse takes 9 or 13 fields; a reader that expects 8 words stops after v7, so old natives read new lists.
+  Internal-call version 2 (`CL_IC_VERSION`; the export struct stays 1): managed sends op 9 only on version >= 2. `RhRecMarkAll`
+  calls `MtMarkTag` per rabbit hole (EA's `GetMapTagInfo` box, the same formula as the re-cloud point); unread = no op 9 and
+  the record position stands in. `RhqRecs` reads v8..v11, `MtAddPending` serves it; `maptagpos` is a hard gate in 1205b.
+  Records are in the skip list beside the world (sidecar), never in a save.
+- **Shells** [built]: the mark writes one record per `Shell` after every rabbit hole (rabbit-hole ranks unchanged), then a
+  marker record (lot `FFFFFFFFFFFFFFFF`, key `5E11A7ED`). `RhqRecs` keeps shell records apart (`sMtShellRecs`); no marker =
+  a list marked by an older build: out shells get no tag, as before (fail closed). Reset: shells on out lots that EA's
+  `Shell.CreateMapTag` would tag (community lot, or not a `BuildableShell`) get EA's `ShellMapTag(null, actor)` through EA's
+  `AddTag`; their lots get no lot tag after Reset's shell query (flag set in the `GetObjects(Shell)` hook), as EA's
+  `list4.Remove` does. Served from the `Lot` (it stays): `LotId` (= record lot; Tagger's read), `FilterType` (public spaces,
+  nightlife by the lot's venue type, real estate by `IsPurchaseableVenue`), `LotName`, `LotAddress`, `Hours`, `ShowHotSpotGlow`
+  (read by `MapTagWin.Update` every refresh), and nobody inside (plumbob, household, inside list). Position / custom position
+  stay EA's (Invalid / false: shells draw by the lot box). `Owner`, `TagType`, `ObjectGuid` are EA's fields or the record id.
+  Re-cloud release and reattach take shell tags like rabbit-hole tags; any other tag type still refuses the page-out.
+- **City Hall at Reset** [built]: Reset's H3 `GetRabbitHolesOfType(CityHall)` reads `ShowInProgress` (the firework flag) and
+  `RewardAvailable(actor)` (award lists keyed by Sim description id) per hall. An out hall is answered from the records:
+  Reset gets the loaded halls only (no page-in, site `maptag reset cityhall (records)`). Exact when an out hall's answers are
+  false/false: a born hall is the world-file hall (flag false, lists empty) [inferred, docs/51 candidate; the queue compares
+  with a page-in: `maptagch` then `maptagch-in`]. A hall paged out by a re-cloud this session may hold state: then the old
+  path (its lot pages in).
+- Harness ops: `maptagpos-base` also stores every shell tag of the control game; `maptagshells` (equal / differs / missing /
+  clouded); `maptagch` (City Hall tags of the active manager + served-site calls); `maptagch-in` (City Hall lots paged in,
+  EA Reset, compared). Log `maptag: mark shells N`. Selftest `maptag` 15/15 mutants, native `TestClouded` 13-field records.
+- Household, selected and unknown Sims: display tags only; every served value equals EA's for the same lot state; City Hall
+  answers are per actor but read only award lists that a born hall has empty.
+- Open: re-cloud keeps the tag (needs gaps/f2-recloud-desim-1205); fold `sMt` into the §58.3 identity catalogue; shells are
+  marked only when the mark has rabbit-hole proxy rows (`RhRecMarkAll` returns early otherwise: shells fail closed).
+Ledger candidates (ids at merge): a born City Hall answers `ShowInProgress` false and `RewardAvailable` false [I];
+`GetMapTagInfo` returns the box at mark time (after a first-visit load) [I, the queue's hard `maptagpos` measures it].

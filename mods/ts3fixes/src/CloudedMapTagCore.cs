@@ -42,7 +42,15 @@ namespace Ts3Fixes
         // per-type data reads back from a prototype; otherwise the Reset pages the rows in (sec. 56 narrowed page-in)
         public static bool Servable(bool createMapTagOverridden, bool tuningRead) { return !createMapTagOverridden && tuningRead; }
 
-        // re-cloud page-out: only exact RabbitHoleMapTag tags become clouded; any other tag type with a target on the lot refuses
+        // sec. 62.7 shells: EA's Shell.CreateMapTag tags a shell on a community lot, or any shell that is not a BuildableShell
+        public static bool ShellTagged(bool communityLot, bool buildableShell) { return communityLot || !buildableShell; }
+
+        // sec. 62.7: the marker record written after the shell records (no lot has this id): without it the list has no shell
+        // records (marked by an older build) and out shells stay untagged (fail closed, as before)
+        public const ulong kShellsMarkedLot = 0xFFFFFFFFFFFFFFFFuL;
+        public const uint kShellsMarkedKey = 0x5E11A7EDu;
+
+        // re-cloud page-out: only exact RabbitHoleMapTag / ShellMapTag tags become clouded; any other tag type with a target on the lot refuses
         public static string PageOutRefusal(int otherTags) { return otherTags > 0 ? "map tag on lot (" + otherTags + " not a rabbit-hole tag)" : null; }
 
         // bounded page-in for a read that needs the object: kPageInTries tries in a row (the backoff of the background fill does not apply)

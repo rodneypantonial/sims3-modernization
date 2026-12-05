@@ -168,6 +168,7 @@ namespace Ts3Fixes
         {
             public static Array GetObjectsHook(Type type)
             {
+                if (sMtReset != null && type == typeof(Shell)) sMtAfterShell = true;   // docs/370 sec. 62.7: Reset's shell query ran (its lot loop follows)
                 if (tRhqPass) return GetObjectsOrig(type);   // inside a sec. 56 helper hook: it paged what it needs
                 if (RhqOn() && sRhAnyOut && !sRhPaging && !OnWorker() && RhType(type))   // docs/370 sec. 56 (CloudedRhQuery.cs)
                 {
