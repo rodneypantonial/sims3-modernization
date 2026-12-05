@@ -239,14 +239,17 @@ namespace Ts3Fixes
                 || n.StartsWith("WorldLoad") || n.StartsWith("OnPreLoad") || n == "Startup" || n == "StartUp" || n == "GameplayInit";
         }
 
-        internal static CloudedCore.HookResult CldHooksOf(Type type) { return CldHooksOf(type, false); }
+        internal static CloudedCore.HookResult CldHooksOf(Type type) { return CldHooksOf(type, false, true); }
 
-        // aptUnit (docs/370 §48 B2): the object sits on an apartment lot the mark may cloud as a unit; own cache
+        // aptUnit (docs/370 §48 B2): the object sits on an apartment lot the mark may cloud as a unit; community: the object's lot is
+        // a community lot (§48: role givers pin community lots only). One cache per combination.
         static readonly Dictionary<Type, CloudedCore.HookResult> sCldHooksApt = new Dictionary<Type, CloudedCore.HookResult>();
-        internal static CloudedCore.HookResult CldHooksOf(Type type, bool aptUnit)
+        static readonly Dictionary<Type, CloudedCore.HookResult> sCldHooksOff = new Dictionary<Type, CloudedCore.HookResult>();   // off community lots
+        static readonly Dictionary<Type, CloudedCore.HookResult> sCldHooksAptOff = new Dictionary<Type, CloudedCore.HookResult>();
+        internal static CloudedCore.HookResult CldHooksOf(Type type, bool aptUnit, bool community)
         {
             CloudedCore.HookResult r;
-            Dictionary<Type, CloudedCore.HookResult> cache = aptUnit ? sCldHooksApt : sCldHooks;
+            Dictionary<Type, CloudedCore.HookResult> cache = aptUnit ? (community ? sCldHooksApt : sCldHooksAptOff) : (community ? sCldHooks : sCldHooksOff);
             if (cache.TryGetValue(type, out r)) return r;
             List<CloudedCore.HookLevel> chain = new List<CloudedCore.HookLevel>();
             for (Type t = type; t != null && t != typeof(GameObject) && t != typeof(object); t = t.BaseType)
@@ -262,7 +265,7 @@ namespace Ts3Fixes
             }
             List<string> ifs = new List<string>();
             foreach (Type i in type.GetInterfaces()) ifs.Add(i.Name);
-            r = CloudedCore.ClassifyHooks(chain.ToArray(), ifs.ToArray(), sCldLiftWb >= 0, sCldLiftWb == 1, sCldLiftSpawner == 1, aptUnit);
+            r = CloudedCore.ClassifyHooks(chain.ToArray(), ifs.ToArray(), sCldLiftWb >= 0, sCldLiftWb == 1, sCldLiftSpawner == 1, aptUnit, community);
             cache[type] = r;
             return r;
         }
@@ -272,7 +275,7 @@ namespace Ts3Fixes
         static void CldHooksReset(bool wb, bool spawner)
         {
             int ctx = (wb ? 1 : 0) | (spawner ? 2 : 0) | (CloudedCore.OwnablesLift ? 4 : 0);
-            if (ctx != sCldHooksCtx) { sCldHooks.Clear(); sCldHooksApt.Clear(); sCldHooksCtx = ctx; }
+            if (ctx != sCldHooksCtx) { sCldHooks.Clear(); sCldHooksApt.Clear(); sCldHooksOff.Clear(); sCldHooksAptOff.Clear(); sCldHooksCtx = ctx; }
         }
 
         // the mark's pin: the hook classifier decides; the class-name lists (CldPinOf) are the cross-check (docs/370 §41.2)
@@ -282,7 +285,7 @@ namespace Ts3Fixes
             if (cwt != null) { key = cwt; return "world type " + cwt; }
             string oldKey;
             string old = CldPinOf(g, out oldKey);
-            CloudedCore.HookResult h = CldHooksOf(g.GetType(), aptUnit);
+            CloudedCore.HookResult h = CldHooksOf(g.GetType(), aptUnit, g.LotCurrent == null || g.LotCurrent.IsCommunityLot);   // §48: role givers pin community lots only
             key = h.Pins ? h.Key : null;
             Type t = g.GetType();
             if (!aptUnit && !sCldHookLogged.ContainsKey(t))

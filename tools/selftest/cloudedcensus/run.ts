@@ -170,8 +170,21 @@ const mutants: [string, string, string][] = [
   ['§47 B4 always-missing ignored', 'bool present = Array.IndexOf(alwaysMissing, rowType[i]) < 0 &&', 'bool present ='],
   ['§47 B4 zero lot id paged', 'if (rowLot[i] == 0 || r.Contains', 'if (r.Contains'],
   ['ownables lifted without the switch', 'case "Crib": return OwnablesLift;', 'case "Crib": return true;'],
+  ['proxy: unserved pin born', 'if (p == null || !Served(p)) return false;', 'if (p == null) return false;'],
+  ['proxy: owned-elsewhere vehicle served', 'pinKey == "resident vehicle" ||', 'pinKey.EndsWith("vehicle") ||'],
+  ['proxy: lead ignored', 'return MinutesUntil(nowHour, startHour, endHour) <= leadMinutes;', 'return MinutesUntil(nowHour, startHour, endHour) <= 0;'],
+  ['proxy: midnight window', 'h >= start || h < end', 'h >= start && h < end'],
   ['resident vehicle released', 'if (resident) return "resident vehicle";', 'if (false) return "resident vehicle";'],
   ['ownables pin again', 'H3(kRuleRp, "Vehicle", "BikeRack", "Crib");', 'H3(kRulePin, "Vehicle", "BikeRack", "Crib");'],
+  ['keep: other pins ignored', 'if (pins[i] && !keep[i]) return null;', 'if (false) return null;'],
+  ['keep: children not kept', 'if (keep[p] && !keep[i]) { keep[i] = true; grew = true; }', ''],
+  ['keep: off-lot link allowed', 'if (p < -1 || p >= n) { if (keep[i]) return null; continue; }', 'if (p < -1 || p >= n) continue;'],
+  ['keep: whole lot accepted', 'return kept < n ? keep : null;', 'return keep;'],
+  ['role giver pins residential', 'if (community && HasIface(ifaces, "IRoleGiver"))', 'if (HasIface(ifaces, "IRoleGiver"))'],
+  ['H7 role-giver class pins residential', '&& (community || !RoleGiverClass(l.Name))', ''],
+  ['proxy: wrap cover ignored', 'if (a > b) maxWrapE', 'if (false) maxWrapE'],
+  ['proxy: window end not widened', 'Math.Ceiling(end * 4) + 1', 'Math.Ceiling(end * 4)'],
+  ['keep: urnstone kind', 'pinKey == "rabbit hole" || pinKey == "role giver"', 'pinKey != null'],
 ];
 let killed = 0;
 for (const [name, from, to] of mutants) {

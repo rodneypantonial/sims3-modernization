@@ -26,7 +26,10 @@ namespace Ts3Fixes
         // 14 (2026-12-05): B4 EpVenueTargets (docs/370 §47)
         // 15 (2026-12-05): one skip-list row layout (docs/370 §55): venue type moved to flag bits 24-31, kFlag* reserved masks
         // 16 (2026-12-05): ApartmentUnit fact + AptUnitLifted (docs/370 §48 B2, EP-B holders)
-        public const int kApiVersion = 16;
+        // 17 (2026-12-05): KeepKind / KeepPlan (kCloudedKeepObjects, docs/370 §56: rabbit holes and role givers load alone on a born lot)
+        // 18 (2026-12-05): CloudedReaderProxyCore (kCloudedReaderProxy, docs/370 §52: served pins, due windows, flag 32);
+        //                  ClassifyHooks community argument (role givers pin community lots only)
+        public const int kApiVersion = 18;
 
         public const int kNo = 0, kYes = 1, kUnknown = -1;
 
@@ -184,7 +187,7 @@ namespace Ts3Fixes
         public const int kFlagVenueShift = 24;
         public const uint kFlagVenueMask = 0xFF000000u;
         // docs/370 §55 row flags word, one layout with native clouded.cpp CL_*: 0-3 native (foreign 1, vacant 2, refill 4, wb 8),
-        // 4 keeps, 5 proxy, 6-22 reader-proxy record (reserved until that merge: kinds 6-8, window start 9-15, end 16-22),
+        // 4 keeps, 5 proxy, 6-22 reader-proxy record (§52 CloudedReaderProxyCore: kinds 6-8, window start 9-15, end 16-22),
         // 23 spare, 24-31 venue type. The second row word (ext) holds the houseboat unit (CloudedHouseboatsCore) and lever 3c
         // (CloudedWorldTypes kRow*).
         public const uint kFlagForeign = 1, kFlagVacant = 2, kFlagRefill = 4, kFlagKeeps = 0x10, kFlagProxy = 0x20,
@@ -393,6 +396,54 @@ namespace Ts3Fixes
             return objects > 0 && ensure >= 0 && ponds >= 0 && spawns >= 0 && (retry ? objects >= seen : objects == seen);
         }
 
+        // docs/370 §56 kCloudedKeepObjects: pin kinds the native per-object keep loads alone on a born lot (by type, not class:
+        // RabbitHole base, IRoleGiver). EA's world-start readers of these (careers, school, rabbit-hole lookups, RoleManagerTask)
+        // see the object itself at world start, as vanilla.
+        public static bool KeepKind(string pinKey) { return pinKey == "rabbit hole" || pinKey == "role giver"; }
+        // role givers that read other lot objects (docs/370 §56.1 [verified]: Piano the band instruments in its room, bars the
+        // extenders / counters and room surfaces, ShowStage its show floor and lights, VelvetRopes the other ropes, PoolBar a
+        // world-start fixup): never kept alone, their lots stay pinned. Checked on every base type of the object.
+        public static bool KeepNeedsOthers(string typeName)
+        {
+            return typeName == "Piano" || typeName == "BarAdvanced" || typeName == "BarProfessional" || typeName == "PoolBar"
+                || typeName == "ShowStage" || typeName == "VelvetRopes";
+        }
+        // kFlagKeeps (16, mark row: born with its kept objects, native CL_KEEPS): one definition, the §55 layout above
+
+        // The keep set of one lot, or null when the lot cannot be born with a keep set. Per object i: parent[i] = index of its
+        // parent on the lot (-1 none, -2 parent off the lot or unknown), keptKind[i], pins[i] (the mark's hook pin). The set is the
+        // kept-kind objects closed over parent and child links (a slotted child or a parent loads with the object, never split);
+        // the lot qualifies only when every pinning object is in the set and the set is not the whole lot. A link off the lot
+        // refuses (the keep must not reach another lot's objects).
+        public static bool[] KeepPlan(int[] parent, bool[] keptKind, bool[] pins)
+        {
+            if (parent == null || keptKind == null || pins == null || parent.Length != keptKind.Length || pins.Length != parent.Length) return null;
+            int n = parent.Length;
+            bool[] keep = new bool[n];
+            bool any = false;
+            for (int i = 0; i < n; i++) if (keptKind[i]) { keep[i] = true; any = true; }
+            if (!any) return null;
+            for (bool grew = true; grew;)
+            {
+                grew = false;
+                for (int i = 0; i < n; i++)
+                {
+                    int p = parent[i];
+                    if (p < -1 || p >= n) { if (keep[i]) return null; continue; }
+                    if (p < 0) continue;
+                    if (keep[i] && !keep[p]) { keep[p] = true; grew = true; }
+                    if (keep[p] && !keep[i]) { keep[i] = true; grew = true; }
+                }
+            }
+            int kept = 0;
+            for (int i = 0; i < n; i++)
+            {
+                if (pins[i] && !keep[i]) return null;
+                if (keep[i]) kept++;
+            }
+            return kept < n ? keep : null;
+        }
+
         // docs/370 §33: native-only objects kept at the page-in (§22) as the lot holds them now: native count minus every object
         // script sees, never more than at the page-in. rerun19: the stone lot kept hidden=2 and later held 1 (script content equal,
         // census equal), read objects 15/16. A vanilla lot has none (mark: native minus fruit == script classes), so one that
@@ -473,7 +524,7 @@ namespace Ts3Fixes
         // lifts: the caller is cloudedborn's mark, whose page-in replays the RP keys PinLifted names (§27); else RP pins.
         public static HookResult ClassifyHooks(HookLevel[] chain, string[] ifaces, bool lifts, bool wbKnown, bool spawnerQuiet)
         {
-            return ClassifyHooks(chain, ifaces, lifts, wbKnown, spawnerQuiet, false);
+            return ClassifyHooks(chain, ifaces, lifts, wbKnown, spawnerQuiet, false, true);
         }
 
         // docs/370 §48 B2: shared apartment shell objects, replayed by CbReplayEpB's apartment step when the whole lot pages in
@@ -481,13 +532,21 @@ namespace Ts3Fixes
         public static bool AptUnitLifted(string key) { return key == "TombRoomMarker" || key == "PublicRoomMarker" || key == "ElevatorInterior" || key == "BuildableShell"; }
 
         // aptUnit: the mark classifies an object on an apartment unit lot (B2); its shell pins are lifted
-        public static HookResult ClassifyHooks(HookLevel[] chain, string[] ifaces, bool lifts, bool wbKnown, bool spawnerQuiet, bool aptUnit)
+        // community: the object's lot is a community lot. EA's RoleManagerTask.FillRoleGiverObjects skips role givers on other lots
+        // (docs/370 §48, I-660-B02 [verified]), so off a community lot the role-giver pins (IRoleGiver, the H7 role-giver classes)
+        // do not apply; the object's other hooks still classify it.
+        public static bool RoleGiverClass(string n)
+        {
+            return n == "Piano" || n == "ShoppingRegister" || n == "BaristaBar" || n == "ShowStage" || n == "FutureFoodSynthesizer"
+                || n == "StylingStation" || n == "TattooChair" || n == "KissingBooth";
+        }
+        public static HookResult ClassifyHooks(HookLevel[] chain, string[] ifaces, bool lifts, bool wbKnown, bool spawnerQuiet, bool aptUnit, bool community)
         {
             List<HookResult> m = new List<HookResult>();
             if (HasName(chain, "RabbitHole")) Add(m, kRulePin, "H7", "rabbit hole");
             if (HasIface(ifaces, "IUrnstone")) Add(m, kRulePin, "H7", "urnstone");
             if (HasIface(ifaces, "IHasWorldBuilderData")) Add(m, kRuleRp, "H2", kPinWorldBuilder);
-            if (HasIface(ifaces, "IRoleGiver")) Add(m, kRulePin, "H7", "role giver");
+            if (community && HasIface(ifaces, "IRoleGiver")) Add(m, kRulePin, "H7", "role giver");
             foreach (HookLevel l in chain)
                 if (!l.Known && (l.Statics > 0 || l.Instance > 0 || l.Cctor))
                     Add(m, kRulePin, l.Instance > 0 ? "H4" : l.Statics > 0 ? "H3" : "H5", "unknown scope " + l.Name);
@@ -497,7 +556,7 @@ namespace Ts3Fixes
             {
                 int r;
                 if (l.Known && sH3.TryGetValue(l.Name, out r)) Add(m, r, "H3", l.Name);
-                if (l.Known && sH7.ContainsKey(l.Name)) Add(m, kRulePin, "H7", l.Name);
+                if (l.Known && sH7.ContainsKey(l.Name) && (community || !RoleGiverClass(l.Name))) Add(m, kRulePin, "H7", l.Name);
             }
             // §47: stray / wildlife gnomes steer EA's lot picks (WildHorses.FindGoodLot, StrayPets, NPCAnimal, StrayGoToLot read
             // them through Lot.GetObjects); a born lot would answer "no gnome" to the pick, so their lot stays loaded
@@ -685,6 +744,87 @@ namespace Ts3Fixes
                 i = j;
             }
             return r;
+        }
+    }
+
+    // docs/370 §52 kCloudedReaderProxy: pure rules of the reader proxy (no game types; tools/selftest/cloudedcensus compiles it).
+    // A lot whose only pins are reader families served here is born with no object at all (no keep rows); the readers outside
+    // the lot get their answer from an early page-in that finishes before the reader runs.
+    public static class CloudedReaderProxyCore
+    {
+        public const uint kFlagProxy = CloudedCore.kFlagProxy;   // 32, mark row: born under the reader proxy (native CL_PROXY); live due rules apply
+
+        // pin keys served by the proxy (CloudedCensus CldHookPin keys / OwnableHold reasons). Everything else still pins.
+        // "vehicle owned elsewhere" and "preferred vehicle" are not served: their reader is a Sim that is not a resident.
+        public static bool Served(string pinKey)
+        {
+            return pinKey == "rabbit hole" || pinKey == "role giver" || pinKey == "resident vehicle" || pinKey == "BuildableShell";
+        }
+
+        // the lot may be born under the proxy: at least one served pin and no other pin
+        public static bool ProxyLot(string[] pins)
+        {
+            if (pins == null || pins.Length == 0) return false;
+            foreach (string p in pins) if (p == null || !Served(p)) return false;
+            return true;
+        }
+
+        // Minutes until a daily window starting at startHour (0..24), from now (hour of day, 0..24). 0 inside [start, end).
+        public static double MinutesUntil(double nowHour, double startHour, double endHour)
+        {
+            if (nowHour < 0 || nowHour >= 24 || startHour < 0 || startHour > 24) return double.MaxValue;
+            if (InWindow(nowHour, startHour, endHour)) return 0;
+            double d = startHour - nowHour;
+            if (d < 0) d += 24;
+            return d * 60.0;
+        }
+
+        public static bool InWindow(double h, double start, double end)
+        {
+            if (start == end) return false;
+            return start < end ? h >= start && h < end : h >= start || h < end;   // a window over midnight
+        }
+
+        // the window is due for a page-in: it starts within lead sim-minutes, or is running. lead covers the reader's own look-ahead
+        // (the commute start before work, the role manager's period) plus one simulate pass of script init.
+        public static bool Due(double nowHour, double startHour, double endHour, double leadMinutes)
+        {
+            return MinutesUntil(nowHour, startHour, endHour) <= leadMinutes;
+        }
+
+        // the mark row's record (flag bits 6..22, docs/370 §55; native stores every non-native bit as given): families served on the lot + one daily role window
+        public const uint kPxRabbitHole = 64, kPxRoleGiver = 128, kPxVehicle = 256;
+        public const double kRoleLeadMinutes = 150;   // >= one page-in + script init; EA's fill pass runs every >= 120 sim-min
+        const int kStartShift = 9, kEndShift = 16;   // §55: kinds 6-8 (kFlagProxyKinds), start 9-15 (kFlagProxyWStart), end 16-22 (kFlagProxyWEnd)
+        const uint kQ = 0x7F;
+
+        // quarter hours, start rounded down, end rounded up plus one quarter (EA's IsTimeBetweenTimes end bound): a superset
+        public static uint EncodeWindow(double start, double end)
+        {
+            uint s = (uint)Math.Max(0, Math.Min(96, Math.Floor(start * 4))), e = (uint)Math.Max(0, Math.Min(96, Math.Ceiling(end * 4) + 1));
+            return (s & kQ) << kStartShift | (e & kQ) << kEndShift;
+        }
+        public static double WindowStart(uint flags) { return ((flags >> kStartShift) & kQ) / 4.0; }
+        public static double WindowEnd(uint flags) { return ((flags >> kEndShift) & kQ) / 4.0; }
+
+        // one daily window [s, e) (over midnight allowed) covering every window [starts[i], ends[i]); false = none short of the
+        // whole day, or a bad / empty window (the lot keeps its pin)
+        public static bool Cover(double[] starts, double[] ends, out double s, out double e)
+        {
+            s = e = 0;
+            if (starts == null || ends == null || starts.Length == 0 || starts.Length != ends.Length) return false;
+            double minS = 24, maxE = 0, maxWrapE = -1;
+            for (int i = 0; i < starts.Length; i++)
+            {
+                double a = starts[i], b = ends[i];
+                if (!(a >= 0 && a <= 24 && b >= 0 && b <= 24) || a == b) return false;
+                minS = Math.Min(minS, a);
+                if (a > b) maxWrapE = Math.Max(maxWrapE, b); else maxE = Math.Max(maxE, b);
+            }
+            s = minS;
+            if (maxWrapE < 0) { e = maxE; return true; }
+            e = maxWrapE;   // every window lies in [minS, 24) or [0, maxWrapE)
+            return e < s;
         }
     }
 }

@@ -282,13 +282,13 @@ namespace Ts3Fixes
         {
             public Sim InstHook(Lot lot, ResourceKey outfitKey)
             {
-                try { BeforeEnter(lot, "instantiate", ((SimDescription)(object)this).FullName); } catch (Exception) { }
+                try { CbProxyHome((SimDescription)(object)this); BeforeEnter(lot, "instantiate", ((SimDescription)(object)this).FullName); } catch (Exception) { }
                 return InstOrig(lot, outfitKey);
             }
             public Sim InstOrig(Lot lot, ResourceKey outfitKey) { return null; } // receives SimDescription.Instantiate(Lot,ResourceKey)
             public Sim OffHook(Lot lot, ResourceKey outfitKey)
             {
-                try { BeforeEnter(lot, "instantiate offscreen", ((SimDescription)(object)this).FullName); } catch (Exception) { }
+                try { CbProxyHome((SimDescription)(object)this); BeforeEnter(lot, "instantiate offscreen", ((SimDescription)(object)this).FullName); } catch (Exception) { }
                 return OffOrig(lot, outfitKey);
             }
             public Sim OffOrig(Lot lot, ResourceKey outfitKey) { return null; } // receives SimDescription.InstantiateOffScreen(Lot,ResourceKey)
@@ -296,7 +296,7 @@ namespace Ts3Fixes
             // first; after EA's body the resident gets its stashed inventory back (UdRestore)
             public Sim PosHook(Vector3 position, ResourceKey outfitKey, bool addInitialObjects, bool forceAlwaysAnimate)
             {
-                try { if (UdOn()) BeforeEnter(LotManager.GetLotAtPoint(position), "instantiate at", ((SimDescription)(object)this).FullName); } catch (Exception) { }
+                try { CbProxyHome((SimDescription)(object)this); if (UdOn()) BeforeEnter(LotManager.GetLotAtPoint(position), "instantiate at", ((SimDescription)(object)this).FullName); } catch (Exception) { }
                 Sim s = PosOrig(position, outfitKey, addInitialObjects, forceAlwaysAnimate);
                 if (s != null && sUdStash.Count > 0) UdRestore(s);
                 return s;

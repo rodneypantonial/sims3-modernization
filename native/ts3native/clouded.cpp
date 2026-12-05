@@ -56,12 +56,12 @@ typedef void* ClP;
 
 static const int CL_VERSION = 1, CL_MAX = 512, CL_KEEP = 5;
 // Skip-list row layout: ONE table, docs/370 §55 (managed twin: CloudedCore kFlag* / kExt*). Two 32-bit words per row.
-// flags: 0 FOREIGN, 1 VACANT, 2 REFILL, 3 WBDATA (native), 4 KEEPS, 5 PROXY, 6-22 reader-proxy record (reserved until the
-//        reader-proxy merge: kinds 6-8, window start 9-15, window end 16-22), 23 spare, 24-31 stored venue type (§47 B3)
+// flags: 0 FOREIGN, 1 VACANT, 2 REFILL, 3 WBDATA (native), 4 KEEPS, 5 PROXY, 6-22 reader-proxy record (§52, written by
+//        managed CloudedReaderProxyCore: kinds 6-8, window start 9-15, window end 16-22), 23 spare, 24-31 stored venue type (§47 B3)
 // ext:   0-3 houseboat unit (§44, 1..15, a unit past 15 stays loaded), 4-7 lever 3c (Cwt 4, Pick 5, NotEmpty 6, CeSpawner 7),
 //        8-31 lever 3c pick cost (§47). Every ext bit is ts3fixes' own, stored as given.
-static const DWORD CL_KEEPS = 0x10, CL_PROXY = 0x20;  // §55 reserved for the reader-proxy merge (§46 keeps, §52 proxy)
-static const DWORD CL_PROXY_KINDS = 0x000001C0u, CL_PROXY_WSTART = 0x0000FE00u, CL_PROXY_WEND = 0x007F0000u;  // §55 reserved
+static const DWORD CL_KEEPS = 0x10, CL_PROXY = 0x20;  // 16: born with its kept objects (docs/370 §56); 32: reader proxy, managed due rules (§52)
+static const DWORD CL_PROXY_KINDS = 0x000001C0u, CL_PROXY_WSTART = 0x0000FE00u, CL_PROXY_WEND = 0x007F0000u;  // §55 / §52 reader-proxy record (managed), stored and returned as is
 static const DWORD CL_SPARE = 0x00800000u, CL_VTYPE = 0xFF000000u;  // §55; CL_VTYPE: docs/370 §47 B3 stored venue type (managed reads it back)
 static const DWORD CL_EXT_UNIT = 0x0000000Fu, CL_EXT_CWT = 0x10, CL_EXT_PICK = 0x20, CL_EXT_NOTEMPTY = 0x40, CL_EXT_CESPAWNER = 0x80,
                    CL_EXT_COST = 0xFFFFFF00u;  // §55 ext word: §44 unit, §47 lever 3c
@@ -396,6 +396,75 @@ static bool ClWorldFile(const wchar_t* p) {
     const size_t n = wcslen(p);
     return n > 6 && !_wcsicmp(p + n - 6, L".world");
 }
+// ---- per-object keep (docs/370 §56, [Clouded] KeepObjects=1, default 0) ----
+// A list row flagged CL_KEEPS is not skipped whole: EA's layer load runs and every record whose object id is on the lot's cloud
+// list ("k <lot> <object>" lines, written by ts3fixes' mark: every lot object except the kept rabbit holes / role givers and
+// their parent-child links) is flagged as EA flags a placeholder, so EA's own tail destroys it before the layer add [verified
+// 0x93A184 / 0x93A18B / 0xC71206 / 0x939420]. Unknown records (not on the cloud list) load: fail-safe. A record has no length
+// prefix, so the create always runs (no load-time gain, only fewer live objects). Page-in: a record not on the cloud list is a
+// kept object that is live; EA's create would return before reading it and desync the stream [verified 0x9399F0], so it is
+// created with id (0,0) (fresh id, record read in full) and flagged: the tail destroys the twin, the kept object stays.
+// Site: the only call of ObjectService_CreateFromStream 0x939B60 at 0xC71067 (thiscall, 11 stack args, ret 0x2C, returns the
+// object or 0) [verified]. Sim thread only (inside a lot load).
+static const int CL_CLOUD_MAX = 8192;
+struct ClCloud { ClU64 lot, obj; };
+static ClCloud g_clCloud[CL_CLOUD_MAX];
+static int g_clCloudN;
+static ClCloud g_clMarkCloud[CL_CLOUD_MAX];
+static int g_clMarkCloudN;
+static bool g_clKeepOn;           // [Clouded] KeepObjects=1 and the call site patched
+static int g_clGate;              // 0 off, 1 born keep load, 2 page-in of a keep lot
+static ClU64 g_clGateLot;
+static volatile LONG g_clKeepFlagged, g_clKeepTwins, g_clKeepLoaded;
+static const DWORD CL_CREATE_FN = 0x00939B60, CL_CREATE_SITE = 0x00C71067, CL_SCRIPT_COMP = 0x00741D50;
+static int ClParseCloud(const char* p, size_t n, ClCloud* out, int cap) {
+    int k = 0;
+    char line[96];
+    for (size_t i = 0; i < n && k < cap;) {
+        size_t j = 0;
+        while (i < n && p[i] != '\n') {
+            if (j + 1 < sizeof line) line[j++] = p[i];
+            i++;
+        }
+        i++;
+        line[j] = 0;
+        ClU64 lot = 0, obj = 0;
+        if (line[0] != 'k' || sscanf_s(line + 1, "%I64x %I64x", &lot, &obj) != 2 || !lot || !obj) continue;
+        out[k].lot = lot, out[k].obj = obj, k++;
+    }
+    return k;
+}
+static bool ClClouds(ClU64 lot, ClU64 obj) {
+    for (int i = 0; i < g_clCloudN; i++)
+        if (g_clCloud[i].obj == obj && g_clCloud[i].lot == lot) return true;
+    return false;
+}
+static int ClCloudCount(ClU64 lot) {
+    int n = 0;
+    for (int i = 0; i < g_clCloudN; i++) n += g_clCloud[i].lot == lot;
+    return n;
+}
+// 1 = flag (destroy in EA's tail), 2 = twin (create with id 0 and flag), 0 = EA as is. Pure: selftest.
+static int ClGateAct(int gate, bool clouds) { return gate == 1 ? (clouds ? 1 : 0) : gate == 2 ? (clouds ? 0 : 2) : 0; }
+static void ClFlagObj(DWORD obj) {  // as EA's placeholder path 0x93A170..0x93A18B
+    *(volatile DWORD*)(uintptr_t)(obj + 0x28) |= 0x400000;
+    const DWORD comp = ((DWORD(__cdecl*)(DWORD))(uintptr_t)CL_SCRIPT_COMP)(obj);
+    if (comp) *(volatile u8*)(uintptr_t)(comp + 0x22) = 1;
+}
+static DWORD __fastcall ClCreateGate(DWORD svc, DWORD, DWORD a1, DWORD a2, DWORD lo, DWORD hi, DWORD a5, DWORD a6, DWORD a7, DWORD a8, DWORD a9, DWORD a10, DWORD a11) {
+    typedef DWORD(__fastcall * Fn)(DWORD, DWORD, DWORD, DWORD, DWORD, DWORD, DWORD, DWORD, DWORD, DWORD, DWORD, DWORD, DWORD);
+    const Fn ea = (Fn)(uintptr_t)CL_CREATE_FN;
+    const int act = g_clGate ? ClGateAct(g_clGate, ClClouds(g_clGateLot, lo | (ClU64)hi << 32)) : 0;
+    if (act == 2) lo = hi = 0;
+    const DWORD obj = ea(svc, 0, a1, a2, lo, hi, a5, a6, a7, a8, a9, a10, a11);
+    if (act && obj) {
+        ClFlagObj(obj);
+        InterlockedIncrement(act == 1 ? &g_clKeepFlagged : &g_clKeepTwins);
+    }
+    return obj;
+}
+static const CallSite kClKeepSite[] = {{CL_CREATE_SITE, CL_CREATE_FN, (void*)ClCreateGate}};
+
 static void ClReadList(const wchar_t* world) {
     if (!_wcsicmp(world, g_clSkipFor)) return;
     wcscpy_s(g_clSkipFor, world), g_clSkipN = 0;
@@ -408,7 +477,8 @@ static void ClReadList(const wchar_t* world) {
                       : !ClStat(world, &ws, &wt)               ? "world file not readable"
                       : ls != ws || lt != wt                   ? "written for another version of the world file"
                                                                : NULL;
-    if (p && !bad) g_clSkipN = ClParseList((const char*)p, n, g_clSkip, CL_MAX);
+    if (p && !bad) g_clSkipN = ClParseList((const char*)p, n, g_clSkip, CL_MAX), g_clCloudN = ClParseCloud((const char*)p, n, g_clCloud, CL_CLOUD_MAX);
+    else g_clCloudN = 0;
     free(p);
     if (bad) {
         DeleteFileW(f);  // the next mark on this file writes a new one; these lots load as EA loads them
@@ -472,6 +542,19 @@ static DWORD __fastcall ClThunk(ClP lot, ClP, DWORD ctx, DWORD table, DWORD set,
     }
     g_clSet[g_clSetN++] = g_clSkip[ClFind(g_clSkip, g_clSkipN, id)];
     InterlockedIncrement(&ts3native_clouded.skipped);
+    if ((g_clSet[g_clSetN - 1].flags & CL_KEEPS) && g_clKeepOn && ClCloudCount(id) > 0) {  // §56: kept objects load, the rest clouds
+        g_clGate = 1, g_clGateLot = id;
+        DWORD r = 0;
+        __try {
+            r = CL_T4(CL_EA_LOAD, lot, ctx, table, set, flag);
+        } __finally {
+            g_clGate = 0, g_clGateLot = 0;
+        }
+        InterlockedIncrement(&g_clKeepLoaded);
+        if (g_clVerbose) Log("clouded: born keep lot=0x%016I64X objects now %d (vanilla %lu, clouded %d)", id, ClLotObjects((DWORD)(uintptr_t)lot), g_clSet[g_clSetN - 1].count, ClCloudCount(id));
+        return r;
+    }
+    g_clSet[g_clSetN - 1].flags &= ~CL_KEEPS;  // no keep load ran: an ordinary born lot
     if (flag) *flag = 0;  // no transform fix-up on the empty layer
     if (g_clVerbose) Log("clouded: born skip lot=0x%016I64X vanilla objects %lu", id, g_clSet[g_clSetN - 1].count);
     return 1;
@@ -624,8 +707,10 @@ static int ClPageInImpl(ClU64 id) {
     CloseHandle(fh);
     const DWORD lot = ClFindLot(id);
     if (!lot || !CL_RD(lot + 0x2D0)) return -5;
+    const bool keeps = (g_clSet[k].flags & CL_KEEPS) != 0;
+    const int kept = keeps ? (int)g_clSet[k].count - ClCloudCount(id) : 0;  // §56: the kept objects on the lot since world load
     const int before = ClLotObjects(lot);
-    if (!ClBeforeOk(before, pre)) return -7;  // objects of another source on the lot: stays born, flagged foreign
+    if (before < kept || !ClBeforeOk(before - kept, pre)) return -7;  // objects of another source on the lot: stays born, flagged foreign
     const DWORD pkg = ClOpen(g_clSrc);
     if (!pkg) return -6;
     g_clReq = id;
@@ -646,7 +731,9 @@ static int ClPageInImpl(ClU64 id) {
             CL_T5(CL_TAB_LOAD, g_clIo.table, g_clIo.ctx, CL_TABLE_GROUP, (DWORD)id, (DWORD)(id >> 32), 0);
             EnterCriticalSection(cs), locked = true;  // as Lot_FinishLoad
             g_clStep = "lot object load (vtable +0x24)";
+            if (keeps) g_clGate = 2, g_clGateLot = id;
             r = CL_T4(CL_VT(lot, 0x24), lot, g_clIo.ctx, g_clIo.table, g_clIo.set, &flag);  // the slot: our thunk passes world-loaded lots to EA
+            g_clGate = 0, g_clGateLot = 0;
             ctxOk = g_clIo.ctx[0x14];
             if (flag) g_clStep = "transform fix-up", CL_T0(CL_FIXUP, lot);  // as EA's world load at 0xACE1B2
             g_clStep = "object names", ctxOk ? CL_T3(CL_NAMES, lot, g_clIo.ctx, (DWORD)id, (DWORD)(id >> 32)) : 0;
@@ -654,6 +741,7 @@ static int ClPageInImpl(ClU64 id) {
             g_clSet[k].defer |= ClDeferLate(lot, g_clSet[k].defer);  // §41.7: records adopt the layer copies by id (a failed load: fresh helpers, as vanilla)
         }
     } __finally {
+        g_clGate = 0, g_clGateLot = 0;
         if (locked) LeaveCriticalSection(cs);
         if (table) ClQuiet(CL_TAB_DTOR, g_clIo.table);
         ClQuiet(CL_CTX_DTOR, g_clIo.ctx), ClQuiet(CL_SET_DTOR, g_clIo.set), ClQuiet(CL_RD_DTOR, g_clIo.rd);
@@ -868,7 +956,7 @@ static int g_clMarkN;
 static wchar_t g_clMarkFor[MAX_PATH];
 static int ClMarkImpl(int op, ClU64 id, DWORD count, DWORD census, DWORD worth, DWORD flags) {
     if (op == 0) {
-        g_clMarkN = 0, g_clMarkFor[0] = 0;
+        g_clMarkN = 0, g_clMarkFor[0] = 0, g_clMarkCloudN = 0;
         const DWORD lot = ClFindLot(id);
         const int ok = lot && ClSource(lot, g_clMarkFor);
         const bool world = ok && ClWorldFile(g_clMarkFor);
@@ -897,6 +985,11 @@ static int ClMarkImpl(int op, ClU64 id, DWORD count, DWORD census, DWORD worth, 
         return 0;
     }
     if (!g_clMarkFor[0]) return -1;
+    if (op == 6) {  // §56: object (count = lo, census = hi) of lot id clouds on a keep lot
+        if (g_clMarkCloudN >= CL_CLOUD_MAX) return -2;
+        g_clMarkCloud[g_clMarkCloudN].lot = id, g_clMarkCloud[g_clMarkCloudN].obj = count | (ClU64)census << 32;
+        return ++g_clMarkCloudN;
+    }
     if (op == 1) {
         if (g_clMarkN >= CL_MAX) return -2;
         g_clMark[g_clMarkN].id = id, g_clMark[g_clMarkN].count = count, g_clMark[g_clMarkN].census = census;
@@ -907,10 +1000,14 @@ static int ClMarkImpl(int op, ClU64 id, DWORD count, DWORD census, DWORD worth, 
     ClU64 size = 0, time = 0;
     if (!ClListPath(g_clMarkFor, f)) return -3;
     if (!ClStat(g_clMarkFor, &size, &time)) return -5;
-    static char buf[CL_MAX * 64 + 128];
+    static char buf[CL_MAX * 64 + CL_CLOUD_MAX * 40 + 160];
     int k = _snprintf_s(buf, sizeof buf, _TRUNCATE, "# clouded born-skip 2 size=%I64u time=%016I64x\n# lot id, vanilla objects, class census, lot worth, flags (2 = vacant home), ext (docs/370 §55)\n", size, time);
     for (int i = 0; i < g_clMarkN && k > 0; i++) {
         const int m = _snprintf_s(buf + k, sizeof buf - k, _TRUNCATE, "%016I64x %lu %08lx %lu %lu %lu\n", g_clMark[i].id, g_clMark[i].count, g_clMark[i].census, g_clMark[i].worth, g_clMark[i].flags, g_clMark[i].ext);
+        k = m < 0 ? -1 : k + m;
+    }
+    for (int i = 0; i < g_clMarkCloudN && k > 0; i++) {  // §56 cloud ids of keep lots (old readers skip 'k' lines)
+        const int m = _snprintf_s(buf + k, sizeof buf - k, _TRUNCATE, "k %016I64x %016I64x\n", g_clMarkCloud[i].lot, g_clMarkCloud[i].obj);
         k = m < 0 ? -1 : k + m;
     }
     const bool ok = k > 0 && ClWriteAll(f, buf, (DWORD)k);
@@ -1011,9 +1108,12 @@ static bool ApplyClouded(const wchar_t* ini) {
                                                        : NULL;
     if (!why) why = ClSwap(CL_SLOT, CL_EA_LOAD, (DWORD)(uintptr_t)ClThunk), g_clLive = !why;
     // §41.7: without the gates the managers make fresh helpers on born lots and ts3fixes pairs the twins by position (fallback)
+    // §56 per-object keep: only with [Clouded] KeepObjects=1 (default 0); without it a keep row is an ordinary born lot
+    if (g_clLive && GetPrivateProfileIntW(L"Clouded", L"KeepObjects", 0, ini) == 1)
+        g_clKeepOn = PatchCalls("clouded: born keep objects (create 0x939B60 at 0xC71067 gated)", kClKeepSite, 1);
     if (g_clLive) g_clDefer = PatchCalls("clouded: born helper creators deferred (stairs 0xB22B00 x2, pool 0xB6D8F0 x3, platform 0xB57F20 x4)", kClDeferSites, 9);
     ts3native_clouded.enabled = g_clLive ? 1 : 0;
-    Log("%s clouded: born version %d Born=%d Verbose=%d: %s", g_clLive ? "OK  " : "SKIP", CL_VERSION, on, g_clVerbose,
+    Log("%s clouded: born version %d Born=%d Verbose=%d KeepObjects=%d: %s", g_clLive ? "OK  " : "SKIP", CL_VERSION, on, g_clVerbose, g_clKeepOn ? 1 : 0,
         g_clLive ? "lot vtable +0x24 slot 0x0106528C 0x00C70320 -> born thunk, read back ok" : why);
     return g_clLive;
 }

@@ -606,6 +606,10 @@ when the other holds it). Calls only (no patch): stream context `0x007D76F0` / `
 `0x009375A0` / `0x00936CE0`, reader `0x007D3C30` / `0x007D3C60`, resource table `0x007D69B0` / `0x007D6660` /
 `0x007D71C0`, transform fix-up `0x00AB5130`, names `0x00C71740`, scene add `0x00AC1130`. Save manifest rides
 `SaveGameHook` (savewrite.cpp, `0x742A95`).
+Keep (docs/370 §56, `[Clouded] KeepObjects=1`, default 0): rewrites the `call rel32` at `0x00C71067` (the only caller of
+`ObjectService_CreateFromStream 0x00939B60`) to a gate that calls it and flags cloud records as EA's placeholder path does
+(Script component getter `0x00741D50`); EA's tail destroys them via `0x00939420` (rtsites / verify detour it: their counts
+include these destroys). No other module names `0x00C71067` or `0x00939B60`.
 Gape2 (docs/370 §41.7): also rewrites 9 `call rel32` sites to born gates that tail-jump to the original target: `0x00ACE1F5`,
 `0x008351AA` (to stairs manager `0x00B22B00`); `0x00B6E4F2`, `0x00B6E518`, `0x00B6E52E` (to pool manager `0x00B6D8F0`);
 `0x00B587D4`, `0x00B587F9`, `0x00B58826`, `0x00ACF0EA` (to platform manager `0x00B57F20`, whose prologue RouteSnap detours: the

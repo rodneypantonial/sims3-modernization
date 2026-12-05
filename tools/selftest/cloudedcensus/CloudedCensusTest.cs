@@ -142,7 +142,7 @@ static class CloudedCensusTest
         g = Clear(); g.PurchasableVenue = 1; g.Resort = 0; g.SimsOn = 1; Check(CloudedCore.Decide(g, false, true) == CloudedCore.kSimsOn, "venue lift keeps the Sim rules");
         g = Clear(); g.PurchasableVenue = 1; g.Resort = 0;
         Check(!CloudedCore.AllReasons(g, false, true).Contains(CloudedCore.kPurchasable) && CloudedCore.AllReasons(g, false, false).Contains(CloudedCore.kPurchasable), "AllReasons follows the venue lift");
-        Check(CloudedCore.kApiVersion == 16, "api version 16");
+        Check(CloudedCore.kApiVersion == 18, "api version 18");
         {   // docs/370 §55: the masks of each row word are pairwise disjoint and cover the word
             uint[] fm = { CloudedCore.kFlagForeign, CloudedCore.kFlagVacant, CloudedCore.kFlagRefill, CloudedCore.kFlagWbData, CloudedCore.kFlagKeeps,
                 CloudedCore.kFlagProxy, CloudedCore.kFlagProxyKinds, CloudedCore.kFlagProxyWStart, CloudedCore.kFlagProxyWEnd, CloudedCore.kFlagSpare, CloudedCore.kFlagVenueMask };
@@ -255,6 +255,41 @@ static class CloudedCensusTest
         Check(CloudedCore.ReloadPlan(100, 7, 100, 8, true) == CloudedCore.kPlanRefill, "plan time changed");
         Check(CloudedCore.ReloadPlan(0, 0, 0, 0, true) == CloudedCore.kPlanRefill, "plan unknown facts refill");
         Check(CloudedCore.ReloadPlan(100, 7, 100, 7, false) == CloudedCore.kPlanGone, "plan lot gone");
+        // docs/370 §52 reader proxy: served families only, no lot with another pin, due windows before the reader
+        Check(CloudedReaderProxyCore.ProxyLot(new[] { "rabbit hole" }) && CloudedReaderProxyCore.ProxyLot(new[] { "role giver", "BuildableShell", "resident vehicle" }), "proxy: served pins born");
+        Check(!CloudedReaderProxyCore.ProxyLot(new[] { "rabbit hole", "Scrap" }) && !CloudedReaderProxyCore.ProxyLot(new string[0]) && !CloudedReaderProxyCore.ProxyLot(new[] { "urnstone" }), "proxy: other pin, none, urnstone stay");
+        Check(!CloudedReaderProxyCore.ProxyLot(new[] { "vehicle owned elsewhere" }) && !CloudedReaderProxyCore.ProxyLot(new[] { "preferred vehicle" }), "proxy: non-resident vehicle readers stay pinned");
+        Check(CloudedReaderProxyCore.Due(7.0, 9, 17, 120) && !CloudedReaderProxyCore.Due(6.9, 9, 17, 120) && CloudedReaderProxyCore.Due(12, 9, 17, 0), "proxy: due 120 min before, inside the window");
+        Check(CloudedReaderProxyCore.Due(23.5, 0, 8, 60) && CloudedReaderProxyCore.Due(2, 22, 4, 0) && !CloudedReaderProxyCore.Due(5, 22, 4, 60), "proxy: windows over midnight");
+        Check(!CloudedReaderProxyCore.Due(-1, 9, 17, 60) && !CloudedReaderProxyCore.InWindow(9, 9, 9), "proxy: bad clock, empty window");
+        { double s, e; Check(CloudedReaderProxyCore.Cover(new double[] { 9, 12 }, new double[] { 17, 20 }, out s, out e) && s == 9 && e == 20, "proxy: cover two day windows"); }
+        { double s, e; Check(CloudedReaderProxyCore.Cover(new double[] { 16, 10 }, new double[] { 2, 14 }, out s, out e) && s == 10 && e == 2, "proxy: cover a midnight window"); }
+        { double s, e; Check(!CloudedReaderProxyCore.Cover(new double[] { 16, 1 }, new double[] { 4, 3 }, out s, out e) && !CloudedReaderProxyCore.Cover(new double[] { 9 }, new double[] { 9 }, out s, out e) && !CloudedReaderProxyCore.Cover(new double[0], new double[0], out s, out e), "proxy: whole day, empty, none keep the pin"); }
+        { uint w = CloudedReaderProxyCore.EncodeWindow(9.1, 16.9); Check(CloudedReaderProxyCore.WindowStart(w) == 9 && CloudedReaderProxyCore.WindowEnd(w) == 17.25 && (w & 0x3F) == 0 && (w & (CloudedReaderProxyCore.kPxRabbitHole | CloudedReaderProxyCore.kPxRoleGiver | CloudedReaderProxyCore.kPxVehicle)) == 0, "proxy: window record superset, no flag overlap"); }
+        // docs/370 §55: the proxy record sits in the reserved masks (kinds 6-8, window start 9-15, window end 16-22)
+        Check((CloudedReaderProxyCore.kPxRabbitHole | CloudedReaderProxyCore.kPxRoleGiver | CloudedReaderProxyCore.kPxVehicle) == CloudedCore.kFlagProxyKinds, "§55 proxy kinds = kFlagProxyKinds");
+        { uint ws = CloudedReaderProxyCore.EncodeWindow(24, -1), we = CloudedReaderProxyCore.EncodeWindow(0, 24), wa = CloudedReaderProxyCore.EncodeWindow(23.9, 23.9);
+          Check(ws != 0 && (ws & ~CloudedCore.kFlagProxyWStart) == 0 && we != 0 && (we & ~CloudedCore.kFlagProxyWEnd) == 0
+              && (wa & ~(CloudedCore.kFlagProxyWStart | CloudedCore.kFlagProxyWEnd)) == 0 && CloudedReaderProxyCore.WindowStart(ws) == 24 && CloudedReaderProxyCore.WindowEnd(we) == 24, "§55 proxy window in kFlagProxyWStart / kFlagProxyWEnd"); }
+        // docs/370 §48: role givers pin only on community lots (EA fills roles there only); other hooks still pin
+        Check(CloudedCore.ClassifyHooks(new[] { EA("Piano") }, new[] { "IRoleGiver" }, true, true, true, false, true).Pins, "Piano pins a community lot");
+        Check(!CloudedCore.ClassifyHooks(new[] { EA("Piano") }, new[] { "IRoleGiver" }, true, true, true, false, false).Pins, "Piano on a residential lot: no pin");
+        Check(!CloudedCore.ClassifyHooks(new[] { EA("BarProfessional") }, new[] { "IRoleGiver" }, true, true, true, false, false).Pins && CloudedCore.ClassifyHooks(new[] { EA("BarProfessional") }, new[] { "IRoleGiver" }, true, true, true, false, true).Pins, "BarProfessional: its H3 is replayed (§48 RP), so it pins as a role giver on a community lot only");
+        // docs/370 §56 keep plan: rabbit holes and role givers load alone; children / parents follow; other pins refuse
+        Check(CloudedCore.KeepKind("rabbit hole") && CloudedCore.KeepKind("role giver") && !CloudedCore.KeepKind("urnstone") && !CloudedCore.KeepKind(null), "keep kinds: rabbit hole, role giver only");
+        bool[] kp = CloudedCore.KeepPlan(new[] { -1, -1, -1 }, new[] { true, false, false }, new[] { true, false, false });
+        Check(kp != null && kp[0] && !kp[1] && !kp[2], "rabbit hole alone kept, the rest clouds");
+        kp = CloudedCore.KeepPlan(new[] { -1, 0, -1 }, new[] { true, false, false }, new[] { true, false, false });
+        Check(kp != null && kp[1] && !kp[2], "a child slotted on the kept object is kept");
+        kp = CloudedCore.KeepPlan(new[] { 1, -1, -1 }, new[] { true, false, false }, new[] { true, false, false });
+        Check(kp != null && kp[1] && !kp[2], "the parent of a kept object is kept");
+        Check(CloudedCore.KeepPlan(new[] { -1, -1, -1 }, new[] { true, false, false }, new[] { true, true, false }) == null, "another pin on the lot refuses");
+        Check(CloudedCore.KeepPlan(new[] { -1, 0, -1 }, new[] { true, false, false }, new[] { true, true, false }) != null, "a pinning child inside the set is fine");
+        Check(CloudedCore.KeepPlan(new[] { -2, -1 }, new[] { true, false }, new[] { true, false }) == null, "a kept object linked off the lot refuses");
+        Check(CloudedCore.KeepPlan(new[] { -1, -2 }, new[] { true, false }, new[] { true, false }) != null, "an off-lot link outside the set does not matter");
+        Check(CloudedCore.KeepPlan(new[] { -1, 0 }, new[] { true, false }, new[] { true, false }) == null, "the whole lot kept = no gain, stays loaded");
+        Check(CloudedCore.KeepPlan(new[] { -1, -1 }, new[] { false, false }, new[] { false, false }) == null, "no kept kind = no keep set");
+        Check(CloudedCore.KeepPlan(new[] { -1 }, new[] { true, false }, new[] { true, false }) == null, "length mismatch refuses");
         // §31: architecture objects (Stairs, Pool) made before the page-in pair with the layer copy of the same class at the same spot
         {
             string St = "Sims3.Gameplay.Core.Stairs", Po = "Sims3.Gameplay.Pools.Pool";
@@ -315,8 +350,8 @@ static class CloudedCensusTest
         g.DesimClear = 1; Check(CloudedCore.Decide(g) == CloudedCore.kCloudable, "NPC apartment unit with the stub cloudable");
         g.HouseholdHome = 1; Check(CloudedCore.Decide(g) == CloudedCore.kHome, "household apartment building stays loaded");
         g = Clear(); g.TombOrShell = 1; g.ApartmentUnit = 0; g.DesimClear = 1; Check(CloudedCore.Decide(g) == CloudedCore.kTombOrShell, "tomb room (not an apartment) stays refused");
-        Check(CloudedCore.ClassifyHooks(new[] { EA("ElevatorInterior") }, new string[0], true, true, true).Pins && !CloudedCore.ClassifyHooks(new[] { EA("ElevatorInterior") }, new string[0], true, true, true, true).Pins, "apartment shell pin lifted only on a unit");
-        Check(CloudedCore.ClassifyHooks(new[] { EA("Piano") }, new string[0], true, true, true, true).Pins, "unit lift keeps other pins");
+        Check(CloudedCore.ClassifyHooks(new[] { EA("ElevatorInterior") }, new string[0], true, true, true).Pins && !CloudedCore.ClassifyHooks(new[] { EA("ElevatorInterior") }, new string[0], true, true, true, true, true).Pins, "apartment shell pin lifted only on a unit");
+        Check(CloudedCore.ClassifyHooks(new[] { EA("Piano") }, new string[0], true, true, true, true, true).Pins, "unit lift keeps other pins");
         Check(!C(new[] { EA("TreasureChestEP10") }).Pins, "B1 chest replayed, not pinned");
 
         // class census: order-free, content-sensitive
