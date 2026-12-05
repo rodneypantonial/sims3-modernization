@@ -12,6 +12,7 @@
 //        [--tombs] [--festivals]   (kCloudedTombs / kCloudedFestivals: tomb and festival pins lifted, docs/370 §59)
 //        [--reader-proxy]   (kCloudedReaderProxy: served reader pins no longer hold the lot, docs/370 §52)
 //        [--calib-rules]   (pin rules of the build that recorded the marks fixture: EP-B statics still pins; for the calibration csv)
+//        [--future-replays] [--spawners] [--small-replays]   (kCloudedFutureReplays / kCloudedSpawners / kCloudedSmallReplays, docs/370 §63)
 //   node tools/clouded-world-scan.ts --self-check        synthetic fixtures, no game data
 //
 // Formats [verified on file 2026-12-05, Sunset Valley + 13 other worlds; Atlas docs/063 for the object list]:
@@ -239,10 +240,19 @@ export const EPB_PINS = ['StereoCommunity', 'BuffetTable', 'PoolBar', 'BarProfes
 // that is not an apartment (CloudedCore.TombRuleLifted)
 export const SP = { tombs: false, festivals: false };
 export const specialLifted = (key: string) => (SP.tombs && ['TombRoomMarker', 'KeystonePanel', 'TreasureSpawnPoint'].includes(key)) || (SP.festivals && key === 'SeasonalLotMarker');
+// docs/370 §63: --future-replays (kCloudedFutureReplays: TubeElevator / HoloGraphicPlantObject replayed at page-in), --spawners
+// (kCloudedSpawners: vacation spawner lots born, EA's pre-spawn redone at page-in, random-equal). CUR.community = the lot being scanned is a
+// community lot: EA's RoleManagerTask skips role givers elsewhere (CloudedCore.ClassifyHooks community argument, §48).
+export const FR = { on: false }, SPW = { on: false }, SR = { on: false }, CUR = { community: true };
+export const ROLE_GIVER_CLASSES = ['Piano', 'ShoppingRegister', 'BaristaBar', 'ShowStage', 'FutureFoodSynthesizer', 'StylingStation', 'TattooChair', 'KissingBooth'];
 export function pinLifted(key: string, wbKnown: boolean, spawnerQuiet: boolean) {
   if (CALIB.on && EPB_PINS.includes(key)) return false;
   if (specialLifted(key)) return true;
   if (HB.on && (key === 'Houseboat' || key === 'Gangway')) return true;
+  if (FR.on && (key === 'TubeElevator' || key === 'HoloGraphicPlantObject')) return true;
+  if (SPW.on && key === 'ObjectSpawner') return true;
+  if (SR.on && ['DigitalFishTank', 'ClothingPedestal', 'MinorPetBirdLarge'].includes(key)) return true;   // §63 kCloudedSmallReplays
+  if (['HorseJump', 'Potion', 'SculptingStation', 'SlidingBookcase'].includes(key)) return true;   // CloudedCore.PinLifted: always replayed (§41.8, §60)
   if (OWN.on && OWNABLES.includes(key)) return true;
   return key === 'world builder data' ? wbKnown : ['Counter', 'Bed', 'TV', 'ParkingSpace', 'MooringPost', 'Mailbox', 'IPartOfCookingProcess', 'IDataDrivenObject', 'IArtPedestal',
     'StereoCommunity', 'BuffetTable', 'PoolBar', 'BarProfessional', 'VelvetRopes', 'TreasureChestEP10'].includes(key) || (key === 'ObjectSpawner' && spawnerQuiet);
@@ -263,9 +273,13 @@ function pinOfRaw(h: Hierarchy, cls: string, wbKnown: boolean, spawnerQuiet: boo
   if (has('RabbitHole')) return 'rabbit hole';
   if (has('IUrnstone')) return 'urnstone';
   if (has('IHasWorldBuilderData') && !wbKnown) return 'world builder data';
-  if (has('IRoleGiver')) return 'role giver';
+  if (has('IRoleGiver') && CUR.community) return 'role giver';
   if (!GAMEPLAY.has(ch[0].asm)) return 'unknown scope ' + cls;
-  for (const c of ch) { const s = c.full.split('.').pop()!; if (PIN_CLASSES.has(s)) return pinLifted(s, wbKnown, spawnerQuiet) ? null : s; }
+  for (const c of ch) {
+    const s = c.full.split('.').pop()!;
+    if (ROLE_GIVER_CLASSES.includes(s)) { if (CUR.community) return 'role giver'; continue; }   // role giver by class (the parsed ifaces can miss IRoleGiver)
+    if (PIN_CLASSES.has(s)) return pinLifted(s, wbKnown, spawnerQuiet) ? null : s;
+  }
   return null;
 }
 // ---- the mark's hook classifier (CloudedCore.ClassifyHooks, docs/370 §41.2), offline. Its tables are read from CloudedCore.cs
@@ -290,9 +304,9 @@ export function hookPinOf(h: Hierarchy, t: HookTables, cls: string, wbKnown: boo
   if (has('RabbitHole')) m.push(['PIN', 'rabbit hole']);
   if (ifs.has('IUrnstone')) m.push(['PIN', 'urnstone']);
   if (ifs.has('IHasWorldBuilderData')) m.push(['RP', 'world builder data']);
-  if (ifs.has('IRoleGiver')) m.push(['PIN', 'role giver']);
+  if (CUR.community && (ifs.has('IRoleGiver') || ch.some(c => ROLE_GIVER_CLASSES.includes(nm(c))))) m.push(['PIN', 'role giver']);
   for (const c of ch) if (!GAMEPLAY.has(c.asm) && (c.h3 || c.h5 || c.h4)) m.push(['PIN', 'unknown scope ' + nm(c)]);
-  for (const c of ch) { if (!GAMEPLAY.has(c.asm)) continue; const r = t.h3.get(nm(c)); if (r) m.push([r, nm(c)]); if (t.h7.has(nm(c))) m.push(['PIN', nm(c)]); }
+  for (const c of ch) { if (!GAMEPLAY.has(c.asm)) continue; const r = t.h3.get(nm(c)); if (r) m.push([r, nm(c)]); if (t.h7.has(nm(c)) && !ROLE_GIVER_CLASSES.includes(nm(c))) m.push(['PIN', nm(c)]); }
   for (const [r, k] of m) if ((r === 'PIN' && !specialLifted(k)) || (r === 'RP' && !pinLifted(k, wbKnown, spawnerQuiet))) return k;
   return null;   // REC / ENSURE / WHOLE / WF never pin
 }
@@ -355,7 +369,7 @@ export type Tuning = { commercial: string[]; residential: string[] };
 const last = (c: string) => c.split(/[.+]/).pop()!;
 
 // worldTypes = lever 3 (kCloudedWorldTypes, CloudedWorldTypesCore.cs, docs/370 §45): rule 12 only for residential future lots,
-// ObjectSpawner quiet on future worlds, cause-effect spawners and time statues pin there; vacation keeps the spawner pin
+// ObjectSpawner quiet on future worlds, cause-effect spawners and time statues pin there; vacation keeps the spawner pin unless --spawners
 export function scanWorld(file: string, product: Map<bigint, string>, h: Hierarchy, seen: Set<string>, script: Script | null, tn: Tuning, ht?: HookTables, worldTypes = false, lever3b = false, desim = false): LotRow[] {
   const w = readFileSync(file), e = readIndex(w), name = basename(file);
   const body = (x: Entry) => unpack(w.subarray(x.offset, x.offset + x.fileSize), x);
@@ -371,7 +385,8 @@ export function scanWorld(file: string, product: Map<bigint, string>, h: Hierarc
   const wbKnown = [...lists.keys()].some(i => (classesOf(i) ?? []).some(c => c !== null && last(c) === 'WorldBuilderDataObject')) || !!script?.wb;
   const future = FUTURE.test(name), spawnerQuiet = !VACATION.test(name) && (!future || worldTypes);
   const rows: LotRow[] = lots.map(x => {
-    const lt = lotType(body(x)), all = classesOf(x.inst), fileCls = (all ?? []).filter((c): c is string => !!c);
+    const lt = lotType(body(x)); CUR.community = !lt || lt.type === 1;
+    const all = classesOf(x.inst), fileCls = (all ?? []).filter((c): c is string => !!c);
     // script-only objects (stream records that point at the Lot record): GameObjects, no Sims (those follow the occupied homes)
     const extra = (script?.objects.get(x.inst) ?? []).filter(c => h.is(c, 'GameObject') && !h.is(c, 'Sim')), cls = fileCls.concat(extra);
     const has = (s: string) => cls.some(c => h.is(c, s));
@@ -616,6 +631,12 @@ export function selfCheck() {
   assert.equal(pinLifted('TombRoomMarker', true, true), false); assert.equal(specialLifted('SeasonalLotMarker'), false); SP.tombs = true;
   assert.equal(pinLifted('KeystonePanel', true, true), true); assert.equal(specialLifted('SeasonalLotMarker'), false); SP.tombs = false; SP.festivals = true;
   assert.equal(specialLifted('SeasonalLotMarker'), true); assert.equal(specialLifted('TreasureSpawnPoint'), false); SP.festivals = false;
+  // §63: HorseJump always lifted; future replays and vacation spawners only with their flags; residential role givers no pin
+  assert.equal(pinLifted('HorseJump', false, false), true); assert.equal(pinLifted('TubeElevator', true, true), false);
+  FR.on = true; assert.equal(pinLifted('TubeElevator', true, true), true); assert.equal(pinLifted('HoloGraphicPlantObject', true, true), true); FR.on = false;
+  assert.equal(pinLifted('ObjectSpawner', true, false), false); SPW.on = true; assert.equal(pinLifted('ObjectSpawner', true, false), true); SPW.on = false;
+  assert.equal(pinLifted('DigitalFishTank', true, false), false); SR.on = true; assert.equal(pinLifted('MinorPetBirdLarge', true, false), true); SR.on = false;
+  CUR.community = false; assert.equal(pinOf(h, 'Sims3.Gameplay.Objects.A.Barista', true, true), null); CUR.community = true;
   assert.equal(pinLifted('Crib', true, true), false); OWN.on = true;
   assert.equal(pinLifted('Crib', true, true), true); assert.equal(pinLifted('Vehicle', true, true), true); assert.equal(pinLifted('BuildableShell', true, true), false); OWN.on = false;
   const hk = new Hierarchy(), hadd = (src: string) => hk.add(parseClassFile(src, 'Sims3GameplayObjects')!);
@@ -676,9 +697,9 @@ export function calibrate(rows: LotRow[], logs: string[], outFile?: string) {
 // ---- main ---------------------------------------------------------------------------------------------------------
 if (import.meta.main) {
   const { values: a } = parseArgs({ options: { 'self-check': { type: 'boolean' }, game: { type: 'string' }, decomp: { type: 'string' }, seen: { type: 'string' },
-    out: { type: 'string' }, houseboats: { type: 'boolean' }, worlds: { type: 'string' }, atlas: { type: 'string' }, logs: { type: 'string' }, 'cal-out': { type: 'string' }, 'hooks-out': { type: 'string' }, 'disagree-out': { type: 'string' }, ownables: { type: 'boolean' }, 'world-types': { type: 'boolean' }, lever3b: { type: 'boolean' }, desim: { type: 'boolean' }, apartments: { type: 'boolean' }, 'reader-proxy': { type: 'boolean' }, tombs: { type: 'boolean' }, festivals: { type: 'boolean' }, 'calib-rules': { type: 'boolean' }, 'script-halves': { type: 'boolean' } } });
+    out: { type: 'string' }, houseboats: { type: 'boolean' }, worlds: { type: 'string' }, atlas: { type: 'string' }, logs: { type: 'string' }, 'cal-out': { type: 'string' }, 'hooks-out': { type: 'string' }, 'disagree-out': { type: 'string' }, ownables: { type: 'boolean' }, 'world-types': { type: 'boolean' }, lever3b: { type: 'boolean' }, desim: { type: 'boolean' }, apartments: { type: 'boolean' }, 'reader-proxy': { type: 'boolean' }, tombs: { type: 'boolean' }, festivals: { type: 'boolean' }, 'calib-rules': { type: 'boolean' }, 'future-replays': { type: 'boolean' }, spawners: { type: 'boolean' }, 'small-replays': { type: 'boolean' }, 'script-halves': { type: 'boolean' } } });
   if (a['self-check']) { selfCheck(); process.exit(0); }
-  CALIB.on = !!a['calib-rules']; HB.on = !!a.houseboats; OWN.on = !!a.ownables; SP.tombs = !!a.tombs; SP.festivals = !!a.festivals; RP.on = !!a['reader-proxy']; DS.desim = !!a.desim; DS.apt = !!a.apartments;
+  CALIB.on = !!a['calib-rules']; HB.on = !!a.houseboats; OWN.on = !!a.ownables; SP.tombs = !!a.tombs; SP.festivals = !!a.festivals; FR.on = !!a['future-replays']; SPW.on = !!a.spawners; SR.on = !!a['small-replays']; RP.on = !!a['reader-proxy']; DS.desim = !!a.desim; DS.apt = !!a.apartments;
   if (DS.apt && !DS.desim) throw new Error('--apartments needs --desim');
   const game = a.game ?? 'C:/Program Files (x86)/Steam/steamapps/common/The Sims 3';
   const decomp = a.decomp ?? join(ROOT, 'game-copy/decompiled');

@@ -9,10 +9,10 @@ the world files list NPC households only, so every occupied lot is an NPC home; 
 
 | world | lots | born today | born all levers | still held | NPC homes | held by pins |
 |---|---:|---:|---:|---:|---:|---:|
-| AppaloosaPlains | 69 | 17 | 52 | 17 | 23 | 7 |
-| Bridgeport | 82 | 11 | 56 | 26 | 31 | 18 |
-| China | 54 | 21 | 44 | 10 | 13 | 0 |
-| Egypt | 51 | 12 | 24 | 27 | 16 | 0 |
+| AppaloosaPlains | 69 | 17 | 57 | 12 | 23 | 0 |
+| Bridgeport | 82 | 12 | 73 | 9 | 31 | 0 |
+| China | 54 | 21 | 46 | 8 | 13 | 0 |
+| Egypt | 51 | 12 | 32 | 19 | 16 | 0 |
 | France | 60 | 30 | 52 | 8 | 16 | 0 |
 | GPE8_Future | 31 | 0 | 25 | 6 | 7 | 0 |
 | IslaParadiso | 119 | 40 | 109 | 10 | 27 | 0 |
@@ -89,12 +89,10 @@ Born today counts only `yes`; `venue?` (venue purchasable flag unknown) lots are
 - **class SculptingStation** (?): 2 lots, 2 sole
 - **class SlidingBookcase** (?): 2 lots, 1 sole
 - **time statue (future worlds)** (H8): 1 lots, 1 sole
-- **pin class ClothingPedestal** (H3): 1 lots, 0 sole
-- **class MinorPetBirdLarge** (?): 1 lots, 1 sole
 
 ## Planned owners (not built)
 
-- urnstone (IUrnstone): 32 lots, 27 sole, native per-object skip (planned)
+- urnstone (IUrnstone): 32 lots, 32 sole, native per-object skip (planned)
 
 ## Rules and caveats
 

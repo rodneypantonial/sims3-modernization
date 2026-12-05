@@ -113,10 +113,15 @@ namespace Ts3Fixes
             // §41.8: Potion, SculptingStation, SlidingBookcase are replayed per lot (RP below). Still PIN: TraitChip (the destroy
             // reads owner validity at world start, page-in can only read it now) and Wildflower (winter ends loaded flowers'
             // lifespan; a winter that fires while the lot is paged out never reaches its objects).
-            H3(kRulePin, "BotShopRegister", "ClothingPedestal",
-                "DigitalFishTank", "ElevatorInterior", "FishTank", "HoloGraphicPlantObject",
-                "KeystonePanel", "MinorPetBirdLarge", "Scrap", "SeasonalLotMarker",
-                "TimePortal", "TraitChip", "TreasureSpawnPoint", "TubeElevator", "Urnstone", "Wildflower");
+            // §63: ClothingPedestal, DigitalFishTank, MinorPetBirdLarge moved to RP (per-object fixups, CbSmallReplay; pin without
+            // kCloudedSmallReplays through PinLifted). TimePortal stays: its arrival reader is the travel return spot (§63).
+            H3(kRulePin, "BotShopRegister", "ElevatorInterior", "FishTank",
+                "KeystonePanel", "Scrap", "SeasonalLotMarker",
+                "TimePortal", "TraitChip", "TreasureSpawnPoint", "Urnstone", "Wildflower");
+            // docs/370 §63 [verified]: TubeElevator.PostWorldInit (shaft geometry + portals per lot) and HoloGraphicPlantObject.PostLoadFixup
+            // (destroy a plant with no parent) act on the lot's own objects; CbFutureReplay runs them at page-in. Lifted only with
+            // kCloudedFutureReplays (FutureReplaysLift), else they pin as before.
+            H3(kRuleRp, "TubeElevator", "HoloGraphicPlantObject");
             // §48 [verified]: per-object statics replayed by CbReplayEpB on the paged lot's objects (bars and velvet ropes stay
             // pinned as IRoleGiver until the role-giver stub exists; their H3 part is covered here)
             H3(kRuleRp, "StereoCommunity", "BuffetTable", "PoolBar", "BarProfessional", "VelvetRopes");
@@ -133,7 +138,8 @@ namespace Ts3Fixes
                 "MagicGnomeCat", "MagicGnomeDog", "MagicGnomeElvis", "MagicGnomeHorse", "MagicGnomeVampire", "Meteor", "MountedFish",
                 "ShellWithDoor", "Phone", "SeasonalGnome", "TimeMachine", "Umbrella", "WeatherStone", "UberBoxPedestal");
             // replayed by the page-in (§27 CloudedReplay, P6 CbMailboxFixup); ObjectSpawner lifted only when its statics are no-ops
-            H3(kRuleRp, "Bed", "Counter", "ParkingSpace", "MooringPost", "TV", "Mailbox", "ObjectSpawner", "Potion", "SculptingStation", "SlidingBookcase");
+            H3(kRuleRp, "Bed", "Counter", "ParkingSpace", "MooringPost", "TV", "Mailbox", "ObjectSpawner", "Potion", "SculptingStation", "SlidingBookcase",
+                "ClothingPedestal", "DigitalFishTank", "MinorPetBirdLarge");
             // docs/370 §47 [verified]: per-object, same-lot fixups replayed per lot by CbWorldStartReplay (BuffetTable.PostLoadFixup,
             // HorseJump.PostWorldLoadStartup on a new game)
             H3(kRuleRp, "BuffetTable", "HorseJump");
@@ -163,6 +169,8 @@ namespace Ts3Fixes
                 case "StereoCommunity": case "BuffetTable": case "PoolBar": case "BarProfessional": case "VelvetRopes": case "TreasureChestEP10": return true;   // §48 CbReplayEpB (BuffetTable: §60)
                 case "ObjectSpawner": return spawnerQuiet;
                 case "Vehicle": case "BikeRack": case "Crib": return OwnablesLift;   // §50: replayed by CbOwnablesReplay
+                case "TubeElevator": case "HoloGraphicPlantObject": return FutureReplaysLift;   // §63: replayed by CbFutureReplay
+                case "DigitalFishTank": case "ClothingPedestal": case "MinorPetBirdLarge": return SmallReplaysLift;   // §63: replayed by CbSmallReplay
                 default: return false;
             }
         }
@@ -223,6 +231,14 @@ namespace Ts3Fixes
         public static bool OwnablesLift;
         // docs/370 §60.4 (kCloudedBornUrns, default off): set by cloudedborn's mark; the urn pin is decided per object (Fixes.BuMarkHold)
         public static bool UrnLift;
+        // docs/370 §63 (kCloudedFutureReplays, default off): set by cloudedborn's mark. Off: TubeElevator and HoloGraphicPlantObject pin.
+        public static bool FutureReplaysLift;
+        // docs/370 §63 (kCloudedSmallReplays, default off): DigitalFishTank / ClothingPedestal / MinorPetBirdLarge world-start fixups
+        // are per object (own items, own outfits, own flight state); CbSmallReplay runs them at page-in. Off: they pin as before.
+        public static bool SmallReplaysLift;
+        // docs/370 §63 (kCloudedHorseJump, default off): a born lot's content comes from the world file and never had EA's new-game
+        // HorseJump link, whatever this load is; a page-in that is not a re-cloud (kFlagPaged) links them. Off: new game only (§60).
+        public static bool WorldStartLinkDue(bool switchOn, bool newGame, uint rowFlags) { return newGame || (switchOn && (rowFlags & kFlagPaged) == 0); }
 
         // docs/370 §50 [verified reads]: a vehicle on a born lot is read from another lot only through a Sim's LotHome
         // (Sim.GetOwnedAndUsableVehicle, SocialTest car/bike tests, Vehicle.IsOwnershipMeaningful) or a Sim's preferred / reserved
@@ -250,6 +266,12 @@ namespace Ts3Fixes
         // (CloudedWorldTypes kRow*, cost bits 8-30) and bit 31 the adventure-key tomb lot (§59.4 kExtAdvKeys).
         public const uint kFlagForeign = 1, kFlagVacant = 2, kFlagRefill = 4, kFlagKeeps = 0x10, kFlagProxy = 0x20,
             kFlagProxyKinds = 0x000001C0u, kFlagProxyWStart = 0x0000FE00u, kFlagProxyWEnd = 0x007F0000u, kFlagPaged = 0x00800000u;  // bit 23: re-cloud page row (native CL_PAGED, docs/370 §58)
+        // docs/370 §63 kCloudedShellRecord: ext bit 8 = the lot passed EA's penthouse predicate (virtual residential slots, shell [0]
+        // is a penthouse). Bits 8-30 are the lever 3c cost on a future-world row (kRowCwt = 0x10, CloudedWorldTypesCore), so the bit
+        // is only stored and read on rows without kRowCwt; such a lot on a future world stays pinned.
+        public const uint kExtPenthouse = 0x100u, kExtRowCwt = 0x10u;
+        public static bool ShellExtFits(uint ext) { return (ext & kExtRowCwt) == 0; }
+        public static bool ShellPenthouse(uint ext) { return ext != ~0u && (ext & kExtRowCwt) == 0 && (ext & kExtPenthouse) != 0; }
         public static int StoredVenue(uint flags) { return (int)((flags & kFlagVenueMask) >> kFlagVenueShift); }
 
         // MetaAutonomyType ordinals EA's untagged count can give (Lot.MetaAutonomyType enum order, checked live before use)

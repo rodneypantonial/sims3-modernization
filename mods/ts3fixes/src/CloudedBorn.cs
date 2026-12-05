@@ -93,12 +93,18 @@ namespace Ts3Fixes
         static bool CbVacantOn() { return ShortcutOn("cloudedborn") && Instantiator.kCloudedVacant; }
         static bool CbOwnablesOn() { return ShortcutOn("cloudedborn") && Instantiator.kCloudedOwnables; }   // docs/370 sec. 50
         static bool CbKeepOn() { return ShortcutOn("cloudedborn") && Instantiator.kCloudedKeepObjects; }
+        // docs/370 §63 sub-switches (default off; each needs cloudedborn)
+        static bool CbFutureReplaysOn() { return ShortcutOn("cloudedborn") && Instantiator.kCloudedFutureReplays; }
+        static bool CbHorseJumpOn() { return ShortcutOn("cloudedborn") && Instantiator.kCloudedHorseJump; }
+        // vacation spawner lots are born without their spawners; EA's pre-spawn runs per lot at page-in (CbVacationPreSpawn,
+        // random-equal: Rodney 2026-12-05, EA's own draws, not vanilla's sequence)
+        static bool CbSpawnersOn() { return ShortcutOn("cloudedborn") && Instantiator.kCloudedSpawners && GameUtils.IsOnVacation(); }
 
         // docs/370 sec. 56: a kept kind = a RabbitHole or an IRoleGiver of EA's own assemblies whose class reads no other lot object
         static bool CbKeepKind(GameObject g)
         {
-            if (!(g is RabbitHole || g is Sims3.Gameplay.Interfaces.IRoleGiver)) return false;
             if (Array.IndexOf(kCldGameplay, g.GetType().Assembly.GetName().Name) < 0) return false;
+            if (!CbKeepOn() || !(g is RabbitHole || g is Sims3.Gameplay.Interfaces.IRoleGiver)) return false;
             for (Type t = g.GetType(); t != null && t != typeof(object); t = t.BaseType) if (CloudedCore.KeepNeedsOthers(t.Name)) return false;
             return true;
         }
@@ -158,6 +164,8 @@ namespace Ts3Fixes
             Patch(typeof(InWorldSubState), "PlaceLotWizardCheck", typeof(CbEpVenueHook), "WizardHook", "WizardOrig");
             ApplyCloudedTomb();        // docs/370 §60 B2
             ApplyCloudedAdvKeys();     // docs/370 §59.4 (CloudedSpecial.cs): pre-hooks on EA's AdventureKeys readers, inert without kExtAdvKeys rows
+            ApplyCloudedWeatherStone();   // docs/370 §63
+            ApplyCloudedShell();          // docs/370 §63
             Patch(typeof(Sims3.Gameplay.Objects.Miscellaneous.TreasureChestEP10), "OnHouseholdChanged", typeof(CbChestHooks), "SelHook", "SelOrig");   // docs/370 B1 (section 48)
             Patch(typeof(Lot), "UpdateVirtualResidentialSlots", typeof(CbAptHooks), "SlotsHook", "SlotsOrig");   // docs/370 B2 (section 48)
             Patch(typeof(Lot), "AssignNPCDoors", typeof(CbAptHooks), "DoorsHook", "DoorsOrig");
@@ -265,6 +273,8 @@ namespace Ts3Fixes
             CloudedCore.OwnablesLift = CbOwnablesOn();
             CloudedCore.SpecialLift = CbSpecialLift();   // docs/370 sec. 59: tombs / festivals / dive sites / beaches (CloudedSpecial.cs)
             CbSpecialMarkStart();
+            CloudedCore.FutureReplaysLift = CbFutureReplaysOn();   // docs/370 §63
+            CloudedCore.SmallReplaysLift = ShortcutOn("cloudedborn") && Instantiator.kCloudedSmallReplays;   // docs/370 §63
             if (CloudedCore.OwnablesLift) CldVehPicksFill(sims);
             string rl = "cloudedborn: mark replays world-builder data " + (wbKnown ? (sCbWbData == 1 ? "yes" : "none in world") : "unknown (pin kept)") + ", spawner " + (spawnerQuiet ? "quiet" : "pin kept");
             ShortcutLog(rl);
@@ -339,6 +349,7 @@ namespace Ts3Fixes
                         | (cloudIds != null ? CloudedCore.kFlagKeeps : 0u) | (pxRec != 0 ? CloudedReaderProxyCore.kFlagProxy | pxRec : 0u);   // §56 keeps, §52 proxy record (§55 layout)
                     uint rowExt = CwtRow(future, lot.LotId)   // docs/370 §55: lever 3c bits ride in the ext word
                         | (sSpKeyLots.ContainsKey(lot.LotId) ? CloudedCore.kExtAdvKeys : 0u);   // §59.4 adventure-key tomb lot (ext bit 31)
+                    if (!CbShellExt(lot, ref rowExt)) { CbDiag("cloudedborn: penthouse lot=0x" + lot.LotId.ToString("X16") + " kept (no ext room for the shell record)"); continue; }   // §63
                     if (hbUnit > 0) { HbDefer(hbUnit, lot, st, rowFlags, rowExt); continue; }   // marked after the loop, only whole units
                     if (CloudedNative.Mark(1, Lo(lot.LotId), Hi(lot.LotId), (uint)st.Count, st.Census, st.Worth, rowFlags) > 0)
                     {

@@ -42,6 +42,9 @@ namespace Ts3Fixes
         static PropertyInfo sCxRepeating, sCxUnit, sCxYield, sCxCleared;
         static ulong sCxPick;   // harness: the lot the catch-up check compares (catchuppick)
 
+        // docs/370 §63 kCloudedSpawnerCatchUp (random-equal, own sub-switch): spawner spawn / prune alarms. Spawn picks and
+        // positions are EA's own global draws, so the spawned set is from EA's distribution, not vanilla's sequence.
+        static readonly string[] kCxAllowSpawner = { "ObjectSpawner.TriggerSpawn", "ObjectSpawner.DeleteOldestUntakenObject" };
         static bool CxOn() { return Instantiator.kCloudedCatchUp && ShortcutOn("cloudedcatchup") && ShortcutOn("cloudedborn"); }
 
         // the clock the lot was born at: this session's mark or new-game load; a save's list: since its day 0, after 3:00 [inferred]
@@ -54,6 +57,7 @@ namespace Ts3Fixes
             {
                 string k = t.Name + "." + cb.Method.Name;
                 if (Array.IndexOf(kCxAllow, k) >= 0) return k;
+                if (Instantiator.kCloudedSpawnerCatchUp && Array.IndexOf(kCxAllowSpawner, k) >= 0) return k;
             }
             return null;
         }

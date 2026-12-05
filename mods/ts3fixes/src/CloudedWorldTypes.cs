@@ -117,9 +117,10 @@ namespace Ts3Fixes
             return r;
         }
 
+        // docs/370 §63 kCloudedSpawners: the vacation pre-spawn is redone per born lot at page-in (CbVacationPreSpawn), so it no longer pins
         static bool CwtSpawnerQuiet(bool future)
         {
-            return CloudedWorldTypes.SpawnerQuiet(future, GameUtils.IsOnVacation(), ObjectSpawner.EnableSpawnerWarnings, CwtOn(), sCwtHooked);
+            return CloudedWorldTypes.SpawnerQuiet(future, GameUtils.IsOnVacation() && !CbSpawnersOn(), ObjectSpawner.EnableSpawnerWarnings, CwtOn(), sCwtHooked);
         }
 
         // set by CbMark for the mark pass only

@@ -432,6 +432,19 @@ CdHooks.CloneHook,Sims3.SimIFace.Objects,Clone,CloudedCreate.cs,CloneOrig,no,no 
 RhHook.FixHook,CareerManager,OnLoadFixup,CloudedProxy.cs,FixOrig,yes,CareerManager::OnLoadFixup > SkillBasedCareer::LeaveJob > .. 4 .. > StateMachineClient::RequestState,CloudedProxy,"keep, stub remap (SavedStacks.cs)"
 CtsHook.BuildHook,CauseEffectService,BuildTimeStatues,CloudedTimeStatue.cs,BuildOrig,yes,CauseEffectService::BuildTimeStatues > MiniSimDescription::UnpackSim > .. 3 .. > Simulator::Sleep,CloudedTimeStatue,"keep, stub remap (SavedStacks.cs)"
 CtsHook.GuidHook,TimeStatueRecordData,GetStatueLotObjectGuid,CloudedTimeStatue.cs,GuidOrig,no,no path to a yield in 1 overload(s),CloudedTimeStatue,keep
+CbChestHooks.SelHook,Sims3.Gameplay.Objects.Miscellaneous.TreasureChestEP10,OnHouseholdChanged,CloudedBorn.cs,SelOrig,no,no path to a yield in 1 overload(s),CloudedBorn,keep
+CbAptHooks.SlotsHook,Lot,UpdateVirtualResidentialSlots,CloudedBorn.cs,SlotsOrig,no,no path to a yield in 1 overload(s),CloudedBorn,keep
+CbAptHooks.DoorsHook,Lot,AssignNPCDoors,CloudedBorn.cs,DoorsOrig,no,no path to a yield in 1 overload(s),CloudedBorn,keep
+CbAptHooks.DoorOfHook,Lot,GetAssociatedNPCDoor,CloudedBorn.cs,DoorOfOrig,no,no path to a yield in 1 overload(s),CloudedBorn,keep
+CbTruckHook.RouteHook,Sims3.Gameplay.Objects.Vehicles.FoodTruckBase,OneShotRouteToLot,CloudedBorn.cs,RouteOrig,yes,FoodTruckBase::OneShotRouteToLot > CarOwnable::PlaceAt > StateMachineClient::RequestState,FoodTruckBase.OneShotRouteToLot and its IceCreamTruck override read,"keep, stub remap (SavedStacks.cs)"
+CbTruckHook.IceHook,Sims3.Gameplay.Objects.Vehicles.IceCreamTruck,OneShotRouteToLot,CloudedBorn.cs,IceOrig,yes,IceCreamTruck::OneShotRouteToLot > CarOwnable::PlaceAt > StateMachineClient::RequestState,FoodTruckBase.OneShotRouteToLot and its IceCreamTruck override read,"keep, stub remap (SavedStacks.cs)"
+CbSaveHook.SaveGameHook,LoadSaveManager,SaveGame,CloudedBorn.cs,SaveGameOrig,no,no path to a yield in 2 overload(s),CloudedBorn,keep
+CbSaveHook.SaveTravelHook,LoadSaveManager,SaveTravel,CloudedBorn.cs,SaveTravelOrig,no,no path to a yield in 2 overload(s),CloudedBorn,keep
+CdHooks.CreateHook,Sims3.SimIFace.Simulator,CreateObject,CloudedCreate.cs,CreateOrig,no,no path to a yield in 3 overload(s),CloudedCreate,keep
+CdHooks.CloneHook,Sims3.SimIFace.Objects,Clone,CloudedCreate.cs,CloneOrig,no,no path to a yield in 1 overload(s),CloudedCreate,keep
+RhHook.FixHook,CareerManager,OnLoadFixup,CloudedProxy.cs,FixOrig,yes,CareerManager::OnLoadFixup > SkillBasedCareer::LeaveJob > .. 4 .. > StateMachineClient::RequestState,CloudedProxy,"keep, stub remap (SavedStacks.cs)"
+CbShellHook.DnpHook,Sims3.Gameplay.Objects.DreamsAndPromises.DreamsAndPromisesDelegateFunctions,SimAlreadyLivesInPenthouseCheckFunction,CloudedShell.cs,DnpOrig,no,no path to a yield in 1 overload(s),CloudedShell,keep
+CbShellHook.ChHook,Sims3.Gameplay.Objects.ChallengeDelegates.ChallengeDelegateFunctions,SimAlreadyLivesInPenthouseCheckFunction,CloudedShell.cs,ChOrig,no,no path to a yield in 1 overload(s),CloudedShell,keep
 CbTombHooks.CreateHook,TombRoomManager,CreateOrRemoveTombRoomManagerFromLotAsNecessary,CloudedTomb.cs,CreateOrig,no,no path to a yield in 1 overload(s),CloudedTomb,keep
 CbTombMgrHook.OpacityHook,TombRoomManager,DeleteExtraneousDesiredOpacityEntries,CloudedTomb.cs,OpacityOrig,no,no path to a yield in 1 overload(s),CloudedTomb,keep
 CbTombMgrHook.FogHook,TombRoomManager,FogAppropriateRooms,CloudedTomb.cs,FogOrig,no,no path to a yield in 1 overload(s),CloudedTomb,keep
@@ -443,6 +456,7 @@ VnServiceSit.RouteHook,ServiceSituation,DoRouteToLot,CloudedVenues.cs,RouteOrig,
 VnSim.SetLotHook,Sim,InternalOnSetLotCurrent,CloudedVenues.cs,SetLotOrig,yes,Sim::InternalOnSetLotCurrent > BoatOwnable::Park > .. 2 .. > StateMachineClient::RequestState,CloudedVenues,"keep, stub remap (SavedStacks.cs)"
 VnRealEstate.ForSaleHook,Sims3.Gameplay.UI.RealEstateModel,GetPropertiesForSale,CloudedVenues.cs,ForSaleOrig,yes,RealEstateModel::GetPropertiesForSale > RealEstateModel+ForSaleData::.ctor > .. 7 .. > Simulator::Sleep,CloudedVenues,"keep, stub remap (SavedStacks.cs)"
 VnGig.ShowHook,Gig,PrepareVenueForShow,CloudedVenues.cs,ShowOrig,yes,Gig::PrepareVenueForShow > ShowFloor::ResetShowFloor > .. 2 .. > StateMachineClient::RequestState,CloudedVenues,"keep, stub remap (SavedStacks.cs)"
+CbStoneHook.SpawnHook,WeatherStone,TrySpawnWeatherStone,CloudedWeatherStone.cs,SpawnOrig,yes,WeatherStone::TrySpawnWeatherStone > ScubaBuoy::AddToWorld > ScubaBuoy::StartUpStateMachine > StateMachineClient::RequestState,CloudedWeatherStone,"keep, stub remap (SavedStacks.cs)"
 CwtHook.PassHook,CauseEffectService,PostFutureWorldLoadProcess,CloudedWorldTypes.cs,PassOrig,yes,CauseEffectService::PostFutureWorldLoadProcess > CauseEffectSpawner::ClearSpawnedObjects > Simulator::Sleep,CloudedWorldTypes,"keep, stub remap (SavedStacks.cs)"
 CwtHook.PickHook,FutureDescendantService,BuildAvailableLotLists,CloudedWorldTypes.cs,PickOrig,yes,FutureDescendantService::BuildAvailableLotLists > FishBowlBase::get_Cost > .. 11 .. > Simulator::Sleep,CloudedWorldTypes,"keep, stub remap (SavedStacks.cs)"
 RhHhRepairHook.RepairHook,Career,RepairLocation,CloudedRabbitHoleHousehold.cs,RepairOrig,yes,Career::RepairLocation > SimDescription::AcquireOccupation > .. 3 .. > Simulator::Sleep,"Career.RepairLocation on a parked career: vanilla's career is bound (RepairLocation returns at once), so","keep, stub remap (SavedStacks.cs)"

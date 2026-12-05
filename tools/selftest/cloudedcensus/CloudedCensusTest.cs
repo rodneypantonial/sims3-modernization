@@ -81,6 +81,23 @@ static class CloudedCensusTest
             Check(!CloudedCore.SpecialDue(all, false, true, false, false) && !CloudedCore.SpecialDue(all, false, false, true, false) && CloudedCore.SpecialDue(all, false, false, true, true), "§59 due: dive / beach on stay out; beach with a lifeguard pages in");
             Check(!CloudedCore.SpecialDue(0, false, false, false, true), "§59 due: other lots untouched");
         }
+        // docs/370 §63 kCloudedFutureReplays: TubeElevator / HoloGraphicPlantObject are RP, lifted only with the switch
+        Check(C(new[] { EA("TubeElevator") }).Pins && C(new[] { EA("HoloPlantX"), EA("HoloGraphicPlantObject") }).Pins, "future replays off: tube elevator, holo plant pin");
+        CloudedCore.FutureReplaysLift = true;
+        Check(!C(new[] { EA("TubeElevator") }).Pins && !C(new[] { EA("HoloPlantX"), EA("HoloGraphicPlantObject") }).Pins && C(new[] { EA("TubeElevator") }).Rule == CloudedCore.kRuleRp, "future replays on: RP, no pin");
+        Check(C(new[] { EA("TimePortal") }).Pins && C(new[] { EA("ClothingPedestal") }).Pins, "future replays on: time portal, clothing pedestal still pin");
+        CloudedCore.FutureReplaysLift = false;
+        // §63 kCloudedHorseJump: the link runs on a new game always; on a save load only with the switch and only for a born row
+        Check(!CloudedCore.PinLifted("DigitalFishTank", true, true), "small replays off: fish tank pins");
+        CloudedCore.SmallReplaysLift = true;
+        Check(CloudedCore.PinLifted("DigitalFishTank", true, true) && CloudedCore.PinLifted("ClothingPedestal", true, true) && CloudedCore.PinLifted("MinorPetBirdLarge", true, true) && !CloudedCore.PinLifted("TimePortal", true, true), "small replays on: three lifted, time portal not");
+        CloudedCore.SmallReplaysLift = false;
+        Check(CloudedCore.ShellExtFits(0) && !CloudedCore.ShellExtFits(0x10) && CloudedCore.ShellPenthouse(CloudedCore.kExtPenthouse) && !CloudedCore.ShellPenthouse(CloudedCore.kExtPenthouse | 0x10) && !CloudedCore.ShellPenthouse(~0u) && !CloudedCore.ShellPenthouse(0), "shell record: bit 8 only on rows without the lever 3c record");
+        Check(CloudedCore.WorldStartLinkDue(false, true, 0) && !CloudedCore.WorldStartLinkDue(false, false, 0), "horse jump off: new game only");
+        Check(CloudedCore.WorldStartLinkDue(true, false, 0) && !CloudedCore.WorldStartLinkDue(true, false, CloudedCore.kFlagPaged), "horse jump on: born row linked on a save load, re-cloud row not");
+        // §63 Piano: off a community lot no role-giver pin (EA's RoleManagerTask skips it); on one the key is "role giver" (proxy serves it)
+        Check(!CloudedCore.ClassifyHooks(new[] { EA("PianoGrand"), EA("Piano"), EA("BandInstrument") }, new[] { "IRoleGiver" }, true, true, true, false, false).Pins, "piano on a residential lot: no pin");
+        Check(CloudedCore.ClassifyHooks(new[] { EA("PianoGrand"), EA("Piano"), EA("BandInstrument") }, new[] { "IRoleGiver" }, true, true, true, false, true).Key == "role giver", "piano on a community lot: role giver");
         Check(CloudedCore.OwnableHold(true, false, false) == "resident vehicle" && CloudedCore.OwnableHold(false, true, false) == "vehicle owned elsewhere"
             && CloudedCore.OwnableHold(false, false, true) == "preferred vehicle" && CloudedCore.OwnableHold(true, true, true) == "resident vehicle", "vehicle read from another lot holds it");
         Check(CloudedCore.OwnableHold(false, false, false) == null, "vehicle nobody reads from elsewhere: lot may be born");
