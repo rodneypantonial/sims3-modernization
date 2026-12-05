@@ -3,7 +3,7 @@
 // (not seen in a clouded run log, not a pin, not architecture or a replayed pin). Read only; no game run.
 //
 //   node tools/clouded-world-scan.ts [--game <TS3 install dir>] [--decomp <decompiled script dir>] [--seen <class list>]
-//        [--out docs/data/clouded-world-scan-1205.csv] [--worlds a.world,b.world] [--houseboats] [--world-types]   (lever 2 units, docs/370 §44; lever 3 rules, §45)
+//        [--out docs/data/clouded-world-scan-1205.csv] [--worlds a.world,b.world] [--houseboats] [--world-types] [--ownables]   (lever 2 units, docs/370 §44; lever 3 rules, §45; ownables §50)
 //   node tools/clouded-world-scan.ts --self-check        synthetic fixtures, no game data
 //
 // Formats [verified on file 2026-12-05, Sunset Valley + 13 other worlds; Atlas docs/063 for the object list]:
@@ -201,8 +201,13 @@ const GAMEPLAY = new Set(['Sims3GameplaySystems', 'Sims3GameplayObjects', 'Sims3
 // --houseboats (lever 2, docs/370 §44, kCloudedHouseboats): a dock and its moored houseboat lot are one unit, so the Houseboat hull and
 // the Gangway are no pins and the houseboat-lot rule is lifted; a unit is born only whole (unitCap below)
 export const HB = { on: false };
+// --ownables (kCloudedOwnables, docs/370 §50): Vehicle / BikeRack / Crib replayed at page-in; a vehicle on an occupied home stays a
+// pin ('resident vehicle': its household reads its LotHome from other lots). Owner-elsewhere and preferred vehicles need a live game.
+export const OWN = { on: false };
+export const OWNABLES = ['Vehicle', 'BikeRack', 'Crib'];
 export function pinLifted(key: string, wbKnown: boolean, spawnerQuiet: boolean) {
   if (HB.on && (key === 'Houseboat' || key === 'Gangway')) return true;
+  if (OWN.on && OWNABLES.includes(key)) return true;
   return key === 'world builder data' ? wbKnown : ['Counter', 'Bed', 'TV', 'ParkingSpace', 'MooringPost', 'Mailbox'].includes(key) || (key === 'ObjectSpawner' && spawnerQuiet);
 }
 // Lever 1 (kCloudedVenues, docs/370 §43): pins the venue lever handles by destination page-in instead of a pin. Empty by the §43
@@ -354,6 +359,7 @@ export function scanWorld(file: string, product: Map<bigint, string>, h: Hierarc
         if (!a !== !b) disagree.push(`${last(c)} classlist=${a ?? 'none'} hooks=${b ?? 'none'}`);
       }
       extraPins().forEach(x => hp.add(x));
+      if (OWN.on && occ && has('Vehicle')) hp.add('resident vehicle');
       hpins = [...hp];
     }
     const uncovered = new Map<string, number>();
@@ -476,6 +482,9 @@ export function selfCheck() {
   assert.equal(u[2].reason, 'unit partner refused');
   assert.equal(pinLifted('Gangway', false, false), false); HB.on = true;
   assert.equal(pinLifted('Gangway', false, false), true); assert.equal(pinLifted('Houseboat', false, false), true); HB.on = false;
+  // --ownables: Vehicle / BikeRack / Crib lift only with the flag
+  assert.equal(pinLifted('Crib', true, true), false); OWN.on = true;
+  assert.equal(pinLifted('Crib', true, true), true); assert.equal(pinLifted('Vehicle', true, true), true); assert.equal(pinLifted('BuildableShell', true, true), false); OWN.on = false;
   const hk = new Hierarchy(), hadd = (src: string) => hk.add(parseClassFile(src, 'Sims3GameplayObjects')!);
   hadd('namespace N;\npublic class GameObject : ScriptObject\n{ public override void OnStartup() {} }');
   hadd('namespace N;\npublic class Plain : GameObject\n{');
@@ -534,9 +543,9 @@ export function calibrate(rows: LotRow[], logs: string[], outFile?: string) {
 // ---- main ---------------------------------------------------------------------------------------------------------
 if (import.meta.main) {
   const { values: a } = parseArgs({ options: { 'self-check': { type: 'boolean' }, game: { type: 'string' }, decomp: { type: 'string' }, seen: { type: 'string' },
-    out: { type: 'string' }, houseboats: { type: 'boolean' }, worlds: { type: 'string' }, atlas: { type: 'string' }, logs: { type: 'string' }, 'cal-out': { type: 'string' }, 'hooks-out': { type: 'string' }, 'world-types': { type: 'boolean' }, 'disagree-out': { type: 'string' } } });
+    out: { type: 'string' }, houseboats: { type: 'boolean' }, worlds: { type: 'string' }, atlas: { type: 'string' }, logs: { type: 'string' }, 'cal-out': { type: 'string' }, 'hooks-out': { type: 'string' }, 'world-types': { type: 'boolean' }, ownables: { type: 'boolean' }, 'disagree-out': { type: 'string' } } });
   if (a['self-check']) { selfCheck(); process.exit(0); }
-  HB.on = !!a.houseboats;
+  HB.on = !!a.houseboats; OWN.on = !!a.ownables;
   const game = a.game ?? 'C:/Program Files (x86)/Steam/steamapps/common/The Sims 3';
   const decomp = a.decomp ?? join(ROOT, 'game-copy/decompiled');
   const atlas = a.atlas ?? (existsSync(join(ROOT, '../boundless-atlas/tools/lot-census.ts')) ? join(ROOT, '../boundless-atlas') : null);

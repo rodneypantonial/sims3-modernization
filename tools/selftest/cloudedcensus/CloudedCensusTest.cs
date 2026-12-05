@@ -35,6 +35,18 @@ static class CloudedCensusTest
         h = C(new[] { EA("PostBoxJobBoard"), EA("Mailbox") }, "IPostBox"); Check(!h.Pins && CloudedCore.Has(h, CloudedCore.kRuleEnsure), "gap D: PostBoxJobBoard covered (H9 + replayed Mailbox)");
         h = C(new[] { EA("SeasonalLotMarker") }); Check(h.Pins && CloudedCore.Has(h, CloudedCore.kRuleEnsure), "festival marker: H9 member, H3 not replayed: pins");
         Check(C(new[] { EA("CribModern"), EA("Crib") }).Pins, "H3 subclass of an initializer class pins (no class name needed)");
+        // docs/370 §50 kCloudedOwnables: Vehicle / BikeRack / Crib are RP, lifted only with the switch; the vehicle hold rule per lot
+        Check(!CloudedCore.PinLifted("Vehicle", true, true) && !CloudedCore.PinLifted("BikeRack", true, true) && !CloudedCore.PinLifted("Crib", true, true), "ownables off: Vehicle, BikeRack, Crib pin");
+        CloudedCore.OwnablesLift = true;
+        Check(CloudedCore.PinLifted("Vehicle", false, false) && CloudedCore.PinLifted("BikeRack", false, false) && CloudedCore.PinLifted("Crib", false, false), "ownables on: replayed, lifted");
+        Check(!C(new[] { EA("CribModern"), EA("Crib") }).Pins && C(new[] { EA("CribModern"), EA("Crib") }).Rule == CloudedCore.kRuleRp, "ownables on: crib subclass RP, no pin");
+        Check(!C(new[] { EA("CarSedan"), EA("CarOwnable"), EA("Car"), EA("Vehicle") }).Pins, "ownables on: car class no pin (per-lot hold decides)");
+        Check(C(new[] { EA("TombRoomMarker") }).Pins && C(new[] { EA("ShellX"), EA("BuildableShell"), EA("ShellWithDoor") }).Pins, "ownables on: tomb marker and buildable shell still pin");
+        Check(CloudedCore.ClassifyHooks(new[] { EA("Crib") }, new string[0], false, true, true).Pins, "ownables on, not the mark (lifts=false): crib pins");
+        CloudedCore.OwnablesLift = false;
+        Check(CloudedCore.OwnableHold(true, false, false) == "resident vehicle" && CloudedCore.OwnableHold(false, true, false) == "vehicle owned elsewhere"
+            && CloudedCore.OwnableHold(false, false, true) == "preferred vehicle" && CloudedCore.OwnableHold(true, true, true) == "resident vehicle", "vehicle read from another lot holds it");
+        Check(CloudedCore.OwnableHold(false, false, false) == null, "vehicle nobody reads from elsewhere: lot may be born");
         Check(!C(new[] { EA("GuitarX"), EA("BandInstrument") }).Pins && C(new[] { EA("SculptingStation") }).Pins && C(new[] { EA("Urnstone") }).Pins, "H3 §41.8: BandInstrument WF; SculptingStation, Urnstone pin");
         Check(!C(new[] { EA("Pedestal") }, "IArtPedestal").Pins && C(new[] { EA("Pedestal") }, "IArtPedestal").Rule == CloudedCore.kRuleRp && !C(new[] { EA("Phone") }).Pins, "H3 targets: IArtPedestal RP lifted; Phone WF");
         Check(!C(new[] { EA("CounterIsland"), EA("Counter") }).Pins, "H3 replayed Counter: lifted");
