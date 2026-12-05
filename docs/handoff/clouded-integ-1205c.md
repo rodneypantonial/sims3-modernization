@@ -50,3 +50,17 @@ HouseholdPlan, with regexCases.
 
 Arm (main checkout, after the npchome chain):
 `node tools/harness/chain.ts start clouded-integ-1205c --after clouded-npchome-1205 .claude/worktrees/clouded-integ-1205c:tools/harness/queues/clouded-integ-1205c.json`
+
+## Repro redesign `clouded-born-sv/bp/ip` (bugfix/born-repro-1205, no game run)
+Cause of the hollow steps (sv-smoke-c1205b log, [verified] counted): with every clouded switch on, the play flow pages every
+vacant row in (and since 6b53d70d2 every NPC home), the live must-loads (untagged venue type, near a household Sim, active
+lot) page the rest, so no born lot is left at the save: manifest-written, the harness spawn (300 s) and `left 0` went hollow.
+New flow per world: game 1 mark; game 2 `hold left [1-9]` = born at load (non-vacant born lots page in only in live);
+Play; wait until the play-flow checks are done (`checks 0`, each passed check is the re-cloud baseline); `recloud:<A>`,
+`recloud-in` (page-in on demand, census line), `recloud:<A>` again and `recloud:<B>` (unchanged = born rows, the save keeps
+them clouded); harness spawn onto a born row (120 s, soft); hard gate `status left [1-9]` (hollow text names it); save;
+reload; `manifests [1-9]` (manifest read); fill to 0; `status left 0`; roundtrip. Targets are fixed vacant lots paged in by
+the play flow with rc=0 random=0 census=equal in the 1205b / createdetect logs: SV 0x6C11001AFEEEF710, 0x6C11001FE4606BD0;
+BP 0x6C1100337D1DB570, 0xF5900033F6B258B0; IP 0x08F30052D7B71A60, 0x08F3005343EB3F30. Every new regex has regexCases.
+Risk [inferred]: if bornscript still holds a logic at the save (KeepScriptState=1), BsSavePageIn pages every born row in
+and manifest-written stays hollow; the save-flush and `bornscript: save page-in held` lines name it.
