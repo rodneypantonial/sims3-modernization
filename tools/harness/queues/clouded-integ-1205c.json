@@ -1,5 +1,5 @@
 {
-  "note": "clouded-integ-1205c (gaps/clouded-integ-1205c, docs/handoff/clouded-integ-1205c.md): correctness only, no timing. Smoke first (sv-smoke, stopQueueOnFail), then the lane jobs (lane A 2, lane C 2, lane D 3, lane B 2, lane E 1, B3 houseboat units 2, npchome 2, generic-cloud 7), then the clouded sweep (smoke stops the sweep, Sunset Valley, Bridgeport; rewind isolation per lot under Bin state player-rewind). Every job on native.clouded-integ-1205c + ts3fixes.clouded-integ-1205c9 + ts3agent.package.clouded-integ-1205c; version read-back 0.36.312-c1205c and settings-on read-backs for the lane switches (TimePortal, Recloud, RecloudUnits, RhAway, AlarmPark, GenericClass, HouseholdPlan).",
+  "note": "clouded-integ-1205c (gaps/clouded-integ-1205c, docs/handoff/clouded-integ-1205c.md): correctness only, no timing. Smoke first (sv-smoke, stopQueueOnFail), then the lane jobs (lane A 2, lane C 2, lane D 3, lane B 2, lane E 1, B3 houseboat units 2, npchome 2, generic-cloud 7), then the clouded sweep (smoke stops the sweep, Sunset Valley, Bridgeport; rewind isolation per lot under Bin state player-rewind). Every job on native.clouded-integ-1205c10 + ts3fixes.clouded-integ-1205c10 + ts3agent.package.clouded-integ-1205c; version read-back 0.36.312-c1205c and settings-on read-backs for the lane switches (TimePortal, Recloud, RecloudUnits, RhAway, AlarmPark, GenericClass, HouseholdPlan).",
   "rewind": "auto",
   "stopQueueOnFail": false,
   "agentPackage": "game-copy/ts3agent.package.clouded-integ-1205c",
@@ -146,12 +146,14 @@
         "cloudedborn: status left 0 marks 1"
       ]
     },
-    "^ts3fixes: cloudedborn: mark world \\S+ lots \\d+ vacant-later \\S+ no-count \\d+ ensure-only \\d+ refused: ": {
+    "^ts3fixes: cloudedborn: mark world \\S+ lots \\d+ (?:keep-lots \\d+ proxy-lots \\d+ )?vacant-later \\S+ no-count \\d+ ensure-only \\d+ refused: ": {
       "match": [
-        "ts3fixes: cloudedborn: mark world SunsetValley lots 6 vacant-later True no-count 0 ensure-only 10 refused: world lot 1"
+        "ts3fixes: cloudedborn: mark world SunsetValley lots 6 vacant-later True no-count 0 ensure-only 10 refused: world lot 1",
+        "ts3fixes: cloudedborn: mark world SunsetValley lots 46 keep-lots 0 proxy-lots 19 vacant-later True no-count 0 ensure-only 21 refused: a Sim is on the lot 3"
       ],
       "noMatch": [
-        "ts3fixes: cloudedborn: mark world SunsetValley lots 16 vacant-later True no-count 0 refused: world lot 1"
+        "ts3fixes: cloudedborn: mark world SunsetValley lots 16 vacant-later True no-count 0 refused: world lot 1",
+        "ts3fixes: cloudedborn: mark world SunsetValley lots 46 keep-lots 0 vacant-later True no-count 0 ensure-only 21 refused: a Sim is on the lot 3"
       ]
     },
     "^ts3fixes: cloudedborn: differs lot=": {
@@ -1228,13 +1230,15 @@
         "ts3fixes: clouded-desim: household-touched sim=X (refused)"
       ]
     },
-    "^ts3native 0.36.312-c1205c ": {
+    "^ts3native 0.36.312-c1205c10 ": {
       "match": [
-        "ts3native 0.36.312-c1205c 2026-12-05 18:00:00"
+        "ts3native 0.36.312-c1205c10 2026-12-06 03:30:00"
       ],
       "noMatch": [
         "ts3native 0.36.312-c1205b 2026-12-05 18:00:00",
-        "ts3native 0.36.312-c1205cx 2026-12-05"
+        "ts3native 0.36.312-c1205cx 2026-12-05",
+        "ts3native 0.36.312-c1205c 2026-12-05 18:00:00",
+        "ts3native 0.36.312-c1205c1 2026-12-05 18:00:00"
       ]
     }
   },
@@ -1242,10 +1246,10 @@
     {
       "id": "sv-smoke-c1205c",
       "note": "[clouded-integ-1205b -> clouded-integ-1205c] SMOKE (first; a FAIL stops the queue): [clouded-integ-1205b, from clouded-integ-1205] integrated clouded build (docs/handoff/clouded-integ-1205.md), every clouded switch on except RecordSkip; collect-all, repro clouded-born-sv.",
-      "asi": "game-copy/ts3native.asi.clouded-integ-1205c",
+      "asi": "game-copy/ts3native.asi.clouded-integ-1205c10",
       "iniBase": "game-copy/ts3native.ini.clouded-integ-1205c",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-integ-1205c9",
-      "pinReason": "clouded integ set clouded-integ-1205c (docs/handoff/clouded-integ-1205c.md): native.clouded-integ-1205c + ts3fixes.clouded-integ-1205c9 + ts3agent.package.clouded-integ-1205c, every kClouded* switch on except RecordSkip / KeepObjects (lane switches included)",
+      "fixesPackage": "game-copy/ts3fixes.package.clouded-integ-1205c10",
+      "pinReason": "clouded integ set clouded-integ-1205c (docs/handoff/clouded-integ-1205c.md): native.clouded-integ-1205c10 + ts3fixes.clouded-integ-1205c10 + ts3agent.package.clouded-integ-1205c, every kClouded* switch on except RecordSkip / KeepObjects (lane switches included)",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -1265,7 +1269,7 @@
         "repro": "clouded-born-sv"
       },
       "logRequire": {
-        "^ts3native 0.36.312-c1205c ": 1,
+        "^ts3native 0.36.312-c1205c10 ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedDesimStub(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedHouseboats(, |$)": 1,
@@ -1314,7 +1318,7 @@
         "^ts3fixes: cloudedborn: mark world \\S+ lots [1-9]": 1,
         "^ts3fixes: cloudedborn: refused lot=0x[0-9A-F]{16} objects=-?\\d+ rules: ": 1,
         "cloudedborn: counters marks \\d+ .* sitpending \\d+": 1,
-        "^ts3fixes: cloudedborn: mark world \\S+ lots \\d+ vacant-later \\S+ no-count \\d+ ensure-only \\d+ refused: ": 1,
+        "^ts3fixes: cloudedborn: mark world \\S+ lots \\d+ (?:keep-lots \\d+ proxy-lots \\d+ )?vacant-later \\S+ no-count \\d+ ensure-only \\d+ refused: ": 1,
         "^ts3fixes: cloudedborn: marked lot=0x[0-9A-F]{16} objects=\\d+ random=\\d+ classes ": 1,
         "^ts3fixes: cloudedborn: pagein lot=0x[0-9A-F]{16} why=.* rc=0 .* census=equal": 1,
         "^ts3fixes: cloudedborn: kept lot=0x[0-9A-F]{16} spawns=[1-9]": 1,
@@ -1361,10 +1365,10 @@
     {
       "id": "ol-timeportal-lastlots-1205-c1205c",
       "note": "[lane-a-lastlots-1205 -> clouded-integ-1205c] Oasis Landing base camp (0x37020058F6654360): world-file TimePortal no longer holds the lot (kCloudedTimePortal); its page-in replays EA PostWorldInit body (docs/370 §77). Correctness only; repro clouded-holders-ol.",
-      "asi": "game-copy/ts3native.asi.clouded-integ-1205c",
+      "asi": "game-copy/ts3native.asi.clouded-integ-1205c10",
       "iniBase": "game-copy/ts3native.ini.clouded-integ-1205c",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-integ-1205c9",
-      "pinReason": "clouded integ set clouded-integ-1205c (docs/handoff/clouded-integ-1205c.md): native.clouded-integ-1205c + ts3fixes.clouded-integ-1205c9 + ts3agent.package.clouded-integ-1205c, every kClouded* switch on except RecordSkip / KeepObjects (lane switches included)",
+      "fixesPackage": "game-copy/ts3fixes.package.clouded-integ-1205c10",
+      "pinReason": "clouded integ set clouded-integ-1205c (docs/handoff/clouded-integ-1205c.md): native.clouded-integ-1205c10 + ts3fixes.clouded-integ-1205c10 + ts3agent.package.clouded-integ-1205c, every kClouded* switch on except RecordSkip / KeepObjects (lane switches included)",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -1384,7 +1388,7 @@
         "repro": "clouded-holders-ol"
       },
       "logRequire": {
-        "^ts3native 0.36.312-c1205c ": 1,
+        "^ts3native 0.36.312-c1205c10 ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedDesimStub(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedHouseboats(, |$)": 1,
@@ -1433,7 +1437,7 @@
         "^ts3fixes: cloudedborn: mark world \\S+ lots [1-9]": 1,
         "^ts3fixes: cloudedborn: refused lot=0x[0-9A-F]{16} objects=-?\\d+ rules: ": 1,
         "cloudedborn: counters marks \\d+ .* sitpending \\d+": 1,
-        "^ts3fixes: cloudedborn: mark world \\S+ lots \\d+ vacant-later \\S+ no-count \\d+ ensure-only \\d+ refused: ": 1,
+        "^ts3fixes: cloudedborn: mark world \\S+ lots \\d+ (?:keep-lots \\d+ proxy-lots \\d+ )?vacant-later \\S+ no-count \\d+ ensure-only \\d+ refused: ": 1,
         "^ts3fixes: cloudedborn: marked lot=0x[0-9A-F]{16} objects=\\d+ random=\\d+ classes ": 1,
         "^ts3fixes: cloudedborn: pagein lot=0x[0-9A-F]{16} why=.* rc=0 .* census=equal": 1,
         "^ts3fixes: cloudedborn: kept lot=0x[0-9A-F]{16} spawns=[1-9]": 1,
@@ -1487,10 +1491,10 @@
     {
       "id": "bp-publicroom-lastlots-1205-c1205c",
       "note": "[lane-a-lastlots-1205 -> clouded-integ-1205c] Bridgeport NPC apartment 0xF5900033BA9E8B40 (residential + PublicRoomMarker = virtual slots): B2 unit lift, proves the live mark agrees with the scan fix (docs/370 §77.3). Correctness only.",
-      "asi": "game-copy/ts3native.asi.clouded-integ-1205c",
+      "asi": "game-copy/ts3native.asi.clouded-integ-1205c10",
       "iniBase": "game-copy/ts3native.ini.clouded-integ-1205c",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-integ-1205c9",
-      "pinReason": "clouded integ set clouded-integ-1205c (docs/handoff/clouded-integ-1205c.md): native.clouded-integ-1205c + ts3fixes.clouded-integ-1205c9 + ts3agent.package.clouded-integ-1205c, every kClouded* switch on except RecordSkip / KeepObjects (lane switches included)",
+      "fixesPackage": "game-copy/ts3fixes.package.clouded-integ-1205c10",
+      "pinReason": "clouded integ set clouded-integ-1205c (docs/handoff/clouded-integ-1205c.md): native.clouded-integ-1205c10 + ts3fixes.clouded-integ-1205c10 + ts3agent.package.clouded-integ-1205c, every kClouded* switch on except RecordSkip / KeepObjects (lane switches included)",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -1510,7 +1514,7 @@
         "repro": "clouded-holders-bp"
       },
       "logRequire": {
-        "^ts3native 0.36.312-c1205c ": 1,
+        "^ts3native 0.36.312-c1205c10 ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedDesimStub(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedHouseboats(, |$)": 1,
@@ -1559,7 +1563,7 @@
         "^ts3fixes: cloudedborn: mark world \\S+ lots [1-9]": 1,
         "^ts3fixes: cloudedborn: refused lot=0x[0-9A-F]{16} objects=-?\\d+ rules: ": 1,
         "cloudedborn: counters marks \\d+ .* sitpending \\d+": 1,
-        "^ts3fixes: cloudedborn: mark world \\S+ lots \\d+ vacant-later \\S+ no-count \\d+ ensure-only \\d+ refused: ": 1,
+        "^ts3fixes: cloudedborn: mark world \\S+ lots \\d+ (?:keep-lots \\d+ proxy-lots \\d+ )?vacant-later \\S+ no-count \\d+ ensure-only \\d+ refused: ": 1,
         "^ts3fixes: cloudedborn: marked lot=0x[0-9A-F]{16} objects=\\d+ random=\\d+ classes ": 1,
         "^ts3fixes: cloudedborn: pagein lot=0x[0-9A-F]{16} why=.* rc=0 .* census=equal": 1,
         "^ts3fixes: cloudedborn: kept lot=0x[0-9A-F]{16} spawns=[1-9]": 1,
@@ -1613,10 +1617,10 @@
     {
       "id": "sv-rhaway-prosports-c1205c",
       "note": "[clouded-rhaway-1205 -> clouded-integ-1205c] household ProSports job, stadium out at the join (docs/370 sec. 77.1)",
-      "asi": "game-copy/ts3native.asi.clouded-integ-1205c",
+      "asi": "game-copy/ts3native.asi.clouded-integ-1205c10",
       "iniBase": "game-copy/ts3native.ini.clouded-integ-1205c",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-integ-1205c9",
-      "pinReason": "clouded integ set clouded-integ-1205c (docs/handoff/clouded-integ-1205c.md): native.clouded-integ-1205c + ts3fixes.clouded-integ-1205c9 + ts3agent.package.clouded-integ-1205c, every kClouded* switch on except RecordSkip / KeepObjects (lane switches included)",
+      "fixesPackage": "game-copy/ts3fixes.package.clouded-integ-1205c10",
+      "pinReason": "clouded integ set clouded-integ-1205c (docs/handoff/clouded-integ-1205c.md): native.clouded-integ-1205c10 + ts3fixes.clouded-integ-1205c10 + ts3agent.package.clouded-integ-1205c, every kClouded* switch on except RecordSkip / KeepObjects (lane switches included)",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -1636,7 +1640,7 @@
         "repro": "clouded-rhaway-sv-prosports"
       },
       "logRequire": {
-        "^ts3native 0.36.312-c1205c ": 1,
+        "^ts3native 0.36.312-c1205c10 ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedDesimStub(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedHouseboats(, |$)": 1,
@@ -1685,7 +1689,7 @@
         "^ts3fixes: cloudedborn: mark world \\S+ lots [1-9]": 1,
         "^ts3fixes: cloudedborn: refused lot=0x[0-9A-F]{16} objects=-?\\d+ rules: ": 1,
         "cloudedborn: counters marks \\d+ .* sitpending \\d+": 1,
-        "^ts3fixes: cloudedborn: mark world \\S+ lots \\d+ vacant-later \\S+ no-count \\d+ ensure-only \\d+ refused: ": 1,
+        "^ts3fixes: cloudedborn: mark world \\S+ lots \\d+ (?:keep-lots \\d+ proxy-lots \\d+ )?vacant-later \\S+ no-count \\d+ ensure-only \\d+ refused: ": 1,
         "^ts3fixes: cloudedborn: marked lot=0x[0-9A-F]{16} objects=\\d+ random=\\d+ classes ": 1,
         "^ts3fixes: cloudedborn: pagein lot=0x[0-9A-F]{16} why=.* rc=0 .* census=equal": 1,
         "^ts3fixes: cloudedborn: kept lot=0x[0-9A-F]{16} spawns=[1-9]": 1,
@@ -1731,10 +1735,10 @@
     {
       "id": "sv-rhaway-sp-c1205c",
       "note": "[clouded-rhaway-1205 -> clouded-integ-1205c] NRaas StoryProgression job finder + mod walks (docs/370 sec. 77.3)",
-      "asi": "game-copy/ts3native.asi.clouded-integ-1205c",
+      "asi": "game-copy/ts3native.asi.clouded-integ-1205c10",
       "iniBase": "game-copy/ts3native.ini.clouded-integ-1205c",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-integ-1205c9",
-      "pinReason": "clouded integ set clouded-integ-1205c (docs/handoff/clouded-integ-1205c.md): native.clouded-integ-1205c + ts3fixes.clouded-integ-1205c9 + ts3agent.package.clouded-integ-1205c, every kClouded* switch on except RecordSkip / KeepObjects (lane switches included)",
+      "fixesPackage": "game-copy/ts3fixes.package.clouded-integ-1205c10",
+      "pinReason": "clouded integ set clouded-integ-1205c (docs/handoff/clouded-integ-1205c.md): native.clouded-integ-1205c10 + ts3fixes.clouded-integ-1205c10 + ts3agent.package.clouded-integ-1205c, every kClouded* switch on except RecordSkip / KeepObjects (lane switches included)",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -1752,7 +1756,7 @@
         "repro": "clouded-rhaway-sv-sp"
       },
       "logRequire": {
-        "^ts3native 0.36.312-c1205c ": 1,
+        "^ts3native 0.36.312-c1205c10 ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedDesimStub(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedHouseboats(, |$)": 1,
@@ -1801,7 +1805,7 @@
         "^ts3fixes: cloudedborn: mark world \\S+ lots [1-9]": 1,
         "^ts3fixes: cloudedborn: refused lot=0x[0-9A-F]{16} objects=-?\\d+ rules: ": 1,
         "cloudedborn: counters marks \\d+ .* sitpending \\d+": 1,
-        "^ts3fixes: cloudedborn: mark world \\S+ lots \\d+ vacant-later \\S+ no-count \\d+ ensure-only \\d+ refused: ": 1,
+        "^ts3fixes: cloudedborn: mark world \\S+ lots \\d+ (?:keep-lots \\d+ proxy-lots \\d+ )?vacant-later \\S+ no-count \\d+ ensure-only \\d+ refused: ": 1,
         "^ts3fixes: cloudedborn: marked lot=0x[0-9A-F]{16} objects=\\d+ random=\\d+ classes ": 1,
         "^ts3fixes: cloudedborn: pagein lot=0x[0-9A-F]{16} why=.* rc=0 .* census=equal": 1,
         "^ts3fixes: cloudedborn: kept lot=0x[0-9A-F]{16} spawns=[1-9]": 1,
@@ -1848,10 +1852,10 @@
     {
       "id": "mh-lane-d-alarms-c1205c",
       "note": "[lane-d-alarms-1205 -> clouded-integ-1205c] (was its lane queue smoke) GC-9 on Midnight Hollow (GalleryShop daily sale, store registers): generic classifier with alarm park on; cloudedalarm verdict lines logged per callback; fill to left 0 pages every lot in (once catch-up); household untouched; repro clouded-store-census-mh.",
-      "asi": "game-copy/ts3native.asi.clouded-integ-1205c",
+      "asi": "game-copy/ts3native.asi.clouded-integ-1205c10",
       "iniBase": "game-copy/ts3native.ini.clouded-integ-1205c",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-integ-1205c9",
-      "pinReason": "clouded integ set clouded-integ-1205c (docs/handoff/clouded-integ-1205c.md): native.clouded-integ-1205c + ts3fixes.clouded-integ-1205c9 + ts3agent.package.clouded-integ-1205c, every kClouded* switch on except RecordSkip / KeepObjects (lane switches included)",
+      "fixesPackage": "game-copy/ts3fixes.package.clouded-integ-1205c10",
+      "pinReason": "clouded integ set clouded-integ-1205c (docs/handoff/clouded-integ-1205c.md): native.clouded-integ-1205c10 + ts3fixes.clouded-integ-1205c10 + ts3agent.package.clouded-integ-1205c, every kClouded* switch on except RecordSkip / KeepObjects (lane switches included)",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -1871,7 +1875,7 @@
         "repro": "clouded-store-census-mh"
       },
       "logRequire": {
-        "^ts3native 0.36.312-c1205c ": 1,
+        "^ts3native 0.36.312-c1205c10 ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedVacant(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedVenues(, |$)": 1,
@@ -1917,7 +1921,7 @@
         "^ts3fixes: cloudedborn: mark world \\S+ lots [1-9]": 1,
         "^ts3fixes: cloudedborn: refused lot=0x[0-9A-F]{16} objects=-?\\d+ rules: ": 1,
         "cloudedborn: counters marks \\d+ .* sitpending \\d+": 1,
-        "^ts3fixes: cloudedborn: mark world \\S+ lots \\d+ vacant-later \\S+ no-count \\d+ ensure-only \\d+ refused: ": 1,
+        "^ts3fixes: cloudedborn: mark world \\S+ lots \\d+ (?:keep-lots \\d+ proxy-lots \\d+ )?vacant-later \\S+ no-count \\d+ ensure-only \\d+ refused: ": 1,
         "^ts3fixes: cloudedborn: marked lot=0x[0-9A-F]{16} objects=\\d+ random=\\d+ classes ": 1,
         "^ts3fixes: cloudedborn: pagein lot=0x[0-9A-F]{16} why=.* rc=0 .* census=equal": 1,
         "cloudedborn: hold left [1-9]": 1,
@@ -1964,10 +1968,10 @@
     {
       "id": "bp-lane-d-alarms-c1205c",
       "note": "[lane-d-alarms-1205 -> clouded-integ-1205c] GC-9 on Bridgeport: born lots page in with alarm park on (fish tanks, shop pedestals, registers on community lots: once catch-up); household untouched; repro clouded-born-bp.",
-      "asi": "game-copy/ts3native.asi.clouded-integ-1205c",
+      "asi": "game-copy/ts3native.asi.clouded-integ-1205c10",
       "iniBase": "game-copy/ts3native.ini.clouded-integ-1205c",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-integ-1205c9",
-      "pinReason": "clouded integ set clouded-integ-1205c (docs/handoff/clouded-integ-1205c.md): native.clouded-integ-1205c + ts3fixes.clouded-integ-1205c9 + ts3agent.package.clouded-integ-1205c, every kClouded* switch on except RecordSkip / KeepObjects (lane switches included)",
+      "fixesPackage": "game-copy/ts3fixes.package.clouded-integ-1205c10",
+      "pinReason": "clouded integ set clouded-integ-1205c (docs/handoff/clouded-integ-1205c.md): native.clouded-integ-1205c10 + ts3fixes.clouded-integ-1205c10 + ts3agent.package.clouded-integ-1205c, every kClouded* switch on except RecordSkip / KeepObjects (lane switches included)",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -1987,7 +1991,7 @@
         "repro": "clouded-born-bp"
       },
       "logRequire": {
-        "^ts3native 0.36.312-c1205c ": 1,
+        "^ts3native 0.36.312-c1205c10 ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedVacant(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedVenues(, |$)": 1,
@@ -2037,7 +2041,7 @@
         "^ts3fixes: cloudedborn: mark world \\S+ lots [1-9]": 1,
         "^ts3fixes: cloudedborn: refused lot=0x[0-9A-F]{16} objects=-?\\d+ rules: ": 1,
         "cloudedborn: counters marks \\d+ .* sitpending \\d+": 1,
-        "^ts3fixes: cloudedborn: mark world \\S+ lots \\d+ vacant-later \\S+ no-count \\d+ ensure-only \\d+ refused: ": 1,
+        "^ts3fixes: cloudedborn: mark world \\S+ lots \\d+ (?:keep-lots \\d+ proxy-lots \\d+ )?vacant-later \\S+ no-count \\d+ ensure-only \\d+ refused: ": 1,
         "^ts3fixes: cloudedborn: marked lot=0x[0-9A-F]{16} objects=\\d+ random=\\d+ classes ": 1,
         "^ts3fixes: cloudedborn: pagein lot=0x[0-9A-F]{16} why=.* rc=0 .* census=equal": 1,
         "^ts3fixes: cloudedborn: kept lot=0x[0-9A-F]{16} spawns=[1-9]": 1,
@@ -2087,10 +2091,10 @@
     {
       "id": "sv-lane-d-alarms-c1205c",
       "note": "[lane-d-alarms-1205 -> clouded-integ-1205c] GC-9 on Sunset Valley after two days out: the catch-up lot pages in with the replay (plants) plus once fires of lot-local alarms; repro clouded-catchup-sv (docs/370 §54.5).",
-      "asi": "game-copy/ts3native.asi.clouded-integ-1205c",
+      "asi": "game-copy/ts3native.asi.clouded-integ-1205c10",
       "iniBase": "game-copy/ts3native.ini.clouded-integ-1205c",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-integ-1205c9",
-      "pinReason": "clouded integ set clouded-integ-1205c (docs/handoff/clouded-integ-1205c.md): native.clouded-integ-1205c + ts3fixes.clouded-integ-1205c9 + ts3agent.package.clouded-integ-1205c, every kClouded* switch on except RecordSkip / KeepObjects (lane switches included)",
+      "fixesPackage": "game-copy/ts3fixes.package.clouded-integ-1205c10",
+      "pinReason": "clouded integ set clouded-integ-1205c (docs/handoff/clouded-integ-1205c.md): native.clouded-integ-1205c10 + ts3fixes.clouded-integ-1205c10 + ts3agent.package.clouded-integ-1205c, every kClouded* switch on except RecordSkip / KeepObjects (lane switches included)",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -2110,7 +2114,7 @@
         "repro": "clouded-catchup-sv"
       },
       "logRequire": {
-        "^ts3native 0.36.312-c1205c ": 1,
+        "^ts3native 0.36.312-c1205c10 ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedVacant(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedVenues(, |$)": 1,
@@ -2160,7 +2164,7 @@
         "^ts3fixes: cloudedborn: mark world \\S+ lots [1-9]": 1,
         "^ts3fixes: cloudedborn: refused lot=0x[0-9A-F]{16} objects=-?\\d+ rules: ": 1,
         "cloudedborn: counters marks \\d+ .* sitpending \\d+": 1,
-        "^ts3fixes: cloudedborn: mark world \\S+ lots \\d+ vacant-later \\S+ no-count \\d+ ensure-only \\d+ refused: ": 1,
+        "^ts3fixes: cloudedborn: mark world \\S+ lots \\d+ (?:keep-lots \\d+ proxy-lots \\d+ )?vacant-later \\S+ no-count \\d+ ensure-only \\d+ refused: ": 1,
         "^ts3fixes: cloudedborn: marked lot=0x[0-9A-F]{16} objects=\\d+ random=\\d+ classes ": 1,
         "^ts3fixes: cloudedborn: pagein lot=0x[0-9A-F]{16} why=.* rc=0 .* census=equal": 1,
         "^ts3fixes: cloudedborn: kept lot=0x[0-9A-F]{16} spawns=[1-9]": 1,
@@ -2214,10 +2218,10 @@
     {
       "id": "sv-recloud-laneb-c1205c",
       "note": "[recloud-laneb-1205 -> clouded-integ-1205c] CORRECTNESS (Bin state apex, BP-free, ~40 min), repinned rc1k rerun: CORRECTNESS (Bin state apex, BP-free, ~40 min): docs/370 §36.10 RC1c exact re-cloud. Repro recloud-sv-move: game 1 marks, game 2 born and filled (each passed born check = baseline), the harness moves and turns one object on a re-cloudable non-household lot (census stays equal to the born census), the lot is re-clouded (same=0: a page row; RC1b wrote same=1 here), paged in (census=equal and pose=equal), re-clouded again, saved (the save pages it in: recloud save page-in ms= is the per-lot save cost), reloaded (left 0, recloud reload census=equal pose=equal, status pose equal 1 differs 0). Pass: steps, switch read-back (kCloudedBorn, kCloudedRecloud), 0 script errors, no census or pose differs, no unresolved / Dangling, no FAIL, no same=1 sent to native. Household untouched: RecloudDecide and the per-object refusals refuse household home, property, active lot, near household / selected Sim and unknown scope before the move and the re-cloud; logForbid on a household-rule refusal line. Lane B gate: the RcSeed fix (docs/370 §78.1) must leave every recloud in line without nulled=/changed= (the PlantDef set-back stays a logged backstop) and no Plant.StartVFX error.",
-      "asi": "game-copy/ts3native.asi.clouded-integ-1205c",
+      "asi": "game-copy/ts3native.asi.clouded-integ-1205c10",
       "iniBase": "game-copy/ts3native.ini.clouded-integ-1205c",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-integ-1205c9",
-      "pinReason": "clouded integ set clouded-integ-1205c (docs/handoff/clouded-integ-1205c.md): native.clouded-integ-1205c + ts3fixes.clouded-integ-1205c9 + ts3agent.package.clouded-integ-1205c, every kClouded* switch on except RecordSkip / KeepObjects (lane switches included)",
+      "fixesPackage": "game-copy/ts3fixes.package.clouded-integ-1205c10",
+      "pinReason": "clouded integ set clouded-integ-1205c (docs/handoff/clouded-integ-1205c.md): native.clouded-integ-1205c10 + ts3fixes.clouded-integ-1205c10 + ts3agent.package.clouded-integ-1205c, every kClouded* switch on except RecordSkip / KeepObjects (lane switches included)",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -2237,7 +2241,7 @@
         "repro": "recloud-sv-move"
       },
       "logRequire": {
-        "^ts3native 0.36.312-c1205c ": 1,
+        "^ts3native 0.36.312-c1205c10 ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedRecloud(, |$)": 1,
         "^OK   clouded: born version 1 Born=1 ": 1,
@@ -2287,10 +2291,10 @@
     {
       "id": "ip-recloud-houseboat-laneb-c1205c",
       "note": "[recloud-laneb-1205 -> clouded-integ-1205c] CORRECTNESS (Bin state apex, BP-free, ~35 min): repro recloud-ip-houseboat on Isla Paradiso. Mark game, born game, fill; recloud-kind:houseboat must answer the clean RcUnitRefusal (houseboat unit, ext word not carried; docs/370 §78.2, managed unit re-cloud not built), twice (before and after an ordinary re-cloud); one ordinary IP lot re-clouds (same=0) and pages in census=equal with no nulled=/changed=. Household untouched: the pick skips the active household lot, RecloudDecide refuses household / selected-Sim / unknown scope, logForbid on household-rule refusals and clouded-desim household-touched. Pass: version + switch read-back, 0 script errors.",
-      "asi": "game-copy/ts3native.asi.clouded-integ-1205c",
+      "asi": "game-copy/ts3native.asi.clouded-integ-1205c10",
       "iniBase": "game-copy/ts3native.ini.clouded-integ-1205c",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-integ-1205c9",
-      "pinReason": "clouded integ set clouded-integ-1205c (docs/handoff/clouded-integ-1205c.md): native.clouded-integ-1205c + ts3fixes.clouded-integ-1205c9 + ts3agent.package.clouded-integ-1205c, every kClouded* switch on except RecordSkip / KeepObjects (lane switches included)",
+      "fixesPackage": "game-copy/ts3fixes.package.clouded-integ-1205c10",
+      "pinReason": "clouded integ set clouded-integ-1205c (docs/handoff/clouded-integ-1205c.md): native.clouded-integ-1205c10 + ts3fixes.clouded-integ-1205c10 + ts3agent.package.clouded-integ-1205c, every kClouded* switch on except RecordSkip / KeepObjects (lane switches included)",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -2310,7 +2314,7 @@
         "repro": "recloud-ip-houseboat"
       },
       "logRequire": {
-        "^ts3native 0.36.312-c1205c ": 1,
+        "^ts3native 0.36.312-c1205c10 ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedRecloud(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedHouseboats(, |$)": 1,
@@ -2352,10 +2356,10 @@
     {
       "id": "sv-clouded-hhplan-c1205c",
       "note": "[clouded-hhplan-1205 -> clouded-integ-1205c] CORRECTNESS (~45 min) Sunset Valley: repro clouded-hhplan-sv. Household untouched except the approved far + unplanned forget under tight memory.",
-      "asi": "game-copy/ts3native.asi.clouded-integ-1205c",
+      "asi": "game-copy/ts3native.asi.clouded-integ-1205c10",
       "iniBase": "game-copy/ts3native.ini.clouded-integ-1205c",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-integ-1205c9",
-      "pinReason": "clouded integ set clouded-integ-1205c (docs/handoff/clouded-integ-1205c.md): native.clouded-integ-1205c + ts3fixes.clouded-integ-1205c9 + ts3agent.package.clouded-integ-1205c, every kClouded* switch on except RecordSkip / KeepObjects (lane switches included)",
+      "fixesPackage": "game-copy/ts3fixes.package.clouded-integ-1205c10",
+      "pinReason": "clouded integ set clouded-integ-1205c (docs/handoff/clouded-integ-1205c.md): native.clouded-integ-1205c10 + ts3fixes.clouded-integ-1205c10 + ts3agent.package.clouded-integ-1205c, every kClouded* switch on except RecordSkip / KeepObjects (lane switches included)",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -2375,7 +2379,7 @@
         "repro": "clouded-hhplan-sv"
       },
       "logRequire": {
-        "^ts3native 0.36.312-c1205c ": 1,
+        "^ts3native 0.36.312-c1205c10 ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedDesimStub(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedHouseboats(, |$)": 1,
@@ -2453,10 +2457,10 @@
     {
       "id": "hb-unit-recloud-c1205c",
       "note": "[recloud-hb-unit-1205 -> clouded-integ-1205c] CORRECTNESS (Bin state apex, BP-free, ~45 min, Isla Paradiso): docs/370 §78.2 houseboat unit re-cloud, repro recloud-hb-unit: a docked houseboat unit, vacant first re-clouds (houseboat lot, then port lot), pages in whole (port first), the hull re-parents its lot, re-clouds, save pages it in, reload equal. Pass: steps, switch read-back (kCloudedBorn, kCloudedRecloud, kCloudedRecloudUnits), 0 script errors, census / pose equal, no nulled / changed refs, no FAIL. Household untouched: the unit op refuses a household or unknown-scope houseboat and every unit while a household Sim lives or stands on any houseboat (HbHouseholdSails); both members then pass RecloudDecide; logForbid clouded-desim: household-touched. Hollow (not FAIL) when the played family sails.",
-      "asi": "game-copy/ts3native.asi.clouded-integ-1205c",
+      "asi": "game-copy/ts3native.asi.clouded-integ-1205c10",
       "iniBase": "game-copy/ts3native.ini.clouded-integ-1205c",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-integ-1205c9",
-      "pinReason": "clouded integ set clouded-integ-1205c (docs/handoff/clouded-integ-1205c.md): native.clouded-integ-1205c + ts3fixes.clouded-integ-1205c9 + ts3agent.package.clouded-integ-1205c, every kClouded* switch on except RecordSkip / KeepObjects (lane switches included)",
+      "fixesPackage": "game-copy/ts3fixes.package.clouded-integ-1205c10",
+      "pinReason": "clouded integ set clouded-integ-1205c (docs/handoff/clouded-integ-1205c.md): native.clouded-integ-1205c10 + ts3fixes.clouded-integ-1205c10 + ts3agent.package.clouded-integ-1205c, every kClouded* switch on except RecordSkip / KeepObjects (lane switches included)",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -2476,7 +2480,7 @@
         "repro": "recloud-hb-unit"
       },
       "logRequire": {
-        "^ts3native 0.36.312-c1205c ": 1,
+        "^ts3native 0.36.312-c1205c10 ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedRecloud(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedRecloudUnits(, |$)": 1,
@@ -2520,10 +2524,10 @@
     {
       "id": "hb-unit-recloud-npc-c1205c",
       "note": "[recloud-hb-unit-1205 -> clouded-integ-1205c] CORRECTNESS (Bin state apex, BP-free, ~45 min, Isla Paradiso): docs/370 §78.2 houseboat unit re-cloud, repro recloud-hb-unit-npc: an NPC houseboat unit (its Sims de-instantiated first) re-clouds (houseboat lot, then port lot), pages in whole (port first), the hull re-parents its lot, re-clouds, save pages it in, reload equal. Pass: steps, switch read-back (kCloudedBorn, kCloudedRecloud, kCloudedRecloudUnits), 0 script errors, census / pose equal, no nulled / changed refs, no FAIL. Household untouched: the unit op refuses a household or unknown-scope houseboat and every unit while a household Sim lives or stands on any houseboat (HbHouseholdSails); both members then pass RecloudDecide; logForbid clouded-desim: household-touched. Hollow (not FAIL) when the played family sails.",
-      "asi": "game-copy/ts3native.asi.clouded-integ-1205c",
+      "asi": "game-copy/ts3native.asi.clouded-integ-1205c10",
       "iniBase": "game-copy/ts3native.ini.clouded-integ-1205c",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-integ-1205c9",
-      "pinReason": "clouded integ set clouded-integ-1205c (docs/handoff/clouded-integ-1205c.md): native.clouded-integ-1205c + ts3fixes.clouded-integ-1205c9 + ts3agent.package.clouded-integ-1205c, every kClouded* switch on except RecordSkip / KeepObjects (lane switches included)",
+      "fixesPackage": "game-copy/ts3fixes.package.clouded-integ-1205c10",
+      "pinReason": "clouded integ set clouded-integ-1205c (docs/handoff/clouded-integ-1205c.md): native.clouded-integ-1205c10 + ts3fixes.clouded-integ-1205c10 + ts3agent.package.clouded-integ-1205c, every kClouded* switch on except RecordSkip / KeepObjects (lane switches included)",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -2543,7 +2547,7 @@
         "repro": "recloud-hb-unit-npc"
       },
       "logRequire": {
-        "^ts3native 0.36.312-c1205c ": 1,
+        "^ts3native 0.36.312-c1205c10 ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedRecloud(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedRecloudUnits(, |$)": 1,
@@ -2587,10 +2591,10 @@
     {
       "id": "bp-clouded-npchome-1205-c1205c",
       "note": "[clouded-npchome-1205 -> clouded-integ-1205c] NPC-home born rows (docs/370 §80): born count includes NPC homes, de-sim lines present, household home never born; bp-clouded-integ-c1205b with the fixed ts3fixes.",
-      "asi": "game-copy/ts3native.asi.clouded-integ-1205c",
+      "asi": "game-copy/ts3native.asi.clouded-integ-1205c10",
       "iniBase": "game-copy/ts3native.ini.clouded-integ-1205c",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-integ-1205c9",
-      "pinReason": "clouded integ set clouded-integ-1205c (docs/handoff/clouded-integ-1205c.md): native.clouded-integ-1205c + ts3fixes.clouded-integ-1205c9 + ts3agent.package.clouded-integ-1205c, every kClouded* switch on except RecordSkip / KeepObjects (lane switches included)",
+      "fixesPackage": "game-copy/ts3fixes.package.clouded-integ-1205c10",
+      "pinReason": "clouded integ set clouded-integ-1205c (docs/handoff/clouded-integ-1205c.md): native.clouded-integ-1205c10 + ts3fixes.clouded-integ-1205c10 + ts3agent.package.clouded-integ-1205c, every kClouded* switch on except RecordSkip / KeepObjects (lane switches included)",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -2610,7 +2614,7 @@
         "repro": "clouded-born-bp"
       },
       "logRequire": {
-        "^ts3native 0.36.312-c1205c ": 1,
+        "^ts3native 0.36.312-c1205c10 ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedDesimStub(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedHouseboats(, |$)": 1,
@@ -2659,7 +2663,7 @@
         "^ts3fixes: cloudedborn: mark world \\S+ lots [1-9]": 1,
         "^ts3fixes: cloudedborn: refused lot=0x[0-9A-F]{16} objects=-?\\d+ rules: ": 1,
         "cloudedborn: counters marks \\d+ .* sitpending \\d+": 1,
-        "^ts3fixes: cloudedborn: mark world \\S+ lots \\d+ vacant-later \\S+ no-count \\d+ ensure-only \\d+ refused: ": 1,
+        "^ts3fixes: cloudedborn: mark world \\S+ lots \\d+ (?:keep-lots \\d+ proxy-lots \\d+ )?vacant-later \\S+ no-count \\d+ ensure-only \\d+ refused: ": 1,
         "^ts3fixes: cloudedborn: marked lot=0x[0-9A-F]{16} objects=\\d+ random=\\d+ classes ": 1,
         "^ts3fixes: cloudedborn: pagein lot=0x[0-9A-F]{16} why=.* rc=0 .* census=equal": 1,
         "^ts3fixes: cloudedborn: kept lot=0x[0-9A-F]{16} spawns=[1-9]": 1,
@@ -2709,10 +2713,10 @@
     {
       "id": "sv-clouded-npchome-1205-c1205c",
       "note": "[clouded-npchome-1205 -> clouded-integ-1205c] NPC-home born rows (docs/370 §80): born count includes NPC homes, de-sim lines present, household home never born; sv-smoke-c1205b with the fixed ts3fixes.",
-      "asi": "game-copy/ts3native.asi.clouded-integ-1205c",
+      "asi": "game-copy/ts3native.asi.clouded-integ-1205c10",
       "iniBase": "game-copy/ts3native.ini.clouded-integ-1205c",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-integ-1205c9",
-      "pinReason": "clouded integ set clouded-integ-1205c (docs/handoff/clouded-integ-1205c.md): native.clouded-integ-1205c + ts3fixes.clouded-integ-1205c9 + ts3agent.package.clouded-integ-1205c, every kClouded* switch on except RecordSkip / KeepObjects (lane switches included)",
+      "fixesPackage": "game-copy/ts3fixes.package.clouded-integ-1205c10",
+      "pinReason": "clouded integ set clouded-integ-1205c (docs/handoff/clouded-integ-1205c.md): native.clouded-integ-1205c10 + ts3fixes.clouded-integ-1205c10 + ts3agent.package.clouded-integ-1205c, every kClouded* switch on except RecordSkip / KeepObjects (lane switches included)",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -2732,7 +2736,7 @@
         "repro": "clouded-born-sv"
       },
       "logRequire": {
-        "^ts3native 0.36.312-c1205c ": 1,
+        "^ts3native 0.36.312-c1205c10 ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedDesimStub(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedHouseboats(, |$)": 1,
@@ -2781,7 +2785,7 @@
         "^ts3fixes: cloudedborn: mark world \\S+ lots [1-9]": 1,
         "^ts3fixes: cloudedborn: refused lot=0x[0-9A-F]{16} objects=-?\\d+ rules: ": 1,
         "cloudedborn: counters marks \\d+ .* sitpending \\d+": 1,
-        "^ts3fixes: cloudedborn: mark world \\S+ lots \\d+ vacant-later \\S+ no-count \\d+ ensure-only \\d+ refused: ": 1,
+        "^ts3fixes: cloudedborn: mark world \\S+ lots \\d+ (?:keep-lots \\d+ proxy-lots \\d+ )?vacant-later \\S+ no-count \\d+ ensure-only \\d+ refused: ": 1,
         "^ts3fixes: cloudedborn: marked lot=0x[0-9A-F]{16} objects=\\d+ random=\\d+ classes ": 1,
         "^ts3fixes: cloudedborn: pagein lot=0x[0-9A-F]{16} why=.* rc=0 .* census=equal": 1,
         "^ts3fixes: cloudedborn: kept lot=0x[0-9A-F]{16} spawns=[1-9]": 1,
@@ -2831,10 +2835,10 @@
     {
       "id": "dv-generic-cloud-1205-c1205c",
       "note": "[generic-cloud-1205 -> clouded-integ-1205c] (was its lane queue smoke) docs/376 GC-2/GC-3 on Dragon Valley (dragon eggs): store S3SA classes judged by behaviour (cloudedgeneric lines), not refused as class of unknown scope; household untouched; repro clouded-store-census-dv.",
-      "asi": "game-copy/ts3native.asi.clouded-integ-1205c",
+      "asi": "game-copy/ts3native.asi.clouded-integ-1205c10",
       "iniBase": "game-copy/ts3native.ini.clouded-integ-1205c",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-integ-1205c9",
-      "pinReason": "clouded integ set clouded-integ-1205c (docs/handoff/clouded-integ-1205c.md): native.clouded-integ-1205c + ts3fixes.clouded-integ-1205c9 + ts3agent.package.clouded-integ-1205c, every kClouded* switch on except RecordSkip / KeepObjects (lane switches included)",
+      "fixesPackage": "game-copy/ts3fixes.package.clouded-integ-1205c10",
+      "pinReason": "clouded integ set clouded-integ-1205c (docs/handoff/clouded-integ-1205c.md): native.clouded-integ-1205c10 + ts3fixes.clouded-integ-1205c10 + ts3agent.package.clouded-integ-1205c, every kClouded* switch on except RecordSkip / KeepObjects (lane switches included)",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -2854,7 +2858,7 @@
         "repro": "clouded-store-census-dv"
       },
       "logRequire": {
-        "^ts3native 0.36.312-c1205c ": 1,
+        "^ts3native 0.36.312-c1205c10 ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedVacant(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedVenues(, |$)": 1,
@@ -2900,7 +2904,7 @@
         "^ts3fixes: cloudedborn: mark world \\S+ lots [1-9]": 1,
         "^ts3fixes: cloudedborn: refused lot=0x[0-9A-F]{16} objects=-?\\d+ rules: ": 1,
         "cloudedborn: counters marks \\d+ .* sitpending \\d+": 1,
-        "^ts3fixes: cloudedborn: mark world \\S+ lots \\d+ vacant-later \\S+ no-count \\d+ ensure-only \\d+ refused: ": 1,
+        "^ts3fixes: cloudedborn: mark world \\S+ lots \\d+ (?:keep-lots \\d+ proxy-lots \\d+ )?vacant-later \\S+ no-count \\d+ ensure-only \\d+ refused: ": 1,
         "^ts3fixes: cloudedborn: marked lot=0x[0-9A-F]{16} objects=\\d+ random=\\d+ classes ": 1,
         "^ts3fixes: cloudedborn: pagein lot=0x[0-9A-F]{16} why=.* rc=0 .* census=equal": 1,
         "cloudedborn: hold left [1-9]": 1,
@@ -2944,10 +2948,10 @@
     {
       "id": "mv-generic-cloud-1205-c1205c",
       "note": "[generic-cloud-1205 -> clouded-integ-1205c] docs/376 GC-2/GC-3 on Monte Vista (wood-fire oven): store S3SA classes judged by behaviour (cloudedgeneric lines), not refused as class of unknown scope; household untouched; repro clouded-store-census-mv.",
-      "asi": "game-copy/ts3native.asi.clouded-integ-1205c",
+      "asi": "game-copy/ts3native.asi.clouded-integ-1205c10",
       "iniBase": "game-copy/ts3native.ini.clouded-integ-1205c",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-integ-1205c9",
-      "pinReason": "clouded integ set clouded-integ-1205c (docs/handoff/clouded-integ-1205c.md): native.clouded-integ-1205c + ts3fixes.clouded-integ-1205c9 + ts3agent.package.clouded-integ-1205c, every kClouded* switch on except RecordSkip / KeepObjects (lane switches included)",
+      "fixesPackage": "game-copy/ts3fixes.package.clouded-integ-1205c10",
+      "pinReason": "clouded integ set clouded-integ-1205c (docs/handoff/clouded-integ-1205c.md): native.clouded-integ-1205c10 + ts3fixes.clouded-integ-1205c10 + ts3agent.package.clouded-integ-1205c, every kClouded* switch on except RecordSkip / KeepObjects (lane switches included)",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -2967,7 +2971,7 @@
         "repro": "clouded-store-census-mv"
       },
       "logRequire": {
-        "^ts3native 0.36.312-c1205c ": 1,
+        "^ts3native 0.36.312-c1205c10 ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedVacant(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedVenues(, |$)": 1,
@@ -3013,7 +3017,7 @@
         "^ts3fixes: cloudedborn: mark world \\S+ lots [1-9]": 1,
         "^ts3fixes: cloudedborn: refused lot=0x[0-9A-F]{16} objects=-?\\d+ rules: ": 1,
         "cloudedborn: counters marks \\d+ .* sitpending \\d+": 1,
-        "^ts3fixes: cloudedborn: mark world \\S+ lots \\d+ vacant-later \\S+ no-count \\d+ ensure-only \\d+ refused: ": 1,
+        "^ts3fixes: cloudedborn: mark world \\S+ lots \\d+ (?:keep-lots \\d+ proxy-lots \\d+ )?vacant-later \\S+ no-count \\d+ ensure-only \\d+ refused: ": 1,
         "^ts3fixes: cloudedborn: marked lot=0x[0-9A-F]{16} objects=\\d+ random=\\d+ classes ": 1,
         "^ts3fixes: cloudedborn: pagein lot=0x[0-9A-F]{16} why=.* rc=0 .* census=equal": 1,
         "cloudedborn: hold left [1-9]": 1,
@@ -3057,10 +3061,10 @@
     {
       "id": "lp-generic-cloud-1205-c1205c",
       "note": "[generic-cloud-1205 -> clouded-integ-1205c] docs/376 GC-2/GC-3 on Lucky Palms (wishing well): store S3SA classes judged by behaviour (cloudedgeneric lines), not refused as class of unknown scope; household untouched; repro clouded-store-census-lp.",
-      "asi": "game-copy/ts3native.asi.clouded-integ-1205c",
+      "asi": "game-copy/ts3native.asi.clouded-integ-1205c10",
       "iniBase": "game-copy/ts3native.ini.clouded-integ-1205c",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-integ-1205c9",
-      "pinReason": "clouded integ set clouded-integ-1205c (docs/handoff/clouded-integ-1205c.md): native.clouded-integ-1205c + ts3fixes.clouded-integ-1205c9 + ts3agent.package.clouded-integ-1205c, every kClouded* switch on except RecordSkip / KeepObjects (lane switches included)",
+      "fixesPackage": "game-copy/ts3fixes.package.clouded-integ-1205c10",
+      "pinReason": "clouded integ set clouded-integ-1205c (docs/handoff/clouded-integ-1205c.md): native.clouded-integ-1205c10 + ts3fixes.clouded-integ-1205c10 + ts3agent.package.clouded-integ-1205c, every kClouded* switch on except RecordSkip / KeepObjects (lane switches included)",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -3080,7 +3084,7 @@
         "repro": "clouded-store-census-lp"
       },
       "logRequire": {
-        "^ts3native 0.36.312-c1205c ": 1,
+        "^ts3native 0.36.312-c1205c10 ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedVacant(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedVenues(, |$)": 1,
@@ -3126,7 +3130,7 @@
         "^ts3fixes: cloudedborn: mark world \\S+ lots [1-9]": 1,
         "^ts3fixes: cloudedborn: refused lot=0x[0-9A-F]{16} objects=-?\\d+ rules: ": 1,
         "cloudedborn: counters marks \\d+ .* sitpending \\d+": 1,
-        "^ts3fixes: cloudedborn: mark world \\S+ lots \\d+ vacant-later \\S+ no-count \\d+ ensure-only \\d+ refused: ": 1,
+        "^ts3fixes: cloudedborn: mark world \\S+ lots \\d+ (?:keep-lots \\d+ proxy-lots \\d+ )?vacant-later \\S+ no-count \\d+ ensure-only \\d+ refused: ": 1,
         "^ts3fixes: cloudedborn: marked lot=0x[0-9A-F]{16} objects=\\d+ random=\\d+ classes ": 1,
         "^ts3fixes: cloudedborn: pagein lot=0x[0-9A-F]{16} why=.* rc=0 .* census=equal": 1,
         "cloudedborn: hold left [1-9]": 1,
@@ -3170,10 +3174,10 @@
     {
       "id": "st-generic-cloud-1205-c1205c",
       "note": "[generic-cloud-1205 -> clouded-integ-1205c] docs/376 GC-2/GC-3 on Sunlit Tides (sauna): store S3SA classes judged by behaviour (cloudedgeneric lines), not refused as class of unknown scope; household untouched; repro clouded-store-census-st.",
-      "asi": "game-copy/ts3native.asi.clouded-integ-1205c",
+      "asi": "game-copy/ts3native.asi.clouded-integ-1205c10",
       "iniBase": "game-copy/ts3native.ini.clouded-integ-1205c",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-integ-1205c9",
-      "pinReason": "clouded integ set clouded-integ-1205c (docs/handoff/clouded-integ-1205c.md): native.clouded-integ-1205c + ts3fixes.clouded-integ-1205c9 + ts3agent.package.clouded-integ-1205c, every kClouded* switch on except RecordSkip / KeepObjects (lane switches included)",
+      "fixesPackage": "game-copy/ts3fixes.package.clouded-integ-1205c10",
+      "pinReason": "clouded integ set clouded-integ-1205c (docs/handoff/clouded-integ-1205c.md): native.clouded-integ-1205c10 + ts3fixes.clouded-integ-1205c10 + ts3agent.package.clouded-integ-1205c, every kClouded* switch on except RecordSkip / KeepObjects (lane switches included)",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -3193,7 +3197,7 @@
         "repro": "clouded-store-census-st"
       },
       "logRequire": {
-        "^ts3native 0.36.312-c1205c ": 1,
+        "^ts3native 0.36.312-c1205c10 ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedVacant(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedVenues(, |$)": 1,
@@ -3239,7 +3243,7 @@
         "^ts3fixes: cloudedborn: mark world \\S+ lots [1-9]": 1,
         "^ts3fixes: cloudedborn: refused lot=0x[0-9A-F]{16} objects=-?\\d+ rules: ": 1,
         "cloudedborn: counters marks \\d+ .* sitpending \\d+": 1,
-        "^ts3fixes: cloudedborn: mark world \\S+ lots \\d+ vacant-later \\S+ no-count \\d+ ensure-only \\d+ refused: ": 1,
+        "^ts3fixes: cloudedborn: mark world \\S+ lots \\d+ (?:keep-lots \\d+ proxy-lots \\d+ )?vacant-later \\S+ no-count \\d+ ensure-only \\d+ refused: ": 1,
         "^ts3fixes: cloudedborn: marked lot=0x[0-9A-F]{16} objects=\\d+ random=\\d+ classes ": 1,
         "^ts3fixes: cloudedborn: pagein lot=0x[0-9A-F]{16} why=.* rc=0 .* census=equal": 1,
         "cloudedborn: hold left [1-9]": 1,
@@ -3283,10 +3287,10 @@
     {
       "id": "mh-generic-cloud-1205-c1205c",
       "note": "[generic-cloud-1205 -> clouded-integ-1205c] docs/376 GC-2/GC-3 on Midnight Hollow (GalleryShop): store S3SA classes judged by behaviour (cloudedgeneric lines), not refused as class of unknown scope; household untouched; repro clouded-store-census-mh.",
-      "asi": "game-copy/ts3native.asi.clouded-integ-1205c",
+      "asi": "game-copy/ts3native.asi.clouded-integ-1205c10",
       "iniBase": "game-copy/ts3native.ini.clouded-integ-1205c",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-integ-1205c9",
-      "pinReason": "clouded integ set clouded-integ-1205c (docs/handoff/clouded-integ-1205c.md): native.clouded-integ-1205c + ts3fixes.clouded-integ-1205c9 + ts3agent.package.clouded-integ-1205c, every kClouded* switch on except RecordSkip / KeepObjects (lane switches included)",
+      "fixesPackage": "game-copy/ts3fixes.package.clouded-integ-1205c10",
+      "pinReason": "clouded integ set clouded-integ-1205c (docs/handoff/clouded-integ-1205c.md): native.clouded-integ-1205c10 + ts3fixes.clouded-integ-1205c10 + ts3agent.package.clouded-integ-1205c, every kClouded* switch on except RecordSkip / KeepObjects (lane switches included)",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -3306,7 +3310,7 @@
         "repro": "clouded-store-census-mh"
       },
       "logRequire": {
-        "^ts3native 0.36.312-c1205c ": 1,
+        "^ts3native 0.36.312-c1205c10 ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedVacant(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedVenues(, |$)": 1,
@@ -3352,7 +3356,7 @@
         "^ts3fixes: cloudedborn: mark world \\S+ lots [1-9]": 1,
         "^ts3fixes: cloudedborn: refused lot=0x[0-9A-F]{16} objects=-?\\d+ rules: ": 1,
         "cloudedborn: counters marks \\d+ .* sitpending \\d+": 1,
-        "^ts3fixes: cloudedborn: mark world \\S+ lots \\d+ vacant-later \\S+ no-count \\d+ ensure-only \\d+ refused: ": 1,
+        "^ts3fixes: cloudedborn: mark world \\S+ lots \\d+ (?:keep-lots \\d+ proxy-lots \\d+ )?vacant-later \\S+ no-count \\d+ ensure-only \\d+ refused: ": 1,
         "^ts3fixes: cloudedborn: marked lot=0x[0-9A-F]{16} objects=\\d+ random=\\d+ classes ": 1,
         "^ts3fixes: cloudedborn: pagein lot=0x[0-9A-F]{16} why=.* rc=0 .* census=equal": 1,
         "cloudedborn: hold left [1-9]": 1,
@@ -3396,10 +3400,10 @@
     {
       "id": "bp-generic-cloud-1205-c1205c",
       "note": "[generic-cloud-1205 -> clouded-integ-1205c] Bridgeport born-paged new game with kCloudedGenericClass on (repro clouded-born-bp): no regression of the integ checks, household untouched.",
-      "asi": "game-copy/ts3native.asi.clouded-integ-1205c",
+      "asi": "game-copy/ts3native.asi.clouded-integ-1205c10",
       "iniBase": "game-copy/ts3native.ini.clouded-integ-1205c",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-integ-1205c9",
-      "pinReason": "clouded integ set clouded-integ-1205c (docs/handoff/clouded-integ-1205c.md): native.clouded-integ-1205c + ts3fixes.clouded-integ-1205c9 + ts3agent.package.clouded-integ-1205c, every kClouded* switch on except RecordSkip / KeepObjects (lane switches included)",
+      "fixesPackage": "game-copy/ts3fixes.package.clouded-integ-1205c10",
+      "pinReason": "clouded integ set clouded-integ-1205c (docs/handoff/clouded-integ-1205c.md): native.clouded-integ-1205c10 + ts3fixes.clouded-integ-1205c10 + ts3agent.package.clouded-integ-1205c, every kClouded* switch on except RecordSkip / KeepObjects (lane switches included)",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -3419,7 +3423,7 @@
         "repro": "clouded-born-bp"
       },
       "logRequire": {
-        "^ts3native 0.36.312-c1205c ": 1,
+        "^ts3native 0.36.312-c1205c10 ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedVacant(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedVenues(, |$)": 1,
@@ -3469,7 +3473,7 @@
         "^ts3fixes: cloudedborn: mark world \\S+ lots [1-9]": 1,
         "^ts3fixes: cloudedborn: refused lot=0x[0-9A-F]{16} objects=-?\\d+ rules: ": 1,
         "cloudedborn: counters marks \\d+ .* sitpending \\d+": 1,
-        "^ts3fixes: cloudedborn: mark world \\S+ lots \\d+ vacant-later \\S+ no-count \\d+ ensure-only \\d+ refused: ": 1,
+        "^ts3fixes: cloudedborn: mark world \\S+ lots \\d+ (?:keep-lots \\d+ proxy-lots \\d+ )?vacant-later \\S+ no-count \\d+ ensure-only \\d+ refused: ": 1,
         "^ts3fixes: cloudedborn: marked lot=0x[0-9A-F]{16} objects=\\d+ random=\\d+ classes ": 1,
         "^ts3fixes: cloudedborn: pagein lot=0x[0-9A-F]{16} why=.* rc=0 .* census=equal": 1,
         "^ts3fixes: cloudedborn: kept lot=0x[0-9A-F]{16} spawns=[1-9]": 1,
@@ -3516,10 +3520,10 @@
     {
       "id": "sv-cc-generic-cloud-1205-c1205c",
       "note": "[generic-cloud-1205 -> clouded-integ-1205c] Heavy-CC player baseline (Baseline-SV, the player Mods set) 10 min soak with kCloudedGenericClass on: CC/script-mod classes go through the behaviour classifier; no script errors, household untouched. cloudedgeneric lines counted, not required (a save load marks only lots not yet marked).",
-      "asi": "game-copy/ts3native.asi.clouded-integ-1205c",
+      "asi": "game-copy/ts3native.asi.clouded-integ-1205c10",
       "iniBase": "game-copy/ts3native.ini.clouded-integ-1205c",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-integ-1205c9",
-      "pinReason": "clouded integ set clouded-integ-1205c (docs/handoff/clouded-integ-1205c.md): native.clouded-integ-1205c + ts3fixes.clouded-integ-1205c9 + ts3agent.package.clouded-integ-1205c, every kClouded* switch on except RecordSkip / KeepObjects (lane switches included)",
+      "fixesPackage": "game-copy/ts3fixes.package.clouded-integ-1205c10",
+      "pinReason": "clouded integ set clouded-integ-1205c (docs/handoff/clouded-integ-1205c.md): native.clouded-integ-1205c10 + ts3fixes.clouded-integ-1205c10 + ts3agent.package.clouded-integ-1205c, every kClouded* switch on except RecordSkip / KeepObjects (lane switches included)",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "Baseline-SV",
@@ -3541,7 +3545,7 @@
         }
       },
       "logRequire": {
-        "^ts3native 0.36.312-c1205c ": 1,
+        "^ts3native 0.36.312-c1205c10 ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedVacant(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedVenues(, |$)": 1,
@@ -3611,10 +3615,10 @@
     {
       "id": "sv-sweep-smoke-c1205c",
       "note": "[clouded-sweep-1205 -> clouded-integ-1205c] SMOKE (first; a FAIL stops the queue): [clouded-sweep-1205, on clouded-integ-1205b] clouded sweep on 3 Sunset Valley lots; proves result lines + summary.",
-      "asi": "game-copy/ts3native.asi.clouded-integ-1205c",
+      "asi": "game-copy/ts3native.asi.clouded-integ-1205c10",
       "iniBase": "game-copy/ts3native.ini.clouded-integ-1205c",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-integ-1205c9",
-      "pinReason": "clouded integ set clouded-integ-1205c (docs/handoff/clouded-integ-1205c.md): native.clouded-integ-1205c + ts3fixes.clouded-integ-1205c9 + ts3agent.package.clouded-integ-1205c, every kClouded* switch on except RecordSkip / KeepObjects (lane switches included)",
+      "fixesPackage": "game-copy/ts3fixes.package.clouded-integ-1205c10",
+      "pinReason": "clouded integ set clouded-integ-1205c (docs/handoff/clouded-integ-1205c.md): native.clouded-integ-1205c10 + ts3fixes.clouded-integ-1205c10 + ts3agent.package.clouded-integ-1205c, every kClouded* switch on except RecordSkip / KeepObjects (lane switches included)",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -3634,7 +3638,7 @@
         "repro": "clouded-sweep-sv-smoke"
       },
       "logRequire": {
-        "^ts3native 0.36.312-c1205c ": 1,
+        "^ts3native 0.36.312-c1205c10 ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedDesimStub(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedHouseboats(, |$)": 1,
@@ -3683,7 +3687,7 @@
         "^ts3fixes: cloudedborn: mark world \\S+ lots [1-9]": 1,
         "^ts3fixes: cloudedborn: refused lot=0x[0-9A-F]{16} objects=-?\\d+ rules: ": 1,
         "cloudedborn: counters marks \\d+ .* sitpending \\d+": 1,
-        "^ts3fixes: cloudedborn: mark world \\S+ lots \\d+ vacant-later \\S+ no-count \\d+ ensure-only \\d+ refused: ": 1,
+        "^ts3fixes: cloudedborn: mark world \\S+ lots \\d+ (?:keep-lots \\d+ proxy-lots \\d+ )?vacant-later \\S+ no-count \\d+ ensure-only \\d+ refused: ": 1,
         "^ts3fixes: cloudedborn: marked lot=0x[0-9A-F]{16} objects=\\d+ random=\\d+ classes ": 1,
         "^ts3fixes: cloudedborn: pagein lot=0x[0-9A-F]{16} why=.* rc=0 .* census=equal": 1,
         "^ts3fixes: cloudedborn: kept lot=0x[0-9A-F]{16} spawns=[1-9]": 1,
@@ -3731,10 +3735,10 @@
     {
       "id": "sv-clouded-sweep-c1205c",
       "note": "[clouded-sweep-1205 -> clouded-integ-1205c] every clouded lot of Sunset Valley in one session.",
-      "asi": "game-copy/ts3native.asi.clouded-integ-1205c",
+      "asi": "game-copy/ts3native.asi.clouded-integ-1205c10",
       "iniBase": "game-copy/ts3native.ini.clouded-integ-1205c",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-integ-1205c9",
-      "pinReason": "clouded integ set clouded-integ-1205c (docs/handoff/clouded-integ-1205c.md): native.clouded-integ-1205c + ts3fixes.clouded-integ-1205c9 + ts3agent.package.clouded-integ-1205c, every kClouded* switch on except RecordSkip / KeepObjects (lane switches included)",
+      "fixesPackage": "game-copy/ts3fixes.package.clouded-integ-1205c10",
+      "pinReason": "clouded integ set clouded-integ-1205c (docs/handoff/clouded-integ-1205c.md): native.clouded-integ-1205c10 + ts3fixes.clouded-integ-1205c10 + ts3agent.package.clouded-integ-1205c, every kClouded* switch on except RecordSkip / KeepObjects (lane switches included)",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -3754,7 +3758,7 @@
         "repro": "clouded-sweep-sv"
       },
       "logRequire": {
-        "^ts3native 0.36.312-c1205c ": 1,
+        "^ts3native 0.36.312-c1205c10 ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedDesimStub(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedHouseboats(, |$)": 1,
@@ -3803,7 +3807,7 @@
         "^ts3fixes: cloudedborn: mark world \\S+ lots [1-9]": 1,
         "^ts3fixes: cloudedborn: refused lot=0x[0-9A-F]{16} objects=-?\\d+ rules: ": 1,
         "cloudedborn: counters marks \\d+ .* sitpending \\d+": 1,
-        "^ts3fixes: cloudedborn: mark world \\S+ lots \\d+ vacant-later \\S+ no-count \\d+ ensure-only \\d+ refused: ": 1,
+        "^ts3fixes: cloudedborn: mark world \\S+ lots \\d+ (?:keep-lots \\d+ proxy-lots \\d+ )?vacant-later \\S+ no-count \\d+ ensure-only \\d+ refused: ": 1,
         "^ts3fixes: cloudedborn: marked lot=0x[0-9A-F]{16} objects=\\d+ random=\\d+ classes ": 1,
         "^ts3fixes: cloudedborn: pagein lot=0x[0-9A-F]{16} why=.* rc=0 .* census=equal": 1,
         "^ts3fixes: cloudedborn: kept lot=0x[0-9A-F]{16} spawns=[1-9]": 1,
@@ -3850,10 +3854,10 @@
     {
       "id": "bp-clouded-sweep-c1205c",
       "note": "[clouded-sweep-1205 -> clouded-integ-1205c] every clouded lot of Bridgeport in one session.",
-      "asi": "game-copy/ts3native.asi.clouded-integ-1205c",
+      "asi": "game-copy/ts3native.asi.clouded-integ-1205c10",
       "iniBase": "game-copy/ts3native.ini.clouded-integ-1205c",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-integ-1205c9",
-      "pinReason": "clouded integ set clouded-integ-1205c (docs/handoff/clouded-integ-1205c.md): native.clouded-integ-1205c + ts3fixes.clouded-integ-1205c9 + ts3agent.package.clouded-integ-1205c, every kClouded* switch on except RecordSkip / KeepObjects (lane switches included)",
+      "fixesPackage": "game-copy/ts3fixes.package.clouded-integ-1205c10",
+      "pinReason": "clouded integ set clouded-integ-1205c (docs/handoff/clouded-integ-1205c.md): native.clouded-integ-1205c10 + ts3fixes.clouded-integ-1205c10 + ts3agent.package.clouded-integ-1205c, every kClouded* switch on except RecordSkip / KeepObjects (lane switches included)",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -3873,7 +3877,7 @@
         "repro": "clouded-sweep-bp"
       },
       "logRequire": {
-        "^ts3native 0.36.312-c1205c ": 1,
+        "^ts3native 0.36.312-c1205c10 ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedDesimStub(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedHouseboats(, |$)": 1,
@@ -3922,7 +3926,7 @@
         "^ts3fixes: cloudedborn: mark world \\S+ lots [1-9]": 1,
         "^ts3fixes: cloudedborn: refused lot=0x[0-9A-F]{16} objects=-?\\d+ rules: ": 1,
         "cloudedborn: counters marks \\d+ .* sitpending \\d+": 1,
-        "^ts3fixes: cloudedborn: mark world \\S+ lots \\d+ vacant-later \\S+ no-count \\d+ ensure-only \\d+ refused: ": 1,
+        "^ts3fixes: cloudedborn: mark world \\S+ lots \\d+ (?:keep-lots \\d+ proxy-lots \\d+ )?vacant-later \\S+ no-count \\d+ ensure-only \\d+ refused: ": 1,
         "^ts3fixes: cloudedborn: marked lot=0x[0-9A-F]{16} objects=\\d+ random=\\d+ classes ": 1,
         "^ts3fixes: cloudedborn: pagein lot=0x[0-9A-F]{16} why=.* rc=0 .* census=equal": 1,
         "^ts3fixes: cloudedborn: kept lot=0x[0-9A-F]{16} spawns=[1-9]": 1,
