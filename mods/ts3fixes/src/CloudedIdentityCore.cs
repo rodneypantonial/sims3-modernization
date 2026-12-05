@@ -172,6 +172,31 @@ namespace Ts3Fixes
             return "identity: collision remap old=0x" + oldId.ToString("X16") + " new=0x" + newId.ToString("X16") + " holders=" + holders;
         }
 
+        // ---- urnstones (docs/370 §58.7) ----
+        // One urn at page-out. Returns null = release (description held by us, links stubbed), kUrnSkip = stays live (an urn in a
+        // Sim or mausoleum inventory is kept live by the page set, never paged), else the refusal for the whole lot.
+        public const string kUrnSkip = "skip";
+        public static string UrnDecide(bool inInventory, bool hasDesc, bool ghostOut, bool claimedBySim, bool descPlayer, bool travelling, bool hauntsPlayer)
+        {
+            if (inInventory) return kUrnSkip;
+            if (travelling) return "urnstone: travel in progress (GameStates pending lists hold urns)";
+            if (claimedBySim) return "urnstone: a world-builder Sim claims this grave (Dispose would destroy it)";
+            if (!hasDesc) return null;   // empty urn: nothing to hold
+            if (ghostOut) return "urnstone: its ghost is out (return-to-grave alarm lives on the ghost)";
+            if (descPlayer) return "urnstone: household, selected or unknown-scope description";
+            if (hauntsPlayer) return "urnstone: haunts a household, selected or unknown-scope Sim";
+            return null;
+        }
+
+        // A dead description in an urn is of known, non-player scope only when it has no household and no live Sim; any other
+        // shape falls back to the player check (unknown = household).
+        public static bool DeadDescPlayer(bool activeKnown, bool isDead, bool hasHousehold, bool hasCreatedSim, bool playerCheck)
+        {
+            if (!activeKnown) return true;
+            if (isDead && !hasHousehold && !hasCreatedSim) return false;
+            return playerCheck;
+        }
+
         public static uint IdHash(List<ulong> ids)
         {
             uint h = 0;

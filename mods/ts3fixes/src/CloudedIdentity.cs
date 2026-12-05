@@ -3,9 +3,13 @@ using System.Collections.Generic;
 using System.Reflection;
 using Sims3.Gameplay.Abstracts;
 using Sims3.Gameplay.Actors;
+using Sims3.Gameplay.ActorSystems;
 using Sims3.Gameplay.Careers;
 using Sims3.Gameplay.CAS;
 using Sims3.Gameplay.Core;
+using Sims3.Gameplay.Objects;
+using Sims3.Gameplay.Socializing;
+using Sims3.Gameplay.Utilities;
 using Sims3.SimIFace;
 
 namespace Ts3Fixes
@@ -31,7 +35,7 @@ namespace Ts3Fixes
         static int sCiChecks, sCiEqual, sCiDiffer, sCiAttached, sCiDangling, sCiRefused;
         static int sCiVehBase = -1;   // preferred-vehicle ids naming no object at the first "idsrefs" (vanilla: the mark game, all lots in)
 
-        static void CiMarkClear() { sCiMark.Clear(); sCiRef.Clear(); sCiChecks = sCiEqual = sCiDiffer = sCiAttached = sCiDangling = sCiRefused = 0; sCiVehBase = -1; }
+        static void CiMarkClear() { sCiMark.Clear(); sCiRef.Clear(); sCiUrns.Clear(); sCiHeld.Clear(); sCiChecks = sCiEqual = sCiDiffer = sCiAttached = sCiDangling = sCiRefused = 0; sCiVehBase = -1; }
 
         static void CiMark(ulong lot, List<ulong> ids)
         {
@@ -81,6 +85,8 @@ namespace Ts3Fixes
             List<CloudedIdentityCore.Ref> refs = new List<CloudedIdentityCore.Ref>();
             List<Career> careers = new List<Career>();
             if (why == null) why = CiCareersOf(lot, refs, careers);
+            List<CiUrn> urns = new List<CiUrn>();
+            if (why == null) why = CiUrnsOf(lot, urns);
             if (why != null)
             {
                 sCiRefused++;
@@ -89,10 +95,11 @@ namespace Ts3Fixes
             }
             // only now, all-or-nothing: drop the direct references, EA's id field stays (the field write skips the setter)
             foreach (Career c in careers) sCiCareerLoc.SetValue(c, null);
+            CiUrnsRelease(lot.LotId, urns);
             List<CloudedIdentityCore.Ref> have;
             if (!sCiOut.TryGetValue(lot.LotId, out have)) sCiOut[lot.LotId] = have = new List<CloudedIdentityCore.Ref>();
             have.AddRange(refs);
-            CbDiag("clouded-ids: released lot=0x" + lot.LotId.ToString("X16") + " refs=" + refs.Count);
+            CbDiag("clouded-ids: released lot=0x" + lot.LotId.ToString("X16") + " refs=" + refs.Count + " urns=" + urns.Count);
             return null;
         }
 
@@ -120,7 +127,7 @@ namespace Ts3Fixes
             foreach (SimDescription d in SimDescription.GetSimDescriptionsInWorld())
             {
                 if (d == null) continue;
-                bool player = IsPlayerDesc(d);
+                bool player = CiPlayer(d);
                 Queue<object[]> q = new Queue<object[]>();
                 q.Enqueue(new object[] { d, 0, "SimDescription" });
                 while (q.Count > 0)
@@ -200,6 +207,7 @@ namespace Ts3Fixes
 
         static void CiReattach(ulong lot)
         {
+            CiUrnsReattach(lot);
             List<CloudedIdentityCore.Ref> refs;
             if (!sCiOut.TryGetValue(lot, out refs) || refs.Count == 0) return;
             List<CloudedIdentityCore.Ref> dangling = new List<CloudedIdentityCore.Ref>();
@@ -261,7 +269,7 @@ namespace Ts3Fixes
             if (refs && pending == 0 && sCiVehBase < 0) sCiVehBase = vehBad;
             string r = "clouded-ids: check lots " + lots + " equal " + equal + " differs " + (lots - equal) + " pending " + pending + " marked " + sCiMark.Count
                 + " pageins " + sCiChecks + "/" + sCiEqual + "/" + sCiDiffer + " attached " + sCiAttached + " dangling " + sCiDangling + " refused " + sCiRefused
-                + " out " + sCiOut.Count + (refs ? " career-unresolved " + careerBad + " vehicle-unresolved " + vehBad + " vehicle-new " + Math.Max(0, vehBad - Math.Max(0, sCiVehBase)) : "");
+                + " out " + sCiOut.Count + " urns " + sCiUrnOut + "/" + sCiUrnIn + "/" + sCiUrnDangling + " held " + sCiHeld.Count + (refs ? " career-unresolved " + careerBad + " vehicle-unresolved " + vehBad + " vehicle-new " + Math.Max(0, vehBad - Math.Max(0, sCiVehBase)) : "");
             DiagLine(r);
             return r;
         }

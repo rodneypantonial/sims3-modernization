@@ -70,6 +70,21 @@ static class CloudedIdentityTest
         Check(CloudedIdentityCore.Remap(rr, 0xB, 0x9) == 2 && rr[0].Id == 0x9 && rr[2].Id == 0x9 && rr[1].Id == 0xC, "remap rewrites every ref of the old id only");
         Check(CloudedIdentityCore.RemapLine(0xB, 0x9, 2) == "identity: collision remap old=0x000000000000000B new=0x0000000000000009 holders=2", "remap log line");
 
+        // §58.7 urnstones: inventory urns stay live, ghost out / claimed grave / travel / player description or haunting refuse
+        string sk = CloudedIdentityCore.kUrnSkip;
+        Check(CloudedIdentityCore.UrnDecide(false, true, false, false, false, false, false) == null, "urn with an NPC dead Sim: released");
+        Check(CloudedIdentityCore.UrnDecide(true, true, true, false, true, false, false) == sk, "urn in a Sim or mausoleum inventory: skipped, never paged");
+        Check(CloudedIdentityCore.UrnDecide(false, true, true, false, false, false, false) != null, "ghost out: refused");
+        Check(CloudedIdentityCore.UrnDecide(false, false, false, true, false, false, false) != null, "grave claimed by a world-builder Sim: refused even when empty");
+        Check(CloudedIdentityCore.UrnDecide(false, true, false, false, true, false, false) != null, "player description: refused");
+        Check(CloudedIdentityCore.UrnDecide(false, true, false, false, false, true, false) != null, "travel: refused");
+        Check(CloudedIdentityCore.UrnDecide(false, true, false, false, false, false, true) != null, "haunts a player Sim: refused");
+        Check(CloudedIdentityCore.UrnDecide(false, false, false, false, false, false, false) == null, "empty urn: nothing to hold");
+        Check(!CloudedIdentityCore.DeadDescPlayer(true, true, false, false, true), "dead, homeless, no Sim: known non-player");
+        Check(CloudedIdentityCore.DeadDescPlayer(false, true, false, false, false), "no active household: unknown = player");
+        Check(CloudedIdentityCore.DeadDescPlayer(true, true, true, false, true), "dead but still in a household: the player check decides");
+        Check(CloudedIdentityCore.DeadDescPlayer(true, false, false, false, true), "alive homeless: the player check decides");
+
         if (fails > 0) { Console.WriteLine(fails + " checks FAILED"); return 1; }
         Console.WriteLine("cloudedidentity: all checks ok");
         return 0;

@@ -362,7 +362,7 @@ namespace Ts3Fixes
                 if (g == null) return at + "not a game object (" + (p.Target == null ? "null" : p.Target.GetType().FullName) + ")";
                 if (g is Sim) return at + "a Sim";
                 if (g is RabbitHole) return "pinned: rabbit hole";
-                if (g is IUrnstone) return "pinned: urnstone";
+                if (g is IUrnstone && !CiOn()) return "pinned: urnstone";   // docs/370 §58.7: kCloudedStableIds holds the description (CiUrnsOf)
                 if (Array.IndexOf(kRcGameplay, g.GetType().Assembly.GetName().Name) < 0) return at + "class of unknown scope (" + g.GetType().FullName + ")";
                 if (g.HasBeenDestroyed) return at + "already destroyed";
                 if (g.LotCurrent != lot) return at + "its current lot is another lot";

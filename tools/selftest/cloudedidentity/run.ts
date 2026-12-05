@@ -50,6 +50,11 @@ const mutants: [string, string, string][] = [
   ['collision without holder check', 'if (inNow.ContainsKey(old) || !heldElsewhere(old)) continue;', 'if (inNow.ContainsKey(old)) continue;'],
   ['collision paired across classes', '&& nowCls[j] == refCls[i]) nu = nowIds[j];', ') nu = nowIds[j];'],
   ['remap rewrites every ref', 'if (refs[i].Id == oldId) {', 'if (true) {'],
+  ['urn inventory not skipped', 'if (inInventory) return kUrnSkip;', 'if (inInventory) { }'],
+  ['urn ghost out released', 'if (ghostOut) return', 'if (false) return'],
+  ['urn player desc released', 'if (descPlayer) return', 'if (false) return'],
+  ['urn claimed checked after empty', 'if (claimedBySim) return', 'if (claimedBySim && hasDesc) return'],
+  ['dead homeless unknown active', 'if (!activeKnown) return true;', ''],
 ];
 let killed = 0;
 for (const [name, from, to] of mutants) {

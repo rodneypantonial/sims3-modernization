@@ -2207,6 +2207,35 @@ From the script DLLs [verified unless marked]:
   `identity: collision remap old=... new=... holders=N`. Without the native retry the object does not come back at all, so
   today the check reports it as `differs` (logForbid). An uncatalogued holder of the old id must pin the lot (not built).
 
+### 58.9 Urnstones built (2026-12-05, third agent; static + selftest, NOT RUN)
+
+`CloudedIdentityUrn.cs` + `CloudedIdentityCore.UrnDecide` / `DeadDescPlayer` (selftest `cloudedidentity`: 12 new checks, 5 new
+mutations, 16/16 killed). Under `kCloudedStableIds` only:
+- Page-out (`CiRelease` -> `CiUrnsOf`, all-or-nothing with the career release): each urn of the lot's vector. In an inventory
+  (`InInventory`: Sim or mausoleum) = skipped, stays live with the page set. Refuse the lot: travel in progress (GameStates
+  pending lists), a Sim's `WorldBuilderDeath.ClaimedGrave` equals the urn (Dispose would destroy that Sim), `MyGhost != null`,
+  a player / unknown-scope description, a household / selected / unknown Sim haunted by it. Else: haunted non-player Sims'
+  `BuffInstanceHaunted.mUrnStone` set null (stub = their `SimDescriptionId`), `DeadSimsDescription = null` (plain field write,
+  so `Dispose` skips `SimDescription.Dispose`), description held keyed by urn id, ghost-alarm presence recorded.
+- Scope of a dead description: dead, no household, no live Sim = known non-player (`DeadDescPlayer`); anything else falls back
+  to `IsPlayerDesc` (no active household = unknown = refuse). The description walk (`CiWalkHits`) uses the same rule, so urn
+  Sims no longer count as player holders.
+- Page-in (`CiReattach` -> `CiUrnsReattach`, also on every "lot untouched" failure): field back, `Fixup` when no Sim (as
+  `OnLoad`), `CreateAlarmSpawnGhost` when an alarm was set, `UpdateMaterialState`, haunted stubs back. The spawn hour is re-rolled
+  (EA's own `CreateAlarmSpawnGhost` adds 0-3 h at random) [inferred: only the ghost's first visit time differs from vanilla;
+  NPC dead Sims only]. An urn that comes back holding another description logs `clouded-ids: dangling urn=..`.
+- While out (hooks installed at start only with `kCloudedStableIds`): `SimDescription.Find` miss, `GetHomelessSimDescriptionsFromUrnstones`
+  (so `GetSimDescriptionsInWorld`) and `Genealogy.PurgeDistantGenealogyRelations` (held descriptions with the current home world
+  added as dead roots with EA's `kPreservedGenealogyLinksForDeadSims`) answer as if the urn were in (closes I-660-58d for re-cloud).
+  Not served: `DoesUrnstoneExistForSimDescriptionId`, `IsSimDescriptionIdUnique`, `FindGhostsGrave` (a 64-bit id clash or a
+  ghost of a held Sim cannot occur: ghost out refuses) [inferred].
+- Pins: the re-cloud pin (`RcObjectsRefusal` "pinned: urnstone") is lifted under the switch. The **mark pin stays**
+  (`ClassifyHooks` H7): a born cemetery would have no live descriptions at all until its page-in (they come from the lot layer),
+  which the held set cannot serve. Decision for Rodney if born cemeteries are wanted.
+- Counters in the `ids` op line: `urns out/in/dangling held N`. GrimReaperSituation `mGrave` / `LastGraveCreated`: a reaper is a
+  Sim on the lot, which `RecloudDecide` refuses [inferred]. `ScienceLab.mUrn` reads only urns in the actor's inventory (never paged)
+  [verified, decompiled].
+
 ## 36. Re-cloud on demand (2026-12-04, design + RC1 core, static; NOT RUN)
 
 Rodney 2026-12-04 (memory `recloud-on-demand`, Atlas docs/071): a loaded lot can be paged back out under fog and page in on

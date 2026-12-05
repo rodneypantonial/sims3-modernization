@@ -12,27 +12,26 @@ Branch `gaps/clouded-identity-1205`, worktree `.claude/worktrees/clouded-identit
   remap core (`Collisions`, `Remap`, `RemapLine`) + 3 mutations (11/11 killed). Static results in §58.7 (urn) and §58.8
   (allocator), docs/51 V-660-58c, I-660-58d/e.
 
+- Agent 3: urnstone release built (§58.9, `CloudedIdentityUrn.cs`, selftest 16/16 mutations); re-cloud urn pin lifted under
+  `kCloudedStableIds`; mark pin kept on purpose (born cemetery has no live descriptions; decision for Rodney). Stopped at the
+  context limit before the native work.
+
 ## Next (in order)
-1. Urnstone release (§58.7 has every site): catalogue rows + descriptor in CloudedIdentity.cs: detach by assigning
-   `Urnstone.DeadSimsDescription` = null (reflection field write, not `SetDeadSimDescription`), hold it keyed by urn id,
-   refuse if `MyGhost != null` or the urn is in a Sim / mausoleum inventory; page-in: reassign, `CreateAlarmSpawnGhost`,
-   `UpdateMaterialState`, `Fixup`. Id stubs for `BuffInstanceHaunted.mUrnStone`, `GrimReaperSituation.mGrave` /
-   `LastGraveCreated`, `ScienceLab.mUrn`. Serve `SimDescription.Find` / `GetSimDescriptionsInWorld` misses for held
-   descriptions (or refuse urn page-out until that exists). Then lift the urn pin (`RcObjectsRefusal` "pinned: urnstone" and
-   the mark pin) only under `kCloudedStableIds`. The urn reader list from the RE pass was in a scratchpad file; re-derive if
-   needed (79 sites).
-2. Reserve hook (§58.8): native set of born + paged ids (filled from the born list rows' lots at page-out / mark: needs an
-   icall to push ids, or native reads the lot vector at OutBegin) + call rewrites at `0x93968B` / `0x9396D7` via
-   `PatchCalls` (clouded.cpp, Steam only), under a new `[Clouded] ReserveIds=0` key; check `0x7CFC00`'s calling convention
-   first (`hook-sites.ts --check`). Native selftest for the set + redraw loop with a mutation.
-3. Remap native half: on `ReserveId` failure inside the page-in stream create, retry with a fresh id and report old/new to
-   managed; managed pairs with `Collisions`, rewrites refs with `Remap`, logs `RemapLine`; an uncatalogued holder pins the lot.
-4. Build `native.clouded-ids-1205` + `ts3fixes.clouded-ids-1205` (`--on kCloudedBorn,kCloudedVacant,kCloudedVenues,
-   kCloudedOwnables,kCloudedStableIds` + `cloudedrecloud`, `unloaddesim`/`kCloudedDesimStub` per the recloud queues),
-   native build only when `track.ts status` shows no job. Register both.
-5. Queue `clouded-ids-1205.json` (SV + BP; copy `recloud-rc1k-1204` steps for page-out `recloud:<id>` / `recloud-in:<id>`):
-   rabbit hole, NPC home with car, venue + cemetery lot; ids equal at each step; `idsrefs` zero; logForbid `clouded-ids:
-   differs`, `clouded-ids: dangling`, `unpaired=[1-9]`, `identity: collision`. Dry-run.
-6. selftest-all: see the last run in the commit body; `swap-stack-audit` (CloudedReplay.cs CreateDelegate, from the base) and
-   `rewind-smoke` (load flake) were the known non-lane FAILs.
+1. Reserve hook (§58.8): native set of born + paged ids + call rewrites at `0x93968B` / `0x9396D7` via `PatchCalls`
+   (clouded.cpp, Steam only), new `[Clouded] ReserveIds=0`; check `0x7CFC00`'s calling convention first (`hook-sites.ts --check`).
+   Native selftest for the set + redraw loop with a mutation.
+2. Remap native half: on `ReserveId` failure inside the page-in stream create, retry with a fresh id, report old/new to managed;
+   managed pairs with `Collisions`, rewrites with `Remap`, logs `RemapLine`; an uncatalogued holder pins the lot.
+3. Build `native.clouded-ids-1205` + `ts3fixes.clouded-ids-1205` (`--on kCloudedBorn,kCloudedVacant,kCloudedVenues,
+   kCloudedOwnables,kCloudedStableIds` + `cloudedrecloud`, `unloaddesim`/`kCloudedDesimStub` per the recloud queues); native only
+   when `track.ts status` shows no job (poll up to 30 min). Register both. (ts3fixes compiles clean at agent 3's commit.)
+4. Queue `clouded-ids-1205.json` (SV + BP; copy `recloud-rc1k-1204` steps `recloud:<id>` / `recloud-in:<id>`): rabbit hole,
+   NPC home with car, venue + a cemetery lot (urns with NPC dead Sims); ids equal at each step; `idsrefs` zero; the dead Sim's
+   relationships + family tree equal before/after (needs a harness op: relationship count + genealogy parent/child ids per held
+   description), ghost alarm back (`urns out/in` equal, `dangling 0`); logForbid `clouded-ids: differs`, `clouded-ids: dangling`,
+   `unpaired=[1-9]`, `identity: collision`. Dry-run.
+5. Statics release walk (§58.6 gap) or list them fail-closed; houseboat ext word through re-cloud (`row.ext = 0` at page-out,
+   §58.6) or refuse a houseboat unit lot with a logged reason.
+6. selftest-all: `swap-stack-audit` fixed by agent 3 (CloudedReplay.cs uses `Fixes.Bind`, table recomputed); integration must keep both
+   (`rewind-smoke`, `offload3-closure`, `pr-preflight` time out under load, pass alone).
 7. Fold at merge: rh-live hold / reader proxies into `CiLiveCustom`; cross-link rh-live's §56.
