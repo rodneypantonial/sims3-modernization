@@ -4309,7 +4309,7 @@ static `OnTravelComplete`). Paged in before TravelComplete: the objects' startup
 `cloudedborn: tomb treasure replay lot=.. chests=N treasure=N spawn=N`. Rolls are EA's own draws, not vanilla's sequence
 (random-equal) [inferred, I-660-91]. Selftest cloudedcensus +2 checks, mutation `§59.7 treasure lift ignored`.
 
-## 77. NPC-home rows reach native (2026-12-05, bugfix/clouded-npchome-row-1205, built, not run)
+## 80. NPC-home rows reach native (2026-12-05, bugfix/clouded-npchome-row-1205, built, not run)
 
 Cause [verified, read in code]: with `unloaddesim` on, §42 marks NPC homes (DesimClear lifts the residential and occupied
 rules), but `CloudedCore.VacantRow` set row flag 2 only for unoccupied homes, and native `ClWhy` refuses every residential

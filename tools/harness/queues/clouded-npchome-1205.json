@@ -1,5 +1,5 @@
 {
-  "note": "clouded-npchome-1205 (docs/370 §77): correctness, bp + sv, NPC-home born rows under unloaddesim. Not armed.",
+  "note": "clouded-npchome-1205 (docs/370 §80): correctness, bp + sv, NPC-home born rows under unloaddesim. Not armed.",
   "stopQueueOnFail": false,
   "agentPackage": "game-copy/ts3agent.package.clouded-integ-1205b",
   "regexCases": {
@@ -1762,7 +1762,7 @@
   "jobs": [
     {
       "id": "bp-clouded-npchome-1205",
-      "note": "[clouded-npchome-1205] NPC-home born rows (docs/370 §77): born count includes NPC homes, de-sim lines present, household home never born; bp-clouded-integ-c1205b with the fixed ts3fixes.",
+      "note": "[clouded-npchome-1205] NPC-home born rows (docs/370 §80): born count includes NPC homes, de-sim lines present, household home never born; bp-clouded-integ-c1205b with the fixed ts3fixes.",
       "asi": "game-copy/ts3native.asi.clouded-integ-1205b",
       "iniBase": "game-copy/ts3native.ini.clouded-integ-1205b",
       "fixesPackage": "game-copy/ts3fixes.package.clouded-npchome-1205",
@@ -1878,7 +1878,7 @@
     },
     {
       "id": "sv-clouded-npchome-1205",
-      "note": "[clouded-npchome-1205] NPC-home born rows (docs/370 §77): born count includes NPC homes, de-sim lines present, household home never born; sv-smoke-c1205b with the fixed ts3fixes.",
+      "note": "[clouded-npchome-1205] NPC-home born rows (docs/370 §80): born count includes NPC homes, de-sim lines present, household home never born; sv-smoke-c1205b with the fixed ts3fixes.",
       "asi": "game-copy/ts3native.asi.clouded-integ-1205b",
       "iniBase": "game-copy/ts3native.ini.clouded-integ-1205b",
       "fixesPackage": "game-copy/ts3fixes.package.clouded-npchome-1205",
