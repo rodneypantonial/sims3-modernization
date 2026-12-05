@@ -795,7 +795,7 @@ namespace Ts3Fixes
         {
             sCbFreezeChecks = false;
             try { CtsTick(); } catch (Exception) { }   // §72: a changed statue holder pages in before the save (the reload takes the load's holders)
-            if (sCbChecks.Count == 0 || !CbLive()) return;
+            if (sCbChecks.Count == 0 || !CbLive()) { CbSaveSnapAfterFlush(travel); return; }
             int pending = sCbChecks.Count, frames = 0, forced = 0, swept = 0;
             sCbSaving = true;
             try
@@ -814,7 +814,7 @@ namespace Ts3Fixes
                 }
             }
             catch (Exception x) { ShortcutLog("cloudedborn: save flush threw " + x.GetType().Name); }   // never block a save
-            finally { sCbSaving = false; }
+            finally { sCbSaving = false; CbSaveSnapAfterFlush(travel); }
             CbDiag("cloudedborn: save-flush " + (travel ? "travel" : "game") + " pending=" + pending + " frames=" + frames + " left=" + sCbChecks.Count + " forced=" + forced + " swept=" + swept);
         }
 
@@ -825,7 +825,6 @@ namespace Ts3Fixes
                 long t0 = CbNowUs();
                 List<ulong> sc = ScPageInAll();   // docs/370 §67 save-complete (off: empty, no-op)
                 CbSaveFlush(bIsTravelling);
-                if (!bIsTravelling) try { if (CbLive()) CbSaveSnapTake(); } catch (Exception) { }   // §82 round trip baseline, never blocks a save
                 double ms = (CbNowUs() - t0) / 1000.0;
                 uint r = SaveGameOrig(info, bIsTravelling);
                 ScAfterSave(sc, bIsTravelling, r, ms);
@@ -1338,6 +1337,13 @@ namespace Ts3Fixes
         static bool sCbReloaded;
 
         static void CbSnapClear() { sCbSaveSnap.Clear(); sCbLoadSnap.Clear(); sCbSaveBorn.Clear(); sCbReloadIn.Clear(); sCbReloaded = false; sCbSaveGuid = 0; }
+
+        // a game save only (travel keeps its own path); never blocks a save
+        static void CbSaveSnapAfterFlush(bool travel)
+        {
+            if (travel) return;
+            try { if (CbLive()) CbSaveSnapTake(); } catch (Exception) { }
+        }
 
         static void CbSaveSnapTake()
         {

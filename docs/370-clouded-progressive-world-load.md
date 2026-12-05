@@ -4593,3 +4593,22 @@ holds itself.
   first load (the mark from the mark game stays); check: `sweep <world>: ... clouded at start` count equal after an in-session reload.
 - **Needs**: the rewind harness (`feature/rewind-player-baseline-1205`) and this branch merged to master between game runs; queue
   `clouded-sweep-1205` NOT ARMED.
+
+## 82. Save round trip baseline (2026-12-05, gaps/clouded-integ-1205c, build ts3fixes.clouded-integ-1205c5, not run)
+c1205c4 sv-smoke step 27: `roundtrip listed 46 equal 27 differs 19 pending 0 ruled 0`. 45 of the 46 listed lots were paged in
+before the save and played live; the gate compared them with the world-file row (world start), so live churn counted as loss:
+cars missing x4 (CarHatchback, CarUsed1, CarUsed2, CarVan4door; no away vehicle alive anywhere, so RuleRoundTrip rightly did not
+rule them), SocialJigTwoPerson x2, Null x3 (EA jigs), native count drift with Sims on the lot (10 lots "diff none"), one
+Fireplace+Chimney level move, EA's weather stone on 0x0908001FD5991D50 (EA spawn, `why=weather stone`). Verdict: class (c), EA
+churn on live lots, not the round trip. Fix: a lot live at the save is compared with itself (CbState at the save hook against
+CbState at the reload's world start, same game guid, before sim time); a lot born at the save by its page-in check after the
+reload; the row only without a reload of this session's save (`CloudedCore.RoundTripBase`, answer adds `via save S pagein P row R`,
+differing lots log `roundtrip-diff ... via=save|pagein`).
+The 19th lot was our bug: 0x6C11001AFEEEF710, re-clouded and still out at the save, reloaded with its re-cloud row (native-vector
+count + RecloudCore.Hash) but judged by the born formula (CbState count + ClassCensus): `objects 152/153 ... diff none` could never
+match. CbFinish now judges such a row by its native-vector classes against the classes at the save (kept spawns left out):
+`recloud reload-in lot= census=equal|differs`.
+Failed 6 (status `ok 21 failed 6`): 2x `venue arrival rc=-7` (0x6C11001BCDB06290, 0x6C11001BA3DC4EF0: `foreign-objects ... stays
+born`, both paged in ok by play flow later), 2x rc=-21 before the save (0x6C11001B51A4D8B0 toys Boat/Car/Pony/Rabbit/Rocket at
+level MaxInt, 0x0908001FD5991D50 EA weather stone), 2x after the reload on 0x6C11001AFEEEF710 (`fill rc=-7`, then rc=-21 by the
+re-cloud row formula above, fixed). Open: the toy objects on 0x6C11001B51A4D8B0 (not classified here).
