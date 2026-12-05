@@ -1695,6 +1695,7 @@ Queue `clouded-lever1c-1205.json` (NOT ARMED): repros `clouded-day-sv/bp/ip` = `
 season change to spring and a clock jump past 3:00 (soft); requires a day-replay line with runs >= 1, forbids `threw` and
 `unknown-scope`. Self-test: `DailyRunsBetween` cases, source shape (replay after the census line, unknown / household exits
 before the object loop, born clock set at the mark, bar test, wildflower pick before `GrowOrig`), 2 new mutants (10/10 killed).
+
 ### 43.7 Venue type from existing logs: none (2026-12-05, checked, no new run)
 - Decision (Rodney 12-05): Sunset Valley and Riverview community lots whose venue type the offline scan cannot read (record v32 has no venue sub-type) take the type from existing game logs if any hold it; otherwise they are clouded without the type.
 - Checked `probe-out/**` (ts3native.log, ts3fixes lines, queue and chain logs, jsonl repros), `docs/data` and `game-copy` for a lot id or lot name next to a venue value (`CommercialLotSubType`, `kMisc_`/`kBar`/`kPark`-style venue names, `venue=`). Every hit is an API or hook name (`World_GetCommercialLotSubType`, `GetMetaAutonomyVenueType` in stack lists, `kVenueIntensity`-style switch names) or a switch list. No log records a per-lot runtime venue type for Sunset Valley. Riverview has never run (none expected). Sunset Valley has no rows in `clouded-holders-store-1205.csv` at all (11 other worlds only); Riverview has 13 `venue?` community rows.
