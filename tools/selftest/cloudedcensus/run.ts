@@ -18,6 +18,7 @@ execFileSync(exe, [], { stdio: 'inherit' });
 import { readFileSync } from 'node:fs';
 const src = readFileSync(join(ROOT, 'mods', 'ts3fixes', 'src', 'CloudedReplay.cs'), 'utf8');
 const steps = ['step = "Bed"', 'step = "Counter"', 'step = "ParkingSpace"', 'step = "MooringPost"', 'step = "SlidingBookcase"', 'step = "world builder data"', 'step = "TV"',
+  'CbOwnablesReplay(lot, ref step);', 'step = "Vehicle"', 'OnStartupFogSnow', 'CreateHoverEffectHelper', 'step = "BikeRack"', 'mReservedBikes', 'step = "Crib"', 'ParentStuffedAnimal',
   'o.DestroyIfEmpty()', 'CbReadKeyed(lot)',
   'WorldBuilderData.Get("AdventureComponent"', 'h.LoadWorldBuilderData()', 'WorldBuilderData.ClearKeyRemap()', 'd.Method.Invoke', 'o.Destroy()'];
 let at = 0, bad = 0;
@@ -118,6 +119,9 @@ const mutants: [string, string, string][] = [
   ['drop keeps unrecorded copies', 'Array.IndexOf(recordIds, layerIds[i]) < 0', 'Array.IndexOf(recordIds, layerIds[i]) >= 0'],
   ['untagged venue not refused', 'f.PurchasableVenue, f.UntaggedVenue, f.TombOrShell', 'f.PurchasableVenue, kNo, f.TombOrShell'],
   ['kept spawn off-query counted', 'native - rand - keptSeen - keptOff -', 'native - rand - keptSeen -'],
+  ['ownables lifted without the switch', 'case "Crib": return OwnablesLift;', 'case "Crib": return true;'],
+  ['resident vehicle released', 'if (resident) return "resident vehicle";', 'if (false) return "resident vehicle";'],
+  ['ownables pin again', 'H3(kRuleRp, "Vehicle", "BikeRack", "Crib");', 'H3(kRulePin, "Vehicle", "BikeRack", "Crib");'],
 ];
 let killed = 0;
 for (const [name, from, to] of mutants) {

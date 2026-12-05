@@ -604,6 +604,8 @@ namespace Ts3Fixes
         [Tunable] public static bool kCloudedBorn = false;  // cloudedborn (docs/370 P2, CloudedBorn.cs): marks the skip list after a new game and fills born lots back in; needs ts3native [Clouded] Born=1
         [Tunable] public static bool kCloudedDesimStub = false;  // unloaddesim (UnloadDesim.cs, docs/370 §42): non-household Sims blocking an unload are de-instantiated (seen: walk off first); needs kCloudedBorn
         [Tunable] public static bool kCloudedVacant = false;  // cloudedborn: vacant homes may be born too (loaded first by real estate, move-in, Edit Town); needs kCloudedBorn
+        [Tunable] public static bool kCloudedVenues = false;  // cloudedborn: venues, community and rabbit-hole lots may be born too (docs/370 §43, CloudedVenues.cs); needs kCloudedBorn
+        [Tunable] public static bool kCloudedOwnables = false;  // cloudedborn: lots with vehicles, bike racks or cribs may be born too; page-in replays their world-start fixups; a vehicle read from another lot (resident household, owner elsewhere, someone's preferred/reserved) keeps its lot (docs/370 §50); needs kCloudedBorn
         [Tunable] public static bool kCloudedCensus = false;  // cloudedcensus (docs/370): one log line per lot with its clouded-load must-load reason at world load; changes nothing
         [Tunable] public static bool kCarTrip = false;  // cartrip (docs/693, CarTrip.cs): an NPC's car drive nobody sees (camsafe CsDecideRider) is ended mid-trip: the car is set at the leg's planned end and EA's get-out and last walk follow; never household Sims, carpools, service cars
         [Tunable] public static bool kCarTripLog = false;  // cartriplog: track and measure NPC drives and count what cartrip would cut, behaviour unchanged

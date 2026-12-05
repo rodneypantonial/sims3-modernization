@@ -67,6 +67,7 @@ namespace Ts3Fixes
         static uint sCbLastUs;
 
         static bool CbVacantOn() { return ShortcutOn("cloudedborn") && Instantiator.kCloudedVacant; }
+        static bool CbOwnablesOn() { return ShortcutOn("cloudedborn") && Instantiator.kCloudedOwnables; }   // docs/370 sec. 50
 
         static void ApplyCloudedBorn()
         {
@@ -148,6 +149,9 @@ namespace Ts3Fixes
             bool wbKnown = sCbWbData >= 0 && !Sims3.SimIFace.Environment.HasEditInGameModeSwitch;
             bool spawnerQuiet = !future && !GameUtils.IsOnVacation() && !Sims3.Gameplay.Abstracts.ObjectSpawner.EnableSpawnerWarnings;
             uint wbFlag = wbKnown && sCbWbData == 1 ? CloudedCore.kFlagWbData : 0u;
+            // docs/370 sec. 50: Vehicle / BikeRack / Crib replayed at page-in; vehicles read from other lots keep theirs (OwnableHold)
+            CloudedCore.OwnablesLift = CbOwnablesOn();
+            if (CloudedCore.OwnablesLift) CldVehPicksFill(sims);
             string rl = "cloudedborn: mark replays world-builder data " + (wbKnown ? (sCbWbData == 1 ? "yes" : "none in world") : "unknown (pin kept)") + ", spawner " + (spawnerQuiet ? "quiet" : "pin kept");
             ShortcutLog(rl);
             DiagLine(rl);  // ts3native.log: the queue read-back (rerun2 had it only in the 40-line ring)

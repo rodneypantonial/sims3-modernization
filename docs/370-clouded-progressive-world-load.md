@@ -1405,6 +1405,7 @@ removes the IP delete-listed copies (I-660-29). Log: `clouded: born pagein-nativ
 pre-existing helper (arch=0) and drops nothing; the IP lot `0x08F3005343EB3F30` `unpaired Pool@L-1x3` (gapbc) is the case the
 deferral removes. Native selftest + build OK (one `unseenfbc-test.h:503` timing assert flaked under a running game job, rerun clean).
 
+
 ### 41.8 New H3 pins reviewed (static, docs/51 V-660-24)
 The world-start statics of the classes gape pinned by default were read [verified unless marked]. **WF** (global alarms, statics, the
 active household, empty or shutdown-only; a later-loaded object needs nothing): `BakeSaleTable`, `BandInstrument`,
@@ -1426,6 +1427,69 @@ round trip) [inferred, I-660-33]. Fix: once every queued page-in has been replay
 in the world (`cloudedborn: wbd-sweep destroyed=N`), as vanilla has none after world start. Open (not built): the skipped
 data-keyed readers (`DonatableComponent`, `TreasureComponent`, `TombObjectData`) are a correctness gap under play flow; fix = run
 their per-object loaders for the lot's objects only (I-660-34).
+
+### 41.10 Offline: expected born lots per world (tools/clouded-world-scan.ts, hook classifier port)
+The scan now reads the classifier's tables from `CloudedCore.cs` and reports `hooks:` beside the class lists plus `DISAGREE` lines
+(`--disagree-out`). New game, kCloudedVacant on, born yes (class lists = gape2 hooks): Sunset Valley 22, China 16, Egypt 10, France
+26, Twinbrook 18, Bridgeport 11, Appaloosa Plains 17, Starlight Shores 13, Moonlight Falls 22, Sims University 12; Isla Paradiso 38
+class lists vs 32 hooks (6 lots with `TreasureChestEP10`). Before gape2 (gape's H3 table) lots that flipped to not born held `Phone` (44, overlapping),
+`BandInstrument` 7, `UberBoxPedestal` 2, `PostBoxJobBoard` 2. Remaining offline disagreements: `TreasureChestEP10` (6 IP lots),
+`SculptingStation`, `SlidingBookcase` (no born change). Queue `clouded-all-gape2-1205` (copy of gape; requires the deferral OK line).
+## 42. Sim-blocked unload (all paths): the de-sim stub (2026-12-05, static, built, not run)
+
+Rodney 2026-12-05: NPC homes cloud; non-household Sims on the lot or heading to it are de-instantiated, far-Sims replace this
+later; a seen Sim does not make the lot wait (cancel, walk off screen, de-instantiate). Widened the same day: one module for
+**every** unload path (born clouding, re-cloud, street cloud docs/372, Atlas layered tile page-out and paging).
+
+**Module** `mods/ts3fixes/src/UnloadDesim.cs` (game side) + `UnloadDesimCore.cs` (pure rules, selftest `tools/selftest/unloaddesim`).
+Switch `kCloudedDesimStub` (shortcut `unloaddesim`, default **off**, needs `kCloudedBorn`). API, swappable for far-Sim hand-off:
+`ClearArea(lot, reason, clouded, out refs)` -> true = the area unloads now (walks in flight do not hold it), false = keep it loaded;
+`BeforeEnter(lot, why, who)` = destination rule, synchronous page-in before EA's body. Street cloud and Atlas call the same two later.
+
+| Per Sim (`UnloadDesimCore.Classify`) | Action |
+|---|---|
+| household, selected, null description, unknown scope (`IsPlayerSim`: no active household = household) | keep the area loaded, never touched |
+| non-household, on the area, unseen (`TownieUnseen`) | cancel queue (EA `CancelAllInteractions`), EA fade-and-destroy |
+| non-household, on the area or heading to it before the unload, seen | cancel, EA Go Here to `Service.GetPositionInRandomLot(lot)`, destroy once unseen; 2 s real-time ceiling or failed walk -> EA fade-and-destroy (never a pop) |
+| heading to an area that is already out | page the area in (`pagein-for ... why=heading`) |
+| resident away, not heading | ignored (its `LotHome` alone loads nothing; going home pages in) |
+
+Hooks: mark (`CbMark`) sets `LotFacts.DesimClear = yes` with the switch, so `Decide` / `AllReasons` skip the four NPC-home rules
+(a Sim is on the lot, a Sim refers to the lot, residential, a household lives here; `UnloadDesimCore.Lifts`); household rules 3-5
+stay live. Live scan (`CbScan`): a born lot whose first refusal is one of the four goes through `UdLive` -> `ClearArea`. Destination
+pre-hooks: `SimDescription.Instantiate(Lot, ResourceKey)`, `SimDescription.InstantiateOffScreen(Lot, ResourceKey)`, `Sim.MakeSimGoHome`
+(7-argument overload the shorter two call). Walk-offs polled each frame (`UdTick` in `CbStep`), cleared at world load / quit.
+Logs: `clouded-desim: lot=0x.. sims=N walkoff=M refs=<reason>`, `clouded-desim: pagein-for sim=.. lot=.. why=..`,
+`clouded-desim: walkoff sim=.. lot=.. ms=.. result=..`, guard `clouded-desim: household-touched` (must never print).
+Harness op `CloudedBornCheck desimhome`: a de-instantiated resident is made for its still-born home (destination page-in), then sent home.
+
+### 42.1 Gap table (static)
+
+| # | Reference from a Sim / description into the lot | Status | Evidence / handling |
+|---|---|---|---|
+| D1 | EA's own de-instantiate path keeps `SimDescription` + household | [verified] | `Sim.GoHome.Run` ends NPC trips with `FadeOut(yield, destroyObject: true)`; callback = `Destroy()`; `Sim.Destroy` -> `Dispose` sets `SimDescription.CreatedSim = null`, disposes the queue, removes the autonomy actor. The stub uses the same `FadeOut(false, true)` |
+| D2 | Ownership, family inventory, bed/seat assignments, relationships to objects | [inferred, docs/51] | held by `SimDescription` / `Household` / object fields, not by the instance; untouched by `Destroy` (D1) and by the lot's objects being out (§4: pages are save data). Not traced per field |
+| D3 | Home-lot routing (go home) | handled | `MakeSimGoHome` pre-hook pages the home in first; route-to-lot via queued targets: live scan rule 10 pages in (1 s) |
+| D4 | Instantiation for a lot (visitors, invites, pick-ups, story-progression arrivals) | handled for `Instantiate(Lot)` / `InstantiateOffScreen(Lot)`; [open] `Instantiate(Vector3 ..)` callers that place a Sim on a born lot by position | |
+| D5 | Story-progression move-ins | handled before (Lot.MoveIn, SelectRandomLotForNPCMoveIn pre-hooks) | |
+| D6 | Service / role Sims bound to the lot | unchanged | services serve household lots only (§12.1); role givers and situations keep `kScriptRefers` (not lifted) |
+| D7 | Pets and horses on the lot | handled as Sims (same `IsPlayerSim` rule) | [inferred] pet `Destroy` path equal; not traced |
+| D8 | Off-screen point | [verified] | `Service.GetPositionInRandomLot(lot)`: footpath/sidewalk off screen near the lot entry, 30 m then 200 m |
+| D9 | Repeated scans re-trigger a walk-off | handled | one walk per Sim (`sUdWalks` check) |
+| D10 | Re-cloud (`RecloudDecide`, `feature/recloud-1204`, R4) | [open] | not ported here: the call is `ClearArea(lot, "recloud", false, out refs)` before the page-out, then lift R4's occupied refusal only when it returns true (handoff) |
+| D11 | Street cloud (docs/372 on `feature/street-cloud-1204`) and Atlas tiles | [open] | pointer note for docs/372 in the handoff (file not on this branch) |
+| D12 | A household Sim in a household window (multi-window) | [inferred] covered by `IsPlayerSim` (selectable) | |
+| D13 | Instance-held state lost at destroy (buffs, current outfit, carried objects, motives) | [inferred, docs/51] | EA's own go-home destroy loses the same; equal to vanilla NPC departures, not to "stayed home" |
+
+Build `ts3fixes.clouded-gapf-1205` (`--on kCloudedBorn,kCloudedVacant,kCloudedDesimStub`). Queue `clouded-desim-gapf-1205` (BP + IP,
+soft steps; marks above gapbc BP 9 / IP 24; round trip equal; `household-touched` forbidden; `desimhome` gohome check), dry-run clean,
+**NOT ARMED** (Rodney: no test until this gap list is closed: D2, D4, D7, D10, D11, D13).
+
+## 43. Lever 1: cloud venues, community and rabbit-hole lots (2026-12-05, static + offline scan, switch only, not built)
+
+Goal (Rodney): cloud lots as necessary, including the venues refused today as "purchasable venue type" (BP 17, IP 16, §26) and
+the rabbit-hole and role-giver pins. Static read of the script decompile (Sims3GameplaySystems / Sims3GameplayObjects; the pack
+code is merged into these). Line numbers are the decompile's; method names only.
 
 ### 41.10 Offline: expected born lots per world (tools/clouded-world-scan.ts, hook classifier port)
 The scan now reads the classifier's tables from `CloudedCore.cs` and reports `hooks:` beside the class lists plus `DISAGREE` lines
@@ -1549,3 +1613,127 @@ Known limits [inferred, docs/51 I-660-31..33]: a non-household Sim routing near 
 re-cloud for the moment (`PendingRoutes`, transient; ClearArea cannot see a terrain Go Here target); the inventory stash lives in
 memory, so a world quit between the fade and the next instantiation leaves the items in the family inventory; a fresh EA grant is
 replaced one-for-one by type only (two phones before: both come back, the fresh one is dropped).
+
+### 43.1 Holder table (summary; per-row evidence in the handoff `docs/handoff/lever1-venues-1205.md`)
+
+| group | holder | reads the lot's objects? | treatment |
+|---|---|---|---|
+| lot picks | `Lot.HowMuchItWantsSimToCome`, `IsOpenVenue`/`GetHoursOfOperation`, `LotManager.GetCommercialLots`/`GetAllCommunityLots`, hot spots, active-career picks (firefighter, stylist, lifeguard, performer), `Service.IsServiceRequested` | no, the Lot record [verified] | KEEP |
+| visit / go-to | `VisitCommunityLot.Run` (front door, `IResortTower`, shell, after-arrival autonomy), `GoToCommunityLot.Run`, `GoToLot.Run`, `VisitLot.Run`, phone invitations | `VisitCommunityLot`/`VisitLot` yes [verified] | PAGE-IN-ON-DEST (hook H1/H2 below) |
+| NPC venue filler | `FakeMetaAutonomy.FindAssignment` (rabbit-hole interactions on every community lot), `FakeMetaAutonomySituation` ctor (`GetObjects<RabbitHole>`) | yes [verified] | PAGE-IN at `Service.CreateSituation` (H5) |
+| service Sims | `ServiceSituation.DoRouteToLot` (may teleport onto the lot) | no [verified] | PAGE-IN at H6 |
+| venue type | `Lot.PostWorldLoad` -> `UpdateCommercialMetaAutonomyType`: on an **untagged** lot (undefined sub type) the venue type comes from an object count (park, gym, bookshelf, graveyard, pool, beach, fishing, rabbit hole) | yes [verified] | PIN untagged lots (born: counts 0 -> wrong type, never recomputed by us) |
+| role givers | `RoleManagerTask.FillRoleGiverObjects` (`Queries.GetObjects<IRoleGiver>()`, loop every 30 sim-min), roles drop when the giver is gone | yes [verified] | PIN in role hours (a page-in on arrival brings staff up to 30 sim-min late for a household visitor) |
+| rabbit holes | `RabbitHole.OnLoad` -> `CareerLocation.OnLoadFixup` fills `Career.Locations`; `Career.OnLoadFixup` binds the saved rabbit-hole id, else first location / none; `CareerManager.FixUpCareersAndCareerLocations` repairs and reassigns school | yes, at world start [verified] | PIN (a household Sim's job / school would move: household rule) until a per-object must-load stub exists natively |
+| rabbit-hole lookups | `GetRabbitHolesOfType` / `GetClosest...` / `GetRandom...`, `Occupation.SpawnRandomJobHelper`, combo parts | yes [verified] | PIN with the rabbit hole |
+| Showtime gig | `Gig.PrepareVenueForShow` (`IShowFloor`, `ICrowdMonster`) | yes [verified] | PIN while a gig is scheduled, or page in at the alarm (H10) |
+| resorts | `ResortManager` hourly / wedding / feeding checks | yes [inferred] | PIN |
+| spawns on lot picks | wildflowers, scavenger, unicorn pool, meteor, time portal, protest | spawn [inferred] | page in on pick (existing §27 rule) |
+| prices / buy venue | `RealEstateModel.GetPropertiesForSale`, venue map tag, `PurchaseVenue` test | worth from contents [verified call sites] | PAGE-IN when the UI opens (H9, like `MovingDialog.Show`) |
+| nightly cleanup | `LotManager.CleanUpLotsAndInventories` | yes; a born lot has nothing to clean [inferred equal] | KEEP |
+
+Destination page-in hook points [verified signatures]: H1 `InteractionInstance.RunInteractionWithoutCleanup()` (every
+interaction run; target is a born `Lot` or sits on one), H2 `InteractionQueue.Add` / `AddNext` (x2) / `PushAsContinuation`
+(early start), H3 `Lot.PlanToLotEx` / `PlanToLot` / `RoutingComponent.RouteToLot(ulong)` (backstop only: `VisitCommunityLot`
+reads objects before routing), H5 `Service.CreateSituation(Lot, Sim, int, ObjectGuid)`, H6 `ServiceSituation.DoRouteToLot`,
+H7 `Situation.ForceSituationSpecificInteraction` (3 overloads), H8 `Sim.InternalOnSetLotCurrent` (arrival / teleport
+backstop), H9 `RealEstateModel.GetPropertiesForSale`, H10 `Gig.PrepareVenueForShow`. None virtual except H8.
+
+### 43.2 What the lever can lift exactly today
+
+Rule 14 (purchasable venue type) for **tagged** venue types (not undefined, not `kEP10_Resort`), with H1/H2/H5/H6/H7/H9/H10
+page-in first. Rabbit holes, role givers, untagged community lots, resorts and gig lots stay pinned (reasons above). Offline
+scan (`tools/clouded-world-scan.ts`, new columns `would_born_venues`, `reason_venues`; installed worlds, new game):
+
+| world | born today | lever on | gained lots (objects) |
+|---|---|---|---|
+| Isla Paradiso | 38 | 49 | +11 (1923) |
+| Appaloosa Plains | 17 | 25 | +8 (1916) |
+| Moonlight Falls | 22 | 30 | +8 (1649) |
+| Bridgeport | 11 | 16 | +5 (638) |
+| Sims University | 12 | 16 | +4 (424) |
+| Starlight Shores | 13 | 16 | +3 (573) |
+| Sunset Valley, Twinbrook, China, Egypt, France | 22, 18, 16, 10, 26 | same | 0 (record v32: no venue sub type offline; `venue?` 13/13/15/3/5 decided only in game) |
+| future worlds, university test | 0 | 0 | 0 |
+
+Community lots still pinned with the lever on (all worlds): role giver 19 (alone 12), `ObjectSpawner` 7, `BikeRack` 6 (+3 with
+others), urnstone 5, `StereoCommunity` 4 (+5), `BuffetTable` 3, `Vehicle` 2, `HorseJump` 1. Rabbit-hole lots stay out of the count.
+
+### 43.3 Gaps (open)
+
+- G1 untagged venue type: fixed in the mark, §43.4.
+- G2 role givers: a must-load stub (giver object only) or a role-hours pin needs native per-object skip; not built.
+- G3 rabbit holes: same per-object stub; careers bind at world start, so a page-in cannot repair them [verified].
+- G4 not checked: every enqueue passes H2; bistro / dance club / university / future venue managers; Sims3StoreObjects;
+  saved roles with an absent giver; `EnsureAllLotObjects` has no C# caller [inferred].
+- Proposed ledger rows (docs/51, ids at merge): A2/E1 untagged venue type from object count; D2 careers need the rabbit hole at
+  world start.
+
+Built: switch `kCloudedVenues` (default False, `Instantiator.cs` + `build-fixes.ts` tuning XML), scan columns. Not built:
+`CloudedVenues.cs`, hooks, build, queue (handoff).
+
+### 43.4 Untagged venue type: the mark pinned too little (2026-12-05, static + fix; own commit, cherry-pick for `gaps/e-classifier-1205`)
+
+Cause [verified, decompile]: `Lot.PostWorldLoad` reads the lot's sub type from the world file, then calls
+`CalculateMetaAutonomyTypeAndConsiderAddingToPublicMetaObjects`; for a non-residential lot whose sub type is
+`kCommercialUndefined`, `UpdateCommercialMetaAutonomyType` sets the venue type (`GetMetaAutonomyType`) from object counts (graveyard
+objects, gym objects, bookshelves, art, pools, beach objects, fishing spots, park objects, school / police / business / criminal /
+science / military rabbit holes). A born lot has 0 objects at that point, so it reads `MiscellaneousExpectingPeople` (vanilla could
+be `SmallPark`, `BigPark`, `Library`, ...). The other callers are Edit Town exit, the active lot's build/buy exit and an options
+change, so nothing recounts it after a page-in. The type feeds venue picks (`HowMuchItWantsSimToCome`, public meta objects, active
+topics), household autonomy included. Exposure [inferred]: the mark's `IsPurchasableType` test answers no for
+`kCommercialUndefined`, so untagged lots passed; SV's 3 born community lots (`0x090800218A79BDF0` with `ChessTableOutdoorPark`,
+`0xF57B0023FE0B9190`, `0x0908001F397A8970`; mark log `clouded-all-gapbc-1205`, rerun logs `clouded-p2-rerun*`) are record-v32 lots
+with no sub type in the file; the logs never printed their in-game sub type, so whether they were untagged is not proven.
+
+Fix (CloudedCore api 11): fact `UntaggedVenue` = `LotType != Residential && CommercialLotSubType == kCommercialUndefined` (EA's
+own condition), rule `kUntaggedVenue` ("untagged venue type (counted from objects at world load)") after rule 14: such lots stay
+must-load. Unknown = refuse as for every fact. A skip list written by an older build can still birth one for one load: `CbFinish`
+then recounts the type after the page-in (`CalculateMetaAutonomyTypeAndConsiderAddingToPublicMetaObjects`, the public meta add is
+idempotent; diag `cloudedborn: untagged recount lot=... type ...`). New diag `cloudedborn: marked-venue lot=... sub=... type=...`
+for every non-residential lot the mark births (the next run names the SV lots' sub types). Offline scan: rule mirrored
+(`untagged venue type`); 13 lots on newer records now report it, born totals unchanged (they had pins too). Self-test: fact table,
+source shape, mutant "untagged venue not refused" (7/7 killed). Expected in game: SV born 17 -> 14 if all 3 are untagged.
+
+## 50. No-owner pin families: Vehicle, BikeRack, Crib, BuildableShell (2026-12-05, static, built, not run)
+
+Master holder matrix (`docs/data/clouded-holders-matrix-1205.md`, before this section): after every lever, `Vehicle` held 169 lots,
+`BikeRack` 74, `Crib` 40, `BuildableShell` 28, all without an owner. Source: decompiled Steam 1.67 script DLLs (not committed).
+
+| family | why it pins today | what EA does with it while the lot is clouded | fix | status |
+|---|---|---|---|---|
+| `Vehicle` (all subclasses: `CarOwnable`, `Bicycle`, `Motorcycle`, `Scooter`, `MagicBroom`, boats) | H3: `Vehicle.PostWorldLoadFixup` walks every vehicle once at world start [verified]: occupants' household map tags, `OnStartupFogSnow` (EP8), hover effect of a vehicle in use (EP11) | Not created; its parking space / rack is not either. Read from other lots only through a Sim: `Sim.GetOwnedAndUsableVehicle` (parked vehicles on `LotHome`: `ParkingSpace`, `BikeRack`, `BroomStand`; preferred vehicle by guid), `SocialTest.TestHasNewCar` / `TestHasExpensiveNewCar` / `TestBoastAboutCar` / `TestBoastAboutBicycle` (`actor.LotHome`), `Vehicle.IsOwnershipMeaningful` (`a.LotHome`) [verified]. `GetPreferredVehicle()` comparisons with a loaded vehicle answer as vanilla (the preferred one is never the loaded target when its lot is out). Headlights: `OnStartup` sets them from the clock [verified] | RP: `CbOwnablesReplay` replays the static on the lot's vehicles at page-in (EA's body, same order). A vehicle that is read from another lot keeps its lot (`CloudedCore.OwnableHold`): **resident vehicle** (a household lives on the lot: its Sims read `LotHome` from away), **owned elsewhere** (`GetOwnerLot()` is another lot), **preferred vehicle** (some Sim's preferred or reserved vehicle) | built, switch `kCloudedOwnables` |
+| `BikeRack` | H3: `BikeRack.PostWorldLoadFixup` sets each slot's reserved bike from the contained bicycle [verified] | Not created; read from away only via `LotHome` (above) | RP replay (`step = "BikeRack"`); the bikes are vehicles, so a resident's rack lot stays held by the vehicle rule | built, same switch |
+| `Crib` | H3: `Crib.PostWorldLoad` clears a gone stuffed-animal guid or re-parents the stuffed animal (no fade) [verified] | Not created; every reader is on the crib's own lot (`PutChildInCrib`, `InteractionQueue`, `GetObjects<ICrib>(LotCurrent)`) [verified, grep]. NPC babies live on the lot (occupied home: de-sim stub rules) | RP replay (`step = "Crib"`) | built, same switch |
+| `BuildableShell` (apartments, EP6 clubs, EP9 library / union, EP11 shells) | H7 by name (no world-start static of its own; `ShellWithDoor.PostLoadFixup` is WF) | `Lot.BuildableShells` (cached `GetObjects<BuildableShell>()` per lot) is read world-wide: `DreamsAndPromisesDelegateFunctions` and `ChallengeDelegateFunctions` walk every lot's shells for household wishes, `MapTagsModel`, `Camera` (all lots), `LotManager` active-lot switch [verified, grep]. A born lot answers an empty array: a household wish would differ | **no exact rule here**: keep the shell (and its door children) loaded = native per-object keep (`gaps/rh-roleskip-1205`, planned); rule 15 (apartment) holds Bridgeport's lots anyway | pin stays, owner reassigned |
+
+**Why the resident rule, not a page-in on demand.** A pre-hook on the readers could page the home in, but page-in is synchronous
+only for the native load: script init (`ScriptProxy.PostLoad`, `OnStartup`) runs in the next simulate pass (§14.3, §14.4b), so
+the reader's own call still sees no `ParkingSpace` / car [verified §14]. A home page-in when a resident becomes live (de-sim
+`Instantiate` pre-hook) would precede the first read by at least a pass [inferred, timing not traced]. Not built: it pages every
+NPC home whose residents go anywhere. Exact owner: native per-object keep of the vehicles plus their holders (`ParkingSpace`,
+`BikeRack`, `BroomStand`), so every reader sees the real objects.
+
+**Built** (`kCloudedOwnables`, default **off**, needs `kCloudedBorn`; household lots are never marked: rules 3-5 stay live and no
+Sim is touched): `CloudedCore` H3 `Vehicle` / `BikeRack` / `Crib` now RP, lifted by `PinLifted` only with `OwnablesLift` (set by
+`CbMark`); `OwnableHold` per lot; `CldVehPicksFill` (all households' preferred vehicles, live Sims' reserved vehicles); hook cache
+context includes the switch; `CbOwnablesReplay` in `CloudedReplay.cs` (runs on every page-in; lots marked without the switch hold
+none). Self-test `tools/selftest/cloudedcensus`: 8 new checks, mutants "ownables lifted without the switch", "resident vehicle
+released", "ownables pin again" (10/10 killed; the stale "unknown H3 default" anchor fixed). Offline scan `--ownables`.
+
+**Lots freed** (offline, `clouded-world-scan.ts --houseboats --world-types --ownables`, all levers incl. de-sim stub): born with
+all levers 330 -> **368 (+38)**: Moonlight Falls +9, China +4, Isla Paradiso +4, Sunset Valley +4, Sims University +3, Starlight
+Shores +3, Twinbrook +3, Appaloosa Plains +2, France +2, GPE8_Future +2, Bridgeport +1, Egypt +1, Oasis Landing 0, SWE7 0. Families
+after the lever: `BikeRack` 74 -> 0, `Crib` 40 -> 0, `Vehicle` 169 -> 0 as a class pin, of which **155 lots (116 sole) stay held as
+"resident vehicle"** (owner: native per-object keep), `BuildableShell` 28 unchanged. [inferred] offline: owner-elsewhere and
+preferred vehicles need a live game (the world file's vehicles are taken as owned by their own lot).
+
+**Found on the way** [verified, read]: `IceCreamTruck` picks a parking space on its destination community lot
+(`mDestinationLot.GetObjects<ParkingSpace>()`); the truck is no Sim, so no destination page-in covers a born venue lot there (the
+§27 `ParkingSpace` lift). Open, owner §43 venues.
+
+Ledger candidates (not reserved, merger assigns I-660 ids): parked vehicles of a world file have no occupants (the map-tag part of
+the replay is then a no-op); a resident page-in at instantiation precedes the first vehicle read.
+
+Build `ts3fixes.clouded-veh-1205` (`--on kCloudedBorn,kCloudedVacant,kCloudedOwnables`), queue `clouded-veh-1205` (SV + BP,
+collect-all), dry-run clean, **NOT ARMED**.

@@ -3,7 +3,7 @@
 // (not seen in a clouded run log, not a pin, not architecture or a replayed pin). Read only; no game run.
 //
 //   node tools/clouded-world-scan.ts [--game <TS3 install dir>] [--decomp <decompiled script dir>] [--seen <class list>]
-//        [--out docs/data/clouded-world-scan-1205.csv] [--worlds a.world,b.world]
+//        [--out docs/data/clouded-world-scan-1205.csv] [--worlds a.world,b.world] [--houseboats] [--world-types] [--ownables]   (lever 2 units, docs/370 §44; lever 3 rules, §45; ownables §50)
 //   node tools/clouded-world-scan.ts --self-check        synthetic fixtures, no game data
 //
 // Formats [verified on file 2026-12-05, Sunset Valley + 13 other worlds; Atlas docs/063 for the object list]:
@@ -198,10 +198,28 @@ export const PIN_CLASSES = new Set(['Bed', 'Crib', 'Counter', 'BarProfessional',
   'BuildableShell', 'Houseboat', 'Gangway', 'Piano', 'ShoppingRegister', 'BaristaBar', 'ShowStage', 'FutureFoodSynthesizer',
   'StylingStation', 'TattooChair', 'KissingBooth', 'BotShopRegister']);
 const GAMEPLAY = new Set(['Sims3GameplaySystems', 'Sims3GameplayObjects', 'Sims3StoreObjects']);
+// --houseboats (lever 2, docs/370 §44, kCloudedHouseboats): a dock and its moored houseboat lot are one unit, so the Houseboat hull and
+// the Gangway are no pins and the houseboat-lot rule is lifted; a unit is born only whole (unitCap below)
+export const HB = { on: false };
+// --ownables (kCloudedOwnables, docs/370 §50): Vehicle / BikeRack / Crib replayed at page-in; a vehicle on an occupied home stays a
+// pin ('resident vehicle': its household reads its LotHome from other lots). Owner-elsewhere and preferred vehicles need a live game.
+export const OWN = { on: false };
+export const OWNABLES = ['Vehicle', 'BikeRack', 'Crib'];
 export function pinLifted(key: string, wbKnown: boolean, spawnerQuiet: boolean) {
+  if (HB.on && (key === 'Houseboat' || key === 'Gangway')) return true;
+  if (OWN.on && OWNABLES.includes(key)) return true;
   return key === 'world builder data' ? wbKnown : ['Counter', 'Bed', 'TV', 'ParkingSpace', 'MooringPost', 'Mailbox'].includes(key) || (key === 'ObjectSpawner' && spawnerQuiet);
 }
-export function pinOf(h: Hierarchy, cls: string, wbKnown: boolean, spawnerQuiet: boolean): string | null {
+// Lever 1 (kCloudedVenues, docs/370 §43): pins the venue lever handles by destination page-in instead of a pin. Empty by the §43
+// table: rabbit holes (careers bind at world start), role givers (staff up to 30 sim-min late) stay pins.
+export const VENUE_LIFT = new Set<string>([]);
+// §43: rule 14 lifts only for tagged venue types; resorts stay (ResortManager reads the front desk and resort objects hourly)
+export const venueRuleLifted = (venue: string) => venue !== '' && venue !== 'kCommercialUndefined' && venue !== 'kEP10_Resort' && !venue.startsWith('sub ');
+export function pinOf(h: Hierarchy, cls: string, wbKnown: boolean, spawnerQuiet: boolean, venues = false): string | null {
+  const p = pinOfRaw(h, cls, wbKnown, spawnerQuiet);
+  return p !== null && venues && VENUE_LIFT.has(p) ? null : p;
+}
+function pinOfRaw(h: Hierarchy, cls: string, wbKnown: boolean, spawnerQuiet: boolean): string | null {
   const ch = h.chain(cls);
   if (!ch.length) return null;   // unknown class: not a pin by itself; reported as uncovered
   const has = (s: string) => ch.some(c => c.full.endsWith('.' + s) || c.ifaces.includes(s));
@@ -285,13 +303,15 @@ export function hooksOf(h: Hierarchy, cls: string): string[] {
 }
 
 // ---- world --------------------------------------------------------------------------------------------------------
-export type LotRow = { world: string; lot: string; kind: string; venue: string; objects: number; born: 'yes' | 'no' | 'venue?'; reason: string; uncovered: Map<string, number>;
-  bornHooks?: 'yes' | 'no' | 'venue?'; reasonHooks?: string; disagree?: string[] };
+export type LotRow = { world: string; lot: string; kind: string; venue: string; objects: number; born: 'yes' | 'no' | 'venue?'; reason: string; bornVenues: 'yes' | 'no'; reasonVenues: string; uncovered: Map<string, number>;
+  bornHooks?: 'yes' | 'no' | 'venue?'; reasonHooks?: string; disagree?: string[]; hookPins?: string[]; classPins?: string[]; occupied?: string; hull?: boolean; hbLot?: boolean };
 const VACATION = /^(China|Egypt|France).world$/i, FUTURE = /^(Oasis Landing|GPE8_Future).world$/i;
 export type Tuning = { commercial: string[]; residential: string[] };
 const last = (c: string) => c.split(/[.+]/).pop()!;
 
-export function scanWorld(file: string, product: Map<bigint, string>, h: Hierarchy, seen: Set<string>, script: Script | null, tn: Tuning, ht?: HookTables): LotRow[] {
+// worldTypes = lever 3 (kCloudedWorldTypes, CloudedWorldTypesCore.cs, docs/370 §45): rule 12 only for residential future lots,
+// ObjectSpawner quiet on future worlds, cause-effect spawners and time statues pin there; vacation keeps the spawner pin
+export function scanWorld(file: string, product: Map<bigint, string>, h: Hierarchy, seen: Set<string>, script: Script | null, tn: Tuning, ht?: HookTables, worldTypes = false): LotRow[] {
   const w = readFileSync(file), e = readIndex(w), name = basename(file);
   const body = (x: Entry) => unpack(w.subarray(x.offset, x.offset + x.fileSize), x);
   const lists = new Map(e.filter(x => x.type === T_OBJLIST).map(x => [x.inst, x]));
@@ -304,8 +324,8 @@ export function scanWorld(file: string, product: Map<bigint, string>, h: Hierarc
   };
   // EA's StartupComplete sees HasData when any data object exists (lot or layer list): the mark then lifts the wb pin
   const wbKnown = [...lists.keys()].some(i => (classesOf(i) ?? []).some(c => c !== null && last(c) === 'WorldBuilderDataObject')) || !!script?.wb;
-  const future = FUTURE.test(name), spawnerQuiet = !VACATION.test(name) && !future;
-  return lots.map(x => {
+  const future = FUTURE.test(name), spawnerQuiet = !VACATION.test(name) && (!future || worldTypes);
+  const rows: LotRow[] = lots.map(x => {
     const lt = lotType(body(x)), all = classesOf(x.inst), fileCls = (all ?? []).filter((c): c is string => !!c);
     // script-only objects (stream records that point at the Lot record): GameObjects, no Sims (those follow the occupied homes)
     const extra = (script?.objects.get(x.inst) ?? []).filter(c => h.is(c, 'GameObject') && !h.is(c, 'Sim')), cls = fileCls.concat(extra);
@@ -315,16 +335,19 @@ export function scanWorld(file: string, product: Map<bigint, string>, h: Hierarc
     const kind = all === null ? 'not decoded' : hbLot || has('Houseboat') ? 'houseboat' : has('Gangway') || has('MooringPost') ? 'dock'
       : venue === 'kEP9_Apartment' || has('BuildableShell') || has('ElevatorInterior') ? 'apartment' : has('RabbitHole') ? 'rabbit hole'
       : !cls.length ? 'empty' : !lt ? 'lot type ?' : lt.type === 0 ? 'residential' : lt.type === 1 ? 'community' : `type ${lt.type}`;
-    const pins = [...new Set(cls.map(c => pinOf(h, c, wbKnown, spawnerQuiet)).filter(Boolean))] as string[];
     const occ = script === null ? null : script.occupied.has(x.inst);
-    // CloudedCore.Decide order for the facts a file holds; Sims-on / refs / camera follow the occupied homes at a new game
-    const why = (pins: string[]) => all === null ? 'object list not decoded' : !lt ? 'lot type not decoded' : occ === null ? 'occupancy unknown'
-      : occ ? 'household lives here' : hbLot ? 'houseboat lot' : future ? 'future world' : lt.type === 1 && PURCHASABLE.has(venue) ? 'purchasable venue type'
-      : lt.type === 1 && venue === 'kCommercialUndefined' ? 'untagged venue type' // docs/370 §43.4 (lever 1, 5f5b878bc): EA counts objects for the type
+    // CloudedCore.Decide order for the facts a file holds; Sims-on / refs / camera follow the occupied homes at a new game.
+    // venues (lever 1): rule 14 off and VENUE_LIFT pins lifted, so the venue sub type no longer decides anything
+    const extraPins = (): string[] => future && worldTypes ? [has('ICauseEffectSpawner') ? 'cause-effect spawner' : '', has('ITimeStatue') ? 'time statue' : ''].filter(Boolean) : [];
+    const pinsOf = (venues: boolean) => [...new Set(cls.map(c => pinOf(h, c, wbKnown, spawnerQuiet, venues)).filter(Boolean).concat(extraPins()))] as string[];
+    const why = (pins: string[], venues = false) => all === null ? 'object list not decoded' : !lt ? 'lot type not decoded' : occ === null ? 'occupancy unknown'
+      : occ ? 'household lives here' : hbLot && !HB.on ? 'houseboat lot' : future && !worldTypes ? 'future world' : future && lt.type === 0 ? 'future world: descendant home pick' : lt.type === 1 && PURCHASABLE.has(venue) && !(venues && venueRuleLifted(venue)) ? 'purchasable venue type'
+      : lt.type === 1 && venue === 'kCommercialUndefined' ? 'untagged venue type'
       : venue === 'kEP9_Apartment' || has('TombRoomMarker') ? 'tomb room or apartment shell' : pins.length ? 'pins: ' + pins.join(',')
-      : !cls.length ? 'no objects' : lt.type === 1 && lt.sub < 0 ? 'community: venue type not in this record version'
+      : !cls.length ? 'no objects' : venues && venueRuleLifted(venue) ? '' : lt.type === 1 && lt.sub < 0 ? 'community: venue type not in this record version'
       : lt.type === 1 && !NOT_PURCHASABLE.has(venue) ? 'community: purchasable not known for ' + venue : '';
-    const reason = why(pins), bornOf = (r: string) => r === '' ? 'yes' as const : r.startsWith('community') ? 'venue?' as const : 'no' as const, born = bornOf(reason);
+    const classPins = pinsOf(false), reason = why(classPins), reasonVenues = why(pinsOf(true), true);
+    const bornOf = (r: string) => r === '' ? 'yes' as const : r.startsWith('community') ? 'venue?' as const : 'no' as const, born = bornOf(reason), bornVenues = reasonVenues === '' ? 'yes' as const : 'no' as const;
     // the hook classifier (the mark since gap E) beside the class lists; disagree = one pins a class the other does not
     const disagree: string[] = [];
     let hpins: string[] | undefined;
@@ -335,13 +358,26 @@ export function scanWorld(file: string, product: Map<bigint, string>, h: Hierarc
         if (b) hp.add(b);
         if (!a !== !b) disagree.push(`${last(c)} classlist=${a ?? 'none'} hooks=${b ?? 'none'}`);
       }
+      extraPins().forEach(x => hp.add(x));
+      if (OWN.on && occ && has('Vehicle')) hp.add('resident vehicle');
       hpins = [...hp];
     }
     const uncovered = new Map<string, number>();
     if (born !== 'no') for (const c of cls) if (!covered(h, c, seen)) uncovered.set(c, (uncovered.get(c) ?? 0) + 1);
-    return { world: name, lot: '0x' + x.inst.toString(16).toUpperCase().padStart(16, '0'), kind, venue, objects: cls.length, born, reason, uncovered,
-      ...(hpins ? { bornHooks: bornOf(why(hpins)), reasonHooks: why(hpins), disagree } : {}) };
+    return { world: name, lot: '0x' + x.inst.toString(16).toUpperCase().padStart(16, '0'), kind, venue, objects: cls.length, born, reason, bornVenues, reasonVenues, uncovered, classPins, hull: has('Houseboat') && !hbLot, hbLot,
+      ...(hpins ? { bornHooks: bornOf(why(hpins)), reasonHooks: why(hpins), disagree, hookPins: hpins } : {}) };
   });
+  return HB.on ? unitCap(rows) : rows;
+}
+
+// shortcut: offline the dock -> houseboat-lot pairing (world-builder data HouseboatLotId) is not decoded, so units are capped by count:
+// hull docks born <= houseboat lots born and the reverse; the excess (last in file order) reads 'unit partner refused'. Upgrade: decode
+// the Houseboat data object's HouseboatLotId to pair exactly.
+export function unitCap(rows: LotRow[]): LotRow[] {
+  const docks = rows.filter(r => r.hull && r.born === 'yes'), boats = rows.filter(r => r.hbLot && r.born === 'yes');
+  const keep = Math.min(docks.length, boats.length);
+  for (const r of [...docks.slice(keep), ...boats.slice(keep)]) { r.born = 'no'; r.reason = 'unit partner refused'; r.uncovered = new Map(); }
+  return rows;
 }
 
 // What the world's script stream says about lots (Atlas lot-census parseStream, imported at run time, not copied):
@@ -424,6 +460,8 @@ export function selfCheck() {
   assert.equal(hookPinOf(h, ht, 'Cc.Mod.Lamp2', true, true), 'unknown scope Lamp2');
   assert.throws(() => hookTables('H3(kRulePin, "A");'));
   assert.equal(pinOf(h, 'Sims3.Gameplay.Objects.A.Lamp', true, true), null);
+  assert.equal(pinOf(h, 'Sims3.Gameplay.Objects.A.Hut', true, true, true), 'rabbit hole');   // lever 1 keeps rabbit holes pinned (§43 D1/D2)
+  assert.equal(venueRuleLifted('kBigPark'), true); assert.equal(venueRuleLifted('kEP10_Resort'), false); assert.equal(venueRuleLifted('kCommercialUndefined'), false);
   assert.equal(covered(h, 'Sims3.Gameplay.Objects.A.StairsSpiral', new Set()), true);    // architecture by base walk
   assert.equal(covered(h, 'Sims3.Gameplay.Objects.A.Lamp', new Set()), false);
   assert.equal(covered(h, 'Sims3.Gameplay.Objects.A.Lamp', new Set(['Lamp'])), true);
@@ -437,6 +475,16 @@ export function selfCheck() {
   const rec69 = Buffer.alloc(60); rec69.writeUInt16LE(69, 0); rec69[rec69.length - 6] = 1;
   assert.equal(isHouseboatLot(rec69), true);
   rec69.writeUInt16LE(45, 0); assert.equal(isHouseboatLot(rec69), false);
+  // lever 2 units: 3 hull docks + 2 houseboat lots born -> 2 units; the third dock reads 'unit partner refused'; houseboat pins lift only with --houseboats
+  const row = (hull: boolean, hbLot: boolean): LotRow => ({ world: 'w', lot: 'l', kind: '', venue: '', objects: 1, born: 'yes', reason: '', uncovered: new Map(), hull, hbLot });
+  const u = unitCap([row(true, false), row(true, false), row(true, false), row(false, true), row(false, true), row(false, false)]);
+  assert.deepEqual(u.map(r => r.born), ['yes', 'yes', 'no', 'yes', 'yes', 'yes']);
+  assert.equal(u[2].reason, 'unit partner refused');
+  assert.equal(pinLifted('Gangway', false, false), false); HB.on = true;
+  assert.equal(pinLifted('Gangway', false, false), true); assert.equal(pinLifted('Houseboat', false, false), true); HB.on = false;
+  // --ownables: Vehicle / BikeRack / Crib lift only with the flag
+  assert.equal(pinLifted('Crib', true, true), false); OWN.on = true;
+  assert.equal(pinLifted('Crib', true, true), true); assert.equal(pinLifted('Vehicle', true, true), true); assert.equal(pinLifted('BuildableShell', true, true), false); OWN.on = false;
   const hk = new Hierarchy(), hadd = (src: string) => hk.add(parseClassFile(src, 'Sims3GameplayObjects')!);
   hadd('namespace N;\npublic class GameObject : ScriptObject\n{ public override void OnStartup() {} }');
   hadd('namespace N;\npublic class Plain : GameObject\n{');
@@ -495,8 +543,9 @@ export function calibrate(rows: LotRow[], logs: string[], outFile?: string) {
 // ---- main ---------------------------------------------------------------------------------------------------------
 if (import.meta.main) {
   const { values: a } = parseArgs({ options: { 'self-check': { type: 'boolean' }, game: { type: 'string' }, decomp: { type: 'string' }, seen: { type: 'string' },
-    out: { type: 'string' }, worlds: { type: 'string' }, atlas: { type: 'string' }, logs: { type: 'string' }, 'cal-out': { type: 'string' }, 'hooks-out': { type: 'string' }, 'disagree-out': { type: 'string' } } });
+    out: { type: 'string' }, houseboats: { type: 'boolean' }, worlds: { type: 'string' }, atlas: { type: 'string' }, logs: { type: 'string' }, 'cal-out': { type: 'string' }, 'hooks-out': { type: 'string' }, 'world-types': { type: 'boolean' }, ownables: { type: 'boolean' }, 'disagree-out': { type: 'string' } } });
   if (a['self-check']) { selfCheck(); process.exit(0); }
+  HB.on = !!a.houseboats; OWN.on = !!a.ownables;
   const game = a.game ?? 'C:/Program Files (x86)/Steam/steamapps/common/The Sims 3';
   const decomp = a.decomp ?? join(ROOT, 'game-copy/decompiled');
   const atlas = a.atlas ?? (existsSync(join(ROOT, '../boundless-atlas/tools/lot-census.ts')) ? join(ROOT, '../boundless-atlas') : null);
@@ -511,11 +560,11 @@ if (import.meta.main) {
   console.log(`classes ${h.byFull.size}, products ${product.size}, worlds ${files.length}, seen ${seen.size}, atlas ${atlas ? 'yes' : 'no'} (${Date.now() - t0} ms)`);
   const rows: LotRow[] = [];
   const ht = hookTables(readFileSync(join(ROOT, 'mods/ts3fixes/src/CloudedCore.cs'), 'utf8'));
-  for (const f of files) rows.push(...scanWorld(f, product, h, seen, await scriptFacts(readFileSync(f), atlas), tn, ht));
+  for (const f of files) rows.push(...scanWorld(f, product, h, seen, await scriptFacts(readFileSync(f), atlas), tn, ht, !!a['world-types']));
   if (a.logs) calibrate(rows, a.logs.split(','), a['cal-out']);
   const esc = (s: string) => /[",]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
-  const csv = ['world,lot,kind,venue,objects,would_born,reason,would_born_hooks,reason_hooks,uncovered_classes'].concat(rows.map(r => [r.world, r.lot, r.kind, r.venue, r.objects, r.born, r.reason, r.bornHooks ?? '', r.reasonHooks ?? '',
-    [...r.uncovered].sort((x, y) => y[1] - x[1]).map(([c, n]) => `${c.split('.').pop()}x${n}`).join(';')].map(v => esc(String(v))).join(','))).join('\n') + '\n';
+  const csv = ['world,lot,kind,venue,objects,would_born,reason,would_born_hooks,reason_hooks,uncovered_classes,would_born_venues,reason_venues,hook_pins,class_pins,occupied'].concat(rows.map(r => [r.world, r.lot, r.kind, r.venue, r.objects, r.born, r.reason, r.bornHooks ?? '', r.reasonHooks ?? '',
+    [...r.uncovered].sort((x, y) => y[1] - x[1]).map(([c, n]) => `${c.split('.').pop()}x${n}`).join(';'), r.bornVenues, r.reasonVenues, (r.hookPins ?? []).join(';'), (r.classPins ?? []).join(';'), r.occupied ?? ''].map(v => esc(String(v))).join(','))).join('\n') + '\n';
   if (a.out) writeFileSync(a.out, csv);
   // summary per world + ranked uncovered classes (lots, objects, flags)
   const agg = new Map<string, { lots: number; objs: number; worlds: Set<string> }>();
@@ -525,7 +574,7 @@ if (import.meta.main) {
     const kinds = new Map<string, number>(); rs.forEach(r => kinds.set(r.kind, (kinds.get(r.kind) ?? 0) + 1));
     const unc = new Map<string, number>(); rs.forEach(r => r.uncovered.forEach((n, c) => unc.set(c, (unc.get(c) ?? 0) + 1)));
     const byH = (k: string) => rs.filter(r => r.bornHooks === k).length;
-    console.log(`WORLD ${w} | lots ${rs.length} | born yes ${by('yes')} venue? ${by('venue?')} no ${by('no')} | hooks: yes ${byH('yes')} venue? ${byH('venue?')} no ${byH('no')} | kinds ${[...kinds].map(([k, n]) => `${k} ${n}`).join(', ')} | uncovered classes ${unc.size}: ${[...unc].sort((x, y) => y[1] - x[1]).slice(0, 6).map(([c, n]) => `${c.split('.').pop()} ${n}`).join(', ')}`);
+    console.log(`WORLD ${w} | lots ${rs.length} | born yes ${by('yes')} venue? ${by('venue?')} no ${by('no')} | hooks: yes ${byH('yes')} venue? ${byH('venue?')} no ${byH('no')} | venues lever on: born yes ${rs.filter(r => r.bornVenues === 'yes').length} (+${rs.filter(r => r.bornVenues === 'yes' && r.born !== 'yes').length} lots) | kinds ${[...kinds].map(([k, n]) => `${k} ${n}`).join(', ')} | uncovered classes ${unc.size}: ${[...unc].sort((x, y) => y[1] - x[1]).slice(0, 6).map(([c, n]) => `${c.split('.').pop()} ${n}`).join(', ')}`);
     rs.forEach(r => r.uncovered.forEach((n, c) => { const v = agg.get(c) ?? { lots: 0, objs: 0, worlds: new Set() }; v.lots++; v.objs += n; v.worlds.add(w.replace('.world', '')); agg.set(c, v); }));
   }
   // cloudedhooks: disagree, offline (class lists vs hook classifier), per class with the lots it decides
