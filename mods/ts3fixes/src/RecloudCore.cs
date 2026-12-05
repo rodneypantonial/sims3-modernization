@@ -152,6 +152,24 @@ namespace Ts3Fixes
         public const int kClPaged = 0x00800000;   // = CloudedCore.kFlagPaged (this core compiles alone in its selftest)
         public static bool SavePageIn(int pagedState) { return pagedState >= 0 && (pagedState & kClPaged) != 0; }
 
+        // docs/370 §86: a lot whose save page-in was refused (objects beside the page: native keeps the row paged in the save) reloads
+        // as its page plus the objects saved beside it. Its census at the save = the page's census at the re-cloud plus each vector
+        // object script does not list (native-only: it stays beside the layer at the reload and counts there); a listed one is a kept
+        // spawn, an arch twin, a pond or an ensure object, which the reload check leaves out or the page already holds
+        // (c1205c8 0x6C11001AFEEEF710: the live 2 objects alone were the baseline, reload-in 154/2)
+        public static List<string> PagedSaveCensus(List<string> page, List<string> beside, ICollection<ulong> listed)
+        {
+            List<string> r = new List<string>(page);
+            foreach (string s in beside)
+            {
+                ulong id;
+                if (ulong.TryParse(IdOf(s), System.Globalization.NumberStyles.HexNumber, null, out id) && listed.Contains(id)) continue;
+                r.Add(s);
+            }
+            r.Sort(string.CompareOrdinal);
+            return r;
+        }
+
         // which lot the harness op "recloud" without an id takes: changed lots first (an NPC or the harness changed them since the
         // born page-in), then lots with a born baseline (their same=1 path), then the rest; lower = earlier
         public static int PickRank(bool changed, bool hasBaseline) { return changed ? 0 : hasBaseline ? 1 : 2; }

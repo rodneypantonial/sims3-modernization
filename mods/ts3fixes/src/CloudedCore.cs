@@ -1135,6 +1135,25 @@ namespace Ts3Fixes
         // the global one (0 reads as global, EA's GameObject.ObjectGroupId)
         public static bool HeldInVector(ulong manager, ulong global) { return manager != 0 && manager != global; }
 
+        // docs/370 §86: EA's world-start initializer LotManager.CleanupObjectsNotOnLot, one object of a paged-in lot (the initializer
+        // ran before the lot was in). Branch order as EA's: an inventory item is put out of the world (kOowStow; a held umbrella
+        // stays); a parented object keeps (chair / plant fixup, kOowParented); out of the world: an IDeletedIfOutOfWorldOnLoad
+        // object not in an inventory and not interactions-disabled is destroyed (c1205c8 0x6C11001B51A4D8B0: 32 world-file toys);
+        // no floor position or a floor on another lot: destroyed unless it may exist off a lot or a Sim holds it. Sims are never
+        // page content (a live Sim on the lot): left to EA (its Sim reset branch is not replayed, household rule).
+        public const int kOowKeep = 0, kOowStow = 1, kOowParented = 2, kOowDestroy = 3;
+        public static int OowCleanup(bool sim, bool inventoryParent, bool heldUmbrella, bool parented, bool outOfWorld, bool deletableOow,
+            bool interactionsDisabled, bool inInventory, bool emptyPos, bool otherLot, bool canExistOffLot, bool simHolds)
+        {
+            if (sim) return kOowKeep;
+            if (inventoryParent) return heldUmbrella ? kOowKeep : kOowStow;
+            if (parented) return kOowParented;
+            if (outOfWorld) return deletableOow && !interactionsDisabled && !inInventory ? kOowDestroy : kOowKeep;
+            if (emptyPos) return kOowDestroy;
+            if (!otherLot || canExistOffLot || simHolds) return kOowKeep;
+            return kOowDestroy;
+        }
+
         public static bool RoundTripSame(int countA, int heldA, uint censusA, List<string> invA, int countB, int heldB, uint censusB, List<string> invB)
         {
             if (countA - heldA != countB - heldB || censusA != censusB || invA == null || invB == null || invA.Count != invB.Count) return false;

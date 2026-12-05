@@ -734,6 +734,19 @@ static class CloudedCensusTest
             Check(CloudedCore.HeldKind(true, true, false) == CloudedCore.kHeldSim, "held kind: a Sim's inventory phone is Sim content (native keeps it, script hides it)");
             Check(CloudedCore.HeldKind(false, false, true) == CloudedCore.kHeldSim, "held kind: a phone in a Sim's hand is Sim content");
             Check(CloudedCore.HeldKind(true, false, true) == CloudedCore.kHeldSim, "held kind: carried wins over a container");
+            // docs/370 §86 EA's CleanupObjectsNotOnLot per paged-in object (c1205c8 0x6C11001B51A4D8B0: 32 world-file toys)
+            Check(CloudedCore.OowCleanup(false, false, false, false, true, true, false, false, false, false, false, false) == CloudedCore.kOowDestroy, "oow: a loose out-of-world toy is destroyed");
+            Check(CloudedCore.OowCleanup(false, false, false, false, true, false, false, false, false, false, false, false) == CloudedCore.kOowKeep, "oow: an out-of-world object without the interface stays");
+            Check(CloudedCore.OowCleanup(false, false, false, false, true, true, true, false, false, false, false, false) == CloudedCore.kOowKeep, "oow: interactions-disabled stays");
+            Check(CloudedCore.OowCleanup(false, false, false, false, true, true, false, true, false, false, false, false) == CloudedCore.kOowKeep, "oow: flagged in-inventory stays");
+            Check(CloudedCore.OowCleanup(false, true, false, false, true, true, false, false, false, false, false, false) == CloudedCore.kOowStow, "oow: a toy in a toy box inventory is stowed, never destroyed");
+            Check(CloudedCore.OowCleanup(false, true, true, false, false, false, false, false, false, false, false, false) == CloudedCore.kOowKeep, "oow: a held umbrella stays");
+            Check(CloudedCore.OowCleanup(false, false, false, true, true, true, false, false, false, true, false, false) == CloudedCore.kOowParented, "oow: a parented object is never destroyed");
+            Check(CloudedCore.OowCleanup(true, false, false, false, true, true, false, false, true, true, false, false) == CloudedCore.kOowKeep, "oow: a Sim is never touched (household rule)");
+            Check(CloudedCore.OowCleanup(false, false, false, false, false, false, false, false, true, false, false, false) == CloudedCore.kOowDestroy, "oow: no floor position is destroyed (EA)");
+            Check(CloudedCore.OowCleanup(false, false, false, false, false, false, false, false, false, false, false, false) == CloudedCore.kOowKeep, "oow: a placed object on its lot stays");
+            Check(CloudedCore.OowCleanup(false, false, false, false, false, false, false, false, false, true, false, false) == CloudedCore.kOowDestroy, "oow: an object on another lot is destroyed (EA)");
+            Check(CloudedCore.OowCleanup(false, false, false, false, false, false, false, false, false, true, true, false) == CloudedCore.kOowKeep && CloudedCore.OowCleanup(false, false, false, false, false, false, false, false, false, true, false, true) == CloudedCore.kOowKeep, "oow: may exist off a lot, or a Sim holds it: stays");
             // c1205c5 0x6C11001A7D98EA10: phone seen at the save (Sim content, not held), native 236 both times, census without it
             Check(CloudedCore.RoundTripSame(221, 0, 7u, shelf48, 221, 0, 7u, shelf48), "rt same: Sim-held phone out of the census, count unchanged");
             // §85: Held = held objects in the lot's own vector; inv-home moved them to the global manager (c1205c7 0x6C11001FE4606BD0)

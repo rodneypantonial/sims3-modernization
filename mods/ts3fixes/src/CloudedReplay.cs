@@ -95,6 +95,8 @@ namespace Ts3Fixes
             string step = "begin";
             try
             {
+                step = "CleanupObjectsNotOnLot";
+                CbOowCleanup(lot);
                 // Bed.PostLoadFixup: an end table held in a bed's containment slot is unparented and set at the slot
                 step = "Bed";
                 foreach (TableEnd t in Queries.GetObjects<TableEnd>())
@@ -221,6 +223,54 @@ namespace Ts3Fixes
             catch (Exception x) { DiagLine("cloudedborn: replay lot=0x" + id.ToString("X16") + " step " + step + " threw " + x.GetType().Name + ": " + x.Message); }
         }
 
+
+        // docs/370 §86: EA's world-start LotManager.CleanupObjectsNotOnLot on this lot's objects (CloudedCore.OowCleanup has the
+        // branches); vanilla ran it on the world file's objects before the mark, so a page-in that skips it keeps strays EA destroys
+        static void CbOowCleanup(Lot lot)
+        {
+            int stowed = 0, destroyed = 0;
+            List<string> gone = new List<string>();
+            foreach (GameObject g in lot.GetObjects<GameObject>())
+            {
+                if (g == null || g.HasBeenDestroyed) continue;
+                try
+                {
+                    Vector3 floor = g.PositionOnFloor;
+                    bool otherLot = false, simHolds = false;
+                    if (floor != Vector3.OutOfWorld && floor != Vector3.Empty)
+                    {
+                        LotLocation loc = LotLocation.Invalid;
+                        otherLot = World.GetLotLocation(floor, ref loc) != lot.LotId;
+                    }
+                    for (IGameObject p = g.Parent; p != null; p = p.Parent) if (p is Sims3.Gameplay.Actors.Sim) { simHolds = true; break; }
+                    Sims3.Gameplay.Objects.Umbrella u = g as Sims3.Gameplay.Objects.Umbrella;
+                    int kind = CloudedCore.OowCleanup(g is Sims3.Gameplay.Actors.Sim, g.ItemComp != null && g.ItemComp.InventoryParent != null, u != null && u.BeingHeld, g.Parent != null,
+                        floor == Vector3.OutOfWorld, g is IDeletedIfOutOfWorldOnLoad, g.InteractionsDisabled, g.InInventory, floor == Vector3.Empty, otherLot, g is ICanExistNotOnLot, simHolds);
+                    if (kind == CloudedCore.kOowStow)
+                    {
+                        g.UnParent(); g.RemoveFromWorld(); g.SetPosition(Vector3.OutOfWorld);
+                        if (!g.InInventory) g.AddFlags(GameObject.FlagField.InInventory);
+                        stowed++;
+                    }
+                    else if (kind == CloudedCore.kOowParented)
+                    {
+                        IChairDining cd = g as IChairDining;   // EA's private LotManager.ChairDiningFixup
+                        if (cd != null && cd.IsParentedToSurface()) cd.EnableScootedOutPlacementFootprint();
+                        Sims3.Gameplay.Objects.Gardening.Plant pl = g as Sims3.Gameplay.Objects.Gardening.Plant;
+                        if (pl != null) pl.UpdateVisuals();
+                    }
+                    else if (kind == CloudedCore.kOowDestroy)
+                    {
+                        if (gone.Count < 8) gone.Add(g.GetType().Name);
+                        g.Destroy();
+                        destroyed++;
+                    }
+                }
+                catch (Exception x) { DiagLine("cloudedborn: oow-cleanup lot=0x" + lot.LotId.ToString("X16") + " object threw " + x.GetType().Name); }
+            }
+            if (stowed + destroyed > 0)
+                CbDiag("cloudedborn: oow-cleanup lot=0x" + lot.LotId.ToString("X16") + " stowed=" + stowed + " destroyed=" + destroyed + (gone.Count > 0 ? " [" + string.Join(", ", gone.ToArray()) + "]" : ""));
+        }
 
         // docs/370 §63: EA's two EP11 per-object world-start steps on this lot's objects. TubeElevator.PostWorldInit runs its public
         // per-lot body (shaft geometry + tube portals) on every lot of a new game; a born lot's content is world-file content that

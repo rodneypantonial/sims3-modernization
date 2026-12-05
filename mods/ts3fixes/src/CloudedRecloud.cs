@@ -1215,6 +1215,13 @@ namespace Ts3Fixes
                 if (k != null && sCbChecks.Remove(k)) CbFinish(k, lot);   // the task may have finished this check in the yield
                 int n = CloudedNative.LotCount(Lo(id), Hi(id));
                 sRcSaved[id] = RcCensus(id, null);
+                if (RecloudCore.SavePageIn(CloudedNative.PagedState(Lo(id), Hi(id))))   // §86: refused (objects beside): saved as its page
+                {
+                    List<ulong> listed = new List<ulong>();
+                    if (lot != null) foreach (GameObject g in lot.GetObjects<GameObject>()) if (g != null) listed.Add(g.ObjectId.Value);
+                    sRcSaved[id] = RecloudCore.PagedSaveCensus(r.Census, sRcSaved[id], listed);
+                    DiagLine("recloud save paged lot=0x" + id.ToString("X16") + " page=" + r.Census.Count + " beside=" + n + " saved=" + sRcSaved[id].Count);
+                }
                 sRcSavedPose[id] = RcPose(id);
                 DiagLine("recloud save page-in lot=0x" + id.ToString("X16") + " objects=" + n + " ms=" + ((CbNowUs() - t0) / 1000.0).ToString("F1") + (k == null ? " rc-fail" : ""));
             }

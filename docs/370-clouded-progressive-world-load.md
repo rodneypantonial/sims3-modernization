@@ -4676,3 +4676,28 @@ diff none`. The §82 reload-in verdict (`recloud reload-in lot=`) fell into ts3n
 keys) lines capped at 400`, kUdKeyMax 64). So which branch failed (no `sRcSaved` row, or the class compare) is not in the log.
 The line now goes out under the `cloudedborn:` key, and the differs line says `rcrow` when the re-cloud branch judged it.
 Classified as unknown until the c1205c8 run.
+
+## 86. EA's CleanupObjectsNotOnLot on page-in; a refused save page-in keeps its page census (2026-12-06, build ts3fixes.clouded-integ-1205c9, not run)
+c1205c8 sv-smoke step 27: `roundtrip listed 46 equal 44 differs 2` [verified, log].
+(1) 0x6C11001B51A4D8B0 `save objects 259/291 inv 26/26`; born page-in `differs rc=-21 objects=291/259 ... diff extra
+Boatx9,Carx5,Ponyx7,Rabbitx5,Rocketx6`, `oow n=32 [Rabbit inv=0 owner=none mgr=lot parent=none ...]`. Cause [verified decompiled,
+world-file origin inferred]: the native count right after the layer run is already 291 (before script init), so the 32 toys come
+from the world file as loose out-of-world objects, not from a ToyBox (its `OnStartup` fills a new inventory with 4 toys that stay
+in the global manager). Every toy class is `ToyBoxToy : IDeletedIfOutOfWorldOnLoad`; EA's world-start initializer
+`LotManager.CleanupObjectsNotOnLot` destroys such an object when it is out of the world, not in an inventory and not
+interactions-disabled, before the mark (259). A page-in never ran it. Not a lost inventory link: no container ever held them.
+Fix: `CbOowCleanup` first in `CbWorldStartReplay` (born and re-cloud page-ins) runs EA's branches on the lot's objects
+(`CloudedCore.OowCleanup`: inventory item put out of the world, parented chair/plant fixup, out-of-world deletable destroyed,
+no floor or another lot's floor destroyed unless `ICanExistNotOnLot` or Sim-held); Sims are never touched (household rule).
+`cloudedborn: oow-cleanup lot=... stowed=N destroyed=N [classes]`.
+(2) 0x6C11001AFEEEF710 `recloud reload-in census=differs objects=154/2 kept-out=1 missing [WeatherStone] extra [<no script> x6,
+SmokeDetector, ...]`. Cause [verified, log + code]: a WeatherStone spawned on the paged lot, so the save page-in was refused
+(`born foreign-objects objects=2: stays born`, `save kept paged gen=2`) and `RcSavePageInOne` stored the live vector (the 2
+objects beside the page) as the census at the save. After the reload the lot pages in from its page (153) next to them, so every
+page object read as extra; the "missing" WeatherStone is the kept spawn the reload side leaves out (kept-out=1) while the save
+side counted it. The 6 `<no script>` are the page's 6 native-only objects (recloud out `native-only=6`), once each: no duplicate.
+Fix: when the lot is still paged after the save page-in, the census at the save is `RecloudCore.PagedSaveCensus`: the page's
+census at the re-cloud plus each object beside it that script does not list (native-only, it stays beside the layer); listed
+ones (kept spawns, arch twins, ponds, ensure objects) are left out or held by the page. `recloud save paged lot=... page=N beside=N saved=N`.
+Not proven: the reload's own `rc=-21` there (158 objects = page 153 + objects beside) is accepted by design when the class
+compare passes; the step `tomb` replay threw `TargetException` on that lot (later replay steps skipped), open.

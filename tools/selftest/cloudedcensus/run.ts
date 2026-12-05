@@ -179,6 +179,11 @@ for (const k of ['"Plant.EvaluatePlantGrowth"', '"HarvestPlant.DeleteHarvestable
 console.log('catch-up gated, household / unknown skip, one-shot order ok');
 
 const mutants: [string, string, string][] = [
+  ['oow cleanup destroys every out-of-world object', 'return deletableOow && !interactionsDisabled && !inInventory ? kOowDestroy : kOowKeep;', 'return kOowDestroy;'],
+  ['oow cleanup keeps loose toys', 'return deletableOow && !interactionsDisabled && !inInventory ? kOowDestroy : kOowKeep;', 'return kOowKeep;'],
+  ['oow cleanup touches Sims', 'if (sim) return kOowKeep;', 'if (false) return kOowKeep;'],
+  ['oow cleanup destroys inventory items', 'if (inventoryParent) return heldUmbrella ? kOowKeep : kOowStow;', 'if (inventoryParent) return kOowDestroy;'],
+  ['oow cleanup destroys parented', 'if (parented) return kOowParented;', 'if (parented) return kOowDestroy;'],
   ['ruled spirit drops marked content', 'if (Count(now, c) > Count(mark, c))', 'if (Count(now, c) > 0)'],
   ['ruled away car adds a twin', 'if (Count(mark, c) <= Count(now, c)) continue;', 'if (Count(mark, c) < 0) continue;'],
   ['rt base ignores the reload', 'if (!reloaded) return kRtRow;', 'if (false) return kRtRow;'],
