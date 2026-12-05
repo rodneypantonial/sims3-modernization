@@ -83,6 +83,9 @@ namespace Ts3Fixes
             // docs/370 §53: food trucks (no Sim, so no Sim destination page-in) read the destination lot's parking after the drive
             Patch(typeof(Sims3.Gameplay.Objects.Vehicles.FoodTruckBase), "OneShotRouteToLot", Type.EmptyTypes, typeof(CbTruckHook), "RouteHook", "RouteOrig");
             Patch(typeof(Sims3.Gameplay.Objects.Vehicles.IceCreamTruck), "OneShotRouteToLot", Type.EmptyTypes, typeof(CbTruckHook), "IceHook", "IceOrig");
+            // §53 S3: every save path (menu, sync callers, autosave mods, travel) passes one of EA's two static save calls
+            Patch(typeof(LoadSaveManager), "SaveGame", new Type[] { typeof(LoadSaveFileInfo), typeof(bool) }, typeof(CbSaveHook), "SaveGameHook", "SaveGameOrig");
+            Patch(typeof(LoadSaveManager), "SaveTravel", Type.EmptyTypes, typeof(CbSaveHook), "SaveTravelHook", "SaveTravelOrig");
         }
 
         // native first: CloudedNative is registered only when [Clouded] Born=1 went live
@@ -107,7 +110,7 @@ namespace Ts3Fixes
         {
             sCbChecked = false;
             if (!CbLive()) return;
-            sCbEpoch++; sCbHold = false; sCbBank = 0; sCbBackoff.Clear(); sCbFails.Clear(); sCbMust.Clear(); sCbSeenSit.Clear(); sCbChecks.Clear(); sCbKept.Clear(); sCbHidden.Clear(); sCbArch.Clear(); sCbHhBorn.Clear(); sCbWbdOurs.Clear(); sCbWbdForeign.Clear(); sCbNextScan = 0; UdReset();
+            sCbEpoch++; sCbHold = false; sCbFreezeChecks = false; sCbBank = 0; sCbBackoff.Clear(); sCbFails.Clear(); sCbMust.Clear(); sCbSeenSit.Clear(); sCbChecks.Clear(); sCbKept.Clear(); sCbHidden.Clear(); sCbArch.Clear(); sCbHhBorn.Clear(); sCbWbdOurs.Clear(); sCbWbdForeign.Clear(); sCbNextScan = 0; UdReset();
             int n = -1;
             try
             {
@@ -127,7 +130,7 @@ namespace Ts3Fixes
 
         static void CbWorldQuit(object sender, EventArgs e)
         {
-            sCbEpoch++; sCbHold = false; sCbWbData = -1; sCbMarkPending = false; UdReset();
+            sCbEpoch++; sCbHold = false; sCbFreezeChecks = false; sCbWbData = -1; sCbMarkPending = false; UdReset();
             if (!CbLive()) return;
             try { CloudedNative.Quit(); } catch (Exception) { }
             sCbMust.Clear(); sCbSeenSit.Clear(); sCbChecks.Clear();
@@ -560,6 +563,61 @@ namespace Ts3Fixes
                 if (o != null && !other.ContainsKey(o.ObjectId)) into[o.ObjectId] = true;
         }
 
+        // every data object first seen between a page-in and its replay, destroyed (caller: no check waits for its replay)
+        static int CbWbdSweep()
+        {
+            if (sCbWbdOurs.Count == 0) return 0;
+            int swept = 0, kept = 0;
+            foreach (Sims3.Gameplay.WorldBuilderUtil.WorldBuilderData.WorldBuilderDataObject o in Sims3.Gameplay.Queries.GetObjects<Sims3.Gameplay.WorldBuilderUtil.WorldBuilderData.WorldBuilderDataObject>())
+            {
+                if (o == null || o.HasBeenDestroyed) continue;
+                if (!sCbWbdOurs.ContainsKey(o.ObjectId)) { kept++; continue; }
+                try { o.Destroy(); swept++; } catch (Exception) { }
+            }
+            sCbWbdOurs.Clear();
+            if (swept > 0 || kept > 0) CbDiag("cloudedborn: wbd-sweep destroyed=" + swept + " kept-foreign=" + kept + " checks=" + sCbChecks.Count);
+            return swept;
+        }
+
+        // docs/370 §53 S3: prefix of EA's static save calls (LoadSaveManager.SaveGame / SaveTravel, every save path passes one, no
+        // yield between it and the write). A page-in's arch twins and world-builder data objects go a few passes after it; a save
+        // in between wrote them and the reload kept them. A normal save waits for the pending checks (frames, CbStep starts no new
+        // page-in meanwhile); leftovers (travel, wait ceiling) get the replay and the sweep now, the rest of the check follows later.
+        static bool sCbSaving;
+        static void CbSaveFlush(bool travel)
+        {
+            sCbFreezeChecks = false;
+            if (sCbChecks.Count == 0 || !CbLive()) return;
+            int pending = sCbChecks.Count, frames = 0, forced = 0, swept = 0;
+            sCbSaving = true;
+            try
+            {
+                while (CloudedCore.SaveDrainMore(travel, sCbChecks.Count, frames)) { Simulator.Sleep(0); frames++; }
+                if (sCbChecks.Count > 0)
+                {
+                    if (!GameStates.IsEditTownState) CbWbdNote(sCbWbdOurs, sCbWbdForeign);
+                    foreach (CbCheck k in sCbChecks)
+                    {
+                        Lot lot = LotManager.GetLot(k.Id);
+                        if (!CloudedCore.SaveForceReplay(lot != null, k.Replayed)) continue;
+                        k.Replayed = true; k.Dropped = CbDropArchTwins(lot, k.Id); CbWorldStartReplay(lot, k.Flags); forced++;
+                    }
+                    swept = CbWbdSweep();
+                }
+            }
+            catch (Exception x) { ShortcutLog("cloudedborn: save flush threw " + x.GetType().Name); }   // never block a save
+            finally { sCbSaving = false; }
+            CbDiag("cloudedborn: save-flush " + (travel ? "travel" : "game") + " pending=" + pending + " frames=" + frames + " left=" + sCbChecks.Count + " forced=" + forced + " swept=" + swept);
+        }
+
+        public class CbSaveHook
+        {
+            public static uint SaveGameHook(LoadSaveFileInfo info, bool bIsTravelling) { CbSaveFlush(bIsTravelling); return SaveGameOrig(info, bIsTravelling); }
+            public static uint SaveGameOrig(LoadSaveFileInfo info, bool bIsTravelling) { return 0; } // LoadSaveManager.SaveGame
+            public static uint SaveTravelHook() { CbSaveFlush(true); return SaveTravelOrig(); }
+            public static uint SaveTravelOrig() { return 0; } // LoadSaveManager.SaveTravel
+        }
+
         static void CbRunChecks()
         {
             // docs/370 §41.9: EA's StartupComplete destroys every world-builder data object in the world. Our replay destroys the
@@ -569,18 +627,7 @@ namespace Ts3Fixes
             // Only data objects first seen between a page-in and its replay are swept (that page-in's layer load made them); one already
             // in the world before (a library lot's, which vanilla keeps) or first seen in edit town is never touched (fail closed: left).
             if (sCbChecks.Exists(c => !c.Replayed)) { if (!GameStates.IsEditTownState) CbWbdNote(sCbWbdOurs, sCbWbdForeign); }
-            else if (sCbWbdOurs.Count > 0)
-            {
-                int swept = 0, kept = 0;
-                foreach (Sims3.Gameplay.WorldBuilderUtil.WorldBuilderData.WorldBuilderDataObject o in Sims3.Gameplay.Queries.GetObjects<Sims3.Gameplay.WorldBuilderUtil.WorldBuilderData.WorldBuilderDataObject>())
-                {
-                    if (o == null || o.HasBeenDestroyed) continue;
-                    if (!sCbWbdOurs.ContainsKey(o.ObjectId)) { kept++; continue; }
-                    try { o.Destroy(); swept++; } catch (Exception) { }
-                }
-                sCbWbdOurs.Clear();
-                if (swept > 0 || kept > 0) CbDiag("cloudedborn: wbd-sweep destroyed=" + swept + " kept-foreign=" + kept + " checks=" + sCbChecks.Count);
-            }
+            else CbWbdSweep();
             for (int i = sCbChecks.Count - 1; i >= 0; i--)
             {
                 CbCheck k = sCbChecks[i];
@@ -728,9 +775,9 @@ namespace Ts3Fixes
         {
             int n = CbCount();
             if (GameStates.IsTravelling || GameStates.IsWorldShuttingDown || GameStates.IsGameShuttingDown) return;
-            if (sCbChecks.Count > 0) CbRunChecks();   // also after the last born lot is in
+            if (sCbChecks.Count > 0 && !sCbFreezeChecks) CbRunChecks();   // also after the last born lot is in
             UdTick();   // docs/370 §42 walk-offs in flight
-            if (n <= 0) return;
+            if (n <= 0 || sCbSaving) return;   // §53 S3: a save waits for the pending checks; no new page-in starts meanwhile
             CbClock();
             if (GameStates.IsEditTownState) { CbPageAll("edit town", false, null); return; }
             if (GameStates.IsPlayFlowState) { CbPageAll("play flow", true, null); return; }
@@ -809,6 +856,10 @@ namespace Ts3Fixes
             // harness (docs/370 §20): force the §17 script spawn on a still-born lot (EA's TrySpawnWeatherStone did not land on one in rerun12).
             // Same shape as EA's: an object made out of the world, placed with FindGoodLocation near a vacant community lot, added to the world.
             if (op == "spawn") return CbForceSpawn();
+            // harness (docs/370 §53 S3): page one born lot in (one with architecture first: its twins are what a save mid-check
+            // kept) and freeze its check until the next save starts, so the save lands inside the page-in window
+            if (op == "pageinsave") return CbPageInForSave();
+            if (op == "savedups") return CbSaveDups();
             // harness: keep born lots unfilled so a save lands mid-fill (rerun10: the fill was done in 1 s, no manifest was written)
             if (op == "hold") { sCbHold = true; DiagLine("cloudedborn: hold left " + n); return "cloudedborn: hold left " + n; }
             // harness: a repro's first game must be a first visit (the mark); a skip list from an earlier job would make it a born game
@@ -816,6 +867,60 @@ namespace Ts3Fixes
             int[] c = PatchCounters();
             return "cloudedborn: status left " + n + " marks " + c[1952] + " ok " + c[1953] + " failed " + c[1954] + " refills " + c[1955] + " forced " + c[1956]
                 + " manifests " + c[1957] + " unknown " + c[1958] + " differs " + c[1959] + " sitpending " + c[1960] + " checks " + sCbChecks.Count;
+        }
+
+        static bool sCbFreezeChecks;   // harness pageinsave: checks wait until a save starts (CbSaveFlush clears it)
+        static ulong sCbSaveProbe;     // harness: the lot pageinsave paged in; kept across the reload for savedups
+
+        static string CbPageInForSave()
+        {
+            ulong pick = 0; bool arch = false;
+            for (int i = 0; i < CbCount() && !arch; i++)
+            {
+                ulong id = CloudedNative.Id(i);
+                Lot lot = LotManager.GetLot(id);
+                if (lot == null || lot.Household != null || CbBackedOff(id)) continue;   // household lots are never forced
+                bool a = false;
+                foreach (GameObject g in CbSpawns(lot)) if (CbArchObj(g)) { a = true; break; }
+                if (pick == 0 || a) { pick = id; arch = a; }
+            }
+            string r;
+            if (pick == 0) r = "cloudedborn: pageinsave none";
+            else
+            {
+                sCbFreezeChecks = true;
+                bool ok = CbPageIn(pick, "harness pageinsave");
+                if (ok) sCbSaveProbe = pick; else sCbFreezeChecks = false;
+                r = "cloudedborn: pageinsave lot=0x" + pick.ToString("X16") + " arch=" + (arch ? 1 : 0) + " in=" + (ok ? 1 : 0) + " checks " + sCbChecks.Count;
+            }
+            DiagLine(r);
+            return r;
+        }
+
+        // after the reload: the probe lot holds no architecture pair (same class at the same spot) and no world-builder data object
+        static string CbSaveDups()
+        {
+            Lot lot = sCbSaveProbe == 0 ? null : LotManager.GetLot(sCbSaveProbe);
+            string r;
+            if (lot == null) r = "cloudedborn: savedups none";
+            else
+            {
+                Dictionary<string, int> seen = new Dictionary<string, int>();
+                int twins = 0, arch = 0;
+                foreach (GameObject g in lot.GetObjects<GameObject>())
+                {
+                    if (g == null || !CbArchObj(g)) continue;
+                    arch++;
+                    Vector3 p = g.Position;
+                    string key = g.GetType().Name + "@" + Math.Round(p.x, 1) + "," + Math.Round(p.y, 1) + "," + Math.Round(p.z, 1);
+                    int c; seen.TryGetValue(key, out c); seen[key] = c + 1;
+                    if (c > 0) twins++;
+                }
+                int wbd = lot.GetObjects<Sims3.Gameplay.WorldBuilderUtil.WorldBuilderData.WorldBuilderDataObject>().Length;
+                r = "cloudedborn: savedups lot=0x" + sCbSaveProbe.ToString("X16") + " arch=" + arch + " twins=" + twins + " wbd=" + wbd;
+            }
+            DiagLine(r);
+            return r;
         }
 
         static string CbForceSpawn()

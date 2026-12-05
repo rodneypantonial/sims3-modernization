@@ -1,5 +1,5 @@
 {
-  "note": "docs/370 §53 save safety (branch gaps/savesafe-1205): manifests never pruned, food-truck destination page-in; born+vacant+ownables+desim ON. SV + BP collect-all: save mid-fill (lots out) + reload + fill + round trip equal. Mod-off load: not supported by the harness yet (§53 S4). NOT ARMED.",
+  "note": "docs/370 §53 save safety 2 (branch gaps/savesafe-1205): S2 manifests never pruned (native now built), S3 save flush (a save waits for pending page-in checks, forces replay + sweep for leftovers), S8 food-truck page-in; born+vacant+ownables+desim ON. SV + BP collect-all: save mid-fill right after a forced page-in (check frozen until the save) + reload: no twins / data objects on that lot, fill + round trip equal. Mod-off load: not supported by the harness yet (§53 S4). NOT ARMED.",
   "stopQueueOnFail": false,
   "agentPackage": "game-copy/ts3agent.package.m1203n",
   "regexCases": {
@@ -441,16 +441,60 @@
       "noMatch": [
         "ts3fixes: settings on: kCloudedDesimStubX"
       ]
+    },
+    "^ts3fixes: cloudedborn: pageinsave lot=0x[0-9A-F]{16} arch=1 in=1 ": {
+      "match": [
+        "ts3fixes: cloudedborn: pageinsave lot=0x0908001F397A8970 arch=1 in=1 checks 1"
+      ],
+      "noMatch": [
+        "ts3fixes: cloudedborn: pageinsave lot=0x0908001F397A8970 arch=0 in=1 checks 1",
+        "ts3fixes: cloudedborn: pageinsave none"
+      ]
+    },
+    "^ts3fixes: cloudedborn: save-flush game pending=[1-9][0-9]* frames=[0-9]+ left=0 ": {
+      "match": [
+        "ts3fixes: cloudedborn: save-flush game pending=1 frames=7 left=0 forced=0 swept=0"
+      ],
+      "noMatch": [
+        "ts3fixes: cloudedborn: save-flush game pending=1 frames=180 left=1 forced=1 swept=0",
+        "ts3fixes: cloudedborn: save-flush travel pending=1 frames=0 left=1 forced=1 swept=2"
+      ]
+    },
+    "^ts3fixes: cloudedborn: savedups lot=0x[0-9A-F]{16} arch=[1-9][0-9]* twins=0 wbd=0$": {
+      "match": [
+        "ts3fixes: cloudedborn: savedups lot=0x0908001F397A8970 arch=2 twins=0 wbd=0"
+      ],
+      "noMatch": [
+        "ts3fixes: cloudedborn: savedups lot=0x0908001F397A8970 arch=4 twins=2 wbd=0",
+        "ts3fixes: cloudedborn: savedups none"
+      ]
+    },
+    "cloudedborn: savedups lot=0x[0-9A-F]{16} .*(twins=[1-9]|wbd=[1-9])": {
+      "match": [
+        "ts3fixes: cloudedborn: savedups lot=0x0908001F397A8970 arch=4 twins=2 wbd=0",
+        "ts3fixes: cloudedborn: savedups lot=0x0908001F397A8970 arch=2 twins=0 wbd=1"
+      ],
+      "noMatch": [
+        "ts3fixes: cloudedborn: savedups lot=0x0908001F397A8970 arch=2 twins=0 wbd=0"
+      ]
+    },
+    "cloudedborn: save flush threw": {
+      "match": [
+        "ts3fixes: cloudedborn: save flush threw NullReferenceException"
+      ],
+      "noMatch": [
+        "ts3fixes: cloudedborn: save-flush game pending=1 frames=7 left=0 forced=0 swept=0"
+      ]
     }
   },
   "jobs": [
     {
-      "id": "sv-clouded-savesafe",
+      "id": "sv-clouded-savesafe2",
       "note": "SV: save with born lots out (mid-fill) + reload + fill + round trip equal; manifest never pruned",
-      "asi": "game-copy/ts3native.asi.clouded-gape3-1205",
+      "asi": "game-copy/ts3native.asi.clouded-savesafe2-1205",
       "iniBase": "game-copy/ts3native.ini.clouded-p2-1204",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-savesafe-1205",
-      "pinReason": "docs/370 §53 save safety (ts3fixes.clouded-savesafe-1205; native gape3: the never-prune fix is not in it)",
+      "fixesPackage": "game-copy/ts3fixes.package.clouded-savesafe2-1205",
+      "pinReason": "docs/370 §53 save safety 2 (native + ts3fixes clouded-savesafe2-1205: S2 never-prune, S3 save flush, S8 truck)",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -465,7 +509,7 @@
         "Clouded.Verbose": 0
       },
       "run": {
-        "repro": "clouded-born-sv"
+        "repro": "clouded-savesafe2-s3-sv"
       },
       "logRequire": {
         "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
@@ -498,7 +542,10 @@
         "^ts3fixes: settings on: (.*, )?kCloudedOwnables(, |$)": 1,
         "^ts3fixes: cloudedhooks: type=\\S*(BikeRack|Crib|Car|Bicycle|Scooter|Motorcycle)\\S* hook=H3 rule=RP$": 1,
         "^ts3fixes: cloudedborn: marked lot=0x[0-9A-F]{16} objects=\\d+ random=\\d+ classes .*(BikeRack|Crib)": 1,
-        "^ts3fixes: settings on: (.*, )?kCloudedDesimStub(, |$)": 1
+        "^ts3fixes: settings on: (.*, )?kCloudedDesimStub(, |$)": 1,
+        "^ts3fixes: cloudedborn: pageinsave lot=0x[0-9A-F]{16} arch=1 in=1 ": 1,
+        "^ts3fixes: cloudedborn: save-flush game pending=[1-9][0-9]* frames=[0-9]+ left=0 ": 1,
+        "^ts3fixes: cloudedborn: savedups lot=0x[0-9A-F]{16} arch=[1-9][0-9]* twins=0 wbd=0$": 1
       },
       "logForbid": {
         "clouded: native fault": 0,
@@ -517,19 +564,21 @@
         "^ts3fixes: cloudedborn: kept-settle lot=0x[0-9A-F]{16} .* twins=[1-9]": 0,
         "^ts3fixes: cloudedborn: arch-twins lot=0x[0-9A-F]{16} .* busy=[1-9]": 0,
         "^ts3fixes: cloudedborn: household-born lot=0x": 0,
-        "hook=H3 rule=PIN pin=(Vehicle|BikeRack|Crib)$": 0
+        "hook=H3 rule=PIN pin=(Vehicle|BikeRack|Crib)$": 0,
+        "cloudedborn: savedups lot=0x[0-9A-F]{16} .*(twins=[1-9]|wbd=[1-9])": 0,
+        "cloudedborn: save flush threw": 0
       },
       "clearUserDirs": [
         "ts3native/lw/clouded/skip"
       ]
     },
     {
-      "id": "bp-clouded-savesafe",
+      "id": "bp-clouded-savesafe2",
       "note": "BP: save with born lots out (mid-fill) + reload + fill + round trip equal; manifest never pruned",
-      "asi": "game-copy/ts3native.asi.clouded-gape3-1205",
+      "asi": "game-copy/ts3native.asi.clouded-savesafe2-1205",
       "iniBase": "game-copy/ts3native.ini.clouded-p2-1204",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-savesafe-1205",
-      "pinReason": "docs/370 §53 save safety (ts3fixes.clouded-savesafe-1205; native gape3: the never-prune fix is not in it)",
+      "fixesPackage": "game-copy/ts3fixes.package.clouded-savesafe2-1205",
+      "pinReason": "docs/370 §53 save safety 2 (native + ts3fixes clouded-savesafe2-1205: S2 never-prune, S3 save flush, S8 truck)",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -544,7 +593,7 @@
         "Clouded.Verbose": 0
       },
       "run": {
-        "repro": "clouded-born-bp"
+        "repro": "clouded-savesafe2-s3-bp"
       },
       "logRequire": {
         "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
@@ -577,7 +626,10 @@
         "^ts3fixes: (cloudedborn: mark blockers world \\S+ \\(every failing rule, lots\\) |\\+ ).*\\| sole blocker: ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedOwnables(, |$)": 1,
         "^ts3fixes: cloudedhooks: type=\\S*(BikeRack|Crib|Car|Bicycle|Scooter|Motorcycle)\\S* hook=H3 rule=RP$": 1,
-        "^ts3fixes: settings on: (.*, )?kCloudedDesimStub(, |$)": 1
+        "^ts3fixes: settings on: (.*, )?kCloudedDesimStub(, |$)": 1,
+        "^ts3fixes: cloudedborn: pageinsave lot=0x[0-9A-F]{16} arch=1 in=1 ": 1,
+        "^ts3fixes: cloudedborn: save-flush game pending=[1-9][0-9]* frames=[0-9]+ left=0 ": 1,
+        "^ts3fixes: cloudedborn: savedups lot=0x[0-9A-F]{16} arch=[1-9][0-9]* twins=0 wbd=0$": 1
       },
       "logForbid": {
         "clouded: native fault": 0,
@@ -598,7 +650,9 @@
         "cloudedborn: mark replays world-builder data (unknown|none in world)": 0,
         "^ts3fixes: cloudedborn: arch-twins lot=0x[0-9A-F]{16} .* busy=[1-9]": 0,
         "^ts3fixes: cloudedborn: household-born lot=0x": 0,
-        "hook=H3 rule=PIN pin=(Vehicle|BikeRack|Crib)$": 0
+        "hook=H3 rule=PIN pin=(Vehicle|BikeRack|Crib)$": 0,
+        "cloudedborn: savedups lot=0x[0-9A-F]{16} .*(twins=[1-9]|wbd=[1-9])": 0,
+        "cloudedborn: save flush threw": 0
       },
       "clearUserDirs": [
         "ts3native/lw/clouded/skip"

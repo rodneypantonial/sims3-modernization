@@ -216,6 +216,14 @@ static class CloudedCensusTest
         Check(CloudedCore.CheckAfterReplay(6, 0), "no data object left: check");
         Check(!CloudedCore.CheckAfterReplay(2 * CloudedCore.kCheckMaxPasses, 1), "§41.6: 2x the cap with a data object left: still waiting (gapbc BP differs)");
         Check(CloudedCore.CheckAfterReplay(CloudedCore.kWbdMaxPasses, 1), "ceiling: checked anyway (caller logs wbd-pending)");
+        // docs/370 §53 S3: a save never captures a page-in mid-check
+        Check(CloudedCore.SaveDrainMore(false, 1, 0), "S3: a check pending at a normal save: wait a frame");
+        Check(!CloudedCore.SaveDrainMore(false, 0, 0), "S3: nothing pending: save at once");
+        Check(!CloudedCore.SaveDrainMore(true, 1, 0), "S3: travel save: no wait (CbStep stands still while travelling), forced");
+        Check(!CloudedCore.SaveDrainMore(false, 1, CloudedCore.kSaveDrainFrames), "S3: wait ceiling: forced");
+        Check(CloudedCore.SaveForceReplay(true, false), "S3: pending lot without its replay: replay before the save");
+        Check(!CloudedCore.SaveForceReplay(true, true), "S3: replay already ran: not twice");
+        Check(!CloudedCore.SaveForceReplay(false, false), "S3: lot gone from the world: nothing to replay");
 
         // slack bank (P2 fill): light ticks deposit at most 8 ms, a heavy tick empties the positive bank, debt stays
         double bank = 0;

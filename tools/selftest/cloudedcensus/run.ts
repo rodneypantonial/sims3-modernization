@@ -121,7 +121,10 @@ const mutants: [string, string, string][] = [
   ['kept spawn off-query counted', 'native - rand - keptSeen - keptOff -', 'native - rand - keptSeen -'],
   ['ownables lifted without the switch', 'case "Crib": return OwnablesLift;', 'case "Crib": return true;'],
   ['resident vehicle released', 'if (resident) return "resident vehicle";', 'if (false) return "resident vehicle";'],
-  ['ownables pin again', 'H3(kRuleRp, "Vehicle", "BikeRack", "Crib");', 'H3(kRulePin, "Vehicle", "BikeRack", "Crib");'],
+  ['S3 save never waits', 'return !travel && pending > 0 && frames < kSaveDrainFrames;', 'return false;'],
+  ['S3 travel save waits', 'return !travel && pending > 0', 'return pending > 0'],
+  ['S3 replay forced twice', 'return lotInWorld && !replayed;', 'return lotInWorld;'],
+  ['ownables pin again','H3(kRuleRp, "Vehicle", "BikeRack", "Crib");', 'H3(kRulePin, "Vehicle", "BikeRack", "Crib");'],
 ];
 let killed = 0;
 for (const [name, from, to] of mutants) {
