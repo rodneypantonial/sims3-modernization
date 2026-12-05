@@ -63,6 +63,9 @@ export function joinRows(base: Row[], all: Row[]): Out[] {
     } else if (allR === '' || allR.startsWith('pins: ')) allT = pins; else allT = [allR];
     if (!occ && allR.startsWith('pins: ') && !pins.length) allT = [];
     if (allR === 'unit partner refused') allT = [allR];
+    // a --reader-proxy --desim scan: its proxy column is the last lever (rabbit hole hold, proxied readers, stub); it is built
+    // without lever 2 unit pairing, so a lot the venue column already lifts drops its Gangway / Houseboat pins
+    if (a.would_born_proxy) allT = a.would_born_proxy === 'yes' ? [] : tokens(a.reason_proxy).filter(t => a.would_born_venues !== 'yes' || (t !== 'Gangway' && t !== 'Houseboat'));
     return { world: b.world.replace('.world', ''), lot: b.lot, kind: b.kind, venue: b.venue, objects: +b.objects, occupied: occ ? 'NPC home' : a.reason === 'occupancy unknown' ? 'unknown' : 'none',
       bornToday: b.would_born_hooks || b.would_born, bornAll: allT.length ? 'n' : 'y', todayReasons: tokens(todayR), allReasons: allT };
   });
@@ -73,6 +76,10 @@ function selfCheck() {
   const base: Row[] = [{ world: 'W.world', lot: '1', kind: 'residential', venue: '', objects: '3', would_born: 'no', reason: 'household lives here', would_born_hooks: 'no', reason_hooks: 'household lives here', hook_pins: '' }];
   assert.equal(joinRows(base, base.map(r => ({ ...r, hook_pins: '' })))[0].bornAll, 'y');            // stub lifts an NPC home with no pins
   assert.equal(joinRows(base, base.map(r => ({ ...r, hook_pins: 'rabbit hole' })))[0].bornAll, 'n'); // a pin still holds it
+  const px = (y: string, r: string, v: string) => joinRows(base, base.map(b => ({ ...b, hook_pins: 'rabbit hole', would_born_proxy: y, reason_proxy: r, would_born_venues: v })))[0];
+  assert.equal(px('yes', '', 'no').bornAll, 'y');                                   // the proxy column lifts a served pin
+  assert.equal(px('no', 'pins: Gangway,Houseboat', 'yes').bornAll, 'y');            // lever 2 unit lifts the dock pins
+  assert.deepEqual(px('no', 'pins: Gangway,Piano', 'yes').allReasons, ['Piano']);
   assert.equal(famOf('rabbit hole')[2].startsWith('native'), true); assert.equal(famOf('Zzz')[2], NONE);
   console.log('clouded-holders-matrix self-check ok');
 }
@@ -89,9 +96,9 @@ if (import.meta.main) {
   if (a.csv) writeFileSync(a.csv, lines.join('\n') + '\n');
   // ---- markdown
   const worlds = [...new Set(rows.map(r => r.world))].sort(), md: string[] = [];
-  md.push('# Clouded holder matrix, 2026-12-05', '', 'One row per lot in `clouded-holders-matrix-1205.csv`. Offline scan (`tools/clouded-world-scan.ts`, joined by `tools/clouded-holders-matrix.ts`) over the 14 installed worlds',
+  md.push('# Clouded holder matrix, 2026-12-05', '', 'One row per lot in the `--csv` file. Offline scan (`tools/clouded-world-scan.ts`, joined by `tools/clouded-holders-matrix.ts`) over the 14 installed worlds',
     '(Riverview is not installed). **born today** = the hook classifier mark (gap E), no lever flags. **born with all levers** = `--houseboats` (lever 2) + `--world-types` (lever 3) + venue lift',
-    '(lever 1) + the de-sim stub (gap F) lifting the occupied-home rules + `--ownables` (kCloudedOwnables, docs/370 §50). Pins that no lever touches still hold. [inferred] offline: pins come from class lists and the hook table, not from a game run;',
+    '(lever 1) + the de-sim stub (gap F) lifting the occupied-home rules + `--ownables` (kCloudedOwnables, docs/370 §50) + `--apartments` (§48) + `--reader-proxy` (§52). Pins that no lever touches still hold. [inferred] offline: pins come from class lists and the hook table, not from a game run;',
     'the world files list NPC households only, so every occupied lot is an NPC home; household lots of a player save stay held by rule.', '',
     '## Per-world totals', '', '| world | lots | born today | born all levers | still held | NPC homes | held by pins |', '|---|---:|---:|---:|---:|---:|---:|');
   let tl = 0, tb = 0, ta = 0;
@@ -114,7 +121,7 @@ if (import.meta.main) {
     '## Rules and caveats', '', '- Household lots of a player save are never cloudable by rule; the world files cannot show them, so they are absent here.',
     '- Hook ids are mapped from the pin names (H7 = rabbit hole / role giver / urnstone / vehicle / houseboat, H6 = spawner, H8 = future-world and tomb markers, H3 = replay-list pin classes) [inferred].',
     '- Lever 2 unit rule is offline: a dock and its houseboat lot are born only whole; pairs are capped by count, not decoded (scan tool shortcut).',
-    '- The merge of lever 2 / lever 3 branches was too conflicted in code; only their scan-tool changes were ported (3-way) into this branch. Venue columns come from lever 1, the stub counts from gap F.');
+    '- With a `--reader-proxy --desim` levers scan, born all levers = its proxy column (rabbit hole hold, proxied readers, de-sim stub) plus the lever 2 unit lift from the venue column.');
   if (a.md) writeFileSync(a.md, md.join('\n') + '\n');
   console.log(`rows ${rows.length}, born today ${tb}, born all levers ${ta}`);
 }
