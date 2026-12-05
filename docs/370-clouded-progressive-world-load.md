@@ -3336,3 +3336,26 @@ Rodney 2026-12-05 ~09:15 PHT chose §53.2 option A as an opt-in switch. Branch `
   `docs/handoff/savesafe-a-1205.md`.
 - No mod data in saves (the manifest sidecar stays the only file; with save-complete it lists 0 lots). Household Sims: untouched
   (household lots are never in the set; re-cloud's household rules refuse the rest).
+
+## 59. recloud-rc1k FAIL: re-cloud page-in brings plants back with `PlantDef` null; EA deletes them at the reload (2026-12-05, triage, built, NOT RUN)
+
+Job `sv-recloud-rc1k` (queue `recloud-rc1k-1204`, Sunset Valley, lot `0x0908001F397A8970` "Sunnyside Strand", 22 objects:
+4 decor plants, 4 `SoilAutoPlant`, 3 `PlantLargeTree`, 1 `HarvestPlantFrostable`, ingredients, 6 spawned plants/produce).
+- First page-in after the moved-object re-cloud: `census=equal objects=22/22 ... pose=differs` (in-differ 1). Same second,
+  NRaas ScriptErrors: `NullReferenceException` in `Plant.StartVFX` from `Plant.OnStartup` (`HarvestPlant.OnStartup`,
+  `GameObject.Init`, `ScriptProxy.PostLoad`) for "Big Ol' Tree" and "Ground Vines" on that lot; again at the save page-in.
+- Reload: `recloud reload ... census=differs objects=4/22 ids=changed pose=differs`; the same NREs at PostLoad of the save.
+- Cause [verified static, mechanism of the loss inferred]: `StartVFX` only dereferences `PlantDef` (IL `ldfld PlantDef;
+  ldfld VFXName` behind `mGrowthState == Harvest`), so the page brought the plants back with `PlantDef == null`.
+  `Plant.OnLoad` then calls `GameObject.RegisterForDeletePostWorldLoad(this)` for a null `PlantDef`; the save wrote the nulls
+  and the reload deleted every plant (and what hangs off them): 4 of 22 left, the decor plants. The page writes the
+  `PlantDefinition.mDictionary` instances as `kTokStaticKey` tokens and all tokens read back (unresolved 0), so why the field
+  ends null is still open.
+- Change (switch `cloudedrecloud`, game side only): at re-cloud every non-null reference field of each lot-vector object is
+  recorded (`id:Type.field`; a `PlantDefinition` keeps its `PlantName`). At page-in every field that came back null is
+  listed on the `recloud in` line (`nulled=N repaired=M [Type.field xK, ...]`, counts as in-differ) and a `PlantDefinition`
+  field is set back from the plant list by name (EA's own `ImportContent` rule) and taken off EA's post-world-load delete list.
+  `pose-was [...] pose-now [...]` (3 lines a side) is added to a pose difference on the in and reload lines, and the reload
+  line names the missing classes. Household Sims are never on a re-clouded lot (RecloudDecide refuses), nothing else changes.
+- Still unproven: the root of the null (the in line now names every nulled field, collect-all), and which object the first
+  in moved (the pose lines name it). Build `ts3fixes.recloud-rc1l-1205`, queue `recloud-rc1k-1204-r1`.
