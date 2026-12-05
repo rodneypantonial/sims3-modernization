@@ -16,7 +16,7 @@ using Sims3.SimIFace;
 
 namespace Ts3Fixes
 {
-    // Boundary token of a re-cloud page (docs/370 §36, moved from Atlas P1 PageToken): stands in EA's writer for an object that
+    // Boundary token of a re-cloud page (docs/370 §75, moved from Atlas P1 PageToken): stands in EA's writer for an object that
     // stays outside the page. EA writes it as a record through RcMarshaler; at page-in the marshaler hands back the live object.
     [Persistable]
     [PersistableGroup(MarshalerType = typeof(RcMarshaler))]
@@ -59,13 +59,13 @@ namespace Ts3Fixes
         public void Register(object obj) { }
     }
 
-    // recloud (docs/370 §36 RC1b; switch cloudedrecloud, tuning kCloudedRecloud, default off). Atlas P1 page-out moved here (Atlas
+    // recloud (docs/370 §75 RC1b; switch cloudedrecloud, tuning kCloudedRecloud, default off). Atlas P1 page-out moved here (Atlas
     // mods/atlas/src/PagedLots.cs Refusal / ObjectsRefusal / SimRefers / Census / PageSet / Detach / Reattach / Out / Seed /
     // BuildStatics / Drop / Verify + PageSetCore -> RecloudCore); Atlas later calls this copy and deletes its own.
     // - Out (harness op recloud:<lot>): CloudedCore.RecloudDecide on live facts (household, selected Sim, unknown scope refuse),
     //   per object ObjectsRefusal, page set (kept inventory / slotted contents stay live), native OutBegin -> Seed on EA's
     //   writer -> OutWrite (always, even when Seed threw), then detach the kept objects and Destroy the lot vector. The lot
-    //   becomes a page row of the born set (native CL_PAGED). Every re-clouded lot is a page row (§36.10, RC1c): the census
+    //   becomes a page row of the born set (native CL_PAGED). Every re-clouded lot is a page row (§75.10, RC1c): the census
     //   cannot see a move or a state change, so no re-clouded lot is ever refilled from the world file.
     // - In: the born page-in (CbPageIn, must-load, recloud-in, the save); after script init RcFinish reattaches the kept
     //   objects and checks the native vector census against the census at re-cloud (id:class lines) and walks for dangling refs.
@@ -87,7 +87,7 @@ namespace Ts3Fixes
         static readonly Dictionary<ulong, List<string>> sRcBorn = new Dictionary<ulong, List<string>>();
         // reload check: census at the save (paged-in or clouded-unchanged lots), kept across the world quit for the reload
         static readonly Dictionary<ulong, List<string>> sRcSaved = new Dictionary<ulong, List<string>>();
-        // pose lines (class, position, forward) at the save, for the reload check (the census sees no move, §36.10)
+        // pose lines (class, position, forward) at the save, for the reload check (the census sees no move, §75.10)
         static readonly Dictionary<ulong, List<string>> sRcSavedPose = new Dictionary<ulong, List<string>>();
         // lots the harness op recloud-move changed: picked first like a census change (a move leaves the census equal)
         static readonly Dictionary<ulong, bool> sRcMoved = new Dictionary<ulong, bool>();
@@ -144,7 +144,7 @@ namespace Ts3Fixes
             return lines;
         }
 
-        // rc1k (docs/370 §59): the non-null reference fields of each native-vector object at re-cloud ("id:Type.field" -> value
+        // rc1k (docs/370 §73): the non-null reference fields of each native-vector object at re-cloud ("id:Type.field" -> value
         // type; a PlantDefinition field keeps its PlantName), so the page-in can list every field the page brought back null
         static readonly Dictionary<Type, List<FieldInfo>> sRcRefMemo = new Dictionary<Type, List<FieldInfo>>();
         static List<FieldInfo> RcRefFields(Type t)
@@ -446,7 +446,7 @@ namespace Ts3Fixes
                 if (g == null) return at + "not a game object (" + (p.Target == null ? "null" : p.Target.GetType().FullName) + ")";
                 if (g is Sim) return at + "a Sim";
                 if (g is RabbitHole) return "pinned: rabbit hole";
-                if (g is IUrnstone && !CiOn()) return "pinned: urnstone";   // docs/370 §58.7: kCloudedStableIds holds the description (CiUrnsOf)
+                if (g is IUrnstone && !CiOn()) return "pinned: urnstone";   // docs/370 §65.7: kCloudedStableIds holds the description (CiUrnsOf)
                 if (Array.IndexOf(kRcGameplay, g.GetType().Assembly.GetName().Name) < 0) return at + "class of unknown scope (" + g.GetType().FullName + ")";
                 if (g.HasBeenDestroyed) return at + "already destroyed";
                 if (g.LotCurrent != lot) return at + "its current lot is another lot";
@@ -636,7 +636,7 @@ namespace Ts3Fixes
             return r;
         }
 
-        // The field list is scanned once per session (R2, docs/370 §40: RecloudCore.FieldScan; types never change); the values are
+        // The field list is scanned once per session (R2, docs/370 §66: RecloudCore.FieldScan; types never change); the values are
         // read at every re-cloud: tuning objects are set lazily (IncenseHolderChina sets its tuning in its own init).
         static readonly RecloudCore.FieldScan sRcScan = new RecloudCore.FieldScan();
         static readonly Dictionary<Type, List<FieldInfo>> sRcParamMemo = new Dictionary<Type, List<FieldInfo>>();
@@ -838,9 +838,9 @@ namespace Ts3Fixes
             List<RcKept> kept = new List<RcKept>();
             Dictionary<ulong, int> kinds = null;
             RcStage("pageset");
-            if (why == null) why = RcUnitRefusal(lot);   // docs/370 §58.11: the §55 ext word (houseboat unit) is not carried through a page row
+            if (why == null) why = RcUnitRefusal(lot);   // docs/370 §65.11: the §55 ext word (houseboat unit) is not carried through a page row
             if (why == null) kinds = RcPageSet(vector, kept, out why);
-            if (why == null) { RcStage("ids-release"); why = CiOutGate(lot); }   // docs/370 §58.1: catalogue release last, all-or-nothing
+            if (why == null) { RcStage("ids-release"); why = CiOutGate(lot); }   // docs/370 §65.1: catalogue release last, all-or-nothing
             if (why != null)
             {
                 c[kRcRefused]++;
@@ -877,7 +877,7 @@ namespace Ts3Fixes
             rc = CloudedNative.OutWrite(before.Count, census, same ? 1 : 0);
             if (rc == -20 || rc == -99) { sRcDamaged = true; DiagLine("recloud: out lot=0x" + id.ToString("X16") + " FAIL write " + rc + " tokens " + seeded); return "recloud: FAIL write " + rc; }
             if (rc != 0) { CiReattach(id); DiagLine("recloud: out lot=0x" + id.ToString("X16") + " fail write " + rc + " (lot untouched)"); return "recloud: FAIL write " + rc + " (lot untouched)"; }
-            CiResAdd(id, vector);   // docs/370 §58.8: the paged ids into the native reserve (a script create never draws them while out)
+            CiResAdd(id, vector);   // docs/370 §65.8: the paged ids into the native reserve (a script create never draws them while out)
             // native ignores same=1 when the set has no .world source (the lot stays a page row): the row says what was written
             int state = CloudedNative.PagedState(lo, hi);
             same = same && !RecloudCore.SavePageIn(state);
@@ -901,7 +901,7 @@ namespace Ts3Fixes
                 try { g.Destroy(); destroyed++; } catch (Exception x) { DiagLine("recloud: drop " + o.ToString("X16") + " Destroy threw " + x.GetType().Name); }
             }
             int left = CloudedNative.LotCount(lo, hi);
-            CiStaticAfterDrop(lot, vector);   // docs/370 §58.11: statics still holding a dropped object (logged, pinned)
+            CiStaticAfterDrop(lot, vector);   // docs/370 §65.11: statics still holding a dropped object (logged, pinned)
             int outByDrop = RcDeadOutside().Count - outsideDead.Count, keptGone = 0;
             foreach (RcKept k in kept) if (k.Item.HasBeenDestroyed) keptGone++;
             CloudedNative.Imposter(lo, hi, 1);
@@ -1119,7 +1119,7 @@ namespace Ts3Fixes
 
         static void RcStep()
         {
-            // no sim-state work while paused; none during a save or our pre-save page-in (R5, docs/370 §40): the job waits
+            // no sim-state work while paused; none during a save or our pre-save page-in (R5, docs/370 §66): the job waits
             if (!RecloudCore.StepRuns(sRcJob != null, RcPaused(), sRcSaving || SaveInProgress())) return;
             string op = sRcJob;
             sRcOp = new RcWalk(); sRcT0 = CbNowUs();
@@ -1128,7 +1128,7 @@ namespace Ts3Fixes
             catch (Exception x) { r = "recloud: FAIL threw " + x.GetType().Name + ": " + x.Message; DiagLine(r); }
             finally { sRcOp = null; sRcJob = null; }
             // docs/370 §42 D10: an NPC home waits for its de-instantiated Sims (EA's fade destroys one sim-minute later): retry
-            // the same op on the next steps for up to 60 s real time; urn ghosts too (docs/370 §58.11, any op)
+            // the same op on the next steps for up to 60 s real time; urn ghosts too (docs/370 §65.11, any op)
             if (r != null && r.Contains("desim in flight") && CbNowUs() - sRcNpcT0 < 60000000L) { sRcJob = op; return; }
             RcStage("done");
             sRcJobAnswer = r;
@@ -1179,7 +1179,7 @@ namespace Ts3Fixes
             return any;
         }
 
-        // harness recloud-kind:<rabbithole|npccar|venue|cemetery> (docs/370 sec. 58 queue clouded-ids-1205): a loaded, not born lot of
+        // harness recloud-kind:<rabbithole|npccar|venue|cemetery> (docs/370 sec. 65 queue clouded-ids-1205): a loaded, not born lot of
         // that kind, one RcPick's checks accept first; else the first of the kind (RcOut then answers its refusal, e.g. a pin)
         static ulong RcPickKind(string kind)
         {
@@ -1273,7 +1273,7 @@ namespace Ts3Fixes
         }
 
         // harness: move and turn one object on an unchanged born lot RecloudDecide accepts (as an NPC would): the census stays
-        // equal to the born baseline, the page does not (§36.10 moved-object case). Household lots are refused by RecloudDecide.
+        // equal to the born baseline, the page does not (§75.10 moved-object case). Household lots are refused by RecloudDecide.
         // rc1e: every lot can be refused for a moment (a Sim routing past, an object in use); the "none placed" answer names each
         // lot's reason so the repro's poll (until matches) and the log show what blocked it.
         static string RcMove()

@@ -1,4 +1,4 @@
-// Offline self-check of kCloudedRabbitHoleHousehold (docs/370 sec. 56): CloudedRhHouseholdCore rules, mutants, the reader table
+// Offline self-check of kCloudedRabbitHoleHousehold (docs/370 sec. 74): CloudedRhHouseholdCore rules, mutants, the reader table
 // (readers.tsv: every reader classified, every G/S/P reader has its guard in CloudedRabbitHoleHousehold.cs) and the hook shape
 // (household scope, fail closed). The game DLLs are not loadable here, so hooks are pinned by text.
 //   node tools/selftest/rhhousehold/run.ts

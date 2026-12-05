@@ -10,7 +10,7 @@ using Sims3.SimIFace;
 
 namespace Ts3Fixes
 {
-    // docs/370 §54 save-complete (switch kCloudedSaveComplete, default off; Rodney 2026-12-05, §53.2 option A). Before EA writes a
+    // docs/370 §67 save-complete (switch kCloudedSaveComplete, default off; Rodney 2026-12-05, §53.2 option A). Before EA writes a
     // save, every lot that is out (born, vacant, re-clouded page or same rows) pages in, so the .sims3 holds every lot as a
     // vanilla save does and loads without the mod. After a game save the same lots re-cloud one per step through the re-cloud
     // path (RcOut: household / selected / unknown-scope rules and the de-sim stub apply; an untouched born lot writes a same row,

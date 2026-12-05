@@ -15,7 +15,7 @@ using Sims3.SimIFace;
 
 namespace Ts3Fixes
 {
-    // Clouded objects keep stable ids, one central reattach list (docs/370 §58, switch kCloudedStableIds, default off; rules in
+    // Clouded objects keep stable ids, one central reattach list (docs/370 §65, switch kCloudedStableIds, default off; rules in
     // CloudedIdentityCore.cs). Ids come back by themselves through EA's stream create; this file
     //  - records every marked lot's object ids (CiMark) and checks them at each page-in and round trip (CiPageIn) and on the
     //    harness op "ids" / "idsrefs" (CiCheckOp);
@@ -54,7 +54,7 @@ namespace Ts3Fixes
             CiReattach(id);
         }
 
-        // ---- docs/370 §58.8 managed half of the native id reserve ([Clouded] ReserveIds=1, native op 13 = hooks in): ids of born
+        // ---- docs/370 §65.8 managed half of the native id reserve ([Clouded] ReserveIds=1, native op 13 = hooks in): ids of born
         // and paged-out objects go into the native set so a script create never draws them; a collision at page-in anyway comes
         // back as old -> new pairs, which rewrite the released refs and held urns (Remap). Native absent or ReserveIds=0: no-op.
         static readonly Dictionary<ulong, List<ulong>> sCiRes = new Dictionary<ulong, List<ulong>>();   // ids we added, per lot out
@@ -172,7 +172,7 @@ namespace Ts3Fixes
             return null;
         }
 
-        // re-cloud page-out gate (docs/370 §58.1): walk every description for outside references to the lot's objects, then
+        // re-cloud page-out gate (docs/370 §65.1): walk every description for outside references to the lot's objects, then
         // CiRelease. Null = go (released refs reattach at this lot's page-in); else the refusal. Off: null, no walk.
         static string CiOutGate(Lot lot)
         {
@@ -185,7 +185,7 @@ namespace Ts3Fixes
             return CiRelease(lot, hits);
         }
 
-        // ---- static holders (docs/370 §58.11): the description walk has no static roots, and a static that EA's teardown clears
+        // ---- static holders (docs/370 §65.11): the description walk has no static roots, and a static that EA's teardown clears
         // (instance registries) is no holder, so statics are checked after the drop: every static field that can hold a game
         // object (the object, an array or a collection of them, one level) is read; one still holding a destroyed object of the page
         // logs "clouded-ids: static dangling Type.field" (logForbid) and is pinned: from then on a lot with a live object in that
@@ -311,7 +311,7 @@ namespace Ts3Fixes
 
         static ICollection<string> CiLiveCustom()
         {
-            // custom holders whose module is live in this build (the others arrive with their branches, docs/370 §58.4)
+            // custom holders whose module is live in this build (the others arrive with their branches, docs/370 §65.4)
             List<string> l = new List<string>();
             l.Add("TombObject.replay");
             return l;

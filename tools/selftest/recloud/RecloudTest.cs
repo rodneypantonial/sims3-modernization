@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.Reflection;
 using Ts3Fixes;
 
-// Offline self-check of RecloudCore (docs/370 §36): the page set (moved from Atlas PageSetCore, option B), the census, the
+// Offline self-check of RecloudCore (docs/370 §75): the page set (moved from Atlas PageSetCore, option B), the census, the
 // D3 "unchanged" and save page-in rules, the pick order and the D1 token key. The page-set round trip models EA's destroy
 // semantics as read in the script DLLs (container dispose destroys its inventory items, Destroy cascades over containment
 // slots); the in-game queue recloud-rc1-1204 proves it on real lots. run.ts also applies one mutation per rule and expects FAIL.
@@ -201,7 +201,7 @@ static class RecloudTest
         Chk(RecloudCore.ClassOf(c1[0]) == "Bookshelf", "class part of a census line");
         Chk(RecloudCore.Hash(new List<string>()) == 2166136261u && RecloudCore.Hash(c1) != RecloudCore.Hash(new List<string> { c1[1], c1[0] }), "FNV over the sorted lines (order matters, callers sort)");
 
-        // ---- D3, exact rule (§36.10): every re-clouded lot is changed (a page row, paged in by the save) ----
+        // ---- D3, exact rule (§75.10): every re-clouded lot is changed (a page row, paged in by the save) ----
         // moved-object fixture: an NPC moved the bookshelf; the id:class census still equals the born census
         List<string> poseBorn = new List<string> { RecloudCore.PoseLine("Bookshelf", 10f, 0f, 20f, 1f, 0f), RecloudCore.PoseLine("Counter", 12f, 0f, 20f, 0f, 1f) };
         List<string> poseMoved = new List<string> { RecloudCore.PoseLine("Bookshelf", 10.5f, 0f, 20f, 1f, 0f), RecloudCore.PoseLine("Counter", 12f, 0f, 20f, 0f, 1f) };
@@ -264,7 +264,7 @@ static class RecloudTest
         Chk(RecloudCore.TaskNeeded(2, 3, true), "world reloaded while the old task winds down: new task");
         Chk(RecloudCore.TaskNeeded(-1, 3, true) && !RecloudCore.TaskNeeded(-1, 3, false), "native not live: none");
 
-        // R3 (docs/370 §40): a task serves the epoch it was created for
+        // R3 (docs/370 §66): a task serves the epoch it was created for
         Chk(RecloudCore.TaskRuns(3, 3, false), "task of this epoch runs");
         Chk(!RecloudCore.TaskRuns(3, 5, false), "task queued for epoch 3, first frame at epoch 5 (two reloads): ends, epoch 5 has its own");
         Chk(!RecloudCore.TaskRuns(3, 3, true), "world shutting down: ends");

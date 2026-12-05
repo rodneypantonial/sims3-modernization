@@ -52,7 +52,7 @@ namespace Ts3Fixes
             // docs/370 §48 B2: an apartment lot (virtual residential slots / EA apartment). With DesimClear the lot clouds as one unit:
             // rule 16 and the shared shell pins (AptUnitLifted) are lifted; household rules 3-5 still keep a household's building
             public int ApartmentUnit = kUnknown;
-            // re-cloud on demand (docs/370 §36): live facts of a loaded lot; Decide does not read them
+            // re-cloud on demand (docs/370 §75): live facts of a loaded lot; Decide does not read them
             public int SelectedNear = kUnknown, ObjectsInUse = kUnknown, OpenInteractions = kUnknown, PendingRoutes = kUnknown;
             public int Objects = -1;              // -1 = unknown
             public string PinnedObject;           // null = none found; else "rabbit hole", "urnstone", "class X", "unknown scope X"
@@ -175,11 +175,11 @@ namespace Ts3Fixes
             }
         }
 
-        // docs/370 §59 special lot kinds, each lifted only by its sub-switch (default off; cloudedborn's mark sets the bits):
+        // docs/370 §70 special lot kinds, each lifted only by its sub-switch (default off; cloudedborn's mark sets the bits):
         // tombs (kCloudedTombs) = TombRoomMarker / KeystonePanel / TreasureSpawnPoint pins and rule 16 on a lot that is not an
         // apartment (B2 CloudedTomb replays them at page-in); festivals (kCloudedFestivals) = the SeasonalLotMarker pin (page-in
         // replays UpdateSeason; a festival lot pages in ahead of its festival, CloudedSpecial.cs).
-        // kSpTombKeys (kCloudedTombKeys, §59.4): an adventure-key object no longer holds its tomb lot; the row gets kExtAdvKeys
+        // kSpTombKeys (kCloudedTombKeys, §70.4): an adventure-key object no longer holds its tomb lot; the row gets kExtAdvKeys
         public const int kSpTombs = 1, kSpFestivals = 2, kSpDive = 4, kSpBeach = 8, kSpTombKeys = 16, kSpTreasure = 32;
         public static int SpecialLift;
         public static bool SpecialLifted(string key)
@@ -193,7 +193,7 @@ namespace Ts3Fixes
         }
         // rule 16 on a tomb-only lot (markers, no apartment slots): lifted with kCloudedTombs; an apartment keeps §48 B2's rule
         public static bool TombRuleLifted(LotFacts f) { return (SpecialLift & kSpTombs) != 0 && f.ApartmentUnit == kNo; }
-        // §59 per-object holds at the mark (null = none). namedWarp: an UnderwaterCave / DiveWell named link exists in the world
+        // §70 per-object holds at the mark (null = none). namedWarp: an UnderwaterCave / DiveWell named link exists in the world
         // (EA resolves it by a world query, so source and target lots may differ); any kind. On a tomb lot lifted by kSpTombs:
         // an object EA's opportunities find through AdventureComponent.AdventureKeys (static, read from any lot), or a treasure
         // object whose TravelComplete reset rolls random numbers (chest refill, treasure reset, spawn point) -> the lot stays.
@@ -205,7 +205,7 @@ namespace Ts3Fixes
             // kSpTreasure (Rodney 2026-12-05: random-equal accepted): the page-in reruns EA's TravelComplete resets (CbTreasureReplay)
             return treasure && (SpecialLift & kSpTreasure) == 0 ? "tomb treasure roll" : null;
         }
-        // §59 live rule for a born lot (lift = the switches now): festival lots page in at once (their venue type, name and
+        // §70 live rule for a born lot (lift = the switches now): festival lots page in at once (their venue type, name and
         // season come from the marker; EA has no festival schedule); dive and beach lots page in at once unless their switch
         // is on; a beach lot also while any Sim is a lifeguard (Terrain.SurveyBeach plans to and reads the beach lot).
         public static bool SpecialDue(int lift, bool festival, bool dive, bool beach, bool lifeguards)
@@ -214,12 +214,12 @@ namespace Ts3Fixes
             if (dive && (lift & kSpDive) == 0) return true;
             return beach && ((lift & kSpBeach) == 0 || lifeguards);
         }
-        // §59.4 row bit, ext word bit 31 (integration assignment 2026-12-05; lever 3c cost is bits 8-30): a tomb lot born with
+        // §70.4 row bit, ext word bit 31 (integration assignment 2026-12-05; lever 3c cost is bits 8-30): a tomb lot born with
         // adventure-key objects (kSpTombKeys at the mark). Live: due on the first fill pass whatever the switches say now, and on
-        // demand ahead of EA's AdventureKeys readers. Its keys ride in the skip list ('t' lines, §59.5).
+        // demand ahead of EA's AdventureKeys readers. Its keys ride in the skip list ('t' lines, §70.5).
         public const uint kExtAdvKeys = 0x80000000u;
         public static bool AdvKeysDue(uint rowExt) { return rowExt != ~0u && (rowExt & kExtAdvKeys) != 0; }
-        // §59.5: a key the skip list carries exactly (native ClKeyOk twin): printable ASCII, 1..95 chars. Any other key keeps its lot.
+        // §70.5: a key the skip list carries exactly (native ClKeyOk twin): printable ASCII, 1..95 chars. Any other key keeps its lot.
         public const int kAdvKeyLen = 96, kAdvKeysMax = 512;
         public static bool AdvKeyStorable(string k)
         {
@@ -230,7 +230,7 @@ namespace Ts3Fixes
 
         // docs/370 §50 (kCloudedOwnables, default off): set by cloudedborn's mark. Off: Vehicle, BikeRack and Crib pin as before.
         public static bool OwnablesLift;
-        // docs/370 §60.4 (kCloudedBornUrns, default off): set by cloudedborn's mark; the urn pin is decided per object (Fixes.BuMarkHold)
+        // docs/370 §71.4 (kCloudedBornUrns, default off): set by cloudedborn's mark; the urn pin is decided per object (Fixes.BuMarkHold)
         public static bool UrnLift;
         // docs/370 §63 (kCloudedFutureReplays, default off): set by cloudedborn's mark. Off: TubeElevator and HoloGraphicPlantObject pin.
         public static bool FutureReplaysLift;
@@ -264,9 +264,9 @@ namespace Ts3Fixes
         // docs/370 §55 row flags word, one layout with native clouded.cpp CL_*: 0-3 native (foreign 1, vacant 2, refill 4, wb 8),
         // 4 keeps, 5 proxy, 6-22 reader-proxy record (§52 CloudedReaderProxyCore: kinds 6-8, window start 9-15, end 16-22),
         // 23 spare (CL_SPARE), 24-31 venue type. The second row word (ext) holds the houseboat unit (CloudedHouseboatsCore), lever 3c
-        // (CloudedWorldTypes kRow*, cost bits 8-30) and bit 31 the adventure-key tomb lot (§59.4 kExtAdvKeys).
+        // (CloudedWorldTypes kRow*, cost bits 8-30) and bit 31 the adventure-key tomb lot (§70.4 kExtAdvKeys).
         public const uint kFlagForeign = 1, kFlagVacant = 2, kFlagRefill = 4, kFlagKeeps = 0x10, kFlagProxy = 0x20,
-            kFlagProxyKinds = 0x000001C0u, kFlagProxyWStart = 0x0000FE00u, kFlagProxyWEnd = 0x007F0000u, kFlagPaged = 0x00800000u;  // bit 23: re-cloud page row (native CL_PAGED, docs/370 §58)
+            kFlagProxyKinds = 0x000001C0u, kFlagProxyWStart = 0x0000FE00u, kFlagProxyWEnd = 0x007F0000u, kFlagPaged = 0x00800000u;  // bit 23: re-cloud page row (native CL_PAGED, docs/370 §65)
         // docs/370 §63 kCloudedShellRecord: ext bit 8 = the lot passed EA's penthouse predicate (virtual residential slots, shell [0]
         // is a penthouse). Bits 8-30 are the lever 3c cost on a future-world row (kRowCwt = 0x10, CloudedWorldTypesCore), so the bit
         // is only stored and read on rows without kRowCwt; such a lot on a future world stays pinned.
@@ -339,7 +339,7 @@ namespace Ts3Fixes
                 if (rule[i] == kPurchasable && val[i] == kYes && venuesLater && f.Resort == kNo) continue;   // venue: page-in on destination
                 if (f.DesimClear == kYes && UnloadDesimCore.Lifts(rule[i])) continue;   // docs/370 §42: UnloadDesim clears the Sims
                 if (rule[i] == kTombOrShell && f.DesimClear == kYes && f.ApartmentUnit == kYes) continue;   // §48 B2
-                if (rule[i] == kTombOrShell && TombRuleLifted(f)) continue;   // §59 kCloudedTombs: B2 replays a tomb-only lot
+                if (rule[i] == kTombOrShell && TombRuleLifted(f)) continue;   // §70 kCloudedTombs: B2 replays a tomb-only lot
                 if (val[i] == kYes) return rule[i];
                 if (val[i] != kNo) return kUnknownFact;
             }
@@ -349,11 +349,11 @@ namespace Ts3Fixes
             return kCloudable;
         }
 
-        // Re-cloud on demand (docs/370 §36, Rodney 2026-12-04): may this LOADED lot be paged back out under fog? The never-re-cloud
+        // Re-cloud on demand (docs/370 §75, Rodney 2026-12-04): may this LOADED lot be paged back out under fog? The never-re-cloud
         // list: world lot, household lots (home, property, active lot, houseboat), near household or selected Sims, a Sim on it,
         // a Sim / role / situation / service referring to it (NPC homes: their residents refer to them), objects in use, open
         // interactions, pending routes, and every NPC home (Occupied: lot.Household set) until far-Sim exists: its residents need not
-        // be instantiated, so no Sim refers to it (gap R4, docs/370 §40). Unknown scope counts as household: any unknown fact refuses. Residential, venue type,
+        // be instantiated, so no Sim refers to it (gap R4, docs/370 §66). Unknown scope counts as household: any unknown fact refuses. Residential, venue type,
         // pins and future world do not matter here: the page is the lot's current state, not the world file.
         public static int RecloudDecide(LotFacts f)
         {
@@ -393,7 +393,7 @@ namespace Ts3Fixes
                 if (rule[i] == kPurchasable && val[i] == kYes && venuesLater && f.Resort == kNo) continue;
                 if (f.DesimClear == kYes && UnloadDesimCore.Lifts(rule[i])) continue;
                 if (rule[i] == kTombOrShell && f.DesimClear == kYes && f.ApartmentUnit == kYes) continue;   // §48 B2
-                if (rule[i] == kTombOrShell && TombRuleLifted(f)) continue;   // §59 kCloudedTombs: B2 replays a tomb-only lot
+                if (rule[i] == kTombOrShell && TombRuleLifted(f)) continue;   // §70 kCloudedTombs: B2 replays a tomb-only lot
                 if (val[i] == kYes) r.Add(rule[i]);
                 else if (val[i] != kNo && !r.Contains(kUnknownFact)) r.Add(kUnknownFact);
             }
@@ -742,7 +742,7 @@ namespace Ts3Fixes
         {
             List<HookResult> m = new List<HookResult>();
             if (HasName(chain, "RabbitHole")) Add(m, kRulePin, "H7", "rabbit hole");
-            if (HasIface(ifaces, "IUrnstone") && !UrnLift) Add(m, kRulePin, "H7", "urnstone");   // §60.4: UrnLift decides per urn (BuMarkHold)
+            if (HasIface(ifaces, "IUrnstone") && !UrnLift) Add(m, kRulePin, "H7", "urnstone");   // §71.4: UrnLift decides per urn (BuMarkHold)
             if (HasIface(ifaces, "IHasWorldBuilderData")) Add(m, kRuleRp, "H2", kPinWorldBuilder);
             if (community && HasIface(ifaces, "IRoleGiver")) Add(m, kRulePin, "H7", "role giver");
             foreach (HookLevel l in chain)

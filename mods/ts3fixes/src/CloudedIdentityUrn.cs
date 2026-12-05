@@ -14,7 +14,7 @@ using Sims3.UI.CAS;
 
 namespace Ts3Fixes
 {
-    // Urnstones on a re-clouded lot (docs/370 §58.7, switch kCloudedStableIds, default off). EA's Urnstone.Dispose disposes the
+    // Urnstones on a re-clouded lot (docs/370 §65.7, switch kCloudedStableIds, default off). EA's Urnstone.Dispose disposes the
     // dead Sim's description (relationships, family tree, outfits) when DeadSimsDescription is set, so page-out first assigns the
     // field null (a plain field write: SetDeadSimDescription would also clear the household id and the plaque) and holds the
     // description here keyed by the urn's id. Page-in assigns it back and runs what EA's OnLoad / startup run for it. While the
@@ -30,7 +30,7 @@ namespace Ts3Fixes
             public double IdleLeftH = -1; public long OutTicks;   // EA's required-idle alarm left at page-out (-1 = the daily spawn alarm)
         }
 
-        // ---- ghost rule (Rodney 2026-12-05, docs/370 §58.11): an NPC urn ghost that is out is de-instantiated before its urn pages
+        // ---- ghost rule (Rodney 2026-12-05, docs/370 §65.11): an NPC urn ghost that is out is de-instantiated before its urn pages
         // out. Off screen: EA's CancelAllInteractions, then UnloadDesim's EA fade (UdFade); Sim.Destroy runs EA's own
         // Urnstone.ReturnToGraveCleanup (GhostCleanup + CreateAlarmRequiredIdle: the next spawn >= 24 h later, at the urn) [V,
         // decompiled Sim.Destroy]. The description stays (the urn still holds it; CiUrnsOf holds it on the next pass). On screen:
@@ -257,7 +257,7 @@ namespace Ts3Fixes
         // page-in (and every "lot untouched" failure): an urn that is back gets its description, EA's load steps and its stubs
         static void CiUrnsReattach(ulong lot)
         {
-            BuReattach();   // docs/370 §60.4: born cemetery urns, by guid (their lot is not known in a fresh process)
+            BuReattach();   // docs/370 §71.4: born cemetery urns, by guid (their lot is not known in a fresh process)
             List<CiUrn> have;
             if (!sCiUrns.TryGetValue(lot, out have)) return;
             for (int i = have.Count - 1; i >= 0; i--)

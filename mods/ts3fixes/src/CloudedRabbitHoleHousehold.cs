@@ -14,7 +14,7 @@ using Sims3.SimIFace;
 
 namespace Ts3Fixes
 {
-    // docs/370 sec. 56 kCloudedRabbitHoleHousehold (default off; needs kCloudedRabbitHoleLive): the job / school lot of a household,
+    // docs/370 sec. 74 kCloudedRabbitHoleHousehold (default off; needs kCloudedRabbitHoleLive): the job / school lot of a household,
     // selected or unknown-scope Sim may stay clouded between commutes (Rodney 2026-12-05).
     //   park: at load the owner id of a household-scope job / school / quit career whose rabbit hole is out is masked while EA's
     //       CareerManager.OnLoadFixup runs, so EA's whole setup runs (work alarms, carpool, events) and only the building binding is
@@ -22,9 +22,9 @@ namespace Ts3Fixes
     //   rule (RhHhMust): the row stays in while a household-scope Sim it may host is at work / inside / commuting, an on-demand
     //       page-in is pending, the schedule is unknown, or the commute window is open (start - 3 h to shift end on a work day);
     //       every per-frame reader of the job building must be classified with its guard installed, else household rows stay in.
-    //   readers (sec. 56.2): guarded from the mark-time record, null-safe skip, page-in first, or reachable only while the lot is
+    //   readers (sec. 74.2): guarded from the mark-time record, null-safe skip, page-in first, or reachable only while the lot is
     //       in by rule. A guard that does not install makes RhHhReadersOk false (fail closed, logged once).
-    //   late page-in: the Sim leaves once the lot is in; the wait is logged and compensated in the late check (sec. 56.3).
+    //   late page-in: the Sim leaves once the lot is in; the wait is logged and compensated in the late check (sec. 74.3).
     public static partial class Fixes
     {
         static bool RhHhOn() { return RhLiveOn() && Instantiator.kCloudedRabbitHoleHousehold; }
@@ -61,7 +61,7 @@ namespace Ts3Fixes
             return found;
         }
 
-        // park (design note sec. 56.5): FixHook masks the owner id of every household-scope career (job, school, quit careers) whose
+        // park (design note sec. 74.5): FixHook masks the owner id of every household-scope career (job, school, quit careers) whose
         // building is out and whose lot is known, then EA's whole load setup runs (tones, level, work-day alarms, career events,
         // OnStartup carpool) and only the building binding is skipped; the id comes back right after, nothing is deferred
         sealed class RhHhMask { public Career C; public ObjectGuid G; }
@@ -139,7 +139,7 @@ namespace Ts3Fixes
         {
             if (o == null || o.OwnerDescription == null || !sRhHhParked.ContainsKey(o.OwnerDescription)) return false;
             Career c = o as Career;
-            return c != null && sRhLoc.GetValue(c) == null;   // the field: the getter hook (sec. 56.10) walks the stack for a parked career
+            return c != null && sRhLoc.GetValue(c) == null;   // the field: the getter hook (sec. 74.10) walks the stack for a parked career
         }
 
         // RhLiveMust, household scope: null = this occupation does not need its lot now
@@ -181,7 +181,7 @@ namespace Ts3Fixes
             return false;
         }
 
-        // on demand (sec. 56.4): a household Sim heads for its job building outside the schedule; the rows that may host it page in
+        // on demand (sec. 74.4): a household Sim heads for its job building outside the schedule; the rows that may host it page in
         // now (synchronous) and the rebind follows in RhTick
         static void RhHhDemand(Occupation o, string why)
         {
@@ -297,7 +297,7 @@ namespace Ts3Fixes
         }
         static int sRhHhGuardHits, sRhHhDemandHits;
 
-        // ---- readers of the job building (docs/370 sec. 56.2, tools/selftest/rhhousehold/readers.tsv) ----
+        // ---- readers of the job building (docs/370 sec. 74.2, tools/selftest/rhhousehold/readers.tsv) ----
         // one row per reader: site, class (G guarded, S skip, P page-in first, W lot in by rule), and for G/S/P the hook that
         // installs it. A row whose hook does not install, or any F row, keeps household rows in (fail closed, logged once).
         delegate bool RhHhInstall();
@@ -328,7 +328,7 @@ namespace Ts3Fixes
         }
 
 
-        // ---- guards (sec. 56.2, built 2026-12-05) ----
+        // ---- guards (sec. 74.2, built 2026-12-05) ----
         static bool sHkRepair, sHkFixUp, sHkAssign, sHkCarpool, sHkStart;
         static void RhHhInstallHooks()
         {
@@ -446,14 +446,14 @@ namespace Ts3Fixes
         }
 
         // Career.StartWorking: a Sim that waited for its lot (logged in RhHhAfterRebind) gets mTimeStartedWork moved back by exactly
-        // that wait, so FinishWorking pays the vanilla hours (sec. 56.3)
+        // that wait, so FinishWorking pays the vanilla hours (sec. 74.3)
         public class RhHhStartHook
         {
             public void StartHook() { StartOrig(); RhHhCompensate((Career)(object)this); }
             public void StartOrig() { }
         }
 
-        // ---- work trip entry (sec. 56.6, choke point): Career.CreateWorkInteractionInstance of a parked career returns a stand-in on
+        // ---- work trip entry (sec. 74.6, choke point): Career.CreateWorkInteractionInstance of a parked career returns a stand-in on
         // the Sim ("wait for job lot"): the lot pages in now, the stand-in waits (frames) until RhTick has bound the job once the
         // lot's objects finished setup (sCbChecks Replayed + RhLiveReady), then runs EA's own work interaction as its continuation.
         // Callers: go-to-work alarm, HUD Go to Work / School (via CreateWorkOrCarpool / GetInteractionToTakeSimToWork), carpool and
@@ -535,7 +535,7 @@ namespace Ts3Fixes
 
             public override bool Test()
             {
-                RhHhCarDef cd = InteractionDefinition as RhHhCarDef;   // car menu pick: the job rides on the definition (sec. 56.10)
+                RhHhCarDef cd = InteractionDefinition as RhHhCarDef;   // car menu pick: the job rides on the definition (sec. 74.10)
                 if (Job == null && cd != null) Job = cd.Job;
                 return base.Test() && (Job == null || !RhHhParkedOcc(Job) || RhHhVanillaTest(Actor, Job, Autonomous));
             }
@@ -612,7 +612,7 @@ namespace Ts3Fixes
         }
         static readonly Dictionary<SimDescription, double> sRhHhComp = new Dictionary<SimDescription, double>();   // compensated this shift
 
-        // re-cloud (sec. 55.4 / 56): a household worker whose window is shut parks instead of refusing the re-cloud
+        // re-cloud (sec. 68.4 / 74): a household worker whose window is shut parks instead of refusing the re-cloud
         static bool RhHhCanPark(SimDescription d, Career c)
         {
             if (!RhHhOn() || !sRhHhReadersOk || c == null || d == null || RhHhNoPark(c)) return false;
@@ -648,7 +648,7 @@ namespace Ts3Fixes
             if (c == d.CareerManager.Occupation) h.Job = c; else h.School = c;
         }
 
-        // ---- fourth pass (sec. 56.8): interaction-run readers wait inline, beeper catch narrowed, map view, performance credit ----
+        // ---- fourth pass (sec. 74.8): interaction-run readers wait inline, beeper catch narrowed, map view, performance credit ----
         static bool sHkTele, sHkRoutine, sHkFilm, sHkPhone, sHkCarpoolDbg, sHkBeg, sRhHhMapSub;
         static Type RhHhType(string name) { try { return Type.GetType(name); } catch (Exception) { return null; } }
 
@@ -744,7 +744,7 @@ namespace Ts3Fixes
         }
 
         // map view opens: the household's parked job / school lots page in so the work map tags point at their buildings (default
-        // until Rodney decides on a record stand-in, sec. 56.8); the tag is back once RhTick has rebound the job (a few frames)
+        // until Rodney decides on a record stand-in, sec. 74.8); the tag is back once RhTick has rebound the job (a few frames)
         static void RhHhOnMapView(bool enabled)
         {
             if (!enabled || !RhHhOn() || sRhHhParked.Count == 0 || RhHhMapTagsC()) return;
@@ -785,7 +785,7 @@ namespace Ts3Fixes
         }
         static bool RhHhQueueOk(Career c) { Sim s = c.OwnerDescription == null ? null : c.OwnerDescription.CreatedSim; return s != null && s.InteractionQueue != null; }
 
-        // performance credit (sec. 56.8): a Sim that arrived late because it waited for its lot gets, once, the performance it would
+        // performance credit (sec. 74.8): a Sim that arrived late because it waited for its lot gets, once, the performance it would
         // have earned at work in those minutes: rate per hour (EA's LastPerfChange at the first at-work update) x lost minutes / 60
         static readonly Dictionary<SimDescription, double> sRhHhPerfOwed = new Dictionary<SimDescription, double>();   // lost minutes
         static void RhHhPerfTick(SimDescription d, Career c, double arriveHour)
@@ -804,7 +804,7 @@ namespace Ts3Fixes
             ShortcutLog(l); DiagLine(l);
         }
 
-        // ---- lend (sec. 56.9): a known EA reader of a parked job's building runs with the job bound for the call. The lot pages in
+        // ---- lend (sec. 74.9): a known EA reader of a parked job's building runs with the job bound for the call. The lot pages in
         // first (synchronous: the rabbit hole object exists right after CbPageIn [I]); the career gets the building's own
         // CareerLocation when RabbitHole.OnLoad already made it, else a stand-in location whose Owner is the building (null when the
         // object is not there yet: logged, `rhhh read before init`). The field is restored after the call unless EA changed it
@@ -1024,7 +1024,7 @@ namespace Ts3Fixes
             public bool SchoolOrig(School school) { return false; }
         }
 
-        // ---- sixth pass (sec. 56.10): the generic rabbit-hole readers and the car menu ----
+        // ---- sixth pass (sec. 74.10): the generic rabbit-hole readers and the car menu ----
         // RabbitHoleInteraction<,>.BeforeExitRabbitHoleAndRouteAway and VisitRabbitHoleBase<>.InRabbitHole read only
         // `CareerLoc.Owner == Target` (fake-sick catch, boredom buff) [V]. Our swap does not take generic types, so the hook sits on the
         // callee: Career.get_CareerLoc (virtual, reached by callvirt, never inlined: docs/293). A bound career returns EA's field at

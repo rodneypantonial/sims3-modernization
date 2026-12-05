@@ -10,14 +10,14 @@ using Sims3.SimIFace;
 
 namespace Ts3Fixes
 {
-    // docs/370 sec. 56 kCloudedRabbitHoleDeferredQuery (default off; needs kCloudedRabbitHoleLive): a rabbit-hole query pages in only
-    // what its caller uses, instead of every out rabbit-hole row (sec. 55 (b)).
+    // docs/370 sec. 69 kCloudedRabbitHoleDeferredQuery (default off; needs kCloudedRabbitHoleLive): a rabbit-hole query pages in only
+    // what its caller uses, instead of every out rabbit-hole row (sec. 68 (b)).
     //   records: the mark writes one record per rabbit hole of a proxy row into the skip list (object id, type key, position);
     //       the object id survives a page-in (stream create restores it, docs/51 V-613-1 / V-613-3).
     //   class 1 count: CountGlobalObjects = loaded + records (exact); exists sites (GetObjects, caller in the table) page in one lot
     //       only when nothing loaded matches.
     //   class 3 pick: the hooked pick helpers run the pick on loaded objects + records and page in only the winner's lot.
-    //   class 2 / 4 and every caller not in the table: page in every out row, as sec. 55 (fail closed).
+    //   class 2 / 4 and every caller not in the table: page in every out row, as sec. 68 (fail closed).
     // Records missing, unreadable or incomplete (an out rabbit-hole row with none, an unknown type key) = fail closed.
     // The result is the vanilla result for every caller (household, selected and unknown Sims included): no scope rule needed.
     public static partial class Fixes
@@ -34,7 +34,7 @@ namespace Ts3Fixes
         static void RhqReset() { MtReset(); sRhqPend = null; sRhqRoute = null; sRhqLookups = sRhqLookupUs = 0; sRhqRecs = null; sRhqBad = false; sRhqSites.Clear(); Array.Clear(sRhqClass, 0, sRhqClass.Length); }
 
         // ---- mark: proxy rows with rabbit holes are collected per row (CbMark), the records written once before the list closes ----
-        // sec. 56.4: one record per rabbit hole of the WORLD (not only proxy rows), in the engine's global query order at the mark
+        // sec. 69.4: one record per rabbit hole of the WORLD (not only proxy rows), in the engine's global query order at the mark
         // (Query_GetObjects walks a hash map by id bucket, head-insert per bucket, docs/51 I-370-56d): the record index is the
         // candidate's rank, so a pick can rebuild the marking session's order for loaded and out candidates alike. Records of rows
         // that are not out are skipped at use. A combo piece (created out of world) is recorded under its combo's lot.
@@ -140,7 +140,7 @@ namespace Ts3Fixes
             s[0]++; s[1] += pageins; s[2] = cls;
         }
 
-        // the caller's site, timed (sec. 56.4 item 5: the stack read on each query while rabbit-hole lots are out; rhqstats prints
+        // the caller's site, timed (sec. 69.4 item 5: the stack read on each query while rabbit-hole lots are out; rhqstats prints
         // lookups and total us; if it matters, per-caller hooks set the site instead, as the station hook does)
         static long sRhqLookups, sRhqLookupUs;
         static string RhqCaller()
@@ -211,7 +211,7 @@ namespace Ts3Fixes
         }
 
         // the rows to page in for a query of t (RabbitHoleType g): only rows holding a matching record (exact: no other row adds to
-        // the result); every out rabbit-hole row when the records are unusable (sec. 55). Returns the page-ins.
+        // the result); every out rabbit-hole row when the records are unusable (sec. 68). Returns the page-ins.
         static int RhqNarrow(Type t, RabbitHoleType g, string why)
         {
             List<RhqRec> outs = RhqOut(t, g);
@@ -229,12 +229,12 @@ namespace Ts3Fixes
 
         static void ApplyCloudedRhQuery()
         {
-            // class 1 sites (docs/370 sec. 56.1): the caller only tests "any?" (verified in the decompiled body)
+            // class 1 sites (docs/370 sec. 69.1): the caller only tests "any?" (verified in the decompiled body)
             CloudedRhQueryCore.Site("Sims3.Gameplay.Actors.Sim+GoShopping+Definition.Test", CloudedRhQueryCore.kCount);
             CloudedRhQueryCore.Site("Sims3.Gameplay.Actors.Sim+GoToBookstore+Definition.Test", CloudedRhQueryCore.kCount);
             CloudedRhQueryCore.Site("Sims3.Gameplay.ActorSystems.Pregnancy+TakeToHospital+Definition.Test", CloudedRhQueryCore.kCount);
             CloudedRhQueryCore.Site("Sims3.Gameplay.Careers.AfterschoolActivity.WorldHasSchoolRabbitHole", CloudedRhQueryCore.kCount);
-            // sec. 56.4 pick-one sites: query (or a copy), then one RandomUtil draw over all of it, only the drawn slot read, no RNG
+            // sec. 69.4 pick-one sites: query (or a copy), then one RandomUtil draw over all of it, only the drawn slot read, no RNG
             // draw and no other rabbit-hole query between (verified in each decompiled body)
             foreach (string s in new string[] {
                 "Sims3.Gameplay.Objects.HobbiesSkills.Inventing.DrillHole.TriggerConvictEscape",   // Hideout (freed convict reward)
@@ -343,8 +343,8 @@ namespace Ts3Fixes
             public static RabbitHole ClosestOrig(RabbitHoleType t, Vector3 pos) { return null; }
         }
 
-        // ---- sec. 56.4 pick-one sites (kPad): the caller takes the query (or a copy) and draws once with RandomUtil.GetInt(0, n - 1)
-        // (none for n == 1), reading only the drawn slot [verified per site, docs/370 sec. 56.4]. The answer has the vanilla length n
+        // ---- sec. 69.4 pick-one sites (kPad): the caller takes the query (or a copy) and draws once with RandomUtil.GetInt(0, n - 1)
+        // (none for n == 1), reading only the drawn slot [verified per site, docs/370 sec. 69.4]. The answer has the vanilla length n
         // (loaded + out candidates in the mark's query order); the draw is peeked (script RNG saved, the caller's own GetInt, the
         // winner's lot paged in, RNG put back: the page-in's own draws are undone too), and every slot holds the winner, so the
         // caller's real draw lands on it whatever slot it picks. kPadDraw (result unused): loaded objects in their slots, nulls for
@@ -393,7 +393,7 @@ namespace Ts3Fixes
             bool held;
             try { held = sRhqRngType == 1 && CloudedNative.Rng(1) == 1; }
             catch (Exception) { sRhqRngType = 0; held = false; }   // native without the Rng IC
-            if (!held) return draw ? null : RhqLiveOf(c[0], t);   // one out candidate: no draw to keep, the page-in's own draws stay (as sec. 55)
+            if (!held) return draw ? null : RhqLiveOf(c[0], t);   // one out candidate: no draw to keep, the page-in's own draws stay (as sec. 68)
             try { return RhqLiveOf(c[draw ? Sims3.Gameplay.Core.RandomUtil.GetInt(0, c.Count - 1) : 0], t); }
             finally { CloudedNative.Rng(2); }
         }
@@ -459,7 +459,7 @@ namespace Ts3Fixes
             return l;
         }
 
-        // ---- sec. 56.4 route station lookup (SimRoutingComponent.CheckAndUpdateRouteForStations, every route plan with subway /
+        // ---- sec. 69.4 route station lookup (SimRoutingComponent.CheckAndUpdateRouteForStations, every route plan with subway /
         // hover-train planning): the caller hook names the route (no stack read); the query answers from loaded stations +
         // records. Out stations that win neither end stay out (they lose EA's loop); an out winner pages in only when the body
         // then builds the station route (the Sim boards there); when the body would return anyway, the answer is empty (it

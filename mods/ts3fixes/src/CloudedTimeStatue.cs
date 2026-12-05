@@ -16,7 +16,7 @@ using Queries = Sims3.Gameplay.Queries;
 
 namespace Ts3Fixes
 {
-    // docs/370 §61 kCloudedTimeStatue (default off; needs kCloudedBorn + kCloudedWorldTypes). Rules in CloudedTimeStatueCore.cs.
+    // docs/370 §72 kCloudedTimeStatue (default off; needs kCloudedBorn + kCloudedWorldTypes). Rules in CloudedTimeStatueCore.cs.
     // Lifts the time-statue pin of the future-world mark:
     // - mark: the statue's type goes into the lot's row (ext bits 8-12); pin kept on a pick lot or when a household, selected or
     //   unknown-scope Sim uses the statue;

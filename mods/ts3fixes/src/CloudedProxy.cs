@@ -36,7 +36,7 @@ namespace Ts3Fixes
                 else if (p == "resident vehicle") { if (!UdOn() || !CbProxyVehOk(lot)) return 0; rec |= CloudedReaderProxyCore.kPxVehicle; }
                 else return 0;   // BuildableShell: record + reader hooks not built yet (docs/370 sec. 52.5)
             }
-            if ((rec & CloudedReaderProxyCore.kPxRabbitHole) != 0 && Instantiator.kCloudedRabbitHoleLive)   // docs/370 sec. 55: career map
+            if ((rec & CloudedReaderProxyCore.kPxRabbitHole) != 0 && Instantiator.kCloudedRabbitHoleLive)   // docs/370 sec. 68: career map
                 rec |= RhLiveMapBits(lot, (rec & CloudedReaderProxyCore.kPxRoleGiver) == 0);
             return rec;
         }
@@ -95,7 +95,7 @@ namespace Ts3Fixes
             uint fl = CbRow(id);
             if ((fl & CloudedReaderProxyCore.kFlagProxy) == 0) return CloudedCore.kCloudable;
             string why = null;
-            if ((fl & CloudedReaderProxyCore.kPxRabbitHole) != 0) { why = RhLiveMust(fl); if (why == null) sRhAnyOut = true; }   // off: live start (readers unbounded); on: docs/370 sec. 55
+            if ((fl & CloudedReaderProxyCore.kPxRabbitHole) != 0) { why = RhLiveMust(fl); if (why == null) sRhAnyOut = true; }   // off: live start (readers unbounded); on: docs/370 sec. 68
             if (why == null && (fl & CloudedReaderProxyCore.kPxRoleGiver) != 0 && CloudedReaderProxyCore.Due(SimClock.HoursPassedOfDay,
                 CloudedReaderProxyCore.WindowStart(fl), CloudedReaderProxyCore.WindowEnd(fl), CloudedReaderProxyCore.kRoleLeadMinutes)) why = "role window";
             else if (why == null && (fl & CloudedReaderProxyCore.kPxVehicle) != 0 && CbResidentIn(lot)) why = "resident instantiated";
@@ -163,7 +163,7 @@ namespace Ts3Fixes
             if (sRhHeld.Count == 0) return;
             long now = CbNowUs();
             if (sRhSince == 0) sRhSince = now;
-            bool live = RhLiveOn();   // docs/370 sec. 55: per Sim once its own buildings are in; no ceiling drop
+            bool live = RhLiveOn();   // docs/370 sec. 68: per Sim once its own buildings are in; no ceiling drop
             bool ceiling = !live && now - sRhSince > kRhCeilingUs;
             if (!ceiling && !sCbChecks.TrueForAll(c => c.Replayed)) return;
             if (!live && !ceiling && CbRhOut()) return;
@@ -179,7 +179,7 @@ namespace Ts3Fixes
                 {
                     CareerManager cm = d.CareerManager;
                     if (cm == null) continue;
-                    if (sRhHhParked.ContainsKey(d) && RhHhBind(d)) { RhHhAfterRebind(d); ok++; continue; }   // docs/370 sec. 56: EA's bind step only
+                    if (sRhHhParked.ContainsKey(d) && RhHhBind(d)) { RhHhAfterRebind(d); ok++; continue; }   // docs/370 sec. 74: EA's bind step only
                     if (h.Job != null && sRhJob.GetValue(cm) == null) sRhJob.SetValue(cm, h.Job);
                     if (h.School != null && sRhSchool.GetValue(cm) == null) sRhSchool.SetValue(cm, h.School);
                     sRhRebind = true;
@@ -227,7 +227,7 @@ namespace Ts3Fixes
             if (o == null) return "-";
             Career c = o as Career;
             GameObject owner = c != null && c.CareerLoc != null ? c.CareerLoc.Owner as GameObject : null;
-            ObjectGuid og = owner != null ? owner.ObjectId : c != null && c.CareerLoc == null ? (ObjectGuid)sRhOwner.GetValue(c) : ObjectGuid.InvalidObjectGuid;   // docs/370 sec. 56: a parked job reads its kept owner id
+            ObjectGuid og = owner != null ? owner.ObjectId : c != null && c.CareerLoc == null ? (ObjectGuid)sRhOwner.GetValue(c) : ObjectGuid.InvalidObjectGuid;   // docs/370 sec. 74: a parked job reads its kept owner id
             return o.Guid + ":" + o.CareerLevel + "@" + (og == ObjectGuid.InvalidObjectGuid ? "none" : og.Value.ToString("X"));
         }
 
@@ -244,7 +244,7 @@ namespace Ts3Fixes
                     sCbChecked = false;   // the hook runs during world load, before CbWorldLoaded re-reads native's state
                     if (!sRhRebind && CbCount() > 0 && CbRhOut())
                     {
-                        masked = RhHhMaskAll(cm);   // docs/370 sec. 56: household scope keeps EA's setup, only the bind is skipped (no-op when off)
+                        masked = RhHhMaskAll(cm);   // docs/370 sec. 74: household scope keeps EA's setup, only the bind is skipped (no-op when off)
                         job = RhTake(cm, sRhJob); school = RhTake(cm, sRhSchool);
                         Occupation o = job ?? school;
                         d = o == null ? null : o.OwnerDescription;

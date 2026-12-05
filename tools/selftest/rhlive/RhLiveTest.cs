@@ -1,7 +1,7 @@
 using System;
 using Ts3Fixes;
 
-// docs/370 sec. 55: offline checks of CloudedRhLiveCore (kCloudedRabbitHoleLive rules)
+// docs/370 sec. 68: offline checks of CloudedRhLiveCore (kCloudedRabbitHoleLive rules)
 static class RhLiveTest
 {
     static int sFails;

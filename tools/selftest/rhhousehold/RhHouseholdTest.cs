@@ -1,7 +1,7 @@
 using System;
 using Ts3Fixes;
 
-// docs/370 sec. 56: offline checks of CloudedRhHouseholdCore (kCloudedRabbitHoleHousehold rules)
+// docs/370 sec. 74: offline checks of CloudedRhHouseholdCore (kCloudedRabbitHoleHousehold rules)
 static class RhHouseholdTest
 {
     static int sFails;
@@ -81,7 +81,7 @@ static class RhHouseholdTest
         Check(!CloudedRhHouseholdCore.ReadersOk("", new bool[0]), "empty table: not ok");
         Check(!CloudedRhHouseholdCore.ReadersOk("GS", new bool[] { true }), "length mismatch: not ok");
 
-        // performance credit (sec. 56.8): only the minutes after the shift start that our wait cost, never more than the wait
+        // performance credit (sec. 74.8): only the minutes after the shift start that our wait cost, never more than the wait
         Check(CloudedRhHouseholdCore.LostWorkMinutes(9.5, 9, 45) == 30, "arrive 9:30 after a 45 min wait: 30 min lost");
         Check(CloudedRhHouseholdCore.LostWorkMinutes(9.5, 9, 10) == 10, "arrive 9:30 after a 10 min wait: 10 min lost");
         Check(CloudedRhHouseholdCore.LostWorkMinutes(8.9, 9, 45) == 0, "arrive before the start: nothing lost");

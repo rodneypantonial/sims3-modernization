@@ -129,7 +129,7 @@ namespace Ts3Fixes
                 }
                 foreach (object t in hit) am.RemoveAlarm((AlarmHandle)hF.GetValue(t));   // after every copy: one handle may hold several timers
             }
-            // born cemeteries: a held urn's dead Sim stays served by the §58.9 lookups until the urn is bound (duplicate guard as §60.6)
+            // born cemeteries: a held urn's dead Sim stays served by the §65.9 lookups until the urn is bound (duplicate guard as §71.6)
             if (BuOn())
             {
                 Dictionary<ulong, bool> live = new Dictionary<ulong, bool>();

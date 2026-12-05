@@ -3,19 +3,19 @@ using System.Collections.Generic;
 
 namespace Ts3Fixes
 {
-    // docs/370 sec. 56 kCloudedRabbitHoleDeferredQuery (default off, needs kCloudedRabbitHoleLive): a rabbit-hole query pages in only
+    // docs/370 sec. 69 kCloudedRabbitHoleDeferredQuery (default off, needs kCloudedRabbitHoleLive): a rabbit-hole query pages in only
     // what its caller uses. Pure rules (offline self-test tools/selftest/rhquery). Game code: CloudedRhQuery.cs.
     public static class CloudedRhQueryCore
     {
-        // what a reader site uses from a rabbit-hole query result (docs/370 sec. 56.1)
+        // what a reader site uses from a rabbit-hole query result (docs/370 sec. 69.1)
         public const int kUnknown = 0;   // not classified: page in every out row (rh-live behaviour, fail closed)
         public const int kCount = 1;     // count / exists only: answered from the records, or one lot when nothing loaded matches
         public const int kServe = 2;     // type / position / lot only: not built as a stand-in yet (fails closed like kUnknown)
         public const int kPick = 3;      // picks one, then uses it: the pick runs on loaded objects + records, only the winner pages in
         public const int kAll = 4;       // iterates all and touches each: every out row (exact needs it)
-        public const int kPad = 5;       // sec. 56.4 picks one at random, no filter: padded answer, only the winner's lot pages in
-        public const int kPadDraw = 6;   // sec. 56.4 one draw whose result is unused: padded with nulls, no page-in
-        public const int kStation = 7;   // sec. 56.4 route station lookup (its own caller hook)
+        public const int kPad = 5;       // sec. 69.4 picks one at random, no filter: padded answer, only the winner's lot pages in
+        public const int kPadDraw = 6;   // sec. 69.4 one draw whose result is unused: padded with nulls, no page-in
+        public const int kStation = 7;   // sec. 69.4 route station lookup (its own caller hook)
         public const int kClasses = 8;
 
         // stable type key of a record (FNV-1a of the full type name; the record survives across sessions in the skip list)
@@ -47,7 +47,7 @@ namespace Ts3Fixes
             return draw < 0 ? 0 : draw >= n ? n - 1 : draw;
         }
 
-        // sec. 56.4 pick order: the candidates sorted by rank (record index = the mark's global query order); null = a duplicate
+        // sec. 69.4 pick order: the candidates sorted by rank (record index = the mark's global query order); null = a duplicate
         // rank (cannot order: fall back)
         public static int[] OrderByRank(int[] ranks)
         {

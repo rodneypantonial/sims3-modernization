@@ -2,7 +2,7 @@ using System;
 
 namespace Ts3Fixes
 {
-    // docs/370 sec. 55 kCloudedRabbitHoleLive (default off, needs kCloudedRabbitHoleHold): rabbit-hole lots stay clouded in live mode.
+    // docs/370 sec. 68 kCloudedRabbitHoleLive (default off, needs kCloudedRabbitHoleHold): rabbit-hole lots stay clouded in live mode.
     // Pure rules (offline self-test tools/selftest/rhlive). Game code: CloudedRabbitHoleLive.cs.
     public static class CloudedRhLiveCore
     {

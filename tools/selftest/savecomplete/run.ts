@@ -1,4 +1,4 @@
-// Offline self-check of clouded save-complete (mods/ts3fixes/src/CloudedSaveAll.cs, docs/370 §54): the pure rules, the game-side
+// Offline self-check of clouded save-complete (mods/ts3fixes/src/CloudedSaveAll.cs, docs/370 §67): the pure rules, the game-side
 // wiring by text, and mutations that must FAIL. Windows (.NET Framework csc).
 //   node tools/selftest/savecomplete/run.ts
 import { execFileSync, CSC } from '../csc-shim.ts';

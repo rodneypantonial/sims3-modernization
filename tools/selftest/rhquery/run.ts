@@ -1,4 +1,4 @@
-// Offline self-check of kCloudedRabbitHoleDeferredQuery (docs/370 sec. 56): CloudedRhQueryCore rules, mutants, and the hook shape
+// Offline self-check of kCloudedRabbitHoleDeferredQuery (docs/370 sec. 69): CloudedRhQueryCore rules, mutants, and the hook shape
 // of CloudedRhQuery.cs / CloudedRabbitHoleLive.cs (the game DLLs are not loadable here, so the hooks are pinned by text).
 //   node tools/selftest/rhquery/run.ts
 import { execFileSync, CSC } from '../csc-shim.ts';
@@ -37,7 +37,7 @@ must(/if \(extra >= 0\) return \(obj \? CountObjOrig\(type\) : CountOrig\(type\)
 must(/if \(\(pxRec & CloudedReaderProxyCore\.kPxRabbitHole\) != 0\) RhRecMark\(lot\);/.test(born), 'mark collects the proxy rows');
 must(/RhRecMarkAll\(\);[^\n]*\n\s*if \(CloudedNative\.Mark\(2, /.test(born), 'records written before the list closes');
 must(/foreach \(RabbitHole rh in Sims3\.Gameplay\.Queries\.GetObjects<RabbitHole>\(\)\)/.test(q), 'records in global query order (rank = index)');
-// sec. 56.4 pick-one sites: RNG put back on every path, vanilla length, fallback when not answerable
+// sec. 69.4 pick-one sites: RNG put back on every path, vanilla length, fallback when not answerable
 must(/try \{ return RhqLiveOf\(c\[draw \? Sims3\.Gameplay\.Core\.RandomUtil\.GetInt\(0, c\.Count - 1\) : 0\], t\); \}\s*finally \{ CloudedNative\.Rng\(2\); \}/.test(q), 'peek draw = the caller GetInt(0, n - 1), RNG restored');
 must(/if \(!draw && !\(c\[0\] is RhqRec\)\) return c\[0\];/.test(q), 'one candidate: no draw (EA returns [0])');
 must(/Array a = Array\.CreateInstance\(t, c\.Count\);/.test(q), 'padded answer keeps the vanilla length');

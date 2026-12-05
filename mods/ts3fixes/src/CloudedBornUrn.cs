@@ -14,16 +14,16 @@ using Sims3.SimIFace;
 
 namespace Ts3Fixes
 {
-    // Born cemeteries (docs/370 §60.4, switch kCloudedBornUrns, default off, needs kCloudedStableIds + cloudedborn).
+    // Born cemeteries (docs/370 §71.4, switch kCloudedBornUrns, default off, needs kCloudedStableIds + cloudedborn).
     // EA builds every world-file urn's script half (its dead Sim's description, relationships, family tree) at each world load,
     // whether or not the urn's native object is created, and registers it by guid (Gameflow.ObjectGroupLoaded). On a born lot the
     // native urn is skipped, so EA registers the logic script-only under the guid (0xD77920 [verified], I-660-60a closed): that
     // registration would refuse the proxy of the urn the lot's page-in creates. So:
-    //  - mark: an urn stops pinning its lot when the §58.9 rules would release it (no inventory, no claim, no ghost out, no haunt,
+    //  - mark: an urn stops pinning its lot when the §65.9 rules would release it (no inventory, no claim, no ghost out, no haunt,
     //    no travel) and its description is dead with no household and no live Sim (BornDescPlayer); anything else keeps the pin;
     //  - born world load (CbWorldLoaded): every urn logic of a script object group whose guid has no native object (Objects.IsValid,
     //    native map only [verified 0x7449C0]) or is a born lot's mark id is parked: ghost alarm removed (field kept), description
-    //    held and served by the §58.9 lookups (one per dead Sim id), logic detached from its group and its script-only proxy
+    //    held and served by the §65.9 lookups (one per dead Sim id), logic detached from its group and its script-only proxy
     //    destroyed (removed at the next script tick [verified 0xD745A0 / 0xD80BC0]);
     //  - page-in (CiUrnsReattach): the urn the page-in made under that guid gets the parked logic's persisted value fields and
     //    description, EA's OnLoad step, the ghost alarm when the world file had one, its material;

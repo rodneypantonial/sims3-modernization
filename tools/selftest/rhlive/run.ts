@@ -1,4 +1,4 @@
-// Offline self-check of kCloudedRabbitHoleLive (docs/370 sec. 55): CloudedRhLiveCore rules, mutants, and the hook shape of
+// Offline self-check of kCloudedRabbitHoleLive (docs/370 sec. 68): CloudedRhLiveCore rules, mutants, and the hook shape of
 // CloudedRabbitHoleLive.cs / CloudedProxy.cs (the game DLLs are not loadable here, so the choke points are pinned by text).
 //   node tools/selftest/rhlive/run.ts
 import { execFileSync, CSC } from '../csc-shim.ts';

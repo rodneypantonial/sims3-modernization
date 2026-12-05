@@ -3,7 +3,7 @@ using System.Collections.Generic;
 
 namespace Ts3Fixes
 {
-    // Clouded objects keep stable ids, one central reattach list (docs/370 §58, switch kCloudedStableIds, default off).
+    // Clouded objects keep stable ids, one central reattach list (docs/370 §65, switch kCloudedStableIds, default off).
     // Game-independent part: the holder catalogue, the page-out plan (fail closed on an unknown holder), the reattach pass and
     // the id comparison. Game side: CloudedIdentity.cs. Self-check: tools/selftest/cloudedidentity.
     //
@@ -134,7 +134,7 @@ namespace Ts3Fixes
         }
 
         // order-free fingerprint of a lot's ids (log only)
-        // ---- collision fallback (docs/370 §58.3): a page-in object whose saved id a live object elsewhere already holds ----
+        // ---- collision fallback (docs/370 §65.3): a page-in object whose saved id a live object elsewhere already holds ----
         // A missing reference id that is held elsewhere is a collision; the object came back under a fresh id (native remap) and
         // pairs with an unexplained new id of the same class. Returns old -> new pairs; unpairable collisions go to lost.
         public delegate bool IdHeld(ulong id);
@@ -175,7 +175,7 @@ namespace Ts3Fixes
             return "identity: collision remap old=0x" + oldId.ToString("X16") + " new=0x" + newId.ToString("X16") + " holders=" + holders;
         }
 
-        // ---- urnstones (docs/370 §58.7) ----
+        // ---- urnstones (docs/370 §65.7) ----
         // One urn at page-out. Returns null = release (description held by us, links stubbed), kUrnSkip = stays live (an urn in a
         // Sim or mausoleum inventory is kept live by the page set, never paged), else the refusal for the whole lot.
         public const string kUrnSkip = "skip";
@@ -228,9 +228,9 @@ namespace Ts3Fixes
             return playerCheck;
         }
 
-        // ---- born cemeteries (docs/370 §60.4, kCloudedBornUrns) ----
+        // ---- born cemeteries (docs/370 §71.4, kCloudedBornUrns) ----
         // Mark: a dead description with no household and no live Sim can never be a household or selected Sim, and a born urn only
-        // holds it unchanged (served by the §58.9 lookups) until its lot pages in, so it is known non-player even before a household
+        // holds it unchanged (served by the §65.9 lookups) until its lot pages in, so it is known non-player even before a household
         // is active. Any other shape: DeadDescPlayer (unknown = household, refused).
         public static bool BornDescPlayer(bool activeKnown, bool isDead, bool hasHousehold, bool hasCreatedSim, bool playerCheck)
         {

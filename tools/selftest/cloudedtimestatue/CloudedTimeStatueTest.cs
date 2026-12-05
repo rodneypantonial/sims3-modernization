@@ -1,7 +1,7 @@
 using System;
 using Ts3Fixes;
 
-// Self-check of the clouded time-statue hold (mods/ts3fixes/src/CloudedTimeStatueCore.cs, docs/370 §61).
+// Self-check of the clouded time-statue hold (mods/ts3fixes/src/CloudedTimeStatueCore.cs, docs/370 §72).
 // A small model of one statue (EA's BuildStatue as read in the 1.67 scripts: create when no task pending and another Sim, else
 // re-add the proxy interaction) runs vanilla and clouded sequences; the end states must be equal.
 static class CloudedTimeStatueTest

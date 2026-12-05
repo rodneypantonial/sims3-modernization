@@ -12,8 +12,8 @@ using Sims3.SimIFace;
 
 namespace Ts3Fixes
 {
-    // docs/370 sec. 55 kCloudedRabbitHoleLive (default off; needs kCloudedRabbitHoleHold): rabbit-hole lots stay clouded in live mode.
-    // Every reader of a rabbit hole reaches it through one of these choke points [verified static, docs/370 sec. 55.1]:
+    // docs/370 sec. 68 kCloudedRabbitHoleLive (default off; needs kCloudedRabbitHoleHold): rabbit-hole lots stay clouded in live mode.
+    // Every reader of a rabbit hole reaches it through one of these choke points [verified static, docs/370 sec. 68.1]:
     //   (a) job binding: CareerManager.OnLoadFixup holds a job / school whose rabbit hole is out (CloudedProxy.cs), and re-cloud
     //       detaches the NPC jobs of a lot before its objects go (RhRecloudDetach); the job is rebound by EA's own fixup once the
     //       building is back. A held Sim looks employed to story progression (GetJob.SimSearchContext.IsValid).
@@ -36,7 +36,7 @@ namespace Ts3Fixes
             Patch(typeof(Sims3.SimIFace.Queries), "GetObjects", new Type[] { typeof(Type) }, typeof(RhLiveQueryHook), "GetObjectsHook", "GetObjectsOrig");
             Patch(typeof(Sims3.SimIFace.Queries), "CountGlobalObjects", new Type[] { typeof(Type) }, typeof(RhLiveQueryHook), "CountHook", "CountOrig");
             if (Instantiator.kCloudedMapTags) ApplyCloudedMapTags();   // docs/370 sec. 62 (CloudedMapTag.cs): map tags of out rabbit holes served from records
-            ApplyCloudedRhQuery();   // docs/370 sec. 56: CountObjects(Type) (also pages in with the deferred switch off) + the H3 / H4 helper hooks
+            ApplyCloudedRhQuery();   // docs/370 sec. 69: CountObjects(Type) (also pages in with the deferred switch off) + the H3 / H4 helper hooks
             Patch(typeof(Career), "get_Locations", typeof(RhLiveLocHook), "LocHook", "LocOrig");
             Type gj = typeof(Career).Assembly.GetType("Sims3.Gameplay.StoryProgression.GetJob");
             Type ctx = gj == null ? null : gj.GetNestedType("SimSearchContext", BindingFlags.Public | BindingFlags.NonPublic);
@@ -92,7 +92,7 @@ namespace Ts3Fixes
                     foreach (Occupation o in new Occupation[] { kv.Value.Job, kv.Value.School })
                     {
                         if (o == null || !CloudedRhLiveCore.MayHost(flags, (ulong)o.Guid)) continue;
-                        if (RhScope(kv.Key) != CloudedRhLiveCore.kUnseen) { string hw = RhHhMust(kv.Key, o); if (hw != null) return hw; continue; }   // docs/370 sec. 56
+                        if (RhScope(kv.Key) != CloudedRhLiveCore.kUnseen) { string hw = RhHhMust(kv.Key, o); if (hw != null) return hw; continue; }   // docs/370 sec. 74
                         if (RhOccDue(kv.Key, o)) return "rabbit hole commute";
                     }
                 return null;
@@ -172,10 +172,10 @@ namespace Ts3Fixes
             public static Array GetObjectsHook(Type type)
             {
                 if (sMtReset != null && type == typeof(Shell)) sMtAfterShell = true;   // docs/370 sec. 62.7: Reset's shell query ran (its lot loop follows)
-                if (tRhqPass) return GetObjectsOrig(type);   // inside a sec. 56 helper hook: it paged what it needs
-                if (RhqOn() && sRhAnyOut && !sRhPaging && !OnWorker() && RhType(type))   // docs/370 sec. 56 (CloudedRhQuery.cs)
+                if (tRhqPass) return GetObjectsOrig(type);   // inside a sec. 69 helper hook: it paged what it needs
+                if (RhqOn() && sRhAnyOut && !sRhPaging && !OnWorker() && RhType(type))   // docs/370 sec. 69 (CloudedRhQuery.cs)
                 {
-                    if (sRhqRoute != null && type == typeof(Sims3.Gameplay.Interfaces.IStation))   // sec. 56.4 route station lookup
+                    if (sRhqRoute != null && type == typeof(Sims3.Gameplay.Interfaces.IStation))   // sec. 69.4 route station lookup
                     {
                         int sp; Array sa = RhqStations(type, out sp);
                         if (sa != null) { RhqNote(CloudedRhQueryCore.kStation, "route stations", sp); return sa; }
@@ -185,7 +185,7 @@ namespace Ts3Fixes
                     tRhqPass = true;
                     try
                     {
-                        Array pad = RhqPadObjects(type, site, cls);   // sec. 56.4 pick-one sites: padded answer, only the winner's lot pages in
+                        Array pad = RhqPadObjects(type, site, cls);   // sec. 69.4 pick-one sites: padded answer, only the winner's lot pages in
                         if (pad != null) return pad;
                     }
                     finally { tRhqPass = false; }
@@ -196,13 +196,13 @@ namespace Ts3Fixes
                 RhQuery(type); return GetObjectsOrig(type);
             }
             public static Array GetObjectsOrig(Type type) { return null; }
-            // SimIFace.Queries.CountObjects(Type): the path of Queries.CountObjects<T>() (18 rabbit-hole sites; sec. 56.1)
+            // SimIFace.Queries.CountObjects(Type): the path of Queries.CountObjects<T>() (18 rabbit-hole sites; sec. 69.1)
             public static uint CountObjHook(Type type) { return RhCount(type, true); }
             public static uint CountObjOrig(Type type) { return 0; }
             public static uint CountHook(Type type) { return RhCount(type, false); }
             static uint RhCount(Type type, bool obj)
             {
-                if (RhqOn() && sRhAnyOut && !sRhPaging && !OnWorker() && RhType(type))   // docs/370 sec. 56: loaded + records, no page-in
+                if (RhqOn() && sRhAnyOut && !sRhPaging && !OnWorker() && RhType(type))   // docs/370 sec. 69: loaded + records, no page-in
                 {
                     int extra = RhqCount(type);
                     if (extra >= 0) return (obj ? CountObjOrig(type) : CountOrig(type)) + (uint)extra;
@@ -264,7 +264,7 @@ namespace Ts3Fixes
             return (h.Job == null || RhReady(h.Job)) && (h.School == null || RhReady(h.School));
         }
 
-        // ---- re-cloud (docs/370 sec. 55.4): call RhRecloudRefusal from the re-cloud object check, RhRecloudDetach right before the
+        // ---- re-cloud (docs/370 sec. 68.4): call RhRecloudRefusal from the re-cloud object check, RhRecloudDetach right before the
         // lot's objects are destroyed. The re-clouded row must carry kFlagProxy | kPxRabbitHole | RhLiveMapBits (RhRecloudRowBits).
         public static string RhRecloudRefusal(Lot lot)
         {
@@ -279,7 +279,7 @@ namespace Ts3Fixes
                     if (rh.CareerLocations != null)
                         foreach (CareerLocation loc in rh.CareerLocations.Values)
                             if (loc != null && loc.Workers != null)
-                                foreach (SimDescription d in loc.Workers) if (RhScope(d) != CloudedRhLiveCore.kUnseen && !RhHhCanPark(d, RhHhCareerAt(d, loc))) hh++;   // docs/370 sec. 56
+                                foreach (SimDescription d in loc.Workers) if (RhScope(d) != CloudedRhLiveCore.kUnseen && !RhHhCanPark(d, RhHhCareerAt(d, loc))) hh++;   // docs/370 sec. 74
                 }
                 return CloudedRhLiveCore.RecloudRefusal(hh, inside, true) ?? MtRecloudRefusal(lot);   // sec. 62: only rabbit-hole tags follow a page-out
             }
@@ -302,7 +302,7 @@ namespace Ts3Fixes
                             {
                                 CareerManager cm = d == null ? null : d.CareerManager;
                                 if (cm == null) continue;
-                                if (RhScope(d) != CloudedRhLiveCore.kUnseen) { RhHhDetach(d, loc); continue; }   // docs/370 sec. 56: park, never quit
+                                if (RhScope(d) != CloudedRhLiveCore.kUnseen) { RhHhDetach(d, loc); continue; }   // docs/370 sec. 74: park, never quit
                                 Occupation job = cm.Occupation != null && cm.Occupation.CareerLoc == loc ? cm.Occupation : null;
                                 Occupation school = cm.School != null && cm.School.CareerLoc == loc ? cm.School : null;
                                 if (job == null && school == null) continue;

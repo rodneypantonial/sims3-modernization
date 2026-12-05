@@ -9,7 +9,7 @@
 //        [--desim]   (kCloudedDesimStub: NPC homes no longer refused for their household, §42)
 //        [--apartments]   (needs --desim: apartment lots lose rule 16 and the apartment pins, docs/370 §48)
 //        [--ownables]   (kCloudedOwnables: Vehicle / BikeRack / Crib replayed at page-in, docs/370 §50)
-//        [--tombs] [--festivals]   (kCloudedTombs / kCloudedFestivals: tomb and festival pins lifted, docs/370 §59)
+//        [--tombs] [--festivals]   (kCloudedTombs / kCloudedFestivals: tomb and festival pins lifted, docs/370 §70)
 //        [--reader-proxy]   (kCloudedReaderProxy: served reader pins no longer hold the lot, docs/370 §52)
 //        [--calib-rules]   (pin rules of the build that recorded the marks fixture: EP-B statics still pins; for the calibration csv)
 //        [--future-replays] [--spawners] [--small-replays]   (kCloudedFutureReplays / kCloudedSpawners / kCloudedSmallReplays, docs/370 §63)
@@ -236,7 +236,7 @@ const dropApt = (kind: string, pins: string[]) => aptLifted(kind) ? pins.filter(
 // (StereoCommunity, BuffetTable, PoolBar, BarProfessional, VelvetRopes, TreasureChestEP10 were still pins), so the scan can be checked against those marks
 export const CALIB = { on: false };
 export const EPB_PINS = ['StereoCommunity', 'BuffetTable', 'PoolBar', 'BarProfessional', 'VelvetRopes', 'TreasureChestEP10'];
-// --tombs / --festivals (kCloudedTombs / kCloudedFestivals, docs/370 §59): CloudedCore.SpecialLifted; tombs also lift rule 16 on a lot
+// --tombs / --festivals (kCloudedTombs / kCloudedFestivals, docs/370 §70): CloudedCore.SpecialLifted; tombs also lift rule 16 on a lot
 // that is not an apartment (CloudedCore.TombRuleLifted)
 export const SP = { tombs: false, festivals: false };
 export const specialLifted = (key: string) => (SP.tombs && ['TombRoomMarker', 'KeystonePanel', 'TreasureSpawnPoint'].includes(key)) || (SP.festivals && key === 'SeasonalLotMarker');
@@ -627,7 +627,7 @@ export function selfCheck() {
   assert.deepEqual(proxyPins(['rabbit hole', 'Scrap']), ['rabbit hole', 'Scrap']); RP.on = true;
   assert.deepEqual(proxyPins(['rabbit hole', 'role giver', 'resident vehicle', 'BuildableShell', 'Scrap', 'urnstone']), ['BuildableShell', 'Scrap', 'urnstone']); RP.on = false;
   assert.equal(pinLifted('StereoCommunity', true, true), true); CALIB.on = true; assert.equal(pinLifted('StereoCommunity', true, true), false); assert.equal(pinLifted('TV', true, true), true); CALIB.on = false;
-  // --tombs / --festivals: each lifts only its own keys, only with its flag (§59)
+  // --tombs / --festivals: each lifts only its own keys, only with its flag (§70)
   assert.equal(pinLifted('TombRoomMarker', true, true), false); assert.equal(specialLifted('SeasonalLotMarker'), false); SP.tombs = true;
   assert.equal(pinLifted('KeystonePanel', true, true), true); assert.equal(specialLifted('SeasonalLotMarker'), false); SP.tombs = false; SP.festivals = true;
   assert.equal(specialLifted('SeasonalLotMarker'), true); assert.equal(specialLifted('TreasureSpawnPoint'), false); SP.festivals = false;

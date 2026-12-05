@@ -51,7 +51,7 @@ static class CloudedCensusTest
         Check(C(new[] { EA("TombRoomMarker") }).Pins && C(new[] { EA("ShellX"), EA("BuildableShell"), EA("ShellWithDoor") }).Pins, "ownables on: tomb marker and buildable shell still pin");
         Check(CloudedCore.ClassifyHooks(new[] { EA("Crib") }, new string[0], false, true, true).Pins, "ownables on, not the mark (lifts=false): crib pins");
         CloudedCore.OwnablesLift = false;
-        // docs/370 §59: special lot kinds, each lifted by its own bit, only at the mark (lifts=true)
+        // docs/370 §70: special lot kinds, each lifted by its own bit, only at the mark (lifts=true)
         {
             CloudedCore.LotFacts tf = Clear(); tf.TombOrShell = 1; tf.ApartmentUnit = 0;
             Check(C(new[] { EA("TombRoomMarker") }).Pins && C(new[] { EA("SeasonalLotMarker") }).Pins && CloudedCore.Decide(tf) == CloudedCore.kTombOrShell, "§59 off: tomb and festival pins, rule 16");
@@ -603,7 +603,7 @@ static class CloudedCensusTest
         CatchUp();
         Hooks();
         CreateDetect();
-        // re-cloud on demand (docs/370 §36): every never-re-cloud fact refuses at yes and at unknown; pins and residential do not
+        // re-cloud on demand (docs/370 §75): every never-re-cloud fact refuses at yes and at unknown; pins and residential do not
         CloudedCore.LotFacts rc = RcClear();
         Check(CloudedCore.RecloudDecide(rc) == CloudedCore.kCloudable, "recloud: a clear loaded lot re-clouds");
         Check(CloudedCore.RecloudDecide(null) == CloudedCore.kUnknownFact && CloudedCore.RecloudDecide(new CloudedCore.LotFacts()) == CloudedCore.kUnknownFact, "recloud: no facts refuse");
@@ -625,7 +625,7 @@ static class CloudedCensusTest
         rc = RcClear(); rc.Objects = 0; Check(CloudedCore.RecloudDecide(rc) == CloudedCore.kNoObjects, "recloud: empty lot has nothing to page");
         rc = RcClear(); rc.PinnedObject = "class Mailbox"; rc.Residential = 1; rc.PurchasableVenue = 1; rc.FutureWorld = -1;
         Check(CloudedCore.RecloudDecide(rc) == CloudedCore.kCloudable, "recloud: pins, residential, venue, future world do not refuse (the page is current state)");
-        // R4 (docs/370 §40): an NPC home with no resident in the world (no SimRefers, no SimsOn) is still refused
+        // R4 (docs/370 §66): an NPC home with no resident in the world (no SimRefers, no SimsOn) is still refused
         rc = RcClear(); rc.Occupied = 1; Check(CloudedCore.RecloudDecide(rc) == CloudedCore.kOccupied, "recloud: NPC home, residents not instantiated: refused");
         // D10 (docs/370 §42): with unloaddesim (DesimClear yes) R4 and the Sim rules lift (ClearArea clears the NPC Sims); unknown
         // or no DesimClear keeps R4; household and selected-Sim rules never lift

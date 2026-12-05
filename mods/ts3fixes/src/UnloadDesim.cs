@@ -103,7 +103,7 @@ namespace Ts3Fixes
             // a walker holds until it has left the lot
             int held = 0;
             foreach (UdWalk w in sUdWalks) { try { if (w.Lot == lot && w.S != null && !w.S.HasBeenDestroyed && w.S.LotCurrent == lot) held++; } catch (Exception) { held++; } }
-            foreach (CiGhostWait w in sCiGhosts) { try { if (w.G != null && !w.G.HasBeenDestroyed && w.G.LotCurrent == lot) held++; } catch (Exception) { held++; } }   // §58.11 urn ghosts
+            foreach (CiGhostWait w in sCiGhosts) { try { if (w.G != null && !w.G.HasBeenDestroyed && w.G.LotCurrent == lot) held++; } catch (Exception) { held++; } }   // §65.11 urn ghosts
             if (held > 0) { refs += "desim in flight " + held; return false; }
             return true;
         }
@@ -112,7 +112,7 @@ namespace Ts3Fixes
         static bool UdStart(Sim s, Lot lot)
         {
             foreach (UdWalk x in sUdWalks) if (x.S == s) return true;   // already walking off (the scan repeats each second)
-            if (CiGhostTake(s)) return true;   // docs/370 §58.11: an urn ghost waits until off screen, then EA cancel + fade (no walk-off)
+            if (CiGhostTake(s)) return true;   // docs/370 §65.11: an urn ghost waits until off screen, then EA cancel + fade (no walk-off)
             try { if (s.InteractionQueue != null) s.InteractionQueue.CancelAllInteractions(); } catch (Exception) { }
             UdWalk w = new UdWalk(); w.S = s; w.T0 = CbNowUs(); w.Area = "0x" + lot.LotId.ToString("X16"); w.Lot = lot;
             bool small; try { small = s.SimDescription.ToddlerOrBelow; } catch (Exception) { small = true; }
@@ -170,7 +170,7 @@ namespace Ts3Fixes
         static int UdKeepState(Sim s)
         {
             int n = 0;
-            // an urn ghost (docs/370 §58.11): EA's ReturnToGraveCleanup keeps no inventory for it either (vanilla return path)
+            // an urn ghost (docs/370 §65.11): EA's ReturnToGraveCleanup keeps no inventory for it either (vanilla return path)
             try { if (s.SimDescription.IsGhost && !s.SimDescription.IsPlayableGhost) return 0; } catch (Exception) { }
             try
             {

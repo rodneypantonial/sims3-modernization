@@ -1,4 +1,4 @@
-// Offline self-check of clouded stable ids and the central reattach list (mods/ts3fixes/src/CloudedIdentityCore.cs, docs/370 §58).
+// Offline self-check of clouded stable ids and the central reattach list (mods/ts3fixes/src/CloudedIdentityCore.cs, docs/370 §65).
 // Windows (.NET Framework csc).
 //   node tools/selftest/cloudedidentity/run.ts
 import { execFileSync, CSC } from '../csc-shim.ts';
@@ -48,7 +48,7 @@ const need: [string, string, string][] = [
   [src('DisposeSpread.cs'), 'BsSavePageIn();', 'save pages held lots in'],
   [bu, '|| BsOn()) return;', 'urns ride the generic path'],
 ];
-// ghost rule (docs/370 §58.11): EA cancel before the shared UnloadDesim fade, no dispose of the description, ghosts start only
+// ghost rule (docs/370 §65.11): EA cancel before the shared UnloadDesim fade, no dispose of the description, ghosts start only
 // after every urn passed, the re-cloud retries any op in flight, the page-in keeps EA's required-idle alarm
 const urn = src('CloudedIdentityUrn.cs'), rc = src('CloudedRecloud.cs');
 need.push(
@@ -59,7 +59,7 @@ need.push(
   [urn, 'sCiGhostAlarm.SetValue(u, u.AddAlarm((float)idle, TimeUnit.Hours, u.CreateAlarmSpawnGhost,', 'page-in re-adds the required-idle alarm'],
   [src('UnloadDesim.cs'), 'if (CiGhostTake(s)) return true;', 'UnloadDesim hands urn ghosts to the ghost rule (no walk-off, no pop)'],
   [src('UnloadDesim.cs'), 'foreach (CiGhostWait w in sCiGhosts)', 'a waiting urn ghost holds its lot'],
-  // §58.8 managed reserve wiring
+  // §65.8 managed reserve wiring
   [born, 'extern int Reserve(int op, uint lo, uint hi);', 'Reserve icall declared'],
   [born, 'CiResWorld(n > 0);', 'reserve cleared + born mark ids at world load'],
   [born, 'CiResWorld(false);', 'reserve cleared at world quit'],

@@ -260,7 +260,7 @@ for (const [name, from, to] of mutants) {
 }
 if (killed !== mutants.length) process.exit(1);
 console.log(`mutations killed ${killed}/${mutants.length}`);
-// docs/370 §40 R4: mutation - RecloudDecide without the Occupied fact (an NPC home whose residents are not instantiated
+// docs/370 §66 R4: mutation - RecloudDecide without the Occupied fact (an NPC home whose residents are not instantiated
 // re-clouds) must FAIL the test above.
 {
   const core = readFileSync(join(ROOT, 'mods', 'ts3fixes', 'src', 'CloudedCore.cs'), 'utf8');

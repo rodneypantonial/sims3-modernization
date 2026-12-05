@@ -1,6 +1,6 @@
 namespace Ts3Fixes
 {
-    // docs/370 §61 kCloudedTimeStatue: pure rules of the time-statue hold (no game types; tools/selftest/cloudedtimestatue compiles it).
+    // docs/370 §72 kCloudedTimeStatue: pure rules of the time-statue hold (no game types; tools/selftest/cloudedtimestatue compiles it).
     // A future-world lot whose only extra pin is a time statue is born with the statue's types in its skip-list row (ext bits 8-12,
     // only on rows without the descendant pick record, whose cost uses those bits). The arrival pass (CauseEffectService.BuildTimeStatues)
     // buffs each record holder from the row; the statue object itself is built at page-in with the holder the pass used.

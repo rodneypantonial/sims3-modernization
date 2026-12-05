@@ -29,7 +29,7 @@ namespace Ts3Fixes
     //   reattach: page-in (any path; swept each step) sets the target back and re-subscribes ObjectDisposed; re-cloud page-out
     //       (RhRecloudDetach) unsubscribes first, so EA's destroy handler does not drop the tag. Any other tag type with a target on
     //       the lot refuses the re-cloud.
-    // Household, selected and unknown Sims: the tags are display; a household job building is never out (sec. 55.3), so its
+    // Household, selected and unknown Sims: the tags are display; a household job building is never out (sec. 68.3), so its
     // work tags are never clouded. Save: MtSaveHook sweeps, then keeps every still-clouded tag out of the write (sec. 62.5).
     public static partial class Fixes
     {

@@ -2,12 +2,12 @@ using System;
 
 namespace Ts3Fixes
 {
-    // docs/370 sec. 56 kCloudedRabbitHoleHousehold (default off, needs kCloudedRabbitHoleLive): the job / school lot of a household,
+    // docs/370 sec. 74 kCloudedRabbitHoleHousehold (default off, needs kCloudedRabbitHoleLive): the job / school lot of a household,
     // selected or unknown-scope Sim may stay clouded between commutes. Pure rules (offline self-test tools/selftest/rhhousehold).
     // Game code: CloudedRabbitHoleHousehold.cs.
     public static class CloudedRhHouseholdCore
     {
-        // earliest commute alarm that reads the job building: the two-hour warning at start - 2 h [verified, docs/370 sec. 55.3];
+        // earliest commute alarm that reads the job building: the two-hour warning at start - 2 h [verified, docs/370 sec. 68.3];
         // the lot must be in before it, plus a page-in margin (a page-in is synchronous, ~0.1-1 s real; the margin covers game
         // speed 3 and a scan pass)
         public const double kAlarmLeadMinutes = 120;
@@ -109,7 +109,7 @@ namespace Ts3Fixes
             return topFrame == null || topFrame == "BeeperEventHandler" || topFrame == "BeepOrig";
         }
 
-        // reader classes (docs/370 sec. 56.2): G guarded from the mark record, S null-safe skip with no visible effect, P page-in
+        // reader classes (docs/370 sec. 74.2): G guarded from the mark record, S null-safe skip with no visible effect, P page-in
         // first, W reachable only while the lot is in by rule (at work, inside, commuting), F unclassified = household lots stay in
         public const char kGuarded = 'G', kSkip = 'S', kPageIn = 'P', kWorkOnly = 'W', kUnclassified = 'F';
 

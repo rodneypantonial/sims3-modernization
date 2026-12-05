@@ -373,8 +373,8 @@ namespace Ts3Fixes
                     key = CloudedCore.OwnableHold(lot.Household != null, owner != null && owner != lot, sCldVehPicks.ContainsKey(g.ObjectId));
                     pin = key;
                 }
-                if (pin == null && sCldLiftWb >= 0) { pin = CbSpecialHold(g, f); if (pin != null) key = pin; }   // docs/370 sec. 59
-                // docs/370 §60.4: a lifted urn still pins unless its dead Sim can be parked and served while born
+                if (pin == null && sCldLiftWb >= 0) { pin = CbSpecialHold(g, f); if (pin != null) key = pin; }   // docs/370 sec. 70
+                // docs/370 §71.4: a lifted urn still pins unless its dead Sim can be parked and served while born
                 if (pin == null && sCldLiftWb >= 0 && CloudedCore.UrnLift && g is IUrnstone) pin = key = BuMarkHold(g);
                 if (pin == null) continue;
                 if (f.PinnedObject == null) f.PinnedObject = pin;

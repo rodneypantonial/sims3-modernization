@@ -16,7 +16,7 @@ using Sims3.SimIFace;
 
 namespace Ts3Fixes
 {
-    // docs/370 sec. 59: special lot kinds under cloudedborn, each behind its own sub-switch (default off). No Sim is touched.
+    // docs/370 sec. 70: special lot kinds under cloudedborn, each behind its own sub-switch (default off). No Sim is touched.
     //   mark: CloudedCore.SpecialLift drops the kind's pins (SpecialLifted / TombRuleLifted); CbSpecialHold keeps a lot whose
     //         objects are read from other lots (named cave / dive-well links, adventure keys) or roll at TravelComplete (tombs).
     //   live: CbSpecialMust pages a born festival lot in at once, a dive / beach lot at once unless its switch is on, a beach
@@ -65,7 +65,7 @@ namespace Ts3Fixes
             string hold = CloudedCore.SpecialHold(tombLot, keyed, treasure, warp);
             Lot lot = g.LotCurrent;
             if (lot == null) return hold;
-            if (keyed && hold == null)   // §59.4: served on demand, the row carries kExtAdvKeys and (§59.5) the keys themselves
+            if (keyed && hold == null)   // §70.4: served on demand, the row carries kExtAdvKeys and (§70.5) the keys themselves
             {
                 List<string> keys = sSpKeyed[g.ObjectId];
                 bool fits = sSpKeyTotal + keys.Count <= CloudedCore.kAdvKeysMax;
@@ -87,7 +87,7 @@ namespace Ts3Fixes
 
         static readonly Dictionary<ulong, List<KeyValuePair<string, ObjectGuid>>> sSpKeyLots = new Dictionary<ulong, List<KeyValuePair<string, ObjectGuid>>>();   // mark: lots born with kExtAdvKeys, their keys
 
-        // §59.5 mark: the row's keys into the skip list (after Mark(1)); a failed key is logged (the hold above keeps the caps)
+        // §70.5 mark: the row's keys into the skip list (after Mark(1)); a failed key is logged (the hold above keeps the caps)
         static void CbSpecialMarkKeys(ulong lotId)
         {
             List<KeyValuePair<string, ObjectGuid>> rec;
@@ -119,7 +119,7 @@ namespace Ts3Fixes
         // CbScan: live rule for a born lot (kCloudable = may stay out)
         static int CbSpecialMust(Lot lot, ulong id)
         {
-            if (CloudedCore.AdvKeysDue(CloudedNative.Expect(Lo(id), Hi(id), 5)))   // §59.4: before EA's opportunities ask
+            if (CloudedCore.AdvKeysDue(CloudedNative.Expect(Lo(id), Hi(id), 5)))   // §70.4: before EA's opportunities ask
             {
                 if (!sSpDueLogged.ContainsKey(id)) { sSpDueLogged[id] = true; CbDiag("cloudedborn: special due lot=0x" + id.ToString("X16") + " kind=advkey"); }
                 return CloudedCore.kPinned;
@@ -151,7 +151,7 @@ namespace Ts3Fixes
             CbTreasureReplay(lot);
         }
 
-        // ---- docs/370 §59.7 tomb treasure rolls (kCloudedTombTreasure, random-equal, Rodney 2026-12-05) ------------------------------
+        // ---- docs/370 §70.7 tomb treasure rolls (kCloudedTombTreasure, random-equal, Rodney 2026-12-05) ------------------------------
         // EA rolls a tomb's chests, treasure components and spawn points on GameStates.TravelComplete (TreasureChest
         // .ResetTreasureChestSettings, TreasureComponent.OnTravelToWorld -> ResetTreasure, TreasureSpawnPoint.OnTravelComplete). A born
         // lot paged in after this world's TravelComplete missed them: the page-in runs the same bodies on this lot's objects (EA's own
@@ -186,7 +186,7 @@ namespace Ts3Fixes
             if (chests + comps + points > 0) CbDiag("cloudedborn: tomb treasure replay lot=0x" + lot.LotId.ToString("X16") + " chests=" + chests + " treasure=" + comps + " spawn=" + points);
         }
 
-        // ---- docs/370 §59.4 adventure keys -------------------------------------------------------------------------------------
+        // ---- docs/370 §70.4 adventure keys -------------------------------------------------------------------------------------
         // EA fills AdventureComponent.AdventureKeys (static key -> ObjectGuid) at world start: every object's own startup adds its
         // key, and with world-builder data (not Isla Paradiso) LoadAdventureKeys rebuilds the table over every object, moving the
         // data keys onto the AdventureComponent. A born lot's objects missed that pass. Page-in: with the row's world-builder flag
@@ -198,7 +198,7 @@ namespace Ts3Fixes
             int before = AdventureComponent.AdventureKeys.Count;
             bool wb = (flags & CloudedCore.kFlagWbData) != 0 && GameUtils.GetCurrentWorld() != WorldName.IslaParadiso && CbLotHasDataKey(lot);
             if (wb) AdventureComponent.LoadAdventureKeys();   // the whole-world rebuild only for a lot that carries a data key
-            string rec = CbAdvKeysLive(lot.LotId);   // §59.5: this lot's records become its live keys; the others are seeded again
+            string rec = CbAdvKeysLive(lot.LotId);   // §70.5: this lot's records become its live keys; the others are seeded again
             if (wb || CloudedCore.AdvKeysDue(ext) || rec != null)
                 CbDiag("cloudedborn: adventure keys lot=0x" + lot.LotId.ToString("X16") + " rebuilt=" + (wb ? "yes" : "no") + " keys " + before + "->" + AdventureComponent.AdventureKeys.Count
                     + (CloudedCore.AdvKeysDue(ext) ? " advkey-row" : "") + (rec ?? ""));
@@ -222,7 +222,7 @@ namespace Ts3Fixes
         // Re-cloud (page-out, not on this branch): call before the lot's objects go. Drops every AdventureKeys entry whose object
         // is on the lot, so EA's readers never get a guid of an object that is gone (NRE paths in Opportunity.CheckRequirement /
         // OpportunityManager.SetupObjectsPreAcceptance). The objects' own startup adds the keys back at the next page-in (ids are
-        // the world-file ids, docs/370 §58.1). Returns the entries dropped.
+        // the world-file ids, docs/370 §65.1). Returns the entries dropped.
         internal static int CloudedAdvKeysDrop(Lot lot)
         {
             if (lot == null) return 0;
@@ -233,14 +233,14 @@ namespace Ts3Fixes
                 if (g != null && g.LotCurrent == lot) drop.Add(e.Key);
             }
             foreach (string k in drop) AdventureComponent.AdventureKeys.Remove(k);
-            foreach (SpKeyRec r in sSpRecs) if (r.Lot == lot.LotId) r.Live = false;   // §59.5: the records stand in again while the lot is out (re-cloud)
+            foreach (SpKeyRec r in sSpRecs) if (r.Lot == lot.LotId) r.Live = false;   // §70.5: the records stand in again while the lot is out (re-cloud)
             if (drop.Count > 0) CbDiag("cloudedborn: adventure keys dropped lot=0x" + lot.LotId.ToString("X16") + " n=" + drop.Count);
             return drop.Count;
         }
 
         // On demand: pre-hooks on EA's AdventureKeys readers page every born adventure-key lot in first (bounded by the rows with
         // kExtAdvKeys; one native load each). shortcut: all keyed rows at once, not the asked key's lot (the hooks do not see the
-        // key); upgrade if a world has many. §59.5: the page-in is synchronous and gives the objects their world-file ids, so the
+        // key); upgrade if a world has many. §70.5: the page-in is synchronous and gives the objects their world-file ids, so the
         // seeded records point at live objects before EA's body reads them (keys-ready=yes). A lot that stays out (page-in failed or
         // backed off) has its records taken out of the table, so EA never gets the guid of an object that is not there.
         static List<ulong> sSpKeyRows; static int sSpKeyEpoch = -1;
@@ -273,9 +273,9 @@ namespace Ts3Fixes
             catch (Exception x) { ShortcutLog("cloudedborn: adventure key ask threw " + x.GetType().Name); }
         }
 
-        // ---- docs/370 §59.5 exact keys: the mark's key -> object list, carried in the skip list ('t' lines) ----------------------
+        // ---- docs/370 §70.5 exact keys: the mark's key -> object list, carried in the skip list ('t' lines) ----------------------
         // World load: every record of a born kExtAdvKeys row goes into AdventureKeys (the mark's entry = the vanilla entry: the mark
-        // load is a vanilla first-visit load and the ids are world-file ids, §58.1). EA's world-start LoadAdventureKeys clears the
+        // load is a vanilla first-visit load and the ids are world-file ids, §65.1). EA's world-start LoadAdventureKeys clears the
         // table: seeded again after StartupComplete and at every hooked reader. The lot's page-in replay turns its records live (the
         // objects' own startup finds the key present: no duplicate); a live record is never touched again until a re-cloud drop.
         sealed class SpKeyRec { public string Key; public ulong Lot; public ObjectGuid Obj; public bool Live; }
@@ -357,7 +357,7 @@ namespace Ts3Fixes
             return g.AdventureComponent != null && g.AdventureComponent.AdventureKey == k;
         }
 
-        // EA's AdventureKeys readers (docs/370 §59.1): Opportunity.MapTagTarget / Cleanup / CheckRequirement, OpportunityManager
+        // EA's AdventureKeys readers (docs/370 §70.1): Opportunity.MapTagTarget / Cleanup / CheckRequirement, OpportunityManager
         // .SetupOneListener / SetupObjectsPostAcceptance / SetupObjectsPreAcceptance, TombRoomManager.GetTombMarkerLotId. Inert
         // without born rows carrying kExtAdvKeys.
         static void ApplyCloudedAdvKeys()

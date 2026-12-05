@@ -29,7 +29,7 @@
 // A page-in is synchronous inside one script call on the sim thread, so no save can start while one is in flight (P3's
 // multi-tick loader needs the save gate; docs/handoff/clouded-p3-1204.md).
 //
-// Re-cloud (docs/370 §36, RC1b): OutBegin / OutWrite / OutAbort write a loaded lot's object layer with EA's per-lot save into
+// Re-cloud (docs/370 §75, RC1b): OutBegin / OutWrite / OutAbort write a loaded lot's object layer with EA's per-lot save into
 // <guid dir>\page.<id>.<gen>.pkg + .hdr and add a CL_PAGED row; its page-in reads the page file. Called only by ts3fixes'
 // re-cloud switch (default off) while Born=1; ts3fixes owns every never-re-cloud rule (household, active, referred lots).
 //
@@ -47,7 +47,7 @@ static const DWORD CL_NEW = 0x004E4170, CL_PKG_CTOR = 0x004A8F70, CL_CTX_CTOR = 
 static const DWORD CL_SET_INIT = 0x00936EB0, CL_SET_FILL = 0x009375A0, CL_SET_DTOR = 0x00936CE0, CL_RD_CTOR = 0x007D3C30, CL_RD_DTOR = 0x007D3C60;
 static const DWORD CL_TAB_CTOR = 0x007D69B0, CL_TAB_DTOR = 0x007D6660, CL_TAB_LOAD = 0x007D71C0, CL_NAMES = 0x00C71740, CL_SCENE = 0x00AC1130;
 static const DWORD CL_TABLE_GROUP = 0x00F0B54D;
-// re-cloud page-out (Atlas P1 OutBegin / OutWrite, docs/370 §36), Steam 1.67, re-read with capstone 2026-12-04: tagged new (cdecl,
+// re-cloud page-out (Atlas P1 OutBegin / OutWrite, docs/370 §75), Steam 1.67, re-read with capstone 2026-12-04: tagged new (cdecl,
 // size/name/flags used), writer ctor / init / dtor (vtable 0x0101A218, ret 0), set mode (writes set+0x19, ret 4), script save begin
 // (sets ctx+0x41, ret 0), lot vtable +0x28 = 0xC6F520 (ret 0xC), table save (ret 0x14), script save end 0x94F3D0 (ctx vtable +0x1C
 // 0x94F640 calls it for a per-lot save: clears ctx+0x41 and writes the script stream into the stream context, ret 4)
@@ -70,13 +70,13 @@ static const int CL_VERSION = 1, CL_IC_VERSION = 2, CL_MAX = 512, CL_KEEP = 5;  
 // flags: 0 FOREIGN, 1 VACANT, 2 REFILL, 3 WBDATA (native), 4 KEEPS, 5 PROXY, 6-22 reader-proxy record (§52, written by
 //        managed CloudedReaderProxyCore: kinds 6-8, window start 9-15, window end 16-22), 23 PAGED (re-cloud page row), 24-31 stored venue type (§60 B3)
 // ext:   0-3 houseboat unit (§44, 1..15, a unit past 15 stays loaded), 4-7 lever 3c (Cwt 4, Pick 5, NotEmpty 6, CeSpawner 7),
-//        8-30 lever 3c pick cost (§47), 31 adventure-key tomb lot (§59.4 kExtAdvKeys). Every ext bit is ts3fixes' own,
-//        stored as given. 't' lines: the mark's adventure keys of those rows (§59.5, ClParseKeys).
+//        8-30 lever 3c pick cost (§47), 31 adventure-key tomb lot (§70.4 kExtAdvKeys). Every ext bit is ts3fixes' own,
+//        stored as given. 't' lines: the mark's adventure keys of those rows (§70.5, ClParseKeys).
 static const DWORD CL_KEEPS = 0x10, CL_PROXY = 0x20;  // 16: born with its kept objects (docs/370 §56); 32: reader proxy, managed due rules (§52)
 static const DWORD CL_PROXY_KINDS = 0x000001C0u, CL_PROXY_WSTART = 0x0000FE00u, CL_PROXY_WEND = 0x007F0000u;  // §55 / §52 reader-proxy record (managed), stored and returned as is
-static const DWORD CL_PAGED = 0x00800000u, CL_VTYPE = 0xFF000000u;  // §55; CL_PAGED: re-cloud page row (§36); CL_VTYPE: docs/370 §60 B3 stored venue type (managed reads it back)
+static const DWORD CL_PAGED = 0x00800000u, CL_VTYPE = 0xFF000000u;  // §55; CL_PAGED: re-cloud page row (§75); CL_VTYPE: docs/370 §60 B3 stored venue type (managed reads it back)
 static const DWORD CL_EXT_UNIT = 0x0000000Fu, CL_EXT_CWT = 0x10, CL_EXT_PICK = 0x20, CL_EXT_NOTEMPTY = 0x40, CL_EXT_CESPAWNER = 0x80,
-                   CL_EXT_COST = 0x7FFFFF00u, CL_EXT_ADVKEYS = 0x80000000u;  // §55 ext word: §44 unit, §47 lever 3c, §59.4 adventure keys
+                   CL_EXT_COST = 0x7FFFFF00u, CL_EXT_ADVKEYS = 0x80000000u;  // §55 ext word: §44 unit, §47 lever 3c, §70.4 adventure keys
 static const DWORD CL_FOREIGN = 1, CL_VACANT = 2, CL_REFILL = 4, CL_WBDATA = 8;  // row flags: objects of another source; vacant home; refill from the current file; the mark load ran EA's world-builder step with data (docs/370 §27: page-in replays it)
 static const DWORD CL_NATIVE_ONLY = CL_FOREIGN | CL_REFILL;  // set by native only; every other bit is ts3fixes' own row data, stored as given (docs/370 §47: descendant pick record, cause-effect spawner)
 // CL_PAGED (bit 23): re-clouded (docs/370 §21): the source is the page file <guid dir>page.<id>.<gen>.pkg, not the world file;
@@ -210,7 +210,7 @@ static int ClParse(const char* p, size_t n, ClU64* guid, ClU64* ticks, ClU64* si
     if (!MultiByteToWideChar(CP_UTF8, 0, head + at, -1, src, MAX_PATH) || !src[0]) return -1;
     return ClParseList(e + 1, n - hl - 1, lots, cap);
 }
-// ---- re-cloud page files (docs/370 §36): <guid dir>\page.<lot id 16 hex>.<generation 8 hex>.pkg, immutable, beside the manifests
+// ---- re-cloud page files (docs/370 §75): <guid dir>\page.<lot id 16 hex>.<generation 8 hex>.pkg, immutable, beside the manifests
 // of the same game guid, so save-as / rename keep them (manifests are keyed by guid + clock ticks, never by the save name)
 static bool ClPageNameParse(const wchar_t* name, ClU64* id, DWORD* gen) {
     unsigned long g = 0;
@@ -588,7 +588,7 @@ static ClCloud g_clCloud[CL_CLOUD_MAX];
 static int g_clCloudN;
 static ClCloud g_clMarkCloud[CL_CLOUD_MAX];
 static int g_clMarkCloudN;
-// docs/370 sec. 56: rabbit-hole records of born proxy lots ("r <lot> v0..v7": object id, type hash, career bits, position);
+// docs/370 sec. 69: rabbit-hole records of born proxy lots ("r <lot> v0..v7": object id, type hash, career bits, position);
 // managed-only data, native keeps it with the skip list (old readers skip 'r' lines; old lists have none: managed fails closed)
 // sec. 62.7: optional v8..v10 = EA's map-tag draw point (x, y, z) at the mark, v11 = 1 when set ("r <lot> v0..v11"); a reader that
 // expects 8 words stops after v7 (sscanf ignores the rest), a 9-field line reads with v8..v11 = 0 (no draw point)
@@ -648,7 +648,7 @@ static int ClCloudCount(ClU64 lot) {
     for (int i = 0; i < g_clCloudN; i++) n += g_clCloud[i].lot == lot;
     return n;
 }
-// docs/370 §59.5: the mark's adventure keys (AdventureComponent.AdventureKeys entries whose object is on an adventure-key row),
+// docs/370 §70.5: the mark's adventure keys (AdventureComponent.AdventureKeys entries whose object is on an adventure-key row),
 // one "t <lot hex> <object hex> <key>" line each (old readers skip 't' lines: not hex, not 'k'). The key is printable ASCII.
 static const int CL_KEYS_MAX = 512, CL_KEY_LEN = 96;
 struct ClAdvKey { ClU64 lot, obj; char key[CL_KEY_LEN]; };
@@ -1002,7 +1002,7 @@ static const char* ClPageFile(ClU64 id, DWORD gen, wchar_t* page) {
     return why;
 }
 // 0 = the lot holds the source's objects; -1..-8 refused (nothing loaded); -20 / -21 the load ran and did not give them.
-// The source: the world file of the set, or for a CL_PAGED row its page file (docs/370 §36), checked by its header instead of
+// The source: the world file of the set, or for a CL_PAGED row its page file (docs/370 §75), checked by its header instead of
 // the world file's size and time.
 static int ClPageInImpl(ClU64 id);
 static int ClPageInBody(ClU64 id) {
@@ -1097,7 +1097,7 @@ static int __cdecl ClExportPageIn(DWORD lo, DWORD hi) {  // Atlas / any caller: 
 }
 #include "clouded-recskip-ops.inl"  // §57 load hook, index file, page-in / page-out, save
 
-// ---- re-cloud page-out (Atlas P1 OutBegin / OutWrite, docs/370 §36) ----
+// ---- re-cloud page-out (Atlas P1 OutBegin / OutWrite, docs/370 §75) ----
 // Call order (one script call, sim thread): OutBegin -> managed Seed on LoadSaveManager.mObjectGroupWriter -> OutWrite, or
 // OutAbort on any managed failure. Between them EA's script save cycle is open: ClSavePre and ClQuitImpl abort it if still open.
 static struct {
@@ -1257,7 +1257,7 @@ static int ClOutWriteImpl(int count, DWORD census, int same) {
         DeleteFileW(g_clOut.page);
         return -23;
     }
-    // docs/370 §36.10 (RC1c, exactness): every re-clouded lot is a page row; same=1 is never honoured, even from an older managed
+    // docs/370 §75.10 (RC1c, exactness): every re-clouded lot is a page row; same=1 is never honoured, even from an older managed
     // build, because the id:class census behind it cannot see a moved or state-changed object (the world file would refill it).
     // shortcut: CL_SAME plumbing stays (rows, ClSaveRow, selftest), unused; delete it if no exact page == world-file compare comes.
     const bool sameOk = false;
@@ -1271,7 +1271,7 @@ static int ClOutWriteImpl(int count, DWORD census, int same) {
 }
 static DWORD g_clImpWas;
 static ClU64 g_clImpId;
-static int ClImposterImpl(ClU64 id, int op) {  // op 0 note lot+0xBA, 1 put it back (Atlas P1 Imposter, docs/370 §36.2); -1 lot not found / not noted
+static int ClImposterImpl(ClU64 id, int op) {  // op 0 note lot+0xBA, 1 put it back (Atlas P1 Imposter, docs/370 §75.2); -1 lot not found / not noted
     const DWORD lot = ClFindLot(id);
     if (!lot) return -1;
     const u8 now = CL_RB(lot + 0xBA);
@@ -1456,7 +1456,7 @@ static int ClQuitImpl() {
 static ClLot g_clMark[CL_MAX];
 static int g_clMarkN;
 static wchar_t g_clMarkFor[MAX_PATH];
-static ClAdvKey g_clMarkKeys[CL_KEYS_MAX];  // §59.5
+static ClAdvKey g_clMarkKeys[CL_KEYS_MAX];  // §70.5
 static int g_clMarkKeyN;
 static int ClMarkImpl(int op, ClU64 id, DWORD count, DWORD census, DWORD worth, DWORD flags) {
     if (op == 0) {
@@ -1500,7 +1500,7 @@ static int ClMarkImpl(int op, ClU64 id, DWORD count, DWORD census, DWORD worth, 
         v[8] = count, v[9] = census, v[10] = worth, v[11] = 1;
         return g_clMarkRhN;
     }
-    if (op == 7 || op == 8) {  // sec. 56: rabbit-hole record of lot id, first (7) or second (8) half of v0..v7
+    if (op == 7 || op == 8) {  // sec. 69: rabbit-hole record of lot id, first (7) or second (8) half of v0..v7
         if (op == 7 && g_clMarkRhN >= CL_RH_MAX) return -2;
         if (op == 8 && (!g_clMarkRhN || g_clMarkRh[g_clMarkRhN - 1].lot != id)) return -6;
         ClRh& r = op == 7 ? g_clMarkRh[g_clMarkRhN++] : g_clMarkRh[g_clMarkRhN - 1];
@@ -1529,13 +1529,13 @@ static int ClMarkImpl(int op, ClU64 id, DWORD count, DWORD census, DWORD worth, 
         const int m = _snprintf_s(buf + k, sizeof buf - k, _TRUNCATE, "k %016I64x %016I64x\n", g_clMarkCloud[i].lot, g_clMarkCloud[i].obj);
         k = m < 0 ? -1 : k + m;
     }
-    for (int i = 0; i < g_clMarkRhN && k > 0; i++) {  // sec. 56 rabbit-hole records
+    for (int i = 0; i < g_clMarkRhN && k > 0; i++) {  // sec. 69 rabbit-hole records
         const DWORD* v = g_clMarkRh[i].v;
         const int m = v[11] ? _snprintf_s(buf + k, sizeof buf - k, _TRUNCATE, "r %016I64x %lx %lx %lx %lx %lx %lx %lx %lx %lx %lx %lx %lx\n", g_clMarkRh[i].lot, v[0], v[1], v[2], v[3], v[4], v[5], v[6], v[7], v[8], v[9], v[10], v[11])
                             : _snprintf_s(buf + k, sizeof buf - k, _TRUNCATE, "r %016I64x %lx %lx %lx %lx %lx %lx %lx %lx\n", g_clMarkRh[i].lot, v[0], v[1], v[2], v[3], v[4], v[5], v[6], v[7]);
         k = m < 0 ? -1 : k + m;
     }
-    for (int i = 0; i < g_clMarkKeyN && k > 0; i++) {  // §59.5 adventure keys (old readers skip 't' lines)
+    for (int i = 0; i < g_clMarkKeyN && k > 0; i++) {  // §70.5 adventure keys (old readers skip 't' lines)
         const int m = _snprintf_s(buf + k, sizeof buf - k, _TRUNCATE, "t %016I64x %016I64x %s\n", g_clMarkKeys[i].lot, g_clMarkKeys[i].obj, g_clMarkKeys[i].key);
         k = m < 0 ? -1 : k + m;
     }
@@ -1552,7 +1552,7 @@ static int ClMarkExtImpl(ClU64 id, DWORD ext) {
     return k < 0 ? -2 : (g_clMark[k].ext = ext, k + 1);
 }
 
-// §59.5: one adventure key of a row added this mark (op 1 first); a key that is not printable ASCII is refused (the caller keeps the lot)
+// §70.5: one adventure key of a row added this mark (op 1 first); a key that is not printable ASCII is refused (the caller keeps the lot)
 static int ClMarkKeyImpl(const char* key, ClU64 lot, ClU64 obj) {
     if (!g_clMarkFor[0]) return -1;
     if (ClFind(g_clMark, g_clMarkN, lot) < 0) return -2;
@@ -1594,7 +1594,7 @@ static DWORD ClListRowImpl(ClU64 id, int what) {
     const int k = ClFind(g_clSkip, g_clSkipN, id);
     return k < 0 ? ~0u : what == 5 ? g_clSkip[k].ext : what == 3 ? g_clSkip[k].flags : what == 2 ? g_clSkip[k].worth : what ? g_clSkip[k].census : g_clSkip[k].count;
 }
-// sec. 56: rabbit-hole record i of the loaded skip list; i < 0 = count; what 0 / 1 = lot lo / hi, 2..13 = v0..v11 (sec. 62.7)
+// sec. 69: rabbit-hole record i of the loaded skip list; i < 0 = count; what 0 / 1 = lot lo / hi, 2..13 = v0..v11 (sec. 62.7)
 static DWORD ClRhRecImpl(int i, int what) {
     if (i < 0) return (DWORD)g_clRhN;
     if (i >= g_clRhN || what < 0 || what > 13) return 0;
@@ -1608,7 +1608,7 @@ static DWORD __cdecl ClIcRhRec(int i, int what) {
     }
     return r;
 }
-// sec. 56.4: the script RNG (MonoScriptHost +0xC30, MT19937 0x9C8 bytes, docs/125 §2.1) saved and put back around a peek draw
+// sec. 69.4: the script RNG (MonoScriptHost +0xC30, MT19937 0x9C8 bytes, docs/125 §2.1) saved and put back around a peek draw
 // (ts3fixes draws the caller's own RandomUtil.GetInt once, pages in the winner, then restores: the caller's draw repeats it).
 // op 0 = usable, 1 = save, 2 = restore. In place, so the absolute read pointer at +0x9C0 stays valid. Refused (0) inside the
 // autshadow reference run: its per-unit stream start (g_asRngPendS) would not repeat after a restore.
@@ -1630,7 +1630,7 @@ static DWORD __cdecl ClIcListRow(DWORD lo, DWORD hi, int what) {
     }
     return r;
 }
-// §59.5 the adventure keys of the current source's skip list (the list ListRow reads): count, ids (0 lot, 1 object), chars
+// §70.5 the adventure keys of the current source's skip list (the list ListRow reads): count, ids (0 lot, 1 object), chars
 static int ClKeysReadImpl() {
     const wchar_t* src = g_clSrc[0] ? g_clSrc : g_clSkipFor;
     if (!src[0]) return 0;
@@ -1691,7 +1691,7 @@ static int __cdecl ClIcSeen(const void* line) {
     }
     return -1;
 }
-// re-cloud (docs/370 §36): OutBegin -> managed Seed -> OutWrite (or OutAbort); a fault in OutBegin tears the page-out down
+// re-cloud (docs/370 §75): OutBegin -> managed Seed -> OutWrite (or OutAbort); a fault in OutBegin tears the page-out down
 static int __cdecl ClIcOutBegin(DWORD lo, DWORD hi) {
     int r = -99;
     g_clStep = "";
@@ -1746,7 +1746,7 @@ static int __cdecl ClIcPagedState(DWORD lo, DWORD hi) {  // -1 no row, else the 
     const int k = ClFind(g_clSet, g_clSetN, ClU(lo, hi));
     return k < 0 ? -1 : (int)g_clSet[k].flags;
 }
-// ---- docs/370 §58.8 id reserve + page-in remap ([Clouded] ReserveIds=0, Steam 1.67 only, sim thread only) ----
+// ---- docs/370 §65.8 id reserve + page-in remap ([Clouded] ReserveIds=0, Steam 1.67 only, sim thread only) ----
 // Reserve: the two calls into the id generator 0x7CFC00 (cdecl, one int arg, u64 in edx:eax) inside the script-create draw
 // 0x939680 (0x93968B first draw, 0x9396D7 live-clash redraw) go to ClDrawHook, which redraws while the id is in g_clRes (ids of
 // born / paged-out objects, filled by ts3fixes through Reserve op 1). Remap: the stream create's ReserveId call 0x939B94
@@ -1886,7 +1886,7 @@ static bool ApplyClouded(const wchar_t* ini) {
         g_rkOn = g_clKeepOn || PatchCalls("clouded: record skip (create 0x939B60 at 0xC71067 gated)", kClKeepSite, 1);
     if (g_rkOn) Log("OK   clouded: record skip RecordSkip=1 version %d (world-file loads only; index lw/clouded/record-index-*.bin)", RK_VERSION);
     if (g_clLive) g_clDefer = PatchCalls("clouded: born helper creators deferred (stairs 0xB22B00 x2, pool 0xB6D8F0 x3, platform 0xB57F20 x4)", kClDeferSites, 9);
-    if (g_clLive && GetPrivateProfileIntW(L"Clouded", L"ReserveIds", 0, ini))  // §58.8: default 0
+    if (g_clLive && GetPrivateProfileIntW(L"Clouded", L"ReserveIds", 0, ini))  // §65.8: default 0
         g_clReserveLive = PatchCalls("clouded: id reserve (draws 0x93968B/0x9396D7 -> redraw on clouded ids, page-in ReserveId 0x939B94 -> remap)", kClReserveSites, 3);
     if (g_clLive && GetPrivateProfileIntW(L"Clouded", L"KeepScriptState", 0, ini))
         g_clBsOn = PatchCalls("clouded: born script state (KeepScriptState=1, queue call 0x9503F3 -> 0x94FCE0)", kClBsSites, 1) ? 1 : -1;

@@ -214,7 +214,7 @@ namespace Ts3Fixes
                 step = "EP-B fixups";
                 CbReplayEpB(lot);
                 CbOwnablesReplay(lot, ref step);
-                CbSpecialReplay(lot, ref step);   // docs/370 sec. 59
+                CbSpecialReplay(lot, ref step);   // docs/370 sec. 70
             }
             catch (Exception x) { DiagLine("cloudedborn: replay lot=0x" + id.ToString("X16") + " step " + step + " threw " + x.GetType().Name + ": " + x.Message); }
         }

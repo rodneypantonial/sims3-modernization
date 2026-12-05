@@ -32,7 +32,7 @@ namespace Ts3Fixes
         [MethodImpl(MethodImplOptions.InternalCall)] public static extern void Log(string line);
         [MethodImpl(MethodImplOptions.InternalCall)] public static extern int Seen(string line);   // docs/370 §49: lw/clouded/clouded-create-seen.txt, deduplicated (0 added, 1 had it)
         [MethodImpl(MethodImplOptions.InternalCall)] public static extern uint ListRow(uint lo, uint hi, int what);   // skip-list row (0 count, 1 census, 2 worth, 3 flags, 5 ext, docs/370 §55); ~0 = none
-        // re-cloud (docs/370 §36, CloudedRecloud.cs): page-out begin (0 ok, -1..-8 refused, <= -9 fail, -99 fault), write
+        // re-cloud (docs/370 §75, CloudedRecloud.cs): page-out begin (0 ok, -1..-8 refused, <= -9 fail, -99 fault), write
         // (0 ok, -20 cycle not ended, -99 fault), abort, lot vector object by index, imposter byte (0 save, 1 restore),
         // row state (-1 no row, else flags: 8 page row, 16 same)
         [MethodImpl(MethodImplOptions.InternalCall)] public static extern int OutBegin(uint lo, uint hi);
@@ -41,10 +41,10 @@ namespace Ts3Fixes
         [MethodImpl(MethodImplOptions.InternalCall)] public static extern ulong LotObject(uint lo, uint hi, int index);
         [MethodImpl(MethodImplOptions.InternalCall)] public static extern int Imposter(uint lo, uint hi, int op);
         [MethodImpl(MethodImplOptions.InternalCall)] public static extern int PagedState(uint lo, uint hi);
-        [MethodImpl(MethodImplOptions.InternalCall)] public static extern int Reserve(int op, uint lo, uint hi);   // docs/370 §58.8 id reserve + page-in remap pairs (ops in clouded.cpp)
-        [MethodImpl(MethodImplOptions.InternalCall)] public static extern int Rng(int op);   // docs/370 sec. 56.4: script RNG 0 usable, 1 save, 2 restore (1 = ok)
-        [MethodImpl(MethodImplOptions.InternalCall)] public static extern uint RhRec(int i, int what);   // docs/370 sec. 56: rabbit-hole record i (i < 0 = count; 0/1 lot, 2..9 v0..v7)
-        // docs/370 §59.5: the mark's adventure keys ('t' lines of the skip list): add one (after its row), count / ids (0 lot, 1 object) / chars of the list's
+        [MethodImpl(MethodImplOptions.InternalCall)] public static extern int Reserve(int op, uint lo, uint hi);   // docs/370 §65.8 id reserve + page-in remap pairs (ops in clouded.cpp)
+        [MethodImpl(MethodImplOptions.InternalCall)] public static extern int Rng(int op);   // docs/370 sec. 69.4: script RNG 0 usable, 1 save, 2 restore (1 = ok)
+        [MethodImpl(MethodImplOptions.InternalCall)] public static extern uint RhRec(int i, int what);   // docs/370 sec. 69: rabbit-hole record i (i < 0 = count; 0/1 lot, 2..9 v0..v7)
+        // docs/370 §70.5: the mark's adventure keys ('t' lines of the skip list): add one (after its row), count / ids (0 lot, 1 object) / chars of the list's
         [MethodImpl(MethodImplOptions.InternalCall)] public static extern int MarkKey(string key, uint lo, uint hi, uint objLo, uint objHi);
         [MethodImpl(MethodImplOptions.InternalCall)] public static extern int AdvKeyCount();
         [MethodImpl(MethodImplOptions.InternalCall)] public static extern ulong AdvKeyId(int i, int what);
@@ -154,8 +154,8 @@ namespace Ts3Fixes
             Patch(typeof(RealEstateManager), "ChooseLot", typeof(CbHooks), "ChooseLotHook", "ChooseLotOrig");
             Patch(typeof(Sims3.Gameplay.UI.MovingDialog), "Show", typeof(CbHooks), "MovingShowHook", "MovingShowOrig");
             Patch(typeof(Sims3.Gameplay.WorldBuilderUtil.WorldBuilderData), "StartupComplete", typeof(CbHooks), "WbCompleteHook", "WbCompleteOrig");
-            ApplyCloudedIdentity();   // docs/370 §58.7: urn lookups serve held descriptions, only with kCloudedStableIds
-            ApplyCloudedTimeStatue();   // docs/370 §61 (CloudedTimeStatue.cs), inert while kCloudedTimeStatue is off
+            ApplyCloudedIdentity();   // docs/370 §65.7: urn lookups serve held descriptions, only with kCloudedStableIds
+            ApplyCloudedTimeStatue();   // docs/370 §72 (CloudedTimeStatue.cs), inert while kCloudedTimeStatue is off
             ApplyCloudedWorldTypes();   // lever 3 (CloudedWorldTypes.cs): CauseEffectService arrival-pass read hook, inert while kCloudedWorldTypes is off
             ApplyCloudedVenueType();   // docs/370 §60 B3
             // docs/370 §60 B4: EA's required-venue placement writes a venue onto a target lot; a born target would get the venue while
@@ -163,7 +163,7 @@ namespace Ts3Fixes
             Patch(typeof(InWorldSubState), "PlaceRequiredEPVenues", typeof(CbEpVenueHook), "RequiredHook", "RequiredOrig");
             Patch(typeof(InWorldSubState), "PlaceLotWizardCheck", typeof(CbEpVenueHook), "WizardHook", "WizardOrig");
             ApplyCloudedTomb();        // docs/370 §60 B2
-            ApplyCloudedAdvKeys();     // docs/370 §59.4 (CloudedSpecial.cs): pre-hooks on EA's AdventureKeys readers, inert without kExtAdvKeys rows
+            ApplyCloudedAdvKeys();     // docs/370 §70.4 (CloudedSpecial.cs): pre-hooks on EA's AdventureKeys readers, inert without kExtAdvKeys rows
             ApplyCloudedWeatherStone();   // docs/370 §63
             ApplyCloudedShell();          // docs/370 §63
             Patch(typeof(Sims3.Gameplay.Objects.Miscellaneous.TreasureChestEP10), "OnHouseholdChanged", typeof(CbChestHooks), "SelHook", "SelOrig");   // docs/370 B1 (section 48)
@@ -207,15 +207,15 @@ namespace Ts3Fixes
             {
                 ulong g = LoadSaveManager.GetCurrentGameGuid(); long t = SimClock.CurrentTicks;
                 n = CloudedNative.Open(GameUtils.GetCurrentWorld().ToString(), Lo(g), Hi(g), Lo((ulong)t), Hi((ulong)t));
-                CiResWorld(n > 0);   // docs/370 §58.8: native id reserve starts empty, born lots' mark ids go in
+                CiResWorld(n > 0);   // docs/370 §65.8: native id reserve starts empty, born lots' mark ids go in
                 if (n > 0 && !GameStates.IsNewGame) PatchCounters()[1957]++;
                 if (n > 0 && GameStates.IsNewGame) sCbBornT0 = t;
-                CbAdvKeysLoad(n);   // §59.5 the mark's adventure keys, seeded before any opportunity runs   // §54: a new game's born lots are born from this load (a save's: since its day 0)
+                CbAdvKeysLoad(n);   // §70.5 the mark's adventure keys, seeded before any opportunity runs   // §54: a new game's born lots are born from this load (a save's: since its day 0)
                 // docs/370 §28: this event runs before InWorldState.Startup's PostWorldInitializers (EA's ToInWorldState queues the
                 // state change from it), so HasData is not known yet; the mark runs at the end of WorldBuilderData.StartupComplete
                 sCbMarkPending = n == 0 && ShortcutOn("cloudedborn");
                 BsWorldLoaded(n);   // docs/370 §64.5: held world-file script state kept (new game) or dropped; orphan alarms parked
-                BuWorldLoaded(n);   // docs/370 §60.4: world-file urns stranded on born lots parked (kCloudedBornUrns)
+                BuWorldLoaded(n);   // docs/370 §71.4: world-file urns stranded on born lots parked (kCloudedBornUrns)
             }
             catch (Exception x) { ShortcutLog("cloudedborn: world load threw " + x.GetType().Name + ": " + x.Message); }
             sCbVenueSet = 0;
@@ -231,7 +231,7 @@ namespace Ts3Fixes
         {
             if (!RecloudCore.TaskNeeded(sCbTaskEp, sCbEpoch, CbLive())) return sCbTaskEp == sCbEpoch;
             sCbTaskEp = sCbEpoch;
-            Simulator.AddObject(new CbTask(sCbEpoch));   // R3 (docs/370 §40): the epoch is fixed at creation
+            Simulator.AddObject(new CbTask(sCbEpoch));   // R3 (docs/370 §66): the epoch is fixed at creation
             return true;
         }
 
@@ -241,7 +241,7 @@ namespace Ts3Fixes
             RcWorldQuit(); ScReset(); sSpRecs.Clear(); BuReset(); BsReset();
             if (!CbLive()) return;
             CdQuit();
-            CiResWorld(false);   // docs/370 §58.8
+            CiResWorld(false);   // docs/370 §65.8
             try { CloudedNative.Quit(); } catch (Exception) { }
             sCbMust.Clear(); sCbSeenSit.Clear(); sCbChecks.Clear();
         }
@@ -269,9 +269,9 @@ namespace Ts3Fixes
             bool spawnerQuiet = CwtSpawnerQuiet(future);   // lever 3 off: !future && !vacation && !warnings (CloudedWorldTypesCore)
             uint wbFlag = wbKnown && sCbWbData == 1 ? CloudedCore.kFlagWbData : 0u;
             // docs/370 sec. 50: Vehicle / BikeRack / Crib replayed at page-in; vehicles read from other lots keep theirs (OwnableHold)
-            CloudedCore.UrnLift = BuOn(); BuMarkStart();   // docs/370 §60.4 born cemeteries (CloudedBornUrn.cs)
+            CloudedCore.UrnLift = BuOn(); BuMarkStart();   // docs/370 §71.4 born cemeteries (CloudedBornUrn.cs)
             CloudedCore.OwnablesLift = CbOwnablesOn();
-            CloudedCore.SpecialLift = CbSpecialLift();   // docs/370 sec. 59: tombs / festivals / dive sites / beaches (CloudedSpecial.cs)
+            CloudedCore.SpecialLift = CbSpecialLift();   // docs/370 sec. 70: tombs / festivals / dive sites / beaches (CloudedSpecial.cs)
             CbSpecialMarkStart();
             CloudedCore.FutureReplaysLift = CbFutureReplaysOn();   // docs/370 §63
             CloudedCore.SmallReplaysLift = ShortcutOn("cloudedborn") && Instantiator.kCloudedSmallReplays;   // docs/370 §63
@@ -348,16 +348,16 @@ namespace Ts3Fixes
                     uint rowFlags = (vacant ? 2u : 0u) | wbFlag | ((uint)venueType << CloudedCore.kFlagVenueShift)
                         | (cloudIds != null ? CloudedCore.kFlagKeeps : 0u) | (pxRec != 0 ? CloudedReaderProxyCore.kFlagProxy | pxRec : 0u);   // §56 keeps, §52 proxy record (§55 layout)
                     uint rowExt = CwtRow(future, lot.LotId)   // docs/370 §55: lever 3c bits ride in the ext word
-                        | (sSpKeyLots.ContainsKey(lot.LotId) ? CloudedCore.kExtAdvKeys : 0u);   // §59.4 adventure-key tomb lot (ext bit 31)
+                        | (sSpKeyLots.ContainsKey(lot.LotId) ? CloudedCore.kExtAdvKeys : 0u);   // §70.4 adventure-key tomb lot (ext bit 31)
                     if (!CbShellExt(lot, ref rowExt)) { CbDiag("cloudedborn: penthouse lot=0x" + lot.LotId.ToString("X16") + " kept (no ext room for the shell record)"); continue; }   // §63
                     if (hbUnit > 0) { HbDefer(hbUnit, lot, st, rowFlags, rowExt); continue; }   // marked after the loop, only whole units
                     if (CloudedNative.Mark(1, Lo(lot.LotId), Hi(lot.LotId), (uint)st.Count, st.Census, st.Worth, rowFlags) > 0)
                     {
                         if (rowExt != 0) CloudedNative.MarkExt(Lo(lot.LotId), Hi(lot.LotId), rowExt);
-                        CbSpecialMarkKeys(lot.LotId);   // §59.5 the row's adventure keys
+                        CbSpecialMarkKeys(lot.LotId);   // §70.5 the row's adventure keys
                         CbSpecialState(lot, "mark");  
                         added++;
-                        if ((pxRec & CloudedReaderProxyCore.kPxRabbitHole) != 0) RhRecMark(lot);   // docs/370 sec. 56 (CloudedRhQuery.cs)
+                        if ((pxRec & CloudedReaderProxyCore.kPxRabbitHole) != 0) RhRecMark(lot);   // docs/370 sec. 69 (CloudedRhQuery.cs)
                         if (cloudIds != null)
                         {
                             int ok = 0;
@@ -374,7 +374,7 @@ namespace Ts3Fixes
                 catch (Exception x) { ShortcutLog("cloudedborn: mark lot 0x" + lot.LotId.ToString("X16") + " threw " + x.GetType().Name + " (stays loaded)"); }
             }
             added += HbMarkUnits();
-            RhRecMarkAll();   // docs/370 sec. 56.4: every rabbit hole in global query order (CloudedRhQuery.cs)
+            RhRecMarkAll();   // docs/370 sec. 69.4: every rabbit hole in global query order (CloudedRhQuery.cs)
             if (CloudedNative.Mark(2, 0, 0, 0, 0, 0, 0) >= 0) PatchCounters()[1952]++;
             // why the other lots stay loaded (rerun3 marked 0 with no reason logged): Decide reasons, pins by class, no native count
             string mix = "";
@@ -782,7 +782,7 @@ namespace Ts3Fixes
         static void CbSaveFlush(bool travel)
         {
             sCbFreezeChecks = false;
-            try { CtsTick(); } catch (Exception) { }   // §61: a changed statue holder pages in before the save (the reload takes the load's holders)
+            try { CtsTick(); } catch (Exception) { }   // §72: a changed statue holder pages in before the save (the reload takes the load's holders)
             if (sCbChecks.Count == 0 || !CbLive()) return;
             int pending = sCbChecks.Count, frames = 0, forced = 0, swept = 0;
             sCbSaving = true;
@@ -811,7 +811,7 @@ namespace Ts3Fixes
             public static uint SaveGameHook(LoadSaveFileInfo info, bool bIsTravelling)
             {
                 long t0 = CbNowUs();
-                List<ulong> sc = ScPageInAll();   // docs/370 §54 save-complete (off: empty, no-op)
+                List<ulong> sc = ScPageInAll();   // docs/370 §67 save-complete (off: empty, no-op)
                 CbSaveFlush(bIsTravelling);
                 double ms = (CbNowUs() - t0) / 1000.0;
                 uint r = SaveGameOrig(info, bIsTravelling);
@@ -894,9 +894,9 @@ namespace Ts3Fixes
             CbDiag("cloudedborn: pagein lot=0x" + id.ToString("X16") + " why=" + k.Why + " rc=" + rc + " ms=" + k.Ms.ToString("F1") + " passes=" + k.Passes + " objects=" + count
                 + " vanilla=" + k.N + " random=" + st.Rand + (twins > 0 ? " twins=" + twins : "") + " worth=" + worth + " vanilla-worth=" + k.W + " census=" + (rc != 0 ? "none" : refill ? "refill" : ok ? "equal" : "differs"));
             // §43.6 G6/G7: after the check (world-file state), what vanilla did to these objects while the lot was born
-            if (rc == 0 && lot != null) CiPageIn(lot, id, st.Ids, st.Classes, "pagein");   // docs/370 sec. 58: ids against the mark, released holders reattached
+            if (rc == 0 && lot != null) CiPageIn(lot, id, st.Ids, st.Classes, "pagein");   // docs/370 sec. 65: ids against the mark, released holders reattached
             if (rc == 0 && lot != null) { CbDayReplay(lot, id); CxCatchUp(lot, id); }   // §54: then the objects' own missed alarms
-            if (rc == 0 && lot != null) CtsReplay(lot, id);   // §61: time statues built as the last pass left them
+            if (rc == 0 && lot != null) CtsReplay(lot, id);   // §72: time statues built as the last pass left them
         }
 
         static long CbNowUs() { uint u = SrcNowUs(); sCbNow += unchecked(u - sCbLastUs); sCbLastUs = u; return sCbNow; }
@@ -1029,7 +1029,7 @@ namespace Ts3Fixes
                     bool keeps = (CloudedNative.Expect(Lo(id), Hi(id), 3) & CloudedCore.kFlagKeeps) != 0;   // docs/370 sec. 56: kept objects in use = page in
                     if (HbUnitBorn(id) > 0) r = HbLive(lot, f, vac, r);   // docs/370 §44 unit member (its NPC homes go through UdLive)
                     else if (r != CloudedCore.kCloudable && UdOn() && !keeps && (UnloadDesimCore.Lifts(r) || (r == CloudedCore.kTombOrShell && f.ApartmentUnit == CloudedCore.kYes))) r = UdLive(lot, f, vac, r);   // docs/370 §42; §48 B2: a vacant apartment unit
-                    if (r == CloudedCore.kCloudable) r = CbSpecialMust(lot, id);   // docs/370 sec. 59
+                    if (r == CloudedCore.kCloudable) r = CbSpecialMust(lot, id);   // docs/370 sec. 70
                     if (r == CloudedCore.kCloudable) r = CbProxyMust(lot, id);   // docs/370 sec. 52: row-driven due rules
                 }
                 catch (Exception) { r = CloudedCore.kUnknownFact; }
@@ -1062,16 +1062,16 @@ namespace Ts3Fixes
         {
             int n = CbCount();
             if (GameStates.IsTravelling || GameStates.IsWorldShuttingDown || GameStates.IsGameShuttingDown) return;
-            ScStep();   // docs/370 §54: the save-complete re-cloud hands its next lot to the re-cloud job
-            BuSaveDetach();   // docs/370 §60.4: parked urns leave the groups again once the save is written
+            ScStep();   // docs/370 §67: the save-complete re-cloud hands its next lot to the re-cloud job
+            BuSaveDetach();   // docs/370 §71.4: parked urns leave the groups again once the save is written
             RcStep();   // a queued harness re-cloud (docs/370 §29), before the fill: it needs no born lot left
             if (sCbChecks.Count > 0 && !sCbFreezeChecks) { sCdOwn++; try { CbRunChecks(); } finally { sCdOwn--; } }   // also after the last born lot is in; replays are our own ops (§49)
             MtSweep();  // docs/370 sec. 62 map tags of lots paged in by any path reattach
             RhTick();   // docs/370 sec. 52.5 held jobs rebound once their rabbit holes are in
-            RhHhTick();   // docs/370 sec. 56 household commute log + late-wait record (no-op when off)
+            RhHhTick();   // docs/370 sec. 74 household commute log + late-wait record (no-op when off)
             UdTick();   // docs/370 §42 walk-offs in flight
             CdStep();   // docs/370 §49 create detector (off unless kCloudedCreateDetect)
-            CiGhostTick();   // docs/370 §58.11 urn ghosts waiting to go off screen
+            CiGhostTick();   // docs/370 §65.11 urn ghosts waiting to go off screen
             CtsTick();  // docs/370 §61 a held time-statue type changed holder: its lot pages in first
             if (n <= 0 || sCbSaving) return;   // §53 S3: a save waits for the pending checks; no new page-in starts meanwhile
             CbClock();
@@ -1141,15 +1141,15 @@ namespace Ts3Fixes
         public static string CloudedBornCheck(string op)
         {
             if (op == "careers" || op == "careers-base") return CbCareersCheck(op == "careers-base");
-            if (op == "rhhh" || op == "rhhhreaders" || op == "commute" || op == "commute-base") return RhHhCheck(op);   // docs/370 sec. 56 (CloudedRabbitHoleHousehold.cs)
+            if (op == "rhhh" || op == "rhhhreaders" || op == "commute" || op == "commute-base") return RhHhCheck(op);   // docs/370 sec. 74 (CloudedRabbitHoleHousehold.cs)
             if (op == "rhlive" || op == "rhquery" || op == "rhjoblist" || op == "rhrecloud") return RhLiveCheck(op);
             if (op == "maptagstats") return MtStats();   // docs/370 sec. 62 (CloudedMapTag.cs)
             if (op == "maptagprobe") return MtProbe();
             if (op == "maptagreset" || op == "maptagpos" || op == "maptagpos-base") return MtCheck(op);
-            if (op == "rhqstats") return RhqStats();   // docs/370 sec. 56 (CloudedRhQuery.cs)   // docs/370 sec. 55 (CloudedRabbitHoleLive.cs)   // docs/370 sec. 52.5 (CloudedProxy.cs)
+            if (op == "rhqstats") return RhqStats();   // docs/370 sec. 69 (CloudedRhQuery.cs)   // docs/370 sec. 68 (CloudedRabbitHoleLive.cs)   // docs/370 sec. 52.5 (CloudedProxy.cs)
             int n = CbCount();
             if (n < 0) return "cloudedborn: REFUSED native born not live";
-            // re-cloud on demand (docs/370 §36, CloudedRecloud.cs): recloud[:<hex id>], recloud-in[:<hex id>], recloud-spawn, recloud-status
+            // re-cloud on demand (docs/370 §75, CloudedRecloud.cs): recloud[:<hex id>], recloud-in[:<hex id>], recloud-spawn, recloud-status
             if (op != null && op.StartsWith("recloud")) return RcHarness(op) ?? "recloud: REFUSED unknown op " + op;
             if (op == "npcpick")
             {
@@ -1160,11 +1160,11 @@ namespace Ts3Fixes
                 return r;
             }
             if (op == "roundtrip") return CbRoundTrip();
-            if (op == "ids" || op == "idsrefs") return CiCheckOp(op == "idsrefs");   // docs/370 sec. 58 stable ids
-            if (op == "urns" || op == "urnsref") return BuUrnsOp(op == "urnsref");   // docs/370 §60.4 dead Sims' relationship / family-tree hash
+            if (op == "ids" || op == "idsrefs") return CiCheckOp(op == "idsrefs");   // docs/370 sec. 65 stable ids
+            if (op == "urns" || op == "urnsref") return BuUrnsOp(op == "urnsref");   // docs/370 §71.4 dead Sims' relationship / family-tree hash
             if (op == "script" || op == "scriptref") return BsCensusOp(op == "scriptref");   // docs/370 §64.5 per-object script-state hash
-            if (op != null && op.StartsWith("deadrel")) return CiDeadRelOp(op);   // docs/370 sec. 58: dead Sim relationships + family tree hash
-            if (op == "ghostout" || op == "ghoststate" || op == "ghostspawn") return CiGhostOp(op);   // docs/370 sec. 58.11: ghost rule queue step
+            if (op != null && op.StartsWith("deadrel")) return CiDeadRelOp(op);   // docs/370 sec. 65: dead Sim relationships + family tree hash
+            if (op == "ghostout" || op == "ghoststate" || op == "ghostspawn") return CiGhostOp(op);   // docs/370 sec. 65.11: ghost rule queue step
             // docs/370 §60 B3/B4: venue-type equality at the mark and at page-in (no = 0 expected), EA venue placement page-ins
             if (op == "venuetype")
             {
@@ -1175,7 +1175,7 @@ namespace Ts3Fixes
             }
             if (op.StartsWith("catchup")) return CxCheck(op);   // docs/370 §54 harness
             if (op == "venuenpc" || op == "venuehh") return VnVisitCheck(op == "venuehh");   // docs/370 §43 lever 1
-            if (op.StartsWith("savecomplete-")) return ScHarness(op);   // docs/370 §54
+            if (op.StartsWith("savecomplete-")) return ScHarness(op);   // docs/370 §67
             if (op == "desimhome" || op == "desimhomepos") return UdHomeCheck(op == "desimhomepos");   // docs/370 §42: a de-instantiated resident comes home (destination page-in)
             if (op == "desimstate") return UdState();   // docs/370 §42: fades by kind, inventory stashed / restored, beds released
             // harness (docs/370 §20): force the §17 script spawn on a still-born lot (EA's TrySpawnWeatherStone did not land on one in rerun12).
@@ -1320,7 +1320,7 @@ namespace Ts3Fixes
                 listed++;
                 if (CbIndex(lot.LotId) >= 0) { pending++; continue; }
                 CbLotState st = CbState(lot, lot.LotId);   // without the random fruit, as marked
-                CiPageIn(lot, lot.LotId, st.Ids, st.Classes, "roundtrip");   // docs/370 sec. 58
+                CiPageIn(lot, lot.LotId, st.Ids, st.Classes, "roundtrip");   // docs/370 sec. 65
                 int now = st.Count;
                 uint census = st.Census, want = CloudedNative.ListRow(lo, hi, 1);
                 if (now == (int)count && census == want) equal++;

@@ -1,7 +1,7 @@
 using System;
 using Ts3Fixes;
 
-// docs/370 sec. 56: offline checks of CloudedRhQueryCore (kCloudedRabbitHoleDeferredQuery rules)
+// docs/370 sec. 69: offline checks of CloudedRhQueryCore (kCloudedRabbitHoleDeferredQuery rules)
 static class RhQueryTest
 {
     static int sFails;
@@ -36,7 +36,7 @@ static class RhQueryTest
         Check(CloudedRhQueryCore.Classify("A.B") == CloudedRhQueryCore.kCount, "registered site");
         // float bits round trip (records keep positions as bits)
         Check(CloudedRhQueryCore.BitsFloat(CloudedRhQueryCore.FloatBits(123.25f)) == 123.25f && CloudedRhQueryCore.FloatBits(100f) == 0x42C80000u, "float bits");
-        // sec. 56.4 route stations: a loaded station strictly closer keeps every out one out; a unique closer out one wins;
+        // sec. 69.4 route stations: a loaded station strictly closer keeps every out one out; a unique closer out one wins;
         // any tie at the minimum with an out record falls back
         Check(CloudedRhQueryCore.StationWin(5f, new float[] { 6f, 9f }) == -1, "station: loaded closer, nothing pages in");
         Check(CloudedRhQueryCore.StationWin(5f, new float[] { 6f, 2f, 3f }) == 1, "station: unique closest out record");
@@ -47,7 +47,7 @@ static class RhQueryTest
         Check(!CloudedRhQueryCore.StationProceeds(true, false, 20f, 15f, 20f, 10f, false), "station: too far, body returns");
         Check(CloudedRhQueryCore.StationProceeds(true, false, 20f, 15f, 20f, 10f, true), "station: hover-train interaction boards anyway");
         Check(!CloudedRhQueryCore.StationProceeds(true, true, 1f, 1f, 99f, 10f, true) && !CloudedRhQueryCore.StationProceeds(false, false, 1f, 1f, 99f, 10f, true), "station: same station or none, body returns");
-        // sec. 56.4 pick order by mark rank; duplicates refuse; one candidate draws nothing
+        // sec. 69.4 pick order by mark rank; duplicates refuse; one candidate draws nothing
         int[] o = CloudedRhQueryCore.OrderByRank(new int[] { 30, 4, 17 });
         Check(o != null && o.Length == 3 && o[0] == 1 && o[1] == 2 && o[2] == 0, "order by rank");
         Check(CloudedRhQueryCore.OrderByRank(new int[] { 3, 3 }) == null && CloudedRhQueryCore.OrderByRank(null) == null, "duplicate rank refused");

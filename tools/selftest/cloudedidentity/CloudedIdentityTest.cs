@@ -1,4 +1,4 @@
-// Offline checks of clouded stable ids and the central reattach list (mods/ts3fixes/src/CloudedIdentityCore.cs, docs/370 §58).
+// Offline checks of clouded stable ids and the central reattach list (mods/ts3fixes/src/CloudedIdentityCore.cs, docs/370 §65).
 using System;
 using System.Collections.Generic;
 using Ts3Fixes;
@@ -60,7 +60,7 @@ static class CloudedIdentityTest
         done = CloudedIdentityCore.Reattach(refs, id => true, r => true, dang);
         Check(done == 1 && refs.Count == 0, "second page-in attaches the rest");
 
-        // §58.3 collision fallback: 0xB was taken by a live object elsewhere; the Chair came back as 0x9 (native remap)
+        // §65.3 collision fallback: 0xB was taken by a live object elsewhere; the Chair came back as 0x9 (native remap)
         List<ulong> rIds = new List<ulong> { 0xA, 0xB, 0xC }; List<string> rCls = new List<string> { "Bed", "Chair", "Lamp" };
         List<ulong> nIds = new List<ulong> { 0xA, 0xC, 0x8, 0x9 }; List<string> nCls = new List<string> { "Bed", "Lamp", "Mailbox", "Chair" };
         List<ulong> lost = new List<ulong>();
@@ -76,7 +76,7 @@ static class CloudedIdentityTest
         Check(CloudedIdentityCore.U64(5, 0) == 5UL, "native pair halves: low only");
         Check(CloudedIdentityCore.RemapLine(0xB, 0x9, 2) == "identity: collision remap old=0x000000000000000B new=0x0000000000000009 holders=2", "remap log line");
 
-        // §58.7 urnstones: inventory urns stay live, ghost out / claimed grave / travel / player description or haunting refuse
+        // §65.7 urnstones: inventory urns stay live, ghost out / claimed grave / travel / player description or haunting refuse
         string sk = CloudedIdentityCore.kUrnSkip;
         string gd = CloudedIdentityCore.kUrnGhostDesim;
         Check(CloudedIdentityCore.UrnDecide(false, true, false, false, false, false, false, false, true) == null, "urn with an NPC dead Sim: released");
@@ -107,7 +107,7 @@ static class CloudedIdentityTest
         Check(CloudedIdentityCore.DeadDescPlayer(true, true, true, false, true), "dead but still in a household: the player check decides");
         Check(CloudedIdentityCore.DeadDescPlayer(true, false, false, false, true), "alive homeless: the player check decides");
 
-        // born cemeteries (docs/370 §60.4)
+        // born cemeteries (docs/370 §71.4)
         Check(!CloudedIdentityCore.BornDescPlayer(false, true, false, false, true), "born: dead homeless no Sim, no active household: held unchanged");
         Check(CloudedIdentityCore.BornDescPlayer(true, true, false, false, true), "born: active known, player check true: refused");
         Check(!CloudedIdentityCore.BornDescPlayer(true, true, false, false, false), "born: active known, non-player: lifted");

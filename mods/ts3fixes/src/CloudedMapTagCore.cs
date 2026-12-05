@@ -39,7 +39,7 @@ namespace Ts3Fixes
         }
 
         // a type can be served only when EA's own tag for it is a plain RabbitHoleMapTag (CreateMapTag not overridden) and its
-        // per-type data reads back from a prototype; otherwise the Reset pages the rows in (sec. 56 narrowed page-in)
+        // per-type data reads back from a prototype; otherwise the Reset pages the rows in (sec. 69 narrowed page-in)
         public static bool Servable(bool createMapTagOverridden, bool tuningRead) { return !createMapTagOverridden && tuningRead; }
 
         // sec. 62.7 shells: EA's Shell.CreateMapTag tags a shell on a community lot, or any shell that is not a BuildableShell

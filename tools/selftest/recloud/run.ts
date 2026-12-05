@@ -1,4 +1,4 @@
-// Offline self-check of the re-cloud rules (mods/ts3fixes/src/RecloudCore.cs, docs/370 §36): page set (kept inventory, the
+// Offline self-check of the re-cloud rules (mods/ts3fixes/src/RecloudCore.cs, docs/370 §75): page set (kept inventory, the
 // Atlas 169 vs 167 case), census, D3 unchanged and save page-in, pick order, D1 token key. Then one mutation per rule is
 // compiled from a copy of the core and must FAIL (a mutation that passes = the test does not guard that rule).
 // Windows (.NET Framework csc).
@@ -58,7 +58,7 @@ MUTATIONS.forEach(([name, from, to], i) => {
 if (bad) { console.log(`recloud mutations: ${bad} not caught`); process.exit(1); }
 console.log(`recloud mutations: ${MUTATIONS.length} of ${MUTATIONS.length} caught`);
 
-// docs/370 §40 wiring (the game DLLs are not loadable here, so the call sites are pinned by text; each check is also run on the
+// docs/370 §66 wiring (the game DLLs are not loadable here, so the call sites are pinned by text; each check is also run on the
 // pre-fix text and must fail there)
 const born = readFileSync(join(ROOT, 'mods', 'ts3fixes', 'src', 'CloudedBorn.cs'), 'utf8');
 const rc = readFileSync(join(ROOT, 'mods', 'ts3fixes', 'src', 'CloudedRecloud.cs'), 'utf8');

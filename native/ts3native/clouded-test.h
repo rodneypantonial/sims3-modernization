@@ -14,7 +14,7 @@ static void TestClouded() {
         for (DWORD m : fm) assert(m && !(fa & m)), fa |= m;
         for (DWORD m : xm) assert(m && !(xa & m)), xa |= m;
         assert(fa == 0xFFFFFFFFu && xa == 0xFFFFFFFFu);
-        {  // §59.5 adventure-key lines: parsed only from 't' lines, key to the line end, non-ASCII / empty refused; row parsers skip them
+        {  // §70.5 adventure-key lines: parsed only from 't' lines, key to the line end, non-ASCII / empty refused; row parsers skip them
             static ClAdvKey ak[4];
             const char* kt = "t 00000000000000aa 00000000000000bb Tomb Room A\r\nt 1 2 \nk 1 2\nt 3 4 Key\x7f\n00000000000000aa 3 0 0 0\nt 5 6 k2\n";
             assert(ClParseKeys(kt, strlen(kt), ak, 4) == 2 && ak[0].lot == 0xAA && ak[0].obj == 0xBB && !strcmp(ak[0].key, "Tomb Room A") && !strcmp(ak[1].key, "k2"));
@@ -78,7 +78,7 @@ static void TestClouded() {
         assert(RkFind(7, 0xA2) == &g_rkRow[1] && !RkFind(9, 0xA2) && RkLotRows(7) == 2 && RkLotRows(8) == 0);
         g_rkRowN = 0;
     }
-    // docs/370 sec. 56: 'r' rabbit-hole records: 9 fields or skipped; lot and cloud parsers ignore them; the IC reads by index
+    // docs/370 sec. 69: 'r' rabbit-hole records: 9 fields or skipped; lot and cloud parsers ignore them; the IC reads by index
         const char* rt = "0000000000000007 3 0 0 16\nr 0000000000000007 a1 0 3c 0 42c80000 0 43480000 0\r\nr 7 1 2\nr 0 1 2 3 4 5 6 7 8\nk 0000000000000007 a2\n";
         ClLot rl[4];
         assert(ClParseList(rt, strlen(rt), rl, 4) == 1 && ClParseCloud(rt, strlen(rt), g_clCloud, CL_CLOUD_MAX) == 1);
@@ -224,7 +224,7 @@ static void TestClouded() {
     g_clSetN = 2, g_clSet[0] = l[0], g_clSet[1] = l[0], g_clSet[1].id = 0x99;
     ClDoneImpl(0x4F3A21, -7, 0);
     assert(g_clSetN == 2 && (g_clSet[0].flags & CL_FOREIGN));
-    {  // re-cloud page rows (docs/370 §36): generation survives the manifest round trip, old 5-column rows read gen 0
+    {  // re-cloud page rows (docs/370 §75): generation survives the manifest round trip, old 5-column rows read gen 0
         ClLot pr[2] = {};
         pr[0].id = 0x0908001D21C2C960ull, pr[0].count = 54, pr[0].flags = CL_PAGED | CL_FOREIGN, pr[0].gen = 3;
         pr[1].id = 0x0908001D2809F2B0ull, pr[1].count = 46, pr[1].gen = 9;  // not paged: gen is not kept
@@ -308,7 +308,7 @@ static void TestClouded() {
     }
     g_clSetN = 0;
     assert(ClQuitImpl() == 0 && g_clSetN == 0);
-    {  // docs/370 §58.8 id reserve set, redraw loop and page-in remap (fake generator / ReserveId)
+    {  // docs/370 §65.8 id reserve set, redraw loop and page-in remap (fake generator / ReserveId)
         assert(ClReserveImpl(0, 0, 0) == 0 && ClReserveImpl(3, 0, 0) == 0);
         assert(ClReserveImpl(1, 0x10, 0x5) == 1 && ClReserveImpl(1, 0x10, 0x5) == 0 && ClReserveImpl(1, 1, 0) == -1);
         assert(ClReserveImpl(4, 0x10, 0x5) == 1 && ClReserveImpl(4, 0x11, 0x5) == 0 && ClReserveImpl(3, 0, 0) == 1);

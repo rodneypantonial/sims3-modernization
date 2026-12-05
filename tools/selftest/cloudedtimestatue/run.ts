@@ -1,4 +1,4 @@
-// Offline self-check of the clouded time-statue hold (mods/ts3fixes/src/CloudedTimeStatueCore.cs, docs/370 §61).
+// Offline self-check of the clouded time-statue hold (mods/ts3fixes/src/CloudedTimeStatueCore.cs, docs/370 §72).
 // Windows (.NET Framework csc).
 //   node tools/selftest/cloudedtimestatue/run.ts
 import { execFileSync, CSC } from '../csc-shim.ts';
