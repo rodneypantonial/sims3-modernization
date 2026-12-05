@@ -281,7 +281,7 @@ static class RecloudTest
         Chk(s1.Exists(delegate(FieldInfo f) { return f.Name == "sScanProbe"; }) && !s1.Exists(delegate(FieldInfo f) { return f.Name == "kScanConst"; }), "scan keeps static fields, skips literals");
         scan.Get(new System.Reflection.Assembly[] { typeof(RecloudTest).Assembly, typeof(object).Assembly }, strings);
         Chk(scan.Builds == 2, "a new assembly set rescans");
-        // rc1k root cause (docs/370 §77): EA writer model. Records sit at 0-based slots; mVisited (TryAdd) gives 1-based indexes; an
+        // rc1k root cause (docs/370 §78): EA writer model. Records sit at 0-based slots; mVisited (TryAdd) gives 1-based indexes; an
         // ObjectRef writes the visited index and the reader takes table[ref - 1] (0 = null). AddObject returns the slot.
         {
             List<string> records = new List<string> { "lot object A", "lot object B" };   // slots 0, 1 written before the seed
@@ -293,7 +293,7 @@ static class RecloudTest
             Chk(all, "a seeded outside reference reads back its own token (not the record before it)");
             Chk(RecloudCore.VisitedIndex(0) == 1, "the first record (slot 0) is visited index 1, never 0 (= null)");
         }
-        // §77.3: retry gap while Sims or ghosts leave a lot
+        // §78.3: retry gap while Sims or ghosts leave a lot
         Chk(RecloudCore.RetryGapUs(0) == RecloudCore.kRetryGapMinUs, "first retry after the minimum gap, not the next frame");
         Chk(RecloudCore.RetryGapUs(4000000L) == 500000L, "gap grows with the wait (4 s waited: 0.5 s)");
         Chk(RecloudCore.RetryGapUs(59000000L) == RecloudCore.kRetryGapMaxUs, "gap capped at 1 s (a Sim gone is seen within 1 s)");

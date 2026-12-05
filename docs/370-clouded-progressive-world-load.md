@@ -4309,11 +4309,11 @@ static `OnTravelComplete`). Paged in before TravelComplete: the objects' startup
 `cloudedborn: tomb treasure replay lot=.. chests=N treasure=N spawn=N`. Rolls are EA's own draws, not vanilla's sequence
 (random-equal) [inferred, I-660-91]. Selftest cloudedcensus +2 checks, mutation `§59.7 treasure lift ignored`.
 
-## 77. Lane B re-cloud (2026-12-05): rc1k root cause, houseboat unit ext word, retry throttle (static + selftest, NOT RUN)
+## 78. Lane B re-cloud (2026-12-05): rc1k root cause, houseboat unit ext word, retry throttle (static + selftest, NOT RUN)
 
 Branch `gaps/lane-b-recloud-1205` off `gaps/clouded-integ-1205b` (9196a2430).
 
-### 77.1 rc1k root cause: the seed put 0-based slots into EA's 1-based visited table [verified static, effect in game inferred, docs/51 §674]
+### 78.1 rc1k root cause: the seed put 0-based slots into EA's 1-based visited table [verified static, effect in game inferred, docs/51 §674]
 - EA `ScriptCore.PersistWriter` (decompiled Steam 1.67): `ReferenceHashtable.TryAdd` gives `index = ++mElementCount` (1-based);
   `GetObjectIndex` returns that and an `ObjectRef` field writes it; `PersistReader` reads `table[ref - 1]`, `ref 0` = null.
   `AddObject` returns `objectIndex - 1`, the 0-based slot (what `LoadSaveManager.SaveObject` hands native code for the
@@ -4331,7 +4331,7 @@ Branch `gaps/lane-b-recloud-1205` off `gaps/clouded-integ-1205b` (9196a2430).
   name); the page-in `recloud in` line now reports `nulled=N changed=M repaired=K [Type.field xN, Type.field changed xN]`,
   both count as in-differ. The `PlantDefinition` set-back by name stays as a logged backstop (also for `changed`).
 
-### 77.2 Houseboat unit lots: native carries the ext word of a page row (native + managed built, lane B3; NOT RUN)
+### 78.2 Houseboat unit lots: native carries the ext word of a page row (native + managed built, lane B3; NOT RUN)
 - Native `PagedExt(lo, hi, ext)` (`ClPagedExtImpl`): sets the ext word of a `CL_PAGED` row of the live set (-1 no row,
   -2 not a page row). Rows already save and reload ext on paged rows (6th column). Native selftest asserts.
 - Managed (next, design): a unit op re-clouds the houseboat lot first, then the port lot (hull + gangway ride in the port
@@ -4362,7 +4362,7 @@ Branch `gaps/lane-b-recloud-1205` off `gaps/clouded-integ-1205b` (9196a2430).
     `recloud-hb-unit-npc`): dry-run clean, NOT RUN, not armed. Hollow when the played family lives on a houseboat.
   - Open: `EnableDynamicFootprint` on the paged-in hull (docs/51 I-675-4); a dock without a hull stays refused.
 
-### 77.3 Re-cloud retry while Sims or urn ghosts leave a lot
+### 78.3 Re-cloud retry while Sims or urn ghosts leave a lot
 - Before: `RcStep` reran the whole op (census, pose, refs, facts walks) every unpaused frame for up to 60 s; the save-complete
   queue (`ScStep`) requeued a "(retry)" lot and ran it again the next frame.
 - Now: a retry waits `RecloudCore.RetryGapUs(waited)` = waited / 8, clamped 100 ms .. 1 s, in both loops (`sRcRetryAt`,

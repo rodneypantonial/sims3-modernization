@@ -29,7 +29,7 @@ const need: [string, string, string][] = [
   [glue, 'UnitOf(CloudedNative.Expect(Lo(id), Hi(id), 5))', 'born unit read from the ext word'],
   [born, 'added += HbMarkUnits();', 'units marked before the mark closes'],
   [cen, 'if (sHbObj.Count > 0 && sHbObj.ContainsKey(g.ObjectId)) continue;', 'hull / gangway pin skip'],
-  // docs/370 §77.2 unit re-cloud glue
+  // docs/370 §78.2 unit re-cloud glue
   [unit, 'RecloudOn() && ShortcutOn("cloudedrecloudunits")', 'unit re-cloud switch gate (needs cloudedrecloud)'],
   [unit, 'bool hullHh = hh == null || (owner != null && (owner == hh || owner.IsActive));', 'unit re-cloud: unknown scope counts as household'],
   [unit, 'CloudedHouseboatsCore.Candidate(HbHouseholdSails(),', 'unit re-cloud: household sails first'],

@@ -53,7 +53,7 @@ namespace Ts3Fixes
             return o;
         }
 
-        // ---- unit re-cloud (docs/370 §77.2, switch cloudedrecloudunits, default off) ----
+        // ---- unit re-cloud (docs/370 §78.2, switch cloudedrecloudunits, default off) ----
 
         // lowest unit number no live row holds (born and re-clouded units share 1..15); 0 = full
         public static int FreeUnit(int[] used)

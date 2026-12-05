@@ -1552,7 +1552,7 @@ static int ClMarkExtImpl(ClU64 id, DWORD ext) {
     return k < 0 ? -2 : (g_clMark[k].ext = ext, k + 1);
 }
 
-// docs/370 §77.2: the ext word of a re-cloud page row (houseboat unit, §55 bits 0-3, and the other ts3fixes ext bits). OutWrite
+// docs/370 §78.2: the ext word of a re-cloud page row (houseboat unit, §55 bits 0-3, and the other ts3fixes ext bits). OutWrite
 // writes ext 0; ts3fixes sets the unit right after it, before the row is saved (same sim-thread call). Only a CL_PAGED row of the
 // live set is changed: -1 no such row, -2 not a page row; else row index + 1.
 static int ClPagedExtImpl(ClU64 id, DWORD ext) {

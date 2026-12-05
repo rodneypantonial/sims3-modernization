@@ -43,7 +43,7 @@ static class CloudedHouseboatsTest
         int[] o = CloudedHouseboatsCore.PageOrder(new bool[] { false, true, false, true });
         Check(o.Length == 4 && o[0] == 1 && o[1] == 3 && o[2] == 0 && o[3] == 2, "port lots first");
 
-        // unit re-cloud (docs/370 §77.2): free unit numbers, which member the op lifts, when a lone houseboat lot pages back in
+        // unit re-cloud (docs/370 §78.2): free unit numbers, which member the op lifts, when a lone houseboat lot pages back in
         Check(CloudedHouseboatsCore.FreeUnit(new int[0]) == 1 && CloudedHouseboatsCore.FreeUnit(new int[] { 1, 2, 4 }) == 3, "lowest free unit");
         Check(CloudedHouseboatsCore.FreeUnit(new int[] { 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15 }) == 0, "15 units held: full");
         Check(CloudedHouseboatsCore.FreeUnit(new int[] { 2, 2, 1 }) == 3, "duplicates (two rows of one unit) count once");

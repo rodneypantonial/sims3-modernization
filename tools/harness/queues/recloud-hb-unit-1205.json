@@ -1,5 +1,5 @@
 {
-  "note": "recloud-hb-unit-1205 (lane B3, branch gaps/lane-b3-houseboat-1205, docs/370 §77.2): houseboat unit re-cloud round trip on Isla Paradiso, a docked unit (vacant first) and an NPC houseboat unit. Builds native.lane-b3-houseboat-1205 + ts3fixes.lane-b3-houseboat-1205 (builds.json). ts3native 0.36.312-lb3hb1205, registered at cd232444b. Dry-run clean, NOT RUN, not armed. Correctness only (no timing: no gain claimed).",
+  "note": "recloud-hb-unit-1205 (lane B3, branch gaps/lane-b3-houseboat-1205, docs/370 §78.2): houseboat unit re-cloud round trip on Isla Paradiso, a docked unit (vacant first) and an NPC houseboat unit. Builds native.lane-b3-houseboat-1205 + ts3fixes.lane-b3-houseboat-1205 (builds.json). ts3native 0.36.312-lb3hb1205, registered at cd232444b. Dry-run clean, NOT RUN, not armed. Correctness only (no timing: no gain claimed).",
   "stopQueueOnFail": false,
   "agentPackage": "game-copy/ts3agent.package.m1203n",
   "regexCases": {
@@ -247,7 +247,7 @@
   "jobs": [
     {
       "id": "hb-unit-recloud",
-      "note": "CORRECTNESS (Bin state apex, BP-free, ~45 min, Isla Paradiso): docs/370 §77.2 houseboat unit re-cloud, repro recloud-hb-unit: a docked houseboat unit, vacant first re-clouds (houseboat lot, then port lot), pages in whole (port first), the hull re-parents its lot, re-clouds, save pages it in, reload equal. Pass: steps, switch read-back (kCloudedBorn, kCloudedRecloud, kCloudedRecloudUnits), 0 script errors, census / pose equal, no nulled / changed refs, no FAIL. Household untouched: the unit op refuses a household or unknown-scope houseboat and every unit while a household Sim lives or stands on any houseboat (HbHouseholdSails); both members then pass RecloudDecide; logForbid clouded-desim: household-touched. Hollow (not FAIL) when the played family sails.",
+      "note": "CORRECTNESS (Bin state apex, BP-free, ~45 min, Isla Paradiso): docs/370 §78.2 houseboat unit re-cloud, repro recloud-hb-unit: a docked houseboat unit, vacant first re-clouds (houseboat lot, then port lot), pages in whole (port first), the hull re-parents its lot, re-clouds, save pages it in, reload equal. Pass: steps, switch read-back (kCloudedBorn, kCloudedRecloud, kCloudedRecloudUnits), 0 script errors, census / pose equal, no nulled / changed refs, no FAIL. Household untouched: the unit op refuses a household or unknown-scope houseboat and every unit while a household Sim lives or stands on any houseboat (HbHouseholdSails); both members then pass RecloudDecide; logForbid clouded-desim: household-touched. Hollow (not FAIL) when the played family sails.",
       "asi": "game-copy/ts3native.asi.lane-b3-houseboat-1205",
       "iniBase": "game-copy/ts3native.ini.clouded-p2-1204",
       "fixesPackage": "game-copy/ts3fixes.package.lane-b3-houseboat-1205",
@@ -307,7 +307,7 @@
     },
     {
       "id": "hb-unit-recloud-npc",
-      "note": "CORRECTNESS (Bin state apex, BP-free, ~45 min, Isla Paradiso): docs/370 §77.2 houseboat unit re-cloud, repro recloud-hb-unit-npc: an NPC houseboat unit (its Sims de-instantiated first) re-clouds (houseboat lot, then port lot), pages in whole (port first), the hull re-parents its lot, re-clouds, save pages it in, reload equal. Pass: steps, switch read-back (kCloudedBorn, kCloudedRecloud, kCloudedRecloudUnits), 0 script errors, census / pose equal, no nulled / changed refs, no FAIL. Household untouched: the unit op refuses a household or unknown-scope houseboat and every unit while a household Sim lives or stands on any houseboat (HbHouseholdSails); both members then pass RecloudDecide; logForbid clouded-desim: household-touched. Hollow (not FAIL) when the played family sails.",
+      "note": "CORRECTNESS (Bin state apex, BP-free, ~45 min, Isla Paradiso): docs/370 §78.2 houseboat unit re-cloud, repro recloud-hb-unit-npc: an NPC houseboat unit (its Sims de-instantiated first) re-clouds (houseboat lot, then port lot), pages in whole (port first), the hull re-parents its lot, re-clouds, save pages it in, reload equal. Pass: steps, switch read-back (kCloudedBorn, kCloudedRecloud, kCloudedRecloudUnits), 0 script errors, census / pose equal, no nulled / changed refs, no FAIL. Household untouched: the unit op refuses a household or unknown-scope houseboat and every unit while a household Sim lives or stands on any houseboat (HbHouseholdSails); both members then pass RecloudDecide; logForbid clouded-desim: household-touched. Hollow (not FAIL) when the played family sails.",
       "asi": "game-copy/ts3native.asi.lane-b3-houseboat-1205",
       "iniBase": "game-copy/ts3native.ini.clouded-p2-1204",
       "fixesPackage": "game-copy/ts3fixes.package.lane-b3-houseboat-1205",

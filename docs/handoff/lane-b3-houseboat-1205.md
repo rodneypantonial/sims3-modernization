@@ -1,7 +1,7 @@
 # Lane B3 houseboat unit re-cloud (2026-12-05): handoff
 
 Branch `gaps/lane-b3-houseboat-1205` off `gaps/lane-b-recloud-1205` (f2fbc29e9). Pushed to remote `dev` only.
-Design + status: docs/370 §77.2 (managed half), ledger docs/51 §675.
+Design + status: docs/370 §78.2 (managed half), ledger docs/51 §675.
 
 ## Done
 - `mods/ts3fixes/src/CloudedRecloudUnit.cs`: unit op (houseboat lot out, PagedExt; port lot out, PagedExt), hull guard before

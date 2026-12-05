@@ -9,7 +9,7 @@ using Sims3.SimIFace;
 
 namespace Ts3Fixes
 {
-    // Houseboat unit re-cloud (docs/370 §77.2; switch cloudedrecloudunits, tuning kCloudedRecloudUnits, default off; needs
+    // Houseboat unit re-cloud (docs/370 §78.2; switch cloudedrecloudunits, tuning kCloudedRecloudUnits, default off; needs
     // cloudedrecloud). Harness ops recloud-unit[:<port or houseboat lot id>] and recloud-unit-npc (a unit whose houseboat lot has
     // an NPC household). One op: the houseboat lot re-clouds first, then its port lot (hull + gangway ride in the port layer), each
     // page row gets the unit number in its ext word (native PagedExt), so CbPageIn of either member pages the unit in whole, port
