@@ -23,6 +23,9 @@ execFileSync(exe, [], { stdio: 'inherit' });
 
 // one mutation per rule: [name, exact text in RecloudCore.cs, replacement]
 const MUTATIONS: [string, string, string][] = [
+  ["seed maps the 0-based AddObject slot (rc1k off-by-one)", "return addObjectSlot + 1;", "return addObjectSlot;"],
+  ["retry every frame", "return g < kRetryGapMinUs ? kRetryGapMinUs", "return g < kRetryGapMinUs ? 0"],
+  ["retry gap uncapped", "g > kRetryGapMaxUs ? kRetryGapMaxUs : g", "g"],
   ['kept inventory written inline (pre-option-B Seed, Atlas 169/167)', 'return kind != kPaged;', 'return kind != kPaged && kind != kKeptInventory;'],
   ['unknown inventory owner not household', 'if (!nodes.TryGetValue(up, out u) || u.IsSim) return kHousehold;', 'if (!nodes.TryGetValue(up, out u)) return kOutside; if (u.IsSim) return kHousehold;'],
   ['riding treated as kept', 'return hop > 0 ? kRiding : viaInv', 'return hop > 99 ? kRiding : viaInv'],

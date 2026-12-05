@@ -1552,6 +1552,17 @@ static int ClMarkExtImpl(ClU64 id, DWORD ext) {
     return k < 0 ? -2 : (g_clMark[k].ext = ext, k + 1);
 }
 
+// docs/370 §78.2: the ext word of a re-cloud page row (houseboat unit, §55 bits 0-3, and the other ts3fixes ext bits). OutWrite
+// writes ext 0; ts3fixes sets the unit right after it, before the row is saved (same sim-thread call). Only a CL_PAGED row of the
+// live set is changed: -1 no such row, -2 not a page row; else row index + 1.
+static int ClPagedExtImpl(ClU64 id, DWORD ext) {
+    const int k = ClFind(g_clSet, g_clSetN, id);
+    if (k < 0) return -1;
+    if (!(g_clSet[k].flags & CL_PAGED)) return -2;
+    g_clSet[k].ext = ext;
+    return k + 1;
+}
+
 // §70.5: one adventure key of a row added this mark (op 1 first); a key that is not printable ASCII is refused (the caller keeps the lot)
 static int ClMarkKeyImpl(const char* key, ClU64 lot, ClU64 obj) {
     if (!g_clMarkFor[0]) return -1;
@@ -1658,6 +1669,7 @@ static int __cdecl ClIcPageIn(DWORD lo, DWORD hi) { CL_GUARDED(ClPageInImpl(ClU(
 static int __cdecl ClIcDone(DWORD lo, DWORD hi, int rc, int ok) { CL_GUARDED(ClDoneImpl(ClU(lo, hi), rc, ok)) }
 static int __cdecl ClIcMark(int op, DWORD lo, DWORD hi, DWORD count, DWORD census, DWORD worth, DWORD flags) { CL_GUARDED(ClMarkImpl(op, ClU(lo, hi), count, census, worth, flags)) }
 static int __cdecl ClIcMarkExt(DWORD lo, DWORD hi, DWORD ext) { CL_GUARDED(ClMarkExtImpl(ClU(lo, hi), ext)) }
+static int __cdecl ClIcPagedExt(DWORD lo, DWORD hi, DWORD ext) { CL_GUARDED(ClPagedExtImpl(ClU(lo, hi), ext)) }
 static void __cdecl ClIcClock(DWORD gLo, DWORD gHi, DWORD tLo, DWORD tHi) { g_clGuid = ClU(gLo, gHi), g_clTicks = ClU(tLo, tHi); }
 static int __cdecl ClIcOpen(const void* world, DWORD gLo, DWORD gHi, DWORD tLo, DWORD tHi) {
     ClStr(world, g_clWorld, sizeof g_clWorld);
@@ -1852,6 +1864,7 @@ static void ClRegisterIcs() {
         {"Ts3Fixes.CloudedNative::Open", (const void*)ClIcOpen},       {"Ts3Fixes.CloudedNative::Quit", (const void*)ClIcQuit},
         {"Ts3Fixes.CloudedNative::LotCount", (const void*)ClIcLotCount}, {"Ts3Fixes.CloudedNative::Log", (const void*)ClIcLog},
         {"Ts3Fixes.CloudedNative::ListRow", (const void*)ClIcListRow}, {"Ts3Fixes.CloudedNative::MarkExt", (const void*)ClIcMarkExt},
+        {"Ts3Fixes.CloudedNative::PagedExt", (const void*)ClIcPagedExt},
         {"Ts3Fixes.CloudedNative::Seen", (const void*)ClIcSeen},
         {"Ts3Fixes.RecSkipNative::Pick", (const void*)RkIcPick},       {"Ts3Fixes.RecSkipNative::PageIn", (const void*)RkIcPageIn},
         {"Ts3Fixes.RecSkipNative::Out", (const void*)RkIcOut},         {"Ts3Fixes.RecSkipNative::Stat", (const void*)RkIcStat},

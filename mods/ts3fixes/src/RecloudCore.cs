@@ -204,6 +204,18 @@ namespace Ts3Fixes
         // SaveGameInProgress inside OptionsModel.SaveGame, after the hook; the page-in yields to the clouded task).
         public static bool StepRuns(bool job, bool paused, bool saving) { return job && !paused && !saving; }
 
+        // rc1k root cause (docs/370 §78): EA's PersistWriter.AddObject returns the 0-based slot of the new record (the reader's
+        // table index), but mVisited holds 1-based indexes (ReferenceHashtable.TryAdd = ++count; an ObjectRef writes it and the
+        // reader takes table[ref - 1], 0 = null). Seeding mVisited with AddObject's value made every reference to an outside object
+        // name the record before its token: the previous token's object (a wrong PlantDefinition, Sim, object, ...), a type that
+        // does not fit (field left null, e.g. Plant.PlantDef) or null for the first token.
+        public static int VisitedIndex(int addObjectSlot) { return addObjectSlot + 1; }
+
+        // re-cloud retry while Sims or urn ghosts leave a lot (docs/370 §78.3): the whole op reruns at most once per gap instead of
+        // every frame; the gap grows with the wait (1/8 of it, 100 ms .. 1 s), the decision stays the op's own (exact).
+        public const long kRetryGapMinUs = 100000L, kRetryGapMaxUs = 1000000L;
+        public static long RetryGapUs(long waitedUs) { long g = waitedUs / 8; return g < kRetryGapMinUs ? kRetryGapMinUs : g > kRetryGapMaxUs ? kRetryGapMaxUs : g; }
+
         // R2 (docs/370 §66): the static-field scan behind RcBuildStatics, once per set of loaded assemblies (types never change
         // inside a session). Values are still read at every re-cloud: tuning objects are set lazily.
         public sealed class FieldScan

@@ -8381,3 +8381,11 @@ Update 2026-11-29 (Rodney): ErrorTrapSpread is slow by design (a small per-tick 
 | I-670-9 | 376 §11.1 | EA has a missing-target path for each dependant: wish removal, opportunity availability check, NPC car spawn when the owned car is not there | not read yet | GC-10 / GC-12 RE pass | path read per dependant | a dependant with no EA path (needs new behaviour: back to Rodney) | open |
 | I-670-10 | 376 §11.2 | Ending an NPC user's interaction through EA's cancel removes the alarms that interaction added (sauna proximity, oven `kAteMeal`) | §5 table: those alarms live inside use | GC-9 RE + repro | cleanup path removes them | an alarm outlives the cancel | open |
 | I-670-11 | 376 §11.1 | NRaas walks a reloaded lot from one event or query per load, so spreading the page-in exposure over ticks spreads its walk | NRaas counts §6 (9 world-load and 3 placed-in-lot subscriptions) | GC-11 RE | the trigger is per lot and deferrable | the walk is global per tick (spread does not help) | open |
+## 674. Re-cloud seed off-by-one is the rc1k PlantDef cause (2026-12-05, docs/370 §78.1; fixed, not run)
+
+- I-674-1 [verified static, decompiled ScriptCore 1.67]: `PersistWriter.AddObject` returns a 0-based slot; `mVisited` holds
+  1-based indexes; `PersistReader` reads `table[ref - 1]`. Seeding `mVisited` with `AddObject`'s value shifts every outside
+  reference by one record.
+- I-674-2 [inferred]: this shift is what left `Plant.PlantDef` null / wrong after the rc1k page-in (and the reload delete).
+  Check: `recloud-rc1k` rerun on the fixed build shows `recloud in ... census=equal` with no `nulled=` / `changed=` part and
+  no `Plant.StartVFX` script error; the build before shows `changed=` > 0.

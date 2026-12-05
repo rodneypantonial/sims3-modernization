@@ -4369,3 +4369,51 @@ either answer frees the lot (not purchasable: no rule; purchasable: lever 1). No
 (OL base camp via the reader-proxy column, its role giver). Queue `tools/harness/queues/lane-a-lastlots-1205.json` (2 jobs, correctness
 only, not armed). Open: no repro travels into Oasis Landing through a portal with born lots, so the arrival wait (77.2) has no live
 job yet.
+## 78. Lane B re-cloud (2026-12-05): rc1k root cause, houseboat unit ext word, retry throttle (static + selftest, NOT RUN)
+
+Branch `gaps/lane-b-recloud-1205` off `gaps/clouded-integ-1205b` (9196a2430).
+
+### 78.1 rc1k root cause: the seed put 0-based slots into EA's 1-based visited table [verified static, effect in game inferred, docs/51 §674]
+- EA `ScriptCore.PersistWriter` (decompiled Steam 1.67): `ReferenceHashtable.TryAdd` gives `index = ++mElementCount` (1-based);
+  `GetObjectIndex` returns that and an `ObjectRef` field writes it; `PersistReader` reads `table[ref - 1]`, `ref 0` = null.
+  `AddObject` returns `objectIndex - 1`, the 0-based slot (what `LoadSaveManager.SaveObject` hands native code for the
+  reader's indexer). `RcSeed` (moved from Atlas P1 `Seed`) did `mVisited.Add(outside, AddObject(token))`: every reference from
+  a page object to an outside object wrote the slot, so the page-in read the record **before** its token.
+- Effect: the previous token's object (tokens are added in one run: lot-vector-outside objects, households + descriptions,
+  then statics, then `PlantDefinition.mDictionary` by key). A `Plant.PlantDef` read the neighbouring plant definition (wrong
+  species: `StartVFX` with a VFX name the model has no joint for), or a non-`PlantDefinition` record (type check fails, field
+  left null), or null for the first token. Every token still resolved (`unresolved=0`), which is why the null looked
+  unexplained. Same shift on Sim / description / household / lot / object / tuning references; nothing checked identity.
+- Fix: `RecloudCore.VisitedIndex(slot) = slot + 1` at all four seed sites. Selftest `recloud`: writer/reader model check,
+  mutation "seed maps the 0-based AddObject slot" caught. **Atlas P1 `PagedLots.Seed` has the same line** (Atlas repo, not
+  changed here; it calls this copy once moved).
+- Detector: `RcRefs` records each reference's identity (`plant:<name>`, `sim:` / `desc:` / `hh:` / `lot:` id, else type
+  name); the page-in `recloud in` line now reports `nulled=N changed=M repaired=K [Type.field xN, Type.field changed xN]`,
+  both count as in-differ. The `PlantDefinition` set-back by name stays as a logged backstop (also for `changed`).
+
+### 78.2 Houseboat unit lots: native carries the ext word of a page row (native built; managed unit re-cloud NOT built)
+- Native `PagedExt(lo, hi, ext)` (`ClPagedExtImpl`): sets the ext word of a `CL_PAGED` row of the live set (-1 no row,
+  -2 not a page row). Rows already save and reload ext on paged rows (6th column). Native selftest asserts.
+- Managed (next, design): a unit op re-clouds the houseboat lot first, then the port lot (hull + gangway ride in the port
+  layer), each `OutWrite` followed by `PagedExt(unit)`, only when `CloudedHouseboatsCore.Candidate` accepts the unit
+  (household / selected / unknown scope refuse; hull idle and docked) and both members pass `RecloudDecide` without the
+  houseboat rule. Page-in: existing unit grouping (`PageOrder`, port first); after the houseboat lot pages in, re-bind
+  `World.ParentLotToHouseboat` (open: a page row has no §27 world-builder replay). `RcUnitRefusal` stays until then.
+
+### 78.3 Re-cloud retry while Sims or urn ghosts leave a lot
+- Before: `RcStep` reran the whole op (census, pose, refs, facts walks) every unpaused frame for up to 60 s; the save-complete
+  queue (`ScStep`) requeued a "(retry)" lot and ran it again the next frame.
+- Now: a retry waits `RecloudCore.RetryGapUs(waited)` = waited / 8, clamped 100 ms .. 1 s, in both loops (`sRcRetryAt`,
+  `sScDue`); the decision is still the op's own, so the outcome is exact, only up to 1 s later. Line on finish:
+  `recloud retries=N waited-ms=M`. Selftest `recloud`: 3 checks, 2 mutations caught.
+
+### 78.4 Builds and queue (2026-12-05, NOT RUN, not armed)
+- Builds: `native.lane-b-recloud-1205` (`ts3native 0.36.312-lb1205`, `build.cmd out-laneb`, native selftest ok) and
+  `ts3fixes.lane-b-recloud-1205` (`build-fixes.ts --name ts3fixes-laneb --on` every kClouded* that `ts3fixes.clouded-integ-1205b2` has on),
+  staged in game-copy, registered in docs/data/builds.json. Test hook: `recloud-kind:houseboat` picks a port lot, houseboat lot
+  or unit at the mark (RecloudDecide-cloudable first, else any).
+- Queue `tools/harness/queues/recloud-laneb-1205.json` (dry-run clean): job 1 = rc1k rerun (`recloud-sv-move`) repinned, gate
+  `logForbid` `recloud in .* (nulled|changed)=[1-9]` and `Plant.StartVFX` (both fields print only when nonzero); job 2 =
+  repro `recloud-ip-houseboat` (Isla Paradiso): the houseboat pick must get the clean `houseboat unit (ext word not carried)`
+  refusal twice, one ordinary IP lot re-clouds and pages in census=equal. Both: version read-back, `scriptErrorsMax: 0`,
+  household refusal + `clouded-desim: household-touched` forbidden. Arm after `generic-cloud-1205`.
