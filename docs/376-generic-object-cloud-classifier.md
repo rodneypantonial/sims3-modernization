@@ -486,3 +486,28 @@ the lot. Now (`CloudedRecloud.cs`, under the existing `kCloudedRecloud`, no new 
   answer; all refused = `recloud: REFUSED every candidate (household reasons): ...`. `clouded-born-sv` now passes A and B
   with three play-flow-paged vacant homes each (from the c1205c smoke log); bp / ip keep their single lots (no list known).
 - Inferred, ledger docs/51 §678: `CancelAllInteractions` ends the Sim's route within a few frames.
+
+### 11.10 Re-cloud: objects with no script proxy page with the lot (2026-12-05, set c1205c4, NOT RUN)
+Smoke `sv-smoke-c1205c` (set c1205c3, log `-1435-ts3native.log`): the route fix held (`route-cancel` lines, then the objects
+check), but both lists stopped at their first candidate: `object 4522001F28A14F00: no script proxy (unknown scope)` on
+`0x6C11001AFEEEF710` and `object 6C11001FE53D1750` on `0x6C11001FE4606BD0`.
+- **What they are** [verified, log arithmetic]: both lots are vanilla world-file content with native-only objects: the mark
+  counted 153 / 278 native objects but 147 / 272 script ids (6 each, no Sim, no fruit), and the born page-in read
+  `objects=153 vanilla=153` / `278=278 census=equal`, so EA's layer load makes them and they are part of the lot as vanilla
+  has it. The `4522` prefix is an ordinary world id range (Asilomar's lot id and its doors carry it), not CC or store content.
+  Their kind is not named yet: the new `recloud native-only ... product=<key>` line logs each one's product key.
+- **Rule (behaviour, GC-2/3)**: "unknown scope" is for Sims, not for script-less objects. `RecloudCore.ProxyKind`: a proxy =
+  judged by its script object as before; a pre-init proxy only = script init pending, refused (`script init pending`); no proxy
+  at all = native-only: no script alarm, listener or reference can hold it (a script reference holds the proxy's target).
+- **Round trip** [verified, static]: EA's per-lot writer `0xC6F520` writes every record from the lot's own vector (docs/370
+  §53.1 W1), a record with no proxy with script index -1 (W4), the same bytes EA's own save writes for it; the page-in is the
+  `+0x24` load that made them at the born page-in. The drop removes each by id with EA's `ScriptObject.Destroy` native pair
+  (`World.RemoveObjectFromObjectManager` + `Simulator.DestroyObject`: `0xD70B80` destroys the world object when the object
+  service has one for the id, docs/361 §5); one a parent's destroy took is a no-op. Checks at runtime: `left=0` after the drop
+  (else FAIL, damaged, as before) and the page-in census (census line `<id>:<no script>`, ids kept) must be equal.
+- **Harness** `recloud:<A>,<B>,...`: the next candidate is tried after ANY refusal (`RecloudCore.NextCandidate`; not on a
+  retry in flight, an out or a FAIL); log `recloud candidate i/n lot=.. refused (<reason>), next ..`; all refused =
+  `recloud: REFUSED every candidate: <reasons>`.
+- Selftest: 10 checks, 5 mutations, 3 wiring checks (each mutation caught). Out line gains `native-only=N`.
+- Inferred, ledger docs/51 §678: `Simulator.DestroyObject` on a proxyless id leaves no script-side state (no handle, nothing
+  queued) and the page-in gives the object no script (census `<no script>` equal).

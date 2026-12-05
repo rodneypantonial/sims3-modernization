@@ -50,6 +50,11 @@ const MUTATIONS: [string, string, string][] = [
   ['NPC faded before the 2 s ceiling', 'if (sinceCancelUs < kRtCeilingUs) return kRtWait;', ''],
   ['near-only NPC faded at the ceiling', 'return reach ? kRtFade : kRtClear;', 'return kRtFade;'],
   ['reach NPC let through at the ceiling', 'return reach ? kRtFade : kRtClear;', 'return kRtClear;'],
+  ['§11.10 init-pending object paged as native-only', 'return preInit ? kPxInitPending : kPxNativeOnly;', 'return kPxNativeOnly;'],
+  ['§11.10 proxyless object refused (pre-fix)', 'return preInit ? kPxInitPending : kPxNativeOnly;', 'return kPxInitPending;'],
+  ['§11.10 a proxy object treated as native-only', 'if (proxy) return kPxScript;', ''],
+  ['§11.10 candidate list advances on a retry in flight', 'if (answer == null || answer.Contains(" in flight")) return false;', 'if (answer == null) return false;'],
+  ['§11.10 candidate list stops at a non-household refusal (pre-fix)', 'return answer.StartsWith("recloud: recloud refused") || answer.StartsWith("recloud: REFUSED lot ");', 'return false;'],
 ];
 const text = readFileSync(core, 'utf8');
 let bad = 0;
@@ -87,8 +92,12 @@ const WIRING: [string, (b: string, r: string) => boolean, (b: string, r: string)
     (b, r) => [b, r.replace('r.Contains(" in flight")', 'r.Contains("desim in flight")')]],
   ['§11.9 only household routes refuse', (_b, r) => r.includes('f.PendingRoutes = CldB(hhRoute);'),
     (b, r) => [b, r.replace('f.PendingRoutes = CldB(hhRoute);', 'f.PendingRoutes = CldB(by.Count > 0);')]],
-  ['§11.9 next candidate only after a household refusal', (_b, r) => r.includes('Array.IndexOf(kRcHouseholdReasons, sRcLastReason) < 0) return r;'),
-    (b, r) => [b, r.replace('|| Array.IndexOf(kRcHouseholdReasons, sRcLastReason) < 0) return r;', ') return r;')]],
+  ['§11.10 next candidate after any refusal (RecloudCore.NextCandidate)', (_b, r) => r.includes('if (!RecloudCore.NextCandidate(r)) return r;'),
+    (b, r) => [b, r.replace('if (!RecloudCore.NextCandidate(r)) return r;', 'if (!r.StartsWith("recloud: recloud refused")) return r;')]],
+  ['§11.10 a proxyless object is judged by ProxyKind, not refused as unknown scope', (_b, r) => r.includes('== RecloudCore.kPxInitPending) return at + "script init pending";') && !r.includes('no script proxy (unknown scope)'),
+    (b, r) => [b, r.replace('if (RecloudCore.ProxyKind(false, Simulator.GetProxyPreInit(new ObjectGuid(id)) != null) == RecloudCore.kPxInitPending) return at + "script init pending";', 'return at + "no script proxy (unknown scope)";')]],
+  ['§11.10 native-only objects dropped by id after the managed destroys', (_b, r) => /List<ulong> nativeOnly = RcNativeOnly\(id, vector\);[^]*?g\.Destroy\(\); destroyed\+\+;[^]*?foreach \(ulong o in nativeOnly\)[^]*?World\.RemoveObjectFromObjectManager\(new ObjectGuid\(o\)\); Simulator\.DestroyObject\(new ObjectGuid\(o\)\);[^]*?int left = CloudedNative\.LotCount/.test(r),
+    (b, r) => [b, r.replace('World.RemoveObjectFromObjectManager(new ObjectGuid(o)); Simulator.DestroyObject(new ObjectGuid(o)); ', '')]],
 ];
 let wbad = 0;
 for (const [name, ok, mutate] of WIRING) {

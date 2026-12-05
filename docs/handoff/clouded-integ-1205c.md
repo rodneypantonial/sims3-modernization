@@ -75,3 +75,10 @@ and manifest-written stays hollow; the save-flush and `bornscript: save page-in 
   same 41 switches). docs/376 §11.9: NPC routes no longer block a re-cloud (EA cancel, retry, 2 s EA fade); household / unknown
   routes refuse and are named. `clouded-born-sv` re-cloud steps take candidate lists. All 25 jobs repinned; native/ini/ts3agent
   and the 0.36.312-c1205c read-back unchanged.
+
+## c1205c4 (2026-12-05, after the c1205c3 smoke FAIL)
+- `ts3fixes.clouded-integ-1205c4`: sha256 ed998179abb4, tuning 3901e351f861 (`--tag clouded-integ-1205c4 --name
+  ts3fixes-c1205c4`, same 41 switches, tuning values equal to c1205c3). docs/376 §11.10: objects with no script proxy (vanilla
+  native-only world content) page with the lot and drop by id; a pre-init proxy refuses; `recloud:<A>,<B>,...` advances on any
+  refusal. All 25 jobs repinned (dry-run with preflight: 17 OK, 8 WARN, 0 fail); native/ini/ts3agent and the 0.36.312-c1205c
+  read-back unchanged. Look for `recloud native-only ... product=` (names the objects) and `native-only=N ... left=0`.

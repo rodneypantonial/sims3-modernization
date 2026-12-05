@@ -540,7 +540,12 @@ namespace Ts3Fixes
             {
                 string at = "object " + id.ToString("X16") + ": ";
                 IScriptProxy p = Simulator.GetProxy(new ObjectGuid(id));
-                if (p == null) return at + "no script proxy (unknown scope)";
+                if (p == null)
+                {
+                    // docs/376 §11.10: native-only objects page with the lot (RcNativeOnly); a pending script init refuses
+                    if (RecloudCore.ProxyKind(false, Simulator.GetProxyPreInit(new ObjectGuid(id)) != null) == RecloudCore.kPxInitPending) return at + "script init pending";
+                    continue;
+                }
                 GameObject g = p.Target as GameObject;
                 if (g == null) return at + "not a game object (" + (p.Target == null ? "null" : p.Target.GetType().FullName) + ")";
                 if (g is Sim) return at + "a Sim";
@@ -561,6 +566,23 @@ namespace Ts3Fixes
                 if (generic) { CloudedCore.Behaviour b = GnJudge(g, lot, true); if (b.Pins) return at + "generic " + b.Why; }   // docs/376 GC-2
             }
             return null; // objects outside the vector are kept live by the page set, never a reason to refuse
+        }
+
+        // docs/376 §11.10: the vector's native-only objects (no proxy, not even pre-init), each logged once per op with its product
+        // key (names CC / store / EA content); EA's writer pages them, the drop removes them by id (RcOut)
+        static List<ulong> RcNativeOnly(ulong lot, List<ulong> vector)
+        {
+            List<ulong> r = new List<ulong>();
+            foreach (ulong id in vector)
+            {
+                ObjectGuid g = new ObjectGuid(id);
+                if (RecloudCore.ProxyKind(Simulator.GetProxy(g) != null, Simulator.GetProxyPreInit(g) != null) != RecloudCore.kPxNativeOnly) continue;
+                r.Add(id);
+                string key;
+                try { key = World.ObjectGetProductKey(g).ToString(); } catch (Exception x) { key = "threw " + x.GetType().Name; }
+                DiagLine("recloud native-only lot=0x" + lot.ToString("X16") + " object=" + id.ToString("X16") + " product=" + key);
+            }
+            return r;
         }
 
         // ---- page set (RecloudCore, Atlas P1 option B) ----
@@ -960,6 +982,7 @@ namespace Ts3Fixes
             uint census = RecloudCore.Hash(before);
             uint lo = Lo(id), hi = Hi(id);
             List<HpWish> wishes = HpWishesOn(lot);   // docs/376 §11.8 GC-10: unpromised wishes about this lot's objects (memory tight only)
+            List<ulong> nativeOnly = RcNativeOnly(id, vector);
             RcStage("begin");
             CloudedNative.Imposter(lo, hi, 0);
             int rc = CloudedNative.OutBegin(lo, hi);
@@ -1009,6 +1032,14 @@ namespace Ts3Fixes
                 if (g == null) { gone++; continue; } // went with its parent
                 try { g.Destroy(); destroyed++; } catch (Exception x) { DiagLine("recloud: drop " + o.ToString("X16") + " Destroy threw " + x.GetType().Name); }
             }
+            // docs/376 §11.10: native-only objects by id, EA's ScriptObject.Destroy native pair (one a parent took is gone: no-op);
+            // the left check below proves the vector empty
+            int nativeDropped = 0;
+            foreach (ulong o in nativeOnly)
+            {
+                try { World.RemoveObjectFromObjectManager(new ObjectGuid(o)); Simulator.DestroyObject(new ObjectGuid(o)); nativeDropped++; }
+                catch (Exception x) { DiagLine("recloud: drop native-only " + o.ToString("X16") + " threw " + x.GetType().Name); }
+            }
             int left = CloudedNative.LotCount(lo, hi);
             CiStaticAfterDrop(lot, vector);   // docs/370 §65.11: statics still holding a dropped object (logged, pinned)
             int outByDrop = RcDeadOutside().Count - outsideDead.Count, keptGone = 0;
@@ -1019,7 +1050,7 @@ namespace Ts3Fixes
             c[kRcOuts]++;
             if (!same) c[kRcWritten]++;
             string line = "recloud out lot=0x" + id.ToString("X16") + " objects=" + before.Count + " census=0x" + census.ToString("X8") + " same=" + (same ? 1 : 0)
-                + " kept=" + kept.Count + " (detached " + detached + ", layout " + keptLayout.Count + ") destroyed=" + destroyed + " gone=" + gone + " left=" + left + " tokens " + seeded;
+                + " kept=" + kept.Count + " (detached " + detached + ", layout " + keptLayout.Count + ") destroyed=" + destroyed + " native-only=" + nativeDropped + " gone=" + gone + " left=" + left + " tokens " + seeded;
             DiagLine(line);
             // an outside object may be a household one (unknown scope counts as household): never accepted
             if (outByDrop > 0 || keptGone > 0 || left != 0)
@@ -1276,12 +1307,10 @@ namespace Ts3Fixes
             return "houseboat unit (ext word not carried)";
         }
 
-        // harness "recloud:<A>[,<B>...]": candidates in order; a candidate refused for a household reason (RecloudDecide: household
-        // lot, near a household or selected Sim, a household route, unknown scope) is logged and the next one tried; any other
-        // answer (out, a non-household refusal, a retry, FAIL) is the op's answer. All refused: REFUSED naming each candidate.
+        // harness "recloud:<A>[,<B>...]": candidates in order; a candidate refused for any reason (RecloudCore.NextCandidate, docs/376
+        // §11.10) is logged with its reason and the next one tried; any other answer (out, a retry in flight, FAIL) is the op's
+        // answer. All refused: REFUSED naming each candidate's reason.
         static int sRcLastReason = -1;
-        static readonly int[] kRcHouseholdReasons = { CloudedCore.kUnknownFact, CloudedCore.kNoHousehold, CloudedCore.kActive, CloudedCore.kHome,
-            CloudedCore.kHouseholdProperty, CloudedCore.kHouseholdNear, CloudedCore.kSelectedNear, CloudedCore.kPendingRoutes };
         static string RcOutList(List<ulong> ids)
         {
             string all = "";
@@ -1290,13 +1319,14 @@ namespace Ts3Fixes
                 sRcLastReason = -1;
                 string r = RcOut(ids[i]);
                 if (ids.Count == 1) return r;
-                if (!r.StartsWith("recloud: recloud refused") || Array.IndexOf(kRcHouseholdReasons, sRcLastReason) < 0) return r;
-                string why = r.Substring(r.IndexOf(": ", 9) + 2);
+                if (!RecloudCore.NextCandidate(r)) return r;
+                int k = r.IndexOf(": ", 9);
+                string why = k < 0 ? r.Substring(9) : r.Substring(k + 2);
                 all += (all.Length > 0 ? "; " : "") + why;
-                DiagLine("recloud candidate " + (i + 1) + "/" + ids.Count + " lot=0x" + ids[i].ToString("X16") + " refused for a household reason"
+                DiagLine("recloud candidate " + (i + 1) + "/" + ids.Count + " lot=0x" + ids[i].ToString("X16") + " refused (" + why + ")"
                     + (i + 1 < ids.Count ? ", next 0x" + ids[i + 1].ToString("X16") : ", none left"));
             }
-            return "recloud: REFUSED every candidate (household reasons): " + all;
+            return "recloud: REFUSED every candidate: " + all;
         }
 
         static List<ulong> RcParseList(string s)

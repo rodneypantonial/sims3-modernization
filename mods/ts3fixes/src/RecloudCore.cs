@@ -231,6 +231,26 @@ namespace Ts3Fixes
         }
         public static long RetryGapUs(long waitedUs) { long g = waitedUs / 8; return g < kRetryGapMinUs ? kRetryGapMinUs : g > kRetryGapMaxUs ? kRetryGapMaxUs : g; }
 
+        // docs/376 §11.10: an object in the native lot vector with no script proxy. A pre-init proxy = script init still pending
+        // (its script state is not readable yet): refused, the lot stays. No proxy at all = native-only: no script alarm, listener
+        // or reference can hold it (a script reference holds the proxy's target), EA's per-lot writer 0xC6F520 writes it from the
+        // lot vector like every record (docs/370 §53.1 W1, W4: script index -1 with no proxy) and EA's own ScriptObject.Destroy
+        // pair removes it by id (docs/361 §5): paged with the lot, census line "<no script>" checked at the page-in.
+        public const int kPxScript = 0, kPxInitPending = 1, kPxNativeOnly = 2;
+        public static int ProxyKind(bool proxy, bool preInit)
+        {
+            if (proxy) return kPxScript;
+            return preInit ? kPxInitPending : kPxNativeOnly;
+        }
+
+        // harness "recloud:<A>,<B>,..." (docs/376 §11.10): the next candidate is tried after ANY refusal of this one (each logged);
+        // a retry in flight (the op reruns), an out, or a FAIL is the op's answer
+        public static bool NextCandidate(string answer)
+        {
+            if (answer == null || answer.Contains(" in flight")) return false;
+            return answer.StartsWith("recloud: recloud refused") || answer.StartsWith("recloud: REFUSED lot ");
+        }
+
         // R2 (docs/370 §66): the static-field scan behind RcBuildStatics, once per set of loaded assemblies (types never change
         // inside a session). Values are still read at every re-cloud: tuning objects are set lazily.
         public sealed class FieldScan

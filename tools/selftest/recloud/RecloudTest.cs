@@ -305,6 +305,18 @@ static class RecloudTest
         Chk(RecloudCore.RouteStep(false, true, true, 1999999L) == RecloudCore.kRtWait, "NPC cancelled < 2 s ago: wait (no fade before the ceiling)");
         Chk(RecloudCore.RouteStep(false, true, true, 2000000L) == RecloudCore.kRtFade, "NPC still routing to the lot at the 2 s ceiling: EA fade");
         Chk(RecloudCore.RouteStep(false, false, true, 2000000L) == RecloudCore.kRtClear, "NPC only routing near after its cancel: no longer holds the lot");
+        // §11.10: objects with no script proxy (sv-smoke-c1205c: 4522001F28A14F00 refused every candidate as "unknown scope")
+        Chk(RecloudCore.ProxyKind(true, false) == RecloudCore.kPxScript && RecloudCore.ProxyKind(true, true) == RecloudCore.kPxScript, "a proxy: judged by its script object");
+        Chk(RecloudCore.ProxyKind(false, true) == RecloudCore.kPxInitPending, "pre-init proxy only: script init pending, refused (never paged as native-only)");
+        Chk(RecloudCore.ProxyKind(false, false) == RecloudCore.kPxNativeOnly, "no proxy at all: native-only, paged and dropped with the lot");
+        // §11.10: recloud:<A>,<B> advances on any refusal, never on a retry, an out or a FAIL
+        Chk(RecloudCore.NextCandidate("recloud: recloud refused lot=0x6C11001AFEEEF710: object 4522001F28A14F00: script init pending"), "object refusal: next candidate");
+        Chk(RecloudCore.NextCandidate("recloud: recloud refused lot=0x6C11001AFEEEF710: occupied"), "lot rule refusal: next candidate");
+        Chk(RecloudCore.NextCandidate("recloud: REFUSED lot 0x6C11001AFEEEF710 is clouded already"), "per-lot REFUSED: next candidate");
+        Chk(!RecloudCore.NextCandidate("recloud: recloud refused lot=0x6C11001AFEEEF710: route cancel in flight 3 (retry)"), "route cancel in flight: the op retries, no advance");
+        Chk(!RecloudCore.NextCandidate("recloud: recloud refused lot=0x6C11001AFEEEF710: desim in flight (retry)"), "desim in flight: the op retries, no advance");
+        Chk(!RecloudCore.NextCandidate("recloud: REFUSED switch cloudedrecloud off") && !RecloudCore.NextCandidate("recloud: REFUSED not in live mode"), "global refusal: answer, no advance");
+        Chk(!RecloudCore.NextCandidate("recloud: FAIL drop recloud out lot=0x1") && !RecloudCore.NextCandidate("recloud: recloud out lot=0x1 objects=3") && !RecloudCore.NextCandidate(null), "out, FAIL or null: answer");
         Console.WriteLine("recloud selftest: " + (fail == 0 ? "PASS" : "FAIL") + " (" + n + " checks, " + fail + " failed)");
         return fail == 0 ? 0 : 1;
     }
