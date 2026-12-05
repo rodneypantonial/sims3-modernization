@@ -4517,3 +4517,73 @@ Diag: `cloudedborn: npc-homes world <w> marked <n> unloaddesim <bool>` after the
 (9 new checks; mutations: dropped household-home check, dropped DesimClear check, vacantLater ignored, occupancy unchecked
 all FAIL). Queue `tools/harness/queues/clouded-npchome-1205.json` (bp + sv): npc-homes marked >= 1, thunk why 10 = 0,
 de-sim lines present, household-born / household-touched forbidden.
+## 81. Clouded sweep: every clouded lot of a world in one session (2026-12-05, harness only)
+
+Branch `feature/clouded-sweep-1205` (off `gaps/clouded-integ-1205b`). Clouded correctness so far took one launch + load per
+repro (~61 clouded-* repros). The sweep checks every clouded lot of one world in one session, with no new game code: it drives
+the ops the integ build already has (`CloudedBornCheck` `recloud-in:<hex>`, `recloud:<hex>`, `recloud-poll`, `Fixes.CbIndex`,
+agent `list_lots`) [verified: CloudedRecloud.cs `RcHarnessOp`, CloudedBorn.cs `CbIndex`, ControlHandlers.cs `ListLots`].
+
+- **Repros** `clouded-sweep-<world>`: 7 EP / base new-game worlds (sv tb bp ap ss mf ip), 11 store worlds (as bb dv hs lp ll mh mv rv
+  rh st), the vacation worlds (egypt france china), `su` and `ol`, plus `clouded-sweep-sv-smoke` (3 lots). New-game worlds use the
+  mark game + born game of `clouded-born-sv` (the queue clears the skip lists per job, so the mark is needed: one launch, two world
+  loads); travel worlds reuse the trip prefixes of `clouded-special-egypt`, `clouded-integ-su`, `clouded-lever3c-ol`, then `hold`.
+  The 14 shipped `.world` files also hold `GPE8_Future` and `SWE7UniversityTest` (docs/99 §10.4): test worlds, no repro.
+- **Step** `clouded_sweep` (repro.ts local step, `tools/harness/clouded-sweep.ts`): lots that `CbIndex` lists as clouded at the
+  start, ascending id. Per lot: (1) page in, wait for `cloudedborn: pagein lot=0x<id> ... rc=0 ... census=equal`; (2) re-cloud,
+  poll until `recloud: recloud out lot=...` (a `REFUSED` answer is RecloudDecide's rule: SKIP with the reason); (3) page in again,
+  wait for `recloud in lot=0x<id> census=equal ... pose=equal` with no `nulled=`, `Dangling=`, `unresolved=`, `problem:`,
+  `walk-incomplete`. Any ts3native.log line naming the lot with a failure word (ids, map tags, holders, catch-up lines) FAILs it.
+  The `recloud in` line has no `changed=` field; census + pose equal is the check.
+- **Household**: the active household's lots (any household lot when the active one cannot be read: unknown scope counts as
+  household) SKIP before any call; the native side refuses them too (`household-born`, RecloudDecide). The sweep moves no Sim.
+- **Collect-all, crash-safe**: `sweep lot i/n 0x<id> start` before each lot, `sweep 0x<id>: PASS|FAIL|SKIP <detail>` after it,
+  `summary: clouded-sweep <world>: lots N PASS p FAIL f SKIP s N/A a not-reached r budget ok|hit` at the end. Stall limits per
+  stage `pageInS` / `recloudS` (120 s: that lot FAILs, the sweep goes on), world budget `budgetS` 2700 s (lots not reached FAIL the
+  step). After the sweep: `idsrefs` and `maptagpos` (baseline `maptagpos-base` in the mark game), soft.
+- **Lane hooks** `laneSteps` (empty today): `{ name, at: clouded|in|out|back, gate: {cmd, args, mustMatch}, cmd, args, mustMatch }`,
+  `{lot}` / `{hex}` filled per lot. Gate not matching (switch off) = N/A, never FAIL; an answer starting `N/A` = N/A. Slots for the
+  merged lanes: alarms catch-up, rabbit-hole away answers, houseboat units, NPC car, time portal, venue lever.
+- **Verdict**: queue.ts keeps every lot FAIL line and the summary in the row; `verdict.ts` prints the per-lot table under the job.
+- **Queue** `clouded-sweep-1205` (NOT ARMED, dry-run clean): smoke (3 lots, stopQueueOnFail), Sunset Valley, Bridgeport; pins
+  and ini / logRequire / logForbid of `clouded-integ-1205b` (native.clouded-integ-1205b + ts3fixes.clouded-integ-1205b2). Every
+  job has the same start (menu save, pins, ini, gameArgs): rewind-groupable.
+
+### 81.2 Rewind isolation per lot (2026-12-05, harness only, not run; branch `feature/clouded-sweep-rewind-1205`)
+
+Rodney 12-05: an error on one lot must not taint later lots. Correction to §81: the sweep jobs are not rewind-groupable (save
+`menu`: `rewindBlock` "no save to share"); each job starts fresh, and per-lot isolation comes from a rewind session the sweep
+holds itself.
+
+- **Bin state**: player-rewind (docs/270 §41; queue.ts sets `rewindMode = True` in both `bridge.conf` after the player record and
+  puts them back) or apex-rewind. Queue jobs with `sweepRewind: true` (queue `"rewind": "auto"`; `TS3_REWIND=off` wins) get the
+  `[Rewind]` ini (`REWIND_INI`) and make queue.ts set player-rewind even without a rewind group. Never both a group session and a
+  sweep session on one game (sweep jobs cannot group).
+- **Snapshot** after the born-clouded load, before the first lot: repro.ts `sweepDeps` runs `rewindReady` (rewind-spike.exe fresh,
+  `rewindMode = True`, bridge runs, `[Rewind] Park on` / `Offline on` in ts3native.log) and the shared `rewindSession` (park, pause,
+  probe agent out, settle, steady thread set). Not ready or refused: the sweep runs as before; the summary ends `rewind off (<why>)`.
+- **Dirty lot** = a lot FAIL (census / pose diff, nulled / Dangling / unresolved, page-in or re-cloud stall, any lot log line with a
+  failure word) or ScriptError_*.xml count rose during the lot (that also FAILs it, SKIPs included). It is rewound to the snapshot and
+  verified: code 0 (memory hash equal when reported) and `readSwitches` equal to the read after the snapshot (`switchDiff`). Each
+  lot re-baselines its log offset and script-error count. `rewindEvery: N` (sweep arg, default off) also rewinds after N clean lots.
+  Stuck Sims are not checked per lot (the sweep moves no Sim; the repro's world checks run after it).
+- **Rewind refused / failed / switches differ**: first time in a job, a fresh load in the session (`reload`: the repro's born-game
+  steps from `main_menu` to the step before the sweep, copied into the step args) and a new snapshot, then the next lot; no reload
+  steps or the game gone: the sweep stops, progress says `resume`, queue.ts queues the resume job. Second failure in a job: no more
+  rewinds, later lots carry `[tainted-possible]`.
+- **Crash-safe progress** `probe-out/queue/clouded-sweep/<repro>.jsonl` (begin, start, done, rwfail, resume, end). A FAIL with the
+  game not answering leaves the lot open and stops. After the job queue.ts reads the file (written during this job) and, when the
+  sweep began and did not end, queues `<id>-resumeN` next (max 3, `sweepResume`; repro.ts `--sweep-resume`): fresh start + load,
+  done lots skipped, the open lot recorded `FAIL [crash]` and never run again, later lots `[resumed after crash]` /
+  `[resumed after a failed rewind]`. `crashStop` still applies: a crash in the resume job right after a crash stops the queue.
+- **Verdict**: lot lines `sweep 0x<id>: PASS|FAIL|SKIP [flags] <detail>` (flags: `rewound`, `rewound (rewindEvery)`, `rewind failed:
+  ...`, `crash`, `resumed after crash`, `tainted-possible`); `verdict.ts` table keeps them. Summary adds `rewound R rewind-fails F
+  tainted-possible T rewind on|off (<why>)` and `stopped: <why>` when the sweep did not end.
+- **Self-tests**: `clouded-sweep.ts --self-test` (rewind on, rewindEvery, switch diff, two failures + reload, stop + resume, crash +
+  resume, no session, progress parser), `queue.ts --self-check` (`sweepResume`), queue regexCases for the step's mustMatch.
+- [inferred, I-677-1] A rewind puts the lot's clouded / paged state back with the rest of memory (native lot layer, `CbIndex`
+  skip-list rows, ts3fixes statics), so a rewound lot is clouded again; check: `CbIndex` of a rewound FAIL lot >= 0 in the first run.
+- [inferred, I-677-2] `main_menu` + the born-game load steps in the same session give the same born-clouded lot set as the job's
+  first load (the mark from the mark game stays); check: `sweep <world>: ... clouded at start` count equal after an in-session reload.
+- **Needs**: the rewind harness (`feature/rewind-player-baseline-1205`) and this branch merged to master between game runs; queue
+  `clouded-sweep-1205` NOT ARMED.

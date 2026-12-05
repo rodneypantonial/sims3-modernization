@@ -10,10 +10,15 @@
 //   watch.kind "native": PASS when the ts3native counter deltas (steps + watch.minutes) meet every watch.checks entry.
 // Steps are agent commands (place_sim, sim_go_home, do_interaction, patches {name:false}, ...), run in order.
 import { execFileSync } from 'node:child_process';
-import { readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
 import { mayBeStuck } from './stuck-rule.ts';
-import { stallGuard, watchGame } from './game-alive.ts';
+import { logTail, stallGuard, watchGame } from './game-alive.ts';
+import { BIN, GAME_EXE } from './game-exe.ts';
+import { cloudedSweep, type Deps as SweepDeps } from './clouded-sweep.ts';
+import { COMBASE_KEPT, rewindExeState, rewindReady, rewindSession, SETTLE_S } from './queue-rewind.ts';
+import { pidOf } from './rewind-smoke.ts';
+import { readSwitches } from './session-reuse.ts';
 import { mustMatchFail } from './fixes-require.ts';
 import { condMet, MENU_LOCKED, softGate, softVerdict, untilMenuSettled, untilUnlocked } from './repro-loop.ts';
 import { deleteScratch } from './scratch-files.ts';
@@ -58,6 +63,49 @@ if (cmd === 'run-many') {
     expect: 'every repro passes' };
 } else r = LIB.find(x => x.id === id);
 if ((cmd !== 'run' && cmd !== 'run-many') || !r) { console.error('usage: repro.ts list | run <id> | run-many <id,id,...> [--no-load] [--set ...]'); process.exit(2); }
+
+// clouded_sweep rewind isolation + crash-safe progress (clouded-sweep.ts, docs/370 §81.2): the game-side deps; a resume job
+// (queue.ts <id>-resumeN) passes --sweep-resume
+const probeGet = async (p: string, ms = 20000): Promise<any> => { try { return await (await fetch(`http://127.0.0.1:47891/${p}`, { signal: AbortSignal.timeout(ms) })).json(); } catch (e) { return { error: String(e) }; } };
+const userDir = process.env.TS3_USER ?? join(homedir(), 'Documents', 'Electronic Arts', 'The Sims 3');
+function sweepDeps(a: any): Partial<SweepDeps> {
+  const nlog = join(BIN, 'ts3native.log'), conf = join(BIN, 'bridge.conf'), pf = join(ROOT, 'probe-out', 'queue', 'clouded-sweep', `${r.id}.jsonl`);
+  const nativeLog = () => existsSync(nlog) ? readFileSync(nlog, 'latin1') : '';
+  return {
+    rewind: () => {
+      let bridgeRuns = true;
+      try { pidOf('NvRemixBridge.exe'); } catch { bridgeRuns = false; }
+      const why = rewindReady({ exe: rewindExeState(), conf: existsSync(conf) ? readFileSync(conf, 'utf8') : null, bridgeRuns, log: nativeLog() });
+      if (why) return why;
+      const kept = COMBASE_KEPT.test(nativeLog());   // as queue.ts rwSnapshot: combase patched = no idle-end wait
+      return rewindSession(pidOf(GAME_EXE), { agent: ag, get: probeGet, log: l => console.log(`${stamp()} sweep ${l}`), settleS: kept ? 0 : SETTLE_S, settleBusy: kept });
+    },
+    switches: () => readSwitches({ ag, get: p => probeGet(p) }),
+    scriptErrors: () => { try { return readdirSync(userDir).filter(n => /^ScriptError_.*\.xml$/i.test(n)).length; } catch { return 0; } },
+    progress: {
+      read: () => existsSync(pf) ? readFileSync(pf, 'utf8') : '',
+      append: x => { mkdirSync(dirname(pf), { recursive: true }); appendFileSync(pf, JSON.stringify({ ...x, at: new Date().toISOString() }) + '\n'); },
+      reset: () => rmSync(pf, { force: true }) },
+    alive: async () => (await ag('game_state'))?.ok === true,
+    // args.reload: the born-clouded load steps (main_menu, load_world, picker_play, ...): cmd + args, optional until / mustMatch
+    reload: Array.isArray(a.reload) ? async () => {
+      for (const s of a.reload) {
+        const res = await ag(s.cmd, s.args), mm = mustMatchFail(s, res);
+        if (!res?.ok && !s.until) return `${s.cmd}: ${res?.error ?? 'failed'}`;
+        if (mm) return mm;
+        if (s.waitS) await sleep(s.waitS * 1000);
+        if (!s.until) continue;
+        const u = s.until, t0 = Date.now(), get = (o: any, p: string) => p ? p.split('.').reduce((x, k) => x?.[k], o) : o;
+        for (;;) {
+          const x = await ag(u.cmd, u.args ?? {});
+          if (x?.ok && u.all.every((c: any) => condMet(c, get(x.result, c.path)))) break;
+          if (Date.now() - t0 > (u.maxS ?? 300) * 1000) return `${s.cmd} until not met in ${u.maxS ?? 300} s`;
+          await sleep((u.everyS ?? 5) * 1000);
+        }
+      }
+      return '';
+    } : undefined };
+}
 
 console.log(`${stamp()} ${r.id}: ${r.bug}\n  fix under test: ${r.fix}`);
 if (!process.argv.includes('--no-load'))
@@ -141,7 +189,11 @@ for (const s of r.steps ?? []) {
     const why = await untilMenuSettled(ag, { sleep, now: Date.now, log: l => console.log(`${stamp()} ${l}`) });
     if (why) await bad(s, stepNo, why);
   }
-  const res0 = s.cmd === 'delete_scratch'
+  // "clouded_sweep" runs here too: the per-world page-in / re-cloud loop over every clouded lot (clouded-sweep.ts, docs/370 §81)
+  const res0 = s.cmd === 'clouded_sweep'
+    ? await cloudedSweep({ ...(args ?? {}), resume: process.argv.includes('--sweep-resume') || args?.resume }, { ...sweepDeps(args ?? {}), ag, out: l => console.log(`${stamp()} ${l}`), sleep, now: Date.now, logSince: from => logTail(1 << 22, from),
+      logEnd: () => { try { return statSync(join(BIN, 'ts3native.log')).size; } catch { return 0; } } })
+    : s.cmd === 'delete_scratch'
     ? (() => { try { return { ok: true, result: deleteScratch(process.env.TS3_USER ?? join(homedir(), 'Documents', 'Electronic Arts', 'The Sims 3'), args ?? {}) }; } catch (e) { return { ok: false, error: String(e) }; } })()
     : await ag(s.cmd, args);
   // set_speed while a dialog locks the speed (recloud-rc1i 2026-12-05: Smart Phone tutorial right after Play): retry as profile-world.ts;
