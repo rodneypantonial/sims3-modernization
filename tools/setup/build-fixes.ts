@@ -287,6 +287,7 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kCloudedBorn value="False" />
     <kCloudedVacant value="False" />
     <kCloudedVenues value="False" />
+    <kCloudedCatchUp value="False" />
     <kCloudedDesimStub value="False" />
     <kCloudedCensus value="False" />
     <kWildLotSkip value="False" />

@@ -8222,3 +8222,8 @@ Update 2026-11-29 (Rodney): ErrorTrapSpread is slow by design (a small per-tick 
 | I-660-V04 | 370 §43.6 G6 | FacePaintingBooth gets its season patterns through `OnCreation` at page-in, as at a new game. |
 | I-660-V05 | 370 §43.6 G7 | A born bar-type lot never has an extended closing time (that needs a party request on the lot), so the open / closed hour test is the whole state. |
 | I-660-V06 | 370 §43.6 G9 | A born lot's plants miss their own growth alarms; a paged-in plant differs from vanilla in water, fertilizer and growth stage only. |
+| I-660-V07 | 370 §54.2 | A born lot's page-in makes its world-file objects through `OnCreation` as a new game does, so plants, wildflowers and trash cans get the alarms the catch-up replays (log `plants-without-alarm` checks it). |
+| I-660-V08 | 370 §54.2 | Reading plant dormancy from today's season for every replayed day changes the result only across a season change inside dt (dormant days skip growth). |
+| I-660-V09 | 370 §54.2 | A whole-day repeating alarm on a lot object was set with `AddAlarmDay` (clock phase); other repeating alarms count from the call. |
+| I-660-V10 | 370 §54.1 | Newspaper delivery serves households only, so a born lot without a household misses none. |
+| I-660-V11 | 370 §43.6 G9 | Refines V06: a born lot is always auto-grow (`IsLotAutoPlantGrow`), so water, weeds and fertilizer are reset daily; a paged-in plant differs in growth stage and fruit only. |

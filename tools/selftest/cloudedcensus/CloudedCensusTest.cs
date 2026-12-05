@@ -60,6 +60,65 @@ static class CloudedCensusTest
         Check(CloudedCore.CountNow(28, 0, 0, 1, 1, 26) == 26, "hidden object plus off-query kept spawn");
     }
 
+    // docs/370 §54: a fake lot alarm manager for CloudedCore.CatchUpRun (keys are names; fire runs the scripted callback)
+    sealed class FakeAlarm { public string Key; public double Left, Period; public bool Allowed; public CloudedCore.CatchUpFire OnFire; }
+    static int RunFake(List<FakeAlarm> live, double dt, int cap, Dictionary<object, double> shifts, out bool capped, List<string> order)
+    {
+        CloudedCore.CatchUpSnapshot snap = delegate
+        {
+            List<CloudedCore.CatchUpAlarm> l = new List<CloudedCore.CatchUpAlarm>();
+            foreach (FakeAlarm f in live) { CloudedCore.CatchUpAlarm a = new CloudedCore.CatchUpAlarm(); a.Key = f.Key; a.LeftH = f.Left; a.PeriodH = f.Period; a.Allowed = f.Allowed; a.Name = f.Key; l.Add(a); }
+            return l;
+        };
+        CloudedCore.CatchUpFire fire = delegate(CloudedCore.CatchUpAlarm a)
+        {
+            order.Add(a.Key + "@" + a.Next.ToString("F0"));
+            FakeAlarm f = live.Find(delegate(FakeAlarm x) { return x.Key == (string)a.Key; });
+            if (f == null) return;
+            if (f.Period <= 0) live.Remove(f);   // a one-shot is gone once it fired (the game side removes it first)
+            if (f.OnFire != null) f.OnFire(a);
+        };
+        return CloudedCore.CatchUpRun(snap, fire, dt, cap, shifts, out capped);
+    }
+
+    static void CatchUp()
+    {
+        bool capped; Dictionary<object, double> sh = new Dictionary<object, double>(); List<string> order = new List<string>();
+        // plant: AddAlarmDay 5:00, born day 0 8:00 (virtual 0), now day 2 12:00 (dt 52): the next 5:00 is 17 h away; vanilla fired day 1 and day 2
+        List<FakeAlarm> live = new List<FakeAlarm>();
+        live.Add(new FakeAlarm { Key = "plant", Left = 17, Period = 24, Allowed = true });
+        Check(RunFake(live, 52, 100, sh, out capped, order) == 2 && string.Join(",", order.ToArray()) == "plant@21,plant@45" && sh.Count == 0 && !capped, "daily alarm: hour kept, two fires, not moved");
+        // spoil chain: a one-shot that re-arms itself 8 h later until the 4th step; dt 30: fires at 8, 16, 24; the alarm set at 24 is due at 32 (2 h left, was 8)
+        live.Clear(); sh.Clear(); order.Clear();
+        int step = 0;
+        CloudedCore.CatchUpFire spoil = null;
+        spoil = delegate(CloudedCore.CatchUpAlarm a) { step++; if (step < 4) live.Add(new FakeAlarm { Key = "spoil" + step, Left = 8, Period = 0, Allowed = true, OnFire = spoil }); };
+        live.Add(new FakeAlarm { Key = "spoil0", Left = 8, Period = 0, Allowed = true, OnFire = spoil });
+        Check(RunFake(live, 30, 100, sh, out capped, order) == 3 && step == 3 && sh.Count == 1 && Math.Abs(sh["spoil3"] - -6) < 1e-9, "one-shot chain: three fires, the re-armed alarm moved to its vanilla time");
+        // fruit: the daily step at 21 adds a 10 h timeout (fires at 31 < 52, before the next daily at 45), which removes nothing; a not-allowed alarm never fires or moves
+        live.Clear(); sh.Clear(); order.Clear();
+        bool added = false;
+        live.Add(new FakeAlarm { Key = "grow", Left = 17, Period = 24, Allowed = true, OnFire = delegate(CloudedCore.CatchUpAlarm a) { if (!added) { added = true; live.Add(new FakeAlarm { Key = "timeout", Left = 10, Period = 0, Allowed = true }); } } });
+        live.Add(new FakeAlarm { Key = "other", Left = 1, Period = 0, Allowed = false });
+        Check(RunFake(live, 52, 100, sh, out capped, order) == 3 && string.Join(",", order.ToArray()) == "grow@21,timeout@31,grow@45" && !sh.ContainsKey("other"), "an alarm added by a fire counts from that fire; not-allowed alarms untouched");
+        // a fire that removes another allowed alarm: it drops out (no fire, no move)
+        live.Clear(); sh.Clear(); order.Clear();
+        live.Add(new FakeAlarm { Key = "a", Left = 1, Period = 0, Allowed = true, OnFire = delegate(CloudedCore.CatchUpAlarm a) { live.RemoveAll(delegate(FakeAlarm x) { return x.Key == "b"; }); } });
+        live.Add(new FakeAlarm { Key = "b", Left = 5, Period = 0, Allowed = true });
+        Check(RunFake(live, 10, 100, sh, out capped, order) == 1 && sh.Count == 0, "an alarm removed by a fire drops out");
+        // not yet due: moved earlier by dt (vanilla set it dt ago); repeating non-day alarm counts from when it was set
+        live.Clear(); sh.Clear(); order.Clear();
+        live.Add(new FakeAlarm { Key = "late", Left = 40, Period = 0, Allowed = true });
+        live.Add(new FakeAlarm { Key = "honey", Left = 6, Period = 6, Allowed = true });
+        Check(RunFake(live, 13, 100, sh, out capped, order) == 2 && Math.Abs(sh["late"] - -13) < 1e-9 && Math.Abs(sh["honey"] - -1) < 1e-9, "one-shot moved by dt; a 6 h repeat fires at 6 and 12, next at 18 (5 h left)");
+        // cap: stops, reports capped, due alarms are not moved
+        live.Clear(); sh.Clear(); order.Clear();
+        live.Add(new FakeAlarm { Key = "tick", Left = 0.5, Period = 0.5, Allowed = true });
+        Check(RunFake(live, 24, 10, sh, out capped, order) == 10 && capped && sh.Count == 0, "capped at 10 fires, nothing moved");
+        Check(RunFake(live, 0, 10, sh, out capped, order) == 0 && !capped, "no elapsed time: nothing");
+        Check(Math.Abs(CloudedCore.CatchUpFirst(17, 24, 0, 52) - 21) < 1e-9 && Math.Abs(CloudedCore.CatchUpFirst(4, 24, 0, 52) - 8) < 1e-9 && Math.Abs(CloudedCore.CatchUpFirst(20, 24, 0, 52) - 24) < 1e-9 && Math.Abs(CloudedCore.CatchUpFirst(3, 0, 10, 52) - 13) < 1e-9, "first fire: day phase kept, at 24 not 0; one-shot from its set time");
+    }
+
     static void Main()
     {
         Check(CloudedCore.Decide(Clear()) == CloudedCore.kCloudable, "a clear community lot is cloudable");
@@ -311,6 +370,7 @@ static class CloudedCensusTest
         Check(CloudedCore.DailyRunsBetween(300, 2600, 100, 3.0) == 0, "3:00 exactly at t0 does not count");
         Check(CloudedCore.DailyRunsBetween(800, 800 + 2400 * 5, 100, 3.0) == 5, "five days: five runs");
         Check(CloudedCore.DailyRunsBetween(2600, 800, 100, 3.0) == 0 && CloudedCore.DailyRunsBetween(0, 5000, 0, 3.0) == 0, "backwards clock / no tick rate: none");
+        CatchUp();
         Hooks();
         Console.WriteLine(sFails == 0 ? "cloudedcensus selftest: PASS" : "cloudedcensus selftest: " + sFails + " FAIL");
         Environment.Exit(sFails == 0 ? 0 : 1);
