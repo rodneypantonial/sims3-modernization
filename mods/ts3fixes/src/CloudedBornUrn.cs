@@ -97,7 +97,7 @@ namespace Ts3Fixes
         static void BuWorldLoaded(int bornLots)
         {
             BuReset();
-            if (!BuOn() || bornLots <= 0) return;
+            if (!BuOn() || bornLots <= 0 || BsOn()) return;   // §64.5: with kCloudedBornScriptState urns ride the generic hold and bind (CloudedBornScript.cs)
             if (sBuGroups == null || sBuLsm == null || sBuProxyId == null || sCiGhostAlarm == null) { DiagLine("bornurn: REFUSED script group fields not found"); return; }
             IDictionary groups = sBuGroups.GetValue(sBuLsm.GetValue(null)) as IDictionary;
             if (groups == null) { DiagLine("bornurn: REFUSED no script groups"); return; }
@@ -254,6 +254,7 @@ namespace Ts3Fixes
                 all[u.DeadSimsDescription.SimDescriptionId] = u.DeadSimsDescription;
             }
             foreach (BuPark p in sBuParked.Values) if (p.HadAlarm) alarms++;   // removed while parked, restored at page-in
+            alarms += BsHeldUrnAlarms();   // §64.5: held urns' ghost alarms, parked until the bind
             foreach (SimDescription d in sCiHeld.Values) if (d != null && !all.ContainsKey(d.SimDescriptionId)) all[d.SimDescriptionId] = d;
             List<ulong> keys = new List<ulong>(all.Keys); keys.Sort();
             List<ulong> h = new List<ulong>();

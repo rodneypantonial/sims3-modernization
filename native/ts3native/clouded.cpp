@@ -111,6 +111,7 @@ static int g_clSetN;
 static wchar_t g_clSrc[MAX_PATH];
 static ClU64 g_clSrcSize, g_clSrcTime;
 static ClU64 g_clReq, g_clGuid, g_clTicks;  // page-in in flight; game guid + clock ticks pushed by ts3fixes
+static int g_clBsOn, g_clBsN, g_clBsRow;  // docs/370 §64.5 born script state; row: 0 plain born, -2 refill, -3 page file
 static char g_clWorld[128];
 static LONG g_clWhy[12];
 static const char* const kClWhy[12] = {"skip", "world loaded", "not a plain lot", "active lot", "script-context load flags set",
@@ -876,6 +877,7 @@ static int ClPageInImpl(ClU64 id) {
     if (pkg && paged) InterlockedIncrement(&g_clPagesR);
     if (!pkg) return -6;
     g_clReq = id;
+    g_clBsN = 0, g_clBsRow = paged ? -3 : refill ? -2 : 0;  // §64.5: only a plain born row has the world load's stream indexes
     CRITICAL_SECTION* cs = (CRITICAL_SECTION*)(uintptr_t)(lot + 0xD0);
     DWORD r = 0, script = 0;
     u8 flag = 1, ctxOk = 0;
@@ -1461,6 +1463,25 @@ static ClU64 __cdecl ClIcLotObject(DWORD lo, DWORD hi, int index) {  // object i
     return id;
 }
 static int __cdecl ClIcImposter(DWORD lo, DWORD hi, int op) { CL_GUARDED(ClImposterImpl(ClU(lo, hi), op)) }
+// ---- born script state (docs/370 §64.5, [Clouded] KeepScriptState, default 0) ----
+// World load: ScriptComponent_LoadFromStream 0x950280 queues (id, stream index) through 0x94FCE0 (call 0x9503F3); one drain
+// 0x94EF80 binds the queue against the world-file reader, then EndLoadObjects (V-660-71). A page-in queues the same records but
+// never drains (no OBJS stream, I-660-73), so a record with saved script state comes back with no logic. With the switch, the
+// queue call records (id, index) of the plain born row being paged in; ts3fixes then binds the logic it held from the reader.
+static const DWORD CL_BS_SITE = 0x009503F3, CL_BS_FN = 0x0094FCE0;
+static const int CL_BS_MAX = 512;
+
+static DWORD g_clBsPair[CL_BS_MAX][3];
+typedef unsigned __int64(__fastcall* ClBsQueueFn)(DWORD loader, DWORD edx, DWORD lo, DWORD hi, DWORD index, DWORD stack);
+static unsigned __int64 __fastcall ClBsQueue(DWORD loader, DWORD edx, DWORD lo, DWORD hi, DWORD index, DWORD stack) {
+    if (g_clReq && !g_clBsRow && (int)index >= 0 && g_clBsN < CL_BS_MAX)
+        g_clBsPair[g_clBsN][0] = lo, g_clBsPair[g_clBsN][1] = hi, g_clBsPair[g_clBsN][2] = index, g_clBsN++;
+    return ((ClBsQueueFn)(uintptr_t)CL_BS_FN)(loader, edx, lo, hi, index, stack);
+}
+static const CallSite kClBsSites[] = {{CL_BS_SITE, CL_BS_FN, (void*)ClBsQueue}};
+// pairs recorded by the last page-in: count, or -2 refill / -3 page file (other indexes, never bound), -1 switch off
+static int __cdecl ClIcScriptPairs() { return g_clBsOn != 1 ? -1 : g_clBsRow ? g_clBsRow : g_clBsN; }
+static DWORD __cdecl ClIcScriptPair(int i, int what) { return i < 0 || i >= g_clBsN || what < 0 || what > 2 ? 0 : g_clBsPair[i][what]; }
 static int __cdecl ClIcPagedState(DWORD lo, DWORD hi) {  // -1 no row, else the row's flags (CL_PAGED 0x00800000, ...)
     const int k = ClFind(g_clSet, g_clSetN, ClU(lo, hi));
     return k < 0 ? -1 : (int)g_clSet[k].flags;
@@ -1480,6 +1501,7 @@ static void ClRegisterIcs() {
         {"Ts3Fixes.CloudedNative::OutBegin", (const void*)ClIcOutBegin}, {"Ts3Fixes.CloudedNative::OutWrite", (const void*)ClIcOutWrite},
         {"Ts3Fixes.CloudedNative::OutAbort", (const void*)ClIcOutAbort}, {"Ts3Fixes.CloudedNative::LotObject", (const void*)ClIcLotObject},
         {"Ts3Fixes.CloudedNative::Imposter", (const void*)ClIcImposter}, {"Ts3Fixes.CloudedNative::PagedState", (const void*)ClIcPagedState},
+        {"Ts3Fixes.CloudedNative::ScriptPairs", (const void*)ClIcScriptPairs}, {"Ts3Fixes.CloudedNative::ScriptPair", (const void*)ClIcScriptPair},
     };
     for (const auto& ic : kIcs) g_asAddIc(ic.name, ic.fn);
     g_clIcOk = true;
@@ -1496,6 +1518,8 @@ static bool ApplyClouded(const wchar_t* ini) {
     if (!why) why = ClSwap(CL_SLOT, CL_EA_LOAD, (DWORD)(uintptr_t)ClThunk), g_clLive = !why;
     // §41.7: without the gates the managers make fresh helpers on born lots and ts3fixes pairs the twins by position (fallback)
     if (g_clLive) g_clDefer = PatchCalls("clouded: born helper creators deferred (stairs 0xB22B00 x2, pool 0xB6D8F0 x3, platform 0xB57F20 x4)", kClDeferSites, 9);
+    if (g_clLive && GetPrivateProfileIntW(L"Clouded", L"KeepScriptState", 0, ini))
+        g_clBsOn = PatchCalls("clouded: born script state (KeepScriptState=1, queue call 0x9503F3 -> 0x94FCE0)", kClBsSites, 1) ? 1 : -1;
     ts3native_clouded.enabled = g_clLive ? 1 : 0;
     Log("%s clouded: born version %d Born=%d Verbose=%d: %s", g_clLive ? "OK  " : "SKIP", CL_VERSION, on, g_clVerbose,
         g_clLive ? "lot vtable +0x24 slot 0x0106528C 0x00C70320 -> born thunk, read back ok" : why);

@@ -40,6 +40,8 @@ namespace Ts3Fixes
         [MethodImpl(MethodImplOptions.InternalCall)] public static extern ulong LotObject(uint lo, uint hi, int index);
         [MethodImpl(MethodImplOptions.InternalCall)] public static extern int Imposter(uint lo, uint hi, int op);
         [MethodImpl(MethodImplOptions.InternalCall)] public static extern int PagedState(uint lo, uint hi);
+        [MethodImpl(MethodImplOptions.InternalCall)] public static extern int ScriptPairs();   // docs/370 §64.5: (id, stream index) pairs of the last page-in; -1 off, -2 refill, -3 page file
+        [MethodImpl(MethodImplOptions.InternalCall)] public static extern uint ScriptPair(int i, int what);   // 0 id lo, 1 id hi, 2 stream index
     }
 
     // cloudedborn (docs/370 P2 managed half; tuning kCloudedBorn, vacant homes later only with kCloudedVacant; both off).
@@ -87,6 +89,8 @@ namespace Ts3Fixes
             World.OnWorldLoadFinishedEventHandler += CbWorldLoaded;
             World.OnWorldQuitEventHandler -= CbWorldQuit;
             World.OnWorldQuitEventHandler += CbWorldQuit;
+            LoadSaveManager.ObjectGroupLoaded -= BsGroupLoaded;   // docs/370 §64.5: the capture sentinel rides in the world-file reader
+            LoadSaveManager.ObjectGroupLoaded += BsGroupLoaded;
             Patch(typeof(Lot), "MoveIn", new Type[] { typeof(Household), typeof(bool) }, typeof(CbLotHook), "MoveInHook", "MoveInOrig");
             Patch(typeof(Lot), "MoveOut", new Type[] { typeof(Household) }, typeof(CbLotHook), "MoveOutHook", "MoveOutOrig");
             Patch(typeof(LotManager), "SelectRandomLotForNPCMoveIn", typeof(CbHooks), "NpcPickHook", "NpcPickOrig");
@@ -140,6 +144,7 @@ namespace Ts3Fixes
                 // docs/370 §28: this event runs before InWorldState.Startup's PostWorldInitializers (EA's ToInWorldState queues the
                 // state change from it), so HasData is not known yet; the mark runs at the end of WorldBuilderData.StartupComplete
                 sCbMarkPending = n == 0 && ShortcutOn("cloudedborn");
+                BsWorldLoaded(n);   // docs/370 §64.5: held world-file script state kept (new game) or dropped; orphan alarms parked
                 BuWorldLoaded(n);   // docs/370 §60.4: world-file urns stranded on born lots parked (kCloudedBornUrns)
             }
             catch (Exception x) { ShortcutLog("cloudedborn: world load threw " + x.GetType().Name + ": " + x.Message); }
@@ -165,6 +170,7 @@ namespace Ts3Fixes
             sCbEpoch++; sCbHold = false; sCbWbData = -1; sCbMarkPending = false; UdReset();
             RcWorldQuit();
             BuReset();
+            BsReset();
             if (!CbLive()) return;
             try { CloudedNative.Quit(); } catch (Exception) { }
             sCbMust.Clear(); sCbSeenSit.Clear(); sCbChecks.Clear();
@@ -596,6 +602,7 @@ namespace Ts3Fixes
                 RcBeforePageIn(id);   // re-cloud: token counters start fresh, page rows counted
                 rc = CloudedNative.PageIn(Lo(id), Hi(id));
                 if (rc == -7) rc = CbClearEnsure(id, out lag);
+                if (rc == 0) BsBind(id);   // docs/370 §64.5: held world-file script state bound as the world load would (kCloudedBornScriptState)
             }
             // native's census field is not the check any more (that comes after init): the managed pagein line is the result
             finally { CloudedNative.Done(Lo(id), Hi(id), rc, 1); }
@@ -962,6 +969,7 @@ namespace Ts3Fixes
             if (op == "roundtrip") return CbRoundTrip();
             if (op == "ids" || op == "idsrefs") return CiCheckOp(op == "idsrefs");   // docs/370 sec. 58 stable ids
             if (op == "urns" || op == "urnsref") return BuUrnsOp(op == "urnsref");   // docs/370 §60.4 dead Sims' relationship / family-tree hash
+            if (op == "script" || op == "scriptref") return BsCensusOp(op == "scriptref");   // docs/370 §64.5 per-object script-state hash
             // docs/370 §47 B3/B4: venue-type equality at the mark and at page-in (no = 0 expected), EA venue placement page-ins
             if (op == "venuetype")
             {

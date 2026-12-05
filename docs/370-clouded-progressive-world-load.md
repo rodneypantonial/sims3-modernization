@@ -2360,7 +2360,7 @@ Branch `gaps/born-urn-1205`, own file `CloudedBornUrn.cs`, pure rules in `Cloude
 Risks: the field copy and save attach run on a disposed logic (fields only); the save's detach waits for `CbStep` (a save from a
 paused game detaches at the next live step); store or custom worlds with other urn classes (`IUrnstone` not `Urnstone`) keep the pin.
 
-## 64. Born lots: stranded script state of every object, not only urns (2026-12-05, static + offline count; nothing built)
+## 64. Born lots: stranded script state of every object, not only urns (2026-12-05; §64.5 built, NOT RUN)
 
 Brief: I-660-60c says every object with saved script state on a born lot is stranded like the urn. Branch `gaps/born-script-1205`
 (base `gaps/born-urn-1205` e034317aa). Result: the risk is real but small and **the binding path differs from §60.2/§60.6**, which
@@ -2430,6 +2430,43 @@ path the owner walk does not name (inventories of a class not in its list) [infe
 **Decision for Rodney:** the gain is at most ~40 objects in 3 worlds (doors, sculptures, one fish bowl) plus MF's 5 urns. Options:
 (a) build step 2 now (urn fix that works, small), keep a pin for the standalone classes of §64.3 (a lot holding one stays loaded:
 SS <= 25 lots, SU <= 6, SV <= 4); (b) build step 1 (native index capture) for the generic fix.
+
+### 64.5 Built: option (b), generic hold and bind (`kCloudedBornScriptState` + `[Clouded] KeepScriptState`, both default off; NOT RUN)
+
+Brief 2026-12-05 PM: Rodney ruled out (a) (terrain only, no kept objects). Native read (Steam 1.67, headless Ghidra) [verified unless marked]:
+
+- EA queues every lot object's (id, stream index) in `ScriptComponent_LoadFromStream` `0x950280` via `0x94FCE0` (call `0x9503F3`), and one
+  drain `0x94EF80` (from `0x94F3BF`, loader slot +0x10, `0x936D70` at `0xC67E26`) binds the whole queue (Bind wrapper `0xD7EC50`, host
+  +0x1624) and then calls `EndLoadObjects` (`0x94F109`), after every lot (V-660-71). `OnObjectGroupsPostLoad` (`0xC6D36E`) runs after End
+  (V-660-72), so no managed event sees the reader with binds done.
+- A page-in builds an I/O set with no OBJS stream: the queue is filled and freed, never drained (I-660-73). So today a born record
+  with saved state comes back with **no logic at all**, not with defaults (corrects §64.2's "fresh logic"). Index < 0 records get fresh
+  logic by class name (`0x9501B0`), which is why most page-ins look fine. The index a page-in reads equals the world load's (same
+  record bytes; I-660-74).
+
+Build (branch `gaps/born-script-1205`, `CloudedBornScript.cs`, pure rules in `CloudedIdentityCore`, selftest `cloudedidentity` 35/35 mutations):
+
+1. **Capture, managed, no native hook:** `LoadSaveManager.ObjectGroupLoaded` fires inside `BeginLoadObjects` with the reader set; we add one
+   extra table to the reader holding a sentinel `IPersistPostLoad`. `ExecutePostLoads` (inside End, after the drain) reaches it last: every
+   `GameObject` record with no proxy, never a `Sim` (`ScriptHold`), is held by stream index. Memory only.
+2. **World loaded:** the hold stays only on a born new game (`GameStates.IsNewGame`, born lots > 0); a save load drops it (its indexes are
+   the save's). Orphan alarms: every timer whose owner or callback target is a held logic is cloned (same absolute time) and removed
+   (`AlarmPark`); MF urn ghost alarms are this case. A held urn's dead Sim is served by the §58.9 lookups (duplicate guard of §60.6).
+3. **Page-in:** native `[Clouded] KeepScriptState=1` redirects the queue call `0x9503F3`: during our page-in of a plain born row it records
+   (id, index) (512 max); refill (-2) and page-file (-3) rows record nothing (`ScriptBind`). ts3fixes `BsBind` (after `PageIn` rc 0, before
+   the census/ids steps) binds each held index with `Simulator.AddObjectPostLoad(logic, id)` (new proxy, `Init(postLoad: true)`), puts the
+   parked alarms back, stops serving the urn's description, frees the entry. [inferred] that the post-load add links the proxy to the
+   existing native object as the drain's Bind wrapper does (it registers by id; V-660-60c read the opposite order only).
+4. **Save while born:** a held logic has no object, and the reload cannot rebind it (a save load has no world-file reader), so
+   `DisposeSaveHook` pages every born lot left in while anything is held (`BsSavePageIn`); the save then holds what vanilla holds.
+   shortcut: the index -> lot map is unknown before a page-in; a mark-time map would limit this to the holding lots.
+5. **Urns:** with `kCloudedBornScriptState` on, `BuWorldLoaded` stands down (its group walk found 0 anyway, I-660-64a); urns bind through
+   step 3 with their own description and alarms (EA's `OnLoad` via `Init(postLoad)`). `BuUrnsOp` counts held urns' parked alarms.
+6. **Census:** harness ops `scriptref` (mark game: hash of every marked lot object's persisted value fields, `HashField`/`FieldHash`,
+   order-free) and `script` (born game: each bound object vs its reference; equal / differs per class / gone).
+
+Not done (handoff `docs/handoff/born-script-1205.md`): native selftest + registered native build (a game job ran all session), the
+queue `clouded-bornscript-1205.json` with its repros and regex cases.
 
 ## 36. Re-cloud on demand (2026-12-04, design + RC1 core, static; NOT RUN)
 

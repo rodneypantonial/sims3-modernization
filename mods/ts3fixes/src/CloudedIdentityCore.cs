@@ -233,6 +233,47 @@ namespace Ts3Fixes
             return isValueType || isString;
         }
 
+        // ---- born script state (docs/370 §64.5, kCloudedBornScriptState) ----
+        // Capture (before EA drops the world-file reader): a record is held when it is a game-object logic that no proxy bound,
+        // i.e. its native record was skipped with its born lot. Logics a proxy bound, and records of other kinds, stay EA's.
+        public static bool ScriptHold(bool isGameObjectLogic, bool isSim, bool hasProxy)
+        {
+            if (!isGameObjectLogic || isSim) return false;   // Sims never: household, selected and unknown-scope Sims stay EA's
+            return !hasProxy;
+        }
+
+        // Page-in: the held record is fed to EA's bind only on a born row read from the unchanged world file (the record carries the
+        // same stream index); a refill (changed file) or a re-cloud page file carries other indexes and gets EA's fresh logic.
+        public static bool ScriptBind(bool held, bool refill, bool paged)
+        {
+            if (refill || paged) return false;
+            return held;
+        }
+
+        // Orphan alarms: a timer whose owner or callback target is a held logic is parked until that logic is bound again.
+        public static bool AlarmPark(bool ownerHeld, bool targetHeld) { return ownerHeld || targetHeld; }
+
+        // Census field hash: instance fields EA persists ([Persistable(false)] skipped), values and strings; never alarm handles
+        // (per-run counters) or references.
+        public static bool HashField(bool isStatic, bool notPersisted, bool isValueType, bool isString, string typeName)
+        {
+            if (isStatic || notPersisted || typeName == "AlarmHandle") return false;
+            return isString || isValueType;
+        }
+
+        // order-free hash of "name=value" pairs
+        public static uint FieldHash(List<string> pairs)
+        {
+            uint h = 0;
+            foreach (string s in pairs)
+            {
+                uint f = 2166136261;
+                foreach (char c in s) { f ^= c; f *= 16777619; }
+                h += f;
+            }
+            return h;
+        }
+
         public static uint IdHash(List<ulong> ids)
         {
             uint h = 0;

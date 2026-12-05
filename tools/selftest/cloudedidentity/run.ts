@@ -39,6 +39,14 @@ const need: [string, string, string][] = [
   [src('CloudedCore.cs'), 'if (HasIface(ifaces, "IUrnstone") && !UrnLift)', 'type pin kept when off'],
   [src('CloudedIdentityUrn.cs'), 'BuReattach();', 'page-in transplant'],
   [src('DisposeSpread.cs'), 'BuSaveAttach();', 'save carries parked urns'],
+  [inst, 'public static bool kCloudedBornScriptState = false;', 'born script switch default off'],
+  [src('CloudedBornScript.cs'), 'static bool BsOn() { return CbLive() && Instantiator.kCloudedBornScriptState; }', 'born script gate'],
+  [src('CloudedBornScript.cs'), 'g is Sims3.Gameplay.Actors.Sim', 'Sims never held'],
+  [src('CloudedBornScript.cs'), '!Sims3.Gameplay.GameStates.IsNewGame) {', 'hold only for a world-file load'],
+  [born, 'if (rc == 0) BsBind(id);', 'bind after the native page-in'],
+  [born, 'LoadSaveManager.ObjectGroupLoaded += BsGroupLoaded;', 'capture sentinel'],
+  [src('DisposeSpread.cs'), 'BsSavePageIn();', 'save pages held lots in'],
+  [bu, '|| BsOn()) return;', 'urns ride the generic path'],
 ];
 let bad = 0;
 for (const [s, n, w] of need) if (!s.includes(n)) { console.log('FAIL glue missing: ' + w); bad++; }
@@ -75,6 +83,16 @@ const mutants: [string, string, string][] = [
   ['born alarm copied', 'if (typeName == "AlarmHandle") return false;', ''],
   ['born refs copied', 'return isValueType || isString;', 'return true;'],
   ['born base fields copied', 'if (isStatic || !declaredOnUrn) return false;', 'if (isStatic) return false;'],
+  ['script bound logic held', 'return !hasProxy;', 'return true;'],
+  ['script non-object held', 'if (!isGameObjectLogic || isSim) return false;', 'if (isSim) return false;'],
+  ['script Sim held', 'if (!isGameObjectLogic || isSim) return false;', 'if (!isGameObjectLogic) return false;'],
+  ['script refill bound', 'if (refill || paged) return false;', 'if (paged) return false;'],
+  ['script page file bound', 'if (refill || paged) return false;', 'if (refill) return false;'],
+  ['script target alarms kept', 'return ownerHeld || targetHeld; }', 'return ownerHeld; }'],
+  ['script unpersisted hashed', 'if (isStatic || notPersisted || typeName', 'if (isStatic || typeName'],
+  ['script alarm handle hashed', '|| notPersisted || typeName == "AlarmHandle") return false;', '|| notPersisted) return false;'],
+  ['script refs hashed', 'return isString || isValueType;', 'return true;'],
+  ['script hash order-bound', 'h += f;', 'h = h * 31 + f;'],
 ];
 let killed = 0;
 for (const [name, from, to] of mutants) {

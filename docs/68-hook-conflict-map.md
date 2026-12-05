@@ -616,3 +616,5 @@ Gape2 (docs/370 §41.7): also rewrites 9 `call rel32` sites to born gates that t
 `0x00B587D4`, `0x00B587F9`, `0x00B58826`, `0x00ACF0EA` (to platform manager `0x00B57F20`, whose prologue RouteSnap detours: the
 tail-jump keeps it). Calls `0x00B22B00`, `0x00B6E4F0`, `0x00B587D0` after a page-in. RouteGate/Verify patch only the first 10
 bytes of `0x835110`, not `0x8351AA`. No Apex row.
+Born script state (docs/370 §64.5, `[Clouded] KeepScriptState=1`, default 0): rewrites the `call rel32` at `0x009503F3` (ScriptComponent_LoadFromStream
+queue push, target `0x0094FCE0`) to a recorder that tail-calls the original. No Apex row.

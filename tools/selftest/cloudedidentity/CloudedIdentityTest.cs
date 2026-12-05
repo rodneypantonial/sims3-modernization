@@ -104,6 +104,25 @@ static class CloudedIdentityTest
         Check(!CloudedIdentityCore.BornFieldCopies(false, true, false, false, "SimDescription"), "born: references never copied");
         Check(!CloudedIdentityCore.BornFieldCopies(true, true, true, false, "Int32"), "born: statics never copied");
         Check(!CloudedIdentityCore.BornFieldCopies(false, false, true, false, "Int32"), "born: base-class fields never copied");
+        // born script state (§64.5)
+        Check(CloudedIdentityCore.ScriptHold(true, false, false), "script: unbound game-object logic held");
+        Check(!CloudedIdentityCore.ScriptHold(true, false, true), "script: bound logic stays EA's");
+        Check(!CloudedIdentityCore.ScriptHold(false, false, false), "script: non-object record never held");
+        Check(!CloudedIdentityCore.ScriptHold(true, true, false), "script: a Sim is never held");
+        Check(CloudedIdentityCore.ScriptBind(true, false, false), "script: born row from the same file bound");
+        Check(!CloudedIdentityCore.ScriptBind(true, true, false), "script: refill never bound (other indexes)");
+        Check(!CloudedIdentityCore.ScriptBind(true, false, true), "script: page file never bound");
+        Check(!CloudedIdentityCore.ScriptBind(false, false, false), "script: nothing held, EA's fresh logic");
+        Check(CloudedIdentityCore.AlarmPark(true, false) && CloudedIdentityCore.AlarmPark(false, true), "script: owner or target held parks");
+        Check(!CloudedIdentityCore.AlarmPark(false, false), "script: other alarms untouched");
+        Check(CloudedIdentityCore.HashField(false, false, true, false, "Int32") && CloudedIdentityCore.HashField(false, false, false, true, "String"), "script: values and strings hashed");
+        Check(!CloudedIdentityCore.HashField(false, true, true, false, "Int32"), "script: unpersisted field skipped");
+        Check(!CloudedIdentityCore.HashField(true, false, true, false, "Int32"), "script: static skipped");
+        Check(!CloudedIdentityCore.HashField(false, false, true, false, "AlarmHandle"), "script: alarm handle skipped");
+        Check(!CloudedIdentityCore.HashField(false, false, false, false, "Lot"), "script: reference skipped");
+        List<string> fa = new List<string> { "a=1", "b=2" }, fb = new List<string> { "b=2", "a=1" }, fc = new List<string> { "a=1", "b=3" };
+        Check(CloudedIdentityCore.FieldHash(fa) == CloudedIdentityCore.FieldHash(fb), "script: field hash order-free");
+        Check(CloudedIdentityCore.FieldHash(fa) != CloudedIdentityCore.FieldHash(fc), "script: field hash sees a value");
 
         if (fails > 0) { Console.WriteLine(fails + " checks FAILED"); return 1; }
         Console.WriteLine("cloudedidentity: all checks ok");
