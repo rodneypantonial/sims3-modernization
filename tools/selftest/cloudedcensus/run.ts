@@ -123,6 +123,8 @@ const trip = body('static string CbRoundTrip(');
 // §82.1: every page-in check is recorded for the no-reload round trip, cleared at the mark, failed by a catch-up failure
 if (!born.includes("sCbPageIn[id] = k.Rc == 0 || k.Rc == -21 ? ok : false;") || !born.includes('CbSnapClear(); sCbPageIn.Clear();') || !trip.includes('sCbPageIn.ContainsKey(lot.LotId)') || !trip.includes('sCbReloaded ? sCbReloadIn[lot.LotId] : sCbPageIn[lot.LotId]') || !readFileSync(join(ROOT, 'mods', 'ts3fixes', 'src', 'CloudedCatchUp.cs'), 'utf8').includes('if (sCbPageIn.ContainsKey(id)) sCbPageIn[id] = false;')) { console.log('FAIL CbRoundTrip §82.1: page-in verdict wiring'); process.exit(1); }
 if (!trip.includes('"cloudedborn: roundtrip-diff lot=0x"') || !trip.includes('CloudedCore.ClassDiff(mark, st.Classes)') || /sCbMarkClasses\.Remove\(/.test(born)) { console.log('FAIL CbRoundTrip: differing lots must log roundtrip-diff with the mark classes kept for the session'); process.exit(1); }
+// §87: the save compare drops, on each side, the ids the other side holds as Sim content (c1205c11 TrashPile floor -> hand)
+if (!trip.includes('CloudedCore.CensusWithout(a.Rt, a.RtIds, b.SimIds, out ma), cb = CloudedCore.CensusWithout(b.Rt, b.RtIds, a.SimIds, out mb)') || !trip.includes('CloudedCore.RoundTripSame(a.Count, a.Held, ca, a.Inv, b.Count, b.Held, cb, b.Inv)') || !born.includes('s.SimIds.Add(g.ObjectId.Value)') || !born.includes('s.RtIds.Add(g.ObjectId.Value)')) { console.log('FAIL CbRoundTrip §87: the save compare must leave out objects Sim-held at the other end, by id'); process.exit(1); }
 console.log('round trip names differing classes ok');
 
 // docs/370 §37: every clouded diag line goes out whole (split pieces, never cut at 470), the level diff rides on the differs and

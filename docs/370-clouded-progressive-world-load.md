@@ -4729,3 +4729,19 @@ census at the re-cloud plus each object beside it that script does not list (nat
 ones (kept spawns, arch twins, ponds, ensure objects) are left out or held by the page. `recloud save paged lot=... page=N beside=N saved=N`.
 Not proven: the reload's own `rc=-21` there (158 objects = page 153 + objects beside) is accepted by design when the class
 compare passes; the step `tomb` replay threw `TargetException` on that lot (later replay steps skipped), open.
+
+## 87. Round trip: an object placed at one end and Sim-held at the other (2026-12-06, build ts3fixes.clouded-integ-1205c12, not run)
+c1205c11 sv-smoke step 27: `roundtrip listed 46 equal 45 differs 1 ... [0x6C11001ADE9027C0 save objects 284/284 census
+a58d6049/5e69b812 inv 47/47]`, diff line `objects 284/284 held 0/0 native 284/284 sims 1/1 diff missing TrashPile leveldiff
+-TrashPile@L0 invdiff none` [verified, log]. Not the re-cloud: the plain `recloud`/`*` steps named 0x6C11001AFEEEF710,
+0x6C11001FE4606BD0 and others, never this lot (no `recloud` line for it). Not 60669b8a2: that lot logged no `replay` line and
+the replaced object is a WorldBuilderDataObject. The lot's mark has no TrashPile; a new runtime object (`autshadow mark first lot
+0x6C11001ADE9027C0 by 0xF87500F607BA8FE0`, then `mark room`) appeared ~15 s before the save while its resident NPC Thornton
+Wolff ran his own task: an NPC's trash bag (EA's EmptyTrash makes a TrashPile bag, docs/646 §2) [inferred: class of that id not logged].
+The native count stayed 284 on both sides, so the bag is still on the lot after the reload, just not in the census: the only
+census-excluded kind the native count keeps is Sim content (§84, carried or in a Sim's inventory) [inferred from CbState].
+Placed at the save, Sim-held at the reload: EA's Sim state, not a lost object.
+Fix: `CbLotState` keeps the ids of Sim-held objects and of the census objects; the save compare drops, on each side, the
+objects whose id the other side holds as Sim content (`CloudedCore.CensusWithout`). A bag destroyed by the reload still
+differs (its id is in no Sim's hand). `cloudedborn: roundtrip simheld lot=... placed at the save N at the reload N` when the rule
+decides, and the roundtrip-diff line now says `simheld <reload>/<save>`, so a rerun shows whether the hand hypothesis held.

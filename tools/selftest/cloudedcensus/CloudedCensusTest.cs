@@ -733,6 +733,16 @@ static class CloudedCensusTest
             Check(!CloudedCore.RoundTripSame(278, 0, 7u, shelf48, 278, 0, 7u, swapped), "rt same: same item count, another item class, differs");
             Check(!CloudedCore.RoundTripSame(226, 0, 7u, shelf48, 226, 0, 8u, shelf48), "rt same: count equal, census differs (PhoneSmart) still differs");
             Check(!CloudedCore.RoundTripSame(327, 48, 7u, shelf48, 278, 0, 7u, shelf48), "rt same: one non-inventory object more at the save, differs");
+            // §87: same id placed at the save, Sim-held after the reload: out of both censuses; a destroyed one still differs
+            {
+                List<string> saveC = new List<string> { "Sink", "TrashPile" }, loadC = new List<string> { "Sink" };
+                List<ulong> saveI = new List<ulong> { 1UL, 2UL }, loadI = new List<ulong> { 1UL };
+                int m1, m2, m3;
+                uint cs = CloudedCore.CensusWithout(saveC, saveI, new List<ulong> { 2UL }, out m1), cl = CloudedCore.CensusWithout(loadC, loadI, new List<ulong>(), out m2);
+                Check(cs == cl && m1 == 1 && m2 == 0, "census without: bag on the floor at the save, in the Sim's hand after the reload = same");
+                Check(CloudedCore.CensusWithout(saveC, saveI, new List<ulong> { 3UL }, out m3) != cl && m3 == 0, "census without: another id Sim-held, the lost bag still differs");
+                Check(CloudedCore.CensusWithout(saveC, saveI, new List<ulong>(), out m3) == CloudedCore.ClassCensus(saveC), "census without: nothing Sim-held = plain census");
+            }
             // §84: EA's load rule per object
             Check(CloudedCore.HeldKind(false, false, false) == CloudedCore.kLotContent, "held kind: a placed object is lot content");
             Check(CloudedCore.HeldKind(true, false, false) == CloudedCore.kHeldLot, "held kind: a shelf book is held by the lot (out of vector after EA's load)");

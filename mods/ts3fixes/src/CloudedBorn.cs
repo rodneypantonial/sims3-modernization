@@ -458,7 +458,7 @@ namespace Ts3Fixes
             return CloudedCore.HeldKind(g.InInventory, inv != null && inv.Owner is Sim, carried);
         }
 
-        class CbLotState { public int Count, Rand, Sims, Native, Held, SimHeld;public uint Census, Worth, HeldCensus; public List<string> Inv = new List<string>(); public List<ulong> Ids = new List<ulong>(); public List<string> Classes = new List<string>(), Lv = new List<string>(); }
+        class CbLotState { public int Count, Rand, Sims, Native, Held, SimHeld;public uint Census, Worth, HeldCensus; public List<string> Inv = new List<string>(); public List<ulong> Ids = new List<ulong>(); public List<string> Classes = new List<string>(), Lv = new List<string>(); public List<string> Rt; public List<ulong> RtIds = new List<ulong>(), SimIds = new List<ulong>(); }
         static CbLotState CbState(Lot lot, ulong id)
         {
             CbLotState s = new CbLotState();
@@ -479,13 +479,13 @@ namespace Ts3Fixes
                     else
                     {
                         int held = CbHeldKind(g);
-                        if (held == CloudedCore.kHeldSim) { s.SimHeld++; continue; }   // §84: Sim content (EA's load: native keeps it, script never lists it)
+                        if (held == CloudedCore.kHeldSim) { s.SimHeld++; s.SimIds.Add(g.ObjectId.Value); continue; }   // §84: Sim content (EA's load: native keeps it, script never lists it)
                         s.Classes.Add(g.GetType().FullName); s.Lv.Add(g.GetType().FullName + "@L" + g.Level); s.Ids.Add(g.ObjectId.Value);
                         // §83: an inventory-held object (round trip compares it as inventory content). §85: Held counts only the ones in
                         // this lot's own vector (the native Count holds them); one in the global manager (inv-home, EA's load) is listed by
                         // the lot query's world-lot pass but never counted, so subtracting it made save 278-48 vs reload 278-0 (c1205c7)
                         if (held == CloudedCore.kHeldLot) { if (CloudedCore.HeldInVector(World.GetManagerIdForObject(g.ObjectId), World.GlobalObjectManagerId.Value)) s.Held++; continue; }
-                        rt.Add(g.GetType().FullName);
+                        rt.Add(g.GetType().FullName); s.RtIds.Add(g.ObjectId.Value);
                         Inventory inv = g.Inventory;
                         if (inv != null)
                             foreach (InventoryStack st in inv.InventoryItems.Values)
@@ -494,7 +494,7 @@ namespace Ts3Fixes
                     }
                 }
             s.Census = CloudedCore.ClassCensus(s.Classes);
-            s.HeldCensus = CloudedCore.ClassCensus(rt);
+            s.HeldCensus = CloudedCore.ClassCensus(rt); s.Rt = rt;
             // §41.5: a kept spawn lot queries no longer return (moved by CbSettleKept) but still on this lot is still out of the count
             int keptOff = 0;
             if (keep != null && lot != null)
@@ -1469,10 +1469,18 @@ namespace Ts3Fixes
                 {
                     viaSave++;
                     CbLotState a = sCbSaveSnap[lot.LotId], b = sCbLoadSnap[lot.LotId];
-                    if (CloudedCore.RoundTripSame(a.Count, a.Held, a.HeldCensus, a.Inv, b.Count, b.Held, b.HeldCensus, b.Inv)) { equal++; continue; }
+                    // §87: an object (same id) placed at one end and Sim-held at the other is Sim content on both (c1205c11 TrashPile)
+                    int ma, mb;
+                    uint ca = CloudedCore.CensusWithout(a.Rt, a.RtIds, b.SimIds, out ma), cb = CloudedCore.CensusWithout(b.Rt, b.RtIds, a.SimIds, out mb);
+                    if (CloudedCore.RoundTripSame(a.Count, a.Held, ca, a.Inv, b.Count, b.Held, cb, b.Inv))
+                    {
+                        equal++;
+                        if (ma + mb > 0) CbDiag("cloudedborn: roundtrip simheld lot=0x" + lot.LotId.ToString("X16") + " placed at the save " + ma + " at the reload " + mb);
+                        continue;
+                    }
                     diff.Add("0x" + lot.LotId.ToString("X16") + " save objects " + (b.Count - b.Held) + "/" + (a.Count - a.Held) + " census " + b.HeldCensus.ToString("x8") + "/" + a.HeldCensus.ToString("x8") + " inv " + b.Inv.Count + "/" + a.Inv.Count);
                     string sd = CloudedCore.ClassDiff(a.Classes, b.Classes), sl = CloudedCore.LevelDiff(a.Lv, b.Lv), si = CloudedCore.ClassDiff(a.Inv, b.Inv);
-                    CbDiag("cloudedborn: roundtrip-diff lot=0x" + lot.LotId.ToString("X16") + " via=save objects " + b.Count + "/" + a.Count + " held " + b.Held + "/" + a.Held + " native " + b.Native + "/" + a.Native + " sims " + b.Sims + "/" + a.Sims + " diff " + (sd.Length > 0 ? sd : "none") + " leveldiff " + (sl.Length > 0 ? sl : "none") + " invdiff " + (si.Length > 0 ? si : "none"));
+                    CbDiag("cloudedborn: roundtrip-diff lot=0x" + lot.LotId.ToString("X16") + " via=save objects " + b.Count + "/" + a.Count + " held " + b.Held + "/" + a.Held + " native " + b.Native + "/" + a.Native + " sims " + b.Sims + "/" + a.Sims + " simheld " + b.SimHeld + "/" + a.SimHeld + " diff " + (sd.Length > 0 ? sd : "none") + " leveldiff " + (sl.Length > 0 ? sl : "none") + " invdiff " + (si.Length > 0 ? si : "none"));
                     continue;
                 }
                 if (via == CloudedCore.kRtPageIn)

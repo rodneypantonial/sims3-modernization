@@ -1160,6 +1160,16 @@ namespace Ts3Fixes
             return kOowDestroy;
         }
 
+        // docs/370 §87: the save round trip's census without the objects whose id the other end holds as Sim content (§84): an NPC's
+        // trash bag on the floor at the save and in the Sim's hand after the reload is the same object (c1205c11 0x6C11001ADE9027C0)
+        public static uint CensusWithout(List<string> classes, List<ulong> ids, List<ulong> simIds, out int moved)
+        {
+            List<string> keep = new List<string>();
+            moved = 0;
+            for (int i = 0; i < classes.Count; i++) if (i < ids.Count && simIds.Contains(ids[i])) moved++; else keep.Add(classes[i]);
+            return ClassCensus(keep);
+        }
+
         public static bool RoundTripSame(int countA, int heldA, uint censusA, List<string> invA, int countB, int heldB, uint censusB, List<string> invB)
         {
             if (countA - heldA != countB - heldB || censusA != censusB || invA == null || invB == null || invA.Count != invB.Count) return false;
