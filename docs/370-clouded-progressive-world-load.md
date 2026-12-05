@@ -967,6 +967,7 @@ read back on). Every step passed but the round trip: `roundtrip listed 24 equal 
    clean. NOT RUN. Next: if rerun9 ip names `Stairs`, find which manager owns stairs records (§31.2) and pair by record, not by spot.
 
 ## 37. Collect-all runs: one clouded run reports every difference (2026-12-05, built, not run)
+## 36. Re-cloud on demand (2026-12-04, design + RC1 core, static; NOT RUN)
 
 Rodney's rule: a clouded game run must report **every** difference, not stop at the first. Harness + diag only, no behaviour change.
 
@@ -2082,6 +2083,28 @@ and `ts3fixes.clouded-createdetect-1205` (`--on kCloudedBorn,kCloudedVacant,kClo
 
 Master holder matrix (`docs/data/clouded-holders-matrix-1205.md`, before this section): after every lever, `Vehicle` held 169 lots,
 `BikeRack` 74, `Crib` 40, `BuildableShell` 28, all without an owner. Source: decompiled Steam 1.67 script DLLs (not committed).
+1. **17 marked lots (rc1g: 6) is expected** [verified, log]. rc1g predates the `gaps/clouded-1205` merge (mark: `a Sim is on the
+   lot 37, pinned object 37`); rc1i and the born line's gapbc SV both mark 17 (`vacant-later True`, 14 vacant residential + 3
+   community/park). Nothing wrong with the mark.
+2. **What was on the lots** [verified, log arithmetic]: native `foreign-objects objects=N` = the lot's `arch` count (Stairs, Pool)
+   + 2 (+3 on two lots), identical in rc1i and rerun19: EA's `EnsureLotObjects` placeholders (§13.2) beside the architecture
+   objects (§31). No `kept ... hidden=` line on the retry, so script and native agreed 5 s later: nothing foreign stayed.
+3. **Why the first try refused** [inferred, two known lags]: `CbClearEnsure` returns -7 when (a) the first try sees a different
+   count than the native list (`KeepBeside` exact; §17/§22: script init pending, `rerun9 game 2`), or (b) the destroyed
+   placeholders are still on the native list (§30: a destroy leaves the lot list passes later). Either way the old code counted a
+   failure and backed off 5 s. Which of the two fired is not in the log (counter 1961 is not reported); the new `settled` line names it.
+4. **Fix (`ts3fixes.recloud-rc1k-1204`; managed only, native unchanged)**: `CbClearEnsure(id, out lag)` reports `view` (a) or
+   `destroy` (b); `CbPageIn` then retries on the next frame without a failure, backoff or `pagein ... rc=` line
+   (`CloudedCore.SettleWait`, cap `kSettleMaxTries` 60 tries), and logs `cloudedborn: settled lot=.. tries=N lag=view|destroy`
+   when the lot comes in. A real refusal (object in use, household, a retry that still sees a foreign object) and the cap fall
+   to the old counted path: the backoff retry stays the ceiling and now logs `cloudedborn: pagein-forced-retry lot=.. failed=N`.
+   Household lots are never born and `CbClearEnsure` still refuses them first (unchanged). Stone lots with native-only objects
+   (§22, §33) wait the 60 uncounted tries, then take the counted retry as before.
+5. **Tests**: cloudedcensus +7 `SettleWait` / `LagName` cases, a source check (the settle sits before the counted failure, both
+   lag sites wired, the forced-retry line exists) and a mutation (no cap) that FAILs. Queue `recloud-rc1k-1204` = rc1j repinned to
+   rc1k plus a gate: `why=play flow rc=-` and `pagein-forced-retry .* why=play flow` must not appear. The fix is its own commit
+   for a cherry-pick into `gaps/e-classifier-1205` (born line has the same race, rerun19). NOT RUN.
+## 37. Collect-all runs: one clouded run reports every difference (2026-12-05, built, not run)
 
 | family | why it pins today | what EA does with it while the lot is clouded | fix | status |
 |---|---|---|---|---|
@@ -3275,3 +3298,41 @@ retry 5 s later (`failed 14 forced 14`; `forced` counts Play Flow loads, not ret
    lag sites wired, the forced-retry line exists) and a mutation (no cap) that FAILs. Queue `recloud-rc1k-1204` = rc1j repinned to
    rc1k plus a gate: `why=play flow rc=-` and `pagein-forced-retry .* why=play flow` must not appear. The fix is its own commit
    for a cherry-pick into `gaps/e-classifier-1205` (born line has the same race, rerun19). NOT RUN.
+Recommendation: C now (documented), A as an opt-in "save fully" op if Rodney wants mod-off safety for every save; B is rejected
+(not exact). A mod-off harness job (two jobs sharing a save) is needed for A either way.
+
+## 54. Save-complete: every out lot pages in before a save, re-clouds after (2026-12-05, built, not run)
+
+Rodney 2026-12-05 ~09:15 PHT chose §53.2 option A as an opt-in switch. Branch `gaps/savesafe-a-1205` (re-cloud rc1k line +
+`gaps/savesafe-1205` merged; in the merge S2 wins: `ClPrune` is gone, manifests are never pruned, orphan page files still go).
+
+- **Switch** `kCloudedSaveComplete` (ts3fixes tuning, default off; needs `cloudedborn`; the re-cloud after the save needs
+  `kCloudedRecloud`). Code: `CloudedSaveAll.cs` (rules in `SaveAllCore`, selftest `tools/selftest/savecomplete`, 5 mutations)
+  plus four hook lines in `CloudedBorn.cs` (both save prefixes, `ScStep` in `CbStep`, the harness op, the resets).
+- **Before EA writes** (prefix of `LoadSaveManager.SaveGame` / `SaveTravel`, so Save, Save As, autosaves and travel saves):
+  every row of the native set (born, vacant, re-clouded page rows and same rows) pages in through `CbPageIn(id, "savecomplete")`
+  (backed-off lots are tried too). No page-out runs meanwhile (`sRcSaving`; `CbStep` starts no born page-in while `sCbSaving`).
+  Then S3's `CbSaveFlush` drains the page-in checks (normal saves, up to `kSaveDrainFrames`) or forces them (travel). Re-cloud D3
+  (`RecloudSavePageIn`, earlier on `OptionsModel.SaveGame`) still pages the changed re-clouded lots in first; they join the list.
+- **After the save** (game saves only): the same lots go to a queue; `ScStep` hands one lot at a time to the re-cloud job
+  (`recloud:0x<id>` -> `RcOut`). So every re-cloud rule applies: household home / property / near, selected Sim near, unknown
+  scope (a throw) and every live fact refuse, and non-household Sims on the lot go through the de-sim stub (`ClearArea`, §42);
+  "desim in flight (retry)" is retried for 60 s. An untouched born lot has its born baseline (`RcBornPassed`) and writes a
+  same row (= a born row from the world file, no page file); a changed lot writes a page. A refused lot stays in (vanilla state).
+- **Travel saves** page in at once (native page-in is synchronous) and then take S3's forced path (replay + sweep without
+  waiting); they do not re-cloud (the world is leaving). Open [inferred], as in §53 S3: whether a `Destroy()` made in the forced
+  path is out of the lot vector before EA's writer walks it.
+- **Log**: `clouded-savecomplete: lots=N pagein-ms=X recloud-ms=Y save=game:<rc> left=L reclouded=R refused=F` once the
+  re-cloud queue is empty (`recloud-ms=off` without re-cloud, `skip-travel` for travel). `pagein-ms` = page-in plus the check
+  drain, i.e. what the save waited for. Per lot: the usual `cloudedborn: pagein ... why=savecomplete ... census=` line.
+- **Cost** [inferred, not measured]: every save waits for all out lots' page-ins (up to §50's 368 lots with every lever on);
+  the re-cloud then runs one lot per step on the sim thread (`RcOut` census + facts per lot), so a hitch per lot after each
+  save until the queue is empty. Measure in the queue before any default change.
+- **Harness**: ops `savecomplete-hold` (the re-cloud waits), `savecomplete-go`, `savecomplete-status`
+  (`on= out= lots= queued= running= reclouded= refused= hold=`). Queue `clouded-savecomplete-1205` (SV + BP, NOT ARMED):
+  born lots held out + one re-cloud, save, `out=0` and `census=equal` for each save page-in (the per-lot object count check
+  against the world file / page: the harness cannot read a save file's lot object counts), re-cloud after (`same=1` rows),
+  reload with the mod (`manifest-read lots=0`: the save holds every lot). A mod-off load is not a harness job yet: steps in
+  `docs/handoff/savesafe-a-1205.md`.
+- No mod data in saves (the manifest sidecar stays the only file; with save-complete it lists 0 lots). Household Sims: untouched
+  (household lots are never in the set; re-cloud's household rules refuse the rest).

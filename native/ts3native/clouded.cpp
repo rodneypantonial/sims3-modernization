@@ -443,7 +443,7 @@ static size_t ClSeenLine(const char* in, char* out, size_t cap) {
     return n;
 }
 
-// re-cloud page files no kept manifest and no live row names are deleted (after ClPrune; a page of the live set stays even when
+// re-cloud page files no kept manifest and no live row names are deleted (manifests are never pruned, docs/370 §53 S2; a page of the live set stays even when
 // no save has listed it yet). A manifest that cannot be read keeps every page (fails safe: nothing a save may need is deleted).
 static void ClPrunePages(const wchar_t* dir) {
     int cap = CL_MAX * (CL_KEEP + 1), n = 0;  // grows: paged manifests are never pruned (R5), so there can be more than CL_KEEP
