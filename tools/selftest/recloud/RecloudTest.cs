@@ -330,6 +330,10 @@ static class RecloudTest
         Chk(!RecloudCore.NextCandidate("recloud: recloud refused lot=0x6C11001AFEEEF710: desim in flight (retry)"), "desim in flight: the op retries, no advance");
         Chk(!RecloudCore.NextCandidate("recloud: REFUSED switch cloudedrecloud off") && !RecloudCore.NextCandidate("recloud: REFUSED not in live mode"), "global refusal: answer, no advance");
         Chk(!RecloudCore.NextCandidate("recloud: FAIL drop recloud out lot=0x1") && !RecloudCore.NextCandidate("recloud: recloud out lot=0x1 objects=3") && !RecloudCore.NextCandidate(null), "out, FAIL or null: answer");
+        List<ulong> cl = RecloudCore.ParseCandidates("0x6C1100337D1DB570, F5900033F6B258B0,*");
+        Chk(cl != null && cl.Count == 3 && cl[0] == 0x6C1100337D1DB570UL && cl[1] == 0xF5900033F6B258B0UL && cl[2] == 0, "candidates: hex ids then * as 0");
+        Chk(RecloudCore.ParseCandidates("*,0x6C1100337D1DB570") == null, "candidates: * only last");
+        Chk(RecloudCore.ParseCandidates("0x0") == null && RecloudCore.ParseCandidates("0x6C11,zz") == null && RecloudCore.ParseCandidates("") == null, "candidates: zero, bad or empty id = bad list");
         Console.WriteLine("recloud selftest: " + (fail == 0 ? "PASS" : "FAIL") + " (" + n + " checks, " + fail + " failed)");
         return fail == 0 ? 0 : 1;
     }

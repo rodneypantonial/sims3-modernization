@@ -288,6 +288,26 @@ namespace Ts3Fixes
             return answer.StartsWith("recloud: recloud refused") || answer.StartsWith("recloud: REFUSED lot ");
         }
 
+        // harness candidate list "<A>,<B>,...[,*]": hex lot ids (0x optional); a trailing "*" (id 0 in the list) = after every listed
+        // lot was refused, the first lot RecloudDecide accepts in RcPick's rank order, so a world whose listed lots all sit near a
+        // household Sim never leaves the repro hollow. "*" anywhere but last, an empty, zero or bad id = null (bad list)
+        public static List<ulong> ParseCandidates(string s)
+        {
+            if (s == null) return null;
+            string[] ps = s.Split(',');
+            List<ulong> ids = new List<ulong>();
+            for (int i = 0; i < ps.Length; i++)
+            {
+                string p = ps[i].Trim();
+                if (p == "*") { if (i != ps.Length - 1) return null; ids.Add(0); continue; }
+                if (p.StartsWith("0x") || p.StartsWith("0X")) p = p.Substring(2);
+                ulong id;
+                if (!ulong.TryParse(p, System.Globalization.NumberStyles.HexNumber, null, out id) || id == 0) return null;
+                ids.Add(id);
+            }
+            return ids;
+        }
+
         // R2 (docs/370 §66): the static-field scan behind RcBuildStatics, once per set of loaded assemblies (types never change
         // inside a session). Values are still read at every re-cloud: tuning objects are set lazily.
         public sealed class FieldScan

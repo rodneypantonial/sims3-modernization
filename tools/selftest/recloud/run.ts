@@ -38,6 +38,8 @@ const MUTATIONS: [string, string, string][] = [
   ['save pages in born rows too', 'return pagedState >= 0 && (pagedState & kClPaged) != 0;', 'return pagedState >= 0;'],
   ['census multiset ignores twins', 'return a != null && b != null && a.Count == b.Count && Missing(a, b).Count == 0;', 'return a != null && b != null && Missing(a, b).Count == 0 && Missing(b, a).Count == 0 || (a != null && b != null && a.Count != b.Count && Missing(b, a).Count == 0);'],
   ['Sim keyed by ObjectId', 'if (sim) return kTokSim;', 'if (sim) return kTokObject;'],
+  ['candidate * accepted anywhere', 'if (i != ps.Length - 1) return null; ids.Add(0);', 'ids.Add(0);'],
+  ['candidate zero id accepted', 'out id) || id == 0) return null;', 'out id)) return null;'],
   ['lot keyed by ObjectId', 'if (lot) return kTokLot;', 'if (lot && !gameObject) return kTokLot;'],
   ['pick ignores changed', 'return changed ? 0 : hasBaseline ? 1 : 2;', 'return hasBaseline ? 1 : 2;'],
   ['pick order in world order (ranks ignored)', 'if (ranks[i] == r) order.Add(i);', 'if (r == 0) order.Add(i);'],

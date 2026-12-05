@@ -1337,7 +1337,9 @@ namespace Ts3Fixes
             for (int i = 0; i < ids.Count; i++)
             {
                 sRcLastReason = -1;
-                string r = RcOut(ids[i]);
+                ulong pick = ids[i] != 0 ? ids[i] : RcPick();   // 0 = the trailing "*" (RecloudCore.ParseCandidates)
+                if (pick == 0) { PatchCounters()[kRcRefused]++; DiagLine("recloud refused: no lot RecloudDecide accepts"); }
+                string r = pick == 0 ? "recloud: REFUSED no lot RecloudDecide accepts" : RcOut(pick);
                 if (ids.Count == 1) return r;
                 if (!RecloudCore.NextCandidate(r)) return r;
                 int k = r.IndexOf(": ", 9);
@@ -1349,17 +1351,7 @@ namespace Ts3Fixes
             return "recloud: REFUSED every candidate: " + all;
         }
 
-        static List<ulong> RcParseList(string s)
-        {
-            List<ulong> ids = new List<ulong>();
-            foreach (string p in s.Split(','))
-            {
-                ulong id;
-                if (!RcParse(p.Trim(), out id) || id == 0) return null;
-                ids.Add(id);
-            }
-            return ids;
-        }
+        static List<ulong> RcParseList(string s) { return RecloudCore.ParseCandidates(s); }
 
         static bool RcParse(string s, out ulong id)
         {
