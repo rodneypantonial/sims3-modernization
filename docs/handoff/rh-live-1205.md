@@ -1,0 +1,19 @@
+# Handoff: rabbit-hole lots clouded in live mode (docs/370 §55), 2026-12-05
+
+Branch `gaps/rh-live-1205` (on `gaps/reader-proxy-1205`), worktree `.claude/worktrees/rh-live-1205` (game-copy junction made).
+
+## Done
+- §55 choke-point table (one static RE pass), `kCloudedRabbitHoleLive` (default off): `CloudedRabbitHoleLive.cs`,
+  `CloudedRhLiveCore.cs`, hooks in `CloudedProxy.cs` (mark career map, scan rule, per-Sim rebind), harness ops `rhlive`,
+  `rhquery`, `rhjoblist`, `rhrecloud`. Self-test `tools/selftest/rhlive` (10/10 mutants). selftest-all 0 FAIL after
+  `swap-stack-audit --recompute`.
+- Build `ts3fixes.clouded-rhlive-1205` (registered), staged at `game-copy/ts3fixes.package.clouded-rhlive-1205`; native unchanged.
+- Queue `clouded-rhlive-1205.json` NOT ARMED, dry-run clean.
+
+## Next
+1. Native selftest on a quiet machine (not run: game chains were running). Then run the queue.
+2. Wire `RhRecloudRefusal` / `RhRecloudDetach` / `RhRecloudRowBits` into `gaps/f2-recloud-desim-1205` at merge (§55.4) and add a
+   re-cloud-while-at-work step (needs that branch's `recloud:<lot>` op).
+3. Measure how often live play runs a rabbit-hole query (`rhlive page-in lots=N why=`): if map tags / shopping fire it at once,
+   the gain is world-load only; then consider narrowing the query hook per `RabbitHoleType` (needs a type record on the row).
+4. Rodney: OK for the household rule (household-bound rows always in; commute-only paging is for unseen NPCs)?

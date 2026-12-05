@@ -1843,3 +1843,70 @@ Switches (ts3fixes, both default off): `kCloudedReaderProxy` (needs `kCloudedBor
 Ledger candidates (ids at merge): role fill pass >= 120 sim-min plus forced passes [V]; `SetRouteOptions` vehicle read happens in a
 later pass than the instantiate pre-hook [I]; mark-time `GetRoleTimes` equals live [I]; `CareerManager.OnLoadFixup` has three
 vanilla callers and tolerates reruns [V].
+
+## 55. Rabbit-hole lots clouded in live mode (2026-12-05, `kCloudedRabbitHoleLive`, static, built, not run)
+
+Goal (Rodney 2026-12-05): rabbit-hole lots stay clouded in live mode; every reader defers and attaches after the lot loads or
+pages it in first; Sims keep their jobs through clouding and re-clouding and wait for a page-in only when they must get there.
+Branch `gaps/rh-live-1205` (on `gaps/reader-proxy-1205`). Code: `CloudedRabbitHoleLive.cs`, `CloudedRhLiveCore.cs`, small hooks in
+`CloudedProxy.cs` (mark map, scan rule, rebind). Switch `kCloudedRabbitHoleLive` (default off, needs `kCloudedRabbitHoleHold`).
+Source: decompiled Steam 1.67 script DLLs (not committed), one static RE pass.
+
+### 55.1 Choke points (by kind)
+
+| choke point | kind | readers behind it | strategy |
+|---|---|---|---|
+| `Sims3.SimIFace.Queries.GetObjects(Type)` / `CountGlobalObjects(Type)` with a rabbit-hole type (`RabbitHole` or subclass, or an interface only rabbit holes add) | engine query (managed wrapper) | `RabbitHole.GetRabbitHolesOfType` / closest / random (31 call sites: shopping, books, theatre, careers, opportunities, City Hall rewards, hospital, academics, map tags, burglar) and ~51 direct `GetObjects<T>` / `CountObjects<T>` (challenges and dreams "exists" checks, map tags, real estate, meta-autonomy, phone / computer) [verified] | (b) every out rabbit-hole row pages in synchronously before the query answers |
+| `Career.get_Locations` (`SharedData.Locations`, filled only by `RabbitHole.OnLoad`) | property | every job list: `ShowRandomJobs`, `ValidRabbitHoleCareers`, `FindProfessionTest`, `FindClosestCareerLocation`, `CareerSelectionModel`, story-progression `GetJob` (a career with no location is hidden) [verified] | (b) the rows that may host that career (career map, 55.2) page in first |
+| `CareerManager.OnLoadFixup` | load fixup | job / school binding by `mCareerLocOwnerGuid` [verified, §52.5] | (a) hold, rebind per Sim once its own building is in |
+| `CareerLocation.Dispose` (from `RabbitHole.Dispose` at re-cloud) | dispose | `RepairLocation`: rebind to another location or `LeaveJob` [verified] | (a) detach first (`RhRecloudDetach`) |
+| `GetJob.SimSearchContext.IsValid` | story progression | jobless Sims get a job [verified] | (a) a held Sim is employed: not valid |
+| `RabbitHole.RouteNearEntranceAndEnterRabbitHole`, `RabbitHoleInteraction<,>.Run`, `InRabbitHolePosture` | base method / generic base / posture | every visit and work shift [verified] | none needed: they need a `RabbitHole` target, which exists only when the lot is in; the target is found through the query or a camera-near / destination page-in. Sims inside keep the lot (55.4) |
+| `CareerLoc.Owner` dereferences | field | 50 of 55 sites without a null check (careers 24, opportunities 10, ...); the work interaction's test reads `target.CareerLocations[career.Guid]` [verified] | a bound job's building must exist: bound household / instantiated jobs keep their rows in (55.3) |
+
+Not found: `RabbitHoleSituation` (none), tombs are not rabbit holes, `ShowVenue` is a rabbit hole (covered). Not hooked: per-lot
+`GetObjects(Type, lotId)` (SpatialCache owns that patch; a per-lot query on a clouded lot reads it empty like any clouded lot) and
+the 9 direct `RouteNearEntranceAndEnterRabbitHole` callers (they need the object too). Stand-in rabbit-hole objects for (c) were not
+pursued: the readers need `Owner.RabbitHoleProxy` position and id, and the engine query returns engine objects only [inferred].
+Split: (a) 3, (b) 2 hooks covering ~82 reader sites + job lists, (c) 0 (the career map is a record used only to pick rows).
+
+### 55.2 Mark: career map
+A rabbit-hole row with the switch on carries flag 512 and one bit per hosted career / school guid (hash): bits 24..31, plus
+10..23 when the row has no role window. A row without flag 512 hosts every career (old marks fail closed). A false hit only pages
+a lot in early. Self-test: no overlap with the window or family bits.
+
+### 55.3 Live rule (scan, `RhLiveMust`)
+A rabbit-hole row is must-load while a held job / school it may host belongs to: a household, selected or unknown-scope Sim, or an
+instantiated Sim (always: `CareerLoc.Owner` readers run every frame), or an unseen NPC from work start - 180 sim-min to work end
+on a work day (schedule unknown, a lead over midnight, an overnight tail: due). Otherwise the row stays out. Commute: the
+two-hour alarm runs at start - 2 h, go-to-work at start - average travel, carpool at start - 1 h [verified]; a household Sim's job
+is bound (its row in) before any of them, so the commute waits 0. Not-instantiated Sims need no rabbit-hole object for their work
+day: every work alarm checks `CreatedSim` first and there is no off-screen work path [verified]. Lateness: no separate penalty;
+pay runs from `mTimeStartedWork`, `mSkippedDayOfWork` only when the Sim never arrives [verified].
+Rebind (`RhTick`, switch on): per Sim once each held occupation's building resolves (or no out row may host it: EA's own
+no-building result), after every page-in replay; no 5-min ceiling drop.
+
+### 55.4 Re-cloud (for the re-cloud branch to call)
+`RhRecloudRefusal(lot)`: refuse while a household / selected / unknown-scope or instantiated Sim's job or school is bound there,
+or any Sim is inside one of its rabbit holes (`ActorsUsingMe`; `RabbitHole.Dispose` does not eject them, the posture would dangle
+[verified dispose body, dangling inferred]), or a fact is unknown. Else `RhRecloudDetach(lot)` right before the objects go: NPC jobs
+and schools bound there leave the manager (owner id written) and join the hold, so `CareerLocation.Dispose` finds no bound
+career. The re-clouded row must carry `RhRecloudRowBits(lot)`. Not wired here: `RecloudDecide` lives on
+`gaps/f2-recloud-desim-1205`; the integrator adds the two calls (`RcObjectsRefusal`, before dispose).
+
+### 55.5 Lots kept clouded (offline, `clouded-world-scan --reader-proxy`, upper bound)
+Rabbit-hole lots pinned only by proxy families stay out after live start unless a household job / school maps to them (new game:
+typically 0-2), until the first rabbit-hole query or job list: Bridgeport 12, Twinbrook 13, Future 15, Isla Paradiso 10,
+Starlight Shores 10, Appaloosa Plains 9, Moonlight Falls 9, Sims University 9, University test 4, Sunset Valley 5, Oasis Landing,
+China, Egypt, France 0 (other pins); total 96 of 137. How long they stay out depends on how often live play runs a rabbit-hole
+query (map tags, shopping, opportunities): the queue logs `rhlive page-in lots=N why=...` per reader [unmeasured].
+
+### 55.6 Built, queue, open
+Self-test `tools/selftest/rhlive` (core rules + hook shape, 10/10 mutants killed). Build `ts3fixes.clouded-rhlive-1205` (born +
+vacant + desim + ownables + proxy + hold + rhlive ON, test only; native unchanged = `native.clouded-proxy-1205`). Queue
+`clouded-rhlive-1205.json` (NOT ARMED; SV + BP; repros `clouded-rhlive-sv/bp`): control careers, rows out after live start, job
+list + query page-ins, ~2 sim-days at speed, careers equal, re-cloud answer. Ledger candidates (ids at merge): job lists hide
+zero-location careers [V]; work alarms need an instantiated Sim [V]; `RabbitHole.Dispose` does not eject Sims inside [V];
+`CareerLocation.Dispose` skips careers not in the manager [V]; re-cloud page-in keeps rabbit-hole object ids [I].
+Open: the hooks fire on the sim thread only (worker queries skip); a visit target found by `@type` / broad `GetObjects<GameObject>`
+does not page in (same as any clouded lot); NRaas StoryProgression's own job finder is not guarded.

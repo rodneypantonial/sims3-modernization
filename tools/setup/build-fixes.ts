@@ -292,6 +292,7 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kCloudedKeepObjects value="False" />
     <kCloudedReaderProxy value="False" />
     <kCloudedRabbitHoleHold value="False" />
+    <kCloudedRabbitHoleLive value="False" />
     <kCloudedCensus value="False" />
     <kWildLotSkip value="False" />
     <kWildLotSkipHours value="6" />

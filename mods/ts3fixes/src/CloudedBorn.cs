@@ -868,7 +868,8 @@ namespace Ts3Fixes
 
         public static string CloudedBornCheck(string op)
         {
-            if (op == "careers" || op == "careers-base") return CbCareersCheck(op == "careers-base");   // docs/370 sec. 52.5 (CloudedProxy.cs)
+            if (op == "careers" || op == "careers-base") return CbCareersCheck(op == "careers-base");
+            if (op == "rhlive" || op == "rhquery" || op == "rhjoblist" || op == "rhrecloud") return RhLiveCheck(op);   // docs/370 sec. 55 (CloudedRabbitHoleLive.cs)   // docs/370 sec. 52.5 (CloudedProxy.cs)
             int n = CbCount();
             if (n < 0) return "cloudedborn: REFUSED native born not live";
             if (op == "npcpick")

@@ -36,6 +36,8 @@ namespace Ts3Fixes
                 else if (p == "resident vehicle") { if (!UdOn() || !CbProxyVehOk(lot)) return 0; rec |= CloudedReaderProxyCore.kPxVehicle; }
                 else return 0;   // BuildableShell: record + reader hooks not built yet (docs/370 sec. 52.5)
             }
+            if ((rec & CloudedReaderProxyCore.kPxRabbitHole) != 0 && Instantiator.kCloudedRabbitHoleLive)   // docs/370 sec. 55: career map
+                rec |= RhLiveMapBits(lot, (rec & CloudedReaderProxyCore.kPxRoleGiver) == 0);
             return rec;
         }
 
@@ -93,10 +95,10 @@ namespace Ts3Fixes
             uint fl = CbRow(id);
             if ((fl & CloudedReaderProxyCore.kFlagProxy) == 0) return CloudedCore.kCloudable;
             string why = null;
-            if ((fl & CloudedReaderProxyCore.kPxRabbitHole) != 0) why = "rabbit hole";   // live start: the job lists / pushes reading it are unbounded
-            else if ((fl & CloudedReaderProxyCore.kPxRoleGiver) != 0 && CloudedReaderProxyCore.Due(SimClock.HoursPassedOfDay,
+            if ((fl & CloudedReaderProxyCore.kPxRabbitHole) != 0) { why = RhLiveMust(fl); if (why == null) sRhAnyOut = true; }   // off: live start (readers unbounded); on: docs/370 sec. 55
+            if (why == null && (fl & CloudedReaderProxyCore.kPxRoleGiver) != 0 && CloudedReaderProxyCore.Due(SimClock.HoursPassedOfDay,
                 CloudedReaderProxyCore.WindowStart(fl), CloudedReaderProxyCore.WindowEnd(fl), CloudedReaderProxyCore.kRoleLeadMinutes)) why = "role window";
-            else if ((fl & CloudedReaderProxyCore.kPxVehicle) != 0 && CbResidentIn(lot)) why = "resident instantiated";
+            else if (why == null && (fl & CloudedReaderProxyCore.kPxVehicle) != 0 && CbResidentIn(lot)) why = "resident instantiated";
             if (why == null) return CloudedCore.kCloudable;
             string old;
             if (!sCbProxyWhy.TryGetValue(id, out old) || old != why) { sCbProxyWhy[id] = why; CbDiag("cloudedborn: proxy due lot=0x" + id.ToString("X16") + " why=" + why + " hour=" + SimClock.HoursPassedOfDay.ToString("F2")); }
@@ -153,7 +155,7 @@ namespace Ts3Fixes
             return c;
         }
 
-        static void RhReset() { sRhHeld.Clear(); sRhSince = 0; sCbProxyWhy.Clear(); }
+        static void RhReset() { sRhHeld.Clear(); sRhSince = 0; sCbProxyWhy.Clear(); sRhAnyOut = false; }
 
         // CbStep, once a frame: every held job is rebound once no rabbit-hole row is out and every page-in finished its replay
         static void RhTick()
@@ -161,9 +163,13 @@ namespace Ts3Fixes
             if (sRhHeld.Count == 0) return;
             long now = CbNowUs();
             if (sRhSince == 0) sRhSince = now;
-            bool ceiling = now - sRhSince > kRhCeilingUs;
-            if (!ceiling && (CbRhOut() || !sCbChecks.TrueForAll(c => c.Replayed))) return;
-            List<SimDescription> ds = new List<SimDescription>(sRhHeld.Keys);
+            bool live = RhLiveOn();   // docs/370 sec. 55: per Sim once its own buildings are in; no ceiling drop
+            bool ceiling = !live && now - sRhSince > kRhCeilingUs;
+            if (!ceiling && !sCbChecks.TrueForAll(c => c.Replayed)) return;
+            if (!live && !ceiling && CbRhOut()) return;
+            List<SimDescription> ds = new List<SimDescription>();
+            foreach (KeyValuePair<SimDescription, RhHeld> kv in sRhHeld) if (!live || RhLiveReady(kv.Key, kv.Value)) ds.Add(kv.Key);
+            if (ds.Count == 0) return;
             int ok = 0, dropped = 0;
             foreach (SimDescription d in ds)
             {
