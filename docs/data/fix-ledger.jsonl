@@ -19,3 +19,4 @@
 {"at":"2026-12-05T19:05:20","branch":"bugfix/tomb-replay-target-1205","commit":"76faa426c9f4145d409f08e1185cfbf09a587064","kind":"game","scope":"clouded","base":"5fb871f74cf9a2ebdde7c88ffe1e71b342e10948"}
 {"at":"2026-12-05T19:18:58","branch":"gaps/clouded-integ-1205c","commit":"3cf002a22666225ec69f005f32a1c57603576ef6","kind":"harness","scope":"clouded","base":"76faa426c9f4145d409f08e1185cfbf09a587064","note":"mark-world regex optional keep-lots/proxy-lots + regexCases in every queue"}
 {"at":"2026-12-05T20:21:57","branch":"bugfix/ol-roundtrip-row-1205","commit":"5aecaee04b2082e5c9a92a3f472f8b93e0111bf9","kind":"game","scope":"clouded","base":"c0e4ab60eae8a0373a0cb92268a736f1b8571c75"}
+{"at":"2026-12-05T20:25:09","branch":"bugfix/bp-publicroom-born-1205","commit":"60669b8a21cdef9886097c6b4e93e683024f08d3","kind":"game","scope":"clouded","base":"c0e4ab60eae8a0373a0cb92268a736f1b8571c75"}
