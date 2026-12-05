@@ -186707,7 +186707,7 @@
     "bug": "docs/370 sec. 59: dive lot + beach lot born with kCloudedDiveSites / kCloudedBeaches on (IslaParadiso.world), a household Sim visits a beach and swims out, save + reload + round trip",
     "fix": "ts3fixes CloudedSpecial.cs (cloudedborn special due / page-in) on CloudedBorn.cs",
     "save": "menu",
-    "note": "NOT RUN (2026-12-05). clouded-born-ip + special steps. Game 1 = first visit (mark), game 2 = born. With both switches ON a born dive / beach lot stays out until a Sim goes there (no 'special due' line unless a lifeguard exists), so the destination page-in is the evidence. No agent step selects a dive lot by type or makes a Sim scuba-dive (no ScubaDive cmd, no dive lot name known): the beach visit (Sparkling Sands Beach, sim_visit_lot goto, player-directed) and the swim-out (go_here to ocean) are optional forced steps; the round trip is the equality gate (pending lots are the ones the switches keep out).",
+    "note": "NOT RUN (2026-12-05). clouded-born-ip + special steps. Game 1 = first visit (mark), game 2 = born. With both switches ON a born dive / beach lot stays out until a Sim goes there (no 'special due' line unless a lifeguard exists), so the destination page-in is the evidence. scuba_dive (docs/370 sec. 59.6) takes the household Sim to the first dive lot and into EA's own scuba dive; the beach visit and the swim-out stay optional forced steps; the round trip is the equality gate (pending lots are the ones the switches keep out).",
     "expect": "mark written after game 1; left>0 after game 2; a destination page-in or special-due line for a dive / beach lot; roundtrip differs 0; no throw",
     "steps": [
       {
@@ -186873,6 +186873,48 @@
         "note": "fill starts from slack; dive / beach lots stay out (switches on)"
       },
       {
+        "cmd": "scuba_dive",
+        "args": {},
+        "waitS": 5,
+        "until": {
+          "cmd": "scuba_state",
+          "all": [
+            {
+              "path": "at_dive_lot",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 300,
+          "hollow": "the household Sim never reached a dive lot with a scuba buoy in 300 s (scuba_state names its lot): GoTo a dive lot did not work, see docs/370 sec. 59.6"
+        },
+        "note": "household Sim goes to the first dive lot (player-directed GoTo): destination page-in of a born dive lot, so its scuba buoy exists (scuba_dive phase visit)"
+      },
+      {
+        "cmd": "scuba_dive",
+        "args": {},
+        "waitS": 5,
+        "until": {
+          "cmd": "scuba_state",
+          "all": [
+            {
+              "path": "seen",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300,
+          "hollow": "no Scuba interaction ran in 300 s (scuba_state current / interaction name what the Sim did)"
+        },
+        "note": "the household Sim scuba-dives at the dive site through EA's own ScubaBuoy ProxyScubaDiveHere interaction (scuba_dive phase queued); seen = it ran"
+      },
+      {
+        "cmd": "scuba_state",
+        "args": {},
+        "soft": true,
+        "note": "where the Sim is after the dive (log only)"
+      },
+      {
         "soft": true,
         "cmd": "sim_visit_lot",
         "args": {
@@ -187022,7 +187064,7 @@
     "bug": "docs/370 sec. 59.1/59.4/59.5: Egypt tomb lots born with kCloudedTombs + kCloudedTombKeys (adventure keys exact, treasure roll pin logged), tomb explored after the page-in, save + reload + round trip",
     "fix": "ts3fixes CloudedSpecial.cs (adventure keys mark / seed / replay, special due advkey) on CloudedBorn.cs",
     "save": "menu",
-    "note": "NOT RUN (2026-12-05). Two home games on Sunset Valley.world: game 1 travels to Egypt (first visit of Al Simhara.world: the mark writes the skip list and the adventure keys 't' lines), game 2 travels again so Egypt is born. Tomb steps copy ep-wa-tomb (Sarcophagus LookInside is the load-bearing one: it needs the tomb lot paged in and its objects equal). The agent has no opportunity accept / push cmd: nothing forces 'adventure key ask'; EA's own readers (map tag refresh, listeners at arrival) may log them naturally, so the ask lines are not required, only 'keys-ready=no' is forbidden. Needs the vacation first-visit mark to work (not verified: the harness never had a vacation born load, docs/370 sec. 45).",
+    "note": "NOT RUN (2026-12-05). Two home games on Sunset Valley.world: game 1 travels to Egypt (first visit of Al Simhara.world: the mark writes the skip list and the adventure keys 't' lines), game 2 travels again so Egypt is born. Tomb steps copy ep-wa-tomb (Sarcophagus LookInside is the load-bearing one: it needs the tomb lot paged in and its objects equal). opp_accept (docs/370 sec. 59.6) makes the selected household Sim accept an Egypt adventure, so the 7 key readers run: keys-ready=yes is required. The first-visit mark of Egypt is read back with markworld / markforce. The vacation first-visit mark is read back by markworld (marked=yes) and a mark-world line for Egypt.",
     "expect": "Egypt marked in game 1 (adventure keys marked, treasure roll pin), Egypt born in game 2 (keys from list, special due advkey, adventure keys replay records>0 miss=0 srcmiss=0), tomb LookInside works, roundtrip differs 0",
     "steps": [
       {
@@ -187140,6 +187182,46 @@
         },
         "waitS": 30,
         "note": "in Egypt: mark pending until EA's world start is done"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "markworld"
+          ]
+        },
+        "soft": true,
+        "waitS": 2,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "markworld"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "markworld world=Egypt marked=yes"
+            }
+          ],
+          "everyS": 10,
+          "maxS": 90
+        },
+        "note": "wait for the first-visit mark of the vacation world (it runs at the end of EA's world start, as at a new game)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "markforce"
+          ]
+        },
+        "mustMatch": "cloudedborn: markworld world=Egypt marked=yes",
+        "note": "the vacation first-visit mark must have run: markforce runs the same mark only when the load asked for it and EA's hook never fired it (the line says forced=yes then; the mark-world log line still is required)"
       },
       {
         "cmd": "reflect_call",
@@ -187290,6 +187372,53 @@
           "maxS": 900
         },
         "note": "the fill runs from slack (bare int answer: path \"\")"
+      },
+      {
+        "cmd": "opp_accept",
+        "args": {},
+        "waitS": 3,
+        "until": {
+          "cmd": "opp_state",
+          "all": [
+            {
+              "path": "phase",
+              "equals": "accepted"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 120,
+          "hollow": "the household Sim never accepted an Egypt adventure in 120 s (opp_state names the phase and error)"
+        },
+        "note": "the selected household Sim accepts an available Egypt adventure through EA's opportunity manager (AddOpportunityNow): the pre / post acceptance setup reads the AdventureKeys, so the born tomb lots page in (keys-ready=yes); opp_state reports its id"
+      },
+      {
+        "cmd": "opp_state",
+        "args": {},
+        "note": "opportunity id and phase (log only)"
+      },
+      {
+        "cmd": "opp_accept",
+        "args": {},
+        "soft": true,
+        "waitS": 3,
+        "until": {
+          "cmd": "opp_state",
+          "all": [
+            {
+              "path": "phase",
+              "equals": "accepted"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 60
+        },
+        "note": "a second adventure (soft): more readers, other tomb lots"
+      },
+      {
+        "cmd": "opp_state",
+        "args": {},
+        "soft": true,
+        "note": "second opportunity (log only)"
       },
       {
         "cmd": "pick_sims",

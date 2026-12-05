@@ -38,7 +38,7 @@ namespace Ts3Fixes
 
         static void CbSpecialMarkStart()
         {
-            sSpKeyed.Clear(); sSpKeyLots.Clear(); sSpRollLogged.Clear(); sSpKeyTotal = 0;
+            sSpKeyed.Clear(); sSpStateLogged.Clear(); sSpKeyLots.Clear(); sSpRollLogged.Clear(); sSpKeyTotal = 0;
             foreach (KeyValuePair<string, ObjectGuid> e in AdventureComponent.AdventureKeys)
             {
                 List<string> l;
@@ -96,6 +96,21 @@ namespace Ts3Fixes
         }
         static readonly Dictionary<ulong, bool> sSpRollLogged = new Dictionary<ulong, bool>();  // mark: one pin-reason line per lot
 
+        // one state line per dive / beach lot at the mark and at page-in, so a queue can require the lot kinds even when the
+        // switches keep them out (no 'special due' line then). Read only.
+        static readonly Dictionary<string, bool> sSpStateLogged = new Dictionary<string, bool>();
+        static void CbSpecialState(Lot lot, string when)
+        {
+            bool dive = lot.IsDivingLot, beach = lot.CommercialLotSubType == CommercialLotSubType.kBeach;
+            if (!dive && !beach) return;
+            string key = lot.LotId.ToString("X16") + when;
+            if (sSpStateLogged.ContainsKey(key)) return;
+            sSpStateLogged[key] = true;
+            CbDiag("cloudedborn: special state lot=0x" + lot.LotId.ToString("X16") + " kind=" + (dive ? "dive" : "beach") + " when=" + when
+                + " lift=" + ((CbSpecialLift() & (dive ? CloudedCore.kSpDive : CloudedCore.kSpBeach)) != 0 ? "on" : "off")
+                + " born=" + (CbIndex(lot.LotId) >= 0 ? "yes" : "no"));
+        }
+
         static readonly Dictionary<ulong, bool> sSpDueLogged = new Dictionary<ulong, bool>();   // one line per born lot (bounded by the list)
 
         // CbScan: live rule for a born lot (kCloudable = may stay out)
@@ -124,6 +139,7 @@ namespace Ts3Fixes
         // page-in: EA's SeasonalLotMarker.PostWorldLoad body per marker of this lot
         static void CbSpecialReplay(Lot lot, ref string step)
         {
+            CbSpecialState(lot, "pagein");
             step = "seasonal marker";
             foreach (SeasonalLotMarker m in lot.GetObjects<SeasonalLotMarker>()) if (m != null) m.UpdateSeason(false);
             step = "adventure keys";

@@ -1,7 +1,7 @@
 {
-  "note": "docs/370 sec. 59 + 59.4/59.5 special lot kinds (branch gaps/lots-special-1205), NOT ARMED, correctness only, collect-all. Builds ts3fixes.clouded-special-1205 (15 clouded switches on: Born, Vacant, Venues, Houseboats, WorldTypes, DesimStub, Ownables, ReaderProxy, RabbitHoleHold, CatchUp, Tombs, TombKeys, Festivals, DiveSites, Beaches) + native.clouded-special-1205 (ts3native.ini.clouded-p2-1204 base). Every job: game 1 = first visit from the .world file (mark), quit to menu, game 2 = new game on the same world file (born). Jobs: ip-special (dive + beach lots stay out until visited, beach visit, swim, save + reload + round trip), egypt-tombs (Sunset Valley home, Egypt visited twice via travel_vacation: mark with adventure keys, then born; tomb LookInside; save + reload; no agent cmd pushes an adventure opportunity, so the key asks are natural only and only keys-ready=no is forbidden), festival (Twinbrook, B4 festival lot; FAILs hollow if EA made no festival lot before the mark). Household Sims: no clouded code reads or changes them (household-born / household-touched forbidden at 0). The vacation first-visit mark has never run in the harness (docs/370 sec. 45): a mark-refused FAIL on egypt-tombs is the answer, not a repro bug.",
+  "note": "docs/370 sec. 59 + 59.4/59.5 special lot kinds (branch gaps/lots-special-1205), NOT ARMED, correctness only, collect-all. Builds ts3fixes.clouded-special-1205 (15 clouded switches on: Born, Vacant, Venues, Houseboats, WorldTypes, DesimStub, Ownables, ReaderProxy, RabbitHoleHold, CatchUp, Tombs, TombKeys, Festivals, DiveSites, Beaches) + native.clouded-special-1205 (ts3native.ini.clouded-p2-1204 base). Every job: game 1 = first visit from the .world file (mark), quit to menu, game 2 = new game on the same world file (born). Jobs: ip-special (dive + beach lots stay out until visited, beach visit, swim, save + reload + round trip), egypt-tombs (Sunset Valley home, Egypt visited twice via travel_vacation: mark with adventure keys, then born; tomb LookInside; save + reload; opp_accept makes the household Sim accept an Egypt adventure: keys-ready=yes is required, keys-ready=no forbidden), festival (Twinbrook, B4 festival lot; FAILs hollow if EA made no festival lot before the mark). Household Sims: no clouded code reads or changes them (household-born / household-touched forbidden at 0). The Egypt first-visit mark is read back (markworld world=Egypt marked=yes, mark world Egypt lots); a FAIL there is the answer for the vacation mark (docs/370 sec. 45).",
   "stopQueueOnFail": false,
-  "agentPackage": "game-copy/ts3agent.package.m1203n",
+  "agentPackage": "game-copy/ts3agent.package.lots-special-1205",
   "regexCases": {
     "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": {
       "match": [
@@ -357,6 +357,64 @@
       "noMatch": [
         "ts3fixes: cloudedborn: special due lot=0x0908001F397A8970 kind=dive"
       ]
+    },
+    "cloudedborn: special state lot=0x[0-9A-F]{16} kind=dive when=mark lift=on": {
+      "match": [
+        "ts3fixes: cloudedborn: special state lot=0x00000000000A1B2C kind=dive when=mark lift=on born=yes"
+      ],
+      "noMatch": [
+        "cloudedborn: special state lot=0x00000000000A1B2C kind=beach when=mark lift=on born=yes",
+        "cloudedborn: special state lot=0x00000000000A1B2C kind=dive when=pagein lift=on born=yes",
+        "cloudedborn: special state lot=0x00000000000A1B2C kind=dive when=mark lift=off born=no"
+      ]
+    },
+    "cloudedborn: special state lot=0x[0-9A-F]{16} kind=beach when=mark lift=on": {
+      "match": [
+        "cloudedborn: special state lot=0x00000000000A1B2C kind=beach when=mark lift=on born=no"
+      ],
+      "noMatch": [
+        "cloudedborn: special state lot=0x00000000000A1B2C kind=dive when=mark lift=on born=no",
+        "cloudedborn: special state lot=0x00000000000A1B2C kind=beach when=pagein lift=on born=yes"
+      ]
+    },
+    "cloudedborn: special state lot=0x[0-9A-F]{16} kind=dive when=pagein lift=on born=yes": {
+      "match": [
+        "cloudedborn: special state lot=0x00000000000A1B2C kind=dive when=pagein lift=on born=yes"
+      ],
+      "noMatch": [
+        "cloudedborn: special state lot=0x00000000000A1B2C kind=dive when=mark lift=on born=yes",
+        "cloudedborn: special state lot=0x00000000000A1B2C kind=beach when=pagein lift=on born=yes",
+        "cloudedborn: special state lot=0x00000000000A1B2C kind=dive when=pagein lift=off born=yes"
+      ]
+    },
+    "cloudedborn: markworld world=Egypt marked=yes": {
+      "match": [
+        "ts3fixes: cloudedborn: markworld world=Egypt marked=yes pending=no born=0 travelling=no vacation=yes",
+        "cloudedborn: markworld world=Egypt marked=yes pending=no born=0 travelling=no vacation=yes forced=yes"
+      ],
+      "noMatch": [
+        "cloudedborn: markworld world=Egypt marked=no pending=yes born=0 travelling=no vacation=yes",
+        "cloudedborn: markworld world=SunsetValley marked=yes pending=no born=0 travelling=no vacation=no"
+      ]
+    },
+    "cloudedborn: mark world Egypt lots [1-9]": {
+      "match": [
+        "cloudedborn: mark world Egypt lots 12 keep-lots 0"
+      ],
+      "noMatch": [
+        "cloudedborn: mark world Egypt lots 0 keep-lots 0",
+        "cloudedborn: mark world SunsetValley lots 12 keep-lots 0"
+      ]
+    },
+    "cloudedborn: adventure key ask site=[a-z -]+ lot=0x[0-9A-F]{16} pagein=ok keys-ready=yes": {
+      "match": [
+        "cloudedborn: adventure key ask site=pre-accept lot=0x00000000000A1B2C pagein=ok keys-ready=yes",
+        "cloudedborn: adventure key ask site=tomb marker lot=0x00000000000A1B2C pagein=ok keys-ready=yes"
+      ],
+      "noMatch": [
+        "cloudedborn: adventure key ask site=pre-accept lot=0x00000000000A1B2C pagein=ok keys-ready=no",
+        "cloudedborn: adventure key ask site=pre-accept lot=0x00000000000A1B2C pagein=failed keys-ready=yes"
+      ]
     }
   },
   "jobs": [
@@ -365,8 +423,8 @@
       "note": "docs/370 sec. 59 IP: dive + beach lots born (DiveSites / Beaches on), page-in on visit",
       "asi": "game-copy/ts3native.asi.clouded-special-1205",
       "iniBase": "game-copy/ts3native.ini.clouded-p2-1204",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-special-1205",
-      "pinReason": "docs/370 sec. 59: cloudedborn + 15 clouded switches (builds ts3fixes.clouded-special-1205 + native.clouded-special-1205); native pair as the integration build",
+      "fixesPackage": "game-copy/ts3fixes.package.lots-special-1205",
+      "pinReason": "docs/370 sec. 59: cloudedborn + 15 clouded switches (builds ts3fixes.lots-special-1205 + native.clouded-special-1205, agent ts3agent.lots-special-1205); native pair as the integration build",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -398,7 +456,10 @@
         "^ts3fixes: cloudedborn: pagein lot=0x[0-9A-F]{16} why=.* rc=0 .* census=equal": 1,
         "cloudedborn: (special due lot=0x[0-9A-F]{16} kind=(dive|beach)|pagein lot=0x[0-9A-F]{16} why=must-load: (a Sim refers to the lot|a Sim is on the lot|near a household Sim|near the camera) rc=0 )": 1,
         "clouded: born manifest-written lots=[1-9]": 1,
-        "clouded: born manifest-read lots=": 1
+        "clouded: born manifest-read lots=": 1,
+        "cloudedborn: special state lot=0x[0-9A-F]{16} kind=dive when=mark lift=on": 1,
+        "cloudedborn: special state lot=0x[0-9A-F]{16} kind=beach when=mark lift=on": 1,
+        "cloudedborn: special state lot=0x[0-9A-F]{16} kind=dive when=pagein lift=on born=yes": 1
       },
       "logForbid": {
         "clouded: native fault": 0,
@@ -429,8 +490,8 @@
       "note": "docs/370 sec. 59.4/59.5 Egypt: tomb + adventure-key lots born, exact keys",
       "asi": "game-copy/ts3native.asi.clouded-special-1205",
       "iniBase": "game-copy/ts3native.ini.clouded-p2-1204",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-special-1205",
-      "pinReason": "docs/370 sec. 59: cloudedborn + 15 clouded switches (builds ts3fixes.clouded-special-1205 + native.clouded-special-1205); native pair as the integration build",
+      "fixesPackage": "game-copy/ts3fixes.package.lots-special-1205",
+      "pinReason": "docs/370 sec. 59: cloudedborn + 15 clouded switches (builds ts3fixes.lots-special-1205 + native.clouded-special-1205, agent ts3agent.lots-special-1205); native pair as the integration build",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -464,7 +525,10 @@
         "cloudedborn: tomb treasure roll pin lot=0x": 1,
         "cloudedborn: adventure keys from list n=[1-9]": 1,
         "cloudedborn: special due lot=0x[0-9A-F]{16} kind=advkey": 1,
-        "cloudedborn: adventure keys lot=0x[0-9A-F]{16} .* records=[1-9]\\d* fixed=\\d+ miss=0 srcmiss=0": 1
+        "cloudedborn: adventure keys lot=0x[0-9A-F]{16} .* records=[1-9]\\d* fixed=\\d+ miss=0 srcmiss=0": 1,
+        "cloudedborn: markworld world=Egypt marked=yes": 1,
+        "cloudedborn: mark world Egypt lots [1-9]": 1,
+        "cloudedborn: adventure key ask site=[a-z -]+ lot=0x[0-9A-F]{16} pagein=ok keys-ready=yes": 1
       },
       "logForbid": {
         "clouded: native fault": 0,
@@ -497,8 +561,8 @@
       "note": "docs/370 sec. 59 festival: Twinbrook B4 festival lot born, UpdateSeason replay",
       "asi": "game-copy/ts3native.asi.clouded-special-1205",
       "iniBase": "game-copy/ts3native.ini.clouded-p2-1204",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-special-1205",
-      "pinReason": "docs/370 sec. 59: cloudedborn + 15 clouded switches (builds ts3fixes.clouded-special-1205 + native.clouded-special-1205); native pair as the integration build",
+      "fixesPackage": "game-copy/ts3fixes.package.lots-special-1205",
+      "pinReason": "docs/370 sec. 59: cloudedborn + 15 clouded switches (builds ts3fixes.lots-special-1205 + native.clouded-special-1205, agent ts3agent.lots-special-1205); native pair as the integration build",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",

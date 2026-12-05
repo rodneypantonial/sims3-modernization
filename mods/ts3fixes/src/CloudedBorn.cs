@@ -69,6 +69,7 @@ namespace Ts3Fixes
         static readonly Dictionary<ulong, int> sCbFails = new Dictionary<ulong, int>();
         static readonly List<KeyValuePair<ulong, int>> sCbMust = new List<KeyValuePair<ulong, int>>();   // lot, must-load reason
         static long sCbNow, sCbNextScan;
+        static string sCbMarkedWorld;   // the world this session's mark ran for (harness markworld / markforce)
         static bool sCbMarkPending;   // world loaded with no list: mark after EA's WorldBuilderData.StartupComplete (docs/370 §28)
         static uint sCbLastUs;
 
@@ -168,7 +169,7 @@ namespace Ts3Fixes
 
         static void CbWorldLoaded(object sender, EventArgs e)
         {
-            sCbChecked = false;
+            sCbChecked = false; sCbMarkedWorld = null;
             if (!CbLive()) return;
             sCbEpoch++; sCbBornT0 = -1; sCbHold = false; sCbFreezeChecks = false; sCbBank = 0; sCbBackoff.Clear(); sCbFails.Clear(); sCbMust.Clear(); sCbSeenSit.Clear(); sCbChecks.Clear(); sCbKept.Clear(); sCbHidden.Clear(); sCbArch.Clear(); sCbHhBorn.Clear(); sCbWbdOurs.Clear(); sCbWbdForeign.Clear(); sCbNextScan = 0; UdReset(); CbChestReset();
             int n = -1;
@@ -305,6 +306,7 @@ namespace Ts3Fixes
                     {
                         if (rowExt != 0) CloudedNative.MarkExt(Lo(lot.LotId), Hi(lot.LotId), rowExt);
                         CbSpecialMarkKeys(lot.LotId);   // §59.5 the row's adventure keys
+                        CbSpecialState(lot, "mark");  
                         added++;
                         if (cloudIds != null)
                         {
@@ -335,6 +337,7 @@ namespace Ts3Fixes
             string ml = "cloudedborn: mark world " + GameUtils.GetCurrentWorld() + " lots " + added + " keep-lots " + sCbSumKeepLots + " proxy-lots " + sCbSumProxy + " vacant-later " + vacantOn + " no-count " + noCount + " ensure-only " + ensureOnly + " refused: " + mix;
             ShortcutLog(ml);
             foreach (string p in CloudedCore.DiagPieces(ml, CloudedCore.kDiagMax)) DiagLine(p);
+            sCbMarkedWorld = GameUtils.GetCurrentWorld().ToString();
         }
 
         // docs/370 §37: every clouded diag line goes out whole, split in "+ " pieces of at most 470 (DiagLine keeps 470)
@@ -1071,6 +1074,23 @@ namespace Ts3Fixes
             if (op == "savedups") return CbSaveDups();
             // harness: keep born lots unfilled so a save lands mid-fill (rerun10: the fill was done in 1 s, no manifest was written)
             if (op == "hold") { sCbHold = true; DiagLine("cloudedborn: hold left " + n); return "cloudedborn: hold left " + n; }
+            // harness: did this world's first-visit mark run (a vacation world loads through travel, not a new game)? markforce runs
+            // the same mark when the load asked for it (pending) but EA's StartupComplete hook never fired it; nothing else changes
+            if (op == "markworld" || op == "markforce")
+            {
+                string cur = GameUtils.GetCurrentWorld().ToString();
+                string how = "";
+                if (op == "markforce" && sCbMarkedWorld != cur && sCbMarkPending)
+                {
+                    sCbMarkPending = false;
+                    try { CbMark(); how = " forced=yes"; }
+                    catch (Exception x) { how = " forced=threw-" + x.GetType().Name; }
+                }
+                string m = "cloudedborn: markworld world=" + cur + " marked=" + (sCbMarkedWorld == cur ? "yes" : "no") + " pending=" + (sCbMarkPending ? "yes" : "no")
+                    + " born=" + n + " travelling=" + (GameStates.IsTravelling ? "yes" : "no") + " vacation=" + (GameUtils.IsOnVacation() ? "yes" : "no") + how;
+                DiagLine(m);
+                return m;
+            }
             // harness: a repro's first game must be a first visit (the mark); a skip list from an earlier job would make it a born game
             if (op == "clean") return "cloudedborn: clean skip lists " + CloudedNative.Mark(4, 0, 0, 0, 0, 0, 0);
             int[] c = PatchCounters();

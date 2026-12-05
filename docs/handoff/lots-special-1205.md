@@ -36,3 +36,7 @@ For the re-cloud merge: call `Fixes.CloudedAdvKeysDrop(lot)` in the page-out pat
 (`sSpKeyRows` is built once per epoch: rebuild it when a lot goes back out).
 
 Open for Rodney: treasure-roll tomb lots stay pinned unless random-equal rolls are accepted (same call as B1).
+
+## Fourth agent: repro ops (docs/370 §59.6)
+
+New ts3agent ops `opp_accept` / `opp_state`, `scuba_dive` / `scuba_state`; ts3fixes `CloudedBornCheck markworld|markforce` and the `special state` line; queue updated (agentPackage `ts3agent.package.lots-special-1205`, fixes `ts3fixes.lots-special-1205`). Not run: a game run must prove GoTo to the dive lot, the scuba interaction and the accept path (ledger I-660-S09..S11, inferred). Queue still NOT ARMED.
