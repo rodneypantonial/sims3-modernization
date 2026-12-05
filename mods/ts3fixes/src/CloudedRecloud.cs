@@ -379,7 +379,7 @@ namespace Ts3Fixes
                 if (++nodes > cap) return false;
                 KeyValuePair<object, int> e = q.Dequeue();
                 if (e.Key is Lot && e.Value > 0) { if (lotObjects) lots[e.Key] = true; continue; }
-                if (skipWishes && e.Key is DreamsAndPromisesManager) continue;   // docs/376 §11.6 GC-10: wishes walked apart (HpWishLots)
+                if (skipWishes && e.Key is DreamsAndPromisesManager) continue;   // docs/376 §11.8 GC-10: wishes walked apart (HpWishLots)
                 if (e.Value > 0)
                 {
                     GameObject g = e.Key as GameObject;
@@ -415,7 +415,7 @@ namespace Ts3Fixes
             roots.Add(hh);
             foreach (Sim sim in hh.AllActors) if (sim != null) roots.Add(sim);
             foreach (SimDescription d in hh.AllSimDescriptions) if (d != null) roots.Add(d);
-            // docs/376 §11.6 GC-10: memory tight = a lot reached only through wishes is forgotten when far (HpWishLots)
+            // docs/376 §11.8 GC-10: memory tight = a lot reached only through wishes is forgotten when far (HpWishLots)
             bool forget = HpForgetGate();
             complete = RcReach(roots, 6, 60000, false, lots, forget);
             if (forget && complete) complete = HpWishLots(hh, lots);
@@ -859,7 +859,7 @@ namespace Ts3Fixes
             bool same = RecloudCore.Unchanged(before, born, kept.Count);
             uint census = RecloudCore.Hash(before);
             uint lo = Lo(id), hi = Hi(id);
-            List<HpWish> wishes = HpWishesOn(lot);   // docs/376 §11.6 GC-10: unpromised wishes about this lot's objects (memory tight only)
+            List<HpWish> wishes = HpWishesOn(lot);   // docs/376 §11.8 GC-10: unpromised wishes about this lot's objects (memory tight only)
             RcStage("begin");
             CloudedNative.Imposter(lo, hi, 0);
             int rc = CloudedNative.OutBegin(lo, hi);

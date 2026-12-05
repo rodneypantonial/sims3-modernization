@@ -12,7 +12,7 @@
 //   4  compaction begins (log)                             5  world back after a compaction: log, "did it help" (§3.4)
 //   6  compaction skipped / failed (reason in bits 8-15): off for the session
 //   0x10000 | field << 5 | bit: bit 0-15 of field 0 = largest free MB at the verdict, 1 = gain MB of the last compaction
-//   0x20000  memory gate (docs/376 §11.6, Rodney 12-05): largest free block < ThresholdMB now? Answers with [Compaction] off too
+//   0x20000  memory gate (docs/376 §11.8, Rodney 12-05): largest free block < ThresholdMB now? Answers with [Compaction] off too
 //            (ts3fixes CloudedHousehold.cs HpTight asks at most every 10 s; a fresh walk each time).
 // Answer false for everything with [Compaction] Enabled=0, [UserDiag] off, or without ts3native: ts3fixes then never compacts.
 // Nothing goes into the save; the state ts3fixes restores lives in its own memory (the process survives the reload).
@@ -93,7 +93,7 @@ static void CpAfterSample(DWORD bigMB) {  // memory worker, every periodic sampl
 static const char* const kCpWhy[] = {"?", "state refused after the offer (travel, build/buy, CAS, emergency, dialog)", "no save file details",
                                      "reload threw", "world load failed or another file loaded"};
 
-// Pure (selftest): the docs/376 §11.6 memory gate. Same line as the verdict's "under the threshold" (CpThreshold).
+// Pure (selftest): the docs/376 §11.8 memory gate. Same line as the verdict's "under the threshold" (CpThreshold).
 static bool CpTight(DWORD bigMB, DWORD onMB, bool apexGuard) { return bigMB < CpThreshold(onMB, apexGuard); }
 
 static u8 CpTightOp() {
@@ -161,7 +161,7 @@ static u8 CpOp(DWORD lo) {
 }
 
 static void ApplyCompaction(const wchar_t* ini) {
-    // the threshold also serves the op 0x20000 memory gate, which answers with Compaction off (docs/376 §11.6)
+    // the threshold also serves the op 0x20000 memory gate, which answers with Compaction off (docs/376 §11.8)
     g_cpOnMB = GetPrivateProfileIntW(L"Compaction", L"ThresholdMB", 320, ini);
     if (g_cpOnMB > 4000) g_cpOnMB = 4000;
     g_cpApexGuard = g_apexFound && (g_apexOn & AXF_MEMORY_GUARD);

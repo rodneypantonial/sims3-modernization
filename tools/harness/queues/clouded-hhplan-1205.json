@@ -1,5 +1,5 @@
 {
-  "note": "clouded-hhplan-1205 (lane E, docs/376 §11.6): CORRECTNESS only. DRY-RUN ONLY, not armed. Needs a quiet slot after the running clouded chains.",
+  "note": "clouded-hhplan-1205 (lane E, docs/376 §11.8): CORRECTNESS only. DRY-RUN ONLY, not armed. Needs a quiet slot after the running clouded chains.",
   "stopQueueOnFail": true,
   "agentPackage": "game-copy/ts3agent.package.clouded-integ-1205b",
   "regexCases": {

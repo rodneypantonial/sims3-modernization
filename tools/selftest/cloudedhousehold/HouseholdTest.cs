@@ -1,7 +1,7 @@
 using System;
 using Ts3Fixes;
 
-// Offline check of the household plan rules (mods/ts3fixes/src/CloudedHouseholdCore.cs, docs/376 §11.6).
+// Offline check of the household plan rules (mods/ts3fixes/src/CloudedHouseholdCore.cs, docs/376 §11.8).
 static class HouseholdTest
 {
     static int fails;

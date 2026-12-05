@@ -1,4 +1,4 @@
-// Offline self-check of the household plan rules (mods/ts3fixes/src/CloudedHouseholdCore.cs + CloudedHousehold.cs, docs/376 §11.6).
+// Offline self-check of the household plan rules (mods/ts3fixes/src/CloudedHouseholdCore.cs + CloudedHousehold.cs, docs/376 §11.8).
 // Windows (.NET Framework csc).
 //   node tools/selftest/cloudedhousehold/run.ts            rules + source shape
 //   node tools/selftest/cloudedhousehold/run.ts --mutate   each mutation must FAIL (prints which survived)

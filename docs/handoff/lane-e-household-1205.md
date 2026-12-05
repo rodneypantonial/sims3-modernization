@@ -2,7 +2,7 @@
 
 Branch `gaps/lane-e-household-1205` off `gaps/clouded-integ-1205b` (9196a2430). Worktree `.claude/worktrees/lane-e-household-1205`
 (game-copy junction; remove only with `node tools/harness/cleanup.ts worktrees --apply --branch gaps/lane-e-household-1205`).
-Design: docs/376 §11.6 (file taken from master into this branch: add/add conflict at the merge, keep master's text plus §11.6).
+Design: docs/376 §11.8 (file taken from master into this branch: add/add conflict at the merge, keep master's text plus §11.6).
 Ledger docs/51 §673 (I-673-1..6).
 
 ## Built (switch `kCloudedHouseholdPlan`, default off, needs kCloudedBorn)

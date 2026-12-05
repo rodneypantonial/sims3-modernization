@@ -326,7 +326,7 @@ Until GC-9 is built, the GC-2 build pins every TIMED object whose alarm is not o
 
 Game runs apart: GC-8 short queue ~3 jobs x 25-40 min; the full 11-world census after GC-9 and GC-10.
 
-### 11.6 Household additions (Rodney 2026-12-05) and lane E build
+### 11.8 Household additions (Rodney 2026-12-05) and lane E build
 
 Rodney's additions to §11.2-§11.3 for household Sims (authoritative, 12-05). Ledger: docs/51 §673.
 

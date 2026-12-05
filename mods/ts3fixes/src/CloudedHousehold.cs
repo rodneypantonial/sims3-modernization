@@ -14,7 +14,7 @@ using Sims3.SimIFace;
 
 namespace Ts3Fixes
 {
-    // docs/376 §11.6 (Rodney 2026-12-05), kCloudedHouseholdPlan (default off; needs cloudedborn). Live side of
+    // docs/376 §11.8 (Rodney 2026-12-05), kCloudedHouseholdPlan (default off; needs cloudedborn). Live side of
     // CloudedHouseholdCore, called from the born live scan (CbScan, once a second):
     //   route-through: a household-scope Sim (IsPlayerSim: household, selected, selectable, unknown) that is routing pages in every
     //   clouded lot its current route's segments cross (Route.GetNumSegments / GetSegmentStart/EndPoint [V, decompiled
@@ -99,7 +99,7 @@ namespace Ts3Fixes
             catch (Exception) { return false; }
         }
 
-        // ---- memory gate (docs/376 §11.6, Rodney 12-05): largest free address-space block < [Compaction] ThresholdMB (320) ----
+        // ---- memory gate (docs/376 §11.8, Rodney 12-05): largest free address-space block < [Compaction] ThresholdMB (320) ----
         // ts3native op 7 lo 0x20000 (compaction.cpp CpTightOp) answers with Compaction off; asked at most every 10 s. No answer
         // (no ts3native, [UserDiag] off) = not tight: household lots then stay as vanilla holds them.
         static int sHpForce = -1;        // harness: -1 ask native, 0 loose, 1 tight

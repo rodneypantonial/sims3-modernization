@@ -204001,7 +204001,7 @@
   },
   {
     "id": "clouded-hhplan-sv",
-    "bug": "docs/376 §11.6: household plan (route-through, camera fly-over, active home, memory gate, GC-10 wish forget, GC-12 NPC car)",
+    "bug": "docs/376 §11.8: household plan (route-through, camera fly-over, active home, memory gate, GC-10 wish forget, GC-12 NPC car)",
     "fix": "ts3fixes kCloudedHouseholdPlan (CloudedHousehold*.cs) + ts3native [Compaction] op 0x20000",
     "save": "menu",
     "note": "NOT RUN (2026-12-05). Mark game, born game + fill, then route through / camera over re-clouded venues, home refuses, go home, gate tight, NPC car lot re-clouded.",
