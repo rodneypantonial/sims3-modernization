@@ -111,9 +111,13 @@ namespace Ts3Fixes
             // reads owner validity at world start, page-in can only read it now) and Wildflower (winter ends loaded flowers'
             // lifespan; a winter that fires while the lot is paged out never reaches its objects).
             H3(kRulePin, "BotShopRegister", "ClothingPedestal",
-                "DigitalFishTank", "ElevatorInterior", "FishTank", "HoloGraphicPlantObject",
+                "DigitalFishTank", "ElevatorInterior", "FishTank",
                 "KeystonePanel", "MinorPetBirdLarge", "Scrap", "SeasonalLotMarker",
-                "TimePortal", "TraitChip", "TreasureSpawnPoint", "TubeElevator", "Urnstone", "Wildflower");
+                "TimePortal", "TraitChip", "TreasureSpawnPoint", "Urnstone", "Wildflower");
+            // docs/370 §63 [verified]: TubeElevator.PostWorldInit (shaft geometry + portals per lot) and HoloGraphicPlantObject.PostLoadFixup
+            // (destroy a plant with no parent) act on the lot's own objects; CbFutureReplay runs them at page-in. Lifted only with
+            // kCloudedFutureReplays (FutureReplaysLift), else they pin as before.
+            H3(kRuleRp, "TubeElevator", "HoloGraphicPlantObject");
             // §48 [verified]: per-object statics replayed by CbReplayEpB on the paged lot's objects (bars and velvet ropes stay
             // pinned as IRoleGiver until the role-giver stub exists; their H3 part is covered here)
             H3(kRuleRp, "StereoCommunity", "BuffetTable", "PoolBar", "BarProfessional", "VelvetRopes");
@@ -160,12 +164,18 @@ namespace Ts3Fixes
                 case "StereoCommunity": case "BuffetTable": case "PoolBar": case "BarProfessional": case "VelvetRopes": case "TreasureChestEP10": return true;   // §48 CbReplayEpB (BuffetTable: §60)
                 case "ObjectSpawner": return spawnerQuiet;
                 case "Vehicle": case "BikeRack": case "Crib": return OwnablesLift;   // §50: replayed by CbOwnablesReplay
+                case "TubeElevator": case "HoloGraphicPlantObject": return FutureReplaysLift;   // §63: replayed by CbFutureReplay
                 default: return false;
             }
         }
 
         // docs/370 §50 (kCloudedOwnables, default off): set by cloudedborn's mark. Off: Vehicle, BikeRack and Crib pin as before.
         public static bool OwnablesLift;
+        // docs/370 §63 (kCloudedFutureReplays, default off): set by cloudedborn's mark. Off: TubeElevator and HoloGraphicPlantObject pin.
+        public static bool FutureReplaysLift;
+        // docs/370 §63 (kCloudedHorseJump, default off): a born lot's content comes from the world file and never had EA's new-game
+        // HorseJump link, whatever this load is; a page-in that is not a re-cloud (kFlagPaged) links them. Off: new game only (§60).
+        public static bool WorldStartLinkDue(bool switchOn, bool newGame, uint rowFlags) { return newGame || (switchOn && (rowFlags & kFlagPaged) == 0); }
 
         // docs/370 §50 [verified reads]: a vehicle on a born lot is read from another lot only through a Sim's LotHome
         // (Sim.GetOwnedAndUsableVehicle, SocialTest car/bike tests, Vehicle.IsOwnershipMeaningful) or a Sim's preferred / reserved

@@ -146,7 +146,7 @@ China,0xADE5002A1176CAD0,residential,,483,NPC home,no,y,household lives here,,
 China,0xADE5002A1176CB00,residential,,256,NPC home,no,y,household lives here,,
 China,0xADE5002A1176CB10,residential,,257,NPC home,no,y,household lives here,,
 China,0xADE5002A1176CB50,residential,kEP1_PlayerOwnable,725,none,yes,y,,,
-China,0xADE500295BB04B30,community,kMisc_NoVisitors,60,none,no,n,ObjectSpawner,ObjectSpawner,H6
+China,0xADE500295BB04B30,community,kMisc_NoVisitors,60,none,no,y,ObjectSpawner,,H6
 China,0x6C11002A33F08A60,residential,,152,none,yes,y,,,
 China,0x6C11002A33F08A70,residential,,142,none,yes,y,,,
 China,0xADE500295BB04B70,community,kEP1_LandmarkTomb,394,none,no,n,tomb room or apartment shell,tomb room or apartment shell,H8
@@ -169,7 +169,7 @@ China,0xADE5002963814510,community,kEP1_BaseCamp,262,none,venue?,y,community: pu
 China,0xADE5002BB5D06810,residential,kEP1_PlayerOwnable,187,none,yes,y,,,
 China,0xADE5002BB5D06820,community,kEP1_HiddenTomb,30,none,venue?,y,community: purchasable not known for kEP1_HiddenTomb,,
 China,0xADE5002BB5D06830,community,kEP1_HiddenTomb,33,none,venue?,y,community: purchasable not known for kEP1_HiddenTomb,,
-China,0xADE5002A5306D280,community,kMisc_NoVisitors,35,none,no,n,ObjectSpawner,ObjectSpawner,H6
+China,0xADE5002A5306D280,community,kMisc_NoVisitors,35,none,no,y,ObjectSpawner,,H6
 China,0xADE5002BB5D06840,residential,,195,none,yes,y,,,
 China,0xADE5002A0F7E8240,residential,kEP1_PlayerOwnable,208,none,yes,y,,,
 China,0xADE5002A19000420,community,kEP1_LandmarkTomb,684,none,no,n,tomb room or apartment shell,tomb room or apartment shell,H8
@@ -197,16 +197,16 @@ China,0xADE5002A01D1AD70,residential,,2,none,yes,y,,,
 China,0xADE5002A5306FF00,residential,,275,none,yes,y,,,
 Egypt,0xF590002A5134DE50,community,kMisc_NoVisitors,15,none,yes,y,,,
 Egypt,0xF5900029A8491AD0,community,kEP1_LandmarkTomb,189,none,no,n,tomb room or apartment shell,tomb room or apartment shell,H8
-Egypt,0xF590002B338F43D0,community,kEP1_HiddenTomb,47,none,no,n,ObjectSpawner,ObjectSpawner,H6
+Egypt,0xF590002B338F43D0,community,kEP1_HiddenTomb,47,none,no,y,ObjectSpawner,,H6
 Egypt,0x6C11002AADDB2F20,residential,kEP1_PlayerOwnable,193,none,yes,y,,,
 Egypt,0xF5900029D8C915A0,community,kEP1_LandmarkTomb,172,none,no,n,tomb room or apartment shell,tomb room or apartment shell,H8
-Egypt,0xF590002A16541DB0,residential,kEP1_PlayerOwnable,4,none,no,n,ObjectSpawner,ObjectSpawner,H6
+Egypt,0xF590002A16541DB0,residential,kEP1_PlayerOwnable,4,none,no,y,ObjectSpawner,,H6
 Egypt,0xF5900029235C4B40,residential,kEP1_PlayerOwnable,302,none,yes,y,,,
 Egypt,0xF5900029235C4BE0,residential,kEP1_Residential_TownieOnly,103,NPC home,no,y,household lives here,,
 Egypt,0xF5900029235C4BF0,residential,kEP1_Residential_TownieOnly,223,NPC home,no,y,household lives here,,
 Egypt,0xF5900029235C4C00,residential,kEP1_Residential_TownieOnly,387,NPC home,no,n,household lives here,tomb room or apartment shell,
 Egypt,0xF5900029235C4C20,community,kEP1_Market,1084,none,no,n,tomb room or apartment shell,tomb room or apartment shell,H8
-Egypt,0xF5900029235C4C40,rabbit hole,kGraveyard,72,none,no,n,purchasable venue type,ObjectSpawner | urnstone,
+Egypt,0xF5900029235C4C40,rabbit hole,kGraveyard,72,none,no,n,purchasable venue type,urnstone,
 Egypt,0xF5900029235C4C80,residential,kEP1_Residential_TownieOnly,405,NPC home,no,n,household lives here,tomb room or apartment shell,
 Egypt,0xF5900029235C4C90,residential,kEP1_Residential_TownieOnly,133,NPC home,no,y,household lives here,,
 Egypt,0xF5900029235C4D00,residential,kEP1_Residential_TownieOnly,225,NPC home,no,y,household lives here,,
@@ -215,19 +215,19 @@ Egypt,0xF5900029235C4D60,residential,kEP1_Residential_TownieOnly,102,NPC home,no
 Egypt,0xF5900029235C4D70,residential,kEP1_Residential_TownieOnly,187,NPC home,no,y,household lives here,,
 Egypt,0xF5900029235C4D80,residential,kEP1_Residential_TownieOnly,1393,NPC home,no,n,household lives here,tomb room or apartment shell,
 Egypt,0xF5900029235C4DA0,residential,kEP1_Residential_TownieOnly,97,NPC home,no,y,household lives here,,
-Egypt,0xF590002BBF2FB520,residential,,34,none,no,n,ObjectSpawner,ObjectSpawner,H6
+Egypt,0xF590002BBF2FB520,residential,,34,none,no,y,ObjectSpawner,,H6
 Egypt,0xF5900029D4F39FC0,residential,kEP1_PlayerOwnable,2,none,yes,y,,,
 Egypt,0xF5900029A6EC3CD0,residential,kEP1_PlayerOwnable,2,none,yes,y,,,
 Egypt,0xF5900029D67A4E20,community,kEP1_LandmarkTomb,1153,none,no,n,tomb room or apartment shell,tomb room or apartment shell,H8
-Egypt,0x6C11002A4B3CE340,community,kEP1_BaseCamp,91,none,no,n,ObjectSpawner,ObjectSpawner,H6
+Egypt,0x6C11002A4B3CE340,community,kEP1_BaseCamp,91,none,no,y,ObjectSpawner,,H6
 Egypt,0x6C11002A4B3CE350,community,kEP1_HiddenTomb,267,none,no,n,tomb room or apartment shell,tomb room or apartment shell,H8
 Egypt,0xF590002B0CDED610,empty,?,0,none,no,n,lot type not decoded,lot type not decoded,
 Egypt,0xF5900029188E5620,community,kEP1_LandmarkTomb,634,none,no,n,tomb room or apartment shell,tomb room or apartment shell,H8
 Egypt,0xF590002ABDE286A0,community,kMisc_NoVisitors,11,none,yes,y,,,
-Egypt,0xF590002A520BA690,community,kMisc_NoVisitors,17,none,no,n,ObjectSpawner,ObjectSpawner,H6
+Egypt,0xF590002A520BA690,community,kMisc_NoVisitors,17,none,no,y,ObjectSpawner,,H6
 Egypt,0xF5900029A6EC4110,empty,kEP1_HiddenTomb,0,none,no,n,no objects,no objects,
-Egypt,0xF5900029194B7BF0,community,kFishingSpot,30,none,no,n,purchasable venue type,ObjectSpawner,
-Egypt,0xF5900029A6EC4130,community,kFishingSpot,27,none,no,n,purchasable venue type,ObjectSpawner,
+Egypt,0xF5900029194B7BF0,community,kFishingSpot,30,none,no,y,purchasable venue type,,
+Egypt,0xF5900029A6EC4130,community,kFishingSpot,27,none,no,y,purchasable venue type,,
 Egypt,0xF590002A75C8BA40,community,kEP1_LandmarkTomb,255,none,no,n,tomb room or apartment shell,tomb room or apartment shell,H8
 Egypt,0xF590002927CF51C0,residential,kEP1_Residential_TownieOnly,483,NPC home,no,n,household lives here,tomb room or apartment shell,
 Egypt,0xF590002927CF51F0,residential,kEP1_Residential_TownieOnly,128,NPC home,no,y,household lives here,,
@@ -239,7 +239,7 @@ Egypt,0xF5900029CEDB6670,community,kEP1_LandmarkTomb,941,none,no,n,tomb room or 
 Egypt,0xF590002A00335F20,community,kEP1_LandmarkTomb,1474,none,no,n,tomb room or apartment shell,tomb room or apartment shell,H8
 Egypt,0xF590002AE07FF5C0,residential,kEP1_PlayerOwnable,2,none,yes,y,,,
 Egypt,0xF590002961E37C60,residential,kEP1_PlayerOwnable,2,none,yes,y,,,
-Egypt,0xF590002961E37C90,residential,kEP1_PlayerOwnable,53,none,no,n,ObjectSpawner,ObjectSpawner,H6
+Egypt,0xF590002961E37C90,residential,kEP1_PlayerOwnable,53,none,no,y,ObjectSpawner,,H6
 Egypt,0xF5900029A603E6D0,community,kFishingSpot,5,none,no,y,purchasable venue type,,
 Egypt,0xF590002951264980,residential,kEP1_PlayerOwnable,2,none,yes,y,,,
 Egypt,0xF590002A16541600,residential,kEP1_PlayerOwnable,2,none,yes,y,,,
@@ -426,8 +426,8 @@ IslaParadiso,0x08F30053536284F0,residential,,2,none,yes,y,,,
 IslaParadiso,0x08F30052BF12F480,residential,,2,none,yes,y,,,
 IslaParadiso,0x08F3005353628570,rabbit hole,kMisc_Visitors,147,none,no,y,rabbit hole,,H7
 Oasis Landing,0x5DE500574031EB30,residential,,183,NPC home,no,y,household lives here,,
-Oasis Landing,0x37020058F6654360,community,kEP11_BaseCampFuture,1183,none,no,n,future world,TimePortal | TubeElevator | HoloGraphicPlantObject,H8
-Oasis Landing,0x37020057BB38CB80,residential,kEP1_PlayerOwnable,953,none,no,n,future world,HoloGraphicPlantObject | TubeElevator,H8
+Oasis Landing,0x37020058F6654360,community,kEP11_BaseCampFuture,1183,none,no,n,future world,TimePortal,H8
+Oasis Landing,0x37020057BB38CB80,residential,kEP1_PlayerOwnable,953,none,no,y,future world,,H8
 Oasis Landing,0x5DE50055C371AA00,rabbit hole,kCommercialUndefined,35,none,no,y,future world,,H8
 Oasis Landing,0x5DE500575FBE5220,residential,kEP1_PlayerOwnable,2,none,no,y,future world,,H8
 Oasis Landing,0x29BC00580DD107C0,community,kFishingSpot,14,none,no,y,future world,,H8
@@ -439,18 +439,18 @@ Oasis Landing,0x5DE500575FBDC290,residential,kEP1_PlayerOwnable,2,none,no,y,futu
 Oasis Landing,0x5DE500575FBDC2A0,residential,kEP1_PlayerOwnable,2,none,no,y,future world,,H8
 Oasis Landing,0x5DE500575FBDC2C0,residential,kEP1_PlayerOwnable,2,none,no,y,future world,,H8
 Oasis Landing,0x29BC005A3ED55E50,community,kFishingSpot,25,none,no,y,future world,,H8
-Oasis Landing,0x5DE500554088C700,residential,,379,NPC home,no,n,household lives here,HoloGraphicPlantObject,
-Oasis Landing,0x5DE50056CDC513F0,residential,,353,NPC home,no,n,household lives here,HoloGraphicPlantObject,
+Oasis Landing,0x5DE500554088C700,residential,,379,NPC home,no,y,household lives here,,
+Oasis Landing,0x5DE50056CDC513F0,residential,,353,NPC home,no,y,household lives here,,
 Oasis Landing,0x5DE500554047DE10,residential,,673,NPC home,no,y,household lives here,,
 Oasis Landing,0x5DE50055422C04E0,rabbit hole,kMisc_NoVisitors,99,none,no,y,future world,,H8
-Oasis Landing,0x5DE50055422C04F0,apartment,kEP11_FutureBar,311,none,no,n,future world,HoloGraphicPlantObject,H8
+Oasis Landing,0x5DE50055422C04F0,apartment,kEP11_FutureBar,311,none,no,y,future world,,H8
 Oasis Landing,0x5DE50055422C0500,rabbit hole,kMisc_NoVisitors,68,none,no,y,future world,,H8
 Oasis Landing,0x5DE50055422C0510,rabbit hole,kMisc_NoVisitors,48,none,no,y,future world,,H8
 Oasis Landing,0x5DE50055422C0520,rabbit hole,kScienceLab,114,none,no,y,future world,,H8
-Oasis Landing,0x5DE5005539E22E10,residential,,318,NPC home,no,n,household lives here,HoloGraphicPlantObject,
+Oasis Landing,0x5DE5005539E22E10,residential,,318,NPC home,no,y,household lives here,,
 Oasis Landing,0x5DE5005539E22E20,residential,kEP1_PlayerOwnable,426,none,no,y,future world,,H8
 Oasis Landing,0x5DE5005539E22E30,residential,,338,NPC home,no,y,household lives here,,
-Oasis Landing,0x5DE5005539E22E40,residential,,382,NPC home,no,n,household lives here,TubeElevator,
+Oasis Landing,0x5DE5005539E22E40,residential,,382,NPC home,no,y,household lives here,,
 Oasis Landing,0x37020055B4226450,community,kEP11_FutureBar,382,none,no,y,future world,,H8
 Oasis Landing,0x5DE50057603B9C90,residential,,214,NPC home,no,y,household lives here,,
 Oasis Landing,0x5DE5005541097CC0,residential,,181,NPC home,no,y,household lives here,,
@@ -461,35 +461,35 @@ Oasis Landing,0x5DE5005825DE6B80,residential,kEP1_PlayerOwnable,2,none,no,y,futu
 Oasis Landing,0x5DE50058608E53B0,residential,kEP1_PlayerOwnable,2,none,no,y,future world,,H8
 Oasis Landing,0x5DE50057B2CDFB00,apartment,kEP11_Wasteland,97,none,no,y,future world,,H8
 Oasis Landing,0x29BC0057C419A520,community,kEP11_DerelictFutureBeach,90,none,no,y,future world,,H8
-Oasis Landing,0x370200578AB69A80,community,kLibrary,791,none,no,n,future world,HoloGraphicPlantObject,H8
-Oasis Landing,0x5DE50055E483E080,residential,,206,NPC home,no,n,household lives here,TubeElevator,
+Oasis Landing,0x370200578AB69A80,community,kLibrary,791,none,no,y,future world,,H8
+Oasis Landing,0x5DE50055E483E080,residential,,206,NPC home,no,y,household lives here,,
 Oasis Landing,0x5DE50055482D9E00,rabbit hole,kEP11_ServoBotArena,70,none,no,y,future world,,H8
 Oasis Landing,0x5DE50055482D9E50,community,kEP11_RecreationPark,270,none,no,n,future world,time statue,H8
 Oasis Landing,0x5DE50055482D9E80,rabbit hole,kCommercialUndefined,67,none,no,y,future world,,H8
 Oasis Landing,0x5DE50055482D9EE0,rabbit hole,kMisc_NoVisitors,88,none,no,y,future world,,H8
-Oasis Landing,0x3702005827A9EFD0,residential,,1102,NPC home,no,n,household lives here,HoloGraphicPlantObject,
+Oasis Landing,0x3702005827A9EFD0,residential,,1102,NPC home,no,y,household lives here,,
 Oasis Landing,0x5DE5005760A4D640,community,kSmallPark,20,none,no,y,future world,,H8
-Oasis Landing,0x5DE50055511F82C0,residential,,504,NPC home,no,n,household lives here,TubeElevator,
-Oasis Landing,0x5DE50055511F82D0,residential,,434,NPC home,no,n,household lives here,HoloGraphicPlantObject,
-Oasis Landing,0x5DE50055511F82E0,residential,kEP1_PlayerOwnable,483,none,no,n,future world,TubeElevator,H8
-Oasis Landing,0x5DE50055511F82F0,residential,,347,NPC home,no,n,household lives here,TubeElevator | HoloGraphicPlantObject,
-Oasis Landing,0x5DE50055511F8300,apartment,kEP11_GalleryShop,265,none,no,n,future world,ClothingPedestal | HoloGraphicPlantObject,H8
-Oasis Landing,0x5DE50055511F8310,community,kEP11_Cafeteria,488,none,no,n,future world,TubeElevator,H8
+Oasis Landing,0x5DE50055511F82C0,residential,,504,NPC home,no,y,household lives here,,
+Oasis Landing,0x5DE50055511F82D0,residential,,434,NPC home,no,y,household lives here,,
+Oasis Landing,0x5DE50055511F82E0,residential,kEP1_PlayerOwnable,483,none,no,y,future world,,H8
+Oasis Landing,0x5DE50055511F82F0,residential,,347,NPC home,no,y,household lives here,,
+Oasis Landing,0x5DE50055511F8300,apartment,kEP11_GalleryShop,265,none,no,n,future world,ClothingPedestal,H8
+Oasis Landing,0x5DE50055511F8310,community,kEP11_Cafeteria,488,none,no,y,future world,,H8
 Oasis Landing,0x5DE50055484B5820,residential,kEP1_PlayerOwnable,55,none,no,y,future world,,H8
 Oasis Landing,0x5DE50055BD901680,community,kSmallPark,107,none,no,y,future world,,H8
 Oasis Landing,0x5DE50055484B5830,residential,,287,NPC home,no,y,household lives here,,
-Oasis Landing,0x5DE50055BD901690,community,kBigPark,209,none,no,n,future world,TubeElevator,H8
+Oasis Landing,0x5DE50055BD901690,community,kBigPark,209,none,no,y,future world,,H8
 Oasis Landing,0x5DE50055484B5840,community,kEP11_FutureBar,110,none,no,y,future world,,H8
 Oasis Landing,0x5DE50055484B5860,residential,,539,NPC home,no,y,household lives here,,
-Oasis Landing,0x5DE50055484B5880,residential,,476,NPC home,no,n,household lives here,TubeElevator | HoloGraphicPlantObject,
-Oasis Landing,0x5DE50055484B5890,residential,,879,NPC home,no,n,household lives here,HoloGraphicPlantObject | TubeElevator,
+Oasis Landing,0x5DE50055484B5880,residential,,476,NPC home,no,y,household lives here,,
+Oasis Landing,0x5DE50055484B5890,residential,,879,NPC home,no,y,household lives here,,
 Oasis Landing,0x5DE50055484B58D0,community,kEP11_Wasteland,11,none,no,y,future world,,H8
 Oasis Landing,0x5DE50055484B5900,rabbit hole,kCommercialUndefined,40,none,no,y,future world,,H8
 Oasis Landing,0x5DE50055484B5920,rabbit hole,kCommercialUndefined,36,none,no,y,future world,,H8
 Oasis Landing,0x5DE50055484B5930,rabbit hole,kGraveyard,100,none,no,n,future world,urnstone,H8
 Oasis Landing,0x5DE50055C4890F80,community,kSmallPark,147,none,no,y,future world,,H8
-Oasis Landing,0x5DE50055C4890F90,community,kPool,530,none,no,n,future world,TubeElevator | HoloGraphicPlantObject,H8
-Oasis Landing,0x5DE5005670984D10,apartment,kEP11_BotEmporium,173,none,no,n,future world,HoloGraphicPlantObject,H8
+Oasis Landing,0x5DE50055C4890F90,community,kPool,530,none,no,y,future world,,H8
+Oasis Landing,0x5DE5005670984D10,apartment,kEP11_BotEmporium,173,none,no,y,future world,,H8
 Twinbrook,0x6C11002F4691C510,community,kFishingSpot,12,none,no,y,purchasable venue type,,
 Twinbrook,0x6C11002F4691C520,community,kFishingSpot,12,none,no,y,purchasable venue type,,
 Twinbrook,0x6C11002F4691C530,community,kFishingSpot,11,none,no,y,purchasable venue type,,
@@ -503,7 +503,7 @@ Twinbrook,0x6C11002F389BF950,residential,,228,NPC home,no,y,household lives here
 Twinbrook,0x6C11002F389BF970,residential,,245,NPC home,no,y,household lives here,,
 Twinbrook,0x6C11002FBA05E770,residential,,119,NPC home,no,y,household lives here,,
 Twinbrook,0x6C11002FBA05E780,residential,,88,NPC home,no,y,household lives here,,
-Twinbrook,0x6C11002FBA05E790,residential,,97,NPC home,no,n,household lives here,SculptingStation,
+Twinbrook,0x6C11002FBA05E790,residential,,97,NPC home,no,y,household lives here,,
 Twinbrook,0x6C11002FBA05E7A0,residential,,178,NPC home,no,n,household lives here,urnstone,
 Twinbrook,0x6C11002FBA05E7E0,residential,,288,NPC home,no,y,household lives here,,
 Twinbrook,0x6C11003057E91140,community,kEP2_ConsignmentStore,316,none,no,y,role giver,,H7
@@ -534,7 +534,7 @@ Twinbrook,0x8C41002E4010A060,residential,,64,none,yes,y,,,
 Twinbrook,0x8C41002E4010A090,community,kGym,139,none,no,y,purchasable venue type,,
 Twinbrook,0x8C41002E5095DB80,community,kArtGallery,765,none,no,n,purchasable venue type,urnstone,
 Twinbrook,0x8C41002E4010A0A0,community,kEP2_Salon,282,none,no,y,role giver,,H7
-Twinbrook,0x6C11002F7FEC4A50,residential,,121,NPC home,no,n,household lives here,SculptingStation,
+Twinbrook,0x6C11002F7FEC4A50,residential,,121,NPC home,no,y,household lives here,,
 Twinbrook,0x6C11002F7FEC4A60,residential,,157,NPC home,no,y,household lives here,,
 Twinbrook,0x8C41002E5095DBA0,community,kPool,58,none,no,y,purchasable venue type,,
 Twinbrook,0x8C41002E4010A0C0,community,kBigPark,130,none,no,y,purchasable venue type,,
@@ -574,24 +574,24 @@ Twinbrook,0x6C110030582A5F40,rabbit hole,kMisc_NoVisitors,75,none,no,y,rabbit ho
 Twinbrook,0x8C41002E1EB04710,community,kSmallPark,77,none,yes,y,,,
 Twinbrook,0xF590003103E0F4C0,community,kBeach,45,none,no,y,purchasable venue type,,
 Bridgeport,0xF59000329F015050,rabbit hole,kRestaurant,26,none,no,y,rabbit hole,,H7
-Bridgeport,0x285900358E706260,apartment,kEP3_CocktailLoungeVampire,203,none,no,n,purchasable venue type,urnstone | Piano,
+Bridgeport,0x285900358E706260,apartment,kEP3_CocktailLoungeVampire,203,none,no,n,purchasable venue type,urnstone,
 Bridgeport,0xF5900033F6B25870,empty,kMisc_NoVisitors,0,none,no,n,no objects,no objects,
 Bridgeport,0xF5900033F6B258B0,residential,,74,none,yes,y,,,
 Bridgeport,0x6C110033F0DC7D60,community,kArtGallery,1248,none,no,y,purchasable venue type,,
 Bridgeport,0xF5900033F6B258E0,residential,,47,none,yes,y,,,
 Bridgeport,0xF5900033F6B258F0,residential,,39,none,yes,y,,,
-Bridgeport,0xF5900033F6B25900,residential,,245,NPC home,no,n,household lives here,Piano,
+Bridgeport,0xF5900033F6B25900,residential,,245,NPC home,no,y,household lives here,,
 Bridgeport,0xF5900033F6B25920,residential,,63,none,yes,y,,,
 Bridgeport,0x6C11003475223B90,rabbit hole,kHospital,58,none,no,y,rabbit hole,,H7
 Bridgeport,0xF590003344965790,rabbit hole,kMisc_NoVisitors,19,none,no,y,rabbit hole,,H7
-Bridgeport,0xF5900033449657E0,residential,,122,none,no,n,Piano,Piano,H3
+Bridgeport,0xF5900033449657E0,residential,,122,none,yes,y,,,
 Bridgeport,0xF590003344965800,residential,,156,NPC home,no,y,household lives here,,
-Bridgeport,0xF590003344965820,residential,,266,NPC home,no,n,household lives here,Piano,
+Bridgeport,0xF590003344965820,residential,,266,NPC home,no,y,household lives here,,
 Bridgeport,0xF590003344965830,residential,,155,none,yes,y,,,
-Bridgeport,0xF590003344965840,residential,,292,NPC home,no,n,household lives here,Piano,
+Bridgeport,0xF590003344965840,residential,,292,NPC home,no,y,household lives here,,
 Bridgeport,0xF5900033BA9E89D0,community,kEP3_DanceClubRave,119,none,no,y,purchasable venue type,,
 Bridgeport,0xF590003344965890,residential,,181,NPC home,no,y,household lives here,,
-Bridgeport,0xF5900033449658C0,residential,,327,NPC home,no,n,household lives here,Piano,
+Bridgeport,0xF5900033449658C0,residential,,327,NPC home,no,y,household lives here,,
 Bridgeport,0xF5900033BA9E8A30,apartment,,310,NPC home,no,y,household lives here,,
 Bridgeport,0xF5900033BA9E8AF0,apartment,,117,none,no,y,tomb room or apartment shell,,H8
 Bridgeport,0xF59000346014B4A0,apartment,,112,NPC home,no,y,household lives here,,
@@ -600,13 +600,13 @@ Bridgeport,0xF5900033BA9E8B20,community,kEP3_DiveBarCriminal,633,none,no,n,purch
 Bridgeport,0xF5900033BA9E8B40,residential,,616,NPC home,no,n,household lives here,tomb room or apartment shell,
 Bridgeport,0xF59000346014B530,apartment,,201,NPC home,no,y,household lives here,,
 Bridgeport,0xF59000346014B550,apartment,,289,NPC home,no,y,household lives here,,
-Bridgeport,0xF5900033BA9E8C10,apartment,,165,NPC home,no,n,household lives here,Piano,
+Bridgeport,0xF5900033BA9E8C10,apartment,,165,NPC home,no,y,household lives here,,
 Bridgeport,0xF5900033BA9E8C60,community,kBigPark,53,none,no,y,purchasable venue type,,
 Bridgeport,0xF59000345CBEA780,apartment,,86,NPC home,no,y,household lives here,,
 Bridgeport,0xF59000345CBEA790,apartment,kGym,438,none,no,y,purchasable venue type,,
 Bridgeport,0xF59000345CBEA7A0,apartment,kEP3_DanceClubLiveMusic,283,none,no,n,purchasable venue type,DigitalFishTank,
 Bridgeport,0xF59000345CBEA7B0,rabbit hole,kMisc_Visitors,16,none,no,n,urnstone | rabbit hole,urnstone,H7
-Bridgeport,0xF59000345CBEA7C0,apartment,kEP3_DiveBarIrish,142,none,no,n,purchasable venue type,Piano,
+Bridgeport,0xF59000345CBEA7C0,apartment,kEP3_DiveBarIrish,142,none,no,y,purchasable venue type,,
 Bridgeport,0xF59000333BC47BD0,rabbit hole,kGraveyard,119,none,no,n,purchasable venue type,urnstone,
 Bridgeport,0xF59000345CBEA810,apartment,,146,NPC home,no,y,household lives here,,
 Bridgeport,0x6C1100337657B720,residential,,115,NPC home,no,y,household lives here,,
@@ -618,11 +618,11 @@ Bridgeport,0xF59000345CBEAAC0,apartment,,78,none,no,y,tomb room or apartment she
 Bridgeport,0xF59000345CBEAAE0,apartment,,187,NPC home,no,y,household lives here,,
 Bridgeport,0x6C1100346E873E20,community,kBeach,33,none,no,y,purchasable venue type,,
 Bridgeport,0xF5900033F11ED590,apartment,,184,NPC home,no,y,household lives here,,
-Bridgeport,0xF59000345CBEAD70,apartment,,158,NPC home,no,n,household lives here,Piano,
+Bridgeport,0xF59000345CBEAD70,apartment,,158,NPC home,no,y,household lives here,,
 Bridgeport,0xF5900033F11ED5B0,apartment,,102,none,no,y,tomb room or apartment shell,,H8
 Bridgeport,0xF5900033F11ED640,apartment,,84,none,no,y,tomb room or apartment shell,,H8
 Bridgeport,0xF59000345CBEAE20,apartment,,263,NPC home,no,y,household lives here,,
-Bridgeport,0xF59000345CBEAE40,apartment,,107,NPC home,no,n,household lives here,Piano,
+Bridgeport,0xF59000345CBEAE40,apartment,,107,NPC home,no,y,household lives here,,
 Bridgeport,0xF5900033F11ED680,apartment,,169,NPC home,no,y,household lives here,,
 Bridgeport,0xF5900033F11ED6D0,apartment,,120,NPC home,no,y,household lives here,,
 Bridgeport,0xF5900032D8AD2250,community,kMisc_Visitors,20,none,yes,y,,,
@@ -631,12 +631,12 @@ Bridgeport,0xF590003350CDCE20,rabbit hole,kCommercialUndefined,134,none,no,y,unt
 Bridgeport,0xF5900033F11ED750,rabbit hole,kCommercialUndefined,8,none,no,y,untagged venue type,,
 Bridgeport,0xF5900033F11ED760,empty,kMisc_NoVisitors,0,none,no,n,no objects,no objects,
 Bridgeport,0xF5900033F11ED770,empty,kMisc_NoVisitors,0,none,no,n,no objects,no objects,
-Bridgeport,0x9F630034D9568DB0,apartment,kEP3_CocktailLoungeAsian,300,none,no,n,purchasable venue type,Piano,
+Bridgeport,0x9F630034D9568DB0,apartment,kEP3_CocktailLoungeAsian,300,none,no,y,purchasable venue type,,
 Bridgeport,0xF5900032FA9306A0,rabbit hole,kMisc_NoVisitors,27,none,no,y,rabbit hole,,H7
 Bridgeport,0xF59000346E08A220,apartment,,120,none,no,y,tomb room or apartment shell,,H8
 Bridgeport,0xF59000346E08A230,apartment,,113,NPC home,no,y,household lives here,,
-Bridgeport,0xF59000346E08A240,apartment,,166,NPC home,no,n,household lives here,Piano,
-Bridgeport,0xF590003595C3CD20,apartment,kEP3_DiveBarSports,155,none,no,n,purchasable venue type,Piano,
+Bridgeport,0xF59000346E08A240,apartment,,166,NPC home,no,y,household lives here,,
+Bridgeport,0xF590003595C3CD20,apartment,kEP3_DiveBarSports,155,none,no,y,purchasable venue type,,
 Bridgeport,0xF590003595C3CD30,apartment,,90,NPC home,no,y,household lives here,,
 Bridgeport,0xF59000354AE64BD0,apartment,,129,NPC home,no,y,household lives here,,
 Bridgeport,0x6C110033E84B4190,community,kLibrary,343,none,no,y,purchasable venue type,,
@@ -648,9 +648,9 @@ Bridgeport,0xF59000357FA54820,apartment,,117,NPC home,no,y,household lives here,
 Bridgeport,0x6C11003475C24E60,community,kSmallPark,146,none,yes,y,,,
 Bridgeport,0xF590003351D91480,rabbit hole,kMisc_NoVisitors,50,none,no,y,rabbit hole | BikeRack,,H7;H3
 Bridgeport,0xF59000350AF186A0,apartment,,166,NPC home,no,y,household lives here,,
-Bridgeport,0xF59000350AF186B0,apartment,,224,NPC home,no,n,household lives here,Piano,
-Bridgeport,0x6C1100338F9DADD0,apartment,,314,NPC home,no,n,household lives here,Piano,
-Bridgeport,0x28590035BEC1DF80,apartment,kEP3_CocktailLoungeCelebrity,539,none,no,n,purchasable venue type,DigitalFishTank | Piano,
+Bridgeport,0xF59000350AF186B0,apartment,,224,NPC home,no,y,household lives here,,
+Bridgeport,0x6C1100338F9DADD0,apartment,,314,NPC home,no,y,household lives here,,
+Bridgeport,0x28590035BEC1DF80,apartment,kEP3_CocktailLoungeCelebrity,539,none,no,n,purchasable venue type,DigitalFishTank,
 Bridgeport,0xF59000347AA52210,residential,,2,none,yes,y,,,
 Bridgeport,0x6C1100337D1DB570,residential,,60,none,yes,y,,,
 Bridgeport,0xF59000337EE2C7B0,rabbit hole,kMisc_NoVisitors,19,none,no,y,rabbit hole,,H7
@@ -675,7 +675,7 @@ AppaloosaPlains,0x08F3003CFCC87930,empty,kMisc_NoVisitors,0,none,no,n,no objects
 AppaloosaPlains,0x08F3003CFCC87940,community,kArtGallery,736,none,no,y,purchasable venue type,,
 AppaloosaPlains,0x08F3003CFCC87950,rabbit hole,kMisc_Visitors,71,none,no,y,rabbit hole,,H7
 AppaloosaPlains,0x08F3003DA94F5900,residential,,242,none,yes,y,,,
-AppaloosaPlains,0x08F3003DA94F5910,residential,,432,NPC home,no,n,household lives here,HorseJump | urnstone,
+AppaloosaPlains,0x08F3003DA94F5910,residential,,432,NPC home,no,n,household lives here,urnstone,
 AppaloosaPlains,0x08F3003F6A3FF9F0,residential,,2,none,yes,y,,,
 AppaloosaPlains,0x08F3003CEC427690,residential,,438,NPC home,no,y,household lives here,,
 AppaloosaPlains,0x08F3003CEC4276A0,residential,,2,none,yes,y,,,
@@ -697,13 +697,13 @@ AppaloosaPlains,0xE898003E242E3F00,empty,kMisc_NoVisitors,0,none,no,n,no objects
 AppaloosaPlains,0x08F3003CEC427A40,residential,,368,NPC home,no,y,household lives here,,
 AppaloosaPlains,0x08F3003CEC427A70,residential,,450,NPC home,no,y,household lives here,,
 AppaloosaPlains,0x08F3003CEC427A90,residential,,258,NPC home,no,n,household lives here,urnstone,
-AppaloosaPlains,0x08F3003CEC427AA0,residential,,511,none,no,n,HorseJump | Vehicle,HorseJump,H3
+AppaloosaPlains,0x08F3003CEC427AA0,residential,,511,none,no,y,Vehicle,,H3
 AppaloosaPlains,0x08F3003CEC427AB0,residential,,2,none,yes,y,,,
-AppaloosaPlains,0x08F3003CE42AA5C0,residential,,349,NPC home,no,n,household lives here,urnstone | HorseJump,
+AppaloosaPlains,0x08F3003CE42AA5C0,residential,,349,NPC home,no,n,household lives here,urnstone,
 AppaloosaPlains,0x08F3003CE42AA5E0,residential,,2,none,yes,y,,,
 AppaloosaPlains,0x08F3003CE42AA5F0,residential,,229,NPC home,no,y,household lives here,,
 AppaloosaPlains,0x08F3003CEC427B30,rabbit hole,kGraveyard,191,none,no,n,purchasable venue type,urnstone,
-AppaloosaPlains,0x08F3003DA300A2F0,residential,,306,NPC home,no,n,household lives here,HorseJump,
+AppaloosaPlains,0x08F3003DA300A2F0,residential,,306,NPC home,no,y,household lives here,,
 AppaloosaPlains,0x08F3003CEC427BA0,empty,kMisc_NoVisitors,0,none,no,n,no objects,no objects,
 AppaloosaPlains,0x08F3003CEC427BB0,empty,kMisc_NoVisitors,0,none,no,n,no objects,no objects,
 AppaloosaPlains,0x08F3003F6A4001C0,residential,,2,none,yes,y,,,
@@ -716,9 +716,9 @@ AppaloosaPlains,0x08F3003CEC427C70,community,kFishingSpot,256,none,no,y,purchasa
 AppaloosaPlains,0x08F3003F76825550,residential,,2,none,yes,y,,,
 AppaloosaPlains,0x08F3003F76825560,residential,,2,none,yes,y,,,
 AppaloosaPlains,0x08F3003DA1F65370,residential,,272,none,no,y,Crib,,H3
-AppaloosaPlains,0x08F3003F5F1156E0,community,kEP5_HorseRanch,160,none,no,n,HorseJump,HorseJump,H3
+AppaloosaPlains,0x08F3003F5F1156E0,community,kEP5_HorseRanch,160,none,venue?,y,community: purchasable not known for kEP5_HorseRanch,,
 AppaloosaPlains,0x08F3003DA1F65380,residential,,341,NPC home,no,y,household lives here,,
-AppaloosaPlains,0x08F3003DA1F65390,residential,,408,NPC home,no,n,household lives here,HorseJump,
+AppaloosaPlains,0x08F3003DA1F65390,residential,,408,NPC home,no,y,household lives here,,
 AppaloosaPlains,0x08F3003F5F115700,empty,kMisc_NoVisitors,0,none,no,n,no objects,no objects,
 AppaloosaPlains,0x08F3003DA1F653A0,residential,,324,NPC home,no,y,household lives here,,
 AppaloosaPlains,0x08F3003DA1F653B0,residential,,49,NPC home,no,y,household lives here,,
@@ -807,7 +807,7 @@ Moonlight Falls,0x5DE5004915C31E50,residential,,277,NPC home,no,y,household live
 Moonlight Falls,0x29BC004ADC73C760,rabbit hole,kGraveyard,36,none,no,n,purchasable venue type,urnstone,
 Moonlight Falls,0x5DE50048D31615A0,residential,,60,none,yes,y,,,
 Moonlight Falls,0x5DE50048D31615B0,empty,kMisc_Visitors,0,none,no,n,no objects,no objects,
-Moonlight Falls,0x5DE50048F4B760A0,residential,,869,NPC home,no,n,household lives here,SlidingBookcase,
+Moonlight Falls,0x5DE50048F4B760A0,residential,,869,NPC home,no,y,household lives here,,
 Moonlight Falls,0x5DE5004879BB1020,community,kGym,166,none,no,y,purchasable venue type,,
 Moonlight Falls,0x5DE500499AE9A790,community,kFishingSpot,31,none,no,y,purchasable venue type,,
 Moonlight Falls,0x29BC004AC29CCB20,community,kMisc_Visitors,59,none,yes,y,,,
@@ -855,7 +855,7 @@ Moonlight Falls,0x5DE50048D52A90D0,community,kEP3_CocktailLoungeVampire,267,none
 Moonlight Falls,0x5DE5004980B7D9C0,community,kSmallPark,124,none,yes,y,,,
 Moonlight Falls,0x5DE5004AAB6566C0,community,kFishingSpot,20,none,no,y,purchasable venue type,,
 Moonlight Falls,0x5DE50049BBD61A80,rabbit hole,kMisc_NoVisitors,92,none,no,y,rabbit hole,,H7
-Moonlight Falls,0x5DE5004860A63210,rabbit hole,kLibrary,369,none,no,n,purchasable venue type,urnstone | SlidingBookcase,
+Moonlight Falls,0x5DE5004860A63210,rabbit hole,kLibrary,369,none,no,n,purchasable venue type,urnstone,
 Moonlight Falls,0x5DE5004956FCE9F0,rabbit hole,kSmallPark,25,none,no,y,rabbit hole,,H7
 Moonlight Falls,0x29BC004A7AF7CF90,rabbit hole,kMisc_NoVisitors,24,none,no,y,rabbit hole,,H7
 Moonlight Falls,0x5DE50049C45ED3D0,residential,,234,NPC home,no,y,household lives here,,

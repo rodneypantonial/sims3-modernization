@@ -51,6 +51,18 @@ static class CloudedCensusTest
         Check(C(new[] { EA("TombRoomMarker") }).Pins && C(new[] { EA("ShellX"), EA("BuildableShell"), EA("ShellWithDoor") }).Pins, "ownables on: tomb marker and buildable shell still pin");
         Check(CloudedCore.ClassifyHooks(new[] { EA("Crib") }, new string[0], false, true, true).Pins, "ownables on, not the mark (lifts=false): crib pins");
         CloudedCore.OwnablesLift = false;
+        // docs/370 §63 kCloudedFutureReplays: TubeElevator / HoloGraphicPlantObject are RP, lifted only with the switch
+        Check(C(new[] { EA("TubeElevator") }).Pins && C(new[] { EA("HoloPlantX"), EA("HoloGraphicPlantObject") }).Pins, "future replays off: tube elevator, holo plant pin");
+        CloudedCore.FutureReplaysLift = true;
+        Check(!C(new[] { EA("TubeElevator") }).Pins && !C(new[] { EA("HoloPlantX"), EA("HoloGraphicPlantObject") }).Pins && C(new[] { EA("TubeElevator") }).Rule == CloudedCore.kRuleRp, "future replays on: RP, no pin");
+        Check(C(new[] { EA("TimePortal") }).Pins && C(new[] { EA("ClothingPedestal") }).Pins, "future replays on: time portal, clothing pedestal still pin");
+        CloudedCore.FutureReplaysLift = false;
+        // §63 kCloudedHorseJump: the link runs on a new game always; on a save load only with the switch and only for a born row
+        Check(CloudedCore.WorldStartLinkDue(false, true, 0) && !CloudedCore.WorldStartLinkDue(false, false, 0), "horse jump off: new game only");
+        Check(CloudedCore.WorldStartLinkDue(true, false, 0) && !CloudedCore.WorldStartLinkDue(true, false, CloudedCore.kFlagPaged), "horse jump on: born row linked on a save load, re-cloud row not");
+        // §63 Piano: off a community lot no role-giver pin (EA's RoleManagerTask skips it); on one the key is "role giver" (proxy serves it)
+        Check(!CloudedCore.ClassifyHooks(new[] { EA("PianoGrand"), EA("Piano"), EA("BandInstrument") }, new[] { "IRoleGiver" }, true, true, true, false, false).Pins, "piano on a residential lot: no pin");
+        Check(CloudedCore.ClassifyHooks(new[] { EA("PianoGrand"), EA("Piano"), EA("BandInstrument") }, new[] { "IRoleGiver" }, true, true, true, false, true).Key == "role giver", "piano on a community lot: role giver");
         Check(CloudedCore.OwnableHold(true, false, false) == "resident vehicle" && CloudedCore.OwnableHold(false, true, false) == "vehicle owned elsewhere"
             && CloudedCore.OwnableHold(false, false, true) == "preferred vehicle" && CloudedCore.OwnableHold(true, true, true) == "resident vehicle", "vehicle read from another lot holds it");
         Check(CloudedCore.OwnableHold(false, false, false) == null, "vehicle nobody reads from elsewhere: lot may be born");

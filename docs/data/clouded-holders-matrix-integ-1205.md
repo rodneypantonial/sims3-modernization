@@ -9,21 +9,21 @@ the world files list NPC households only, so every occupied lot is an NPC home; 
 
 | world | lots | born today | born all levers | still held | NPC homes | held by pins |
 |---|---:|---:|---:|---:|---:|---:|
-| AppaloosaPlains | 69 | 17 | 52 | 17 | 23 | 7 |
-| Bridgeport | 82 | 11 | 56 | 26 | 31 | 18 |
-| China | 54 | 21 | 44 | 10 | 13 | 0 |
-| Egypt | 51 | 12 | 24 | 27 | 16 | 0 |
+| AppaloosaPlains | 69 | 17 | 56 | 13 | 23 | 1 |
+| Bridgeport | 82 | 12 | 70 | 12 | 31 | 3 |
+| China | 54 | 21 | 46 | 8 | 13 | 0 |
+| Egypt | 51 | 12 | 32 | 19 | 16 | 0 |
 | France | 60 | 30 | 52 | 8 | 16 | 0 |
 | GPE8_Future | 31 | 0 | 25 | 6 | 7 | 0 |
 | IslaParadiso | 119 | 40 | 109 | 10 | 27 | 0 |
-| Moonlight Falls | 83 | 22 | 68 | 15 | 23 | 2 |
-| Oasis Landing | 65 | 0 | 42 | 23 | 21 | 21 |
+| Moonlight Falls | 83 | 22 | 69 | 14 | 23 | 0 |
+| Oasis Landing | 65 | 0 | 61 | 4 | 21 | 1 |
 | SWE7UniversityTest | 19 | 0 | 7 | 12 | 0 | 0 |
 | Sims University | 56 | 12 | 56 | 0 | 20 | 0 |
 | Starlight Shores | 73 | 13 | 66 | 7 | 28 | 0 |
 | Sunset Valley | 92 | 22 | 61 | 31 | 38 | 0 |
-| Twinbrook | 83 | 21 | 73 | 10 | 30 | 2 |
-| **total** | 937 | 221 | 735 | 202 | 293 | |
+| Twinbrook | 83 | 21 | 75 | 8 | 30 | 0 |
+| **total** | 937 | 222 | 785 | 152 | 293 | |
 
 Born today counts only `yes`; `venue?` (venue purchasable flag unknown) lots are not counted as born.
 
@@ -37,24 +37,22 @@ Born today counts only `yes`; `venue?` (venue purchasable flag unknown) lots are
 | 4 | future world (rule 12) | H8 | 68 | 68 | lever 3b (Oasis Landing, §45) | Oasis Landing 44, GPE8_Future 24 |
 | 5 | tomb room / apartment shell (rule 15) | H8 | 29 | 29 | **NO OWNER**  | Egypt 11, China 7, France 5, Bridgeport 5, Starlight Shores 1 |
 | 6 | empty lot (nothing to cloud) | - | 24 | 24 | not a holder (nothing to load or unload) | AppaloosaPlains 6, IslaParadiso 4, Bridgeport 4, Starlight Shores 4, Moonlight Falls 3, Sunset Valley 1, SWE7UniversityTest 1, Egypt 1 |
-| 7 | venue purchasable flag unknown | - | 20 | 20 | lever 1 (venues, §43) once the type is classed | China 10, Sims University 3, Twinbrook 2, AppaloosaPlains 2, Moonlight Falls 2, France 1 |
+| 7 | venue purchasable flag unknown | - | 21 | 21 | lever 1 (venues, §43) once the type is classed | China 10, AppaloosaPlains 3, Sims University 3, Twinbrook 2, Moonlight Falls 2, France 1 |
 | 8 | role giver (IRoleGiver) | H7 | 19 | 11 | native per-object skip (planned) | Starlight Shores 8, France 4, Sims University 4, Twinbrook 2, Moonlight Falls 1 |
 | 9 | pin class BikeRack | H3 | 18 | 6 | kCloudedOwnables (docs/370 §50): replayed at page-in | Sunset Valley 4, Sims University 4, SWE7UniversityTest 3, Moonlight Falls 3, IslaParadiso 1, Bridgeport 1, AppaloosaPlains 1, Starlight Shores 1 |
 | 10 | untagged venue type (kCommercialUndefined) | - | 18 | 18 | **NO OWNER** (lever 1 §43.4 leaves it: EA counts objects) | Moonlight Falls 6, SWE7UniversityTest 4, Bridgeport 4, Starlight Shores 2, China 1, Sims University 1 |
 | 11 | gangway (dock) | H7 | 18 | 8 | lever 2 (houseboats, §44) | IslaParadiso 18 |
-| 12 | vehicle | H3 | 14 | 11 | kCloudedOwnables (docs/370 §50): replayed at page-in | Moonlight Falls 5, Sims University 3, Twinbrook 2, Starlight Shores 2, IslaParadiso 1, AppaloosaPlains 1 |
+| 12 | vehicle | H3 | 14 | 12 | kCloudedOwnables (docs/370 §50): replayed at page-in | Moonlight Falls 5, Sims University 3, Twinbrook 2, Starlight Shores 2, IslaParadiso 1, AppaloosaPlains 1 |
 | 13 | venue type not decoded in this record version | - | 13 | 13 | lever 1 (venues, §43) once the type is read | Sunset Valley 13 |
 | 14 | object list not decoded (tool gap) | - | 11 | 11 | **NO OWNER** (scan tool gap) | SWE7UniversityTest 11 |
 | 15 | houseboat hull | H7 | 10 | 0 | lever 2 (houseboats, §44) | IslaParadiso 10 |
-| 16 | ObjectSpawner | H6 | 8 | 8 | **NO OWNER**  | Egypt 6, China 2 |
+| 16 | ObjectSpawner (vacation pre-spawn) | H6 | 8 | 8 | kCloudedSpawners (docs/370 §63): spawners kept loaded, lot born | Egypt 6, China 2 |
 | 17 | urnstone (IUrnstone) | H7 | 6 | 3 | native per-object skip (planned) | Twinbrook 3, Sunset Valley 1, Bridgeport 1, AppaloosaPlains 1 |
 | 18 | pin class Crib | H3 | 4 | 4 | kCloudedOwnables (docs/370 §50): replayed at page-in | Sunset Valley 2, France 1, AppaloosaPlains 1 |
 | 19 | houseboat lot | H7 | 4 | 4 | lever 2 (houseboats, §44) | IslaParadiso 4 |
-| 20 | pin class HorseJump | H3 | 2 | 1 | **NO OWNER**  | AppaloosaPlains 2 |
-| 21 | pin class BuildableShell | H7 | 2 | 0 | native per-object keep (rh-roleskip; docs/370 §50: Lot.BuildableShells read world-wide) | Starlight Shores 1, Sims University 1 |
-| 22 | lot type not decoded (tool gap) | - | 1 | 1 | **NO OWNER** (scan tool gap) | Egypt 1 |
-| 23 | pin class Piano | H3 | 1 | 1 | **NO OWNER**  | Bridgeport 1 |
-| 24 | pin class PublicRoomMarker | H3 | 1 | 0 | **NO OWNER**  | Sims University 1 |
+| 20 | pin class BuildableShell | H7 | 2 | 0 | native per-object keep (rh-roleskip; docs/370 §50: Lot.BuildableShells read world-wide) | Starlight Shores 1, Sims University 1 |
+| 21 | lot type not decoded (tool gap) | - | 1 | 1 | **NO OWNER** (scan tool gap) | Egypt 1 |
+| 22 | pin class PublicRoomMarker | H3 | 1 | 0 | **NO OWNER**  | Sims University 1 |
 
 ## Holder family ranking, after all levers (what is still held; the target list)
 
@@ -62,45 +60,31 @@ Born today counts only `yes`; `venue?` (venue purchasable flag unknown) lots are
 |--:|---|---|--:|--:|---|---|
 | 1 | empty lot (nothing to cloud) | - | 37 | 37 | not a holder (nothing to load or unload) | Moonlight Falls 10, AppaloosaPlains 6, Starlight Shores 6, GPE8_Future 4, IslaParadiso 4, Bridgeport 4, Sunset Valley 1, SWE7UniversityTest 1, Egypt 1 |
 | 2 | tomb room / apartment shell (rule 15) | H8 | 33 | 33 | **NO OWNER**  | Egypt 16, France 8, China 7, Bridgeport 2 |
-| 3 | urnstone (IUrnstone) | H7 | 32 | 27 | native per-object skip (planned) | Twinbrook 8, AppaloosaPlains 6, Moonlight Falls 4, Sunset Valley 3, IslaParadiso 3, Bridgeport 3, GPE8_Future 1, China 1, Egypt 1, Oasis Landing 1, Starlight Shores 1 |
+| 3 | urnstone (IUrnstone) | H7 | 32 | 32 | native per-object skip (planned) | Twinbrook 8, AppaloosaPlains 6, Moonlight Falls 4, Sunset Valley 3, IslaParadiso 3, Bridgeport 3, GPE8_Future 1, China 1, Egypt 1, Oasis Landing 1, Starlight Shores 1 |
 | 4 | venue type not decoded in this record version | - | 27 | 27 | lever 1 (venues, §43) once the type is read | Sunset Valley 27 |
-| 5 | pin class Piano | H3 | 16 | 14 | **NO OWNER**  | Bridgeport 16 |
-| 6 | pin class HoloGraphicPlantObject | H3 | 15 | 8 | **NO OWNER**  | Oasis Landing 15 |
-| 7 | pin class TubeElevator | H3 | 12 | 6 | **NO OWNER**  | Oasis Landing 12 |
-| 8 | object list not decoded (tool gap) | - | 11 | 11 | **NO OWNER** (scan tool gap) | SWE7UniversityTest 11 |
-| 9 | ObjectSpawner | H6 | 11 | 10 | **NO OWNER**  | Egypt 9, China 2 |
-| 10 | pin class HorseJump | H3 | 6 | 4 | **NO OWNER**  | AppaloosaPlains 6 |
-| 11 | purchasable venue type (rule 14) | - | 3 | 3 | lever 1 (venues, §43) | IslaParadiso 3 |
-| 12 | class DigitalFishTank | ? | 3 | 2 | **NO OWNER**  | Bridgeport 3 |
-| 13 | time portal | H8 | 2 | 1 | **NO OWNER**  | GPE8_Future 1, Oasis Landing 1 |
-| 14 | class SculptingStation | ? | 2 | 2 | **NO OWNER**  | Twinbrook 2 |
-| 15 | class SlidingBookcase | ? | 2 | 1 | **NO OWNER**  | Moonlight Falls 2 |
-| 16 | lot type not decoded (tool gap) | - | 1 | 1 | **NO OWNER** (scan tool gap) | Egypt 1 |
-| 17 | time statue (future worlds) | H8 | 1 | 1 | **NO OWNER**  | Oasis Landing 1 |
-| 18 | pin class ClothingPedestal | H3 | 1 | 0 | **NO OWNER**  | Oasis Landing 1 |
-| 19 | class MinorPetBirdLarge | ? | 1 | 1 | **NO OWNER**  | AppaloosaPlains 1 |
+| 5 | object list not decoded (tool gap) | - | 11 | 11 | **NO OWNER** (scan tool gap) | SWE7UniversityTest 11 |
+| 6 | purchasable venue type (rule 14) | - | 3 | 3 | lever 1 (venues, §43) | IslaParadiso 3 |
+| 7 | class DigitalFishTank | ? | 3 | 3 | **NO OWNER**  | Bridgeport 3 |
+| 8 | time portal | H8 | 2 | 2 | **NO OWNER**  | GPE8_Future 1, Oasis Landing 1 |
+| 9 | lot type not decoded (tool gap) | - | 1 | 1 | **NO OWNER** (scan tool gap) | Egypt 1 |
+| 10 | time statue (future worlds) | H8 | 1 | 1 | **NO OWNER**  | Oasis Landing 1 |
+| 11 | pin class ClothingPedestal | H3 | 1 | 1 | **NO OWNER**  | Oasis Landing 1 |
+| 12 | class MinorPetBirdLarge | ? | 1 | 1 | **NO OWNER**  | AppaloosaPlains 1 |
 
 ## Families with no owner yet (after all levers)
 
 - **tomb room / apartment shell (rule 15)** (H8): 33 lots, 33 sole
-- **pin class Piano** (H3): 16 lots, 14 sole
-- **pin class HoloGraphicPlantObject** (H3): 15 lots, 8 sole
-- **pin class TubeElevator** (H3): 12 lots, 6 sole
 - **object list not decoded (tool gap)** (-): 11 lots, 11 sole (scan tool gap)
-- **ObjectSpawner** (H6): 11 lots, 10 sole
-- **pin class HorseJump** (H3): 6 lots, 4 sole
-- **class DigitalFishTank** (?): 3 lots, 2 sole
-- **time portal** (H8): 2 lots, 1 sole
-- **class SculptingStation** (?): 2 lots, 2 sole
-- **class SlidingBookcase** (?): 2 lots, 1 sole
+- **class DigitalFishTank** (?): 3 lots, 3 sole
+- **time portal** (H8): 2 lots, 2 sole
 - **lot type not decoded (tool gap)** (-): 1 lots, 1 sole (scan tool gap)
 - **time statue (future worlds)** (H8): 1 lots, 1 sole
-- **pin class ClothingPedestal** (H3): 1 lots, 0 sole
+- **pin class ClothingPedestal** (H3): 1 lots, 1 sole
 - **class MinorPetBirdLarge** (?): 1 lots, 1 sole
 
 ## Planned owners (not built)
 
-- urnstone (IUrnstone): 32 lots, 27 sole, native per-object skip (planned)
+- urnstone (IUrnstone): 32 lots, 32 sole, native per-object skip (planned)
 
 ## Rules and caveats
 

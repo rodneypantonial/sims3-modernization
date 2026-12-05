@@ -203,7 +203,9 @@ namespace Ts3Fixes
                 // jump's own lot. EA's CheckForConnectingJumps reads the active lot when one is set (none at a new game's world
                 // start [inferred, I-660-53]); at page-in the active lot is the household's, so the link runs on LotCurrent here.
                 step = "HorseJump";
-                if (GameStates.IsNewGame) CbLinkHorseJumps(lot);
+                if (CloudedCore.WorldStartLinkDue(CbHorseJumpOn(), GameStates.IsNewGame, flags)) CbLinkHorseJumps(lot);   // §63: save loads too
+                step = "future";
+                if (CloudedCore.FutureReplaysLift) CbFutureReplay(lot);
                 // docs/370 §47 BuffetTable.PostLoadFixup runs once, inside CbReplayEpB (§48)
                 step = "EP-B fixups";
                 CbReplayEpB(lot);
@@ -212,6 +214,17 @@ namespace Ts3Fixes
             catch (Exception x) { DiagLine("cloudedborn: replay lot=0x" + id.ToString("X16") + " step " + step + " threw " + x.GetType().Name + ": " + x.Message); }
         }
 
+
+        // docs/370 §63: EA's two EP11 per-object world-start steps on this lot's objects. TubeElevator.PostWorldInit runs its public
+        // per-lot body (shaft geometry + tube portals) on every lot of a new game; a born lot's content is world-file content that
+        // never had it. HoloGraphicPlantObject.PostLoadFixup runs the public per-object OnLoadFixup (a plant with no parent is
+        // destroyed). Both read only the lot's own objects and slots, so page-in time gives vanilla's result.
+        static void CbFutureReplay(Lot lot)
+        {
+            if (lot.GetObjects<Sims3.Gameplay.Objects.TubeElevator>().Length > 0) Sims3.Gameplay.Objects.TubeElevator.UpdateTubeElevatorsOnLot(lot);
+            foreach (Sims3.Gameplay.Objects.Electronics.HoloGraphicPlantObject p in lot.GetObjects<Sims3.Gameplay.Objects.Electronics.HoloGraphicPlantObject>())
+                if (p != null && !p.HasBeenDestroyed) p.OnLoadFixup();
+        }
 
         // EA's CheckForConnectingJumps loop for each jump of the lot, in lot order (first previous and first next match win)
         static void CbLinkHorseJumps(Lot lot)

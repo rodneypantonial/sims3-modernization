@@ -72,12 +72,18 @@ namespace Ts3Fixes
         static bool CbVacantOn() { return ShortcutOn("cloudedborn") && Instantiator.kCloudedVacant; }
         static bool CbOwnablesOn() { return ShortcutOn("cloudedborn") && Instantiator.kCloudedOwnables; }   // docs/370 sec. 50
         static bool CbKeepOn() { return ShortcutOn("cloudedborn") && Instantiator.kCloudedKeepObjects; }
+        // docs/370 §63 sub-switches (default off; each needs cloudedborn)
+        static bool CbFutureReplaysOn() { return ShortcutOn("cloudedborn") && Instantiator.kCloudedFutureReplays; }
+        static bool CbHorseJumpOn() { return ShortcutOn("cloudedborn") && Instantiator.kCloudedHorseJump; }
+        // vacation spawner lots: the spawners stay loaded (per-object keep), so EA's pre-spawn rolls and timers run on them as vanilla
+        static bool CbSpawnersOn() { return ShortcutOn("cloudedborn") && Instantiator.kCloudedSpawners && GameUtils.IsOnVacation(); }
 
         // docs/370 sec. 56: a kept kind = a RabbitHole or an IRoleGiver of EA's own assemblies whose class reads no other lot object
         static bool CbKeepKind(GameObject g)
         {
-            if (!(g is RabbitHole || g is Sims3.Gameplay.Interfaces.IRoleGiver)) return false;
             if (Array.IndexOf(kCldGameplay, g.GetType().Assembly.GetName().Name) < 0) return false;
+            if (g is ObjectSpawner) return CbSpawnersOn();   // docs/370 §63: EA's vacation pre-spawn walks loaded spawners in object order
+            if (!CbKeepOn() || !(g is RabbitHole || g is Sims3.Gameplay.Interfaces.IRoleGiver)) return false;
             for (Type t = g.GetType(); t != null && t != typeof(object); t = t.BaseType) if (CloudedCore.KeepNeedsOthers(t.Name)) return false;
             return true;
         }
@@ -220,6 +226,7 @@ namespace Ts3Fixes
             uint wbFlag = wbKnown && sCbWbData == 1 ? CloudedCore.kFlagWbData : 0u;
             // docs/370 sec. 50: Vehicle / BikeRack / Crib replayed at page-in; vehicles read from other lots keep theirs (OwnableHold)
             CloudedCore.OwnablesLift = CbOwnablesOn();
+            CloudedCore.FutureReplaysLift = CbFutureReplaysOn();   // docs/370 §63
             if (CloudedCore.OwnablesLift) CldVehPicksFill(sims);
             string rl = "cloudedborn: mark replays world-builder data " + (wbKnown ? (sCbWbData == 1 ? "yes" : "none in world") : "unknown (pin kept)") + ", spawner " + (spawnerQuiet ? "quiet" : "pin kept");
             ShortcutLog(rl);
@@ -255,7 +262,7 @@ namespace Ts3Fixes
                     // docs/370 sec. 56 kCloudedKeepObjects: a lot pinned only by kept kinds is born with them loaded. Sims on or bound
                     // for it page it in (SimRefers / SimsOn), never de-simmed: the desim lift is dropped for these lots.
                     List<ObjectGuid> cloudIds = null;
-                    if (r == CloudedCore.kPinned && hbUnit == 0 && CbKeepOn())
+                    if (r == CloudedCore.kPinned && hbUnit == 0 && (CbKeepOn() || CbSpawnersOn()))
                     {
                         cloudIds = CbKeepCloud(lot, wbKnown, spawnerQuiet);
                         if (cloudIds != null)
