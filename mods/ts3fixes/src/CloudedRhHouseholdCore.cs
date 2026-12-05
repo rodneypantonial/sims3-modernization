@@ -82,6 +82,33 @@ namespace Ts3Fixes
             return back >= startedTicks ? startedTicks : startedTicks - back;
         }
 
+        // work minutes lost to our wait: vanilla arrives `waitMinutes` earlier; only the part of that time after the shift start
+        // was at-work time (EA accrues performance only between start and finish [verified, Career.UpdatePerformance])
+        public static double LostWorkMinutes(double arriveHour, double startHour, double waitMinutes)
+        {
+            if (!(waitMinutes > 0) || arriveHour < 0) return 0;
+            double lateMin = (arriveHour - startHour) * 60.0;
+            if (lateMin < -12 * 60) lateMin += 24 * 60;   // shift start before midnight, arrival after
+            if (lateMin <= 0) return 0;
+            return Math.Min(lateMin, waitMinutes);
+        }
+
+        // performance EA would have added in those minutes: rate per hour x minutes / 60 (Career.UpdatePerformance adds
+        // LastPerfChange x hours [verified]); [inferred] exact while the metrics do not change in those minutes
+        public static double PerfCredit(double ratePerHour, double lostMinutes)
+        {
+            return lostMinutes > 0 ? ratePerHour * lostMinutes / 60.0 : 0;
+        }
+
+        // beeper handler threw a NullReferenceException: replace it by the stand-in only when it is the parked job's push (job
+        // parked, EA's last block reached = marker field changed, the queue exists, the throw in the handler's own frame, or no
+        // readable frame); anything else is rethrown as in vanilla
+        public static bool BeepIsOurs(bool parked, bool markerChanged, bool queueOk, string topFrame)
+        {
+            if (!parked || !markerChanged || !queueOk) return false;
+            return topFrame == null || topFrame == "BeeperEventHandler" || topFrame == "BeepOrig";
+        }
+
         // reader classes (docs/370 sec. 56.2): G guarded from the mark record, S null-safe skip with no visible effect, P page-in
         // first, W reachable only while the lot is in by rule (at work, inside, commuting), F unclassified = household lots stay in
         public const char kGuarded = 'G', kSkip = 'S', kPageIn = 'P', kWorkOnly = 'W', kUnclassified = 'F';

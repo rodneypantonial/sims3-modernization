@@ -81,6 +81,25 @@ static class RhHouseholdTest
         Check(!CloudedRhHouseholdCore.ReadersOk("", new bool[0]), "empty table: not ok");
         Check(!CloudedRhHouseholdCore.ReadersOk("GS", new bool[] { true }), "length mismatch: not ok");
 
+        // performance credit (sec. 56.8): only the minutes after the shift start that our wait cost, never more than the wait
+        Check(CloudedRhHouseholdCore.LostWorkMinutes(9.5, 9, 45) == 30, "arrive 9:30 after a 45 min wait: 30 min lost");
+        Check(CloudedRhHouseholdCore.LostWorkMinutes(9.5, 9, 10) == 10, "arrive 9:30 after a 10 min wait: 10 min lost");
+        Check(CloudedRhHouseholdCore.LostWorkMinutes(8.9, 9, 45) == 0, "arrive before the start: nothing lost");
+        Check(CloudedRhHouseholdCore.LostWorkMinutes(9.5, 9, 0) == 0, "no wait: nothing lost");
+        Check(CloudedRhHouseholdCore.LostWorkMinutes(0.25, 23.75, 60) == 30, "start 23:45, arrive 0:15: 30 min lost");
+        Check(CloudedRhHouseholdCore.LostWorkMinutes(-1, 9, 30) == 0, "no arrival: nothing");
+        Check(Math.Abs(CloudedRhHouseholdCore.PerfCredit(6, 30) - 3) < 1e-9, "6 per hour x 30 min = 3");
+        Check(Math.Abs(CloudedRhHouseholdCore.PerfCredit(-4, 15) + 1) < 1e-9, "negative rate credited as EA would add it");
+        Check(CloudedRhHouseholdCore.PerfCredit(6, 0) == 0, "nothing lost: no credit");
+
+        // beeper: only the parked job's push NRE is ours
+        Check(CloudedRhHouseholdCore.BeepIsOurs(true, true, true, "BeeperEventHandler"), "parked push: ours");
+        Check(CloudedRhHouseholdCore.BeepIsOurs(true, true, true, null), "parked push, no frame info: ours");
+        Check(!CloudedRhHouseholdCore.BeepIsOurs(false, true, true, "BeeperEventHandler"), "bound job: rethrow");
+        Check(!CloudedRhHouseholdCore.BeepIsOurs(true, false, true, "BeeperEventHandler"), "before the last block: rethrow");
+        Check(!CloudedRhHouseholdCore.BeepIsOurs(true, true, false, "BeeperEventHandler"), "no queue: rethrow");
+        Check(!CloudedRhHouseholdCore.BeepIsOurs(true, true, true, "ShowOccupationTNS"), "throw in a callee: rethrow");
+
         Console.WriteLine(sFails == 0 ? "rhhousehold core: ok" : "rhhousehold core: " + sFails + " FAIL");
         return sFails == 0 ? 0 : 1;
     }

@@ -100,6 +100,13 @@ const mutants: [string, string, string][] = [
   ['negative start wait credited', 'if (startedTicks <= 0 || !(waitMinutes > 0) || ticksPerMinute <= 0) return startedTicks;', 'if (startedTicks <= 0 || ticksPerMinute <= 0) return startedTicks;'],
   ['leave hour not clamped', 'Math.Min(avgReachHours, kAlarmLeadMinutes / 60.0)', 'avgReachHours'],
   ['end alarm outside window', 'public const double kEndMarginMinutes = 15;', 'public const double kEndMarginMinutes = 0;'],
+  ['lost minutes not capped by the wait', 'return Math.Min(lateMin, waitMinutes);', 'return lateMin;'],
+  ['early arrival credited', 'if (lateMin <= 0) return 0;', 'if (false) return 0;'],
+  ['midnight wrap dropped', 'if (lateMin < -12 * 60) lateMin += 24 * 60;', 'if (false) lateMin += 24 * 60;'],
+  ['credit per minute not per hour', 'ratePerHour * lostMinutes / 60.0', 'ratePerHour * lostMinutes / 30.0'],
+  ['beeper: bound job swallowed', 'if (!parked || !markerChanged || !queueOk) return false;', 'if (!markerChanged || !queueOk) return false;'],
+  ['beeper: marker ignored', 'if (!parked || !markerChanged || !queueOk) return false;', 'if (!parked || !queueOk) return false;'],
+  ['beeper: callee throw swallowed', 'return topFrame == null || topFrame == "BeeperEventHandler" || topFrame == "BeepOrig";', 'return true;'],
   ['bad day length accepted', 'if (dayLengthHours <= 0 || dayLengthHours >= 24) return true;', 'if (false) return true;'],
 ];
 let killed = 0;

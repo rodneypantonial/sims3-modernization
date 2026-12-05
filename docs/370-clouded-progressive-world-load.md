@@ -2034,4 +2034,34 @@ worker [V]; build/buy exit runs `FixUpCareersAndCareerLocations` [V]; `Career.On
   commute-history sample of a waited trip) [I: exact only if perf metrics do not change in those minutes]. Carpool end lot:
   `RabbitHoleProxy` is the building itself except for combo-building pieces, whose proxy is the combo building (its lot) [V], so
   `RhHhLotOf`'s row lot is right for both [I: combo row = combo lot]. Map view: `CameraController.OnCameraMapViewEnabledCallback`
+### 56.8 Fourth pass (2026-12-05): interaction waits, beeper narrowed, performance credit; 52 of 73, 21 still `RhHhTodo`
+- **Interaction-run readers (P, wait inline):** `Teleporter` and `RoutineMachine` `TeleportToWorkOrSchool.DoTeleport`, `AgeUp.RunNonPersistable`
+  (Film), phone `CallToTakeUnpaidTimeOff.OnCallFinished`, `Terrain.DEBUG_Carpool.Run` (the only caller of `ScheduleCarpoolDebug` [V grep]),
+  `SocialCallback.BeggedForJobBack` (target's job): `RhHhWaitSim` pages the lot in and waits for the rebind (`RhHhWaitBound`) before EA's
+  body, which then runs on a bound career = vanilla. `SocialTest.TestBegForJobBack` reads only `CareerLoc != null` [V]: a parked job reads as
+  bound for the call (placeholder, as in the FixUp guard).
+- **Beeper catch narrowed:** the stand-in replaces the NRE only when the job is parked, EA's last block ran (Law: `mBeeperEventsThisWeek`
+  changed; Medical: `mIsSpecialWorkTime` / `mHourSpecialWorkTimeEnds` changed), the Sim's queue exists and the throw is in the handler's own
+  frame (or no frame is readable); everything else rethrows (`CloudedRhHouseholdCore.BeepIsOurs`, 6 self-test cases, 3 mutants).
+- **Commute record [V]:** `WorkInRabbitHole` starts its commute timer inside its own Run (`previousDateAndTime`, WorkInRabbitHole.cs:188) and
+  reports it at :210; the stand-in waits before that interaction exists, so our wait is never in `mHoursToReachWork`. Subtracting it would
+  make the sample shorter than vanilla, so nothing is subtracted. Residual [I]: a later start can pick the fast-walk / run style (HoursUntilWork
+  lower), a shorter route than vanilla's.
+- **Performance credit:** lost minutes = min(wait, arrival - start) (`LostWorkMinutes`, 0 when vanilla would also arrive before the start, wraps
+  midnight); after EA's first at-work `UpdatePerformance` sets `LastPerfChange`, `AddPerformance(LastPerfChange x lost / 60)` once
+  (`rhhh perf credit` log line). [I] exact while the metrics do not change in those minutes. Pay compensation unchanged (§56.6).
+- **Map view:** `CameraController.OnCameraMapViewEnabledCallback` pages the parked household job lots in (`RhHhOnMapView`). Minimal fallback
+  only: Rodney chose design C (`kCloudedMapTags`, branch `gaps/maptag-c-1205`); the fallback steps aside when that switch exists and is on
+  (read by reflection) and can be dropped at merge. The four map-tag / `OfficeLocation` / `Sim.CareerLocation` rows stay F here.
+- **Settings fingerprint 85681de410c7 -> 1709ec7f52f3 (builds of 63ea1f788 and d7eb9ba0f):** expected, not a tuning change. All tuning values
+  in the two builds.json entries are identical [V, compared key by key]; the template and `Instantiator.cs` did not change between the commits
+  [V git diff]. The digest is sha256 of the tuning XML text, which also carries the `<!-- build tag -->` comment, so a different `--tag` or
+  `--on` spelling changes it [I].
+- **Still `RhHhTodo` (21):** car menu `GoToWorkOrSchoolProxy.AddInteractions` (plan: hide parked jobs for the call, insert stand-in pairs
+  in EA's order; the pie name needs the building, `WorkInRabbitHoleName`), `LeaveJobNow` x2 (emulate workers' coworker / boss unlink over
+  `sRhHeld` + parked careers with that owner id; vanilla adds a plain rabbit-hole map tag; School keeps the id), `TransferBetweenCareerLocations`,
+  `AssignJob` / `AssignSchool`, `CheckForHolidayBonus`, opportunities x4, worklot bonus, graduation names x2, `FindClosestCareerLocation`,
+  `Restaurant.GetCostForSim`, `BeforeExitRabbitHoleAndRouteAway`, `InRabbitHole`, map tags / `OfficeLocation` / `Sim.CareerLocation` (4 F).
+- **ProSports:** unchanged (old hold, `RhHhNoPark`); readers listed in §56.7; page-in-on-read not studied this pass.
+
   (static event, raised by the native callback and `EnableCameraMapView`) is the map-open hook for the household page-in.

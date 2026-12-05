@@ -37,10 +37,13 @@ namespace Ts3Fixes
         static bool sRhHhReadersOk;
         static string sRhHhReaderFail;
 
-        static void RhHhReset() { sRhHhComp.Clear(); sRhHhParked.Clear(); sRhHhDemand.Clear(); sRhHhWaitFrom.Clear(); sRhHhWaitMin.Clear(); }
+        static void RhHhReset() { sRhHhComp.Clear(); sRhHhParked.Clear(); sRhHhDemand.Clear(); sRhHhWaitFrom.Clear(); sRhHhWaitMin.Clear(); sRhHhPerfOwed.Clear(); }
 
         static readonly FieldInfo sRhLoc = typeof(Career).GetField("mCareerLoc", kInstAll);
         static readonly FieldInfo sRhStarted = typeof(Career).GetField("mTimeStartedWork", kInstAll);
+        static readonly FieldInfo sRhBeepCount = typeof(LawEnforcement).GetField("mBeeperEventsThisWeek", kInstAll);
+        static readonly FieldInfo sRhSpecial = typeof(Occupation).GetField("mIsSpecialWorkTime", kInstAll);
+        static readonly FieldInfo sRhSpecialEnd = typeof(Occupation).GetField("mHourSpecialWorkTimeEnds", kInstAll);
 
         // the one out rabbit-hole row that may host career c; 0 = none or more than one (the job cannot park: fail closed, old hold)
         static ulong RhHhLotOf(Career c)
@@ -233,13 +236,14 @@ namespace Ts3Fixes
                     double now = SimClock.HoursPassedOfDay;
                     if (going && !t.Going && t.Leave < 0) { t.Leave = now; t.Start = c.StartTime; t.Day = (int)SimClock.ElapsedTime(TimeUnit.Days); }
                     if (at && !t.AtWork) t.Arrive = now;
+                    if (at) RhHhPerfTick(d, c, t.Arrive);
                     if (!at && t.AtWork && t.Leave >= 0)
                     {   // shift over: one line per shift
                         double w; sRhHhWaitMin.TryGetValue(d, out w);
                         string l = "rhhh commute sim=" + d.SimDescriptionId.ToString("X16") + " day=" + t.Day + " start=" + t.Start.ToString("F2") + " leave=" + t.Leave.ToString("F2")
                             + " arrive=" + t.Arrive.ToString("F2") + " late=" + (t.Arrive > t.Start + 0.01 ? 1 : 0) + " wait=" + w.ToString("F1") + " perf=" + c.Performance.ToString("F1");
                         sRhHhCommutes.Add(l); DiagLine("cloudedborn: " + l);
-                        sRhHhWaitMin.Remove(d); sRhHhComp.Remove(d);
+                        sRhHhWaitMin.Remove(d); sRhHhComp.Remove(d); sRhHhPerfOwed.Remove(d);
                         sRhHhTrips[d] = new RhHhTrip();
                         continue;
                     }
@@ -336,6 +340,7 @@ namespace Ts3Fixes
             sHkWork = Patch(typeof(Career), "CreateWorkInteractionInstance", Type.EmptyTypes, typeof(RhHhWorkHook), "WorkHook", "WorkOrig");
             sHkBeepLaw = Patch(typeof(LawEnforcement), "BeeperEventHandler", Type.EmptyTypes, typeof(RhHhBeepLawHook), "BeepHook", "BeepOrig");
             sHkBeepMed = Patch(typeof(Medical), "BeeperEventHandler", Type.EmptyTypes, typeof(RhHhBeepMedHook), "BeepHook", "BeepOrig");
+            RhHhInstallHooks4();
         }
 
         // installs, one per guard kind (the reader table names them)
@@ -349,8 +354,8 @@ namespace Ts3Fixes
         static bool RhHhCarpoolOk() { return sHkCarpool; }
         static bool RhHhImportOk() { return sHkRepair; }   // mask + RepairLocation guard
         static bool RhHhWorkOk() { return sHkWork; }       // CreateWorkInteractionInstance stand-in (every caller goes through it)
-        static bool RhHhBeepLawOk() { return sHkWork && sHkBeepLaw; }
-        static bool RhHhBeepMedOk() { return sHkWork && sHkBeepMed; }
+        static bool RhHhBeepLawOk() { return sHkWork && sHkBeepLaw && sRhBeepCount != null; }
+        static bool RhHhBeepMedOk() { return sHkWork && sHkBeepMed && sRhSpecial != null && sRhSpecialEnd != null; }
         static bool RhHhNoParkOk() { return true; }        // RhHhNoPark: that career never parks (old hold, lot stays in)
 
         // careers that never park: ProSports reads the live stadium any time (GamesTillSeasonEnds, career panel) and pushes its
@@ -554,8 +559,13 @@ namespace Ts3Fixes
             {
                 Career c = (Career)(object)this;
                 bool parked = RhHhParkedOcc(c);
+                object m0 = parked ? sRhBeepCount.GetValue(c) : null;
                 try { BeepOrig(); }
-                catch (NullReferenceException) { if (!parked) throw; RhHhBeepStandIn(c); }
+                catch (NullReferenceException x)
+                {
+                    if (!RhHhBeepIsOurs(parked, parked && !Equals(m0, sRhBeepCount.GetValue(c)), RhHhQueueOk(c), RhHhTopFrame(x))) throw;
+                    RhHhBeepStandIn(c);
+                }
             }
             public void BeepOrig() { }
         }
@@ -565,8 +575,14 @@ namespace Ts3Fixes
             {
                 Career c = (Career)(object)this;
                 bool parked = RhHhParkedOcc(c);
+                object a0 = parked ? sRhSpecial.GetValue(c) : null, b0 = parked ? sRhSpecialEnd.GetValue(c) : null;
                 try { BeepOrig(); }
-                catch (NullReferenceException) { if (!parked) throw; RhHhBeepStandIn(c); }
+                catch (NullReferenceException x)
+                {
+                    bool marker = parked && (!Equals(a0, sRhSpecial.GetValue(c)) || !Equals(b0, sRhSpecialEnd.GetValue(c)));
+                    if (!RhHhBeepIsOurs(parked, marker, RhHhQueueOk(c), RhHhTopFrame(x))) throw;
+                    RhHhBeepStandIn(c);
+                }
             }
             public void BeepOrig() { }
         }
@@ -627,6 +643,162 @@ namespace Ts3Fixes
             if (c == d.CareerManager.Occupation) h.Job = c; else h.School = c;
         }
 
+        // ---- fourth pass (sec. 56.8): interaction-run readers wait inline, beeper catch narrowed, map view, performance credit ----
+        static bool sHkTele, sHkRoutine, sHkFilm, sHkPhone, sHkCarpoolDbg, sHkBeg, sRhHhMapSub;
+        static Type RhHhType(string name) { try { return Type.GetType(name); } catch (Exception) { return null; } }
+
+        static void RhHhInstallHooks4()
+        {
+            Type t = RhHhType("Sims3.Gameplay.Objects.Rewards.Teleporter+TeleportToWorkOrSchool, Sims3GameplayObjects");
+            sHkTele = t != null && Patch(t, "DoTeleport", null, typeof(RhHhTeleHook), "TeleHook", "TeleOrig");
+            t = RhHhType("Sims3.Store.Objects.RoutineMachine+TeleportToWorkOrSchool, Sims3StoreObjects");
+            sHkRoutine = t != null && Patch(t, "DoTeleport", null, typeof(RhHhRoutineHook), "TeleHook", "TeleOrig");
+            sHkFilm = Patch(typeof(Sims3.Gameplay.ActorSystems.AgeUp), "RunNonPersistable", Type.EmptyTypes, typeof(RhHhFilmHook), "FilmHook", "FilmOrig");
+            t = RhHhType("Sims3.Gameplay.Objects.Electronics.Phone+CallToTakeUnpaidTimeOff, Sims3GameplayObjects");
+            sHkPhone = t != null && Patch(t, "OnCallFinished", Type.EmptyTypes, typeof(RhHhPhoneHook), "CallHook", "CallOrig");
+            t = typeof(Terrain).GetNestedType("DEBUG_Carpool", BindingFlags.NonPublic);
+            sHkCarpoolDbg = t != null && Patch(t, "Run", Type.EmptyTypes, typeof(RhHhCarpoolDbgHook), "RunHook", "RunOrig");
+            sHkBeg = Patch(typeof(Sims3.Gameplay.Socializing.SocialCallback), "BeggedForJobBack", null, typeof(RhHhBegHook), "BegHook", "BegOrig");
+            sHkBeg = sHkBeg && Patch(typeof(Sims3.Gameplay.Socializing.SocialTest), "TestBegForJobBack", null, typeof(RhHhBegTestHook), "TestHook", "TestOrig");
+            if (!sRhHhMapSub) { CameraController.OnCameraMapViewEnabledCallback += RhHhOnMapView; sRhHhMapSub = true; }
+        }
+        static bool RhHhTeleOk() { return sHkTele; }
+        static bool RhHhRoutineOk() { return sHkRoutine; }
+        static bool RhHhFilmOk() { return sHkFilm; }
+        static bool RhHhPhoneOk() { return sHkPhone; }
+        static bool RhHhCarpoolDbgOk() { return sHkCarpoolDbg; }
+        static bool RhHhBegOk() { return sHkBeg; }
+
+        // an interaction's Run (a sim-script task) about to read the building of a parked job / school: page in and wait for the
+        // rebind first (the same wait as the work-trip stand-in), then EA's body runs on a bound career = vanilla
+        static void RhHhWaitSim(Sim waiter, Sim owner)
+        {
+            if (waiter == null || owner == null || owner.SimDescription == null || owner.SimDescription.CareerManager == null) return;
+            CareerManager cm = owner.SimDescription.CareerManager;
+            foreach (Occupation o in new Occupation[] { cm.Occupation, cm.School })
+            {
+                Career c = o as Career;
+                if (c != null && RhHhParkedOcc(c)) { sRhHhGuardHits++; RhHhWaitBound(c, waiter); }
+            }
+        }
+        static Sim RhHhActor(object i) { InteractionInstance ii = i as InteractionInstance; return ii == null ? null : ii.InstanceActor as Sim; }
+
+        public class RhHhTeleHook
+        {
+            public bool TeleHook(Sims3.Gameplay.Interfaces.IGameObject g) { Sim a = RhHhActor(this); RhHhWaitSim(a, a); return TeleOrig(g); }
+            public bool TeleOrig(Sims3.Gameplay.Interfaces.IGameObject g) { return false; }
+        }
+        public class RhHhRoutineHook
+        {
+            public bool TeleHook(Sims3.Gameplay.Interfaces.IGameObject g) { Sim a = RhHhActor(this); RhHhWaitSim(a, a); return TeleOrig(g); }
+            public bool TeleOrig(Sims3.Gameplay.Interfaces.IGameObject g) { return false; }
+        }
+        // AgeUp, young adult in the Film career: EA looks up the Film location by the job's building
+        public class RhHhFilmHook
+        {
+            public bool FilmHook() { Sim a = RhHhActor(this); RhHhWaitSim(a, a); return FilmOrig(); }
+            public bool FilmOrig() { return false; }
+        }
+        // call in sick / unpaid time off: EA reads the building's ObjectId for the TNS picture
+        public class RhHhPhoneHook
+        {
+            public void CallHook() { Sim a = RhHhActor(this); RhHhWaitSim(a, a); CallOrig(); }
+            public void CallOrig() { }
+        }
+        // debug carpool cheat (Terrain DEBUG_Carpool.Run -> ScheduleCarpoolDebug reads CareerLoc.Owner)
+        public class RhHhCarpoolDbgHook
+        {
+            public bool RunHook() { Sim a = RhHhActor(this); Sim s = Sims3.Gameplay.Actors.Sim.ActiveActor; RhHhWaitSim(a, s); return RunOrig(); }
+            public bool RunOrig() { return false; }
+        }
+        // beg for job back: EA re-hires at the target's (the boss's) location only when it is bound
+        public static class RhHhBegHook
+        {
+            public static void BegHook(Sim actor, Sim target, string interaction, Sims3.Gameplay.Socializing.ActiveTopic topic, InteractionInstance i)
+            {
+                RhHhWaitSim(actor, target);
+                BegOrig(actor, target, interaction, topic, i);
+            }
+            public static void BegOrig(Sim actor, Sim target, string interaction, Sims3.Gameplay.Socializing.ActiveTopic topic, InteractionInstance i) { }
+        }
+        // its test (pie menu): EA asks only CareerLoc != null of the target's job; a parked job is bound in vanilla, so it reads as
+        // bound for the call (an uninitialised placeholder nobody lists, gone before the call returns)
+        public static class RhHhBegTestHook
+        {
+            public static bool TestHook(Sim actor, Sim target, Sims3.Gameplay.Socializing.ActiveTopic topic, bool isAutonomous, ref GreyedOutTooltipCallback cb)
+            {
+                Career c = target == null || target.SimDescription == null || target.SimDescription.CareerManager == null ? null : target.SimDescription.CareerManager.Occupation as Career;
+                if (c == null || !RhHhParkedOcc(c)) return TestOrig(actor, target, topic, isAutonomous, ref cb);
+                object stand = System.Runtime.Serialization.FormatterServices.GetUninitializedObject(typeof(CareerLocation));
+                sRhLoc.SetValue(c, stand);
+                sRhHhGuardHits++;
+                try { return TestOrig(actor, target, topic, isAutonomous, ref cb); }
+                finally { if (sRhLoc.GetValue(c) == stand) sRhLoc.SetValue(c, null); }
+            }
+            public static bool TestOrig(Sim actor, Sim target, Sims3.Gameplay.Socializing.ActiveTopic topic, bool isAutonomous, ref GreyedOutTooltipCallback cb) { return false; }
+        }
+
+        // map view opens: the household's parked job / school lots page in so the work map tags point at their buildings (default
+        // until Rodney decides on a record stand-in, sec. 56.8); the tag is back once RhTick has rebound the job (a few frames)
+        static void RhHhOnMapView(bool enabled)
+        {
+            if (!enabled || !RhHhOn() || sRhHhParked.Count == 0 || RhHhMapTagsC()) return;
+            try
+            {
+                foreach (SimDescription d in new List<SimDescription>(sRhHhParked.Keys))
+                {
+                    CareerManager cm = d == null ? null : d.CareerManager;
+                    if (cm == null) continue;
+                    RhHhDemand(cm.Occupation, "map view"); RhHhDemand(cm.School, "map view");
+                }
+            }
+            catch (Exception x) { ShortcutLog("cloudedborn: rhhh map view threw " + x.GetType().Name); }
+        }
+
+        // minimal fallback only: design C (gaps/maptag-c-1205, kCloudedMapTags) serves map tags from the record; when that switch
+        // exists and is on, this page-in steps aside (drop this fallback at merge if C ships)
+        static bool RhHhMapTagsC()
+        {
+            try { FieldInfo f = typeof(Instantiator).GetField("kCloudedMapTags", BindingFlags.Public | BindingFlags.Static); return f != null && (bool)f.GetValue(null); }
+            catch (Exception) { return false; }
+        }
+
+        // beeper: only the parked-job NRE of EA's last statement (the push on CareerLoc.Owner) is replaced; it is ours when the job
+        // is parked, the handler reached its last block (marker field changed), the queue exists, and the throw is in the handler's
+        // own frame. Every other null error surfaces as in vanilla.
+        static bool RhHhBeepIsOurs(bool parked, bool markerChanged, bool queueOk, string topFrame) { return CloudedRhHouseholdCore.BeepIsOurs(parked, markerChanged, queueOk, topFrame); }
+        static string RhHhTopFrame(Exception x)
+        {
+            try
+            {
+                System.Diagnostics.StackTrace st = new System.Diagnostics.StackTrace(x, false);
+                if (st.FrameCount == 0) return null;
+                MethodBase m = st.GetFrame(0).GetMethod();
+                return m == null ? null : m.Name;
+            }
+            catch (Exception) { return null; }
+        }
+        static bool RhHhQueueOk(Career c) { Sim s = c.OwnerDescription == null ? null : c.OwnerDescription.CreatedSim; return s != null && s.InteractionQueue != null; }
+
+        // performance credit (sec. 56.8): a Sim that arrived late because it waited for its lot gets, once, the performance it would
+        // have earned at work in those minutes: rate per hour (EA's LastPerfChange at the first at-work update) x lost minutes / 60
+        static readonly Dictionary<SimDescription, double> sRhHhPerfOwed = new Dictionary<SimDescription, double>();   // lost minutes
+        static void RhHhPerfTick(SimDescription d, Career c, double arriveHour)
+        {
+            double w, lost;
+            if (!sRhHhPerfOwed.TryGetValue(d, out lost))
+            {
+                if (arriveHour < 0 || !sRhHhWaitMin.TryGetValue(d, out w)) return;
+                sRhHhPerfOwed[d] = lost = CloudedRhHouseholdCore.LostWorkMinutes(arriveHour, c.StartTime, w);
+            }
+            if (lost <= 0 || c.LastPerfChange == 0f) return;   // wait for EA's first at-work update (sets the rate)
+            float credit = (float)CloudedRhHouseholdCore.PerfCredit(c.LastPerfChange, lost);
+            c.AddPerformance(credit);
+            sRhHhPerfOwed[d] = 0;
+            string l = "cloudedborn: rhhh perf credit sim=" + d.FullName + " lost=" + lost.ToString("F1") + " min credit=" + credit.ToString("F3");
+            ShortcutLog(l); DiagLine(l);
+        }
+
         // generated from tools/selftest/rhhousehold/readers.tsv (census 2026-12-05, Steam 1.67); RhHhTodo = guard not built yet
         // (installs false, so household rows stay in until every G / S / P guard and every F site is handled)
         static bool RhHhTodo() { return false; }
@@ -658,7 +830,7 @@ namespace Ts3Fixes
                 new RhHhReader("SchoolRabbitHole (SchoolRabbitHole.cs:1130)", 'P', RhHhPolicy),
                 new RhHhReader("Career.CarpoolLotEndLocation (Career.cs:2122)", 'G', RhHhCarpoolOk),
                 new RhHhReader("Occupation.ScheduleCarpool (Occupation.cs:3974)", 'G', RhHhCarpoolOk),
-                new RhHhReader("Occupation.ScheduleCarpoolDebug (Occupation.cs:4017,4021)", 'P', RhHhTodo),
+                new RhHhReader("Occupation.ScheduleCarpoolDebug (Occupation.cs:4017,4021)", 'P', RhHhCarpoolDbgOk),
                 new RhHhReader("Career.OnStartup (Career.cs:2221)", 'G', RhHhCarpoolOk),
                 new RhHhReader("Career.OnOwnerBecameSelectable (Career.cs:2177)", 'G', RhHhCarpoolOk),
                 new RhHhReader("Career.SetLevel (Career.cs:4224)", 'G', RhHhCarpoolOk),
@@ -667,7 +839,7 @@ namespace Ts3Fixes
                 new RhHhReader("Occupation.RegularWorkDayEndAlarmHandler anniversary (Occupation.cs:3250)", 'P', RhHhByWindow),
                 new RhHhReader("Occupation.CheckForReward (Occupation.cs:3296)", 'G', RhHhByWindow),
                 new RhHhReader("Career.CheckForHolidayBonus (Career.cs:3878)", 'P', RhHhTodo),
-                new RhHhReader("Phone call-in-sick OnCallFinished (Phone.cs:5287)", 'P', RhHhTodo),
+                new RhHhReader("Phone call-in-sick OnCallFinished (Phone.cs:5287)", 'P', RhHhPhoneOk),
                 new RhHhReader("Career.LeaveJobNow (Career.cs:3667-3695)", 'P', RhHhTodo),
                 new RhHhReader("School.LeaveJobNow (School.cs:1657)", 'P', RhHhTodo),
                 new RhHhReader("CareerManager.AssignJob / AssignSchool (CareerManager.cs:857,868,895)", 'P', RhHhTodo),
@@ -688,7 +860,7 @@ namespace Ts3Fixes
                 new RhHhReader("Sim.IsScenarioForSetObjectWorklotBonus (Sim.cs:54032)", 'G', RhHhTodo),
                 new RhHhReader("Sim.SetDefaultGraduatedStateIfNeccessary (Sim.cs:52249)", 'G', RhHhTodo),
                 new RhHhReader("School.ApplyGraduation (School.cs:2213)", 'G', RhHhTodo),
-                new RhHhReader("AgeUp.RunNonPersistable Film (AgeUp.cs:427)", 'P', RhHhTodo),
+                new RhHhReader("AgeUp.RunNonPersistable Film (AgeUp.cs:427)", 'P', RhHhFilmOk),
                 new RhHhReader("AgeUpNpcSituation ctor (AgeUpNpcSituation.cs:172)", 'S', RhHhPolicy),
                 new RhHhReader("TraitFunctions.AddToInventory klepto (TraitFunctions.cs:2373)", 'W', null),
                 new RhHhReader("Astronomer.StartWorking/FinishWorking (Astronomer.cs:194,203)", 'W', null),
@@ -711,14 +883,14 @@ namespace Ts3Fixes
                 new RhHhReader("GetJobInRabbitHole.AddInteractions/Test (GetJobInRabbitHole.cs:40,44,101)", 'G', RhHhPolicy),
                 new RhHhReader("WorkInRabbitHole/GoToSchool/Quit/Retire/DemandRaise/GoToPassport/Debug/Cheats .Test (WorkInRabbitHole.cs:51 etc.)", 'W', null),
                 new RhHhReader("CarOwnable.GoToWorkOrSchoolProxy.AddInteractions (CarOwnable.cs:571-580)", 'P', RhHhTodo),
-                new RhHhReader("Teleporter.DoTeleport (Teleporter.cs:145)", 'P', RhHhTodo),
-                new RhHhReader("RoutineMachine.DoTeleport (RoutineMachine.cs:919-923)", 'P', RhHhTodo),
+                new RhHhReader("Teleporter.DoTeleport (Teleporter.cs:145)", 'P', RhHhTeleOk),
+                new RhHhReader("RoutineMachine.DoTeleport (RoutineMachine.cs:919-923)", 'P', RhHhRoutineOk),
                 new RhHhReader("PickUpFoodAtRabbitholeJob.Run (PickUpFoodAtRabbitholeJob.cs:69)", 'S', RhHhPolicy),
                 new RhHhReader("FireEngine.Run / ActiveFireFighter (FireEngine.cs:165, ActiveFireFighter.cs:713)", 'S', RhHhPolicy),
                 new RhHhReader("ActiveCareer.FixUpActiveCareers (ActiveCareer.cs:1518)", 'S', RhHhPolicy),
                 new RhHhReader("FieldTripSituation ctor (FieldTripSituation.cs:330)", 'W', null),
                 new RhHhReader("School.SetCoworkersAndBoss (School.cs:1669)", 'W', null),
-                new RhHhReader("SocialCallback.BeggedForJobBack / SocialTest.TestBegForJobBack (SocialCallback.cs:1811, SocialTest.cs:598)", 'P', RhHhTodo),
+                new RhHhReader("SocialCallback.BeggedForJobBack / SocialTest.TestBegForJobBack (SocialCallback.cs:1811, SocialTest.cs:598)", 'P', RhHhBegOk),
                 new RhHhReader("Career.ShouldBeAtWork / IsWorkHour (Career.cs:4835)", 'G', RhHhPolicy),
                 new RhHhReader("Career.AverageTimeToReachWork (Career.cs:1885)", 'G', RhHhPolicy),
                 new RhHhReader("Career.IsAtWork (Career.cs:1866)", 'G', RhHhPolicy),
