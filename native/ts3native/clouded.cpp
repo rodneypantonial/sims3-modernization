@@ -67,11 +67,17 @@ struct Ts3nClouded {
     int(__cdecl* RegisterPolicy)(void* fn);
     int(__cdecl* PageIn)(DWORD lo, DWORD hi);  // sim thread only
     volatile LONG calls, skipped, pagedIn, pageFail, refills, manifestsWritten, manifestsRead, faults;
+    // appended (§52, [Clouded] RecordSkip; Abi stays 1): ids = object ids of the lot's world-file records. PageOutObjects only records
+    // objects the caller already destroyed; both return a count or < 0. Sim thread only.
+    int(__cdecl* PageInObjects)(DWORD lo, DWORD hi, const unsigned __int64* ids, int n);
+    int(__cdecl* PageOutObjects)(DWORD lo, DWORD hi, const unsigned __int64* ids, int n);
 };
 static int __cdecl ClRegSource(void* fn);
 static int __cdecl ClRegPolicy(void* fn);
 static int __cdecl ClExportPageIn(DWORD lo, DWORD hi);
-extern "C" __declspec(dllexport) Ts3nClouded ts3native_clouded = {CL_VERSION, 1, 0, ClRegSource, ClRegPolicy, ClExportPageIn};
+static int __cdecl RkExportPageIn(DWORD lo, DWORD hi, const unsigned __int64* ids, int n);
+static int __cdecl RkExportPageOut(DWORD lo, DWORD hi, const unsigned __int64* ids, int n);
+extern "C" __declspec(dllexport) Ts3nClouded ts3native_clouded = {CL_VERSION, 1, 0, ClRegSource, ClRegPolicy, ClExportPageIn, 0, 0, 0, 0, 0, 0, 0, 0, RkExportPageIn, RkExportPageOut};
 static void* g_clSource;
 static void* g_clPolicy;
 static int __cdecl ClRegSource(void* fn) { g_clSource = fn; return 1; }
@@ -88,7 +94,7 @@ static wchar_t g_clSrc[MAX_PATH];
 static ClU64 g_clSrcSize, g_clSrcTime;
 static ClU64 g_clReq, g_clGuid, g_clTicks;  // page-in in flight; game guid + clock ticks pushed by ts3fixes
 static char g_clWorld[128];
-static LONG g_clWhy[12];
+static LONG g_clWhy[13];  // 12: a lot on the record-skip pick list (§52) is never born whole
 static const char* const kClWhy[12] = {"skip", "world loaded", "not a plain lot", "active lot", "script-context load flags set",
                                        "source not a DBPF file package", "not listed", "set full", "other world file", "fault", "lot type not listed",
                                        "source not a .world file (a save load: script state binds by save index, V-660-5)"};
@@ -440,19 +446,31 @@ static void ClFlagObj(DWORD obj) {  // as EA's placeholder path 0x93A170..0x93A1
     const DWORD comp = ((DWORD(__cdecl*)(DWORD))(uintptr_t)CL_SCRIPT_COMP)(obj);
     if (comp) *(volatile u8*)(uintptr_t)(comp + 0x22) = 1;
 }
+static int RkBefore(DWORD svc, DWORD ctx, ClU64 obj, u8* report, int* start);  // clouded-recskip.inl (§52)
+static void RkAfter(DWORD ctx, ClU64 obj, int start, DWORD created);
+static int g_rkMode;  // §52: 0 off, 1 world-file load (measure + skip), 2 subset page-in
 static DWORD __fastcall ClCreateGate(DWORD svc, DWORD, DWORD a1, DWORD a2, DWORD lo, DWORD hi, DWORD a5, DWORD a6, DWORD a7, DWORD a8, DWORD a9, DWORD a10, DWORD a11) {
     typedef DWORD(__fastcall * Fn)(DWORD, DWORD, DWORD, DWORD, DWORD, DWORD, DWORD, DWORD, DWORD, DWORD, DWORD, DWORD, DWORD);
     const Fn ea = (Fn)(uintptr_t)CL_CREATE_FN;
-    const int act = g_clGate ? ClGateAct(g_clGate, ClClouds(g_clGateLot, lo | (ClU64)hi << 32)) : 0;
+    const ClU64 id = lo | (ClU64)hi << 32;
+    int start = -1, rs = 0;
+    if (g_rkMode && (rs = RkBefore(svc, a1, id, (u8*)(uintptr_t)a10, &start)) == 1) return 0;  // §52: stepped over, never created
+    int act = g_clGate ? ClGateAct(g_clGate, ClClouds(g_clGateLot, id)) : 0;
+    if (rs == 2) act = 2;  // §52 page-in: a record that cannot be stepped over loads as a twin and is destroyed in EA's tail
     if (act == 2) lo = hi = 0;
     const DWORD obj = ea(svc, 0, a1, a2, lo, hi, a5, a6, a7, a8, a9, a10, a11);
     if (act && obj) {
         ClFlagObj(obj);
         InterlockedIncrement(act == 1 ? &g_clKeepFlagged : &g_clKeepTwins);
     }
+    if (g_rkMode) RkAfter(a1, id, start, act == 2 ? 0 : obj);
     return obj;
 }
 static const CallSite kClKeepSite[] = {{CL_CREATE_SITE, CL_CREATE_FN, (void*)ClCreateGate}};
+#include "clouded-recskip.inl"  // docs/370 §52 [Clouded] RecordSkip: index, pick list, gate choice
+static ClU64 RkWorldLot(DWORD lot);  // clouded-recskip-ops.inl
+static bool RkPickedLot(ClU64 lot);
+static DWORD RkEaLoad(ClP lot, DWORD ctx, DWORD table, DWORD set, u8* flag);
 
 static void ClReadList(const wchar_t* world) {
     if (!_wcsicmp(world, g_clSkipFor)) return;
@@ -517,13 +535,15 @@ static DWORD __fastcall ClThunk(ClP lot, ClP, DWORD ctx, DWORD table, DWORD set,
     int why = 9;
     wchar_t src[MAX_PATH];
     __try {
+        if (g_rkOn) RkWorldLot((DWORD)(uintptr_t)lot);  // §52: index + pick list of this world file before the born decision
         why = ClWhy(ClWorld(), (DWORD)(uintptr_t)lot, set, &id, src);
     } __except (ClOurFault(GetExceptionInformation()) ? EXCEPTION_EXECUTE_HANDLER : EXCEPTION_CONTINUE_SEARCH) {
         why = 9;
     }
+    if (!why && g_rkOn && RkPickedLot(id)) why = 12;  // §52: its records are skipped one by one, the lot loads
     if (why) {
         g_clWhy[why]++;
-        return CL_T4(CL_EA_LOAD, lot, ctx, table, set, flag);
+        return RkEaLoad(lot, ctx, table, set, flag);  // §52: rows / record skips on a world-file load (EA as is when RecordSkip is off)
     }
     if (!g_clSetN) {
         wcscpy_s(g_clSrc, src);
@@ -676,6 +696,44 @@ static ClU64 g_clPreId;
 static DWORD g_clPreN;
 static bool ClBeforeOk(int before, DWORD allowed) { return before == 0 || (before > 0 && (DWORD)before == allowed); }
 // 0 = the lot holds the source's objects; -1..-8 refused (nothing loaded); -20 / -21 the load ran and did not give them
+// the lot's object layer from the opened world file: stream context, I/O set, resource table, the lot's slot +0x24, fix-up,
+// names, scene add (the born page-in; the record-skip page-in with rsMode 2). Sim thread, caller guards faults.
+static DWORD ClLayerRun(DWORD lot, ClU64 id, DWORD pkg, int keepGate, int rsMode, u8* ctxOk, int* err, DWORD* defer) {
+    CRITICAL_SECTION* cs = (CRITICAL_SECTION*)(uintptr_t)(lot + 0xD0);
+    DWORD r = 0, script = 0;
+    u8 flag = 1;
+    bool locked = false, table = false;
+    __try {
+        g_clStep = "stream context", CL_T2(CL_CTX_CTOR, g_clIo.ctx, pkg, 1);
+        g_clStep = "io set";
+        memset(g_clIo.set, 0, sizeof g_clIo.set);
+        CL_T0(CL_SET_INIT, g_clIo.set), CL_T0(CL_RD_CTOR, g_clIo.rd), CL_T2(CL_SET_FILL, g_clIo.set, g_clIo.rd, 0);
+        script = ClScriptCtx(g_clIo.set);
+        *err = !script ? -10 : CL_RB(script + 0x42) ? -11 : CL_RB(script + 0x41) || CL_RB(script + 0x40) ? -12 : 0;
+        if (!*err) {
+            g_clStep = "resource table", CL_T1(CL_TAB_CTOR, g_clIo.table, 0), table = true;
+            CL_T5(CL_TAB_LOAD, g_clIo.table, g_clIo.ctx, CL_TABLE_GROUP, (DWORD)id, (DWORD)(id >> 32), 0);
+            EnterCriticalSection(cs), locked = true;  // as Lot_FinishLoad
+            g_clStep = "lot object load (vtable +0x24)";
+            g_clGate = keepGate, g_clGateLot = keepGate ? id : 0, g_rkMode = rsMode, g_rkLot = rsMode ? id : 0;
+            r = CL_T4(CL_VT(lot, 0x24), lot, g_clIo.ctx, g_clIo.table, g_clIo.set, &flag);  // the slot: our thunk passes world-loaded lots to EA
+            g_clGate = 0, g_clGateLot = 0, g_rkMode = 0, g_rkLot = 0;
+            *ctxOk = g_clIo.ctx[0x14];
+            if (flag && rsMode == 2) g_clStep = "transform fix-up (created only)", RkFixupMade(lot);  // §52: 0xAB5130 is not idempotent on live objects (V-660-34)
+            else if (flag) g_clStep = "transform fix-up", CL_T0(CL_FIXUP, lot);  // as EA's world load at 0xACE1B2
+            g_clStep = "object names", *ctxOk ? CL_T3(CL_NAMES, lot, g_clIo.ctx, (DWORD)id, (DWORD)(id >> 32)) : 0;
+            g_clStep = "scene add", CL_T2(CL_SCENE, lot, 1, CL_RB(lot + 0xC1) == 0);
+            if (defer) *defer |= ClDeferLate(lot, *defer);  // §41.7: records adopt the layer copies by id (a failed load: fresh helpers, as vanilla)
+        }
+    } __finally {
+        g_clGate = 0, g_clGateLot = 0, g_rkMode = 0, g_rkLot = 0;
+        if (locked) LeaveCriticalSection(cs);
+        if (table) ClQuiet(CL_TAB_DTOR, g_clIo.table);
+        ClQuiet(CL_CTX_DTOR, g_clIo.ctx), ClQuiet(CL_SET_DTOR, g_clIo.set), ClQuiet(CL_RD_DTOR, g_clIo.rd);
+        ClClose(pkg);
+    }
+    return r;
+}
 static int ClPageInImpl(ClU64 id) {
     const DWORD pre = g_clPreId == id ? g_clPreN : 0;  // one page-in only
     g_clPreId = 0, g_clPreN = 0;
@@ -703,39 +761,9 @@ static int ClPageInImpl(ClU64 id) {
     const DWORD pkg = ClOpen(g_clSrc);
     if (!pkg) return -6;
     g_clReq = id;
-    CRITICAL_SECTION* cs = (CRITICAL_SECTION*)(uintptr_t)(lot + 0xD0);
-    DWORD r = 0, script = 0;
-    u8 flag = 1, ctxOk = 0;
-    bool locked = false, table = false;
+    u8 ctxOk = 0;
     int err = 0;
-    __try {
-        g_clStep = "stream context", CL_T2(CL_CTX_CTOR, g_clIo.ctx, pkg, 1);
-        g_clStep = "io set";
-        memset(g_clIo.set, 0, sizeof g_clIo.set);
-        CL_T0(CL_SET_INIT, g_clIo.set), CL_T0(CL_RD_CTOR, g_clIo.rd), CL_T2(CL_SET_FILL, g_clIo.set, g_clIo.rd, 0);
-        script = ClScriptCtx(g_clIo.set);
-        err = !script ? -10 : CL_RB(script + 0x42) ? -11 : CL_RB(script + 0x41) || CL_RB(script + 0x40) ? -12 : 0;
-        if (!err) {
-            g_clStep = "resource table", CL_T1(CL_TAB_CTOR, g_clIo.table, 0), table = true;
-            CL_T5(CL_TAB_LOAD, g_clIo.table, g_clIo.ctx, CL_TABLE_GROUP, (DWORD)id, (DWORD)(id >> 32), 0);
-            EnterCriticalSection(cs), locked = true;  // as Lot_FinishLoad
-            g_clStep = "lot object load (vtable +0x24)";
-            if (keeps) g_clGate = 2, g_clGateLot = id;
-            r = CL_T4(CL_VT(lot, 0x24), lot, g_clIo.ctx, g_clIo.table, g_clIo.set, &flag);  // the slot: our thunk passes world-loaded lots to EA
-            g_clGate = 0, g_clGateLot = 0;
-            ctxOk = g_clIo.ctx[0x14];
-            if (flag) g_clStep = "transform fix-up", CL_T0(CL_FIXUP, lot);  // as EA's world load at 0xACE1B2
-            g_clStep = "object names", ctxOk ? CL_T3(CL_NAMES, lot, g_clIo.ctx, (DWORD)id, (DWORD)(id >> 32)) : 0;
-            g_clStep = "scene add", CL_T2(CL_SCENE, lot, 1, CL_RB(lot + 0xC1) == 0);
-            g_clSet[k].defer |= ClDeferLate(lot, g_clSet[k].defer);  // §41.7: records adopt the layer copies by id (a failed load: fresh helpers, as vanilla)
-        }
-    } __finally {
-        g_clGate = 0, g_clGateLot = 0;
-        if (locked) LeaveCriticalSection(cs);
-        if (table) ClQuiet(CL_TAB_DTOR, g_clIo.table);
-        ClQuiet(CL_CTX_DTOR, g_clIo.ctx), ClQuiet(CL_SET_DTOR, g_clIo.set), ClQuiet(CL_RD_DTOR, g_clIo.rd);
-        ClClose(pkg);
-    }
+    const DWORD r = ClLayerRun(lot, id, pkg, keeps ? 2 : 0, 0, &ctxOk, &err, &g_clSet[k].defer);
     const int after = ClLotObjects(lot);
     if (g_clVerbose || err) Log("clouded: in lot=0x%016I64X io %d load 0x%X ctx %d objects %d (vanilla %lu%s)", id, err, r & 0xFF, ctxOk, after, g_clSet[k].count, refill ? ", refill" : "");
     if (err) return err;
@@ -784,6 +812,7 @@ static int __cdecl ClExportPageIn(DWORD lo, DWORD hi) {  // Atlas / any caller: 
     const ClU64 id = lo | (ClU64)hi << 32;
     CL_GUARDED(ClDoneImpl(id, ClPageInImpl(id), 1) >= 0 ? 0 : -1)
 }
+#include "clouded-recskip-ops.inl"  // §52 load hook, index file, page-in / page-out, save
 
 // ---- saves (savewrite.cpp SaveGameHook) ----
 
@@ -791,6 +820,10 @@ static ClU64 g_clHeld[CL_MAX];
 static int g_clHeldN;
 static void ClSavePre() {  // empty born lots get imposter-dirty lot+0xBA 0 for the save (no empty imposter baked), 1 again after
     if (!g_clLive) return;
+    __try {
+        RkSavePre();  // §52: skipped / paged-out records live again before the writer
+    } __except (ClFault(GetExceptionInformation())) {
+    }
     g_clHeldN = 0;
     __try {
         for (int i = 0; i < g_clSetN; i++) {
@@ -867,6 +900,7 @@ static int ClPlanFor(const wchar_t* src, ClU64 size, ClU64 time, ClU64* cs, ClU6
 }
 static int ClOpenImpl() {
     if (!g_clLive) return -1;
+    RkOpen();  // §52: index written once per world file, layer-load time
     // one line per world load: the thunk's refusal reasons (kClWhy: 1 world manager busy, 2 not a lot, 3 active lot, 4 script state,
     // 5 not a DBPF package, 6 not listed, 10 lot type, 11 not a .world file = a save load) and the source class of the last refusal 5
     Log("clouded: born open guid=%s set=%d thunk why [1 %ld, 2 %ld, 3 %ld, 4 %ld, 5 %ld, 6 %ld, 7 %ld, 8 %ld, 9 %ld, 10 %ld, 11 %ld] skipped %ld calls %ld src vt 0x%08X", g_clGuid ? "yes" : "none", g_clSetN,
@@ -932,6 +966,7 @@ static int ClOpenImpl() {
     return g_clSetN;
 }
 static int ClQuitImpl() {
+    RkQuit();
     const int n = g_clSetN;
     g_clSetN = 0, g_clReq = 0, g_clSrc[0] = 0, g_clHeldN = 0, g_clSkipFor[0] = 0;
     memset(g_clWhy, 0, sizeof g_clWhy), g_clSrcVt = 0;
@@ -1073,6 +1108,8 @@ static void ClRegisterIcs() {
         {"Ts3Fixes.CloudedNative::Open", (const void*)ClIcOpen},       {"Ts3Fixes.CloudedNative::Quit", (const void*)ClIcQuit},
         {"Ts3Fixes.CloudedNative::LotCount", (const void*)ClIcLotCount}, {"Ts3Fixes.CloudedNative::Log", (const void*)ClIcLog},
         {"Ts3Fixes.CloudedNative::ListRow", (const void*)ClIcListRow},
+        {"Ts3Fixes.RecSkipNative::Pick", (const void*)RkIcPick},       {"Ts3Fixes.RecSkipNative::PageIn", (const void*)RkIcPageIn},
+        {"Ts3Fixes.RecSkipNative::Out", (const void*)RkIcOut},         {"Ts3Fixes.RecSkipNative::Stat", (const void*)RkIcStat},
     };
     for (const auto& ic : kIcs) g_asAddIc(ic.name, ic.fn);
     g_clIcOk = true;
@@ -1091,6 +1128,10 @@ static bool ApplyClouded(const wchar_t* ini) {
     // §46 per-object keep: only with [Clouded] KeepObjects=1 (default 0); without it a keep row is an ordinary born lot
     if (g_clLive && GetPrivateProfileIntW(L"Clouded", L"KeepObjects", 0, ini) == 1)
         g_clKeepOn = PatchCalls("clouded: born keep objects (create 0x939B60 at 0xC71067 gated)", kClKeepSite, 1);
+    // §52 record skip: only with [Clouded] RecordSkip=1 (default 0); shares the 0xC71067 site with the keep gate (one patch)
+    if (g_clLive && GetPrivateProfileIntW(L"Clouded", L"RecordSkip", 0, ini) == 1)
+        g_rkOn = g_clKeepOn || PatchCalls("clouded: record skip (create 0x939B60 at 0xC71067 gated)", kClKeepSite, 1);
+    if (g_rkOn) Log("OK   clouded: record skip RecordSkip=1 version %d (world-file loads only; index lw/clouded/record-index-*.bin)", RK_VERSION);
     if (g_clLive) g_clDefer = PatchCalls("clouded: born helper creators deferred (stairs 0xB22B00 x2, pool 0xB6D8F0 x3, platform 0xB57F20 x4)", kClDeferSites, 9);
     ts3native_clouded.enabled = g_clLive ? 1 : 0;
     Log("%s clouded: born version %d Born=%d Verbose=%d KeepObjects=%d: %s", g_clLive ? "OK  " : "SKIP", CL_VERSION, on, g_clVerbose, g_clKeepOn ? 1 : 0,

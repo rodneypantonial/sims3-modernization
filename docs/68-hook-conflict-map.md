@@ -610,6 +610,10 @@ Keep (docs/370 §46, `[Clouded] KeepObjects=1`, default 0): rewrites the `call r
 `ObjectService_CreateFromStream 0x00939B60`) to a gate that calls it and flags cloud records as EA's placeholder path does
 (Script component getter `0x00741D50`); EA's tail destroys them via `0x00939420` (rtsites / verify detour it: their counts
 include these destroys). No other module names `0x00C71067` or `0x00939B60`.
+Record skip (docs/370 §52, `[Clouded] RecordSkip=1`, default 0): the same `0x00C71067` rewrite (one patch shared with the keep gate).
+The gate reads the stream context a1 (tell `0x007D8240`, seek `0x007D8260`, read ctx+8 vtable +0x30), clears report byte a10
+on a seeked record and returns 0; on a subset page-in it asks `ObjectService_FindById 0x00939560` and runs the fix-up
+`0x00AB5130` over a swapped lot object list (lot+0x14 / +0x18, restored in a finally). Sim thread, inside the lot load.
 Gape2 (docs/370 §41.7): also rewrites 9 `call rel32` sites to born gates that tail-jump to the original target: `0x00ACE1F5`,
 `0x008351AA` (to stairs manager `0x00B22B00`); `0x00B6E4F2`, `0x00B6E518`, `0x00B6E52E` (to pool manager `0x00B6D8F0`);
 `0x00B587D4`, `0x00B587F9`, `0x00B58826`, `0x00ACF0EA` (to platform manager `0x00B57F20`, whose prologue RouteSnap detours: the

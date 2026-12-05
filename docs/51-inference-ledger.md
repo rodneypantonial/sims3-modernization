@@ -8217,6 +8217,15 @@ Update 2026-11-29 (Rodney): ErrorTrapSpread is slow by design (a small per-tick 
 | I-660-36 | 370 §51.1 S4 | Which `0x939B60` argument pointer holds the missing-object report flag that a seek skip must clear. |
 | I-660-37 | 370 §51.1 S6 | The lot save writer (around `0xC6F520`) writes live objects only, so skipped records are missing from a save. |
 | I-660-38 | 370 §51.3 | Re-running the layer preamble (`0x936D40`, `0x936E80`, `0x937580`, `0x937260`) on a lot with live objects is safe for a subset page-in. |
+| V-660-29 | 370 §52.1 | Args at `0xC71067` (thiscall, ecx = object service): a1 = stream context (stream at ctx+8, the same one the loop reads the u64 id from, so tell - 8 = record start), a2 = resource table, a3/a4 = object id, a5/a6 = the two local key tables, a7/a8 = lot id, a9 / a10 / a11 = flag bytes on the loop frame. Tell `0x7D8240` (thiscall ctx) -> int, seek `0x7D8260` (thiscall ctx, pos, origin; EA passes 0 = absolute, ret 8), read = ctx+8 vtable +0x30 (buf, n). |
+| V-660-30 | 370 §52.1 | I-660-36 closed: a10 is the missing-object report byte (preset 1). A create that returns 0 with a10 = 0 is a clean continue (ok-flag check, progress tick, index++); nothing else in the loop keeps per-record state; created objects go to a local vector. |
+| V-660-31 | 370 §52.1 | The layer-load tail at `0xC71206` walks only the local vector of objects this load created (destroy flagged, else lot vtable +0x30). |
+| V-660-32 | 370 §52.1 | I-660-38 closed natively: the preamble (`0x936D40`, `0x936E80`, `0x937580`, shared sections `0x937260`) writes only the per-load I/O set and its handlers; the only lot write is lot+0x9C = 1. A record = u64 id + what `0x939B60` reads; no stream reads between `0xC7106C` and `0xC71164`. Only a non-zero create return read the record to its end. |
+| V-660-33 | 370 §52.1 | Loop frame (E = a5 - 0xC0): count [E+0x54], index [E+0x24], S [E+0x11C], block start [E+0x18]; the block covers the u32 count and all records. |
+| V-660-34 | 370 §52.1 | Transform fix-up `0xAB5130` reads lot+0x14 / +0x18 once and applies the lot transform to every root object with no already-fixed check: not idempotent on live objects (layer version < 0x12). The subset page-in runs it over a list of only the created objects. |
+| I-660-39 | 370 §52.1 | The ScriptComponent shared-section re-read (`0x950240` -> OBJS, BeginLoadObjects) on a lot with live objects is harmless, and needs no EndLoadObjects pairing beyond what the layer load does. |
+| I-660-40 | 370 §52.1 | Object names `0xC71740` and scene add `0xAC1130` are idempotent for objects already live on the lot; created objects need the scene add (lot vtable +0x30 does no scene work). |
+| I-660-41 | 370 §52.1 | No component reader seeks inside a record, so [start, end) measured at the create site is the whole record and its bytes hash the same on every load of the same world file. |
 
 ## 951. Far call surface: what the forward targets answer today (2026-11-29, docs/900; interface only, not built)
 

@@ -18,3 +18,12 @@ Next (option B, the base for per-object streaming), ~2-4 h:
 3. Subset page-in with the gate inverted. Close I-660-38 first.
 4. Save safety (§51.4): verbatim layer for fully skipped lots and a page-in before save for mixed lots. World-file loads only
    until script state has its own skip.
+
+## Update 2026-12-05 (second agent): option B built, not run (docs/370 §52)
+
+- I-660-36 closed (a10 = report byte), I-660-38 closed natively (V-660-29..34); open I-660-39..41.
+- Built `[Clouded] RecordSkip` (native, default 0) + `kCloudedRecordSkip` (ts3fixes, default off): index, seek-skip at load,
+  `PageInObjects` / `PageOutObjects` (export appended, Abi 1), page-in before save. World-file loads only.
+- Builds native.clouded-recskip-1205 + ts3fixes.clouded-recskip-1205 (born + vacant + recordskip read back True), staged in
+  game-copy. Queue `tools/harness/queues/clouded-recskip-1205.json` (repro `clouded-recskip-sv`), dry-run clean, NOT ARMED.
+- Next: run the queue on a free machine; on green, BP + IP jobs; then a pick policy and re-cloud capture for changed objects.

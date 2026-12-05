@@ -1608,3 +1608,55 @@ TS3W 1.67 Steam.
   loads only (as the born skip is today) until the script half has its own skip.
 
 Ledger: V-660-25..28, I-660-36..38. Handoff `docs/handoff/skip-nocreate-1205.md`.
+## 52. Record skip: per-object load and unload on world-file loads (2026-12-05, static + built, not run)
+
+Option B of §51.2, the base for per-object streaming. Switch `[Clouded] RecordSkip=1` (native, default 0, needs `Born=1`) +
+ts3fixes `kCloudedRecordSkip` (harness half, default off). Code: `native/ts3native/clouded-recskip.inl` (index, gate choice),
+`clouded-recskip-ops.inl` (load hook, files, page-in / page-out, save), `mods/ts3fixes/src/CloudedRecSkip.cs`.
+
+### 52.1 Static answers (closes I-660-36, I-660-38 natively)
+
+| # | claim | status |
+|---|---|---|
+| R1 | Create-site args: a1 = stream context (stream at ctx+8, the one the loop reads the id from: tell - 8 = record start), a10 = the missing-object report byte. A 0 return with a10 = 0 is a clean continue | [verified] V-660-29, V-660-30 |
+| R2 | The tail walks only objects this load created; the preamble writes only the per-load I/O set (lot gets +0x9C = 1). Re-running the layer load on a lot with live objects, seeking over every live record, is safe natively | [verified] V-660-31, V-660-32; script side I-660-39 [inferred] |
+| R3 | A record = u64 id + what `0x939B60` reads; only a non-zero return read to the end (EA's live-id and error returns stop early, never measured) | [verified] V-660-32 |
+| R4 | Transform fix-up `0xAB5130` is not idempotent on live objects: the subset page-in runs it over a swapped object list of only the created objects | [verified] V-660-34 |
+| R5 | Names `0xC71740` and scene add `0xAC1130` are idempotent for live objects; created objects need the scene add | [inferred] I-660-40 |
+| R6 | No component reader seeks inside a record (so measured [start, end) is the record) | [inferred] I-660-41, every seek is re-checked by hash |
+
+### 52.2 Design as built
+
+- **Index (measuring load).** The first world load from a .world file with no index for its size + time: at the create gate,
+  start = tell - 8, end = tell after a non-zero create; the record's bytes are read back once (seek start, read len) and hashed
+  (FNV-1a 64). Records of a lot must be contiguous; a gap, a 0 return or a short read drops that lot's rows. At world open the
+  rows go to `lwcloudedecord-index-<world key>-<hash>.bin` (hash over every row hash; header: world file size + time).
+  An index for another size / time is deleted. Sidecar only, never in a save.
+- **Skip at load.** `lwcloudedecskip<world key>.txt` (written through `RecSkipNative.Pick`): "s <lot> <obj>" rows plus
+  harness census rows. On a world-file world load (never a save load, §51.4), a community lot (type 1) that is not the active
+  lot: a picked record whose start and bytes match its row is seeked over, a10 cleared, 0 returned. Any mismatch: the reader
+  goes back to start + 8 and EA creates it (vanilla). A lot on the pick list is never born whole (thunk refusal 12).
+- **Page-in `PageInObjects(lot, ids)`** (export appended to `ts3native_clouded`, Abi stays 1; IC `RecSkipNative.PageIn`): the
+  lot's layer loads again from the world file (`ClLayerRun`, shared with the born page-in) with the gate in mode 2: a wanted id
+  that is not live is created; every other record is seeked over after its hash check; a record without a good row would load
+  as a twin and be destroyed in EA's tail (§46 path). Refused (-2) when the lot has no rows, (-4) when the world file changed.
+- **Page-out `PageOutObjects(lot, ids)`**: records objects the caller already destroyed (managed teardown in ts3fixes after its
+  exemptions); refuses an id that is still live (-3) or is not a record of the lot (-2). They page back in from the record.
+  shortcut: a changed object comes back in its world-file state; the re-cloud capture is not on this branch, use it when it merges.
+- **Saves.** `ClSavePre` pages every skipped / paged-out record back in before the writer (§51.4 option a), so the save is
+  vanilla-readable; a failure logs `recskip save-pagein-fail`. Objects stay live after the save (no re-cloud after).
+- **Household.** Only community lots, never the active lot, never a lot with a household; the harness never picks a Sim, a rabbit
+  hole object, an object in use or a carried object. Unknown scope = not skipped (lot type other than 1).
+
+### 52.3 Queue `clouded-recskip-1205` (NOT ARMED, correctness)
+
+SV new game 1 (measuring, index written) -> pick 3 community lots, one with a rabbit hole -> new game 2: census = vanilla minus
+skipped -> page in -> census equal -> page out one object -> census = vanilla minus 1 -> page in -> census equal -> save with
+all live. Load ms: the `recskip open ... layer-ms=` line of game 1 vs game 2; the gape3 comparison is by the harness load time.
+
+### 52.4 Open
+
+- I-660-39..41 (script-side OBJS re-read, scene add / names idempotence, no in-record seeks): the queue's census and the
+  hash checks cover them on SV; BP / IP after a green SV run.
+- Save loads still never skip (script state, §51.4). Next for streaming: re-cloud capture for changed objects, page-out of
+  objects with state, a pick policy (distance / view) instead of the harness pick.
