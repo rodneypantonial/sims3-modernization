@@ -84,6 +84,13 @@ moved it to 10-16 / 17-23 to free bit 9 for `kPxRhMap` (512). The merge kept int
 start, and rh-live's 17-23 would hit CL_PAGED. It needs a layout decision (e.g. a coarser window or another bit for the map) plus a
 native check. Until then **do not arm the queue**: the rhhh / maptag-b / integ jobs run with kCloudedRabbitHoleLive on.
 
+**Fixed (2026-12-05, commit 78ccf4cd3):** no free bit in the flags word (0-8 low/kinds, 9-22 window, 23 CL_PAGED, 24-31 venue), and rh-live's
+narrow map (24..31) also hit the venue type, its wide map (10..23) CL_PAGED. The map now lives only on rows without kPxRoleGiver,
+in the window bits: 512 = map present, 10..22 = 13-bit career hash; role-giver rows carry no map (host every career, fail closed).
+Window and paged layout unchanged, native unchanged (it stores bits 6-31 as is). rhlive selftest: non-overlap checks, 11/11
+mutants. New build `ts3fixes.clouded-integ-1205b2` (sha 046db2838ba7, tuning a1ee0f384953 = same switches); the queue's 31
+`fixesPackage` repinned to `game-copy/ts3fixes.package.clouded-integ-1205b2`, dry-run OK; selftest-all 448 PASS, 0 FAIL. The queue may be armed.
+
 ## Queue
 `tools/harness/queues/clouded-integ-1205b.json`: 31 jobs, smoke first (`sv-smoke-c1205b`, stopQueueOnFail), then the 8 other
 integ worlds, special (IP, Egypt tombs, festival), time statue (OL, OL save, BP), ids (SV, BP), maptag-b (SV, BP), holders-r2

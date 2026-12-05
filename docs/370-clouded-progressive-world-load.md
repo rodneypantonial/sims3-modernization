@@ -2227,7 +2227,7 @@ Switches (ts3fixes, both default off): `kCloudedReaderProxy` (needs `kCloudedBor
 `CloudedBorn.cs` `CbMark`, the scan in `CbScan`, the instantiate pre-hooks in `UnloadDesim.cs`.
 
 - **Mark:** a lot pinned only by served pins gets a row record instead of kept objects: flag 32 + family bits (64 rabbit hole,
-  128 role giver, 256 resident vehicle) + one daily role window (quarter hours in bits 10..23). Native keeps bits 6..31 as is
+  128 role giver, 256 resident vehicle) + one daily role window (quarter hours, start bits 9-15, end 16-22; §55). Native keeps bits 6..31 as is
   (`CL_PROXY_REC`, native selftest case). A family whose rule is off or not exact keeps the pin: rabbit holes without the hold
   switch, vehicles without the de-sim stub or with a non-resident reader (owner lot elsewhere, a Sim living elsewhere prefers
   or reserves it: checked per vehicle because `OwnableHold` names a resident lot first), role givers whose windows cover the
@@ -3541,9 +3541,13 @@ the 9 direct `RouteNearEntranceAndEnterRabbitHole` callers (they need the object
 pursued: the readers need `Owner.RabbitHoleProxy` position and id, and the engine query returns engine objects only [inferred].
 Split: (a) 3, (b) 2 hooks covering ~82 reader sites + job lists, (c) 0 (the career map is a record used only to pick rows).
 ### 68.2 Mark: career map
-A rabbit-hole row with the switch on carries flag 512 and one bit per hosted career / school guid (hash): bits 24..31, plus
-10..23 when the row has no role window. A row without flag 512 hosts every career (old marks fail closed). A false hit only pages
-a lot in early. Self-test: no overlap with the window or family bits.
+A rabbit-hole row with the switch on and no role window (no kPxRoleGiver) carries flag 512 (bit 9) and one bit per hosted career /
+school guid (13-bit hash, bits 10..22): the row flags word has no free bit (0-8 native / keeps / proxy / kinds, 9-22 role window,
+23 CL_PAGED, 24-31 venue type), and the window is only written and read on role-giver rows, so the map reuses those bits there
+(merge fix 2026-12-05: rh-live's first layout put the map in 24..31 and 10..23, over the venue type and CL_PAGED). A role-giver
+row carries no map, and a row without flag 512 hosts every career (old marks fail closed); `HasMap` is the one gate. A false hit
+only pages a lot in early. Self-test (tools/selftest/rhlive): map clear of low flags, kinds, CL_PAGED, venue; map only inside
+the window bits; a role row never reads a map.
 ### 68.3 Live rule (scan, `RhLiveMust`)
 A rabbit-hole row is must-load while a held job / school it may host belongs to: a household, selected or unknown-scope Sim, or an
 instantiated Sim (always: `CareerLoc.Owner` readers run every frame), or an unseen NPC from work start - 180 sim-min to work end
