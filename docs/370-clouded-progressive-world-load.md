@@ -1435,36 +1435,6 @@ class lists vs 32 hooks (6 lots with `TreasureChestEP10`). Before gape2 (gape's 
 `BandInstrument` 7, `UberBoxPedestal` 2, `PostBoxJobBoard` 2. Remaining offline disagreements: `TreasureChestEP10` (6 IP lots),
 `SculptingStation`, `SlidingBookcase` (no born change). Queue `clouded-all-gape2-1205` (copy of gape; requires the deferral OK line).
 
-## 48. Holders: EP worlds B (Sunset Valley, Bridgeport, Starlight Shores, Sims University, Isla Paradiso; 2026-12-05, static, small fixes built, not run)
-
-Sources: `tools/clouded-world-scan.ts` on the installed Steam worlds (new game, kCloudedVacant on) and the holder matrix
-(`gaps/holders-matrix-1205`, `docs/data/clouded-holders-matrix-1205.csv`), decompiled Steam 1.67 scripts. Split of work: `Vehicle`,
-`BikeRack`, `Crib`, `BuildableShell` = another lane; rabbit hole, role giver, urnstone = the native per-object skip
-(`gaps/rh-roleskip-1205`); venues and untagged venue types = lever 1 (§43); `Gangway` / `Houseboat` / unit partner = lever 2 (§44);
-Oasis Landing / GPE8 = lever 3b (§45); NPC homes = the de-sim stub (§42). "lot type / venue type / object list not decoded"
-(SWE7UniversityTest 19, GPE8) are scan gaps, not holders. Ledger: I-660-B01..B08.
-
-| World | Holder | Lots (held after all levers) | EA behaviour while clouded | Fix | V/I | Effort |
-|---|---|---|---|---|---|---|
-| SV, SS | `BuffetTable` | SV 1 (NPC home), SS 2 community + 2 NPC homes | `BuffetTable.PostLoadFixup` (`BuffetTable.cs:620`) runs the public per-object `OnLoadFixup` (served recipes / serving containers) once at world start; a born table misses it | **built**: RP, `CbReplayEpB` calls `OnLoadFixup` on the paged lot's tables; lifted | V | done |
-| IP, BP, SU | `StereoCommunity` | IP 2, BP 1 (+1 apartment), SU 6 (+1 apartment) | `StereoCommunity.PostWorldInit` (`:404`) restarts the on/off timers on the lot's bar hours (`Bartending.TryGetHoursOfOperation`, else 8-17) and switches by time | **built**: RP, same body per paged lot object (fields passed by ref as EA does); lifted | V | done |
-| BP, SS (bars) | `BarProfessional`, `PoolBar`, `VelvetRopes` | with role givers | `PostWorldLoad` statics: cabinetry list + extenders (`BarProfessional.cs:675`), posture VFX of Sims using the bar (`PoolBar.cs:267`, none on a born lot), `OnCreationAlarmCallback` (`VelvetRopes.cs:1145`) | **built**: RP replay; the lots stay pinned as `IRoleGiver` until the per-object skip lane lifts them | V | done |
-| IP | `TreasureChestEP10` | 6 residential | `StartUp` (`:388`) only adds a `kHouseholdSelected` listener; on a household switch it calls `ResetToUnopened` on every **loaded** chest (`:398`), so a clouded chest keeps `bHasBeenOpened` | **build item B1**: own `kHouseholdSelected` counter, stored per row at mark / re-cloud; at page-in, counter moved -> `ResetToUnopened` on the lot's chests. Exact if the event never fires between EA's listener add and the mark (I-660-B03) | V (EA) / I (timing) | ~30 min + 1 run |
-| BP, SS, SU | `Piano` (5 BP lots, 4 NPC homes), any role giver on a residential lot | 5 | `RoleManagerTask.FillRoleGiverObjects` (`RoleManagerTask.cs:295`) drops every giver whose lot is not a community lot (`!IsCommunityLot`): a residential piano never fills a role | for the per-object skip lane: role-giver pin only on community lots (exact by EA's own filter); `Piano` also carries H7 / class-list keys, drop them with it | V | ~15 min (that lane) |
-| BP (+SS 1, SU 1) | apartment shell rule 16 (`TombOrShell`: `HasVirtualResidentialSlots` / `IsApartmentLot` / `TombRoomMarker`), `PublicRoomMarker`, `ElevatorInterior`, `TombRoomMarker` on apartment lots | BP 37 (31 NPC homes), SS 1, SU 1 | multi-household lots: virtual residential slots hold several households (`ApartmentManager`-style data on the lot), shell doors made by `BuildableShell.PlaceDoor` (`:599`), elevator route portals (`ElevatorInterior.PostWorldLoadFixup` `:937`), penthouse `MailboxWall` (H9), public-room markers fence hallways | **pin kept** for any apartment lot with a household slot used by the active household or unknown (household rule). Vacant / NPC-only apartment lots: **build item B2**, cloud only as a whole unit after every household on it is de-simmed (§42 `UnloadDesim`), replaying `ElevatorInterior` + `ShellWithDoor` + `HybridShellWithDoorAndRabbitHole` `PostLoadFixup` per lot; until B2 the pin stays [I-660-B05] | V (EA) / I (replay sufficient) | ~2 h + 2 runs |
-| BP | celebrity, paparazzi, VIP venues | 0 own lots | `CelebrityManager.PostWorldLoad` (`:710`) touches Sims only; `RolePaparazzi` picks a lot (`:402`); VIP venues are velvet-rope / bouncer role givers on community lots | Sims: §42; paparazzi pick: destination page-in (§43 H1/H8); VIP venues: role-giver lane | V | none here |
-| BP | vampires, bands | 0 own lots | occult state on Sims; `BandInstrument` statics WF (§41.8) | none | V | - |
-| SS | `ShowStage`, `ShowVenue`, `NPCShowManager`, SimFest, SimPort | role giver / rabbit hole lots | venues are rabbit holes (H7), gigs read `IShowFloor` at `Gig.PrepareVenueForShow`; `CreateNPCTipsPerformer` walks `AllLots`; SimPort is a Sim-only trip | rabbit hole / role giver lane; gig: page in at §43 H10 | V | none here |
-| SU | dorms, Greek houses (NPC households on community lots), campus rabbit holes, social-group lots, influence, term state | 5 community NPC homes, 8 rabbit holes, 2 group lots `venue?` | dorm / Greek-house ensure (H9 `jobBoardDorms`, trash, §36.5.1) and `Mailbox.OnPostWorldLoad` dorm branch (already replayed); influence and term state live on `SimDescription` / `AcademicCareer` [I-660-B06] | NPC dorm households: §42 then cloud; **a dorm with any household Sim (roommates of the active household) is that household's home: never** | V / I | §42 |
-| IP | resorts, front desk, staff and guests | purchasable `kEP10_Resort` (§43 keeps it pinned) | `ResortManager.DailyUpdate` (`:2437`) walks `AllLots`, trash piles live (`:3696`); front desk H9 ensure | pin kept (lever 1); guests/staff are Sims (§42) | V | lever 1 |
-| IP | diving spots, mermaids, lifeguard tower, lighthouse, hidden islands | none held by these alone | `NPCMermaidManager.Startup` alarm + lot-entry requests (Sims); `MarineLifeSpawner` data; lifeguard = role giver; lighthouse no script class; `UnchartedIslandMarker` H2 RP + discovery pick (`:422`) | discovery pick must page the lot in first (§43 H1); rest none | V / I (lighthouse) | none here |
-
-Household-adjacent cases: an apartment or dorm lot whose virtual slots hold the active household is a household home (rule 5):
-never clouded, never de-simmed. NPC co-residents of such a lot stay live (they share the lot). Only lots whose every household is
-NPC and de-simmed by §42 could be clouded as a unit (B2); a partial unload (one apartment of several) is not exact, because the
-shell doors, elevators and hallway markers are shared lot objects. Built (behind `[Clouded] Born`, no new switch): CloudedCore H3 RP
-+ `PinLifted` for the five classes, `CloudedReplay.CbReplayEpB`, scan port, selftest checks + mutation (`cloudedcensus` 7/7), and the
-stale `unknown H3 default` mutant anchor. Offline born gain (hook classifier): Isla Paradiso 32 -> 34; SU one more `venue?`.
 ## 42. Sim-blocked unload (all paths): the de-sim stub (2026-12-05, static, built, not run)
 
 Rodney 2026-12-05: NPC homes cloud; non-household Sims on the lot or heading to it are de-instantiated, far-Sims replace this
@@ -1535,3 +1505,121 @@ Known limits [inferred, docs/51 I-660-31..33]: a non-household Sim routing near 
 re-cloud for the moment (`PendingRoutes`, transient; ClearArea cannot see a terrain Go Here target); the inventory stash lives in
 memory, so a world quit between the fade and the next instantiation leaves the items in the family inventory; a fresh EA grant is
 replaced one-for-one by type only (two phones before: both come back, the fresh one is dropped).
+
+## 43. Lever 1: cloud venues, community and rabbit-hole lots (2026-12-05, static + offline scan, switch only, not built)
+
+Goal (Rodney): cloud lots as necessary, including the venues refused today as "purchasable venue type" (BP 17, IP 16, §26) and
+the rabbit-hole and role-giver pins. Static read of the script decompile (Sims3GameplaySystems / Sims3GameplayObjects; the pack
+code is merged into these). Line numbers are the decompile's; method names only.
+
+### 43.1 Holder table (summary; per-row evidence in the handoff `docs/handoff/lever1-venues-1205.md`)
+
+| group | holder | reads the lot's objects? | treatment |
+|---|---|---|---|
+| lot picks | `Lot.HowMuchItWantsSimToCome`, `IsOpenVenue`/`GetHoursOfOperation`, `LotManager.GetCommercialLots`/`GetAllCommunityLots`, hot spots, active-career picks (firefighter, stylist, lifeguard, performer), `Service.IsServiceRequested` | no, the Lot record [verified] | KEEP |
+| visit / go-to | `VisitCommunityLot.Run` (front door, `IResortTower`, shell, after-arrival autonomy), `GoToCommunityLot.Run`, `GoToLot.Run`, `VisitLot.Run`, phone invitations | `VisitCommunityLot`/`VisitLot` yes [verified] | PAGE-IN-ON-DEST (hook H1/H2 below) |
+| NPC venue filler | `FakeMetaAutonomy.FindAssignment` (rabbit-hole interactions on every community lot), `FakeMetaAutonomySituation` ctor (`GetObjects<RabbitHole>`) | yes [verified] | PAGE-IN at `Service.CreateSituation` (H5) |
+| service Sims | `ServiceSituation.DoRouteToLot` (may teleport onto the lot) | no [verified] | PAGE-IN at H6 |
+| venue type | `Lot.PostWorldLoad` -> `UpdateCommercialMetaAutonomyType`: on an **untagged** lot (undefined sub type) the venue type comes from an object count (park, gym, bookshelf, graveyard, pool, beach, fishing, rabbit hole) | yes [verified] | PIN untagged lots (born: counts 0 -> wrong type, never recomputed by us) |
+| role givers | `RoleManagerTask.FillRoleGiverObjects` (`Queries.GetObjects<IRoleGiver>()`, loop every 30 sim-min), roles drop when the giver is gone | yes [verified] | PIN in role hours (a page-in on arrival brings staff up to 30 sim-min late for a household visitor) |
+| rabbit holes | `RabbitHole.OnLoad` -> `CareerLocation.OnLoadFixup` fills `Career.Locations`; `Career.OnLoadFixup` binds the saved rabbit-hole id, else first location / none; `CareerManager.FixUpCareersAndCareerLocations` repairs and reassigns school | yes, at world start [verified] | PIN (a household Sim's job / school would move: household rule) until a per-object must-load stub exists natively |
+| rabbit-hole lookups | `GetRabbitHolesOfType` / `GetClosest...` / `GetRandom...`, `Occupation.SpawnRandomJobHelper`, combo parts | yes [verified] | PIN with the rabbit hole |
+| Showtime gig | `Gig.PrepareVenueForShow` (`IShowFloor`, `ICrowdMonster`) | yes [verified] | PIN while a gig is scheduled, or page in at the alarm (H10) |
+| resorts | `ResortManager` hourly / wedding / feeding checks | yes [inferred] | PIN |
+| spawns on lot picks | wildflowers, scavenger, unicorn pool, meteor, time portal, protest | spawn [inferred] | page in on pick (existing §27 rule) |
+| prices / buy venue | `RealEstateModel.GetPropertiesForSale`, venue map tag, `PurchaseVenue` test | worth from contents [verified call sites] | PAGE-IN when the UI opens (H9, like `MovingDialog.Show`) |
+| nightly cleanup | `LotManager.CleanUpLotsAndInventories` | yes; a born lot has nothing to clean [inferred equal] | KEEP |
+
+Destination page-in hook points [verified signatures]: H1 `InteractionInstance.RunInteractionWithoutCleanup()` (every
+interaction run; target is a born `Lot` or sits on one), H2 `InteractionQueue.Add` / `AddNext` (x2) / `PushAsContinuation`
+(early start), H3 `Lot.PlanToLotEx` / `PlanToLot` / `RoutingComponent.RouteToLot(ulong)` (backstop only: `VisitCommunityLot`
+reads objects before routing), H5 `Service.CreateSituation(Lot, Sim, int, ObjectGuid)`, H6 `ServiceSituation.DoRouteToLot`,
+H7 `Situation.ForceSituationSpecificInteraction` (3 overloads), H8 `Sim.InternalOnSetLotCurrent` (arrival / teleport
+backstop), H9 `RealEstateModel.GetPropertiesForSale`, H10 `Gig.PrepareVenueForShow`. None virtual except H8.
+
+### 43.2 What the lever can lift exactly today
+
+Rule 14 (purchasable venue type) for **tagged** venue types (not undefined, not `kEP10_Resort`), with H1/H2/H5/H6/H7/H9/H10
+page-in first. Rabbit holes, role givers, untagged community lots, resorts and gig lots stay pinned (reasons above). Offline
+scan (`tools/clouded-world-scan.ts`, new columns `would_born_venues`, `reason_venues`; installed worlds, new game):
+
+| world | born today | lever on | gained lots (objects) |
+|---|---|---|---|
+| Isla Paradiso | 38 | 49 | +11 (1923) |
+| Appaloosa Plains | 17 | 25 | +8 (1916) |
+| Moonlight Falls | 22 | 30 | +8 (1649) |
+| Bridgeport | 11 | 16 | +5 (638) |
+| Sims University | 12 | 16 | +4 (424) |
+| Starlight Shores | 13 | 16 | +3 (573) |
+| Sunset Valley, Twinbrook, China, Egypt, France | 22, 18, 16, 10, 26 | same | 0 (record v32: no venue sub type offline; `venue?` 13/13/15/3/5 decided only in game) |
+| future worlds, university test | 0 | 0 | 0 |
+
+Community lots still pinned with the lever on (all worlds): role giver 19 (alone 12), `ObjectSpawner` 7, `BikeRack` 6 (+3 with
+others), urnstone 5, `StereoCommunity` 4 (+5), `BuffetTable` 3, `Vehicle` 2, `HorseJump` 1. Rabbit-hole lots stay out of the count.
+
+### 43.3 Gaps (open)
+
+- G1 untagged venue type: fixed in the mark, §43.4.
+- G2 role givers: a must-load stub (giver object only) or a role-hours pin needs native per-object skip; not built.
+- G3 rabbit holes: same per-object stub; careers bind at world start, so a page-in cannot repair them [verified].
+- G4 not checked: every enqueue passes H2; bistro / dance club / university / future venue managers; Sims3StoreObjects;
+  saved roles with an absent giver; `EnsureAllLotObjects` has no C# caller [inferred].
+- Proposed ledger rows (docs/51, ids at merge): A2/E1 untagged venue type from object count; D2 careers need the rabbit hole at
+  world start.
+
+Built: switch `kCloudedVenues` (default False, `Instantiator.cs` + `build-fixes.ts` tuning XML), scan columns. Not built:
+`CloudedVenues.cs`, hooks, build, queue (handoff).
+
+### 43.4 Untagged venue type: the mark pinned too little (2026-12-05, static + fix; own commit, cherry-pick for `gaps/e-classifier-1205`)
+
+Cause [verified, decompile]: `Lot.PostWorldLoad` reads the lot's sub type from the world file, then calls
+`CalculateMetaAutonomyTypeAndConsiderAddingToPublicMetaObjects`; for a non-residential lot whose sub type is
+`kCommercialUndefined`, `UpdateCommercialMetaAutonomyType` sets the venue type (`GetMetaAutonomyType`) from object counts (graveyard
+objects, gym objects, bookshelves, art, pools, beach objects, fishing spots, park objects, school / police / business / criminal /
+science / military rabbit holes). A born lot has 0 objects at that point, so it reads `MiscellaneousExpectingPeople` (vanilla could
+be `SmallPark`, `BigPark`, `Library`, ...). The other callers are Edit Town exit, the active lot's build/buy exit and an options
+change, so nothing recounts it after a page-in. The type feeds venue picks (`HowMuchItWantsSimToCome`, public meta objects, active
+topics), household autonomy included. Exposure [inferred]: the mark's `IsPurchasableType` test answers no for
+`kCommercialUndefined`, so untagged lots passed; SV's 3 born community lots (`0x090800218A79BDF0` with `ChessTableOutdoorPark`,
+`0xF57B0023FE0B9190`, `0x0908001F397A8970`; mark log `clouded-all-gapbc-1205`, rerun logs `clouded-p2-rerun*`) are record-v32 lots
+with no sub type in the file; the logs never printed their in-game sub type, so whether they were untagged is not proven.
+
+Fix (CloudedCore api 11): fact `UntaggedVenue` = `LotType != Residential && CommercialLotSubType == kCommercialUndefined` (EA's
+own condition), rule `kUntaggedVenue` ("untagged venue type (counted from objects at world load)") after rule 14: such lots stay
+must-load. Unknown = refuse as for every fact. A skip list written by an older build can still birth one for one load: `CbFinish`
+then recounts the type after the page-in (`CalculateMetaAutonomyTypeAndConsiderAddingToPublicMetaObjects`, the public meta add is
+idempotent; diag `cloudedborn: untagged recount lot=... type ...`). New diag `cloudedborn: marked-venue lot=... sub=... type=...`
+for every non-residential lot the mark births (the next run names the SV lots' sub types). Offline scan: rule mirrored
+(`untagged venue type`); 13 lots on newer records now report it, born totals unchanged (they had pins too). Self-test: fact table,
+source shape, mutant "untagged venue not refused" (7/7 killed). Expected in game: SV born 17 -> 14 if all 3 are untagged.
+
+## 48. Holders: EP worlds B (Sunset Valley, Bridgeport, Starlight Shores, Sims University, Isla Paradiso; 2026-12-05, static, small fixes built, not run)
+
+Sources: `tools/clouded-world-scan.ts` on the installed Steam worlds (new game, kCloudedVacant on) and the holder matrix
+(`gaps/holders-matrix-1205`, `docs/data/clouded-holders-matrix-1205.csv`), decompiled Steam 1.67 scripts. Split of work: `Vehicle`,
+`BikeRack`, `Crib`, `BuildableShell` = another lane; rabbit hole, role giver, urnstone = the native per-object skip
+(`gaps/rh-roleskip-1205`); venues and untagged venue types = lever 1 (§43); `Gangway` / `Houseboat` / unit partner = lever 2 (§44);
+Oasis Landing / GPE8 = lever 3b (§45); NPC homes = the de-sim stub (§42). "lot type / venue type / object list not decoded"
+(SWE7UniversityTest 19, GPE8) are scan gaps, not holders. Ledger: I-660-B01..B08.
+
+| World | Holder | Lots (held after all levers) | EA behaviour while clouded | Fix | V/I | Effort |
+|---|---|---|---|---|---|---|
+| SV, SS | `BuffetTable` | SV 1 (NPC home), SS 2 community + 2 NPC homes | `BuffetTable.PostLoadFixup` (`BuffetTable.cs:620`) runs the public per-object `OnLoadFixup` (served recipes / serving containers) once at world start; a born table misses it | **built**: RP, `CbReplayEpB` calls `OnLoadFixup` on the paged lot's tables; lifted | V | done |
+| IP, BP, SU | `StereoCommunity` | IP 2, BP 1 (+1 apartment), SU 6 (+1 apartment) | `StereoCommunity.PostWorldInit` (`:404`) restarts the on/off timers on the lot's bar hours (`Bartending.TryGetHoursOfOperation`, else 8-17) and switches by time | **built**: RP, same body per paged lot object (fields passed by ref as EA does); lifted | V | done |
+| BP, SS (bars) | `BarProfessional`, `PoolBar`, `VelvetRopes` | with role givers | `PostWorldLoad` statics: cabinetry list + extenders (`BarProfessional.cs:675`), posture VFX of Sims using the bar (`PoolBar.cs:267`, none on a born lot), `OnCreationAlarmCallback` (`VelvetRopes.cs:1145`) | **built**: RP replay; the lots stay pinned as `IRoleGiver` until the per-object skip lane lifts them | V | done |
+| IP | `TreasureChestEP10` | 6 residential | `StartUp` (`:388`) only adds a `kHouseholdSelected` listener; on a household switch it calls `ResetToUnopened` on every **loaded** chest (`:398`), so a clouded chest keeps `bHasBeenOpened` | **build item B1**: own `kHouseholdSelected` counter, stored per row at mark / re-cloud; at page-in, counter moved -> `ResetToUnopened` on the lot's chests. Exact if the event never fires between EA's listener add and the mark (I-660-B03) | V (EA) / I (timing) | ~30 min + 1 run |
+| BP, SS, SU | `Piano` (5 BP lots, 4 NPC homes), any role giver on a residential lot | 5 | `RoleManagerTask.FillRoleGiverObjects` (`RoleManagerTask.cs:295`) drops every giver whose lot is not a community lot (`!IsCommunityLot`): a residential piano never fills a role | for the per-object skip lane: role-giver pin only on community lots (exact by EA's own filter); `Piano` also carries H7 / class-list keys, drop them with it | V | ~15 min (that lane) |
+| BP (+SS 1, SU 1) | apartment shell rule 16 (`TombOrShell`: `HasVirtualResidentialSlots` / `IsApartmentLot` / `TombRoomMarker`), `PublicRoomMarker`, `ElevatorInterior`, `TombRoomMarker` on apartment lots | BP 37 (31 NPC homes), SS 1, SU 1 | multi-household lots: virtual residential slots hold several households (`ApartmentManager`-style data on the lot), shell doors made by `BuildableShell.PlaceDoor` (`:599`), elevator route portals (`ElevatorInterior.PostWorldLoadFixup` `:937`), penthouse `MailboxWall` (H9), public-room markers fence hallways | **pin kept** for any apartment lot with a household slot used by the active household or unknown (household rule). Vacant / NPC-only apartment lots: **build item B2**, cloud only as a whole unit after every household on it is de-simmed (§42 `UnloadDesim`), replaying `ElevatorInterior` + `ShellWithDoor` + `HybridShellWithDoorAndRabbitHole` `PostLoadFixup` per lot; until B2 the pin stays [I-660-B05] | V (EA) / I (replay sufficient) | ~2 h + 2 runs |
+| BP | celebrity, paparazzi, VIP venues | 0 own lots | `CelebrityManager.PostWorldLoad` (`:710`) touches Sims only; `RolePaparazzi` picks a lot (`:402`); VIP venues are velvet-rope / bouncer role givers on community lots | Sims: §42; paparazzi pick: destination page-in (§43 H1/H8); VIP venues: role-giver lane | V | none here |
+| BP | vampires, bands | 0 own lots | occult state on Sims; `BandInstrument` statics WF (§41.8) | none | V | - |
+| SS | `ShowStage`, `ShowVenue`, `NPCShowManager`, SimFest, SimPort | role giver / rabbit hole lots | venues are rabbit holes (H7), gigs read `IShowFloor` at `Gig.PrepareVenueForShow`; `CreateNPCTipsPerformer` walks `AllLots`; SimPort is a Sim-only trip | rabbit hole / role giver lane; gig: page in at §43 H10 | V | none here |
+| SU | dorms, Greek houses (NPC households on community lots), campus rabbit holes, social-group lots, influence, term state | 5 community NPC homes, 8 rabbit holes, 2 group lots `venue?` | dorm / Greek-house ensure (H9 `jobBoardDorms`, trash, §36.5.1) and `Mailbox.OnPostWorldLoad` dorm branch (already replayed); influence and term state live on `SimDescription` / `AcademicCareer` [I-660-B06] | NPC dorm households: §42 then cloud; **a dorm with any household Sim (roommates of the active household) is that household's home: never** | V / I | §42 |
+| IP | resorts, front desk, staff and guests | purchasable `kEP10_Resort` (§43 keeps it pinned) | `ResortManager.DailyUpdate` (`:2437`) walks `AllLots`, trash piles live (`:3696`); front desk H9 ensure | pin kept (lever 1); guests/staff are Sims (§42) | V | lever 1 |
+| IP | diving spots, mermaids, lifeguard tower, lighthouse, hidden islands | none held by these alone | `NPCMermaidManager.Startup` alarm + lot-entry requests (Sims); `MarineLifeSpawner` data; lifeguard = role giver; lighthouse no script class; `UnchartedIslandMarker` H2 RP + discovery pick (`:422`) | discovery pick must page the lot in first (§43 H1); rest none | V / I (lighthouse) | none here |
+
+Household-adjacent cases: an apartment or dorm lot whose virtual slots hold the active household is a household home (rule 5):
+never clouded, never de-simmed. NPC co-residents of such a lot stay live (they share the lot). Only lots whose every household is
+NPC and de-simmed by §42 could be clouded as a unit (B2); a partial unload (one apartment of several) is not exact, because the
+shell doors, elevators and hallway markers are shared lot objects. Built (behind `[Clouded] Born`, no new switch): CloudedCore H3 RP
++ `PinLifted` for the five classes, `CloudedReplay.CbReplayEpB`, scan port, selftest checks + mutation (`cloudedcensus` 7/7), and the
+stale `unknown H3 default` mutant anchor. Offline born gain (hook classifier): Isla Paradiso 32 -> 34; SU one more `venue?`.
