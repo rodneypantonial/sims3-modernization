@@ -473,7 +473,7 @@ Oasis Landing,0x5DE50055511F82C0,residential,,504,NPC home,no,y,household lives 
 Oasis Landing,0x5DE50055511F82D0,residential,,434,NPC home,no,y,household lives here,,
 Oasis Landing,0x5DE50055511F82E0,residential,kEP1_PlayerOwnable,483,none,no,y,future world,,H8
 Oasis Landing,0x5DE50055511F82F0,residential,,347,NPC home,no,y,household lives here,,
-Oasis Landing,0x5DE50055511F8300,apartment,kEP11_GalleryShop,265,none,no,n,future world,ClothingPedestal,H8
+Oasis Landing,0x5DE50055511F8300,apartment,kEP11_GalleryShop,265,none,no,y,future world,,H8
 Oasis Landing,0x5DE50055511F8310,community,kEP11_Cafeteria,488,none,no,y,future world,,H8
 Oasis Landing,0x5DE50055484B5820,residential,kEP1_PlayerOwnable,55,none,no,y,future world,,H8
 Oasis Landing,0x5DE50055BD901680,community,kSmallPark,107,none,no,y,future world,,H8
@@ -604,14 +604,14 @@ Bridgeport,0xF5900033BA9E8C10,apartment,,165,NPC home,no,y,household lives here,
 Bridgeport,0xF5900033BA9E8C60,community,kBigPark,53,none,no,y,purchasable venue type,,
 Bridgeport,0xF59000345CBEA780,apartment,,86,NPC home,no,y,household lives here,,
 Bridgeport,0xF59000345CBEA790,apartment,kGym,438,none,no,y,purchasable venue type,,
-Bridgeport,0xF59000345CBEA7A0,apartment,kEP3_DanceClubLiveMusic,283,none,no,n,purchasable venue type,DigitalFishTank,
+Bridgeport,0xF59000345CBEA7A0,apartment,kEP3_DanceClubLiveMusic,283,none,no,y,purchasable venue type,,
 Bridgeport,0xF59000345CBEA7B0,rabbit hole,kMisc_Visitors,16,none,no,n,urnstone | rabbit hole,urnstone,H7
 Bridgeport,0xF59000345CBEA7C0,apartment,kEP3_DiveBarIrish,142,none,no,y,purchasable venue type,,
 Bridgeport,0xF59000333BC47BD0,rabbit hole,kGraveyard,119,none,no,n,purchasable venue type,urnstone,
 Bridgeport,0xF59000345CBEA810,apartment,,146,NPC home,no,y,household lives here,,
 Bridgeport,0x6C1100337657B720,residential,,115,NPC home,no,y,household lives here,,
 Bridgeport,0xF59000345CBEA870,rabbit hole,kCommercialUndefined,54,none,no,y,untagged venue type,,
-Bridgeport,0xF59000345CBEA900,apartment,kEP3_DanceClubPool,243,none,no,n,purchasable venue type,DigitalFishTank,
+Bridgeport,0xF59000345CBEA900,apartment,kEP3_DanceClubPool,243,none,no,y,purchasable venue type,,
 Bridgeport,0xF59000345CBEAA20,community,kBigPark,54,none,no,y,purchasable venue type,,
 Bridgeport,0xF5900033F11ED270,apartment,,137,NPC home,no,y,household lives here,,
 Bridgeport,0xF59000345CBEAAC0,apartment,,78,none,no,y,tomb room or apartment shell,,H8
@@ -650,7 +650,7 @@ Bridgeport,0xF590003351D91480,rabbit hole,kMisc_NoVisitors,50,none,no,y,rabbit h
 Bridgeport,0xF59000350AF186A0,apartment,,166,NPC home,no,y,household lives here,,
 Bridgeport,0xF59000350AF186B0,apartment,,224,NPC home,no,y,household lives here,,
 Bridgeport,0x6C1100338F9DADD0,apartment,,314,NPC home,no,y,household lives here,,
-Bridgeport,0x28590035BEC1DF80,apartment,kEP3_CocktailLoungeCelebrity,539,none,no,n,purchasable venue type,DigitalFishTank,
+Bridgeport,0x28590035BEC1DF80,apartment,kEP3_CocktailLoungeCelebrity,539,none,no,y,purchasable venue type,,
 Bridgeport,0xF59000347AA52210,residential,,2,none,yes,y,,,
 Bridgeport,0x6C1100337D1DB570,residential,,60,none,yes,y,,,
 Bridgeport,0xF59000337EE2C7B0,rabbit hole,kMisc_NoVisitors,19,none,no,y,rabbit hole,,H7
@@ -692,7 +692,7 @@ AppaloosaPlains,0x08F3003CEC427890,residential,,183,NPC home,no,y,household live
 AppaloosaPlains,0x08F3003CEC4278C0,residential,,2,none,yes,y,,,
 AppaloosaPlains,0x08F3003CEC4278D0,residential,,322,NPC home,no,y,household lives here,,
 AppaloosaPlains,0x08F3003CEC4278E0,residential,,35,none,yes,y,,,
-AppaloosaPlains,0x08F3003CEC427900,residential,,362,NPC home,no,n,household lives here,MinorPetBirdLarge,
+AppaloosaPlains,0x08F3003CEC427900,residential,,362,NPC home,no,y,household lives here,,
 AppaloosaPlains,0xE898003E242E3F00,empty,kMisc_NoVisitors,0,none,no,n,no objects,no objects,
 AppaloosaPlains,0x08F3003CEC427A40,residential,,368,NPC home,no,y,household lives here,,
 AppaloosaPlains,0x08F3003CEC427A70,residential,,450,NPC home,no,y,household lives here,,

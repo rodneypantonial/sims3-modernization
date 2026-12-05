@@ -75,14 +75,14 @@ namespace Ts3Fixes
         // docs/370 §63 sub-switches (default off; each needs cloudedborn)
         static bool CbFutureReplaysOn() { return ShortcutOn("cloudedborn") && Instantiator.kCloudedFutureReplays; }
         static bool CbHorseJumpOn() { return ShortcutOn("cloudedborn") && Instantiator.kCloudedHorseJump; }
-        // vacation spawner lots: the spawners stay loaded (per-object keep), so EA's pre-spawn rolls and timers run on them as vanilla
+        // vacation spawner lots are born without their spawners; EA's pre-spawn runs per lot at page-in (CbVacationPreSpawn,
+        // random-equal: Rodney 2026-12-05, EA's own draws, not vanilla's sequence)
         static bool CbSpawnersOn() { return ShortcutOn("cloudedborn") && Instantiator.kCloudedSpawners && GameUtils.IsOnVacation(); }
 
         // docs/370 sec. 56: a kept kind = a RabbitHole or an IRoleGiver of EA's own assemblies whose class reads no other lot object
         static bool CbKeepKind(GameObject g)
         {
             if (Array.IndexOf(kCldGameplay, g.GetType().Assembly.GetName().Name) < 0) return false;
-            if (g is ObjectSpawner) return CbSpawnersOn();   // docs/370 §63: EA's vacation pre-spawn walks loaded spawners in object order
             if (!CbKeepOn() || !(g is RabbitHole || g is Sims3.Gameplay.Interfaces.IRoleGiver)) return false;
             for (Type t = g.GetType(); t != null && t != typeof(object); t = t.BaseType) if (CloudedCore.KeepNeedsOthers(t.Name)) return false;
             return true;
@@ -138,6 +138,8 @@ namespace Ts3Fixes
             Patch(typeof(InWorldSubState), "PlaceRequiredEPVenues", typeof(CbEpVenueHook), "RequiredHook", "RequiredOrig");
             Patch(typeof(InWorldSubState), "PlaceLotWizardCheck", typeof(CbEpVenueHook), "WizardHook", "WizardOrig");
             ApplyCloudedTomb();        // docs/370 §60 B2
+            ApplyCloudedWeatherStone();   // docs/370 §63
+            ApplyCloudedShell();          // docs/370 §63
             Patch(typeof(Sims3.Gameplay.Objects.Miscellaneous.TreasureChestEP10), "OnHouseholdChanged", typeof(CbChestHooks), "SelHook", "SelOrig");   // docs/370 B1 (section 48)
             Patch(typeof(Lot), "UpdateVirtualResidentialSlots", typeof(CbAptHooks), "SlotsHook", "SlotsOrig");   // docs/370 B2 (section 48)
             Patch(typeof(Lot), "AssignNPCDoors", typeof(CbAptHooks), "DoorsHook", "DoorsOrig");
@@ -227,6 +229,7 @@ namespace Ts3Fixes
             // docs/370 sec. 50: Vehicle / BikeRack / Crib replayed at page-in; vehicles read from other lots keep theirs (OwnableHold)
             CloudedCore.OwnablesLift = CbOwnablesOn();
             CloudedCore.FutureReplaysLift = CbFutureReplaysOn();   // docs/370 §63
+            CloudedCore.SmallReplaysLift = ShortcutOn("cloudedborn") && Instantiator.kCloudedSmallReplays;   // docs/370 §63
             if (CloudedCore.OwnablesLift) CldVehPicksFill(sims);
             string rl = "cloudedborn: mark replays world-builder data " + (wbKnown ? (sCbWbData == 1 ? "yes" : "none in world") : "unknown (pin kept)") + ", spawner " + (spawnerQuiet ? "quiet" : "pin kept");
             ShortcutLog(rl);
@@ -262,7 +265,7 @@ namespace Ts3Fixes
                     // docs/370 sec. 56 kCloudedKeepObjects: a lot pinned only by kept kinds is born with them loaded. Sims on or bound
                     // for it page it in (SimRefers / SimsOn), never de-simmed: the desim lift is dropped for these lots.
                     List<ObjectGuid> cloudIds = null;
-                    if (r == CloudedCore.kPinned && hbUnit == 0 && (CbKeepOn() || CbSpawnersOn()))
+                    if (r == CloudedCore.kPinned && hbUnit == 0 && CbKeepOn())
                     {
                         cloudIds = CbKeepCloud(lot, wbKnown, spawnerQuiet);
                         if (cloudIds != null)
@@ -300,6 +303,7 @@ namespace Ts3Fixes
                     uint rowFlags = (vacant ? 2u : 0u) | wbFlag | ((uint)venueType << CloudedCore.kFlagVenueShift)
                         | (cloudIds != null ? CloudedCore.kFlagKeeps : 0u) | (pxRec != 0 ? CloudedReaderProxyCore.kFlagProxy | pxRec : 0u);   // §56 keeps, §52 proxy record (§55 layout)
                     uint rowExt = CwtRow(future, lot.LotId);   // docs/370 §55: lever 3c bits ride in the ext word
+                    if (!CbShellExt(lot, ref rowExt)) { CbDiag("cloudedborn: penthouse lot=0x" + lot.LotId.ToString("X16") + " kept (no ext room for the shell record)"); continue; }   // §63
                     if (hbUnit > 0) { HbDefer(hbUnit, lot, st, rowFlags, rowExt); continue; }   // marked after the loop, only whole units
                     if (CloudedNative.Mark(1, Lo(lot.LotId), Hi(lot.LotId), (uint)st.Count, st.Census, st.Worth, rowFlags) > 0)
                     {

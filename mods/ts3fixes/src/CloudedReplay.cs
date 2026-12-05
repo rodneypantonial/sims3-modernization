@@ -206,6 +206,10 @@ namespace Ts3Fixes
                 if (CloudedCore.WorldStartLinkDue(CbHorseJumpOn(), GameStates.IsNewGame, flags)) CbLinkHorseJumps(lot);   // §63: save loads too
                 step = "future";
                 if (CloudedCore.FutureReplaysLift) CbFutureReplay(lot);
+                step = "small replays";
+                if (CloudedCore.SmallReplaysLift) CbSmallReplay(lot);
+                step = "vacation pre-spawn";
+                if (CbSpawnersOn() && (flags & CloudedCore.kFlagPaged) == 0) CbVacationPreSpawn(lot);   // §63: born rows only, not re-cloud rows
                 // docs/370 §47 BuffetTable.PostLoadFixup runs once, inside CbReplayEpB (§48)
                 step = "EP-B fixups";
                 CbReplayEpB(lot);
@@ -224,6 +228,50 @@ namespace Ts3Fixes
             if (lot.GetObjects<Sims3.Gameplay.Objects.TubeElevator>().Length > 0) Sims3.Gameplay.Objects.TubeElevator.UpdateTubeElevatorsOnLot(lot);
             foreach (Sims3.Gameplay.Objects.Electronics.HoloGraphicPlantObject p in lot.GetObjects<Sims3.Gameplay.Objects.Electronics.HoloGraphicPlantObject>())
                 if (p != null && !p.HasBeenDestroyed) p.OnLoadFixup();
+        }
+
+        // docs/370 §63 kCloudedSmallReplays: the per-object bodies of three world-start statics, on this lot's objects only.
+        // DigitalFishTank.OnPostLoad (not in edit-in-game) -> each tank's PostLoadFixup (its own items); ClothingPedestal.PostLoadFixup
+        // -> public OnLoadFixup (its own outfits); MinorPetBirdLarge.PostWorldInit -> ResetFromFlying (ResetException swallowed as EA).
+        // No body reads another lot's objects [verified, decompiled 1.67]; page-in time gives vanilla's result [inferred, idempotent].
+        static void CbSmallReplay(Lot lot)
+        {
+            if (!Sims3.SimIFace.Environment.HasEditInGameModeSwitch)
+            {
+                MethodInfo fix = typeof(Sims3.Gameplay.Objects.Decorations.DigitalFishTank).GetMethod("PostLoadFixup", kCbAny, null, Type.EmptyTypes, null);
+                foreach (Sims3.Gameplay.Objects.Decorations.DigitalFishTank t in lot.GetObjects<Sims3.Gameplay.Objects.Decorations.DigitalFishTank>())
+                    if (t != null && fix != null) ((Sims3.Gameplay.Utilities.AlarmTimerCallback)Bind(typeof(Sims3.Gameplay.Utilities.AlarmTimerCallback), t, fix))();   // void() delegate type   // a delegate, not Invoke: a same-named method is swapped elsewhere (swapinvoke)
+            }
+            foreach (Sims3.Gameplay.Objects.Miscellaneous.Shopping.ClothingPedestal p in lot.GetObjects<Sims3.Gameplay.Objects.Miscellaneous.Shopping.ClothingPedestal>())
+                if (p != null) p.OnLoadFixup();
+            MethodInfo land = typeof(Sims3.Gameplay.Objects.MinorPets.MinorPetBirdLarge).GetMethod("ResetFromFlying", kCbAny, null, Type.EmptyTypes, null);
+            foreach (Sims3.Gameplay.Objects.MinorPets.MinorPetBirdLarge b in lot.GetObjects<Sims3.Gameplay.Objects.MinorPets.MinorPetBirdLarge>())
+            {
+                if (b == null || land == null) continue;
+                try { land.Invoke(b, null); }
+                catch (TargetInvocationException x) { if (!(x.InnerException is ResetException)) throw; }
+            }
+        }
+
+        // docs/370 §63 (kCloudedSpawners, random-equal by Rodney's call 2026-12-05): EA's ObjectSpawner.PostWorldInit body for this
+        // lot's spawners: up to kInitialVacationRolls spawn attempts below MaxSpawnCapacity, then the spawn alarm. EA's own draws at
+        // page-in time, not vanilla's sequence. The spawner's OnStartup skips its alarm during the arrival session; a later session
+        // already set it (UpdateSpawnAlarm removes it first). Vacation lots are never household lots (rules 3-5).
+        static void CbVacationPreSpawn(Lot lot)
+        {
+            Type t = typeof(ObjectSpawner);
+            FieldInfo set = t.GetField("mObjectSet", kCbAny), rolls = t.GetField("kInitialVacationRolls", kCbAny);
+            MethodInfo alarm = t.GetMethod("UpdateSpawnAlarm", kCbAny, null, Type.EmptyTypes, null);
+            int n = rolls != null ? (int)rolls.GetValue(null) : 2, done = 0;
+            foreach (ObjectSpawner s in lot.GetObjects<ObjectSpawner>())
+            {
+                if (s == null || s.HasBeenDestroyed || s.TuningObjectSpawner == null) continue;
+                System.Collections.ICollection c = set.GetValue(s) as System.Collections.ICollection;
+                for (int j = 0; j < n && c != null && c.Count < s.TuningObjectSpawner.MaxSpawnCapacity; j++) s.ForceAnUnscheduledSpawnAttempt();
+                alarm.Invoke(s, null);
+                done++;
+            }
+            if (done > 0) DiagLine("cloudedborn: vacation pre-spawn lot=0x" + lot.LotId.ToString("X16") + " spawners=" + done);
         }
 
         // EA's CheckForConnectingJumps loop for each jump of the lot, in lot order (first previous and first next match win)

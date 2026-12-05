@@ -58,6 +58,11 @@ static class CloudedCensusTest
         Check(C(new[] { EA("TimePortal") }).Pins && C(new[] { EA("ClothingPedestal") }).Pins, "future replays on: time portal, clothing pedestal still pin");
         CloudedCore.FutureReplaysLift = false;
         // §63 kCloudedHorseJump: the link runs on a new game always; on a save load only with the switch and only for a born row
+        Check(!CloudedCore.PinLifted("DigitalFishTank", true, true), "small replays off: fish tank pins");
+        CloudedCore.SmallReplaysLift = true;
+        Check(CloudedCore.PinLifted("DigitalFishTank", true, true) && CloudedCore.PinLifted("ClothingPedestal", true, true) && CloudedCore.PinLifted("MinorPetBirdLarge", true, true) && !CloudedCore.PinLifted("TimePortal", true, true), "small replays on: three lifted, time portal not");
+        CloudedCore.SmallReplaysLift = false;
+        Check(CloudedCore.ShellExtFits(0) && !CloudedCore.ShellExtFits(0x10) && CloudedCore.ShellPenthouse(CloudedCore.kExtPenthouse) && !CloudedCore.ShellPenthouse(CloudedCore.kExtPenthouse | 0x10) && !CloudedCore.ShellPenthouse(~0u) && !CloudedCore.ShellPenthouse(0), "shell record: bit 8 only on rows without the lever 3c record");
         Check(CloudedCore.WorldStartLinkDue(false, true, 0) && !CloudedCore.WorldStartLinkDue(false, false, 0), "horse jump off: new game only");
         Check(CloudedCore.WorldStartLinkDue(true, false, 0) && !CloudedCore.WorldStartLinkDue(true, false, CloudedCore.kFlagPaged), "horse jump on: born row linked on a save load, re-cloud row not");
         // §63 Piano: off a community lot no role-giver pin (EA's RoleManagerTask skips it); on one the key is "role giver" (proxy serves it)

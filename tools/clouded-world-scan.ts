@@ -10,7 +10,7 @@
 //        [--apartments]   (needs --desim: apartment lots lose rule 16 and the apartment pins, docs/370 §48)
 //        [--ownables]   (kCloudedOwnables: Vehicle / BikeRack / Crib replayed at page-in, docs/370 §50)
 //        [--reader-proxy]   (kCloudedReaderProxy: served reader pins no longer hold the lot, docs/370 §52)
-//        [--future-replays] [--spawners]   (kCloudedFutureReplays / kCloudedSpawners, docs/370 §63)
+//        [--future-replays] [--spawners] [--small-replays]   (kCloudedFutureReplays / kCloudedSpawners / kCloudedSmallReplays, docs/370 §63)
 //   node tools/clouded-world-scan.ts --self-check        synthetic fixtures, no game data
 //
 // Formats [verified on file 2026-12-05, Sunset Valley + 13 other worlds; Atlas docs/063 for the object list]:
@@ -226,14 +226,15 @@ export const APT_PINS = ['TombRoomMarker', 'PublicRoomMarker', 'ElevatorInterior
 export const aptLifted = (kind: string) => DS.desim && DS.apt && kind === 'apartment';
 const dropApt = (kind: string, pins: string[]) => aptLifted(kind) ? pins.filter(p => !APT_PINS.includes(p)) : pins;
 // docs/370 §63: --future-replays (kCloudedFutureReplays: TubeElevator / HoloGraphicPlantObject replayed at page-in), --spawners
-// (kCloudedSpawners: vacation spawners kept loaded on a born lot, the lot is born). CUR.community = the lot being scanned is a
+// (kCloudedSpawners: vacation spawner lots born, EA's pre-spawn redone at page-in, random-equal). CUR.community = the lot being scanned is a
 // community lot: EA's RoleManagerTask skips role givers elsewhere (CloudedCore.ClassifyHooks community argument, §48).
-export const FR = { on: false }, SP = { on: false }, CUR = { community: true };
+export const FR = { on: false }, SP = { on: false }, SR = { on: false }, CUR = { community: true };
 export const ROLE_GIVER_CLASSES = ['Piano', 'ShoppingRegister', 'BaristaBar', 'ShowStage', 'FutureFoodSynthesizer', 'StylingStation', 'TattooChair', 'KissingBooth'];
 export function pinLifted(key: string, wbKnown: boolean, spawnerQuiet: boolean) {
   if (HB.on && (key === 'Houseboat' || key === 'Gangway')) return true;
   if (FR.on && (key === 'TubeElevator' || key === 'HoloGraphicPlantObject')) return true;
   if (SP.on && key === 'ObjectSpawner') return true;
+  if (SR.on && ['DigitalFishTank', 'ClothingPedestal', 'MinorPetBirdLarge'].includes(key)) return true;   // §63 kCloudedSmallReplays
   if (['HorseJump', 'Potion', 'SculptingStation', 'SlidingBookcase'].includes(key)) return true;   // CloudedCore.PinLifted: always replayed (§41.8, §60)
   if (OWN.on && OWNABLES.includes(key)) return true;
   return key === 'world builder data' ? wbKnown : ['Counter', 'Bed', 'TV', 'ParkingSpace', 'MooringPost', 'Mailbox', 'IPartOfCookingProcess', 'IDataDrivenObject', 'IArtPedestal',
@@ -351,7 +352,7 @@ export type Tuning = { commercial: string[]; residential: string[] };
 const last = (c: string) => c.split(/[.+]/).pop()!;
 
 // worldTypes = lever 3 (kCloudedWorldTypes, CloudedWorldTypesCore.cs, docs/370 §45): rule 12 only for residential future lots,
-// ObjectSpawner quiet on future worlds, cause-effect spawners and time statues pin there; vacation keeps the spawner pin
+// ObjectSpawner quiet on future worlds, cause-effect spawners and time statues pin there; vacation keeps the spawner pin unless --spawners
 export function scanWorld(file: string, product: Map<bigint, string>, h: Hierarchy, seen: Set<string>, script: Script | null, tn: Tuning, ht?: HookTables, worldTypes = false, lever3b = false, desim = false): LotRow[] {
   const w = readFileSync(file), e = readIndex(w), name = basename(file);
   const body = (x: Entry) => unpack(w.subarray(x.offset, x.offset + x.fileSize), x);
@@ -558,6 +559,7 @@ export function selfCheck() {
   assert.equal(pinLifted('HorseJump', false, false), true); assert.equal(pinLifted('TubeElevator', true, true), false);
   FR.on = true; assert.equal(pinLifted('TubeElevator', true, true), true); assert.equal(pinLifted('HoloGraphicPlantObject', true, true), true); FR.on = false;
   assert.equal(pinLifted('ObjectSpawner', true, false), false); SP.on = true; assert.equal(pinLifted('ObjectSpawner', true, false), true); SP.on = false;
+  assert.equal(pinLifted('DigitalFishTank', true, false), false); SR.on = true; assert.equal(pinLifted('MinorPetBirdLarge', true, false), true); SR.on = false;
   CUR.community = false; assert.equal(pinOf(h, 'Sims3.Gameplay.Objects.A.Barista', true, true), null); CUR.community = true;
   assert.equal(pinLifted('Crib', true, true), false); OWN.on = true;
   assert.equal(pinLifted('Crib', true, true), true); assert.equal(pinLifted('Vehicle', true, true), true); assert.equal(pinLifted('BuildableShell', true, true), false); OWN.on = false;
@@ -619,9 +621,9 @@ export function calibrate(rows: LotRow[], logs: string[], outFile?: string) {
 // ---- main ---------------------------------------------------------------------------------------------------------
 if (import.meta.main) {
   const { values: a } = parseArgs({ options: { 'self-check': { type: 'boolean' }, game: { type: 'string' }, decomp: { type: 'string' }, seen: { type: 'string' },
-    out: { type: 'string' }, houseboats: { type: 'boolean' }, worlds: { type: 'string' }, atlas: { type: 'string' }, logs: { type: 'string' }, 'cal-out': { type: 'string' }, 'hooks-out': { type: 'string' }, 'disagree-out': { type: 'string' }, ownables: { type: 'boolean' }, 'world-types': { type: 'boolean' }, lever3b: { type: 'boolean' }, desim: { type: 'boolean' }, apartments: { type: 'boolean' }, 'reader-proxy': { type: 'boolean' }, 'future-replays': { type: 'boolean' }, spawners: { type: 'boolean' } } });
+    out: { type: 'string' }, houseboats: { type: 'boolean' }, worlds: { type: 'string' }, atlas: { type: 'string' }, logs: { type: 'string' }, 'cal-out': { type: 'string' }, 'hooks-out': { type: 'string' }, 'disagree-out': { type: 'string' }, ownables: { type: 'boolean' }, 'world-types': { type: 'boolean' }, lever3b: { type: 'boolean' }, desim: { type: 'boolean' }, apartments: { type: 'boolean' }, 'reader-proxy': { type: 'boolean' }, 'future-replays': { type: 'boolean' }, spawners: { type: 'boolean' }, 'small-replays': { type: 'boolean' } } });
   if (a['self-check']) { selfCheck(); process.exit(0); }
-  HB.on = !!a.houseboats; OWN.on = !!a.ownables; FR.on = !!a['future-replays']; SP.on = !!a.spawners; RP.on = !!a['reader-proxy']; DS.desim = !!a.desim; DS.apt = !!a.apartments;
+  HB.on = !!a.houseboats; OWN.on = !!a.ownables; FR.on = !!a['future-replays']; SP.on = !!a.spawners; SR.on = !!a['small-replays']; RP.on = !!a['reader-proxy']; DS.desim = !!a.desim; DS.apt = !!a.apartments;
   if (DS.apt && !DS.desim) throw new Error('--apartments needs --desim');
   const game = a.game ?? 'C:/Program Files (x86)/Steam/steamapps/common/The Sims 3';
   const decomp = a.decomp ?? join(ROOT, 'game-copy/decompiled');

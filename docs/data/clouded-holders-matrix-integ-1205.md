@@ -9,21 +9,21 @@ the world files list NPC households only, so every occupied lot is an NPC home; 
 
 | world | lots | born today | born all levers | still held | NPC homes | held by pins |
 |---|---:|---:|---:|---:|---:|---:|
-| AppaloosaPlains | 69 | 17 | 56 | 13 | 23 | 1 |
-| Bridgeport | 82 | 12 | 70 | 12 | 31 | 3 |
+| AppaloosaPlains | 69 | 17 | 57 | 12 | 23 | 0 |
+| Bridgeport | 82 | 12 | 73 | 9 | 31 | 0 |
 | China | 54 | 21 | 46 | 8 | 13 | 0 |
 | Egypt | 51 | 12 | 32 | 19 | 16 | 0 |
 | France | 60 | 30 | 52 | 8 | 16 | 0 |
 | GPE8_Future | 31 | 0 | 25 | 6 | 7 | 0 |
 | IslaParadiso | 119 | 40 | 109 | 10 | 27 | 0 |
 | Moonlight Falls | 83 | 22 | 69 | 14 | 23 | 0 |
-| Oasis Landing | 65 | 0 | 61 | 4 | 21 | 1 |
+| Oasis Landing | 65 | 0 | 62 | 3 | 21 | 0 |
 | SWE7UniversityTest | 19 | 0 | 7 | 12 | 0 | 0 |
 | Sims University | 56 | 12 | 56 | 0 | 20 | 0 |
 | Starlight Shores | 73 | 13 | 66 | 7 | 28 | 0 |
 | Sunset Valley | 92 | 22 | 61 | 31 | 38 | 0 |
 | Twinbrook | 83 | 21 | 75 | 8 | 30 | 0 |
-| **total** | 937 | 222 | 785 | 152 | 293 | |
+| **total** | 937 | 222 | 790 | 147 | 293 | |
 
 Born today counts only `yes`; `venue?` (venue purchasable flag unknown) lots are not counted as born.
 
@@ -64,23 +64,17 @@ Born today counts only `yes`; `venue?` (venue purchasable flag unknown) lots are
 | 4 | venue type not decoded in this record version | - | 27 | 27 | lever 1 (venues, §43) once the type is read | Sunset Valley 27 |
 | 5 | object list not decoded (tool gap) | - | 11 | 11 | **NO OWNER** (scan tool gap) | SWE7UniversityTest 11 |
 | 6 | purchasable venue type (rule 14) | - | 3 | 3 | lever 1 (venues, §43) | IslaParadiso 3 |
-| 7 | class DigitalFishTank | ? | 3 | 3 | **NO OWNER**  | Bridgeport 3 |
-| 8 | time portal | H8 | 2 | 2 | **NO OWNER**  | GPE8_Future 1, Oasis Landing 1 |
-| 9 | lot type not decoded (tool gap) | - | 1 | 1 | **NO OWNER** (scan tool gap) | Egypt 1 |
-| 10 | time statue (future worlds) | H8 | 1 | 1 | **NO OWNER**  | Oasis Landing 1 |
-| 11 | pin class ClothingPedestal | H3 | 1 | 1 | **NO OWNER**  | Oasis Landing 1 |
-| 12 | class MinorPetBirdLarge | ? | 1 | 1 | **NO OWNER**  | AppaloosaPlains 1 |
+| 7 | time portal | H8 | 2 | 2 | **NO OWNER**  | GPE8_Future 1, Oasis Landing 1 |
+| 8 | lot type not decoded (tool gap) | - | 1 | 1 | **NO OWNER** (scan tool gap) | Egypt 1 |
+| 9 | time statue (future worlds) | H8 | 1 | 1 | **NO OWNER**  | Oasis Landing 1 |
 
 ## Families with no owner yet (after all levers)
 
 - **tomb room / apartment shell (rule 15)** (H8): 33 lots, 33 sole
 - **object list not decoded (tool gap)** (-): 11 lots, 11 sole (scan tool gap)
-- **class DigitalFishTank** (?): 3 lots, 3 sole
 - **time portal** (H8): 2 lots, 2 sole
 - **lot type not decoded (tool gap)** (-): 1 lots, 1 sole (scan tool gap)
 - **time statue (future worlds)** (H8): 1 lots, 1 sole
-- **pin class ClothingPedestal** (H3): 1 lots, 1 sole
-- **class MinorPetBirdLarge** (?): 1 lots, 1 sole
 
 ## Planned owners (not built)
 
