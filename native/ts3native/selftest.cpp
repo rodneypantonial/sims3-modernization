@@ -7296,6 +7296,12 @@ static void TestSteerRO() {
         memset((void*)&k.srrMode, 0, offsetof(Ts3nCounters, srrMaxUs) + 4 - offsetof(Ts3nCounters, srrMode));  // v175 only (v176+ follow it)
         int runs = 0;
         g_srPhase = 0;
+        {  // warm-up: the first SwitchToThread of the process can take > 1 ms (3.4 ms measured 2026-12-05), past SrRetry's
+           // 1 ms rerun budget, so the first exact assert below flaked by binary layout; run one call, then reset the rows
+            int rr = 0;
+            SrRetry(SR_FB_TRY, [&]() { return ++rr == 1 ? SR_FB_TRY : SR_OK; });
+            memset((void*)&k.srrMode, 0, offsetof(Ts3nCounters, srrMaxUs) + 4 - offsetof(Ts3nCounters, srrMode));
+        }
         assert(SrRetry(SR_FB_TRY, [&]() { return ++runs == 1 ? SR_FB_TRY : SR_OK; }) == SR_OK && runs == 2 && k.srrN[0] == 1 &&
                k.srrOk[0] == 1 && k.srrFb[0] == 0);
         runs = 0, g_srPhase = 1;
