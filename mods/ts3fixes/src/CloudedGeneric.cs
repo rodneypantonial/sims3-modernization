@@ -199,7 +199,7 @@ namespace Ts3Fixes
             return sGnStatics.TryGetValue(g.ObjectId.Value, out r) ? r : null;
         }
         // 1 = class init ran (or no static constructor: nothing to run), 0 = never ran, -1 = unknown. Mono's own state:
-        // Type.TypeHandle.Value = MonoType* [inferred I-671-3] -> MonoClass* -> runtime info -> vtable initialized bit
+        // Type.TypeHandle.Value = MonoType* [verified I-671-3: 0xE7AB60 -> 0xE70D50] -> MonoClass* -> runtime info -> vtable initialized bit
         // (CloudedCore.MonoClassInit, offsets from native satb.cpp, verified there for this Mono build).
         static int GnClassInit(Type t)
         {
