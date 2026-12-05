@@ -130,6 +130,7 @@ namespace Ts3Fixes
             Patch(typeof(InWorldSubState), "PlaceRequiredEPVenues", typeof(CbEpVenueHook), "RequiredHook", "RequiredOrig");
             Patch(typeof(InWorldSubState), "PlaceLotWizardCheck", typeof(CbEpVenueHook), "WizardHook", "WizardOrig");
             ApplyCloudedTomb();        // docs/370 §47 B2
+            ApplyCloudedAdvKeys();     // docs/370 §59.4 (CloudedSpecial.cs): pre-hooks on EA's AdventureKeys readers, inert without kFlagAdvKeys rows
             Patch(typeof(Sims3.Gameplay.Objects.Miscellaneous.TreasureChestEP10), "OnHouseholdChanged", typeof(CbChestHooks), "SelHook", "SelOrig");   // docs/370 B1 (section 48)
             Patch(typeof(Lot), "UpdateVirtualResidentialSlots", typeof(CbAptHooks), "SlotsHook", "SlotsOrig");   // docs/370 B2 (section 48)
             Patch(typeof(Lot), "AssignNPCDoors", typeof(CbAptHooks), "DoorsHook", "DoorsOrig");
@@ -290,7 +291,8 @@ namespace Ts3Fixes
                     // recorded without the random fruit (docs/370 §16): the check compares what every vanilla load gives
                     CbLotState st = CbState(lot, lot.LotId);
                     uint rowFlags = (vacant ? 2u : 0u) | wbFlag | ((uint)venueType << CloudedCore.kFlagVenueShift)
-                        | (cloudIds != null ? CloudedCore.kFlagKeeps : 0u) | (pxRec != 0 ? CloudedReaderProxyCore.kFlagProxy | pxRec : 0u);   // §56 keeps, §52 proxy record (§55 layout)
+                        | (cloudIds != null ? CloudedCore.kFlagKeeps : 0u) | (pxRec != 0 ? CloudedReaderProxyCore.kFlagProxy | pxRec : 0u)   // §56 keeps, §52 proxy record (§55 layout)
+                        | (sSpKeyLots.ContainsKey(lot.LotId) ? CloudedCore.kFlagAdvKeys : 0u);   // §59.4 adventure-key tomb lot
                     uint rowExt = CwtRow(future, lot.LotId);   // docs/370 §55: lever 3c bits ride in the ext word
                     if (hbUnit > 0) { HbDefer(hbUnit, lot, st, rowFlags, rowExt); continue; }   // marked after the loop, only whole units
                     if (CloudedNative.Mark(1, Lo(lot.LotId), Hi(lot.LotId), (uint)st.Count, st.Census, st.Worth, rowFlags) > 0)

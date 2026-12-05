@@ -1,25 +1,41 @@
-# Handoff: special lot kinds (2026-12-05)
+# Handoff: special lot kinds (2026-12-05, second agent)
 
 Branch `gaps/lots-special-1205` (worktree `.claude/worktrees/lots-special-1205`, game-copy junction made), base
-`gaps/clouded-integ-1205` at 45a1ffb20. Design and holder table: docs/370 §59; ledger I-660-S01..S04.
+`gaps/clouded-integ-1205` at 45a1ffb20. Design: docs/370 §59 (holders) and §59.4 (adventure keys); ledger I-660-S01..S06.
 
-Done: code (`CloudedSpecial.cs`, `CloudedCore` §59 block, one-line hooks in `CloudedBorn.cs` mark + live scan,
-`CloudedCensus.cs` hold + cache ctx, `CloudedReplay.cs` replay), 4 switches in `Instantiator.cs`, `cloudedcensus` selftest
-(mutations 53/53), scan flags `--tombs --festivals` + self-check. `build-fixes` rc 0. No native change needed.
+Done:
+- §59 code (first agent): `CloudedSpecial.cs`, 4 switches, `cloudedcensus` checks, scan flags `--tombs --festivals`.
+- §59.4 (this agent): `kCloudedTombKeys` (default off, needs kCloudedTombs). Mark: an adventure-key object no longer holds its tomb
+  lot, row bit `CloudedCore.kFlagAdvKeys` (= §55 spare bit 23). Live: due on the first fill pass (`kind=advkey`). Pre-hooks
+  `CbAdvKeyHooks` on Opportunity.get_MapTagTarget / Cleanup / CheckRequirement, OpportunityManager.SetupOneListener /
+  SetupObjectsPostAcceptance / SetupObjectsPreAcceptance, TombRoomManager.GetTombMarkerLotId. Page-in replay reruns EA's
+  `LoadAdventureKeys` for a lot with data keys (world-builder flag, not Isla Paradiso). `Fixes.CloudedAdvKeysDrop(lot)` for re-cloud.
+- Treasure-roll pin kept; the mark logs `cloudedborn: tomb treasure roll pin lot=... reason=...` once per lot.
+- The 5 switches were missing from build-fixes.ts TUNING_XML (now added); build-fixes.ts got `--name <n>` (a long `--on` list
+  exceeded MAX_PATH). Build `build/ts3fixes.clouded-special-1205.package`: kCloudedBorn, Vacant, Venues, Houseboats, WorldTypes,
+  DesimStub, Ownables, ReaderProxy, RabbitHoleHold, CatchUp, Tombs, TombKeys, Festivals, DiveSites, Beaches = True (15 read back
+  in the package XML). No kCloudedCreateDetect in this base. No native change.
+
+For the re-cloud merge: call `Fixes.CloudedAdvKeysDrop(lot)` in the page-out path before the objects go (next to `CiRelease`,
+§58.3). Bit 23 of the row flags is now taken: another branch that claims `kFlagSpare` / `CL_SPARE` conflicts.
 
 Next (in order):
-1. Build `ts3fixes.clouded-special-1205`: `node tools/setup/build-fixes.ts --tag clouded-special-1205 --on kCloudedBorn,kCloudedVacant,
-   kCloudedVenues,kCloudedHouseboats,kCloudedWorldTypes,kCloudedDesimStub,kCloudedOwnables,kCloudedReaderProxy,kCloudedCatchUp,
-   kCloudedTombs,kCloudedFestivals,kCloudedDiveSites,kCloudedBeaches` (+ kCloudedRabbitHoleHold / kCloudedCreateDetect if the
-   integ build has them); read back the tunings, register in builds.json (`node tools/builds.ts`), pair with the integ native.
-2. Queue `tools/harness/queues/clouded-special-1205.json` (collect-all, stopQueueOnFail false), repros from `clouded-born-ip` /
-   `clouded-epa-mf` steps: (a) IP: dive lot + beach lot born, page-in, round trip, a household Sim scuba-dives / swims there after
-   page-in (logRequire `cloudedborn: special due lot=.* kind=(dive|beach)` only with the switches off; with them on: no due line,
-   lot left out until the dive); (b) Egypt via `travel_vacation {world: egypt}`: tomb lots born (`refused ... adventure key` /
-   `tomb treasure roll` lines name the held ones), explore a tomb, re-cloud is not on this line: save + reload, state equal;
-   (c) festival: no shipped world file has a festival lot, so B4's placement (Seasons new game) makes one; check `kind=festival`
-   due line and `UpdateSeason` replay without a throw. Read-back of the four switches in `ts3fixes: settings on:`; scriptErrorsMax 0.
-   Dry-run + `chain.ts` preflight; do not arm.
-3. `node tools/selftest-all.ts` 0 FAIL (run before step 1's commit); native selftest only if a native change is made.
-Open for Rodney: tomb lots with adventure keys stay pinned until an on-demand page-in hook on the opportunity sites exists (needs
-`kCloudedStableIds`); treasure-roll tomb lots stay pinned unless random-equal rolls are accepted (same call as B1).
+1. Queue `tools/harness/queues/clouded-special-1205.json` (collect-all, `stopQueueOnFail: false`, NOT ARMED), model on
+   `clouded-proxy-1205.json` (read-backs, regexCases) and the `clouded-born-ip` / `clouded-epa-mf` repro steps in repros.json:
+   (a) IP: dive lot + beach lot born, page-in, round trip, a household Sim scuba-dives / swims there after page-in;
+   (b) Egypt via `travel_vacation {world: egypt}`: tomb lots born (`special due ... kind=advkey`, `adventure keys lot=... rebuilt=`),
+       explore a tomb, accept an adventure opportunity that asks for a key on a born tomb lot -> `adventure key ask site=` -> the
+       opportunity works (map tag / listener set); count `keys-ready=no` lines (I-660-S05: 0 asks before the replay = exact in
+       practice); save + reload, state equal; `tomb treasure roll pin` lines name the held lots;
+   (c) festival: Seasons new game, B4 placement makes one; `kind=festival` due line, `UpdateSeason` replay without a throw.
+   Read-back `ts3fixes: settings on:` for the 5 new switches (regexCases with match/noMatch), `scriptErrorsMax: 0`, household
+   untouched check. Dry-run + `chain.ts` preflight; do not arm.
+2. Register the build: `node tools/builds.ts add build/ts3fixes.clouded-special-1205.package --name ts3fixes.clouded-special-1205
+   --kind ts3fixes --sha256 <sha> --commit <head>`; pair with the integ native.
+3. `tools/clouded-holders-matrix.ts`: add the §59.4 flag (adventure key served under kCloudedTombKeys) if the matrix knows
+   §59 flags, regenerate CSV/md, report lots gained per world (offline scan cannot see adventure keys: upper bound, I-660-S01).
+4. `node tools/selftest-all.ts` 0 FAIL (an `offload3-closure` timeout: rerun it alone).
+
+Open for Rodney: treasure-roll tomb lots stay pinned unless random-equal rolls are accepted (same call as B1). Exact adventure keys
+before the replay need the mark's key -> guid list carried to the born game (native row sidecar); build only if the Egypt job shows
+asks before the replay.

@@ -68,6 +68,11 @@ static class CloudedCensusTest
             CloudedCore.SpecialLift = CloudedCore.kSpTombs;
             Check(CloudedCore.SpecialHold(true, true, false, false) == "adventure key" && CloudedCore.SpecialHold(true, false, true, false) == "tomb treasure roll", "§59 tombs on: adventure key and treasure roll hold");
             Check(CloudedCore.SpecialHold(true, false, false, false) == null && CloudedCore.SpecialHold(false, true, true, false) == null, "§59 tombs on: plain tomb object and non-tomb lot free");
+            CloudedCore.SpecialLift = CloudedCore.kSpTombs | CloudedCore.kSpTombKeys;
+            Check(CloudedCore.SpecialHold(true, true, false, false) == null && CloudedCore.SpecialHold(true, true, true, false) == "tomb treasure roll", "§59.4 tomb keys on: adventure key served, treasure roll still holds");
+            Check(CloudedCore.SpecialHold(true, true, false, true) == "named warp", "§59.4 tomb keys on: named warp still holds");
+            Check(CloudedCore.AdvKeysDue(CloudedCore.kFlagAdvKeys | CloudedCore.kFlagVacant) && !CloudedCore.AdvKeysDue(CloudedCore.kFlagVacant | CloudedCore.kFlagVenueMask | CloudedCore.kFlagProxyWEnd), "§59.4 adv-key row due; other row bits not");
+            Check((CloudedCore.kFlagAdvKeys & (CloudedCore.kFlagVenueMask | CloudedCore.kFlagProxyWEnd | CloudedCore.kFlagProxyWStart | CloudedCore.kFlagProxyKinds | 0x3Fu)) == 0, "§59.4 adv-key bit disjoint from the §55 layout");
             CloudedCore.SpecialLift = 0;
             int all = CloudedCore.kSpTombs | CloudedCore.kSpFestivals | CloudedCore.kSpDive | CloudedCore.kSpBeach;
             Check(CloudedCore.SpecialDue(all, true, false, false, false) && CloudedCore.SpecialDue(0, false, true, false, false) && CloudedCore.SpecialDue(0, false, false, true, false), "§59 due: festival always; dive / beach with switch off");

@@ -2464,3 +2464,37 @@ adventure keys or treasure components, so these are upper bounds [I-660-S01]. Re
 urnstone 6, role giver 3.
 
 Selftest `cloudedcensus`: 16 new checks, mutations 53/53 (10 new). Scan self-check covers `--tombs` / `--festivals`.
+
+### 59.4 Adventure keys on demand (`kCloudedTombKeys`, 2026-12-05, static, built, not run)
+
+New switch `kCloudedTombKeys` (default off, needs `kCloudedTombs`): an object listed in `AdventureComponent.AdventureKeys` at the
+mark no longer holds its tomb lot. The row gets `kFlagAdvKeys` (§55 spare bit 23; native keeps it as `CL_SPARE`).
+
+- **Readers hooked** (pre-hooks, `CloudedSpecial.cs` `CbAdvKeyHooks`, inert without such rows) [verified, decompiled 1.67]: the seven
+  EA methods that hold the nine reads: `Opportunity.MapTagTarget` getter (`:871`), `Opportunity.Cleanup` (`:1974`),
+  `Opportunity.CheckRequirement` (`:3392`), `OpportunityManager.SetupOneListener` (`:3786`, `:3857`),
+  `SetupObjectsPostAcceptance` (`:5021`), `SetupObjectsPreAcceptance` (`:5136`, `:5217`, `:5301`), `TombRoomManager.GetTombMarkerLotId`
+  (`:1409`). Each pages every born `kFlagAdvKeys` row in (bounded by those rows, one native load each, counter [1956]) and logs
+  `cloudedborn: adventure key ask site=<s> lot=<id> pagein=ok keys-ready=no`. No Sim waits and none is touched (the page-in is
+  synchronous); household, selected and unknown Sims are not read.
+- **Due at once:** a `kFlagAdvKeys` row is due on the first fill pass whatever the switches say now (`AdvKeysDue`, line
+  `special due ... kind=advkey`). The key reaches `AdventureKeys` only with the page-in replay a few passes later.
+- **Key replay (gap found, any born lot):** EA's world start with world-builder data (not Isla Paradiso) runs
+  `AdventureComponent.LoadAdventureKeys`, which rebuilds the table over every object and moves the data keys (treasure, tomb object,
+  room marker names) onto `AdventureComponent` [verified]. A born lot's objects missed that pass and the §27 replay did not run it, so
+  a born lot with data keys never got them into the table. Page-in now runs EA's own `LoadAdventureKeys` again when the row has the
+  world-builder flag (`CbAdvKeysReplay`, line `cloudedborn: adventure keys lot=... rebuilt=yes keys a->b`); without the flag the
+  objects' own startup adds the keys (EA's `OnStartup` / `AddInteractions`).
+- **Re-cloud (not on this branch):** `Fixes.CloudedAdvKeysDrop(lot)` drops every entry whose object is on the lot; call it before the
+  page-out destroys the objects. Ids come back as world-file ids (§58.1), the objects' startup re-adds the keys at the next page-in.
+  For the re-cloud merge: wire it into the page-out path next to `CiRelease` (§58.3; `AdventureKeys` is a by-id holder).
+- **Not exact yet [I-660-S05]:** a reader that runs between world load and the lot's replay (an adventure opportunity carried over
+  travel sets its listeners up at load; a map tag refresh in the first seconds) sees no key, where vanilla has one. The page-in on
+  demand cannot hand the key over in the same call: the key comes from the world-builder data replay, which waits for script init.
+  The queue (`clouded-special-1205`, Egypt job) counts the `keys-ready=no` lines; zero asks before the replay = exact in practice.
+  An exact upgrade needs the mark's key -> guid list carried to the born game (row sidecar, native) and registered at world load.
+- **Treasure rolls:** the `tomb treasure roll` pin stays (random-equal only, Rodney's call, same as B1). The mark now logs the reason
+  once per lot: `cloudedborn: tomb treasure roll pin lot=... reason=TravelComplete resets roll random numbers; a page-in roll is
+  random-equal only (kept pinned pending Rodney's call)`.
+
+Selftest `cloudedcensus`: +4 checks (served key, treasure and named warp still hold, row bit due, bit disjoint), mutations 55/55.

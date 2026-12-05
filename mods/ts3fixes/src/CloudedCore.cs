@@ -167,7 +167,8 @@ namespace Ts3Fixes
         // tombs (kCloudedTombs) = TombRoomMarker / KeystonePanel / TreasureSpawnPoint pins and rule 16 on a lot that is not an
         // apartment (B2 CloudedTomb replays them at page-in); festivals (kCloudedFestivals) = the SeasonalLotMarker pin (page-in
         // replays UpdateSeason; a festival lot pages in ahead of its festival, CloudedSpecial.cs).
-        public const int kSpTombs = 1, kSpFestivals = 2, kSpDive = 4, kSpBeach = 8;
+        // kSpTombKeys (kCloudedTombKeys, §59.4): an adventure-key object no longer holds its tomb lot; the row gets kFlagAdvKeys
+        public const int kSpTombs = 1, kSpFestivals = 2, kSpDive = 4, kSpBeach = 8, kSpTombKeys = 16;
         public static int SpecialLift;
         public static bool SpecialLifted(string key)
         {
@@ -188,7 +189,7 @@ namespace Ts3Fixes
         {
             if (namedWarp) return "named warp";
             if (!tombLot || (SpecialLift & kSpTombs) == 0) return null;
-            if (adventureKey) return "adventure key";
+            if (adventureKey && (SpecialLift & kSpTombKeys) == 0) return "adventure key";
             return treasure ? "tomb treasure roll" : null;
         }
         // §59 live rule for a born lot (lift = the switches now): festival lots page in at once (their venue type, name and
@@ -200,6 +201,10 @@ namespace Ts3Fixes
             if (dive && (lift & kSpDive) == 0) return true;
             return beach && ((lift & kSpBeach) == 0 || lifeguards);
         }
+        // §59.4 row flag (the §55 spare bit 23): a tomb lot born with adventure-key objects (kSpTombKeys at the mark). Live: due on
+        // the first fill pass whatever the switches say now, and on demand ahead of EA's AdventureKeys readers.
+        public const uint kFlagAdvKeys = kFlagSpare;
+        public static bool AdvKeysDue(uint rowFlags) { return (rowFlags & kFlagAdvKeys) != 0; }
 
         // docs/370 §50 (kCloudedOwnables, default off): set by cloudedborn's mark. Off: Vehicle, BikeRack and Crib pin as before.
         public static bool OwnablesLift;
@@ -226,7 +231,7 @@ namespace Ts3Fixes
         public const uint kFlagVenueMask = 0xFF000000u;
         // docs/370 §55 row flags word, one layout with native clouded.cpp CL_*: 0-3 native (foreign 1, vacant 2, refill 4, wb 8),
         // 4 keeps, 5 proxy, 6-22 reader-proxy record (§52 CloudedReaderProxyCore: kinds 6-8, window start 9-15, end 16-22),
-        // 23 spare, 24-31 venue type. The second row word (ext) holds the houseboat unit (CloudedHouseboatsCore) and lever 3c
+        // 23 adventure-key tomb lot (§59.4 kFlagAdvKeys; native keeps it as CL_SPARE), 24-31 venue type. The second row word (ext) holds the houseboat unit (CloudedHouseboatsCore) and lever 3c
         // (CloudedWorldTypes kRow*).
         public const uint kFlagForeign = 1, kFlagVacant = 2, kFlagRefill = 4, kFlagKeeps = 0x10, kFlagProxy = 0x20,
             kFlagProxyKinds = 0x000001C0u, kFlagProxyWStart = 0x0000FE00u, kFlagProxyWEnd = 0x007F0000u, kFlagSpare = 0x00800000u;
