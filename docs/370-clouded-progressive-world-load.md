@@ -3692,3 +3692,211 @@ Items 1-3 of §62.7 built on `gaps/maptag-c-1205`; build `ts3fixes.clouded-mapta
   marked only when the mark has rabbit-hole proxy rows (`RhRecMarkAll` returns early otherwise: shells fail closed).
 Ledger candidates (ids at merge): a born City Hall answers `ShowInProgress` false and `RewardAvailable` false [I];
 `GetMapTagInfo` returns the box at mark time (after a first-visit load) [I, the queue's hard `maptagpos` measures it].
+
+## 56. Household job / school lots clouded between commutes (2026-12-05, `kCloudedRabbitHoleHousehold`, static, built, fails closed)
+
+Decision (Rodney 2026-12-05): a household Sim's job / school lot may cloud while nobody of the household needs it; it must be in
+while a household Sim works there, commutes there or its commute window is open. Non-household Sims: as rh-live (§55.3, their
+rows may stay out at any time outside the unseen commute window; checked, no change). Branch `gaps/rh-household-1205` (on
+`gaps/rh-live-1205` 7bde24f6e). Code: `CloudedRabbitHoleHousehold.cs`, `CloudedRhHouseholdCore.cs`; hooks: `RhLiveMust`
+(household-scope occupations use `RhHhMust`), `RhHook.FixHook` (park), `RhTick` (`RhHhAfterRebind`), `CbStep` (`RhHhTick`).
+Switch `kCloudedRabbitHoleHousehold` (default off, needs `kCloudedRabbitHoleLive`; off = no hook installed).
+
+### 56.1 Rule (`CloudedRhHouseholdCore.MustLoad`)
+A rabbit-hole row stays in while any household / selected / unknown-scope occupation it may host (career map, §55.2) has: unknown
+facts, an unclassified or unguarded reader (56.2), a Sim inside a rabbit hole, a work / school / carpool trip in the queue, a
+pending on-demand page-in, an unreadable schedule, or an open commute window: work start - 3 h (two-hour alarm at start - 2 h
+[V] + 60 sim-min page-in margin) to shift end on a work day; a shift over midnight and a lead over midnight are open (fail
+closed). Otherwise it may stay out. Park: at load a household-scope job whose building is out is put back into the
+`CareerManager` unbound (`mCareerLoc` null, `mCareerLocOwnerGuid` kept: the property setter would clear the id [V]) after EA's
+fixup ran without it; the rh-live rebind (`CareerManager.OnLoadFixup` once the building and its replay are in) binds it.
+
+### 56.2 Readers of the job building (census `tools/selftest/rhhousehold/readers.tsv`, 90 rows, one static pass, Steam 1.67)
+G 24 (answer from the mark record: lot, position, name, type; e.g. `CarpoolLotEndLocation`, `ScheduleCarpool`, `OnStartup`,
+`SetLevel`, graduation names), P 30 (page in first: `Career.CreateWorkInteractionInstance` is the choke point for the go-to-work
+alarm, HUD Go to Work / School, carpool and bus drop-off [V]; bypasses: beepers, ProSports game push, car menu, teleporter /
+routine machine, phone call-in-sick, fake-sick end alarm, holiday bonus, `LeaveJobNow`, opportunity setup / target / completion),
+S 5, W 17 (reachable only while the Sim is at work / inside: the lot is in by rule), F 14. The F rows are EA code that destroys
+an unbound job or reads the building with no stand-in: `CareerLoc` setter, `Career.OnLoadFixup` fallback to `Locations[0]`,
+`CareerManager.OnLoadFixup` quit loop, `RepairLocation`, `FixUpCareersAndCareerLocations` (every build/buy exit and Edit Town,
+all households), `CareerLocation.Dispose` (repairs or quits every worker, NPCs too), `SimDescription.AssignSchool` (Sim creation,
+age-up: re-enrolls another school), `Household.ImportContent`, `FindClosestCareerLocation`, `OfficeLocation`, `Sim.CareerLocation`
+(autonomy stops scoring work-building interactions), `WorkMapTag.Target` (map tag gone), `Opportunity.MapTagTarget` [V].
+In code (`RhHhReaders`, generated from the TSV) every G / S / P / F row installs through `RhHhTodo` (false) until its guard is
+built, so `RhHhReadersOk` is false and nothing parks: **household lots stay in today (fail closed)**. To build: 73 guards.
+
+### 56.3 Commute timing (proof, [V] unless marked)
+Alarms: two-hour warning at start - 2 h; go-to-work push from it at start - `AverageTimeToReachWork` (measured route history,
+never the building position), clamped to start - 2 h; carpool at start - 1 h; walk faster at start - 0.5 h / - 0.25 h; start
+alarm; end alarm. The page-in (start - 3 h) precedes the earliest alarm, and the rebind runs `CareerManager.OnLoadFixup`, which
+sets the work-day alarms for today's times still ahead: the Sim leaves at the vanilla time, wait 0. Late arrivals cost pay and
+performance (pay from `mTimeStartedWork`, set in `Career.StartWorking`; no separate late penalty; `mSkippedDayOfWork` cleared on
+arrival). A late page-in (load inside the window, on-demand) is synchronous on the sim thread, so sim time does not advance [I];
+any measured wait is logged (`rhhh late page-in sim= wait=`) and the compensation is `CompensatedArrivalHour` (arrival moved back by
+exactly the wait, never more) at `Career.StartWorking` (hook not built yet, part of the 73). Not deferred: Occupation / Career
+fixup work besides the bind (task listener, anniversary alarm, carpool, career events) runs at rebind, so it is missing while
+parked; the census says run the fixup and skip only the bind (a G/P item in the to-build list).
+
+### 56.4 Lots cloudable (upper bound)
+Per world at most the household's own job / school lots (new game: 0-2, §55.5); with readers ok they join the 96 rh-live lots.
+
+### 56.5 Self-test, build, queue
+`tools/selftest/rhhousehold` (core rules, 16/16 mutants killed: never late because of us = page-in before the two-hour alarm +
+exact compensation, unclassified reader = in; reader table: every census row in the game table with its class; switch off;
+household / unknown scope only). Build `ts3fixes.clouded-rhhh-1205` (rh-live set + household ON, test only; native unchanged =
+`native.clouded-proxy-1205`). Queue `clouded-rhhh-1205.json` (NOT ARMED; SV + BP; repros `clouded-rhhh-sv/bp`): game 1 vanilla
+control (careers + per-shift commute log `rhhh commute`), game 2 parked jobs, readers no throw, manual Go to Work early,
+rabbit-hole Tour, 2 sim-days, `commute ... waited 0 ok`, careers equal. It fails at `rhhh ... readers ok` until the guards are built.
+Ledger candidates (ids at merge): `CareerLoc` setter clears the owner id [V]; `CareerLocation.Dispose` repairs / quits every
+worker [V]; build/buy exit runs `FixUpCareersAndCareerLocations` [V]; `Career.OnLoadFixup` falls back to `Locations[0]` [V];
+`CreateWorkInteractionInstance` is the work-trip choke point [V]; a synchronous page-in advances no sim time [I].
+
+### 56.6 Guards built (2026-12-05, second pass): 37 of 73, 36 still `RhHhTodo` (household lots still stay in)
+- **Park redesign (design note, replaces the take-and-give-back):** `FixHook` masks the owner id of every household-scope job,
+  school and quit career whose building is out and whose lot is one known out row (`RhHhLotOf`: exactly one rabbit-hole row may host
+  the career, else no mask = old hold, fail closed), runs EA's `CareerManager.OnLoadFixup` in full (tones, level, hours history,
+  work-day alarms, career events, `OnStartup` carpool), then restores the id in a `finally`. `Career.OnLoadFixup` binds only when the
+  id is valid [V], so only the bind (and its `Locations[0]` fallback) is skipped; nothing is deferred. Once the lot is in,
+  `RhHhBind` does EA's bind step only (location whose owner id matches; Sim added to its `Workers`), for job, school and quit careers;
+  a building missing after page-in falls back to EA's own fixup. F rows now G: `CareerLoc` setter (we write fields only),
+  `Career.OnLoadFixup`, `CareerManager.OnLoadFixup`, quit loop, `Household.ImportContent`.
+- **`Career.RepairLocation`:** parked = return (vanilla's career is bound, `RepairLocation` returns at once [V]).
+- **`FixUpCareersAndCareerLocations` (build/buy exit, Edit Town):** a parked job / school reads as bound for the call (an
+  uninitialised `CareerLocation` placeholder nobody lists), so neither `RepairLocation` nor the school `LeaveJob` + `AssignSchool`
+  branch runs, as in vanilla; restored to null in a `finally`. The rest of the method (boss / coworker maps, invalid occupations)
+  reads `mbIsValid` only [V].
+- **`SimDescription.AssignSchool(bool)`:** a parked school pins vanilla's answer (bound school kept, returns false [V]); a teen
+  still in elementary school goes on to EA's high-school choice (does not read the parked building).
+- **`CareerLocation.Dispose`:** the re-cloud detach parks household workers first (field null, owner id kept, out of `Workers`), so
+  Dispose neither nulls nor quits them; the re-cloud refusal counts only household workers that cannot park now. Shortcut: park on
+  re-cloud needs a career with one building in the world (`Locations.Count == 1`).
+- **Carpool (G x5):** `Career.CarpoolLotEndLocation` answers `LotManager.GetLot(RhHhLotOf)` for a parked career (covers
+  `ScheduleCarpool`, `OnStartup`, `OnOwnerBecameSelectable`, `SetLevel`) [I: the rabbit-hole proxy stands on the rabbit hole's lot].
+- **By window (P/G x8):** the commute window now ends at shift end + 15 sim-min (`kEndMarginMinutes`), so EA's end alarm
+  (FinishTime + 0.016 h: fake-sick branch, anniversary, `CheckForReward`) finds the lot bound; the go-to-work alarm, carpool and bus
+  drop-offs run inside the window [V]; `SchoolRabbitHole` runs inside the building.
+- **Policy (G/S x15):** null answer equals vanilla or the path never reaches a parked career (table rows name `RhHhPolicy`).
+- **Late page-in fix:** hook `Career.StartWorking` (after EA): `mTimeStartedWork` moved back by exactly the logged wait
+  (`CompensatedStartTicks`, never forward, never more), so `FinishWorking` pays the vanilla hours [V pay formula]. The wait counts
+  from the vanilla leave hour `LeaveHour` = start - `AverageTimeToReachWork` (clamped to 2 h). Performance accrued per hour at work
+  is not compensated [I, small; needs a measured A/B].
+- **Census re-check of bypasses:** every decompiled file that pushes `WorkInRabbitHole` / `GoToSchoolInRabbitHole` or reads
+  `CareerLoc.Owner` / `OfficeLocation` / `Sim.CareerLocation` is in the census except `BoardingSchool` and `HouseParty`, which only
+  cancel the work interaction [V grep]. The known bypasses of the choke point stay P: beepers, ProSports push, car menu, teleporter,
+  routine machine.
+- **Still `RhHhTodo` (36):** the choke point and its HUD / car / teleport callers (a page-in is not synchronous: objects init over
+  frames, so the hook needs a stand-in interaction that waits for the rebind; callers do not accept null [V]), `LeaveJobNow` x2,
+  transfers, debug assign / carpool cheat, holiday bonus, phone call-in-sick, beepers, ProSports x3, opportunities x4, worklot bonus,
+  graduation names x2, Film age-up, Restaurant / `BeforeExitRabbitHoleAndRouteAway` / `InRabbitHole` (NRE on a parked career; a
+  hide-the-parked-job wrapper gives vanilla's answer at 548 [V], others unread), `FindClosestCareerLocation` (the rh-live
+  `Locations` page-in fills the list only after replay), `OfficeLocation`, `Sim.CareerLocation`, `WorkMapTag.Target`,
+  `Opportunity.MapTagTarget`. Map tag: page in the household's job lots on map-view open is the default plan; not built (no map-view
+  hook yet); `kCloudedRhHouseholdMapTagRecord` not added.
+
+### 56.7 Third pass (2026-12-05): work-trip stand-in, beepers, ProSports; 46 of 73, 27 still `RhHhTodo`
+- **Choke point:** `Career.CreateWorkInteractionInstance` (non-virtual, the only builder of the work interaction [V]; callers: go-to-work
+  alarm, `CreateWorkOrCarpoolInteractionInstance` fallback, carpool and bus drop-off, `CarpoolManager`, `SchoolRabbitHole`) returns,
+  for a parked job, a stand-in `RhHhWaitWork` on the Sim: `RhHhDemand` pages the lot in, `Run` sleeps a frame at a time until RhTick
+  has bound the job (replay done + `RhLiveReady`, the same readiness the rebind uses; ceiling 5 min real, cancel = vanilla cancel),
+  then pushes EA's own work interaction as its continuation (must-run). Its `Test` is EA's `WorkInRabbitHole` / `GoToSchoolInRabbitHole`
+  test without the building match (that clause holds in vanilla for the bound building) [V]; greyed-out tooltips are not ported (the
+  stand-in never shows in a pie menu). Leave time unchanged; a wait past the vanilla leave hour is logged and paid back (§56.6).
+  The type name contains "Work", so `RhHhCommuting` keeps the lot in while it is queued.
+- **Beepers** (LawEnforcement, Medical): EA's handler runs (alarms, TNS, counters); its last statement, the push on `CareerLoc.Owner`,
+  throws on a parked job and is replaced by the stand-in (same `AddNext`, priority, flags) [V: the push is the only building read].
+- **ProSports never parks** (`RhHhNoPark`, old hold): `GamesTillSeasonEnds` reads live stadium state any time and the game-day push
+  uses `Sim.CareerLocation` from an alarm outside the work-day window; no record can stand in.
+- **Multi-building careers** (no unique out row) keep the old hold, now logged (`rhhh no park`).
+- **Static reads for the next pass [V unless marked]:** hide-the-job wrapper equals vanilla for `BeforeExitRabbitHoleAndRouteAway` (548)
+  and `InRabbitHole` (3290, same RNG draws), NOT for `Restaurant.GetCostForSim` (all-restaurant chef discount lost) nor
+  `Opportunity.CheckRequirement` NotWorkplace (guid 7 restaurant branch flips the answer): those two need the record (rabbit-hole
+  type / career level) instead. Performance: accrues per tick in `UpdatePerformance`, independent of `mTimeStartedWork`; a late
+  arrival of N min loses r·N/60 (r = at-work `LastPerfChange` x multipliers), and `mHoursToReachWork[0]` records the longer commute
+  (shifts later leave hours): both need compensation (credit r·N/60 once after the first at-work `UpdatePerformance`; skip the
+  commute-history sample of a waited trip) [I: exact only if perf metrics do not change in those minutes]. Carpool end lot:
+  `RabbitHoleProxy` is the building itself except for combo-building pieces, whose proxy is the combo building (its lot) [V], so
+  `RhHhLotOf`'s row lot is right for both [I: combo row = combo lot]. Map view: `CameraController.OnCameraMapViewEnabledCallback`
+### 56.8 Fourth pass (2026-12-05): interaction waits, beeper narrowed, performance credit; 52 of 73, 21 still `RhHhTodo`
+- **Interaction-run readers (P, wait inline):** `Teleporter` and `RoutineMachine` `TeleportToWorkOrSchool.DoTeleport`, `AgeUp.RunNonPersistable`
+  (Film), phone `CallToTakeUnpaidTimeOff.OnCallFinished`, `Terrain.DEBUG_Carpool.Run` (the only caller of `ScheduleCarpoolDebug` [V grep]),
+  `SocialCallback.BeggedForJobBack` (target's job): `RhHhWaitSim` pages the lot in and waits for the rebind (`RhHhWaitBound`) before EA's
+  body, which then runs on a bound career = vanilla. `SocialTest.TestBegForJobBack` reads only `CareerLoc != null` [V]: a parked job reads as
+  bound for the call (placeholder, as in the FixUp guard).
+- **Beeper catch narrowed:** the stand-in replaces the NRE only when the job is parked, EA's last block ran (Law: `mBeeperEventsThisWeek`
+  changed; Medical: `mIsSpecialWorkTime` / `mHourSpecialWorkTimeEnds` changed), the Sim's queue exists and the throw is in the handler's own
+  frame (or no frame is readable); everything else rethrows (`CloudedRhHouseholdCore.BeepIsOurs`, 6 self-test cases, 3 mutants).
+- **Commute record [V]:** `WorkInRabbitHole` starts its commute timer inside its own Run (`previousDateAndTime`, WorkInRabbitHole.cs:188) and
+  reports it at :210; the stand-in waits before that interaction exists, so our wait is never in `mHoursToReachWork`. Subtracting it would
+  make the sample shorter than vanilla, so nothing is subtracted. Residual [I]: a later start can pick the fast-walk / run style (HoursUntilWork
+  lower), a shorter route than vanilla's.
+- **Performance credit:** lost minutes = min(wait, arrival - start) (`LostWorkMinutes`, 0 when vanilla would also arrive before the start, wraps
+  midnight); after EA's first at-work `UpdatePerformance` sets `LastPerfChange`, `AddPerformance(LastPerfChange x lost / 60)` once
+  (`rhhh perf credit` log line). [I] exact while the metrics do not change in those minutes. Pay compensation unchanged (§56.6).
+- **Map view:** `CameraController.OnCameraMapViewEnabledCallback` pages the parked household job lots in (`RhHhOnMapView`). Minimal fallback
+  only: Rodney chose design C (`kCloudedMapTags`, branch `gaps/maptag-c-1205`); the fallback steps aside when that switch exists and is on
+  (read by reflection) and can be dropped at merge. The four map-tag / `OfficeLocation` / `Sim.CareerLocation` rows stay F here.
+- **Settings fingerprint 85681de410c7 -> 1709ec7f52f3 (builds of 63ea1f788 and d7eb9ba0f):** expected, not a tuning change. All tuning values
+  in the two builds.json entries are identical [V, compared key by key]; the template and `Instantiator.cs` did not change between the commits
+  [V git diff]. The digest is sha256 of the tuning XML text, which also carries the `<!-- build tag -->` comment, so a different `--tag` or
+  `--on` spelling changes it. The pass-4 rebuild with `--tag clouded-rhhh-1205` and the rh-live `--on` set gives 85681de410c7 again [V],
+  so 1709ec7f52f3 came from one build with a different tag or `--on` text, same values: no stray tuning change.
+- **Still `RhHhTodo` (21):** car menu `GoToWorkOrSchoolProxy.AddInteractions` (plan: hide parked jobs for the call, insert stand-in pairs
+  in EA's order; the pie name needs the building, `WorkInRabbitHoleName`), `LeaveJobNow` x2 (emulate workers' coworker / boss unlink over
+  `sRhHeld` + parked careers with that owner id; vanilla adds a plain rabbit-hole map tag; School keeps the id), `TransferBetweenCareerLocations`,
+  `AssignJob` / `AssignSchool`, `CheckForHolidayBonus`, opportunities x4, worklot bonus, graduation names x2, `FindClosestCareerLocation`,
+  `Restaurant.GetCostForSim`, `BeforeExitRabbitHoleAndRouteAway`, `InRabbitHole`, map tags / `OfficeLocation` / `Sim.CareerLocation` (4 F).
+- **ProSports:** unchanged (old hold, `RhHhNoPark`); readers listed in §56.7; page-in-on-read not studied this pass.
+
+  (static event, raised by the native callback and `EnableCameraMapView`) is the map-open hook for the household page-in.
+
+### 56.9 Fifth pass (2026-12-05): lend; 70 of 73, 3 still `RhHhTodo`
+- **Lend (`RhHhLend`, mod-robust proxy pattern):** a known EA reader of a parked job's building runs with the job bound for the call.
+  The rows that may host it page in first (`RhHhDemand`, synchronous); the career's `mCareerLoc` field is set to the building's own
+  `CareerLocation` when `RabbitHole.OnLoad` already made it, else to a stand-in `CareerLocation` whose `Owner` is the building object
+  (the object exists right after the page-in [I]; when it does not, `Owner` is null and `rhhh read before init sim= why=` is logged,
+  capped 20). The field (and the owner id) is restored after the call unless EA changed it. EA's own body then runs on a bound career,
+  so every branch, RNG draw and side effect is EA's [V: each site reads only `CareerLoc.Owner` / its members, or unlinks `Workers`].
+  Sites: `Career.LeaveJobNow` (workers unlinked, rabbit-hole map tag, setter clears the id as in vanilla), `School.LeaveJobNow` (keeps
+  the location across `base`: the restore puts the owner id back), `CheckForHolidayBonus`, `CareerManager.AssignJob` / `AssignSchool`
+  (every parked career lent, only when the assigned Sim is parked: story progression's NPC assignments page nothing in),
+  `Opportunity.CheckRequirement` (NotWorkplace), `OpportunityManager.GetSetupObject` / `GetTargetForEvent` (also hooked by the combo
+  feature, chained) / `GetCompletionEventTarget`, `Sim.IsScenarioForSetObjectWorklotBonus`, `Sim.SetDefaultGraduatedStateIfNeccessary`,
+  `School.ApplyGraduation` (graduated school lent too), `Restaurant.GetCostForSim`, `Occupation.OfficeLocation`, `Sim.CareerLocation`.
+  The F rows `OfficeLocation` / `Sim.CareerLocation` are P now.
+- **Policy:** `TransferBetweenCareerLocations` on a parked job equals vanilla [I]: the old building's `Workers` list does not exist
+  while out and is rebuilt from bound careers on page-in, where the moved career no longer points.
+- **Job search:** `FindClosestCareerLocation` reads `Career.Locations`, which rh-live pages in first (`RhLiveLocHook`) [I: holds the
+  building once `RabbitHole.OnLoad` ran; the queue checks it]. **Map tags:** `WorkMapTag.Target` / `Opportunity.MapTagTarget` ride on
+  design C (`kCloudedMapTags`) or the map-view fallback (`RhHhMapOk`).
+- **Still `RhHhTodo` (3):** car menu `GoToWorkOrSchoolProxy.AddInteractions` (plan §56.8), `BeforeExitRabbitHoleAndRouteAway` and
+  `InRabbitHole` (methods of the generic `RabbitHoleInteraction<,>`: our swap does not target generic types; needs a non-generic entry).
+  ProSports: old hold unchanged, page-in-on-read not studied. Late page-in lead / margin: no run yet, so no logged waits to size it from.
+
+### 56.10 Sixth pass (2026-12-05): 73 of 73, readers ok
+- **Generic rabbit-hole readers (`BeforeExitRabbitHoleAndRouteAway` :548, `VisitRabbitHoleBase<>.InRabbitHole` :3290):** both read only
+  `CareerLoc.Owner == Target` [V], inside generic classes our swap does not target. The hook sits on the callee, `Career.get_CareerLoc`
+  (virtual, reached by `callvirt`, never inlined, docs/293; shape 3 on a class field, layout-safe). A bound career returns EA's field at
+  once. A parked career still returns null, except when the first EA frame above the getter (our frames and the getter skipped, up to
+  7) is one of those two methods, matched on the generic definition (`RabbitHoleInteraction<,>`, `VisitRabbitHoleBase<>`): a mod
+  subclass that calls `base` keeps the frame; a mod's own read is an unknown reader and keeps null, as before. It then gets the
+  building's own `CareerLocation` when the building is in, else a read-only stand-in whose `Owner` is the object with the parked id
+  (null while out). Target is a live rabbit hole the Sim is inside, so `Owner == Target` gives vanilla's answer either way; no page-in, no
+  field write [I: ObjectGuid stable across page-in, as the lend uses]. When it is the job building (paged in, not yet rebound), EA's
+  `LeaveJob(kFired)` runs through the `LeaveJobNow` lend. `RhHhParkedOcc` now reads the field (no stack walk from our own code).
+  Log: `rhhh rabbit-hole read served sim= in=` (first 5). [I] StackFrame names generic frames by their inflated or definition type
+  under the game's Mono: checked live by the queue (the rabbit-hole visit step on a parked Sim); a miss = the old NRE, caught by
+  `scriptErrorsMax: 0`.
+- **Car menu (`GoToWorkOrSchoolProxy.Definition.AddInteractions`):** nothing parked = EA's body. Otherwise `CanBeUsedBy` first, then EA's
+  pairs in EA's order: a bound school / job keeps EA's pair (EA's definitions with the car, by reflection), a parked one gets a stand-in
+  pair on the Sim (`RhHhCarDef`, `[DoesntRequireTuning]`). Name from the record: work = EA's base `WorkInRabbitHoleName` text [V: only
+  Stadium and ServoBotArena override it, both for ProSports, which never parks]; school = the stand-in's own text (shortcut: EA's name
+  comes from the tuning key of the building's type, not in the record). Test = the stand-in's vanilla test; greyed tooltip = EA's work
+  text (school: none, [I] UI only). Picking it runs `RhHhWaitWork` (page-in, wait for the bind), whose continuation is EA's own car
+  work / school definition on the bound building with the same priority and flags. A non-Career occupation next to a parked school
+  (not reachable in vanilla [I]) runs EA's body under the lend.
+- **Tuning digest 85681de410c7 -> 1475c0e76dd8 (entry `ts3fixes.clouded-rhhh-1205`, commit f97bd0072):** not a tuning-template change.
+  The registered file is the default package: its tuning map has all eight `kClouded*` switches of the `--on` set false, every other
+  value equal to the 05f2db346 entry [V, compared key by key]. So that queue arm would have been hollow (household off). Replaced by
+  `ts3fixes.clouded-rhhh-1205b` from `build/ts3fixes-on-...-kCloudedRabbitHoleHousehold.package`; its map differs from the 05f2db346
+  entry in nothing but the tag comment's digest.
+- **ProSports:** unchanged (old hold, `RhHhNoPark`), page-in-on-read not built this pass (handoff).

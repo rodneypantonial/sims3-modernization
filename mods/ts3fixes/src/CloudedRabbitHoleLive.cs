@@ -90,8 +90,11 @@ namespace Ts3Fixes
             {
                 foreach (KeyValuePair<SimDescription, RhHeld> kv in sRhHeld)
                     foreach (Occupation o in new Occupation[] { kv.Value.Job, kv.Value.School })
-                        if (o != null && CloudedRhLiveCore.MayHost(flags, (ulong)o.Guid) && RhOccDue(kv.Key, o))
-                            return RhScope(kv.Key) == CloudedRhLiveCore.kUnseen ? "rabbit hole commute" : "rabbit hole bound job";
+                    {
+                        if (o == null || !CloudedRhLiveCore.MayHost(flags, (ulong)o.Guid)) continue;
+                        if (RhScope(kv.Key) != CloudedRhLiveCore.kUnseen) { string hw = RhHhMust(kv.Key, o); if (hw != null) return hw; continue; }   // docs/370 sec. 56
+                        if (RhOccDue(kv.Key, o)) return "rabbit hole commute";
+                    }
                 return null;
             }
             catch (Exception) { return "rabbit hole"; }
@@ -276,7 +279,7 @@ namespace Ts3Fixes
                     if (rh.CareerLocations != null)
                         foreach (CareerLocation loc in rh.CareerLocations.Values)
                             if (loc != null && loc.Workers != null)
-                                foreach (SimDescription d in loc.Workers) if (RhScope(d) != CloudedRhLiveCore.kUnseen) hh++;
+                                foreach (SimDescription d in loc.Workers) if (RhScope(d) != CloudedRhLiveCore.kUnseen && !RhHhCanPark(d, RhHhCareerAt(d, loc))) hh++;   // docs/370 sec. 56
                 }
                 return CloudedRhLiveCore.RecloudRefusal(hh, inside, true) ?? MtRecloudRefusal(lot);   // sec. 62: only rabbit-hole tags follow a page-out
             }
@@ -299,6 +302,7 @@ namespace Ts3Fixes
                             {
                                 CareerManager cm = d == null ? null : d.CareerManager;
                                 if (cm == null) continue;
+                                if (RhScope(d) != CloudedRhLiveCore.kUnseen) { RhHhDetach(d, loc); continue; }   // docs/370 sec. 56: park, never quit
                                 Occupation job = cm.Occupation != null && cm.Occupation.CareerLoc == loc ? cm.Occupation : null;
                                 Occupation school = cm.School != null && cm.School.CareerLoc == loc ? cm.School : null;
                                 if (job == null && school == null) continue;

@@ -155,7 +155,7 @@ namespace Ts3Fixes
             return c;
         }
 
-        static void RhReset() { sRhHeld.Clear(); sRhSince = 0; sCbProxyWhy.Clear(); sRhAnyOut = false; RhqReset(); }
+        static void RhReset() { RhHhReset(); sRhHeld.Clear(); sRhSince = 0; sCbProxyWhy.Clear(); sRhAnyOut = false; RhqReset(); }
 
         // CbStep, once a frame: every held job is rebound once no rabbit-hole row is out and every page-in finished its replay
         static void RhTick()
@@ -179,9 +179,11 @@ namespace Ts3Fixes
                 {
                     CareerManager cm = d.CareerManager;
                     if (cm == null) continue;
+                    if (sRhHhParked.ContainsKey(d) && RhHhBind(d)) { RhHhAfterRebind(d); ok++; continue; }   // docs/370 sec. 56: EA's bind step only
                     if (h.Job != null && sRhJob.GetValue(cm) == null) sRhJob.SetValue(cm, h.Job);
                     if (h.School != null && sRhSchool.GetValue(cm) == null) sRhSchool.SetValue(cm, h.School);
                     sRhRebind = true;
+                    RhHhAfterRebind(d);
                     try { cm.OnLoadFixup(); } finally { sRhRebind = false; }   // EA's own fixup: binds by owner id, else drops (vanilla)
                     if ((h.Job == null || cm.Occupation == h.Job) && (h.School == null || cm.School == h.School)) ok++; else dropped++;
                 }
@@ -225,7 +227,8 @@ namespace Ts3Fixes
             if (o == null) return "-";
             Career c = o as Career;
             GameObject owner = c != null && c.CareerLoc != null ? c.CareerLoc.Owner as GameObject : null;
-            return o.Guid + ":" + o.CareerLevel + "@" + (owner == null ? "none" : owner.ObjectId.Value.ToString("X"));
+            ObjectGuid og = owner != null ? owner.ObjectId : c != null && c.CareerLoc == null ? (ObjectGuid)sRhOwner.GetValue(c) : ObjectGuid.InvalidObjectGuid;   // docs/370 sec. 56: a parked job reads its kept owner id
+            return o.Guid + ":" + o.CareerLevel + "@" + (og == ObjectGuid.InvalidObjectGuid ? "none" : og.Value.ToString("X"));
         }
 
         public class RhHook
@@ -235,11 +238,13 @@ namespace Ts3Fixes
                 CareerManager cm = (CareerManager)(object)this;
                 Occupation job = null, school = null;
                 SimDescription d = null;
+                List<RhHhMask> masked = null;
                 try
                 {
                     sCbChecked = false;   // the hook runs during world load, before CbWorldLoaded re-reads native's state
                     if (!sRhRebind && CbCount() > 0 && CbRhOut())
                     {
+                        masked = RhHhMaskAll(cm);   // docs/370 sec. 56: household scope keeps EA's setup, only the bind is skipped (no-op when off)
                         job = RhTake(cm, sRhJob); school = RhTake(cm, sRhSchool);
                         Occupation o = job ?? school;
                         d = o == null ? null : o.OwnerDescription;
@@ -252,7 +257,8 @@ namespace Ts3Fixes
                     }
                 }
                 catch (Exception) { job = school = null; }
-                FixOrig();
+                try { FixOrig(); }
+                finally { if (masked != null) RhHhUnmask(cm, masked); }
                 if (d == null) return;
                 // held: the manager stays without the job until the rebind (no reader sees a half-fixed career)
                 RhHeld h;

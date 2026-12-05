@@ -1030,6 +1030,7 @@ namespace Ts3Fixes
             if (sCbChecks.Count > 0 && !sCbFreezeChecks) { sCdOwn++; try { CbRunChecks(); } finally { sCdOwn--; } }   // also after the last born lot is in; replays are our own ops (§49)
             MtSweep();  // docs/370 sec. 62 map tags of lots paged in by any path reattach
             RhTick();   // docs/370 sec. 52.5 held jobs rebound once their rabbit holes are in
+            RhHhTick();   // docs/370 sec. 56 household commute log + late-wait record (no-op when off)
             UdTick();   // docs/370 §42 walk-offs in flight
             CdStep();   // docs/370 §49 create detector (off unless kCloudedCreateDetect)
             CiGhostTick();   // docs/370 §58.11 urn ghosts waiting to go off screen
@@ -1101,6 +1102,7 @@ namespace Ts3Fixes
         public static string CloudedBornCheck(string op)
         {
             if (op == "careers" || op == "careers-base") return CbCareersCheck(op == "careers-base");
+            if (op == "rhhh" || op == "rhhhreaders" || op == "commute" || op == "commute-base") return RhHhCheck(op);   // docs/370 sec. 56 (CloudedRabbitHoleHousehold.cs)
             if (op == "rhlive" || op == "rhquery" || op == "rhjoblist" || op == "rhrecloud") return RhLiveCheck(op);
             if (op == "maptagstats") return MtStats();   // docs/370 sec. 62 (CloudedMapTag.cs)
             if (op == "maptagprobe") return MtProbe();
