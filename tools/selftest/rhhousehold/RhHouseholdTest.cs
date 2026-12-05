@@ -1,0 +1,72 @@
+using System;
+using Ts3Fixes;
+
+// docs/370 sec. 56: offline checks of CloudedRhHouseholdCore (kCloudedRabbitHoleHousehold rules)
+static class RhHouseholdTest
+{
+    static int sFails;
+    static void Check(bool ok, string what) { if (!ok) { sFails++; Console.WriteLine("FAIL " + what); } }
+
+    static CloudedRhHouseholdCore.Facts Calm()
+    {
+        CloudedRhHouseholdCore.Facts f = new CloudedRhHouseholdCore.Facts();
+        f.Known = true; f.ReadersOk = true;
+        return f;
+    }
+
+    static int Main()
+    {
+        // a calm household job lot may cloud; every blocker keeps it in
+        Check(CloudedRhHouseholdCore.MustLoad(Calm()) == null, "calm: may cloud");
+        CloudedRhHouseholdCore.Facts f = Calm(); f.Known = false;
+        Check(CloudedRhHouseholdCore.MustLoad(f) != null, "unknown facts: in (fail closed)");
+        f = Calm(); f.ReadersOk = false;
+        Check(CloudedRhHouseholdCore.MustLoad(f) != null, "unclassified reader: in (fail closed)");
+        f = Calm(); f.AtLotOrInside = 1;
+        Check(CloudedRhHouseholdCore.MustLoad(f) != null, "Sim at work / inside: in");
+        f = Calm(); f.Commuting = 1;
+        Check(CloudedRhHouseholdCore.MustLoad(f) != null, "commuting (carpool, bus, route): in");
+        f = Calm(); f.OnDemand = 1;
+        Check(CloudedRhHouseholdCore.MustLoad(f) != null, "on-demand page-in pending: in");
+        f = Calm(); f.ScheduleUnknown = 1;
+        Check(CloudedRhHouseholdCore.MustLoad(f) != null, "schedule unknown: in");
+        f = Calm(); f.InWindow = 1;
+        Check(CloudedRhHouseholdCore.MustLoad(f) != null, "commute window open: in");
+
+        // commute window: a 9:00-17:00 work day opens at 6:00 (two-hour alarm at 7:00 minus the margin), closes at 17:00
+        Check(!CloudedRhHouseholdCore.InWindow(true, 3, 9, 8), "3:00 before a 9:00 shift: closed");
+        Check(!CloudedRhHouseholdCore.InWindow(true, 5.9, 9, 8), "5:54: closed");
+        Check(CloudedRhHouseholdCore.InWindow(true, 6.0, 9, 8), "6:00 = start - 3 h: open");
+        Check(CloudedRhHouseholdCore.InWindow(true, 6.99, 9, 8), "before the two-hour alarm: open");
+        Check(CloudedRhHouseholdCore.InWindow(true, 12, 9, 8), "at work: open");
+        Check(!CloudedRhHouseholdCore.InWindow(true, 17.5, 9, 8), "after the shift: closed");
+        Check(!CloudedRhHouseholdCore.InWindow(false, 8, 9, 8), "day off: closed");
+        // overnight shift 22:00 + 8 h: tail past midnight is open even on a day off; a lead crossing midnight is open
+        Check(CloudedRhHouseholdCore.InWindow(false, 3, 22, 8), "overnight tail on a day off: open");
+        Check(CloudedRhHouseholdCore.InWindow(true, 20, 22, 8), "22:00 shift at 20:00: open");
+        Check(CloudedRhHouseholdCore.InWindow(false, 23, 1, 6), "1:00 shift: lead over midnight on a day off: open (fail closed)");
+        Check(CloudedRhHouseholdCore.InWindow(true, 3, 9, 0), "no day length: open (fail closed)");
+        // the page-in is always before the earliest commute alarm (two-hour warning at start - 2 h)
+        for (double st = 0; st < 24; st += 0.5)
+            Check(CloudedRhHouseholdCore.PageInHour(st) <= st - CloudedRhHouseholdCore.kAlarmLeadMinutes / 60.0 - 0.5, "page-in before the two-hour alarm at " + st);
+        Check(CloudedRhHouseholdCore.kPageInMarginMinutes >= 30, "page-in margin >= 30 sim-min");
+
+        // late page-in: arrival shifted back by exactly our wait, never more
+        Check(Math.Abs(CloudedRhHouseholdCore.CompensatedArrivalHour(9.25, 15) - 9.0) < 1e-9, "15 min wait: 9:15 seen as 9:00");
+        Check(CloudedRhHouseholdCore.CompensatedArrivalHour(9.25, 0) == 9.25, "no wait: unchanged");
+        Check(CloudedRhHouseholdCore.CompensatedArrivalHour(9.25, -5) == 9.25, "negative wait: unchanged");
+        Check(CloudedRhHouseholdCore.CompensatedArrivalHour(9.25, double.NaN) == 9.25, "unknown wait: unchanged");
+        Check(Math.Abs(CloudedRhHouseholdCore.CompensatedArrivalHour(0.25, 30) - 23.75) < 1e-9, "wrap over midnight");
+
+        // readers: any F or a missing guard = not ok; W needs no hook
+        Check(CloudedRhHouseholdCore.ReadersOk("GSPW", new bool[] { true, true, true, false }), "all classified + guards in: ok");
+        Check(!CloudedRhHouseholdCore.ReadersOk("GSPF", new bool[] { true, true, true, true }), "an F reader: not ok");
+        Check(!CloudedRhHouseholdCore.ReadersOk("GSP", new bool[] { true, false, true }), "a guard not installed: not ok");
+        Check(!CloudedRhHouseholdCore.ReadersOk("G?", new bool[] { true, true }), "unknown class: not ok");
+        Check(!CloudedRhHouseholdCore.ReadersOk("", new bool[0]), "empty table: not ok");
+        Check(!CloudedRhHouseholdCore.ReadersOk("GS", new bool[] { true }), "length mismatch: not ok");
+
+        Console.WriteLine(sFails == 0 ? "rhhousehold core: ok" : "rhhousehold core: " + sFails + " FAIL");
+        return sFails == 0 ? 0 : 1;
+    }
+}

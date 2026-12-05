@@ -88,8 +88,11 @@ namespace Ts3Fixes
             {
                 foreach (KeyValuePair<SimDescription, RhHeld> kv in sRhHeld)
                     foreach (Occupation o in new Occupation[] { kv.Value.Job, kv.Value.School })
-                        if (o != null && CloudedRhLiveCore.MayHost(flags, (ulong)o.Guid) && RhOccDue(kv.Key, o))
-                            return RhScope(kv.Key) == CloudedRhLiveCore.kUnseen ? "rabbit hole commute" : "rabbit hole bound job";
+                    {
+                        if (o == null || !CloudedRhLiveCore.MayHost(flags, (ulong)o.Guid)) continue;
+                        if (RhScope(kv.Key) != CloudedRhLiveCore.kUnseen) { string hw = RhHhMust(kv.Key, o); if (hw != null) return hw; continue; }   // docs/370 sec. 56
+                        if (RhOccDue(kv.Key, o)) return "rabbit hole commute";
+                    }
                 return null;
             }
             catch (Exception) { return "rabbit hole"; }

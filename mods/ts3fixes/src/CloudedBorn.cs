@@ -804,6 +804,7 @@ namespace Ts3Fixes
             if (GameStates.IsTravelling || GameStates.IsWorldShuttingDown || GameStates.IsGameShuttingDown) return;
             if (sCbChecks.Count > 0) CbRunChecks();   // also after the last born lot is in
             RhTick();   // docs/370 sec. 52.5 held jobs rebound once their rabbit holes are in
+            RhHhTick();   // docs/370 sec. 56 household commute log + late-wait record (no-op when off)
             UdTick();   // docs/370 Â§42 walk-offs in flight
             if (n <= 0) return;
             CbClock();
@@ -869,6 +870,7 @@ namespace Ts3Fixes
         public static string CloudedBornCheck(string op)
         {
             if (op == "careers" || op == "careers-base") return CbCareersCheck(op == "careers-base");
+            if (op == "rhhh" || op == "rhhhreaders" || op == "commute" || op == "commute-base") return RhHhCheck(op);   // docs/370 sec. 56 (CloudedRabbitHoleHousehold.cs)
             if (op == "rhlive" || op == "rhquery" || op == "rhjoblist" || op == "rhrecloud") return RhLiveCheck(op);   // docs/370 sec. 55 (CloudedRabbitHoleLive.cs)   // docs/370 sec. 52.5 (CloudedProxy.cs)
             int n = CbCount();
             if (n < 0) return "cloudedborn: REFUSED native born not live";
@@ -882,7 +884,7 @@ namespace Ts3Fixes
             }
             if (op == "roundtrip") return CbRoundTrip();
             if (op == "desimhome" || op == "desimhomepos") return UdHomeCheck(op == "desimhomepos");
-            if (op == "desimstate") return UdState();   // docs/370 §42: fades by kind, inventory stashed / restored, beds released   // docs/370 §42: a de-instantiated resident comes home (destination page-in)
+            if (op == "desimstate") return UdState();   // docs/370 ï¿½42: fades by kind, inventory stashed / restored, beds released   // docs/370 ï¿½42: a de-instantiated resident comes home (destination page-in)
             // harness (docs/370 Â§20): force the Â§17 script spawn on a still-born lot (EA's TrySpawnWeatherStone did not land on one in rerun12).
             // Same shape as EA's: an object made out of the world, placed with FindGoodLocation near a vacant community lot, added to the world.
             if (op == "spawn") return CbForceSpawn();

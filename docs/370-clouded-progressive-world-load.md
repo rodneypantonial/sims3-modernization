@@ -1910,3 +1910,61 @@ zero-location careers [V]; work alarms need an instantiated Sim [V]; `RabbitHole
 `CareerLocation.Dispose` skips careers not in the manager [V]; re-cloud page-in keeps rabbit-hole object ids [I].
 Open: the hooks fire on the sim thread only (worker queries skip); a visit target found by `@type` / broad `GetObjects<GameObject>`
 does not page in (same as any clouded lot); NRaas StoryProgression's own job finder is not guarded.
+
+## 56. Household job / school lots clouded between commutes (2026-12-05, `kCloudedRabbitHoleHousehold`, static, built, fails closed)
+
+Decision (Rodney 2026-12-05): a household Sim's job / school lot may cloud while nobody of the household needs it; it must be in
+while a household Sim works there, commutes there or its commute window is open. Non-household Sims: as rh-live (§55.3, their
+rows may stay out at any time outside the unseen commute window; checked, no change). Branch `gaps/rh-household-1205` (on
+`gaps/rh-live-1205` 7bde24f6e). Code: `CloudedRabbitHoleHousehold.cs`, `CloudedRhHouseholdCore.cs`; hooks: `RhLiveMust`
+(household-scope occupations use `RhHhMust`), `RhHook.FixHook` (park), `RhTick` (`RhHhAfterRebind`), `CbStep` (`RhHhTick`).
+Switch `kCloudedRabbitHoleHousehold` (default off, needs `kCloudedRabbitHoleLive`; off = no hook installed).
+
+### 56.1 Rule (`CloudedRhHouseholdCore.MustLoad`)
+A rabbit-hole row stays in while any household / selected / unknown-scope occupation it may host (career map, §55.2) has: unknown
+facts, an unclassified or unguarded reader (56.2), a Sim inside a rabbit hole, a work / school / carpool trip in the queue, a
+pending on-demand page-in, an unreadable schedule, or an open commute window: work start - 3 h (two-hour alarm at start - 2 h
+[V] + 60 sim-min page-in margin) to shift end on a work day; a shift over midnight and a lead over midnight are open (fail
+closed). Otherwise it may stay out. Park: at load a household-scope job whose building is out is put back into the
+`CareerManager` unbound (`mCareerLoc` null, `mCareerLocOwnerGuid` kept: the property setter would clear the id [V]) after EA's
+fixup ran without it; the rh-live rebind (`CareerManager.OnLoadFixup` once the building and its replay are in) binds it.
+
+### 56.2 Readers of the job building (census `tools/selftest/rhhousehold/readers.tsv`, 90 rows, one static pass, Steam 1.67)
+G 24 (answer from the mark record: lot, position, name, type; e.g. `CarpoolLotEndLocation`, `ScheduleCarpool`, `OnStartup`,
+`SetLevel`, graduation names), P 30 (page in first: `Career.CreateWorkInteractionInstance` is the choke point for the go-to-work
+alarm, HUD Go to Work / School, carpool and bus drop-off [V]; bypasses: beepers, ProSports game push, car menu, teleporter /
+routine machine, phone call-in-sick, fake-sick end alarm, holiday bonus, `LeaveJobNow`, opportunity setup / target / completion),
+S 5, W 17 (reachable only while the Sim is at work / inside: the lot is in by rule), F 14. The F rows are EA code that destroys
+an unbound job or reads the building with no stand-in: `CareerLoc` setter, `Career.OnLoadFixup` fallback to `Locations[0]`,
+`CareerManager.OnLoadFixup` quit loop, `RepairLocation`, `FixUpCareersAndCareerLocations` (every build/buy exit and Edit Town,
+all households), `CareerLocation.Dispose` (repairs or quits every worker, NPCs too), `SimDescription.AssignSchool` (Sim creation,
+age-up: re-enrolls another school), `Household.ImportContent`, `FindClosestCareerLocation`, `OfficeLocation`, `Sim.CareerLocation`
+(autonomy stops scoring work-building interactions), `WorkMapTag.Target` (map tag gone), `Opportunity.MapTagTarget` [V].
+In code (`RhHhReaders`, generated from the TSV) every G / S / P / F row installs through `RhHhTodo` (false) until its guard is
+built, so `RhHhReadersOk` is false and nothing parks: **household lots stay in today (fail closed)**. To build: 73 guards.
+
+### 56.3 Commute timing (proof, [V] unless marked)
+Alarms: two-hour warning at start - 2 h; go-to-work push from it at start - `AverageTimeToReachWork` (measured route history,
+never the building position), clamped to start - 2 h; carpool at start - 1 h; walk faster at start - 0.5 h / - 0.25 h; start
+alarm; end alarm. The page-in (start - 3 h) precedes the earliest alarm, and the rebind runs `CareerManager.OnLoadFixup`, which
+sets the work-day alarms for today's times still ahead: the Sim leaves at the vanilla time, wait 0. Late arrivals cost pay and
+performance (pay from `mTimeStartedWork`, set in `Career.StartWorking`; no separate late penalty; `mSkippedDayOfWork` cleared on
+arrival). A late page-in (load inside the window, on-demand) is synchronous on the sim thread, so sim time does not advance [I];
+any measured wait is logged (`rhhh late page-in sim= wait=`) and the compensation is `CompensatedArrivalHour` (arrival moved back by
+exactly the wait, never more) at `Career.StartWorking` (hook not built yet, part of the 73). Not deferred: Occupation / Career
+fixup work besides the bind (task listener, anniversary alarm, carpool, career events) runs at rebind, so it is missing while
+parked; the census says run the fixup and skip only the bind (a G/P item in the to-build list).
+
+### 56.4 Lots cloudable (upper bound)
+Per world at most the household's own job / school lots (new game: 0-2, §55.5); with readers ok they join the 96 rh-live lots.
+
+### 56.5 Self-test, build, queue
+`tools/selftest/rhhousehold` (core rules, 16/16 mutants killed: never late because of us = page-in before the two-hour alarm +
+exact compensation, unclassified reader = in; reader table: every census row in the game table with its class; switch off;
+household / unknown scope only). Build `ts3fixes.clouded-rhhh-1205` (rh-live set + household ON, test only; native unchanged =
+`native.clouded-proxy-1205`). Queue `clouded-rhhh-1205.json` (NOT ARMED; SV + BP; repros `clouded-rhhh-sv/bp`): game 1 vanilla
+control (careers + per-shift commute log `rhhh commute`), game 2 parked jobs, readers no throw, manual Go to Work early,
+rabbit-hole Tour, 2 sim-days, `commute ... waited 0 ok`, careers equal. It fails at `rhhh ... readers ok` until the guards are built.
+Ledger candidates (ids at merge): `CareerLoc` setter clears the owner id [V]; `CareerLocation.Dispose` repairs / quits every
+worker [V]; build/buy exit runs `FixUpCareersAndCareerLocations` [V]; `Career.OnLoadFixup` falls back to `Locations[0]` [V];
+`CreateWorkInteractionInstance` is the work-trip choke point [V]; a synchronous page-in advances no sim time [I].

@@ -1,0 +1,83 @@
+using System;
+
+namespace Ts3Fixes
+{
+    // docs/370 sec. 56 kCloudedRabbitHoleHousehold (default off, needs kCloudedRabbitHoleLive): the job / school lot of a household,
+    // selected or unknown-scope Sim may stay clouded between commutes. Pure rules (offline self-test tools/selftest/rhhousehold).
+    // Game code: CloudedRabbitHoleHousehold.cs.
+    public static class CloudedRhHouseholdCore
+    {
+        // earliest commute alarm that reads the job building: the two-hour warning at start - 2 h [verified, docs/370 sec. 55.3];
+        // the lot must be in before it, plus a page-in margin (a page-in is synchronous, ~0.1-1 s real; the margin covers game
+        // speed 3 and a scan pass)
+        public const double kAlarmLeadMinutes = 120;
+        public const double kPageInMarginMinutes = 60;
+        public const double kLeadMinutes = kAlarmLeadMinutes + kPageInMarginMinutes;
+
+        // facts about the household-scope occupations one clouded row may host (every unknown fact fails closed)
+        public struct Facts
+        {
+            public bool Known;            // all facts read without a throw
+            public bool ReadersOk;        // every per-frame reader of the job building is classified and its guard installed
+            public int AtLotOrInside;     // household-scope Sims on that lot or inside one of its rabbit holes
+            public int Commuting;         // household-scope Sims routing / driving / in a carpool or school bus to it
+            public int OnDemand;          // a pending on-demand page-in (manual Go to Work, interaction there, career event)
+            public int ScheduleUnknown;   // household-scope occupations it may host without a readable schedule
+            public int InWindow;          // household-scope occupations it may host whose commute window is open now
+        }
+
+        // null = the row may stay clouded now; else the reason it must be in
+        public static string MustLoad(Facts f)
+        {
+            if (!f.Known) return "household rabbit hole facts unknown";
+            if (!f.ReadersOk) return "household rabbit hole reader unclassified";
+            if (f.AtLotOrInside > 0) return "household Sim at the job lot";
+            if (f.Commuting > 0) return "household commute";
+            if (f.OnDemand > 0) return "household on demand";
+            if (f.ScheduleUnknown > 0) return "household schedule unknown";
+            if (f.InWindow > 0) return "household commute window";
+            return null;
+        }
+
+        // the commute window of one occupation: from start - kLeadMinutes to the end of the shift, on a work day; a day off counts
+        // only for yesterday's shift running past midnight; a lead crossing midnight may be tomorrow's: open (fail closed)
+        public static bool InWindow(bool workDay, double nowHour, double startHour, double dayLengthHours)
+        {
+            if (dayLengthHours <= 0 || dayLengthHours >= 24) return true;
+            double leadStart = startHour - kLeadMinutes / 60.0;
+            bool overnightTail = startHour + dayLengthHours > 24 && nowHour < (startHour + dayLengthHours) % 24.0;
+            if (!workDay && leadStart >= 0 && !overnightTail) return false;
+            return CloudedReaderProxyCore.Due(nowHour, startHour, (startHour + dayLengthHours) % 24.0, kLeadMinutes);
+        }
+
+        // page-in time of one shift (hours of day, may be negative = the evening before)
+        public static double PageInHour(double startHour) { return startHour - kLeadMinutes / 60.0; }
+
+        // late page-in: the Sim waited `waitMinutes` (sim) for the lot before it could leave. The late check sees the arrival
+        // shifted back by exactly our wait, never more; a negative or unknown wait adds nothing
+        public static double CompensatedArrivalHour(double arrivalHour, double waitMinutes)
+        {
+            if (!(waitMinutes > 0)) return arrivalHour;
+            double h = arrivalHour - waitMinutes / 60.0;
+            return h < 0 ? h + 24 : h;
+        }
+
+        // reader classes (docs/370 sec. 56.2): G guarded from the mark record, S null-safe skip with no visible effect, P page-in
+        // first, W reachable only while the lot is in by rule (at work, inside, commuting), F unclassified = household lots stay in
+        public const char kGuarded = 'G', kSkip = 'S', kPageIn = 'P', kWorkOnly = 'W', kUnclassified = 'F';
+
+        // every reader must be G/S/P/W with its hook installed when it needs one (G, S, P); any F or a missing hook = not ok
+        public static bool ReadersOk(string classes, bool[] hookInstalled)
+        {
+            if (classes == null || hookInstalled == null || classes.Length != hookInstalled.Length || classes.Length == 0) return false;
+            for (int i = 0; i < classes.Length; i++)
+            {
+                char c = classes[i];
+                if (c == kWorkOnly) continue;
+                if (c != kGuarded && c != kSkip && c != kPageIn) return false;
+                if (!hookInstalled[i]) return false;
+            }
+            return true;
+        }
+    }
+}

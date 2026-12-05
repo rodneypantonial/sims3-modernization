@@ -155,7 +155,7 @@ namespace Ts3Fixes
             return c;
         }
 
-        static void RhReset() { sRhHeld.Clear(); sRhSince = 0; sCbProxyWhy.Clear(); sRhAnyOut = false; }
+        static void RhReset() { RhHhReset(); sRhHeld.Clear(); sRhSince = 0; sCbProxyWhy.Clear(); sRhAnyOut = false; }
 
         // CbStep, once a frame: every held job is rebound once no rabbit-hole row is out and every page-in finished its replay
         static void RhTick()
@@ -182,6 +182,7 @@ namespace Ts3Fixes
                     if (h.Job != null && sRhJob.GetValue(cm) == null) sRhJob.SetValue(cm, h.Job);
                     if (h.School != null && sRhSchool.GetValue(cm) == null) sRhSchool.SetValue(cm, h.School);
                     sRhRebind = true;
+                    RhHhAfterRebind(d);
                     try { cm.OnLoadFixup(); } finally { sRhRebind = false; }   // EA's own fixup: binds by owner id, else drops (vanilla)
                     if ((h.Job == null || cm.Occupation == h.Job) && (h.School == null || cm.School == h.School)) ok++; else dropped++;
                 }
@@ -225,7 +226,8 @@ namespace Ts3Fixes
             if (o == null) return "-";
             Career c = o as Career;
             GameObject owner = c != null && c.CareerLoc != null ? c.CareerLoc.Owner as GameObject : null;
-            return o.Guid + ":" + o.CareerLevel + "@" + (owner == null ? "none" : owner.ObjectId.Value.ToString("X"));
+            ObjectGuid og = owner != null ? owner.ObjectId : c != null && c.CareerLoc == null ? (ObjectGuid)sRhOwner.GetValue(c) : ObjectGuid.InvalidObjectGuid;   // docs/370 sec. 56: a parked job reads its kept owner id
+            return o.Guid + ":" + o.CareerLevel + "@" + (og == ObjectGuid.InvalidObjectGuid ? "none" : og.Value.ToString("X"));
         }
 
         public class RhHook
@@ -254,6 +256,7 @@ namespace Ts3Fixes
                 catch (Exception) { job = school = null; }
                 FixOrig();
                 if (d == null) return;
+                RhHhPark(cm, d, job, school);   // docs/370 sec. 56: household scope stays in the manager, unbound (no-op when off)
                 // held: the manager stays without the job until the rebind (no reader sees a half-fixed career)
                 RhHeld h;
                 if (!sRhHeld.TryGetValue(d, out h)) { sRhHeld[d] = h = new RhHeld(); if (sRhHeld.Count <= 20) CbDiag("cloudedborn: rabbit-hole hold sim=" + d.FullName + " job=" + (job != null) + " school=" + (school != null)); }
