@@ -198,6 +198,12 @@ static class RecloudTest
         Chk(!RecloudCore.SameLines(c1, new List<string> { c1[0], c1[0] }), "a twin is not the same census");
         Chk(!RecloudCore.SameLines(c1, new List<string> { c1[0] }), "one object fewer differs");
         Chk(RecloudCore.Missing(new List<string> { "a", "a", "b" }, new List<string> { "a", "b" }).Count == 1, "multiset difference");
+        // §83 duplicate guard
+        List<string> gOut = new List<string> { RecloudCore.CensusLine(1, "S.Shelf"), RecloudCore.CensusLine(2, "S.Sofa") };
+        List<string> gNow = new List<string> { RecloudCore.CensusLine(1, "S.Shelf"), RecloudCore.CensusLine(2, "S.Sofa"), RecloudCore.CensusLine(0x30, "S.Book") };
+        Chk(RecloudCore.Grown(gOut, gNow, new List<ulong> { 0x30 }).Count == 0, "grown: a kept item joining the lot vector is not growth");
+        Chk(RecloudCore.Grown(gOut, gNow, new List<ulong>()).Count == 1, "grown: an id new since the page-out is growth");
+        Chk(RecloudCore.Grown(gOut, new List<string> { RecloudCore.CensusLine(1, "S.Shelf") }, null).Count == 0, "grown: a missing object is not growth (census check names it)");
         Chk(RecloudCore.ClassOf(c1[0]) == "Bookshelf", "class part of a census line");
         Chk(RecloudCore.Hash(new List<string>()) == 2166136261u && RecloudCore.Hash(c1) != RecloudCore.Hash(new List<string> { c1[1], c1[0] }), "FNV over the sorted lines (order matters, callers sort)");
 

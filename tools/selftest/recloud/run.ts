@@ -23,6 +23,8 @@ execFileSync(exe, [], { stdio: 'inherit' });
 
 // one mutation per rule: [name, exact text in RecloudCore.cs, replacement]
 const MUTATIONS: [string, string, string][] = [
+  ['grown counts kept items', 'keptIds.Contains(v)) continue;', 'false) continue;'],
+  ['grown ignores new ids', 'if (had.ContainsKey(id)) continue;', 'if (!had.ContainsKey(id) || had.ContainsKey(id)) continue;'],
   ["seed maps the 0-based AddObject slot (rc1k off-by-one)", "return addObjectSlot + 1;", "return addObjectSlot;"],
   ["retry every frame", "return g < kRetryGapMinUs ? kRetryGapMinUs", "return g < kRetryGapMinUs ? 0"],
   ["retry gap uncapped", "g > kRetryGapMaxUs ? kRetryGapMaxUs : g", "g"],

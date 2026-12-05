@@ -717,6 +717,17 @@ static class CloudedCensusTest
             Check(CloudedCore.RoundTripBase(true, true, false) == CloudedCore.kRtSave, "rt base: live at the save = save vs reload snapshot");
             Check(CloudedCore.RoundTripBase(true, false, true) == CloudedCore.kRtPageIn, "rt base: born at the save = its page-in after the reload");
             Check(CloudedCore.RoundTripBase(true, false, false) == CloudedCore.kRtRow, "rt base: neither snapshot = row (fail closed)");
+            // §83: inventory-held objects leave the count and census, the inventory contents are compared instead
+            List<string> shelf48 = new List<string>(), shelf49 = new List<string>();
+            for (int i = 0; i < 48; i++) { shelf48.Add("Bookshelf>BookGeneral"); shelf49.Add("Bookshelf>BookGeneral"); }
+            shelf49.Add("Bookshelf>BookGeneral");
+            Check(CloudedCore.RoundTripSame(326, 48, 7u, shelf48, 278, 0, 7u, shelf48), "rt same: 48 shelf books in the vector at the save, not after the reload (c1205c5 0x6C11001FE4606BD0)");
+            Check(!CloudedCore.RoundTripSame(326, 48, 7u, shelf48, 278, 0, 7u, shelf49), "rt same: one book more in a shelf after the reload = duplicate, differs");
+            Check(!CloudedCore.RoundTripSame(278, 0, 7u, shelf48, 278, 0, 7u, new List<string>()), "rt same: shelf emptied by the reload = lost, differs");
+            List<string> swapped = new List<string>(shelf48); swapped[0] = "Bookshelf>BookSkill";
+            Check(!CloudedCore.RoundTripSame(278, 0, 7u, shelf48, 278, 0, 7u, swapped), "rt same: same item count, another item class, differs");
+            Check(!CloudedCore.RoundTripSame(226, 0, 7u, shelf48, 226, 0, 8u, shelf48), "rt same: count equal, census differs (PhoneSmart) still differs");
+            Check(!CloudedCore.RoundTripSame(327, 48, 7u, shelf48, 278, 0, 7u, shelf48), "rt same: one non-inventory object more at the save, differs");
         }
 
         // docs/370 §37: level diff, session top classes, the end summary line

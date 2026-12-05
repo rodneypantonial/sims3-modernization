@@ -83,6 +83,25 @@ namespace Ts3Fixes
             return r;
         }
 
+        // docs/370 §83: census lines after a page-in whose id was not on the lot at the page-out and is no kept item: objects the
+        // page-in created (a duplicate of a live object, or a twin). A kept item joining the lot vector is not growth.
+        public static List<string> Grown(List<string> outLines, List<string> nowLines, ICollection<ulong> keptIds)
+        {
+            Dictionary<string, bool> had = new Dictionary<string, bool>();
+            foreach (string s in outLines) had[IdOf(s)] = true;
+            List<string> r = new List<string>();
+            foreach (string s in nowLines)
+            {
+                string id = IdOf(s);
+                ulong v;
+                if (had.ContainsKey(id)) continue;
+                if (keptIds != null && ulong.TryParse(id, System.Globalization.NumberStyles.HexNumber, null, out v) && keptIds.Contains(v)) continue;
+                r.Add(s);
+            }
+            return r;
+        }
+        static string IdOf(string line) { int i = line.IndexOf(':'); return i < 0 ? line : line.Substring(0, i); }
+
         public static bool SameLines(List<string> a, List<string> b)
         {
             return a != null && b != null && a.Count == b.Count && Missing(a, b).Count == 0;

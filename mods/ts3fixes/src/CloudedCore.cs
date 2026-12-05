@@ -1116,6 +1116,19 @@ namespace Ts3Fixes
             return reloadIn ? kRtPageIn : kRtRow;
         }
 
+        // docs/370 §83: the save round trip of a live lot. Objects held in an inventory are not in EA's lot vector after a load
+        // (marks and reloads: 0x6C11001FE4606BD0 278 with 48 shelf books, 0x6C11001B51A4D8B0 259 with 32 toy-box toys) but our
+        // page-ins leave them there (save 326 / 291): they leave the count and class census and are compared instead as the
+        // inventory contents of the lot's objects ("Container>Item" lines), so a duplicated or lost inventory item still differs.
+        public static bool RoundTripSame(int countA, int heldA, uint censusA, List<string> invA, int countB, int heldB, uint censusB, List<string> invB)
+        {
+            if (countA - heldA != countB - heldB || censusA != censusB || invA == null || invB == null || invA.Count != invB.Count) return false;
+            List<string> a = new List<string>(invA), b = new List<string>(invB);
+            a.Sort(string.CompareOrdinal); b.Sort(string.CompareOrdinal);
+            for (int i = 0; i < a.Count; i++) if (a[i] != b[i]) return false;
+            return true;
+        }
+
         // the session's diff classes, most frequent first: "+Stairs@L1 x2,-Mailbox@L0 x1" (ties by name), at most max tokens
         public static string TopTokens(Dictionary<string, int> d, int max)
         {

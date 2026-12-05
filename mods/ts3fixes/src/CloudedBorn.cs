@@ -448,11 +448,12 @@ namespace Ts3Fixes
         static bool CbRandomObj(GameObject g) { return g.Parent is Sims3.Gameplay.Objects.Gardening.Plant; }
 
         // the lot as the check compares it: native count, class census and worth without the random objects (Rand of them)
-        class CbLotState { public int Count, Rand, Sims, Native; public uint Census, Worth; public List<ulong> Ids = new List<ulong>(); public List<string> Classes = new List<string>(), Lv = new List<string>(); }
+        class CbLotState { public int Count, Rand, Sims, Native, Held; public uint Census, Worth, HeldCensus; public List<string> Inv = new List<string>(); public List<ulong> Ids = new List<ulong>(); public List<string> Classes = new List<string>(), Lv = new List<string>(); }
         static CbLotState CbState(Lot lot, ulong id)
         {
             CbLotState s = new CbLotState();
             int randValue = 0, keptValue = 0, kept = 0, visible = 0, sims = 0;
+            List<string> rt = new List<string>();   // §83: the classes without inventory-held objects
             List<ObjectGuid> keep;
             sCbKept.TryGetValue(id, out keep);
             if (lot != null)
@@ -465,9 +466,20 @@ namespace Ts3Fixes
                     // script spawns kept beside the layer (docs/370 §17) are not lot content: out of count, census and worth
                     if (keep != null && keep.Contains(g.ObjectId)) { kept++; keptValue += g.Value; }
                     else if (CbRandomObj(g)) { s.Rand++; randValue += g.Value; }
-                    else { s.Classes.Add(g.GetType().FullName); s.Lv.Add(g.GetType().FullName + "@L" + g.Level); s.Ids.Add(g.ObjectId.Value); }
+                    else
+                    {
+                        s.Classes.Add(g.GetType().FullName); s.Lv.Add(g.GetType().FullName + "@L" + g.Level); s.Ids.Add(g.ObjectId.Value);
+                        if (g.InInventory) { s.Held++; continue; }   // §83: an inventory-held object (round trip compares it as inventory content)
+                        rt.Add(g.GetType().FullName);
+                        Inventory inv = g.Inventory;
+                        if (inv != null)
+                            foreach (InventoryStack st in inv.InventoryItems.Values)
+                                if (st != null && st.List != null)
+                                    foreach (InventoryItem it in st.List) s.Inv.Add(g.GetType().Name + ">" + (it == null || it.Object == null ? "<empty>" : it.Object.GetType().Name));
+                    }
                 }
             s.Census = CloudedCore.ClassCensus(s.Classes);
+            s.HeldCensus = CloudedCore.ClassCensus(rt);
             // §41.5: a kept spawn lot queries no longer return (moved by CbSettleKept) but still on this lot is still out of the count
             int keptOff = 0;
             if (keep != null && lot != null)
@@ -1393,10 +1405,10 @@ namespace Ts3Fixes
                 {
                     viaSave++;
                     CbLotState a = sCbSaveSnap[lot.LotId], b = sCbLoadSnap[lot.LotId];
-                    if (a.Count == b.Count && a.Census == b.Census) { equal++; continue; }
-                    diff.Add("0x" + lot.LotId.ToString("X16") + " save objects " + b.Count + "/" + a.Count + " census " + b.Census.ToString("x8") + "/" + a.Census.ToString("x8"));
-                    string sd = CloudedCore.ClassDiff(a.Classes, b.Classes), sl = CloudedCore.LevelDiff(a.Lv, b.Lv);
-                    CbDiag("cloudedborn: roundtrip-diff lot=0x" + lot.LotId.ToString("X16") + " via=save objects " + b.Count + "/" + a.Count + " native " + b.Native + "/" + a.Native + " sims " + b.Sims + "/" + a.Sims + " diff " + (sd.Length > 0 ? sd : "none") + " leveldiff " + (sl.Length > 0 ? sl : "none"));
+                    if (CloudedCore.RoundTripSame(a.Count, a.Held, a.HeldCensus, a.Inv, b.Count, b.Held, b.HeldCensus, b.Inv)) { equal++; continue; }
+                    diff.Add("0x" + lot.LotId.ToString("X16") + " save objects " + (b.Count - b.Held) + "/" + (a.Count - a.Held) + " census " + b.HeldCensus.ToString("x8") + "/" + a.HeldCensus.ToString("x8") + " inv " + b.Inv.Count + "/" + a.Inv.Count);
+                    string sd = CloudedCore.ClassDiff(a.Classes, b.Classes), sl = CloudedCore.LevelDiff(a.Lv, b.Lv), si = CloudedCore.ClassDiff(a.Inv, b.Inv);
+                    CbDiag("cloudedborn: roundtrip-diff lot=0x" + lot.LotId.ToString("X16") + " via=save objects " + b.Count + "/" + a.Count + " held " + b.Held + "/" + a.Held + " native " + b.Native + "/" + a.Native + " sims " + b.Sims + "/" + a.Sims + " diff " + (sd.Length > 0 ? sd : "none") + " leveldiff " + (sl.Length > 0 ? sl : "none") + " invdiff " + (si.Length > 0 ? si : "none"));
                     continue;
                 }
                 if (via == CloudedCore.kRtPageIn)
@@ -1433,6 +1445,7 @@ namespace Ts3Fixes
                     CbDiag("cloudedborn: roundtrip-diff lot=0x" + lot.LotId.ToString("X16") + " objects " + now + "/" + count + " native " + st.Native + " sims " + st.Sims + " diff " + (cd.Length > 0 ? cd : "none") + " leveldiff " + (lvd.Length > 0 ? lvd : "none"));
                 }
             }
+            foreach (string g in RcGrew()) diff.Add(g + " (page-in created objects)");   // §83: fails the gate whatever the census says
             string r = "cloudedborn: roundtrip listed " + listed + " equal " + equal + " differs " + diff.Count + " pending " + pending + " ruled " + ruled
                 + " via save " + viaSave + " pagein " + viaIn + " row " + (listed - pending - viaSave - viaIn);
             if (diff.Count > 0) r += " [" + string.Join("; ", diff.ToArray()) + "]";

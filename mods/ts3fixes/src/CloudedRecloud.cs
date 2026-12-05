@@ -92,6 +92,8 @@ namespace Ts3Fixes
         static readonly Dictionary<ulong, List<string>> sRcSavedPose = new Dictionary<ulong, List<string>>();
         // lots the harness op recloud-move changed: picked first like a census change (a move leaves the census equal)
         static readonly Dictionary<ulong, bool> sRcMoved = new Dictionary<ulong, bool>();
+        // §83: page-ins that created objects (RecloudCore.Grown), kept across the reload for the round trip answer
+        static readonly List<string> sRcGrew = new List<string>();
         static ulong sRcSavedGuid;
         static bool sRcDamaged;   // sticky: a step left the world in an unknown state; every later out is refused
         static int sRcNative = -1;
@@ -116,7 +118,7 @@ namespace Ts3Fixes
             sRcNative = -1;
             sRcLots.Clear(); sRcBorn.Clear(); RcDropTokens(); sRcJob = sRcJobAnswer = null;
             ulong g = 0; try { g = LoadSaveManager.GetCurrentGameGuid(); } catch (Exception) { }
-            if (g != sRcSavedGuid) { sRcSaved.Clear(); sRcSavedPose.Clear(); }
+            if (g != sRcSavedGuid) { sRcSaved.Clear(); sRcSavedPose.Clear(); sRcGrew.Clear(); }
         }
 
         static void RcWorldQuit()
@@ -1096,6 +1098,16 @@ namespace Ts3Fixes
             if (why == null) try { why = RcReattach(r, out keptOk); } catch (Exception x) { why = "reattach threw " + x.GetType().Name; }
             List<string> now = RcCensus(k.Id, null);
             bool equal = RecloudCore.SameLines(r.Census, now);
+            // §83 duplicate guard: an id on the lot now that was neither on it at the page-out nor a kept item = created by the page-in
+            List<ulong> keptIds = new List<ulong>();
+            if (r.Kept != null) foreach (RcKept kk in r.Kept) keptIds.Add(kk.Item.ObjectId.Value);
+            List<string> grown = RecloudCore.Grown(r.Census, now, keptIds);
+            if (grown.Count > 0)
+            {
+                string g = "0x" + k.Id.ToString("X16") + " grew +" + grown.Count + " " + CloudedCore.ClassList(RecloudCore.Classes(grown));
+                sRcGrew.Add(g);
+                DiagLine("recloud: FAIL page-in created objects lot=" + g);
+            }
             List<string> poseNow = RcPose(k.Id);
             bool poseEq = r.Pose == null || RecloudCore.SameLines(r.Pose, poseNow);
             int nulled, repaired;
@@ -1103,7 +1115,7 @@ namespace Ts3Fixes
             string nulledBy = RcNulled(r.Refs, out nulled, out repaired, out changed);
             bool complete = true;
             int dangling = lot == null ? 0 : RcDangling(lot, out complete);
-            if (!equal || !poseEq || nulled != 0 || changed != 0 || why != null || dangling != 0 || !complete || RcMarshaler.sUnresolved != 0) c[kRcInDiffer]++; else c[kRcInOk]++;
+            if (!equal || !poseEq || nulled != 0 || changed != 0 || why != null || dangling != 0 || !complete || RcMarshaler.sUnresolved != 0 || grown.Count > 0) c[kRcInDiffer]++; else c[kRcInOk]++;
             string l = "recloud in lot=0x" + k.Id.ToString("X16") + " census=" + (equal ? "equal" : "differs") + " objects=" + now.Count + "/" + r.Census.Count
                 + " same=" + (r.Same ? 1 : 0) + " kept=" + keptOk + "/" + (r.Kept == null ? 0 : r.Kept.Count) + " tokens=" + RcMarshaler.sRead + " byref=" + RcMarshaler.sByRef
                 + " ms=" + k.Ms.ToString("F1") + " passes=" + k.Passes + " pose=" + (poseEq ? "equal" : "differs");
@@ -1111,6 +1123,7 @@ namespace Ts3Fixes
             if (!poseEq) l += RcPoseDiff(r.Pose, poseNow);
             if (nulled != 0 || changed != 0) l += " nulled=" + nulled + " changed=" + changed + " repaired=" + repaired + " [" + nulledBy + "]";
             if (dangling != 0) l += " Dangling=" + dangling;
+            if (grown.Count > 0) l += " grew=" + grown.Count;
             if (!complete) l += " walk-incomplete";
             if (why != null) l += " problem: " + why;
             if (!equal) l += " missing [" + string.Join(", ", RecloudCore.Missing(r.Census, now).ToArray()) + "] extra [" + string.Join(", ", RecloudCore.Missing(now, r.Census).ToArray()) + "]";
@@ -1536,6 +1549,7 @@ namespace Ts3Fixes
 
         // re-clouded lots still out plus their page-in checks not finished (harness until: 0)
         public static int RecloudPending() { return sRcLots.Count; }
+        static List<string> RcGrew() { return sRcGrew; }
 
         // after a reload: each lot of the save's re-cloud set against its census at the save (classes and count; ids as a diag)
         static string RcStatus()

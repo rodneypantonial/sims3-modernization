@@ -4612,3 +4612,26 @@ Failed 6 (status `ok 21 failed 6`): 2x `venue arrival rc=-7` (0x6C11001BCDB06290
 born`, both paged in ok by play flow later), 2x rc=-21 before the save (0x6C11001B51A4D8B0 toys Boat/Car/Pony/Rabbit/Rocket at
 level MaxInt, 0x0908001FD5991D50 EA weather stone), 2x after the reload on 0x6C11001AFEEEF710 (`fill rc=-7`, then rc=-21 by the
 re-cloud row formula above, fixed). Open: the toy objects on 0x6C11001B51A4D8B0 (not classified here).
+
+## 83. Round trip: inventory-held objects, page-in duplicate guard (2026-12-06, build ts3fixes.clouded-integ-1205c6, not run)
+c1205c5 sv-smoke step 27: `roundtrip listed 46 equal 39 differs 7`. The answer prints `save objects <reload>/<save>`, so
+`0x6C11001FE4606BD0 278/326` is 326 at the save and 278 after the reload, not growth by the reload. Its diff line:
+`objects 278/326 native 278/326 ... diff missing BookGeneralx24,BookSkillx18,BookToddlerx6 leveldiff -Book...@L2147483647`
+[verified, log]. The 48 books are the re-cloud's kept inventory items (`recloud out ... kept=48 (detached 48, layout 48)`):
+not in the lot vector at the page-out (`objects=278`), not after the native page-in (`in lot ... objects 278`), in it at the
+save (326), out of it again after EA's reload (278 = the vanilla mark, `marked ... objects=278`). The non-recloud born lot
+0x6C11001B51A4D8B0 shows the same shape with toy-box toys (born page-in 291 vs vanilla 259, reload 259) [verified, log]. So
+EA's loads never list inventory-held objects in the lot vector; our page-ins leave them there. No duplicate is shown: the
+reload count equals the vanilla mark on both lots [verified], and a duplicate kept item would have failed RcReattach's
+layout check [inferred: the `recloud in lot=` line was lost, see below].
+Fix (measurement, no behaviour change): the via=save compare leaves inventory-held objects (`GameObject.InInventory`) out of
+count and census and compares instead the inventory contents of the lot's objects (`Container>Item` lines,
+`CloudedCore.RoundTripSame`), so a duplicated or lost inventory item still differs. New duplicate guard: RcFinish names any
+id on the lot after a re-cloud page-in that was neither there at the page-out nor a kept item (`RecloudCore.Grown`), logs
+`recloud: FAIL page-in created objects lot=...`, counts kRcInDiffer and adds the lot to the roundtrip answer as a differ.
+Open: (1) PhoneSmart@L0 on 4 lots (count equal, census differs): at the save script sees the phone in the vector, after the
+reload only native does (count kept equal via the native-only term). No vanilla control (all 46 listed lots are born rows), not
+ruled. (2) Our page-in leaves inventory items in the lot vector (vanilla does not); the root cause is not found. (3) Lost
+evidence: ts3native's text-line cap has 64 prefix keys (`userdiag.cpp` kUdKeyMax), this session had ~166, so every later new
+prefix (`recloud out lot=`, `recloud in lot=`, `recloud reload-in lot=`) fell into the capped overflow bucket. Raising
+kUdKeyMax needs a ts3native build.
