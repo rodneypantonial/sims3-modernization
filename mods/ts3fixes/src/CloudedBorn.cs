@@ -1239,6 +1239,7 @@ namespace Ts3Fixes
             if (op == "maptagreset" || op == "maptagpos" || op == "maptagpos-base") return MtCheck(op);
             if (op == "rhaway") return RhAwayStats();   // docs/370 sec. 77 (CloudedRhAway.cs)
             if (op == "prosports-join") return RhAwayProSportsJoin();
+            if (op == "prosports-join-result") return RhAwayProSportsJoinResult();
             if (op == "rhqstats") return RhqStats();   // docs/370 sec. 69 (CloudedRhQuery.cs)   // docs/370 sec. 68 (CloudedRabbitHoleLive.cs)   // docs/370 sec. 52.5 (CloudedProxy.cs)
             int n = CbCount();
             if (n < 0) return "cloudedborn: REFUSED native born not live";

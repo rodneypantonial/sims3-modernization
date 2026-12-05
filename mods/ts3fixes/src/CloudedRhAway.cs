@@ -84,8 +84,17 @@ namespace Ts3Fixes
         }
 
         // harness op prosports-join: the active Sim joins Professional Sports at its closest stadium through EA's own path (a household
-        // job search: the stadium pages in if it is out, the plan)
+        // job search: the stadium pages in if it is out, the plan). AcquireOccupation can yield (leave-job prompt, stadium page-in), so a
+        // plain reflect_call threw NotSupportedException "yield in a non-yielding context" (clouded-integ-1205c): the repro runs it with
+        // reflect_call_async and reads the answer back with prosports-join-result.
+        static string sRhAwayJoin = "cloudedborn: prosports join ok=False why=not run";
+        static string RhAwayProSportsJoinResult() { return sRhAwayJoin; }
         static string RhAwayProSportsJoin()
+        {
+            sRhAwayJoin = "cloudedborn: prosports join ok=False why=running";
+            return sRhAwayJoin = RhAwayProSportsJoinRun();
+        }
+        static string RhAwayProSportsJoinRun()
         {
             try
             {
@@ -93,7 +102,9 @@ namespace Ts3Fixes
                 if (s == null) return "cloudedborn: prosports join ok=False why=no active sim";
                 CareerLocation loc = Career.FindClosestCareerLocation(s, OccupationNames.ProfessionalSports);
                 if (loc == null) return "cloudedborn: prosports join ok=False why=no stadium";
-                bool ok = s.AcquireOccupation(new AcquireOccupationParameters(loc, false, false));
+                AcquireOccupationParameters p = new AcquireOccupationParameters(loc, false, false);
+                p.ForceAutomaticChange = true;   // harness join: no leave-old-job yes/no dialog
+                bool ok = s.AcquireOccupation(p);
                 Career c = s.SimDescription.CareerManager.Occupation as Career;
                 return "cloudedborn: prosports join ok=" + ok + " bound=" + (c is ProSports && c.CareerLoc != null);
             }

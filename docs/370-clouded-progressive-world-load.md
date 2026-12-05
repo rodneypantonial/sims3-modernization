@@ -4511,7 +4511,7 @@ Household reads: unchanged (page in = the plan). Results for controlled Sims equ
 - Queue `tools/harness/queues/clouded-rhaway-1205.json` (NOT ARMED): SV ProSports household job (join via EA's path, 2 sim-days,
   careers equal, `prosports N bound N`), SV with the NRaas StoryProgression mod set (`lc7-nraas-1123`, story progression on, 2 sim-days,
   `rhaway ... away [1-9]`), `scriptErrorsMax 0` both.
-- Harness ops: `rhaway` (`cloudedborn: rhaway on <b> sites 4 away <n> rhout <b> prosports <n> bound <n>`), `prosports-join`.
+- Harness ops: `rhaway` (`cloudedborn: rhaway on <b> sites 4 away <n> rhout <b> prosports <n> bound <n>`), `prosports-join` (yields in AcquireOccupation: run it with `reflect_call_async`, a plain `reflect_call` throws NotSupportedException; answer via `prosports-join-result`, clouded-integ-1205c).
 - Open: the household-switch window (§79.1); GC-9 stadium catch-up; GC-11 tick spreading; the 44 PLAN sites stay paging in.
 ## 80. NPC-home rows reach native (2026-12-05, bugfix/clouded-npchome-row-1205, built, not run)
 
