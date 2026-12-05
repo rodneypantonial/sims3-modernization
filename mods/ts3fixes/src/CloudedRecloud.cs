@@ -1542,7 +1542,8 @@ namespace Ts3Fixes
             }
             List<string> a = RecloudCore.Classes(saved), b = RecloudCore.Classes(now);
             bool eq = RecloudCore.SameLines(a, b);
-            DiagLine("recloud reload-in lot=0x" + id.ToString("X16") + " census=" + (eq ? "equal" : "differs") + " objects=" + now.Count + "/" + saved.Count + " kept-out=" + (ids.Count - now.Count)
+            // "cloudedborn:" prefix key: c1205c7 lost this line in ts3native's shared overflow bucket (kUdKeyMax 64, docs/370 §83/§85)
+            CbDiag("cloudedborn: recloud reload-in lot=0x" + id.ToString("X16") + " census=" + (eq ? "equal" : "differs") + " objects=" + now.Count + "/" + saved.Count + " kept-out=" + (ids.Count - now.Count)
                 + (eq ? "" : " missing [" + string.Join(", ", RecloudCore.Missing(a, b).ToArray()) + "] extra [" + string.Join(", ", RecloudCore.Missing(b, a).ToArray()) + "]"));
             return eq;
         }

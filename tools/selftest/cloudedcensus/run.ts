@@ -265,6 +265,8 @@ const mutants: [string, string, string][] = [
   ['catch-up alarms not moved', 'shifts[a.Key] = want - a.LeftH;', 'shifts[a.Key] = 0;'],
   ['§84 Sim inventory counted as lot-held', 'if (carriedBySim || (inInventory && ownerIsSim)) return kHeldSim;', 'if (carriedBySim) return kHeldSim;'],
   ['§84 carried object counted as lot content', 'if (carriedBySim || (inInventory && ownerIsSim)) return kHeldSim;', 'if (inInventory && ownerIsSim) return kHeldSim;'],
+  ['§85 global-manager item counted as in the vector', 'return manager != 0 && manager != global; }', 'return manager != global; }'],
+  ['§85 every held item counted as in the vector', 'return manager != 0 && manager != global; }', 'return true; }'],
   ['§58 settle without cap','&& tries >= 0 && tries < kSettleMaxTries;', '&& tries >= 0;'],
 ];
 let killed = 0;

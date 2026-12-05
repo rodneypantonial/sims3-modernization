@@ -481,7 +481,10 @@ namespace Ts3Fixes
                         int held = CbHeldKind(g);
                         if (held == CloudedCore.kHeldSim) { s.SimHeld++; continue; }   // §84: Sim content (EA's load: native keeps it, script never lists it)
                         s.Classes.Add(g.GetType().FullName); s.Lv.Add(g.GetType().FullName + "@L" + g.Level); s.Ids.Add(g.ObjectId.Value);
-                        if (held == CloudedCore.kHeldLot) { s.Held++; continue; }   // §83: an inventory-held object (round trip compares it as inventory content)
+                        // §83: an inventory-held object (round trip compares it as inventory content). §85: Held counts only the ones in
+                        // this lot's own vector (the native Count holds them); one in the global manager (inv-home, EA's load) is listed by
+                        // the lot query's world-lot pass but never counted, so subtracting it made save 278-48 vs reload 278-0 (c1205c7)
+                        if (held == CloudedCore.kHeldLot) { if (CloudedCore.HeldInVector(World.GetManagerIdForObject(g.ObjectId), World.GlobalObjectManagerId.Value)) s.Held++; continue; }
                         rt.Add(g.GetType().FullName);
                         Inventory inv = g.Inventory;
                         if (inv != null)
@@ -910,6 +913,26 @@ namespace Ts3Fixes
             if (moved > 0) CbDiag("cloudedborn: inv-home lot=0x" + id.ToString("X16") + " moved=" + moved);
         }
 
+        // docs/370 §85 (diag only): a differing lot's listed level-MaxInt objects that are not inventory-held (c1205c7 0x6C11001B51A4D8B0:
+        // 32 toys, inv-home moved 0, Held 0): where each one hangs (inventory flag, owner, object manager, parent); 8 named per lot
+        static void CbOowDiag(Lot lot, ulong id)
+        {
+            ulong global = World.GlobalObjectManagerId.Value;
+            int n = 0;
+            List<string> parts = new List<string>();
+            foreach (GameObject g in lot.GetObjects<GameObject>())
+            {
+                if (g == null || g is Sim || g.Level != int.MaxValue || CbHeldKind(g) != CloudedCore.kLotContent) continue;
+                n++;
+                if (parts.Count >= 8) continue;
+                Inventory inv = g.ItemComp != null ? g.ItemComp.InventoryParent : null;
+                parts.Add(g.GetType().Name + " inv=" + (g.InInventory ? 1 : 0) + " owner=" + (inv == null || inv.Owner == null ? "none" : inv.Owner.GetType().Name)
+                    + " mgr=" + (CloudedCore.HeldInVector(World.GetManagerIdForObject(g.ObjectId), global) ? "lot" : "global") + " parent=" + (g.Parent == null ? "none" : g.Parent.GetType().Name)
+                    + " proxy=" + (g.Proxy != null ? 1 : 0));
+            }
+            if (n > 0) CbDiag("cloudedborn: oow lot=0x" + id.ToString("X16") + " n=" + n + " [" + string.Join("; ", parts.ToArray()) + "]");
+        }
+
         static void CbFinish(CbCheck k, Lot lot)
         {
             ulong id = k.Id;
@@ -951,8 +974,9 @@ namespace Ts3Fixes
                 string diff = sCbMarkClasses.TryGetValue(id, out mark) ? CloudedCore.ClassDiff(mark, st.Classes) : "mark classes not in this session";
                 string lvd = sCbMarkLv.TryGetValue(id, out markLv) ? CloudedCore.LevelDiff(markLv, st.Lv) : "mark classes not in this session";
                 if (markLv != null) CbSumDiff(markLv, st.Lv);
-                CbDiag("cloudedborn: differs lot=0x" + id.ToString("X16") + " rc=" + rc + " objects=" + count + "/" + k.N + " census " + census.ToString("x8") + "/" + k.C.ToString("x8")
+                CbDiag("cloudedborn: differs lot=0x" + id.ToString("X16") + " rc=" + rc + (rcRow ? " rcrow" : "") + " objects=" + count + "/" + k.N + " census " + census.ToString("x8") + "/" + k.C.ToString("x8")
                     + " worth " + worth + "/" + k.W + " random=" + st.Rand + " diff " + (diff.Length > 0 ? diff : "none") + " leveldiff " + (lvd.Length > 0 ? lvd : "none") + " classes " + CloudedCore.ClassList(st.Classes));
+                CbOowDiag(lot, id);
             }
             if (rc == 0 && ok && !refill) RcBornPassed(id);   // re-cloud D3 baseline: the census now equals the world file's
             CbDiag("cloudedborn: pagein lot=0x" + id.ToString("X16") + " why=" + k.Why + " rc=" + rc + " ms=" + k.Ms.ToString("F1") + " passes=" + k.Passes + " objects=" + count

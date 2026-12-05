@@ -4653,3 +4653,26 @@ Sim's inventory item or an object carried by a Sim is Sim content (out of census
 container's item is held (out of census, `Held` subtracted), the rest is lot content. Mark and check use the same `CbState`, so
 both sides follow the rule. Not proven: which host check hides the phone; the page-in ordering (a run shows `inv-home` moved=N
 and the via=save `held 0/0`).
+
+## 85. Round trip count rule for inventory items in the global manager; re-cloud reload-in line visible (2026-12-06, build ts3fixes.clouded-integ-1205c8, not run)
+c1205c7 sv-smoke step 27: `roundtrip listed 46 equal 43 differs 3` [verified, log].
+(1) 0x6C11001FE4606BD0 `save objects 278/230 census dbf460e1/dbf460e1 inv 48/48`, diff line `objects 278/278 held 0/48 native
+278/278`. `inv-home moved=48` ran right before `save-snap`, and the native vector went from 326 (c1205c6) to 278, which matches the
+reload. So the vector is in EA's post-load state [verified, log]. The lot query still listed the 48 books at the save: its walker
+(`0x7499B0`, native/ts3native/autshadow.cpp `AsMixVec`) also takes the world lot's vector entries whose world component lot (`+8/+0xC`) is
+this lot [verified disassembly, earlier docs]. The moved books keep that component lot, while EA's reload does not list them, so
+one half-state is left: the vector is EA's, the component lot is not [inferred: what clears it in EA's load is not RE'd]. The
+miscount was ours: `Held` subtracted listed books that the native count no longer held. Fix: `Held` counts only held objects whose
+object manager is the lot (`CloudedCore.HeldInVector`), so both sides use the same rule. A missed inv-home still differs. The census
+and inventory compares are unchanged.
+(2) 0x6C11001B51A4D8B0: born page-in `rc=-21 objects=291/259`, with 32 toys (Boat/Car/Pony/Rabbit/Rocket @L MaxInt) listed as
+lot content (`held 0/0`, no `inv-home`, no `clouded-create` line). So they are neither inventory-held nor created during
+the page-in; they come from the page (native `born pagein-native objects=291`). Not classified yet: the new `cloudedborn:
+oow lot=... n=N [...]` line on every differing born check names, for each level-MaxInt lot-content object, its inventory
+flag, inventory owner, object manager, parent and proxy.
+(3) 0x6C11001AFEEEF710: re-clouded (gen=2), 2 WeatherStone spawns while out (`foreign-objects ... stays born`), `save kept
+paged`, after the reload `fill rc=-7`, then a born-formula `differs ... objects=152/153 census 0f1c1211/b31b51f6 worth 77874/0
+diff none`. The §82 reload-in verdict (`recloud reload-in lot=`) fell into ts3native's shared overflow bucket (`(overflow
+keys) lines capped at 400`, kUdKeyMax 64). So which branch failed (no `sRcSaved` row, or the class compare) is not in the log.
+The line now goes out under the `cloudedborn:` key, and the differs line says `rcrow` when the re-cloud branch judged it.
+Classified as unknown until the c1205c8 run.

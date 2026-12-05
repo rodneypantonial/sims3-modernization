@@ -102,3 +102,9 @@ and manifest-written stays hollow; the save-flush and `bornscript: save page-in 
   inventory items back to the global object manager (EA's load state); Sim inventory / Sim-carried objects (PhoneSmart) out of
   the census by EA's load rule. All 25 jobs repinned (dry-run with preflight: 17 OK, 8 WARN, 0 fail); native/ini/ts3agent and
   the 0.36.312-c1205c read-back unchanged (kUdKeyMax not raised). Look for `cloudedborn: inv-home lot=... moved=N`, `held 0/0`.
+
+## c1205c8 (2026-12-06, after the c1205c7 smoke FAIL at step 27 roundtrip, differs 3)
+- `ts3fixes.clouded-integ-1205c8` (`--tag clouded-integ-1205c8 --name ts3fixes-c1205c8`, same 41 kClouded* as c1205c7). docs/370
+  §85: the round trip counts as held only the inventory items in the lot's own vector (0x6C11001FE4606BD0 278/230 fixed). New diag
+  lines: `cloudedborn: oow lot=` (toys on 0x6C11001B51A4D8B0) and `cloudedborn: recloud reload-in lot=` (0x6C11001AFEEEF710,
+  earlier lost to the overflow bucket), `rcrow` on the differs line. Two lots are still expected to differ until classified.

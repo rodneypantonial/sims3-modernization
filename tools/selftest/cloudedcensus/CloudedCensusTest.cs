@@ -736,6 +736,12 @@ static class CloudedCensusTest
             Check(CloudedCore.HeldKind(true, false, true) == CloudedCore.kHeldSim, "held kind: carried wins over a container");
             // c1205c5 0x6C11001A7D98EA10: phone seen at the save (Sim content, not held), native 236 both times, census without it
             Check(CloudedCore.RoundTripSame(221, 0, 7u, shelf48, 221, 0, 7u, shelf48), "rt same: Sim-held phone out of the census, count unchanged");
+            // §85: Held = held objects in the lot's own vector; inv-home moved them to the global manager (c1205c7 0x6C11001FE4606BD0)
+            Check(CloudedCore.HeldInVector(0x6C11001FE4606BD0UL, 0x10UL), "held in vector: manager is the lot");
+            Check(!CloudedCore.HeldInVector(0x10UL, 0x10UL), "held in vector: global manager (inv-home / EA's load) not counted");
+            Check(!CloudedCore.HeldInVector(0UL, 0x10UL), "held in vector: manager 0 reads as global");
+            Check(CloudedCore.RoundTripSame(278, 0, 7u, shelf48, 278, 0, 7u, shelf48), "rt same: books in the global manager on both sides, native 278/278 equal (c1205c7)");
+            Check(!CloudedCore.RoundTripSame(326, 0, 7u, shelf48, 278, 0, 7u, shelf48), "rt same: inv-home missed 48 books (still in the vector, global test false) differs");
         }
 
         // docs/370 §37: level diff, session top classes, the end summary line

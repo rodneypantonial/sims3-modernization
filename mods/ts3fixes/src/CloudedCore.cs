@@ -1131,6 +1131,10 @@ namespace Ts3Fixes
             return inInventory ? kHeldLot : kLotContent;
         }
 
+        // docs/370 §85: an inventory-held object is in the lot's own vector (counted by the native count) unless its object manager is
+        // the global one (0 reads as global, EA's GameObject.ObjectGroupId)
+        public static bool HeldInVector(ulong manager, ulong global) { return manager != 0 && manager != global; }
+
         public static bool RoundTripSame(int countA, int heldA, uint censusA, List<string> invA, int countB, int heldB, uint censusB, List<string> invB)
         {
             if (countA - heldA != countB - heldB || censusA != censusB || invA == null || invB == null || invA.Count != invB.Count) return false;
