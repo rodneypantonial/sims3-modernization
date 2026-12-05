@@ -1089,6 +1089,20 @@ static DWORD __cdecl ClIcRhRec(int i, int what) {
     }
     return r;
 }
+// sec. 56.4: the script RNG (MonoScriptHost +0xC30, MT19937 0x9C8 bytes, docs/125 §2.1) saved and put back around a peek draw
+// (ts3fixes draws the caller's own RandomUtil.GetInt once, pages in the winner, then restores: the caller's draw repeats it).
+// op 0 = usable, 1 = save, 2 = restore. In place, so the absolute read pointer at +0x9C0 stays valid. Refused (0) inside the
+// autshadow reference run: its per-unit stream start (g_asRngPendS) would not repeat after a restore.
+static u8 g_clRng[AS_RNG_LEN];
+static bool g_clRngHeld;
+static int ClRngImpl(int op) {
+    u8* host = g_asHostPtr ? *g_asHostPtr : NULL;
+    if (!host || g_asInRef || g_asRngPause) return 0;
+    if (op == 1) return memcpy(g_clRng, host + AS_RNG_OFF, AS_RNG_LEN), g_clRngHeld = true, 1;
+    if (op == 2) return g_clRngHeld ? (memcpy(host + AS_RNG_OFF, g_clRng, AS_RNG_LEN), g_clRngHeld = false, 1) : 0;
+    return 1;
+}
+static int __cdecl ClIcRng(int op) { CL_GUARDED(ClRngImpl(op)) }
 static DWORD __cdecl ClIcListRow(DWORD lo, DWORD hi, int what) {
     DWORD r = ~0u;
     __try {
@@ -1127,6 +1141,7 @@ static void ClRegisterIcs() {
         {"Ts3Fixes.CloudedNative::Open", (const void*)ClIcOpen},       {"Ts3Fixes.CloudedNative::Quit", (const void*)ClIcQuit},
         {"Ts3Fixes.CloudedNative::LotCount", (const void*)ClIcLotCount}, {"Ts3Fixes.CloudedNative::Log", (const void*)ClIcLog},
         {"Ts3Fixes.CloudedNative::ListRow", (const void*)ClIcListRow}, {"Ts3Fixes.CloudedNative::RhRec", (const void*)ClIcRhRec},
+        {"Ts3Fixes.CloudedNative::Rng", (const void*)ClIcRng},
     };
     for (const auto& ic : kIcs) g_asAddIc(ic.name, ic.fn);
     g_clIcOk = true;

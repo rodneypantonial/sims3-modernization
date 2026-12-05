@@ -24,3 +24,12 @@ Branch `gaps/rh-live-1205` (on `gaps/reader-proxy-1205`), worktree `.claude/work
 - Builds `ts3fixes.clouded-rhquery-1205` (on), `ts3fixes.clouded-rhquery-off-1205`, `native.clouded-rhquery-1205`; queue
   `clouded-rhquery-1205.json` NOT ARMED (on/off, SV + BP; `rhqstats` = the page-in count).
 - Next: run the queue; then per-caller hooks for the ~25 random picks and `CheckAndUpdateRouteForStations` (docs/370 §56.3 Open).
+
+## §56.4 pick-one sites + route stations (2026-12-05, third agent)
+- Built (docs/370 §56.4): padded answers for 26 random-pick query sites (RNG peek via native IC `CloudedNative.Rng`, winner's lot
+  only), `paddraw` for the bar-brawl police draw, route station hook (`CheckAndUpdateRouteForStations`), mark records every rabbit
+  hole in global query order (rank = record index), `rhqstats` with lookups n/us and classes pad / paddraw / station.
+- Builds rebuilt under the same names (`ts3fixes.clouded-rhquery-1205`, `-off-1205`, `native.clouded-rhquery-1205`); the native
+  build's selftest ran inside build.cmd while a game job ran (ok).
+- Next: run `clouded-rhquery-1205` (the mark must be fresh: game 1 marks with the new world-wide records); read `pad fallback`
+  sites and `lookups` us; map tags after `gaps/clouded-identity-1205` lands (base-getter hooks + reattach entry, §56.4).

@@ -632,12 +632,21 @@
       "noMatch": [
         "cloudedborn: rhquery records 4"
       ]
+    },
+    "cloudedborn: rhqstats on True records [1-9]\\d* lookups \\d+/\\d+us": {
+      "match": [
+        "ts3fixes: cloudedborn: rhqstats on True records 41 lookups 12/340us unknown 3/2 count 5/0 serve 0/0 pick 1/1 all 0/0 pad 4/2 paddraw 0/0 station 9/0"
+      ],
+      "noMatch": [
+        "ts3fixes: cloudedborn: rhqstats on False records unread unknown 0/0",
+        "cloudedborn: rhqstats on True records 0 lookups 0/0us"
+      ]
     }
   },
   "jobs": [
     {
       "id": "sv-clouded-rhquery-on",
-      "note": "docs/370 sec. 56 deferred rabbit-hole query, ON arm (SV): count query page-ins (rhqstats) over ~2 sim-days; careers equal + household checks as clouded-rhlive-1205. docs/370 sec. 52 reader proxy on SV",
+      "note": "docs/370 sec. 56 deferred rabbit-hole query, ON arm (SV): count query page-ins (rhqstats) over ~2 sim-days; careers equal + household checks as clouded-rhlive-1205. docs/370 sec. 52 reader proxy on SV sec. 56.4 (2026-12-05 rebuild): pick-one sites padded (class pad / paddraw), route stations (class station), site lookup cost (lookups n/us) in rhqstats.",
       "asi": "game-copy/ts3native.asi.clouded-rhquery-1205",
       "iniBase": "game-copy/ts3native.ini.clouded-p2-1204",
       "fixesPackage": "game-copy/ts3fixes.package.clouded-rhquery-1205",
@@ -697,7 +706,8 @@
         "^ts3fixes: settings on: (.*, )?kCloudedRabbitHoleLive(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedRabbitHoleDeferredQuery(, |$)": 1,
         "cloudedborn: rhquery records [1-9]": 1,
-        "cloudedborn: rhquery: class=\\d site=\\S": 1
+        "cloudedborn: rhquery: class=\\d site=\\S": 1,
+        "cloudedborn: rhqstats on True records [1-9]\\d* lookups \\d+/\\d+us": 1
       },
       "logForbid": {
         "clouded: native fault": 0,
@@ -832,7 +842,7 @@
     },
     {
       "id": "bp-clouded-rhquery-on",
-      "note": "docs/370 sec. 56 deferred rabbit-hole query, ON arm (BP): count query page-ins (rhqstats) over ~2 sim-days; careers equal + household checks as clouded-rhlive-1205. docs/370 sec. 52 reader proxy on BP",
+      "note": "docs/370 sec. 56 deferred rabbit-hole query, ON arm (BP): count query page-ins (rhqstats) over ~2 sim-days; careers equal + household checks as clouded-rhlive-1205. docs/370 sec. 52 reader proxy on BP sec. 56.4 (2026-12-05 rebuild): pick-one sites padded (class pad / paddraw), route stations (class station), site lookup cost (lookups n/us) in rhqstats.",
       "asi": "game-copy/ts3native.asi.clouded-rhquery-1205",
       "iniBase": "game-copy/ts3native.ini.clouded-p2-1204",
       "fixesPackage": "game-copy/ts3fixes.package.clouded-rhquery-1205",
@@ -896,7 +906,8 @@
         "^ts3fixes: settings on: (.*, )?kCloudedRabbitHoleLive(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedRabbitHoleDeferredQuery(, |$)": 1,
         "cloudedborn: rhquery records [1-9]": 1,
-        "cloudedborn: rhquery: class=\\d site=\\S": 1
+        "cloudedborn: rhquery: class=\\d site=\\S": 1,
+        "cloudedborn: rhqstats on True records [1-9]\\d* lookups \\d+/\\d+us": 1
       },
       "logForbid": {
         "clouded: native fault": 0,

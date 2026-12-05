@@ -30,11 +30,26 @@ must(/static bool RhqOn\(\) \{ return RhLiveOn\(\) && Instantiator\.kCloudedRabb
 must(/sRhqBad = true; ShortcutLog\("rhquery: record type unknown, fail closed"\); return null;/.test(q), 'unknown type key fails closed');
 must(/return CloudedRhQueryCore\.Complete\(rows\.Count, with\) \? r : null;/.test(q), 'incomplete records fail closed');
 must(/if \(cls != CloudedRhQueryCore\.kCount\) return false;/.test(q), 'only class 1 handled at the engine query');
-must(/if \(RhqObjects\(type, out site, out cls\)\) return GetObjectsOrig\(type\);\s*RhqNote\(cls, site, RhqNarrow\(type, RabbitHoleType\.Any/.test(live), 'unhandled query pages in its rows (RhqNarrow)');
+must(/if \(RhqObjects\(type, ref site, ref cls\)\) return GetObjectsOrig\(type\);\s*RhqNote\(cls, site, RhqNarrow\(type, RabbitHoleType\.Any/.test(live), 'unhandled query pages in its rows (RhqNarrow)');
 must(/if \(outs == null\) RhPageRows\(f => true, why\);/.test(q), 'unusable records: every out row pages in (sec. 55)');
 must(/Patch\(typeof\(Sims3\.SimIFace\.Queries\), "CountObjects", new Type\[\] \{ typeof\(Type\) \}/.test(q), 'CountObjects(Type) hooked (the CountObjects<T> path)');
 must(/if \(extra >= 0\) return \(obj \? CountObjOrig\(type\) : CountOrig\(type\)\) \+ \(uint\)extra;/.test(live), 'count = loaded + records');
-must(/if \(\(pxRec & CloudedReaderProxyCore\.kPxRabbitHole\) != 0\) RhRecMark\(lot\);/.test(born), 'mark writes the records');
+must(/if \(\(pxRec & CloudedReaderProxyCore\.kPxRabbitHole\) != 0\) RhRecMark\(lot\);/.test(born), 'mark collects the proxy rows');
+must(/RhRecMarkAll\(\);[^\n]*\n\s*if \(CloudedNative\.Mark\(2, /.test(born), 'records written before the list closes');
+must(/foreach \(RabbitHole rh in Sims3\.Gameplay\.Queries\.GetObjects<RabbitHole>\(\)\)/.test(q), 'records in global query order (rank = index)');
+// sec. 56.4 pick-one sites: RNG put back on every path, vanilla length, fallback when not answerable
+must(/try \{ return RhqLiveOf\(c\[draw \? Sims3\.Gameplay\.Core\.RandomUtil\.GetInt\(0, c\.Count - 1\) : 0\], t\); \}\s*finally \{ CloudedNative\.Rng\(2\); \}/.test(q), 'peek draw = the caller GetInt(0, n - 1), RNG restored');
+must(/if \(!draw && !\(c\[0\] is RhqRec\)\) return c\[0\];/.test(q), 'one candidate: no draw (EA returns [0])');
+must(/Array a = Array\.CreateInstance\(t, c\.Count\);/.test(q), 'padded answer keeps the vanilla length');
+must(/if \(go == null \|\| !rank\.TryGetValue\(go\.ObjectId\.Value, out k\)\) return null;/.test(q), 'a loaded candidate without a rank: cannot order, fall back');
+must((q.match(/^\s*"Sims3\.Gameplay\.[\w.+]+",/gm) || []).length === 21, '21 pick-one sites registered');
+must(/BarBrawlSituation\.CallPoliceAndJoinBrawl", CloudedRhQueryCore\.kPadDraw\)/.test(q), 'bar-brawl police draw: no page-in');
+must(/if \(p\.Type == t && p\.Site == RhqCaller\(\)\) return RhqFill\(p\.Winner, p\.Count\);/.test(q), 'joined pick: second half answered from the same draw');
+must(/site \+= " \(pad fallback\)"; cls = CloudedRhQueryCore\.kUnknown;/.test(q), 'pad fallback narrows as unknown');
+// route station lookup: own caller hook, empty answer only where the body returns anyway
+must(/Patch\(typeof\(SimRoutingComponent\), "CheckAndUpdateRouteForStations", typeof\(RhqStationHook\), "StationsHook", "StationsOrig"\);/.test(q), 'station lookup hooked');
+must(/try \{ StationsOrig\(r\); \} finally \{ sRhqRoute = null; \}/.test(q), 'station route cleared on every path');
+must(/return Array\.CreateInstance\(type, 0\);/.test(q) && /if \(!CloudedRhQueryCore\.StationProceeds\(/.test(q), 'empty answer only when the body returns');
 must(/if \(op == "rhqstats"\) return RhqStats\(\);/.test(born), 'harness op rhqstats');
 must(/"cloudedborn: rhquery: class=" \+ cls \+ " site=" \+ site \+ " pagein=" \+ pageins/.test(q), 'per-site log line');
 // pick helpers: each hooked helper falls back to EA's body when the records are unusable
@@ -56,6 +71,14 @@ const mutants: [string, string, string][] = [
   ['incomplete records accepted', 'return outRows == outRowsWithRecords;', 'return true;'],
   ['unknown site handled', ': kUnknown;', ': kCount;'],
   ['type key 0 allowed', 'return h == 0 ? 1u : h;', 'return 0;'],
+  ['station tie answered', 'if (outD[k] == loadedBest) return -2;', ''],
+  ['station out tie answered', 'if (i != k && outD[i] == outD[k]) return -2;', 'if (false) return -2;'],
+  ['station farther out wins', 'if (outD[k] > loadedBest) return -1;', ''],
+  ['station never boards', 'return found && !same && !(dStart + dDest > remaining + mustSave && !hoverInteraction);', 'return false;'],
+  ['station hover flag ignored', '&& !hoverInteraction);', ');'],
+  ['order duplicate accepted', 'if (ranks[idx[i]] == ranks[idx[i - 1]]) return null;', '{ }'],
+  ['order unsorted', 'Array.Sort((int[])ranks.Clone(), idx);', ''],
+  ['single candidate draws', 'public static bool Draws(int n) { return n > 1; }', 'public static bool Draws(int n) { return n > 0; }'],
   ['random draw unclamped', 'return draw < 0 ? 0 : draw >= n ? n - 1 : draw;', 'return draw;'],
 ];
 let killed = 0;

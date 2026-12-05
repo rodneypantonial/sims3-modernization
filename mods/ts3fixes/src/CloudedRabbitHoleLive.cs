@@ -170,8 +170,20 @@ namespace Ts3Fixes
                 if (tRhqPass) return GetObjectsOrig(type);   // inside a sec. 56 helper hook: it paged what it needs
                 if (RhqOn() && sRhAnyOut && !sRhPaging && !OnWorker() && RhType(type))   // docs/370 sec. 56 (CloudedRhQuery.cs)
                 {
-                    string site; int cls;
-                    if (RhqObjects(type, out site, out cls)) return GetObjectsOrig(type);
+                    if (sRhqRoute != null && type == typeof(Sims3.Gameplay.Interfaces.IStation))   // sec. 56.4 route station lookup
+                    {
+                        int sp; Array sa = RhqStations(type, out sp);
+                        if (sa != null) { RhqNote(CloudedRhQueryCore.kStation, "route stations", sp); return sa; }
+                    }
+                    string site = RhqCaller(); int cls = CloudedRhQueryCore.Classify(site);
+                    tRhqPass = true;
+                    try
+                    {
+                        Array pad = RhqPadObjects(type, site, cls);   // sec. 56.4 pick-one sites: padded answer, only the winner's lot pages in
+                        if (pad != null) return pad;
+                    }
+                    finally { tRhqPass = false; }
+                    if (RhqObjects(type, ref site, ref cls)) return GetObjectsOrig(type);
                     RhqNote(cls, site, RhqNarrow(type, RabbitHoleType.Any, "query " + type.Name));
                     return GetObjectsOrig(type);
                 }

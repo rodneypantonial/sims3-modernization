@@ -368,6 +368,7 @@ RhLiveQueryHook.GetObjectsHook,Sims3.SimIFace.Queries,GetObjects,CloudedRabbitHo
 RhLiveQueryHook.CountHook,Sims3.SimIFace.Queries,CountGlobalObjects,CloudedRabbitHoleLive.cs,CountOrig,no,no path to a yield in 1 overload(s),CloudedRabbitHoleLive,keep
 RhLiveLocHook.LocHook,Career,get_Locations,CloudedRabbitHoleLive.cs,LocOrig,no,no path to a yield in 1 overload(s),CloudedRabbitHoleLive,keep
 RhLiveGetJobHook.IsValidHook,ctx,IsValid,CloudedRabbitHoleLive.cs,IsValidOrig,?,not found in the index: ctx::IsValid,a held Sim is employed in vanilla: story progression must not hand it another job while its building is,"keep, stub remap (SavedStacks.cs)"
+RhqStationHook.StationsHook,SimRoutingComponent,CheckAndUpdateRouteForStations,CloudedRhQuery.cs,StationsOrig,yes,SimRoutingComponent::CheckAndUpdateRouteForStations > Kraken::Destroy > .. 2 .. > StateMachineClient::RequestState,CloudedRhQuery,"keep, stub remap (SavedStacks.cs)"
 RhLiveQueryHook.CountObjHook,Sims3.SimIFace.Queries,CountObjects,CloudedRhQuery.cs,CountObjOrig,no,no path to a yield in 4 overload(s),CloudedRhQuery,keep
 RhqHelperHook.OfTypeHook,RabbitHole,GetRabbitHolesOfType,CloudedRhQuery.cs,OfTypeOrig,no,no path to a yield in 1 overload(s),CloudedRhQuery,keep
 RhqHelperHook.ClosestHook,RabbitHole,GetClosestRabbitHoleOfType,CloudedRhQuery.cs,ClosestOrig,no,no path to a yield in 1 overload(s),CloudedRhQuery,keep

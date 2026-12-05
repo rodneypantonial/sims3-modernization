@@ -13,6 +13,10 @@ namespace Ts3Fixes
         public const int kServe = 2;     // type / position / lot only: not built as a stand-in yet (fails closed like kUnknown)
         public const int kPick = 3;      // picks one, then uses it: the pick runs on loaded objects + records, only the winner pages in
         public const int kAll = 4;       // iterates all and touches each: every out row (exact needs it)
+        public const int kPad = 5;       // sec. 56.4 picks one at random, no filter: padded answer, only the winner's lot pages in
+        public const int kPadDraw = 6;   // sec. 56.4 one draw whose result is unused: padded with nulls, no page-in
+        public const int kStation = 7;   // sec. 56.4 route station lookup (its own caller hook)
+        public const int kClasses = 8;
 
         // stable type key of a record (FNV-1a of the full type name; the record survives across sessions in the skip list)
         public static uint TypeHash(string fullName)
@@ -41,6 +45,41 @@ namespace Ts3Fixes
             int n = loaded + outCount;
             if (n <= 0) return -1;
             return draw < 0 ? 0 : draw >= n ? n - 1 : draw;
+        }
+
+        // sec. 56.4 pick order: the candidates sorted by rank (record index = the mark's global query order); null = a duplicate
+        // rank (cannot order: fall back)
+        public static int[] OrderByRank(int[] ranks)
+        {
+            if (ranks == null) return null;
+            int[] idx = new int[ranks.Length];
+            for (int i = 0; i < idx.Length; i++) idx[i] = i;
+            Array.Sort((int[])ranks.Clone(), idx);
+            for (int i = 1; i < idx.Length; i++) if (ranks[idx[i]] == ranks[idx[i - 1]]) return null;
+            return idx;
+        }
+
+        // RandomUtil.GetRandomObjectFromList / Coupon: no draw for a single candidate (slot 0), else one GetInt(0, n - 1)
+        public static bool Draws(int n) { return n > 1; }
+
+        // route station lookup (EA keeps the first strictly closer station, distances as Vector3.Length): -1 = a loaded station is
+        // strictly closer than every out one (the out ones lose the loop, no page-in), k = out record k is the unique closest,
+        // -2 = a tie at the minimum with an out record (the winner depends on query order: fall back to the narrowed page-in)
+        public static int StationWin(float loadedBest, float[] outD)
+        {
+            if (outD == null || outD.Length == 0) return -1;
+            int k = 0;
+            for (int i = 1; i < outD.Length; i++) if (outD[i] < outD[k]) k = i;
+            if (outD[k] > loadedBest) return -1;
+            if (outD[k] == loadedBest) return -2;
+            for (int i = 0; i < outD.Length; i++) if (i != k && outD[i] == outD[k]) return -2;
+            return k;
+        }
+
+        // the body after the loop (both ends known): true = it builds the station route (the Sim boards), false = it returns
+        public static bool StationProceeds(bool found, bool same, float dStart, float dDest, float remaining, float mustSave, bool hoverInteraction)
+        {
+            return found && !same && !(dStart + dDest > remaining + mustSave && !hoverInteraction);
         }
 
         // exists: a loaded match answers it; else one out record pages in (0), else none (-1)

@@ -1943,7 +1943,7 @@ queried type (and `RabbitHoleType` for H3 / H4): exact, since no other row adds 
 row without records, an unknown type key, any throw) = every out row, as §55.
 
 Sites still paging in (type-narrowed, records present): classes 2 + 4 = 19, class 3 without H4 = 51, class 1 not built = 6:
-**76 of 95**; page-in-all of every rabbit-hole row happens only with unusable records. Per-lot queries (34) read a clouded lot empty,
+**76 of 95** (48 since §56.4); page-in-all of every rabbit-hole row happens only with unusable records. Per-lot queries (34) read a clouded lot empty,
 as any clouded lot (§55.1, unchanged).
 
 ### 56.2 Records and object ids
@@ -1971,3 +1971,77 @@ Ledger candidates (ids at merge): count path is `CountObjects(Type)` [V]; 95 glo
 route plan [V call, rate I]; page-in keeps rabbit-hole ids [V construction, I no reuse].
 Open: random picks (~25) need per-caller hooks that draw from the caller's list (`Sim.GoShopping.Run`, `GoToBookstore.Run`,
 `GoToTheatre.Run`, `RewardsManager`, police / mausoleum situations); the station lookup hook; class 2 readers keep the object (no stand-in).
+
+### 56.4 Pick-one sites, route stations, map tags, lookup cost (2026-12-05, built, not run)
+
+**Query order [verified, static RE of Steam 1.67 TS3W.exe].** `Query_GetObjects` (`0x749630` → `0xD798F0`) walks two EASTL
+`hash_map<ObjectId, …>` of the script host: A (`+0x1658`, live objects) then B (`+0x1678`, created since the last ScriptTick).
+Buckets go 0..n-1 by `(uint32)id_lo % bucketCount`; a new or re-created object goes to the HEAD of its bucket chain (`0xD72BF0`);
+a rehash (`0xD72170`) reverses chains. `Query_CountObjects` (`0xD74C00`) walks only A. So the order is neither id order nor
+insert order, and a clouded session already differs from vanilla: fewer objects (a smaller prime bucket count), paged objects
+in B until the next tick, then at the head of their chain. The §55 / §56 page-in paths therefore never kept the vanilla order.
+
+**Pick-one sites (class `pad`, 21 caller methods, 26 query sites).** Each verified site takes a global rabbit-hole query (or a
+copy of it), draws once with `RandomUtil.GetInt(0, n - 1)` (no draw when n = 1), reads only the drawn slot, and has no other RNG
+draw or rabbit-hole query in between: Hideout (drill-hole convict reward), `Theatre.ForceShowAtRandomTheatre`, `GoShopping.Run`
+(H3 Clothing + Grocery joined), `GoToBookstore.Run`, `GoToTheatre.Run`, alma mater name, field trip, coupon store (3 types, its own
+`GetInt`), spa coupon, rewards celebration / delivery (H3 City Hall), mausoleum ×4 (grave, KillSim, KillRoommate, future
+descendant), police ×3 (keg / teen party break-up, arrest), prom location, secrets text, intro tutorial ×3. The answer:
+1. candidates = loaded objects + out records of the type, ordered by **mark rank**: the mark now writes one record per rabbit hole
+   of the WORLD in the global query order (record index = rank; a combo piece under its combo's lot), so loaded and out candidates
+   sort into the marking session's order;
+2. the draw is peeked: native `CloudedNative.Rng` saves the script MT19937 (host `+0xC30`, 0x9C8 bytes, docs/125 §2.1) in place,
+   ts3fixes calls the caller's own `GetInt(0, n - 1)`, pages in only the winner's lot, then restores the RNG (the page-in's own
+   draws are undone too);
+3. the returned array / list has the vanilla length n with the winner in every slot, so the caller's real draw (same state, same
+   n) lands on the winner.
+`BarBrawlSituation.CallPoliceAndJoinBrawl` (class `paddraw`) draws but never uses the result: loaded objects in their slots, nulls
+for out ones, no page-in. Joined pick (`GoShopping`): the first H3 call draws over both types and hands the second call its share.
+
+**RNG equality [verified by construction per site, order inferred].** Same draw count (n kept, the one `GetInt` per site read in
+the decompiled bodies), same RNG state at the caller's draw (restored), same candidate set (loaded + records, type and
+`RabbitHoleType` filters as EA's). Order equals the marking session's order. Cases where it can differ from a given vanilla
+session, all [inferred]: (a) two candidates of the queried type in one hash bucket in a session whose insert history differs
+from the mark's (a fresh vanilla load of the same save builds the chains in load order), or a rehash since the mark; (b) a rabbit
+hole created since the mark has no rank: the site falls back to the narrowed page-in (`(pad fallback)` in the site log); (c) a
+combo piece re-created at page-in with a fresh id: same fallback; (d) the autshadow reference run or a non-engine `RandomGen`:
+no peek, fallback. A fallback is the §56 behaviour (rows of that type page in), never a wrong pick. The old page-in paths had
+(a) for every candidate (head insert / map B), so the padded answer is closer to vanilla than paging in.
+
+**Route station lookup (class `station`, own hook).** `SimRoutingComponent.CheckAndUpdateRouteForStations` is wrapped; while it
+runs, an `IStation` query answers from loaded stations + records (records keep the station's own position). The closest station
+to the route start and to the destination (first strictly closer, `Vector3.Length`, as EA): out stations that win neither end stay
+out (they lose EA's loop, answer = loaded stations); an out winner pages in only when the body then builds the station route (the
+same test: both found, not the same station, saving enough distance or the hover-train interaction); when the body would return,
+the answer is empty and it returns at that test. A tie at a minimum with an out record falls back to the narrowed page-in. The hook
+names the caller, so this hot query does no stack read.
+
+**Map tags and the real-estate list (class 2) [verified, static].** `MapTag` keeps a `GameObject` target, subscribes to its
+`ObjectDisposed` in the constructor and its subclasses read the target (`ActiveCareerMapTag` the career rabbit hole, clicks route
+to `Target`); `RealEstateManager.FindProperty(rh)` keys property data by the object. With `kCloudedStableIds`
+(`gaps/clouded-identity-1205`), a lazy tag would need: hooks on the base `MapTag.Target` / `ObjectGuid` / `Position` getters
+(subclass overrides bypass them), a constructor path that takes a stable id instead of an object, and a reattach entry that
+re-subscribes `ObjectDisposed` when the lot pages in. Every `new XMapTag(rh, …)` site still needs a real object to construct.
+Left paging in (type-narrowed); a design after the identity module lands, not built here.
+
+**Class 4 frequency [verified callers, rate inferred].** `MapTagManager.Reset` ×2: household switch, travel return, world load;
+`EnsureLawEnforcementWorkers`: a new private-eye job; `Stadium.StartNewGame`: new game / world start; 3 without a managed caller or
+dev-only. All rare: left as is (exact needs every row).
+
+**Site lookup cost.** `RhqCaller` (up to 12 `StackFrame` reads) is timed: `rhqstats` prints `lookups <n>/<us>us`. It runs only on
+rabbit-hole queries while rabbit-hole rows are out; the hot station query no longer uses it. Replace the rest with per-caller flags
+only if the run shows it matters (more than ~1 ms per sim-minute).
+
+**Still paging in (type-narrowed, never every row while the records are usable): 48 of 95** [counted against the §56.1 classes]:
+class 2 (12) + class 4 (7) + class 3 without pads, H4 and station (24: closest sites without a position at the query, first /
+type match, type + lot job creation and opportunities, store UI picks, `AcademicCareer.OnLevelUp` (types joined in a loop),
+`Occupation` job creation (filter + shuffle), `OpportunityManager.GetLotTarget` (iterates the proxies' lots), hover-train `Run`
+(closest + random index)) + class 1 not built (5).
+
+Code: `CloudedRhQuery.cs` (pad, station, mark), `CloudedRhQueryCore.cs` (`OrderByRank`, `Draws`, `StationWin`,
+`StationProceeds`), native `ClRngImpl` (`clouded.cpp`, IC `Rng`). Self-test `tools/selftest/rhquery` 16/16 mutants. Builds rebuilt
+under the same names (`ts3fixes.clouded-rhquery-1205`, `-off-1205`, `native.clouded-rhquery-1205`); the queue's on arms read back
+`rhqstats on True records N lookups n/us` (per class: `pad`, `paddraw`, `station` page-ins next to `unknown` / `pick`).
+Ledger candidates (ids at merge): query order A-then-B hash buckets with head insert and rehash reversal, Count walks only A [V];
+the 26 pad sites draw once and read only the drawn slot [V]; mark-rank order equals the marking session's order [V construction],
+equals a vanilla session's order except (a)-(c) [I]; MapTag needs a live target at construction [V].
