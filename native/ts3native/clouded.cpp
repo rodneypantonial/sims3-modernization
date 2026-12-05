@@ -55,7 +55,7 @@ typedef void* ClP;
 #define CL_T5(f, s, a, b, c, d, e) ((DWORD(__fastcall*)(ClP, ClP, DWORD, DWORD, DWORD, DWORD, DWORD))(uintptr_t)(f))((ClP)(uintptr_t)(s), 0, (DWORD)(uintptr_t)(a), (DWORD)(uintptr_t)(b), (DWORD)(uintptr_t)(c), (DWORD)(uintptr_t)(d), (DWORD)(uintptr_t)(e))
 
 static const int CL_VERSION = 1, CL_MAX = 512, CL_KEEP = 5;
-static const DWORD CL_FOREIGN = 1, CL_VACANT = 2, CL_REFILL = 4, CL_WBDATA = 8, CL_KEEPS = 16;  // 16: born with its kept objects (docs/370 §46)
+static const DWORD CL_FOREIGN = 1, CL_VACANT = 2, CL_REFILL = 4, CL_WBDATA = 8, CL_KEEPS = 16, CL_PROXY = 32;  // 16: born with its kept objects (docs/370 §46); 32: reader proxy, managed due rules (§52)
                                                           // row flags: objects of another source; vacant home; refill from the current file; the mark load ran EA's world-builder step with data (docs/370 §27: page-in replays it)
 struct ClLot { ClU64 id; DWORD count, census, worth, flags, defer; };  // defer: CL_DEF_* bits, this session only (never in a file)
 
@@ -982,7 +982,7 @@ static int ClMarkImpl(int op, ClU64 id, DWORD count, DWORD census, DWORD worth, 
     if (op == 1) {
         if (g_clMarkN >= CL_MAX) return -2;
         g_clMark[g_clMarkN].id = id, g_clMark[g_clMarkN].count = count, g_clMark[g_clMarkN].census = census;
-        g_clMark[g_clMarkN].worth = worth, g_clMark[g_clMarkN].flags = flags & (CL_VACANT | CL_WBDATA | CL_KEEPS);
+        g_clMark[g_clMarkN].worth = worth, g_clMark[g_clMarkN].flags = flags & (CL_VACANT | CL_WBDATA | CL_KEEPS | CL_PROXY);
         return ++g_clMarkN;
     }
     wchar_t f[MAX_PATH];

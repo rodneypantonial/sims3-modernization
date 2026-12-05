@@ -178,7 +178,14 @@ static class CloudedCensusTest
         Check(CloudedCore.ReloadPlan(100, 7, 100, 8, true) == CloudedCore.kPlanRefill, "plan time changed");
         Check(CloudedCore.ReloadPlan(0, 0, 0, 0, true) == CloudedCore.kPlanRefill, "plan unknown facts refill");
         Check(CloudedCore.ReloadPlan(100, 7, 100, 7, false) == CloudedCore.kPlanGone, "plan lot gone");
-        Check(CloudedCore.kApiVersion == 12, "api version 12");
+        Check(CloudedCore.kApiVersion == 13, "api version 13");
+        // docs/370 §52 reader proxy: served families only, no lot with another pin, due windows before the reader
+        Check(CloudedReaderProxyCore.ProxyLot(new[] { "rabbit hole" }) && CloudedReaderProxyCore.ProxyLot(new[] { "role giver", "BuildableShell", "resident vehicle" }), "proxy: served pins born");
+        Check(!CloudedReaderProxyCore.ProxyLot(new[] { "rabbit hole", "Scrap" }) && !CloudedReaderProxyCore.ProxyLot(new string[0]) && !CloudedReaderProxyCore.ProxyLot(new[] { "urnstone" }), "proxy: other pin, none, urnstone stay");
+        Check(!CloudedReaderProxyCore.ProxyLot(new[] { "vehicle owned elsewhere" }) && !CloudedReaderProxyCore.ProxyLot(new[] { "preferred vehicle" }), "proxy: non-resident vehicle readers stay pinned");
+        Check(CloudedReaderProxyCore.Due(7.0, 9, 17, 120) && !CloudedReaderProxyCore.Due(6.9, 9, 17, 120) && CloudedReaderProxyCore.Due(12, 9, 17, 0), "proxy: due 120 min before, inside the window");
+        Check(CloudedReaderProxyCore.Due(23.5, 0, 8, 60) && CloudedReaderProxyCore.Due(2, 22, 4, 0) && !CloudedReaderProxyCore.Due(5, 22, 4, 60), "proxy: windows over midnight");
+        Check(!CloudedReaderProxyCore.Due(-1, 9, 17, 60) && !CloudedReaderProxyCore.InWindow(9, 9, 9), "proxy: bad clock, empty window");
         // docs/370 §48: role givers pin only on community lots (EA fills roles there only); other hooks still pin
         Check(CloudedCore.ClassifyHooks(new[] { EA("Piano") }, new[] { "IRoleGiver" }, true, true, true, true).Pins, "Piano pins a community lot");
         Check(!CloudedCore.ClassifyHooks(new[] { EA("Piano") }, new[] { "IRoleGiver" }, true, true, true, false).Pins, "Piano on a residential lot: no pin");

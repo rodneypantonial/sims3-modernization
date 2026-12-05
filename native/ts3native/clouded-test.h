@@ -61,7 +61,7 @@ static void TestClouded() {
     assert(ClMarkImpl(5, 0x77, 2, 0, 0, 0) == 0 && g_clPreId == 0x77 && g_clPreN == 2);
     {  // docs/370 §27: the mark keeps the vacant and world-builder bits, never refill or foreign
         const int n0 = g_clMarkN; wchar_t f0[MAX_PATH]; wcscpy_s(f0, g_clMarkFor), wcscpy_s(g_clMarkFor, L"C:\\G\\x.world");
-        assert(ClMarkImpl(1, 0x78, 3, 0, 0, CL_FOREIGN | CL_VACANT | CL_REFILL | CL_WBDATA) == n0 + 1 && g_clMark[n0].flags == (CL_VACANT | CL_WBDATA));
+        assert(ClMarkImpl(1, 0x78, 3, 0, 0, CL_FOREIGN | CL_VACANT | CL_REFILL | CL_WBDATA | CL_PROXY) == n0 + 1 && g_clMark[n0].flags == (CL_VACANT | CL_WBDATA | CL_PROXY));  // §52: the proxy bit is kept
         g_clMarkN = n0, wcscpy_s(g_clMarkFor, f0);
     }
     {  // docs/370 §19 manifest rows: every lot still born is written (rerun11 dropped two pond lots, count 1, not yet foreign);

@@ -3,7 +3,7 @@
 // (not seen in a clouded run log, not a pin, not architecture or a replayed pin). Read only; no game run.
 //
 //   node tools/clouded-world-scan.ts [--game <TS3 install dir>] [--decomp <decompiled script dir>] [--seen <class list>]
-//        [--out docs/data/clouded-world-scan-1205.csv] [--worlds a.world,b.world] [--houseboats] [--world-types] [--ownables]   (lever 2 units, docs/370 §44; lever 3 rules, §45; ownables §50)
+//        [--out docs/data/clouded-world-scan-1205.csv] [--worlds a.world,b.world] [--houseboats] [--world-types] [--ownables] [--reader-proxy]   (lever 2 units, docs/370 §44; lever 3 rules, §45; ownables §50)
 //   node tools/clouded-world-scan.ts --self-check        synthetic fixtures, no game data
 //
 // Formats [verified on file 2026-12-05, Sunset Valley + 13 other worlds; Atlas docs/063 for the object list]:
@@ -305,9 +305,14 @@ export function hooksOf(h: Hierarchy, cls: string): string[] {
 // ---- world --------------------------------------------------------------------------------------------------------
 export type LotRow = { world: string; lot: string; kind: string; venue: string; objects: number; born: 'yes' | 'no' | 'venue?'; reason: string; bornVenues: 'yes' | 'no'; reasonVenues: string; uncovered: Map<string, number>;
   bornHooks?: 'yes' | 'no' | 'venue?'; reasonHooks?: string; disagree?: string[]; hookPins?: string[]; classPins?: string[]; occupied?: string; hull?: boolean; hbLot?: boolean;
-  bornKeep?: 'yes' | 'no' | 'venue?'; reasonKeep?: string; kept?: number };
+  bornKeep?: 'yes' | 'no' | 'venue?'; reasonKeep?: string; kept?: number; bornProxy?: 'yes' | 'no' | 'venue?'; reasonProxy?: string };
 // kCloudedKeepObjects (docs/370 §46): these pins load alone on a born lot (native per-object keep) instead of pinning it
 export const KEEP_PINS = new Set(['rabbit hole', 'role giver']);
+// --reader-proxy (kCloudedReaderProxy, docs/370 §52): these pins no longer hold the lot and no object stays loaded; the readers get
+// their answer from the lot record, a proxy or an early page-in (CloudedReaderProxy.cs). Venues lever assumed on (community lots).
+export const RP = { on: false };
+export const PROXY_PINS = new Set(['rabbit hole', 'role giver', 'resident vehicle', 'BuildableShell']);
+export const proxyPins = (pins: string[]) => RP.on ? pins.filter(p => !PROXY_PINS.has(p)) : pins;
 const VACATION = /^(China|Egypt|France).world$/i, FUTURE = /^(Oasis Landing|GPE8_Future).world$/i;
 export type Tuning = { commercial: string[]; residential: string[] };
 const last = (c: string) => c.split(/[.+]/).pop()!;
@@ -370,7 +375,8 @@ export function scanWorld(file: string, product: Map<bigint, string>, h: Hierarc
     const uncovered = new Map<string, number>();
     if (born !== 'no') for (const c of cls) if (!covered(h, c, seen)) uncovered.set(c, (uncovered.get(c) ?? 0) + 1);
     return { world: name, lot: '0x' + x.inst.toString(16).toUpperCase().padStart(16, '0'), kind, venue, objects: cls.length, born, reason, bornVenues, reasonVenues, uncovered, classPins, hull: has('Houseboat') && !hbLot, hbLot,
-      ...(hpins ? { bornHooks: bornOf(why(hpins)), reasonHooks: why(hpins), disagree, hookPins: hpins } : {}), bornKeep: bornOf(why(kpins)), reasonKeep: why(kpins), kept };
+      ...(hpins ? { bornHooks: bornOf(why(hpins)), reasonHooks: why(hpins), disagree, hookPins: hpins } : {}), bornKeep: bornOf(why(kpins)), reasonKeep: why(kpins), kept,
+      ...(RP.on ? { bornProxy: bornOf(why(proxyPins([...new Set(pinsOf(true).concat(hpins ?? []))]), true)), reasonProxy: why(proxyPins([...new Set(pinsOf(true).concat(hpins ?? []))]), true) } : {}) };
   });
   return HB.on ? unitCap(rows) : rows;
 }
@@ -488,6 +494,9 @@ export function selfCheck() {
   assert.equal(pinLifted('Gangway', false, false), false); HB.on = true;
   assert.equal(pinLifted('Gangway', false, false), true); assert.equal(pinLifted('Houseboat', false, false), true); HB.on = false;
   // --ownables: Vehicle / BikeRack / Crib lift only with the flag
+  // --reader-proxy: only the proxy families leave the pin list, and only with the flag
+  assert.deepEqual(proxyPins(['rabbit hole', 'Scrap']), ['rabbit hole', 'Scrap']); RP.on = true;
+  assert.deepEqual(proxyPins(['rabbit hole', 'role giver', 'resident vehicle', 'BuildableShell', 'Scrap', 'urnstone']), ['Scrap', 'urnstone']); RP.on = false;
   assert.equal(pinLifted('Crib', true, true), false); OWN.on = true;
   assert.equal(pinLifted('Crib', true, true), true); assert.equal(pinLifted('Vehicle', true, true), true); assert.equal(pinLifted('BuildableShell', true, true), false); OWN.on = false;
   const hk = new Hierarchy(), hadd = (src: string) => hk.add(parseClassFile(src, 'Sims3GameplayObjects')!);
@@ -548,9 +557,9 @@ export function calibrate(rows: LotRow[], logs: string[], outFile?: string) {
 // ---- main ---------------------------------------------------------------------------------------------------------
 if (import.meta.main) {
   const { values: a } = parseArgs({ options: { 'self-check': { type: 'boolean' }, game: { type: 'string' }, decomp: { type: 'string' }, seen: { type: 'string' },
-    out: { type: 'string' }, houseboats: { type: 'boolean' }, worlds: { type: 'string' }, atlas: { type: 'string' }, logs: { type: 'string' }, 'cal-out': { type: 'string' }, 'hooks-out': { type: 'string' }, 'world-types': { type: 'boolean' }, ownables: { type: 'boolean' }, 'disagree-out': { type: 'string' } } });
+    out: { type: 'string' }, houseboats: { type: 'boolean' }, worlds: { type: 'string' }, atlas: { type: 'string' }, logs: { type: 'string' }, 'cal-out': { type: 'string' }, 'hooks-out': { type: 'string' }, 'world-types': { type: 'boolean' }, ownables: { type: 'boolean' }, 'reader-proxy': { type: 'boolean' }, 'disagree-out': { type: 'string' } } });
   if (a['self-check']) { selfCheck(); process.exit(0); }
-  HB.on = !!a.houseboats; OWN.on = !!a.ownables;
+  HB.on = !!a.houseboats; OWN.on = !!a.ownables; RP.on = !!a['reader-proxy'];
   const game = a.game ?? 'C:/Program Files (x86)/Steam/steamapps/common/The Sims 3';
   const decomp = a.decomp ?? join(ROOT, 'game-copy/decompiled');
   const atlas = a.atlas ?? (existsSync(join(ROOT, '../boundless-atlas/tools/lot-census.ts')) ? join(ROOT, '../boundless-atlas') : null);
@@ -568,8 +577,8 @@ if (import.meta.main) {
   for (const f of files) rows.push(...scanWorld(f, product, h, seen, await scriptFacts(readFileSync(f), atlas), tn, ht, !!a['world-types']));
   if (a.logs) calibrate(rows, a.logs.split(','), a['cal-out']);
   const esc = (s: string) => /[",]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
-  const csv = ['world,lot,kind,venue,objects,would_born,reason,would_born_hooks,reason_hooks,uncovered_classes,would_born_venues,reason_venues,hook_pins,class_pins,occupied,would_born_keep,reason_keep,kept_objects'].concat(rows.map(r => [r.world, r.lot, r.kind, r.venue, r.objects, r.born, r.reason, r.bornHooks ?? '', r.reasonHooks ?? '',
-    [...r.uncovered].sort((x, y) => y[1] - x[1]).map(([c, n]) => `${c.split('.').pop()}x${n}`).join(';'), r.bornVenues, r.reasonVenues, (r.hookPins ?? []).join(';'), (r.classPins ?? []).join(';'), r.occupied ?? '', r.bornKeep ?? '', r.reasonKeep ?? '', r.kept ?? 0].map(v => esc(String(v))).join(','))).join('\n') + '\n';
+  const csv = ['world,lot,kind,venue,objects,would_born,reason,would_born_hooks,reason_hooks,uncovered_classes,would_born_venues,reason_venues,hook_pins,class_pins,occupied,would_born_keep,reason_keep,kept_objects,would_born_proxy,reason_proxy'].concat(rows.map(r => [r.world, r.lot, r.kind, r.venue, r.objects, r.born, r.reason, r.bornHooks ?? '', r.reasonHooks ?? '',
+    [...r.uncovered].sort((x, y) => y[1] - x[1]).map(([c, n]) => `${c.split('.').pop()}x${n}`).join(';'), r.bornVenues, r.reasonVenues, (r.hookPins ?? []).join(';'), (r.classPins ?? []).join(';'), r.occupied ?? '', r.bornKeep ?? '', r.reasonKeep ?? '', r.kept ?? 0, r.bornProxy ?? '', r.reasonProxy ?? ''].map(v => esc(String(v))).join(','))).join('\n') + '\n';
   if (a.out) writeFileSync(a.out, csv);
   // summary per world + ranked uncovered classes (lots, objects, flags)
   const agg = new Map<string, { lots: number; objs: number; worlds: Set<string> }>();
@@ -580,6 +589,8 @@ if (import.meta.main) {
     const unc = new Map<string, number>(); rs.forEach(r => r.uncovered.forEach((n, c) => unc.set(c, (unc.get(c) ?? 0) + 1)));
     const byH = (k: string) => rs.filter(r => r.bornHooks === k).length;
     const gain = rs.filter(r => r.bornKeep === 'yes' && (r.bornHooks ?? r.born) !== 'yes');
+    if (RP.on) { const pg = rs.filter(r => r.bornProxy === 'yes' && (r.bornHooks ?? r.born) !== 'yes');
+      console.log(`PROXY ${w} | reader proxy on: born yes ${rs.filter(r => r.bornProxy === 'yes').length} (+${pg.length} lots, +${pg.reduce((s, r) => s + r.objects, 0)} objects clouded, 0 kept) | still held: ${[...rs.filter(r => r.bornProxy !== 'yes').reduce((m, r) => m.set(r.reasonProxy!, (m.get(r.reasonProxy!) ?? 0) + 1), new Map<string, number>())].sort((x, y) => y[1] - x[1]).slice(0, 4).map(([k, n]) => `${k} ${n}`).join('; ')}`); }
     console.log(`KEEP ${w} | keep lever on: born yes ${rs.filter(r => r.bornKeep === 'yes').length} (+${gain.length} lots, +${gain.reduce((s, r) => s + r.objects - (r.kept ?? 0), 0)} objects clouded, ${gain.reduce((s, r) => s + (r.kept ?? 0), 0)} kept)`);
     console.log(`WORLD ${w} | lots ${rs.length} | born yes ${by('yes')} venue? ${by('venue?')} no ${by('no')} | hooks: yes ${byH('yes')} venue? ${byH('venue?')} no ${byH('no')} | venues lever on: born yes ${rs.filter(r => r.bornVenues === 'yes').length} (+${rs.filter(r => r.bornVenues === 'yes' && r.born !== 'yes').length} lots) | kinds ${[...kinds].map(([k, n]) => `${k} ${n}`).join(', ')} | uncovered classes ${unc.size}: ${[...unc].sort((x, y) => y[1] - x[1]).slice(0, 6).map(([c, n]) => `${c.split('.').pop()} ${n}`).join(', ')}`);
     rs.forEach(r => r.uncovered.forEach((n, c) => { const v = agg.get(c) ?? { lots: 0, objs: 0, worlds: new Set() }; v.lots++; v.objs += n; v.worlds.add(w.replace('.world', '')); agg.set(c, v); }));

@@ -21,8 +21,9 @@ namespace Ts3Fixes
         // 8 (2026-12-05): ArchTwins (architecture-made Stairs / Pool paired with the layer copy at the same spot)
         // 9 (2026-12-05): HiddenNow (native-only objects counted as they are now, never above the page-in count)
         // 11 (2026-12-05): UntaggedVenue rule (docs/370 §43.4)
+        // 13 (2026-12-05): CloudedReaderProxyCore (kCloudedReaderProxy, docs/370 §52: served pins, due windows, flag 32)
         // 12 (2026-12-05): KeepKind / KeepPlan (kCloudedKeepObjects, docs/370 §46: rabbit holes and role givers load alone on a born lot)
-        public const int kApiVersion = 12;
+        public const int kApiVersion = 13;
 
         public const int kNo = 0, kYes = 1, kUnknown = -1;
 
@@ -642,6 +643,52 @@ namespace Ts3Fixes
                 i = j;
             }
             return r;
+        }
+    }
+
+    // docs/370 §52 kCloudedReaderProxy: pure rules of the reader proxy (no game types; tools/selftest/cloudedcensus compiles it).
+    // A lot whose only pins are reader families served here is born with no object at all (no keep rows); the readers outside
+    // the lot get their answer from an early page-in that finishes before the reader runs.
+    public static class CloudedReaderProxyCore
+    {
+        public const uint kFlagProxy = 32;   // mark row: born under the reader proxy (native CL_PROXY); live due rules apply
+
+        // pin keys served by the proxy (CloudedCensus CldHookPin keys / OwnableHold reasons). Everything else still pins.
+        // "vehicle owned elsewhere" and "preferred vehicle" are not served: their reader is a Sim that is not a resident.
+        public static bool Served(string pinKey)
+        {
+            return pinKey == "rabbit hole" || pinKey == "role giver" || pinKey == "resident vehicle" || pinKey == "BuildableShell";
+        }
+
+        // the lot may be born under the proxy: at least one served pin and no other pin
+        public static bool ProxyLot(string[] pins)
+        {
+            if (pins == null || pins.Length == 0) return false;
+            foreach (string p in pins) if (p == null || !Served(p)) return false;
+            return true;
+        }
+
+        // Minutes until a daily window starting at startHour (0..24), from now (hour of day, 0..24). 0 inside [start, end).
+        public static double MinutesUntil(double nowHour, double startHour, double endHour)
+        {
+            if (nowHour < 0 || nowHour >= 24 || startHour < 0 || startHour > 24) return double.MaxValue;
+            if (InWindow(nowHour, startHour, endHour)) return 0;
+            double d = startHour - nowHour;
+            if (d < 0) d += 24;
+            return d * 60.0;
+        }
+
+        public static bool InWindow(double h, double start, double end)
+        {
+            if (start == end) return false;
+            return start < end ? h >= start && h < end : h >= start || h < end;   // a window over midnight
+        }
+
+        // the window is due for a page-in: it starts within lead sim-minutes, or is running. lead covers the reader's own look-ahead
+        // (the commute start before work, the role manager's period) plus one simulate pass of script init.
+        public static bool Due(double nowHour, double startHour, double endHour, double leadMinutes)
+        {
+            return MinutesUntil(nowHour, startHour, endHour) <= leadMinutes;
         }
     }
 }
