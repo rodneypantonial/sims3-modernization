@@ -15,7 +15,7 @@ import { join, resolve } from 'node:path';
 import { mayBeStuck } from './stuck-rule.ts';
 import { stallGuard, watchGame } from './game-alive.ts';
 import { mustMatchFail } from './fixes-require.ts';
-import { condMet, untilUnlocked } from './repro-loop.ts';
+import { condMet, untilUnlocked, softGate, softVerdict } from './repro-loop.ts';
 import { deleteScratch } from './scratch-files.ts';
 import { homedir } from 'node:os';
 import { probeReader, readLine } from './read-chain.ts';
@@ -106,18 +106,29 @@ const mem = async (what: string) => {
 await mem('before');
 // "cleanup": [{cmd, args?, max?}] (max: reply chars logged, default 160) runs before a FAIL exit, e.g. window_restore so a failed clock-minimize-pause never leaves the
 // game minimized (and paused) for the next job
+// "soft": true on a step (docs/370 §37): its failure (step error, mustMatch, until timeout) is logged as "SOFT FAIL" and the
+// repro goes on, so one run reaches the save, the reload and the round trip and reports every difference; the run ends FAIL
+// listing them. Crash, hang (stallGuard, watchGame) and a hard step stay immediate stops.
+const softFails: string[] = [];
 const fail = async (msg: string) => {
+  if (softFails.length) console.log(`${stamp()} soft failures before this stop (${softFails.length}): ${softFails.join(' | ').slice(0, 1500)}`);
   console.log(msg);
   for (const c of r.cleanup ?? []) { const res = await ag(c.cmd, c.args); console.log(`${stamp()} cleanup ${c.cmd}: ${res.ok ? JSON.stringify(res.result).slice(0, c.max ?? 160) : 'ERROR ' + res.error}`); }
   process.exit(1);
 };
-let prev: any = null;
+const bad = async (s: any, i: number, msg: string): Promise<boolean> => { // true = soft: recorded, the caller goes on
+  if (!softGate(softFails, s, i, msg)) { await fail(msg); return false; }
+  console.log(`${stamp()} SOFT FAIL step ${i} ${s.cmd}: ${msg.slice(0, 900)}`);
+  return true;
+};
+let prev: any = null, stepNo = -1;
 for (const s of r.steps ?? []) {
+  stepNo++;
   // "probe": "<ts3probe path?query>" instead of cmd: one probe call (e.g. squeeze?targetMB=300, Atlas docs/040 §8); an error reply fails
   if (s.probe) {
     let j: any; try { j = await (await fetch(`http://127.0.0.1:47891/${s.probe}`, { signal: AbortSignal.timeout(60000) })).json(); } catch (e) { j = { error: String(e) }; }
     console.log(`${stamp()} step probe ${s.probe}: ${JSON.stringify(j).slice(0, s.max ?? 300)}`);
-    if (!j || j.error) await fail('FAIL: probe step failed');
+    if (!j || j.error) await bad(s, stepNo, 'FAIL: probe step failed');
     if (s.waitS) await new Promise(res => setTimeout(res, s.waitS * 1000));
     await mem(`after probe ${s.probe}`);
     continue;
@@ -138,11 +149,11 @@ for (const s of r.steps ?? []) {
   // a step with "until" lets the poll decide: its own command may get no reply when the game is between worlds (the
   // compaction's direct route after a save or an answered offer, 2026-11-02 20:23 / 20:36); the poll tolerates a silent agent
   // "expectError": "<text>": the step must fail with that text (negative check: the arm without the mod proves the action can fail)
-  if (s.expectError) { if (res.ok || !String(res.error).includes(s.expectError)) await fail(`FAIL: step should fail with '${s.expectError}'`); continue; }
-  if (!res.ok && !s.optional && !s.until) await fail('FAIL: step failed');
+  if (s.expectError) { if (res.ok || !String(res.error).includes(s.expectError)) await bad(s, stepNo, `FAIL: step should fail with '${s.expectError}'`); continue; }
+  if (!res.ok && !s.optional && !s.until) await bad(s, stepNo, 'FAIL: step failed');
   // "mustMatch": the answer must match (as profile-world.ts), e.g. a read-back of a value
   const mm = mustMatchFail(s, res);
-  if (mm) await fail('FAIL: ' + mm);
+  if (mm) await bad(s, stepNo, 'FAIL: ' + mm);
   if (res.ok) prev = res.result;
   if (s.waitS) await sleep(s.waitS * 1000);
   // "until": poll an agent command until every condition holds (fail-fast: give up after maxS with a FAIL), e.g. the
@@ -152,16 +163,16 @@ for (const s of r.steps ?? []) {
   if (s.until) {
     const u = s.until, t0 = Date.now(), get = (o: any, path: string) => path ? path.split('.').reduce((x, k) => x?.[k], o) : o;  // path "": the whole answer (a bare reflect_call value)
     const ok = (res: any) => res?.ok && u.all.every((c: any) => condMet(c, get(res.result, c.path)));
-    let last: any = null;
+    let last: any = null, met = true;
     const guard = stallGuard(`${s.cmd} until`); // progress every 30 s, two misses fail (docs/236 #18)
     while (!ok(last = await ag(u.cmd, u.args ?? {}))) {
       const why = await guard();
       if (why) await fail(`${stamp()} FAIL: ${why}`);
-      if (u.failOn && get(last?.result, u.failOn)) await fail(`${stamp()} FAIL: ${s.cmd} ${u.failOn}: ${JSON.stringify(last.result).slice(0, 400)}`);
-      if (Date.now() - t0 > (u.maxS ?? 300) * 1000) await fail(`${stamp()} FAIL: ${u.hollow ? `hollow repro: ${u.hollow}; ` : ''}${s.cmd} until ${JSON.stringify(u.all)} not met in ${u.maxS ?? 300} s: ${JSON.stringify(show(last?.result, u.show) ?? last?.error).slice(0, u.show ? 1200 : 2000)}`); // 2000: a timed-out poll keeps the whole state (travel_state travel_phase / inworld_post_init were cut at 200)
+      if (u.failOn && get(last?.result, u.failOn) && await bad(s, stepNo, `${stamp()} FAIL: ${s.cmd} ${u.failOn}: ${JSON.stringify(last.result).slice(0, 400)}`)) { met = false; break; }
+      if (Date.now() - t0 > (u.maxS ?? 300) * 1000 && await bad(s, stepNo, `${stamp()} FAIL: ${u.hollow ? `hollow repro: ${u.hollow}; ` : ''}${s.cmd} until ${JSON.stringify(u.all)} not met in ${u.maxS ?? 300} s: ${JSON.stringify(show(last?.result, u.show) ?? last?.error).slice(0, u.show ? 1200 : 2000)}`)) { met = false; break; } // 2000: a timed-out poll keeps the whole state (travel_state travel_phase / inworld_post_init were cut at 200)
       await sleep((u.everyS ?? 5) * 1000);
     }
-    console.log(`${stamp()}   until met after ${((Date.now() - t0) / 1000).toFixed(0)} s: ${JSON.stringify(show(last.result, u.show)).slice(0, u.show ? 1200 : 160)}`);
+    if (met) console.log(`${stamp()}   until met after ${((Date.now() - t0) / 1000).toFixed(0)} s: ${JSON.stringify(show(last.result, u.show)).slice(0, u.show ? 1200 : 160)}`);
   }
   await mem(`after ${s.cmd}`);
 }
@@ -214,5 +225,9 @@ if (w.kind === 'counter') {
   verdict = stuck.size ? `FAIL: ${stuck.size} stuck` : answered < 2 ? `UNKNOWN: sims_activity answered ${answered} times, stuck check not done` : 'PASS'; // docs/236
 }
 await alive.check();
+if (softFails.length) { // docs/370 §37: the run went on past soft steps; it ends FAIL with every one listed
+  console.log(`${stamp()} soft failures (${softFails.length}): ${softFails.join(' | ').slice(0, 3000)}`);
+  verdict = softVerdict(verdict, softFails);
+}
 console.log(`${stamp()} ${r.id}: ${verdict} (expected: ${r.expect})`);
 process.exit(verdict.startsWith('PASS') ? 0 : 1);

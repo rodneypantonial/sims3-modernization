@@ -207,6 +207,86 @@ namespace Ts3Fixes
         static int sCldLiftWb = -1, sCldLiftSpawner = -1;
         static bool CldLifted(string key) { return sCldLiftWb >= 0 && CloudedCore.PinLifted(key, sCldLiftWb == 1, sCldLiftSpawner == 1); }
 
+        // docs/370 §50: every Sim's preferred vehicle (SimDescription, all households) and every live Sim's reserved vehicle, filled by
+        // the mark when kCloudedOwnables is on; bounded by the world's Sims, cleared at each mark
+        static readonly Dictionary<ObjectGuid, bool> sCldVehPicks = new Dictionary<ObjectGuid, bool>();
+        static void CldVehPicksFill(Sim[] sims)
+        {
+            sCldVehPicks.Clear();
+            foreach (Household h in Household.sHouseholdList)
+                if (h != null) foreach (SimDescription d in h.AllSimDescriptions)
+                    {
+                        IGameObject v = d == null ? null : d.GetPreferredVehicle();
+                        if (v != null) sCldVehPicks[v.ObjectId] = true;
+                    }
+            foreach (Sim s in sims)
+            {
+                GameObject r = s == null ? null : s.GetReservedVehicle();
+                if (r != null) sCldVehPicks[r.ObjectId] = true;
+            }
+        }
+
+        // docs/370 §41 CloudedHooks: per-type hook classification (reflection once per type; bounded by the loaded types)
+        static readonly Dictionary<Type, CloudedCore.HookResult> sCldHooks = new Dictionary<Type, CloudedCore.HookResult>();
+        static readonly Dictionary<Type, bool> sCldHookLogged = new Dictionary<Type, bool>();
+        static readonly string[] kCldHookInst = { "OnStartup", "OnLoad", "OnCreation", "OnLoadFixup" };
+        const System.Reflection.BindingFlags kCldDecl = System.Reflection.BindingFlags.DeclaredOnly | System.Reflection.BindingFlags.Public
+            | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.Instance;
+
+        static bool CldWorldStartName(string n)
+        {
+            return n.StartsWith("PostWorld") || n.StartsWith("PostLoad") || n.StartsWith("OnPostWorld") || n.StartsWith("OnWorldLoad")
+                || n.StartsWith("WorldLoad") || n.StartsWith("OnPreLoad") || n == "Startup" || n == "StartUp" || n == "GameplayInit";
+        }
+
+        internal static CloudedCore.HookResult CldHooksOf(Type type)
+        {
+            CloudedCore.HookResult r;
+            if (sCldHooks.TryGetValue(type, out r)) return r;
+            List<CloudedCore.HookLevel> chain = new List<CloudedCore.HookLevel>();
+            for (Type t = type; t != null && t != typeof(GameObject) && t != typeof(object); t = t.BaseType)
+            {
+                bool known = Array.IndexOf(kCldGameplay, t.Assembly.GetName().Name) >= 0;
+                int st = 0, inst = 0;
+                foreach (System.Reflection.MethodInfo mi in t.GetMethods(kCldDecl))
+                {
+                    if (mi.IsStatic) { if (CldWorldStartName(mi.Name)) st++; }
+                    else if (Array.IndexOf(kCldHookInst, mi.Name) >= 0) inst++;
+                }
+                chain.Add(new CloudedCore.HookLevel(t.Name, known, st, inst, !known && t.TypeInitializer != null));
+            }
+            List<string> ifs = new List<string>();
+            foreach (Type i in type.GetInterfaces()) ifs.Add(i.Name);
+            r = CloudedCore.ClassifyHooks(chain.ToArray(), ifs.ToArray(), sCldLiftWb >= 0, sCldLiftWb == 1, sCldLiftSpawner == 1);
+            sCldHooks[type] = r;
+            return r;
+        }
+
+        // the lift context is part of the cached result: a new mark with another context classifies again
+        static int sCldHooksCtx = -1;
+        static void CldHooksReset(bool wb, bool spawner)
+        {
+            int ctx = (wb ? 1 : 0) | (spawner ? 2 : 0) | (CloudedCore.OwnablesLift ? 4 : 0);
+            if (ctx != sCldHooksCtx) { sCldHooks.Clear(); sCldHooksCtx = ctx; }
+        }
+
+        // the mark's pin: the hook classifier decides; the class-name lists (CldPinOf) are the cross-check (docs/370 §41.2)
+        static string CldHookPin(GameObject g, out string key)
+        {
+            string oldKey;
+            string old = CldPinOf(g, out oldKey);
+            CloudedCore.HookResult h = CldHooksOf(g.GetType());
+            key = h.Pins ? h.Key : null;
+            Type t = g.GetType();
+            if (!sCldHookLogged.ContainsKey(t))
+            {
+                sCldHookLogged[t] = true;
+                DiagLine(CloudedCore.HookLine(t.FullName, h));
+                if ((old != null) != h.Pins) DiagLine("cloudedhooks: disagree type=" + t.FullName + " classlist=" + (oldKey ?? "none") + " hooks=" + (h.Pins ? h.Key : "none"));
+            }
+            return h.Pins ? "hook " + h.Hook + " " + h.Key : null;
+        }
+
         // the pin an object puts on its lot (null = none); key = short name for counts (class name, or the pin kind)
         static string CldPinOf(GameObject g, out string key)
         {
@@ -254,6 +334,9 @@ namespace Ts3Fixes
             f.Residential = CldB(lot.IsResidentialLot);
             f.Occupied = CldB(lot.Household != null);
             f.PurchasableVenue = CldB(lot.IsCommunityLot && RealEstateData.IsPurchasableType(lot.CommercialLotSubType));
+            // docs/370 §43.4: Lot.PostWorldLoad gives an untagged non-residential lot its venue type from an object count; born it
+            // counts 0 objects (wrong type, never recounted), so it stays must-load
+            f.UntaggedVenue = CldB(lot.LotType != LotType.Residential && lot.CommercialLotSubType == CommercialLotSubType.kCommercialUndefined);
             // tomb rooms = TombRoomMarker objects (EA's own test, TombRoomManager.CreateOrRemoveTombRoomManagerFromLotAsNecessary).
             // Not TombRoomManager != null: a save load gives every lot with saved data an empty manager (Lot ObjectGroupsPostLoad)
             // and only the world-builder first visit prunes them, so after a save every born lot read "tomb room" (rerun8 game 2).
@@ -266,7 +349,15 @@ namespace Ts3Fixes
                 n++;
                 if (f.PinnedObject != null && !sCldAllPins) continue;
                 string key;
-                string pin = CldPinOf(g, out key);
+                // the mark (cloudedborn) decides by hooks (docs/370 §41); live scan, census and Atlas keep the class lists
+                string pin = sCldLiftWb >= 0 ? CldHookPin(g, out key) : CldPinOf(g, out key);
+                // docs/370 §50: a lifted vehicle still holds its lot when it is read from another lot while the lot is out
+                if (pin == null && sCldLiftWb >= 0 && CloudedCore.OwnablesLift && g is Sims3.Gameplay.Objects.Vehicles.Vehicle)
+                {
+                    Lot owner = g.GetOwnerLot();
+                    key = CloudedCore.OwnableHold(lot.Household != null, owner != null && owner != lot, sCldVehPicks.ContainsKey(g.ObjectId));
+                    pin = key;
+                }
                 if (pin == null) continue;
                 if (f.PinnedObject == null) f.PinnedObject = pin;
                 if (sCldAllPins)

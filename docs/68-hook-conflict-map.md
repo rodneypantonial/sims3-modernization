@@ -611,3 +611,8 @@ Re-cloud page-out (docs/370 §36, `cloudedrecloud`, default off; moved from Atla
 writer `0x007D3EC0` / `0x007D3F70` / `0x007D4420`, table save `0x007D6710`, I/O set mode `0x00936DB0`, script save cycle
 begin `0x0094ED90` / end `0x0094F3D0`, lot object-layer save (vtable +0x28) `0x00C6F520`, package `0x004A8F70`. Same sites
 as the paged lots P1 row above; Atlas calls ours once it drops its copy.
+Gape2 (docs/370 §41.7): also rewrites 9 `call rel32` sites to born gates that tail-jump to the original target: `0x00ACE1F5`,
+`0x008351AA` (to stairs manager `0x00B22B00`); `0x00B6E4F2`, `0x00B6E518`, `0x00B6E52E` (to pool manager `0x00B6D8F0`);
+`0x00B587D4`, `0x00B587F9`, `0x00B58826`, `0x00ACF0EA` (to platform manager `0x00B57F20`, whose prologue RouteSnap detours: the
+tail-jump keeps it). Calls `0x00B22B00`, `0x00B6E4F0`, `0x00B587D0` after a page-in. RouteGate/Verify patch only the first 10
+bytes of `0x835110`, not `0x8351AA`. No Apex row.

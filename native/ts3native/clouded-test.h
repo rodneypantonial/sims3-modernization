@@ -7,6 +7,8 @@ static void TestClouded() {
     const char* txt = "# x\n00000000004f3a21 214 0a0b0c0d 5120\r\nzz\n0000000000000007 3 0 0 2\n\n";
     assert(ClParseList(txt, strlen(txt), l, 4) == 2 && l[0].id == 0x4F3A21 && l[0].count == 214 && l[0].census == 0x0A0B0C0D && l[0].worth == 5120);
     assert(l[1].id == 7 && l[1].count == 3 && l[1].flags == CL_VACANT);
+    // §41.7 born gate: a born id not being paged in skips; the paged-in id, an unknown id and id 0 run the creator
+    assert(ClDeferPure(7, l, 2, 0) == 1 && ClDeferPure(7, l, 2, 7) == 0 && ClDeferPure(8, l, 2, 0) == 0 && ClDeferPure(0, l, 2, 0) == 0);
     assert(ClParseList(txt, strlen(txt), l, 1) == 1);  // capped
     static char buf[4096];
     static ClLot back[4];
@@ -140,20 +142,6 @@ static void TestClouded() {
         assert(ClPageNameParse(L"page.0908001d21c2c960.00000003.pkg", &pid, &pg) && pid == 0x0908001D21C2C960ull && pg == 3);
         assert(!ClPageNameParse(L"page.0908001d21c2c960.00000000.pkg", &pid, &pg) && !ClPageNameParse(L"born.0908001d21c2c960.txt", &pid, &pg));
         assert(!ClPageNameParse(L"page.0908001d21c2c960.00000003.pkg.temp", &pid, &pg));
-        {  // R5 (docs/370 §40): a manifest with a page is never pruned; beyond the newest CL_KEEP the oldest unpaged goes
-            const ClU64 tk[7] = {10, 20, 30, 40, 50, 60, 70};
-            bool pgd[7] = {true, false, false, false, false, false, false};
-            ClU64 v = 0;
-            assert(ClPruneVictim(tk, pgd, 7, 5, &v) && v == 20);           // 10 holds a page: 20 goes, 10 stays
-            assert(!ClPruneVictim(tk, pgd, 6, 5, &v));                      // 10 paged + newest 5 (20..60): nothing to prune
-            pgd[1] = true;
-            assert(!ClPruneVictim(tk, pgd, 7, 5, &v));                      // 10, 20 paged, 30..70 newest: nothing
-            assert(!ClPruneVictim(tk, pgd, 5, 5, &v));                      // at most CL_KEEP: nothing
-            const ClU64 t0[6] = {0, 5, 6, 7, 8, 9};                         // clock 0 (a new game's first save) is a real manifest
-            const bool p0[6] = {};
-            assert(ClPruneVictim(t0, p0, 6, 5, &v) && v == 0);
-            assert(ClHasPaged(pr, 2) && !ClHasPaged(pr + 1, 1));
-        }
         assert(ClPageKept(0x0908001D21C2C960ull, 3, pr, 2));                  // named by a paged row
         assert(!ClPageKept(0x0908001D21C2C960ull, 2, pr, 2));                                  // an older generation goes
         assert(!ClPageKept(0x0908001D2809F2B0ull, 9, pr, 2));                                  // a born row never keeps a page

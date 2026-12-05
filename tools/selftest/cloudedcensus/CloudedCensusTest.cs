@@ -12,8 +12,8 @@ static class CloudedCensusTest
     static CloudedCore.LotFacts Clear()
     {
         CloudedCore.LotFacts f = new CloudedCore.LotFacts();
-        f.WorldLot = f.ActiveLot = f.HouseholdHome = f.HouseholdProperty = f.Houseboat = f.Occupied = f.SimsOn = f.HouseholdNear = f.CameraNear = 0;
-        f.SimRefers = f.ScriptRefers = f.FutureWorld = f.Residential = f.Occupied = f.PurchasableVenue = f.TombOrShell = 0;
+        f.WorldLot = f.ActiveLot = f.HouseholdHome = f.HouseholdProperty = f.Houseboat = f.SimsOn = f.HouseholdNear = f.CameraNear = 0;
+        f.SimRefers = f.ScriptRefers = f.FutureWorld = f.Residential = f.Occupied = f.PurchasableVenue = f.UntaggedVenue = f.TombOrShell = 0;
         f.HouseholdKnown = 1; f.ObjectsScanned = 1; f.Objects = 120;
         return f;
     }
@@ -25,6 +25,62 @@ static class CloudedCensusTest
         f.SimRefers = f.ScriptRefers = f.ObjectsInUse = f.OpenInteractions = f.PendingRoutes = 0;
         f.HouseholdKnown = 1; f.ObjectsScanned = 1; f.Objects = 40;
         return f;
+    }
+
+    // docs/370 §41: fixture types per hook (chain most derived first; GameObject and above left out)
+    static CloudedCore.HookLevel EA(string n) { return new CloudedCore.HookLevel(n, true, 0, 0, false); }
+    static CloudedCore.HookLevel EAi(string n) { return new CloudedCore.HookLevel(n, true, 0, 1, false); }
+    static CloudedCore.HookResult C(CloudedCore.HookLevel[] chain, params string[] ifs) { return CloudedCore.ClassifyHooks(chain, ifs, true, true, true); }
+    static void Hooks()
+    {
+        CloudedCore.HookResult h;
+        h = C(new[] { EA("RabbitHole") }); Check(h.Pins && h.Hook == "H7", "H7 rabbit hole pins");
+        h = C(new[] { EA("StairsModern"), EA("Stairs") }, "IHasWorldBuilderData");
+        Check(!h.Pins && CloudedCore.Has(h, CloudedCore.kRuleRec) && CloudedCore.Has(h, CloudedCore.kRuleRp), "H1 stairs with lifted world-builder data: REC, no pin");
+        Check(CloudedCore.ClassifyHooks(new[] { EA("Stairs") }, new[] { "IHasWorldBuilderData" }, true, false, true).Pins, "world-builder data not seen at the mark (wbKnown=0): pins");
+        Check(CloudedCore.Has(C(new[] { EA("PlatformDeck"), EA("Platform") }), CloudedCore.kRuleRec), "H1 platform is REC (was missing from the class check)");
+        h = C(new[] { EA("LotPond") }); Check(!h.Pins && h.Rule == CloudedCore.kRuleEng, "H1 LotPond: ENG");
+        h = C(new[] { EA("MailboxColonial"), EA("Mailbox") }, "IMailbox"); Check(!h.Pins && CloudedCore.Has(h, CloudedCore.kRuleEnsure), "H9 mailbox: ENSURE, its H3 fixup replayed");
+        h = C(new[] { EA("PostBoxJobBoard"), EA("Mailbox") }, "IPostBox"); Check(!h.Pins && CloudedCore.Has(h, CloudedCore.kRuleEnsure), "gap D: PostBoxJobBoard covered (H9 + replayed Mailbox)");
+        h = C(new[] { EA("SeasonalLotMarker") }); Check(h.Pins && CloudedCore.Has(h, CloudedCore.kRuleEnsure), "festival marker: H9 member, H3 not replayed: pins");
+        Check(C(new[] { EA("CribModern"), EA("Crib") }).Pins, "H3 subclass of an initializer class pins (no class name needed)");
+        // docs/370 §50 kCloudedOwnables: Vehicle / BikeRack / Crib are RP, lifted only with the switch; the vehicle hold rule per lot
+        Check(!CloudedCore.PinLifted("Vehicle", true, true) && !CloudedCore.PinLifted("BikeRack", true, true) && !CloudedCore.PinLifted("Crib", true, true), "ownables off: Vehicle, BikeRack, Crib pin");
+        CloudedCore.OwnablesLift = true;
+        Check(CloudedCore.PinLifted("Vehicle", false, false) && CloudedCore.PinLifted("BikeRack", false, false) && CloudedCore.PinLifted("Crib", false, false), "ownables on: replayed, lifted");
+        Check(!C(new[] { EA("CribModern"), EA("Crib") }).Pins && C(new[] { EA("CribModern"), EA("Crib") }).Rule == CloudedCore.kRuleRp, "ownables on: crib subclass RP, no pin");
+        Check(!C(new[] { EA("CarSedan"), EA("CarOwnable"), EA("Car"), EA("Vehicle") }).Pins, "ownables on: car class no pin (per-lot hold decides)");
+        Check(C(new[] { EA("TombRoomMarker") }).Pins && C(new[] { EA("ShellX"), EA("BuildableShell"), EA("ShellWithDoor") }).Pins, "ownables on: tomb marker and buildable shell still pin");
+        Check(CloudedCore.ClassifyHooks(new[] { EA("Crib") }, new string[0], false, true, true).Pins, "ownables on, not the mark (lifts=false): crib pins");
+        CloudedCore.OwnablesLift = false;
+        Check(CloudedCore.OwnableHold(true, false, false) == "resident vehicle" && CloudedCore.OwnableHold(false, true, false) == "vehicle owned elsewhere"
+            && CloudedCore.OwnableHold(false, false, true) == "preferred vehicle" && CloudedCore.OwnableHold(true, true, true) == "resident vehicle", "vehicle read from another lot holds it");
+        Check(CloudedCore.OwnableHold(false, false, false) == null, "vehicle nobody reads from elsewhere: lot may be born");
+        Check(!C(new[] { EA("GuitarX"), EA("BandInstrument") }).Pins && !C(new[] { EA("SculptingStation") }).Pins && C(new[] { EA("TraitChip") }).Pins && C(new[] { EA("Urnstone") }).Pins, "H3 §41.8: BandInstrument WF; SculptingStation replayed; TraitChip, Urnstone pin");
+        Check(CloudedCore.PinLifted("Potion", false, false) && CloudedCore.PinLifted("SlidingBookcase", false, false) && !CloudedCore.PinLifted("TreasureChestEP10", true, true) && !CloudedCore.PinLifted("Wildflower", true, true), "§41.8 replays lift; listener-only statics stay pinned");
+        Check(!C(new[] { EA("Pedestal") }, "IArtPedestal").Pins && C(new[] { EA("Pedestal") }, "IArtPedestal").Rule == CloudedCore.kRuleRp && !C(new[] { EA("Phone") }).Pins, "H3 targets: IArtPedestal RP lifted; Phone WF");
+        Check(!C(new[] { EA("CounterIsland"), EA("Counter") }).Pins, "H3 replayed Counter: lifted");
+        Check(CloudedCore.ClassifyHooks(new[] { EA("Counter") }, new string[0], false, true, true).Pins, "RP outside the mark (no lift): pins");
+        Check(!C(new[] { EA("PlantApple"), EA("Plant") }).Pins, "H3 whole-lot orphan prune: no pin");
+        Check(C(new[] { EA("TimePortal") }).Pins && C(new[] { EA("TubeElevator") }).Pins && C(new[] { EA("TreasureChestEP10") }).Pins, "EP9-11 initializer classes pin");
+        Check(CloudedCore.ClassifyHooks(new[] { EA("ObjectSpawner") }, new string[0], true, true, false).Pins && !C(new[] { EA("FishingSpawner7"), EA("ObjectSpawner") }).Pins, "spawner: pins unless its statics are no-ops");
+        Check(C(new[] { EA("Gangway") }).Pins && C(new[] { EA("TombRoomMarker") }).Pins, "H7 identity classes pin");
+        h = C(new[] { EAi("FireplaceMantle"), EA("Fireplace") }, "IHasWorldBuilderData"); Check(!h.Pins, "gap D: fireplace (H2 lifted + H4) no pin");
+        h = C(new[] { EAi("ChairDining") }); Check(!h.Pins && h.Rule == CloudedCore.kRuleWF && h.Hook == "H4", "EA OnStartup override: WF self-replaying");
+        // CC / unknown assemblies fail closed
+        h = C(new[] { new CloudedCore.HookLevel("CcChair", false, 0, 1, false), EA("ChairDining") }); Check(h.Pins && h.Hook == "H4" && h.Key == "unknown scope CcChair", "CC OnStartup override: PIN");
+        Check(C(new[] { new CloudedCore.HookLevel("CcThing", false, 1, 0, false) }).Pins, "CC world-start static: PIN");
+        Check(C(new[] { new CloudedCore.HookLevel("CcThing", false, 0, 0, true) }).Hook == "H5", "CC static constructor (event subscriber): PIN H5");
+        Check(!C(new[] { new CloudedCore.HookLevel("CcDecor", false, 0, 0, false), EA("Sculpture") }).Pins, "CC with no hook: WF");
+        Check(!C(new[] { EA("PlainThing") }).Pins && C(new[] { EA("PlainThing") }).Hook == "-", "no hook: WF");
+        Check(CloudedCore.HookLine("A.B", C(new[] { EA("RabbitHole") })) == "cloudedhooks: type=A.B hook=H7 rule=PIN pin=rabbit hole", "log line keys");
+        // §41.3 drop by record
+        List<int> d = CloudedCore.DropByRecord(new[] { 10, 11, 12, 13 }, new[] { true, true, true, false }, new[] { 11, 99 });
+        Check(d.Count == 2 && d[0] == 0 && d[1] == 2, "drop every REC layer object no record points to; non-REC kept");
+        // §41.5 kept spawn counted symmetrically: gapbc SV spawn lot (native 27 = 26 + 1 stone off the query, random 0)
+        Check(CloudedCore.CountNow(27, 0, 0, 1, 0, 26) == 26, "kept spawn no longer visible: out of the count (was 27/26)");
+        Check(CloudedCore.CountNow(31, 4, 1, 0, 0, 31) == 26, "kept spawn visible: out of the count");
+        Check(CloudedCore.CountNow(28, 0, 0, 1, 1, 26) == 26, "hidden object plus off-query kept spawn");
     }
 
     static void Main()
@@ -41,10 +97,10 @@ static class CloudedCensusTest
 
         // every single fact: unknown refuses, yes refuses with its own reason
         string[] names = { "ActiveLot", "HouseholdHome", "HouseholdProperty", "Houseboat", "SimsOn", "HouseholdNear", "CameraNear", "SimRefers",
-            "ScriptRefers", "FutureWorld", "Residential", "Occupied", "PurchasableVenue", "TombOrShell" };
+            "ScriptRefers", "FutureWorld", "Residential", "Occupied", "PurchasableVenue", "UntaggedVenue", "TombOrShell" };
         int[] reasons = { CloudedCore.kActive, CloudedCore.kHome, CloudedCore.kHouseholdProperty, CloudedCore.kHouseboat, CloudedCore.kSimsOn,
             CloudedCore.kHouseholdNear, CloudedCore.kCameraNear, CloudedCore.kSimRefers, CloudedCore.kScriptRefers, CloudedCore.kFutureWorld, CloudedCore.kResidential,
-            CloudedCore.kOccupied, CloudedCore.kPurchasable, CloudedCore.kTombOrShell };
+            CloudedCore.kOccupied, CloudedCore.kPurchasable, CloudedCore.kUntaggedVenue, CloudedCore.kTombOrShell };
         for (int i = 0; i < names.Length; i++)
         {
             foreach (int v in new int[] { 1, -1, 2 })
@@ -131,7 +187,7 @@ static class CloudedCensusTest
         Check(CloudedCore.ReloadPlan(100, 7, 100, 8, true) == CloudedCore.kPlanRefill, "plan time changed");
         Check(CloudedCore.ReloadPlan(0, 0, 0, 0, true) == CloudedCore.kPlanRefill, "plan unknown facts refill");
         Check(CloudedCore.ReloadPlan(100, 7, 100, 7, false) == CloudedCore.kPlanGone, "plan lot gone");
-        Check(CloudedCore.kApiVersion == 9, "api version 9");
+        Check(CloudedCore.kApiVersion == 11, "api version 11");
         // §31: architecture objects (Stairs, Pool) made before the page-in pair with the layer copy of the same class at the same spot
         {
             string St = "Sims3.Gameplay.Core.Stairs", Po = "Sims3.Gameplay.Pools.Pool";
@@ -149,6 +205,17 @@ static class CloudedCensusTest
             r = CloudedCore.ArchTwins(new string[0], new float[0], new int[0], new string[] { St }, new float[] { 1, 0, 1 }, new int[] { 0 });
             Check(r[0] == -1, "no architecture object kept: nothing dropped");
         }
+        // §38 G1: world-builder data of a dropped layer twin (world-file id) moves to the kept twin's id
+        {
+            var d = new Dictionary<string, Dictionary<int, string>> { { "Stairs", new Dictionary<int, string> { { 7, "hidden" } } }, { "Pool", new Dictionary<int, string> { { 8, "x" } } } };
+            Check(CloudedCore.Rekey(d, 7, 70, false) == 1 && d["Stairs"].ContainsKey(7), "check pass counts, moves nothing");
+            Check(CloudedCore.Rekey(d, 7, 70, true) == 1 && d["Stairs"][70] == "hidden" && !d["Stairs"].ContainsKey(7), "apply moves the entry to the kept id");
+            Check(d["Pool"].Count == 1 && d["Pool"][8] == "x", "other ids untouched");
+            d["Stairs"][9] = "a"; d["Stairs"][90] = "b";
+            Check(CloudedCore.Rekey(d, 9, 90, false) == -1 && d["Stairs"][9] == "a", "kept id already has data: conflict, nothing moved");
+            Check(CloudedCore.Rekey(d, 5, 50, true) == 0, "no data for the layer copy: nothing to move");
+            Check(CloudedCore.Rekey<int, string>(null, 1, 2, true) == 0, "no data dictionary: 0");
+        }
         // §30: a dock's houseboat hull and gangway pin (IP rerun3: born docks left houseboat homes without hull or port)
         Check(CloudedCore.PinClass("Houseboat") && CloudedCore.PinClass("Gangway"), "houseboat hull and gangway pin");
         Check(!CloudedCore.PinLifted("Houseboat", true, true) && !CloudedCore.PinLifted("Gangway", true, true), "houseboat pins never lifted");
@@ -156,7 +223,16 @@ static class CloudedCensusTest
         // §30: the check waits for the replay's destroyed data objects to leave the lot, then a hard cap
         Check(!CloudedCore.CheckAfterReplay(6, 1), "data object still on the lot: wait");
         Check(CloudedCore.CheckAfterReplay(6, 0), "no data object left: check");
-        Check(CloudedCore.CheckAfterReplay(2 * CloudedCore.kCheckMaxPasses, 1), "cap: checked anyway");
+        Check(!CloudedCore.CheckAfterReplay(2 * CloudedCore.kCheckMaxPasses, 1), "§41.6: 2x the cap with a data object left: still waiting (gapbc BP differs)");
+        Check(CloudedCore.CheckAfterReplay(CloudedCore.kWbdMaxPasses, 1), "ceiling: checked anyway (caller logs wbd-pending)");
+        // docs/370 §53 S3: a save never captures a page-in mid-check
+        Check(CloudedCore.SaveDrainMore(false, 1, 0), "S3: a check pending at a normal save: wait a frame");
+        Check(!CloudedCore.SaveDrainMore(false, 0, 0), "S3: nothing pending: save at once");
+        Check(!CloudedCore.SaveDrainMore(true, 1, 0), "S3: travel save: no wait (CbStep stands still while travelling), forced");
+        Check(!CloudedCore.SaveDrainMore(false, 1, CloudedCore.kSaveDrainFrames), "S3: wait ceiling: forced");
+        Check(CloudedCore.SaveForceReplay(true, false), "S3: pending lot without its replay: replay before the save");
+        Check(!CloudedCore.SaveForceReplay(true, true), "S3: replay already ran: not twice");
+        Check(!CloudedCore.SaveForceReplay(false, false), "S3: lot gone from the world: nothing to replay");
 
         // slack bank (P2 fill): light ticks deposit at most 8 ms, a heavy tick empties the positive bank, debt stays
         double bank = 0;
@@ -280,6 +356,16 @@ static class CloudedCensusTest
         rc = RcClear(); rc.DesimClear = 1; rc.HouseholdHome = 1; Check(CloudedCore.RecloudDecide(rc) == CloudedCore.kHome, "recloud D10: household home never lifts");
         rc = RcClear(); rc.SimsOn = 1; rc.ActiveLot = 1; Check(CloudedCore.RecloudDecide(rc) == CloudedCore.kActive, "recloud: household rules first");
 
+        // docs/370 §37: level diff, session top classes, the end summary line
+        List<string> lm = new List<string> { "G.Stairs@L0", "G.Stairs@L1", "G.Mailbox@L0" };
+        Check(CloudedCore.LevelDiff(lm, new List<string> { "G.Stairs@L0", "G.Stairs@L1", "G.Stairs@L1", "G.Stairs@L1", "G.Mailbox@L0" }) == "+Stairs@L1 x2", "level diff: two extra Stairs on level 1");
+        Check(CloudedCore.LevelDiff(lm, new List<string> { "G.Stairs@L0", "G.Chair@L2", "G.Mailbox@L0" }) == "+Chair@L2,-Stairs@L1", "level diff both ways, signed, sorted");
+        Check(CloudedCore.LevelDiff(lm, new List<string>(lm)) == "", "level diff equal: empty");
+        Dictionary<string, int> top = new Dictionary<string, int>(); top["+Stairs@L1"] = 3; top["-Mailbox@L0"] = 1; top["+Chair@L2"] = 3;
+        Check(CloudedCore.TopTokens(top, 2) == "+Chair@L2 x3,+Stairs@L1 x3", "top classes: most frequent first, ties by name, capped");
+        Check(CloudedCore.TopTokens(new Dictionary<string, int>(), 5) == "none", "no diff classes: none");
+        Check(CloudedCore.Summary("IslaParadiso", 24, 22, 2, 0, 1, 2, 0, 3, "+Stairs@L1 x2") == "clouded summary: world=IslaParadiso lots=24 equal=22 differs=2 pending=0 kept=1 hidden=2 twins=0 unpaired=3 classes=+Stairs@L1 x2", "summary line keys");
+        Hooks();
         Console.WriteLine(sFails == 0 ? "cloudedcensus selftest: PASS" : "cloudedcensus selftest: " + sFails + " FAIL");
         Environment.Exit(sFails == 0 ? 0 : 1);
     }
