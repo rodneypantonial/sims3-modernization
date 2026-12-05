@@ -363,6 +363,22 @@ CbHooks.NpcPickHook,LotManager,SelectRandomLotForNPCMoveIn,CloudedBorn.cs,NpcPic
 CbHooks.ChooseLotHook,RealEstateManager,ChooseLot,CloudedBorn.cs,ChooseLotOrig,yes,RealEstateManager::ChooseLot > IntroTutorial::AreYouExitingTutorial > .. 5 .. > StateMachineClient::RequestState,CloudedBorn,"keep, stub remap (SavedStacks.cs)"
 CbHooks.MovingShowHook,Sims3.Gameplay.UI.MovingDialog,Show,CloudedBorn.cs,MovingShowOrig,yes,MovingDialog::Show > MapTagPickerDialog::Show > .. 3 .. > Simulator::Sleep,CloudedBorn,"keep, stub remap (SavedStacks.cs)"
 CbHooks.WbCompleteHook,Sims3.Gameplay.WorldBuilderUtil.WorldBuilderData,StartupComplete,CloudedBorn.cs,WbCompleteOrig,yes,WorldBuilderData::StartupComplete > Kraken::Destroy > .. 2 .. > StateMachineClient::RequestState,CloudedBorn,"keep, stub remap (SavedStacks.cs)"
+MtHooks.ResetHook,MapTagManager,Reset,CloudedMapTag.cs,ResetOrig,yes,MapTagManager::Reset > SeasonsManager::get_Enabled > .. 8 .. > SACS::SACS_AcquireDriverImpl,CloudedMapTag,"keep, stub remap (SavedStacks.cs)"
+MtHooks.AddSupHook,MapTagManager,AddTag,CloudedMapTag.cs,AddSupOrig,no,no path to a yield in 2 overload(s),CloudedMapTag,keep
+MtHooks.TargetHook,MapTag,get_Target,CloudedMapTag.cs,TargetOrig,no,no path to a yield in 1 overload(s),CloudedMapTag,keep
+MtHooks.GuidHook,MapTag,get_ObjectGuid,CloudedMapTag.cs,GuidOrig,no,no path to a yield in 1 overload(s),CloudedMapTag,keep
+MtHooks.LotIdHook,MapTag,get_LotId,CloudedMapTag.cs,LotIdOrig,no,no path to a yield in 1 overload(s),CloudedMapTag,keep
+MtHooks.CustomHook,MapTag,get_UsesCustomPosition,CloudedMapTag.cs,CustomOrig,no,no path to a yield in 1 overload(s),CloudedMapTag,keep
+MtHooks.PosHook,MapTag,get_Position,CloudedMapTag.cs,PosOrig,no,no path to a yield in 1 overload(s),CloudedMapTag,keep
+MtHooks.FilterHook,RabbitHoleMapTag,get_FilterType,CloudedMapTag.cs,FilterOrig,no,no path to a yield in 1 overload(s),CloudedMapTag,keep
+MtHooks.AlwaysHook,RabbitHoleMapTag,get_AlwaysShow,CloudedMapTag.cs,AlwaysOrig,no,no path to a yield in 1 overload(s),CloudedMapTag,keep
+MtHooks.PlumbHook,RabbitHoleMapTag,get_ShouldShowActiveSimPlumbob,CloudedMapTag.cs,PlumbOrig,no,no path to a yield in 1 overload(s),CloudedMapTag,keep
+MtHooks.OthersHook,RabbitHoleMapTag,get_ContainsNonActiveHouseholdSims,CloudedMapTag.cs,OthersOrig,no,no path to a yield in 1 overload(s),CloudedMapTag,keep
+MtHooks.InsideHook,RabbitHoleMapTag,get_SimsInside,CloudedMapTag.cs,InsideOrig,no,no path to a yield in 1 overload(s),CloudedMapTag,keep
+MtHooks.AddrHook,RabbitHoleMapTag,get_LotAddress,CloudedMapTag.cs,AddrOrig,yes,RabbitHoleMapTag::get_LotAddress > Lot::get_Address > .. 9 .. > Simulator::Sleep,CloudedMapTag,"keep, stub remap (SavedStacks.cs)"
+MtHooks.IconHook,MapTagsModel,GetRabbitHoleIconKey,CloudedMapTag.cs,IconOrig,yes,MapTagsModel::GetRabbitHoleIconKey > OpportunityMapTag::get_TagType > .. 12 .. > Simulator::Sleep,CloudedMapTag,"keep, stub remap (SavedStacks.cs)"
+MtHooks.IconsHook,MapTagsModel,GetAdditionalRabbitHoleIconKeys,CloudedMapTag.cs,IconsOrig,yes,MapTagsModel::GetAdditionalRabbitHoleIconKeys > OpportunityMapTag::get_TagType > .. 12 .. > Simulator::Sleep,CloudedMapTag,"keep, stub remap (SavedStacks.cs)"
+MtHooks.WinHook,MapTagWin,Update,CloudedMapTag.cs,WinOrig,yes,MapTagWin::Update > HudModel::GetThumbnailForGameObject > .. 7 .. > Simulator::Sleep,CloudedMapTag,"keep, stub remap (SavedStacks.cs)"
 RhHook.FixHook,CareerManager,OnLoadFixup,CloudedProxy.cs,FixOrig,yes,CareerManager::OnLoadFixup > SkillBasedCareer::LeaveJob > .. 4 .. > StateMachineClient::RequestState,CloudedProxy,"keep, stub remap (SavedStacks.cs)"
 RhLiveQueryHook.GetObjectsHook,Sims3.SimIFace.Queries,GetObjects,CloudedRabbitHoleLive.cs,GetObjectsOrig,no,no path to a yield in 4 overload(s),CloudedRabbitHoleLive,keep
 RhLiveQueryHook.CountHook,Sims3.SimIFace.Queries,CountGlobalObjects,CloudedRabbitHoleLive.cs,CountOrig,no,no path to a yield in 1 overload(s),CloudedRabbitHoleLive,keep

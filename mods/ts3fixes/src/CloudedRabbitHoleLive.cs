@@ -35,6 +35,7 @@ namespace Ts3Fixes
         {
             Patch(typeof(Sims3.SimIFace.Queries), "GetObjects", new Type[] { typeof(Type) }, typeof(RhLiveQueryHook), "GetObjectsHook", "GetObjectsOrig");
             Patch(typeof(Sims3.SimIFace.Queries), "CountGlobalObjects", new Type[] { typeof(Type) }, typeof(RhLiveQueryHook), "CountHook", "CountOrig");
+            if (Instantiator.kCloudedMapTags) ApplyCloudedMapTags();   // docs/370 sec. 62 (CloudedMapTag.cs): map tags of out rabbit holes served from records
             ApplyCloudedRhQuery();   // docs/370 sec. 56: CountObjects(Type) (also pages in with the deferred switch off) + the H3 / H4 helper hooks
             Patch(typeof(Career), "get_Locations", typeof(RhLiveLocHook), "LocHook", "LocOrig");
             Type gj = typeof(Career).Assembly.GetType("Sims3.Gameplay.StoryProgression.GetJob");
@@ -175,6 +176,7 @@ namespace Ts3Fixes
                         int sp; Array sa = RhqStations(type, out sp);
                         if (sa != null) { RhqNote(CloudedRhQueryCore.kStation, "route stations", sp); return sa; }
                     }
+                    if (sMtReset != null && type == typeof(RabbitHole) && MtResetQuery()) { RhqNote(CloudedRhQueryCore.kAll, "maptag reset (records)", 0); return GetObjectsOrig(type); }   // sec. 62: per-caller flag, no stack read
                     string site = RhqCaller(); int cls = CloudedRhQueryCore.Classify(site);
                     tRhqPass = true;
                     try
@@ -275,7 +277,7 @@ namespace Ts3Fixes
                             if (loc != null && loc.Workers != null)
                                 foreach (SimDescription d in loc.Workers) if (RhScope(d) != CloudedRhLiveCore.kUnseen) hh++;
                 }
-                return CloudedRhLiveCore.RecloudRefusal(hh, inside, true);
+                return CloudedRhLiveCore.RecloudRefusal(hh, inside, true) ?? MtRecloudRefusal(lot);   // sec. 62: only rabbit-hole tags follow a page-out
             }
             catch (Exception) { return CloudedRhLiveCore.RecloudRefusal(0, 0, false); }
         }
@@ -286,6 +288,7 @@ namespace Ts3Fixes
         // the hold like a load-time hold; returns the number detached
         public static int RhRecloudDetach(Lot lot)
         {
+            MtRelease(lot);   // sec. 62: map tags unsubscribe first, so the destroy below does not drop them
             int n = 0;
             foreach (RabbitHole rh in lot.GetObjects<RabbitHole>())
                 if (rh != null && rh.CareerLocations != null)

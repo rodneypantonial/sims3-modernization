@@ -31,7 +31,7 @@ namespace Ts3Fixes
         static readonly int[] sRhqClass = new int[CloudedRhQueryCore.kClasses * 2];   // per class: calls, page-ins
         static bool tRhqPass;   // inside a hooked helper (sim thread only; the game's Mono has no thread statics): inner queries pass through
 
-        static void RhqReset() { sRhqPend = null; sRhqRoute = null; sRhqLookups = sRhqLookupUs = 0; sRhqRecs = null; sRhqBad = false; sRhqSites.Clear(); Array.Clear(sRhqClass, 0, sRhqClass.Length); }
+        static void RhqReset() { MtReset(); sRhqPend = null; sRhqRoute = null; sRhqLookups = sRhqLookupUs = 0; sRhqRecs = null; sRhqBad = false; sRhqSites.Clear(); Array.Clear(sRhqClass, 0, sRhqClass.Length); }
 
         // ---- mark: proxy rows with rabbit holes are collected per row (CbMark), the records written once before the list closes ----
         // sec. 56.4: one record per rabbit hole of the WORLD (not only proxy rows), in the engine's global query order at the mark

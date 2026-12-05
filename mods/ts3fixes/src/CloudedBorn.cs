@@ -807,6 +807,7 @@ namespace Ts3Fixes
             int n = CbCount();
             if (GameStates.IsTravelling || GameStates.IsWorldShuttingDown || GameStates.IsGameShuttingDown) return;
             if (sCbChecks.Count > 0) CbRunChecks();   // also after the last born lot is in
+            MtSweep();  // docs/370 sec. 62 map tags of lots paged in by any path reattach
             RhTick();   // docs/370 sec. 52.5 held jobs rebound once their rabbit holes are in
             UdTick();   // docs/370 §42 walk-offs in flight
             if (n <= 0) return;
@@ -874,6 +875,8 @@ namespace Ts3Fixes
         {
             if (op == "careers" || op == "careers-base") return CbCareersCheck(op == "careers-base");
             if (op == "rhlive" || op == "rhquery" || op == "rhjoblist" || op == "rhrecloud") return RhLiveCheck(op);
+            if (op == "maptagstats") return MtStats();   // docs/370 sec. 62 (CloudedMapTag.cs)
+            if (op == "maptagprobe") return MtProbe();
             if (op == "rhqstats") return RhqStats();   // docs/370 sec. 56 (CloudedRhQuery.cs)   // docs/370 sec. 55 (CloudedRabbitHoleLive.cs)   // docs/370 sec. 52.5 (CloudedProxy.cs)
             int n = CbCount();
             if (n < 0) return "cloudedborn: REFUSED native born not live";
