@@ -349,6 +349,14 @@ namespace Ts3Fixes
             return kCloudable;
         }
 
+        // Row flag 2 (vacant home) of a cloudable mark: the native born thunk takes a residential lot only with it. Read from the
+        // facts, not as Decide(f, false) != kCloudable: with unloaddesim (DesimClear) the residential rule lifts there too, so no
+        // home got the flag and every residential row was refused at load (clouded-integ-1205 bp: 41 lots why 10).
+        public static bool VacantRow(LotFacts f, bool vacantLater)
+        {
+            return vacantLater && f != null && f.Residential == kYes && f.Occupied == kNo;
+        }
+
         // Re-cloud on demand (docs/370 §75, Rodney 2026-12-04): may this LOADED lot be paged back out under fog? The never-re-cloud
         // list: world lot, household lots (home, property, active lot, houseboat), near household or selected Sims, a Sim on it,
         // a Sim / role / situation / service referring to it (NPC homes: their residents refer to them), objects in use, open

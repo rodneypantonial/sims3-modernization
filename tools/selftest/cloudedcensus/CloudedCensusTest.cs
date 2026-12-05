@@ -636,6 +636,14 @@ static class CloudedCensusTest
         rc = RcClear(); rc.DesimClear = 1; rc.HouseholdHome = 1; Check(CloudedCore.RecloudDecide(rc) == CloudedCore.kHome, "recloud D10: household home never lifts");
         rc = RcClear(); rc.SimsOn = 1; rc.ActiveLot = 1; Check(CloudedCore.RecloudDecide(rc) == CloudedCore.kActive, "recloud: household rules first");
 
+        // vacant row flag: unchanged by the unloaddesim lift (clouded-integ-1205 bp), only with vacantLater, never an NPC home
+        {
+            CloudedCore.LotFacts v = Clear(); v.Residential = 1; v.DesimClear = 1;
+            Check(CloudedCore.Decide(v, false) == CloudedCore.kCloudable && CloudedCore.VacantRow(v, true), "vacant home with the stub: row flagged vacant");
+            Check(!CloudedCore.VacantRow(v, false), "vacant flag only with kCloudedVacant");
+            v.Occupied = 1; Check(!CloudedCore.VacantRow(v, true), "NPC home: no vacant flag");
+            Check(!CloudedCore.VacantRow(Clear(), true), "community lot: no vacant flag");
+        }
         Console.WriteLine(sFails == 0 ? "cloudedcensus selftest: PASS" : "cloudedcensus selftest: " + sFails + " FAIL");
         Environment.Exit(sFails == 0 ? 0 : 1);
     }

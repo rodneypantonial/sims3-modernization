@@ -337,7 +337,7 @@ namespace Ts3Fixes
                     if (r != CloudedCore.kCloudable && r != CloudedCore.kWorldLot) CbRefusedLot(lot, f, vacantOn, ruleLots, pinLots, sole, ref lines);
                     if (r == CloudedCore.kPinned) { int k; pins.TryGetValue(f.PinnedObject, out k); pins[f.PinnedObject] = k + 1; }
                     if (r != CloudedCore.kCloudable) continue;
-                    bool vacant = CloudedCore.Decide(f, false, VnOn()) != CloudedCore.kCloudable;
+                    bool vacant = CloudedCore.VacantRow(f, vacantOn);
                     int count = CloudedNative.LotCount(Lo(lot.LotId), Hi(lot.LotId));
                     if (count <= 0) { noCount++; continue; }
                     // rerun5: 12 of 18 marked lots held only Mailbox + TrashcanOutside, which EnsureLotObjects recreates on the skipped lot

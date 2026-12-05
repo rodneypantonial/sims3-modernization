@@ -112,7 +112,7 @@ for (const [hook, orig] of [['RunHook', 'RunOrig'], ['InsertHook', 'InsertOrig']
   if (at < 0 || !(page > at && page < call)) { console.log('FAIL CloudedVenues ' + hook + ': page-in before ' + orig); process.exit(1); }
 }
 const bornSrc = born;
-if (!bornSrc.includes('CloudedCore.Decide(f, vacantOn, VnOn())') || !bornSrc.includes('CloudedCore.Decide(f, false, VnOn())') || !bornSrc.includes('CloudedCore.AllReasons(f, vacantOn, VnOn())') || !bornSrc.includes('CloudedCore.Decide(f, vac, VnOn())')) { console.log('FAIL CloudedBorn: mark, vacant flag, blockers and live scan pass VnOn()'); process.exit(1); }
+if (!bornSrc.includes('CloudedCore.Decide(f, vacantOn, VnOn())') || !bornSrc.includes('CloudedCore.VacantRow(f, vacantOn)') || !bornSrc.includes('CloudedCore.AllReasons(f, vacantOn, VnOn())') || !bornSrc.includes('CloudedCore.Decide(f, vac, VnOn())')) { console.log('FAIL CloudedBorn: mark, vacant flag, blockers and live scan pass VnOn()'); process.exit(1); }
 if (!/static bool VnOn\(\) \{ return Instantiator\.kCloudedVenues && ShortcutOn\("cloudedborn"\); \}/.test(vn) || !vn.includes('if (lot == null || !VnOn() ||')) { console.log('FAIL CloudedVenues: hooks gated by kCloudedVenues'); process.exit(1); }
 console.log('venue destination hooks page in first ok');
 
