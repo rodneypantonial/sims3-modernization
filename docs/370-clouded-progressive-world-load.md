@@ -2360,6 +2360,77 @@ Branch `gaps/born-urn-1205`, own file `CloudedBornUrn.cs`, pure rules in `Cloude
 Risks: the field copy and save attach run on a disposed logic (fields only); the save's detach waits for `CbStep` (a save from a
 paused game detaches at the next live step); store or custom worlds with other urn classes (`IUrnstone` not `Urnstone`) keep the pin.
 
+## 64. Born lots: stranded script state of every object, not only urns (2026-12-05, static + offline count; nothing built)
+
+Brief: I-660-60c says every object with saved script state on a born lot is stranded like the urn. Branch `gaps/born-script-1205`
+(base `gaps/born-urn-1205` e034317aa). Result: the risk is real but small and **the binding path differs from §60.2/§60.6**, which
+changes the urn fix too. No `kCloudedBornScriptState` code was built: its design depends on the new path (§64.4).
+
+### 64.1 Two binding paths for world-file script records
+
+- **Group-attached objects** (`ScriptObjectGroupData.mObjects` / `mObjectGuids`, `Gameflow.ObjectGroupLoaded` -> `AddObjectPostLoad`,
+  the path V-660-60c read): decoded in all 14 installed world files, the one global group holds 17-167 entries and they are only
+  `Household`, `SharedFamilyInventory`, `SharedFridgeInventory`, the meta objects (`HomeMetaObject`, `WorkMetaObject`,
+  `GardeningMetaObject`), `SimClockUtils`, `Camera+PersistedData`, `Lot+SavedData`, `PersistStatic`, a few situations [measured,
+  V-660-64a]. **No lot object is attached, no urn**: Moonlight Falls' 97 entries hold 0 `Urnstone`. So `BuWorldLoaded`'s walk of
+  `AttachedObjects` finds no urn to park (`stranded 0`, `other 0`) [inferred from the decode; the bornurn queue's world-load line
+  will show it].
+- **Lot objects** bind by stream index: native calls `LoadSaveManager.BindLoadedObject(proxy, index)` (no managed caller; it takes
+  `mObjectGroupReader[index]` and `proxy.Load(logic)`), then `ScriptProxy.PostLoad` -> `logic.Init(postLoad: true)` [verified,
+  managed decompiled; V-660-64b]. The reader lives from `BeginLoadObjects` to `EndLoadObjects` only (`ExecutePostLoads`, then
+  `Dispose`, `mObjectGroupReader = null`) [verified]. The native caller that passes the index was not read.
+
+### 64.2 What a born skip does to a lot object's record [inferred, I-660-64a]
+
+The skipped native record never calls `BindLoadedObject` for its index, so its logic is never bound, gets no proxy and no `Init`.
+It is not registered script-only (that is the group path only). After `EndLoadObjects` it lives only as long as something in the
+graph references it: Moonlight Falls' 5 `UrnstoneHuman` records are reached only through the global `AlarmManager` (`Lot+SavedData`
+-> `AlarmManager` -> the ghost alarm's callback) [measured, reach walk of the MF graph], so their ghost alarms stay queued on
+proxy-less urns. Records nothing references are collected with the reader. The page-in object is created after the reader is gone,
+so it gets fresh logic (`OnStartup`, defaults), as I-660-60b says for urns. Vanilla relies on the record: every world-file lot object
+is bound to its record and `Init(postLoad)` runs on the saved state; no class resets on a world load in vanilla [inferred, nothing
+re-creates bound state].
+
+### 64.3 Objects affected per world (`node tools/clouded-world-scan.ts --script-halves --desim --ownables --world-types --atlas ..`)
+
+Standalone records = GameObject script records that no Sim, household, description or inventory reaches (household-owned items, such
+as phones, laptops, books and fridge food, ride with their Sims on occupied homes, never born). Counted against instances on lots the
+mark (hook classifier) would let be born. `(bound)` = the class has more instances than records; which instance owns a record needs
+the native index (not decoded), so the count is an upper bound [measured, V-660-64c].
+
+| world | affected (upper bound) | classes on born lots |
+|---|---|---|
+| Starlight Shores | 29 | SculptureTableCowPlant 25, SculptureVaseOrchids 2, SculptureVaseSunFlower 2 |
+| Sims University | 6 | SculptureVase* 4, Football 1, SculptureWallLifePreserver 1 |
+| Sunset Valley | 4 | FishBowl 1, DoorSlidingPatio 1, DoorFrenchTwoTile 1, DoorSingleStenciledGlassMission 1 |
+| Moonlight Falls | 0 (5 urns once `kCloudedBornUrns` lifts their pin) | UrnstoneHuman 5 |
+| 10 other worlds | 0 | standalone records only on pinned lots (rabbit holes, RelicStoreRegister on vacation venues, MovieSet, houseboats) |
+
+Starlight Shores carries 34 records each of 13 gift-like classes (sculptures, cake, juice, toys); they look like a per-lot set,
+likely store or gift contents [inferred]. Sunset Valley's 82 `FishBowl` records vs 3 lot instances: most bowls are reached through a
+path the owner walk does not name (inventories of a class not in its list) [inferred]; the bound stays 1.
+
+### 64.4 What a fix must do instead (design, not built)
+
+1. **Capture while the reader lives.** The stranded logics exist only inside `mObjectGroupReader`; by `CbWorldLoaded` it is gone.
+   A capture needs a step between `BeginLoadObjects` and `EndLoadObjects`: either native (ts3native hook at the born skip: keep the
+   skipped record's script index; then a managed call reads `mObjectGroupReader[index]` before `EndLoadObjects`), or managed with a
+   reflection read of the static `mObjectGroupReader` from a step that runs inside the load (none of ours does today).
+2. **Urns without a capture:** walk the global `AlarmManager` for alarms whose callback target is an `Urnstone` with no proxy
+   (`Proxy == null`); that is the stranded urn with its description. This replaces the `AttachedObjects` walk of §60.6 step 2 and
+   needs no native change. The same walk finds any other stranded logic that keeps an alarm.
+3. **Page-in:** match by the native record's object id (the index map from step 1 gives id -> logic), copy the record's persisted
+   fields onto the fresh object, run `Init(postLoad)`-equivalent steps per class (urn: §60.6 step 3).
+4. **Saves:** vanilla writes a lot object's logic through its proxy; a stranded record has none, so a save before page-in writes the
+   fresh-default object only after page-in, and nothing for a still-born lot (the lot layer of a born lot is the world file's, §51.4).
+   No mod data needed.
+5. **Census check:** a per-object script-state hash (persisted instance fields of the logic, order-free) in the round-trip census,
+   game 1 vanilla vs game 2 born after page-in. Not built.
+
+**Decision for Rodney:** the gain is at most ~40 objects in 3 worlds (doors, sculptures, one fish bowl) plus MF's 5 urns. Options:
+(a) build step 2 now (urn fix that works, small), keep a pin for the standalone classes of §64.3 (a lot holding one stays loaded:
+SS <= 25 lots, SU <= 6, SV <= 4); (b) build step 1 (native index capture) for the generic fix.
+
 ## 36. Re-cloud on demand (2026-12-04, design + RC1 core, static; NOT RUN)
 
 Rodney 2026-12-04 (memory `recloud-on-demand`, Atlas docs/071): a loaded lot can be paged back out under fog and page in on

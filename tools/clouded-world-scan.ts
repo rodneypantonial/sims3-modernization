@@ -322,7 +322,7 @@ export function hooksOf(h: Hierarchy, cls: string): string[] {
 }
 
 // ---- world --------------------------------------------------------------------------------------------------------
-export type LotRow = { world: string; lot: string; kind: string; venue: string; objects: number; born: 'yes' | 'no' | 'venue?'; reason: string; bornVenues: 'yes' | 'no'; reasonVenues: string; uncovered: Map<string, number>;
+export type LotRow = { world: string; lot: string; kind: string; venue: string; objects: number; born: 'yes' | 'no' | 'venue?'; reason: string; bornVenues: 'yes' | 'no'; reasonVenues: string; uncovered: Map<string, number>; classes?: string[];
   bornHooks?: 'yes' | 'no' | 'venue?'; reasonHooks?: string; disagree?: string[]; hull?: boolean; hbLot?: boolean; hookPins?: string[]; classPins?: string[]; occupied?: string };
 const VACATION = /^(China|Egypt|France).world$/i, FUTURE = /^(Oasis Landing|GPE8_Future).world$/i;
 export type Tuning = { commercial: string[]; residential: string[] };
@@ -358,6 +358,8 @@ export function scanWorld(file: string, product: Map<bigint, string>, h: Hierarc
     // CloudedCore.Decide order for the facts a file holds; Sims-on / refs / camera follow the occupied homes at a new game.
     // venues (lever 1): rule 14 off and VENUE_LIFT pins lifted, so the venue sub type no longer decides anything.
     // hp: the hook classifier's pins (gap E) in place of the class-list pins
+    // lost in the gaps/holders-* merges (0c766841f): the hook classifier's future-world pins, as why() adds them to the class pins
+    const extraPins = (): string[] => future && worldTypes ? [has('ICauseEffectSpawner') && !lever3b ? 'cause-effect spawner' : '', has('ITimeStatue') ? 'time statue' : ''].filter(Boolean) : [];
     const why = (venues: boolean, hp?: string[]) => {
       const pins = dropApt(kind, hp ? hp.filter(p => !(venues && VENUE_LIFT.has(p))) : [...new Set(cls.map(c => pinOf(h, c, wbKnown, spawnerQuiet, venues)).filter(Boolean))] as string[]);
       if (future && worldTypes) { if (has('ICauseEffectSpawner') && !lever3b) pins.push('cause-effect spawner'); if (has('ITimeStatue')) pins.push('time statue'); }
@@ -387,7 +389,7 @@ export function scanWorld(file: string, product: Map<bigint, string>, h: Hierarc
     }
     const uncovered = new Map<string, number>();
     if (born !== 'no') for (const c of cls) if (!covered(h, c, seen)) uncovered.set(c, (uncovered.get(c) ?? 0) + 1);
-    return { world: name, lot: '0x' + x.inst.toString(16).toUpperCase().padStart(16, '0'), kind, venue, objects: cls.length, born, reason, bornVenues, reasonVenues, uncovered, hull: has('Houseboat') && !hbLot, hbLot, classPins,
+    return { world: name, lot: '0x' + x.inst.toString(16).toUpperCase().padStart(16, '0'), kind, venue, objects: cls.length, classes: cls, born, reason, bornVenues, reasonVenues, uncovered, hull: has('Houseboat') && !hbLot, hbLot, classPins,
       ...(hpins ? { bornHooks: bornOf(why(false, hpins)), reasonHooks: why(false, hpins), disagree, hookPins: hpins } : {}) };
   });
   return HB.on ? unitCap(rows) : rows;
@@ -409,10 +411,23 @@ export function unitCap(rows: LotRow[]): LotRow[] {
 //  objects: classes of script records that reference a lot's Lot record and are game objects (rabbit holes, houseboats, gangways,
 //    vehicles live only in the stream, not in the lot object list) [verified: IP bookstore rabbit hole on a lot the file list shows
 //    as plain community lot, game pin 'rabbit hole'].
-export type Script = { occupied: Set<bigint>; objects: Map<bigint, string[]>; wb: boolean };
-async function scriptFacts(w: Buffer, atlas: string | null): Promise<Script | null> {
+//  standalone (docs/370 §64, --script-halves): GameObject records that no Sim, household, description or inventory reaches (household-owned
+//    objects ride with their Sims); their native twin is a lot object bound by stream index (LoadSaveManager.BindLoadedObject), so on a
+//    born lot the record is stranded and the page-in object starts from defaults.
+export type Script = { occupied: Set<bigint>; objects: Map<bigint, string[]>; wb: boolean; standalone: Map<string, number> };
+const OWNER = /\.(Sim|Household|SimDescription|SharedFridgeInventory|SharedFamilyInventory|Inventory)$/;
+const NOT_LOT_OBJECT = /\.(Lot|WorldLot|PlumbBob|\w+MetaObject|Ocean|WorldPondHelper)$/;
+export function standaloneRecords(s: { n: number; code: Uint8Array; refStart: Uint32Array; refs: Int32Array }, cls: (r: number) => string, isGameObject: (c: string) => boolean): Map<string, number> {
+  const owned = new Uint8Array(s.n), q: number[] = [];
+  for (let r = 0; r < s.n; r++) if (OWNER.test(cls(r))) { owned[r] = 1; q.push(r); }
+  for (let i = 0; i < q.length; i++) for (let k = s.refStart[q[i]]; k < s.refStart[q[i] + 1]; k++) { const t = s.refs[k]; if (!owned[t] && cls(t) !== 'Sims3.Gameplay.Core.Lot') { owned[t] = 1; q.push(t); } }
+  const out = new Map<string, number>();
+  for (let r = 0; r < s.n; r++) { const c = cls(r); if (s.code[r] === 16 && !owned[r] && !c.includes('+') && !NOT_LOT_OBJECT.test(c) && isGameObject(c)) out.set(c, (out.get(c) ?? 0) + 1); }
+  return out;
+}
+async function scriptFacts(w: Buffer, atlas: string | null, h?: Hierarchy): Promise<Script | null> {
   if (!atlas) return null;
-  const e = readIndex(w), o = e.find(x => x.type === T_OBJS), out: Script = { occupied: new Set(), objects: new Map(), wb: false };
+  const e = readIndex(w), o = e.find(x => x.type === T_OBJS), out: Script = { occupied: new Set(), objects: new Map(), wb: false, standalone: new Map() };
   if (!o) return out;
   const { parseStream, className } = await import(new URL('file:///' + join(atlas, 'tools/lot-census.ts').replaceAll('\\', '/')).href);
   const s = parseStream(unpack(w.subarray(o.offset, o.offset + o.fileSize), o)), ids = new Set(e.filter(x => x.type === T_LOT).map(x => x.inst));
@@ -427,6 +442,22 @@ async function scriptFacts(w: Buffer, atlas: string | null): Promise<Script | nu
       if (id !== undefined) { const l = out.objects.get(id) ?? []; l.push(c); out.objects.set(id, l); break; }
     }
   }
+  if (h) out.standalone = standaloneRecords(s, r => className(s, r), c => h.is(c, 'GameObject'));
+  return out;
+}
+
+// --script-halves (docs/370 §64): per world-file standalone script record class, records vs instances on all lots vs on lots the mark
+// would let be born (hook classifier when present). records == instances: every instance has saved script state, so the born count is
+// exact; otherwise the born count is an upper bound (which instance owns a record needs the native stream index, not decoded).
+export function scriptHalves(rows: LotRow[], standalone: Map<string, number>): string[] {
+  const out: string[] = []; let tot = 0, exact = true;
+  for (const [c, recs] of [...standalone].sort((x, y) => y[1] - x[1])) {
+    let all = 0, born = 0;
+    for (const r of rows) { const n = (r.classes ?? []).filter(x => x === c).length; all += n; if ((r.bornHooks ?? r.born) === 'yes') born += n; }
+    const b = Math.min(recs, born); tot += b; if (recs !== all && b) exact = false;
+    out.push(`${last(c)} records ${recs} instances ${all} on born lots ${born} -> affected ${b}${recs === all ? '' : ' (bound)'}`);
+  }
+  out.push(`TOTAL affected ${tot}${exact ? '' : ' (bound)'}`);
   return out;
 }
 
@@ -456,6 +487,23 @@ export function selfCheck() {
   assert.deepEqual(lotType(lotRec(32, [1, 0, 0, 0])), { type: 1, sub: -1 });            // v32 has none
   assert.deepEqual(lotType(lotRec(38, [46, 0, 0, 0, 0, 0])), null);                      // type word above 1: a chance string match, refused
   assert.equal(lotType(Buffer.alloc(80)), null);
+  // standalone script records: 0 Household -> 1 PhoneCell (owned) and -> 2 Lot -> 3 Door (a home Lot does not pass ownership on); 4 FishBowl alone;
+  // 5 nested class, 6 a non-GameObject, 7 Lot itself: never counted
+  {
+    const names = ['Sims3.Gameplay.CAS.Household', 'X.PhoneCell', 'Sims3.Gameplay.Core.Lot', 'X.Door', 'X.FishBowl', 'X.Door+Data', 'X.Data', 'Sims3.Gameplay.Core.Lot'];
+    const edges = [[1, 2], [], [3], [], [], [], [], []], refStart = new Uint32Array(names.length + 1);
+    edges.forEach((v, i) => { refStart[i + 1] = refStart[i] + v.length; });
+    const st = { n: names.length, code: new Uint8Array(names.length).fill(16), refStart, refs: Int32Array.from(edges.flat()) };
+    const m = standaloneRecords(st, r => names[r], c => c !== 'X.Data');
+    assert.deepEqual([...m].sort(), [['X.Door', 1], ['X.FishBowl', 1]]);
+    // mutation: a Sim owner also owns what it references
+    names[0] = 'Sims3.Gameplay.Actors.Sim'; assert.equal(standaloneRecords(st, r => names[r], () => true).has('X.PhoneCell'), false);
+    const row = (born: 'yes' | 'no', classes: string[]) => ({ born, classes }) as LotRow;
+    assert.deepEqual(scriptHalves([row('yes', ['X.Door', 'X.Door']), row('no', ['X.Door'])], new Map([['X.Door', 3]])),
+      ['Door records 3 instances 3 on born lots 2 -> affected 2', 'TOTAL affected 2']);
+    assert.deepEqual(scriptHalves([row('yes', ['X.Door', 'X.Door'])], new Map([['X.Door', 1]])),
+      ['Door records 1 instances 2 on born lots 2 -> affected 1 (bound)', 'TOTAL affected 1 (bound)']);
+  }
   // accented name: the string test is not ASCII only
   const acc = lotRec(38, [0, 2, 0, 0, 0, 0]); acc.write('è', 4 + 40 + 4 + 2, 'utf16le'); assert.deepEqual(lotType(acc), { type: 0, sub: 2 });
   // stub record (no string): type and sub 29 bytes before the end, version 43+ only
@@ -583,7 +631,7 @@ export function calibrate(rows: LotRow[], logs: string[], outFile?: string) {
 // ---- main ---------------------------------------------------------------------------------------------------------
 if (import.meta.main) {
   const { values: a } = parseArgs({ options: { 'self-check': { type: 'boolean' }, game: { type: 'string' }, decomp: { type: 'string' }, seen: { type: 'string' },
-    out: { type: 'string' }, houseboats: { type: 'boolean' }, worlds: { type: 'string' }, atlas: { type: 'string' }, logs: { type: 'string' }, 'cal-out': { type: 'string' }, 'hooks-out': { type: 'string' }, 'disagree-out': { type: 'string' }, ownables: { type: 'boolean' }, 'world-types': { type: 'boolean' }, lever3b: { type: 'boolean' }, desim: { type: 'boolean' }, apartments: { type: 'boolean' } } });
+    out: { type: 'string' }, houseboats: { type: 'boolean' }, worlds: { type: 'string' }, atlas: { type: 'string' }, logs: { type: 'string' }, 'cal-out': { type: 'string' }, 'hooks-out': { type: 'string' }, 'disagree-out': { type: 'string' }, ownables: { type: 'boolean' }, 'world-types': { type: 'boolean' }, lever3b: { type: 'boolean' }, desim: { type: 'boolean' }, apartments: { type: 'boolean' }, 'script-halves': { type: 'boolean' } } });
   if (a['self-check']) { selfCheck(); process.exit(0); }
   HB.on = !!a.houseboats; OWN.on = !!a.ownables; DS.desim = !!a.desim; DS.apt = !!a.apartments;
   if (DS.apt && !DS.desim) throw new Error('--apartments needs --desim');
@@ -601,12 +649,14 @@ if (import.meta.main) {
   console.log(`classes ${h.byFull.size}, products ${product.size}, worlds ${files.length}, seen ${seen.size}, atlas ${atlas ? 'yes' : 'no'} (${Date.now() - t0} ms)`);
   const rows: LotRow[] = [];
   const ht = hookTables(readFileSync(join(ROOT, 'mods/ts3fixes/src/CloudedCore.cs'), 'utf8'));
-  for (const f of files) rows.push(...scanWorld(f, product, h, seen, await scriptFacts(readFileSync(f), atlas), tn, ht, !!a['world-types'] || !!a.lever3b, !!a.lever3b, !!a.desim));
+  const halves = new Map<string, Map<string, number>>();
+  for (const f of files) { const sf = await scriptFacts(readFileSync(f), atlas, a['script-halves'] ? h : undefined); if (sf) halves.set(basename(f), sf.standalone); rows.push(...scanWorld(f, product, h, seen, sf, tn, ht, !!a['world-types'] || !!a.lever3b, !!a.lever3b, !!a.desim)); }
   if (a.logs) calibrate(rows, a.logs.split(','), a['cal-out']);
   const esc = (s: string) => /[",]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
   const csv = ['world,lot,kind,venue,objects,would_born,reason,would_born_hooks,reason_hooks,uncovered_classes,would_born_venues,reason_venues,hook_pins,class_pins,occupied'].concat(rows.map(r => [r.world, r.lot, r.kind, r.venue, r.objects, r.born, r.reason, r.bornHooks ?? '', r.reasonHooks ?? '',
     [...r.uncovered].sort((x, y) => y[1] - x[1]).map(([c, n]) => `${c.split('.').pop()}x${n}`).join(';'), r.bornVenues, r.reasonVenues, (r.hookPins ?? []).join(';'), (r.classPins ?? []).join(';'), r.occupied ?? ''].map(v => esc(String(v))).join(','))).join('\n') + '\n';
   if (a.out) writeFileSync(a.out, csv);
+  if (a['script-halves']) for (const [w, m] of halves) for (const l of scriptHalves(rows.filter(r => r.world === w), m)) console.log(`HALVES ${w} | ${l}`);
   // summary per world + ranked uncovered classes (lots, objects, flags)
   const agg = new Map<string, { lots: number; objs: number; worlds: Set<string> }>();
   const seenFam = new Set([...seen].map(c => h.bySimple.get(c)).filter(Boolean).map(c => family(h, c!.full)));
