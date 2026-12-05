@@ -155,7 +155,7 @@ namespace Ts3Fixes
             return c;
         }
 
-        static void RhReset() { sRhHeld.Clear(); sRhSince = 0; sCbProxyWhy.Clear(); sRhAnyOut = false; }
+        static void RhReset() { sRhHeld.Clear(); sRhSince = 0; sCbProxyWhy.Clear(); sRhAnyOut = false; RhqReset(); }
 
         // CbStep, once a frame: every held job is rebound once no rabbit-hole row is out and every page-in finished its replay
         static void RhTick()

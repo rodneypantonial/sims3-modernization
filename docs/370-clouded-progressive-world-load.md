@@ -1910,3 +1910,64 @@ zero-location careers [V]; work alarms need an instantiated Sim [V]; `RabbitHole
 `CareerLocation.Dispose` skips careers not in the manager [V]; re-cloud page-in keeps rabbit-hole object ids [I].
 Open: the hooks fire on the sim thread only (worker queries skip); a visit target found by `@type` / broad `GetObjects<GameObject>`
 does not page in (same as any clouded lot); NRaas StoryProgression's own job finder is not guarded.
+
+## 56. Deferred rabbit-hole queries (2026-12-05, `kCloudedRabbitHoleDeferredQuery`, static, built, not run)
+
+Rodney 2026-12-05: "Can't we just replace it with our own deferred implementation?" §55 (b) pages in every out rabbit-hole row
+the first time any reader queries a rabbit-hole type, so the gain may end at the first map tag or shopping test. Goal: a query
+pages in only what its caller uses, or nothing. Code: `CloudedRhQuery.cs`, `CloudedRhQueryCore.cs` (pure), hooks in
+`CloudedRabbitHoleLive.cs`; native skip-list records in `clouded.cpp`. Switch `kCloudedRabbitHoleDeferredQuery` (default off,
+needs `kCloudedRabbitHoleLive`). Source: one static pass over the decompiled Steam 1.67 script DLLs (not committed).
+
+### 56.1 Reader sites by what the caller uses [verified, static]
+
+Correction to §55.1: 26 helper call sites (`GetRabbitHolesOfType` H3 24 + `GetClosestRabbitHoleOfType` H4 2; `GetRandomRabbitHoleOfType`
+has no managed caller) and 69 direct global queries = **95 global sites** (not ~82), plus 34 per-lot queries that §55 does not hook.
+`Queries.CountObjects<T>()` goes through `SimIFace.Queries.CountObjects(Type)`, not `CountGlobalObjects`: §55 missed the 18 count
+sites (a count on a clouded rabbit-hole lot read low). Fixed here for both switch states (the count hook pages in with the deferred
+switch off, answers from records with it on).
+
+| class | sites | examples | deferred answer (built) |
+|---|---|---|---|
+| 1 count / exists | 23 | `CountObjects<ISchoolRabbitHole>` (aging), coupon checks, `GoShopping` / `GoToBookstore` / `TakeToHospital` tests, `WorldHasSchoolRabbitHole`, `TestCanBeScouted`, subway / hover-train `Length > 1` tests | 17 built: every `CountObjects` site (12 in this class) = loaded + records, no page-in (exact); 5 H3 "any?" tests (`GoShopping` ×2, `GoToBookstore`, `TakeToHospital`, `WorldHasSchoolRabbitHole`) = loaded matches, else one lot of that `RabbitHoleType` pages in. Not built (6): 3 `Length > 1` / `>= 2` tests, School graduation `Length == 0`, bar-brawl police `Length`, opportunity requirement (filters first): fail closed, type-narrowed |
+| 2 type / position / lot / name | 12 | map-tag picker (`LotCurrent`), protest schedule (`[0].LotCurrent`), opportunity lot targets, real-estate list, graduation alma mater name, rewards notice (`ObjectId`) | not built: the readers keep the object (`AddTag(rh)`, `FindProperty(rh)`), a stand-in would have to be a `RabbitHole`; fail closed, type-narrowed |
+| 3 pick one, use it | 53 | random by type ~25 (shopping, bookstore, theatre, police, mausoleum, rewards, field trip), closest ~10 (H4 hospital / hideout, science lab voucher, subway, hover train, **route station lookup**), first / type match ~9, type + lot 5 (job creation, opportunities), player picks in a store UI 3 | H4 (2 sites): the closest pick runs on loaded proxies + records, only the winner's lot pages in, then EA's body picks it (exact; a tie pages in). Not built: random picks (an exact uniform draw needs the caller's own list), the direct closest sites (no position reaches the engine-query hook): fail closed, type-narrowed |
+| 4 iterate all, touch each | 7 | `MapTagManager.Reset` (×2: map-tag rebuild on household switch / travel / load), `EnsureLawEnforcementWorkers` (new private-eye job), Stadium `StartNewGame`, 3 without a managed caller or dev-only | every row holding that type (exact needs them); runs per map-tag rebuild, rare otherwise [inferred] |
+
+Hot site [verified call, rate inferred]: `SimRoutingComponent.CheckAndUpdateRouteForStations` queries `IStation` on every route plan
+with subway / hover-train planning on, then picks the station closest to the route start and end. Fail-closed type narrowing pages in
+only the station lots (BP subway, Future hover train), not every rabbit-hole lot. A record pick there needs a hook on that method.
+
+**Type narrowing (all classes, built):** a query the table does not answer pages in only the out rows holding a rabbit hole of the
+queried type (and `RabbitHoleType` for H3 / H4): exact, since no other row adds to the result. Records unusable (old skip list, an out
+row without records, an unknown type key, any throw) = every out row, as §55.
+
+Sites still paging in (type-narrowed, records present): classes 2 + 4 = 19, class 3 without H4 = 51, class 1 not built = 6:
+**76 of 95**; page-in-all of every rabbit-hole row happens only with unusable records. Per-lot queries (34) read a clouded lot empty,
+as any clouded lot (§55.1, unchanged).
+
+### 56.2 Records and object ids
+
+The mark writes one record per rabbit hole of a proxy row into the skip list (native ops 7 / 8, `r <lot> v0..v7` lines; old readers
+skip them): object id, type key (FNV-1a of the full type name), `RabbitHoleType`, proxy position (EA's closest pick reads
+`RabbitHoleProxy.Position`). `CloudedNative.RhRec(i, what)` reads them back; native selftest covers the parse and the read.
+
+Object id: stable across clouded and paged [verified by construction]: the page-in loads the lot's object stream, and the stream create
+restores each object's saved id (`ObjectService_CreateFromStream 0x939B60` from `0xC70320`, `ReserveId 0x9399F0`: a non-zero id is used
+when no live object holds it, docs/51 V-613-1, V-613-3). The clouded lot has no live rabbit hole, so the id is free [inferred: no
+other object takes a world-file id meanwhile; `ReserveId` draws random ids for new objects]. The records key on lot id + object id;
+the stand-in mapping fallback (lot + type + position) is not needed.
+
+### 56.3 Built, queue, open
+
+Log: first call per site `cloudedborn: rhquery: class=N site=<type.method> pagein=N`; harness op `rhqstats` (per-class calls / page-ins,
+first 12 sites). Self-test `tools/selftest/rhquery` (core + hook shape, 8/8 mutants killed); native selftest `clouded-test.h` 'r' rows.
+Builds `ts3fixes.clouded-rhquery-1205` (switch on) and `ts3fixes.clouded-rhquery-off-1205` (same, deferred off), native
+`native.clouded-rhquery-1205` (records; needed for the on arm). Queue `clouded-rhquery-1205.json` (NOT ARMED; SV + BP, on / off arm;
+repros `clouded-rhquery-sv/bp` = rhlive steps + `rhqstats` after the 2-sim-day fast-forward and at the end; careers equal, household,
+`scriptErrorsMax 0` kept). The mark must be fresh (the repro's game 1 marks): an old skip list has no records and fails closed.
+Results for every caller equal vanilla (exact answers or a page-in before the vanilla body runs), so no scope rule is needed.
+Ledger candidates (ids at merge): count path is `CountObjects(Type)` [V]; 95 global + 34 per-lot sites [V]; route station lookup per
+route plan [V call, rate I]; page-in keeps rabbit-hole ids [V construction, I no reuse].
+Open: random picks (~25) need per-caller hooks that draw from the caller's list (`Sim.GoShopping.Run`, `GoToBookstore.Run`,
+`GoToTheatre.Run`, `RewardsManager`, police / mausoleum situations); the station lookup hook; class 2 readers keep the object (no stand-in).

@@ -35,6 +35,7 @@ namespace Ts3Fixes
         {
             Patch(typeof(Sims3.SimIFace.Queries), "GetObjects", new Type[] { typeof(Type) }, typeof(RhLiveQueryHook), "GetObjectsHook", "GetObjectsOrig");
             Patch(typeof(Sims3.SimIFace.Queries), "CountGlobalObjects", new Type[] { typeof(Type) }, typeof(RhLiveQueryHook), "CountHook", "CountOrig");
+            ApplyCloudedRhQuery();   // docs/370 sec. 56: CountObjects(Type) (also pages in with the deferred switch off) + the H3 / H4 helper hooks
             Patch(typeof(Career), "get_Locations", typeof(RhLiveLocHook), "LocHook", "LocOrig");
             Type gj = typeof(Career).Assembly.GetType("Sims3.Gameplay.StoryProgression.GetJob");
             Type ctx = gj == null ? null : gj.GetNestedType("SimSearchContext", BindingFlags.Public | BindingFlags.NonPublic);
@@ -164,9 +165,35 @@ namespace Ts3Fixes
 
         public static class RhLiveQueryHook
         {
-            public static Array GetObjectsHook(Type type) { RhQuery(type); return GetObjectsOrig(type); }
+            public static Array GetObjectsHook(Type type)
+            {
+                if (tRhqPass) return GetObjectsOrig(type);   // inside a sec. 56 helper hook: it paged what it needs
+                if (RhqOn() && sRhAnyOut && !sRhPaging && !OnWorker() && RhType(type))   // docs/370 sec. 56 (CloudedRhQuery.cs)
+                {
+                    string site; int cls;
+                    if (RhqObjects(type, out site, out cls)) return GetObjectsOrig(type);
+                    RhqNote(cls, site, RhqNarrow(type, RabbitHoleType.Any, "query " + type.Name));
+                    return GetObjectsOrig(type);
+                }
+                RhQuery(type); return GetObjectsOrig(type);
+            }
             public static Array GetObjectsOrig(Type type) { return null; }
-            public static uint CountHook(Type type) { RhQuery(type); return CountOrig(type); }
+            // SimIFace.Queries.CountObjects(Type): the path of Queries.CountObjects<T>() (18 rabbit-hole sites; sec. 56.1)
+            public static uint CountObjHook(Type type) { return RhCount(type, true); }
+            public static uint CountObjOrig(Type type) { return 0; }
+            public static uint CountHook(Type type) { return RhCount(type, false); }
+            static uint RhCount(Type type, bool obj)
+            {
+                if (RhqOn() && sRhAnyOut && !sRhPaging && !OnWorker() && RhType(type))   // docs/370 sec. 56: loaded + records, no page-in
+                {
+                    int extra = RhqCount(type);
+                    if (extra >= 0) return (obj ? CountObjOrig(type) : CountOrig(type)) + (uint)extra;
+                    RhqNote(CloudedRhQueryCore.kUnknown, "count " + type.Name + " (records)", RhqNarrow(type, RabbitHoleType.Any, "count " + type.Name));
+                    return obj ? CountObjOrig(type) : CountOrig(type);
+                }
+                if (!tRhqPass) RhQuery(type);
+                return obj ? CountObjOrig(type) : CountOrig(type);
+            }
             public static uint CountOrig(Type type) { return 0; }
         }
 

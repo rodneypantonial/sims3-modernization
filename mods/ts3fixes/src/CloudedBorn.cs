@@ -30,6 +30,7 @@ namespace Ts3Fixes
         [MethodImpl(MethodImplOptions.InternalCall)] public static extern int LotCount(uint lo, uint hi);
         [MethodImpl(MethodImplOptions.InternalCall)] public static extern void Log(string line);
         [MethodImpl(MethodImplOptions.InternalCall)] public static extern uint ListRow(uint lo, uint hi, int what);   // skip-list row (0 count, 1 census, 2 worth, 3 flags); ~0 = none
+        [MethodImpl(MethodImplOptions.InternalCall)] public static extern uint RhRec(int i, int what);   // docs/370 sec. 56: rabbit-hole record i (i < 0 = count; 0/1 lot, 2..9 v0..v7)
     }
 
     // cloudedborn (docs/370 P2 managed half; tuning kCloudedBorn, vacant homes later only with kCloudedVacant; both off).
@@ -259,6 +260,7 @@ namespace Ts3Fixes
                     if (CloudedNative.Mark(1, Lo(lot.LotId), Hi(lot.LotId), (uint)st.Count, st.Census, st.Worth, (vacant ? 2u : 0u) | wbFlag | (cloudIds != null ? CloudedCore.kFlagKeeps : 0u) | (pxRec != 0 ? CloudedReaderProxyCore.kFlagProxy | pxRec : 0u)) > 0)
                     {
                         added++;
+                        if ((pxRec & CloudedReaderProxyCore.kPxRabbitHole) != 0) RhRecMark(lot);   // docs/370 sec. 56 (CloudedRhQuery.cs)
                         if (cloudIds != null)
                         {
                             int ok = 0;
@@ -869,7 +871,8 @@ namespace Ts3Fixes
         public static string CloudedBornCheck(string op)
         {
             if (op == "careers" || op == "careers-base") return CbCareersCheck(op == "careers-base");
-            if (op == "rhlive" || op == "rhquery" || op == "rhjoblist" || op == "rhrecloud") return RhLiveCheck(op);   // docs/370 sec. 55 (CloudedRabbitHoleLive.cs)   // docs/370 sec. 52.5 (CloudedProxy.cs)
+            if (op == "rhlive" || op == "rhquery" || op == "rhjoblist" || op == "rhrecloud") return RhLiveCheck(op);
+            if (op == "rhqstats") return RhqStats();   // docs/370 sec. 56 (CloudedRhQuery.cs)   // docs/370 sec. 55 (CloudedRabbitHoleLive.cs)   // docs/370 sec. 52.5 (CloudedProxy.cs)
             int n = CbCount();
             if (n < 0) return "cloudedborn: REFUSED native born not live";
             if (op == "npcpick")

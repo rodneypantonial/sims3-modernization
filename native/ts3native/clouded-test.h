@@ -24,6 +24,17 @@ static void TestClouded() {
         assert(ClParseCloud(kt, strlen(kt), g_clCloud, 1) == 1);       // capped
         g_clCloudN = 0;
     }
+    // docs/370 sec. 56: 'r' rabbit-hole records: 9 fields or skipped; lot and cloud parsers ignore them; the IC reads by index
+    {
+        const char* rt = "0000000000000007 3 0 0 16\nr 0000000000000007 a1 0 3c 0 42c80000 0 43480000 0\r\nr 7 1 2\nr 0 1 2 3 4 5 6 7 8\nk 0000000000000007 a2\n";
+        ClLot rl[4];
+        assert(ClParseList(rt, strlen(rt), rl, 4) == 1 && ClParseCloud(rt, strlen(rt), g_clCloud, CL_CLOUD_MAX) == 1);
+        g_clRhN = ClParseRh(rt, strlen(rt), g_clRh, CL_RH_MAX);
+        assert(g_clRhN == 1 && g_clRh[0].lot == 7 && g_clRh[0].v[0] == 0xA1 && g_clRh[0].v[2] == 0x3C && g_clRh[0].v[6] == 0x43480000);
+        assert(ClRhRecImpl(-1, 0) == 1 && ClRhRecImpl(0, 0) == 7 && ClRhRecImpl(0, 1) == 0 && ClRhRecImpl(0, 2) == 0xA1 && ClRhRecImpl(0, 8) == 0x43480000);
+        assert(ClRhRecImpl(1, 2) == 0 && ClRhRecImpl(0, 10) == 0 && ClParseRh(rt, strlen(rt), g_clRh, 0) == 0);
+        g_clRhN = 0;
+    }
     static char buf[4096];
     static ClLot back[4];
     ClU64 gid, t, s, tm;
