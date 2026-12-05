@@ -2,13 +2,13 @@
 
 Branch `gaps/clouded-integ-1205` (worktree `.claude/worktrees/clouded-integ-1205`, game-copy junction made), base
 `gaps/e-classifier-1205` (c19749078). Goal: all clouded-load branches in one build and one collect-all queue. Not merged to
-master. Merges 1-9 and integration steps 10-17 done (see below); next agent continues at step 8 (Reconcile) of "Next".
+master. Merges 1-9 and integration steps 10-17 done (see below); steps 17-21 below done; next: "Next" at the end.
 
 ## Merged so far (each merge commit compiles: `node tools/setup/build-fixes.ts` rc 0; native built from merge 6 on)
 
 1. `gaps/f-desim-stub-1205` (bc8d42a55)
 2. `gaps/lever1-venues-1205` (559a67848): world scan joins the hook classifier (gap E) and the venue columns; `CbVenueReplay`
-   supersedes the old untagged recount; ledger rows I-660-69..V06 kept.
+   supersedes the old untagged recount; ledger rows I-660-69..74 kept.
 3. `gaps/lever2-houseboat-1205` (92da36b5b): mark = `Decide(f, vacantOn, VnOn())` then `HbMember`; live scan = HbLive for a unit
    member, else UdLive; `HbMember` now passes `VnOn()`.
 4. `gaps/lever3-worldtypes-1205` (178000b4b): its docs/51 ids clashed with gape3/desim ids and were renumbered
@@ -58,41 +58,46 @@ PASS (all mutants killed), unloaddesim, cloudedhouseboats, cloudedworldtypes PAS
 
 `agent-merge.cjs finish` does not apply (it needs the branch merged into master); run it per branch after the master merge.
 
+## Steps 17-21 (2026-12-05, this round)
+
+17. Layout (c5ee13ca9): docs/370 §55 table; flags bit 23 reserved for the re-cloud page row (`CL_PAGED` / `kFlagPaged`,
+    names as on `gaps/clouded-identity-1205`), ext bit 31 reserved for the tomb-keys row (`CL_EXT_TOMBKEYS` /
+    `CloudedCore.kExtTombKeys`, `gaps/lots-special-1205`); lever 3c cost now bits 8-30 (`kRowCostMax` 0x7FFFFF = 8,388,607
+    Simoleons; a dearer lot gets no record and stays refused, EA's path); `RowCost` masks. Overlap selftests: native
+    clouded-test.h + managed CloudedCensusTest (each word pairwise disjoint, covers 32 bits), cloudedworldtypes (cost read
+    ignores bit 31). The ext word exists and is used (houseboat unit, lever 3c bits). `kApiVersion` 19 = census check 19.
+18. Clean-ups (4771bcab2): EP-A holders §47 -> **§60** (§60.1, §60.2, "§60 B2/B3/B4"); docs/51 letter ids -> I-660-51..79
+    (A01..A06 = 51..56, B01..B10 = 57..66, L2a/b = 67/68, V01..V11 = 69..79); reversed id ranges fixed; 16 U+FFFD in
+    Fixes.cs -> §. Holder matrix + world scan regenerated (c3004c4d0).
+19. Builds: `ts3fixes.clouded-integ-1205` (all 11 clouded switches on, RecordSkip off, read back from the tuning),
+    `ts3agent.package.clouded-integ-1205` (cloudedcreatedetect in PatchHandlers), both in game-copy + builds.json (9ae60dbce).
+    Native: see "Native build" below.
+20. Matrix: docs/data/clouded-holders-matrix-integ-1205.md (born all levers 735 of 937; the tool now reads the reader-proxy
+    column + lever 2 unit lift). Scan needs `--atlas C:/Users/rodne/IdeaProjects/boundless-atlas` from a worktree.
+21. Queue `clouded-integ-1205.json` (3418553f8): 9 jobs, new repros clouded-integ-ap / -ss / -su. Dry-run: only
+    "asi missing" until the native build is staged. SU: the `travel_home` wait copies OL's `world_type` Base check;
+    look there first if SU hangs.
+
+## Native build
+
+The native selftest runs inside build.cmd; it may only run with no harness job (`node tools/harness/track.ts status`, line
+`job: -`). When idle:
+    cmd /c "C:\Users\rodne\IdeaProjects\sims-3-modernization\.claude\worktrees\clouded-integ-1205\native\ts3native\build.cmd" C:\Users\rodne\AppData\Local\Temp\native-integ
+then copy `ts3native.asi` to `game-copy/ts3native.asi.clouded-integ-1205`, `node tools/builds.ts add <it> --name
+native.clouded-integ-1205 --commit <head>`, `builds.ts check`, and rerun
+`node tools/harness/queue.ts tools/harness/queues/clouded-integ-1205.json --dry-run` (must be clean).
+
 ## Next (in order)
 
-6. **Done** (merges 10-16 above). Was: merge (epB, veh, reader-proxy, savesafe done above) `gaps/elapsed-catchup-1205`, `gaps/create-detector-1205`, `gaps/skip-nocreate-1205`, `gaps/holders-matrix-1205`,
-   `gaps/scan-decode-1205`. Cherry-pick (not merge: that branch is 77 behind) 5d6c7a4c3 and 35711136b from
-   `bugfix/rewind-smoke-flake-1205`, and only the born-line part of e34add8a0 (`gaps/f2-recloud-desim-1205`). From
-   `gaps/rh-roleskip-1205`: nothing left to take (reader-proxy brought all of it, keep included; see merge 8).
-   Helpers used (scratchpad, recreate if gone): a per-hunk resolver (ours/theirs/both/custom text), a repros.json union
-   (ours order, theirs-only ids inserted before the `sweep-*` block), a builds.json dedupe by name, a ledger hunk resolver
-   that renumbers clashing theirs ids and applies the map to theirs-side text.
-7. **Skip-list row flag layout: done** (commit "♻️ clouded: second row word ext, one flag layout (docs/370 §55)", the commit
-   that changed this line: `git log -1 --format=%h -- docs/handoff/clouded-integ-1205.md`). Layout, docs/370 §55:
-   - flags word: 0-3 native (FOREIGN 1, VACANT 2, REFILL 4, WBDATA 8; `CL_NATIVE_ONLY` unchanged), 4 KEEPS, 5 PROXY, 6-22 proxy
-     record (reserved masks `CL_PROXY_KINDS` 6-8, `CL_PROXY_WSTART` 9-15, `CL_PROXY_WEND` 16-22), 23 spare, 24-31 venue type
-     (`CL_VTYPE` / `kFlagVenueMask` 0xFF000000, `kFlagVenueShift` 24).
-   - ext word (`ClLot.ext`, 6th column, header `born-skip 2`, `born-skip 1` / 5 columns read ext = 0): 0-3 houseboat unit
-     (`kMaxUnits` 15, a 16th port stays loaded), 4-31 lever 3c as built (`kRowCwt` 0x10, `kRowPick` 0x20, `kRowNotEmpty` 0x40,
-     `kRowCeSpawner` 0x80, cost 8-31).
-   - `CloudedNative.MarkExt(lo, hi, ext)`; `Expect(lo, hi, 5)` / `ListRow(lo, hi, 5)` return ext (selector 4 stays the defer
-     bits). `CloudedCore.kApiVersion` 15 (CloudedCensusTest checks 15).
-   - At the reader-proxy merge: its `kStartShift 10` / `kEndShift 17` -> 9 / 16 and `CL_PROXY_REC` (bits 6-31) -> bits 6-22,
-     `CL_KEEPS` / `CL_PROXY` already defined here (drop its own definitions).
-   Checks: native build.cmd rc 0 with selftest `clouded: PASS`; build-fixes rc 0; cloudedcensus, cloudedhouseboats,
-   cloudedworldtypes selftests pass.
-8. Reconcile: (`kApiVersion` 15 and its CloudedCensusTest check agree since step 7)
-   docs/370 has two `## 47.` (lever 3c and EP-A holders) and more duplicates to come up to §54: renumber into one order and fix
-   references (docs, code comments, queues, PLAN, index); docs/51 letter ids (`I-660-67/b`, `I-660-69..V06`, `I-660-53`
-   and whatever epB/proxy add) to plain numbers; 13 `U+FFFD` characters in `mods/ts3fixes/src/*.cs` comments should be `§`;
-   regenerate `docs/data/clouded-world-scan-1205.csv`; swap-stack table recompute, and fix the savesafe save-hook row (it
-   yields on a normal save); docs/68 hook list, proven-fixes and switch lists; builds.json one row per build.
-9. Build `native.clouded-integ-1205` + `ts3fixes.clouded-integ-1205` with `--on kCloudedBorn,kCloudedVacant,kCloudedVenues,
-   kCloudedHouseboats,kCloudedWorldTypes,kCloudedDesimStub,kCloudedOwnables,kCloudedReaderProxy,kCloudedRabbitHoleHold,
-   kCloudedCatchUp,kCloudedCreateDetect` (RecordSkip off), read back, register, `builds.ts check`.
-10. Native selftest only when `node tools/harness/track.ts status` shows no job (poll, max 30 min); `node tools/selftest-all.ts`
-    0 FAIL; `tools/clouded-holders-matrix.ts` with every lever flag (per-world born count, holder families with lots held).
-11. Queue `tools/harness/queues/clouded-integ-1205.json`: collect-all, one job per world (SV, BP, IP, Moonlight Falls,
-    Twinbrook, Appaloosa Plains, Starlight Shores, Sims U, Oasis Landing via `travel_future`): new game, mark, fill, round
-    trip, save mid-fill + reload; reuse the soft steps of the gape3 / lever / epA / epB / proxy repros; dry-run + chain.ts
-    preflight; not armed.
+1. Native build (above) if not done this round; dry-run clean.
+2. Left over from the clean-ups: swap-stack table recompute in docs/370 (the savesafe save hook DOES yield on a normal
+   save: drop "no path to a yield" from its row); docs/68 hook list, proven-fixes and switch lists for the clouded switches
+   (incl. `cloudedcreatedetect`, `[Clouded] RecordSkip`); decide whether the per-object keep (`kCloudedKeepObjects`, §56)
+   stays.
+3. Later merges, not in this round: `gaps/savesafe-a-1205`, `gaps/rh-live-1205`, `gaps/rh-household-1205`;
+   `gaps/clouded-identity-1205` (includes the re-cloud line; its `CL_PAGED` / `kFlagPaged` take the reserved bit 23,
+   reason ids `kSelectedNear`..`kPendingRoutes` -> 20-23 then `kUntaggedVenue` 24, `kReasonCount` 25);
+   `gaps/lots-special-1205` (tomb-keys row -> ext bit 31 `kExtTombKeys`), `gaps/born-urn-1205`, `gaps/time-statue-1205`.
+   Their docs/51 ids from I-660-51 up clash with 51..79 here: renumber at merge (80+).
+4. Arm `clouded-integ-1205` only on Rodney's go (Bin state apex, ~10 h for 9 jobs incl. OL/SU travel).
+5. `agent-merge.cjs finish` per merged branch after the master merge.
