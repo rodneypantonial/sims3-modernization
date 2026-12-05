@@ -232,8 +232,52 @@ static class CloudedCensusTest
         return f;
     }
 
+    // docs/376 GC-1: behaviour classifier (clouded = away, §11) and the GenericLift switch of ClassifyHooks
+    static CloudedCore.Behaviour B(CloudedCore.BehaviourFacts f) { return CloudedCore.BehaviourOf(f); }
+    static void Generic()
+    {
+        CloudedCore.HookLevel cc = new CloudedCore.HookLevel("GalleryShopPedestal", false, 0, 1, false);
+        CloudedCore.GenericLift = false;
+        CloudedCore.HookResult h = C(new[] { cc, EA("GameObjectBase") });
+        Check(h.Pins && h.Key == "unknown scope GalleryShopPedestal" && !h.Foreign, "generic off: a non-catalogue OnStartup class pins (today)");
+        CloudedCore.GenericLift = true;
+        h = C(new[] { cc, EA("GameObjectBase") });
+        Check(!h.Pins && h.Foreign, "generic on: the unknown-scope pin is dropped and the object goes to BehaviourOf");
+        h = C(new[] { new CloudedCore.HookLevel("ModRabbitHole", false, 0, 1, false), EA("RabbitHole") });
+        Check(h.Pins && h.Hook == "H7" && h.Foreign, "generic on: identity rules still apply to a foreign class (rabbit hole pins)");
+        h = C(new[] { EAi("Lamp") });
+        Check(!h.Foreign, "generic on: a catalogue class is never foreign");
+        CloudedCore.GenericLift = false;
+
+        CloudedCore.BehaviourFacts f = new CloudedCore.BehaviourFacts();
+        Check(!B(f).Pins && B(f).Bucket == CloudedCore.kBhStatic, "no behaviour: STATIC, clouds");
+        Check(B(null).Pins && B(null).Bucket == CloudedCore.kBhUnreadable, "null facts fail closed");
+        f = new CloudedCore.BehaviourFacts(); f.Unreadable = true; f.Why = "timer target";
+        Check(B(f).Pins && B(f).Why == "unreadable timer target", "unreadable fails closed");
+        f = new CloudedCore.BehaviourFacts(); f.Household = true; f.Unreadable = true;
+        Check(B(f).Bucket == CloudedCore.kBhHousehold && B(f).Pins, "household first, always held");
+        f = new CloudedCore.BehaviourFacts(); f.Busy = true; f.AlarmsKnown = 1; f.CatchUpOn = true;
+        Check(B(f).Bucket == CloudedCore.kBhBusy && B(f).Pins, "busy before alarms");
+        f = new CloudedCore.BehaviourFacts(); f.Listeners = 2; Check(B(f).Bucket == CloudedCore.kBhListener && B(f).Pins, "listener pins");
+        f = new CloudedCore.BehaviourFacts(); f.WorldEvent = "sOnWorldQuitEventHandler"; Check(B(f).Bucket == CloudedCore.kBhListener && B(f).Pins, "world event pins");
+        f = new CloudedCore.BehaviourFacts(); f.TaskField = "mDealer"; Check(B(f).Bucket == CloudedCore.kBhTask && B(f).Pins, "task pins");
+        f = new CloudedCore.BehaviourFacts(); f.StaticRef = "Mod.Cache.sObjs";
+        Check(!B(f).Pins, "a static ref does not pin a born mark (the object never existed for the mod)");
+        f.Recloud = true; Check(B(f).Bucket == CloudedCore.kBhStaticRef && B(f).Pins, "a static ref pins a re-cloud");
+        f = new CloudedCore.BehaviourFacts(); f.AlarmsOut = 1; f.AlarmsKnown = 3; f.CatchUpOn = true;
+        Check(B(f).Bucket == CloudedCore.kBhTimedOut && B(f).Pins, "an alarm reaching outside pins even with catch-up alarms");
+        f = new CloudedCore.BehaviourFacts(); f.AlarmsLocal = 1; Check(B(f).Bucket == CloudedCore.kBhTimedLocal && B(f).Pins, "local alarm pins until GC-9");
+        f = new CloudedCore.BehaviourFacts(); f.AlarmsKnown = 1; f.CatchUpOn = true;
+        Check(B(f).Bucket == CloudedCore.kBhTimedKnown && !B(f).Pins, "catch-up alarm with catch-up on: clouds");
+        f.CatchUpOn = false; Check(B(f).Pins, "catch-up alarm with catch-up off: pins");
+        Check(CloudedCore.BehaviourLine("A.B", "Mod", B(f)) == "cloudedgeneric: type=A.B asm=Mod bucket=TIMED-KNOWN pin=catch-up off (1)", "behaviour line shape");
+        Check(CloudedCore.LotLocalEvent("OnHandToolMovementCallback") && CloudedCore.LotLocalEvent("sOnObjectPlacedInLotEventHandler"), "lot-local events");
+        Check(!CloudedCore.LotLocalEvent("sOnWorldLoadFinishedEventHandler") && !CloudedCore.LotLocalEvent("OnRoutingEventCallback") && !CloudedCore.LotLocalEvent(null), "world-wide events are not lot-local");
+    }
+
     static void Main()
     {
+        Generic();
         Check(CloudedCore.Decide(Clear()) == CloudedCore.kCloudable, "a clear community lot is cloudable");
         // docs/370 §27: replayed pins lift only under their condition; every other pin stays
         Check(CloudedCore.PinLifted("world builder data", true, false) && !CloudedCore.PinLifted("world builder data", false, true), "world builder data lifts only when HasData was seen");

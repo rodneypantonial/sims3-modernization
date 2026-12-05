@@ -234,6 +234,9 @@ namespace Ts3Fixes
         public static bool UrnLift;
         // docs/370 §63 (kCloudedFutureReplays, default off): set by cloudedborn's mark. Off: TubeElevator and HoloGraphicPlantObject pin.
         public static bool FutureReplaysLift;
+        // docs/376 GC-2 (kCloudedGenericClass, default off): set by cloudedborn's mark. On: a class level outside EA's catalogue
+        // no longer pins by its hooks (H3/H4/H5 "unknown scope"); the object is judged by BehaviourOf instead (HookResult.Foreign).
+        public static bool GenericLift;
         // docs/370 §63 (kCloudedSmallReplays, default off): DigitalFishTank / ClothingPedestal / MinorPetBirdLarge world-start fixups
         // are per object (own items, own outfits, own flight state); CbSmallReplay runs them at page-in. Off: they pin as before.
         public static bool SmallReplaysLift;
@@ -697,7 +700,7 @@ namespace Ts3Fixes
             public int Statics, Instance; public bool Cctor;   // declared world-start statics, hook overrides, static constructor
             public HookLevel(string name, bool known, int statics, int instance, bool cctor) { Name = name; Known = known; Statics = statics; Instance = instance; Cctor = cctor; }
         }
-        public sealed class HookResult { public int Rule, Mask; public string Hook, Key; public bool Pins; }   // Mask: bit per rule of every hook matched
+        public sealed class HookResult { public int Rule, Mask; public string Hook, Key; public bool Pins, Foreign; }   // Foreign: GenericLift dropped a non-catalogue hook pin; BehaviourOf decides   // Mask: bit per rule of every hook matched
         public static bool Has(HookResult h, int rule) { return h != null && (h.Mask & (1 << rule)) != 0; }
 
         // H3: object classes that declare a member of EA's PostWorldInitializers list (Steam 1.67, every pack; docs/370 §41.1).
@@ -745,9 +748,13 @@ namespace Ts3Fixes
             if (HasIface(ifaces, "IUrnstone") && !UrnLift) Add(m, kRulePin, "H7", "urnstone");   // §71.4: UrnLift decides per urn (BuMarkHold)
             if (HasIface(ifaces, "IHasWorldBuilderData")) Add(m, kRuleRp, "H2", kPinWorldBuilder);
             if (community && HasIface(ifaces, "IRoleGiver")) Add(m, kRulePin, "H7", "role giver");
+            bool foreign = false;
             foreach (HookLevel l in chain)
                 if (!l.Known && (l.Statics > 0 || l.Instance > 0 || l.Cctor))
+                {
+                    if (GenericLift) { foreign = true; continue; }   // docs/376 §3: behaviour, not assembly, decides
                     Add(m, kRulePin, l.Instance > 0 ? "H4" : l.Statics > 0 ? "H3" : "H5", "unknown scope " + l.Name);
+                }
             foreach (string n in kH1Rec) if (HasName(chain, n)) Add(m, kRuleRec, "H1", n);
             if (HasName(chain, "LotPond")) Add(m, kRuleEng, "H1", "LotPond");
             foreach (HookLevel l in chain)
@@ -766,7 +773,7 @@ namespace Ts3Fixes
             foreach (HookLevel l in chain) if (l.Known && l.Instance > 0) { Add(m, kRuleWF, "H4", l.Name); break; }
             int mask = 0;
             foreach (HookResult h in m) mask |= 1 << h.Rule;
-            foreach (HookResult h in m) h.Mask = mask;
+            foreach (HookResult h in m) { h.Mask = mask; h.Foreign = foreign; }
             foreach (HookResult h in m)
             {
                 if (h.Rule == kRulePin) h.Pins = !(lifts && ((aptUnit && AptUnitLifted(h.Key)) || SpecialLifted(h.Key)));
@@ -775,8 +782,57 @@ namespace Ts3Fixes
             }
             if (m.Count > 0) return m[0];
             HookResult none = new HookResult(); none.Rule = kRuleWF; none.Hook = "-"; none.Key = chain.Length > 0 ? chain[0].Name : "?"; none.Mask = 1 << kRuleWF;
+            none.Foreign = foreign;
             return none;
         }
+
+        // ---- docs/376 §3 + §11 (clouded = away): the behaviour classifier for an object of a non-catalogue class. Pure: the
+        // live collector (GC-2) fills the facts. First match wins; unknown facts fail closed (Unreadable = pin). Readers are no
+        // holders (§11.1: they get EA's not-there answer). Until GC-9 (alarm end or park) is built every alarm not on the
+        // catch-up list pins; Local only changes the logged reason.
+        public const int kBhHousehold = 0, kBhBusy = 1, kBhUnreadable = 2, kBhListener = 3, kBhTask = 4, kBhStaticRef = 5,
+            kBhTimedOut = 6, kBhTimedLocal = 7, kBhTimedKnown = 8, kBhStatic = 9;
+        static readonly string[] sBhNames = { "HOUSEHOLD", "BUSY", "UNREADABLE", "LISTENER", "TASK", "STATIC-REF", "TIMED-OUT", "TIMED-LOCAL", "TIMED-KNOWN", "STATIC" };
+        public static string BucketName(int b) { return b >= 0 && b < sBhNames.Length ? sBhNames[b] : "bucket " + b; }
+        public sealed class BehaviourFacts
+        {
+            public bool Household, Busy, Unreadable, Recloud, CatchUpOn;
+            public int Listeners, AlarmsKnown, AlarmsLocal, AlarmsOut;   // B3 listeners; B1/B2 alarms by callback kind
+            public string WorldEvent, TaskField, StaticRef, Why;          // first non-lot-local World event, task field, static field (re-cloud)
+        }
+        public sealed class Behaviour { public int Bucket; public bool Pins; public string Why; }
+        public static Behaviour BehaviourOf(BehaviourFacts f)
+        {
+            Behaviour b = new Behaviour();
+            if (f == null) return Bh(b, kBhUnreadable, true, "unreadable no facts");
+            if (f.Household) return Bh(b, kBhHousehold, true, "household");
+            if (f.Busy) return Bh(b, kBhBusy, true, "busy");
+            if (f.Unreadable) return Bh(b, kBhUnreadable, true, "unreadable " + (f.Why ?? "?"));
+            if (f.Listeners > 0) return Bh(b, kBhListener, true, "listeners " + f.Listeners);
+            if (f.WorldEvent != null) return Bh(b, kBhListener, true, "world event " + f.WorldEvent);
+            if (f.TaskField != null) return Bh(b, kBhTask, true, "task " + f.TaskField);
+            if (f.Recloud && f.StaticRef != null) return Bh(b, kBhStaticRef, true, "static " + f.StaticRef);
+            if (f.AlarmsOut > 0) return Bh(b, kBhTimedOut, true, "alarm reaches outside (" + f.AlarmsOut + ")");
+            if (f.AlarmsLocal > 0) return Bh(b, kBhTimedLocal, true, "alarm park not built (" + f.AlarmsLocal + ")");
+            if (f.AlarmsKnown > 0) return Bh(b, kBhTimedKnown, !f.CatchUpOn, f.CatchUpOn ? "catch-up" : "catch-up off (" + f.AlarmsKnown + ")");
+            return Bh(b, kBhStatic, false, "static");
+        }
+        static Behaviour Bh(Behaviour b, int bucket, bool pins, string why) { b.Bucket = bucket; b.Pins = pins; b.Why = why; return b; }
+        // logged once per foreign type and for every pinned object: cloudedgeneric: type=<T> asm=<A> bucket=<B>[ pin=<why>]
+        public static string BehaviourLine(string type, string asm, Behaviour b)
+        {
+            return "cloudedgeneric: type=" + type + " asm=" + asm + " bucket=" + BucketName(b.Bucket) + (b.Pins ? " pin=" + b.Why : "");
+        }
+
+        // docs/376 M3 (GC-3): World static events that fire only for a loaded lot being edited or objects placed on a loaded lot
+        // (build/buy hand tool, footprints, walls, lot edit zones). A subscriber to one of these is no holder while its lot is
+        // out; any other World event (world load/quit, routing, sound, destruction, lot add/remove) pins. [inferred I-670-12:
+        // placed-in-lot subscribers filter to their own lot, e.g. GalleryShopRegister]
+        static readonly string[] kLotLocalEvents = { "sOnObjectPlacedInLotEventHandler", "sOnObjectLotUpdateEventHandler", "sOnLotBoundsChangedEventHandler",
+            "sOnLotTypeChangedEventHandler", "OnPlaceObjectIntoInventoryCallback", "OnLotEditZonesChangedCallback", "OnFootprintChangedCallback",
+            "OnWallsChangedCallback", "OnBuildBuyFeedbackCallback", "OnHideAllBuildBuyFeedbackCallback", "OnUndoRedoStateChangeCallback",
+            "OnEyedropperPickCallback", "OnLotLevelInfoChangeCallback" };
+        public static bool LotLocalEvent(string field) { return field != null && (field.StartsWith("OnHandTool") || Array.IndexOf(kLotLocalEvents, field) >= 0); }
         static void Add(List<HookResult> m, int rule, string hook, string key) { HookResult h = new HookResult(); h.Rule = rule; h.Hook = hook; h.Key = key; m.Add(h); }
 
         // the line a type logs once: cloudedhooks: type=<T> hook=<H> rule=<R>
