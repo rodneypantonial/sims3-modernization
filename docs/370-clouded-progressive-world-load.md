@@ -1434,3 +1434,69 @@ The scan now reads the classifier's tables from `CloudedCore.cs` and reports `ho
 class lists vs 32 hooks (6 lots with `TreasureChestEP10`). Before gape2 (gape's H3 table) lots that flipped to not born held `Phone` (44, overlapping),
 `BandInstrument` 7, `UberBoxPedestal` 2, `PostBoxJobBoard` 2. Remaining offline disagreements: `TreasureChestEP10` (6 IP lots),
 `SculptingStation`, `SlidingBookcase` (no born change). Queue `clouded-all-gape2-1205` (copy of gape; requires the deferral OK line).
+
+## 49. Root creation detector: every creator that puts an object on a clouded lot (2026-12-05, static + built, not run)
+
+Branch `gaps/create-detector-1205` (from `gaps/e-classifier-1205`). Switch `cloudedcreatedetect` (tuning `kCloudedCreateDetect`,
+default off, needs `cloudedborn` and native `[Clouded] Born=1`). Detector only: it never destroys, moves or defers an object.
+Goal: an unknown creator (store content, CC, an unknown pack, native code) cannot silently put an object on a clouded lot; the
+lot is paged in (fail-closed) and the `(class, creator)` pair goes to a sidecar the classifier (§41) and the world scan (§41.10)
+can turn into rules.
+
+### 49.1 Choke points and coverage
+- **Managed [verified, decompiled 1.67, V-660-27]:** every script create ends in `Sims3.SimIFace.Simulator.CreateObject(ResourceKey,
+  Hashtable, ObjectInitParameters)`. Its 1- and 2-argument overloads call it; its only body call is the private `ISimulator` field
+  (ScriptCore's `Simulator_CreateObjectImpl`, the only native create entry in ScriptCore besides the clone below). Callers: SimIFace 1
+  (the overloads), Sims3GameplaySystems 4 (the three `GlobalFunctions` create bodies, which carry `CreateObject*` /
+  `CreateObjectOutOfWorld` and their 1,176 call sites, and `CASLogic`'s preview Sim), UI 1 (`BuyController`, buy-mode placement);
+  0 direct calls in GameplayObjects, StoreObjects or Metadata. The second managed entry is `Sims3.SimIFace.Objects.Clone(ObjectGuid)`
+  (ScriptCore `Objects_Clone`): no EA caller, CC may call it. `ThumbnailManager.CloneObject` makes thumbnail-scene objects, not
+  world objects, and is left out. `LoadSaveManager.StaticCreateObjectGroup` is the object-from-record path of a layer or save load: on
+  a born lot it does not run (the native skip), and on a page-in it is our own op. A mod reaching the private field by reflection is
+  the one managed path not covered; the lot vector check below catches its objects.
+- **Native [verified for the sites, inferred for the vector, I-660-37]:** the layer load (object-from-record) is skipped on born
+  lots by `ClThunk` and runs only in our page-in. The helper creator `0x76D190` has 5 callers (V-660-11); gape2's 9 gated call
+  sites defer 3 of them on born lots (§41.7). The ungated ones are `0xB229A0` (stairs) and `0xB66910` (`LotPond`, ENG, kept),
+  plus any native create we never catalogued. All of them, and every managed create too, end with the object in the lot's own
+  object vector (`lot +0x14/+0x18`, `CloudedNative.LotCount`), so the **lot vector check** is the root choke point for every
+  creator: once a second each born lot's native count is compared with the last look. A rise with new script objects reports
+  them (`path=vector`, creator unknown); a rise with none and no Sim on the lot reports `class=native-only creator=native
+  path=native`; a rise explained by a Sim walking on is not reported (the must-load scan pages that lot in). No native detour of
+  `0x76D190` was added: it would add a return address to the native lines, but its lot argument layout is not read yet and the
+  vector check already catches its objects (next step if the run shows `native-only` lines).
+- **Own ops excluded (scope flag `sCdOwn`):** `CbPageIn` (native page-in, its script init and `CbClearEnsure`), `CbRunChecks`
+  (EnsureLotObjects, the §27 replay, arch twins, the wbd sweep) and the harness spawn (`CloudedBornCheck("spawn")`). Objects
+  created inside the scope are remembered so the vector check skips them too.
+
+### 49.2 Behaviour
+1. Swaps (tuning-gated, `ApplyTuned`, `tuned: cloudedcreatedetect on: Simulator.CreateObject|Objects.Clone patched`): after the
+   original body, while born lots exist and the call is not ours, the guid and its creator (first stack frame below the plumbing:
+   `Simulator`, `Objects`, `GlobalFunctions`, `Ts3Fixes.*`; `CloudedCore.CreatorOf`) go to a pending list (cap 4096).
+2. Once a frame (`CbStep`, sim thread, at most 64 pending per frame): an object in the world is judged by its `LotCurrent`
+   (`CloudedCore.CreateVerdict`): on a clouded (born, not paging in) lot = hit; other lot or no lot = clear; destroyed = drop;
+   not placed after 600 frames (inventory, out of world) = drop (counted). The lot id is checked against the born set (a lookup
+   rebuilt when the native count changes).
+3. A hit logs `clouded-create: lot=0x.. class=.. creator=.. path=managed|vector|native phase=load|play` for the first 3 per
+   `(class, creator, path)`, then counts; sends each new pair once per session to native `CloudedNative.Seen`, which appends it
+   to `lw\clouded\clouded-create-seen.txt` (deduplicated across sessions, 256 KB cap; never in a save); and queues the lot for a
+   page-in, one per frame in the must-load section of `CbStep` (live mode, before the background fill). The created object stays
+   where its creator put it, now on a loaded lot.
+4. Summary `clouded-create: summary when=world-load-end|10min|quit total= keys= lots= pageins= pending= dropped= top=`.
+5. Household: born lots are never household (the mark refuses them; `household-born` stays forbidden); the detector changes no
+   Sim and no object, only the order lots load in. With born lots gone it does nothing but one native count per create.
+
+### 49.3 Cost per call [inferred, I-660-38]
+Off: one swapped frame per create plus one bool. On, no born lot left: plus one native call (`Count`). On with born lots: one
+stack walk (`StackTrace(2)`, up to 14 frames) per create, one guid-to-object lookup and one dictionary lookup per placed object,
+one native count per born lot a second. The background fill normally empties the born set within minutes of live play, so the
+stack walk is limited to the load and the held-fill window. Not measured (no timing run: the switch is a diagnostic).
+
+### 49.4 Build, tests, queue
+Self-tests: cloudedcensus +20 cases (`CreateVerdict`, `VectorVerdict`, `CreatorOf`, `FirstN`, line formats), a source check of the
+own-op scope and step wiring in `CloudedBorn.cs`, 4 new mutants (own op reported, Sim walk-on as native, plumbing as creator,
+unplaced never dropped), all killed; the stale gape2 mutant anchor (`BakeSaleTable` moved to WF in §41.8) now uses
+`BarProfessional`. Native: `ClFileLine` (ledger append shared), `ClSeenLine` + selftest. Builds `native.clouded-createdetect-1205`
+and `ts3fixes.clouded-createdetect-1205` (`--on kCloudedBorn,kCloudedVacant,kCloudedCreateDetect`). Queue
+`clouded-createdetect-1205` (SV, BP, IP; repros `clouded-createdetect-sv|bp|ip`: game 1 marks, game 2 loads born with the fill held,
+20 min at speed 3, quit): DIAGNOSTIC, the soft gate is the three summary lines, every `clouded-create` line is data; census
+`differs` after a detector page-in is expected (the object sits beside the layer) and not forbidden. NOT RUN.

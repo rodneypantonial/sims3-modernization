@@ -37,6 +37,14 @@ const hasData = hook.indexOf('WorldBuilderData.HasData'), orig = hook.indexOf('W
 if (!loaded || /CbMark\(\)/.test(loaded) || !/sCbMarkPending = /.test(loaded)) { console.log('FAIL the mark runs from CbWorldLoaded (before StartupComplete)'); process.exit(1); }
 if (!(hasData >= 0 && hasData < orig && orig < mark)) { console.log('FAIL WbCompleteHook order: HasData, EA body, then the mark'); process.exit(1); }
 console.log('mark timing ok (after StartupComplete)');
+// docs/370 §49: the create detector's own-op scope covers the page-in, the replay checks and the harness spawn; its page-in runs in the must-load section
+const pageIn = body('static bool CbPageIn('), step = body('static void CbStep(');
+const ownIn = pageIn.indexOf('sCdOwn++;'), callIn = pageIn.indexOf('CloudedNative.PageIn('), ownOut = pageIn.indexOf('finally { sCdOwn--;');
+if (!(ownIn >= 0 && ownIn < callIn && callIn < ownOut) || !step.includes('sCdOwn++; try { CbRunChecks(); } finally { sCdOwn--;')
+  || !born.includes('sCdOwn++; try { return CbForceSpawn(); } finally { sCdOwn--;') || !step.includes('CdStep();') || !step.includes('if (CdPageOne()) return;')) {
+  console.log('FAIL create detector: own-op scope or step wiring missing in CloudedBorn.cs'); process.exit(1);
+}
+console.log('create detector wiring ok');
 
 // docs/370 §30: CbRunChecks waits (CheckAfterReplay) after the replay until the lot's destroyed world-builder data objects left
 // it, before CbFinish (rerun3: `diff extra WorldBuilderDataObject` on every check at passes=6).
@@ -97,10 +105,14 @@ import { writeFileSync } from 'node:fs';
 const core = readFileSync(join(ROOT, 'mods', 'ts3fixes', 'src', 'CloudedCore.cs'), 'utf8');
 const mutants: [string, string, string][] = [
   ['CC override no longer pins', 'if (!l.Known && (l.Statics > 0 || l.Instance > 0 || l.Cctor))', 'if (false)'],
-  ['unknown H3 default not PIN', 'H3(kRulePin, "BakeSaleTable"', 'H3(kRuleWhole, "BakeSaleTable"'],
+  ['unknown H3 default not PIN', 'H3(kRulePin, "BarProfessional"', 'H3(kRuleWhole, "BarProfessional"'],
   ['RP always lifted', 'h.Pins = !(lifts && PinLifted(h.Key, wbKnown, spawnerQuiet));', 'h.Pins = false;'],
   ['Platform not REC', '{ "Stairs", "Pool", "Platform" }', '{ "Stairs", "Pool" }'],
   ['drop keeps unrecorded copies', 'Array.IndexOf(recordIds, layerIds[i]) < 0', 'Array.IndexOf(recordIds, layerIds[i]) >= 0'],
+  ['create: own op reported', 'if (!alive || own) return kCdDrop;', 'if (!alive) return kCdDrop;'],
+  ['create: Sim walk-on read as native create', 'return simsOn > 0 ? 0 : 2;', 'return 2;'],
+  ['create: plumbing frame named as creator', 'if (!plumbing) return Tok(', 'if (true) return Tok('],
+  ['create: unplaced object never dropped', 'return age >= maxAge ? kCdDrop : kCdWait;', 'return kCdWait;'],
   ['kept spawn off-query counted', 'native - rand - keptSeen - keptOff -', 'native - rand - keptSeen -'],
 ];
 let killed = 0;

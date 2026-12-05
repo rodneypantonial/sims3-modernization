@@ -61,6 +61,35 @@ static class CloudedCensusTest
         Check(CloudedCore.CountNow(28, 0, 0, 1, 1, 26) == 26, "hidden object plus off-query kept spawn");
     }
 
+    // docs/370 sec. 49: root creation detector
+    static void CreateDetect()
+    {
+        int max = 600;
+        Check(CloudedCore.CreateVerdict(true, false, true, 0x42, true, 1, max) == CloudedCore.kCdHit, "create: placed on a clouded lot = hit");
+        Check(CloudedCore.CreateVerdict(true, true, true, 0x42, true, 1, max) == CloudedCore.kCdDrop, "create: our own page-in / replay / spawn op never reports");
+        Check(CloudedCore.CreateVerdict(true, false, true, 0x42, false, 1, max) == CloudedCore.kCdClear, "create: loaded lot = clear");
+        Check(CloudedCore.CreateVerdict(true, false, true, 0, true, 1, max) == CloudedCore.kCdClear, "create: not on a lot = clear");
+        Check(CloudedCore.CreateVerdict(true, false, false, 0, false, 5, max) == CloudedCore.kCdWait, "create: not placed yet = wait");
+        Check(CloudedCore.CreateVerdict(true, false, false, 0, false, max, max) == CloudedCore.kCdDrop, "create: never placed by maxAge = drop");
+        Check(CloudedCore.CreateVerdict(false, false, true, 0x42, true, 1, max) == CloudedCore.kCdDrop, "create: destroyed = drop");
+        Check(CloudedCore.VectorVerdict(-1, 9, 3, 0) == 0, "vector: first look is the baseline");
+        Check(CloudedCore.VectorVerdict(5, 5, 0, 0) == 0 && CloudedCore.VectorVerdict(5, 4, 0, 0) == 0, "vector: same or lower count = nothing");
+        Check(CloudedCore.VectorVerdict(5, 6, 1, 0) == 1 && CloudedCore.VectorVerdict(5, 6, 1, 2) == 1, "vector: new script objects reported (Sims or not)");
+        Check(CloudedCore.VectorVerdict(5, 6, 0, 0) == 2, "vector: a rise with no script object and no Sim = native-only create");
+        Check(CloudedCore.VectorVerdict(5, 6, 0, 1) == 0, "vector: a rise explained by a Sim walking on is not a create");
+        string[] ty = { "Ts3Fixes.Fixes+CdHooks", "Sims3.SimIFace.Simulator", "Sims3.Gameplay.GlobalFunctions", "Sims3.Gameplay.Objects.Spawners.WeatherStone", "X" };
+        string[] me = { "CreateHook", "CreateObject", "CreateObjectOutOfWorld", "TrySpawn", "Y" };
+        Check(CloudedCore.CreatorOf(ty, me) == "Sims3.Gameplay.Objects.Spawners.WeatherStone.TrySpawn", "creator: first frame below the plumbing");
+        Check(CloudedCore.CreatorOf(new[] { "Sims3.SimIFace.Objects", null }, new[] { "Clone", null }) == "unknown", "creator: only plumbing = unknown");
+        Check(CloudedCore.CreatorOf(new[] { "Sims3.SimIFace.SimulatorX" }, new[] { "M" }) == "Sims3.SimIFace.SimulatorX.M", "creator: plumbing matched by whole type name");
+        Check(CloudedCore.CreatorOf(new[] { "NRaas.Mod Thing" }, new[] { "Make" }) == "NRaas.Mod_Thing.Make", "creator: one token");
+        Dictionary<string, int> d = new Dictionary<string, int>();
+        Check(CloudedCore.FirstN(d, "k", 2) && CloudedCore.FirstN(d, "k", 2) && !CloudedCore.FirstN(d, "k", 2) && d["k"] == 3, "light logging: first N lines, every sighting counted");
+        Check(CloudedCore.CreateKey("Stairs", "unknown", "vector") == "Stairs unknown vector", "seen key: three tokens");
+        Check(CloudedCore.CreateLine(0x1Aul, "WeatherStone", "A.B", "managed", "play") == "clouded-create: lot=0x000000000000001A class=WeatherStone creator=A.B path=managed phase=play", "create line keys");
+        Check(CloudedCore.CreateSummary("10min", 4, 2, 1, 1, 0, 3, "a x3").StartsWith("clouded-create: summary when=10min total=4 keys=2 lots=1 pageins=1 pending=0 dropped=3 top=a x3"), "summary line keys");
+    }
+
     static void Main()
     {
         Check(CloudedCore.Decide(Clear()) == CloudedCore.kCloudable, "a clear community lot is cloudable");
@@ -165,7 +194,7 @@ static class CloudedCensusTest
         Check(CloudedCore.ReloadPlan(100, 7, 100, 8, true) == CloudedCore.kPlanRefill, "plan time changed");
         Check(CloudedCore.ReloadPlan(0, 0, 0, 0, true) == CloudedCore.kPlanRefill, "plan unknown facts refill");
         Check(CloudedCore.ReloadPlan(100, 7, 100, 7, false) == CloudedCore.kPlanGone, "plan lot gone");
-        Check(CloudedCore.kApiVersion == 10, "api version 10");
+        Check(CloudedCore.kApiVersion == 11, "api version 11");
         // §31: architecture objects (Stairs, Pool) made before the page-in pair with the layer copy of the same class at the same spot
         {
             string St = "Sims3.Gameplay.Core.Stairs", Po = "Sims3.Gameplay.Pools.Pool";
@@ -295,6 +324,7 @@ static class CloudedCensusTest
         Check(CloudedCore.TopTokens(new Dictionary<string, int>(), 5) == "none", "no diff classes: none");
         Check(CloudedCore.Summary("IslaParadiso", 24, 22, 2, 0, 1, 2, 0, 3, "+Stairs@L1 x2") == "clouded summary: world=IslaParadiso lots=24 equal=22 differs=2 pending=0 kept=1 hidden=2 twins=0 unpaired=3 classes=+Stairs@L1 x2", "summary line keys");
         Hooks();
+        CreateDetect();
         Console.WriteLine(sFails == 0 ? "cloudedcensus selftest: PASS" : "cloudedcensus selftest: " + sFails + " FAIL");
         Environment.Exit(sFails == 0 ? 0 : 1);
     }
