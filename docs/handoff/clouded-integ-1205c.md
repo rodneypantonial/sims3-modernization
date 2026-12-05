@@ -108,3 +108,9 @@ and manifest-written stays hollow; the save-flush and `bornscript: save page-in 
   §85: the round trip counts as held only the inventory items in the lot's own vector (0x6C11001FE4606BD0 278/230 fixed). New diag
   lines: `cloudedborn: oow lot=` (toys on 0x6C11001B51A4D8B0) and `cloudedborn: recloud reload-in lot=` (0x6C11001AFEEEF710,
   earlier lost to the overflow bucket), `rcrow` on the differs line. Two lots are still expected to differ until classified.
+
+## c1205c12 (2026-12-06, after the c1205c11 smoke FAIL at step 27 roundtrip, differs 1)
+- `ts3fixes.clouded-integ-1205c12` (`--tag clouded-integ-1205c12 --name ts3fixes-c1205c12`, same 41 kClouded* as c1205c11, tuning
+  diff 0) from c3e00b4e0. docs/370 §87: the save round trip leaves out an object (same id) placed at one end and Sim-held at the
+  other (0x6C11001ADE9027C0 NPC TrashPile, 284/284). queue clouded-integ-1205c11.json repinned (25 jobs; dry-run preflight ok).
+  Look for `cloudedborn: roundtrip simheld lot=` or, if it still differs, `simheld r/s` on the roundtrip-diff line.
