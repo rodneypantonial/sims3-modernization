@@ -32,7 +32,15 @@ must(/new RabbitHoleMapTag\(null, m\.Actor\)/.test(m) && /if \(m\.AddTag\(t\) !=
 must(!/class \w+ : (Rabbit\w*)?MapTag\b/.test(m), 'no new MapTag subclass');
 // unknown access: Target pages in first, then EA's field
 must(/if \(r != null\) MtNeed\(t, r, "target"\);\s*return TargetOrig\(t\);/.test(m), 'Target: page-in before the read');
-must(/ok = CbPageIn\(r\.Lot, "maptag " \+ what\);/.test(m) && /if \(ok\) MtReattachLot\(r\.Lot\);/.test(m), 'page-in then reattach');
+must(/while \(!ok && CloudedMapTagCore\.RetryPageIn\(tries\)\) \{ tries\+\+; ok = CbPageIn\(r\.Lot, "maptag " \+ what\); \}/.test(m) && /MtReattachLot\(r\.Lot, ok\);/.test(m), 'bounded page-in retries, then reattach');
+must(/if \(CloudedMapTagCore\.PinAfter\(tries, ok\) && !sMtPinned\.ContainsKey\(r\.Lot\)\)/.test(m) && /if \(sMtPinned\.ContainsKey\(lot\.LotId\)\) return "map tag page-in failed/.test(m), 'failed page-in pins the lot (re-cloud refused)');
+must(/if \(!same && !lotIn\) return false;/.test(m), 'no dangling verdict on a lot that did not come in');
+// worker thread: no page-in, the autshadow pass aborts (the sim thread reruns it)
+must(/if \(OnWorker\(\)\) \{ sMtWorker\+\+; AutShadowNative\.Abort\(kReasonOther\); return; \}/.test(m), 'worker read aborts the pass');
+// save: sweep, clouded tags leave the owner's list for the write, back in finally
+must(/Patch\(typeof\(OptionsModel\), "SaveGameSynchronous"/.test(m) && /MtSweep\(\);\s*List<MapTag> off/.test(m) && /finally \{ try \{ MtSaveEnd\(off\); \}/.test(m), 'save hook: sweep, out of the write, restored');
+// tag height: EA's draw point (box top centre) recorded at page-out
+must(/r\.Tag = MtVanillaPos\(o\);/.test(m) && /c\.y \+= \(hi\.y - lo\.y\) \* 0\.5f;/.test(m), 'vanilla tag position recorded');
 must(/"maptag: unknown caller " : "maptag: needs object "\) \+ "asm=" \+ MtAsm \+ " site=" \+ site \+ " pagein lot="/.test(m), 'log line per site');
 // known readers: per-caller flags, no stack read
 must(/if \(sMtReset != null && type == typeof\(RabbitHole\) && MtResetQuery\(\)\)/.test(live), 'Reset query answered by flag');
@@ -59,6 +67,10 @@ const mutants: [string, string, string][] = [
   ['page-out never refuses', 'return otherTags > 0 ?', 'return otherTags > 99 ?'],
   ['mods known', 'site.StartsWith("Sims3.Gameplay.MapTags.") || site.StartsWith("Sims3.UI.")', 'true'],
   ['log every time', 'return n == 0;', 'return true;'],
+  ['unbounded retries', 'return triesSoFar < kPageInTries;', 'return true;'],
+  ['no retry', 'return triesSoFar < kPageInTries;', 'return triesSoFar < 1;'],
+  ['no pin after a retry', 'return tries > 1 || !ok;', 'return !ok;'],
+  ['no pin after failure', 'return tries > 1 || !ok;', 'return tries > 1;'],
 ];
 let killed = 0;
 for (const [name, from, to] of mutants) {

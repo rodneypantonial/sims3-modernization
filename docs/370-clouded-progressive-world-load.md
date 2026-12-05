@@ -2088,11 +2088,19 @@ Source: one static pass over the decompiled Steam 1.67 script DLLs and UI.dll (n
 | icons | the prototype's `RabbitHoleMapTagIconKey` / `AdditionalRabbitHoleMapTagIconKeys` | |
 | `HoverText` (catalog name, per object), `Hours` (sale state), `ClickedOn`, every other `Target` read (mods, unlisted EA code, casts) | | yes: hover, click and unknown callers |
 
-### 62.3 Mod readers (local NRaas copies, read only)
-Not checked here: no grep of the local NRaas sources was run in this pass (next agent: grep `MapTag` / `MapTagManager` / `.Target`
-in the NRaas copies and list the accesses). Whatever they read, an access to `Target` pages in and returns the real object; an
-access to the served getters gets EA's values from the record. Unknown callers log once:
-`maptag: unknown caller asm=<assembly> site=<type.method> pagein lot=<id>` (EA map-tag / UI sites log as `maptag: needs object`).
+### 62.3 Mod readers (local NRaas copies and the other mod sources in game-copy, read only; 2026-12-05 grep)
+Both NRaas trees hold the same 193 files that name `MapTag` (hash-equal); no other local mod source touches map tags.
+| mod | what it reads or does | rabbit-hole / shell tag? | runs from | served or paged in |
+|---|---|---|---|---|
+| Tagger (MapTagHelper, Tagger) | `GetCurrentMapTags` over all tags; for `TagType == Venue`: `LotId`, `Owner`, `RemoveTag(ObjectGuid)`, `AddTag`; never `Target` | shell tags (EA's `ShellMapTag` is type Venue); rabbit-hole tags filtered out by type | UI events (live mode, selection, map refresh) | `TagType`, `ObjectGuid`, `Owner` served; shell tags of clouded lots do not exist yet (§62.7) |
+| Tagger (TrackedSim) | `HasTag(sim.RabbitHoleCurrent)`; `PreyMapTag.Target` (a Sim) | existence check only | UI | `HasTag` keys by the object id = the record id |
+| ErrorTrap (DereferenceMapTag, DerefMapTag) | dereference pass: `GetCurrentMapTags` as keys, `OnRemovedFromManager`, writes `mTargetObject = null` on a tag whose target is a destroyed object | all tags | its cleanup pass | a clouded tag holds no object, so the pass has nothing to clear on it; a reattached tag holds the live object |
+| Traffic, Mover, StoryProgression, Common (DreamCatcher) | own tag types, `ResetMapTagManager` / `ActiveMapTagManager.Reset()` | Reset: all tags | tasks, UI | Reset goes through the §62.4 Reset hook (records, no page-in) |
+| Traveler, Register, Career, MasterController | map-tag pickers, `MapTagController` subclass, text keys | no | UI, boot | not affected |
+No mod reads `Target` of a rabbit-hole or shell tag, and none reads map tags from an interaction Test or autonomy scoring path
+[verified, grep of the local copies; Simler90's decompile matches EA's call sites]. Any other or future reader of `Target` pages in
+and gets the real object; it logs once: `maptag: unknown caller asm=<assembly> site=<type.method> pagein lot=<id>` (EA map-tag /
+UI sites log as `maptag: needs object`).
 
 ### 62.4 Built
 - Reset: a per-caller flag (`MapTagManager.Reset` hook) answers its `GetObjects<RabbitHole>()` with the loaded ones only (no page-in,
@@ -2101,7 +2109,7 @@ access to the served getters gets EA's values from the record. Unknown callers l
   through EA's `AddTag` (dedupe by id: no duplicate). `kReplaceLotMaptag`: inside Reset after its rabbit-hole query, `AddTag(lot)`
   for that lot returns null, as EA's list removal does.
 - Unknown access: `MapTag.get_Target` on a clouded tag pages the lot in (`CbPageIn`), reattaches, returns EA's field (the real
-  object). A failed page-in or a worker-thread read returns null (logged `(page-in failed)`): the only non-vanilla answer left.
+  object). A failed page-in or a worker-thread read: §62.6.
 - Reattach list (`sMt`, tag -> record; the identity catalogue entry of §58.3 is not merged here: same role, own table, fold in at the
   merge): page-in by any path (swept each step) sets the target back and re-subscribes `ObjectDisposed` (EA's private handler);
   object missing or of another type = `maptag: dangling`, EA's tag removed and EA's `AddTag` remakes the lot's tags. Re-cloud:
@@ -2109,9 +2117,7 @@ access to the served getters gets EA's values from the record. Unknown callers l
   type with a target on the lot refuses the page-out (`MtRecloudRefusal` after `RhRecloudRefusal`). Reset drops the manager's
   stale entries first.
 - Household, selected and unknown Sims: tags are display only; their values equal EA's except the position note above; household
-  job buildings never cloud (§55.3), so `WorkMapTag` / `ActiveCareerMapTag` never hold a clouded target. Save: every lot pages in
-  before a save (§58.2) and the sweep reattaches; a save while a tag is still clouded would write a null target [inferred gap: the
-  pre-save page-all must call `MtSweep` at the integration].
+  job buildings never cloud (§55.3), so `WorkMapTag` / `ActiveCareerMapTag` never hold a clouded target. Save: §62.5.
 - Harness ops `maptagstats` (clouded / added / served / pageins / reattached / dangling / released + per-site list) and
   `maptagprobe` (an outside `Target` read of the first clouded tag: `real=True clouded=False` expected).
 - Self-test `tools/selftest/maptag` (core + hook shape, 9/9 mutants killed). Build `ts3fixes.clouded-maptag-1205` (rh-live base
@@ -2121,3 +2127,51 @@ access to the served getters gets EA's values from the record. Unknown callers l
 Ledger candidates (ids at merge): MapTag keys by `Target.ObjectId`, subscribes `ObjectDisposed` at `OnAddedToManager` [V]; map draw
 positions by lot box, object box or custom position [V]; no EA subclass of `RabbitHoleMapTag` [V]; per-type rabbit-hole getters read
 statics, so a prototype answers them [I, checked on Hospital, 71 overrides not each read].
+
+### 62.5 Save [verified, static]
+EA never writes a map tag through the manager: `mMapTagList` and every other tag field of `MapTagManager` are `[Persistable(false)]`.
+A tag reaches a save only through its owner's `ObjectDisposed` invocation list (`OnAddedToManager` subscribes `OnOwnerDestroy`;
+delegates are saved, docs/09). `MtSaveHook` on `OptionsModel.SaveGameSynchronous` (Save, Save As and the async `SaveGameTask` all
+write inside it): `MtSweep()` first (lots already in reattach), then every tag still clouded leaves its owner's list for the write
+and is back in a `finally` right after. So no tag with a null target is written and no mod data either; after a load EA's Reset
+rebuilds every tag (vanilla saves carry the same tags only as orphans that Reset never uses). The page-all of §58.2 is not on this
+branch; at the merge it runs before this hook's sweep, which then finds nothing left. Counter `saveout` in `maptagstats`; log
+`maptag: save, clouded tags kept out of the write n=`.
+
+### 62.6 Null cases closed (2026-12-05)
+- Page-in fails: up to 3 page-ins in a row (`CloudedMapTagCore.RetryPageIn`). Any failed try pins the lot in for the session
+  (`sMtPinned`: `MtRecloudRefusal` refuses its re-cloud; logged `maptag: lot=<id> pinned in for the session`). If all 3 fail, the
+  tag stays clouded (no dangling verdict on a lot that did not come in) and reattaches when the lot comes in by the background
+  fill's backoff; if the object is in the world anyway the caller gets it. Left: all 3 failing and no object = the caller sees
+  `null`, which is EA's own answer for a tag whose target is gone (`ObjectDestroyed` nulls the field); counter `failed`, log
+  `maptag: no object for lot=...`. A native page-in failure is the only way there [inferred: no such failure seen in the clouded
+  runs so far].
+- Worker thread [verified, static]: the only managed code off the sim thread is the autshadow M5 worker (autonomy scoring). EA
+  reads tags outside MapTags / UI only for `SelectedSimMapTag` (VideoCamera, CarUFO), `PassportShow` (Passport) and lot tags
+  (Relationship), none from a Test; no mod in §62.3 reads tags from a Test. If one ever does, `MtNeed` on the worker does no
+  page-in: it aborts the worker pass (`AutShadowNative.Abort(kReasonOther)`), so its result is thrown away and the sim thread runs
+  the same scoring, where the read pages in and gets the real object. Counter `worker`.
+- Tag height: `MtRelease` (re-cloud page-out, object still in) records EA's own draw point (`MapTagController.GetMaptagPos`: object
+  box centre, y at the box top, from `IUIManager.GetMapTagInfo`), and `Position` serves it. Born records (mark time) still carry
+  the proxy position: §62.7.
+- Harness ops: `maptagreset` (EA Reset on the active manager, then stats), `maptagpos-base` / `maptagpos` (EA draw points of the
+  control game vs the served positions), `maptagstats` adds `retries failed worker pinned saveout`.
+- Queue `tools/harness/queues/clouded-maptag-1205.json` (SV + BP, NOT ARMED, dry-run clean): control game stores careers + EA draw
+  points; game 2: rows out -> `maptagreset` (pageins 0) -> map view on/off x3 (pageins 0) -> `maptagpos` (soft) -> `maptagprobe`
+  (`real=True clouded=False`) -> stats (reattached >0, dangling 0, failed 0, worker 0) -> rhquery gates -> save while clouded ->
+  reload -> stats (dangling 0); `scriptErrorsMax 0`, careers equal (household untouched). Re-cloud keeping the tag needs the
+  re-cloud branch (gaps/f2-recloud-desim-1205): not in this queue.
+- Build `ts3fixes.clouded-maptag-1205` rebuilt (same switch set); native unchanged.
+
+### 62.7 Open (next agent)
+1. Born records: the mark (`RhRecMarkAll`, native `Mark` 7/8, 8 words all used) stores the proxy position, not EA's draw point.
+   Needs a native record word set (op 9: tag x, y, z; parse backward compatible) and `MtVanillaPos` at the mark; then `maptagpos`
+   becomes a hard gate.
+2. Shells on clouded lots (`GetObjects<Shell>` in Reset): no tag yet; same pattern (record at mark, `ShellMapTag` served by
+   `LotId` / `ObjectGuid` / `TagType`, `Target` pages in). Tagger reads shell tags (`LotId`, `Owner`): `ShellMapTag.LotId` reads
+   `Target.LotCurrent`, so it must be served before shells can carry clouded tags.
+3. City Hall (H3 in Reset) still pages City Hall lots in at every Reset: find which object reads it needs and serve them from the
+   record when exact.
+4. Fold `sMt` into the §58.3 identity catalogue (`kCustom` entry `maptag`) at the identity merge.
+Ledger candidates (ids at merge): map tags never saved through the manager, only as owner-event orphans [V]; no mod in the local
+copies reads a rabbit-hole / shell tag's `Target` or reads tags from a Test [V, grep]; native page-in failure is the only null left [I].

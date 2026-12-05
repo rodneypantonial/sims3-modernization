@@ -36,6 +36,9 @@ static class MapTagTest
         Dictionary<string, int> seen = new Dictionary<string, int>();
         Check(CloudedMapTagCore.FirstSite(seen, "A") && !CloudedMapTagCore.FirstSite(seen, "A") && CloudedMapTagCore.FirstSite(seen, "B") && seen["A"] == 2, "first site once, counted");
         Check(CloudedMapTagCore.FirstSite(seen, null) && !CloudedMapTagCore.FirstSite(seen, null), "null site counted as ?");
+        // bounded page-in: 3 tries, then stop; any failed try pins the lot for the session
+        Check(CloudedMapTagCore.RetryPageIn(0) && CloudedMapTagCore.RetryPageIn(2) && !CloudedMapTagCore.RetryPageIn(3), "3 tries, bounded");
+        Check(!CloudedMapTagCore.PinAfter(1, true) && CloudedMapTagCore.PinAfter(2, true) && CloudedMapTagCore.PinAfter(3, false) && CloudedMapTagCore.PinAfter(1, false), "pin after any failed try");
         Console.WriteLine(sFails == 0 ? "maptag core ok" : "maptag core FAIL " + sFails);
         return sFails == 0 ? 0 : 1;
     }

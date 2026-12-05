@@ -877,6 +877,7 @@ namespace Ts3Fixes
             if (op == "rhlive" || op == "rhquery" || op == "rhjoblist" || op == "rhrecloud") return RhLiveCheck(op);
             if (op == "maptagstats") return MtStats();   // docs/370 sec. 62 (CloudedMapTag.cs)
             if (op == "maptagprobe") return MtProbe();
+            if (op == "maptagreset" || op == "maptagpos" || op == "maptagpos-base") return MtCheck(op);
             if (op == "rhqstats") return RhqStats();   // docs/370 sec. 56 (CloudedRhQuery.cs)   // docs/370 sec. 55 (CloudedRabbitHoleLive.cs)   // docs/370 sec. 52.5 (CloudedProxy.cs)
             int n = CbCount();
             if (n < 0) return "cloudedborn: REFUSED native born not live";

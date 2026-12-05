@@ -363,6 +363,7 @@ CbHooks.NpcPickHook,LotManager,SelectRandomLotForNPCMoveIn,CloudedBorn.cs,NpcPic
 CbHooks.ChooseLotHook,RealEstateManager,ChooseLot,CloudedBorn.cs,ChooseLotOrig,yes,RealEstateManager::ChooseLot > IntroTutorial::AreYouExitingTutorial > .. 5 .. > StateMachineClient::RequestState,CloudedBorn,"keep, stub remap (SavedStacks.cs)"
 CbHooks.MovingShowHook,Sims3.Gameplay.UI.MovingDialog,Show,CloudedBorn.cs,MovingShowOrig,yes,MovingDialog::Show > MapTagPickerDialog::Show > .. 3 .. > Simulator::Sleep,CloudedBorn,"keep, stub remap (SavedStacks.cs)"
 CbHooks.WbCompleteHook,Sims3.Gameplay.WorldBuilderUtil.WorldBuilderData,StartupComplete,CloudedBorn.cs,WbCompleteOrig,yes,WorldBuilderData::StartupComplete > Kraken::Destroy > .. 2 .. > StateMachineClient::RequestState,CloudedBorn,"keep, stub remap (SavedStacks.cs)"
+MtSaveHook.SaveHook,OptionsModel,SaveGameSynchronous,CloudedMapTag.cs,SaveOrig,yes,OptionsModel::SaveGameSynchronous > Simulator::Sleep,CloudedMapTag,"keep, stub remap (SavedStacks.cs)"
 MtHooks.ResetHook,MapTagManager,Reset,CloudedMapTag.cs,ResetOrig,yes,MapTagManager::Reset > SeasonsManager::get_Enabled > .. 8 .. > SACS::SACS_AcquireDriverImpl,CloudedMapTag,"keep, stub remap (SavedStacks.cs)"
 MtHooks.AddSupHook,MapTagManager,AddTag,CloudedMapTag.cs,AddSupOrig,no,no path to a yield in 2 overload(s),CloudedMapTag,keep
 MtHooks.TargetHook,MapTag,get_Target,CloudedMapTag.cs,TargetOrig,no,no path to a yield in 1 overload(s),CloudedMapTag,keep

@@ -45,6 +45,13 @@ namespace Ts3Fixes
         // re-cloud page-out: only exact RabbitHoleMapTag tags become clouded; any other tag type with a target on the lot refuses
         public static string PageOutRefusal(int otherTags) { return otherTags > 0 ? "map tag on lot (" + otherTags + " not a rabbit-hole tag)" : null; }
 
+        // bounded page-in for a read that needs the object: kPageInTries tries in a row (the backoff of the background fill does not apply)
+        public const int kPageInTries = 3;
+        public static bool RetryPageIn(int triesSoFar) { return triesSoFar < kPageInTries; }
+
+        // any failed try pins the lot in for the session (no re-cloud), even when a later try brought it in
+        public static bool PinAfter(int tries, bool ok) { return tries > 1 || !ok; }
+
         // log class of a caller that needed the object
         public static string SiteKind(string site)
         {

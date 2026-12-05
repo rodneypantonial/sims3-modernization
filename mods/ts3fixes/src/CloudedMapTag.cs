@@ -9,6 +9,7 @@ using Sims3.Gameplay.ActorSystems;
 using Sims3.Gameplay.Core;
 using Sims3.Gameplay.Interfaces;
 using Sims3.Gameplay.MapTags;
+using Sims3.Gameplay.UI;
 using Sims3.Gameplay.Utilities;
 using Sims3.SimIFace;
 using Sims3.UI;
@@ -27,13 +28,15 @@ namespace Ts3Fixes
     //       (RhRecloudDetach) unsubscribes first, so EA's destroy handler does not drop the tag. Any other tag type with a target on
     //       the lot refuses the re-cloud.
     // Household, selected and unknown Sims: the tags are display; a household job building is never out (sec. 55.3), so its
-    // work tags are never clouded. Save: every lot pages in before a save (sec. 58.2), the sweep reattaches before the write.
+    // work tags are never clouded. Save: MtSaveHook sweeps, then keeps every still-clouded tag out of the write (sec. 62.5).
     public static partial class Fixes
     {
         static bool MtOn() { return RhqOn() && Instantiator.kCloudedMapTags; }
         static bool MtLive() { return MtOn() && !sRhPaging && !OnWorker(); }
 
-        sealed class MtRec { public ulong Lot, Obj; public Type Type; public Vector3 Pos; }
+        // Pos = record position; Tag = EA's own draw point (object box top centre, MapTagController.GetMaptagPos) when it was read
+        // while the object was in (re-cloud page-out); else Invalid and the record position stands in
+        sealed class MtRec { public ulong Lot, Obj; public Type Type; public Vector3 Pos; public Vector3 Tag = Vector3.Invalid; }
         static readonly Dictionary<MapTag, MtRec> sMt = new Dictionary<MapTag, MtRec>();   // the reattach list: clouded tag -> record
         static readonly Dictionary<Type, RabbitHole> sMtProto = new Dictionary<Type, RabbitHole>();   // null value = not servable
         static readonly Dictionary<string, int> sMtSites = new Dictionary<string, int>();
@@ -42,18 +45,24 @@ namespace Ts3Fixes
         static List<RhqRec> sMtPend;            // out rabbit holes to tag after Reset
         static Dictionary<ulong, bool> sMtReplace;   // lots whose out rabbit hole replaces the lot tag
         static int sMtWin;                      // inside MapTagWin.Update
-        static long sMtServed, sMtPageIns, sMtAdded, sMtReattached, sMtDangling, sMtReleased;
-        static FieldInfo sMtTargetField;
+        static long sMtServed, sMtPageIns, sMtAdded, sMtReattached, sMtDangling, sMtReleased, sMtRetries, sMtFailed, sMtWorker, sMtSaveOut;
+        static readonly Dictionary<ulong, bool> sMtPinned = new Dictionary<ulong, bool>();   // lots whose map-tag page-in failed once: never re-clouded this session
+        static FieldInfo sMtTargetField, sMtGui;
+        static MethodInfo sMtOnOwner;   // EA's private MapTag.OnOwnerDestroy (the owner's ObjectDisposed subscription)
         static EventInfo sMtDisposed;
 
-        static void MtReset() { sMt.Clear(); sMtSites.Clear(); sMtReset = null; sMtPend = null; sMtReplace = null; sMtWin = 0; sMtServed = sMtPageIns = sMtAdded = sMtReattached = sMtDangling = sMtReleased = 0; }
+        static void MtReset() { sMt.Clear(); sMtSites.Clear(); sMtReset = null; sMtPend = null; sMtReplace = null; sMtWin = 0; sMtServed = sMtPageIns = sMtAdded = sMtReattached = sMtDangling = sMtReleased = sMtRetries = sMtFailed = sMtWorker = sMtSaveOut = 0; sMtPinned.Clear(); }
 
         static void ApplyCloudedMapTags()
         {
             sMtTargetField = typeof(MapTag).GetField("mTargetObject", BindingFlags.Instance | BindingFlags.NonPublic);
             sMtDisposed = typeof(GameObject).GetEvent("ObjectDisposed", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
             sMtOnDestroy = typeof(MapTag).GetMethod("OnObjectDestroy", BindingFlags.Instance | BindingFlags.NonPublic);
-            if (sMtTargetField == null || sMtDisposed == null || sMtOnDestroy == null) { ShortcutLog("maptag: MapTag.mTargetObject / ObjectDisposed not found, not installed"); return; }
+            sMtOnOwner = typeof(MapTag).GetMethod("OnOwnerDestroy", BindingFlags.Instance | BindingFlags.NonPublic);
+            sMtGui = typeof(UIManager).GetField("gUIMgr", BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.Public);
+            if (sMtTargetField == null || sMtDisposed == null || sMtOnDestroy == null || sMtOnOwner == null) { ShortcutLog("maptag: MapTag.mTargetObject / ObjectDisposed / OnOwnerDestroy not found, not installed"); return; }
+            // the save first: without it a clouded tag could reach the save through its owner's ObjectDisposed list (fail closed)
+            if (!Patch(typeof(OptionsModel), "SaveGameSynchronous", new Type[] { typeof(bool), typeof(bool) }, typeof(MtSaveHook), "SaveHook", "SaveOrig")) { ShortcutLog("maptag: save hook not installed, not installed"); return; }
             Patch(typeof(MapTagManager), "Reset", typeof(MtHooks), "ResetHook", "ResetOrig");
             Patch(typeof(MapTagManager), "AddTag", new Type[] { typeof(ISupportMapTags) }, typeof(MtHooks), "AddSupHook", "AddSupOrig");
             Patch(typeof(MapTag), "get_Target", typeof(MtHooks), "TargetHook", "TargetOrig");
@@ -149,35 +158,40 @@ namespace Ts3Fixes
 
         // page-in: back to EA's state (target set, destroy subscribed); the object gone or of another type = dangling: EA's tag
         // leaves the manager and EA's own AddTag remakes one for each rabbit hole now on the lot
-        static void MtAttach(MapTag t, MtRec r)
+        // lotIn false (a page-in that failed): attach only when the object is there anyway, else the tag stays clouded (no dangling
+        // verdict on a lot that is not in) and reattaches when the lot comes in by another path
+        static bool MtAttach(MapTag t, MtRec r, bool lotIn)
         {
-            sMt.Remove(t);
             GameObject o = null;
             try { o = GameObject.GetObject<GameObject>(new ObjectGuid(r.Obj)); } catch (Exception) { }
-            if (o != null && o.GetType() == r.Type)
+            bool same = o != null && o.GetType() == r.Type;
+            if (!same && !lotIn) return false;
+            sMt.Remove(t);
+            if (same)
             {
                 sMtTargetField.SetValue(t, o);
                 try { sMtDisposed.AddEventHandler(o, MtHandler(t)); } catch (Exception) { ShortcutLog("maptag: re-subscribe threw"); }
                 sMtReattached++;
-                return;
+                return true;
             }
             sMtDangling++;
             string l = "maptag: dangling obj=" + r.Obj.ToString("X") + " lot=" + r.Lot.ToString("X");
             ShortcutLog(l); DiagLine(l);
             MapTagManager m = t.Owner == null ? null : t.Owner.MapTagManager;
-            if (m == null) return;
+            if (m == null) return false;
             if (m.GetTag(new ObjectGuid(r.Obj)) == t) m.RemoveTag(t);
             Lot lot = LotManager.GetLot(r.Lot);
-            if (lot == null) return;
+            if (lot == null) return false;
             foreach (RabbitHole rh in lot.GetObjects<RabbitHole>())
                 if (rh != null && rh.RabbitHoleTuning != null && rh.RabbitHoleTuning.kHasMaptag && !m.HasTag(rh)) m.AddTag(rh);
+            return false;
         }
 
-        static void MtReattachLot(ulong lot)
+        static void MtReattachLot(ulong lot, bool lotIn)
         {
             List<KeyValuePair<MapTag, MtRec>> hit = new List<KeyValuePair<MapTag, MtRec>>();
             foreach (KeyValuePair<MapTag, MtRec> kv in sMt) if (kv.Value.Lot == lot) hit.Add(kv);
-            foreach (KeyValuePair<MapTag, MtRec> kv in hit) MtAttach(kv.Key, kv.Value);
+            foreach (KeyValuePair<MapTag, MtRec> kv in hit) MtAttach(kv.Key, kv.Value, lotIn);
         }
 
         // each step: tags whose lot came in by any path (camera, save page-all, another reader) reattach
@@ -186,23 +200,43 @@ namespace Ts3Fixes
             if (sMt.Count == 0 || sRhPaging || OnWorker()) return;
             Dictionary<ulong, bool> lots = new Dictionary<ulong, bool>();
             foreach (MtRec r in sMt.Values) lots[r.Lot] = true;
-            foreach (ulong lot in lots.Keys) if (CbIndex(lot) < 0) MtReattachLot(lot);
+            foreach (ulong lot in lots.Keys) if (CbIndex(lot) < 0) MtReattachLot(lot, true);
         }
 
-        // a getter that needs the object: page the lot in first, then the caller reads EA's field
+        // a getter that needs the object: page the lot in first (bounded retries), then the caller reads EA's field.
+        // Worker thread (autshadow M5, the only managed code off the sim thread): no page-in there; the pass aborts, its result is
+        // thrown away and the sim thread runs the same scoring, where this read pages in (never a null the game keeps).
+        // Page-in failed every try: the lot is pinned in for the session (no re-cloud) and reattaches when it comes in by any
+        // path; if its object is in the world anyway the caller gets it, else the caller sees EA's answer for a gone target.
         static void MtNeed(MapTag t, MtRec r, string what)
         {
+            if (OnWorker()) { sMtWorker++; AutShadowNative.Abort(kReasonOther); return; }
             string site = MtCaller();
             string kind = CloudedMapTagCore.SiteKind(site);
             bool ok = false;
-            if (!OnWorker()) { ok = CbPageIn(r.Lot, "maptag " + what); if (ok) { PatchCounters()[1956]++; sRhAnyOut = CbRhOut(); } }
+            int tries = 0;
+            while (!ok && CloudedMapTagCore.RetryPageIn(tries)) { tries++; ok = CbPageIn(r.Lot, "maptag " + what); }
+            if (ok) { PatchCounters()[1956]++; sRhAnyOut = CbRhOut(); }
             sMtPageIns++;
+            if (tries > 1) sMtRetries += tries - 1;
             if (CloudedMapTagCore.FirstSite(sMtSites, site))
             {
                 string l = (kind == "unknown" ? "maptag: unknown caller " : "maptag: needs object ") + "asm=" + MtAsm + " site=" + site + " pagein lot=" + r.Lot.ToString("X") + (ok ? "" : " (page-in failed)");
                 ShortcutLog(l); DiagLine(l);
             }
-            if (ok) MtReattachLot(r.Lot);
+            if (CloudedMapTagCore.PinAfter(tries, ok) && !sMtPinned.ContainsKey(r.Lot))
+            {
+                sMtPinned[r.Lot] = true;
+                string l = "maptag: lot=" + r.Lot.ToString("X") + " pinned in for the session (page-in tries=" + tries + " ok=" + ok + ")";
+                ShortcutLog(l); DiagLine(l);
+            }
+            MtReattachLot(r.Lot, ok);
+            if (!ok && MtOf(t) != null)
+            {
+                sMtFailed++;
+                string l = "maptag: no object for lot=" + r.Lot.ToString("X") + " obj=" + r.Obj.ToString("X") + " after " + tries + " page-in tries: EA's answer for a gone target";
+                ShortcutLog(l); DiagLine(l);
+            }
         }
 
         static string MtAsm = "?";
@@ -240,6 +274,7 @@ namespace Ts3Fixes
         public static string MtRecloudRefusal(Lot lot)
         {
             if (!MtOn() || lot == null) return null;
+            if (sMtPinned.ContainsKey(lot.LotId)) return "map tag page-in failed on this lot earlier (pinned in for the session)";
             int other = 0;
             try
             {
@@ -268,7 +303,7 @@ namespace Ts3Fixes
                     GameObject o = sMtTargetField.GetValue(t) as GameObject;
                     if (!MtOnLot(o, lot)) continue;
                     MtRec r = new MtRec();
-                    r.Lot = lot.LotId; r.Obj = o.ObjectId.Value; r.Type = o.GetType(); r.Pos = o.Position;
+                    r.Lot = lot.LotId; r.Obj = o.ObjectId.Value; r.Type = o.GetType(); r.Pos = o.Position; r.Tag = MtVanillaPos(o);
                     try { sMtDisposed.RemoveEventHandler(o, MtHandler(t)); }
                     catch (Exception) { continue; }   // cannot unsubscribe: leave EA's tag as is (EA drops it at the destroy)
                     sMt[t] = r;   // before the field goes: the manager key (ObjectGuid) stays the same
@@ -280,13 +315,108 @@ namespace Ts3Fixes
             return n;
         }
 
+        // EA's draw point for an object tag (MapTagController.GetMaptagPos): box centre, y at the box top; Invalid when unread
+        static Vector3 MtVanillaPos(GameObject o)
+        {
+            try
+            {
+                IUIManager g = sMtGui == null ? null : sMtGui.GetValue(null) as IUIManager;
+                Vector3 lo = default(Vector3), hi = default(Vector3);
+                if (g == null || !g.GetMapTagInfo(o.ObjectId.Value, ref lo, ref hi)) return Vector3.Invalid;
+                Vector3 c = (lo + hi) * 0.5f;
+                c.y += (hi.y - lo.y) * 0.5f;
+                return c;
+            }
+            catch (Exception) { return Vector3.Invalid; }
+        }
+
+        // ---- save (OptionsModel.SaveGameSynchronous: Save, Save As and the async SaveGameTask all write inside it) ----
+        // EA never saves a tag through the manager (mMapTagList and the other tag fields are [Persistable(false)]); a tag reaches a save
+        // only through the owner's ObjectDisposed list (OnAddedToManager subscribes OnOwnerDestroy). Lots that are in reattach first
+        // (sweep); a tag still clouded leaves the owner's list for the write and is back right after, so no tag with a null target
+        // is written and no mod data either. After a load EA's Reset rebuilds every tag anyway.
+        static List<MapTag> MtSaveBegin()
+        {
+            if (!MtOn() || sMt.Count == 0) return null;
+            MtSweep();
+            List<MapTag> off = new List<MapTag>();
+            foreach (MapTag t in new List<MapTag>(sMt.Keys))
+            {
+                Sim o = t.Owner;
+                if (o == null) continue;
+                try { sMtDisposed.RemoveEventHandler(o, Bind(sMtDisposed.EventHandlerType, t, sMtOnOwner)); off.Add(t); }
+                catch (Exception) { ShortcutLog("maptag: save unsubscribe threw"); }
+            }
+            sMtSaveOut += off.Count;
+            if (off.Count > 0) { string l = "maptag: save, clouded tags kept out of the write n=" + off.Count; ShortcutLog(l); DiagLine(l); }
+            return off;
+        }
+
+        static void MtSaveEnd(List<MapTag> off)
+        {
+            if (off == null) return;
+            foreach (MapTag t in off)
+                if (t.Owner != null) try { sMtDisposed.AddEventHandler(t.Owner, Bind(sMtDisposed.EventHandlerType, t, sMtOnOwner)); } catch (Exception) { ShortcutLog("maptag: save re-subscribe threw"); }
+        }
+
+        public class MtSaveHook
+        {
+            public bool SaveHook(bool forceUseSaveName, bool forceSaveAs)
+            {
+                List<MapTag> off = null;
+                try { off = MtSaveBegin(); } catch (Exception) { }   // never block a save
+                try { return SaveOrig(forceUseSaveName, forceSaveAs); }
+                finally { try { MtSaveEnd(off); } catch (Exception) { } }
+            }
+            public bool SaveOrig(bool forceUseSaveName, bool forceSaveAs) { return false; } // OptionsModel.SaveGameSynchronous(bool, bool)
+        }
+
         static string MtStats()
         {
             int clouded = sMt.Count;
             string s = "cloudedborn: maptagstats on " + MtOn() + " clouded " + clouded + " added " + sMtAdded + " served " + sMtServed + " pageins " + sMtPageIns
-                + " reattached " + sMtReattached + " dangling " + sMtDangling + " released " + sMtReleased;
+                + " reattached " + sMtReattached + " dangling " + sMtDangling + " released " + sMtReleased + " retries " + sMtRetries + " failed " + sMtFailed
+                + " worker " + sMtWorker + " pinned " + sMtPinned.Count + " saveout " + sMtSaveOut;
             foreach (KeyValuePair<string, int> kv in sMtSites) s += " | " + CloudedMapTagCore.SiteKind(kv.Key) + " " + kv.Key + " x" + kv.Value;
             return s;
+        }
+
+        // harness ops: maptagreset = EA's Reset on the active manager (as a household switch does), then the stats;
+        // maptagpos-base (vanilla control game, every lot in) stores EA's draw point per rabbit hole; maptagpos compares the
+        // clouded tags' served position with it (kept across worlds, test only)
+        static readonly Dictionary<ulong, Vector3> sMtBase = new Dictionary<ulong, Vector3>();
+        static string MtCheck(string op)
+        {
+            if (op == "maptagreset")
+            {
+                MapTagManager m = MapTagManager.ActiveMapTagManager;
+                if (m == null) return "cloudedborn: maptagreset no active manager";
+                m.Reset();
+                return MtStats();
+            }
+            if (op == "maptagpos-base")
+            {
+                sMtBase.Clear();
+                foreach (RabbitHole rh in Sims3.Gameplay.Queries.GetObjects<RabbitHole>())
+                {
+                    if (rh == null) continue;
+                    Vector3 v = MtVanillaPos(rh);
+                    if (v != Vector3.Invalid) sMtBase[rh.ObjectId.Value] = v;
+                }
+                return "cloudedborn: maptagpos-base stored " + sMtBase.Count;
+            }
+            int eq = 0, diff = 0, unknown = 0;
+            float worst = 0f;
+            foreach (KeyValuePair<MapTag, MtRec> kv in sMt)
+            {
+                Vector3 b;
+                if (!sMtBase.TryGetValue(kv.Value.Obj, out b)) { unknown++; continue; }
+                Vector3 p = kv.Key.Position;
+                float d = Math.Max(Math.Abs(p.x - b.x), Math.Max(Math.Abs(p.y - b.y), Math.Abs(p.z - b.z)));
+                if (d > worst) worst = d;
+                if (d <= 0.01f) eq++; else diff++;
+            }
+            return "cloudedborn: maptagpos equal " + eq + " differs " + diff + " unknown " + unknown + " worst " + worst.ToString("F2");
         }
 
         // harness op maptagprobe: an outside read of a clouded tag's Target (the frames above are the harness, not ours): pages in
@@ -343,7 +473,7 @@ namespace Ts3Fixes
             public static ulong LotIdOrig(MapTag t) { return 0; }
             public static bool CustomHook(MapTag t) { return MtOf(t) != null || CustomOrig(t); }
             public static bool CustomOrig(MapTag t) { return false; }
-            public static Vector3 PosHook(MapTag t) { MtRec r = MtOf(t); return r != null ? r.Pos : PosOrig(t); }
+            public static Vector3 PosHook(MapTag t) { MtRec r = MtOf(t); return r == null ? PosOrig(t) : r.Tag != Vector3.Invalid ? r.Tag : r.Pos; }
             public static Vector3 PosOrig(MapTag t) { return Vector3.Invalid; }
 
             public static MapTagFilterType FilterHook(RabbitHoleMapTag t)
