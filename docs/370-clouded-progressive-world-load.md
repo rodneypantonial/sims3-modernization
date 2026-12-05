@@ -2056,7 +2056,8 @@ worker [V]; build/buy exit runs `FixUpCareersAndCareerLocations` [V]; `Career.On
 - **Settings fingerprint 85681de410c7 -> 1709ec7f52f3 (builds of 63ea1f788 and d7eb9ba0f):** expected, not a tuning change. All tuning values
   in the two builds.json entries are identical [V, compared key by key]; the template and `Instantiator.cs` did not change between the commits
   [V git diff]. The digest is sha256 of the tuning XML text, which also carries the `<!-- build tag -->` comment, so a different `--tag` or
-  `--on` spelling changes it [I].
+  `--on` spelling changes it. The pass-4 rebuild with `--tag clouded-rhhh-1205` and the rh-live `--on` set gives 85681de410c7 again [V],
+  so 1709ec7f52f3 came from one build with a different tag or `--on` text, same values: no stray tuning change.
 - **Still `RhHhTodo` (21):** car menu `GoToWorkOrSchoolProxy.AddInteractions` (plan: hide parked jobs for the call, insert stand-in pairs
   in EA's order; the pie name needs the building, `WorkInRabbitHoleName`), `LeaveJobNow` x2 (emulate workers' coworker / boss unlink over
   `sRhHeld` + parked careers with that owner id; vanilla adds a plain rabbit-hole map tag; School keeps the id), `TransferBetweenCareerLocations`,
