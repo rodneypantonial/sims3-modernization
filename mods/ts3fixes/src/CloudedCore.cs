@@ -364,6 +364,15 @@ namespace Ts3Fixes
                 && f.HouseholdProperty == kNo && f.ActiveLot == kNo;
         }
 
+        // May a page-in of a born lot that has a Household go on (CbClearEnsure)? Only an NPC home (VacantRow, unloaddesim) is born
+        // with a Household; it must page in (play flow pages every home before the picker sets the active household, so the picked
+        // family never lands on an empty lot: clouded-integ-1205b sv-smoke, Villa Alto household-born). The active household's lot,
+        // the active lot and an unknown active-household state (hhKnown false) never: unknown counts as household.
+        public static bool BornHouseholdPageIn(bool hasHousehold, bool hhKnown, bool isActiveHousehold, bool isActiveLot)
+        {
+            return !hasHousehold || (hhKnown && !isActiveHousehold && !isActiveLot);
+        }
+
         // Re-cloud on demand (docs/370 §75, Rodney 2026-12-04): may this LOADED lot be paged back out under fog? The never-re-cloud
         // list: world lot, household lots (home, property, active lot, houseboat), near household or selected Sims, a Sim on it,
         // a Sim / role / situation / service referring to it (NPC homes: their residents refer to them), objects in use, open

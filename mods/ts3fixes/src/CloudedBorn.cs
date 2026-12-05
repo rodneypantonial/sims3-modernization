@@ -545,7 +545,12 @@ namespace Ts3Fixes
             if (lot == null) return -7;
             // household lots are never born; a move-in pages in first (CbLotHook), so a household here means that page-in failed and
             // the household now lives on a born lot (docs/370 §38 G10): never touched, logged once so a run shows it
-            if (lot.Household != null) { if (!sCbHhBorn.ContainsKey(id)) { sCbHhBorn[id] = true; DiagLine("cloudedborn: household-born lot=0x" + id.ToString("X16") + " tries=" + (sCbFails.ContainsKey(id) ? sCbFails[id] : 0)); } return -7; }
+            // NPC homes (VacantRow under unloaddesim) are born with a Household: they page in like a vacant home once the active
+            // household is known (play flow: none yet; live: set). Unknown (still loading) stays -7 unlogged: the play flow / live retry pages it.
+            Household ah = Household.ActiveHousehold;
+            bool hhKnown = ah != null || GameStates.IsPlayFlowState;
+            if (lot.Household != null && !hhKnown) return -7;
+            if (!CloudedCore.BornHouseholdPageIn(lot.Household != null, hhKnown, lot.Household == ah, lot == LotManager.ActiveLot)) { if (!sCbHhBorn.ContainsKey(id)) { sCbHhBorn[id] = true; DiagLine("cloudedborn: household-born lot=0x" + id.ToString("X16") + " tries=" + (sCbFails.ContainsKey(id) ? sCbFails[id] : 0)); } return -7; }
             int n = CloudedNative.LotCount(Lo(id), Hi(id)), tries;
             sCbFails.TryGetValue(id, out tries);
             List<GameObject> e = CbEnsureObjects(lot), p = CbPonds(lot), sp = CbSpawns(lot);

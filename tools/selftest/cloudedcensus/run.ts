@@ -140,7 +140,9 @@ console.log('architecture twin world-builder data re-keyed before the drop ok');
 // docs/370 §38 G9/G10: the twin drop does not skip a lot a household moved into after its page-in (the drop restores vanilla);
 // a household found on a still-born lot is never cleared and is logged (household-born).
 if (/lot\.Household != null\) return dropped;/.test(dropFn)) { console.log('FAIL CbDropArchTwins skips household move-in lots (duplicate Stairs stay)'); process.exit(1); }
-if (!clear.includes('"cloudedborn: household-born lot=0x"') || !/if \(lot\.Household != null\) \{[^\n]*return -7; \}/.test(clear)) { console.log('FAIL CbClearEnsure: household lot must stay untouched and be logged'); process.exit(1); }
+// clouded-integ-1205b: NPC homes (born under unloaddesim) page in once the active household is known; unknown state refuses unlogged
+if (!clear.includes('"cloudedborn: household-born lot=0x"') || !/if \(!CloudedCore\.BornHouseholdPageIn\(lot\.Household != null, hhKnown, lot\.Household == ah, lot == LotManager\.ActiveLot\)\) \{[^\n]*return -7; \}/.test(clear)
+    || !clear.includes('if (lot.Household != null && !hhKnown) return -7;')) { console.log('FAIL CbClearEnsure: household lot must stay untouched and be logged'); process.exit(1); }
 console.log('household move-in twin drop and household-born log ok');
 
 // docs/370 §41: the mark decides pins by hooks (CldHookPin), the page-in kinds (REC / ENG / ENSURE) come from the classifier.
