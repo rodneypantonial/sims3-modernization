@@ -22,3 +22,4 @@
 {"at":"2026-12-05T20:25:09","branch":"bugfix/bp-publicroom-born-1205","commit":"60669b8a21cdef9886097c6b4e93e683024f08d3","kind":"game","scope":"clouded","base":"c0e4ab60eae8a0373a0cb92268a736f1b8571c75"}
 {"at":"2026-12-05T20:39:33","branch":"bugfix/rhaway-integ-1205","commit":"2aaad27e8988b6195d522e279f3adda094fa7b2b","kind":"harness","scope":"clouded","base":"c0e4ab60eae8a0373a0cb92268a736f1b8571c75"}
 {"at":"2026-12-05T21:46:59","branch":"gaps/clouded-integ-1205c","commit":"c3e00b4e082076e682e6ec9d3c62695edff026da","kind":"game","scope":"clouded","base":"bb41ac16c30cf636ae90c4caec0ba4b9fa578782"}
+{"at":"2026-12-05T22:32:37","branch":"gaps/clouded-integ-1205c","commit":"eac45eadd05f7b9117faeaf852cce4371f2053fa","kind":"harness","scope":"all","base":"41eb20ac8cdc0232c3df9cebe764020783121ad7","note":"preflight FAILs a missing/stale rewind-spike.exe for rewinding queues"}
