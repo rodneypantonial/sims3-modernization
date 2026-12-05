@@ -4308,3 +4308,35 @@ runs EA's TravelComplete bodies on that lot's objects: `TreasureChest.ResetTreas
 static `OnTravelComplete`). Paged in before TravelComplete: the objects' startup subscribed them and EA rolls them itself. Log:
 `cloudedborn: tomb treasure replay lot=.. chests=N treasure=N spawn=N`. Rolls are EA's own draws, not vanilla's sequence
 (random-equal) [inferred, I-660-91]. Selftest cloudedcensus +2 checks, mutation `§59.7 treasure lift ignored`.
+
+## 77. Clouded sweep: every clouded lot of a world in one session (2026-12-05, harness only)
+
+Branch `feature/clouded-sweep-1205` (off `gaps/clouded-integ-1205b`). Clouded correctness so far took one launch + load per
+repro (~61 clouded-* repros). The sweep checks every clouded lot of one world in one session, with no new game code: it drives
+the ops the integ build already has (`CloudedBornCheck` `recloud-in:<hex>`, `recloud:<hex>`, `recloud-poll`, `Fixes.CbIndex`,
+agent `list_lots`) [verified: CloudedRecloud.cs `RcHarnessOp`, CloudedBorn.cs `CbIndex`, ControlHandlers.cs `ListLots`].
+
+- **Repros** `clouded-sweep-<world>`: 7 EP / base new-game worlds (sv tb bp ap ss mf ip), 11 store worlds (as bb dv hs lp ll mh mv rv
+  rh st), the vacation worlds (egypt france china), `su` and `ol`, plus `clouded-sweep-sv-smoke` (3 lots). New-game worlds use the
+  mark game + born game of `clouded-born-sv` (the queue clears the skip lists per job, so the mark is needed: one launch, two world
+  loads); travel worlds reuse the trip prefixes of `clouded-special-egypt`, `clouded-integ-su`, `clouded-lever3c-ol`, then `hold`.
+  The 14 shipped `.world` files also hold `GPE8_Future` and `SWE7UniversityTest` (docs/99 §10.4): test worlds, no repro.
+- **Step** `clouded_sweep` (repro.ts local step, `tools/harness/clouded-sweep.ts`): lots that `CbIndex` lists as clouded at the
+  start, ascending id. Per lot: (1) page in, wait for `cloudedborn: pagein lot=0x<id> ... rc=0 ... census=equal`; (2) re-cloud,
+  poll until `recloud: recloud out lot=...` (a `REFUSED` answer is RecloudDecide's rule: SKIP with the reason); (3) page in again,
+  wait for `recloud in lot=0x<id> census=equal ... pose=equal` with no `nulled=`, `Dangling=`, `unresolved=`, `problem:`,
+  `walk-incomplete`. Any ts3native.log line naming the lot with a failure word (ids, map tags, holders, catch-up lines) FAILs it.
+  The `recloud in` line has no `changed=` field; census + pose equal is the check.
+- **Household**: the active household's lots (any household lot when the active one cannot be read: unknown scope counts as
+  household) SKIP before any call; the native side refuses them too (`household-born`, RecloudDecide). The sweep moves no Sim.
+- **Collect-all, crash-safe**: `sweep lot i/n 0x<id> start` before each lot, `sweep 0x<id>: PASS|FAIL|SKIP <detail>` after it,
+  `summary: clouded-sweep <world>: lots N PASS p FAIL f SKIP s N/A a not-reached r budget ok|hit` at the end. Stall limits per
+  stage `pageInS` / `recloudS` (120 s: that lot FAILs, the sweep goes on), world budget `budgetS` 2700 s (lots not reached FAIL the
+  step). After the sweep: `idsrefs` and `maptagpos` (baseline `maptagpos-base` in the mark game), soft.
+- **Lane hooks** `laneSteps` (empty today): `{ name, at: clouded|in|out|back, gate: {cmd, args, mustMatch}, cmd, args, mustMatch }`,
+  `{lot}` / `{hex}` filled per lot. Gate not matching (switch off) = N/A, never FAIL; an answer starting `N/A` = N/A. Slots for the
+  merged lanes: alarms catch-up, rabbit-hole away answers, houseboat units, NPC car, time portal, venue lever.
+- **Verdict**: queue.ts keeps every lot FAIL line and the summary in the row; `verdict.ts` prints the per-lot table under the job.
+- **Queue** `clouded-sweep-1205` (NOT ARMED, dry-run clean): smoke (3 lots, stopQueueOnFail), Sunset Valley, Bridgeport; pins
+  and ini / logRequire / logForbid of `clouded-integ-1205b` (native.clouded-integ-1205b + ts3fixes.clouded-integ-1205b2). Every
+  job has the same start (menu save, pins, ini, gameArgs): rewind-groupable.
