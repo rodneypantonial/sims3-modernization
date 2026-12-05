@@ -47,7 +47,6 @@ static class CloudedCensusTest
         Check(CloudedCore.OwnableHold(true, false, false) == "resident vehicle" && CloudedCore.OwnableHold(false, true, false) == "vehicle owned elsewhere"
             && CloudedCore.OwnableHold(false, false, true) == "preferred vehicle" && CloudedCore.OwnableHold(true, true, true) == "resident vehicle", "vehicle read from another lot holds it");
         Check(CloudedCore.OwnableHold(false, false, false) == null, "vehicle nobody reads from elsewhere: lot may be born");
-        Check(!C(new[] { EA("GuitarX"), EA("BandInstrument") }).Pins && C(new[] { EA("SculptingStation") }).Pins && C(new[] { EA("Urnstone") }).Pins, "H3 §41.8: BandInstrument WF; SculptingStation, Urnstone pin");
         Check(!C(new[] { EA("GuitarX"), EA("BandInstrument") }).Pins && !C(new[] { EA("SculptingStation") }).Pins && C(new[] { EA("TraitChip") }).Pins && C(new[] { EA("Urnstone") }).Pins, "H3 §41.8: BandInstrument WF; SculptingStation replayed; TraitChip, Urnstone pin");
         Check(CloudedCore.PinLifted("Potion", false, false) && CloudedCore.PinLifted("SlidingBookcase", false, false) && !CloudedCore.PinLifted("TreasureChestEP10", true, true) && !CloudedCore.PinLifted("Wildflower", true, true), "§41.8 replays lift; listener-only statics stay pinned");
         Check(!C(new[] { EA("Pedestal") }, "IArtPedestal").Pins && C(new[] { EA("Pedestal") }, "IArtPedestal").Rule == CloudedCore.kRuleRp && !C(new[] { EA("Phone") }).Pins, "H3 targets: IArtPedestal RP lifted; Phone WF");
@@ -179,7 +178,26 @@ static class CloudedCensusTest
         Check(CloudedCore.ReloadPlan(100, 7, 100, 8, true) == CloudedCore.kPlanRefill, "plan time changed");
         Check(CloudedCore.ReloadPlan(0, 0, 0, 0, true) == CloudedCore.kPlanRefill, "plan unknown facts refill");
         Check(CloudedCore.ReloadPlan(100, 7, 100, 7, false) == CloudedCore.kPlanGone, "plan lot gone");
-        Check(CloudedCore.kApiVersion == 11, "api version 11");
+        Check(CloudedCore.kApiVersion == 12, "api version 12");
+        // docs/370 §48: role givers pin only on community lots (EA fills roles there only); other hooks still pin
+        Check(CloudedCore.ClassifyHooks(new[] { EA("Piano") }, new[] { "IRoleGiver" }, true, true, true, true).Pins, "Piano pins a community lot");
+        Check(!CloudedCore.ClassifyHooks(new[] { EA("Piano") }, new[] { "IRoleGiver" }, true, true, true, false).Pins, "Piano on a residential lot: no pin");
+        Check(CloudedCore.ClassifyHooks(new[] { EA("BarProfessional") }, new[] { "IRoleGiver" }, true, true, true, false).Pins, "BarProfessional off a community lot still pins by its H3 initializer");
+        // docs/370 §46 keep plan: rabbit holes and role givers load alone; children / parents follow; other pins refuse
+        Check(CloudedCore.KeepKind("rabbit hole") && CloudedCore.KeepKind("role giver") && !CloudedCore.KeepKind("urnstone") && !CloudedCore.KeepKind(null), "keep kinds: rabbit hole, role giver only");
+        bool[] kp = CloudedCore.KeepPlan(new[] { -1, -1, -1 }, new[] { true, false, false }, new[] { true, false, false });
+        Check(kp != null && kp[0] && !kp[1] && !kp[2], "rabbit hole alone kept, the rest clouds");
+        kp = CloudedCore.KeepPlan(new[] { -1, 0, -1 }, new[] { true, false, false }, new[] { true, false, false });
+        Check(kp != null && kp[1] && !kp[2], "a child slotted on the kept object is kept");
+        kp = CloudedCore.KeepPlan(new[] { 1, -1, -1 }, new[] { true, false, false }, new[] { true, false, false });
+        Check(kp != null && kp[1] && !kp[2], "the parent of a kept object is kept");
+        Check(CloudedCore.KeepPlan(new[] { -1, -1, -1 }, new[] { true, false, false }, new[] { true, true, false }) == null, "another pin on the lot refuses");
+        Check(CloudedCore.KeepPlan(new[] { -1, 0, -1 }, new[] { true, false, false }, new[] { true, true, false }) != null, "a pinning child inside the set is fine");
+        Check(CloudedCore.KeepPlan(new[] { -2, -1 }, new[] { true, false }, new[] { true, false }) == null, "a kept object linked off the lot refuses");
+        Check(CloudedCore.KeepPlan(new[] { -1, -2 }, new[] { true, false }, new[] { true, false }) != null, "an off-lot link outside the set does not matter");
+        Check(CloudedCore.KeepPlan(new[] { -1, 0 }, new[] { true, false }, new[] { true, false }) == null, "the whole lot kept = no gain, stays loaded");
+        Check(CloudedCore.KeepPlan(new[] { -1, -1 }, new[] { false, false }, new[] { false, false }) == null, "no kept kind = no keep set");
+        Check(CloudedCore.KeepPlan(new[] { -1 }, new[] { true, false }, new[] { true, false }) == null, "length mismatch refuses");
         // §31: architecture objects (Stairs, Pool) made before the page-in pair with the layer copy of the same class at the same spot
         {
             string St = "Sims3.Gameplay.Core.Stairs", Po = "Sims3.Gameplay.Pools.Pool";

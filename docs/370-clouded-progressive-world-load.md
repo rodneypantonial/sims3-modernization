@@ -1657,3 +1657,73 @@ the replay is then a no-op); a resident page-in at instantiation precedes the fi
 
 Build `ts3fixes.clouded-veh-1205` (`--on kCloudedBorn,kCloudedVacant,kCloudedOwnables`), queue `clouded-veh-1205` (SV + BP,
 collect-all), dry-run clean, **NOT ARMED**.
+## 46. Per-object keep: rabbit-hole and role-giver lots born with their kept objects (2026-12-05, static, built, not run)
+
+Goal (Rodney): load and unload all lots. Lever 1 (§43) left rabbit-hole lots (careers bind at world start) and role-giver lots
+(staff up to 30 sim-min late) pinned. Switch `kCloudedKeepObjects` (ts3fixes, default False) + `[Clouded] KeepObjects=1`
+(ts3native.ini, default 0); needs `kCloudedBorn`. Branch `gaps/rh-roleskip-1205` (gap E + gap F merged).
+
+### 46.1 Static answers
+
+| # | claim | status |
+|---|---|---|
+| N1 | The only call of `ObjectService_CreateFromStream 0x939B60` is at `0xC71067` inside 0xC70320's record loop (thiscall, ECX = service, 11 stack args, `ret 0x2C`, returns the object or 0); args 3/4 = the record's object id, the only fact known before the create | [verified, capstone 1.67] |
+| N2 | A record has no length prefix: it cannot be stepped over, the create always runs (no load-time gain, fewer live objects only) | [verified] |
+| N3 | EA's placeholder path: `or [obj+0x28], 0x400000` (0x93A184) + Script component (0x741D50) byte +0x22 = 1 (0x93A18B); the tail at 0xC71206 sends flagged objects to `DestroyById 0x939420` instead of the layer add (+0x30 = 0xACDFC0); names / fix-up / scene add run later over the layer list | [verified; layer list = +0x14/+0x18 inferred from docs/274] |
+| N4 | A live id makes 0x939B60 return before reading the record (stream out of step); id (0,0) draws a fresh id and reads the record in full | [verified 0x9399F0] |
+| N5 | The pending script-binding drains 0x94EF80 / 0x94FB60 skip ids that are gone (FindById 0x939560) | [verified] |
+| M1 | Rabbit-hole lookups (`GetRabbitHolesOfType` / closest / random) read only `GetObjects<RabbitHole>()` + the proxy position; careers bind in `RabbitHole.OnLoad` -> `CareerLocation.OnLoadFixup` -> `Career.OnLoadFixup` | [verified] |
+| M2 | Door jigs (`RabbitHoleDoorJig`) are made by `RabbitHole.OnLoad`; a jig loaded from a world file destroys itself; combo parts (15 classes) are made out of the world by `AddComboPiece` | [verified; "no lot" inferred] |
+| M3 | Going to work routes to the proxy's enter slots through the lot's routing world; leaving routes outside on the lot | [verified call; path effect inferred] |
+| M4 | `FillRoleGiverObjects` (every 30 sim-min) uses `GetObjects<IRoleGiver>()`; `Role.StartRole` needs the giver in the world | [verified] |
+| M5 | Givers that read other lot objects: Piano (band instruments), BarAdvanced / BarProfessional (extenders, counters, surfaces), ShowStage (show floor, lights), VelvetRopes (other ropes), PoolBar (world-start fixup); registers, barista bar, kissing booth, concessions tend only the giver | [verified; the last group inferred] |
+| M6 | `SeasonalLotMarker` is a community-lot world-start reader outside both kinds | [verified] |
+| M7 | `FillRoleGiverObjects` skips givers on non-community lots (§48, I-660-B02) | [verified, holder hunt EP-B] |
+
+### 46.2 Built
+
+- Native (`clouded.cpp`): mark op 6 writes `k <lot> <object>` rows (the lot's cloud ids; old readers skip them), row flag 16
+  (`CL_KEEPS`). Born load of a keep row: EA's layer load runs with the gate on; every record whose id is on the cloud list is
+  flagged as EA flags a placeholder, so EA's own tail destroys it. Records on no list (combo parts, world-file jigs, anything the
+  lot query did not return) load: fail-safe. Page-in: a record not on the cloud list is a live kept object; its record is created
+  with id (0,0) and flagged (twin destroyed in the tail); `before` may hold the kept objects. Gate site patched only with
+  `KeepObjects=1` (log `OK   clouded: born keep objects (...): 1 call sites`).
+- Managed (`CloudedBorn.cs` `CbKeepCloud`, `CloudedCore.KeepKind` / `KeepPlan` / `KeepNeedsOthers`, api 11): a lot whose only
+  pins are kept kinds (`RabbitHole` base or `IRoleGiver`, EA assemblies, not a class of M5) is born with the keep set = kept-kind
+  objects closed over parent/child links (a link off the lot refuses, the whole lot kept = no keep). Log
+  `cloudedborn: keep lot=0x.. objects=N clouded=a/b kept=k`; mark summary `keep-lots N`.
+- Destination rule: a keep lot pages in when any Sim targets one of its objects (SimRefers, live scan) or is on it; the de-sim
+  stub never clears Sims for a keep lot (mark drops the desim lift, live scan skips `UdLive` on flag 16). Household, selected and
+  unknown Sims: never touched (page-in only).
+- §48 input: role-giver pins (IRoleGiver, H7 role-giver classes) apply only to community lots (`ClassifyHooks(..., community)`,
+  `CldHooksOf(type, community)`); a Piano on a residential lot no longer pins it.
+- Census: the row's count is the vanilla count; after the page-in the lot holds kept + the rest, checked as before.
+
+### 46.3 Offline (tools/clouded-world-scan.ts, columns `would_born_keep`, `reason_keep`, `kept_objects`; line `KEEP`)
+
+| world | born (hooks) | keep on | gained lots | objects clouded | kept |
+|---|---|---|---|---|---|
+| Isla Paradiso | 32 | 40 | +8 | 458 | 38 |
+| Bridgeport | 11 | 22 | +11 | 371 | 38 |
+| Appaloosa Plains | 17 | 25 | +8 | 459 | 41 |
+| Starlight Shores | 13 | 19 | +6 | 213 | 48 |
+| Moonlight Falls | 22 | 30 | +8 | 900 | 99 |
+| Sims University | 12 | 21 | +9 | 463 | 55 |
+| SV, Twinbrook, China, Egypt, France, future, test | | same | 0 | | |
+
+The scan does not apply M5 or the §48 community rule yet (upper bound for role-giver lots).
+
+### 46.4 Gaps
+
+| # | gap | status |
+|---|---|---|
+| K1 | Twin create side effects (footprint, rabbit-hole portals, events 0x27/1/7) undone only by DestroyById | [inferred], queue checks the round trip |
+| K2 | NPC enter/exit routes before the page-in (SimRefers pages in when the interaction is queued; a Sim already inside at world start: none at a new game) | [inferred] |
+| K3 | Re-cloud of a keep lot (gaps/f2): `CareerLoc` must keep the kept rabbit hole; re-cloud must use the same keep set | open |
+| K4 | `SeasonalLotMarker`, ShowStage, gig, resort, untagged venue lots stay pinned | by design |
+| K5 | If 0x936DF0 fails, EA frees its list without the tail: flagged objects stay half made (as EA placeholders) | [verified branch 0xC711AD] |
+| K6 | Queue's work / school steps are optional (the new-game household may have no job) | open: forced job fixture |
+
+Builds `native.clouded-rhskip-1205`, `ts3fixes.clouded-rhskip-1205` (`--on kCloudedBorn,kCloudedVacant,kCloudedKeepObjects,kCloudedDesimStub`).
+Queue `clouded-rhskip-1205` (SV + BP, repros `clouded-rhskip-sv` / `-bp`), dry-run clean, **NOT ARMED**.
+Proposed docs/51 rows (ids at merge): N1+N2 (V), N4 (V), N5 (V), M2 door jigs / combo parts (V/I), K1 (I).

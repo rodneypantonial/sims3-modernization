@@ -10,6 +10,20 @@ static void TestClouded() {
     // §41.7 born gate: a born id not being paged in skips; the paged-in id, an unknown id and id 0 run the creator
     assert(ClDeferPure(7, l, 2, 0) == 1 && ClDeferPure(7, l, 2, 7) == 0 && ClDeferPure(8, l, 2, 0) == 0 && ClDeferPure(0, l, 2, 0) == 0);
     assert(ClParseList(txt, strlen(txt), l, 1) == 1);  // capped
+    // §46 keep: 'k' cloud rows are skipped by the lot parser, read by ClParseCloud; the gate acts only on its own mode
+    {
+        const char* kt = "# x\n0000000000000007 3 0 0 16\nk 0000000000000007 00000000000000a1\r\nk 7 0\nk zz\nk 0000000000000007 00000000000000a2\n";
+        ClLot kl[4];
+        assert(ClParseList(kt, strlen(kt), kl, 4) == 1 && kl[0].id == 7 && kl[0].flags == CL_KEEPS);
+        assert(ClParseCloud(kt, strlen(kt), g_clCloud, CL_CLOUD_MAX) == 2 && g_clCloud[0].obj == 0xA1 && g_clCloud[1].obj == 0xA2);
+        g_clCloudN = 2;
+        assert(ClClouds(7, 0xA1) && !ClClouds(7, 0xA3) && !ClClouds(8, 0xA1) && ClCloudCount(7) == 2 && ClCloudCount(8) == 0);
+        assert(ClGateAct(1, true) == 1 && ClGateAct(1, false) == 0);   // born: cloud ids flagged, kept load
+        assert(ClGateAct(2, false) == 2 && ClGateAct(2, true) == 0);   // page-in: kept records twin, cloud records load
+        assert(ClGateAct(0, true) == 0 && ClGateAct(0, false) == 0);   // off: EA as is
+        assert(ClParseCloud(kt, strlen(kt), g_clCloud, 1) == 1);       // capped
+        g_clCloudN = 0;
+    }
     static char buf[4096];
     static ClLot back[4];
     ClU64 gid, t, s, tm;

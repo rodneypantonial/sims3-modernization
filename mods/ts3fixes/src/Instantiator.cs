@@ -603,6 +603,7 @@ namespace Ts3Fixes
         [Tunable] public static bool kFamilyBathLog = false;  // familybathlog: one ts3native.log line per new answer
         [Tunable] public static bool kCloudedBorn = false;  // cloudedborn (docs/370 P2, CloudedBorn.cs): marks the skip list after a new game and fills born lots back in; needs ts3native [Clouded] Born=1
         [Tunable] public static bool kCloudedDesimStub = false;  // unloaddesim (UnloadDesim.cs, docs/370 §42): non-household Sims blocking an unload are de-instantiated (seen: walk off first); needs kCloudedBorn
+        [Tunable] public static bool kCloudedKeepObjects = false;  // cloudedborn (CloudedKeep.cs, docs/370 §46): a lot pinned only by rabbit holes / role givers is born with those objects loaded (native per-object keep); needs kCloudedBorn
         [Tunable] public static bool kCloudedVacant = false;  // cloudedborn: vacant homes may be born too (loaded first by real estate, move-in, Edit Town); needs kCloudedBorn
         [Tunable] public static bool kCloudedVenues = false;  // cloudedborn: venues, community and rabbit-hole lots may be born too (docs/370 §43, CloudedVenues.cs); needs kCloudedBorn
         [Tunable] public static bool kCloudedOwnables = false;  // cloudedborn: lots with vehicles, bike racks or cribs may be born too; page-in replays their world-start fixups; a vehicle read from another lot (resident household, owner elsewhere, someone's preferred/reserved) keeps its lot (docs/370 §50); needs kCloudedBorn

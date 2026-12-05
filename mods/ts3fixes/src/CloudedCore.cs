@@ -21,7 +21,8 @@ namespace Ts3Fixes
         // 8 (2026-12-05): ArchTwins (architecture-made Stairs / Pool paired with the layer copy at the same spot)
         // 9 (2026-12-05): HiddenNow (native-only objects counted as they are now, never above the page-in count)
         // 11 (2026-12-05): UntaggedVenue rule (docs/370 §43.4)
-        public const int kApiVersion = 11;
+        // 12 (2026-12-05): KeepKind / KeepPlan (kCloudedKeepObjects, docs/370 §46: rabbit holes and role givers load alone on a born lot)
+        public const int kApiVersion = 12;
 
         public const int kNo = 0, kYes = 1, kUnknown = -1;
 
@@ -311,6 +312,54 @@ namespace Ts3Fixes
             return objects > 0 && ensure >= 0 && ponds >= 0 && spawns >= 0 && (retry ? objects >= seen : objects == seen);
         }
 
+        // docs/370 §46 kCloudedKeepObjects: pin kinds the native per-object keep loads alone on a born lot (by type, not class:
+        // RabbitHole base, IRoleGiver). EA's world-start readers of these (careers, school, rabbit-hole lookups, RoleManagerTask)
+        // see the object itself at world start, as vanilla.
+        public static bool KeepKind(string pinKey) { return pinKey == "rabbit hole" || pinKey == "role giver"; }
+        // role givers that read other lot objects (docs/370 §46.1 [verified]: Piano the band instruments in its room, bars the
+        // extenders / counters and room surfaces, ShowStage its show floor and lights, VelvetRopes the other ropes, PoolBar a
+        // world-start fixup): never kept alone, their lots stay pinned. Checked on every base type of the object.
+        public static bool KeepNeedsOthers(string typeName)
+        {
+            return typeName == "Piano" || typeName == "BarAdvanced" || typeName == "BarProfessional" || typeName == "PoolBar"
+                || typeName == "ShowStage" || typeName == "VelvetRopes";
+        }
+        public const uint kFlagKeeps = 16;   // mark row: born with its kept objects (native CL_KEEPS)
+
+        // The keep set of one lot, or null when the lot cannot be born with a keep set. Per object i: parent[i] = index of its
+        // parent on the lot (-1 none, -2 parent off the lot or unknown), keptKind[i], pins[i] (the mark's hook pin). The set is the
+        // kept-kind objects closed over parent and child links (a slotted child or a parent loads with the object, never split);
+        // the lot qualifies only when every pinning object is in the set and the set is not the whole lot. A link off the lot
+        // refuses (the keep must not reach another lot's objects).
+        public static bool[] KeepPlan(int[] parent, bool[] keptKind, bool[] pins)
+        {
+            if (parent == null || keptKind == null || pins == null || parent.Length != keptKind.Length || pins.Length != parent.Length) return null;
+            int n = parent.Length;
+            bool[] keep = new bool[n];
+            bool any = false;
+            for (int i = 0; i < n; i++) if (keptKind[i]) { keep[i] = true; any = true; }
+            if (!any) return null;
+            for (bool grew = true; grew;)
+            {
+                grew = false;
+                for (int i = 0; i < n; i++)
+                {
+                    int p = parent[i];
+                    if (p < -1 || p >= n) { if (keep[i]) return null; continue; }
+                    if (p < 0) continue;
+                    if (keep[i] && !keep[p]) { keep[p] = true; grew = true; }
+                    if (keep[p] && !keep[i]) { keep[i] = true; grew = true; }
+                }
+            }
+            int kept = 0;
+            for (int i = 0; i < n; i++)
+            {
+                if (pins[i] && !keep[i]) return null;
+                if (keep[i]) kept++;
+            }
+            return kept < n ? keep : null;
+        }
+
         // docs/370 §33: native-only objects kept at the page-in (§22) as the lot holds them now: native count minus every object
         // script sees, never more than at the page-in. rerun19: the stone lot kept hidden=2 and later held 1 (script content equal,
         // census equal), read objects 15/16. A vanilla lot has none (mark: native minus fruit == script classes), so one that
@@ -381,11 +430,24 @@ namespace Ts3Fixes
         // lifts: the caller is cloudedborn's mark, whose page-in replays the RP keys PinLifted names (§27); else RP pins.
         public static HookResult ClassifyHooks(HookLevel[] chain, string[] ifaces, bool lifts, bool wbKnown, bool spawnerQuiet)
         {
+            return ClassifyHooks(chain, ifaces, lifts, wbKnown, spawnerQuiet, true);
+        }
+
+        // community: the object's lot is a community lot. EA's RoleManagerTask.FillRoleGiverObjects skips role givers on other lots
+        // (docs/370 §48, I-660-B02 [verified]), so off a community lot the role-giver pins (IRoleGiver, the H7 role-giver classes)
+        // do not apply; the object's other hooks still classify it.
+        public static bool RoleGiverClass(string n)
+        {
+            return n == "Piano" || n == "ShoppingRegister" || n == "BaristaBar" || n == "ShowStage" || n == "FutureFoodSynthesizer"
+                || n == "StylingStation" || n == "TattooChair" || n == "KissingBooth";
+        }
+        public static HookResult ClassifyHooks(HookLevel[] chain, string[] ifaces, bool lifts, bool wbKnown, bool spawnerQuiet, bool community)
+        {
             List<HookResult> m = new List<HookResult>();
             if (HasName(chain, "RabbitHole")) Add(m, kRulePin, "H7", "rabbit hole");
             if (HasIface(ifaces, "IUrnstone")) Add(m, kRulePin, "H7", "urnstone");
             if (HasIface(ifaces, "IHasWorldBuilderData")) Add(m, kRuleRp, "H2", kPinWorldBuilder);
-            if (HasIface(ifaces, "IRoleGiver")) Add(m, kRulePin, "H7", "role giver");
+            if (community && HasIface(ifaces, "IRoleGiver")) Add(m, kRulePin, "H7", "role giver");
             foreach (HookLevel l in chain)
                 if (!l.Known && (l.Statics > 0 || l.Instance > 0 || l.Cctor))
                     Add(m, kRulePin, l.Instance > 0 ? "H4" : l.Statics > 0 ? "H3" : "H5", "unknown scope " + l.Name);
@@ -395,7 +457,7 @@ namespace Ts3Fixes
             {
                 int r;
                 if (l.Known && sH3.TryGetValue(l.Name, out r)) Add(m, r, "H3", l.Name);
-                if (l.Known && sH7.ContainsKey(l.Name)) Add(m, kRulePin, "H7", l.Name);
+                if (l.Known && sH7.ContainsKey(l.Name) && (community || !RoleGiverClass(l.Name))) Add(m, kRulePin, "H7", l.Name);
             }
             foreach (string n in kH9) if (HasIface(ifaces, n)) Add(m, kRuleEnsure, "H9", n);
             if (HasName(chain, "SeasonalLotMarker")) Add(m, kRuleEnsure, "H9", "SeasonalLotMarker");
