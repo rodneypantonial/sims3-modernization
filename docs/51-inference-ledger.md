@@ -8412,3 +8412,14 @@ Update 2026-11-29 (Rodney): ErrorTrapSpread is slow by design (a small per-tick 
   the lot's display transform while it has no objects. `Lot.mSavedData.mHouseboatParent` is never changed, so a save or
   reload re-parents as vanilla (`Lot` setup at load). Open: whether the paged-in hull needs `EnableDynamicFootprint` (the
   world-builder fixup calls it; a persist load does not) — watch for Sims or boats routing through the docked hull.
+## 672. Rabbit-hole readers under "clouded = away" (2026-12-05, docs/370 §79; built, selftested, not run)
+
+| Id | Doc | Claim | Basis | How to confirm | Run | Result | Status |
+|---|---|---|---|---|---|---|---|
+| V-672-1 | 370 §79.1 | ProSports' game-day end alarm reads the live stadium score; the stadium simulates it with its own game-day alarms; `GamesTillSeasonEnds` reads a `[PersistableStatic]` counter through any `IStadium` | decompiled `ProSports` / `Stadium` bodies (Steam 1.67) | - | - | - | verified |
+| V-672-2 | 370 §79.1 | `Stadium.ResetScore` -> `StartNewGame` advances the static season counter and at season end resets every loaded stadium worker's season record (reaches outside the lot: §11.2 rule 5) | decompiled `Stadium` body | - | - | - | verified |
+| V-672-3 | 370 §79.2 | 48 global rabbit-hole query sites still paged in after §69.4 (classes 5 / 12 / 24 / 7); 4 are NPC or world only | static pass over the decompiled DLLs, `docs/data/clouded-rhq48-sites-1205.tsv`; NPCUseHoverTrain gate read in the body | - | - | - | verified (sites), inferred (class split) |
+| V-672-4 | 370 §79.3 | NRaas StoryProgression `FindJobScenario` picks the job location with EA's `Career.FindClosestCareerLocation`, which reads `Career.Locations` | local NRaas source (read only) + decompiled `Career` | - | - | - | verified |
+| I-672-5 | 370 §79.1 | A ProSports career that turns household scope while its stadium is out reads a null location until the next born check pages the row in | `RhLiveMust` answers must-load, the page-in runs in the check loop, not at the switch | household switch to an athlete's household with the stadium out; `rhaway ... prosports N bound N` and no ScriptError | - | - | inferred |
+| I-672-6 | 370 §79.2 | The runtime frame name of each away site equals the TSV string (nested types with `+`) | `RhqCallerWalk` builds `Type.FullName + "." + Method` | the queue's `rhqstats` site list shows `c8` rows under the away names | - | - | inferred |
+| I-672-7 | 370 §79.3 | Results for household-scope Sims equal vanilla with `kCloudedRhAway` on: every household path keeps the §69 page-in | code path: `RhAwayPlayer` true = no flag; EA frames are not `IsModSite` | queue careers equal 0 differs | - | - | inferred |

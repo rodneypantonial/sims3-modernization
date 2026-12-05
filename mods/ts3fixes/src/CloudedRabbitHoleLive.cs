@@ -36,6 +36,7 @@ namespace Ts3Fixes
             Patch(typeof(Sims3.SimIFace.Queries), "GetObjects", new Type[] { typeof(Type) }, typeof(RhLiveQueryHook), "GetObjectsHook", "GetObjectsOrig");
             Patch(typeof(Sims3.SimIFace.Queries), "CountGlobalObjects", new Type[] { typeof(Type) }, typeof(RhLiveQueryHook), "CountHook", "CountOrig");
             if (Instantiator.kCloudedMapTags) ApplyCloudedMapTags();   // docs/370 sec. 62 (CloudedMapTag.cs): map tags of out rabbit holes served from records
+            if (Instantiator.kCloudedRhAway) ApplyCloudedRhAway();   // docs/370 sec. 77 (CloudedRhAway.cs): clouded = away for readers without a household plan
             ApplyCloudedRhQuery();   // docs/370 sec. 69: CountObjects(Type) (also pages in with the deferred switch off) + the H3 / H4 helper hooks
             Patch(typeof(Career), "get_Locations", typeof(RhLiveLocHook), "LocHook", "LocOrig");
             Type gj = typeof(Career).Assembly.GetType("Sims3.Gameplay.StoryProgression.GetJob");
@@ -189,6 +190,7 @@ namespace Ts3Fixes
                         if (pad != null) return pad;
                     }
                     finally { tRhqPass = false; }
+                    if (RhAwayOn() && CloudedRhQueryCore.Away(cls, site)) { RhqNote(CloudedRhQueryCore.kAway, site, 0); return GetObjectsOrig(type); }   // docs/376 sec. 11.1: not there
                     if (RhqObjects(type, ref site, ref cls)) return GetObjectsOrig(type);
                     RhqNote(cls, site, RhqNarrow(type, RabbitHoleType.Any, "query " + type.Name));
                     return GetObjectsOrig(type);
@@ -219,7 +221,7 @@ namespace Ts3Fixes
         {
             public List<CareerLocation> LocHook()
             {
-                if (sRhAnyOut && !sRhPaging && GameStates.IsLiveState)
+                if (sRhAnyOut && !sRhPaging && GameStates.IsLiveState && !RhLocAway())
                 {
                     Career c = (Career)(object)this;
                     ulong g = (ulong)c.Guid;

@@ -298,6 +298,7 @@ namespace Ts3Fixes
                         if (pl != null) return pl;
                         site += " (pad fallback)"; cls = CloudedRhQueryCore.kUnknown;
                     }
+                    if (RhAwayOn() && CloudedRhQueryCore.Away(cls, site)) { RhqNote(CloudedRhQueryCore.kAway, site, 0); return OfTypeOrig(t); }   // docs/376 sec. 11.1: not there
                     List<RhqRec> outs = RhqOut(typeof(RabbitHole), t);
                     if (cls == CloudedRhQueryCore.kCount && outs != null)
                     {
@@ -516,7 +517,7 @@ namespace Ts3Fixes
         static string RhqStats()
         {
             string s = "cloudedborn: rhqstats on " + RhqOn() + " records " + (sRhqRecs == null ? (sRhqBad ? "bad" : "unread") : sRhqRecs.Count.ToString());
-            string[] names = { "unknown", "count", "serve", "pick", "all", "pad", "paddraw", "station" };
+            string[] names = { "unknown", "count", "serve", "pick", "all", "pad", "paddraw", "station", "away" };
             s += " lookups " + sRhqLookups + "/" + sRhqLookupUs + "us";
             for (int c = 0; c < CloudedRhQueryCore.kClasses; c++) s += " " + names[c] + " " + sRhqClass[c * 2] + "/" + sRhqClass[c * 2 + 1];
             int shown = 0;
