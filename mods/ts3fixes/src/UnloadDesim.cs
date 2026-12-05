@@ -6,6 +6,8 @@ using Sims3.Gameplay.Actors;
 using Sims3.Gameplay.CAS;
 using Sims3.Gameplay.Core;
 using Sims3.Gameplay.Interactions;
+using Sims3.Gameplay.Interfaces;
+using Sims3.Gameplay.Objects.Beds;
 using Sims3.Gameplay.Services;
 using Sims3.SimIFace;
 
@@ -26,7 +28,7 @@ namespace Ts3Fixes
     {
         static bool UdOn() { return ShortcutOn("unloaddesim") && ShortcutOn("cloudedborn"); }
 
-        sealed class UdWalk { public Sim S; public long T0; public string Area; public bool Failed; }
+        sealed class UdWalk { public Sim S; public long T0; public string Area; public Lot Lot; public bool Failed, Fade; }
         static readonly List<UdWalk> sUdWalks = new List<UdWalk>();
         static int sUdLines;
 
@@ -34,7 +36,20 @@ namespace Ts3Fixes
 
         static bool UdPlayer(Sim s) { try { return s == null || s.SimDescription == null || IsPlayerSim(s); } catch (Exception) { return true; } }
 
-        // a queued interaction of s targets an object on the lot
+        // D7 (docs/370 §42.1): Sims the stub never touches and that keep the area loaded: carried or in a vehicle / on a horse
+        // (Parent set), carrying or riding another Sim (carriers), role Sims, sculpture / statue Sims, genies, imaginary friends
+        static bool UdOdd(Sim s, Dictionary<Sim, bool> carriers)
+        {
+            try
+            {
+                SimDescription d = s.SimDescription;
+                return s.Parent != null || carriers.ContainsKey(s) || d.AssignedRole != null || d.IsGenie || d.IsImaginaryFriend
+                    || Sim.SculptingTemporarySimDescriptionIDs.Contains(d.SimDescriptionId);
+            }
+            catch (Exception) { return true; }
+        }
+
+        // a queued interaction of s targets the lot or an object on it
         static bool UdHeading(Sim s, Lot lot)
         {
             try
@@ -43,7 +58,7 @@ namespace Ts3Fixes
                 foreach (InteractionInstance ii in s.InteractionQueue.InteractionList)
                 {
                     GameObject t = ii == null ? null : ii.Target as GameObject;
-                    if (t != null && t.LotCurrent == lot && s.LotCurrent != lot) return true;
+                    if (t != null && (t == lot || t.LotCurrent == lot) && s.LotCurrent != lot) return true;   // a visit-lot interaction targets the Lot
                 }
             }
             catch (Exception) { return true; }   // unreadable queue: treat as heading (pages in, the safe side)
@@ -59,11 +74,14 @@ namespace Ts3Fixes
             List<int> acts = new List<int>();
             List<Sim> touch = new List<Sim>();
             int keep = 0, pin = 0;
-            foreach (Sim s in Sims3.Gameplay.Queries.GetObjects<Sim>())
+            Sim[] all = Sims3.Gameplay.Queries.GetObjects<Sim>();
+            Dictionary<Sim, bool> carriers = new Dictionary<Sim, bool>();
+            foreach (Sim s in all) { try { Sim p = s == null ? null : s.Parent as Sim; if (p != null) carriers[p] = true; } catch (Exception) { } }
+            foreach (Sim s in all)
             {
                 if (s == null || s.HasBeenDestroyed) continue;
                 bool onLot, resident, heading, player;
-                try { onLot = s.LotCurrent == lot; resident = s.LotHome == lot; heading = !onLot && UdHeading(s, lot); player = UdPlayer(s); }
+                try { onLot = s.LotCurrent == lot; resident = s.LotHome == lot; heading = !onLot && UdHeading(s, lot); player = UdPlayer(s) || ((onLot || heading) && UdOdd(s, carriers)); }
                 catch (Exception) { onLot = true; resident = heading = false; player = true; }
                 bool seen = onLot || heading ? !TownieUnseen(s, null) : false;
                 int a = UnloadDesimCore.Classify(player, true, onLot, resident, heading, seen, clouded);
@@ -81,6 +99,11 @@ namespace Ts3Fixes
             }
             if (touch.Count > 0)
                 UdLog("clouded-desim: lot=0x" + lot.LotId.ToString("X16") + " sims=" + touch.Count + " walkoff=" + walk + " refs=" + reason);
+            // the area is clear only once no Sim we touched is still on it: EA's fade destroys one sim-minute later (alarm),
+            // a walker holds until it has left the lot
+            int held = 0;
+            foreach (UdWalk w in sUdWalks) { try { if (w.Lot == lot && w.S != null && !w.S.HasBeenDestroyed && w.S.LotCurrent == lot) held++; } catch (Exception) { held++; } }
+            if (held > 0) { refs += "desim in flight " + held; return false; }
             return true;
         }
 
@@ -89,8 +112,10 @@ namespace Ts3Fixes
         {
             foreach (UdWalk x in sUdWalks) if (x.S == s) return true;   // already walking off (the scan repeats each second)
             try { if (s.InteractionQueue != null) s.InteractionQueue.CancelAllInteractions(); } catch (Exception) { }
-            if (TownieUnseen(s, null)) { UdFade(s); return false; }
-            UdWalk w = new UdWalk(); w.S = s; w.T0 = CbNowUs(); w.Area = "0x" + lot.LotId.ToString("X16");
+            UdWalk w = new UdWalk(); w.S = s; w.T0 = CbNowUs(); w.Area = "0x" + lot.LotId.ToString("X16"); w.Lot = lot;
+            bool small; try { small = s.SimDescription.ToddlerOrBelow; } catch (Exception) { small = true; }
+            // unseen, or a baby / toddler (cannot take Go Here off a lot; EA's SendSimHome fades them too): EA fade now, held until destroyed
+            if (small || TownieUnseen(s, null)) { w.Fade = true; UdFade(s); sUdWalks.Add(w); return false; }
             try
             {
                 // [verified, decompiled Service.GetPositionInRandomLot] EA: a footpath or sidewalk off screen near the lot entry (30 m, then 200 m)
@@ -108,21 +133,96 @@ namespace Ts3Fixes
         static void UdFade(Sim s)
         {
             if (UdPlayer(s)) { CbDiag("clouded-desim: household-touched sim=" + (s == null ? "?" : s.FullName) + " (refused)"); return; }   // never: queue logForbid
-            try { if (!s.HasBeenDestroyed) { SimDescription d = s.SimDescription; s.FadeOut(false, true); if (d != null && sUdGone.Count < 64) sUdGone.Add(d); } } catch (Exception) { }
+            try
+            {
+                if (s.HasBeenDestroyed) return;
+                SimDescription d = s.SimDescription;
+                int st = UdKeepState(s);
+                sUdFades++; string kind = d == null ? "?" : d.Species + "/" + d.Age; int kn; sUdKinds.TryGetValue(kind, out kn); sUdKinds[kind] = kn + 1;
+                UdLog("clouded-desim: fade sim=" + s.FullName + " kind=" + kind + " stash=" + st);
+                s.SetObjectToReset();   // EA DaycareSituation.ForceRemovePerson: reset, then fade-and-destroy
+                s.FadeOut(false, true);
+                if (d != null && sUdGone.Count < 64) sUdGone.Add(d);
+            }
+            catch (Exception) { }
+        }
+
+        // D2 / D13 (docs/370 §42.1): what Sim.Destroy would lose that a resident needs back. Inventory: EA's Inventory.Dispose destroys
+        // the items and re-instantiation only re-grants starter objects, so the items go to the household's family inventory (EA's
+        // MoveObjectsTo precedent) and come back on the next instantiation (UdRestore), one-for-one replacing a fresh EA grant of the
+        // same type. Beds: BedData.Owner holds the Sim instance and nothing clears it on destroy, so EA's RelinquishOwnership runs
+        // (the page-out drops the dangling owner anyway). Stash lost at world quit: the items then stay in the family inventory.
+        static readonly Dictionary<ulong, List<IGameObject>> sUdStash = new Dictionary<ulong, List<IGameObject>>();
+        static int sUdFades, sUdStashed, sUdRestored, sUdBeds;
+        static readonly Dictionary<string, int> sUdKinds = new Dictionary<string, int>();   // species/age of each fade (D7 coverage)
+
+        // harness "cloudedborn desimstate": what the stub did this world (D2 / D7 / D13 coverage)
+        static string UdState()
+        {
+            string k = "";
+            foreach (KeyValuePair<string, int> e in sUdKinds) k += (k.Length > 0 ? "," : "") + e.Key + ":" + e.Value;
+            string r = "clouded-desim: state fades=" + sUdFades + " stashed=" + sUdStashed + " restored=" + sUdRestored + " beds=" + sUdBeds + " walks=" + sUdWalks.Count + " kinds=" + (k.Length > 0 ? k : "-");
+            CbDiag(r);
+            return r;
+        }
+        static int UdKeepState(Sim s)
+        {
+            int n = 0;
+            try
+            {
+                Inventory fam = s.Household == null || s.Household.SharedFamilyInventory == null ? null : s.Household.SharedFamilyInventory.Inventory;
+                Inventory inv = s.Inventory;
+                if (fam != null && inv != null && sUdStash.Count < 512)
+                {
+                    List<IGameObject> moved = new List<IGameObject>();
+                    foreach (IGameObject o in inv.FindAll<IGameObject>(false))
+                    {
+                        if (!inv.TryToRemove(o)) continue;
+                        if (fam.TryToAdd(o)) moved.Add(o); else inv.TryToAdd(o);
+                    }
+                    if (moved.Count > 0) sUdStash[s.SimDescription.SimDescriptionId] = moved;
+                    n = moved.Count; sUdStashed += n;
+                }
+            }
+            catch (Exception) { }
+            try { if (s.LotHome != null) foreach (Bed b in s.LotHome.GetObjects<Bed>()) { if (s.Bed == b) sUdBeds++; b.RelinquishOwnership(s, s.Household); } } catch (Exception) { }
+            return n;
+        }
+
+        static void UdRestore(Sim s)
+        {
+            List<IGameObject> items;
+            try
+            {
+                if (s == null || s.SimDescription == null || !sUdStash.TryGetValue(s.SimDescription.SimDescriptionId, out items)) return;
+                sUdStash.Remove(s.SimDescription.SimDescriptionId);
+                Inventory fam = s.Household == null || s.Household.SharedFamilyInventory == null ? null : s.Household.SharedFamilyInventory.Inventory;
+                if (fam == null || s.Inventory == null) return;
+                foreach (IGameObject o in items)
+                {
+                    GameObject g = o as GameObject;
+                    if (g == null || g.HasBeenDestroyed || !fam.Contains(o)) continue;   // the household used or sold it meanwhile
+                    foreach (IGameObject x in s.Inventory.FindAllOfType(o.GetType()))
+                        if (!items.Contains(x)) { s.Inventory.TryToRemove(x); x.Destroy(); break; }   // EA's fresh grant of the same item
+                    if (fam.TryToRemove(o)) { if (s.Inventory.TryToAdd(o)) sUdRestored++; else fam.TryToAdd(o); }
+                }
+            }
+            catch (Exception) { }
         }
 
         // harness "cloudedborn desimhome": a de-instantiated NPC whose home is still out is made for its home lot through EA's
         // SimDescription.Instantiate(Lot) (the destination hook pages the lot in first), then sent home with EA's MakeSimGoHome
-        static string UdHomeCheck()
+        // pos = place it by position at the home's entry point (EA SendSimHome), D4: the base Instantiate hook pages the home in
+        static string UdHomeCheck(bool pos)
         {
             foreach (SimDescription d in sUdGone)
             {
                 Lot home = d == null ? null : d.LotHome;
                 if (home == null || d.CreatedSim != null || CbIndex(home.LotId) < 0) continue;
-                Sim s = d.Instantiate(home);
+                Sim s = pos ? d.Instantiate(home.EntryPoint()) : d.Instantiate(home);
                 bool paged = CbIndex(home.LotId) < 0;
                 bool sent = s != null && Sim.MakeSimGoHome(s, false);
-                string r = "clouded-desim: gohome-check sim=" + d.FullName + " lot=0x" + home.LotId.ToString("X16") + " paged=" + paged + " instantiated=" + (s != null) + " gohome=" + sent;
+                string r = "clouded-desim: gohome-check sim=" + d.FullName + " lot=0x" + home.LotId.ToString("X16") + " paged=" + paged + " instantiated=" + (s != null) + " gohome=" + sent + " via=" + (pos ? "pos" : "lot");
                 CbDiag(r);
                 return r;
             }
@@ -141,6 +241,7 @@ namespace Ts3Fixes
                 UdWalk w = sUdWalks[i];
                 bool alive = w.S != null && !w.S.HasBeenDestroyed;
                 bool player = alive && UdPlayer(w.S);
+                if (w.Fade) { if (alive) continue; sUdWalks.RemoveAt(i); continue; }   // EA's fade alarm destroys it (one sim-minute)
                 int r = UnloadDesimCore.WalkStep((now - w.T0) / 1000.0, alive, player, alive && !player && TownieUnseen(w.S, null), w.Failed);
                 if (r == UnloadDesimCore.kWait) continue;
                 if (r == UnloadDesimCore.kDoneDestroy || r == UnloadDesimCore.kDoneFade) UdFade(w.S);
@@ -159,7 +260,7 @@ namespace Ts3Fixes
             return ClearArea(lot, "born", true, out refs) ? CloudedCore.kCloudable : r;
         }
 
-        static void UdReset() { sUdWalks.Clear(); sUdGone.Clear(); sUdLines = 0; }
+        static void UdReset() { sUdWalks.Clear(); sUdGone.Clear(); sUdStash.Clear(); sUdKinds.Clear(); sUdFades = sUdStashed = sUdRestored = sUdBeds = 0; sUdLines = 0; }
 
         // destination rule: a lot that is out pages in before a Sim is made for it or sent home to it
         static void BeforeEnter(Lot lot, string why, string who)
@@ -173,6 +274,7 @@ namespace Ts3Fixes
         {
             Patch(typeof(SimDescription), "Instantiate", new Type[] { typeof(Lot), typeof(ResourceKey) }, typeof(UdDescHook), "InstHook", "InstOrig");
             Patch(typeof(SimDescription), "InstantiateOffScreen", new Type[] { typeof(Lot), typeof(ResourceKey) }, typeof(UdDescHook), "OffHook", "OffOrig");
+            Patch(typeof(SimDescription), "Instantiate", new Type[] { typeof(Vector3), typeof(ResourceKey), typeof(bool), typeof(bool) }, typeof(UdDescHook), "PosHook", "PosOrig");   // D4: every overload ends here
             Patch(typeof(Sim), "MakeSimGoHome", new Type[] { typeof(Sim), typeof(bool), typeof(InteractionPriority), typeof(Sim.WalkStyle), typeof(Sims3.Gameplay.Autonomy.Callback), typeof(Sims3.Gameplay.Autonomy.Callback), typeof(Sims3.Gameplay.Autonomy.Callback) }, typeof(UdHooks), "GoHomeHook", "GoHomeOrig");   // the overload the shorter two call
         }
 
@@ -190,6 +292,16 @@ namespace Ts3Fixes
                 return OffOrig(lot, outfitKey);
             }
             public Sim OffOrig(Lot lot, ResourceKey outfitKey) { return null; } // receives SimDescription.InstantiateOffScreen(Lot,ResourceKey)
+            // D4: a Sim placed by position on a lot that is out (EA SendSimHome puts it at lotHome.EntryPoint()) pages the lot in
+            // first; after EA's body the resident gets its stashed inventory back (UdRestore)
+            public Sim PosHook(Vector3 position, ResourceKey outfitKey, bool addInitialObjects, bool forceAlwaysAnimate)
+            {
+                try { if (UdOn()) BeforeEnter(LotManager.GetLotAtPoint(position), "instantiate at", ((SimDescription)(object)this).FullName); } catch (Exception) { }
+                Sim s = PosOrig(position, outfitKey, addInitialObjects, forceAlwaysAnimate);
+                if (s != null && sUdStash.Count > 0) UdRestore(s);
+                return s;
+            }
+            public Sim PosOrig(Vector3 position, ResourceKey outfitKey, bool addInitialObjects, bool forceAlwaysAnimate) { return null; } // receives SimDescription.Instantiate(Vector3,ResourceKey,bool,bool)
         }
 
         public class UdHooks

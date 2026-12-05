@@ -179583,7 +179583,7 @@
     "bug": "docs/370 §42: Sim-blocked unload stub on Bridgeport (NPC homes cloud, non-household Sims de-instantiated, destination page-in)",
     "fix": "ts3fixes UnloadDesim.cs unloaddesim (kCloudedDesimStub) + CloudedBorn.cs cloudedborn",
     "save": "menu",
-    "note": "NOT RUN (2026-12-05). clouded-born-bp plus a de-instantiated resident made for its born home (desimhome) while the fill is held.",
+    "note": "NOT RUN (2026-12-05). clouded-born-bp plus a de-instantiated resident made for its born home (desimhome) while the fill is held. gapf2 (2026-12-05): + desimhomepos (D4) and desimstate (D2/D7/D13) soft steps.",
     "expect": "status left 0 marks>=1 after game 1; left>0 after game 2; native lines born list lots=N, pagein-native census=ok, manifest-written, manifest-read; left 0 at the end",
     "steps": [
       {
@@ -179783,6 +179783,30 @@
         },
         "mustMatch": "clouded-desim: gohome-check sim=.* paged=True instantiated=True",
         "note": "docs/370 §42: 20 s of live scans de-instantiate NPC residents of born homes; one is made for its home (EA Instantiate(Lot)): the destination hook pages the home in first, then EA MakeSimGoHome"
+      },
+      {
+        "soft": true,
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "desimhomepos"
+          ]
+        },
+        "mustMatch": "clouded-desim: gohome-check sim=.* paged=True instantiated=True .* via=pos",
+        "note": "docs/370 §42 D4: a second de-instantiated resident is placed by position at its born home entry point (EA SendSimHome path, base Instantiate(Vector3,..)): the hook pages the home in first"
+      },
+      {
+        "soft": true,
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "desimstate"
+          ]
+        },
+        "mustMatch": "clouded-desim: state fades=[1-9][0-9]* ",
+        "note": "docs/370 §42 D2/D7/D13 coverage: fades by species/age (pets, horses, toddlers when the world has them), inventory items stashed to the family inventory and restored on re-instantiation, bed owners released"
       },
       {
         "soft": true,
@@ -180731,7 +180755,7 @@
     "bug": "docs/370 §42: Sim-blocked unload stub on Isla Paradiso (NPC homes cloud, non-household Sims de-instantiated, destination page-in)",
     "fix": "ts3fixes UnloadDesim.cs unloaddesim (kCloudedDesimStub) + CloudedBorn.cs cloudedborn",
     "save": "menu",
-    "note": "NOT RUN (2026-12-05). clouded-born-ip plus a de-instantiated resident made for its born home (desimhome) while the fill is held.",
+    "note": "NOT RUN (2026-12-05). clouded-born-ip plus a de-instantiated resident made for its born home (desimhome) while the fill is held. gapf2 (2026-12-05): + desimhomepos (D4) and desimstate (D2/D7/D13) soft steps.",
     "expect": "status left 0 marks>=1 after game 1; left>0 after game 2; native lines born list lots=N, pagein-native census=ok, manifest-written, manifest-read; left 0 at the end",
     "steps": [
       {
@@ -180931,6 +180955,30 @@
         },
         "mustMatch": "clouded-desim: gohome-check sim=.* paged=True instantiated=True",
         "note": "docs/370 §42: 20 s of live scans de-instantiate NPC residents of born homes; one is made for its home (EA Instantiate(Lot)): the destination hook pages the home in first, then EA MakeSimGoHome"
+      },
+      {
+        "soft": true,
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "desimhomepos"
+          ]
+        },
+        "mustMatch": "clouded-desim: gohome-check sim=.* paged=True instantiated=True .* via=pos",
+        "note": "docs/370 §42 D4: a second de-instantiated resident is placed by position at its born home entry point (EA SendSimHome path, base Instantiate(Vector3,..)): the hook pages the home in first"
+      },
+      {
+        "soft": true,
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "desimstate"
+          ]
+        },
+        "mustMatch": "clouded-desim: state fades=[1-9][0-9]* ",
+        "note": "docs/370 §42 D2/D7/D13 coverage: fades by species/age (pets, horses, toddlers when the world has them), inventory items stashed to the family inventory and restored on re-instantiation, bed owners released"
       },
       {
         "soft": true,

@@ -39,6 +39,15 @@ const shape: [string, boolean][] = [
   ['mark lifts with the switch', /if \(UdOn\(\)\) f\.DesimClear = CloudedCore\.kYes;/.test(born)],
   ['live scan calls UdLive', /UdLive\(lot, f, vac, r\)/.test(born)],
   ['walk-offs polled each frame', /UdTick\(\);/.test(born)],
+  // §42.1 gap closures (2026-12-05)
+  ['D2/D13 EA reset before the fade (DaycareSituation pattern), state kept first', /int st = UdKeepState\(s\);[^]{0,500}?s\.SetObjectToReset\(\);[^\n]*\n\s*s\.FadeOut\(false, true\);/.test(ud)],
+  ['D2 bed owner released (EA RelinquishOwnership)', /b\.RelinquishOwnership\(s, s\.Household\)/.test(ud)],
+  ['D13 inventory to family inventory and back', /fam\.TryToAdd\(o\)\) moved\.Add\(o\)/.test(ud) && /if \(s != null && sUdStash\.Count > 0\) UdRestore\(s\);/.test(ud)],
+  ['area held until the touched Sims are gone (fade alarm)', /refs \+= "desim in flight " \+ held; return false;/.test(ud) && /if \(w\.Fade\) \{ if \(alive\) continue;/.test(ud)],
+  ['D7 odd Sims keep the area (carried, carriers, role, statue, genie, imaginary)', /s\.Parent != null \|\| carriers\.ContainsKey\(s\) \|\| d\.AssignedRole != null \|\| d\.IsGenie \|\| d\.IsImaginaryFriend/.test(ud) && /player = UdPlayer\(s\) \|\| \(\(onLot \|\| heading\) && UdOdd\(s, carriers\)\)/.test(ud)],
+  ['D7 babies and toddlers fade (no Go Here)', /if \(small \|\| TownieUnseen\(s, null\)\) \{ w\.Fade = true; UdFade\(s\);/.test(ud)],
+  ['D4 base Instantiate(Vector3, ResourceKey, bool, bool) hooked, page-in by point', /typeof\(Vector3\), typeof\(ResourceKey\), typeof\(bool\), typeof\(bool\) \}, typeof\(UdDescHook\), "PosHook", "PosOrig"/.test(ud) && /BeforeEnter\(LotManager\.GetLotAtPoint\(position\)/.test(ud)],
+  ['heading includes a target that is the lot itself', /t == lot \|\| t\.LotCurrent == lot/.test(ud)],
 ];
 let bad = 0;
 for (const [n, ok] of shape) if (!ok) { console.log(`FAIL source shape: ${n}`); bad++; }
