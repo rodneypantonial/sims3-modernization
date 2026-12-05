@@ -41,6 +41,34 @@ static void TestClouded() {
         assert(ClParseCloud(kt, strlen(kt), g_clCloud, 1) == 1);       // capped
         g_clCloudN = 0;
     }
+    // §57 record skip: gate choice, index round trip (every header byte refused when changed), pick list, hash
+    {
+        assert(RkAct(1, true, false, false, true) == 1 && RkAct(1, true, false, false, false) == 0 && RkAct(1, false, false, false, true) == 0);
+        assert(RkAct(2, true, true, false, true) == 0 && RkAct(2, true, true, true, true) == 1 && RkAct(2, false, false, false, true) == 1);
+        assert(RkAct(2, false, false, false, false) == 2 && RkAct(2, true, true, true, false) == 2 && RkAct(0, true, true, false, true) == 0);
+        static RkRow rr[3] = {{7, 0xA1, 0x11, 100, 40}, {7, 0xA2, 0x22, 140, 12}, {9, 0xB1, 0x33, 600, 8}};
+        static u8 ib[512];
+        static RkRow rb[4];
+        const DWORD n = RkFormatIndex(ib, sizeof ib, 0x1234, 0x5678, rr, 3);
+        assert(n == 28 + 3 * sizeof(RkRow) && RkFormatIndex(ib, n - 1, 0x1234, 0x5678, rr, 3) == 0);
+        assert(RkParseIndex(ib, n, 0x1234, 0x5678, rb, 4) == 3 && rb[1].obj == 0xA2 && rb[1].start == 140 && rb[1].len == 12 && rb[2].hash == 0x33);
+        assert(RkParseIndex(ib, n, 0x1235, 0x5678, rb, 4) == -2 && RkParseIndex(ib, n, 0x1234, 0x5679, rb, 4) == -2);  // world file changed
+        assert(RkParseIndex(ib, n, 0x1234, 0x5678, rb, 2) == -3 && RkParseIndex(ib, n - 1, 0x1234, 0x5678, rb, 4) == -3);
+        for (int b = 0; b < 8; b++) {  // magic / version mutated
+            ib[b] ^= 0x40;
+            assert(RkParseIndex(ib, n, 0x1234, 0x5678, rb, 4) == -1);
+            ib[b] ^= 0x40;
+        }
+        assert(RkIndexHash(rr, 3) != RkIndexHash(rr, 2) && RkFnv(RK_FNV0, (const u8*)"a", 1) == 0xAF63DC4C8601EC8Cull);
+        const char* pk = "# 1234 5678\ns 0000000000000007 00000000000000a1\r\ns 7 0\nzz\ns 9 b1\n";
+        static RkKey pkl[4];
+        assert(RkParsePick(pk, strlen(pk), 0x1234, 0x5678, pkl, 4) == 2 && pkl[0].obj == 0xA1 && pkl[1].lot == 9 && pkl[1].obj == 0xB1);
+        assert(RkParsePick(pk, strlen(pk), 0x1234, 0x5679, pkl, 4) == -1 && RkParsePick(pk, strlen(pk), 0x1234, 0x5678, pkl, 1) == 1);
+        assert(RkHas(pkl, 2, 9, 0xB1) && !RkHas(pkl, 2, 9, 0xA1) && RkDrop(pkl, 2, 7, 0xA1) == 1 && pkl[0].obj == 0xB1 && RkDrop(pkl, 1, 7, 0xA1) == 1);
+        memcpy(g_rkRow, rr, sizeof rr), g_rkRowN = 3;
+        assert(RkFind(7, 0xA2) == &g_rkRow[1] && !RkFind(9, 0xA2) && RkLotRows(7) == 2 && RkLotRows(8) == 0);
+        g_rkRowN = 0;
+    }
     static char buf[4096];
     static ClLot back[4];
     ClU64 gid, t, s, tm;
