@@ -173,6 +173,15 @@ static class CloudedCensusTest
         Check(CloudedCore.CreateSummary("10min", 4, 2, 1, 1, 0, 3, "a x3").StartsWith("clouded-create: summary when=10min total=4 keys=2 lots=1 pageins=1 pending=0 dropped=3 top=a x3"), "summary line keys");
     }
 
+    static CloudedCore.LotFacts RcClear()
+    {
+        CloudedCore.LotFacts f = new CloudedCore.LotFacts();
+        f.WorldLot = f.ActiveLot = f.HouseholdHome = f.HouseholdProperty = f.Houseboat = f.Occupied = f.SimsOn = f.HouseholdNear = f.SelectedNear = 0;
+        f.SimRefers = f.ScriptRefers = f.ObjectsInUse = f.OpenInteractions = f.PendingRoutes = 0;
+        f.HouseholdKnown = 1; f.ObjectsScanned = 1; f.Objects = 40;
+        return f;
+    }
+
     static void Main()
     {
         Check(CloudedCore.Decide(Clear()) == CloudedCore.kCloudable, "a clear community lot is cloudable");
@@ -544,6 +553,39 @@ static class CloudedCensusTest
         CatchUp();
         Hooks();
         CreateDetect();
+        // re-cloud on demand (docs/370 §36): every never-re-cloud fact refuses at yes and at unknown; pins and residential do not
+        CloudedCore.LotFacts rc = RcClear();
+        Check(CloudedCore.RecloudDecide(rc) == CloudedCore.kCloudable, "recloud: a clear loaded lot re-clouds");
+        Check(CloudedCore.RecloudDecide(null) == CloudedCore.kUnknownFact && CloudedCore.RecloudDecide(new CloudedCore.LotFacts()) == CloudedCore.kUnknownFact, "recloud: no facts refuse");
+        string[] rcNames = { "ActiveLot", "HouseholdHome", "HouseholdProperty", "Houseboat", "Occupied", "SimsOn", "HouseholdNear", "SelectedNear", "SimRefers", "ScriptRefers", "ObjectsInUse", "OpenInteractions", "PendingRoutes" };
+        int[] rcWant = { CloudedCore.kActive, CloudedCore.kHome, CloudedCore.kHouseholdProperty, CloudedCore.kHouseboat, CloudedCore.kOccupied, CloudedCore.kSimsOn, CloudedCore.kHouseholdNear, CloudedCore.kSelectedNear,
+            CloudedCore.kSimRefers, CloudedCore.kScriptRefers, CloudedCore.kObjectsInUse, CloudedCore.kOpenInteractions, CloudedCore.kPendingRoutes };
+        for (int i = 0; i < rcNames.Length; i++)
+            foreach (int v in new int[] { 1, -1, 2 })
+            {
+                CloudedCore.LotFacts g2 = RcClear();
+                typeof(CloudedCore.LotFacts).GetField(rcNames[i]).SetValue(g2, v);
+                int got = CloudedCore.RecloudDecide(g2);
+                Check(got == (v == 1 ? rcWant[i] : CloudedCore.kUnknownFact), "recloud: " + rcNames[i] + "=" + v + " gives " + CloudedCore.Name(got));
+            }
+        rc = RcClear(); rc.WorldLot = 1; Check(CloudedCore.RecloudDecide(rc) == CloudedCore.kWorldLot, "recloud: world lot");
+        rc = RcClear(); rc.HouseholdKnown = -1; Check(CloudedCore.RecloudDecide(rc) == CloudedCore.kUnknownFact, "recloud: unknown active household = household");
+        rc = RcClear(); rc.HouseholdKnown = 0; Check(CloudedCore.RecloudDecide(rc) == CloudedCore.kNoHousehold, "recloud: no active household");
+        rc = RcClear(); rc.ObjectsScanned = 0; Check(CloudedCore.RecloudDecide(rc) == CloudedCore.kUnknownFact, "recloud: objects not scanned");
+        rc = RcClear(); rc.Objects = 0; Check(CloudedCore.RecloudDecide(rc) == CloudedCore.kNoObjects, "recloud: empty lot has nothing to page");
+        rc = RcClear(); rc.PinnedObject = "class Mailbox"; rc.Residential = 1; rc.PurchasableVenue = 1; rc.FutureWorld = -1;
+        Check(CloudedCore.RecloudDecide(rc) == CloudedCore.kCloudable, "recloud: pins, residential, venue, future world do not refuse (the page is current state)");
+        // R4 (docs/370 §40): an NPC home with no resident in the world (no SimRefers, no SimsOn) is still refused
+        rc = RcClear(); rc.Occupied = 1; Check(CloudedCore.RecloudDecide(rc) == CloudedCore.kOccupied, "recloud: NPC home, residents not instantiated: refused");
+        // D10 (docs/370 §42): with unloaddesim (DesimClear yes) R4 and the Sim rules lift (ClearArea clears the NPC Sims); unknown
+        // or no DesimClear keeps R4; household and selected-Sim rules never lift
+        rc = RcClear(); rc.Occupied = 1; rc.SimsOn = 1; rc.SimRefers = 1; rc.DesimClear = 1; Check(CloudedCore.RecloudDecide(rc) == CloudedCore.kCloudable, "recloud D10: NPC home with desim clears");
+        foreach (int dv in new int[] { -1, 0 }) { rc = RcClear(); rc.Occupied = 1; rc.DesimClear = dv; Check(CloudedCore.RecloudDecide(rc) == CloudedCore.kOccupied, "recloud D10: DesimClear=" + dv + " keeps R4"); }
+        rc = RcClear(); rc.Occupied = 1; rc.DesimClear = 1; rc.HouseholdNear = 1; Check(CloudedCore.RecloudDecide(rc) == CloudedCore.kHouseholdNear, "recloud D10: household near never lifts");
+        rc = RcClear(); rc.DesimClear = 1; rc.SelectedNear = 1; Check(CloudedCore.RecloudDecide(rc) == CloudedCore.kSelectedNear, "recloud D10: selected near never lifts");
+        rc = RcClear(); rc.DesimClear = 1; rc.HouseholdHome = 1; Check(CloudedCore.RecloudDecide(rc) == CloudedCore.kHome, "recloud D10: household home never lifts");
+        rc = RcClear(); rc.SimsOn = 1; rc.ActiveLot = 1; Check(CloudedCore.RecloudDecide(rc) == CloudedCore.kActive, "recloud: household rules first");
+
         Console.WriteLine(sFails == 0 ? "cloudedcensus selftest: PASS" : "cloudedcensus selftest: " + sFails + " FAIL");
         Environment.Exit(sFails == 0 ? 0 : 1);
     }

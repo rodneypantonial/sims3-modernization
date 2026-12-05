@@ -377,6 +377,13 @@ CbSaveHook.SaveTravelHook,LoadSaveManager,SaveTravel,CloudedBorn.cs,SaveTravelOr
 CdHooks.CreateHook,Sims3.SimIFace.Simulator,CreateObject,CloudedCreate.cs,CreateOrig,no,no path to a yield in 3 overload(s),CloudedCreate,keep
 CdHooks.CloneHook,Sims3.SimIFace.Objects,Clone,CloudedCreate.cs,CloneOrig,no,no path to a yield in 1 overload(s),CloudedCreate,keep
 RhHook.FixHook,CareerManager,OnLoadFixup,CloudedProxy.cs,FixOrig,yes,CareerManager::OnLoadFixup > SkillBasedCareer::LeaveJob > .. 4 .. > StateMachineClient::RequestState,CloudedProxy,"keep, stub remap (SavedStacks.cs)"
+CbChestHooks.SelHook,Sims3.Gameplay.Objects.Miscellaneous.TreasureChestEP10,OnHouseholdChanged,CloudedBorn.cs,SelOrig,no,no path to a yield in 1 overload(s),CloudedBorn,keep
+CbAptHooks.SlotsHook,Lot,UpdateVirtualResidentialSlots,CloudedBorn.cs,SlotsOrig,no,no path to a yield in 1 overload(s),CloudedBorn,keep
+CbAptHooks.DoorsHook,Lot,AssignNPCDoors,CloudedBorn.cs,DoorsOrig,no,no path to a yield in 1 overload(s),CloudedBorn,keep
+CbAptHooks.DoorOfHook,Lot,GetAssociatedNPCDoor,CloudedBorn.cs,DoorOfOrig,no,no path to a yield in 1 overload(s),CloudedBorn,keep
+CiFindHook.FindHook,SimDescription,Find,CloudedIdentityUrn.cs,FindOrig,no,no path to a yield in 1 overload(s),CloudedIdentityUrn,keep
+CiFindHook.HomelessHook,SimDescription,GetHomelessSimDescriptionsFromUrnstones,CloudedIdentityUrn.cs,HomelessOrig,no,no path to a yield in 1 overload(s),CloudedIdentityUrn,keep
+CiFindHook.PurgeHook,Genealogy,PurgeDistantGenealogyRelations,CloudedIdentityUrn.cs,PurgeOrig,no,no path to a yield in 1 overload(s),CloudedIdentityUrn,keep
 CbTombHooks.CreateHook,TombRoomManager,CreateOrRemoveTombRoomManagerFromLotAsNecessary,CloudedTomb.cs,CreateOrig,no,no path to a yield in 1 overload(s),CloudedTomb,keep
 CbTombMgrHook.OpacityHook,TombRoomManager,DeleteExtraneousDesiredOpacityEntries,CloudedTomb.cs,OpacityOrig,no,no path to a yield in 1 overload(s),CloudedTomb,keep
 CbTombMgrHook.FogHook,TombRoomManager,FogAppropriateRooms,CloudedTomb.cs,FogOrig,no,no path to a yield in 1 overload(s),CloudedTomb,keep

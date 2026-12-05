@@ -2,7 +2,7 @@
 // Windows (.NET Framework csc).
 //   node tools/selftest/cloudedcensus/run.ts
 import { execFileSync, CSC } from '../csc-shim.ts';
-import { mkdirSync } from 'node:fs';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 
 const ROOT = resolve(import.meta.dirname, '..', '..', '..');
@@ -154,7 +154,6 @@ if (gh.indexOf('CbWildflowerPick(') < 0 || gh.indexOf('CbWildflowerPick(') > gh.
 console.log('wildflower spring pick pages in first ok');
 
 // mutations: each must turn the selftest red (proves the tests see the rule)
-import { writeFileSync } from 'node:fs';
 const core = readFileSync(join(ROOT, 'mods', 'ts3fixes', 'src', 'CloudedCore.cs'), 'utf8');
 // docs/370 §54: the catch-up skips the household lot and an unknown scope before it fires anything, fires object alarms only,
 // removes a one-shot before its callback (as AlarmManager.Simulate), never replays a yielding alarm, and is switch-gated.
@@ -240,3 +239,64 @@ for (const [name, from, to] of mutants) {
 }
 if (killed !== mutants.length) process.exit(1);
 console.log(`mutations killed ${killed}/${mutants.length}`);
+// docs/370 §40 R4: mutation - RecloudDecide without the Occupied fact (an NPC home whose residents are not instantiated
+// re-clouds) must FAIL the test above.
+{
+  const core = readFileSync(join(ROOT, 'mods', 'ts3fixes', 'src', 'CloudedCore.cs'), 'utf8');
+  const from = 'kHouseboat, kOccupied, kSimsOn, kHouseholdNear, kSelectedNear', to = 'kHouseboat, kSimsOn, kHouseholdNear, kSelectedNear';
+  const fromV = 'f.Houseboat, f.Occupied, f.SimsOn, f.HouseholdNear, f.SelectedNear', toV = 'f.Houseboat, f.SimsOn, f.HouseholdNear, f.SelectedNear';
+  if (!core.includes(from) || !core.includes(fromV)) { console.log('FAIL R4 mutation not applied (RecloudDecide text moved)'); process.exit(1); }
+  const msrc = join(out, 'cloudedcensus-mut-r4.cs'), mexe = join(out, 'cloudedcensus-mut-r4.exe');
+  writeFileSync(msrc, core.replace(from, to).replace(fromV, toV));
+  execFileSync(CSC, ['/nologo', '/optimize+', '/platform:x86', '/langversion:5', `/out:${mexe}`, join(import.meta.dirname, 'CloudedCensusTest.cs'), msrc, join(ROOT, 'mods', 'ts3fixes', 'src', 'UnloadDesimCore.cs'), join(ROOT, 'mods', 'ts3fixes', 'src', 'CloudedHouseboatsCore.cs'), join(ROOT, 'mods', 'ts3fixes', 'src', 'CloudedWorldTypesCore.cs')], { stdio: 'pipe' });
+  let failed = false;
+  try { execFileSync(mexe, [], { stdio: 'pipe' }); } catch { failed = true; }
+  if (!failed) { console.log('FAIL R4 mutation (NPC home re-clouds) PASSED - the test does not guard it'); process.exit(1); }
+  console.log('R4 mutation (no Occupied fact in RecloudDecide): FAIL as expected');
+}
+
+// docs/370 §42 D10: R4 lifts only through DesimClear, which only RcFacts sets, only with unloaddesim on and the household walk
+// complete and clear; RecloudOut then calls ClearArea and holds the page-out while a Sim instance is still on the lot.
+{
+  const core = readFileSync(join(ROOT, 'mods', 'ts3fixes', 'src', 'CloudedCore.cs'), 'utf8');
+  const from = 'if (f.DesimClear == kYes && UnloadDesimCore.Lifts(rule[i])) continue;   // docs/370 §42 (D10)', to = 'if (UnloadDesimCore.Lifts(rule[i])) continue;   // docs/370 §42 (D10)';
+  if (!core.includes(from)) { console.log('FAIL D10 mutation anchor missing (RecloudDecide DesimClear gate)'); process.exit(1); }
+  const msrc = join(out, 'cloudedcensus-mut-d10.cs'), mexe = join(out, 'cloudedcensus-mut-d10.exe');
+  writeFileSync(msrc, core.replace(from, to));
+  execFileSync(CSC, ['/nologo', '/optimize+', '/platform:x86', '/langversion:5', `/out:${mexe}`, join(import.meta.dirname, 'CloudedCensusTest.cs'), msrc, join(ROOT, 'mods', 'ts3fixes', 'src', 'UnloadDesimCore.cs'), join(ROOT, 'mods', 'ts3fixes', 'src', 'CloudedHouseboatsCore.cs'), join(ROOT, 'mods', 'ts3fixes', 'src', 'CloudedWorldTypesCore.cs')], { stdio: 'pipe' });
+  let failed = false;
+  try { execFileSync(mexe, [], { stdio: 'pipe' }); } catch { failed = true; }
+  if (!failed) { console.log('FAIL D10 mutation (R4 lifted without DesimClear) PASSED - the test does not guard it'); process.exit(1); }
+  const rcs = readFileSync(join(ROOT, 'mods', 'ts3fixes', 'src', 'CloudedRecloud.cs'), 'utf8');
+  const need: [string, string][] = [
+    ['UdOn gate', 'ud = UdOn();'],
+    ['DesimClear only with the switch and a clear household walk', 'if (ud) f.DesimClear = house ? CloudedCore.kNo : CloudedCore.kYes;'],
+    ['household walk runs with the switch', 'if (f.SimRefers == CloudedCore.kNo || ud)'],
+    ['household Sims still refuse open interactions', '!(ud && !UdPlayer(s) && ('],
+    ['ClearArea before the page-out', 'ClearArea(lot, "recloud", false, out refs)'],
+    ['page-out waits for the Sim instances to leave', 'why = "desim in flight (retry)"'],
+  ];
+  for (const [n, t] of need) if (!rcs.includes(t)) { console.log('FAIL D10 re-cloud wiring: ' + n); process.exit(1); }
+  console.log('D10 mutation (R4 lifted without DesimClear): FAIL as expected; re-cloud desim wiring ok');
+}
+
+// docs/370 §43: a first-try -7 that is only a lag waits uncounted (SettleWait); the forced retry stays the ceiling with its own
+// line. Mutation: SettleWait without the cap (a real foreign lot would never reach the counted path) must FAIL the test above.
+{
+  const core = readFileSync(join(ROOT, 'mods', 'ts3fixes', 'src', 'CloudedCore.cs'), 'utf8');
+  const from = '&& tries >= 0 && tries < kSettleMaxTries;', to = '&& tries >= 0;';
+  if (!core.includes(from)) { console.log('FAIL settle mutation anchor missing (SettleWait cap)'); process.exit(1); }
+  const msrc = join(out, 'cloudedcensus-mut-settle.cs'), mexe = join(out, 'cloudedcensus-mut-settle.exe');
+  writeFileSync(msrc, core.replace(from, to));
+  execFileSync(CSC, ['/nologo', '/optimize+', '/platform:x86', '/langversion:5', `/out:${mexe}`, join(import.meta.dirname, 'CloudedCensusTest.cs'), msrc, join(ROOT, 'mods', 'ts3fixes', 'src', 'UnloadDesimCore.cs'), join(ROOT, 'mods', 'ts3fixes', 'src', 'CloudedHouseboatsCore.cs'), join(ROOT, 'mods', 'ts3fixes', 'src', 'CloudedWorldTypesCore.cs')], { stdio: 'pipe' });
+  let failed = false;
+  try { execFileSync(mexe, [], { stdio: 'pipe' }); } catch { failed = true; }
+  if (!failed) { console.log('FAIL settle mutation (no cap) PASSED - the test does not guard it'); process.exit(1); }
+  const page = body('static bool CbPageIn('), clear2 = body('static int CbClearEnsure(');
+  const settle = page.indexOf('CloudedCore.SettleWait('), counted = page.indexOf('sCbFails[id] = ++f;');
+  if (!(settle >= 0 && settle < counted) || !page.includes('rc = CbClearEnsure(id, out lag);') || !page.includes('"cloudedborn: pagein-forced-retry lot=0x"')
+    || !clear2.includes('if (tries == 0) lag = CloudedCore.kLagView;') || !clear2.includes('{ lag = CloudedCore.kLagDestroy; return -7; }')) {
+    console.log('FAIL CbPageIn / CbClearEnsure: a lag must settle before the counted failure, the forced retry logs its own line'); process.exit(1);
+  }
+  console.log('settle mutation (no cap): FAIL as expected; first-try lag settles uncounted ok');
+}
