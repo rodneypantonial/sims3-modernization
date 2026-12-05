@@ -2239,8 +2239,8 @@ mutations, 16/16 killed). Under `kCloudedStableIds` only:
 ### 58.10 Fourth agent (2026-12-05): build, harness ops, queue, reserve hook (static + selftest, NOT RUN)
 
 - Build `ts3fixes.clouded-ids-1205` registered (`--on kCloudedBorn,kCloudedVacant,kCloudedVenues,kCloudedOwnables,kCloudedRecloud,
-  kCloudedDesimStub,kCloudedStableIds`, read-back x7 true). Native `native.clouded-ids-1205`: NOT built (a game job ran the whole
-  session); command in the handoff. The queue pins `game-copy/ts3native.asi.clouded-ids-1205`, so its dry-run refuses on that file only.
+  kCloudedDesimStub,kCloudedStableIds`, read-back x7 true). Native `native.clouded-ids-1205` built in a job gap (sha256 c8a12cc5cb98,
+  full native selftest ok), managed rebuilt with the ops below (sha256 5c93b62c77de), both at ec9c3e117. Queue dry-run clean.
 - Harness ops: `deadrel[:<hex desc id>]` (read-only): each dead Sim in a lot urn or held by §58.9, relationships (other id + LTR) and
   family tree (spouse / parent / child / sibling ids) hashed order-free (`CloudedIdentityCore.RelHash`); first answer per id = the
   reference, later answers `equal / differs / disposed (IsValidDescription false) / lost`, ghost alarms on live urns (`ghost-lost`).

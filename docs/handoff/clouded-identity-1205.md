@@ -18,8 +18,9 @@ Branch `gaps/clouded-identity-1205`, worktree `.claude/worktrees/clouded-identit
 
 - Agent 4: build `ts3fixes.clouded-ids-1205` registered (read-back x7); harness ops `deadrel[:<id>]` + `recloud-kind:<kind>`;
   repros `clouded-ids-sv` / `clouded-ids-bp` + queue `clouded-ids-1205.json` (NOT ARMED); native reserve + page-in remap in
-  clouded.cpp behind `[Clouded] ReserveIds=0` + native selftest (2 mutations killed). `native.clouded-ids-1205` NOT built: the
-  game job `bp-clouded-createdetect` ran the whole session (no gap in 45 min). Details docs/370 §58.10.
+  clouded.cpp behind `[Clouded] ReserveIds=0` + native selftest (2 mutations killed). `native.clouded-ids-1205` built in a job gap
+  (sha256 c8a12cc5cb98, commit ec9c3e117, full native selftest ok) and registered; managed rebuilt at ec9c3e117 (sha256 5c93b62c77de).
+  Queue dry-run clean. Details docs/370 §58.10.
 
 ## Next (in order)
 1. **Ghost rule (Rodney 11:10 + follow-up, FIRST)**: replace the urn refusal "its ghost is out" (`UrnDecide` ghostOut,
@@ -32,13 +33,8 @@ Branch `gaps/clouded-identity-1205`, worktree `.claude/worktrees/clouded-identit
    first, description not disposed (the old mutation 'urn ghost out released' changes with it). Queue step: a night with the ghost
    out at the cemetery and the camera away -> de-instantiated -> urn clouds -> page-in -> the ghost spawns again at the urn on a
    later night (>= 24 h, V-660-58g). Facts: docs/370 §58.10 last bullet (all [V]).
-2. **Native build** when `node tools/harness/track.ts status` shows `job: -`:
-   `native/ts3native/build.cmd C:\<worktree>
-ative	s3native\out-ids` (from the worktree; runs the native selftest), then copy
-   `out-ids	s3native.asi` to `game-copy/ts3native.asi.clouded-ids-1205` and
-   `node tools/builds.ts add game-copy/ts3native.asi.clouded-ids-1205 --name native.clouded-ids-1205 --commit <head> --note "docs/370 §58.10"`.
-   Then `node tools/harness/queue.ts tools/harness/queues/clouded-ids-1205.json --dry-run` (today it refuses only on that asi).
-   Add `"Clouded.ReserveIds": 1` to the queue ini only after step 3.
+2. Native + managed builds are registered (`*.clouded-ids-1205`); rebuild + re-register both after 1 and 3 (new names, repin
+   the queue). Add `"Clouded.ReserveIds": 1` to the queue ini only after 3.
 3. **Managed wiring of the reserve/remap**: `CloudedNative.Reserve(int op, uint lo, uint hi)` icall decl; op 1 for each id of a
    page set after `OutWrite` ok and for mark ids of still-born lots; op 2 at page-in; at `CiPageIn` read pairs (op 5, 6..9), feed
    `CloudedIdentityCore.Remap`, log `identity: collision remap`, op 10; op 0 at world load / quit. Rebuild + re-register both.
