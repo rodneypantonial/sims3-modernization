@@ -108,6 +108,19 @@ static class CloudedCensusTest
         for (int r = 0; r < CloudedCore.kReasonCount; r++) Check(!CloudedCore.Name(r).StartsWith("reason "), "name of reason " + r);
         Check(CloudedCore.Name(CloudedCore.kReasonCount).StartsWith("reason "), "reason count matches the names");
 
+        // lever 1 venues (docs/370 §43): rule 14 lifted only with venues on and a known non-resort; untagged lots never
+        g = Clear(); g.PurchasableVenue = 1; g.Resort = 0;
+        Check(CloudedCore.Decide(g, false) == CloudedCore.kPurchasable && CloudedCore.Decide(g, false, false) == CloudedCore.kPurchasable, "venue refused with venues off");
+        Check(CloudedCore.Decide(g, false, true) == CloudedCore.kCloudable, "tagged venue cloudable with venues on");
+        g.Resort = 1; Check(CloudedCore.Decide(g, false, true) == CloudedCore.kPurchasable, "resort stays must-load");
+        g.Resort = -1; Check(CloudedCore.Decide(g, false, true) == CloudedCore.kPurchasable, "resort unknown = must load");
+        g = Clear(); g.PurchasableVenue = 1; g.Resort = 0; g.PinnedObject = "rabbit hole"; Check(CloudedCore.Decide(g, false, true) == CloudedCore.kPinned, "venue with a rabbit hole stays pinned");
+        g = Clear(); g.UntaggedVenue = 1; Check(CloudedCore.Decide(g, true, true) == CloudedCore.kUntaggedVenue, "untagged venue never lifted");
+        g = Clear(); g.PurchasableVenue = 1; g.Resort = 0; g.SimsOn = 1; Check(CloudedCore.Decide(g, false, true) == CloudedCore.kSimsOn, "venue lift keeps the Sim rules");
+        g = Clear(); g.PurchasableVenue = 1; g.Resort = 0;
+        Check(!CloudedCore.AllReasons(g, false, true).Contains(CloudedCore.kPurchasable) && CloudedCore.AllReasons(g, false, false).Contains(CloudedCore.kPurchasable), "AllReasons follows the venue lift");
+        Check(CloudedCore.kApiVersion == 12, "api version 12");
+
         // vacant homes later: only a known-vacant residential lot; occupied or unknown occupancy stays must-load
         g = Clear(); g.Residential = 1;
         Check(CloudedCore.Decide(g) == CloudedCore.kResidential && CloudedCore.Decide(g, true) == CloudedCore.kCloudable, "vacant home later");
@@ -166,7 +179,6 @@ static class CloudedCensusTest
         Check(CloudedCore.ReloadPlan(100, 7, 100, 8, true) == CloudedCore.kPlanRefill, "plan time changed");
         Check(CloudedCore.ReloadPlan(0, 0, 0, 0, true) == CloudedCore.kPlanRefill, "plan unknown facts refill");
         Check(CloudedCore.ReloadPlan(100, 7, 100, 7, false) == CloudedCore.kPlanGone, "plan lot gone");
-        Check(CloudedCore.kApiVersion == 11, "api version 11");
         // §31: architecture objects (Stairs, Pool) made before the page-in pair with the layer copy of the same class at the same spot
         {
             string St = "Sims3.Gameplay.Core.Stairs", Po = "Sims3.Gameplay.Pools.Pool";
@@ -295,6 +307,12 @@ static class CloudedCensusTest
         Check(CloudedCore.TopTokens(top, 2) == "+Chair@L2 x3,+Stairs@L1 x3", "top classes: most frequent first, ties by name, capped");
         Check(CloudedCore.TopTokens(new Dictionary<string, int>(), 5) == "none", "no diff classes: none");
         Check(CloudedCore.Summary("IslaParadiso", 24, 22, 2, 0, 1, 2, 0, 3, "+Stairs@L1 x2") == "clouded summary: world=IslaParadiso lots=24 equal=22 differs=2 pending=0 kept=1 hidden=2 twins=0 unpaired=3 classes=+Stairs@L1 x2", "summary line keys");
+        // docs/370 §43.6 G6: daily 3:00 cleanup runs missed while born (tph 100 ticks per hour, tick 0 = day start)
+        Check(CloudedCore.DailyRunsBetween(800, 2600, 100, 3.0) == 0, "day 0 8:00 to day 1 2:00: no 3:00 passed");
+        Check(CloudedCore.DailyRunsBetween(800, 2700, 100, 3.0) == 1, "3:00 exactly at t1 counts (alarm fired)");
+        Check(CloudedCore.DailyRunsBetween(300, 2600, 100, 3.0) == 0, "3:00 exactly at t0 does not count");
+        Check(CloudedCore.DailyRunsBetween(800, 800 + 2400 * 5, 100, 3.0) == 5, "five days: five runs");
+        Check(CloudedCore.DailyRunsBetween(2600, 800, 100, 3.0) == 0 && CloudedCore.DailyRunsBetween(0, 5000, 0, 3.0) == 0, "backwards clock / no tick rate: none");
         Hooks();
         Console.WriteLine(sFails == 0 ? "cloudedcensus selftest: PASS" : "cloudedcensus selftest: " + sFails + " FAIL");
         Environment.Exit(sFails == 0 ? 0 : 1);

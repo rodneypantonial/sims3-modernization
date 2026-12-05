@@ -1549,3 +1549,145 @@ Known limits [inferred, docs/51 I-660-31..33]: a non-household Sim routing near 
 re-cloud for the moment (`PendingRoutes`, transient; ClearArea cannot see a terrain Go Here target); the inventory stash lives in
 memory, so a world quit between the fade and the next instantiation leaves the items in the family inventory; a fresh EA grant is
 replaced one-for-one by type only (two phones before: both come back, the fresh one is dropped).
+## 43. Lever 1: cloud venues, community and rabbit-hole lots (2026-12-05, static + offline scan, switch only, not built)
+
+Goal (Rodney): cloud lots as necessary, including the venues refused today as "purchasable venue type" (BP 17, IP 16, §26) and
+the rabbit-hole and role-giver pins. Static read of the script decompile (Sims3GameplaySystems / Sims3GameplayObjects; the pack
+code is merged into these). Line numbers are the decompile's; method names only.
+
+### 43.1 Holder table (summary; per-row evidence in the handoff `docs/handoff/lever1-venues-1205.md`)
+
+| group | holder | reads the lot's objects? | treatment |
+|---|---|---|---|
+| lot picks | `Lot.HowMuchItWantsSimToCome`, `IsOpenVenue`/`GetHoursOfOperation`, `LotManager.GetCommercialLots`/`GetAllCommunityLots`, hot spots, active-career picks (firefighter, stylist, lifeguard, performer), `Service.IsServiceRequested` | no, the Lot record [verified] | KEEP |
+| visit / go-to | `VisitCommunityLot.Run` (front door, `IResortTower`, shell, after-arrival autonomy), `GoToCommunityLot.Run`, `GoToLot.Run`, `VisitLot.Run`, phone invitations | `VisitCommunityLot`/`VisitLot` yes [verified] | PAGE-IN-ON-DEST (hook H1/H2 below) |
+| NPC venue filler | `FakeMetaAutonomy.FindAssignment` (rabbit-hole interactions on every community lot), `FakeMetaAutonomySituation` ctor (`GetObjects<RabbitHole>`) | yes [verified] | PAGE-IN at `Service.CreateSituation` (H5) |
+| service Sims | `ServiceSituation.DoRouteToLot` (may teleport onto the lot) | no [verified] | PAGE-IN at H6 |
+| venue type | `Lot.PostWorldLoad` -> `UpdateCommercialMetaAutonomyType`: on an **untagged** lot (undefined sub type) the venue type comes from an object count (park, gym, bookshelf, graveyard, pool, beach, fishing, rabbit hole) | yes [verified] | PIN untagged lots (born: counts 0 -> wrong type, never recomputed by us) |
+| role givers | `RoleManagerTask.FillRoleGiverObjects` (`Queries.GetObjects<IRoleGiver>()`, loop every 30 sim-min), roles drop when the giver is gone | yes [verified] | PIN in role hours (a page-in on arrival brings staff up to 30 sim-min late for a household visitor) |
+| rabbit holes | `RabbitHole.OnLoad` -> `CareerLocation.OnLoadFixup` fills `Career.Locations`; `Career.OnLoadFixup` binds the saved rabbit-hole id, else first location / none; `CareerManager.FixUpCareersAndCareerLocations` repairs and reassigns school | yes, at world start [verified] | PIN (a household Sim's job / school would move: household rule) until a per-object must-load stub exists natively |
+| rabbit-hole lookups | `GetRabbitHolesOfType` / `GetClosest...` / `GetRandom...`, `Occupation.SpawnRandomJobHelper`, combo parts | yes [verified] | PIN with the rabbit hole |
+| Showtime gig | `Gig.PrepareVenueForShow` (`IShowFloor`, `ICrowdMonster`) | yes [verified] | PIN while a gig is scheduled, or page in at the alarm (H10) |
+| resorts | `ResortManager` hourly / wedding / feeding checks | yes [inferred] | PIN |
+| spawns on lot picks | wildflowers, scavenger, unicorn pool, meteor, time portal, protest | spawn [inferred] | page in on pick (existing §27 rule) |
+| prices / buy venue | `RealEstateModel.GetPropertiesForSale`, venue map tag, `PurchaseVenue` test | worth from contents [verified call sites] | PAGE-IN when the UI opens (H9, like `MovingDialog.Show`) |
+| nightly cleanup | `LotManager.CleanUpLotsAndInventories` | yes; a born lot has nothing to clean [inferred equal] | KEEP |
+
+Destination page-in hook points [verified signatures]: H1 `InteractionInstance.RunInteractionWithoutCleanup()` (every
+interaction run; target is a born `Lot` or sits on one), H2 `InteractionQueue.Add` / `AddNext` (x2) / `PushAsContinuation`
+(early start), H3 `Lot.PlanToLotEx` / `PlanToLot` / `RoutingComponent.RouteToLot(ulong)` (backstop only: `VisitCommunityLot`
+reads objects before routing), H5 `Service.CreateSituation(Lot, Sim, int, ObjectGuid)`, H6 `ServiceSituation.DoRouteToLot`,
+H7 `Situation.ForceSituationSpecificInteraction` (3 overloads), H8 `Sim.InternalOnSetLotCurrent` (arrival / teleport
+backstop), H9 `RealEstateModel.GetPropertiesForSale`, H10 `Gig.PrepareVenueForShow`. None virtual except H8.
+
+### 43.2 What the lever can lift exactly today
+
+Rule 14 (purchasable venue type) for **tagged** venue types (not undefined, not `kEP10_Resort`), with H1/H2/H5/H6/H7/H9/H10
+page-in first. Rabbit holes, role givers, untagged community lots, resorts and gig lots stay pinned (reasons above). Offline
+scan (`tools/clouded-world-scan.ts`, new columns `would_born_venues`, `reason_venues`; installed worlds, new game):
+
+| world | born today | lever on | gained lots (objects) |
+|---|---|---|---|
+| Isla Paradiso | 38 | 49 | +11 (1923) |
+| Appaloosa Plains | 17 | 25 | +8 (1916) |
+| Moonlight Falls | 22 | 30 | +8 (1649) |
+| Bridgeport | 11 | 16 | +5 (638) |
+| Sims University | 12 | 16 | +4 (424) |
+| Starlight Shores | 13 | 16 | +3 (573) |
+| Sunset Valley, Twinbrook, China, Egypt, France | 22, 18, 16, 10, 26 | same | 0 (record v32: no venue sub type offline; `venue?` 13/13/15/3/5 decided only in game) |
+| future worlds, university test | 0 | 0 | 0 |
+
+Community lots still pinned with the lever on (all worlds): role giver 19 (alone 12), `ObjectSpawner` 7, `BikeRack` 6 (+3 with
+others), urnstone 5, `StereoCommunity` 4 (+5), `BuffetTable` 3, `Vehicle` 2, `HorseJump` 1. Rabbit-hole lots stay out of the count.
+
+### 43.3 Gaps (open)
+
+- G1 untagged venue type: fixed in the mark, §43.4.
+- G2 role givers: a must-load stub (giver object only) or a role-hours pin needs native per-object skip; not built.
+- G3 rabbit holes: same per-object stub; careers bind at world start, so a page-in cannot repair them [verified].
+- G4 not checked: every enqueue passes H2; bistro / dance club / university / future venue managers; Sims3StoreObjects;
+  saved roles with an absent giver; `EnsureAllLotObjects` has no C# caller [inferred].
+- Proposed ledger rows (docs/51, ids at merge): A2/E1 untagged venue type from object count; D2 careers need the rabbit hole at
+  world start.
+
+Built: switch `kCloudedVenues` (default False, `Instantiator.cs` + `build-fixes.ts` tuning XML), scan columns. Not built:
+`CloudedVenues.cs`, hooks, build, queue (handoff).
+
+### 43.4 Untagged venue type: the mark pinned too little (2026-12-05, static + fix; own commit, cherry-pick for `gaps/e-classifier-1205`)
+
+Cause [verified, decompile]: `Lot.PostWorldLoad` reads the lot's sub type from the world file, then calls
+`CalculateMetaAutonomyTypeAndConsiderAddingToPublicMetaObjects`; for a non-residential lot whose sub type is
+`kCommercialUndefined`, `UpdateCommercialMetaAutonomyType` sets the venue type (`GetMetaAutonomyType`) from object counts (graveyard
+objects, gym objects, bookshelves, art, pools, beach objects, fishing spots, park objects, school / police / business / criminal /
+science / military rabbit holes). A born lot has 0 objects at that point, so it reads `MiscellaneousExpectingPeople` (vanilla could
+be `SmallPark`, `BigPark`, `Library`, ...). The other callers are Edit Town exit, the active lot's build/buy exit and an options
+change, so nothing recounts it after a page-in. The type feeds venue picks (`HowMuchItWantsSimToCome`, public meta objects, active
+topics), household autonomy included. Exposure [inferred]: the mark's `IsPurchasableType` test answers no for
+`kCommercialUndefined`, so untagged lots passed; SV's 3 born community lots (`0x090800218A79BDF0` with `ChessTableOutdoorPark`,
+`0xF57B0023FE0B9190`, `0x0908001F397A8970`; mark log `clouded-all-gapbc-1205`, rerun logs `clouded-p2-rerun*`) are record-v32 lots
+with no sub type in the file; the logs never printed their in-game sub type, so whether they were untagged is not proven.
+
+Fix (CloudedCore api 11): fact `UntaggedVenue` = `LotType != Residential && CommercialLotSubType == kCommercialUndefined` (EA's
+own condition), rule `kUntaggedVenue` ("untagged venue type (counted from objects at world load)") after rule 14: such lots stay
+must-load. Unknown = refuse as for every fact. A skip list written by an older build can still birth one for one load: `CbFinish`
+then recounts the type after the page-in (`CalculateMetaAutonomyTypeAndConsiderAddingToPublicMetaObjects`, the public meta add is
+idempotent; diag `cloudedborn: untagged recount lot=... type ...`). New diag `cloudedborn: marked-venue lot=... sub=... type=...`
+for every non-residential lot the mark births (the next run names the SV lots' sub types). Offline scan: rule mirrored
+(`untagged venue type`); 13 lots on newer records now report it, born totals unchanged (they had pins too). Self-test: fact table,
+source shape, mutant "untagged venue not refused" (7/7 killed). Expected in game: SV born 17 -> 14 if all 3 are untagged.
+
+### 43.5 Built: CloudedVenues.cs, the mark lift and the destination hooks (2026-12-05, built, not run)
+
+- Mark: `CloudedCore.Decide(f, vacant, venues)` / `AllReasons(f, vacant, venues)` (api 12): rule 14 skipped when the venue switch
+  is on and the new fact `Resort` is known no (`kEP10_Resort` stays must-load; unknown refuses). Pins (rabbit hole, role givers,
+  urnstone, ...), the Sim rules and §43.4 untagged lots stay. `CbMark`, the vacant flag, the blocker list, the live scan and
+  `UdLive` (§42) pass `VnOn()` = `Instantiator.kCloudedVenues && ShortcutOn("cloudedborn")`. No row flag: the live scan reads the
+  switch itself (switch off on a later load = the lot refuses live = paged in).
+- Destination page-in, synchronous before EA's body, a lot not in the born list costs one `CbIndex`: H1
+  `InteractionInstance.RunInteractionWithoutCleanup` (target lot or the target's `LotCurrent`), H2 the private
+  `InteractionQueue.InsertInteraction` (every `Add` / `AddNext` / `AddNextIfPossible*` / `PushAsContinuation` / `ReplaceInteraction`
+  ends there [verified], so H7 `ForceSituationSpecificInteraction` needs no own hook; chains with CallCensus' hook), H5
+  `Service.CreateSituation`, H6 `ServiceSituation.DoRouteToLot`, H8 `Sim.InternalOnSetLotCurrent` (backstop: diag
+  `cloudedborn: venue-missed lot=` = a path the others missed; the queue forbids it), H9 `RealEstateModel.GetPropertiesForSale`
+  (`CbPageAll`), H10 `Gig.PrepareVenueForShow` (chains with gigpullaudience). H3 (route-to-lot) not built: H1/H2 come first.
+  Role Sims made for a venue page it in through §42 `BeforeEnter` (`SimDescription.Instantiate(Lot)`); unseen NPCs on a born
+  venue go through §42 `ClearArea` in `UdLive`. Household / selected / unknown Sims: nothing here changes a Sim.
+- Harness: `CloudedBornCheck venuenpc|venuehh` gives an NPC (or the selected Sim) EA's `VisitCommunityLot` to a born community lot
+  and reports `listed-after=False` when the queue insert paged it in. Repros `clouded-venue-sv/bp/ip` (= `clouded-born-*` + those two
+  soft steps). Self-test: Decide with venues on/off, resort / unknown resort / pinned / untagged / Sims-on refused, AllReasons,
+  source shape (each hook pages in before its `Orig`, every Decide caller passes `VnOn()`), mutant "resort lifted" (8/8).
+- G4 static pass (venue managers, store objects, saved roles) [verified unless marked]: show stages, velvet ropes and advanced bars
+  are `IRoleGiver`, so NPC shows, gig lot checks, celebrity and bar code only touch pinned lots. Open for a venue born with the
+  lever on (fix before arming the lever by default; the queue shows them): G5 `Lot.PostWorldLoad` also caches room portal objects,
+  buildable shells, the festival venue type (`SeasonalLotMarker`) and pet bowls (DogPark / CatJungle) on 0 objects: replay on page-in
+  or pin festival / pet-park lots; G6 `LotManager.CleanUpLotsAndInventories` (daily) skips the born lot's magic cleanup and season
+  change (also true for today's born homes): replay on page-in; G7 `Bartending.BartendingVenueHelper.OnOpen/Close` lights and music
+  of a bar-type lot with no bar (a bar is a role giver) [inferred rare]: set the open/closed state on page-in; G8 `HorseJump`
+  (new game) `CheckForConnectingJumps` on page-in (HorseJump lots are pinned today). Food trucks skip a born lot's wide parking
+  (accept). Saved roles with an absent giver: `Role.OnLoadFixUp` keeps a role whose giver comes back null (only non-standard
+  givers, role-giver lots stay loaded).
+
+### 43.6 Gaps G5-G8 closed statically: page-in replays what vanilla did while the lot was born (2026-12-05, built, not run)
+
+Static answers (script decompile, method names only):
+
+| gap | vanilla while the lot is born | on a born lot | fix (`CloudedDayReplay.cs`, from `CbFinish`) |
+|---|---|---|---|
+| G5 lot caches | `Lot.PostWorldLoad`: venue type (`CalculateMetaAutonomyTypeAndConsiderAddingToPublicMetaObjects`: object counts on untagged lots, `IPetBowl.OnHandToolPlacementOnTerrainBase` on DogPark / CatJungle), untagged community sub type from that type, portal cache (`CacheRoomObjects<IPortalConnectionObject>`), buildable shells / cost (`UpdateCachedValues`) [verified] | ran on 0 objects | portal cache and cached values were already redone (`RefreshObjectCaches`, `UpdateCachedValues`); `CbVenueReplay` redoes the venue step for every non-residential lot (pet bowls) and sets an untagged lot's sub type as EA does. Other world-start object indexes are §41 H3 (pin or replay) |
+| G6 daily cleanup | `LotManager.CleanUpLotsAndInventories` at 3:00, every lot: `MagicallyCleanUp(!IsWorldLot)` unless the active Sim may treat it as home (or it is controllable) without virtual slots; else `MagicallyChangeSeason` [verified] | the record part ran (puddles, burnt tiles, fire restore, shared fridge, dive-lot glow); the object loop (`FindAllObjectsToClean`: clean, snack bowl refill, throw away, books back to shelf or gone, `IDestroyOnMagicalCleanup` gone) and `RepairAllObjects` found nothing; `MagicallyChangeSeason` needs a `SeasonalLotMarker` (pinned) [verified] | `CbCleanupReplay`: when at least one 3:00 passed since the lot was born (`CloudedCore.DailyRunsBetween`; born since this session's mark, or since day 0 after 3:00 for a save's list [inferred]), the object loop and repair once (idempotent: no Sim used the lot in between) under EA's own branch test and its active-job exit. Unknown scope (no active Sim / household) or the active household's lot: skipped and logged |
+| G6 season / weather | flag poles get the wind state only when the wind level changes (`IFlagPole.SetWavy`); spring `Wildflower` list of every community lot (+ active home), one random flower per hour placed outside; fountains freeze/thaw; plant look; LeafPile rot; face-paint patterns [verified] | flags still; a flower placed on a born lot avoids no objects; fountains (`OnStartup` reads extreme cold), plant look (`OnStartup` -> `UpdateSeasonalState`) and LeafPile (needs a raking Sim) come out equal [verified]; FacePaintingBooth through `OnCreation` [inferred] | `CbFlagReplay` sets the current wind state (SeasonsManager's last level by reflection; no Seasons = still). `CbWildflowerPick` (in the existing `WildflowerTaskHook.GrowHook`, before EA's body): a born pick pages in at the alarm, so the flower lives its vanilla life and EA's random draws keep their order (deferring would need lifespan + winter replayed) |
+| G7 bar lights | `Bartending.BartendingVenueHelper` open / close alarms switch indoor lights, `ITurnOnOffOnVenues`, music and ambience on every lot of the bar type [verified] | missed | `CbBarReplay`: on a `Bartending.IsBarVenue` lot EA's own hour test picks open or closed and EA's own (private) switches run by reflection |
+| G8 horse jumps | `HorseJump` world-start connect | `HorseJump` is in the pin list and the H3 list: never born, the lever does not lift pins [verified] | none |
+
+Order: the census check compares the world-file state with the mark first (`census=equal` keeps its meaning), then the day replay
+logs `cloudedborn: day-replay lot=0x... cleanup=runs=N objects=a removed=b flags=... bar=...`. Still open [inferred]: a born
+lot's plants miss their own growth alarms (water, growth, harvest) and a reviving rain (`Plant.OnRevivingRain`); a fresh plant
+is alive and unweeded, so it differs in water / fertilizer / growth stage only (new gap G9, not built). Objects removed by the
+cleanup replay lower a later round-trip count against the mark: the day-replay line names them. Not covered here:
+TraitChip / TreasureChestEP10 (other lanes).
+
+Build `ts3fixes.clouded-lever1c-1205` (--on kCloudedBorn, kCloudedVacant, kCloudedVenues, kCloudedDesimStub, read back True x4).
+Queue `clouded-lever1c-1205.json` (NOT ARMED): repros `clouded-day-sv/bp/ip` = `clouded-venue-*` plus, with the fill held, a
+season change to spring and a clock jump past 3:00 (soft); requires a day-replay line with runs >= 1, forbids `threw` and
+`unknown-scope`. Self-test: `DailyRunsBetween` cases, source shape (replay after the census line, unknown / household exits
+before the object loop, born clock set at the mark, bar test, wildflower pick before `GrowOrig`), 2 new mutants (10/10 killed).

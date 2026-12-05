@@ -103,7 +103,7 @@ namespace Ts3Fixes
         {
             sCbChecked = false;
             if (!CbLive()) return;
-            sCbEpoch++; sCbHold = false; sCbBank = 0; sCbBackoff.Clear(); sCbFails.Clear(); sCbMust.Clear(); sCbSeenSit.Clear(); sCbChecks.Clear(); sCbKept.Clear(); sCbHidden.Clear(); sCbArch.Clear(); sCbHhBorn.Clear(); sCbWbdOurs.Clear(); sCbWbdForeign.Clear(); sCbNextScan = 0; UdReset();
+            sCbEpoch++; sCbBornT0 = -1; sCbHold = false; sCbBank = 0; sCbBackoff.Clear(); sCbFails.Clear(); sCbMust.Clear(); sCbSeenSit.Clear(); sCbChecks.Clear(); sCbKept.Clear(); sCbHidden.Clear(); sCbArch.Clear(); sCbHhBorn.Clear(); sCbWbdOurs.Clear(); sCbWbdForeign.Clear(); sCbNextScan = 0; UdReset();
             int n = -1;
             try
             {
@@ -135,6 +135,7 @@ namespace Ts3Fixes
             Lot first = null;
             foreach (Lot l in LotManager.AllLots) if (l != null && !l.IsWorldLot) { first = l; break; }
             if (first == null || CloudedNative.Mark(0, Lo(first.LotId), Hi(first.LotId), 0, 0, 0, 0) != 0) return;
+            sCbBornT0 = SimClock.CurrentTicks;   // §43.6: lots marked now are born from this clock on
             sCbMarkClasses.Clear(); sCbMarkLv.Clear();
             sCbSumKept = sCbSumHidden = sCbSumTwins = sCbSumUnpaired = 0; sCbSumClasses.Clear();
             Lot active = LotManager.ActiveLot;
@@ -172,12 +173,12 @@ namespace Ts3Fixes
                     CldScriptFact(f, lot, scriptRefs, scriptKnown);
                     // docs/370 §42: NPC homes mark too; their Sims are cleared live by UnloadDesim (household decided live, rules 3-5)
                     if (UdOn()) f.DesimClear = CloudedCore.kYes;
-                    int r = CloudedCore.Decide(f, vacantOn);
+                    int r = CloudedCore.Decide(f, vacantOn, VnOn());
                     if (r >= 0 && r < why.Length) why[r]++;
                     if (r != CloudedCore.kCloudable && r != CloudedCore.kWorldLot) CbRefusedLot(lot, f, vacantOn, ruleLots, pinLots, sole, ref lines);
                     if (r == CloudedCore.kPinned) { int k; pins.TryGetValue(f.PinnedObject, out k); pins[f.PinnedObject] = k + 1; }
                     if (r != CloudedCore.kCloudable) continue;
-                    bool vacant = CloudedCore.Decide(f, false) != CloudedCore.kCloudable;
+                    bool vacant = CloudedCore.Decide(f, false, VnOn()) != CloudedCore.kCloudable;
                     int count = CloudedNative.LotCount(Lo(lot.LotId), Hi(lot.LotId));
                     if (count <= 0) { noCount++; continue; }
                     // rerun5: 12 of 18 marked lots held only Mailbox + TrashcanOutside, which EnsureLotObjects recreates on the skipped lot
@@ -236,7 +237,7 @@ namespace Ts3Fixes
         // one compact line per refused lot (capped), every failing rule and every pin class; feeds the per-rule counts
         static void CbRefusedLot(Lot lot, CloudedCore.LotFacts f, bool vacantOn, int[] ruleLots, Dictionary<string, int> pinLots, Dictionary<string, int> sole, ref int lines)
         {
-            List<int> all = CloudedCore.AllReasons(f, vacantOn);
+            List<int> all = CloudedCore.AllReasons(f, vacantOn, VnOn());
             string rs = "", ps = "";
             foreach (int x in all) { if (x >= 0 && x < ruleLots.Length) ruleLots[x]++; rs += (rs.Length > 0 ? "; " : "") + CloudedCore.Name(x); }
             if (f.Pins != null)
@@ -601,9 +602,9 @@ namespace Ts3Fixes
             {
                 // EA's post-load step (LotManager.PostLoadLot) after init, so the world file's own mailbox / trash can are seen
                 try { lot.EnsureLotObjects(); lot.UpdateVirtualResidentialSlots(); lot.UpdateCachedValues(true); lot.MakeLotMetricsDirty(); lot.RefreshObjectCaches(); CbMailboxFixup(lot);
-                      // §43.4: a list from a build before the UntaggedVenue pin may still birth an untagged lot; EA's world-load venue
-                      // count ran on 0 objects, so recount it now that they are in (idempotent public-meta add)
-                      if (lot.LotType != LotType.Residential && lot.CommercialLotSubType == CommercialLotSubType.kCommercialUndefined) { lot.CalculateMetaAutonomyTypeAndConsiderAddingToPublicMetaObjects(); CbDiag("cloudedborn: untagged recount lot=0x" + id.ToString("X16") + " type " + lot.GetMetaAutonomyType); } }
+                      // §43.4 / §43.6 G5: EA's world-load venue step ran on 0 objects (untagged lots' type and sub type, pet bowls);
+                      // redo it now that they are in (idempotent public-meta add)
+                      CbVenueReplay(lot, id); }
                 catch (Exception x) { DiagLine("cloudedborn: recompute lot=0x" + id.ToString("X16") + " threw " + x.GetType().Name); }
             }
             // without the random fruit, as the mark recorded it (docs/370 §16), and without the kept script spawns (§17)
@@ -630,6 +631,8 @@ namespace Ts3Fixes
             }
             CbDiag("cloudedborn: pagein lot=0x" + id.ToString("X16") + " why=" + k.Why + " rc=" + rc + " ms=" + k.Ms.ToString("F1") + " passes=" + k.Passes + " objects=" + count
                 + " vanilla=" + k.N + " random=" + st.Rand + (twins > 0 ? " twins=" + twins : "") + " worth=" + worth + " vanilla-worth=" + k.W + " census=" + (rc != 0 ? "none" : refill ? "refill" : ok ? "equal" : "differs"));
+            // §43.6 G6/G7: after the check (world-file state), what vanilla did to these objects while the lot was born
+            if (rc == 0 && lot != null) CbDayReplay(lot, id);
         }
 
         static long CbNowUs() { uint u = SrcNowUs(); sCbNow += unchecked(u - sCbLastUs); sCbLastUs = u; return sCbNow; }
@@ -688,7 +691,7 @@ namespace Ts3Fixes
                     // the lot's contents were judged by the mark; live, only who is near it or needs it can change the answer
                     f.Objects = (int)CloudedNative.Expect(Lo(id), Hi(id), 0); f.ObjectsScanned = CloudedCore.kYes; f.PinnedObject = null;
                     bool vac = (CloudedNative.Expect(Lo(id), Hi(id), 3) & 2) != 0;
-                    r = CloudedCore.Decide(f, vac);
+                    r = CloudedCore.Decide(f, vac, VnOn());
                     if (r != CloudedCore.kCloudable && UdOn() && UnloadDesimCore.Lifts(r)) r = UdLive(lot, f, vac, r);   // docs/370 §42
                 }
                 catch (Exception) { r = CloudedCore.kUnknownFact; }
@@ -797,8 +800,9 @@ namespace Ts3Fixes
                 return r;
             }
             if (op == "roundtrip") return CbRoundTrip();
-            if (op == "desimhome" || op == "desimhomepos") return UdHomeCheck(op == "desimhomepos");
-            if (op == "desimstate") return UdState();   // docs/370 �42: fades by kind, inventory stashed / restored, beds released   // docs/370 �42: a de-instantiated resident comes home (destination page-in)
+            if (op == "venuenpc" || op == "venuehh") return VnVisitCheck(op == "venuehh");   // docs/370 §43 lever 1
+            if (op == "desimhome" || op == "desimhomepos") return UdHomeCheck(op == "desimhomepos");   // docs/370 §42: a de-instantiated resident comes home (destination page-in)
+            if (op == "desimstate") return UdState();   // docs/370 §42: fades by kind, inventory stashed / restored, beds released
             // harness (docs/370 §20): force the §17 script spawn on a still-born lot (EA's TrySpawnWeatherStone did not land on one in rerun12).
             // Same shape as EA's: an object made out of the world, placed with FindGoodLocation near a vacant community lot, added to the world.
             if (op == "spawn") return CbForceSpawn();

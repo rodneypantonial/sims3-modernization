@@ -21,7 +21,8 @@ namespace Ts3Fixes
         // 8 (2026-12-05): ArchTwins (architecture-made Stairs / Pool paired with the layer copy at the same spot)
         // 9 (2026-12-05): HiddenNow (native-only objects counted as they are now, never above the page-in count)
         // 11 (2026-12-05): UntaggedVenue rule (docs/370 §43.4)
-        public const int kApiVersion = 11;
+        // 12 (2026-12-05): Decide / AllReasons venuesLater (lever 1, §43): rule 14 lifted for tagged non-resort venues; Resort fact
+        public const int kApiVersion = 12;
 
         public const int kNo = 0, kYes = 1, kUnknown = -1;
 
@@ -34,6 +35,7 @@ namespace Ts3Fixes
             public int PurchasableVenue = kUnknown, FutureWorld = kUnknown, TombOrShell = kUnknown;
             // non-residential lot with no venue sub type: EA's Lot.PostWorldLoad counts its objects for the venue type (docs/370 §43.4)
             public int UntaggedVenue = kUnknown;
+            public int Resort = kUnknown;   // sub type kEP10_Resort (ResortManager reads the objects hourly; stays must-load)
             // a role giver, situation or service request points at the lot with no Sim present (tourists are RoleTourist roles)
             public int ScriptRefers = kUnknown;
             // docs/370 §42 Sim-blocked unload (kCloudedDesimStub): kYes = every Sim behind the NPC-home rules can be cleared by
@@ -145,7 +147,11 @@ namespace Ts3Fixes
 
         // vacantLater (Rodney 2026-12-04): a residential lot no household lives on may load later under fog. The caller
         // must page it in first when real estate, move-in or Edit Town touches it (docs/370 §6 P2). Off: P1 rule 12 holds.
-        public static int Decide(LotFacts f, bool vacantLater)
+        public static int Decide(LotFacts f, bool vacantLater) { return Decide(f, vacantLater, false); }
+
+        // venuesLater (lever 1, docs/370 §43): a purchasable (tagged) venue that is not a resort may load later; the destination
+        // hooks (CloudedVenues.cs) page it in first. Unknown Resort refuses.
+        public static int Decide(LotFacts f, bool vacantLater, bool venuesLater)
         {
             if (f == null) return kUnknownFact;
             // order: identity, household and Sims first (the household exemption), then world state, then the lot's contents
@@ -156,6 +162,7 @@ namespace Ts3Fixes
             for (int i = 0; i < rule.Length; i++)
             {
                 if (rule[i] == kResidential && val[i] == kYes && vacantLater && f.Occupied == kNo) continue;  // vacant home: later
+                if (rule[i] == kPurchasable && val[i] == kYes && venuesLater && f.Resort == kNo) continue;   // venue: page-in on destination
                 if (f.DesimClear == kYes && UnloadDesimCore.Lifts(rule[i])) continue;   // docs/370 §42: UnloadDesim clears the Sims
                 if (val[i] == kYes) return rule[i];
                 if (val[i] != kNo) return kUnknownFact;
@@ -168,7 +175,9 @@ namespace Ts3Fixes
 
         // Every rule that refuses the lot, in rule order (Decide reports only the first). Same facts, same exemptions as
         // Decide; AllReasons(f, v)[0] == Decide(f, v) whenever Decide refuses. Diagnostics: names every blocker of a lot.
-        public static List<int> AllReasons(LotFacts f, bool vacantLater)
+        public static List<int> AllReasons(LotFacts f, bool vacantLater) { return AllReasons(f, vacantLater, false); }
+
+        public static List<int> AllReasons(LotFacts f, bool vacantLater, bool venuesLater)
         {
             List<int> r = new List<int>();
             if (f == null) { r.Add(kUnknownFact); return r; }
@@ -179,6 +188,7 @@ namespace Ts3Fixes
             for (int i = 0; i < rule.Length; i++)
             {
                 if (rule[i] == kResidential && val[i] == kYes && vacantLater && f.Occupied == kNo) continue;
+                if (rule[i] == kPurchasable && val[i] == kYes && venuesLater && f.Resort == kNo) continue;
                 if (f.DesimClear == kYes && UnloadDesimCore.Lifts(rule[i])) continue;
                 if (val[i] == kYes) r.Add(rule[i]);
                 else if (val[i] != kNo && !r.Contains(kUnknownFact)) r.Add(kUnknownFact);
@@ -301,6 +311,15 @@ namespace Ts3Fixes
         public static int CountNow(int native, int rand, int keptSeen, int keptOff, int hiddenAtPageIn, int visible)
         {
             return native - rand - keptSeen - keptOff - HiddenNow(hiddenAtPageIn, native, visible + keptOff);
+        }
+
+        // docs/370 §43.6 G6: how often a daily alarm at hourOfDay fired in (t0, t1] (clock ticks, tph = ticks per hour; tick 0 is
+        // a day start). EA's venue cleanup (LotManager.CleanUpLotsAndInventories) runs daily at 3:00; a born lot missed each one.
+        public static int DailyRunsBetween(long t0, long t1, long tph, double hourOfDay)
+        {
+            if (tph <= 0 || t1 <= t0) return 0;
+            double h0 = (double)t0 / tph - hourOfDay, h1 = (double)t1 / tph - hourOfDay;
+            return (int)(Math.Floor(h1 / 24.0) - Math.Floor(h0 / 24.0));
         }
 
         public static int HiddenNow(int atPageIn, int native, int visible)

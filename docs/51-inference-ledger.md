@@ -8227,3 +8227,9 @@ Update 2026-11-29 (Rodney): ErrorTrapSpread is slow by design (a small per-tick 
 | I-660-31 | 370 §42.2 | A non-household Sim routing near a lot without a queued interaction target on it (a terrain Go Here) is not seen by `ClearArea`; re-cloud keeps refusing on `PendingRoutes` until the route ends (transient, seconds). | open: runtime (`recloud-rc1j-1204` refusal reasons) |
 | I-660-32 | 370 §42.1 D7 | A carried Sim's `Parent` is its carrier and a rider's `Parent` is the horse, so `Parent`-based carrier detection catches carrying and riding. | open: static trace of the carry / ride slot parenting, or runtime on a world with toddlers / horses |
 | I-660-33 | 370 §42.1 D13 | The one-for-one type replacement in `UdRestore` only drops EA's fresh starter grants (phone, diploma, trait books); NPC-seeded items of a stashed type are not double-counted. | open: runtime (`desimstate` stashed vs restored on IP) |
+| I-660-V01 | 370 §43.6 G6 | A save's born list was marked at its new game's world load on day 0 after 3:00, so the venue cleanups it missed are the 3:00 runs from day 1 on. |
+| I-660-V02 | 370 §43.6 G6 | Replaying the cleanup object loop once equals N vanilla runs: with no Sim on the born lot, a second run finds nothing new to clean, refill, throw away or remove. |
+| I-660-V03 | 370 §43.6 G6 | A wildflower placed right after the synchronous page-in sees the lot's objects in the placement check (native footprints are in before script init). |
+| I-660-V04 | 370 §43.6 G6 | FacePaintingBooth gets its season patterns through `OnCreation` at page-in, as at a new game. |
+| I-660-V05 | 370 §43.6 G7 | A born bar-type lot never has an extended closing time (that needs a party request on the lot), so the open / closed hour test is the whole state. |
+| I-660-V06 | 370 §43.6 G9 | A born lot's plants miss their own growth alarms; a paged-in plant differs from vanilla in water, fertilizer and growth stage only. |
