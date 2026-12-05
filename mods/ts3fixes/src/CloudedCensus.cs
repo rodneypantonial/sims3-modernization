@@ -274,7 +274,7 @@ namespace Ts3Fixes
         static int sCldHooksCtx = -1;
         static void CldHooksReset(bool wb, bool spawner)
         {
-            int ctx = (wb ? 1 : 0) | (spawner ? 2 : 0) | (CloudedCore.OwnablesLift ? 4 : 0);
+            int ctx = (wb ? 1 : 0) | (spawner ? 2 : 0) | (CloudedCore.OwnablesLift ? 4 : 0) | CloudedCore.SpecialLift << 3;
             if (ctx != sCldHooksCtx) { sCldHooks.Clear(); sCldHooksApt.Clear(); sCldHooksOff.Clear(); sCldHooksAptOff.Clear(); sCldHooksCtx = ctx; }
         }
 
@@ -373,6 +373,7 @@ namespace Ts3Fixes
                     key = CloudedCore.OwnableHold(lot.Household != null, owner != null && owner != lot, sCldVehPicks.ContainsKey(g.ObjectId));
                     pin = key;
                 }
+                if (pin == null && sCldLiftWb >= 0) { pin = CbSpecialHold(g, f); if (pin != null) key = pin; }   // docs/370 sec. 59
                 if (pin == null) continue;
                 if (f.PinnedObject == null) f.PinnedObject = pin;
                 if (sCldAllPins)

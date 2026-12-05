@@ -2415,3 +2415,52 @@ re-cloud for the moment (`PendingRoutes`, transient; ClearArea cannot see a terr
 memory, so a world quit between the fade and the next instantiation leaves the items in the family inventory; a fresh EA grant is
 replaced one-for-one by type only (two phones before: both come back, the fresh one is dropped).
 
+
+## 59. Special lot kinds: tombs, festivals, dive sites, beaches (2026-12-05, static, built, not run)
+
+Branch `gaps/lots-special-1205` (from `gaps/clouded-integ-1205`). Sources: decompiled Steam 1.67 scripts (paths relative to the
+decompiled tree; GS = Sims3GameplaySystems, GO = Sims3GameplayObjects). Switches (all default off, all need `kCloudedBorn`):
+`kCloudedTombs`, `kCloudedFestivals`, `kCloudedDiveSites`, `kCloudedBeaches` (`CloudedSpecial.cs`, `CloudedCore.SpecialLifted` /
+`TombRuleLifted` / `SpecialHold` / `SpecialDue`). No Sim is touched by any of them (household, selected and unknown Sims unchanged).
+
+### 59.1 Holder table
+
+| Kind | Holder | Stored | EA reader | Read from outside? | Fix | V/I |
+|---|---|---|---|---|---|---|
+| tomb | traps, secret doors, rubble, levers, hideables, coin piles, sarcophagus flags, warp-well discovery, chest opened | object fields (`TombTrap.cs:1293`, `SecretDoor.cs:93`, `TreasureChest.cs:397`, `RubblePile.cs:214`, `WallLampLever.cs:170`, `Sarcophagus.cs:1195`, `DiveWell.cs:890`) | the objects | no | page holds them (save data); born lot keeps the world file's state | V |
+| tomb | trigger links (`TombObjectData` `TriggerInfo`, ObjectGuid keys) | object component | same lot | no | same-lot; a re-cloud needs stable ids (`kCloudedStableIds`, `gaps/clouded-identity-1205`) | V |
+| tomb | room info, desired opacities, explored-by lists | **Lot** saved data (`Lot.cs:1760`, `TombRoomInfo.cs:25`) | `TombRoomManager` | refog on household change (`TombRoomManager.cs:937`) | kept on the lot; B2 guards + fog replay (§47.1) | V |
+| tomb | keystone panels used | household | `KeystonePanel.PostWorldLoadAdventureFixup` `:215` | household | B2 replay (§47.1) | V |
+| tomb | `AdventureComponent.AdventureKeys` (static key -> ObjectGuid, never pruned on dispose) | static | opportunities: `Opportunity.cs:871/1974/3392`, `OpportunityManager.cs:3786/3857/5021/5136/5217/5301`, `TombRoomManager.cs:1409` | **yes** | **hold**: an object listed in `AdventureKeys` at the mark keeps its tomb lot (`adventure key`). Exact page-in on demand needs a hook on ~9 opportunity sites + stable ids: not built | V |
+| tomb | TravelComplete resets: chest refill (`TreasureChest.cs:428` -> `:665`), treasure reset (`TreasureComponent.cs:1156` -> `:1721`), spawn points (`TreasureSpawnPoint.cs:231`, world query) | event subscriptions | the objects | no | **hold** (`tomb treasure roll`): the resets roll random numbers; a page-in roll is random-equal only (same call as B1, Rodney's) | V |
+| tomb, dive | named warp: `DiveWell.GetNamedWarpWell` `:1082`, `UnderwaterCave.GetNamedDestination` `:1377` (world queries) | object names | `Dive`, cave Explore / teleport | **yes** (target may be on another lot) | **hold** (`named warp`, any switch state): when the world holds any named link, every lot with a DiveWell / UnderwaterCave / IUnderwaterCaveDestination stays loaded | V (code), I-660-S03 (shipped worlds) |
+| festival | `SeasonalLotMarker` season, item sets, lot name, alarms | marker fields (`SeasonalLotMarker.cs:271`) | `PostWorldLoad` `:1172` -> `UpdateSeason` `:1037` | **yes**: `Lot.Name` (`Lot.cs:1385`), `Lot.GetMetaAutonomyVenueType` (`Lot.cs:3412`, D&P `VenueTypeExistsInWorldCheckFunction`) | pin lifted with `kCloudedFestivals`; the born lot pages in on the first fill pass (`SpecialDue`: EA has no festival schedule, the festival is permanent); page-in replays `UpdateSeason(false)` (`CbSpecialReplay`). Gap: readers between world load and that pass see the H9-ensured marker (I-660-S04) | V / I |
+| festival | egg hunt (`Lot.ChangeSeason` `:7908`, daily cleanup 3:00), spring dance (8:00 last spring day) | Lot / object | daily | no | covered: the lot is paged in at once, long before 3:00 | V |
+| festival | contest objects (apple bobbing, face paint, rink ...) | object | own lot venue type | no | none | V |
+| dive | dive lot (`Lot.IsDivingLot` `:1718`), map tags, front desk, highlighted dive lots | lot record | `ResortFrontDesk.cs:1178`, `EditTownModel.cs:562` | through the record | none | V |
+| dive | scuba from the sea (`GoHereAndScubaDive`), `MarineLifeSpawner` (needs a selectable Sim on the lot) | - | destination | destination | destination page-in; switch off = born dive lots page in at once | V |
+| beach | `kBeach` record, lifeguard tower (`LifeguardChair` not a role giver, `LifeguardChair.cs:18`), sea flag, towels | record / native | `Sim.cs:4207` autonomy, `Terrain.cs:853` | through the record | none | V |
+| beach | lifeguard career: `Lifeguard.cs:1278` `GetCommercialLots(kBeach)`, `Terrain.SurveyBeach` `PlanToLotEx`, fallback `GetObjects<Shell>` | lot objects | lifeguard job | **yes** | `SpecialDue`: a born beach lot pages in while any Sim is a lifeguard; switch off = at once | V |
+
+### 59.2 What each switch does
+
+- `kCloudedTombs`: mark lifts `TombRoomMarker` / `KeystonePanel` / `TreasureSpawnPoint` and rule 16 on a lot that is not an
+  apartment (unknown apartment fact keeps the rule); `SpecialHold` keeps adventure-key and treasure-roll lots. B2 (§47.1) replays the rest.
+- `kCloudedFestivals`: mark lifts the `SeasonalLotMarker` pin; live `CbSpecialMust` pages a born festival lot in at once; page-in `UpdateSeason(false)`.
+- `kCloudedDiveSites` / `kCloudedBeaches`: off (default) = a born dive / beach lot pages in on the first fill pass (closes the
+  cross-lot reads that `kCloudedVenues` left open); on = it stays out (beach: until any Sim is a lifeguard).
+- `named warp` hold: at every mark, any switch state (it only keeps lots loaded).
+
+**Pins left, with reason:** adventure-key tomb lots and treasure-roll tomb lots (above); `ObjectSpawner` (B1 vacation rolls),
+urnstones (per-object keep lane) and role givers (§52 proxy) on tomb lots (their own owners). Re-cloud (not on this branch) must
+drop a lot's `AdventureKeys` entries at page-out: a stale guid is an NRE path at `Opportunity.cs:3392` / `OpportunityManager.cs:5139`.
+
+### 59.3 Offline (holders scan, upper bound)
+
+`tools/clouded-world-scan.ts --houseboats --lever3b --desim --apartments --ownables --reader-proxy --atlas <dir>` with and without
+`--tombs --festivals` (born with venues): China 44 -> 50 (+6), Egypt 24 -> 32 (+8), France 48 -> 49 (+1); every other world +0
+(no festival lot in the shipped world files; beaches were already born with venues; dive lots hold no pin). The scan cannot see
+adventure keys or treasure components, so these are upper bounds [I-660-S01]. Remaining tomb-lot holders offline: ObjectSpawner 8,
+urnstone 6, role giver 3.
+
+Selftest `cloudedcensus`: 16 new checks, mutations 53/53 (10 new). Scan self-check covers `--tombs` / `--festivals`.

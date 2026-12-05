@@ -217,6 +217,8 @@ namespace Ts3Fixes
             uint wbFlag = wbKnown && sCbWbData == 1 ? CloudedCore.kFlagWbData : 0u;
             // docs/370 sec. 50: Vehicle / BikeRack / Crib replayed at page-in; vehicles read from other lots keep theirs (OwnableHold)
             CloudedCore.OwnablesLift = CbOwnablesOn();
+            CloudedCore.SpecialLift = CbSpecialLift();   // docs/370 sec. 59: tombs / festivals / dive sites / beaches (CloudedSpecial.cs)
+            CbSpecialMarkStart();
             if (CloudedCore.OwnablesLift) CldVehPicksFill(sims);
             string rl = "cloudedborn: mark replays world-builder data " + (wbKnown ? (sCbWbData == 1 ? "yes" : "none in world") : "unknown (pin kept)") + ", spawner " + (spawnerQuiet ? "quiet" : "pin kept");
             ShortcutLog(rl);
@@ -927,6 +929,7 @@ namespace Ts3Fixes
                     bool keeps = (CloudedNative.Expect(Lo(id), Hi(id), 3) & CloudedCore.kFlagKeeps) != 0;   // docs/370 sec. 56: kept objects in use = page in
                     if (HbUnitBorn(id) > 0) r = HbLive(lot, f, vac, r);   // docs/370 §44 unit member (its NPC homes go through UdLive)
                     else if (r != CloudedCore.kCloudable && UdOn() && !keeps && (UnloadDesimCore.Lifts(r) || (r == CloudedCore.kTombOrShell && f.ApartmentUnit == CloudedCore.kYes))) r = UdLive(lot, f, vac, r);   // docs/370 §42; §48 B2: a vacant apartment unit
+                    if (r == CloudedCore.kCloudable) r = CbSpecialMust(lot, id);   // docs/370 sec. 59
                     if (r == CloudedCore.kCloudable) r = CbProxyMust(lot, id);   // docs/370 sec. 52: row-driven due rules
                 }
                 catch (Exception) { r = CloudedCore.kUnknownFact; }

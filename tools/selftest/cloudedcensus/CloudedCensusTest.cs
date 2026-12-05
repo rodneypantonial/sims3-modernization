@@ -51,6 +51,29 @@ static class CloudedCensusTest
         Check(C(new[] { EA("TombRoomMarker") }).Pins && C(new[] { EA("ShellX"), EA("BuildableShell"), EA("ShellWithDoor") }).Pins, "ownables on: tomb marker and buildable shell still pin");
         Check(CloudedCore.ClassifyHooks(new[] { EA("Crib") }, new string[0], false, true, true).Pins, "ownables on, not the mark (lifts=false): crib pins");
         CloudedCore.OwnablesLift = false;
+        // docs/370 §59: special lot kinds, each lifted by its own bit, only at the mark (lifts=true)
+        {
+            CloudedCore.LotFacts tf = Clear(); tf.TombOrShell = 1; tf.ApartmentUnit = 0;
+            Check(C(new[] { EA("TombRoomMarker") }).Pins && C(new[] { EA("SeasonalLotMarker") }).Pins && CloudedCore.Decide(tf) == CloudedCore.kTombOrShell, "§59 off: tomb and festival pins, rule 16");
+            CloudedCore.SpecialLift = CloudedCore.kSpTombs;
+            Check(!C(new[] { EA("TombRoomMarker") }).Pins && !C(new[] { EA("KeystonePanel") }).Pins && !C(new[] { EA("TreasureSpawnPoint") }).Pins, "§59 tombs: tomb pins lifted");
+            Check(C(new[] { EA("SeasonalLotMarker") }).Pins && C(new[] { EA("BuildableShell") }).Pins, "§59 tombs: festival and shell pins stay");
+            Check(CloudedCore.ClassifyHooks(new[] { EA("TombRoomMarker") }, new string[0], false, true, true).Pins, "§59 tombs, not the mark: pin stays");
+            Check(CloudedCore.Decide(tf) == CloudedCore.kCloudable, "§59 tombs: tomb-only lot leaves rule 16");
+            tf.ApartmentUnit = 1; Check(CloudedCore.Decide(tf) == CloudedCore.kTombOrShell, "§59 tombs: apartment keeps rule 16");
+            tf.ApartmentUnit = -1; Check(CloudedCore.Decide(tf) != CloudedCore.kCloudable, "§59 tombs: unknown apartment fact keeps rule 16");
+            CloudedCore.SpecialLift = CloudedCore.kSpFestivals;
+            Check(!C(new[] { EA("SeasonalLotMarker") }).Pins && C(new[] { EA("TombRoomMarker") }).Pins, "§59 festivals: marker lifted, tombs stay");
+            Check(CloudedCore.SpecialHold(true, true, true, false) == null && CloudedCore.SpecialHold(false, false, false, true) == "named warp", "§59 holds: tombs off = none; named warp always");
+            CloudedCore.SpecialLift = CloudedCore.kSpTombs;
+            Check(CloudedCore.SpecialHold(true, true, false, false) == "adventure key" && CloudedCore.SpecialHold(true, false, true, false) == "tomb treasure roll", "§59 tombs on: adventure key and treasure roll hold");
+            Check(CloudedCore.SpecialHold(true, false, false, false) == null && CloudedCore.SpecialHold(false, true, true, false) == null, "§59 tombs on: plain tomb object and non-tomb lot free");
+            CloudedCore.SpecialLift = 0;
+            int all = CloudedCore.kSpTombs | CloudedCore.kSpFestivals | CloudedCore.kSpDive | CloudedCore.kSpBeach;
+            Check(CloudedCore.SpecialDue(all, true, false, false, false) && CloudedCore.SpecialDue(0, false, true, false, false) && CloudedCore.SpecialDue(0, false, false, true, false), "§59 due: festival always; dive / beach with switch off");
+            Check(!CloudedCore.SpecialDue(all, false, true, false, false) && !CloudedCore.SpecialDue(all, false, false, true, false) && CloudedCore.SpecialDue(all, false, false, true, true), "§59 due: dive / beach on stay out; beach with a lifeguard pages in");
+            Check(!CloudedCore.SpecialDue(0, false, false, false, true), "§59 due: other lots untouched");
+        }
         Check(CloudedCore.OwnableHold(true, false, false) == "resident vehicle" && CloudedCore.OwnableHold(false, true, false) == "vehicle owned elsewhere"
             && CloudedCore.OwnableHold(false, false, true) == "preferred vehicle" && CloudedCore.OwnableHold(true, true, true) == "resident vehicle", "vehicle read from another lot holds it");
         Check(CloudedCore.OwnableHold(false, false, false) == null, "vehicle nobody reads from elsewhere: lot may be born");

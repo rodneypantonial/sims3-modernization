@@ -204,6 +204,16 @@ const mutants: [string, string, string][] = [
   ['catch-up day alarm phase from its set time', 'if (periodH > 0 && periodH % 24.0 == 0)', 'if (false)'],
   ['catch-up added alarm counts from now', 'a.Off = tau; a.Next = CatchUpFirst(a.LeftH, a.PeriodH, tau, dtH);', 'a.Off = dtH; a.Next = CatchUpFirst(a.LeftH, a.PeriodH, dtH, dtH);'],
   ['catch-up cap ignored', 'if (fires >= cap) { capped = true; break; }', ''],
+  ['§59 tombs lifted without the bit', 'return (SpecialLift & kSpTombs) != 0;', 'return true;'],
+  ['§59 festival marker lifted with tombs', 'case "SeasonalLotMarker": return (SpecialLift & kSpFestivals) != 0;', 'case "SeasonalLotMarker": return (SpecialLift & kSpTombs) != 0;'],
+  ['§59 apartment rule 16 lifted by tombs', 'return (SpecialLift & kSpTombs) != 0 && f.ApartmentUnit == kNo;', 'return (SpecialLift & kSpTombs) != 0 && f.ApartmentUnit != kYes;'],
+  ['§59 special pins not lifted', '|| SpecialLifted(h.Key)));', '));'],
+  ['§59 named warp ignored', 'if (namedWarp) return "named warp";', ''],
+  ['§59 adventure key ignored', 'if (adventureKey) return "adventure key";', ''],
+  ['§59 treasure roll ignored', 'return treasure ? "tomb treasure roll" : null;', 'return null;'],
+  ['§59 festival not paged', 'if (festival) return true;', ''],
+  ['§59 dive switch ignored', 'if (dive && (lift & kSpDive) == 0) return true;', ''],
+  ['§59 lifeguard ignored', 'return beach && ((lift & kSpBeach) == 0 || lifeguards);', 'return beach && (lift & kSpBeach) == 0;'],
   ['catch-up alarms not moved', 'shifts[a.Key] = want - a.LeftH;', 'shifts[a.Key] = 0;'],
 ];
 let killed = 0;

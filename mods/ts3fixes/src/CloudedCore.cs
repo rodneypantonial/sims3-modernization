@@ -163,6 +163,44 @@ namespace Ts3Fixes
             }
         }
 
+        // docs/370 §59 special lot kinds, each lifted only by its sub-switch (default off; cloudedborn's mark sets the bits):
+        // tombs (kCloudedTombs) = TombRoomMarker / KeystonePanel / TreasureSpawnPoint pins and rule 16 on a lot that is not an
+        // apartment (B2 CloudedTomb replays them at page-in); festivals (kCloudedFestivals) = the SeasonalLotMarker pin (page-in
+        // replays UpdateSeason; a festival lot pages in ahead of its festival, CloudedSpecial.cs).
+        public const int kSpTombs = 1, kSpFestivals = 2, kSpDive = 4, kSpBeach = 8;
+        public static int SpecialLift;
+        public static bool SpecialLifted(string key)
+        {
+            switch (key)
+            {
+                case "TombRoomMarker": case "KeystonePanel": case "TreasureSpawnPoint": return (SpecialLift & kSpTombs) != 0;
+                case "SeasonalLotMarker": return (SpecialLift & kSpFestivals) != 0;
+                default: return false;
+            }
+        }
+        // rule 16 on a tomb-only lot (markers, no apartment slots): lifted with kCloudedTombs; an apartment keeps §48 B2's rule
+        public static bool TombRuleLifted(LotFacts f) { return (SpecialLift & kSpTombs) != 0 && f.ApartmentUnit == kNo; }
+        // §59 per-object holds at the mark (null = none). namedWarp: an UnderwaterCave / DiveWell named link exists in the world
+        // (EA resolves it by a world query, so source and target lots may differ); any kind. On a tomb lot lifted by kSpTombs:
+        // an object EA's opportunities find through AdventureComponent.AdventureKeys (static, read from any lot), or a treasure
+        // object whose TravelComplete reset rolls random numbers (chest refill, treasure reset, spawn point) -> the lot stays.
+        public static string SpecialHold(bool tombLot, bool adventureKey, bool treasure, bool namedWarp)
+        {
+            if (namedWarp) return "named warp";
+            if (!tombLot || (SpecialLift & kSpTombs) == 0) return null;
+            if (adventureKey) return "adventure key";
+            return treasure ? "tomb treasure roll" : null;
+        }
+        // §59 live rule for a born lot (lift = the switches now): festival lots page in at once (their venue type, name and
+        // season come from the marker; EA has no festival schedule); dive and beach lots page in at once unless their switch
+        // is on; a beach lot also while any Sim is a lifeguard (Terrain.SurveyBeach plans to and reads the beach lot).
+        public static bool SpecialDue(int lift, bool festival, bool dive, bool beach, bool lifeguards)
+        {
+            if (festival) return true;
+            if (dive && (lift & kSpDive) == 0) return true;
+            return beach && ((lift & kSpBeach) == 0 || lifeguards);
+        }
+
         // docs/370 §50 (kCloudedOwnables, default off): set by cloudedborn's mark. Off: Vehicle, BikeRack and Crib pin as before.
         public static bool OwnablesLift;
 
@@ -258,6 +296,7 @@ namespace Ts3Fixes
                 if (rule[i] == kPurchasable && val[i] == kYes && venuesLater && f.Resort == kNo) continue;   // venue: page-in on destination
                 if (f.DesimClear == kYes && UnloadDesimCore.Lifts(rule[i])) continue;   // docs/370 §42: UnloadDesim clears the Sims
                 if (rule[i] == kTombOrShell && f.DesimClear == kYes && f.ApartmentUnit == kYes) continue;   // §48 B2
+                if (rule[i] == kTombOrShell && TombRuleLifted(f)) continue;   // §59 kCloudedTombs: B2 replays a tomb-only lot
                 if (val[i] == kYes) return rule[i];
                 if (val[i] != kNo) return kUnknownFact;
             }
@@ -285,6 +324,7 @@ namespace Ts3Fixes
                 if (rule[i] == kPurchasable && val[i] == kYes && venuesLater && f.Resort == kNo) continue;
                 if (f.DesimClear == kYes && UnloadDesimCore.Lifts(rule[i])) continue;
                 if (rule[i] == kTombOrShell && f.DesimClear == kYes && f.ApartmentUnit == kYes) continue;   // §48 B2
+                if (rule[i] == kTombOrShell && TombRuleLifted(f)) continue;   // §59 kCloudedTombs: B2 replays a tomb-only lot
                 if (val[i] == kYes) r.Add(rule[i]);
                 else if (val[i] != kNo && !r.Contains(kUnknownFact)) r.Add(kUnknownFact);
             }
@@ -643,7 +683,7 @@ namespace Ts3Fixes
             foreach (HookResult h in m) h.Mask = mask;
             foreach (HookResult h in m)
             {
-                if (h.Rule == kRulePin) h.Pins = !(lifts && aptUnit && AptUnitLifted(h.Key));
+                if (h.Rule == kRulePin) h.Pins = !(lifts && ((aptUnit && AptUnitLifted(h.Key)) || SpecialLifted(h.Key)));
                 else if (h.Rule == kRuleRp) h.Pins = !(lifts && PinLifted(h.Key, wbKnown, spawnerQuiet));
                 if (h.Pins) return h;
             }
