@@ -11,7 +11,24 @@ unions; CloudedCore api 11 = UntaggedVenue, 12 = KeepKind/KeepPlan, 13 = reader 
 - Native selftest: failed twice on timing asserts unrelated to clouded (`selftest.cpp:7300` SrRetry, `unseenfbc-test.h:503`)
   while game chains ran; the clouded block did not get to run. Rerun on a quiet machine before merging.
 
-## Next (in order; nothing below exists yet)
+## Second pass (2026-12-05, commit 1606defa3 + queue commit)
+Built (docs/370 §52.5): switches `kCloudedReaderProxy`, `kCloudedRabbitHoleHold` (default off); mark row record (flag 32 +
+family bits 64/128/256 + role window bits 10..23, native `CL_PROXY_REC`); role-giver due rule (window start - 150 sim-min);
+resident-vehicle home page-in from the instantiate pre-hooks; rabbit-hole job hold + rebind (`CloudedProxy.cs`); harness
+`CloudedBornCheck("careers-base" / "careers")`. Builds `ts3fixes.clouded-proxy-1205` (db54a55a), `native.clouded-proxy-1205`
+(5902c171, built without running selftest.exe). Queue `clouded-proxy-1205.json` (NOT ARMED), repros `clouded-proxy-sv/bp`.
+
+## Next
+1. Native selftest on a quiet machine (`native/ts3native/build.cmd`), then run the queue (SV + BP).
+2. If the hold line never shows on BP: `CbLive` / born rows may not answer during world load (both [inferred]); log the
+   first `CareerManager.OnLoadFixup` time vs native's born-row set.
+3. BuildableShell: record `{count, [0] penthouse, min level}` + pre-hooks; map tags need the shell id (record the id too).
+4. Time statue (page in before `CauseEffectService.BuildTimeStatues` or replay), TreasureChestEP10 / TraitChip / Wildflower
+   records, `TubeElevator` / `HoloGraphicPlantObject` / `StereoCommunity` replays.
+5. Rodney: OK for `kCloudedRabbitHoleHold`? Rabbit-hole lots page in at live start (exact), so the gain is world-load time only.
+
+## First-pass plan (kept for reference)
+
 1. Switch `kCloudedReaderProxy` (Instantiator, default False; `build-fixes.ts` XML; needs `kCloudedBorn`). In `CbMark`, after
    the keep block: when on and `r == kPinned`, collect the lot's pins (CldHookPin keys + OwnableHold reason); if
    `CloudedReaderProxyCore.ProxyLot(pins)` and every served family's live rule is built, clear `f.PinnedObject`, re-Decide,
