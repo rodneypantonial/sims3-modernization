@@ -120,6 +120,8 @@ console.log('venue destination hooks page in first ok');
 // docs/370 §35: the round trip names each differing lot's classes against the mark (rerun6 ip: 113/105 with no class named),
 // so the mark's classes must outlive the page-in check (cleared only at the next mark).
 const trip = body('static string CbRoundTrip(');
+// §82.1: every page-in check is recorded for the no-reload round trip, cleared at the mark, failed by a catch-up failure
+if (!born.includes("sCbPageIn[id] = k.Rc == 0 || k.Rc == -21 ? ok : false;") || !born.includes('CbSnapClear(); sCbPageIn.Clear();') || !trip.includes('sCbPageIn.ContainsKey(lot.LotId)') || !trip.includes('sCbReloaded ? sCbReloadIn[lot.LotId] : sCbPageIn[lot.LotId]') || !readFileSync(join(ROOT, 'mods', 'ts3fixes', 'src', 'CloudedCatchUp.cs'), 'utf8').includes('if (sCbPageIn.ContainsKey(id)) sCbPageIn[id] = false;')) { console.log('FAIL CbRoundTrip §82.1: page-in verdict wiring'); process.exit(1); }
 if (!trip.includes('"cloudedborn: roundtrip-diff lot=0x"') || !trip.includes('CloudedCore.ClassDiff(mark, st.Classes)') || /sCbMarkClasses\.Remove\(/.test(born)) { console.log('FAIL CbRoundTrip: differing lots must log roundtrip-diff with the mark classes kept for the session'); process.exit(1); }
 console.log('round trip names differing classes ok');
 
@@ -187,7 +189,10 @@ const mutants: [string, string, string][] = [
   ['oow cleanup destroys parented', 'if (parented) return kOowParented;', 'if (parented) return kOowDestroy;'],
   ['ruled spirit drops marked content', 'if (Count(now, c) > Count(mark, c))', 'if (Count(now, c) > 0)'],
   ['ruled away car adds a twin', 'if (Count(mark, c) <= Count(now, c)) continue;', 'if (Count(mark, c) < 0) continue;'],
-  ['rt base ignores the reload', 'if (!reloaded) return kRtRow;', 'if (false) return kRtRow;'],
+  ['rt base ignores the reload', 'if (!reloaded) return pagedIn ? kRtPageIn : kRtRow;', 'if (false) return pagedIn ? kRtPageIn : kRtRow;'],
+  ['rt base no-reload page-in falls to the row', 'if (!reloaded) return pagedIn ? kRtPageIn : kRtRow;', 'if (!reloaded) return kRtRow;'],
+  ['rt base no-reload never-paged lot skips the row', 'if (!reloaded) return pagedIn ? kRtPageIn : kRtRow;', 'if (!reloaded) return kRtPageIn;'],
+  ['rt base reload takes a pre-save page-in', 'return reloadIn ? kRtPageIn : kRtRow;', 'return reloadIn || pagedIn ? kRtPageIn : kRtRow;'],
   ['rt base born lot skips its page-in', 'return reloadIn ? kRtPageIn : kRtRow;', 'return kRtRow;'],
   ['rt same ignores held objects in the count', 'if (countA - heldA != countB - heldB ||', 'if (countA != countB ||'],
   ['rt same skips the inventory contents', 'for (int i = 0; i < a.Count; i++) if (a[i] != b[i]) return false;', ''],

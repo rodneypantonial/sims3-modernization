@@ -4613,6 +4613,25 @@ born`, both paged in ok by play flow later), 2x rc=-21 before the save (0x6C1100
 level MaxInt, 0x0908001FD5991D50 EA weather stone), 2x after the reload on 0x6C11001AFEEEF710 (`fill rc=-7`, then rc=-21 by the
 re-cloud row formula above, fixed). Open: the toy objects on 0x6C11001B51A4D8B0 (not classified here).
 
+### 82.1 No reload: the page-in check, not the row (2026-12-06, bugfix/ol-roundtrip-row-1205, static + selftest, not run)
+c1205c10 `ol-timeportal-lastlots-1205` (repro clouded-holders-ol) step 21: `roundtrip listed 28 equal 18 differs 10 pending 0
+ruled 0 via save 0 pagein 0 row 28`. Loading `Sunset Valley.world` first is intended: Oasis Landing is only reached through the
+time portal (`travel_future`), twice (game 1 trip, main menu, game 2 trip). The repro never saves a game, and §82 ignores travel
+saves (`CbSaveSnapAfterFlush(travel)` returns), so every lot fell to the world-file row. All 28 listed lots were born at the trip 2
+mark and paged in at arrival (`venue-missed lot=... sim=...` for 19 of them, NPCs walking on; `status ... ok 28 failed 2`), then
+played live: about 45 s at normal speed while `CloudedBornLeft` filled to 0. Differing classes (the per-lot `roundtrip-diff` lines
+were dropped by the native diag line budget; the summary survived): `+HoloPet x11, +CaregiverRoutingMonitor+ChildPlaceholder x1,
+-HoverCarSports x1`. `HoloPet` is made only by `HoloDisc.CreateHoloPet` (EP11, a Sim playing with an inventory holo disc), the
+caregiver monitor by EA's child-carry routing, the hover car is driven away: verdict (b) EA churn on lots played live, the same
+case §82 fixed for saves. None is "clouded = away" (docs/376 §11): every lot was paged in. 0x5DE50055511F82E0 (page-in
+`census=equal` 379, roundtrip 383, `clouded-ids differs ... new 2`) is the same churn: two objects made after its page-in check.
+Fix: every page-in check is recorded (`sCbPageIn`, cleared at the mark, failed by a catch-up failure like `sCbReloadIn`); without a
+reload `CloudedCore.RoundTripBase` judges a paged-in lot by that check (count, census and worth against the same row, before sim
+time), the row stays only for a lot never paged in. With a reload nothing changes. Selftest cloudedcensus +2 checks, mutations
+`rt base no-reload page-in falls to the row`, `... never-paged lot skips the row`, `rt base reload takes a pre-save page-in` (97/97).
+Not covered by the gate (as in the reload path): objects our day-replay adds after the page-in check; the page-in `clouded-ids`
+line still names them.
+
 ## 83. Round trip: inventory-held objects, page-in duplicate guard (2026-12-06, build ts3fixes.clouded-integ-1205c6, not run)
 c1205c5 sv-smoke step 27: `roundtrip listed 46 equal 39 differs 7`. The answer prints `save objects <reload>/<save>`, so
 `0x6C11001FE4606BD0 278/326` is 326 at the save and 278 after the reload, not growth by the reload. Its diff line:

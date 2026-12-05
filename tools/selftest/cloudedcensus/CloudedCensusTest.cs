@@ -713,10 +713,11 @@ static class CloudedCensusTest
             List<string> m4 = new List<string> { "S.Spirit" }, n4 = new List<string> { "S.Spirit" }, l4 = new List<string> { "S.Spirit@L0" }, w4 = new List<string>();
             Check(CloudedCore.RuleRoundTrip(m4, n4, l4, new List<string> { "S.Spirit" }, new List<string>(), w4) == 0 && n4.Count == 1, "ruled: a marked spirit is lot content, not dropped");
             // §82 round trip baseline
-            Check(CloudedCore.RoundTripBase(false, true, true) == CloudedCore.kRtRow, "rt base: no reload of this save = world-file row");
-            Check(CloudedCore.RoundTripBase(true, true, false) == CloudedCore.kRtSave, "rt base: live at the save = save vs reload snapshot");
-            Check(CloudedCore.RoundTripBase(true, false, true) == CloudedCore.kRtPageIn, "rt base: born at the save = its page-in after the reload");
-            Check(CloudedCore.RoundTripBase(true, false, false) == CloudedCore.kRtRow, "rt base: neither snapshot = row (fail closed)");
+            Check(CloudedCore.RoundTripBase(false, true, true, false) == CloudedCore.kRtRow, "rt base: no reload, never paged in = world-file row");
+            Check(CloudedCore.RoundTripBase(false, false, false, true) == CloudedCore.kRtPageIn, "rt base §82.1: no reload, paged in this world = its page-in check (not the row after live play)");
+            Check(CloudedCore.RoundTripBase(true, true, false, true) == CloudedCore.kRtSave, "rt base: live at the save = save vs reload snapshot");
+            Check(CloudedCore.RoundTripBase(true, false, true, true) == CloudedCore.kRtPageIn, "rt base: born at the save = its page-in after the reload");
+            Check(CloudedCore.RoundTripBase(true, false, false, true) == CloudedCore.kRtRow, "rt base: reload, a page-in before the save is not the reload's check = row (fail closed)");
             // §83: inventory-held objects leave the count and census, the inventory contents are compared instead
             List<string> shelf48 = new List<string>(), shelf49 = new List<string>();
             for (int i = 0; i < 48; i++) { shelf48.Add("Bookshelf>BookGeneral"); shelf49.Add("Bookshelf>BookGeneral"); }
