@@ -4363,6 +4363,15 @@ TombRoomMarker on it [verified]. The scan only called a lot "apartment" for `kEP
 `aptByMarker` adds residential + PublicRoomMarker. Offline with every lever: the lot is born (was "PublicRoomMarker" held).
 Live check: queue job `bp-publicroom-lastlots-1205` requires `apartment-replay lot=0xF5900033BA9E8B40`.
 
+c1205c10 run (FAIL, bugfix/bp-publicroom-born-1205): the live mark still refused the lot (`pins: PublicRoomMarker`): the slots
+flag is first computed in `PlayFlowModel`'s start, after the new-game mark, so `ApartmentUnit` read false. The mark now derives it
+with EA's formula (`CloudedCore.AptSlots`: residential + PublicRoomMarker + an NPC door or an elevator), and the page-in's apartment
+step calls `UpdateVirtualResidentialSlots` before its check (the slots hook kept the flag unset while the lot was out). Same run:
+13 failed page-ins, 11 `wbd-pending` rc=-21: `ReplaceWithCorrectInstanceIfNecessary` (old-instance data objects) makes a new data
+object whose LotCurrent is set a pass later, so the replay's readers and destroy missed it and it settled on the lot after the
+replay; data objects new since the replace are now the lot's own (readers' lot cache + destroy) [inferred from the log counts:
+replay `others` 20->11 then 20->10, sweep destroyed 10 kept-foreign 11; confirm on the rerun: `replaced=1` lines, 0 wbd-pending].
+
 ### 77.4 Roaring Heights tomb marker lot: already lifted
 
 `0x08F30059611DF820` (community, `kHangout`, 894 objects) holds `TombRoomMarker` + `BikeRack` only [verified, scan of the store world

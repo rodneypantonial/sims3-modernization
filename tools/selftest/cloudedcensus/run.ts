@@ -182,6 +182,9 @@ for (const k of ['"Plant.EvaluatePlantGrowth"', '"HarvestPlant.DeleteHarvestable
 console.log('catch-up gated, household / unknown skip, one-shot order ok');
 
 const mutants: [string, string, string][] = [
+  ['apt slots ignore the NPC door / elevator gate', 'return residential && publicRoom && (npcDoor || elevator);', 'return residential && publicRoom;'],
+  ['apt slots need both NPC door and elevator', 'return residential && publicRoom && (npcDoor || elevator);', 'return residential && publicRoom && npcDoor && elevator;'],
+  ['apt slots on community lots', 'return residential && publicRoom && (npcDoor || elevator);', 'return publicRoom && (npcDoor || elevator);'],
   ['oow cleanup destroys every out-of-world object', 'return deletableOow && !interactionsDisabled && !inInventory ? kOowDestroy : kOowKeep;', 'return kOowDestroy;'],
   ['oow cleanup keeps loose toys', 'return deletableOow && !interactionsDisabled && !inInventory ? kOowDestroy : kOowKeep;', 'return kOowKeep;'],
   ['oow cleanup touches Sims', 'if (sim) return kOowKeep;', 'if (false) return kOowKeep;'],
@@ -448,4 +451,46 @@ console.log(`mutations killed ${killed}/${mutants.length}`);
     k3++;
   }
   console.log(`catch-up yield via mData, failures logged + check failed ok; mutations killed ${k3}/${mut.length}`);
+}
+
+// bp-publicroom c1205c10 (Bridgeport, 21 play-flow page-ins): EA's ReplaceWithCorrectInstanceIfNecessary made a new data object
+// whose LotCurrent comes a pass later, so the replay's readers and destroy missed it and it settled on the lot (11 lots wbd-pending
+// rc=-21). Pinned: data objects new since the replace are this lot's (readers + destroy). The mark derives ApartmentUnit with EA's
+// UpdateVirtualResidentialSlots formula (the flag is set after the new-game mark), and the apartment step re-derives the flag first.
+{
+  const rd = (n: string) => readFileSync(join(ROOT, 'mods', 'ts3fixes', 'src', n), 'utf8').replace(/\r?\n/g, '\r\n');
+  const srcs = { replay: rd('CloudedReplay.cs'), census: rd('CloudedCensus.cs') };
+  type S = typeof srcs;
+  const fn = (t: string, sig: string) => { const i = t.indexOf(sig); return i < 0 ? '' : t.slice(i, t.indexOf('\r\n        }', i)); };
+  const wbCheck = (s: S): string[] => {
+    const bad: string[] = [];
+    const wb = fn(s.replay, 'static void CbWorldBuilderReplay(');
+    const iPre = wb.indexOf('pre[o.ObjectId] = true;'), iRep = wb.indexOf('o.ReplaceWithCorrectInstanceIfNecessary();'), iNew = wb.indexOf('if (o != null && !o.HasBeenDestroyed && !pre.ContainsKey(o.ObjectId)) { left.Add(o); mine.Add(o); replaced++; }');
+    if (iPre < 0 || iRep < 0 || iNew < 0 || iPre > iRep || iNew < iRep) bad.push('wb replay: replacement data object not taken as this lot\'s (snapshot before the replace, new ones after)');
+    if (iNew > wb.indexOf('if (left.Count == 1 && left[0].LotCurrent != lot)')) bad.push('wb replay: replacement not handed to the readers\' lot cache');
+    if (!wb.includes('(o.LotCurrent == lot || mine.Contains(o))) o.Destroy();')) bad.push('wb replay: destroy misses mine');
+    const iUp = s.replay.indexOf('lot.UpdateVirtualResidentialSlots();\r\n                if (lot.HasVirtualResidentialSlots)');
+    if (iUp < 0 || iUp < s.replay.indexOf('step = "apartment";')) bad.push('apartment step: slots flag not re-derived before the check');
+    if (!s.census.includes('aptSlots = CloudedCore.AptSlots(true, true, npcDoor, lot.GetObjects<Sims3.Gameplay.Interfaces.IElevatorObject>().Length != 0);')
+      || !s.census.includes('if (d != null && d.IsNPCDoor) { npcDoor = true; break; }') || !s.census.includes('f.ApartmentUnit = CldB(aptSlots);')
+      || !s.census.includes('!aptSlots && lot.IsResidentialLot && lot.GetObjects<Sims3.Gameplay.Objects.PublicRoomMarker>().Length != 0')) bad.push('census: ApartmentUnit not by EA\'s slots formula');
+    return bad;
+  };
+  const base = wbCheck(srcs);
+  if (base.length) { for (const b of base) console.log('FAIL ' + b); process.exit(1); }
+  const mut: [string, keyof S, string, string][] = [
+    ['replacement ignored', 'replay', '{ left.Add(o); mine.Add(o); replaced++; }', '{ replaced++; }'],
+    ['snapshot after the replace', 'replay', 'pre[o.ObjectId] = true;', 'pre[o.ObjectId] = false;'],
+    ['destroy by LotCurrent only', 'replay', '(o.LotCurrent == lot || mine.Contains(o))) o.Destroy();', '(o.LotCurrent == lot)) o.Destroy();'],
+    ['apartment flag not re-derived', 'replay', 'lot.UpdateVirtualResidentialSlots();\r\n                if (lot.HasVirtualResidentialSlots)', 'if (lot.HasVirtualResidentialSlots)'],
+    ['census back to the flag', 'census', 'f.ApartmentUnit = CldB(aptSlots);', 'f.ApartmentUnit = CldB(lot.HasVirtualResidentialSlots || lot.IsApartmentLot);'],
+    ['census ignores NPC doors', 'census', 'if (d != null && d.IsNPCDoor) { npcDoor = true; break; }', 'if (d != null) { break; }'],
+  ];
+  let k4 = 0;
+  for (const [name, file, from, to] of mut) {
+    if (!srcs[file].includes(from)) { console.log(`FAIL wb-replace mutation anchor missing: ${name}`); process.exit(1); }
+    if (wbCheck({ ...srcs, [file]: srcs[file].replace(from, to) } as S).length === 0) { console.log(`FAIL wb-replace mutation survived: ${name}`); process.exit(1); }
+    k4++;
+  }
+  console.log(`wb replacement taken by the replay, apartment slots by EA's formula ok; mutations killed ${k4}/${mut.length}`);
 }

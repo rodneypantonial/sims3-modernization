@@ -348,6 +348,10 @@ static class CloudedCensusTest
     static void Main()
     {
         Generic();
+        // EA's Lot.UpdateVirtualResidentialSlots formula at the mark (bp-publicroom c1205c10)
+        Check(CloudedCore.AptSlots(true, true, true, false) && CloudedCore.AptSlots(true, true, false, true), "apt slots: residential + PublicRoomMarker + NPC door or elevator");
+        Check(!CloudedCore.AptSlots(true, true, false, false), "apt slots: marker without NPC door or elevator = not an apartment unit (EA clears the flag)");
+        Check(!CloudedCore.AptSlots(false, true, true, true) && !CloudedCore.AptSlots(true, false, true, true), "apt slots: community lot or no marker = none");
         Check(CloudedCore.Decide(Clear()) == CloudedCore.kCloudable, "a clear community lot is cloudable");
         // docs/370 §27: replayed pins lift only under their condition; every other pin stays
         Check(CloudedCore.PinLifted("world builder data", true, false) && !CloudedCore.PinLifted("world builder data", false, true), "world builder data lifts only when HasData was seen");

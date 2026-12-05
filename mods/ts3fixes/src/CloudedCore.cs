@@ -764,6 +764,11 @@ namespace Ts3Fixes
 
         // docs/370 §48 B2: shared apartment shell objects, replayed by CbReplayEpB's apartment step when the whole lot pages in
         // (I-660-61: ShellWithDoor / Hybrid PostLoadFixup are empty, the slots flag and NPC doors are kept while out)
+        // EA's Lot.UpdateVirtualResidentialSlots formula (Lot.cs:5301): residential with a PublicRoomMarker, and an NPC door or an
+        // elevator. The flag itself is first computed in PlayFlowModel's start, after the new-game mark (bp-publicroom c1205c10:
+        // 0xF5900033BA9E8B40 read flag false at the mark, PublicRoomMarker stayed pinned); the mark reads it from the objects.
+        public static bool AptSlots(bool residential, bool publicRoom, bool npcDoor, bool elevator) { return residential && publicRoom && (npcDoor || elevator); }
+
         public static bool AptUnitLifted(string key) { return key == "TombRoomMarker" || key == "PublicRoomMarker" || key == "ElevatorInterior" || key == "BuildableShell"; }
 
         // aptUnit: the mark classifies an object on an apartment unit lot (B2); its shell pins are lifted
