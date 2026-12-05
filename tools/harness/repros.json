@@ -190344,10 +190344,10 @@
   },
   {
     "id": "recloud-ip-houseboat",
-    "bug": "docs/370 §77.2: houseboat unit lots (port lot + houseboat lot, §55 ext word) cannot re-cloud through a page row yet; the re-cloud must refuse them cleanly while ordinary IP lots re-cloud",
+    "bug": "docs/370 §78.2: houseboat unit lots (port lot + houseboat lot, §55 ext word) cannot re-cloud through a page row yet; the re-cloud must refuse them cleanly while ordinary IP lots re-cloud",
     "fix": "ts3fixes CloudedRecloud.cs RcUnitRefusal (kCloudedRecloud) + native PagedExt icall (lane B, gaps/lane-b-recloud-1205)",
     "save": "menu",
-    "note": "NOT RUN (2026-12-05). Isla Paradiso: game 1 marks, game 2 born + filled, recloud-kind:houseboat picks a port/houseboat/unit lot (RecloudDecide-cloudable first, else any) and must get the unit refusal; one ordinary lot re-clouds and pages back in census=equal, no nulled=/changed=; the houseboat pick is refused again. When the managed unit re-cloud (§77.2) lands this repro flips to expect recloud out.",
+    "note": "NOT RUN (2026-12-05). Isla Paradiso: game 1 marks, game 2 born + filled, recloud-kind:houseboat picks a port/houseboat/unit lot (RecloudDecide-cloudable first, else any) and must get the unit refusal; one ordinary lot re-clouds and pages back in census=equal, no nulled=/changed=; the houseboat pick is refused again. When the managed unit re-cloud (§78.2) lands this repro flips to expect recloud out.",
     "expect": "recloud refused ... houseboat unit (ext word not carried) x2, recloud out same=0 x1, recloud in census=equal x1 without nulled=/changed=",
     "regexCases": {
       "^recloud: begun recloud-kind:houseboat$": {
@@ -190590,7 +190590,7 @@
           "everyS": 2,
           "maxS": 120
         },
-        "note": "docs/370 §77.2: a houseboat unit lot (port lot, houseboat lot or unit at the mark) is still refused cleanly by RcUnitRefusal until the managed unit re-cloud lands (page rows carry ext only natively)"
+        "note": "docs/370 §78.2: a houseboat unit lot (port lot, houseboat lot or unit at the mark) is still refused cleanly by RcUnitRefusal until the managed unit re-cloud lands (page rows carry ext only natively)"
       },
       {
         "cmd": "reflect_call",
@@ -190629,7 +190629,7 @@
           ]
         },
         "mustMatch": "recloud: in asked 1 started 1 ",
-        "note": "page it back in: the recloud in line must show census=equal and no nulled=/changed= (docs/370 §77.1 seed fix)"
+        "note": "page it back in: the recloud in line must show census=equal and no nulled=/changed= (docs/370 §78.1 seed fix)"
       },
       {
         "cmd": "reflect_call",

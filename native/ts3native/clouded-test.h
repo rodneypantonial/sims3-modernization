@@ -224,7 +224,7 @@ static void TestClouded() {
     g_clSetN = 2, g_clSet[0] = l[0], g_clSet[1] = l[0], g_clSet[1].id = 0x99;
     ClDoneImpl(0x4F3A21, -7, 0);
     assert(g_clSetN == 2 && (g_clSet[0].flags & CL_FOREIGN));
-    {  // §77.2 PagedExt: only a page row of the live set takes an ext word (houseboat unit through re-cloud)
+    {  // §78.2 PagedExt: only a page row of the live set takes an ext word (houseboat unit through re-cloud)
         const ClLot keep0 = g_clSet[0], keep1 = g_clSet[1];
         g_clSet[1].flags |= CL_PAGED, g_clSet[1].ext = 0;
         assert(ClPagedExtImpl(g_clSet[1].id, 0x3) == 2 && g_clSet[1].ext == 0x3);

@@ -178,7 +178,7 @@ namespace Ts3Fixes
             return refs;
         }
 
-        // what a reference names, for the page-in compare (docs/370 §77): outside-token kinds by their key (a plant definition by
+        // what a reference names, for the page-in compare (docs/370 §78): outside-token kinds by their key (a plant definition by
         // name, Sims / descriptions / households / lots by id), anything else by type (in-page object ids may be remapped)
         static string RcIdent(object v)
         {
@@ -1140,7 +1140,7 @@ namespace Ts3Fixes
         {
             // no sim-state work while paused; none during a save or our pre-save page-in (R5, docs/370 §66): the job waits
             if (!RecloudCore.StepRuns(sRcJob != null, RcPaused(), sRcSaving || SaveInProgress())) return;
-            if (sRcRetryAt > CbNowUs()) return;   // docs/370 §77.3: a waiting retry reruns once per gap, not every frame
+            if (sRcRetryAt > CbNowUs()) return;   // docs/370 §78.3: a waiting retry reruns once per gap, not every frame
             string op = sRcJob;
             sRcOp = new RcWalk(); sRcT0 = CbNowUs();
             string r;
@@ -1218,7 +1218,7 @@ namespace Ts3Fixes
                     else if (kind == "npccar") k = lot.Household != null && lot.GetObjects<Sims3.Gameplay.Objects.Vehicles.Vehicle>().Length > 0;
                     else if (kind == "venue") k = lot.IsCommunityLot && lot.GetObjects<RabbitHole>().Length == 0 && lot.GetObjects<IUrnstone>().Length == 0;
                     else if (kind == "cemetery") k = lot.GetObjects<Sims3.Gameplay.Objects.Urnstone>().Length > 0;
-                    else if (kind == "houseboat") k = HbUnitAtMark(lot.LotId) > 0 || lot.IsPortLot() || lot.GetHouseboat() != null;   // docs/370 §77.2: RcUnitRefusal repro
+                    else if (kind == "houseboat") k = HbUnitAtMark(lot.LotId) > 0 || lot.IsPortLot() || lot.GetHouseboat() != null;   // docs/370 §78.2: RcUnitRefusal repro
                     else return 0;
                     if (!k) continue;
                     if (any == 0) any = lot.LotId;

@@ -8338,7 +8338,7 @@ Update 2026-11-29 (Rodney): ErrorTrapSpread is slow by design (a small per-tick 
 | I-666-6 | 370 §25 | recloud-rc1d no-reply = `RcPick` running `RcFacts` (household reflection walk) per lot on the sim thread, past the 8 s agent timeout | no native line after the move, gc free 155 -> 5.9 MB in 10 s, render alive, recloud-move ~3 s for one lot | rc1e `recloud pick ... checked= ms=` line and a reply within 8 s | - | - | inferred |
 | I-666-7 | 370 §58 | The 14 first-try rc=-7 at Play (rc1i, rerun19) are a lag between script's view and the native lot list (script init pending, or destroyed EnsureLotObjects placeholders still listed), not foreign content | foreign = arch + 2 placeholders on every lot; no `kept hidden=` on the 5 s retry; gapbc / rerun6 / rerun16 passed first try on the same lots | rc1k: `cloudedborn: settled lot= ... lag=` names which lag; 0 `why=play flow rc=-` | - | - | inferred |
 
-## 674. Re-cloud seed off-by-one is the rc1k PlantDef cause (2026-12-05, docs/370 §77.1; fixed, not run)
+## 674. Re-cloud seed off-by-one is the rc1k PlantDef cause (2026-12-05, docs/370 §78.1; fixed, not run)
 
 - I-674-1 [verified static, decompiled ScriptCore 1.67]: `PersistWriter.AddObject` returns a 0-based slot; `mVisited` holds
   1-based indexes; `PersistReader` reads `table[ref - 1]`. Seeding `mVisited` with `AddObject`'s value shifts every outside

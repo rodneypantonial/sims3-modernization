@@ -1,23 +1,23 @@
 # Lane B re-cloud (2026-12-05): handoff
 
 Branch `gaps/lane-b-recloud-1205` (worktree `.claude/worktrees/lane-b-recloud-1205`), off `gaps/clouded-integ-1205b` (9196a2430).
-Pushed to remote `dev` only. Design + status: docs/370 §77, ledger docs/51 §674.
+Pushed to remote `dev` only. Design + status: docs/370 §78, ledger docs/51 §674.
 
 ## Done
-1. **rc1k root cause** (§77.1): `RcSeed` seeded EA's 1-based `mVisited` with `AddObject`'s 0-based slot, so every outside
+1. **rc1k root cause** (§78.1): `RcSeed` seeded EA's 1-based `mVisited` with `AddObject`'s 0-based slot, so every outside
    reference read the record before its token (PlantDef = neighbour plant or null). Fix: `RecloudCore.VisitedIndex`. Page-in
    line now reports `changed=` (identity compare) next to `nulled=`; the PlantDef set-back stays as a logged backstop.
    **Atlas P1 `PagedLots.Seed` has the same bug** (Atlas repo, not changed: Atlas is parked).
-2. **Houseboat units, native half** (§77.2): `CloudedNative.PagedExt` icall (`ClPagedExtImpl`), native selftest asserts.
+2. **Houseboat units, native half** (§78.2): `CloudedNative.PagedExt` icall (`ClPagedExtImpl`), native selftest asserts.
    `build.cmd out-laneb`: selftest ok.
-3. **Retry throttle** (§77.3): `RcStep` and `ScStep` retries wait `RetryGapUs` (100 ms .. 1 s) instead of rerunning per frame.
+3. **Retry throttle** (§78.3): `RcStep` and `ScStep` retries wait `RetryGapUs` (100 ms .. 1 s) instead of rerunning per frame.
    Selftest `recloud`: 25 mutations caught (3 new).
 
 ## Not done (next agent, in order)
-1. **Builds + queue: DONE** (docs/370 §77.4): `native.lane-b-recloud-1205` + `ts3fixes.lane-b-recloud-1205` registered and staged;
+1. **Builds + queue: DONE** (docs/370 §78.4): `native.lane-b-recloud-1205` + `ts3fixes.lane-b-recloud-1205` registered and staged;
    queue `tools/harness/queues/recloud-laneb-1205.json` (rc1k rerun + repro `recloud-ip-houseboat`), dry-run clean, NOT armed.
    Arm (from the main checkout): `node tools/harness/chain.ts start recloud-laneb-1205 --after generic-cloud-1205 .claude/worktrees/lane-b-recloud-1205:tools/harness/queues/recloud-laneb-1205.json`.
-2. **Houseboat unit re-cloud, managed half** (design in §77.2): unit op (houseboat lot out, then port lot, `PagedExt(unit)` after
+2. **Houseboat unit re-cloud, managed half** (design in §78.2): unit op (houseboat lot out, then port lot, `PagedExt(unit)` after
    each `OutWrite`), `CloudedHouseboatsCore.Candidate` gate, re-bind `World.ParentLotToHouseboat` after the houseboat lot's
    page-in (no §27 replay for page rows: verify static first). New switch default off (`kCloudedRecloudUnits`), counters from
    maintainer block 6000-6999 via `node tools/registry.ts reserve fixes ...`. Repro: IP, docked NPC-free houseboat unit,
