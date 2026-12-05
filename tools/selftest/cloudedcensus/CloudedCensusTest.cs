@@ -755,6 +755,11 @@ static class CloudedCensusTest
             CloudedCore.LotFacts v = Clear(); v.Residential = 1; v.DesimClear = 1;
             Check(CloudedCore.Decide(v, false) == CloudedCore.kCloudable && CloudedCore.VacantRow(v, true), "vacant home with the stub: row flagged vacant");
             Check(!CloudedCore.VacantRow(v, false), "vacant flag only with kCloudedVacant");
+            Check(CloudedCore.BornHouseholdPageIn(false, false, false, false), "born page-in: no household, always");
+            Check(CloudedCore.BornHouseholdPageIn(true, true, false, false), "born page-in: NPC home pages in once the active household is known");
+            Check(!CloudedCore.BornHouseholdPageIn(true, false, false, false), "born page-in: active household unknown counts as household");
+            Check(!CloudedCore.BornHouseholdPageIn(true, true, true, false), "born page-in: active household's lot never");
+            Check(!CloudedCore.BornHouseholdPageIn(true, true, false, true), "born page-in: active lot never");
             v.Occupied = 1; Check(CloudedCore.Decide(v, false) == CloudedCore.kCloudable && CloudedCore.VacantRow(v, false), "NPC home with the stub: row flagged (native takes it)");
             Check(CloudedCore.VacantRow(v, true), "NPC home with the stub: flagged with kCloudedVacant too");
             CloudedCore.LotFacts n = Clear(); n.Residential = 1; n.Occupied = 1;
