@@ -567,6 +567,7 @@ namespace Ts3Fixes
             ApplyMopClaim();           // docs/686 §43 (MopClaim.cs): mopclaim / mopclaimhh / mopclaimlog, mopclaim ON, mopclaimhh and mopclaimlog off (the probe counts either way); swaps Terrain.PuddleInteraction.GetClosestPuddle, Terrain.Mopping.Run
             ApplyFamilyBath();    // docs/686 §44 (FamilyBath.cs): familybath / familybathhh / familybathlog, familybath and familybathhh ON, familybathlog off (changes an EA rule for household members, never past a player lock); swaps GenericPrivacySituation.OtherSimCanIgnorePrivacy
             ApplyCloudedBorn();    // docs/370 P2 (CloudedBorn.cs): cloudedborn, off; world-load handler + pre-hooks Lot.MoveIn, LotManager.SelectRandomLotForNPCMoveIn, RealEstateManager.ChooseLot, MovingDialog.Show (inert without native born lots)
+            ApplyCloudedProxy();   // docs/370 sec. 52 (CloudedProxy.cs): pre-hook CareerManager.OnLoadFixup (rabbit-hole job hold; inert without a born proxy row)
             ApplyUnloadDesim();    // docs/370 sec. 42 (UnloadDesim.cs): unloaddesim, off; pre-hooks SimDescription.Instantiate(Lot|Vector3)/InstantiateOffScreen(Lot), Sim.MakeSimGoHome (inert without born lots)
             ApplyCloudedCensus();  // docs/370 P1 (CloudedCensus.cs): cloudedcensus, off; measurement only, a world-load handler
         }

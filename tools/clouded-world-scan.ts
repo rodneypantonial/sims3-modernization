@@ -311,7 +311,7 @@ export const KEEP_PINS = new Set(['rabbit hole', 'role giver']);
 // --reader-proxy (kCloudedReaderProxy, docs/370 §52): these pins no longer hold the lot and no object stays loaded; the readers get
 // their answer from the lot record, a proxy or an early page-in (CloudedReaderProxy.cs). Venues lever assumed on (community lots).
 export const RP = { on: false };
-export const PROXY_PINS = new Set(['rabbit hole', 'role giver', 'resident vehicle', 'BuildableShell']);
+export const PROXY_PINS = new Set(['rabbit hole', 'role giver', 'resident vehicle']);   // BuildableShell: record + reader hooks not built (§52.5)
 export const proxyPins = (pins: string[]) => RP.on ? pins.filter(p => !PROXY_PINS.has(p)) : pins;
 const VACATION = /^(China|Egypt|France).world$/i, FUTURE = /^(Oasis Landing|GPE8_Future).world$/i;
 export type Tuning = { commercial: string[]; residential: string[] };
@@ -496,7 +496,7 @@ export function selfCheck() {
   // --ownables: Vehicle / BikeRack / Crib lift only with the flag
   // --reader-proxy: only the proxy families leave the pin list, and only with the flag
   assert.deepEqual(proxyPins(['rabbit hole', 'Scrap']), ['rabbit hole', 'Scrap']); RP.on = true;
-  assert.deepEqual(proxyPins(['rabbit hole', 'role giver', 'resident vehicle', 'BuildableShell', 'Scrap', 'urnstone']), ['Scrap', 'urnstone']); RP.on = false;
+  assert.deepEqual(proxyPins(['rabbit hole', 'role giver', 'resident vehicle', 'BuildableShell', 'Scrap', 'urnstone']), ['BuildableShell', 'Scrap', 'urnstone']); RP.on = false;
   assert.equal(pinLifted('Crib', true, true), false); OWN.on = true;
   assert.equal(pinLifted('Crib', true, true), true); assert.equal(pinLifted('Vehicle', true, true), true); assert.equal(pinLifted('BuildableShell', true, true), false); OWN.on = false;
   const hk = new Hierarchy(), hadd = (src: string) => hk.add(parseClassFile(src, 'Sims3GameplayObjects')!);

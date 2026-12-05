@@ -165,7 +165,7 @@ namespace Ts3Fixes
 
         static void CbWorldQuit(object sender, EventArgs e)
         {
-            sCbEpoch++; sCbHold = false; sCbWbData = -1; sCbMarkPending = false; UdReset();
+            sCbEpoch++; sCbHold = false; sCbWbData = -1; sCbMarkPending = false; UdReset(); RhReset();
             if (!CbLive()) return;
             try { CloudedNative.Quit(); } catch (Exception) { }
             sCbMust.Clear(); sCbSeenSit.Clear(); sCbChecks.Clear();
@@ -178,7 +178,7 @@ namespace Ts3Fixes
             foreach (Lot l in LotManager.AllLots) if (l != null && !l.IsWorldLot) { first = l; break; }
             if (first == null || CloudedNative.Mark(0, Lo(first.LotId), Hi(first.LotId), 0, 0, 0, 0) != 0) return;
             sCbMarkClasses.Clear(); sCbMarkLv.Clear();
-            sCbSumKept = sCbSumHidden = sCbSumTwins = sCbSumUnpaired = sCbSumKeepLots = 0; sCbSumClasses.Clear();
+            sCbSumKept = sCbSumHidden = sCbSumTwins = sCbSumUnpaired = sCbSumKeepLots = sCbSumProxy = 0; sCbSumClasses.Clear();
             Lot active = LotManager.ActiveLot;
             Vector3 cam = CameraController.GetTarget();
             Sim[] sims = Sims3.Gameplay.Queries.GetObjects<Sim>();
@@ -231,6 +231,19 @@ namespace Ts3Fixes
                             if (r != CloudedCore.kCloudable) cloudIds = null;
                         }
                     }
+                    // docs/370 sec. 52 kCloudedReaderProxy: a lot pinned only by served readers is born with no kept objects; the row
+                    // carries the families and the role window the live rules read (CbProxyMust, CbRhHold)
+                    uint pxRec = 0;
+                    if (r == CloudedCore.kPinned && cloudIds == null && CbProxyOn() && f.Pins != null)
+                    {
+                        pxRec = CbProxyRecord(lot, f.Pins);
+                        if (pxRec != 0)
+                        {
+                            f.PinnedObject = null;
+                            r = CloudedCore.Decide(f, vacantOn);
+                            if (r != CloudedCore.kCloudable) pxRec = 0;
+                        }
+                    }
                     if (r >= 0 && r < why.Length) why[r]++;
                     if (r != CloudedCore.kCloudable && r != CloudedCore.kWorldLot) CbRefusedLot(lot, f, vacantOn, ruleLots, pinLots, sole, ref lines);
                     if (r == CloudedCore.kPinned) { int k; pins.TryGetValue(f.PinnedObject, out k); pins[f.PinnedObject] = k + 1; }
@@ -243,7 +256,7 @@ namespace Ts3Fixes
                     if (CloudedCore.WorldContentOnly(count, CbEnsureObjects(lot).Count, CbPonds(lot).Count)) { ensureOnly++; continue; }
                     // recorded without the random fruit (docs/370 §16): the check compares what every vanilla load gives
                     CbLotState st = CbState(lot, lot.LotId);
-                    if (CloudedNative.Mark(1, Lo(lot.LotId), Hi(lot.LotId), (uint)st.Count, st.Census, st.Worth, (vacant ? 2u : 0u) | wbFlag | (cloudIds != null ? CloudedCore.kFlagKeeps : 0u)) > 0)
+                    if (CloudedNative.Mark(1, Lo(lot.LotId), Hi(lot.LotId), (uint)st.Count, st.Census, st.Worth, (vacant ? 2u : 0u) | wbFlag | (cloudIds != null ? CloudedCore.kFlagKeeps : 0u) | (pxRec != 0 ? CloudedReaderProxyCore.kFlagProxy | pxRec : 0u)) > 0)
                     {
                         added++;
                         if (cloudIds != null)
@@ -253,6 +266,7 @@ namespace Ts3Fixes
                             sCbSumKeepLots++;
                             CbDiag("cloudedborn: keep lot=0x" + lot.LotId.ToString("X16") + " objects=" + st.Count + " clouded=" + ok + "/" + cloudIds.Count + " kept=" + (st.Count - ok));
                         }
+                        if (pxRec != 0) { sCbSumProxy++; CbDiag("cloudedborn: proxy lot=0x" + lot.LotId.ToString("X16") + " objects=" + st.Count + " record=0x" + pxRec.ToString("X8") + " pins=" + string.Join(",", f.Pins.ToArray())); }
                         sCbMarkClasses[lot.LotId] = st.Classes; sCbMarkLv[lot.LotId] = st.Lv;
                         if (added <= kCbRefusedLines) CbDiag("cloudedborn: marked lot=0x" + lot.LotId.ToString("X16") + " objects=" + st.Count + " random=" + st.Rand + " classes " + CloudedCore.ClassList(st.Classes));
                         if (lot.LotType != LotType.Residential) CbDiag("cloudedborn: marked-venue lot=0x" + lot.LotId.ToString("X16") + " sub=" + lot.CommercialLotSubType + " type=" + lot.GetMetaAutonomyType);   // §43.4
@@ -270,7 +284,7 @@ namespace Ts3Fixes
             bl += "| pin classes: " + CbTop(pinLots, 16) + "| sole blocker: " + CbTop(sole, 12);
             ShortcutLog(bl);
             foreach (string p in CloudedCore.DiagPieces(bl, CloudedCore.kDiagMax)) DiagLine(p);
-            string ml = "cloudedborn: mark world " + GameUtils.GetCurrentWorld() + " lots " + added + " keep-lots " + sCbSumKeepLots + " vacant-later " + vacantOn + " no-count " + noCount + " ensure-only " + ensureOnly + " refused: " + mix;
+            string ml = "cloudedborn: mark world " + GameUtils.GetCurrentWorld() + " lots " + added + " keep-lots " + sCbSumKeepLots + " proxy-lots " + sCbSumProxy + " vacant-later " + vacantOn + " no-count " + noCount + " ensure-only " + ensureOnly + " refused: " + mix;
             ShortcutLog(ml);
             foreach (string p in CloudedCore.DiagPieces(ml, CloudedCore.kDiagMax)) DiagLine(p);
         }
@@ -279,7 +293,7 @@ namespace Ts3Fixes
         static void CbDiag(string s) { foreach (string p in CloudedCore.DiagPieces(s, CloudedCore.kDiagMax)) DiagLine(p); }
 
         // this session's totals for the end summary (reset with the mark, like sCbMarkClasses)
-        static int sCbSumKept, sCbSumHidden, sCbSumTwins, sCbSumUnpaired, sCbSumKeepLots;
+        static int sCbSumKept, sCbSumHidden, sCbSumTwins, sCbSumUnpaired, sCbSumKeepLots, sCbSumProxy;
         static readonly Dictionary<string, int> sCbSumClasses = new Dictionary<string, int>();
         static void CbSumDiff(List<string> mark, List<string> now)
         {
@@ -755,7 +769,8 @@ namespace Ts3Fixes
                     bool vac = (CloudedNative.Expect(Lo(id), Hi(id), 3) & 2) != 0;
                     r = CloudedCore.Decide(f, vac);
                     bool keeps = (CloudedNative.Expect(Lo(id), Hi(id), 3) & CloudedCore.kFlagKeeps) != 0;   // docs/370 sec. 46: kept objects in use = page in
-                    if (r != CloudedCore.kCloudable && UdOn() && !keeps && UnloadDesimCore.Lifts(r)) r = UdLive(lot, f, vac, r);   // docs/370 §42
+                    if (r != CloudedCore.kCloudable && UdOn() && !keeps && UnloadDesimCore.Lifts(r)) r = UdLive(lot, f, vac, r);
+                    if (r == CloudedCore.kCloudable) r = CbProxyMust(lot, id);   // docs/370 sec. 52: row-driven due rules   // docs/370 §42
                 }
                 catch (Exception) { r = CloudedCore.kUnknownFact; }
                 if (r != CloudedCore.kCloudable) sCbMust.Add(new KeyValuePair<ulong, int>(id, r));
@@ -788,6 +803,7 @@ namespace Ts3Fixes
             int n = CbCount();
             if (GameStates.IsTravelling || GameStates.IsWorldShuttingDown || GameStates.IsGameShuttingDown) return;
             if (sCbChecks.Count > 0) CbRunChecks();   // also after the last born lot is in
+            RhTick();   // docs/370 sec. 52.5 held jobs rebound once their rabbit holes are in
             UdTick();   // docs/370 §42 walk-offs in flight
             if (n <= 0) return;
             CbClock();
@@ -852,6 +868,7 @@ namespace Ts3Fixes
 
         public static string CloudedBornCheck(string op)
         {
+            if (op == "careers" || op == "careers-base") return CbCareersCheck(op == "careers-base");   // docs/370 sec. 52.5 (CloudedProxy.cs)
             int n = CbCount();
             if (n < 0) return "cloudedborn: REFUSED native born not live";
             if (op == "npcpick")

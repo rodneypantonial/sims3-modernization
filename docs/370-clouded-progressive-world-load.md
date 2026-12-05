@@ -1544,7 +1544,7 @@ code is merged into these). Line numbers are the decompile's; method names only.
 | NPC venue filler | `FakeMetaAutonomy.FindAssignment` (rabbit-hole interactions on every community lot), `FakeMetaAutonomySituation` ctor (`GetObjects<RabbitHole>`) | yes [verified] | PAGE-IN at `Service.CreateSituation` (H5) |
 | service Sims | `ServiceSituation.DoRouteToLot` (may teleport onto the lot) | no [verified] | PAGE-IN at H6 |
 | venue type | `Lot.PostWorldLoad` -> `UpdateCommercialMetaAutonomyType`: on an **untagged** lot (undefined sub type) the venue type comes from an object count (park, gym, bookshelf, graveyard, pool, beach, fishing, rabbit hole) | yes [verified] | PIN untagged lots (born: counts 0 -> wrong type, never recomputed by us) |
-| role givers | `RoleManagerTask.FillRoleGiverObjects` (`Queries.GetObjects<IRoleGiver>()`, loop every 30 sim-min), roles drop when the giver is gone | yes [verified] | PIN in role hours (a page-in on arrival brings staff up to 30 sim-min late for a household visitor) |
+| role givers | `RoleManagerTask.FillRoleGiverObjects` (`Queries.GetObjects<IRoleGiver>()`, fill pass every >= 120 sim-min, plus forced passes; corrected §52.5 [verified]), roles drop when the giver is gone | yes [verified] | PIN in role hours (a page-in on arrival brings staff up to 30 sim-min late for a household visitor) |
 | rabbit holes | `RabbitHole.OnLoad` -> `CareerLocation.OnLoadFixup` fills `Career.Locations`; `Career.OnLoadFixup` binds the saved rabbit-hole id, else first location / none; `CareerManager.FixUpCareersAndCareerLocations` repairs and reassigns school | yes, at world start [verified] | PIN (a household Sim's job / school would move: household rule) until a per-object must-load stub exists natively |
 | rabbit-hole lookups | `GetRabbitHolesOfType` / `GetClosest...` / `GetRandom...`, `Occupation.SpawnRandomJobHelper`, combo parts | yes [verified] | PIN with the rabbit hole |
 | Showtime gig | `Gig.PrepareVenueForShow` (`IShowFloor`, `ICrowdMonster`) | yes [verified] | PIN while a gig is scheduled, or page in at the alarm (H10) |
@@ -1676,7 +1676,7 @@ Goal (Rodney): load and unload all lots. Lever 1 (§43) left rabbit-hole lots (c
 | M1 | Rabbit-hole lookups (`GetRabbitHolesOfType` / closest / random) read only `GetObjects<RabbitHole>()` + the proxy position; careers bind in `RabbitHole.OnLoad` -> `CareerLocation.OnLoadFixup` -> `Career.OnLoadFixup` | [verified] |
 | M2 | Door jigs (`RabbitHoleDoorJig`) are made by `RabbitHole.OnLoad`; a jig loaded from a world file destroys itself; combo parts (15 classes) are made out of the world by `AddComboPiece` | [verified; "no lot" inferred] |
 | M3 | Going to work routes to the proxy's enter slots through the lot's routing world; leaving routes outside on the lot | [verified call; path effect inferred] |
-| M4 | `FillRoleGiverObjects` (every 30 sim-min) uses `GetObjects<IRoleGiver>()`; `Role.StartRole` needs the giver in the world | [verified] |
+| M4 | `FillRoleGiverObjects` (every >= 120 sim-min: the 30-min sleeps run only the active-role update; `RoleManager.sForceSimulate` from `VelvetRopes` / `Bartending` forces a pass early; corrected §52.5) uses `GetObjects<IRoleGiver>()`; `Role.StartRole` needs the giver in the world | [verified] |
 | M5 | Givers that read other lot objects: Piano (band instruments), BarAdvanced / BarProfessional (extenders, counters, surfaces), ShowStage (show floor, lights), VelvetRopes (other ropes), PoolBar (world-start fixup); registers, barista bar, kissing booth, concessions tend only the giver | [verified; the last group inferred] |
 | M6 | `SeasonalLotMarker` is a community-lot world-start reader outside both kinds | [verified] |
 | M7 | `FillRoleGiverObjects` skips givers on non-community lots (§48, I-660-B02) | [verified, holder hunt EP-B] |
@@ -1791,3 +1791,55 @@ France: 0 (venue type not in that record version). Resident-vehicle lots need th
 Rabbit-hole missing at load drops the job (`CareerManager.OnLoadFixup`) [V]; `RabbitHole.Dispose` runs `RepairLocation` [V];
 role fill pass >= 120 sim-min [V]; `SetRouteOptions` reads home vehicles on every route (EP8) [V]; born page-in keeps world-file
 object ids and skips `OnCreation` [I]; instantiate pre-hook page-in init runs before the new Sim's first route [I].
+
+### 52.5 Live rules built (2026-12-05, second pass; static, not run)
+
+Switches (ts3fixes, both default off): `kCloudedReaderProxy` (needs `kCloudedBorn`; vehicles also `kCloudedOwnables` +
+`kCloudedDesimStub`) and `kCloudedRabbitHoleHold` (rabbit holes; ships off pending Rodney). Code: `CloudedProxy.cs`, the mark in
+`CloudedBorn.cs` `CbMark`, the scan in `CbScan`, the instantiate pre-hooks in `UnloadDesim.cs`.
+
+- **Mark:** a lot pinned only by served pins gets a row record instead of kept objects: flag 32 + family bits (64 rabbit hole,
+  128 role giver, 256 resident vehicle) + one daily role window (quarter hours in bits 10..23). Native keeps bits 6..31 as is
+  (`CL_PROXY_REC`, native selftest case). A family whose rule is off or not exact keeps the pin: rabbit holes without the hold
+  switch, vehicles without the de-sim stub or with a non-resident reader (owner lot elsewhere, a Sim living elsewhere prefers
+  or reserves it: checked per vehicle because `OwnableHold` names a resident lot first), role givers whose windows cover the
+  whole day, BuildableShell (not built). The live rules read the row, not the switches.
+- **Role givers:** EA's `RoleManagerTask` loop fills, then sleeps 4 x 30 sim-min (each runs only the active-role update), so
+  the fill pass runs every >= 120 sim-min [verified]; `VelvetRopes` and `Bartending` set `RoleManager.sForceSimulate` and force
+  a pass at any time [verified]; the pass asks `IsValidTimeForRoleGiver` (`GetRoleTimes`, else every `RoleData` window)
+  [verified]. Rule: the lot is must-load from window start - 150 sim-min to window end (a cover of every giver's windows, start
+  rounded down, end rounded up + 15 min), so any pass, also a forced one, inside a window finds the giver. The fill period does
+  not enter the rule. `GetRoleTimes` read at mark time equals the live value [inferred: no giver class was checked for
+  state-dependent times].
+- **Resident vehicles:** `CbProxyHome` runs first in all three `SimDescription.Instantiate` pre-hooks (any scope): the home
+  pages in before the Sim exists. `Sim.OnStartup` registers `SimUpdate` with `Simulator.AddObject` [verified], so the Sim's own
+  first route (which reads the home vehicles through `SetRouteOptions`) runs in a later simulator pass; the page-in loads the
+  objects synchronously and their script init runs before or in that pass [inferred, order inside the pass not traced: the queue
+  logs `why=proxy home` first]. A resident already in the world at a scan makes the home must-load (`resident instantiated`).
+- **Rabbit holes (`kCloudedRabbitHoleHold`):** pre-hook on `CareerManager.OnLoadFixup` (one hook covers its three vanilla
+  callers: `SimDescription` fixup, `Household` import, `Sim` startup [verified]). While a born proxy row with rabbit holes is out,
+  a job or school whose `mCareerLocOwnerGuid` names no object in the world is taken out of the manager before EA's body and kept
+  aside (EA would bind it to `Locations[0]` or drop it [verified]); the manager has no job until the rebind, so no reader sees a
+  half-fixed career. Every rabbit-hole row is must-load from live start (job lists, pushes and map picks that read rabbit holes
+  are unbounded, so no later trigger is exact). Once no rabbit-hole row is out and every page-in finished its replay, the job goes
+  back and EA's `CareerManager.OnLoadFixup` reruns: `Career.OnLoadFixup` binds by owner id (the paged-in `RabbitHole.OnLoad`
+  ran `CareerLocation.OnLoadFixup` [verified]), clears and sets the work alarms [verified]. Household result = vanilla: the same
+  fixup on the same objects; vanilla never drops the job because the building exists there [verified, static]. Ceiling 5 min
+  real: rebind anyway (EA's own no-building result) with `ceiling` in the line. Lines: `rabbit-hole hold sim=`, `rabbit-hole
+  rebind jobs=N bound=N dropped=N`. Open [inferred]: `CbLive` answers during world load (the hook resets the cache), and the
+  born rows are set before the first career fixup; a held Sim's celebrity state is computed without the job until the rebind.
+- **Harness:** `CloudedBornCheck("careers-base")` stores every Sim's job/school/level/bound rabbit hole in the first-visit game
+  (every lot loaded = the vanilla control), `"careers"` compares the born game against it.
+- **Not built:** BuildableShell record + reader hooks (penthouse checks, camera, greeted lot, map tags need the shell id), time
+  statue page-in / replay, TreasureChestEP10 / TraitChip / Wildflower records, `TubeElevator` / `HoloGraphicPlantObject` /
+  `StereoCommunity` replays (handoff).
+- **Offline rescan** (`--houseboats --world-types --ownables --reader-proxy --atlas <boundless-atlas>`, BuildableShell no longer
+  served, role windows not checked offline, upper bound): +104 lots against the hook pins (venue lever + proxy): IP +20, MF +20,
+  SS +19, AP +18, BP +14, SU +12, OL +1; SV, TB, China, Egypt, France 0.
+- **Queue** `clouded-proxy-1205.json` (NOT ARMED, correctness, SV + BP): careers equal after the rebind (`differs 0 missing 0
+  held 0`), BP proxy lots marked, rabbit-hole rebind `dropped=0`, a household Sim to work, BP art gallery (role giver, born under
+  the proxy) visit, round trip equal; `scriptErrorsMax: 0`.
+
+Ledger candidates (ids at merge): role fill pass >= 120 sim-min plus forced passes [V]; `SetRouteOptions` vehicle read happens in a
+later pass than the instantiate pre-hook [I]; mark-time `GetRoleTimes` equals live [I]; `CareerManager.OnLoadFixup` has three
+vanilla callers and tolerates reruns [V].

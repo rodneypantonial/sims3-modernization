@@ -132,6 +132,8 @@ const mutants: [string, string, string][] = [
   ['keep: whole lot accepted', 'return kept < n ? keep : null;', 'return keep;'],
   ['role giver pins residential', 'if (community && HasIface(ifaces, "IRoleGiver"))', 'if (HasIface(ifaces, "IRoleGiver"))'],
   ['H7 role-giver class pins residential', '&& (community || !RoleGiverClass(l.Name))', ''],
+  ['proxy: wrap cover ignored', 'if (a > b) maxWrapE', 'if (false) maxWrapE'],
+  ['proxy: window end not widened', 'Math.Ceiling(end * 4) + 1', 'Math.Ceiling(end * 4)'],
   ['keep: urnstone kind', 'pinKey == "rabbit hole" || pinKey == "role giver"', 'pinKey != null'],
 ];
 let killed = 0;

@@ -690,5 +690,40 @@ namespace Ts3Fixes
         {
             return MinutesUntil(nowHour, startHour, endHour) <= leadMinutes;
         }
+
+        // the mark row's record (flag bits 6..31, native CL_PROXY_REC keeps them): families served on the lot + one daily role window
+        public const uint kPxRabbitHole = 64, kPxRoleGiver = 128, kPxVehicle = 256;
+        public const double kRoleLeadMinutes = 150;   // >= one page-in + script init; EA's fill pass runs every >= 120 sim-min
+        const int kStartShift = 10, kEndShift = 17;
+        const uint kQ = 0x7F;
+
+        // quarter hours, start rounded down, end rounded up plus one quarter (EA's IsTimeBetweenTimes end bound): a superset
+        public static uint EncodeWindow(double start, double end)
+        {
+            uint s = (uint)Math.Max(0, Math.Min(96, Math.Floor(start * 4))), e = (uint)Math.Max(0, Math.Min(96, Math.Ceiling(end * 4) + 1));
+            return (s & kQ) << kStartShift | (e & kQ) << kEndShift;
+        }
+        public static double WindowStart(uint flags) { return ((flags >> kStartShift) & kQ) / 4.0; }
+        public static double WindowEnd(uint flags) { return ((flags >> kEndShift) & kQ) / 4.0; }
+
+        // one daily window [s, e) (over midnight allowed) covering every window [starts[i], ends[i]); false = none short of the
+        // whole day, or a bad / empty window (the lot keeps its pin)
+        public static bool Cover(double[] starts, double[] ends, out double s, out double e)
+        {
+            s = e = 0;
+            if (starts == null || ends == null || starts.Length == 0 || starts.Length != ends.Length) return false;
+            double minS = 24, maxE = 0, maxWrapE = -1;
+            for (int i = 0; i < starts.Length; i++)
+            {
+                double a = starts[i], b = ends[i];
+                if (!(a >= 0 && a <= 24 && b >= 0 && b <= 24) || a == b) return false;
+                minS = Math.Min(minS, a);
+                if (a > b) maxWrapE = Math.Max(maxWrapE, b); else maxE = Math.Max(maxE, b);
+            }
+            s = minS;
+            if (maxWrapE < 0) { e = maxE; return true; }
+            e = maxWrapE;   // every window lies in [minS, 24) or [0, maxWrapE)
+            return e < s;
+        }
     }
 }

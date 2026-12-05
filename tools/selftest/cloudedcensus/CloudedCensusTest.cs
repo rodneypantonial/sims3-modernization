@@ -186,6 +186,10 @@ static class CloudedCensusTest
         Check(CloudedReaderProxyCore.Due(7.0, 9, 17, 120) && !CloudedReaderProxyCore.Due(6.9, 9, 17, 120) && CloudedReaderProxyCore.Due(12, 9, 17, 0), "proxy: due 120 min before, inside the window");
         Check(CloudedReaderProxyCore.Due(23.5, 0, 8, 60) && CloudedReaderProxyCore.Due(2, 22, 4, 0) && !CloudedReaderProxyCore.Due(5, 22, 4, 60), "proxy: windows over midnight");
         Check(!CloudedReaderProxyCore.Due(-1, 9, 17, 60) && !CloudedReaderProxyCore.InWindow(9, 9, 9), "proxy: bad clock, empty window");
+        { double s, e; Check(CloudedReaderProxyCore.Cover(new double[] { 9, 12 }, new double[] { 17, 20 }, out s, out e) && s == 9 && e == 20, "proxy: cover two day windows"); }
+        { double s, e; Check(CloudedReaderProxyCore.Cover(new double[] { 16, 10 }, new double[] { 2, 14 }, out s, out e) && s == 10 && e == 2, "proxy: cover a midnight window"); }
+        { double s, e; Check(!CloudedReaderProxyCore.Cover(new double[] { 16, 1 }, new double[] { 4, 3 }, out s, out e) && !CloudedReaderProxyCore.Cover(new double[] { 9 }, new double[] { 9 }, out s, out e) && !CloudedReaderProxyCore.Cover(new double[0], new double[0], out s, out e), "proxy: whole day, empty, none keep the pin"); }
+        { uint w = CloudedReaderProxyCore.EncodeWindow(9.1, 16.9); Check(CloudedReaderProxyCore.WindowStart(w) == 9 && CloudedReaderProxyCore.WindowEnd(w) == 17.25 && (w & 0x3F) == 0 && (w & (CloudedReaderProxyCore.kPxRabbitHole | CloudedReaderProxyCore.kPxRoleGiver | CloudedReaderProxyCore.kPxVehicle)) == 0, "proxy: window record superset, no flag overlap"); }
         // docs/370 §48: role givers pin only on community lots (EA fills roles there only); other hooks still pin
         Check(CloudedCore.ClassifyHooks(new[] { EA("Piano") }, new[] { "IRoleGiver" }, true, true, true, true).Pins, "Piano pins a community lot");
         Check(!CloudedCore.ClassifyHooks(new[] { EA("Piano") }, new[] { "IRoleGiver" }, true, true, true, false).Pins, "Piano on a residential lot: no pin");
