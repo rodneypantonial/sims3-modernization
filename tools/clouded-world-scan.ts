@@ -13,6 +13,7 @@
 //        [--reader-proxy]   (kCloudedReaderProxy: served reader pins no longer hold the lot, docs/370 §52)
 //        [--calib-rules]   (pin rules of the build that recorded the marks fixture: EP-B statics still pins; for the calibration csv)
 //        [--future-replays] [--spawners] [--small-replays]   (kCloudedFutureReplays / kCloudedSpawners / kCloudedSmallReplays, docs/370 §63)
+//        [--time-portal]   (kCloudedTimePortal: world-file time portals replayed at page-in, docs/370 §77)
 //   node tools/clouded-world-scan.ts --self-check        synthetic fixtures, no game data
 //
 // Formats [verified on file 2026-12-05, Sunset Valley + 13 other worlds; Atlas docs/063 for the object list]:
@@ -231,6 +232,9 @@ export const OWNABLES = ['Vehicle', 'BikeRack', 'Crib'];
 export const DS = { desim: false, apt: false };
 export const APT_PINS = ['TombRoomMarker', 'PublicRoomMarker', 'ElevatorInterior', 'BuildableShell'];
 export const aptLifted = (kind: string) => DS.desim && DS.apt && kind === 'apartment';
+// docs/370 §77 [verified, Lot.UpdateVirtualResidentialSlots, decompiled 1.67]: a residential lot with a PublicRoomMarker has virtual
+// residential slots, so the live mark's LotFacts.ApartmentUnit is yes (B2 unit) even without a shell or an elevator
+export const aptByMarker = (lotType: number | undefined, publicRoom: boolean) => lotType === 0 && publicRoom;
 const dropApt = (kind: string, pins: string[]) => aptLifted(kind) ? pins.filter(p => !APT_PINS.includes(p)) : pins;
 // --calib-rules: the pin rules of the build that recorded docs/data/clouded-marks-fixture-1205.csv, before the §48 replayed EP statics
 // (StereoCommunity, BuffetTable, PoolBar, BarProfessional, VelvetRopes, TreasureChestEP10 were still pins), so the scan can be checked against those marks
@@ -243,7 +247,7 @@ export const specialLifted = (key: string) => (SP.tombs && ['TombRoomMarker', 'K
 // docs/370 §63: --future-replays (kCloudedFutureReplays: TubeElevator / HoloGraphicPlantObject replayed at page-in), --spawners
 // (kCloudedSpawners: vacation spawner lots born, EA's pre-spawn redone at page-in, random-equal). CUR.community = the lot being scanned is a
 // community lot: EA's RoleManagerTask skips role givers elsewhere (CloudedCore.ClassifyHooks community argument, §48).
-export const FR = { on: false }, SPW = { on: false }, SR = { on: false }, CUR = { community: true };
+export const FR = { on: false }, SPW = { on: false }, SR = { on: false }, TP = { on: false }, CUR = { community: true };
 export const ROLE_GIVER_CLASSES = ['Piano', 'ShoppingRegister', 'BaristaBar', 'ShowStage', 'FutureFoodSynthesizer', 'StylingStation', 'TattooChair', 'KissingBooth'];
 export function pinLifted(key: string, wbKnown: boolean, spawnerQuiet: boolean) {
   if (CALIB.on && EPB_PINS.includes(key)) return false;
@@ -252,6 +256,7 @@ export function pinLifted(key: string, wbKnown: boolean, spawnerQuiet: boolean) 
   if (FR.on && (key === 'TubeElevator' || key === 'HoloGraphicPlantObject')) return true;
   if (SPW.on && key === 'ObjectSpawner') return true;
   if (SR.on && ['DigitalFishTank', 'ClothingPedestal', 'MinorPetBirdLarge'].includes(key)) return true;   // §63 kCloudedSmallReplays
+  if (TP.on && key === 'TimePortal') return true;   // §77 kCloudedTimePortal
   if (['HorseJump', 'Potion', 'SculptingStation', 'SlidingBookcase'].includes(key)) return true;   // CloudedCore.PinLifted: always replayed (§41.8, §60)
   if (OWN.on && OWNABLES.includes(key)) return true;
   return key === 'world builder data' ? wbKnown : ['Counter', 'Bed', 'TV', 'ParkingSpace', 'MooringPost', 'Mailbox', 'IPartOfCookingProcess', 'IDataDrivenObject', 'IArtPedestal',
@@ -393,7 +398,7 @@ export function scanWorld(file: string, product: Map<bigint, string>, h: Hierarc
     const hbLot = isHouseboatLot(body(x));
     const venue = !lt ? '?' : lt.sub < 0 ? '' : lt.type === 1 ? tn.commercial[lt.sub] ?? `sub ${lt.sub}` : lt.sub ? tn.residential[lt.sub] ?? `sub ${lt.sub}` : '';
     const kind = all === null ? 'not decoded' : hbLot || has('Houseboat') ? 'houseboat' : has('Gangway') || has('MooringPost') ? 'dock'
-      : venue === 'kEP9_Apartment' || has('BuildableShell') || has('ElevatorInterior') ? 'apartment' : has('RabbitHole') ? 'rabbit hole'
+      : venue === 'kEP9_Apartment' || has('BuildableShell') || has('ElevatorInterior') || aptByMarker(lt?.type, has('PublicRoomMarker')) ? 'apartment' : has('RabbitHole') ? 'rabbit hole'
       : !cls.length ? 'empty' : !lt ? 'lot type ?' : lt.type === 0 ? 'residential' : lt.type === 1 ? 'community' : `type ${lt.type}`;
     const occ = script === null ? null : script.occupied.has(x.inst);
     // CloudedCore.Decide order for the facts a file holds; Sims-on / refs / camera follow the occupied homes at a new game.
@@ -621,6 +626,7 @@ export function selfCheck() {
   // §48: apartment pins drop only with --desim --apartments and only on apartment lots
   assert.equal(aptLifted('apartment'), false); DS.desim = true; assert.equal(aptLifted('apartment'), false); DS.apt = true;
   assert.equal(aptLifted('apartment'), true); assert.equal(aptLifted('residential'), false);
+  assert.equal(aptByMarker(0, true), true); assert.equal(aptByMarker(1, true), false); assert.equal(aptByMarker(0, false), false); assert.equal(aptByMarker(undefined, true), false);
   assert.deepEqual(dropApt('apartment', ['BuildableShell', 'TV']), ['TV']); assert.deepEqual(dropApt('community', ['BuildableShell']), ['BuildableShell']); DS.desim = DS.apt = false;
   // --ownables: Vehicle / BikeRack / Crib lift only with the flag
   // --reader-proxy: only the proxy families leave the pin list, and only with the flag
@@ -636,6 +642,7 @@ export function selfCheck() {
   FR.on = true; assert.equal(pinLifted('TubeElevator', true, true), true); assert.equal(pinLifted('HoloGraphicPlantObject', true, true), true); FR.on = false;
   assert.equal(pinLifted('ObjectSpawner', true, false), false); SPW.on = true; assert.equal(pinLifted('ObjectSpawner', true, false), true); SPW.on = false;
   assert.equal(pinLifted('DigitalFishTank', true, false), false); SR.on = true; assert.equal(pinLifted('MinorPetBirdLarge', true, false), true); SR.on = false;
+  assert.equal(pinLifted('TimePortal', true, true), false); TP.on = true; assert.equal(pinLifted('TimePortal', true, true), true); TP.on = false;
   CUR.community = false; assert.equal(pinOf(h, 'Sims3.Gameplay.Objects.A.Barista', true, true), null); CUR.community = true;
   assert.equal(pinLifted('Crib', true, true), false); OWN.on = true;
   assert.equal(pinLifted('Crib', true, true), true); assert.equal(pinLifted('Vehicle', true, true), true); assert.equal(pinLifted('BuildableShell', true, true), false); OWN.on = false;
@@ -697,9 +704,9 @@ export function calibrate(rows: LotRow[], logs: string[], outFile?: string) {
 // ---- main ---------------------------------------------------------------------------------------------------------
 if (import.meta.main) {
   const { values: a } = parseArgs({ options: { 'self-check': { type: 'boolean' }, game: { type: 'string' }, decomp: { type: 'string' }, seen: { type: 'string' },
-    out: { type: 'string' }, houseboats: { type: 'boolean' }, worlds: { type: 'string' }, atlas: { type: 'string' }, logs: { type: 'string' }, 'cal-out': { type: 'string' }, 'hooks-out': { type: 'string' }, 'disagree-out': { type: 'string' }, ownables: { type: 'boolean' }, 'world-types': { type: 'boolean' }, lever3b: { type: 'boolean' }, desim: { type: 'boolean' }, apartments: { type: 'boolean' }, 'reader-proxy': { type: 'boolean' }, tombs: { type: 'boolean' }, festivals: { type: 'boolean' }, 'calib-rules': { type: 'boolean' }, 'future-replays': { type: 'boolean' }, spawners: { type: 'boolean' }, 'small-replays': { type: 'boolean' }, 'script-halves': { type: 'boolean' } } });
+    out: { type: 'string' }, houseboats: { type: 'boolean' }, worlds: { type: 'string' }, atlas: { type: 'string' }, logs: { type: 'string' }, 'cal-out': { type: 'string' }, 'hooks-out': { type: 'string' }, 'disagree-out': { type: 'string' }, ownables: { type: 'boolean' }, 'world-types': { type: 'boolean' }, lever3b: { type: 'boolean' }, desim: { type: 'boolean' }, apartments: { type: 'boolean' }, 'reader-proxy': { type: 'boolean' }, tombs: { type: 'boolean' }, festivals: { type: 'boolean' }, 'calib-rules': { type: 'boolean' }, 'future-replays': { type: 'boolean' }, spawners: { type: 'boolean' }, 'small-replays': { type: 'boolean' }, 'time-portal': { type: 'boolean' }, 'script-halves': { type: 'boolean' } } });
   if (a['self-check']) { selfCheck(); process.exit(0); }
-  CALIB.on = !!a['calib-rules']; HB.on = !!a.houseboats; OWN.on = !!a.ownables; SP.tombs = !!a.tombs; SP.festivals = !!a.festivals; FR.on = !!a['future-replays']; SPW.on = !!a.spawners; SR.on = !!a['small-replays']; RP.on = !!a['reader-proxy']; DS.desim = !!a.desim; DS.apt = !!a.apartments;
+  CALIB.on = !!a['calib-rules']; HB.on = !!a.houseboats; OWN.on = !!a.ownables; SP.tombs = !!a.tombs; SP.festivals = !!a.festivals; FR.on = !!a['future-replays']; SPW.on = !!a.spawners; SR.on = !!a['small-replays']; TP.on = !!a['time-portal']; RP.on = !!a['reader-proxy']; DS.desim = !!a.desim; DS.apt = !!a.apartments;
   if (DS.apt && !DS.desim) throw new Error('--apartments needs --desim');
   const game = a.game ?? 'C:/Program Files (x86)/Steam/steamapps/common/The Sims 3';
   const decomp = a.decomp ?? join(ROOT, 'game-copy/decompiled');

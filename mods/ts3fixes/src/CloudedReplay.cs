@@ -208,6 +208,8 @@ namespace Ts3Fixes
                 if (CloudedCore.FutureReplaysLift) CbFutureReplay(lot);
                 step = "small replays";
                 if (CloudedCore.SmallReplaysLift) CbSmallReplay(lot);
+                step = "time portal";
+                CbTimePortalReplay(lot, flags);   // docs/370 §77 (kCloudedTimePortal)
                 step = "vacation pre-spawn";
                 if (CbSpawnersOn() && (flags & CloudedCore.kFlagPaged) == 0) CbVacationPreSpawn(lot);   // §63: born rows only, not re-cloud rows
                 // docs/370 §47 BuffetTable.PostLoadFixup runs once, inside CbReplayEpB (§48)
