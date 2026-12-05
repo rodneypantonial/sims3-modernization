@@ -217,8 +217,20 @@ const mutants: [string, string, string][] = [
   ['catch-up added alarm counts from now', 'a.Off = tau; a.Next = CatchUpFirst(a.LeftH, a.PeriodH, tau, dtH);', 'a.Off = dtH; a.Next = CatchUpFirst(a.LeftH, a.PeriodH, dtH, dtH);'],
   ['catch-up cap ignored', 'if (fires >= cap) { capped = true; break; }', ''],
   ['catch-up alarms not moved', 'shifts[a.Key] = want - a.LeftH;', 'shifts[a.Key] = 0;'],
+  ['§58 settle without cap', '&& tries >= 0 && tries < kSettleMaxTries;', '&& tries >= 0;'],
 ];
 let killed = 0;
+// docs/370 §58 (from e34add8a0): a first-try -7 that is only a lag settles uncounted before the counted failure; the forced
+// retry stays the ceiling with its own line (the no-cap mutation is in the list above)
+{
+  const clear2 = body('static int CbClearEnsure(');
+  const settle = pageIn.indexOf('CloudedCore.SettleWait('), counted = pageIn.indexOf('sCbFails[id] = ++f;');
+  if (!(settle >= 0 && settle < counted) || !pageIn.includes('rc = CbClearEnsure(id, out lag);') || !pageIn.includes('"cloudedborn: pagein-forced-retry lot=0x"')
+    || !clear2.includes('if (tries == 0) lag = CloudedCore.kLagView;') || !clear2.includes('{ lag = CloudedCore.kLagDestroy; return -7; }')) {
+    console.log('FAIL CbPageIn / CbClearEnsure: a lag must settle before the counted failure, the forced retry logs its own line'); process.exit(1);
+  }
+  console.log('first-try lag settles uncounted ok');
+}
 for (const [name, from, to] of mutants) {
   if (!core.includes(from)) { console.log('FAIL mutant anchor missing: ' + name); process.exit(1); }
   const mf = join(out, 'CloudedCore.mutant.cs'), me = join(out, 'cloudedcensus-mutant.exe');

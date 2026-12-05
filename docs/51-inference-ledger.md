@@ -8253,6 +8253,7 @@ Update 2026-11-29 (Rodney): ErrorTrapSpread is slow by design (a small per-tick 
 | I-660-47 | 370 §57.1 | The ScriptComponent shared-section re-read (`0x950240` -> OBJS, BeginLoadObjects) on a lot with live objects is harmless, and needs no EndLoadObjects pairing beyond what the layer load does. |
 | I-660-48 | 370 §57.1 | Object names `0xC71740` and scene add `0xAC1130` are idempotent for objects already live on the lot; created objects need the scene add (lot vtable +0x30 does no scene work). |
 | I-660-49 | 370 §57.1 | No component reader seeks inside a record, so [start, end) measured at the create site is the whole record and its bytes hash the same on every load of the same world file. |
+| I-660-50 | 370 §58 | The 14 first-try rc=-7 at Play (rc1i, rerun19) are a lag between script's view and the native lot list (script init pending, or destroyed EnsureLotObjects placeholders still listed), not foreign content | foreign = arch + 2 placeholders on every lot; no `kept hidden=` on the 5 s retry; gapbc / rerun6 / rerun16 passed first try on the same lots | rc1k: `cloudedborn: settled lot= ... lag=` names which lag; 0 `why=play flow rc=-` | - | - | inferred |
 
 ## 951. Far call surface: what the forward targets answer today (2026-11-29, docs/900; interface only, not built)
 
