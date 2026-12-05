@@ -1,5 +1,5 @@
 // Fix propagation (docs/377): every queued test line gets every triage fix, by script; an agent only for a merge conflict.
-//   node tools/harness/propagate.ts add <branch> --kind game|harness|setup --scope <all|token[,token]> [--commit <c>] [--note <text>]
+//   node tools/harness/propagate.ts add <branch> --kind game|harness|setup --scope <all|token[,token]> [--commit <c>] [--base <c>] [--note <text>]
 //        one row in docs/data/fix-ledger.jsonl (main checkout); triage agents call this instead of hand-propagating
 //   node tools/harness/propagate.ts run [--dry-run] [--line <queue-spec|name>] [--no-agent] [--session <url>]
 //        every waiting queue of a live chain (never a running one, never the main checkout): merge each in-scope ledger fix that
@@ -8,6 +8,9 @@
 //   node tools/harness/propagate.ts status        line x fix table: merged / pending / conflict / blocked / - (out of scope)
 //   node tools/harness/propagate.ts unblock <line> <commit>
 //   node tools/harness/propagate.ts --self-test
+// Base: a row's `base` (add: merge-base with master, or --base) = where the fix was cut. A line that contains it gets a merge; any other line
+// gets only base..commit cherry-picked (-x), so a fix cut from master never drags master into a lane. A conflict aborts only that fix; fixes merged
+// before it are still built, repinned and committed. A queue whose jobs all carry a pinReason is repinned by text (repin.ts skips it).
 // Scope: a fix applies to a line when scope is "all" or a token is part of the queue name or the worktree's branch.
 // Conflicts: tools/agent-merge.cjs first, then builds.json (union by name), docs/index.md + *.jsonl (keep both), the
 // TS3NATIVE_VERSION define (ours; the rebuild sets it again). Still conflicted: merge --abort, ticket probe-out/propagate/<line>-<fix>.md,
@@ -28,7 +31,7 @@ const LEDGER = process.env.PROPAGATE_LEDGER ?? join(MAIN_ROOT, 'docs', 'data', '
 const PDIR = join(dirname(QUEUE_DIR), 'propagate');
 const stamp = () => new Date().toISOString().slice(0, 19);
 
-export type Fix = { at: string; branch: string; commit: string; kind: 'game' | 'harness' | 'setup'; scope: string; note?: string };
+export type Fix = { at: string; branch: string; commit: string; kind: 'game' | 'harness' | 'setup'; scope: string; note?: string; base?: string };
 export type Line = { key: string; name: string; cwd: string; queue: string; spec: string; chain: string };
 export type LineState = { lastGood?: string; set?: string; building?: boolean; fails: Record<string, number>; blocked: Record<string, string>; last?: string };
 export type PState = { lines: Record<string, LineState> };
@@ -40,7 +43,8 @@ const git = (cwd: string, ...a: string[]) => execFileSync('git', a, { cwd, encod
 const tryGit = (cwd: string, ...a: string[]) => { const r = spawnSync('git', a, { cwd, encoding: 'utf8', windowsHide: true, timeout: 300000 }); return { ok: r.status === 0, out: `${r.stdout ?? ''}${r.stderr ?? ''}`.trim() }; };
 const isAncestor = (cwd: string, c: string) => tryGit(cwd, 'merge-base', '--is-ancestor', c, 'HEAD').ok;
 const gitDir = (cwd: string) => git(cwd, 'rev-parse', '--absolute-git-dir');
-const merging = (cwd: string) => existsSync(join(gitDir(cwd), 'MERGE_HEAD'));
+const merging = (cwd: string) => existsSync(join(gitDir(cwd), 'MERGE_HEAD')) || existsSync(join(gitDir(cwd), 'CHERRY_PICK_HEAD')); // a merge or a cherry-pick stopped on a conflict
+const abortOp = (cwd: string) => { if (existsSync(join(gitDir(cwd), 'CHERRY_PICK_HEAD'))) tryGit(cwd, 'cherry-pick', '--abort'); else if (existsSync(join(gitDir(cwd), 'MERGE_HEAD'))) tryGit(cwd, 'merge', '--abort'); };
 const conflicted = (cwd: string) => git(cwd, 'diff', '--name-only', '--diff-filter=U').split('\n').filter(Boolean);
 const alive = (pid: number) => { try { process.kill(pid, 0); return true; } catch (e: any) { return e.code === 'EPERM'; } };
 const short = (c: string) => c.slice(0, 9);
@@ -110,30 +114,58 @@ function usagePct(): number | undefined {
   try { const u = JSON.parse(readFileSync(join(homedir(), '.claude', 'usage-latest.json'), 'utf8')); return Math.max(...['five_hour', 'seven_day'].map(k => u.rate_limits?.[k]?.used_percentage ?? 0)); } catch { return undefined; }
 }
 
+// base drag (docs/377): a fix branched off master carries all of master in a merge. The fix's own commits are base..commit, where base is
+// the merge-base with master (ledger row `base`). A line that contains base gets a merge; any other line gets those commits cherry-picked.
+export function fixBase(fix: Fix, cwd: string): string | undefined {
+  if (fix.base) return fix.base;
+  for (const m of ['master', 'main']) { const r = tryGit(cwd, 'merge-base', fix.commit, m); if (r.ok && r.out) return r.out === fix.commit ? undefined : r.out; }
+  return undefined;
+}
+// 'merge' | 'pick' + the commits still to apply (oldest first; already-applied patches are filtered by patch-id)
+export function planFix(cwd: string, fix: Fix): { mode: 'merge' } | { mode: 'pick'; commits: string[] } {
+  const base = fixBase(fix, cwd);
+  if (!base || isAncestor(cwd, base)) return { mode: 'merge' };
+  const r = tryGit(cwd, 'rev-list', '--reverse', '--no-merges', '--right-only', '--cherry-pick', `HEAD...${fix.commit}`, `^${base}`);
+  if (!r.ok) throw new Error(`rev-list ${short(base)}..${short(fix.commit)}: ${r.out}`);
+  return { mode: 'pick', commits: r.out.split('\n').filter(Boolean) };
+}
+// cherry-pick -x each commit; true when all are in, otherwise the stopped pick stays open for autoResolve (caller resets)
+function pickAll(cwd: string, commits: string[], log: (m: string) => void): boolean {
+  for (const c of commits) {
+    let ok = tryGit(cwd, 'cherry-pick', '-x', c).ok;
+    if (!ok && merging(cwd)) { const left = autoResolve(cwd, log); if (!left.length) ok = spawnSync('git', ['cherry-pick', '--continue'], { cwd, env: { ...process.env, GIT_EDITOR: 'true' }, windowsHide: true, timeout: 120000 }).status === 0; }
+    if (!ok) return false;
+  }
+  return true;
+}
+const applied = (cwd: string, fix: Fix) => isAncestor(cwd, fix.commit) || (() => { try { const p = planFix(cwd, fix); return p.mode === 'pick' && !p.commits.length; } catch { return false; } })();
+
 // one headless agent resolves the merge; true when the fix is in HEAD and no merge is left open
-function runAgent(l: Line, fix: Fix, ticket: string, o: Opts): boolean {
+function runAgent(l: Line, fix: Fix, ticket: string, o: Opts, picks?: string[]): boolean {
   const max = Number(process.env.PROPAGATE_USAGE_MAX ?? 90), pct = usagePct();
   if (pct !== undefined && pct >= max) { o.log(`agent skipped: usage ${Math.round(pct)}% >= ${max}% (ticket only)`); return false; }
-  const prompt = `Resolve one git merge in the worktree ${l.cwd} (test line ${l.name}). Run: git merge --no-edit ${fix.commit}  (fix ${fix.branch}: ${fix.note ?? ''}). ` +
+  const prompt = `Resolve one git merge in the worktree ${l.cwd} (test line ${l.name}). Run: ${picks ? `git cherry-pick -x ${picks.join(' ')}  (only the fix's own commits, NOT a merge: the line lacks the fix's base)` : `git merge --no-edit ${fix.commit}`}  (fix ${fix.branch}: ${fix.note ?? ''}). ` +
     `Conflict ticket: ${ticket}. Keep both behaviours: the line's own changes and the fix. First run node tools/agent-merge.cjs, then resolve what is left by hand. ` +
     `Run the --self-test or --self-check of each script you touched. Commit with git commit --no-edit (the message must end with the line "Assisted with AI"). ` +
-    `Never push, never start chains, queues or the game, never touch another worktree or the main checkout. If you cannot resolve it: git merge --abort, then stop.`;
+    `Never push, never start chains, queues or the game, never touch another worktree or the main checkout. If you cannot resolve it: git merge --abort (or git cherry-pick --abort), then stop.`;
   const stub = process.env.PROPAGATE_AGENT_CMD, turns = process.env.PROPAGATE_AGENT_TURNS ?? '30';
   const [cmd, args] = stub ? [process.execPath, [stub, l.cwd, fix.commit, ticket]]
     : ['claude', ['-p', prompt, '--model', 'sonnet', '--max-turns', turns, '--permission-mode', 'acceptEdits', '--allowedTools', 'Read,Edit,Write,Grep,Glob,Bash(git:*),Bash(node:*)']];
   o.log(`agent: ${stub ? `stub ${basename(stub)}` : `claude -p --model sonnet --max-turns ${turns}`} in ${l.cwd}`);
   const r = spawnSync(cmd, args, { cwd: l.cwd, encoding: 'utf8', windowsHide: true, timeout: Number(process.env.PROPAGATE_AGENT_MIN ?? 20) * 60000, maxBuffer: 64 << 20 });
   writeFileSync(ticket.replace(/\.md$/, '.agent.log'), `exit ${r.status} ${r.error?.message ?? ''}\n${r.stdout ?? ''}\n${r.stderr ?? ''}`);
-  if (merging(l.cwd)) { tryGit(l.cwd, 'merge', '--abort'); o.log('agent left a merge open: aborted'); return false; }
-  return isAncestor(l.cwd, fix.commit);
+  if (merging(l.cwd)) { abortOp(l.cwd); o.log('agent left a merge open: aborted'); return false; }
+  return applied(l.cwd, fix);
 }
 
 // pins of the live (not pinReason) parts of a queue: key -> distinct values
-export function queuePins(text: string): Record<string, string[]> {
+// a queue whose jobs ALL carry a pinReason (a consolidated line, not baseline arms) has no live jobs: all its pins count, or nothing would ever rebuild
+export function queuePins(text: string, withReasons = false): Record<string, string[]> {
   const out: Record<string, Set<string>> = {};
-  const walk = (o: any) => { if (!o || typeof o !== 'object' || o.pinReason) return;
+  const walk = (o: any) => { if (!o || typeof o !== 'object' || (o.pinReason && !withReasons)) return;
     for (const [k, v] of Object.entries(o)) if (typeof v === 'string' && ['asi', 'iniBase', 'fixesPackage', 'agentPackage'].includes(k)) (out[k] ??= new Set()).add(v); else walk(v); };
   walk(JSON.parse(text));
+  if (!withReasons && !Object.keys(out).length) return queuePins(text, true);
   return Object.fromEntries(Object.entries(out).map(([k, v]) => [k, [...v]]));
 }
 export function needsOf(changed: string[], pins: Record<string, string[]>): Needs {
@@ -201,11 +233,19 @@ function buildSet(l: Line, needs: Needs, pins: Record<string, string[]>, log: (m
 }
 
 function repinLine(l: Line, set: string) {
+  const qf = join(l.cwd, l.queue), qj = JSON.parse(readFileSync(qf, 'utf8')), qjobs: any[] = Array.isArray(qj) ? qj : qj.jobs ?? [];
+  if (qjobs.length && qjobs.every(x => x.pinReason)) { // repin.ts skips such queues: swap the pinned file names for the set's by text
+    let txt = readFileSync(qf, 'utf8');
+    for (const vs of Object.values(queuePins(txt))) for (const v of vs) { const m = /^(.*\/)?([a-z0-9]+\.[a-z0-9]+)\.[^/]+$/.exec(v); if (m && existsSync(join(l.cwd, 'game-copy', `${m[2]}.${set}`))) txt = txt.split(v).join(`${m[1] ?? ''}${m[2]}.${set}`); }
+    writeFileSync(qf, txt);
+  } else repinByScript(l, set);
+  const d = spawnSync(process.execPath, ['tools/harness/queue.ts', l.queue, '--dry-run'], { cwd: l.cwd, encoding: 'utf8', windowsHide: true, timeout: 300000 });
+  if (d.status !== 0) throw new Error(`queue.ts --dry-run: ${`${d.stdout}${d.stderr}`.trim().split('\n').slice(-1)[0]}`);
+}
+function repinByScript(l: Line, set: string) {
   const r = spawnSync(process.execPath, ['tools/harness/repin.ts', set, '--queues', l.name], { cwd: l.cwd, encoding: 'utf8', windowsHide: true, timeout: 600000 });
   if (r.status !== 0) throw new Error(`repin.ts failed: ${`${r.stdout}${r.stderr}`.trim().split('\n').slice(-2).join(' | ')}`);
   if (!readFileSync(join(l.cwd, l.queue), 'utf8').includes(`.${set}"`)) throw new Error(`repin.ts did not pin ${set}: ${String(r.stdout).trim().split('\n').slice(-2).join(' | ')}`);
-  const d = spawnSync(process.execPath, ['tools/harness/queue.ts', l.queue, '--dry-run'], { cwd: l.cwd, encoding: 'utf8', windowsHide: true, timeout: 300000 });
-  if (d.status !== 0) throw new Error(`queue.ts --dry-run: ${`${d.stdout}${d.stderr}`.trim().split('\n').slice(-1)[0]}`);
 }
 
 function pushDev(l: Line, branch: string): string {
@@ -232,19 +272,24 @@ export function propagateLine(l: Line, fixes: Fix[], st: LineState, o: Opts): st
     if (st.blocked[fix.commit]) { notes.push(`blocked ${id}`); continue; }
     if (!tryGit(l.cwd, 'cat-file', '-e', `${fix.commit}^{commit}`).ok) { notes.push(`missing ${id}`); continue; }
     if (isAncestor(l.cwd, fix.commit)) continue;
-    if (o.dryRun) { notes.push(`would merge ${id} (${fix.branch})`); continue; }
+    const plan = planFix(l.cwd, fix);
+    if (plan.mode === 'pick' && !plan.commits.length) continue;
+    if (o.dryRun) { notes.push(`would ${plan.mode === 'pick' ? `cherry-pick ${plan.commits.length} commit(s) of` : 'merge'} ${id} (${fix.branch})`); continue; }
+    const pre = git(l.cwd, 'rev-parse', 'HEAD');
     const msg = [`🔀 propagate ${fix.branch} (${id}) into ${l.name}`, `fix-ledger: ${fix.kind}, scope ${fix.scope}${fix.note ? `: ${fix.note}` : ''}. Merged by tools/harness/propagate.ts.`, trailers(o.session)];
-    let ok = tryGit(l.cwd, 'merge', '--no-edit', ...msg.flatMap(m => ['-m', m]), fix.commit).ok;
-    if (!ok && merging(l.cwd)) { const left = autoResolve(l.cwd, o.log); if (!left.length) ok = tryGit(l.cwd, 'commit', '--no-edit').ok; }
+    let ok: boolean;
+    if (plan.mode === 'pick') ok = pickAll(l.cwd, plan.commits, o.log);
+    else { ok = tryGit(l.cwd, 'merge', '--no-edit', ...msg.flatMap(m => ['-m', m]), fix.commit).ok;
+      if (!ok && merging(l.cwd)) { const left = autoResolve(l.cwd, o.log); if (!left.length) ok = tryGit(l.cwd, 'commit', '--no-edit').ok; } }
     if (ok) { merged.push(id); delete st.fails[fix.commit]; continue; }
     // unresolved: ticket, abort, maybe one agent; two failures on the pair = blocked
     mkdirSync(o.pdir, { recursive: true });
     const ticket = join(o.pdir, `${l.name}-${id}.md`), files = merging(l.cwd) ? conflicted(l.cwd) : [];
     const diff = merging(l.cwd) ? tryGit(l.cwd, 'diff', '--diff-filter=U').out.split('\n').slice(0, 200).join('\n') : '(merge did not start)';
     writeFileSync(ticket, `# Propagation conflict: ${fix.branch} (${id}) into ${l.name}\n\n${stamp()} worktree ${l.cwd}, branch ${branch}, chain ${l.chain}\n\nConflicting files: ${files.join(', ') || '-'}\n\n\`\`\`diff\n${diff}\n\`\`\`\n`);
-    if (merging(l.cwd)) tryGit(l.cwd, 'merge', '--abort');
+    abortOp(l.cwd); if (plan.mode === 'pick') git(l.cwd, 'reset', '--hard', pre); // abort only this fix; earlier merges stay
     st.fails[fix.commit] = (st.fails[fix.commit] ?? 0) + 1;
-    if (st.fails[fix.commit] < 2 && !o.noAgent && runAgent(l, fix, ticket, o)) { merged.push(`${id} (agent)`); delete st.fails[fix.commit]; continue; }
+    if (st.fails[fix.commit] < 2 && !o.noAgent && runAgent(l, fix, ticket, o, plan.mode === 'pick' ? plan.commits : undefined)) { merged.push(`${id} (agent)`); delete st.fails[fix.commit]; continue; }
     if (!o.noAgent && st.fails[fix.commit] < 2) st.fails[fix.commit]++;
     if (st.fails[fix.commit] >= 2) { st.blocked[fix.commit] = `conflict: ${files.join(', ') || 'see ticket'} (${ticket})`; notes.push(`BLOCKED ${id}: conflict, ticket ${ticket}`); }
     else notes.push(`conflict ${id}: ticket ${ticket}`);
@@ -291,10 +336,11 @@ function main(argv: string[]) {
   const [cmd, ...a] = argv;
   if (cmd === 'add') {
     const branch = a[0], kind = arg(a, '--kind'), scope = arg(a, '--scope');
-    if (!branch || branch.startsWith('--') || !['game', 'harness', 'setup'].includes(kind ?? '') || !scope) { console.error('usage: propagate.ts add <branch> --kind game|harness|setup --scope <all|token[,token]> [--commit <c>] [--note <text>]'); process.exit(2); }
+    if (!branch || branch.startsWith('--') || !['game', 'harness', 'setup'].includes(kind ?? '') || !scope) { console.error('usage: propagate.ts add <branch> --kind game|harness|setup --scope <all|token[,token]> [--commit <c>] [--base <c>] [--note <text>]'); process.exit(2); }
     const commit = git(MAIN_ROOT, 'rev-parse', '--verify', `${arg(a, '--commit') ?? branch}^{commit}`);
     if (readLedger().some(f => f.commit === commit)) { console.log(`already in the ledger: ${short(commit)}`); return; }
-    const row: Fix = { at: stamp(), branch, commit, kind: kind as Fix['kind'], scope, ...(arg(a, '--note') ? { note: arg(a, '--note') } : {}) };
+    const base = arg(a, '--base') ? git(MAIN_ROOT, 'rev-parse', '--verify', `${arg(a, '--base')}^{commit}`) : fixBase({ commit } as Fix, MAIN_ROOT);
+    const row: Fix = { at: stamp(), branch, commit, kind: kind as Fix['kind'], scope, ...(base ? { base } : {}), ...(arg(a, '--note') ? { note: arg(a, '--note') } : {}) };
     appendFileSync(LEDGER, JSON.stringify(row) + '\n'); console.log(`fix-ledger: ${branch} ${short(commit)} ${kind} scope ${scope}`); return;
   }
   if (cmd === 'unblock') { const s = loadState(PDIR), k = Object.keys(s.lines).find(x => x.endsWith(`${a[0]}.json`) || basename(x.split('|')[1] ?? '', '.json') === a[0]);
@@ -303,7 +349,7 @@ function main(argv: string[]) {
   const fixes = readLedger(), { lines, skipped } = listLines(QUEUE_DIR, MAIN_ROOT);
   if (cmd === 'status') {
     const s = loadState(PDIR), rows = lines.map(l => { const st = s.lines[l.key], br = tryGit(l.cwd, 'rev-parse', '--abbrev-ref', 'HEAD').out;
-      return [l.name, ...fixes.map(f => !inScope(f, l, br) ? '-' : st?.blocked[f.commit] ? 'blocked' : isAncestor(l.cwd, f.commit) ? 'merged' : st?.fails[f.commit] ? 'conflict' : 'pending')]; });
+      return [l.name, ...fixes.map(f => !inScope(f, l, br) ? '-' : st?.blocked[f.commit] ? 'blocked' : applied(l.cwd, f) ? 'merged' : st?.fails[f.commit] ? 'conflict' : 'pending')]; });
     const head = ['line', ...fixes.map(f => short(f.commit))], w = head.map((h, i) => Math.max(h.length, ...rows.map(r => r[i].length)));
     for (const r of [head, ...rows]) console.log(r.map((c, i) => c.padEnd(w[i])).join('  '));
     fixes.forEach(f => console.log(`${short(f.commit)} ${f.branch} (${f.kind}, ${f.scope})`)); skipped.forEach(x => console.log(`skipped: ${x}`)); return;
@@ -400,6 +446,26 @@ function selfTest() {
     assert.match(r, /WARNING build failed, queue runs on its existing pin: cl failed/); assert.equal(readFileSync(join(wt, 'q/line.json'), 'utf8'), pinBefore);
     assert.equal(g(wt, 'status', '--porcelain', '--untracked-files=no'), '', 'own edits restored'); assert.equal(st.lastGood, lg); assert.ok(isAncestor(wt, f6.commit));
     r = propagateLine(l, [f6], st, o); assert.match(r, /set line-p\d/, 'next run rebuilds');
+    // base drag: master moved on after the line was cut; a fix cut from the newer master brings only its own commit
+    w(repo, 'm.txt', 'm\n'); g(repo, 'add', '-A'); g(repo, 'commit', '-qm', 'master moves on'); const M = g(repo, 'rev-parse', 'HEAD');
+    const f7 = fix('f7', { 'f7.txt': '7\n' });
+    assert.equal(fixBase(f7, wt), M, 'base = merge-base with master');
+    r = propagateLine(l, [f7], st, o); assert.match(r, /merged \w{9}/, r);
+    assert.ok(existsSync(join(wt, 'f7.txt')) && !existsSync(join(wt, 'm.txt')) && !isAncestor(wt, M), 'only the fix commits, not master');
+    assert.match(g(wt, 'log', '-1', '--format=%B', '--', 'f7.txt'), /cherry picked from commit/);
+    assert.match(propagateLine(l, [f7], st, o), /up to date/, 'applied by patch: not picked twice');
+    // a line that has the base gets a real merge
+    const f7b = { ...f7, commit: f7.commit, base: g(wt, 'rev-parse', 'HEAD~0') }; assert.deepEqual(planFix(wt, f7b), { mode: 'merge' });
+    // partial progress: clean fix, then a cherry-pick conflict: the clean one is still built, repinned, committed; the conflict is only aborted
+    const f9 = fix('f9', { 'native/ts3native/c.cpp': 'int c;\n' }), f10 = fix('f10', { 'other.txt': 'fix10\n' }), nb = builds.length;
+    r = propagateLine(l, [f9, f10], st, { ...o, noAgent: true });
+    assert.match(r, /merged \w{9}; set line-p\d+ \(asi\).*conflict \w{9}: ticket/, r); assert.equal(builds.length, nb + 1);
+    assert.ok(!merging(wt) && existsSync(join(wt, 'native/ts3native/c.cpp')) && !isAncestor(wt, f10.commit) && g(wt, 'status', '--porcelain', '--untracked-files=no') === '', 'f10 rolled back, f9 kept');
+    assert.match(readFileSync(join(wt, 'q/line.json'), 'utf8'), new RegExp('line-p' + (nb + 1) + '"'));
+    // a queue whose jobs all carry a pinReason: its pins still count and repin swaps them by text
+    const allPinned = JSON.stringify({ jobs: [{ asi: 'game-copy/ts3native.asi.old', fixesPackage: 'game-copy/ts3fixes.package.old', pinReason: 'consolidated' }] });
+    assert.deepEqual(queuePins(allPinned), { asi: ['game-copy/ts3native.asi.old'], fixesPackage: ['game-copy/ts3fixes.package.old'] });
+    assert.deepEqual(queuePins(JSON.stringify({ jobs: [{ asi: 'a' }, { asi: 'b', pinReason: 'x' }] })), { asi: ['a'] }, 'baseline arms still ignored beside live jobs');
     // dirty worktree is left alone
     w(wt, 'other.txt', 'dirty\n'); assert.match(propagateLine(l, [f1], st, o), /skip: uncommitted/); g(wt, 'checkout', '--', 'other.txt');
     // lines: waiting queues of live chains only; a worktree with a running queue and the main checkout are skipped

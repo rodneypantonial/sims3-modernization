@@ -85,4 +85,5 @@ Before each waiting queue, after the run lock is taken (so no game runs during t
 
 - **Two pins of one kind:** a queue whose live jobs pin two different asi or ts3fixes builds is not rebuilt. The result says to repin by hand.
 - **Unknown pin names:** the builds.json entries are written by propagate.ts with repin.ts names (`ts3native.asi.<set>`, `ts3fixes.package.<set>`, ...). Pins with other names are not read.
-- **Base changes come along:** merging a bugfix branch also merges its base. A fix branched from a newer master brings that master into the line.
+- **Base drag (fixed 2026-12-05):** a ledger row carries `base` (merge-base with master, or `add --base`). A line that contains it gets a merge; any other line gets only `base..commit` cherry-picked with `-x` (patch-id filtered, so a fix is never picked twice). A conflict on a pick follows the same ticket and agent path and rolls back only that fix.
+- **Partial progress (fixed 2026-12-05):** a conflict aborts only its own fix; fixes merged before it are still built, repinned and committed. A queue whose jobs all carry a `pinReason` (a consolidated line) used to look pin-less, so nothing rebuilt: its pins now count and repin swaps them by text, because repin.ts skips such queues.
