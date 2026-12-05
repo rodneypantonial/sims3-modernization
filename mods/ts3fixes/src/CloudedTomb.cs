@@ -18,13 +18,13 @@ namespace Ts3Fixes
     // data, every marker loads its data and every lot gets or LOSES its manager by marker count (a born lot counts 0), then the
     // opacity cleanup (drops entries whose object is not loaded) and the fog, per manager. KeystonePanel.PostWorldLoadAdventureFixup
     // reads the travel household's used panels; TreasureSpawnPoint.PostWorldInit (new game) destroys stray treasure at a spawn point.
-    // - Guards (I-660-A02): while a lot is born, EA's create-or-remove, opacity cleanup and fog skip it, so a saved manager and its
+    // - Guards (I-660-52): while a lot is born, EA's create-or-remove, opacity cleanup and fog skip it, so a saved manager and its
     //   saved opacities stay as saved; the page-in replay runs them on the real objects.
     // - Replay at page-in, EA's order: [WB window, row flag 8] markers' LoadWorldBuilderData, create-or-remove, retrieve room info;
     //   then opacity cleanup, fog, keystone panels against the used list EA read at world start, treasure dedupe (new game).
     // The data readers (TombObjectData, TreasureComponent, DonatableComponent) are the §27 replay's. No Sim is touched.
     // The tomb pins (kTombOrShell, TombRoomMarker / KeystonePanel / TreasureSpawnPoint classes) stay until a travel repro proves
-    // this replay (I-660-A06); with the pins on no tomb lot is born and the guards never fire.
+    // this replay (I-660-56); with the pins on no tomb lot is born and the guards never fire.
     public static partial class Fixes
     {
         static bool sCbTombReplay;
@@ -45,7 +45,7 @@ namespace Ts3Fixes
             catch (Exception) { return false; }
         }
 
-        // I-660-A03: is there an active lot at a new game's world start (HorseJump.PostWorldLoadStartup reads it)
+        // I-660-53: is there an active lot at a new game's world start (HorseJump.PostWorldLoadStartup reads it)
         static void CbActiveLotLine(string when)
         {
             Lot a = null;

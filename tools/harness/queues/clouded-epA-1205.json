@@ -1,5 +1,5 @@
 {
-  "note": "clouded-epA-1205: EP-A holders (gaps/holders-epA-1205, docs/370 §47.1): B2 tomb replay + save guards, B3 stored venue type (native CL_VTYPE), B4 EA venue placement page-in (PlaceRequiredEPVenues / PlaceLotWizardCheck pre-hooks), A03 active-lot line. Moonlight Falls + Twinbrook new game collect-all (correctness only). Pins: native.clouded-epA-1205 + ts3fixes.clouded-epAb4-1205 (both; B3 is unsafe with an older native). Festival: no harness step forces a Seasons festival or the EP venue wizard; B4 runs at every new game on its own (ep venue placement line required) and at the old-save load. Copy build/ts3fixes-on-kCloudedBorn-kCloudedVacant-kCloudedVenues.package to game-copy/ts3fixes.package.clouded-epAb4-1205 and out-epA/ts3native.asi to game-copy/ts3native.asi.clouded-epA-1205 before arming (staged by the lane). NOT ARMED.",
+  "note": "clouded-epA-1205: EP-A holders (gaps/holders-epA-1205, docs/370 §60.1): B2 tomb replay + save guards, B3 stored venue type (native CL_VTYPE), B4 EA venue placement page-in (PlaceRequiredEPVenues / PlaceLotWizardCheck pre-hooks), A03 active-lot line. Moonlight Falls + Twinbrook new game collect-all (correctness only). Pins: native.clouded-epA-1205 + ts3fixes.clouded-epAb4-1205 (both; B3 is unsafe with an older native). Festival: no harness step forces a Seasons festival or the EP venue wizard; B4 runs at every new game on its own (ep venue placement line required) and at the old-save load. Copy build/ts3fixes-on-kCloudedBorn-kCloudedVacant-kCloudedVenues.package to game-copy/ts3fixes.package.clouded-epAb4-1205 and out-epA/ts3native.asi to game-copy/ts3native.asi.clouded-epA-1205 before arming (staged by the lane). NOT ARMED.",
   "stopQueueOnFail": false,
   "agentPackage": "game-copy/ts3agent.package.m1203n",
   "regexCases": {
@@ -398,7 +398,7 @@
   "jobs": [
     {
       "id": "mf-clouded-epa",
-      "note": "docs/370 §47.1 EP-A on Moonlight Falls: clouded-epa-mf (clouded-born-sv steps on Moonlight Falls, soft B3/B4 venuetype checks). New game collect-all: stopQueueOnFail false.",
+      "note": "docs/370 §60.1 EP-A on Moonlight Falls: clouded-epa-mf (clouded-born-sv steps on Moonlight Falls, soft B3/B4 venuetype checks). New game collect-all: stopQueueOnFail false.",
       "asi": "game-copy/ts3native.asi.clouded-epA-1205",
       "iniBase": "game-copy/ts3native.ini.clouded-p2-1204",
       "fixesPackage": "game-copy/ts3fixes.package.clouded-epAb4-1205",
@@ -478,7 +478,7 @@
     },
     {
       "id": "tb-clouded-epa",
-      "note": "docs/370 §47.1 EP-A on Twinbrook: clouded-epa-tb (clouded-born-sv steps on Twinbrook, soft B3/B4 venuetype checks). New game collect-all: stopQueueOnFail false.",
+      "note": "docs/370 §60.1 EP-A on Twinbrook: clouded-epa-tb (clouded-born-sv steps on Twinbrook, soft B3/B4 venuetype checks). New game collect-all: stopQueueOnFail false.",
       "asi": "game-copy/ts3native.asi.clouded-epA-1205",
       "iniBase": "game-copy/ts3native.ini.clouded-p2-1204",
       "fixesPackage": "game-copy/ts3fixes.package.clouded-epAb4-1205",

@@ -57,12 +57,12 @@ typedef void* ClP;
 static const int CL_VERSION = 1, CL_MAX = 512;  // docs/370 §53 S2: manifests are never pruned (no keep count)
 // Skip-list row layout: ONE table, docs/370 §55 (managed twin: CloudedCore kFlag* / kExt*). Two 32-bit words per row.
 // flags: 0 FOREIGN, 1 VACANT, 2 REFILL, 3 WBDATA (native), 4 KEEPS, 5 PROXY, 6-22 reader-proxy record (§52, written by
-//        managed CloudedReaderProxyCore: kinds 6-8, window start 9-15, window end 16-22), 23 spare, 24-31 stored venue type (§47 B3)
+//        managed CloudedReaderProxyCore: kinds 6-8, window start 9-15, window end 16-22), 23 spare, 24-31 stored venue type (§60 B3)
 // ext:   0-3 houseboat unit (§44, 1..15, a unit past 15 stays loaded), 4-7 lever 3c (Cwt 4, Pick 5, NotEmpty 6, CeSpawner 7),
 //        8-31 lever 3c pick cost (§47). Every ext bit is ts3fixes' own, stored as given.
 static const DWORD CL_KEEPS = 0x10, CL_PROXY = 0x20;  // 16: born with its kept objects (docs/370 §56); 32: reader proxy, managed due rules (§52)
 static const DWORD CL_PROXY_KINDS = 0x000001C0u, CL_PROXY_WSTART = 0x0000FE00u, CL_PROXY_WEND = 0x007F0000u;  // §55 / §52 reader-proxy record (managed), stored and returned as is
-static const DWORD CL_PAGED = 0x00800000u, CL_VTYPE = 0xFF000000u;  // §55; CL_PAGED: reserved for the re-cloud page row (gaps/clouded-identity-1205); CL_VTYPE: docs/370 §47 B3 stored venue type (managed reads it back)
+static const DWORD CL_PAGED = 0x00800000u, CL_VTYPE = 0xFF000000u;  // §55; CL_PAGED: reserved for the re-cloud page row (gaps/clouded-identity-1205); CL_VTYPE: docs/370 §60 B3 stored venue type (managed reads it back)
 static const DWORD CL_EXT_UNIT = 0x0000000Fu, CL_EXT_CWT = 0x10, CL_EXT_PICK = 0x20, CL_EXT_NOTEMPTY = 0x40, CL_EXT_CESPAWNER = 0x80,
                    CL_EXT_COST = 0x7FFFFF00u, CL_EXT_TOMBKEYS = 0x80000000u;  // §55 ext word: §44 unit, §47 lever 3c; TOMBKEYS reserved (gaps/lots-special-1205)
 static const DWORD CL_FOREIGN = 1, CL_VACANT = 2, CL_REFILL = 4, CL_WBDATA = 8;  // row flags: objects of another source; vacant home; refill from the current file; the mark load ran EA's world-builder step with data (docs/370 §27: page-in replays it)

@@ -35,7 +35,7 @@ namespace Ts3Fixes
 
         const BindingFlags kCbAny = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static | BindingFlags.Instance;
 
-        // docs/370 §48 B1 (I-660-B03): calls of EA's TreasureChestEP10.OnHouseholdChanged that passed its ActiveHousehold test this
+        // docs/370 §48 B1 (I-660-59): calls of EA's TreasureChestEP10.OnHouseholdChanged that passed its ActiveHousehold test this
         // session, counted inside the call itself, so the listener's registration time does not matter. Reset at world load (before
         // EA's StartUp adds the listener). sCbChestBase: the count when a lot left the world; born lots have none (= 0). Not saved:
         // a born lot reloads its chests from the world file and nobody can open a clouded chest. shortcut: a re-cloud (page-out of
@@ -45,7 +45,7 @@ namespace Ts3Fixes
         static void CbChestReset() { sCbChestSel = 0; sCbChestBase.Clear(); }
         internal static void CbChestLeft(ulong lotId) { sCbChestBase[lotId] = sCbChestSel; }
 
-        // docs/370 §48 B2 (I-660-B05): while an apartment lot is out (born, not paged in), EA's Lot.UpdateVirtualResidentialSlots
+        // docs/370 §48 B2 (I-660-61): while an apartment lot is out (born, not paged in), EA's Lot.UpdateVirtualResidentialSlots
         // would read no PublicRoomMarker and clear the saved slots flag, and PlayFlowModel.Shutdown then evicts the lot's virtual
         // residents (Household.FindSuitableServiceAndTownieAccomodations walks AllHabitableShellLots), a saved change; AssignNPCDoors
         // would find no doors and drop every door mapping. Both keep the saved data while the lot is out; the page-in runs them.
@@ -201,7 +201,7 @@ namespace Ts3Fixes
                 }
                 // docs/370 §47: HorseJump.PostWorldLoadStartup (new game only) links jumps whose end and start slots meet, on the
                 // jump's own lot. EA's CheckForConnectingJumps reads the active lot when one is set (none at a new game's world
-                // start [inferred, I-660-A03]); at page-in the active lot is the household's, so the link runs on LotCurrent here.
+                // start [inferred, I-660-53]); at page-in the active lot is the household's, so the link runs on LotCurrent here.
                 step = "HorseJump";
                 if (GameStates.IsNewGame) CbLinkHorseJumps(lot);
                 // docs/370 §47 BuffetTable.PostLoadFixup runs once, inside CbReplayEpB (§48)
@@ -314,7 +314,7 @@ namespace Ts3Fixes
                     if (chests > 0) DiagLine("cloudedborn: chest-reset lot=0x" + lot.LotId.ToString("X16") + " chests=" + chests + " sel=" + sCbChestSel + " base=" + bas);
                 }
                 sCbChestBase.Remove(lot.LotId);
-                // docs/370 §48 B2 (I-660-B05): an apartment lot (virtual residential slots) paged in as one unit. EA's Lot.PostWorldLoad
+                // docs/370 §48 B2 (I-660-61): an apartment lot (virtual residential slots) paged in as one unit. EA's Lot.PostWorldLoad
                 // steps that need the lot's objects (the slots flag is re-derived by CbFinish), the elevator portals
                 // (ElevatorInterior.PostWorldLoadFixup's per-lot body), the wall mailbox of each virtual household (Lot.VirtualMoveIn's
                 // call, idempotent) and the NPC doors (EA's Household.FindSuitableServiceAndTownieAccomodations step, skipped while out)

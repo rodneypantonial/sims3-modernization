@@ -1,6 +1,6 @@
 # Handoff: EP-B follow-ups B1 / B2 / B08 (2026-12-05)
 
-Branch `gaps/holders-epB-1205` (worktree `.claude/worktrees/holders-epB-1205`). docs/370 §48.1, ledger I-660-B09 / B10.
+Branch `gaps/holders-epB-1205` (worktree `.claude/worktrees/holders-epB-1205`). docs/370 §48.1, ledger I-660-65 / B10.
 
 Done: merged `gaps/f-desim-stub-1205` and `gaps/scan-decode-1205`; B1 chest counter (`CloudedReplay.cs` `CbChestHooks`,
 `CbReplayEpB` step `TreasureChestEP10`); B2 apartment units (`CbAptHooks`, `LotFacts.ApartmentUnit`, `AptUnitLifted`, replay step

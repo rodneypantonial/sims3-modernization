@@ -22,8 +22,8 @@ namespace Ts3Fixes
         // 9 (2026-12-05): HiddenNow (native-only objects counted as they are now, never above the page-in count)
         // 11 (2026-12-05): UntaggedVenue rule (docs/370 §43.4)
         // 12 (2026-12-05): Decide / AllReasons venuesLater (lever 1, §43): rule 14 lifted for tagged non-resort venues; Resort fact
-        // 13 (2026-12-05): B3 stored venue type (kFlagVenueShift / CountedVenueType, docs/370 §47)
-        // 14 (2026-12-05): B4 EpVenueTargets (docs/370 §47)
+        // 13 (2026-12-05): B3 stored venue type (kFlagVenueShift / CountedVenueType, docs/370 §60)
+        // 14 (2026-12-05): B4 EpVenueTargets (docs/370 §60)
         // 15 (2026-12-05): one skip-list row layout (docs/370 §55): venue type moved to flag bits 24-31, kFlag* reserved masks
         // 16 (2026-12-05): ApartmentUnit fact + AptUnitLifted (docs/370 §48 B2, EP-B holders)
         // 17 (2026-12-05): KeepKind / KeepPlan (kCloudedKeepObjects, docs/370 §56: rabbit holes and role givers load alone on a born lot)
@@ -156,8 +156,8 @@ namespace Ts3Fixes
                 case "Counter": case "Bed": case "TV": case "ParkingSpace": case "MooringPost": case "Mailbox": return true;
                 case "IPartOfCookingProcess": case "IDataDrivenObject": case "IArtPedestal": return true;   // §41.8 per-lot replay
                 case "Potion": case "SculptingStation": case "SlidingBookcase": return true;   // §41.8 per-lot replay
-                case "HorseJump": return true;   // §47 per-lot replay
-                case "StereoCommunity": case "BuffetTable": case "PoolBar": case "BarProfessional": case "VelvetRopes": case "TreasureChestEP10": return true;   // §48 CbReplayEpB (BuffetTable: §47)
+                case "HorseJump": return true;   // §60 per-lot replay
+                case "StereoCommunity": case "BuffetTable": case "PoolBar": case "BarProfessional": case "VelvetRopes": case "TreasureChestEP10": return true;   // §48 CbReplayEpB (BuffetTable: §60)
                 case "ObjectSpawner": return spawnerQuiet;
                 case "Vehicle": case "BikeRack": case "Crib": return OwnablesLift;   // §50: replayed by CbOwnablesReplay
                 default: return false;
@@ -619,12 +619,12 @@ namespace Ts3Fixes
         }
 
         // docs/370 §48 B2: shared apartment shell objects, replayed by CbReplayEpB's apartment step when the whole lot pages in
-        // (I-660-B05: ShellWithDoor / Hybrid PostLoadFixup are empty, the slots flag and NPC doors are kept while out)
+        // (I-660-61: ShellWithDoor / Hybrid PostLoadFixup are empty, the slots flag and NPC doors are kept while out)
         public static bool AptUnitLifted(string key) { return key == "TombRoomMarker" || key == "PublicRoomMarker" || key == "ElevatorInterior" || key == "BuildableShell"; }
 
         // aptUnit: the mark classifies an object on an apartment unit lot (B2); its shell pins are lifted
         // community: the object's lot is a community lot. EA's RoleManagerTask.FillRoleGiverObjects skips role givers on other lots
-        // (docs/370 §48, I-660-B02 [verified]), so off a community lot the role-giver pins (IRoleGiver, the H7 role-giver classes)
+        // (docs/370 §48, I-660-58 [verified]), so off a community lot the role-giver pins (IRoleGiver, the H7 role-giver classes)
         // do not apply; the object's other hooks still classify it.
         public static bool RoleGiverClass(string n)
         {

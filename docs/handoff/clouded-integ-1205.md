@@ -8,7 +8,7 @@ master. Merges 1-9 and integration steps 10-17 done (see below); next agent cont
 
 1. `gaps/f-desim-stub-1205` (bc8d42a55)
 2. `gaps/lever1-venues-1205` (559a67848): world scan joins the hook classifier (gap E) and the venue columns; `CbVenueReplay`
-   supersedes the old untagged recount; ledger rows I-660-V01..V06 kept.
+   supersedes the old untagged recount; ledger rows I-660-69..V06 kept.
 3. `gaps/lever2-houseboat-1205` (92da36b5b): mark = `Decide(f, vacantOn, VnOn())` then `HbMember`; live scan = HbLive for a unit
    member, else UdLive; `HbMember` now passes `VnOn()`.
 4. `gaps/lever3-worldtypes-1205` (178000b4b): its docs/51 ids clashed with gape3/desim ids and were renumbered
@@ -83,7 +83,7 @@ PASS (all mutants killed), unloaddesim, cloudedhouseboats, cloudedworldtypes PAS
    cloudedworldtypes selftests pass.
 8. Reconcile: (`kApiVersion` 15 and its CloudedCensusTest check agree since step 7)
    docs/370 has two `## 47.` (lever 3c and EP-A holders) and more duplicates to come up to §54: renumber into one order and fix
-   references (docs, code comments, queues, PLAN, index); docs/51 letter ids (`I-660-L2a/b`, `I-660-V01..V06`, `I-660-A03`
+   references (docs, code comments, queues, PLAN, index); docs/51 letter ids (`I-660-67/b`, `I-660-69..V06`, `I-660-53`
    and whatever epB/proxy add) to plain numbers; 13 `U+FFFD` characters in `mods/ts3fixes/src/*.cs` comments should be `§`;
    regenerate `docs/data/clouded-world-scan-1205.csv`; swap-stack table recompute, and fix the savesafe save-hook row (it
    yields on a normal save); docs/68 hook list, proven-fixes and switch lists; builds.json one row per build.

@@ -374,7 +374,7 @@ export function scanWorld(file: string, product: Map<bigint, string>, h: Hierarc
       pins.push(...extraPins().filter(p => !pins.includes(p)));
       return all === null ? 'object list not decoded' : !lt ? 'lot type not decoded' : occ === null ? 'occupancy unknown'
         : occ && !desim ? 'household lives here' : hbLot && !HB.on ? 'houseboat lot' : future && !worldTypes ? 'future world' : future && lt.type === 0 && !lever3b ? 'future world: descendant home pick' : lt.type === 1 && PURCHASABLE.has(venue) && !(venues && venueRuleLifted(venue)) ? 'purchasable venue type'
-        : !venues && lt.type === 1 && venue === 'kCommercialUndefined' ? 'untagged venue type' // §43.4; venues on: B3 stores the counted type (docs/370 §47), live equality checked at the mark
+        : !venues && lt.type === 1 && venue === 'kCommercialUndefined' ? 'untagged venue type' // §43.4; venues on: B3 stores the counted type (docs/370 §60), live equality checked at the mark
         : (venue === 'kEP9_Apartment' || has('TombRoomMarker')) && !aptLifted(kind) ? 'tomb room or apartment shell' : pins.length ? 'pins: ' + pins.join(',')
         : !cls.length ? 'no objects' : venues && venueRuleLifted(venue) ? '' : lt.type === 1 && lt.sub < 0 ? 'community: venue type not in this record version'
         : lt.type === 1 && !NOT_PURCHASABLE.has(venue) ? 'community: purchasable not known for ' + venue : '';

@@ -187,7 +187,7 @@ const mutants: [string, string, string][] = [
   ['create: unplaced object never dropped', 'return age >= maxAge ? kCdDrop : kCdWait;', 'return kCdWait;'],
   ['kept spawn off-query counted', 'native - rand - keptSeen - keptOff -', 'native - rand - keptSeen -'],
   ['§47 stray gnome not pinned', 'Add(m, kRulePin, "H6", "stray gnome")', 'Add(m, kRuleWF, "H6", "stray gnome")'],
-  ['§47 jump replay not lifted', 'case "HorseJump": return true;   // §47', 'case "HorseJump": return false;   // §47'],
+  ['§47 jump replay not lifted', 'case "HorseJump": return true;   // §60', 'case "HorseJump": return false;   // §47'],
   ['§47 buffet/jump not RP', 'H3(kRuleRp, "BuffetTable", "HorseJump");', 'H3(kRuleWF, "BuffetTable", "HorseJump");'],
   ['§47 B3 gym count off by one', 'if (c[kCGym] >= t[kTGym]) return kMtGym;', 'if (c[kCGym] > t[kTGym]) return kMtGym;'],
   ['§47 B3 park with rabbit hole', 'c[kCPark] >= t[kTPark] && c[kCRabbitHole] == 0', 'c[kCPark] >= t[kTPark]'],

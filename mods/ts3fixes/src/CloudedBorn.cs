@@ -126,12 +126,12 @@ namespace Ts3Fixes
             Patch(typeof(Sims3.Gameplay.UI.MovingDialog), "Show", typeof(CbHooks), "MovingShowHook", "MovingShowOrig");
             Patch(typeof(Sims3.Gameplay.WorldBuilderUtil.WorldBuilderData), "StartupComplete", typeof(CbHooks), "WbCompleteHook", "WbCompleteOrig");
             ApplyCloudedWorldTypes();   // lever 3 (CloudedWorldTypes.cs): CauseEffectService arrival-pass read hook, inert while kCloudedWorldTypes is off
-            ApplyCloudedVenueType();   // docs/370 §47 B3
-            // docs/370 §47 B4: EA's required-venue placement writes a venue onto a target lot; a born target would get the venue while
+            ApplyCloudedVenueType();   // docs/370 §60 B3
+            // docs/370 §60 B4: EA's required-venue placement writes a venue onto a target lot; a born target would get the venue while
             // its own layer is still to page in, so the targets page in first (new game: PlayFlowState; old save: the wizard)
             Patch(typeof(InWorldSubState), "PlaceRequiredEPVenues", typeof(CbEpVenueHook), "RequiredHook", "RequiredOrig");
             Patch(typeof(InWorldSubState), "PlaceLotWizardCheck", typeof(CbEpVenueHook), "WizardHook", "WizardOrig");
-            ApplyCloudedTomb();        // docs/370 §47 B2
+            ApplyCloudedTomb();        // docs/370 §60 B2
             Patch(typeof(Sims3.Gameplay.Objects.Miscellaneous.TreasureChestEP10), "OnHouseholdChanged", typeof(CbChestHooks), "SelHook", "SelOrig");   // docs/370 B1 (section 48)
             Patch(typeof(Lot), "UpdateVirtualResidentialSlots", typeof(CbAptHooks), "SlotsHook", "SlotsOrig");   // docs/370 B2 (section 48)
             Patch(typeof(Lot), "AssignNPCDoors", typeof(CbAptHooks), "DoorsHook", "DoorsOrig");
@@ -180,7 +180,7 @@ namespace Ts3Fixes
             }
             catch (Exception x) { ShortcutLog("cloudedborn: world load threw " + x.GetType().Name + ": " + x.Message); }
             sCbVenueSet = 0;
-            CbActiveLotLine("world-load");   // I-660-A03
+            CbActiveLotLine("world-load");   // I-660-53
             string wl = "cloudedborn: world " + GameUtils.GetCurrentWorld() + " born lots " + n + " switch " + ShortcutOn("cloudedborn") + " vacant " + CbVacantOn();
             ShortcutLog(wl);
             DiagLine(wl);  // ts3native.log (the ring keeps 40 lines)
@@ -246,7 +246,7 @@ namespace Ts3Fixes
                     CldScriptFact(f, lot, scriptRefs, scriptKnown);
                     // docs/370 §42: NPC homes mark too; their Sims are cleared live by UnloadDesim (household decided live, rules 3-5)
                     if (UdOn()) f.DesimClear = CloudedCore.kYes;
-                    // docs/370 §47 B3: an untagged venue whose counted type our rule reproduces is stored in the row, not pinned
+                    // docs/370 §60 B3: an untagged venue whose counted type our rule reproduces is stored in the row, not pinned
                     int venueType = 0;
                     if (VnOn() && f.UntaggedVenue == CloudedCore.kYes) { venueType = CbCountedVenueType(lot); if (venueType > 0) f.UntaggedVenue = CloudedCore.kNo; else venueType = 0; }
                     int r = CloudedCore.Decide(f, vacantOn, VnOn());
@@ -786,7 +786,7 @@ namespace Ts3Fixes
             {
                 // EA's post-load step (LotManager.PostLoadLot) after init, so the world file's own mailbox / trash can are seen
                 try { lot.EnsureLotObjects(); lot.UpdateVirtualResidentialSlots(); lot.UpdateCachedValues(true); lot.MakeLotMetricsDirty(); lot.RefreshObjectCaches(); CbMailboxFixup(lot);
-                      // §43.4 / §43.6 G5 / §47 B3: EA's world-load venue step ran on 0 objects (untagged lots' type and sub type, pet bowls):
+                      // §43.4 / §43.6 G5 / §60 B3: EA's world-load venue step ran on 0 objects (untagged lots' type and sub type, pet bowls):
                       // an untagged lot gets EA's count with the stored type checked first, then the venue step is redone (idempotent public-meta add)
                       if (lot.LotType != LotType.Residential && lot.CommercialLotSubType == CommercialLotSubType.kCommercialUndefined) { CbVenueRecount(lot, k.Flags); }
                       CbVenueReplay(lot, id); }
@@ -844,7 +844,7 @@ namespace Ts3Fixes
             }
         }
 
-        // docs/370 §47 B4: page in every born lot EA's venue placement can target (CloudedCore.EpVenueTargets), before EA reads it.
+        // docs/370 §60 B4: page in every born lot EA's venue placement can target (CloudedCore.EpVenueTargets), before EA reads it.
         // Parse/Shutdown only when EA's own table is not loaded (EA parses again itself; a second Parse would double its rows).
         static readonly int[] sEpAlwaysMissing = { (int)CommercialLotSubType.kSmallPark, (int)CommercialLotSubType.kBigPark,
             (int)CommercialLotSubType.kEP2_ConsignmentStore, (int)CommercialLotSubType.kEP2_FireStation, (int)CommercialLotSubType.kEP2_Junkyard,
@@ -1063,7 +1063,7 @@ namespace Ts3Fixes
                 return r;
             }
             if (op == "roundtrip") return CbRoundTrip();
-            // docs/370 §47 B3/B4: venue-type equality at the mark and at page-in (no = 0 expected), EA venue placement page-ins
+            // docs/370 §60 B3/B4: venue-type equality at the mark and at page-in (no = 0 expected), EA venue placement page-ins
             if (op == "venuetype")
             {
                 string v = "cloudedborn: venuetype mark yes " + sCbVenueMarkYes + " no " + sCbVenueMarkNo + " page-in yes " + sCbVenuePageYes + " no " + sCbVenueMismatch
