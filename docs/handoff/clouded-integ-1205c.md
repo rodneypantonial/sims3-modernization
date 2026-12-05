@@ -84,7 +84,7 @@ and manifest-written stays hollow; the save-flush and `bornscript: save page-in 
   read-back unchanged. Look for `recloud native-only ... product=` (names the objects) and `native-only=N ... left=0`.
 
 ## c1205c5 (2026-12-05, after the c1205c4 smoke FAIL at step 27 roundtrip)
-- `ts3fixes.clouded-integ-1205c5`: sha256 dc065fac0bcc, tuning 2068d4b1cf43 (`--tag clouded-integ-1205c5 --name
+- `ts3fixes.clouded-integ-1205c5`: sha256 7ee7550efa2e, tuning 2068d4b1cf43 (`--tag clouded-integ-1205c5 --name
   ts3fixes-c1205c5`, same 41 switches). docs/370 §82: round trip compares save vs reload for live lots, page-in after the reload
   for born-at-save lots; reloaded re-cloud rows judged by their classes at the save. All 25 jobs repinned (dry-run with preflight:
   17 OK, 8 WARN, 0 fail); native/ini/ts3agent and the 0.36.312-c1205c read-back unchanged. Look for `cloudedborn: save-snap`,
