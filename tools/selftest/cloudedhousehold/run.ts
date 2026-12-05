@@ -24,6 +24,8 @@ const hp = readFileSync(join(SRC, 'CloudedHousehold.cs'), 'utf8');
 const born = readFileSync(join(SRC, 'CloudedBorn.cs'), 'latin1');
 const census = readFileSync(join(SRC, 'CloudedCensus.cs'), 'latin1');
 const inst = readFileSync(join(SRC, 'Instantiator.cs'), 'latin1');
+const rcl = readFileSync(join(SRC, 'CloudedRecloud.cs'), 'utf8');
+const cpn = readFileSync(join(SRC, '..', '..', '..', 'native', 'ts3native', 'compaction.cpp'), 'utf8');
 const shape: [string, boolean][] = [
   ['switch default off', /kCloudedHouseholdPlan = false;/.test(inst)],
   ['switch gate + cloudedborn', /Instantiator\.kCloudedHouseholdPlan && ShortcutOn\("cloudedborn"\)/.test(hp)],
@@ -37,6 +39,14 @@ const shape: [string, boolean][] = [
   ['live scan asks HpMust after the proxy rules', /r = CbProxyMust\(lot, id\);[^\n]*\n\s*if \(r == CloudedCore\.kCloudable\) r = HpMust\(lot, id\);/.test(born)],
   ['GC-12 NPC car not picked', /d == null \|\| !HpCarPins\(d\) \? null : d\.GetPreferredVehicle\(\)/.test(census)],
   ['GC-12 reserved cars still pin', /GameObject r = s == null \? null : s\.GetReservedVehicle\(\);/.test(census)],
+  ['memory gate op 0x20000 before the Compaction mode gate', /if \(lo == 0x20000\) return CpTightOp\(\);[^\n]*\n\s*if \(!g_cpMode\) return 0;/.test(cpn)],
+  ['memory gate asks op 7 lo 0x20000, no answer = loose', /t = DiagSend\(7, 0x20000u\); \} catch \(Exception\) \{ t = false; \}/.test(hp)],
+  ['wishes walked apart only under the gate', /bool forget = HpForgetGate\(\);\s*complete = RcReach\(roots, 6, 60000, false, lots, forget\);/.test(rcl) && /if \(skipWishes && e\.Key is DreamsAndPromisesManager\) continue;/.test(rcl)],
+  ['wish lots held unless verdict forget', /if \(HpVerdict\(hh, l, false\) != CloudedHouseholdCore\.kForget\) lots\[l\] = true;/.test(hp)],
+  ['unknown household Sim position = near', /if \(s == null \|\| CldNear\(s\.Position, l\)\) \{ near = true; break; \}/.test(hp)],
+  ['promised wishes never dropped', /n\.IsPromised \|\|/.test(hp) && /if \(!w\.N\.IsPromised\) \{ w\.M\.CancelDream\(w\.N\);/.test(hp)],
+  ['wishes cancelled only after the row is written', /\(lot untouched\)"; \}\s*\n\s*HpCancelWishes\(wishes, id\);/.test(rcl)],
+  ['NPC car cleanup: non-household, unseen, generated cars only', /if \(UdPlayer\(s\) \|\| !HpClouded\(s\.LotHome\.LotId\) \|\| UdOdd\(s, carriers\) \|\| !TownieUnseen\(s, null\)\) continue;/.test(hp) && /c == null \|\| !c\.GeneratedOwnableForNpc/.test(hp)],
   ['GC-12 unknown description = household', /HpCarPins\(SimDescription d\) \{ return CloudedHouseholdCore\.CarPins\(HpOn\(\), d == null \|\| IsPlayerDesc\(d\), false\); \}/.test(hp)],
 ];
 let bad = 0;

@@ -1,4 +1,5 @@
 using System;
+using Sims3.Gameplay.DreamsAndPromises;
 using System.Collections;
 using System.Collections.Generic;
 using System.Reflection;
@@ -366,7 +367,7 @@ namespace Ts3Fixes
         }
 
         // Atlas Reach: the lots reached from roots (bounded); a game object that is not a root is noted with its lot, not walked
-        static bool RcReach(List<object> roots, int maxDepth, int cap, bool lotObjects, Dictionary<object, bool> lots)
+        static bool RcReach(List<object> roots, int maxDepth, int cap, bool lotObjects, Dictionary<object, bool> lots, bool skipWishes = false)
         {
             Dictionary<object, bool> seen = new Dictionary<object, bool>(new RcByRef());
             Queue<KeyValuePair<object, int>> q = new Queue<KeyValuePair<object, int>>();
@@ -378,6 +379,7 @@ namespace Ts3Fixes
                 if (++nodes > cap) return false;
                 KeyValuePair<object, int> e = q.Dequeue();
                 if (e.Key is Lot && e.Value > 0) { if (lotObjects) lots[e.Key] = true; continue; }
+                if (skipWishes && e.Key is DreamsAndPromisesManager) continue;   // docs/376 §11.6 GC-10: wishes walked apart (HpWishLots)
                 if (e.Value > 0)
                 {
                     GameObject g = e.Key as GameObject;
@@ -413,7 +415,10 @@ namespace Ts3Fixes
             roots.Add(hh);
             foreach (Sim sim in hh.AllActors) if (sim != null) roots.Add(sim);
             foreach (SimDescription d in hh.AllSimDescriptions) if (d != null) roots.Add(d);
-            complete = RcReach(roots, 6, 60000, false, lots);
+            // docs/376 §11.6 GC-10: memory tight = a lot reached only through wishes is forgotten when far (HpWishLots)
+            bool forget = HpForgetGate();
+            complete = RcReach(roots, 6, 60000, false, lots, forget);
+            if (forget && complete) complete = HpWishLots(hh, lots);
             return lots;
         }
 
@@ -854,6 +859,7 @@ namespace Ts3Fixes
             bool same = RecloudCore.Unchanged(before, born, kept.Count);
             uint census = RecloudCore.Hash(before);
             uint lo = Lo(id), hi = Hi(id);
+            List<HpWish> wishes = HpWishesOn(lot);   // docs/376 §11.6 GC-10: unpromised wishes about this lot's objects (memory tight only)
             RcStage("begin");
             CloudedNative.Imposter(lo, hi, 0);
             int rc = CloudedNative.OutBegin(lo, hi);
@@ -877,6 +883,7 @@ namespace Ts3Fixes
             rc = CloudedNative.OutWrite(before.Count, census, same ? 1 : 0);
             if (rc == -20 || rc == -99) { sRcDamaged = true; DiagLine("recloud: out lot=0x" + id.ToString("X16") + " FAIL write " + rc + " tokens " + seeded); return "recloud: FAIL write " + rc; }
             if (rc != 0) { CiReattach(id); DiagLine("recloud: out lot=0x" + id.ToString("X16") + " fail write " + rc + " (lot untouched)"); return "recloud: FAIL write " + rc + " (lot untouched)"; }
+            HpCancelWishes(wishes, id);   // the row is written: the lot goes out, its wishes drop through EA's CancelDream
             CiResAdd(id, vector);   // docs/370 §65.8: the paged ids into the native reserve (a script create never draws them while out)
             // native ignores same=1 when the set has no .world source (the lot stays a page row): the row says what was written
             int state = CloudedNative.PagedState(lo, hi);

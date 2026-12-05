@@ -370,6 +370,28 @@ handoff).
   `CiGhostTick`, `kCloudedStableIds`): an NPC urn ghost is cancelled, faded when unseen, and its urn pages out; EA's
   `ReturnToGraveCleanup` respawns it >= 24 h later at the urn. Born urns never spawn a ghost while out (no urn object) [I].
 
-Not built (handoff `docs/handoff/lane-e-household-1205.md`): the GC-10 forget itself (wish drop via EA's
-`DreamsAndPromisesManager.CancelDream` for unpromised dreams whose `NodeSubject.mObject` is on the lot; promised wishes are
-plans), the opportunity offer check, the memory op, the born-script save record.
+**Second build (12-05 evening, Rodney: gate = largest free block < 320 MB like Compaction's `CpBigMB`; active home never clouds):**
+- memory gate: `compaction.cpp` op 7 lo `0x20000` (`CpTightOp`, answered before the `g_cpMode` gate, so it works with
+  `[Compaction] Enabled=0`; `ThresholdMB` and the Apex MemoryGuard floor are read with Compaction off too). Pure `CpTight`
+  in the native selftest. Log `compaction: memory gate TIGHT|loose (largest free N MB, threshold T MB)` on change. Managed
+  `HpTight` asks at most every 10 s; no answer (no ts3native, `[UserDiag]` off) = loose. ts3native 0.36.312-hhplan.
+- GC-10 forget (wishes): under a tight gate `RcHouseLots` walks the household without its `DreamsAndPromisesManager` subtrees
+  and walks them apart (`HpWishLots`); a wish-only lot is kept unless `Verdict` says forget (no household Sim within 250 m,
+  not the active home; an unreadable Sim = near). At the re-cloud page-out the unpromised wishes (`mDreamNodes`,
+  `mDisplayedDreamNodes`, subject type Object, `mObject.LotCurrent` = the lot) are collected before `OutBegin` and dropped
+  with EA's `CancelDream` only after the row is written [V, decompiled `DreamsAndPromisesManager.CancelDream`: removes from
+  both lists and fires the wish panel's remove]. Promised wishes are plans: never dropped. Log `clouded-household: forget
+  lot=0x.. wishes=N total=M`. Memory loose: nothing changes (household-reached lots still refuse as before).
+- GC-12 cleanup: EA gives an NPC without a usable car a generated car (`Sim.cs` `GetVehicleForSim`: `CarOwnable` with
+  `GeneratedOwnableForNpc`, `LotHome` = the NPC's home [V]); after use it goes to the driver's inventory unless parked on a
+  community lot (`CarOwnable.Park` [V]). Once a second: an NPC (`UdPlayer` false, not `UdOdd`, unseen, not on the active lot,
+  not within 250 m of the selected Sim) whose home is clouded and who carries a generated car: the car is destroyed and the
+  NPC goes through the de-sim stub's EA fade (`UdFade`). A generated car parked with no driver, home clouded, no live Sim of
+  that home and the camera eye 250 m away is destroyed. Log `clouded-household: npccar ..`.
+- active home never clouds: harness `hhhome` checks the re-cloud decision for it (no page-out).
+- harness `Ts3Fixes.Fixes.HouseholdPlanCheck(op)`: `gate tight|loose|auto`, `hhroute`, `hhcam`, `expect route|cam`, `hhhome`,
+  `status`. Queue `clouded-hhplan-1205` (repro `clouded-hhplan-sv`), dry-run ok, NOT armed.
+
+Still not built (handoff): the opportunity offer check (RE of the offer path first: EA picks target objects from live
+objects, so clouded objects are already never targets; target lots stay listed [I]); the born-script save record (design in
+the handoff: page in only the lots whose script state is held, instead of every born lot).
