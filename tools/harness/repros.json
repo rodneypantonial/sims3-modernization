@@ -184886,7 +184886,7 @@
     "fix": "ts3fixes kCloudedStableIds (CloudedIdentity*.cs) + re-cloud + born",
     "save": "menu",
     "note": "NOT RUN (2026-12-05). Mark game, born game + fill, then ids + dead-Sim relationship reference; re-cloud an NPC home with a car, a venue and a cemetery (rabbit hole: pinned, soft), page in, ids equal; cemetery again; save; reload; ids equal again.",
-    "expect": "every idsrefs step differs 0 dangling 0 career-unresolved 0 vehicle-new 0; every deadrel step differs 0 disposed 0 lost 0 ghost-lost 0",
+    "expect": "every idsrefs step differs 0 dangling 0 career-unresolved 0 vehicle-new 0; every deadrel step differs 0 disposed 0 lost 0 ghost-lost 0; ghost rule: ghostout, cemetery clouds after the ghost desim, held, idle alarm left > 0 after page-in, spawn alarm a later night, ghost spawns at the urn",
     "regexCases": {
       "clouded-ids: check lots [1-9][0-9]* equal [0-9]+ differs 0 pending 0 .* dangling 0 .* career-unresolved 0 vehicle-unresolved [0-9]+ vehicle-new 0$": {
         "match": [
@@ -184954,6 +184954,48 @@
         "noMatch": [
           "recloud: REFUSED busy with recloud",
           "recloud: begun recloud-kind:rabbitholex"
+        ]
+      },
+      "^clouded-ids: ghostout urn=0x[0-9A-F]{16} lot=0x[0-9A-F]{16} sim=": {
+        "match": [
+          "clouded-ids: ghostout urn=0x0908001F397A8970 lot=0x0908001F397A8971 sim=Ann Bell"
+        ],
+        "noMatch": [
+          "clouded-ids: ghostout REFUSED no cemetery lot"
+        ]
+      },
+      "clouded-ids: ghoststate urn=0x[0-9A-F]{16} live=0 held=1 out=0 alarm=none left=0.0 desc=held desims=[1-9]": {
+        "match": [
+          "clouded-ids: ghoststate urn=0x0908001F397A8970 live=0 held=1 out=0 alarm=none left=0.0 desc=held desims=1 gaveup=0"
+        ],
+        "noMatch": [
+          "clouded-ids: ghoststate urn=0x0908001F397A8970 live=1 held=0 out=1 alarm=return left=0.0 desc=valid desims=0 gaveup=1"
+        ]
+      },
+      "clouded-ids: ghoststate urn=0x[0-9A-F]{16} live=1 held=0 out=0 alarm=idle left=([1-9]|1[0-9]|2[0-4]).[0-9] desc=valid desims=[1-9]": {
+        "match": [
+          "clouded-ids: ghoststate urn=0x0908001F397A8970 live=1 held=0 out=0 alarm=idle left=23.6 desc=valid desims=1 gaveup=0"
+        ],
+        "noMatch": [
+          "clouded-ids: ghoststate urn=0x0908001F397A8970 live=1 held=0 out=0 alarm=spawn left=3.2 desc=valid desims=1 gaveup=0",
+          "clouded-ids: ghoststate urn=0x0908001F397A8970 live=1 held=0 out=0 alarm=idle left=0.0 desc=valid desims=1 gaveup=0"
+        ]
+      },
+      "clouded-ids: ghoststate urn=0x[0-9A-F]{16} live=1 held=0 out=0 alarm=spawn left=[0-9.]+ desc=valid ": {
+        "match": [
+          "clouded-ids: ghoststate urn=0x0908001F397A8970 live=1 held=0 out=0 alarm=spawn left=17.4 desc=valid desims=1 gaveup=0"
+        ],
+        "noMatch": [
+          "clouded-ids: ghoststate urn=0x0908001F397A8970 live=1 held=0 out=0 alarm=idle left=2.0 desc=valid desims=1 gaveup=0"
+        ]
+      },
+      "^clouded-ids: ghostspawn urn=0x[0-9A-F]{16} spawned=1 at-urn-m=[0-9].[0-9]$": {
+        "match": [
+          "clouded-ids: ghostspawn urn=0x0908001F397A8970 spawned=1 at-urn-m=1.4"
+        ],
+        "noMatch": [
+          "clouded-ids: ghostspawn urn=0x0908001F397A8970 spawned=0 at-urn-m=-1.0",
+          "clouded-ids: ghostspawn urn=0x0908001F397A8970 spawned=1 at-urn-m=42.0"
         ]
       }
     },
@@ -185429,6 +185471,183 @@
         "mustMatch": "clouded-ids: deadrel dead [1-9][0-9]* new [0-9]+ equal [0-9]+ differs 0 disposed 0 lost 0 urns [0-9]+ ghost [0-9]+ ghost-lost 0 ",
         "hollow": "no dead Sim in a lot urn in this world",
         "note": "after the second page-in: dead Sims in urns (and held ones): relationships + family tree hash equal the first answer, description not disposed, none lost, ghost alarms not fewer"
+      },
+      {
+        "cmd": "camera",
+        "args": {
+          "pos": {
+            "x": 0,
+            "y": 40,
+            "z": 0
+          },
+          "target": {
+            "x": -200,
+            "y": 0,
+            "z": -200
+          }
+        },
+        "waitS": 2,
+        "note": "ghost rule (docs/370 §58.11): camera away from the world (looks out past the corner), so the ghost is off screen"
+      },
+      {
+        "cmd": "clock_hour",
+        "args": {
+          "hour": 22
+        },
+        "note": "night"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "ghostout"
+          ]
+        },
+        "mustMatch": "^clouded-ids: ghostout urn=0x[0-9A-F]{16} lot=0x[0-9A-F]{16} sim=",
+        "note": "EA GhostSpawn: an NPC ghost out at a urn of the cemetery lot the re-cloud picks"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-kind:cemetery"
+          ]
+        },
+        "mustMatch": "^recloud: begun recloud-kind:cemetery$",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-poll"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "recloud: recloud out lot=0x[0-9A-F]{16} objects=[1-9][0-9]* census=0x[0-9A-F]{8} same=0 "
+            }
+          ],
+          "everyS": 2,
+          "maxS": 120
+        },
+        "note": "ghost out, off screen: EA cancel + UnloadDesim fade (Sim.Destroy runs EA ReturnToGraveCleanup), then the urn clouds on a retry pass"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "ghoststate"
+          ]
+        },
+        "mustMatch": "clouded-ids: ghoststate urn=0x[0-9A-F]{16} live=0 held=1 out=0 alarm=none left=0.0 desc=held desims=[1-9]",
+        "note": "urn out: description held (not disposed), the ghost de-instantiated"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-in"
+          ]
+        },
+        "mustMatch": "recloud: in asked [1-9][0-9]* started [1-9]",
+        "note": "page the cemetery back in"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.RecloudPending"
+        },
+        "note": "page-ins done",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.RecloudPending"
+          },
+          "all": [
+            {
+              "path": "",
+              "equals": 0
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "ghoststate"
+          ]
+        },
+        "mustMatch": "clouded-ids: ghoststate urn=0x[0-9A-F]{16} live=1 held=0 out=0 alarm=idle left=([1-9]|1[0-9]|2[0-4]).[0-9] desc=valid desims=[1-9]",
+        "note": "after page-in: EA's required-idle alarm with the hours it had left (never a spawn the same night)"
+      },
+      {
+        "cmd": "clock_hour",
+        "args": {
+          "hour": 21
+        },
+        "note": "+23 h"
+      },
+      {
+        "cmd": "clock_hour",
+        "args": {
+          "hour": 23
+        },
+        "note": "+2 h: past the 24 h idle"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 10
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "ghoststate"
+          ]
+        },
+        "mustMatch": "clouded-ids: ghoststate urn=0x[0-9A-F]{16} live=1 held=0 out=0 alarm=spawn left=[0-9.]+ desc=valid ",
+        "note": "a later night: the idle alarm ran EA's CreateAlarmSpawnGhost at the urn",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "ghoststate"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "clouded-ids: ghoststate urn=0x[0-9A-F]{16} live=1 held=0 out=0 alarm=spawn left=[0-9.]+ desc=valid "
+            }
+          ],
+          "everyS": 5,
+          "maxS": 120
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "ghostspawn"
+          ]
+        },
+        "mustMatch": "^clouded-ids: ghostspawn urn=0x[0-9A-F]{16} spawned=1 at-urn-m=[0-9].[0-9]$",
+        "note": "EA GhostSpawn at the same urn: the ghost comes back at the urn, from the held description (spawn chance is random, so the spawn itself is forced)"
       },
       {
         "cmd": "save_game",

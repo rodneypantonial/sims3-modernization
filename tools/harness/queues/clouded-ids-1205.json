@@ -1,5 +1,5 @@
 {
- "note": "clouded-ids-1205: docs/370 §58 stable ids + central reattach list + urnstones (branch gaps/clouded-identity-1205). CORRECTNESS, Bin state apex, NOT ARMED. Pass: steps, switch read-back x7, scriptErrorsMax 0, ids equal at every step, career/vehicle refs resolve, dead-Sim relationships + family tree hash equal, descriptions not disposed, ghost alarms not fewer, no dangling. Household untouched: RecloudDecide refuses household/active/unknown lots (logForbid), CiOutGate refuses lots held by household / selected / unknown-scope descriptions.",
+ "note": "clouded-ids-1205: docs/370 §58 stable ids + central reattach list + urnstones (branch gaps/clouded-identity-1205). CORRECTNESS, Bin state apex, NOT ARMED. 1205b: ghost rule (§58.11, SV), Clouded.ReserveIds=1 (native reserve + managed wiring), static-holder check, houseboat unit refusal. Pass: steps, switch read-back x7, scriptErrorsMax 0, ids equal at every step, career/vehicle refs resolve, dead-Sim relationships + family tree hash equal, descriptions not disposed, ghost alarms not fewer, no dangling. Household untouched: RecloudDecide refuses household/active/unknown lots (logForbid), CiOutGate refuses lots held by household / selected / unknown-scope descriptions.",
  "stopQueueOnFail": false,
  "agentPackage": "game-copy/ts3agent.package.m1203n",
  "regexCases": {
@@ -242,6 +242,30 @@
     "ts3fixes: cloudedborn: pagein-forced-retry lot=0x0908001F397A8970 failed=1 why=fill",
     "ts3fixes: cloudedborn: settled lot=0x6C11001BA64BDAF0 tries=1 lag=destroy why=play flow"
    ]
+  },
+  "^OK   clouded: id reserve (draws 0x93968B/0x9396D7 -> redraw on clouded ids, page-in ReserveId 0x939B94 -> remap): 3 call sites$": {
+   "match": [
+    "OK   clouded: id reserve (draws 0x93968B/0x9396D7 -> redraw on clouded ids, page-in ReserveId 0x939B94 -> remap): 3 call sites"
+   ],
+   "noMatch": [
+    "SKIP clouded: id reserve (draws 0x93968B/0x9396D7 -> redraw on clouded ids, page-in ReserveId 0x939B94 -> remap): call at 0x0093968B is not a call to 0x007CFC00, nothing written"
+   ]
+  },
+  "clouded-ids: static dangling": {
+   "match": [
+    "ts3fixes: clouded-ids: static dangling Sims3.Gameplay.Objects.Foo.sAll lot=0x0908001F397A8970 (pinned from now)"
+   ],
+   "noMatch": [
+    "ts3fixes: clouded-ids: check lots 1 equal 1"
+   ]
+  },
+  "clouded: identity remap-fail": {
+   "match": [
+    "clouded: identity remap-fail lot=0x0908001F397A8970 old=0x0000000000000001 (no fresh id): the object stays out, as EA's failed create"
+   ],
+   "noMatch": [
+    "clouded: identity collision lot=0x1 old=0x2 new=0x3"
+   ]
   }
  },
  "jobs": [
@@ -250,8 +274,8 @@
    "note": "CORRECTNESS (~60 min) Sunset Valley: repro clouded-ids-sv. Household untouched: only non-household lots re-cloud.",
    "asi": "game-copy/ts3native.asi.clouded-ids-1205",
    "iniBase": "game-copy/ts3native.ini.clouded-p2-1204",
-   "fixesPackage": "game-copy/ts3fixes.package.clouded-ids-1205",
-   "pinReason": "native.clouded-ids-1205 + ts3fixes.clouded-ids-1205 (kCloudedBorn, kCloudedVacant, kCloudedVenues, kCloudedOwnables, kCloudedRecloud, kCloudedDesimStub, kCloudedStableIds True; branch gaps/clouded-identity-1205). Registered in builds.json.",
+   "fixesPackage": "game-copy/ts3fixes.package.clouded-ids-1205b",
+   "pinReason": "native.clouded-ids-1205 + ts3fixes.clouded-ids-1205b (kCloudedBorn, kCloudedVacant, kCloudedVenues, kCloudedOwnables, kCloudedRecloud, kCloudedDesimStub, kCloudedStableIds True; branch gaps/clouded-identity-1205). Registered in builds.json.",
    "releaseDefaults": true,
    "noiseCheck": false,
    "save": "menu",
@@ -263,7 +287,8 @@
    "ini": {
     "Clouded.Born": 1,
     "Startup.DxDiagCache": 1,
-    "Clouded.Verbose": 0
+    "Clouded.Verbose": 0,
+    "Clouded.ReserveIds": 1
    },
    "run": {
     "repro": "clouded-ids-sv"
@@ -276,7 +301,8 @@
     "^ts3fixes: settings on: (.*, )?kCloudedRecloud(, |$)": 1,
     "^ts3fixes: settings on: (.*, )?kCloudedDesimStub(, |$)": 1,
     "^ts3fixes: settings on: (.*, )?kCloudedStableIds(, |$)": 1,
-    "^OK   clouded: born version 1 Born=1 ": 1
+    "^OK   clouded: born version 1 Born=1 ": 1,
+    "^OK   clouded: id reserve (draws 0x93968B/0x9396D7 -> redraw on clouded ids, page-in ReserveId 0x939B94 -> remap): 3 call sites$": 1
    },
    "logForbid": {
     "census=differs": 0,
@@ -299,7 +325,9 @@
     "clouded-ids: dangling": 0,
     "unpaired=[1-9]": 0,
     "identity: collision": 0,
-    "clouded-ids: deadrel differs": 0
+    "clouded-ids: deadrel differs": 0,
+    "clouded-ids: static dangling": 0,
+    "clouded: identity remap-fail": 0
    },
    "clearUserDirs": [
     "ts3native/lw/clouded/skip"
@@ -310,8 +338,8 @@
    "note": "CORRECTNESS (~60 min) Bridgeport: repro clouded-ids-bp. Household untouched: only non-household lots re-cloud.",
    "asi": "game-copy/ts3native.asi.clouded-ids-1205",
    "iniBase": "game-copy/ts3native.ini.clouded-p2-1204",
-   "fixesPackage": "game-copy/ts3fixes.package.clouded-ids-1205",
-   "pinReason": "native.clouded-ids-1205 + ts3fixes.clouded-ids-1205 (kCloudedBorn, kCloudedVacant, kCloudedVenues, kCloudedOwnables, kCloudedRecloud, kCloudedDesimStub, kCloudedStableIds True; branch gaps/clouded-identity-1205). Registered in builds.json.",
+   "fixesPackage": "game-copy/ts3fixes.package.clouded-ids-1205b",
+   "pinReason": "native.clouded-ids-1205 + ts3fixes.clouded-ids-1205b (kCloudedBorn, kCloudedVacant, kCloudedVenues, kCloudedOwnables, kCloudedRecloud, kCloudedDesimStub, kCloudedStableIds True; branch gaps/clouded-identity-1205). Registered in builds.json.",
    "releaseDefaults": true,
    "noiseCheck": false,
    "save": "menu",
@@ -323,7 +351,8 @@
    "ini": {
     "Clouded.Born": 1,
     "Startup.DxDiagCache": 1,
-    "Clouded.Verbose": 0
+    "Clouded.Verbose": 0,
+    "Clouded.ReserveIds": 1
    },
    "run": {
     "repro": "clouded-ids-bp"
@@ -336,7 +365,8 @@
     "^ts3fixes: settings on: (.*, )?kCloudedRecloud(, |$)": 1,
     "^ts3fixes: settings on: (.*, )?kCloudedDesimStub(, |$)": 1,
     "^ts3fixes: settings on: (.*, )?kCloudedStableIds(, |$)": 1,
-    "^OK   clouded: born version 1 Born=1 ": 1
+    "^OK   clouded: born version 1 Born=1 ": 1,
+    "^OK   clouded: id reserve (draws 0x93968B/0x9396D7 -> redraw on clouded ids, page-in ReserveId 0x939B94 -> remap): 3 call sites$": 1
    },
    "logForbid": {
     "census=differs": 0,
@@ -359,7 +389,9 @@
     "clouded-ids: dangling": 0,
     "unpaired=[1-9]": 0,
     "identity: collision": 0,
-    "clouded-ids: deadrel differs": 0
+    "clouded-ids: deadrel differs": 0,
+    "clouded-ids: static dangling": 0,
+    "clouded: identity remap-fail": 0
    },
    "clearUserDirs": [
     "ts3native/lw/clouded/skip"

@@ -40,6 +40,7 @@ namespace Ts3Fixes
         [MethodImpl(MethodImplOptions.InternalCall)] public static extern ulong LotObject(uint lo, uint hi, int index);
         [MethodImpl(MethodImplOptions.InternalCall)] public static extern int Imposter(uint lo, uint hi, int op);
         [MethodImpl(MethodImplOptions.InternalCall)] public static extern int PagedState(uint lo, uint hi);
+        [MethodImpl(MethodImplOptions.InternalCall)] public static extern int Reserve(int op, uint lo, uint hi);   // docs/370 §58.8 id reserve + page-in remap pairs (ops in clouded.cpp)
     }
 
     // cloudedborn (docs/370 P2 managed half; tuning kCloudedBorn, vacant homes later only with kCloudedVacant; both off).
@@ -136,6 +137,7 @@ namespace Ts3Fixes
             {
                 ulong g = LoadSaveManager.GetCurrentGameGuid(); long t = SimClock.CurrentTicks;
                 n = CloudedNative.Open(GameUtils.GetCurrentWorld().ToString(), Lo(g), Hi(g), Lo((ulong)t), Hi((ulong)t));
+                CiResWorld(n > 0);   // docs/370 §58.8: native id reserve starts empty, born lots' mark ids go in
                 if (n > 0 && !GameStates.IsNewGame) PatchCounters()[1957]++;
                 // docs/370 §28: this event runs before InWorldState.Startup's PostWorldInitializers (EA's ToInWorldState queues the
                 // state change from it), so HasData is not known yet; the mark runs at the end of WorldBuilderData.StartupComplete
@@ -164,6 +166,7 @@ namespace Ts3Fixes
             sCbEpoch++; sCbHold = false; sCbWbData = -1; sCbMarkPending = false; UdReset();
             RcWorldQuit();
             if (!CbLive()) return;
+            CiResWorld(false);   // docs/370 §58.8
             try { CloudedNative.Quit(); } catch (Exception) { }
             sCbMust.Clear(); sCbSeenSit.Clear(); sCbChecks.Clear();
         }
@@ -877,6 +880,7 @@ namespace Ts3Fixes
             RcStep();   // a queued harness re-cloud (docs/370 §29), before the fill: it needs no born lot left
             if (sCbChecks.Count > 0) CbRunChecks();   // also after the last born lot is in
             UdTick();   // docs/370 §42 walk-offs in flight
+            CiGhostTick();   // docs/370 §58.11 urn ghosts waiting to go off screen
             if (n <= 0) return;
             CbClock();
             if (GameStates.IsEditTownState) { CbPageAll("edit town", false, null); return; }
@@ -958,6 +962,7 @@ namespace Ts3Fixes
             if (op == "roundtrip") return CbRoundTrip();
             if (op == "ids" || op == "idsrefs") return CiCheckOp(op == "idsrefs");   // docs/370 sec. 58 stable ids
             if (op != null && op.StartsWith("deadrel")) return CiDeadRelOp(op);   // docs/370 sec. 58: dead Sim relationships + family tree hash
+            if (op == "ghostout" || op == "ghoststate" || op == "ghostspawn") return CiGhostOp(op);   // docs/370 sec. 58.11: ghost rule queue step
             // docs/370 §47 B3/B4: venue-type equality at the mark and at page-in (no = 0 expected), EA venue placement page-ins
             if (op == "venuetype")
             {

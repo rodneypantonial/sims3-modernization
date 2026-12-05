@@ -22,22 +22,15 @@ Branch `gaps/clouded-identity-1205`, worktree `.claude/worktrees/clouded-identit
   (sha256 c8a12cc5cb98, commit ec9c3e117, full native selftest ok) and registered; managed rebuilt at ec9c3e117 (sha256 5c93b62c77de).
   Queue dry-run clean. Details docs/370 §58.10.
 
+- Agent 5: ghost rule, reserve/remap managed wiring, static-holder check + pins, houseboat unit refusal (docs/370 §58.11);
+  build `ts3fixes.clouded-ids-1205b` registered (native unchanged, `native.clouded-ids-1205`); queue repinned with
+  `Clouded.ReserveIds=1` and the SV ghost step; dry-run clean. NOT ARMED.
+
 ## Next (in order)
-1. **Ghost rule (Rodney 11:10 + follow-up, FIRST)**: replace the urn refusal "its ghost is out" (`UrnDecide` ghostOut,
-   `CiUrnsOf`): (a) household / playable ghost (`IsPlayableGhost`, player scope) still refuses; a ghost haunting a household Sim
-   still refuses; (b) NPC ghost unseen (camera check, also on the household home lot): cancel all its interactions through EA's
-   cancel path (haunt, scare, float, possess), then end it the way EA's `Urnstone.ReturnToGrave` does: `RemoveFromWorld`,
-   `GhostCleanup(ghost, modifyHousehold: true)`, `CreateAlarmRequiredIdle` (24 h, then the daily spawn alarm at the urn; never
-   restore the old position), through the shared `UnloadDesim` module; keep the description (urn hold); (c) seen: wait per frame
-   until unseen, ceiling log line, then (b); (d) then the page-out proceeds. Selftest + mutations: only when unseen, actions cancelled
-   first, description not disposed (the old mutation 'urn ghost out released' changes with it). Queue step: a night with the ghost
-   out at the cemetery and the camera away -> de-instantiated -> urn clouds -> page-in -> the ghost spawns again at the urn on a
-   later night (>= 24 h, V-660-58g). Facts: docs/370 §58.10 last bullet (all [V]).
-2. Native + managed builds are registered (`*.clouded-ids-1205`); rebuild + re-register both after 1 and 3 (new names, repin
-   the queue). Add `"Clouded.ReserveIds": 1` to the queue ini only after 3.
-3. **Managed wiring of the reserve/remap**: `CloudedNative.Reserve(int op, uint lo, uint hi)` icall decl; op 1 for each id of a
-   page set after `OutWrite` ok and for mark ids of still-born lots; op 2 at page-in; at `CiPageIn` read pairs (op 5, 6..9), feed
-   `CloudedIdentityCore.Remap`, log `identity: collision remap`, op 10; op 0 at world load / quit. Rebuild + re-register both.
-4. Statics release walk or fail-closed list; houseboat ext word through re-cloud (or refuse a unit lot with a log line).
-5. selftest-all notes: `rewind-smoke`, `offload3-closure`, `pr-preflight` time out under load, pass alone.
-6. Fold at merge: rh-live hold / reader proxies into `CiLiveCustom`; cross-link rh-live's §56.
+1. Arm `clouded-ids-1205` when the integration lane says so (correctness; SV ~60+ min with the ghost step, BP ~60 min).
+2. Fold at merge with `gaps/rh-live-1205`: call `RhRecloudRefusal` / `RhRecloudDetach` in `RcOut` next to `CiOutGate`, carry
+   `RhRecloudRowBits`, lift `pinned: rabbit hole`; rh-live hold / reader proxies into `CiLiveCustom`; cross-link rh-live's §56.
+3. Houseboat ext word through re-cloud: native `OutWrite` writes ext 0; a paged-row `MarkExt` would let units re-cloud (now refused).
+4. Statics: one collection level only; a run that logs `static dangling` names the field to catalogue (release or pin).
+5. Decision for Rodney: born cemeteries (mark pin H7 kept, §58.9).
+6. selftest-all notes: `rewind-smoke`, `offload3-closure`, `pr-preflight` time out under load, pass alone.

@@ -2268,6 +2268,45 @@ mutations, 16/16 killed). Under `kCloudedStableIds` only:
   (cleanup + `CreateAlarmRequiredIdle`) never respawns the same night: at the earliest the first spawn hour after 24 h [V, from the
   alarm code]; an urn that is clouded then has no alarm at all until its page-in (§58.9), so it cannot spawn while out.
 
+### 58.11 Fifth agent (2026-12-05): ghost rule, reserve wiring, statics, houseboat units (static + selftest, NOT RUN)
+
+- **Ghost rule (Rodney 2026-12-05).** `UrnDecide` no longer refuses "its ghost is out" for an NPC ghost: household / selected /
+  unknown-scope descriptions, a ghost haunting such a Sim and playable ghosts still refuse (checked before the ghost), and with
+  `unloaddesim` off the old refusal stays. Else the urn answers `ghost-desim`: once every other urn of the lot passed, `CiGhostOut`
+  queues the ghost and the page-out refuses this pass with `desim in flight (urn ghosts N)`; `RcStep` now retries any re-cloud op
+  in flight for 60 s (was NPC homes only). Per frame (`CiGhostTick` next to `UdTick`): off screen (`UcOnScreen`, camera only, also
+  on the household home lot) -> EA `CancelAllInteractions` (ghost actions too), then UnloadDesim's `UdFade` (reset + EA
+  fade-and-destroy). `Sim.Destroy` of a non-playable ghost runs EA's `ReturnToGraveCleanup` itself (`GhostCleanup(modifyHousehold:
+  true)`, `CreateAlarmRequiredIdle`) [V, V-660-58h]; the description stays with the urn and is held on the next pass (§58.9). On
+  screen: never popped; past 60 s `clouded-ids: ghost seen ceiling ... (lot stays)`. `UdKeepState` keeps no inventory for an NPC
+  ghost (EA's return path keeps none either). A ghost standing on the unloading lot itself reaches UnloadDesim's `ClearArea` first:
+  `UdStart` hands an urn ghost to the same wait (`CiGhostTake`, with `kCloudedStableIds`) instead of the Go Here walk-off and its
+  2 s fade, and a waiting ghost holds its lot (`ClearArea` held count). Respawn: the release records whether the urn's alarm is EA's required-idle alarm
+  (callback `CreateAlarmSpawnGhost`) and its hours left; page-in re-adds it with the hours left minus the hours out
+  (`UrnAlarmAtIn`), or EA's `CreateAlarmSpawnGhost` once the idle is over: never a spawn the same night, always at the urn, the old
+  position is never restored. Counters in the `ids` line: `ghosts <desims>/<gave up>`.
+- **Reserve wiring (§58.8 managed half).** `CloudedNative.Reserve` icall; world load: op 0, then the mark ids of every born lot
+  (`CiResWorld`); re-cloud: the page's ids after `OutWrite` ok (`CiResAdd`); page-in (`CiPageIn`, before the reattach): our ids of
+  the lot leave the set (op 2), every native pair (ops 5..9, any lot) rewrites released refs and held urn ids (`Remap`), op 10;
+  quit: op 0. Native absent or `ReserveIds=0`: no-op (op 13). Queue ini `Clouded.ReserveIds=1`, logRequire the native OK line.
+  Shortcut: born mark ids come from this process session's mark (a fresh process has none: the remap is the backstop).
+  Counters: `reserve <added>/<full> remaps N`.
+- **Static holders.** The description walk has no static roots. After the re-cloud drop, every static field that can hold a game
+  object (object, array or one collection level, 5,000 items) is read; one still holding a destroyed page object logs
+  `clouded-ids: static dangling Type.field` (queue logForbid) and is pinned: later page-outs of a lot with a live object in a
+  pinned field refuse (`static holder pinned`), fail-closed. Registries that EA's teardown clears are no holders (I-660-58j).
+- **Houseboat units.** Native `OutWrite` writes `ext = 0`, so re-cloud refuses a unit member (port lot, houseboat lot, or a unit at
+  the mark) with `recloud: houseboat unit lot=... refused (ext word not carried through re-cloud)` (`RcUnitRefusal`). Carrying
+  the word needs a native row change (a `MarkExt` for paged rows): later.
+- **Rabbit-hole lots** stay pinned in re-cloud: rh-live's `RhRecloudRefusal` / `RhRecloudDetach` / `RhRecloudRowBits` (§55.4 on
+  `gaps/rh-live-1205`) are not on this branch; wiring them needs that merge (integration: call both in `RcOut` next to
+  `CiOutGate`, carry the row bits, then lift `pinned: rabbit hole`).
+- Selftest `cloudedidentity`: 16 new checks (ghost decide / step / respawn alarm, pair halves), 12 new glue checks (ghost order: EA cancel
+  before the fade, no `Dispose(` in the step; reserve wiring order), 28/28 mutations killed (10 new, 1 changed). Build `ts3fixes.clouded-ids-1205b`
+  (native unchanged: `native.clouded-ids-1205`). Queue `clouded-ids-1205.json` repinned; SV repro gains the ghost step (camera away,
+  night, `ghostout` -> cemetery re-cloud -> `ghoststate` held -> page-in -> idle alarm left > 0 -> +25 h -> spawn alarm -> `ghostspawn`
+  at the urn; the spawn is forced through EA's `GhostSpawn` because the nightly spawn is a random roll). NOT ARMED.
+
 ## 36. Re-cloud on demand (2026-12-04, design + RC1 core, static; NOT RUN)
 
 Rodney 2026-12-04 (memory `recloud-on-demand`, Atlas docs/071): a loaded lot can be paged back out under fog and page in on

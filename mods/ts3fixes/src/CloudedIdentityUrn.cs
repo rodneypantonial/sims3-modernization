@@ -27,6 +27,142 @@ namespace Ts3Fixes
         sealed class CiUrn
         {
             public ulong UrnId; public SimDescription Desc; public bool HadAlarm; public List<ulong> Haunted = new List<ulong>();
+            public double IdleLeftH = -1; public long OutTicks;   // EA's required-idle alarm left at page-out (-1 = the daily spawn alarm)
+        }
+
+        // ---- ghost rule (Rodney 2026-12-05, docs/370 §58.11): an NPC urn ghost that is out is de-instantiated before its urn pages
+        // out. Off screen: EA's CancelAllInteractions, then UnloadDesim's EA fade (UdFade); Sim.Destroy runs EA's own
+        // Urnstone.ReturnToGraveCleanup (GhostCleanup + CreateAlarmRequiredIdle: the next spawn >= 24 h later, at the urn) [V,
+        // decompiled Sim.Destroy]. The description stays (the urn still holds it; CiUrnsOf holds it on the next pass). On screen:
+        // re-checked every frame (CiGhostTick), never popped; past the ceiling a log line and the lot stays.
+        sealed class CiGhostWait { public Sim G; public ulong Urn; public long T0; public bool Faded; }
+        static readonly List<CiGhostWait> sCiGhosts = new List<CiGhostWait>();
+        const double kCiGhostCeilingS = 60;   // = the re-cloud retry window (RcStep)
+        static int sCiGhostDesim, sCiGhostGaveUp;
+
+        static void CiGhostOut(Urnstone u) { Sim g = u.MyGhost; if (g != null) CiGhostOut(g, u.ObjectId.Value); }
+        static void CiGhostOut(Sim g, ulong urn)
+        {
+            foreach (CiGhostWait x in sCiGhosts) if (x.G == g) return;
+            CiGhostWait w = new CiGhostWait(); w.G = g; w.Urn = urn; w.T0 = CbNowUs();
+            sCiGhosts.Add(w);
+            CbDiag("clouded-ids: ghost wait urn=0x" + w.Urn.ToString("X16") + " sim=" + g.FullName);
+            CiGhostStep(w);
+        }
+
+        // UnloadDesim (ClearArea on any unloading lot) hands an urn ghost here instead of walking it off: never popped on screen.
+        // Only with kCloudedStableIds (the urn hold); off, the ghost takes UnloadDesim's own path as before.
+        static bool CiGhostTake(Sim s)
+        {
+            try
+            {
+                if (!CiOn() || !s.SimDescription.IsGhost || s.SimDescription.IsPlayableGhost) return false;
+                Urnstone u = Urnstone.FindGhostsGrave(s);
+                if (u == null) return false;
+                CiGhostOut(s, u.ObjectId.Value);
+                return true;
+            }
+            catch (Exception) { return false; }
+        }
+
+        // true = the wait is over (drop it)
+        static bool CiGhostStep(CiGhostWait w)
+        {
+            bool alive = w.G != null && !w.G.HasBeenDestroyed;
+            double waited = (CbNowUs() - w.T0) / 1000000.0;
+            if (w.Faded) return !alive || waited > 2 * kCiGhostCeilingS;   // EA's fade alarm destroys it one sim-minute later
+            bool player = alive && UdPlayer(w.G);
+            bool onScreen = !alive || player || UcOnScreen(w.G);
+            int r = CloudedIdentityCore.GhostStep(alive, player, onScreen, waited, kCiGhostCeilingS);
+            string at = " urn=0x" + w.Urn.ToString("X16") + " sim=" + (alive ? w.G.FullName : "?") + " waited-ms=" + (long)(waited * 1000);
+            if (r == CloudedIdentityCore.kGhostWait) return false;
+            if (r == CloudedIdentityCore.kGhostDesim)
+            {
+                try { if (w.G.InteractionQueue != null) w.G.InteractionQueue.CancelAllInteractions(); } catch (Exception) { }   // EA's cancel path, ghost actions too
+                UdFade(w.G);   // UnloadDesim: reset + EA fade-and-destroy; the description is not disposed
+                w.Faded = true; sCiGhostDesim++;
+                CbDiag("clouded-ids: ghost desim" + at);
+                return false;
+            }
+            if (r == CloudedIdentityCore.kGhostGiveUp) { sCiGhostGaveUp++; CbDiag("clouded-ids: ghost seen ceiling" + at + " (lot stays)"); }
+            if (r == CloudedIdentityCore.kGhostRefuse) CbDiag("clouded-ids: ghost refused (household, selected or unknown scope)" + at);
+            return true;
+        }
+
+        static void CiGhostTick()
+        {
+            for (int i = sCiGhosts.Count - 1; i >= 0; i--) if (CiGhostStep(sCiGhosts[i])) sCiGhosts.RemoveAt(i);
+        }
+
+        // ---- harness (queue step for the ghost rule): "ghostout" spawns an NPC ghost through EA's GhostSpawn at an urn of the lot
+        // "recloud-kind:cemetery" would pick; "ghoststate" reads that urn (live / held, ghost out, alarm kind + hours left, description
+        // valid); "ghostspawn" runs EA's GhostSpawn again at that urn (after the idle alarm is over) and answers the distance.
+        static ulong sCiGhostUrn;
+
+        static string CiGhostOp(string op)
+        {
+            if (op == "ghostout")
+            {
+                ulong lid = RcPickKind("cemetery");
+                Lot lot = lid == 0 ? null : LotManager.GetLot(lid);
+                if (lot == null) return "clouded-ids: ghostout REFUSED no cemetery lot";
+                foreach (Urnstone u in lot.GetObjects<Urnstone>())
+                {
+                    SimDescription d = u == null ? null : u.DeadSimsDescription;
+                    if (d == null || u.InInventory || u.MyGhost != null || d.IsPlayableGhost || CiPlayer(d)) continue;
+                    bool ok = u.GhostSpawn(false);
+                    Sim g = u.MyGhost;
+                    if (!ok || g == null) continue;
+                    sCiGhostUrn = u.ObjectId.Value;
+                    return CbDiagRet("clouded-ids: ghostout urn=0x" + sCiGhostUrn.ToString("X16") + " lot=0x" + lid.ToString("X16") + " sim=" + g.FullName);
+                }
+                return "clouded-ids: ghostout REFUSED no NPC urn spawned a ghost on lot 0x" + lid.ToString("X16");
+            }
+            if (sCiGhostUrn == 0) return "clouded-ids: " + op + " REFUSED no ghostout yet";
+            Urnstone w = GameObject.GetObject<Urnstone>(new ObjectGuid(sCiGhostUrn));
+            if (op == "ghostspawn")
+            {
+                if (w == null) return "clouded-ids: ghostspawn REFUSED urn not live";
+                if (w.MyGhost != null) return "clouded-ids: ghostspawn REFUSED ghost already out";
+                bool ok = w.GhostSpawn(false);
+                Sim g = w.MyGhost;
+                float m = g == null ? -1 : (g.Position - w.Position).Length();
+                return CbDiagRet("clouded-ids: ghostspawn urn=0x" + sCiGhostUrn.ToString("X16") + " spawned=" + (ok && g != null ? 1 : 0) + " at-urn-m=" + m.ToString("F1"));
+            }
+            // ghoststate
+            bool held = false;
+            foreach (List<CiUrn> l in sCiUrns.Values) foreach (CiUrn e in l) if (e.UrnId == sCiGhostUrn) held = true;
+            string alarm = "none"; double left = 0;
+            if (w != null)
+            {
+                AlarmHandle h = (AlarmHandle)sCiGhostAlarm.GetValue(w);
+                if (w.MyGhost != null) alarm = "return";
+                else if (h != AlarmHandle.kInvalidHandle) { double idle = CiIdleLeft(w, h); alarm = idle >= 0 ? "idle" : "spawn"; left = idle >= 0 ? idle : w.GetTimeLeft(h, TimeUnit.Hours); }
+            }
+            SimDescription dd = w == null ? null : w.DeadSimsDescription;
+            return CbDiagRet("clouded-ids: ghoststate urn=0x" + sCiGhostUrn.ToString("X16") + " live=" + (w != null ? 1 : 0) + " held=" + (held ? 1 : 0) + " out=" + (w != null && w.MyGhost != null ? 1 : 0)
+                + " alarm=" + alarm + " left=" + left.ToString("F1") + " desc=" + (dd == null ? (held ? "held" : "none") : dd.IsValidDescription ? "valid" : "disposed") + " desims=" + sCiGhostDesim + " gaveup=" + sCiGhostGaveUp);
+        }
+
+        static string CbDiagRet(string s) { CbDiag(s); return s; }
+
+        // hours left on the urn's alarm when it is EA's required-idle alarm (callback CreateAlarmSpawnGhost), else -1 (daily spawn
+        // alarm). Unreadable: the full idle time (later than vanilla at most, never a spawn the same night).
+        static readonly FieldInfo sCiTimers = typeof(AlarmManager).GetField("mTimers", BindingFlags.Instance | BindingFlags.NonPublic);
+        static double CiIdleLeft(Urnstone u, AlarmHandle h)
+        {
+            try
+            {
+                AlarmManager m = u.LotCurrent != null && u.LotCurrent.AlarmManager != null ? u.LotCurrent.AlarmManager : AlarmManager.Global;
+                System.Collections.IDictionary t = sCiTimers.GetValue(m) as System.Collections.IDictionary;
+                System.Collections.IList l = t == null ? null : t[h] as System.Collections.IList;
+                if (l == null || l.Count == 0) return -1;
+                FieldInfo cb = l[0].GetType().GetField("CallBack");
+                Delegate d = cb == null ? null : cb.GetValue(l[0]) as Delegate;
+                if (d == null || d.Method.Name != "CreateAlarmSpawnGhost") return -1;
+                return u.GetTimeLeft(h, TimeUnit.Hours);
+            }
+            catch (Exception) { return 24; }   // EA kNumHoursBeforeSpawn (private, 24)
         }
 
         // per lot until its page-in; bounded by the urns of paged-out lots
@@ -55,6 +191,7 @@ namespace Ts3Fixes
             Urnstone[] here = lot.GetObjects<Urnstone>();
             if (here == null || here.Length == 0) return null;
             Sim[] sims = Sims3.Gameplay.Queries.GetObjects<Sim>();
+            List<Urnstone> ghosts = new List<Urnstone>();
             foreach (Urnstone u in here)
             {
                 if (u == null || u.HasBeenDestroyed) continue;
@@ -70,13 +207,24 @@ namespace Ts3Fixes
                     if (h == null || h.mUrnStone != u) continue;
                     if (CiPlayer(s.SimDescription)) hauntsPlayer = true; else e.Haunted.Add(s.SimDescription.SimDescriptionId);
                 }
-                string why = CloudedIdentityCore.UrnDecide(u.InInventory, d != null, u.MyGhost != null, claimed, d != null && CiPlayer(d), Sims3.Gameplay.GameStates.IsTravelling, hauntsPlayer);
+                string why = CloudedIdentityCore.UrnDecide(u.InInventory, d != null, u.MyGhost != null, claimed, d != null && CiPlayer(d), Sims3.Gameplay.GameStates.IsTravelling, hauntsPlayer,
+                    d != null && d.IsPlayableGhost, UdOn());
                 if (why == CloudedIdentityCore.kUrnSkip) continue;
+                if (why == CloudedIdentityCore.kUrnGhostDesim) { ghosts.Add(u); continue; }
                 if (why != null) return why + " urn=0x" + u.ObjectId.Value.ToString("X16");
                 if (d == null) continue;
                 e.UrnId = u.ObjectId.Value; e.Desc = d;
-                e.HadAlarm = ((AlarmHandle)sCiGhostAlarm.GetValue(u)) != AlarmHandle.kInvalidHandle;
+                AlarmHandle ah = (AlarmHandle)sCiGhostAlarm.GetValue(u);
+                e.HadAlarm = ah != AlarmHandle.kInvalidHandle;
+                if (e.HadAlarm) e.IdleLeftH = CiIdleLeft(u, ah);
+                e.OutTicks = SimClock.CurrentTicks;
                 urns.Add(e);
+            }
+            // ghost rule: only once every other urn passed; this pass refuses, the re-cloud retries (RcStep) after the fade
+            if (ghosts.Count > 0)
+            {
+                foreach (Urnstone u in ghosts) CiGhostOut(u);
+                return "desim in flight (urn ghosts " + ghosts.Count + ")";
             }
             return null;
         }
@@ -128,7 +276,15 @@ namespace Ts3Fixes
                 {
                     u.DeadSimsDescription = e.Desc;
                     if (e.Desc.CreatedSim == null) e.Desc.Fixup();          // Urnstone.OnLoad
-                    if (e.HadAlarm) u.CreateAlarmSpawnGhost();              // startup path with no ghost out (spawn hour re-rolled 0-3 h, as EA's own re-create)
+                    double idle = CloudedIdentityCore.UrnAlarmAtIn(e.HadAlarm, e.IdleLeftH, SimClock.ConvertFromTicks(SimClock.CurrentTicks - e.OutTicks, TimeUnit.Hours));
+                    if (idle == 0) u.CreateAlarmSpawnGhost();              // startup path with no ghost out (spawn hour re-rolled 0-3 h, as EA's own re-create)
+                    else if (idle > 0)
+                    {
+                        // EA's required-idle alarm (CreateAlarmRequiredIdle) with the hours it still had: never a spawn the same night
+                        AlarmHandle old = (AlarmHandle)sCiGhostAlarm.GetValue(u);
+                        if (old != AlarmHandle.kInvalidHandle) u.RemoveAlarm(old);
+                        sCiGhostAlarm.SetValue(u, u.AddAlarm((float)idle, TimeUnit.Hours, u.CreateAlarmSpawnGhost, "Ghost - Required Idle Time", AlarmType.AlwaysPersisted));
+                    }
                     sCiUrnMaterial.Invoke(u, null);
                     foreach (ulong sd in e.Haunted) { BuffHaunted.BuffInstanceHaunted h = CiHaunt(sd); if (h != null && h.mUrnStone == null) h.mUrnStone = u; }
                     sCiUrnIn++;

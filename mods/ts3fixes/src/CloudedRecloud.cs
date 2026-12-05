@@ -753,6 +753,7 @@ namespace Ts3Fixes
             List<RcKept> kept = new List<RcKept>();
             Dictionary<ulong, int> kinds = null;
             RcStage("pageset");
+            if (why == null) why = RcUnitRefusal(lot);   // docs/370 §58.11: the §55 ext word (houseboat unit) is not carried through a page row
             if (why == null) kinds = RcPageSet(vector, kept, out why);
             if (why == null) { RcStage("ids-release"); why = CiOutGate(lot); }   // docs/370 §58.1: catalogue release last, all-or-nothing
             if (why != null)
@@ -791,6 +792,7 @@ namespace Ts3Fixes
             rc = CloudedNative.OutWrite(before.Count, census, same ? 1 : 0);
             if (rc == -20 || rc == -99) { sRcDamaged = true; DiagLine("recloud: out lot=0x" + id.ToString("X16") + " FAIL write " + rc + " tokens " + seeded); return "recloud: FAIL write " + rc; }
             if (rc != 0) { CiReattach(id); DiagLine("recloud: out lot=0x" + id.ToString("X16") + " fail write " + rc + " (lot untouched)"); return "recloud: FAIL write " + rc + " (lot untouched)"; }
+            CiResAdd(id, vector);   // docs/370 §58.8: the paged ids into the native reserve (a script create never draws them while out)
             // native ignores same=1 when the set has no .world source (the lot stays a page row): the row says what was written
             int state = CloudedNative.PagedState(lo, hi);
             same = same && !RecloudCore.SavePageIn(state);
@@ -814,6 +816,7 @@ namespace Ts3Fixes
                 try { g.Destroy(); destroyed++; } catch (Exception x) { DiagLine("recloud: drop " + o.ToString("X16") + " Destroy threw " + x.GetType().Name); }
             }
             int left = CloudedNative.LotCount(lo, hi);
+            CiStaticAfterDrop(lot, vector);   // docs/370 §58.11: statics still holding a dropped object (logged, pinned)
             int outByDrop = RcDeadOutside().Count - outsideDead.Count, keptGone = 0;
             foreach (RcKept k in kept) if (k.Item.HasBeenDestroyed) keptGone++;
             CloudedNative.Imposter(lo, hi, 1);
@@ -1035,8 +1038,8 @@ namespace Ts3Fixes
             catch (Exception x) { r = "recloud: FAIL threw " + x.GetType().Name + ": " + x.Message; DiagLine(r); }
             finally { sRcOp = null; sRcJob = null; }
             // docs/370 §42 D10: an NPC home waits for its de-instantiated Sims (EA's fade destroys one sim-minute later): retry
-            // the same op on the next steps for up to 60 s real time
-            if ((op == "recloud-npc" || op == "recloud-kind:npccar") && r != null && r.Contains("desim in flight") && CbNowUs() - sRcNpcT0 < 60000000L) { sRcJob = op; return; }
+            // the same op on the next steps for up to 60 s real time; urn ghosts too (docs/370 §58.11, any op)
+            if (r != null && r.Contains("desim in flight") && CbNowUs() - sRcNpcT0 < 60000000L) { sRcJob = op; return; }
             RcStage("done");
             sRcJobAnswer = r;
         }
@@ -1050,6 +1053,18 @@ namespace Ts3Fixes
             if (id == 0) id = RcPick();
             if (id == 0) { PatchCounters()[kRcRefused]++; DiagLine("recloud refused: no lot RecloudDecide accepts"); return "recloud: REFUSED no lot RecloudDecide accepts"; }
             return RcOut(id);
+        }
+
+        // a houseboat unit member (port lot, houseboat lot, or a unit at the mark): native OutWrite writes ext = 0 on a page row, so
+        // the unit word (§55, lever 3c) would be lost; refused with a log line until the row carries it. Unreadable = refused.
+        static string RcUnitRefusal(Lot lot)
+        {
+            bool unit;
+            try { unit = HbUnitAtMark(lot.LotId) > 0 || lot.IsPortLot() || lot.GetHouseboat() != null; }
+            catch (Exception) { unit = true; }
+            if (!unit) return null;
+            DiagLine("recloud: houseboat unit lot=0x" + lot.LotId.ToString("X16") + " refused (ext word not carried through re-cloud)");
+            return "houseboat unit (ext word not carried)";
         }
 
         static bool RcParse(string s, out ulong id)

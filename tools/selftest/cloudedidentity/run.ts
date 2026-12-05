@@ -29,6 +29,38 @@ const need: [string, string, string][] = [
   [born, 'CiPageIn(lot, lot.LotId, st.Ids, st.Classes, "roundtrip");', 'ids checked in the round trip'],
   [born, 's.Ids.Add(g.ObjectId.Value);', 'ids counted as the check counts objects'],
 ];
+// ghost rule (docs/370 §58.11): EA cancel before the shared UnloadDesim fade, no dispose of the description, ghosts start only
+// after every urn passed, the re-cloud retries any op in flight, the page-in keeps EA's required-idle alarm
+const urn = src('CloudedIdentityUrn.cs'), rc = src('CloudedRecloud.cs');
+need.push(
+  [urn, 'd != null && d.IsPlayableGhost, UdOn());', 'ghost rule reads playable ghost + unloaddesim'],
+  [urn, 'foreach (Urnstone u in ghosts) CiGhostOut(u);', 'ghost desims start after the urn loop'],
+  [urn, 'bool onScreen = !alive || player || UcOnScreen(w.G);', 'ghost on-screen test (unknown = seen)'],
+  [rc, 'if (r != null && r.Contains("desim in flight") && CbNowUs() - sRcNpcT0 < 60000000L)', 're-cloud retries a ghost in flight'],
+  [urn, 'sCiGhostAlarm.SetValue(u, u.AddAlarm((float)idle, TimeUnit.Hours, u.CreateAlarmSpawnGhost,', 'page-in re-adds the required-idle alarm'],
+  [src('UnloadDesim.cs'), 'if (CiGhostTake(s)) return true;', 'UnloadDesim hands urn ghosts to the ghost rule (no walk-off, no pop)'],
+  [src('UnloadDesim.cs'), 'foreach (CiGhostWait w in sCiGhosts)', 'a waiting urn ghost holds its lot'],
+  // §58.8 managed reserve wiring
+  [born, 'extern int Reserve(int op, uint lo, uint hi);', 'Reserve icall declared'],
+  [born, 'CiResWorld(n > 0);', 'reserve cleared + born mark ids at world load'],
+  [born, 'CiResWorld(false);', 'reserve cleared at world quit'],
+  [rc, 'CiResAdd(id, vector);', 're-cloud page ids reserved after the write'],
+  [glue, 'CiResPageIn(id);   // §58.8', 'page-in: ids leave the set, pairs remap'],
+  [glue, 'h += CloudedIdentityCore.Remap(refs, o, nu);', 'pairs feed Remap'],
+  [glue, 'if (n > 0) CloudedNative.Reserve(10, 0, 0);', 'pairs dropped once read'],
+);
+{
+  const pin = glue.indexOf('CiResPageIn(id);   // §58.8'), att = glue.indexOf('CiReattach(id);', pin);
+  if (pin < 0 || att < 0) { console.log('FAIL reserve: remap must run before the reattach'); process.exit(1); }
+  const w = rc.indexOf('CiResAdd(id, vector);'), wr = rc.indexOf('rc = CloudedNative.OutWrite(');
+  if (w < wr) { console.log('FAIL reserve: re-cloud ids reserved before the page was written'); process.exit(1); }
+}
+{
+  const step = urn.slice(urn.indexOf('static bool CiGhostStep('), urn.indexOf('static void CiGhostTick('));
+  const cancel = step.indexOf('CancelAllInteractions()'), fade = step.indexOf('UdFade(w.G)');
+  if (cancel < 0 || fade < 0 || fade < cancel) { console.log('FAIL ghost: EA cancel must run before the fade'); process.exit(1); }
+  if (/Dispose\(/.test(step)) { console.log('FAIL ghost: the description must not be disposed'); process.exit(1); }
+}
 let bad = 0;
 for (const [s, n, w] of need) if (!s.includes(n)) { console.log('FAIL glue missing: ' + w); bad++; }
 const rel = glue.indexOf('string why = CloudedIdentityCore.Refuse('), set = glue.indexOf('sCiCareerLoc.SetValue(c, null)');
@@ -51,7 +83,17 @@ const mutants: [string, string, string][] = [
   ['collision paired across classes', '&& nowCls[j] == refCls[i]) nu = nowIds[j];', ') nu = nowIds[j];'],
   ['remap rewrites every ref', 'if (refs[i].Id == oldId) {', 'if (true) {'],
   ['urn inventory not skipped', 'if (inInventory) return kUrnSkip;', 'if (inInventory) { }'],
-  ['urn ghost out released', 'if (ghostOut) return', 'if (false) return'],
+  ['urn ghost out released', 'if (ghostOut) return kUrnGhostDesim;', ''],
+  ['playable ghost de-instantiated', 'if (ghostOut && playableGhost) return', 'if (false) return'],
+  ['ghost de-instantiated with unloaddesim off', 'if (ghostOut && !desimOn) return', 'if (false) return'],
+  ['household ghost de-instantiated', 'if (descPlayer) return "urnstone: household', 'if (descPlayer && !ghostOut) return "urnstone: household'],
+  ['ghost popped in view', 'if (!onScreen) return kGhostDesim;', 'return kGhostDesim;'],
+  ['player ghost de-instantiated', 'if (player) return kGhostRefuse;', ''],
+  ['seen ghost waits forever', 'if (waitedS >= ceilingS) return kGhostGiveUp;', ''],
+  ['pair low half sign-extended', '(ulong)(uint)lo |', '(ulong)lo |'],
+  ['pair high half dropped', '| (ulong)(uint)hi << 32;', '| 0UL;'],
+  ['idle alarm dropped at page-in', 'return left > 0 ? left : 0;', 'return 0;'],
+  ['idle time out not counted', 'double left = idleLeftAtOut - hoursOut;', 'double left = idleLeftAtOut;'],
   ['urn player desc released', 'if (descPlayer) return', 'if (false) return'],
   ['urn claimed checked after empty', 'if (claimedBySim) return', 'if (claimedBySim && hasDesc) return'],
   ['dead homeless unknown active', 'if (!activeKnown) return true;', ''],

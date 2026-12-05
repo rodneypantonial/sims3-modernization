@@ -167,6 +167,9 @@ namespace Ts3Fixes
             return n;
         }
 
+        // native Reserve ops 6..9 answer one 32-bit half each as an int (negative when bit 31 is set)
+        public static ulong U64(int lo, int hi) { return (ulong)(uint)lo | (ulong)(uint)hi << 32; }
+
         public static string RemapLine(ulong oldId, ulong newId, int holders)
         {
             return "identity: collision remap old=0x" + oldId.ToString("X16") + " new=0x" + newId.ToString("X16") + " holders=" + holders;
@@ -176,16 +179,44 @@ namespace Ts3Fixes
         // One urn at page-out. Returns null = release (description held by us, links stubbed), kUrnSkip = stays live (an urn in a
         // Sim or mausoleum inventory is kept live by the page set, never paged), else the refusal for the whole lot.
         public const string kUrnSkip = "skip";
-        public static string UrnDecide(bool inInventory, bool hasDesc, bool ghostOut, bool claimedBySim, bool descPlayer, bool travelling, bool hauntsPlayer)
+        // Rodney 2026-12-05 ghost rule: an NPC ghost that is out is de-instantiated first (unseen only, EA's cancel + fade; the
+        // description stays with the urn), then the urn pages out on a later pass. desimOn = the shared UnloadDesim module is on.
+        public const string kUrnGhostDesim = "ghost-desim";
+        public static string UrnDecide(bool inInventory, bool hasDesc, bool ghostOut, bool claimedBySim, bool descPlayer, bool travelling, bool hauntsPlayer, bool playableGhost, bool desimOn)
         {
             if (inInventory) return kUrnSkip;
             if (travelling) return "urnstone: travel in progress (GameStates pending lists hold urns)";
             if (claimedBySim) return "urnstone: a world-builder Sim claims this grave (Dispose would destroy it)";
             if (!hasDesc) return null;   // empty urn: nothing to hold
-            if (ghostOut) return "urnstone: its ghost is out (return-to-grave alarm lives on the ghost)";
             if (descPlayer) return "urnstone: household, selected or unknown-scope description";
             if (hauntsPlayer) return "urnstone: haunts a household, selected or unknown-scope Sim";
+            if (ghostOut && playableGhost) return "urnstone: its ghost is a playable ghost (household rule)";
+            if (ghostOut && !desimOn) return "urnstone: its ghost is out (unloaddesim off)";
+            if (ghostOut) return kUrnGhostDesim;
             return null;
+        }
+
+        // one frame of a ghost waiting for its de-instantiate: never while on screen (no pop in view); past the ceiling the wait
+        // ends with a log line and the lot stays (the re-cloud retry window has the same length)
+        public const int kGhostWait = 0, kGhostDesim = 1, kGhostGiveUp = 2, kGhostGone = 3, kGhostRefuse = 4;
+        public static int GhostStep(bool alive, bool player, bool onScreen, double waitedS, double ceilingS)
+        {
+            if (!alive) return kGhostGone;
+            if (player) return kGhostRefuse;
+            if (!onScreen) return kGhostDesim;
+            if (waitedS >= ceilingS) return kGhostGiveUp;
+            return kGhostWait;
+        }
+
+        // the urn's ghost alarm at page-in. EA's required-idle alarm (CreateAlarmRequiredIdle, set by ReturnToGraveCleanup) keeps
+        // running in vanilla while the urn is out: hours left at page-out minus hours out. > 0 = re-add the idle alarm for that
+        // long (never a spawn the same night), 0 = the daily spawn alarm (EA's CreateAlarmSpawnGhost), -1 = no alarm
+        public static double UrnAlarmAtIn(bool hadAlarm, double idleLeftAtOut, double hoursOut)
+        {
+            if (!hadAlarm) return -1;
+            if (idleLeftAtOut < 0) return 0;   // it was the daily spawn alarm
+            double left = idleLeftAtOut - hoursOut;
+            return left > 0 ? left : 0;
         }
 
         // A dead description in an urn is of known, non-player scope only when it has no household and no live Sim; any other

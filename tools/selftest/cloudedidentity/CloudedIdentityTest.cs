@@ -72,18 +72,36 @@ static class CloudedIdentityTest
         Check(col.Count == 0 && lost.Count == 1 && lost[0] == 0xB, "no same-class new id: lost, never paired across classes");
         List<CloudedIdentityCore.Ref> rr = new List<CloudedIdentityCore.Ref> { new CloudedIdentityCore.Ref("Career.mCareerLoc", 1, 0xB), new CloudedIdentityCore.Ref("Career.mCareerLoc", 2, 0xC), new CloudedIdentityCore.Ref("Career.mCareerLoc", 3, 0xB) };
         Check(CloudedIdentityCore.Remap(rr, 0xB, 0x9) == 2 && rr[0].Id == 0x9 && rr[2].Id == 0x9 && rr[1].Id == 0xC, "remap rewrites every ref of the old id only");
+        Check(CloudedIdentityCore.U64(unchecked((int)0x89ABCDEF), unchecked((int)0xF1234567)) == 0xF123456789ABCDEFUL, "native pair halves: bit 31 set on both, no sign spill");
+        Check(CloudedIdentityCore.U64(5, 0) == 5UL, "native pair halves: low only");
         Check(CloudedIdentityCore.RemapLine(0xB, 0x9, 2) == "identity: collision remap old=0x000000000000000B new=0x0000000000000009 holders=2", "remap log line");
 
         // §58.7 urnstones: inventory urns stay live, ghost out / claimed grave / travel / player description or haunting refuse
         string sk = CloudedIdentityCore.kUrnSkip;
-        Check(CloudedIdentityCore.UrnDecide(false, true, false, false, false, false, false) == null, "urn with an NPC dead Sim: released");
-        Check(CloudedIdentityCore.UrnDecide(true, true, true, false, true, false, false) == sk, "urn in a Sim or mausoleum inventory: skipped, never paged");
-        Check(CloudedIdentityCore.UrnDecide(false, true, true, false, false, false, false) != null, "ghost out: refused");
-        Check(CloudedIdentityCore.UrnDecide(false, false, false, true, false, false, false) != null, "grave claimed by a world-builder Sim: refused even when empty");
-        Check(CloudedIdentityCore.UrnDecide(false, true, false, false, true, false, false) != null, "player description: refused");
-        Check(CloudedIdentityCore.UrnDecide(false, true, false, false, false, true, false) != null, "travel: refused");
-        Check(CloudedIdentityCore.UrnDecide(false, true, false, false, false, false, true) != null, "haunts a player Sim: refused");
-        Check(CloudedIdentityCore.UrnDecide(false, false, false, false, false, false, false) == null, "empty urn: nothing to hold");
+        string gd = CloudedIdentityCore.kUrnGhostDesim;
+        Check(CloudedIdentityCore.UrnDecide(false, true, false, false, false, false, false, false, true) == null, "urn with an NPC dead Sim: released");
+        Check(CloudedIdentityCore.UrnDecide(true, true, true, false, true, false, false, false, true) == sk, "urn in a Sim or mausoleum inventory: skipped, never paged");
+        Check(CloudedIdentityCore.UrnDecide(false, true, true, false, false, false, false, false, true) == gd, "NPC ghost out: de-instantiate first");
+        Check(CloudedIdentityCore.UrnDecide(false, true, true, false, false, false, false, false, false) != null && CloudedIdentityCore.UrnDecide(false, true, true, false, false, false, false, false, false) != gd, "NPC ghost out, unloaddesim off: refused");
+        Check(CloudedIdentityCore.UrnDecide(false, true, true, false, false, false, false, true, true) != null && CloudedIdentityCore.UrnDecide(false, true, true, false, false, false, false, true, true) != gd, "playable ghost out: refused");
+        Check(CloudedIdentityCore.UrnDecide(false, true, true, false, true, false, false, false, true) != gd, "household ghost out: refused, never de-instantiated");
+        Check(CloudedIdentityCore.UrnDecide(false, true, true, false, false, false, true, false, true) != gd, "ghost haunting a household Sim: refused, never de-instantiated");
+        Check(CloudedIdentityCore.UrnDecide(false, false, false, true, false, false, false, false, true) != null, "grave claimed by a world-builder Sim: refused even when empty");
+        Check(CloudedIdentityCore.UrnDecide(false, true, false, false, true, false, false, false, true) != null, "player description: refused");
+        Check(CloudedIdentityCore.UrnDecide(false, true, false, false, false, true, false, false, true) != null, "travel: refused");
+        Check(CloudedIdentityCore.UrnDecide(false, true, false, false, false, false, true, false, true) != null, "haunts a player Sim: refused");
+        Check(CloudedIdentityCore.UrnDecide(false, false, false, false, false, false, false, false, true) == null, "empty urn: nothing to hold");
+        // ghost rule: de-instantiate only when off screen; a player ghost never; seen waits, then gives up at the ceiling
+        Check(CloudedIdentityCore.GhostStep(true, false, false, 0, 60) == CloudedIdentityCore.kGhostDesim, "ghost off screen: de-instantiate");
+        Check(CloudedIdentityCore.GhostStep(true, false, true, 5, 60) == CloudedIdentityCore.kGhostWait, "ghost on screen: wait (never pop in view)");
+        Check(CloudedIdentityCore.GhostStep(true, false, true, 60, 60) == CloudedIdentityCore.kGhostGiveUp, "ghost on screen past the ceiling: give up, lot stays");
+        Check(CloudedIdentityCore.GhostStep(true, true, false, 0, 60) == CloudedIdentityCore.kGhostRefuse, "player ghost: never de-instantiated, even off screen");
+        Check(CloudedIdentityCore.GhostStep(false, false, false, 0, 60) == CloudedIdentityCore.kGhostGone, "ghost gone: wait done");
+        // respawn: EA's required-idle alarm carries over the time out; never a spawn the same night
+        Check(CloudedIdentityCore.UrnAlarmAtIn(false, 10, 1) == -1, "no alarm at page-out: none at page-in");
+        Check(CloudedIdentityCore.UrnAlarmAtIn(true, -1, 1) == 0, "daily spawn alarm at page-out: spawn alarm at page-in");
+        Check(CloudedIdentityCore.UrnAlarmAtIn(true, 24, 2) == 22, "required idle 24 h, 2 h out: 22 h idle left");
+        Check(CloudedIdentityCore.UrnAlarmAtIn(true, 5, 30) == 0, "idle over while out: the daily spawn alarm");
         Check(!CloudedIdentityCore.DeadDescPlayer(true, true, false, false, true), "dead, homeless, no Sim: known non-player");
         Check(CloudedIdentityCore.DeadDescPlayer(false, true, false, false, false), "no active household: unknown = player");
         Check(CloudedIdentityCore.DeadDescPlayer(true, true, true, false, true), "dead but still in a household: the player check decides");
