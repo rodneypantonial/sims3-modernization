@@ -4269,7 +4269,7 @@ unknown-scope Sims see vanilla.
 | tomb room / apartment shell | 33 (Egypt 16, France 8, China 7, BP 2) | rule 15 / 16 | tombs `gaps/lots-special-1205`, apartments as a unit `gaps/holders-epB-1205` (§48 B2): neither builds a shell record (checked 12-05). **Built here, reader side only** (`kCloudedShellRecord`): the only `BuildableShells` readers outside the lot's own code that a household result depends on are the wish and challenge `SimAlreadyLivesInPenthouseCheckFunction` (both: lots with virtual residential slots, `[0].Tuning.kIsPenthouse`). The mark stores ext bit 8 (`kExtPenthouse`) when the lot passes that predicate; both readers are pre-hooked and page in only rows with the bit, then EA's body runs: exact. A future-world row (ext bits 8-30 = lever 3c cost) cannot carry it: such a lot stays pinned. Camera, map tags, `LotManager` active-lot switch read the active / household lot only (never born). Shell count / min level not stored (no reader needs them) | `kCloudedShellRecord` | V (readers, decompiled 1.67) |
 | `WeatherStone` spawn | create detector on BP | `TrySpawnWeatherStone` (live-mode entry, Seasons, no live stone) picks a random community lot (not a port) and places the stone with `FindGoodLocation` near it: a born lot answers with terrain only, so the spot differs, and the stone sits by a lot with no page-in | **built** (`CloudedWeatherStone.cs`): the static is hooked; when its guards pass and a candidate lot is out, EA's loop runs with each drawn lot paged in (only that lot) before its spot search: EA's draws (`GetRandomObjectFromList`), EA's constraints and 10 tries. No candidate out = EA's body. The loop is synchronous, so no save can fall in between (no save gate needed). Random-equal by Rodney's 12-05 call | `kCloudedWeatherStone` | V (code) |
 | `DigitalFishTank` / `ClothingPedestal` / `MinorPetBirdLarge` | BP 3, OL 1, AP 1 | H3 PIN: `DigitalFishTank.OnPostLoad` (each tank's `PostLoadFixup`: its own items), `ClothingPedestal.PostLoadFixup` (public per-object `OnLoadFixup`: its own outfits), `MinorPetBirdLarge.PostWorldInit` (`ResetFromFlying` per bird). No body reads another lot | RP: moved from the PIN to the RP list; `CbSmallReplay` runs the per-object bodies on the lot's objects at page-in (fish tank skipped in edit-in-game, `ResetException` swallowed as EA). Phone ring (`NotifyNearbyBirds`) queries birds near the phone = the household lot | `kCloudedSmallReplays` | V (code); I (the fixups are idempotent at page-in time) |
-| `TimePortal` | GPE8 1, OL 1 | H8: `PostWorldInit` per portal `UpdateState(State, fromFixUp)` and `IsBroken = false` when `HasTravelData`; the portal is also the travel-return arrival spot | **pin kept** (logged reason): the per-object part would replay, but `HasTravelData` is a world-start fact (gone by page-in) and the return arrival reads the portal before any page-in can run; needs a world-start page-in of the portal lot (next round) | - | V (code) |
+| `TimePortal` | GPE8 1, OL 1 | H8: `PostWorldInit` per portal `UpdateState(State, fromFixUp)` and `IsBroken = false` when `HasTravelData`; the portal is also the travel-return arrival spot | **pin kept** (logged reason): the per-object part would replay, but `HasTravelData` is a world-start fact (gone by page-in) and the return arrival reads the portal before any page-in can run; needs a world-start page-in of the portal lot (next round); superseded by §77 (`kCloudedTimePortal`) | - | V (code) |
 | `TreasureChestEP10` / `TraitChip` / `Wildflower` | not in the matrix any more | chest: §48 B1 built; chips and flowers hold no lot in the world files | none | - | - |
 
 Offline (`clouded-world-scan.ts --houseboats --lever3b --desim --apartments --ownables --reader-proxy --future-replays --spawners`):
@@ -4308,3 +4308,64 @@ runs EA's TravelComplete bodies on that lot's objects: `TreasureChest.ResetTreas
 static `OnTravelComplete`). Paged in before TravelComplete: the objects' startup subscribed them and EA rolls them itself. Log:
 `cloudedborn: tomb treasure replay lot=.. chests=N treasure=N spawn=N`. Rolls are EA's own draws, not vanilla's sequence
 (random-equal) [inferred, I-660-91]. Selftest cloudedcensus +2 checks, mutation `§59.7 treasure lift ignored`.
+
+## 77. Last held lots: time portals, PublicRoomMarker, Roaring Heights tomb marker (2026-12-05, lane-a-lastlots-1205, static + built, not run)
+
+Rule: docs/376 §11 ("clouded = away"). Targets: the 2 time-portal lots (GPE8_Future `0x6C110028E5F5AA30`, Oasis Landing base camp
+`0x37020058F6654360`), the 1 Bridgeport PublicRoomMarker lot (`0xF5900033BA9E8B40`) and the Roaring Heights tomb marker lot
+(`0x08F30059611DF820`, docs/375 G9). Switch `kCloudedTimePortal` (default off, needs `[Clouded] Born`).
+
+### 77.1 Time portal: readers and dependants [verified, decompiled 1.67]
+
+| who reads a world-file portal | when | under the rule |
+|---|---|---|
+| `TimePortal.PostWorldInit` (`:2093`) | world start, every loaded portal: `UpdateState(State, fromFixUp: true)`, `IsBroken = false` when `GameStates.HasTravelData` | dependant: replayed at page-in (77.2) |
+| `CauseEffectService.OnWorldChangeRequest` (`:471`) | each `CauseEffectEvent`: `RestartPortal` on every loaded portal | dependant: counted, one `RestartPortal` at page-in (77.2) |
+| `TravelUtil.PlaceSimsOnSafeSpots` (`:2005`), `ArriveHomeBehaviorInVacationWorld.PushArriveHomeInteraction` | travel arrival: the household's vacation home portal is the spawn spot (`ShouldArriveByTimePortal(lotHome)`) | planned household target: paged in (77.2) |
+| `MapTagManager` (`:390`) | household map tags for all portals | reader: not there; the page-in's `OnStartup` adds the tag |
+| `TimePortalExists`, `SocialComponent` (`:1657`), `ReturnHomeBehaviorInHomeWorld` (`:114`), `TimeTravelerSituation` | the household's home lot or a portal object by guid in the home world (portals there are save data, never world-file rows) | not born (rules 3-5) |
+
+The old "pin kept" note (§63 table) said the arrival reads the portal before any page-in can run. Checked: the arrival runs
+`ProcessDeedsAndMoveInHousehold` -> `ChooseHomeLot` (the future base camp `LotManager.GetBaseCampLotFuture`, or an owned vacation
+home) -> `Lot.MoveIn`, whose pre-hook (`CbLotHook.MoveInHook`) already pages the lot in, and only then `PlaceSimsOnSafeSpots` reads
+the portal. The gap is a page-in that has to settle (`SettleWait`, a frame of lag): `MoveIn` returns with the lot still out.
+
+### 77.2 Built (`CloudedTimePortal.cs`)
+
+- Mark: `TimePortal` moved from H3 PIN to RP; `CloudedCore.PinLifted("TimePortal")` = `TimePortalLift` (set from the switch at the mark).
+- Page-in of a born row (`CbWorldStartReplay` step `time portal`, re-cloud rows skipped): EA's per-portal body when EA's own
+  `PostWorldInit` already ran this world (hook keeps EA's `HasTravelData` value of that call; before it, EA's call covers the lot),
+  then `RestartPortal` once when `OnWorldChangeRequest` restarted portals this world (hook counts `CauseEffectEvent` calls). Log
+  `cloudedborn: time portal replay lot=.. portals=N init=.. travel=.. restart=.. changes=N` (first 20).
+- Travel arrival: hook on `TravelUtil.ProcessDeedsAndMoveInHousehold`: after EA's move-in, while the household's new home is still
+  out, sleep a frame and page it in again (EA's `ChooseHomeLot` sleeps in the same call), stop on a counted failure, ceiling 600
+  frames; log `cloudedborn: travel arrival lot=.. frames=N paged|still out`. Still out = EA's own no-portal spawn (fade in).
+- Household: the home and owned lots never born (rules 3-5); the arrival lot is the plan and is paged in; nothing household-side
+  is skipped or faked. Time stands still on the out lot: the portal's state alarms start at page-in (§11.1.3).
+- Selftest cloudedcensus +3 checks, mutations `§77 time portal lifted without the switch`, `§77 time portal init replayed before EA ran` (71/71 killed).
+- Ledger: I-660-92 (one `RestartPortal` equals several), I-660-93 (arrival page-in settles inside the ceiling).
+
+### 77.3 Bridgeport PublicRoomMarker lot: offline-only gap
+
+`Lot.UpdateVirtualResidentialSlots` (`Lot.cs:5303`) sets `HasVirtualResidentialSlots` for a residential lot with a `PublicRoomMarker`,
+so the live mark's `LotFacts.ApartmentUnit` is yes and §48 B2 (de-sim stub + `AptUnitLifted`) already lifts PublicRoomMarker and
+TombRoomMarker on it [verified]. The scan only called a lot "apartment" for `kEP9_Apartment`, BuildableShell or ElevatorInterior;
+`aptByMarker` adds residential + PublicRoomMarker. Offline with every lever: the lot is born (was "PublicRoomMarker" held).
+Live check: queue job `bp-publicroom-lastlots-1205` requires `apartment-replay lot=0xF5900033BA9E8B40`.
+
+### 77.4 Roaring Heights tomb marker lot: already lifted
+
+`0x08F30059611DF820` (community, `kHangout`, 894 objects) holds `TombRoomMarker` + `BikeRack` only [verified, scan of the store world
+with DCCache-less product classes]. `kCloudedTombs` lifts the marker (tomb-only lot, no virtual slots), `kCloudedTombKeys` /
+`kCloudedTombTreasure` lift its holds, `kCloudedOwnables` the rack. With every lever the scan's next rule is "purchasable not known for
+kHangout" (docs/375 G3), an offline gap only: live the mark reads `RealEstateData.IsPurchasableType` (EA's `RealEstate` XML), and
+either answer frees the lot (not purchasable: no rule; purchasable: lever 1). Nothing built; the store census queue
+(`world-census-store-1205`, Roaring Heights job) is the live check.
+
+### 77.5 Offline result
+
+`clouded-world-scan.ts --atlas --houseboats --world-types --lever3b --desim --apartments --ownables --tombs --festivals --reader-proxy
+--future-replays --spawners --small-replays --time-portal` over Bridgeport, Oasis Landing, GPE8_Future: all three target lots born
+(OL base camp via the reader-proxy column, its role giver). Queue `tools/harness/queues/lane-a-lastlots-1205.json` (2 jobs, correctness
+only, not armed). Open: no repro travels into Oasis Landing through a portal with born lots, so the arrival wait (77.2) has no live
+job yet.

@@ -31,7 +31,7 @@ export const FAMILY: Record<string, [string, string, string]> = {
   BuildableShell: ['pin class BuildableShell', 'H7', 'native per-object keep (rh-roleskip; docs/370 §50: Lot.BuildableShells read world-wide)'],
   ObjectSpawner: ['ObjectSpawner (vacation pre-spawn)', 'H6', 'kCloudedSpawners (docs/370 §63): spawners kept loaded, lot born'],
   TubeElevator: ['pin class TubeElevator', 'H3', 'kCloudedFutureReplays (docs/370 §63): replayed at page-in'],
-  HoloGraphicPlantObject: ['pin class HoloGraphicPlantObject', 'H3', 'kCloudedFutureReplays (docs/370 §63): replayed at page-in'], 'cause-effect spawner': ['cause-effect spawner (future worlds)', 'H6', NONE], 'time statue': ['time statue (future worlds)', 'H8', NONE], TimePortal: ['time portal', 'H8', NONE],
+  HoloGraphicPlantObject: ['pin class HoloGraphicPlantObject', 'H3', 'kCloudedFutureReplays (docs/370 §63): replayed at page-in'], 'cause-effect spawner': ['cause-effect spawner (future worlds)', 'H6', NONE], 'time statue': ['time statue (future worlds)', 'H8', NONE], TimePortal: ['time portal', 'H8', 'kCloudedTimePortal (docs/370 §77): replayed at page-in, arrival waits for the home lot'],
   TombRoomMarker: ['tomb room / apartment shell (rule 15)', 'H8', NONE],
   'tomb room or apartment shell': ['tomb room / apartment shell (rule 15)', 'H8', NONE],
   'no objects': ['empty lot (nothing to cloud)', '-', 'not a holder (nothing to load or unload)'],

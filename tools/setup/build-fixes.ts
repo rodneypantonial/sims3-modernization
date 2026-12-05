@@ -298,6 +298,7 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kCloudedWeatherStone value="False" />
     <kCloudedShellRecord value="False" />
     <kCloudedSmallReplays value="False" />
+    <kCloudedTimePortal value="False" />
     <kCloudedSpawnerCatchUp value="False" />
     <kCloudedDesimStub value="False" />
     <kCloudedHouseboats value="False" />

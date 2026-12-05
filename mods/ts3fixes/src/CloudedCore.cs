@@ -114,10 +114,11 @@ namespace Ts3Fixes
             // reads owner validity at world start, page-in can only read it now) and Wildflower (winter ends loaded flowers'
             // lifespan; a winter that fires while the lot is paged out never reaches its objects).
             // §63: ClothingPedestal, DigitalFishTank, MinorPetBirdLarge moved to RP (per-object fixups, CbSmallReplay; pin without
-            // kCloudedSmallReplays through PinLifted). TimePortal stays: its arrival reader is the travel return spot (§63).
+            // kCloudedSmallReplays through PinLifted). docs/370 §77: TimePortal moved to RP (CbTimePortalReplay; pin without kCloudedTimePortal).
             H3(kRulePin, "BotShopRegister", "ElevatorInterior", "FishTank",
                 "KeystonePanel", "Scrap", "SeasonalLotMarker",
-                "TimePortal", "TraitChip", "TreasureSpawnPoint", "Urnstone", "Wildflower");
+                "TraitChip", "TreasureSpawnPoint", "Urnstone", "Wildflower");
+            H3(kRuleRp, "TimePortal");
             // docs/370 §63 [verified]: TubeElevator.PostWorldInit (shaft geometry + portals per lot) and HoloGraphicPlantObject.PostLoadFixup
             // (destroy a plant with no parent) act on the lot's own objects; CbFutureReplay runs them at page-in. Lifted only with
             // kCloudedFutureReplays (FutureReplaysLift), else they pin as before.
@@ -171,6 +172,7 @@ namespace Ts3Fixes
                 case "Vehicle": case "BikeRack": case "Crib": return OwnablesLift;   // §50: replayed by CbOwnablesReplay
                 case "TubeElevator": case "HoloGraphicPlantObject": return FutureReplaysLift;   // §63: replayed by CbFutureReplay
                 case "DigitalFishTank": case "ClothingPedestal": case "MinorPetBirdLarge": return SmallReplaysLift;   // §63: replayed by CbSmallReplay
+                case "TimePortal": return TimePortalLift;   // §77: replayed by CbTimePortalReplay
                 default: return false;
             }
         }
@@ -237,6 +239,11 @@ namespace Ts3Fixes
         // docs/370 §63 (kCloudedSmallReplays, default off): DigitalFishTank / ClothingPedestal / MinorPetBirdLarge world-start fixups
         // are per object (own items, own outfits, own flight state); CbSmallReplay runs them at page-in. Off: they pin as before.
         public static bool SmallReplaysLift;
+        // docs/370 §77 (kCloudedTimePortal, default off): set by cloudedborn's mark. Off: TimePortal pins as before.
+        public static bool TimePortalLift;
+        // §77: EA's per-portal PostWorldInit body is replayed at page-in only after EA's own call ran this world (initTravel = its
+        // HasTravelData, -1 = not run yet: EA's call still comes and covers the paged lot)
+        public static bool TimePortalInitDue(int initTravel) { return initTravel >= 0; }
         // docs/370 §63 (kCloudedHorseJump, default off): a born lot's content comes from the world file and never had EA's new-game
         // HorseJump link, whatever this load is; a page-in that is not a re-cloud (kFlagPaged) links them. Off: new game only (§60).
         public static bool WorldStartLinkDue(bool switchOn, bool newGame, uint rowFlags) { return newGame || (switchOn && (rowFlags & kFlagPaged) == 0); }

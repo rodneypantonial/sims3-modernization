@@ -95,6 +95,12 @@ static class CloudedCensusTest
         CloudedCore.SmallReplaysLift = true;
         Check(CloudedCore.PinLifted("DigitalFishTank", true, true) && CloudedCore.PinLifted("ClothingPedestal", true, true) && CloudedCore.PinLifted("MinorPetBirdLarge", true, true) && !CloudedCore.PinLifted("TimePortal", true, true), "small replays on: three lifted, time portal not");
         CloudedCore.SmallReplaysLift = false;
+        // §77 kCloudedTimePortal: the portal is RP, lifted only with the switch; the page-in replays EA's init only after EA's call ran
+        Check(C(new[] { EA("TimePortal") }).Pins && C(new[] { EA("TimePortal") }).Rule == CloudedCore.kRuleRp && !CloudedCore.PinLifted("TimePortal", true, true), "time portal off: RP, pins");
+        CloudedCore.TimePortalLift = true;
+        Check(!C(new[] { EA("TimePortal") }).Pins && CloudedCore.PinLifted("TimePortal", true, true) && !CloudedCore.PinLifted("DigitalFishTank", true, true), "time portal on: lifted, fish tank not");
+        CloudedCore.TimePortalLift = false;
+        Check(!CloudedCore.TimePortalInitDue(-1) && CloudedCore.TimePortalInitDue(0) && CloudedCore.TimePortalInitDue(1), "time portal init replay only after EA's PostWorldInit ran");
         Check(CloudedCore.ShellExtFits(0) && !CloudedCore.ShellExtFits(0x10) && CloudedCore.ShellPenthouse(CloudedCore.kExtPenthouse) && !CloudedCore.ShellPenthouse(CloudedCore.kExtPenthouse | 0x10) && !CloudedCore.ShellPenthouse(~0u) && !CloudedCore.ShellPenthouse(0), "shell record: bit 8 only on rows without the lever 3c record");
         Check(CloudedCore.WorldStartLinkDue(false, true, 0) && !CloudedCore.WorldStartLinkDue(false, false, 0), "horse jump off: new game only");
         Check(CloudedCore.WorldStartLinkDue(true, false, 0) && !CloudedCore.WorldStartLinkDue(true, false, CloudedCore.kFlagPaged), "horse jump on: born row linked on a save load, re-cloud row not");

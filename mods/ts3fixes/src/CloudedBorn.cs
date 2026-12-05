@@ -163,6 +163,7 @@ namespace Ts3Fixes
             Patch(typeof(InWorldSubState), "PlaceRequiredEPVenues", typeof(CbEpVenueHook), "RequiredHook", "RequiredOrig");
             Patch(typeof(InWorldSubState), "PlaceLotWizardCheck", typeof(CbEpVenueHook), "WizardHook", "WizardOrig");
             ApplyCloudedTomb();        // docs/370 §60 B2
+            ApplyCloudedTimePortal();  // docs/370 §77, inert while kCloudedTimePortal is off (counts only)
             ApplyCloudedAdvKeys();     // docs/370 §70.4 (CloudedSpecial.cs): pre-hooks on EA's AdventureKeys readers, inert without kExtAdvKeys rows
             ApplyCloudedWeatherStone();   // docs/370 §63
             ApplyCloudedShell();          // docs/370 §63
@@ -238,7 +239,7 @@ namespace Ts3Fixes
         static void CbWorldQuit(object sender, EventArgs e)
         {
             sCbEpoch++; sCbHold = false; sCbFreezeChecks = false; sCbWbData = -1; sCbMarkPending = false; UdReset(); RhReset();
-            RcWorldQuit(); ScReset(); sSpRecs.Clear(); BuReset(); BsReset();
+            RcWorldQuit(); ScReset(); sSpRecs.Clear(); BuReset(); BsReset(); TpWorldQuit();
             if (!CbLive()) return;
             CdQuit();
             CiResWorld(false);   // docs/370 §65.8
@@ -275,6 +276,7 @@ namespace Ts3Fixes
             CbSpecialMarkStart();
             CloudedCore.FutureReplaysLift = CbFutureReplaysOn();   // docs/370 §63
             CloudedCore.SmallReplaysLift = ShortcutOn("cloudedborn") && Instantiator.kCloudedSmallReplays;   // docs/370 §63
+            CloudedCore.TimePortalLift = TpOn();   // docs/370 §77 (CloudedTimePortal.cs)
             if (CloudedCore.OwnablesLift) CldVehPicksFill(sims);
             string rl = "cloudedborn: mark replays world-builder data " + (wbKnown ? (sCbWbData == 1 ? "yes" : "none in world") : "unknown (pin kept)") + ", spawner " + (spawnerQuiet ? "quiet" : "pin kept");
             ShortcutLog(rl);
