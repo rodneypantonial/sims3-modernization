@@ -9,6 +9,7 @@
 //        [--desim]   (kCloudedDesimStub: NPC homes no longer refused for their household, §42)
 //        [--apartments]   (needs --desim: apartment lots lose rule 16 and the apartment pins, docs/370 §48)
 //        [--ownables]   (kCloudedOwnables: Vehicle / BikeRack / Crib replayed at page-in, docs/370 §50)
+//        [--tombs] [--festivals]   (kCloudedTombs / kCloudedFestivals: tomb and festival pins lifted, docs/370 §59)
 //        [--reader-proxy]   (kCloudedReaderProxy: served reader pins no longer hold the lot, docs/370 §52)
 //        [--calib-rules]   (pin rules of the build that recorded the marks fixture: EP-B statics still pins; for the calibration csv)
 //   node tools/clouded-world-scan.ts --self-check        synthetic fixtures, no game data
@@ -234,8 +235,13 @@ const dropApt = (kind: string, pins: string[]) => aptLifted(kind) ? pins.filter(
 // (StereoCommunity, BuffetTable, PoolBar, BarProfessional, VelvetRopes, TreasureChestEP10 were still pins), so the scan can be checked against those marks
 export const CALIB = { on: false };
 export const EPB_PINS = ['StereoCommunity', 'BuffetTable', 'PoolBar', 'BarProfessional', 'VelvetRopes', 'TreasureChestEP10'];
+// --tombs / --festivals (kCloudedTombs / kCloudedFestivals, docs/370 §59): CloudedCore.SpecialLifted; tombs also lift rule 16 on a lot
+// that is not an apartment (CloudedCore.TombRuleLifted)
+export const SP = { tombs: false, festivals: false };
+export const specialLifted = (key: string) => (SP.tombs && ['TombRoomMarker', 'KeystonePanel', 'TreasureSpawnPoint'].includes(key)) || (SP.festivals && key === 'SeasonalLotMarker');
 export function pinLifted(key: string, wbKnown: boolean, spawnerQuiet: boolean) {
   if (CALIB.on && EPB_PINS.includes(key)) return false;
+  if (specialLifted(key)) return true;
   if (HB.on && (key === 'Houseboat' || key === 'Gangway')) return true;
   if (OWN.on && OWNABLES.includes(key)) return true;
   return key === 'world builder data' ? wbKnown : ['Counter', 'Bed', 'TV', 'ParkingSpace', 'MooringPost', 'Mailbox', 'IPartOfCookingProcess', 'IDataDrivenObject', 'IArtPedestal',
@@ -287,7 +293,7 @@ export function hookPinOf(h: Hierarchy, t: HookTables, cls: string, wbKnown: boo
   if (ifs.has('IRoleGiver')) m.push(['PIN', 'role giver']);
   for (const c of ch) if (!GAMEPLAY.has(c.asm) && (c.h3 || c.h5 || c.h4)) m.push(['PIN', 'unknown scope ' + nm(c)]);
   for (const c of ch) { if (!GAMEPLAY.has(c.asm)) continue; const r = t.h3.get(nm(c)); if (r) m.push([r, nm(c)]); if (t.h7.has(nm(c))) m.push(['PIN', nm(c)]); }
-  for (const [r, k] of m) if (r === 'PIN' || (r === 'RP' && !pinLifted(k, wbKnown, spawnerQuiet))) return k;
+  for (const [r, k] of m) if ((r === 'PIN' && !specialLifted(k)) || (r === 'RP' && !pinLifted(k, wbKnown, spawnerQuiet))) return k;
   return null;   // REC / ENSURE / WHOLE / WF never pin
 }
 
@@ -386,7 +392,7 @@ export function scanWorld(file: string, product: Map<bigint, string>, h: Hierarc
       return all === null ? 'object list not decoded' : !lt ? 'lot type not decoded' : occ === null ? 'occupancy unknown'
         : occ && !desim ? 'household lives here' : hbLot && !HB.on ? 'houseboat lot' : future && !worldTypes ? 'future world' : future && lt.type === 0 && !lever3b ? 'future world: descendant home pick' : lt.type === 1 && PURCHASABLE.has(venue) && !(venues && venueRuleLifted(venue)) ? 'purchasable venue type'
         : !venues && lt.type === 1 && venue === 'kCommercialUndefined' ? 'untagged venue type' // §43.4; venues on: B3 stores the counted type (docs/370 §60), live equality checked at the mark
-        : (venue === 'kEP9_Apartment' || has('TombRoomMarker')) && !aptLifted(kind) ? 'tomb room or apartment shell' : pins.length ? 'pins: ' + pins.join(',')
+        : (venue === 'kEP9_Apartment' || has('TombRoomMarker')) && !aptLifted(kind) && !(SP.tombs && venue !== 'kEP9_Apartment' && kind !== 'apartment') ? 'tomb room or apartment shell' : pins.length ? 'pins: ' + pins.join(',')
         : !cls.length ? 'no objects' : venues && venueRuleLifted(venue) ? '' : lt.type === 1 && lt.sub < 0 ? 'community: venue type not in this record version'
         : lt.type === 1 && !NOT_PURCHASABLE.has(venue) ? 'community: purchasable not known for ' + venue : '';
     };
@@ -560,6 +566,10 @@ export function selfCheck() {
   assert.deepEqual(proxyPins(['rabbit hole', 'Scrap']), ['rabbit hole', 'Scrap']); RP.on = true;
   assert.deepEqual(proxyPins(['rabbit hole', 'role giver', 'resident vehicle', 'BuildableShell', 'Scrap', 'urnstone']), ['BuildableShell', 'Scrap', 'urnstone']); RP.on = false;
   assert.equal(pinLifted('StereoCommunity', true, true), true); CALIB.on = true; assert.equal(pinLifted('StereoCommunity', true, true), false); assert.equal(pinLifted('TV', true, true), true); CALIB.on = false;
+  // --tombs / --festivals: each lifts only its own keys, only with its flag (§59)
+  assert.equal(pinLifted('TombRoomMarker', true, true), false); assert.equal(specialLifted('SeasonalLotMarker'), false); SP.tombs = true;
+  assert.equal(pinLifted('KeystonePanel', true, true), true); assert.equal(specialLifted('SeasonalLotMarker'), false); SP.tombs = false; SP.festivals = true;
+  assert.equal(specialLifted('SeasonalLotMarker'), true); assert.equal(specialLifted('TreasureSpawnPoint'), false); SP.festivals = false;
   assert.equal(pinLifted('Crib', true, true), false); OWN.on = true;
   assert.equal(pinLifted('Crib', true, true), true); assert.equal(pinLifted('Vehicle', true, true), true); assert.equal(pinLifted('BuildableShell', true, true), false); OWN.on = false;
   const hk = new Hierarchy(), hadd = (src: string) => hk.add(parseClassFile(src, 'Sims3GameplayObjects')!);
@@ -620,9 +630,9 @@ export function calibrate(rows: LotRow[], logs: string[], outFile?: string) {
 // ---- main ---------------------------------------------------------------------------------------------------------
 if (import.meta.main) {
   const { values: a } = parseArgs({ options: { 'self-check': { type: 'boolean' }, game: { type: 'string' }, decomp: { type: 'string' }, seen: { type: 'string' },
-    out: { type: 'string' }, houseboats: { type: 'boolean' }, worlds: { type: 'string' }, atlas: { type: 'string' }, logs: { type: 'string' }, 'cal-out': { type: 'string' }, 'hooks-out': { type: 'string' }, 'disagree-out': { type: 'string' }, ownables: { type: 'boolean' }, 'world-types': { type: 'boolean' }, lever3b: { type: 'boolean' }, desim: { type: 'boolean' }, apartments: { type: 'boolean' }, 'reader-proxy': { type: 'boolean' }, 'calib-rules': { type: 'boolean' } } });
+    out: { type: 'string' }, houseboats: { type: 'boolean' }, worlds: { type: 'string' }, atlas: { type: 'string' }, logs: { type: 'string' }, 'cal-out': { type: 'string' }, 'hooks-out': { type: 'string' }, 'disagree-out': { type: 'string' }, ownables: { type: 'boolean' }, 'world-types': { type: 'boolean' }, lever3b: { type: 'boolean' }, desim: { type: 'boolean' }, apartments: { type: 'boolean' }, 'reader-proxy': { type: 'boolean' }, tombs: { type: 'boolean' }, festivals: { type: 'boolean' }, 'calib-rules': { type: 'boolean' } } });
   if (a['self-check']) { selfCheck(); process.exit(0); }
-  CALIB.on = !!a['calib-rules']; HB.on = !!a.houseboats; OWN.on = !!a.ownables; RP.on = !!a['reader-proxy']; DS.desim = !!a.desim; DS.apt = !!a.apartments;
+  CALIB.on = !!a['calib-rules']; HB.on = !!a.houseboats; OWN.on = !!a.ownables; SP.tombs = !!a.tombs; SP.festivals = !!a.festivals; RP.on = !!a['reader-proxy']; DS.desim = !!a.desim; DS.apt = !!a.apartments;
   if (DS.apt && !DS.desim) throw new Error('--apartments needs --desim');
   const game = a.game ?? 'C:/Program Files (x86)/Steam/steamapps/common/The Sims 3';
   const decomp = a.decomp ?? join(ROOT, 'game-copy/decompiled');

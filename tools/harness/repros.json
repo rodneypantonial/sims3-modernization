@@ -198300,6 +198300,1348 @@
     }
   },
   {
+    "id": "clouded-special-ip",
+    "bug": "docs/370 sec. 59: dive lot + beach lot born with kCloudedDiveSites / kCloudedBeaches on (IslaParadiso.world), a household Sim visits a beach and swims out, save + reload + round trip",
+    "fix": "ts3fixes CloudedSpecial.cs (cloudedborn special due / page-in) on CloudedBorn.cs",
+    "save": "menu",
+    "note": "NOT RUN (2026-12-05). clouded-born-ip + special steps. Game 1 = first visit (mark), game 2 = born. With both switches ON a born dive / beach lot stays out until a Sim goes there (no 'special due' line unless a lifeguard exists), so the destination page-in is the evidence. scuba_dive (docs/370 sec. 59.6) takes the household Sim to the first dive lot and into EA's own scuba dive; the beach visit and the swim-out stay optional forced steps; the round trip is the equality gate (pending lots are the ones the switches keep out).",
+    "expect": "mark written after game 1; left>0 after game 2; a destination page-in or special-due line for a dive / beach lot; roundtrip differs 0; no throw",
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330
+        },
+        "note": "accept Mod Scripts Found at the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 1800,
+          "accept_all": true,
+          "all_seconds": 1800
+        },
+        "note": "the autopilot accepts new-game dialogs"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "IslaParadiso.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 1 (first visit): every lot loads, cloudedborn writes the skip list (mark)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "after the mark",
+        "mustMatch": "cloudedborn: status left 0 marks [1-9]"
+      },
+      {
+        "cmd": "main_menu",
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600
+        },
+        "note": "quit to the main menu"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "IslaParadiso.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 1 (first visit): every lot loads, cloudedborn writes the skip list (mark)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "born lots right after load",
+        "mustMatch": "cloudedborn: status left [1-9]"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 45,
+        "note": "fill starts from slack; dive / beach lots stay out (switches on)"
+      },
+      {
+        "cmd": "scuba_dive",
+        "args": {},
+        "waitS": 5,
+        "until": {
+          "cmd": "scuba_state",
+          "all": [
+            {
+              "path": "at_dive_lot",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 300,
+          "hollow": "the household Sim never reached a dive lot with a scuba buoy in 300 s (scuba_state names its lot): GoTo a dive lot did not work, see docs/370 sec. 59.6"
+        },
+        "note": "household Sim goes to the first dive lot (player-directed GoTo): destination page-in of a born dive lot, so its scuba buoy exists (scuba_dive phase visit)"
+      },
+      {
+        "cmd": "scuba_dive",
+        "args": {},
+        "waitS": 5,
+        "until": {
+          "cmd": "scuba_state",
+          "all": [
+            {
+              "path": "seen",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300,
+          "hollow": "no Scuba interaction ran in 300 s (scuba_state current / interaction name what the Sim did)"
+        },
+        "note": "the household Sim scuba-dives at the dive site through EA's own ScubaBuoy ProxyScubaDiveHere interaction (scuba_dive phase queued); seen = it ran"
+      },
+      {
+        "cmd": "scuba_state",
+        "args": {},
+        "soft": true,
+        "note": "where the Sim is after the dive (log only)"
+      },
+      {
+        "soft": true,
+        "cmd": "sim_visit_lot",
+        "args": {
+          "sim": "active",
+          "lot": "Sparkling Sands Beach",
+          "how": "goto",
+          "autonomous": false
+        },
+        "waitS": 90,
+        "note": "household Sim walks to the beach lot (player-directed): destination page-in of a born beach lot; soft: the lot may not be born or named differently"
+      },
+      {
+        "soft": true,
+        "cmd": "go_here",
+        "args": {
+          "to": "ocean"
+        },
+        "waitS": 60,
+        "note": "the household Sim swims out (no cmd reaches a dive lot by type; scuba needs the dive area, so this is the closest forced swim)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "soft": true,
+        "note": "born count after the visits (dive lots still out, the visited beach in)"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "CloudedSp-ip"
+        },
+        "waitS": 60,
+        "note": "save with born lots (dive/beach, switches on) still out: they go to the manifest sidecar, never into the .sims3"
+      },
+      {
+        "cmd": "main_menu",
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600
+        },
+        "note": "quit to the main menu"
+      },
+      {
+        "cmd": "load_save",
+        "args": {
+          "file": "CloudedSp-ip.sims3"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": true
+            },
+            {
+              "path": "sub_state",
+              "equals": "LiveModeState"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 600
+        },
+        "note": "reload: manifest read, born lots stay out or fill"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 5
+      },
+      {
+        "soft": true,
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornLeft"
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornLeft"
+          },
+          "all": [
+            {
+              "path": "",
+              "equals": 0
+            }
+          ],
+          "everyS": 20,
+          "maxS": 300
+        },
+        "note": "the fill runs from slack (bare int answer: path \"\")"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "soft": true,
+        "note": "after the reload"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "roundtrip"
+          ]
+        },
+        "soft": true,
+        "note": "save round trip gate: every paged-in skip-listed lot holds its vanilla first-visit content again; pending lots (dive/beach kept out by their switches) are not compared",
+        "mustMatch": "cloudedborn: roundtrip listed [1-9][0-9]* equal [1-9][0-9]* differs 0 pending \\d+"
+      }
+    ],
+    "regexCases": {
+      "cloudedborn: roundtrip listed [1-9][0-9]* equal [1-9][0-9]* differs 0 pending \\d+": {
+        "match": [
+          "cloudedborn: roundtrip listed 31 equal 31 differs 0 pending 0",
+          "cloudedborn: roundtrip listed 31 equal 29 differs 0 pending 2"
+        ],
+        "noMatch": [
+          "cloudedborn: roundtrip listed 0 equal 0 differs 0 pending 0",
+          "cloudedborn: roundtrip listed 31 equal 30 differs 1 pending 0 [x]"
+        ]
+      }
+    }
+  },
+  {
+    "id": "clouded-special-egypt",
+    "bug": "docs/370 sec. 59.1/59.4/59.5: Egypt tomb lots born with kCloudedTombs + kCloudedTombKeys (adventure keys exact, treasure roll pin logged), tomb explored after the page-in, save + reload + round trip",
+    "fix": "ts3fixes CloudedSpecial.cs (adventure keys mark / seed / replay, special due advkey) on CloudedBorn.cs",
+    "save": "menu",
+    "note": "NOT RUN (2026-12-05). Two home games on Sunset Valley.world: game 1 travels to Egypt (first visit of Al Simhara.world: the mark writes the skip list and the adventure keys 't' lines), game 2 travels again so Egypt is born. Tomb steps copy ep-wa-tomb (Sarcophagus LookInside is the load-bearing one: it needs the tomb lot paged in and its objects equal). opp_accept (docs/370 sec. 59.6) makes the selected household Sim accept an Egypt adventure, so the 7 key readers run: keys-ready=yes is required. The first-visit mark of Egypt is read back with markworld / markforce. The vacation first-visit mark is read back by markworld (marked=yes) and a mark-world line for Egypt.",
+    "expect": "Egypt marked in game 1 (adventure keys marked, treasure roll pin), Egypt born in game 2 (keys from list, special due advkey, adventure keys replay records>0 miss=0 srcmiss=0), tomb LookInside works, roundtrip differs 0",
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330
+        },
+        "note": "accept Mod Scripts Found at the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 1800,
+          "accept_all": true,
+          "all_seconds": 1800
+        },
+        "note": "the autopilot accepts new-game dialogs"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Sunset Valley.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 1 (first visit): every lot loads, cloudedborn writes the skip list (mark)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 20,
+        "note": "home world settles"
+      },
+      {
+        "timeoutS": 300,
+        "cmd": "travel_vacation",
+        "args": {
+          "world": "egypt",
+          "days": 5
+        },
+        "waitS": 5,
+        "until": {
+          "timeoutS": 300,
+          "cmd": "travel_state",
+          "all": [
+            {
+              "path": "on_vacation",
+              "equals": true
+            },
+            {
+              "path": "in_travel",
+              "equals": false
+            },
+            {
+              "path": "household"
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "game 1: first visit of Egypt from a .world file: every lot loads, cloudedborn writes the skip list (mark) and the adventure keys"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 30,
+        "note": "in Egypt: mark pending until EA's world start is done"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "markworld"
+          ]
+        },
+        "soft": true,
+        "waitS": 2,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "markworld"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "markworld world=Egypt marked=yes"
+            }
+          ],
+          "everyS": 10,
+          "maxS": 90
+        },
+        "note": "wait for the first-visit mark of the vacation world (it runs at the end of EA's world start, as at a new game)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "markforce"
+          ]
+        },
+        "mustMatch": "cloudedborn: markworld world=Egypt marked=yes",
+        "note": "the vacation first-visit mark must have run: markforce runs the same mark only when the load asked for it and EA's hook never fired it (the line says forced=yes then; the mark-world log line still is required)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "after the mark: Egypt has no born lots in game 1",
+        "mustMatch": "cloudedborn: status left 0 marks [1-9]"
+      },
+      {
+        "cmd": "main_menu",
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600
+        },
+        "note": "quit to the main menu"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Sunset Valley.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 1 (first visit): every lot loads, cloudedborn writes the skip list (mark)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 20,
+        "note": "home world settles (born home lots fill)"
+      },
+      {
+        "timeoutS": 300,
+        "cmd": "travel_vacation",
+        "args": {
+          "world": "egypt",
+          "days": 5
+        },
+        "waitS": 5,
+        "until": {
+          "timeoutS": 300,
+          "cmd": "travel_state",
+          "all": [
+            {
+              "path": "on_vacation",
+              "equals": true
+            },
+            {
+              "path": "in_travel",
+              "equals": false
+            },
+            {
+              "path": "household"
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "game 2: Egypt from the skip list: tomb lots and adventure-key lots born"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "born lots right after the arrival",
+        "mustMatch": "cloudedborn: status left [1-9]"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 45,
+        "note": "first fill pass: kind=advkey lots are due at once, the replay seeds the keys a few passes later"
+      },
+      {
+        "soft": true,
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornLeft"
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornLeft"
+          },
+          "all": [
+            {
+              "path": "",
+              "equals": 0
+            }
+          ],
+          "everyS": 20,
+          "maxS": 900
+        },
+        "note": "the fill runs from slack (bare int answer: path \"\")"
+      },
+      {
+        "cmd": "opp_accept",
+        "args": {},
+        "waitS": 3,
+        "until": {
+          "cmd": "opp_state",
+          "all": [
+            {
+              "path": "phase",
+              "equals": "accepted"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 120,
+          "hollow": "the household Sim never accepted an Egypt adventure in 120 s (opp_state names the phase and error)"
+        },
+        "note": "the selected household Sim accepts an available Egypt adventure through EA's opportunity manager (AddOpportunityNow): the pre / post acceptance setup reads the AdventureKeys, so the born tomb lots page in (keys-ready=yes); opp_state reports its id"
+      },
+      {
+        "cmd": "opp_state",
+        "args": {},
+        "note": "opportunity id and phase (log only)"
+      },
+      {
+        "cmd": "opp_accept",
+        "args": {},
+        "soft": true,
+        "waitS": 3,
+        "until": {
+          "cmd": "opp_state",
+          "all": [
+            {
+              "path": "phase",
+              "equals": "accepted"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 60
+        },
+        "note": "a second adventure (soft): more readers, other tomb lots"
+      },
+      {
+        "cmd": "opp_state",
+        "args": {},
+        "soft": true,
+        "note": "second opportunity (log only)"
+      },
+      {
+        "cmd": "pick_sims",
+        "args": {
+          "count": 6,
+          "age": "youngadult,adult,elder"
+        },
+        "waitS": 1,
+        "note": "six local or tourist NPCs (never the travelling household)"
+      },
+      {
+        "cmd": "setup_sims",
+        "args": {
+          "sims": [
+            "active"
+          ],
+          "near": "@type:Sarcophagus"
+        },
+        "waitS": 5,
+        "optional": true,
+        "note": "the active traveller into the nearest tomb"
+      },
+      {
+        "cmd": "setup_sims",
+        "args": {
+          "sims": [
+            "picked:1",
+            "picked:2"
+          ],
+          "near": "@type:TombTrap"
+        },
+        "waitS": 5,
+        "optional": true
+      },
+      {
+        "cmd": "setup_sims",
+        "args": {
+          "sims": [
+            "picked:3",
+            "picked:4"
+          ],
+          "near": "@type:Sarcophagus"
+        },
+        "waitS": 5,
+        "note": "load-bearing: picked:3 looks inside the sarcophagus (a born tomb lot must be paged in with its objects)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "@type:TombTrap.EnterState",
+          "args": [
+            "ArmedAndVisible"
+          ]
+        },
+        "waitS": 1,
+        "optional": true,
+        "note": "force the trap content (see ep-wa-tomb)"
+      },
+      {
+        "cmd": "do_interaction",
+        "args": {
+          "target": "@type:TombTrap",
+          "interaction": "def:TombTrap+Inspect"
+        },
+        "waitS": 1,
+        "optional": true,
+        "note": "household: one normal player action"
+      },
+      {
+        "cmd": "do_interaction",
+        "args": {
+          "sim": "picked:1",
+          "target": "@type:TombTrap",
+          "interaction": "def:TombTrap+Disarm"
+        },
+        "waitS": 20,
+        "optional": true
+      },
+      {
+        "cmd": "do_interaction",
+        "args": {
+          "sim": "picked:3",
+          "target": "@type:Sarcophagus",
+          "interaction": "def:Sarcophagus+LookInside"
+        },
+        "waitS": 30,
+        "note": "load-bearing: mummy spawn path (SummonPlayableMummy / MummyExitSarcophagus) on a born tomb lot"
+      },
+      {
+        "cmd": "time",
+        "waitS": 60
+      },
+      {
+        "cmd": "travel_state",
+        "args": {},
+        "waitS": 1,
+        "until": {
+          "cmd": "travel_state",
+          "all": [
+            {
+              "path": "on_vacation",
+              "equals": true
+            }
+          ],
+          "everyS": 2,
+          "maxS": 10,
+          "hollow": "the trip ended before the tomb steps: raise days"
+        },
+        "note": "still in Egypt"
+      },
+      {
+        "cmd": "remove_sims",
+        "args": {},
+        "waitS": 10,
+        "optional": true
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "CloudedSp-egypt"
+        },
+        "waitS": 60,
+        "note": "save with born lots (dive/beach, switches on) still out: they go to the manifest sidecar, never into the .sims3"
+      },
+      {
+        "cmd": "main_menu",
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600
+        },
+        "note": "quit to the main menu"
+      },
+      {
+        "cmd": "load_save",
+        "args": {
+          "file": "CloudedSp-egypt.sims3"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": true
+            },
+            {
+              "path": "sub_state",
+              "equals": "LiveModeState"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 600
+        },
+        "note": "reload: manifest read, born lots stay out or fill"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 5
+      },
+      {
+        "soft": true,
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornLeft"
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornLeft"
+          },
+          "all": [
+            {
+              "path": "",
+              "equals": 0
+            }
+          ],
+          "everyS": 20,
+          "maxS": 600
+        },
+        "note": "the fill runs from slack (bare int answer: path \"\")"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "soft": true,
+        "note": "after the reload"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "roundtrip"
+          ]
+        },
+        "soft": true,
+        "note": "save round trip gate: every paged-in skip-listed lot holds its vanilla first-visit content again; pending lots (dive/beach kept out by their switches) are not compared",
+        "mustMatch": "cloudedborn: roundtrip listed [1-9][0-9]* equal [1-9][0-9]* differs 0 pending \\d+"
+      }
+    ],
+    "regexCases": {
+      "cloudedborn: roundtrip listed [1-9][0-9]* equal [1-9][0-9]* differs 0 pending \\d+": {
+        "match": [
+          "cloudedborn: roundtrip listed 31 equal 31 differs 0 pending 0",
+          "cloudedborn: roundtrip listed 31 equal 29 differs 0 pending 2"
+        ],
+        "noMatch": [
+          "cloudedborn: roundtrip listed 0 equal 0 differs 0 pending 0",
+          "cloudedborn: roundtrip listed 31 equal 30 differs 1 pending 0 [x]"
+        ]
+      }
+    }
+  },
+  {
+    "id": "clouded-special-fest",
+    "bug": "docs/370 sec. 59: festival lot born with kCloudedFestivals (Seasons B4 placement), UpdateSeason replay on page-in without a throw",
+    "fix": "ts3fixes CloudedSpecial.cs (special due festival, CbSpecialReplay) on CloudedBorn.cs",
+    "save": "menu",
+    "note": "NOT RUN (2026-12-05). clouded-epa-tb (Twinbrook.world, B4 PlaceRequiredEPVenues at the new game) with its own save name. The festival lot exists in game 1 only if EA's venue placement made it before the mark (no shipped world file has one, docs/370 sec. 47); if not, the kind=festival require makes the job FAIL hollow, which is the answer (see sec. 59.1). Soft venuetype checks stay.",
+    "expect": "mark after game 1; kind=festival due line in game 2 (page-in at once); no replay throw; roundtrip differs 0 pending 0",
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330
+        },
+        "note": "accept Mod Scripts Found at the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 1800,
+          "accept_all": true,
+          "all_seconds": 1800
+        },
+        "note": "the autopilot accepts new-game dialogs"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Twinbrook.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 1 (first visit): every lot loads, cloudedborn writes the skip list (mark)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "after the mark: no born lots in this game (game 1 runs after the clean step)",
+        "mustMatch": "cloudedborn: status left 0 marks [1-9]"
+      },
+      {
+        "cmd": "main_menu",
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600
+        },
+        "note": "quit to the main menu"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Twinbrook.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 2: the marked lots are skipped at load (born), must-load lots load as vanilla"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "hold"
+          ]
+        },
+        "mustMatch": "cloudedborn: hold left [1-9]",
+        "note": "hold the background fill (must-loads still run) so the save lands mid-fill; the reload clears it (rerun10: fill done in 1 s, no manifest)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "born lots right after load",
+        "mustMatch": "cloudedborn: status left [1-9]"
+      },
+      {
+        "soft": true,
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "npcpick"
+          ]
+        },
+        "mustMatch": "cloudedborn: npcpick lot ",
+        "note": "EA NPC move-in pick: every vacant born lot pages in first (forced count > 0 only when the world has a furnished vacant home without a mailbox)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 45,
+        "note": "fill starts from slack"
+      },
+      {
+        "soft": true,
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "mustMatch": "cloudedborn: status left [1-9]",
+        "note": "born lots still empty at the save (else the manifest step is hollow)"
+      },
+      {
+        "soft": true,
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornLeft"
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "spawn"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "cloudedborn: spawn lot=0x[0-9A-F]{16} class "
+            }
+          ],
+          "everyS": 10,
+          "maxS": 300,
+          "hollow": "no born lot took the harness spawn in 300 s (the last answer names each lot's skip reason)"
+        },
+        "note": "force the docs/370 §17 script spawn (EA's WeatherStone) onto a born lot before the save: the reload must keep it (kept line) and page in census=equal (rerun12: no EA spawn landed on a born lot). Polled (cb1f): a Sim routing near or a vehicle can refuse a lot for a moment; a refused call changes nothing and the none-placed answer names each lot's reason"
+      },
+      {
+        "soft": true,
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "venuetype"
+          ]
+        },
+        "note": "B3/B4 after the fill of game 2: every venue-type mark and page-in equal (no 0); EA venue placement ran on the born game (PlayFlow startup)",
+        "mustMatch": "cloudedborn: venuetype mark yes [0-9]+ no 0 page-in yes [0-9]+ no 0 "
+      },
+      {
+        "soft": true,
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "venuetype"
+          ]
+        },
+        "note": "B4: PlaceRequiredEPVenues ran with born lots and paged its targets first (the diag line names rows / targets / born)",
+        "mustMatch": "cloudedborn: venuetype .* ep-venue runs [1-9]"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "CloudedSp-fest"
+        },
+        "waitS": 60,
+        "note": "save mid-fill: born lots go to the manifest sidecar, never into the .sims3"
+      },
+      {
+        "cmd": "main_menu",
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600
+        },
+        "note": "quit to the main menu"
+      },
+      {
+        "cmd": "load_save",
+        "args": {
+          "file": "CloudedSp-fest.sims3"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": true
+            },
+            {
+              "path": "sub_state",
+              "equals": "LiveModeState"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 600
+        },
+        "note": "reload the mid-fill save: manifest read, the rest fills"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 5
+      },
+      {
+        "soft": true,
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornLeft"
+        },
+        "note": "the rest fills after the reload (bare int answer: path \"\")",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornLeft"
+          },
+          "all": [
+            {
+              "path": "",
+              "equals": 0
+            }
+          ],
+          "everyS": 20,
+          "maxS": 1200
+        }
+      },
+      {
+        "soft": true,
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "fill done",
+        "mustMatch": "cloudedborn: status left 0 "
+      },
+      {
+        "soft": true,
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "roundtrip"
+          ]
+        },
+        "note": "save round trip gate: every skip-listed lot holds its vanilla first-visit content again (object count + class census), none pending",
+        "mustMatch": "cloudedborn: roundtrip listed [1-9][0-9]* equal [1-9][0-9]* differs 0 pending 0"
+      },
+      {
+        "soft": true,
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "venuetype"
+          ]
+        },
+        "note": "after the reload: still no venue-type mismatch (the old-save wizard check ran its B4 pre-hook too)",
+        "mustMatch": "cloudedborn: venuetype mark yes [0-9]+ no 0 page-in yes [0-9]+ no 0 "
+      }
+    ],
+    "regexCases": {
+      "cloudedborn: spawn lot=0x[0-9A-F]{16} class ": {
+        "match": [
+          "cloudedborn: spawn lot=0x0908001F397A8970 class WeatherStone left 5"
+        ],
+        "noMatch": [
+          "cloudedborn: spawn none placed (born 3) skips 0908001F397A8970 has spawn"
+        ]
+      },
+      "cloudedborn: venuetype mark yes [0-9]+ no 0 page-in yes [0-9]+ no 0 ": {
+        "match": [
+          "cloudedborn: venuetype mark yes 12 no 0 page-in yes 3 no 0 ep-venue runs 1 born 0 left 4"
+        ],
+        "noMatch": [
+          "cloudedborn: venuetype mark yes 12 no 1 page-in yes 3 no 0 ep-venue runs 1 born 0 left 4",
+          "cloudedborn: venuetype mark yes 12 no 0 page-in yes 3 no 2 ep-venue runs 1 born 0 left 4"
+        ]
+      },
+      "cloudedborn: venuetype .* ep-venue runs [1-9]": {
+        "match": [
+          "cloudedborn: venuetype mark yes 12 no 0 page-in yes 3 no 0 ep-venue runs 1 born 0 left 4"
+        ],
+        "noMatch": [
+          "cloudedborn: venuetype mark yes 12 no 0 page-in yes 3 no 0 ep-venue runs 0 born 0 left 4"
+        ]
+      }
+    }
+  },
+  {
     "id": "sweep-ep1",
     "bug": "docs/267: EP1 World Adventures has 286 script types, 271 never seen in our runs; their interactions never ran under our routing / Mono changes",
     "fix": "measurement only: forced interaction sweep of every definition the pack brings (docs/268)",

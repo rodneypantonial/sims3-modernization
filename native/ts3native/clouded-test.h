@@ -9,11 +9,20 @@ static void TestClouded() {
     assert(l[1].id == 7 && l[1].count == 3 && l[1].flags == CL_VACANT && l[0].ext == 0 && l[1].ext == 0);  // §55: 5 columns read ext = 0
     {  // docs/370 §55 row layout: the masks of each word are pairwise disjoint and cover the word; a 6th column is the ext word
         const DWORD fm[] = {CL_FOREIGN, CL_VACANT, CL_REFILL, CL_WBDATA, CL_KEEPS, CL_PROXY, CL_PROXY_KINDS, CL_PROXY_WSTART, CL_PROXY_WEND, CL_PAGED, CL_VTYPE};
-        const DWORD xm[] = {CL_EXT_UNIT, CL_EXT_CWT, CL_EXT_PICK, CL_EXT_NOTEMPTY, CL_EXT_CESPAWNER, CL_EXT_COST, CL_EXT_TOMBKEYS};
+        const DWORD xm[] = {CL_EXT_UNIT, CL_EXT_CWT, CL_EXT_PICK, CL_EXT_NOTEMPTY, CL_EXT_CESPAWNER, CL_EXT_COST, CL_EXT_ADVKEYS};
         DWORD fa = 0, xa = 0;
         for (DWORD m : fm) assert(m && !(fa & m)), fa |= m;
         for (DWORD m : xm) assert(m && !(xa & m)), xa |= m;
         assert(fa == 0xFFFFFFFFu && xa == 0xFFFFFFFFu);
+        {  // §59.5 adventure-key lines: parsed only from 't' lines, key to the line end, non-ASCII / empty refused; row parsers skip them
+            static ClAdvKey ak[4];
+            const char* kt = "t 00000000000000aa 00000000000000bb Tomb Room A\r\nt 1 2 \nk 1 2\nt 3 4 Key\x7f\n00000000000000aa 3 0 0 0\nt 5 6 k2\n";
+            assert(ClParseKeys(kt, strlen(kt), ak, 4) == 2 && ak[0].lot == 0xAA && ak[0].obj == 0xBB && !strcmp(ak[0].key, "Tomb Room A") && !strcmp(ak[1].key, "k2"));
+            ClLot lr[4];
+            ClCloud cr[4];
+            assert(ClParseList(kt, strlen(kt), lr, 4) == 1 && lr[0].id == 0xAA && ClParseCloud(kt, strlen(kt), cr, 4) == 1);
+            assert(ClKeyOk("a b") && !ClKeyOk("") && !ClKeyOk("a\tb"));
+        }
         ClLot x[1];
         const char* six = "0000000000000009 4 0 0 3221225474 4294967103\n";  // venue 0xC0 + vacant; tomb keys, cost max, pick, cwt, unit 15
         assert(ClParseList(six, strlen(six), x, 1) == 1 && x[0].flags == (0xC0000000u | CL_VACANT) && x[0].ext == 0xFFFFFF3Fu);

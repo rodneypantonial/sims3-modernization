@@ -304,6 +304,11 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kCloudedRabbitHoleDeferredQuery value="False" />
     <kCloudedMapTags value="False" />
     <kCloudedRabbitHoleHousehold value="False" />
+    <kCloudedTombs value="False" />
+    <kCloudedTombKeys value="False" />
+    <kCloudedFestivals value="False" />
+    <kCloudedDiveSites value="False" />
+    <kCloudedBeaches value="False" />
     <kCloudedCensus value="False" />
     <kWildLotSkip value="False" />
     <kWildLotSkipHours value="6" />
@@ -1203,7 +1208,9 @@ if (onArg > 0) {
     { type: TYPE_XML, group: 0, instance: fnv64(`${ASSEMBLY}.Instantiator`), data: Buffer.from(xml, 'utf8') },
   ]);
   // a value may hold ':' (an NTFS stream name on Windows) or spaces: only the tuning names go in the file name
-  const vOut = join(outDir, `ts3fixes-on-${names.map(n => n.split('=')[0]).join('-')}.package`);
+  // --name <n>: build/<n>.package instead (a long --on list exceeds MAX_PATH)
+  const nameArg = process.argv.indexOf('--name');
+  const vOut = join(outDir, nameArg > 0 && process.argv[nameArg + 1] ? `${process.argv[nameArg + 1]}.package` : `ts3fixes-on-${names.map(n => n.split('=')[0]).join('-')}.package`);
   writeFileSync(vOut, variant);
   console.log(`built ${vOut} (${variant.length} bytes, ${names.join(', ')})`);
 }

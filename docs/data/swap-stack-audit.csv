@@ -410,6 +410,15 @@ CbAptHooks.DoorOfHook,Lot,GetAssociatedNPCDoor,CloudedBorn.cs,DoorOfOrig,no,no p
 CiFindHook.FindHook,SimDescription,Find,CloudedIdentityUrn.cs,FindOrig,no,no path to a yield in 1 overload(s),CloudedIdentityUrn,keep
 CiFindHook.HomelessHook,SimDescription,GetHomelessSimDescriptionsFromUrnstones,CloudedIdentityUrn.cs,HomelessOrig,no,no path to a yield in 1 overload(s),CloudedIdentityUrn,keep
 CiFindHook.PurgeHook,Genealogy,PurgeDistantGenealogyRelations,CloudedIdentityUrn.cs,PurgeOrig,no,no path to a yield in 1 overload(s),CloudedIdentityUrn,keep
+CbSaveHook.SaveGameHook,LoadSaveManager,SaveGame,CloudedBorn.cs,SaveGameOrig,no,no path to a yield in 2 overload(s),CloudedBorn,keep
+CbSaveHook.SaveTravelHook,LoadSaveManager,SaveTravel,CloudedBorn.cs,SaveTravelOrig,no,no path to a yield in 2 overload(s),CloudedBorn,keep
+CbAdvKeyHooks.MapTagHook,Sims3.Gameplay.Opportunities.Opportunity,get_MapTagTarget,CloudedSpecial.cs,MapTagOrig,no,no path to a yield in 1 overload(s),CloudedSpecial,keep
+CbAdvKeyHooks.CleanupHook,Sims3.Gameplay.Opportunities.Opportunity,Cleanup,CloudedSpecial.cs,CleanupOrig,yes,Opportunity::Cleanup > Kraken::Destroy > .. 2 .. > StateMachineClient::RequestState,CloudedSpecial,"keep, stub remap (SavedStacks.cs)"
+CbAdvKeyHooks.RequirementHook,Sims3.Gameplay.Opportunities.Opportunity,CheckRequirement,CloudedSpecial.cs,RequirementOrig,yes,Opportunity::CheckRequirement > SocialComponent::FindSimOfRelationshipType > Simulator::Sleep,CloudedSpecial,"keep, stub remap (SavedStacks.cs)"
+CbAdvKeyHooks.ListenerHook,Sims3.Gameplay.Opportunities.OpportunityManager,SetupOneListener,CloudedSpecial.cs,ListenerOrig,yes,OpportunityManager::SetupOneListener > Opportunity::AddAdventureFx > .. 7 .. > StateMachineClient::RequestState,CloudedSpecial,"keep, stub remap (SavedStacks.cs)"
+CbAdvKeyHooks.PostHook,Sims3.Gameplay.Opportunities.OpportunityManager,SetupObjectsPostAcceptance,CloudedSpecial.cs,PostOrig,yes,OpportunityManager::SetupObjectsPostAcceptance > Boat::RemoveFromWorld > Boat::StopBoatIdle > StateMachineClient::RequestState,CloudedSpecial,"keep, stub remap (SavedStacks.cs)"
+CbAdvKeyHooks.PreHook,Sims3.Gameplay.Opportunities.OpportunityManager,SetupObjectsPreAcceptance,CloudedSpecial.cs,PreOrig,yes,OpportunityManager::SetupObjectsPreAcceptance > OpportunityManager::GetSimOfRelationshipType > SocialComponent::FindSimOfRelationshipType > Simulator::Sleep,CloudedSpecial,"keep, stub remap (SavedStacks.cs)"
+CbAdvKeyHooks.MarkerLotHook,Sims3.Gameplay.Controllers.TombRoomManager,GetTombMarkerLotId,CloudedSpecial.cs,MarkerLotOrig,no,no path to a yield in 1 overload(s),CloudedSpecial,keep
 CbTombHooks.CreateHook,TombRoomManager,CreateOrRemoveTombRoomManagerFromLotAsNecessary,CloudedTomb.cs,CreateOrig,no,no path to a yield in 1 overload(s),CloudedTomb,keep
 CbTombMgrHook.OpacityHook,TombRoomManager,DeleteExtraneousDesiredOpacityEntries,CloudedTomb.cs,OpacityOrig,no,no path to a yield in 1 overload(s),CloudedTomb,keep
 CbTombMgrHook.FogHook,TombRoomManager,FogAppropriateRooms,CloudedTomb.cs,FogOrig,no,no path to a yield in 1 overload(s),CloudedTomb,keep

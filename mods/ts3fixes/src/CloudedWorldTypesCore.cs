@@ -56,11 +56,11 @@ namespace Ts3Fixes
 
         // Skip-list row ext word bits 4-31 (docs/370 §55; ts3fixes owns every ext bit, native stores it as given; bits 0-3 are
         // the houseboat unit, CloudedHouseboatsCore.kUnitMask). Lever 3c, docs/370 §47. A future-world
-        // row written with the lever carries kRowCwt; kRowPick = the descendant pick record (cost in bits 8..30, kRowNotEmpty =
+        // row written with the lever carries kRowCwt; kRowPick = the descendant pick record (cost in bits 8..30; bit 31 is §59.4 kExtAdvKeys, kRowNotEmpty =
         // !World.LotIsEmpty at the mark); kRowCeSpawner = the lot holds a cause-effect spawner. The record outlives the mark
         // session (the born load is a later game): the pick serves it from the row, not from memory.
         public const uint kRowCwt = 0x10, kRowPick = 0x20, kRowNotEmpty = 0x40, kRowCeSpawner = 0x80;
-        public const int kRowCostMax = 0x7FFFFF;   // bits 8-30 (docs/370 §55); bit 31 is CloudedCore.kExtTombKeys
+        public const int kRowCostMax = 0x7FFFFF;   // bits 8-30 (docs/370 §55); bit 31 is CloudedCore.kExtAdvKeys
         public static uint Row(bool ceSpawner, bool recorded, int cost, bool notEmpty)
         {
             uint r = kRowCwt | (ceSpawner ? kRowCeSpawner : 0u);
