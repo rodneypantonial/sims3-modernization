@@ -1218,6 +1218,7 @@ namespace Ts3Fixes
                     else if (kind == "npccar") k = lot.Household != null && lot.GetObjects<Sims3.Gameplay.Objects.Vehicles.Vehicle>().Length > 0;
                     else if (kind == "venue") k = lot.IsCommunityLot && lot.GetObjects<RabbitHole>().Length == 0 && lot.GetObjects<IUrnstone>().Length == 0;
                     else if (kind == "cemetery") k = lot.GetObjects<Sims3.Gameplay.Objects.Urnstone>().Length > 0;
+                    else if (kind == "houseboat") k = HbUnitAtMark(lot.LotId) > 0 || lot.IsPortLot() || lot.GetHouseboat() != null;   // docs/370 §77.2: RcUnitRefusal repro
                     else return 0;
                     if (!k) continue;
                     if (any == 0) any = lot.LotId;

@@ -4346,3 +4346,14 @@ Branch `gaps/lane-b-recloud-1205` off `gaps/clouded-integ-1205b` (9196a2430).
 - Now: a retry waits `RecloudCore.RetryGapUs(waited)` = waited / 8, clamped 100 ms .. 1 s, in both loops (`sRcRetryAt`,
   `sScDue`); the decision is still the op's own, so the outcome is exact, only up to 1 s later. Line on finish:
   `recloud retries=N waited-ms=M`. Selftest `recloud`: 3 checks, 2 mutations caught.
+
+### 77.4 Builds and queue (2026-12-05, NOT RUN, not armed)
+- Builds: `native.lane-b-recloud-1205` (`ts3native 0.36.312-lb1205`, `build.cmd out-laneb`, native selftest ok) and
+  `ts3fixes.lane-b-recloud-1205` (`build-fixes.ts --name ts3fixes-laneb --on` every kClouded* that `ts3fixes.clouded-integ-1205b2` has on),
+  staged in game-copy, registered in docs/data/builds.json. Test hook: `recloud-kind:houseboat` picks a port lot, houseboat lot
+  or unit at the mark (RecloudDecide-cloudable first, else any).
+- Queue `tools/harness/queues/recloud-laneb-1205.json` (dry-run clean): job 1 = rc1k rerun (`recloud-sv-move`) repinned, gate
+  `logForbid` `recloud in .* (nulled|changed)=[1-9]` and `Plant.StartVFX` (both fields print only when nonzero); job 2 =
+  repro `recloud-ip-houseboat` (Isla Paradiso): the houseboat pick must get the clean `houseboat unit (ext word not carried)`
+  refusal twice, one ordinary IP lot re-clouds and pages in census=equal. Both: version read-back, `scriptErrorsMax: 0`,
+  household refusal + `clouded-desim: household-touched` forbidden. Arm after `generic-cloud-1205`.
