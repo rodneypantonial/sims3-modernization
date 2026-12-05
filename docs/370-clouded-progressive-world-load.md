@@ -3359,3 +3359,170 @@ Job `sv-recloud-rc1k` (queue `recloud-rc1k-1204`, Sunset Valley, lot `0x0908001F
   line names the missing classes. Household Sims are never on a re-clouded lot (RecloudDecide refuses), nothing else changes.
 - Still unproven: the root of the null (the in line now names every nulled field, collect-all), and which object the first
   in moved (the pose lines name it). Build `ts3fixes.recloud-rc1l-1205`, queue `recloud-rc1k-1204-r1`.
+## 55. Rabbit-hole lots clouded in live mode (2026-12-05, `kCloudedRabbitHoleLive`, static, built, not run)
+Goal (Rodney 2026-12-05): rabbit-hole lots stay clouded in live mode; every reader defers and attaches after the lot loads or
+pages it in first; Sims keep their jobs through clouding and re-clouding and wait for a page-in only when they must get there.
+Branch `gaps/rh-live-1205` (on `gaps/reader-proxy-1205`). Code: `CloudedRabbitHoleLive.cs`, `CloudedRhLiveCore.cs`, small hooks in
+`CloudedProxy.cs` (mark map, scan rule, rebind). Switch `kCloudedRabbitHoleLive` (default off, needs `kCloudedRabbitHoleHold`).
+Source: decompiled Steam 1.67 script DLLs (not committed), one static RE pass.
+### 55.1 Choke points (by kind)
+| choke point | kind | readers behind it | strategy |
+| `Sims3.SimIFace.Queries.GetObjects(Type)` / `CountGlobalObjects(Type)` with a rabbit-hole type (`RabbitHole` or subclass, or an interface only rabbit holes add) | engine query (managed wrapper) | `RabbitHole.GetRabbitHolesOfType` / closest / random (31 call sites: shopping, books, theatre, careers, opportunities, City Hall rewards, hospital, academics, map tags, burglar) and ~51 direct `GetObjects<T>` / `CountObjects<T>` (challenges and dreams "exists" checks, map tags, real estate, meta-autonomy, phone / computer) [verified] | (b) every out rabbit-hole row pages in synchronously before the query answers |
+| `Career.get_Locations` (`SharedData.Locations`, filled only by `RabbitHole.OnLoad`) | property | every job list: `ShowRandomJobs`, `ValidRabbitHoleCareers`, `FindProfessionTest`, `FindClosestCareerLocation`, `CareerSelectionModel`, story-progression `GetJob` (a career with no location is hidden) [verified] | (b) the rows that may host that career (career map, 55.2) page in first |
+| `CareerManager.OnLoadFixup` | load fixup | job / school binding by `mCareerLocOwnerGuid` [verified, §52.5] | (a) hold, rebind per Sim once its own building is in |
+| `CareerLocation.Dispose` (from `RabbitHole.Dispose` at re-cloud) | dispose | `RepairLocation`: rebind to another location or `LeaveJob` [verified] | (a) detach first (`RhRecloudDetach`) |
+| `GetJob.SimSearchContext.IsValid` | story progression | jobless Sims get a job [verified] | (a) a held Sim is employed: not valid |
+| `RabbitHole.RouteNearEntranceAndEnterRabbitHole`, `RabbitHoleInteraction<,>.Run`, `InRabbitHolePosture` | base method / generic base / posture | every visit and work shift [verified] | none needed: they need a `RabbitHole` target, which exists only when the lot is in; the target is found through the query or a camera-near / destination page-in. Sims inside keep the lot (55.4) |
+| `CareerLoc.Owner` dereferences | field | 50 of 55 sites without a null check (careers 24, opportunities 10, ...); the work interaction's test reads `target.CareerLocations[career.Guid]` [verified] | a bound job's building must exist: bound household / instantiated jobs keep their rows in (55.3) |
+Not found: `RabbitHoleSituation` (none), tombs are not rabbit holes, `ShowVenue` is a rabbit hole (covered). Not hooked: per-lot
+`GetObjects(Type, lotId)` (SpatialCache owns that patch; a per-lot query on a clouded lot reads it empty like any clouded lot) and
+the 9 direct `RouteNearEntranceAndEnterRabbitHole` callers (they need the object too). Stand-in rabbit-hole objects for (c) were not
+pursued: the readers need `Owner.RabbitHoleProxy` position and id, and the engine query returns engine objects only [inferred].
+Split: (a) 3, (b) 2 hooks covering ~82 reader sites + job lists, (c) 0 (the career map is a record used only to pick rows).
+### 55.2 Mark: career map
+A rabbit-hole row with the switch on carries flag 512 and one bit per hosted career / school guid (hash): bits 24..31, plus
+10..23 when the row has no role window. A row without flag 512 hosts every career (old marks fail closed). A false hit only pages
+a lot in early. Self-test: no overlap with the window or family bits.
+### 55.3 Live rule (scan, `RhLiveMust`)
+A rabbit-hole row is must-load while a held job / school it may host belongs to: a household, selected or unknown-scope Sim, or an
+instantiated Sim (always: `CareerLoc.Owner` readers run every frame), or an unseen NPC from work start - 180 sim-min to work end
+on a work day (schedule unknown, a lead over midnight, an overnight tail: due). Otherwise the row stays out. Commute: the
+two-hour alarm runs at start - 2 h, go-to-work at start - average travel, carpool at start - 1 h [verified]; a household Sim's job
+is bound (its row in) before any of them, so the commute waits 0. Not-instantiated Sims need no rabbit-hole object for their work
+day: every work alarm checks `CreatedSim` first and there is no off-screen work path [verified]. Lateness: no separate penalty;
+pay runs from `mTimeStartedWork`, `mSkippedDayOfWork` only when the Sim never arrives [verified].
+Rebind (`RhTick`, switch on): per Sim once each held occupation's building resolves (or no out row may host it: EA's own
+no-building result), after every page-in replay; no 5-min ceiling drop.
+### 55.4 Re-cloud (for the re-cloud branch to call)
+`RhRecloudRefusal(lot)`: refuse while a household / selected / unknown-scope or instantiated Sim's job or school is bound there,
+or any Sim is inside one of its rabbit holes (`ActorsUsingMe`; `RabbitHole.Dispose` does not eject them, the posture would dangle
+[verified dispose body, dangling inferred]), or a fact is unknown. Else `RhRecloudDetach(lot)` right before the objects go: NPC jobs
+and schools bound there leave the manager (owner id written) and join the hold, so `CareerLocation.Dispose` finds no bound
+career. The re-clouded row must carry `RhRecloudRowBits(lot)`. Not wired here: `RecloudDecide` lives on
+`gaps/f2-recloud-desim-1205`; the integrator adds the two calls (`RcObjectsRefusal`, before dispose).
+### 55.5 Lots kept clouded (offline, `clouded-world-scan --reader-proxy`, upper bound)
+Rabbit-hole lots pinned only by proxy families stay out after live start unless a household job / school maps to them (new game:
+typically 0-2), until the first rabbit-hole query or job list: Bridgeport 12, Twinbrook 13, Future 15, Isla Paradiso 10,
+Starlight Shores 10, Appaloosa Plains 9, Moonlight Falls 9, Sims University 9, University test 4, Sunset Valley 5, Oasis Landing,
+China, Egypt, France 0 (other pins); total 96 of 137. How long they stay out depends on how often live play runs a rabbit-hole
+query (map tags, shopping, opportunities): the queue logs `rhlive page-in lots=N why=...` per reader [unmeasured].
+### 55.6 Built, queue, open
+Self-test `tools/selftest/rhlive` (core rules + hook shape, 10/10 mutants killed). Build `ts3fixes.clouded-rhlive-1205` (born +
+vacant + desim + ownables + proxy + hold + rhlive ON, test only; native unchanged = `native.clouded-proxy-1205`). Queue
+`clouded-rhlive-1205.json` (NOT ARMED; SV + BP; repros `clouded-rhlive-sv/bp`): control careers, rows out after live start, job
+list + query page-ins, ~2 sim-days at speed, careers equal, re-cloud answer. Ledger candidates (ids at merge): job lists hide
+zero-location careers [V]; work alarms need an instantiated Sim [V]; `RabbitHole.Dispose` does not eject Sims inside [V];
+`CareerLocation.Dispose` skips careers not in the manager [V]; re-cloud page-in keeps rabbit-hole object ids [I].
+Open: the hooks fire on the sim thread only (worker queries skip); a visit target found by `@type` / broad `GetObjects<GameObject>`
+does not page in (same as any clouded lot); NRaas StoryProgression's own job finder is not guarded.
+## 56. Deferred rabbit-hole queries (2026-12-05, `kCloudedRabbitHoleDeferredQuery`, static, built, not run)
+Rodney 2026-12-05: "Can't we just replace it with our own deferred implementation?" §55 (b) pages in every out rabbit-hole row
+the first time any reader queries a rabbit-hole type, so the gain may end at the first map tag or shopping test. Goal: a query
+pages in only what its caller uses, or nothing. Code: `CloudedRhQuery.cs`, `CloudedRhQueryCore.cs` (pure), hooks in
+`CloudedRabbitHoleLive.cs`; native skip-list records in `clouded.cpp`. Switch `kCloudedRabbitHoleDeferredQuery` (default off,
+needs `kCloudedRabbitHoleLive`). Source: one static pass over the decompiled Steam 1.67 script DLLs (not committed).
+### 56.1 Reader sites by what the caller uses [verified, static]
+Correction to §55.1: 26 helper call sites (`GetRabbitHolesOfType` H3 24 + `GetClosestRabbitHoleOfType` H4 2; `GetRandomRabbitHoleOfType`
+has no managed caller) and 69 direct global queries = **95 global sites** (not ~82), plus 34 per-lot queries that §55 does not hook.
+`Queries.CountObjects<T>()` goes through `SimIFace.Queries.CountObjects(Type)`, not `CountGlobalObjects`: §55 missed the 18 count
+sites (a count on a clouded rabbit-hole lot read low). Fixed here for both switch states (the count hook pages in with the deferred
+switch off, answers from records with it on).
+| class | sites | examples | deferred answer (built) |
+| 1 count / exists | 23 | `CountObjects<ISchoolRabbitHole>` (aging), coupon checks, `GoShopping` / `GoToBookstore` / `TakeToHospital` tests, `WorldHasSchoolRabbitHole`, `TestCanBeScouted`, subway / hover-train `Length > 1` tests | 17 built: every `CountObjects` site (12 in this class) = loaded + records, no page-in (exact); 5 H3 "any?" tests (`GoShopping` ×2, `GoToBookstore`, `TakeToHospital`, `WorldHasSchoolRabbitHole`) = loaded matches, else one lot of that `RabbitHoleType` pages in. Not built (6): 3 `Length > 1` / `>= 2` tests, School graduation `Length == 0`, bar-brawl police `Length`, opportunity requirement (filters first): fail closed, type-narrowed |
+| 2 type / position / lot / name | 12 | map-tag picker (`LotCurrent`), protest schedule (`[0].LotCurrent`), opportunity lot targets, real-estate list, graduation alma mater name, rewards notice (`ObjectId`) | not built: the readers keep the object (`AddTag(rh)`, `FindProperty(rh)`), a stand-in would have to be a `RabbitHole`; fail closed, type-narrowed |
+| 3 pick one, use it | 53 | random by type ~25 (shopping, bookstore, theatre, police, mausoleum, rewards, field trip), closest ~10 (H4 hospital / hideout, science lab voucher, subway, hover train, **route station lookup**), first / type match ~9, type + lot 5 (job creation, opportunities), player picks in a store UI 3 | H4 (2 sites): the closest pick runs on loaded proxies + records, only the winner's lot pages in, then EA's body picks it (exact; a tie pages in). Not built: random picks (an exact uniform draw needs the caller's own list), the direct closest sites (no position reaches the engine-query hook): fail closed, type-narrowed |
+| 4 iterate all, touch each | 7 | `MapTagManager.Reset` (×2: map-tag rebuild on household switch / travel / load), `EnsureLawEnforcementWorkers` (new private-eye job), Stadium `StartNewGame`, 3 without a managed caller or dev-only | every row holding that type (exact needs them); runs per map-tag rebuild, rare otherwise [inferred] |
+Hot site [verified call, rate inferred]: `SimRoutingComponent.CheckAndUpdateRouteForStations` queries `IStation` on every route plan
+with subway / hover-train planning on, then picks the station closest to the route start and end. Fail-closed type narrowing pages in
+only the station lots (BP subway, Future hover train), not every rabbit-hole lot. A record pick there needs a hook on that method.
+**Type narrowing (all classes, built):** a query the table does not answer pages in only the out rows holding a rabbit hole of the
+queried type (and `RabbitHoleType` for H3 / H4): exact, since no other row adds to the result. Records unusable (old skip list, an out
+row without records, an unknown type key, any throw) = every out row, as §55.
+Sites still paging in (type-narrowed, records present): classes 2 + 4 = 19, class 3 without H4 = 51, class 1 not built = 6:
+**76 of 95** (48 since §56.4); page-in-all of every rabbit-hole row happens only with unusable records. Per-lot queries (34) read a clouded lot empty,
+as any clouded lot (§55.1, unchanged).
+### 56.2 Records and object ids
+The mark writes one record per rabbit hole of a proxy row into the skip list (native ops 7 / 8, `r <lot> v0..v7` lines; old readers
+skip them): object id, type key (FNV-1a of the full type name), `RabbitHoleType`, proxy position (EA's closest pick reads
+`RabbitHoleProxy.Position`). `CloudedNative.RhRec(i, what)` reads them back; native selftest covers the parse and the read.
+Object id: stable across clouded and paged [verified by construction]: the page-in loads the lot's object stream, and the stream create
+restores each object's saved id (`ObjectService_CreateFromStream 0x939B60` from `0xC70320`, `ReserveId 0x9399F0`: a non-zero id is used
+when no live object holds it, docs/51 V-613-1, V-613-3). The clouded lot has no live rabbit hole, so the id is free [inferred: no
+other object takes a world-file id meanwhile; `ReserveId` draws random ids for new objects]. The records key on lot id + object id;
+the stand-in mapping fallback (lot + type + position) is not needed.
+### 56.3 Built, queue, open
+Log: first call per site `cloudedborn: rhquery: class=N site=<type.method> pagein=N`; harness op `rhqstats` (per-class calls / page-ins,
+first 12 sites). Self-test `tools/selftest/rhquery` (core + hook shape, 8/8 mutants killed); native selftest `clouded-test.h` 'r' rows.
+Builds `ts3fixes.clouded-rhquery-1205` (switch on) and `ts3fixes.clouded-rhquery-off-1205` (same, deferred off), native
+`native.clouded-rhquery-1205` (records; needed for the on arm). Queue `clouded-rhquery-1205.json` (NOT ARMED; SV + BP, on / off arm;
+repros `clouded-rhquery-sv/bp` = rhlive steps + `rhqstats` after the 2-sim-day fast-forward and at the end; careers equal, household,
+`scriptErrorsMax 0` kept). The mark must be fresh (the repro's game 1 marks): an old skip list has no records and fails closed.
+Results for every caller equal vanilla (exact answers or a page-in before the vanilla body runs), so no scope rule is needed.
+Ledger candidates (ids at merge): count path is `CountObjects(Type)` [V]; 95 global + 34 per-lot sites [V]; route station lookup per
+route plan [V call, rate I]; page-in keeps rabbit-hole ids [V construction, I no reuse].
+Open: random picks (~25) need per-caller hooks that draw from the caller's list (`Sim.GoShopping.Run`, `GoToBookstore.Run`,
+`GoToTheatre.Run`, `RewardsManager`, police / mausoleum situations); the station lookup hook; class 2 readers keep the object (no stand-in).
+### 56.4 Pick-one sites, route stations, map tags, lookup cost (2026-12-05, built, not run)
+**Query order [verified, static RE of Steam 1.67 TS3W.exe].** `Query_GetObjects` (`0x749630` → `0xD798F0`) walks two EASTL
+`hash_map<ObjectId, …>` of the script host: A (`+0x1658`, live objects) then B (`+0x1678`, created since the last ScriptTick).
+Buckets go 0..n-1 by `(uint32)id_lo % bucketCount`; a new or re-created object goes to the HEAD of its bucket chain (`0xD72BF0`);
+a rehash (`0xD72170`) reverses chains. `Query_CountObjects` (`0xD74C00`) walks only A. So the order is neither id order nor
+insert order, and a clouded session already differs from vanilla: fewer objects (a smaller prime bucket count), paged objects
+in B until the next tick, then at the head of their chain. The §55 / §56 page-in paths therefore never kept the vanilla order.
+**Pick-one sites (class `pad`, 21 caller methods, 26 query sites).** Each verified site takes a global rabbit-hole query (or a
+copy of it), draws once with `RandomUtil.GetInt(0, n - 1)` (no draw when n = 1), reads only the drawn slot, and has no other RNG
+draw or rabbit-hole query in between: Hideout (drill-hole convict reward), `Theatre.ForceShowAtRandomTheatre`, `GoShopping.Run`
+(H3 Clothing + Grocery joined), `GoToBookstore.Run`, `GoToTheatre.Run`, alma mater name, field trip, coupon store (3 types, its own
+`GetInt`), spa coupon, rewards celebration / delivery (H3 City Hall), mausoleum ×4 (grave, KillSim, KillRoommate, future
+descendant), police ×3 (keg / teen party break-up, arrest), prom location, secrets text, intro tutorial ×3. The answer:
+1. candidates = loaded objects + out records of the type, ordered by **mark rank**: the mark now writes one record per rabbit hole
+   of the WORLD in the global query order (record index = rank; a combo piece under its combo's lot), so loaded and out candidates
+   sort into the marking session's order;
+2. the draw is peeked: native `CloudedNative.Rng` saves the script MT19937 (host `+0xC30`, 0x9C8 bytes, docs/125 §2.1) in place,
+   ts3fixes calls the caller's own `GetInt(0, n - 1)`, pages in only the winner's lot, then restores the RNG (the page-in's own
+   draws are undone too);
+3. the returned array / list has the vanilla length n with the winner in every slot, so the caller's real draw (same state, same
+   n) lands on the winner.
+`BarBrawlSituation.CallPoliceAndJoinBrawl` (class `paddraw`) draws but never uses the result: loaded objects in their slots, nulls
+for out ones, no page-in. Joined pick (`GoShopping`): the first H3 call draws over both types and hands the second call its share.
+**RNG equality [verified by construction per site, order inferred].** Same draw count (n kept, the one `GetInt` per site read in
+the decompiled bodies), same RNG state at the caller's draw (restored), same candidate set (loaded + records, type and
+`RabbitHoleType` filters as EA's). Order equals the marking session's order. Cases where it can differ from a given vanilla
+session, all [inferred]: (a) two candidates of the queried type in one hash bucket in a session whose insert history differs
+from the mark's (a fresh vanilla load of the same save builds the chains in load order), or a rehash since the mark; (b) a rabbit
+hole created since the mark has no rank: the site falls back to the narrowed page-in (`(pad fallback)` in the site log); (c) a
+combo piece re-created at page-in with a fresh id: same fallback; (d) the autshadow reference run or a non-engine `RandomGen`:
+no peek, fallback. A fallback is the §56 behaviour (rows of that type page in), never a wrong pick. The old page-in paths had
+(a) for every candidate (head insert / map B), so the padded answer is closer to vanilla than paging in.
+**Route station lookup (class `station`, own hook).** `SimRoutingComponent.CheckAndUpdateRouteForStations` is wrapped; while it
+runs, an `IStation` query answers from loaded stations + records (records keep the station's own position). The closest station
+to the route start and to the destination (first strictly closer, `Vector3.Length`, as EA): out stations that win neither end stay
+out (they lose EA's loop, answer = loaded stations); an out winner pages in only when the body then builds the station route (the
+same test: both found, not the same station, saving enough distance or the hover-train interaction); when the body would return,
+the answer is empty and it returns at that test. A tie at a minimum with an out record falls back to the narrowed page-in. The hook
+names the caller, so this hot query does no stack read.
+**Map tags and the real-estate list (class 2) [verified, static].** `MapTag` keeps a `GameObject` target, subscribes to its
+`ObjectDisposed` in the constructor and its subclasses read the target (`ActiveCareerMapTag` the career rabbit hole, clicks route
+to `Target`); `RealEstateManager.FindProperty(rh)` keys property data by the object. With `kCloudedStableIds`
+(`gaps/clouded-identity-1205`), a lazy tag would need: hooks on the base `MapTag.Target` / `ObjectGuid` / `Position` getters
+(subclass overrides bypass them), a constructor path that takes a stable id instead of an object, and a reattach entry that
+re-subscribes `ObjectDisposed` when the lot pages in. Every `new XMapTag(rh, …)` site still needs a real object to construct.
+Left paging in (type-narrowed); a design after the identity module lands, not built here.
+**Class 4 frequency [verified callers, rate inferred].** `MapTagManager.Reset` ×2: household switch, travel return, world load;
+`EnsureLawEnforcementWorkers`: a new private-eye job; `Stadium.StartNewGame`: new game / world start; 3 without a managed caller or
+dev-only. All rare: left as is (exact needs every row).
+**Site lookup cost.** `RhqCaller` (up to 12 `StackFrame` reads) is timed: `rhqstats` prints `lookups <n>/<us>us`. It runs only on
+rabbit-hole queries while rabbit-hole rows are out; the hot station query no longer uses it. Replace the rest with per-caller flags
+only if the run shows it matters (more than ~1 ms per sim-minute).
+**Still paging in (type-narrowed, never every row while the records are usable): 48 of 95** [counted against the §56.1 classes]:
+class 2 (12) + class 4 (7) + class 3 without pads, H4 and station (24: closest sites without a position at the query, first /
+type match, type + lot job creation and opportunities, store UI picks, `AcademicCareer.OnLevelUp` (types joined in a loop),
+`Occupation` job creation (filter + shuffle), `OpportunityManager.GetLotTarget` (iterates the proxies' lots), hover-train `Run`
+(closest + random index)) + class 1 not built (5).
+Code: `CloudedRhQuery.cs` (pad, station, mark), `CloudedRhQueryCore.cs` (`OrderByRank`, `Draws`, `StationWin`,
+`StationProceeds`), native `ClRngImpl` (`clouded.cpp`, IC `Rng`). Self-test `tools/selftest/rhquery` 16/16 mutants. Builds rebuilt
+under the same names (`ts3fixes.clouded-rhquery-1205`, `-off-1205`, `native.clouded-rhquery-1205`); the queue's on arms read back
+`rhqstats on True records N lookups n/us` (per class: `pad`, `paddraw`, `station` page-ins next to `unknown` / `pick`).
+Ledger candidates (ids at merge): query order A-then-B hash buckets with head insert and rehash reversal, Count walks only A [V];
+the 26 pad sites draw once and read only the drawn slot [V]; mark-rank order equals the marking session's order [V construction],
+equals a vanilla session's order except (a)-(c) [I]; MapTag needs a live target at construction [V].

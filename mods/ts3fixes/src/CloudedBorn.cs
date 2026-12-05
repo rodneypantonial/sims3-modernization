@@ -42,6 +42,8 @@ namespace Ts3Fixes
         [MethodImpl(MethodImplOptions.InternalCall)] public static extern int Imposter(uint lo, uint hi, int op);
         [MethodImpl(MethodImplOptions.InternalCall)] public static extern int PagedState(uint lo, uint hi);
         [MethodImpl(MethodImplOptions.InternalCall)] public static extern int Reserve(int op, uint lo, uint hi);   // docs/370 §58.8 id reserve + page-in remap pairs (ops in clouded.cpp)
+        [MethodImpl(MethodImplOptions.InternalCall)] public static extern int Rng(int op);   // docs/370 sec. 56.4: script RNG 0 usable, 1 save, 2 restore (1 = ok)
+        [MethodImpl(MethodImplOptions.InternalCall)] public static extern uint RhRec(int i, int what);   // docs/370 sec. 56: rabbit-hole record i (i < 0 = count; 0/1 lot, 2..9 v0..v7)
     }
 
     // cloudedborn (docs/370 P2 managed half; tuning kCloudedBorn, vacant homes later only with kCloudedVacant; both off).
@@ -323,6 +325,7 @@ namespace Ts3Fixes
                     {
                         if (rowExt != 0) CloudedNative.MarkExt(Lo(lot.LotId), Hi(lot.LotId), rowExt);
                         added++;
+                        if ((pxRec & CloudedReaderProxyCore.kPxRabbitHole) != 0) RhRecMark(lot);   // docs/370 sec. 56 (CloudedRhQuery.cs)
                         if (cloudIds != null)
                         {
                             int ok = 0;
@@ -339,6 +342,7 @@ namespace Ts3Fixes
                 catch (Exception x) { ShortcutLog("cloudedborn: mark lot 0x" + lot.LotId.ToString("X16") + " threw " + x.GetType().Name + " (stays loaded)"); }
             }
             added += HbMarkUnits();
+            RhRecMarkAll();   // docs/370 sec. 56.4: every rabbit hole in global query order (CloudedRhQuery.cs)
             if (CloudedNative.Mark(2, 0, 0, 0, 0, 0, 0) >= 0) PatchCounters()[1952]++;
             // why the other lots stay loaded (rerun3 marked 0 with no reason logged): Decide reasons, pins by class, no native count
             string mix = "";
@@ -1095,7 +1099,9 @@ namespace Ts3Fixes
 
         public static string CloudedBornCheck(string op)
         {
-            if (op == "careers" || op == "careers-base") return CbCareersCheck(op == "careers-base");   // docs/370 sec. 52.5 (CloudedProxy.cs)
+            if (op == "careers" || op == "careers-base") return CbCareersCheck(op == "careers-base");
+            if (op == "rhlive" || op == "rhquery" || op == "rhjoblist" || op == "rhrecloud") return RhLiveCheck(op);
+            if (op == "rhqstats") return RhqStats();   // docs/370 sec. 56 (CloudedRhQuery.cs)   // docs/370 sec. 55 (CloudedRabbitHoleLive.cs)   // docs/370 sec. 52.5 (CloudedProxy.cs)
             int n = CbCount();
             if (n < 0) return "cloudedborn: REFUSED native born not live";
             // re-cloud on demand (docs/370 §36, CloudedRecloud.cs): recloud[:<hex id>], recloud-in[:<hex id>], recloud-spawn, recloud-status
