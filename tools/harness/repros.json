@@ -211598,6 +211598,822 @@
     ]
   },
   {
+    "id": "recloud-hb-unit",
+    "bug": "docs/370 §78.2: a houseboat unit (port lot + docked hull + houseboat lot) could not re-cloud: the page row lost the unit word, and the hull's Dispose deletes its houseboat lot",
+    "fix": "ts3fixes CloudedRecloudUnit.cs (cloudedrecloudunits): unit op houseboat lot then port lot, native PagedExt unit word, hull mHouseboatLotId cleared before its Dispose, Lot.ParentToHouseboat after page-in",
+    "save": "menu",
+    "note": "NOT RUN (2026-12-05, lane B3). Isla Paradiso: game 1 marks, game 2 born and filled; a docked houseboat unit (vacant first) re-clouds, pages in, re-clouds, is saved (the save pages it in), reloaded; status compares classes and pose.",
+    "expect": "recloud unit out x2, recloud unit hull detached x2, recloud unit rebind id=same x2, recloud in census=equal x4 (2 lots x 2 page-ins incl. the save), status reload equal >=1 differs 0 damaged 0",
+    "regexCases": {
+      "^recloud: begun recloud-unit$": {
+        "match": [
+          "recloud: begun recloud-unit"
+        ],
+        "noMatch": [
+          "recloud: REFUSED busy with recloud",
+          "recloud: begun recloud"
+        ]
+      },
+      "recloud: recloud unit out unit=[0-9]+ houseboat=0x[0-9A-F]{16} port=0x[0-9A-F]{16} ": {
+        "match": [
+          "recloud: recloud unit out unit=3 houseboat=0x0908001F397A8970 port=0x0908001F397A8A10 household=none"
+        ],
+        "noMatch": [
+          "recloud: recloud unit refused port lot=0x0908001F397A8A10: household sails",
+          "recloud: running recloud-unit"
+        ]
+      },
+      "recloud: in asked 2 started [12] ": {
+        "match": [
+          "recloud: in asked 2 started 1 pending 2",
+          "recloud: in asked 2 started 2 pending 2"
+        ],
+        "noMatch": [
+          "recloud: in asked 2 started 0 pending 2",
+          "recloud: in asked 1 started 1 pending 1"
+        ]
+      },
+      "recloud: status out 0 reload equal [1-9][0-9]* differs 0 pending 0 damaged 0 .* pose equal [1-9][0-9]* differs 0$": {
+        "match": [
+          "recloud: status out 0 reload equal 2 differs 0 pending 0 damaged 0 counters outs 4 in-ok 4 in-differ 0 refused 0 written 4 read 0 pose equal 2 differs 0"
+        ],
+        "noMatch": [
+          "recloud: status out 0 reload equal 2 differs 0 pending 0 damaged 1 counters outs 4 pose equal 2 differs 0",
+          "recloud: status out 0 reload equal 0 differs 0 pending 0 damaged 0 counters outs 4 pose equal 0 differs 0"
+        ]
+      }
+    },
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330
+        },
+        "note": "accept Mod Scripts Found at the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 1800,
+          "accept_all": true,
+          "all_seconds": 1800
+        },
+        "note": "the autopilot accepts new-game dialogs"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "IslaParadiso.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 1 (first visit): every lot loads, cloudedborn writes the skip list (mark)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "after the mark: no born lots in this game (game 1 runs after the clean step)",
+        "mustMatch": "cloudedborn: status left 0 marks [1-9]"
+      },
+      {
+        "cmd": "main_menu",
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600
+        },
+        "note": "quit to the main menu"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "IslaParadiso.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 2: the marked lots are skipped at load (born), must-load lots load as vanilla"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]",
+        "note": "born lots right after load (game 2 is a born game). left may already be 0: rc1i-rerun1 filled all lots before the check, the fill must finish anyway for the re-cloud baselines, so marks [1-9] proves the born game"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 10,
+        "note": "no hold: the fill pages every born lot in; each passed check records the re-cloud baseline (D3)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornLeft"
+        },
+        "note": "every born lot paged in (bare int answer: path \"\")",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornLeft"
+          },
+          "all": [
+            {
+              "path": "",
+              "equals": 0
+            }
+          ],
+          "everyS": 20,
+          "maxS": 1200
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-unit"
+          ]
+        },
+        "mustMatch": "^recloud: begun recloud-unit$",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-poll"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "recloud: recloud unit out unit=[0-9]+ houseboat=0x[0-9A-F]{16} port=0x[0-9A-F]{16} "
+            }
+          ],
+          "everyS": 3,
+          "maxS": 150,
+          "hollow": "no docked houseboat unit re-clouded in 150 s (the answer names the refusal: household sails = the played family lives or stands on a houseboat)"
+        },
+        "note": "docs/370 §78.2: a docked unit, vacant houseboat lot first: houseboat lot out, then port lot (hull + gangway), unit word on both page rows; household / unknown scope refuse"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-in"
+          ]
+        },
+        "mustMatch": "recloud: in asked 2 started [12] ",
+        "note": "page the unit in: CbPageIn of a member pages both, port first (HbPageUnit), the hull re-parents its lot (recloud unit rebind)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.RecloudPending"
+        },
+        "note": "page-in check done (recloud in ... census=equal ... pose=equal: the move came back from the page)",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.RecloudPending"
+          },
+          "all": [
+            {
+              "path": "",
+              "equals": 0
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-unit"
+          ]
+        },
+        "mustMatch": "^recloud: begun recloud-unit$",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-poll"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "recloud: recloud unit out unit=[0-9]+ houseboat=0x[0-9A-F]{16} port=0x[0-9A-F]{16} "
+            }
+          ],
+          "everyS": 3,
+          "maxS": 150,
+          "hollow": "second unit re-cloud did not happen in 150 s"
+        },
+        "note": "out again, so the save pages the unit in (save page-in)"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "Recloud-hb"
+        },
+        "waitS": 60,
+        "note": "the save pages the unit in before EA writes (recloud save page-in x2), the hull re-parents its lot"
+      },
+      {
+        "cmd": "main_menu",
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600
+        },
+        "note": "quit to the main menu"
+      },
+      {
+        "cmd": "load_save",
+        "args": {
+          "file": "Recloud-hb.sims3"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": true
+            },
+            {
+              "path": "sub_state",
+              "equals": "LiveModeState"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 600
+        },
+        "note": "reload the save"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 5
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornLeft"
+        },
+        "note": "the born rows fill after the reload",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornLeft"
+          },
+          "all": [
+            {
+              "path": "",
+              "equals": 0
+            }
+          ],
+          "everyS": 20,
+          "maxS": 1200
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-status"
+          ]
+        },
+        "mustMatch": "recloud: status out 0 reload equal [1-9][0-9]* differs 0 pending 0 damaged 0 .* pose equal [1-9][0-9]* differs 0$",
+        "note": "after the reload both unit lots hold their classes, count and pose"
+      }
+    ]
+  },
+  {
+    "id": "recloud-hb-unit-npc",
+    "bug": "docs/370 §78.2: a houseboat unit (port lot + docked hull + houseboat lot) could not re-cloud: the page row lost the unit word, and the hull's Dispose deletes its houseboat lot",
+    "fix": "ts3fixes CloudedRecloudUnit.cs (cloudedrecloudunits): unit op houseboat lot then port lot, native PagedExt unit word, hull mHouseboatLotId cleared before its Dispose, Lot.ParentToHouseboat after page-in",
+    "save": "menu",
+    "note": "NOT RUN (2026-12-05, lane B3). Isla Paradiso: game 1 marks, game 2 born and filled; an NPC houseboat unit re-clouds, pages in, re-clouds, is saved (the save pages it in), reloaded; status compares classes and pose.",
+    "expect": "recloud unit out x2, recloud unit hull detached x2, recloud unit rebind id=same x2, recloud in census=equal x4 (2 lots x 2 page-ins incl. the save), status reload equal >=1 differs 0 damaged 0",
+    "regexCases": {
+      "^recloud: begun recloud-unit-npc$": {
+        "match": [
+          "recloud: begun recloud-unit-npc"
+        ],
+        "noMatch": [
+          "recloud: REFUSED busy with recloud",
+          "recloud: begun recloud"
+        ]
+      },
+      "recloud: recloud unit out unit=[0-9]+ houseboat=0x[0-9A-F]{16} port=0x[0-9A-F]{16} ": {
+        "match": [
+          "recloud: recloud unit out unit=3 houseboat=0x0908001F397A8970 port=0x0908001F397A8A10 household=npc"
+        ],
+        "noMatch": [
+          "recloud: recloud unit refused port lot=0x0908001F397A8A10: household sails",
+          "recloud: running recloud-unit-npc"
+        ]
+      },
+      "recloud: in asked 2 started [12] ": {
+        "match": [
+          "recloud: in asked 2 started 1 pending 2",
+          "recloud: in asked 2 started 2 pending 2"
+        ],
+        "noMatch": [
+          "recloud: in asked 2 started 0 pending 2",
+          "recloud: in asked 1 started 1 pending 1"
+        ]
+      },
+      "recloud: status out 0 reload equal [1-9][0-9]* differs 0 pending 0 damaged 0 .* pose equal [1-9][0-9]* differs 0$": {
+        "match": [
+          "recloud: status out 0 reload equal 2 differs 0 pending 0 damaged 0 counters outs 4 in-ok 4 in-differ 0 refused 0 written 4 read 0 pose equal 2 differs 0"
+        ],
+        "noMatch": [
+          "recloud: status out 0 reload equal 2 differs 0 pending 0 damaged 1 counters outs 4 pose equal 2 differs 0",
+          "recloud: status out 0 reload equal 0 differs 0 pending 0 damaged 0 counters outs 4 pose equal 0 differs 0"
+        ]
+      }
+    },
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330
+        },
+        "note": "accept Mod Scripts Found at the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 1800,
+          "accept_all": true,
+          "all_seconds": 1800
+        },
+        "note": "the autopilot accepts new-game dialogs"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "IslaParadiso.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 1 (first visit): every lot loads, cloudedborn writes the skip list (mark)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "after the mark: no born lots in this game (game 1 runs after the clean step)",
+        "mustMatch": "cloudedborn: status left 0 marks [1-9]"
+      },
+      {
+        "cmd": "main_menu",
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600
+        },
+        "note": "quit to the main menu"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "IslaParadiso.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 2: the marked lots are skipped at load (born), must-load lots load as vanilla"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]",
+        "note": "born lots right after load (game 2 is a born game). left may already be 0: rc1i-rerun1 filled all lots before the check, the fill must finish anyway for the re-cloud baselines, so marks [1-9] proves the born game"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 10,
+        "note": "no hold: the fill pages every born lot in; each passed check records the re-cloud baseline (D3)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornLeft"
+        },
+        "note": "every born lot paged in (bare int answer: path \"\")",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornLeft"
+          },
+          "all": [
+            {
+              "path": "",
+              "equals": 0
+            }
+          ],
+          "everyS": 20,
+          "maxS": 1200
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-unit-npc"
+          ]
+        },
+        "mustMatch": "^recloud: begun recloud-unit-npc$",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-poll"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "recloud: recloud unit out unit=[0-9]+ houseboat=0x[0-9A-F]{16} port=0x[0-9A-F]{16} "
+            }
+          ],
+          "everyS": 3,
+          "maxS": 150,
+          "hollow": "no docked NPC houseboat unit re-clouded in 150 s (the answer names the refusal: household sails = the played family lives or stands on a houseboat)"
+        },
+        "note": "docs/370 §78.2: a docked unit whose houseboat lot has an NPC household (its Sims de-instantiated or walked off first, desim in flight retried): houseboat lot out, then port lot (hull + gangway), unit word on both page rows; household / unknown scope refuse"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-in"
+          ]
+        },
+        "mustMatch": "recloud: in asked 2 started [12] ",
+        "note": "page the unit in: CbPageIn of a member pages both, port first (HbPageUnit), the hull re-parents its lot (recloud unit rebind)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.RecloudPending"
+        },
+        "note": "page-in check done (recloud in ... census=equal ... pose=equal: the move came back from the page)",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.RecloudPending"
+          },
+          "all": [
+            {
+              "path": "",
+              "equals": 0
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-unit-npc"
+          ]
+        },
+        "mustMatch": "^recloud: begun recloud-unit-npc$",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-poll"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "recloud: recloud unit out unit=[0-9]+ houseboat=0x[0-9A-F]{16} port=0x[0-9A-F]{16} "
+            }
+          ],
+          "everyS": 3,
+          "maxS": 150,
+          "hollow": "second unit re-cloud did not happen in 150 s"
+        },
+        "note": "out again, so the save pages the unit in (save page-in)"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "Recloud-hbnpc"
+        },
+        "waitS": 60,
+        "note": "the save pages the unit in before EA writes (recloud save page-in x2), the hull re-parents its lot"
+      },
+      {
+        "cmd": "main_menu",
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600
+        },
+        "note": "quit to the main menu"
+      },
+      {
+        "cmd": "load_save",
+        "args": {
+          "file": "Recloud-hbnpc.sims3"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": true
+            },
+            {
+              "path": "sub_state",
+              "equals": "LiveModeState"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 600
+        },
+        "note": "reload the save"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 5
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornLeft"
+        },
+        "note": "the born rows fill after the reload",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornLeft"
+          },
+          "all": [
+            {
+              "path": "",
+              "equals": 0
+            }
+          ],
+          "everyS": 20,
+          "maxS": 1200
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-status"
+          ]
+        },
+        "mustMatch": "recloud: status out 0 reload equal [1-9][0-9]* differs 0 pending 0 damaged 0 .* pose equal [1-9][0-9]* differs 0$",
+        "note": "after the reload both unit lots hold their classes, count and pose"
+      }
+    ]
+  },
+  {
     "id": "sweep-ep1",
     "bug": "docs/267: EP1 World Adventures has 286 script types, 271 never seen in our runs; their interactions never ran under our routing / Mono changes",
     "fix": "measurement only: forced interaction sweep of every definition the pack brings (docs/268)",

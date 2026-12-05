@@ -292,6 +292,7 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kCloudedTimeStatue value="False" />
     <kCloudedCatchUp value="False" />
     <kCloudedRecloud value="False" />
+    <kCloudedRecloudUnits value="False" />
     <kCloudedFutureReplays value="False" />
     <kCloudedHorseJump value="False" />
     <kCloudedSpawners value="False" />

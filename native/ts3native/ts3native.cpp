@@ -18,7 +18,7 @@
 #ifdef TS3N_RFTEST
 #define TS3NATIVE_VERSION "0.36.189-rftest1"  // docs/89 §18: repro ops 30-34, never a release
 #else
-#define TS3NATIVE_VERSION "0.36.312-lb1205"  // lane B re-cloud (gaps/lane-b-recloud-1205: seed off-by-one, PagedExt icall, retry gap; docs/370 §78)
+#define TS3NATIVE_VERSION "0.36.312-lb3hb1205"  // lane B3 houseboat unit re-cloud (gaps/lane-b3-houseboat-1205: clouded-integ-1205b + lane B f2fbc29e9 PagedExt, rc1k seed fix, retry gap)
 // was "0.36.311-m1203m"  // master set m1203m: v0.3.3 (m1203d) + public PR waves 1+2 (integration/prs-1203) + rewind-census + chain console fixes; counters v229, 6902 int32
 // was "0.36.309-m1203"  // master set m1203 (stable v0.3.3 gate set: m1201 + yieldrefuse.cpp fix; counters v229, 6902 int32)
 // was "0.36.308-m1201"  // master set m1201 (merge of feature/monojit-lazyretvt-1129 jit1129c: bar service RunBehavior via a delegate, [YieldRefuseDiag]; counters v229, 6902 int32)
