@@ -12,7 +12,7 @@ static class UnloadDesimTest
     {
         CloudedCore.LotFacts f = new CloudedCore.LotFacts();
         f.WorldLot = f.ActiveLot = f.HouseholdHome = f.HouseholdProperty = f.Houseboat = f.HouseholdNear = f.CameraNear = CloudedCore.kNo;
-        f.ScriptRefers = f.FutureWorld = f.PurchasableVenue = f.TombOrShell = CloudedCore.kNo;
+        f.ScriptRefers = f.FutureWorld = f.PurchasableVenue = f.UntaggedVenue = f.TombOrShell = CloudedCore.kNo;
         f.HouseholdKnown = CloudedCore.kYes;
         f.SimsOn = f.SimRefers = f.Residential = f.Occupied = CloudedCore.kYes;   // NPC residents at home (docs/370 §23)
         f.Objects = 40; f.ObjectsScanned = CloudedCore.kYes;

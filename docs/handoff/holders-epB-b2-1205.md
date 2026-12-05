@@ -17,8 +17,7 @@ Open:
 - **Before arming:** `repros.json` needs two steps (queue still points at `clouded-desim-bp` / `clouded-desim-ip`): a household
   `sim_visit_lot` to a born NPC apartment in the BP repro, `switch_household {household:"@other"}` in the IP repro; else the new
   `logRequire` lines hollow-fail.
-- selftest-all at commit time: `rewind-smoke.ts --self-check` FAIL (89 s, under load from a running chain; unrelated to this diff,
-  rerun once on a quiet machine); the run was still going when the hard context stop hit.
+- selftest-all: 0 FAIL except `rewind-smoke.ts --self-check` (toy check `viewsAudioMoved`, rewind tool; files not touched by this lane, fails twice under a running chain; check on master).
 - Offline rescan (hook column, `--desim --apartments`): SV 22->42, China 21->30, Egypt 12->22, France 30->44, IP 40->48 (6 chest lots),
   Twinbrook 21->25, BP 11->26 (14 of 36 apartments), AP 17->21, SS 13->18, MF 22->24, SU 12, Oasis/GPE8/SWE7 0. SWE7 11 lots still
   `not decoded` (B08 open). BP apartments still held: purchasable venue 8, Piano 5, rabbit hole 3, Vehicle 4, Crib 1, role giver 1.
