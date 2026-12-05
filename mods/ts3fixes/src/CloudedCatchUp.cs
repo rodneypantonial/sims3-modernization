@@ -120,12 +120,15 @@ namespace Ts3Fixes
                     Delegate cb = sCxCb.GetValue(t) as Delegate;
                     string name = CxAllowed(cb);
                     if (name == "Plant.EvaluatePlantGrowth") plantAlarms[owner] = true;
+                    bool once = name == null && ApOnce(cb, owner, lot);   // docs/376 GC-9: a parked lot-local alarm fires once
+                    if (once) name = "once:" + ApKey(cb);
                     bool rep = (bool)sCxRepeating.GetValue(t, null);
                     long ticks = ((DateAndTime)sCxTicks.GetValue(t)).Ticks;
                     double period = rep ? (double)SimClock.ConvertToTicks((float)sCxRepLen.GetValue(t), (TimeUnit)sCxUnit.GetValue(t, null)) / tph : 0;
                     CloudedCore.CatchUpAlarm a = new CloudedCore.CatchUpAlarm();
                     a.Key = e.Key; a.Name = name; a.PeriodH = period; a.LeftH = Math.Max(0, (double)(ticks - nowT) / tph);
                     a.Allowed = name != null && !(bool)sCxYield.GetValue(t, null);   // a yielding alarm needs its own task: not replayed
+                    a.Once = once;
                     if (a.Allowed) cbs[e.Key] = (AlarmTimerCallback)cb;
                     l.Add(a);
                 }

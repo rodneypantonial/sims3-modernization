@@ -2397,7 +2397,9 @@ in saves). Until then a re-cloud page-in replays from the born clock.
 
 ### 54.4 Open
 
-Spawners (census interplay §16 / §17), fish tanks, coops and pet feeders, shop registers and fishing spots: catalogued, not
+Fish tanks, coops, pet feeders, shop registers, fishing spots and the GalleryShop sale: once catch-up per lot-local alarm
+behind `kCloudedAlarmPark` (docs/376 §11.6, GC-9, 2026-12-05); out-reaching ones (register payouts, pet feeders) keep their lot.
+Earlier note: spawners (census interplay §16 / §17), fish tanks, coops and pet feeders, shop registers and fishing spots: catalogued, not
 replayed. Harness: queue `clouded-catchup-1205.json` (§54.5). Build `ts3fixes.clouded-catchup-1205`.
 
 ### 54.5 Queue

@@ -136,13 +136,13 @@ static class CloudedCensusTest
     }
 
     // docs/370 §54: a fake lot alarm manager for CloudedCore.CatchUpRun (keys are names; fire runs the scripted callback)
-    sealed class FakeAlarm { public string Key; public double Left, Period; public bool Allowed; public CloudedCore.CatchUpFire OnFire; }
+    sealed class FakeAlarm { public string Key; public double Left, Period; public bool Allowed, Once; public CloudedCore.CatchUpFire OnFire; }
     static int RunFake(List<FakeAlarm> live, double dt, int cap, Dictionary<object, double> shifts, out bool capped, List<string> order)
     {
         CloudedCore.CatchUpSnapshot snap = delegate
         {
             List<CloudedCore.CatchUpAlarm> l = new List<CloudedCore.CatchUpAlarm>();
-            foreach (FakeAlarm f in live) { CloudedCore.CatchUpAlarm a = new CloudedCore.CatchUpAlarm(); a.Key = f.Key; a.LeftH = f.Left; a.PeriodH = f.Period; a.Allowed = f.Allowed; a.Name = f.Key; l.Add(a); }
+            foreach (FakeAlarm f in live) { CloudedCore.CatchUpAlarm a = new CloudedCore.CatchUpAlarm(); a.Key = f.Key; a.LeftH = f.Left; a.PeriodH = f.Period; a.Allowed = f.Allowed; a.Once = f.Once; a.Name = f.Key; l.Add(a); }
             return l;
         };
         CloudedCore.CatchUpFire fire = delegate(CloudedCore.CatchUpAlarm a)
@@ -191,6 +191,23 @@ static class CloudedCensusTest
         live.Add(new FakeAlarm { Key = "tick", Left = 0.5, Period = 0.5, Allowed = true });
         Check(RunFake(live, 24, 10, sh, out capped, order) == 10 && capped && sh.Count == 0, "capped at 10 fires, nothing moved");
         Check(RunFake(live, 0, 10, sh, out capped, order) == 0 && !capped, "no elapsed time: nothing");
+        // docs/376 GC-9 once: a parked daily alarm (GalleryShop sale at 0:00) over 52 h fires once, then sits at vanilla's next 0:00, not moved
+        live.Clear(); sh.Clear(); order.Clear();
+        live.Add(new FakeAlarm { Key = "sale", Left = 12, Period = 24, Allowed = true, Once = true });
+        Check(RunFake(live, 52, 100, sh, out capped, order) == 1 && string.Join(",", order.ToArray()) == "sale@16" && sh.Count == 0, "once: daily alarm fires once over two days, phase kept");
+        // once one-shot chain (fish tank dirt re-arms itself): the first fires, the one it sets stays as EA set it (counts from now)
+        live.Clear(); sh.Clear(); order.Clear();
+        live.Add(new FakeAlarm { Key = "dirt0", Left = 3, Period = 0, Allowed = true, Once = true, OnFire = delegate(CloudedCore.CatchUpAlarm a) { live.Add(new FakeAlarm { Key = "dirt1", Left = 3, Period = 0, Allowed = true, Once = true }); } });
+        Check(RunFake(live, 30, 100, sh, out capped, order) == 1 && string.Join(",", order.ToArray()) == "dirt0@3" && !sh.ContainsKey("dirt1"), "once: a one-shot chain fires one link; the re-armed alarm is left alone");
+        // once next to a replayed alarm: the replay still runs every period; the once repeat moves to vanilla's phase
+        live.Clear(); sh.Clear(); order.Clear();
+        live.Add(new FakeAlarm { Key = "honey", Left = 6, Period = 6, Allowed = true });
+        live.Add(new FakeAlarm { Key = "sign", Left = 4, Period = 4, Allowed = true, Once = true });
+        Check(RunFake(live, 13, 100, sh, out capped, order) == 3 && string.Join(",", order.ToArray()) == "sign@4,honey@6,honey@12" && Math.Abs(sh["sign"] - -1) < 1e-9, "once: 4 h repeat fires once, next at 16 (3 h left)");
+        // not due within dt: no fire, moved like any parked alarm
+        live.Clear(); sh.Clear(); order.Clear();
+        live.Add(new FakeAlarm { Key = "late", Left = 40, Period = 0, Allowed = true, Once = true });
+        Check(RunFake(live, 13, 100, sh, out capped, order) == 0 && Math.Abs(sh["late"] - -13) < 1e-9, "once: not due, moved by dt");
         Check(Math.Abs(CloudedCore.CatchUpFirst(17, 24, 0, 52) - 21) < 1e-9 && Math.Abs(CloudedCore.CatchUpFirst(4, 24, 0, 52) - 8) < 1e-9 && Math.Abs(CloudedCore.CatchUpFirst(20, 24, 0, 52) - 24) < 1e-9 && Math.Abs(CloudedCore.CatchUpFirst(3, 0, 10, 52) - 13) < 1e-9, "first fire: day phase kept, at 24 not 0; one-shot from its set time");
     }
 
@@ -266,7 +283,10 @@ static class CloudedCensusTest
         f.Recloud = true; Check(B(f).Bucket == CloudedCore.kBhStaticRef && B(f).Pins, "a static ref pins a re-cloud");
         f = new CloudedCore.BehaviourFacts(); f.AlarmsOut = 1; f.AlarmsKnown = 3; f.CatchUpOn = true;
         Check(B(f).Bucket == CloudedCore.kBhTimedOut && B(f).Pins, "an alarm reaching outside pins even with catch-up alarms");
-        f = new CloudedCore.BehaviourFacts(); f.AlarmsLocal = 1; Check(B(f).Bucket == CloudedCore.kBhTimedLocal && B(f).Pins, "local alarm pins until GC-9");
+        f = new CloudedCore.BehaviourFacts(); f.AlarmsLocal = 1; Check(B(f).Bucket == CloudedCore.kBhTimedLocal && B(f).Pins, "local alarm pins with alarm park off");
+        f.ParkOn = true; Check(B(f).Bucket == CloudedCore.kBhTimedLocal && !B(f).Pins && B(f).Why == "park", "GC-9: local alarm parks with alarm park on");
+        f.AlarmsOut = 1; Check(B(f).Bucket == CloudedCore.kBhTimedOut && B(f).Pins, "GC-9: an out-reaching alarm pins even with park on");
+        Reach();
         f = new CloudedCore.BehaviourFacts(); f.AlarmsKnown = 1; f.CatchUpOn = true;
         Check(B(f).Bucket == CloudedCore.kBhTimedKnown && !B(f).Pins, "catch-up alarm with catch-up on: clouds");
         f.CatchUpOn = false; Check(B(f).Pins, "catch-up alarm with catch-up off: pins");
@@ -275,6 +295,49 @@ static class CloudedCensusTest
         Check(!CloudedCore.LotLocalEvent("sOnWorldLoadFinishedEventHandler") && !CloudedCore.LotLocalEvent("OnRoutingEventCallback") && !CloudedCore.LotLocalEvent(null), "world-wide events are not lot-local");
         Check(!CloudedCore.LotLocalEvent("sOnObjectLotUpdateEventHandler") && !CloudedCore.LotLocalEvent("sOnLotTypeChangedEventHandler") && !CloudedCore.LotLocalEvent("sOnLotBoundsChangedEventHandler"), "I-670-12: unfiltered lot events pin");
     }
+
+    // docs/376 §11.2 GC-9: static reach of an alarm callback
+    static void Reach()
+    {
+        string why;
+        Check(CloudedCore.ReachOf("stsfld", "Mod.Cache", "sAll", false, out why) == CloudedCore.kReachOut && why == "static write Mod.Cache::sAll", "static store is out");
+        Check(CloudedCore.ReachOf("call", "Sims3.Gameplay.CAS.Household", "ModifyFamilyFunds", false, out why) == CloudedCore.kReachOut, "household funds are out");
+        Check(CloudedCore.ReachOf("call", "Sims3.Gameplay.Actors.Sim+Placeholder", "X", false, out why) == CloudedCore.kReachOut, "nested Sim types are out");
+        Check(CloudedCore.ReachOf("call", "Sims3.UI.StyledNotification", "Show", false, out why) == CloudedCore.kReachOut, "notifications are out");
+        Check(CloudedCore.ReachOf("call", "Sims3.Gameplay.Utilities.AlarmManager", "get_Global", false, out why) == CloudedCore.kReachOut, "global alarms are out");
+        Check(CloudedCore.ReachOf("call", "Sims3.Gameplay.Utilities.AlarmManager", "RemoveAlarm", false, out why) == CloudedCore.kReachLeaf, "own alarm manager is local");
+        Check(CloudedCore.ReachOf("call", "Sims3.Gameplay.Queries", "GetObjects", true, out why) == CloudedCore.kReachLeaf && CloudedCore.ReachOf("call", "Sims3.Gameplay.Queries", "GetObjects", false, out why) == CloudedCore.kReachOut, "query of one lot is local, a world query is out");
+        Check(CloudedCore.ReachOf("call", "System.Collections.Generic.List`1", "Add", false, out why) == CloudedCore.kReachLeaf && CloudedCore.ReachOf("call", "Sims3.Gameplay.Abstracts.GameObject", "Destroy", false, out why) == CloudedCore.kReachLeaf, "BCL and GameObject are leaves");
+        Check(CloudedCore.ReachOf("call", "Sims3.Store.Objects.GalleryShopBase", "DoSale", false, out why) == CloudedCore.kReachFollow, "own object code is followed");
+        Check(CloudedCore.ReachOf("call", null, "token", false, out why) == CloudedCore.kReachOut, "unresolved is out");
+        // walk: a -> b (follow) -> List.Add (leaf) = local; a -> c -> Household = out; cycles visit once; unreadable and cap fail closed
+        Dictionary<string, List<CloudedCore.ReachRef>> g = new Dictionary<string, List<CloudedCore.ReachRef>>();
+        g["a"] = new List<CloudedCore.ReachRef> { R("call", "Obj.T", "b", "b"), R("call", "Obj.T", "a", "a") };
+        g["b"] = new List<CloudedCore.ReachRef> { R("call", "System.Collections.Generic.List`1", "Add", null), R("call", "Obj.T", "a", "a") };
+        g["c"] = new List<CloudedCore.ReachRef> { R("call", "Obj.T", "d", "d") };
+        g["d"] = new List<CloudedCore.ReachRef> { R("call", "Sims3.Gameplay.CAS.Household", "get_ActiveHousehold", null) };
+        g["e"] = new List<CloudedCore.ReachRef> { R("call", "Obj.T", "x", "x") };
+        CloudedCore.ReachRefs refs = delegate(object m) { List<CloudedCore.ReachRef> l; return g.TryGetValue((string)m, out l) ? l : null; };
+        Check(CloudedCore.ReachWalk("a", refs, 4, 64) == null, "walk: local graph with a cycle is local");
+        Check(CloudedCore.ReachWalk("c", refs, 4, 64) == "reaches Sims3.Gameplay.CAS.Household::get_ActiveHousehold", "walk: a callee reaching the household is out");
+        Check(CloudedCore.ReachWalk("e", refs, 4, 64) == "unreadable x", "walk: unreadable callee is out");
+        Check(CloudedCore.ReachWalk("c", refs, 0, 64) == "walk cap at Obj.T::d", "walk: depth cap is out");
+        Check(CloudedCore.ReachWalk("a", refs, 4, 1) == "walk cap at Obj.T::b", "walk: method cap is out");
+        // class init check (static ctor risk of the M4 static scan): fake Mono memory
+        Dictionary<int, int> mem = new Dictionary<int, int>();
+        CloudedCore.ReadWord rd = delegate(int a) { int v; return mem.TryGetValue(a, out v) ? v : 0; };
+        int T = 0x100000, K = 0x200000, I = 0x300000, V = 0x400000;
+        mem[T] = K; mem[T + 4] = 0x12 << 16; mem[K + 0xB8] = I; mem[I] = 1; mem[I + 4] = 0; mem[I + 8] = V; mem[V + 0x18] = 2;
+        Check(CloudedCore.MonoClassInit(T, rd) == 1, "class init: vtable in domain 1 initialized = ran");
+        mem[V + 0x18] = 0; Check(CloudedCore.MonoClassInit(T, rd) == 0, "class init: vtable without the flag = never ran");
+        mem[I + 8] = 0; Check(CloudedCore.MonoClassInit(T, rd) == 0, "class init: no vtable = never ran");
+        mem[K + 0xB8] = 0; Check(CloudedCore.MonoClassInit(T, rd) == 0, "class init: no runtime info = never ran");
+        mem[K + 0xB8] = I; mem[I] = 99; Check(CloudedCore.MonoClassInit(T, rd) == -1, "class init: too many domains = unknown");
+        mem[I] = 1; mem[T + 4] = 0x15 << 16; Check(CloudedCore.MonoClassInit(T, rd) == -1, "class init: generic instance = unknown");
+        mem[T + 4] = 0x12 << 16; mem[T] = 0x20; Check(CloudedCore.MonoClassInit(T, rd) == -1 && CloudedCore.MonoClassInit(0, rd) == -1, "class init: pointer outside user space = unknown");
+        Check(CloudedCore.AlarmRead("FishTank.OnIncreaseDirtiness") == 1 && CloudedCore.AlarmRead("ConsignmentRegister.OnDailyAlarm") == -1 && CloudedCore.AlarmRead("Mod.X") == 0, "read verdicts");
+    }
+    static CloudedCore.ReachRef R(string op, string type, string member, string callee) { CloudedCore.ReachRef r = new CloudedCore.ReachRef(); r.Op = op; r.Type = type; r.Member = member; r.Callee = callee; return r; }
 
     static void Main()
     {

@@ -319,7 +319,7 @@ Until GC-9 is built, the GC-2 build pins every TIMED object whose alarm is not o
 | GC-6 | M6 offline behaviour scan for S3SA into `clouded-world-scan.ts` | - | Sonnet | 45 min | open |
 | GC-7 | M5 generic re-cloud capture | re-cloud lane | Opus | 3-4 h (design doc first) | open |
 | GC-8 | queue: store census with the switch on (11 worlds) + heavy-CC lot | GC-2..GC-3 | Sonnet | 30 min; 11 runs x 25-40 min | short correctness queue written 12-05 |
-| GC-9 | alarm end or park: §11.2 rules 2-5 per alarm at mark and page-out, generic once-on-return catch-up (random-equal) | GC-2, catch-up | Opus | RE 45 min + 2-3 h | new |
+| GC-9 | alarm end or park: §11.2 rules 2-5 per alarm at mark and page-out, generic once-on-return catch-up (random-equal) | GC-2, catch-up | Opus | RE 45 min + 2-3 h | built 12-05 (`gaps/lane-d-alarms-1205`, §11.6; queue `lane-d-alarms-1205`, not run) |
 | GC-10 | household near/plan check (§11.3) + forget: drop the wish through EA's own removal, opportunity offer check refuses a clouded target lot | GC-2; RE of the wish and opportunity offer paths | Opus | RE 45 min + 2 h | new |
 | GC-11 | NRaas tick-spreading: page-in exposes a lot's objects to bulk walks over several ticks | RE of which event or query NRaas walks on lot load | Opus + Sonnet | RE 45 min + 1-1.5 h | new |
 | GC-12 | NPC car cleanup: NPC on a clouded lot's car gets EA's spawned car; NPC + car removed once off screen (de-sim stub check) | de-sim stub | Sonnet | 1 h | new |
@@ -341,3 +341,57 @@ instance task fields of non-catalogue levels; static refs (re-cloud). Any reflec
 `cloudedgeneric: type=<T> asm=<A> bucket=<B>[ pin=<why>] obj=0x<id>[ recloud]`, the first object per type and up to 200 pinned
 objects per mark. No counters (log lines only). Risks: reading a mod type's statics can run its static constructor (re-cloud
 only); an alarm added between the snapshot and a later lot of the same tick is missed [inferred].
+
+### 11.6 GC-9 as built (2026-12-05, branch `gaps/lane-d-alarms-1205`, no game run)
+
+Switch `kCloudedAlarmPark` (default off; sub-switch of `cloudedcatchup`, so it also needs `kCloudedCatchUp` and `kCloudedBorn`),
+code `CloudedAlarmPark.cs`, pure parts `CloudedCore.ReachOf` / `ReachWalk` / `AlarmRead` / `MonoClassInit` and the `Once` mode
+of `CatchUpRun` (self-test `tools/selftest/cloudedcensus`, 7 new mutants). Ledger docs/51 §671.
+
+- **End or park (mark).** `CloudedGeneric.GnFacts` counts an alarm Local only when its callback target is the object, one of its
+  components or another object on the same lot (never a Sim; `ApTargetLocal`) and, with the switch on, the callback's code
+  reaches nothing outside the lot (`ApReach`). `BehaviourOf` then gives TIMED-LOCAL `pin=false why=park`. "Ending" is EA's own
+  path: a born lot's alarm never exists (the object is made at page-in); a re-clouded object's alarms go with
+  `GameObject.Dispose` (`GameObject.cs:3561-3573`). Rule 3 (an NPC's use in progress) stays BUSY and rule 4 (a Sim target) stays
+  out: both pin, logged, until GC-12's de-sim path ends them.
+- **Reach check (static, per callback method, cached).** First the callbacks read in the decompile (`AlarmRead`, table below),
+  else an IL walk of the callback and the callees it follows (depth 4, 64 methods). Out: a static store; a call into Sims,
+  descriptions, households, `LotManager`, `EventTracker`, `Simulator`, world-wide `Queries` (a query that takes a `Lot` is local),
+  Sim systems, situations, opportunities, careers, services, autonomy, interactions, skills, roles, map tags, UI or
+  `AlarmManager.Global`. Leaves: BCL, `SimIFace`, `GameObject`, `ScriptObject`, `Lot`, the lot's own `AlarmManager`,
+  `RandomUtil`, `SimClock`, `Localization`, components. Anything else is followed. Unreadable IL, an unresolved token or the
+  walk cap = out (fail closed). One line per callback method (the class log):
+  `cloudedalarm: cb=<Type.Method> asm=<assembly> verdict=local|out[ why=<reason>]`. [inferred I-671-1 for the leaf list]
+- **Once catch-up (page-in).** `CxRun` marks a not-replayed alarm of an object on the paged-in lot `Once` when the same check
+  says local. `CatchUpRun` fires it at most once, at its first virtual fire inside the time out, then moves it to vanilla's next
+  fire (a daily alarm keeps its hour). Alarms a once-fire sets are left as EA set them (count from now). Random-equal (Rodney
+  12-05). D3: the GalleryShop daily sale check is an `AddAlarmDay(0:00)` from `OnStartup`, so it is one once-fire when its lot
+  comes back after a midnight passed, if its IL walk says local (the store assembly is not in the local decompile; the live
+  `cloudedalarm` line decides). Catch-up line: `mechanisms=once:<Type.Method>:1,...`.
+- **Household.** Sim owners and Sim targets never park or fire; the catch-up skips the active household's lot and unknown scope
+  (`CxRun`, unchanged); out-reaching callbacks (household funds, notifications) keep the lot loaded.
+
+Catch-up set, read in the Steam 1.67 decompile (method bodies, member names only):
+
+| object | callback | verdict | why |
+|---|---|---|---|
+| `FishTank` | `OnIncreaseDirtiness`, `OnFilthyFishShouldDie`, `OnHungryFishShouldDie`, `OnShouldWoohoo`, `OnShouldPrey`, `OnShouldReturnToSwim` | local, once | own fish and dirt |
+| `FishTank` / `FishBowlBase` | `OnShouldFeedAutonomously` / `StartFeedAutonomouslyBroadcaster` | out | a reaction broadcaster that pushes Sims |
+| `FishBowlBase` | `KillFish` | local, once | own visuals |
+| `ChickenCoopClassic` | `AddEggs` | local, once | own eggs and chicks |
+| `ChickenCoopClassic` | `OnEggGoesPutrid`, `RemoveChicks` | out | notification to the owner, `Household` |
+| `PetFeedingStation` | `AutoFeedAlarmCallback` | out | reads the lot's pets (Sims) |
+| `ConsignmentRegister`, `BotShopRegister` | `OnDailyAlarm` | out | household funds, `EventTracker`, notifications: the lot stays loaded |
+| `BotShopRegister` | `OnMagicHourAlarm` | local, once | own list |
+| `RelicStoreRegister` | `UpdateRegisterItems` | local, once | own stock |
+| `BakeSaleTable` | `UpdateBakedGoodsDemand` | local, once | own demand |
+| `BakeSaleTable` | `ReenableAutonomyAndCleanupAlarm`, `NPCCleanUpAlarmHandler` | out | Sim autonomy and posture, global alarm |
+| `ShoppingPedestal` | `OnSaleCallback`, `EndSaleCallback` | local, once | geometry state, own alarms |
+| `FishingSpot` | `ActivateSpawner`, `DeactivateSpawner` | local, once | own spot and effects |
+| GalleryShop (store assembly) | daily sale check | IL walk at run time | D3: one fire |
+
+Static-constructor guard (coordinator 12-05, GC-3's M4 risk): the re-cloud static scan reads a static field only when its class's
+static constructor has already run (`GnClassInit`: no type initializer, or Mono's vtable `initialized` bit through
+`Type.TypeHandle.Value`, `CloudedCore.MonoClassInit`). A class whose initializer never ran is skipped (its statics hold defaults;
+nothing can store into them without running it first, [inferred I-671-2]); a class whose state cannot be read makes every
+re-cloud static check answer `class init unreadable <Type>` (STATIC-REF, pin).

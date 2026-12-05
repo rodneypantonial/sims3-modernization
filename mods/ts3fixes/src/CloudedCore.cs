@@ -584,6 +584,7 @@ namespace Ts3Fixes
         public sealed class CatchUpAlarm
         {
             public object Key; public double LeftH, PeriodH; public bool Allowed; public string Name;
+            public bool Once;   // docs/376 GC-9: a parked lot-local alarm, fired at most once over dt (random-equal), then moved to vanilla's phase
             public double Off, Next;   // set by CatchUpRun: virtual time it was set at, virtual time of its next fire (0 = born, dt = now)
         }
 
@@ -623,7 +624,8 @@ namespace Ts3Fixes
                 if (fires >= cap) { capped = true; break; }
                 double tau = due.Next;
                 fire(due);
-                if (due.PeriodH > 0) due.Next += due.PeriodH; else known.Remove(due.Key);
+                if (due.PeriodH > 0) { due.Next += due.PeriodH; if (due.Once) while (due.Next <= dtH) due.Next += due.PeriodH; }   // GC-9: once, then vanilla's phase
+                else known.Remove(due.Key);
                 fires++;
                 Dictionary<object, bool> seen = new Dictionary<object, bool>();
                 foreach (CatchUpAlarm a in snapshot())
@@ -633,6 +635,7 @@ namespace Ts3Fixes
                     CatchUpAlarm k;
                     if (known.TryGetValue(a.Key, out k)) { k.LeftH = a.LeftH; continue; }
                     if (a.Key.Equals(due.Key)) continue;   // the one-shot just fired, if the snapshot still lists it
+                    if (a.Once) continue;   // GC-9: an alarm a once-fire set stays as EA set it (counts from now): one fire per parked alarm
                     a.Off = tau; a.Next = CatchUpFirst(a.LeftH, a.PeriodH, tau, dtH); known[a.Key] = a;
                 }
                 List<object> gone = new List<object>();
@@ -796,7 +799,7 @@ namespace Ts3Fixes
         public static string BucketName(int b) { return b >= 0 && b < sBhNames.Length ? sBhNames[b] : "bucket " + b; }
         public sealed class BehaviourFacts
         {
-            public bool Household, Busy, Unreadable, Recloud, CatchUpOn;
+            public bool Household, Busy, Unreadable, Recloud, CatchUpOn, ParkOn;   // ParkOn: GC-9 kCloudedAlarmPark (lot-local alarms park)
             public int Listeners, AlarmsKnown, AlarmsLocal, AlarmsOut;   // B3 listeners; B1/B2 alarms by callback kind
             public string WorldEvent, TaskField, StaticRef, Why;          // first non-lot-local World event, task field, static field (re-cloud)
         }
@@ -813,7 +816,7 @@ namespace Ts3Fixes
             if (f.TaskField != null) return Bh(b, kBhTask, true, "task " + f.TaskField);
             if (f.Recloud && f.StaticRef != null) return Bh(b, kBhStaticRef, true, "static " + f.StaticRef);
             if (f.AlarmsOut > 0) return Bh(b, kBhTimedOut, true, "alarm reaches outside (" + f.AlarmsOut + ")");
-            if (f.AlarmsLocal > 0) return Bh(b, kBhTimedLocal, true, "alarm park not built (" + f.AlarmsLocal + ")");
+            if (f.AlarmsLocal > 0) return Bh(b, kBhTimedLocal, !f.ParkOn, f.ParkOn ? "park" : "alarm park off (" + f.AlarmsLocal + ")");
             if (f.AlarmsKnown > 0) return Bh(b, kBhTimedKnown, !f.CatchUpOn, f.CatchUpOn ? "catch-up" : "catch-up off (" + f.AlarmsKnown + ")");
             return Bh(b, kBhStatic, false, "static");
         }
@@ -833,6 +836,110 @@ namespace Ts3Fixes
             "OnWallsChangedCallback", "OnBuildBuyFeedbackCallback", "OnHideAllBuildBuyFeedbackCallback", "OnUndoRedoStateChangeCallback",
             "OnEyedropperPickCallback", "OnLotLevelInfoChangeCallback" };
         public static bool LotLocalEvent(string field) { return field != null && (field.StartsWith("OnHandTool") || Array.IndexOf(kLotLocalEvents, field) >= 0); }
+
+        // ---- docs/376 §11.2 GC-9: does an alarm callback reach outside its lot? Static, per callback method: its IL member
+        // references and those of the callees it follows. Out = the lot stays loaded (rule 5); local = park (rule 2) and one
+        // catch-up fire at page-in. Fail closed: unreadable IL, a static store or the walk cap = out. [inferred I-671-1: the
+        // leaf types below act on the calling object or its own lot only]
+        public const int kReachLeaf = 0, kReachFollow = 1, kReachOut = 2;
+        static readonly string[] kReachOutTypes = { "Sims3.Gameplay.Actors.Sim", "Sims3.Gameplay.CAS.SimDescription", "Sims3.Gameplay.CAS.MiniSimDescription",
+            "Sims3.Gameplay.CAS.Household", "Sims3.Gameplay.Core.LotManager", "Sims3.Gameplay.EventSystem.EventTracker", "Sims3.SimIFace.Simulator",
+            "Sims3.Gameplay.Queries", "Sims3.SimIFace.Queries" };
+        static readonly string[] kReachOutPrefixes = { "Sims3.Gameplay.Actors.Sim+", "Sims3.Gameplay.CAS.Household+", "Sims3.Gameplay.ActorSystems.", "Sims3.Gameplay.Situations.", "Sims3.Gameplay.Opportunities.",
+            "Sims3.Gameplay.Careers.", "Sims3.Gameplay.ActiveCareer.", "Sims3.Gameplay.Services.", "Sims3.Gameplay.Autonomy.", "Sims3.Gameplay.Socializing.",
+            "Sims3.Gameplay.StoryProgression.", "Sims3.Gameplay.Interactions.", "Sims3.Gameplay.Skills.", "Sims3.Gameplay.Academics.", "Sims3.Gameplay.Roles.",
+            "Sims3.Gameplay.MapTags.", "Sims3.UI.", "Sims3.Gameplay.UI." };
+        static readonly string[] kReachLeafTypes = { "Sims3.Gameplay.Abstracts.GameObject", "Sims3.Gameplay.Abstracts.ScriptObject", "Sims3.Gameplay.Core.Lot",
+            "Sims3.Gameplay.Utilities.AlarmManager", "Sims3.Gameplay.Utilities.RandomUtil", "Sims3.Gameplay.Utilities.SimClock",
+            "Sims3.Gameplay.Utilities.Localization", "Sims3.Gameplay.Abstracts.ObjectGuid" };
+        static readonly string[] kReachLeafPrefixes = { "System.", "Sims3.SimIFace.", "Sims3.Gameplay.ObjectComponents.", "Sims3.Gameplay.Core.Lot+" };
+
+        // op: "call" (call, callvirt, newobj), "ftn" (ldftn, ldvirtftn), "stsfld" (stsfld, ldsflda). lotArg: the call takes a Lot
+        // (a typed query of one lot is lot-local).
+        public static int ReachOf(string op, string type, string member, bool lotArg, out string why)
+        {
+            why = null;
+            if (op == "stsfld") { why = "static write " + type + "::" + member; return kReachOut; }
+            if (type == null) { why = "unresolved " + member; return kReachOut; }
+            if (type == "Sims3.Gameplay.Utilities.AlarmManager" && member == "get_Global") { why = "global alarms"; return kReachOut; }
+            bool query = type == "Sims3.Gameplay.Queries" || type == "Sims3.SimIFace.Queries";
+            if (query && lotArg) return kReachLeaf;
+            if (Array.IndexOf(kReachOutTypes, type) >= 0 || StartsAny(type, kReachOutPrefixes)) { why = "reaches " + type + "::" + member; return kReachOut; }
+            if (Array.IndexOf(kReachLeafTypes, type) >= 0 || StartsAny(type, kReachLeafPrefixes)) return kReachLeaf;
+            return kReachFollow;
+        }
+        static bool StartsAny(string s, string[] pre) { foreach (string p in pre) if (s.StartsWith(p, StringComparison.Ordinal)) return true; return false; }
+
+        public sealed class ReachRef { public string Op, Type, Member; public bool LotArg; public object Callee; }
+        public delegate List<ReachRef> ReachRefs(object method);   // null = unreadable (no IL, a token that does not resolve)
+        // Walks root and the callees ReachOf follows (breadth first, each method once). null = local; else why it is out.
+        public static string ReachWalk(object root, ReachRefs refs, int maxDepth, int maxMethods)
+        {
+            Dictionary<object, bool> seen = new Dictionary<object, bool>();
+            List<object> level = new List<object>(); level.Add(root); seen[root] = true;
+            for (int depth = 0; level.Count > 0; depth++)
+            {
+                List<object> next = new List<object>();
+                foreach (object m in level)
+                {
+                    List<ReachRef> rs = refs(m);
+                    if (rs == null) return "unreadable " + m;
+                    foreach (ReachRef r in rs)
+                    {
+                        string why;
+                        int k = ReachOf(r.Op, r.Type, r.Member, r.LotArg, out why);
+                        if (k == kReachOut) return why;
+                        if (k == kReachLeaf || r.Callee == null || seen.ContainsKey(r.Callee)) continue;
+                        if (depth + 1 > maxDepth || seen.Count >= maxMethods) return "walk cap at " + r.Type + "::" + r.Member;
+                        seen[r.Callee] = true; next.Add(r.Callee);
+                    }
+                }
+                level = next;
+            }
+            return null;
+        }
+
+        // Callbacks read in the Steam 1.67 decompile (docs/376 §11.6): +1 = lot-local (park, one catch-up fire), -1 = reaches
+        // outside (household funds, notifications, Sims, global alarms: the lot stays loaded), 0 = not listed (the IL walk decides).
+        static readonly string[] kAlarmLocalRead = { "FishTank.OnIncreaseDirtiness", "FishTank.OnFilthyFishShouldDie", "FishTank.OnHungryFishShouldDie",
+            "FishTank.OnShouldWoohoo", "FishTank.OnShouldPrey", "FishTank.OnShouldReturnToSwim", "FishBowlBase.KillFish", "ChickenCoopClassic.AddEggs",
+            "BotShopRegister.OnMagicHourAlarm", "RelicStoreRegister.UpdateRegisterItems", "BakeSaleTable.UpdateBakedGoodsDemand",
+            "ShoppingPedestal.OnSaleCallback", "ShoppingPedestal.EndSaleCallback", "FishingSpot.ActivateSpawner", "FishingSpot.DeactivateSpawner" };
+        static readonly string[] kAlarmOutRead = { "FishTank.OnShouldFeedAutonomously", "FishBowlBase.StartFeedAutonomouslyBroadcaster",
+            "ChickenCoopClassic.OnEggGoesPutrid", "ChickenCoopClassic.RemoveChicks", "PetFeedingStation.AutoFeedAlarmCallback",
+            "ConsignmentRegister.OnDailyAlarm", "BotShopRegister.OnDailyAlarm", "BakeSaleTable.ReenableAutonomyAndCleanupAlarm", "BakeSaleTable.NPCCleanUpAlarmHandler" };
+        // Has Mono run this class's static constructor? monoType = MonoType* of a class or value type: +0 MonoClass*, +4 bits 16-23
+        // the element type (0x12 class, 0x11 value type; anything else, e.g. a generic instance, = unknown). MonoClass +0xB8 =
+        // runtime info: u16 max domain id at +0, one vtable per domain from +4; vtable +0x18 bit 2 = initialized (offsets as native
+        // satb.cpp SatbVtable / SatbStaticAddr). No vtable in any domain = never initialised (a vtable is made before the
+        // constructor runs). 1 = ran, 0 = never ran, -1 = unknown (a pointer outside user space, too many domains, a read that throws).
+        public delegate int ReadWord(int addr);
+        public static int MonoClassInit(int monoType, ReadWord rd)
+        {
+            if (!UserPtr(monoType)) return -1;
+            int kind = (rd(monoType + 4) >> 16) & 0xFF;
+            if (kind != 0x12 && kind != 0x11) return -1;
+            int klass = rd(monoType);
+            if (!UserPtr(klass)) return -1;
+            int info = rd(klass + 0xB8);
+            if (info == 0) return 0;
+            if (!UserPtr(info)) return -1;
+            int max = rd(info) & 0xFFFF;
+            if (max > 16) return -1;
+            bool any = false;
+            for (int d = 0; d <= max; d++)
+            {
+                int vt = rd(info + 4 + 4 * d);
+                if (vt == 0) continue;
+                if (!UserPtr(vt)) return -1;
+                any = true;
+                if ((rd(vt + 0x18) & 2) == 0) return 0;   // shortcut: one domain answers for all (TS3 runs one script domain)
+            }
+            return any ? 1 : 0;
+        }
+        static bool UserPtr(int p) { uint u = (uint)p; return u >= 0x10000 && u < 0xFFFF0000u && (u & 3) == 0; }
+
+        public static int AlarmRead(string key) { return Array.IndexOf(kAlarmLocalRead, key) >= 0 ? 1 : Array.IndexOf(kAlarmOutRead, key) >= 0 ? -1 : 0; }
         static void Add(List<HookResult> m, int rule, string hook, string key) { HookResult h = new HookResult(); h.Rule = rule; h.Hook = hook; h.Key = key; m.Add(h); }
 
         // the line a type logs once: cloudedhooks: type=<T> hook=<H> rule=<R>

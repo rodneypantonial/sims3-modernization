@@ -60,13 +60,14 @@ namespace Ts3Fixes
         static readonly Dictionary<ulong, int> sGnListenKey = new Dictionary<ulong, int>();
         static readonly Dictionary<object, string> sGnWorld = new Dictionary<object, string>();
         static Dictionary<ulong, string> sGnStatics;
+        static string sGnStaticFail;   // a class whose init state could not be read: every re-cloud static check pins
         static readonly RecloudCore.FieldScan sGnStaticScan = new RecloudCore.FieldScan();
         static readonly Dictionary<Type, bool> sGnLogged = new Dictionary<Type, bool>();
         static readonly Dictionary<Type, List<FieldInfo>> sGnTaskFields = new Dictionary<Type, List<FieldInfo>>();
         static int sGnPinLines;
         const int kGnPinLinesMax = 200;   // per mark; the first line per type is always written
 
-        internal static void GnSnapReset() { sGnSnapAt = long.MinValue; sGnStatics = null; sGnPinLines = 0; }
+        internal static void GnSnapReset() { sGnSnapAt = long.MinValue; sGnStatics = null; sGnStaticFail = null; sGnPinLines = 0; }
 
         // the object a delegate target stands for: a component's owner, else itself
         static object GnHolder(object target) { ObjectComponent c = target as ObjectComponent; return c != null && c.Owner != null ? (object)c.Owner : target; }
@@ -83,7 +84,7 @@ namespace Ts3Fixes
         {
             long now = SimClock.CurrentTicks;
             if (now == sGnSnapAt) return;
-            sGnSnapAt = now; sGnSnapFail = null; sGnStatics = null;
+            sGnSnapAt = now; sGnSnapFail = null; sGnStatics = null; sGnStaticFail = null;
             sGnAlarms.Clear(); sGnListen.Clear(); sGnListenKey.Clear(); sGnWorld.Clear();
             try
             {
@@ -175,6 +176,11 @@ namespace Ts3Fixes
                 foreach (Assembly a in AppDomain.CurrentDomain.GetAssemblies()) if (GnScannable(a)) asms.Add(a);
                 foreach (FieldInfo f in sGnStaticScan.Get(asms.ToArray(), GnStaticKeep))
                 {
+                    // reading a static runs its class's static constructor if it never ran (a mod's code at a mark): read only
+                    // initialised classes; never initialised = defaults only (skip); unknown = every re-cloud pins (fail closed)
+                    int ci = GnClassInit(f.DeclaringType);
+                    if (ci == 0) continue;
+                    if (ci < 0) { sGnStaticFail = "class init unreadable " + f.DeclaringType.FullName; break; }
                     object v = null;
                     try { v = f.GetValue(null); } catch (Exception) { }
                     if (v == null) continue;
@@ -189,7 +195,18 @@ namespace Ts3Fixes
                 }
             }
             string r;
+            if (sGnStaticFail != null) return sGnStaticFail;
             return sGnStatics.TryGetValue(g.ObjectId.Value, out r) ? r : null;
+        }
+        // 1 = class init ran (or no static constructor: nothing to run), 0 = never ran, -1 = unknown. Mono's own state:
+        // Type.TypeHandle.Value = MonoType* [inferred I-671-3] -> MonoClass* -> runtime info -> vtable initialized bit
+        // (CloudedCore.MonoClassInit, offsets from native satb.cpp, verified there for this Mono build).
+        static int GnClassInit(Type t)
+        {
+            if (t == null) return -1;
+            if (t.TypeInitializer == null) return 1;
+            try { return CloudedCore.MonoClassInit(t.TypeHandle.Value.ToInt32(), delegate(int a) { return System.Runtime.InteropServices.Marshal.ReadInt32(new IntPtr(a)); }); }
+            catch (Exception) { return -1; }
         }
         static void GnStaticNote(IGameObject o, string name) { if (o != null && !sGnStatics.ContainsKey(o.ObjectId.Value)) sGnStatics[o.ObjectId.Value] = name; }
 
@@ -223,7 +240,7 @@ namespace Ts3Fixes
         {
             CloudedCore.BehaviourFacts f = new CloudedCore.BehaviourFacts();
             f.Recloud = recloud;
-            f.CatchUpOn = CxOn();
+            f.CatchUpOn = CxOn(); f.ParkOn = ApOn();
             GnSims(g.ActorsUsingMe, f); GnSims(g.ReferenceList, f); GnSims(g.RoutingReferenceList, f);
             if (g.InUse) f.Busy = true;
             int hops = 0;
@@ -242,9 +259,10 @@ namespace Ts3Fixes
                 foreach (Delegate cb in cbs)
                 {
                     if (CxAllowed(cb) != null) { f.AlarmsKnown++; continue; }
-                    GameObject at = GnHolder(cb.Target) as GameObject;
-                    if (at == g || (at != null && lot != null && at.LotCurrent == lot)) f.AlarmsLocal++;
-                    else f.AlarmsOut++;   // a static callback or another target: reaches outside the lot
+                    // GC-9 (CloudedAlarmPark.cs): local = target on this object / lot (never a Sim) and, with alarm park on, a
+                    // callback whose code reaches nothing outside the lot; with park off a local alarm pins anyway (no IL walk)
+                    if (ApTargetLocal(cb.Target, g, lot) && (!f.ParkOn || ApReach(cb) == null)) f.AlarmsLocal++;
+                    else f.AlarmsOut++;   // a static callback, a Sim or another lot's target, or code reaching outside the lot
                 }
             int n;
             if (sGnListen.TryGetValue(g, out n)) f.Listeners += n;
