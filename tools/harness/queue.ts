@@ -193,7 +193,9 @@
 //   drift line; the hitch reports drop the first minute only after a load or reload (<tag>-session.json, worst-hitches.ts).
 // rewind: "auto" | "off" (queue level, default REWIND_DEFAULT; TS3_REWIND overrides; job "rewind": false opts out; docs/270 §30,
 //   queue-rewind.ts): consecutive profile/repro jobs with the same game start (keyOf) form a rewind group. In a real run only with
-//   Bin state apex-rewind (rewindMode = True in Bin\bridge.conf; else no group, no ini change). Grouped jobs get ini [Rewind] Park=1
+//   Bin state apex-rewind (rewindMode = True in Bin\bridge.conf; else no group, no ini change) or player-rewind (docs/270 §41: the
+//   Bin's own bridge pair has rewind mode: the queue adds rewindMode = True to both bridge.conf after the player record, which puts
+//   them back; the default is then "auto"). Grouped jobs get ini [Rewind] Park=1
 //   Offline=1 and callSites false. After the first job's load (and a fresh fallback load) rewind-spike serve takes a snapshot (probe
 //   agent detached, route worker parked, game paused, speed put back); every later job of the group starts with a rewind to it
 //   (verify code 0 and switches read back equal) instead of quit + relaunch + load. Refused (2) or failed (3, game not answering,
@@ -316,6 +318,7 @@ import { BLOCKED as EXTRA_BLOCKED, extraAsiInstall, extraIni, extraLog, extraMar
 import { BIN, configBin, s3mmFiles, EA_LAUNCHER, EA_URI, GAME_EXE, gameRunning, isSteamGame, killLeftovers, LAUNCH, logUntrackedGame, MACHINE, machineTag, relaunched, seenPids } from './game-exe.ts';
 import { checkCfg as checkFailFast, describe as describeFailFast, routingGuard, type FailFast } from './routing-failfast.ts';
 import { checkRequire, flatDelta, parseRequire, startupDeltaLint } from './fixes-require.ts';
+import { failed, preflight, PREFLIGHT_EXIT, report as preflightReport } from './preflight.ts';
 import { parseHitchTasks } from './hitch-tasks.ts';
 import { parseRule } from './frame-lead.ts';
 import { abFixesClash } from './native-switches.ts';
@@ -330,6 +333,7 @@ import { saveForeground } from './focus-game.ts';
 import { parseStory, smokeFails, storyFile } from './story-report.ts';
 import { clearJob, MAIN_ROOT, markJob, registerOwner, waitHold } from './hold.ts';
 import { pending as modsPending, restoreMods, snapshotMods } from './mods-restore.ts';
+import { checkLine as playerCheckLine, guardStart as playerGuardStart, pending as playerPending, playerRewindOn, restore as playerRestore, rewindPairWhy, WORLD_STORE } from './player-baseline.ts';
 import { directLoadProof, parseLoadSplit } from './load-split.ts';
 import { dayFails } from './story-day.ts';
 import { load as loadRun, type Run } from './freeze-report.ts';
@@ -343,7 +347,7 @@ import { community, defaultSpec as vanillaSpec, install as vanillaInstall, mfile
 import { inventory as modInventory, modClash, MOD_SET_RE, scriptAsmLine } from '../mod-set.ts';
 
 const { values, positionals } = parseArgs({ allowPositionals: true, options: {
-  'dry-run': { type: 'boolean' }, 'no-publish': { type: 'boolean' }, from: { type: 'string' }, only: { type: 'string' }, 'self-check': { type: 'boolean' }, 'restore-content': { type: 'boolean' }, 'no-smoke': { type: 'boolean' }, 'stop-on-fail': { type: 'boolean' }, 'close-spotify': { type: 'boolean' }, port: { type: 'string', default: '47891' },
+  'dry-run': { type: 'boolean' }, 'no-preflight': { type: 'boolean' }, 'no-publish': { type: 'boolean' }, from: { type: 'string' }, only: { type: 'string' }, 'self-check': { type: 'boolean' }, 'restore-content': { type: 'boolean' }, 'no-smoke': { type: 'boolean' }, 'stop-on-fail': { type: 'boolean' }, 'close-spotify': { type: 'boolean' }, port: { type: 'string', default: '47891' },
 } });
 const ROOT = resolve(import.meta.dirname, '..', '..');
 const H = (f: string) => join(ROOT, 'tools', 'harness', f);
@@ -443,7 +447,7 @@ function versionPinMiss(j: { asi?: string; logRequire?: Record<string, number> }
 }
 
 // every top-level job key queue.ts reads (Job type plus the optional extras); anything else is a typo or a profile key at the wrong level
-const JOB_KEYS = new Set(['id', 'atlasSet', 'dogfood', 'quitsGame', 'note', 'expectHang', 'asi', 'ini', 'defaultIni', 'optionsIni', 's3ppIni', 's3ssToml', 'apexProfiler', 'apexToml', 'dxvkConf', 'd3d9Dll', 'gameArgs', 'launch', 'fixes', 'fixesBuild', 'fixesPackage', 'iniBase', 'scriptErrorsAllow', 'fixesRequire', 'save', 'content', 'ccSet', 'ccLots', 'clearUserDirs', 'modSet', 'callSites', 'run', 'saveMatrix', 'pin', 'pinReason', 'rerunOf', 'shadowCheck', 'timeoutMin', 'minCounters', 'nativeRequire', 'logRequire', 'logForbid', 'apexLogRequire', 'apexLogForbid', 'regexCases', 'noiseCheck', 'earlyGates', 'report', 'routingFailFast', 'scriptErrorsMax', 'scriptErrorsReport', 'scriptErrorsReportBefore', 'stopQueueOnFail', 'crashHunt', 'reuseSession', 'rewind', 'releaseDefaults', 'skipIfMissing', 'ourMods', 'agentArm', 'recordGif', 'rewindRequire', 'checkAt', 'expectFail', 'agentPackage', 'extraAsi', 'probeTestSqueeze']);
+const JOB_KEYS = new Set(['id', 'atlasRequires', 'preflightGone', 'clearUserDirs', 'atlasSet', 'dogfood', 'quitsGame', 'note', 'expectHang', 'asi', 'ini', 'defaultIni', 'optionsIni', 's3ppIni', 's3ssToml', 'apexProfiler', 'apexToml', 'dxvkConf', 'd3d9Dll', 'gameArgs', 'launch', 'fixes', 'fixesBuild', 'fixesPackage', 'iniBase', 'scriptErrorsAllow', 'fixesRequire', 'save', 'content', 'ccSet', 'ccLots', 'modSet', 'callSites', 'run', 'saveMatrix', 'pin', 'pinReason', 'rerunOf', 'shadowCheck', 'timeoutMin', 'minCounters', 'nativeRequire', 'logRequire', 'logForbid', 'apexLogRequire', 'apexLogForbid', 'regexCases', 'noiseCheck', 'earlyGates', 'report', 'routingFailFast', 'scriptErrorsMax', 'scriptErrorsReport', 'scriptErrorsReportBefore', 'stopQueueOnFail', 'crashHunt', 'reuseSession', 'rewind', 'releaseDefaults', 'skipIfMissing', 'ourMods', 'agentArm', 'recordGif', 'rewindRequire', 'checkAt', 'expectFail', 'agentPackage', 'extraAsi', 'probeTestSqueeze']);
 // ---- vanilla mode (docs/236): what a job may not ask for without ts3native/ts3fixes, and the checks the row names as N/A
 // results md cell: at most `max` chars, cut at an item boundary (", " / "; " / "<br>") and marked, never inside a number
 // (docs/277 §1: the cut at 400 turned aut_l0_pairn_hh 397 / 3163 into "3" / "316"; full values stay in the jsonl row)
@@ -901,13 +905,16 @@ export function wiHeader(text: string) {
 }
 
 // content variants: fixes.json sets moved out of Mods (offload-phase0.ts: nocc-* = neither set, cc-* = no Store repacks)
-const CONTENT: Record<string, string[]> = { 'as-is': [], 'no-cc': ['user-cc', 'store-repacks-test'], 'no-store': ['store-repacks-test'],
+// no-cc (player baseline 12-05): every Mods .package no fix installed (install-fixes state.json) and not ours = Rodney's current CC plus the
+// Store repacks; fixes.json user-cc is the old 10-11 backup set (offload-phase0.ts only)
+const CONTENT: Record<string, string[]> = { 'as-is': [], 'no-cc': ['player-cc'], 'no-store': ['store-repacks-test'],
   'no-randomizer': ['randomizer'] };
 const NEVER_MOVE = /(^|\/)(ts3agent|ts3fixes|ts3-nointro)\.package$/i;
 // match: only files whose Mods-relative path contains it
 type ContentSet = { include: string[]; exclude: string[]; match?: string };
 // harness-only sets (no install-fixes entry): Lyralei's TheRandomizer pops event dialogs the autopilot can't answer (2026-11-04)
-const LOCAL_SETS: Record<string, ContentSet> = { randomizer: { include: ['Packages'], exclude: [], match: 'TheRandomizer' } };
+const LOCAL_SETS: Record<string, ContentSet> = { randomizer: { include: ['Packages'], exclude: [], match: 'TheRandomizer' },
+  'player-cc': { include: ['Packages', 'Overrides'], exclude: ['Packages/cc-synth/', 'Packages/mod-set/'] } };
 const contentSets = (variant: string): ContentSet[] => {
   const fixes = JSON.parse(readFileSync(join(ROOT, 'tools', 'setup', 'fixes.json'), 'utf8')) as { id: string; config?: ContentSet }[];
   return CONTENT[variant].map(id => LOCAL_SETS[id] ?? fixes.find(f => f.id === id)!.config!);
@@ -1795,7 +1802,8 @@ if (values['self-check']) {
     [[{ id: 'a', asi: 'tested', save: 'menu', run: { menuMemory: { draws: 0 } } }], /draws/],
   ];
   assert.equal(parseQueue([{ id: 'a', asi: 'tested', save: 'menu', content: 'no-cc', run: { menuMemory: {} } }])[0].content, 'no-cc');
-  assert.equal(contentSets('no-cc').length, 2);
+  assert.equal(contentSets('no-cc').length, 1);
+  assert.deepEqual(contentSets('no-cc')[0].include, ['Packages', 'Overrides'], 'no-cc = the whole player Mods minus fix files (keep)');
   assert.ok(contentSets('no-store')[0].include.includes('Packages/Sims 3 Store'));
   assert.equal(parseQueue([{ id: 'p', asi: 'tested', save: 'S', gameArgs: ['-disablestoryprogression'], run: { profile: { minutes: 10, seed: 7 } } },
     { id: 'i', asi: 'tested', save: 'menu', defaultIni: { 'Config.SimulatorRandomSeed': 7 }, run: { menuMemory: { draws: 3 } } }]).length, 2);
@@ -2873,6 +2881,13 @@ const stale = staleFile ? `content stash manifest from an unfinished run: ${stal
 if (stale && !values['dry-run']) { console.error(`refusing to start: ${stale}`); process.exit(2); }
 const queueName = basename(file).replace(/\.json$/i, '');
 const queueJson = JSON.parse(readFileSync(resolve(file), 'utf8'));
+// preflight.ts (2026-12-04): log rules against the pinned binaries' formats, pins, atlasRequires; FAIL refuses the queue
+// (exit PREFLIGHT_EXIT, chain.ts logs FAIL-preflight). --dry-run prints it too. --no-preflight skips it (false FAIL at night).
+if (!values['no-preflight']) {
+  const rows = preflight(resolve(file), { cwd: ROOT });
+  console.log(`preflight: ${failed(rows) ? 'FAIL' : 'ok'}`); for (const l of preflightReport(rows)) console.log(`  ${l}`);
+  if (failed(rows) && !values['dry-run']) { console.error('refusing to start: preflight FAIL (node tools/harness/preflight.ts <queue> --all; --no-preflight skips)'); process.exit(PREFLIGHT_EXIT); }
+}
 const all = parseQueue(queueJson);
 // vanilla mode (header): the env or the queue file turns it on; children (cycle.ts, save-matrix.ts) read TS3_VANILLA
 const VANILLA = vanillaEnv() || queueJson?.vanilla === true;
@@ -2978,8 +2993,11 @@ const itemsOf = (j: Job): ReproItem[] | null => (j.run.profile?.repros ? reproIt
 // the next job may take over the running game: reuse on for it, same key, a profile run that can share a load
 const canTakeOver = (key: string, next?: Job) => !!next && !!reuseOf(next) && !reuseBlock(next) && keyOf(next) === key;
 // docs/270 §30: rewind groups (queue-rewind.ts); keyed with the ini and callSites the group adds, so they never split a group
-const REWIND = queueRewind(queueJson), BRIDGE_CONF = join(BIN, 'bridge.conf');
-const rwBin = existsSync(BRIDGE_CONF) && REWIND_ON.test(readFileSync(BRIDGE_CONF, 'utf8'));
+// docs/270 §41: a Bin whose own bridge pair has rewind mode but no rewindMode line (the player's stock Apex 4.3.6) gets Bin state
+// player-rewind after the player record (below, put back with it); rewind is then the default for queues without a "rewind" key
+const BRIDGE_CONF = join(BIN, 'bridge.conf'), rwConf = existsSync(BRIDGE_CONF) && REWIND_ON.test(readFileSync(BRIDGE_CONF, 'utf8'));
+const rwPlayer = !rwConf && !VANILLA && !rewindPairWhy(BIN);
+const REWIND = queueRewind(queueJson, process.env, rwPlayer ? 'auto' : undefined), rwBin = rwConf || rwPlayer;
 const rwKey = (j: Job) => keyOf({ ...j, callSites: false, ini: { ...j.ini, ...REWIND_INI } });
 // docs/272 §3: queue rewindGroupBySave reorders the whole list (barriers: no-rewind jobs, stopQueueOnFail gates, smoke jobs); the gain line is in every dry run
 const rwBarrier = (j: Job) => rewindBlock(j, VANILLA) || (j.stopQueueOnFail ? 'stopQueueOnFail' : '') || (/smoke/i.test(j.id) ? 'smoke job' : '');
@@ -2989,6 +3007,7 @@ if (BY_SAVE) { all.splice(0, all.length, ...grouped); jobs = selectJobs(); }
 const rwGroups = rewindGroups(jobs, () => REWIND === 'auto', j => rewindBlock(j, VANILLA), rwKey);
 const rwPlanned = rewindSummary({ groups: new Set(rwGroups.values()).size, members: rwGroups.size, jobs: jobs.length });
 if (!values['dry-run'] && rwGroups.size && !rwBin) { log('rewind: Bin state is not apex-rewind (no rewindMode = True in Bin\\bridge.conf): every job starts fresh, no [Rewind] ini added'); rwGroups.clear(); }
+const rwIniBefore = new Map([...rwGroups.keys()].map(j => [j, { ini: j.ini, callSites: j.callSites }] as const));
 for (const j of rwGroups.keys()) { j.ini = { ...j.ini, ...REWIND_INI }; j.callSites ??= false; }
 let rwOff = false, rwFails = 0;
 const armRuns: ArmSummary[] = []; // docs/272 §4: this run's per-arm profile data for the A/B summary at the end
@@ -3012,7 +3031,7 @@ for (const j of jobs) {
     try { if (loopOfId(it.id)) checkLoop(loopOfId(it.id)); } catch (e: any) { console.error(`${j.id}: repro ${it.id}: ${e.message}`); process.exit(2); }
   }
   if (!saveOf(j)) { console.error(`${j.id}: no save`); process.exit(2); }
-  const noWorld = [j.run.repro, j.run.profile?.repro, ...(itemsOf(j) ?? []).map(it => it.id)].flatMap(id => id ? missingWorlds(REPROS.find(r => r.id === id)?.steps, f => worldInstalled(f, USER, dirname(dirname(BIN))) || (!!j.atlasSet && f === setWorld(j.atlasSet) && existsSync(stagedWorldPath(j.atlasSet)))) : []);
+  const noWorld = [j.run.repro, j.run.profile?.repro, ...(itemsOf(j) ?? []).map(it => it.id)].flatMap(id => id ? missingWorlds(REPROS.find(r => r.id === id)?.steps, f => worldInstalled(f, USER, dirname(dirname(BIN))) || existsSync(join(WORLD_STORE, f)) /* staged at the start */ || (!!j.atlasSet && f === setWorld(j.atlasSet) && existsSync(stagedWorldPath(j.atlasSet)))) : []);
   if (noWorld.length) { console.error(`${j.id}: world not installed: ${[...new Set(noWorld)].join(', ')} not in ${join(USER, 'InstalledWorlds')} nor the game's GameData worlds (node tools/world-gen.ts install game-copy/worlds/...)`); process.exit(2); }
   const pinMiss = versionPinMiss(j, BUILDS as { name: string; version?: string }[]);
   if (pinMiss) { console.error(`${j.id}: ${pinMiss}`); process.exit(2); }
@@ -3060,7 +3079,7 @@ if (values['dry-run']) {
   if (VANILLA) console.log(`  vanilla mode (docs/236): ${existsSync(join(vanillaSpec().stash, 'manifest.json')) ? 'stash already installed: read back only, left in place' : `vanilla.ts install at the start (agent ${vanillaSpec().agent ?? '** TS3_AGENT_PACKAGE unset: a real run refuses **'}), restore at the end`}; N/A per row: ${VANILLA_NA.join(', ')}`);
   console.log(`  ${smokeLine}`);
   console.log(`  ${bySaveLine}${BY_SAVE ? `; order now: ${jobs.map(j => j.id).join(', ').slice(0, 600)}` : ''}`);
-  console.log(`  rewind ${REWIND}: ${rwPlanned}${rwGroups.size && !rwBin ? '; Bin state is not apex-rewind now: a real run would start every job fresh' : ''}`);
+  console.log(`  rewind ${REWIND}: ${rwPlanned}${rwGroups.size && !rwBin ? '; Bin state is not apex-rewind now: a real run would start every job fresh' : rwGroups.size && rwPlayer ? '; Bin state player-rewind at the start (rewindMode = True in both bridge.conf, put back at the end)' : ''}`);
   if (stale) console.log(`** a real run would refuse to start: ${stale}`);
   if (strayAsi(BIN).length) console.log(`** a real run would refuse to start: Bin holds ${strayAsi(BIN).join(', ')} (not a Bin-state module, no Bin/extra-asi.queue.json names it)`);
   for (const r of iniRefuse) console.log(`** a real run would refuse to start: ${r}`);
@@ -3489,6 +3508,10 @@ function installAgent(src: string): string {
 }
 // Mods/Packages ts3fixes/ts3agent/ts3-nointro at queue start (mods-restore.ts), put back at the end like the Bin pair
 const MODS_BEFORE = join(OUT, 'mods-before'), MODS_PKGS = join(USER, 'Mods', 'Packages');
+// player baseline guard: the whole queue, not in a smoke child (its parent holds the record); TS3_PLAYER_GUARD=0 = off (chain.ts sets it:
+// the chain guards every queue itself, so a worktree queue.ts older than the guard is covered too)
+const PLAYER_GUARD = !values['dry-run'] && !process.env.TS3_SMOKE_PARENT && process.env.TS3_PLAYER_GUARD !== '0';
+let playerHeld = false;
 // one queue at a time (2026-10-17: a queue whose parent shell was stopped kept running, and a second one fought it for the
 // game: each restart killed the other's TS3W.exe)
 if (!values['dry-run']) {
@@ -3511,6 +3534,8 @@ process.on('exit', () => { // a throw outside the job's try, a signal: with the 
   // extraAsi / defaultIni of a job that never reached restoreStart: gone now when the game is closed, else the next queue start does it
   try { if (!values['dry-run'] && (extraPending(BIN) || DEFAULT_INIS.some(f => existsSync(f + INI_BAK)))) log(gameRunning() ? `extraAsi files / Default.ini.queue-bak left in Bin (${GAME_EXE} running): the next queue start removes them` : `on exit: extraAsi ${extraSweep(BIN) || 'removed'}; Default.ini ${DEFAULT_INIS.map(f => iniBackupRestore(f)).filter(Boolean).join('; ') || 'as before'}`); } catch (e) { console.error(`extraAsi / Default.ini cleanup on exit failed: ${e}`); }
   try { if (!values['dry-run'] && !VANILLA && modsPending(MODS_BEFORE)) log(gameRunning() ? `Mods packages left as the job installed them (${GAME_EXE} running): node tools/harness/mods-restore.ts restore` : `on exit: ${restoreMods(MODS_BEFORE).line}`); } catch (e) { console.error(`Mods restore on exit failed: ${e}`); }
+  // player baseline (docs/handoff/player-baseline-1205.md): his settings back, test saves/worlds out, when this run holds the record
+  try { if (PLAYER_GUARD && playerHeld && playerPending()) log(gameRunning() ? `player record kept (${GAME_EXE} running): node tools/harness/player-baseline.ts restore` : `on exit: ${playerRestore().line}`); } catch (e) { console.error(`player restore on exit failed: ${e}`); }
 });
 for (const sig of ['SIGINT', 'SIGTERM', 'SIGHUP'] as const) process.on(sig, () => process.exit(130));
 // tail/grep watchers of this queue's logs that outlived their Monitor (87 piled up 2026-11-29): reaped by pid on exit, count logged (watch.ts is the way to follow logs)
@@ -3548,6 +3573,20 @@ if (!values['dry-run'] && !VANILLA) {
     if (r.problems.length) { console.error('Mods packages of an earlier run could not be restored: fix by hand, then rerun'); process.exit(4); }
   }
   log(snapshotMods(MODS_PKGS, MODS_BEFORE));
+}
+// player baseline (Rodney 12-05): a killed queue's record goes back first, then his configs + folder listings are recorded and the
+// test saves / worlds this queue names are moved in from the harness stores; queue end (or exit) moves them out and puts configs back
+if (PLAYER_GUARD) {
+  if (playerPending()) await closeGame(); // the killed queue's game may still run
+  try { for (const l of playerGuardStart(resolve(file), ROOT)) log(l); playerHeld = true; } catch (e) { console.error(`player baseline: ${(e as Error).message}`); process.exit(4); }
+}
+// docs/270 §41: Bin state player-rewind once a player record (this queue's or chain.ts's) holds both bridge.conf; refused = fresh starts
+if (!values['dry-run'] && rwPlayer && rwGroups.size) {
+  try { log(playerRewindOn()); } catch (e) {
+    log(`rewind: Bin state player-rewind not set (${(e as Error).message}): every job starts fresh, no [Rewind] ini added`);
+    for (const [j, b] of rwIniBefore) { j.ini = b.ini; j.callSites = b.callSites; }
+    rwGroups.clear();
+  }
 }
 // vanilla: vanilla.ts moves the pair out and back (manifest + sha read-back); the pair is never copied into Bin here
 let vanillaHere = false;
@@ -4592,6 +4631,11 @@ if (VANILLA) {
     const r = restoreMods(MODS_BEFORE); log(r.line);
     if (r.problems.length) exitCode = 1;
   }
+}
+// player baseline: after the Mods / content / Bin pair restores above, so the compare sees the final state
+if (PLAYER_GUARD && playerHeld) {
+  if (gameRunning()) await closeGame();
+  try { const r = playerRestore(); log(r.line); log(playerCheckLine()); if (r.problems.length || r.diffs.length) exitCode = 1; } catch (e) { log(`RESTORE FAILED: player baseline: ${(e as Error).message} (node tools/harness/player-baseline.ts restore)`); exitCode = 1; }
 }
 if (agentSaved) try { copyFileSync(AGENT_BAK, AGENT_PKG); log(`agentPackage: build/ts3agent.package put back (${sha(AGENT_PKG)})`); } catch (e) { log(`RESTORE FAILED: build/ts3agent.package (copy in ${AGENT_BAK}): ${(e as Error).message}`); exitCode = 1; }
 for (const b of ledgerBlocks) appendFileSync(md, b);
