@@ -202,7 +202,7 @@ static void TestClouded() {
     *(DWORD*)(lot + 0x48) = 8, assert(ClWhy(W, L, S, &id, s2) == 6), *(DWORD*)(lot + 0x48) = 0x4F3A21;
     *(DWORD*)lot = CL_LOT_VT + 4, assert(ClWhy(W, L, S, &id, s2) == 2), *(DWORD*)lot = CL_LOT_VT;
     *(DWORD*)(lot + 0x408) = 0, assert(ClWhy(W, L, S, &id, s2) == 10);  // residential, row not flagged vacant
-    *(DWORD*)(lot + 0x48) = 0x51, assert(ClWhy(W, L, S, &id, s2) == 0 && id == 0x51);  // residential, row flagged vacant: skipped
+    *(DWORD*)(lot + 0x48) = 0x51, assert(ClWhy(W, L, S, &id, s2) == 0 && id == 0x51);  // residential, row flagged 2 (vacant, or NPC home under unloaddesim): skipped
     *(DWORD*)(lot + 0x408) = 2, assert(ClWhy(W, L, S, &id, s2) == 10), *(DWORD*)(lot + 0x408) = 1, *(DWORD*)(lot + 0x48) = 0x4F3A21;
     wcscpy_s(g_clSrc, L"C:\\W\\Other.world"), g_clSetN = 1, g_clSet[0].id = 1;
     assert(ClWhy(W, L, S, &id, s2) == 8);  // one world file per set

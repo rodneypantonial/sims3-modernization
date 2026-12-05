@@ -4308,3 +4308,23 @@ runs EA's TravelComplete bodies on that lot's objects: `TreasureChest.ResetTreas
 static `OnTravelComplete`). Paged in before TravelComplete: the objects' startup subscribed them and EA rolls them itself. Log:
 `cloudedborn: tomb treasure replay lot=.. chests=N treasure=N spawn=N`. Rolls are EA's own draws, not vanilla's sequence
 (random-equal) [inferred, I-660-91]. Selftest cloudedcensus +2 checks, mutation `§59.7 treasure lift ignored`.
+
+## 77. NPC-home rows reach native (2026-12-05, bugfix/clouded-npchome-row-1205, built, not run)
+
+Cause [verified, read in code]: with `unloaddesim` on, §42 marks NPC homes (DesimClear lifts the residential and occupied
+rules), but `CloudedCore.VacantRow` set row flag 2 only for unoccupied homes, and native `ClWhy` refuses every residential
+row without flag 2 (`clouded.cpp`, why 10). So NPC homes were listed and never born (clouded-integ-1205 bp: why 10 on
+the homes, after the vacant fix 8edf71123 only the NPC homes remain there).
+
+Fix (managed only; native unchanged, it already takes any residential row with flag 2): `VacantRow` also flags an
+occupied residential lot when DesimClear is kYes and the household facts are known and clear (HouseholdKnown kYes,
+HouseholdHome / HouseholdProperty / ActiveLot kNo; unknown = household, never flagged), on top of Decide's own household
+rules. No new switch: rows come only from `cloudedborn` + `unloaddesim` (kCloudedDesimStub). Flag 2 now reads "residential
+row native may birth". Side effects, both on the safe side: the live scan still sends an occupied born lot through
+`UdLive` (or pages it in when unloaddesim is off later, since Decide refuses kResidential/kOccupied without DesimClear);
+the vacant-only page-alls (play flow, move dialog, NPC move-in pick) page NPC homes in too.
+
+Diag: `cloudedborn: npc-homes world <w> marked <n> unloaddesim <bool>` after the mark summary. Selftest: cloudedcensus
+(9 new checks; mutations: dropped household-home check, dropped DesimClear check, vacantLater ignored, occupancy unchecked
+all FAIL). Queue `tools/harness/queues/clouded-npchome-1205.json` (bp + sv): npc-homes marked >= 1, thunk why 10 = 0,
+de-sim lines present, household-born / household-touched forbidden.
