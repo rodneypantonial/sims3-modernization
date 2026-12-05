@@ -362,9 +362,16 @@ namespace Ts3Fixes
         // Row flag 2 (vacant home) of a cloudable mark: the native born thunk takes a residential lot only with it. Read from the
         // facts, not as Decide(f, false) != kCloudable: with unloaddesim (DesimClear) the residential rule lifts there too, so no
         // home got the flag and every residential row was refused at load (clouded-integ-1205 bp: 41 lots why 10).
+        // NPC home (docs/370 §42, clouded-npchome-1205): marked only under the unloaddesim lift (DesimClear), so the row carries
+        // flag 2 too, else native refuses it (why 10). Explicit household exemption here as well as in Decide: household home /
+        // property / active lot never; unknown counts as household. Live, the occupied rule goes to UdLive, or pages in when
+        // unloaddesim is off; vacant-only page-alls (play flow, move dialog, NPC pick) page these in too (conservative).
         public static bool VacantRow(LotFacts f, bool vacantLater)
         {
-            return vacantLater && f != null && f.Residential == kYes && f.Occupied == kNo;
+            if (f == null || f.Residential != kYes) return false;
+            if (f.Occupied == kNo) return vacantLater;
+            return f.Occupied == kYes && f.DesimClear == kYes && f.HouseholdKnown == kYes && f.HouseholdHome == kNo
+                && f.HouseholdProperty == kNo && f.ActiveLot == kNo;
         }
 
         // Re-cloud on demand (docs/370 §75, Rodney 2026-12-04): may this LOADED lot be paged back out under fog? The never-re-cloud

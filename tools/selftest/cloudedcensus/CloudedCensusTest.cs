@@ -755,7 +755,16 @@ static class CloudedCensusTest
             CloudedCore.LotFacts v = Clear(); v.Residential = 1; v.DesimClear = 1;
             Check(CloudedCore.Decide(v, false) == CloudedCore.kCloudable && CloudedCore.VacantRow(v, true), "vacant home with the stub: row flagged vacant");
             Check(!CloudedCore.VacantRow(v, false), "vacant flag only with kCloudedVacant");
-            v.Occupied = 1; Check(!CloudedCore.VacantRow(v, true), "NPC home: no vacant flag");
+            v.Occupied = 1; Check(CloudedCore.Decide(v, false) == CloudedCore.kCloudable && CloudedCore.VacantRow(v, false), "NPC home with the stub: row flagged (native takes it)");
+            Check(CloudedCore.VacantRow(v, true), "NPC home with the stub: flagged with kCloudedVacant too");
+            CloudedCore.LotFacts n = Clear(); n.Residential = 1; n.Occupied = 1;
+            Check(!CloudedCore.VacantRow(n, true), "NPC home without the stub: no flag");
+            n.DesimClear = 1; n.HouseholdHome = 1; Check(!CloudedCore.VacantRow(n, true), "household home: never flagged");
+            n.HouseholdHome = 0; n.HouseholdProperty = 1; Check(!CloudedCore.VacantRow(n, true), "household property: never flagged");
+            n.HouseholdProperty = 0; n.ActiveLot = 1; Check(!CloudedCore.VacantRow(n, true), "active lot: never flagged");
+            n.ActiveLot = 0; n.HouseholdKnown = -1; Check(!CloudedCore.VacantRow(n, true), "unknown household scope: never flagged");
+            n.HouseholdKnown = 1; n.HouseholdHome = -1; Check(!CloudedCore.VacantRow(n, true), "unknown home fact: never flagged");
+            n.HouseholdHome = 0; n.Occupied = -1; Check(!CloudedCore.VacantRow(n, true), "unknown occupancy: never flagged");
             Check(!CloudedCore.VacantRow(Clear(), true), "community lot: no vacant flag");
         }
         Console.WriteLine(sFails == 0 ? "cloudedcensus selftest: PASS" : "cloudedcensus selftest: " + sFails + " FAIL");

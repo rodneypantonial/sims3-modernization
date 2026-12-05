@@ -256,7 +256,7 @@ namespace Ts3Fixes
             if (first == null || CloudedNative.Mark(0, Lo(first.LotId), Hi(first.LotId), 0, 0, 0, 0) != 0) return;
             sCbBornT0 = SimClock.CurrentTicks;   // §43.6: lots marked now are born from this clock on
             sCbMarkClasses.Clear(); sCbMarkLv.Clear(); CiMarkClear();
-            sCbSumKept = sCbSumHidden = sCbSumTwins = sCbSumUnpaired = sCbSumKeepLots = sCbSumProxy = 0; sCbSumClasses.Clear();
+            sCbSumKept = sCbSumHidden = sCbSumTwins = sCbSumUnpaired = sCbSumKeepLots = sCbSumProxy = sCbSumNpcHomes = 0; sCbSumClasses.Clear();
             HbBuildUnits();   // docs/370 §44 lever 2: port + houseboat units (kCloudedHouseboats; nothing when off)
             Lot active = LotManager.ActiveLot;
             Vector3 cam = CameraController.GetTarget();
@@ -361,6 +361,7 @@ namespace Ts3Fixes
                         CbSpecialMarkKeys(lot.LotId);   // §70.5 the row's adventure keys
                         CbSpecialState(lot, "mark");  
                         added++;
+                        if (vacant && f.Occupied == CloudedCore.kYes) sCbSumNpcHomes++;   // NPC home row (VacantRow under unloaddesim)
                         if ((pxRec & CloudedReaderProxyCore.kPxRabbitHole) != 0) RhRecMark(lot);   // docs/370 sec. 69 (CloudedRhQuery.cs)
                         if (cloudIds != null)
                         {
@@ -392,6 +393,7 @@ namespace Ts3Fixes
             string ml = "cloudedborn: mark world " + GameUtils.GetCurrentWorld() + " lots " + added + " keep-lots " + sCbSumKeepLots + " proxy-lots " + sCbSumProxy + " vacant-later " + vacantOn + " no-count " + noCount + " ensure-only " + ensureOnly + " refused: " + mix;
             ShortcutLog(ml);
             foreach (string p in CloudedCore.DiagPieces(ml, CloudedCore.kDiagMax)) DiagLine(p);
+            CbDiag("cloudedborn: npc-homes world " + GameUtils.GetCurrentWorld() + " marked " + sCbSumNpcHomes + " unloaddesim " + UdOn());   // NPC home rows (CloudedCore.VacantRow)
             sCbMarkedWorld = GameUtils.GetCurrentWorld().ToString();
         }
 
@@ -399,7 +401,7 @@ namespace Ts3Fixes
         static void CbDiag(string s) { foreach (string p in CloudedCore.DiagPieces(s, CloudedCore.kDiagMax)) DiagLine(p); }
 
         // this session's totals for the end summary (reset with the mark, like sCbMarkClasses)
-        static int sCbSumKept, sCbSumHidden, sCbSumTwins, sCbSumUnpaired, sCbSumKeepLots, sCbSumProxy;
+        static int sCbSumKept, sCbSumHidden, sCbSumTwins, sCbSumUnpaired, sCbSumKeepLots, sCbSumProxy, sCbSumNpcHomes;
         static readonly Dictionary<string, int> sCbSumClasses = new Dictionary<string, int>();
         static void CbSumDiff(List<string> mark, List<string> now)
         {

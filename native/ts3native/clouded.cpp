@@ -752,7 +752,7 @@ static int ClWhy(DWORD wm, DWORD lot, DWORD set, ClU64* id, wchar_t* src) {
     *id = CL_RD(lot + 0x48) | (ClU64)CL_RD(lot + 0x4C) << 32;
     const int k = ClFind(g_clSkip, g_clSkipN, *id);
     if (k < 0) return 6;
-    if (type == 0 && !(g_clSkip[k].flags & CL_VACANT)) return 10;  // a residential lot only when the list says vacant
+    if (type == 0 && !(g_clSkip[k].flags & CL_VACANT)) return 10;  // a residential lot only when the list says so: vacant home, or NPC home under ts3fixes' unloaddesim (CloudedCore.VacantRow; household never)
     if (g_clSetN >= CL_MAX) return 7;
     if (g_clSetN && _wcsicmp(src, g_clSrc)) return 8;
     return 0;
