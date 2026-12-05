@@ -1478,3 +1478,74 @@ queue `clouded-all-gape3-1205` (SV/BP/IP collect-all, dry-run clean, not armed).
   object count; born it counts 0 (`MiscellaneousExpectingPeople`, never recounted). Picked: such lots stay loaded at the mark
   (`UntaggedVenue`, CloudedCore api 11), a recount after page-in for lists from older builds, `marked-venue ... sub=` log, scan rule
   `untagged venue type`. Lever 1's §43 text stays on its branch.
+
+## 42. Sim-blocked unload (all paths): the de-sim stub (2026-12-05, static, built, not run)
+
+Rodney 2026-12-05: NPC homes cloud; non-household Sims on the lot or heading to it are de-instantiated, far-Sims replace this
+later; a seen Sim does not make the lot wait (cancel, walk off screen, de-instantiate). Widened the same day: one module for
+**every** unload path (born clouding, re-cloud, street cloud docs/372, Atlas layered tile page-out and paging).
+
+**Module** `mods/ts3fixes/src/UnloadDesim.cs` (game side) + `UnloadDesimCore.cs` (pure rules, selftest `tools/selftest/unloaddesim`).
+Switch `kCloudedDesimStub` (shortcut `unloaddesim`, default **off**, needs `kCloudedBorn`). API, swappable for far-Sim hand-off:
+`ClearArea(lot, reason, clouded, out refs)` -> true = the area unloads now (walks in flight do not hold it), false = keep it loaded;
+`BeforeEnter(lot, why, who)` = destination rule, synchronous page-in before EA's body. Street cloud and Atlas call the same two later.
+
+| Per Sim (`UnloadDesimCore.Classify`) | Action |
+|---|---|
+| household, selected, null description, unknown scope (`IsPlayerSim`: no active household = household) | keep the area loaded, never touched |
+| non-household, on the area, unseen (`TownieUnseen`) | cancel queue (EA `CancelAllInteractions`), EA fade-and-destroy |
+| non-household, on the area or heading to it before the unload, seen | cancel, EA Go Here to `Service.GetPositionInRandomLot(lot)`, destroy once unseen; 2 s real-time ceiling or failed walk -> EA fade-and-destroy (never a pop) |
+| heading to an area that is already out | page the area in (`pagein-for ... why=heading`) |
+| resident away, not heading | ignored (its `LotHome` alone loads nothing; going home pages in) |
+
+Hooks: mark (`CbMark`) sets `LotFacts.DesimClear = yes` with the switch, so `Decide` / `AllReasons` skip the four NPC-home rules
+(a Sim is on the lot, a Sim refers to the lot, residential, a household lives here; `UnloadDesimCore.Lifts`); household rules 3-5
+stay live. Live scan (`CbScan`): a born lot whose first refusal is one of the four goes through `UdLive` -> `ClearArea`. Destination
+pre-hooks: `SimDescription.Instantiate(Lot, ResourceKey)`, `SimDescription.InstantiateOffScreen(Lot, ResourceKey)`, `Sim.MakeSimGoHome`
+(7-argument overload the shorter two call). Walk-offs polled each frame (`UdTick` in `CbStep`), cleared at world load / quit.
+Logs: `clouded-desim: lot=0x.. sims=N walkoff=M refs=<reason>`, `clouded-desim: pagein-for sim=.. lot=.. why=..`,
+`clouded-desim: walkoff sim=.. lot=.. ms=.. result=..`, guard `clouded-desim: household-touched` (must never print).
+Harness op `CloudedBornCheck desimhome`: a de-instantiated resident is made for its still-born home (destination page-in), then sent home.
+
+### 42.1 Gap table (static)
+
+| # | Reference from a Sim / description into the lot | Status | Evidence / handling |
+|---|---|---|---|
+| D1 | EA's own de-instantiate path keeps `SimDescription` + household | [verified] | `GameObject.FadeOut(false, true)` sets opacity 0 and adds a persisted global alarm **one sim-minute** later that calls `Destroy` (`kGlobalObjectFadeTime`); `Sim.Destroy` -> `Dispose` clears `SimDescription.CreatedSim`, disposes the queue, removes the autonomy actor, notifies situations (`NotifyParticipantDeleted`), `RemoveSimFromAllServices`, releases vehicle references, `Occupation.OnDispose`. Stub: EA's `SetObjectToReset` then `FadeOut(false, true)` (EA `DaycareSituation.ForceRemovePerson` pattern); **the area stays loaded until the touched Sim is destroyed** (fade entries tracked in `sUdWalks`, `ClearArea` answers `desim in flight N`) |
+| D2 | Ownership, family inventory, bed/seat assignments, relationships to objects | **closed** [verified] | Relationships, money, career, `LotHome`, family inventory, pregnancy live on `SimDescription` / `Household` (pregnancy re-binds in `Sim.OnCreation`); `PreferredSeat` is a sit context, not ownership. **Broke, fixed:** `BedData.Owner` holds the Sim instance and nothing clears it on destroy (the bed part stays owned by a dead Sim) -> EA `Bed.RelinquishOwnership(s, household)` on the home lot's beds before the fade (also unhooks `HouseholdSimsChanged`); the page-out drops a dangling owner anyway. **Broke, fixed:** the Sim inventory is destroyed (`Inventory.Dispose`) -> D13 |
+| D3 | Home-lot routing (go home) | handled | `MakeSimGoHome` pre-hook pages the home in first; route-to-lot via queued targets: live scan rule 10 pages in (1 s) |
+| D4 | Instantiation for a lot (visitors, invites, pick-ups, story-progression arrivals) | **closed** [verified] | every `SimDescription.Instantiate` overload ends in `Instantiate(Vector3, ResourceKey, bool, bool)`; EA `SendSimHome` places an un-instantiated resident at `lotHome.EntryPoint()` (on the home lot; callers: gangway, `RoleManagerTask`, special merchant, story-progression add Sim / pet / horse / servo / roommate, move-ins, merges, offspring). Hooked: `PosHook` pages in `LotManager.GetLotAtPoint(position)` before EA's body (`pagein-for ... why=instantiate at`); the `Lot` overloads keep their hooks (their point is off the lot, `GetPositionInRandomLot`). [inferred] `Service.CreateNpcSim(pos)` positions: covered by the same base hook |
+| D5 | Story-progression move-ins | handled before (Lot.MoveIn, SelectRandomLotForNPCMoveIn pre-hooks) | |
+| D6 | Service / role Sims bound to the lot | unchanged | services serve household lots only (§12.1); role givers and situations keep `kScriptRefers` (not lifted); a Sim with `AssignedRole` on the area now keeps it loaded (D7) |
+| D7 | Pets, horses, babies, toddlers, carried, ghosts, plumbots, statues | **closed** [verified] | `Terrain.GoHere` serves pets and horses (horse branches), `MakeSimGoHome` has no species check; plumbots / servos are `Sim`s on the same path; `Destroy` returns a ghost to its grave. Differences handled: **babies and toddlers** cannot take Go Here off a world lot -> EA fade directly (as EA `SendSimHome`); **carried Sims, Sims in a vehicle or on a horse** (`Parent` set), **carriers / ridden horses** (a Sim parented to them: destroying the carrier destroys the slotted child, possibly household), **role Sims, sculpture Sims** (`Sim.SculptingTemporarySimDescriptionIDs`), **genies, imaginary friends** -> never touched, keep the area loaded (`UdOdd`). [inferred] a household passenger in an NPC's car: covered (`Parent` on the passenger is the vehicle, the driver too) |
+| D8 | Off-screen point | [verified] | `Service.GetPositionInRandomLot(lot)`: footpath/sidewalk off screen near the lot entry, 30 m then 200 m |
+| D9 | Repeated scans re-trigger a walk-off | handled | one entry per Sim (`sUdWalks`, walks and fades) |
+| D10 | Re-cloud (`RecloudDecide`, `feature/recloud-1204`, R4) | **closed** (branch `gaps/f2-recloud-desim-1205`) | `RcFacts` sets `DesimClear` only with `unloaddesim` and a complete household reference walk that does not reach the lot; `RecloudDecide` then skips the four NPC-home rules (R4 occupied among them); non-household Sims on / living at / with a queued target on the lot no longer count as open interactions (exit slot / posture container still refuse); `RecloudOut` calls `ClearArea(lot, "recloud", false)` and holds the page-out (`desim in flight`) until the Sims are gone. Selftest: D10 cases + mutation (lift without `DesimClear`) in `tools/selftest/cloudedcensus`. Build `ts3fixes.recloud-rc1j-1204`, queue `recloud-rc1j-1204` |
+| D11 | Street cloud (docs/372) and Atlas tiles | **closed** (pointer) | docs/372 §7 note on `feature/street-cloud-1204`: street cells call `ClearArea` / `BeforeEnter`, no own de-sim code. Atlas tile page-out / paging: same two calls when Atlas wires its unload (Atlas repo not touched here) |
+| D12 | A household Sim in a household window (multi-window) | [inferred] covered by `IsPlayerSim` (selectable) | |
+| D13 | Instance-held state lost at destroy | **closed** [verified] | Lost and re-derived on the next `Instantiate`: buffs (removed in `Dispose`), current outfit (back in the default outfit; `AgingState.PreInstantiateSim` may age the Sim on the way), motives, queued interactions, carried objects (destroyed with the slots) [motives / carried: inferred]. Invisible: the stub only touches unseen Sims or Sims that walked out of view, the same as EA's own townie departure (`GoToVirtualHome` fade). **Fixed (was a real loss):** the inventory: EA re-grants only starter objects, so the items move to the household's family inventory (EA `Inventory.MoveObjectsTo` precedent) and come back on the next instantiation (`UdRestore` in the base hook), each replacing a fresh EA grant of the same type; after a world quit the stash is gone and the items stay in the family inventory (kept, not lost). Accepted: buffs / outfit / motives of an NPC reset as after an EA departure (no save data, not visible) |
+| R8 | Hooks on yielding methods; cancel + Go Here pushed from our task, not the Sim's thread | **closed** [verified] | yielding hooks (`Instantiate`, `MakeSimGoHome` reach `Simulator::Sleep`) are stub-remapped (swap-stack audit, `SavedStacks.cs`). EA pushes onto other Sims from a task: `RoleManagerTask` -> `SendSimHome` -> `MakeSimGoHome` -> `InteractionQueue.Add`; `CancelAllInteractions` is asynchronous (the head interaction only gets an exit reason); `FadeOut(false, true)` only adds an alarm (EA `DaycareSituation.ForceRemovePerson`, `MovingSituation.ReachedOffscreen` call it from callbacks). Same pattern, no change |
+
+Build `ts3fixes.clouded-gapf-1205` (`--on kCloudedBorn,kCloudedVacant,kCloudedDesimStub`). Queue `clouded-desim-gapf-1205` (BP + IP,
+soft steps; marks above gapbc BP 9 / IP 24; round trip equal; `household-touched` forbidden; `desimhome` gohome check), dry-run clean,
+**NOT ARMED** (Rodney: no test until this gap list is closed: D2, D4, D7, D10, D11, D13).
+
+### 42.2 Gap list closed (2026-12-05, static, built, not run)
+
+All rows of §42.1 are closed or accepted with a reason (static: decompiled script DLLs; runtime coverage in soft steps). Code
+changes in `UnloadDesim.cs`: EA reset before the fade; the area answers `desim in flight N` until each Sim it touched is
+destroyed (EA's fade destroys one sim-minute later, so a paused game keeps the lot loaded) or has walked off the lot; residents'
+inventory goes to the family inventory and back on the next instantiation; bed owners released; odd Sims (carried, carriers, riders,
+vehicle, role, sculpture, genie, imaginary friend) keep the area; babies and toddlers fade without Go Here; a queued interaction that
+targets the Lot itself counts as heading; base `Instantiate(Vector3, ResourceKey, bool, bool)` hooked (D4). Logs: `clouded-desim: fade
+sim=.. kind=<species>/<age> stash=N`, harness ops `desimhomepos` (D4) and `desimstate` (`fades= stashed= restored= beds= walks= kinds=`).
+
+Build `ts3fixes.clouded-gapf2-1205` (`--on kCloudedBorn,kCloudedVacant,kCloudedDesimStub`), queue `clouded-desim-gapf2-1205` (BP + IP,
+gapf steps + `desimhomepos` + `desimstate` soft; `fade ... kind=` required; `household-touched` forbidden at 0: the gapf queue allowed
+one line, fixed). Re-cloud port (D10): branch `gaps/f2-recloud-desim-1205` off `feature/recloud-1204`, build
+`ts3fixes.recloud-rc1j-1204`, queue `recloud-rc1j-1204`. Both NOT ARMED.
+
+Known limits [inferred, docs/51 I-660-31..33]: a non-household Sim routing near the lot without a queued target on it still refuses a
+re-cloud for the moment (`PendingRoutes`, transient; ClearArea cannot see a terrain Go Here target); the inventory stash lives in
+memory, so a world quit between the fade and the next instantiation leaves the items in the family inventory; a fresh EA grant is
+replaced one-for-one by type only (two phones before: both come back, the fresh one is dropped).
