@@ -114,7 +114,7 @@ namespace Ts3Fixes
             sCbChecked = false;
             RcWorldLoaded();   // re-cloud (CloudedRecloud.cs): this world's state starts empty
             if (!CbLive()) return;
-            sCbEpoch++; sCbHold = false; sCbBank = 0; sCbBackoff.Clear(); sCbFails.Clear(); sCbMust.Clear(); sCbSeenSit.Clear(); sCbChecks.Clear(); sCbKept.Clear(); sCbHidden.Clear(); sCbArch.Clear(); sCbNextScan = 0;
+            sCbEpoch++; sCbHold = false; sCbBank = 0; sCbBackoff.Clear(); sCbFails.Clear(); sCbMust.Clear(); sCbSeenSit.Clear(); sCbChecks.Clear(); sCbKept.Clear(); sCbHidden.Clear(); sCbArch.Clear(); sCbNextScan = 0; UdReset();
             int n = -1;
             try
             {
@@ -143,7 +143,7 @@ namespace Ts3Fixes
 
         static void CbWorldQuit(object sender, EventArgs e)
         {
-            sCbEpoch++; sCbHold = false; sCbWbData = -1; sCbMarkPending = false;
+            sCbEpoch++; sCbHold = false; sCbWbData = -1; sCbMarkPending = false; UdReset();
             RcWorldQuit();
             if (!CbLive()) return;
             try { CloudedNative.Quit(); } catch (Exception) { }
@@ -190,6 +190,8 @@ namespace Ts3Fixes
                     try { CldFacts(f, lot, null, active, cam, sims, refs, refsKnown, future); } finally { sCldAllPins = false; sCldLiftWb = sCldLiftSpawner = -1; }
                     CloudedCore.MarkFacts(f);
                     CldScriptFact(f, lot, scriptRefs, scriptKnown);
+                    // docs/370 §42: NPC homes mark too; their Sims are cleared live by UnloadDesim (household decided live, rules 3-5)
+                    if (UdOn()) f.DesimClear = CloudedCore.kYes;
                     int r = CloudedCore.Decide(f, vacantOn);
                     if (r >= 0 && r < why.Length) why[r]++;
                     if (r != CloudedCore.kCloudable && r != CloudedCore.kWorldLot) CbRefusedLot(lot, f, vacantOn, ruleLots, pinLots, sole, ref lines);
@@ -226,6 +228,9 @@ namespace Ts3Fixes
             ShortcutLog(ml);
             foreach (string p in CloudedCore.DiagPieces(ml, CloudedCore.kDiagMax)) DiagLine(p);
         }
+
+        // docs/370 §37: every clouded diag line goes out whole, split in "+ " pieces of at most 470 (DiagLine keeps 470)
+        static void CbDiag(string s) { foreach (string p in CloudedCore.DiagPieces(s, CloudedCore.kDiagMax)) DiagLine(p); }
 
         static string CbTop(Dictionary<string, int> d, int max)
         {
@@ -627,7 +632,9 @@ namespace Ts3Fixes
                     if (f.HouseholdKnown == CloudedCore.kYes) CldScriptFact(f, lot, scriptRefs, scriptKnown);
                     // the lot's contents were judged by the mark; live, only who is near it or needs it can change the answer
                     f.Objects = (int)CloudedNative.Expect(Lo(id), Hi(id), 0); f.ObjectsScanned = CloudedCore.kYes; f.PinnedObject = null;
-                    r = CloudedCore.Decide(f, (CloudedNative.Expect(Lo(id), Hi(id), 3) & 2) != 0);
+                    bool vac = (CloudedNative.Expect(Lo(id), Hi(id), 3) & 2) != 0;
+                    r = CloudedCore.Decide(f, vac);
+                    if (r != CloudedCore.kCloudable && UdOn() && UnloadDesimCore.Lifts(r)) r = UdLive(lot, f, vac, r);   // docs/370 §42
                 }
                 catch (Exception) { r = CloudedCore.kUnknownFact; }
                 if (r != CloudedCore.kCloudable) sCbMust.Add(new KeyValuePair<ulong, int>(id, r));
@@ -661,6 +668,7 @@ namespace Ts3Fixes
             if (GameStates.IsTravelling || GameStates.IsWorldShuttingDown || GameStates.IsGameShuttingDown) return;
             RcStep();   // a queued harness re-cloud (docs/370 §29), before the fill: it needs no born lot left
             if (sCbChecks.Count > 0) CbRunChecks();   // also after the last born lot is in
+            UdTick();   // docs/370 §42 walk-offs in flight
             if (n <= 0) return;
             CbClock();
             if (GameStates.IsEditTownState) { CbPageAll("edit town", false, null); return; }
@@ -739,6 +747,8 @@ namespace Ts3Fixes
                 return r;
             }
             if (op == "roundtrip") return CbRoundTrip();
+            if (op == "desimhome" || op == "desimhomepos") return UdHomeCheck(op == "desimhomepos");
+            if (op == "desimstate") return UdState();   // docs/370 �42: fades by kind, inventory stashed / restored, beds released   // docs/370 �42: a de-instantiated resident comes home (destination page-in)
             // harness (docs/370 §20): force the §17 script spawn on a still-born lot (EA's TrySpawnWeatherStone did not land on one in rerun12).
             // Same shape as EA's: an object made out of the world, placed with FindGoodLocation near a vacant community lot, added to the world.
             if (op == "spawn") return CbForceSpawn();

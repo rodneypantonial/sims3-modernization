@@ -217,11 +217,14 @@ namespace Ts3Fixes
             // Atlas SimRefers per Sim (exit slot, posture container, queued interaction target) and the household reference walk
             try
             {
-                bool open = false, routes = false, noComp = false;
+                bool open = false, routes = false, noComp = false, ud = UdOn();
                 foreach (Sim s in sims)
                 {
                     if (s == null || s.HasBeenDestroyed) continue;
-                    if (RcSimRefers(s, lot) != null) open = true;
+                    string sr = RcSimRefers(s, lot);
+                    // docs/370 §42 (D10): with unloaddesim, UnloadDesim.ClearArea clears a non-household Sim that is on the lot, lives
+                    // there or has a queued target on it; exit slot / posture container still refuse (a Sim mid-use of the lot)
+                    if (sr != null && !(ud && !UdPlayer(s) && (sr == "on the lot" || sr == "home lot" || sr == "queued interaction"))) open = true;
                     SimRoutingComponent rc = s.SimRoutingComponent;
                     if (rc == null) { noComp = true; continue; }   // unknown scope
                     if (rc.IsRouting && CldNear(s.Position, lot)) routes = true;
@@ -233,10 +236,14 @@ namespace Ts3Fixes
                     if (w.Route == null) { RcStage("walk-route"); w.Route = RcRouteLots(sims, out w.RouteComplete); }
                     f.PendingRoutes = !w.RouteComplete ? CloudedCore.kUnknown : CldB(w.Route.ContainsKey(lot));
                 }
-                if (f.SimRefers == CloudedCore.kNo)
+                if (f.SimRefers == CloudedCore.kNo || ud)
                 {
                     if (w.House == null) { RcStage("walk-house"); w.House = RcHouseLots(hh, out w.HouseComplete); RcStage("walk-house-end complete=" + w.HouseComplete); }
-                    f.SimRefers = !w.HouseComplete ? CloudedCore.kUnknown : CldB(w.House.ContainsKey(lot));
+                    bool house = !w.HouseComplete || w.House.ContainsKey(lot);
+                    if (f.SimRefers == CloudedCore.kNo) f.SimRefers = !w.HouseComplete ? CloudedCore.kUnknown : CldB(house);
+                    // docs/370 §42 (D10): the NPC-home rules (R4 occupied, Sim on / refers) lift only when the household walk is
+                    // complete and does not reach the lot; RecloudOut then calls ClearArea, which refuses on any household Sim
+                    if (ud) f.DesimClear = house ? CloudedCore.kNo : CloudedCore.kYes;
                 }
             }
             catch (Exception) { f.OpenInteractions = f.PendingRoutes = CloudedCore.kUnknown; }
@@ -728,9 +735,19 @@ namespace Ts3Fixes
             RcStage("facts objects=" + vector.Count);
             try
             {
-                int r = CloudedCore.RecloudDecide(RcFacts(lot, vector));
+                CloudedCore.LotFacts rf = RcFacts(lot, vector);
+                int r = CloudedCore.RecloudDecide(rf);
                 if (r != CloudedCore.kCloudable) why = CloudedCore.Name(r);
-                else why = RcObjectsRefusal(lot, vector);
+                else
+                {
+                    // docs/370 §42 (D10, replaces R4's "NPC homes never re-cloud"): non-household Sims on the lot are de-instantiated
+                    // (unseen) or walk off (seen); any household, selected or unknown-scope Sim keeps the lot. A Sim instance still
+                    // on the lot refuses this pass ("desim in flight"), so the page-out runs on the next pass, once the Sims are gone.
+                    string refs;
+                    if (rf.DesimClear == CloudedCore.kYes && !ClearArea(lot, "recloud", false, out refs)) why = CloudedCore.Name(CloudedCore.kOccupied) + " (desim kept: " + refs + ")";
+                    else if (rf.DesimClear == CloudedCore.kYes && Array.Exists(Sims3.Gameplay.Queries.GetObjects<Sim>(), s => s != null && !s.HasBeenDestroyed && s.LotCurrent == lot)) why = "desim in flight (retry)";
+                    else why = RcObjectsRefusal(lot, vector);
+                }
             }
             catch (Exception x) { why = "check threw " + x.GetType().Name + " (unknown scope)"; }
             List<RcKept> kept = new List<RcKept>();
@@ -980,12 +997,13 @@ namespace Ts3Fixes
                 return r;
             }
             if (op == "recloud-poll") return sRcJob != null ? "recloud: running " + sRcJob + (RcPaused() ? " (waits: paused)" : "") : sRcJobAnswer ?? "recloud: idle";
-            if (op == "recloud" || op.StartsWith("recloud:"))
+            if (op == "recloud" || op == "recloud-npc" || op.StartsWith("recloud:"))
             {
                 if (sRcJob != null) return "recloud: REFUSED busy with " + sRcJob;
                 if (!CbEnsureTask()) return "recloud: REFUSED clouded native not live";   // starts the task if it ended (born fill done, world reload)
                 ulong id;
-                if (op.Length > 8 && !RcParse(op.Substring(8), out id)) return "recloud: REFUSED bad lot id";
+                if (op.StartsWith("recloud:") && !RcParse(op.Substring(8), out id)) return "recloud: REFUSED bad lot id";
+                sRcNpcT0 = CbNowUs();
                 sRcJob = op; sRcJobAnswer = null;
                 DiagLine("recloud begun " + op);
                 return "recloud: begun " + op;
@@ -1015,6 +1033,9 @@ namespace Ts3Fixes
             try { r = RcRun(op); }
             catch (Exception x) { r = "recloud: FAIL threw " + x.GetType().Name + ": " + x.Message; DiagLine(r); }
             finally { sRcOp = null; sRcJob = null; }
+            // docs/370 §42 D10: an NPC home waits for its de-instantiated Sims (EA's fade destroys one sim-minute later): retry
+            // the same op on the next steps for up to 60 s real time
+            if (op == "recloud-npc" && r != null && r.Contains("desim in flight") && CbNowUs() - sRcNpcT0 < 60000000L) { sRcJob = op; return; }
             RcStage("done");
             sRcJobAnswer = r;
         }
@@ -1022,7 +1043,8 @@ namespace Ts3Fixes
         static string RcRun(string op)
         {
             ulong id = 0;
-            if (op.Length > 8) RcParse(op.Substring(8), out id);   // parsed at begin
+            if (op.StartsWith("recloud:")) RcParse(op.Substring(8), out id);   // parsed at begin
+            if (op == "recloud-npc") { id = RcPickNpc(); if (id == 0) return "recloud: REFUSED no loaded NPC home"; }
             if (id == 0) id = RcPick();
             if (id == 0) { PatchCounters()[kRcRefused]++; DiagLine("recloud refused: no lot RecloudDecide accepts"); return "recloud: REFUSED no lot RecloudDecide accepts"; }
             return RcOut(id);
@@ -1035,6 +1057,21 @@ namespace Ts3Fixes
         }
 
         // no id: the first lot RecloudDecide accepts, changed lots first (RecloudCore.PickRank)
+        // harness recloud-npc (docs/370 §42 D10): a loaded NPC home (a non-active household lives there), one with a Sim on it first
+        static long sRcNpcT0;
+        static ulong RcPickNpc()
+        {
+            Household hh = Household.ActiveHousehold;
+            ulong any = 0;
+            foreach (Lot lot in LotManager.AllLots)
+            {
+                if (lot == null || lot.IsWorldLot || lot.Household == null || lot.Household == hh || CbIndex(lot.LotId) >= 0) continue;
+                if (any == 0) any = lot.LotId;
+                foreach (Sim s in Sims3.Gameplay.Queries.GetObjects<Sim>()) if (s != null && s.LotCurrent == lot && !UdPlayer(s)) return lot.LotId;
+            }
+            return any;
+        }
+
         static ulong RcPick()
         {
             if (!RcNative()) return 0;

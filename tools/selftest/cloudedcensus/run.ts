@@ -10,7 +10,7 @@ const out = join(ROOT, 'build', 'selftest');
 mkdirSync(out, { recursive: true });
 const exe = join(out, 'cloudedcensus-test.exe');
 execFileSync(CSC, ['/nologo', '/optimize+', '/platform:x86', '/langversion:5', `/out:${exe}`,
-  join(import.meta.dirname, 'CloudedCensusTest.cs'), join(ROOT, 'mods', 'ts3fixes', 'src', 'CloudedCore.cs')], { stdio: 'inherit' });
+  join(import.meta.dirname, 'CloudedCensusTest.cs'), join(ROOT, 'mods', 'ts3fixes', 'src', 'CloudedCore.cs'), join(ROOT, 'mods', 'ts3fixes', 'src', 'UnloadDesimCore.cs')], { stdio: 'inherit' });
 execFileSync(exe, [], { stdio: 'inherit' });
 
 // Source-shape check of the page-in replay (docs/370 §27): the game DLLs are not loadable here, so the replay's EA steps are
@@ -74,9 +74,34 @@ console.log('round trip names differing classes ok');
   if (!core.includes(from) || !core.includes(fromV)) { console.log('FAIL R4 mutation not applied (RecloudDecide text moved)'); process.exit(1); }
   const msrc = join(out, 'cloudedcensus-mut-r4.cs'), mexe = join(out, 'cloudedcensus-mut-r4.exe');
   writeFileSync(msrc, core.replace(from, to).replace(fromV, toV));
-  execFileSync(CSC, ['/nologo', '/optimize+', '/platform:x86', '/langversion:5', `/out:${mexe}`, join(import.meta.dirname, 'CloudedCensusTest.cs'), msrc], { stdio: 'pipe' });
+  execFileSync(CSC, ['/nologo', '/optimize+', '/platform:x86', '/langversion:5', `/out:${mexe}`, join(import.meta.dirname, 'CloudedCensusTest.cs'), msrc, join(ROOT, 'mods', 'ts3fixes', 'src', 'UnloadDesimCore.cs')], { stdio: 'pipe' });
   let failed = false;
   try { execFileSync(mexe, [], { stdio: 'pipe' }); } catch { failed = true; }
   if (!failed) { console.log('FAIL R4 mutation (NPC home re-clouds) PASSED - the test does not guard it'); process.exit(1); }
   console.log('R4 mutation (no Occupied fact in RecloudDecide): FAIL as expected');
+}
+
+// docs/370 §42 D10: R4 lifts only through DesimClear, which only RcFacts sets, only with unloaddesim on and the household walk
+// complete and clear; RecloudOut then calls ClearArea and holds the page-out while a Sim instance is still on the lot.
+{
+  const core = readFileSync(join(ROOT, 'mods', 'ts3fixes', 'src', 'CloudedCore.cs'), 'utf8');
+  const from = 'if (f.DesimClear == kYes && UnloadDesimCore.Lifts(rule[i])) continue;   // docs/370 §42 (D10)', to = 'if (UnloadDesimCore.Lifts(rule[i])) continue;   // docs/370 §42 (D10)';
+  if (!core.includes(from)) { console.log('FAIL D10 mutation anchor missing (RecloudDecide DesimClear gate)'); process.exit(1); }
+  const msrc = join(out, 'cloudedcensus-mut-d10.cs'), mexe = join(out, 'cloudedcensus-mut-d10.exe');
+  writeFileSync(msrc, core.replace(from, to));
+  execFileSync(CSC, ['/nologo', '/optimize+', '/platform:x86', '/langversion:5', `/out:${mexe}`, join(import.meta.dirname, 'CloudedCensusTest.cs'), msrc, join(ROOT, 'mods', 'ts3fixes', 'src', 'UnloadDesimCore.cs')], { stdio: 'pipe' });
+  let failed = false;
+  try { execFileSync(mexe, [], { stdio: 'pipe' }); } catch { failed = true; }
+  if (!failed) { console.log('FAIL D10 mutation (R4 lifted without DesimClear) PASSED - the test does not guard it'); process.exit(1); }
+  const rcs = readFileSync(join(ROOT, 'mods', 'ts3fixes', 'src', 'CloudedRecloud.cs'), 'utf8');
+  const need: [string, string][] = [
+    ['UdOn gate', 'ud = UdOn();'],
+    ['DesimClear only with the switch and a clear household walk', 'if (ud) f.DesimClear = house ? CloudedCore.kNo : CloudedCore.kYes;'],
+    ['household walk runs with the switch', 'if (f.SimRefers == CloudedCore.kNo || ud)'],
+    ['household Sims still refuse open interactions', '!(ud && !UdPlayer(s) && ('],
+    ['ClearArea before the page-out', 'ClearArea(lot, "recloud", false, out refs)'],
+    ['page-out waits for the Sim instances to leave', 'why = "desim in flight (retry)"'],
+  ];
+  for (const [n, t] of need) if (!rcs.includes(t)) { console.log('FAIL D10 re-cloud wiring: ' + n); process.exit(1); }
+  console.log('D10 mutation (R4 lifted without DesimClear): FAIL as expected; re-cloud desim wiring ok');
 }

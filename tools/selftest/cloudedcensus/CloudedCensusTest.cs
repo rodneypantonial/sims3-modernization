@@ -263,6 +263,13 @@ static class CloudedCensusTest
         Check(CloudedCore.RecloudDecide(rc) == CloudedCore.kCloudable, "recloud: pins, residential, venue, future world do not refuse (the page is current state)");
         // R4 (docs/370 §40): an NPC home with no resident in the world (no SimRefers, no SimsOn) is still refused
         rc = RcClear(); rc.Occupied = 1; Check(CloudedCore.RecloudDecide(rc) == CloudedCore.kOccupied, "recloud: NPC home, residents not instantiated: refused");
+        // D10 (docs/370 §42): with unloaddesim (DesimClear yes) R4 and the Sim rules lift (ClearArea clears the NPC Sims); unknown
+        // or no DesimClear keeps R4; household and selected-Sim rules never lift
+        rc = RcClear(); rc.Occupied = 1; rc.SimsOn = 1; rc.SimRefers = 1; rc.DesimClear = 1; Check(CloudedCore.RecloudDecide(rc) == CloudedCore.kCloudable, "recloud D10: NPC home with desim clears");
+        foreach (int dv in new int[] { -1, 0 }) { rc = RcClear(); rc.Occupied = 1; rc.DesimClear = dv; Check(CloudedCore.RecloudDecide(rc) == CloudedCore.kOccupied, "recloud D10: DesimClear=" + dv + " keeps R4"); }
+        rc = RcClear(); rc.Occupied = 1; rc.DesimClear = 1; rc.HouseholdNear = 1; Check(CloudedCore.RecloudDecide(rc) == CloudedCore.kHouseholdNear, "recloud D10: household near never lifts");
+        rc = RcClear(); rc.DesimClear = 1; rc.SelectedNear = 1; Check(CloudedCore.RecloudDecide(rc) == CloudedCore.kSelectedNear, "recloud D10: selected near never lifts");
+        rc = RcClear(); rc.DesimClear = 1; rc.HouseholdHome = 1; Check(CloudedCore.RecloudDecide(rc) == CloudedCore.kHome, "recloud D10: household home never lifts");
         rc = RcClear(); rc.SimsOn = 1; rc.ActiveLot = 1; Check(CloudedCore.RecloudDecide(rc) == CloudedCore.kActive, "recloud: household rules first");
 
         Console.WriteLine(sFails == 0 ? "cloudedcensus selftest: PASS" : "cloudedcensus selftest: " + sFails + " FAIL");

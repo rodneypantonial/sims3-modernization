@@ -1309,3 +1309,17 @@ clouded's `CL_WBDATA` took 8, so `CL_PAGED` is now 16 and `CL_SAME` 32 (`Recloud
 
 Diagnostics added: one line each, `recloud save skip lot=` and `recloud save page-in lot=... threw` (both in the save walk).
 Nothing else needs a new run line: every remaining runtime item already has a stage or result line in `recloud-rc1i-1204`.
+
+### 42.3 D10: re-cloud of NPC homes through the shared de-sim stub (2026-12-05, static, built, not run; merges under §42 of the gap F branch)
+
+Branch `gaps/f2-recloud-desim-1205` (off `feature/recloud-1204`). Design and gap table of the stub: docs/370 §42 on `gaps/f-desim-stub-1205`
+(module `UnloadDesim.cs` / `UnloadDesimCore.cs`, switch `kCloudedDesimStub` / `unloaddesim`, default off; copied here unchanged). R4 (§40, NPC homes never
+re-cloud) is replaced while the switch is on: `RcFacts` sets `DesimClear` only when the household reference walk is complete and
+does not reach the lot; `RecloudDecide` then skips the four NPC-home rules (occupied, Sim on, Sim refers, residential); a non-household
+Sim that is on the lot, lives there or has a queued target on it no longer counts as an open interaction (exit slot / posture container still
+refuse); `RecloudOut` calls `ClearArea(lot, "recloud", false)` (household, selected, unknown-scope and odd Sims refuse) and holds the page-out
+(`desim in flight`) until every touched Sim is destroyed or off the lot. Switch off: R4 unchanged (selftest D10 cases + mutation in
+`tools/selftest/cloudedcensus`). Harness op `recloud-npc` (a loaded NPC home, one with a Sim on it first; retries the in-flight refusal
+up to 60 s). Build `ts3fixes.recloud-rc1j-1204` (`--on kCloudedBorn,kCloudedVacant,kCloudedRecloud,kCloudedDesimStub`), queue
+`recloud-rc1j-1204` (rc1i + read-back, `household-touched` forbidden, soft steps `recloud-npc`, `desimstate`, `desimhome`). NOT ARMED.
+[inferred, docs/51 on the gap F branch] a non-household Sim routing near the lot to a terrain point still refuses (`PendingRoutes`, transient).

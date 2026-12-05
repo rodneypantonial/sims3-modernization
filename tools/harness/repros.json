@@ -180399,6 +180399,61 @@
         },
         "mustMatch": "recloud: status out 0 reload equal 1 differs 0 pending 0 damaged 0 .* pose equal 1 differs 0$",
         "note": "after the reload the moved lot holds its classes, count AND position / orientation at the save (RC1b refilled it from the world file: pose differs)"
+      },
+      {
+        "soft": true,
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-npc"
+          ]
+        },
+        "mustMatch": "^recloud: begun recloud-npc$",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-poll"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "recloud: recloud out lot=0x[0-9A-F]{16} objects=[1-9][0-9]* "
+            }
+          ],
+          "everyS": 3,
+          "maxS": 120,
+          "hollow": "no loaded NPC home re-clouded in 120 s (the answer names the refusal)"
+        },
+        "note": "docs/370 §42 D10: re-cloud an NPC home (R4 lifted by unloaddesim): its non-household Sims are de-instantiated or walk off first (desim in flight, retried up to 60 s), then the page-out"
+      },
+      {
+        "soft": true,
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "desimstate"
+          ]
+        },
+        "mustMatch": "clouded-desim: state fades=\\d+ ",
+        "note": "docs/370 §42 D2/D7/D13 coverage on re-cloud: fades by kind, inventory stashed / restored, bed owners released"
+      },
+      {
+        "soft": true,
+        "cmd": "reflect_call",
+        "waitS": 5,
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "desimhome"
+          ]
+        },
+        "mustMatch": "clouded-desim: gohome-check (sim=.* paged=True instantiated=True|none)",
+        "note": "docs/370 §42: a de-instantiated resident of a re-clouded home is made for it (EA Instantiate(Lot)): the destination hook pages the home in first"
       }
     ]
   },
