@@ -2622,6 +2622,7 @@ retry 5 s later (`failed 14 forced 14`; `forced` counts Play Flow loads, not ret
 Integration note (2026-12-05, `gaps/clouded-integ-1205`): only this born-line part of e34add8a0 is taken (its re-cloud and
 de-sim parts stay on `gaps/f2-recloud-desim-1205`); the section was §43 there and is §58 here (§43 is lever 1). The rc1k build and
 queue named above belong to the re-cloud line; here the fix rides in the integration build. Ledger row I-666-7 there = I-660-50 here.
+
 ## 59. gape3 bp round trip: two stair-only born lots not taken back from the save; a Sim counted on the park (2026-12-05, triage, built, not run)
 
 Logs: `probe-out/queue/clouded-all-gape3-1205-2026-12-05-bp-clouded-gape3*` (`-0147-ts3native.log`). One soft fail (step 20):

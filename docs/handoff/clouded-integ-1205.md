@@ -2,7 +2,7 @@
 
 Branch `gaps/clouded-integ-1205` (worktree `.claude/worktrees/clouded-integ-1205`, game-copy junction made), base
 `gaps/e-classifier-1205` (c19749078). Goal: all clouded-load branches in one build and one collect-all queue. Not merged to
-master. Merges 1-9 done (see below); next agent continues at step 6 of "Next" with `gaps/elapsed-catchup-1205`.
+master. Merges 1-9 and integration steps 10-17 done (see below); next agent continues at step 8 (Reconcile) of "Next".
 
 ## Merged so far (each merge commit compiles: `node tools/setup/build-fixes.ts` rc 0; native built from merge 6 on)
 
@@ -34,6 +34,25 @@ master. Merges 1-9 done (see below); next agent continues at step 6 of "Next" wi
    `kSelectedNear`..`kPendingRoutes` (20-23) are from the re-cloud line, not savesafe, so `kUntaggedVenue` stays 20 and
    `kReasonCount` 21 here; renumber to 24/25 when re-cloud merges. §53 placed between §52 and §55; `sCbFreezeChecks` gate kept.
 
+10. `gaps/elapsed-catchup-1205` (45a1ffb20): catch-up §54 kept (no clash), placed between §53 and §55; ledger V07..V11 no clash;
+    `kCloudedCatchUp` off.
+11. `gaps/create-detector-1205` (6358ab6ca, fix 3d9d73c22): `kApiVersion` 19 (both bumped); its `ClPrune` dropped (§53 S2), its
+    `ClLedger` on `ClFileLine` + `ClSeenLine` taken; CbStep keeps freeze gate / RhTick / UdTick / sCbSaving and adds sCdOwn + CdStep;
+    §49 placed between §48 and §50; its V-660-27, I-660-37/38 -> V-660-31, I-660-42/43. 3d9d73c22: census test brace lost in the merge.
+12. `gaps/skip-nocreate-1205` (c168f3fc2): no reader-proxy bits used in its code (nothing to shift); §51 kept (between §50 and §52),
+    its record-skip §52 -> **§57**, its §46 (keep) refs -> §56; ids V-660-25..34 -> 32..41, I-660-36..41 -> 44..49; `kCloudedRecordSkip`
+    and `[Clouded] RecordSkip` off.
+13. `gaps/holders-matrix-1205`, `gaps/scan-decode-1205`: already ancestors of this branch (merged earlier), nothing to merge.
+14. 5af29ac67, d713223a5: cherry-picks (-x) of 5d6c7a4c3, 35711136b (rewind-smoke flakes, `bugfix/rewind-smoke-flake-1205`).
+15. c333661a2: born-line part of e34add8a0 by hand (first-try page-in lag settles uncounted, `SettleWait` cap 60); its §43 -> **§58**,
+    I-666-7 -> I-660-50; no re-cloud / desim parts.
+16. 3859e5612: cherry-pick (-x) of 176524c81 (gaps/e-classifier: this save's manifest takes stair-only lots back, Sims out of the
+    lot count); its §57 -> **§59**. 7b813a052 not taken.
+
+Steps 10-16: after each commit `build-fixes` rc 0, native `build.cmd <scratch>` rc 0 with `clouded: PASS`, cloudedcensus (48/48
+mutants), unloaddesim, cloudedhouseboats, cloudedworldtypes PASS. ts3agent (PatchHandlers names gained cloudedcreatedetect) not rebuilt.
+Not merged (by instruction): `gaps/savesafe-a-1205`, `gaps/rh-live-1205`, `gaps/f2-recloud-desim-1205`.
+
 Merges 6-9: after each commit `build-fixes` rc 0, native `build.cmd <scratch>` rc 0 with `clouded: PASS`, cloudedcensus
 PASS (all mutants killed), unloaddesim, cloudedhouseboats, cloudedworldtypes PASS, world-scan self-check ok.
 
@@ -41,7 +60,7 @@ PASS (all mutants killed), unloaddesim, cloudedhouseboats, cloudedworldtypes PAS
 
 ## Next (in order)
 
-6. Merge (epB, veh, reader-proxy, savesafe done above) `gaps/elapsed-catchup-1205`, `gaps/create-detector-1205`, `gaps/skip-nocreate-1205`, `gaps/holders-matrix-1205`,
+6. **Done** (merges 10-16 above). Was: merge (epB, veh, reader-proxy, savesafe done above) `gaps/elapsed-catchup-1205`, `gaps/create-detector-1205`, `gaps/skip-nocreate-1205`, `gaps/holders-matrix-1205`,
    `gaps/scan-decode-1205`. Cherry-pick (not merge: that branch is 77 behind) 5d6c7a4c3 and 35711136b from
    `bugfix/rewind-smoke-flake-1205`, and only the born-line part of e34add8a0 (`gaps/f2-recloud-desim-1205`). From
    `gaps/rh-roleskip-1205`: nothing left to take (reader-proxy brought all of it, keep included; see merge 8).
