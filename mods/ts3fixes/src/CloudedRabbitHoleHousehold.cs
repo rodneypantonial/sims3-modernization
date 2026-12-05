@@ -341,6 +341,7 @@ namespace Ts3Fixes
             sHkBeepLaw = Patch(typeof(LawEnforcement), "BeeperEventHandler", Type.EmptyTypes, typeof(RhHhBeepLawHook), "BeepHook", "BeepOrig");
             sHkBeepMed = Patch(typeof(Medical), "BeeperEventHandler", Type.EmptyTypes, typeof(RhHhBeepMedHook), "BeepHook", "BeepOrig");
             RhHhInstallHooks4();
+            RhHhInstallHooks5();
         }
 
         // installs, one per guard kind (the reader table names them)
@@ -799,6 +800,225 @@ namespace Ts3Fixes
             ShortcutLog(l); DiagLine(l);
         }
 
+        // ---- lend (sec. 56.9): a known EA reader of a parked job's building runs with the job bound for the call. The lot pages in
+        // first (synchronous: the rabbit hole object exists right after CbPageIn [I]); the career gets the building's own
+        // CareerLocation when RabbitHole.OnLoad already made it, else a stand-in location whose Owner is the building (null when the
+        // object is not there yet: logged, `rhhh read before init`). The field is restored after the call unless EA changed it
+        // (LeaveJobNow clears it, as in vanilla). Only the field is written, never the CareerLoc setter (it clears the owner id).
+        static readonly FieldInfo sRhLocOwnerF = typeof(CareerLocation).GetField("Owner", kInstAll);
+        sealed class RhHhLent { public Career C; public CareerLocation L; public ObjectGuid G; public RhHhLent(Career c, CareerLocation l, ObjectGuid g) { C = c; L = l; G = g; } }
+        static readonly FieldInfo sRhCmDesc = typeof(CareerManager).GetField("mSimDescription", kInstAll);
+        // only a parked Sim's own assignment lends (story progression assigns NPC jobs all the time: no page-in for those)
+        static List<RhHhLent> RhHhLendFor(CareerManager cm, string why) { SimDescription me = cm == null || sRhCmDesc == null ? null : sRhCmDesc.GetValue(cm) as SimDescription; return me != null && sRhHhParked.ContainsKey(me) ? RhHhLendCore(null, why) : null; }
+        static int sRhHhEarlyReads;
+        static List<RhHhLent> RhHhLend(SimDescription only, string why) { return only == null ? null : RhHhLendCore(only, why); }
+        static List<RhHhLent> RhHhLendCore(SimDescription only, string why)   // only == null: every parked Sim
+        {
+            if (sRhHhParked.Count == 0 || (only != null && !sRhHhParked.ContainsKey(only))) return null;
+            List<RhHhLent> lent = null;
+            try
+            {
+                foreach (SimDescription d in new List<SimDescription>(sRhHhParked.Keys))
+                {
+                    if (only != null && d != only) continue;
+                    CareerManager cm = d == null ? null : d.CareerManager;
+                    if (cm == null) continue;
+                    foreach (Occupation o in new Occupation[] { cm.Occupation, cm.School, cm.GraduatedSchool })
+                    {
+                        Career c = o as Career;
+                        if (c == null || sRhLoc.GetValue(c) != null) continue;
+                        ObjectGuid g = (ObjectGuid)sRhOwner.GetValue(c);
+                        if (g == ObjectGuid.InvalidObjectGuid) continue;
+                        RhHhDemand(c, why);
+                        sRhHhGuardHits++;
+                        RabbitHole rh = GameObject.GetObject(g) as RabbitHole;
+                        CareerLocation loc = null;
+                        if (rh != null && rh.CareerLocations != null) rh.CareerLocations.TryGetValue((ulong)c.Guid, out loc);
+                        if (loc == null)
+                        {
+                            loc = new CareerLocation(); sRhLocOwnerF.SetValue(loc, rh); loc.Career = c;
+                            if (rh == null && ++sRhHhEarlyReads <= 20) { string l = "cloudedborn: rhhh read before init sim=" + d.FullName + " why=" + why; ShortcutLog(l); DiagLine(l); }
+                        }
+                        sRhLoc.SetValue(c, loc);
+                        if (lent == null) lent = new List<RhHhLent>();
+                        lent.Add(new RhHhLent(c, loc, g));
+                    }
+                }
+            }
+            catch (Exception x) { ShortcutLog("cloudedborn: rhhh lend threw " + x.GetType().Name + " why=" + why); }
+            return lent;
+        }
+        static void RhHhUnlend(List<RhHhLent> lent)
+        {
+            if (lent == null) return;
+            foreach (RhHhLent x in lent) if (sRhLoc.GetValue(x.C) == x.L) { sRhLoc.SetValue(x.C, null); sRhOwner.SetValue(x.C, x.G); }   // a re-set of the same stand (School.LeaveJobNow) keeps the id
+        }
+        static SimDescription RhHhDesc(Sim s) { return s == null ? null : s.SimDescription; }
+
+        static bool sHkOffice, sHkSimLoc, sHkWorklot, sHkGradDefault, sHkGrad, sHkReq, sHkSetup, sHkTarget, sHkCompletion, sHkCost, sHkHoliday, sHkLeave, sHkLeaveSchool, sHkAssignJob;
+        static void RhHhInstallHooks5()
+        {
+            sHkOffice = Patch(typeof(Occupation), "get_OfficeLocation", Type.EmptyTypes, typeof(RhHhOfficeHook), "OfficeHook", "OfficeOrig");
+            sHkSimLoc = Patch(typeof(Sim), "get_CareerLocation", Type.EmptyTypes, typeof(RhHhSimHook), "LocHook", "LocOrig");
+            sHkWorklot = Patch(typeof(Sim), "IsScenarioForSetObjectWorklotBonus", new Type[] { typeof(Lot) }, typeof(RhHhSimHook), "WorklotHook", "WorklotOrig");
+            sHkGradDefault = Patch(typeof(Sim), "SetDefaultGraduatedStateIfNeccessary", Type.EmptyTypes, typeof(RhHhSimHook), "GradHook", "GradOrig");
+            sHkGrad = Patch(typeof(School), "ApplyGraduation", new Type[] { typeof(SimDescription), typeof(Sims3.SimIFace.CAS.AlmaMater), typeof(bool) }, typeof(RhHhStaticHooks), "GradHook", "GradOrig");
+            sHkReq = Patch(typeof(Sims3.Gameplay.Opportunities.Opportunity), "CheckRequirement", null, typeof(RhHhOppHook), "ReqHook", "ReqOrig");
+            sHkSetup = Patch(typeof(Sims3.Gameplay.Opportunities.OpportunityManager), "GetSetupObject", null, typeof(RhHhOppMgrHook), "SetupHook", "SetupOrig");
+            sHkTarget = Patch(typeof(Sims3.Gameplay.Opportunities.OpportunityManager), "GetTargetForEvent", sRhTargetForEventArgs, typeof(RhHhOppMgrHook), "TargetHook", "TargetOrig");
+            sHkCompletion = Patch(typeof(Sims3.Gameplay.Opportunities.OpportunityManager), "GetCompletionEventTarget", null, typeof(RhHhOppMgrHook), "DoneHook", "DoneOrig");
+            Type t = RhHhType("Sims3.Gameplay.Objects.RabbitHoles.Restaurant, Sims3GameplayObjects");
+            sHkCost = t != null && Patch(t, "GetCostForSim", new Type[] { typeof(Sim), typeof(int) }, typeof(RhHhCostHook), "CostHook", "CostOrig");
+            sHkHoliday = Patch(typeof(Career), "CheckForHolidayBonus", Type.EmptyTypes, typeof(RhHhCareerHook), "HolidayHook", "HolidayOrig");
+            sHkLeave = Patch(typeof(Career), "LeaveJobNow", new Type[] { typeof(Career.LeaveJobReason) }, typeof(RhHhCareerHook), "LeaveHook", "LeaveOrig");
+            sHkLeaveSchool = Patch(typeof(School), "LeaveJobNow", new Type[] { typeof(Career.LeaveJobReason) }, typeof(RhHhSchoolLeaveHook), "LeaveHook", "LeaveOrig");
+            sHkAssignJob = Patch(typeof(CareerManager), "AssignJob", new Type[] { typeof(Occupation) }, typeof(RhHhManagerHook), "JobHook", "JobOrig");
+            sHkAssignJob = Patch(typeof(CareerManager), "AssignSchool", new Type[] { typeof(School) }, typeof(RhHhManagerHook), "SchoolHook", "SchoolOrig") && sHkAssignJob;
+        }
+        static bool RhHhOfficeOk() { return sHkOffice; }
+        static bool RhHhSimLocOk() { return sHkSimLoc; }
+        static bool RhHhWorklotOk() { return sHkWorklot; }
+        static bool RhHhGradDefaultOk() { return sHkGradDefault; }
+        static bool RhHhGradOk() { return sHkGrad; }
+        static bool RhHhReqOk() { return sHkReq; }
+        static bool RhHhOppOk() { return sHkSetup && sHkTarget && sHkCompletion; }
+        static bool RhHhCostOk() { return sHkCost; }
+        static bool RhHhHolidayOk() { return sHkHoliday; }
+        static bool RhHhLeaveOk() { return sHkLeave; }
+        static bool RhHhLeaveSchoolOk() { return sHkLeave && sHkLeaveSchool; }
+        static bool RhHhAssignJobOk() { return sHkAssignJob; }
+        // Career.Locations is paged in first by rh-live (RhLiveLocHook: every row that may host the career) before
+        // FindClosestCareerLocation reads it [I: the list holds the building once RabbitHole.OnLoad ran; checked live in the queue]
+        static bool RhHhLiveLocOk() { return true; }
+        // map tags: design C (kCloudedMapTags, other branch) serves them from the record; here the map-view page-in fallback
+        static bool RhHhMapOk() { return sRhHhMapSub || RhHhMapTagsC(); }
+
+        public class RhHhOfficeHook
+        {
+            public GameObject OfficeHook()
+            {
+                Occupation o = (Occupation)(object)this;
+                List<RhHhLent> l = RhHhParkedOcc(o) ? RhHhLend(o.OwnerDescription, "office") : null;
+                try { return OfficeOrig(); } finally { RhHhUnlend(l); }
+            }
+            public GameObject OfficeOrig() { return null; }
+        }
+        public class RhHhSimHook
+        {
+            public Sims3.Gameplay.Interfaces.IMetaObject LocHook()
+            {
+                List<RhHhLent> l = RhHhLend(RhHhDesc((Sim)(object)this), "career location");
+                try { return LocOrig(); } finally { RhHhUnlend(l); }
+            }
+            public Sims3.Gameplay.Interfaces.IMetaObject LocOrig() { return null; }
+            public bool WorklotHook(Lot lotToValidate)
+            {
+                List<RhHhLent> l = RhHhLend(RhHhDesc((Sim)(object)this), "worklot bonus");
+                try { return WorklotOrig(lotToValidate); } finally { RhHhUnlend(l); }
+            }
+            public bool WorklotOrig(Lot lotToValidate) { return false; }
+            public void GradHook()
+            {
+                List<RhHhLent> l = RhHhLend(RhHhDesc((Sim)(object)this), "graduation name");
+                try { GradOrig(); } finally { RhHhUnlend(l); }
+            }
+            public void GradOrig() { }
+        }
+        public static class RhHhStaticHooks
+        {
+            public static bool GradHook(SimDescription simDesc, Sims3.SimIFace.CAS.AlmaMater almaMater, bool doSting)
+            {
+                List<RhHhLent> l = RhHhLend(simDesc, "graduation");
+                try { return GradOrig(simDesc, almaMater, doSting); } finally { RhHhUnlend(l); }
+            }
+            public static bool GradOrig(SimDescription simDesc, Sims3.SimIFace.CAS.AlmaMater almaMater, bool doSting) { return false; }
+        }
+        public class RhHhOppHook
+        {
+            public bool ReqHook(Sims3.Gameplay.Opportunities.Opportunity.OpportunitySharedData.RequirementInfo requirement, Sim s, Sims3.Gameplay.Opportunities.Opportunity.OpportunitySharedData data)
+            {
+                List<RhHhLent> l = RhHhLend(RhHhDesc(s), "opportunity requirement");
+                try { return ReqOrig(requirement, s, data); } finally { RhHhUnlend(l); }
+            }
+            public bool ReqOrig(Sims3.Gameplay.Opportunities.Opportunity.OpportunitySharedData.RequirementInfo requirement, Sim s, Sims3.Gameplay.Opportunities.Opportunity.OpportunitySharedData data) { return false; }
+        }
+        public class RhHhOppMgrHook
+        {
+            public GameObject SetupHook(Sims3.Gameplay.Opportunities.Opportunity toAdd, Sim Actor, Sims3.Gameplay.Opportunities.OpportunityTargetTypes setupType, string setupData, ref object setupCustomObject)
+            {
+                List<RhHhLent> l = RhHhLend(RhHhDesc(Actor), "opportunity setup");
+                try { return SetupOrig(toAdd, Actor, setupType, setupData, ref setupCustomObject); } finally { RhHhUnlend(l); }
+            }
+            public GameObject SetupOrig(Sims3.Gameplay.Opportunities.Opportunity toAdd, Sim Actor, Sims3.Gameplay.Opportunities.OpportunityTargetTypes setupType, string setupData, ref object setupCustomObject) { return null; }
+            public GameObject TargetHook(Sims3.Gameplay.Opportunities.Opportunity op, Sims3.Gameplay.Opportunities.Opportunity.OpportunitySharedData.EventInfo eventInfo)
+            {
+                List<RhHhLent> l = RhHhLend(op == null ? null : RhHhDesc(op.Actor), "opportunity target");
+                try { return TargetOrig(op, eventInfo); } finally { RhHhUnlend(l); }
+            }
+            public GameObject TargetOrig(Sims3.Gameplay.Opportunities.Opportunity op, Sims3.Gameplay.Opportunities.Opportunity.OpportunitySharedData.EventInfo eventInfo) { return null; }
+            public GameObject DoneHook(Sims3.Gameplay.Opportunities.Opportunity toAdd)
+            {
+                List<RhHhLent> l = RhHhLend(toAdd == null ? null : RhHhDesc(toAdd.Actor), "opportunity completion");
+                try { return DoneOrig(toAdd); } finally { RhHhUnlend(l); }
+            }
+            public GameObject DoneOrig(Sims3.Gameplay.Opportunities.Opportunity toAdd) { return null; }
+        }
+        public class RhHhCostHook
+        {
+            public int CostHook(Sim sim, int normalCost)
+            {
+                List<RhHhLent> l = RhHhLend(RhHhDesc(sim), "restaurant cost");
+                try { return CostOrig(sim, normalCost); } finally { RhHhUnlend(l); }
+            }
+            public int CostOrig(Sim sim, int normalCost) { return 0; }
+        }
+        public class RhHhCareerHook
+        {
+            public void HolidayHook()
+            {
+                Career c = (Career)(object)this;
+                List<RhHhLent> l = RhHhParkedOcc(c) ? RhHhLend(c.OwnerDescription, "holiday bonus") : null;
+                try { HolidayOrig(); } finally { RhHhUnlend(l); }
+            }
+            public void HolidayOrig() { }
+            // EA unlinks the location's workers, adds the rabbit-hole map tag and clears CareerLoc (setter: owner id too, as vanilla)
+            public void LeaveHook(Career.LeaveJobReason reason)
+            {
+                Career c = (Career)(object)this;
+                List<RhHhLent> l = RhHhParkedOcc(c) ? RhHhLend(c.OwnerDescription, "leave job") : null;
+                try { LeaveOrig(reason); } finally { RhHhUnlend(l); }
+            }
+            public void LeaveOrig(Career.LeaveJobReason reason) { }
+        }
+        // School.LeaveJobNow keeps its CareerLoc across base.LeaveJobNow (setter: owner id of the lent building = the parked id)
+        public class RhHhSchoolLeaveHook
+        {
+            public void LeaveHook(Career.LeaveJobReason reason)
+            {
+                Career c = (Career)(object)this;
+                List<RhHhLent> l = RhHhParkedOcc(c) ? RhHhLend(c.OwnerDescription, "leave school") : null;
+                try { LeaveOrig(reason); } finally { RhHhUnlend(l); }
+            }
+            public void LeaveOrig(Career.LeaveJobReason reason) { }
+        }
+        // AssignJob / AssignSchool compare the Sim's boss / coworker careers' CareerLoc with the new one: every parked career is
+        // lent for the call, so a parked coworker's building compares as in vanilla
+        public class RhHhManagerHook
+        {
+            public bool JobHook(Occupation c)
+            {
+                List<RhHhLent> l = RhHhLendFor((CareerManager)(object)this, "assign job");
+                try { return JobOrig(c); } finally { RhHhUnlend(l); }
+            }
+            public bool JobOrig(Occupation c) { return false; }
+            public bool SchoolHook(School school)
+            {
+                List<RhHhLent> l = RhHhLendFor((CareerManager)(object)this, "assign school");
+                try { return SchoolOrig(school); } finally { RhHhUnlend(l); }
+            }
+            public bool SchoolOrig(School school) { return false; }
+        }
+
         // generated from tools/selftest/rhhousehold/readers.tsv (census 2026-12-05, Steam 1.67); RhHhTodo = guard not built yet
         // (installs false, so household rows stay in until every G / S / P guard and every F site is handled)
         static bool RhHhTodo() { return false; }
@@ -814,7 +1034,7 @@ namespace Ts3Fixes
                 new RhHhReader("CareerLocation.Dispose (CareerLocation.cs:47-89)", 'G', RhHhDetachOk),
                 new RhHhReader("SimDescription.AssignSchool(bool) (SimDescription.cs:4937,4941)", 'G', RhHhAssignOk),
                 new RhHhReader("Household.ImportContent (Household.cs:1119-1120)", 'G', RhHhImportOk),
-                new RhHhReader("Career.FindClosestCareerLocation (Career.cs:3544-3569)", 'F', RhHhTodo),
+                new RhHhReader("Career.FindClosestCareerLocation (Career.cs:3544-3569)", 'P', RhHhLiveLocOk),
                 new RhHhReader("Career.ChooseBoss/AddCoworker (Career.cs:4527-4557,4631-4656)", 'W', null),
                 new RhHhReader("Career.ChooseBossFromSet (Career.cs:4686)", 'W', null),
                 new RhHhReader("Career.SetCoworkersAndBoss (Career.cs:4699)", 'W', null),
@@ -834,32 +1054,32 @@ namespace Ts3Fixes
                 new RhHhReader("Career.OnStartup (Career.cs:2221)", 'G', RhHhCarpoolOk),
                 new RhHhReader("Career.OnOwnerBecameSelectable (Career.cs:2177)", 'G', RhHhCarpoolOk),
                 new RhHhReader("Career.SetLevel (Career.cs:4224)", 'G', RhHhCarpoolOk),
-                new RhHhReader("Career.TransferBetweenCareerLocations (Career.cs:2796)", 'P', RhHhTodo),
+                new RhHhReader("Career.TransferBetweenCareerLocations (Career.cs:2796)", 'G', RhHhPolicy),
                 new RhHhReader("Occupation.RegularWorkDayEndAlarmHandler fake-sick branch (Occupation.cs:3227)", 'P', RhHhByWindow),
                 new RhHhReader("Occupation.RegularWorkDayEndAlarmHandler anniversary (Occupation.cs:3250)", 'P', RhHhByWindow),
                 new RhHhReader("Occupation.CheckForReward (Occupation.cs:3296)", 'G', RhHhByWindow),
-                new RhHhReader("Career.CheckForHolidayBonus (Career.cs:3878)", 'P', RhHhTodo),
+                new RhHhReader("Career.CheckForHolidayBonus (Career.cs:3878)", 'P', RhHhHolidayOk),
                 new RhHhReader("Phone call-in-sick OnCallFinished (Phone.cs:5287)", 'P', RhHhPhoneOk),
-                new RhHhReader("Career.LeaveJobNow (Career.cs:3667-3695)", 'P', RhHhTodo),
-                new RhHhReader("School.LeaveJobNow (School.cs:1657)", 'P', RhHhTodo),
-                new RhHhReader("CareerManager.AssignJob / AssignSchool (CareerManager.cs:857,868,895)", 'P', RhHhTodo),
+                new RhHhReader("Career.LeaveJobNow (Career.cs:3667-3695)", 'P', RhHhLeaveOk),
+                new RhHhReader("School.LeaveJobNow (School.cs:1657)", 'P', RhHhLeaveSchoolOk),
+                new RhHhReader("CareerManager.AssignJob / AssignSchool (CareerManager.cs:857,868,895)", 'P', RhHhAssignJobOk),
                 new RhHhReader("CareerManager.IsLocationTransfer (CareerManager.cs:580)", 'G', RhHhPolicy),
                 new RhHhReader("Career.GetNewOccupationTnsText (Career.cs:3229)", 'W', null),
                 new RhHhReader("Career.SetAttributesForNewJob (Career.cs:3240)", 'W', null),
                 new RhHhReader("Career.StartWorking (Career.cs:3068)", 'W', null),
                 new RhHhReader("Career.ExportContent (Career.cs:5077)", 'G', RhHhPolicy),
                 new RhHhReader("Career.ImportContent (Career.cs:5091)", 'G', RhHhPolicy),
-                new RhHhReader("Occupation.OfficeLocation (Occupation.cs:390)", 'F', RhHhTodo),
-                new RhHhReader("Sim.CareerLocation (Sim.cs:46665)", 'F', RhHhTodo),
-                new RhHhReader("WorkMapTag.Target (WorkMapTag.cs:73-75)", 'F', RhHhTodo),
-                new RhHhReader("Opportunity.MapTagTarget (Opportunity.cs:902-904)", 'F', RhHhTodo),
-                new RhHhReader("Opportunity.CheckRequirement NotWorkplace (Opportunity.cs:3124-3126)", 'G', RhHhTodo),
-                new RhHhReader("OpportunityManager.GetTargetForEvent (OpportunityManager.cs:3085-3092)", 'P', RhHhTodo),
-                new RhHhReader("OpportunityManager.GetCompletionEventTarget (OpportunityManager.cs:3609-3616)", 'P', RhHhTodo),
-                new RhHhReader("OpportunityManager.GetSetupObject Workplace/NotWorkplace (OpportunityManager.cs:4618,4626)", 'P', RhHhTodo),
-                new RhHhReader("Sim.IsScenarioForSetObjectWorklotBonus (Sim.cs:54032)", 'G', RhHhTodo),
-                new RhHhReader("Sim.SetDefaultGraduatedStateIfNeccessary (Sim.cs:52249)", 'G', RhHhTodo),
-                new RhHhReader("School.ApplyGraduation (School.cs:2213)", 'G', RhHhTodo),
+                new RhHhReader("Occupation.OfficeLocation (Occupation.cs:390)", 'P', RhHhOfficeOk),
+                new RhHhReader("Sim.CareerLocation (Sim.cs:46665)", 'P', RhHhSimLocOk),
+                new RhHhReader("WorkMapTag.Target (WorkMapTag.cs:73-75)", 'P', RhHhMapOk),
+                new RhHhReader("Opportunity.MapTagTarget (Opportunity.cs:902-904)", 'P', RhHhMapOk),
+                new RhHhReader("Opportunity.CheckRequirement NotWorkplace (Opportunity.cs:3124-3126)", 'P', RhHhReqOk),
+                new RhHhReader("OpportunityManager.GetTargetForEvent (OpportunityManager.cs:3085-3092)", 'P', RhHhOppOk),
+                new RhHhReader("OpportunityManager.GetCompletionEventTarget (OpportunityManager.cs:3609-3616)", 'P', RhHhOppOk),
+                new RhHhReader("OpportunityManager.GetSetupObject Workplace/NotWorkplace (OpportunityManager.cs:4618,4626)", 'P', RhHhOppOk),
+                new RhHhReader("Sim.IsScenarioForSetObjectWorklotBonus (Sim.cs:54032)", 'P', RhHhWorklotOk),
+                new RhHhReader("Sim.SetDefaultGraduatedStateIfNeccessary (Sim.cs:52249)", 'P', RhHhGradDefaultOk),
+                new RhHhReader("School.ApplyGraduation (School.cs:2213)", 'P', RhHhGradOk),
                 new RhHhReader("AgeUp.RunNonPersistable Film (AgeUp.cs:427)", 'P', RhHhFilmOk),
                 new RhHhReader("AgeUpNpcSituation ctor (AgeUpNpcSituation.cs:172)", 'S', RhHhPolicy),
                 new RhHhReader("TraitFunctions.AddToInventory klepto (TraitFunctions.cs:2373)", 'W', null),
@@ -874,7 +1094,7 @@ namespace Ts3Fixes
                 new RhHhReader("ProSports.GamesTillSeasonEnds (ProSports.cs:483)", 'G', RhHhNoParkOk),
                 new RhHhReader("ProSports.GameDayEndAlarmHandler / StartGame (ProSports.cs:678,850)", 'W', null),
                 new RhHhReader("Stadium.PlayerWinPercentage (Stadium.cs:1267)", 'W', null),
-                new RhHhReader("Restaurant.GetCostForSim (Restaurant.cs:391)", 'G', RhHhTodo),
+                new RhHhReader("Restaurant.GetCostForSim (Restaurant.cs:391)", 'P', RhHhCostOk),
                 new RhHhReader("Tablet.ShowShoppingDialog (Tablet.cs:2210)", 'G', RhHhPolicy),
                 new RhHhReader("RabbitHole.BeforeExitRabbitHoleAndRouteAway (RabbitHole.cs:548)", 'G', RhHhTodo),
                 new RhHhReader("RabbitHole.ShouldPushOnSim (RabbitHole.cs:2456)", 'S', RhHhPolicy),

@@ -2066,3 +2066,26 @@ worker [V]; build/buy exit runs `FixUpCareersAndCareerLocations` [V]; `Career.On
 - **ProSports:** unchanged (old hold, `RhHhNoPark`); readers listed in §56.7; page-in-on-read not studied this pass.
 
   (static event, raised by the native callback and `EnableCameraMapView`) is the map-open hook for the household page-in.
+
+### 56.9 Fifth pass (2026-12-05): lend; 70 of 73, 3 still `RhHhTodo`
+- **Lend (`RhHhLend`, mod-robust proxy pattern):** a known EA reader of a parked job's building runs with the job bound for the call.
+  The rows that may host it page in first (`RhHhDemand`, synchronous); the career's `mCareerLoc` field is set to the building's own
+  `CareerLocation` when `RabbitHole.OnLoad` already made it, else to a stand-in `CareerLocation` whose `Owner` is the building object
+  (the object exists right after the page-in [I]; when it does not, `Owner` is null and `rhhh read before init sim= why=` is logged,
+  capped 20). The field (and the owner id) is restored after the call unless EA changed it. EA's own body then runs on a bound career,
+  so every branch, RNG draw and side effect is EA's [V: each site reads only `CareerLoc.Owner` / its members, or unlinks `Workers`].
+  Sites: `Career.LeaveJobNow` (workers unlinked, rabbit-hole map tag, setter clears the id as in vanilla), `School.LeaveJobNow` (keeps
+  the location across `base`: the restore puts the owner id back), `CheckForHolidayBonus`, `CareerManager.AssignJob` / `AssignSchool`
+  (every parked career lent, only when the assigned Sim is parked: story progression's NPC assignments page nothing in),
+  `Opportunity.CheckRequirement` (NotWorkplace), `OpportunityManager.GetSetupObject` / `GetTargetForEvent` (also hooked by the combo
+  feature, chained) / `GetCompletionEventTarget`, `Sim.IsScenarioForSetObjectWorklotBonus`, `Sim.SetDefaultGraduatedStateIfNeccessary`,
+  `School.ApplyGraduation` (graduated school lent too), `Restaurant.GetCostForSim`, `Occupation.OfficeLocation`, `Sim.CareerLocation`.
+  The F rows `OfficeLocation` / `Sim.CareerLocation` are P now.
+- **Policy:** `TransferBetweenCareerLocations` on a parked job equals vanilla [I]: the old building's `Workers` list does not exist
+  while out and is rebuilt from bound careers on page-in, where the moved career no longer points.
+- **Job search:** `FindClosestCareerLocation` reads `Career.Locations`, which rh-live pages in first (`RhLiveLocHook`) [I: holds the
+  building once `RabbitHole.OnLoad` ran; the queue checks it]. **Map tags:** `WorkMapTag.Target` / `Opportunity.MapTagTarget` ride on
+  design C (`kCloudedMapTags`) or the map-view fallback (`RhHhMapOk`).
+- **Still `RhHhTodo` (3):** car menu `GoToWorkOrSchoolProxy.AddInteractions` (plan §56.8), `BeforeExitRabbitHoleAndRouteAway` and
+  `InRabbitHole` (methods of the generic `RabbitHoleInteraction<,>`: our swap does not target generic types; needs a non-generic entry).
+  ProSports: old hold unchanged, page-in-on-read not studied. Late page-in lead / margin: no run yet, so no logged waits to size it from.

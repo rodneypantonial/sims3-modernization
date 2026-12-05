@@ -8,18 +8,17 @@ Branch `gaps/rh-household-1205` (on `gaps/rh-live-1205` 7bde24f6e), worktree `.c
   test as bound); beeper NRE catch narrowed (`BeepIsOurs`); performance credit (`LostWorkMinutes`, `PerfCredit`); commute record needs no
   subtraction (timer starts after the stand-in [V]); map-view page-in as a fallback only (off when `kCloudedMapTags` exists and is on).
   52 of 73 built; selftest 27/27 mutants. Fingerprint change explained in §56.8 (expected).
-- Household lots still stay in (21 `RhHhTodo`, fail closed). Queue `clouded-rhhh-1205` NOT ARMED.
+- Pass 5 (§56.9): lend (`RhHhLend`): known EA readers run with the parked job bound to the paged-in building for the call (LeaveJobNow x2,
+  holiday bonus, assign, opportunities x4, worklot, graduation x2, restaurant, OfficeLocation, Sim.CareerLocation); transfer = policy; job
+  search via rh-live Locations; map tags via fallback / design C. 70 of 73.
+- Household lots still stay in (3 `RhHhTodo`, fail closed). Queue `clouded-rhhh-1205` NOT ARMED.
 
 ## Next (in order)
-1. Car menu `CarOwnable.GoToWorkOrSchoolProxy.Definition.AddInteractions`: check `CanBeUsedBy` first, hide parked school / job (cm fields
-   null) for EA's call, then insert stand-in pairs in EA's order (school first at the start index, job last); `RhHhWaitWork.Definition`
-   needs a vehicle variant whose Run builds `WorkInRabbitHole.Definition(car)` / `GoToSchoolInRabbitHole.Definition(car)` on the bound
-   building. Pie name: vanilla is `RabbitHole.WorkInRabbitHoleName` (needs the building) - decide record name or page in.
-2. `LeaveJobNow` (Career / School, §56.8 plan), `TransferBetweenCareerLocations`, `AssignJob` / `AssignSchool`, `CheckForHolidayBonus`.
-3. Hide-the-job wrapper: `BeforeExitRabbitHoleAndRouteAway` (548), `InRabbitHole` (3290). Record answers: `Restaurant.GetCostForSim`,
-   `Opportunity.CheckRequirement` NotWorkplace (career level / rabbit-hole type from the row).
-4. Graduation names x2, `FindClosestCareerLocation`, worklot bonus, opportunities x3. Map-tag / OfficeLocation / CareerLocation rows: after
-   design C merges (gaps/maptag-c-1205), map its readers onto these 4 F rows; drop `RhHhOnMapView`.
-5. ProSports page-in-on-read study (readers listed §56.7) - not done.
-6. After each batch: `node tools/setup/build-fixes.ts --on <rh-live set>,kCloudedRabbitHoleHousehold --tag clouded-rhhh-1205`, copy to
-   `game-copy/ts3fixes.package.clouded-rhhh-1205`, commit, `node tools/builds.ts add` (re-register), dry-run the queue; arm only on readers ok.
+1. Car menu `CarOwnable.GoToWorkOrSchoolProxy.Definition.AddInteractions` (plan as before: `CanBeUsedBy` first, hide parked jobs for
+   EA's call, insert stand-in pairs in EA's order; the pie name can now come from a lend around `WorkInRabbitHoleName`).
+2. `BeforeExitRabbitHoleAndRouteAway` (548) / `InRabbitHole` (3290): methods of the generic `RabbitHoleInteraction<,>`; find a non-generic
+   entry (or check whether the swap can take a closed generic) and lend there.
+3. ProSports page-in-on-read study (readers §56.7).
+4. After the first armed run: read `rhhh late page-in` / `rhhh read before init` lines; raise `kPageInMarginMinutes` if any wait > 0.
+5. Rebuild + register as before (`build-fixes.ts --on <rh-live set>,kCloudedRabbitHoleHousehold --tag clouded-rhhh-1205`, copy to
+   `game-copy/ts3fixes.package.clouded-rhhh-1205`, commit, `builds.ts add`); arm only on readers ok.
