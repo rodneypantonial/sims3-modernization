@@ -8187,3 +8187,12 @@ Update 2026-11-29 (Rodney): ErrorTrapSpread is slow by design (a small per-tick 
 | I-670-9 | 376 §11.1 | EA has a missing-target path for each dependant: wish removal, opportunity availability check, NPC car spawn when the owned car is not there | not read yet | GC-10 / GC-12 RE pass | path read per dependant | a dependant with no EA path (needs new behaviour: back to Rodney) | open |
 | I-670-10 | 376 §11.2 | Ending an NPC user's interaction through EA's cancel removes the alarms that interaction added (sauna proximity, oven `kAteMeal`) | §5 table: those alarms live inside use | GC-9 RE + repro | cleanup path removes them | an alarm outlives the cancel | open |
 | I-670-11 | 376 §11.1 | NRaas walks a reloaded lot from one event or query per load, so spreading the page-in exposure over ticks spreads its walk | NRaas counts §6 (9 world-load and 3 placed-in-lot subscriptions) | GC-11 RE | the trigger is per lot and deferrable | the walk is global per tick (spread does not help) | open |
+
+## 676. Rewind on the player baseline: Bin state player-rewind (2026-12-05, docs/270 §41; harness only, smoke not run)
+
+| Id | Doc | Claim | Evidence so far | Test | Pass | Fail | Status |
+|---|---|---|---|---|---|---|---|
+| V-676-1 | 270 §41 | Apex v4.3.6's `native/remix-bridge` (patches 0001-0016, incl. 0015 rewind mode) is byte-equal to our fork's rewind pin `bfafc850`; `git cherry v4.3.6 bfafc850` lists no fork commit missing upstream | `git diff --stat bfafc850 v4.3.6 -- native/remix-bridge` empty (fork clone in game-copy) | - | - | - | verified (source) |
+| V-676-2 | 270 §41 | The stock 4.3.6 `d3d9.dll` and `.trex/NvRemixBridge.exe` (launcher install, snapshot `probe-out/baseline-player-1205/bin-bak`) carry the same rewind code as our fork pair: the same 12 / 19 rewind strings (`Bridge_Rewind`, `rewindMode`, `[Rewind] Op %u ...`) | string census of both pairs | - | - | - | verified (binary strings) |
+| V-676-3 | 270 §41 | Release asi rel033 (the player's ts3native) has `[Rewind] Park` / `Offline` / `PoolPark` / combase keepalive code | string census of `bin-bak/ts3native.asi` | - | - | - | verified (binary strings) |
+| I-676-4 | 270 §41 | The stock Apex 4.3.6 asi needs no patch for a rewind: snapshot and rewind come back code 0 on the player Bin with only `rewindMode = True` added | bridge equal to the fork pin, Apex asi changes since 4.1.7 do not touch the bridge protocol (not read) | `rewind-player-smoke-1205` | b: `start: rewind (N ms)`, end line 1 of 1 | refusal naming an Apex thread or op: then a fork asi on 4.3.6 | inferred |
