@@ -7,7 +7,8 @@ Branch `feature/world-census-store-1205`. The commit holds docs, data and the qu
 - **Static census done:** 11 store worlds, 990 lots. Offline, 312 lots are born today and 903 with all levers. Ten gaps (docs/375 §3, G1-G10); 8 of them hit one or more worlds, and G6/G7 are scan-tool gaps shared with the EA worlds.
 - **Live queue written but NOT ARMED:** `tools/harness/queues/world-census-store-1205.json`, 11 jobs, repros `clouded-store-census-*`, dry-run 11/11 OK. Reason: `docs/handoff/player-baseline-1205.md`, with its green smoke and chain names, did not exist at the end of this session.
 - **To arm** once that handoff lists a green smoke (use its last chain as `--after`):
-  `TS3_NIGHT=1 node tools/harness/chain.ts start night1205-storecensus --after <their last chain> tools/harness/queues/world-census-store-1205.json`
+  `TS3_NIGHT=1 node tools/harness/chain.ts start player1205-storecensus --after player1205-clouded-b tools/harness/queues/world-census-store-1205.json`
+  (`player1205-clouded-b` is the last chain the player-baseline handoff names, ETA ~22:00 PHT; it did not exist yet at 15:24 PHT, so check `chain.ts status player1205-clouded-b` first. Smoke `player1205-smoke` PASS 15:08 PHT.)
   (from the main checkout after the merge to master; before it, prefix the queue with `<repo>/.claude/worktrees/world-census-store-1205:`). Run time is ~5-7 h (11 game runs, 25-40 min each).
 - **Before arming, check:**
   1. The player-baseline harness stages `ts3agent.package` and test content per job, and leaves Rodney's InstalledWorlds, Mods, Saves and settings untouched.
