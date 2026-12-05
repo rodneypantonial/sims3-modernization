@@ -59,12 +59,13 @@ static const int CL_VERSION = 1, CL_MAX = 512;  // docs/370 §53 S2: manifests a
 // flags: 0 FOREIGN, 1 VACANT, 2 REFILL, 3 WBDATA (native), 4 KEEPS, 5 PROXY, 6-22 reader-proxy record (§52, written by
 //        managed CloudedReaderProxyCore: kinds 6-8, window start 9-15, window end 16-22), 23 spare, 24-31 stored venue type (§47 B3)
 // ext:   0-3 houseboat unit (§44, 1..15, a unit past 15 stays loaded), 4-7 lever 3c (Cwt 4, Pick 5, NotEmpty 6, CeSpawner 7),
-//        8-31 lever 3c pick cost (§47). Every ext bit is ts3fixes' own, stored as given.
+//        8-30 lever 3c pick cost (§47), 31 adventure-key tomb lot (§59.4 kExtAdvKeys). Every ext bit is ts3fixes' own,
+//        stored as given. 't' lines: the mark's adventure keys of those rows (§59.5, ClParseKeys).
 static const DWORD CL_KEEPS = 0x10, CL_PROXY = 0x20;  // 16: born with its kept objects (docs/370 §56); 32: reader proxy, managed due rules (§52)
 static const DWORD CL_PROXY_KINDS = 0x000001C0u, CL_PROXY_WSTART = 0x0000FE00u, CL_PROXY_WEND = 0x007F0000u;  // §55 / §52 reader-proxy record (managed), stored and returned as is
 static const DWORD CL_SPARE = 0x00800000u, CL_VTYPE = 0xFF000000u;  // §55; CL_VTYPE: docs/370 §47 B3 stored venue type (managed reads it back)
 static const DWORD CL_EXT_UNIT = 0x0000000Fu, CL_EXT_CWT = 0x10, CL_EXT_PICK = 0x20, CL_EXT_NOTEMPTY = 0x40, CL_EXT_CESPAWNER = 0x80,
-                   CL_EXT_COST = 0xFFFFFF00u;  // §55 ext word: §44 unit, §47 lever 3c
+                   CL_EXT_COST = 0x7FFFFF00u, CL_EXT_ADVKEYS = 0x80000000u;  // §55 ext word: §44 unit, §47 lever 3c, §59.4 adventure keys
 static const DWORD CL_FOREIGN = 1, CL_VACANT = 2, CL_REFILL = 4, CL_WBDATA = 8;  // row flags: objects of another source; vacant home; refill from the current file; the mark load ran EA's world-builder step with data (docs/370 §27: page-in replays it)
 static const DWORD CL_NATIVE_ONLY = CL_FOREIGN | CL_REFILL;  // set by native only; every other bit is ts3fixes' own row data, stored as given (docs/370 §47: descendant pick record, cause-effect spawner)
 struct ClLot { ClU64 id; DWORD count, census, worth, flags, defer, ext; };  // ext: §55 second row word (6th column); defer: CL_DEF_* bits, this session only (never in a file)
@@ -425,6 +426,39 @@ static int ClCloudCount(ClU64 lot) {
     for (int i = 0; i < g_clCloudN; i++) n += g_clCloud[i].lot == lot;
     return n;
 }
+// docs/370 §59.5: the mark's adventure keys (AdventureComponent.AdventureKeys entries whose object is on an adventure-key row),
+// one "t <lot hex> <object hex> <key>" line each (old readers skip 't' lines: not hex, not 'k'). The key is printable ASCII.
+static const int CL_KEYS_MAX = 512, CL_KEY_LEN = 96;
+struct ClAdvKey { ClU64 lot, obj; char key[CL_KEY_LEN]; };
+static ClAdvKey g_clKeys[CL_KEYS_MAX];
+static int g_clKeyN;
+static bool ClKeyOk(const char* k) {
+    size_t n = 0;
+    for (; k[n]; n++)
+        if (k[n] < 0x20 || k[n] > 0x7E) return false;
+    return n > 0 && n < (size_t)CL_KEY_LEN;
+}
+static int ClParseKeys(const char* p, size_t n, ClAdvKey* out, int cap) {
+    int k = 0;
+    char line[CL_KEY_LEN + 48];
+    for (size_t i = 0; i < n && k < cap;) {
+        size_t j = 0;
+        while (i < n && p[i] != '\n') {
+            if (j + 1 < sizeof line) line[j++] = p[i];
+            i++;
+        }
+        i++;
+        while (j && line[j - 1] == '\r') j--;
+        line[j] = 0;
+        ClU64 lot = 0, obj = 0;
+        int at = 0;
+        if (line[0] != 't' || line[1] != ' ' || sscanf_s(line + 2, "%I64x %I64x %n", &lot, &obj, &at) != 2 || !lot || !obj || !at) continue;
+        const char* key = line + 2 + at;
+        if (!ClKeyOk(key)) continue;
+        out[k].lot = lot, out[k].obj = obj, strcpy_s(out[k].key, key), k++;
+    }
+    return k;
+}
 // 1 = flag (destroy in EA's tail), 2 = twin (create with id 0 and flag), 0 = EA as is. Pure: selftest.
 static int ClGateAct(int gate, bool clouds) { return gate == 1 ? (clouds ? 1 : 0) : gate == 2 ? (clouds ? 0 : 2) : 0; }
 static void ClFlagObj(DWORD obj) {  // as EA's placeholder path 0x93A170..0x93A18B
@@ -458,8 +492,9 @@ static void ClReadList(const wchar_t* world) {
                       : !ClStat(world, &ws, &wt)               ? "world file not readable"
                       : ls != ws || lt != wt                   ? "written for another version of the world file"
                                                                : NULL;
-    if (p && !bad) g_clSkipN = ClParseList((const char*)p, n, g_clSkip, CL_MAX), g_clCloudN = ClParseCloud((const char*)p, n, g_clCloud, CL_CLOUD_MAX);
-    else g_clCloudN = 0;
+    if (p && !bad) g_clSkipN = ClParseList((const char*)p, n, g_clSkip, CL_MAX), g_clCloudN = ClParseCloud((const char*)p, n, g_clCloud, CL_CLOUD_MAX),
+                   g_clKeyN = ClParseKeys((const char*)p, n, g_clKeys, CL_KEYS_MAX);
+    else g_clCloudN = 0, g_clKeyN = 0;
     free(p);
     if (bad) {
         DeleteFileW(f);  // the next mark on this file writes a new one; these lots load as EA loads them
@@ -935,9 +970,11 @@ static int ClQuitImpl() {
 static ClLot g_clMark[CL_MAX];
 static int g_clMarkN;
 static wchar_t g_clMarkFor[MAX_PATH];
+static ClAdvKey g_clMarkKeys[CL_KEYS_MAX];  // §59.5
+static int g_clMarkKeyN;
 static int ClMarkImpl(int op, ClU64 id, DWORD count, DWORD census, DWORD worth, DWORD flags) {
     if (op == 0) {
-        g_clMarkN = 0, g_clMarkFor[0] = 0, g_clMarkCloudN = 0;
+        g_clMarkN = 0, g_clMarkFor[0] = 0, g_clMarkCloudN = 0, g_clMarkKeyN = 0;
         const DWORD lot = ClFindLot(id);
         const int ok = lot && ClSource(lot, g_clMarkFor);
         const bool world = ok && ClWorldFile(g_clMarkFor);
@@ -981,7 +1018,7 @@ static int ClMarkImpl(int op, ClU64 id, DWORD count, DWORD census, DWORD worth, 
     ClU64 size = 0, time = 0;
     if (!ClListPath(g_clMarkFor, f)) return -3;
     if (!ClStat(g_clMarkFor, &size, &time)) return -5;
-    static char buf[CL_MAX * 64 + CL_CLOUD_MAX * 40 + 160];
+    static char buf[CL_MAX * 64 + CL_CLOUD_MAX * 40 + CL_KEYS_MAX * (CL_KEY_LEN + 40) + 160];
     int k = _snprintf_s(buf, sizeof buf, _TRUNCATE, "# clouded born-skip 2 size=%I64u time=%016I64x\n# lot id, vanilla objects, class census, lot worth, flags (2 = vacant home), ext (docs/370 §55)\n", size, time);
     for (int i = 0; i < g_clMarkN && k > 0; i++) {
         const int m = _snprintf_s(buf + k, sizeof buf - k, _TRUNCATE, "%016I64x %lu %08lx %lu %lu %lu\n", g_clMark[i].id, g_clMark[i].count, g_clMark[i].census, g_clMark[i].worth, g_clMark[i].flags, g_clMark[i].ext);
@@ -989,6 +1026,10 @@ static int ClMarkImpl(int op, ClU64 id, DWORD count, DWORD census, DWORD worth, 
     }
     for (int i = 0; i < g_clMarkCloudN && k > 0; i++) {  // §56 cloud ids of keep lots (old readers skip 'k' lines)
         const int m = _snprintf_s(buf + k, sizeof buf - k, _TRUNCATE, "k %016I64x %016I64x\n", g_clMarkCloud[i].lot, g_clMarkCloud[i].obj);
+        k = m < 0 ? -1 : k + m;
+    }
+    for (int i = 0; i < g_clMarkKeyN && k > 0; i++) {  // §59.5 adventure keys (old readers skip 't' lines)
+        const int m = _snprintf_s(buf + k, sizeof buf - k, _TRUNCATE, "t %016I64x %016I64x %s\n", g_clMarkKeys[i].lot, g_clMarkKeys[i].obj, g_clMarkKeys[i].key);
         k = m < 0 ? -1 : k + m;
     }
     const bool ok = k > 0 && ClWriteAll(f, buf, (DWORD)k);
@@ -1002,6 +1043,17 @@ static int ClMarkExtImpl(ClU64 id, DWORD ext) {
     if (!g_clMarkFor[0]) return -1;
     const int k = ClFind(g_clMark, g_clMarkN, id);
     return k < 0 ? -2 : (g_clMark[k].ext = ext, k + 1);
+}
+
+// §59.5: one adventure key of a row added this mark (op 1 first); a key that is not printable ASCII is refused (the caller keeps the lot)
+static int ClMarkKeyImpl(const char* key, ClU64 lot, ClU64 obj) {
+    if (!g_clMarkFor[0]) return -1;
+    if (ClFind(g_clMark, g_clMarkN, lot) < 0) return -2;
+    if (!obj || !ClKeyOk(key)) return -3;
+    if (g_clMarkKeyN >= CL_KEYS_MAX) return -4;
+    ClAdvKey& e = g_clMarkKeys[g_clMarkKeyN];
+    e.lot = lot, e.obj = obj, strcpy_s(e.key, key);
+    return ++g_clMarkKeyN;
 }
 
 // ---- internal calls: Ts3Fixes.CloudedNative (u64 as low, high) ----
@@ -1043,6 +1095,30 @@ static DWORD __cdecl ClIcListRow(DWORD lo, DWORD hi, int what) {
     }
     return r;
 }
+// §59.5 the adventure keys of the current source's skip list (the list ListRow reads): count, ids (0 lot, 1 object), chars
+static int ClKeysReadImpl() {
+    const wchar_t* src = g_clSrc[0] ? g_clSrc : g_clSkipFor;
+    if (!src[0]) return 0;
+    wchar_t keep[MAX_PATH];
+    wcscpy_s(keep, src), ClReadList(keep);
+    return g_clKeyN;
+}
+static int __cdecl ClIcAdvKeyCount() { CL_GUARDED(ClKeysReadImpl()) }
+static ClU64 __cdecl ClIcAdvKeyId(int i, int what) { return i >= 0 && i < g_clKeyN ? (what ? g_clKeys[i].obj : g_clKeys[i].lot) : 0; }
+static int __cdecl ClIcAdvKeyChar(int i, int j) { return i >= 0 && i < g_clKeyN && j >= 0 && j < CL_KEY_LEN ? (u8)g_clKeys[i].key[j] : 0; }
+static int ClMarkKeyStr(const void* ms, DWORD lo, DWORD hi, DWORD oLo, DWORD oHi) {  // EA MonoString {vtable, length, UTF-16 at +8}
+    char k[CL_KEY_LEN];
+    if (!ms || !Readable(ms, 8)) return -3;
+    const int n = *(const int*)((const u8*)ms + 4);
+    if (n <= 0 || n >= CL_KEY_LEN || !Readable((const u8*)ms + 8, (size_t)n * 2)) return -3;
+    const wchar_t* w = (const wchar_t*)((const u8*)ms + 8);
+    for (int i = 0; i < n; i++)
+        if (w[i] < 0x20 || w[i] > 0x7E) return -3;  // no lossy key: the lot keeps its pin
+        else k[i] = (char)w[i];
+    k[n] = 0;
+    return ClMarkKeyImpl(k, ClU(lo, hi), ClU(oLo, oHi));
+}
+static int __cdecl ClIcMarkKey(const void* key, DWORD lo, DWORD hi, DWORD oLo, DWORD oHi) { CL_GUARDED(ClMarkKeyStr(key, lo, hi, oLo, oHi)) }
 static int __cdecl ClIcPageIn(DWORD lo, DWORD hi) { CL_GUARDED(ClPageInImpl(ClU(lo, hi))) }
 static int __cdecl ClIcDone(DWORD lo, DWORD hi, int rc, int ok) { CL_GUARDED(ClDoneImpl(ClU(lo, hi), rc, ok)) }
 static int __cdecl ClIcMark(int op, DWORD lo, DWORD hi, DWORD count, DWORD census, DWORD worth, DWORD flags) { CL_GUARDED(ClMarkImpl(op, ClU(lo, hi), count, census, worth, flags)) }
@@ -1074,6 +1150,8 @@ static void ClRegisterIcs() {
         {"Ts3Fixes.CloudedNative::Open", (const void*)ClIcOpen},       {"Ts3Fixes.CloudedNative::Quit", (const void*)ClIcQuit},
         {"Ts3Fixes.CloudedNative::LotCount", (const void*)ClIcLotCount}, {"Ts3Fixes.CloudedNative::Log", (const void*)ClIcLog},
         {"Ts3Fixes.CloudedNative::ListRow", (const void*)ClIcListRow}, {"Ts3Fixes.CloudedNative::MarkExt", (const void*)ClIcMarkExt},
+        {"Ts3Fixes.CloudedNative::MarkKey", (const void*)ClIcMarkKey}, {"Ts3Fixes.CloudedNative::AdvKeyCount", (const void*)ClIcAdvKeyCount},
+        {"Ts3Fixes.CloudedNative::AdvKeyId", (const void*)ClIcAdvKeyId}, {"Ts3Fixes.CloudedNative::AdvKeyChar", (const void*)ClIcAdvKeyChar},
     };
     for (const auto& ic : kIcs) g_asAddIc(ic.name, ic.fn);
     g_clIcOk = true;

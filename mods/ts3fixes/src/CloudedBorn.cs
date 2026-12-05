@@ -30,7 +30,12 @@ namespace Ts3Fixes
         [MethodImpl(MethodImplOptions.InternalCall)] public static extern int Quit();
         [MethodImpl(MethodImplOptions.InternalCall)] public static extern int LotCount(uint lo, uint hi);
         [MethodImpl(MethodImplOptions.InternalCall)] public static extern void Log(string line);
-        [MethodImpl(MethodImplOptions.InternalCall)] public static extern uint ListRow(uint lo, uint hi, int what);   // skip-list row (0 count, 1 census, 2 worth, 3 flags, 5 ext, docs/370 §55); ~0 = none
+        [MethodImpl(MethodImplOptions.InternalCall)] public static extern uint ListRow(uint lo, uint hi, int what);
+        // docs/370 §59.5: the mark's adventure keys ('t' lines of the skip list): add one (after its row), count / ids (0 lot, 1 object) / chars of the list's
+        [MethodImpl(MethodImplOptions.InternalCall)] public static extern int MarkKey(string key, uint lo, uint hi, uint objLo, uint objHi);
+        [MethodImpl(MethodImplOptions.InternalCall)] public static extern int AdvKeyCount();
+        [MethodImpl(MethodImplOptions.InternalCall)] public static extern ulong AdvKeyId(int i, int what);
+        [MethodImpl(MethodImplOptions.InternalCall)] public static extern int AdvKeyChar(int i, int j);   // skip-list row (0 count, 1 census, 2 worth, 3 flags, 5 ext, docs/370 §55); ~0 = none
     }
 
     // cloudedborn (docs/370 P2 managed half; tuning kCloudedBorn, vacant homes later only with kCloudedVacant; both off).
@@ -130,7 +135,7 @@ namespace Ts3Fixes
             Patch(typeof(InWorldSubState), "PlaceRequiredEPVenues", typeof(CbEpVenueHook), "RequiredHook", "RequiredOrig");
             Patch(typeof(InWorldSubState), "PlaceLotWizardCheck", typeof(CbEpVenueHook), "WizardHook", "WizardOrig");
             ApplyCloudedTomb();        // docs/370 §47 B2
-            ApplyCloudedAdvKeys();     // docs/370 §59.4 (CloudedSpecial.cs): pre-hooks on EA's AdventureKeys readers, inert without kFlagAdvKeys rows
+            ApplyCloudedAdvKeys();     // docs/370 §59.4 (CloudedSpecial.cs): pre-hooks on EA's AdventureKeys readers, inert without kExtAdvKeys rows
             Patch(typeof(Sims3.Gameplay.Objects.Miscellaneous.TreasureChestEP10), "OnHouseholdChanged", typeof(CbChestHooks), "SelHook", "SelOrig");   // docs/370 B1 (section 48)
             Patch(typeof(Lot), "UpdateVirtualResidentialSlots", typeof(CbAptHooks), "SlotsHook", "SlotsOrig");   // docs/370 B2 (section 48)
             Patch(typeof(Lot), "AssignNPCDoors", typeof(CbAptHooks), "DoorsHook", "DoorsOrig");
@@ -172,7 +177,8 @@ namespace Ts3Fixes
                 ulong g = LoadSaveManager.GetCurrentGameGuid(); long t = SimClock.CurrentTicks;
                 n = CloudedNative.Open(GameUtils.GetCurrentWorld().ToString(), Lo(g), Hi(g), Lo((ulong)t), Hi((ulong)t));
                 if (n > 0 && !GameStates.IsNewGame) PatchCounters()[1957]++;
-                if (n > 0 && GameStates.IsNewGame) sCbBornT0 = t;   // §54: a new game's born lots are born from this load (a save's: since its day 0)
+                if (n > 0 && GameStates.IsNewGame) sCbBornT0 = t;
+                CbAdvKeysLoad(n);   // §59.5 the mark's adventure keys, seeded before any opportunity runs   // §54: a new game's born lots are born from this load (a save's: since its day 0)
                 // docs/370 §28: this event runs before InWorldState.Startup's PostWorldInitializers (EA's ToInWorldState queues the
                 // state change from it), so HasData is not known yet; the mark runs at the end of WorldBuilderData.StartupComplete
                 sCbMarkPending = n == 0 && ShortcutOn("cloudedborn");
@@ -188,7 +194,7 @@ namespace Ts3Fixes
 
         static void CbWorldQuit(object sender, EventArgs e)
         {
-            sCbEpoch++; sCbHold = false; sCbFreezeChecks = false; sCbWbData = -1; sCbMarkPending = false; UdReset(); RhReset();
+            sCbEpoch++; sCbHold = false; sCbFreezeChecks = false; sCbWbData = -1; sCbMarkPending = false; UdReset(); RhReset(); sSpRecs.Clear();
             if (!CbLive()) return;
             try { CloudedNative.Quit(); } catch (Exception) { }
             sCbMust.Clear(); sCbSeenSit.Clear(); sCbChecks.Clear();
@@ -291,13 +297,14 @@ namespace Ts3Fixes
                     // recorded without the random fruit (docs/370 §16): the check compares what every vanilla load gives
                     CbLotState st = CbState(lot, lot.LotId);
                     uint rowFlags = (vacant ? 2u : 0u) | wbFlag | ((uint)venueType << CloudedCore.kFlagVenueShift)
-                        | (cloudIds != null ? CloudedCore.kFlagKeeps : 0u) | (pxRec != 0 ? CloudedReaderProxyCore.kFlagProxy | pxRec : 0u)   // §56 keeps, §52 proxy record (§55 layout)
-                        | (sSpKeyLots.ContainsKey(lot.LotId) ? CloudedCore.kFlagAdvKeys : 0u);   // §59.4 adventure-key tomb lot
-                    uint rowExt = CwtRow(future, lot.LotId);   // docs/370 §55: lever 3c bits ride in the ext word
+                        | (cloudIds != null ? CloudedCore.kFlagKeeps : 0u) | (pxRec != 0 ? CloudedReaderProxyCore.kFlagProxy | pxRec : 0u);   // §56 keeps, §52 proxy record (§55 layout)
+                    uint rowExt = CwtRow(future, lot.LotId)   // docs/370 §55: lever 3c bits ride in the ext word
+                        | (sSpKeyLots.ContainsKey(lot.LotId) ? CloudedCore.kExtAdvKeys : 0u);   // §59.4 adventure-key tomb lot (ext bit 31)
                     if (hbUnit > 0) { HbDefer(hbUnit, lot, st, rowFlags, rowExt); continue; }   // marked after the loop, only whole units
                     if (CloudedNative.Mark(1, Lo(lot.LotId), Hi(lot.LotId), (uint)st.Count, st.Census, st.Worth, rowFlags) > 0)
                     {
                         if (rowExt != 0) CloudedNative.MarkExt(Lo(lot.LotId), Hi(lot.LotId), rowExt);
+                        CbSpecialMarkKeys(lot.LotId);   // §59.5 the row's adventure keys
                         added++;
                         if (cloudIds != null)
                         {
@@ -1267,7 +1274,7 @@ namespace Ts3Fixes
             {
                 try { if (ShortcutOn("cloudedborn")) sCbWbData = Sims3.Gameplay.WorldBuilderUtil.WorldBuilderData.HasData ? 1 : 0; } catch (Exception) { sCbWbData = -1; }
                 WbCompleteOrig();
-                try { if (ShortcutOn("cloudedborn")) { CbActiveLotLine("world-start"); CbTombWorldStart(); DiagLine("cloudedborn: venue-type set from list " + sCbVenueSet + " lots"); } } catch (Exception) { }
+                try { if (ShortcutOn("cloudedborn")) { CbActiveLotLine("world-start"); CbTombWorldStart(); CbAdvKeysSeed("world-start"); DiagLine("cloudedborn: venue-type set from list " + sCbVenueSet + " lots"); } } catch (Exception) { }
                 // last post-world initializer done: the mark sees EA's whole world-start state, the one a page-in replay rebuilds
                 if (!sCbMarkPending) return;
                 sCbMarkPending = false;

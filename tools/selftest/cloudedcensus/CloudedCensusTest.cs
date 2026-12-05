@@ -71,8 +71,10 @@ static class CloudedCensusTest
             CloudedCore.SpecialLift = CloudedCore.kSpTombs | CloudedCore.kSpTombKeys;
             Check(CloudedCore.SpecialHold(true, true, false, false) == null && CloudedCore.SpecialHold(true, true, true, false) == "tomb treasure roll", "§59.4 tomb keys on: adventure key served, treasure roll still holds");
             Check(CloudedCore.SpecialHold(true, true, false, true) == "named warp", "§59.4 tomb keys on: named warp still holds");
-            Check(CloudedCore.AdvKeysDue(CloudedCore.kFlagAdvKeys | CloudedCore.kFlagVacant) && !CloudedCore.AdvKeysDue(CloudedCore.kFlagVacant | CloudedCore.kFlagVenueMask | CloudedCore.kFlagProxyWEnd), "§59.4 adv-key row due; other row bits not");
-            Check((CloudedCore.kFlagAdvKeys & (CloudedCore.kFlagVenueMask | CloudedCore.kFlagProxyWEnd | CloudedCore.kFlagProxyWStart | CloudedCore.kFlagProxyKinds | 0x3Fu)) == 0, "§59.4 adv-key bit disjoint from the §55 layout");
+            Check(CloudedCore.AdvKeysDue(CloudedCore.kExtAdvKeys | CloudedWorldTypes.kRowPick) && !CloudedCore.AdvKeysDue(CloudedWorldTypes.Row(true, true, CloudedWorldTypes.kRowCostMax, true) | CloudedHouseboatsCore.kUnitMask) && !CloudedCore.AdvKeysDue(~0u), "§59.4 adv-key ext bit due; other ext bits and no row not");
+            Check(CloudedWorldTypes.RowCost(CloudedWorldTypes.Row(false, true, CloudedWorldTypes.kRowCostMax, false) | CloudedCore.kExtAdvKeys) == CloudedWorldTypes.kRowCostMax, "§59.4 adv-key bit leaves the lever 3c cost");
+            Check(CloudedCore.AdvKeyStorable("Tomb Room 1") && CloudedCore.AdvKeyStorable(new string('a', CloudedCore.kAdvKeyLen - 1)) && !CloudedCore.AdvKeyStorable(new string('a', CloudedCore.kAdvKeyLen))
+                && !CloudedCore.AdvKeyStorable("") && !CloudedCore.AdvKeyStorable(null) && !CloudedCore.AdvKeyStorable("k" + (char)0xE9 + "y") && !CloudedCore.AdvKeyStorable("a" + (char)10 + "b"), "§59.5 key storable: printable ASCII 1..95");
             CloudedCore.SpecialLift = 0;
             int all = CloudedCore.kSpTombs | CloudedCore.kSpFestivals | CloudedCore.kSpDive | CloudedCore.kSpBeach;
             Check(CloudedCore.SpecialDue(all, true, false, false, false) && CloudedCore.SpecialDue(0, false, true, false, false) && CloudedCore.SpecialDue(0, false, false, true, false), "§59 due: festival always; dive / beach with switch off");
@@ -234,7 +236,7 @@ static class CloudedCensusTest
             uint[] fm = { CloudedCore.kFlagForeign, CloudedCore.kFlagVacant, CloudedCore.kFlagRefill, CloudedCore.kFlagWbData, CloudedCore.kFlagKeeps,
                 CloudedCore.kFlagProxy, CloudedCore.kFlagProxyKinds, CloudedCore.kFlagProxyWStart, CloudedCore.kFlagProxyWEnd, CloudedCore.kFlagSpare, CloudedCore.kFlagVenueMask };
             uint[] xm = { CloudedHouseboatsCore.kUnitMask, CloudedWorldTypes.kRowCwt, CloudedWorldTypes.kRowPick, CloudedWorldTypes.kRowNotEmpty,
-                CloudedWorldTypes.kRowCeSpawner, (uint)CloudedWorldTypes.kRowCostMax << 8 };
+                CloudedWorldTypes.kRowCeSpawner, (uint)CloudedWorldTypes.kRowCostMax << 8, CloudedCore.kExtAdvKeys };
             foreach (uint[] w in new uint[][] { fm, xm })
             {
                 uint cover = 0; bool disjoint = true;

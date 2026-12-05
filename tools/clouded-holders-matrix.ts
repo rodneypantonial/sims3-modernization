@@ -91,7 +91,7 @@ if (import.meta.main) {
   const worlds = [...new Set(rows.map(r => r.world))].sort(), md: string[] = [];
   md.push('# Clouded holder matrix, 2026-12-05', '', 'One row per lot in `clouded-holders-matrix-1205.csv`. Offline scan (`tools/clouded-world-scan.ts`, joined by `tools/clouded-holders-matrix.ts`) over the 14 installed worlds',
     '(Riverview is not installed). **born today** = the hook classifier mark (gap E), no lever flags. **born with all levers** = `--houseboats` (lever 2) + `--world-types` (lever 3) + venue lift',
-    '(lever 1) + the de-sim stub (gap F) lifting the occupied-home rules + `--ownables` (kCloudedOwnables, docs/370 §50). Pins that no lever touches still hold. [inferred] offline: pins come from class lists and the hook table, not from a game run;',
+    '(lever 1) + the de-sim stub (gap F) lifting the occupied-home rules + `--ownables` (kCloudedOwnables, docs/370 §50) + `--lever3b --desim --apartments --reader-proxy` + `--tombs --festivals` (docs/370 §59; adventure keys are not visible offline, §59.4/§59.5 upper bound). Pins that no lever touches still hold. [inferred] offline: pins come from class lists and the hook table, not from a game run;',
     'the world files list NPC households only, so every occupied lot is an NPC home; household lots of a player save stay held by rule.', '',
     '## Per-world totals', '', '| world | lots | born today | born all levers | still held | NPC homes | held by pins |', '|---|---:|---:|---:|---:|---:|---:|');
   let tl = 0, tb = 0, ta = 0;

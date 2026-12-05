@@ -2468,7 +2468,8 @@ Selftest `cloudedcensus`: 16 new checks, mutations 53/53 (10 new). Scan self-che
 ### 59.4 Adventure keys on demand (`kCloudedTombKeys`, 2026-12-05, static, built, not run)
 
 New switch `kCloudedTombKeys` (default off, needs `kCloudedTombs`): an object listed in `AdventureComponent.AdventureKeys` at the
-mark no longer holds its tomb lot. The row gets `kFlagAdvKeys` (§55 spare bit 23; native keeps it as `CL_SPARE`).
+mark no longer holds its tomb lot. The row gets `kExtAdvKeys` = **ext word bit 31** (§59.5; first built on row-flag bit 23,
+`CL_SPARE`, which the integration agent assigned to re-cloud's page-row flag; bit 23 is spare again on this branch).
 
 - **Readers hooked** (pre-hooks, `CloudedSpecial.cs` `CbAdvKeyHooks`, inert without such rows) [verified, decompiled 1.67]: the seven
   EA methods that hold the nine reads: `Opportunity.MapTagTarget` getter (`:871`), `Opportunity.Cleanup` (`:1974`),
@@ -2491,10 +2492,42 @@ mark no longer holds its tomb lot. The row gets `kFlagAdvKeys` (§55 spare bit 2
 - **Not exact yet [I-660-S05]:** a reader that runs between world load and the lot's replay (an adventure opportunity carried over
   travel sets its listeners up at load; a map tag refresh in the first seconds) sees no key, where vanilla has one. The page-in on
   demand cannot hand the key over in the same call: the key comes from the world-builder data replay, which waits for script init.
-  The queue (`clouded-special-1205`, Egypt job) counts the `keys-ready=no` lines; zero asks before the replay = exact in practice.
-  An exact upgrade needs the mark's key -> guid list carried to the born game (row sidecar, native) and registered at world load.
+  **Closed by §59.5** (exact keys).
 - **Treasure rolls:** the `tomb treasure roll` pin stays (random-equal only, Rodney's call, same as B1). The mark now logs the reason
   once per lot: `cloudedborn: tomb treasure roll pin lot=... reason=TravelComplete resets roll random numbers; a page-in roll is
   random-equal only (kept pinned pending Rodney's call)`.
 
 Selftest `cloudedcensus`: +4 checks (served key, treasure and named warp still hold, row bit due, bit disjoint), mutations 55/55.
+
+### 59.5 Exact adventure keys (`kCloudedTombKeys`, 2026-12-05, static, built, not run)
+
+Closes I-660-S05: a reader that asks for a key before the lot's replay (an adventure opportunity carried over a travel arrival)
+gets the vanilla answer.
+
+- **Row bit:** `kExtAdvKeys` = ext word bit 31 (integration assignment 2026-12-05). Lever 3c pick cost is now ext bits 8-30
+  (`kRowCostMax` 0x7FFFFF; a larger cost leaves the lot refused, as before for > 24 bits). Row flag bit 23 is spare again.
+  Native `CL_EXT_ADVKEYS` / `CL_EXT_COST` 0x7FFFFF00; the §55 masks still cover both words (selftests).
+- **Mark:** every `AdventureKeys` entry whose object is on a lot born with the bit is written to the skip list as
+  `t <lot hex> <object hex> <key>` (native `MarkKey`, after the row's `Mark(1)`; old readers skip `t` lines). The mark load
+  is a vanilla first-visit load, so the entries are vanilla's, and the object ids are world-file ids (§58.1: a page-in gives
+  the same ids). A key that is not printable ASCII (1..95 chars) or past 512 keys per world keeps its lot (`adventure key`
+  hold): no lossy record. Line `cloudedborn: adventure keys marked lot=... keys=n/n`.
+- **Born load:** `CbAdvKeysLoad` reads the list's keys (native `AdvKeyCount` / `AdvKeyId` / `AdvKeyChar`, the same list
+  `ListRow` reads), keeps those whose lot is born now with the bit, and writes each into `AdventureKeys` (overwriting a key a
+  loaded object took first: the mark's entry is vanilla's). Seeded again at the end of `WorldBuilderData.StartupComplete`
+  (EA's world-start `LoadAdventureKeys` clears the table) and at the start of every hooked reader. Line
+  `cloudedborn: adventure keys from list n=.. born=.. skipped=.. seeded=..`.
+- **Ask:** the 7 hooked readers still page every born adventure-key lot in first (synchronous, world-file ids), so the seeded
+  entry points at a live object when EA's body runs: `keys-ready=yes`. A lot that stays out (page-in failed or backed off) has
+  its entries removed before EA reads, so EA never dereferences a guid of an absent object (the NRE paths of §59.1); the other
+  value uses of the table are `ContainsKey` / `Add` / `Remove` [I-660-S08].
+- **Replay (page-in):** after the §59.4 `LoadAdventureKeys` rerun, `CbAdvKeysLive` turns the lot's records live: entry = the
+  record (fixed if another object holds it), an absent object drops its entry (`miss`), and `srcmiss` counts objects that no
+  longer carry the key on any of EA's four sources [I-660-S07]. The objects' own startup finds the key present (`ContainsKey`):
+  no duplicate. Live records are not touched again; `CloudedAdvKeysDrop` (re-cloud) puts the lot's records back to seeded.
+  Line `cloudedborn: adventure keys lot=... records=n fixed=f miss=m srcmiss=s`.
+- **Saves:** nothing in the save (the list is the world file's skip list; a save load gets the same keys for its born rows).
+- **Household:** no Sim is read or changed; the table is world state, the answer equals vanilla for every Sim.
+
+Selftests: `cloudedcensus` +3 checks (ext bit due / not due, cost untouched, key storable), mutations 58/58; native
+`clouded-test.h` (`t` line parse, row and cloud parsers skip it, masks cover both words). Queue `clouded-special-1205.json`.
