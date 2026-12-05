@@ -1555,3 +1555,28 @@ source shape, mutant "untagged venue not refused" (7/7 killed). Expected in game
   (new game) `CheckForConnectingJumps` on page-in (HorseJump lots are pinned today). Food trucks skip a born lot's wide parking
   (accept). Saved roles with an absent giver: `Role.OnLoadFixUp` keeps a role whose giver comes back null (only non-standard
   givers, role-giver lots stay loaded).
+
+### 43.6 Gaps G5-G8 closed statically: page-in replays what vanilla did while the lot was born (2026-12-05, built, not run)
+
+Static answers (script decompile, method names only):
+
+| gap | vanilla while the lot is born | on a born lot | fix (`CloudedDayReplay.cs`, from `CbFinish`) |
+|---|---|---|---|
+| G5 lot caches | `Lot.PostWorldLoad`: venue type (`CalculateMetaAutonomyTypeAndConsiderAddingToPublicMetaObjects`: object counts on untagged lots, `IPetBowl.OnHandToolPlacementOnTerrainBase` on DogPark / CatJungle), untagged community sub type from that type, portal cache (`CacheRoomObjects<IPortalConnectionObject>`), buildable shells / cost (`UpdateCachedValues`) [verified] | ran on 0 objects | portal cache and cached values were already redone (`RefreshObjectCaches`, `UpdateCachedValues`); `CbVenueReplay` redoes the venue step for every non-residential lot (pet bowls) and sets an untagged lot's sub type as EA does. Other world-start object indexes are §41 H3 (pin or replay) |
+| G6 daily cleanup | `LotManager.CleanUpLotsAndInventories` at 3:00, every lot: `MagicallyCleanUp(!IsWorldLot)` unless the active Sim may treat it as home (or it is controllable) without virtual slots; else `MagicallyChangeSeason` [verified] | the record part ran (puddles, burnt tiles, fire restore, shared fridge, dive-lot glow); the object loop (`FindAllObjectsToClean`: clean, snack bowl refill, throw away, books back to shelf or gone, `IDestroyOnMagicalCleanup` gone) and `RepairAllObjects` found nothing; `MagicallyChangeSeason` needs a `SeasonalLotMarker` (pinned) [verified] | `CbCleanupReplay`: when at least one 3:00 passed since the lot was born (`CloudedCore.DailyRunsBetween`; born since this session's mark, or since day 0 after 3:00 for a save's list [inferred]), the object loop and repair once (idempotent: no Sim used the lot in between) under EA's own branch test and its active-job exit. Unknown scope (no active Sim / household) or the active household's lot: skipped and logged |
+| G6 season / weather | flag poles get the wind state only when the wind level changes (`IFlagPole.SetWavy`); spring `Wildflower` list of every community lot (+ active home), one random flower per hour placed outside; fountains freeze/thaw; plant look; LeafPile rot; face-paint patterns [verified] | flags still; a flower placed on a born lot avoids no objects; fountains (`OnStartup` reads extreme cold), plant look (`OnStartup` -> `UpdateSeasonalState`) and LeafPile (needs a raking Sim) come out equal [verified]; FacePaintingBooth through `OnCreation` [inferred] | `CbFlagReplay` sets the current wind state (SeasonsManager's last level by reflection; no Seasons = still). `CbWildflowerPick` (in the existing `WildflowerTaskHook.GrowHook`, before EA's body): a born pick pages in at the alarm, so the flower lives its vanilla life and EA's random draws keep their order (deferring would need lifespan + winter replayed) |
+| G7 bar lights | `Bartending.BartendingVenueHelper` open / close alarms switch indoor lights, `ITurnOnOffOnVenues`, music and ambience on every lot of the bar type [verified] | missed | `CbBarReplay`: on a `Bartending.IsBarVenue` lot EA's own hour test picks open or closed and EA's own (private) switches run by reflection |
+| G8 horse jumps | `HorseJump` world-start connect | `HorseJump` is in the pin list and the H3 list: never born, the lever does not lift pins [verified] | none |
+
+Order: the census check compares the world-file state with the mark first (`census=equal` keeps its meaning), then the day replay
+logs `cloudedborn: day-replay lot=0x... cleanup=runs=N objects=a removed=b flags=... bar=...`. Still open [inferred]: a born
+lot's plants miss their own growth alarms (water, growth, harvest) and a reviving rain (`Plant.OnRevivingRain`); a fresh plant
+is alive and unweeded, so it differs in water / fertilizer / growth stage only (new gap G9, not built). Objects removed by the
+cleanup replay lower a later round-trip count against the mark: the day-replay line names them. Not covered here:
+TraitChip / TreasureChestEP10 (other lanes).
+
+Build `ts3fixes.clouded-lever1c-1205` (--on kCloudedBorn, kCloudedVacant, kCloudedVenues, kCloudedDesimStub, read back True x4).
+Queue `clouded-lever1c-1205.json` (NOT ARMED): repros `clouded-day-sv/bp/ip` = `clouded-venue-*` plus, with the fill held, a
+season change to spring and a clock jump past 3:00 (soft); requires a day-replay line with runs >= 1, forbids `threw` and
+`unknown-scope`. Self-test: `DailyRunsBetween` cases, source shape (replay after the census line, unknown / household exits
+before the object loop, born clock set at the mark, bar test, wildflower pick before `GrowOrig`), 2 new mutants (10/10 killed).

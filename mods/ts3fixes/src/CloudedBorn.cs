@@ -103,7 +103,7 @@ namespace Ts3Fixes
         {
             sCbChecked = false;
             if (!CbLive()) return;
-            sCbEpoch++; sCbHold = false; sCbBank = 0; sCbBackoff.Clear(); sCbFails.Clear(); sCbMust.Clear(); sCbSeenSit.Clear(); sCbChecks.Clear(); sCbKept.Clear(); sCbHidden.Clear(); sCbArch.Clear(); sCbHhBorn.Clear(); sCbNextScan = 0; UdReset();
+            sCbEpoch++; sCbBornT0 = -1; sCbHold = false; sCbBank = 0; sCbBackoff.Clear(); sCbFails.Clear(); sCbMust.Clear(); sCbSeenSit.Clear(); sCbChecks.Clear(); sCbKept.Clear(); sCbHidden.Clear(); sCbArch.Clear(); sCbHhBorn.Clear(); sCbNextScan = 0; UdReset();
             int n = -1;
             try
             {
@@ -135,6 +135,7 @@ namespace Ts3Fixes
             Lot first = null;
             foreach (Lot l in LotManager.AllLots) if (l != null && !l.IsWorldLot) { first = l; break; }
             if (first == null || CloudedNative.Mark(0, Lo(first.LotId), Hi(first.LotId), 0, 0, 0, 0) != 0) return;
+            sCbBornT0 = SimClock.CurrentTicks;   // §43.6: lots marked now are born from this clock on
             sCbMarkClasses.Clear(); sCbMarkLv.Clear();
             sCbSumKept = sCbSumHidden = sCbSumTwins = sCbSumUnpaired = 0; sCbSumClasses.Clear();
             Lot active = LotManager.ActiveLot;
@@ -563,9 +564,9 @@ namespace Ts3Fixes
             {
                 // EA's post-load step (LotManager.PostLoadLot) after init, so the world file's own mailbox / trash can are seen
                 try { lot.EnsureLotObjects(); lot.UpdateVirtualResidentialSlots(); lot.UpdateCachedValues(true); lot.MakeLotMetricsDirty(); lot.RefreshObjectCaches(); CbMailboxFixup(lot);
-                      // §43.4: a list from a build before the UntaggedVenue pin may still birth an untagged lot; EA's world-load venue
-                      // count ran on 0 objects, so recount it now that they are in (idempotent public-meta add)
-                      if (lot.LotType != LotType.Residential && lot.CommercialLotSubType == CommercialLotSubType.kCommercialUndefined) { lot.CalculateMetaAutonomyTypeAndConsiderAddingToPublicMetaObjects(); CbDiag("cloudedborn: untagged recount lot=0x" + id.ToString("X16") + " type " + lot.GetMetaAutonomyType); } }
+                      // §43.4 / §43.6 G5: EA's world-load venue step ran on 0 objects (untagged lots' type and sub type, pet bowls);
+                      // redo it now that they are in (idempotent public-meta add)
+                      CbVenueReplay(lot, id); }
                 catch (Exception x) { DiagLine("cloudedborn: recompute lot=0x" + id.ToString("X16") + " threw " + x.GetType().Name); }
             }
             // without the random fruit, as the mark recorded it (docs/370 §16), and without the kept script spawns (§17)
@@ -592,6 +593,8 @@ namespace Ts3Fixes
             }
             CbDiag("cloudedborn: pagein lot=0x" + id.ToString("X16") + " why=" + k.Why + " rc=" + rc + " ms=" + k.Ms.ToString("F1") + " passes=" + k.Passes + " objects=" + count
                 + " vanilla=" + k.N + " random=" + st.Rand + (twins > 0 ? " twins=" + twins : "") + " worth=" + worth + " vanilla-worth=" + k.W + " census=" + (rc != 0 ? "none" : refill ? "refill" : ok ? "equal" : "differs"));
+            // §43.6 G6/G7: after the check (world-file state), what vanilla did to these objects while the lot was born
+            if (rc == 0 && lot != null) CbDayReplay(lot, id);
         }
 
         static long CbNowUs() { uint u = SrcNowUs(); sCbNow += unchecked(u - sCbLastUs); sCbLastUs = u; return sCbNow; }

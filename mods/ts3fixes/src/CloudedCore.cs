@@ -303,6 +303,15 @@ namespace Ts3Fixes
             return native - rand - keptSeen - keptOff - HiddenNow(hiddenAtPageIn, native, visible + keptOff);
         }
 
+        // docs/370 §43.6 G6: how often a daily alarm at hourOfDay fired in (t0, t1] (clock ticks, tph = ticks per hour; tick 0 is
+        // a day start). EA's venue cleanup (LotManager.CleanUpLotsAndInventories) runs daily at 3:00; a born lot missed each one.
+        public static int DailyRunsBetween(long t0, long t1, long tph, double hourOfDay)
+        {
+            if (tph <= 0 || t1 <= t0) return 0;
+            double h0 = (double)t0 / tph - hourOfDay, h1 = (double)t1 / tph - hourOfDay;
+            return (int)(Math.Floor(h1 / 24.0) - Math.Floor(h0 / 24.0));
+        }
+
         public static int HiddenNow(int atPageIn, int native, int visible)
         {
             if (atPageIn <= 0 || native < 0 || visible < 0) return 0;

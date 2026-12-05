@@ -64,8 +64,23 @@ console.log('hidden objects counted as they are now ok');
 const census = readFileSync(join(ROOT, 'mods', 'ts3fixes', 'src', 'CloudedCensus.cs'), 'utf8');
 if (!census.includes('f.UntaggedVenue = CldB(lot.LotType != LotType.Residential && lot.CommercialLotSubType == CommercialLotSubType.kCommercialUndefined);')) { console.log('FAIL CloudedCensus: UntaggedVenue must use the EA condition'); process.exit(1); }
 const fin = body('static void CbFinish(');
-if (!/kCommercialUndefined\) \{ lot\.CalculateMetaAutonomyTypeAndConsiderAddingToPublicMetaObjects\(\);/.test(fin)) { console.log('FAIL CbFinish: recount the venue type of an untagged lot after the page-in'); process.exit(1); }
+if (!(fin.indexOf('CbVenueReplay(lot, id); }') > fin.indexOf('lot.EnsureLotObjects();') && fin.indexOf('lot.EnsureLotObjects();') > 0)) { console.log('FAIL CbFinish: replay the venue step (G5) inside the post-load try'); process.exit(1); }
+const day = readFileSync(join(ROOT, 'mods', 'ts3fixes', 'src', 'CloudedDayReplay.cs'), 'utf8');
+const ven = day.slice(day.indexOf('static void CbVenueReplay('), day.indexOf('static string CbCleanupReplay('));
+if (!ven.includes('lot.CalculateMetaAutonomyTypeAndConsiderAddingToPublicMetaObjects();') || !ven.includes('if (untagged && lot.IsCommunityLot)') || !ven.includes('Lot.GetCommercialLotSubTypeFromMetaAutonomyType(')) { console.log('FAIL CbVenueReplay: EA venue step (type, pet bowls, untagged sub type)'); process.exit(1); }
 console.log('untagged venue pinned and recounted ok');
+
+// docs/370 §43.6 G6/G7: the day replay runs after the census line, only for a page-in that passed (rc 0), and the cleanup
+// never runs for an unknown scope or the active household's lot
+const pinLine = fin.indexOf('CbDiag("cloudedborn: pagein lot=0x"'), dayCall = fin.indexOf('if (rc == 0 && lot != null) CbDayReplay(lot, id);');
+if (pinLine < 0 || dayCall < pinLine) { console.log('FAIL CbFinish: day replay must follow the census check'); process.exit(1); }
+const cl = day.slice(day.indexOf('static string CbCleanupReplay('), day.indexOf('static FieldInfo sCbWindInst'));
+const iUnk = cl.indexOf('if (active == null || Household.ActiveHousehold == null) return "unknown-scope'), iHh = cl.indexOf('lot.Household == Household.ActiveHousehold) return "household'), iLoop = cl.indexOf('foreach (GameObject item in lot.FindAllObjectsToClean())');
+if (iUnk < 0 || iHh < 0 || iLoop < 0 || iUnk > iLoop || iHh > iLoop) { console.log('FAIL CbCleanupReplay: unknown-scope / household exits before the object loop'); process.exit(1); }
+if (!cl.includes('if (runs <= 0) return "none";') || !cl.includes('CloudedCore.DailyRunsBetween(t0, SimClock.CurrentTicks, tph, 3.0)') || !cl.includes('if (item == null || item.InUse) continue;')) { console.log('FAIL CbCleanupReplay: only after a missed 3:00 run, in-use objects skipped'); process.exit(1); }
+if (!/sCbBornT0 = SimClock\.CurrentTicks;/.test(born) || !/sCbEpoch\+\+; sCbBornT0 = -1;/.test(born)) { console.log('FAIL born clock: set at the mark, reset at world load'); process.exit(1); }
+if (!day.includes('typeof(Bartending.BartendingVenueHelper).GetMethod("TurnOnAllLightsOnLot"') || !day.includes('SimClock.IsTimeBetweenTimes(data.HourOpen, data.HourClose)')) { console.log('FAIL CbBarReplay: EA open test and EA light switch'); process.exit(1); }
+console.log('day replay (cleanup, flags, bar) after the check, household / unknown skip ok');
 
 // docs/370 §43 lever 1: every destination hook pages the lot in before EA's body (VnDest / CbPageAll before *Orig), the mark,
 // the vacant flag, the blocker list and the live scan all pass the venue switch to Decide.
@@ -112,6 +127,10 @@ if (!cen.includes('string pin = sCldLiftWb >= 0 ? CldHookPin(g, out key) : CldPi
 if (!born.includes('CbArchObj(GameObject g) { return CloudedCore.Has(CldHooksOf(g.GetType()), CloudedCore.kRuleRec)') || !born.includes('CloudedCore.kRuleEng)) l.Add(g);') || !born.includes('CloudedCore.kRuleEnsure)) l.Add(g);')) { console.log('FAIL page-in kinds not by hook'); process.exit(1); }
 console.log('hook classifier wired (mark + page-in) ok');
 
+const shs = readFileSync(join(ROOT, 'mods', 'ts3fixes', 'src', 'ScriptHotSpots.cs'), 'utf8'); const gh = shs.slice(shs.indexOf('public static void GrowHook()'));
+if (gh.indexOf('CbWildflowerPick(') < 0 || gh.indexOf('CbWildflowerPick(') > gh.indexOf('GrowOrig();') || !day.includes('CbIndex(lots[0]) < 0 || !Wildflower.CanSpawnWildflowers()) return;')) { console.log('FAIL wildflower spring pick: page the born lot in before EA places the flower'); process.exit(1); }
+console.log('wildflower spring pick pages in first ok');
+
 // mutations: each must turn the selftest red (proves the tests see the rule)
 import { writeFileSync } from 'node:fs';
 const core = readFileSync(join(ROOT, 'mods', 'ts3fixes', 'src', 'CloudedCore.cs'), 'utf8');
@@ -123,6 +142,8 @@ const mutants: [string, string, string][] = [
   ['drop keeps unrecorded copies', 'Array.IndexOf(recordIds, layerIds[i]) < 0', 'Array.IndexOf(recordIds, layerIds[i]) >= 0'],
   ['untagged venue not refused', 'f.PurchasableVenue, f.UntaggedVenue, f.TombOrShell', 'f.PurchasableVenue, kNo, f.TombOrShell'],
   ['resort lifted', 'venuesLater && f.Resort == kNo) continue;   // venue', 'venuesLater && f.Resort != kUnknown) continue;   // venue'],
+  ['daily run at t1 not counted', 'return (int)(Math.Floor(h1 / 24.0) - Math.Floor(h0 / 24.0));', 'return (int)(Math.Ceiling(h1 / 24.0) - Math.Ceiling(h0 / 24.0));'],
+  ['daily run hour ignored', 'double h0 = (double)t0 / tph - hourOfDay, h1 = (double)t1 / tph - hourOfDay;', 'double h0 = (double)t0 / tph, h1 = (double)t1 / tph;'],
   ['kept spawn off-query counted', 'native - rand - keptSeen - keptOff -', 'native - rand - keptSeen -'],
 ];
 let killed = 0;
