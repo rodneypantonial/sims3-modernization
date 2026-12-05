@@ -142,6 +142,7 @@ static class CloudedCensusTest
         Check(RunFake(live, 24, 10, sh, out capped, order) == 10 && capped && sh.Count == 0, "capped at 10 fires, nothing moved");
         Check(RunFake(live, 0, 10, sh, out capped, order) == 0 && !capped, "no elapsed time: nothing");
         Check(Math.Abs(CloudedCore.CatchUpFirst(17, 24, 0, 52) - 21) < 1e-9 && Math.Abs(CloudedCore.CatchUpFirst(4, 24, 0, 52) - 8) < 1e-9 && Math.Abs(CloudedCore.CatchUpFirst(20, 24, 0, 52) - 24) < 1e-9 && Math.Abs(CloudedCore.CatchUpFirst(3, 0, 10, 52) - 13) < 1e-9, "first fire: day phase kept, at 24 not 0; one-shot from its set time");
+    }
 
     // docs/370 sec. 49: root creation detector
     static void CreateDetect()
