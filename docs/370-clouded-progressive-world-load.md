@@ -1687,3 +1687,24 @@ the replay is then a no-op); a resident page-in at instantiation precedes the fi
 
 Build `ts3fixes.clouded-veh-1205` (`--on kCloudedBorn,kCloudedVacant,kCloudedOwnables`), queue `clouded-veh-1205` (SV + BP,
 collect-all), dry-run clean, **NOT ARMED**.
+
+## 53. Save safety for lots that are out (born, vacant, NPC homes with de-sim, re-clouded): matrix (2026-12-05, static, built, not run)
+
+Scope change (Rodney 2026-12-05): no per-object keep; a lot is out whole (vehicles, parking, shells included). Branch
+`gaps/savesafe-1205` (e-classifier + f-desim-stub + holders-veh). Re-cloud code is not in this tree (`feature/recloud-1204`);
+its rows come from §38 R5.
+
+| # | Case | Today | Status | Evidence / fix |
+|---|---|---|---|---|
+| S1 | Save while lots are out, reload **with** the mod | lots saved empty (or pond / spawn only), manifest sidecar names them, reload pages them in from the world file | **ok** [verified: code + rerun12 6/6 equal, §20] | `ClManifestRow` / `ClReloadTakes`; queue `clouded-savesafe-1205` repeats it with all levers on |
+| S2 | Reload an **older** save of the same game (Save As slots, backups) | manifests were pruned to the newest 5 per game: the 6th-oldest save found "no usable manifest" and its lots stayed empty for good (and the next save wrote them empty without a manifest) | **bug, fixed** [verified: code] | `ClPrune` removed: manifests are never pruned (a few KB each); exact-tick lookup finds each save's own |
+| S3 | Save **mid page-in** (between the native page-in and the next passes: arch twins dropped, world-start replay, world-builder data sweep, kept-spawn settle) | the lot left the set at page-in, so the save writes it full **with** whatever the pending check had not yet removed (stairs / pool twins §31, world-builder data objects §41.11); the reload never cleans them (not in the manifest) | **gap, not fixed** [inferred: code order in `CbRunChecks`] | needs a pre-save step that finishes pending checks or writes such lots as "pending" rows that the reload clears and pages in again; window is one to a few passes after each page-in. Handoff |
+| S4 | Load **without the mod** a save made while lots are out | EA's save writer writes live objects only [inferred, §51 skim of `0xC6F520`; §19.4]: the lots load empty (community venues, vacant houses, NPC homes with de-sim, vehicles, shells). Loss stays while the mod is off | **hard FAIL by design today** [inferred] | Recovery [inferred, code]: reinstall the mod and load the same save (exact manifest), or a later mod-off save of the same game (nearest earlier manifest when no newer one exists, `ClUse`): empty listed lots refill. Exact fix proposed (§51): the save hook writes the world file's object-layer bytes for a fully-out lot (page file for re-clouded), mixed lots page in before the save. Needs static RE of the writer first. Harness: no mod-off load step yet (two jobs sharing a save) |
+| S5 | Save after the fill finished (no lot out) | `.sims3` holds every lot; a 0-lot manifest | **ok, mod-off safe** [verified: code] | uninstall procedure today: load, wait until `left 0`, save, then remove the mod |
+| S6 | Save mid fill (some in, some out) | in lots full, out lots S1 | ok [verified: rerun12] | same as S1/S4 |
+| S7 | Re-clouded lots (page files) | `RecloudSavePageIn` yields before EA's save flag; a queued re-cloud can run in the yield, a check finishing in it throws; `ClPrunePages` could drop a page an older save needs | **bugs, not here** [§38 R5] | re-cloud lane; S2's rule (never prune) must extend to page files |
+| S8 | Food / ice-cream truck parks on an out community lot | `OneShotRouteToLot` reads `mDestinationLot.GetObjects<(Wide)ParkingSpace>()` after the drive; no Sim page-in covers it | **fixed** [verified read; timing inferred] | `CbTruckHook` on `FoodTruckBase` + `IceCreamTruck` override pages the destination in at route start (the drive yields many passes before the read) |
+
+**Verdict:** saves are safe with the mod (S1, S2 fixed, S6); not safe for a mod-off load while lots are out (S4) and one narrow
+mid-page-in window (S3). Build `ts3fixes.clouded-savesafe-1205` (native NOT built: the native selftest fails at selftest.cpp:7300 SrRetry, unrelated, twice; S2 source fix awaits a native build) (`--on kCloudedBorn,
+kCloudedVacant,kCloudedOwnables,kCloudedDesimStub`), queue `clouded-savesafe-1205` (SV + BP), NOT ARMED.

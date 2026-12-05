@@ -169,8 +169,8 @@ namespace Ts3Fixes
                         }
                 }
                 // bound delegates, not Invoke: ts3fixes swaps CreateHoverEffectHelper (Batch582), and Invoke on a swapped method throws
-                if (ep8) ((CbVoidFn)Delegate.CreateDelegate(typeof(CbVoidFn), v, fog))();
-                if (ep11 && v.InUse) ((CbVoidFn)Delegate.CreateDelegate(typeof(CbVoidFn), v, hover))();
+                if (ep8) ((CbVoidFn)Fixes.Bind(typeof(CbVoidFn), v, fog))();
+                if (ep11 && v.InUse) ((CbVoidFn)Fixes.Bind(typeof(CbVoidFn), v, hover))();
             }
             // BikeRack.PostWorldLoadFixup: each bike slot's contained bicycle becomes the reserved one
             step = "BikeRack";

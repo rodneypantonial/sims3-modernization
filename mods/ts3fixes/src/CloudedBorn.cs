@@ -80,6 +80,9 @@ namespace Ts3Fixes
             Patch(typeof(RealEstateManager), "ChooseLot", typeof(CbHooks), "ChooseLotHook", "ChooseLotOrig");
             Patch(typeof(Sims3.Gameplay.UI.MovingDialog), "Show", typeof(CbHooks), "MovingShowHook", "MovingShowOrig");
             Patch(typeof(Sims3.Gameplay.WorldBuilderUtil.WorldBuilderData), "StartupComplete", typeof(CbHooks), "WbCompleteHook", "WbCompleteOrig");
+            // docs/370 §53: food trucks (no Sim, so no Sim destination page-in) read the destination lot's parking after the drive
+            Patch(typeof(Sims3.Gameplay.Objects.Vehicles.FoodTruckBase), "OneShotRouteToLot", Type.EmptyTypes, typeof(CbTruckHook), "RouteHook", "RouteOrig");
+            Patch(typeof(Sims3.Gameplay.Objects.Vehicles.IceCreamTruck), "OneShotRouteToLot", Type.EmptyTypes, typeof(CbTruckHook), "IceHook", "IceOrig");
         }
 
         // native first: CloudedNative is registered only when [Clouded] Born=1 went live
@@ -901,6 +904,18 @@ namespace Ts3Fixes
                 MoveInOrig(household, bOnLoad);
             }
             public void MoveInOrig(Household household, bool bOnLoad) { } // receives Lot.MoveIn(Household,bool)'s original body
+        }
+
+        // FoodTruckBase.OneShotRouteToLot and its IceCreamTruck override read mDestinationLot.GetObjects<(Wide)ParkingSpace>() after
+        // DoRoute (the drive yields many passes), so a page-in at route start has its script init done before the read [inferred].
+        // A null destination is picked inside EA's body (FindLotToEndService); that path never reads parking (the truck fades out).
+        public abstract class CbTruckHook : Sims3.Gameplay.Objects.Vehicles.FoodTruckBase
+        {
+            void PageDest() { Lot l = mDestinationLot; if (l != null && l.IsCommunityLot) CbFirst(l, "food truck destination"); }
+            public void RouteHook() { PageDest(); RouteOrig(); }
+            public void RouteOrig() { } // receives FoodTruckBase.OneShotRouteToLot's original body
+            public void IceHook() { PageDest(); IceOrig(); }
+            public void IceOrig() { } // receives IceCreamTruck.OneShotRouteToLot's original body
         }
 
         public class CbHooks
