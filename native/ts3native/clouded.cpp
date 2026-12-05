@@ -23,7 +23,7 @@
 // the current world file (Rodney 2026-12-04: never left empty), counts recorded anew.
 //
 // Saves: never inside the .sims3. SaveGameHook (savewrite.cpp) calls ClSavePre / ClSavePost; Post with result 0 writes
-// lw\clouded\<world key>\<game guid>\born.<clock ticks>.txt (written to .tmp, renamed), newest 5 kept, ledger
+// lw\clouded\<world key>\<game guid>\born.<clock ticks>.txt (written to .tmp, renamed), never pruned (§53 S2: an older save needs its own), ledger
 // lw\clouded\ledger.txt. Keyed by game guid + clock ticks (both pushed by ts3fixes each tick): the native save hook cannot
 // rebuild ts3fixes' save-id key, and guid + ticks name the saved state exactly (Save As and backups included).
 // A page-in is synchronous inside one script call on the sim thread, so no save can start while one is in flight (P3's
@@ -54,7 +54,7 @@ typedef void* ClP;
 #define CL_T4(f, s, a, b, c, d) ((DWORD(__fastcall*)(ClP, ClP, DWORD, DWORD, DWORD, DWORD))(uintptr_t)(f))((ClP)(uintptr_t)(s), 0, (DWORD)(uintptr_t)(a), (DWORD)(uintptr_t)(b), (DWORD)(uintptr_t)(c), (DWORD)(uintptr_t)(d))
 #define CL_T5(f, s, a, b, c, d, e) ((DWORD(__fastcall*)(ClP, ClP, DWORD, DWORD, DWORD, DWORD, DWORD))(uintptr_t)(f))((ClP)(uintptr_t)(s), 0, (DWORD)(uintptr_t)(a), (DWORD)(uintptr_t)(b), (DWORD)(uintptr_t)(c), (DWORD)(uintptr_t)(d), (DWORD)(uintptr_t)(e))
 
-static const int CL_VERSION = 1, CL_MAX = 512, CL_KEEP = 5;
+static const int CL_VERSION = 1, CL_MAX = 512;  // docs/370 §53 S2: manifests are never pruned (no keep count)
 // Skip-list row layout: ONE table, docs/370 §55 (managed twin: CloudedCore kFlag* / kExt*). Two 32-bit words per row.
 // flags: 0 FOREIGN, 1 VACANT, 2 REFILL, 3 WBDATA (native), 4 KEEPS, 5 PROXY, 6-22 reader-proxy record (§52, written by
 //        managed CloudedReaderProxyCore: kinds 6-8, window start 9-15, window end 16-22), 23 spare, 24-31 stored venue type (§47 B3)
@@ -304,25 +304,6 @@ static bool ClLedger(bool add) {  // lw\clouded\ledger.txt "<world key> <guid>":
     }
     free(p);
     return has;
-}
-static void ClPrune(const wchar_t* dir) {  // keep the newest CL_KEEP manifests (by clock ticks in the name)
-    wchar_t pat[MAX_PATH];
-    _snwprintf_s(pat, MAX_PATH, _TRUNCATE, L"%s\\born.*.txt", dir);
-    for (;;) {
-        WIN32_FIND_DATAW d;
-        HANDLE f = FindFirstFileW(pat, &d);
-        if (f == INVALID_HANDLE_VALUE) return;
-        int n = 0;
-        ClU64 oldest = ~0ull, t = 0;
-        do
-            if (ClNameTicks(d.cFileName, &t)) n++, oldest = t < oldest ? t : oldest;
-        while (FindNextFileW(f, &d));
-        FindClose(f);
-        if (n <= CL_KEEP) return;
-        wchar_t p[MAX_PATH];
-        _snwprintf_s(p, MAX_PATH, _TRUNCATE, L"%s\\born.%016I64x.txt", dir, oldest);
-        if (!DeleteFileW(p)) return;
-    }
 }
 
 // ---- lots ----
@@ -845,7 +826,7 @@ static int ClManifestWrite() {
     wchar_t f[MAX_PATH];
     _snwprintf_s(f, MAX_PATH, _TRUNCATE, L"%s\\born.%016I64x.txt", dir, g_clTicks);
     if (len <= 0 || !ClWriteAll(f, buf, (DWORD)len)) return -1;
-    ClLedger(true), ClPrune(dir);
+    ClLedger(true);  // never pruned (docs/370 §53 S2): an older save (Save As, backup slot) needs its own manifest
     InterlockedIncrement(&ts3native_clouded.manifestsWritten);
     return n;
 }

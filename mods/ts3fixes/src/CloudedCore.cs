@@ -718,6 +718,19 @@ namespace Ts3Fixes
             return dataObjectsLeft <= 0 || passes >= kWbdMaxPasses;
         }
 
+        // docs/370 §53 S3: before EA's save call a normal save waits (one frame per step) while page-in checks are pending, up to
+        // kSaveDrainFrames; travel saves never wait (CbStep stands still while travelling). What is left then is forced: each
+        // pending check on a lot still in the world that has not had its replay gets it now, then the data-object sweep.
+        public const int kSaveDrainFrames = 3 * kCheckMaxPasses;
+        public static bool SaveDrainMore(bool travel, int pending, int frames)
+        {
+            return !travel && pending > 0 && frames < kSaveDrainFrames;
+        }
+        public static bool SaveForceReplay(bool lotInWorld, bool replayed)
+        {
+            return lotInWorld && !replayed;
+        }
+
         // DiagLine keeps 470 chars (UserDiag.cs): rerun5's BP "mark blockers" line lost its sole-blocker tail at 470, so long
         // lines go out in pieces, each after the first marked "+ " (docs/370 §23)
         public const int kDiagMax = 470;

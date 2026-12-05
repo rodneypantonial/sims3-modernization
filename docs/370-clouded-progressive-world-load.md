@@ -1405,6 +1405,7 @@ removes the IP delete-listed copies (I-660-29). Log: `clouded: born pagein-nativ
 pre-existing helper (arch=0) and drops nothing; the IP lot `0x08F3005343EB3F30` `unpaired Pool@L-1x3` (gapbc) is the case the
 deferral removes. Native selftest + build OK (one `unseenfbc-test.h:503` timing assert flaked under a running game job, rerun clean).
 
+
 ### 41.8 New H3 pins reviewed (static, docs/51 V-660-24)
 The world-start statics of the classes gape pinned by default were read [verified unless marked]. **WF** (global alarms, statics, the
 active household, empty or shutdown-only; a later-loaded object needs nothing): `BakeSaleTable`, `BandInstrument`,
@@ -2149,6 +2150,59 @@ Switches (ts3fixes, both default off): `kCloudedReaderProxy` (needs `kCloudedBor
 Ledger candidates (ids at merge): role fill pass >= 120 sim-min plus forced passes [V]; `SetRouteOptions` vehicle read happens in a
 later pass than the instantiate pre-hook [I]; mark-time `GetRoleTimes` equals live [I]; `CareerManager.OnLoadFixup` has three
 vanilla callers and tolerates reruns [V].
+
+## 53. Save safety for lots that are out (born, vacant, NPC homes with de-sim, re-clouded): matrix (2026-12-05, static, built, not run)
+
+Scope change (Rodney 2026-12-05): no per-object keep; a lot is out whole (vehicles, parking, shells included). Branch
+`gaps/savesafe-1205` (e-classifier + f-desim-stub + holders-veh). Re-cloud code is not in this tree (`feature/recloud-1204`);
+its rows come from §38 R5.
+
+| # | Case | Today | Status | Evidence / fix |
+|---|---|---|---|---|
+| S1 | Save while lots are out, reload **with** the mod | lots saved empty (or pond / spawn only), manifest sidecar names them, reload pages them in from the world file | **ok** [verified: code + rerun12 6/6 equal, §20] | `ClManifestRow` / `ClReloadTakes`; queue `clouded-savesafe-1205` repeats it with all levers on |
+| S2 | Reload an **older** save of the same game (Save As slots, backups) | manifests were pruned to the newest 5 per game: the 6th-oldest save found "no usable manifest" and its lots stayed empty for good (and the next save wrote them empty without a manifest) | **bug, fixed** [verified: code] | `ClPrune` removed: manifests are never pruned (a few KB each); exact-tick lookup finds each save's own |
+| S3 | Save **mid page-in** (between the native page-in and the next passes: arch twins dropped, world-start replay, world-builder data sweep, kept-spawn settle) | the lot left the set at page-in, so the save wrote it full **with** whatever the pending check had not yet removed (stairs / pool twins §31, world-builder data objects §41.11); the reload never cleaned them (not in the manifest) | **fixed, not run** [inferred: code order in `CbRunChecks`; fix verified by selftest only] | `CbSaveFlush` on EA's static `LoadSaveManager.SaveGame` / `SaveTravel` (every save path passes one, no yield between it and the write, docs/353 §1): a normal save waits up to 180 frames (`kSaveDrainFrames`) for the pending checks, CbStep starts no page-in meanwhile; leftovers (travel saves: CbStep stands still while travelling; the ceiling) get `CbDropArchTwins` + `CbWorldStartReplay` + the data-object sweep at once. Open [inferred]: whether a `Destroy()` made in the forced path is out of the lot vector before the write (the drain path waits for the normal check, so it is not affected). Harness: `pageinsave` freezes the check until the save starts, `savedups` after the reload; queue `clouded-savesafe2-1205` |
+| S4 | Load **without the mod** a save made while lots are out | EA's lot writer writes only the objects in the lot's own vector (§53.1 W1, verified): the lots load empty (community venues, vacant houses, NPC homes with de-sim, vehicles, shells). Loss stays while the mod is off | **hard FAIL by design today**; verbatim world-file bytes are **not exact** (§53.1) | Recovery [inferred, code]: reinstall the mod and load the same save (exact manifest), or a later mod-off save of the same game (nearest earlier manifest, `ClUse`). Fix options and effort: §53.2. Rodney decides whether mod-off safety is required. Harness: no mod-off load step yet (two jobs sharing a save) |
+| S5 | Save after the fill finished (no lot out) | `.sims3` holds every lot; a 0-lot manifest | **ok, mod-off safe** [verified: code] | uninstall procedure today: load, wait until `left 0`, save, then remove the mod |
+| S6 | Save mid fill (some in, some out) | in lots full, out lots S1 | ok [verified: rerun12] | same as S1/S4 |
+| S7 | Re-clouded lots (page files) | `RecloudSavePageIn` yields before EA's save flag; a queued re-cloud can run in the yield, a check finishing in it throws; `ClPrunePages` could drop a page an older save needs | **bugs, not here** [§38 R5] | re-cloud lane; S2's rule (never prune) must extend to page files |
+| S8 | Food / ice-cream truck parks on an out community lot | `OneShotRouteToLot` reads `mDestinationLot.GetObjects<(Wide)ParkingSpace>()` after the drive; no Sim page-in covers it | **fixed** [verified read; timing inferred] | `CbTruckHook` on `FoodTruckBase` + `IceCreamTruck` override pages the destination in at route start (the drive yields many passes before the read) |
+
+**Verdict:** saves are safe with the mod (S1, S2 fixed, S6); not safe for a mod-off load while lots are out (S4). S3 is fixed (not run). Builds `native.clouded-savesafe2-1205` (S2 never-prune, first native build of it; native selftest ok with the shared SrRetry load fix 69a74393e) + `ts3fixes.clouded-savesafe2-1205` (`--on kCloudedBorn,kCloudedVacant,kCloudedOwnables,kCloudedDesimStub`, read back True in builds.json), queue `clouded-savesafe2-1205` (SV + BP, save right after a forced page-in, reload, no twins), NOT ARMED. The first build `ts3fixes.clouded-savesafe-1205` and its queue are superseded.
+
+### 53.1 S4: EA's lot object writer (static, TS3W 1.67 Steam, headless Ghidra on game-copy)
+
+Known before: `0xC6F520`, `0xAB49C0`, `0x939220` in docs/25 §1 e, docs/26 §1.2 / §7.1, docs/344 §4. New rows here; ledger rows not
+written (no reservation in this lane): W1-W4 go to docs/51 as V, W5-W6 as I at merge.
+
+| # | claim | status |
+|---|---|---|
+| W1 | `0xC6F520` (lot vtable +0x28) writes the records from the lot's own object vector `lot+0x14..+0x18`, never a world object manager walk; the key tables (`0x2DC343F`, `0x736884F1`) come from the same vector when `lot+0x9D` is set; a failed record rolls the managed writer back. So a record never created (born skip) never reaches the save | [verified] |
+| W2 | One resource per lot: type `0x4D1A5589`, group 0, instance = lot id (`lot+0x48/0x4C`), opened by `0x7D8290(key, 1)`, closed by `0x7D7840`. A lot with 0 objects is still written (header, count 0, shared sections). Called from `0xAB49C0`, which first writes `0xB125533A` (`0xC6DA40`) and runs only when `lot+0xC`, `lot+0x2D0` and the context are set | [verified] |
+| W3 | The version written is always 0x14. Order: version, two key tables (`0x93BFC0`), a 16-byte lot transform (vtable +0x64), a float (+0x68), placeholders, side-table begin (`0x7D3D10`), preamble (`0x936E80(0x14)`, `0x936D40`, `0x936E40`), the lot's script object group index (`SaveObjectGroup`, -1 when `lot+0x75` is clear), placeholders, per object u64 id + `0x939220`, shared sections (`0x937450`: tag 0x101, u16 type count, per type mask + back-patched length + handler vtable +0x1C), side table (`0x7D44E0`) with back-patched offset / size. Corrects §51 S2: version > 0x11 also carries the transform + float (the reader re-transforms objects when they differ from the live lot); version >= 0xD has two u32s (side-table offset and size); the >= 0xC u32 is the script group index | [verified]; which placeholder is S and which is the count: [inferred] |
+| W4 | Script component per object: writer `0x94F280` writes component version 6, a blob, a byte, then the save-wide script index + stack index (`0x94EEA0`), or -1 / -1 with no proxy. Reader `0x950280`: index >= 0 binds to the save's script stream (OBJS `0x06B981ED`, `0x94FCE0`); index < 0 with a blob queues a fresh logic object (`0x9501B0`), managed `ScriptProxy.CreateLogic` -> `SetLogic(postLoad: false)` -> `GameObject.Init(false)` -> `OnStartup()`. That fresh path runs on a save load too | [verified] |
+| W5 | World-file records carry script index -1 (a world file has no save-wide stream) | [inferred] |
+| W6 | The separate key table `0x05ED1226` group `0xF0B54D` and the world-file layer's own version / group index were not read (need world-file bytes) | open |
+
+**Verdict: verbatim world-file bytes as the save's layer are not exact.** A mod-off load of such a save would give the lot its
+objects as a fresh first load inside a save load: (a) every object gets new logic with `OnStartup`, no saved script state (on a born
+lot nothing else ever referenced them, so (a) matches what our page-in makes, but (b)-(d) do not); (b) the lot's script group index is
+the world file's, not the save's [inferred]; (c) the layer version / header differ (world-file version vs 0x14) [verified reader
+behaviour]; (d) shared-section script data is read in world mode, not save mode (`0x94F640`, flag +0x42) [inferred]; (e) EA's
+world-start fixups (§27: the ones our `CbWorldStartReplay` replays) never run for them on a save load, so the lot differs from a
+vanilla first visit exactly where our replay exists [verified: the replay list, §27]. Result: objects present, close to vanilla, not
+byte-for-byte what a vanilla save of that lot holds.
+
+### 53.2 S4 fix options (not built; Rodney decides whether mod-off safety is required)
+
+| option | exact? | cost at save | build effort |
+|---|---|---|---|
+| **A. Page every out lot in before the save, re-cloud after** (S3's flush already waits for checks) | yes: the save holds what a vanilla game holds (the page-in is the census-equal path) | all out lots' page-in time on every save (not measured; §50 counts 368 born lots with all levers); re-cloud needs the re-cloud lane (`feature/recloud-1204`) | ~1-2 h on top of S3 + re-cloud; only as an opt-in "mod-off safe save" switch (default off), or a one-shot "prepare for uninstall" op |
+| **B. Write world-file layer bytes for fully-out lots** (`0x7D8290` / stream +0x38 / `0x7D7840` after EA's writer, or replace lot vtable +0x28 for listed lots) | no (§53.1 a-e) | none | ~3-4 h + RE of W6; needs (b)-(d) patched in the bytes (group index -1, version kept, mode) and still lacks the world-start fixups (e) |
+| **C. Today's procedure** (load with the mod, wait for `left 0`, save, then remove the mod: S5) | yes | none | 0 h; document in the player notes |
+
+Recommendation: C now (documented), A as an opt-in "save fully" op if Rodney wants mod-off safety for every save; B is rejected
+(not exact). A mod-off harness job (two jobs sharing a save) is needed for A either way.
 
 ## 55. Skip-list row layout: flags word + ext word (2026-12-05, static, built, not run)
 

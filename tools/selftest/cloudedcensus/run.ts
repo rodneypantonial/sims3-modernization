@@ -185,6 +185,9 @@ const mutants: [string, string, string][] = [
   ['proxy: wrap cover ignored', 'if (a > b) maxWrapE', 'if (false) maxWrapE'],
   ['proxy: window end not widened', 'Math.Ceiling(end * 4) + 1', 'Math.Ceiling(end * 4)'],
   ['keep: urnstone kind', 'pinKey == "rabbit hole" || pinKey == "role giver"', 'pinKey != null'],
+  ['S3 save never waits', 'return !travel && pending > 0 && frames < kSaveDrainFrames;', 'return false;'],
+  ['S3 travel save waits', 'return !travel && pending > 0', 'return pending > 0'],
+  ['S3 replay forced twice', 'return lotInWorld && !replayed;', 'return lotInWorld;'],
 ];
 let killed = 0;
 for (const [name, from, to] of mutants) {
