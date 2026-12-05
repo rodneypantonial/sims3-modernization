@@ -80,16 +80,15 @@ PASS (all mutants killed), unloaddesim, cloudedhouseboats, cloudedworldtypes PAS
 
 ## Native build
 
-The native selftest runs inside build.cmd; it may only run with no harness job (`node tools/harness/track.ts status`, line
-`job: -`). When idle:
-    cmd /c "C:\Users\rodne\IdeaProjects\sims-3-modernization\.claude\worktrees\clouded-integ-1205\native\ts3native\build.cmd" C:\Users\rodne\AppData\Local\Temp\native-integ
-then copy `ts3native.asi` to `game-copy/ts3native.asi.clouded-integ-1205`, `node tools/builds.ts add <it> --name
-native.clouded-integ-1205 --commit <head>`, `builds.ts check`, and rerun
-`node tools/harness/queue.ts tools/harness/queues/clouded-integ-1205.json --dry-run` (must be clean).
+Done: `native.clouded-integ-1205` (asi 940b55b8f8d1, 0.36.311-m1203m) built in a job gap, build.cmd selftest ok, in
+game-copy + builds.json, `builds.ts check` OK. Queue dry-run clean (rc 0). selftest-all: 436 PASS, 1 FAIL (clouded-world-scan
+calibration: a regenerated base scan agrees with the gape marks fixture on IP 99/103 < 0.97, so the committed
+`clouded-world-scan-1205.csv` stays the earlier one; regenerate the fixture from a new mark run first), 3 TIMEOUT
+(autonomy-tier2, cleanup, offload3-closure) pass alone.
 
 ## Next (in order)
 
-1. Native build (above) if not done this round; dry-run clean.
+1. Calibration: new marks fixture (`docs/data/clouded-marks-fixture-1205.csv`) from the integ run, then regenerate the scan csv.
 2. Left over from the clean-ups: swap-stack table recompute in docs/370 (the savesafe save hook DOES yield on a normal
    save: drop "no path to a yield" from its row); docs/68 hook list, proven-fixes and switch lists for the clouded switches
    (incl. `cloudedcreatedetect`, `[Clouded] RecordSkip`); decide whether the per-object keep (`kCloudedKeepObjects`, §56)
