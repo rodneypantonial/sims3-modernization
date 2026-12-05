@@ -304,7 +304,7 @@ namespace Ts3Fixes
             bool ok = false;
             int tries = 0;
             while (!ok && CloudedMapTagCore.RetryPageIn(tries)) { tries++; ok = CbPageIn(r.Lot, "maptag " + what); }
-            if (ok) { PatchCounters()[1956]++; sRhAnyOut = CbRhOut(); }
+            if (ok) { PatchCounters()[6007]++; sRhAnyOut = CbRhOut(); }
             sMtPageIns++;
             if (tries > 1) sMtRetries += tries - 1;
             if (CloudedMapTagCore.FirstSite(sMtSites, site))

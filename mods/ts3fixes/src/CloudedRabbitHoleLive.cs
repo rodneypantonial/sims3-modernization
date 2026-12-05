@@ -118,7 +118,7 @@ namespace Ts3Fixes
                     uint f = CbRow(id);
                     if ((f & CloudedReaderProxyCore.kFlagProxy) != 0 && (f & CloudedReaderProxyCore.kPxRabbitHole) != 0 && want(f)) ids.Add(id);
                 }
-                foreach (ulong id in ids) if (CbPageIn(id, why)) { n++; PatchCounters()[1956]++; }
+                foreach (ulong id in ids) if (CbPageIn(id, why)) { n++; PatchCounters()[6007]++; }
             }
             catch (Exception x) { ShortcutLog("rhlive: page-in threw " + x.GetType().Name); }
             finally { sRhPaging = false; }

@@ -175,7 +175,7 @@ namespace Ts3Fixes
         static bool RhqPageOne(ulong lot, string why)
         {
             bool ok = CbPageIn(lot, why);
-            if (ok) PatchCounters()[1956]++;
+            if (ok) PatchCounters()[6007]++;
             sRhAnyOut = CbRhOut();
             return ok;
         }

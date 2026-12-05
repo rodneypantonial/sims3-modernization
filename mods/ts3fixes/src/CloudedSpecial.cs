@@ -266,7 +266,7 @@ namespace Ts3Fixes
                     if (CbBackedOff(id)) continue;
                     bool ok = CbPageIn(id, "adventure key " + site);
                     CbDiag("cloudedborn: adventure key ask site=" + site + " lot=0x" + id.ToString("X16") + " pagein=" + (ok ? "ok" : "failed") + " keys-ready=" + (CbAdvKeysReady(id) ? "yes" : "no"));
-                    if (ok) { sSpKeyRows.Remove(id); PatchCounters()[1956]++; }
+                    if (ok) { sSpKeyRows.Remove(id); PatchCounters()[6007]++; }
                 }
                 foreach (ulong id in sSpKeyRows) CbAdvKeysReady(id);   // still out (failed, backed off): no dangling entry
             }
