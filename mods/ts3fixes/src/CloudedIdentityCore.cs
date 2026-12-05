@@ -3,7 +3,7 @@ using System.Collections.Generic;
 
 namespace Ts3Fixes
 {
-    // Clouded objects keep stable ids, one central reattach list (docs/370 §56, switch kCloudedStableIds, default off).
+    // Clouded objects keep stable ids, one central reattach list (docs/370 §58, switch kCloudedStableIds, default off).
     // Game-independent part: the holder catalogue, the page-out plan (fail closed on an unknown holder), the reattach pass and
     // the id comparison. Game side: CloudedIdentity.cs. Self-check: tools/selftest/cloudedidentity.
     //
@@ -134,6 +134,44 @@ namespace Ts3Fixes
         }
 
         // order-free fingerprint of a lot's ids (log only)
+        // ---- collision fallback (docs/370 §58.3): a page-in object whose saved id a live object elsewhere already holds ----
+        // A missing reference id that is held elsewhere is a collision; the object came back under a fresh id (native remap) and
+        // pairs with an unexplained new id of the same class. Returns old -> new pairs; unpairable collisions go to lost.
+        public delegate bool IdHeld(ulong id);
+        public static List<KeyValuePair<ulong, ulong>> Collisions(List<ulong> refIds, List<string> refCls, List<ulong> nowIds, List<string> nowCls, IdHeld heldElsewhere, List<ulong> lost)
+        {
+            List<KeyValuePair<ulong, ulong>> r = new List<KeyValuePair<ulong, ulong>>();
+            Dictionary<ulong, bool> inRef = new Dictionary<ulong, bool>(), inNow = new Dictionary<ulong, bool>(), used = new Dictionary<ulong, bool>();
+            foreach (ulong v in refIds) inRef[v] = true;
+            foreach (ulong v in nowIds) inNow[v] = true;
+            for (int i = 0; i < refIds.Count; i++)
+            {
+                ulong old = refIds[i];
+                if (inNow.ContainsKey(old) || !heldElsewhere(old)) continue;
+                ulong nu = 0;
+                for (int j = 0; j < nowIds.Count && nu == 0; j++)
+                    if (!inRef.ContainsKey(nowIds[j]) && !used.ContainsKey(nowIds[j]) && nowCls[j] == refCls[i]) nu = nowIds[j];
+                if (nu == 0) { if (lost != null) lost.Add(old); continue; }
+                used[nu] = true;
+                r.Add(new KeyValuePair<ulong, ulong>(old, nu));
+            }
+            return r;
+        }
+
+        // every released ref of the old id now names the new id; returns how many (the holders count of the log line)
+        public static int Remap(List<Ref> refs, ulong oldId, ulong newId)
+        {
+            int n = 0;
+            if (refs == null) return 0;
+            for (int i = 0; i < refs.Count; i++) if (refs[i].Id == oldId) { Ref x = refs[i]; x.Id = newId; refs[i] = x; n++; }
+            return n;
+        }
+
+        public static string RemapLine(ulong oldId, ulong newId, int holders)
+        {
+            return "identity: collision remap old=0x" + oldId.ToString("X16") + " new=0x" + newId.ToString("X16") + " holders=" + holders;
+        }
+
         public static uint IdHash(List<ulong> ids)
         {
             uint h = 0;

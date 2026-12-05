@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Reflection;
 using Sims3.Gameplay.Abstracts;
+using Sims3.Gameplay.Actors;
 using Sims3.Gameplay.Careers;
 using Sims3.Gameplay.CAS;
 using Sims3.Gameplay.Core;
@@ -9,7 +10,7 @@ using Sims3.SimIFace;
 
 namespace Ts3Fixes
 {
-    // Clouded objects keep stable ids, one central reattach list (docs/370 §56, switch kCloudedStableIds, default off; rules in
+    // Clouded objects keep stable ids, one central reattach list (docs/370 §58, switch kCloudedStableIds, default off; rules in
     // CloudedIdentityCore.cs). Ids come back by themselves through EA's stream create; this file
     //  - records every marked lot's object ids (CiMark) and checks them at each page-in and round trip (CiPageIn) and on the
     //    harness op "ids" / "idsrefs" (CiCheckOp);
@@ -95,9 +96,80 @@ namespace Ts3Fixes
             return null;
         }
 
+        // re-cloud page-out gate (docs/370 §58.1): walk every description for outside references to the lot's objects, then
+        // CiRelease. Null = go (released refs reattach at this lot's page-in); else the refusal. Off: null, no walk.
+        static string CiOutGate(Lot lot)
+        {
+            if (!CiOn()) return null;
+            string refuse;
+            List<string> hits = CiWalkHits(lot, out refuse);
+            if (refuse != null) { sCiRefused++; CbDiag("clouded-ids: refused lot=0x" + lot.LotId.ToString("X16") + " " + refuse); return refuse; }
+            return CiRelease(lot, hits);
+        }
+
+        // "Type.field" of every reference from a description (depth 4, BCL collections keep their holder's key) to a non-Sim
+        // object on the lot or to a CareerLocation of one. A household / selected / unknown-scope description holding one refuses
+        // (household untouched); past the node cap refuses (incomplete = never a silent accept).
+        static List<string> CiWalkHits(Lot lot, out string refuse)
+        {
+            refuse = null;
+            List<string> hits = new List<string>();
+            Dictionary<object, bool> seen = new Dictionary<object, bool>(new RcByRef());
+            List<object> kids = new List<object>();
+            int nodes = 0;
+            foreach (SimDescription d in SimDescription.GetSimDescriptionsInWorld())
+            {
+                if (d == null) continue;
+                bool player = IsPlayerDesc(d);
+                Queue<object[]> q = new Queue<object[]>();
+                q.Enqueue(new object[] { d, 0, "SimDescription" });
+                while (q.Count > 0)
+                {
+                    if (++nodes > 200000) { refuse = "reference walk incomplete (node cap)"; return hits; }
+                    object[] e = q.Dequeue();
+                    object o = e[0]; int depth = (int)e[1]; string via = (string)e[2];
+                    if (depth >= 4 || RecloudCore.Leaf(o)) continue;
+                    bool bcl = o is Array || o.GetType().Namespace != null && o.GetType().Namespace.StartsWith("System");
+                    if (o is Array) { if (!RecloudCore.Children(o, kids, 100000)) { refuse = "reference walk incomplete (array)"; return hits; } foreach (object v in kids) CiStep(lot, v, depth, via, player, hits, seen, q, ref refuse); }
+                    else
+                        foreach (FieldInfo f in RecloudCore.Fields(o.GetType()))
+                        {
+                            object v = null;
+                            try { v = f.GetValue(o); } catch (Exception) { }
+                            CiStep(lot, v, depth, bcl ? via : f.DeclaringType.Name + "." + f.Name, player, hits, seen, q, ref refuse);
+                        }
+                    if (refuse != null) return hits;
+                }
+            }
+            return hits;
+        }
+
+        static void CiStep(Lot lot, object v, int depth, string key, bool player, List<string> hits, Dictionary<object, bool> seen, Queue<object[]> q, ref string refuse)
+        {
+            if (RecloudCore.Leaf(v) || refuse != null) return;
+            bool on = false;
+            GameObject g = v as GameObject;
+            CareerLocation cl = v as CareerLocation;
+            try
+            {
+                if (g != null) on = !(g is Sim) && !g.HasBeenDestroyed && g.LotCurrent == lot;
+                else if (cl != null) on = cl.Owner != null && cl.Owner.LotCurrent == lot;
+            }
+            catch (Exception) { on = true; key += " (threw)"; }   // unknown = treated as a holder: refuses unless catalogued
+            if (on)
+            {
+                if (player) { refuse = "household or unknown Sim holds " + key; return; }
+                if (!hits.Contains(key)) hits.Add(key);
+                return;
+            }
+            if (g != null || v is Lot || v is SimDescription || v is Household || seen.ContainsKey(v)) return;   // other roots walk themselves
+            if (!v.GetType().IsValueType) seen[v] = true;
+            q.Enqueue(new object[] { v, depth + 1, key });
+        }
+
         static ICollection<string> CiLiveCustom()
         {
-            // custom holders whose module is live in this build (the others arrive with their branches, docs/370 §56.4)
+            // custom holders whose module is live in this build (the others arrive with their branches, docs/370 §58.4)
             List<string> l = new List<string>();
             l.Add("TombObject.replay");
             return l;

@@ -1,4 +1,4 @@
-// Offline checks of clouded stable ids and the central reattach list (mods/ts3fixes/src/CloudedIdentityCore.cs, docs/370 §56).
+// Offline checks of clouded stable ids and the central reattach list (mods/ts3fixes/src/CloudedIdentityCore.cs, docs/370 §58).
 using System;
 using System.Collections.Generic;
 using Ts3Fixes;
@@ -55,6 +55,20 @@ static class CloudedIdentityTest
         Check(refs.Count == 1 && refs[0].Id == 0xC, "stale ref never survives; the not-back ref waits");
         done = CloudedIdentityCore.Reattach(refs, id => true, r => true, dang);
         Check(done == 1 && refs.Count == 0, "second page-in attaches the rest");
+
+        // §58.3 collision fallback: 0xB was taken by a live object elsewhere; the Chair came back as 0x9 (native remap)
+        List<ulong> rIds = new List<ulong> { 0xA, 0xB, 0xC }; List<string> rCls = new List<string> { "Bed", "Chair", "Lamp" };
+        List<ulong> nIds = new List<ulong> { 0xA, 0xC, 0x8, 0x9 }; List<string> nCls = new List<string> { "Bed", "Lamp", "Mailbox", "Chair" };
+        List<ulong> lost = new List<ulong>();
+        List<KeyValuePair<ulong, ulong>> col = CloudedIdentityCore.Collisions(rIds, rCls, nIds, nCls, id => id == 0xB, lost);
+        Check(col.Count == 1 && col[0].Key == 0xB && col[0].Value == 0x9 && lost.Count == 0, "collision paired with the same-class new id");
+        col = CloudedIdentityCore.Collisions(rIds, rCls, nIds, nCls, id => false, lost);
+        Check(col.Count == 0, "a missing id nobody holds is not a collision (the differ check reports it)");
+        nCls[3] = "Sofa"; col = CloudedIdentityCore.Collisions(rIds, rCls, nIds, nCls, id => id == 0xB, lost);
+        Check(col.Count == 0 && lost.Count == 1 && lost[0] == 0xB, "no same-class new id: lost, never paired across classes");
+        List<CloudedIdentityCore.Ref> rr = new List<CloudedIdentityCore.Ref> { new CloudedIdentityCore.Ref("Career.mCareerLoc", 1, 0xB), new CloudedIdentityCore.Ref("Career.mCareerLoc", 2, 0xC), new CloudedIdentityCore.Ref("Career.mCareerLoc", 3, 0xB) };
+        Check(CloudedIdentityCore.Remap(rr, 0xB, 0x9) == 2 && rr[0].Id == 0x9 && rr[2].Id == 0x9 && rr[1].Id == 0xC, "remap rewrites every ref of the old id only");
+        Check(CloudedIdentityCore.RemapLine(0xB, 0x9, 2) == "identity: collision remap old=0x000000000000000B new=0x0000000000000009 holders=2", "remap log line");
 
         if (fails > 0) { Console.WriteLine(fails + " checks FAILED"); return 1; }
         Console.WriteLine("cloudedidentity: all checks ok");

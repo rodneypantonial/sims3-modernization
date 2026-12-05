@@ -2091,14 +2091,16 @@ and lever 3c (bits 4-31) overlapped the reader-proxy record (bits 4-31). About 6
 - Self-checks: `native/ts3native/clouded-test.h` (masks per word pairwise disjoint and covering 32 bits, 5- and 6-column reads,
   header 1 and 2, `MarkExt`), `tools/selftest/cloudedcensus` (managed masks pairwise disjoint), `cloudedhouseboats` (unit cap 15).
 
-## 56. Stable object ids and one central reattach list (2026-12-05, static, built, not run)
+## 58. Stable object ids and one central reattach list (2026-12-05, static, built, not run)
+
+(Numbered 58 at the re-cloud merge: §56 and §57 are taken by gaps/rh-live-1205; its §56 finds the same ObjectGuid stability, docs/51 V-613-1/3.)
 
 Rodney 2026-12-05 ~10:00 PHT: clouded objects keep stable ids; one catalogue of outside holders replaces per-holder rebinds.
 Switch `kCloudedStableIds` (default off, needs `kCloudedBorn`). Branch `gaps/clouded-identity-1205` (base `gaps/clouded-integ-1205`
 e15d1db97, before reader-proxy / savesafe were merged there). Code: `CloudedIdentityCore.cs` (pure), `CloudedIdentity.cs` (game),
 selftest `tools/selftest/cloudedidentity` (17 checks, 8 mutations killed).
 
-### 56.1 How EA assigns ids (static)
+### 58.1 How EA assigns ids (static)
 
 - Stream create (world load, lot load, save load) restores the id stored in the lot's object stream: `LotObjects_LoadFromStream
   0xC70320` -> `ObjectService_CreateFromStream 0x939B60`; `ReserveId 0x9399F0` returns the stored id when no live object has it,
@@ -2111,7 +2113,7 @@ selftest `tools/selftest/cloudedidentity` (17 checks, 8 mutations killed).
 - Collision: the stream create fails closed when the id is live (the page-in then differs, never a twin). A random script id
   taking a not-yet-created born id is a 64-bit draw against a few thousand ids [inferred, I-660-56a: not guarded].
 
-### 56.2 Id rules
+### 58.2 Id rules
 
 - Born lot: the world-file id. An object EA script-creates at each load gets its id at the first page-in ("remade", paired by
   class with the mark game's), fixed from then on. Reference = ids at the first page-in this process session; every later
@@ -2121,7 +2123,7 @@ selftest `tools/selftest/cloudedidentity` (17 checks, 8 mutations killed).
 - Re-cloud (page-out, branch `gaps/f2-recloud-desim-1205`, not in this base): the page file is EA's own writer and the page-in
   its own reader, so ids come back through the same stream path [inferred until the recloud merge runs the queue].
 
-### 56.3 Central reattach list
+### 58.3 Central reattach list
 
 `CloudedIdentityCore` catalogue rows: `kById` (EA keeps the ObjectGuid: `Career.mCareerLocOwnerGuid`,
 `SimDescription.mPreferredVehicleGuid` / `mPreferredBoatGuid`, world-builder data by id [verified fields]), `kRelease`
@@ -2133,7 +2135,7 @@ descriptions (`IsPlayerDesc`) and live Sims are never released: their lot refuse
 refusal. Page-in: `CiReattach` by id; a ref whose object is back but cannot attach is logged `dangling` and dropped, never kept.
 A null `CareerLoc` on a not-instantiated non-household description while its building is out is safe [inferred, I-660-56b].
 
-### 56.4 Folded and custom holders
+### 58.4 Folded and custom holders
 
 - Folded (catalogue): career / school building (`Career.mCareerLoc`), preferred car / boat ids, world-builder data ids.
 - Stay custom (not ref -> id -> ref; listed as `kCustom`, refuse until live): rh-live job hold (gaps/rh-live-1205, pins bound
@@ -2142,11 +2144,69 @@ A null `CareerLoc` on a not-instantiated non-household description while its bui
 - Not done: urnstones (Rodney 10:15 added scope, handoff `docs/handoff/clouded-identity-1205.md`); the recloud call site of
   `CiRelease` (recloud merge).
 
-### 56.5 Checks
+### 58.5 Checks
 
 Lines `clouded-ids: mark|first|differs|refused|released|reattached|dangling`, harness `CloudedBornCheck("ids")` /
 `("idsrefs")` (career buildings destroyed, preferred-vehicle ids naming no object beyond the mark game's count). Queue
 `clouded-ids-1205` (handoff): not written yet.
+### 58.6 Re-cloud page-out wired (2026-12-05, built, not run)
+
+- `gaps/f2-recloud-desim-1205` merged (re-cloud, UnloadDesim, rc=-7 lag fix, repro fix b091d9cd1). Row layout clash fixed: the
+  re-cloud page row was bit 4 (= §55 KEEPS); it is now bit 23 (§55 spare, native `CL_PAGED`, managed `kFlagPaged`), `CL_SAME`
+  moved to the in-memory `defer` word, and a paged row writes ext as the 6th column and its generation as a 7th. Re-clouded lots
+  lose their §55 ext word (unit / lever 3c) on page-out (`row.ext = 0`): fine for RC1 lots, a gap for houseboat units.
+- `RcOut` calls `CiOutGate` last, after the page set and before `OutBegin`: a walk from every description (depth 4, 200,000
+  nodes) names each field that holds a non-Sim object on the lot or a `CareerLocation` of one; a household / selected /
+  unknown-scope description holding one refuses; then `CiRelease` (catalogue, unknown holder refuses and logs
+  `clouded-ids: refused`). Every "lot untouched" failure after the release (begin refused, seed abort, write fail) reattaches.
+  Page-in reattach: `CbFinish` -> `CiPageIn` -> `CiReattach` (already). Statics are not in the walk (re-cloud's own token
+  seed covers page -> outside refs; outside statics -> page objects are an open gap, see 58.7 for the urn ones).
+
+### 58.7 Urnstones (static, 2026-12-05; code NOT built)
+
+From the script DLLs [verified unless marked]:
+- `Urnstone.Dispose` is the only teardown that touches the description: with `DeadSimsDescription` set, the Sim not
+  instantiated and not edit-town, it calls `SimDescription.Dispose(true, false, !IsTravelling)` (pets without EP5:
+  `MiniSimDescription.RemoveMSD` first). That dispose drops relationships (`Relationship.RemoveSimDescriptionRelationships`),
+  genealogy (`Genealogy.ClearSimDescription`, `mGenealogy` null), household membership and partner, outfits, alarms, and the
+  loaded-description list. Bypass: assign the field to null directly before Destroy (not `SetDeadSimDescription(null)`, which
+  also zeroes `mOriginalHouseholdId` and the plaque). With the field null, Dispose walks Sims for a
+  `WorldBuilderDeath.ClaimedGrave` equal to the urn id and destroys them (normally none [inferred]).
+- Ghost spawn is per urn (`mGhostAlarm`, `CreateAlarmSpawnGhost` / `AlarmCallbackSpawnGhost`), no global pick: an urn that is
+  out has no alarm. Page-in must reassign the field, then run what `OnLoad` runs: `CreateAlarmSpawnGhost`,
+  `UpdateMaterialState`, `DeadSimsDescription.Fixup` [inferred order].
+- Description lookups that miss a paged-out urn: `SimDescription.Find`, `GetHomelessSimDescriptionsFromUrnstones`,
+  `GetSimDescriptionsInWorld`, `DoesUrnstoneExistForSimDescriptionId`, `IsSimDescriptionIdUnique`, `FindGhostsGrave`. The
+  daily `PurgeDistantGenealogyRelations` protects urn Sims as roots: a paged-out dead Sim can lose distant genealogy
+  (docs/51 I-660-58d). Our module must serve these (hook `Find` / `GetSimDescriptionsInWorld` misses from the held set).
+- Links to the urn object (stubs holding the urn id, resolved at page-in): `BuffHaunted.BuffInstanceHaunted.mUrnStone`,
+  `GrimReaperSituation.mGrave` / `LastGraveCreated`, `ScienceLab.mUrn` (+ inner `.Urn`), `GameStates` travel
+  `mPendingRemovals` / `mPendingAdditions`; `WorldBuilderDeathComponent.mUrnstoneID` is an id already (kById). The ghost's
+  return-to-grave alarm lives on `MyGhost`: never page out an urn with `MyGhost != null`. Mausoleum fieldtrip, genie, burial
+  ground and mourn callbacks read urns through queries (miss = no urn there, same as vanilla without that urn).
+- Inventory urns: `UrnstoneItemComponent` allows only Sim and `IMausoleum` inventories; skip an urn whose
+  `Inventory.ParentInventory(urn).Owner` is a Sim or a mausoleum (never clouded).
+- Save: the description is saved by reference with the urn's object graph [inferred]; S4-A pages lots in before a save, so
+  saves never hold a detached description.
+- Next: catalogue rows `Urnstone.DeadSimsDescription` (kRelease, held object), the five urn-object links above (kRelease, id
+  stub), `MyGhost` refuse, inventory skip; then lift the classifier's urn pin (`RcObjectsRefusal` "pinned: urnstone", mark
+  pin) under `kCloudedStableIds`. Queue step: cemetery lot page-out / page-in, relationships + family tree equal,
+  description not disposed, ghost alarm back.
+
+### 58.8 Id collision guard (static, 2026-12-05)
+
+- Reserve layer (NOT built): a script create (`ObjectService_CreateObject` `0x93A1E0` -> `ReserveId` `0x9399F0` -> zero id ->
+  `0x939680`) draws from `0x7CFC00` (clock + counter, not random), looks the id up in the live table (`0x939100`) and redraws
+  on a live clash. A clouded object is not live, so a draw can take its id; the later stream create of that object then fails
+  in `ReserveId` (non-zero id held -> 0). Hook design: rewrite the two calls into `0x7CFC00` (`0x93968B` `E8 70 65 E9 FF`,
+  `0x9396D7` `E8 24 65 E9 FF`) to a wrapper that redraws while the id is in a native set of clouded / born ids (filled from
+  the born list and page-out). Stream creates (saved ids) take `0x939B94` and never reach the allocator. Steam 1.67 only.
+  Native addresses from the ts3-static-re pass (docs/51 V-660-58c); `hook-sites.ts --check` not run yet.
+- Remap layer (managed core built, native create retry NOT built): `CloudedIdentityCore.Collisions` pairs a reference id that
+  is missing but held by a live object elsewhere with a same-class new id; `Remap` rewrites the released refs; log line
+  `identity: collision remap old=... new=... holders=N`. Without the native retry the object does not come back at all, so
+  today the check reports it as `differs` (logForbid). An uncatalogued holder of the old id must pin the lot (not built).
+
 ## 36. Re-cloud on demand (2026-12-04, design + RC1 core, static; NOT RUN)
 
 Rodney 2026-12-04 (memory `recloud-on-demand`, Atlas docs/071): a loaded lot can be paged back out under fog and page in on

@@ -754,6 +754,7 @@ namespace Ts3Fixes
             Dictionary<ulong, int> kinds = null;
             RcStage("pageset");
             if (why == null) kinds = RcPageSet(vector, kept, out why);
+            if (why == null) { RcStage("ids-release"); why = CiOutGate(lot); }   // docs/370 §58.1: catalogue release last, all-or-nothing
             if (why != null)
             {
                 c[kRcRefused]++;
@@ -771,7 +772,7 @@ namespace Ts3Fixes
             CloudedNative.Imposter(lo, hi, 0);
             int rc = CloudedNative.OutBegin(lo, hi);
             if (rc == -99) { sRcDamaged = true; DiagLine("recloud: out lot=0x" + id.ToString("X16") + " FAIL native fault in begin"); return "recloud: FAIL begin fault"; }
-            if (rc != 0) { c[kRcRefused]++; string bl = "recloud " + (rc > -9 ? "refused" : "fail") + " lot=0x" + id.ToString("X16") + ": native begin " + rc + " (lot untouched)"; DiagLine(bl); return "recloud: " + bl; }
+            if (rc != 0) { CiReattach(id); c[kRcRefused]++; string bl = "recloud " + (rc > -9 ? "refused" : "fail") + " lot=0x" + id.ToString("X16") + ": native begin " + rc + " (lot untouched)"; DiagLine(bl); return "recloud: " + bl; }
             RcStage("seed");
             string seeded;
             try { seeded = RcSeed(kinds); }
@@ -781,7 +782,7 @@ namespace Ts3Fixes
             if (seeded.StartsWith("seed threw"))
             {
                 rc = CloudedNative.OutAbort();
-                RcDropTokens();
+                RcDropTokens(); CiReattach(id);
                 if (rc == -99) sRcDamaged = true;
                 DiagLine("recloud: out lot=0x" + id.ToString("X16") + " fail " + seeded + " (aborted " + rc + ", lot untouched)");
                 return "recloud: FAIL " + seeded;
@@ -789,7 +790,7 @@ namespace Ts3Fixes
             RcStage("write");
             rc = CloudedNative.OutWrite(before.Count, census, same ? 1 : 0);
             if (rc == -20 || rc == -99) { sRcDamaged = true; DiagLine("recloud: out lot=0x" + id.ToString("X16") + " FAIL write " + rc + " tokens " + seeded); return "recloud: FAIL write " + rc; }
-            if (rc != 0) { DiagLine("recloud: out lot=0x" + id.ToString("X16") + " fail write " + rc + " (lot untouched)"); return "recloud: FAIL write " + rc + " (lot untouched)"; }
+            if (rc != 0) { CiReattach(id); DiagLine("recloud: out lot=0x" + id.ToString("X16") + " fail write " + rc + " (lot untouched)"); return "recloud: FAIL write " + rc + " (lot untouched)"; }
             // native ignores same=1 when the set has no .world source (the lot stays a page row): the row says what was written
             int state = CloudedNative.PagedState(lo, hi);
             same = same && !RecloudCore.SavePageIn(state);

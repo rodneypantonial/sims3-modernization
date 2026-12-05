@@ -1,4 +1,4 @@
-// Offline self-check of clouded stable ids and the central reattach list (mods/ts3fixes/src/CloudedIdentityCore.cs, docs/370 §56).
+// Offline self-check of clouded stable ids and the central reattach list (mods/ts3fixes/src/CloudedIdentityCore.cs, docs/370 §58).
 // Windows (.NET Framework csc).
 //   node tools/selftest/cloudedidentity/run.ts
 import { execFileSync, CSC } from '../csc-shim.ts';
@@ -47,6 +47,9 @@ const mutants: [string, string, string][] = [
   ['remade across classes', 'if (goneCls.TryGetValue(cls, out g) && g > 0)', 'if (goneCls.TryGetValue(cls, out g) && g > -1)'],
   ['lost object not counted', 'foreach (int g in goneCls.Values) unpaired += g;', ''],
   ['lost id unseen', 'for (int i = 0; i < kv.Value; i++) gone.Add(kv.Key);', ''],
+  ['collision without holder check', 'if (inNow.ContainsKey(old) || !heldElsewhere(old)) continue;', 'if (inNow.ContainsKey(old)) continue;'],
+  ['collision paired across classes', '&& nowCls[j] == refCls[i]) nu = nowIds[j];', ') nu = nowIds[j];'],
+  ['remap rewrites every ref', 'if (refs[i].Id == oldId) {', 'if (true) {'],
 ];
 let killed = 0;
 for (const [name, from, to] of mutants) {

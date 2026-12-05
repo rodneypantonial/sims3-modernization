@@ -132,7 +132,7 @@ namespace Ts3Fixes
                 if (CloudedNative.Mark(1, Lo(id), Hi(id), (uint)r.St.Count, r.St.Census, r.St.Worth, r.Flags) > 0)
                 {
                     CloudedNative.MarkExt(Lo(id), Hi(id), r.Ext | CloudedHouseboatsCore.UnitBits(r.Unit));
-                    CiMark(id, r.St.Ids);   // docs/370 sec. 56
+                    CiMark(id, r.St.Ids);   // docs/370 sec. 58
                     added++;
                     sCbMarkClasses[id] = r.St.Classes; sCbMarkLv[id] = r.St.Lv;
                     HbLog("cloudedhouseboats: marked unit=" + r.Unit + " lot=0x" + id.ToString("X16") + " objects=" + r.St.Count + " classes " + CloudedCore.ClassList(r.St.Classes));
