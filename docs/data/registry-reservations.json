@@ -11740,6 +11740,66 @@
       "what": "census split: LoadLots rest call roles, Lot_Load thunk path, sampler",
       "at": "2026-12-05T00:19:58.063Z",
       "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\census-split-1205"
+    },
+    {
+      "id": "doc-375",
+      "kind": "doc",
+      "from": 375,
+      "to": 375,
+      "by": "world-census-store-1205",
+      "what": "store-world holder census",
+      "at": "2026-12-05T06:58:43.797Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\world-census-store-1205"
+    },
+    {
+      "id": "ledger-668",
+      "kind": "ledger",
+      "from": 668,
+      "to": 668,
+      "by": "world-census-store-1205",
+      "what": "store-world holder census",
+      "at": "2026-12-05T07:03:04.782Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\world-census-store-1205"
+    },
+    {
+      "id": "doc-376",
+      "kind": "doc",
+      "from": 376,
+      "to": 376,
+      "by": "design-generic-object-cloud-1205",
+      "what": "generic object cloud classifier (behavioural, any assembly)",
+      "at": "2026-12-05T07:44:57.809Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "ledger-669",
+      "kind": "ledger",
+      "from": 669,
+      "to": 669,
+      "by": "design-generic-object-cloud-1205",
+      "what": "generic object cloud classifier",
+      "at": "2026-12-05T07:44:58.306Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "ledger-670",
+      "kind": "ledger",
+      "from": 670,
+      "to": 670,
+      "by": "generic-cloud-1205",
+      "what": "clouded = away rule, docs/376 §11",
+      "at": "2026-12-05T08:05:40.085Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "fixes-1994",
+      "kind": "fixes",
+      "from": 1994,
+      "to": 1999,
+      "by": "registry-fix-1205",
+      "what": "unseenoutfitdefer kOd=1981 +13..+18 (already used in UnseenOutfitDefer.cs; registry gap fix)",
+      "at": "2026-12-05T08:10:23.428Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
     }
   ]
 }
