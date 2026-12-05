@@ -21,7 +21,7 @@ Branch `gaps/lane-d-alarms-1205` on top of `gaps/generic-cloud-1205` (3e4a0c96c,
   Arm after `generic-cloud-1205` (same native + agent package).
 
 ## Next
-1. Run the queue; read every `cloudedalarm:` line. Each `verdict=local` of a callback not in the §11.6 table needs one look at
+1. Run the queue; read every `cloudedalarm:` line. Each `verdict=local` of a callback not in the §11.7 table needs one look at
    its code (I-671-1); each `verdict=out why=walk cap` is a candidate for the read table.
 2. GalleryShop D3: confirm the daily sale callback's verdict on MH. If out, read the store assembly
    (`tools/extract-assemblies.ts`, scratch) and add it to `AlarmRead` if it really stays on the lot.
