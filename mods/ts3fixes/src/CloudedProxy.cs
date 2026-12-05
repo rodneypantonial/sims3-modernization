@@ -36,8 +36,9 @@ namespace Ts3Fixes
                 else if (p == "resident vehicle") { if (!UdOn() || !CbProxyVehOk(lot)) return 0; rec |= CloudedReaderProxyCore.kPxVehicle; }
                 else return 0;   // BuildableShell: record + reader hooks not built yet (docs/370 sec. 52.5)
             }
-            if ((rec & CloudedReaderProxyCore.kPxRabbitHole) != 0 && Instantiator.kCloudedRabbitHoleLive)   // docs/370 sec. 68: career map
-                rec |= RhLiveMapBits(lot, (rec & CloudedReaderProxyCore.kPxRoleGiver) == 0);
+            // docs/370 sec. 68: career map, only on rows without a role window (it reuses the window bits 9-22)
+            if ((rec & CloudedReaderProxyCore.kPxRabbitHole) != 0 && (rec & CloudedReaderProxyCore.kPxRoleGiver) == 0 && Instantiator.kCloudedRabbitHoleLive)
+                rec |= RhLiveMapBits(lot);
             return rec;
         }
 

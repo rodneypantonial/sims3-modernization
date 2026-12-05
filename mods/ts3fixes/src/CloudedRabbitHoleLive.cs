@@ -45,12 +45,12 @@ namespace Ts3Fixes
         }
 
         // ---- mark: the career map of a rabbit-hole row (CbProxyRecord) ----
-        static uint RhLiveMapBits(Lot lot, bool wide)
+        static uint RhLiveMapBits(Lot lot)   // only for rows without kPxRoleGiver (CloudedRhLiveCore)
         {
             uint bits = CloudedRhLiveCore.kPxRhMap;
             foreach (RabbitHole rh in lot.GetObjects<RabbitHole>())
                 if (rh != null && rh.CareerLocations != null)
-                    foreach (ulong g in rh.CareerLocations.Keys) bits |= CloudedRhLiveCore.CareerBit(g, wide);
+                    foreach (ulong g in rh.CareerLocations.Keys) bits |= CloudedRhLiveCore.CareerBit(g);
             return bits;
         }
 
@@ -286,7 +286,7 @@ namespace Ts3Fixes
             catch (Exception) { return CloudedRhLiveCore.RecloudRefusal(0, 0, false); }
         }
 
-        public static uint RhRecloudRowBits(Lot lot) { return CloudedReaderProxyCore.kFlagProxy | CloudedReaderProxyCore.kPxRabbitHole | RhLiveMapBits(lot, true); }
+        public static uint RhRecloudRowBits(Lot lot) { return CloudedReaderProxyCore.kFlagProxy | CloudedReaderProxyCore.kPxRabbitHole | RhLiveMapBits(lot); }
 
         // the lot's NPC jobs / schools leave the manager before CareerLocation.Dispose (which would rebind or quit them) and wait in
         // the hold like a load-time hold; returns the number detached

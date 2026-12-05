@@ -13,24 +13,26 @@ static class RhLiveTest
         uint rh = CloudedReaderProxyCore.kFlagProxy | CloudedReaderProxyCore.kPxRabbitHole;
         // career map: a row hosts its own careers; a row without the map hosts every career (fail closed)
         ulong biz = 0x1234ABCDUL, sci = 0x9876FEDCBAUL;
-        uint row = rh | CloudedRhLiveCore.kPxRhMap | CloudedRhLiveCore.CareerBit(biz, true);
+        uint row = rh | CloudedRhLiveCore.kPxRhMap | CloudedRhLiveCore.CareerBit(biz);
         Check(CloudedRhLiveCore.MayHost(row, biz), "row hosts its own career");
         Check(CloudedRhLiveCore.MayHost(rh, sci), "row without the map hosts every career (old marks fail closed)");
         int miss = 0;
         for (ulong g = 1; g < 2000; g++) if (!CloudedRhLiveCore.MayHost(row, g * 7919)) miss++;
         Check(miss > 1500, "a one-career row rejects most other careers (" + miss + "/1999)");
-        // the map never touches the role window when the row has one, nor the family / proxy bits
-        uint win = CloudedReaderProxyCore.EncodeWindow(9, 17);
+        // docs/370 sec. 55 layout: the map flag + map never touch the low flags, kinds, CL_PAGED or the venue type
+        uint fixedFields = 0x1FFu | CloudedCore.kFlagPaged | CloudedCore.kFlagVenueMask;
+        Check(((CloudedRhLiveCore.kPxRhMap | CloudedRhLiveCore.kMapMask) & fixedFields) == 0, "map clear of flags, kinds, paged, venue");
+        Check((CloudedRhLiveCore.kPxRhMap & CloudedRhLiveCore.kMapMask) == 0, "map flag outside the map bits");
+        Check(((CloudedRhLiveCore.kPxRhMap | CloudedRhLiveCore.kMapMask) & ~(CloudedCore.kFlagProxyWStart | CloudedCore.kFlagProxyWEnd)) == 0, "map only reuses the window bits");
         for (ulong g = 1; g < 500; g++)
-        {
-            Check((CloudedRhLiveCore.CareerBit(g * 104729, false) & (win | 0x3FFu)) == 0, "narrow map clear of window + flags");
-            Check((CloudedRhLiveCore.CareerBit(g * 104729, true) & 0x3FFu) == 0, "wide map clear of flags");
-            Check((CloudedRhLiveCore.CareerBit(g * 104729, true) & ~CloudedRhLiveCore.MapMask(true)) == 0, "wide bit inside mask");
-            Check((CloudedRhLiveCore.CareerBit(g * 104729, false) & ~CloudedRhLiveCore.MapMask(false)) == 0, "narrow bit inside mask");
-        }
-        uint rowRole = rh | CloudedReaderProxyCore.kPxRoleGiver | win | CloudedRhLiveCore.kPxRhMap | CloudedRhLiveCore.CareerBit(biz, false);
-        Check(CloudedRhLiveCore.MayHost(rowRole, biz), "row with a role window hosts its career (narrow map)");
-        Check(CloudedReaderProxyCore.WindowStart(rowRole) == CloudedReaderProxyCore.WindowStart(win) && CloudedReaderProxyCore.WindowEnd(rowRole) == CloudedReaderProxyCore.WindowEnd(win) && CloudedReaderProxyCore.WindowStart(win) == 9, "role window kept");
+            Check((CloudedRhLiveCore.CareerBit(g * 104729) & ~CloudedRhLiveCore.kMapMask) == 0, "career bit inside the map mask");
+        // a role-giver row keeps its window and carries no map: every career may be hosted (fail closed), the window reads back
+        uint win = CloudedReaderProxyCore.EncodeWindow(9, 17);
+        uint rowRole = rh | CloudedReaderProxyCore.kPxRoleGiver | win;
+        Check(!CloudedRhLiveCore.HasMap(rowRole) && CloudedRhLiveCore.MayHost(rowRole, biz) && CloudedRhLiveCore.MayHost(rowRole, sci), "role row: no map, hosts every career");
+        Check(CloudedReaderProxyCore.WindowStart(rowRole) == 9 && CloudedReaderProxyCore.WindowEnd(rowRole) == CloudedReaderProxyCore.WindowEnd(win) && CloudedReaderProxyCore.WindowEnd(win) >= 17, "role window kept");
+        Check(!CloudedRhLiveCore.HasMap(rowRole | CloudedRhLiveCore.kPxRhMap), "window bit 9 on a role row is never read as the map flag");
+        Check((row & CloudedCore.kFlagPaged) == 0 && CloudedCore.StoredVenue(row) == 0, "map row reads no paged bit and no venue type");
         // due: household / selected / unknown and instantiated Sims always; unseen NPCs only around the commute
         Check(CloudedRhLiveCore.Due(H, true, false, 3, 9, 8), "household job: always due");
         Check(CloudedRhLiveCore.Due(I, true, false, 3, 9, 8), "instantiated NPC: always due");

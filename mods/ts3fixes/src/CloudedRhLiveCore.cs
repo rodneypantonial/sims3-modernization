@@ -6,27 +6,27 @@ namespace Ts3Fixes
     // Pure rules (offline self-test tools/selftest/rhlive). Game code: CloudedRabbitHoleLive.cs.
     public static class CloudedRhLiveCore
     {
-        // mark row: the row carries the career map (else it may host any career: fail closed)
+        // row flags word (docs/370 sec. 55): 0-8 native / keeps / proxy / kinds, 9-22 the role window (only on kPxRoleGiver rows),
+        // 23 CL_PAGED, 24-31 venue type. The career map therefore lives only on rows WITHOUT kPxRoleGiver, in the window's bits:
+        // bit 9 = the row carries the map, bits 10..22 = one bit per career hash. A role-giver row carries no map and hosts every
+        // career (fail closed: the lot pages in as before the map). A false hit only pages a lot in early.
         public const uint kPxRhMap = 512;
-        // career map = which careers / schools the lot's rabbit holes host, one bit per career hash: bits 24..31 always, bits 10..23
-        // too when the row has no role window (CloudedReaderProxyCore keeps the window there). A false hit only pages a lot in early.
-        const uint kNarrow = 0xFF000000u, kWide = 0x00FFFC00u;
+        public const uint kMapMask = 0x007FFC00u;   // bits 10..22
+        const uint kMapBits = 13;
 
-        public static uint CareerBit(ulong careerGuid, bool wide)
+        public static uint CareerBit(ulong careerGuid)
         {
             uint h = unchecked((uint)(careerGuid ^ (careerGuid >> 32)) * 2654435761u);
-            uint b = (h >> 8) % (wide ? 22u : 8u);
-            return b < 8 ? 1u << (int)(24 + b) : 1u << (int)(10 + b - 8);
+            return 1u << (int)(10 + (h >> 8) % kMapBits);
         }
 
-        public static uint MapMask(bool wide) { return wide ? kNarrow | kWide : kNarrow; }
+        public static bool HasMap(uint flags) { return (flags & CloudedReaderProxyCore.kPxRoleGiver) == 0 && (flags & kPxRhMap) != 0; }
 
         // may this row's lot host the career (job or school) with this guid?
         public static bool MayHost(uint flags, ulong careerGuid)
         {
-            if ((flags & kPxRhMap) == 0) return true;
-            bool wide = (flags & CloudedReaderProxyCore.kPxRoleGiver) == 0;
-            return (flags & CareerBit(careerGuid, wide)) != 0;
+            if (!HasMap(flags)) return true;
+            return (flags & CareerBit(careerGuid)) != 0;
         }
 
         // scope of the Sim holding a job: household, selected Sim or unknown scope = household (equal to vanilla)

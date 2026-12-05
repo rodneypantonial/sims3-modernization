@@ -47,14 +47,15 @@ const core = readFileSync(join(SRC, 'CloudedRhLiveCore.cs'), 'utf8');
 const mutants: [string, string, string][] = [
   ['household not always due', 'if (scope != kUnseen) return true;', 'if (scope == kHousehold) return true;'],
   ['unknown schedule not due', 'if (!scheduleKnown) return true;', 'if (!scheduleKnown) return false;'],
-  ['old row hosts nothing', 'if ((flags & kPxRhMap) == 0) return true;', 'if ((flags & kPxRhMap) == 0) return false;'],
+  ['old row hosts nothing', 'if (!HasMap(flags)) return true;', 'if (!HasMap(flags)) return false;'],
+  ['role row read as map', 'return (flags & CloudedReaderProxyCore.kPxRoleGiver) == 0 && (flags & kPxRhMap) != 0;', 'return (flags & kPxRhMap) != 0;'],
   ['no commute lead', 'public const double kCommuteLeadMinutes = 180;', 'public const double kCommuteLeadMinutes = 0;'],
   ['day off ignored', 'if (!workDay && leadStart >= 0 && !overnightTail) return false;', 'if (false) return false;'],
   ['overnight tail dropped', 'bool overnightTail = startHour + dayLengthHours > 24 && ', 'bool overnightTail = false && '],
   ['household re-cloud allowed', 'if (householdBound > 0) return', 'if (householdBound > 99) return'],
   ['Sim inside re-cloud allowed', 'if (simsInside > 0) return', 'if (simsInside > 99) return'],
   ['unknown re-cloud allowed', 'if (!known) return "rabbit hole facts unknown";', 'if (false) return null;'],
-  ['narrow map in window bits', 'uint b = (h >> 8) % (wide ? 22u : 8u);', 'uint b = (h >> 8) % 22u;'],
+  ['map over CL_PAGED', 'const uint kMapBits = 13;', 'const uint kMapBits = 14;'],
 ];
 let killed = 0;
 for (const [name, from, to] of mutants) {
