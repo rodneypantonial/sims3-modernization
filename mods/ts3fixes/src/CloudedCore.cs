@@ -180,7 +180,7 @@ namespace Ts3Fixes
         // apartment (B2 CloudedTomb replays them at page-in); festivals (kCloudedFestivals) = the SeasonalLotMarker pin (page-in
         // replays UpdateSeason; a festival lot pages in ahead of its festival, CloudedSpecial.cs).
         // kSpTombKeys (kCloudedTombKeys, §59.4): an adventure-key object no longer holds its tomb lot; the row gets kExtAdvKeys
-        public const int kSpTombs = 1, kSpFestivals = 2, kSpDive = 4, kSpBeach = 8, kSpTombKeys = 16;
+        public const int kSpTombs = 1, kSpFestivals = 2, kSpDive = 4, kSpBeach = 8, kSpTombKeys = 16, kSpTreasure = 32;
         public static int SpecialLift;
         public static bool SpecialLifted(string key)
         {
@@ -202,7 +202,8 @@ namespace Ts3Fixes
             if (namedWarp) return "named warp";
             if (!tombLot || (SpecialLift & kSpTombs) == 0) return null;
             if (adventureKey && (SpecialLift & kSpTombKeys) == 0) return "adventure key";
-            return treasure ? "tomb treasure roll" : null;
+            // kSpTreasure (Rodney 2026-12-05: random-equal accepted): the page-in reruns EA's TravelComplete resets (CbTreasureReplay)
+            return treasure && (SpecialLift & kSpTreasure) == 0 ? "tomb treasure roll" : null;
         }
         // §59 live rule for a born lot (lift = the switches now): festival lots page in at once (their venue type, name and
         // season come from the marker; EA has no festival schedule); dive and beach lots page in at once unless their switch

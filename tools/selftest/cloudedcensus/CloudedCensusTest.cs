@@ -71,6 +71,9 @@ static class CloudedCensusTest
             CloudedCore.SpecialLift = CloudedCore.kSpTombs | CloudedCore.kSpTombKeys;
             Check(CloudedCore.SpecialHold(true, true, false, false) == null && CloudedCore.SpecialHold(true, true, true, false) == "tomb treasure roll", "§59.4 tomb keys on: adventure key served, treasure roll still holds");
             Check(CloudedCore.SpecialHold(true, true, false, true) == "named warp", "§59.4 tomb keys on: named warp still holds");
+            CloudedCore.SpecialLift = CloudedCore.kSpTombs | CloudedCore.kSpTombKeys | CloudedCore.kSpTreasure;
+            Check(CloudedCore.SpecialHold(true, true, true, false) == null && CloudedCore.SpecialHold(true, false, true, true) == "named warp", "§59.7 treasure lift: treasure tomb born, named warp still holds");
+            CloudedCore.SpecialLift = CloudedCore.kSpTombs | CloudedCore.kSpTombKeys;
             Check(CloudedCore.AdvKeysDue(CloudedCore.kExtAdvKeys | CloudedWorldTypes.kRowPick) && !CloudedCore.AdvKeysDue(CloudedWorldTypes.Row(true, true, CloudedWorldTypes.kRowCostMax, true) | CloudedHouseboatsCore.kUnitMask) && !CloudedCore.AdvKeysDue(~0u), "§59.4 adv-key ext bit due; other ext bits and no row not");
             Check(CloudedWorldTypes.RowCost(CloudedWorldTypes.Row(false, true, CloudedWorldTypes.kRowCostMax, false) | CloudedCore.kExtAdvKeys) == CloudedWorldTypes.kRowCostMax, "§59.4 adv-key bit leaves the lever 3c cost");
             Check(CloudedCore.AdvKeyStorable("Tomb Room 1") && CloudedCore.AdvKeyStorable(new string('a', CloudedCore.kAdvKeyLen - 1)) && !CloudedCore.AdvKeyStorable(new string('a', CloudedCore.kAdvKeyLen))

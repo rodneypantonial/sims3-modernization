@@ -4366,3 +4366,15 @@ holding the holder and push the active Sim's Play / Ride (a player click), `use-
 EA's `TrySpawnWeatherStone` and fails when the stone stands beside a lot still out. Repros `clouded-holders-{bp,ol,ap,egypt}`;
 queue `clouded-holdersr2-1205` now has 4 jobs (Egypt: two new games from BP, trip 1 marks, trip 2 is born). Offline matrix 790 of 937.
 Not run.
+
+## 59.7 Tomb treasure rolls lifted (2026-12-05, integ-1205b, built, not run)
+
+Rodney 2026-12-05: random-equal treasure rolls are accepted (same call as B1 / the vacation spawners, §63). New sub-switch
+`kCloudedTombTreasure` (default off, needs `kCloudedTombs`, `CloudedCore.kSpTreasure` = 32): `SpecialHold` no longer returns
+`tomb treasure roll`, so a tomb lot with chests, treasure components or spawn points may be born. `CbTreasureReplay` (in
+`CbSpecialReplay`): a born tomb lot paged in after this world's `GameStates.TravelComplete` (own subscription, reset per world)
+runs EA's TravelComplete bodies on that lot's objects: `TreasureChest.ResetTreasureChestSettings`, `TreasureComponent.ResetTreasure`
+(`OnTravelToWorld`'s body), `TreasureSpawnPoint.SpawnTreasure` + `SetupEventListening` inside a fresh relic weight cache (as EA's
+static `OnTravelComplete`). Paged in before TravelComplete: the objects' startup subscribed them and EA rolls them itself. Log:
+`cloudedborn: tomb treasure replay lot=.. chests=N treasure=N spawn=N`. Rolls are EA's own draws, not vanilla's sequence
+(random-equal) [inferred, I-660-91]. Selftest cloudedcensus +2 checks, mutation `§59.7 treasure lift ignored`.

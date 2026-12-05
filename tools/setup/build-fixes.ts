@@ -315,6 +315,7 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kCloudedRabbitHoleHousehold value="False" />
     <kCloudedTombs value="False" />
     <kCloudedTombKeys value="False" />
+    <kCloudedTombTreasure value="False" />
     <kCloudedFestivals value="False" />
     <kCloudedDiveSites value="False" />
     <kCloudedBeaches value="False" />

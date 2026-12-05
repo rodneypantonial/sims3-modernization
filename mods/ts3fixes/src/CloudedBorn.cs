@@ -198,7 +198,7 @@ namespace Ts3Fixes
 
         static void CbWorldLoaded(object sender, EventArgs e)
         {
-            sCbChecked = false; sCbMarkedWorld = null;
+            sCbChecked = false; sCbMarkedWorld = null; SpTravelHook();
             RcWorldLoaded();   // re-cloud (CloudedRecloud.cs): this world's state starts empty
             if (!CbLive()) return;
             sCbEpoch++; sCbBornT0 = -1; sCbHold = false; sCbFreezeChecks = false; sCbBank = 0; sCbBackoff.Clear(); sCbFails.Clear(); sCbSettle.Clear(); sCbMust.Clear(); sCbSeenSit.Clear(); sCbChecks.Clear(); sCbKept.Clear(); sCbHidden.Clear(); sCbArch.Clear(); sCbHhBorn.Clear(); sCbWbdOurs.Clear(); sCbWbdForeign.Clear(); sCbNextScan = 0; UdReset(); CbChestReset(); ScReset();

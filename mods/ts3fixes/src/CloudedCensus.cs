@@ -274,7 +274,7 @@ namespace Ts3Fixes
         static int sCldHooksCtx = -1;
         static void CldHooksReset(bool wb, bool spawner)
         {
-            int ctx = (wb ? 1 : 0) | (spawner ? 2 : 0) | (CloudedCore.OwnablesLift ? 4 : 0) | CloudedCore.SpecialLift << 3 | (CloudedCore.UrnLift ? 1 << 8 : 0) | (CloudedCore.FutureReplaysLift ? 1 << 9 : 0);
+            int ctx = (wb ? 1 : 0) | (spawner ? 2 : 0) | (CloudedCore.OwnablesLift ? 4 : 0) | CloudedCore.SpecialLift << 3 | (CloudedCore.UrnLift ? 1 << 9 : 0) | (CloudedCore.FutureReplaysLift ? 1 << 10 : 0);   // SpecialLift takes bits 3-8
             if (ctx != sCldHooksCtx) { sCldHooks.Clear(); sCldHooksApt.Clear(); sCldHooksOff.Clear(); sCldHooksAptOff.Clear(); sCldHooksCtx = ctx; }
         }
 

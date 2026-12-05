@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Reflection;
+using Sims3.Gameplay;
 using Sims3.Gameplay.Abstracts;
 using Sims3.Gameplay.ActiveCareer.ActiveCareers;
 using Sims3.Gameplay.CAS;
@@ -9,6 +10,7 @@ using Sims3.Gameplay.ObjectComponents;
 using Sims3.Gameplay.Objects;
 using Sims3.Gameplay.Objects.Miscellaneous;
 using Sims3.Gameplay.Objects.TombObjects;
+using Sims3.Gameplay.Skills;
 using Sims3.Gameplay.Utilities;
 using Sims3.SimIFace;
 
@@ -27,7 +29,8 @@ namespace Ts3Fixes
             if (!ShortcutOn("cloudedborn")) return 0;
             return (Instantiator.kCloudedTombs ? CloudedCore.kSpTombs : 0) | (Instantiator.kCloudedFestivals ? CloudedCore.kSpFestivals : 0)
                 | (Instantiator.kCloudedDiveSites ? CloudedCore.kSpDive : 0) | (Instantiator.kCloudedBeaches ? CloudedCore.kSpBeach : 0)
-                | (Instantiator.kCloudedTombs && Instantiator.kCloudedTombKeys ? CloudedCore.kSpTombKeys : 0);
+                | (Instantiator.kCloudedTombs && Instantiator.kCloudedTombKeys ? CloudedCore.kSpTombKeys : 0)
+                | (Instantiator.kCloudedTombs && Instantiator.kCloudedTombTreasure ? CloudedCore.kSpTreasure : 0);
         }
 
         static readonly FieldInfo sSpCaveLink = typeof(UnderwaterCave).GetField("mLinkedDestinationName", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public);
@@ -77,7 +80,7 @@ namespace Ts3Fixes
             {
                 sSpRollLogged[lot.LotId] = true;
                 CbDiag("cloudedborn: tomb treasure roll pin lot=0x" + lot.LotId.ToString("X16") + " object=" + g.GetType().Name
-                    + " reason=TravelComplete resets roll random numbers; a page-in roll is random-equal only (kept pinned pending Rodney's call)");
+                    + " reason=TravelComplete resets roll random numbers; a page-in roll is random-equal only (kept pinned: kCloudedTombTreasure off)");
             }
             return hold;
         }
@@ -144,6 +147,43 @@ namespace Ts3Fixes
             foreach (SeasonalLotMarker m in lot.GetObjects<SeasonalLotMarker>()) if (m != null) m.UpdateSeason(false);
             step = "adventure keys";
             CbAdvKeysReplay(lot);
+            step = "tomb treasure";
+            CbTreasureReplay(lot);
+        }
+
+        // ---- docs/370 §59.7 tomb treasure rolls (kCloudedTombTreasure, random-equal, Rodney 2026-12-05) ------------------------------
+        // EA rolls a tomb's chests, treasure components and spawn points on GameStates.TravelComplete (TreasureChest
+        // .ResetTreasureChestSettings, TreasureComponent.OnTravelToWorld -> ResetTreasure, TreasureSpawnPoint.OnTravelComplete). A born
+        // lot paged in after this world's TravelComplete missed them: the page-in runs the same bodies on this lot's objects (EA's own
+        // draws, not vanilla's sequence). Paged in before it: the objects' startup subscribed them and EA rolls them itself.
+        static bool sSpTravelDone;
+        static void SpTravelHook()
+        {
+            sSpTravelDone = false;
+            try { GameStates.TravelComplete -= SpOnTravelComplete; GameStates.TravelComplete += SpOnTravelComplete; } catch (Exception) { }
+        }
+        static void SpOnTravelComplete() { sSpTravelDone = true; }
+        // EA's private instance method by name (no arguments); false = not found (logged once) or it threw
+        static bool SpCall(object o, Type t, string name)
+        {
+            MethodInfo m = t.GetMethod(name, BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public, null, Type.EmptyTypes, null);
+            if (m == null) { CbDiag("cloudedborn: tomb treasure replay missing " + t.Name + "." + name); return false; }
+            try { m.Invoke(o, null); return true; } catch (Exception e) { CbDiag("cloudedborn: tomb treasure replay threw " + t.Name + "." + name + ": " + e.GetType().Name); return false; }
+        }
+        static void CbTreasureReplay(Lot lot)
+        {
+            if (!sSpTravelDone || (CloudedCore.SpecialLift & CloudedCore.kSpTreasure) == 0) return;
+            int chests = 0, comps = 0, points = 0;
+            foreach (TreasureChest c in lot.GetObjects<TreasureChest>()) if (c != null && SpCall(c, typeof(TreasureChest), "ResetTreasureChestSettings")) chests++;
+            foreach (GameObject g in lot.GetObjects<GameObject>()) if (g != null && g.TreasureComponent != null) { g.TreasureComponent.ResetTreasure(); comps++; }
+            TreasureSpawnPoint[] sp = lot.GetObjects<TreasureSpawnPoint>();
+            if (sp.Length > 0)
+            {
+                RelicStatTracking.sCollectableRelicWeightCache = new Dictionary<CollectableRelicGuid, float>();   // as EA's OnTravelComplete
+                try { foreach (TreasureSpawnPoint p in sp) if (p != null) { p.SpawnTreasure(); SpCall(p, typeof(TreasureSpawnPoint), "SetupEventListening"); points++; } }
+                finally { RelicStatTracking.sCollectableRelicWeightCache.Clear(); RelicStatTracking.sCollectableRelicWeightCache = null; }
+            }
+            if (chests + comps + points > 0) CbDiag("cloudedborn: tomb treasure replay lot=0x" + lot.LotId.ToString("X16") + " chests=" + chests + " treasure=" + comps + " spawn=" + points);
         }
 
         // ---- docs/370 §59.4 adventure keys -------------------------------------------------------------------------------------
