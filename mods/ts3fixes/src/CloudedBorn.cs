@@ -276,6 +276,7 @@ namespace Ts3Fixes
             CloudedCore.SpecialLift = CbSpecialLift();   // docs/370 sec. 70: tombs / festivals / dive sites / beaches (CloudedSpecial.cs)
             CbSpecialMarkStart();
             CloudedCore.FutureReplaysLift = CbFutureReplaysOn();   // docs/370 §63
+            CloudedCore.GenericLift = GnOn(); GnSnapReset();   // docs/376 GC-2 (CloudedGeneric.cs)
             CloudedCore.SmallReplaysLift = ShortcutOn("cloudedborn") && Instantiator.kCloudedSmallReplays;   // docs/370 §63
             CloudedCore.TimePortalLift = TpOn();   // docs/370 §77 (CloudedTimePortal.cs)
             if (CloudedCore.OwnablesLift) CldVehPicksFill(sims);

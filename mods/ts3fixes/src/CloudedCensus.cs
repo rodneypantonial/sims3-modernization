@@ -274,7 +274,7 @@ namespace Ts3Fixes
         static int sCldHooksCtx = -1;
         static void CldHooksReset(bool wb, bool spawner)
         {
-            int ctx = (wb ? 1 : 0) | (spawner ? 2 : 0) | (CloudedCore.OwnablesLift ? 4 : 0) | CloudedCore.SpecialLift << 3 | (CloudedCore.UrnLift ? 1 << 9 : 0) | (CloudedCore.FutureReplaysLift ? 1 << 10 : 0);   // SpecialLift takes bits 3-8
+            int ctx = (wb ? 1 : 0) | (spawner ? 2 : 0) | (CloudedCore.OwnablesLift ? 4 : 0) | CloudedCore.SpecialLift << 3 | (CloudedCore.UrnLift ? 1 << 9 : 0) | (CloudedCore.FutureReplaysLift ? 1 << 10 : 0) | (CloudedCore.GenericLift ? 1 << 11 : 0);   // SpecialLift takes bits 3-8
             if (ctx != sCldHooksCtx) { sCldHooks.Clear(); sCldHooksApt.Clear(); sCldHooksOff.Clear(); sCldHooksAptOff.Clear(); sCldHooksCtx = ctx; }
         }
 
@@ -288,13 +288,19 @@ namespace Ts3Fixes
             CloudedCore.HookResult h = CldHooksOf(g.GetType(), aptUnit, g.LotCurrent == null || g.LotCurrent.IsCommunityLot);   // §48: role givers pin community lots only
             key = h.Pins ? h.Key : null;
             Type t = g.GetType();
+            // docs/376 GC-2: under the lift a class outside the catalogue is judged by its behaviour (class list not compared)
+            bool generic = CloudedCore.GenericLift && GnForeign(t);
             if (!aptUnit && !sCldHookLogged.ContainsKey(t))
             {
                 sCldHookLogged[t] = true;
                 DiagLine(CloudedCore.HookLine(t.FullName, h));
-                if ((old != null) != h.Pins) DiagLine("cloudedhooks: disagree type=" + t.FullName + " classlist=" + (oldKey ?? "none") + " hooks=" + (h.Pins ? h.Key : "none"));
+                if ((old != null) != h.Pins && !(generic && oldKey != null && oldKey.StartsWith("unknown scope"))) DiagLine("cloudedhooks: disagree type=" + t.FullName + " classlist=" + (oldKey ?? "none") + " hooks=" + (h.Pins ? h.Key : "none"));
             }
-            return h.Pins ? "hook " + h.Hook + " " + h.Key : null;
+            if (h.Pins || !generic) return h.Pins ? "hook " + h.Hook + " " + h.Key : null;
+            CloudedCore.Behaviour b = GnJudge(g, g.LotCurrent, false);
+            if (!b.Pins) return null;
+            key = "generic " + CloudedCore.BucketName(b.Bucket);
+            return "generic " + b.Why;
         }
 
         // the pin an object puts on its lot (null = none); key = short name for counts (class name, or the pin kind)

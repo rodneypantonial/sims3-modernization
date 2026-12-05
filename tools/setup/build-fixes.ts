@@ -294,6 +294,7 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kCloudedRecloud value="False" />
     <kCloudedRecloudUnits value="False" />
     <kCloudedFutureReplays value="False" />
+    <kCloudedGenericClass value="False" />
     <kCloudedHorseJump value="False" />
     <kCloudedSpawners value="False" />
     <kCloudedWeatherStone value="False" />
@@ -301,6 +302,7 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kCloudedSmallReplays value="False" />
     <kCloudedTimePortal value="False" />
     <kCloudedSpawnerCatchUp value="False" />
+    <kCloudedAlarmPark value="False" />
     <kCloudedDesimStub value="False" />
     <kCloudedHouseboats value="False" />
     <kCloudedOwnables value="False" />

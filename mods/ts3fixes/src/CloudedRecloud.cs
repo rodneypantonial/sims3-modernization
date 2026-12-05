@@ -465,7 +465,8 @@ namespace Ts3Fixes
                 if (g is Sim) return at + "a Sim";
                 if (g is RabbitHole) return "pinned: rabbit hole";
                 if (g is IUrnstone && !CiOn()) return "pinned: urnstone";   // docs/370 §65.7: kCloudedStableIds holds the description (CiUrnsOf)
-                if (Array.IndexOf(kRcGameplay, g.GetType().Assembly.GetName().Name) < 0) return at + "class of unknown scope (" + g.GetType().FullName + ")";
+                bool generic = Array.IndexOf(kRcGameplay, g.GetType().Assembly.GetName().Name) < 0;
+                if (generic && !GnOn()) return at + "class of unknown scope (" + g.GetType().FullName + ")";
                 if (g.HasBeenDestroyed) return at + "already destroyed";
                 if (g.LotCurrent != lot) return at + "its current lot is another lot";
                 if (g.InUse) return at + "in use";
@@ -476,6 +477,7 @@ namespace Ts3Fixes
                     if (++hops > 32) return at + "parent chain too long (unknown scope)";
                 }
                 if (g.ItemComp != null && g.ItemComp.InventoryParent != null && g.ItemComp.InventoryParent.Owner is Sim) return at + "in a Sim's inventory";
+                if (generic) { CloudedCore.Behaviour b = GnJudge(g, lot, true); if (b.Pins) return at + "generic " + b.Why; }   // docs/376 GC-2
             }
             return null; // objects outside the vector are kept live by the page set, never a reason to refuse
         }
@@ -664,7 +666,8 @@ namespace Ts3Fixes
             Dictionary<Type, List<FieldInfo>> memo = sRcParamMemo;
             int paths = 0;
             List<Assembly> asms = new List<Assembly>();
-            foreach (Assembly a in AppDomain.CurrentDomain.GetAssemblies()) if (Array.IndexOf(kRcGameplay, a.GetName().Name) >= 0) asms.Add(a);
+            bool all = GnOn();   // docs/376 M4: every loaded assembly names its statics on the page
+            foreach (Assembly a in AppDomain.CurrentDomain.GetAssemblies()) if (all ? GnScannable(a) : Array.IndexOf(kRcGameplay, a.GetName().Name) >= 0) asms.Add(a);
             // only fields that can hold a shared object are read (no stray type init)
             List<FieldInfo> fields = sRcScan.Get(asms.ToArray(), delegate(FieldInfo f) { return RcStaticType(f.FieldType) || RcParamFields(f.FieldType, memo).Count > 0; });
             foreach (FieldInfo f in fields)

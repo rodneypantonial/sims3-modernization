@@ -165,6 +165,14 @@ if (!cuRun.includes('if (owner == null || owner is Sim) continue;') || !cuRun.in
 const iRm = cuRun.indexOf('if (a.PeriodH <= 0) mgr.RemoveAlarm((AlarmHandle)a.Key);'), iCb = cuRun.indexOf('try { cb(); }');
 if (iRm < 0 || iCb < 0 || iRm > iCb) { console.log('FAIL CxRun: a one-shot is removed before its callback'); process.exit(1); }
 if (!/static bool CxOn\(\) \{ return Instantiator\.kCloudedCatchUp && ShortcutOn\("cloudedcatchup"\) && ShortcutOn\("cloudedborn"\); \}/.test(cu) || !cu.includes('if (lot != null && CxOn())')) { console.log('FAIL CloudedCatchUp: gated by kCloudedCatchUp + cloudedborn'); process.exit(1); }
+// docs/376 GC-9: the alarm park is gated by its own switch under catch-up, and the catch-up snapshot marks lot-local alarms once
+const ap = readFileSync(join(ROOT, 'mods', 'ts3fixes', 'src', 'CloudedAlarmPark.cs'), 'utf8');
+if (!/internal static bool ApOn\(\) \{ return Instantiator\.kCloudedAlarmPark && CxOn\(\); \}/.test(ap) || !cu.includes('bool once = name == null && ApOnce(cb, owner, lot);') || !cu.includes('a.Once = once;')) { console.log('FAIL CloudedAlarmPark: gate or catch-up wiring'); process.exit(1); }
+const gn = readFileSync(join(ROOT, 'mods', 'ts3fixes', 'src', 'CloudedGeneric.cs'), 'utf8');
+{ const iC = gn.indexOf('int ci = GnClassInit(f.DeclaringType);'), iV = gn.indexOf('try { v = f.GetValue(null); }');
+  if (iC < 0 || iV < 0 || iC > iV || !gn.includes('if (ci == 0) continue;') || !gn.includes('if (sGnStaticFail != null) return sGnStaticFail;')) { console.log('FAIL CloudedGeneric: static read must check class init first (never run a mod static constructor)'); process.exit(1); } }
+if (!gn.includes('if (ApTargetLocal(cb.Target, g, lot) && (!f.ParkOn || ApReach(cb) == null)) f.AlarmsLocal++;')) { console.log('FAIL CloudedGeneric: alarm facts not on the GC-9 verdict'); process.exit(1); }
+if (!ap.includes('if (g == null || g is Sim) return false;')) { console.log('FAIL CloudedAlarmPark: a Sim target must never park'); process.exit(1); }
 for (const k of ['"Plant.EvaluatePlantGrowth"', '"HarvestPlant.DeleteHarvestablesEnd"', '"PreparedFood.ForceSpoil"']) if (!cu.includes(k)) { console.log('FAIL CloudedCatchUp allow list lacks ' + k); process.exit(1); }
 console.log('catch-up gated, household / unknown skip, one-shot order ok');
 
@@ -220,6 +228,13 @@ const mutants: [string, string, string][] = [
   ['S3 travel save waits', 'return !travel && pending > 0', 'return pending > 0'],
   ['S3 replay forced twice', 'return lotInWorld && !replayed;', 'return lotInWorld;'],
   ['catch-up day alarm phase from its set time', 'if (periodH > 0 && periodH % 24.0 == 0)', 'if (false)'],
+  ['class init flag ignored', "if ((rd(vt + 0x18) & 2) == 0) return 0;", ''],
+  ['class init no-vtable read as ran', 'return any ? 1 : 0;', 'return 1;'],
+  ['GC-9 park ignored', '!f.ParkOn, f.ParkOn ? "park"', 'true, f.ParkOn ? "park"'],
+  ['GC-9 once fires every period', 'if (due.Once) while (due.Next <= dtH) due.Next += due.PeriodH;', ''],
+  ['GC-9 once chain replayed', 'if (a.Once) continue;', ''],
+  ['GC-9 static store local', 'if (op == "stsfld")', 'if (op == "never")'],
+  ['GC-9 walk cap ignored', 'if (depth + 1 > maxDepth || seen.Count >= maxMethods)', 'if (false)'],
   ['catch-up added alarm counts from now', 'a.Off = tau; a.Next = CatchUpFirst(a.LeftH, a.PeriodH, tau, dtH);', 'a.Off = dtH; a.Next = CatchUpFirst(a.LeftH, a.PeriodH, dtH, dtH);'],
   ['catch-up cap ignored', 'if (fires >= cap) { capped = true; break; }', ''],
   ['§59 tombs lifted without the bit', 'return (SpecialLift & kSpTombs) != 0;', 'return true;'],
