@@ -71,7 +71,7 @@ Registered in docs/data/builds.json, staged in game-copy, `builds.ts check` OK f
   [Clouded] Born=0 Verbose=0 RecordSkip=0 KeepScriptState=0); every job sets Born=1 ReserveIds=1 KeepScriptState=1.
 
 ## Selftests
-**Not finished (agent stopped at its token budget):** `build.cmd` linked the asi and was still running the native selftest;
+Native: `build.cmd out-c1205b` **selftest ok** (asi sha unchanged, 20773a3d6bf8). **Not finished (agent stopped at its token budget):**
 `node tools/selftest-all.ts` was still running (all PASS so far, incl. autonomy-tier2). Rerun both before arming:
 `native	s3nativeuild.cmd out-c1205b` (selftest at the end) and `node tools/selftest-all.ts` in the worktree. Finished during the
 round: ts3fixes builds after every merge, cloudedcensus selftest (69/69 mutations), clouded-world-scan + holders-matrix self-checks.
