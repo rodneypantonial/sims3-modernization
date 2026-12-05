@@ -273,6 +273,7 @@ static class CloudedCensusTest
         Check(CloudedCore.BehaviourLine("A.B", "Mod", B(f)) == "cloudedgeneric: type=A.B asm=Mod bucket=TIMED-KNOWN pin=catch-up off (1)", "behaviour line shape");
         Check(CloudedCore.LotLocalEvent("OnHandToolMovementCallback") && CloudedCore.LotLocalEvent("sOnObjectPlacedInLotEventHandler"), "lot-local events");
         Check(!CloudedCore.LotLocalEvent("sOnWorldLoadFinishedEventHandler") && !CloudedCore.LotLocalEvent("OnRoutingEventCallback") && !CloudedCore.LotLocalEvent(null), "world-wide events are not lot-local");
+        Check(!CloudedCore.LotLocalEvent("sOnObjectLotUpdateEventHandler") && !CloudedCore.LotLocalEvent("sOnLotTypeChangedEventHandler") && !CloudedCore.LotLocalEvent("sOnLotBoundsChangedEventHandler"), "I-670-12: unfiltered lot events pin");
     }
 
     static void Main()

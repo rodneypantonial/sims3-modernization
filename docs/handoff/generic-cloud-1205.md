@@ -48,3 +48,15 @@ Rule: docs/376 §11 "clouded = away" (merged to master d068b8f1e). Ledger §670.
 ## Risks
 - Under the lift the class-name cross-check no longer covers foreign classes; the only guard is BehaviourOf + fail-closed.
 - B1 per object is live, B2 is a per-mark snapshot: an alarm targeting g added between mark start and g's lot is missed [I].
+
+## Done (GC-2 + GC-3, 12-05)
+- `kCloudedGenericClass` (default off) + `CloudedGeneric.cs` + the sites (docs/376 §11.6). No new counters (log lines only), so no
+  registry slots taken. Lot-local list trimmed (I-670-12, docs/51 §670 cont.).
+- Build `ts3fixes.generic-cloud-1205` (`game-copy/ts3fixes.package.generic-cloud-1205`, `build-fixes.ts --name
+  ts3fixes-generic-cloud-1205 --on` the c1205b2 clouded set + kCloudedGenericClass); native and agent unchanged (c1205b).
+- Store census repros dv/mv/lp/st/mh copied from master into this branch's repros.json (identical entries: take master's at merge).
+- Queue `tools/harness/queues/generic-cloud-1205.json` (7 jobs, dry-run clean, NOT armed). Arm after `clouded-integ-1205b`.
+- Master merge into this branch aborted: 11 conflicts (branch carries the unmerged clouded-integ chain); merger's job.
+
+## Next
+GC-9 (alarm end or park): until then every TIMED-LOCAL / TIMED-OUT store object pins (expected in the queue's lines).

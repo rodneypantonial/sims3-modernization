@@ -312,8 +312,8 @@ Until GC-9 is built, the GC-2 build pins every TIMED object whose alarm is not o
 | lane | content | depends | model | estimate | state |
 |---|---|---|---|---|---|
 | GC-1 | `CloudedCore.BehaviourOf` pure classifier + selftest | - | Opus | 45-60 min | built 12-05 (`gaps/generic-cloud-1205`, selftest only, no switch yet) |
-| GC-2 | live fact collector (B1-B9 maps per mark), `kCloudedGenericClass` (default off) replaces the allowlist sites of §1 | GC-1 | Sonnet | 1-1.5 h | next: docs/handoff/generic-cloud-1205.md |
-| GC-3 | M3 lot-local world-event list + M4 statics over every assembly | GC-2 | Sonnet | 30 min | next (M3 list built in GC-1) |
+| GC-2 | live fact collector (B1-B9 maps per mark), `kCloudedGenericClass` (default off) replaces the allowlist sites of §1 | GC-1 | Sonnet | 1-1.5 h | built 12-05 (`gaps/generic-cloud-1205`, `CloudedGeneric.cs`, build `ts3fixes.generic-cloud-1205`; queue `generic-cloud-1205` not armed) |
+| GC-3 | M3 lot-local world-event list + M4 statics over every assembly | GC-2 | Sonnet | 30 min | built 12-05 with GC-2: M3 list trimmed (I-670-12: ObjectLotUpdate, LotBounds, LotType pin), M4 static refs over every loaded assembly (re-cloud only) |
 | GC-4 | dropped (M2): readers get not-there | - | - | - | - |
 | GC-5 | dropped (M1): replaced by GC-9 | - | - | - | - |
 | GC-6 | M6 offline behaviour scan for S3SA into `clouded-world-scan.ts` | - | Sonnet | 45 min | open |
@@ -325,3 +325,19 @@ Until GC-9 is built, the GC-2 build pins every TIMED object whose alarm is not o
 | GC-12 | NPC car cleanup: NPC on a clouded lot's car gets EA's spawned car; NPC + car removed once off screen (de-sim stub check) | de-sim stub | Sonnet | 1 h | new |
 
 Game runs apart: GC-8 short queue ~3 jobs x 25-40 min; the full 11-world census after GC-9 and GC-10.
+
+### 11.6 GC-2/GC-3 as built (12-05)
+
+Switch `kCloudedGenericClass` (Instantiator, default off; `GnOn()` = `cloudedborn` shortcut and the switch) sets
+`CloudedCore.GenericLift` at each mark. Sites: `CldHookPin` (mark and keep lots) judges every object whose class chain leaves
+the catalogue with `GnJudge` once the hook classifier has no pin of its own (the class-list "unknown scope" disagree line is
+skipped there); `RcObjectsRefusal` judges foreign objects with `Recloud=true` after the usual busy/held checks;
+`RcBuildStatics` scans every loaded assembly (framework assemblies and ones whose types do not load are skipped). `CbKeepKind`
+is unchanged (kept objects stay catalogue only). Facts (`CloudedGeneric.cs`): Sims in `ActorsUsingMe` / `ReferenceList` /
+`RoutingReferenceList`, parent chain and inventory owner (`HouseholdExempt`: household, selected or unknown scope = HOUSEHOLD,
+else BUSY); one walk per sim tick and per mark of every alarm manager (world + lots: ObjectRef and callback target, components
+mapped to their owner), EventTracker listeners (key id, target, delegate target), World static delegates (minus the M3 list);
+instance task fields of non-catalogue levels; static refs (re-cloud). Any reflection failure = UNREADABLE (pin). Log:
+`cloudedgeneric: type=<T> asm=<A> bucket=<B>[ pin=<why>] obj=0x<id>[ recloud]`, the first object per type and up to 200 pinned
+objects per mark. No counters (log lines only). Risks: reading a mod type's statics can run its static constructor (re-cloud
+only); an alarm added between the snapshot and a later lot of the same tick is missed [inferred].

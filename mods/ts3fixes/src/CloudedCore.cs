@@ -826,10 +826,10 @@ namespace Ts3Fixes
 
         // docs/376 M3 (GC-3): World static events that fire only for a loaded lot being edited or objects placed on a loaded lot
         // (build/buy hand tool, footprints, walls, lot edit zones). A subscriber to one of these is no holder while its lot is
-        // out; any other World event (world load/quit, routing, sound, destruction, lot add/remove) pins. [inferred I-670-12:
-        // placed-in-lot subscribers filter to their own lot, e.g. GalleryShopRegister]
-        static readonly string[] kLotLocalEvents = { "sOnObjectPlacedInLotEventHandler", "sOnObjectLotUpdateEventHandler", "sOnLotBoundsChangedEventHandler",
-            "sOnLotTypeChangedEventHandler", "OnPlaceObjectIntoInventoryCallback", "OnLotEditZonesChangedCallback", "OnFootprintChangedCallback",
+        // out; any other World event (world load/quit, routing, sound, destruction, lot add/remove) pins. I-670-12 (docs/51):
+        // every catalogue placed-in-lot subscriber filters to its own ObjectId [verified, 6 store classes]; ObjectLotUpdate (any
+        // object crossing lots/rooms) and LotBounds/LotType (Edit Town, any lot) carry no own-lot filter: they pin.
+        static readonly string[] kLotLocalEvents = { "sOnObjectPlacedInLotEventHandler", "OnPlaceObjectIntoInventoryCallback", "OnLotEditZonesChangedCallback", "OnFootprintChangedCallback",
             "OnWallsChangedCallback", "OnBuildBuyFeedbackCallback", "OnHideAllBuildBuyFeedbackCallback", "OnUndoRedoStateChangeCallback",
             "OnEyedropperPickCallback", "OnLotLevelInfoChangeCallback" };
         public static bool LotLocalEvent(string field) { return field != null && (field.StartsWith("OnHandTool") || Array.IndexOf(kLotLocalEvents, field) >= 0); }
