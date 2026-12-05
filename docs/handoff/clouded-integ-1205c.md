@@ -95,3 +95,10 @@ and manifest-written stays hollow; the save-flush and `bornscript: save page-in 
   after the reload (inventory books in our lot vector, not in EA's), no duplicate shown; via=save compares inventory contents
   instead of inventory-held objects; new page-in duplicate guard (`recloud: FAIL page-in created objects`). Still expected to
   differ: PhoneSmart@L0 on 4 lots (open). Look for `held N/N`, `invdiff`, `grew`.
+
+## c1205c7 (2026-12-06, after the c1205c5 smoke FAIL at step 27 roundtrip; c1205c6 never ran)
+- `ts3fixes.clouded-integ-1205c7`: sha256 6747e2677835, tuning cd73848213df (`--tag clouded-integ-1205c7 --name
+  ts3fixes-c1205c7`, same 41 switches as c1205c6, tuning diff 0) from 92ed4b5fe. docs/370 §84: page-in moves container
+  inventory items back to the global object manager (EA's load state); Sim inventory / Sim-carried objects (PhoneSmart) out of
+  the census by EA's load rule. All 25 jobs repinned (dry-run with preflight: 17 OK, 8 WARN, 0 fail); native/ini/ts3agent and
+  the 0.36.312-c1205c read-back unchanged (kUdKeyMax not raised). Look for `cloudedborn: inv-home lot=... moved=N`, `held 0/0`.
