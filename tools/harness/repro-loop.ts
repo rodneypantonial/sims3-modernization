@@ -266,22 +266,46 @@ export const STOP_LINE = /((?:stopped at \d+ events|loop (?:cap|window end) reac
 // set_speed while the game speed is locked (a dialog is open or the game is saving; ip-p6int-stalelot-ab 2026-10-25 failed on it):
 // log the open dialog, retry every 5 s; fail-fast rule: progress checked every 30 s (still locked = a miss), 2 misses = the step
 // fails with the dialog named. r0 = the first answer; any other answer goes back unchanged.
+// main_menu refused with "close the open dialog first" gets the same retry (ip-clouded-integ 2026-12-05: EA's "Check Out Your
+// Smart Phone!" tutorial on the player profile was open at main_menu; the step's until then polled 600 s without a new request).
 const LOCKED = /game speed is locked/;
+export const MENU_LOCKED = /close the open dialog first/;
 export async function untilUnlocked(call: () => Promise<any>, r0: any,
-  io: { sleep: (ms: number) => Promise<unknown>; now: () => number; log: (l: string) => void; dialog: () => Promise<string> }) {
-  if (r0?.ok || !LOCKED.test(String(r0?.error))) return r0;
+  io: { sleep: (ms: number) => Promise<unknown>; now: () => number; log: (l: string) => void; dialog: () => Promise<string> },
+  re = LOCKED, what = 'set_speed: game speed') {
+  if (r0?.ok || !re.test(String(r0?.error))) return r0;
   const t0 = io.now();
   let r = r0, misses = 0, next = t0 + 30000;
-  io.log(`set_speed: game speed locked, open dialog ${await io.dialog()}; retrying every 5 s (fail after 2 x 30 s)`);
+  io.log(`${what} locked, open dialog ${await io.dialog()}; retrying every 5 s (fail after 2 x 30 s)`);
   for (;;) {
     await io.sleep(5000);
     r = await call();
-    if (r?.ok || !LOCKED.test(String(r?.error))) { io.log(`set_speed: unlocked after ${((io.now() - t0) / 1000).toFixed(0)} s`); return r; }
+    if (r?.ok || !re.test(String(r?.error))) { io.log(`${what} unlocked after ${((io.now() - t0) / 1000).toFixed(0)} s`); return r; }
     if (io.now() < next) continue;
     const d = await io.dialog();
     if (++misses >= 2) return { ...r, error: `${r.error}; still locked after ${((io.now() - t0) / 1000).toFixed(0)} s (2 checks), open dialog ${d}` };
-    io.log(`set_speed: still locked after ${((io.now() - t0) / 1000).toFixed(0)} s (check ${misses} of 2), open dialog ${d}`);
+    io.log(`${what} still locked after ${((io.now() - t0) / 1000).toFixed(0)} s (check ${misses} of 2), open dialog ${d}`);
     next += 30000;
+  }
+}
+
+// load_world / load_save from the menu while EA still leaves the world (sv-clouded-integ 2026-12-05: main_menu's until saw
+// in_world false during LeaveInWorldState; the load request ran before MainMenu.Init, MainMenu then overrode it and the game sat
+// at the menu for 900 s). Polls EA's GameStates.IsWorldShuttingDown + HasPendingState every 2 s until both are false; fails
+// after maxS. An answer that is not a bool (older agent, reflect error) is logged once and the load goes on as before.
+export const settledVal = (r: any): boolean | null => !r?.ok ? null : r.result === false || r.result === 'False' ? false : r.result === true || r.result === 'True' ? true : null;
+export async function untilMenuSettled(ag: (cmd: string, args?: any) => Promise<any>,
+  io: { sleep: (ms: number) => Promise<unknown>; now: () => number; log: (l: string) => void }, maxS = 300): Promise<string | null> {
+  const t0 = io.now();
+  for (let n = 0; ; n++) {
+    const a = await ag('reflect_call', { path: 'Sims3.Gameplay.GameStates.get_IsWorldShuttingDown' });
+    const b = await ag('reflect_call', { path: 'Sims3.Gameplay.GameStates.HasPendingState' });
+    const va = settledVal(a), vb = settledVal(b);
+    if (va === null || vb === null) { io.log(`menu settle: cannot read the game state (${JSON.stringify(va === null ? a : b).slice(0, 160)}); loading as before`); return null; }
+    if (!va && !vb) { if (n) io.log(`menu settle: menu ready after ${((io.now() - t0) / 1000).toFixed(0)} s`); return null; }
+    if (io.now() - t0 >= maxS * 1000) return `FAIL: world still shutting down (${va}) or a state change pending (${vb}) after ${maxS} s; not loading`;
+    if (!n) io.log(`menu settle: world shutting down ${va}, state change pending ${vb}; waiting before the load`);
+    await io.sleep(2000);
   }
 }
 
@@ -349,7 +373,24 @@ if (import.meta.url === `file:///${process.argv[1]?.replace(/\\/g, '/').replace(
     assert.deepEqual([r.ok, t], [false, 60000]); assert.match(r.error, /still locked after 60 s \(2 checks\), open dialog \{"open":true,"dialog":"Save"\}/);
     assert.equal(lines.length, 2); // first notice + check 1
     const other = { ok: false, error: 'no such speed' };
-    assert.equal(await untilUnlocked(async () => ({ ok: true }), other, lio), other); }
+    assert.equal(await untilUnlocked(async () => ({ ok: true }), other, lio), other);
+    // main_menu refused while a dialog is open: retried with MENU_LOCKED until accepted
+    t = 0; n = 0; lines.length = 0;
+    const menuR = { ok: false, error: 'close the open dialog first' };
+    r = await untilUnlocked(async () => ++n >= 2 ? { ok: true, result: { leaving: 'LiveModeState' } } : menuR, menuR, lio, MENU_LOCKED, 'main_menu: dialog');
+    assert.deepEqual([r.ok, t], [true, 10000]); assert.match(lines[0], /^main_menu: dialog locked/);
+    assert.equal(await untilUnlocked(async () => menuR, lockedR, lio, MENU_LOCKED), lockedR); }
+  // untilMenuSettled: shutting down twice then ready; never ready -> FAIL at maxS; old agent (error) -> go on
+  { let t = 0, k = 0; const lines: string[] = [];
+    const mio = { sleep: async (ms: number) => { t += ms; }, now: () => t, log: (l: string) => lines.push(l) };
+    const bool = (v: unknown) => ({ ok: true, result: v });
+    assert.equal(await untilMenuSettled(async (_c, a) => bool(a.path.endsWith('IsWorldShuttingDown') ? ++k <= 2 : false), mio), null);
+    assert.deepEqual([t, lines.length], [4000, 2]); assert.match(lines[1], /menu ready after 4 s/);
+    t = 0; assert.match(String(await untilMenuSettled(async () => bool('True'), mio, 10)), /^FAIL: world still shutting down \(true\).*after 10 s/);
+    t = 0; lines.length = 0;
+    assert.equal(await untilMenuSettled(async () => ({ ok: false, error: "no method 'HasPendingState'" }), mio), null);
+    assert.deepEqual([t, lines.length], [0, 1]); assert.match(lines[0], /cannot read the game state/);
+    assert.equal(settledVal({ ok: true, result: { x: 1 } }), null); }
   // onArm: once per firing, before its steps, with the arm and firing number
   { const s0 = sim(() => 1), seen: string[] = [];
     await runLoop(L({ perArm: 2 }), 30 * 60000, { ...s0.io, onArm: async (a, n) => { seen.push(`${a}${n}:${s0.log.length}`); } });

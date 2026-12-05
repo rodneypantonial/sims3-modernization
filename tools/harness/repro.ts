@@ -15,7 +15,7 @@ import { join, resolve } from 'node:path';
 import { mayBeStuck } from './stuck-rule.ts';
 import { stallGuard, watchGame } from './game-alive.ts';
 import { mustMatchFail } from './fixes-require.ts';
-import { condMet, softGate, softVerdict, untilUnlocked } from './repro-loop.ts';
+import { condMet, MENU_LOCKED, softGate, softVerdict, untilMenuSettled, untilUnlocked } from './repro-loop.ts';
 import { deleteScratch } from './scratch-files.ts';
 import { homedir } from 'node:os';
 import { probeReader, readLine } from './read-chain.ts';
@@ -136,12 +136,20 @@ for (const s of r.steps ?? []) {
   // "keysFromPrev": true fills args.keys with the keys of the previous step's items (e.g. cas_parts -> wear_parts)
   const args = s.keysFromPrev && prev?.items ? { ...s.args, keys: prev.items.map((x: any) => x.key) } : s.args;
   // "delete_scratch" runs here, not in the game: removes Repro-* scratch saves and Atlas placement sidecars (scratch-files.ts)
+  // a load from the menu waits until EA has left the old world (repro-loop.ts untilMenuSettled, sv-clouded-integ 2026-12-05)
+  if (s.cmd === 'load_world' || (s.cmd === 'load_save' && !args?.reload)) {
+    const why = await untilMenuSettled(ag, { sleep, now: Date.now, log: l => console.log(`${stamp()} ${l}`) });
+    if (why) await bad(s, stepNo, why);
+  }
   const res0 = s.cmd === 'delete_scratch'
     ? (() => { try { return { ok: true, result: deleteScratch(process.env.TS3_USER ?? join(homedir(), 'Documents', 'Electronic Arts', 'The Sims 3'), args ?? {}) }; } catch (e) { return { ok: false, error: String(e) }; } })()
     : await ag(s.cmd, args);
-  // set_speed while a dialog locks the speed (recloud-rc1i 2026-12-05: Smart Phone tutorial right after Play): retry as profile-world.ts
-  const res = s.cmd === 'set_speed' ? await untilUnlocked(() => ag(s.cmd, args), res0, { sleep, now: Date.now, log: l => console.log(`${stamp()} ${l}`),
-    dialog: async () => JSON.stringify((await ag('pending_dialogs').catch(() => null))?.result ?? null).slice(0, 300) }) : res0;
+  // set_speed while a dialog locks the speed (recloud-rc1i 2026-12-05: Smart Phone tutorial right after Play): retry as profile-world.ts;
+  // main_menu refused while a dialog is open the same way (ip-clouded-integ 2026-12-05)
+  const lockIo = { sleep, now: Date.now, log: (l: string) => console.log(`${stamp()} ${l}`),
+    dialog: async () => JSON.stringify((await ag('pending_dialogs').catch(() => null))?.result ?? null).slice(0, 300) };
+  const res = s.cmd === 'set_speed' ? await untilUnlocked(() => ag(s.cmd, args), res0, lockIo)
+    : s.cmd === 'main_menu' ? await untilUnlocked(() => ag(s.cmd, args), res0, lockIo, MENU_LOCKED, 'main_menu: dialog') : res0;
   // "show": "<prefix>" prints only the result keys with that prefix (the 160-char cut hid the compaction_* counters, 2026-11-02); "max": chars logged
   const show = (v: any, prefix?: string) => prefix && v && typeof v === 'object' && !Array.isArray(v)
     ? Object.fromEntries(Object.entries(v).filter(([k]) => k.startsWith(prefix))) : v;
