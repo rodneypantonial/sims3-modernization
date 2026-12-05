@@ -58,6 +58,21 @@ static class RhHouseholdTest
         Check(CloudedRhHouseholdCore.CompensatedArrivalHour(9.25, double.NaN) == 9.25, "unknown wait: unchanged");
         Check(Math.Abs(CloudedRhHouseholdCore.CompensatedArrivalHour(0.25, 30) - 23.75) < 1e-9, "wrap over midnight");
 
+        // late page-in fix (Career.StartWorking): start ticks moved back by exactly our wait, never forward, never below 0
+        Check(CloudedRhHouseholdCore.CompensatedStartTicks(10000, 15, 100) == 8500, "15 min wait: started 1500 ticks earlier");
+        Check(CloudedRhHouseholdCore.CompensatedStartTicks(10000, 0, 100) == 10000, "no wait: unchanged");
+        Check(CloudedRhHouseholdCore.CompensatedStartTicks(10000, -3, 100) == 10000, "negative wait: unchanged");
+        Check(CloudedRhHouseholdCore.CompensatedStartTicks(10000, double.NaN, 100) == 10000, "unknown wait: unchanged");
+        Check(CloudedRhHouseholdCore.CompensatedStartTicks(0, 15, 100) == 0, "not at work (0 ticks): unchanged");
+        Check(CloudedRhHouseholdCore.CompensatedStartTicks(1000, 15, 100) == 1000, "wait past the epoch: unchanged");
+        // the wait counts from the vanilla leave hour (start - travel, never before start - 2 h)
+        Check(Math.Abs(CloudedRhHouseholdCore.LeaveHour(9, 0.5) - 8.5) < 1e-9, "30 min travel: leave 8:30");
+        Check(Math.Abs(CloudedRhHouseholdCore.LeaveHour(9, 5) - 7) < 1e-9, "travel over 2 h: clamped to 7:00");
+        Check(CloudedRhHouseholdCore.LeaveHour(9, 0) == 9, "no travel history: leave at start (no over-credit)");
+        // EA's end-of-day alarm (FinishTime + 0.016 h) reads the building: still in the window
+        Check(CloudedRhHouseholdCore.InWindow(true, 17.02, 9, 8), "end alarm 17:01: open");
+        Check(!CloudedRhHouseholdCore.InWindow(true, 17.3, 9, 8), "17:18: closed");
+
         // readers: any F or a missing guard = not ok; W needs no hook
         Check(CloudedRhHouseholdCore.ReadersOk("GSPW", new bool[] { true, true, true, false }), "all classified + guards in: ok");
         Check(!CloudedRhHouseholdCore.ReadersOk("GSPF", new bool[] { true, true, true, true }), "an F reader: not ok");

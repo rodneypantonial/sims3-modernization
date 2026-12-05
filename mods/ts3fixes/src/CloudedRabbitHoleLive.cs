@@ -237,7 +237,7 @@ namespace Ts3Fixes
                     if (rh.CareerLocations != null)
                         foreach (CareerLocation loc in rh.CareerLocations.Values)
                             if (loc != null && loc.Workers != null)
-                                foreach (SimDescription d in loc.Workers) if (RhScope(d) != CloudedRhLiveCore.kUnseen) hh++;
+                                foreach (SimDescription d in loc.Workers) if (RhScope(d) != CloudedRhLiveCore.kUnseen && !RhHhCanPark(d, RhHhCareerAt(d, loc))) hh++;   // docs/370 sec. 56
                 }
                 return CloudedRhLiveCore.RecloudRefusal(hh, inside, true);
             }
@@ -259,6 +259,7 @@ namespace Ts3Fixes
                             {
                                 CareerManager cm = d == null ? null : d.CareerManager;
                                 if (cm == null) continue;
+                                if (RhScope(d) != CloudedRhLiveCore.kUnseen) { RhHhDetach(d, loc); continue; }   // docs/370 sec. 56: park, never quit
                                 Occupation job = cm.Occupation != null && cm.Occupation.CareerLoc == loc ? cm.Occupation : null;
                                 Occupation school = cm.School != null && cm.School.CareerLoc == loc ? cm.School : null;
                                 if (job == null && school == null) continue;

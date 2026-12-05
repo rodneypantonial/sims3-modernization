@@ -179,6 +179,7 @@ namespace Ts3Fixes
                 {
                     CareerManager cm = d.CareerManager;
                     if (cm == null) continue;
+                    if (sRhHhParked.ContainsKey(d) && RhHhBind(d)) { RhHhAfterRebind(d); ok++; continue; }   // docs/370 sec. 56: EA's bind step only
                     if (h.Job != null && sRhJob.GetValue(cm) == null) sRhJob.SetValue(cm, h.Job);
                     if (h.School != null && sRhSchool.GetValue(cm) == null) sRhSchool.SetValue(cm, h.School);
                     sRhRebind = true;
@@ -237,11 +238,13 @@ namespace Ts3Fixes
                 CareerManager cm = (CareerManager)(object)this;
                 Occupation job = null, school = null;
                 SimDescription d = null;
+                List<RhHhMask> masked = null;
                 try
                 {
                     sCbChecked = false;   // the hook runs during world load, before CbWorldLoaded re-reads native's state
                     if (!sRhRebind && CbCount() > 0 && CbRhOut())
                     {
+                        masked = RhHhMaskAll(cm);   // docs/370 sec. 56: household scope keeps EA's setup, only the bind is skipped (no-op when off)
                         job = RhTake(cm, sRhJob); school = RhTake(cm, sRhSchool);
                         Occupation o = job ?? school;
                         d = o == null ? null : o.OwnerDescription;
@@ -254,9 +257,9 @@ namespace Ts3Fixes
                     }
                 }
                 catch (Exception) { job = school = null; }
-                FixOrig();
+                try { FixOrig(); }
+                finally { if (masked != null) RhHhUnmask(cm, masked); }
                 if (d == null) return;
-                RhHhPark(cm, d, job, school);   // docs/370 sec. 56: household scope stays in the manager, unbound (no-op when off)
                 // held: the manager stays without the job until the rebind (no reader sees a half-fixed career)
                 RhHeld h;
                 if (!sRhHeld.TryGetValue(d, out h)) { sRhHeld[d] = h = new RhHeld(); if (sRhHeld.Count <= 20) CbDiag("cloudedborn: rabbit-hole hold sim=" + d.FullName + " job=" + (job != null) + " school=" + (school != null)); }

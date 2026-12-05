@@ -3,22 +3,27 @@
 Branch `gaps/rh-household-1205` (on `gaps/rh-live-1205` 7bde24f6e), worktree `.claude/worktrees/rh-household-1205` (game-copy junction made).
 
 ## Done
-- Rule core `CloudedRhHouseholdCore.cs` (MustLoad, InWindow start - 3 h, CompensatedArrivalHour, ReadersOk), game file
-  `CloudedRabbitHoleHousehold.cs` (park unbound in the manager, RhHhMust in RhLiveMust, on-demand page-in helper `RhHhDemand`,
-  commute log + harness ops `rhhh`, `rhhhreaders`, `commute-base`, `commute`). Switch `kCloudedRabbitHoleHousehold` (off; off = no hooks).
-- Census `tools/selftest/rhhousehold/readers.tsv` (90 rows: G 24, P 30, S 5, W 17, F 14), wired as `RhHhReaders()` (generated);
-  every non-W row installs through `RhHhTodo` (false) => readers not ok => nothing parks. Household lots stay in today.
-- Self-test `tools/selftest/rhhousehold` (16/16 mutants). Build `ts3fixes.clouded-rhhh-1205` staged + registered.
-- Queue `clouded-rhhh-1205.json` NOT ARMED (dry-run clean); fails at `rhhh ... readers ok` until the guards exist.
+- Pass 1: rule core `CloudedRhHouseholdCore.cs`, `CloudedRabbitHoleHousehold.cs`, census `tools/selftest/rhhousehold/readers.tsv`
+  (90 rows), fail-closed reader table, harness ops `rhhh`, `rhhhreaders`, `commute-base`, `commute`, queue `clouded-rhhh-1205.json`.
+- Pass 2 (§56.6): park redesigned (FixHook masks the owner id of household-scope job / school / quit careers with one known out
+  row, EA's fixup runs in full, id restored; `RhHhBind` does EA's bind step once the lot is in). Guards built 37 of 73: RepairLocation,
+  FixUpCareers placeholder, AssignSchool pin, Dispose via re-cloud park (`RhHhDetach`), CarpoolLotEndLocation (x5 rows), by-window
+  rows (window end + 15 min), policy rows. `Career.StartWorking` compensation (`CompensatedStartTicks`). Self-test 20/20 mutants,
+  census check (every row names a defined guard, code rows = census rows).
+- Readers still NOT ok: 36 rows `RhHhTodo`, so household lots still stay in (fail closed).
 
-## Next (in order; each guard = replace `RhHhTodo` in its row with a real install, regenerate nothing)
-1. F hooks that destroy a parked job: `FixUpCareersAndCareerLocations` (skip parked), `RepairLocation`, `SimDescription.AssignSchool`,
-   `CareerLocation.Dispose` (only with re-cloud), `Household.ImportContent`, `Career.OnLoadFixup` fallback. Never use the
-   `CareerLoc` setter on a parked career (clears the owner id).
-2. Park change from the census: run Occupation/Career fixup at load and skip only the bind (task listener, anniversary alarm,
-   carpool, career events), with `CarpoolLotEndLocation` answered from the record (`LotManager.GetLot(lotId)`).
-3. P choke point `Career.CreateWorkInteractionInstance` -> `RhHhDemand`, plus the listed bypasses; compensation hook at
-   `Career.StartWorking` (`CompensatedArrivalHour`, wait only).
-4. G rows from a mark-time record (lot id, position, catalog name, type per rabbit hole): needs a record store on the mark (not built).
-5. Decide map tag / `Sim.CareerLocation` / `OfficeLocation`: page in on map view, or a G answer; the autonomy reader is the hard one.
-Ask Rodney: OK that household lots page in on map-view open (work map tag) instead of a fake tag?
+## Next (in order)
+1. Choke point `Career.CreateWorkInteractionInstance` (+ CreateWorkOrCarpool, GetInteractionToTakeSimToWork, PushGoWork, car menu,
+   teleporter, routine machine): page-in is not synchronous (objects init over frames, rebind in RhTick), callers do not accept null.
+   Build a stand-in interaction on the Sim ("wait for job lot") that calls `RhHhDemand`, waits for `RhHhBind`, then pushes EA's
+   work interaction; log the wait so `RhHhCompensate` pays it back.
+2. NRE G rows: hide-the-parked-job wrapper (cm.mJob/mSchool null for the call) for `BeforeExitRabbitHoleAndRouteAway` (548 checked:
+   vanilla answer false), then read and do the same for `RabbitHole.InRabbitHole`, `Restaurant.GetCostForSim`, Opportunity NotWorkplace.
+3. Synchronous P rows (`LeaveJobNow` x2, transfer, holiday bonus, phone, beepers, ProSports, opportunities, Film age-up, BegForJobBack):
+   either the stand-in wait (interaction-driven ones) or keep-in rules (e.g. teen near age-up keeps the school lot in for graduation).
+4. `OfficeLocation` / `Sim.CareerLocation` (autonomy) / `WorkMapTag.Target` / `Opportunity.MapTagTarget`: map-view page-in hook
+   (default plan, Rodney to confirm) ; record tag `kCloudedRhHouseholdMapTagRecord` only if a per-row owner record lands.
+5. Shortcut to upgrade: `RhHhLotOf` uses row career bits (unique row only); a per-row owner-guid record removes the ambiguity.
+6. Rebuild + re-register `ts3fixes.clouded-rhhh-1205` after each guard batch; arm the queue only when `rhhh` prints readers ok.
+
+Ask Rodney: OK that household lots page in on map-view open (work map tag) instead of a stand-in tag?

@@ -13,6 +13,9 @@ namespace Ts3Fixes
         public const double kAlarmLeadMinutes = 120;
         public const double kPageInMarginMinutes = 60;
         public const double kLeadMinutes = kAlarmLeadMinutes + kPageInMarginMinutes;
+        // EA's end-of-day alarm runs at FinishTime + 0.016 h (fake-sick branch, anniversary reward read the building): the window
+        // stays open this long past the shift end so those readers find the lot in and bound
+        public const double kEndMarginMinutes = 15;
 
         // facts about the household-scope occupations one clouded row may host (every unknown fact fails closed)
         public struct Facts
@@ -39,7 +42,7 @@ namespace Ts3Fixes
             return null;
         }
 
-        // the commute window of one occupation: from start - kLeadMinutes to the end of the shift, on a work day; a day off counts
+        // the commute window of one occupation: from start - kLeadMinutes to the end of the shift + kEndMarginMinutes, on a work day; a day off counts
         // only for yesterday's shift running past midnight; a lead crossing midnight may be tomorrow's: open (fail closed)
         public static bool InWindow(bool workDay, double nowHour, double startHour, double dayLengthHours)
         {
@@ -47,7 +50,7 @@ namespace Ts3Fixes
             double leadStart = startHour - kLeadMinutes / 60.0;
             bool overnightTail = startHour + dayLengthHours > 24 && nowHour < (startHour + dayLengthHours) % 24.0;
             if (!workDay && leadStart >= 0 && !overnightTail) return false;
-            return CloudedReaderProxyCore.Due(nowHour, startHour, (startHour + dayLengthHours) % 24.0, kLeadMinutes);
+            return CloudedReaderProxyCore.Due(nowHour, startHour, (startHour + dayLengthHours + kEndMarginMinutes / 60.0) % 24.0, kLeadMinutes);
         }
 
         // page-in time of one shift (hours of day, may be negative = the evening before)
@@ -60,6 +63,23 @@ namespace Ts3Fixes
             if (!(waitMinutes > 0)) return arrivalHour;
             double h = arrivalHour - waitMinutes / 60.0;
             return h < 0 ? h + 24 : h;
+        }
+
+        // vanilla leave hour of one shift: EA's go-to-work alarm fires at start - AverageTimeToReachWork, never earlier than
+        // start - 2 h (Career.RegularWorkDayGoToWorkHandle [verified]); our wait counts from here, so it is never over-credited
+        public static double LeaveHour(double startHour, double avgReachHours)
+        {
+            double lead = avgReachHours > 0 ? Math.Min(avgReachHours, kAlarmLeadMinutes / 60.0) : 0;
+            return startHour - lead;
+        }
+
+        // Career.StartWorking compensation: EA pays hours since mTimeStartedWork (FinishWorking [verified]); moving the start back
+        // by exactly our wait (never forward, never more) gives the vanilla pay
+        public static long CompensatedStartTicks(long startedTicks, double waitMinutes, long ticksPerMinute)
+        {
+            if (startedTicks <= 0 || !(waitMinutes > 0) || ticksPerMinute <= 0) return startedTicks;
+            long back = (long)(waitMinutes * ticksPerMinute);
+            return back >= startedTicks ? startedTicks : startedTicks - back;
         }
 
         // reader classes (docs/370 sec. 56.2): G guarded from the mark record, S null-safe skip with no visible effect, P page-in

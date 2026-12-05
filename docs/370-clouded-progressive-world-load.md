@@ -1968,3 +1968,45 @@ rabbit-hole Tour, 2 sim-days, `commute ... waited 0 ok`, careers equal. It fails
 Ledger candidates (ids at merge): `CareerLoc` setter clears the owner id [V]; `CareerLocation.Dispose` repairs / quits every
 worker [V]; build/buy exit runs `FixUpCareersAndCareerLocations` [V]; `Career.OnLoadFixup` falls back to `Locations[0]` [V];
 `CreateWorkInteractionInstance` is the work-trip choke point [V]; a synchronous page-in advances no sim time [I].
+
+### 56.6 Guards built (2026-12-05, second pass): 37 of 73, 36 still `RhHhTodo` (household lots still stay in)
+- **Park redesign (design note, replaces the take-and-give-back):** `FixHook` masks the owner id of every household-scope job,
+  school and quit career whose building is out and whose lot is one known out row (`RhHhLotOf`: exactly one rabbit-hole row may host
+  the career, else no mask = old hold, fail closed), runs EA's `CareerManager.OnLoadFixup` in full (tones, level, hours history,
+  work-day alarms, career events, `OnStartup` carpool), then restores the id in a `finally`. `Career.OnLoadFixup` binds only when the
+  id is valid [V], so only the bind (and its `Locations[0]` fallback) is skipped; nothing is deferred. Once the lot is in,
+  `RhHhBind` does EA's bind step only (location whose owner id matches; Sim added to its `Workers`), for job, school and quit careers;
+  a building missing after page-in falls back to EA's own fixup. F rows now G: `CareerLoc` setter (we write fields only),
+  `Career.OnLoadFixup`, `CareerManager.OnLoadFixup`, quit loop, `Household.ImportContent`.
+- **`Career.RepairLocation`:** parked = return (vanilla's career is bound, `RepairLocation` returns at once [V]).
+- **`FixUpCareersAndCareerLocations` (build/buy exit, Edit Town):** a parked job / school reads as bound for the call (an
+  uninitialised `CareerLocation` placeholder nobody lists), so neither `RepairLocation` nor the school `LeaveJob` + `AssignSchool`
+  branch runs, as in vanilla; restored to null in a `finally`. The rest of the method (boss / coworker maps, invalid occupations)
+  reads `mbIsValid` only [V].
+- **`SimDescription.AssignSchool(bool)`:** a parked school pins vanilla's answer (bound school kept, returns false [V]); a teen
+  still in elementary school goes on to EA's high-school choice (does not read the parked building).
+- **`CareerLocation.Dispose`:** the re-cloud detach parks household workers first (field null, owner id kept, out of `Workers`), so
+  Dispose neither nulls nor quits them; the re-cloud refusal counts only household workers that cannot park now. Shortcut: park on
+  re-cloud needs a career with one building in the world (`Locations.Count == 1`).
+- **Carpool (G x5):** `Career.CarpoolLotEndLocation` answers `LotManager.GetLot(RhHhLotOf)` for a parked career (covers
+  `ScheduleCarpool`, `OnStartup`, `OnOwnerBecameSelectable`, `SetLevel`) [I: the rabbit-hole proxy stands on the rabbit hole's lot].
+- **By window (P/G x8):** the commute window now ends at shift end + 15 sim-min (`kEndMarginMinutes`), so EA's end alarm
+  (FinishTime + 0.016 h: fake-sick branch, anniversary, `CheckForReward`) finds the lot bound; the go-to-work alarm, carpool and bus
+  drop-offs run inside the window [V]; `SchoolRabbitHole` runs inside the building.
+- **Policy (G/S x15):** null answer equals vanilla or the path never reaches a parked career (table rows name `RhHhPolicy`).
+- **Late page-in fix:** hook `Career.StartWorking` (after EA): `mTimeStartedWork` moved back by exactly the logged wait
+  (`CompensatedStartTicks`, never forward, never more), so `FinishWorking` pays the vanilla hours [V pay formula]. The wait counts
+  from the vanilla leave hour `LeaveHour` = start - `AverageTimeToReachWork` (clamped to 2 h). Performance accrued per hour at work
+  is not compensated [I, small; needs a measured A/B].
+- **Census re-check of bypasses:** every decompiled file that pushes `WorkInRabbitHole` / `GoToSchoolInRabbitHole` or reads
+  `CareerLoc.Owner` / `OfficeLocation` / `Sim.CareerLocation` is in the census except `BoardingSchool` and `HouseParty`, which only
+  cancel the work interaction [V grep]. The known bypasses of the choke point stay P: beepers, ProSports push, car menu, teleporter,
+  routine machine.
+- **Still `RhHhTodo` (36):** the choke point and its HUD / car / teleport callers (a page-in is not synchronous: objects init over
+  frames, so the hook needs a stand-in interaction that waits for the rebind; callers do not accept null [V]), `LeaveJobNow` x2,
+  transfers, debug assign / carpool cheat, holiday bonus, phone call-in-sick, beepers, ProSports x3, opportunities x4, worklot bonus,
+  graduation names x2, Film age-up, Restaurant / `BeforeExitRabbitHoleAndRouteAway` / `InRabbitHole` (NRE on a parked career; a
+  hide-the-parked-job wrapper gives vanilla's answer at 548 [V], others unread), `FindClosestCareerLocation` (the rh-live
+  `Locations` page-in fills the list only after replay), `OfficeLocation`, `Sim.CareerLocation`, `WorkMapTag.Target`,
+  `Opportunity.MapTagTarget`. Map tag: page in the household's job lots on map-view open is the default plan; not built (no map-view
+  hook yet); `kCloudedRhHouseholdMapTagRecord` not added.

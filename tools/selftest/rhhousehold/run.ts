@@ -31,11 +31,16 @@ must(/<kCloudedRabbitHoleHousehold value="False" \/>/.test(bf), 'tuning xml list
 must(/static bool RhHhOn\(\) \{ return RhLiveOn\(\) && Instantiator\.kCloudedRabbitHoleHousehold; \}/.test(hh), 'needs rh-live');
 must(/ApplyCloudedRabbitHoleHousehold\(\);/.test(fixes), 'ApplyCloudedRabbitHoleHousehold called');
 // scope: only household / selected / unknown-scope occupations park; NPCs keep the rh-live rule
-must(/RhScope\(d\) == CloudedRhLiveCore\.kUnseen\) return false;/.test(hh), 'unseen NPCs never park');
-must(/!sRhHhReadersOk \|\| RhScope/.test(hh), 'readers not ok = no park (fail closed)');
 must(/catch \(Exception\) \{ f\.Known = false; \}/.test(hh), 'fact throw = in (fail closed)');
 must(/return RhScope\(kv\.Key\) == CloudedRhLiveCore\.kUnseen \? 'rabbit hole commute' : RhHhMust\(kv\.Key, o\)|RhHhMust\(kv\.Key, o\)/.test(live), 'household rows use the household rule');
-must(/RhHhPark\(cm, d, job, school\)/.test(proxy), 'FixHook parks household occupations');
+must(/masked = RhHhMaskAll\(cm\);/.test(proxy) && /finally \{ if \(masked != null\) RhHhUnmask\(cm, masked\); \}/.test(proxy), 'FixHook masks household owner ids and always restores them');
+must(/sRhOwner\.SetValue\(c, ObjectGuid\.InvalidObjectGuid\)/.test(hh) && /RhScope\(c\.OwnerDescription\) == CloudedRhLiveCore\.kUnseen\) continue;/.test(hh), 'only household-scope careers are masked (unseen NPCs never park)');
+must(/if \(!RhHhOn\(\) \|\| !sRhHhReadersOk \|\| CbCount\(\) <= 0\) return null;/.test(hh), 'readers not ok = no park (fail closed)');
+must(/RhHhLotOf\(c\) == 0\) continue;/.test(hh), 'a career with no unique out row is not masked (fail closed)');
+must(/RhHhBind\(d\)\) \{ RhHhAfterRebind\(d\);/.test(proxy), 'rebind of a parked Sim is EA\'s bind step only');
+must(!/\w\.CareerLoc = /.test(hh), 'never the CareerLoc setter (clears the owner id)');
+must(/"StartWorking", Type\.EmptyTypes, typeof\(RhHhStartHook\)/.test(hh) && /StartOrig\(\); RhHhCompensate/.test(hh), 'Career.StartWorking compensation hook after EA');
+must(/RhHhDetach\(d, loc\); continue; \}/.test(live), 're-cloud parks household workers before CareerLocation.Dispose');
 must(/RhHhAfterRebind\(d\)/.test(proxy), 'rebind clears the parked set');
 
 // reader table: every census row is in the game table with the same class; a row without its guard (RhHhTodo) or an F row
@@ -57,6 +62,17 @@ must(rows >= 40, 'reader table has the census rows (' + rows + ')');
 must(missing === 0, 'every census row in the game table with its class');
 must(hh.includes('static bool RhHhTodo() { return false; }'), 'an unbuilt guard installs false (fail closed)');
 must(hh.includes('sRhHhReadersOk = CloudedRhHouseholdCore.ReadersOk(cls, ok);'), 'readers gate the household rule');
+// census check: every row maps to a guard that exists; the code table has exactly the census rows; unbuilt = RhHhTodo (lot stays in)
+const codeRows = (hh.match(/new RhHhReader\("/g) || []).length;
+must(codeRows === rows, `game table rows ${codeRows} = census rows ${rows}`);
+let undef = 0;
+for (const l of tsv) {
+  const site = l.split('\t')[0].replace(/"/g, '');
+  const at = hh.indexOf('new RhHhReader("' + site + '"');
+  const g = at < 0 ? null : (hh.slice(at).match(/', (\w+)\)/) || [])[1];
+  if (!g || (g !== 'null' && !new RegExp('static bool ' + g + '\\(\\)').test(hh))) { undef++; console.log('FAIL reader row without a defined guard: ' + site); }
+}
+must(undef === 0, 'every reader row names a defined guard');
 console.log(`rhhousehold: readers ${rows}, guards built ${built}, to build ${todo} (household rows stay in until 0)`);
 
 // mutants of the core: each must make the test fail
@@ -77,6 +93,10 @@ const mutants: [string, string, string][] = [
   ['negative wait credited', 'if (!(waitMinutes > 0)) return arrivalHour;', 'if (waitMinutes == 0) return arrivalHour;'],
   ['F reader accepted', 'if (c != kGuarded && c != kSkip && c != kPageIn) return false;', 'if (c == \'?\') return false;'],
   ['missing guard accepted', 'if (!hookInstalled[i]) return false;', 'if (false) return false;'],
+  ['compensation over-credits start', 'long back = (long)(waitMinutes * ticksPerMinute);', 'long back = (long)(waitMinutes * ticksPerMinute * 2);'],
+  ['negative start wait credited', 'if (startedTicks <= 0 || !(waitMinutes > 0) || ticksPerMinute <= 0) return startedTicks;', 'if (startedTicks <= 0 || ticksPerMinute <= 0) return startedTicks;'],
+  ['leave hour not clamped', 'Math.Min(avgReachHours, kAlarmLeadMinutes / 60.0)', 'avgReachHours'],
+  ['end alarm outside window', 'public const double kEndMarginMinutes = 15;', 'public const double kEndMarginMinutes = 0;'],
   ['bad day length accepted', 'if (dayLengthHours <= 0 || dayLengthHours >= 24) return true;', 'if (false) return true;'],
 ];
 let killed = 0;
