@@ -358,8 +358,15 @@ namespace Ts3Fixes
             // Not TombRoomManager != null: a save load gives every lot with saved data an empty manager (Lot ObjectGroupsPostLoad)
             // and only the world-builder first visit prunes them, so after a save every born lot read "tomb room" (rerun8 game 2).
             // A born lot has no objects yet; the mark found no marker on it (TombRoomMarker is a pin class).
-            f.TombOrShell = CldB(lot.GetObjects<Sims3.Gameplay.Objects.TombRoomMarker>().Length != 0 || lot.HasVirtualResidentialSlots || lot.IsApartmentLot);
-            f.ApartmentUnit = CldB(lot.HasVirtualResidentialSlots || lot.IsApartmentLot);
+            bool aptSlots = lot.HasVirtualResidentialSlots || lot.IsApartmentLot;
+            if (!aptSlots && lot.IsResidentialLot && lot.GetObjects<Sims3.Gameplay.Objects.PublicRoomMarker>().Length != 0)
+            {
+                bool npcDoor = false;
+                foreach (Sims3.Gameplay.Abstracts.Door d in lot.GetObjects<Sims3.Gameplay.Abstracts.Door>()) if (d != null && d.IsNPCDoor) { npcDoor = true; break; }
+                aptSlots = CloudedCore.AptSlots(true, true, npcDoor, lot.GetObjects<Sims3.Gameplay.Interfaces.IElevatorObject>().Length != 0);
+            }
+            f.TombOrShell = CldB(lot.GetObjects<Sims3.Gameplay.Objects.TombRoomMarker>().Length != 0 || aptSlots);
+            f.ApartmentUnit = CldB(aptSlots);
             // §48 B2: the mark with the de-sim stub on lifts the shared shell pins of an apartment lot (the lot then clouds whole)
             bool aptUnit = sCldLiftWb >= 0 && f.ApartmentUnit == CloudedCore.kYes && UdOn();
             int n = 0;

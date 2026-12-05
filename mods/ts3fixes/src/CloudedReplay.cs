@@ -466,6 +466,9 @@ namespace Ts3Fixes
                 // (ElevatorInterior.PostWorldLoadFixup's per-lot body), the wall mailbox of each virtual household (Lot.VirtualMoveIn's
                 // call, idempotent) and the NPC doors (EA's Household.FindSuitableServiceAndTownieAccomodations step, skipped while out)
                 step = "apartment";
+                // CbFinish's re-derive comes after this step; a lot born at a new game's play-flow start never had its flag set (the
+                // slots hook kept it while out), so the step read false and skipped (bp c1205c10 PublicRoomMarker lot). Same call, first.
+                lot.UpdateVirtualResidentialSlots();
                 if (lot.HasVirtualResidentialSlots)
                 {
                     typeof(Lot).GetMethod("CacheRoomObjects", kCbAny).MakeGenericMethod(typeof(IPortalConnectionObject)).Invoke(lot, null);
@@ -577,11 +580,18 @@ namespace Ts3Fixes
             foreach (WorldBuilderData.WorldBuilderDataObject o in mine) if (o != null && !o.HasBeenDestroyed) left.Add(o);
             if (left.Count > 1) { foreach (WorldBuilderData.WorldBuilderDataObject o in left) Simulator.DestroyObject(o.ObjectId); left.Clear(); }
             // EA's replacement creates the new data object at LotCurrent: an adopted one off any lot is left as it is (logged)
-            int oldInst = 0;
+            int oldInst = 0, replaced = 0;
+            Dictionary<ObjectGuid, bool> pre = new Dictionary<ObjectGuid, bool>();
+            foreach (WorldBuilderData.WorldBuilderDataObject o in Queries.GetObjects<WorldBuilderData.WorldBuilderDataObject>()) if (o != null) pre[o.ObjectId] = true;
             foreach (WorldBuilderData.WorldBuilderDataObject o in left)
                 if (o.LotCurrent == lot) o.ReplaceWithCorrectInstanceIfNecessary(); else if (o.GetResourceKey() != CbWbdKey) oldInst++;
             left.RemoveAll(o => o == null || o.HasBeenDestroyed);
-            if (adopted > 0 || oldInst > 0) DiagLine("cloudedborn: replay lot=0x" + lot.LotId.ToString("X16") + " wbd-adopted=" + adopted + " old-instance=" + oldInst + " others=" + others);
+            // EA's replacement (new object at the lot's position, the data moved to it) gets its LotCurrent in a later pass: neither the
+            // readers' lot lookup nor the destroy below saw it, so it settled on the lot after the replay (bp c1205c10: one per lot,
+            // 11 lots wbd-pending rc=-21). It is this lot's data object from here on.
+            foreach (WorldBuilderData.WorldBuilderDataObject o in Queries.GetObjects<WorldBuilderData.WorldBuilderDataObject>())
+                if (o != null && !o.HasBeenDestroyed && !pre.ContainsKey(o.ObjectId)) { left.Add(o); mine.Add(o); replaced++; }
+            if (adopted > 0 || oldInst > 0 || replaced > 0) DiagLine("cloudedborn: replay lot=0x" + lot.LotId.ToString("X16") + " wbd-adopted=" + adopted + " old-instance=" + oldInst + " replaced=" + replaced + " others=" + others);
             if (hasData)
             {
                 FieldInfo mode = wb.GetField("sMode", kCbAny), c1 = wb.GetField("sWorldBuilderDataObjectCache", kCbAny),
