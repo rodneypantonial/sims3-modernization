@@ -19,7 +19,7 @@ Branch `gaps/holders-r2-1205` (worktree `.claude/worktrees/holders-r2-1205`, gam
   No queue.ts / harness TS change.
 - Matrix regenerated: 790 of 937 (run the scan with `--atlas <boundless-atlas checkout>` from a worktree, else every lot reads
   "occupancy unknown").
-- Build `ts3fixes.clouded-holdersr2-1205` re-registered (18 switches); native unchanged (`native.clouded-integ-1205`).
+- Build `ts3fixes.clouded-holdersr2-1205` re-registered (sha 1c6a80c628f4, tuning c11d6d34bddc, 18 switches, commit e450fbc8c); native unchanged (`native.clouded-integ-1205`).
 
 ## Next
 1. Run the queue (correctness; read with `clouded-digest.ts --prefix clouded-holdersr2-1205`). Egypt job is the long one.
