@@ -29,7 +29,8 @@ namespace Ts3Fixes
         // 17 (2026-12-05): KeepKind / KeepPlan (kCloudedKeepObjects, docs/370 §56: rabbit holes and role givers load alone on a born lot)
         // 18 (2026-12-05): CloudedReaderProxyCore (kCloudedReaderProxy, docs/370 §52: served pins, due windows, flag 32);
         //                  ClassifyHooks community argument (role givers pin community lots only)
-        public const int kApiVersion = 18;
+        // 19 (2026-12-05): root creation detector helpers (CreateVerdict, VectorVerdict, CreatorOf, CreateLine, CreateSummary, docs/370 §49)
+        public const int kApiVersion = 19;
 
         public const int kNo = 0, kYes = 1, kUnknown = -1;
 
@@ -769,6 +770,66 @@ namespace Ts3Fixes
         {
             return "clouded summary: world=" + world + " lots=" + lots + " equal=" + equal + " differs=" + differs + " pending=" + pending + " kept=" + kept
                 + " hidden=" + hidden + " twins=" + twins + " unpaired=" + unpaired + " classes=" + classes;
+        }
+
+        // ---- docs/370 §49: root creation detector (cloudedcreatedetect) ----
+        // A created object is judged once it is in the world: on a clouded (born, not paging in) lot outside our own page-in /
+        // replay / spawn ops = hit; not on a lot, or on a loaded lot = clear; gone or ours = drop; not placed yet = wait (until maxAge).
+        public const int kCdWait = 0, kCdDrop = 1, kCdClear = 2, kCdHit = 3;
+        public static int CreateVerdict(bool alive, bool own, bool inWorld, ulong lot, bool lotClouded, int age, int maxAge)
+        {
+            if (!alive || own) return kCdDrop;
+            if (!inWorld) return age >= maxAge ? kCdDrop : kCdWait;
+            return lot != 0 && lotClouded ? kCdHit : kCdClear;
+        }
+        // the lot vector check (every creator, native ones included): the native object count of a clouded lot rose since the
+        // last look. 0 = nothing to report (first look is the baseline, count same or lower, or only Sims walked on: the
+        // must-load scan pages that lot in), 1 = report the new script objects, 2 = report a native-only object
+        public static int VectorVerdict(int prev, int now, int newScript, int simsOn)
+        {
+            if (prev < 0 || now <= prev) return 0;
+            if (newScript > 0) return 1;
+            return simsOn > 0 ? 0 : 2;
+        }
+        // frames that are plumbing, not the creator: the create entry points, their EA wrappers and our own hook
+        static readonly string[] kCdPlumbing = { "Sims3.SimIFace.Simulator", "Sims3.SimIFace.Objects", "Sims3.Gameplay.GlobalFunctions", "Ts3Fixes." };
+        // the creator of an object: the first stack frame (innermost first) below the create plumbing, "Type.Method"; "unknown" when none
+        public static string CreatorOf(string[] types, string[] methods)
+        {
+            for (int i = 0; types != null && i < types.Length; i++)
+            {
+                string t = types[i];
+                if (string.IsNullOrEmpty(t)) continue;
+                bool plumbing = false;
+                foreach (string p in kCdPlumbing) if (p.EndsWith(".") ? t.StartsWith(p) : t == p) { plumbing = true; break; }
+                if (!plumbing) return Tok(t + "." + (methods != null && i < methods.Length ? methods[i] : "?"));
+            }
+            return "unknown";
+        }
+        // one token of a log or seen line: whitespace becomes '_', never empty
+        public static string Tok(string s)
+        {
+            if (string.IsNullOrEmpty(s)) return "?";
+            char[] c = s.ToCharArray();
+            for (int i = 0; i < c.Length; i++) if (char.IsWhiteSpace(c[i]) || c[i] == '|') c[i] = '_';
+            return new string(c);
+        }
+        // light logging: true for the first n sightings of key (then counters only); counts every sighting
+        public static bool FirstN(Dictionary<string, int> d, string key, int n)
+        {
+            int c; d.TryGetValue(key, out c); d[key] = ++c;
+            return c <= n;
+        }
+        public static string CreateKey(string cls, string creator, string path) { return Tok(cls) + " " + Tok(creator) + " " + Tok(path); }
+        public static string CreateLine(ulong lot, string cls, string creator, string path, string phase)
+        {
+            return "clouded-create: lot=0x" + lot.ToString("X16") + " class=" + Tok(cls) + " creator=" + Tok(creator) + " path=" + Tok(path) + " phase=" + Tok(phase);
+        }
+        // the summary line (world-load end, every 10 min, world quit); the queue's soft gate reads it
+        public static string CreateSummary(string when, int total, int keys, int lots, int pageIns, int pending, int dropped, string top)
+        {
+            return "clouded-create: summary when=" + Tok(when) + " total=" + total + " keys=" + keys + " lots=" + lots + " pageins=" + pageIns
+                + " pending=" + pending + " dropped=" + dropped + " top=" + top;
         }
 
         // docs/370 §14: a paged-in lot is checked once its objects finished script init (the host's next simulate pass): at least

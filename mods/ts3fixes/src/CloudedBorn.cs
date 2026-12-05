@@ -30,6 +30,7 @@ namespace Ts3Fixes
         [MethodImpl(MethodImplOptions.InternalCall)] public static extern int Quit();
         [MethodImpl(MethodImplOptions.InternalCall)] public static extern int LotCount(uint lo, uint hi);
         [MethodImpl(MethodImplOptions.InternalCall)] public static extern void Log(string line);
+        [MethodImpl(MethodImplOptions.InternalCall)] public static extern int Seen(string line);   // docs/370 §49: lw/clouded/clouded-create-seen.txt, deduplicated (0 added, 1 had it)
         [MethodImpl(MethodImplOptions.InternalCall)] public static extern uint ListRow(uint lo, uint hi, int what);   // skip-list row (0 count, 1 census, 2 worth, 3 flags, 5 ext, docs/370 §55); ~0 = none
     }
 
@@ -189,6 +190,7 @@ namespace Ts3Fixes
         {
             sCbEpoch++; sCbHold = false; sCbFreezeChecks = false; sCbWbData = -1; sCbMarkPending = false; UdReset(); RhReset();
             if (!CbLive()) return;
+            CdQuit();
             try { CloudedNative.Quit(); } catch (Exception) { }
             sCbMust.Clear(); sCbSeenSit.Clear(); sCbChecks.Clear();
         }
@@ -644,13 +646,14 @@ namespace Ts3Fixes
             k.W = CloudedNative.Expect(Lo(id), Hi(id), 2); k.Flags = CloudedNative.Expect(Lo(id), Hi(id), 3);
             int rc = -40;
             if (sCbChecks.TrueForAll(c => c.Replayed)) CbWbdNote(sCbWbdForeign, sCbWbdOurs);
+            sCdOwn++;   // §49: objects the page-in and its script init make are ours
             try
             {
                 rc = CloudedNative.PageIn(Lo(id), Hi(id));
                 if (rc == -7) rc = CbClearEnsure(id);
             }
             // native's census field is not the check any more (that comes after init): the managed pagein line is the result
-            finally { CloudedNative.Done(Lo(id), Hi(id), rc, 1); }
+            finally { sCdOwn--; CloudedNative.Done(Lo(id), Hi(id), rc, 1); }
             k.Rc = rc; k.Ms = (CbNowUs() - t0) / 1000.0;
             // -21 = native's count right after the load, before script init and EnsureLotObjects: the lot is in, the check decides
             if (rc == 0 || rc == -21) { sCbFails.Remove(id); sCbBackoff.Remove(id); sCbChecks.Add(k); return true; }
@@ -959,9 +962,10 @@ namespace Ts3Fixes
         {
             int n = CbCount();
             if (GameStates.IsTravelling || GameStates.IsWorldShuttingDown || GameStates.IsGameShuttingDown) return;
-            if (sCbChecks.Count > 0 && !sCbFreezeChecks) CbRunChecks();   // also after the last born lot is in
+            if (sCbChecks.Count > 0 && !sCbFreezeChecks) { sCdOwn++; try { CbRunChecks(); } finally { sCdOwn--; } }   // also after the last born lot is in; replays are our own ops (§49)
             RhTick();   // docs/370 sec. 52.5 held jobs rebound once their rabbit holes are in
             UdTick();   // docs/370 §42 walk-offs in flight
+            CdStep();   // docs/370 §49 create detector (off unless kCloudedCreateDetect)
             if (n <= 0 || sCbSaving) return;   // §53 S3: a save waits for the pending checks; no new page-in starts meanwhile
             CbClock();
             if (GameStates.IsEditTownState) { CbPageAll("edit town", false, null); return; }
@@ -978,6 +982,7 @@ namespace Ts3Fixes
                 CbPageIn(id, "must-load: " + CloudedCore.Name(r));
                 return;   // one per frame
             }
+            if (CdPageOne()) return;   // §49: a lot an object was created on, fail-closed, one per frame
             if (sCbHold || Sims3.Gameplay.Gameflow.CurrentGameSpeed == Sims3.SimIFace.Gameflow.GameSpeed.Pause) return;   // background fill: never while paused (or held)
             ulong best = 0; float bestD = float.MaxValue;
             Vector3 cam = CameraController.GetTarget();
@@ -1052,7 +1057,7 @@ namespace Ts3Fixes
             if (op == "desimstate") return UdState();   // docs/370 §42: fades by kind, inventory stashed / restored, beds released
             // harness (docs/370 §20): force the §17 script spawn on a still-born lot (EA's TrySpawnWeatherStone did not land on one in rerun12).
             // Same shape as EA's: an object made out of the world, placed with FindGoodLocation near a vacant community lot, added to the world.
-            if (op == "spawn") return CbForceSpawn();
+            if (op == "spawn") { sCdOwn++; try { return CbForceSpawn(); } finally { sCdOwn--; } }   // the harness spawn is our own op (§49)
             // harness (docs/370 §53 S3): page one born lot in (one with architecture first: its twins are what a save mid-check
             // kept) and freeze its check until the next save starts, so the save lands inside the page-in window
             if (op == "pageinsave") return CbPageInForSave();

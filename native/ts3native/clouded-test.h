@@ -62,6 +62,12 @@ static void TestClouded() {
     assert(!strcmp(key, "Sunset_Valley.world"));
     ClKey(".x", key, sizeof key);
     assert(!strcmp(key, "_x"));
+    {  // docs/370 §49 seen line: control chars and line breaks become '_', capped, empty stays empty
+        char sl[8];
+        assert(ClSeenLine("A b\nc", sl, sizeof sl) == 5 && !strcmp(sl, "A b_c"));
+        assert(ClSeenLine("123456789", sl, sizeof sl) == 7 && !strcmp(sl, "1234567"));
+        assert(ClSeenLine("", sl, sizeof sl) == 0 && ClSeenLine(NULL, sl, sizeof sl) == 0 && !sl[0]);
+    }
     ClU64 nt = 0;
     assert(ClNameTicks(L"born.00000a1b2c3d4e5f.txt", &nt) && nt == 0xA1B2C3D4E5Full && !ClNameTicks(L"born.00000a1b2c3d4e5f.tmp", &nt) && !ClNameTicks(L"born.1.txt", &nt));
     assert(ClUse(0xA0, true, 0x90, 0xB0) == 0xA0 && ClUse(0xA0, false, 0x90, 0x90) == 0x90 && ClUse(0xA0, false, 0x90, 0xB0) == 0 && ClUse(0xA0, false, 0, 0xB0) == 0);

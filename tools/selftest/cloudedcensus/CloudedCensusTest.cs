@@ -142,6 +142,34 @@ static class CloudedCensusTest
         Check(RunFake(live, 24, 10, sh, out capped, order) == 10 && capped && sh.Count == 0, "capped at 10 fires, nothing moved");
         Check(RunFake(live, 0, 10, sh, out capped, order) == 0 && !capped, "no elapsed time: nothing");
         Check(Math.Abs(CloudedCore.CatchUpFirst(17, 24, 0, 52) - 21) < 1e-9 && Math.Abs(CloudedCore.CatchUpFirst(4, 24, 0, 52) - 8) < 1e-9 && Math.Abs(CloudedCore.CatchUpFirst(20, 24, 0, 52) - 24) < 1e-9 && Math.Abs(CloudedCore.CatchUpFirst(3, 0, 10, 52) - 13) < 1e-9, "first fire: day phase kept, at 24 not 0; one-shot from its set time");
+
+    // docs/370 sec. 49: root creation detector
+    static void CreateDetect()
+    {
+        int max = 600;
+        Check(CloudedCore.CreateVerdict(true, false, true, 0x42, true, 1, max) == CloudedCore.kCdHit, "create: placed on a clouded lot = hit");
+        Check(CloudedCore.CreateVerdict(true, true, true, 0x42, true, 1, max) == CloudedCore.kCdDrop, "create: our own page-in / replay / spawn op never reports");
+        Check(CloudedCore.CreateVerdict(true, false, true, 0x42, false, 1, max) == CloudedCore.kCdClear, "create: loaded lot = clear");
+        Check(CloudedCore.CreateVerdict(true, false, true, 0, true, 1, max) == CloudedCore.kCdClear, "create: not on a lot = clear");
+        Check(CloudedCore.CreateVerdict(true, false, false, 0, false, 5, max) == CloudedCore.kCdWait, "create: not placed yet = wait");
+        Check(CloudedCore.CreateVerdict(true, false, false, 0, false, max, max) == CloudedCore.kCdDrop, "create: never placed by maxAge = drop");
+        Check(CloudedCore.CreateVerdict(false, false, true, 0x42, true, 1, max) == CloudedCore.kCdDrop, "create: destroyed = drop");
+        Check(CloudedCore.VectorVerdict(-1, 9, 3, 0) == 0, "vector: first look is the baseline");
+        Check(CloudedCore.VectorVerdict(5, 5, 0, 0) == 0 && CloudedCore.VectorVerdict(5, 4, 0, 0) == 0, "vector: same or lower count = nothing");
+        Check(CloudedCore.VectorVerdict(5, 6, 1, 0) == 1 && CloudedCore.VectorVerdict(5, 6, 1, 2) == 1, "vector: new script objects reported (Sims or not)");
+        Check(CloudedCore.VectorVerdict(5, 6, 0, 0) == 2, "vector: a rise with no script object and no Sim = native-only create");
+        Check(CloudedCore.VectorVerdict(5, 6, 0, 1) == 0, "vector: a rise explained by a Sim walking on is not a create");
+        string[] ty = { "Ts3Fixes.Fixes+CdHooks", "Sims3.SimIFace.Simulator", "Sims3.Gameplay.GlobalFunctions", "Sims3.Gameplay.Objects.Spawners.WeatherStone", "X" };
+        string[] me = { "CreateHook", "CreateObject", "CreateObjectOutOfWorld", "TrySpawn", "Y" };
+        Check(CloudedCore.CreatorOf(ty, me) == "Sims3.Gameplay.Objects.Spawners.WeatherStone.TrySpawn", "creator: first frame below the plumbing");
+        Check(CloudedCore.CreatorOf(new[] { "Sims3.SimIFace.Objects", null }, new[] { "Clone", null }) == "unknown", "creator: only plumbing = unknown");
+        Check(CloudedCore.CreatorOf(new[] { "Sims3.SimIFace.SimulatorX" }, new[] { "M" }) == "Sims3.SimIFace.SimulatorX.M", "creator: plumbing matched by whole type name");
+        Check(CloudedCore.CreatorOf(new[] { "NRaas.Mod Thing" }, new[] { "Make" }) == "NRaas.Mod_Thing.Make", "creator: one token");
+        Dictionary<string, int> d = new Dictionary<string, int>();
+        Check(CloudedCore.FirstN(d, "k", 2) && CloudedCore.FirstN(d, "k", 2) && !CloudedCore.FirstN(d, "k", 2) && d["k"] == 3, "light logging: first N lines, every sighting counted");
+        Check(CloudedCore.CreateKey("Stairs", "unknown", "vector") == "Stairs unknown vector", "seen key: three tokens");
+        Check(CloudedCore.CreateLine(0x1Aul, "WeatherStone", "A.B", "managed", "play") == "clouded-create: lot=0x000000000000001A class=WeatherStone creator=A.B path=managed phase=play", "create line keys");
+        Check(CloudedCore.CreateSummary("10min", 4, 2, 1, 1, 0, 3, "a x3").StartsWith("clouded-create: summary when=10min total=4 keys=2 lots=1 pageins=1 pending=0 dropped=3 top=a x3"), "summary line keys");
     }
 
     static void Main()
@@ -201,7 +229,7 @@ static class CloudedCensusTest
         g = Clear(); g.PurchasableVenue = 1; g.Resort = 0; g.SimsOn = 1; Check(CloudedCore.Decide(g, false, true) == CloudedCore.kSimsOn, "venue lift keeps the Sim rules");
         g = Clear(); g.PurchasableVenue = 1; g.Resort = 0;
         Check(!CloudedCore.AllReasons(g, false, true).Contains(CloudedCore.kPurchasable) && CloudedCore.AllReasons(g, false, false).Contains(CloudedCore.kPurchasable), "AllReasons follows the venue lift");
-        Check(CloudedCore.kApiVersion == 18, "api version 18");
+        Check(CloudedCore.kApiVersion == 19, "api version 19");
         {   // docs/370 §55: the masks of each row word are pairwise disjoint and cover the word
             uint[] fm = { CloudedCore.kFlagForeign, CloudedCore.kFlagVacant, CloudedCore.kFlagRefill, CloudedCore.kFlagWbData, CloudedCore.kFlagKeeps,
                 CloudedCore.kFlagProxy, CloudedCore.kFlagProxyKinds, CloudedCore.kFlagProxyWStart, CloudedCore.kFlagProxyWEnd, CloudedCore.kFlagSpare, CloudedCore.kFlagVenueMask };
@@ -503,6 +531,7 @@ static class CloudedCensusTest
         Check(CloudedCore.DailyRunsBetween(2600, 800, 100, 3.0) == 0 && CloudedCore.DailyRunsBetween(0, 5000, 0, 3.0) == 0, "backwards clock / no tick rate: none");
         CatchUp();
         Hooks();
+        CreateDetect();
         Console.WriteLine(sFails == 0 ? "cloudedcensus selftest: PASS" : "cloudedcensus selftest: " + sFails + " FAIL");
         Environment.Exit(sFails == 0 ? 0 : 1);
     }

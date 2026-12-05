@@ -283,16 +283,14 @@ static bool ClDir(wchar_t* dir) {  // lw\clouded\<world key>\<guid>
     _snwprintf_s(t, 40, _TRUNCATE, L"\\%016I64x", g_clGuid), wcscat_s(dir, MAX_PATH, t), CreateDirectoryW(dir, NULL);
     return true;
 }
-static bool ClLedger(bool add) {  // lw\clouded\ledger.txt "<world key> <guid>": this game and world had manifests
+// `name` under lw\clouded\: true when it holds `line` (whole line); with add, appends it when missing and the file is under max
+static bool ClFileLine(const wchar_t* name, const char* line, bool add, DWORD max) {
     wchar_t f[MAX_PATH];
-    char wk[128], line[200];
-    ClKey(g_clWorld, wk, sizeof wk);
-    if (!ClRoot() || _snwprintf_s(f, MAX_PATH, _TRUNCATE, L"%sledger.txt", g_clRoot) < 0) return false;
-    _snprintf_s(line, sizeof line, _TRUNCATE, "%s %016I64x", wk, g_clGuid);
+    if (!ClRoot() || _snwprintf_s(f, MAX_PATH, _TRUNCATE, L"%s%s", g_clRoot, name) < 0) return false;
     DWORD n = 0;
     u8* p = ClReadAll(f, &n);
     const bool has = p && ClLedgerHas((const char*)p, n, line);
-    if (add && !has) {
+    if (add && !has && n < max) {
         const size_t l = strlen(line);
         char* q = (char*)malloc(n + l + 2);
         if (q) {
@@ -304,6 +302,19 @@ static bool ClLedger(bool add) {  // lw\clouded\ledger.txt "<world key> <guid>":
     }
     free(p);
     return has;
+}
+static bool ClLedger(bool add) {  // lw\clouded\ledger.txt "<world key> <guid>": this game and world had manifests
+    char wk[128], line[200];
+    ClKey(g_clWorld, wk, sizeof wk);
+    _snprintf_s(line, sizeof line, _TRUNCATE, "%s %016I64x", wk, g_clGuid);
+    return ClFileLine(L"ledger.txt", line, add, 0xFFFFFFFFu);
+}
+// docs/370 §49 seen line: printable ASCII only (no line break), at most cap-1 chars; returns the length (0 = nothing to write)
+static size_t ClSeenLine(const char* in, char* out, size_t cap) {
+    size_t n = 0;
+    for (; in && *in && n + 1 < cap; in++) out[n++] = *in >= 0x20 && *in < 0x7F ? *in : '_';
+    out[n] = 0;
+    return n;
 }
 
 // ---- lots ----
@@ -1063,6 +1074,18 @@ static void __cdecl ClIcLog(const void* line) {
     ClStr(line, s, sizeof s);
     Log("%s", s);
 }
+// docs/370 §49: lw\clouded\clouded-create-seen.txt, one "<class> <creator> <path>" line per pair ever seen (deduplicated
+// across sessions, capped at 256 KB); ts3fixes' create detector sends each new pair once per session. Never in a save.
+static int __cdecl ClIcSeen(const void* line) {
+    char raw[256], s[256];
+    ClStr(line, raw, sizeof raw);
+    if (!ClSeenLine(raw, s, sizeof s)) return 0;
+    __try {
+        return ClFileLine(L"clouded-create-seen.txt", s, true, 256 * 1024) ? 0 : 1;
+    } __except (ClFault(GetExceptionInformation())) {
+    }
+    return -1;
+}
 static bool g_clIcOk;
 static void ClRegisterIcs() {
     if (g_clIcOk || !g_asAddIc) return;
@@ -1074,6 +1097,7 @@ static void ClRegisterIcs() {
         {"Ts3Fixes.CloudedNative::Open", (const void*)ClIcOpen},       {"Ts3Fixes.CloudedNative::Quit", (const void*)ClIcQuit},
         {"Ts3Fixes.CloudedNative::LotCount", (const void*)ClIcLotCount}, {"Ts3Fixes.CloudedNative::Log", (const void*)ClIcLog},
         {"Ts3Fixes.CloudedNative::ListRow", (const void*)ClIcListRow}, {"Ts3Fixes.CloudedNative::MarkExt", (const void*)ClIcMarkExt},
+        {"Ts3Fixes.CloudedNative::Seen", (const void*)ClIcSeen},
     };
     for (const auto& ic : kIcs) g_asAddIc(ic.name, ic.fn);
     g_clIcOk = true;

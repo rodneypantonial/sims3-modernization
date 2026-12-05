@@ -605,6 +605,7 @@ namespace Ts3Fixes
         [Tunable] public static bool kCloudedDesimStub = false;  // unloaddesim (UnloadDesim.cs, docs/370 §42): non-household Sims blocking an unload are de-instantiated (seen: walk off first); needs kCloudedBorn
         [Tunable] public static bool kCloudedHouseboats = false;  // cloudedborn lever 2 (docs/370 §44, CloudedHouseboats.cs): a port lot, its moored houseboat hull and houseboat lot cloud and page in as one unit; needs kCloudedBorn
         [Tunable] public static bool kCloudedKeepObjects = false;  // cloudedborn (CloudedKeep.cs, docs/370 §56): a lot pinned only by rabbit holes / role givers is born with those objects loaded (native per-object keep); needs kCloudedBorn
+        [Tunable] public static bool kCloudedCreateDetect = false;  // cloudedcreatedetect (docs/370 §49, CloudedCreate.cs): logs objects any creator makes on a clouded lot and pages that lot in (detector only); needs kCloudedBorn
         [Tunable] public static bool kCloudedVacant = false;  // cloudedborn: vacant homes may be born too (loaded first by real estate, move-in, Edit Town); needs kCloudedBorn
         [Tunable] public static bool kCloudedVenues = false;  // cloudedborn: venues, community and rabbit-hole lots may be born too (docs/370 §43, CloudedVenues.cs); needs kCloudedBorn
         [Tunable] public static bool kCloudedWorldTypes = false;  // cloudedborn lever 3 (docs/370 §45, CloudedWorldTypes.cs): per-hook world-type rules instead of refusing every future-world lot; needs kCloudedBorn

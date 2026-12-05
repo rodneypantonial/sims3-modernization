@@ -164,6 +164,8 @@
 #   unloaddesim
 # docs/370 §54 cloudedcatchup (2026-12-05): page-in replays a born lot's own alarms (plants, food spoil, ageing), NOT RUN (queue clouded-catchup-1205, not armed):
 #   cloudedcatchup
+# docs/370 sec. 49 cloudedcreatedetect (2026-12-05): diagnostic detector for clouded lots, needs cloudedborn, NOT RUN (queue clouded-createdetect-1205):
+#   cloudedcreatedetect
 # contributor PR spotwaitattr (docs/641, 2026-11-23): log and counters only, default off, NOT RUN:
 #   spotwaitattr
 # sweep5 2026-11-28: held OFF by Rodney (crash question, 3 of 9 launches) or log only
