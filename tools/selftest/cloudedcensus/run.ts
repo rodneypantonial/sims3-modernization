@@ -97,11 +97,18 @@ import { writeFileSync } from 'node:fs';
 const core = readFileSync(join(ROOT, 'mods', 'ts3fixes', 'src', 'CloudedCore.cs'), 'utf8');
 const mutants: [string, string, string][] = [
   ['CC override no longer pins', 'if (!l.Known && (l.Statics > 0 || l.Instance > 0 || l.Cctor))', 'if (false)'],
-  ['unknown H3 default not PIN', 'H3(kRulePin, "BakeSaleTable"', 'H3(kRuleWhole, "BakeSaleTable"'],
+  ['unknown H3 default not PIN', 'H3(kRulePin, "BarProfessional"', 'H3(kRuleWhole, "BarProfessional"'],
   ['RP always lifted', 'h.Pins = !(lifts && PinLifted(h.Key, wbKnown, spawnerQuiet));', 'h.Pins = false;'],
   ['Platform not REC', '{ "Stairs", "Pool", "Platform" }', '{ "Stairs", "Pool" }'],
   ['drop keeps unrecorded copies', 'Array.IndexOf(recordIds, layerIds[i]) < 0', 'Array.IndexOf(recordIds, layerIds[i]) >= 0'],
   ['kept spawn off-query counted', 'native - rand - keptSeen - keptOff -', 'native - rand - keptSeen -'],
+  ['keep: other pins ignored', 'if (pins[i] && !keep[i]) return null;', 'if (false) return null;'],
+  ['keep: children not kept', 'if (keep[p] && !keep[i]) { keep[i] = true; grew = true; }', ''],
+  ['keep: off-lot link allowed', 'if (p < -1 || p >= n) { if (keep[i]) return null; continue; }', 'if (p < -1 || p >= n) continue;'],
+  ['keep: whole lot accepted', 'return kept < n ? keep : null;', 'return keep;'],
+  ['role giver pins residential', 'if (community && HasIface(ifaces, "IRoleGiver"))', 'if (HasIface(ifaces, "IRoleGiver"))'],
+  ['H7 role-giver class pins residential', '&& (community || !RoleGiverClass(l.Name))', ''],
+  ['keep: urnstone kind', 'pinKey == "rabbit hole" || pinKey == "role giver"', 'pinKey != null'],
 ];
 let killed = 0;
 for (const [name, from, to] of mutants) {

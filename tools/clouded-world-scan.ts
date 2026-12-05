@@ -286,7 +286,9 @@ export function hooksOf(h: Hierarchy, cls: string): string[] {
 
 // ---- world --------------------------------------------------------------------------------------------------------
 export type LotRow = { world: string; lot: string; kind: string; venue: string; objects: number; born: 'yes' | 'no' | 'venue?'; reason: string; uncovered: Map<string, number>;
-  bornHooks?: 'yes' | 'no' | 'venue?'; reasonHooks?: string; disagree?: string[] };
+  bornHooks?: 'yes' | 'no' | 'venue?'; reasonHooks?: string; disagree?: string[]; bornKeep?: 'yes' | 'no' | 'venue?'; reasonKeep?: string; kept?: number };
+// kCloudedKeepObjects (docs/370 §46): these pins load alone on a born lot (native per-object keep) instead of pinning it
+export const KEEP_PINS = new Set(['rabbit hole', 'role giver']);
 const VACATION = /^(China|Egypt|France).world$/i, FUTURE = /^(Oasis Landing|GPE8_Future).world$/i;
 export type Tuning = { commercial: string[]; residential: string[] };
 const last = (c: string) => c.split(/[.+]/).pop()!;
@@ -336,10 +338,12 @@ export function scanWorld(file: string, product: Map<bigint, string>, h: Hierarc
       }
       hpins = [...hp];
     }
+    // keep lever: the hook pins minus the kept kinds; kept = objects of a kept kind (the native keep list)
+    const kpins = (hpins ?? pins).filter(p => !KEEP_PINS.has(p)), kept = cls.filter(c => KEEP_PINS.has(pinOf(h, c, wbKnown, spawnerQuiet) ?? '')).length;
     const uncovered = new Map<string, number>();
     if (born !== 'no') for (const c of cls) if (!covered(h, c, seen)) uncovered.set(c, (uncovered.get(c) ?? 0) + 1);
     return { world: name, lot: '0x' + x.inst.toString(16).toUpperCase().padStart(16, '0'), kind, venue, objects: cls.length, born, reason, uncovered,
-      ...(hpins ? { bornHooks: bornOf(why(hpins)), reasonHooks: why(hpins), disagree } : {}) };
+      ...(hpins ? { bornHooks: bornOf(why(hpins)), reasonHooks: why(hpins), disagree } : {}), bornKeep: bornOf(why(kpins)), reasonKeep: why(kpins), kept };
   });
 }
 
@@ -513,8 +517,8 @@ if (import.meta.main) {
   for (const f of files) rows.push(...scanWorld(f, product, h, seen, await scriptFacts(readFileSync(f), atlas), tn, ht));
   if (a.logs) calibrate(rows, a.logs.split(','), a['cal-out']);
   const esc = (s: string) => /[",]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
-  const csv = ['world,lot,kind,venue,objects,would_born,reason,would_born_hooks,reason_hooks,uncovered_classes'].concat(rows.map(r => [r.world, r.lot, r.kind, r.venue, r.objects, r.born, r.reason, r.bornHooks ?? '', r.reasonHooks ?? '',
-    [...r.uncovered].sort((x, y) => y[1] - x[1]).map(([c, n]) => `${c.split('.').pop()}x${n}`).join(';')].map(v => esc(String(v))).join(','))).join('\n') + '\n';
+  const csv = ['world,lot,kind,venue,objects,would_born,reason,would_born_hooks,reason_hooks,uncovered_classes,would_born_keep,reason_keep,kept_objects'].concat(rows.map(r => [r.world, r.lot, r.kind, r.venue, r.objects, r.born, r.reason, r.bornHooks ?? '', r.reasonHooks ?? '',
+    [...r.uncovered].sort((x, y) => y[1] - x[1]).map(([c, n]) => `${c.split('.').pop()}x${n}`).join(';'), r.bornKeep ?? '', r.reasonKeep ?? '', r.kept ?? 0].map(v => esc(String(v))).join(','))).join('\n') + '\n';
   if (a.out) writeFileSync(a.out, csv);
   // summary per world + ranked uncovered classes (lots, objects, flags)
   const agg = new Map<string, { lots: number; objs: number; worlds: Set<string> }>();
@@ -524,6 +528,8 @@ if (import.meta.main) {
     const kinds = new Map<string, number>(); rs.forEach(r => kinds.set(r.kind, (kinds.get(r.kind) ?? 0) + 1));
     const unc = new Map<string, number>(); rs.forEach(r => r.uncovered.forEach((n, c) => unc.set(c, (unc.get(c) ?? 0) + 1)));
     const byH = (k: string) => rs.filter(r => r.bornHooks === k).length;
+    const gain = rs.filter(r => r.bornKeep === 'yes' && (r.bornHooks ?? r.born) !== 'yes');
+    console.log(`KEEP ${w} | keep lever on: born yes ${rs.filter(r => r.bornKeep === 'yes').length} (+${gain.length} lots, +${gain.reduce((s, r) => s + r.objects - (r.kept ?? 0), 0)} objects clouded, ${gain.reduce((s, r) => s + (r.kept ?? 0), 0)} kept)`);
     console.log(`WORLD ${w} | lots ${rs.length} | born yes ${by('yes')} venue? ${by('venue?')} no ${by('no')} | hooks: yes ${byH('yes')} venue? ${byH('venue?')} no ${byH('no')} | kinds ${[...kinds].map(([k, n]) => `${k} ${n}`).join(', ')} | uncovered classes ${unc.size}: ${[...unc].sort((x, y) => y[1] - x[1]).slice(0, 6).map(([c, n]) => `${c.split('.').pop()} ${n}`).join(', ')}`);
     rs.forEach(r => r.uncovered.forEach((n, c) => { const v = agg.get(c) ?? { lots: 0, objs: 0, worlds: new Set() }; v.lots++; v.objs += n; v.worlds.add(w.replace('.world', '')); agg.set(c, v); }));
   }

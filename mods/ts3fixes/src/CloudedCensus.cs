@@ -220,10 +220,13 @@ namespace Ts3Fixes
                 || n.StartsWith("WorldLoad") || n.StartsWith("OnPreLoad") || n == "Startup" || n == "StartUp" || n == "GameplayInit";
         }
 
-        internal static CloudedCore.HookResult CldHooksOf(Type type)
+        internal static CloudedCore.HookResult CldHooksOf(Type type) { return CldHooksOf(type, true); }
+        static readonly Dictionary<Type, CloudedCore.HookResult> sCldHooksOff = new Dictionary<Type, CloudedCore.HookResult>();   // off community lots
+        internal static CloudedCore.HookResult CldHooksOf(Type type, bool community)
         {
             CloudedCore.HookResult r;
-            if (sCldHooks.TryGetValue(type, out r)) return r;
+            Dictionary<Type, CloudedCore.HookResult> cache = community ? sCldHooks : sCldHooksOff;
+            if (cache.TryGetValue(type, out r)) return r;
             List<CloudedCore.HookLevel> chain = new List<CloudedCore.HookLevel>();
             for (Type t = type; t != null && t != typeof(GameObject) && t != typeof(object); t = t.BaseType)
             {
@@ -238,8 +241,8 @@ namespace Ts3Fixes
             }
             List<string> ifs = new List<string>();
             foreach (Type i in type.GetInterfaces()) ifs.Add(i.Name);
-            r = CloudedCore.ClassifyHooks(chain.ToArray(), ifs.ToArray(), sCldLiftWb >= 0, sCldLiftWb == 1, sCldLiftSpawner == 1);
-            sCldHooks[type] = r;
+            r = CloudedCore.ClassifyHooks(chain.ToArray(), ifs.ToArray(), sCldLiftWb >= 0, sCldLiftWb == 1, sCldLiftSpawner == 1, community);
+            cache[type] = r;
             return r;
         }
 
@@ -248,7 +251,7 @@ namespace Ts3Fixes
         static void CldHooksReset(bool wb, bool spawner)
         {
             int ctx = (wb ? 1 : 0) | (spawner ? 2 : 0);
-            if (ctx != sCldHooksCtx) { sCldHooks.Clear(); sCldHooksCtx = ctx; }
+            if (ctx != sCldHooksCtx) { sCldHooks.Clear(); sCldHooksOff.Clear(); sCldHooksCtx = ctx; }
         }
 
         // the mark's pin: the hook classifier decides; the class-name lists (CldPinOf) are the cross-check (docs/370 §41.2)
@@ -256,7 +259,7 @@ namespace Ts3Fixes
         {
             string oldKey;
             string old = CldPinOf(g, out oldKey);
-            CloudedCore.HookResult h = CldHooksOf(g.GetType());
+            CloudedCore.HookResult h = CldHooksOf(g.GetType(), g.LotCurrent == null || g.LotCurrent.IsCommunityLot);   // §48: role givers pin community lots only
             key = h.Pins ? h.Key : null;
             Type t = g.GetType();
             if (!sCldHookLogged.ContainsKey(t))
