@@ -5,6 +5,7 @@
 //        every waiting queue of a live chain (never a running one, never the main checkout): merge each in-scope ledger fix that
 //        is not an ancestor yet, rebuild what the merges touched (native / ts3fixes / ts3agent), register set <line>-p<n> in that
 //        worktree's builds.json, repin.ts <set> --queues <line>, queue.ts --dry-run, commit, push to remote dev
+//        --line <worktree>:<queue.json> also takes a line whose chain is stopped or not armed (refused while a queue.ts runs in that worktree)
 //   node tools/harness/propagate.ts status        line x fix table: merged / pending / conflict / blocked / - (out of scope)
 //   node tools/harness/propagate.ts unblock <line> <commit>
 //   node tools/harness/propagate.ts --self-test
@@ -22,7 +23,7 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import { appendFileSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
-import { QUEUE_DIR } from './hold.ts';
+import { QUEUE_DIR, readOwners } from './hold.ts';
 import { asiVersion, loadDb, packageTuning, saveDb, sha256, tuningMap, tuningXmlOf, type Build } from '../builds.ts';
 
 const HERE = import.meta.dirname, ROOT = resolve(HERE, '..', '..');
@@ -57,11 +58,12 @@ const saveState = (pdir: string, s: PState) => { mkdirSync(pdir, { recursive: tr
 const lineState = (s: PState, key: string) => (s.lines[key] ??= { fails: {}, blocked: {} });
 
 // waiting queues of live chains; a line sharing a worktree with a running queue, or living in the main checkout, is never touched
-export function listLines(queueDir: string, mainRoot: string, isAlive = alive): { lines: Line[]; skipped: string[] } {
+export function listLines(queueDir: string, mainRoot: string, isAlive = alive, owners = readOwners(queueDir)): { lines: Line[]; skipped: string[]; running: Set<string> } {
   const lines = new Map<string, Line>(), running = new Set<string>(), skipped: string[] = [];
   const chains = existsSync(queueDir) ? readdirSync(queueDir).filter(f => /^chain-.+\.json$/.test(f)) : [];
   const states = chains.map(f => { try { return JSON.parse(readFileSync(join(queueDir, f), 'utf8')); } catch { return null; } }).filter(s => s && !s.ended && !s.stopped && isAlive(s.pid));
   for (const s of states) for (const q of s.queues) if (q.status === 'run') running.add(resolve(q.cwd).toLowerCase());
+  for (const [pid, owner] of owners) if (isAlive(pid)) running.add(resolve(owner).toLowerCase()); // queue.ts outside any chain too
   for (const s of states) for (const q of s.queues) {
     if (q.status !== 'wait') continue;
     const cwd = resolve(q.cwd), name = basename(q.queue).replace(/\.json$/i, ''), key = `${cwd}|${q.queue}`;
@@ -69,7 +71,18 @@ export function listLines(queueDir: string, mainRoot: string, isAlive = alive): 
     if (running.has(cwd.toLowerCase())) { skipped.push(`${name}: a queue runs in ${cwd} now`); continue; }
     lines.set(key, { key, name, cwd, queue: q.queue, spec: q.spec, chain: s.name });
   }
-  return { lines: [...lines.values()], skipped };
+  return { lines: [...lines.values()], skipped, running };
+}
+
+// --line <worktree>:<queue.json> of a stopped or never-armed chain: the line by its spec, unless a queue runs in that worktree (string = refusal)
+export function standaloneLine(spec: string, mainRoot: string, running: Set<string>): Line | string {
+  const m = /^(.+):([^:]+\.json)$/i.exec(spec);
+  if (!m) return 'not a <worktree>:<queue.json> spec';
+  const cwd = resolve(m[1]), queue = m[2], name = basename(queue).replace(/\.json$/i, '');
+  if (cwd.toLowerCase() === resolve(mainRoot).toLowerCase()) return `${name}: runs from the main checkout (propagate by hand)`;
+  if (running.has(cwd.toLowerCase())) return `${name}: a queue runs in ${cwd} now`;
+  if (!existsSync(join(cwd, queue))) return `${name}: no ${queue} in ${cwd}`;
+  return { key: `${cwd}|${queue}`, name, cwd, queue, spec, chain: '(no live chain)' };
 }
 
 // one conflicted text: every hunk resolved by `pick` (ours, theirs lines) -> lines, or null when one hunk is not
@@ -351,7 +364,7 @@ function main(argv: string[]) {
   if (cmd === 'unblock') { const s = loadState(PDIR), k = Object.keys(s.lines).find(x => x.endsWith(`${a[0]}.json`) || basename(x.split('|')[1] ?? '', '.json') === a[0]);
     if (!k) { console.error(`no line ${a[0]} in ${PDIR}/state.json`); process.exit(2); }
     const ls = s.lines[k]; for (const c of Object.keys(ls.blocked)) if (c.startsWith(a[1] ?? '')) { delete ls.blocked[c]; delete ls.fails[c]; console.log(`unblocked ${short(c)}`); } saveState(PDIR, s); return; }
-  const fixes = readLedger(), { lines, skipped } = listLines(QUEUE_DIR, MAIN_ROOT);
+  const fixes = readLedger(), { lines, skipped, running } = listLines(QUEUE_DIR, MAIN_ROOT);
   if (cmd === 'status') {
     const s = loadState(PDIR), rows = lines.map(l => { const st = s.lines[l.key], br = tryGit(l.cwd, 'rev-parse', '--abbrev-ref', 'HEAD').out;
       return [l.name, ...fixes.map(f => !inScope(f, l, br) ? '-' : st?.blocked[f.commit] ? 'blocked' : applied(l.cwd, f) ? 'merged' : st?.fails[f.commit] ? 'conflict' : 'pending')]; });
@@ -362,6 +375,8 @@ function main(argv: string[]) {
   if (cmd !== 'run') { console.error('usage: propagate.ts add | run [--dry-run] [--line <spec|name>] [--no-agent] [--session <url>] | status | unblock <line> <commit> | --self-test'); process.exit(2); }
   const want = arg(a, '--line'), dryRun = a.includes('--dry-run');
   const pick = lines.filter(l => !want || l.spec === want || l.name === want || l.name === basename(want).replace(/\.json$/i, ''));
+  const alone = want && !pick.length ? standaloneLine(want, MAIN_ROOT, running) : null; // a stopped / not armed chain's line
+  if (alone && typeof alone !== 'string') pick.push(alone); else if (alone && / runs /.test(alone)) skipped.unshift(alone);
   if (want && !pick.length) console.log(`RESULT ${want}: not a waiting line (${skipped.find(x => x.startsWith(basename(want).replace(/\.json$/i, ''))) ?? 'no live chain waits on it'})`);
   const log = (m: string) => console.log(`${stamp()} propagate: ${m}`);
   withLock(PDIR, () => {
@@ -483,6 +498,14 @@ function selfTest() {
     const ls = listLines(qd, main, pid => pid !== 4);
     assert.deepEqual(ls.lines.map(x => x.name), ['b-wait']); assert.equal(ls.skipped.length, 2, ls.skipped.join(' | '));
     assert.ok(ls.skipped.some(x => /a queue runs in/.test(x)) && ls.skipped.some(x => /main checkout/.test(x)));
+    // --line of a stopped / never-armed chain: taken by spec; refused while a queue.ts (chain or owner registry) runs there
+    mkdirSync(join(d, 'S', 'q'), { recursive: true }); writeFileSync(join(d, 'S', 'q', 's.json'), '{}');
+    const sl = standaloneLine(`${join(d, 'S')}:q/s.json`, main, listLines(qd, main, pid => pid !== 4, new Map()).running);
+    assert.ok(typeof sl !== 'string' && sl.cwd === resolve(join(d, 'S')) && sl.queue === 'q/s.json' && sl.name === 's', String(sl));
+    assert.match(standaloneLine(`${join(d, 'S')}:q/s.json`, main, listLines(qd, main, () => true, new Map([[7, join(d, 'S')]])).running) as string, /a queue runs in/);
+    assert.match(standaloneLine(`${join(d, 'A')}:q/a.json`, main, ls.running) as string, /a queue runs in/, 'chain run status refuses too');
+    assert.match(standaloneLine(`${main}:q/s.json`, main, new Set()) as string, /main checkout/);
+    assert.match(standaloneLine(`${join(d, 'S')}:q/none.json`, main, new Set()) as string, /no q\/none\.json/);
   } finally {
     for (const k of ['PROPAGATE_AGENT_CMD', 'PROPAGATE_USAGE_MAX', 'GIT_AUTHOR_NAME', 'GIT_COMMITTER_NAME', 'GIT_AUTHOR_EMAIL', 'GIT_COMMITTER_EMAIL']) if (env0[k] === undefined) delete process.env[k]; else process.env[k] = env0[k];
     rmSync(d, { recursive: true, force: true });
