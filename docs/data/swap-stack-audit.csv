@@ -363,6 +363,8 @@ CbHooks.NpcPickHook,LotManager,SelectRandomLotForNPCMoveIn,CloudedBorn.cs,NpcPic
 CbHooks.ChooseLotHook,RealEstateManager,ChooseLot,CloudedBorn.cs,ChooseLotOrig,yes,RealEstateManager::ChooseLot > IntroTutorial::AreYouExitingTutorial > .. 5 .. > StateMachineClient::RequestState,CloudedBorn,"keep, stub remap (SavedStacks.cs)"
 CbHooks.MovingShowHook,Sims3.Gameplay.UI.MovingDialog,Show,CloudedBorn.cs,MovingShowOrig,yes,MovingDialog::Show > MapTagPickerDialog::Show > .. 3 .. > Simulator::Sleep,CloudedBorn,"keep, stub remap (SavedStacks.cs)"
 CbHooks.WbCompleteHook,Sims3.Gameplay.WorldBuilderUtil.WorldBuilderData,StartupComplete,CloudedBorn.cs,WbCompleteOrig,yes,WorldBuilderData::StartupComplete > Kraken::Destroy > .. 2 .. > StateMachineClient::RequestState,CloudedBorn,"keep, stub remap (SavedStacks.cs)"
+CbEpVenueHook.RequiredHook,InWorldSubState,PlaceRequiredEPVenues,CloudedBorn.cs,RequiredOrig,yes,InWorldSubState::PlaceRequiredEPVenues > EditTownModel::EndPlaceLotContents > Simulator::Sleep,CloudedBorn,"keep, stub remap (SavedStacks.cs)"
+CbEpVenueHook.WizardHook,InWorldSubState,PlaceLotWizardCheck,CloudedBorn.cs,WizardOrig,yes,InWorldSubState::PlaceLotWizardCheck > BinModel::ClearExportBin > .. 4 .. > StateMachineClient::RequestState,CloudedBorn,"keep, stub remap (SavedStacks.cs)"
 CbTombHooks.CreateHook,TombRoomManager,CreateOrRemoveTombRoomManagerFromLotAsNecessary,CloudedTomb.cs,CreateOrig,no,no path to a yield in 1 overload(s),CloudedTomb,keep
 CbTombMgrHook.OpacityHook,TombRoomManager,DeleteExtraneousDesiredOpacityEntries,CloudedTomb.cs,OpacityOrig,no,no path to a yield in 1 overload(s),CloudedTomb,keep
 CbTombMgrHook.FogHook,TombRoomManager,FogAppropriateRooms,CloudedTomb.cs,FogOrig,no,no path to a yield in 1 overload(s),CloudedTomb,keep

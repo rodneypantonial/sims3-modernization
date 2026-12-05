@@ -23,7 +23,8 @@ namespace Ts3Fixes
         // 11 (2026-12-05): UntaggedVenue rule (docs/370 §43.4)
         // 12 (2026-12-05): Decide / AllReasons venuesLater (lever 1, §43): rule 14 lifted for tagged non-resort venues; Resort fact
         // 13 (2026-12-05): B3 stored venue type (kFlagVenueShift / CountedVenueType, docs/370 §47)
-        public const int kApiVersion = 13;
+        // 14 (2026-12-05): B4 EpVenueTargets (docs/370 §47)
+        public const int kApiVersion = 14;
 
         public const int kNo = 0, kYes = 1, kUnknown = -1;
 
@@ -174,6 +175,23 @@ namespace Ts3Fixes
             if (c[kCPark] >= t[kTPark] && c[kCRabbitHole] == 0) return c[kCPark] >= t[kTBigPark] ? kMtBigPark : kMtSmallPark;
             if (c[kCJobRabbitHole] != 0) return kMtMiscEmpty;
             return kMtMiscExpecting;
+        }
+        // docs/370 §47 B4: the lots EA's required-venue placement (InWorldSubState.PlaceRequiredEPVenues / PlaceLotWizardCheck) can
+        // write onto: this world's AutoVenuePlacement row target per venue type (rowType[i] -> rowLot[i]) whose type no commercial lot
+        // of the world has yet (worldTypes). EA's own check reads the bin, not the lot: a type in alwaysMissing (parks, which EA never
+        // counts as present, and the EP2/EP3 types an EP5 tag reads as) counts as missing, so the list is a superset of EA's targets.
+        // Null on bad input: the caller pages every born lot in.
+        public static List<ulong> EpVenueTargets(int[] rowType, ulong[] rowLot, int[] worldTypes, int[] alwaysMissing)
+        {
+            if (rowType == null || rowLot == null || rowType.Length != rowLot.Length || worldTypes == null || alwaysMissing == null) return null;
+            List<ulong> r = new List<ulong>();
+            for (int i = 0; i < rowType.Length; i++)
+            {
+                if (rowLot[i] == 0 || r.Contains(rowLot[i])) continue;   // EA skips a row without a lot id
+                bool present = Array.IndexOf(alwaysMissing, rowType[i]) < 0 && Array.IndexOf(worldTypes, rowType[i]) >= 0;
+                if (!present) r.Add(rowLot[i]);
+            }
+            return r;
         }
 
         public static int Decide(LotFacts f) { return Decide(f, false); }

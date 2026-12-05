@@ -20,6 +20,7 @@ namespace Ts3Fixes
     {
         static bool sCbVenueBypass;
         static int sCbVenueSet, sCbVenueMismatch;
+        static int sCbVenueMarkYes, sCbVenueMarkNo, sCbVenuePageYes;   // session counts for the harness check "venuetype"
         static FieldInfo sCbVenueField;
 
         static void ApplyCloudedVenueType()
@@ -69,6 +70,7 @@ namespace Ts3Fixes
                 t[CloudedCore.kTFishing] = CbThr("kNumFishingSpotsToConstituteAFishingVenue");
                 t[CloudedCore.kTBigPark] = CbThr("kNumParkObjectsForBigPark");
                 int ours = CloudedCore.CountedVenueType(c, t), ea = (int)lot.GetMetaAutonomyType;
+                if (ours == ea) sCbVenueMarkYes++; else sCbVenueMarkNo++;
                 CbDiag("cloudedborn: venue-type mark lot=0x" + lot.LotId.ToString("X16") + " ea=" + lot.GetMetaAutonomyType + " ours=" + ours + " equal=" + (ours == ea ? "yes" : "no"));
                 return ours == ea && ours > 0 && ours <= 0xFF ? ours : -1;
             }
@@ -93,6 +95,7 @@ namespace Ts3Fixes
             try { lot.CalculateMetaAutonomyTypeAndConsiderAddingToPublicMetaObjects(); } finally { sCbVenueBypass = false; }
             int now = (int)lot.GetMetaAutonomyType;
             if (stored > 0 && stored != now) sCbVenueMismatch++;
+            if (stored > 0 && stored == now) sCbVenuePageYes++;
             CbDiag("cloudedborn: venue-type page-in lot=0x" + lot.LotId.ToString("X16") + " stored=" + stored + " counted=" + now + " (" + lot.GetMetaAutonomyType + ") equal="
                 + (stored == 0 ? "none" : stored == now ? "yes" : "no") + " mismatches " + sCbVenueMismatch);
         }

@@ -133,6 +133,9 @@ const mutants: [string, string, string][] = [
   ['§47 buffet/jump not RP', 'H3(kRuleRp, "BuffetTable", "HorseJump");', 'H3(kRuleWF, "BuffetTable", "HorseJump");'],
   ['§47 B3 gym count off by one', 'if (c[kCGym] >= t[kTGym]) return kMtGym;', 'if (c[kCGym] > t[kTGym]) return kMtGym;'],
   ['§47 B3 park with rabbit hole', 'c[kCPark] >= t[kTPark] && c[kCRabbitHole] == 0', 'c[kCPark] >= t[kTPark]'],
+  ['§47 B4 present type still paged', 'Array.IndexOf(worldTypes, rowType[i]) >= 0;', 'Array.IndexOf(worldTypes, rowType[i]) < -1;'],
+  ['§47 B4 always-missing ignored', 'bool present = Array.IndexOf(alwaysMissing, rowType[i]) < 0 &&', 'bool present ='],
+  ['§47 B4 zero lot id paged', 'if (rowLot[i] == 0 || r.Contains', 'if (r.Contains'],
 ];
 let killed = 0;
 for (const [name, from, to] of mutants) {

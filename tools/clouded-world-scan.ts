@@ -330,7 +330,7 @@ export function scanWorld(file: string, product: Map<bigint, string>, h: Hierarc
     const pinsOf = (venues: boolean) => [...new Set(cls.map(c => pinOf(h, c, wbKnown, spawnerQuiet, venues)).filter(Boolean))] as string[];
     const why = (pins: string[], venues = false) => all === null ? 'object list not decoded' : !lt ? 'lot type not decoded' : occ === null ? 'occupancy unknown'
       : occ ? 'household lives here' : hbLot ? 'houseboat lot' : future ? 'future world' : lt.type === 1 && PURCHASABLE.has(venue) && !(venues && venueRuleLifted(venue)) ? 'purchasable venue type'
-      : lt.type === 1 && venue === 'kCommercialUndefined' ? 'untagged venue type'
+      : !venues && lt.type === 1 && venue === 'kCommercialUndefined' ? 'untagged venue type'   // venues on: B3 stores the counted type (docs/370 §47), live equality checked at the mark
       : venue === 'kEP9_Apartment' || has('TombRoomMarker') ? 'tomb room or apartment shell' : pins.length ? 'pins: ' + pins.join(',')
       : !cls.length ? 'no objects' : venues && venueRuleLifted(venue) ? '' : lt.type === 1 && lt.sub < 0 ? 'community: venue type not in this record version'
       : lt.type === 1 && !NOT_PURCHASABLE.has(venue) ? 'community: purchasable not known for ' + venue : '';

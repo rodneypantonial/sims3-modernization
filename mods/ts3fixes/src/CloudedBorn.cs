@@ -80,6 +80,10 @@ namespace Ts3Fixes
             Patch(typeof(Sims3.Gameplay.UI.MovingDialog), "Show", typeof(CbHooks), "MovingShowHook", "MovingShowOrig");
             Patch(typeof(Sims3.Gameplay.WorldBuilderUtil.WorldBuilderData), "StartupComplete", typeof(CbHooks), "WbCompleteHook", "WbCompleteOrig");
             ApplyCloudedVenueType();   // docs/370 §47 B3
+            // docs/370 §47 B4: EA's required-venue placement writes a venue onto a target lot; a born target would get the venue while
+            // its own layer is still to page in, so the targets page in first (new game: PlayFlowState; old save: the wizard)
+            Patch(typeof(InWorldSubState), "PlaceRequiredEPVenues", typeof(CbEpVenueHook), "RequiredHook", "RequiredOrig");
+            Patch(typeof(InWorldSubState), "PlaceLotWizardCheck", typeof(CbEpVenueHook), "WizardHook", "WizardOrig");
             ApplyCloudedTomb();        // docs/370 §47 B2
         }
 
@@ -634,6 +638,74 @@ namespace Ts3Fixes
             }
         }
 
+        // docs/370 §47 B4: page in every born lot EA's venue placement can target (CloudedCore.EpVenueTargets), before EA reads it.
+        // Parse/Shutdown only when EA's own table is not loaded (EA parses again itself; a second Parse would double its rows).
+        static readonly int[] sEpAlwaysMissing = { (int)CommercialLotSubType.kSmallPark, (int)CommercialLotSubType.kBigPark,
+            (int)CommercialLotSubType.kEP2_ConsignmentStore, (int)CommercialLotSubType.kEP2_FireStation, (int)CommercialLotSubType.kEP2_Junkyard,
+            (int)CommercialLotSubType.kEP2_Salon, (int)CommercialLotSubType.kEP3_DiveBarCriminal };
+        static int sCbEpRuns, sCbEpBorn;   // harness check "venuetype"
+        static void CbEpVenues(string why)
+        {
+            if (CbCount() <= 0) return;
+            sCbEpRuns++;
+            List<ulong> targets = null;
+            int rows = 0;
+            bool own = InWorldSubState.AutoVenuPlacementData.sAutoVenuPlacementData == null;
+            try
+            {
+                if (own) InWorldSubState.AutoVenuPlacementData.Parse();
+                string w = World.GetWorldFileName();
+                List<InWorldSubState.AutoVenuPlacementData> list;
+                if (!InWorldSubState.AutoVenuPlacementData.GetPlacementDataListForWorldName(w, out list) || list == null) targets = new List<ulong>();
+                else
+                {
+                    List<int> types = new List<int>(); List<ulong> lots = new List<ulong>();
+                    foreach (InWorldSubState.AutoVenuPlacementData row in list)
+                    {
+                        if (types.Contains((int)row.VenuType)) continue;
+                        InWorldSubState.AutoVenuPlacementData d = InWorldSubState.AutoVenuPlacementData.GetPlacementDataByWorldName(w, row.VenuType);   // EA's pick
+                        if (d == null) continue;
+                        types.Add((int)row.VenuType); lots.Add(d.LotId);
+                    }
+                    List<int> world = new List<int>();
+                    foreach (object o in LotManager.AllLots) { Lot l = o as Lot; if (l != null && l.LotType == LotType.Commercial) world.Add((int)l.CommercialLotSubType); }
+                    rows = types.Count;
+                    targets = CloudedCore.EpVenueTargets(types.ToArray(), lots.ToArray(), world.ToArray(), sEpAlwaysMissing);
+                }
+            }
+            catch (Exception x) { ShortcutLog("cloudedborn: " + why + " threw " + x.GetType().Name); targets = null; }
+            finally { if (own) try { InWorldSubState.AutoVenuPlacementData.Shutdown(); } catch (Exception) { } }
+            if (targets == null) { CbDiag("cloudedborn: " + why + " targets unknown: page all"); CbPageAll(why, false, null); return; }
+            int born = 0;
+            foreach (ulong id in targets) if (CbIndex(id) >= 0) { born++; CbFirst(LotManager.GetLot(id), why); }
+            sCbEpBorn += born;
+            CbDiag("cloudedborn: " + why + " rows=" + rows + " targets=" + targets.Count + " born=" + born);
+        }
+
+        public class CbEpVenueHook
+        {
+            public void RequiredHook()
+            {
+                try { if (InWorldSubState.ShouldPlaceRequiredEPVenues()) CbEpVenues("ep venue placement"); }   // EA's own first gate
+                catch (Exception x) { ShortcutLog("cloudedborn: ep venue placement threw " + x.GetType().Name); }
+                RequiredOrig();
+            }
+            public void RequiredOrig() { } // receives InWorldSubState.PlaceRequiredEPVenues's original body
+
+            public void WizardHook()
+            {
+                try
+                {
+                    WorldType t = GameUtils.GetCurrentWorldType();   // EA's own first gate of PlaceLotWizardCheck
+                    if (!GameStates.IsNewGame && (t == WorldType.Base || t == WorldType.Downtown) && GameStates.PrevInWorldStateId == InWorldState.SubState.None
+                        && !GameStates.WorldMoveRequested) CbEpVenues("ep venue wizard");
+                }
+                catch (Exception x) { ShortcutLog("cloudedborn: ep venue wizard threw " + x.GetType().Name); }
+                WizardOrig();
+            }
+            public void WizardOrig() { } // receives InWorldSubState.PlaceLotWizardCheck's original body
+        }
+
         static void CbFirst(Lot lot, string why)
         {
             if (lot == null || CbCount() <= 0) return;
@@ -777,6 +849,14 @@ namespace Ts3Fixes
                 return r;
             }
             if (op == "roundtrip") return CbRoundTrip();
+            // docs/370 §47 B3/B4: venue-type equality at the mark and at page-in (no = 0 expected), EA venue placement page-ins
+            if (op == "venuetype")
+            {
+                string v = "cloudedborn: venuetype mark yes " + sCbVenueMarkYes + " no " + sCbVenueMarkNo + " page-in yes " + sCbVenuePageYes + " no " + sCbVenueMismatch
+                    + " ep-venue runs " + sCbEpRuns + " born " + sCbEpBorn + " left " + n;
+                DiagLine(v);
+                return v;
+            }
             if (op == "venuenpc" || op == "venuehh") return VnVisitCheck(op == "venuehh");   // docs/370 §43 lever 1
             if (op == "desimhome") return UdHomeCheck();   // docs/370 §42: a de-instantiated resident comes home (destination page-in)
             // harness (docs/370 §20): force the §17 script spawn on a still-born lot (EA's TrySpawnWeatherStone did not land on one in rerun12).

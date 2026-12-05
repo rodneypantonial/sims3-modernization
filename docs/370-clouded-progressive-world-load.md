@@ -1658,5 +1658,34 @@ Branch `gaps/holders-epA-1205` (lever 1 `gaps/lever1-venues-1205` merged first).
   **The tomb pins stay** (`kTombOrShell`, TombRoomMarker / KeystonePanel / TreasureSpawnPoint classes) until a travel arrival
   repro (lever 3b, `gaps/lever3-worldtypes-1205`) runs this replay (I-660-A06): no tomb lot is born yet, the guards are idle.
 - **I-660-A03**: lines `cloudedborn: active-lot at world-load|world-start` (new game, travelling, active lot id or null).
-- **Not built:** B4 (festival lot placement: pre-hook `InWorldSubState.PlaceLotWizardCheck`, page in born lots first), B1
-  (waits on `rh-roleskip`), SlidingBookcase / SculptingStation (gap E3).
+- **Not built:** B1 (waits on `rh-roleskip`), SlidingBookcase / SculptingStation (gap E3), the `SeasonalLotMarker` pin lift
+  (RP `UpdateSeason(false)` after page-in; the marker keeps its lot loaded, so a festival lot is never born today).
+
+### 47.2 Built: B4 EA venue placement page-in (2026-12-05, built, not run)
+
+Static [verified, decompiled `InWorldSubState`, `PlayFlowState`, `EditTownState`, `LiveModeState`, `EditTownModel`]: EA places
+a missing EP venue (Seasons festival grounds among them, `kEP8_Festival`) on two paths. **New game:** `PlayFlowState.Startup`
+calls `PlaceRequiredEPVenues` first (gate `ShouldPlaceRequiredEPVenues`: new game, not travelling, not edit-in-game, no previous
+sub state), before any frame of our fill runs; for each type in `EditTownModel.LotTypesToPrompt` (an EP's venue types no
+in-world community lot has yet, from the bin info list; parks never count as present) it takes the world's
+`AutoVenuePlacement` row (`GetPlacementDataByWorldName`: highest installed product version), bulldozes the row's target lot
+(`PlaceLotContents(..., forceBulldozeSpawners: true)`) and places the venue. A born target would get the venue while its own
+layer is still to page in (§47 B4 [inferred: no run yet]). **Old save:** `PlaceLotWizardCheck` (Play Flow, Edit Town, Live
+Mode startup; gate: not a new game, Base or Downtown world, no previous sub state, no world move) prompts, then forced
+locations go through Edit Town.
+
+Fix (`CloudedBorn.cs` `CbEpVenueHook`, rides `kCloudedBorn`, idle when no lot is born): pre-hooks on both methods, each behind
+EA's own first gate, page in the target lots first. `CloudedCore.EpVenueTargets` picks them: per venue type of this world's
+rows, EA's row pick, kept unless a commercial lot of the world already has that type; parks and the EP2/EP3 types an EP5 tag
+reads as (`Lot.GetOutwardFacingLotSubType`) always count as missing, so the set is a superset of EA's targets. EA's
+`LotTypesToPrompt` is not read (its first read caches the answer before EA fills the export bin). EA's table is parsed and
+shut down only when not loaded (a second `Parse` would double EA's rows). Any exception: every born lot pages in. Line
+`cloudedborn: ep venue placement|wizard rows=R targets=T born=B`; harness verb `CloudedBornCheck venuetype` (mark / page-in
+equality counts and the B4 runs). No harness step forces a festival or the wizard; B4 runs on its own at every new game.
+Self-tests in `tools/selftest/cloudedcensus` (3 mutations). Queue `clouded-epA-1205` (Moonlight Falls + Twinbrook).
+
+Offline rescan (2026-12-05, `docs/data/clouded-world-scan-1205.csv`, untagged rule off with venues on): born lots with the
+venues lever, Sunset Valley 22, China 16, Egypt 10, France 26, Isla Paradiso 49, Twinbrook 18, Bridgeport 16, Appaloosa
+Plains 25, Starlight Shores 16, Moonlight Falls 30, Sims University 16, Oasis Landing / future / test world 0. Untagged lots
+still read "no" with venues on (13 lots: other pins hold them), so B3 adds no offline count; it lifts them live only when
+the mark's equality holds.

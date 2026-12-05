@@ -124,7 +124,7 @@ static class CloudedCensusTest
         g = Clear(); g.PurchasableVenue = 1; g.Resort = 0; g.SimsOn = 1; Check(CloudedCore.Decide(g, false, true) == CloudedCore.kSimsOn, "venue lift keeps the Sim rules");
         g = Clear(); g.PurchasableVenue = 1; g.Resort = 0;
         Check(!CloudedCore.AllReasons(g, false, true).Contains(CloudedCore.kPurchasable) && CloudedCore.AllReasons(g, false, false).Contains(CloudedCore.kPurchasable), "AllReasons follows the venue lift");
-        Check(CloudedCore.kApiVersion == 13, "api version 13");
+        Check(CloudedCore.kApiVersion == 14, "api version 14");
 
         // docs/370 §47 B3: EA's untagged venue count (Lot.UpdateCommercialMetaAutonomyType) on synthetic object sets, EA's tunables
         long[] thr = new long[CloudedCore.kTCount];
@@ -156,6 +156,15 @@ static class CloudedCensusTest
         }
         Check(CloudedCore.CountedVenueType(new long[3], thr) == -1, "venue count refuses a short count array");
         Check(CloudedCore.StoredVenue((uint)CloudedCore.kMtBigPark << CloudedCore.kFlagVenueShift | 8u | 2u) == CloudedCore.kMtBigPark && CloudedCore.StoredVenue(10u) == 0, "stored venue type bits 16-23");
+
+        // §47 B4: EA's venue placement targets: a row whose type the world lacks pages its lot in; a present type does not, unless
+        // EA never counts it present (parks, EP5-tag types); no lot id or the same lot twice adds nothing; bad input: page all (null)
+        {
+            List<ulong> t = CloudedCore.EpVenueTargets(new int[] { 10, 20, 30, 40, 50 }, new ulong[] { 0xA, 0xB, 0xC, 0, 0xA }, new int[] { 20, 30 }, new int[] { 30 });
+            Check(t != null && t.Count == 2 && t[0] == 0xA && t[1] == 0xC, "ep venue targets: missing type and always-missing park, present type skipped, no id / repeat lot skipped");
+            Check(CloudedCore.EpVenueTargets(new int[] { 10 }, new ulong[0], new int[0], new int[0]) == null && CloudedCore.EpVenueTargets(new int[] { 10 }, new ulong[] { 1 }, null, new int[0]) == null, "ep venue targets: bad input gives null (page all)");
+            Check(CloudedCore.EpVenueTargets(new int[0], new ulong[0], new int[0], new int[0]).Count == 0, "ep venue targets: no row, no page-in");
+        }
 
         // vacant homes later: only a known-vacant residential lot; occupied or unknown occupancy stays must-load
         g = Clear(); g.Residential = 1;
