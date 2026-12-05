@@ -139,7 +139,7 @@ namespace Ts3Fixes
         {
             if (o == null || o.OwnerDescription == null || !sRhHhParked.ContainsKey(o.OwnerDescription)) return false;
             Career c = o as Career;
-            return c != null && c.CareerLoc == null;
+            return c != null && sRhLoc.GetValue(c) == null;   // the field: the getter hook (sec. 56.10) walks the stack for a parked career
         }
 
         // RhLiveMust, household scope: null = this occupation does not need its lot now
@@ -535,13 +535,17 @@ namespace Ts3Fixes
 
             public override bool Test()
             {
+                RhHhCarDef cd = InteractionDefinition as RhHhCarDef;   // car menu pick: the job rides on the definition (sec. 56.10)
+                if (Job == null && cd != null) Job = cd.Job;
                 return base.Test() && (Job == null || !RhHhParkedOcc(Job) || RhHhVanillaTest(Actor, Job, Autonomous));
             }
 
             protected override bool Run()
             {
+                RhHhCarDef cd = InteractionDefinition as RhHhCarDef;
+                if (Job == null && cd != null) Job = cd.Job;
                 if (Job == null || !RhHhWaitBound(Job, Actor)) return false;
-                InteractionInstance w = Then != null ? Then() : Job.CreateWorkInteractionInstance();
+                InteractionInstance w = Then != null ? Then() : cd != null ? RhHhCarThen(this, cd) : Job.CreateWorkInteractionInstance();
                 return w != null && Actor.InteractionQueue.PushAsContinuation(w, true);
             }
         }
@@ -874,6 +878,7 @@ namespace Ts3Fixes
             sHkLeaveSchool = Patch(typeof(School), "LeaveJobNow", new Type[] { typeof(Career.LeaveJobReason) }, typeof(RhHhSchoolLeaveHook), "LeaveHook", "LeaveOrig");
             sHkAssignJob = Patch(typeof(CareerManager), "AssignJob", new Type[] { typeof(Occupation) }, typeof(RhHhManagerHook), "JobHook", "JobOrig");
             sHkAssignJob = Patch(typeof(CareerManager), "AssignSchool", new Type[] { typeof(School) }, typeof(RhHhManagerHook), "SchoolHook", "SchoolOrig") && sHkAssignJob;
+            RhHhInstallHooks6();
         }
         static bool RhHhOfficeOk() { return sHkOffice; }
         static bool RhHhSimLocOk() { return sHkSimLoc; }
@@ -1019,6 +1024,160 @@ namespace Ts3Fixes
             public bool SchoolOrig(School school) { return false; }
         }
 
+        // ---- sixth pass (sec. 56.10): the generic rabbit-hole readers and the car menu ----
+        // RabbitHoleInteraction<,>.BeforeExitRabbitHoleAndRouteAway and VisitRabbitHoleBase<>.InRabbitHole read only
+        // `CareerLoc.Owner == Target` (fake-sick catch, boredom buff) [V]. Our swap does not take generic types, so the hook sits on the
+        // callee: Career.get_CareerLoc (virtual, reached by callvirt, never inlined: docs/293). A bound career returns EA's field at
+        // once; a parked one returns null as before, except when the calling EA frame is one of those two generic methods (a mod
+        // subclass that calls base keeps that frame): then a read-only stand-in whose Owner is the object with the parked id (the
+        // building when it is in, else null). Target is a live rabbit hole the Sim is inside, so `Owner == Target` gives vanilla's
+        // answer either way, with no page-in and no field write [I: the building keeps its ObjectGuid across page-in, as the lend uses].
+        static bool sHkLocRead, sHkCarMenu;
+        static Type sRhWorkDefT, sRhSchoolDefT, sRhPlayDefT;
+        static int sRhHhRhReads;
+        static void RhHhInstallHooks6()
+        {
+            sHkLocRead = Patch(typeof(Career), "get_CareerLoc", Type.EmptyTypes, typeof(RhHhLocHook), "LocHook", "LocOrig");
+            const BindingFlags all = BindingFlags.Public | BindingFlags.NonPublic;
+            sRhWorkDefT = typeof(WorkInRabbitHole).GetNestedType("Definition", all);
+            sRhSchoolDefT = typeof(GoToSchoolInRabbitHole).GetNestedType("Definition", all);
+            Type pg = typeof(ProSports).GetNestedType("PlayGame", all);
+            sRhPlayDefT = pg == null ? null : pg.GetNestedType("Definition", all);
+            Type car = typeof(Sims3.Gameplay.Objects.Vehicles.CarOwnable.GoToWorkOrSchoolProxy).GetNestedType("Definition", all);
+            sHkCarMenu = car != null && sRhWorkDefT != null && sRhSchoolDefT != null && sRhPlayDefT != null
+                && Patch(car, "AddInteractions", new Type[] { typeof(InteractionObjectPair), typeof(Sim), typeof(Sims3.Gameplay.Objects.Vehicles.IOwnableVehicle), typeof(List<InteractionObjectPair>) }, typeof(RhHhCarMenuHook), "AddHook", "AddOrig");
+        }
+        static bool RhHhRhExitOk() { return sHkLocRead; }
+        static bool RhHhCarMenuOk() { return sHkCarMenu; }
+
+        // the first EA frame above the getter: one of the two generic rabbit-hole readers (frames of our own assembly and the swapped
+        // getter itself are skipped)
+        internal static bool RhHhRhFrame(string name, Type declaring)
+        {
+            if (declaring == null) return false;
+            Type d = declaring.IsGenericType ? declaring.GetGenericTypeDefinition() : declaring;
+            return (name == "InRabbitHole" && d == typeof(RabbitHole.VisitRabbitHoleBase<>))
+                || (name == "BeforeExitRabbitHoleAndRouteAway" && d == typeof(RabbitHole.RabbitHoleInteraction<,>));
+        }
+        static bool RhHhRhCaller()
+        {
+            try
+            {
+                Assembly ours = typeof(Fixes).Assembly;
+                for (int i = 1; i < 8; i++)
+                {
+                    MethodBase m = new System.Diagnostics.StackFrame(i, false).GetMethod();
+                    if (m == null) return false;
+                    Type t = m.DeclaringType;
+                    if (m.Name == "get_CareerLoc" || (t != null && t.Assembly == ours)) continue;
+                    return RhHhRhFrame(m.Name, t);
+                }
+            }
+            catch (Exception) { }
+            return false;   // unknown caller: null, as before this hook
+        }
+        public class RhHhLocHook
+        {
+            public CareerLocation LocHook()
+            {
+                CareerLocation l = LocOrig();
+                if (l != null || sRhHhParked.Count == 0) return l;
+                Career c = (Career)(object)this;
+                if (c.OwnerDescription == null || !sRhHhParked.ContainsKey(c.OwnerDescription) || !RhHhRhCaller()) return null;
+                try
+                {
+                    ObjectGuid g = (ObjectGuid)sRhOwner.GetValue(c);
+                    RabbitHole rh = g == ObjectGuid.InvalidObjectGuid ? null : GameObject.GetObject(g) as RabbitHole;
+                    CareerLocation own = null;
+                    if (rh != null && rh.CareerLocations != null) rh.CareerLocations.TryGetValue((ulong)c.Guid, out own);
+                    if (own != null) return own;
+                    CareerLocation s = (CareerLocation)System.Runtime.Serialization.FormatterServices.GetUninitializedObject(typeof(CareerLocation));
+                    sRhLocOwnerF.SetValue(s, rh);
+                    if (++sRhHhRhReads <= 5) CbDiag("cloudedborn: rhhh rabbit-hole read served sim=" + c.OwnerDescription.FullName + " in=" + (rh != null));
+                    sRhHhGuardHits++;
+                    return s;
+                }
+                catch (Exception x) { ShortcutLog("cloudedborn: rhhh rabbit-hole read threw " + x.GetType().Name); return null; }
+            }
+            public CareerLocation LocOrig() { return null; }
+        }
+
+        // car menu (CarOwnable.GoToWorkOrSchoolProxy.Definition.AddInteractions): EA's pairs in EA's order; a parked school / job gets
+        // a stand-in pair on the Sim (name from the record: every EA rabbit hole's WorkInRabbitHoleName is the base text for a
+        // non-ProSports career [V: only Stadium and ServoBotArena override it, both for ProSports, which never parks]); picking it
+        // runs the wait-for-job-lot interaction, whose continuation is EA's own car work / school interaction on the bound building.
+        // An occupation that is not a Career next to a parked school (not reachable in vanilla [I]) runs EA's body under the lend.
+        public class RhHhCarMenuHook
+        {
+            public void AddHook(InteractionObjectPair iop, Sim actor, Sims3.Gameplay.Objects.Vehicles.IOwnableVehicle target, List<InteractionObjectPair> results)
+            {
+                Career sc = actor == null ? null : actor.School;
+                Career jc = actor == null ? null : actor.OccupationAsCareer;
+                bool ps = RhHhParkedOcc(sc), pj = RhHhParkedOcc(jc);
+                if ((!ps && !pj) || (actor.Occupation != null && jc == null))
+                {
+                    List<RhHhLent> l = ps || pj ? RhHhLend(actor.SimDescription, "car menu") : null;
+                    try { AddOrig(iop, actor, target, results); } finally { RhHhUnlend(l); }
+                    return;
+                }
+                if (!target.CanBeUsedBy(actor, false)) return;
+                Sims3.Gameplay.Objects.Vehicles.Vehicle v = target as Sims3.Gameplay.Objects.Vehicles.Vehicle;
+                if (sc != null) results.Add(ps ? RhHhCarPair(actor, sc, v) : new InteractionObjectPair(RhHhCarDefOf(sRhSchoolDefT, v), sc.CareerLoc.Owner));
+                if (jc != null && (pj || jc.CareerLoc != null))
+                {
+                    if (pj) results.Add(RhHhCarPair(actor, jc, v));
+                    else
+                    {
+                        results.Add(new InteractionObjectPair(RhHhCarDefOf(sRhWorkDefT, v), jc.CareerLoc.Owner));
+                        if (jc is ProSports) results.Add(new InteractionObjectPair(RhHhCarDefOf(sRhPlayDefT, v), jc.CareerLoc.Owner));
+                    }
+                }
+                sRhHhGuardHits++;
+            }
+            public void AddOrig(InteractionObjectPair iop, Sim actor, Sims3.Gameplay.Objects.Vehicles.IOwnableVehicle target, List<InteractionObjectPair> results) { }
+        }
+        static InteractionDefinition RhHhCarDefOf(Type t, Sims3.Gameplay.Objects.Vehicles.Vehicle v)
+        {
+            ConstructorInfo k = t.GetConstructor(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic, null, new Type[] { typeof(Sims3.Gameplay.Objects.Vehicles.Vehicle) }, null);
+            return k.Invoke(new object[] { v }) as InteractionDefinition;
+        }
+        static InteractionObjectPair RhHhCarPair(Sim a, Career c, Sims3.Gameplay.Objects.Vehicles.Vehicle v) { return new InteractionObjectPair(new RhHhCarDef(c, v), a); }
+        // the car pick after the wait: EA's own definition with the chosen car, on the now bound building, same priority and flags
+        static InteractionInstance RhHhCarThen(RhHhWaitWork w, RhHhCarDef d)
+        {
+            Career c = d.Job;
+            if (c.CareerLoc == null || c.CareerLoc.Owner == null) return null;
+            InteractionDefinition def = RhHhCarDefOf(c is School ? sRhSchoolDefT : sRhWorkDefT, d.Car);
+            return def.CreateInstance(c.CareerLoc.Owner, w.Actor, w.GetPriority(), w.Autonomous, w.CancellableByPlayer);
+        }
+        // shortcut: the school label is the stand-in's own text, not EA's tuning-key name (needs the building's type); upgrade when
+        // the record keeps the type. Work label = EA's base text. Greyed-out tooltip: EA's work text; school shows none.
+        static string RhHhCarName(Sim a, Career c)
+        {
+            if (c is School) return "Go to School";
+            return Sims3.Gameplay.Utilities.Localization.LocalizeString(a.IsFemale, "Gameplay/Abstracts/RabbitHole/WorkInRabbitHole:InteractionName");
+        }
+        static bool RhHhCarTest(Sim a, Career c, bool auto, ref GreyedOutTooltipCallback tip)
+        {
+            if (RhHhVanillaTest(a, c, auto)) return true;
+            if (!(c is School) && a.OccupationAsCareer == c && !c.SpecialWorkDay && (!(c.IsAllowedToWork() || c.ShouldBeAtWork()) || c.DayLength == 0f))
+                tip = delegate { return c.DayLength == 0f ? WorkInRabbitHole.LocalizeString("ZeroDayLengthError") : Sims3.Gameplay.Utilities.Localization.LocalizeString("Gameplay/Careers/WorkInRabbitHole:Closed", c.GetHoursUntilWorkStringRaw()); };
+            return false;
+        }
+        [DoesntRequireTuning]
+        public sealed class RhHhCarDef : InteractionDefinition<Sim, Sim, RhHhWaitWork>
+        {
+            public Career Job;
+            public Sims3.Gameplay.Objects.Vehicles.Vehicle Car;
+            public RhHhCarDef() { }
+            public RhHhCarDef(Career c, Sims3.Gameplay.Objects.Vehicles.Vehicle v) { Job = c; Car = v; }
+            protected override string GetInteractionName(Sim a, Sim target, InteractionObjectPair iop) { return RhHhCarName(a, Job); }
+            protected override bool Test(Sim a, Sim target, bool isAutonomous, ref GreyedOutTooltipCallback greyedOutTooltipCallback)
+            {
+                return a == target && Job != null && RhHhCarTest(a, Job, isAutonomous, ref greyedOutTooltipCallback);
+            }
+        }
+
         // generated from tools/selftest/rhhousehold/readers.tsv (census 2026-12-05, Steam 1.67); RhHhTodo = guard not built yet
         // (installs false, so household rows stay in until every G / S / P guard and every F site is handled)
         static bool RhHhTodo() { return false; }
@@ -1096,13 +1255,13 @@ namespace Ts3Fixes
                 new RhHhReader("Stadium.PlayerWinPercentage (Stadium.cs:1267)", 'W', null),
                 new RhHhReader("Restaurant.GetCostForSim (Restaurant.cs:391)", 'P', RhHhCostOk),
                 new RhHhReader("Tablet.ShowShoppingDialog (Tablet.cs:2210)", 'G', RhHhPolicy),
-                new RhHhReader("RabbitHole.BeforeExitRabbitHoleAndRouteAway (RabbitHole.cs:548)", 'G', RhHhTodo),
+                new RhHhReader("RabbitHole.BeforeExitRabbitHoleAndRouteAway (RabbitHole.cs:548)", 'G', RhHhRhExitOk),
                 new RhHhReader("RabbitHole.ShouldPushOnSim (RabbitHole.cs:2456)", 'S', RhHhPolicy),
-                new RhHhReader("RabbitHole.InRabbitHole (RabbitHole.cs:3290)", 'G', RhHhTodo),
+                new RhHhReader("RabbitHole.InRabbitHole (RabbitHole.cs:3290)", 'G', RhHhRhExitOk),
                 new RhHhReader("ShoppingRabbitHole.InRabbitHole / RecipeShoppingRabbitHole.InRabbitHole (:289, :94)", 'G', RhHhPolicy),
                 new RhHhReader("GetJobInRabbitHole.AddInteractions/Test (GetJobInRabbitHole.cs:40,44,101)", 'G', RhHhPolicy),
                 new RhHhReader("WorkInRabbitHole/GoToSchool/Quit/Retire/DemandRaise/GoToPassport/Debug/Cheats .Test (WorkInRabbitHole.cs:51 etc.)", 'W', null),
-                new RhHhReader("CarOwnable.GoToWorkOrSchoolProxy.AddInteractions (CarOwnable.cs:571-580)", 'P', RhHhTodo),
+                new RhHhReader("CarOwnable.GoToWorkOrSchoolProxy.AddInteractions (CarOwnable.cs:571-580)", 'P', RhHhCarMenuOk),
                 new RhHhReader("Teleporter.DoTeleport (Teleporter.cs:145)", 'P', RhHhTeleOk),
                 new RhHhReader("RoutineMachine.DoTeleport (RoutineMachine.cs:919-923)", 'P', RhHhRoutineOk),
                 new RhHhReader("PickUpFoodAtRabbitholeJob.Run (PickUpFoodAtRabbitholeJob.cs:69)", 'S', RhHhPolicy),

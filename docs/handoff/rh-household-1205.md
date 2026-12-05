@@ -11,14 +11,16 @@ Branch `gaps/rh-household-1205` (on `gaps/rh-live-1205` 7bde24f6e), worktree `.c
 - Pass 5 (§56.9): lend (`RhHhLend`): known EA readers run with the parked job bound to the paged-in building for the call (LeaveJobNow x2,
   holiday bonus, assign, opportunities x4, worklot, graduation x2, restaurant, OfficeLocation, Sim.CareerLocation); transfer = policy; job
   search via rh-live Locations; map tags via fallback / design C. 70 of 73.
-- Household lots still stay in (3 `RhHhTodo`, fail closed). Queue `clouded-rhhh-1205` NOT ARMED.
+- Pass 6 (§56.10): generic rabbit-hole readers via a `Career.get_CareerLoc` hook keyed on the caller frame; car menu stand-in pairs
+  (`RhHhCarDef`, pick = `RhHhWaitWork`, then EA's car definition). 73 of 73, census 90 = 90. Digest change explained: the -1205 entry
+  was the all-off package (hollow). Build `ts3fixes.clouded-rhhh-1205b` (`game-copy/ts3fixes.package.clouded-rhhh-1205b`), queue
+  `clouded-rhhh-1205` repinned to it, NOT ARMED.
 
 ## Next (in order)
-1. Car menu `CarOwnable.GoToWorkOrSchoolProxy.Definition.AddInteractions` (plan as before: `CanBeUsedBy` first, hide parked jobs for
-   EA's call, insert stand-in pairs in EA's order; the pie name can now come from a lend around `WorkInRabbitHoleName`).
-2. `BeforeExitRabbitHoleAndRouteAway` (548) / `InRabbitHole` (3290): methods of the generic `RabbitHoleInteraction<,>`; find a non-generic
-   entry (or check whether the swap can take a closed generic) and lend there.
-3. ProSports page-in-on-read study (readers §56.7).
-4. After the first armed run: read `rhhh late page-in` / `rhhh read before init` lines; raise `kPageInMarginMinutes` if any wait > 0.
-5. Rebuild + register as before (`build-fixes.ts --on <rh-live set>,kCloudedRabbitHoleHousehold --tag clouded-rhhh-1205`, copy to
-   `game-copy/ts3fixes.package.clouded-rhhh-1205`, commit, `builds.ts add`); arm only on readers ok.
+1. ProSports (`RhHhNoPark` old hold still on): readers §56.7 (PlayGame push :650, `ScheduleGameDayCarpool` :746/750,
+   `GamesTillSeasonEnds` :483, `GameDayEndAlarmHandler` / `StartGame`, `Stadium.PlayerWinPercentage`, UI career panel). Known EA
+   readers: lend or serve from a record; unknown readers page in. Then drop `RhHhNoPark` and its selftest must.
+2. Queue `clouded-rhhh-1205`: add steps for leave job (quit on a parked Sim), car menu (pie on the household car: stand-in shown, pick ->
+   arrives at work), a rabbit-hole visit by a parked Sim on a fake-sick evening (the getter hook: `rhhh rabbit-hole read served`),
+   ProSports Sim, save + reload; `scriptErrorsMax: 0`. Dry-run.
+3. After the first armed run: `rhhh late page-in` / `rhhh read before init` lines; raise `kPageInMarginMinutes` if any wait > 0.

@@ -2089,3 +2089,32 @@ worker [V]; build/buy exit runs `FixUpCareersAndCareerLocations` [V]; `Career.On
 - **Still `RhHhTodo` (3):** car menu `GoToWorkOrSchoolProxy.AddInteractions` (plan §56.8), `BeforeExitRabbitHoleAndRouteAway` and
   `InRabbitHole` (methods of the generic `RabbitHoleInteraction<,>`: our swap does not target generic types; needs a non-generic entry).
   ProSports: old hold unchanged, page-in-on-read not studied. Late page-in lead / margin: no run yet, so no logged waits to size it from.
+
+### 56.10 Sixth pass (2026-12-05): 73 of 73, readers ok
+- **Generic rabbit-hole readers (`BeforeExitRabbitHoleAndRouteAway` :548, `VisitRabbitHoleBase<>.InRabbitHole` :3290):** both read only
+  `CareerLoc.Owner == Target` [V], inside generic classes our swap does not target. The hook sits on the callee, `Career.get_CareerLoc`
+  (virtual, reached by `callvirt`, never inlined, docs/293; shape 3 on a class field, layout-safe). A bound career returns EA's field at
+  once. A parked career still returns null, except when the first EA frame above the getter (our frames and the getter skipped, up to
+  7) is one of those two methods, matched on the generic definition (`RabbitHoleInteraction<,>`, `VisitRabbitHoleBase<>`): a mod
+  subclass that calls `base` keeps the frame; a mod's own read is an unknown reader and keeps null, as before. It then gets the
+  building's own `CareerLocation` when the building is in, else a read-only stand-in whose `Owner` is the object with the parked id
+  (null while out). Target is a live rabbit hole the Sim is inside, so `Owner == Target` gives vanilla's answer either way; no page-in, no
+  field write [I: ObjectGuid stable across page-in, as the lend uses]. When it is the job building (paged in, not yet rebound), EA's
+  `LeaveJob(kFired)` runs through the `LeaveJobNow` lend. `RhHhParkedOcc` now reads the field (no stack walk from our own code).
+  Log: `rhhh rabbit-hole read served sim= in=` (first 5). [I] StackFrame names generic frames by their inflated or definition type
+  under the game's Mono: checked live by the queue (the rabbit-hole visit step on a parked Sim); a miss = the old NRE, caught by
+  `scriptErrorsMax: 0`.
+- **Car menu (`GoToWorkOrSchoolProxy.Definition.AddInteractions`):** nothing parked = EA's body. Otherwise `CanBeUsedBy` first, then EA's
+  pairs in EA's order: a bound school / job keeps EA's pair (EA's definitions with the car, by reflection), a parked one gets a stand-in
+  pair on the Sim (`RhHhCarDef`, `[DoesntRequireTuning]`). Name from the record: work = EA's base `WorkInRabbitHoleName` text [V: only
+  Stadium and ServoBotArena override it, both for ProSports, which never parks]; school = the stand-in's own text (shortcut: EA's name
+  comes from the tuning key of the building's type, not in the record). Test = the stand-in's vanilla test; greyed tooltip = EA's work
+  text (school: none, [I] UI only). Picking it runs `RhHhWaitWork` (page-in, wait for the bind), whose continuation is EA's own car
+  work / school definition on the bound building with the same priority and flags. A non-Career occupation next to a parked school
+  (not reachable in vanilla [I]) runs EA's body under the lend.
+- **Tuning digest 85681de410c7 -> 1475c0e76dd8 (entry `ts3fixes.clouded-rhhh-1205`, commit f97bd0072):** not a tuning-template change.
+  The registered file is the default package: its tuning map has all eight `kClouded*` switches of the `--on` set false, every other
+  value equal to the 05f2db346 entry [V, compared key by key]. So that queue arm would have been hollow (household off). Replaced by
+  `ts3fixes.clouded-rhhh-1205b` from `build/ts3fixes-on-...-kCloudedRabbitHoleHousehold.package`; its map differs from the 05f2db346
+  entry in nothing but the tag comment's digest.
+- **ProSports:** unchanged (old hold, `RhHhNoPark`), page-in-on-read not built this pass (handoff).

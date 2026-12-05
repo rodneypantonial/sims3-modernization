@@ -1,5 +1,5 @@
 {
-  "note": "docs/370 sec. 56 household job / school lots clouded between commutes (kCloudedRabbitHoleHousehold on rh-live, branch gaps/rh-household-1205). NOT ARMED: game 2 needs readers ok (73 guards to build, census tools/selftest/rhhousehold/readers.tsv); until then rhhh fails at its mustMatch (fail closed = lots stay in). SV + BP, 2 + 2 sim-days.",
+  "note": "docs/370 sec. 56 household job / school lots clouded between commutes (kCloudedRabbitHoleHousehold on rh-live, branch gaps/rh-household-1205). NOT ARMED: game 2 needs readers ok (73 of 73 guards built 12-05c; ProSports still old hold; census tools/selftest/rhhousehold/readers.tsv); until then rhhh fails at its mustMatch (fail closed = lots stay in). SV + BP, 2 + 2 sim-days.",
   "stopQueueOnFail": false,
   "agentPackage": "game-copy/ts3agent.package.m1203n",
   "regexCases": {
@@ -605,8 +605,8 @@
       "note": "docs/370 sec. 56 household job lots clouded (sv)",
       "asi": "game-copy/ts3native.asi.clouded-proxy-1205",
       "iniBase": "game-copy/ts3native.ini.clouded-p2-1204",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-rhhh-1205",
-      "pinReason": "docs/370 sec. 56: cloudedborn + vacant + desim + ownables + proxy + hold + rhlive + household (ts3fixes.clouded-rhhh-1205, native.clouded-proxy-1205)",
+      "fixesPackage": "game-copy/ts3fixes.package.clouded-rhhh-1205b",
+      "pinReason": "docs/370 sec. 56: cloudedborn + vacant + desim + ownables + proxy + hold + rhlive + household (ts3fixes.clouded-rhhh-1205b, native.clouded-proxy-1205)",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -700,8 +700,8 @@
       "note": "docs/370 sec. 56 household job lots clouded (bp)",
       "asi": "game-copy/ts3native.asi.clouded-proxy-1205",
       "iniBase": "game-copy/ts3native.ini.clouded-p2-1204",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-rhhh-1205",
-      "pinReason": "docs/370 sec. 56: cloudedborn + vacant + desim + ownables + proxy + hold + rhlive + household (ts3fixes.clouded-rhhh-1205, native.clouded-proxy-1205)",
+      "fixesPackage": "game-copy/ts3fixes.package.clouded-rhhh-1205b",
+      "pinReason": "docs/370 sec. 56: cloudedborn + vacant + desim + ownables + proxy + hold + rhlive + household (ts3fixes.clouded-rhhh-1205b, native.clouded-proxy-1205)",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",

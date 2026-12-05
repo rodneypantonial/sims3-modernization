@@ -70,13 +70,13 @@ ProSports.GameDayEndAlarmHandler / StartGame (ProSports.cs:678,850)	game day at 
 Stadium.PlayerWinPercentage (Stadium.cs:1267)	game in stadium	no	W	[V] this==stadium present	-
 Restaurant.GetCostForSim (Restaurant.cs:391)	ordering at any restaurant	no (NRE when Culinary level >= discount level)	P	[V] answer = (this is the clouded RH) = false; needs NRE guard [built 12-05 pass 5: lend, sec. 56.9]	ownerGuid
 Tablet.ShowShoppingDialog (Tablet.cs:2210)	bookstore shopping	yes	G	[V] null -> false = vanilla (Sim is at another bookstore)	-
-RabbitHole.BeforeExitRabbitHoleAndRouteAway (RabbitHole.cs:548)	exiting any RH on a fake sick day	no (NRE)	G	[V] answer false (Target is present, clouded RH is not); needs NRE guard	-
+RabbitHole.BeforeExitRabbitHoleAndRouteAway (RabbitHole.cs:548)	exiting any RH on a fake sick day	no (NRE)	G	[V] answer false (Target is present, clouded RH is not) [built 12-05c: getter hook on Career.get_CareerLoc, caller frame = this generic method, read-only stand-in Owner = object with the parked id]	-
 RabbitHole.ShouldPushOnSim (RabbitHole.cs:2456)	non-selectable Sims only	no	S	[V] returns false for IsSelectable before the deref; parked careers are household	-
-RabbitHole.InRabbitHole (RabbitHole.cs:3290)	inside any RH	no (NRE)	G	[V] answer false for a different RH; needs NRE guard	-
+RabbitHole.InRabbitHole (RabbitHole.cs:3290)	inside any RH	no (NRE)	G	[V] answer false for a different RH [built 12-05c: same getter hook, VisitRabbitHoleBase<>.InRabbitHole frame]	-
 ShoppingRabbitHole.InRabbitHole / RecipeShoppingRabbitHole.InRabbitHole (:289, :94)	inside shop	yes	G	[V] null -> false = vanilla	-
 GetJobInRabbitHole.AddInteractions/Test (GetJobInRabbitHole.cs:40,44,101)	pie menu at a present RH	n/a	G	[V] compare with present location; clouded != present = vanilla	-
 WorkInRabbitHole/GoToSchool/Quit/Retire/DemandRaise/GoToPassport/Debug/Cheats .Test (WorkInRabbitHole.cs:51 etc.)	pie at the target RH	n/a	W	[V] target RH must exist, so the lot is in	-
-CarOwnable.GoToWorkOrSchoolProxy.AddInteractions (CarOwnable.cs:571-580)	pie menu on own car/bike/broom	school: no (NRE); work: yes (option hidden)	P	[V] UI event; target object needed for the pie entry	lotId
+CarOwnable.GoToWorkOrSchoolProxy.AddInteractions (CarOwnable.cs:571-580)	pie menu on own car/bike/broom	school: no (NRE); work: yes (option hidden)	P	[V] UI event; target object needed for the pie entry [built 12-05c: stand-in pair on the Sim, EA order, base WorkInRabbitHoleName text; pick = wait-for-job-lot, then EA's car work/school definition]	lotId
 Teleporter.DoTeleport (Teleporter.cs:145)	player teleport to work/school	no (school NRE)	P	[V] UI/interaction	-
 RoutineMachine.DoTeleport (RoutineMachine.cs:919-923)	player teleport	work via OfficeLocation null; school guarded	P	[V]	-
 PickUpFoodAtRabbitholeJob.Run (PickUpFoodAtRabbitholeJob.cs:69)	Film active job	n/a	S	[I] Film is an active career (OfficeLocation override ActiveCareer.cs:368), not parked	-

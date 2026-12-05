@@ -45,6 +45,10 @@ must(!/\w\.CareerLoc = /.test(hh), 'never the CareerLoc setter (clears the owner
 must(/"StartWorking", Type\.EmptyTypes, typeof\(RhHhStartHook\)/.test(hh) && /StartOrig\(\); RhHhCompensate/.test(hh), 'Career.StartWorking compensation hook after EA');
 must(/RhHhDetach\(d, loc\); continue; \}/.test(live), 're-cloud parks household workers before CareerLocation.Dispose');
 must(/RhHhAfterRebind\(d\)/.test(proxy), 'rebind clears the parked set');
+must(/"get_CareerLoc", Type\.EmptyTypes, typeof\(RhHhLocHook\)/.test(hh) && /\|\| !RhHhRhCaller\(\)\) return null;/.test(hh) && /return false;   \/\/ unknown caller: null/.test(hh), 'generic RH readers: getter hook serves only the two named frames, unknown callers keep null');
+must(/name == "InRabbitHole" && d == typeof\(RabbitHole\.VisitRabbitHoleBase<>\)/.test(hh) && /name == "BeforeExitRabbitHoleAndRouteAway" && d == typeof\(RabbitHole\.RabbitHoleInteraction<,>\)/.test(hh), 'generic RH readers: frames matched on the generic definitions (mod subclasses calling base keep them)');
+must(/return c != null && sRhLoc\.GetValue\(c\) == null;/.test(hh), 'parked check reads the field (no stack walk from our own code)');
+must(/if \(\(!ps && !pj\) \|\| \(actor\.Occupation != null && jc == null\)\)/.test(hh) && /if \(!target\.CanBeUsedBy\(actor, false\)\) return;/.test(hh), 'car menu: EA body when nothing parked, CanBeUsedBy first otherwise');
 
 // reader table: every census row is in the game table with the same class; a row without its guard (RhHhTodo) or an F row
 // must leave the household rule failing closed (ReadersOk false, pinned by the core test)
