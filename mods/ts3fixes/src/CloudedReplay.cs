@@ -6,7 +6,9 @@ using Sims3.Gameplay.Abstracts;
 using Sims3.Gameplay.Core;
 using Sims3.Gameplay.Objects.Beds;
 using Sims3.Gameplay.Objects.Counters;
+using Sims3.Gameplay.Objects.Door;
 using Sims3.Gameplay.Objects.Electronics;
+using Sims3.Gameplay.Objects.HobbiesSkills;
 using Sims3.Gameplay.Objects.Plumbing;
 using Sims3.Gameplay.Objects.Tables;
 using Sims3.Gameplay.Objects.Vehicles;
@@ -22,11 +24,13 @@ namespace Ts3Fixes
     // initializers that walk every object once; each step here is EA's own step, in EA's initializer order, restricted to the
     // objects of the lot paged in. Only lots the mark found cloudable come here, and those are never a household's lot at the
     // mark; a later move-in pages the lot in before EA reads it, so the objects are in their vanilla world-start state. No Sim
-    // is touched. Pins replayed: Bed, Counter, ParkingSpace, MooringPost, TV, world builder data (CloudedCore.PinLifted).
+    // is touched. Pins replayed: Bed, Counter, ParkingSpace, MooringPost, TV, world builder data, Potion, SculptingStation,
+    // SlidingBookcase (CloudedCore.PinLifted).
     public static partial class Fixes
     {
         // EA's HasData at this load's WorldBuilderData.StartupComplete: 1 yes, 0 no, -1 not seen (cloudedborn off, or no hook)
         static int sCbWbData = -1;
+        static readonly ResourceKey CbWbdKey = GlobalFunctions.CreateProductKey("WorldBuilderDataObject");
 
         const BindingFlags kCbAny = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static | BindingFlags.Instance;
 
@@ -102,6 +106,29 @@ namespace Ts3Fixes
                     Sims3.Gameplay.InteractionsShared.IArtPedestal ap = g as Sims3.Gameplay.InteractionsShared.IArtPedestal;
                     if (ap != null) ap.AddInteractionsToDisplayedObject();
                 }
+                // docs/370 §41.8: three per-object world-start statics, on this lot's objects only. Each reads only the object and
+                // its slots or lot (no season, alarm, random or household state), so page-in time gives vanilla's world-start result.
+                // Potion.CheckVfxState: a potion held in a chemistry lab's slot 0 stops its visual effect
+                step = "Potion";
+                foreach (ChemistryLab cl in Queries.GetObjects<ChemistryLab>())
+                    if (cl != null && cl.LotCurrent == lot) { Potion po = cl.GetContainedObject(Slot.ContainmentSlot_0) as Potion; if (po != null) po.StopVisualFX(); }
+                // SculptingStation.StartUpInits: the sculpture on the station (slot 0, or a Sim sculpture's target) and the one in
+                // slot 1 get the station's sell / continue / scrap interactions (OnAddedToStation is private)
+                step = "SculptingStation";
+                MethodInfo curSc = typeof(SculptingStation).GetMethod("GetCurrentSculpture", kCbAny), onAdded = typeof(SculptingStation).GetMethod("OnAddedToStation", kCbAny);
+                foreach (SculptingStation ss in Queries.GetObjects<SculptingStation>())
+                {
+                    if (ss == null || ss.LotCurrent != lot) continue;
+                    GameObject s0 = curSc.Invoke(ss, null) as GameObject, s1 = ss.GetContainedObject(Slot.ContainmentSlot_1) as GameObject;
+                    if (s0 != null && s0.SculptureComponent != null) onAdded.Invoke(ss, new object[] { s0 });
+                    if (s1 != null && s1.SculptureComponent != null) onAdded.Invoke(ss, new object[] { s1 });
+                }
+                // SlidingBookcase.PostWorldStartup: an unexplored bookcase fogs its back room (lights in it off). Before the world
+                // builder step, as EA's StartupComplete is the last initializer (its light defaults run after the fog). The global fog
+                // fade time it sets (1 s) is set again by every fog-marker writer before use (bookcase, TombRoomManager) [verified].
+                step = "SlidingBookcase";
+                foreach (SlidingBookcase sb in Queries.GetObjects<SlidingBookcase>())
+                    if (sb != null && sb.LotCurrent == lot) sb.FogIfUnexplored();
                 step = "world builder data";
                 CbWorldBuilderReplay(lot, (flags & CloudedCore.kFlagWbData) != 0);
                 // TV.PostWorldInit (EP4 initializer): a TV left on the home-movie channel plays it again
@@ -128,15 +155,27 @@ namespace Ts3Fixes
             Type wb = typeof(WorldBuilderData);
             // the world-builder data objects of this lot; any other one left in the world would join EA's data-keyed readers
             List<WorldBuilderData.WorldBuilderDataObject> mine = new List<WorldBuilderData.WorldBuilderDataObject>();
-            int others = 0;
+            int others = 0, adopted = 0;
             foreach (WorldBuilderData.WorldBuilderDataObject o in Queries.GetObjects<WorldBuilderData.WorldBuilderDataObject>())
-                if (o != null) { if (o.LotCurrent == lot) mine.Add(o); else others++; }
+            {
+                if (o == null || o.HasBeenDestroyed) continue;
+                if (o.LotCurrent == lot) { mine.Add(o); continue; }
+                // §41.11: under play flow a data object can still sit on no lot (null or the world lot) at its lot's replay; EA's
+                // reads would then find no data for the lot (Get goes through the object's lot). One standing on this lot is this lot's.
+                if ((o.LotCurrent == null || o.LotCurrent.IsWorldLot) && LotManager.GetLotAtPoint(o.Position) == lot) { mine.Add(o); adopted++; continue; }
+                others++;
+            }
             // StartupBegin: destroy empty ones, all of them when the lot holds more than one, then replace wrong instances
             foreach (WorldBuilderData.WorldBuilderDataObject o in mine) o.DestroyIfEmpty();
             List<WorldBuilderData.WorldBuilderDataObject> left = new List<WorldBuilderData.WorldBuilderDataObject>();
             foreach (WorldBuilderData.WorldBuilderDataObject o in mine) if (o != null && !o.HasBeenDestroyed) left.Add(o);
             if (left.Count > 1) { foreach (WorldBuilderData.WorldBuilderDataObject o in left) Simulator.DestroyObject(o.ObjectId); left.Clear(); }
-            foreach (WorldBuilderData.WorldBuilderDataObject o in left) o.ReplaceWithCorrectInstanceIfNecessary();
+            // EA's replacement creates the new data object at LotCurrent: an adopted one off any lot is left as it is (logged)
+            int oldInst = 0;
+            foreach (WorldBuilderData.WorldBuilderDataObject o in left)
+                if (o.LotCurrent == lot) o.ReplaceWithCorrectInstanceIfNecessary(); else if (o.GetResourceKey() != CbWbdKey) oldInst++;
+            left.RemoveAll(o => o == null || o.HasBeenDestroyed);
+            if (adopted > 0 || oldInst > 0) DiagLine("cloudedborn: replay lot=0x" + lot.LotId.ToString("X16") + " wbd-adopted=" + adopted + " old-instance=" + oldInst + " others=" + others);
             if (hasData)
             {
                 FieldInfo mode = wb.GetField("sMode", kCbAny), c1 = wb.GetField("sWorldBuilderDataObjectCache", kCbAny),
@@ -146,17 +185,20 @@ namespace Ts3Fixes
                 post.SetValue(null, null);
                 mode.SetValue(null, WorldBuilderData.Mode.Read);
                 c1.SetValue(null, null); c2.SetValue(null, null);
+                // EA's lookup would cache this lot's one data object by LotCurrent; an adopted one is given to it directly
+                if (left.Count == 1 && left[0].LotCurrent != lot)
+                {
+                    Dictionary<ulong, WorldBuilderData.WorldBuilderDataObject> lc = new Dictionary<ulong, WorldBuilderData.WorldBuilderDataObject>();
+                    lc[lot.LotId] = left[0]; c2.SetValue(null, lc);
+                }
                 try
                 {
                     WorldBuilderData.ClearKeyRemap();
-                    // the data-keyed readers walk every data object left: only this lot's, unless another one is still there
-                    if (others == 0)
-                    {
-                        DonatableComponent.LoadAllWorldBuilderData();
-                        TreasureComponent.LoadAllWorldBuilderData();
-                        TombObjectData.LoadWorldBuilderData();
-                    }
-                    else DiagLine("cloudedborn: replay lot=0x" + lot.LotId.ToString("X16") + " data-keyed readers skipped: " + others + " data objects of other lots");
+                    // docs/370 §41.11: EA's data-keyed readers (Donatable, Treasure, Tomb) key off every data object in the world and
+                    // run each object's own loader; here the same loaders run for the keys whose object is on this lot, whatever other
+                    // data objects are still in the world, so play-flow page-ins (others > 0) no longer skip them
+                    int keyed = CbReadKeyed(lot);
+                    DiagLine("cloudedborn: replay lot=0x" + lot.LotId.ToString("X16") + " data-keyed readers ran: objects=" + keyed + " others=" + others);
                     // AdventureComponent's reader walks every object: this lot's only
                     FieldInfo adv = typeof(AdventureComponent).GetField("mAdventureKey", kCbAny);
                     foreach (GameObject g in lot.GetObjects<GameObject>())
@@ -186,7 +228,45 @@ namespace Ts3Fixes
             }
             // StartupComplete destroys every data object (with or without data); the mark never saw them
             foreach (WorldBuilderData.WorldBuilderDataObject o in Queries.GetObjects<WorldBuilderData.WorldBuilderDataObject>())
-                if (o != null && o.LotCurrent == lot) o.Destroy();
+                if (o != null && !o.HasBeenDestroyed && (o.LotCurrent == lot || mine.Contains(o))) o.Destroy();
+        }
+
+        // EA's three data-keyed readers in EA's order, each restricted to keys whose object is on this lot. Each key's loader is EA's
+        // per-object one (Donatable / Treasure: Get through the object's own lot data object; Tomb: the root GetAllRoots returns,
+        // first data object wins, the component added first when missing). Returns the objects loaded.
+        static int CbReadKeyed(Lot lot)
+        {
+            int n = 0;
+            MethodInfo don = typeof(DonatableComponent).GetMethod("LoadWorldBuilderData", kCbAny, null, Type.EmptyTypes, null);
+            foreach (ObjectGuid k in WorldBuilderData.GetAllAttributes("DonatableComponent").Keys)
+            {
+                GameObject g = k.ObjectFromId<GameObject>();
+                if (g != null && g.LotCurrent == lot && g.Donatable != null) { don.Invoke(g.Donatable, null); n++; }
+            }
+            MethodInfo tre = typeof(TreasureComponent).GetMethod("LoadWorldBuilderData", kCbAny, null, Type.EmptyTypes, null);
+            foreach (ObjectGuid k in WorldBuilderData.GetAllAttributes("TreasureComponent").Keys)
+            {
+                GameObject g = k.ObjectFromId<GameObject>();
+                if (g != null && g.LotCurrent == lot && g.TreasureComponent != null) { tre.Invoke(g.TreasureComponent, null); n++; }
+            }
+            MethodInfo tNew = null, tOld = null;
+            foreach (MethodInfo m in typeof(TombObjectData).GetMethods(kCbAny))
+            {
+                ParameterInfo[] p = m.GetParameters();
+                if (!m.IsStatic || p.Length != 2 || p[0].ParameterType != typeof(GameObject)) continue;
+                if (m.Name == "LoadWorldBuilderDataForObject") tNew = m;
+                else if (m.Name == "LoadOldWorldBuilderDataForObject") tOld = m;
+            }
+            foreach (KeyValuePair<ObjectGuid, IWorldBuilderData> kv in WorldBuilderData.GetAllRoots("TombObjectComponent"))
+            {
+                GameObject g = kv.Key.ObjectFromId<GameObject>();
+                if (g == null || g.LotCurrent != lot) continue;
+                if (TombObjectData.ComponentIsMissing(g) && g is ICanHasTombObjectComponent) g.AddComponent<TombObjectDynamicComponent>(new object[0]);
+                MethodInfo m = tNew != null && tNew.GetParameters()[1].ParameterType.IsInstanceOfType(kv.Value) ? tNew
+                    : tOld != null && tOld.GetParameters()[1].ParameterType.IsInstanceOfType(kv.Value) ? tOld : null;
+                if (m != null) { m.Invoke(null, new object[] { g, kv.Value }); n++; }
+            }
+            return n;
         }
 
         // docs/370 §38 G1: before an architecture twin's layer copy (world-file id) is dropped, its world-builder data (EA keys it by

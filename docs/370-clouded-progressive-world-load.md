@@ -1434,3 +1434,44 @@ The scan now reads the classifier's tables from `CloudedCore.cs` and reports `ho
 class lists vs 32 hooks (6 lots with `TreasureChestEP10`). Before gape2 (gape's H3 table) lots that flipped to not born held `Phone` (44, overlapping),
 `BandInstrument` 7, `UberBoxPedestal` 2, `PostBoxJobBoard` 2. Remaining offline disagreements: `TreasureChestEP10` (6 IP lots),
 `SculptingStation`, `SlidingBookcase` (no born change). Queue `clouded-all-gape2-1205` (copy of gape; requires the deferral OK line).
+
+### 41.11 Gape3: data-keyed readers, data-object adopt + scoped sweep, pairing log, threads, replays (built, not run)
+Build `native.clouded-gape3-1205` (gape2 source, rebuilt) + `ts3fixes.clouded-gape3-1205` (`--on kCloudedBorn,kCloudedVacant`);
+queue `clouded-all-gape3-1205` (SV/BP/IP collect-all, dry-run clean, not armed). No new switch (all under `cloudedborn`, off).
+- **Data-keyed readers (I-660-34 closed):** the replay skipped `DonatableComponent` / `TreasureComponent` / `TombObjectData`
+  whenever another lot's data object was in the world (`others` > 0, nearly every play-flow page-in). What that skipped [verified]:
+  Donatable `mValidTypes` / `mSelectedType` / `mDefinitions` + its `Fixup`; Treasure `RegularTreasureInfoKey` /
+  `OneTimeTreasureInfoKey` / `AdventureKey`; Tomb trigger links (+ `TombObjectDynamicComponent` on linked objects), TNS texts,
+  cause-effect FX flag, adventure key, NPC-activatable triggers. Fix (`CbReadKeyed`): EA's key enumeration (every data object in
+  the world, `GetAllAttributes` / `GetAllRoots` as EA builds them), then EA's own per-object loader (reflection) only for keys whose
+  object is on the paged lot, in EA's order. Donatable / Treasure read through the object's own lot data object as in EA, so other
+  lots' data objects cannot change the result; no object of another lot is read twice. Log `data-keyed readers ran: objects=N others=M`.
+- **Unsettled data objects (I-660-33):** a data object that stands on the lot but has `LotCurrent` null / world lot at the replay is
+  adopted by `LotManager.GetLotAtPoint` (EA's `Get` would otherwise find no data for the lot, so `LoadWorldBuilderData` read
+  nothing); the read window's lot cache is pre-filled with it, it gets the StartupBegin steps and the destroy. An adopted
+  wrong-instance object is not replaced (EA's replacement needs `LotCurrent`): logged `old-instance=N`. Log `wbd-adopted=N`.
+- **Sweep scope (task 5):** live games create no data object (`WorldBuilderData` mode is None after `StartupComplete`; Write only
+  under the edit-in-game switch; the only other creator is the StartupBegin replacement) [verified]. The sweep now destroys only data
+  objects first seen while a page-in waits for its replay (outside edit town); ones already in the world when a page-in starts with
+  none pending (e.g. a library lot's, which vanilla keeps) are `foreign` and never touched. It only queries `WorldBuilderDataObject`,
+  so no other object can be destroyed; vanilla destroys every world-file data object at world start, household lots included, so a
+  data object from a born lot's layer is one vanilla never has. Log `wbd-sweep destroyed=N kept-foreign=K`.
+- **Pairing log:** `cloudedborn: pairing lot=0x... path=defer|position|none defer=0x<bits>` (defer = gates written, no pre-existing
+  helper; position = `CbDropArchTwins` fallback). The gape3 queue requires `path=defer`. **LotPond** needs no deferral: the engine
+  makes the pond helper from the terrain pond outside the object layer at the same load step in vanilla and born games (§16), so it
+  is vanilla's own object with vanilla's id and has no layer twin; a second copy reads `differs`. Fallback is exact for it.
+- **Threads (task 2) [verified, static agent]:** all 9 gated sites run on the sim thread (callers: `Lot_FinishLoad` / `Lot_Load`,
+  `0x835110` from routing-rebuild / houseboat / bulldoze / save ICs, lot import, `ServiceList_SimUpdate` slot `+0x20` for
+  `0xB58826`, `IC_World_SetActiveLotImpl` / user-tool IC for `0xACF0EA`); build-tool vtable wrappers `0xB6E500` / `0xB587E0`
+  [inferred sim]. Same thread as the page-in, so no lock is needed; no caller reads eax; `0x835110` does not read stair records
+  after the call; the wrappers' `mgr+0x1C` counter is decremented before the call (skip keeps it right); `0xB58800` clears
+  `mgr+0x28` even when skipped (the late full pass covers it) [inferred]. After a failed load the `defer` bits stay, so a retry
+  re-runs the creators; they are idempotent (records adopt by id; vanilla calls them repeatedly) [inferred].
+- **Replays (task 4):** `Potion` (lab slot 0 potion `StopVisualFX`), `SculptingStation` (slot 0/1 sculpture added-to-station),
+  `SlidingBookcase` (`FogIfUnexplored`, before the world-builder data step as in EA) replayed per lot and lifted [verified].
+  Still PIN [verified]: `TraitChip` (EA destroys owner-less chips by world-start owner state; page-in can only read it now),
+  `TreasureChestEP10` (a household switch while the lot is out resets loaded chests only), `Wildflower` (winter while out does not
+  end the flowers' lifespan). Exact rules would need world-start owner ids and household-switch / winter event times recorded by the
+  StartupComplete hook (next step). Offline scan: IP 38 class lists vs 32 hooks; only `TreasureChestEP10Land/Water` disagree (3 lots
+  each); the queue forbids every other `cloudedhooks: disagree`.
+- **Lever 1 cherry-pick:** `gaps/lever1-venues-1205` has no fix for untyped community lots yet (docs + switch only): nothing picked.

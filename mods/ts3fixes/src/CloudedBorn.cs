@@ -103,7 +103,7 @@ namespace Ts3Fixes
         {
             sCbChecked = false;
             if (!CbLive()) return;
-            sCbEpoch++; sCbHold = false; sCbBank = 0; sCbBackoff.Clear(); sCbFails.Clear(); sCbMust.Clear(); sCbSeenSit.Clear(); sCbChecks.Clear(); sCbKept.Clear(); sCbHidden.Clear(); sCbArch.Clear(); sCbHhBorn.Clear(); sCbNextScan = 0;
+            sCbEpoch++; sCbHold = false; sCbBank = 0; sCbBackoff.Clear(); sCbFails.Clear(); sCbMust.Clear(); sCbSeenSit.Clear(); sCbChecks.Clear(); sCbKept.Clear(); sCbHidden.Clear(); sCbArch.Clear(); sCbHhBorn.Clear(); sCbWbdOurs.Clear(); sCbWbdForeign.Clear(); sCbNextScan = 0;
             int n = -1;
             try
             {
@@ -437,7 +437,15 @@ namespace Ts3Fixes
             List<ObjectGuid> dropped = new List<ObjectGuid>(), ids;
             // a household that moved in after the page-in (Lot.MoveIn pre-hook pages in, the drop comes frames later) still gets the
             // drop: the layer copy is an extra object vanilla never has (docs/370 §38 G9); a copy in use stays (busy, differs)
-            if (!sCbArch.TryGetValue(id, out ids)) return dropped;
+            // §41.11: which pairing ran. defer = the native gates were written (Expect(id, 4) top bit) and the lot had no pre-existing
+            // helper, so each record adopted its layer copy by id; position = pre-existing helpers paired by class + spot (fallback)
+            uint bits = 0; try { bits = CloudedNative.Expect(Lo(id), Hi(id), 4); } catch (Exception) { }
+            if (!sCbArch.TryGetValue(id, out ids))
+            {
+                CbDiag("cloudedborn: pairing lot=0x" + id.ToString("X16") + " path=" + ((bits & 0x80000000u) != 0 ? "defer" : "none") + " defer=0x" + (bits & 0x7FFFFFFFu).ToString("X"));
+                return dropped;
+            }
+            CbDiag("cloudedborn: pairing lot=0x" + id.ToString("X16") + " path=position defer=0x" + (bits & 0x7FFFFFFFu).ToString("X") + " gates=" + ((bits & 0x80000000u) != 0 ? 1 : 0));
             List<GameObject> arch = new List<GameObject>(), layer = new List<GameObject>();
             foreach (ObjectGuid o in ids) { GameObject g = GameObject.GetObject<GameObject>(o); if (g != null && !g.HasBeenDestroyed) arch.Add(g); }
             foreach (GameObject g in lot.GetObjects<GameObject>()) if (g != null && !g.HasBeenDestroyed && CbArchObj(g) && !ids.Contains(g.ObjectId)) layer.Add(g);
@@ -499,6 +507,9 @@ namespace Ts3Fixes
         // same call found no mailbox / trash can and created a second pair (objects=4 vanilla=2).
         class CbCheck { public ulong Id; public int Rc, Passes, WbdLeft; public uint N, C, W, Flags; public string Why; public double Ms; public bool Replayed; public List<ObjectGuid> Dropped; }
         static readonly List<CbCheck> sCbChecks = new List<CbCheck>();
+        // docs/370 §41.11: world-builder data objects first seen while a page-in waits for its replay (ours: vanilla destroyed them at
+        // world start) and ones already in the world when a page-in starts with none pending (foreign: never swept)
+        static readonly Dictionary<ObjectGuid, bool> sCbWbdOurs = new Dictionary<ObjectGuid, bool>(), sCbWbdForeign = new Dictionary<ObjectGuid, bool>();
         static readonly Dictionary<ulong, bool> sCbHhBorn = new Dictionary<ulong, bool>();   // §38 G10: household-born lots already logged
 
         // page one born lot in and queue its check against the mark. True when the lot is in (or was not born).
@@ -511,6 +522,7 @@ namespace Ts3Fixes
             k.N = CloudedNative.Expect(Lo(id), Hi(id), 0); k.C = CloudedNative.Expect(Lo(id), Hi(id), 1);
             k.W = CloudedNative.Expect(Lo(id), Hi(id), 2); k.Flags = CloudedNative.Expect(Lo(id), Hi(id), 3);
             int rc = -40;
+            if (sCbChecks.TrueForAll(c => c.Replayed)) CbWbdNote(sCbWbdForeign, sCbWbdOurs);
             try
             {
                 rc = CloudedNative.PageIn(Lo(id), Hi(id));
@@ -531,18 +543,33 @@ namespace Ts3Fixes
         }
 
         // once a frame: lots whose objects finished script init get EA's post-load step and the check against the mark
+        // adds the world-builder data objects now in the world to into, except the ones other already holds
+        static void CbWbdNote(Dictionary<ObjectGuid, bool> into, Dictionary<ObjectGuid, bool> other)
+        {
+            foreach (Sims3.Gameplay.WorldBuilderUtil.WorldBuilderData.WorldBuilderDataObject o in Sims3.Gameplay.Queries.GetObjects<Sims3.Gameplay.WorldBuilderUtil.WorldBuilderData.WorldBuilderDataObject>())
+                if (o != null && !other.ContainsKey(o.ObjectId)) into[o.ObjectId] = true;
+        }
+
         static void CbRunChecks()
         {
             // docs/370 §41.9: EA's StartupComplete destroys every world-builder data object in the world. Our replay destroys the
             // ones whose LotCurrent is its lot; under play flow (many page-ins, then the replays) some settle on a lot later and stay
             // (gapbc IP 0x08F3005343EB3F30: 7 at the round trip). Once no queued page-in waits for its replay, every data object
             // left is one vanilla never has: destroy them all.
-            if (sCbChecks.Count > 0 && sCbChecks.TrueForAll(c => c.Replayed))
+            // Only data objects first seen between a page-in and its replay are swept (that page-in's layer load made them); one already
+            // in the world before (a library lot's, which vanilla keeps) or first seen in edit town is never touched (fail closed: left).
+            if (sCbChecks.Exists(c => !c.Replayed)) { if (!GameStates.IsEditTownState) CbWbdNote(sCbWbdOurs, sCbWbdForeign); }
+            else if (sCbWbdOurs.Count > 0)
             {
-                int swept = 0;
+                int swept = 0, kept = 0;
                 foreach (Sims3.Gameplay.WorldBuilderUtil.WorldBuilderData.WorldBuilderDataObject o in Sims3.Gameplay.Queries.GetObjects<Sims3.Gameplay.WorldBuilderUtil.WorldBuilderData.WorldBuilderDataObject>())
-                    if (o != null && !o.HasBeenDestroyed) { try { o.Destroy(); swept++; } catch (Exception) { } }
-                if (swept > 0) CbDiag("cloudedborn: wbd-sweep destroyed=" + swept + " checks=" + sCbChecks.Count);
+                {
+                    if (o == null || o.HasBeenDestroyed) continue;
+                    if (!sCbWbdOurs.ContainsKey(o.ObjectId)) { kept++; continue; }
+                    try { o.Destroy(); swept++; } catch (Exception) { }
+                }
+                sCbWbdOurs.Clear();
+                if (swept > 0 || kept > 0) CbDiag("cloudedborn: wbd-sweep destroyed=" + swept + " kept-foreign=" + kept + " checks=" + sCbChecks.Count);
             }
             for (int i = sCbChecks.Count - 1; i >= 0; i--)
             {

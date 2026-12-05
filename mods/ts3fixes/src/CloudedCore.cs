@@ -87,12 +87,13 @@ namespace Ts3Fixes
                 "Piano", "ShoppingRegister", "BaristaBar", "ShowStage", "FutureFoodSynthesizer", "StylingStation", "TattooChair",
                 "KissingBooth", "BotShopRegister" }) sPinClasses[c] = true;
             // §41.1 H3: object classes in the 1.67 PostWorldInitializers list (227 entries, base game to EP11). Unknown effect = PIN.
-            // §41.8: Potion, SculptingStation, SlidingBookcase, TraitChip need a per-lot replay not built yet (RP, pin until then);
-            // TreasureChestEP10 (static's event timing inferred) and Wildflower (winter ends loaded flowers' lifespan) stay pinned.
+            // §41.8: Potion, SculptingStation, SlidingBookcase are replayed per lot (RP below). Still PIN: TraitChip (the destroy
+            // reads owner validity at world start, page-in can only read it now), TreasureChestEP10 and Wildflower (their static
+            // only adds a listener; a household switch / winter that fires while the lot is paged out never reaches its objects).
             H3(kRulePin, "BarProfessional", "BikeRack", "BotShopRegister", "BuffetTable", "ClothingPedestal",
                 "Crib", "DigitalFishTank", "ElevatorInterior", "FishTank", "HoloGraphicPlantObject",
-                "HorseJump", "KeystonePanel", "MinorPetBirdLarge", "PoolBar", "Potion", "Scrap",
-                "SculptingStation", "SeasonalLotMarker", "SlidingBookcase", "StereoCommunity",
+                "HorseJump", "KeystonePanel", "MinorPetBirdLarge", "PoolBar", "Scrap",
+                "SeasonalLotMarker", "StereoCommunity",
                 "TimePortal", "TraitChip", "TreasureChestEP10", "TreasureSpawnPoint", "TubeElevator", "Urnstone",
                 "Vehicle", "VelvetRopes", "Wildflower");
             // §41.8 [verified]: the static acts on global alarms / statics / the active household, or is empty or shutdown-only; an
@@ -102,7 +103,7 @@ namespace Ts3Fixes
                 "MagicGnomeCat", "MagicGnomeDog", "MagicGnomeElvis", "MagicGnomeHorse", "MagicGnomeVampire", "Meteor", "MountedFish",
                 "ShellWithDoor", "Phone", "SeasonalGnome", "TimeMachine", "Umbrella", "WeatherStone", "UberBoxPedestal");
             // replayed by the page-in (§27 CloudedReplay, P6 CbMailboxFixup); ObjectSpawner lifted only when its statics are no-ops
-            H3(kRuleRp, "Bed", "Counter", "ParkingSpace", "MooringPost", "TV", "Mailbox", "ObjectSpawner");
+            H3(kRuleRp, "Bed", "Counter", "ParkingSpace", "MooringPost", "TV", "Mailbox", "ObjectSpawner", "Potion", "SculptingStation", "SlidingBookcase");
             // orphan prunes whose partners sit on the same (whole) lot (§36.5.2)
             H3(kRuleWhole, "Plant", "PetToyCrate", "HotTubBasin", "FirefighterPoleRim", "Book", "PetFood");
             foreach (string c in new string[] { "TombRoomMarker", "BuyModeSuite", "PublicRoomMarker", "BuildableShell", "Houseboat", "Gangway",
@@ -124,6 +125,7 @@ namespace Ts3Fixes
                 case kPinWorldBuilder: return wbKnown;
                 case "Counter": case "Bed": case "TV": case "ParkingSpace": case "MooringPost": case "Mailbox": return true;
                 case "IPartOfCookingProcess": case "IDataDrivenObject": case "IArtPedestal": return true;   // §41.8 per-lot replay
+                case "Potion": case "SculptingStation": case "SlidingBookcase": return true;   // §41.8 per-lot replay
                 case "ObjectSpawner": return spawnerQuiet;
                 default: return false;
             }

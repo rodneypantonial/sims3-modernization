@@ -17,13 +17,20 @@ execFileSync(exe, [], { stdio: 'inherit' });
 // pinned by text. A dropped step (door/light LoadWorldBuilderData, the key-remap clear, a pin step) must fail here.
 import { readFileSync } from 'node:fs';
 const src = readFileSync(join(ROOT, 'mods', 'ts3fixes', 'src', 'CloudedReplay.cs'), 'utf8');
-const steps = ['step = "Bed"', 'step = "Counter"', 'step = "ParkingSpace"', 'step = "MooringPost"', 'step = "world builder data"', 'step = "TV"',
-  'o.DestroyIfEmpty()', 'DonatableComponent.LoadAllWorldBuilderData()', 'TreasureComponent.LoadAllWorldBuilderData()', 'TombObjectData.LoadWorldBuilderData()',
+const steps = ['step = "Bed"', 'step = "Counter"', 'step = "ParkingSpace"', 'step = "MooringPost"', 'step = "SlidingBookcase"', 'step = "world builder data"', 'step = "TV"',
+  'o.DestroyIfEmpty()', 'CbReadKeyed(lot)',
   'WorldBuilderData.Get("AdventureComponent"', 'h.LoadWorldBuilderData()', 'WorldBuilderData.ClearKeyRemap()', 'd.Method.Invoke', 'o.Destroy()'];
 let at = 0, bad = 0;
 for (const s of steps) {
   const i = src.indexOf(s, at);
   if (i < 0) { console.log(`FAIL replay step missing or out of order: ${s}`); bad++; } else at = i;
+}
+// §41.11: the data-keyed readers, EA's order, each per object on the lot
+const rkFn = src.indexOf('static int CbReadKeyed(Lot lot)');
+let at2 = rkFn;
+for (const s of ['GetAllAttributes("DonatableComponent")', 'g.LotCurrent == lot && g.Donatable', 'GetAllAttributes("TreasureComponent")', 'g.LotCurrent == lot && g.TreasureComponent', 'GetAllRoots("TombObjectComponent")', 'g.LotCurrent != lot', 'TombObjectData.ComponentIsMissing(g)']) {
+  const i = rkFn < 0 ? -1 : src.indexOf(s, at2);
+  if (i < 0) { console.log(`FAIL data-keyed reader step missing or out of order: ${s}`); bad++; } else at2 = i;
 }
 if (bad) process.exit(1);
 console.log(`replay source shape ok (${steps.length} steps in order)`);
@@ -97,7 +104,7 @@ import { writeFileSync } from 'node:fs';
 const core = readFileSync(join(ROOT, 'mods', 'ts3fixes', 'src', 'CloudedCore.cs'), 'utf8');
 const mutants: [string, string, string][] = [
   ['CC override no longer pins', 'if (!l.Known && (l.Statics > 0 || l.Instance > 0 || l.Cctor))', 'if (false)'],
-  ['unknown H3 default not PIN', 'H3(kRulePin, "BakeSaleTable"', 'H3(kRuleWhole, "BakeSaleTable"'],
+  ['unknown H3 default not PIN', 'H3(kRulePin, "BarProfessional"', 'H3(kRuleWhole, "BarProfessional"'],
   ['RP always lifted', 'h.Pins = !(lifts && PinLifted(h.Key, wbKnown, spawnerQuiet));', 'h.Pins = false;'],
   ['Platform not REC', '{ "Stairs", "Pool", "Platform" }', '{ "Stairs", "Pool" }'],
   ['drop keeps unrecorded copies', 'Array.IndexOf(recordIds, layerIds[i]) < 0', 'Array.IndexOf(recordIds, layerIds[i]) >= 0'],
