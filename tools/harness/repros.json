@@ -202806,6 +202806,1200 @@
     ]
   },
   {
+    "id": "clouded-bornscript-sv",
+    "bug": "docs/370 §64.5: born script state (KeepScriptState=1, kCloudedBornScriptState) on Sunset Valley",
+    "fix": "native clouded.cpp ClBsQueue + ts3fixes CloudedBornScript.cs",
+    "save": "menu",
+    "note": "NOT RUN (2026-12-05, integ-1205b). From clouded-bornurn-sv: game 1 = mark game (scriptref after the mark), game 2 born (world load held + alarms parked), page all in, script ref equal; save + reload, script ref equal again.",
+    "expect": "script ref equal after fill and after reload; differs 0, gone 0, failed 0; urns ref equal",
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330
+        },
+        "note": "accept Mod Scripts Found at the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 1800,
+          "accept_all": true,
+          "all_seconds": 1800
+        },
+        "note": "the autopilot accepts new-game dialogs"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Sunset Valley.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 1 (first visit): every lot loads, cloudedborn writes the skip list (mark)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "after the mark: no born lots in this game",
+        "mustMatch": "cloudedborn: status left 0 marks [1-9]"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "urnsref"
+          ]
+        },
+        "note": "game 1 (every lot in, vanilla urns): reference hash of every dead Sim's relationships + family tree, alarm count, per-lot urn map",
+        "mustMatch": "bornurn: urns ref \\S+ live 0\\d* descs 0"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "scriptref"
+          ]
+        },
+        "mustMatch": "bornscript: scriptref objects [1-9][0-9]* lots [1-9]",
+        "note": "reference hashes of the marked lots' objects (mark game)"
+      },
+      {
+        "cmd": "main_menu",
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600
+        },
+        "note": "quit to the main menu"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Sunset Valley.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 2: the marked lots are skipped at load (born), must-load lots load as vanilla"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "hold"
+          ]
+        },
+        "mustMatch": "cloudedborn: hold left [1-9]",
+        "note": "hold the background fill (must-loads still run) so the save lands mid-fill; the reload clears it (rerun10: fill done in 1 s, no manifest)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "urns"
+          ]
+        },
+        "note": "game 2 at world load: born urns parked, descriptions held, hash equal to game 1",
+        "mustMatch": "bornurn: urns ref equal .* dupdesc 0 .* parked 0"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "script"
+          ]
+        },
+        "mustMatch": "bornscript: script ref (equal|none) .* differs 0 noref [0-9]+ gone 0 ",
+        "note": "born objects bound so far match the reference"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "BornScript-sv"
+        },
+        "waitS": 60,
+        "note": "save with urns parked: the parked logics ride in the write, nothing of ours in the .sims3"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "urns"
+          ]
+        },
+        "note": "after the save: detached again, still equal",
+        "mustMatch": "bornurn: urns ref equal .* parked 0"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "script"
+          ]
+        },
+        "mustMatch": "bornscript: script ref (equal|none) .* differs 0 noref [0-9]+ gone 0 ",
+        "note": "born objects bound so far match the reference"
+      },
+      {
+        "cmd": "main_menu",
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600
+        },
+        "note": "quit to the main menu"
+      },
+      {
+        "cmd": "load_save",
+        "args": {
+          "file": "BornScript-sv.sims3"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": true
+            },
+            {
+              "path": "sub_state",
+              "equals": "LiveModeState"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 600
+        },
+        "note": "reload the mid-fill save: manifest read, the rest fills"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "urns"
+          ]
+        },
+        "note": "reload of the mid-fill save: urn lots born again from the manifest, parked again, equal",
+        "mustMatch": "bornurn: urns ref equal .* dupdesc 0 "
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "script"
+          ]
+        },
+        "mustMatch": "bornscript: script ref (equal|none) .* differs 0 noref [0-9]+ gone 0 ",
+        "note": "born objects bound so far match the reference"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 5
+      },
+      {
+        "soft": true,
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornLeft"
+        },
+        "note": "the rest fills after the reload (bare int answer: path \"\")",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornLeft"
+          },
+          "all": [
+            {
+              "path": "",
+              "equals": 0
+            }
+          ],
+          "everyS": 20,
+          "maxS": 1200
+        }
+      },
+      {
+        "soft": true,
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "fill done (cemetery lots paged in)",
+        "mustMatch": "cloudedborn: status left 0 "
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "urns"
+          ]
+        },
+        "note": "after cemetery page-in: every urn back with its description and alarm, hash equal, no duplicate",
+        "mustMatch": "bornurn: urns ref equal .* dupdesc 0 .* parked 0 .* failed 0 "
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "script"
+          ]
+        },
+        "mustMatch": "bornscript: script ref (equal|none) .* differs 0 noref [0-9]+ gone 0 ",
+        "note": "born objects bound so far match the reference"
+      },
+      {
+        "soft": true,
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "roundtrip"
+          ]
+        },
+        "note": "every skip-listed lot holds its first-visit content",
+        "mustMatch": "cloudedborn: roundtrip listed [1-9][0-9]* equal [1-9][0-9]* differs 0 pending 0"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "script"
+          ]
+        },
+        "mustMatch": "bornscript: script ref equal bound [1-9][0-9]* equal [1-9][0-9]* differs 0 noref 0 gone 0 .* failed 0",
+        "note": "every born object bound, hash equal to the mark game"
+      }
+    ]
+  },
+  {
+    "id": "clouded-bornscript-ss",
+    "bug": "docs/370 §64.5: born script state (KeepScriptState=1, kCloudedBornScriptState) on Starlight Shores",
+    "fix": "native clouded.cpp ClBsQueue + ts3fixes CloudedBornScript.cs",
+    "save": "menu",
+    "note": "NOT RUN (2026-12-05, integ-1205b). From clouded-bornurn-sv: game 1 = mark game (scriptref after the mark), game 2 born (world load held + alarms parked), page all in, script ref equal; save + reload, script ref equal again.",
+    "expect": "script ref equal after fill and after reload; differs 0, gone 0, failed 0; urns ref equal",
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330
+        },
+        "note": "accept Mod Scripts Found at the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 1800,
+          "accept_all": true,
+          "all_seconds": 1800
+        },
+        "note": "the autopilot accepts new-game dialogs"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Starlight Shores.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 1 (first visit): every lot loads, cloudedborn writes the skip list (mark)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "after the mark: no born lots in this game",
+        "mustMatch": "cloudedborn: status left 0 marks [1-9]"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "urnsref"
+          ]
+        },
+        "note": "game 1 (every lot in, vanilla urns): reference hash of every dead Sim's relationships + family tree, alarm count, per-lot urn map",
+        "mustMatch": "bornurn: urns ref \\S+ live 0\\d* descs 0"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "scriptref"
+          ]
+        },
+        "mustMatch": "bornscript: scriptref objects [1-9][0-9]* lots [1-9]",
+        "note": "reference hashes of the marked lots' objects (mark game)"
+      },
+      {
+        "cmd": "main_menu",
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600
+        },
+        "note": "quit to the main menu"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Starlight Shores.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 2: the marked lots are skipped at load (born), must-load lots load as vanilla"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "hold"
+          ]
+        },
+        "mustMatch": "cloudedborn: hold left [1-9]",
+        "note": "hold the background fill (must-loads still run) so the save lands mid-fill; the reload clears it (rerun10: fill done in 1 s, no manifest)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "urns"
+          ]
+        },
+        "note": "game 2 at world load: born urns parked, descriptions held, hash equal to game 1",
+        "mustMatch": "bornurn: urns ref equal .* dupdesc 0 .* parked 0"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "script"
+          ]
+        },
+        "mustMatch": "bornscript: script ref (equal|none) .* differs 0 noref [0-9]+ gone 0 ",
+        "note": "born objects bound so far match the reference"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "BornScript-ss"
+        },
+        "waitS": 60,
+        "note": "save with urns parked: the parked logics ride in the write, nothing of ours in the .sims3"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "urns"
+          ]
+        },
+        "note": "after the save: detached again, still equal",
+        "mustMatch": "bornurn: urns ref equal .* parked 0"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "script"
+          ]
+        },
+        "mustMatch": "bornscript: script ref (equal|none) .* differs 0 noref [0-9]+ gone 0 ",
+        "note": "born objects bound so far match the reference"
+      },
+      {
+        "cmd": "main_menu",
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600
+        },
+        "note": "quit to the main menu"
+      },
+      {
+        "cmd": "load_save",
+        "args": {
+          "file": "BornScript-ss.sims3"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": true
+            },
+            {
+              "path": "sub_state",
+              "equals": "LiveModeState"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 600
+        },
+        "note": "reload the mid-fill save: manifest read, the rest fills"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "urns"
+          ]
+        },
+        "note": "reload of the mid-fill save: urn lots born again from the manifest, parked again, equal",
+        "mustMatch": "bornurn: urns ref equal .* dupdesc 0 "
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "script"
+          ]
+        },
+        "mustMatch": "bornscript: script ref (equal|none) .* differs 0 noref [0-9]+ gone 0 ",
+        "note": "born objects bound so far match the reference"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 5
+      },
+      {
+        "soft": true,
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornLeft"
+        },
+        "note": "the rest fills after the reload (bare int answer: path \"\")",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornLeft"
+          },
+          "all": [
+            {
+              "path": "",
+              "equals": 0
+            }
+          ],
+          "everyS": 20,
+          "maxS": 1200
+        }
+      },
+      {
+        "soft": true,
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "fill done (cemetery lots paged in)",
+        "mustMatch": "cloudedborn: status left 0 "
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "urns"
+          ]
+        },
+        "note": "after cemetery page-in: every urn back with its description and alarm, hash equal, no duplicate",
+        "mustMatch": "bornurn: urns ref equal .* dupdesc 0 .* parked 0 .* failed 0 "
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "script"
+          ]
+        },
+        "mustMatch": "bornscript: script ref (equal|none) .* differs 0 noref [0-9]+ gone 0 ",
+        "note": "born objects bound so far match the reference"
+      },
+      {
+        "soft": true,
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "roundtrip"
+          ]
+        },
+        "note": "every skip-listed lot holds its first-visit content",
+        "mustMatch": "cloudedborn: roundtrip listed [1-9][0-9]* equal [1-9][0-9]* differs 0 pending 0"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "script"
+          ]
+        },
+        "mustMatch": "bornscript: script ref equal bound [1-9][0-9]* equal [1-9][0-9]* differs 0 noref 0 gone 0 .* failed 0",
+        "note": "every born object bound, hash equal to the mark game"
+      }
+    ]
+  },
+  {
+    "id": "clouded-bornscript-mf",
+    "bug": "docs/370 §64.5: born script state (KeepScriptState=1, kCloudedBornScriptState) on Moonlight Falls",
+    "fix": "native clouded.cpp ClBsQueue + ts3fixes CloudedBornScript.cs",
+    "save": "menu",
+    "note": "NOT RUN (2026-12-05, integ-1205b). From clouded-bornurn-mf: game 1 = mark game (scriptref after the mark), game 2 born (world load held + alarms parked), page all in, script ref equal; save + reload, script ref equal again.",
+    "expect": "script ref equal after fill and after reload; differs 0, gone 0, failed 0; urns ref equal",
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330
+        },
+        "note": "accept Mod Scripts Found at the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 1800,
+          "accept_all": true,
+          "all_seconds": 1800
+        },
+        "note": "the autopilot accepts new-game dialogs"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Moonlight Falls.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 1 (first visit): every lot loads, cloudedborn writes the skip list (mark)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "after the mark: no born lots in this game",
+        "mustMatch": "cloudedborn: status left 0 marks [1-9]"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "urnsref"
+          ]
+        },
+        "note": "game 1 (every lot in, vanilla urns): reference hash of every dead Sim's relationships + family tree, alarm count, per-lot urn map",
+        "mustMatch": "bornurn: urns ref \\S+ live [1-9]\\d* descs [1-9]"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "scriptref"
+          ]
+        },
+        "mustMatch": "bornscript: scriptref objects [1-9][0-9]* lots [1-9]",
+        "note": "reference hashes of the marked lots' objects (mark game)"
+      },
+      {
+        "cmd": "main_menu",
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600
+        },
+        "note": "quit to the main menu"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Moonlight Falls.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 2: the marked lots are skipped at load (born), must-load lots load as vanilla"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "hold"
+          ]
+        },
+        "mustMatch": "cloudedborn: hold left [1-9]",
+        "note": "hold the background fill (must-loads still run) so the save lands mid-fill; the reload clears it (rerun10: fill done in 1 s, no manifest)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "urns"
+          ]
+        },
+        "note": "game 2 at world load: born urns parked, descriptions held, hash equal to game 1",
+        "mustMatch": "bornurn: urns ref equal .* dupdesc 0 .* parked [1-9]"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "script"
+          ]
+        },
+        "mustMatch": "bornscript: script ref (equal|none) .* differs 0 noref [0-9]+ gone 0 ",
+        "note": "born objects bound so far match the reference"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "BornScript-mf"
+        },
+        "waitS": 60,
+        "note": "save with urns parked: the parked logics ride in the write, nothing of ours in the .sims3"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "urns"
+          ]
+        },
+        "note": "after the save: detached again, still equal",
+        "mustMatch": "bornurn: urns ref equal .* parked [1-9]"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "script"
+          ]
+        },
+        "mustMatch": "bornscript: script ref (equal|none) .* differs 0 noref [0-9]+ gone 0 ",
+        "note": "born objects bound so far match the reference"
+      },
+      {
+        "cmd": "main_menu",
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600
+        },
+        "note": "quit to the main menu"
+      },
+      {
+        "cmd": "load_save",
+        "args": {
+          "file": "BornScript-mf.sims3"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": true
+            },
+            {
+              "path": "sub_state",
+              "equals": "LiveModeState"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 600
+        },
+        "note": "reload the mid-fill save: manifest read, the rest fills"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "urns"
+          ]
+        },
+        "note": "reload of the mid-fill save: urn lots born again from the manifest, parked again, equal",
+        "mustMatch": "bornurn: urns ref equal .* dupdesc 0 "
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "script"
+          ]
+        },
+        "mustMatch": "bornscript: script ref (equal|none) .* differs 0 noref [0-9]+ gone 0 ",
+        "note": "born objects bound so far match the reference"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 5
+      },
+      {
+        "soft": true,
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornLeft"
+        },
+        "note": "the rest fills after the reload (bare int answer: path \"\")",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornLeft"
+          },
+          "all": [
+            {
+              "path": "",
+              "equals": 0
+            }
+          ],
+          "everyS": 20,
+          "maxS": 1200
+        }
+      },
+      {
+        "soft": true,
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "fill done (cemetery lots paged in)",
+        "mustMatch": "cloudedborn: status left 0 "
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "urns"
+          ]
+        },
+        "note": "after cemetery page-in: every urn back with its description and alarm, hash equal, no duplicate",
+        "mustMatch": "bornurn: urns ref equal .* dupdesc 0 .* parked 0 .* failed 0 "
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "script"
+          ]
+        },
+        "mustMatch": "bornscript: script ref (equal|none) .* differs 0 noref [0-9]+ gone 0 ",
+        "note": "born objects bound so far match the reference"
+      },
+      {
+        "soft": true,
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "roundtrip"
+          ]
+        },
+        "note": "every skip-listed lot holds its first-visit content",
+        "mustMatch": "cloudedborn: roundtrip listed [1-9][0-9]* equal [1-9][0-9]* differs 0 pending 0"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "script"
+          ]
+        },
+        "mustMatch": "bornscript: script ref equal bound [1-9][0-9]* equal [1-9][0-9]* differs 0 noref 0 gone 0 .* failed 0",
+        "note": "every born object bound, hash equal to the mark game"
+      },
+      {
+        "soft": true,
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "urns"
+          ]
+        },
+        "note": "the next night: a ghost spawns from a transplanted urn (EA alarm, random hour 23-03; soft)",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "urns"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "ghosts [1-9]"
+            }
+          ],
+          "everyS": 30,
+          "maxS": 1500
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "script"
+          ]
+        },
+        "mustMatch": "bornscript: script ref (equal|none) .* differs 0 noref [0-9]+ gone 0 ",
+        "note": "born objects bound so far match the reference"
+      }
+    ]
+  },
+  {
     "id": "sweep-ep1",
     "bug": "docs/267: EP1 World Adventures has 286 script types, 271 never seen in our runs; their interactions never ran under our routing / Mono changes",
     "fix": "measurement only: forced interaction sweep of every definition the pack brings (docs/268)",
@@ -205990,1199 +207184,5 @@
       }
     ],
     "expect": "no crash; final step passes (state done, rows >= 1); \"isweep done <pack> state done\" in ts3native.log; script errors from EA interactions are findings (scriptErrorsReport), a Ts3Fixes / Ts3Agent frame FAILs"
-  },
-  {
-    "id": "clouded-bornscript-sv",
-    "bug": "docs/370 §64.5: born script state (KeepScriptState=1, kCloudedBornScriptState) on Sunset Valley",
-    "fix": "native clouded.cpp ClBsQueue + ts3fixes CloudedBornScript.cs",
-    "save": "menu",
-    "note": "NOT RUN (2026-12-05, integ-1205b). From clouded-bornurn-sv: game 1 = mark game (scriptref after the mark), game 2 born (world load held + alarms parked), page all in, script ref equal; save + reload, script ref equal again.",
-    "expect": "script ref equal after fill and after reload; differs 0, gone 0, failed 0; urns ref equal",
-    "steps": [
-      {
-        "cmd": "game_state",
-        "until": {
-          "cmd": "auto_dialog",
-          "args": {
-            "accept": true
-          },
-          "all": [
-            {
-              "path": "title"
-            }
-          ],
-          "everyS": 2,
-          "maxS": 330
-        },
-        "note": "accept Mod Scripts Found at the main menu"
-      },
-      {
-        "cmd": "dialog_expect",
-        "args": {
-          "seconds": 1800,
-          "accept_all": true,
-          "all_seconds": 1800
-        },
-        "note": "the autopilot accepts new-game dialogs"
-      },
-      {
-        "cmd": "load_world",
-        "timeoutS": 900,
-        "args": {
-          "file": "Sunset Valley.world",
-          "state": "PlayFlow"
-        },
-        "waitS": 10,
-        "until": {
-          "cmd": "picker_state",
-          "all": [
-            {
-              "path": "controller",
-              "equals": true
-            },
-            {
-              "path": "model_ready",
-              "equals": true
-            }
-          ],
-          "everyS": 10,
-          "maxS": 900
-        },
-        "note": "new game 1 (first visit): every lot loads, cloudedborn writes the skip list (mark)"
-      },
-      {
-        "cmd": "picker_play",
-        "args": {},
-        "until": {
-          "cmd": "picker_state",
-          "all": [
-            {
-              "path": "live",
-              "equals": true
-            },
-            {
-              "path": "target_active",
-              "equals": true
-            }
-          ],
-          "everyS": 5,
-          "maxS": 300
-        },
-        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-          "args": [
-            "status"
-          ]
-        },
-        "note": "after the mark: no born lots in this game",
-        "mustMatch": "cloudedborn: status left 0 marks [1-9]"
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-          "args": [
-            "urnsref"
-          ]
-        },
-        "note": "game 1 (every lot in, vanilla urns): reference hash of every dead Sim's relationships + family tree, alarm count, per-lot urn map",
-        "mustMatch": "bornurn: urns ref \\S+ live 0\\d* descs 0"
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-          "args": [
-            "scriptref"
-          ]
-        },
-        "mustMatch": "bornscript: scriptref objects [1-9][0-9]* lots [1-9]",
-        "note": "reference hashes of the marked lots' objects (mark game)"
-      },
-      {
-        "cmd": "main_menu",
-        "waitS": 5,
-        "until": {
-          "cmd": "game_state",
-          "all": [
-            {
-              "path": "in_world",
-              "equals": false
-            }
-          ],
-          "everyS": 3,
-          "maxS": 600
-        },
-        "note": "quit to the main menu"
-      },
-      {
-        "cmd": "load_world",
-        "timeoutS": 900,
-        "args": {
-          "file": "Sunset Valley.world",
-          "state": "PlayFlow"
-        },
-        "waitS": 10,
-        "until": {
-          "cmd": "picker_state",
-          "all": [
-            {
-              "path": "controller",
-              "equals": true
-            },
-            {
-              "path": "model_ready",
-              "equals": true
-            }
-          ],
-          "everyS": 10,
-          "maxS": 900
-        },
-        "note": "new game 2: the marked lots are skipped at load (born), must-load lots load as vanilla"
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-          "args": [
-            "hold"
-          ]
-        },
-        "mustMatch": "cloudedborn: hold left [1-9]",
-        "note": "hold the background fill (must-loads still run) so the save lands mid-fill; the reload clears it (rerun10: fill done in 1 s, no manifest)"
-      },
-      {
-        "cmd": "picker_play",
-        "args": {},
-        "until": {
-          "cmd": "picker_state",
-          "all": [
-            {
-              "path": "live",
-              "equals": true
-            },
-            {
-              "path": "target_active",
-              "equals": true
-            }
-          ],
-          "everyS": 5,
-          "maxS": 300
-        },
-        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-          "args": [
-            "urns"
-          ]
-        },
-        "note": "game 2 at world load: born urns parked, descriptions held, hash equal to game 1",
-        "mustMatch": "bornurn: urns ref equal .* dupdesc 0 .* parked 0"
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-          "args": [
-            "script"
-          ]
-        },
-        "mustMatch": "bornscript: script ref (equal|none) .* differs 0 noref [0-9]+ gone 0 ",
-        "note": "born objects bound so far match the reference"
-      },
-      {
-        "cmd": "save_game",
-        "args": {
-          "name": "BornScript-sv"
-        },
-        "waitS": 60,
-        "note": "save with urns parked: the parked logics ride in the write, nothing of ours in the .sims3"
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-          "args": [
-            "urns"
-          ]
-        },
-        "note": "after the save: detached again, still equal",
-        "mustMatch": "bornurn: urns ref equal .* parked 0"
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-          "args": [
-            "script"
-          ]
-        },
-        "mustMatch": "bornscript: script ref (equal|none) .* differs 0 noref [0-9]+ gone 0 ",
-        "note": "born objects bound so far match the reference"
-      },
-      {
-        "cmd": "main_menu",
-        "waitS": 5,
-        "until": {
-          "cmd": "game_state",
-          "all": [
-            {
-              "path": "in_world",
-              "equals": false
-            }
-          ],
-          "everyS": 3,
-          "maxS": 600
-        },
-        "note": "quit to the main menu"
-      },
-      {
-        "cmd": "load_save",
-        "args": {
-          "file": "BornScript-sv.sims3"
-        },
-        "waitS": 10,
-        "until": {
-          "cmd": "game_state",
-          "all": [
-            {
-              "path": "in_world",
-              "equals": true
-            },
-            {
-              "path": "sub_state",
-              "equals": "LiveModeState"
-            }
-          ],
-          "everyS": 5,
-          "maxS": 600
-        },
-        "note": "reload the mid-fill save: manifest read, the rest fills"
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-          "args": [
-            "urns"
-          ]
-        },
-        "note": "reload of the mid-fill save: urn lots born again from the manifest, parked again, equal",
-        "mustMatch": "bornurn: urns ref equal .* dupdesc 0 "
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-          "args": [
-            "script"
-          ]
-        },
-        "mustMatch": "bornscript: script ref (equal|none) .* differs 0 noref [0-9]+ gone 0 ",
-        "note": "born objects bound so far match the reference"
-      },
-      {
-        "cmd": "set_speed",
-        "args": {
-          "speed": "normal"
-        },
-        "waitS": 5
-      },
-      {
-        "soft": true,
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.CloudedBornLeft"
-        },
-        "note": "the rest fills after the reload (bare int answer: path \"\")",
-        "until": {
-          "cmd": "reflect_call",
-          "args": {
-            "path": "Ts3Fixes.Fixes.CloudedBornLeft"
-          },
-          "all": [
-            {
-              "path": "",
-              "equals": 0
-            }
-          ],
-          "everyS": 20,
-          "maxS": 1200
-        }
-      },
-      {
-        "soft": true,
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-          "args": [
-            "status"
-          ]
-        },
-        "note": "fill done (cemetery lots paged in)",
-        "mustMatch": "cloudedborn: status left 0 "
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-          "args": [
-            "urns"
-          ]
-        },
-        "note": "after cemetery page-in: every urn back with its description and alarm, hash equal, no duplicate",
-        "mustMatch": "bornurn: urns ref equal .* dupdesc 0 .* parked 0 .* failed 0 "
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-          "args": [
-            "script"
-          ]
-        },
-        "mustMatch": "bornscript: script ref (equal|none) .* differs 0 noref [0-9]+ gone 0 ",
-        "note": "born objects bound so far match the reference"
-      },
-      {
-        "soft": true,
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-          "args": [
-            "roundtrip"
-          ]
-        },
-        "note": "every skip-listed lot holds its first-visit content",
-        "mustMatch": "cloudedborn: roundtrip listed [1-9][0-9]* equal [1-9][0-9]* differs 0 pending 0"
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-          "args": [
-            "script"
-          ]
-        },
-        "mustMatch": "bornscript: script ref equal bound [1-9][0-9]* equal [1-9][0-9]* differs 0 noref 0 gone 0 .* failed 0",
-        "note": "every born object bound, hash equal to the mark game"
-      }
-    ]
-  },
-  {
-    "id": "clouded-bornscript-ss",
-    "bug": "docs/370 §64.5: born script state (KeepScriptState=1, kCloudedBornScriptState) on Starlight Shores",
-    "fix": "native clouded.cpp ClBsQueue + ts3fixes CloudedBornScript.cs",
-    "save": "menu",
-    "note": "NOT RUN (2026-12-05, integ-1205b). From clouded-bornurn-sv: game 1 = mark game (scriptref after the mark), game 2 born (world load held + alarms parked), page all in, script ref equal; save + reload, script ref equal again.",
-    "expect": "script ref equal after fill and after reload; differs 0, gone 0, failed 0; urns ref equal",
-    "steps": [
-      {
-        "cmd": "game_state",
-        "until": {
-          "cmd": "auto_dialog",
-          "args": {
-            "accept": true
-          },
-          "all": [
-            {
-              "path": "title"
-            }
-          ],
-          "everyS": 2,
-          "maxS": 330
-        },
-        "note": "accept Mod Scripts Found at the main menu"
-      },
-      {
-        "cmd": "dialog_expect",
-        "args": {
-          "seconds": 1800,
-          "accept_all": true,
-          "all_seconds": 1800
-        },
-        "note": "the autopilot accepts new-game dialogs"
-      },
-      {
-        "cmd": "load_world",
-        "timeoutS": 900,
-        "args": {
-          "file": "Starlight Shores.world",
-          "state": "PlayFlow"
-        },
-        "waitS": 10,
-        "until": {
-          "cmd": "picker_state",
-          "all": [
-            {
-              "path": "controller",
-              "equals": true
-            },
-            {
-              "path": "model_ready",
-              "equals": true
-            }
-          ],
-          "everyS": 10,
-          "maxS": 900
-        },
-        "note": "new game 1 (first visit): every lot loads, cloudedborn writes the skip list (mark)"
-      },
-      {
-        "cmd": "picker_play",
-        "args": {},
-        "until": {
-          "cmd": "picker_state",
-          "all": [
-            {
-              "path": "live",
-              "equals": true
-            },
-            {
-              "path": "target_active",
-              "equals": true
-            }
-          ],
-          "everyS": 5,
-          "maxS": 300
-        },
-        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-          "args": [
-            "status"
-          ]
-        },
-        "note": "after the mark: no born lots in this game",
-        "mustMatch": "cloudedborn: status left 0 marks [1-9]"
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-          "args": [
-            "urnsref"
-          ]
-        },
-        "note": "game 1 (every lot in, vanilla urns): reference hash of every dead Sim's relationships + family tree, alarm count, per-lot urn map",
-        "mustMatch": "bornurn: urns ref \\S+ live 0\\d* descs 0"
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-          "args": [
-            "scriptref"
-          ]
-        },
-        "mustMatch": "bornscript: scriptref objects [1-9][0-9]* lots [1-9]",
-        "note": "reference hashes of the marked lots' objects (mark game)"
-      },
-      {
-        "cmd": "main_menu",
-        "waitS": 5,
-        "until": {
-          "cmd": "game_state",
-          "all": [
-            {
-              "path": "in_world",
-              "equals": false
-            }
-          ],
-          "everyS": 3,
-          "maxS": 600
-        },
-        "note": "quit to the main menu"
-      },
-      {
-        "cmd": "load_world",
-        "timeoutS": 900,
-        "args": {
-          "file": "Starlight Shores.world",
-          "state": "PlayFlow"
-        },
-        "waitS": 10,
-        "until": {
-          "cmd": "picker_state",
-          "all": [
-            {
-              "path": "controller",
-              "equals": true
-            },
-            {
-              "path": "model_ready",
-              "equals": true
-            }
-          ],
-          "everyS": 10,
-          "maxS": 900
-        },
-        "note": "new game 2: the marked lots are skipped at load (born), must-load lots load as vanilla"
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-          "args": [
-            "hold"
-          ]
-        },
-        "mustMatch": "cloudedborn: hold left [1-9]",
-        "note": "hold the background fill (must-loads still run) so the save lands mid-fill; the reload clears it (rerun10: fill done in 1 s, no manifest)"
-      },
-      {
-        "cmd": "picker_play",
-        "args": {},
-        "until": {
-          "cmd": "picker_state",
-          "all": [
-            {
-              "path": "live",
-              "equals": true
-            },
-            {
-              "path": "target_active",
-              "equals": true
-            }
-          ],
-          "everyS": 5,
-          "maxS": 300
-        },
-        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-          "args": [
-            "urns"
-          ]
-        },
-        "note": "game 2 at world load: born urns parked, descriptions held, hash equal to game 1",
-        "mustMatch": "bornurn: urns ref equal .* dupdesc 0 .* parked 0"
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-          "args": [
-            "script"
-          ]
-        },
-        "mustMatch": "bornscript: script ref (equal|none) .* differs 0 noref [0-9]+ gone 0 ",
-        "note": "born objects bound so far match the reference"
-      },
-      {
-        "cmd": "save_game",
-        "args": {
-          "name": "BornScript-ss"
-        },
-        "waitS": 60,
-        "note": "save with urns parked: the parked logics ride in the write, nothing of ours in the .sims3"
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-          "args": [
-            "urns"
-          ]
-        },
-        "note": "after the save: detached again, still equal",
-        "mustMatch": "bornurn: urns ref equal .* parked 0"
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-          "args": [
-            "script"
-          ]
-        },
-        "mustMatch": "bornscript: script ref (equal|none) .* differs 0 noref [0-9]+ gone 0 ",
-        "note": "born objects bound so far match the reference"
-      },
-      {
-        "cmd": "main_menu",
-        "waitS": 5,
-        "until": {
-          "cmd": "game_state",
-          "all": [
-            {
-              "path": "in_world",
-              "equals": false
-            }
-          ],
-          "everyS": 3,
-          "maxS": 600
-        },
-        "note": "quit to the main menu"
-      },
-      {
-        "cmd": "load_save",
-        "args": {
-          "file": "BornScript-ss.sims3"
-        },
-        "waitS": 10,
-        "until": {
-          "cmd": "game_state",
-          "all": [
-            {
-              "path": "in_world",
-              "equals": true
-            },
-            {
-              "path": "sub_state",
-              "equals": "LiveModeState"
-            }
-          ],
-          "everyS": 5,
-          "maxS": 600
-        },
-        "note": "reload the mid-fill save: manifest read, the rest fills"
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-          "args": [
-            "urns"
-          ]
-        },
-        "note": "reload of the mid-fill save: urn lots born again from the manifest, parked again, equal",
-        "mustMatch": "bornurn: urns ref equal .* dupdesc 0 "
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-          "args": [
-            "script"
-          ]
-        },
-        "mustMatch": "bornscript: script ref (equal|none) .* differs 0 noref [0-9]+ gone 0 ",
-        "note": "born objects bound so far match the reference"
-      },
-      {
-        "cmd": "set_speed",
-        "args": {
-          "speed": "normal"
-        },
-        "waitS": 5
-      },
-      {
-        "soft": true,
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.CloudedBornLeft"
-        },
-        "note": "the rest fills after the reload (bare int answer: path \"\")",
-        "until": {
-          "cmd": "reflect_call",
-          "args": {
-            "path": "Ts3Fixes.Fixes.CloudedBornLeft"
-          },
-          "all": [
-            {
-              "path": "",
-              "equals": 0
-            }
-          ],
-          "everyS": 20,
-          "maxS": 1200
-        }
-      },
-      {
-        "soft": true,
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-          "args": [
-            "status"
-          ]
-        },
-        "note": "fill done (cemetery lots paged in)",
-        "mustMatch": "cloudedborn: status left 0 "
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-          "args": [
-            "urns"
-          ]
-        },
-        "note": "after cemetery page-in: every urn back with its description and alarm, hash equal, no duplicate",
-        "mustMatch": "bornurn: urns ref equal .* dupdesc 0 .* parked 0 .* failed 0 "
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-          "args": [
-            "script"
-          ]
-        },
-        "mustMatch": "bornscript: script ref (equal|none) .* differs 0 noref [0-9]+ gone 0 ",
-        "note": "born objects bound so far match the reference"
-      },
-      {
-        "soft": true,
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-          "args": [
-            "roundtrip"
-          ]
-        },
-        "note": "every skip-listed lot holds its first-visit content",
-        "mustMatch": "cloudedborn: roundtrip listed [1-9][0-9]* equal [1-9][0-9]* differs 0 pending 0"
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-          "args": [
-            "script"
-          ]
-        },
-        "mustMatch": "bornscript: script ref equal bound [1-9][0-9]* equal [1-9][0-9]* differs 0 noref 0 gone 0 .* failed 0",
-        "note": "every born object bound, hash equal to the mark game"
-      }
-    ]
-  },
-  {
-    "id": "clouded-bornscript-mf",
-    "bug": "docs/370 §64.5: born script state (KeepScriptState=1, kCloudedBornScriptState) on Moonlight Falls",
-    "fix": "native clouded.cpp ClBsQueue + ts3fixes CloudedBornScript.cs",
-    "save": "menu",
-    "note": "NOT RUN (2026-12-05, integ-1205b). From clouded-bornurn-mf: game 1 = mark game (scriptref after the mark), game 2 born (world load held + alarms parked), page all in, script ref equal; save + reload, script ref equal again.",
-    "expect": "script ref equal after fill and after reload; differs 0, gone 0, failed 0; urns ref equal",
-    "steps": [
-      {
-        "cmd": "game_state",
-        "until": {
-          "cmd": "auto_dialog",
-          "args": {
-            "accept": true
-          },
-          "all": [
-            {
-              "path": "title"
-            }
-          ],
-          "everyS": 2,
-          "maxS": 330
-        },
-        "note": "accept Mod Scripts Found at the main menu"
-      },
-      {
-        "cmd": "dialog_expect",
-        "args": {
-          "seconds": 1800,
-          "accept_all": true,
-          "all_seconds": 1800
-        },
-        "note": "the autopilot accepts new-game dialogs"
-      },
-      {
-        "cmd": "load_world",
-        "timeoutS": 900,
-        "args": {
-          "file": "Moonlight Falls.world",
-          "state": "PlayFlow"
-        },
-        "waitS": 10,
-        "until": {
-          "cmd": "picker_state",
-          "all": [
-            {
-              "path": "controller",
-              "equals": true
-            },
-            {
-              "path": "model_ready",
-              "equals": true
-            }
-          ],
-          "everyS": 10,
-          "maxS": 900
-        },
-        "note": "new game 1 (first visit): every lot loads, cloudedborn writes the skip list (mark)"
-      },
-      {
-        "cmd": "picker_play",
-        "args": {},
-        "until": {
-          "cmd": "picker_state",
-          "all": [
-            {
-              "path": "live",
-              "equals": true
-            },
-            {
-              "path": "target_active",
-              "equals": true
-            }
-          ],
-          "everyS": 5,
-          "maxS": 300
-        },
-        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-          "args": [
-            "status"
-          ]
-        },
-        "note": "after the mark: no born lots in this game",
-        "mustMatch": "cloudedborn: status left 0 marks [1-9]"
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-          "args": [
-            "urnsref"
-          ]
-        },
-        "note": "game 1 (every lot in, vanilla urns): reference hash of every dead Sim's relationships + family tree, alarm count, per-lot urn map",
-        "mustMatch": "bornurn: urns ref \\S+ live [1-9]\\d* descs [1-9]"
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-          "args": [
-            "scriptref"
-          ]
-        },
-        "mustMatch": "bornscript: scriptref objects [1-9][0-9]* lots [1-9]",
-        "note": "reference hashes of the marked lots' objects (mark game)"
-      },
-      {
-        "cmd": "main_menu",
-        "waitS": 5,
-        "until": {
-          "cmd": "game_state",
-          "all": [
-            {
-              "path": "in_world",
-              "equals": false
-            }
-          ],
-          "everyS": 3,
-          "maxS": 600
-        },
-        "note": "quit to the main menu"
-      },
-      {
-        "cmd": "load_world",
-        "timeoutS": 900,
-        "args": {
-          "file": "Moonlight Falls.world",
-          "state": "PlayFlow"
-        },
-        "waitS": 10,
-        "until": {
-          "cmd": "picker_state",
-          "all": [
-            {
-              "path": "controller",
-              "equals": true
-            },
-            {
-              "path": "model_ready",
-              "equals": true
-            }
-          ],
-          "everyS": 10,
-          "maxS": 900
-        },
-        "note": "new game 2: the marked lots are skipped at load (born), must-load lots load as vanilla"
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-          "args": [
-            "hold"
-          ]
-        },
-        "mustMatch": "cloudedborn: hold left [1-9]",
-        "note": "hold the background fill (must-loads still run) so the save lands mid-fill; the reload clears it (rerun10: fill done in 1 s, no manifest)"
-      },
-      {
-        "cmd": "picker_play",
-        "args": {},
-        "until": {
-          "cmd": "picker_state",
-          "all": [
-            {
-              "path": "live",
-              "equals": true
-            },
-            {
-              "path": "target_active",
-              "equals": true
-            }
-          ],
-          "everyS": 5,
-          "maxS": 300
-        },
-        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-          "args": [
-            "urns"
-          ]
-        },
-        "note": "game 2 at world load: born urns parked, descriptions held, hash equal to game 1",
-        "mustMatch": "bornurn: urns ref equal .* dupdesc 0 .* parked [1-9]"
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-          "args": [
-            "script"
-          ]
-        },
-        "mustMatch": "bornscript: script ref (equal|none) .* differs 0 noref [0-9]+ gone 0 ",
-        "note": "born objects bound so far match the reference"
-      },
-      {
-        "cmd": "save_game",
-        "args": {
-          "name": "BornScript-mf"
-        },
-        "waitS": 60,
-        "note": "save with urns parked: the parked logics ride in the write, nothing of ours in the .sims3"
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-          "args": [
-            "urns"
-          ]
-        },
-        "note": "after the save: detached again, still equal",
-        "mustMatch": "bornurn: urns ref equal .* parked [1-9]"
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-          "args": [
-            "script"
-          ]
-        },
-        "mustMatch": "bornscript: script ref (equal|none) .* differs 0 noref [0-9]+ gone 0 ",
-        "note": "born objects bound so far match the reference"
-      },
-      {
-        "cmd": "main_menu",
-        "waitS": 5,
-        "until": {
-          "cmd": "game_state",
-          "all": [
-            {
-              "path": "in_world",
-              "equals": false
-            }
-          ],
-          "everyS": 3,
-          "maxS": 600
-        },
-        "note": "quit to the main menu"
-      },
-      {
-        "cmd": "load_save",
-        "args": {
-          "file": "BornScript-mf.sims3"
-        },
-        "waitS": 10,
-        "until": {
-          "cmd": "game_state",
-          "all": [
-            {
-              "path": "in_world",
-              "equals": true
-            },
-            {
-              "path": "sub_state",
-              "equals": "LiveModeState"
-            }
-          ],
-          "everyS": 5,
-          "maxS": 600
-        },
-        "note": "reload the mid-fill save: manifest read, the rest fills"
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-          "args": [
-            "urns"
-          ]
-        },
-        "note": "reload of the mid-fill save: urn lots born again from the manifest, parked again, equal",
-        "mustMatch": "bornurn: urns ref equal .* dupdesc 0 "
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-          "args": [
-            "script"
-          ]
-        },
-        "mustMatch": "bornscript: script ref (equal|none) .* differs 0 noref [0-9]+ gone 0 ",
-        "note": "born objects bound so far match the reference"
-      },
-      {
-        "cmd": "set_speed",
-        "args": {
-          "speed": "normal"
-        },
-        "waitS": 5
-      },
-      {
-        "soft": true,
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.CloudedBornLeft"
-        },
-        "note": "the rest fills after the reload (bare int answer: path \"\")",
-        "until": {
-          "cmd": "reflect_call",
-          "args": {
-            "path": "Ts3Fixes.Fixes.CloudedBornLeft"
-          },
-          "all": [
-            {
-              "path": "",
-              "equals": 0
-            }
-          ],
-          "everyS": 20,
-          "maxS": 1200
-        }
-      },
-      {
-        "soft": true,
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-          "args": [
-            "status"
-          ]
-        },
-        "note": "fill done (cemetery lots paged in)",
-        "mustMatch": "cloudedborn: status left 0 "
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-          "args": [
-            "urns"
-          ]
-        },
-        "note": "after cemetery page-in: every urn back with its description and alarm, hash equal, no duplicate",
-        "mustMatch": "bornurn: urns ref equal .* dupdesc 0 .* parked 0 .* failed 0 "
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-          "args": [
-            "script"
-          ]
-        },
-        "mustMatch": "bornscript: script ref (equal|none) .* differs 0 noref [0-9]+ gone 0 ",
-        "note": "born objects bound so far match the reference"
-      },
-      {
-        "soft": true,
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-          "args": [
-            "roundtrip"
-          ]
-        },
-        "note": "every skip-listed lot holds its first-visit content",
-        "mustMatch": "cloudedborn: roundtrip listed [1-9][0-9]* equal [1-9][0-9]* differs 0 pending 0"
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-          "args": [
-            "script"
-          ]
-        },
-        "mustMatch": "bornscript: script ref equal bound [1-9][0-9]* equal [1-9][0-9]* differs 0 noref 0 gone 0 .* failed 0",
-        "note": "every born object bound, hash equal to the mark game"
-      },
-      {
-        "soft": true,
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-          "args": [
-            "urns"
-          ]
-        },
-        "note": "the next night: a ghost spawns from a transplanted urn (EA alarm, random hour 23-03; soft)",
-        "until": {
-          "cmd": "reflect_call",
-          "args": {
-            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-            "args": [
-              "urns"
-            ]
-          },
-          "all": [
-            {
-              "path": "",
-              "matches": "ghosts [1-9]"
-            }
-          ],
-          "everyS": 30,
-          "maxS": 1500
-        }
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-          "args": [
-            "script"
-          ]
-        },
-        "mustMatch": "bornscript: script ref (equal|none) .* differs 0 noref [0-9]+ gone 0 ",
-        "note": "born objects bound so far match the reference"
-      }
-    ]
   }
 ]

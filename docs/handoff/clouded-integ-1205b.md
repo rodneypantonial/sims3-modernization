@@ -76,6 +76,14 @@ Native: `build.cmd out-c1205b` **selftest ok** (asi sha unchanged, 20773a3d6bf8)
 `node tools/selftest-all.ts` in the worktree. Finished during the
 round: ts3fixes builds after every merge, cloudedcensus selftest (69/69 mutations), clouded-world-scan + holders-matrix self-checks.
 
+**selftest-all (finished after the first handoff): 445 PASS, 3 FAIL.** Two are fixed: 'savecomplete` (its shape regex now allows
+born-urn's BuSaveDetach line between ScStep and RcStep) and `interaction-sweep-report` (the born-script repros moved before
+the 'sweep-*` block). **One is open, a real merge bug: `tools/selftest/rhlive` "role window kept".** Integ's reader-proxy row
+layout puts the role window at flag bits 9-15 / 16-22 (`CloudedCore` kStartShift 9, kEndShift 16, CL_PAGED at 23); rh-live
+moved it to 10-16 / 17-23 to free bit 9 for `kPxRhMap` (512). The merge kept integ's shifts, so `kPxRhMap` overlaps the window
+start, and rh-live's 17-23 would hit CL_PAGED. It needs a layout decision (e.g. a coarser window or another bit for the map) plus a
+native check. Until then **do not arm the queue**: the rhhh / maptag-b / integ jobs run with kCloudedRabbitHoleLive on.
+
 ## Queue
 `tools/harness/queues/clouded-integ-1205b.json`: 31 jobs, smoke first (`sv-smoke-c1205b`, stopQueueOnFail), then the 8 other
 integ worlds, special (IP, Egypt tombs, festival), time statue (OL, OL save, BP), ids (SV, BP), maptag-b (SV, BP), holders-r2

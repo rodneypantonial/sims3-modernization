@@ -33,7 +33,7 @@ const shape: [string, boolean][] = [
   ['re-cloud waits for saves, checks and the hold', /if \(sScQueue\.Count == 0 \|\| sScHold \|\| sRcJob != null \|\| sRcSaving \|\| sCbSaving \|\| SaveInProgress\(\)\) return;/.test(sa) && /if \(pending\) return;/.test(sa)],
   // household / selected / unknown scope: the re-cloud runs through RcOut (RecloudDecide + ClearArea), never its own page-out
   ['re-cloud only through the re-cloud job (RcOut rules)', /sRcJob = "recloud:0x" \+ next\.ToString\("X16"\);/.test(sa) && !/OutBegin|OutWrite|PageOut/.test(sa)],
-  ['ScStep runs before RcStep in CbStep', /ScStep\(\);[^\n]*\n\s+RcStep\(\);/.test(born)],
+  ['ScStep runs before RcStep in CbStep', /ScStep\(\);(?:[^\n]*\n){1,3}?\s+RcStep\(\);/.test(born)],
   ['reset at world load and quit', (born.match(/ScReset\(\);/g) || []).length === 2],
   ['harness ops wired', born.includes('if (op.StartsWith("savecomplete-")) return ScHarness(op);')],
   ['log line keys', /"clouded-savecomplete: lots=" \+ lots \+ " pagein-ms=" \+ [^;]+" recloud-ms=" \+ recloudMs \+ " save=" \+ save/.test(sa)],
