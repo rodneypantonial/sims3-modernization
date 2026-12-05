@@ -142,7 +142,7 @@ export function srcSlots(texts: string[]): Set<number> {
   };
   const out = new Set<number>();
   for (const t of texts) {
-    for (const m of t.matchAll(/(?:\[|\bCount\()\s*(k[A-Z]\w*)(?:\s*([+-])\s*(\d+))?\s*[\])]/g)) {
+    for (const m of t.matchAll(/(?:(?<!\bnew\s+[\w.<>]+)\[|\bCount\()\s*(k[A-Z]\w*)(?:\s*([+-])\s*(\d+))?\s*[\])]/g)) {
       const b = get(m[1]); if (b != null) out.add(b + (m[2] === '-' ? -1 : 1) * +(m[3] ?? 0));
     }
     for (const m of t.matchAll(/\bc\[(\d{2,5})\]/g)) out.add(+m[1]);
@@ -156,7 +156,9 @@ const runsText = (ns: number[]) => { const s = [...ns].sort((a, b) => a - b), o:
 // Problems: slots used in source but in no doc row and no reservation; doc rows or reservations that overlap each other.
 export function checkSlots(doc: string, res: Res[], used: Set<number>): string[] {
   const L = doc.split(/\r?\n/), [s, e] = section(L, FIX_HEAD), rows: { r: number[]; line: string }[] = [], out: string[] = [];
-  for (let i = s; s >= 0 && i < e; i++) { const r = fixRow(L[i]); if (r) rows.push({ r, line: L[i] }); }
+  for (let i = s; s >= 0 && i < e; i++) { const r = fixRow(L[i]); if (r) rows.push({ r, line: L[i] });
+    const cell = L[i].match(/^\| ([\d, -]+) \|/)?.[1]; // `| 4170-4180, 4196-4198 |` covers every listed range
+    if (cell?.includes(',')) for (const m of cell.matchAll(/(\d+)(?:-(\d+))?/g)) rows.push({ r: [+m[1], +(m[2] ?? m[1])], line: L[i] }); }
   const fr = res.filter(x => x.kind === 'fixes');
   const covered = [...rows.map(x => x.r), ...fr.map(x => [x.from, x.to])];
   const unres = [...used].filter(n => !inRuns(covered, n));
@@ -390,6 +392,8 @@ async function selfCheck() {
     ok(big !== 0 && !br.some(r => r.what === 'too big'), 'CLI: a fixes run larger than any free block is refused, nothing reserved');
     // bug 1 (2026-12-05): slots used in source but unreserved were handed out again; maintainers never get 2000+ (contributor range)
     ok([...srcSlots(['const int kOd = 1981;\nconst int kA = kOd, kB = kOd + 3;\nc[kA]++; c[kB]++; Count(kOd + 18);'])].sort((a, b) => a - b).join() === '1981,1984,1999', 'srcSlots: constants resolved through kX + n, c[..] and Count(..)');
+    ok(srcSlots(['const int kN = 8192;\nvar a = new int[kN]; var b = new Foo<int>[kN]; c[kN]++;']).size === 1 && srcSlots(['const int kN = 8192;\nvar a = new int[kN];']).size === 0, 'srcSlots: `new T[kN]` allocation sizes are not counter slots');
+    ok(checkSlots('## ts3fixes counters\n\n| Slots | Owner | Meaning |\n|---|---|---|\n| 10-12, 20-21 | a | b |\n', [], new Set([11, 20, 21])).length === 0, 'check: a comma-list row covers every listed range');
     const mk = (src: string, docRows: string[], resv: Res[]) => {
       const r = mkdtempSync(join(tmpdir(), 'registry-src-'));
       mkdirSync(join(r, 'docs')); mkdirSync(join(r, 'mods', 'ts3fixes', 'src'), { recursive: true });
