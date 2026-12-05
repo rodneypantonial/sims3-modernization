@@ -247,6 +247,33 @@ static void TestClouded() {
     }
     g_clSetN = 0;
     assert(ClQuitImpl() == 0 && g_clSetN == 0);
+    {  // docs/370 §58.8 id reserve set, redraw loop and page-in remap (fake generator / ReserveId)
+        assert(ClReserveImpl(0, 0, 0) == 0 && ClReserveImpl(3, 0, 0) == 0);
+        assert(ClReserveImpl(1, 0x10, 0x5) == 1 && ClReserveImpl(1, 0x10, 0x5) == 0 && ClReserveImpl(1, 1, 0) == -1);
+        assert(ClReserveImpl(4, 0x10, 0x5) == 1 && ClReserveImpl(4, 0x11, 0x5) == 0 && ClReserveImpl(3, 0, 0) == 1);
+        for (DWORD i = 0; i < 200; i++) assert(ClReserveImpl(1, 0x1000 + i * CL_RES_CAP, 7) == 1);  // many ids: probing works
+        assert(ClReserveImpl(2, 0x1000 + 50 * CL_RES_CAP, 7) == 1 && ClReserveImpl(4, 0x1000 + 50 * CL_RES_CAP, 7) == 0);
+        assert(ClReserveImpl(4, 0x1000 + 199 * CL_RES_CAP, 7) == 1);  // a deleted slot does not cut the chain
+        struct G { static ClU64 __cdecl Seq(int) { static ClU64 n = 0x700000000ULL; return ++n; } };
+        ClDrawFn saveDraw = g_clDraw;
+        g_clDraw = G::Seq;
+        ClReserveImpl(1, 1, 7), ClReserveImpl(1, 2, 7);  // the next two draws (0x700000001, 0x700000002) are clouded ids
+        const LONG r0 = g_clRedraws;
+        assert(ClDrawHook(0) == 0x700000003ULL && g_clRedraws - r0 == 2);  // redrawn past both
+        assert(ClDrawHook(0) == 0x700000004ULL && g_clRedraws - r0 == 2);  // a free id is kept
+        struct R { static ClU64 __fastcall Res(void*, void*, DWORD lo, DWORD hi) { return (lo | hi) ? 0 : 0x900000001ULL; } };
+        ClReserveFn saveRes = g_clReserve;
+        g_clReserve = R::Res;
+        assert(ClReserveRetry(NULL, 0, 0x55, 0x66) == 0 && ClReserveImpl(5, 0, 0) == 0);  // outside a page-in: EA's failure stands
+        g_clInPageIn = 0x1234;
+        assert(ClReserveRetry(NULL, 0x77, 0x55, 0x66) == 0x77 && ClReserveImpl(5, 0, 0) == 0);  // EA's success is kept
+        assert(ClReserveRetry(NULL, 0, 0x55, 0x66) == 0x900000001ULL && ClReserveImpl(5, 0, 0) == 1);
+        assert(ClReserveImpl(6, 0, 0) == 0x55 && ClReserveImpl(7, 0, 0) == 0x66 && ClReserveImpl(8, 0, 0) == 1 && ClReserveImpl(9, 0, 0) == 9);
+        assert(ClReserveImpl(6, 1, 0) == -1 && ClReserveImpl(10, 0, 0) == 0 && ClReserveImpl(5, 0, 0) == 0);
+        g_clInPageIn = 0, g_clReserve = saveRes, g_clDraw = saveDraw;
+        ClReserveImpl(0, 0, 0);
+        assert(ClReserveImpl(3, 0, 0) == 0 && ClReserveImpl(13, 0, 0) == 0);
+    }
     printf("clouded: PASS\n");
 #endif
 }

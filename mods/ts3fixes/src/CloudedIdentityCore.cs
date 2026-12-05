@@ -203,5 +203,16 @@ namespace Ts3Fixes
             foreach (ulong v in ids) { ulong x = v * 0x9E3779B97F4A7C15UL; h += (uint)(x >> 32) ^ (uint)x; }
             return h;
         }
+
+        // harness "deadrel": a dead Sim's relationships + family tree as lines ("rel <id> <ltr>", "parent <id>", ...), order-free
+        // FNV-1a (sorted first, so EA's list order never changes the hash)
+        public static uint RelHash(List<string> lines)
+        {
+            List<string> s = new List<string>(lines);
+            s.Sort(string.CompareOrdinal);
+            uint h = 2166136261;
+            foreach (string l in s) { foreach (char c in l) { h ^= c; h *= 16777619; } h ^= 10; h *= 16777619; }
+            return h;
+        }
     }
 }

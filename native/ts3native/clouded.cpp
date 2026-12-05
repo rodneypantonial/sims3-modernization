@@ -841,7 +841,8 @@ static const char* ClPageFile(ClU64 id, DWORD gen, wchar_t* page) {
 // 0 = the lot holds the source's objects; -1..-8 refused (nothing loaded); -20 / -21 the load ran and did not give them.
 // The source: the world file of the set, or for a CL_PAGED row its page file (docs/370 §36), checked by its header instead of
 // the world file's size and time.
-static int ClPageInImpl(ClU64 id) {
+static int ClPageInImpl(ClU64 id);
+static int ClPageInBody(ClU64 id) {
     const DWORD pre = g_clPreId == id ? g_clPreN : 0;  // one page-in only
     g_clPreId = 0, g_clPreN = 0;
     const int k = ClFind(g_clSet, g_clSetN, id);
@@ -1465,6 +1466,101 @@ static int __cdecl ClIcPagedState(DWORD lo, DWORD hi) {  // -1 no row, else the 
     const int k = ClFind(g_clSet, g_clSetN, ClU(lo, hi));
     return k < 0 ? -1 : (int)g_clSet[k].flags;
 }
+// ---- docs/370 §58.8 id reserve + page-in remap ([Clouded] ReserveIds=0, Steam 1.67 only, sim thread only) ----
+// Reserve: the two calls into the id generator 0x7CFC00 (cdecl, one int arg, u64 in edx:eax) inside the script-create draw
+// 0x939680 (0x93968B first draw, 0x9396D7 live-clash redraw) go to ClDrawHook, which redraws while the id is in g_clRes (ids of
+// born / paged-out objects, filled by ts3fixes through Reserve op 1). Remap: the stream create's ReserveId call 0x939B94
+// (thiscall, ret 8, u64; 0 = a live object holds the saved id) goes to ClReserveHook: only inside a clouded page-in, a failed
+// non-zero id is retried with a fresh draw and the old -> new pair kept for ts3fixes (CloudedIdentityCore.Remap). Other creates
+// (world load, save load) are untouched: the hook returns EA's answer.
+static const DWORD CL_IDGEN = 0x007CFC00, CL_IDGEN_SITE1 = 0x0093968B, CL_IDGEN_SITE2 = 0x009396D7;
+static const DWORD CL_RESERVE = 0x009399F0, CL_RESERVE_SITE = 0x00939B94;
+enum { CL_RES_CAP = 16384, CL_REMAP_MAX = 256, CL_REDRAW_MAX = 64 };
+static ClU64 g_clRes[CL_RES_CAP];  // open addressing; 0 = empty, 1 = deleted (EA ids are never 0 or 1)
+static int g_clResN, g_clResUsed;
+static ClU64 g_clRemapOld[CL_REMAP_MAX], g_clRemapNew[CL_REMAP_MAX];
+static int g_clRemapN;
+static ClU64 g_clInPageIn;  // the lot of the clouded page-in in progress, 0 outside
+static LONG g_clRedraws, g_clRemapFails;
+static bool g_clReserveLive;
+static DWORD ClResSlot(ClU64 v) { return (DWORD)((v * 0x9E3779B97F4A7C15ULL) >> 50) & (CL_RES_CAP - 1); }
+static bool ClResHas(ClU64 v) {
+    if (v < 2 || !g_clResN) return false;
+    for (DWORD i = ClResSlot(v), n = 0; n < CL_RES_CAP && g_clRes[i]; i = (i + 1) & (CL_RES_CAP - 1), n++)
+        if (g_clRes[i] == v) return true;
+    return false;
+}
+static int ClResAdd(ClU64 v) {  // 1 added, 0 already in, -1 full or bad id
+    if (v < 2) return -1;
+    if (ClResHas(v)) return 0;
+    if (g_clResUsed >= CL_RES_CAP * 3 / 4) return -1;  // shortcut: no rehash of deleted slots; a clear (op 0) at world load resets
+    DWORD i = ClResSlot(v);
+    while (g_clRes[i] > 1) i = (i + 1) & (CL_RES_CAP - 1);
+    if (!g_clRes[i]) g_clResUsed++;
+    g_clRes[i] = v, g_clResN++;
+    return 1;
+}
+static int ClResDel(ClU64 v) {
+    if (v < 2) return 0;
+    for (DWORD i = ClResSlot(v), n = 0; n < CL_RES_CAP && g_clRes[i]; i = (i + 1) & (CL_RES_CAP - 1), n++)
+        if (g_clRes[i] == v) return g_clRes[i] = 1, g_clResN--, 1;
+    return 0;
+}
+typedef ClU64(__cdecl* ClDrawFn)(int);
+static ClDrawFn g_clDraw = (ClDrawFn)(uintptr_t)CL_IDGEN;
+static ClU64 ClRedraw(ClU64 v, int a) {  // EA's generator never repeats its last value, so each redraw is a new id
+    for (int i = 0; i < CL_REDRAW_MAX && ClResHas(v); i++) InterlockedIncrement(&g_clRedraws), v = g_clDraw(a);
+    return v;
+}
+static ClU64 __cdecl ClDrawHook(int a) { return ClRedraw(g_clDraw(a), a); }
+typedef ClU64(__fastcall* ClReserveFn)(void* svc, void* edx, DWORD lo, DWORD hi);
+static ClReserveFn g_clReserve = (ClReserveFn)(uintptr_t)CL_RESERVE;
+static ClU64 ClReserveRetry(void* svc, ClU64 r, DWORD lo, DWORD hi) {
+    if (r || !(lo | hi) || !g_clInPageIn) return r;
+    const ClU64 old = lo | (ClU64)hi << 32, nu = g_clReserve(svc, NULL, 0, 0);  // a fresh draw (0x939680, through ClDrawHook)
+    if (!nu || g_clRemapN >= CL_REMAP_MAX) {
+        InterlockedIncrement(&g_clRemapFails);
+        Log("clouded: identity remap-fail lot=0x%016I64X old=0x%016I64X (%s): the object stays out, as EA's failed create", g_clInPageIn, old, nu ? "pair list full" : "no fresh id");
+        return 0;  // shortcut: the fresh id stays reserved in EA's table until the next load when the pair list is full
+    }
+    g_clRemapOld[g_clRemapN] = old, g_clRemapNew[g_clRemapN++] = nu;
+    Log("clouded: identity collision lot=0x%016I64X old=0x%016I64X new=0x%016I64X", g_clInPageIn, old, nu);
+    return nu;
+}
+static ClU64 __fastcall ClReserveHook(void* svc, void*, DWORD lo, DWORD hi) { return ClReserveRetry(svc, g_clReserve(svc, NULL, lo, hi), lo, hi); }
+static const CallSite kClReserveSites[] = {
+    {CL_IDGEN_SITE1, CL_IDGEN, (void*)ClDrawHook}, {CL_IDGEN_SITE2, CL_IDGEN, (void*)ClDrawHook}, {CL_RESERVE_SITE, CL_RESERVE, (void*)ClReserveHook}};
+// ts3fixes: op 0 clear set + pairs, 1 add id, 2 remove id, 3 set size, 4 has id, 5 pair count, 6..9 pair k (lo = k): old lo, old
+// hi, new lo, new hi; 10 drop the pairs read, 11 redraws, 12 remap fails, 13 live (hooks in)
+static int ClReserveImpl(int op, DWORD lo, DWORD hi) {
+    const ClU64 v = lo | (ClU64)hi << 32;
+    switch (op) {
+    case 0: memset(g_clRes, 0, sizeof g_clRes), g_clResN = g_clResUsed = 0, g_clRemapN = 0; return 0;
+    case 1: return ClResAdd(v);
+    case 2: return ClResDel(v);
+    case 3: return g_clResN;
+    case 4: return ClResHas(v) ? 1 : 0;
+    case 5: return g_clRemapN;
+    case 10: g_clRemapN = 0; return 0;
+    case 11: return (int)g_clRedraws;
+    case 12: return (int)g_clRemapFails;
+    case 13: return g_clReserveLive ? 1 : 0;
+    }
+    if (op >= 6 && op <= 9 && lo < (DWORD)g_clRemapN) {
+        const ClU64 p = op < 8 ? g_clRemapOld[lo] : g_clRemapNew[lo];
+        return (int)(op % 2 == 0 ? (DWORD)p : (DWORD)(p >> 32));
+    }
+    return -1;
+}
+static int __cdecl ClIcReserve(int op, DWORD lo, DWORD hi) { CL_GUARDED(ClReserveImpl(op, lo, hi)) }
+static int ClPageInBody(ClU64 id);
+static int ClPageInImpl(ClU64 id) {  // shortcut: a fault inside leaves g_clInPageIn set until the next page-in (the fault is logForbid)
+    g_clInPageIn = id;
+    const int r = ClPageInBody(id);
+    g_clInPageIn = 0;
+    return r;
+}
+
 static bool g_clIcOk;
 static void ClRegisterIcs() {
     if (g_clIcOk || !g_asAddIc) return;
@@ -1480,6 +1576,7 @@ static void ClRegisterIcs() {
         {"Ts3Fixes.CloudedNative::OutBegin", (const void*)ClIcOutBegin}, {"Ts3Fixes.CloudedNative::OutWrite", (const void*)ClIcOutWrite},
         {"Ts3Fixes.CloudedNative::OutAbort", (const void*)ClIcOutAbort}, {"Ts3Fixes.CloudedNative::LotObject", (const void*)ClIcLotObject},
         {"Ts3Fixes.CloudedNative::Imposter", (const void*)ClIcImposter}, {"Ts3Fixes.CloudedNative::PagedState", (const void*)ClIcPagedState},
+        {"Ts3Fixes.CloudedNative::Reserve", (const void*)ClIcReserve},
     };
     for (const auto& ic : kIcs) g_asAddIc(ic.name, ic.fn);
     g_clIcOk = true;
@@ -1496,6 +1593,8 @@ static bool ApplyClouded(const wchar_t* ini) {
     if (!why) why = ClSwap(CL_SLOT, CL_EA_LOAD, (DWORD)(uintptr_t)ClThunk), g_clLive = !why;
     // §41.7: without the gates the managers make fresh helpers on born lots and ts3fixes pairs the twins by position (fallback)
     if (g_clLive) g_clDefer = PatchCalls("clouded: born helper creators deferred (stairs 0xB22B00 x2, pool 0xB6D8F0 x3, platform 0xB57F20 x4)", kClDeferSites, 9);
+    if (g_clLive && GetPrivateProfileIntW(L"Clouded", L"ReserveIds", 0, ini))  // §58.8: default 0
+        g_clReserveLive = PatchCalls("clouded: id reserve (draws 0x93968B/0x9396D7 -> redraw on clouded ids, page-in ReserveId 0x939B94 -> remap)", kClReserveSites, 3);
     ts3native_clouded.enabled = g_clLive ? 1 : 0;
     Log("%s clouded: born version %d Born=%d Verbose=%d: %s", g_clLive ? "OK  " : "SKIP", CL_VERSION, on, g_clVerbose,
         g_clLive ? "lot vtable +0x24 slot 0x0106528C 0x00C70320 -> born thunk, read back ok" : why);

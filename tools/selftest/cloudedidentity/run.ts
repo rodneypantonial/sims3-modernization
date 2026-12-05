@@ -55,6 +55,8 @@ const mutants: [string, string, string][] = [
   ['urn player desc released', 'if (descPlayer) return', 'if (false) return'],
   ['urn claimed checked after empty', 'if (claimedBySim) return', 'if (claimedBySim && hasDesc) return'],
   ['dead homeless unknown active', 'if (!activeKnown) return true;', ''],
+  ['relhash order kept', 's.Sort(string.CompareOrdinal);', ''],
+  ['relhash ignores content', 'h ^= c; h *= 16777619;', 'h *= 16777619;'],
 ];
 let killed = 0;
 for (const [name, from, to] of mutants) {

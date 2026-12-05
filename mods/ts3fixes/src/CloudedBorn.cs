@@ -957,6 +957,7 @@ namespace Ts3Fixes
             }
             if (op == "roundtrip") return CbRoundTrip();
             if (op == "ids" || op == "idsrefs") return CiCheckOp(op == "idsrefs");   // docs/370 sec. 58 stable ids
+            if (op != null && op.StartsWith("deadrel")) return CiDeadRelOp(op);   // docs/370 sec. 58: dead Sim relationships + family tree hash
             // docs/370 §47 B3/B4: venue-type equality at the mark and at page-in (no = 0 expected), EA venue placement page-ins
             if (op == "venuetype")
             {

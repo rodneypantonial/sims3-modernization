@@ -19,6 +19,10 @@ static class CloudedIdentityTest
         Check(CloudedIdentityCore.IdDiff(mark, new List<ulong> { 0x10, 0x20, 0x30, 0x20, 0x20 }, 4).StartsWith("gone 0 new 1"), "an extra copy of an id differs");
         Check(CloudedIdentityCore.IdHash(new List<ulong> { 1, 2, 3 }) == CloudedIdentityCore.IdHash(new List<ulong> { 3, 1, 2 }), "hash order free");
         Check(CloudedIdentityCore.IdHash(new List<ulong> { 1, 2, 3 }) != CloudedIdentityCore.IdHash(new List<ulong> { 1, 2, 4 }), "hash sees a changed id");
+        Check(CloudedIdentityCore.RelHash(new List<string> { "rel 1 Friend", "parent 2" }) == CloudedIdentityCore.RelHash(new List<string> { "parent 2", "rel 1 Friend" }), "relhash order free");
+        Check(CloudedIdentityCore.RelHash(new List<string> { "rel 1 Friend", "parent 2" }) != CloudedIdentityCore.RelHash(new List<string> { "rel 1 Friend", "child 2" }), "relhash sees a changed family link");
+        Check(CloudedIdentityCore.RelHash(new List<string> { "rel 1 Friend" }) != CloudedIdentityCore.RelHash(new List<string> { "rel 1 Friend", "rel 3 Friend" }), "relhash sees a lost relationship");
+        Check(CloudedIdentityCore.RelHash(new List<string> { "parent 2" }) != CloudedIdentityCore.RelHash(new List<string> { "parent 3" }), "relhash sees a changed id");
 
         // first page-in against the mark game: kept, remade (same class, vanilla random script create), unpaired
         int kept, remade; List<string> rc = new List<string>();

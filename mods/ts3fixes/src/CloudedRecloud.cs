@@ -998,7 +998,7 @@ namespace Ts3Fixes
                 return r;
             }
             if (op == "recloud-poll") return sRcJob != null ? "recloud: running " + sRcJob + (RcPaused() ? " (waits: paused)" : "") : sRcJobAnswer ?? "recloud: idle";
-            if (op == "recloud" || op == "recloud-npc" || op.StartsWith("recloud:"))
+            if (op == "recloud" || op == "recloud-npc" || op.StartsWith("recloud:") || op.StartsWith("recloud-kind:"))
             {
                 if (sRcJob != null) return "recloud: REFUSED busy with " + sRcJob;
                 if (!CbEnsureTask()) return "recloud: REFUSED clouded native not live";   // starts the task if it ended (born fill done, world reload)
@@ -1036,7 +1036,7 @@ namespace Ts3Fixes
             finally { sRcOp = null; sRcJob = null; }
             // docs/370 §42 D10: an NPC home waits for its de-instantiated Sims (EA's fade destroys one sim-minute later): retry
             // the same op on the next steps for up to 60 s real time
-            if (op == "recloud-npc" && r != null && r.Contains("desim in flight") && CbNowUs() - sRcNpcT0 < 60000000L) { sRcJob = op; return; }
+            if ((op == "recloud-npc" || op == "recloud-kind:npccar") && r != null && r.Contains("desim in flight") && CbNowUs() - sRcNpcT0 < 60000000L) { sRcJob = op; return; }
             RcStage("done");
             sRcJobAnswer = r;
         }
@@ -1046,6 +1046,7 @@ namespace Ts3Fixes
             ulong id = 0;
             if (op.StartsWith("recloud:")) RcParse(op.Substring(8), out id);   // parsed at begin
             if (op == "recloud-npc") { id = RcPickNpc(); if (id == 0) return "recloud: REFUSED no loaded NPC home"; }
+            if (op.StartsWith("recloud-kind:")) { id = RcPickKind(op.Substring(13)); if (id == 0) return "recloud: REFUSED no loaded lot of kind " + op.Substring(13); }
             if (id == 0) id = RcPick();
             if (id == 0) { PatchCounters()[kRcRefused]++; DiagLine("recloud refused: no lot RecloudDecide accepts"); return "recloud: REFUSED no lot RecloudDecide accepts"; }
             return RcOut(id);
@@ -1069,6 +1070,34 @@ namespace Ts3Fixes
                 if (lot == null || lot.IsWorldLot || lot.Household == null || lot.Household == hh || CbIndex(lot.LotId) >= 0) continue;
                 if (any == 0) any = lot.LotId;
                 foreach (Sim s in Sims3.Gameplay.Queries.GetObjects<Sim>()) if (s != null && s.LotCurrent == lot && !UdPlayer(s)) return lot.LotId;
+            }
+            return any;
+        }
+
+        // harness recloud-kind:<rabbithole|npccar|venue|cemetery> (docs/370 sec. 58 queue clouded-ids-1205): a loaded, not born lot of
+        // that kind, one RcPick's checks accept first; else the first of the kind (RcOut then answers its refusal, e.g. a pin)
+        static ulong RcPickKind(string kind)
+        {
+            Household hh = Household.ActiveHousehold;
+            ulong any = 0;
+            foreach (Lot lot in LotManager.AllLots)
+            {
+                if (lot == null || lot.IsWorldLot || CbIndex(lot.LotId) >= 0 || hh != null && lot.Household == hh) continue;
+                bool k;
+                try
+                {
+                    if (kind == "rabbithole") k = lot.GetObjects<RabbitHole>().Length > 0;
+                    else if (kind == "npccar") k = lot.Household != null && lot.GetObjects<Sims3.Gameplay.Objects.Vehicles.Vehicle>().Length > 0;
+                    else if (kind == "venue") k = lot.IsCommunityLot && lot.GetObjects<RabbitHole>().Length == 0 && lot.GetObjects<IUrnstone>().Length == 0;
+                    else if (kind == "cemetery") k = lot.GetObjects<Sims3.Gameplay.Objects.Urnstone>().Length > 0;
+                    else return 0;
+                    if (!k) continue;
+                    if (any == 0) any = lot.LotId;
+                    List<ulong> ids = new List<ulong>();
+                    RcCensus(lot.LotId, ids);
+                    if (CloudedCore.RecloudDecide(RcFacts(lot, ids)) == CloudedCore.kCloudable && RcObjectsRefusal(lot, ids) == null) return lot.LotId;
+                }
+                catch (Exception) { }
             }
             return any;
         }

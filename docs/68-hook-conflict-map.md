@@ -616,3 +616,7 @@ Gape2 (docs/370 §41.7): also rewrites 9 `call rel32` sites to born gates that t
 `0x00B587D4`, `0x00B587F9`, `0x00B58826`, `0x00ACF0EA` (to platform manager `0x00B57F20`, whose prologue RouteSnap detours: the
 tail-jump keeps it). Calls `0x00B22B00`, `0x00B6E4F0`, `0x00B587D0` after a page-in. RouteGate/Verify patch only the first 10
 bytes of `0x835110`, not `0x8351AA`. No Apex row.
+Id reserve (docs/370 §58.10, `[Clouded] ReserveIds`, default 0, needs Born=1): rewrites 3 `call rel32` sites: `0x0093968B` and
+`0x009396D7` (to the id generator `0x007CFC00`, inside the script-create draw `0x00939680`) to a redraw wrapper, and `0x00939B94`
+(stream create to `ReserveId` `0x009399F0`) to a retry wrapper that acts only inside a clouded page-in. Both wrappers call the
+original targets. No Apex row.

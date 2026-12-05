@@ -2236,6 +2236,38 @@ mutations, 16/16 killed). Under `kCloudedStableIds` only:
   Sim on the lot, which `RecloudDecide` refuses [inferred]. `ScienceLab.mUrn` reads only urns in the actor's inventory (never paged)
   [verified, decompiled].
 
+### 58.10 Fourth agent (2026-12-05): build, harness ops, queue, reserve hook (static + selftest, NOT RUN)
+
+- Build `ts3fixes.clouded-ids-1205` registered (`--on kCloudedBorn,kCloudedVacant,kCloudedVenues,kCloudedOwnables,kCloudedRecloud,
+  kCloudedDesimStub,kCloudedStableIds`, read-back x7 true). Native `native.clouded-ids-1205`: NOT built (a game job ran the whole
+  session); command in the handoff. The queue pins `game-copy/ts3native.asi.clouded-ids-1205`, so its dry-run refuses on that file only.
+- Harness ops: `deadrel[:<hex desc id>]` (read-only): each dead Sim in a lot urn or held by §58.9, relationships (other id + LTR) and
+  family tree (spouse / parent / child / sibling ids) hashed order-free (`CloudedIdentityCore.RelHash`); first answer per id = the
+  reference, later answers `equal / differs / disposed (IsValidDescription false) / lost`, ghost alarms on live urns (`ghost-lost`).
+  `recloud-kind:<rabbithole|npccar|venue|cemetery>`: a loaded non-born non-household lot of that kind that the re-cloud checks accept,
+  else the first of the kind (the answer names the refusal). Rabbit-hole lots stay pinned in re-cloud (`pinned: rabbit hole`):
+  their ids are checked through the born page-in and the reload only. Selftest `cloudedidentity`: 4 new checks, 2 new mutations (18/18).
+- Queue `clouded-ids-1205.json` (SV + BP, repros `clouded-ids-sv` / `clouded-ids-bp`): mark, born + fill, `idsrefs` + `deadrel`
+  reference, re-cloud NPC home with car / venue / cemetery (rabbit hole soft), `deadrel` while out, page-in, checks, cemetery again,
+  checks, save, reload, fill, checks. NOT ARMED.
+- Reserve + remap native half (`[Clouded] ReserveIds=0`, needs `Born=1`; clouded.cpp): calls `0x93968B` / `0x9396D7` into the id
+  generator `0x7CFC00` (cdecl, one int arg, u64 in edx:eax, caller pops [verified, capstone 1.67]) go to a redraw wrapper while the id
+  is in a native open-addressing set (16384 slots); the stream create's `ReserveId` call `0x939B94` (thiscall, `ret 8`, u64, 0 = id held
+  by a live object [verified]) goes to a wrapper that, only inside a clouded page-in, retries with a fresh draw and keeps the old -> new
+  pair (256 max; log `clouded: identity collision lot= old= new=`). Icall `CloudedNative.Reserve(op, lo, hi)` (ops in clouded.cpp).
+  Native selftest (`selftest --clouded`): set, probing, delete, redraw past 2 clouded ids, retry only in a page-in, pair read-out;
+  mutations "no redraw" and "retry outside a page-in" both fail it. NOT wired managed-side yet (handoff): filling the set at page-out /
+  born, reading the pairs at `CiPageIn` into `CloudedIdentityCore.Remap`.
+- Ghost respawn after a forced de-instantiate (Rodney 11:10 rule, static, decompiled script DLL): EA's own return path
+  (`Urnstone.ReturnToGrave`) runs `RemoveFromWorld`, `GhostCleanup(ghost, modifyHousehold: true)`, then `CreateAlarmRequiredIdle`
+  (24 sim-hours, `kNumHoursBeforeSpawn`), which then calls `CreateAlarmSpawnGhost` [V]. While a ghost is out, `mGhostAlarm` is its
+  return-to-grave alarm, not the spawn alarm [V]. The spawn alarm is a daily alarm at `MinuteOfDeath / 60 + mGhostSpawnHour +
+  RandomUtil.GetFloat(0, 3)` [V]: that is the "up to 3 h re-roll" (every `CreateAlarmSpawnGhost`, also EA's `OnLoad`). The ghost spawns
+  at the urn (`GhostSpawn(false)` passes the urn's `Position` / `LotCurrent`) only when `AlarmCallbackSpawnGhost` rolls `kSpawnChance`
+  (+ full moon at night), `MyGhost == null` and the urn is `InWorld` [V]. So a forced de-instantiate that ends like `ReturnToGrave`
+  (cleanup + `CreateAlarmRequiredIdle`) never respawns the same night: at the earliest the first spawn hour after 24 h [V, from the
+  alarm code]; an urn that is clouded then has no alarm at all until its page-in (§58.9), so it cannot spawn while out.
+
 ## 36. Re-cloud on demand (2026-12-04, design + RC1 core, static; NOT RUN)
 
 Rodney 2026-12-04 (memory `recloud-on-demand`, Atlas docs/071): a loaded lot can be paged back out under fog and page in on

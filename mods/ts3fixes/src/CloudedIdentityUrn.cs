@@ -10,6 +10,7 @@ using Sims3.Gameplay.Objects;
 using Sims3.Gameplay.Socializing;
 using Sims3.Gameplay.Utilities;
 using Sims3.SimIFace;
+using Sims3.UI.CAS;
 
 namespace Ts3Fixes
 {
@@ -136,6 +137,74 @@ namespace Ts3Fixes
                 catch (Exception x) { sCiUrnDangling++; DiagLine("clouded-ids: urn attach threw " + x.GetType().Name); }
             }
             if (have.Count == 0) sCiUrns.Remove(lot);
+        }
+
+        // ---- harness "deadrel[:<hex desc id>]" (read-only): every dead Sim in a lot urn (live) or held, its relationships + family
+        // tree hashed (RelHash); the first answer per id is the reference, later answers count equal / differs. "disposed" =
+        // IsValidDescription false (EA's Dispose ran), "lost" = a reference id no urn or held set has now, ghost alarms live
+        // urns with an alarm (reference = the first answer). Process-session reference: survives save + reload.
+        static readonly Dictionary<ulong, uint> sCiRelRef = new Dictionary<ulong, uint>();
+        static int sCiGhostRef = -1;
+
+        static string CiDeadRelOp(string op)
+        {
+            ulong only = 0;
+            if (op.StartsWith("deadrel:") && !RcParse(op.Substring(8), out only)) return "clouded-ids: deadrel REFUSED bad id";
+            Dictionary<ulong, SimDescription> dead = new Dictionary<ulong, SimDescription>();
+            int ghosts = 0, urns = 0;
+            foreach (Urnstone u in Sims3.Gameplay.Queries.GetObjects<Urnstone>())
+            {
+                if (u == null || u.HasBeenDestroyed || u.LotCurrent == null || u.LotCurrent.IsWorldLot) continue;
+                SimDescription d = u.DeadSimsDescription;
+                if (d == null) continue;
+                urns++;
+                try { if (sCiGhostAlarm != null && ((AlarmHandle)sCiGhostAlarm.GetValue(u)) != AlarmHandle.kInvalidHandle) ghosts++; } catch (Exception) { }
+                dead[d.SimDescriptionId] = d;
+            }
+            foreach (KeyValuePair<ulong, SimDescription> e in sCiHeld) if (e.Value != null) dead[e.Key] = e.Value;
+            int fresh = 0, equal = 0, differs = 0, disposed = 0, lost = 0;
+            uint all = 0;
+            foreach (KeyValuePair<ulong, SimDescription> e in dead)
+            {
+                if (only != 0 && e.Key != only) continue;
+                if (!e.Value.IsValidDescription) disposed++;
+                uint h = CloudedIdentityCore.RelHash(CiRelLines(e.Value));
+                all += h;
+                uint r;
+                if (!sCiRelRef.TryGetValue(e.Key, out r)) { sCiRelRef[e.Key] = h; fresh++; }
+                else if (r == h) equal++;
+                else { differs++; CbDiag("clouded-ids: deadrel differs desc=0x" + e.Key.ToString("X16")); }
+            }
+            foreach (ulong id in sCiRelRef.Keys) if ((only == 0 || id == only) && !dead.ContainsKey(id)) lost++;
+            if (sCiGhostRef < 0 && only == 0) sCiGhostRef = ghosts;
+            string res = "clouded-ids: deadrel dead " + (only != 0 ? (dead.ContainsKey(only) ? 1 : 0) : dead.Count) + " new " + fresh + " equal " + equal + " differs " + differs
+                + " disposed " + disposed + " lost " + lost + " urns " + urns + " ghost " + ghosts + " ghost-lost " + Math.Max(0, sCiGhostRef - ghosts) + " hash " + all.ToString("X8");
+            DiagLine(res);
+            return res;
+        }
+
+        static List<string> CiRelLines(SimDescription d)
+        {
+            List<string> l = new List<string>();
+            try
+            {
+                Relationship[] rs = Relationship.GetRelationships(d);
+                if (rs != null) foreach (Relationship r in rs) if (r != null) l.Add("rel " + r.GetOtherSimDescriptionId(d).ToString("X16") + " " + r.CurrentLTR);
+                Genealogy g = d.Genealogy;
+                if (g == null) { l.Add("no-genealogy"); return l; }
+                if (g.Spouse != null) l.Add("spouse " + CiGenId(g.Spouse));
+                if (g.Parents != null) foreach (Genealogy p in g.Parents) l.Add("parent " + CiGenId(p));
+                if (g.Children != null) foreach (Genealogy c in g.Children) l.Add("child " + CiGenId(c));
+                if (g.GetSiblings() != null) foreach (Genealogy s in g.GetSiblings()) l.Add("sibling " + CiGenId(s));
+            }
+            catch (Exception x) { l.Add("threw " + x.GetType().Name); }
+            return l;
+        }
+
+        static string CiGenId(Genealogy g)
+        {
+            IMiniSimDescription m = g == null ? null : g.IMiniSimDescription;
+            return m == null ? "none" : m.SimDescriptionId.ToString("X16");
         }
 
         // ---- lookups that read urns: answered for held descriptions as if the urn were in (installed only with kCloudedStableIds) ----
