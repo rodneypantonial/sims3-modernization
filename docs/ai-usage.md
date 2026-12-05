@@ -2928,3 +2928,10 @@ Budget per usage window (PLAN.md "Action plan"): lanes G + M 30%, lane H 50%, of
 | 2026-12-04 | 05:03 | 5h -, 7d 10% | G | sv-fin1203-castfill-rhexit | |
 | 2026-12-04 | 05:29 | 5h -, 7d 10% | G | br-fin1203-owreset | |
 | 2026-12-04 | 05:52 | 5h -, 7d 11% | G | sv-fin1203-burnttilefloor | |
+| 2026-12-06 | 03:27 | 5h -, 7d 77% | G | sv-smoke-c1205c | |
+| 2026-12-06 | 03:48 | 5h -, 7d 77% | G | ol-timeportal-lastlots-1205-c1205c | |
+| 2026-12-06 | 03:48 | 5h -, 7d 77% | G | bp-publicroom-lastlots-1205-c1205c | |
+| 2026-12-06 | 04:09 | 5h -, 7d 77% | G | sv-rhaway-prosports-c1205c | |
+| 2026-12-06 | 04:09 | 5h -, 7d 77% | G | sv-rhaway-sp-c1205c | |
+| 2026-12-06 | 04:39 | 5h -, 7d 77% | G | mh-lane-d-alarms-c1205c | |
+| 2026-12-06 | 04:39 | 5h -, 7d 77% | G | bp-lane-d-alarms-c1205c | |
