@@ -122,7 +122,7 @@ namespace Ts3Fixes
             sCbChecked = false;
             RcWorldLoaded();   // re-cloud (CloudedRecloud.cs): this world's state starts empty
             if (!CbLive()) return;
-            sCbEpoch++; sCbHold = false; sCbFreezeChecks = false; sCbBank = 0; sCbBackoff.Clear(); sCbFails.Clear(); sCbSettle.Clear(); sCbMust.Clear(); sCbSeenSit.Clear(); sCbChecks.Clear(); sCbKept.Clear(); sCbHidden.Clear(); sCbArch.Clear(); sCbHhBorn.Clear(); sCbWbdOurs.Clear(); sCbWbdForeign.Clear(); sCbNextScan = 0; UdReset();
+            sCbEpoch++; sCbHold = false; sCbFreezeChecks = false; sCbBank = 0; sCbBackoff.Clear(); sCbFails.Clear(); sCbSettle.Clear(); sCbMust.Clear(); sCbSeenSit.Clear(); sCbChecks.Clear(); sCbKept.Clear(); sCbHidden.Clear(); sCbArch.Clear(); sCbHhBorn.Clear(); sCbWbdOurs.Clear(); sCbWbdForeign.Clear(); sCbNextScan = 0; UdReset(); ScReset();
             int n = -1;
             try
             {
@@ -152,7 +152,7 @@ namespace Ts3Fixes
         static void CbWorldQuit(object sender, EventArgs e)
         {
             sCbEpoch++; sCbHold = false; sCbFreezeChecks = false; sCbWbData = -1; sCbMarkPending = false; UdReset();
-            RcWorldQuit();
+            RcWorldQuit(); ScReset();
             if (!CbLive()) return;
             try { CloudedNative.Quit(); } catch (Exception) { }
             sCbMust.Clear(); sCbSeenSit.Clear(); sCbChecks.Clear();
@@ -651,9 +651,18 @@ namespace Ts3Fixes
 
         public class CbSaveHook
         {
-            public static uint SaveGameHook(LoadSaveFileInfo info, bool bIsTravelling) { CbSaveFlush(bIsTravelling); return SaveGameOrig(info, bIsTravelling); }
+            public static uint SaveGameHook(LoadSaveFileInfo info, bool bIsTravelling)
+            {
+                long t0 = CbNowUs();
+                List<ulong> sc = ScPageInAll();   // docs/370 §54 save-complete (off: empty, no-op)
+                CbSaveFlush(bIsTravelling);
+                double ms = (CbNowUs() - t0) / 1000.0;
+                uint r = SaveGameOrig(info, bIsTravelling);
+                ScAfterSave(sc, bIsTravelling, r, ms);
+                return r;
+            }
             public static uint SaveGameOrig(LoadSaveFileInfo info, bool bIsTravelling) { return 0; } // LoadSaveManager.SaveGame
-            public static uint SaveTravelHook() { CbSaveFlush(true); return SaveTravelOrig(); }
+            public static uint SaveTravelHook() { long t0 = CbNowUs(); List<ulong> sc = ScPageInAll(); CbSaveFlush(true); double ms = (CbNowUs() - t0) / 1000.0; uint r = SaveTravelOrig(); ScAfterSave(sc, true, r, ms); return r; }
             public static uint SaveTravelOrig() { return 0; } // LoadSaveManager.SaveTravel
         }
 
@@ -817,6 +826,7 @@ namespace Ts3Fixes
         {
             int n = CbCount();
             if (GameStates.IsTravelling || GameStates.IsWorldShuttingDown || GameStates.IsGameShuttingDown) return;
+            ScStep();   // docs/370 §54: the save-complete re-cloud hands its next lot to the re-cloud job
             RcStep();   // a queued harness re-cloud (docs/370 §29), before the fill: it needs no born lot left
             if (sCbChecks.Count > 0 && !sCbFreezeChecks) CbRunChecks();   // also after the last born lot is in
             UdTick();   // docs/370 §42 walk-offs in flight
@@ -898,6 +908,7 @@ namespace Ts3Fixes
                 return r;
             }
             if (op == "roundtrip") return CbRoundTrip();
+            if (op.StartsWith("savecomplete-")) return ScHarness(op);   // docs/370 §54
             if (op == "desimhome" || op == "desimhomepos") return UdHomeCheck(op == "desimhomepos");
             if (op == "desimstate") return UdState();   // docs/370 �42: fades by kind, inventory stashed / restored, beds released   // docs/370 �42: a de-instantiated resident comes home (destination page-in)
             // harness (docs/370 §20): force the §17 script spawn on a still-born lot (EA's TrySpawnWeatherStone did not land on one in rerun12).

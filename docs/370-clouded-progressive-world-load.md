@@ -2126,3 +2126,39 @@ byte-for-byte what a vanilla save of that lot holds.
 
 Recommendation: C now (documented), A as an opt-in "save fully" op if Rodney wants mod-off safety for every save; B is rejected
 (not exact). A mod-off harness job (two jobs sharing a save) is needed for A either way.
+
+## 54. Save-complete: every out lot pages in before a save, re-clouds after (2026-12-05, built, not run)
+
+Rodney 2026-12-05 ~09:15 PHT chose §53.2 option A as an opt-in switch. Branch `gaps/savesafe-a-1205` (re-cloud rc1k line +
+`gaps/savesafe-1205` merged; in the merge S2 wins: `ClPrune` is gone, manifests are never pruned, orphan page files still go).
+
+- **Switch** `kCloudedSaveComplete` (ts3fixes tuning, default off; needs `cloudedborn`; the re-cloud after the save needs
+  `kCloudedRecloud`). Code: `CloudedSaveAll.cs` (rules in `SaveAllCore`, selftest `tools/selftest/savecomplete`, 5 mutations)
+  plus four hook lines in `CloudedBorn.cs` (both save prefixes, `ScStep` in `CbStep`, the harness op, the resets).
+- **Before EA writes** (prefix of `LoadSaveManager.SaveGame` / `SaveTravel`, so Save, Save As, autosaves and travel saves):
+  every row of the native set (born, vacant, re-clouded page rows and same rows) pages in through `CbPageIn(id, "savecomplete")`
+  (backed-off lots are tried too). No page-out runs meanwhile (`sRcSaving`; `CbStep` starts no born page-in while `sCbSaving`).
+  Then S3's `CbSaveFlush` drains the page-in checks (normal saves, up to `kSaveDrainFrames`) or forces them (travel). Re-cloud D3
+  (`RecloudSavePageIn`, earlier on `OptionsModel.SaveGame`) still pages the changed re-clouded lots in first; they join the list.
+- **After the save** (game saves only): the same lots go to a queue; `ScStep` hands one lot at a time to the re-cloud job
+  (`recloud:0x<id>` -> `RcOut`). So every re-cloud rule applies: household home / property / near, selected Sim near, unknown
+  scope (a throw) and every live fact refuse, and non-household Sims on the lot go through the de-sim stub (`ClearArea`, §42);
+  "desim in flight (retry)" is retried for 60 s. An untouched born lot has its born baseline (`RcBornPassed`) and writes a
+  same row (= a born row from the world file, no page file); a changed lot writes a page. A refused lot stays in (vanilla state).
+- **Travel saves** page in at once (native page-in is synchronous) and then take S3's forced path (replay + sweep without
+  waiting); they do not re-cloud (the world is leaving). Open [inferred], as in §53 S3: whether a `Destroy()` made in the forced
+  path is out of the lot vector before EA's writer walks it.
+- **Log**: `clouded-savecomplete: lots=N pagein-ms=X recloud-ms=Y save=game:<rc> left=L reclouded=R refused=F` once the
+  re-cloud queue is empty (`recloud-ms=off` without re-cloud, `skip-travel` for travel). `pagein-ms` = page-in plus the check
+  drain, i.e. what the save waited for. Per lot: the usual `cloudedborn: pagein ... why=savecomplete ... census=` line.
+- **Cost** [inferred, not measured]: every save waits for all out lots' page-ins (up to §50's 368 lots with every lever on);
+  the re-cloud then runs one lot per step on the sim thread (`RcOut` census + facts per lot), so a hitch per lot after each
+  save until the queue is empty. Measure in the queue before any default change.
+- **Harness**: ops `savecomplete-hold` (the re-cloud waits), `savecomplete-go`, `savecomplete-status`
+  (`on= out= lots= queued= running= reclouded= refused= hold=`). Queue `clouded-savecomplete-1205` (SV + BP, NOT ARMED):
+  born lots held out + one re-cloud, save, `out=0` and `census=equal` for each save page-in (the per-lot object count check
+  against the world file / page: the harness cannot read a save file's lot object counts), re-cloud after (`same=1` rows),
+  reload with the mod (`manifest-read lots=0`: the save holds every lot). A mod-off load is not a harness job yet: steps in
+  `docs/handoff/savesafe-a-1205.md`.
+- No mod data in saves (the manifest sidecar stays the only file; with save-complete it lists 0 lots). Household Sims: untouched
+  (household lots are never in the set; re-cloud's household rules refuse the rest).
