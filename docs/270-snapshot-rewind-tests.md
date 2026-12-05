@@ -1991,6 +1991,15 @@ repros load the world themselves, so §30.1 blocked them ("no save to share") an
   `--steps` parsing; each mutation checked to fail), `queue.ts --self-check` (skip-file keep/put-back round trip).
 - Open: [inferred] rewinding to game 1 (cut 4) and then quitting to the menu and loading again was never run; the c13 smoke pair
   proves it first.
+- c13 result (2026-12-05, `sv-smoke-c1205c`, first job of the SV group, no rewind yet): after the snapshot (22:56:43) the body's
+  `main_menu` + `load_world Sunset Valley.world` failed at once: ts3native.log `WorldLoadFailed..ctor < ToInWorldState.OnWorldLoadFailed
+  < World.OnWorldLoadFailed` right after `Handlers.LoadWorld`, before the `clouded: born list` line every earlier load printed (c11 same
+  steps: `born list ... lots=46`). The dialog was EA's load-failed dialog, not "Mod Scripts Found" (accepted at 22:51:49 by rule);
+  the prefix `dialog_expect` was replayed (`replay dialog_expect: ok`), and the agent autopilot answers dialogs only in a world, so no
+  dialog handling was lost. Only new variable vs c10-c12 (9 passing smokes): the snapshot (threads suspended 27.9 s, probe agent
+  out and back). Cause of the failed load not named yet [open: snapshot vs probe re-attach vs bridge rewindMode]. A world load after a
+  snapshot is unproven, and every group body reloads. Fail-fast added: a `load_world` until whose `picker_state` answer shows one
+  modal dialog (`modal_title`, agent) for > 60 s fails with that title (repro-loop.ts `modalStuck`), not after 900 s.
 
 ## Spike on the toy process, first version (2026-11-15, history)
 

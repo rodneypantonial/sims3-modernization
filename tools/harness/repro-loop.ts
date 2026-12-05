@@ -61,7 +61,18 @@ export function condMet(c: UntilCond, v: any): boolean {
   return c.equals !== undefined ? v === c.equals : c.atLeast !== undefined ? v >= c.atLeast : c.atMost !== undefined ? v <= c.atMost
     : c.matches !== undefined ? v !== undefined && new RegExp(c.matches).test(typeof v === 'string' ? v : JSON.stringify(v)) : !!v;
 }
-export type Until1 = { cmd: string; args?: unknown; all: UntilCond[]; everyS?: number; maxS?: number; failOn?: string; hollow?: string };
+export type Until1 = { cmd: string; args?: unknown; all: UntilCond[]; everyS?: number; maxS?: number; failOn?: string; hollow?: string; modalMaxS?: number };
+// fail-fast on a stuck dialog (c13 sv-smoke 12-05: World.OnWorldLoadFailed's dialog stayed up 15 min under a 900 s load_world until):
+// a poll answer with modal true and one modal_title (agent picker_state) for more than maxS fails the wait with that title. The loading
+// screen ("Loading...") is no dialog. A changed title restarts the clock. Returns the FAIL text or ''. load_world steps use it by
+// default (MODAL_MAX_S), any other until with "modalMaxS".
+export const MODAL_MAX_S = 60;
+export function modalStuck(seen: { title?: string; since?: number }, res: any, now: number, maxS = MODAL_MAX_S): string {
+  const t: string | undefined = res?.modal ? res.modal_title : undefined;
+  if (!t || /^[^:]*: ?loading\b/i.test(t)) { seen.title = undefined; return ''; }
+  if (t !== seen.title) { seen.title = t; seen.since = now; return ''; }
+  return now - seen.since! > maxS * 1000 ? `dialog up ${Math.round((now - seen.since!) / 1000)} s: ${t}` : '';
+}
 export const HOLLOW = /^hollow repro: /;
 // "soft": true on a repro step (docs/370 §37): its failure is recorded and the repro goes on, so one run reaches save, reload and the
 // round trip and reports every difference. softGate returns true (recorded) for a soft step, false for a hard one (the caller stops).
@@ -540,6 +551,20 @@ if (import.meta.url === `file:///${process.argv[1]?.replace(/\\/g, '/').replace(
     assert.equal(condMet({ path: '', matches: mv }, 'recloud: move none placed (born baselines 6)'), false);
     assert.equal(condMet({ path: 'x', matches: mv }, undefined), false);
     assert.equal(condMet({ path: '', matches: '"left":0' }, { left: 0 }), true);
+    // modalStuck: c13 sv-smoke picker_state answers (modal true 15 min after World.OnWorldLoadFailed); the loading screen of the first load is no dialog
+    {
+      const st = (modal: boolean, modal_title?: string) => ({ controller: false, model_ready: true, modal, ...(modal_title ? { modal_title } : {}) });
+      const fail = 'ModalDialog: World load failed | OK', seen: { title?: string; since?: number } = {};
+      assert.equal(modalStuck(seen, st(true, fail), 0), '', 'first sight starts the clock');
+      assert.equal(modalStuck(seen, st(true, fail), 59_000), '', 'mutation: under 60 s is no FAIL');
+      assert.match(modalStuck(seen, st(true, fail), 61_000), /^dialog up 61 s: ModalDialog: World load failed/, 'a dialog up 61 s fails with its title');
+      const ld: { title?: string; since?: number } = {};
+      for (const t of [0, 100_000, 300_000]) assert.equal(modalStuck(ld, st(true, 'LoadingScreen: Loading... '), t), '', 'mutation: the loading screen never fails');
+      const ch: { title?: string; since?: number } = {};
+      modalStuck(ch, st(true, 'A: one'), 0); assert.equal(modalStuck(ch, st(true, 'A: two'), 61_000), '', 'mutation: a new title restarts the clock');
+      modalStuck(ch, st(false), 62_000); assert.equal(modalStuck(ch, st(true, 'A: two'), 70_000), '', 'mutation: a closed dialog resets');
+      assert.equal(modalStuck({ title: 'x', since: 0 }, st(true), 999_000), '', 'old agent (no modal_title): never fails');
+    }
     const answers = ['recloud: move none placed (born baselines 6) skips 0908001F397A8970 pending routes',
       'recloud: move lot=0x0908001F397A8970 class SoilAutoPlantLime from 488.60,933.14 to 489.78,931.45 turned'];
     const seq: StepIO = { ...io, ag: async () => ({ ok: true, result: answers.shift() }) };
