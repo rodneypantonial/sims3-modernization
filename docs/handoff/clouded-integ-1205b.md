@@ -72,8 +72,8 @@ Registered in docs/data/builds.json, staged in game-copy, `builds.ts check` OK f
 
 ## Selftests
 Native: `build.cmd out-c1205b` **selftest ok** (asi sha unchanged, 20773a3d6bf8). **Not finished (agent stopped at its token budget):**
-`node tools/selftest-all.ts` was still running (all PASS so far, incl. autonomy-tier2). Rerun both before arming:
-`native	s3nativeuild.cmd out-c1205b` (selftest at the end) and `node tools/selftest-all.ts` in the worktree. Finished during the
+`node tools/selftest-all.ts` was still running (all PASS so far, incl. autonomy-tier2). Rerun before arming:
+`node tools/selftest-all.ts` in the worktree. Finished during the
 round: ts3fixes builds after every merge, cloudedcensus selftest (69/69 mutations), clouded-world-scan + holders-matrix self-checks.
 
 ## Queue
