@@ -204458,7 +204458,7 @@
         },
         "mustMatch": "FAIL 0 SKIP \\d+ N/A \\d+ not-reached 0 budget ok",
         "soft": true,
-        "note": "repro.ts local step (clouded-sweep.ts): every clouded lot in id order: page in (census), re-cloud, page in (recloud in census/pose), one result line per lot; laneSteps = lane hooks (gate off = N/A) Rewind isolation (docs/370 sec. 77.2): with Bin state player-rewind a dirty lot is rewound to the snapshot after the load; reload = the born-game steps above for an in-session fresh load after a failed rewind."
+        "note": "repro.ts local step (clouded-sweep.ts): every clouded lot in id order: page in (census), re-cloud, page in (recloud in census/pose), one result line per lot; laneSteps = lane hooks (gate off = N/A) Rewind isolation (docs/370 sec. 81.2): with Bin state player-rewind a dirty lot is rewound to the snapshot after the load; reload = the born-game steps above for an in-session fresh load after a failed rewind."
       },
       {
         "cmd": "reflect_call",
@@ -204826,7 +204826,7 @@
         },
         "mustMatch": "FAIL 0 SKIP \\d+ N/A \\d+ not-reached 0 budget ok",
         "soft": true,
-        "note": "repro.ts local step (clouded-sweep.ts): every clouded lot in id order: page in (census), re-cloud, page in (recloud in census/pose), one result line per lot; laneSteps = lane hooks (gate off = N/A) Rewind isolation (docs/370 sec. 77.2): with Bin state player-rewind a dirty lot is rewound to the snapshot after the load; reload = the born-game steps above for an in-session fresh load after a failed rewind."
+        "note": "repro.ts local step (clouded-sweep.ts): every clouded lot in id order: page in (census), re-cloud, page in (recloud in census/pose), one result line per lot; laneSteps = lane hooks (gate off = N/A) Rewind isolation (docs/370 sec. 81.2): with Bin state player-rewind a dirty lot is rewound to the snapshot after the load; reload = the born-game steps above for an in-session fresh load after a failed rewind."
       },
       {
         "cmd": "reflect_call",
@@ -205194,7 +205194,7 @@
         },
         "mustMatch": "FAIL 0 SKIP \\d+ N/A \\d+ not-reached 0 budget ok",
         "soft": true,
-        "note": "repro.ts local step (clouded-sweep.ts): every clouded lot in id order: page in (census), re-cloud, page in (recloud in census/pose), one result line per lot; laneSteps = lane hooks (gate off = N/A) Rewind isolation (docs/370 sec. 77.2): with Bin state player-rewind a dirty lot is rewound to the snapshot after the load; reload = the born-game steps above for an in-session fresh load after a failed rewind."
+        "note": "repro.ts local step (clouded-sweep.ts): every clouded lot in id order: page in (census), re-cloud, page in (recloud in census/pose), one result line per lot; laneSteps = lane hooks (gate off = N/A) Rewind isolation (docs/370 sec. 81.2): with Bin state player-rewind a dirty lot is rewound to the snapshot after the load; reload = the born-game steps above for an in-session fresh load after a failed rewind."
       },
       {
         "cmd": "reflect_call",
@@ -205562,7 +205562,7 @@
         },
         "mustMatch": "FAIL 0 SKIP \\d+ N/A \\d+ not-reached 0 budget ok",
         "soft": true,
-        "note": "repro.ts local step (clouded-sweep.ts): every clouded lot in id order: page in (census), re-cloud, page in (recloud in census/pose), one result line per lot; laneSteps = lane hooks (gate off = N/A) Rewind isolation (docs/370 sec. 77.2): with Bin state player-rewind a dirty lot is rewound to the snapshot after the load; reload = the born-game steps above for an in-session fresh load after a failed rewind."
+        "note": "repro.ts local step (clouded-sweep.ts): every clouded lot in id order: page in (census), re-cloud, page in (recloud in census/pose), one result line per lot; laneSteps = lane hooks (gate off = N/A) Rewind isolation (docs/370 sec. 81.2): with Bin state player-rewind a dirty lot is rewound to the snapshot after the load; reload = the born-game steps above for an in-session fresh load after a failed rewind."
       },
       {
         "cmd": "reflect_call",
@@ -205930,7 +205930,7 @@
         },
         "mustMatch": "FAIL 0 SKIP \\d+ N/A \\d+ not-reached 0 budget ok",
         "soft": true,
-        "note": "repro.ts local step (clouded-sweep.ts): every clouded lot in id order: page in (census), re-cloud, page in (recloud in census/pose), one result line per lot; laneSteps = lane hooks (gate off = N/A) Rewind isolation (docs/370 sec. 77.2): with Bin state player-rewind a dirty lot is rewound to the snapshot after the load; reload = the born-game steps above for an in-session fresh load after a failed rewind."
+        "note": "repro.ts local step (clouded-sweep.ts): every clouded lot in id order: page in (census), re-cloud, page in (recloud in census/pose), one result line per lot; laneSteps = lane hooks (gate off = N/A) Rewind isolation (docs/370 sec. 81.2): with Bin state player-rewind a dirty lot is rewound to the snapshot after the load; reload = the born-game steps above for an in-session fresh load after a failed rewind."
       },
       {
         "cmd": "reflect_call",
@@ -206298,7 +206298,7 @@
         },
         "mustMatch": "FAIL 0 SKIP \\d+ N/A \\d+ not-reached 0 budget ok",
         "soft": true,
-        "note": "repro.ts local step (clouded-sweep.ts): every clouded lot in id order: page in (census), re-cloud, page in (recloud in census/pose), one result line per lot; laneSteps = lane hooks (gate off = N/A) Rewind isolation (docs/370 sec. 77.2): with Bin state player-rewind a dirty lot is rewound to the snapshot after the load; reload = the born-game steps above for an in-session fresh load after a failed rewind."
+        "note": "repro.ts local step (clouded-sweep.ts): every clouded lot in id order: page in (census), re-cloud, page in (recloud in census/pose), one result line per lot; laneSteps = lane hooks (gate off = N/A) Rewind isolation (docs/370 sec. 81.2): with Bin state player-rewind a dirty lot is rewound to the snapshot after the load; reload = the born-game steps above for an in-session fresh load after a failed rewind."
       },
       {
         "cmd": "reflect_call",
@@ -206666,7 +206666,7 @@
         },
         "mustMatch": "FAIL 0 SKIP \\d+ N/A \\d+ not-reached 0 budget ok",
         "soft": true,
-        "note": "repro.ts local step (clouded-sweep.ts): every clouded lot in id order: page in (census), re-cloud, page in (recloud in census/pose), one result line per lot; laneSteps = lane hooks (gate off = N/A) Rewind isolation (docs/370 sec. 77.2): with Bin state player-rewind a dirty lot is rewound to the snapshot after the load; reload = the born-game steps above for an in-session fresh load after a failed rewind."
+        "note": "repro.ts local step (clouded-sweep.ts): every clouded lot in id order: page in (census), re-cloud, page in (recloud in census/pose), one result line per lot; laneSteps = lane hooks (gate off = N/A) Rewind isolation (docs/370 sec. 81.2): with Bin state player-rewind a dirty lot is rewound to the snapshot after the load; reload = the born-game steps above for an in-session fresh load after a failed rewind."
       },
       {
         "cmd": "reflect_call",
@@ -207034,7 +207034,7 @@
         },
         "mustMatch": "FAIL 0 SKIP \\d+ N/A \\d+ not-reached 0 budget ok",
         "soft": true,
-        "note": "repro.ts local step (clouded-sweep.ts): every clouded lot in id order: page in (census), re-cloud, page in (recloud in census/pose), one result line per lot; laneSteps = lane hooks (gate off = N/A) Rewind isolation (docs/370 sec. 77.2): with Bin state player-rewind a dirty lot is rewound to the snapshot after the load; reload = the born-game steps above for an in-session fresh load after a failed rewind."
+        "note": "repro.ts local step (clouded-sweep.ts): every clouded lot in id order: page in (census), re-cloud, page in (recloud in census/pose), one result line per lot; laneSteps = lane hooks (gate off = N/A) Rewind isolation (docs/370 sec. 81.2): with Bin state player-rewind a dirty lot is rewound to the snapshot after the load; reload = the born-game steps above for an in-session fresh load after a failed rewind."
       },
       {
         "cmd": "reflect_call",
@@ -207402,7 +207402,7 @@
         },
         "mustMatch": "FAIL 0 SKIP \\d+ N/A \\d+ not-reached 0 budget ok",
         "soft": true,
-        "note": "repro.ts local step (clouded-sweep.ts): every clouded lot in id order: page in (census), re-cloud, page in (recloud in census/pose), one result line per lot; laneSteps = lane hooks (gate off = N/A) Rewind isolation (docs/370 sec. 77.2): with Bin state player-rewind a dirty lot is rewound to the snapshot after the load; reload = the born-game steps above for an in-session fresh load after a failed rewind."
+        "note": "repro.ts local step (clouded-sweep.ts): every clouded lot in id order: page in (census), re-cloud, page in (recloud in census/pose), one result line per lot; laneSteps = lane hooks (gate off = N/A) Rewind isolation (docs/370 sec. 81.2): with Bin state player-rewind a dirty lot is rewound to the snapshot after the load; reload = the born-game steps above for an in-session fresh load after a failed rewind."
       },
       {
         "cmd": "reflect_call",
@@ -207770,7 +207770,7 @@
         },
         "mustMatch": "FAIL 0 SKIP \\d+ N/A \\d+ not-reached 0 budget ok",
         "soft": true,
-        "note": "repro.ts local step (clouded-sweep.ts): every clouded lot in id order: page in (census), re-cloud, page in (recloud in census/pose), one result line per lot; laneSteps = lane hooks (gate off = N/A) Rewind isolation (docs/370 sec. 77.2): with Bin state player-rewind a dirty lot is rewound to the snapshot after the load; reload = the born-game steps above for an in-session fresh load after a failed rewind."
+        "note": "repro.ts local step (clouded-sweep.ts): every clouded lot in id order: page in (census), re-cloud, page in (recloud in census/pose), one result line per lot; laneSteps = lane hooks (gate off = N/A) Rewind isolation (docs/370 sec. 81.2): with Bin state player-rewind a dirty lot is rewound to the snapshot after the load; reload = the born-game steps above for an in-session fresh load after a failed rewind."
       },
       {
         "cmd": "reflect_call",
@@ -208138,7 +208138,7 @@
         },
         "mustMatch": "FAIL 0 SKIP \\d+ N/A \\d+ not-reached 0 budget ok",
         "soft": true,
-        "note": "repro.ts local step (clouded-sweep.ts): every clouded lot in id order: page in (census), re-cloud, page in (recloud in census/pose), one result line per lot; laneSteps = lane hooks (gate off = N/A) Rewind isolation (docs/370 sec. 77.2): with Bin state player-rewind a dirty lot is rewound to the snapshot after the load; reload = the born-game steps above for an in-session fresh load after a failed rewind."
+        "note": "repro.ts local step (clouded-sweep.ts): every clouded lot in id order: page in (census), re-cloud, page in (recloud in census/pose), one result line per lot; laneSteps = lane hooks (gate off = N/A) Rewind isolation (docs/370 sec. 81.2): with Bin state player-rewind a dirty lot is rewound to the snapshot after the load; reload = the born-game steps above for an in-session fresh load after a failed rewind."
       },
       {
         "cmd": "reflect_call",
@@ -208506,7 +208506,7 @@
         },
         "mustMatch": "FAIL 0 SKIP \\d+ N/A \\d+ not-reached 0 budget ok",
         "soft": true,
-        "note": "repro.ts local step (clouded-sweep.ts): every clouded lot in id order: page in (census), re-cloud, page in (recloud in census/pose), one result line per lot; laneSteps = lane hooks (gate off = N/A) Rewind isolation (docs/370 sec. 77.2): with Bin state player-rewind a dirty lot is rewound to the snapshot after the load; reload = the born-game steps above for an in-session fresh load after a failed rewind."
+        "note": "repro.ts local step (clouded-sweep.ts): every clouded lot in id order: page in (census), re-cloud, page in (recloud in census/pose), one result line per lot; laneSteps = lane hooks (gate off = N/A) Rewind isolation (docs/370 sec. 81.2): with Bin state player-rewind a dirty lot is rewound to the snapshot after the load; reload = the born-game steps above for an in-session fresh load after a failed rewind."
       },
       {
         "cmd": "reflect_call",
@@ -208874,7 +208874,7 @@
         },
         "mustMatch": "FAIL 0 SKIP \\d+ N/A \\d+ not-reached 0 budget ok",
         "soft": true,
-        "note": "repro.ts local step (clouded-sweep.ts): every clouded lot in id order: page in (census), re-cloud, page in (recloud in census/pose), one result line per lot; laneSteps = lane hooks (gate off = N/A) Rewind isolation (docs/370 sec. 77.2): with Bin state player-rewind a dirty lot is rewound to the snapshot after the load; reload = the born-game steps above for an in-session fresh load after a failed rewind."
+        "note": "repro.ts local step (clouded-sweep.ts): every clouded lot in id order: page in (census), re-cloud, page in (recloud in census/pose), one result line per lot; laneSteps = lane hooks (gate off = N/A) Rewind isolation (docs/370 sec. 81.2): with Bin state player-rewind a dirty lot is rewound to the snapshot after the load; reload = the born-game steps above for an in-session fresh load after a failed rewind."
       },
       {
         "cmd": "reflect_call",
@@ -209242,7 +209242,7 @@
         },
         "mustMatch": "FAIL 0 SKIP \\d+ N/A \\d+ not-reached 0 budget ok",
         "soft": true,
-        "note": "repro.ts local step (clouded-sweep.ts): every clouded lot in id order: page in (census), re-cloud, page in (recloud in census/pose), one result line per lot; laneSteps = lane hooks (gate off = N/A) Rewind isolation (docs/370 sec. 77.2): with Bin state player-rewind a dirty lot is rewound to the snapshot after the load; reload = the born-game steps above for an in-session fresh load after a failed rewind."
+        "note": "repro.ts local step (clouded-sweep.ts): every clouded lot in id order: page in (census), re-cloud, page in (recloud in census/pose), one result line per lot; laneSteps = lane hooks (gate off = N/A) Rewind isolation (docs/370 sec. 81.2): with Bin state player-rewind a dirty lot is rewound to the snapshot after the load; reload = the born-game steps above for an in-session fresh load after a failed rewind."
       },
       {
         "cmd": "reflect_call",
@@ -209610,7 +209610,7 @@
         },
         "mustMatch": "FAIL 0 SKIP \\d+ N/A \\d+ not-reached 0 budget ok",
         "soft": true,
-        "note": "repro.ts local step (clouded-sweep.ts): every clouded lot in id order: page in (census), re-cloud, page in (recloud in census/pose), one result line per lot; laneSteps = lane hooks (gate off = N/A) Rewind isolation (docs/370 sec. 77.2): with Bin state player-rewind a dirty lot is rewound to the snapshot after the load; reload = the born-game steps above for an in-session fresh load after a failed rewind."
+        "note": "repro.ts local step (clouded-sweep.ts): every clouded lot in id order: page in (census), re-cloud, page in (recloud in census/pose), one result line per lot; laneSteps = lane hooks (gate off = N/A) Rewind isolation (docs/370 sec. 81.2): with Bin state player-rewind a dirty lot is rewound to the snapshot after the load; reload = the born-game steps above for an in-session fresh load after a failed rewind."
       },
       {
         "cmd": "reflect_call",
@@ -209978,7 +209978,7 @@
         },
         "mustMatch": "FAIL 0 SKIP \\d+ N/A \\d+ not-reached 0 budget ok",
         "soft": true,
-        "note": "repro.ts local step (clouded-sweep.ts): every clouded lot in id order: page in (census), re-cloud, page in (recloud in census/pose), one result line per lot; laneSteps = lane hooks (gate off = N/A) Rewind isolation (docs/370 sec. 77.2): with Bin state player-rewind a dirty lot is rewound to the snapshot after the load; reload = the born-game steps above for an in-session fresh load after a failed rewind."
+        "note": "repro.ts local step (clouded-sweep.ts): every clouded lot in id order: page in (census), re-cloud, page in (recloud in census/pose), one result line per lot; laneSteps = lane hooks (gate off = N/A) Rewind isolation (docs/370 sec. 81.2): with Bin state player-rewind a dirty lot is rewound to the snapshot after the load; reload = the born-game steps above for an in-session fresh load after a failed rewind."
       },
       {
         "cmd": "reflect_call",
@@ -210346,7 +210346,7 @@
         },
         "mustMatch": "FAIL 0 SKIP \\d+ N/A \\d+ not-reached 0 budget ok",
         "soft": true,
-        "note": "repro.ts local step (clouded-sweep.ts): every clouded lot in id order: page in (census), re-cloud, page in (recloud in census/pose), one result line per lot; laneSteps = lane hooks (gate off = N/A) Rewind isolation (docs/370 sec. 77.2): with Bin state player-rewind a dirty lot is rewound to the snapshot after the load; reload = the born-game steps above for an in-session fresh load after a failed rewind."
+        "note": "repro.ts local step (clouded-sweep.ts): every clouded lot in id order: page in (census), re-cloud, page in (recloud in census/pose), one result line per lot; laneSteps = lane hooks (gate off = N/A) Rewind isolation (docs/370 sec. 81.2): with Bin state player-rewind a dirty lot is rewound to the snapshot after the load; reload = the born-game steps above for an in-session fresh load after a failed rewind."
       },
       {
         "cmd": "reflect_call",
@@ -210714,7 +210714,7 @@
         },
         "mustMatch": "FAIL 0 SKIP \\d+ N/A \\d+ not-reached 0 budget ok",
         "soft": true,
-        "note": "repro.ts local step (clouded-sweep.ts): every clouded lot in id order: page in (census), re-cloud, page in (recloud in census/pose), one result line per lot; laneSteps = lane hooks (gate off = N/A) Rewind isolation (docs/370 sec. 77.2): with Bin state player-rewind a dirty lot is rewound to the snapshot after the load; reload = the born-game steps above for an in-session fresh load after a failed rewind."
+        "note": "repro.ts local step (clouded-sweep.ts): every clouded lot in id order: page in (census), re-cloud, page in (recloud in census/pose), one result line per lot; laneSteps = lane hooks (gate off = N/A) Rewind isolation (docs/370 sec. 81.2): with Bin state player-rewind a dirty lot is rewound to the snapshot after the load; reload = the born-game steps above for an in-session fresh load after a failed rewind."
       },
       {
         "cmd": "reflect_call",
@@ -211239,7 +211239,7 @@
         },
         "mustMatch": "FAIL 0 SKIP \\d+ N/A \\d+ not-reached 0 budget ok",
         "soft": true,
-        "note": "repro.ts local step (clouded-sweep.ts): every clouded lot in id order: page in (census), re-cloud, page in (recloud in census/pose), one result line per lot; laneSteps = lane hooks (gate off = N/A) Rewind isolation (docs/370 sec. 77.2): with Bin state player-rewind a dirty lot is rewound to the snapshot after the load; reload = the born-game steps above for an in-session fresh load after a failed rewind."
+        "note": "repro.ts local step (clouded-sweep.ts): every clouded lot in id order: page in (census), re-cloud, page in (recloud in census/pose), one result line per lot; laneSteps = lane hooks (gate off = N/A) Rewind isolation (docs/370 sec. 81.2): with Bin state player-rewind a dirty lot is rewound to the snapshot after the load; reload = the born-game steps above for an in-session fresh load after a failed rewind."
       },
       {
         "cmd": "reflect_call",
@@ -211764,7 +211764,7 @@
         },
         "mustMatch": "FAIL 0 SKIP \\d+ N/A \\d+ not-reached 0 budget ok",
         "soft": true,
-        "note": "repro.ts local step (clouded-sweep.ts): every clouded lot in id order: page in (census), re-cloud, page in (recloud in census/pose), one result line per lot; laneSteps = lane hooks (gate off = N/A) Rewind isolation (docs/370 sec. 77.2): with Bin state player-rewind a dirty lot is rewound to the snapshot after the load; reload = the born-game steps above for an in-session fresh load after a failed rewind."
+        "note": "repro.ts local step (clouded-sweep.ts): every clouded lot in id order: page in (census), re-cloud, page in (recloud in census/pose), one result line per lot; laneSteps = lane hooks (gate off = N/A) Rewind isolation (docs/370 sec. 81.2): with Bin state player-rewind a dirty lot is rewound to the snapshot after the load; reload = the born-game steps above for an in-session fresh load after a failed rewind."
       },
       {
         "cmd": "reflect_call",
@@ -212289,7 +212289,7 @@
         },
         "mustMatch": "FAIL 0 SKIP \\d+ N/A \\d+ not-reached 0 budget ok",
         "soft": true,
-        "note": "repro.ts local step (clouded-sweep.ts): every clouded lot in id order: page in (census), re-cloud, page in (recloud in census/pose), one result line per lot; laneSteps = lane hooks (gate off = N/A) Rewind isolation (docs/370 sec. 77.2): with Bin state player-rewind a dirty lot is rewound to the snapshot after the load; reload = the born-game steps above for an in-session fresh load after a failed rewind."
+        "note": "repro.ts local step (clouded-sweep.ts): every clouded lot in id order: page in (census), re-cloud, page in (recloud in census/pose), one result line per lot; laneSteps = lane hooks (gate off = N/A) Rewind isolation (docs/370 sec. 81.2): with Bin state player-rewind a dirty lot is rewound to the snapshot after the load; reload = the born-game steps above for an in-session fresh load after a failed rewind."
       },
       {
         "cmd": "reflect_call",
@@ -212814,7 +212814,7 @@
         },
         "mustMatch": "FAIL 0 SKIP \\d+ N/A \\d+ not-reached 0 budget ok",
         "soft": true,
-        "note": "repro.ts local step (clouded-sweep.ts): every clouded lot in id order: page in (census), re-cloud, page in (recloud in census/pose), one result line per lot; laneSteps = lane hooks (gate off = N/A) Rewind isolation (docs/370 sec. 77.2): with Bin state player-rewind a dirty lot is rewound to the snapshot after the load; reload = the born-game steps above for an in-session fresh load after a failed rewind."
+        "note": "repro.ts local step (clouded-sweep.ts): every clouded lot in id order: page in (census), re-cloud, page in (recloud in census/pose), one result line per lot; laneSteps = lane hooks (gate off = N/A) Rewind isolation (docs/370 sec. 81.2): with Bin state player-rewind a dirty lot is rewound to the snapshot after the load; reload = the born-game steps above for an in-session fresh load after a failed rewind."
       },
       {
         "cmd": "reflect_call",
@@ -213435,7 +213435,7 @@
         },
         "mustMatch": "FAIL 0 SKIP \\d+ N/A \\d+ not-reached 0 budget ok",
         "soft": true,
-        "note": "repro.ts local step (clouded-sweep.ts): every clouded lot in id order: page in (census), re-cloud, page in (recloud in census/pose), one result line per lot; laneSteps = lane hooks (gate off = N/A) Rewind isolation (docs/370 sec. 77.2): with Bin state player-rewind a dirty lot is rewound to the snapshot after the load; reload = the born-game steps above for an in-session fresh load after a failed rewind."
+        "note": "repro.ts local step (clouded-sweep.ts): every clouded lot in id order: page in (census), re-cloud, page in (recloud in census/pose), one result line per lot; laneSteps = lane hooks (gate off = N/A) Rewind isolation (docs/370 sec. 81.2): with Bin state player-rewind a dirty lot is rewound to the snapshot after the load; reload = the born-game steps above for an in-session fresh load after a failed rewind."
       },
       {
         "cmd": "reflect_call",
@@ -213804,7 +213804,7 @@
         },
         "mustMatch": "FAIL 0 SKIP \\d+ N/A \\d+ not-reached 0 budget ok",
         "soft": true,
-        "note": "repro.ts local step (clouded-sweep.ts): every clouded lot in id order: page in (census), re-cloud, page in (recloud in census/pose), one result line per lot; laneSteps = lane hooks (gate off = N/A) Rewind isolation (docs/370 sec. 77.2): with Bin state player-rewind a dirty lot is rewound to the snapshot after the load; reload = the born-game steps above for an in-session fresh load after a failed rewind."
+        "note": "repro.ts local step (clouded-sweep.ts): every clouded lot in id order: page in (census), re-cloud, page in (recloud in census/pose), one result line per lot; laneSteps = lane hooks (gate off = N/A) Rewind isolation (docs/370 sec. 81.2): with Bin state player-rewind a dirty lot is rewound to the snapshot after the load; reload = the born-game steps above for an in-session fresh load after a failed rewind."
       },
       {
         "cmd": "reflect_call",
