@@ -2899,6 +2899,7 @@ Budget per usage window (PLAN.md "Action plan"): lanes G + M 30%, lane H 50%, of
 | 2026-11-29 | 10:51 | 5h -, 7d 80% | G | bp-yb-reload | |
 | 2026-11-29 | 12:44 | 5h -, 7d 81% | G | bp-ybc-on-m1-reload | |
 | 2026-11-29 | 19:12 | 5h -, 7d 87% | G | bp-jit1129c-smoke | |
+| 2026-12-05 | 01:41 | 5h -, 7d 40% | G | sv-recloud-rc1c | |
 | 2026-11-29 | 18:53 | 5h -, 7d 86% | G | ip-hotpaths-correct | |
 | 2026-11-29 | 19:33 | 5h -, 7d 87% | G | ip-hotpaths-natural | |
 | 2026-11-29 | 20:04 | 5h -, 7d 87% | G | merge395 | |

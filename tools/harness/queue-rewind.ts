@@ -14,8 +14,8 @@
 // Needs Bin state apex-rewind (the patched bridge pair, rewindMode = True) and ts3native [Rewind] Park=1 Offline=1 (REWIND_INI,
 // added to every grouped job; ProbeSnap.CallSites off as in the rewind queues). Anything missing: the job starts fresh, logged.
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { existsSync, readFileSync, statSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
 import { EXE, GONE_S, MODES, parseRow, REWIND_ON, serve, type Row } from './rewind-smoke.ts';
 import type { Switches } from './session-reuse.ts';
 
@@ -103,6 +103,8 @@ export const COMBASE_KEPT = /^\[Rewind\] combase keepalive: patched /m;
 // '' when a snapshot may be taken in this game, else why not (the job then runs without one and the next job starts fresh)
 // exe 'stale': older than its sources (chain-1117g 11-17: a pre-merge exe answered the queue's "probe agent out" with its usage
 // line, refused the snapshot and left the route worker parked for the whole job: 0 async jobs, run void)
+// rewind-spike.exe: false = missing, 'stale' = older than a source next to it (rewindReady refuses both); queue.ts and repro.ts (clouded sweep)
+export const rewindExeState = (exe = EXE): boolean | 'stale' => !existsSync(exe) ? false : ['rewind-spike.cpp', 'rewind-toy.h', 'rewind-selftest.inl'].map(s => join(dirname(exe), '..', s)).some(s => existsSync(s) && statSync(s).mtimeMs > statSync(exe).mtimeMs) ? 'stale' : true;
 export function rewindReady(x: { exe: boolean | 'stale'; conf: string | null; bridgeRuns: boolean; log: string }): string {
   if (!x.exe) return 'rewind-spike.exe missing (tools\\harness\\rewind\\build.cmd)';
   if (x.exe === 'stale') return 'rewind-spike.exe older than tools\\harness\\rewind\\rewind-spike.cpp or its headers: run tools\\harness\\rewind\\build.cmd';

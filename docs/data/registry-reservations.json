@@ -11188,6 +11188,15 @@
       "at": "2026-12-02T16:00:00.000Z"
     },
     {
+      "id": "fixes-5230",
+      "kind": "fixes",
+      "from": 5230,
+      "to": 5235,
+      "by": "recloud-1204",
+      "what": "cloudedrecloud (CloudedRecloud.cs, docs/370 §36): re-clouds, page-ins ok, page-ins differ, refused, page files written, page rows paged in; reserved by hand under kCounterSlots 5320 (registry tool range 2006-2011 clashed with ageupswap/outfitwaitpoll, released)",
+      "at": "2026-12-05T00:00:00.000Z"
+    },
+    {
       "id": "doc-365",
       "kind": "doc",
       "from": 365,
@@ -11681,15 +11690,6 @@
       "what": "recloud-1204",
       "at": "2026-12-04T15:26:03.115Z",
       "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
-    },
-    {
-      "id": "fixes-5230",
-      "kind": "fixes",
-      "from": 5230,
-      "to": 5235,
-      "by": "recloud-1204",
-      "what": "cloudedrecloud (CloudedRecloud.cs, docs/370 §21): re-clouds, page-ins ok, page-ins differ, refused, page files written, page rows paged in; reserved by hand under kCounterSlots 5320 (registry tool range 2006-2011 clashed with ageupswap/outfitwaitpoll, released)",
-      "at": "2026-12-05T00:00:00.000Z"
     },
     {
       "id": "doc-374",
