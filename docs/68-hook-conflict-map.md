@@ -638,3 +638,5 @@ Id reserve (docs/370 §58.10, `[Clouded] ReserveIds`, default 0, needs Born=1): 
 `0x009396D7` (to the id generator `0x007CFC00`, inside the script-create draw `0x00939680`) to a redraw wrapper, and `0x00939B94`
 (stream create to `ReserveId` `0x009399F0`) to a retry wrapper that acts only inside a clouded page-in. Both wrappers call the
 original targets. No Apex row.
+Born script state (docs/370 §64.5, `[Clouded] KeepScriptState=1`, default 0): rewrites the `call rel32` at `0x009503F3` (ScriptComponent_LoadFromStream
+queue push, target `0x0094FCE0`) to a recorder that tail-calls the original. No Apex row.

@@ -49,6 +49,8 @@ namespace Ts3Fixes
         [MethodImpl(MethodImplOptions.InternalCall)] public static extern int AdvKeyCount();
         [MethodImpl(MethodImplOptions.InternalCall)] public static extern ulong AdvKeyId(int i, int what);
         [MethodImpl(MethodImplOptions.InternalCall)] public static extern int AdvKeyChar(int i, int j);   // skip-list row (0 count, 1 census, 2 worth, 3 flags, 5 ext, docs/370 §55); ~0 = none
+        [MethodImpl(MethodImplOptions.InternalCall)] public static extern int ScriptPairs();   // docs/370 §64.5: (id, stream index) pairs of the last page-in; -1 off, -2 refill, -3 page file
+        [MethodImpl(MethodImplOptions.InternalCall)] public static extern uint ScriptPair(int i, int what);   // 0 id lo, 1 id hi, 2 stream index
     }
 
     // cloudedborn (docs/370 P2 managed half; tuning kCloudedBorn, vacant homes later only with kCloudedVacant; both off).
@@ -138,6 +140,8 @@ namespace Ts3Fixes
             World.OnWorldLoadFinishedEventHandler += CbWorldLoaded;
             World.OnWorldQuitEventHandler -= CbWorldQuit;
             World.OnWorldQuitEventHandler += CbWorldQuit;
+            LoadSaveManager.ObjectGroupLoaded -= BsGroupLoaded;   // docs/370 §64.5: the capture sentinel rides in the world-file reader
+            LoadSaveManager.ObjectGroupLoaded += BsGroupLoaded;
             Patch(typeof(Lot), "MoveIn", new Type[] { typeof(Household), typeof(bool) }, typeof(CbLotHook), "MoveInHook", "MoveInOrig");
             Patch(typeof(Lot), "MoveOut", new Type[] { typeof(Household) }, typeof(CbLotHook), "MoveOutHook", "MoveOutOrig");
             Patch(typeof(LotManager), "SelectRandomLotForNPCMoveIn", typeof(CbHooks), "NpcPickHook", "NpcPickOrig");
@@ -201,6 +205,8 @@ namespace Ts3Fixes
                 // docs/370 §28: this event runs before InWorldState.Startup's PostWorldInitializers (EA's ToInWorldState queues the
                 // state change from it), so HasData is not known yet; the mark runs at the end of WorldBuilderData.StartupComplete
                 sCbMarkPending = n == 0 && ShortcutOn("cloudedborn");
+                BsWorldLoaded(n);   // docs/370 §64.5: held world-file script state kept (new game) or dropped; orphan alarms parked
+                BuWorldLoaded(n);   // docs/370 §60.4: world-file urns stranded on born lots parked (kCloudedBornUrns)
             }
             catch (Exception x) { ShortcutLog("cloudedborn: world load threw " + x.GetType().Name + ": " + x.Message); }
             sCbVenueSet = 0;
@@ -223,7 +229,7 @@ namespace Ts3Fixes
         static void CbWorldQuit(object sender, EventArgs e)
         {
             sCbEpoch++; sCbHold = false; sCbFreezeChecks = false; sCbWbData = -1; sCbMarkPending = false; UdReset(); RhReset();
-            RcWorldQuit(); ScReset(); sSpRecs.Clear();
+            RcWorldQuit(); ScReset(); sSpRecs.Clear(); BuReset(); BsReset();
             if (!CbLive()) return;
             CdQuit();
             CiResWorld(false);   // docs/370 §58.8
@@ -254,6 +260,7 @@ namespace Ts3Fixes
             bool spawnerQuiet = CwtSpawnerQuiet(future);   // lever 3 off: !future && !vacation && !warnings (CloudedWorldTypesCore)
             uint wbFlag = wbKnown && sCbWbData == 1 ? CloudedCore.kFlagWbData : 0u;
             // docs/370 sec. 50: Vehicle / BikeRack / Crib replayed at page-in; vehicles read from other lots keep theirs (OwnableHold)
+            CloudedCore.UrnLift = BuOn(); BuMarkStart();   // docs/370 §60.4 born cemeteries (CloudedBornUrn.cs)
             CloudedCore.OwnablesLift = CbOwnablesOn();
             CloudedCore.SpecialLift = CbSpecialLift();   // docs/370 sec. 59: tombs / festivals / dive sites / beaches (CloudedSpecial.cs)
             CbSpecialMarkStart();
@@ -703,6 +710,7 @@ namespace Ts3Fixes
                 RcBeforePageIn(id);   // re-cloud: token counters start fresh, page rows counted
                 rc = CloudedNative.PageIn(Lo(id), Hi(id));
                 if (rc == -7) rc = CbClearEnsure(id, out lag);
+                if (rc == 0) BsBind(id);   // docs/370 §64.5: held world-file script state bound as the world load would (kCloudedBornScriptState)
             }
             // native's census field is not the check any more (that comes after init): the managed pagein line is the result
             finally { sCdOwn--; CloudedNative.Done(Lo(id), Hi(id), rc, 1); }
@@ -1041,6 +1049,7 @@ namespace Ts3Fixes
             int n = CbCount();
             if (GameStates.IsTravelling || GameStates.IsWorldShuttingDown || GameStates.IsGameShuttingDown) return;
             ScStep();   // docs/370 §54: the save-complete re-cloud hands its next lot to the re-cloud job
+            BuSaveDetach();   // docs/370 §60.4: parked urns leave the groups again once the save is written
             RcStep();   // a queued harness re-cloud (docs/370 §29), before the fill: it needs no born lot left
             if (sCbChecks.Count > 0 && !sCbFreezeChecks) { sCdOwn++; try { CbRunChecks(); } finally { sCdOwn--; } }   // also after the last born lot is in; replays are our own ops (§49)
             MtSweep();  // docs/370 sec. 62 map tags of lots paged in by any path reattach
@@ -1137,6 +1146,8 @@ namespace Ts3Fixes
             }
             if (op == "roundtrip") return CbRoundTrip();
             if (op == "ids" || op == "idsrefs") return CiCheckOp(op == "idsrefs");   // docs/370 sec. 58 stable ids
+            if (op == "urns" || op == "urnsref") return BuUrnsOp(op == "urnsref");   // docs/370 §60.4 dead Sims' relationship / family-tree hash
+            if (op == "script" || op == "scriptref") return BsCensusOp(op == "scriptref");   // docs/370 §64.5 per-object script-state hash
             if (op != null && op.StartsWith("deadrel")) return CiDeadRelOp(op);   // docs/370 sec. 58: dead Sim relationships + family tree hash
             if (op == "ghostout" || op == "ghoststate" || op == "ghostspawn") return CiGhostOp(op);   // docs/370 sec. 58.11: ghost rule queue step
             // docs/370 §60 B3/B4: venue-type equality at the mark and at page-in (no = 0 expected), EA venue placement page-ins

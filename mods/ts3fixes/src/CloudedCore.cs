@@ -221,6 +221,8 @@ namespace Ts3Fixes
 
         // docs/370 §50 (kCloudedOwnables, default off): set by cloudedborn's mark. Off: Vehicle, BikeRack and Crib pin as before.
         public static bool OwnablesLift;
+        // docs/370 §60.4 (kCloudedBornUrns, default off): set by cloudedborn's mark; the urn pin is decided per object (Fixes.BuMarkHold)
+        public static bool UrnLift;
 
         // docs/370 §50 [verified reads]: a vehicle on a born lot is read from another lot only through a Sim's LotHome
         // (Sim.GetOwnedAndUsableVehicle, SocialTest car/bike tests, Vehicle.IsOwnershipMeaningful) or a Sim's preferred / reserved
@@ -717,7 +719,7 @@ namespace Ts3Fixes
         {
             List<HookResult> m = new List<HookResult>();
             if (HasName(chain, "RabbitHole")) Add(m, kRulePin, "H7", "rabbit hole");
-            if (HasIface(ifaces, "IUrnstone")) Add(m, kRulePin, "H7", "urnstone");
+            if (HasIface(ifaces, "IUrnstone") && !UrnLift) Add(m, kRulePin, "H7", "urnstone");   // §60.4: UrnLift decides per urn (BuMarkHold)
             if (HasIface(ifaces, "IHasWorldBuilderData")) Add(m, kRuleRp, "H2", kPinWorldBuilder);
             if (community && HasIface(ifaces, "IRoleGiver")) Add(m, kRulePin, "H7", "role giver");
             foreach (HookLevel l in chain)

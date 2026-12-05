@@ -2912,6 +2912,238 @@ mutations, 16/16 killed). Under `kCloudedStableIds` only:
   night, `ghostout` -> cemetery re-cloud -> `ghoststate` held -> page-in -> idle alarm left > 0 -> +25 h -> spawn alarm -> `ghostspawn`
   at the urn; the spawn is forced through EA's `GhostSpawn` because the nightly spawn is a random roll). NOT ARMED.
 
+## 60. Born cemeteries: where a world-file urn's dead Sim lives (2026-12-05; §60.6 built, NOT RUN)
+
+Rodney 2026-12-05 ~11:00 PHT chose option B (urn lots born at world load, the dead Sims' descriptions held and served, links
+reattached at page-in). Branch `gaps/born-urn-1205` (base `gaps/clouded-identity-1205` ba5db2812). Static pass done; the build
+stopped at the context limit, plan in §60.4 and `docs/handoff/born-urn-1205.md`.
+
+### 60.1 Where the description lives
+
+- Every EA world file has one script graph, resource `0x06B981ED` (OBJS), beside the per-lot layers `0x4D1A5589` [measured:
+  12 installed EA worlds, 14,600-56,062 records each]. Living households, their `SimDescription` / `Genealogy` /
+  `Relationship` records and the persisted state of some objects (phones, books, fish bowls, a few doors) are in it. So W5 of
+  §57 ("a world file has no save-wide stream") is wrong as worded; what holds is that lot records carry no index into it (below).
+- Urns with a dead Sim inside are in the graph only in **Moonlight Falls**: 5 `UrnstoneHuman` records (+ 5
+  `UrnstoneItemComponent`). Sunset Valley, Isla Paradiso, Oasis Landing, Twinbrook, Bridgeport, Appaloosa Plains, Starlight
+  Shores, Sims University, China, Egypt, France: 0 urn records [measured, V-660-60a]. Store worlds are not installed here.
+- The description is not in the urn's lot record and not in its own resource: it is a record of the global graph, referenced
+  from the urn logic's `DeadSimsDescription` field. Its relationships and family-tree links are separate records of the same
+  graph, linked from the living Sims' side as well.
+
+### 60.2 How EA deserializes and binds it at a world-file load [verified, managed decompiled]
+
+- `LoadSaveManager.BeginLoadObjects` runs one `PersistReader.Load` over the whole OBJS stream: every record, the dead Sim's
+  description, genealogy and relationships included, is built in that one call, whatever native records the layer loads later
+  create or skip. `EndLoadObjects` runs `ExecutePostLoads` and drops the reader.
+- World-file script objects pair with their native objects by ObjectGuid, not by record index: `ScriptObjectGroupData`
+  (`mObjects`, `mObjectGuids`, `mTaskIndices`) -> `ScriptObjectGroup.Load` -> `AttachObjectPostLoad(obj, guid)`; then
+  `Gameflow.ObjectGroupLoaded` calls `Simulator.AddObjectPostLoad(logic, guid)` per attached `IScriptLogic` (new
+  `ScriptProxy`, `SetLogic(postLoad: true)`, `Simulator_AddObjectImpl` `0x76CC70`), and on a 0 result again with
+  `InvalidObjectGuid`. A search of every MF resource for the 5 urn record indexes as u32 found none [measured], consistent
+  with no index in the lot records.
+- Side effects that need the urn object: only `Urnstone.OnLoad` (`DeadSimsDescription.Fixup()` when no Sim; horse ghost
+  return alarm) and the ghost alarm (`mGhostAlarm`, `CreateAlarmSpawnGhost`). Relationships, genealogy and memories are graph
+  records that exist without it; the lookups that find a dead Sim through urns are the ones §58.9 already serves from the held
+  set (`SimDescription.Find`, `GetHomelessSimDescriptionsFromUrnstones` -> `GetSimDescriptionsInWorld`, the purge roots).
+
+**Consequence:** option B needs no deserialize of our own. EA already builds the description at every world-file load; for a
+born urn it is stranded on the urn logic that has no native urn to bind to.
+
+### 60.3 What happens to a born urn's logic today, and the gaps
+
+- **[V] V-660-60c (closes I-660-60a, Steam 1.67 headless Ghidra):** `0x76CC70` -> host `0xD77920` registers the stranded logic
+  script-only under its own guid, without reading the native object map; a fresh id is never used (0 only when the id is already a
+  proxy). `ReserveId` reads only the native map, so the page-in create succeeds, but its proxy add under the same id is refused
+  (`0xD74300`): the urn would come back with no script half. So the design is **park**, not attach (§60.6).
+  Old text kept: I-660-60a [inferred, `0x76CC70` not read]: with no native object for the guid, `AddObjectImpl` either registers a
+  script-only urn under that guid or fails and `Gameflow` adds it under a fresh id. Either way the old logic, with its
+  description, is a live script-only urn. Then (a) urn queries find it (vanilla-looking by accident), (b) the page-in stream
+  create of that guid fails in `ReserveId` (id live, §58.1) and the urn never comes back natively, or (c) with a fresh id, the
+  page-in adds a second urn (fresh logic, `OnStartup`, no description, I-660-60b) beside the script-only one. Never two
+  descriptions, but a twin urn. Today the mark pin (`ClassifyHooks` H7 + `CldPinOf` "urnstone") keeps every urn lot loaded, so
+  none of this runs.
+- Gap list for a born cemetery (brief item 3):
+
+| reader | via the urn object? | answer while born |
+|---|---|---|
+| ghost spawn | yes (`mGhostAlarm` per urn) | no ghost while out, as §58.9 for unseen; alarm re-created at page-in when the stranded logic had one. A household Sim visiting pages the lot in first (born page-in on arrival) |
+| mourn / pray at grave | object interactions on the lot | not reachable while the lot is out (no object to target), same as any born object |
+| grim reaper | `GrimReaperSituation.mGrave` / `LastGraveCreated` are new urns made at a death | not affected: a born urn is never a new grave |
+| science lab | `ScienceLab.mUrn` reads inventory urns | not affected: an inventory urn keeps its lot pinned (below) |
+| travel / world-builder claims | `GameStates` pending lists; `WorldBuilderDeath.ClaimedGrave` | born only on world-file loads (no travel pending); a claimed urn keeps the pin |
+| haunted buff | `BuffInstanceHaunted.mUrnStone` | arises in play only, after the page-in; re-cloud stubs it (§58.9) |
+| memories, family tree UI | `SimDescription` + `Genealogy` records | unchanged: graph records, live without the urn; `Find` served from the held set |
+| story progression, homeless list | `GetSimDescriptionsInWorld`, purge roots | served by the §58.9 hooks from the held set |
+| `DoesUrnstoneExistForSimDescriptionId`, `IsSimDescriptionIdUnique`, `FindGhostsGrave` | urn queries | not served (as §58.9) [inferred safe: id clash 64-bit; no ghost out at world load] |
+
+### 60.4 Plan (built as §60.6; step 2 became park + destroy, step 3 transplant by guid)
+
+1. Mark (game 1): lift the urn pin in `ClassifyHooks` (new `CloudedCore.UrnLift`, cache context bit 8) and in `CldPinOf`
+   only for an urn that `UrnDecide` would release: not in an inventory, no claiming Sim, no ghost out, not player scope.
+2. World load (`CbWorldLoaded`, born lots > 0): walk every script object group's `AttachedObjects` (reflection on
+   `ScriptCore.LoadSaveManager.mObjectGroups`, fallback `GetGlobalObjectGroup`). An `Urnstone` logic whose guid is in a born
+   lot's mark ids (in-process) or that is not bound to a native object (fresh process [inferred test]) is stranded: hold its
+   description and the logic itself as the field template (key = guid, lot = mark lot or 0), set its `DeadSimsDescription`
+   null, destroy it when live (Dispose then skips `SimDescription.Dispose`), detach it from its group. Duplicate guard (pure
+   core, selftest + mutation): one held entry per `SimDescriptionId`, never one that a live urn already holds.
+3. Page-in: `CiUrnsReattach` also takes the lot-0 list; a born entry copies the template's persisted value fields onto the
+   fresh urn (epitaph, time of death, original household, plaque, ghost hour; not alarms, effects, broadcasters), then the
+   §58.9 steps (description, `Fixup`, ghost alarm, material).
+4. Scope: the held born descriptions are dead with no household and no Sim, so `DeadDescPlayer` calls them non-player once a
+   household is active; before that (unknown) they are only held and served, unchanged. A player-scope one pages its lot in.
+5. Queue `clouded-bornurn-1205` (Moonlight Falls, the only world with urn records, + SV as a 0-urn control): game 1 vanilla
+   hash of every dead Sim's relationships / genealogy; game 2 born: same hash at load, after cemetery page-in, after
+   save / reload; no twin urn, no duplicate description.
+
+### 60.5 Lots gained and decision for Rodney
+
+- Lots gained: Moonlight Falls only, at most the lots holding its 5 urns (lot mapping needs the guid list of
+  `ScriptObjectGroupData` decoded or the game-1 census; likely 1 cemetery lot [inferred]). Every other installed EA world: 0
+  from dead Sims. Empty decorative urns (no description), if any world places them, would also stop pinning their lot; their
+  count needs the lot-layer class decode or the census.
+- Born applies to world-file loads (new games) only; dead Sims made in play live in saves, and save loads are never born
+  (§51.4). Those cemeteries are re-clouded after load by §58.9. **Decision:** build §60.4 for one MF lot, or keep the mark pin
+  and rely on re-cloud for cemeteries.
+
+### 60.6 Built: park and transplant (`kCloudedBornUrns`, default off, needs `kCloudedStableIds` + cloudedborn; NOT RUN)
+
+Branch `gaps/born-urn-1205`, own file `CloudedBornUrn.cs`, pure rules in `CloudedIdentityCore` (`BornDescPlayer`, `BornStranded`,
+`BornHold`, `BornFieldCopies`; selftest `cloudedidentity` + 9 mutations). Build `ts3fixes.clouded-bornurn-1205`.
+
+1. **Mark:** `CloudedCore.UrnLift` (hook cache context bit 8) drops the type-level urnstone pin; each urn decides in the census loop
+   (`BuMarkHold`): `UrnDecide` with `BornDescPlayer` (a dead description with no household and no live Sim is non-player even before
+   a household is active, it is only held unchanged; any other shape keeps the §58.9 rule, unknown = household), an inventory urn,
+   a claimed grave, a ghost out, a haunt (any Sim) or travel keep the pin.
+2. **Born world load** (`CbWorldLoaded`, born lots > 0): every `Urnstone` attached to a script object group (`ScriptCore.LoadSaveManager
+   .mObjectGroups`, reflection) whose guid has no native object (`Objects.IsValid`, native map only) or is a born lot's mark id is
+   parked: claimed grave kept (Dispose would destroy the claiming Sim), ghost alarm removed from the `AlarmManager` (the field keeps
+   its value), `DeadSimsDescription` set null, detached from its group, `Simulator.DestroyObject` (script-only: disposed and erased
+   at the next script tick). Its description is held in `sCiHeld` (the §58.9 lookups serve it) unless the duplicate guard refuses
+   (`BornHold`: one per dead Sim id, never one a bound urn holds). Other stranded classes are only counted (I-660-60c).
+3. **Page-in** (`CiUrnsReattach` -> `BuReattach`, by guid, so a fresh process needs no lot map): the urn the page-in made under
+   the guid gets the parked logic's own persisted value fields (`BornFieldCopies`: declared on `Urnstone`, value type or string,
+   never `AlarmHandle`), the description, `Fixup`, the ghost alarm when the world file had one (else a creation alarm is removed),
+   its material.
+4. **Save** (`DisposeSaveHook`): parked logics are attached again with their description, and their dead proxy reports the guid
+   (`ScriptProxy.mObjectId`, reflection) so `ScriptObjectGroup.Save` writes what vanilla writes; detached again after the write
+   (`CbStep` while `SaveGameInProgress`). The reload strands and parks them again. No mod data in the save.
+5. **Harness:** `CloudedBornCheck("urnsref")` / `("urns")`: hash of every dead Sim's relationships (other id, liking, LTR) and
+   family tree (parents, children, spouse, siblings) over live urns + held, alarm count, ghosts out, per-lot urn map, compared
+   with the game-1 reference. Queue `clouded-bornurn-1205.json` (MF + SV control, dry-run clean, NOT ARMED), repros
+   `clouded-bornurn-mf` / `-sv`.
+
+Risks: the field copy and save attach run on a disposed logic (fields only); the save's detach waits for `CbStep` (a save from a
+paused game detaches at the next live step); store or custom worlds with other urn classes (`IUrnstone` not `Urnstone`) keep the pin.
+
+## 64. Born lots: stranded script state of every object, not only urns (2026-12-05; §64.5 built, NOT RUN)
+
+Brief: I-660-60c says every object with saved script state on a born lot is stranded like the urn. Branch `gaps/born-script-1205`
+(base `gaps/born-urn-1205` e034317aa). Result: the risk is real but small and **the binding path differs from §60.2/§60.6**, which
+changes the urn fix too. No `kCloudedBornScriptState` code was built: its design depends on the new path (§64.4).
+
+### 64.1 Two binding paths for world-file script records
+
+- **Group-attached objects** (`ScriptObjectGroupData.mObjects` / `mObjectGuids`, `Gameflow.ObjectGroupLoaded` -> `AddObjectPostLoad`,
+  the path V-660-60c read): decoded in all 14 installed world files, the one global group holds 17-167 entries and they are only
+  `Household`, `SharedFamilyInventory`, `SharedFridgeInventory`, the meta objects (`HomeMetaObject`, `WorkMetaObject`,
+  `GardeningMetaObject`), `SimClockUtils`, `Camera+PersistedData`, `Lot+SavedData`, `PersistStatic`, a few situations [measured,
+  V-660-64a]. **No lot object is attached, no urn**: Moonlight Falls' 97 entries hold 0 `Urnstone`. So `BuWorldLoaded`'s walk of
+  `AttachedObjects` finds no urn to park (`stranded 0`, `other 0`) [inferred from the decode; the bornurn queue's world-load line
+  will show it].
+- **Lot objects** bind by stream index: native calls `LoadSaveManager.BindLoadedObject(proxy, index)` (no managed caller; it takes
+  `mObjectGroupReader[index]` and `proxy.Load(logic)`), then `ScriptProxy.PostLoad` -> `logic.Init(postLoad: true)` [verified,
+  managed decompiled; V-660-64b]. The reader lives from `BeginLoadObjects` to `EndLoadObjects` only (`ExecutePostLoads`, then
+  `Dispose`, `mObjectGroupReader = null`) [verified]. The native caller that passes the index was not read.
+
+### 64.2 What a born skip does to a lot object's record [inferred, I-660-64a]
+
+The skipped native record never calls `BindLoadedObject` for its index, so its logic is never bound, gets no proxy and no `Init`.
+It is not registered script-only (that is the group path only). After `EndLoadObjects` it lives only as long as something in the
+graph references it: Moonlight Falls' 5 `UrnstoneHuman` records are reached only through the global `AlarmManager` (`Lot+SavedData`
+-> `AlarmManager` -> the ghost alarm's callback) [measured, reach walk of the MF graph], so their ghost alarms stay queued on
+proxy-less urns. Records nothing references are collected with the reader. The page-in object is created after the reader is gone,
+so it gets fresh logic (`OnStartup`, defaults), as I-660-60b says for urns. Vanilla relies on the record: every world-file lot object
+is bound to its record and `Init(postLoad)` runs on the saved state; no class resets on a world load in vanilla [inferred, nothing
+re-creates bound state].
+
+### 64.3 Objects affected per world (`node tools/clouded-world-scan.ts --script-halves --desim --ownables --world-types --atlas ..`)
+
+Standalone records = GameObject script records that no Sim, household, description or inventory reaches (household-owned items, such
+as phones, laptops, books and fridge food, ride with their Sims on occupied homes, never born). Counted against instances on lots the
+mark (hook classifier) would let be born. `(bound)` = the class has more instances than records; which instance owns a record needs
+the native index (not decoded), so the count is an upper bound [measured, V-660-64c].
+
+| world | affected (upper bound) | classes on born lots |
+|---|---|---|
+| Starlight Shores | 29 | SculptureTableCowPlant 25, SculptureVaseOrchids 2, SculptureVaseSunFlower 2 |
+| Sims University | 6 | SculptureVase* 4, Football 1, SculptureWallLifePreserver 1 |
+| Sunset Valley | 4 | FishBowl 1, DoorSlidingPatio 1, DoorFrenchTwoTile 1, DoorSingleStenciledGlassMission 1 |
+| Moonlight Falls | 0 (5 urns once `kCloudedBornUrns` lifts their pin) | UrnstoneHuman 5 |
+| 10 other worlds | 0 | standalone records only on pinned lots (rabbit holes, RelicStoreRegister on vacation venues, MovieSet, houseboats) |
+
+Starlight Shores carries 34 records each of 13 gift-like classes (sculptures, cake, juice, toys); they look like a per-lot set,
+likely store or gift contents [inferred]. Sunset Valley's 82 `FishBowl` records vs 3 lot instances: most bowls are reached through a
+path the owner walk does not name (inventories of a class not in its list) [inferred]; the bound stays 1.
+
+### 64.4 What a fix must do instead (design, not built)
+
+1. **Capture while the reader lives.** The stranded logics exist only inside `mObjectGroupReader`; by `CbWorldLoaded` it is gone.
+   A capture needs a step between `BeginLoadObjects` and `EndLoadObjects`: either native (ts3native hook at the born skip: keep the
+   skipped record's script index; then a managed call reads `mObjectGroupReader[index]` before `EndLoadObjects`), or managed with a
+   reflection read of the static `mObjectGroupReader` from a step that runs inside the load (none of ours does today).
+2. **Urns without a capture:** walk the global `AlarmManager` for alarms whose callback target is an `Urnstone` with no proxy
+   (`Proxy == null`); that is the stranded urn with its description. This replaces the `AttachedObjects` walk of §60.6 step 2 and
+   needs no native change. The same walk finds any other stranded logic that keeps an alarm.
+3. **Page-in:** match by the native record's object id (the index map from step 1 gives id -> logic), copy the record's persisted
+   fields onto the fresh object, run `Init(postLoad)`-equivalent steps per class (urn: §60.6 step 3).
+4. **Saves:** vanilla writes a lot object's logic through its proxy; a stranded record has none, so a save before page-in writes the
+   fresh-default object only after page-in, and nothing for a still-born lot (the lot layer of a born lot is the world file's, §51.4).
+   No mod data needed.
+5. **Census check:** a per-object script-state hash (persisted instance fields of the logic, order-free) in the round-trip census,
+   game 1 vanilla vs game 2 born after page-in. Not built.
+
+**Decision for Rodney:** the gain is at most ~40 objects in 3 worlds (doors, sculptures, one fish bowl) plus MF's 5 urns. Options:
+(a) build step 2 now (urn fix that works, small), keep a pin for the standalone classes of §64.3 (a lot holding one stays loaded:
+SS <= 25 lots, SU <= 6, SV <= 4); (b) build step 1 (native index capture) for the generic fix.
+
+### 64.5 Built: option (b), generic hold and bind (`kCloudedBornScriptState` + `[Clouded] KeepScriptState`, both default off; NOT RUN)
+
+Brief 2026-12-05 PM: Rodney ruled out (a) (terrain only, no kept objects). Native read (Steam 1.67, headless Ghidra) [verified unless marked]:
+
+- EA queues every lot object's (id, stream index) in `ScriptComponent_LoadFromStream` `0x950280` via `0x94FCE0` (call `0x9503F3`), and one
+  drain `0x94EF80` (from `0x94F3BF`, loader slot +0x10, `0x936D70` at `0xC67E26`) binds the whole queue (Bind wrapper `0xD7EC50`, host
+  +0x1624) and then calls `EndLoadObjects` (`0x94F109`), after every lot (V-660-71). `OnObjectGroupsPostLoad` (`0xC6D36E`) runs after End
+  (V-660-72), so no managed event sees the reader with binds done.
+- A page-in builds an I/O set with no OBJS stream: the queue is filled and freed, never drained (I-660-73). So today a born record
+  with saved state comes back with **no logic at all**, not with defaults (corrects §64.2's "fresh logic"). Index < 0 records get fresh
+  logic by class name (`0x9501B0`), which is why most page-ins look fine. The index a page-in reads equals the world load's (same
+  record bytes; I-660-74).
+
+Build (branch `gaps/born-script-1205`, `CloudedBornScript.cs`, pure rules in `CloudedIdentityCore`, selftest `cloudedidentity` 35/35 mutations):
+
+1. **Capture, managed, no native hook:** `LoadSaveManager.ObjectGroupLoaded` fires inside `BeginLoadObjects` with the reader set; we add one
+   extra table to the reader holding a sentinel `IPersistPostLoad`. `ExecutePostLoads` (inside End, after the drain) reaches it last: every
+   `GameObject` record with no proxy, never a `Sim` (`ScriptHold`), is held by stream index. Memory only.
+2. **World loaded:** the hold stays only on a born new game (`GameStates.IsNewGame`, born lots > 0); a save load drops it (its indexes are
+   the save's). Orphan alarms: every timer whose owner or callback target is a held logic is cloned (same absolute time) and removed
+   (`AlarmPark`); MF urn ghost alarms are this case. A held urn's dead Sim is served by the §58.9 lookups (duplicate guard of §60.6).
+3. **Page-in:** native `[Clouded] KeepScriptState=1` redirects the queue call `0x9503F3`: during our page-in of a plain born row it records
+   (id, index) (512 max); refill (-2) and page-file (-3) rows record nothing (`ScriptBind`). ts3fixes `BsBind` (after `PageIn` rc 0, before
+   the census/ids steps) binds each held index with `Simulator.AddObjectPostLoad(logic, id)` (new proxy, `Init(postLoad: true)`), puts the
+   parked alarms back, stops serving the urn's description, frees the entry. [inferred] that the post-load add links the proxy to the
+   existing native object as the drain's Bind wrapper does (it registers by id; V-660-60c read the opposite order only).
+4. **Save while born:** a held logic has no object, and the reload cannot rebind it (a save load has no world-file reader), so
+   `DisposeSaveHook` pages every born lot left in while anything is held (`BsSavePageIn`); the save then holds what vanilla holds.
+   shortcut: the index -> lot map is unknown before a page-in; a mark-time map would limit this to the holding lots.
+5. **Urns:** with `kCloudedBornScriptState` on, `BuWorldLoaded` stands down (its group walk found 0 anyway, I-660-64a); urns bind through
+   step 3 with their own description and alarms (EA's `OnLoad` via `Init(postLoad)`). `BuUrnsOp` counts held urns' parked alarms.
+6. **Census:** harness ops `scriptref` (mark game: hash of every marked lot object's persisted value fields, `HashField`/`FieldHash`,
+   order-free) and `script` (born game: each bound object vs its reference; equal / differs per class / gone).
+
+Not done (handoff `docs/handoff/born-script-1205.md`): native selftest + registered native build (a game job ran all session), the
+queue `clouded-bornscript-1205.json` with its repros and regex cases.
+
 ## 36. Re-cloud on demand (2026-12-04, design + RC1 core, static; NOT RUN)
 
 Rodney 2026-12-04 (memory `recloud-on-demand`, Atlas docs/071): a loaded lot can be paged back out under fog and page in on

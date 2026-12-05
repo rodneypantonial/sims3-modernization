@@ -257,6 +257,7 @@ namespace Ts3Fixes
         // page-in (and every "lot untouched" failure): an urn that is back gets its description, EA's load steps and its stubs
         static void CiUrnsReattach(ulong lot)
         {
+            BuReattach();   // docs/370 §60.4: born cemetery urns, by guid (their lot is not known in a fresh process)
             List<CiUrn> have;
             if (!sCiUrns.TryGetValue(lot, out have)) return;
             for (int i = have.Count - 1; i >= 0; i--)

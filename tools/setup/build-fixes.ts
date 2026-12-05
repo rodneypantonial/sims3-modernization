@@ -309,6 +309,8 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kCloudedFestivals value="False" />
     <kCloudedDiveSites value="False" />
     <kCloudedBeaches value="False" />
+    <kCloudedBornUrns value="False" />
+    <kCloudedBornScriptState value="False" />
     <kCloudedCensus value="False" />
     <kWildLotSkip value="False" />
     <kWildLotSkipHours value="6" />
