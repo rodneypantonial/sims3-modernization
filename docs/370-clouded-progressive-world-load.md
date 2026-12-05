@@ -2147,3 +2147,389 @@ A null `CareerLoc` on a not-instantiated non-household description while its bui
 Lines `clouded-ids: mark|first|differs|refused|released|reattached|dangling`, harness `CloudedBornCheck("ids")` /
 `("idsrefs")` (career buildings destroyed, preferred-vehicle ids naming no object beyond the mark game's count). Queue
 `clouded-ids-1205` (handoff): not written yet.
+## 36. Re-cloud on demand (2026-12-04, design + RC1 core, static; NOT RUN)
+
+Rodney 2026-12-04 (memory `recloud-on-demand`, Atlas docs/071): a loaded lot can be paged back out under fog and page in on
+approach like a born lot. Difference from a born lot: the page is the lot's **current** state (player and NPC changes), so it
+comes from a page file, never from the world file. Branch `feature/recloud-1204` (from `bugfix/clouded-born-mark-1204` 20c6218b1).
+
+### 36.1 Reuse: Atlas P1 page-out is the code, moved here (option a, §3)
+
+Atlas P1 (Atlas `native/atlas/pagedlots.cpp` `OutBegin` :413 / `OutWrite` :463 / `In` :584, `mods/atlas/src/PagedLots.cs`
+`Out` :1152, `Seed` :1259, `PageMarshaler` :341, `Drop` :1317, `Detach` / `Reattach` :1093-1150, `Verify` :1622, `PageSetCore.cs`)
+is the only page-out implementation. It moves into ts3native `clouded.cpp` + ts3fixes the way born.inl did (§9): Modernization
+owns it, Atlas calls it through `ts3native_clouded` and deletes its copy. Nothing is rewritten [verified, Atlas origin/main b7cbf13].
+
+What EA's own path offers [verified in Atlas code + docs/016; addresses Steam 1.67]:
+- **Write**: EA's per-lot object-layer save, the lot vtable slot `+0x28` (`0xC6F520`, the inverse of the `+0x24` load the born
+  page-in uses), into a fresh DBPF package (`0x4A8F70`) with a writer set (`0x7D3F70`, mode `0x936DB0(set, 0)` = per-lot tables),
+  script save cycle `0x94ED90` (managed `BeginSaveObjects`), resource table `0x7D6710` in group `0x00F0B54D` keyed by lot id.
+  `lot+0x75` cleared so no group record is written (docs/016 §6.4). This is the same serializer EA's travel / save writer calls per lot.
+- **Read**: the exact page-in this branch already runs for born lots (`ClPageInImpl`: context, set, table `0x7D71C0`, slot `+0x24`,
+  names `0xC71740`, scene add `0xAC1130`), with the page file as the package instead of the world file.
+- **Destroy**: managed `GameObject.Destroy` per object (EA's own teardown removes autonomy entries, broadcasters, effects, alarms,
+  routing footprints and the object from the lot's lists, as a lot reset does).
+
+### 36.2 Holder checklist for page-out
+
+| Holder | Handling | Source |
+|---|---|---|
+| Lot objects (native lot vector) | written by `+0x28`, destroyed by `Destroy`, vector must read 0 after | P1 `OutWrite`, `Drop` |
+| Terrain ponds (`LotPond`) | kept beside the page (made outside the layer, §16); counted in the census as for born lots | §16, `CloudedCore.KeepBeside` |
+| Script spawns / `EnsureLotObjects` placeholders | page includes them (they are current state); after the drop `EnsureLotObjects` may re-add placeholders: the -7 path (`CbClearEnsure`) destroys them before page-in, as born | §13, §17 |
+| Inventories (object inventories on the lot) | P1 page set: contents of an inventory on the lot ride in the page; a lot object in a **Sim's** inventory is never paged (refused per object) | `PageSetCore.cs`, P1 rerun1 169 vs 167 |
+| Slotted children / parent chains | `Detach` before write, `Reattach` after page-in (kept slotted objects outside the lot) | `Detach` / `Reattach` |
+| Script fields of outside objects referencing lot objects | instance-field walk after the drop (`Dangling`): any outside reference to a paged object = re-cloud must not have run; refused before the out by `SimRefers` / `ScriptRefers` and the per-object scan | `Verify` :1673 |
+| Script statics referencing lot objects / outside objects referenced by lot objects | tokens: `Seed` puts every outside object, Sim, SimDescription, household and static in EA's writer `mVisited`, `PageMarshaler` answers them as tokens and resolves them at page-in; an unresolved token fails the page-in | `Seed`, `PageMarshaler` |
+| Routing footprints, effects, broadcasters, alarms, autonomy lists | EA `Destroy` removes, EA load (`OnStartup` / `PostLoad`) re-adds | docs/007 :166 [verified Atlas] |
+| Static `ReactionBroadcasterParams` | **open**: copied, not tokenised (Atlas docs/020 §7) | design question D2 |
+| Script message scope (`0x7D2DB0`, `0xB22B00`) | **open**: not mirrored (Atlas docs/020 §7) | design question D2 |
+| World-lot tree | the lot shell stays (only its object layer goes); `ClFindLot` walks it | `ClFindLot` |
+| Sims' references (interactions, routes, home lot, roles, situations, services) | never re-cloud (21.4); NPC homes are refused by "a Sim refers to the lot" until far-Sim | `CloudedCore.RecloudDecide` |
+| Imposter dirty byte `lot+0xBA` | saved and restored around the out and every save (`ClSavePre` already covers set lots) | P1 `Imposter`, §4 |
+
+### 36.3 Page file and the save path
+
+- **Name**: `ts3native\lw\clouded\<world key>\<game guid>\page.<lot id 16 hex>.<generation 8 hex>.pkg` (+ the Atlas 64-byte
+  `PageHeader` 'ATLP' v1 sidecar `.hdr`: lot, generation, world hash, game guid, sim ticks, link stamp, length, CRC-32, object
+  count, census hash). Pages are immutable: a new generation per re-cloud.
+- **Keyed like the born manifest**: by game guid, beside `born.<ticks>.txt` in the same folder. Save-as and rename keep the guid,
+  so the page follows the game, never the save name [inferred from the manifest keying, §9; checked by the repro's save-as-free
+  reload only].
+- **Manifest row**: a re-clouded lot is a row of the born set with flag `CL_PAGED` (16 since §40; was 8) and its generation as a 6th column
+  (old 5-column rows read generation 0). The save writes the lot as it is in memory (empty, or ponds / placeholders = foreign);
+  the row names its page. Reload: `ClReloadTakes` as for born rows; a changed world file refills born rows only (`ClPlanFlags`):
+  a paged row's source is always its page file. **Built** (selftest `--clouded`).
+- **Prune**: `ClPrunePages` after each manifest write deletes a page that no kept manifest (newest 5, plus every manifest with a page since §40 R5c) and no live row names; an
+  unreadable manifest keeps every page. **Built**.
+- **Save while a page-out is in flight**: refused (the script save cycle is open, Atlas `AtlasSaveBlock`); the page-out takes one
+  frame and runs only from the harness op or a trigger, never during a save (`wm+0x45`).
+- Nothing goes in the `.sims3`. A save loaded without the mod keeps the lot as saved (empty shell): the trade Rodney accepted for
+  born lots (§19.4) now covers player changes too. **Decision for Rodney (D3)**: acceptable for re-clouded lots?
+
+### 36.4 Never re-cloud (`CloudedCore.RecloudDecide`, built)
+
+World lot; unknown active household (unknown scope = household); active lot; household home and property; houseboat; a Sim on the
+lot; near a household Sim (250 m rectangle distance) or the selected Sim; a Sim, role, situation or service refers to the lot
+(NPC homes included); an object in use; an interaction targets the lot or its objects; a route ends on or crosses it. Any unknown
+fact refuses. Pins, residential, venue type and future world do not matter (the page is current state, not the world file).
+Per object (P1 `ObjectsRefusal`): no script proxy, a Sim, in use, held by a Sim, in a Sim's inventory, current lot elsewhere,
+parent chain too long, unknown class scope. These are the never-list, not stopgaps: each names a Sim-side holder that stays live.
+
+### 36.5 Triggers
+
+1. RC1: harness op `CloudedBornCheck("recloud:<lot id>")` and `("recloud-in:<lot id>")` (switch `cloudedrecloud`, tuning
+   `kCloudedRecloud`, default off).
+2. Later, default off: memory pressure (`[MemDiag]` budget), distance from every household Sim > 3 x FarM.
+
+### 36.6 RC1 status
+
+Built (this branch): never-re-cloud rule + selftests and one mutation per rule (each FAILs `cloudedcensus`); native page rows,
+page-name parse, page-keep and plan rules, `ClPrunePages`, selftest `--clouded` and mutations. Counter slots reserved:
+ts3fixes 2006-2011 (re-clouds, page-ins ok, page-ins differ, refused, page files written, page files read); ledger §666.
+
+NOT built (handoff `docs/handoff/recloud-rc1b-1204.md`): the move of P1 `OutBegin` / `OutWrite` / page-file `In` into
+`clouded.cpp`, and of `Seed` / `PageMarshaler` / page set / `Detach` / `Reattach` / `Drop` / `Verify` into ts3fixes; the harness
+ops; build registration; repro `recloud-sv` and queue `recloud-rc1-1204.json`. Reason: ~1,000 lines of port that has never passed
+an out / drop / in / equal round trip in game (Atlas P1 rerun1-1204: 169 vs 167, inventory paged inline, fix not rerun), larger
+than this agent's context budget; a queue pinned to a build that does not exist cannot dry-run.
+
+### 36.7 Design questions for Rodney
+
+- **D1 (tokens across a reload)**: answered in §36.9 (ids survive for objects in memory at save; Sims key on `SimDescriptionId`). Original question: `PageMarshaler` tokens name outside objects by id. A page written before a save and read after
+  the reload needs the same ids. EA keeps object ids across a save [inferred, docs/51 §666]; the repro's save/reload step is the
+  proof. If ids change, the page needs the save's id map (a second sidecar).
+- **D2 (two open holders)**: static `ReactionBroadcasterParams` and the script message scope are not handled by P1. Options:
+  (a) tokenise both in `Seed` (preferred: no refusal), (b) refuse lots holding a broadcaster with static params (a stopgap, not
+  allowed). RC1b does (a) or stops.
+- **D3**: a save loaded without the mod loses re-clouded lots' content (player changes), not only world-file content.
+
+### 36.8 RC1b managed half (2026-12-05, static + offline selftest; NOT RUN)
+
+Branch `feature/recloud-1204`. Atlas P1 page-out script half (Atlas origin/main b7cbf13 `PagedLots.cs` + `PageSetCore.cs` with
+the option-B inventory fix 4a42969) moved into ts3fixes: `mods/ts3fixes/src/CloudedRecloud.cs` (game side) and
+`RecloudCore.cs` (pure). Switch `cloudedrecloud`, tuning `kCloudedRecloud` (default off). Atlas later calls this copy.
+
+- **Out** (`CloudedBornCheck("recloud[:<hex id>]")`): live facts -> `CloudedCore.RecloudDecide` (household, selected Sim,
+  unknown scope refuse; `SelectedNear`, `ObjectsInUse`, `OpenInteractions`, `PendingRoutes` filled here, the household reference
+  walk folds into `SimRefers`), per-object refusals as P1 `ObjectsRefusal`, page set, `OutBegin` -> `RcSeed` on
+  `ScriptCore.LoadSaveManager.mObjectGroupWriter.mVisited` -> `OutWrite(count, census, same)`; a managed exception in Seed ends
+  the cycle through `OutAbort` (native contract, lot untouched). Then detach kept objects and `Destroy` the vector; any outside
+  or kept object destroyed, or objects left, sets the sticky damaged flag. Log `recloud out lot=<id> objects=<n> census=0x.. same=0|1 kept=..`.
+- **In**: the born page-in (`CbPageIn`: must-load, `recloud-in`, the save); the fill never takes a re-clouded lot. After script
+  init `RcFinish` reattaches kept objects and compares the native-vector `id:class` census with the census at re-cloud:
+  `recloud in lot=<id> census=equal|differs ...`; `unresolved=` / `Dangling=` appear only when non-zero.
+- **D1** (tokens): one function (`RcTokenFor` / `RecloudCore.TokenKind`): Sims by `SimDescriptionId` (docs/51 I-666-4),
+  descriptions by `SimDescriptionId`, households by `HouseholdId`, lots by `LotId`, other objects by `ObjectGuid`.
+- **D2**: static `ReactionBroadcasterParams` are tokens at any depth that matters: a static field of type RBP (as P1) and, new,
+  an RBP held in an instance field of a static object (`WashingMachineTuning.kRudeAwakeningParameters`,
+  `IncenseHolderTuning.kBroadcasterParams`, `MinorPetTerrarium.Tuning.kMournReactionBroadcasterParams`,
+  `FireworksBase.Tuning.kWatchFireworksBroadcasterParams`, `BuffBaseTan.Tuning.kTanReactionBroadcasterParams`: the five
+  instance RBP fields in the script DLLs [verified, script read]) as token kind 8 (type, static field, instance field).
+  `ReactionBroadcaster.BroadcasterParams` is a persisted public field [verified], so without the token the page held a copy.
+  Script message scope: it is a native page-in step; `AddLotObjectsToScene 0xAC1130`, which the born page-in calls, opens it
+  itself (docs/50 [verified]); the outer scope of `Lot_LoadObjectLayer` and `0xB22B00` belong to native. No managed handler for
+  message ids `0x4C55E8C` / `0x4C55EFA` exists in the decompiled ScriptCore / SimIFace / gameplay DLLs (searched hex and decimal).
+- **D3** (save): `DisposeSaveHook.SaveHook` (installed always by `Apply`, not under its switch) calls `RecloudSavePageIn` before
+  `SaveOrig`: each re-clouded lot whose row is a page (`PagedState & 8`) pages in synchronously (yields for script init when the
+  save runs in a task), reattach + census check, `recloud save page-in lot=<id> objects=<n> ms=<t>`. Unchanged =
+  `RecloudCore.Unchanged`: census at re-cloud equals the census recorded when the lot's born check passed this session, and no
+  kept object (a kept item would be saved beside a world-file copy of its container); unchanged lots pass `same=1` and stay clouded.
+- **169 vs 167**: `RecloudCore.Token` makes every non-vector kind a token (kept inventory never inline) and the census reads the
+  native lot vector only (`RcCensus`), so kept inventory objects are outside both the page and the count; selftest
+  `tools/selftest/recloud` (49 checks, 10 mutations each FAIL, one is the pre-option-B Seed).
+- Counters 5230-5235 (re-clouds, page-ins ok, page-ins differ, refused, page files written, page rows paged in): the
+  registry tool's 2006-2011 are `ageupswap` / `outfitwaitpoll` slots in code, so a free block under `kCounterSlots` 5320
+  (outside Dalexlol's far block) was reserved by hand in `registry-reservations.json` + docs/registry.md; the 2006-2011 rows are released.
+- Repro `recloud-sv`, queue `tools/harness/queues/recloud-rc1-1204.json` (correctness; build pins are placeholders).
+
+### 36.9 RC1b native half, D1 answer, builds (2026-12-05, static + selftest; NOT RUN)
+
+- **Native** (`clouded.cpp`, moved from Atlas `pagedlots.cpp` `OutBegin` / `OutWrite`): internal calls on `Ts3Fixes.CloudedNative`
+  `OutBegin(lo, hi)` (0; -1 switch off or a page-out open, -2 no world or a save running, -3 no lot, -4 no object layer,
+  -5 no objects, -6 no guid / folder, -7 page-in in flight, already clouded or set full, -8 no free generation, -9 package,
+  -10..-13 script context, -99 fault), `OutWrite(count, census, same)` (0; -1 nothing open, -20 cycle did not end, -21 package
+  incomplete or set full, -22 rename, -23 header, -25 lot left the world, -99), `OutAbort`, `LotObject`, `Imposter`,
+  `PagedState` (flags: 8 paged, 16 same). Page `page.<id>.<gen>.pkg` + 64-byte `.hdr` (CRC-32, length) in `ClDir()`;
+  `ClPageInImpl` takes the page for a `CL_PAGED` row (header check instead of the world-file size/time). A `CL_SAME` row is
+  written as a plain 5-column born row (`same` is ignored when the set has no `.world` source). Save backstop: a paged row still
+  clouded at save keeps its page and logs `clouded: save kept paged lot=..`. Addresses re-read with capstone on Steam 1.67:
+  writer `0x7D3EC0` / `0x7D3F70` / `0x7D4420`, table save `0x7D6710`, set mode `0x936DB0`, script save begin `0x94ED90` and
+  end `0x94F3D0` (vtable +0x1C, `ret 4`, new: used by `OutAbort`), lot save `0xC6F520`, package `0x4A8F70` (docs/68 row).
+  Selftest `--clouded`: page name round trip, next generation, `CL_SAME` rows as born rows, header CRC; 5 mutations FAIL.
+- **D1 (object ids across save/reload)** [verified, static]: EA's lot load (`0xC70320` -> `ObjectService_CreateFromStream
+  0x939B60`, call `0xC71067`) reserves each saved object's own id (`0x9399F0`); no old-to-new map. Ids survive only for objects
+  in memory at the save; a script create after load draws a random id (`0x939680`), so a Sim instantiated after load gets a new
+  `ObjectId` [inferred, I-666-4]. EA links objects inside a save by `PersistWriter` table index, never by id. Tokens therefore
+  key Sims and descriptions on `SimDescriptionId`, households on `HouseholdId`, lots on `LotId` and only plain objects on
+  `ObjectGuid` (docs/51 I-666-1 now verified for the load path). With D3 a page is read after a reload only in the backstop case.
+- **169 vs 167 (Atlas P1 rerun1-1204)**: cause [verified in atlas.log, mechanism inferred, Atlas `docs/handoff/p1-inventory-page-set-1204.md`]:
+  inventory contents are not in the lot vector, so the page writer wrote each content object inline as a script record with no
+  native object; after page-in EA's inventory fix-up dropped those unbound copies into the world on the lot (`ComputerLaptop`,
+  `UberBoxPedestal`: 167 -> 169 during init). Fixed in the moved code: kept inventory / slotted children are tokens (stay live,
+  reattached), the census counts the native vector only.
+- **Counters** 5230-5235 (§36.8). **Builds**: `native.recloud-rc1-1204`, `ts3fixes.recloud-rc1-1204` (kCloudedBorn,
+  kCloudedVacant, kCloudedRecloud True) in builds.json. **Queue** `recloud-rc1-1204` (repro `recloud-sv`): correctness, dry-run
+  clean, NOT armed.
+- **Risks**: "unchanged" = the `id:class` census equals the born-check census: a move-only NPC change on a re-clouded lot counts
+  as unchanged and is refilled from the world file at reload. The save page-in waits for script init inside the save hook;
+  untested when the save runs outside a task. Every outside object is a token (shortcut: fine for RC1, revisit if pages grow).
+
+### 36.10 RC1c: "unchanged" made exact, every re-clouded lot is a page row (2026-12-05, static + selftest; NOT RUN)
+
+Gap (RC1b, §36.9 risks): `RecloudCore.Unchanged` called a re-clouded lot unchanged when its `id:class` census equalled the
+census of its born check. A lot where an NPC only moved, turned, dirtied, broke or burnt an object, or changed an inventory or
+a script field, kept the same census, was written as a born row (`CL_SAME`) and refilled from the world file at the reload:
+the change was lost. That breaks "fast paths exact, no gaps".
+
+**Rule chosen: every re-clouded lot is changed** (a `CL_PAGED` page row; D3 pages it in before EA writes the save).
+- An exact "page == world file" compare is not possible at a sane cost [inferred from §36.1 / §36.9]: the page is EA's
+  per-lot *save* writer (`+0x28`) output and carries live sim state (object ages, timers, script fields, token ids), the world
+  file holds the authored layer read through `+0x24`; byte equality would never hold even for an untouched lot, and a canonical
+  hash would have to walk every persisted field of every object (re-implementing EA's serializer). Lots that age or tick
+  (plants, timers) would almost never compare equal anyway, so the census shortcut saved little.
+- Born lots (never paged in) keep the born rule (manifest row, world file): untouched by this change.
+- Code: `RecloudCore.Unchanged` returns false (arguments kept, the `same=` log field stays and always reads 0); native
+  `ClOutWriteImpl` never honours `same=1` (logs `recloud same ignored`), so an older managed build cannot make a born row
+  either. `CL_SAME` plumbing stays unused (shortcut comment in `clouded.cpp`).
+- **Save cost**: one born-style page-in per re-clouded lot still out at the save, synchronous in the save hook. Logged per lot
+  as `recloud save page-in lot=.. objects=N ms=T`. Expected ~85-120 ms per lot (the born per-lot cost, §1 [verified as a
+  division of measured totals]) plus script init; measured by the queue below. A lot that is already paged in costs nothing.
+- **Pose check** (new, game side): `RcPose` = sorted `class@x,y,z/fx,fz` lines (`RecloudCore.PoseLine`, cm / hundredths,
+  invariant) of the native lot vector. Taken at re-cloud and compared at page-in (`recloud in ... pose=equal|differs`, a
+  difference counts as in-differ), taken at the save and compared after the reload (`recloud: status ... pose equal N differs M`,
+  appended at the end of the status line).
+- Harness op `recloud-move`: moves (`PlaceAtGoodLocation` 1.5 m off) and turns one free object (no parent, not in use, not a
+  Sim) on an unchanged born lot that `RecloudDecide` and the per-object refusals accept (household, selected-Sim and unknown
+  scope refused there); the moved lot is picked first by `recloud` with no id.
+- Selftest `tools/selftest/recloud` (53 checks): moved-object fixture (census equal, pose differs -> changed), state fixture
+  (rotation, census equal -> changed), pose format; mutations 10 of 10 FAIL, incl. "RC1b census rule restored" and "pose ignores
+  position".
+- Builds `native.recloud-rc1c-1204`, `ts3fixes.recloud-rc1c-1204` (kCloudedBorn, kCloudedVacant, kCloudedRecloud True); repro
+  `recloud-sv-move` (new id, so the armed `recloud-rc1-1204` / `recloud-sv` stay as pinned); queue `recloud-rc1c-1204.json`
+  (correctness), NOT armed.
+- Not covered by the pose check: dirt, breakage, fire damage, inventory and script-field state. They are exact by the rule (the
+  page / the save carries them), but only class, count, position and orientation are compared in game.
+
+## 24. recloud-rc1c FAIL: the §22 stuck lot, rc1d = rc1c + p2o (2026-12-05, triage)
+
+recloud-rc1c-1204 FAIL (29.5 min): the born fill never finished (`status left 2 ... failed 1`, then `left` stuck at 1 for 1200 s), so
+no `recloud out/in` line ran [verified, log]. `ts3native.log`: `foreign lot=0x0908001D21C2C960 objects=3 classes WeatherStone,LotPond`,
+then `pagein ... why=fill rc=-7`: the §22 stuck lot (EA's own stone, an engine object scripts cannot see); recloud-1204 was branched
+before clouded-p2o. Fix = merge `bugfix/clouded-born-mark-1204` (185b516f6, 6793f9e75); the re-cloud section moved from §36 to §36.
+Builds `native.recloud-rc1d-1204` (native source unchanged by the merge), `ts3fixes.recloud-rc1d-1204` (`--on kCloudedBorn,kCloudedVacant,
+kCloudedRecloud`, tuning equal to rc1c); queue `recloud-rc1d-1204.json`, dry-run clean, NOT RUN, not armed.
+
+## 25. recloud-rc1d FAIL: the harness pick stalled the sim thread, rc1e (2026-12-05, triage)
+
+recloud-rc1d-1204 FAIL (9.4 min): born fill reached `left 0`, `recloud-move` moved `SoilAutoPlantLime` on lot `0x0908001F397A8970`,
+then `CloudedBornCheck("recloud")` got `no reply to 'reflect_call'` (the harness agent timeout is 8 s). No crash report, no hang
+capture, no ScriptError from our code (the two NRaas ErrorTrap files are correction logs only) [verified, logs]. The game was alive:
+Apex logged render-thread lines until 02:18:49 and the probe detached cleanly [verified]. `ts3native.log` has no line after the move,
+so the stall came before the first native page-out call or any `recloud refused` / `out` line [verified]. The memory sampler shows
+the managed heap's free space falling 155 -> 5.9 MB in the 10 s after the call [verified, memory.csv]: heavy managed allocation.
+
+Cause [inferred, strong]: `RcPick` (the op without a lot id) ran `RcFacts` for every non-world lot before ranking. `RcFacts` builds
+the Sim refs, script refs, a household reflection walk (up to 60000 nodes) and the route walks; all are lot-independent. `recloud-move`
+(stops at its first accepted lot) alone took ~3 s, so ~60 lots run far past 8 s on the sim thread. Not lot specific: the plant /
+LotPond / WeatherStone lot never reached the page-out.
+
+Fix (rc1e, commit 612cb4cf0): `RcPick` ranks every lot by its census (native, cheap), checks them in `RecloudCore.PickOrder` (rank,
+then world order) and stops at the first accept, the same lot as before; the lot-independent walks are computed once per harness op
+(`RcWalk`, set in `RcHarness`, null outside it) and shared by the pick and `RcOut`. Detector: `recloud pick lot= lots= checked= ms=`.
+Selftest recloud 55 checks, mutation 11 (pick order ignores ranks) caught. Builds: native unchanged (`native.recloud-rc1d-1204`),
+`ts3fixes.recloud-rc1e-1204` (`--on kCloudedBorn,kCloudedVacant,kCloudedRecloud`, read back true); queue `recloud-rc1e-1204.json`,
+dry-run clean, NOT RUN, not armed. Open: the single facts walk in `RcOut` still blocks the sim thread ~1-3 s per re-cloud; a
+production trigger (not the harness) needs it cheaper or sliced.
+
+## 39. recloud-rc1e FAIL: the harness move found no lot free at that moment, rc1f (2026-12-05, triage)
+
+recloud-rc1e-1204 FAIL (9.1 min): `recloud-move` answered `recloud: move none placed (born baselines 6)`; in rc1d the same step
+moved `SoilAutoPlantLime` on `0x0908001F397A8970` [verified, logs]. Not a race with the fill: `born baselines 6` means all six born
+checks had passed and recorded their baseline (`RcBornPassed`) before the move, and `CloudedBornLeft` read 0 at 18:50:55, one second
+before it [verified, log]. Not the rc1e pick change: `RcMove` does not use `RcPick` / `PickOrder`, and the shared `RcWalk` holds only
+the lot-independent walks of one call, the same values the per-lot walks gave in rc1d [verified, source 612cb4cf0].
+
+Cause [inferred, not provable from rc1e's logs]: `RcMove` skipped every born lot silently. It needs, at the one moment of the call, the
+census equal to the baseline and `RecloudDecide` plus the object refusals to accept; several of those are live and short-lived (a Sim
+routing near the lot, an object in use, the household or selected Sim near). The game ran at normal speed for the fill, so one call
+can find all six refused; rc1d's call found one free. A hollow repro: the move under test never happened.
+
+Fix (rc1f, harness + a detector; fix behaviour unchanged): the `none placed` answer and a log line now name each born lot's skip
+reason (`skips <lot> census differs | <RecloudDecide reason> | object ...: in use | no free object placed (tried N)`); the repro
+step polls the op (`until` with the new `matches` condition, a regex on the answer, every 10 s, maxS 300, hollow text names the
+skips) until it places one object; a refused call changes nothing. `matches` is shared by repro.ts and repro-loop.ts (`condMet`),
+linted like `mustMatch` with `regexCases` (real rc1d / rc1e lines); repro-loop self-check covers it, mutation (`&&` to `||`) caught.
+Build `ts3fixes.recloud-rc1f-1204` (`--on kCloudedBorn,kCloudedVacant,kCloudedRecloud`), native unchanged (`native.recloud-rc1d-1204`);
+queue `recloud-rc1f-1204.json`, NOT RUN, not armed. Open: step 12 (`recloud`, no id) can still find the moved lot refused for a moment
+and page out another lot; the reasons in the log will show it.
+
+## 29. recloud-rc1f FAIL: the pick's census walked the world per object, rc1g (2026-12-05, triage)
+
+recloud-rc1f-1204 FAIL (9.2 min): the move worked (`recloud: move lot=0x0908001F397A8970 class SoilAutoPlantLime ... turned`, 1 s),
+then `CloudedBornCheck("recloud")` got `ERROR no reply to 'reflect_call'` (8 s) [verified, job log]. `ts3native.log` has no line
+after the move: not even `recloud pick ... ms=`, which `RcPick` writes before `RcOut` starts, so the stall was inside `RcPick`
+[verified, log + source]. No hang capture; the two ErrorTrap files are NRaas correction logs. The managed heap stayed flat during
+the stall (memory.csv `gcFreeMB` 161.9 -> 159.1 at 03:51:39, inside the call) [verified]: not the heavy-allocation picture of rc1d.
+
+Cause [inferred, strong; timing not measured]: `RcPick` (rc1e) ranked every lot of the world by its census first. `RcCensus` asks
+native `LotCount` once and `LotObject` per index; every `LotObject` ran `ClFindLot`, which walks every lot node of the world tree with
+a `VirtualQuery` (`Readable`) per node. So the pick cost (objects on all lots) x (a full world walk), thousands of world walks on
+Sunset Valley, on the sim thread. `recloud-move` was fast because it censuses only the six born lots. The same cost sits in every
+census and pose read (page-in checks, the save page-in), smaller there. The reflection walks of §25 are not ruled out as a second
+cost, so they were made cheaper too.
+
+Fix (rc1g, commit bb6d42423):
+- native `clouded.cpp`: `LotCount` finds the lot afresh and arms a one-entry memo; `LotObject` reuses it for the same id while the
+  node still reads as that lot (vtable, id). The managed census asks both in one sim-thread call with no yield between. Every other
+  `ClFindLot` caller still walks (the OutWrite "lot left the tree" check stays exact). Memo cleared on quit.
+- `RcPick`: only lots with a born baseline are censused for the rank; the others are censused when their turn to be checked comes
+  (rank order, first accept, as rc1e).
+- reflection walks (`RcReach`, `RcDangling`): `RecloudCore.Fields` caches the walkable fields per type; ref-free structs and
+  ref-free struct arrays are skipped (no children, the lots found stay the same); `Children` gets the node budget left and answers
+  incomplete when a node has more children than that (the same refusal as the cap: `SimRefers` / `PendingRoutes` unknown); the walk
+  stops once walked + queued nodes pass the cap (every queued node would be counted: same answer, sooner).
+- harness op begin + poll: `recloud[:id]` only queues (`recloud: begun recloud`), `CbStep` runs it on the next unpaused frame of
+  the clouded task (one call, so every fact is read at one moment, and no sim-state work while paused), `recloud-poll` answers
+  `recloud: running ...` and then the result. Before each stage a `recloud stage=<name> ms=` line goes to `ts3native.log`
+  (pick-rank, pick-check, census, facts, refs, walk-route, walk-house, pageset, begin, seed, write, detach, destroy, done): a stall
+  names its stage. Repros `recloud-sv` / `recloud-sv-move`: each `recloud` step is begin + `until` poll (every 2 s, maxS 90).
+- Not sliced over ticks: the decision needs every fact at one moment (exactness); slicing would need a re-check of every walked fact
+  at the end. Expected cost per re-cloud [inferred]: tens to a few hundred ms (one world walk per lot checked plus one VirtualQuery per
+  object; the walks with cached fields). The rc1g `stage=` lines measure it; if a stage still costs seconds, that stage is next.
+
+Selftest recloud 63 checks (walk steps, a 60000-node walk 8 ms on host .NET), mutations 15 of 15 caught (4 new: struct arrays boxed,
+array budget ignored, no field cache, ref-free struct fields kept). Native selftest `clouded: PASS` (the memo has no offline test:
+it needs the game's lot tree). Builds `native.recloud-rc1g-1204` (asi 3b48c819a3d9, version 0.36.311-m1203m) and
+`ts3fixes.recloud-rc1g-1204` (`--on kCloudedBorn,kCloudedVacant,kCloudedRecloud`, read back true); queue `recloud-rc1g-1204.json`
+(logRequire `recloud stage=done` x2), dry-run clean, NOT RUN, not armed.
+
+## 32. recloud-rc1g FAIL: no clouded task after the world reload, rc1h (2026-12-05, triage)
+
+recloud-rc1g-1204 FAIL (9.5 min): the move step worked (`recloud: move lot=0x0908001F397A8970 ... turned`), then
+`CloudedBornCheck("recloud")` answered `recloud: REFUSED clouded task not running` (job log 21:06:25) [verified]. The log has two
+`cloudedborn: world SunsetValley` lines (born lots 0, then 6): the job loads a world twice [verified].
+
+Cause [inferred from source; no log line proves the task state]: `CbWorldLoaded` started the task only when `sCbRunning` was false.
+At the second load the first task was still winding down (it sees the epoch change on its next frame and only then cleared
+`sCbRunning`), so the new world got no task; the old one then ended. Nothing ran the queued re-cloud, and the begin op refused. Not
+a "task exits at left 0" case: the loop runs until the epoch changes or the world shuts down.
+
+Fix (rc1h, commit e44774c08): one task per world epoch (`sCbTaskEp`, `RecloudCore.TaskNeeded`); a stale task's exit no longer
+clears the new one's flag; the begin op calls `CbEnsureTask()`, so a task that ended is restarted when an op is queued (refuses only
+when the native is not live). The task still ends with its world; no idle exit (the loop is a cheap `Sleep(0)`, and must-loads and
+checks need it). Pause/CAS gating unchanged (`RcStep` waits while paused). Selftest recloud 67 checks, mutation 16 of 16 caught (new:
+a new epoch gets no task). Native unchanged (`native.recloud-rc1g-1204`); `ts3fixes.recloud-rc1h-1204` (`--on
+kCloudedBorn,kCloudedVacant,kCloudedRecloud`, read back true); queue `recloud-rc1h-1204.json`, dry-run clean, NOT RUN, not armed.
+
+## 40. Re-cloud gap table: R2-R5 fixed, static gap pass (2026-12-05, static + selftest, rc1i built, NOT RUN)
+
+Branch `feature/recloud-1204` after merging `gaps/clouded-1205` (re-cloud §23 and §26 clashed with clouded's §23 Bridgeport and
+§26 per-lot tables: renumbered §36 and §39, every reference moved; old §21.x code comments now say §36.x). Row flag clash:
+clouded's `CL_WBDATA` took 8, so `CL_PAGED` is now 16 and `CL_SAME` 32 (`RecloudCore.kClPaged` 16); rc1-rc1h manifests
+(test-only) with flag 8 would read as world-builder rows. Gap source: gap audit C (branch `gaps/c-audit-1205`, its §38 R1-R6).
+
+| # | Item | Status | Evidence | Fix | Runtime line |
+|---|---|---|---|---|---|
+| R1 | Re-cloud end to end never ran | needs runtime | rc1c-rc1h each failed before the first full out/in | - | `recloud-rc1i-1204` |
+| R2 | Reflection scan over all gameplay types per page-out | **fixed** | `RcBuildStatics` ran `GetTypes`/`GetFields` on every re-cloud | `RecloudCore.FieldScan`: field list once per assembly set, values read at every re-cloud (lazy tunings stay exact); test + mutation 19 + wiring check | `recloud stage=seed` minus `stage=pageset` ms |
+| R3 | Two clouded tasks for one world epoch | **fixed** | `CbTask` read `sCbEpoch` at its first frame: a task queued before two reloads served the new epoch beside that epoch's own task | epoch passed to the `CbTask` constructor, `RecloudCore.TaskRuns(created, now, shutdown)`; test + mutation 17 + wiring | - |
+| R4 | NPC home with no resident instantiated re-clouds | **fixed** | `RecloudDecide` had no `Occupied` fact; residents not in the world never set `SimRefers` | `kOccupied` (`lot.Household != null`) in both `RecloudDecide` arrays, after houseboat; NPC homes never re-cloud until far-Sim; census test loops it at yes/unknown/odd, mutation FAILs | - |
+| R5a | Re-cloud during the pre-save page-in (empty-shell save) | **fixed** | [verified, decompiled `OptionsModel.SaveGame`] `mSaveInProgress` is set inside `SaveGame`, after our `DisposeSaveHook` pre-step; the page-in yields (`Simulator.Sleep(0)`), so the clouded task could run a queued `RcOut` | `sRcSaving` set around the page-in walk; `RcStep` waits (`RecloudCore.StepRuns(job, paused, saving)`), the job stays queued; test + mutation 18 + 2 wiring checks | `recloud save page-in lot=` before `born manifest-written` |
+| R5b | A check finishing in the yield breaks the save walk | **fixed** | `sRcLots[id]` threw for a lot paged in meanwhile; the hook's catch skipped every later lot | `TryGetValue` + skip line, per-lot try/catch, `sCbChecks.Remove(k)` decides who finishes the check (no double `CbFinish`); wiring check | `recloud save skip lot=` (allowed), `recloud save page-in ... threw` (must not print) |
+| R5c | Page files pruned while an older save needs them | **fixed** | `ClPrune` kept the newest 5 manifests whatever they named; `ClPrunePages` then deleted their pages (EA's `.backup` or a copied save loads with the older manifest) | `ClPruneVictim`: a manifest with a `CL_PAGED` row (or unreadable) is never pruned; beyond the newest 5 only page-free ones go; `ClPrunePages` rows grow (no 5-manifest cap); native selftest + manual mutation (FAILs at the first assert). shortcut: paged manifests accumulate per game | `clouded: recloud page pruned` names no page a kept manifest lists |
+| H1 | Holder: lot objects, ponds, placeholders, inventories, slotted, statics, broadcaster params (§36.2) | verified by code + selftest | §36.8-§36.10: page set, `Seed` tokens (D1 ids, D2 static params tokenised), detach/reattach | none | rc1i `recloud: in ... equal` |
+| H2 | Holder: script message scope | verified | §36.8: opened by `AddLotObjectsToScene` in the born page-in path | none | - |
+| H3 | Holder: Sims, roles, situations, services | verified + R4 | `RecloudDecide` never list plus `Occupied` | R4 | - |
+| H4 | Holder: imposter byte `lot+0xBA` | verified | `Imposter(lo, hi, 0)` before `OutBegin`, saved around every save | none | - |
+| S1 | Save/reload: unchanged lot saved as a born row | verified by selftest | `ClSaveRow` (CL_SAME), `RecloudCore.SavePageIn` | none | rc1i reload `recloud reload ... equal` |
+| S2 | Save loaded without the mod | decision D3 (open for Rodney) | the `.sims3` holds the lot as saved; R5a makes that the paged-in content for every changed lot | none | - |
+| P1 | Pause/CAS/build/menus gating | verified | `RcStep` returns while paused; `RcOut` refuses outside live mode and during a save | R5a adds the save page-in | `recloud-poll` answers `(waits: paused)` |
+| C1 | Cost: facts walk per re-cloud (~1-3 s, §25/§29) | inferred, needs runtime | one `RcWalk` per op; pick checks lots in rank order | none here | `recloud stage=` lines (already in the queue's log) |
+| L1 | Page file lifecycle: write, keep, prune, read | verified by selftest | generations immutable, `ClPageKept` + R5c | R5c | as R5c |
+
+Diagnostics added: one line each, `recloud save skip lot=` and `recloud save page-in lot=... threw` (both in the save walk).
+Nothing else needs a new run line: every remaining runtime item already has a stage or result line in `recloud-rc1i-1204`.
+
+### 42.3 D10: re-cloud of NPC homes through the shared de-sim stub (2026-12-05, static, built, not run; merges under §42 of the gap F branch)
+
+Branch `gaps/f2-recloud-desim-1205` (off `feature/recloud-1204`). Design and gap table of the stub: docs/370 §42 on `gaps/f-desim-stub-1205`
+(module `UnloadDesim.cs` / `UnloadDesimCore.cs`, switch `kCloudedDesimStub` / `unloaddesim`, default off; copied here unchanged). R4 (§40, NPC homes never
+re-cloud) is replaced while the switch is on: `RcFacts` sets `DesimClear` only when the household reference walk is complete and
+does not reach the lot; `RecloudDecide` then skips the four NPC-home rules (occupied, Sim on, Sim refers, residential); a non-household
+Sim that is on the lot, lives there or has a queued target on it no longer counts as an open interaction (exit slot / posture container still
+refuse); `RecloudOut` calls `ClearArea(lot, "recloud", false)` (household, selected, unknown-scope and odd Sims refuse) and holds the page-out
+(`desim in flight`) until every touched Sim is destroyed or off the lot. Switch off: R4 unchanged (selftest D10 cases + mutation in
+`tools/selftest/cloudedcensus`). Harness op `recloud-npc` (a loaded NPC home, one with a Sim on it first; retries the in-flight refusal
+up to 60 s). Build `ts3fixes.recloud-rc1j-1204` (`--on kCloudedBorn,kCloudedVacant,kCloudedRecloud,kCloudedDesimStub`), queue
+`recloud-rc1j-1204` (rc1i + read-back, `household-touched` forbidden, soft steps `recloud-npc`, `desimstate`, `desimhome`). NOT ARMED.
+[inferred, docs/51 on the gap F branch] a non-household Sim routing near the lot to a terrain point still refuses (`PendingRoutes`, transient).
+
+## 43. First page-in at Play refused rc=-7 on every vacant lot; a lag now settles uncounted (2026-12-05, static, built, NOT RUN)
+
+Logs: `recloud-rc1i-1204-...-sv-recloud-rc1i-2330-ts3native.log` (re-cloud line) and `clouded-p2-rerun19-1205-...-sv-clouded-p2-2113`
+(born line): game 2, all 14 vacant residential born lots `why=play flow rc=-7` on the first try, each paged in exact on the backoff
+retry 5 s later (`failed 14 forced 14`; `forced` counts Play Flow loads, not retries). The same 14 lots passed first try in
+`clouded-all-gapbc-1205` SV, `clouded-p2-rerun6` and `-rerun16`: a race, on both lines, not a re-cloud regression.
+
+1. **17 marked lots (rc1g: 6) is expected** [verified, log]. rc1g predates the `gaps/clouded-1205` merge (mark: `a Sim is on the
+   lot 37, pinned object 37`); rc1i and the born line's gapbc SV both mark 17 (`vacant-later True`, 14 vacant residential + 3
+   community/park). Nothing wrong with the mark.
+2. **What was on the lots** [verified, log arithmetic]: native `foreign-objects objects=N` = the lot's `arch` count (Stairs, Pool)
+   + 2 (+3 on two lots), identical in rc1i and rerun19: EA's `EnsureLotObjects` placeholders (§13.2) beside the architecture
+   objects (§31). No `kept ... hidden=` line on the retry, so script and native agreed 5 s later: nothing foreign stayed.
+3. **Why the first try refused** [inferred, two known lags]: `CbClearEnsure` returns -7 when (a) the first try sees a different
+   count than the native list (`KeepBeside` exact; §17/§22: script init pending, `rerun9 game 2`), or (b) the destroyed
+   placeholders are still on the native list (§30: a destroy leaves the lot list passes later). Either way the old code counted a
+   failure and backed off 5 s. Which of the two fired is not in the log (counter 1961 is not reported); the new `settled` line names it.
+4. **Fix (`ts3fixes.recloud-rc1k-1204`; managed only, native unchanged)**: `CbClearEnsure(id, out lag)` reports `view` (a) or
+   `destroy` (b); `CbPageIn` then retries on the next frame without a failure, backoff or `pagein ... rc=` line
+   (`CloudedCore.SettleWait`, cap `kSettleMaxTries` 60 tries), and logs `cloudedborn: settled lot=.. tries=N lag=view|destroy`
+   when the lot comes in. A real refusal (object in use, household, a retry that still sees a foreign object) and the cap fall
+   to the old counted path: the backoff retry stays the ceiling and now logs `cloudedborn: pagein-forced-retry lot=.. failed=N`.
+   Household lots are never born and `CbClearEnsure` still refuses them first (unchanged). Stone lots with native-only objects
+   (§22, §33) wait the 60 uncounted tries, then take the counted retry as before.
+5. **Tests**: cloudedcensus +7 `SettleWait` / `LagName` cases, a source check (the settle sits before the counted failure, both
+   lag sites wired, the forced-retry line exists) and a mutation (no cap) that FAILs. Queue `recloud-rc1k-1204` = rc1j repinned to
+   rc1k plus a gate: `why=play flow rc=-` and `pagein-forced-retry .* why=play flow` must not appear. The fix is its own commit
+   for a cherry-pick into `gaps/e-classifier-1205` (born line has the same race, rerun19). NOT RUN.

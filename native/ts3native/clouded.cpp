@@ -29,6 +29,10 @@
 // A page-in is synchronous inside one script call on the sim thread, so no save can start while one is in flight (P3's
 // multi-tick loader needs the save gate; docs/handoff/clouded-p3-1204.md).
 //
+// Re-cloud (docs/370 §36, RC1b): OutBegin / OutWrite / OutAbort write a loaded lot's object layer with EA's per-lot save into
+// <guid dir>\page.<id>.<gen>.pkg + .hdr and add a CL_PAGED row; its page-in reads the page file. Called only by ts3fixes'
+// re-cloud switch (default off) while Born=1; ts3fixes owns every never-re-cloud rule (household, active, referred lots).
+//
 // Household: the active lot is refused here; household home / property / near / referred / unknown-scope lots are paged in
 // at once by ts3fixes (CloudedCore.Decide on live facts). [Experimental] HouseholdToo has no effect.
 
@@ -43,6 +47,12 @@ static const DWORD CL_NEW = 0x004E4170, CL_PKG_CTOR = 0x004A8F70, CL_CTX_CTOR = 
 static const DWORD CL_SET_INIT = 0x00936EB0, CL_SET_FILL = 0x009375A0, CL_SET_DTOR = 0x00936CE0, CL_RD_CTOR = 0x007D3C30, CL_RD_DTOR = 0x007D3C60;
 static const DWORD CL_TAB_CTOR = 0x007D69B0, CL_TAB_DTOR = 0x007D6660, CL_TAB_LOAD = 0x007D71C0, CL_NAMES = 0x00C71740, CL_SCENE = 0x00AC1130;
 static const DWORD CL_TABLE_GROUP = 0x00F0B54D;
+// re-cloud page-out (Atlas P1 OutBegin / OutWrite, docs/370 §36), Steam 1.67, re-read with capstone 2026-12-04: tagged new (cdecl,
+// size/name/flags used), writer ctor / init / dtor (vtable 0x0101A218, ret 0), set mode (writes set+0x19, ret 4), script save begin
+// (sets ctx+0x41, ret 0), lot vtable +0x28 = 0xC6F520 (ret 0xC), table save (ret 0x14), script save end 0x94F3D0 (ctx vtable +0x1C
+// 0x94F640 calls it for a per-lot save: clears ctx+0x41 and writes the script stream into the stream context, ret 4)
+static const DWORD CL_NEW_TAGGED = 0x004E41F0, CL_WR_CTOR = 0x007D3F70, CL_WR_INIT = 0x007D4420, CL_WR_DTOR = 0x007D3EC0, CL_SET_MODE = 0x00936DB0;
+static const DWORD CL_SCRIPT_SAVE = 0x0094ED90, CL_SCRIPT_END = 0x0094F3D0, CL_LOT_SAVE = 0x00C6F520, CL_TAB_SAVE = 0x007D6710;
 #define CL_RD(a) (*(volatile DWORD*)(uintptr_t)(a))
 #define CL_RB(a) (*(volatile u8*)(uintptr_t)(a))
 #define CL_VT(o, off) CL_RD(CL_RD(o) + (off))
@@ -57,17 +67,21 @@ typedef void* ClP;
 static const int CL_VERSION = 1, CL_MAX = 512, CL_KEEP = 5;
 // Skip-list row layout: ONE table, docs/370 §55 (managed twin: CloudedCore kFlag* / kExt*). Two 32-bit words per row.
 // flags: 0 FOREIGN, 1 VACANT, 2 REFILL, 3 WBDATA (native), 4 KEEPS, 5 PROXY, 6-22 reader-proxy record (reserved until the
-//        reader-proxy merge: kinds 6-8, window start 9-15, window end 16-22), 23 spare, 24-31 stored venue type (§47 B3)
+//        reader-proxy merge: kinds 6-8, window start 9-15, window end 16-22), 23 PAGED (re-cloud page row, §36/§58), 24-31 stored venue type (§47 B3)
 // ext:   0-3 houseboat unit (§44, 1..15, a unit past 15 stays loaded), 4-7 lever 3c (Cwt 4, Pick 5, NotEmpty 6, CeSpawner 7),
 //        8-31 lever 3c pick cost (§47). Every ext bit is ts3fixes' own, stored as given.
 static const DWORD CL_KEEPS = 0x10, CL_PROXY = 0x20;  // §55 reserved for the reader-proxy merge (§46 keeps, §52 proxy)
 static const DWORD CL_PROXY_KINDS = 0x000001C0u, CL_PROXY_WSTART = 0x0000FE00u, CL_PROXY_WEND = 0x007F0000u;  // §55 reserved
-static const DWORD CL_SPARE = 0x00800000u, CL_VTYPE = 0xFF000000u;  // §55; CL_VTYPE: docs/370 §47 B3 stored venue type (managed reads it back)
+static const DWORD CL_PAGED = 0x00800000u, CL_VTYPE = 0xFF000000u;  // §55; CL_VTYPE: docs/370 §47 B3 stored venue type (managed reads it back)
 static const DWORD CL_EXT_UNIT = 0x0000000Fu, CL_EXT_CWT = 0x10, CL_EXT_PICK = 0x20, CL_EXT_NOTEMPTY = 0x40, CL_EXT_CESPAWNER = 0x80,
                    CL_EXT_COST = 0xFFFFFF00u;  // §55 ext word: §44 unit, §47 lever 3c
 static const DWORD CL_FOREIGN = 1, CL_VACANT = 2, CL_REFILL = 4, CL_WBDATA = 8;  // row flags: objects of another source; vacant home; refill from the current file; the mark load ran EA's world-builder step with data (docs/370 §27: page-in replays it)
 static const DWORD CL_NATIVE_ONLY = CL_FOREIGN | CL_REFILL;  // set by native only; every other bit is ts3fixes' own row data, stored as given (docs/370 §47: descendant pick record, cause-effect spawner)
-struct ClLot { ClU64 id; DWORD count, census, worth, flags, defer, ext; };  // ext: §55 second row word (6th column); defer: CL_DEF_* bits, this session only (never in a file)
+// CL_PAGED (bit 23): re-clouded (docs/370 §21): the source is the page file <guid dir>page.<id>.<gen>.pkg, not the world file;
+// a paged row has a 7th column, its page generation. CL_SAME lives in `defer` (in memory only, never written): a paged lot
+// unchanged since the world file (saved as a born row).
+static const DWORD CL_SAME = 0x200;
+struct ClLot { ClU64 id; DWORD count, census, worth, flags, defer, ext, gen; };  // ext: §55 second row word (6th column); defer: CL_DEF_* bits + CL_SAME, this session only (never in a file); gen: 7th column, CL_PAGED rows only
 
 // ts3native_clouded (docs/370 §3): Atlas reads it with GetProcAddress; Abi 1. Counters are this block's own (no
 // ts3native_counters slot). RegisterPageSource / RegisterPolicy keep the caller's pointer for Abi 1 (no call site yet).
@@ -140,9 +154,9 @@ static int ClParseList(const char* p, size_t n, ClLot* out, int cap) {
         i++;
         line[j] = 0;
         ClU64 id = 0;
-        unsigned long c = 0, h = 0, w = 0, f = 0, x = 0;
-        if (line[0] == '#' || sscanf_s(line, "%I64x %lu %lx %lu %lu %lu", &id, &c, &h, &w, &f, &x) < 1 || !id) continue;
-        out[k].id = id, out[k].count = c, out[k].census = h, out[k].worth = w, out[k].flags = f, out[k].defer = 0, out[k].ext = x;
+        unsigned long c = 0, h = 0, w = 0, f = 0, x = 0, g = 0;
+        if (line[0] == '#' || sscanf_s(line, "%I64x %lu %lx %lu %lu %lu %lx", &id, &c, &h, &w, &f, &x, &g) < 1 || !id) continue;
+        out[k].id = id, out[k].count = c, out[k].census = h, out[k].worth = w, out[k].flags = f, out[k].defer = 0, out[k].ext = x, out[k].gen = (f & CL_PAGED) ? g : 0;
         k++;
     }
     return k;
@@ -167,7 +181,9 @@ static int ClFormat(char* out, size_t cap, ClU64 guid, ClU64 ticks, ClU64 size, 
     if (!WideCharToMultiByte(CP_UTF8, 0, src, -1, path, sizeof path, NULL, NULL)) return -1;
     int k = _snprintf_s(out, cap, _TRUNCATE, "clouded-born 1 guid=%016I64x ticks=%016I64x size=%I64u time=%016I64x src=%s\n", guid, ticks, size, time, path);
     for (int i = 0; i < n && k > 0 && (size_t)k < cap; i++) {
-        const int m = _snprintf_s(out + k, cap - k, _TRUNCATE, "%016I64x %lu %08lx %lu %lu %lu\n", lots[i].id, lots[i].count, lots[i].census, lots[i].worth, lots[i].flags, lots[i].ext);
+        const ClLot& r = lots[i];  // the generation column only on paged rows: a born row stays 6 columns (§55)
+        const int m = (r.flags & CL_PAGED) ? _snprintf_s(out + k, cap - k, _TRUNCATE, "%016I64x %lu %08lx %lu %lu %lu %08lx\n", r.id, r.count, r.census, r.worth, r.flags, r.ext, r.gen)
+                                           : _snprintf_s(out + k, cap - k, _TRUNCATE, "%016I64x %lu %08lx %lu %lu %lu\n", r.id, r.count, r.census, r.worth, r.flags, r.ext);
         k = m < 0 ? -1 : k + m;
     }
     return k > 0 && (size_t)k < cap ? k : -1;
@@ -184,6 +200,110 @@ static int ClParse(const char* p, size_t n, ClU64* guid, ClU64* ticks, ClU64* si
     if (sscanf_s(head, "clouded-born 1 guid=%I64x ticks=%I64x size=%I64u time=%I64x src=%n", guid, ticks, size, time, &at) != 4 || !at) return -1;
     if (!MultiByteToWideChar(CP_UTF8, 0, head + at, -1, src, MAX_PATH) || !src[0]) return -1;
     return ClParseList(e + 1, n - hl - 1, lots, cap);
+}
+// ---- re-cloud page files (docs/370 §36): <guid dir>\page.<lot id 16 hex>.<generation 8 hex>.pkg, immutable, beside the manifests
+// of the same game guid, so save-as / rename keep them (manifests are keyed by guid + clock ticks, never by the save name)
+static bool ClPageNameParse(const wchar_t* name, ClU64* id, DWORD* gen) {
+    unsigned long g = 0;
+    if (wcslen(name) != 34 || _wcsnicmp(name, L"page.", 5) || name[21] != L'.' || _wcsicmp(name + 30, L".pkg")) return false;
+    if (swscanf_s(name + 5, L"%16I64x", id) != 1 || swscanf_s(name + 22, L"%8lx", &g) != 1 || !g) return false;
+    *gen = g;
+    return true;
+}
+// a page file stays while a kept manifest or the live set names it (same lot, CL_PAGED, same generation)
+static bool ClPageKept(ClU64 id, DWORD gen, const ClLot* rows, int n) {
+    for (int i = 0; i < n; i++)
+        if (rows[i].id == id && (rows[i].flags & CL_PAGED) && rows[i].gen == gen) return true;
+    return false;
+}
+// a changed world file refills born rows only: a paged row's source is its page file (the lot's state at re-cloud time)
+static DWORD ClPlanFlags(DWORD flags, int plan) { return plan == 1 && !(flags & CL_PAGED) ? flags | CL_REFILL : flags; }
+static void ClPageName(wchar_t* out, size_t cap, ClU64 id, DWORD gen) { _snwprintf_s(out, cap, _TRUNCATE, L"page.%016I64x.%08lx.pkg", id, gen); }
+// pages are immutable: a re-cloud takes the highest generation of the lot's page files + 1 (never a gap: an old manifest may name it); 0 = none left
+static DWORD ClNextGen(ClU64 id, const wchar_t* const* names, int n) {
+    DWORD best = 0;
+    for (int i = 0; i < n; i++) {
+        ClU64 pid = 0;
+        DWORD g = 0;
+        if (ClPageNameParse(names[i], &pid, &g) && pid == id && g > best) best = g;
+    }
+    return best == 0xFFFFFFFFu ? 0 : best + 1;
+}
+// the row a save writes: a paged lot unchanged since the world file (CL_SAME) is a plain born row (refilled from the world file,
+// its page pruned); CL_SAME itself is never written
+static void ClSaveRow(ClLot* r) {
+    if ((r->flags & CL_PAGED) && (r->defer & CL_SAME)) r->flags &= ~CL_PAGED, r->gen = 0;
+    r->defer &= ~CL_SAME;
+}
+// page sidecar <page>.hdr: Atlas PageHeader v1 (pagecore.h), 64 bytes, written last (a page without a valid header does not exist)
+#pragma pack(push, 1)
+struct ClPageHdr {
+    DWORD magic;  // 'ATLP'
+    WORD version, size;
+    ClU64 lotId;
+    DWORD generation, worldHash;
+    ClU64 gameGuid, simTicks;
+    DWORD linkStamp, pkgLength, pkgCrc, objectCount, censusHash;
+    DWORD headerCrc;  // CRC-32 of the 60 bytes before it
+};
+#pragma pack(pop)
+static_assert(sizeof(ClPageHdr) == 64, "ClPageHdr is the Atlas 64-byte PageHeader");
+static const DWORD CL_HDR_MAGIC = 0x504C5441, CL_T_OBJECTS = 0x4D1A5589, CL_T_SCRIPT = 0x06B981ED;
+static DWORD ClCrc32(const u8* p, size_t n) {
+    DWORD c = 0xFFFFFFFF;
+    for (size_t i = 0; i < n; i++) {
+        c ^= p[i];
+        for (int k = 0; k < 8; k++) c = (c >> 1) ^ (0xEDB88320 & (0 - (c & 1)));
+    }
+    return ~c;
+}
+static DWORD ClFnv(const char* s) {
+    DWORD h = 2166136261u;
+    for (; *s; s++) h = (h ^ (u8)*s) * 16777619u;
+    return h;
+}
+static void ClHdrSeal(ClPageHdr* h) { h->magic = CL_HDR_MAGIC, h->version = 1, h->size = sizeof *h, h->headerCrc = ClCrc32((const u8*)h, 60); }
+// NULL = the page and its header belong together and to this lot, generation, game and world
+static const char* ClPageCheck(const u8* hb, DWORD hn, const u8* p, DWORD pn, ClU64 id, DWORD gen, ClU64 guid, DWORD world, DWORD stamp) {
+    const ClPageHdr* h = (const ClPageHdr*)hb;
+    if (!hb || hn != sizeof *h) return "header missing or not 64 bytes";
+    if (h->magic != CL_HDR_MAGIC || h->version != 1 || h->size != sizeof *h) return "header magic or version";
+    if (h->headerCrc != ClCrc32(hb, 60)) return "header crc";
+    if (h->linkStamp != stamp) return "written by another game build";
+    if (h->lotId != id || h->generation != gen) return "header of another lot or generation";
+    if (h->gameGuid != guid || h->worldHash != world) return "header of another game or world";
+    if (!p || pn != h->pkgLength || ClCrc32(p, pn) != h->pkgCrc) return "page missing, or its length or crc differ";
+    return NULL;
+}
+// DBPF 2.0 index walk (Atlas pagecore.h Dbpf): resource count, -1 when not a complete package; *size = stored size of (type, inst)
+static int ClDbpf(const u8* p, size_t n, DWORD type, ClU64 inst, DWORD* size) {
+    *size = 0;
+    if (n < 96 || memcmp(p, "DBPF", 4) || *(const DWORD*)(p + 4) != 2) return -1;
+    const DWORD count = *(const DWORD*)(p + 36), isize = *(const DWORD*)(p + 44), ioff = *(const DWORD*)(p + 64);
+    if (!count) return 0;
+    if (ioff < 96 || isize < 4 || (ClU64)ioff + isize > n) return -1;
+    const DWORD *q = (const DWORD*)(p + ioff), *end = (const DWORD*)(p + ioff + (isize & ~3u));
+    DWORD flags = *q++, k[4] = {0, 0, 0, 0};
+    for (int i = 0; i < 4; i++)
+        if (flags & (1u << i)) {
+            if (q >= end) return -1;
+            k[i] = *q++;
+        }
+    for (DWORD e = 0; e < count; e++) {
+        DWORD f[4];
+        for (int i = 0; i < 4; i++)
+            if (flags & (1u << i)) f[i] = k[i];
+            else {
+                if (q >= end) return -1;
+                f[i] = *q++;
+            }
+        if (q + 4 > end) return -1;
+        const DWORD off = q[0], fsz = q[1] & 0x7FFFFFFF;
+        q += 4;
+        if ((ClU64)off + fsz > n) return -1;
+        if (f[0] == type && ((ClU64)f[2] << 32 | f[3]) == inst) *size = fsz;
+    }
+    return (int)count;
 }
 // clock ticks from "born.<16 hex>.txt"
 static bool ClNameTicks(const wchar_t* name, ClU64* t) {
@@ -305,24 +425,112 @@ static bool ClLedger(bool add) {  // lw\clouded\ledger.txt "<world key> <guid>":
     free(p);
     return has;
 }
-static void ClPrune(const wchar_t* dir) {  // keep the newest CL_KEEP manifests (by clock ticks in the name)
-    wchar_t pat[MAX_PATH];
-    _snwprintf_s(pat, MAX_PATH, _TRUNCATE, L"%s\\born.*.txt", dir);
-    for (;;) {
-        WIN32_FIND_DATAW d;
-        HANDLE f = FindFirstFileW(pat, &d);
-        if (f == INVALID_HANDLE_VALUE) return;
-        int n = 0;
-        ClU64 oldest = ~0ull, t = 0;
-        do
-            if (ClNameTicks(d.cFileName, &t)) n++, oldest = t < oldest ? t : oldest;
-        while (FindNextFileW(f, &d));
-        FindClose(f);
-        if (n <= CL_KEEP) return;
-        wchar_t p[MAX_PATH];
-        _snwprintf_s(p, MAX_PATH, _TRUNCATE, L"%s\\born.%016I64x.txt", dir, oldest);
-        if (!DeleteFileW(p)) return;
+// R5 (docs/370 §40): page files are save data. A manifest with a CL_PAGED row is what an older save (EA's .backup, a copied
+// save) loads its re-clouded lots with, so it is never pruned; beyond the newest CL_KEEP only manifests without pages go.
+// shortcut: paged manifests (a few KB each, plus their pages) accumulate per game; prune by the saves on disk if that grows.
+static bool ClHasPaged(const ClLot* rows, int n) {
+    for (int i = 0; i < n; i++)
+        if (rows[i].flags & CL_PAGED) return true;
+    return false;
+}
+// the manifest to delete: the oldest one without pages that has at least `keep` newer manifests; false = none
+static bool ClPruneVictim(const ClU64* t, const bool* paged, int n, int keep, ClU64* victim) {
+    bool found = false;
+    for (int i = 0; i < n; i++) {
+        if (paged[i]) continue;
+        int newer = 0;
+        for (int j = 0; j < n; j++) newer += t[j] > t[i];
+        if (newer >= keep && (!found || t[i] < *victim)) *victim = t[i], found = true;
     }
+    return found;
+}
+static void ClPrune(const wchar_t* dir) {  // keep the newest CL_KEEP manifests (by clock ticks in the name) and every paged one
+    static const int cap = 2048;
+    static ClU64 t[cap];
+    static bool pg[cap];
+    static ClLot rows[CL_MAX];
+    static wchar_t src[MAX_PATH];
+    wchar_t pat[MAX_PATH], f[MAX_PATH];
+    _snwprintf_s(pat, MAX_PATH, _TRUNCATE, L"%s\\born.*.txt", dir);
+    WIN32_FIND_DATAW d;
+    HANDLE h = FindFirstFileW(pat, &d);
+    if (h == INVALID_HANDLE_VALUE) return;
+    int n = 0;
+    do {
+        ClU64 tk = 0, gid, tt, sz, tm;
+        if (!ClNameTicks(d.cFileName, &tk)) continue;
+        if (n == cap) {  // more than the arrays hold: prune nothing (fails safe)
+            FindClose(h);
+            return;
+        }
+        _snwprintf_s(f, MAX_PATH, _TRUNCATE, L"%s\\%s", dir, d.cFileName);
+        DWORD len = 0;
+        u8* p = ClReadAll(f, &len);
+        const int k = p ? ClParse((const char*)p, len, &gid, &tt, &sz, &tm, src, rows, CL_MAX) : -1;
+        free(p);
+        t[n] = tk, pg[n] = k < 0 || ClHasPaged(rows, k), n++;  // unreadable counts as paged: kept
+    } while (FindNextFileW(h, &d));
+    FindClose(h);
+    ClU64 v = 0;
+    while (ClPruneVictim(t, pg, n, CL_KEEP, &v)) {
+        _snwprintf_s(f, MAX_PATH, _TRUNCATE, L"%s\\born.%016I64x.txt", dir, v);
+        if (!DeleteFileW(f)) return;
+        for (int i = 0; i < n; i++)
+            if (t[i] == v) t[i] = t[n - 1], pg[i] = pg[n - 1], n--, i = n;
+    }
+}
+
+// re-cloud page files no kept manifest and no live row names are deleted (after ClPrune; a page of the live set stays even when
+// no save has listed it yet). A manifest that cannot be read keeps every page (fails safe: nothing a save may need is deleted).
+static void ClPrunePages(const wchar_t* dir) {
+    int cap = CL_MAX * (CL_KEEP + 1), n = 0;  // grows: paged manifests are never pruned (R5), so there can be more than CL_KEEP
+    ClLot* rows = (ClLot*)malloc(cap * sizeof(ClLot));
+    if (!rows) return;
+    for (int i = 0; i < g_clSetN; i++) rows[n++] = g_clSet[i];
+    wchar_t pat[MAX_PATH], f[MAX_PATH];
+    WIN32_FIND_DATAW d;
+    _snwprintf_s(pat, MAX_PATH, _TRUNCATE, L"%s\\born.*.txt", dir);
+    HANDLE h = FindFirstFileW(pat, &d);
+    if (h != INVALID_HANDLE_VALUE) {
+        do {
+            ClU64 t = 0, gid, tk, sz, tm;
+            if (!ClNameTicks(d.cFileName, &t)) continue;
+            _snwprintf_s(f, MAX_PATH, _TRUNCATE, L"%s\\%s", dir, d.cFileName);
+            DWORD len = 0;
+            u8* p = ClReadAll(f, &len);
+            static wchar_t src[MAX_PATH];
+            if (n + CL_MAX > cap) {
+                ClLot* q = (ClLot*)realloc(rows, (cap *= 2) * sizeof(ClLot));
+                if (!q) free(p), p = NULL;
+                else rows = q;
+            }
+            const int k = p ? ClParse((const char*)p, len, &gid, &tk, &sz, &tm, src, rows + n, CL_MAX) : -1;
+            free(p);
+            if (k < 0) {
+                FindClose(h);
+                free(rows);
+                return;
+            }
+            n += k;
+        } while (FindNextFileW(h, &d));
+        FindClose(h);
+    }
+    _snwprintf_s(pat, MAX_PATH, _TRUNCATE, L"%s\\page.*.pkg", dir);
+    h = FindFirstFileW(pat, &d);
+    if (h == INVALID_HANDLE_VALUE) {
+        free(rows);
+        return;
+    }
+    do {
+        ClU64 id = 0;
+        DWORD gen = 0;
+        if (!ClPageNameParse(d.cFileName, &id, &gen) || ClPageKept(id, gen, rows, n)) continue;
+        _snwprintf_s(f, MAX_PATH, _TRUNCATE, L"%s\\%s", dir, d.cFileName);
+        if (DeleteFileW(f)) Log("clouded: recloud page pruned %S", ClRel(f));
+        wcscat_s(f, L".hdr"), DeleteFileW(f);
+    } while (FindNextFileW(h, &d));
+    FindClose(h);
+    free(rows);
 }
 
 // ---- lots ----
@@ -355,6 +563,8 @@ static DWORD ClFindLot(ClU64 id) {
     const DWORD wm = ClWorld();
     return wm && Readable((const void*)(uintptr_t)wm, 0xB4) ? ClFindIn(CL_RD(wm + 0x9C), CL_RD(wm + 0xA0), id) : 0;
 }
+static DWORD g_clMemoLot;  // LotCount -> LotObject memo (ClIcLotCount)
+static ClU64 g_clMemoId;
 static int ClLotObjects(DWORD lot) {  // lot object vector +0x14 / +0x18; -1 unreadable
     const DWORD b = CL_RD(lot + 0x14), e = CL_RD(lot + 0x18);
     if (!b) return 0;
@@ -577,21 +787,23 @@ static void ClQuiet(DWORD fn, void* self) {
         Log("clouded: fault in teardown (0x%08X)", fn);
     }
 }
-static DWORD ClOpen(const wchar_t* path) {  // EA DBPF package, read-only (Atlas OpenPackage)
-    const DWORD mem = ((DWORD(__cdecl*)(DWORD))(uintptr_t)CL_NEW)(0x398);
+static DWORD ClOpen(const wchar_t* path, bool write = false) {  // EA DBPF package, read-only or a new file (Atlas OpenPackage)
+    const DWORD mem = write ? ((DWORD(__cdecl*)(DWORD, const char*, DWORD, DWORD, DWORD, DWORD))(uintptr_t)CL_NEW_TAGGED)(0x398, "Clouded/Page", 0, 0, 0, 0)
+                            : ((DWORD(__cdecl*)(DWORD))(uintptr_t)CL_NEW)(0x398);
     if (!mem) return 0;
-    const DWORD pkg = CL_T2(CL_PKG_CTOR, mem, 0, 0);
+    const DWORD pkg = CL_T2(CL_PKG_CTOR, mem, write ? path : 0, 0);
     if (!pkg || CL_RD(pkg) != CL_PKG_VT) return 0;
     CL_T0(CL_RD(CL_RD(pkg + 4)), pkg + 4);  // AddRef
-    const bool ok = (CL_T1(CL_VT(pkg, 0x2C), pkg, path) & 0xFF) && (CL_T0(CL_VT(pkg, 0x04), pkg) & 0xFF) && (CL_T3(CL_VT(pkg, 0x18), pkg, 1, 6, 0) & 0xFF);
+    const bool ok = (write || (CL_T1(CL_VT(pkg, 0x2C), pkg, path) & 0xFF)) && (CL_T0(CL_VT(pkg, 0x04), pkg) & 0xFF) && (CL_T3(CL_VT(pkg, 0x18), pkg, write ? 2 : 1, 6, 0) & 0xFF);
     if (!ok) {
         CL_T0(CL_VT(pkg, 0x08), pkg), CL_T0(CL_RD(CL_RD(pkg + 4) + 4), pkg + 4);
         return 0;
     }
     return pkg;
 }
-static void ClClose(DWORD pkg) {
+static void ClClose(DWORD pkg, bool commit = false) {
     __try {
+        if (commit) CL_T0(CL_VT(pkg, 0x1C), pkg);
         CL_T0(CL_VT(pkg, 0x08), pkg);
         CL_T0(CL_RD(CL_RD(pkg + 4) + 4), pkg + 4);  // Release
     } __except (ClOurFault(GetExceptionInformation()) ? EXCEPTION_EXECUTE_HANDLER : EXCEPTION_CONTINUE_SEARCH) {
@@ -603,7 +815,32 @@ static void ClClose(DWORD pkg) {
 static ClU64 g_clPreId;
 static DWORD g_clPreN;
 static bool ClBeforeOk(int before, DWORD allowed) { return before == 0 || (before > 0 && (DWORD)before == allowed); }
-// 0 = the lot holds the source's objects; -1..-8 refused (nothing loaded); -20 / -21 the load ran and did not give them
+static LONG g_clPagesW, g_clPagesR;  // re-cloud page files written / read (log only)
+static DWORD ClStamp() {  // TS3W.exe link stamp: a page is read only by the build that wrote it
+    const u8* img = (const u8*)GetModuleHandleW(NULL);
+    return *(const DWORD*)(img + *(const LONG*)(img + 0x3C) + 8);
+}
+static DWORD ClWorldHash() {
+    char wk[128];
+    ClKey(g_clWorld, wk, sizeof wk);
+    return ClFnv(wk);
+}
+// the page file of a paged row, checked against its header (CRC, length, lot, generation, game, world, build); NULL = good
+static const char* ClPageFile(ClU64 id, DWORD gen, wchar_t* page) {
+    wchar_t dir[MAX_PATH], name[40], hdr[MAX_PATH];
+    if (!ClDir(dir)) return "no game folder (guid or world unknown)";
+    ClPageName(name, 40, id, gen);
+    _snwprintf_s(page, MAX_PATH, _TRUNCATE, L"%s\\%s", dir, name), _snwprintf_s(hdr, MAX_PATH, _TRUNCATE, L"%s.hdr", page);
+    DWORD hn = 0, pn = 0;
+    u8* h = ClReadAll(hdr, &hn);
+    u8* p = h ? ClReadAll(page, &pn) : NULL;
+    const char* why = ClPageCheck(h, hn, p, pn, id, gen, g_clGuid, ClWorldHash(), ClStamp());
+    free(h), free(p);
+    return why;
+}
+// 0 = the lot holds the source's objects; -1..-8 refused (nothing loaded); -20 / -21 the load ran and did not give them.
+// The source: the world file of the set, or for a CL_PAGED row its page file (docs/370 §36), checked by its header instead of
+// the world file's size and time.
 static int ClPageInImpl(ClU64 id) {
     const DWORD pre = g_clPreId == id ? g_clPreN : 0;  // one page-in only
     g_clPreId = 0, g_clPreN = 0;
@@ -613,20 +850,30 @@ static int ClPageInImpl(ClU64 id) {
     const DWORD wm = ClWorld();
     if (!wm || !Readable((const void*)(uintptr_t)wm, 0xB4) || !CL_RB(wm + 0x41)) return -3;
     if (CL_RB(wm + 0x45)) return -3;  // a save is being written
-    const bool refill = (g_clSet[k].flags & CL_REFILL) != 0;
-    ClU64 size = 0, time = 0;
-    if (!g_clSrc[0] || !ClStat(g_clSrc, &size, &time) || (!refill && (size != g_clSrcSize || time != g_clSrcTime))) return -4;
-    HANDLE fh = CreateFileW(g_clSrc, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, 0, NULL);  // a sharing violation is ours to name
-    if (fh == INVALID_HANDLE_VALUE) {
-        Log("clouded: born source-open lot=0x%016I64X error %lu %S", id, GetLastError(), ClRel(g_clSrc));
-        return -4;
+    const bool refill = (g_clSet[k].flags & CL_REFILL) != 0, paged = (g_clSet[k].flags & CL_PAGED) != 0;
+    wchar_t page[MAX_PATH];
+    if (paged) {
+        const char* bad = ClPageFile(id, g_clSet[k].gen, page);
+        if (bad) {
+            Log("clouded: recloud page-refused lot=0x%016I64X gen=%lu: %s", id, g_clSet[k].gen, bad);
+            return -4;
+        }
+    } else {
+        ClU64 size = 0, time = 0;
+        if (!g_clSrc[0] || !ClStat(g_clSrc, &size, &time) || (!refill && (size != g_clSrcSize || time != g_clSrcTime))) return -4;
+        HANDLE fh = CreateFileW(g_clSrc, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, 0, NULL);  // a sharing violation is ours to name
+        if (fh == INVALID_HANDLE_VALUE) {
+            Log("clouded: born source-open lot=0x%016I64X error %lu %S", id, GetLastError(), ClRel(g_clSrc));
+            return -4;
+        }
+        CloseHandle(fh);
     }
-    CloseHandle(fh);
     const DWORD lot = ClFindLot(id);
     if (!lot || !CL_RD(lot + 0x2D0)) return -5;
     const int before = ClLotObjects(lot);
     if (!ClBeforeOk(before, pre)) return -7;  // objects of another source on the lot: stays born, flagged foreign
-    const DWORD pkg = ClOpen(g_clSrc);
+    const DWORD pkg = ClOpen(paged ? page : g_clSrc);
+    if (pkg && paged) InterlockedIncrement(&g_clPagesR);
     if (!pkg) return -6;
     g_clReq = id;
     CRITICAL_SECTION* cs = (CRITICAL_SECTION*)(uintptr_t)(lot + 0xD0);
@@ -660,7 +907,8 @@ static int ClPageInImpl(ClU64 id) {
         ClClose(pkg);
     }
     const int after = ClLotObjects(lot);
-    if (g_clVerbose || err) Log("clouded: in lot=0x%016I64X io %d load 0x%X ctx %d objects %d (vanilla %lu%s)", id, err, r & 0xFF, ctxOk, after, g_clSet[k].count, refill ? ", refill" : "");
+    if (g_clVerbose || err || paged) Log("clouded: in lot=0x%016I64X io %d load 0x%X ctx %d objects %d (vanilla %lu%s)%s", id, err, r & 0xFF, ctxOk, after, g_clSet[k].count, refill ? ", refill" : "", paged ? " from its page" : "");
+    if (paged) Log("clouded: recloud page-read lot=0x%016I64X gen=%lu page files read %ld written %ld", id, g_clSet[k].gen, (long)g_clPagesR, (long)g_clPagesW);
     if (err) return err;
     if (!(r & 1) || !ctxOk) return -20;
     return refill || after == (int)g_clSet[k].count ? 0 : -21;
@@ -708,6 +956,190 @@ static int __cdecl ClExportPageIn(DWORD lo, DWORD hi) {  // Atlas / any caller: 
     CL_GUARDED(ClDoneImpl(id, ClPageInImpl(id), 1) >= 0 ? 0 : -1)
 }
 
+// ---- re-cloud page-out (Atlas P1 OutBegin / OutWrite, docs/370 §36) ----
+// Call order (one script call, sim thread): OutBegin -> managed Seed on LoadSaveManager.mObjectGroupWriter -> OutWrite, or
+// OutAbort on any managed failure. Between them EA's script save cycle is open: ClSavePre and ClQuitImpl abort it if still open.
+static struct {
+    __declspec(align(16)) u8 ctx[0x40];
+    __declspec(align(16)) u8 set[0x80];
+    __declspec(align(16)) u8 wr[0x200];
+    __declspec(align(16)) u8 table_[0x100];  // EA sizes: 0x18, 0x40, 0xAC (writer), 0x84
+    wchar_t page[MAX_PATH], temp[MAX_PATH];
+    ClU64 id;
+    DWORD lot, pkg, script, gen;
+    int stage;  // 0 idle, 1 begun (script save cycle open)
+    BOOL table;
+    DWORD pad[4];  // size 0x800: no tail padding (C4324 is an error under /WX)
+} g_clOut;
+static DWORD ClNextGenIn(const wchar_t* dir, ClU64 id) {
+    static wchar_t names[512][40];
+    static const wchar_t* ptrs[512];
+    wchar_t pat[MAX_PATH];
+    _snwprintf_s(pat, MAX_PATH, _TRUNCATE, L"%s\\page.%016I64x.*.pkg", dir, id);
+    int n = 0;
+    WIN32_FIND_DATAW d;
+    HANDLE h = FindFirstFileW(pat, &d);
+    if (h != INVALID_HANDLE_VALUE) {
+        do {
+            if (n >= 512) return FindClose(h), 0;  // more pages of one lot than any kept manifest set can name: refused
+            wcsncpy_s(names[n], d.cFileName, _TRUNCATE), ptrs[n] = names[n], n++;
+        } while (FindNextFileW(h, &d));
+        FindClose(h);
+    }
+    return ClNextGen(id, ptrs, n);
+}
+// ends the cycle if still open, destroys the writer set, closes the package (committed when `commit`); stage back to 0
+static void ClOutTear(bool commit) {
+    if (g_clOut.script && CL_RB(g_clOut.script + 0x41)) {
+        __try {
+            CL_T1(CL_SCRIPT_END, g_clOut.script, g_clOut.ctx);
+        } __except (ClOurFault(GetExceptionInformation()) ? EXCEPTION_EXECUTE_HANDLER : EXCEPTION_CONTINUE_SEARCH) {
+            Log("clouded: fault in teardown (script save end)");
+        }
+    }
+    if (g_clOut.table) ClQuiet(CL_TAB_DTOR, g_clOut.table_);
+    ClQuiet(CL_CTX_DTOR, g_clOut.ctx), ClQuiet(CL_SET_DTOR, g_clOut.set), ClQuiet(CL_WR_DTOR, g_clOut.wr);
+    if (g_clOut.pkg) ClClose(g_clOut.pkg, commit);
+    g_clOut.pkg = 0, g_clOut.script = 0, g_clOut.table = false, g_clOut.stage = 0;
+}
+static int ClOutAbortImpl() {
+    if (!g_clOut.pkg) return 0;
+    ClOutTear(false);
+    DeleteFileW(g_clOut.temp);
+    Log("clouded: recloud out-abort lot=0x%016I64X gen=%lu", g_clOut.id, g_clOut.gen);
+    return 1;
+}
+// 0 ok; -1..-8 refused, the lot untouched; <= -9 failed (nothing written)
+static int ClOutBeginImpl(ClU64 id) {
+    if (!g_clLive || g_clOut.pkg) return -1;
+    const DWORD wm = ClWorld();
+    if (!wm || !Readable((const void*)(uintptr_t)wm, 0xB4) || !CL_RB(wm + 0x41) || CL_RB(wm + 0x45)) return -2;  // no world, or a save is being written
+    const DWORD lot = ClFindLot(id);
+    if (!lot) return -3;
+    if (!CL_RD(lot + 0x2D0)) return -4;  // no object layer
+    if (ClLotObjects(lot) <= 0) return -5;
+    wchar_t dir[MAX_PATH], name[40];
+    if (!ClDir(dir)) return -6;
+    if (g_clReq || ClFind(g_clSet, g_clSetN, id) >= 0 || g_clSetN >= CL_MAX) return -7;  // a page-in in flight, already clouded, or the set is full
+    const DWORD gen = ClNextGenIn(dir, id);
+    if (!gen) return -8;
+    memset(&g_clOut, 0, sizeof g_clOut);
+    ClPageName(name, 40, id, gen);
+    _snwprintf_s(g_clOut.page, MAX_PATH, _TRUNCATE, L"%s\\%s", dir, name), _snwprintf_s(g_clOut.temp, MAX_PATH, _TRUNCATE, L"%s.temp", g_clOut.page);
+    DeleteFileW(g_clOut.temp);
+    g_clOut.lot = lot, g_clOut.id = id, g_clOut.gen = gen;
+    g_clStep = "recloud package new";
+    g_clOut.pkg = ClOpen(g_clOut.temp, true);
+    if (!g_clOut.pkg) {
+        Log("clouded: recloud out-fail lot=0x%016I64X package not created %S", id, ClRel(g_clOut.temp));
+        return -9;
+    }
+    g_clStep = "recloud stream context", CL_T2(CL_CTX_CTOR, g_clOut.ctx, g_clOut.pkg, 1);  // byte order 1, as EA's save
+    g_clStep = "recloud io set";
+    CL_T0(CL_SET_INIT, g_clOut.set), CL_T0(CL_WR_CTOR, g_clOut.wr), CL_T0(CL_WR_INIT, g_clOut.wr);
+    CL_T2(CL_SET_FILL, g_clOut.set, 0, g_clOut.wr);  // (reader, writer)
+    CL_T1(CL_SET_MODE, g_clOut.set, 0);              // persist tables per lot (set+0x19 = 0)
+    const DWORD sc = ClScriptCtx(g_clOut.set);
+    int err = !sc ? -10 : CL_RB(sc + 0x42) ? -11 : CL_RB(sc + 0x41) || CL_RB(sc + 0x40) ? -12 : 0;
+    if (!err) {
+        g_clStep = "recloud script save begin (0x94ED90)", CL_T0(CL_SCRIPT_SAVE, sc);  // managed BeginSaveObjects: EA's writer exists from here
+        g_clOut.script = sc;
+        if (!CL_RB(sc + 0x41)) err = -13;
+    }
+    if (err) {
+        ClOutAbortImpl();
+        Log("clouded: recloud out-fail lot=0x%016I64X script context not usable (%d)", id, err);
+        return err;
+    }
+    g_clStep = "recloud resource table", CL_T1(CL_TAB_CTOR, g_clOut.table_, 0), g_clOut.table = true;
+    g_clOut.stage = 1;
+    if (g_clVerbose) Log("clouded: recloud out-begin lot=0x%016I64X gen=%lu objects=%d", id, gen, ClLotObjects(lot));
+    return 0;
+}
+// 0 ok; -1 no page-out open; -20 EA's script save cycle did not end; -99 fault; other < 0 failed (page file deleted, row untouched)
+static int ClOutWriteImpl(int count, DWORD census, int same) {
+    if (g_clOut.stage != 1) return -1;
+    const ClU64 id = g_clOut.id;
+    const DWORD lot = g_clOut.lot;
+    if (ClFindLot(id) != lot) return ClOutAbortImpl(), -25;  // the lot left the world tree since OutBegin
+    const u8 had75 = CL_RB(lot + 0x75);
+    DWORD r = 0;
+    u8 ctxOk = 0;
+    bool cycleOpen = true, wrote = false;
+    __try {
+        CL_RB(lot + 0x75) = 0;  // no group record in a page (docs/016 §6.4): EA writes it only when lot+0x75 is set
+        g_clStep = "recloud lot object save (vtable +0x28)";
+        const DWORD slot = CL_VT(lot, 0x28);
+        if (slot != CL_LOT_SAVE) Log("clouded: recloud lot vtable +0x28 is 0x%08X, not 0x%08X (another module's hook; called as it is)", slot, CL_LOT_SAVE);
+        r = CL_T3(slot, lot, g_clOut.ctx, g_clOut.table_, g_clOut.set);
+        CL_RB(lot + 0x75) = had75;
+        cycleOpen = CL_RB(g_clOut.script + 0x41) != 0;
+        g_clStep = "recloud resource table save", CL_T5(CL_TAB_SAVE, g_clOut.table_, g_clOut.ctx, CL_TABLE_GROUP, (DWORD)id, (DWORD)(id >> 32), 0);
+        ctxOk = g_clOut.ctx[0x14];
+        wrote = true;
+    } __finally {  // also when a fault unwinds through here
+        CL_RB(lot + 0x75) = had75;
+        ClOutTear(wrote);
+        if (!wrote) DeleteFileW(g_clOut.temp);
+    }
+    if (cycleOpen) {
+        Log("clouded: recloud out-fail lot=0x%016I64X EA's script save cycle did not end (ended by teardown)", id);
+        DeleteFileW(g_clOut.temp);
+        return -20;
+    }
+    DWORD len = 0, objs = 0, script = 0;
+    u8* p = ClReadAll(g_clOut.temp, &len);
+    const int entries = p ? ClDbpf(p, len, CL_T_OBJECTS, id, &objs) : -1;
+    if (p) ClDbpf(p, len, CL_T_SCRIPT, 1, &script);
+    const DWORD crc = p ? ClCrc32(p, len) : 0;
+    free(p);
+    const char* bad = entries < 0 || !objs || !script ? "not a complete package" : g_clSetN >= CL_MAX ? "set full" : NULL;  // Atlas OutWrite's check
+    if (bad) {
+        Log("clouded: recloud out-fail lot=0x%016I64X %s (save 0x%X ctx %d, %d resources, object list %lu bytes, script stream %lu bytes)", id, bad, r & 0xFF, ctxOk, entries, objs, script);
+        DeleteFileW(g_clOut.temp);
+        return -21;
+    }
+    if (!MoveFileExW(g_clOut.temp, g_clOut.page, MOVEFILE_WRITE_THROUGH)) {
+        Log("clouded: recloud out-fail lot=0x%016I64X rename error %lu", id, GetLastError());
+        DeleteFileW(g_clOut.temp);
+        return -22;
+    }
+    ClPageHdr h;
+    memset(&h, 0, sizeof h);
+    h.lotId = id, h.generation = g_clOut.gen, h.worldHash = ClWorldHash(), h.gameGuid = g_clGuid, h.simTicks = g_clTicks, h.linkStamp = ClStamp();
+    h.pkgLength = len, h.pkgCrc = crc, h.objectCount = (DWORD)count, h.censusHash = census;
+    ClHdrSeal(&h);
+    wchar_t hdr[MAX_PATH];
+    _snwprintf_s(hdr, MAX_PATH, _TRUNCATE, L"%s.hdr", g_clOut.page);
+    if (!ClWriteAll(hdr, &h, sizeof h)) {
+        Log("clouded: recloud out-fail lot=0x%016I64X header not written (%lu)", id, GetLastError());
+        DeleteFileW(g_clOut.page);
+        return -23;
+    }
+    // docs/370 §36.10 (RC1c, exactness): every re-clouded lot is a page row; same=1 is never honoured, even from an older managed
+    // build, because the id:class census behind it cannot see a moved or state-changed object (the world file would refill it).
+    // shortcut: CL_SAME plumbing stays (rows, ClSaveRow, selftest), unused; delete it if no exact page == world-file compare comes.
+    const bool sameOk = false;
+    if (same) Log("clouded: recloud same ignored lot=0x%016I64X: every re-clouded lot is a page row (exact rule)", id);
+    ClLot& row = g_clSet[g_clSetN++];
+    row.id = id, row.count = (DWORD)count, row.census = census, row.worth = 0, row.ext = 0, row.flags = CL_PAGED, row.defer = sameOk ? CL_SAME : 0, row.gen = g_clOut.gen;
+    InterlockedIncrement(&g_clPagesW);
+    Log("clouded: recloud page-written lot=0x%016I64X gen=%lu objects=%d census=%08lx bytes=%lu crc=%08lx%s page files written %ld read %ld left=%d", id, g_clOut.gen, count, census, len, crc,
+        sameOk ? " same" : "", (long)g_clPagesW, (long)g_clPagesR, g_clSetN);
+    return 0;
+}
+static DWORD g_clImpWas;
+static ClU64 g_clImpId;
+static int ClImposterImpl(ClU64 id, int op) {  // op 0 note lot+0xBA, 1 put it back (Atlas P1 Imposter, docs/370 §36.2); -1 lot not found / not noted
+    const DWORD lot = ClFindLot(id);
+    if (!lot) return -1;
+    const u8 now = CL_RB(lot + 0xBA);
+    if (op == 0) return g_clImpId = id, g_clImpWas = now, now;
+    if (op != 1 || g_clImpId != id) return -1;
+    if (now != g_clImpWas) CL_RB(lot + 0xBA) = (u8)g_clImpWas;
+    return (int)g_clImpWas;
+}
+
 // ---- saves (savewrite.cpp SaveGameHook) ----
 
 static ClU64 g_clHeld[CL_MAX];
@@ -716,6 +1148,7 @@ static void ClSavePre() {  // empty born lots get imposter-dirty lot+0xBA 0 for 
     if (!g_clLive) return;
     g_clHeldN = 0;
     __try {
+        if (g_clOut.pkg) Log("clouded: recloud page-out still open at save: aborted"), ClOutAbortImpl();  // EA's save opens its own script save cycle
         for (int i = 0; i < g_clSetN; i++) {
             const DWORD lot = ClFindLot(g_clSet[i].id);
             if (lot && CL_RB(lot + 0xBA)) CL_RB(lot + 0xBA) = 0, g_clHeld[g_clHeldN++] = g_clSet[i].id;
@@ -744,6 +1177,9 @@ static int ClManifestWrite() {
     int n = 0;
     for (int i = 0; i < g_clSetN; i++) {
         const DWORD lot = ClFindLot(g_clSet[i].id);
+        ClSaveRow(&g_clSet[i]);  // the live row too: a CL_SAME lot is born from here on, so ClPrunePages drops its page
+        // D3 backstop: ts3fixes pages changed lots in before EA's save; one still clouded keeps its page and paged row
+        if (g_clSet[i].flags & CL_PAGED) Log("clouded: save kept paged lot=0x%016I64X gen=%lu (page-in before save did not run)", g_clSet[i].id, g_clSet[i].gen);
         ClLot row = g_clSet[i];
         if (ClManifestRow(lot ? ClLotObjects(lot) : -1, &row.flags)) keep[n++] = row;
     }
@@ -757,7 +1193,7 @@ static int ClManifestWrite() {
     wchar_t f[MAX_PATH];
     _snwprintf_s(f, MAX_PATH, _TRUNCATE, L"%s\\born.%016I64x.txt", dir, g_clTicks);
     if (len <= 0 || !ClWriteAll(f, buf, (DWORD)len)) return -1;
-    ClLedger(true), ClPrune(dir);
+    ClLedger(true), ClPrune(dir), ClPrunePages(dir);
     InterlockedIncrement(&ts3native_clouded.manifestsWritten);
     return n;
 }
@@ -831,7 +1267,9 @@ static int ClOpenImpl() {
         Log("clouded: born pages-missing %S: %s", ClRel(f), why);
         return -2;
     }
-    const int plan = k > 0 ? ClPlanFor(src, size, time, &cs, &ct) : 0;
+    bool born = false;  // paged rows read their page files: the world file's plan matters only when a born row is listed
+    for (int i = 0; i < k; i++) born = born || !(lots[i].flags & CL_PAGED);
+    const int plan = born ? ClPlanFor(src, size, time, &cs, &ct) : 0;
     if (plan == 1) {  // world file changed or gone (Rodney 2026-12-04): refill from the current file, never leave empty
         if (!ClStat(src, &cs, &ct)) {
             Log("clouded: born refill source %S missing: the lots stay in the set, page-ins refuse (-4) until the world file is back", ClRel(src));
@@ -844,7 +1282,7 @@ static int ClOpenImpl() {
     for (int i = 0; i < k; i++) {
         const DWORD lot = ClFindLot(lots[i].id);
         const int c = lot ? ClLotObjects(lot) : -1;
-        if (plan == 1) lots[i].flags |= CL_REFILL;
+        lots[i].flags = ClPlanFlags(lots[i].flags, plan);
         if (ClReloadTakes(c, &lots[i].flags)) g_clSet[g_clSetN++] = lots[i];
         else if (c > 0) notEmpty++;
         else gone++;
@@ -855,8 +1293,9 @@ static int ClOpenImpl() {
     return g_clSetN;
 }
 static int ClQuitImpl() {
+    if (g_clOut.pkg) ClOutAbortImpl();
     const int n = g_clSetN;
-    g_clSetN = 0, g_clReq = 0, g_clSrc[0] = 0, g_clHeldN = 0, g_clSkipFor[0] = 0;
+    g_clSetN = 0, g_clReq = 0, g_clSrc[0] = 0, g_clHeldN = 0, g_clSkipFor[0] = 0, g_clMemoLot = 0;
     memset(g_clWhy, 0, sizeof g_clWhy), g_clSrcVt = 0;
     return n;
 }
@@ -976,14 +1415,55 @@ static int __cdecl ClIcOpen(const void* world, DWORD gLo, DWORD gHi, DWORD tLo, 
     CL_GUARDED(ClOpenImpl())
 }
 static int __cdecl ClIcQuit() { return ClQuitImpl(); }
+// LotCount -> LotObject memo (docs/370 §29): a managed census asks LotCount once, then LotObject per index for the same lot, in
+// one sim-thread call with no yield between. Each ClFindLot walks every lot node of the world with a VirtualQuery per node, so
+// a find per index made a census of every lot (rc1f's re-cloud pick) cost seconds. LotCount always finds afresh and arms the
+// memo; LotObject reuses it only for that same id while the node still reads as that lot. Sim thread only.
 static int __cdecl ClIcLotCount(DWORD lo, DWORD hi) {
     const DWORD lot = ClFindLot(ClU(lo, hi));
+    g_clMemoLot = lot, g_clMemoId = ClU(lo, hi);
     return lot ? ClLotObjects(lot) : -1;
 }
 static void __cdecl ClIcLog(const void* line) {
     char s[512];
     ClStr(line, s, sizeof s);
     Log("%s", s);
+}
+// re-cloud (docs/370 §36): OutBegin -> managed Seed -> OutWrite (or OutAbort); a fault in OutBegin tears the page-out down
+static int __cdecl ClIcOutBegin(DWORD lo, DWORD hi) {
+    int r = -99;
+    g_clStep = "";
+    __try {
+        r = ClOutBeginImpl(ClU(lo, hi));
+    } __except (ClFault(GetExceptionInformation())) {
+        r = -99;
+    }
+    if (r == -99) __try {
+            ClOutAbortImpl();
+        } __except (ClFault(GetExceptionInformation())) {
+        }
+    return r;
+}
+static int __cdecl ClIcOutWrite(int count, DWORD census, int same) { CL_GUARDED(ClOutWriteImpl(count, census, same)) }
+static int __cdecl ClIcOutAbort() { CL_GUARDED(ClOutAbortImpl()) }
+static ClU64 __cdecl ClIcLotObject(DWORD lo, DWORD hi, int index) {  // object id (+8 / +0xC) of lot vector entry index; 0 out of range
+    ClU64 id = 0;
+    __try {
+        const ClU64 want = ClU(lo, hi);
+        const DWORD m = g_clMemoLot;
+        const DWORD lot = m && g_clMemoId == want && CL_RD(m) == CL_LOT_VT && CL_RD(m + 0x48) == lo && CL_RD(m + 0x4C) == hi ? m : ClFindLot(want);
+        const int n = lot ? ClLotObjects(lot) : 0;
+        const DWORD obj = index >= 0 && index < n ? CL_RD(CL_RD(lot + 0x14) + (DWORD)index * 4) : 0;
+        if (obj && Readable((const void*)(uintptr_t)obj, 0x10)) id = CL_RD(obj + 8) | (ClU64)CL_RD(obj + 0xC) << 32;
+    } __except (ClFault(GetExceptionInformation())) {
+        id = 0;
+    }
+    return id;
+}
+static int __cdecl ClIcImposter(DWORD lo, DWORD hi, int op) { CL_GUARDED(ClImposterImpl(ClU(lo, hi), op)) }
+static int __cdecl ClIcPagedState(DWORD lo, DWORD hi) {  // -1 no row, else the row's flags (CL_PAGED 0x00800000, ...)
+    const int k = ClFind(g_clSet, g_clSetN, ClU(lo, hi));
+    return k < 0 ? -1 : (int)g_clSet[k].flags;
 }
 static bool g_clIcOk;
 static void ClRegisterIcs() {
@@ -996,6 +1476,10 @@ static void ClRegisterIcs() {
         {"Ts3Fixes.CloudedNative::Open", (const void*)ClIcOpen},       {"Ts3Fixes.CloudedNative::Quit", (const void*)ClIcQuit},
         {"Ts3Fixes.CloudedNative::LotCount", (const void*)ClIcLotCount}, {"Ts3Fixes.CloudedNative::Log", (const void*)ClIcLog},
         {"Ts3Fixes.CloudedNative::ListRow", (const void*)ClIcListRow}, {"Ts3Fixes.CloudedNative::MarkExt", (const void*)ClIcMarkExt},
+        {"Ts3Fixes.CloudedNative::ListRow", (const void*)ClIcListRow},
+        {"Ts3Fixes.CloudedNative::OutBegin", (const void*)ClIcOutBegin}, {"Ts3Fixes.CloudedNative::OutWrite", (const void*)ClIcOutWrite},
+        {"Ts3Fixes.CloudedNative::OutAbort", (const void*)ClIcOutAbort}, {"Ts3Fixes.CloudedNative::LotObject", (const void*)ClIcLotObject},
+        {"Ts3Fixes.CloudedNative::Imposter", (const void*)ClIcImposter}, {"Ts3Fixes.CloudedNative::PagedState", (const void*)ClIcPagedState},
     };
     for (const auto& ic : kIcs) g_asAddIc(ic.name, ic.fn);
     g_clIcOk = true;

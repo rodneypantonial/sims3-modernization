@@ -85,6 +85,15 @@ static class CloudedCensusTest
         Check(CloudedCore.CountNow(28, 0, 0, 1, 1, 26) == 26, "hidden object plus off-query kept spawn");
     }
 
+    static CloudedCore.LotFacts RcClear()
+    {
+        CloudedCore.LotFacts f = new CloudedCore.LotFacts();
+        f.WorldLot = f.ActiveLot = f.HouseholdHome = f.HouseholdProperty = f.Houseboat = f.Occupied = f.SimsOn = f.HouseholdNear = f.SelectedNear = 0;
+        f.SimRefers = f.ScriptRefers = f.ObjectsInUse = f.OpenInteractions = f.PendingRoutes = 0;
+        f.HouseholdKnown = 1; f.ObjectsScanned = 1; f.Objects = 40;
+        return f;
+    }
+
     static void Main()
     {
         Check(CloudedCore.Decide(Clear()) == CloudedCore.kCloudable, "a clear community lot is cloudable");
@@ -145,7 +154,7 @@ static class CloudedCensusTest
         Check(CloudedCore.kApiVersion == 16, "api version 16");
         {   // docs/370 §55: the masks of each row word are pairwise disjoint and cover the word
             uint[] fm = { CloudedCore.kFlagForeign, CloudedCore.kFlagVacant, CloudedCore.kFlagRefill, CloudedCore.kFlagWbData, CloudedCore.kFlagKeeps,
-                CloudedCore.kFlagProxy, CloudedCore.kFlagProxyKinds, CloudedCore.kFlagProxyWStart, CloudedCore.kFlagProxyWEnd, CloudedCore.kFlagSpare, CloudedCore.kFlagVenueMask };
+                CloudedCore.kFlagProxy, CloudedCore.kFlagProxyKinds, CloudedCore.kFlagProxyWStart, CloudedCore.kFlagProxyWEnd, CloudedCore.kFlagPaged, CloudedCore.kFlagVenueMask };
             uint[] xm = { CloudedHouseboatsCore.kUnitMask, CloudedWorldTypes.kRowCwt, CloudedWorldTypes.kRowPick, CloudedWorldTypes.kRowNotEmpty,
                 CloudedWorldTypes.kRowCeSpawner, (uint)CloudedWorldTypes.kRowCostMax << 8 };
             foreach (uint[] w in new uint[][] { fm, xm })
@@ -373,6 +382,14 @@ static class CloudedCensusTest
         Check(CloudedCore.HiddenNow(0, 1 + 26, 26) == 0, "nothing kept hidden: none subtracted");
         Check(CloudedCore.HiddenNow(2, 25, 26) == 0, "script sees more than native: none subtracted");
         Check(CloudedCore.HiddenNow(2, -1, 26) == 0, "unreadable native count: none subtracted");
+        // §43: a first-try lag at Play (rc1i / rerun19: 14 vacant lots -7, each in on the 5 s retry) waits uncounted, up to the cap
+        Check(CloudedCore.SettleWait(0, CloudedCore.kLagView), "script view behind the native list: wait, no failure");
+        Check(CloudedCore.SettleWait(0, CloudedCore.kLagDestroy), "placeholders destroyed, still listed: wait, no failure");
+        Check(CloudedCore.SettleWait(CloudedCore.kSettleMaxTries - 1, CloudedCore.kLagView), "last uncounted try still waits");
+        Check(!CloudedCore.SettleWait(CloudedCore.kSettleMaxTries, CloudedCore.kLagDestroy), "cap reached: counted failure and backoff (the ceiling)");
+        Check(!CloudedCore.SettleWait(0, CloudedCore.kLagNone), "a real refusal (in use, household, retry foreign) counts at once");
+        Check(!CloudedCore.SettleWait(0, 7) && !CloudedCore.SettleWait(-1, CloudedCore.kLagView), "unknown lag or odd tries: counted");
+        Check(CloudedCore.LagName(CloudedCore.kLagView) == "view" && CloudedCore.LagName(CloudedCore.kLagDestroy) == "destroy" && CloudedCore.LagName(0) == "none", "lag names");
         List<string> kept = new List<string> { "G.WeatherStone" };
         Check(CloudedCore.SpawnTwins(new List<string> { "G.PlantBoxwood", "G.TreePalmDate", "G.WeatherStone" }, kept) == 0, "stone of no layer class: no twin");
         Check(CloudedCore.SpawnTwins(new List<string> { "G.WeatherStone", "G.PlantBoxwood", "G.WeatherStone" }, kept) == 1, "the layer brought the spawn's class too: twin");
@@ -400,6 +417,39 @@ static class CloudedCensusTest
         Check(CloudedCore.DailyRunsBetween(800, 800 + 2400 * 5, 100, 3.0) == 5, "five days: five runs");
         Check(CloudedCore.DailyRunsBetween(2600, 800, 100, 3.0) == 0 && CloudedCore.DailyRunsBetween(0, 5000, 0, 3.0) == 0, "backwards clock / no tick rate: none");
         Hooks();
+        // re-cloud on demand (docs/370 §36): every never-re-cloud fact refuses at yes and at unknown; pins and residential do not
+        CloudedCore.LotFacts rc = RcClear();
+        Check(CloudedCore.RecloudDecide(rc) == CloudedCore.kCloudable, "recloud: a clear loaded lot re-clouds");
+        Check(CloudedCore.RecloudDecide(null) == CloudedCore.kUnknownFact && CloudedCore.RecloudDecide(new CloudedCore.LotFacts()) == CloudedCore.kUnknownFact, "recloud: no facts refuse");
+        string[] rcNames = { "ActiveLot", "HouseholdHome", "HouseholdProperty", "Houseboat", "Occupied", "SimsOn", "HouseholdNear", "SelectedNear", "SimRefers", "ScriptRefers", "ObjectsInUse", "OpenInteractions", "PendingRoutes" };
+        int[] rcWant = { CloudedCore.kActive, CloudedCore.kHome, CloudedCore.kHouseholdProperty, CloudedCore.kHouseboat, CloudedCore.kOccupied, CloudedCore.kSimsOn, CloudedCore.kHouseholdNear, CloudedCore.kSelectedNear,
+            CloudedCore.kSimRefers, CloudedCore.kScriptRefers, CloudedCore.kObjectsInUse, CloudedCore.kOpenInteractions, CloudedCore.kPendingRoutes };
+        for (int i = 0; i < rcNames.Length; i++)
+            foreach (int v in new int[] { 1, -1, 2 })
+            {
+                CloudedCore.LotFacts g2 = RcClear();
+                typeof(CloudedCore.LotFacts).GetField(rcNames[i]).SetValue(g2, v);
+                int got = CloudedCore.RecloudDecide(g2);
+                Check(got == (v == 1 ? rcWant[i] : CloudedCore.kUnknownFact), "recloud: " + rcNames[i] + "=" + v + " gives " + CloudedCore.Name(got));
+            }
+        rc = RcClear(); rc.WorldLot = 1; Check(CloudedCore.RecloudDecide(rc) == CloudedCore.kWorldLot, "recloud: world lot");
+        rc = RcClear(); rc.HouseholdKnown = -1; Check(CloudedCore.RecloudDecide(rc) == CloudedCore.kUnknownFact, "recloud: unknown active household = household");
+        rc = RcClear(); rc.HouseholdKnown = 0; Check(CloudedCore.RecloudDecide(rc) == CloudedCore.kNoHousehold, "recloud: no active household");
+        rc = RcClear(); rc.ObjectsScanned = 0; Check(CloudedCore.RecloudDecide(rc) == CloudedCore.kUnknownFact, "recloud: objects not scanned");
+        rc = RcClear(); rc.Objects = 0; Check(CloudedCore.RecloudDecide(rc) == CloudedCore.kNoObjects, "recloud: empty lot has nothing to page");
+        rc = RcClear(); rc.PinnedObject = "class Mailbox"; rc.Residential = 1; rc.PurchasableVenue = 1; rc.FutureWorld = -1;
+        Check(CloudedCore.RecloudDecide(rc) == CloudedCore.kCloudable, "recloud: pins, residential, venue, future world do not refuse (the page is current state)");
+        // R4 (docs/370 §40): an NPC home with no resident in the world (no SimRefers, no SimsOn) is still refused
+        rc = RcClear(); rc.Occupied = 1; Check(CloudedCore.RecloudDecide(rc) == CloudedCore.kOccupied, "recloud: NPC home, residents not instantiated: refused");
+        // D10 (docs/370 §42): with unloaddesim (DesimClear yes) R4 and the Sim rules lift (ClearArea clears the NPC Sims); unknown
+        // or no DesimClear keeps R4; household and selected-Sim rules never lift
+        rc = RcClear(); rc.Occupied = 1; rc.SimsOn = 1; rc.SimRefers = 1; rc.DesimClear = 1; Check(CloudedCore.RecloudDecide(rc) == CloudedCore.kCloudable, "recloud D10: NPC home with desim clears");
+        foreach (int dv in new int[] { -1, 0 }) { rc = RcClear(); rc.Occupied = 1; rc.DesimClear = dv; Check(CloudedCore.RecloudDecide(rc) == CloudedCore.kOccupied, "recloud D10: DesimClear=" + dv + " keeps R4"); }
+        rc = RcClear(); rc.Occupied = 1; rc.DesimClear = 1; rc.HouseholdNear = 1; Check(CloudedCore.RecloudDecide(rc) == CloudedCore.kHouseholdNear, "recloud D10: household near never lifts");
+        rc = RcClear(); rc.DesimClear = 1; rc.SelectedNear = 1; Check(CloudedCore.RecloudDecide(rc) == CloudedCore.kSelectedNear, "recloud D10: selected near never lifts");
+        rc = RcClear(); rc.DesimClear = 1; rc.HouseholdHome = 1; Check(CloudedCore.RecloudDecide(rc) == CloudedCore.kHome, "recloud D10: household home never lifts");
+        rc = RcClear(); rc.SimsOn = 1; rc.ActiveLot = 1; Check(CloudedCore.RecloudDecide(rc) == CloudedCore.kActive, "recloud: household rules first");
+
         Console.WriteLine(sFails == 0 ? "cloudedcensus selftest: PASS" : "cloudedcensus selftest: " + sFails + " FAIL");
         Environment.Exit(sFails == 0 ? 0 : 1);
     }

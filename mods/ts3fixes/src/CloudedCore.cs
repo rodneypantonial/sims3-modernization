@@ -48,6 +48,8 @@ namespace Ts3Fixes
             // docs/370 §48 B2: an apartment lot (virtual residential slots / EA apartment). With DesimClear the lot clouds as one unit:
             // rule 16 and the shared shell pins (AptUnitLifted) are lifted; household rules 3-5 still keep a household's building
             public int ApartmentUnit = kUnknown;
+            // re-cloud on demand (docs/370 §36): live facts of a loaded lot; Decide does not read them
+            public int SelectedNear = kUnknown, ObjectsInUse = kUnknown, OpenInteractions = kUnknown, PendingRoutes = kUnknown;
             public int Objects = -1;              // -1 = unknown
             public string PinnedObject;           // null = none found; else "rabbit hole", "urnstone", "class X", "unknown scope X"
             public List<string> Pins;             // every distinct pin found (diagnostics only; Decide reads PinnedObject)
@@ -58,13 +60,14 @@ namespace Ts3Fixes
         public const int kCloudable = 0, kUnknownFact = 1, kWorldLot = 2, kNoHousehold = 3, kActive = 4, kHome = 5,
             kHouseholdProperty = 6, kHouseboat = 7, kSimsOn = 8, kHouseholdNear = 9, kCameraNear = 10, kSimRefers = 11,
             kFutureWorld = 12, kResidential = 13, kOccupied = 14, kPurchasable = 15, kTombOrShell = 16, kPinned = 17, kNoObjects = 18,
-            kScriptRefers = 19, kUntaggedVenue = 20, kReasonCount = 21;
+            kScriptRefers = 19, kUntaggedVenue = 20, kSelectedNear = 21, kObjectsInUse = 22, kOpenInteractions = 23, kPendingRoutes = 24, kReasonCount = 25;
 
         static readonly string[] sNames = { "cloudable", "unknown fact", "world lot", "active household unknown", "active lot",
             "household home", "household property", "houseboat", "a Sim is on the lot", "near a household Sim", "near the camera",
             "a Sim refers to the lot", "future world", "residential (story progression needs it)", "a household lives here",
             "purchasable venue type", "tomb room or apartment shell", "pinned object", "no objects",
-            "a role, situation or service refers to the lot", "untagged venue type (counted from objects at world load)" };
+            "a role, situation or service refers to the lot", "untagged venue type (counted from objects at world load)", "near the selected Sim", "an object on the lot is in use",
+            "an interaction targets the lot or its objects", "a route ends on or crosses the lot" };
 
         public static string Name(int reason) { return reason >= 0 && reason < sNames.Length ? sNames[reason] : "reason " + reason; }
 
@@ -188,7 +191,7 @@ namespace Ts3Fixes
         // 23 spare, 24-31 venue type. The second row word (ext) holds the houseboat unit (CloudedHouseboatsCore) and lever 3c
         // (CloudedWorldTypes kRow*).
         public const uint kFlagForeign = 1, kFlagVacant = 2, kFlagRefill = 4, kFlagKeeps = 0x10, kFlagProxy = 0x20,
-            kFlagProxyKinds = 0x000001C0u, kFlagProxyWStart = 0x0000FE00u, kFlagProxyWEnd = 0x007F0000u, kFlagSpare = 0x00800000u;
+            kFlagProxyKinds = 0x000001C0u, kFlagProxyWStart = 0x0000FE00u, kFlagProxyWEnd = 0x007F0000u, kFlagPaged = 0x00800000u;  // bit 23: re-cloud page row (native CL_PAGED, docs/370 §58)
         public static int StoredVenue(uint flags) { return (int)((flags & kFlagVenueMask) >> kFlagVenueShift); }
 
         // MetaAutonomyType ordinals EA's untagged count can give (Lot.MetaAutonomyType enum order, checked live before use)
@@ -260,6 +263,32 @@ namespace Ts3Fixes
             }
             if (f.ObjectsScanned != kYes || f.Objects < 0) return kUnknownFact;
             if (f.PinnedObject != null) return kPinned;
+            if (f.Objects == 0) return kNoObjects;
+            return kCloudable;
+        }
+
+        // Re-cloud on demand (docs/370 §36, Rodney 2026-12-04): may this LOADED lot be paged back out under fog? The never-re-cloud
+        // list: world lot, household lots (home, property, active lot, houseboat), near household or selected Sims, a Sim on it,
+        // a Sim / role / situation / service referring to it (NPC homes: their residents refer to them), objects in use, open
+        // interactions, pending routes, and every NPC home (Occupied: lot.Household set) until far-Sim exists: its residents need not
+        // be instantiated, so no Sim refers to it (gap R4, docs/370 §40). Unknown scope counts as household: any unknown fact refuses. Residential, venue type,
+        // pins and future world do not matter here: the page is the lot's current state, not the world file.
+        public static int RecloudDecide(LotFacts f)
+        {
+            if (f == null) return kUnknownFact;
+            if (f.WorldLot != kNo) return f.WorldLot == kYes ? kWorldLot : kUnknownFact;
+            if (f.HouseholdKnown != kYes) return f.HouseholdKnown == kNo ? kNoHousehold : kUnknownFact;
+            int[] rule = { kActive, kHome, kHouseholdProperty, kHouseboat, kOccupied, kSimsOn, kHouseholdNear, kSelectedNear, kSimRefers, kScriptRefers,
+                kObjectsInUse, kOpenInteractions, kPendingRoutes };
+            int[] val = { f.ActiveLot, f.HouseholdHome, f.HouseholdProperty, f.Houseboat, f.Occupied, f.SimsOn, f.HouseholdNear, f.SelectedNear, f.SimRefers,
+                f.ScriptRefers, f.ObjectsInUse, f.OpenInteractions, f.PendingRoutes };
+            for (int i = 0; i < rule.Length; i++)
+            {
+                if (f.DesimClear == kYes && UnloadDesimCore.Lifts(rule[i])) continue;   // docs/370 §42 (D10): ClearArea clears the NPC Sims
+                if (val[i] == kYes) return rule[i];
+                if (val[i] != kNo) return kUnknownFact;
+            }
+            if (f.ObjectsScanned != kYes || f.Objects < 0) return kUnknownFact;
             if (f.Objects == 0) return kNoObjects;
             return kCloudable;
         }
@@ -419,6 +448,17 @@ namespace Ts3Fixes
             if (atPageIn <= 0 || native < 0 || visible < 0) return 0;
             return Math.Min(atPageIn, Math.Max(0, native - visible));
         }
+
+        // docs/370 §43: a first-try -7 that is only a lag (script's view of the lot behind its native list, or EnsureLotObjects'
+        // placeholders destroyed and not yet off the native list) is tried again on a later frame without counting a failure, up
+        // to kSettleMaxTries; then the counted failure, backoff and forced retry run as before (the ceiling). rc1i / rerun19: all 14
+        // vacant lots refused at Play, each loaded on the retry 5 s later.
+        public const int kLagNone = 0, kLagView = 1, kLagDestroy = 2, kSettleMaxTries = 60;
+        public static bool SettleWait(int tries, int lag)
+        {
+            return (lag == kLagView || lag == kLagDestroy) && tries >= 0 && tries < kSettleMaxTries;
+        }
+        public static string LagName(int lag) { return lag == kLagView ? "view" : lag == kLagDestroy ? "destroy" : "none"; }
 
         // kept spawns of a class the layer also brought (lot classes after the page-in hold it more often than the kept list):
         // a create-if-missing spawn the layer now duplicates; the page-in reads `differs` (fails closed)
