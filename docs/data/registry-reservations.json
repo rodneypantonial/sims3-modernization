@@ -11880,6 +11880,16 @@
       "what": "recloud route check 376 11.9",
       "at": "2026-12-05T14:16:07.763Z",
       "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "ledger-679",
+      "kind": "ledger",
+      "from": 679,
+      "to": 679,
+      "by": "feature/rewind-world-groups-1206",
+      "what": "rewind menu-prefix groups (docs/270 §42): rewind to game 1 then reload; skip files restored by copy",
+      "at": "2026-12-05T22:25:24.407Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
     }
   ]
 }
