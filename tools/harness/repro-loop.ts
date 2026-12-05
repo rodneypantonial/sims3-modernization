@@ -598,6 +598,11 @@ if (import.meta.url === `file:///${process.argv[1]?.replace(/\\/g, '/').replace(
     const doSteps = [...(e.steps ?? []), ...(e.loop?.steps ?? [])].filter((s: any) => s.cmd === 'crowd_do');
     for (const s of doSteps) assert.ok(!/(^|\|)(Sit|Read)(\||$)/.test(String(s.args?.interaction)), `${e.id}: crowd_do offers Sit / Read (not a D follower)`);
   }
+  // set_speed takes the agent's speeds only ("fastest" failed every rh-* repro at the step, clouded-integ-1205c sv-rhaway-sp)
+  const badSpeed = (e: any) => [...(e.steps ?? []), ...(e.loop?.steps ?? [])].filter((s: any) => s.cmd === 'set_speed' && !['pause', 'normal', 'fast', 'ultra', 'skip'].includes(s.args?.speed)).length;
+  assert.equal(badSpeed({ steps: [{ cmd: 'set_speed', args: { speed: 'fastest' } }] }), 1);
+  assert.equal(badSpeed({ loop: { steps: [{ cmd: 'set_speed', args: { speed: 'ultra' } }] } }), 0);
+  for (const e of repros) assert.equal(badSpeed(e), 0, `${e.id}: set_speed speed must be pause, normal, fast, ultra or skip`);
   let adaptive = 0;
   for (const e of repros) {
     for (const s of e.steps ?? []) if (s.waitUntil) { checkStep(s); adaptive++; }
