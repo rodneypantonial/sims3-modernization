@@ -380,17 +380,18 @@ namespace Ts3Fixes
         static bool CbRandomObj(GameObject g) { return g.Parent is Sims3.Gameplay.Objects.Gardening.Plant; }
 
         // the lot as the check compares it: native count, class census and worth without the random objects (Rand of them)
-        class CbLotState { public int Count, Rand; public uint Census, Worth; public List<string> Classes = new List<string>(), Lv = new List<string>(); }
+        class CbLotState { public int Count, Rand, Sims, Native; public uint Census, Worth; public List<string> Classes = new List<string>(), Lv = new List<string>(); }
         static CbLotState CbState(Lot lot, ulong id)
         {
             CbLotState s = new CbLotState();
-            int randValue = 0, keptValue = 0, kept = 0, visible = 0;
+            int randValue = 0, keptValue = 0, kept = 0, visible = 0, sims = 0;
             List<ObjectGuid> keep;
             sCbKept.TryGetValue(id, out keep);
             if (lot != null)
                 foreach (GameObject g in lot.GetObjects<GameObject>())
                 {
-                    if (g == null || g is Sim) continue;
+                    if (g == null) continue;
+                    if (g is Sim) { sims++; continue; }   // §59: a Sim in the lot vector is no lot content (gape3 bp park 70/69, census equal)
                     visible++;
                     // script spawns kept beside the layer (docs/370 §17) are not lot content: out of count, census and worth
                     if (keep != null && keep.Contains(g.ObjectId)) { kept++; keptValue += g.Value; }
@@ -411,7 +412,9 @@ namespace Ts3Fixes
                 }
             int hidden;
             sCbHidden.TryGetValue(id, out hidden);   // native-only objects kept at the page-in (§22)
-            int native = CloudedNative.LotCount(Lo(id), Hi(id));
+            // lot.GetObjects walks the same lot vector (docs/121), so a Sim script sees there is one native entry
+            int native = CloudedCore.NativeLessSims(CloudedNative.LotCount(Lo(id), Hi(id)), sims);
+            s.Sims = sims; s.Native = native;
             // hidden as the lot holds them now, never more (§33)
             s.Count = CloudedCore.CountNow(native, s.Rand, kept, keptOff, hidden, visible);
             s.Worth = (uint)((int)CbWorth(id) - randValue - keptValue);
@@ -1208,7 +1211,7 @@ namespace Ts3Fixes
                     string cd = sCbMarkClasses.TryGetValue(lot.LotId, out mark) ? CloudedCore.ClassDiff(mark, st.Classes) : "mark classes not in this session";
                     string lvd = sCbMarkLv.TryGetValue(lot.LotId, out markLv) ? CloudedCore.LevelDiff(markLv, st.Lv) : "mark classes not in this session";
                     if (markLv != null) CbSumDiff(markLv, st.Lv);
-                    CbDiag("cloudedborn: roundtrip-diff lot=0x" + lot.LotId.ToString("X16") + " objects " + now + "/" + count + " diff " + (cd.Length > 0 ? cd : "none") + " leveldiff " + (lvd.Length > 0 ? lvd : "none"));
+                    CbDiag("cloudedborn: roundtrip-diff lot=0x" + lot.LotId.ToString("X16") + " objects " + now + "/" + count + " native " + st.Native + " sims " + st.Sims + " diff " + (cd.Length > 0 ? cd : "none") + " leveldiff " + (lvd.Length > 0 ? lvd : "none"));
                 }
             }
             string r = "cloudedborn: roundtrip listed " + listed + " equal " + equal + " differs " + diff.Count + " pending " + pending;

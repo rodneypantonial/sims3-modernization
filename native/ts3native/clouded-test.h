@@ -129,10 +129,13 @@ static void TestClouded() {
         assert(ClManifestRow(1, &f) && f == (CL_VACANT | CL_FOREIGN));               // pond only, before any -7: written foreign
         f = CL_FOREIGN, assert(ClManifestRow(3, &f) && f == CL_FOREIGN);              // already foreign (a -7 ran)
         f = 0, assert(!ClManifestRow(-1, &f) && f == 0);                              // lot not found: dropped
-        f = CL_FOREIGN, assert(ClReloadTakes(0, &f) && f == 0);                       // empty in the save: taken, foreign cleared
-        f = CL_FOREIGN, assert(ClReloadTakes(1, &f) && f == CL_FOREIGN);              // the saved pond: taken, layer loads beside it
-        f = 0, assert(!ClReloadTakes(5, &f) && !ClReloadTakes(-1, &f));               // filled after an earlier manifest / gone: kept as saved
-        f = CL_VACANT, ClManifestRow(1, &f), assert(ClReloadTakes(1, &f));            // write then read: the rerun11 lot comes back born
+        f = CL_FOREIGN, assert(ClReloadTakes(0, &f, false) && f == 0);                // empty in the save: taken, foreign cleared
+        f = CL_FOREIGN, assert(ClReloadTakes(1, &f, false) && f == CL_FOREIGN);       // the saved pond: taken, layer loads beside it
+        f = 0, assert(!ClReloadTakes(5, &f, false) && !ClReloadTakes(-1, &f, false)); // filled after an earlier manifest / gone: kept as saved
+        f = CL_VACANT, ClManifestRow(1, &f), assert(ClReloadTakes(1, &f, false));     // write then read: the rerun11 lot comes back born
+        // §59 gape3 bp: written empty (0 at the save), 6 Stairs at the reload, this save's own manifest: taken foreign
+        f = CL_VACANT, ClManifestRow(0, &f), assert(ClReloadTakes(6, &f, true) && f == (CL_VACANT | CL_FOREIGN));
+        f = 0, assert(!ClReloadTakes(-1, &f, true) && f == 0);                       // gone: still dropped with an exact manifest
     }
     g_clPreId = 0, g_clPreN = 0;
     // an unsaved new game has no guid: Open reports no born lots (0, the mark runs) instead of -1 (no mark, clouded-p2-1204 marks 0)

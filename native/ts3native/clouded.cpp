@@ -847,9 +847,13 @@ static bool ClManifestRow(int objects, DWORD* flags) {
     return true;
 }
 // the reload side: a listed lot is taken when empty, or when it was written foreign (its saved objects are of another source);
-// a non-foreign listed lot that now holds objects was filled after the manifest (an earlier manifest) and stays as saved
-static bool ClReloadTakes(int objects, DWORD* flags) {
+// a non-foreign listed lot that now holds objects was filled after the manifest (an earlier manifest) and stays as saved.
+// docs/370 §59: with this save's own manifest (exact) nothing can have filled it since, so objects on it now are no layer content:
+// gape3 bp, two lots with only Stairs (the build managers make them at a save load; 0 in the lot vector at the save) came back
+// "not empty", were never paged in and lost 9 and 35 objects. Taken as foreign, the layer loads beside them (arch twins dropped).
+static bool ClReloadTakes(int objects, DWORD* flags, bool exact) {
     if (objects == 0) return *flags &= ~CL_FOREIGN, true;
+    if (objects > 0 && exact) *flags |= CL_FOREIGN;
     return objects > 0 && (*flags & CL_FOREIGN);
 }
 static int ClManifestWrite() {
@@ -959,7 +963,7 @@ static int ClOpenImpl() {
         const DWORD lot = ClFindLot(lots[i].id);
         const int c = lot ? ClLotObjects(lot) : -1;
         if (plan == 1) lots[i].flags |= CL_REFILL;
-        if (ClReloadTakes(c, &lots[i].flags)) g_clSet[g_clSetN++] = lots[i];
+        if (ClReloadTakes(c, &lots[i].flags, exact)) g_clSet[g_clSetN++] = lots[i];
         else if (c > 0) notEmpty++;
         else gone++;
     }

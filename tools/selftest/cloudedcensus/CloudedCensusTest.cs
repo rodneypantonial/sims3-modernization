@@ -500,6 +500,9 @@ static class CloudedCensusTest
         // §33: hidden objects as the lot holds them now, capped at the page-in count
         Check(CloudedCore.HiddenNow(2, 1 + 1 + 6 + 16, 1 + 6 + 16) == 1, "rerun19 stone lot: hidden 2 at the page-in, 1 now: counts 1 (objects 16/16, not 15)");
         Check(CloudedCore.HiddenNow(1, 1 + 26, 26) == 1, "hidden still there: unchanged");
+        // §59 gape3 bp park: native 71 = 69 lot + kept stone + 1 Sim; the Sim leaves the count (was 70/69, census equal)
+        Check(CloudedCore.CountNow(CloudedCore.NativeLessSims(71, 1), 0, 1, 0, 0, 70) == 69, "Sim on the lot: out of the count");
+        Check(CloudedCore.NativeLessSims(-1, 2) == -1 && CloudedCore.NativeLessSims(1, 3) == 0, "unreadable stays -1, never below 0");
         Check(CloudedCore.HiddenNow(1, 2 + 26, 26) == 1, "a new native-only object after the page-in: not hidden, the count differs");
         Check(CloudedCore.HiddenNow(0, 1 + 26, 26) == 0, "nothing kept hidden: none subtracted");
         Check(CloudedCore.HiddenNow(2, 25, 26) == 0, "script sees more than native: none subtracted");

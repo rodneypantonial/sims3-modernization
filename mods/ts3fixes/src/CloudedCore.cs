@@ -538,6 +538,12 @@ namespace Ts3Fixes
         }
 
 
+        // docs/370 §59: Sims on the lot sit in the lot vector (script sees them there) but are no lot content; an unreadable count stays -1
+        public static int NativeLessSims(int native, int sims)
+        {
+            return native < 0 ? native : Math.Max(0, native - sims);
+        }
+
         public static int HiddenNow(int atPageIn, int native, int visible)
         {
             if (atPageIn <= 0 || native < 0 || visible < 0) return 0;

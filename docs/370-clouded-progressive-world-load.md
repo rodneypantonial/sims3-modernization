@@ -2622,3 +2622,25 @@ retry 5 s later (`failed 14 forced 14`; `forced` counts Play Flow loads, not ret
 Integration note (2026-12-05, `gaps/clouded-integ-1205`): only this born-line part of e34add8a0 is taken (its re-cloud and
 de-sim parts stay on `gaps/f2-recloud-desim-1205`); the section was §43 there and is §58 here (§43 is lever 1). The rc1k build and
 queue named above belong to the re-cloud line; here the fix rides in the integration build. Ledger row I-666-7 there = I-660-50 here.
+## 59. gape3 bp round trip: two stair-only born lots not taken back from the save; a Sim counted on the park (2026-12-05, triage, built, not run)
+
+Logs: `probe-out/queue/clouded-all-gape3-1205-2026-12-05-bp-clouded-gape3*` (`-0147-ts3native.log`). One soft fail (step 20):
+`roundtrip listed 9 equal 6 differs 3 pending 0`. Every other step passed; the ScriptError xml is NRaas Overwatch "Destroyed
+Object Found" x4 (doors, no stack).
+
+1. **`0xF5900032D8AD2250` (community, `kMisc_Visitors`, 6/15) and `0x6C1100342B1C14C0` (`kSmallPark`, 2/37): our bug, objects
+   lost** [verified, log + code]. Both were born at the mark (holders matrix: born, no holder), never paged in during game 2 (left 3
+   at the save), and `manifest-written lots=3`; the reload read `manifest-read lots=1 of 3 (not empty 2)`. The lots held only
+   their architecture `Stairs` (x6, x2) after the reload and the round trip names every non-architecture class missing. A row is
+   written foreign only when the lot vector holds objects at the save (`ClManifestRow`), so both counted 0 at the save; at the
+   save load the build managers make the `Stairs` (not a world-file load, the helper-creator deferral does not apply), the lots
+   read "not empty", and `ClReloadTakes` kept them as saved ("filled after an earlier manifest"). That reason only holds for a
+   nearest-earlier manifest. Fix (native): with this save's own manifest (`exact`), a listed lot with objects is taken foreign
+   (layer beside them, §31 twin drop). The third lot made it only because the forced `WeatherStone` made it foreign at the save.
+2. **`0x6C11003475C24E60` (`kSmallPark`, 70/69, census equal): count rule** [inferred: a Sim]. Paged in `census=equal` 69/69, the
+   round trip seconds later read 70 with no class change. `lot.GetObjects` walks the same lot vector as the native count
+   (docs/121), and `CbState` dropped Sims only on the script side, so a Sim walking onto the park reads +1 (§36.3's first
+   candidate). Fix (ts3fixes): `CbState` subtracts the Sims script sees in the vector (`CloudedCore.NativeLessSims`); the
+   `roundtrip-diff` line now prints `native N sims S` so a non-Sim hidden object (I-660-19) still reads differs and is named.
+3. Tests: native selftest (exact-manifest take, gone still dropped), cloudedcensus (Sim case, unreadable count, source check).
+   Unproven until a rerun: the two lots page in at the fill after the reload with twins dropped, and the park extra was a Sim.
