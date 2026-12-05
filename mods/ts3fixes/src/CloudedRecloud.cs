@@ -81,7 +81,7 @@ namespace Ts3Fixes
 
         // one re-clouded lot of this session
         sealed class RcKept { public ulong Container; public GameObject Item; public int Kind; public uint Slot; }
-        sealed class RcLot { public ulong Id; public List<string> Census; public List<RcKept> Kept; public List<string> KeptLayout; public bool Same; public List<string> Pose; }
+        sealed class RcLot { public ulong Id; public List<string> Census; public List<RcKept> Kept; public List<string> KeptLayout; public bool Same; public List<string> Pose; public Dictionary<string, string> Refs; }
         static readonly Dictionary<ulong, RcLot> sRcLots = new Dictionary<ulong, RcLot>();
         // D3 baseline: census lines when the lot's born page-in check passed this session
         static readonly Dictionary<ulong, List<string>> sRcBorn = new Dictionary<ulong, List<string>>();
@@ -142,6 +142,90 @@ namespace Ts3Fixes
             }
             lines.Sort(string.CompareOrdinal);
             return lines;
+        }
+
+        // rc1k (docs/370 §59): the non-null reference fields of each native-vector object at re-cloud ("id:Type.field" -> value
+        // type; a PlantDefinition field keeps its PlantName), so the page-in can list every field the page brought back null
+        static readonly Dictionary<Type, List<FieldInfo>> sRcRefMemo = new Dictionary<Type, List<FieldInfo>>();
+        static List<FieldInfo> RcRefFields(Type t)
+        {
+            List<FieldInfo> r;
+            if (sRcRefMemo.TryGetValue(t, out r)) return r;
+            r = new List<FieldInfo>();
+            for (Type b = t; b != null && b != typeof(object); b = b.BaseType)
+                foreach (FieldInfo f in b.GetFields(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly))
+                    if (!f.FieldType.IsValueType && f.FieldType != typeof(string)) r.Add(f);
+            sRcRefMemo[t] = r;
+            return r;
+        }
+
+        static Dictionary<string, string> RcRefs(List<ulong> vector)
+        {
+            Dictionary<string, string> refs = new Dictionary<string, string>();
+            foreach (ulong o in vector)
+            {
+                IScriptProxy p = Simulator.GetProxy(new ObjectGuid(o));
+                object t = p == null ? null : p.Target;
+                if (t == null) continue;
+                foreach (FieldInfo f in RcRefFields(t.GetType()))
+                {
+                    object v = null;
+                    try { v = f.GetValue(t); } catch (Exception) { }
+                    if (v == null) continue;
+                    Sims3.Gameplay.Objects.Gardening.PlantDefinition pd = v as Sims3.Gameplay.Objects.Gardening.PlantDefinition;
+                    refs[o.ToString("X16") + ":" + f.DeclaringType.Name + "." + f.Name] = pd != null ? "plant:" + pd.PlantName : v.GetType().Name;
+                }
+            }
+            return refs;
+        }
+
+        // the fields RcRefs saw set that read null now, grouped "Type.field xN"; a PlantDefinition field is set back from the
+        // plant list by its name (EA's own ImportContent rule; Plant.OnLoad deletes a plant whose PlantDef is null at the next load)
+        static string RcNulled(Dictionary<string, string> refs, out int nulled, out int repaired)
+        {
+            nulled = repaired = 0;
+            if (refs == null) return "";
+            Dictionary<string, int> by = new Dictionary<string, int>();
+            foreach (KeyValuePair<string, string> e in refs)
+            {
+                int c = e.Key.IndexOf(':');
+                IScriptProxy p = Simulator.GetProxy(new ObjectGuid(Convert.ToUInt64(e.Key.Substring(0, c), 16)));
+                object t = p == null ? null : p.Target;
+                if (t == null) continue;   // gone objects are the census's business
+                FieldInfo f = null;
+                foreach (FieldInfo x in RcRefFields(t.GetType())) if (x.DeclaringType.Name + "." + x.Name == e.Key.Substring(c + 1)) { f = x; break; }
+                object v = null;
+                try { v = f == null ? null : f.GetValue(t); } catch (Exception) { }
+                if (f == null || v != null) continue;
+                nulled++;
+                string k = e.Key.Substring(c + 1);
+                int n; by.TryGetValue(k, out n); by[k] = n + 1;
+                if (e.Value.StartsWith("plant:"))
+                {
+                    Sims3.Gameplay.Objects.Gardening.PlantDefinition pd = Sims3.Gameplay.Objects.Gardening.PlantDefinition.GetPlantDefinition(e.Value.Substring(6));
+                    if (pd != null) try { f.SetValue(t, pd); repaired++; } catch (Exception) { }
+                    // Plant.OnLoad saw the null and queued the plant for EA's next post-world-load delete: take it off again
+                    try
+                    {
+                        FieldInfo df = typeof(GameObject).GetField("sDeleteObjectsPostWorldLoad", BindingFlags.Static | BindingFlags.NonPublic);
+                        List<GameObject> del = df == null ? null : df.GetValue(null) as List<GameObject>;
+                        if (pd != null && del != null) del.Remove(t as GameObject);
+                    }
+                    catch (Exception) { }
+                }
+            }
+            List<string> parts = new List<string>();
+            foreach (KeyValuePair<string, int> e in by) parts.Add(e.Key + " x" + e.Value);
+            parts.Sort(string.CompareOrdinal);
+            return string.Join(", ", parts.ToArray());
+        }
+
+        // up to 3 pose lines on each side that differ (which object moved, turned or came back elsewhere)
+        static string RcPoseDiff(List<string> was, List<string> now)
+        {
+            List<string> a = RecloudCore.Missing(was, now), b = RecloudCore.Missing(now, was);
+            return " pose-was [" + string.Join(", ", a.GetRange(0, Math.Min(3, a.Count)).ToArray()) + (a.Count > 3 ? ", +" + (a.Count - 3) : "")
+                + "] pose-now [" + string.Join(", ", b.GetRange(0, Math.Min(3, b.Count)).ToArray()) + (b.Count > 3 ? ", +" + (b.Count - 3) : "") + "]";
         }
 
         // class, position and forward of each native-vector object, sorted (RecloudCore.PoseLine)
@@ -731,6 +815,7 @@ namespace Ts3Fixes
             List<ulong> vector = new List<ulong>();
             List<string> before = RcCensus(id, vector);
             List<string> pose = RcPose(id);
+            Dictionary<string, string> fieldRefs = RcRefs(vector);
             string why = null;
             RcStage("facts objects=" + vector.Count);
             try
@@ -816,7 +901,7 @@ namespace Ts3Fixes
             int outByDrop = RcDeadOutside().Count - outsideDead.Count, keptGone = 0;
             foreach (RcKept k in kept) if (k.Item.HasBeenDestroyed) keptGone++;
             CloudedNative.Imposter(lo, hi, 1);
-            RcLot rl2 = new RcLot(); rl2.Id = id; rl2.Census = before; rl2.Kept = kept; rl2.KeptLayout = keptLayout; rl2.Same = same; rl2.Pose = pose;
+            RcLot rl2 = new RcLot(); rl2.Id = id; rl2.Census = before; rl2.Kept = kept; rl2.KeptLayout = keptLayout; rl2.Same = same; rl2.Pose = pose; rl2.Refs = fieldRefs;
             sRcLots[id] = rl2;
             c[kRcOuts]++;
             if (!same) c[kRcWritten]++;
@@ -867,14 +952,19 @@ namespace Ts3Fixes
             if (why == null) try { why = RcReattach(r, out keptOk); } catch (Exception x) { why = "reattach threw " + x.GetType().Name; }
             List<string> now = RcCensus(k.Id, null);
             bool equal = RecloudCore.SameLines(r.Census, now);
-            bool poseEq = r.Pose == null || RecloudCore.SameLines(r.Pose, RcPose(k.Id));
+            List<string> poseNow = RcPose(k.Id);
+            bool poseEq = r.Pose == null || RecloudCore.SameLines(r.Pose, poseNow);
+            int nulled, repaired;
+            string nulledBy = RcNulled(r.Refs, out nulled, out repaired);
             bool complete = true;
             int dangling = lot == null ? 0 : RcDangling(lot, out complete);
-            if (!equal || !poseEq || why != null || dangling != 0 || !complete || RcMarshaler.sUnresolved != 0) c[kRcInDiffer]++; else c[kRcInOk]++;
+            if (!equal || !poseEq || nulled != 0 || why != null || dangling != 0 || !complete || RcMarshaler.sUnresolved != 0) c[kRcInDiffer]++; else c[kRcInOk]++;
             string l = "recloud in lot=0x" + k.Id.ToString("X16") + " census=" + (equal ? "equal" : "differs") + " objects=" + now.Count + "/" + r.Census.Count
                 + " same=" + (r.Same ? 1 : 0) + " kept=" + keptOk + "/" + (r.Kept == null ? 0 : r.Kept.Count) + " tokens=" + RcMarshaler.sRead + " byref=" + RcMarshaler.sByRef
                 + " ms=" + k.Ms.ToString("F1") + " passes=" + k.Passes + " pose=" + (poseEq ? "equal" : "differs");
             if (RcMarshaler.sUnresolved != 0) l += " unresolved=" + RcMarshaler.sUnresolved + " first " + RcMarshaler.sFirstUnresolved;
+            if (!poseEq) l += RcPoseDiff(r.Pose, poseNow);
+            if (nulled != 0) l += " nulled=" + nulled + " repaired=" + repaired + " [" + nulledBy + "]";
             if (dangling != 0) l += " Dangling=" + dangling;
             if (!complete) l += " walk-incomplete";
             if (why != null) l += " problem: " + why;
@@ -1204,11 +1294,14 @@ namespace Ts3Fixes
                 bool eq = RecloudCore.SameLines(RecloudCore.Classes(e.Value), RecloudCore.Classes(now));
                 if (eq) equal++; else differ++;
                 List<string> poseSaved;
-                bool poseEq = !sRcSavedPose.TryGetValue(e.Key, out poseSaved) || RecloudCore.SameLines(poseSaved, RcPose(e.Key));
+                List<string> poseNow = RcPose(e.Key);
+                bool poseEq = !sRcSavedPose.TryGetValue(e.Key, out poseSaved) || RecloudCore.SameLines(poseSaved, poseNow);
                 if (poseSaved != null) { if (poseEq) poseEqual++; else poseDiffer++; }
                 sRcSavedPose.Remove(e.Key);
                 DiagLine("recloud reload lot=0x" + e.Key.ToString("X16") + " census=" + (eq ? "equal" : "differs") + " objects=" + now.Count + "/" + e.Value.Count
-                    + " ids=" + (RecloudCore.SameLines(e.Value, now) ? "same" : "changed") + " pose=" + (poseEq ? "equal" : "differs"));
+                    + " ids=" + (RecloudCore.SameLines(e.Value, now) ? "same" : "changed") + " pose=" + (poseEq ? "equal" : "differs")
+                    + (eq ? "" : " missing [" + string.Join(", ", RecloudCore.Missing(RecloudCore.Classes(e.Value), RecloudCore.Classes(now)).ToArray()) + "]")
+                    + (poseEq ? "" : RcPoseDiff(poseSaved, poseNow)));
                 sRcSaved.Remove(e.Key);
             }
             string r = "recloud: status out " + sRcLots.Count + " reload equal " + equal + " differs " + differ + " pending " + pending + " damaged " + (sRcDamaged ? 1 : 0)
