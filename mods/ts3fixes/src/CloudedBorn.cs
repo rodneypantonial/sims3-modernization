@@ -171,6 +171,7 @@ namespace Ts3Fixes
                 ulong g = LoadSaveManager.GetCurrentGameGuid(); long t = SimClock.CurrentTicks;
                 n = CloudedNative.Open(GameUtils.GetCurrentWorld().ToString(), Lo(g), Hi(g), Lo((ulong)t), Hi((ulong)t));
                 if (n > 0 && !GameStates.IsNewGame) PatchCounters()[1957]++;
+                if (n > 0 && GameStates.IsNewGame) sCbBornT0 = t;   // §54: a new game's born lots are born from this load (a save's: since its day 0)
                 // docs/370 §28: this event runs before InWorldState.Startup's PostWorldInitializers (EA's ToInWorldState queues the
                 // state change from it), so HasData is not known yet; the mark runs at the end of WorldBuilderData.StartupComplete
                 sCbMarkPending = n == 0 && ShortcutOn("cloudedborn");
@@ -793,7 +794,7 @@ namespace Ts3Fixes
             CbDiag("cloudedborn: pagein lot=0x" + id.ToString("X16") + " why=" + k.Why + " rc=" + rc + " ms=" + k.Ms.ToString("F1") + " passes=" + k.Passes + " objects=" + count
                 + " vanilla=" + k.N + " random=" + st.Rand + (twins > 0 ? " twins=" + twins : "") + " worth=" + worth + " vanilla-worth=" + k.W + " census=" + (rc != 0 ? "none" : refill ? "refill" : ok ? "equal" : "differs"));
             // §43.6 G6/G7: after the check (world-file state), what vanilla did to these objects while the lot was born
-            if (rc == 0 && lot != null) CbDayReplay(lot, id);
+            if (rc == 0 && lot != null) { CbDayReplay(lot, id); CxCatchUp(lot, id); }   // §54: then the objects' own missed alarms
         }
 
         static long CbNowUs() { uint u = SrcNowUs(); sCbNow += unchecked(u - sCbLastUs); sCbLastUs = u; return sCbNow; }
@@ -1045,6 +1046,7 @@ namespace Ts3Fixes
                 DiagLine(v);
                 return v;
             }
+            if (op.StartsWith("catchup")) return CxCheck(op);   // docs/370 §54 harness
             if (op == "venuenpc" || op == "venuehh") return VnVisitCheck(op == "venuehh");   // docs/370 §43 lever 1
             if (op == "desimhome" || op == "desimhomepos") return UdHomeCheck(op == "desimhomepos");   // docs/370 §42: a de-instantiated resident comes home (destination page-in)
             if (op == "desimstate") return UdState();   // docs/370 §42: fades by kind, inventory stashed / restored, beds released

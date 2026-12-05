@@ -60,7 +60,7 @@ namespace Ts3Fixes
         static string CbCleanupReplay(Lot lot)
         {
             long tph = SimClock.ConvertToTicks(1f, TimeUnit.Hours);
-            long t0 = sCbBornT0 >= 0 ? sCbBornT0 : 3 * tph;   // a save's list: born since the new game (day 0, after its 3:00) [inferred]
+            long t0 = CbBornSince(tph);
             int runs = CloudedCore.DailyRunsBetween(t0, SimClock.CurrentTicks, tph, 3.0);
             if (runs <= 0) return "none";
             Sim active = Sim.ActiveActor;

@@ -2204,6 +2204,90 @@ byte-for-byte what a vanilla save of that lot holds.
 Recommendation: C now (documented), A as an opt-in "save fully" op if Rodney wants mod-off safety for every save; B is rejected
 (not exact). A mod-off harness job (two jobs sharing a save) is needed for A either way.
 
+
+## 54. Gap G9: objects' own sim time on born and re-clouded lots (catch-up at page-in) (2026-12-05, static + built, not run)
+
+Goal (Rodney): load and unload every object at will with saves safe, as the base for streaming. A born lot's objects are made
+from the world file at page-in; vanilla made the same objects at the world load and let them run their own timers since. G9 =
+everything those timers did in between. Switch `kCloudedCatchUp` (shortcut `cloudedcatchup`, default off, needs `cloudedborn`),
+code `CloudedCatchUp.cs`, pure scheduler `CloudedCore.CatchUpRun` / `CatchUpFirst`.
+
+### 54.1 Catalogue: per-object time mechanisms on lot objects (script decompile, method names only)
+
+How EA runs them [verified]: `GameObject.AddAlarm*` puts an object's alarm on its lot's own `AlarmManager` (a Sim's, or an object
+without a lot, on `AlarmManager.Global`); `Lot.Simulate` runs that manager outside the `ShouldSimulate` gate, so alarms fire on
+lots without Sims. `AddAlarmDay` (every day) is `AddAlarmRepeating(hours to that hour, 1 day)`: its phase is the clock's, not the
+call's. A late repeating alarm fires once and skips the missed repeats. No object owns its own RNG stream: `RandomUtil` and
+`RandomGen` are the global `SimIFace.RandomGen` (only `Pregnancy` seeds a `Random`). No lot object ticks through
+`ISimulationObject` / `Simulator.AddObject` for its own state (only household `SharedFridgeInventory` and `TreeOfProsperity`).
+
+| mechanism | classes (examples) | EA entry | after dt, no Sim | draws | catch-up (§54.2) |
+|---|---|---|---|---|---|
+| plant growth, daily | `Plant`, `HarvestPlant`, `MoneyTree`, `OmniPlant` | `OnCreation`: `AddAlarmDay(5:00 + up to 15 min, EvaluatePlantGrowth)` | on every lot that is not the active household's home or owned property `PlantHelper.IsLotAutoPlantGrow` -> private `AutoGrow`: alive, no weeds, no fertilizer, water 50, then p = 0.5 one stage up (at Harvest: `DeleteHarvestables`). A born lot is always auto-grow: no wilting, no death [verified] | global | replayed (EA's `EvaluatePlantGrowth`, dormancy from today's season) |
+| fruit | `HarvestPlant` | `PostGrowthEvaluation` -> `CreateHarvestables` (Gaussian yield, random slots, timeout `HarvestStateDurationMin..Max` days) -> `DeleteHarvestables` -> fade -> `DeleteHarvestablesEnd` | fruit appears, rots away, plant back to Mature; auto-grow lots never go barren [verified] | global | replayed (both one-shots) |
+| prepared food spoil | `PreparedFood`, `ServingContainer`, `Cake`, `PizzaBox` | `AddSpoilageAlarm` -> `ForceSpoil` re-arms every 8 h (`kBaseTimeToNextFoodSpoilageStage`) until Horrifying | quality steps, smell broadcaster, VFX [verified] | none | replayed (deterministic) |
+| raw ingredients | `Ingredient` | none | never spoil (`IsFresh` never reset) [verified] | - | nothing to do |
+| fridge food | `SharedFridgeInventory` (household) | spoil multiplier on the food's alarm | household inventories only; community lots have none and the nightly cleanup empties non-home fridges [verified] | - | nothing on a born lot |
+| ageing / decay | `TrashPile` (fresh -> old -> ancient), `HarvestableShreds`, `CarvedPumpkin` (rot, light out), `MeltedHeap`, `Wildflower` (lifespan) | one-shot / repeating alarms | look and smell change, object fades or is destroyed [verified] | `Wildflower` jitter global | replayed |
+| honey, nectar | `BeekeepingBox.ProduceHoney` (repeating), `NectarRack.GenerateDailyBottles` (daily) | alarms | stock grows / daily bottles [verified] | wax chance global | replayed |
+| object spawners | `ObjectSpawner` (seeds, insects, rocks / gems / metals, shells, sea life, minor pets, dig sites), `FishingSpot` | `OnStartup` -> `TriggerSpawn` / `DeleteOldestUntakenObject` (NeverPersisted); fishing spot daily activate / deplete | spawns up to capacity, oldest untaken item deleted [verified] | global | NOT replayed: spawns are the §16 random / §17 kept content of the census; open |
+| fish tank / bowl | `FishTank`, `FishBowlBase` | `OnIncreaseDirtiness`, `OnFilthyFishShouldDie`, `OnHungryFishShouldDie`, woohoo / prey, `KillFish` | dirt, deaths, breeding [verified alarms] | global (Gaussian intervals) | NOT replayed (callbacks not read in full); open |
+| coop, pet feeder | `ChickenCoopClassic` (`AddEggs`, `OnEggGoesPutrid`, `RemoveChicks`), `PetFeedingStation.AutoFeedAlarmCallback` | alarms | eggs, bowl refill [verified alarms] | not read | NOT replayed; open |
+| fire, candles, fireplaces | `Fire`, `Fireplace`, `FirePit`, `BonFire`, `Candle` | spread / going out alarms | only after a Sim lights them; `Candle` has no alarm [verified] | global | nothing on a born lot [inferred] |
+| dirt, breakage | `CleanableComponent`, `RepairableComponent` | use only (`DirtyInc`, `BreakObject`) | nothing over time [verified] | - | nothing to do |
+| puddles, burnt tiles | lot `PuddleManager`, `FireManager` | evaporate / spread / remove | on the lot record, ran while born (§43.6 G6) | - | nothing to do |
+| shop registers | `ConsignmentRegister`, `BotShopRegister`, `RelicStoreRegister`, `BakeSaleTable`, `ShoppingPedestal` | daily / magic-hour alarms | stock rotation; payouts are the active household's [verified alarms] | not read | NOT replayed; open |
+| cosmetic | lights, gnomes, TV, VFX, car headlights | visual callbacks | no saved state | - | nothing to do |
+| lot-wide: daily cleanup | `LotManager.CleanUpLotsAndInventories` (3:00) | `Lot.MagicallyCleanUp` | §43.6 G6 `CbCleanupReplay` | - | done (§43.6) |
+| lot-wide: neighbour chores | `Lot` `CheckMail`, `EmptyTrash`, `GardenOutside` | push Sims on the lot | none without Sims [verified] | - | nothing to do |
+| lot-wide: bills / mail, newspaper, value change | `Mailbox` / `Bill` (`CreateRegularBillForHousehold`), `NewspaperDeliverySituation`, `GameObject.AppreciationDepreciationCallback` | global alarms / service Sims | active household only (newspaper: households [inferred]) | - | nothing on a born lot (household lots never cloud) |
+
+### 54.2 What vanilla gives after dt, and the catch-up (built)
+
+Virtual time: 0 = the moment the lot was born (this session's mark, a new game's load, else a save's day 0 after 3:00, as
+§43.6), dt = now. At page-in (`CbFinish`, after the census line and the day replay) `CxCatchUp` reads the lot's `AlarmManager`
+timers (private `mTimers`, by reflection) and replays the allowed ones in fire order, exactly as `AlarmManager.Simulate` would
+have on a loaded lot: a one-shot is removed before its callback, an alarm a callback adds counts from that virtual fire (fruit
+timeout, fade end, the next spoil step), an alarm a callback removes drops out. Afterwards each surviving allowed alarm is moved
+(`UpdateAlarmTime`) to vanilla's next fire. A whole-day repeat keeps its hour of day; every other alarm counts from when it was set
+(a page-in alarm stands for the one vanilla set at the world load). Allowed = object-only callbacks read in the decompile:
+`Plant.EvaluatePlantGrowth`, `HarvestPlant.DeleteHarvestables` / `DeleteHarvestablesEnd`, `PreparedFood.ForceSpoil` /
+`FoodSpoilageAlarmHandler`, `TrashPile` fresh -> old -> ancient, `HarvestableShreds` decay, `CarvedPumpkin` rot / light out,
+`MeltedHeap.Melt`, `Wildflower` lifespans, `BeekeepingBox.ProduceHoney`, `NectarRack.GenerateDailyBottles`. Yielding alarms,
+Sim-owned alarms and every other callback are never fired or moved. Cap 2000 fires per lot (logged `capped`).
+
+Deterministic (spoil, ageing, lifespans without jitter): equal to vanilla. Random (plant stage, fruit yield and timeout, honey
+wax, wildflower jitter): the draws are EA's own calls from the global stream, so each result is from EA's distribution with the
+right number of draws, but not vanilla's exact sequence (vanilla's sequence depends on every other draw in the world; there is no
+per-object stream to replay). A household Sim visiting the lot sees a plausible garden. Plant dormancy is read from today's season
+for every replayed day [inferred, I-660-V08].
+
+Log: `clouded-catchup: lot=0x... mechanisms=Plant.EvaluatePlantGrowth:6,... dt=52.0h fires=N moved=M plants=P
+plants-without-alarm=Q [capped] [threw=T]`; `unknown-scope` / `household` lines fire nothing. `plants-without-alarm` > 0 would mean
+the page-in made plants without `OnCreation` (their daily alarm is only added there; I-660-V07).
+
+### 54.3 Re-cloud (design, not built here: the re-cloud lane is `feature/recloud-1204`)
+
+A re-clouded lot comes back from its page-out state, not the world file. Capture at page-out, per object: the allowed alarms'
+time left (handle -> callback name, left, period) plus the state the callbacks read (plant `GrowthState`, alive, fruit in slots;
+food quality step; trash pile age; ageing objects' stage). Page-in restores the state, re-arms the alarms with the captured time
+left, then calls `CxCatchUp(lot, id, t0 = page-out clock)`: the same replay runs from the page-out moment. Sidecar only (no mod data
+in saves). Until then a re-cloud page-in replays from the born clock.
+
+### 54.4 Open
+
+Spawners (census interplay §16 / §17), fish tanks, coops and pet feeders, shop registers and fishing spots: catalogued, not
+replayed. Harness: queue `clouded-catchup-1205.json` (§54.5). Build `ts3fixes.clouded-catchup-1205`.
+
+### 54.5 Queue
+
+`clouded-catchup-1205.json`, SV, collect-all (NOT ARMED): game 1 (the mark, every lot loaded = the vanilla control) picks the
+lowest marked non-household lot with plants (`catchuppick`), jumps the clock two days (5:00 passes twice) and logs its state
+(`clouded-catchup: state ... born=False`); game 2 (born) holds the fill, makes the same jumps, pages the lot in (`catchuppage`,
+why=catchup) and logs the catch-up line and its state (`born=False` after the page-in). Compare the two state lines by hand: stages
+within one or two steps per plant (p = 0.5 a day), `dead=0`, `weeds=0`, food spoiled equal. Self-test: `CatchUpRun` / `CatchUpFirst`
+cases (day phase, one-shot chain, alarm added by a fire, removed alarm, cap) and source shape; 4 new mutants (14/14 killed).
+
 ## 55. Skip-list row layout: flags word + ext word (2026-12-05, static, built, not run)
 
 One layout for every clouded skip-list / manifest row bit (native `clouded.cpp` `CL_*` comment block, managed `CloudedCore`

@@ -465,6 +465,78 @@ namespace Ts3Fixes
             return (int)(Math.Floor(h1 / 24.0) - Math.Floor(h0 / 24.0));
         }
 
+        // §54: one alarm of a paged-in object as the catch-up sees it. Key = EA's handle; LeftH = real time left now; PeriodH > 0 =
+        // repeating; Allowed = its callback is on the catch-up list (others are left as EA set them at the page-in).
+        public delegate List<CatchUpAlarm> CatchUpSnapshot();   // no Func<> in the game's .NET 2.0 profile
+        public delegate void CatchUpFire(CatchUpAlarm a);
+        public sealed class CatchUpAlarm
+        {
+            public object Key; public double LeftH, PeriodH; public bool Allowed; public string Name;
+            public double Off, Next;   // set by CatchUpRun: virtual time it was set at, virtual time of its next fire (0 = born, dt = now)
+        }
+
+        // §54: virtual first fire of an alarm set at virtual time off whose real time left is leftH, now = virtual dt. A repeating
+        // alarm whose period is whole days keeps its hour of day (AddAlarmDay: phase from the clock, not from when it was set) [verified
+        // AlarmManager.AddAlarmDay = AddAlarmRepeating(hours to the hour, 1 day) or weekly timers]; any other alarm runs from when it
+        // was set (AddAlarm / AddAlarmRepeating count from the call).
+        public static double CatchUpFirst(double leftH, double periodH, double off, double dtH)
+        {
+            if (periodH > 0 && periodH % 24.0 == 0)
+            {
+                double f = (leftH + dtH - off) % periodH;   // its real next fire is virtual dtH + leftH
+                if (f <= 0) f += periodH;
+                return off + f;
+            }
+            return off + leftH;
+        }
+
+        // §54: replays the allowed alarms of one object in virtual time (0 = the moment the lot was born, dtH = now) in fire order,
+        // the way AlarmManager.Simulate would have fired them: snapshot() lists the object's alarms as they are now, fire(a) runs
+        // EA's callback (one-shot: removed first, as Simulate does). Alarms a callback adds count from the virtual moment they were
+        // added; alarms a callback removes drop out. Returns the fires (at most cap); shifts gets each surviving allowed alarm's
+        // real change (hours, + = later) so its next fire is where vanilla has it. Not-allowed alarms are never fired or moved.
+        public static int CatchUpRun(CatchUpSnapshot snapshot, CatchUpFire fire, double dtH, int cap,
+            Dictionary<object, double> shifts, out bool capped)
+        {
+            capped = false;
+            Dictionary<object, CatchUpAlarm> known = new Dictionary<object, CatchUpAlarm>();
+            foreach (CatchUpAlarm a in snapshot())
+                if (a.Allowed) { a.Off = 0; a.Next = CatchUpFirst(a.LeftH, a.PeriodH, 0, dtH); known[a.Key] = a; }
+            int fires = 0;
+            while (true)
+            {
+                CatchUpAlarm due = null;
+                foreach (CatchUpAlarm a in known.Values) if (a.Next <= dtH && (due == null || a.Next < due.Next)) due = a;
+                if (due == null) break;
+                if (fires >= cap) { capped = true; break; }
+                double tau = due.Next;
+                fire(due);
+                if (due.PeriodH > 0) due.Next += due.PeriodH; else known.Remove(due.Key);
+                fires++;
+                Dictionary<object, bool> seen = new Dictionary<object, bool>();
+                foreach (CatchUpAlarm a in snapshot())
+                {
+                    if (!a.Allowed) continue;
+                    seen[a.Key] = true;
+                    CatchUpAlarm k;
+                    if (known.TryGetValue(a.Key, out k)) { k.LeftH = a.LeftH; continue; }
+                    if (a.Key.Equals(due.Key)) continue;   // the one-shot just fired, if the snapshot still lists it
+                    a.Off = tau; a.Next = CatchUpFirst(a.LeftH, a.PeriodH, tau, dtH); known[a.Key] = a;
+                }
+                List<object> gone = new List<object>();
+                foreach (object key in known.Keys) if (!seen.ContainsKey(key)) gone.Add(key);
+                foreach (object key in gone) known.Remove(key);
+            }
+            if (shifts != null)
+                foreach (CatchUpAlarm a in known.Values)
+                {
+                    double want = a.Next - dtH;   // > 0 unless capped
+                    if (want > 0 && Math.Abs(want - a.LeftH) > 1e-6) shifts[a.Key] = want - a.LeftH;
+                }
+            return fires;
+        }
+
+
         public static int HiddenNow(int atPageIn, int native, int visible)
         {
             if (atPageIn <= 0 || native < 0 || visible < 0) return 0;

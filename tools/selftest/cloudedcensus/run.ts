@@ -86,7 +86,7 @@ console.log('untagged venue pinned and recounted ok');
 
 // docs/370 §43.6 G6/G7: the day replay runs after the census line, only for a page-in that passed (rc 0), and the cleanup
 // never runs for an unknown scope or the active household's lot
-const pinLine = fin.indexOf('CbDiag("cloudedborn: pagein lot=0x"'), dayCall = fin.indexOf('if (rc == 0 && lot != null) CbDayReplay(lot, id);');
+const pinLine = fin.indexOf('CbDiag("cloudedborn: pagein lot=0x"'), dayCall = fin.indexOf('if (rc == 0 && lot != null) { CbDayReplay(lot, id); CxCatchUp(lot, id); }');
 if (pinLine < 0 || dayCall < pinLine) { console.log('FAIL CbFinish: day replay must follow the census check'); process.exit(1); }
 const cl = day.slice(day.indexOf('static string CbCleanupReplay('), day.indexOf('static FieldInfo sCbWindInst'));
 const iUnk = cl.indexOf('if (active == null || Household.ActiveHousehold == null) return "unknown-scope'), iHh = cl.indexOf('lot.Household == Household.ActiveHousehold) return "household'), iLoop = cl.indexOf('foreach (GameObject item in lot.FindAllObjectsToClean())');
@@ -148,6 +148,19 @@ console.log('wildflower spring pick pages in first ok');
 // mutations: each must turn the selftest red (proves the tests see the rule)
 import { writeFileSync } from 'node:fs';
 const core = readFileSync(join(ROOT, 'mods', 'ts3fixes', 'src', 'CloudedCore.cs'), 'utf8');
+// docs/370 §54: the catch-up skips the household lot and an unknown scope before it fires anything, fires object alarms only,
+// removes a one-shot before its callback (as AlarmManager.Simulate), never replays a yielding alarm, and is switch-gated.
+const cu = readFileSync(join(ROOT, 'mods', 'ts3fixes', 'src', 'CloudedCatchUp.cs'), 'utf8');
+const cuRun = cu.slice(cu.indexOf('static string CxRun('), cu.indexOf('static string CxCheck('));
+const iU = cuRun.indexOf('if (Household.ActiveHousehold == null) return'), iH = cuRun.indexOf('lot.Household == Household.ActiveHousehold) return'), iR = cuRun.indexOf('CloudedCore.CatchUpRun(');
+if (iU < 0 || iH < 0 || iR < 0 || iU > iR || iH > iR) { console.log('FAIL CxRun: unknown-scope / household exits before the replay'); process.exit(1); }
+if (!cuRun.includes('if (owner == null || owner is Sim) continue;') || !cuRun.includes('!(bool)sCxYield.GetValue(t, null)')) { console.log('FAIL CxRun: object alarms only, no yielding alarm'); process.exit(1); }
+const iRm = cuRun.indexOf('if (a.PeriodH <= 0) mgr.RemoveAlarm((AlarmHandle)a.Key);'), iCb = cuRun.indexOf('try { cb(); }');
+if (iRm < 0 || iCb < 0 || iRm > iCb) { console.log('FAIL CxRun: a one-shot is removed before its callback'); process.exit(1); }
+if (!/static bool CxOn\(\) \{ return Instantiator\.kCloudedCatchUp && ShortcutOn\("cloudedcatchup"\) && ShortcutOn\("cloudedborn"\); \}/.test(cu) || !cu.includes('if (lot != null && CxOn())')) { console.log('FAIL CloudedCatchUp: gated by kCloudedCatchUp + cloudedborn'); process.exit(1); }
+for (const k of ['"Plant.EvaluatePlantGrowth"', '"HarvestPlant.DeleteHarvestablesEnd"', '"PreparedFood.ForceSpoil"']) if (!cu.includes(k)) { console.log('FAIL CloudedCatchUp allow list lacks ' + k); process.exit(1); }
+console.log('catch-up gated, household / unknown skip, one-shot order ok');
+
 const mutants: [string, string, string][] = [
   ['CC override no longer pins', 'if (!l.Known && (l.Statics > 0 || l.Instance > 0 || l.Cctor))', 'if (false)'],
   ['unknown H3 default not PIN', 'H3(kRulePin, "BotShopRegister"', 'H3(kRuleWhole, "BotShopRegister"'],
@@ -188,6 +201,10 @@ const mutants: [string, string, string][] = [
   ['S3 save never waits', 'return !travel && pending > 0 && frames < kSaveDrainFrames;', 'return false;'],
   ['S3 travel save waits', 'return !travel && pending > 0', 'return pending > 0'],
   ['S3 replay forced twice', 'return lotInWorld && !replayed;', 'return lotInWorld;'],
+  ['catch-up day alarm phase from its set time', 'if (periodH > 0 && periodH % 24.0 == 0)', 'if (false)'],
+  ['catch-up added alarm counts from now', 'a.Off = tau; a.Next = CatchUpFirst(a.LeftH, a.PeriodH, tau, dtH);', 'a.Off = dtH; a.Next = CatchUpFirst(a.LeftH, a.PeriodH, dtH, dtH);'],
+  ['catch-up cap ignored', 'if (fires >= cap) { capped = true; break; }', ''],
+  ['catch-up alarms not moved', 'shifts[a.Key] = want - a.LeftH;', 'shifts[a.Key] = 0;'],
 ];
 let killed = 0;
 for (const [name, from, to] of mutants) {
