@@ -64,7 +64,7 @@ namespace Ts3Fixes
         // once per mark, before the lot loop: the dirty flag the arrival pass will read (nothing clears it in between)
         static void CwtMarkStart(bool future)
         {
-            sCwtPick.Clear(); sCwtCeLots.Clear();
+            sCwtPick.Clear(); sCwtCeLots.Clear(); sCtsMark.Clear();
             sCwtCeDirty = CwtFutureOn(future) ? CwtCeDirtyNow() : null;
             if (CwtFutureOn(future))
                 foreach (ICauseEffectSpawner c in Queries.GetObjects<ICauseEffectSpawner>())
@@ -102,7 +102,7 @@ namespace Ts3Fixes
             if (!CwtFutureOn(future)) return 0;
             int[] rec;
             if (!sCwtPick.TryGetValue(id, out rec)) rec = null;
-            return CloudedWorldTypes.Row(sCwtCeLots.ContainsKey(id), sCwtPickHooked && rec != null, rec != null ? rec[0] : -1, rec != null && rec[1] != 0);
+            return CloudedWorldTypes.Row(sCwtCeLots.ContainsKey(id), sCwtPickHooked && rec != null, rec != null ? rec[0] : -1, rec != null && rec[1] != 0) | CtsRow(id);   // §61 statue types (never on a pick lot)
         }
         static uint CwtRowOf(ulong id) { return CloudedNative.Expect(Lo(id), Hi(id), 5); }   // §55 ext word
         // the live scan's rule 12: a born residential lot stays cloudable only when its row carries the pick record
@@ -126,7 +126,8 @@ namespace Ts3Fixes
         static bool sCwtMarkFuture;
         static string CwtPin(GameObject g)
         {
-            return CloudedWorldTypes.Pin(sCwtMarkFuture, g is ITimeStatue);
+            string p = CloudedWorldTypes.Pin(sCwtMarkFuture, g is ITimeStatue);
+            return p != null && CtsLift(g) ? null : p;   // docs/370 §61: kCloudedTimeStatue puts the type in the row instead
         }
 
         // page-in, after the world-start replay (EA runs the arrival pass after every post-world initializer)
