@@ -8,7 +8,7 @@ Design + status: docs/370 §77.2 (managed half), ledger docs/51 §675.
   its Dispose, re-parent after page-in. Switch `cloudedrecloudunits` / `kCloudedRecloudUnits` (default off). Counters 6000-6002
   (registry reservation fixes-6000; `kCounterSlots` 7000 brought from master 04d92d663).
 - Pure rules in `CloudedHouseboatsCore` (`FreeUnit`, `UnitLift`, `UnitUndo`); selftest `cloudedhouseboats` 10/10 mutations.
-- Builds `native.lane-b3-houseboat-1205` (lane B native unchanged, rebuilt `out-laneb3`, native selftest ok) and
+- Builds `native.lane-b3-houseboat-1205` (lane B native, version 0.36.312-lb3hb1205, rebuilt `out-laneb3`, native selftest ok; registered at cd232444b) and
   `ts3fixes.lane-b3-houseboat-1205` (`--on` the clouded-integ-1205b2 list + kCloudedRecloudUnits), staged in game-copy.
 - Queue `tools/harness/queues/recloud-hb-unit-1205.json` (repros `recloud-hb-unit`, `recloud-hb-unit-npc`): dry-run clean,
   NOT armed. Chains after the lane B queue (`recloud-laneb-1205`) or alone.

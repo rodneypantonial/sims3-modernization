@@ -1,5 +1,5 @@
 {
-  "note": "recloud-hb-unit-1205 (lane B3, branch gaps/lane-b3-houseboat-1205, docs/370 §77.2): houseboat unit re-cloud round trip on Isla Paradiso, a docked unit (vacant first) and an NPC houseboat unit. Builds native.lane-b3-houseboat-1205 + ts3fixes.lane-b3-houseboat-1205 (builds.json). Dry-run clean, NOT RUN, not armed. Correctness only (no timing: no gain claimed).",
+  "note": "recloud-hb-unit-1205 (lane B3, branch gaps/lane-b3-houseboat-1205, docs/370 §77.2): houseboat unit re-cloud round trip on Isla Paradiso, a docked unit (vacant first) and an NPC houseboat unit. Builds native.lane-b3-houseboat-1205 + ts3fixes.lane-b3-houseboat-1205 (builds.json). ts3native 0.36.312-lb3hb1205, registered at cd232444b. Dry-run clean, NOT RUN, not armed. Correctness only (no timing: no gain claimed).",
   "stopQueueOnFail": false,
   "agentPackage": "game-copy/ts3agent.package.m1203n",
   "regexCases": {
@@ -233,6 +233,15 @@
       "noMatch": [
         "ts3fixes: recloud in lot=0x0908001F397A8970 census=equal"
       ]
+    },
+    "^ts3native 0\\.36\\.312-lb3hb1205 ": {
+      "match": [
+        "ts3native 0.36.312-lb3hb1205 2026-12-05 18:02:11"
+      ],
+      "noMatch": [
+        "ts3native 0.36.312-c1205b 2026-12-05 18:02:11",
+        "ts3native 0.36.312-lb1205 2026-12-05 18:02:11"
+      ]
     }
   },
   "jobs": [
@@ -260,6 +269,7 @@
         "repro": "recloud-hb-unit"
       },
       "logRequire": {
+        "^ts3native 0\\.36\\.312-lb3hb1205 ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedRecloud(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedRecloudUnits(, |$)": 1,
@@ -319,6 +329,7 @@
         "repro": "recloud-hb-unit-npc"
       },
       "logRequire": {
+        "^ts3native 0\\.36\\.312-lb3hb1205 ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedRecloud(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedRecloudUnits(, |$)": 1,
