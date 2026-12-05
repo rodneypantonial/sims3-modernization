@@ -297,6 +297,14 @@ static class RecloudTest
         Chk(RecloudCore.RetryGapUs(0) == RecloudCore.kRetryGapMinUs, "first retry after the minimum gap, not the next frame");
         Chk(RecloudCore.RetryGapUs(4000000L) == 500000L, "gap grows with the wait (4 s waited: 0.5 s)");
         Chk(RecloudCore.RetryGapUs(59000000L) == RecloudCore.kRetryGapMaxUs, "gap capped at 1 s (a Sim gone is seen within 1 s)");
+        // §11.9: routes across a re-cloud lot
+        Chk(RecloudCore.RouteStep(true, true, false, 0) == RecloudCore.kRtRefuse && RecloudCore.RouteStep(true, false, true, 9000000L) == RecloudCore.kRtRefuse,
+            "household / unknown-scope route: refuses, even long after (never cancelled)");
+        Chk(RecloudCore.RouteStep(false, false, false, 0) == RecloudCore.kRtCancel && RecloudCore.RouteStep(false, true, false, 9000000L) == RecloudCore.kRtCancel,
+            "NPC route: EA cancel first, near or reach");
+        Chk(RecloudCore.RouteStep(false, true, true, 1999999L) == RecloudCore.kRtWait, "NPC cancelled < 2 s ago: wait (no fade before the ceiling)");
+        Chk(RecloudCore.RouteStep(false, true, true, 2000000L) == RecloudCore.kRtFade, "NPC still routing to the lot at the 2 s ceiling: EA fade");
+        Chk(RecloudCore.RouteStep(false, false, true, 2000000L) == RecloudCore.kRtClear, "NPC only routing near after its cancel: no longer holds the lot");
         Console.WriteLine("recloud selftest: " + (fail == 0 ? "PASS" : "FAIL") + " (" + n + " checks, " + fail + " failed)");
         return fail == 0 ? 0 : 1;
     }

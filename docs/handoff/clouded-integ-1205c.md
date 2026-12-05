@@ -69,3 +69,9 @@ the play flow with rc=0 random=0 census=equal in the 1205b / createdetect logs: 
 BP 0x6C1100337D1DB570, 0xF5900033F6B258B0; IP 0x08F30052D7B71A60, 0x08F3005343EB3F30. Every new regex has regexCases.
 Risk [inferred]: if bornscript still holds a logic at the save (KeepScriptState=1), BsSavePageIn pages every born row in
 and manifest-written stays hollow; the save-flush and `bornscript: save page-in held` lines name it.
+
+## c1205c3 (2026-12-05, after the c1205c2 smoke FAIL)
+- `ts3fixes.clouded-integ-1205c3`: sha256 5f596fbc2c85, tuning a33bd61d7c0f (`--tag clouded-integ-1205c3 --name ts3fixes-c1205c3`,
+  same 41 switches). docs/376 §11.9: NPC routes no longer block a re-cloud (EA cancel, retry, 2 s EA fade); household / unknown
+  routes refuse and are named. `clouded-born-sv` re-cloud steps take candidate lists. All 25 jobs repinned; native/ini/ts3agent
+  and the 0.36.312-c1205c read-back unchanged.

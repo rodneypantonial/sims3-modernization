@@ -464,3 +464,25 @@ handoff).
 Still not built (handoff): the opportunity offer check (RE of the offer path first: EA picks target objects from live
 objects, so clouded objects are already never targets; target lots stay listed [I]); the born-script save record (design in
 the handoff: page in only the lots whose script state is held, instead of every born lot).
+
+### 11.9 Re-cloud routes: non-household Sims never block (2026-12-05, set c1205c3, NOT RUN)
+Smoke `sv-smoke-c1205c` (set c1205c2) refused both fixed re-cloud lots of `clouded-born-sv` with "a route ends on or crosses
+the lot" (`PendingRoutes`), so `recloud-in` asked 0 and the spawn step went hollow. The rule ignored scope: any routing Sim held
+the lot. Now (`CloudedRecloud.cs`, under the existing `kCloudedRecloud`, no new switch):
+- `RcFacts` keeps who routes: Sims routing near the lot (`near`), Sims whose route state / queue names the lot (`reach`, per-Sim
+  `RcRouteLots`), Sims whose route walk hit its cap (unreadable = `reach`). Scope by `UdPlayer` (household, selected, no
+  description, exception = household; `HouseholdToo` never lifts it). `PendingRoutes` = a household router exists.
+- Household / unknown router: refused as before; the refusal now names them, e.g. `a route ends on or crosses the lot
+  (household: <name> reach)`.
+- Non-household routers (`RcRouteClear`, after `RecloudDecide` accepts, before the objects check): EA's
+  `InteractionQueue.CancelAllInteractions` (as the de-sim stub's `UdStart`), log `recloud route-cancel lot=.. sim=..
+  route=near|reach scope=npc cancel=ea|none`; the op answers `route cancel in flight N (retry)` and `RcStep` reruns it (the
+  existing 60 s retry window, now for any "in flight"). At the 2 s seen-NPC ceiling a Sim still routing to the lot gets the
+  stub's EA fade (`UdFade`, log `recloud route-fade`); a Sim only routing near it no longer holds the lot. No teleport.
+  Pure rule `RecloudCore.RouteStep` (selftest + 5 mutations, plus 4 wiring mutations).
+- Harness `recloud:<A>,<B>,...`: candidates in order; a candidate refused for a household reason (unknown fact, active
+  household unknown, active lot, home, household property, near a household or selected Sim, a household route) logs
+  `recloud candidate i/n lot=.. refused for a household reason, next ..` and the next is tried; any other answer is the op's
+  answer; all refused = `recloud: REFUSED every candidate (household reasons): ...`. `clouded-born-sv` now passes A and B
+  with three play-flow-paged vacant homes each (from the c1205c smoke log); bp / ip keep their single lots (no list known).
+- Inferred, ledger docs/51 §678: `CancelAllInteractions` ends the Sim's route within a few frames.

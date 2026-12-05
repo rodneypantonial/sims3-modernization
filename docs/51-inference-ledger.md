@@ -8457,3 +8457,9 @@ Update 2026-11-29 (Rodney): ErrorTrapSpread is slow by design (a small per-tick 
 |---|---|---|---|---|---|---|---|
 | I-677-1 | 370 §81.2 | A rewind to the snapshot after the born-clouded load puts a swept lot's clouded / paged state back (native lot layer, `CbIndex` skip-list row, ts3fixes statics), so a rewound lot is clouded again and later lots see the snapshot world | rewind restores all writable memory of TS3W (docs/270 §8); lot state lives in process memory | first sweep run with a FAIL lot: `CbIndex` of the rewound lot >= 0, next lot PASS as in a fresh session | CbIndex >= 0 | CbIndex < 0 or the next lot sees the dirt | inferred |
 | I-677-2 | 370 §81.2 | `main_menu` + the repro's born-game load steps in the same session give the same clouded lot set as the job's first load (the mark game's skip lists stay) | the repro already does mark game -> main menu -> born game in one session | `clouded at start` count equal after an in-session reload | equal | differs | inferred |
+
+## 678. Re-cloud route cancel (2026-12-05, docs/376 §11.9; set c1205c3, not run)
+
+| Id | Doc | Claim | Evidence so far | Test | Pass | Fail | Status |
+|---|---|---|---|---|---|---|---|
+| I-678-1 | 376 §11.9 | EA's `InteractionQueue.CancelAllInteractions` on a routing NPC ends its route (`IsRouting` false) within a few frames, so a re-cloud retried after it no longer sees the Sim as a router | the de-sim stub's `UdStart` uses the same call before its Go Here; not read in the route code | `clouded-born-sv` re-cloud steps: `recloud route-cancel` lines followed by `recloud out` within the 2 s ceiling | `recloud out` after the cancel, no `route-fade` for near-only Sims | `route-fade` for most cancelled Sims, or retries run out (60 s) | inferred |

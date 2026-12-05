@@ -45,6 +45,11 @@ const MUTATIONS: [string, string, string][] = [
   ['R3 task serves the epoch at its first frame', 'return createdEpoch == epoch && !shuttingDown;', 'return !shuttingDown;'],
   ['R5 re-cloud runs during the save page-in', 'return job && !paused && !saving;', 'return job && !paused;'],
   ['R2 statics rescanned at every re-cloud', 'if (mFields != null && mAsms == asms.Length) return mFields;', ''],
+  ['household route cancelled like an NPC route', 'if (household) return kRtRefuse;', ''],
+  ['NPC route waited on without a cancel', 'if (!cancelled) return kRtCancel;', 'if (!cancelled) return kRtWait;'],
+  ['NPC faded before the 2 s ceiling', 'if (sinceCancelUs < kRtCeilingUs) return kRtWait;', ''],
+  ['near-only NPC faded at the ceiling', 'return reach ? kRtFade : kRtClear;', 'return kRtFade;'],
+  ['reach NPC let through at the ceiling', 'return reach ? kRtFade : kRtClear;', 'return kRtClear;'],
 ];
 const text = readFileSync(core, 'utf8');
 let bad = 0;
@@ -76,6 +81,14 @@ const WIRING: [string, (b: string, r: string) => boolean, (b: string, r: string)
     (b, r) => [b, r.replace('RcLot r;', 'RcLot r = sRcLots[id];')]],
   ['R2 statics scan cached', (_b, r) => r.includes('List<FieldInfo> fields = sRcScan.Get(') && !/RcBuildStatics\(\)\s*\{[^}]*GetTypes\(\)/.test(r),
     (b, r) => [b, r.replace('List<FieldInfo> fields = sRcScan.Get(', 'List<FieldInfo> fields = new RecloudCore.FieldScan().Get(')]],
+  ['§11.9 RcOut clears NPC routes before the objects check', (_b, r) => r.includes('why = RcRouteClear(lot) ?? RcObjectsRefusal(lot, vector);'),
+    (b, r) => [b, r.replace('why = RcRouteClear(lot) ?? RcObjectsRefusal(lot, vector);', 'why = RcObjectsRefusal(lot, vector);')]],
+  ['§11.9 a route cancel in flight retries the op', (_b, r) => r.includes('r.Contains(" in flight") && waited < 60000000L'),
+    (b, r) => [b, r.replace('r.Contains(" in flight")', 'r.Contains("desim in flight")')]],
+  ['§11.9 only household routes refuse', (_b, r) => r.includes('f.PendingRoutes = CldB(hhRoute);'),
+    (b, r) => [b, r.replace('f.PendingRoutes = CldB(hhRoute);', 'f.PendingRoutes = CldB(by.Count > 0);')]],
+  ['§11.9 next candidate only after a household refusal', (_b, r) => r.includes('Array.IndexOf(kRcHouseholdReasons, sRcLastReason) < 0) return r;'),
+    (b, r) => [b, r.replace('|| Array.IndexOf(kRcHouseholdReasons, sRcLastReason) < 0) return r;', ') return r;')]],
 ];
 let wbad = 0;
 for (const [name, ok, mutate] of WIRING) {

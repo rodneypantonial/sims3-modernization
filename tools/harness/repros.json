@@ -178948,10 +178948,10 @@
         "args": {
           "path": "Ts3Fixes.Fixes.CloudedBornCheck",
           "args": [
-            "recloud:0x6C11001AFEEEF710"
+            "recloud:0x6C11001AFEEEF710,0x6C11001AF257C5D0,0x6C11001AE960E9E0,0x6C11001BA7277F90"
           ]
         },
-        "mustMatch": "^recloud: begun recloud:0x6C11001AFEEEF710$",
+        "mustMatch": "^recloud: begun recloud:0x6C11001AFEEEF710,0x6C11001AF257C5D0,0x6C11001AE960E9E0,0x6C11001BA7277F90$",
         "until": {
           "cmd": "reflect_call",
           "args": {
@@ -179011,10 +179011,10 @@
         "args": {
           "path": "Ts3Fixes.Fixes.CloudedBornCheck",
           "args": [
-            "recloud:0x6C11001AFEEEF710"
+            "recloud:0x6C11001AFEEEF710,0x6C11001AF257C5D0,0x6C11001AE960E9E0,0x6C11001BA7277F90"
           ]
         },
-        "mustMatch": "^recloud: begun recloud:0x6C11001AFEEEF710$",
+        "mustMatch": "^recloud: begun recloud:0x6C11001AFEEEF710,0x6C11001AF257C5D0,0x6C11001AE960E9E0,0x6C11001BA7277F90$",
         "until": {
           "cmd": "reflect_call",
           "args": {
@@ -179040,10 +179040,10 @@
         "args": {
           "path": "Ts3Fixes.Fixes.CloudedBornCheck",
           "args": [
-            "recloud:0x6C11001FE4606BD0"
+            "recloud:0x6C11001FE4606BD0,0x6C11001B933089B0,0x6C11001BA7277F80,0x6C11001AE6152170"
           ]
         },
-        "mustMatch": "^recloud: begun recloud:0x6C11001FE4606BD0$",
+        "mustMatch": "^recloud: begun recloud:0x6C11001FE4606BD0,0x6C11001B933089B0,0x6C11001BA7277F80,0x6C11001AE6152170$",
         "until": {
           "cmd": "reflect_call",
           "args": {
@@ -179263,18 +179263,18 @@
           "cloudedborn: status left 3 marks 1 ok 19 failed 0 refills 0 forced 4 manifests 0 unknown 0 differs 0 sitpending 0 checks 10"
         ]
       },
-      "^recloud: begun recloud:0x6C11001AFEEEF710$": {
+      "^recloud: begun recloud:0x6C11001AFEEEF710,0x6C11001AF257C5D0,0x6C11001AE960E9E0,0x6C11001BA7277F90$": {
         "match": [
-          "recloud: begun recloud:0x6C11001AFEEEF710"
+          "recloud: begun recloud:0x6C11001AFEEEF710,0x6C11001AF257C5D0,0x6C11001AE960E9E0,0x6C11001BA7277F90"
         ],
         "noMatch": [
           "recloud: REFUSED busy with recloud",
           "recloud: begun recloud"
         ]
       },
-      "^recloud: begun recloud:0x6C11001FE4606BD0$": {
+      "^recloud: begun recloud:0x6C11001FE4606BD0,0x6C11001B933089B0,0x6C11001BA7277F80,0x6C11001AE6152170$": {
         "match": [
-          "recloud: begun recloud:0x6C11001FE4606BD0"
+          "recloud: begun recloud:0x6C11001FE4606BD0,0x6C11001B933089B0,0x6C11001BA7277F80,0x6C11001AE6152170"
         ],
         "noMatch": [
           "recloud: begun recloud:0x6C11001AFEEEF710"

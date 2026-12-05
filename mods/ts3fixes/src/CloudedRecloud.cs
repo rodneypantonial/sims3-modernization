@@ -293,7 +293,12 @@ namespace Ts3Fixes
         {
             public Sim[] Sims; public Dictionary<ulong, bool> Refs, ScriptRefs; public bool RefsKnown, ScriptKnown;
             public Dictionary<object, bool> Route, House; public bool RouteComplete, HouseComplete;
+            public Dictionary<object, List<Sim>> RouteBy; public List<Sim> RouteUnread;   // §11.9: who routes where, whose route state was unreadable
         }
+
+        // docs/376 §11.9: the Sims whose routes touch the lot RcFacts last judged (RcOut reads them right after its RcFacts call)
+        sealed class RcRouter { public Sim S; public bool Reach, Household; }
+        static List<RcRouter> sRcRouters = new List<RcRouter>();
         static RcWalk sRcOp;
 
         // live facts for CloudedCore.RecloudDecide; any walk that throws leaves its fact unknown (= refuse)
@@ -320,7 +325,8 @@ namespace Ts3Fixes
             // Atlas SimRefers per Sim (exit slot, posture container, queued interaction target) and the household reference walk
             try
             {
-                bool open = false, routes = false, noComp = false, ud = UdOn();
+                bool open = false, noComp = false, ud = UdOn();
+                List<Sim> near = new List<Sim>();
                 foreach (Sim s in sims)
                 {
                     if (s == null || s.HasBeenDestroyed) continue;
@@ -330,14 +336,24 @@ namespace Ts3Fixes
                     if (sr != null && !(ud && !UdPlayer(s) && (sr == "on the lot" || sr == "home lot" || sr == "queued interaction"))) open = true;
                     SimRoutingComponent rc = s.SimRoutingComponent;
                     if (rc == null) { noComp = true; continue; }   // unknown scope
-                    if (rc.IsRouting && CldNear(s.Position, lot)) routes = true;
+                    if (rc.IsRouting && CldNear(s.Position, lot)) near.Add(s);
                 }
                 f.OpenInteractions = CldB(open);
-                f.PendingRoutes = noComp ? CloudedCore.kUnknown : CldB(routes);
-                if (f.PendingRoutes == CloudedCore.kNo)
+                sRcRouters = new List<RcRouter>();
+                if (noComp) f.PendingRoutes = CloudedCore.kUnknown;
+                else
                 {
-                    if (w.Route == null) { RcStage("walk-route"); w.Route = RcRouteLots(sims, out w.RouteComplete); }
-                    f.PendingRoutes = !w.RouteComplete ? CloudedCore.kUnknown : CldB(w.Route.ContainsKey(lot));
+                    if (w.Route == null) { RcStage("walk-route"); w.RouteBy = new Dictionary<object, List<Sim>>(new RcByRef()); w.RouteUnread = new List<Sim>(); w.Route = RcRouteLots(sims, out w.RouteComplete, w.RouteBy, w.RouteUnread); }
+                    // docs/376 §11.9: a household, selected or unknown-scope Sim routing to, across or near the lot refuses it;
+                    // non-household Sims never block (RcRouteClear cancels them through EA). Unreadable route = reaches the lot.
+                    List<Sim> reach; w.RouteBy.TryGetValue(lot, out reach);
+                    Dictionary<Sim, RcRouter> by = new Dictionary<Sim, RcRouter>();
+                    foreach (Sim s in near) RcAddRouter(by, s, false);
+                    if (reach != null) foreach (Sim s in reach) RcAddRouter(by, s, true);
+                    foreach (Sim s in w.RouteUnread) RcAddRouter(by, s, true);
+                    bool hhRoute = false;
+                    foreach (RcRouter x in by.Values) { sRcRouters.Add(x); if (x.Household) hhRoute = true; }
+                    f.PendingRoutes = CldB(hhRoute);
                 }
                 if (f.SimRefers == CloudedCore.kNo || ud)
                 {
@@ -440,8 +456,16 @@ namespace Ts3Fixes
             return lots;
         }
 
-        // a routing Sim's queue and routing state: the lots it goes to or through as far as script state names them
-        static Dictionary<object, bool> RcRouteLots(Sim[] sims, out bool complete)
+        static void RcAddRouter(Dictionary<Sim, RcRouter> by, Sim s, bool reach)
+        {
+            RcRouter x;
+            if (!by.TryGetValue(s, out x)) { x = new RcRouter(); x.S = s; x.Household = UdPlayer(s); by[s] = x; }   // UdPlayer: household, selected, unknown
+            if (reach) x.Reach = true;
+        }
+
+        // a routing Sim's queue and routing state: the lots it goes to or through as far as script state names them. by: each
+        // lot's routing Sims; unread: Sims whose walk hit the cap (their lots unknown; complete = false)
+        static Dictionary<object, bool> RcRouteLots(Sim[] sims, out bool complete, Dictionary<object, List<Sim>> by, List<Sim> unread)
         {
             Dictionary<object, bool> lots = new Dictionary<object, bool>(new RcByRef());
             complete = true;
@@ -452,9 +476,61 @@ namespace Ts3Fixes
                 if (rc == null || !rc.IsRouting) continue;
                 List<object> r = new List<object>();
                 r.Add(rc); if (sim.InteractionQueue != null) r.Add(sim.InteractionQueue);
-                if (!RcReach(r, 5, 5000, true, lots)) complete = false;
+                Dictionary<object, bool> mine = new Dictionary<object, bool>(new RcByRef());
+                if (!RcReach(r, 5, 5000, true, mine)) { complete = false; unread.Add(sim); }
+                foreach (object l in mine.Keys)
+                {
+                    lots[l] = true;
+                    List<Sim> who; if (!by.TryGetValue(l, out who)) by[l] = who = new List<Sim>();
+                    who.Add(sim);
+                }
             }
             return lots;
+        }
+
+        // docs/376 §11.9: the non-household Sims routing to, across or near the lot RcFacts just accepted: EA's own cancel
+        // (InteractionQueue.CancelAllInteractions, as UdStart), then the op retries ("in flight"); past the 2 s seen-NPC ceiling a
+        // Sim still routing to the lot gets EA's fade (UdFade). null = no route holds the lot. Household routes never get here
+        // (RecloudDecide refused them); one that does refuses.
+        static readonly Dictionary<Sim, long> sRcRouteCancel = new Dictionary<Sim, long>();   // per op (cleared when the op ends)
+        static readonly Dictionary<Sim, bool> sRcRouteFaded = new Dictionary<Sim, bool>();
+        static string RcRouteClear(Lot lot)
+        {
+            int wait = 0;
+            string at = " lot=0x" + lot.LotId.ToString("X16");
+            foreach (RcRouter x in sRcRouters)
+            {
+                long t; bool cancelled = sRcRouteCancel.TryGetValue(x.S, out t);
+                int st = RecloudCore.RouteStep(x.Household, x.Reach, cancelled, cancelled ? CbNowUs() - t : 0);
+                string who = " sim=" + RcSimName(x.S) + " route=" + (x.Reach ? "reach" : "near");
+                if (st == RecloudCore.kRtRefuse) return CloudedCore.Name(CloudedCore.kPendingRoutes) + " (household:" + who + ")";
+                if (st == RecloudCore.kRtClear) continue;
+                wait++;
+                if (st == RecloudCore.kRtCancel)
+                {
+                    bool ok = false;
+                    try { if (x.S.InteractionQueue != null) { x.S.InteractionQueue.CancelAllInteractions(); ok = true; } } catch (Exception) { }
+                    sRcRouteCancel[x.S] = CbNowUs();
+                    DiagLine("recloud route-cancel" + at + who + " scope=npc cancel=" + (ok ? "ea" : "none"));
+                }
+                else if (st == RecloudCore.kRtFade && !sRcRouteFaded.ContainsKey(x.S))
+                {
+                    sRcRouteFaded[x.S] = true;
+                    DiagLine("recloud route-fade" + at + who + " scope=npc (2 s ceiling)");
+                    UdFade(x.S);
+                }
+            }
+            return wait > 0 ? "route cancel in flight " + wait + " (retry)" : null;
+        }
+
+        static string RcSimName(Sim s) { try { return s.FullName; } catch (Exception) { return "?"; } }
+
+        // the routing Sims of the last RcFacts, household ones only (the refusal names them; unknown scope counts as household)
+        static string RcHouseholdRouters()
+        {
+            string r = "";
+            foreach (RcRouter x in sRcRouters) if (x.Household) r += (r.Length > 0 ? "; " : "") + RcSimName(x.S) + " " + (x.Reach ? "reach" : "near");
+            return r.Length > 0 ? " (household: " + r + ")" : "";
         }
 
         // Atlas ObjectsRefusal: every object the native lot vector holds, one by one: this is the set the drop destroys
@@ -849,7 +925,9 @@ namespace Ts3Fixes
                 CloudedCore.LotFacts rf = RcFacts(lot, vector);
                 if (sRcUnitHb != 0 && id == sRcUnitHb) rf.Houseboat = CloudedCore.kNo;   // docs/370 §78.2: the unit op lifts the houseboat-lot rule
                 int r = CloudedCore.RecloudDecide(rf);
-                if (r != CloudedCore.kCloudable) why = CloudedCore.Name(r);
+                sRcLastReason = r;
+                if (r == CloudedCore.kPendingRoutes) why = CloudedCore.Name(r) + RcHouseholdRouters();
+                else if (r != CloudedCore.kCloudable) why = CloudedCore.Name(r);
                 else
                 {
                     // docs/370 §42 (D10, replaces R4's "NPC homes never re-cloud"): non-household Sims on the lot are de-instantiated
@@ -858,7 +936,7 @@ namespace Ts3Fixes
                     string refs;
                     if (rf.DesimClear == CloudedCore.kYes && !ClearArea(lot, "recloud", false, out refs)) why = CloudedCore.Name(CloudedCore.kOccupied) + " (desim kept: " + refs + ")";
                     else if (rf.DesimClear == CloudedCore.kYes && Array.Exists(Sims3.Gameplay.Queries.GetObjects<Sim>(), s => s != null && !s.HasBeenDestroyed && s.LotCurrent == lot)) why = "desim in flight (retry)";
-                    else why = RcObjectsRefusal(lot, vector);
+                    else why = RcRouteClear(lot) ?? RcObjectsRefusal(lot, vector);
                 }
             }
             catch (Exception x) { why = "check threw " + x.GetType().Name + " (unknown scope)"; }
@@ -1128,10 +1206,9 @@ namespace Ts3Fixes
             {
                 if (sRcJob != null) return "recloud: REFUSED busy with " + sRcJob;
                 if (!CbEnsureTask()) return "recloud: REFUSED clouded native not live";   // starts the task if it ended (born fill done, world reload)
-                ulong id;
-                if (op.StartsWith("recloud:") && !RcParse(op.Substring(8), out id)) return "recloud: REFUSED bad lot id";
+                if (op.StartsWith("recloud:") && RcParseList(op.Substring(8)) == null) return "recloud: REFUSED bad lot id";
                 sRcNpcT0 = CbNowUs();
-                sRcJob = op; sRcJobAnswer = null; sRcRetryAt = 0; sRcRetries = 0;
+                sRcJob = op; sRcJobAnswer = null; sRcRetryAt = 0; sRcRetries = 0; sRcRouteCancel.Clear(); sRcRouteFaded.Clear();
                 DiagLine("recloud begun " + op);
                 return "recloud: begun " + op;
             }
@@ -1165,8 +1242,9 @@ namespace Ts3Fixes
             // docs/370 §42 D10: an NPC home waits for its de-instantiated Sims (EA's fade destroys one sim-minute later): retry
             // the same op on the next steps for up to 60 s real time; urn ghosts too (docs/370 §65.11, any op)
             long waited = CbNowUs() - sRcNpcT0;
-            if (r != null && r.Contains("desim in flight") && waited < 60000000L) { sRcJob = op; sRcRetryAt = CbNowUs() + RecloudCore.RetryGapUs(waited); sRcRetries++; return; }
+            if (r != null && r.Contains(" in flight") && waited < 60000000L) { sRcJob = op; sRcRetryAt = CbNowUs() + RecloudCore.RetryGapUs(waited); sRcRetries++; return; }   // desim / route cancel (§11.9)
             sRcRetryAt = 0;
+            sRcRouteCancel.Clear(); sRcRouteFaded.Clear();
             if (sRcRetries > 0) { DiagLine("recloud retries=" + sRcRetries + " waited-ms=" + (waited / 1000)); sRcRetries = 0; }
             RcStage("done");
             sRcJobAnswer = r;
@@ -1176,7 +1254,7 @@ namespace Ts3Fixes
         {
             if (op.StartsWith("recloud-unit")) return RcUnitRun(op);   // docs/370 §78.2 (CloudedRecloudUnit.cs)
             ulong id = 0;
-            if (op.StartsWith("recloud:")) RcParse(op.Substring(8), out id);   // parsed at begin
+            if (op.StartsWith("recloud:")) return RcOutList(RcParseList(op.Substring(8)));   // parsed at begin
             if (op == "recloud-npc") { id = RcPickNpc(); if (id == 0) return "recloud: REFUSED no loaded NPC home"; }
             if (op.StartsWith("recloud-kind:")) { id = RcPickKind(op.Substring(13)); if (id == 0) return "recloud: REFUSED no loaded lot of kind " + op.Substring(13); }
             if (id == 0) id = RcPick();
@@ -1196,6 +1274,41 @@ namespace Ts3Fixes
             if (!unit) return null;
             DiagLine("recloud: houseboat unit lot=0x" + lot.LotId.ToString("X16") + " refused (ext word not carried through re-cloud)");
             return "houseboat unit (ext word not carried)";
+        }
+
+        // harness "recloud:<A>[,<B>...]": candidates in order; a candidate refused for a household reason (RecloudDecide: household
+        // lot, near a household or selected Sim, a household route, unknown scope) is logged and the next one tried; any other
+        // answer (out, a non-household refusal, a retry, FAIL) is the op's answer. All refused: REFUSED naming each candidate.
+        static int sRcLastReason = -1;
+        static readonly int[] kRcHouseholdReasons = { CloudedCore.kUnknownFact, CloudedCore.kNoHousehold, CloudedCore.kActive, CloudedCore.kHome,
+            CloudedCore.kHouseholdProperty, CloudedCore.kHouseholdNear, CloudedCore.kSelectedNear, CloudedCore.kPendingRoutes };
+        static string RcOutList(List<ulong> ids)
+        {
+            string all = "";
+            for (int i = 0; i < ids.Count; i++)
+            {
+                sRcLastReason = -1;
+                string r = RcOut(ids[i]);
+                if (ids.Count == 1) return r;
+                if (!r.StartsWith("recloud: recloud refused") || Array.IndexOf(kRcHouseholdReasons, sRcLastReason) < 0) return r;
+                string why = r.Substring(r.IndexOf(": ", 9) + 2);
+                all += (all.Length > 0 ? "; " : "") + why;
+                DiagLine("recloud candidate " + (i + 1) + "/" + ids.Count + " lot=0x" + ids[i].ToString("X16") + " refused for a household reason"
+                    + (i + 1 < ids.Count ? ", next 0x" + ids[i + 1].ToString("X16") : ", none left"));
+            }
+            return "recloud: REFUSED every candidate (household reasons): " + all;
+        }
+
+        static List<ulong> RcParseList(string s)
+        {
+            List<ulong> ids = new List<ulong>();
+            foreach (string p in s.Split(','))
+            {
+                ulong id;
+                if (!RcParse(p.Trim(), out id) || id == 0) return null;
+                ids.Add(id);
+            }
+            return ids;
         }
 
         static bool RcParse(string s, out ulong id)

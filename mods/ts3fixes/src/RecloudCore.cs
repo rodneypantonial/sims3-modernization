@@ -214,6 +214,21 @@ namespace Ts3Fixes
         // re-cloud retry while Sims or urn ghosts leave a lot (docs/370 §78.3): the whole op reruns at most once per gap instead of
         // every frame; the gap grows with the wait (1/8 of it, 100 ms .. 1 s), the decision stays the op's own (exact).
         public const long kRetryGapMinUs = 100000L, kRetryGapMaxUs = 1000000L;
+
+        // docs/376 §11.9 (sim-blocked unload): one Sim whose route ends on, crosses (reach: its route state names the lot, or it
+        // could not be read) or passes near (near only) a lot being re-clouded. A household, selected or unknown-scope Sim refuses
+        // the lot (never cloud under it). A non-household Sim never blocks: EA's own cancel first, then the op retries; past the
+        // 2 s seen-NPC ceiling a Sim still routing to the lot gets EA's fade (never a teleport, never a pop); a Sim only routing
+        // near it after its cancel no longer holds the lot (its new route plans against the world as it is).
+        public const int kRtRefuse = 0, kRtCancel = 1, kRtWait = 2, kRtFade = 3, kRtClear = 4;
+        public const long kRtCeilingUs = 2000000L;
+        public static int RouteStep(bool household, bool reach, bool cancelled, long sinceCancelUs)
+        {
+            if (household) return kRtRefuse;
+            if (!cancelled) return kRtCancel;
+            if (sinceCancelUs < kRtCeilingUs) return kRtWait;
+            return reach ? kRtFade : kRtClear;
+        }
         public static long RetryGapUs(long waitedUs) { long g = waitedUs / 8; return g < kRetryGapMinUs ? kRetryGapMinUs : g > kRetryGapMaxUs ? kRetryGapMaxUs : g; }
 
         // R2 (docs/370 §66): the static-field scan behind RcBuildStatics, once per set of loaded assemblies (types never change
