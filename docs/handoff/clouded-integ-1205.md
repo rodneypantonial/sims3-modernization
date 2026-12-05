@@ -2,9 +2,9 @@
 
 Branch `gaps/clouded-integ-1205` (worktree `.claude/worktrees/clouded-integ-1205`, game-copy junction made), base
 `gaps/e-classifier-1205` (c19749078). Goal: all clouded-load branches in one build and one collect-all queue. Not merged to
-master. Stopped at the agent context limit after 5 of 15 merge steps.
+master. Merges 1-9 done (see below); next agent continues at step 6 of "Next" with `gaps/elapsed-catchup-1205`.
 
-## Merged so far (each merge commit compiles: `node tools/setup/build-fixes.ts` rc 0; native NOT built yet)
+## Merged so far (each merge commit compiles: `node tools/setup/build-fixes.ts` rc 0; native built from merge 6 on)
 
 1. `gaps/f-desim-stub-1205` (bc8d42a55)
 2. `gaps/lever1-venues-1205` (559a67848): world scan joins the hook classifier (gap E) and the venue columns; `CbVenueReplay`
@@ -16,16 +16,35 @@ master. Stopped at the agent context limit after 5 of 15 merge steps.
 5. `gaps/holders-epA-1205` (14077eada): BuffetTable/HorseJump moved from PIN to RP next to gape3's Potion/SculptingStation/
    SlidingBookcase; CbFinish runs `CbVenueRecount(lot, k.Flags)` (untagged) then `CbVenueReplay`; tomb B2 step after
    `CbReadKeyed`; CheckLiveMap keeps CbLotHook 2.
+6. `gaps/holders-epB-1205` (a177e7f19): PIN list = union of the EP-A and EP-B moves to RP; BuffetTable.OnLoadFixup runs once
+   (inside `CbReplayEpB`), HorseJump link kept; `kApiVersion` 16 (ApartmentUnit); live scan keeps HbLive and adds the
+   apartment-unit UdLive lift; docs/370 §48 kept (no clash).
+7. `gaps/holders-veh-1205` (e15d1db97): Vehicle/BikeRack/Crib leave PIN for veh's RP (lifted only with `kCloudedOwnables`);
+   hook cache ctx gains the ownables bit; replay order HorseJump, `CbReplayEpB`, `CbOwnablesReplay`; docs/370 §50 kept;
+   holders matrix csv/md taken from veh (regenerate in step 10).
+8. `gaps/reader-proxy-1205` (cf9175601): adapted to §55: window shifts 9/16, record in bits 6-22, native `CL_PROXY_REC` dropped,
+   managed `kFlagProxy` aliases `CloudedCore.kFlagProxy`, duplicate `kFlagKeeps` removed; §55 selftests cover the proxy masks
+   (native mark keeps all proxy bits, managed kPx* == `kFlagProxyKinds`, EncodeWindow inside WStart/WEnd).
+   `ClassifyHooks(…, aptUnit, community)` takes both 6th arguments; `kApiVersion` 18. This branch already carried all of
+   `gaps/rh-roleskip-1205` (community-only role givers AND the per-object keep, `kCloudedKeepObjects` + native
+   `[Clouded] KeepObjects`, default off); its docs/370 §46 clashed with lever 3b §46 and is now **§56** (headings and its
+   refs in code, queues, repros, handoffs, PLAN, docs/68). Decide whether the keep stays (step 6 said not to take it).
+   Fixed on the way: `clouded-world-scan.ts` used an undefined `extraPins` in the hook path since step 2.
+9. `gaps/savesafe-1205` (b719f7bfb): never prune manifests (this line had no `ClPrune`; `CL_KEEP` removed). The reason ids
+   `kSelectedNear`..`kPendingRoutes` (20-23) are from the re-cloud line, not savesafe, so `kUntaggedVenue` stays 20 and
+   `kReasonCount` 21 here; renumber to 24/25 when re-cloud merges. §53 placed between §52 and §55; `sCbFreezeChecks` gate kept.
+
+Merges 6-9: after each commit `build-fixes` rc 0, native `build.cmd <scratch>` rc 0 with `clouded: PASS`, cloudedcensus
+PASS (all mutants killed), unloaddesim, cloudedhouseboats, cloudedworldtypes PASS, world-scan self-check ok.
 
 `agent-merge.cjs finish` does not apply (it needs the branch merged into master); run it per branch after the master merge.
 
 ## Next (in order)
 
-6. Merge `gaps/holders-epB-1205`, `gaps/holders-veh-1205`, `gaps/reader-proxy-1205`, `gaps/savesafe-1205`,
-   `gaps/elapsed-catchup-1205`, `gaps/create-detector-1205`, `gaps/skip-nocreate-1205`, `gaps/holders-matrix-1205`,
+6. Merge (epB, veh, reader-proxy, savesafe done above) `gaps/elapsed-catchup-1205`, `gaps/create-detector-1205`, `gaps/skip-nocreate-1205`, `gaps/holders-matrix-1205`,
    `gaps/scan-decode-1205`. Cherry-pick (not merge: that branch is 77 behind) 5d6c7a4c3 and 35711136b from
    `bugfix/rewind-smoke-flake-1205`, and only the born-line part of e34add8a0 (`gaps/f2-recloud-desim-1205`). From
-   `gaps/rh-roleskip-1205` take only the role-giver community-only rule if no other branch has it (not its keep).
+   `gaps/rh-roleskip-1205`: nothing left to take (reader-proxy brought all of it, keep included; see merge 8).
    Helpers used (scratchpad, recreate if gone): a per-hunk resolver (ours/theirs/both/custom text), a repros.json union
    (ours order, theirs-only ids inserted before the `sweep-*` block), a builds.json dedupe by name, a ledger hunk resolver
    that renumbers clashing theirs ids and applies the map to theirs-side text.
