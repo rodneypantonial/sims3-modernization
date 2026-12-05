@@ -24,14 +24,14 @@ namespace Ts3Fixes
     {
         static bool RhqOn() { return RhLiveOn() && Instantiator.kCloudedRabbitHoleDeferredQuery; }
 
-        sealed class RhqRec { public ulong Lot, Obj, Guid; public Type Type; public Vector3 Pos; }   // Guid = RabbitHoleType, Pos = proxy position
+        sealed class RhqRec { public ulong Lot, Obj, Guid; public Type Type; public Vector3 Pos; public Vector3 Tag = Vector3.Invalid; }   // Guid = RabbitHoleType, Pos = proxy position, Tag = EA's map-tag draw point at the mark (sec. 62.7)
         static List<RhqRec> sRhqRecs;          // null = not read this world
         static bool sRhqBad;                   // records unusable this world: fail closed
         static readonly Dictionary<string, int[]> sRhqSites = new Dictionary<string, int[]>();   // site -> calls, page-ins, class
         static readonly int[] sRhqClass = new int[CloudedRhQueryCore.kClasses * 2];   // per class: calls, page-ins
         static bool tRhqPass;   // inside a hooked helper (sim thread only; the game's Mono has no thread statics): inner queries pass through
 
-        static void RhqReset() { sRhqPend = null; sRhqRoute = null; sRhqLookups = sRhqLookupUs = 0; sRhqRecs = null; sRhqBad = false; sRhqSites.Clear(); Array.Clear(sRhqClass, 0, sRhqClass.Length); }
+        static void RhqReset() { MtReset(); sRhqPend = null; sRhqRoute = null; sRhqLookups = sRhqLookupUs = 0; sRhqRecs = null; sRhqBad = false; sRhqSites.Clear(); Array.Clear(sRhqClass, 0, sRhqClass.Length); }
 
         // ---- mark: proxy rows with rabbit holes are collected per row (CbMark), the records written once before the list closes ----
         // sec. 56.4: one record per rabbit hole of the WORLD (not only proxy rows), in the engine's global query order at the mark
@@ -57,7 +57,9 @@ namespace Ts3Fixes
                     uint key = CloudedRhQueryCore.TypeHash(rh.GetType().FullName);
                     if (CloudedNative.Mark(7, Lo(lot.LotId), Hi(lot.LotId), Lo(id), Hi(id), key, Lo(g)) <= 0) return;
                     CloudedNative.Mark(8, Lo(lot.LotId), Hi(lot.LotId), CloudedRhQueryCore.FloatBits(p.x), CloudedRhQueryCore.FloatBits(p.y), CloudedRhQueryCore.FloatBits(p.z), Hi(g));
+                    MtMarkTag(lot.LotId, rh);   // sec. 62.7: EA's own map-tag draw point while the object is in
                 }
+                MtMarkShells();   // sec. 62.7: shells after every rabbit hole (rabbit-hole record ranks unchanged), then the marker
             }
             catch (Exception x) { ShortcutLog("rhquery: mark threw " + x.GetType().Name); }
         }
@@ -74,20 +76,27 @@ namespace Ts3Fixes
                 {
                     Type[] ts;
                     try { ts = a.GetTypes(); } catch (ReflectionTypeLoadException x) { ts = x.Types; }
-                    foreach (Type t in ts) if (t != null && typeof(RabbitHole).IsAssignableFrom(t)) types[CloudedRhQueryCore.TypeHash(t.FullName)] = t;
+                    foreach (Type t in ts) if (t != null && (typeof(RabbitHole).IsAssignableFrom(t) || typeof(Shell).IsAssignableFrom(t))) types[CloudedRhQueryCore.TypeHash(t.FullName)] = t;
                 }
                 List<RhqRec> r = new List<RhqRec>();
+                List<RhqRec> shells = new List<RhqRec>();   // sec. 62.7: shell records follow the rabbit holes; kept apart (ranks are rabbit-hole only)
+                bool shellsMarked = false;
                 int n = (int)CloudedNative.RhRec(-1, 0);
                 for (int i = 0; i < n; i++)
                 {
                     RhqRec e = new RhqRec();
                     e.Lot = CloudedNative.RhRec(i, 0) | (ulong)CloudedNative.RhRec(i, 1) << 32;
                     e.Obj = CloudedNative.RhRec(i, 2) | (ulong)CloudedNative.RhRec(i, 3) << 32;
-                    if (!types.TryGetValue(CloudedNative.RhRec(i, 4), out e.Type)) { sRhqBad = true; ShortcutLog("rhquery: record type unknown, fail closed"); return null; }
+                    uint key = CloudedNative.RhRec(i, 4);
+                    if (key == CloudedMapTagCore.kShellsMarkedKey && e.Lot == CloudedMapTagCore.kShellsMarkedLot) { shellsMarked = true; continue; }
+                    if (!types.TryGetValue(key, out e.Type)) { sRhqBad = true; ShortcutLog("rhquery: record type unknown, fail closed"); return null; }
                     e.Guid = CloudedNative.RhRec(i, 5) | (ulong)CloudedNative.RhRec(i, 9) << 32;
                     e.Pos = new Vector3(CloudedRhQueryCore.BitsFloat(CloudedNative.RhRec(i, 6)), CloudedRhQueryCore.BitsFloat(CloudedNative.RhRec(i, 7)), CloudedRhQueryCore.BitsFloat(CloudedNative.RhRec(i, 8)));
-                    r.Add(e);
+                    if (CloudedNative.RhRec(i, 13) == 1)   // sec. 62.7: EA's draw point at the mark (old native or old list: 0 = none)
+                        e.Tag = new Vector3(CloudedRhQueryCore.BitsFloat(CloudedNative.RhRec(i, 10)), CloudedRhQueryCore.BitsFloat(CloudedNative.RhRec(i, 11)), CloudedRhQueryCore.BitsFloat(CloudedNative.RhRec(i, 12)));
+                    (typeof(Shell).IsAssignableFrom(e.Type) ? shells : r).Add(e);
                 }
+                sMtShellRecs = shellsMarked ? shells : null;
                 sRhqRecs = r;
                 string l = "cloudedborn: rhquery records " + r.Count;
                 ShortcutLog(l); DiagLine(l);
@@ -272,6 +281,12 @@ namespace Ts3Fixes
                     if (p.Type == t && p.Site == RhqCaller()) return RhqFill(p.Winner, p.Count);
                 }
                 if (!RhqLive()) return OfTypeOrig(t);
+                if (t == RabbitHoleType.CityHall && MtCityHallServed())   // sec. 62.7: Reset's City Hall query answered from the records
+                {
+                    tRhqPass = true;
+                    try { RhqNote(CloudedRhQueryCore.kAll, "maptag reset cityhall (records)", 0); return OfTypeOrig(t); }
+                    finally { tRhqPass = false; }
+                }
                 string site = RhqCaller();
                 int cls = CloudedRhQueryCore.Classify(site), n = 0;
                 tRhqPass = true;

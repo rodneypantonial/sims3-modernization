@@ -77,6 +77,10 @@ static void TestClouded() {
         assert(g_clRhN == 1 && g_clRh[0].lot == 7 && g_clRh[0].v[0] == 0xA1 && g_clRh[0].v[2] == 0x3C && g_clRh[0].v[6] == 0x43480000);
         assert(ClRhRecImpl(-1, 0) == 1 && ClRhRecImpl(0, 0) == 7 && ClRhRecImpl(0, 1) == 0 && ClRhRecImpl(0, 2) == 0xA1 && ClRhRecImpl(0, 8) == 0x43480000);
         assert(ClRhRecImpl(1, 2) == 0 && ClRhRecImpl(0, 10) == 0 && ClParseRh(rt, strlen(rt), g_clRh, 0) == 0);
+        // sec. 62.7: 13-field line = draw point v8..v10 with v11 == 1; any other v11, or 10..12 fields, skipped
+        const char* rt2 = "r 9 1 2 3 4 5 6 7 8 41200000 42000000 41a00000 1\nr 9 1 2 3 4 5 6 7 8 1 2 3 2\nr 9 1 2 3 4 5 6 7 8 1\n";
+        g_clRhN = ClParseRh(rt2, strlen(rt2), g_clRh, CL_RH_MAX);
+        assert(g_clRhN == 1 && ClRhRecImpl(0, 10) == 0x41200000 && ClRhRecImpl(0, 12) == 0x41A00000 && ClRhRecImpl(0, 13) == 1 && ClRhRecImpl(0, 14) == 0);
         g_clRhN = 0;
     static char buf[4096];
     static ClLot back[4];

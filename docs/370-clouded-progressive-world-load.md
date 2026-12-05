@@ -3526,3 +3526,169 @@ under the same names (`ts3fixes.clouded-rhquery-1205`, `-off-1205`, `native.clou
 Ledger candidates (ids at merge): query order A-then-B hash buckets with head insert and rehash reversal, Count walks only A [V];
 the 26 pad sites draw once and read only the drawn slot [V]; mark-rank order equals the marking session's order [V construction],
 equals a vanilla session's order except (a)-(c) [I]; MapTag needs a live target at construction [V].
+
+## 62. Map tags of clouded rabbit holes: design C (2026-12-05, `kCloudedMapTags`, static, built, not run)
+
+Rodney 2026-12-05 ~11:25 PHT: "build C now": the most mod-robust design. Mods only ever see EA's map tag types; a tag on a clouded
+lot holds the target's stable id (the record, §56.2 / §58), known EA readers are served from the record, any other access to the
+target pages the lot in first. Branch `gaps/maptag-c-1205` (on `gaps/rh-live-1205`). Code: `CloudedMapTag.cs`,
+`CloudedMapTagCore.cs` (pure), small hooks in `CloudedRabbitHoleLive.cs`, `CloudedBorn.cs`, `CloudedRhQuery.cs`. Switch
+`kCloudedMapTags` (default off; needs `kCloudedRabbitHoleDeferredQuery` for the records, so also `kCloudedRabbitHoleLive`).
+Source: one static pass over the decompiled Steam 1.67 script DLLs and UI.dll (not committed).
+
+### 62.1 Lifecycle [verified, static]
+- `MapTag` (abstract, `[Persistable]`) keeps a private `GameObject mTargetObject` and `Sim mOwner`; `Target` is a virtual getter;
+  `ObjectGuid` = `Target.ObjectId` (else invalid), `LotId` = the target's lot id only when the target is a `Lot`, `Position` =
+  Invalid unless the target is a stellar observatory, `UsesCustomPosition` = target is an observatory.
+- `MapTagManager` (one per Sim that has one; `Sim.MapTagManager`) keys `mMapTagList` by `tag.ObjectGuid`. `AddTag(MapTag)` dedupes by
+  that key; `AddTagInternal` calls `OnAddedToManager`, which subscribes the target's and owner's `ObjectDisposed`; the handler
+  `ObjectDestroyed` removes the tag from the owner's manager. `RemoveTag` unsubscribes. `Reset` (household switch, travel return,
+  world load) = `ClearMaptags` + rebuild: Sims, home / private lots, roles, City Hall tags (H3), then `GetObjects<RabbitHole>()`
+  (each with `RabbitHoleTuning.kHasMaptag` gets `AddTag(rh)` -> `rh.CreateMapTag` = `new RabbitHoleMapTag(rh, actor)`;
+  `kReplaceLotMaptag` takes its lot out of the lot list), shells, then a lot tag for each community lot left.
+- No EA class derives from `RabbitHoleMapTag`; 71 rabbit-hole classes override the per-type getters (icon key etc.), which read statics.
+- Lot targets (`HomeLotMapTag`, `VenueMapTag`, `NeighborLotMapTag`, ...) never cloud: the `Lot` object stays when its contents are out.
+  Clouded targets are objects on out lots: rabbit holes (here), shells, opportunity / career targets (household jobs keep their
+  rows in, §55.3).
+- Map draw (UI.dll): `MapTagController.GetMaptagPos` uses the lot box when `LotId != 0`, else the object box by `ObjectGuid`
+  (`UIManager.GetMapTagInfo`), else `Position` when `UsesCustomPosition`. `MapTagWin.Update` attaches the window to the object by
+  `ObjectGuid` (lot id 0) and drops the tag when `GetObjectWorldPosition` is Invalid; else to the world position. Filters read
+  `FilterType`, culling `AlwaysShow` / `ShouldShowActiveSimPlumbob`, icons come from `MapTagsModel.GetRabbitHoleIconKey` /
+  `GetAdditionalRabbitHoleIconKeys` (both `GameObject.GetObject<RabbitHole>(tag.ObjectGuid)`). Click: `MapTag.ClickedOn` ->
+  `Target.OnPick`; camera `FocusOnRabbithole(ObjectGuid)`. The camera map-view callbacks only refresh the list.
+
+### 62.2 Readers of a rabbit-hole tag's target
+| reader | served from the record | needs the object (page-in first) |
+|---|---|---|
+| manager key, `HasTag` / `GetTag` / `RemoveTag` / `RefreshTag` | `ObjectGuid` = record id | |
+| draw position | `LotId` 0, `UsesCustomPosition` true, `Position` = record position (the proxy position, not the box centre: the tag sits up to half the building height lower [inferred]) | |
+| map window attach | `ObjectGuid` Invalid inside `MapTagWin.Update` only (attach to the position); the window's real-estate line for that rabbit hole is empty until a page-in [inferred, minor] | |
+| `FilterType`, `AlwaysShow` | tuning from a prototype (uninitialized instance of the record's type, never handed out); hospital / science-lab conditions as EA's | |
+| `ShouldShowActiveSimPlumbob`, `ContainsNonActiveHouseholdSims`, `SimsInside` | false / false / empty: nobody is inside an out rabbit hole (§55.4 refuses a re-cloud with Sims inside) | |
+| `LotAddress` | the lot's address | |
+| icons | the prototype's `RabbitHoleMapTagIconKey` / `AdditionalRabbitHoleMapTagIconKeys` | |
+| `HoverText` (catalog name, per object), `Hours` (sale state), `ClickedOn`, every other `Target` read (mods, unlisted EA code, casts) | | yes: hover, click and unknown callers |
+
+### 62.3 Mod readers (local NRaas copies and the other mod sources in game-copy, read only; 2026-12-05 grep)
+Both NRaas trees hold the same 193 files that name `MapTag` (hash-equal); no other local mod source touches map tags.
+| mod | what it reads or does | rabbit-hole / shell tag? | runs from | served or paged in |
+|---|---|---|---|---|
+| Tagger (MapTagHelper, Tagger) | `GetCurrentMapTags` over all tags; for `TagType == Venue`: `LotId`, `Owner`, `RemoveTag(ObjectGuid)`, `AddTag`; never `Target` | shell tags (EA's `ShellMapTag` is type Venue); rabbit-hole tags filtered out by type | UI events (live mode, selection, map refresh) | `TagType`, `ObjectGuid`, `Owner` served; shell tags of clouded lots do not exist yet (§62.7) |
+| Tagger (TrackedSim) | `HasTag(sim.RabbitHoleCurrent)`; `PreyMapTag.Target` (a Sim) | existence check only | UI | `HasTag` keys by the object id = the record id |
+| ErrorTrap (DereferenceMapTag, DerefMapTag) | dereference pass: `GetCurrentMapTags` as keys, `OnRemovedFromManager`, writes `mTargetObject = null` on a tag whose target is a destroyed object | all tags | its cleanup pass | a clouded tag holds no object, so the pass has nothing to clear on it; a reattached tag holds the live object |
+| Traffic, Mover, StoryProgression, Common (DreamCatcher) | own tag types, `ResetMapTagManager` / `ActiveMapTagManager.Reset()` | Reset: all tags | tasks, UI | Reset goes through the §62.4 Reset hook (records, no page-in) |
+| Traveler, Register, Career, MasterController | map-tag pickers, `MapTagController` subclass, text keys | no | UI, boot | not affected |
+No mod reads `Target` of a rabbit-hole or shell tag, and none reads map tags from an interaction Test or autonomy scoring path
+[verified, grep of the local copies; Simler90's decompile matches EA's call sites]. Any other or future reader of `Target` pages in
+and gets the real object; it logs once: `maptag: unknown caller asm=<assembly> site=<type.method> pagein lot=<id>` (EA map-tag /
+UI sites log as `maptag: needs object`).
+
+### 62.4 Built
+- Reset: a per-caller flag (`MapTagManager.Reset` hook) answers its `GetObjects<RabbitHole>()` with the loaded ones only (no page-in,
+  no stack read) when every out record's type is servable (`CreateMapTag` not overridden, tuning readable from the prototype); else
+  the §56 narrowed page-in as before. After Reset, each out record with `kHasMaptag` gets `new RabbitHoleMapTag(null, actor)`
+  through EA's `AddTag` (dedupe by id: no duplicate). `kReplaceLotMaptag`: inside Reset after its rabbit-hole query, `AddTag(lot)`
+  for that lot returns null, as EA's list removal does.
+- Unknown access: `MapTag.get_Target` on a clouded tag pages the lot in (`CbPageIn`), reattaches, returns EA's field (the real
+  object). A failed page-in or a worker-thread read: §62.6.
+- Reattach list (`sMt`, tag -> record; the identity catalogue entry of §58.3 is not merged here: same role, own table, fold in at the
+  merge): page-in by any path (swept each step) sets the target back and re-subscribes `ObjectDisposed` (EA's private handler);
+  object missing or of another type = `maptag: dangling`, EA's tag removed and EA's `AddTag` remakes the lot's tags. Re-cloud:
+  `RhRecloudDetach` calls `MtRelease` (unsubscribe, then record, then field null: the key stays) before the dispose; any other tag
+  type with a target on the lot refuses the page-out (`MtRecloudRefusal` after `RhRecloudRefusal`). Reset drops the manager's
+  stale entries first.
+- Household, selected and unknown Sims: tags are display only; their values equal EA's except the position note above; household
+  job buildings never cloud (§55.3), so `WorkMapTag` / `ActiveCareerMapTag` never hold a clouded target. Save: §62.5.
+- Harness ops `maptagstats` (clouded / added / served / pageins / reattached / dangling / released + per-site list) and
+  `maptagprobe` (an outside `Target` read of the first clouded tag: `real=True clouded=False` expected).
+- Self-test `tools/selftest/maptag` (core + hook shape, 9/9 mutants killed). Build `ts3fixes.clouded-maptag-1205` (rh-live base
+  switches + `kCloudedRabbitHoleDeferredQuery` + `kCloudedMapTags` ON, test only); native unchanged (`native.clouded-rhquery-1205`).
+- Open: shells (`GetObjects<Shell>` in Reset) on an out lot get no tag (as any clouded object); City Hall tags (H3 in Reset) still
+  page City Hall lots in; the queue (`clouded-maptag-1205.json`) is in the handoff `docs/handoff/maptag-c-1205.md`.
+Ledger candidates (ids at merge): MapTag keys by `Target.ObjectId`, subscribes `ObjectDisposed` at `OnAddedToManager` [V]; map draw
+positions by lot box, object box or custom position [V]; no EA subclass of `RabbitHoleMapTag` [V]; per-type rabbit-hole getters read
+statics, so a prototype answers them [I, checked on Hospital, 71 overrides not each read].
+
+### 62.5 Save [verified, static]
+EA never writes a map tag through the manager: `mMapTagList` and every other tag field of `MapTagManager` are `[Persistable(false)]`.
+A tag reaches a save only through its owner's `ObjectDisposed` invocation list (`OnAddedToManager` subscribes `OnOwnerDestroy`;
+delegates are saved, docs/09). `MtSaveHook` on `OptionsModel.SaveGameSynchronous` (Save, Save As and the async `SaveGameTask` all
+write inside it): `MtSweep()` first (lots already in reattach), then every tag still clouded leaves its owner's list for the write
+and is back in a `finally` right after. So no tag with a null target is written and no mod data either; after a load EA's Reset
+rebuilds every tag (vanilla saves carry the same tags only as orphans that Reset never uses). The page-all of §58.2 is not on this
+branch; at the merge it runs before this hook's sweep, which then finds nothing left. Counter `saveout` in `maptagstats`; log
+`maptag: save, clouded tags kept out of the write n=`.
+
+### 62.6 Null cases closed (2026-12-05)
+- Page-in fails: up to 3 page-ins in a row (`CloudedMapTagCore.RetryPageIn`). Any failed try pins the lot in for the session
+  (`sMtPinned`: `MtRecloudRefusal` refuses its re-cloud; logged `maptag: lot=<id> pinned in for the session`). If all 3 fail, the
+  tag stays clouded (no dangling verdict on a lot that did not come in) and reattaches when the lot comes in by the background
+  fill's backoff; if the object is in the world anyway the caller gets it. Left: all 3 failing and no object = the caller sees
+  `null`, which is EA's own answer for a tag whose target is gone (`ObjectDestroyed` nulls the field); counter `failed`, log
+  `maptag: no object for lot=...`. A native page-in failure is the only way there [inferred: no such failure seen in the clouded
+  runs so far].
+- Worker thread [verified, static]: the only managed code off the sim thread is the autshadow M5 worker (autonomy scoring). EA
+  reads tags outside MapTags / UI only for `SelectedSimMapTag` (VideoCamera, CarUFO), `PassportShow` (Passport) and lot tags
+  (Relationship), none from a Test; no mod in §62.3 reads tags from a Test. If one ever does, `MtNeed` on the worker does no
+  page-in: it aborts the worker pass (`AutShadowNative.Abort(kReasonOther)`), so its result is thrown away and the sim thread runs
+  the same scoring, where the read pages in and gets the real object. Counter `worker`.
+- Tag height: `MtRelease` (re-cloud page-out, object still in) records EA's own draw point (`MapTagController.GetMaptagPos`: object
+  box centre, y at the box top, from `IUIManager.GetMapTagInfo`), and `Position` serves it. Born records (mark time) still carry
+  the proxy position: §62.7.
+- Harness ops: `maptagreset` (EA Reset on the active manager, then stats), `maptagpos-base` / `maptagpos` (EA draw points of the
+  control game vs the served positions), `maptagstats` adds `retries failed worker pinned saveout`.
+- Queue `tools/harness/queues/clouded-maptag-1205.json` (SV + BP, NOT ARMED, dry-run clean): control game stores careers + EA draw
+  points; game 2: rows out -> `maptagreset` (pageins 0) -> map view on/off x3 (pageins 0) -> `maptagpos` (soft) -> `maptagprobe`
+  (`real=True clouded=False`) -> stats (reattached >0, dangling 0, failed 0, worker 0) -> rhquery gates -> save while clouded ->
+  reload -> stats (dangling 0); `scriptErrorsMax 0`, careers equal (household untouched). Re-cloud keeping the tag needs the
+  re-cloud branch (gaps/f2-recloud-desim-1205): not in this queue.
+- Build `ts3fixes.clouded-maptag-1205` rebuilt (same switch set); native unchanged.
+
+### 62.7 Open (next agent)
+1. Born records: the mark (`RhRecMarkAll`, native `Mark` 7/8, 8 words all used) stores the proxy position, not EA's draw point.
+   Needs a native record word set (op 9: tag x, y, z; parse backward compatible) and `MtVanillaPos` at the mark; then `maptagpos`
+   becomes a hard gate.
+2. Shells on clouded lots (`GetObjects<Shell>` in Reset): no tag yet; same pattern (record at mark, `ShellMapTag` served by
+   `LotId` / `ObjectGuid` / `TagType`, `Target` pages in). Tagger reads shell tags (`LotId`, `Owner`): `ShellMapTag.LotId` reads
+   `Target.LotCurrent`, so it must be served before shells can carry clouded tags.
+3. City Hall (H3 in Reset) still pages City Hall lots in at every Reset: find which object reads it needs and serve them from the
+   record when exact.
+4. Fold `sMt` into the §58.3 identity catalogue (`kCustom` entry `maptag`) at the identity merge.
+Ledger candidates (ids at merge): map tags never saved through the manager, only as owner-event orphans [V]; no mod in the local
+copies reads a rabbit-hole / shell tag's `Target` or reads tags from a Test [V, grep]; native page-in failure is the only null left [I].
+
+### 62.8 Second step: born tag height, shells, City Hall (2026-12-05, static, built, not run)
+Items 1-3 of §62.7 built on `gaps/maptag-c-1205`; build `ts3fixes.clouded-maptag-1205b` (same switch set as 1205) +
+`native.clouded-maptag-1205b`; queue `clouded-maptag-1205b.json` (SV + BP, NOT ARMED, dry-run clean). The armed
+`clouded-maptag-1205` queue and its build are unchanged.
+- **Born tag height** [built]: native `Mark` op 9 (x, y, z bits of EA's draw point on the last record; `r` lines get v8..v11,
+  v11 = 1 when set). Parse takes 9 or 13 fields; a reader that expects 8 words stops after v7, so old natives read new lists.
+  Internal-call version 2 (`CL_IC_VERSION`; the export struct stays 1): managed sends op 9 only on version >= 2. `RhRecMarkAll`
+  calls `MtMarkTag` per rabbit hole (EA's `GetMapTagInfo` box, the same formula as the re-cloud point); unread = no op 9 and
+  the record position stands in. `RhqRecs` reads v8..v11, `MtAddPending` serves it; `maptagpos` is a hard gate in 1205b.
+  Records are in the skip list beside the world (sidecar), never in a save.
+- **Shells** [built]: the mark writes one record per `Shell` after every rabbit hole (rabbit-hole ranks unchanged), then a
+  marker record (lot `FFFFFFFFFFFFFFFF`, key `5E11A7ED`). `RhqRecs` keeps shell records apart (`sMtShellRecs`); no marker =
+  a list marked by an older build: out shells get no tag, as before (fail closed). Reset: shells on out lots that EA's
+  `Shell.CreateMapTag` would tag (community lot, or not a `BuildableShell`) get EA's `ShellMapTag(null, actor)` through EA's
+  `AddTag`; their lots get no lot tag after Reset's shell query (flag set in the `GetObjects(Shell)` hook), as EA's
+  `list4.Remove` does. Served from the `Lot` (it stays): `LotId` (= record lot; Tagger's read), `FilterType` (public spaces,
+  nightlife by the lot's venue type, real estate by `IsPurchaseableVenue`), `LotName`, `LotAddress`, `Hours`, `ShowHotSpotGlow`
+  (read by `MapTagWin.Update` every refresh), and nobody inside (plumbob, household, inside list). Position / custom position
+  stay EA's (Invalid / false: shells draw by the lot box). `Owner`, `TagType`, `ObjectGuid` are EA's fields or the record id.
+  Re-cloud release and reattach take shell tags like rabbit-hole tags; any other tag type still refuses the page-out.
+- **City Hall at Reset** [built]: Reset's H3 `GetRabbitHolesOfType(CityHall)` reads `ShowInProgress` (the firework flag) and
+  `RewardAvailable(actor)` (award lists keyed by Sim description id) per hall. An out hall is answered from the records:
+  Reset gets the loaded halls only (no page-in, site `maptag reset cityhall (records)`). Exact when an out hall's answers are
+  false/false: a born hall is the world-file hall (flag false, lists empty) [inferred, docs/51 candidate; the queue compares
+  with a page-in: `maptagch` then `maptagch-in`]. A hall paged out by a re-cloud this session may hold state: then the old
+  path (its lot pages in).
+- Harness ops: `maptagpos-base` also stores every shell tag of the control game; `maptagshells` (equal / differs / missing /
+  clouded); `maptagch` (City Hall tags of the active manager + served-site calls); `maptagch-in` (City Hall lots paged in,
+  EA Reset, compared). Log `maptag: mark shells N`. Selftest `maptag` 15/15 mutants, native `TestClouded` 13-field records.
+- Household, selected and unknown Sims: display tags only; every served value equals EA's for the same lot state; City Hall
+  answers are per actor but read only award lists that a born hall has empty.
+- Open: re-cloud keeps the tag (needs gaps/f2-recloud-desim-1205); fold `sMt` into the §58.3 identity catalogue; shells are
+  marked only when the mark has rabbit-hole proxy rows (`RhRecMarkAll` returns early otherwise: shells fail closed).
+Ledger candidates (ids at merge): a born City Hall answers `ShowInProgress` false and `RewardAvailable` false [I];
+`GetMapTagInfo` returns the box at mark time (after a first-visit load) [I, the queue's hard `maptagpos` measures it].
