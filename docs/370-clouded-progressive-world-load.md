@@ -4309,12 +4309,12 @@ static `OnTravelComplete`). Paged in before TravelComplete: the objects' startup
 `cloudedborn: tomb treasure replay lot=.. chests=N treasure=N spawn=N`. Rolls are EA's own draws, not vanilla's sequence
 (random-equal) [inferred, I-660-91]. Selftest cloudedcensus +2 checks, mutation `§59.7 treasure lift ignored`.
 
-## 77. Rabbit-hole readers under "clouded = away" (2026-12-05, lane C, `kCloudedRhAway`, static + built, NOT RUN)
+## 79. Rabbit-hole readers under "clouded = away" (2026-12-05, lane C, `kCloudedRhAway`, static + built, NOT RUN)
 Rule: docs/376 §11.1 (authoritative). A clouded rabbit hole counts as gone; a reader gets EA's answer for a rabbit hole that does
 not exist; only a planned household target pages in. Code: `CloudedRhAway.cs` (hooks, harness ops), `CloudedRhQueryCore.Away` /
 `IsModSite` (pure, self-test `tools/selftest/rhquery`: 6 cases, 4 mutants). Switch `kCloudedRhAway` (default off, needs
 `kCloudedRabbitHoleDeferredQuery`). Ledger: docs/51 §672.
-### 77.1 ProSports (household job at a stadium): the plan holds, nothing new built [verified, static]
+### 79.1 ProSports (household job at a stadium): the plan holds, nothing new built [verified, static]
 - The rule's "plan" covers a household Sim with a job there (lane brief). ProSports already never parks (`RhHhNoPark`, §74.7), so
   its stadium row answers must-load `rabbit hole bound job` (`RhLiveMust` -> `RhHhMust`) and a stadium that is out pages in through
   the born check loop (`CbProxyMust`, `CloudedBorn.cs`). That is "hold, or page in" exactly as §11.3 says. A household Sim who joins
@@ -4332,7 +4332,7 @@ not exist; only a planned household target pages in. Code: `CloudedRhAway.cs` (h
 - Window [inferred]: a ProSports career that becomes household scope while its stadium is out (household switch) is unbound until
   the next born check pages the row in; a game-day alarm in that gap reads a null location. Not built; the queue's `rhaway` line
   reports `prosports N bound N` after the join and after 2 sim-days.
-### 77.2 The 48 query sites that still paged in (§69.4) [sites verified, classes inferred]
+### 79.2 The 48 query sites that still paged in (§69.4) [sites verified, classes inferred]
 Static pass over the decompiled Steam 1.67 DLLs: 83 global non-count sites, 35 already answered, **48 left** (class 1: 5, 2: 12,
 3: 24, 4: 7), the §69.4 count. Table: `docs/data/clouded-rhq48-sites-1205.tsv` (site as the runtime frame name, queried type,
 class, verdict, reason, household reach). Verdict rule: PLAN when any path can run for a household-scope Sim or the player's UI,
@@ -4346,21 +4346,21 @@ not-there answer is a state EA produces itself. Unsure = PLAN.
   `MapTagManager.Reset` (household UI), job creation / transfer, store UI picks, opportunities. No site indexes `[0]` without a count.
 - Any unclassified caller whose frame is outside the game's code (`IsModSite`: not `Sims3.`, `ScriptCore.`, `System.`, ours) is away
   too: §11.1 item 4, bulk mod readers miss clouded objects. An unreadable frame (`?`) keeps the page-in (fail closed).
-### 77.3 NRaas StoryProgression job finder [verified, local NRaas source, read only]
+### 79.3 NRaas StoryProgression job finder [verified, local NRaas source, read only]
 `FindJobScenario` picks the location with EA's `Career.FindClosestCareerLocation(Sim, guid)`, which reads `Career.Locations`; rh-live's
 `RhLiveLocHook` paged in every row that may host the career on each such read. Now (switch on): `FindClosestCareerLocation(SimDescription,
 OccupationNames)` is wrapped; for a Sim outside household scope (`IsPlayerSim` / `IsPlayerDesc` false; unknown or a throw = household)
 the `Career.Locations` read inside it pages nothing in, so EA's loop picks the closest loaded location or returns null (EA's answer for
 no building). The same holds for EA's own townie job search. A mod's direct `Career.Locations` read (SP `AssignSchoolScenario`,
 `CoworkerBaseScenario`, `NewBossScenario`) is away by `IsModSite`. Broad `Queries.GetObjects<RabbitHole>()` walks (SP `ManagerSituation`,
-`ManagerCareer`) and `GetRabbitHolesOfType(CityHall)` (SP `Retired`) are away through §77.2's mod rule. Nothing in NRaas files is
+`ManagerCareer`) and `GetRabbitHolesOfType(CityHall)` (SP `Retired`) are away through §79.2's mod rule. Nothing in NRaas files is
 patched. When a lot loads back, spreading mod walks over ticks is GC-11 (not built here).
 Household reads: unchanged (page in = the plan). Results for controlled Sims equal vanilla [inferred: every household-scope path is the
 §69 path].
-### 77.4 Builds, queue, open
+### 79.4 Builds, queue, open
 - `ts3fixes.clouded-rhaway-1205` (`--on` the integ set + `kCloudedRhAway`), pairs with `native.clouded-integ-1205b` (native unchanged).
 - Queue `tools/harness/queues/clouded-rhaway-1205.json` (NOT ARMED): SV ProSports household job (join via EA's path, 2 sim-days,
   careers equal, `prosports N bound N`), SV with the NRaas StoryProgression mod set (`lc7-nraas-1123`, story progression on, 2 sim-days,
   `rhaway ... away [1-9]`), `scriptErrorsMax 0` both.
 - Harness ops: `rhaway` (`cloudedborn: rhaway on <b> sites 4 away <n> rhout <b> prosports <n> bound <n>`), `prosports-join`.
-- Open: the household-switch window (§77.1); GC-9 stadium catch-up; GC-11 tick spreading; the 44 PLAN sites stay paging in.
+- Open: the household-switch window (§79.1); GC-9 stadium catch-up; GC-11 tick spreading; the 44 PLAN sites stay paging in.
