@@ -178721,11 +178721,11 @@
   },
   {
     "id": "clouded-born-sv",
-    "bug": "docs/370 P2: born-paged new game, fill, save mid-fill, reload (Sunset Valley.world)",
+    "bug": "docs/370 P2: born-paged new game, born at load, page-in on demand, save with born rows, reload, round trip (Sunset Valley.world)",
     "fix": "ts3native clouded.cpp [Clouded] Born + ts3fixes CloudedBorn.cs cloudedborn",
     "save": "menu",
-    "note": "NOT RUN (2026-12-04). Two new games from the family picker (PlayFlow) on the same world file, then a save mid-fill and a reload.",
-    "expect": "status left 0 marks>=1 after game 1; left>0 after game 2; native lines born list lots=N, pagein-native census=ok, manifest-written, manifest-read; left 0 at the end",
+    "note": "born-repro-1205: with every clouded switch on the play flow and must-loads page every born lot in before a save (6b53d70d2), so the save holds born rows only by re-cloud: two fixed vacant lots per world are re-clouded (one paged back in on demand, then both out again, unchanged = born rows), then save, reload, manifest read, fill, round trip.",
+    "expect": "game 1: status left 0 marks>=1; game 2: hold left>0 (born at load); recloud out x>=2 and recloud in census=equal; status left>0 before the save; native manifest-written lots>=1, manifests>=1 after the reload; left 0; roundtrip differs 0 pending 0",
     "steps": [
       {
         "cmd": "game_state",
@@ -178859,7 +178859,7 @@
           ]
         },
         "mustMatch": "cloudedborn: hold left [1-9]",
-        "note": "hold the background fill (must-loads still run) so the save lands mid-fill; the reload clears it (rerun10: fill done in 1 s, no manifest)"
+        "note": "born at load: the marked non-vacant lots (venues, lots no rule must-loads) stay born through the play flow (only vacant rows page in there), so left > 0 here is the born-at-load count; hold: no background fill, must-loads still run"
       },
       {
         "cmd": "picker_play",
@@ -178882,6 +178882,7 @@
         "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
       },
       {
+        "soft": true,
         "cmd": "reflect_call",
         "args": {
           "path": "Ts3Fixes.Fixes.CloudedBornCheck",
@@ -178889,8 +178890,8 @@
             "status"
           ]
         },
-        "note": "born lots right after load",
-        "mustMatch": "cloudedborn: status left [1-9]"
+        "mustMatch": "cloudedborn: status left [0-9]+ marks ",
+        "note": "born left after Play (record; must-loads and play flow may have paged every born lot in: born-repro-1205)"
       },
       {
         "soft": true,
@@ -178909,8 +178910,8 @@
         "args": {
           "speed": "normal"
         },
-        "waitS": 45,
-        "note": "fill starts from slack"
+        "waitS": 10,
+        "note": "re-cloud runs on unpaused frames only"
       },
       {
         "soft": true,
@@ -178921,14 +178922,155 @@
             "status"
           ]
         },
-        "mustMatch": "cloudedborn: status left [1-9]",
-        "note": "born lots still empty at the save (else the manifest step is hollow)"
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "status"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": " checks 0$"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300,
+          "hollow": "the play-flow page-in checks never finished (no re-cloud baseline)"
+        },
+        "note": "every started page-in check done: each passed check is the re-cloud baseline (same=1 needs it)"
       },
       {
         "soft": true,
         "cmd": "reflect_call",
         "args": {
-          "path": "Ts3Fixes.Fixes.CloudedBornLeft"
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud:0x6C11001AFEEEF710"
+          ]
+        },
+        "mustMatch": "^recloud: begun recloud:0x6C11001AFEEEF710$",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-poll"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^recloud: (recloud (out|refused) lot=0x[0-9A-F]{16}|REFUSED|FAIL)"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 90
+        },
+        "note": "re-cloud target A 0x6C11001AFEEEF710: a vacant lot the play flow paged in (rc=0 random=0 census=equal in clouded-createdetect / clouded-integ-1205b logs), away from the first family's home; an answer that refuses names why (collect-all)"
+      },
+      {
+        "soft": true,
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-in"
+          ]
+        },
+        "mustMatch": "recloud: in asked [1-9][0-9]* started [1-9]",
+        "note": "page-in on demand: the re-clouded lot pages back in through the born page-in"
+      },
+      {
+        "soft": true,
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.RecloudPending"
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.RecloudPending"
+          },
+          "all": [
+            {
+              "path": "",
+              "equals": 0
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "the on-demand page-in check done (recloud in ... census=equal line)"
+      },
+      {
+        "soft": true,
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud:0x6C11001AFEEEF710"
+          ]
+        },
+        "mustMatch": "^recloud: begun recloud:0x6C11001AFEEEF710$",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-poll"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^recloud: (recloud (out|refused) lot=0x[0-9A-F]{16}|REFUSED|FAIL)"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 90
+        },
+        "note": "re-cloud A again: unchanged since its baseline, so a born row (same=1) that the save keeps clouded"
+      },
+      {
+        "soft": true,
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud:0x6C11001FE4606BD0"
+          ]
+        },
+        "mustMatch": "^recloud: begun recloud:0x6C11001FE4606BD0$",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-poll"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^recloud: (recloud (out|refused) lot=0x[0-9A-F]{16}|REFUSED|FAIL)"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 90
+        },
+        "note": "re-cloud target B 0x6C11001FE4606BD0 (second vacant lot; one born row at the save is enough)"
+      },
+      {
+        "soft": true,
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "spawn"
+          ]
         },
         "until": {
           "cmd": "reflect_call",
@@ -178945,10 +179087,38 @@
             }
           ],
           "everyS": 10,
-          "maxS": 300,
-          "hollow": "no born lot took the harness spawn in 300 s (the last answer names each lot's skip reason)"
+          "maxS": 120,
+          "hollow": "no born lot took the harness spawn in 120 s (the last answer names each lot's skip reason)"
         },
-        "note": "force the docs/370 §17 script spawn (EA's WeatherStone) onto a born lot before the save: the reload must keep it (kept line) and page in census=equal (rerun12: no EA spawn landed on a born lot). Polled (cb1f): a Sim routing near or a vehicle can refuse a lot for a moment; a refused call changes nothing and the none-placed answer names each lot's reason"
+        "note": "the docs/370 §17 script spawn onto a born row before the save: the reload keeps it (kept line)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "status"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "cloudedborn: status left [1-9]"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 30,
+          "hollow": "no born row at the save: both re-cloud targets refused or paged in (the re-cloud poll answers name why)"
+        },
+        "note": "gate: born lots exist at the save, else the manifest steps are hollow"
       },
       {
         "cmd": "save_game",
@@ -178956,7 +179126,7 @@
           "name": "CloudedP2-sv"
         },
         "waitS": 60,
-        "note": "save mid-fill: born lots go to the manifest sidecar, never into the .sims3"
+        "note": "save with born rows: they go to the manifest sidecar (native manifest-written), never into the .sims3"
       },
       {
         "cmd": "main_menu",
@@ -178996,6 +179166,18 @@
           "maxS": 600
         },
         "note": "reload the mid-fill save: manifest read, the rest fills"
+      },
+      {
+        "soft": true,
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "mustMatch": "cloudedborn: status left [0-9]+ .* manifests [1-9]",
+        "note": "manifest read: the reload opened a born set from the save (counter 6008)"
       },
       {
         "cmd": "set_speed",
@@ -179058,6 +179240,121 @@
         ],
         "noMatch": [
           "cloudedborn: spawn none placed (born 3) skips 0908001F397A8970 has spawn"
+        ]
+      },
+      "^recloud: (recloud (out|refused) lot=0x[0-9A-F]{16}|REFUSED|FAIL)": {
+        "match": [
+          "recloud: recloud out lot=0x6C11001AFEEEF710 objects=153 census=0x1A2B3C4D same=1 left=0",
+          "recloud: recloud refused lot=0x6C11001AFEEEF710: near a household Sim",
+          "recloud: REFUSED lot 0x6C11001AFEEEF710 is clouded already",
+          "recloud: FAIL write -20"
+        ],
+        "noMatch": [
+          "recloud: running recloud:0x6C11001AFEEEF710",
+          "recloud: begun recloud:0x6C11001AFEEEF710",
+          "recloud: idle"
+        ]
+      },
+      " checks 0$": {
+        "match": [
+          "cloudedborn: status left 3 marks 1 ok 19 failed 0 refills 0 forced 4 manifests 0 unknown 0 differs 0 sitpending 0 checks 0"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 3 marks 1 ok 19 failed 0 refills 0 forced 4 manifests 0 unknown 0 differs 0 sitpending 0 checks 10"
+        ]
+      },
+      "^recloud: begun recloud:0x6C11001AFEEEF710$": {
+        "match": [
+          "recloud: begun recloud:0x6C11001AFEEEF710"
+        ],
+        "noMatch": [
+          "recloud: REFUSED busy with recloud",
+          "recloud: begun recloud"
+        ]
+      },
+      "^recloud: begun recloud:0x6C11001FE4606BD0$": {
+        "match": [
+          "recloud: begun recloud:0x6C11001FE4606BD0"
+        ],
+        "noMatch": [
+          "recloud: begun recloud:0x6C11001AFEEEF710"
+        ]
+      },
+      "cloudedborn: status left [1-9]": {
+        "match": [
+          "cloudedborn: status left 2 marks 1 ok 19"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 0 marks 1 ok 19"
+        ]
+      },
+      "cloudedborn: status left [0-9]+ .* manifests [1-9]": {
+        "match": [
+          "cloudedborn: status left 2 marks 0 ok 0 failed 0 refills 0 forced 0 manifests 1 unknown 0"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 2 marks 0 ok 0 failed 0 refills 0 forced 0 manifests 0 unknown 0"
+        ]
+      },
+      "cloudedborn: status left [0-9]+ marks ": {
+        "match": [
+          "cloudedborn: status left 0 marks 1 ok 3"
+        ],
+        "noMatch": [
+          "cloudedborn: REFUSED native born not live"
+        ]
+      },
+      "recloud: in asked [1-9][0-9]* started [1-9]": {
+        "match": [
+          "recloud: in asked 1 started 1 pending 1"
+        ],
+        "noMatch": [
+          "recloud: in asked 0 started 0 pending 0",
+          "recloud: in asked 1 started 0 pending 1"
+        ]
+      },
+      "cloudedborn: status left 0 marks [1-9]": {
+        "match": [
+          "cloudedborn: status left 0 marks 1 ok 0 failed 0 refills 0 forced 0 manifests 0"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 2 marks 1 ok 19",
+          "cloudedborn: status left 0 marks 0 ok 0"
+        ]
+      },
+      "cloudedborn: hold left [1-9]": {
+        "match": [
+          "cloudedborn: hold left 9"
+        ],
+        "noMatch": [
+          "cloudedborn: hold left 0"
+        ]
+      },
+      "cloudedborn: npcpick lot ": {
+        "match": [
+          "cloudedborn: npcpick lot 0x7D6F0019FAF78910 forced 0 left 3",
+          "cloudedborn: npcpick lot none forced 0 left 0"
+        ],
+        "noMatch": [
+          "cloudedborn: REFUSED native born not live"
+        ]
+      },
+      "cloudedborn: status left 0 ": {
+        "match": [
+          "cloudedborn: status left 0 marks 1 ok 19 failed 9"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 2 marks 1 ok 19 failed 9",
+          "cloudedborn: status left 10 marks 1"
+        ]
+      },
+      "cloudedborn: roundtrip listed [1-9][0-9]* equal [1-9][0-9]* differs 0 pending 0": {
+        "match": [
+          "cloudedborn: roundtrip listed 46 equal 46 differs 0 pending 0"
+        ],
+        "noMatch": [
+          "cloudedborn: roundtrip listed 46 equal 45 differs 1 pending 0",
+          "cloudedborn: roundtrip listed 46 equal 44 differs 0 pending 2"
         ]
       }
     }
@@ -179730,11 +180027,11 @@
   },
   {
     "id": "clouded-born-bp",
-    "bug": "docs/370 P2: born-paged new game, fill, save mid-fill, reload (Bridgeport.world)",
+    "bug": "docs/370 P2: born-paged new game, born at load, page-in on demand, save with born rows, reload, round trip (Bridgeport.world)",
     "fix": "ts3native clouded.cpp [Clouded] Born + ts3fixes CloudedBorn.cs cloudedborn",
     "save": "menu",
-    "note": "NOT RUN (2026-12-04). Two new games from the family picker (PlayFlow) on the same world file, then a save mid-fill and a reload.",
-    "expect": "status left 0 marks>=1 after game 1; left>0 after game 2; native lines born list lots=N, pagein-native census=ok, manifest-written, manifest-read; left 0 at the end",
+    "note": "born-repro-1205: with every clouded switch on the play flow and must-loads page every born lot in before a save (6b53d70d2), so the save holds born rows only by re-cloud: two fixed vacant lots per world are re-clouded (one paged back in on demand, then both out again, unchanged = born rows), then save, reload, manifest read, fill, round trip.",
+    "expect": "game 1: status left 0 marks>=1; game 2: hold left>0 (born at load); recloud out x>=2 and recloud in census=equal; status left>0 before the save; native manifest-written lots>=1, manifests>=1 after the reload; left 0; roundtrip differs 0 pending 0",
     "steps": [
       {
         "cmd": "game_state",
@@ -179868,7 +180165,7 @@
           ]
         },
         "mustMatch": "cloudedborn: hold left [1-9]",
-        "note": "hold the background fill (must-loads still run) so the save lands mid-fill; the reload clears it (rerun10: fill done in 1 s, no manifest)"
+        "note": "born at load: the marked non-vacant lots (venues, lots no rule must-loads) stay born through the play flow (only vacant rows page in there), so left > 0 here is the born-at-load count; hold: no background fill, must-loads still run"
       },
       {
         "cmd": "picker_play",
@@ -179891,6 +180188,7 @@
         "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
       },
       {
+        "soft": true,
         "cmd": "reflect_call",
         "args": {
           "path": "Ts3Fixes.Fixes.CloudedBornCheck",
@@ -179898,8 +180196,8 @@
             "status"
           ]
         },
-        "note": "born lots right after load",
-        "mustMatch": "cloudedborn: status left [1-9]"
+        "mustMatch": "cloudedborn: status left [0-9]+ marks ",
+        "note": "born left after Play (record; must-loads and play flow may have paged every born lot in: born-repro-1205)"
       },
       {
         "soft": true,
@@ -179918,8 +180216,8 @@
         "args": {
           "speed": "normal"
         },
-        "waitS": 45,
-        "note": "fill starts from slack"
+        "waitS": 10,
+        "note": "re-cloud runs on unpaused frames only"
       },
       {
         "soft": true,
@@ -179930,14 +180228,155 @@
             "status"
           ]
         },
-        "mustMatch": "cloudedborn: status left [1-9]",
-        "note": "born lots still empty at the save (else the manifest step is hollow)"
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "status"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": " checks 0$"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300,
+          "hollow": "the play-flow page-in checks never finished (no re-cloud baseline)"
+        },
+        "note": "every started page-in check done: each passed check is the re-cloud baseline (same=1 needs it)"
       },
       {
         "soft": true,
         "cmd": "reflect_call",
         "args": {
-          "path": "Ts3Fixes.Fixes.CloudedBornLeft"
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud:0x6C1100337D1DB570"
+          ]
+        },
+        "mustMatch": "^recloud: begun recloud:0x6C1100337D1DB570$",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-poll"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^recloud: (recloud (out|refused) lot=0x[0-9A-F]{16}|REFUSED|FAIL)"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 90
+        },
+        "note": "re-cloud target A 0x6C1100337D1DB570: a vacant lot the play flow paged in (rc=0 random=0 census=equal in clouded-createdetect / clouded-integ-1205b logs), away from the first family's home; an answer that refuses names why (collect-all)"
+      },
+      {
+        "soft": true,
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-in"
+          ]
+        },
+        "mustMatch": "recloud: in asked [1-9][0-9]* started [1-9]",
+        "note": "page-in on demand: the re-clouded lot pages back in through the born page-in"
+      },
+      {
+        "soft": true,
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.RecloudPending"
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.RecloudPending"
+          },
+          "all": [
+            {
+              "path": "",
+              "equals": 0
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "the on-demand page-in check done (recloud in ... census=equal line)"
+      },
+      {
+        "soft": true,
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud:0x6C1100337D1DB570"
+          ]
+        },
+        "mustMatch": "^recloud: begun recloud:0x6C1100337D1DB570$",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-poll"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^recloud: (recloud (out|refused) lot=0x[0-9A-F]{16}|REFUSED|FAIL)"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 90
+        },
+        "note": "re-cloud A again: unchanged since its baseline, so a born row (same=1) that the save keeps clouded"
+      },
+      {
+        "soft": true,
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud:0xF5900033F6B258B0"
+          ]
+        },
+        "mustMatch": "^recloud: begun recloud:0xF5900033F6B258B0$",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-poll"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^recloud: (recloud (out|refused) lot=0x[0-9A-F]{16}|REFUSED|FAIL)"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 90
+        },
+        "note": "re-cloud target B 0xF5900033F6B258B0 (second vacant lot; one born row at the save is enough)"
+      },
+      {
+        "soft": true,
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "spawn"
+          ]
         },
         "until": {
           "cmd": "reflect_call",
@@ -179954,10 +180393,38 @@
             }
           ],
           "everyS": 10,
-          "maxS": 300,
-          "hollow": "no born lot took the harness spawn in 300 s (the last answer names each lot's skip reason)"
+          "maxS": 120,
+          "hollow": "no born lot took the harness spawn in 120 s (the last answer names each lot's skip reason)"
         },
-        "note": "force the docs/370 §17 script spawn (EA's WeatherStone) onto a born lot before the save: the reload must keep it (kept line) and page in census=equal (rerun12: no EA spawn landed on a born lot). Polled (cb1f): a Sim routing near or a vehicle can refuse a lot for a moment; a refused call changes nothing and the none-placed answer names each lot's reason"
+        "note": "the docs/370 §17 script spawn onto a born row before the save: the reload keeps it (kept line)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "status"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "cloudedborn: status left [1-9]"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 30,
+          "hollow": "no born row at the save: both re-cloud targets refused or paged in (the re-cloud poll answers name why)"
+        },
+        "note": "gate: born lots exist at the save, else the manifest steps are hollow"
       },
       {
         "cmd": "save_game",
@@ -179965,7 +180432,7 @@
           "name": "CloudedP2-bp"
         },
         "waitS": 60,
-        "note": "save mid-fill: born lots go to the manifest sidecar, never into the .sims3"
+        "note": "save with born rows: they go to the manifest sidecar (native manifest-written), never into the .sims3"
       },
       {
         "cmd": "main_menu",
@@ -180005,6 +180472,18 @@
           "maxS": 600
         },
         "note": "reload the mid-fill save: manifest read, the rest fills"
+      },
+      {
+        "soft": true,
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "mustMatch": "cloudedborn: status left [0-9]+ .* manifests [1-9]",
+        "note": "manifest read: the reload opened a born set from the save (counter 6008)"
       },
       {
         "cmd": "set_speed",
@@ -180067,6 +180546,121 @@
         ],
         "noMatch": [
           "cloudedborn: spawn none placed (born 3) skips 0908001F397A8970 has spawn"
+        ]
+      },
+      "^recloud: (recloud (out|refused) lot=0x[0-9A-F]{16}|REFUSED|FAIL)": {
+        "match": [
+          "recloud: recloud out lot=0x6C11001AFEEEF710 objects=153 census=0x1A2B3C4D same=1 left=0",
+          "recloud: recloud refused lot=0x6C11001AFEEEF710: near a household Sim",
+          "recloud: REFUSED lot 0x6C11001AFEEEF710 is clouded already",
+          "recloud: FAIL write -20"
+        ],
+        "noMatch": [
+          "recloud: running recloud:0x6C11001AFEEEF710",
+          "recloud: begun recloud:0x6C11001AFEEEF710",
+          "recloud: idle"
+        ]
+      },
+      " checks 0$": {
+        "match": [
+          "cloudedborn: status left 3 marks 1 ok 19 failed 0 refills 0 forced 4 manifests 0 unknown 0 differs 0 sitpending 0 checks 0"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 3 marks 1 ok 19 failed 0 refills 0 forced 4 manifests 0 unknown 0 differs 0 sitpending 0 checks 10"
+        ]
+      },
+      "^recloud: begun recloud:0x6C1100337D1DB570$": {
+        "match": [
+          "recloud: begun recloud:0x6C1100337D1DB570"
+        ],
+        "noMatch": [
+          "recloud: REFUSED busy with recloud",
+          "recloud: begun recloud"
+        ]
+      },
+      "^recloud: begun recloud:0xF5900033F6B258B0$": {
+        "match": [
+          "recloud: begun recloud:0xF5900033F6B258B0"
+        ],
+        "noMatch": [
+          "recloud: begun recloud:0x6C1100337D1DB570"
+        ]
+      },
+      "cloudedborn: status left [1-9]": {
+        "match": [
+          "cloudedborn: status left 2 marks 1 ok 19"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 0 marks 1 ok 19"
+        ]
+      },
+      "cloudedborn: status left [0-9]+ .* manifests [1-9]": {
+        "match": [
+          "cloudedborn: status left 2 marks 0 ok 0 failed 0 refills 0 forced 0 manifests 1 unknown 0"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 2 marks 0 ok 0 failed 0 refills 0 forced 0 manifests 0 unknown 0"
+        ]
+      },
+      "cloudedborn: status left [0-9]+ marks ": {
+        "match": [
+          "cloudedborn: status left 0 marks 1 ok 3"
+        ],
+        "noMatch": [
+          "cloudedborn: REFUSED native born not live"
+        ]
+      },
+      "recloud: in asked [1-9][0-9]* started [1-9]": {
+        "match": [
+          "recloud: in asked 1 started 1 pending 1"
+        ],
+        "noMatch": [
+          "recloud: in asked 0 started 0 pending 0",
+          "recloud: in asked 1 started 0 pending 1"
+        ]
+      },
+      "cloudedborn: status left 0 marks [1-9]": {
+        "match": [
+          "cloudedborn: status left 0 marks 1 ok 0 failed 0 refills 0 forced 0 manifests 0"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 2 marks 1 ok 19",
+          "cloudedborn: status left 0 marks 0 ok 0"
+        ]
+      },
+      "cloudedborn: hold left [1-9]": {
+        "match": [
+          "cloudedborn: hold left 9"
+        ],
+        "noMatch": [
+          "cloudedborn: hold left 0"
+        ]
+      },
+      "cloudedborn: npcpick lot ": {
+        "match": [
+          "cloudedborn: npcpick lot 0x7D6F0019FAF78910 forced 0 left 3",
+          "cloudedborn: npcpick lot none forced 0 left 0"
+        ],
+        "noMatch": [
+          "cloudedborn: REFUSED native born not live"
+        ]
+      },
+      "cloudedborn: status left 0 ": {
+        "match": [
+          "cloudedborn: status left 0 marks 1 ok 19 failed 9"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 2 marks 1 ok 19 failed 9",
+          "cloudedborn: status left 10 marks 1"
+        ]
+      },
+      "cloudedborn: roundtrip listed [1-9][0-9]* equal [1-9][0-9]* differs 0 pending 0": {
+        "match": [
+          "cloudedborn: roundtrip listed 46 equal 46 differs 0 pending 0"
+        ],
+        "noMatch": [
+          "cloudedborn: roundtrip listed 46 equal 45 differs 1 pending 0",
+          "cloudedborn: roundtrip listed 46 equal 44 differs 0 pending 2"
         ]
       }
     }
@@ -180841,11 +181435,11 @@
   },
   {
     "id": "clouded-born-ip",
-    "bug": "docs/370 P2: born-paged new game, fill, save mid-fill, reload (IslaParadiso.world)",
+    "bug": "docs/370 P2: born-paged new game, born at load, page-in on demand, save with born rows, reload, round trip (IslaParadiso.world)",
     "fix": "ts3native clouded.cpp [Clouded] Born + ts3fixes CloudedBorn.cs cloudedborn",
     "save": "menu",
-    "note": "NOT RUN (2026-12-05). Second-world candidate for the clouded gate (docs/370 §23): clouded-born-bp with IslaParadiso.world; Bridgeport marks 0 under the current pins.",
-    "expect": "status left 0 marks>=1 after game 1; left>0 after game 2; native lines born list lots=N, pagein-native census=ok, manifest-written, manifest-read; left 0 at the end",
+    "note": "born-repro-1205: with every clouded switch on the play flow and must-loads page every born lot in before a save (6b53d70d2), so the save holds born rows only by re-cloud: two fixed vacant lots per world are re-clouded (one paged back in on demand, then both out again, unchanged = born rows), then save, reload, manifest read, fill, round trip.",
+    "expect": "game 1: status left 0 marks>=1; game 2: hold left>0 (born at load); recloud out x>=2 and recloud in census=equal; status left>0 before the save; native manifest-written lots>=1, manifests>=1 after the reload; left 0; roundtrip differs 0 pending 0",
     "steps": [
       {
         "cmd": "game_state",
@@ -180979,7 +181573,7 @@
           ]
         },
         "mustMatch": "cloudedborn: hold left [1-9]",
-        "note": "hold the background fill (must-loads still run) so the save lands mid-fill; the reload clears it (rerun10: fill done in 1 s, no manifest)"
+        "note": "born at load: the marked non-vacant lots (venues, lots no rule must-loads) stay born through the play flow (only vacant rows page in there), so left > 0 here is the born-at-load count; hold: no background fill, must-loads still run"
       },
       {
         "cmd": "picker_play",
@@ -181002,6 +181596,7 @@
         "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
       },
       {
+        "soft": true,
         "cmd": "reflect_call",
         "args": {
           "path": "Ts3Fixes.Fixes.CloudedBornCheck",
@@ -181009,8 +181604,8 @@
             "status"
           ]
         },
-        "note": "born lots right after load",
-        "mustMatch": "cloudedborn: status left [1-9]"
+        "mustMatch": "cloudedborn: status left [0-9]+ marks ",
+        "note": "born left after Play (record; must-loads and play flow may have paged every born lot in: born-repro-1205)"
       },
       {
         "soft": true,
@@ -181029,8 +181624,8 @@
         "args": {
           "speed": "normal"
         },
-        "waitS": 45,
-        "note": "fill starts from slack"
+        "waitS": 10,
+        "note": "re-cloud runs on unpaused frames only"
       },
       {
         "soft": true,
@@ -181041,14 +181636,155 @@
             "status"
           ]
         },
-        "mustMatch": "cloudedborn: status left [1-9]",
-        "note": "born lots still empty at the save (else the manifest step is hollow)"
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "status"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": " checks 0$"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300,
+          "hollow": "the play-flow page-in checks never finished (no re-cloud baseline)"
+        },
+        "note": "every started page-in check done: each passed check is the re-cloud baseline (same=1 needs it)"
       },
       {
         "soft": true,
         "cmd": "reflect_call",
         "args": {
-          "path": "Ts3Fixes.Fixes.CloudedBornLeft"
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud:0x08F30052D7B71A60"
+          ]
+        },
+        "mustMatch": "^recloud: begun recloud:0x08F30052D7B71A60$",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-poll"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^recloud: (recloud (out|refused) lot=0x[0-9A-F]{16}|REFUSED|FAIL)"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 90
+        },
+        "note": "re-cloud target A 0x08F30052D7B71A60: a vacant lot the play flow paged in (rc=0 random=0 census=equal in clouded-createdetect / clouded-integ-1205b logs), away from the first family's home; an answer that refuses names why (collect-all)"
+      },
+      {
+        "soft": true,
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-in"
+          ]
+        },
+        "mustMatch": "recloud: in asked [1-9][0-9]* started [1-9]",
+        "note": "page-in on demand: the re-clouded lot pages back in through the born page-in"
+      },
+      {
+        "soft": true,
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.RecloudPending"
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.RecloudPending"
+          },
+          "all": [
+            {
+              "path": "",
+              "equals": 0
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "the on-demand page-in check done (recloud in ... census=equal line)"
+      },
+      {
+        "soft": true,
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud:0x08F30052D7B71A60"
+          ]
+        },
+        "mustMatch": "^recloud: begun recloud:0x08F30052D7B71A60$",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-poll"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^recloud: (recloud (out|refused) lot=0x[0-9A-F]{16}|REFUSED|FAIL)"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 90
+        },
+        "note": "re-cloud A again: unchanged since its baseline, so a born row (same=1) that the save keeps clouded"
+      },
+      {
+        "soft": true,
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud:0x08F3005343EB3F30"
+          ]
+        },
+        "mustMatch": "^recloud: begun recloud:0x08F3005343EB3F30$",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-poll"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^recloud: (recloud (out|refused) lot=0x[0-9A-F]{16}|REFUSED|FAIL)"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 90
+        },
+        "note": "re-cloud target B 0x08F3005343EB3F30 (second vacant lot; one born row at the save is enough)"
+      },
+      {
+        "soft": true,
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "spawn"
+          ]
         },
         "until": {
           "cmd": "reflect_call",
@@ -181065,10 +181801,38 @@
             }
           ],
           "everyS": 10,
-          "maxS": 300,
-          "hollow": "no born lot took the harness spawn in 300 s (the last answer names each lot's skip reason)"
+          "maxS": 120,
+          "hollow": "no born lot took the harness spawn in 120 s (the last answer names each lot's skip reason)"
         },
-        "note": "force the docs/370 §17 script spawn (EA's WeatherStone) onto a born lot before the save: the reload must keep it (kept line) and page in census=equal (rerun12: no EA spawn landed on a born lot). Polled (cb1f): a Sim routing near or a vehicle can refuse a lot for a moment; a refused call changes nothing and the none-placed answer names each lot's reason"
+        "note": "the docs/370 §17 script spawn onto a born row before the save: the reload keeps it (kept line)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "status"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "cloudedborn: status left [1-9]"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 30,
+          "hollow": "no born row at the save: both re-cloud targets refused or paged in (the re-cloud poll answers name why)"
+        },
+        "note": "gate: born lots exist at the save, else the manifest steps are hollow"
       },
       {
         "cmd": "save_game",
@@ -181076,7 +181840,7 @@
           "name": "CloudedP2-ip"
         },
         "waitS": 60,
-        "note": "save mid-fill: born lots go to the manifest sidecar, never into the .sims3"
+        "note": "save with born rows: they go to the manifest sidecar (native manifest-written), never into the .sims3"
       },
       {
         "cmd": "main_menu",
@@ -181116,6 +181880,18 @@
           "maxS": 600
         },
         "note": "reload the mid-fill save: manifest read, the rest fills"
+      },
+      {
+        "soft": true,
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "mustMatch": "cloudedborn: status left [0-9]+ .* manifests [1-9]",
+        "note": "manifest read: the reload opened a born set from the save (counter 6008)"
       },
       {
         "cmd": "set_speed",
@@ -181178,6 +181954,121 @@
         ],
         "noMatch": [
           "cloudedborn: spawn none placed (born 3) skips 0908001F397A8970 has spawn"
+        ]
+      },
+      "^recloud: (recloud (out|refused) lot=0x[0-9A-F]{16}|REFUSED|FAIL)": {
+        "match": [
+          "recloud: recloud out lot=0x6C11001AFEEEF710 objects=153 census=0x1A2B3C4D same=1 left=0",
+          "recloud: recloud refused lot=0x6C11001AFEEEF710: near a household Sim",
+          "recloud: REFUSED lot 0x6C11001AFEEEF710 is clouded already",
+          "recloud: FAIL write -20"
+        ],
+        "noMatch": [
+          "recloud: running recloud:0x6C11001AFEEEF710",
+          "recloud: begun recloud:0x6C11001AFEEEF710",
+          "recloud: idle"
+        ]
+      },
+      " checks 0$": {
+        "match": [
+          "cloudedborn: status left 3 marks 1 ok 19 failed 0 refills 0 forced 4 manifests 0 unknown 0 differs 0 sitpending 0 checks 0"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 3 marks 1 ok 19 failed 0 refills 0 forced 4 manifests 0 unknown 0 differs 0 sitpending 0 checks 10"
+        ]
+      },
+      "^recloud: begun recloud:0x08F30052D7B71A60$": {
+        "match": [
+          "recloud: begun recloud:0x08F30052D7B71A60"
+        ],
+        "noMatch": [
+          "recloud: REFUSED busy with recloud",
+          "recloud: begun recloud"
+        ]
+      },
+      "^recloud: begun recloud:0x08F3005343EB3F30$": {
+        "match": [
+          "recloud: begun recloud:0x08F3005343EB3F30"
+        ],
+        "noMatch": [
+          "recloud: begun recloud:0x08F30052D7B71A60"
+        ]
+      },
+      "cloudedborn: status left [1-9]": {
+        "match": [
+          "cloudedborn: status left 2 marks 1 ok 19"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 0 marks 1 ok 19"
+        ]
+      },
+      "cloudedborn: status left [0-9]+ .* manifests [1-9]": {
+        "match": [
+          "cloudedborn: status left 2 marks 0 ok 0 failed 0 refills 0 forced 0 manifests 1 unknown 0"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 2 marks 0 ok 0 failed 0 refills 0 forced 0 manifests 0 unknown 0"
+        ]
+      },
+      "cloudedborn: status left [0-9]+ marks ": {
+        "match": [
+          "cloudedborn: status left 0 marks 1 ok 3"
+        ],
+        "noMatch": [
+          "cloudedborn: REFUSED native born not live"
+        ]
+      },
+      "recloud: in asked [1-9][0-9]* started [1-9]": {
+        "match": [
+          "recloud: in asked 1 started 1 pending 1"
+        ],
+        "noMatch": [
+          "recloud: in asked 0 started 0 pending 0",
+          "recloud: in asked 1 started 0 pending 1"
+        ]
+      },
+      "cloudedborn: status left 0 marks [1-9]": {
+        "match": [
+          "cloudedborn: status left 0 marks 1 ok 0 failed 0 refills 0 forced 0 manifests 0"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 2 marks 1 ok 19",
+          "cloudedborn: status left 0 marks 0 ok 0"
+        ]
+      },
+      "cloudedborn: hold left [1-9]": {
+        "match": [
+          "cloudedborn: hold left 9"
+        ],
+        "noMatch": [
+          "cloudedborn: hold left 0"
+        ]
+      },
+      "cloudedborn: npcpick lot ": {
+        "match": [
+          "cloudedborn: npcpick lot 0x7D6F0019FAF78910 forced 0 left 3",
+          "cloudedborn: npcpick lot none forced 0 left 0"
+        ],
+        "noMatch": [
+          "cloudedborn: REFUSED native born not live"
+        ]
+      },
+      "cloudedborn: status left 0 ": {
+        "match": [
+          "cloudedborn: status left 0 marks 1 ok 19 failed 9"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 2 marks 1 ok 19 failed 9",
+          "cloudedborn: status left 10 marks 1"
+        ]
+      },
+      "cloudedborn: roundtrip listed [1-9][0-9]* equal [1-9][0-9]* differs 0 pending 0": {
+        "match": [
+          "cloudedborn: roundtrip listed 46 equal 46 differs 0 pending 0"
+        ],
+        "noMatch": [
+          "cloudedborn: roundtrip listed 46 equal 45 differs 1 pending 0",
+          "cloudedborn: roundtrip listed 46 equal 44 differs 0 pending 2"
         ]
       }
     }
