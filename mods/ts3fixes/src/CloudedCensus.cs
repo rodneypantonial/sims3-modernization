@@ -216,7 +216,7 @@ namespace Ts3Fixes
             foreach (Household h in Household.sHouseholdList)
                 if (h != null) foreach (SimDescription d in h.AllSimDescriptions)
                     {
-                        IGameObject v = d == null ? null : d.GetPreferredVehicle();
+                        IGameObject v = d == null || !HpCarPins(d) ? null : d.GetPreferredVehicle();   // docs/376 GC-12: NPC cars do not pin
                         if (v != null) sCldVehPicks[v.ObjectId] = true;
                     }
             foreach (Sim s in sims)

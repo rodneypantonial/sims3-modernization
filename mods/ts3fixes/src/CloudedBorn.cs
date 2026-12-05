@@ -1010,6 +1010,7 @@ namespace Ts3Fixes
             bool refsKnown, scriptKnown;
             Dictionary<ulong, bool> refs = CldSimRefs(sims, out refsKnown), scriptRefs = CldScriptRefs(out scriptKnown);
             bool future = GameUtils.IsFutureWorld();
+            HpScanBegin(sims);   // docs/376 ง11.6: household routes + camera eye (no-op when kCloudedHouseholdPlan is off)
             int n = CloudedNative.Count();
             for (int i = 0; i < n; i++)
             {
@@ -1031,6 +1032,7 @@ namespace Ts3Fixes
                     else if (r != CloudedCore.kCloudable && UdOn() && !keeps && (UnloadDesimCore.Lifts(r) || (r == CloudedCore.kTombOrShell && f.ApartmentUnit == CloudedCore.kYes))) r = UdLive(lot, f, vac, r);   // docs/370 ยง42; ยง48 B2: a vacant apartment unit
                     if (r == CloudedCore.kCloudable) r = CbSpecialMust(lot, id);   // docs/370 sec. 70
                     if (r == CloudedCore.kCloudable) r = CbProxyMust(lot, id);   // docs/370 sec. 52: row-driven due rules
+                    if (r == CloudedCore.kCloudable) r = HpMust(lot, id);   // docs/376 ง11.6: household route-through, camera fly-over
                 }
                 catch (Exception) { r = CloudedCore.kUnknownFact; }
                 if (r != CloudedCore.kCloudable) sCbMust.Add(new KeyValuePair<ulong, int>(id, r));
