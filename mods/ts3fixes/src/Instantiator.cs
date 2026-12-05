@@ -606,6 +606,7 @@ namespace Ts3Fixes
         [Tunable] public static bool kCloudedHouseboats = false;  // cloudedborn lever 2 (docs/370 §44, CloudedHouseboats.cs): a port lot, its moored houseboat hull and houseboat lot cloud and page in as one unit; needs kCloudedBorn
         [Tunable] public static bool kCloudedVacant = false;  // cloudedborn: vacant homes may be born too (loaded first by real estate, move-in, Edit Town); needs kCloudedBorn
         [Tunable] public static bool kCloudedVenues = false;  // cloudedborn: venues, community and rabbit-hole lots may be born too (docs/370 §43, CloudedVenues.cs); needs kCloudedBorn
+        [Tunable] public static bool kCloudedWorldTypes = false;  // cloudedborn lever 3 (docs/370 §45, CloudedWorldTypes.cs): per-hook world-type rules instead of refusing every future-world lot; needs kCloudedBorn
         [Tunable] public static bool kCloudedCensus = false;  // cloudedcensus (docs/370): one log line per lot with its clouded-load must-load reason at world load; changes nothing
         [Tunable] public static bool kCarTrip = false;  // cartrip (docs/693, CarTrip.cs): an NPC's car drive nobody sees (camsafe CsDecideRider) is ended mid-trip: the car is set at the leg's planned end and EA's get-out and last walk follow; never household Sims, carpools, service cars
         [Tunable] public static bool kCarTripLog = false;  // cartriplog: track and measure NPC drives and count what cartrip would cut, behaviour unchanged

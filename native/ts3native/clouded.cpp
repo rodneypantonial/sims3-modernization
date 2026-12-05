@@ -57,6 +57,7 @@ typedef void* ClP;
 static const int CL_VERSION = 1, CL_MAX = 512, CL_KEEP = 5;
 static const DWORD CL_UNIT = 0x00FF0000;  // docs/370 §44: lever 2 unit number (port + houseboat lots marked and paged in whole by ts3fixes)
 static const DWORD CL_FOREIGN = 1, CL_VACANT = 2, CL_REFILL = 4, CL_WBDATA = 8;  // row flags: objects of another source; vacant home; refill from the current file; the mark load ran EA's world-builder step with data (docs/370 §27: page-in replays it)
+static const DWORD CL_NATIVE_ONLY = CL_FOREIGN | CL_REFILL;  // set by native only; every other bit is ts3fixes' own row data, stored as given (docs/370 §47: descendant pick record, cause-effect spawner)
 struct ClLot { ClU64 id; DWORD count, census, worth, flags, defer; };  // defer: CL_DEF_* bits, this session only (never in a file)
 
 // ts3native_clouded (docs/370 §3): Atlas reads it with GetProcAddress; Abi 1. Counters are this block's own (no
@@ -889,7 +890,7 @@ static int ClMarkImpl(int op, ClU64 id, DWORD count, DWORD census, DWORD worth, 
     if (op == 1) {
         if (g_clMarkN >= CL_MAX) return -2;
         g_clMark[g_clMarkN].id = id, g_clMark[g_clMarkN].count = count, g_clMark[g_clMarkN].census = census;
-        g_clMark[g_clMarkN].worth = worth, g_clMark[g_clMarkN].flags = flags & (CL_VACANT | CL_WBDATA | CL_UNIT);
+        g_clMark[g_clMarkN].worth = worth, g_clMark[g_clMarkN].flags = flags & ~CL_NATIVE_ONLY;
         return ++g_clMarkN;
     }
     wchar_t f[MAX_PATH];

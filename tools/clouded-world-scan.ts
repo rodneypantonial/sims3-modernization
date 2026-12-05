@@ -4,6 +4,9 @@
 //
 //   node tools/clouded-world-scan.ts [--game <TS3 install dir>] [--decomp <decompiled script dir>] [--seen <class list>]
 //        [--out docs/data/clouded-world-scan-1205.csv] [--worlds a.world,b.world] [--houseboats]   (lever 2 units, docs/370 §44)
+//        [--world-types]   (lever 3 rules, docs/370 §45)
+//        [--lever3b] (implies --world-types: descendant pick served, cause-effect spawners lifted at a clean world state, §46)
+//        [--desim]   (kCloudedDesimStub: NPC homes no longer refused for their household, §42)
 //   node tools/clouded-world-scan.ts --self-check        synthetic fixtures, no game data
 //
 // Formats [verified on file 2026-12-05, Sunset Valley + 13 other worlds; Atlas docs/063 for the object list]:
@@ -304,7 +307,9 @@ const VACATION = /^(China|Egypt|France).world$/i, FUTURE = /^(Oasis Landing|GPE8
 export type Tuning = { commercial: string[]; residential: string[] };
 const last = (c: string) => c.split(/[.+]/).pop()!;
 
-export function scanWorld(file: string, product: Map<bigint, string>, h: Hierarchy, seen: Set<string>, script: Script | null, tn: Tuning, ht?: HookTables): LotRow[] {
+// worldTypes = lever 3 (kCloudedWorldTypes, CloudedWorldTypesCore.cs, docs/370 §45): rule 12 only for residential future lots,
+// ObjectSpawner quiet on future worlds, cause-effect spawners and time statues pin there; vacation keeps the spawner pin
+export function scanWorld(file: string, product: Map<bigint, string>, h: Hierarchy, seen: Set<string>, script: Script | null, tn: Tuning, ht?: HookTables, worldTypes = false, lever3b = false, desim = false): LotRow[] {
   const w = readFileSync(file), e = readIndex(w), name = basename(file);
   const body = (x: Entry) => unpack(w.subarray(x.offset, x.offset + x.fileSize), x);
   const lists = new Map(e.filter(x => x.type === T_OBJLIST).map(x => [x.inst, x]));
@@ -317,7 +322,7 @@ export function scanWorld(file: string, product: Map<bigint, string>, h: Hierarc
   };
   // EA's StartupComplete sees HasData when any data object exists (lot or layer list): the mark then lifts the wb pin
   const wbKnown = [...lists.keys()].some(i => (classesOf(i) ?? []).some(c => c !== null && last(c) === 'WorldBuilderDataObject')) || !!script?.wb;
-  const future = FUTURE.test(name), spawnerQuiet = !VACATION.test(name) && !future;
+  const future = FUTURE.test(name), spawnerQuiet = !VACATION.test(name) && (!future || worldTypes);
   const rows: LotRow[] = lots.map(x => {
     const lt = lotType(body(x)), all = classesOf(x.inst), fileCls = (all ?? []).filter((c): c is string => !!c);
     // script-only objects (stream records that point at the Lot record): GameObjects, no Sims (those follow the occupied homes)
@@ -334,8 +339,9 @@ export function scanWorld(file: string, product: Map<bigint, string>, h: Hierarc
     // hp: the hook classifier's pins (gap E) in place of the class-list pins
     const why = (venues: boolean, hp?: string[]) => {
       const pins = hp ? hp.filter(p => !(venues && VENUE_LIFT.has(p))) : [...new Set(cls.map(c => pinOf(h, c, wbKnown, spawnerQuiet, venues)).filter(Boolean))] as string[];
+      if (future && worldTypes) { if (has('ICauseEffectSpawner') && !lever3b) pins.push('cause-effect spawner'); if (has('ITimeStatue')) pins.push('time statue'); }
       return all === null ? 'object list not decoded' : !lt ? 'lot type not decoded' : occ === null ? 'occupancy unknown'
-        : occ ? 'household lives here' : hbLot && !HB.on ? 'houseboat lot' : future ? 'future world' : lt.type === 1 && PURCHASABLE.has(venue) && !(venues && venueRuleLifted(venue)) ? 'purchasable venue type'
+        : occ && !desim ? 'household lives here' : hbLot && !HB.on ? 'houseboat lot' : future && !worldTypes ? 'future world' : future && lt.type === 0 && !lever3b ? 'future world: descendant home pick' : lt.type === 1 && PURCHASABLE.has(venue) && !(venues && venueRuleLifted(venue)) ? 'purchasable venue type'
         : lt.type === 1 && venue === 'kCommercialUndefined' ? 'untagged venue type' // docs/370 §43.4: EA counts objects for the type
         : venue === 'kEP9_Apartment' || has('TombRoomMarker') ? 'tomb room or apartment shell' : pins.length ? 'pins: ' + pins.join(',')
         : !cls.length ? 'no objects' : venues && venueRuleLifted(venue) ? '' : lt.type === 1 && lt.sub < 0 ? 'community: venue type not in this record version'
@@ -533,7 +539,7 @@ export function calibrate(rows: LotRow[], logs: string[], outFile?: string) {
 // ---- main ---------------------------------------------------------------------------------------------------------
 if (import.meta.main) {
   const { values: a } = parseArgs({ options: { 'self-check': { type: 'boolean' }, game: { type: 'string' }, decomp: { type: 'string' }, seen: { type: 'string' },
-    out: { type: 'string' }, houseboats: { type: 'boolean' }, worlds: { type: 'string' }, atlas: { type: 'string' }, logs: { type: 'string' }, 'cal-out': { type: 'string' }, 'hooks-out': { type: 'string' }, 'disagree-out': { type: 'string' } } });
+    out: { type: 'string' }, houseboats: { type: 'boolean' }, worlds: { type: 'string' }, atlas: { type: 'string' }, logs: { type: 'string' }, 'cal-out': { type: 'string' }, 'hooks-out': { type: 'string' }, 'disagree-out': { type: 'string' }, 'world-types': { type: 'boolean' }, lever3b: { type: 'boolean' }, desim: { type: 'boolean' } } });
   if (a['self-check']) { selfCheck(); process.exit(0); }
   HB.on = !!a.houseboats;
   const game = a.game ?? 'C:/Program Files (x86)/Steam/steamapps/common/The Sims 3';
@@ -550,7 +556,7 @@ if (import.meta.main) {
   console.log(`classes ${h.byFull.size}, products ${product.size}, worlds ${files.length}, seen ${seen.size}, atlas ${atlas ? 'yes' : 'no'} (${Date.now() - t0} ms)`);
   const rows: LotRow[] = [];
   const ht = hookTables(readFileSync(join(ROOT, 'mods/ts3fixes/src/CloudedCore.cs'), 'utf8'));
-  for (const f of files) rows.push(...scanWorld(f, product, h, seen, await scriptFacts(readFileSync(f), atlas), tn, ht));
+  for (const f of files) rows.push(...scanWorld(f, product, h, seen, await scriptFacts(readFileSync(f), atlas), tn, ht, !!a['world-types'] || !!a.lever3b, !!a.lever3b, !!a.desim));
   if (a.logs) calibrate(rows, a.logs.split(','), a['cal-out']);
   const esc = (s: string) => /[",]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
   const csv = ['world,lot,kind,venue,objects,would_born,reason,would_born_hooks,reason_hooks,uncovered_classes,would_born_venues,reason_venues'].concat(rows.map(r => [r.world, r.lot, r.kind, r.venue, r.objects, r.born, r.reason, r.bornHooks ?? '', r.reasonHooks ?? '',
