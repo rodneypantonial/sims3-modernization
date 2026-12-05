@@ -243,14 +243,6 @@
     "ts3fixes: cloudedborn: settled lot=0x6C11001BA64BDAF0 tries=1 lag=destroy why=play flow"
    ]
   },
-  "^OK   clouded: id reserve (draws 0x93968B/0x9396D7 -> redraw on clouded ids, page-in ReserveId 0x939B94 -> remap): 3 call sites$": {
-   "match": [
-    "OK   clouded: id reserve (draws 0x93968B/0x9396D7 -> redraw on clouded ids, page-in ReserveId 0x939B94 -> remap): 3 call sites"
-   ],
-   "noMatch": [
-    "SKIP clouded: id reserve (draws 0x93968B/0x9396D7 -> redraw on clouded ids, page-in ReserveId 0x939B94 -> remap): call at 0x0093968B is not a call to 0x007CFC00, nothing written"
-   ]
-  },
   "clouded-ids: static dangling": {
    "match": [
     "ts3fixes: clouded-ids: static dangling Sims3.Gameplay.Objects.Foo.sAll lot=0x0908001F397A8970 (pinned from now)"
@@ -265,6 +257,14 @@
    ],
    "noMatch": [
     "clouded: identity collision lot=0x1 old=0x2 new=0x3"
+   ]
+  },
+  "^OK   clouded: id reserve .*: 3 call sites$": {
+   "match": [
+    "OK   clouded: id reserve (draws 0x93968B/0x9396D7 -> redraw on clouded ids, page-in ReserveId 0x939B94 -> remap): 3 call sites"
+   ],
+   "noMatch": [
+    "SKIP clouded: id reserve (draws 0x93968B/0x9396D7 -> redraw on clouded ids, page-in ReserveId 0x939B94 -> remap): call at 0x0093968B is not a call to 0x007CFC00, nothing written"
    ]
   }
  },
@@ -302,7 +302,7 @@
     "^ts3fixes: settings on: (.*, )?kCloudedDesimStub(, |$)": 1,
     "^ts3fixes: settings on: (.*, )?kCloudedStableIds(, |$)": 1,
     "^OK   clouded: born version 1 Born=1 ": 1,
-    "^OK   clouded: id reserve (draws 0x93968B/0x9396D7 -> redraw on clouded ids, page-in ReserveId 0x939B94 -> remap): 3 call sites$": 1
+    "^OK   clouded: id reserve .*: 3 call sites$": 1
    },
    "logForbid": {
     "census=differs": 0,
@@ -366,7 +366,7 @@
     "^ts3fixes: settings on: (.*, )?kCloudedDesimStub(, |$)": 1,
     "^ts3fixes: settings on: (.*, )?kCloudedStableIds(, |$)": 1,
     "^OK   clouded: born version 1 Born=1 ": 1,
-    "^OK   clouded: id reserve (draws 0x93968B/0x9396D7 -> redraw on clouded ids, page-in ReserveId 0x939B94 -> remap): 3 call sites$": 1
+    "^OK   clouded: id reserve .*: 3 call sites$": 1
    },
    "logForbid": {
     "census=differs": 0,

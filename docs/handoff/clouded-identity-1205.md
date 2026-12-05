@@ -23,7 +23,7 @@ Branch `gaps/clouded-identity-1205`, worktree `.claude/worktrees/clouded-identit
   Queue dry-run clean. Details docs/370 §58.10.
 
 - Agent 5: ghost rule, reserve/remap managed wiring, static-holder check + pins, houseboat unit refusal (docs/370 §58.11);
-  build `ts3fixes.clouded-ids-1205b` registered (native unchanged, `native.clouded-ids-1205`); queue repinned with
+  build `ts3fixes.clouded-ids-1205b` registered (sha256 6cdeac86777d, commit 1add85fbe; native unchanged, `native.clouded-ids-1205`); queue repinned with
   `Clouded.ReserveIds=1` and the SV ghost step; dry-run clean. NOT ARMED.
 
 ## Next (in order)

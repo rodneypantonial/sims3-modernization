@@ -2303,7 +2303,7 @@ mutations, 16/16 killed). Under `kCloudedStableIds` only:
   `CiOutGate`, carry the row bits, then lift `pinned: rabbit hole`).
 - Selftest `cloudedidentity`: 16 new checks (ghost decide / step / respawn alarm, pair halves), 12 new glue checks (ghost order: EA cancel
   before the fade, no `Dispose(` in the step; reserve wiring order), 28/28 mutations killed (10 new, 1 changed). Build `ts3fixes.clouded-ids-1205b`
-  (native unchanged: `native.clouded-ids-1205`). Queue `clouded-ids-1205.json` repinned; SV repro gains the ghost step (camera away,
+  (sha256 6cdeac86777d, commit 1add85fbe; native unchanged: `native.clouded-ids-1205`). Queue `clouded-ids-1205.json` repinned; SV repro gains the ghost step (camera away,
   night, `ghostout` -> cemetery re-cloud -> `ghoststate` held -> page-in -> idle alarm left > 0 -> +25 h -> spawn alarm -> `ghostspawn`
   at the urn; the spawn is forced through EA's `GhostSpawn` because the nightly spawn is a random roll). NOT ARMED.
 
