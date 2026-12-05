@@ -9,8 +9,7 @@ staged in main `game-copy/` as `ts3fixes.package.clouded-epA-1205` and `ts3nativ
 Left, in order:
 1. Native selftest: `native/ts3native/build.cmd <out>` failed twice on the unrelated `g_ufTestLateQ` timing assert while chains
    ran (machine load); rerun on a quiet machine, then register `native.clouded-epA-1205` (sha256) with `tools/builds.ts add`.
-2. Register `ts3fixes.clouded-epA-1205` with the code commit (`node tools/builds.ts add build/ts3fixes-on-kCloudedBorn-kCloudedVacant-kCloudedVenues.package --name ts3fixes.clouded-epA-1205 --commit <sha>`).
-   Read-back: the tuning in the package (kCloudedBorn, kCloudedVacant, kCloudedVenues True) is checked by queue.ts via tuningDigest.
+2. DONE: `ts3fixes.clouded-epA-1205` registered (commit 10e4249ff, sha256 861591b6bf68..., tuning read-back kCloudedBorn/Vacant/Venues True, DesimStub False). A game-copy junction was added to this worktree (swap-stack-audit needs it): remove only with the cleanup tools.
 3. Queue `tools/harness/queues/clouded-epA-1205.json` from `clouded-lever1-1205.json`: Moonlight Falls + Twinbrook new game
    collect-all, both pins of the new builds, soft steps on `venue-type mark .* equal=no` (count must be 0),
    `venue-type page-in .* equal=no` (0), `venue-type set from list` present, `active-lot at world-start` present; festival
