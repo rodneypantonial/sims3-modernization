@@ -1,0 +1,4 @@
+{"at":"2026-12-05T19:00:00","branch":"bugfix/worktree-heal-1205","commit":"7d062020a8891ab9c8cae1bdb79569a91ec56778","kind":"harness","scope":"all","note":"queue.ts heals the worktree game-copy junction and build/; harness setup errors are VOID and stop the queue"}
+{"at":"2026-12-05T19:00:00","branch":"bugfix/menu-settle-1205","commit":"a517a0883d0a905c14e3e60f82f1365bbeec3389","kind":"harness","scope":"clouded","note":"repro.ts waits for EA to leave the world before a menu load, retries main_menu behind a dialog"}
+{"at":"2026-12-05T19:00:00","branch":"bugfix/clouded-vacant-row-1205","commit":"8edf71123548e3ede38c3fee2f4149bd4d860e54","kind":"game","scope":"clouded","note":"cloudedborn: vacant row flag survives the unloaddesim lift"}
+{"at":"2026-12-05T19:00:00","branch":"bugfix/clouded-npchome-row-1205","commit":"91ed656a7a67f021d89c08a93220bbce9a52b0eb","kind":"game","scope":"clouded","note":"NPC-home born rows (CloudedCore.VacantRow under unloaddesim)"}
