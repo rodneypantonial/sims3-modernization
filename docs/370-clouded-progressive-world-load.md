@@ -2646,3 +2646,29 @@ Object Found" x4 (doors, no stack).
    `roundtrip-diff` line now prints `native N sims S` so a non-Sim hidden object (I-660-19) still reads differs and is named.
 3. Tests: native selftest (exact-manifest take, gone still dropped), cloudedcensus (Sim case, unreadable count, source check).
    Unproven until a rerun: the two lots page in at the fill after the reload with twins dropped, and the park extra was a Sim.
+
+
+## 61. Switch list (clouded integration, 2026-12-05)
+
+All default off. ts3fixes tunables (`ts3fixes.ini`, tuning names) and the native keys (`ts3native.ini`, `[Clouded]`):
+
+| switch | needs | what | doc |
+|---|---|---|---|
+| `[Clouded] Born` (native) + `kCloudedBorn` | - | born-paged mark and fill | P2, §27 |
+| `[Clouded] Verbose` (native) | - | extra log lines | - |
+| `kCloudedVacant` | Born | vacant homes born too | §30 |
+| `kCloudedVenues` | Born | community and rabbit-hole lots born too | §43 |
+| `kCloudedHouseboats` | Born | dock + houseboat unit | §44 |
+| `kCloudedWorldTypes` | Born | per-world-type rules (future, vacation) | §45, §46 |
+| `kCloudedOwnables` | Born | vehicles, bike racks, cribs replayed at page-in | §50 |
+| `kCloudedDesimStub` (`unloaddesim`) | Born | NPC homes: household Sims de-instantiated by the stub | §42, §48 |
+| `kCloudedReaderProxy` | Born | role givers, resident vehicles served by the proxy | §52 |
+| `kCloudedRabbitHoleHold` | ReaderProxy | rabbit-hole job hold (pending decision) | §52.5 |
+| `kCloudedCatchUp` | Born | objects' sim time at page-in | §54 |
+| `kCloudedKeepObjects` + `[Clouded] KeepObjects` | Born | per-object keep | §56 |
+| `kCloudedRecordSkip` + `[Clouded] RecordSkip` | Born | per-record skip | §57 |
+| `kCloudedCreateDetect` (`cloudedcreatedetect`) | Born | logs objects any creator makes on a clouded lot | §49 |
+| `kCloudedCensus` (`cloudedcensus`) | - | one log line per lot, logs only | P1 |
+
+The ts3agent `PatchHandlers` switch names list the four that are swap-based (`cloudedborn`, `cloudedcatchup`, `cloudedcensus`,
+`cloudedcreatedetect`); the others are tuning values read by those swaps.

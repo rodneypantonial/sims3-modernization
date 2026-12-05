@@ -10,6 +10,7 @@
 //        [--apartments]   (needs --desim: apartment lots lose rule 16 and the apartment pins, docs/370 §48)
 //        [--ownables]   (kCloudedOwnables: Vehicle / BikeRack / Crib replayed at page-in, docs/370 §50)
 //        [--reader-proxy]   (kCloudedReaderProxy: served reader pins no longer hold the lot, docs/370 §52)
+//        [--calib-rules]   (pin rules of the build that recorded the marks fixture: EP-B statics still pins; for the calibration csv)
 //   node tools/clouded-world-scan.ts --self-check        synthetic fixtures, no game data
 //
 // Formats [verified on file 2026-12-05, Sunset Valley + 13 other worlds; Atlas docs/063 for the object list]:
@@ -88,7 +89,10 @@ export function lotType(b: Buffer): { type: number; sub: number } | null {
       const s = p - 2 * n - 4; if (s < 0) break;
       if (b.readUInt32LE(s) === n && /^[^\u0000-\u001f]+$/.test(b.toString('utf16le', s + 4, p)) && ok(p)) return at(p);
     }
-  return ver >= 43 && b.length > 60 && b.length < 140 && ok(b.length - 29) ? at(b.length - 29) : null;
+  if (ver >= 43 && b.length > 60 && b.length < 140 && ok(b.length - 29)) return at(b.length - 29);
+  // v35 stub (Egypt, 119 B, no strings): the trailer is the v38 named layout, type 21 bytes before the end, no sub word [inferred: one lot, its trailer matches
+  // the v38 records of the same world byte for byte]
+  return ver === 35 && b.length === 119 && ok(b.length - 21) ? at(b.length - 21) : null;
 }
 
 // World.IsHouseboatLot flag: byte 6 from the end of a lot record of version 69+ (EP10) [verified: 10 of 119 Isla Paradiso lots read 1, the 10 lots
@@ -139,11 +143,13 @@ export function objectKeyStarts(b: Buffer): number[] {
   return starts;
 }
 
+// version 3: u8 3, u16, u32 count at 3, entries from 7; version 2 (SWE7 test world): u8 2, u8, u32 count at 2, entries from 6; same 18-byte entry
+// [verified 2026-12-05: SWE7UniversityTest, 11 lot key tables, count x 18 + 6 + 4 trailing bytes = length]
 export function keyTable(b: Buffer): { type: number; inst: bigint }[] {
-  if (b[0] !== 3) throw new Error(`key table: version ${b[0]} not decoded`);   // version 2 only in the SWE7 test world
-  const n = b.readUInt32LE(3);
-  if (7 + n * 18 > b.length) throw new Error(`key table: ${n} entries do not fit ${b.length} bytes`);
-  return Array.from({ length: n }, (_, i) => ({ type: b.readUInt32LE(7 + i * 18), inst: b.readBigUInt64LE(7 + i * 18 + 8) }));
+  if (b[0] !== 3 && b[0] !== 2) throw new Error(`key table: version ${b[0]} not decoded`);
+  const at = b[0] === 3 ? 3 : 2, base = at + 4, n = b.readUInt32LE(at);
+  if (base + n * 18 > b.length) throw new Error(`key table: ${n} entries do not fit ${b.length} bytes`);
+  return Array.from({ length: n }, (_, i) => ({ type: b.readUInt32LE(base + i * 18), inst: b.readBigUInt64LE(base + i * 18 + 8) }));
 }
 
 // script class per object (null = no product key in its block, e.g. a bare decor piece)
@@ -224,7 +230,12 @@ export const DS = { desim: false, apt: false };
 export const APT_PINS = ['TombRoomMarker', 'PublicRoomMarker', 'ElevatorInterior', 'BuildableShell'];
 export const aptLifted = (kind: string) => DS.desim && DS.apt && kind === 'apartment';
 const dropApt = (kind: string, pins: string[]) => aptLifted(kind) ? pins.filter(p => !APT_PINS.includes(p)) : pins;
+// --calib-rules: the pin rules of the build that recorded docs/data/clouded-marks-fixture-1205.csv, before the §48 replayed EP statics
+// (StereoCommunity, BuffetTable, PoolBar, BarProfessional, VelvetRopes, TreasureChestEP10 were still pins), so the scan can be checked against those marks
+export const CALIB = { on: false };
+export const EPB_PINS = ['StereoCommunity', 'BuffetTable', 'PoolBar', 'BarProfessional', 'VelvetRopes', 'TreasureChestEP10'];
 export function pinLifted(key: string, wbKnown: boolean, spawnerQuiet: boolean) {
+  if (CALIB.on && EPB_PINS.includes(key)) return false;
   if (HB.on && (key === 'Houseboat' || key === 'Gangway')) return true;
   if (OWN.on && OWNABLES.includes(key)) return true;
   return key === 'world builder data' ? wbKnown : ['Counter', 'Bed', 'TV', 'ParkingSpace', 'MooringPost', 'Mailbox', 'IPartOfCookingProcess', 'IDataDrivenObject', 'IArtPedestal',
@@ -468,6 +479,14 @@ export function selfCheck() {
   assert.deepEqual(lotType(lotRec(43, [1, 15, 0, 0, 0, 0, 0])), { type: 1, sub: 15 });
   assert.deepEqual(lotType(lotRec(38, [1, 23, 0, 0, 0, 0])), { type: 1, sub: 23 });     // v38 / v39 carry the sub type too
   assert.deepEqual(lotType(lotRec(32, [1, 0, 0, 0])), { type: 1, sub: -1 });            // v32 has none
+  // v35 stub: no strings, type word 21 bytes before the end (layout of the Egypt stub); a v35 stub that fails the shape stays undecoded
+  const stub35 = Buffer.alloc(119); stub35.writeUInt16LE(35, 0); stub35[stub35.length - 21] = 1;
+  assert.deepEqual(lotType(stub35), { type: 1, sub: -1 }); stub35[stub35.length - 21] = 7; assert.equal(lotType(stub35), null);
+  // key table v2 (SWE7 test world): count at 2, entries from 6; v3: count at 3, entries from 7; any other version refused
+  const kt = (ver: number, at: number) => { const t = Buffer.alloc(at + 4 + 2 * 18 + 4); t[0] = ver; t.writeUInt32LE(2, at); [[0x1234, 5n], [T_OBJK, 0x77n]].forEach(([ty, i], k) => { t.writeUInt32LE(Number(ty), at + 4 + k * 18); t.writeBigUInt64LE(i as bigint, at + 4 + k * 18 + 8); }); return t; };
+  assert.deepEqual(keyTable(kt(3, 3)), [{ type: 0x1234, inst: 5n }, { type: T_OBJK, inst: 0x77n }]);
+  assert.deepEqual(keyTable(kt(2, 2)), [{ type: 0x1234, inst: 5n }, { type: T_OBJK, inst: 0x77n }]);
+  assert.throws(() => keyTable(kt(4, 3)), /not decoded/); assert.throws(() => keyTable(kt(2, 2).subarray(0, 20)), /do not fit/);
   assert.deepEqual(lotType(lotRec(38, [46, 0, 0, 0, 0, 0])), null);                      // type word above 1: a chance string match, refused
   assert.equal(lotType(Buffer.alloc(80)), null);
   // accented name: the string test is not ASCII only
@@ -540,6 +559,7 @@ export function selfCheck() {
   // --reader-proxy: only the proxy families leave the pin list, and only with the flag
   assert.deepEqual(proxyPins(['rabbit hole', 'Scrap']), ['rabbit hole', 'Scrap']); RP.on = true;
   assert.deepEqual(proxyPins(['rabbit hole', 'role giver', 'resident vehicle', 'BuildableShell', 'Scrap', 'urnstone']), ['BuildableShell', 'Scrap', 'urnstone']); RP.on = false;
+  assert.equal(pinLifted('StereoCommunity', true, true), true); CALIB.on = true; assert.equal(pinLifted('StereoCommunity', true, true), false); assert.equal(pinLifted('TV', true, true), true); CALIB.on = false;
   assert.equal(pinLifted('Crib', true, true), false); OWN.on = true;
   assert.equal(pinLifted('Crib', true, true), true); assert.equal(pinLifted('Vehicle', true, true), true); assert.equal(pinLifted('BuildableShell', true, true), false); OWN.on = false;
   const hk = new Hierarchy(), hadd = (src: string) => hk.add(parseClassFile(src, 'Sims3GameplayObjects')!);
@@ -600,9 +620,9 @@ export function calibrate(rows: LotRow[], logs: string[], outFile?: string) {
 // ---- main ---------------------------------------------------------------------------------------------------------
 if (import.meta.main) {
   const { values: a } = parseArgs({ options: { 'self-check': { type: 'boolean' }, game: { type: 'string' }, decomp: { type: 'string' }, seen: { type: 'string' },
-    out: { type: 'string' }, houseboats: { type: 'boolean' }, worlds: { type: 'string' }, atlas: { type: 'string' }, logs: { type: 'string' }, 'cal-out': { type: 'string' }, 'hooks-out': { type: 'string' }, 'disagree-out': { type: 'string' }, ownables: { type: 'boolean' }, 'world-types': { type: 'boolean' }, lever3b: { type: 'boolean' }, desim: { type: 'boolean' }, apartments: { type: 'boolean' }, 'reader-proxy': { type: 'boolean' } } });
+    out: { type: 'string' }, houseboats: { type: 'boolean' }, worlds: { type: 'string' }, atlas: { type: 'string' }, logs: { type: 'string' }, 'cal-out': { type: 'string' }, 'hooks-out': { type: 'string' }, 'disagree-out': { type: 'string' }, ownables: { type: 'boolean' }, 'world-types': { type: 'boolean' }, lever3b: { type: 'boolean' }, desim: { type: 'boolean' }, apartments: { type: 'boolean' }, 'reader-proxy': { type: 'boolean' }, 'calib-rules': { type: 'boolean' } } });
   if (a['self-check']) { selfCheck(); process.exit(0); }
-  HB.on = !!a.houseboats; OWN.on = !!a.ownables; RP.on = !!a['reader-proxy']; DS.desim = !!a.desim; DS.apt = !!a.apartments;
+  CALIB.on = !!a['calib-rules']; HB.on = !!a.houseboats; OWN.on = !!a.ownables; RP.on = !!a['reader-proxy']; DS.desim = !!a.desim; DS.apt = !!a.apartments;
   if (DS.apt && !DS.desim) throw new Error('--apartments needs --desim');
   const game = a.game ?? 'C:/Program Files (x86)/Steam/steamapps/common/The Sims 3';
   const decomp = a.decomp ?? join(ROOT, 'game-copy/decompiled');

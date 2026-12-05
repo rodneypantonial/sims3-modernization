@@ -86,9 +86,22 @@ calibration: a regenerated base scan agrees with the gape marks fixture on IP 99
 `clouded-world-scan-1205.csv` stays the earlier one; regenerate the fixture from a new mark run first), 3 TIMEOUT
 (autonomy-tier2, cleanup, offload3-closure) pass alone.
 
+## Follow-ups (2026-12-05, later)
+
+- repro.ts: cherry-pick of 62eed720b (`untilUnlocked` for `set_speed`, from gaps/create-detector-1205). Queue dry-run clean.
+- Scan decoders: key table version 2 (SWE7UniversityTest, 11 lots: count at 2, entries from 6) and the v35 stub lot record of Egypt (119 B, type
+  21 bytes from the end [inferred, one lot]) now decode; self-checks added. Sunset Valley record v32 has NO venue sub field (tail dump of all 24
+  community lots with an unknown venue; the game marks 3 and refuses 21): offline unknowable, the matrix row says so.
+  Matrix regenerated with `--houseboats --lever3b --ownables --desim --apartments --reader-proxy`: born all levers 745 of 937.
+- Calibration: the 4 lots under the 0.97 floor on Isla Paradiso were 2 residential homes (a household record names them, the game marked them
+  anyway; same 2 + 2 on Sunset Valley since the first calibration, cause not found offline) and 2 community lots (540 / 121 objects) whose only
+  pin is StereoCommunity, lifted since the EP-B replay (§48): the fixture was recorded before it. Not a decoder bug. `--calib-rules` scans with
+  the EP-B statics still pinned; `clouded-world-scan-1205.csv` is now that scan: IP 101/103, SV 56/58, BP 80/80, floor unchanged.
+- swap-stack table: CbSaveHook rows now `yes` (the hook body yields); docs/68 clouded hook list; docs/370 §61 switch list.
+
 ## Next (in order)
 
-1. Calibration: new marks fixture (`docs/data/clouded-marks-fixture-1205.csv`) from the integ run, then regenerate the scan csv.
+1. Calibration: record a new marks fixture from the integ run (EP-B on) and drop `--calib-rules`; find why 4 game-marked homes are NPC homes offline.
 2. Left over from the clean-ups: swap-stack table recompute in docs/370 (the savesafe save hook DOES yield on a normal
    save: drop "no path to a yield" from its row); docs/68 hook list, proven-fixes and switch lists for the clouded switches
    (incl. `cloudedcreatedetect`, `[Clouded] RecordSkip`); decide whether the per-object keep (`kCloudedKeepObjects`, §56)

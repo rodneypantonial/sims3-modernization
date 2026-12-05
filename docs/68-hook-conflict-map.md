@@ -599,6 +599,16 @@ ts3fixes `cloudedborn` (CloudedBorn.cs, docs/370 P2) script swaps: `Lot.MoveIn(H
 `Sims3.Gameplay.UI.MovingDialog.Show` (no other ts3fixes swap on the last three). A mod replacing those methods outright
 (NRaas StoryProgression has its own move-in picker) skips the load-first: its lots still fill from the live scan.
 
+Later clouded swaps (docs/370, integration branch; `docs/data/swap-stack-audit.csv` has every row, stub `CloudedBorn` unless noted):
+`Lot.MoveOut`, `WorldBuilderData.StartupComplete`, `InWorldSubState.PlaceRequiredEPVenues` / `PlaceLotWizardCheck`, `Lot.UpdateVirtualResidentialSlots` /
+`AssignNPCDoors` / `GetAssociatedNPCDoor` (apartments, §48), `TreasureChestEP10.OnHouseholdChanged`, `FoodTruckBase` / `IceCreamTruck.OneShotRouteToLot`;
+`LoadSaveManager.SaveGame` / `SaveTravel` (CbSaveHook: `CbSaveFlush` yields with `Simulator.Sleep(0)` before EA's save on a normal save, so
+these two rows are yielding swaps with a stub); CloudedCreate (§49): `Simulator.CreateObject` (3-arg), `Objects.Clone`; CloudedProxy (§52):
+`CareerManager.OnLoadFixup`; CloudedTomb: `TombRoomManager.CreateOrRemoveTombRoomManagerFromLotAsNecessary` / `DeleteExtraneousDesiredOpacityEntries` / `FogAppropriateRooms`;
+CloudedVenueType: `Lot.UpdateCommercialMetaAutonomyType`; CloudedVenues (§43): `Gig.PrepareVenueForShow`, `InteractionInstance.RunInteractionWithoutCleanup`,
+`InteractionQueue.InsertInteraction`, `Service.CreateSituation`, `ServiceSituation.DoRouteToLot`, `Sim.InternalOnSetLotCurrent`, `RealEstateModel.GetPropertiesForSale`;
+CloudedWorldTypes (§45): `CauseEffectService.PostFutureWorldLoadProcess`, `FutureDescendantService.BuildAvailableLotLists`.
+
 ### [Clouded] Born (docs/370 P2, clouded.cpp, default off)
 
 Writes one slot: lot vtable +0x24 `0x0106528C` (expects `0x00C70320`; Atlas `born.inl` owns the same slot, each refuses

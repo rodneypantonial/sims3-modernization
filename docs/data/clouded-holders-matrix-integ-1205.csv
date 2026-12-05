@@ -122,8 +122,8 @@ Sunset Valley,0x6C11001AE9B8F4F0,residential,,5,NPC home,no,y,household lives he
 Sunset Valley,0x6C11001BCDB06340,residential,,2,none,yes,y,,,
 Sunset Valley,0x7D6F001A00D62480,community,,187,none,venue?,n,community: venue type not in this record version,community: venue type not in this record version,
 Sunset Valley,0x6C11001BCDB063E0,residential,,356,NPC home,no,n,household lives here,urnstone,
-SWE7UniversityTest,0xEADF001BCE9609F0,not decoded,kCommercialUndefined,0,none,no,n,object list not decoded,object list not decoded,
-SWE7UniversityTest,0xEADF001BCE960A20,not decoded,,3,none,no,n,object list not decoded,object list not decoded,
+SWE7UniversityTest,0xEADF001BCE9609F0,empty,kCommercialUndefined,0,none,no,n,untagged venue type,no objects,
+SWE7UniversityTest,0xEADF001BCE960A20,residential,,139,NPC home,no,y,household lives here,,
 SWE7UniversityTest,0x29BC004E136A3560,community,kEP9_Fraternity,287,none,no,y,BikeRack,,H3
 SWE7UniversityTest,0x29BC004E136A3570,community,kEP9_Sorority,285,none,no,y,BikeRack,,H3
 SWE7UniversityTest,0x29BC004E136A3580,community,kEP9_Dormitory,283,none,no,y,BikeRack,,H3
@@ -132,15 +132,15 @@ SWE7UniversityTest,0x29BC004E136A35A0,rabbit hole,kCommercialUndefined,1,none,no
 SWE7UniversityTest,0x29BC004E136A35B0,rabbit hole,kCommercialUndefined,1,none,no,y,untagged venue type,,
 SWE7UniversityTest,0x29BC004E136A35C0,rabbit hole,kCommercialUndefined,2,none,no,y,untagged venue type,,
 SWE7UniversityTest,0x29BC004E136A35E0,empty,,0,none,no,n,no objects,no objects,
-SWE7UniversityTest,0xEADF001BCE95E970,not decoded,,3,none,no,n,object list not decoded,object list not decoded,
-SWE7UniversityTest,0xEADF001BCE95F040,not decoded,,2,none,no,n,object list not decoded,object list not decoded,
-SWE7UniversityTest,0xEADF001BCE95F9B0,not decoded,,2,none,no,n,object list not decoded,object list not decoded,
-SWE7UniversityTest,0xEADF001BCE960080,not decoded,,2,none,no,n,object list not decoded,object list not decoded,
-SWE7UniversityTest,0xEADF001C16E8D0F0,not decoded,kCommercialUndefined,0,none,no,n,object list not decoded,object list not decoded,
-SWE7UniversityTest,0xEADF001BCE5C0AC0,not decoded,,3,none,no,n,object list not decoded,object list not decoded,
-SWE7UniversityTest,0xEADF001BCE5C0AD0,not decoded,kCommercialUndefined,0,none,no,n,object list not decoded,object list not decoded,
-SWE7UniversityTest,0xEADF001BCE5C0AF0,not decoded,kCommercialUndefined,0,none,no,n,object list not decoded,object list not decoded,
-SWE7UniversityTest,0xEADF001BFFD60510,not decoded,,0,none,no,n,object list not decoded,object list not decoded,
+SWE7UniversityTest,0xEADF001BCE95E970,residential,,116,NPC home,no,y,household lives here,,
+SWE7UniversityTest,0xEADF001BCE95F040,residential,,115,NPC home,no,y,household lives here,,
+SWE7UniversityTest,0xEADF001BCE95F9B0,residential,,104,NPC home,no,y,household lives here,,
+SWE7UniversityTest,0xEADF001BCE960080,residential,,123,NPC home,no,y,household lives here,,
+SWE7UniversityTest,0xEADF001C16E8D0F0,rabbit hole,kCommercialUndefined,1,none,no,y,untagged venue type,,
+SWE7UniversityTest,0xEADF001BCE5C0AC0,residential,,42,NPC home,no,y,household lives here,,
+SWE7UniversityTest,0xEADF001BCE5C0AD0,rabbit hole,kCommercialUndefined,2,none,no,y,untagged venue type,,
+SWE7UniversityTest,0xEADF001BCE5C0AF0,rabbit hole,kCommercialUndefined,19,none,no,y,untagged venue type,,
+SWE7UniversityTest,0xEADF001BFFD60510,residential,,3,none,yes,y,,,
 China,0xADE5002A1176CAC0,residential,,168,NPC home,no,y,household lives here,,
 China,0xADE5002A1176CAD0,residential,,483,NPC home,no,y,household lives here,,
 China,0xADE5002A1176CB00,residential,,256,NPC home,no,y,household lives here,,
@@ -221,7 +221,7 @@ Egypt,0xF5900029A6EC3CD0,residential,kEP1_PlayerOwnable,2,none,yes,y,,,
 Egypt,0xF5900029D67A4E20,community,kEP1_LandmarkTomb,1153,none,no,n,tomb room or apartment shell,tomb room or apartment shell,H8
 Egypt,0x6C11002A4B3CE340,community,kEP1_BaseCamp,91,none,no,n,ObjectSpawner,ObjectSpawner,H6
 Egypt,0x6C11002A4B3CE350,community,kEP1_HiddenTomb,267,none,no,n,tomb room or apartment shell,tomb room or apartment shell,H8
-Egypt,0xF590002B0CDED610,empty,?,0,none,no,n,lot type not decoded,lot type not decoded,
+Egypt,0xF590002B0CDED610,empty,,0,none,no,n,no objects,no objects,
 Egypt,0xF5900029188E5620,community,kEP1_LandmarkTomb,634,none,no,n,tomb room or apartment shell,tomb room or apartment shell,H8
 Egypt,0xF590002ABDE286A0,community,kMisc_NoVisitors,11,none,yes,y,,,
 Egypt,0xF590002A520BA690,community,kMisc_NoVisitors,17,none,no,n,ObjectSpawner,ObjectSpawner,H6

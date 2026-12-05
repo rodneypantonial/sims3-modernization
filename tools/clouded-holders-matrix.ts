@@ -21,7 +21,7 @@ export const FAMILY: Record<string, [string, string, string]> = {
   Houseboat: ['houseboat hull', 'H7', 'lever 2 (houseboats, §44)'], Gangway: ['gangway (dock)', 'H7', 'lever 2 (houseboats, §44)'], MooringPost: ['mooring post (dock)', 'H7', 'lever 2 (houseboats, §44)'],
   'purchasable venue type': ['purchasable venue type (rule 14)', '-', 'lever 1 (venues, §43)'],
   'untagged venue type': ['untagged venue type (kCommercialUndefined)', '-', NONE + ' (lever 1 §43.4 leaves it: EA counts objects)'],
-  'community: venue type not in this record version': ['venue type not decoded in this record version', '-', 'lever 1 (venues, §43) once the type is read'],
+  'community: venue type not in this record version': ['no venue type field in record v32 (verified: tail dump of 24 Sunset Valley community lots; the game marks 3, refuses 21)', '-', 'lever 1 (venues, §43) needs a game-side type read; offline unknowable'],
   'future world': ['future world (rule 12)', 'H8', 'lever 3b (Oasis Landing, §45)'],
   'future world: descendant home pick': ['future world residential: descendant home pick', 'H8', 'lever 3b (Oasis Landing, §45)'],
   'rabbit hole': ['rabbit hole', 'H7', 'native per-object skip (planned)'], 'role giver': ['role giver (IRoleGiver)', 'H7', 'native per-object skip (planned)'],
