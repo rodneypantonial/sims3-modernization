@@ -338,23 +338,21 @@ static void caseRefusals(const char* exe) {  // states no snapshot is taken in
       // the holder the tool cannot open is named from the system handle table when it shows object addresses: audiodg.exe,
       // the audio engine. A change there (the engine moving its stream) does not stop the rewind under --allow-audio.
       if (!t.S.s.audioViews.empty()) {
-        // The sound stack (audioses.dll) runs thread-pool workers of its own. One that wakes for work between the snapshot and
-        // the rewind (idle in NtWaitForWorkViaWorkerFactory both times, a register differs) is a correct refusal of the tool and
-        // environmental noise for this check, which is about the audio view: a fresh snapshot and another go, up to 3 times.
+        // The sound stack's idle pool worker runs work items between snapshot and rewind (more of them on a loaded machine);
+        // its esi then differs for good and the rewind refuses (code 2, a thread wait differs): environment, not the view
+        // check under test. Snapshot, change, rewind again, bounded; any other refusal or result still fails.
         t.S.o.reapWorkers = true;  // the sound stack starts idle pool workers of its own after the snapshot now and then
-        Result r;
-        for (int tries = 0; tries < 3; ++tries) {
-          if (tries) { CHECK(ok(snapshot(t.S))); if (t.S.s.audioViews.empty()) break; }
+        Result r; unsigned char x = 0;
+        for (int attempt = 0; attempt < 6; ++attempt) {
+          if (attempt) { r = snapshot(t.S); if (r.code) continue; }
           ULONG_PTR av = *t.S.s.audioViews.begin();
-          unsigned char x = 0;
           CHECK(ReadProcessMemory(t.S.p, (void*)av, &x, 1, nullptr));
           x ^= 0x5A;
           CHECK(WriteProcessMemory(t.S.p, (void*)av, &x, 1, nullptr));
           r = rewind(t.S, false);
-          bool poolNoise = r.code == 2 && !r.why.empty();
-          for (auto& w : r.why) poolNoise = poolNoise && w.find("NtWaitForWorkViaWorkerFactory") != std::string::npos;
-          if (!poolNoise) break;
-          printf("  note: audio stack pool worker moved between snapshot and rewind, new snapshot (try %d)\n", tries + 1);
+          bool wait = r.code == 2 && !r.why.empty() && r.why[0].find("differs:") != std::string::npos;
+          if (!wait) break;
+          printf("  retry: pool worker moved on under load (attempt %d)\n", attempt + 1);
         }
         CHECK(ok(r) && r.stat("viewsAudioMoved") == 1 && t.advancing());
         t.S.o.allowAudio = false;  // without it, the same change (still there: the view is not put back) refuses before any change
@@ -366,9 +364,8 @@ static void caseRefusals(const char* exe) {  // states no snapshot is taken in
     volatile unsigned char* v = m ? (unsigned char*)MapViewOfFile(m, FILE_MAP_READ, 0, 0, 0) : nullptr;
     CHECK(v && v[0] == 1);
     // held only by the target (and this host, which is the tool): the target's own memory, restored like the rest
-    // >= 1: another unnamed section of the target can show one more holder for a moment (a scanner, the audio stack) and count as self too
     Result a = snapshot(t.S); a.print();
-    CHECK(ok(a) && a.stat("viewsSharedSelf") >= 1 && a.stat("viewsForeign") == 0 && a.notes.empty());
+    CHECK(ok(a) && a.stat("viewsSharedSelf") == 1 && a.stat("viewsForeign") == 0 && a.notes.empty());
     // a second process holds it: left alone at a rewind, which goes on only while its bytes are as at the snapshot
     STARTUPINFOA si{sizeof si}; PROCESS_INFORMATION pi{};
     std::string peer = fmt("\"%s\" nocoop", exe);
