@@ -460,6 +460,7 @@ namespace Ts3Fixes
                 {
                     if (g == null) continue;
                     if (g is Sim) { sims++; continue; }   // §59: a Sim in the lot vector is no lot content (gape3 bp park 70/69, census equal)
+                    if (g is PlumbBob) continue;   // the selected Sim's global singleton (ICanExistNotOnLot, not in the native count): no lot content (c1205b: marked on a new-game lot, gone at the check)
                     visible++;
                     // script spawns kept beside the layer (docs/370 §17) are not lot content: out of count, census and worth
                     if (keep != null && keep.Contains(g.ObjectId)) { kept++; keptValue += g.Value; }
@@ -497,7 +498,7 @@ namespace Ts3Fixes
         static List<string> CbClasses(Lot lot)
         {
             List<string> names = new List<string>();
-            foreach (GameObject g in lot.GetObjects<GameObject>()) if (g != null && !(g is Sim)) names.Add(g.GetType().FullName);
+            foreach (GameObject g in lot.GetObjects<GameObject>()) if (g != null && !(g is Sim) && !(g is PlumbBob)) names.Add(g.GetType().FullName);
             return names;
         }
 
@@ -516,7 +517,7 @@ namespace Ts3Fixes
         {
             List<GameObject> l = new List<GameObject>(), e = CbEnsureObjects(lot), p = CbPonds(lot);
             foreach (GameObject g in lot.GetObjects<GameObject>())
-                if (g != null && !(g is Sim) && !g.HasBeenDestroyed && !e.Contains(g) && !p.Contains(g)) l.Add(g);
+                if (g != null && !(g is Sim) && !(g is PlumbBob) && !g.HasBeenDestroyed && !e.Contains(g) && !p.Contains(g)) l.Add(g);   // PlumbBob: c1205b foreign lot (global singleton parked there)
             return l;
         }
 
@@ -1325,7 +1326,7 @@ namespace Ts3Fixes
         // now holds exactly its vanilla content; differing lots are named. Worth is not compared (bills and depreciation move it).
         static string CbRoundTrip()
         {
-            int listed = 0, equal = 0, pending = 0;
+            int listed = 0, equal = 0, pending = 0, ruled = 0;
             List<string> diff = new List<string>();
             foreach (Lot lot in LotManager.AllLots)
             {
@@ -1338,6 +1339,18 @@ namespace Ts3Fixes
                 CiPageIn(lot, lot.LotId, st.Ids, st.Classes, "roundtrip");   // docs/370 sec. 65
                 int now = st.Count;
                 uint census = st.Census, want = CloudedNative.ListRow(lo, hi, 1);
+                List<string> mk;
+                if ((now != (int)count || census != want) && sCbMarkClasses.TryGetValue(lot.LotId, out mk))
+                {
+                    List<string> why = new List<string>();
+                    now += CloudedCore.RuleRoundTrip(mk, st.Classes, st.Lv, CbSpawnedNow(lot), CbAwayVehicles(lot), why);
+                    census = CloudedCore.ClassCensus(st.Classes);
+                    if (why.Count > 0)
+                    {
+                        ruled++;
+                        CbDiag("cloudedborn: roundtrip-ruled lot=0x" + lot.LotId.ToString("X16") + " " + string.Join(",", why.ToArray()) + " -> objects " + now + "/" + count + (now == (int)count && census == want ? " equal" : " still differs"));
+                    }
+                }
                 if (now == (int)count && census == want) equal++;
                 else
                 {
@@ -1350,13 +1363,42 @@ namespace Ts3Fixes
                     CbDiag("cloudedborn: roundtrip-diff lot=0x" + lot.LotId.ToString("X16") + " objects " + now + "/" + count + " native " + st.Native + " sims " + st.Sims + " diff " + (cd.Length > 0 ? cd : "none") + " leveldiff " + (lvd.Length > 0 ? lvd : "none"));
                 }
             }
-            string r = "cloudedborn: roundtrip listed " + listed + " equal " + equal + " differs " + diff.Count + " pending " + pending;
+            string r = "cloudedborn: roundtrip listed " + listed + " equal " + equal + " differs " + diff.Count + " pending " + pending + " ruled " + ruled;
             if (diff.Count > 0) r += " [" + string.Join("; ", diff.ToArray()) + "]";
             CbDiag(r);
             CbDiag(CloudedCore.Summary(GameUtils.GetCurrentWorld().ToString(), listed, equal, diff.Count, pending, sCbSumKept, sCbSumHidden, sCbSumTwins, sCbSumUnpaired, CloudedCore.TopTokens(sCbSumClasses, 12)));
             int[] cc = PatchCounters();
             DiagLine("cloudedborn: counters marks " + cc[6003] + " ok " + cc[6004] + " failed " + cc[6005] + " forced " + cc[6007] + " unknown " + cc[6009] + " differs " + cc[6010] + " sitpending " + cc[6011]);
             return r;
+        }
+
+        // round trip evidence (CloudedCore.RuleRoundTrip): EA spawner spirits on the lot now (InsectSpawner / RockGemMetalSpawner /
+        // SeedSpawnerRarity call SpiritMaker.MakeSpiritFromSpawner(LotCurrent), 10 % day / 25 % night: live churn on a paged-in lot)
+        static List<string> CbSpawnedNow(Lot lot)
+        {
+            List<string> l = new List<string>();
+            foreach (GameObject g in lot.GetObjects<GameObject>()) if (g is Sims3.Gameplay.Interfaces.ISpirit && !g.HasBeenDestroyed) l.Add(g.GetType().FullName);
+            return l;
+        }
+
+        // the lot's vehicles alive elsewhere: owner lot is this lot, or a resident's preferred / reserved vehicle (driven or ridden away)
+        static List<string> CbAwayVehicles(Lot lot)
+        {
+            List<string> l = new List<string>();
+            List<Sims3.Gameplay.Interfaces.IGameObject> res = new List<Sims3.Gameplay.Interfaces.IGameObject>();
+            if (lot.Household != null)
+                foreach (SimDescription d in lot.Household.AllSimDescriptions)
+                {
+                    if (d == null) continue;
+                    Sims3.Gameplay.Interfaces.IGameObject p = d.GetPreferredVehicle(); if (p != null) res.Add(p);
+                    if (d.CreatedSim != null) { GameObject r = d.CreatedSim.GetReservedVehicle(); if (r != null) res.Add(r); }
+                }
+            foreach (Sims3.Gameplay.Objects.Vehicles.Vehicle v in Sims3.Gameplay.Queries.GetObjects<Sims3.Gameplay.Objects.Vehicles.Vehicle>())
+            {
+                if (v == null || v.HasBeenDestroyed || v.LotCurrent == lot) continue;
+                if (v.GetOwnerLot() == lot || res.Contains(v)) l.Add(v.GetType().FullName + "@L" + v.Level);
+            }
+            return l;
         }
 
         public class CbLotHook

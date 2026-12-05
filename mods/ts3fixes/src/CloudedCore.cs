@@ -1075,6 +1075,37 @@ namespace Ts3Fixes
             foreach (KeyValuePair<string, int> p in DiffTokens(mark, now)) r += (r.Length > 0 ? "," : "") + p.Key + (p.Value > 1 ? " x" + p.Value : "");
             return r;
         }
+
+        // round trip gate, ruled entries (docs/376 §11, live EA churn on a paged-in NPC home, never a silent drop): each one needs
+        // a live object as evidence and only covers a class the diff already names.
+        //   spawned: full names of EA spawner products on the lot now (Spirit, SpiritMaker.MakeSpiritFromSpawner): removed from
+        //            now only beyond the mark's count of that class;
+        //   away:    "<full>@L<level>" of the residents' vehicles alive off the lot (rode away with their owner): added to now
+        //            only while the mark holds more of that class than now.
+        // now / nowLv are changed in place; log gets one "spawned X" / "away X" per entry; returns now's count change.
+        public static int RuleRoundTrip(List<string> mark, List<string> now, List<string> nowLv, List<string> spawned, List<string> away, List<string> log)
+        {
+            int delta = 0;
+            foreach (string c in spawned)
+                if (Count(now, c) > Count(mark, c))
+                {
+                    now.Remove(c);
+                    int k = nowLv.FindIndex(delegate(string s) { return s.StartsWith(c + "@L", StringComparison.Ordinal); });
+                    if (k >= 0) nowLv.RemoveAt(k);
+                    log.Add("spawned " + ShortName(c)); delta--;
+                }
+            foreach (string lv in away)
+            {
+                int at = lv.LastIndexOf("@L", StringComparison.Ordinal);
+                string c = at < 0 ? lv : lv.Substring(0, at);
+                if (Count(mark, c) <= Count(now, c)) continue;
+                now.Add(c); nowLv.Add(lv);
+                log.Add("away " + ShortName(c)); delta++;
+            }
+            return delta;
+        }
+        static int Count(List<string> l, string c) { int n = 0; foreach (string s in l) if (s == c) n++; return n; }
+
         // the session's diff classes, most frequent first: "+Stairs@L1 x2,-Mailbox@L0 x1" (ties by name), at most max tokens
         public static string TopTokens(Dictionary<string, int> d, int max)
         {

@@ -699,6 +699,21 @@ static class CloudedCensusTest
         Check(CloudedCore.ClassDiff(mk, new List<string> { "G.PlantBoxwood", "G.Chair", "G.LotPond" }) == "missing Ingredientx2; extra Chair", "diff both ways, counted");
         Check(CloudedCore.ClassDiff(mk, new List<string>(mk)) == "", "equal lists: empty diff");
 
+        // c1205b round trip ruled entries: real cases (CarUsed1 missing, Spirit extra), each only with evidence and only on the diff
+        {
+            List<string> rm = new List<string> { "V.CarUsed1", "G.Sofa" };
+            List<string> rn = new List<string> { "G.Sofa", "S.Spirit" }, rl = new List<string> { "G.Sofa@L0", "S.Spirit@L1" }, why = new List<string>();
+            int dl = CloudedCore.RuleRoundTrip(rm, rn, rl, new List<string> { "S.Spirit" }, new List<string> { "V.CarUsed1@L0" }, why);
+            Check(dl == 0 && CloudedCore.ClassCensus(rn) == CloudedCore.ClassCensus(rm) && CloudedCore.LevelDiff(new List<string> { "V.CarUsed1@L0", "G.Sofa@L0" }, rl) == "", "ruled: away car back, spawned spirit out -> census equal");
+            Check(string.Join(",", why.ToArray()) == "spawned Spirit,away CarUsed1", "ruled: one log entry per ruled object");
+            List<string> n2 = new List<string> { "G.Sofa" }, l2 = new List<string> { "G.Sofa@L0" }, w2 = new List<string>();
+            Check(CloudedCore.RuleRoundTrip(rm, n2, l2, new List<string>(), new List<string>(), w2) == 0 && n2.Count == 1 && w2.Count == 0, "ruled: missing car without a live away vehicle stays missing");
+            List<string> n3 = new List<string> { "V.CarUsed1", "G.Sofa" }, l3 = new List<string> { "V.CarUsed1@L0", "G.Sofa@L0" }, w3 = new List<string>();
+            Check(CloudedCore.RuleRoundTrip(rm, n3, l3, new List<string>(), new List<string> { "V.CarUsed1@L0" }, w3) == 0 && n3.Count == 2, "ruled: away car never added when the lot already holds the marked count (no twin)");
+            List<string> m4 = new List<string> { "S.Spirit" }, n4 = new List<string> { "S.Spirit" }, l4 = new List<string> { "S.Spirit@L0" }, w4 = new List<string>();
+            Check(CloudedCore.RuleRoundTrip(m4, n4, l4, new List<string> { "S.Spirit" }, new List<string>(), w4) == 0 && n4.Count == 1, "ruled: a marked spirit is lot content, not dropped");
+        }
+
         // docs/370 §37: level diff, session top classes, the end summary line
         List<string> lm = new List<string> { "G.Stairs@L0", "G.Stairs@L1", "G.Mailbox@L0" };
         Check(CloudedCore.LevelDiff(lm, new List<string> { "G.Stairs@L0", "G.Stairs@L1", "G.Stairs@L1", "G.Stairs@L1", "G.Mailbox@L0" }) == "+Stairs@L1 x2", "level diff: two extra Stairs on level 1");
