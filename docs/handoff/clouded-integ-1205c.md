@@ -89,3 +89,9 @@ and manifest-written stays hollow; the save-flush and `bornscript: save page-in 
   for born-at-save lots; reloaded re-cloud rows judged by their classes at the save. All 25 jobs repinned (dry-run with preflight:
   17 OK, 8 WARN, 0 fail); native/ini/ts3agent and the 0.36.312-c1205c read-back unchanged. Look for `cloudedborn: save-snap`,
   `load-snap live N/N`, `roundtrip ... via save` and `recloud reload-in`.
+
+## c1205c6 (2026-12-06, after the c1205c5 smoke FAIL at step 27 roundtrip)
+- `ts3fixes.clouded-integ-1205c6` (same 41 switches). docs/370 §83: the +48 on 0x6C11001FE4606BD0 is 326 at the save vs 278
+  after the reload (inventory books in our lot vector, not in EA's), no duplicate shown; via=save compares inventory contents
+  instead of inventory-held objects; new page-in duplicate guard (`recloud: FAIL page-in created objects`). Still expected to
+  differ: PhoneSmart@L0 on 4 lots (open). Look for `held N/N`, `invdiff`, `grew`.
