@@ -2236,6 +2236,96 @@ mutations, 16/16 killed). Under `kCloudedStableIds` only:
   Sim on the lot, which `RecloudDecide` refuses [inferred]. `ScienceLab.mUrn` reads only urns in the actor's inventory (never paged)
   [verified, decompiled].
 
+## 60. Born cemeteries: where a world-file urn's dead Sim lives (2026-12-05, static only; code NOT built)
+
+Rodney 2026-12-05 ~11:00 PHT chose option B (urn lots born at world load, the dead Sims' descriptions held and served, links
+reattached at page-in). Branch `gaps/born-urn-1205` (base `gaps/clouded-identity-1205` ba5db2812). Static pass done; the build
+stopped at the context limit, plan in §60.4 and `docs/handoff/born-urn-1205.md`.
+
+### 60.1 Where the description lives
+
+- Every EA world file has one script graph, resource `0x06B981ED` (OBJS), beside the per-lot layers `0x4D1A5589` [measured:
+  12 installed EA worlds, 14,600-56,062 records each]. Living households, their `SimDescription` / `Genealogy` /
+  `Relationship` records and the persisted state of some objects (phones, books, fish bowls, a few doors) are in it. So W5 of
+  §57 ("a world file has no save-wide stream") is wrong as worded; what holds is that lot records carry no index into it (below).
+- Urns with a dead Sim inside are in the graph only in **Moonlight Falls**: 5 `UrnstoneHuman` records (+ 5
+  `UrnstoneItemComponent`). Sunset Valley, Isla Paradiso, Oasis Landing, Twinbrook, Bridgeport, Appaloosa Plains, Starlight
+  Shores, Sims University, China, Egypt, France: 0 urn records [measured, V-660-60a]. Store worlds are not installed here.
+- The description is not in the urn's lot record and not in its own resource: it is a record of the global graph, referenced
+  from the urn logic's `DeadSimsDescription` field. Its relationships and family-tree links are separate records of the same
+  graph, linked from the living Sims' side as well.
+
+### 60.2 How EA deserializes and binds it at a world-file load [verified, managed decompiled]
+
+- `LoadSaveManager.BeginLoadObjects` runs one `PersistReader.Load` over the whole OBJS stream: every record, the dead Sim's
+  description, genealogy and relationships included, is built in that one call, whatever native records the layer loads later
+  create or skip. `EndLoadObjects` runs `ExecutePostLoads` and drops the reader.
+- World-file script objects pair with their native objects by ObjectGuid, not by record index: `ScriptObjectGroupData`
+  (`mObjects`, `mObjectGuids`, `mTaskIndices`) -> `ScriptObjectGroup.Load` -> `AttachObjectPostLoad(obj, guid)`; then
+  `Gameflow.ObjectGroupLoaded` calls `Simulator.AddObjectPostLoad(logic, guid)` per attached `IScriptLogic` (new
+  `ScriptProxy`, `SetLogic(postLoad: true)`, `Simulator_AddObjectImpl` `0x76CC70`), and on a 0 result again with
+  `InvalidObjectGuid`. A search of every MF resource for the 5 urn record indexes as u32 found none [measured], consistent
+  with no index in the lot records.
+- Side effects that need the urn object: only `Urnstone.OnLoad` (`DeadSimsDescription.Fixup()` when no Sim; horse ghost
+  return alarm) and the ghost alarm (`mGhostAlarm`, `CreateAlarmSpawnGhost`). Relationships, genealogy and memories are graph
+  records that exist without it; the lookups that find a dead Sim through urns are the ones §58.9 already serves from the held
+  set (`SimDescription.Find`, `GetHomelessSimDescriptionsFromUrnstones` -> `GetSimDescriptionsInWorld`, the purge roots).
+
+**Consequence:** option B needs no deserialize of our own. EA already builds the description at every world-file load; for a
+born urn it is stranded on the urn logic that has no native urn to bind to.
+
+### 60.3 What happens to a born urn's logic today, and the gaps
+
+- I-660-60a [inferred, `0x76CC70` not read]: with no native object for the guid, `AddObjectImpl` either registers a
+  script-only urn under that guid or fails and `Gameflow` adds it under a fresh id. Either way the old logic, with its
+  description, is a live script-only urn. Then (a) urn queries find it (vanilla-looking by accident), (b) the page-in stream
+  create of that guid fails in `ReserveId` (id live, §58.1) and the urn never comes back natively, or (c) with a fresh id, the
+  page-in adds a second urn (fresh logic, `OnStartup`, no description, I-660-60b) beside the script-only one. Never two
+  descriptions, but a twin urn. Today the mark pin (`ClassifyHooks` H7 + `CldPinOf` "urnstone") keeps every urn lot loaded, so
+  none of this runs.
+- Gap list for a born cemetery (brief item 3):
+
+| reader | via the urn object? | answer while born |
+|---|---|---|
+| ghost spawn | yes (`mGhostAlarm` per urn) | no ghost while out, as §58.9 for unseen; alarm re-created at page-in when the stranded logic had one. A household Sim visiting pages the lot in first (born page-in on arrival) |
+| mourn / pray at grave | object interactions on the lot | not reachable while the lot is out (no object to target), same as any born object |
+| grim reaper | `GrimReaperSituation.mGrave` / `LastGraveCreated` are new urns made at a death | not affected: a born urn is never a new grave |
+| science lab | `ScienceLab.mUrn` reads inventory urns | not affected: an inventory urn keeps its lot pinned (below) |
+| travel / world-builder claims | `GameStates` pending lists; `WorldBuilderDeath.ClaimedGrave` | born only on world-file loads (no travel pending); a claimed urn keeps the pin |
+| haunted buff | `BuffInstanceHaunted.mUrnStone` | arises in play only, after the page-in; re-cloud stubs it (§58.9) |
+| memories, family tree UI | `SimDescription` + `Genealogy` records | unchanged: graph records, live without the urn; `Find` served from the held set |
+| story progression, homeless list | `GetSimDescriptionsInWorld`, purge roots | served by the §58.9 hooks from the held set |
+| `DoesUrnstoneExistForSimDescriptionId`, `IsSimDescriptionIdUnique`, `FindGhostsGrave` | urn queries | not served (as §58.9) [inferred safe: id clash 64-bit; no ghost out at world load] |
+
+### 60.4 Plan (NOT built; `kCloudedBornUrns`, default off, needs `kCloudedStableIds`)
+
+1. Mark (game 1): lift the urn pin in `ClassifyHooks` (new `CloudedCore.UrnLift`, cache context bit 8) and in `CldPinOf`
+   only for an urn that `UrnDecide` would release: not in an inventory, no claiming Sim, no ghost out, not player scope.
+2. World load (`CbWorldLoaded`, born lots > 0): walk every script object group's `AttachedObjects` (reflection on
+   `ScriptCore.LoadSaveManager.mObjectGroups`, fallback `GetGlobalObjectGroup`). An `Urnstone` logic whose guid is in a born
+   lot's mark ids (in-process) or that is not bound to a native object (fresh process [inferred test]) is stranded: hold its
+   description and the logic itself as the field template (key = guid, lot = mark lot or 0), set its `DeadSimsDescription`
+   null, destroy it when live (Dispose then skips `SimDescription.Dispose`), detach it from its group. Duplicate guard (pure
+   core, selftest + mutation): one held entry per `SimDescriptionId`, never one that a live urn already holds.
+3. Page-in: `CiUrnsReattach` also takes the lot-0 list; a born entry copies the template's persisted value fields onto the
+   fresh urn (epitaph, time of death, original household, plaque, ghost hour; not alarms, effects, broadcasters), then the
+   §58.9 steps (description, `Fixup`, ghost alarm, material).
+4. Scope: the held born descriptions are dead with no household and no Sim, so `DeadDescPlayer` calls them non-player once a
+   household is active; before that (unknown) they are only held and served, unchanged. A player-scope one pages its lot in.
+5. Queue `clouded-bornurn-1205` (Moonlight Falls, the only world with urn records, + SV as a 0-urn control): game 1 vanilla
+   hash of every dead Sim's relationships / genealogy; game 2 born: same hash at load, after cemetery page-in, after
+   save / reload; no twin urn, no duplicate description.
+
+### 60.5 Lots gained and decision for Rodney
+
+- Lots gained: Moonlight Falls only, at most the lots holding its 5 urns (lot mapping needs the guid list of
+  `ScriptObjectGroupData` decoded or the game-1 census; likely 1 cemetery lot [inferred]). Every other installed EA world: 0
+  from dead Sims. Empty decorative urns (no description), if any world places them, would also stop pinning their lot; their
+  count needs the lot-layer class decode or the census.
+- Born applies to world-file loads (new games) only; dead Sims made in play live in saves, and save loads are never born
+  (§51.4). Those cemeteries are re-clouded after load by §58.9. **Decision:** build §60.4 for one MF lot, or keep the mark pin
+  and rely on re-cloud for cemeteries.
+
 ## 36. Re-cloud on demand (2026-12-04, design + RC1 core, static; NOT RUN)
 
 Rodney 2026-12-04 (memory `recloud-on-demand`, Atlas docs/071): a loaded lot can be paged back out under fog and page in on
