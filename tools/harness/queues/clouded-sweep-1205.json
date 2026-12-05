@@ -1,5 +1,6 @@
 {
-  "note": "Clouded SWEEP proving pair (docs/370 sec. 77, tools/harness/clouded-sweep.ts): one session per world, every clouded lot paged in (census), re-clouded and paged in again (recloud in census/pose), collect-all, one result line per lot. Smoke first (3 lots, stopQueueOnFail), then Sunset Valley and Bridgeport. Pinned to the integ set clouded-integ-1205b (native.clouded-integ-1205b + ts3fixes.clouded-integ-1205b2 + ts3agent clouded-integ-1205b), same ini / logRequire / logForbid as clouded-integ-1205b. Correctness only, no timing. Every job has the same game start (menu save, pins, ini, gameArgs): rewind-groupable. NOT ARMED.",
+  "note": "Clouded SWEEP proving pair (docs/370 sec. 77, tools/harness/clouded-sweep.ts): one session per world, every clouded lot paged in (census), re-clouded and paged in again (recloud in census/pose), collect-all, one result line per lot. Smoke first (3 lots, stopQueueOnFail), then Sunset Valley and Bridgeport. Pinned to the integ set clouded-integ-1205b (native.clouded-integ-1205b + ts3fixes.clouded-integ-1205b2 + ts3agent clouded-integ-1205b), same ini / logRequire / logForbid as clouded-integ-1205b. Correctness only, no timing. Every job has the same game start (menu save, pins, ini, gameArgs): rewind-groupable. NOT ARMED. REWIND ISOLATION (docs/370 sec. 77.2, branch feature/clouded-sweep-rewind-1205): Bin state player-rewind (queue.ts sets rewindMode = True in both bridge.conf after the player record, puts them back at the end; apex-rewind works too); sweepRewind jobs get the [Rewind] ini, repro.ts takes a snapshot after the born-clouded load and rewinds after every dirty lot (FAIL or script errors), verified (code 0, switches read back equal). Failed rewind: in-session reload (the born-game steps), second failure: no rewind, later lots [tainted-possible]. Crash in a lot or a failed rewind without reload: queue.ts queues <id>-resumeN next (max 3), which skips done lots and records the open lot FAIL [crash]. No rewind Bin state: sweeps run as before (summary says rewind off (why)). NEEDS the rewind harness (feature/rewind-player-baseline-1205) and this branch merged to master between game runs.",
+  "rewind": "auto",
   "stopQueueOnFail": false,
   "agentPackage": "game-copy/ts3agent.package.clouded-integ-1205b",
   "regexCases": {
@@ -1736,6 +1737,16 @@
       "noMatch": [
         "ts3fixes: bornscript: obj=0x00000000000000AB bound"
       ]
+    },
+    "FAIL 0 SKIP \\d+ N/A \\d+ not-reached 0 budget ok": {
+      "match": [
+        "summary: clouded-sweep Sunset Valley.world: lots 40 PASS 31 FAIL 0 SKIP 9 N/A 0 not-reached 0 budget ok rewound 0 rewind-fails 0 tainted-possible 0 rewind on",
+        "clouded-sweep: clouded-sweep Bridgeport.world: lots 3 PASS 3 FAIL 0 SKIP 0 N/A 0 not-reached 0 budget ok rewound 0 rewind-fails 0 tainted-possible 0 rewind off (Bin state is not apex-rewind (no rewindMode = True in Bin\\bridge.conf))"
+      ],
+      "noMatch": [
+        "summary: clouded-sweep X: lots 40 PASS 30 FAIL 1 SKIP 9 N/A 0 not-reached 0 budget ok rewound 1 rewind-fails 0 tainted-possible 0 rewind on",
+        "summary: clouded-sweep X: lots 40 PASS 10 FAIL 0 SKIP 0 N/A 0 not-reached 30 budget ok rewound 0 rewind-fails 1 tainted-possible 0 rewind on stopped: fresh load needed after lot 0x0000000000000001 (no in-session reload)"
+      ]
     }
   },
   "jobs": [
@@ -1850,7 +1861,8 @@
       "clearUserDirs": [
         "ts3native/lw/clouded/skip"
       ],
-      "stopQueueOnFail": true
+      "stopQueueOnFail": true,
+      "sweepRewind": true
     },
     {
       "id": "sv-clouded-sweep-c1205b",
@@ -1962,7 +1974,8 @@
       },
       "clearUserDirs": [
         "ts3native/lw/clouded/skip"
-      ]
+      ],
+      "sweepRewind": true
     },
     {
       "id": "bp-clouded-sweep-c1205b",
@@ -2074,7 +2087,8 @@
       },
       "clearUserDirs": [
         "ts3native/lw/clouded/skip"
-      ]
+      ],
+      "sweepRewind": true
     }
   ]
 }

@@ -8388,3 +8388,10 @@ Update 2026-11-29 (Rodney): ErrorTrapSpread is slow by design (a small per-tick 
 | V-676-2 | 270 §41 | The stock 4.3.6 `d3d9.dll` and `.trex/NvRemixBridge.exe` (launcher install, snapshot `probe-out/baseline-player-1205/bin-bak`) carry the same rewind code as our fork pair: the same 12 / 19 rewind strings (`Bridge_Rewind`, `rewindMode`, `[Rewind] Op %u ...`) | string census of both pairs | - | - | - | verified (binary strings) |
 | V-676-3 | 270 §41 | Release asi rel033 (the player's ts3native) has `[Rewind] Park` / `Offline` / `PoolPark` / combase keepalive code | string census of `bin-bak/ts3native.asi` | - | - | - | verified (binary strings) |
 | I-676-4 | 270 §41 | The stock Apex 4.3.6 asi needs no patch for a rewind: snapshot and rewind come back code 0 on the player Bin with only `rewindMode = True` added | bridge equal to the fork pin, Apex asi changes since 4.1.7 do not touch the bridge protocol (not read) | `rewind-player-smoke-1205` | b: `start: rewind (N ms)`, end line 1 of 1 | refusal naming an Apex thread or op: then a fork asi on 4.3.6 | inferred |
+
+## 677. Clouded sweep rewind isolation (2026-12-05, docs/370 §77.2; harness only, not run)
+
+| Id | Doc | Claim | Evidence so far | Test | Pass | Fail | Status |
+|---|---|---|---|---|---|---|---|
+| I-677-1 | 370 §77.2 | A rewind to the snapshot after the born-clouded load puts a swept lot's clouded / paged state back (native lot layer, `CbIndex` skip-list row, ts3fixes statics), so a rewound lot is clouded again and later lots see the snapshot world | rewind restores all writable memory of TS3W (docs/270 §8); lot state lives in process memory | first sweep run with a FAIL lot: `CbIndex` of the rewound lot >= 0, next lot PASS as in a fresh session | CbIndex >= 0 | CbIndex < 0 or the next lot sees the dirt | inferred |
+| I-677-2 | 370 §77.2 | `main_menu` + the repro's born-game load steps in the same session give the same clouded lot set as the job's first load (the mark game's skip lists stay) | the repro already does mark game -> main menu -> born game in one session | `clouded at start` count equal after an in-session reload | equal | differs | inferred |
