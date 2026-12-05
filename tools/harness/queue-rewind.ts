@@ -239,7 +239,8 @@ export function rewindSession(pid: number, io: Io, dep = { serve, settleMs: 1000
     }
     return { code, why: [...(code ? why : []), ...row.why], ms: Date.now() - t0, row };
   };
-  return { snapshot: () => op('snapshot'), rewind: () => op('rewind'), quit: () => s.quit() };
+  // docs/270 §43: snapshot handles the game closed since; the tool's pin keeps each one open (read-only, no freeze)
+  return { snapshot: () => op('snapshot'), rewind: () => op('rewind'), closed: () => s.cmd('closed', 60), quit: () => s.quit() };
 }
 
 async function selfCheck() {

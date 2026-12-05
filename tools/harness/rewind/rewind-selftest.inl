@@ -112,6 +112,7 @@ static void caseFiles(const char* exe) {
   Toy t; if (!t.start(exe, "")) return;
   Result s = snapshot(t.S);
   CHECK(ok(s) && s.stat("diskFiles") >= 2);
+  CHECK(closedPins(t.S).code == 0 && closedPins(t.S).stat("closedFiles") == 0);  // docs/270 §43: nothing closed yet
   CHECK(t.cmd(C_FILE_OPEN) && t.cmd(C_FILE_SEEK));
   Result r = rewind(t.S, false);
   CHECK(ok(r) && r.stat("handlesClosed") >= 1 && t.audit());
@@ -124,6 +125,8 @@ static void caseFiles(const char* exe) {
     HRec* gone = nullptr;
     for (auto& h : t.S.s.handles) if (h.pin && h.kind == L"File" && !sameObject(t.S.p, h.value, h.pin)) gone = &h;
     CHECK(gone != nullptr);
+    Result c = closedPins(t.S);  // the detector names the closed file the pin keeps open
+    CHECK(c.code == 0 && c.stat("closedFiles") == 1 && !c.notes.empty() && c.notes[0].find(" File ") != std::string::npos);
     if (gone) {
       gone->access ^= FILE_READ_EA;
       CHECK(refused(rewind(t.S, false), "would not come back") && t.advancing());

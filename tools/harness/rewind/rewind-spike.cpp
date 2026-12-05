@@ -2116,6 +2116,26 @@ static Result gone(Sess& S, unsigned secs) {
   if (!left.empty()) r.refuse(fmt("module %s is still loaded %u s after the probe detached: another Frida session is in the game (a kept frames session?)", left.c_str(), secs));
   return r;
 }
+// closed: snapshot handles the target closed since (read-only). Our pin keeps each object open, so an exclusive EA open
+// (CreateFileW wrapper 0x4DB4C0 shares 0, READ or READ|WRITE, never DELETE) of the same file fails while the snapshot is
+// held: docs/270 §43, the world load after the c13 snapshot. Files are named first: they are the suspects.
+static Result closedPins(Sess& S) {
+  Result r; r.op = "closed";
+  if (!S.s.have) { r.refuse("no snapshot held"); return r; }
+  std::map<ULONG_PTR, HEnt> cur;
+  for (auto& e : handleList(S.p)) cur[e.value] = e;
+  std::vector<std::string> files, other;
+  for (auto& h : S.s.handles) {
+    if (!h.pin) continue;
+    auto it = cur.find(h.value);
+    if (it != cur.end() && it->second.type == h.type && sameObject(S.p, h.value, h.pin)) continue;
+    r.add(h.kind == L"File" ? "closedFiles" : h.kind == L"Section" ? "closedSections" : "closedOther", 1);
+    (h.kind == L"File" || h.kind == L"Section" ? files : other).push_back(fmt("%zx %s access %lx", (size_t)h.value, handleWhat(h).c_str(), h.access));
+  }
+  for (auto* v : {&files, &other})
+    for (auto& s : *v) if (r.notes.size() < 40) r.notes.push_back(s);
+  return r;
+}
 static int serve(DWORD pid, const Opt& o) {
   Sess S; S.o = o;
   if (!attach(S, pid)) return 1;
@@ -2139,8 +2159,9 @@ static int serve(DWORD pid, const Opt& o) {
     }
     else if (sscanf_s(line, "gone %u", &ticks) == 1) gone(S, ticks).print();  // gone <s>: forbidden modules unloaded
     else if (!strncmp(line, "park", 4)) { Result r; r.op = "park"; parkWorker(S, r); r.print(); }  // held until the next op ends
+    else if (!strncmp(line, "closed", 6)) closedPins(S).print();  // snapshot handles the target closed since (docs/270 §43)
     else if (!strncmp(line, "quit", 4)) break;
-    else printf("result {\"op\":\"?\",\"code\":1,\"why\":[\"commands: snapshot | rewind | plan | ticks <n> | settle <s> [module] [busy] | steady <s> [window] | gone <s> | park | quit\"]}\n"), fflush(stdout);
+    else printf("result {\"op\":\"?\",\"code\":1,\"why\":[\"commands: snapshot | rewind | plan | ticks <n> | settle <s> [module] [busy] | steady <s> [window] | gone <s> | park | closed | quit\"]}\n"), fflush(stdout);
   }
   freeSnap(S.s);
   return code;
