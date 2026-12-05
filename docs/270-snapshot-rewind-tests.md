@@ -2036,6 +2036,23 @@ Root cause pass on the c13 `sv-smoke-c1205c` FAIL (§42, last bullet). Static an
   mode (`FileModeInformation`) and position, close the pin; a rewind reopens a closed one by name (share READ|WRITE|DELETE, same
   access and mode) after the post-snapshot handles are closed, and verify checks type, access and name instead of the object.
   File-backed Section pins need the same or a refusal. Until then menu-prefix groups whose body loads a world are unsafe.
+- **Fix (built, toy selftest only, not run in game)**: `pinHandles` keeps a disk file (position query OK) by name: NT name
+  (`ObjectNameInformation`), `FileModeInformation` and position are recorded, the pin is closed at once (`filesByName`). The
+  plan treats a handle at the same value with the same type, access and file name as kept (name query that would block: kept,
+  `handlesUnverified`); a closed one is probed with one `NtCreateFile` by name (same access, mode bits 0x3E, share
+  READ|WRITE|DELETE): not found or delete pending refuses before any change ("cannot be reopened by name"), a sharing violation
+  is taken as the target's own later handle and retried after those are closed. The apply reopens it after closing the
+  post-snapshot handles (`filesReopened`), sets the snapshot position, and reinserts it at its value; verify compares the name.
+  Non-disk files (pipes, console), sections (file-backed included: a section pin still holds its file object) and every other
+  kind stay pinned. `closed` adds `held` per line and `closedHeld`; `rwClosed` prints it. Limits: the reopened object is a new
+  one (its share mode is ours, not EA's; a file deleted or replaced after the snapshot refuses or reopens the new file; byte
+  locks are not kept). Toy: file B (`rewind-toy-<pid>-b.bin`, one read handle sharing READ only) closed after the snapshot opens
+  with share 0 for another opener while the snapshot is held; the rewind reopens it at its value and position (`files` case).
+  Exe sha256 `b8fdb09b1cc381bd06d278f82fd9bf8eedb099502a276d3a55efb608a1ffe930` (worktree build, git-ignored output).
+- **Test queue** `rewind-loadsnap-test-1206` (2 jobs: a menu-prefix group needs 2 members): the c13 SV pair
+  `sv-smoke-c1205c` (rewindRequire snapshot; body steps 9-27 = save, `main_menu`, `load_save`) + `sv-smoke-rewind-c1205c13`
+  (rewindRequire rewind) on the c12 set of c13b, Bin state player-rewind. Run from this worktree so its rewind-spike.exe is
+  used (`rewind-smoke.ts` takes the checkout's own build). PASS = no WorldLoadFailed after the snapshot and the rewind job PASSes.
 
 ## Spike on the toy process, first version (2026-11-15, history)
 
