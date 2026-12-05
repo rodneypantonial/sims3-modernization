@@ -23,7 +23,9 @@ const need: [string, string, string][] = [
   [glue, 'CloudedHouseboatsCore.Whole(sHbMembers[r.Unit], k)', 'whole units only'],
   [born, 'if (hbU > 0) return HbPageUnit(id, hbU, why);', 'CbPageIn pages a unit whole'],
   [born, 'HbSplitCheck();', 'split check in live mode'],
-  [born, 'if (hbUnit > 0) { HbDefer(hbUnit, lot, st, rowFlags); continue; }', 'unit members deferred, not marked alone'],
+  [born, 'if (hbUnit > 0) { HbDefer(hbUnit, lot, st, rowFlags, rowExt); continue; }', 'unit members deferred, not marked alone'],
+  [glue, 'CloudedNative.MarkExt(Lo(id), Hi(id), r.Ext | CloudedHouseboatsCore.UnitBits(r.Unit));', 'unit number in the ext word (docs/370 §55)'],
+  [glue, 'UnitOf(CloudedNative.Expect(Lo(id), Hi(id), 5))', 'born unit read from the ext word'],
   [born, 'added += HbMarkUnits();', 'units marked before the mark closes'],
   [cen, 'if (sHbObj.Count > 0 && sHbObj.ContainsKey(g.ObjectId)) continue;', 'hull / gangway pin skip'],
 ];
@@ -40,7 +42,7 @@ const mutants: [string, string, string][] = [
   ['part unit marks', 'members > 0 && markable == members', 'members > 0 && markable > 0'],
   ['split misses one-of-two', 'born > 0 && born < listed', 'born > 0 && born < listed - 1'],
   ['ports not first', 'if (isPort[i]) o[k++] = i;', 'if (!isPort[i]) o[k++] = i;'],
-  ['no-row reads as unit', 'flags == ~0u ? 0 :', ''],
+  ['no-row reads as unit', 'ext == ~0u ? 0 :', ''],
 ];
 let killed = 0;
 for (const [name, from, to] of mutants) {

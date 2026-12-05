@@ -27,7 +27,7 @@ namespace Ts3Fixes
         static readonly Dictionary<ObjectGuid, bool> sHbObj = new Dictionary<ObjectGuid, bool>();
         static readonly Dictionary<int, int> sHbMembers = new Dictionary<int, int>();
         static readonly List<HbRow> sHbRows = new List<HbRow>();
-        sealed class HbRow { public int Unit; public Lot Lot; public CbLotState St; public uint Flags; }
+        sealed class HbRow { public int Unit; public Lot Lot; public CbLotState St; public uint Flags, Ext; }
         static bool sHbPaging;
         static int sHbSplitEpoch = -1, sHbLines;
 
@@ -110,9 +110,9 @@ namespace Ts3Fixes
             catch (Exception) { return r; }
         }
 
-        static void HbDefer(int unit, Lot lot, CbLotState st, uint flags) { sHbRows.Add(new HbRow { Unit = unit, Lot = lot, St = st, Flags = flags }); }
+        static void HbDefer(int unit, Lot lot, CbLotState st, uint flags, uint ext) { sHbRows.Add(new HbRow { Unit = unit, Lot = lot, St = st, Flags = flags, Ext = ext }); }
 
-        // after the mark loop: mark whole units only (every member deferred), with the unit number in the row flags
+        // after the mark loop: mark whole units only (every member deferred), with the unit number in the row ext word (docs/370 §55)
         static int HbMarkUnits()
         {
             int added = 0, whole = 0, part = 0;
@@ -129,8 +129,9 @@ namespace Ts3Fixes
                 int k; got.TryGetValue(r.Unit, out k);
                 if (!CloudedHouseboatsCore.Whole(sHbMembers[r.Unit], k)) continue;
                 ulong id = r.Lot.LotId;
-                if (CloudedNative.Mark(1, Lo(id), Hi(id), (uint)r.St.Count, r.St.Census, r.St.Worth, r.Flags | CloudedHouseboatsCore.UnitBits(r.Unit)) > 0)
+                if (CloudedNative.Mark(1, Lo(id), Hi(id), (uint)r.St.Count, r.St.Census, r.St.Worth, r.Flags) > 0)
                 {
+                    CloudedNative.MarkExt(Lo(id), Hi(id), r.Ext | CloudedHouseboatsCore.UnitBits(r.Unit));
                     added++;
                     sCbMarkClasses[id] = r.St.Classes; sCbMarkLv[id] = r.St.Lv;
                     HbLog("cloudedhouseboats: marked unit=" + r.Unit + " lot=0x" + id.ToString("X16") + " objects=" + r.St.Count + " classes " + CloudedCore.ClassList(r.St.Classes));
@@ -141,7 +142,7 @@ namespace Ts3Fixes
             return added;
         }
 
-        static int HbUnitBorn(ulong id) { return CloudedHouseboatsCore.UnitOf(CloudedNative.Expect(Lo(id), Hi(id), 3)); }
+        static int HbUnitBorn(ulong id) { return CloudedHouseboatsCore.UnitOf(CloudedNative.Expect(Lo(id), Hi(id), 5)); }
 
         // live scan of a born unit member: household on a houseboat pages every unit in; else the unit's houseboat-lot lift
         static int HbLive(Lot lot, CloudedCore.LotFacts f, bool vacant, int r)
@@ -176,7 +177,7 @@ namespace Ts3Fixes
             foreach (Lot l in LotManager.AllLots)
             {
                 if (l == null || l.IsWorldLot) continue;
-                int u = CloudedHouseboatsCore.UnitOf(CloudedNative.ListRow(Lo(l.LotId), Hi(l.LotId), 3));
+                int u = CloudedHouseboatsCore.UnitOf(CloudedNative.ListRow(Lo(l.LotId), Hi(l.LotId), 5));
                 if (u == 0) continue;
                 int k; listed.TryGetValue(u, out k); listed[u] = k + 1;
                 if (CbIndex(l.LotId) >= 0) { born.TryGetValue(u, out k); born[u] = k + 1; anyBorn[u] = l.LotId; }

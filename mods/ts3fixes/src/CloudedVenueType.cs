@@ -12,7 +12,7 @@ namespace Ts3Fixes
 {
     // docs/370 §47 B3 (generalises the §43.4 pin): EA gives an untagged venue lot (non-residential, sub type kCommercialUndefined)
     // its MetaAutonomyType by counting its objects in Lot.UpdateCommercialMetaAutonomyType; a born lot counts 0. With venues on
-    // (VnOn) the mark stores the type in the row (bits 16-23) only when CloudedCore.CountedVenueType over EA's own counters and
+    // (VnOn) the mark stores the type in the row (flag bits 24-31, docs/370 §55) only when CloudedCore.CountedVenueType over EA's own counters and
     // tunables equals EA's own world-load result on the same world-file objects; otherwise the lot keeps the kUntaggedVenue pin.
     // On a born load the hook sets the stored type instead of the 0-object count, so EA's own switch (public meta object add,
     // active topics, OnLotUpdateType) runs with the vanilla type. The page-in recounts with the hook bypassed and logs equality.

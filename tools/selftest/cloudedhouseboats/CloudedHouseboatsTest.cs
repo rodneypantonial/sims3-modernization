@@ -10,11 +10,12 @@ static class CloudedHouseboatsTest
     static int Main()
     {
         // unit bits round trip, range, native "no row"
-        Check(CloudedHouseboatsCore.UnitOf(CloudedHouseboatsCore.UnitBits(7) | 2u | 8u) == 7, "unit 7 round trip beside vacant + wb bits");
-        Check(CloudedHouseboatsCore.UnitBits(0) == 0 && CloudedHouseboatsCore.UnitBits(256) == 0, "unit 0 / 256 give no bits");
-        Check(CloudedHouseboatsCore.UnitBits(255) == 0x00FF0000u, "unit 255 fills the mask");
+        // docs/370 §55: the unit is ext bits 0-3 beside lever 3c (bits 4-31)
+        Check(CloudedHouseboatsCore.UnitOf(CloudedHouseboatsCore.UnitBits(7) | 0x30u | 0xABCD00u) == 7, "unit 7 round trip beside the lever 3c bits");
+        Check(CloudedHouseboatsCore.UnitBits(0) == 0 && CloudedHouseboatsCore.UnitBits(16) == 0, "unit 0 / 16 give no bits");
+        Check(CloudedHouseboatsCore.UnitBits(15) == 0xFu && CloudedHouseboatsCore.UnitBits(12) == 12u, "unit 15 fills the mask; Isla Paradiso's 12 fit");
         Check(CloudedHouseboatsCore.UnitOf(~0u) == 0, "no row (~0) is no unit");
-        Check(CloudedHouseboatsCore.UnitOf(2u | 8u) == 0, "plain row is no unit");
+        Check(CloudedHouseboatsCore.UnitOf(0x30u | 0xFFFF00u) == 0, "lever 3c ext bits alone are no unit");
 
         // candidates: household first, whatever else holds
         Func<bool, bool, bool, bool, bool, bool, bool, bool, int, int> C = CloudedHouseboatsCore.Candidate;
@@ -28,7 +29,7 @@ static class CloudedHouseboatsTest
         Check(C(false, true, true, false, true, false, true, false, 0) == CloudedHouseboatsCore.kHullOffDock, "hull not on the dock lot");
         Check(C(false, true, true, false, true, true, false, false, 0) == CloudedHouseboatsCore.kHullNoLot, "hull not bound to its lot");
         Check(C(false, true, true, false, true, true, true, true, 0) == CloudedHouseboatsCore.kHullBusy, "hull in use or driven");
-        Check(C(false, true, false, false, false, false, false, false, 255) == CloudedHouseboatsCore.kUnitsFull, "unit numbers full");
+        Check(C(false, true, false, false, false, false, false, false, 15) == CloudedHouseboatsCore.kUnitsFull && C(false, true, false, false, false, false, false, false, 14) == CloudedHouseboatsCore.kCandidate, "unit numbers full past 15 (the 16th port stays loaded)");
 
         // whole units only
         Check(CloudedHouseboatsCore.Whole(2, 2) && CloudedHouseboatsCore.Whole(1, 1), "whole unit marks");

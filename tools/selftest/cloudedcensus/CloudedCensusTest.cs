@@ -125,7 +125,20 @@ static class CloudedCensusTest
         g = Clear(); g.PurchasableVenue = 1; g.Resort = 0; g.SimsOn = 1; Check(CloudedCore.Decide(g, false, true) == CloudedCore.kSimsOn, "venue lift keeps the Sim rules");
         g = Clear(); g.PurchasableVenue = 1; g.Resort = 0;
         Check(!CloudedCore.AllReasons(g, false, true).Contains(CloudedCore.kPurchasable) && CloudedCore.AllReasons(g, false, false).Contains(CloudedCore.kPurchasable), "AllReasons follows the venue lift");
-        Check(CloudedCore.kApiVersion == 14, "api version 14");
+        Check(CloudedCore.kApiVersion == 15, "api version 15");
+        {   // docs/370 §55: the masks of each row word are pairwise disjoint and cover the word
+            uint[] fm = { CloudedCore.kFlagForeign, CloudedCore.kFlagVacant, CloudedCore.kFlagRefill, CloudedCore.kFlagWbData, CloudedCore.kFlagKeeps,
+                CloudedCore.kFlagProxy, CloudedCore.kFlagProxyKinds, CloudedCore.kFlagProxyWStart, CloudedCore.kFlagProxyWEnd, CloudedCore.kFlagSpare, CloudedCore.kFlagVenueMask };
+            uint[] xm = { CloudedHouseboatsCore.kUnitMask, CloudedWorldTypes.kRowCwt, CloudedWorldTypes.kRowPick, CloudedWorldTypes.kRowNotEmpty,
+                CloudedWorldTypes.kRowCeSpawner, (uint)CloudedWorldTypes.kRowCostMax << 8 };
+            foreach (uint[] w in new uint[][] { fm, xm })
+            {
+                uint cover = 0; bool disjoint = true;
+                foreach (uint m in w) { disjoint &= m != 0 && (cover & m) == 0; cover |= m; }
+                Check(disjoint && cover == 0xFFFFFFFFu, "row word masks pairwise disjoint and cover 32 bits (docs/370 §55)");
+            }
+            Check(CloudedHouseboatsCore.UnitBits(CloudedHouseboatsCore.kMaxUnits) == CloudedHouseboatsCore.kUnitMask, "unit cap fills the unit field");
+        }
 
         // docs/370 §47 B3: EA's untagged venue count (Lot.UpdateCommercialMetaAutonomyType) on synthetic object sets, EA's tunables
         long[] thr = new long[CloudedCore.kTCount];

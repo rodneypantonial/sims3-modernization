@@ -96,7 +96,7 @@ namespace Ts3Fixes
 
         static bool CwtFutureOn(bool future) { return CloudedWorldTypes.FutureOn(future, CwtOn(), sCwtHooked); }
 
-        // the lever's bits of one marked lot's skip-list row (0 off a future world or with the lever off)
+        // the lever's bits of one marked lot's skip-list row ext word (docs/370 §55; 0 off a future world or with the lever off)
         static uint CwtRow(bool future, ulong id)
         {
             if (!CwtFutureOn(future)) return 0;
@@ -104,7 +104,7 @@ namespace Ts3Fixes
             if (!sCwtPick.TryGetValue(id, out rec)) rec = null;
             return CloudedWorldTypes.Row(sCwtCeLots.ContainsKey(id), sCwtPickHooked && rec != null, rec != null ? rec[0] : -1, rec != null && rec[1] != 0);
         }
-        static uint CwtRowOf(ulong id) { return CloudedNative.Expect(Lo(id), Hi(id), 3); }
+        static uint CwtRowOf(ulong id) { return CloudedNative.Expect(Lo(id), Hi(id), 5); }   // §55 ext word
         // the live scan's rule 12: a born residential lot stays cloudable only when its row carries the pick record
         static bool CwtLivePickServed(ulong id) { return sCwtPickHooked && CloudedWorldTypes.RowPick(CwtRowOf(id)); }
 

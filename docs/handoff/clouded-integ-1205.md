@@ -29,22 +29,21 @@ master. Stopped at the agent context limit after 5 of 15 merge steps.
    Helpers used (scratchpad, recreate if gone): a per-hunk resolver (ours/theirs/both/custom text), a repros.json union
    (ours order, theirs-only ids inserted before the `sweep-*` block), a builds.json dedupe by name, a ledger hunk resolver
    that renumbers clashing theirs ids and applies the map to theirs-side text.
-7. **Skip-list row flag layout (must fix before the native build).** Today's bits overlap:
-   - native/common: FOREIGN 1, VACANT 2, REFILL 4, WBDATA 8; `CL_NATIVE_ONLY` = FOREIGN|REFILL, every other bit stored as given
-     (lever 3 change, kept).
-   - lever 2 `CL_UNIT` 0x00FF0000 (unit number) and epA `CL_VTYPE` / `kFlagVenueMask` 0xFF0000 (stored venue type): same bits.
-   - lever 3c `CloudedWorldTypesCore.kRowCwt` 0x10, `kRowPick` 0x20, `kRowNotEmpty` 0x40, `kRowCeSpawner` 0x80, cost bits 8..31.
-   - reader-proxy / skip-nocreate: `CL_KEEPS` 16, `CL_PROXY` 32, proxy record bits 6..31 (kinds 64/128/256 + 7-bit window
-     start/end).
-   Needed: about 67 bits, one 32-bit word cannot hold them. Proposal: add a second row word `ext` (ClLot field, a 6th column in
-   the skip-list text file, an older 5-column file reads ext = 0, header `born-skip 2`, `Expect(lo, hi, 4)` returns it, a
-   `CloudedNative.MarkExt(lo, hi, ext)` export or a Mark overload). Flags word: 0-3 native, 4 KEEPS, 5 PROXY, 6-22 proxy
-   record, 24-31 venue type. Ext word: lever 3c as built (bits 4-31) with the houseboat unit in a new third field, or move
-   the unit to ext bits 0-3 with a cap of 15 units per world (IP needs 12; a unit past the cap stays loaded). Add the
-   non-overlap selftest in `native/ts3native/clouded-test.h` and a managed check (all masks pairwise disjoint).
-   Current code still sets `CL_UNIT` and `venueType << kFlagVenueShift` into the same bits: a port lot with a stored venue
-   type gets a wrong unit. Do not build or test before this is fixed.
-8. Reconcile: CloudedCore `kApiVersion` is 14 now, `tools/selftest/cloudedcensus/CloudedCensusTest.cs` still checks 12;
+7. **Skip-list row flag layout: done** (commit "♻️ clouded: second row word ext, one flag layout (docs/370 §55)", the commit
+   that changed this line: `git log -1 --format=%h -- docs/handoff/clouded-integ-1205.md`). Layout, docs/370 §55:
+   - flags word: 0-3 native (FOREIGN 1, VACANT 2, REFILL 4, WBDATA 8; `CL_NATIVE_ONLY` unchanged), 4 KEEPS, 5 PROXY, 6-22 proxy
+     record (reserved masks `CL_PROXY_KINDS` 6-8, `CL_PROXY_WSTART` 9-15, `CL_PROXY_WEND` 16-22), 23 spare, 24-31 venue type
+     (`CL_VTYPE` / `kFlagVenueMask` 0xFF000000, `kFlagVenueShift` 24).
+   - ext word (`ClLot.ext`, 6th column, header `born-skip 2`, `born-skip 1` / 5 columns read ext = 0): 0-3 houseboat unit
+     (`kMaxUnits` 15, a 16th port stays loaded), 4-31 lever 3c as built (`kRowCwt` 0x10, `kRowPick` 0x20, `kRowNotEmpty` 0x40,
+     `kRowCeSpawner` 0x80, cost 8-31).
+   - `CloudedNative.MarkExt(lo, hi, ext)`; `Expect(lo, hi, 5)` / `ListRow(lo, hi, 5)` return ext (selector 4 stays the defer
+     bits). `CloudedCore.kApiVersion` 15 (CloudedCensusTest checks 15).
+   - At the reader-proxy merge: its `kStartShift 10` / `kEndShift 17` -> 9 / 16 and `CL_PROXY_REC` (bits 6-31) -> bits 6-22,
+     `CL_KEEPS` / `CL_PROXY` already defined here (drop its own definitions).
+   Checks: native build.cmd rc 0 with selftest `clouded: PASS`; build-fixes rc 0; cloudedcensus, cloudedhouseboats,
+   cloudedworldtypes selftests pass.
+8. Reconcile: (`kApiVersion` 15 and its CloudedCensusTest check agree since step 7)
    docs/370 has two `## 47.` (lever 3c and EP-A holders) and more duplicates to come up to §54: renumber into one order and fix
    references (docs, code comments, queues, PLAN, index); docs/51 letter ids (`I-660-L2a/b`, `I-660-V01..V06`, `I-660-A03`
    and whatever epB/proxy add) to plain numbers; 13 `U+FFFD` characters in `mods/ts3fixes/src/*.cs` comments should be `§`;

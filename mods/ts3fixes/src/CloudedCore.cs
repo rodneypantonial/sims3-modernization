@@ -24,7 +24,8 @@ namespace Ts3Fixes
         // 12 (2026-12-05): Decide / AllReasons venuesLater (lever 1, §43): rule 14 lifted for tagged non-resort venues; Resort fact
         // 13 (2026-12-05): B3 stored venue type (kFlagVenueShift / CountedVenueType, docs/370 §47)
         // 14 (2026-12-05): B4 EpVenueTargets (docs/370 §47)
-        public const int kApiVersion = 14;
+        // 15 (2026-12-05): one skip-list row layout (docs/370 §55): venue type moved to flag bits 24-31, kFlag* reserved masks
+        public const int kApiVersion = 15;
 
         public const int kNo = 0, kYes = 1, kUnknown = -1;
 
@@ -149,10 +150,16 @@ namespace Ts3Fixes
         // mark flag bits (CloudedNative.Mark flags; 2 vacant, 4 refill are taken): 8 = EA's world-start step ran with world-builder
         // data (WorldBuilderData.HasData), so a page-in replays LoadWorldBuilderData on the lot
         public const uint kFlagWbData = 8;
-        // docs/370 §47 B3: bits 16-23 = the counted MetaAutonomyType of an untagged venue lot (0 = none), stored at the mark when
+        // docs/370 §47 B3: bits 24-31 = the counted MetaAutonomyType of an untagged venue lot (0 = none), stored at the mark when
         // CountedVenueType over EA's own counters equals EA's world-load result; the born load sets it in place of the 0-object count
-        public const int kFlagVenueShift = 16;
-        public const uint kFlagVenueMask = 0xFF0000;
+        public const int kFlagVenueShift = 24;
+        public const uint kFlagVenueMask = 0xFF000000u;
+        // docs/370 §55 row flags word, one layout with native clouded.cpp CL_*: 0-3 native (foreign 1, vacant 2, refill 4, wb 8),
+        // 4 keeps, 5 proxy, 6-22 reader-proxy record (reserved until that merge: kinds 6-8, window start 9-15, end 16-22),
+        // 23 spare, 24-31 venue type. The second row word (ext) holds the houseboat unit (CloudedHouseboatsCore) and lever 3c
+        // (CloudedWorldTypes kRow*).
+        public const uint kFlagForeign = 1, kFlagVacant = 2, kFlagRefill = 4, kFlagKeeps = 0x10, kFlagProxy = 0x20,
+            kFlagProxyKinds = 0x000001C0u, kFlagProxyWStart = 0x0000FE00u, kFlagProxyWEnd = 0x007F0000u, kFlagSpare = 0x00800000u;
         public static int StoredVenue(uint flags) { return (int)((flags & kFlagVenueMask) >> kFlagVenueShift); }
 
         // MetaAutonomyType ordinals EA's untagged count can give (Lot.MetaAutonomyType enum order, checked live before use)

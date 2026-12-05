@@ -30,7 +30,7 @@ static class CloudedWorldTypesTest
         Check(!CloudedWorldTypes.RowNotEmpty(CloudedWorldTypes.Row(false, true, 5, false)) && CloudedWorldTypes.RowPick(CloudedWorldTypes.Row(false, true, 0, false)), "empty lot recorded, cost 0 kept");
         Check(!CloudedWorldTypes.RowPick(CloudedWorldTypes.Row(false, true, CloudedWorldTypes.kRowCostMax + 1, true)) && !CloudedWorldTypes.RowPick(CloudedWorldTypes.Row(false, true, -1, true)), "cost out of range: no record");
         Check(!CloudedWorldTypes.RowPick(CloudedWorldTypes.Row(true, false, 10, true)) && !CloudedWorldTypes.RowPick(~0u) && !CloudedWorldTypes.RowPick(2u), "no record / no row / old row");
-        Check((CloudedWorldTypes.Row(false, true, CloudedWorldTypes.kRowCostMax, true) & 0x5u) == 0, "row never sets native-owned bits (foreign 1, refill 4)");
+        Check((CloudedWorldTypes.Row(true, true, CloudedWorldTypes.kRowCostMax, true) & 0xFu) == 0, "row never sets the houseboat unit bits (ext 0-3, docs/370 §55)");
         // dirty pass: spawner lots and rows without the lever's bits page in first; clean pass never
         Check(CloudedWorldTypes.PassPageIn(true, CloudedWorldTypes.Row(true, false, 0, false)), "dirty pages a spawner lot in");
         Check(!CloudedWorldTypes.PassPageIn(true, CloudedWorldTypes.Row(false, true, 10, true)), "dirty leaves a plain lever row born");

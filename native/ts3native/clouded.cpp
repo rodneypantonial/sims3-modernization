@@ -55,11 +55,19 @@ typedef void* ClP;
 #define CL_T5(f, s, a, b, c, d, e) ((DWORD(__fastcall*)(ClP, ClP, DWORD, DWORD, DWORD, DWORD, DWORD))(uintptr_t)(f))((ClP)(uintptr_t)(s), 0, (DWORD)(uintptr_t)(a), (DWORD)(uintptr_t)(b), (DWORD)(uintptr_t)(c), (DWORD)(uintptr_t)(d), (DWORD)(uintptr_t)(e))
 
 static const int CL_VERSION = 1, CL_MAX = 512, CL_KEEP = 5;
-static const DWORD CL_UNIT = 0x00FF0000;  // docs/370 §44: lever 2 unit number (port + houseboat lots marked and paged in whole by ts3fixes)
-static const DWORD CL_VTYPE = 0xFF0000;  // docs/370 §47 B3 stored venue type (managed reads it back)
+// Skip-list row layout: ONE table, docs/370 §55 (managed twin: CloudedCore kFlag* / kExt*). Two 32-bit words per row.
+// flags: 0 FOREIGN, 1 VACANT, 2 REFILL, 3 WBDATA (native), 4 KEEPS, 5 PROXY, 6-22 reader-proxy record (reserved until the
+//        reader-proxy merge: kinds 6-8, window start 9-15, window end 16-22), 23 spare, 24-31 stored venue type (§47 B3)
+// ext:   0-3 houseboat unit (§44, 1..15, a unit past 15 stays loaded), 4-7 lever 3c (Cwt 4, Pick 5, NotEmpty 6, CeSpawner 7),
+//        8-31 lever 3c pick cost (§47). Every ext bit is ts3fixes' own, stored as given.
+static const DWORD CL_KEEPS = 0x10, CL_PROXY = 0x20;  // §55 reserved for the reader-proxy merge (§46 keeps, §52 proxy)
+static const DWORD CL_PROXY_KINDS = 0x000001C0u, CL_PROXY_WSTART = 0x0000FE00u, CL_PROXY_WEND = 0x007F0000u;  // §55 reserved
+static const DWORD CL_SPARE = 0x00800000u, CL_VTYPE = 0xFF000000u;  // §55; CL_VTYPE: docs/370 §47 B3 stored venue type (managed reads it back)
+static const DWORD CL_EXT_UNIT = 0x0000000Fu, CL_EXT_CWT = 0x10, CL_EXT_PICK = 0x20, CL_EXT_NOTEMPTY = 0x40, CL_EXT_CESPAWNER = 0x80,
+                   CL_EXT_COST = 0xFFFFFF00u;  // §55 ext word: §44 unit, §47 lever 3c
 static const DWORD CL_FOREIGN = 1, CL_VACANT = 2, CL_REFILL = 4, CL_WBDATA = 8;  // row flags: objects of another source; vacant home; refill from the current file; the mark load ran EA's world-builder step with data (docs/370 §27: page-in replays it)
 static const DWORD CL_NATIVE_ONLY = CL_FOREIGN | CL_REFILL;  // set by native only; every other bit is ts3fixes' own row data, stored as given (docs/370 §47: descendant pick record, cause-effect spawner)
-struct ClLot { ClU64 id; DWORD count, census, worth, flags, defer; };  // defer: CL_DEF_* bits, this session only (never in a file)
+struct ClLot { ClU64 id; DWORD count, census, worth, flags, defer, ext; };  // ext: §55 second row word (6th column); defer: CL_DEF_* bits, this session only (never in a file)
 
 // ts3native_clouded (docs/370 §3): Atlas reads it with GetProcAddress; Abi 1. Counters are this block's own (no
 // ts3native_counters slot). RegisterPageSource / RegisterPolicy keep the caller's pointer for Abi 1 (no call site yet).
@@ -119,7 +127,7 @@ static void ClKey(const char* name, char* out, size_t cap) {
     }
     out[n] = 0;
 }
-// "<id hex> <objects> <census hex> <worth> [flags]" lines, '#' comments; returns rows read
+// "<id hex> <objects> <census hex> <worth> [flags] [ext]" lines (§55: a 5-column row reads ext = 0), '#' comments; returns rows read
 static int ClParseList(const char* p, size_t n, ClLot* out, int cap) {
     int k = 0;
     char line[160];
@@ -132,9 +140,9 @@ static int ClParseList(const char* p, size_t n, ClLot* out, int cap) {
         i++;
         line[j] = 0;
         ClU64 id = 0;
-        unsigned long c = 0, h = 0, w = 0, f = 0;
-        if (line[0] == '#' || sscanf_s(line, "%I64x %lu %lx %lu %lu", &id, &c, &h, &w, &f) < 1 || !id) continue;
-        out[k].id = id, out[k].count = c, out[k].census = h, out[k].worth = w, out[k].flags = f, out[k].defer = 0;
+        unsigned long c = 0, h = 0, w = 0, f = 0, x = 0;
+        if (line[0] == '#' || sscanf_s(line, "%I64x %lu %lx %lu %lu %lu", &id, &c, &h, &w, &f, &x) < 1 || !id) continue;
+        out[k].id = id, out[k].count = c, out[k].census = h, out[k].worth = w, out[k].flags = f, out[k].defer = 0, out[k].ext = x;
         k++;
     }
     return k;
@@ -150,7 +158,8 @@ static bool ClListHead(const char* p, size_t n, ClU64* size, ClU64* time) {
     size_t i = 0;
     for (; i < n && i + 1 < sizeof head && p[i] != '\n'; i++) head[i] = p[i];
     head[i] = 0;
-    return sscanf_s(head, "# clouded born-skip 1 size=%I64u time=%I64x", size, time) == 2;
+    int v = 0;  // §55: version 2 adds the ext column; version 1 rows read ext = 0
+    return sscanf_s(head, "# clouded born-skip %d size=%I64u time=%I64x", &v, size, time) == 3 && (v == 1 || v == 2);
 }
 // manifest: header line (path = rest of the line, UTF-8), one row per lot
 static int ClFormat(char* out, size_t cap, ClU64 guid, ClU64 ticks, ClU64 size, ClU64 time, const wchar_t* src, const ClLot* lots, int n) {
@@ -158,7 +167,7 @@ static int ClFormat(char* out, size_t cap, ClU64 guid, ClU64 ticks, ClU64 size, 
     if (!WideCharToMultiByte(CP_UTF8, 0, src, -1, path, sizeof path, NULL, NULL)) return -1;
     int k = _snprintf_s(out, cap, _TRUNCATE, "clouded-born 1 guid=%016I64x ticks=%016I64x size=%I64u time=%016I64x src=%s\n", guid, ticks, size, time, path);
     for (int i = 0; i < n && k > 0 && (size_t)k < cap; i++) {
-        const int m = _snprintf_s(out + k, cap - k, _TRUNCATE, "%016I64x %lu %08lx %lu %lu\n", lots[i].id, lots[i].count, lots[i].census, lots[i].worth, lots[i].flags);
+        const int m = _snprintf_s(out + k, cap - k, _TRUNCATE, "%016I64x %lu %08lx %lu %lu %lu\n", lots[i].id, lots[i].count, lots[i].census, lots[i].worth, lots[i].flags, lots[i].ext);
         k = m < 0 ? -1 : k + m;
     }
     return k > 0 && (size_t)k < cap ? k : -1;
@@ -891,7 +900,7 @@ static int ClMarkImpl(int op, ClU64 id, DWORD count, DWORD census, DWORD worth, 
     if (op == 1) {
         if (g_clMarkN >= CL_MAX) return -2;
         g_clMark[g_clMarkN].id = id, g_clMark[g_clMarkN].count = count, g_clMark[g_clMarkN].census = census;
-        g_clMark[g_clMarkN].worth = worth, g_clMark[g_clMarkN].flags = flags & ~CL_NATIVE_ONLY;
+        g_clMark[g_clMarkN].worth = worth, g_clMark[g_clMarkN].flags = flags & ~CL_NATIVE_ONLY, g_clMark[g_clMarkN].ext = 0;
         return ++g_clMarkN;
     }
     wchar_t f[MAX_PATH];
@@ -899,15 +908,22 @@ static int ClMarkImpl(int op, ClU64 id, DWORD count, DWORD census, DWORD worth, 
     if (!ClListPath(g_clMarkFor, f)) return -3;
     if (!ClStat(g_clMarkFor, &size, &time)) return -5;
     static char buf[CL_MAX * 64 + 128];
-    int k = _snprintf_s(buf, sizeof buf, _TRUNCATE, "# clouded born-skip 1 size=%I64u time=%016I64x\n# lot id, vanilla objects, class census, lot worth, flags (2 = vacant home)\n", size, time);
+    int k = _snprintf_s(buf, sizeof buf, _TRUNCATE, "# clouded born-skip 2 size=%I64u time=%016I64x\n# lot id, vanilla objects, class census, lot worth, flags (2 = vacant home), ext (docs/370 §55)\n", size, time);
     for (int i = 0; i < g_clMarkN && k > 0; i++) {
-        const int m = _snprintf_s(buf + k, sizeof buf - k, _TRUNCATE, "%016I64x %lu %08lx %lu %lu\n", g_clMark[i].id, g_clMark[i].count, g_clMark[i].census, g_clMark[i].worth, g_clMark[i].flags);
+        const int m = _snprintf_s(buf + k, sizeof buf - k, _TRUNCATE, "%016I64x %lu %08lx %lu %lu %lu\n", g_clMark[i].id, g_clMark[i].count, g_clMark[i].census, g_clMark[i].worth, g_clMark[i].flags, g_clMark[i].ext);
         k = m < 0 ? -1 : k + m;
     }
     const bool ok = k > 0 && ClWriteAll(f, buf, (DWORD)k);
     g_clSkipFor[0] = 0;  // read again at the next load
     Log("clouded: born mark-%s lots=%d %S", ok ? "written" : "fail", g_clMarkN, ClRel(f));
     return ok ? g_clMarkN : -4;
+}
+
+// §55: the ext word of a row added this mark (op 1 first); every ext bit is ts3fixes' own, stored as given
+static int ClMarkExtImpl(ClU64 id, DWORD ext) {
+    if (!g_clMarkFor[0]) return -1;
+    const int k = ClFind(g_clMark, g_clMarkN, id);
+    return k < 0 ? -2 : (g_clMark[k].ext = ext, k + 1);
 }
 
 // ---- internal calls: Ts3Fixes.CloudedNative (u64 as low, high) ----
@@ -929,6 +945,7 @@ static ClU64 __cdecl ClIcId(int i) { return i >= 0 && i < g_clSetN ? g_clSet[i].
 static DWORD __cdecl ClIcExpect(DWORD lo, DWORD hi, int what) {
     const int k = ClFind(g_clSet, g_clSetN, ClU(lo, hi));
     if (what == 4) return (k < 0 ? 0 : g_clSet[k].defer) | (g_clDefer ? 0x80000000u : 0);  // §41.7: deferred creators; top bit = gates on
+    if (what == 5) return k < 0 ? 0 : g_clSet[k].ext;  // §55 ext word (4 is the defer bits)
     return k < 0 ? 0 : what == 3 ? g_clSet[k].flags : what == 2 ? g_clSet[k].worth : what ? g_clSet[k].census : g_clSet[k].count;
 }
 // the world file's skip-list row of a lot (round-trip check: content equals the vanilla first-visit load); ~0 = no row
@@ -938,7 +955,7 @@ static DWORD ClListRowImpl(ClU64 id, int what) {
     wchar_t keep[MAX_PATH];
     wcscpy_s(keep, src), ClReadList(keep);
     const int k = ClFind(g_clSkip, g_clSkipN, id);
-    return k < 0 ? ~0u : what == 3 ? g_clSkip[k].flags : what == 2 ? g_clSkip[k].worth : what ? g_clSkip[k].census : g_clSkip[k].count;
+    return k < 0 ? ~0u : what == 5 ? g_clSkip[k].ext : what == 3 ? g_clSkip[k].flags : what == 2 ? g_clSkip[k].worth : what ? g_clSkip[k].census : g_clSkip[k].count;
 }
 static DWORD __cdecl ClIcListRow(DWORD lo, DWORD hi, int what) {
     DWORD r = ~0u;
@@ -951,6 +968,7 @@ static DWORD __cdecl ClIcListRow(DWORD lo, DWORD hi, int what) {
 static int __cdecl ClIcPageIn(DWORD lo, DWORD hi) { CL_GUARDED(ClPageInImpl(ClU(lo, hi))) }
 static int __cdecl ClIcDone(DWORD lo, DWORD hi, int rc, int ok) { CL_GUARDED(ClDoneImpl(ClU(lo, hi), rc, ok)) }
 static int __cdecl ClIcMark(int op, DWORD lo, DWORD hi, DWORD count, DWORD census, DWORD worth, DWORD flags) { CL_GUARDED(ClMarkImpl(op, ClU(lo, hi), count, census, worth, flags)) }
+static int __cdecl ClIcMarkExt(DWORD lo, DWORD hi, DWORD ext) { CL_GUARDED(ClMarkExtImpl(ClU(lo, hi), ext)) }
 static void __cdecl ClIcClock(DWORD gLo, DWORD gHi, DWORD tLo, DWORD tHi) { g_clGuid = ClU(gLo, gHi), g_clTicks = ClU(tLo, tHi); }
 static int __cdecl ClIcOpen(const void* world, DWORD gLo, DWORD gHi, DWORD tLo, DWORD tHi) {
     ClStr(world, g_clWorld, sizeof g_clWorld);
@@ -977,7 +995,7 @@ static void ClRegisterIcs() {
         {"Ts3Fixes.CloudedNative::Mark", (const void*)ClIcMark},       {"Ts3Fixes.CloudedNative::Clock", (const void*)ClIcClock},
         {"Ts3Fixes.CloudedNative::Open", (const void*)ClIcOpen},       {"Ts3Fixes.CloudedNative::Quit", (const void*)ClIcQuit},
         {"Ts3Fixes.CloudedNative::LotCount", (const void*)ClIcLotCount}, {"Ts3Fixes.CloudedNative::Log", (const void*)ClIcLog},
-        {"Ts3Fixes.CloudedNative::ListRow", (const void*)ClIcListRow},
+        {"Ts3Fixes.CloudedNative::ListRow", (const void*)ClIcListRow}, {"Ts3Fixes.CloudedNative::MarkExt", (const void*)ClIcMarkExt},
     };
     for (const auto& ic : kIcs) g_asAddIc(ic.name, ic.fn);
     g_clIcOk = true;

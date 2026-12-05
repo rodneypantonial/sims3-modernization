@@ -5,11 +5,12 @@ namespace Ts3Fixes
     // tools/selftest/cloudedhouseboats.
     public static class CloudedHouseboatsCore
     {
-        // the unit number rides in the skip-list / manifest row flags (bits 16-23; native keeps them, clouded.cpp CL_UNIT)
-        public const uint kUnitMask = 0x00FF0000u;
-        public const int kUnitShift = 16, kMaxUnits = 255;
+        // the unit number rides in the skip-list / manifest row ext word, bits 0-3 (docs/370 §55; native stores ext as given,
+        // clouded.cpp CL_EXT_UNIT): at most 15 units per world (Isla Paradiso needs 12), a port past the cap stays loaded (kUnitsFull)
+        public const uint kUnitMask = 0x0000000Fu;
+        public const int kUnitShift = 0, kMaxUnits = 15;
         public static uint UnitBits(int unit) { return unit < 1 || unit > kMaxUnits ? 0u : (uint)unit << kUnitShift; }
-        public static int UnitOf(uint flags) { return flags == ~0u ? 0 : (int)((flags & kUnitMask) >> kUnitShift); }   // ~0 = no row
+        public static int UnitOf(uint ext) { return ext == ~0u ? 0 : (int)((ext & kUnitMask) >> kUnitShift); }   // ~0 = no row
 
         // why a port lot is no unit candidate (0 = candidate). Household first: a houseboat of the household, of unknown scope, or
         // driven by a player Sim never clouds; while the household owns or stands on any houseboat every port stays loaded (its port

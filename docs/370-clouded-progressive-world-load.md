@@ -1725,7 +1725,7 @@ Rodney: "the goal is to be able to cloud lots as necessary". Branch `gaps/lever2
 - **Mark:** before the loop, candidate units are numbered (1-255) by `CloudedHouseboatsCore.Candidate` (household rules first); the
   units' hull and gangway ids are skipped by `CldFacts`' pin pass (mark only), the houseboat lot's `houseboat` rule is lifted
   (`HbMember`), NPC homes go to `HbDesim`. Members are deferred and marked after the loop only when every member passed every other
-  rule and filter (`Whole`), each row with the unit number in flag bits 16-23. Lines: `cloudedhouseboats: candidates units=`,
+  rule and filter (`Whole`), each row with the unit number in the row ext word, bits 0-3 (§55; was flag bits 16-23). Lines: `cloudedhouseboats: candidates units=`,
   `port lot=... stays loaded: <why>`, `unit=N not whole`, `marked unit=N lot=`, `mark units whole=`.
 - **Native** (`clouded.cpp`): the mark keeps `CL_UNIT` (0x00FF0000) beside vacant and world-builder bits; skip list and manifest
   carry it unchanged (rows already write flags). Selftest +1 assert.
@@ -1894,10 +1894,10 @@ Selftest `tools/selftest/cloudedcensus` +5 checks, mutations 9/9 (3 new; the sta
 ### 47.1 Built: B3 stored venue type, B2 tomb replay + guards, I-660-A03 log (2026-12-05, built, not run)
 
 Branch `gaps/holders-epA-1205` (lever 1 `gaps/lever1-venues-1205` merged first). Builds `ts3fixes.clouded-epA-1205`
-(`--on kCloudedBorn,kCloudedVacant,kCloudedVenues`) and `native.clouded-epA-1205` (needed: the mark mask keeps bits 16-23).
+(`--on kCloudedBorn,kCloudedVacant,kCloudedVenues`) and `native.clouded-epA-1205` (needed: the mark mask keeps the venue bits, flag bits 24-31 since §55).
 - **B3** (`CloudedVenueType.cs`, CloudedCore api 13): with venues on, the mark counts an untagged lot with EA's own counters
   (`Lot.CountObjects<...>`, `GetSwimmingPoolCount`) and EA's `kNum*` tunables (reflection), runs `CloudedCore.CountedVenueType`
-  (EA's first-match rule, own code) and stores the type in row flag bits 16-23 only when it equals EA's world-load answer
+  (EA's first-match rule, own code) and stores the type in row flag bits 24-31 (§55; was 16-23) only when it equals EA's world-load answer
   (`lot.GetMetaAutonomyType`, line `venue-type mark ... equal=`); else the §43.4 pin stays. Born load: a hook on
   `Lot.UpdateCommercialMetaAutonomyType` sets the stored type on a born untagged lot (then EA's own switch adds the public meta
   object; `OnLotUpdateType` when it changed), line `venue-type set from list N lots`. Page-in: EA's count with the hook bypassed,
@@ -1944,3 +1944,40 @@ venues lever, Sunset Valley 22, China 16, Egypt 10, France 26, Isla Paradiso 49,
 Plains 25, Starlight Shores 16, Moonlight Falls 30, Sims University 16, Oasis Landing / future / test world 0. Untagged lots
 still read "no" with venues on (13 lots: other pins hold them), so B3 adds no offline count; it lifts them live only when
 the mark's equality holds.
+
+## 55. Skip-list row layout: flags word + ext word (2026-12-05, static, built, not run)
+
+One layout for every clouded skip-list / manifest row bit (native `clouded.cpp` `CL_*` comment block, managed `CloudedCore`
+`kFlag*`, `CloudedHouseboatsCore.kUnitMask`, `CloudedWorldTypes.kRow*`). Before this, lever 2's unit (`CL_UNIT`, bits 16-23) and
+the §47 B3 stored venue type (`CL_VTYPE`, bits 16-23) used the same bits (a port lot with a stored venue type read a wrong unit),
+and lever 3c (bits 4-31) overlapped the reader-proxy record (bits 4-31). About 67 bits do not fit one word, so a row has two.
+
+| Word | Bits | Mask | Owner | Meaning |
+|---|---|---|---|---|
+| flags | 0 | `0x1` | native | FOREIGN: objects of another source on the born lot |
+| flags | 1 | `0x2` | ts3fixes | VACANT: vacant home |
+| flags | 2 | `0x4` | native | REFILL: refill from the current world file |
+| flags | 3 | `0x8` | ts3fixes | WBDATA: EA's world-builder step ran with data (§27) |
+| flags | 4 | `0x10` | ts3fixes | KEEPS: born with kept objects (reserved until the reader-proxy / skip-nocreate merge) |
+| flags | 5 | `0x20` | ts3fixes | PROXY: reader proxy (reserved until the reader-proxy merge) |
+| flags | 6-8 | `0x1C0` | ts3fixes | proxy kinds (rabbit hole 64, role giver 128, vehicle 256; reserved) |
+| flags | 9-15 | `0xFE00` | ts3fixes | proxy role window start, quarter hours (reserved) |
+| flags | 16-22 | `0x7F0000` | ts3fixes | proxy role window end, quarter hours (reserved) |
+| flags | 23 | `0x800000` | - | spare |
+| flags | 24-31 | `0xFF000000` | ts3fixes | §47 B3 stored venue type (MetaAutonomyType ordinal, 0 = none) |
+| ext | 0-3 | `0xF` | ts3fixes | §44 houseboat unit 1..15 (0 = no unit); a 16th port unit stays loaded (`kUnitsFull`); Isla Paradiso needs 12 |
+| ext | 4 | `0x10` | ts3fixes | §47 lever 3c `kRowCwt`: row written with the lever |
+| ext | 5 | `0x20` | ts3fixes | `kRowPick`: descendant pick record present |
+| ext | 6 | `0x40` | ts3fixes | `kRowNotEmpty`: !World.LotIsEmpty at the mark |
+| ext | 7 | `0x80` | ts3fixes | `kRowCeSpawner`: lot holds a cause-effect spawner |
+| ext | 8-31 | `0xFFFFFF00` | ts3fixes | pick cost (`kRowCostMax` 0xFFFFFF) |
+
+- Native strips only FOREIGN and REFILL at the mark (`CL_NATIVE_ONLY`); every other flag bit and every ext bit is stored as given.
+- File: the ext word is a 6th column. Header `# clouded born-skip 2`; `born-skip 1` files still read, a 5-column row reads ext = 0.
+  The manifest (`clouded-born 1`) carries the same 6th column; an older 5-column manifest reads ext = 0.
+- Calls: `CloudedNative.MarkExt(lo, hi, ext)` sets the ext word of a row `Mark(1, ...)` added this mark; `Expect(lo, hi, 5)` and
+  `ListRow(lo, hi, 5)` return it (`Expect` selector 4 stays the §41.7 defer bits). `CloudedCore.kApiVersion` 15.
+- Reader-proxy merge: its `kStartShift 10` / `kEndShift 17` become 9 / 16 and `CL_PROXY_REC` becomes `CL_PROXY_KINDS |
+  CL_PROXY_WSTART | CL_PROXY_WEND` (bits 6-22), so the venue type keeps bits 24-31.
+- Self-checks: `native/ts3native/clouded-test.h` (masks per word pairwise disjoint and covering 32 bits, 5- and 6-column reads,
+  header 1 and 2, `MarkExt`), `tools/selftest/cloudedcensus` (managed masks pairwise disjoint), `cloudedhouseboats` (unit cap 15).

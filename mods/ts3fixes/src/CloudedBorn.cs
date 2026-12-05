@@ -20,16 +20,17 @@ namespace Ts3Fixes
         [MethodImpl(MethodImplOptions.InternalCall)] public static extern int Version();
         [MethodImpl(MethodImplOptions.InternalCall)] public static extern int Count();
         [MethodImpl(MethodImplOptions.InternalCall)] public static extern ulong Id(int i);
-        [MethodImpl(MethodImplOptions.InternalCall)] public static extern uint Expect(uint lo, uint hi, int what);
+        [MethodImpl(MethodImplOptions.InternalCall)] public static extern uint Expect(uint lo, uint hi, int what);   // 0 count, 1 census, 2 worth, 3 flags, 4 defer bits, 5 ext (docs/370 §55)
         [MethodImpl(MethodImplOptions.InternalCall)] public static extern int PageIn(uint lo, uint hi);
         [MethodImpl(MethodImplOptions.InternalCall)] public static extern int Done(uint lo, uint hi, int rc, int censusOk);
         [MethodImpl(MethodImplOptions.InternalCall)] public static extern int Mark(int op, uint lo, uint hi, uint count, uint census, uint worth, uint flags);
+        [MethodImpl(MethodImplOptions.InternalCall)] public static extern int MarkExt(uint lo, uint hi, uint ext);   // docs/370 §55: ext word of a row Mark(1) added
         [MethodImpl(MethodImplOptions.InternalCall)] public static extern void Clock(uint gLo, uint gHi, uint tLo, uint tHi);
         [MethodImpl(MethodImplOptions.InternalCall)] public static extern int Open(string world, uint gLo, uint gHi, uint tLo, uint tHi);
         [MethodImpl(MethodImplOptions.InternalCall)] public static extern int Quit();
         [MethodImpl(MethodImplOptions.InternalCall)] public static extern int LotCount(uint lo, uint hi);
         [MethodImpl(MethodImplOptions.InternalCall)] public static extern void Log(string line);
-        [MethodImpl(MethodImplOptions.InternalCall)] public static extern uint ListRow(uint lo, uint hi, int what);   // skip-list row (0 count, 1 census, 2 worth, 3 flags); ~0 = none
+        [MethodImpl(MethodImplOptions.InternalCall)] public static extern uint ListRow(uint lo, uint hi, int what);   // skip-list row (0 count, 1 census, 2 worth, 3 flags, 5 ext, docs/370 §55); ~0 = none
     }
 
     // cloudedborn (docs/370 P2 managed half; tuning kCloudedBorn, vacant homes later only with kCloudedVacant; both off).
@@ -204,10 +205,12 @@ namespace Ts3Fixes
                     if (CloudedCore.WorldContentOnly(count, CbEnsureObjects(lot).Count, CbPonds(lot).Count)) { ensureOnly++; continue; }
                     // recorded without the random fruit (docs/370 §16): the check compares what every vanilla load gives
                     CbLotState st = CbState(lot, lot.LotId);
-                    uint rowFlags = (vacant ? 2u : 0u) | wbFlag | CwtRow(future, lot.LotId) | ((uint)venueType << CloudedCore.kFlagVenueShift);
-                    if (hbUnit > 0) { HbDefer(hbUnit, lot, st, rowFlags); continue; }   // marked after the loop, only whole units
+                    uint rowFlags = (vacant ? 2u : 0u) | wbFlag | ((uint)venueType << CloudedCore.kFlagVenueShift);
+                    uint rowExt = CwtRow(future, lot.LotId);   // docs/370 §55: lever 3c bits ride in the ext word
+                    if (hbUnit > 0) { HbDefer(hbUnit, lot, st, rowFlags, rowExt); continue; }   // marked after the loop, only whole units
                     if (CloudedNative.Mark(1, Lo(lot.LotId), Hi(lot.LotId), (uint)st.Count, st.Census, st.Worth, rowFlags) > 0)
                     {
+                        if (rowExt != 0) CloudedNative.MarkExt(Lo(lot.LotId), Hi(lot.LotId), rowExt);
                         added++;
                         sCbMarkClasses[lot.LotId] = st.Classes; sCbMarkLv[lot.LotId] = st.Lv;
                         if (added <= kCbRefusedLines) CbDiag("cloudedborn: marked lot=0x" + lot.LotId.ToString("X16") + " objects=" + st.Count + " random=" + st.Rand + " classes " + CloudedCore.ClassList(st.Classes));
@@ -675,7 +678,7 @@ namespace Ts3Fixes
                 if (ep != sCbEpoch) break;
                 // docs/370 §44: port units page in with the vacant homes (the move dialog's port pick lists loaded gangways only)
                 uint fl = CloudedNative.Expect(Lo(id), Hi(id), 3);
-                if (vacantOnly && (fl & 2) == 0 && CloudedHouseboatsCore.UnitOf(fl) == 0) continue;
+                if (vacantOnly && (fl & 2) == 0 && CloudedHouseboatsCore.UnitOf(CloudedNative.Expect(Lo(id), Hi(id), 5)) == 0) continue;
                 Lot lot = LotManager.GetLot(id);
                 if (structural != null && lot != null && !structural(lot)) continue;
                 if (CbBackedOff(id) || CbIndex(id) < 0) continue;

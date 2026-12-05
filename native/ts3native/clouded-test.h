@@ -6,7 +6,24 @@ static void TestClouded() {
     ClLot l[4];
     const char* txt = "# x\n00000000004f3a21 214 0a0b0c0d 5120\r\nzz\n0000000000000007 3 0 0 2\n\n";
     assert(ClParseList(txt, strlen(txt), l, 4) == 2 && l[0].id == 0x4F3A21 && l[0].count == 214 && l[0].census == 0x0A0B0C0D && l[0].worth == 5120);
-    assert(l[1].id == 7 && l[1].count == 3 && l[1].flags == CL_VACANT);
+    assert(l[1].id == 7 && l[1].count == 3 && l[1].flags == CL_VACANT && l[0].ext == 0 && l[1].ext == 0);  // §55: 5 columns read ext = 0
+    {  // docs/370 §55 row layout: the masks of each word are pairwise disjoint and cover the word; a 6th column is the ext word
+        const DWORD fm[] = {CL_FOREIGN, CL_VACANT, CL_REFILL, CL_WBDATA, CL_KEEPS, CL_PROXY, CL_PROXY_KINDS, CL_PROXY_WSTART, CL_PROXY_WEND, CL_SPARE, CL_VTYPE};
+        const DWORD xm[] = {CL_EXT_UNIT, CL_EXT_CWT, CL_EXT_PICK, CL_EXT_NOTEMPTY, CL_EXT_CESPAWNER, CL_EXT_COST};
+        DWORD fa = 0, xa = 0;
+        for (DWORD m : fm) assert(m && !(fa & m)), fa |= m;
+        for (DWORD m : xm) assert(m && !(xa & m)), xa |= m;
+        assert(fa == 0xFFFFFFFFu && xa == 0xFFFFFFFFu);
+        ClLot x[1];
+        const char* six = "0000000000000009 4 0 0 3221225474 4294967103\n";  // venue 0xC0 + vacant; cost max, pick, cwt, unit 15
+        assert(ClParseList(six, strlen(six), x, 1) == 1 && x[0].flags == (0xC0000000u | CL_VACANT) && x[0].ext == 0xFFFFFF3Fu);
+        static char b6[256];
+        static ClLot r6[1];
+        ClU64 g6, t6, s6, m6;
+        wchar_t w6[MAX_PATH];
+        const int n6 = ClFormat(b6, sizeof b6, 1, 2, 3, 4, L"-", x, 1);
+        assert(n6 > 0 && ClParse(b6, (size_t)n6, &g6, &t6, &s6, &m6, w6, r6, 1) == 1 && r6[0].ext == 0xFFFFFF3Fu && r6[0].flags == x[0].flags);
+    }
     // §41.7 born gate: a born id not being paged in skips; the paged-in id, an unknown id and id 0 run the creator
     assert(ClDeferPure(7, l, 2, 0) == 1 && ClDeferPure(7, l, 2, 7) == 0 && ClDeferPure(8, l, 2, 0) == 0 && ClDeferPure(0, l, 2, 0) == 0);
     assert(ClParseList(txt, strlen(txt), l, 1) == 1);  // capped
@@ -24,6 +41,8 @@ static void TestClouded() {
     const char* hd = "# clouded born-skip 1 size=80331776 time=01db3f00aabbccdd\n0000000000000007 3\n";
     assert(ClListHead(hd, strlen(hd), &ls, &lt) && ls == 80331776ull && lt == 0x01DB3F00AABBCCDDull);
     assert(!ClListHead("# atlas born-skip 2 size=1 time=2\n", 34, &ls, &lt));  // Atlas's own lists are not ours
+    const char* hd2 = "# clouded born-skip 2 size=5 time=6\n";  // §55 version 2 (ext column); an unknown version is refused
+    assert(ClListHead(hd2, strlen(hd2), &ls, &lt) && ls == 5 && lt == 6 && !ClListHead("# clouded born-skip 3 size=5 time=6\n", 36, &ls, &lt));
     char key[128];
     ClKey("C:\\Game\\Worlds\\Sunset Valley.world", key, sizeof key);
     assert(!strcmp(key, "Sunset_Valley.world"));
@@ -49,6 +68,8 @@ static void TestClouded() {
         const int n0 = g_clMarkN; wchar_t f0[MAX_PATH]; wcscpy_s(f0, g_clMarkFor), wcscpy_s(g_clMarkFor, L"C:\\G\\x.world");
         assert(ClMarkImpl(1, 0x78, 3, 0, 0, CL_FOREIGN | CL_VACANT | CL_REFILL | CL_WBDATA) == n0 + 1 && g_clMark[n0].flags == (CL_VACANT | CL_WBDATA));
         assert(ClMarkImpl(1, 0x79, 3, 0, 0, 0xABCD0070u | CL_FOREIGN | CL_REFILL) == n0 + 2 && g_clMark[n0 + 1].flags == 0xABCD0070u);  // ts3fixes row bits kept as given
+        assert(ClMarkExtImpl(0x79, 0xFFFFFF3Fu) == n0 + 2 && g_clMark[n0 + 1].ext == 0xFFFFFF3Fu && g_clMark[n0].ext == 0);  // §55 ext as given
+        assert(ClMarkExtImpl(0x7A, 1) == -2);  // no row: refused
         g_clMarkN = n0, wcscpy_s(g_clMarkFor, f0);
     }
     {  // docs/370 §19 manifest rows: every lot still born is written (rerun11 dropped two pond lots, count 1, not yet foreign);

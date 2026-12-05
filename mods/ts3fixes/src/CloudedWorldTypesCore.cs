@@ -54,7 +54,8 @@ namespace Ts3Fixes
             return futureOn && timeStatue ? kPinTimeStatue : null;
         }
 
-        // Skip-list row bits ts3fixes owns (native keeps every flag bit but foreign 1 / refill 4, docs/370 §47). A future-world
+        // Skip-list row ext word bits 4-31 (docs/370 §55; ts3fixes owns every ext bit, native stores it as given; bits 0-3 are
+        // the houseboat unit, CloudedHouseboatsCore.kUnitMask). Lever 3c, docs/370 §47. A future-world
         // row written with the lever carries kRowCwt; kRowPick = the descendant pick record (cost in bits 8..31, kRowNotEmpty =
         // !World.LotIsEmpty at the mark); kRowCeSpawner = the lot holds a cause-effect spawner. The record outlives the mark
         // session (the born load is a later game): the pick serves it from the row, not from memory.
