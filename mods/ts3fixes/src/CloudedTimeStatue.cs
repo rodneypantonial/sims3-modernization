@@ -323,7 +323,7 @@ namespace Ts3Fixes
                     lines += " [type=" + type + " lot=0x" + (ts.LotCurrent == null ? 0UL : ts.LotCurrent.LotId).ToString("X16") + " shown=" + ts.GetRepresentedSimId()
                         + " want=" + want + " sculpture=" + (s != null ? 1 : 0) + " proxies=" + CtsProxies(s) + "]";
             }
-            return "cloudedtimestatue: " + (op == "state" ? "state" : "verify") + " statues " + statues + " equal " + equal + " differs " + differs + " held " + held
+            return (op == "state" ? "cloudedtimestatue: state statues " : "cloudedtimestatue: verify statues ") + statues + " equal " + equal + " differs " + differs + " held " + held
                 + " served " + sCtsServed + " replayed " + sCtsReplayed + " passes " + sCtsPasses + " paged " + sCtsPaged + " refused " + sCtsRefused + lines;
         }
     }
