@@ -40,6 +40,11 @@ in); Atlas bugfix/* (Atlas parked for cloud).
   kClouded* except RecordSkip / KeepObjects (41, lane switches included). Shipped tuning stays all off.
 - `ts3agent.package.clouded-integ-1205c`: sha256 2f926eea2c9e (switch names list changed)
 - `ini.clouded-integ-1205c`: shipped `ts3native.ini` (unchanged from c1205b), sha256 41009dd1ac44
+- `ts3fixes.clouded-integ-1205c2` (2026-12-05 21:30 PHT, queue repinned to it): c1205c + npchome-hhborn (6b53d70d2),
+  born-repro-1205 (9a2876c63, repros.json clouded-born-sv/-bp/-ip) and npchome-roundtrip-1205 (4341c26ae, census skips
+  PlumbBob, cars/bikes + extra Spirits ruled away) cherry-picked; sha256 9191a81603fe, tuning 8a6c81e00d6a
+  (`--tag clouded-integ-1205c2`, same 41 switches). native/ini/ts3agent unchanged, so the 0.36.312-c1205c read-back stays.
+  preflight.ts now memoizes verdicts per pinned build (this queue's preflight took >5 min, now ~1 min).
 
 ## Queue `tools/harness/queues/clouded-integ-1205c.json` (25 jobs, dry-run clean)
 Smoke `sv-smoke-c1205c` (stopQueueOnFail), lane A 2, lane C 2, lane D 3, lane B 2, lane E 1, B3 units 2, npchome 2, generic-cloud
