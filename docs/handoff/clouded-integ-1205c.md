@@ -1,0 +1,52 @@
+# Handoff: clouded integ set c1205c (2026-12-05)
+
+Branch `gaps/clouded-integ-1205c` (worktree `.claude/worktrees/clouded-integ-1205c`), from `gaps/clouded-integ-1205b` ad537aaa3
+(menu-settle a517a0883, vacant-row 8edf71123 and the b3 repin are in). Not on master (harness changes go to master only between
+game runs). NOT RUN, queue not armed.
+
+## Merged
+- master 04d92d663 (registry block 6000-6999, `kCounterSlots` 7000)
+- gaps/lane-a-lastlots-1205 19fab4ff9: time portals, `kCloudedTimePortal` (docs/370 §77)
+- gaps/lane-b-recloud-1205 a449180ce: rc1k 0/1-based seed fix, houseboat picker (§78)
+- gaps/lane-b3-houseboat-1205 da71e76e7: `kCloudedRecloudUnits`, counters 6000-6002 (§78.2). `CloudedRecloud.cs` merged without a
+  conflict against lane B's picker; lane E's wish cancel sits after B3's hull check (`RcHullsOut` fails first, then `HpCancelWishes`).
+- gaps/lane-c-rabbitholes-1205 aa4406ed2: `kCloudedRhAway` (§79)
+- gaps/lane-d-alarms-1205 d3c8b4c69: `kCloudedAlarmPark` + generic-cloud GC-1..3 `kCloudedGenericClass` (docs/376 §11.6, §11.7)
+- gaps/lane-e-household-1205 e75068114: `kCloudedHouseholdPlan`, native op 0x20000 memory gate (docs/376 §11.8)
+- bugfix/clouded-npchome-row-1205 91ed656a7 (§80)
+- feature/clouded-sweep-rewind-1205 45595e2e2 (contains 8200f91d9, feature/clouded-sweep-1205, feature/rewind-player-baseline-1205; §81)
+- feature/venue-from-logs-1205 e874bb1ff (§43.7)
+- bugfix/worktree-heal-1205 7d062020a
+- feature/venue-hangout-1205: not on dev (nothing to merge).
+
+Not included: bugfix/rewind-smoke-flake-1205 / rewind-smoke-views-1205 (their fixes are already in via master: 5af29ac67,
+d713223a5, 6926a2b45); bugfix/counter-slot-audit-1205 (master-side slot fixes: FglInBound 1496-1505 and unseenoutfitdefer kOd
+1981 -> 2570; belongs to a master merge, and Rodney's rule renumbers the clouded side here); bugfix/repro-speed-locked-1205 (already
+in); Atlas bugfix/* (Atlas parked for cloud).
+
+## Renumbering
+- docs/370: lanes A, B, C, npchome and the sweep all wrote §77: A §77, B/B3 §78, C §79, npchome §80, sweep §81 (refs fixed in code
+  comments, queues, repros, ledger, PLAN, index, handoffs; sweep code said "docs/370 sec. 77.2" -> 81.2).
+- docs/376: GC-2/3 §11.6, GC-9 §11.7 (was a second §11.6), lane E §11.8 (was §11.6). docs/51: I-670-12 moved under §670; sections
+  668-677 unique.
+- Counters: cloudedborn 1952-1961 overlapped the unpause-watchdog-1202 reservation 1952-1965 -> 6003-6012 (`registry.ts reserve
+  fixes 10`, fixes-6003). `registry.ts check` still lists 4 master-side problems (AgeUpSwap 2006-2007 without a row, the PR #669
+  reservation 1943-1951 over its own rows, the stale clouded-saveload-1204 reservation 1988-1991 over kOd 1981-1999; none in the
+  clouded source of this line).
+
+## Builds (`*.clouded-integ-1205c`, registered, `builds.ts check` OK)
+- `native.clouded-integ-1205c`: ts3native 0.36.312-c1205c, sha256 12b2aa613803 (`build.cmd out-c1205c`, selftest ok)
+- `ts3fixes.clouded-integ-1205c`: sha256 0850e297fb3f, tuning 50ac05e3050b; `build-fixes.ts --name ts3fixes-c1205c --on` every
+  kClouded* except RecordSkip / KeepObjects (41, lane switches included). Shipped tuning stays all off.
+- `ts3agent.package.clouded-integ-1205c`: sha256 2f926eea2c9e (switch names list changed)
+- `ini.clouded-integ-1205c`: shipped `ts3native.ini` (unchanged from c1205b), sha256 41009dd1ac44
+
+## Queue `tools/harness/queues/clouded-integ-1205c.json` (25 jobs, dry-run clean)
+Smoke `sv-smoke-c1205c` (stopQueueOnFail), lane A 2, lane C 2, lane D 3, lane B 2, lane E 1, B3 units 2, npchome 2, generic-cloud
+7, then the sweep: sv-sweep-smoke (stops the queue on FAIL), sv, bp (`sweepRewind`, queue `rewind: auto`; Bin state
+player-rewind). Every job: ini Born=1 ReserveIds=1 KeepScriptState=1 Verbose=0 DxDiagCache=1, version read-back
+`^ts3native 0\.36\.312-c1205c `, settings-on read-backs for TimePortal, Recloud, RecloudUnits, RhAway, AlarmPark, GenericClass,
+HouseholdPlan, with regexCases.
+
+Arm (main checkout, after the npchome chain):
+`node tools/harness/chain.ts start clouded-integ-1205c --after clouded-npchome-1205 .claude/worktrees/clouded-integ-1205c:tools/harness/queues/clouded-integ-1205c.json`
