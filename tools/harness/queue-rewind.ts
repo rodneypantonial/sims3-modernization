@@ -39,12 +39,15 @@ export const rewindRequireFail = (kind: 'snapshot' | 'rewind', row: { snapshot?:
     : /^rewind \(\d+ ms\)$/.test(row.start ?? '') ? '' : `rewindRequire rewind: start ${row.start ?? '?'}`;
 
 // '' when a job may start from a rewind (its run plays from the loaded world and ends in it), else why not
-export function rewindBlock(j: any, vanilla = false): string {
+// steps: the repro's steps of a save "menu" repro job (menu-prefix groups, docs/270 §42); without them a menu job has no save to share
+export function rewindBlock(j: any, vanilla = false, steps?: any[]): string {
   if (j.rewind === false) return 'rewind: false';
   if (vanilla || j.ourMods === false) return 'no ts3native ([Rewind] Park needs it)';
   if (j.d3d9Dll) return 'd3d9Dll: not the bridge';
   if (j.callSites === true) return 'callSites: true';
   if (Number(j.ini?.['ProbeSnap.CallSites'])) return 'ProbeSnap.CallSites on (int3 sites)';
+  if (j.save === 'menu' && j.sweepRewind) return 'sweepRewind: the sweep holds its own per-lot rewind session';
+  if (j.save === 'menu' && j.run?.repro && steps) return prefixKey(steps) ? '' : 'menu repro without a hard picker_play step before any clouded_sweep/delete_scratch: no in-world point to share';
   if (!j.save || j.save === 'menu') return 'no save to share';
   const p = j.run?.profile;
   if (p) {
@@ -56,6 +59,36 @@ export function rewindBlock(j: any, vanilla = false): string {
   }
   if (j.run?.repro) return '';
   return `run.${Object.keys(j.run ?? {})[0]}: only profile and repro runs start from a rewind (others restart, save, travel or quit)`;
+}
+
+// docs/270 §42 menu-prefix groups (Rodney 12-06: "rewinds for all tests"): a save "menu" repro job loads its world itself. Jobs
+// whose repros run the same steps up to the first hard picker_play (same world, same first load; the queue key covers asi, ini and
+// content) share one game: the group's first job runs the shared steps (the prefix, repro.ts --steps 0:cut), queue.ts snapshots
+// there, then it runs its own steps (--steps cut:); later jobs rewind and run only their own steps. cut = the longest step prefix
+// all members share that ends right after a hard picker_play (in world, live; for the born repros the born game's Play).
+// A step's "note" is not part of the comparison; clouded_sweep and delete_scratch (files outside the game) end the candidates.
+const stepKey = (s: any) => JSON.stringify(s, (k, v) => (k === 'note' ? undefined : v));
+export function playCuts(steps: any[]): number[] {
+  const out: number[] = [];
+  for (const [i, s] of steps.entries()) { if (s?.cmd === 'clouded_sweep' || s?.cmd === 'delete_scratch') break; if (s?.cmd === 'picker_play' && !s.soft) out.push(i + 1); }
+  return out;
+}
+// group key part: the steps up to the first cut ('' = no in-world point to share)
+export function prefixKey(steps: any[]): string { const c = playCuts(steps)[0]; return c ? steps.slice(0, c).map(stepKey).join('\n') : ''; }
+export function groupCut(lists: any[][]): number {
+  const [a, ...rest] = lists;
+  let cut = 0;
+  for (const c of playCuts(a ?? [])) { if (rest.every(b => playCuts(b).includes(c) && a.slice(0, c).every((s, i) => stepKey(s) === stepKey(b[i])))) cut = c; else break; }
+  return cut;
+}
+// repro.ts --steps a:b (either end may be empty) -> [from, to) within n steps
+export function stepRange(v: string | undefined, n: number): [number, number] {
+  if (v === undefined) return [0, n];
+  const m = /^(\d*):(\d*)$/.exec(v);
+  if (!m) throw new Error(`--steps must be <from>:<to>, got ${v}`);
+  const a = m[1] ? Number(m[1]) : 0, b = m[2] ? Number(m[2]) : n;
+  if (a > b || b > n) throw new Error(`--steps ${v} out of range (0..${n})`);
+  return [a, b];
 }
 
 // group number per job for runs of >= 2 consecutive jobs that may rewind and share the start key; others are not in the map
@@ -233,6 +266,37 @@ async function selfCheck() {
     assert.match(rewindBlock(J('x', 'A', x)), re, JSON.stringify(x));
   assert.match(rewindBlock(J('x', 'A'), true), /ts3native/, 'vanilla');
   assert.equal(rewindBlock(J('x', 'A', { run: { repro: 'r' } })), '');
+  // menu-prefix groups (docs/270 §42): real step shapes of clouded-born-* / recloud-* (load, Play, quit, load, [hold], Play)
+  const load = (w: string) => ({ cmd: 'load_world', args: { file: `${w}.world`, state: 'PlayFlow' } }), play = { cmd: 'picker_play', args: {} };
+  const bc = (a: string, note = '') => ({ cmd: 'reflect_call', args: { path: 'Ts3Fixes.Fixes.CloudedBornCheck', args: [a] }, note });
+  const g1 = (w: string) => [{ cmd: 'game_state' }, { cmd: 'dialog_expect' }, load(w), play], menu = { cmd: 'main_menu' };
+  const born = (w: string, ...tail: any[]) => [...g1(w), bc('status'), menu, load(w), bc('hold'), play, bc('status'), ...tail];
+  const recl = (w: string, ...tail: any[]) => [...g1(w), bc('status'), menu, load(w), play, ...tail];
+  assert.deepEqual(playCuts(born('SV')), [4, 9]);
+  assert.equal(groupCut([born('SV', bc('npcpick')), born('SV', bc('recloud'))]), 9, 'same born game: cut after the born Play');
+  assert.equal(groupCut([born('SV', bc('a')), recl('SV', bc('b'))]), 4, 'hold vs no hold: cut after the first Play');
+  assert.equal(groupCut([[...g1('SV'), bc('status', 'x'), menu, load('SV'), bc('hold'), play], born('SV')]), 9, 'notes do not split the prefix');
+  assert.equal(groupCut([born('SV'), [...g1('SV'), bc('status'), menu, load('SV'), bc('hold'), { ...play, soft: true }, bc('status')]]), 4, 'mutation: a soft Play is no cut');
+  assert.equal(groupCut([born('SV'), born('BP')]), 0, 'mutation: other world, nothing shared');
+  assert.equal(groupCut([born('SV')]), 9, 'one list: its deepest cut');
+  assert.deepEqual(playCuts([...g1('SV'), { cmd: 'clouded_sweep' }, play]), [4], 'no cut after a sweep');
+  assert.deepEqual(playCuts([...g1('SV'), { ...play, soft: true }]), [4], 'a soft Play is no cut');
+  assert.notEqual(prefixKey(born('SV')), prefixKey(born('BP')));
+  assert.equal(prefixKey(born('SV')), prefixKey(recl('SV')), 'first-load key shared by born and recloud repros');
+  assert.equal(prefixKey([{ cmd: 'game_state' }, load('SV')]), '', 'no Play: no key');
+  const MJ = (id: string, x: any = {}) => ({ id, save: 'menu', clearUserDirs: ['ts3native/lw/clouded/skip'], run: { repro: id }, ...x });
+  assert.equal(rewindBlock(MJ('m'), false, born('SV')), '', 'menu repro with a Play: may rewind');
+  assert.match(rewindBlock(MJ('m')), /no save/, 'mutation: steps not given -> as before');
+  assert.match(rewindBlock(MJ('m'), false, [load('SV')]), /picker_play/, 'no Play step');
+  assert.match(rewindBlock(MJ('m', { sweepRewind: true }), false, born('SV')), /sweepRewind/);
+  const mjs = [MJ('sv1'), MJ('sv2'), MJ('sv3'), MJ('bp1'), MJ('bp2'), MJ('dv1'), MJ('sv4', { sweepRewind: true })];
+  const stepsOf: Record<string, any[]> = { sv1: born('SV'), sv2: recl('SV'), sv3: born('SV', bc('x')), bp1: born('BP'), bp2: born('BP', bc('y')), dv1: born('DV'), sv4: born('SV') };
+  const mg = rewindGroups(mjs, () => true, j => rewindBlock(j, false, stepsOf[j.id]), j => prefixKey(stepsOf[j.id]));
+  assert.deepEqual(mjs.map(j => mg.get(j) ?? 0), [1, 1, 1, 2, 2, 0, 0], 'one group per world; a lone world and a sweep stay fresh');
+  assert.equal(groupCut(mjs.filter(j => mg.get(j) === 1).map(j => stepsOf[j.id])), 4);
+  assert.equal(groupCut(mjs.filter(j => mg.get(j) === 2).map(j => stepsOf[j.id])), 9);
+  assert.deepEqual([stepRange(undefined, 9), stepRange('0:4', 9), stepRange('4:', 9), stepRange(':', 9)], [[0, 9], [0, 4], [4, 9], [0, 9]]);
+  for (const v of ['4', '5:4', '0:10', 'a:b']) assert.throws(() => stepRange(v, 9), /--steps/, v);
   // rewindRequire on the row strings queue.ts writes (real lines: chain-1117h park pair, chain-night-1118 step 4)
   assert.equal(rewindRequireFail('snapshot', { snapshot: 'taken (6461 ms)' }), '');
   assert.match(rewindRequireFail('snapshot', { snapshot: 'refused: thread set not steady for 10 s within 60 s; last change: 59696 (start msvcr80.dll+29e1) ended;' }), /not steady/);
