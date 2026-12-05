@@ -4309,7 +4309,7 @@ static `OnTravelComplete`). Paged in before TravelComplete: the objects' startup
 `cloudedborn: tomb treasure replay lot=.. chests=N treasure=N spawn=N`. Rolls are EA's own draws, not vanilla's sequence
 (random-equal) [inferred, I-660-91]. Selftest cloudedcensus +2 checks, mutation `§59.7 treasure lift ignored`.
 
-## 77. Clouded sweep: every clouded lot of a world in one session (2026-12-05, harness only)
+## 81. Clouded sweep: every clouded lot of a world in one session (2026-12-05, harness only)
 
 Branch `feature/clouded-sweep-1205` (off `gaps/clouded-integ-1205b`). Clouded correctness so far took one launch + load per
 repro (~61 clouded-* repros). The sweep checks every clouded lot of one world in one session, with no new game code: it drives
@@ -4341,9 +4341,9 @@ agent `list_lots`) [verified: CloudedRecloud.cs `RcHarnessOp`, CloudedBorn.cs `C
   and ini / logRequire / logForbid of `clouded-integ-1205b` (native.clouded-integ-1205b + ts3fixes.clouded-integ-1205b2). Every
   job has the same start (menu save, pins, ini, gameArgs): rewind-groupable.
 
-### 77.2 Rewind isolation per lot (2026-12-05, harness only, not run; branch `feature/clouded-sweep-rewind-1205`)
+### 81.2 Rewind isolation per lot (2026-12-05, harness only, not run; branch `feature/clouded-sweep-rewind-1205`)
 
-Rodney 12-05: an error on one lot must not taint later lots. Correction to §77: the sweep jobs are not rewind-groupable (save
+Rodney 12-05: an error on one lot must not taint later lots. Correction to §81: the sweep jobs are not rewind-groupable (save
 `menu`: `rewindBlock` "no save to share"); each job starts fresh, and per-lot isolation comes from a rewind session the sweep
 holds itself.
 

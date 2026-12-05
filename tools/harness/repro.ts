@@ -64,7 +64,7 @@ if (cmd === 'run-many') {
 } else r = LIB.find(x => x.id === id);
 if ((cmd !== 'run' && cmd !== 'run-many') || !r) { console.error('usage: repro.ts list | run <id> | run-many <id,id,...> [--no-load] [--set ...]'); process.exit(2); }
 
-// clouded_sweep rewind isolation + crash-safe progress (clouded-sweep.ts, docs/370 §77.2): the game-side deps; a resume job
+// clouded_sweep rewind isolation + crash-safe progress (clouded-sweep.ts, docs/370 §81.2): the game-side deps; a resume job
 // (queue.ts <id>-resumeN) passes --sweep-resume
 const probeGet = async (p: string, ms = 20000): Promise<any> => { try { return await (await fetch(`http://127.0.0.1:47891/${p}`, { signal: AbortSignal.timeout(ms) })).json(); } catch (e) { return { error: String(e) }; } };
 const userDir = process.env.TS3_USER ?? join(homedir(), 'Documents', 'Electronic Arts', 'The Sims 3');
@@ -184,7 +184,7 @@ for (const s of r.steps ?? []) {
   // "keysFromPrev": true fills args.keys with the keys of the previous step's items (e.g. cas_parts -> wear_parts)
   const args = s.keysFromPrev && prev?.items ? { ...s.args, keys: prev.items.map((x: any) => x.key) } : s.args;
   // "delete_scratch" runs here, not in the game: removes Repro-* scratch saves and Atlas placement sidecars (scratch-files.ts)
-  // "clouded_sweep" runs here too: the per-world page-in / re-cloud loop over every clouded lot (clouded-sweep.ts, docs/370 §77)
+  // "clouded_sweep" runs here too: the per-world page-in / re-cloud loop over every clouded lot (clouded-sweep.ts, docs/370 §81)
   const res0 = s.cmd === 'clouded_sweep'
     ? await cloudedSweep({ ...(args ?? {}), resume: process.argv.includes('--sweep-resume') || args?.resume }, { ...sweepDeps(args ?? {}), ag, out: l => console.log(`${stamp()} ${l}`), sleep, now: Date.now, logSince: from => logTail(1 << 22, from),
       logEnd: () => { try { return statSync(join(BIN, 'ts3native.log')).size; } catch { return 0; } } })

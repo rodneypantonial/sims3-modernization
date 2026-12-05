@@ -1,4 +1,4 @@
-// Per-world clouded sweep (docs/370 §77): one born-clouded world load, then every clouded lot in turn, in one session.
+// Per-world clouded sweep (docs/370 §81): one born-clouded world load, then every clouded lot in turn, in one session.
 // repro.ts runs it as the local step cmd "clouded_sweep" (args below); this module holds the loop and the line parsers, with the
 // agent, the ts3native.log reader and the clock injected, so the self-test runs without a game.
 //   node tools/harness/clouded-sweep.ts --self-test
@@ -18,7 +18,7 @@
 //   "summary: clouded-sweep <world>: lots N PASS p FAIL f SKIP s N/A a budget ok|hit" (queue.ts keeps FAIL and summary lines).
 // Time: pageInS / recloudS per stage (a stall FAILs that lot, the sweep goes on), budgetS for the world (lots not reached are
 //   counted "not reached" and the summary says budget hit; the step's mustMatch then fails).
-// Rewind isolation (docs/370 §77.2, Rodney 12-05: an error on one lot must not taint later lots): with a rewind session (Bin state
+// Rewind isolation (docs/370 §81.2, Rodney 12-05: an error on one lot must not taint later lots): with a rewind session (Bin state
 //   player-rewind or apex-rewind, ts3native [Rewind] Park/Offline on) a snapshot is taken after the born-clouded load; a dirty lot (FAIL,
 //   script errors rose) is rewound to it and verified (code 0, switches read back equal) before the next lot; rewindEvery N also
 //   rewinds after N clean lots (default off). A failed rewind: fresh load of the world (args.reload steps in-session, else the queue's
@@ -131,7 +131,7 @@ export async function cloudedSweep(a: SweepArgs, d: Deps): Promise<{ ok: boolean
   };
   // the lot the earlier job crashed in: FAIL crash, never run again (it may crash again and stop the sweep for good)
   if (prev?.open) emit({ id: String(BigInt('0x' + prev.open)), hex: prev.open, kind: 'FAIL', detail: 'crash: the game ended during this lot (previous job)', na: 0, flags: ['crash'] });
-  // rewind isolation (docs/370 §77.2): snapshot after the born-clouded load; a dirty lot (FAIL, script errors) is rewound before the next
+  // rewind isolation (docs/370 §81.2): snapshot after the born-clouded load; a dirty lot (FAIL, script errors) is rewound before the next
   let rw: Rw | null = null, base: any = null, rwFails = 0, rwNote = '', rewound = 0, tainted = 0, clean = 0, stopped = '';
   const snap = async () => {
     const s = d.rewind?.();
@@ -309,7 +309,7 @@ async function selfTest() {
   assert.match(r2.result, /not-reached [1-9]\d* budget hit/);
   assert.match(r.result, /budget ok rewound 0 rewind-fails 0 tainted-possible 0 rewind off \(no rewind support in this run\)$/, 'no rewind deps: as before, the note in the summary');
 
-  // ---- rewind isolation (docs/370 §77.2): the same fake world, reset per case; lot 1 raises a script error, 2 and 5 FAIL
+  // ---- rewind isolation (docs/370 §81.2): the same fake world, reset per case; lot 1 raises a script error, 2 and 5 FAIL
   let se = 0, ptext = '', alive = true, snapSet = new Set<string>();
   const reset = () => { clouded.clear(); for (const n of ['1', '2', '3', '4', '5', '6']) clouded.add(n); log = ''; se = 0; alive = true; };
   const ag2 = async (cmd: string, args?: any): Promise<AgRes> => {

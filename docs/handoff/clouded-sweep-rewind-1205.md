@@ -1,7 +1,7 @@
 # Handoff: clouded sweep rewind isolation (2026-12-05)
 
 Branch `feature/clouded-sweep-rewind-1205` = `feature/clouded-sweep-1205` (146e01445) + `feature/rewind-player-baseline-1205`
-(b2e03ad1e) merged, then the rewind isolation (docs/370 §77.2, ledger §677). Harness only, nothing run in game.
+(b2e03ad1e) merged, then the rewind isolation (docs/370 §81.2, ledger §677). Harness only, nothing run in game.
 
 - **Merge before any live run**: this branch changes `tools/harness/*` (clouded-sweep.ts, repro.ts, queue.ts, queue-rewind.ts).
   It can run live only after the rewind harness and this branch are merged to master **between game runs** (no chain running).
