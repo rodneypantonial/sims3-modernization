@@ -35,13 +35,18 @@ static class CloudedCensusTest
         h = C(new[] { EA("PostBoxJobBoard"), EA("Mailbox") }, "IPostBox"); Check(!h.Pins && CloudedCore.Has(h, CloudedCore.kRuleEnsure), "gap D: PostBoxJobBoard covered (H9 + replayed Mailbox)");
         h = C(new[] { EA("SeasonalLotMarker") }); Check(h.Pins && CloudedCore.Has(h, CloudedCore.kRuleEnsure), "festival marker: H9 member, H3 not replayed: pins");
         Check(C(new[] { EA("CribModern"), EA("Crib") }).Pins, "H3 subclass of an initializer class pins (no class name needed)");
+        Check(C(new[] { EA("FishTankModern"), EA("FishTank") }).Pins, "H3 subclass of an initializer class pins (no class name needed)");
         Check(!C(new[] { EA("GuitarX"), EA("BandInstrument") }).Pins && !C(new[] { EA("SculptingStation") }).Pins && C(new[] { EA("TraitChip") }).Pins && C(new[] { EA("Urnstone") }).Pins, "H3 §41.8: BandInstrument WF; SculptingStation replayed; TraitChip, Urnstone pin");
-        Check(CloudedCore.PinLifted("Potion", false, false) && CloudedCore.PinLifted("SlidingBookcase", false, false) && !CloudedCore.PinLifted("TreasureChestEP10", true, true) && !CloudedCore.PinLifted("Wildflower", true, true), "§41.8 replays lift; listener-only statics stay pinned");
+        Check(CloudedCore.PinLifted("Potion", false, false) && CloudedCore.PinLifted("SlidingBookcase", false, false) && !CloudedCore.PinLifted("Wildflower", true, true), "§41.8 replays lift; Wildflower stays pinned");
+        // docs/370 §48: EP-B per-object statics replayed by CbReplayEpB: lifted at the mark, pinned elsewhere; bars stay role-giver pins
+        foreach (string k in new[] { "StereoCommunity", "BuffetTable", "PoolBar", "BarProfessional", "VelvetRopes" })
+            Check(!C(new[] { EA(k + "X"), EA(k) }).Pins && CloudedCore.ClassifyHooks(new[] { EA(k) }, new string[0], false, true, true).Pins && CloudedCore.PinLifted(k, false, false), "§48 " + k + ": RP lifted by the replay");
+        Check(C(new[] { EA("PoolBar") }, "IRoleGiver").Pins && C(new[] { EA("VelvetRopes") }, "IRoleGiver").Key == "role giver", "§48 bars / ropes: still pinned as role givers");
         Check(!C(new[] { EA("Pedestal") }, "IArtPedestal").Pins && C(new[] { EA("Pedestal") }, "IArtPedestal").Rule == CloudedCore.kRuleRp && !C(new[] { EA("Phone") }).Pins, "H3 targets: IArtPedestal RP lifted; Phone WF");
         Check(!C(new[] { EA("CounterIsland"), EA("Counter") }).Pins, "H3 replayed Counter: lifted");
         Check(CloudedCore.ClassifyHooks(new[] { EA("Counter") }, new string[0], false, true, true).Pins, "RP outside the mark (no lift): pins");
         Check(!C(new[] { EA("PlantApple"), EA("Plant") }).Pins, "H3 whole-lot orphan prune: no pin");
-        Check(C(new[] { EA("TimePortal") }).Pins && C(new[] { EA("TubeElevator") }).Pins && C(new[] { EA("TreasureChestEP10") }).Pins, "EP9-11 initializer classes pin");
+        Check(C(new[] { EA("TimePortal") }).Pins && C(new[] { EA("TubeElevator") }).Pins, "EP9-11 initializer classes pin");
         Check(CloudedCore.ClassifyHooks(new[] { EA("ObjectSpawner") }, new string[0], true, true, false).Pins && !C(new[] { EA("FishingSpawner7"), EA("ObjectSpawner") }).Pins, "spawner: pins unless its statics are no-ops");
         Check(C(new[] { EA("Gangway") }).Pins && C(new[] { EA("TombRoomMarker") }).Pins, "H7 identity classes pin");
         h = C(new[] { EAi("FireplaceMantle"), EA("Fireplace") }, "IHasWorldBuilderData"); Check(!h.Pins, "gap D: fireplace (H2 lifted + H4) no pin");
@@ -125,7 +130,7 @@ static class CloudedCensusTest
         g = Clear(); g.PurchasableVenue = 1; g.Resort = 0; g.SimsOn = 1; Check(CloudedCore.Decide(g, false, true) == CloudedCore.kSimsOn, "venue lift keeps the Sim rules");
         g = Clear(); g.PurchasableVenue = 1; g.Resort = 0;
         Check(!CloudedCore.AllReasons(g, false, true).Contains(CloudedCore.kPurchasable) && CloudedCore.AllReasons(g, false, false).Contains(CloudedCore.kPurchasable), "AllReasons follows the venue lift");
-        Check(CloudedCore.kApiVersion == 15, "api version 15");
+        Check(CloudedCore.kApiVersion == 16, "api version 16");
         {   // docs/370 §55: the masks of each row word are pairwise disjoint and cover the word
             uint[] fm = { CloudedCore.kFlagForeign, CloudedCore.kFlagVacant, CloudedCore.kFlagRefill, CloudedCore.kFlagWbData, CloudedCore.kFlagKeeps,
                 CloudedCore.kFlagProxy, CloudedCore.kFlagProxyKinds, CloudedCore.kFlagProxyWStart, CloudedCore.kFlagProxyWEnd, CloudedCore.kFlagSpare, CloudedCore.kFlagVenueMask };
@@ -291,6 +296,16 @@ static class CloudedCensusTest
         CloudedCore.MarkFacts(g); Check(CloudedCore.Decide(g) == CloudedCore.kCloudable, "mark facts: no household yet, cloudable on lot facts");
         g.SimsOn = 1; Check(CloudedCore.Decide(g) == CloudedCore.kSimsOn, "mark facts keep a Sim on the lot");
         g = Clear(); g.WorldLot = 1; CloudedCore.MarkFacts(g); Check(CloudedCore.Decide(g) == CloudedCore.kWorldLot, "mark facts leave a world lot");
+        // docs/370 §48 B2: an apartment unit clouds whole only with the de-sim stub; a household building never
+        g = Clear(); g.TombOrShell = 1; g.ApartmentUnit = 1; g.Residential = 1; g.Occupied = 1; Check(CloudedCore.Decide(g) == CloudedCore.kResidential, "apartment unit without the stub refused");
+        g = Clear(); g.TombOrShell = 1; g.ApartmentUnit = 1; Check(CloudedCore.Decide(g) == CloudedCore.kTombOrShell, "vacant apartment unit without the stub refused");
+        g.Residential = 1; g.Occupied = 1;
+        g.DesimClear = 1; Check(CloudedCore.Decide(g) == CloudedCore.kCloudable, "NPC apartment unit with the stub cloudable");
+        g.HouseholdHome = 1; Check(CloudedCore.Decide(g) == CloudedCore.kHome, "household apartment building stays loaded");
+        g = Clear(); g.TombOrShell = 1; g.ApartmentUnit = 0; g.DesimClear = 1; Check(CloudedCore.Decide(g) == CloudedCore.kTombOrShell, "tomb room (not an apartment) stays refused");
+        Check(CloudedCore.ClassifyHooks(new[] { EA("ElevatorInterior") }, new string[0], true, true, true).Pins && !CloudedCore.ClassifyHooks(new[] { EA("ElevatorInterior") }, new string[0], true, true, true, true).Pins, "apartment shell pin lifted only on a unit");
+        Check(CloudedCore.ClassifyHooks(new[] { EA("Piano") }, new string[0], true, true, true, true).Pins, "unit lift keeps other pins");
+        Check(!C(new[] { EA("TreasureChestEP10") }).Pins, "B1 chest replayed, not pinned");
 
         // class census: order-free, content-sensitive
         uint h1 = CloudedCore.ClassCensus(new List<string> { "A.Chair", "B.Table" }), h2 = CloudedCore.ClassCensus(new List<string> { "B.Table", "A.Chair" });

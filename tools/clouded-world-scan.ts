@@ -7,6 +7,7 @@
 //        [--world-types]   (lever 3 rules, docs/370 §45)
 //        [--lever3b] (implies --world-types: descendant pick served, cause-effect spawners lifted at a clean world state, §46)
 //        [--desim]   (kCloudedDesimStub: NPC homes no longer refused for their household, §42)
+//        [--apartments]   (needs --desim: apartment lots lose rule 16 and the apartment pins, docs/370 §48)
 //   node tools/clouded-world-scan.ts --self-check        synthetic fixtures, no game data
 //
 // Formats [verified on file 2026-12-05, Sunset Valley + 13 other worlds; Atlas docs/063 for the object list]:
@@ -17,8 +18,8 @@
 //     u16). An object's block runs from its first index to the next larger first index in the list; its OBJK 0x02DC343F (or
 //     OBJD 0x319E4F1D, same instance) names the product, whose OBJK holds the "scriptClass" string.
 //   lot record 0xD063545B: u32 at length - 16 = lot type (0 residential, 1 community) [verified: 42 HouseName lots read 0,
-//     14 named venues read 1, Sunset Valley]. The commercial sub type (venue) is not in it [verified by value search]: rule 14
-//     (purchasable venue) cannot be told offline, so community lots without a pin read "venue?".
+//     14 named venues read 1, Sunset Valley]. Record versions 32 .. 69 (see lotType): the sub type (venue) follows the type from
+//     version 38 on; version 32 (Sunset Valley) has none, so its community lots without a pin read "venue?".
 //   script stream 0x06B981ED (Atlas lot-census parseStream layout): Household records, u64 mLotId at record offset 13
 //     [verified: 38 of 45 Sunset Valley households hit a lot id, 7 read 0 (no home)]. Occupied = a household's mLotId.
 // Mark rules applied (CloudedCore.Decide + CldPinOf + PinLifted, docs/370 §27/§30/§31, new game, kCloudedVacant on,
@@ -69,16 +70,23 @@ function enumNames(decomp: string, name: string): string[] {
   return (/\{([^}]*)\}/.exec(src)?.[1] ?? '').split(',').map(s => s.trim()).filter(Boolean);
 }
 
-// lot type (0 residential, 1 community) right after the record's last string; from version 43 on the sub type follows
-// (CommercialLotSubType / ResidentialLotSubType). Found by the last length-prefixed UTF-16 string, since the fields before
-// it change with the record version (32 .. 69). null = no string found (fails closed).
+// lot type (0 residential, 1 community) right after the record's last string; from version 38 on the sub type follows
+// (CommercialLotSubType / ResidentialLotSubType) [verified 2026-12-05: 38/39 sub values name the lots sensibly, e.g. Egypt tombs 26/27, Twinbrook
+// fishing spots 12; SWE7 dormitory / fraternity / sorority 70-72; version 32 (Sunset Valley) has no sub field: the 28 community lots read type 1 and a
+// zero word, and the purchasable ones cannot be told apart by any field]. Found by the last length-prefixed UTF-16 string (any printable character, not
+// only ASCII: "rue de la Riviere" with an accent broke it), since the fields before it change with the record version (32 .. 69).
+// Stub records (no strings at all: v45 / v56 / v57, 127 B) keep the same trailer, so the type sits 29 bytes before the end [verified: the stub
+// words read 1 + sub 12 / 70 / 71 / 72 where the named records of the same worlds read the same shape]. A type word above 1 or a sub word above 255 is
+// refused (a chance string match). null = not decodable (fails closed).
 export function lotType(b: Buffer): { type: number; sub: number } | null {
+  const ver = b.readUInt16LE(0), subOn = ver >= 38, ok = (p: number) => p + 8 <= b.length && b.readUInt32LE(p) <= 1 && (!subOn || b.readUInt32LE(p + 4) < 256);
+  const at = (p: number) => ({ type: b.readUInt32LE(p), sub: subOn ? b.readUInt32LE(p + 4) : -1 });
   for (let p = b.length - 8; p > b.length - 120 && p > 30; p--)
     for (let n = 3; n < 80; n++) {
       const s = p - 2 * n - 4; if (s < 0) break;
-      if (b.readUInt32LE(s) === n && /^[ -~]+$/.test(b.toString('utf16le', s + 4, p))) return { type: b.readUInt32LE(p), sub: b.readUInt16LE(0) >= 43 ? b.readUInt32LE(p + 4) : -1 };
+      if (b.readUInt32LE(s) === n && /^[^\u0000-\u001f]+$/.test(b.toString('utf16le', s + 4, p)) && ok(p)) return at(p);
     }
-  return null;
+  return ver >= 43 && b.length > 60 && b.length < 140 && ok(b.length - 29) ? at(b.length - 29) : null;
 }
 
 // World.IsHouseboatLot flag: byte 6 from the end of a lot record of version 69+ (EP10) [verified: 10 of 119 Isla Paradiso lots read 1, the 10 lots
@@ -204,9 +212,16 @@ const GAMEPLAY = new Set(['Sims3GameplaySystems', 'Sims3GameplayObjects', 'Sims3
 // --houseboats (lever 2, docs/370 §44, kCloudedHouseboats): a dock and its moored houseboat lot are one unit, so the Houseboat hull and
 // the Gangway are no pins and the houseboat-lot rule is lifted; a unit is born only whole (unitCap below)
 export const HB = { on: false };
+// --desim / --apartments (docs/370 §42/§48, kCloudedDesimStub): with the stub the occupied-home rule is lifted (the household is decided live);
+// with --apartments (needs --desim) an apartment lot also loses rule 16 and the four apartment pins (CloudedCore.AptUnitLifted)
+export const DS = { desim: false, apt: false };
+export const APT_PINS = ['TombRoomMarker', 'PublicRoomMarker', 'ElevatorInterior', 'BuildableShell'];
+export const aptLifted = (kind: string) => DS.desim && DS.apt && kind === 'apartment';
+const dropApt = (kind: string, pins: string[]) => aptLifted(kind) ? pins.filter(p => !APT_PINS.includes(p)) : pins;
 export function pinLifted(key: string, wbKnown: boolean, spawnerQuiet: boolean) {
   if (HB.on && (key === 'Houseboat' || key === 'Gangway')) return true;
-  return key === 'world builder data' ? wbKnown : ['Counter', 'Bed', 'TV', 'ParkingSpace', 'MooringPost', 'Mailbox'].includes(key) || (key === 'ObjectSpawner' && spawnerQuiet);
+  return key === 'world builder data' ? wbKnown : ['Counter', 'Bed', 'TV', 'ParkingSpace', 'MooringPost', 'Mailbox', 'IPartOfCookingProcess', 'IDataDrivenObject', 'IArtPedestal',
+    'StereoCommunity', 'BuffetTable', 'PoolBar', 'BarProfessional', 'VelvetRopes', 'TreasureChestEP10'].includes(key) || (key === 'ObjectSpawner' && spawnerQuiet);
 }
 // Lever 1 (kCloudedVenues, docs/370 §43): pins the venue lever handles by destination page-in instead of a pin. Empty by the §43
 // table: rabbit holes (careers bind at world start), role givers (staff up to 30 sim-min late) stay pins.
@@ -338,18 +353,18 @@ export function scanWorld(file: string, product: Map<bigint, string>, h: Hierarc
     // venues (lever 1): rule 14 off and VENUE_LIFT pins lifted, so the venue sub type no longer decides anything.
     // hp: the hook classifier's pins (gap E) in place of the class-list pins
     const why = (venues: boolean, hp?: string[]) => {
-      const pins = hp ? hp.filter(p => !(venues && VENUE_LIFT.has(p))) : [...new Set(cls.map(c => pinOf(h, c, wbKnown, spawnerQuiet, venues)).filter(Boolean))] as string[];
+      const pins = dropApt(kind, hp ? hp.filter(p => !(venues && VENUE_LIFT.has(p))) : [...new Set(cls.map(c => pinOf(h, c, wbKnown, spawnerQuiet, venues)).filter(Boolean))] as string[]);
       if (future && worldTypes) { if (has('ICauseEffectSpawner') && !lever3b) pins.push('cause-effect spawner'); if (has('ITimeStatue')) pins.push('time statue'); }
       return all === null ? 'object list not decoded' : !lt ? 'lot type not decoded' : occ === null ? 'occupancy unknown'
         : occ && !desim ? 'household lives here' : hbLot && !HB.on ? 'houseboat lot' : future && !worldTypes ? 'future world' : future && lt.type === 0 && !lever3b ? 'future world: descendant home pick' : lt.type === 1 && PURCHASABLE.has(venue) && !(venues && venueRuleLifted(venue)) ? 'purchasable venue type'
         : !venues && lt.type === 1 && venue === 'kCommercialUndefined' ? 'untagged venue type' // §43.4; venues on: B3 stores the counted type (docs/370 §47), live equality checked at the mark
-        : venue === 'kEP9_Apartment' || has('TombRoomMarker') ? 'tomb room or apartment shell' : pins.length ? 'pins: ' + pins.join(',')
+        : (venue === 'kEP9_Apartment' || has('TombRoomMarker')) && !aptLifted(kind) ? 'tomb room or apartment shell' : pins.length ? 'pins: ' + pins.join(',')
         : !cls.length ? 'no objects' : venues && venueRuleLifted(venue) ? '' : lt.type === 1 && lt.sub < 0 ? 'community: venue type not in this record version'
         : lt.type === 1 && !NOT_PURCHASABLE.has(venue) ? 'community: purchasable not known for ' + venue : '';
     };
     const reason = why(false), reasonVenues = why(true), bornOf = (r: string) => r === '' ? 'yes' as const : r.startsWith('community') ? 'venue?' as const : 'no' as const;
     const born = bornOf(reason), bornVenues = reasonVenues === '' ? 'yes' as const : 'no' as const;
-    const classPins = [...new Set(cls.map(c => pinOf(h, c, wbKnown, spawnerQuiet, false)).filter(Boolean))] as string[];
+    const classPins = dropApt(kind, [...new Set(cls.map(c => pinOf(h, c, wbKnown, spawnerQuiet, false)).filter(Boolean))] as string[]);
     // the hook classifier (the mark since gap E) beside the class lists; disagree = one pins a class the other does not
     const disagree: string[] = [];
     let hpins: string[] | undefined;
@@ -360,7 +375,8 @@ export function scanWorld(file: string, product: Map<bigint, string>, h: Hierarc
         if (b) hp.add(b);
         if (!a !== !b) disagree.push(`${last(c)} classlist=${a ?? 'none'} hooks=${b ?? 'none'}`);
       }
-      hpins = [...hp];
+      extraPins().forEach(x => hp.add(x));
+      hpins = dropApt(kind, [...hp]);
     }
     const uncovered = new Map<string, number>();
     if (born !== 'no') for (const c of cls) if (!covered(h, c, seen)) uncovered.set(c, (uncovered.get(c) ?? 0) + 1);
@@ -429,8 +445,17 @@ export function selfCheck() {
   const lotRec = (ver: number, tail: number[]) => { const str = Buffer.from('World/X/HouseName:abc', 'utf16le'), n = Buffer.alloc(4), v = Buffer.alloc(40); v.writeUInt16LE(ver); n.writeUInt32LE(str.length / 2);
     return Buffer.concat([v, n, str, Buffer.from(Uint32Array.from(tail).buffer)]); };
   assert.deepEqual(lotType(lotRec(43, [1, 15, 0, 0, 0, 0, 0])), { type: 1, sub: 15 });
-  assert.deepEqual(lotType(lotRec(32, [1, 0, 0, 0])), { type: 1, sub: -1 });
+  assert.deepEqual(lotType(lotRec(38, [1, 23, 0, 0, 0, 0])), { type: 1, sub: 23 });     // v38 / v39 carry the sub type too
+  assert.deepEqual(lotType(lotRec(32, [1, 0, 0, 0])), { type: 1, sub: -1 });            // v32 has none
+  assert.deepEqual(lotType(lotRec(38, [46, 0, 0, 0, 0, 0])), null);                      // type word above 1: a chance string match, refused
   assert.equal(lotType(Buffer.alloc(80)), null);
+  // accented name: the string test is not ASCII only
+  const acc = lotRec(38, [0, 2, 0, 0, 0, 0]); acc.write('è', 4 + 40 + 4 + 2, 'utf16le'); assert.deepEqual(lotType(acc), { type: 0, sub: 2 });
+  // stub record (no string): type and sub 29 bytes before the end, version 43+ only
+  const stub = (ver: number, t: number, sub: number) => { const b = Buffer.alloc(127); b.writeUInt16LE(ver); b.writeUInt32LE(t, 127 - 29); b.writeUInt32LE(sub, 127 - 25); return b; };
+  assert.deepEqual(lotType(stub(56, 1, 70)), { type: 1, sub: 70 });
+  assert.deepEqual(lotType(stub(45, 0, 0)), { type: 0, sub: 0 });
+  assert.equal(lotType(stub(35, 1, 70)), null);
   // hierarchy + rules
   const h = new Hierarchy();
   const add = (src: string, asm = 'Sims3GameplayObjects') => h.add(parseClassFile(src, asm)!);
@@ -438,6 +463,8 @@ export function selfCheck() {
   add('namespace Sims3.Gameplay.Objects.Beds;\npublic class Bed : GameObject, IHasWorldBuilderData\n{ void PostLoadFixup() {} }');
   add('namespace Sims3.Gameplay.Objects.Beds;\npublic class Bunk : Bed, IHasWorldBuilderData\n{');
   add('namespace Sims3.Gameplay.Objects.Beds;\npublic class Crib : Bed\n{');
+  add('namespace Sims3.Gameplay.Objects.Beds;\npublic class BuffetTable : GameObject\n{');
+  add('namespace Sims3.Gameplay.Objects.Beds;\npublic class Buffet : BuffetTable\n{');
   add('namespace Sims3.Gameplay.Objects.A;\npublic class Lamp : GameObject, IGameObject\n{');
   add('namespace Sims3.Gameplay.Objects.A;\npublic class Hut : RabbitHole\n{');
   add('namespace Sims3.Gameplay.Objects.A;\npublic abstract class RabbitHole : GameObject\n{');
@@ -447,7 +474,7 @@ export function selfCheck() {
   assert.equal(pinOf(h, 'Sims3.Gameplay.Objects.Beds.Bunk', true, true), null);          // Bed lifted, wb known
   assert.equal(pinOf(h, 'Sims3.Gameplay.Objects.Beds.Bunk', false, true), 'world builder data');
   assert.equal(pinOf(h, 'Sims3.Gameplay.Objects.Beds.Crib', true, true), 'Crib');         // subclass on the pin list still pins
-  assert.equal(pinOf(h, 'Sims3.Gameplay.Objects.A.Hut', true, true), 'rabbit hole');
+    assert.equal(pinOf(h, 'Sims3.Gameplay.Objects.A.Hut', true, true), 'rabbit hole');
   assert.equal(pinOf(h, 'Sims3.Gameplay.Objects.A.Barista', true, true), 'role giver');
   // hook classifier port: tables read from CloudedCore.cs; Bed RP lifted, Crib H3 PIN, Hut rabbit hole, CC override pins
   const ht = hookTables(readFileSync(join(ROOT, 'mods/ts3fixes/src/CloudedCore.cs'), 'utf8'));
@@ -455,6 +482,8 @@ export function selfCheck() {
   assert.equal(hookPinOf(h, ht, 'Sims3.Gameplay.Objects.Beds.Bunk', true, true), null);
   assert.equal(hookPinOf(h, ht, 'Sims3.Gameplay.Objects.Beds.Bunk', false, true), 'world builder data');
   assert.equal(hookPinOf(h, ht, 'Sims3.Gameplay.Objects.Beds.Crib', true, true), 'Crib');
+  assert.equal(pinOf(h, 'Sims3.Gameplay.Objects.Beds.Buffet', true, true), null);          // §48: BuffetTable replayed, lifted
+  assert.equal(hookPinOf(h, ht, 'Sims3.Gameplay.Objects.Beds.Buffet', true, true), null);
   assert.equal(hookPinOf(h, ht, 'Sims3.Gameplay.Objects.A.Hut', true, true), 'rabbit hole');
   add('namespace Cc.Mod;\npublic class Lamp2 : GameObject\n{ public override void OnStartup() {} }', 'CcMod');
   assert.equal(hookPinOf(h, ht, 'Cc.Mod.Lamp2', true, true), 'unknown scope Lamp2');
@@ -482,6 +511,10 @@ export function selfCheck() {
   assert.equal(u[2].reason, 'unit partner refused');
   assert.equal(pinLifted('Gangway', false, false), false); HB.on = true;
   assert.equal(pinLifted('Gangway', false, false), true); assert.equal(pinLifted('Houseboat', false, false), true); HB.on = false;
+  // §48: apartment pins drop only with --desim --apartments and only on apartment lots
+  assert.equal(aptLifted('apartment'), false); DS.desim = true; assert.equal(aptLifted('apartment'), false); DS.apt = true;
+  assert.equal(aptLifted('apartment'), true); assert.equal(aptLifted('residential'), false);
+  assert.deepEqual(dropApt('apartment', ['BuildableShell', 'TV']), ['TV']); assert.deepEqual(dropApt('community', ['BuildableShell']), ['BuildableShell']); DS.desim = DS.apt = false;
   const hk = new Hierarchy(), hadd = (src: string) => hk.add(parseClassFile(src, 'Sims3GameplayObjects')!);
   hadd('namespace N;\npublic class GameObject : ScriptObject\n{ public override void OnStartup() {} }');
   hadd('namespace N;\npublic class Plain : GameObject\n{');
@@ -540,9 +573,10 @@ export function calibrate(rows: LotRow[], logs: string[], outFile?: string) {
 // ---- main ---------------------------------------------------------------------------------------------------------
 if (import.meta.main) {
   const { values: a } = parseArgs({ options: { 'self-check': { type: 'boolean' }, game: { type: 'string' }, decomp: { type: 'string' }, seen: { type: 'string' },
-    out: { type: 'string' }, houseboats: { type: 'boolean' }, worlds: { type: 'string' }, atlas: { type: 'string' }, logs: { type: 'string' }, 'cal-out': { type: 'string' }, 'hooks-out': { type: 'string' }, 'disagree-out': { type: 'string' }, 'world-types': { type: 'boolean' }, lever3b: { type: 'boolean' }, desim: { type: 'boolean' } } });
+    out: { type: 'string' }, houseboats: { type: 'boolean' }, worlds: { type: 'string' }, atlas: { type: 'string' }, logs: { type: 'string' }, 'cal-out': { type: 'string' }, 'hooks-out': { type: 'string' }, 'disagree-out': { type: 'string' }, 'world-types': { type: 'boolean' }, lever3b: { type: 'boolean' }, desim: { type: 'boolean' }, apartments: { type: 'boolean' } } });
   if (a['self-check']) { selfCheck(); process.exit(0); }
-  HB.on = !!a.houseboats;
+  HB.on = !!a.houseboats; DS.desim = !!a.desim; DS.apt = !!a.apartments;
+  if (DS.apt && !DS.desim) throw new Error('--apartments needs --desim');
   const game = a.game ?? 'C:/Program Files (x86)/Steam/steamapps/common/The Sims 3';
   const decomp = a.decomp ?? join(ROOT, 'game-copy/decompiled');
   const atlas = a.atlas ?? (existsSync(join(ROOT, '../boundless-atlas/tools/lot-census.ts')) ? join(ROOT, '../boundless-atlas') : null);

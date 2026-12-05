@@ -1,0 +1,117 @@
+// Master holder matrix for clouded load (docs/370): joins two clouded-world-scan runs (today = no lever flags; levers = --houseboats
+// --world-types, plus the venue columns) into one row per lot and a holder family ranking.
+//   node tools/clouded-holders-matrix.ts --base base.csv --levers all.csv [--csv docs/data/clouded-holders-matrix-1205.csv] [--md docs/data/clouded-holders-matrix-1205.md]
+//   node tools/clouded-holders-matrix.ts --self-check
+// Offline facts only: the world files list NPC households (occupied homes), never the player's, so 'occupied' = NPC home here.
+import { readFileSync, writeFileSync } from 'node:fs';
+import { parseArgs } from 'node:util';
+import assert from 'node:assert/strict';
+
+export type Row = Record<string, string>;
+export function parseCsv(text: string): Row[] {
+  const L = text.replace(/\r/g, '').split('\n').filter(Boolean), h = L.shift()!.split(',');
+  return L.map(l => { const o: string[] = []; let c = '', q = false; for (let i = 0; i < l.length; i++) { const ch = l[i]; if (ch === '"') { if (q && l[i + 1] === '"') { c += '"'; i++; } else q = !q; } else if (ch === ',' && !q) { o.push(c); c = ''; } else c += ch; } o.push(c); return Object.fromEntries(h.map((k, i) => [k, o[i] ?? ''])); });
+}
+
+// holder family of one reason token: [family, hook, owner]. Hook ids are gap A's H1-H8 table; '-' = a rule, not a creator hook. [inferred mapping]
+const NONE = 'NONE';
+export const FAMILY: Record<string, [string, string, string]> = {
+  'household lives here': ['occupied NPC home (Sim on lot / LotHome / occupied)', '-', 'de-sim stub (gap F, docs/370 §42)'],
+  'houseboat lot': ['houseboat lot', 'H7', 'lever 2 (houseboats, §44)'], 'unit partner refused': ['houseboat unit partner (dock/boat count cap)', 'H7', 'lever 2 (houseboats, §44)'],
+  Houseboat: ['houseboat hull', 'H7', 'lever 2 (houseboats, §44)'], Gangway: ['gangway (dock)', 'H7', 'lever 2 (houseboats, §44)'], MooringPost: ['mooring post (dock)', 'H7', 'lever 2 (houseboats, §44)'],
+  'purchasable venue type': ['purchasable venue type (rule 14)', '-', 'lever 1 (venues, §43)'],
+  'untagged venue type': ['untagged venue type (kCommercialUndefined)', '-', NONE + ' (lever 1 §43.4 leaves it: EA counts objects)'],
+  'community: venue type not in this record version': ['venue type not decoded in this record version', '-', 'lever 1 (venues, §43) once the type is read'],
+  'future world': ['future world (rule 12)', 'H8', 'lever 3b (Oasis Landing, §45)'],
+  'future world: descendant home pick': ['future world residential: descendant home pick', 'H8', 'lever 3b (Oasis Landing, §45)'],
+  'rabbit hole': ['rabbit hole', 'H7', 'native per-object skip (planned)'], 'role giver': ['role giver (IRoleGiver)', 'H7', 'native per-object skip (planned)'],
+  urnstone: ['urnstone (IUrnstone)', 'H7', 'native per-object skip (planned)'], Vehicle: ['vehicle', 'H7', NONE],
+  ObjectSpawner: ['ObjectSpawner', 'H6', NONE], 'cause-effect spawner': ['cause-effect spawner (future worlds)', 'H6', NONE], 'time statue': ['time statue (future worlds)', 'H8', NONE], TimePortal: ['time portal', 'H8', NONE],
+  TombRoomMarker: ['tomb room / apartment shell (rule 15)', 'H8', NONE],
+  'tomb room or apartment shell': ['tomb room / apartment shell (rule 15)', 'H8', NONE],
+  'no objects': ['empty lot (nothing to cloud)', '-', 'not a holder (nothing to load or unload)'],
+  'lot type not decoded': ['lot type not decoded (tool gap)', '-', NONE + ' (scan tool gap)'], 'object list not decoded': ['object list not decoded (tool gap)', '-', NONE + ' (scan tool gap)'],
+  'occupancy unknown': ['occupancy unknown (no Atlas script facts)', '-', NONE + ' (scan tool gap)'],
+};
+const RP = ['BikeRack', 'Crib', 'Piano', 'StereoCommunity', 'BuffetTable', 'HorseJump', 'PublicRoomMarker', 'BuildableShell', 'ElevatorInterior', 'TubeElevator', 'HoloGraphicPlantObject', 'ClothingPedestal', 'Counter', 'Bed', 'TV', 'ParkingSpace', 'Mailbox'];
+export function famOf(tok: string): [string, string, string] {
+  if (FAMILY[tok]) return FAMILY[tok];
+  if (tok.startsWith('community: purchasable not known')) return ['venue purchasable flag unknown', '-', 'lever 1 (venues, §43) once the type is classed'];
+  if (RP.includes(tok)) return [`pin class ${tok}`, 'H3', NONE];
+  return [`class ${tok}`, '?', NONE];
+}
+// pin tokens of a reason string ('pins: a,b' -> [a, b]; a rule reason -> [reason])
+export const tokens = (reason: string): string[] => reason === '' ? [] : reason.startsWith('pins: ') ? reason.slice(6).split(',') : [reason];
+
+export type Out = { world: string; lot: string; kind: string; venue: string; objects: number; occupied: string; bornToday: string; bornAll: string; todayReasons: string[]; allReasons: string[] };
+export function joinRows(base: Row[], all: Row[]): Out[] {
+  const am = new Map(all.map(r => [r.world + '|' + r.lot, r]));
+  return base.map(b => {
+    const a = am.get(b.world + '|' + b.lot) ?? b;
+    const occ = b.reason_hooks === 'household lives here' || b.reason === 'household lives here';
+    // today: the mark (hook classifier); rule reasons first, then its pins
+    const todayR = b.reason_hooks || (b.would_born_hooks === 'yes' ? '' : b.reason);
+    let allR = a.reason === 'unit partner refused' ? a.reason : a.reason_venues;
+    const pins = (a.hook_pins || '').split(';').filter(Boolean);
+    let allT: string[];
+    if (occ) { // the stub lifts the occupied rules; every later rule and pin still counts
+      allT = [...(a.kind === 'apartment' ? ['tomb room or apartment shell'] : []), ...pins];
+      if (!+a.objects && !allT.length) allT = ['no objects'];
+    } else if (allR === '' || allR.startsWith('pins: ')) allT = pins; else allT = [allR];
+    if (!occ && allR.startsWith('pins: ') && !pins.length) allT = [];
+    if (allR === 'unit partner refused') allT = [allR];
+    return { world: b.world.replace('.world', ''), lot: b.lot, kind: b.kind, venue: b.venue, objects: +b.objects, occupied: occ ? 'NPC home' : a.reason === 'occupancy unknown' ? 'unknown' : 'none',
+      bornToday: b.would_born_hooks || b.would_born, bornAll: allT.length ? 'n' : 'y', todayReasons: tokens(todayR), allReasons: allT };
+  });
+}
+
+function selfCheck() {
+  assert.deepEqual(tokens('pins: a,b'), ['a', 'b']); assert.deepEqual(tokens(''), []); assert.deepEqual(parseCsv('a,b\n1,"x,y"\n'), [{ a: '1', b: 'x,y' }]);
+  const base: Row[] = [{ world: 'W.world', lot: '1', kind: 'residential', venue: '', objects: '3', would_born: 'no', reason: 'household lives here', would_born_hooks: 'no', reason_hooks: 'household lives here', hook_pins: '' }];
+  assert.equal(joinRows(base, base.map(r => ({ ...r, hook_pins: '' })))[0].bornAll, 'y');            // stub lifts an NPC home with no pins
+  assert.equal(joinRows(base, base.map(r => ({ ...r, hook_pins: 'rabbit hole' })))[0].bornAll, 'n'); // a pin still holds it
+  assert.equal(famOf('rabbit hole')[2].startsWith('native'), true); assert.equal(famOf('Zzz')[2], NONE);
+  console.log('clouded-holders-matrix self-check ok');
+}
+
+if (import.meta.main) {
+  const { values: a } = parseArgs({ options: { 'self-check': { type: 'boolean' }, base: { type: 'string' }, levers: { type: 'string' }, csv: { type: 'string' }, md: { type: 'string' } } });
+  if (a['self-check']) { selfCheck(); process.exit(0); }
+  const rows = joinRows(parseCsv(readFileSync(a.base!, 'utf8')), parseCsv(readFileSync(a.levers!, 'utf8')));
+  const esc = (s: string) => /[",]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+  const tag = (t: string) => { const [f, hk, own] = famOf(t); return `${t}=${f} [${hk}]`; };
+  const lines = ['world,lot,lot_kind,venue,objects,occupied,born_today,born_all_levers,pin_reasons_today,pin_reasons_all_levers,hook_ids_today'];
+  for (const r of rows) lines.push([r.world, r.lot, r.kind, r.venue, r.objects, r.occupied, r.bornToday, r.bornAll, r.todayReasons.join(' | '), r.allReasons.join(' | '),
+    [...new Set(r.todayReasons.map(t => famOf(t)[1]).filter(h => h !== '-'))].join(';')].map(v => esc(String(v))).join(','));
+  if (a.csv) writeFileSync(a.csv, lines.join('\n') + '\n');
+  // ---- markdown
+  const worlds = [...new Set(rows.map(r => r.world))].sort(), md: string[] = [];
+  md.push('# Clouded holder matrix, 2026-12-05', '', 'One row per lot in `clouded-holders-matrix-1205.csv`. Offline scan (`tools/clouded-world-scan.ts`, joined by `tools/clouded-holders-matrix.ts`) over the 14 installed worlds',
+    '(Riverview is not installed). **born today** = the hook classifier mark (gap E), no lever flags. **born with all levers** = `--houseboats` (lever 2) + `--world-types` (lever 3) + venue lift',
+    '(lever 1) + the de-sim stub (gap F) lifting the occupied-home rules. Pins that no lever touches still hold. [inferred] offline: pins come from class lists and the hook table, not from a game run;',
+    'the world files list NPC households only, so every occupied lot is an NPC home; household lots of a player save stay held by rule.', '',
+    '## Per-world totals', '', '| world | lots | born today | born all levers | still held | NPC homes | held by pins |', '|---|---:|---:|---:|---:|---:|---:|');
+  let tl = 0, tb = 0, ta = 0;
+  for (const w of worlds) { const rs = rows.filter(r => r.world === w), bt = rs.filter(r => r.bornToday === 'yes').length, ba = rs.filter(r => r.bornAll === 'y').length;
+    tl += rs.length; tb += bt; ta += ba; md.push(`| ${w} | ${rs.length} | ${bt} | ${ba} | ${rs.length - ba} | ${rs.filter(r => r.occupied === 'NPC home').length} | ${rs.filter(r => r.allReasons.some(t => !FAMILY[t])).length} |`); }
+  md.push(`| **total** | ${tl} | ${tb} | ${ta} | ${tl - ta} | ${rows.filter(r => r.occupied === 'NPC home').length} | |`, '', 'Born today counts only `yes`; `venue?` (venue purchasable flag unknown) lots are not counted as born.', '');
+  const rank = (get: (r: Out) => string[], title: string) => {
+    const m = new Map<string, { lots: number; sole: number; per: Map<string, number>; own: string; fam: string; hk: string }>();
+    for (const r of rows) { const ts = [...new Set(get(r))]; for (const t of ts) { const [fam, hk, own] = famOf(t), key = fam; const v = m.get(key) ?? { lots: 0, sole: 0, per: new Map(), own, fam, hk }; v.lots++; if (ts.length === 1) v.sole++; v.per.set(r.world, (v.per.get(r.world) ?? 0) + 1); m.set(key, v); } }
+    md.push(title, '', '| # | holder family | hook | lots held | sole holder | owner | per world |', '|--:|---|---|--:|--:|---|---|');
+    [...m.values()].sort((x, y) => y.lots - x.lots).forEach((v, i) => md.push(`| ${i + 1} | ${v.fam} | ${v.hk} | ${v.lots} | ${v.sole} | ${v.own.startsWith(NONE) ? '**NO OWNER** ' + v.own.slice(NONE.length).trim() : v.own} | ${[...v.per].sort((x, y) => y[1] - x[1]).map(([w, n]) => `${w} ${n}`).join(', ')} |`));
+    md.push('');
+    return m;
+  };
+  rank(r => r.todayReasons, '## Holder family ranking, today (the mark names only the first failing rule per lot, so occupied homes hide their pins; a lot counts once per family it carries; "sole holder" = the only family on that lot, so lifting it frees the lot)');
+  const after = rank(r => r.allReasons, '## Holder family ranking, after all levers (what is still held; the target list)');
+  const noOwner = [...after.values()].filter(v => v.own.startsWith(NONE)), planned = [...after.values()].filter(v => v.own.includes('planned'));
+  md.push('## Families with no owner yet (after all levers)', '', ...noOwner.sort((x, y) => y.lots - x.lots).map(v => `- **${v.fam}** (${v.hk}): ${v.lots} lots, ${v.sole} sole${v.own.length > NONE.length ? ' ' + v.own.slice(NONE.length).trim() : ''}`), '',
+    '## Planned owners (not built)', '', ...planned.map(v => `- ${v.fam}: ${v.lots} lots, ${v.sole} sole, ${v.own}`), '',
+    '## Rules and caveats', '', '- Household lots of a player save are never cloudable by rule; the world files cannot show them, so they are absent here.',
+    '- Hook ids are mapped from the pin names (H7 = rabbit hole / role giver / urnstone / vehicle / houseboat, H6 = spawner, H8 = future-world and tomb markers, H3 = replay-list pin classes) [inferred].',
+    '- Lever 2 unit rule is offline: a dock and its houseboat lot are born only whole; pairs are capped by count, not decoded (scan tool shortcut).',
+    '- The merge of lever 2 / lever 3 branches was too conflicted in code; only their scan-tool changes were ported (3-way) into this branch. Venue columns come from lever 1, the stub counts from gap F.');
+  if (a.md) writeFileSync(a.md, md.join('\n') + '\n');
+  console.log(`rows ${rows.length}, born today ${tb}, born all levers ${ta}`);
+}

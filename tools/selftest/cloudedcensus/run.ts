@@ -136,7 +136,7 @@ console.log('household move-in twin drop and household-born log ok');
 
 // docs/370 §41: the mark decides pins by hooks (CldHookPin), the page-in kinds (REC / ENG / ENSURE) come from the classifier.
 const cen = readFileSync(join(ROOT, 'mods', 'ts3fixes', 'src', 'CloudedCensus.cs'), 'utf8');
-if (!cen.includes('string pin = sCldLiftWb >= 0 ? CldHookPin(g, out key) : CldPinOf(g, out key);') || !cen.includes('"cloudedhooks: disagree type="')) { console.log('FAIL mark not wired to the hook classifier'); process.exit(1); }
+if (!cen.includes('string pin = sCldLiftWb >= 0 ? CldHookPin(g, aptUnit, out key) : CldPinOf(g, out key);') || !cen.includes('"cloudedhooks: disagree type="')) { console.log('FAIL mark not wired to the hook classifier'); process.exit(1); }
 if (!born.includes('CbArchObj(GameObject g) { return CloudedCore.Has(CldHooksOf(g.GetType()), CloudedCore.kRuleRec)') || !born.includes('CloudedCore.kRuleEng)) l.Add(g);') || !born.includes('CloudedCore.kRuleEnsure)) l.Add(g);')) { console.log('FAIL page-in kinds not by hook'); process.exit(1); }
 console.log('hook classifier wired (mark + page-in) ok');
 
@@ -149,17 +149,19 @@ import { writeFileSync } from 'node:fs';
 const core = readFileSync(join(ROOT, 'mods', 'ts3fixes', 'src', 'CloudedCore.cs'), 'utf8');
 const mutants: [string, string, string][] = [
   ['CC override no longer pins', 'if (!l.Known && (l.Statics > 0 || l.Instance > 0 || l.Cctor))', 'if (false)'],
-  ['unknown H3 default not PIN', 'H3(kRulePin, "BarProfessional"', 'H3(kRuleWhole, "BarProfessional"'],
+  ['unknown H3 default not PIN', 'H3(kRulePin, "BikeRack"', 'H3(kRuleWhole, "BikeRack"'],
   ['RP always lifted', 'h.Pins = !(lifts && PinLifted(h.Key, wbKnown, spawnerQuiet));', 'h.Pins = false;'],
   ['Platform not REC', '{ "Stairs", "Pool", "Platform" }', '{ "Stairs", "Pool" }'],
   ['drop keeps unrecorded copies', 'Array.IndexOf(recordIds, layerIds[i]) < 0', 'Array.IndexOf(recordIds, layerIds[i]) >= 0'],
+  ['§48 replay keys not lifted', 'case "StereoCommunity": case "BuffetTable": case "PoolBar": case "BarProfessional": case "VelvetRopes": case "TreasureChestEP10": return true;', ''],
   ['untagged venue not refused', 'f.PurchasableVenue, f.UntaggedVenue, f.TombOrShell', 'f.PurchasableVenue, kNo, f.TombOrShell'],
   ['resort lifted', 'venuesLater && f.Resort == kNo) continue;   // venue', 'venuesLater && f.Resort != kUnknown) continue;   // venue'],
   ['daily run at t1 not counted', 'return (int)(Math.Floor(h1 / 24.0) - Math.Floor(h0 / 24.0));', 'return (int)(Math.Ceiling(h1 / 24.0) - Math.Ceiling(h0 / 24.0));'],
   ['daily run hour ignored', 'double h0 = (double)t0 / tph - hourOfDay, h1 = (double)t1 / tph - hourOfDay;', 'double h0 = (double)t0 / tph, h1 = (double)t1 / tph;'],
+  ['B2 apartment unit lifted without the stub', 'if (rule[i] == kTombOrShell && f.DesimClear == kYes && f.ApartmentUnit == kYes) continue;', 'if (rule[i] == kTombOrShell && f.ApartmentUnit == kYes) continue;'],
   ['kept spawn off-query counted', 'native - rand - keptSeen - keptOff -', 'native - rand - keptSeen -'],
   ['§47 stray gnome not pinned', 'Add(m, kRulePin, "H6", "stray gnome")', 'Add(m, kRuleWF, "H6", "stray gnome")'],
-  ['§47 buffet/jump replay not lifted', 'case "BuffetTable": case "HorseJump": return true;', 'case "BuffetTable": case "HorseJump": return false;'],
+  ['§47 jump replay not lifted', 'case "HorseJump": return true;   // §47', 'case "HorseJump": return false;   // §47'],
   ['§47 buffet/jump not RP', 'H3(kRuleRp, "BuffetTable", "HorseJump");', 'H3(kRuleWF, "BuffetTable", "HorseJump");'],
   ['§47 B3 gym count off by one', 'if (c[kCGym] >= t[kTGym]) return kMtGym;', 'if (c[kCGym] > t[kTGym]) return kMtGym;'],
   ['§47 B3 park with rabbit hole', 'c[kCPark] >= t[kTPark] && c[kCRabbitHole] == 0', 'c[kCPark] >= t[kTPark]'],
