@@ -4,6 +4,7 @@ using System.Reflection;
 using Sims3.Gameplay;
 using Sims3.Gameplay.Abstracts;
 using Sims3.Gameplay.Core;
+using Sims3.Gameplay.CAS;
 using Sims3.Gameplay.Objects.Beds;
 using Sims3.Gameplay.Objects.Counters;
 using Sims3.Gameplay.Objects.Electronics;
@@ -29,6 +30,60 @@ namespace Ts3Fixes
         static int sCbWbData = -1;
 
         const BindingFlags kCbAny = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static | BindingFlags.Instance;
+
+        // docs/370 §48 B1 (I-660-B03): calls of EA's TreasureChestEP10.OnHouseholdChanged that passed its ActiveHousehold test this
+        // session, counted inside the call itself, so the listener's registration time does not matter. Reset at world load (before
+        // EA's StartUp adds the listener). sCbChestBase: the count when a lot left the world; born lots have none (= 0). Not saved:
+        // a born lot reloads its chests from the world file and nobody can open a clouded chest. shortcut: a re-cloud (page-out of
+        // a lot loaded from a save) must call CbChestLeft and keep the value in its sidecar; the recloud lane owns that.
+        static int sCbChestSel;
+        static readonly Dictionary<ulong, int> sCbChestBase = new Dictionary<ulong, int>();
+        static void CbChestReset() { sCbChestSel = 0; sCbChestBase.Clear(); }
+        internal static void CbChestLeft(ulong lotId) { sCbChestBase[lotId] = sCbChestSel; }
+
+        // docs/370 §48 B2 (I-660-B05): while an apartment lot is out (born, not paged in), EA's Lot.UpdateVirtualResidentialSlots
+        // would read no PublicRoomMarker and clear the saved slots flag, and PlayFlowModel.Shutdown then evicts the lot's virtual
+        // residents (Household.FindSuitableServiceAndTownieAccomodations walks AllHabitableShellLots), a saved change; AssignNPCDoors
+        // would find no doors and drop every door mapping. Both keep the saved data while the lot is out; the page-in runs them.
+        // GetAssociatedNPCDoor (virtual-home routes, Instantiate of a virtual resident at its door) pages the lot in first.
+        static int sCbAptKept;
+        static bool CbOut(Lot lot) { return lot != null && CbCount() > 0 && CbIndex(lot.LotId) >= 0; }
+        public class CbAptHooks
+        {
+            public void SlotsHook()
+            {
+                Lot lot = (Lot)(object)this;
+                if (CbOut(lot)) { if (sCbAptKept++ < 3) DiagLine("cloudedborn: apartment-slots kept lot=0x" + lot.LotId.ToString("X16") + " flag=" + lot.HasVirtualResidentialSlots); return; }
+                SlotsOrig();
+            }
+            public void SlotsOrig() { } // receives Lot.UpdateVirtualResidentialSlots
+            public void DoorsHook()
+            {
+                if (CbOut((Lot)(object)this)) return;
+                DoorsOrig();
+            }
+            public void DoorsOrig() { } // receives Lot.AssignNPCDoors
+            public Sims3.Gameplay.Abstracts.Door DoorOfHook(object who)
+            {
+                try { Lot lot = (Lot)(object)this; if (CbOut(lot)) { DiagLine("cloudedborn: pagein-for apartment door lot=0x" + lot.LotId.ToString("X16")); CbFirst(lot, "apartment door"); } } catch (Exception) { }
+                return DoorOfOrig(who);
+            }
+            public Sims3.Gameplay.Abstracts.Door DoorOfOrig(object who) { return null; } // receives Lot.GetAssociatedNPCDoor
+        }
+
+        public class CbChestHooks
+        {
+            public static Sims3.Gameplay.EventSystem.ListenerAction SelHook(Sims3.Gameplay.EventSystem.Event e)
+            {
+                if (Household.ActiveHousehold != null)
+                {
+                    sCbChestSel++;
+                    if (sCbChestSel <= 3) DiagLine("cloudedborn: chest-select n=" + sCbChestSel + " born=" + CbCount());
+                }
+                return SelOrig(e);
+            }
+            public static Sims3.Gameplay.EventSystem.ListenerAction SelOrig(Sims3.Gameplay.EventSystem.Event e) { return Sims3.Gameplay.EventSystem.ListenerAction.Keep; } // receives TreasureChestEP10.OnHouseholdChanged's original body
+        }
 
         static void CbWorldStartReplay(Lot lot, uint flags)
         {
@@ -188,6 +243,34 @@ namespace Ts3Fixes
                 MethodInfo vr = typeof(Sims3.Gameplay.Objects.Miscellaneous.VelvetRopes).GetMethod("OnCreationAlarmCallback", kCbAny);
                 foreach (GameObject g in objs)
                     if (g is Sims3.Gameplay.Objects.Miscellaneous.VelvetRopes) vr.Invoke(g, null);
+                // docs/370 §48 B1: TreasureChestEP10's household-select listener resets every loaded chest; the lot's chests missed
+                // every call since the lot left the world (born: this session's world load)
+                step = "TreasureChestEP10";
+                int bas, chests = 0;
+                if (!sCbChestBase.TryGetValue(lot.LotId, out bas)) bas = 0;
+                if (sCbChestSel > bas)
+                {
+                    MethodInfo reset = typeof(Sims3.Gameplay.Objects.Miscellaneous.TreasureChestEP10).GetMethod("ResetToUnopened", kCbAny);
+                    foreach (GameObject g in objs)
+                        if (g is Sims3.Gameplay.Objects.Miscellaneous.TreasureChestEP10) { reset.Invoke(g, null); chests++; }
+                    if (chests > 0) DiagLine("cloudedborn: chest-reset lot=0x" + lot.LotId.ToString("X16") + " chests=" + chests + " sel=" + sCbChestSel + " base=" + bas);
+                }
+                sCbChestBase.Remove(lot.LotId);
+                // docs/370 §48 B2 (I-660-B05): an apartment lot (virtual residential slots) paged in as one unit. EA's Lot.PostWorldLoad
+                // steps that need the lot's objects (the slots flag is re-derived by CbFinish), the elevator portals
+                // (ElevatorInterior.PostWorldLoadFixup's per-lot body), the wall mailbox of each virtual household (Lot.VirtualMoveIn's
+                // call, idempotent) and the NPC doors (EA's Household.FindSuitableServiceAndTownieAccomodations step, skipped while out)
+                step = "apartment";
+                if (lot.HasVirtualResidentialSlots)
+                {
+                    typeof(Lot).GetMethod("CacheRoomObjects", kCbAny).MakeGenericMethod(typeof(IPortalConnectionObject)).Invoke(lot, null);
+                    Sims3.Gameplay.Objects.Elevator.ElevatorInterior.ElevatorPortalComponent.UpdateAllElevatorPortalsOnLot(lot);
+                    Mailbox box = lot.FindMailbox();
+                    int hh = 0;
+                    if (box != null) foreach (Household h in lot.VirtualSlotHouseholds) if (h != null) { box.MoveIn(h, true); hh++; }
+                    lot.AssignNPCDoors();
+                    DiagLine("cloudedborn: apartment-replay lot=0x" + lot.LotId.ToString("X16") + " households=" + hh + " sims=" + lot.VirtualSlotsFilled);
+                }
             }
             catch (Exception x) { DiagLine("cloudedborn: replay lot=0x" + lot.LotId.ToString("X16") + " step " + step + " threw " + x.GetType().Name + ": " + x.Message); }
         }

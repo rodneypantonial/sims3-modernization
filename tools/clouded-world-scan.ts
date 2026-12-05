@@ -3,7 +3,7 @@
 // (not seen in a clouded run log, not a pin, not architecture or a replayed pin). Read only; no game run.
 //
 //   node tools/clouded-world-scan.ts [--game <TS3 install dir>] [--decomp <decompiled script dir>] [--seen <class list>]
-//        [--out docs/data/clouded-world-scan-1205.csv] [--worlds a.world,b.world] [--houseboats] [--world-types]   (lever 2 units, docs/370 §44; lever 3 rules, §45)
+//        [--out docs/data/clouded-world-scan-1205.csv] [--worlds a.world,b.world] [--houseboats] [--world-types] [--desim [--apartments]]   (lever 2 units, docs/370 §44; lever 3 rules, §45)
 //   node tools/clouded-world-scan.ts --self-check        synthetic fixtures, no game data
 //
 // Formats [verified on file 2026-12-05, Sunset Valley + 13 other worlds; Atlas docs/063 for the object list]:
@@ -208,10 +208,16 @@ const GAMEPLAY = new Set(['Sims3GameplaySystems', 'Sims3GameplayObjects', 'Sims3
 // --houseboats (lever 2, docs/370 §44, kCloudedHouseboats): a dock and its moored houseboat lot are one unit, so the Houseboat hull and
 // the Gangway are no pins and the houseboat-lot rule is lifted; a unit is born only whole (unitCap below)
 export const HB = { on: false };
+// --desim / --apartments (docs/370 §42/§48, kCloudedDesimStub): with the stub the occupied-home rule is lifted (the household is decided live);
+// with --apartments (needs --desim) an apartment lot also loses rule 16 and the four apartment pins (CloudedCore.AptUnitLifted)
+export const DS = { desim: false, apt: false };
+export const APT_PINS = ['TombRoomMarker', 'PublicRoomMarker', 'ElevatorInterior', 'BuildableShell'];
+export const aptLifted = (kind: string) => DS.desim && DS.apt && kind === 'apartment';
+const dropApt = (kind: string, pins: string[]) => aptLifted(kind) ? pins.filter(p => !APT_PINS.includes(p)) : pins;
 export function pinLifted(key: string, wbKnown: boolean, spawnerQuiet: boolean) {
   if (HB.on && (key === 'Houseboat' || key === 'Gangway')) return true;
   return key === 'world builder data' ? wbKnown : ['Counter', 'Bed', 'TV', 'ParkingSpace', 'MooringPost', 'Mailbox', 'IPartOfCookingProcess', 'IDataDrivenObject', 'IArtPedestal',
-    'StereoCommunity', 'BuffetTable', 'PoolBar', 'BarProfessional', 'VelvetRopes'].includes(key) || (key === 'ObjectSpawner' && spawnerQuiet);
+    'StereoCommunity', 'BuffetTable', 'PoolBar', 'BarProfessional', 'VelvetRopes', 'TreasureChestEP10'].includes(key) || (key === 'ObjectSpawner' && spawnerQuiet);
 }
 // Lever 1 (kCloudedVenues, docs/370 §43): pins the venue lever handles by destination page-in instead of a pin. Empty by the §43
 // table: rabbit holes (careers bind at world start), role givers (staff up to 30 sim-min late) stay pins.
@@ -342,11 +348,11 @@ export function scanWorld(file: string, product: Map<bigint, string>, h: Hierarc
     // CloudedCore.Decide order for the facts a file holds; Sims-on / refs / camera follow the occupied homes at a new game.
     // venues (lever 1): rule 14 off and VENUE_LIFT pins lifted, so the venue sub type no longer decides anything
     const extraPins = (): string[] => future && worldTypes ? [has('ICauseEffectSpawner') ? 'cause-effect spawner' : '', has('ITimeStatue') ? 'time statue' : ''].filter(Boolean) : [];
-    const pinsOf = (venues: boolean) => [...new Set(cls.map(c => pinOf(h, c, wbKnown, spawnerQuiet, venues)).filter(Boolean).concat(extraPins()))] as string[];
+    const pinsOf = (venues: boolean) => dropApt(kind, [...new Set(cls.map(c => pinOf(h, c, wbKnown, spawnerQuiet, venues)).filter(Boolean).concat(extraPins()))] as string[]);
     const why = (pins: string[], venues = false) => all === null ? 'object list not decoded' : !lt ? 'lot type not decoded' : occ === null ? 'occupancy unknown'
-      : occ ? 'household lives here' : hbLot && !HB.on ? 'houseboat lot' : future && !worldTypes ? 'future world' : future && lt.type === 0 ? 'future world: descendant home pick' : lt.type === 1 && PURCHASABLE.has(venue) && !(venues && venueRuleLifted(venue)) ? 'purchasable venue type'
+      : occ && !DS.desim ? 'household lives here' : hbLot && !HB.on ? 'houseboat lot' : future && !worldTypes ? 'future world' : future && lt.type === 0 ? 'future world: descendant home pick' : lt.type === 1 && PURCHASABLE.has(venue) && !(venues && venueRuleLifted(venue)) ? 'purchasable venue type'
       : lt.type === 1 && venue === 'kCommercialUndefined' ? 'untagged venue type'
-      : venue === 'kEP9_Apartment' || has('TombRoomMarker') ? 'tomb room or apartment shell' : pins.length ? 'pins: ' + pins.join(',')
+      : (venue === 'kEP9_Apartment' || has('TombRoomMarker')) && !aptLifted(kind) ? 'tomb room or apartment shell' : pins.length ? 'pins: ' + pins.join(',')
       : !cls.length ? 'no objects' : venues && venueRuleLifted(venue) ? '' : lt.type === 1 && lt.sub < 0 ? 'community: venue type not in this record version'
       : lt.type === 1 && !NOT_PURCHASABLE.has(venue) ? 'community: purchasable not known for ' + venue : '';
     const classPins = pinsOf(false), reason = why(classPins), reasonVenues = why(pinsOf(true), true);
@@ -362,7 +368,7 @@ export function scanWorld(file: string, product: Map<bigint, string>, h: Hierarc
         if (!a !== !b) disagree.push(`${last(c)} classlist=${a ?? 'none'} hooks=${b ?? 'none'}`);
       }
       extraPins().forEach(x => hp.add(x));
-      hpins = [...hp];
+      hpins = dropApt(kind, [...hp]);
     }
     const uncovered = new Map<string, number>();
     if (born !== 'no') for (const c of cls) if (!covered(h, c, seen)) uncovered.set(c, (uncovered.get(c) ?? 0) + 1);
@@ -497,6 +503,10 @@ export function selfCheck() {
   assert.equal(u[2].reason, 'unit partner refused');
   assert.equal(pinLifted('Gangway', false, false), false); HB.on = true;
   assert.equal(pinLifted('Gangway', false, false), true); assert.equal(pinLifted('Houseboat', false, false), true); HB.on = false;
+  // §48: apartment pins drop only with --desim --apartments and only on apartment lots
+  assert.equal(aptLifted('apartment'), false); DS.desim = true; assert.equal(aptLifted('apartment'), false); DS.apt = true;
+  assert.equal(aptLifted('apartment'), true); assert.equal(aptLifted('residential'), false);
+  assert.deepEqual(dropApt('apartment', ['BuildableShell', 'TV']), ['TV']); assert.deepEqual(dropApt('community', ['BuildableShell']), ['BuildableShell']); DS.desim = DS.apt = false;
   const hk = new Hierarchy(), hadd = (src: string) => hk.add(parseClassFile(src, 'Sims3GameplayObjects')!);
   hadd('namespace N;\npublic class GameObject : ScriptObject\n{ public override void OnStartup() {} }');
   hadd('namespace N;\npublic class Plain : GameObject\n{');
@@ -555,9 +565,10 @@ export function calibrate(rows: LotRow[], logs: string[], outFile?: string) {
 // ---- main ---------------------------------------------------------------------------------------------------------
 if (import.meta.main) {
   const { values: a } = parseArgs({ options: { 'self-check': { type: 'boolean' }, game: { type: 'string' }, decomp: { type: 'string' }, seen: { type: 'string' },
-    out: { type: 'string' }, houseboats: { type: 'boolean' }, worlds: { type: 'string' }, atlas: { type: 'string' }, logs: { type: 'string' }, 'cal-out': { type: 'string' }, 'hooks-out': { type: 'string' }, 'world-types': { type: 'boolean' }, 'disagree-out': { type: 'string' } } });
+    out: { type: 'string' }, houseboats: { type: 'boolean' }, desim: { type: 'boolean' }, apartments: { type: 'boolean' }, worlds: { type: 'string' }, atlas: { type: 'string' }, logs: { type: 'string' }, 'cal-out': { type: 'string' }, 'hooks-out': { type: 'string' }, 'world-types': { type: 'boolean' }, 'disagree-out': { type: 'string' } } });
   if (a['self-check']) { selfCheck(); process.exit(0); }
-  HB.on = !!a.houseboats;
+  HB.on = !!a.houseboats; DS.desim = !!a.desim; DS.apt = !!a.apartments;
+  if (DS.apt && !DS.desim) throw new Error('--apartments needs --desim');
   const game = a.game ?? 'C:/Program Files (x86)/Steam/steamapps/common/The Sims 3';
   const decomp = a.decomp ?? join(ROOT, 'game-copy/decompiled');
   const atlas = a.atlas ?? (existsSync(join(ROOT, '../boundless-atlas/tools/lot-census.ts')) ? join(ROOT, '../boundless-atlas') : null);

@@ -220,10 +220,15 @@ namespace Ts3Fixes
                 || n.StartsWith("WorldLoad") || n.StartsWith("OnPreLoad") || n == "Startup" || n == "StartUp" || n == "GameplayInit";
         }
 
-        internal static CloudedCore.HookResult CldHooksOf(Type type)
+        internal static CloudedCore.HookResult CldHooksOf(Type type) { return CldHooksOf(type, false); }
+
+        // aptUnit (docs/370 §48 B2): the object sits on an apartment lot the mark may cloud as a unit; own cache
+        static readonly Dictionary<Type, CloudedCore.HookResult> sCldHooksApt = new Dictionary<Type, CloudedCore.HookResult>();
+        internal static CloudedCore.HookResult CldHooksOf(Type type, bool aptUnit)
         {
             CloudedCore.HookResult r;
-            if (sCldHooks.TryGetValue(type, out r)) return r;
+            Dictionary<Type, CloudedCore.HookResult> cache = aptUnit ? sCldHooksApt : sCldHooks;
+            if (cache.TryGetValue(type, out r)) return r;
             List<CloudedCore.HookLevel> chain = new List<CloudedCore.HookLevel>();
             for (Type t = type; t != null && t != typeof(GameObject) && t != typeof(object); t = t.BaseType)
             {
@@ -238,8 +243,8 @@ namespace Ts3Fixes
             }
             List<string> ifs = new List<string>();
             foreach (Type i in type.GetInterfaces()) ifs.Add(i.Name);
-            r = CloudedCore.ClassifyHooks(chain.ToArray(), ifs.ToArray(), sCldLiftWb >= 0, sCldLiftWb == 1, sCldLiftSpawner == 1);
-            sCldHooks[type] = r;
+            r = CloudedCore.ClassifyHooks(chain.ToArray(), ifs.ToArray(), sCldLiftWb >= 0, sCldLiftWb == 1, sCldLiftSpawner == 1, aptUnit);
+            cache[type] = r;
             return r;
         }
 
@@ -248,18 +253,18 @@ namespace Ts3Fixes
         static void CldHooksReset(bool wb, bool spawner)
         {
             int ctx = (wb ? 1 : 0) | (spawner ? 2 : 0);
-            if (ctx != sCldHooksCtx) { sCldHooks.Clear(); sCldHooksCtx = ctx; }
+            if (ctx != sCldHooksCtx) { sCldHooks.Clear(); sCldHooksApt.Clear(); sCldHooksCtx = ctx; }
         }
 
         // the mark's pin: the hook classifier decides; the class-name lists (CldPinOf) are the cross-check (docs/370 §41.2)
-        static string CldHookPin(GameObject g, out string key)
+        static string CldHookPin(GameObject g, bool aptUnit, out string key)
         {
             string oldKey;
             string old = CldPinOf(g, out oldKey);
-            CloudedCore.HookResult h = CldHooksOf(g.GetType());
+            CloudedCore.HookResult h = CldHooksOf(g.GetType(), aptUnit);
             key = h.Pins ? h.Key : null;
             Type t = g.GetType();
-            if (!sCldHookLogged.ContainsKey(t))
+            if (!aptUnit && !sCldHookLogged.ContainsKey(t))
             {
                 sCldHookLogged[t] = true;
                 DiagLine(CloudedCore.HookLine(t.FullName, h));
@@ -323,6 +328,9 @@ namespace Ts3Fixes
             // and only the world-builder first visit prunes them, so after a save every born lot read "tomb room" (rerun8 game 2).
             // A born lot has no objects yet; the mark found no marker on it (TombRoomMarker is a pin class).
             f.TombOrShell = CldB(lot.GetObjects<Sims3.Gameplay.Objects.TombRoomMarker>().Length != 0 || lot.HasVirtualResidentialSlots || lot.IsApartmentLot);
+            f.ApartmentUnit = CldB(lot.HasVirtualResidentialSlots || lot.IsApartmentLot);
+            // §48 B2: the mark with the de-sim stub on lifts the shared shell pins of an apartment lot (the lot then clouds whole)
+            bool aptUnit = sCldLiftWb >= 0 && f.ApartmentUnit == CloudedCore.kYes && UdOn();
             int n = 0;
             foreach (GameObject g in lot.GetObjects<GameObject>())
             {
@@ -331,7 +339,7 @@ namespace Ts3Fixes
                 if (f.PinnedObject != null && !sCldAllPins) continue;
                 string key;
                 // the mark (cloudedborn) decides by hooks (docs/370 §41); live scan, census and Atlas keep the class lists
-                string pin = sCldLiftWb >= 0 ? CldHookPin(g, out key) : CldPinOf(g, out key);
+                string pin = sCldLiftWb >= 0 ? CldHookPin(g, aptUnit, out key) : CldPinOf(g, out key);
                 if (pin == null) continue;
                 if (f.PinnedObject == null) f.PinnedObject = pin;
                 if (sCldAllPins)

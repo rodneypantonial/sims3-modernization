@@ -79,6 +79,10 @@ namespace Ts3Fixes
             Patch(typeof(RealEstateManager), "ChooseLot", typeof(CbHooks), "ChooseLotHook", "ChooseLotOrig");
             Patch(typeof(Sims3.Gameplay.UI.MovingDialog), "Show", typeof(CbHooks), "MovingShowHook", "MovingShowOrig");
             Patch(typeof(Sims3.Gameplay.WorldBuilderUtil.WorldBuilderData), "StartupComplete", typeof(CbHooks), "WbCompleteHook", "WbCompleteOrig");
+            Patch(typeof(Sims3.Gameplay.Objects.Miscellaneous.TreasureChestEP10), "OnHouseholdChanged", typeof(CbChestHooks), "SelHook", "SelOrig");   // docs/370 B1 (section 48)
+            Patch(typeof(Lot), "UpdateVirtualResidentialSlots", typeof(CbAptHooks), "SlotsHook", "SlotsOrig");   // docs/370 B2 (section 48)
+            Patch(typeof(Lot), "AssignNPCDoors", typeof(CbAptHooks), "DoorsHook", "DoorsOrig");
+            Patch(typeof(Lot), "GetAssociatedNPCDoor", typeof(CbAptHooks), "DoorOfHook", "DoorOfOrig");
         }
 
         // native first: CloudedNative is registered only when [Clouded] Born=1 went live
@@ -103,7 +107,7 @@ namespace Ts3Fixes
         {
             sCbChecked = false;
             if (!CbLive()) return;
-            sCbEpoch++; sCbHold = false; sCbBank = 0; sCbBackoff.Clear(); sCbFails.Clear(); sCbMust.Clear(); sCbSeenSit.Clear(); sCbChecks.Clear(); sCbKept.Clear(); sCbHidden.Clear(); sCbArch.Clear(); sCbHhBorn.Clear(); sCbNextScan = 0; UdReset();
+            sCbEpoch++; sCbHold = false; sCbBank = 0; sCbBackoff.Clear(); sCbFails.Clear(); sCbMust.Clear(); sCbSeenSit.Clear(); sCbChecks.Clear(); sCbKept.Clear(); sCbHidden.Clear(); sCbArch.Clear(); sCbHhBorn.Clear(); sCbNextScan = 0; UdReset(); CbChestReset();
             int n = -1;
             try
             {
@@ -662,7 +666,7 @@ namespace Ts3Fixes
                     f.Objects = (int)CloudedNative.Expect(Lo(id), Hi(id), 0); f.ObjectsScanned = CloudedCore.kYes; f.PinnedObject = null;
                     bool vac = (CloudedNative.Expect(Lo(id), Hi(id), 3) & 2) != 0;
                     r = CloudedCore.Decide(f, vac);
-                    if (r != CloudedCore.kCloudable && UdOn() && UnloadDesimCore.Lifts(r)) r = UdLive(lot, f, vac, r);   // docs/370 §42
+                    if (r != CloudedCore.kCloudable && UdOn() && (UnloadDesimCore.Lifts(r) || (r == CloudedCore.kTombOrShell && f.ApartmentUnit == CloudedCore.kYes))) r = UdLive(lot, f, vac, r);   // �48 B2: a vacant apartment unit   // docs/370 §42
                 }
                 catch (Exception) { r = CloudedCore.kUnknownFact; }
                 if (r != CloudedCore.kCloudable) sCbMust.Add(new KeyValuePair<ulong, int>(id, r));

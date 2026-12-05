@@ -1623,3 +1623,37 @@ NPC and de-simmed by §42 could be clouded as a unit (B2); a partial unload (one
 shell doors, elevators and hallway markers are shared lot objects. Built (behind `[Clouded] Born`, no new switch): CloudedCore H3 RP
 + `PinLifted` for the five classes, `CloudedReplay.CbReplayEpB`, scan port, selftest checks + mutation (`cloudedcensus` 7/7), and the
 stale `unknown H3 default` mutant anchor. Offline born gain (hook classifier): Isla Paradiso 32 -> 34; SU one more `venue?`.
+
+### 48.1 Built: B1 chest counter, B2 apartment units, B08 recheck (2026-12-05, static, built, not run)
+
+Merged into this branch first: `gaps/f-desim-stub-1205` (§42, gapf2) and `gaps/scan-decode-1205` (scan decodes every record version,
+§43). Switches unchanged (no new switch; everything sits behind `[Clouded] Born`, B2 also behind `kCloudedDesimStub`, both default off).
+
+**B1 `TreasureChestEP10`** (I-660-B03 closed by design, B09). `CbChestHooks` wraps EA's private `OnHouseholdChanged` and counts each
+call that passes EA's own `ActiveHousehold` test; the count resets at world load (before EA's `StartUp` adds its listener), so the
+order of the listener and the mark no longer matters. The class moves from H3 PIN to RP (`PinLifted`). Page-in (`CbReplayEpB`): when
+the count moved since the lot left the world (born = 0), `ResetToUnopened` on the lot's chests, log
+`cloudedborn: chest-reset lot=.. chests=N sel=M base=B`; first three counts log `cloudedborn: chest-select n=..`. A born chest reloads
+from the world file, so no saved counter is needed; a re-cloud must call `CbChestLeft(lot)` and keep the value in its sidecar (recloud lane).
+
+**B2 apartment units** (I-660-B05 answered, B10). Static answer (decompiled 1.67): the shell door `PostLoadFixup`s are empty, the elevator
+fixup is per lot and repeatable, but a lot out at world load breaks two saved things: `UpdateVirtualResidentialSlots` (from
+`Lot.PostWorldLoad`) clears the slots flag when no `PublicRoomMarker` is loaded, and `PlayFlowModel.Shutdown` ->
+`FindSuitableServiceAndTownieAccomodations` then evicts the virtual residents; `AssignNPCDoors` drops every door mapping whose door is not
+loaded. Built:
+- `CbAptHooks`: while a lot is out (still in the native born list) `UpdateVirtualResidentialSlots` and `AssignNPCDoors` keep the saved
+  data (`cloudedborn: apartment-slots kept`, first 3); `GetAssociatedNPCDoor` (virtual-home routes, a virtual resident instantiated at
+  its door) pages the lot in first (`cloudedborn: pagein-for apartment door`).
+- Mark: `LotFacts.ApartmentUnit` (virtual slots or EA apartment); with the stub, `Decide` skips rule 16 for a unit and the classifier
+  lifts `AptUnitLifted` (TombRoomMarker, PublicRoomMarker, ElevatorInterior, BuildableShell) on unit lots only (own cache). Household
+  rules 3-5 stay: the active household's building, with its NPC co-residents, never clouds. Live scan: a vacant unit refused by rule 16
+  goes through `UdLive` like an NPC home. `kApiVersion` 12.
+- Page-in replay (`CbReplayEpB` step `apartment`): `CacheRoomObjects<IPortalConnectionObject>`, `UpdateAllElevatorPortalsOnLot`,
+  wall mailbox `MoveIn(h, true)` per virtual household, `AssignNPCDoors`; `CbFinish` already re-derives the slots flag and cached values.
+  Log `cloudedborn: apartment-replay lot=.. households=N sims=M`.
+- Not covered [inferred, B10]: VisitLot / Go Here / elevator interactions into a clouded unit rely on the live scan's queued-target
+  page-in (rule 10, 1 s); a resident without a door gets EA's own random pick at page-in.
+
+Selftest `cloudedcensus`: B1/B2 Decide and classifier checks, mutation `B2 apartment unit lifted without the stub` (9/9 killed).
+Build `ts3fixes.clouded-epB-1205` (`--on kCloudedBorn,kCloudedVacant,kCloudedDesimStub`), queue `clouded-epB-1205` (correctness,
+collect-all: BP apartment round trip + household visit, IP chest lots + household switch). Offline rescan per world: see the table below.

@@ -21,7 +21,8 @@ namespace Ts3Fixes
         // 8 (2026-12-05): ArchTwins (architecture-made Stairs / Pool paired with the layer copy at the same spot)
         // 9 (2026-12-05): HiddenNow (native-only objects counted as they are now, never above the page-in count)
         // 11 (2026-12-05): UntaggedVenue rule (docs/370 §43.4)
-        public const int kApiVersion = 11;
+        // 12 (2026-12-05): ApartmentUnit fact + AptUnitLifted (docs/370 §48 B2)
+        public const int kApiVersion = 12;
 
         public const int kNo = 0, kYes = 1, kUnknown = -1;
 
@@ -39,6 +40,9 @@ namespace Ts3Fixes
             // docs/370 §42 Sim-blocked unload (kCloudedDesimStub): kYes = every Sim behind the NPC-home rules can be cleared by
             // UnloadDesim (non-household, known scope); Decide then skips those four rules. Default unknown = not lifted.
             public int DesimClear = kUnknown;
+            // docs/370 §48 B2: an apartment lot (virtual residential slots / EA apartment). With DesimClear the lot clouds as one unit:
+            // rule 16 and the shared shell pins (AptUnitLifted) are lifted; household rules 3-5 still keep a household's building
+            public int ApartmentUnit = kUnknown;
             public int Objects = -1;              // -1 = unknown
             public string PinnedObject;           // null = none found; else "rabbit hole", "urnstone", "class X", "unknown scope X"
             public List<string> Pins;             // every distinct pin found (diagnostics only; Decide reads PinnedObject)
@@ -94,16 +98,19 @@ namespace Ts3Fixes
                 "KissingBooth", "BotShopRegister" }) sPinClasses[c] = true;
             // §41.1 H3: object classes in the 1.67 PostWorldInitializers list (227 entries, base game to EP11). Unknown effect = PIN.
             // §41.8: Potion, SculptingStation, SlidingBookcase, TraitChip need a per-lot replay not built yet (RP, pin until then);
-            // TreasureChestEP10 (static's event timing inferred) and Wildflower (winter ends loaded flowers' lifespan) stay pinned.
+            // Wildflower (winter ends loaded flowers' lifespan) stay pinned.
             H3(kRulePin, "BikeRack", "BotShopRegister", "ClothingPedestal", "Crib",
                 "DigitalFishTank", "ElevatorInterior", "FishTank", "HoloGraphicPlantObject",
                 "HorseJump", "KeystonePanel", "MinorPetBirdLarge", "Potion", "Scrap",
                 "SculptingStation", "SeasonalLotMarker", "SlidingBookcase",
-                "TimePortal", "TraitChip", "TreasureChestEP10", "TreasureSpawnPoint", "TubeElevator", "Urnstone",
+                "TimePortal", "TraitChip", "TreasureSpawnPoint", "TubeElevator", "Urnstone",
                 "Vehicle", "Wildflower");
             // §48 [verified]: per-object statics replayed by CbReplayEpB on the paged lot's objects (bars and velvet ropes stay
             // pinned as IRoleGiver until the role-giver stub exists; their H3 part is covered here)
             H3(kRuleRp, "StereoCommunity", "BuffetTable", "PoolBar", "BarProfessional", "VelvetRopes");
+            // §48 B1: TreasureChestEP10.StartUp only adds the household-select listener; CbReplayEpB resets the lot's chests when
+            // the listener ran since the lot left the world (counted inside EA's handler, CbChestHooks)
+            H3(kRuleRp, "TreasureChestEP10");
             // §41.8 [verified]: the static acts on global alarms / statics / the active household, or is empty or shutdown-only; an
             // object that loads later needs nothing from it (WF). WeatherStone: the static works on the saved singleton only; the
             // stone itself is a kept spawn (§17, H6).
@@ -133,7 +140,7 @@ namespace Ts3Fixes
                 case kPinWorldBuilder: return wbKnown;
                 case "Counter": case "Bed": case "TV": case "ParkingSpace": case "MooringPost": case "Mailbox": return true;
                 case "IPartOfCookingProcess": case "IDataDrivenObject": case "IArtPedestal": return true;   // §41.8 per-lot replay
-                case "StereoCommunity": case "BuffetTable": case "PoolBar": case "BarProfessional": case "VelvetRopes": return true;   // §48 CbReplayEpB
+                case "StereoCommunity": case "BuffetTable": case "PoolBar": case "BarProfessional": case "VelvetRopes": case "TreasureChestEP10": return true;   // §48 CbReplayEpB
                 case "ObjectSpawner": return spawnerQuiet;
                 default: return false;
             }
@@ -158,7 +165,8 @@ namespace Ts3Fixes
             for (int i = 0; i < rule.Length; i++)
             {
                 if (rule[i] == kResidential && val[i] == kYes && vacantLater && f.Occupied == kNo) continue;  // vacant home: later
-                if (f.DesimClear == kYes && UnloadDesimCore.Lifts(rule[i])) continue;   // docs/370 §42: UnloadDesim clears the Sims
+                if (f.DesimClear == kYes && UnloadDesimCore.Lifts(rule[i])) continue;
+                if (rule[i] == kTombOrShell && f.DesimClear == kYes && f.ApartmentUnit == kYes) continue;   // §48 B2   // docs/370 §42: UnloadDesim clears the Sims
                 if (val[i] == kYes) return rule[i];
                 if (val[i] != kNo) return kUnknownFact;
             }
@@ -182,6 +190,7 @@ namespace Ts3Fixes
             {
                 if (rule[i] == kResidential && val[i] == kYes && vacantLater && f.Occupied == kNo) continue;
                 if (f.DesimClear == kYes && UnloadDesimCore.Lifts(rule[i])) continue;
+                if (rule[i] == kTombOrShell && f.DesimClear == kYes && f.ApartmentUnit == kYes) continue;   // §48 B2
                 if (val[i] == kYes) r.Add(rule[i]);
                 else if (val[i] != kNo && !r.Contains(kUnknownFact)) r.Add(kUnknownFact);
             }
@@ -363,6 +372,16 @@ namespace Ts3Fixes
         // lifts: the caller is cloudedborn's mark, whose page-in replays the RP keys PinLifted names (§27); else RP pins.
         public static HookResult ClassifyHooks(HookLevel[] chain, string[] ifaces, bool lifts, bool wbKnown, bool spawnerQuiet)
         {
+            return ClassifyHooks(chain, ifaces, lifts, wbKnown, spawnerQuiet, false);
+        }
+
+        // docs/370 §48 B2: shared apartment shell objects, replayed by CbReplayEpB's apartment step when the whole lot pages in
+        // (I-660-B05: ShellWithDoor / Hybrid PostLoadFixup are empty, the slots flag and NPC doors are kept while out)
+        public static bool AptUnitLifted(string key) { return key == "TombRoomMarker" || key == "PublicRoomMarker" || key == "ElevatorInterior" || key == "BuildableShell"; }
+
+        // aptUnit: the mark classifies an object on an apartment unit lot (B2); its shell pins are lifted
+        public static HookResult ClassifyHooks(HookLevel[] chain, string[] ifaces, bool lifts, bool wbKnown, bool spawnerQuiet, bool aptUnit)
+        {
             List<HookResult> m = new List<HookResult>();
             if (HasName(chain, "RabbitHole")) Add(m, kRulePin, "H7", "rabbit hole");
             if (HasIface(ifaces, "IUrnstone")) Add(m, kRulePin, "H7", "urnstone");
@@ -389,7 +408,7 @@ namespace Ts3Fixes
             foreach (HookResult h in m) h.Mask = mask;
             foreach (HookResult h in m)
             {
-                if (h.Rule == kRulePin) h.Pins = true;
+                if (h.Rule == kRulePin) h.Pins = !(lifts && aptUnit && AptUnitLifted(h.Key));
                 else if (h.Rule == kRuleRp) h.Pins = !(lifts && PinLifted(h.Key, wbKnown, spawnerQuiet));
                 if (h.Pins) return h;
             }
