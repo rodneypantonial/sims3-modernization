@@ -263,7 +263,9 @@ const mutants: [string, string, string][] = [
   ['§59 dive switch ignored', 'if (dive && (lift & kSpDive) == 0) return true;', ''],
   ['§59 lifeguard ignored', 'return beach && ((lift & kSpBeach) == 0 || lifeguards);', 'return beach && (lift & kSpBeach) == 0;'],
   ['catch-up alarms not moved', 'shifts[a.Key] = want - a.LeftH;', 'shifts[a.Key] = 0;'],
-  ['§58 settle without cap', '&& tries >= 0 && tries < kSettleMaxTries;', '&& tries >= 0;'],
+  ['§84 Sim inventory counted as lot-held', 'if (carriedBySim || (inInventory && ownerIsSim)) return kHeldSim;', 'if (carriedBySim) return kHeldSim;'],
+  ['§84 carried object counted as lot content', 'if (carriedBySim || (inInventory && ownerIsSim)) return kHeldSim;', 'if (inInventory && ownerIsSim) return kHeldSim;'],
+  ['§58 settle without cap','&& tries >= 0 && tries < kSettleMaxTries;', '&& tries >= 0;'],
 ];
 let killed = 0;
 // docs/370 §58 (from e34add8a0): a first-try -7 that is only a lag settles uncounted before the counted failure; the forced

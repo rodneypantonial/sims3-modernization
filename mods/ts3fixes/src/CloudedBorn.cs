@@ -448,7 +448,17 @@ namespace Ts3Fixes
         static bool CbRandomObj(GameObject g) { return g.Parent is Sims3.Gameplay.Objects.Gardening.Plant; }
 
         // the lot as the check compares it: native count, class census and worth without the random objects (Rand of them)
-        class CbLotState { public int Count, Rand, Sims, Native, Held; public uint Census, Worth, HeldCensus; public List<string> Inv = new List<string>(); public List<ulong> Ids = new List<ulong>(); public List<string> Classes = new List<string>(), Lv = new List<string>(); }
+        // docs/370 §84: EA's load rule for one object (CloudedCore.HeldKind); the parent walk is bounded (slot chains are short)
+        static int CbHeldKind(GameObject g)
+        {
+            Inventory inv = g.ItemComp != null ? g.ItemComp.InventoryParent : null;
+            bool carried = false;
+            Sims3.Gameplay.Interfaces.IGameObject p = g.Parent;
+            for (int i = 0; p != null && i < 8 && !carried; i++) { carried = p is Sim; GameObject pg = p as GameObject; p = pg != null ? pg.Parent : null; }
+            return CloudedCore.HeldKind(g.InInventory, inv != null && inv.Owner is Sim, carried);
+        }
+
+        class CbLotState { public int Count, Rand, Sims, Native, Held, SimHeld;public uint Census, Worth, HeldCensus; public List<string> Inv = new List<string>(); public List<ulong> Ids = new List<ulong>(); public List<string> Classes = new List<string>(), Lv = new List<string>(); }
         static CbLotState CbState(Lot lot, ulong id)
         {
             CbLotState s = new CbLotState();
@@ -468,8 +478,10 @@ namespace Ts3Fixes
                     else if (CbRandomObj(g)) { s.Rand++; randValue += g.Value; }
                     else
                     {
+                        int held = CbHeldKind(g);
+                        if (held == CloudedCore.kHeldSim) { s.SimHeld++; continue; }   // §84: Sim content (EA's load: native keeps it, script never lists it)
                         s.Classes.Add(g.GetType().FullName); s.Lv.Add(g.GetType().FullName + "@L" + g.Level); s.Ids.Add(g.ObjectId.Value);
-                        if (g.InInventory) { s.Held++; continue; }   // §83: an inventory-held object (round trip compares it as inventory content)
+                        if (held == CloudedCore.kHeldLot) { s.Held++; continue; }   // §83: an inventory-held object (round trip compares it as inventory content)
                         rt.Add(g.GetType().FullName);
                         Inventory inv = g.Inventory;
                         if (inv != null)
@@ -878,9 +890,32 @@ namespace Ts3Fixes
             }
         }
 
+        // docs/370 §84: a page-in sets a container's lot after its OnStartup filled the inventory (ToyBox, Bookshelf) or after a
+        // re-cloud reattached kept items, so GameObject.InternalOnSetLotCurrent -> Inventory.MoveItemsToManager(lot) moved the items
+        // into the lot's object vector (lot +0x14, World_MoveObjectToObjectManager 0x789420). EA's load fills them with the lot
+        // already set: the items stay in the global object manager. EA's own call moves them back there, so the vector, the census
+        // and every mod reading lot objects see the vanilla state. Lot containers only (a Sim's inventory follows EA's Sim rules).
+        static void CbHomeInventories(Lot lot, ulong id)
+        {
+            ulong global = World.GlobalObjectManagerId.Value;
+            int moved = 0;
+            foreach (GameObject g in lot.GetObjects<GameObject>())
+            {
+                if (g == null || g is Sim || g.HasBeenDestroyed || !g.InInventory) continue;
+                Inventory inv = g.ItemComp != null ? g.ItemComp.InventoryParent : null;
+                if (inv == null || inv.Owner is Sim || g.Proxy == null) continue;
+                World.MoveObjectToObjectManager(g.ObjectId, global);   // the per-item step of EA's Inventory.MoveItemsToManager
+                moved++;
+            }
+            if (moved > 0) CbDiag("cloudedborn: inv-home lot=0x" + id.ToString("X16") + " moved=" + moved);
+        }
+
         static void CbFinish(CbCheck k, Lot lot)
         {
             ulong id = k.Id;
+            if (lot != null)
+                try { CbHomeInventories(lot, id); }
+                catch (Exception x) { DiagLine("cloudedborn: inv-home lot=0x" + id.ToString("X16") + " threw " + x.GetType().Name); }
             if (lot != null)
             {
                 // EA's post-load step (LotManager.PostLoadLot) after init, so the world file's own mailbox / trash can are seen

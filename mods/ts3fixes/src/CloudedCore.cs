@@ -1120,6 +1120,17 @@ namespace Ts3Fixes
         // (marks and reloads: 0x6C11001FE4606BD0 278 with 48 shelf books, 0x6C11001B51A4D8B0 259 with 32 toy-box toys) but our
         // page-ins leave them there (save 326 / 291): they leave the count and class census and are compared instead as the
         // inventory contents of the lot's objects ("Container>Item" lines), so a duplicated or lost inventory item still differs.
+        // docs/370 §84: what an object is to the lot census, by EA's load rule. kHeldLot = in a lot object's inventory (EA's load
+        // leaves it out of the lot vector: out of count and census); kHeldSim = in a Sim's inventory or carried by a Sim (EA's load
+        // keeps it in the native vector but script queries never list it, c1205c5 PhoneSmart@L0 x4: out of the census only, native
+        // count unchanged); kLotContent = everything else.
+        public const int kLotContent = 0, kHeldLot = 1, kHeldSim = 2;
+        public static int HeldKind(bool inInventory, bool ownerIsSim, bool carriedBySim)
+        {
+            if (carriedBySim || (inInventory && ownerIsSim)) return kHeldSim;
+            return inInventory ? kHeldLot : kLotContent;
+        }
+
         public static bool RoundTripSame(int countA, int heldA, uint censusA, List<string> invA, int countB, int heldB, uint censusB, List<string> invB)
         {
             if (countA - heldA != countB - heldB || censusA != censusB || invA == null || invB == null || invA.Count != invB.Count) return false;

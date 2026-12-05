@@ -4635,3 +4635,21 @@ ruled. (2) Our page-in leaves inventory items in the lot vector (vanilla does no
 evidence: ts3native's text-line cap has 64 prefix keys (`userdiag.cpp` kUdKeyMax), this session had ~166, so every later new
 prefix (`recloud out lot=`, `recloud in lot=`, `recloud reload-in lot=`) fell into the capped overflow bucket. Raising
 kUdKeyMax needs a ts3native build.
+
+## 84. Inventory items follow their container into the lot vector; Sim content out of the census (2026-12-06, build ts3fixes.clouded-integ-1205c7, not run)
+Cause of §83 open (2) [verified, static RE of TS3W.exe 1.67 + decompiled script; ordering inferred]: an object belongs to one
+object manager (object `+0x30`: a lot or the world lot); `World_MoveObjectToObjectManager` (IC `0x789420`) removes it through
+lot vtable `+0x3C` (`0xACE060`) and adds it through `+0x30` (`0xACDFC0`) to `lot +0x14`. `SetPosition` / `RemoveFromWorld` do not
+touch the vector. EA's `GameObject.InternalOnSetLotCurrent` calls `Inventory.MoveItemsToManager(ObjectGroupId)` for every non-Sim
+container whose lot changes, so its inventory items join the lot's vector. EA's load fills containers with the lot already set
+(items stay in the global manager); our page-in sets the lot after `OnStartup` (ToyBox / Bookshelf) or after the re-cloud
+reattach [inferred], so the items followed. Fix: `CbHomeInventories` at the start of `CbFinish` (born and re-cloud page-ins)
+moves every inventory item of a non-Sim container on the lot back to `World.GlobalObjectManagerId` with EA's own per-item call;
+`cloudedborn: inv-home lot=... moved=N`. The §83 inventory-content compare and the duplicate guard stay.
+Cause of §83 open (1) [verified decompiled, filter inferred]: PhoneSmart is EA's per-Sim phone (`Sim.GivePhoneOfType`, EP9), held in
+a Sim's inventory; `InternalOnSetLotCurrent` skips Sims, so it stays in the native vector after EA's load (native 229/229) but the
+host-side query filter (`0xD798F0`: handle map, `isinst`, `+0xBFC` list) never lists it. EA's load rule, `CloudedCore.HeldKind`: a
+Sim's inventory item or an object carried by a Sim is Sim content (out of census, Ids and classes; native count unchanged), a lot
+container's item is held (out of census, `Held` subtracted), the rest is lot content. Mark and check use the same `CbState`, so
+both sides follow the rule. Not proven: which host check hides the phone; the page-in ordering (a run shows `inv-home` moved=N
+and the via=save `held 0/0`).
