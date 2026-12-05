@@ -8,14 +8,14 @@ static void TestClouded() {
     assert(ClParseList(txt, strlen(txt), l, 4) == 2 && l[0].id == 0x4F3A21 && l[0].count == 214 && l[0].census == 0x0A0B0C0D && l[0].worth == 5120);
     assert(l[1].id == 7 && l[1].count == 3 && l[1].flags == CL_VACANT && l[0].ext == 0 && l[1].ext == 0);  // §55: 5 columns read ext = 0
     {  // docs/370 §55 row layout: the masks of each word are pairwise disjoint and cover the word; a 6th column is the ext word
-        const DWORD fm[] = {CL_FOREIGN, CL_VACANT, CL_REFILL, CL_WBDATA, CL_KEEPS, CL_PROXY, CL_PROXY_KINDS, CL_PROXY_WSTART, CL_PROXY_WEND, CL_SPARE, CL_VTYPE};
-        const DWORD xm[] = {CL_EXT_UNIT, CL_EXT_CWT, CL_EXT_PICK, CL_EXT_NOTEMPTY, CL_EXT_CESPAWNER, CL_EXT_COST};
+        const DWORD fm[] = {CL_FOREIGN, CL_VACANT, CL_REFILL, CL_WBDATA, CL_KEEPS, CL_PROXY, CL_PROXY_KINDS, CL_PROXY_WSTART, CL_PROXY_WEND, CL_PAGED, CL_VTYPE};
+        const DWORD xm[] = {CL_EXT_UNIT, CL_EXT_CWT, CL_EXT_PICK, CL_EXT_NOTEMPTY, CL_EXT_CESPAWNER, CL_EXT_COST, CL_EXT_TOMBKEYS};
         DWORD fa = 0, xa = 0;
         for (DWORD m : fm) assert(m && !(fa & m)), fa |= m;
         for (DWORD m : xm) assert(m && !(xa & m)), xa |= m;
         assert(fa == 0xFFFFFFFFu && xa == 0xFFFFFFFFu);
         ClLot x[1];
-        const char* six = "0000000000000009 4 0 0 3221225474 4294967103\n";  // venue 0xC0 + vacant; cost max, pick, cwt, unit 15
+        const char* six = "0000000000000009 4 0 0 3221225474 4294967103\n";  // venue 0xC0 + vacant; tomb keys, cost max, pick, cwt, unit 15
         assert(ClParseList(six, strlen(six), x, 1) == 1 && x[0].flags == (0xC0000000u | CL_VACANT) && x[0].ext == 0xFFFFFF3Fu);
         static char b6[256];
         static ClLot r6[1];

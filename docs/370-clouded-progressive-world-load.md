@@ -2427,14 +2427,15 @@ and lever 3c (bits 4-31) overlapped the reader-proxy record (bits 4-31). About 6
 | flags | 6-8 | `0x1C0` | ts3fixes | proxy kinds (rabbit hole 64, role giver 128, vehicle 256; §52 kPx*) |
 | flags | 9-15 | `0xFE00` | ts3fixes | proxy role window start, quarter hours (§52 EncodeWindow, shift 9) |
 | flags | 16-22 | `0x7F0000` | ts3fixes | proxy role window end, quarter hours (§52 EncodeWindow, shift 16) |
-| flags | 23 | `0x800000` | - | spare |
+| flags | 23 | `0x800000` | reserved | re-cloud page row (`CL_PAGED` / `kFlagPaged`, `gaps/clouded-identity-1205`, remap at merge) |
 | flags | 24-31 | `0xFF000000` | ts3fixes | §47 B3 stored venue type (MetaAutonomyType ordinal, 0 = none) |
 | ext | 0-3 | `0xF` | ts3fixes | §44 houseboat unit 1..15 (0 = no unit); a 16th port unit stays loaded (`kUnitsFull`); Isla Paradiso needs 12 |
 | ext | 4 | `0x10` | ts3fixes | §47 lever 3c `kRowCwt`: row written with the lever |
 | ext | 5 | `0x20` | ts3fixes | `kRowPick`: descendant pick record present |
 | ext | 6 | `0x40` | ts3fixes | `kRowNotEmpty`: !World.LotIsEmpty at the mark |
 | ext | 7 | `0x80` | ts3fixes | `kRowCeSpawner`: lot holds a cause-effect spawner |
-| ext | 8-31 | `0xFFFFFF00` | ts3fixes | pick cost (`kRowCostMax` 0xFFFFFF) |
+| ext | 8-30 | `0x7FFFFF00` | ts3fixes | pick cost (`kRowCostMax` 0x7FFFFF = 8,388,607; a lot worth more gets no record and stays refused, the EA path) |
+| ext | 31 | `0x80000000` | reserved | tomb-keys row (`CL_EXT_TOMBKEYS` / `CloudedCore.kExtTombKeys`, `gaps/lots-special-1205`, remap at merge) |
 
 - Native strips only FOREIGN and REFILL at the mark (`CL_NATIVE_ONLY`); every other flag bit and every ext bit is stored as given.
 - File: the ext word is a 6th column. Header `# clouded born-skip 2`; `born-skip 1` files still read, a 5-column row reads ext = 0.

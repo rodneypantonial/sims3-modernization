@@ -233,9 +233,9 @@ static class CloudedCensusTest
         Check(CloudedCore.kApiVersion == 19, "api version 19");
         {   // docs/370 §55: the masks of each row word are pairwise disjoint and cover the word
             uint[] fm = { CloudedCore.kFlagForeign, CloudedCore.kFlagVacant, CloudedCore.kFlagRefill, CloudedCore.kFlagWbData, CloudedCore.kFlagKeeps,
-                CloudedCore.kFlagProxy, CloudedCore.kFlagProxyKinds, CloudedCore.kFlagProxyWStart, CloudedCore.kFlagProxyWEnd, CloudedCore.kFlagSpare, CloudedCore.kFlagVenueMask };
+                CloudedCore.kFlagProxy, CloudedCore.kFlagProxyKinds, CloudedCore.kFlagProxyWStart, CloudedCore.kFlagProxyWEnd, CloudedCore.kFlagPaged, CloudedCore.kFlagVenueMask };
             uint[] xm = { CloudedHouseboatsCore.kUnitMask, CloudedWorldTypes.kRowCwt, CloudedWorldTypes.kRowPick, CloudedWorldTypes.kRowNotEmpty,
-                CloudedWorldTypes.kRowCeSpawner, (uint)CloudedWorldTypes.kRowCostMax << 8 };
+                CloudedWorldTypes.kRowCeSpawner, (uint)CloudedWorldTypes.kRowCostMax << 8, CloudedCore.kExtTombKeys };
             foreach (uint[] w in new uint[][] { fm, xm })
             {
                 uint cover = 0; bool disjoint = true;

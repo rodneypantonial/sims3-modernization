@@ -192,7 +192,8 @@ namespace Ts3Fixes
         // 23 spare, 24-31 venue type. The second row word (ext) holds the houseboat unit (CloudedHouseboatsCore) and lever 3c
         // (CloudedWorldTypes kRow*).
         public const uint kFlagForeign = 1, kFlagVacant = 2, kFlagRefill = 4, kFlagKeeps = 0x10, kFlagProxy = 0x20,
-            kFlagProxyKinds = 0x000001C0u, kFlagProxyWStart = 0x0000FE00u, kFlagProxyWEnd = 0x007F0000u, kFlagSpare = 0x00800000u;
+            kFlagProxyKinds = 0x000001C0u, kFlagProxyWStart = 0x0000FE00u, kFlagProxyWEnd = 0x007F0000u, kFlagPaged = 0x00800000u;  // bit 23 reserved: re-cloud page row (gaps/clouded-identity-1205)
+        public const uint kExtTombKeys = 0x80000000u;  // ext bit 31 reserved: tomb-keys row (gaps/lots-special-1205); lever 3c cost keeps bits 8-30
         public static int StoredVenue(uint flags) { return (int)((flags & kFlagVenueMask) >> kFlagVenueShift); }
 
         // MetaAutonomyType ordinals EA's untagged count can give (Lot.MetaAutonomyType enum order, checked live before use)

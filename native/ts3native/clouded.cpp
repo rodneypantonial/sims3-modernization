@@ -62,9 +62,9 @@ static const int CL_VERSION = 1, CL_MAX = 512;  // docs/370 §53 S2: manifests a
 //        8-31 lever 3c pick cost (§47). Every ext bit is ts3fixes' own, stored as given.
 static const DWORD CL_KEEPS = 0x10, CL_PROXY = 0x20;  // 16: born with its kept objects (docs/370 §56); 32: reader proxy, managed due rules (§52)
 static const DWORD CL_PROXY_KINDS = 0x000001C0u, CL_PROXY_WSTART = 0x0000FE00u, CL_PROXY_WEND = 0x007F0000u;  // §55 / §52 reader-proxy record (managed), stored and returned as is
-static const DWORD CL_SPARE = 0x00800000u, CL_VTYPE = 0xFF000000u;  // §55; CL_VTYPE: docs/370 §47 B3 stored venue type (managed reads it back)
+static const DWORD CL_PAGED = 0x00800000u, CL_VTYPE = 0xFF000000u;  // §55; CL_PAGED: reserved for the re-cloud page row (gaps/clouded-identity-1205); CL_VTYPE: docs/370 §47 B3 stored venue type (managed reads it back)
 static const DWORD CL_EXT_UNIT = 0x0000000Fu, CL_EXT_CWT = 0x10, CL_EXT_PICK = 0x20, CL_EXT_NOTEMPTY = 0x40, CL_EXT_CESPAWNER = 0x80,
-                   CL_EXT_COST = 0xFFFFFF00u;  // §55 ext word: §44 unit, §47 lever 3c
+                   CL_EXT_COST = 0x7FFFFF00u, CL_EXT_TOMBKEYS = 0x80000000u;  // §55 ext word: §44 unit, §47 lever 3c; TOMBKEYS reserved (gaps/lots-special-1205)
 static const DWORD CL_FOREIGN = 1, CL_VACANT = 2, CL_REFILL = 4, CL_WBDATA = 8;  // row flags: objects of another source; vacant home; refill from the current file; the mark load ran EA's world-builder step with data (docs/370 §27: page-in replays it)
 static const DWORD CL_NATIVE_ONLY = CL_FOREIGN | CL_REFILL;  // set by native only; every other bit is ts3fixes' own row data, stored as given (docs/370 §47: descendant pick record, cause-effect spawner)
 struct ClLot { ClU64 id; DWORD count, census, worth, flags, defer, ext; };  // ext: §55 second row word (6th column); defer: CL_DEF_* bits, this session only (never in a file)
