@@ -7296,6 +7296,7 @@ static void TestSteerRO() {
         memset((void*)&k.srrMode, 0, offsetof(Ts3nCounters, srrMaxUs) + 4 - offsetof(Ts3nCounters, srrMode));  // v175 only (v176+ follow it)
         int runs = 0;
         g_srPhase = 0;
+        g_srRetryWindowUs = 5000000;  // rerun counts, not the 1 ms window: preemption under load must not end the loop early
         assert(SrRetry(SR_FB_TRY, [&]() { return ++runs == 1 ? SR_FB_TRY : SR_OK; }) == SR_OK && runs == 2 && k.srrN[0] == 1 &&
                k.srrOk[0] == 1 && k.srrFb[0] == 0);
         runs = 0, g_srPhase = 1;
@@ -7320,6 +7321,7 @@ static void TestSteerRO() {
         k.steerFb[SR_FB_DIRTY - 1]--;  // the dirty-index case below counts from its own zero
         g_srLocoCalls--;
         k.srrMode = 0;
+        g_srRetryWindowUs = 1000;
     }
     // QL free, no lot anywhere: the read-only answer is "nothing to add" without the game's call
     const LONG taken0 = k.steerTaken;
