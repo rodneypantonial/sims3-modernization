@@ -8,7 +8,9 @@ helps ordinary worlds (§5): one implementation in Modernization, Atlas calls it
 Goal: on an ordinary 2048 m world (Sunset Valley), the loading screen loads only the must-load lots. Every other lot is
 born paged under a cloud and loads per tick after the loading screen, inside the clouded budget, with page decode on a
 worker. Fog stages, the crossing gate and route-around (non-destination clouded lots unroutable for all Sims, household
-Sims included; Rodney's one approved household change) apply.
+Sims included; Rodney's one approved household change) apply. **Superseded for household Sims (Rodney 2026-12-05, docs/376
+§11.6):** a household-scope Sim's route through a clouded non-destination lot pages that lot in instead; NPCs keep route-around
+(`kCloudedHouseholdPlan`, `CloudedHouseholdCore.RouteAroundApplies`).
 
 ## 1. Static load-time evidence (the accepted justification)
 

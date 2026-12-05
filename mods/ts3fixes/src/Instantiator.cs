@@ -642,6 +642,7 @@ namespace Ts3Fixes
         [Tunable] public static bool kCloudedFestivals = false;  // cloudedborn (docs/370 §70): Seasons festival lots (SeasonalLotMarker) may be born; they page in ahead of a festival day and the page-in replays the marker's season; needs kCloudedBorn
         [Tunable] public static bool kCloudedDiveSites = false;  // cloudedborn (docs/370 §70): Island Paradise dive lots may be born; needs kCloudedBorn
         [Tunable] public static bool kCloudedBeaches = false;  // cloudedborn (docs/370 §70): beach lots may be born with their special holders served; needs kCloudedBorn and kCloudedVenues
+        [Tunable] public static bool kCloudedHouseholdPlan = false;  // cloudedborn (docs/376 �11.6, CloudedHousehold.cs, Rodney 2026-12-05): a household-scope Sim's route through a clouded lot and the camera eye near one page it in (NPCs keep route-around); NPC preferred cars stop pinning their lot (GC-12); needs kCloudedBorn
         [Tunable] public static bool kCloudedCensus = false;  // cloudedcensus (docs/370): one log line per lot with its clouded-load must-load reason at world load; changes nothing
         [Tunable] public static bool kCarTrip = false;  // cartrip (docs/693, CarTrip.cs): an NPC's car drive nobody sees (camsafe CsDecideRider) is ended mid-trip: the car is set at the leg's planned end and EA's get-out and last walk follow; never household Sims, carpools, service cars
         [Tunable] public static bool kCarTripLog = false;  // cartriplog: track and measure NPC drives and count what cartrip would cut, behaviour unchanged

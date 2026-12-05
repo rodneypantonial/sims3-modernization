@@ -395,3 +395,72 @@ static constructor has already run (`GnClassInit`: no type initializer, or Mono'
 `Type.TypeHandle.Value`, `CloudedCore.MonoClassInit`). A class whose initializer never ran is skipped (its statics hold defaults;
 nothing can store into them without running it first, [inferred I-671-2]); a class whose state cannot be read makes every
 re-cloud static check answer `class init unreadable <Type>` (STATIC-REF, pin).
+### 11.8 Household additions (Rodney 2026-12-05) and lane E build
+
+Rodney's additions to §11.2-§11.3 for household Sims (authoritative, 12-05). Ledger: docs/51 §673.
+
+1. **Never homeless.** A household Sim going home (or anything that needs its home or lot) pages that lot in in time. [V] today:
+   the active household's home and owned properties never cloud (`HouseholdHome`, `HouseholdProperty`), and the live scan
+   (`CbScan`, once a second) pages in every lot a Sim's `LotHome` or queued interaction names (`CldSimRefs` -> `kSimRefers`).
+2. **Route through a clouded lot pages it in** (household scope only). This replaces the 12-04 "household Sims route around
+   clouded lots" rule (docs/370 header, Atlas P1 crossing gate / fog route-around) for household Sims; NPCs keep route-around.
+   Modernization has no route-around code yet (docs/370 P4 `cloudedgate` not built [V: no `cloudedgate` in `mods/` or
+   `native/`]); the shared predicate `CloudedHouseholdCore.RouteAroundApplies(householdScope, planOn)` is what the gate (here
+   or in Atlas) must call, so household Sims (unknown scope = household) are never routed around while the switch is on.
+3. **Camera fly-over pages in.** The camera target within `kCldFarM` (250 m) already pages in (`CameraNear`); the build adds the
+   camera eye (`CameraController.GetPosition`), so a fly-over loads lots under the eye too.
+4. **Memory gate.** Household-related lots stay loaded unless memory is tight; "forget" (cloud) them only under pressure.
+   There is no memory-pressure signal in the clouded code [V: no pressure / largest-free read in `Clouded*.cs`,
+   `Recloud*.cs`]. The existing signals: (a) Compaction's verdict (`compaction.cpp` `CpBigMB`, largest free address-space
+   block under `[Compaction] ThresholdMB`, default 320), answered only while `[Compaction] Enabled` is on (`CpOp` returns 0
+   when off); (b) `[UserDiag] LowSpaceMB` (default 256), log line only. Proposal (not built): a new op in `CpOp` before the
+   mode gate that answers `CpBigMB() < ThresholdMB` with Compaction off too, read at most every 10 s; no answer = not tight
+   (household lots stay). `CloudedHouseholdCore.Verdict` already takes `memTight`.
+
+`CloudedHouseholdCore.Verdict(scopeKnown, near, planned, activeHome, memTight, clouded)`: unknown scope, near, planned or the
+active household's home = hold (page in when already out); far + unplanned + memory fine = hold; far + unplanned + memory
+tight = forget. Main-session decision applied 12-05 (Rodney may override): map tags with the object gone return EA's null;
+the active household's home lot never clouds; born-script saves record which lots hold state (lane E did not build this:
+handoff).
+
+**Built on `gaps/lane-e-household-1205`** (`kCloudedHouseholdPlan`, default off, needs `kCloudedBorn`; `CloudedHousehold.cs`,
+`CloudedHouseholdCore.cs`, selftest `tools/selftest/cloudedhousehold` with 7 mutants):
+- route-through: every household-scope Sim (`IsPlayerSim`) that is routing gives its current route's segments
+  (`Route.GetNumSegments`, `GetSegmentStartPoint/EndPoint` [V, decompiled `Sims3.SimIFace.Route`]); a clouded lot whose corner
+  box (grown 1 m) a segment crosses is must-load (`kSimRefers`). An unreadable route holds every lot within 250 m of the Sim;
+  an unreadable lot box holds the lot.
+- camera eye within 250 m = must-load (`kCameraNear`).
+- GC-12: an NPC description's preferred car no longer pins its lot (`CldVehPicksFill`); a car reserved right now still pins.
+  EA's fallback when the preferred car is gone [V, decompiled `Sim.cs` vehicle pick]: `GameObject.GetObject` returns null,
+  then a motorcycle / bike by trait, the most expensive usable car in the inventory, on the lot, on the home lot, the career
+  car, else null (the caller walks or takes EA's taxi path [I]). The NPC itself is cleared by the existing de-sim stub when it
+  is on or headed to the lot (docs/370 §42); a spawned car left behind with no owner on screen is not yet removed (handoff).
+- ghost (task 3): already built as the identity lane's ghost rule (docs/370 §65.11, `CloudedIdentityUrn.cs`
+  `CiGhostTick`, `kCloudedStableIds`): an NPC urn ghost is cancelled, faded when unseen, and its urn pages out; EA's
+  `ReturnToGraveCleanup` respawns it >= 24 h later at the urn. Born urns never spawn a ghost while out (no urn object) [I].
+
+**Second build (12-05 evening, Rodney: gate = largest free block < 320 MB like Compaction's `CpBigMB`; active home never clouds):**
+- memory gate: `compaction.cpp` op 7 lo `0x20000` (`CpTightOp`, answered before the `g_cpMode` gate, so it works with
+  `[Compaction] Enabled=0`; `ThresholdMB` and the Apex MemoryGuard floor are read with Compaction off too). Pure `CpTight`
+  in the native selftest. Log `compaction: memory gate TIGHT|loose (largest free N MB, threshold T MB)` on change. Managed
+  `HpTight` asks at most every 10 s; no answer (no ts3native, `[UserDiag]` off) = loose. ts3native 0.36.312-hhplan.
+- GC-10 forget (wishes): under a tight gate `RcHouseLots` walks the household without its `DreamsAndPromisesManager` subtrees
+  and walks them apart (`HpWishLots`); a wish-only lot is kept unless `Verdict` says forget (no household Sim within 250 m,
+  not the active home; an unreadable Sim = near). At the re-cloud page-out the unpromised wishes (`mDreamNodes`,
+  `mDisplayedDreamNodes`, subject type Object, `mObject.LotCurrent` = the lot) are collected before `OutBegin` and dropped
+  with EA's `CancelDream` only after the row is written [V, decompiled `DreamsAndPromisesManager.CancelDream`: removes from
+  both lists and fires the wish panel's remove]. Promised wishes are plans: never dropped. Log `clouded-household: forget
+  lot=0x.. wishes=N total=M`. Memory loose: nothing changes (household-reached lots still refuse as before).
+- GC-12 cleanup: EA gives an NPC without a usable car a generated car (`Sim.cs` `GetVehicleForSim`: `CarOwnable` with
+  `GeneratedOwnableForNpc`, `LotHome` = the NPC's home [V]); after use it goes to the driver's inventory unless parked on a
+  community lot (`CarOwnable.Park` [V]). Once a second: an NPC (`UdPlayer` false, not `UdOdd`, unseen, not on the active lot,
+  not within 250 m of the selected Sim) whose home is clouded and who carries a generated car: the car is destroyed and the
+  NPC goes through the de-sim stub's EA fade (`UdFade`). A generated car parked with no driver, home clouded, no live Sim of
+  that home and the camera eye 250 m away is destroyed. Log `clouded-household: npccar ..`.
+- active home never clouds: harness `hhhome` checks the re-cloud decision for it (no page-out).
+- harness `Ts3Fixes.Fixes.HouseholdPlanCheck(op)`: `gate tight|loose|auto`, `hhroute`, `hhcam`, `expect route|cam`, `hhhome`,
+  `status`. Queue `clouded-hhplan-1205` (repro `clouded-hhplan-sv`), dry-run ok, NOT armed.
+
+Still not built (handoff): the opportunity offer check (RE of the offer path first: EA picks target objects from live
+objects, so clouded objects are already never targets; target lots stay listed [I]); the born-script save record (design in
+the handoff: page in only the lots whose script state is held, instead of every born lot).
