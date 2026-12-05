@@ -1435,56 +1435,6 @@ The scan now reads the classifier's tables from `CloudedCore.cs` and reports `ho
 class lists vs 32 hooks (6 lots with `TreasureChestEP10`). Before gape2 (gape's H3 table) lots that flipped to not born held `Phone` (44, overlapping),
 `BandInstrument` 7, `UberBoxPedestal` 2, `PostBoxJobBoard` 2. Remaining offline disagreements: `TreasureChestEP10` (6 IP lots),
 `SculptingStation`, `SlidingBookcase` (no born change). Queue `clouded-all-gape2-1205` (copy of gape; requires the deferral OK line).
-## 42. Sim-blocked unload (all paths): the de-sim stub (2026-12-05, static, built, not run)
-
-Rodney 2026-12-05: NPC homes cloud; non-household Sims on the lot or heading to it are de-instantiated, far-Sims replace this
-later; a seen Sim does not make the lot wait (cancel, walk off screen, de-instantiate). Widened the same day: one module for
-**every** unload path (born clouding, re-cloud, street cloud docs/372, Atlas layered tile page-out and paging).
-
-**Module** `mods/ts3fixes/src/UnloadDesim.cs` (game side) + `UnloadDesimCore.cs` (pure rules, selftest `tools/selftest/unloaddesim`).
-Switch `kCloudedDesimStub` (shortcut `unloaddesim`, default **off**, needs `kCloudedBorn`). API, swappable for far-Sim hand-off:
-`ClearArea(lot, reason, clouded, out refs)` -> true = the area unloads now (walks in flight do not hold it), false = keep it loaded;
-`BeforeEnter(lot, why, who)` = destination rule, synchronous page-in before EA's body. Street cloud and Atlas call the same two later.
-
-| Per Sim (`UnloadDesimCore.Classify`) | Action |
-|---|---|
-| household, selected, null description, unknown scope (`IsPlayerSim`: no active household = household) | keep the area loaded, never touched |
-| non-household, on the area, unseen (`TownieUnseen`) | cancel queue (EA `CancelAllInteractions`), EA fade-and-destroy |
-| non-household, on the area or heading to it before the unload, seen | cancel, EA Go Here to `Service.GetPositionInRandomLot(lot)`, destroy once unseen; 2 s real-time ceiling or failed walk -> EA fade-and-destroy (never a pop) |
-| heading to an area that is already out | page the area in (`pagein-for ... why=heading`) |
-| resident away, not heading | ignored (its `LotHome` alone loads nothing; going home pages in) |
-
-Hooks: mark (`CbMark`) sets `LotFacts.DesimClear = yes` with the switch, so `Decide` / `AllReasons` skip the four NPC-home rules
-(a Sim is on the lot, a Sim refers to the lot, residential, a household lives here; `UnloadDesimCore.Lifts`); household rules 3-5
-stay live. Live scan (`CbScan`): a born lot whose first refusal is one of the four goes through `UdLive` -> `ClearArea`. Destination
-pre-hooks: `SimDescription.Instantiate(Lot, ResourceKey)`, `SimDescription.InstantiateOffScreen(Lot, ResourceKey)`, `Sim.MakeSimGoHome`
-(7-argument overload the shorter two call). Walk-offs polled each frame (`UdTick` in `CbStep`), cleared at world load / quit.
-Logs: `clouded-desim: lot=0x.. sims=N walkoff=M refs=<reason>`, `clouded-desim: pagein-for sim=.. lot=.. why=..`,
-`clouded-desim: walkoff sim=.. lot=.. ms=.. result=..`, guard `clouded-desim: household-touched` (must never print).
-Harness op `CloudedBornCheck desimhome`: a de-instantiated resident is made for its still-born home (destination page-in), then sent home.
-
-### 42.1 Gap table (static)
-
-| # | Reference from a Sim / description into the lot | Status | Evidence / handling |
-|---|---|---|---|
-| D1 | EA's own de-instantiate path keeps `SimDescription` + household | [verified] | `Sim.GoHome.Run` ends NPC trips with `FadeOut(yield, destroyObject: true)`; callback = `Destroy()`; `Sim.Destroy` -> `Dispose` sets `SimDescription.CreatedSim = null`, disposes the queue, removes the autonomy actor. The stub uses the same `FadeOut(false, true)` |
-| D2 | Ownership, family inventory, bed/seat assignments, relationships to objects | [inferred, docs/51] | held by `SimDescription` / `Household` / object fields, not by the instance; untouched by `Destroy` (D1) and by the lot's objects being out (§4: pages are save data). Not traced per field |
-| D3 | Home-lot routing (go home) | handled | `MakeSimGoHome` pre-hook pages the home in first; route-to-lot via queued targets: live scan rule 10 pages in (1 s) |
-| D4 | Instantiation for a lot (visitors, invites, pick-ups, story-progression arrivals) | handled for `Instantiate(Lot)` / `InstantiateOffScreen(Lot)`; [open] `Instantiate(Vector3 ..)` callers that place a Sim on a born lot by position | |
-| D5 | Story-progression move-ins | handled before (Lot.MoveIn, SelectRandomLotForNPCMoveIn pre-hooks) | |
-| D6 | Service / role Sims bound to the lot | unchanged | services serve household lots only (§12.1); role givers and situations keep `kScriptRefers` (not lifted) |
-| D7 | Pets and horses on the lot | handled as Sims (same `IsPlayerSim` rule) | [inferred] pet `Destroy` path equal; not traced |
-| D8 | Off-screen point | [verified] | `Service.GetPositionInRandomLot(lot)`: footpath/sidewalk off screen near the lot entry, 30 m then 200 m |
-| D9 | Repeated scans re-trigger a walk-off | handled | one walk per Sim (`sUdWalks` check) |
-| D10 | Re-cloud (`RecloudDecide`, `feature/recloud-1204`, R4) | [open] | not ported here: the call is `ClearArea(lot, "recloud", false, out refs)` before the page-out, then lift R4's occupied refusal only when it returns true (handoff) |
-| D11 | Street cloud (docs/372 on `feature/street-cloud-1204`) and Atlas tiles | [open] | pointer note for docs/372 in the handoff (file not on this branch) |
-| D12 | A household Sim in a household window (multi-window) | [inferred] covered by `IsPlayerSim` (selectable) | |
-| D13 | Instance-held state lost at destroy (buffs, current outfit, carried objects, motives) | [inferred, docs/51] | EA's own go-home destroy loses the same; equal to vanilla NPC departures, not to "stayed home" |
-
-Build `ts3fixes.clouded-gapf-1205` (`--on kCloudedBorn,kCloudedVacant,kCloudedDesimStub`). Queue `clouded-desim-gapf-1205` (BP + IP,
-soft steps; marks above gapbc BP 9 / IP 24; round trip equal; `household-touched` forbidden; `desimhome` gohome check), dry-run clean,
-**NOT ARMED** (Rodney: no test until this gap list is closed: D2, D4, D7, D10, D11, D13).
-
 ## 43. Lever 1: cloud venues, community and rabbit-hole lots (2026-12-05, static + offline scan, switch only, not built)
 
 Goal (Rodney): cloud lots as necessary, including the venues refused today as "purchasable venue type" (BP 17, IP 16, §26) and
