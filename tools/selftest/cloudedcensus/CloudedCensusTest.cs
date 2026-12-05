@@ -228,6 +228,14 @@ static class CloudedCensusTest
         Check(CloudedCore.HiddenNow(0, 1 + 26, 26) == 0, "nothing kept hidden: none subtracted");
         Check(CloudedCore.HiddenNow(2, 25, 26) == 0, "script sees more than native: none subtracted");
         Check(CloudedCore.HiddenNow(2, -1, 26) == 0, "unreadable native count: none subtracted");
+        // §43: a first-try lag at Play (rc1i / rerun19: 14 vacant lots -7, each in on the 5 s retry) waits uncounted, up to the cap
+        Check(CloudedCore.SettleWait(0, CloudedCore.kLagView), "script view behind the native list: wait, no failure");
+        Check(CloudedCore.SettleWait(0, CloudedCore.kLagDestroy), "placeholders destroyed, still listed: wait, no failure");
+        Check(CloudedCore.SettleWait(CloudedCore.kSettleMaxTries - 1, CloudedCore.kLagView), "last uncounted try still waits");
+        Check(!CloudedCore.SettleWait(CloudedCore.kSettleMaxTries, CloudedCore.kLagDestroy), "cap reached: counted failure and backoff (the ceiling)");
+        Check(!CloudedCore.SettleWait(0, CloudedCore.kLagNone), "a real refusal (in use, household, retry foreign) counts at once");
+        Check(!CloudedCore.SettleWait(0, 7) && !CloudedCore.SettleWait(-1, CloudedCore.kLagView), "unknown lag or odd tries: counted");
+        Check(CloudedCore.LagName(CloudedCore.kLagView) == "view" && CloudedCore.LagName(CloudedCore.kLagDestroy) == "destroy" && CloudedCore.LagName(0) == "none", "lag names");
         List<string> kept = new List<string> { "G.WeatherStone" };
         Check(CloudedCore.SpawnTwins(new List<string> { "G.PlantBoxwood", "G.TreePalmDate", "G.WeatherStone" }, kept) == 0, "stone of no layer class: no twin");
         Check(CloudedCore.SpawnTwins(new List<string> { "G.WeatherStone", "G.PlantBoxwood", "G.WeatherStone" }, kept) == 1, "the layer brought the spawn's class too: twin");

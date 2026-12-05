@@ -302,6 +302,17 @@ namespace Ts3Fixes
             return Math.Min(atPageIn, Math.Max(0, native - visible));
         }
 
+        // docs/370 §43: a first-try -7 that is only a lag (script's view of the lot behind its native list, or EnsureLotObjects'
+        // placeholders destroyed and not yet off the native list) is tried again on a later frame without counting a failure, up
+        // to kSettleMaxTries; then the counted failure, backoff and forced retry run as before (the ceiling). rc1i / rerun19: all 14
+        // vacant lots refused at Play, each loaded on the retry 5 s later.
+        public const int kLagNone = 0, kLagView = 1, kLagDestroy = 2, kSettleMaxTries = 60;
+        public static bool SettleWait(int tries, int lag)
+        {
+            return (lag == kLagView || lag == kLagDestroy) && tries >= 0 && tries < kSettleMaxTries;
+        }
+        public static string LagName(int lag) { return lag == kLagView ? "view" : lag == kLagDestroy ? "destroy" : "none"; }
+
         // kept spawns of a class the layer also brought (lot classes after the page-in hold it more often than the kept list):
         // a create-if-missing spawn the layer now duplicates; the page-in reads `differs` (fails closed)
         public static int SpawnTwins(List<string> lotClasses, List<string> keptClasses)
