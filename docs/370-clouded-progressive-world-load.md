@@ -1547,7 +1547,7 @@ gapf steps + `desimhomepos` + `desimstate` soft; `fade ... kind=` required; `hou
 one line, fixed). Re-cloud port (D10): branch `gaps/f2-recloud-desim-1205` off `feature/recloud-1204`, build
 `ts3fixes.recloud-rc1j-1204`, queue `recloud-rc1j-1204`. Both NOT ARMED.
 
-Known limits [inferred, docs/51 I-660-31..33]: a non-household Sim routing near the lot without a queued target on it still refuses a
+Known limits [inferred, docs/51 I-660-88..90]: a non-household Sim routing near the lot without a queued target on it still refuses a
 re-cloud for the moment (`PendingRoutes`, transient; ClearArea cannot see a terrain Go Here target); the inventory stash lives in
 memory, so a world quit between the fade and the next instantiation leaves the items in the family inventory; a fresh EA grant is
 replaced one-for-one by type only (two phones before: both come back, the fresh one is dropped).
@@ -2458,7 +2458,8 @@ and lever 3c (bits 4-31) overlapped the reader-proxy record (bits 4-31). About 6
 | ext | 6 | `0x40` | ts3fixes | `kRowNotEmpty`: !World.LotIsEmpty at the mark |
 | ext | 7 | `0x80` | ts3fixes | `kRowCeSpawner`: lot holds a cause-effect spawner |
 | ext | 8-30 | `0x7FFFFF00` | ts3fixes | pick cost (`kRowCostMax` 0x7FFFFF = 8,388,607; a lot worth more gets no record and stays refused, the EA path) |
-| ext | 31 | `0x80000000` | reserved | tomb-keys row (`CL_EXT_TOMBKEYS` / `CloudedCore.kExtTombKeys`, `gaps/lots-special-1205`, remap at merge) |
+| ext | 31 | `0x80000000` | ts3fixes | adventure-key row (`CL_EXT_ADVKEYS` / `CloudedCore.kExtAdvKeys`, §59.4 / §59.5) |
+| ext | 8-12 | `0x1F00` | ts3fixes | §61 time-statue types (bit per `TimeStatueType` 1..5), only on rows without `kRowPick` |
 
 - Native strips only FOREIGN and REFILL at the mark (`CL_NATIVE_ONLY`); every other flag bit and every ext bit is stored as given.
 - File: the ext word is a 6th column. Header `# clouded born-skip 2`; `born-skip 1` files still read, a 5-column row reads ext = 0.
@@ -2555,7 +2556,7 @@ gapf steps + `desimhomepos` + `desimstate` soft; `fade ... kind=` required; `hou
 one line, fixed). Re-cloud port (D10): branch `gaps/f2-recloud-desim-1205` off `feature/recloud-1204`, build
 `ts3fixes.recloud-rc1j-1204`, queue `recloud-rc1j-1204`. Both NOT ARMED.
 
-Known limits [inferred, docs/51 I-660-31..33]: a non-household Sim routing near the lot without a queued target on it still refuses a
+Known limits [inferred, docs/51 I-660-88..90]: a non-household Sim routing near the lot without a queued target on it still refuses a
 re-cloud for the moment (`PendingRoutes`, transient; ClearArea cannot see a terrain Go Here target); the inventory stash lives in
 memory, so a world quit between the fade and the next instantiation leaves the items in the family inventory; a fresh EA grant is
 replaced one-for-one by type only (two phones before: both come back, the fresh one is dropped).
@@ -2583,9 +2584,11 @@ ts3fixes `kCloudedRecordSkip` (harness half, default off). Code: `native/ts3nati
 - **Index (measuring load).** The first world load from a .world file with no index for its size + time: at the create gate,
   start = tell - 8, end = tell after a non-zero create; the record's bytes are read back once (seek start, read len) and hashed
   (FNV-1a 64). Records of a lot must be contiguous; a gap, a 0 return or a short read drops that lot's rows. At world open the
-  rows go to `lwcloudedecord-index-<world key>-<hash>.bin` (hash over every row hash; header: world file size + time).
+  rows go to `lwclouded
+ecord-index-<world key>-<hash>.bin` (hash over every row hash; header: world file size + time).
   An index for another size / time is deleted. Sidecar only, never in a save.
-- **Skip at load.** `lwcloudedecskip<world key>.txt` (written through `RecSkipNative.Pick`): "s <lot> <obj>" rows plus
+- **Skip at load.** `lwclouded
+ecskip<world key>.txt` (written through `RecSkipNative.Pick`): "s <lot> <obj>" rows plus
   harness census rows. On a world-file world load (never a save load, §51.4), a community lot (type 1) that is not the active
   lot: a picked record whose start and bytes match its row is seeked over, a10 cleared, 0 returned. Any mismatch: the reader
   goes back to start + 8 and EA creates it (vanilla). A lot on the pick list is never born whole (thunk refusal 12).
@@ -3115,10 +3118,10 @@ Brief 2026-12-05 PM: Rodney ruled out (a) (terrain only, no kept objects). Nativ
   drain `0x94EF80` (from `0x94F3BF`, loader slot +0x10, `0x936D70` at `0xC67E26`) binds the whole queue (Bind wrapper `0xD7EC50`, host
   +0x1624) and then calls `EndLoadObjects` (`0x94F109`), after every lot (V-660-71). `OnObjectGroupsPostLoad` (`0xC6D36E`) runs after End
   (V-660-72), so no managed event sees the reader with binds done.
-- A page-in builds an I/O set with no OBJS stream: the queue is filled and freed, never drained (I-660-73). So today a born record
+- A page-in builds an I/O set with no OBJS stream: the queue is filled and freed, never drained (I-660-83). So today a born record
   with saved state comes back with **no logic at all**, not with defaults (corrects §64.2's "fresh logic"). Index < 0 records get fresh
   logic by class name (`0x9501B0`), which is why most page-ins look fine. The index a page-in reads equals the world load's (same
-  record bytes; I-660-74).
+  record bytes; I-660-84).
 
 Build (branch `gaps/born-script-1205`, `CloudedBornScript.cs`, pure rules in `CloudedIdentityCore`, selftest `cloudedidentity` 35/35 mutations):
 
@@ -4258,3 +4261,62 @@ Queue `clouded-special-1205` had four weak spots; each now has an op or a log li
 - **Dive / beach state line:** `cloudedborn: special state lot=0x.. kind=dive|beach when=mark|pagein lift=on|off born=yes|no`, once per lot and moment, read only. Dive and beach lots are cloudable with the switches on, so no `special due` line appears for them; the IP job now requires dive at mark and at page-in and beach at mark.
 
 Builds `ts3fixes.lots-special-1205` (same 15 switches), `ts3agent.package.lots-special-1205`; native unchanged (`native.clouded-special-1205`). No new switch.
+
+## 61. Time statues: hold, serve, replay (2026-12-05, static + built, not run)
+
+Switch `kCloudedTimeStatue` (default off; needs `kCloudedBorn` + `kCloudedWorldTypes`), `CloudedTimeStatue.cs` +
+`CloudedTimeStatueCore.cs`, self-check `tools/selftest/cloudedtimestatue` (round-trip model + 13 mutations). Lifts the §47 time-statue
+pin (`CloudedWorldTypesCore.Pin`). Queue `clouded-timestatue-1205` (not armed).
+
+**61.1 What a time statue is** [verified, EA 1.67 scripts]
+- One class, `TimeStatue` (Objects, `Sculpture` subclass, `ITimeStatue`). No separate legacy or descendant statue object: the
+  future-world statues are world-file objects of Oasis Landing; nothing creates the pedestal at run time.
+- Pedestal fields: `mType` (`TimeStatueType` 1..5: TimeKeeper, ParentOfRobotics, Entertainer, Philanthropist, Trendsetter; set from
+  world-builder data or the export stream), `mRepresentedSimId` (Sim shown, 0 = none), `mStatue` (guid of the bronze sculpture object,
+  `HumanStatueBuff`, placed at the pedestal's containment slot), `mSculptureKey` (generated model in the travel DB), `mCreateTask`
+  (pending one-shot). No alarms or timers. Interactions on the pedestal (Read Inscription, Refer to Almanac) come from `OnStartup`.
+- Built / unbuilt = sculpture present or not. EA's `BuildStatue(sd)`: no task pending and another Sim than shown -> schedule
+  `CreateStatue` (destroy the old sculpture and its travel-DB model, generate the new one from the Sim's everyday outfit 0 and the
+  type's pose, add one `StatueInteractionProxy` to the sculpture); else -> add one more proxy to the existing sculpture.
+  `AddInteraction` has no duplicate check, so each call adds one. `Dispose` destroys the sculpture and clears the shown Sim.
+- Save-level state (not on the lot): `CauseEffectService` persistable `CurrentStatueRecords` (type -> record, holder id). Holders change
+  by event listeners (`MakeSimBreakTheRecord`, any world, the future world too) and by `CreateRandomRecordHolderIfNecessary` (holder 0
+  only; called at departure by `PreFutureWorldLoadProcess`).
+
+**61.2 Readers and writers outside the lot** [verified]
+| Who | When | Reads / writes |
+|---|---|---|
+| `CauseEffectService.BuildTimeStatues` | end of `PostFutureWorldLoadProcess` (every future arrival; `GameStates.OnArrivalAtVacationWorld`), and the Terrain debug interaction "Create All Time Statues" | every live `ITimeStatue`: holder lookup (full description, else the mini one unpacked and disposed), `BuildStatue`, then buff on the holder's live Sim (HonoredTimeKeeper / HonoredRoboticist / HonoredEntertainer / HonoredPhilanthropist / Trendsetter, `Origin.FromTimeStatue`). The buff is the only effect off the lot, and it may reach a played Sim. |
+| `TimeStatueRecordData.GetStatueLotObjectGuid` | Time Almanac "go to statue" (`HudModel.MoveCameraToLot`) | lot of the live statue of that type, else invalid |
+| Dreams / wishes | `TimeStatueEvent` from Read Inscription and record breaks | on-lot interaction or the record, not the object |
+| Map tags, story progression, achievements | none found for the statue object | - |
+
+A plain save load in the future world runs no pass: statues come back from the save with their sculpture and shown Sim, without the
+runtime proxy interactions [inferred: interactions are not persisted, I-660-82].
+
+**61.3 What the switch does**
+- Mark (born): the pin is lifted per statue; its type bit goes into the lot's row ext word bits 8-12 (§55, shared with the pick cost,
+  so a descendant-pick lot keeps the pin), unless a household, selected or unknown-scope Sim uses the statue (refused, logged
+  `cloudedtimestatue: refused`). At the mark (world start) the statues are unbuilt.
+- Arrival pass (`BuildTimeStatues` hook): the record holders are read, EA's body runs for live statues, then each born row's types get
+  EA's buff on the holder's live Sim (no unpack: a mini holder has no Sim). The holders are kept (`sCtsHolder`). Log `pass served=N`.
+- Page-in (after the census check, beside the §43.6 day replay): each live statue with no sculpture and no create pending gets EA's
+  build with the kept holder, synchronously (`CreateStatue` via reflection, so a save right after holds it), then the proxy count set to
+  one per pass that ran this world (`ProxiesAfterReplay`): 1 after the arrival, 0 on a reload or before the pass (which then adds its
+  own), 2 after a debug call. Unresolvable or zero holder: unbuilt, as EA.
+- Holder change: once a frame and before a save, a held type whose holder changed pages its born lot in first, so vanilla's "shown =
+  holder at the last pass" holds; a reload then takes the load's holders (the save had no changed held type).
+- Time Almanac: `GetStatueLotObjectGuid` returns the born lot when EA finds no live statue.
+- Per state: active (holder resolvable) = built at page-in with the pass holder; inactive (no or unresolvable holder) = stays unbuilt;
+  a page-in before the pass = built with the load holder, then EA's pass adds the proxy (or rebuilds if the holder changed).
+- Born path: the measuring load's row (types) is exact for the buff; the statue object needs no record (world-file state, built by the
+  replay). Logged: `born statue lots=N`, `pass served=N`, `replay lot=... built=1`.
+- Not on this base: re-cloud (page-out of a live lot, `feature/recloud-1204`). Its page-out must keep the sculpture (EA's `Dispose`
+  deletes its travel-DB model and clears the shown Sim) or rebuild it at page-in with `CtsReplay`.
+
+**61.4 Limits** [inferred]
+- Two statues of one type on held lots: buff added twice, as EA does per statue.
+- A debug `BuildTimeStatues` that resolves a holder unresolvable at the arrival, with the lot born through both: proxy count 2 where
+  vanilla has 1 (debug only).
+- Sculpture outfit: vanilla reads the holder's outfit at the pass, the replay at page-in (differs only if the holder changed everyday
+  outfit 0 in between; no detector).

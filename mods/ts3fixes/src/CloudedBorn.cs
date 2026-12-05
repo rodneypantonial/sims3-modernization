@@ -149,6 +149,7 @@ namespace Ts3Fixes
             Patch(typeof(Sims3.Gameplay.UI.MovingDialog), "Show", typeof(CbHooks), "MovingShowHook", "MovingShowOrig");
             Patch(typeof(Sims3.Gameplay.WorldBuilderUtil.WorldBuilderData), "StartupComplete", typeof(CbHooks), "WbCompleteHook", "WbCompleteOrig");
             ApplyCloudedIdentity();   // docs/370 §58.7: urn lookups serve held descriptions, only with kCloudedStableIds
+            ApplyCloudedTimeStatue();   // docs/370 §61 (CloudedTimeStatue.cs), inert while kCloudedTimeStatue is off
             ApplyCloudedWorldTypes();   // lever 3 (CloudedWorldTypes.cs): CauseEffectService arrival-pass read hook, inert while kCloudedWorldTypes is off
             ApplyCloudedVenueType();   // docs/370 §60 B3
             // docs/370 §60 B4: EA's required-venue placement writes a venue onto a target lot; a born target would get the venue while
@@ -770,6 +771,7 @@ namespace Ts3Fixes
         static void CbSaveFlush(bool travel)
         {
             sCbFreezeChecks = false;
+            try { CtsTick(); } catch (Exception) { }   // §61: a changed statue holder pages in before the save (the reload takes the load's holders)
             if (sCbChecks.Count == 0 || !CbLive()) return;
             int pending = sCbChecks.Count, frames = 0, forced = 0, swept = 0;
             sCbSaving = true;
@@ -883,6 +885,7 @@ namespace Ts3Fixes
             // §43.6 G6/G7: after the check (world-file state), what vanilla did to these objects while the lot was born
             if (rc == 0 && lot != null) CiPageIn(lot, id, st.Ids, st.Classes, "pagein");   // docs/370 sec. 58: ids against the mark, released holders reattached
             if (rc == 0 && lot != null) { CbDayReplay(lot, id); CxCatchUp(lot, id); }   // §54: then the objects' own missed alarms
+            if (rc == 0 && lot != null) CtsReplay(lot, id);   // §61: time statues built as the last pass left them
         }
 
         static long CbNowUs() { uint u = SrcNowUs(); sCbNow += unchecked(u - sCbLastUs); sCbLastUs = u; return sCbNow; }
@@ -1058,6 +1061,7 @@ namespace Ts3Fixes
             UdTick();   // docs/370 §42 walk-offs in flight
             CdStep();   // docs/370 §49 create detector (off unless kCloudedCreateDetect)
             CiGhostTick();   // docs/370 §58.11 urn ghosts waiting to go off screen
+            CtsTick();  // docs/370 §61 a held time-statue type changed holder: its lot pages in first
             if (n <= 0 || sCbSaving) return;   // §53 S3: a save waits for the pending checks; no new page-in starts meanwhile
             CbClock();
             if (GameStates.IsEditTownState) { CbPageAll("edit town", false, null); return; }

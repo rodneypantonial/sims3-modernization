@@ -200308,6 +200308,991 @@
     }
   },
   {
+    "id": "clouded-timestatue-ol",
+    "bug": "docs/370 §61: the Oasis Landing time statues pin their lot (BuildTimeStatues buffs the record holder, who may be a played Sim)",
+    "fix": "ts3fixes CloudedTimeStatue.cs (kCloudedTimeStatue, default off): statue types in the row, buffs served at the pass, statue built at page-in with the pass holder",
+    "save": "menu",
+    "note": "NOT RUN (2026-12-05). Game 1 marks Oasis Landing; game 2 is the born arrival: the pass serves the held statue lot, a BuildTimeStatues during the clouded time, page-in, BuildTimeStatues again, save and reload with the lot live. Collect-all: every statue check is soft; the hard proof is the log (queue logRequire / logForbid).",
+    "expect": "game 1 verify differs 0; game 2 pass served>0 (statue lot born), verify differs 0 at every read",
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330
+        },
+        "note": "accept Mod Scripts Found at the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 1800,
+          "accept_all": true,
+          "all_seconds": 1800
+        },
+        "note": "the autopilot accepts new-game dialogs"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Sunset Valley.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 1 on Sunset Valley (home world; its own born list is game 1 mark)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (player new-game path)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 5,
+        "note": "EA spawns the time portal (TimePortal intro) from 12:00 of day 1, once CanRunIntroSpawn holds (14:00 at the latest)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Sims3.Gameplay.Objects.Miscellaneous.TimePortal.TimePortalExists"
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Sims3.Gameplay.Objects.Miscellaneous.TimePortal.TimePortalExists"
+          },
+          "all": [
+            {
+              "path": "",
+              "equals": true
+            }
+          ],
+          "everyS": 15,
+          "maxS": 1500,
+          "hollow": "EA placed no time portal in 25 min (intro alarm)"
+        },
+        "note": "wait for EA's own portal intro (no harness placement)"
+      },
+      {
+        "cmd": "travel_future",
+        "args": {
+          "prepare": true
+        },
+        "waitS": 30,
+        "until": {
+          "cmd": "travel_state",
+          "all": [
+            {
+              "path": "world_type",
+              "equals": "Future"
+            },
+            {
+              "path": "in_travel",
+              "equals": false
+            }
+          ],
+          "everyS": 10,
+          "maxS": 1200
+        },
+        "note": "trip 1 to Oasis Landing through the portal (queued portal Travel; first arrival of this save = a .world load)"
+      },
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": true
+            },
+            {
+              "path": "sub_state",
+              "equals": "LiveModeState"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 600
+        },
+        "note": "arrived, live mode"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "mustMatch": "cloudedborn: status left 0 marks [1-9]",
+        "note": "mark trip: Oasis Landing marked (no born lots in the mark game)"
+      },
+      {
+        "soft": true,
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedTimeStatueCheck",
+          "args": [
+            "verify"
+          ]
+        },
+        "mustMatch": "cloudedtimestatue: verify statues [1-9][0-9]* equal [1-9][0-9]* differs 0 ",
+        "note": "game 1 (mark, every lot live): EA built the statues at the arrival pass; the hold logic only reads"
+      },
+      {
+        "cmd": "travel_home",
+        "args": {},
+        "waitS": 30,
+        "until": {
+          "cmd": "travel_state",
+          "all": [
+            {
+              "path": "world_type",
+              "equals": "Base"
+            },
+            {
+              "path": "in_travel",
+              "equals": false
+            }
+          ],
+          "everyS": 10,
+          "maxS": 1200
+        },
+        "note": "back through the portal (agent prepares it first)"
+      },
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": true
+            },
+            {
+              "path": "sub_state",
+              "equals": "LiveModeState"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 600
+        },
+        "note": "home, live mode"
+      },
+      {
+        "cmd": "main_menu",
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600
+        },
+        "note": "quit to the main menu"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Sunset Valley.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 2 on Sunset Valley (home world; its own born list is game 2 born)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (player new-game path)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 5,
+        "note": "EA spawns the time portal (TimePortal intro) from 12:00 of day 1, once CanRunIntroSpawn holds (14:00 at the latest)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Sims3.Gameplay.Objects.Miscellaneous.TimePortal.TimePortalExists"
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Sims3.Gameplay.Objects.Miscellaneous.TimePortal.TimePortalExists"
+          },
+          "all": [
+            {
+              "path": "",
+              "equals": true
+            }
+          ],
+          "everyS": 15,
+          "maxS": 1500,
+          "hollow": "EA placed no time portal in 25 min (intro alarm)"
+        },
+        "note": "wait for EA's own portal intro (no harness placement)"
+      },
+      {
+        "soft": true,
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedTimeStatueCheck",
+          "args": [
+            "unresolve:2"
+          ]
+        },
+        "mustMatch": "cloudedtimestatue: unresolve type=2 holder=1",
+        "note": "game 2, home world before the trip: the Parent of Robotics record holder is one EA cannot find, so that statue stays inactive (unbuilt) at the pass; the other four are active"
+      },
+      {
+        "cmd": "travel_future",
+        "args": {
+          "prepare": true
+        },
+        "waitS": 30,
+        "until": {
+          "cmd": "travel_state",
+          "all": [
+            {
+              "path": "world_type",
+              "equals": "Future"
+            },
+            {
+              "path": "in_travel",
+              "equals": false
+            }
+          ],
+          "everyS": 10,
+          "maxS": 1200
+        },
+        "note": "trip 2 to Oasis Landing through the portal (queued portal Travel; first arrival of this save = a .world load)"
+      },
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": true
+            },
+            {
+              "path": "sub_state",
+              "equals": "LiveModeState"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 600
+        },
+        "note": "arrived, live mode"
+      },
+      {
+        "soft": true,
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "hold"
+          ]
+        },
+        "note": "stop the fill so the statue lot stays clouded for the reads below (it may already be in: the pass line is the hard proof)"
+      },
+      {
+        "soft": true,
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedTimeStatueCheck",
+          "args": [
+            "state"
+          ]
+        },
+        "mustMatch": "cloudedtimestatue: state statues",
+        "note": "arrival done: live statues (lot not born), held lots, served count"
+      },
+      {
+        "soft": true,
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedTimeStatueCheck",
+          "args": [
+            "build"
+          ]
+        },
+        "mustMatch": "cloudedtimestatue: verify statues [1-9][0-9]* equal [1-9][0-9]* differs 0 ",
+        "note": "BuildTimeStatues while the statue lot is clouded: no duplicate, no reset on live statues; held lots buffed from the row"
+      },
+      {
+        "soft": true,
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedTimeStatueCheck",
+          "args": [
+            "pagein"
+          ]
+        },
+        "mustMatch": "cloudedtimestatue: pagein lots [0-9]+ in [0-9]+",
+        "note": "page the held statue lot in (0 when the fill got it first)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 30,
+        "note": "page-in check, then the statue replay (after the census check)"
+      },
+      {
+        "soft": true,
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedTimeStatueCheck",
+          "args": [
+            "verify"
+          ]
+        },
+        "mustMatch": "cloudedtimestatue: verify statues [1-9][0-9]* equal [1-9][0-9]* differs 0 ",
+        "note": "page-in: active statues built with the pass holder, one proxy per pass; the inactive one unbuilt"
+      },
+      {
+        "soft": true,
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedTimeStatueCheck",
+          "args": [
+            "build"
+          ]
+        },
+        "mustMatch": "cloudedtimestatue: verify statues [1-9][0-9]* equal [1-9][0-9]* differs 0 ",
+        "note": "BuildTimeStatues again on the live statues: same as vanilla (re-add branch), no second sculpture"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "CloudedTS-ol"
+        },
+        "waitS": 60,
+        "note": "save in the future world (statue lot live)"
+      },
+      {
+        "cmd": "main_menu",
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600
+        },
+        "note": "quit to the main menu"
+      },
+      {
+        "cmd": "load_save",
+        "args": {
+          "file": "CloudedTS-ol.sims3"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": true
+            },
+            {
+              "path": "sub_state",
+              "equals": "LiveModeState"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 900
+        },
+        "note": "reload the future-world save"
+      },
+      {
+        "soft": true,
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedTimeStatueCheck",
+          "args": [
+            "verify"
+          ]
+        },
+        "mustMatch": "cloudedtimestatue: verify statues [1-9][0-9]* equal [1-9][0-9]* differs 0 ",
+        "note": "reload: statues as saved (no pass this world: no proxy), equal to vanilla"
+      }
+    ]
+  },
+  {
+    "id": "clouded-timestatue-ol-save",
+    "bug": "docs/370 §61: the Oasis Landing time statues pin their lot (BuildTimeStatues buffs the record holder, who may be a played Sim)",
+    "fix": "ts3fixes CloudedTimeStatue.cs (kCloudedTimeStatue, default off): statue types in the row, buffs served at the pass, statue built at page-in with the pass holder",
+    "save": "menu",
+    "note": "NOT RUN (2026-12-05). As clouded-timestatue-ol up to the hold, then save with the statue lot still clouded, reload (lot born from the manifest), page-in: the replay takes the load holders. Collect-all: every statue check is soft; the hard proof is the log (queue logRequire / logForbid).",
+    "expect": "game 1 verify differs 0; game 2 pass served>0 (statue lot born), verify differs 0 at every read",
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330
+        },
+        "note": "accept Mod Scripts Found at the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 1800,
+          "accept_all": true,
+          "all_seconds": 1800
+        },
+        "note": "the autopilot accepts new-game dialogs"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Sunset Valley.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 1 on Sunset Valley (home world; its own born list is game 1 mark)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (player new-game path)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 5,
+        "note": "EA spawns the time portal (TimePortal intro) from 12:00 of day 1, once CanRunIntroSpawn holds (14:00 at the latest)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Sims3.Gameplay.Objects.Miscellaneous.TimePortal.TimePortalExists"
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Sims3.Gameplay.Objects.Miscellaneous.TimePortal.TimePortalExists"
+          },
+          "all": [
+            {
+              "path": "",
+              "equals": true
+            }
+          ],
+          "everyS": 15,
+          "maxS": 1500,
+          "hollow": "EA placed no time portal in 25 min (intro alarm)"
+        },
+        "note": "wait for EA's own portal intro (no harness placement)"
+      },
+      {
+        "cmd": "travel_future",
+        "args": {
+          "prepare": true
+        },
+        "waitS": 30,
+        "until": {
+          "cmd": "travel_state",
+          "all": [
+            {
+              "path": "world_type",
+              "equals": "Future"
+            },
+            {
+              "path": "in_travel",
+              "equals": false
+            }
+          ],
+          "everyS": 10,
+          "maxS": 1200
+        },
+        "note": "trip 1 to Oasis Landing through the portal (queued portal Travel; first arrival of this save = a .world load)"
+      },
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": true
+            },
+            {
+              "path": "sub_state",
+              "equals": "LiveModeState"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 600
+        },
+        "note": "arrived, live mode"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "mustMatch": "cloudedborn: status left 0 marks [1-9]",
+        "note": "mark trip: Oasis Landing marked (no born lots in the mark game)"
+      },
+      {
+        "soft": true,
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedTimeStatueCheck",
+          "args": [
+            "verify"
+          ]
+        },
+        "mustMatch": "cloudedtimestatue: verify statues [1-9][0-9]* equal [1-9][0-9]* differs 0 ",
+        "note": "game 1 (mark, every lot live): EA built the statues at the arrival pass; the hold logic only reads"
+      },
+      {
+        "cmd": "travel_home",
+        "args": {},
+        "waitS": 30,
+        "until": {
+          "cmd": "travel_state",
+          "all": [
+            {
+              "path": "world_type",
+              "equals": "Base"
+            },
+            {
+              "path": "in_travel",
+              "equals": false
+            }
+          ],
+          "everyS": 10,
+          "maxS": 1200
+        },
+        "note": "back through the portal (agent prepares it first)"
+      },
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": true
+            },
+            {
+              "path": "sub_state",
+              "equals": "LiveModeState"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 600
+        },
+        "note": "home, live mode"
+      },
+      {
+        "cmd": "main_menu",
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600
+        },
+        "note": "quit to the main menu"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Sunset Valley.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 2 on Sunset Valley (home world; its own born list is game 2 born)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (player new-game path)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 5,
+        "note": "EA spawns the time portal (TimePortal intro) from 12:00 of day 1, once CanRunIntroSpawn holds (14:00 at the latest)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Sims3.Gameplay.Objects.Miscellaneous.TimePortal.TimePortalExists"
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Sims3.Gameplay.Objects.Miscellaneous.TimePortal.TimePortalExists"
+          },
+          "all": [
+            {
+              "path": "",
+              "equals": true
+            }
+          ],
+          "everyS": 15,
+          "maxS": 1500,
+          "hollow": "EA placed no time portal in 25 min (intro alarm)"
+        },
+        "note": "wait for EA's own portal intro (no harness placement)"
+      },
+      {
+        "soft": true,
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedTimeStatueCheck",
+          "args": [
+            "unresolve:2"
+          ]
+        },
+        "mustMatch": "cloudedtimestatue: unresolve type=2 holder=1",
+        "note": "game 2, home world before the trip: the Parent of Robotics record holder is one EA cannot find, so that statue stays inactive (unbuilt) at the pass; the other four are active"
+      },
+      {
+        "cmd": "travel_future",
+        "args": {
+          "prepare": true
+        },
+        "waitS": 30,
+        "until": {
+          "cmd": "travel_state",
+          "all": [
+            {
+              "path": "world_type",
+              "equals": "Future"
+            },
+            {
+              "path": "in_travel",
+              "equals": false
+            }
+          ],
+          "everyS": 10,
+          "maxS": 1200
+        },
+        "note": "trip 2 to Oasis Landing through the portal (queued portal Travel; first arrival of this save = a .world load)"
+      },
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": true
+            },
+            {
+              "path": "sub_state",
+              "equals": "LiveModeState"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 600
+        },
+        "note": "arrived, live mode"
+      },
+      {
+        "soft": true,
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "hold"
+          ]
+        },
+        "note": "stop the fill so the statue lot stays clouded for the reads below (it may already be in: the pass line is the hard proof)"
+      },
+      {
+        "soft": true,
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedTimeStatueCheck",
+          "args": [
+            "state"
+          ]
+        },
+        "mustMatch": "cloudedtimestatue: state statues",
+        "note": "arrival done: live statues (lot not born), held lots, served count"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "CloudedTS2-ol"
+        },
+        "waitS": 60,
+        "note": "save while the statue lot is still clouded (manifest sidecar; a held holder change would page it in first)"
+      },
+      {
+        "cmd": "main_menu",
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600
+        },
+        "note": "quit to the main menu"
+      },
+      {
+        "cmd": "load_save",
+        "args": {
+          "file": "CloudedTS2-ol.sims3"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": true
+            },
+            {
+              "path": "sub_state",
+              "equals": "LiveModeState"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 900
+        },
+        "note": "reload: the statue lot is born from the save manifest"
+      },
+      {
+        "soft": true,
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "hold"
+          ]
+        },
+        "note": "stop the fill again"
+      },
+      {
+        "soft": true,
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedTimeStatueCheck",
+          "args": [
+            "state"
+          ]
+        },
+        "mustMatch": "cloudedtimestatue: state statues",
+        "note": "after the reload: held lots"
+      },
+      {
+        "soft": true,
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedTimeStatueCheck",
+          "args": [
+            "pagein"
+          ]
+        },
+        "mustMatch": "cloudedtimestatue: pagein lots [0-9]+ in [0-9]+",
+        "note": "page the held statue lot in"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 30,
+        "note": "page-in check, then the replay with the load holders (no pass this world)"
+      },
+      {
+        "soft": true,
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedTimeStatueCheck",
+          "args": [
+            "verify"
+          ]
+        },
+        "mustMatch": "cloudedtimestatue: verify statues [1-9][0-9]* equal [1-9][0-9]* differs 0 ",
+        "note": "page-in after reload: equal to the statues vanilla saved (built, no proxy; inactive unbuilt)"
+      }
+    ]
+  },
+  {
     "id": "sweep-ep1",
     "bug": "docs/267: EP1 World Adventures has 286 script types, 271 never seen in our runs; their interactions never ran under our routing / Mono changes",
     "fix": "measurement only: forced interaction sweep of every definition the pack brings (docs/268)",

@@ -288,6 +288,7 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kCloudedVacant value="False" />
     <kCloudedVenues value="False" />
     <kCloudedWorldTypes value="False" />
+    <kCloudedTimeStatue value="False" />
     <kCloudedCatchUp value="False" />
     <kCloudedRecloud value="False" />
     <kCloudedDesimStub value="False" />

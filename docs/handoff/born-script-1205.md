@@ -4,7 +4,7 @@ Branch `gaps/born-script-1205` (worktree `.claude/worktrees/born-script-1205`, b
 work is already in). Read docs/370 §64 and §64.5 first.
 
 ## Done
-- Static (§64.1-64.3) and the native read (§64.5, V-660-71/72, I-660-73..75): EA queues (id, stream index) per lot object and
+- Static (§64.1-64.3) and the native read (§64.5, V-660-71/72, I-660-83..85): EA queues (id, stream index) per lot object and
   binds them in one drain before `EndLoadObjects`; a page-in never drains, so a born record with saved state comes back with no logic.
 - Option (b) built, NOT RUN (Rodney ruled out (a)):
   - native `[Clouded] KeepScriptState` (default 0): queue call `0x9503F3` -> `ClBsQueue` records (id, index) of a plain born row's
@@ -25,7 +25,7 @@ work is already in). Read docs/370 §64 and §64.5 first.
    `bornscript: world load held N alarms parked M` (MF: >= 5 alarms), page all in, `script` -> `script ref equal`, `urns` -> `equal`,
    save + reload (`bornscript: save page-in held N -> 0`), `script` again. logRequire / logForbid (`bind threw`, `add returned`,
    `already has a logic`, `capture threw`), regex cases, `scriptErrorsMax: 0`, read-back of both switches. Dry-run.
-3. Risks to watch: I-660-75 (post-load add links to the native object); the save page-in pages every born lot left while anything is
+3. Risks to watch: I-660-85 (post-load add links to the native object); the save page-in pages every born lot left while anything is
    held (shortcut in §64.5 step 4); held logics not on born lots (none expected) keep their alarms parked until world quit.
 
 ## Rules kept

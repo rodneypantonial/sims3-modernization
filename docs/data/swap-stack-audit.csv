@@ -419,6 +419,19 @@ CbAdvKeyHooks.ListenerHook,Sims3.Gameplay.Opportunities.OpportunityManager,Setup
 CbAdvKeyHooks.PostHook,Sims3.Gameplay.Opportunities.OpportunityManager,SetupObjectsPostAcceptance,CloudedSpecial.cs,PostOrig,yes,OpportunityManager::SetupObjectsPostAcceptance > Boat::RemoveFromWorld > Boat::StopBoatIdle > StateMachineClient::RequestState,CloudedSpecial,"keep, stub remap (SavedStacks.cs)"
 CbAdvKeyHooks.PreHook,Sims3.Gameplay.Opportunities.OpportunityManager,SetupObjectsPreAcceptance,CloudedSpecial.cs,PreOrig,yes,OpportunityManager::SetupObjectsPreAcceptance > OpportunityManager::GetSimOfRelationshipType > SocialComponent::FindSimOfRelationshipType > Simulator::Sleep,CloudedSpecial,"keep, stub remap (SavedStacks.cs)"
 CbAdvKeyHooks.MarkerLotHook,Sims3.Gameplay.Controllers.TombRoomManager,GetTombMarkerLotId,CloudedSpecial.cs,MarkerLotOrig,no,no path to a yield in 1 overload(s),CloudedSpecial,keep
+CbChestHooks.SelHook,Sims3.Gameplay.Objects.Miscellaneous.TreasureChestEP10,OnHouseholdChanged,CloudedBorn.cs,SelOrig,no,no path to a yield in 1 overload(s),CloudedBorn,keep
+CbAptHooks.SlotsHook,Lot,UpdateVirtualResidentialSlots,CloudedBorn.cs,SlotsOrig,no,no path to a yield in 1 overload(s),CloudedBorn,keep
+CbAptHooks.DoorsHook,Lot,AssignNPCDoors,CloudedBorn.cs,DoorsOrig,no,no path to a yield in 1 overload(s),CloudedBorn,keep
+CbAptHooks.DoorOfHook,Lot,GetAssociatedNPCDoor,CloudedBorn.cs,DoorOfOrig,no,no path to a yield in 1 overload(s),CloudedBorn,keep
+CbTruckHook.RouteHook,Sims3.Gameplay.Objects.Vehicles.FoodTruckBase,OneShotRouteToLot,CloudedBorn.cs,RouteOrig,yes,FoodTruckBase::OneShotRouteToLot > CarOwnable::PlaceAt > StateMachineClient::RequestState,FoodTruckBase.OneShotRouteToLot and its IceCreamTruck override read,"keep, stub remap (SavedStacks.cs)"
+CbTruckHook.IceHook,Sims3.Gameplay.Objects.Vehicles.IceCreamTruck,OneShotRouteToLot,CloudedBorn.cs,IceOrig,yes,IceCreamTruck::OneShotRouteToLot > CarOwnable::PlaceAt > StateMachineClient::RequestState,FoodTruckBase.OneShotRouteToLot and its IceCreamTruck override read,"keep, stub remap (SavedStacks.cs)"
+CbSaveHook.SaveGameHook,LoadSaveManager,SaveGame,CloudedBorn.cs,SaveGameOrig,no,no path to a yield in 2 overload(s),CloudedBorn,keep
+CbSaveHook.SaveTravelHook,LoadSaveManager,SaveTravel,CloudedBorn.cs,SaveTravelOrig,no,no path to a yield in 2 overload(s),CloudedBorn,keep
+CdHooks.CreateHook,Sims3.SimIFace.Simulator,CreateObject,CloudedCreate.cs,CreateOrig,no,no path to a yield in 3 overload(s),CloudedCreate,keep
+CdHooks.CloneHook,Sims3.SimIFace.Objects,Clone,CloudedCreate.cs,CloneOrig,no,no path to a yield in 1 overload(s),CloudedCreate,keep
+RhHook.FixHook,CareerManager,OnLoadFixup,CloudedProxy.cs,FixOrig,yes,CareerManager::OnLoadFixup > SkillBasedCareer::LeaveJob > .. 4 .. > StateMachineClient::RequestState,CloudedProxy,"keep, stub remap (SavedStacks.cs)"
+CtsHook.BuildHook,CauseEffectService,BuildTimeStatues,CloudedTimeStatue.cs,BuildOrig,yes,CauseEffectService::BuildTimeStatues > MiniSimDescription::UnpackSim > .. 3 .. > Simulator::Sleep,CloudedTimeStatue,"keep, stub remap (SavedStacks.cs)"
+CtsHook.GuidHook,TimeStatueRecordData,GetStatueLotObjectGuid,CloudedTimeStatue.cs,GuidOrig,no,no path to a yield in 1 overload(s),CloudedTimeStatue,keep
 CbTombHooks.CreateHook,TombRoomManager,CreateOrRemoveTombRoomManagerFromLotAsNecessary,CloudedTomb.cs,CreateOrig,no,no path to a yield in 1 overload(s),CloudedTomb,keep
 CbTombMgrHook.OpacityHook,TombRoomManager,DeleteExtraneousDesiredOpacityEntries,CloudedTomb.cs,OpacityOrig,no,no path to a yield in 1 overload(s),CloudedTomb,keep
 CbTombMgrHook.FogHook,TombRoomManager,FogAppropriateRooms,CloudedTomb.cs,FogOrig,no,no path to a yield in 1 overload(s),CloudedTomb,keep
