@@ -165,7 +165,9 @@ export function queuePins(text: string, withReasons = false): Record<string, str
   const walk = (o: any) => { if (!o || typeof o !== 'object' || (o.pinReason && !withReasons)) return;
     for (const [k, v] of Object.entries(o)) if (typeof v === 'string' && ['asi', 'iniBase', 'fixesPackage', 'agentPackage'].includes(k)) (out[k] ??= new Set()).add(v); else walk(v); };
   walk(JSON.parse(text));
-  if (!withReasons && !Object.keys(out).length) return queuePins(text, true);
+  // no live job (every job pinReason'd): a top-level agentPackage alone must not hide the job pins (clouded-integ-1205c: no rebuild)
+  const jobs = JSON.parse(text).jobs;
+  if (!withReasons && (!Object.keys(out).length || (Array.isArray(jobs) && jobs.length && jobs.every((j: any) => j?.pinReason)))) return queuePins(text, true);
   return Object.fromEntries(Object.entries(out).map(([k, v]) => [k, [...v]]));
 }
 export function needsOf(changed: string[], pins: Record<string, string[]>): Needs {
@@ -466,6 +468,7 @@ function selfTest() {
     const allPinned = JSON.stringify({ jobs: [{ asi: 'game-copy/ts3native.asi.old', fixesPackage: 'game-copy/ts3fixes.package.old', pinReason: 'consolidated' }] });
     assert.deepEqual(queuePins(allPinned), { asi: ['game-copy/ts3native.asi.old'], fixesPackage: ['game-copy/ts3fixes.package.old'] });
     assert.deepEqual(queuePins(JSON.stringify({ jobs: [{ asi: 'a' }, { asi: 'b', pinReason: 'x' }] })), { asi: ['a'] }, 'baseline arms still ignored beside live jobs');
+    assert.deepEqual(queuePins(JSON.stringify({ agentPackage: 'g', jobs: [{ fixesPackage: 'f', pinReason: 'x' }] })), { agentPackage: ['g'], fixesPackage: ['f'] }, 'top-level agentPackage does not hide all-pinReason job pins');
     // dirty worktree is left alone
     w(wt, 'other.txt', 'dirty\n'); assert.match(propagateLine(l, [f1], st, o), /skip: uncommitted/); g(wt, 'checkout', '--', 'other.txt');
     // lines: waiting queues of live chains only; a worktree with a running queue and the main checkout are skipped
