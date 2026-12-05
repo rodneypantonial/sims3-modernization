@@ -324,7 +324,7 @@ import { parseRule } from './frame-lead.ts';
 import { abFixesClash } from './native-switches.ts';
 import { checkLoop, ruleText, STOP_LINE, withRule, type Loop } from './repro-loop.ts';
 import { drift, driftLine, failMode, logCopy, parseReuse, readSwitches, REUSE_DEFAULTS, reproItems, restoreSwitches, reuseBlock, snapshot, stableKey, subTag, type Extra, type ReproItem, type ReuseOpts, type WorldSnap } from './session-reuse.ts';
-import { bySaveGain, COMBASE_KEPT, groupBySave, parseRewindMode, rewindRequireFail, SETTLE_S, queueRewind, REWIND_INI, rewindBlock, rewindExeState, rewindGroups, rewindReady, rewindSession, rewindSummary, startLine, switchDiff } from './queue-rewind.ts';
+import { bySaveGain, COMBASE_KEPT, groupBySave, groupCut, prefixKey, parseRewindMode, rewindRequireFail, SETTLE_S, queueRewind, REWIND_INI, rewindBlock, rewindExeState, rewindGroups, rewindReady, rewindSession, rewindSummary, startLine, switchDiff } from './queue-rewind.ts';
 import { recordRefusals, REFUSALS } from './rewind-refusals.ts';
 import { EXE as REWIND_EXE, pidOf, REWIND_ON } from './rewind-smoke.ts';
 const rewindExe = () => rewindExeState(REWIND_EXE);
@@ -963,6 +963,22 @@ const USER_DIR_RE = /^ts3native\/(?!.*\.\.)[\w-]+(\/[\w-]+)*$/;
 export const clearUserDirs = (dirs: string[], user = USER): number => {
   let n = 0;
   for (const d of dirs) { const p = join(user, ...d.split('/')); let names: string[] = []; try { names = readdirSync(p, { withFileTypes: true }).filter(e => e.isFile()).map(e => e.name); } catch { continue; } for (const f of names) { rmSync(join(p, f)); n++; } }
+  return n;
+};
+// docs/270 §42: a rewind puts memory back, not files: the clearUserDirs dirs (clouded skip lists) are copied at the snapshot and put
+// back after each rewind, so a group's later job sees the files of the snapshot's moment (a job's own writes do not carry over)
+const userFiles = (p: string) => { try { return readdirSync(p, { withFileTypes: true }).filter(e => e.isFile()).map(e => e.name); } catch { return []; } };
+export const keepUserDirs = (dirs: string[], to: string, user = USER): number => {
+  rmSync(to, { recursive: true, force: true });
+  let n = 0;
+  for (const d of dirs) { const p = join(user, ...d.split('/')), q = join(to, ...d.split('/')); mkdirSync(q, { recursive: true }); for (const f of userFiles(p)) { copyFileSync(join(p, f), join(q, f)); n++; } }
+  return n;
+};
+export const putBackUserDirs = (dirs: string[], from: string, user = USER): number => {
+  if (!existsSync(from)) throw new Error(`no copy of ${dirs.join(', ')} from the snapshot at ${from}`);
+  clearUserDirs(dirs, user);
+  let n = 0;
+  for (const d of dirs) { const p = join(user, ...d.split('/')), q = join(from, ...d.split('/')); mkdirSync(p, { recursive: true }); for (const f of userFiles(q)) { copyFileSync(join(q, f), join(p, f)); n++; } }
   return n;
 };
 // ccLots: manifest first, then copies; refuses when a manifest exists or a Library file of the same name exists
@@ -2652,6 +2668,16 @@ assert.equal(parseQueue([{ ...pj('n'), noiseCheck: false, recordGif: { everySec:
   writeFileSync(join(ud, 'ts3native/lw/clouded/skip/a.world.txt'), 'x'); writeFileSync(join(ud, 'ts3native/lw/other/keep.txt'), 'x');
   assert.equal(clearUserDirs(['ts3native/lw/clouded/skip', 'ts3native/lw/none'], ud), 1);
   assert.ok(!existsSync(join(ud, 'ts3native/lw/clouded/skip/a.world.txt')) && existsSync(join(ud, 'ts3native/lw/other/keep.txt')) && existsSync(join(ud, 'ts3native/lw/clouded/skip/sub')));
+  // keepUserDirs / putBackUserDirs (docs/270 §42): after the snapshot a job adds, changes and removes skip files; the put-back restores the snapshot's set
+  const sk = join(ud, 'ts3native/lw/clouded/skip'), kept = join(tmp, 'rw-user');
+  writeFileSync(join(sk, 'a.txt'), 'born'); writeFileSync(join(sk, 'b.txt'), 'b');
+  assert.equal(keepUserDirs(['ts3native/lw/clouded/skip'], kept, ud), 2);
+  writeFileSync(join(sk, 'a.txt'), 'recloud changed'); rmSync(join(sk, 'b.txt')); writeFileSync(join(sk, 'c.txt'), 'new');
+  assert.equal(putBackUserDirs(['ts3native/lw/clouded/skip'], kept, ud), 2);
+  assert.deepEqual(readdirSync(sk, { withFileTypes: true }).filter(e => e.isFile()).map(e => `${e.name}=${readFileSync(join(sk, e.name), 'utf8')}`).sort(), ['a.txt=born', 'b.txt=b'], 'mutation: changed/removed/added files all back to the snapshot');
+  assert.ok(existsSync(join(sk, 'sub')), 'subfolder untouched');
+  assert.throws(() => putBackUserDirs(['ts3native/lw/clouded/skip'], join(tmp, 'none'), ud), /no copy/, 'no kept copy: refused, nothing cleared');
+  assert.ok(existsSync(join(sk, 'a.txt')));
   assert.ok(USER_DIR_RE.test('ts3native/lw/clouded/skip') && !USER_DIR_RE.test('ts3native/../Saves') && !USER_DIR_RE.test('Saves') && !USER_DIR_RE.test('/ts3native/x'));
   // ccLots: copies in, a player's own Library lot untouched, removed after; a changed copy is kept
   const lots = join(tmp, 'lots'), lib = join(tmp, 'Library'), lm = join(tmp, 'cc-lots.json'), lotA = 'ebf_0x00000000000000aa.package';
@@ -2996,7 +3022,7 @@ const profileArgs = (j: Job, p: any = j.run.profile!, tag = profileTag(j), extra
       ...(p.ab ? ['--ab', p.ab, '--slice', String(p.slice ?? 2), ...(p.abOnFirst ? ['--ab-on-first'] : []), ...(p.fixedwork ? ['--fixedwork', String(p.fixedwork === true ? 8 : p.fixedwork)] : [])] : []), ...(p.untilCompares ? ['--until-compares', String(p.untilCompares)] : []), ...(p.fixesOff ? ['--fixes-off', p.fixesOff] : []), ...(p.fixesOn ? ['--fixes-on', p.fixesOn] : []), ...(p.taskstall ? ['--taskstall', String(p.taskstall)] : []), ...(p.routelockDiag ? ['--routelock-diag'] : []),
       ...(p.inroom ? ['--inroom'] : []), ...(p.watchstalk ? ['--watchstalk'] : []), ...(p.watchstalk === 'worker' ? ['--watchstalk-worker'] : []), ...(p.livereads2 ? ['--livereads2'] : []), ...(p.f4b ? ['--f4b'] : []), ...(p.vres ? ['--vres'] : []), ...(p.vresDry ? ['--vres-dry', String(p.vresDry)] : []), ...(p.noSamplers ? ['--no-samplers'] : []), ...(p.noFrames ? ['--no-frames'] : []), ...(p.svcSplit ? ['--svcsplit'] : []), ...(p.cameraPan ? ['--camera-pan'] : []), ...(p.profOpts ? ['--prof-opts', JSON.stringify(p.profOpts)] : []), ...(p.quitJobs ? ['--quit-jobs'] : []), ...(p.noEnv ? ['--no-env'] : []), ...(p.envGuard === false ? ['--no-env-guard'] : []), ...(p.story ? ['--story', JSON.stringify(p.story)] : []), ...(Number(j.ini?.['ProbeSnap.Enabled']) || p.noProf ? ['--no-prof'] : []), ...(p.travel ? ['--travel', p.travel] : []), ...(p.loadWorld ? ['--load-world', p.loadWorld] : []), ...(p.fixesRequire ? ['--fixes-require', p.fixesRequire] : []), ...(p.frameLead ? ['--frame-lead', JSON.stringify(p.frameLead)] : []), ...(p.hitchTasks ? ['--hitch-tasks', JSON.stringify(p.hitchTasks)] : []), ...extra];
 const runArgs = (j: Job): string[] | null =>
-  j.run.script ? [H(j.run.script[0]), ...j.run.script.slice(1)] : j.run.repro ? [H('repro.ts'), 'run', j.run.repro, '--no-load', ...(j.sweepResumeOf ? ['--sweep-resume'] : [])] : j.run.saveReload ? [H('save-reload.ts'), ...j.run.saveReload, '--port', values.port!] : j.run.matrix ? [H('save-matrix.ts'), ...j.run.matrix, ...(j.saveMatrix?.fixes ? ['--fixes', j.saveMatrix.fixes] : [])]
+  j.run.script ? [H(j.run.script[0]), ...j.run.script.slice(1)] : j.run.repro ? [H('repro.ts'), 'run', j.run.repro, '--no-load', ...(j.sweepResumeOf ? ['--sweep-resume'] : []), ...(rwCutOf(j) ? ['--steps', `${rwCutOf(j)}:`] : [])] : j.run.saveReload ? [H('save-reload.ts'), ...j.run.saveReload, '--port', values.port!] : j.run.matrix ? [H('save-matrix.ts'), ...j.run.matrix, ...(j.saveMatrix?.fixes ? ['--fixes', j.saveMatrix.fixes] : [])]
     : j.run.profile ? profileArgs(j)
     : j.run.age ? [H('age-save.ts'), '--days', String(j.run.age.days), '--checkpoint', String(j.run.age.checkpoint), '--save', ageName(j), '--port', values.port!,
       '--keep-alive', String(j.run.age.keepAlive ?? -50)] : null;
@@ -3038,13 +3064,25 @@ const canTakeOver = (key: string, next?: Job) => !!next && !!reuseOf(next) && !r
 const BRIDGE_CONF = join(BIN, 'bridge.conf'), rwConf = existsSync(BRIDGE_CONF) && REWIND_ON.test(readFileSync(BRIDGE_CONF, 'utf8'));
 const rwPlayer = !rwConf && !VANILLA && !rewindPairWhy(BIN);
 const REWIND = queueRewind(queueJson, process.env, rwPlayer ? 'auto' : undefined), rwBin = rwConf || rwPlayer;
-const rwKey = (j: Job) => keyOf({ ...j, callSites: false, ini: { ...j.ini, ...REWIND_INI } });
+// docs/270 §42: a save "menu" repro job's steps (menu-prefix groups); its key adds the steps up to the first Play (the world and its first load)
+const reproSteps = (j: Job): any[] | undefined => j.save === 'menu' && j.run.repro ? REPROS.find(r => r.id === j.run.repro)?.steps : undefined;
+const rwBlock = (j: Job) => rewindBlock(j, VANILLA, reproSteps(j));
+const rwKey = (j: Job) => keyOf({ ...j, callSites: false, ini: { ...j.ini, ...REWIND_INI } }) + (reproSteps(j) ? `|prefix:${prefixKey(reproSteps(j)!)}|clear:${(j.clearUserDirs ?? []).join(',')}` : '');
 // docs/272 §3: queue rewindGroupBySave reorders the whole list (barriers: no-rewind jobs, stopQueueOnFail gates, smoke jobs); the gain line is in every dry run
-const rwBarrier = (j: Job) => rewindBlock(j, VANILLA) || (j.stopQueueOnFail ? 'stopQueueOnFail' : '') || (/smoke/i.test(j.id) ? 'smoke job' : '');
+const rwBarrier = (j: Job) => rwBlock(j) || (j.stopQueueOnFail ? 'stopQueueOnFail' : '') || (/smoke/i.test(j.id) ? 'smoke job' : '');
 const BY_SAVE = queueJson?.rewindGroupBySave === true, grouped = groupBySave(all, rwKey, rwBarrier);
 const bySaveLine = bySaveGain(all, grouped, rwBarrier, rwKey, BY_SAVE);
 if (BY_SAVE) { all.splice(0, all.length, ...grouped); jobs = selectJobs(); }
-const rwGroups = rewindGroups(jobs, () => REWIND === 'auto', j => rewindBlock(j, VANILLA), rwKey);
+const rwGroups = rewindGroups(jobs, () => REWIND === 'auto', rwBlock, rwKey);
+// menu-prefix groups: the step cut per group (repro.ts --steps 0:cut before the snapshot, cut: for each job's own steps)
+const rwCut = new Map<number, number>();
+for (const g of new Set(rwGroups.values())) {
+  const ms = jobs.filter(j => rwGroups.get(j) === g);
+  if (!reproSteps(ms[0])) continue;
+  const c = groupCut(ms.map(j => reproSteps(j)!));
+  if (c) rwCut.set(g, c); else for (const j of ms) rwGroups.delete(j); // cannot happen with equal keys; never a group without a cut
+}
+function rwCutOf(j: Job): number { const g = rwGroups.get(j); return g === undefined ? 0 : rwCut.get(g) ?? 0; }
 const rwPlanned = rewindSummary({ groups: new Set(rwGroups.values()).size, members: rwGroups.size, jobs: jobs.length });
 if (!values['dry-run'] && rwGroups.size && !rwBin) { log('rewind: Bin state is not apex-rewind (no rewindMode = True in Bin\\bridge.conf): every job starts fresh, no [Rewind] ini added'); rwGroups.clear(); }
 const rwIniBefore = new Map([...rwGroups.keys()].map(j => [j, { ini: j.ini, callSites: j.callSites }] as const));
@@ -3141,7 +3179,8 @@ if (values['dry-run']) {
     const ro = reuseOf(j), key = keyOf(j), items = itemsOf(j), reused = rwPrev || (!!ro && !reuseBlock(j) && key === dryKey && dryWin < ro.maxJobs);
     if (rwPrev) console.log(`  0 start: rewind to the snapshot after the load (rewind group ${rg}; refused or failed -> close + fresh load, row.start says which); steps 1-6 skipped`);
     else if (rwNext) console.log(`  0 start: fresh; after the load a rewind snapshot for the next job(s) of rewind group ${rg} (ini + ${Object.entries(REWIND_INI).map(([k, v]) => `${k}=${v}`).join(', ')}, callSites off)`);
-    else if (REWIND === 'auto') console.log(`  0 start: fresh (no rewind: ${rewindBlock(j, VANILLA) || 'game start differs from its neighbours'})`);
+    else if (REWIND === 'auto') console.log(`  0 start: fresh (no rewind: ${rwBlock(j) || 'game start differs from its neighbours'})`);
+    if (rwCutOf(j)) console.log(`  0 rewind group ${rg} (${j.run.repro}, menu prefix): ${rwPrev ? 'after the rewind' : 'after the game start'}: clearUserDirs files ${rwPrev ? 'put back to the snapshot copy' : 'cleared'}; ${rwPrev ? '' : `repro steps 0-${rwCutOf(j) - 1} (the shared prefix)${rwNext ? ', then the snapshot (+ copy of clearUserDirs files)' : ''}; `}ts3native.log copy = start-up + prefix lines + this job's own; then steps ${rwCutOf(j)}-${reproSteps(j)!.length - 1} (--steps ${rwCutOf(j)}:); a refused/failed rewind -> fresh start to the menu + the prefix again + a new snapshot`);
     if (rwNext) console.log(`  0 rewound after this job: profile-world --rewind-next (no frames session, no repro save; docs/270 §36-37)`);
     if (!rwPrev) console.log(`  0 session: ${reused ? `reuses the game of ${dryPrev} (window #${dryWin} since load, if its carry-over check passes: switches back to the load values, drift within ${JSON.stringify(ro)}); steps 1-6 skipped`
       : `fresh game start + load${ro && reuseBlock(j) ? ` (no reuse: ${reuseBlock(j)})` : ro && dryKey && key !== dryKey ? ' (game start differs from the job before)' : ro && dryKey ? ` (maxJobs ${ro.maxJobs} reached)` : ''}`}`);
@@ -3746,11 +3785,31 @@ async function reloadGame(j: Job, logFile: string, deadline: number, why: string
   copyFileSync(asiPath(j), join(BIN, 'ts3native.asi')); // --restart installs the source build
   writeFileSync(join(BIN, 'ts3native.ini'), mergeIni(baseIni(j), jobIni(j)));
   installFixesPackage(j);
+  if (rwCutOf(j)) { // docs/270 §42 menu-prefix group: back to the menu with the job's start files; the caller runs the prefix + a new snapshot
+    if (j.clearUserDirs) log(`${j.id}: clearUserDirs ${j.clearUserDirs.join(', ')}: ${clearUserDirs(j.clearUserDirs)} files deleted`);
+    startProbe(j); stopPin = startPinner(pinConfig(j.pin));
+    const end = Math.min(deadline, Date.now() + 300000);
+    while ((await agent('ping'))?.ok !== true) { if (Date.now() > end) throw new Error('reload: agent not answering at the menu within 300 s'); await sleep(2000); }
+    logVersionGate();
+    loaded(j); // base switches: read after the prefix, in world
+    return;
+  }
   startProbe(j, isDirect(j) ? saveFile(saveOf(j)!) : undefined); stopPin = startPinner(pinConfig(j.pin));
   const ls = await cycleSave(j, saveFile(saveOf(j)!), logFile, deadline);
   if (ls.code !== 0) throw new Error(`reload: cycle.ts --save exit ${ls.code}${ls.timedOut ? ' (timeout)' : ''}`);
   logVersionGate();
   loaded(j); sess!.base = await snapshot(ioAgent);
+}
+// docs/270 §42: a menu-prefix group job on a game at the menu (fresh start or a fallback): the group's shared repro steps; a failure
+// throws (the job fails, the game closes, the next job starts fresh and runs the prefix again)
+const RW_USER = join(ROOT, 'probe-out', 'queue', 'rewind-user');
+async function rwPrefix(j: Job, row: any, logFile: string, deadline: number) {
+  const cut = rwCutOf(j);
+  log(`${j.id}: rewind group ${rwGroups.get(j)}: shared prefix = ${j.run.repro} steps 0-${cut - 1}`);
+  const t = Date.now(), r = await node([H('repro.ts'), 'run', j.run.repro!, '--no-load', '--steps', `0:${cut}`], logFile, deadline);
+  row.prefix = `steps 0-${cut - 1}: exit ${r.code} (${Math.round((Date.now() - t) / 1000)} s)`;
+  if (r.code !== 0) throw new Error(`rewind group prefix (${j.run.repro} steps 0-${cut - 1}) exit ${r.code}${r.timedOut ? ' (timeout)' : ''}: ${(r.out.match(/FAIL.*/g) ?? []).slice(-1)[0]?.slice(0, 300) ?? ''}`);
+  sess!.logOff = logSize(); // the prefix's ts3native.log lines (world loads, born lines) count as the load part of every group job's log copy
 }
 // docs/270 §30: the tool holds the snapshot; quit it before the game closes (puts the pool worker minimums back)
 async function rwDrop() { if (sess?.rw) { const rw = sess.rw; sess.rw = undefined; log(`rewind: snapshot dropped (tool exit ${await rw.quit()})`); } }
@@ -3773,6 +3832,8 @@ async function rwSnapshot(j: Job, row: any, logFile: string, deadline: number) {
   row.snapshot = op.code === 0 ? `taken (${op.ms} ms)` : `${op.code === 2 ? 'refused' : 'failed'}: ${op.why.join('; ').slice(0, 200)}`;
   log(`${j.id}: rewind snapshot ${row.snapshot}`);
   noteRefusals(j, 'snapshot', op);
+  if (op.code === 0 && j.clearUserDirs && rwCutOf(j)) try { log(`${j.id}: rewind: kept ${keepUserDirs(j.clearUserDirs, RW_USER)} clearUserDirs files with the snapshot`); }
+  catch (e) { row.snapshot = `dropped: clearUserDirs copy failed (${(e as Error).message})`; log(`${j.id}: rewind snapshot ${row.snapshot}; tool exit ${await rw.quit()}`); return; }
   if (op.code === 0) { sess!.rw = rw; sess!.rwUsed = true; return; }
   log(`rewind: tool exit ${await rw.quit()}`);
   if (op.code === 2) return; // refused before any change: the game plays on, the next job starts fresh
@@ -3784,6 +3845,8 @@ async function rwSnapshot(j: Job, row: any, logFile: string, deadline: number) {
 async function rwStart(j: Job, row: any, logFile: string, deadline: number) {
   const op = await sess!.rw!.rewind();
   if (op.code === 0 && sess!.base) { const d = switchDiff(sess!.base, await readSwitches(ioAgent)); if (d.length) Object.assign(op, { code: 3, why: [`switches differ from the load after the rewind: ${d.slice(0, 6).join(', ')}`] }); }
+  if (op.code === 0 && j.clearUserDirs && rwCutOf(j)) try { log(`${j.id}: rewind: ${putBackUserDirs(j.clearUserDirs, RW_USER)} clearUserDirs files put back from the snapshot copy`); }
+  catch (e) { Object.assign(op, { code: 3, why: [`clearUserDirs put-back failed: ${(e as Error).message}`] }); }
   row.start = startLine(op); row.startMs = op.ms;
   noteRefusals(j, 'rewind', op);
   log(`${j.id}: start: ${row.start}`);
@@ -4129,6 +4192,7 @@ for (const [n, j] of jobs.entries()) {
     } // ---- end of game start and load
     sess!.reuse = reuseOf(j); // this job's limits decide whether the next one may take the game over
     const rwNext = !rwOff && rwGroups.has(j) && rwGroups.get(j) === rwGroups.get(jobs[n + 1]);
+    if (rwCutOf(j) && !/^rewind \(/.test(row.start)) await rwPrefix(j, row, logFile, deadline); // menu prefix (docs/270 §42): the game is at the menu
     if ((sess!.reuse || itemsOf(j) || rwNext) && !sess!.base) sess!.base = await snapshot(ioAgent); // switch values and world right after the load
     if (rwNext && !sess!.rw) await rwSnapshot(j, row, logFile, deadline);
     jobLogOff = logSize();

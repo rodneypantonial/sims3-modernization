@@ -1955,6 +1955,43 @@ patched Apex if needed, as long as his stock Bin comes back after every queue.
   `row.start = rewind (N ms)`). Arm (main session, after the branch merges): `node tools/harness/chain.ts start rewind-player-smoke-1205
   tools/harness/queues/rewind-player-smoke-1205.json`.
 
+## 42. Menu-prefix rewind groups: every clouded repro job of one world rewinds (2026-12-06, branch `feature/rewind-world-groups-1206`, not run in game)
+
+Rodney 12-06: "fix it now so it rewinds for all tests". The clouded lane jobs start at the main menu (`save: "menu"`) and their
+repros load the world themselves, so §30.1 blocked them ("no save to share") and c1205c12 rewound 1 of 27 jobs.
+
+- **Groups** (`queue-rewind.ts` `prefixKey`, `groupCut`; queue.ts `rwKey`, `rwCut`): a `save: "menu"` job with `run.repro` may join a
+  rewind group when its repro has a hard (not `soft`) `picker_play` before any `clouded_sweep` / `delete_scratch`. The key is the
+  §30 start key + the repro steps up to the first `picker_play` (world and first load; a step's `note` is ignored) + `clearUserDirs`.
+  Consecutive jobs with one key form a group (§30.1 rule: >= 2). Per group, the cut = the longest step prefix every member shares that
+  ends right after a hard `picker_play`: 4 (after game 1's Play) when members differ later, 9 (after the born game's Play) when all
+  run the same born game. One group per world and load-time config: splitting a world into deeper sub-groups would add first jobs
+  (no rewind) for a shorter body; more rewinding jobs won.
+- **Run** (queue.ts `rwPrefix`): on a game at the menu (fresh start or a fallback) the job first runs `repro.ts run <id> --no-load
+  --steps 0:<cut>` (the shared prefix; a soft failure fails it), then the snapshot (§30) when a later job of the group follows, then
+  its own steps `--steps <cut>:`. A later job rewinds and runs only `--steps <cut>:`; repro.ts replays the prefix's `dialog_expect`
+  calls first (the rewound agent forgot them). The ts3native.log copy of every group job = start-up + the prefix lines (world loads,
+  born lines) + its own lines (`sess.logOff` moves to the prefix end), as a fresh run would have them.
+- **Files** [inferred: the rewind restores process memory only]: the `clearUserDirs` dirs (the clouded skip lists) are copied at the
+  snapshot (`keepUserDirs` -> `probe-out/queue/rewind-user`) and put back after each rewind (`putBackUserDirs`: changed, removed and
+  added files back to the snapshot's set), so the born state on disk equals the snapshot's. A failed copy drops the snapshot; a failed
+  put-back counts as a failed rewind.
+- **Recovery** (Rodney's rule: an error must not taint later checks): a FAIL in a job's own steps -> the next job rewinds (memory and
+  skip files back); a FAIL in the prefix, a crash, hang or timeout -> the game closes, the next job starts fresh and runs the prefix
+  again with a new snapshot; a refused or failed rewind -> `reloadGame` restarts to the menu (clearUserDirs cleared), the job runs the
+  prefix and takes a new snapshot. 2 failed rewinds in a run still turn rewind off (§30.1); jobs then run prefix + body fresh.
+- **Not grouped**: one-job worlds, a job with its own load-time config (modSet, ini, gameArgs differ), `sweepRewind` jobs (their own
+  per-lot session, §77.2 of docs/370), soak runs.
+- **Queue** `tools/harness/queues/clouded-integ-1205c13.json` = c12's jobs regrouped per world, pinned to the c12 set, plus
+  `sv-smoke-rewind-c1205c13` (the same repro as `sv-smoke-c1205c`, from a rewind, `rewindRequire: rewind`, stopQueueOnFail: the
+  menu-prefix rewind smoke; its born checks must match the first run). Dry run (on the integ line + this branch): preflight ok,
+  **14 of 28 jobs start from a rewind (5 groups)**: Baseline-SV smoke a/b 1, SV 7 of 8 (cut 4), BP 3 of 4 (cut 9), MH 1 of 2 (cut 9),
+  IP 2 of 3 (cut 8). Fresh: DV, MV, LP, ST (one job each), sv-rhaway-sp (modSet), the soak, the 3 sweep jobs.
+- Selftests: `queue-rewind.ts --self-check` (cuts on real step shapes, notes, soft Play, other world, sweep stop, grouping per world,
+  `--steps` parsing; each mutation checked to fail), `queue.ts --self-check` (skip-file keep/put-back round trip).
+- Open: [inferred] rewinding to game 1 (cut 4) and then quitting to the menu and loading again was never run; the c13 smoke pair
+  proves it first.
+
 ## Spike on the toy process, first version (2026-11-15, history)
 
 The first version (commit 87baa5e7) suspended the threads, copied writable memory and the region map, and on rewind restored

@@ -8395,3 +8395,10 @@ Update 2026-11-29 (Rodney): ErrorTrapSpread is slow by design (a small per-tick 
 |---|---|---|---|---|---|---|---|
 | I-677-1 | 370 §77.2 | A rewind to the snapshot after the born-clouded load puts a swept lot's clouded / paged state back (native lot layer, `CbIndex` skip-list row, ts3fixes statics), so a rewound lot is clouded again and later lots see the snapshot world | rewind restores all writable memory of TS3W (docs/270 §8); lot state lives in process memory | first sweep run with a FAIL lot: `CbIndex` of the rewound lot >= 0, next lot PASS as in a fresh session | CbIndex >= 0 | CbIndex < 0 or the next lot sees the dirt | inferred |
 | I-677-2 | 370 §77.2 | `main_menu` + the repro's born-game load steps in the same session give the same clouded lot set as the job's first load (the mark game's skip lists stay) | the repro already does mark game -> main menu -> born game in one session | `clouded at start` count equal after an in-session reload | equal | differs | inferred |
+
+## 679. Menu-prefix rewind groups (2026-12-06, docs/270 §42; harness only, not run)
+
+| Id | Doc | Claim | Evidence so far | Test | Pass | Fail | Status |
+|---|---|---|---|---|---|---|---|
+| I-679-1 | 270 §42 | A rewind to the snapshot after game 1's Play (cut 4), then `main_menu` and the born-game load, gives the same born lots as a fresh run of the same repro | rewind restores all writable memory (§8); the skip files are put back from the snapshot copy | c13 `sv-smoke-rewind-c1205c13` born status lines vs `sv-smoke-c1205c` | equal born lot count and PASS | differs or the reload after a rewind fails | inferred |
+| I-679-2 | 270 §42 | The rewind tool restores process memory only, so the clouded skip files under the user folder must be copied with the snapshot and put back | the tool snapshots TS3W's writable memory and thread contexts (§8), not files | a group job after a recloud job sees the snapshot's skip files (put-back log line, born count equal) | equal | the later job sees the earlier job's files | inferred |
