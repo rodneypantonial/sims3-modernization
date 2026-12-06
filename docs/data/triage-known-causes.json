@@ -167,6 +167,13 @@
    "match": "cloudedborn: differs lot=0x[0-9A-F]{16} rc=-21 objects=\\d+/\\d+ census \\w+/\\w+ worth (\\d+)/\\1 random=0 diff extra WeatherStone leveldiff \\+WeatherStone@L0 classes",
    "cases": { "match": ["ts3fixes: cloudedborn: differs lot=0x7D6F0014C9E07310 rc=-21 objects=12/11 census 2fbd5446/47de302f worth 59065/59065 random=0 diff extra WeatherStone leveldiff +WeatherStone@L0 classes RabbitHoleDoorJigx4,WeatherStone,PlantBoxwood,TreePalmDate,SearchLightRabbitHolex4,Stadium", "ts3fixes: cloudedborn: differs lot=0xF59000346014B4C0 rc=-21 objects=43/41 census bdb62b01/ab23dada worth 41210/41210 random=0 diff extra WeatherStone leveldiff +WeatherStone@L0 classes RabbitHoleDoorJigx2"],
      "noMatch": ["ts3fixes: cloudedborn: kept lot=0x7D6F0014C9E07310 spawns=1 hidden=0 classes WeatherStone late", "ts3fixes: cloudedborn: differs lot=0xF59000346014B4C0 rc=-21 objects=43/41 census bdb62b01/ab23dada worth 41210/41210 random=0 diff extra WeatherStone,Mailbox leveldiff +WeatherStone@L0 classes RabbitHoleDoorJigx2"] }
+  },
+  {
+   "id": "kept-spawn-save-roundtrip", "on": "lot", "verdict": "known", "fix": ["5bf80b574"],
+   "class": "save round trip: a weather stone kept as a spawn at the save (left out of the save snap) counted as lot content after the reload; native equal, no new object. Fixed builds log `cloudedborn: load-snap kept-at-save` (docs/370 §91)",
+   "match": "cloudedborn: roundtrip-diff lot=0x[0-9A-F]{16} via=save objects (\\d+)/\\d+ held \\d+/\\d+ native (\\d+)/\\2 sims \\d+/\\d+ simheld \\d+/\\d+ diff extra WeatherStone leveldiff \\+WeatherStone@L\\d+ invdiff none",
+   "cases": { "match": ["ts3fixes: cloudedborn: roundtrip-diff lot=0xF57B0023FE0B9190 via=save objects 4/3 held 0/0 native 4/4 sims 0/0 simheld 0/0 diff extra WeatherStone leveldiff +WeatherStone@L0 invdiff none"],
+     "noMatch": ["ts3fixes: cloudedborn: roundtrip-diff lot=0xF57B0023FE0B9190 via=save objects 5/3 held 0/0 native 5/4 sims 0/0 simheld 0/0 diff extra WeatherStone leveldiff +WeatherStone@L0 invdiff none", "ts3fixes: cloudedborn: roundtrip-diff lot=0xF57B0023FE0B9190 via=save objects 5/3 held 0/0 native 4/4 sims 0/0 simheld 0/0 diff extra WeatherStone,Mailbox leveldiff +WeatherStone@L0,+Mailbox@L0 invdiff none"] }
   }
  ]
 }
