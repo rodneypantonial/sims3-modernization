@@ -15,5 +15,5 @@ Evidence: clouded-integ-1205c worktree `probe-out/queue/clouded-integ-1205c13-20
 ## Next
 1. Build (`build-fixes.ts --tag clouded-bprt2-1206`, same 41 kClouded* as ts3fixes.clouded-bprt-1206), register in builds.json; selftest-all 0 FAIL (CloudedBorn compiles? `Simulator`/`World.ObjectGetProductKey` used as in CloudedRecloud.cs).
 2. Repin `tools/harness/queues/bp-publicroom-lastlots-rerun1-1206.json`, dry-run 0 fail.
-3. Commit, push dev; fix-ledger row on master via propagate.ts add (uncommitted); docs/370 §94 entry.
+3. Commit, push dev; fix-ledger row on master via propagate.ts add (uncommitted); docs/370 §93 entry.
 4. Rerun reads the `roundtrip-ids` and `odd/outside` lines; then fix the tree source (if `m` id gone and new id kept: a page-in/deferred twin) and decide 2(a).
