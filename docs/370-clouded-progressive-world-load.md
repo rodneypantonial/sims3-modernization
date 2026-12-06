@@ -4904,3 +4904,56 @@ The round-trip and page-in checks logged a count and a hash (`objects 520/516 ce
 - Fix (kCloudedRecloud, `RecloudCore.FxFate`): a native-only effect with no slot parent (no owner can hold it through a slot, nobody remakes it, EA's writer never pages it) drops with the lot through EA's own pair (`RcFxDispose`) and its census line leaves `before` before the row hash (`recloud orphan-fx` line per effect, `orphan-fx=N` on the out line). The page-in census must still be equal: an orphan that outlives the drop (`left`) or comes back differs. Owned on the lot: unchanged (owner + effect line). Owned by an object off the lot: still refused ("effect owned by an object off the lot"). Household untouched: re-cloud never runs on household lots or near household Sims (RcFacts).
 - Handle safety [inferred]: a script still holding an orphan's `VisualEffect` that later calls `Dispose` sends `Simulator.DestroyObject` for a gone id, which the native-only drop already does live without a throw (gone effects, c1205c13 OL gone=48); `Swarm_StopVisualEffect` on a gone handle is not proven.
 - Rerun: tools/harness/queues/recloud-orphan-fx-rerun1-1206.json (ip-recloud-houseboat only).
+
+## 104. Runtime effects, insect jigs and `<no_script>` rows after page-in: what EA makes, when, and the exact rule (2026-12-07, static RE, no game run)
+Inputs: Oasis Landing `clouded-integ-1205d3-ol-rerun2-1206` (spawner-ol-s5-s6, after 58e952486), lots 0x5DE500574031EB30 and
+0x5DE50057603B9C90; Bridgeport `clouded-bp-rerun4-1206` (bp-publicroom, after 585142931). Rows read with `clouded-objdiff.ts`; EA script
+read in the decompiled assemblies (local only). Sections 94, 98, 99.1 and 102 are not on this branch yet; they come with their fix branches.
+
+1. **The pagein `<no_script>` rows are a listing, not a diff** [verified, code]. `CbFinish` builds the pagein compare list from
+   `sCbMarkClasses` only (CloudedBorn.cs, the `ma` list before `CbObjDiff(.., "pagein", ..)`), and `CbLotState.Odd` (the native entries
+   with no script proxy) is never stored at the mark. `CloudedCore.ObjDiff` then has no `<no script>` entry on the mark side, so every
+   native-only entry present at the check is printed as `kind=extra`, up to the `Odd` cap of 16. Lot 0x5DE500574031EB30 shows it:
+   4 `<no_script>` extras while the count reads 184/187 (3 fewer) and the class census is equal. The real page-in difference of each lot
+   is the count and the class census; the rows only say which native-only entries exist now.
+2. **What the `<no_script>` entries are** [verified, log + FNV-1 of EA effect names, case-sensitive like section 94].
+   - Type 0x2DA18F83 (effect object): Bridgeport 0xB119EAEF `stereoExpensiveModernFx`, 0x035F3C4D `stereoModerateContemporaryFx`,
+     0x80475205 `stereoCheapContemporaryFx` (Stereo speaker effects: 2 per stereo, 1 for StereoCheap, whose override makes only the left).
+     0x11712940, 0x0D75A060 (Bridgeport, save pass) and 0xD4E31D4B (Oasis Landing, next to the extra InsectJig) match no string literal
+     in the script; the insect effect names come from InsectData tuning (`GetVfxNamePrefix() + "Free"` / `"_main"`), so 0xD4E31D4B as the
+     jig's own effect is [inferred].
+   - Type 0x319E4F1D (OBJD) with no script proxy: OL 0x3FB, 0x3FC, 0xE4C, 0xB86..0xB89, BP 0xB3F, 0xC1F. Identity open: naming needs the
+     OBJK of the install (`productClasses` in tools/clouded-world-scan.ts), not read here. They are counted at both ends like any
+     native-only entry (section 88), so they differ only if their number changes.
+3. **Who makes the effects and when** [verified, code]. Only a managed `VisualEffect` makes one: `VisualEffect.Create` invokes the ScriptCore
+   ctor, which calls `Swarm_CreateVisualEffect`; `ParentTo` sets the slot. Owners make them at script startup (`Stereo.OnStartup` ->
+   `SetupEffects`, `InsectJig.OnStartup` -> `StartVfx`, Fountain section 94), again on `ImportContent` (Stereo, TrashPile), and on state
+   changes (stereo broken effect, tool effects). The native object goes only through `DisposeInternal` -> `Simulator.DestroyObject`, from
+   `Dispose` or from the finalizer, and the finalizer is deferred to a task (`FinalizerTask.DelayFinalization`). A handle dropped without
+   `Dispose` leaves its effect standing, still slotted to its owner, until a GC collects the handle; `StereoCheap.SetupEffects` sets
+   `mVfxHandleBrokenStereo = null` without disposing it, one EA case. So the number of effect objects on a lot at a given check depends on
+   startup order and GC timing [verified mechanism; the per-run counts are inferred from it: BP extras 4, then 3+1 missing, then 17].
+   Not saved as script state: the speaker handles are plain fields (section 102); saved effect objects come back owner-less (section 102).
+   Every page-in starts the lot's owners again, so their effects are new each time.
+4. **InsectJig** [verified, code]. `InsectSpawner.SpawnObject` (and `ForceSpawnInsects`) -> `InsectJig.Create` ->
+   `GlobalFunctions.CreateObject("InsectJig")` with `InsectInitParameters`, placed by `TryPlaceSpawnedObjectInWorld` and kept in the
+   spawner's `ObjectSpawner.mObjectSet`. Spawns run from `ObjectSpawner.OnStartup` (`UpdateSpawnAlarm`), `PostWorldInit` and the spawn
+   alarm (`TriggerSpawn`), gated by the insect type's spawn hours (`ChooseInsect`). The jig is a saved script object with its own
+   `AlwaysPersisted` timeout alarm that destroys it after its stop hour. The OL extra (id 0xF87500F60D9A9C80, runtime id) is a live EA spawn
+   during the 61 check passes; 58e952486 leaves out only the spawn sets reached from a `CauseEffectSpawner` (pass-delta `ce=1` took one),
+   not a plain world or lot `InsectSpawner`.
+5. **Exact rule** (for the builder; check code only, household untouched):
+   - R1 effects: in `CbState`, a native-only entry (no script proxy) of product type 0x2DA18F83 leaves the lot count at every end (mark,
+     page-in, save, reload), slotted or not; logged as `fx=N`. This replaces the owner-less-only test of 585142931. Exact because such an
+     entry is only an owner's `VisualEffect` or a saved copy of one (point 3), and the owner is a script object counted and censused on its
+     own: a lost or extra owner still differs. Re-cloud census lines (`FX<owner>.<effect>`, section 94) stay as they are.
+   - R2 spawn output: at the mark and at the check, an object that is in any `ObjectSpawner.mObjectSet` (all spawners, not only the
+     `CauseEffectSpawner` tree of 58e952486, children to depth 3 as there) leaves the count, class census, level list and worth by id, at
+     both ends. The spawner itself stays. A spawn that is out of every set (lost or taken) is a script object of its own class and still
+     differs.
+   - R3 diag: store the mark's native-only keys (all of them, not capped at 16) and add them as class-only `<no script> <key>` entries to
+     the pagein compare list, so `<no_script>` rows become a real diff. A changed OBJD native-only entry then shows by key.
+   - Not by count tolerance: the OBJD native-only entries and every script object still count; 0x5DE500574031EB30 (-3, census equal)
+     must read equal only if the 3 were effects (R1), else it stays a finding for R3's keys.
+6. **Open**: the OBJD native-only identities (OBJK lookup); 0x11712940 / 0x0D75A060 / 0xD4E31D4B names; whether 0x5DE500574031EB30's -3 are
+   effects (needs R3's mark keys). Ledger: docs/51 I-370-104-1..4.
