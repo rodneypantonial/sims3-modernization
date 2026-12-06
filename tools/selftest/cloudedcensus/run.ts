@@ -125,6 +125,10 @@ if (!born.includes("sCbPageIn[id] = k.Rc == 0 || k.Rc == -21 ? ok : false;") || 
 if (!trip.includes('"cloudedborn: roundtrip-diff lot=0x"') || !trip.includes('CloudedCore.ClassDiff(mark, st.Classes)') || /sCbMarkClasses\.Remove\(/.test(born)) { console.log('FAIL CbRoundTrip: differing lots must log roundtrip-diff with the mark classes kept for the session'); process.exit(1); }
 // §87: the save compare drops, on each side, the ids the other side holds as Sim content (c1205c11 TrashPile floor -> hand)
 if (!trip.includes('CloudedCore.CensusWithout(a.Rt, a.RtIds, b.SimIds, out ma), cb = CloudedCore.CensusWithout(b.Rt, b.RtIds, a.SimIds, out mb)') || !trip.includes('CloudedCore.RoundTripSame(a.Count, a.Held, ca, a.Inv, b.Count, b.Held, cb, b.Inv)') || !born.includes('s.SimIds.Add(g.ObjectId.Value)') || !born.includes('s.RtIds.Add(g.ObjectId.Value)')) { console.log('FAIL CbRoundTrip §87: the save compare must leave out objects Sim-held at the other end, by id'); process.exit(1); }
+// §89: a lot whose page-in check is still queued is pending, never judged by its row (c13 rerun2: roundtrip before arch-twins);
+// the harness wait (CloudedBornLeft) covers the queued checks too
+if (!born.includes('static bool CbNotDone(ulong id) { return CbIndex(id) >= 0 || sCbChecks.Exists(c => c.Id == id); }') || !trip.includes('if (CbNotDone(lot.LotId)) { pending++; continue; }')
+  || !born.includes('return n < 0 ? n : n + (sCbFreezeChecks ? 0 : sCbChecks.Count);')) { console.log('FAIL CbRoundTrip: a lot with a queued page-in check must count pending (CbNotDone) and CloudedBornLeft must wait for it'); process.exit(1); }
 console.log('round trip names differing classes ok');
 
 // docs/370 §37: every clouded diag line goes out whole (split pieces, never cut at 470), the level diff rides on the differs and

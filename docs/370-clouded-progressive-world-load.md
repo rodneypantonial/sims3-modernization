@@ -4769,3 +4769,20 @@ saved=154` (stone + 1 native-only), then after the reload `kept lot=.. spawns=1 
    (the transient object had gone), and the saved native-only object came back under a new id, so it was left out. Fix
    (c1205c14): each saved native-only id not seen now is matched by one new-id native-only object first; only the surplus (at
    most hidden) is left out. +2 selftest cases with the rerun1 and c13 numbers, +1 mutation (the matching removed).
+
+## 89. Round trip judged a lot whose page-in check was still queued (2026-12-06, triage, build ts3fixes.clouded-integ-1205c15)
+
+Evidence: `clouded-integ-1205c13-rerun2-1206-2026-12-06-sv-smoke-c1205c` (queue log + `-0129-ts3native.log`).
+
+1. **Order** [verified, logs + code]: after the reload the lot `0x6C11001AFEEEF710` paged in (`born pagein-native .. rc=-21 objects=157
+   vanilla=153`, `pagein-forced-retry .. failed=1`): `CbPageIn` took it off the born list and queued its check. Step 27 read
+   `status left 0 .. checks 1` and the roundtrip ran in the same second: `roundtrip-diff lot=0x6C11001AFEEEF710 objects 155/153 ..
+   diff extra Poolx2` via the `row` path. Only after it did `CbRunChecks` -> `CbFinish` log `arch-twins .. arch=2 layer=2 dropped=2`,
+   `recloud reload-in .. census=equal objects=154/154` and `pagein .. census=equal`. `CbRoundTrip`, `CiCheckOp` and `RcStatus`
+   counted a lot as pending only while it was on the born list (`CbIndex`), and the harness wait `CloudedBornLeft` returned only that.
+2. **The 2 Pools** [verified, §31]: the pool manager's create-if-missing at the lot load makes the Pools when the layer is skipped;
+   the page-in's layer brings its own; `CbDropArchTwins` (in the queued check) drops the layer copies. Our known side effect, handled
+   by design; the check had just not run yet. No new duplication.
+3. Fix (c1205c15): `CbNotDone(id)` = on the born list or a page-in check still queued; the three gates count such a lot pending.
+   `CloudedBornLeft` adds the queued checks (not frozen pageinsave checks), so every repro's fill wait also waits for them. No check
+   loosened. Selftest cloudedcensus source check.
