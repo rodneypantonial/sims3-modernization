@@ -4970,3 +4970,26 @@ step 16 `recloud: in asked 0 started 0 pending 0`, step 11 camera `target_clear_
   both 250 m clear wins; none: old pose back and the step FAILs (never a near-lot pose left behind). Answer adds `eye_clear_m`, `aim_frac`,
   `aim_yaw_deg`, `tries`.
 - Rerun: `tools/harness/queues/clouded-bp-rerun2-1206.json` (no recordGif).
+
+## 102. Round trip: tree twin, resident car and owner-less effects, causes (2026-12-06, static + diag, build ts3fixes.bp-differs-cause-1206)
+Inputs: section 101 log (clouded-gif-bp-rerun1-1206, bp-publicroom). Static only, no game run.
+- Effects [cause verified in code, EA behaviour inferred]: `Stereo` keeps its speaker effects in plain fields (`mVfxHandleMusicLeftSpeaker` /
+  `...RightSpeaker`, not `[Persistable]`); `SetupEffects` creates new ones and `ParentTo`s them to `FXJoint_0/1` at every startup. The saved
+  effect objects (type `0x2DA18F83`, e.g. 0xB119EAEF `stereoExpensiveModernFx`) come back from the save stream with no script handle and
+  no slot parent: one more owner-less effect after each reload, vanilla too. Exact handling, the section 98 rule (`RcOrphanFx`): an
+  owner-less effect (no slot parent, `RecloudCore.FxFate` = orphan) is EA effect state, not lot content, and is left out of the lot
+  count (`CbState`) at every end (mark, page-in, save, reload). The roundtrip-diff line gains `fxorphan reload/save`. A slotted effect
+  still counts; any other extra still differs.
+- Car [verified, log + code; no fix needed]: the objdiff row is `kind=changed` (`CloudedCore.ObjDiff` Kind 3 = the same id at both
+  ends), so car `0xF5900036F1267690` was alive after the reload with a new position and no parent (unparked); the class census was equal
+  (`diff missing TreeBamboo` only) and the lot differs on the tree alone. No EA rebuild: `CarOwnable.OnStartup` and
+  `Vehicle.PostWorldLoadFixup` remake nothing; `Sim.GetNpcVehicle` makes cars only at departure. The `clouded-ids ... gone -F5900036F1267690`
+  is the roundtrip id list taken later than the reload snap: the car had left the lot. Diag: a `clouded-ids: differs` line now ends with
+  ` alive <id>@<lot|none>` for each gone id that is still a live object (max 4).
+- Trees [cause open]: both twins are world-file ids in the mark (`m`), alive at the save; the second is gone at the reload snap. Not
+  ours by switch: `KeepObjects=0` and RecordSkip off (create gate inactive), and both lots load live after the reload (`load-snap live
+  49/49 born 1`). `Flora` (base of `TreeBamboo` / `TreePlumbPurple`, `Flora.Mimics`) has no script startup, load or destroy code, so no
+  script dedup either. Inferred: EA's native lot load drops the second record of the pair. Diag: `GameObject.Destroy` (the DeadRefsPerLot
+  hook, always patched) logs `clouded-ids: mark-destroy lot= id= class= n= by <callers>` for a mark id of its lot (first 8, then counted).
+  No such line for the tree in the rerun = EA's native load (next: native trace of `ObjectService_CreateFromStream` 0x939B60 for the id).
+- Rerun: `tools/harness/queues/clouded-bp-rerun3-1206.json` (no recordGif).
