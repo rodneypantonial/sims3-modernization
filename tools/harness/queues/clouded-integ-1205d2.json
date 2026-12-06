@@ -1653,6 +1653,7 @@
   },
   {
    "id": "bp-publicroom-lastlots-1205-c1205d2",
+   "recordGif": {"everySec":5,"label":"(cloudedborn: pagein lot=0x[0-9A-F]+ why=[a-z -]+|recloud (out|in)[^,]*)"},
    "note": "[lane-a-lastlots-1205 -> clouded-integ-1205c] Bridgeport NPC apartment 0xF5900033BA9E8B40 (residential + PublicRoomMarker = virtual slots): B2 unit lift, proves the live mark agrees with the scan fix (docs/370 §77.3). Correctness only.",
    "asi": "game-copy/ts3native.asi.clouded-integ-1205d1",
    "iniBase": "game-copy/ts3native.ini.clouded-integ-1205c",
@@ -1780,6 +1781,7 @@
   },
   {
    "id": "ol-timeportal-lastlots-1205-c1205d2",
+   "recordGif": {"everySec":5,"label":"(cloudedborn: pagein lot=0x[0-9A-F]+ why=[a-z -]+|recloud (out|in)[^,]*)"},
    "note": "[lane-a-lastlots-1205 -> clouded-integ-1205c] Oasis Landing base camp (0x37020058F6654360): world-file TimePortal no longer holds the lot (kCloudedTimePortal); its page-in replays EA PostWorldInit body (docs/370 §77). Correctness only; repro clouded-holders-ol.",
    "asi": "game-copy/ts3native.asi.clouded-integ-1205d1",
    "iniBase": "game-copy/ts3native.ini.clouded-integ-1205c",

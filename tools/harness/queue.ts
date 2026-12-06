@@ -132,7 +132,7 @@
 // holds an .asi that is neither a Bin-state module nor named by the Bin marker (strayAsi), and so does the queue start.
 // defaultIni keeps the Default.ini it found at Bin/Default.ini.queue-bak until the original is back and read back (same four places); each
 // merged key is read back from the file and logged before the launch.
-// recordGif: {everySec 2..60, label?: regex, group 1} -> a screenshot every N s during a correctness profile job (noiseCheck false, no profile.repros; refused on timing jobs), stitched to <queue>-<date>-<job>.gif (tools/harness/repro-gif.ts); fail-soft.
+// recordGif: {everySec 2..60, label?: regex, group 1} -> a screenshot every N s during a correctness profile job or a run.repro job (noiseCheck false, no profile.repros; refused on timing jobs), stitched to <queue>-<date>-<job>.gif (tools/harness/repro-gif.ts); fail-soft.
 // profile.repro: profile-world.ts --repro <id> runs that repros.json entry's steps at the window start (no stack samplers).
 // profile.untilCompares: N -> profile-world.ts --until-compares (end the window early once N shadow compares exist; 2N if N comes before 5 min; minutes is the cap).
 // profile.repro with a `loop` (repro-loop.ts, docs/168 §6): profile.minutes is the cap; the window ends once the repro's fixed-count
@@ -682,7 +682,7 @@ export function parseQueue(json: unknown): Job[] {
     if (j.run.routelock?.speed && !['normal', 'fast', 'ultra'].includes(j.run.routelock.speed)) throw new Error(`${at}: run.routelock.speed must be normal, fast or ultra`);
     if (j.run.menuMemory && j.save && j.save !== 'menu') throw new Error(`${at}: menuMemory runs at the menu, set save "menu" or leave it out`);
     if (!j.save && !j.run.repro && !j.run.menuMemory) throw new Error(`${at}: save is required (a save name or "menu")`);
-    if (j.recordGif !== undefined) checkRecordGif(j.recordGif, at, { hasProfile: !!j.run?.profile && !j.run.profile.repros, correctnessOnly: j.noiseCheck === false });
+    if (j.recordGif !== undefined) checkRecordGif(j.recordGif, at, { hasProfile: (!!j.run?.profile && !j.run.profile.repros) || !!j.run?.repro, correctnessOnly: j.noiseCheck === false });
     if (j.skipIfMissing !== undefined && !(j.skipIfMissing === true && j.fixes?.install?.length)) throw new Error(`${at}: skipIfMissing must be true and needs fixes.install`);
     if (j.noiseCheck !== undefined && typeof j.noiseCheck !== 'boolean') throw new Error(`${at}: noiseCheck must be true or false`);
     if (j.callSites !== undefined && typeof j.callSites !== 'boolean') throw new Error(`${at}: callSites must be true or false`);
@@ -2296,6 +2296,8 @@ if (values['self-check']) {
   assert.throws(() => parseQueue([{ ...pj('n'), noiseCheck: 'no' }]), /noiseCheck/);
 assert.throws(() => parseQueue([{ ...pj('n'), recordGif: { everySec: 2 } }]), /correctness-only/); // timing job: refused
 assert.equal(parseQueue([{ ...pj('n'), noiseCheck: false, recordGif: { everySec: 2 } }]).length, 1);
+assert.equal(parseQueue([{ id: 'r', asi: 'x', save: 'menu', noiseCheck: false, run: { repro: 'x' }, recordGif: { everySec: 5 } }])[0].recordGif!.everySec, 5); // run.repro job: allowed
+assert.throws(() => parseQueue([{ id: 'r', asi: 'x', save: 'menu', run: { repro: 'x' }, recordGif: { everySec: 5 } }]), /correctness-only/); // run.repro timing job: refused
   assert.throws(() => parseQueue([{ id: 'v', asi: 'x', save: 'S', nativeRequire: 'a=>1', run: { soak: { minutes: 1 } } }]), /not name/);
   // saveMatrix: release mode reaches save-matrix.ts; the release queue's rel-matrix jobs use it
   assert.equal(parseQueue([{ id: 'm', asi: 'x', save: 'S', run: { matrix: [] }, saveMatrix: { fixes: 'shipped' } }])[0].saveMatrix?.fixes, 'shipped'); // -> --fixes shipped (--dry-run shows it)
