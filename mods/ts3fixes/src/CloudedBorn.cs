@@ -1414,6 +1414,8 @@ namespace Ts3Fixes
             if (op == "savedups") return CbSaveDups();
             // harness: keep born lots unfilled so a save lands mid-fill (rerun10: the fill was done in 1 s, no manifest was written)
             if (op == "hold") { sCbHold = true; DiagLine("cloudedborn: hold left " + n); return "cloudedborn: hold left " + n; }
+            // harness: end the hold without a reload (a repro that drops the save/reload steps; a rewind snapshot keeps sCbHold)
+            if (op == "unhold") { bool was = sCbHold; sCbHold = false; string u = "cloudedborn: unhold left " + n + " was " + (was ? "held" : "free"); DiagLine(u); return u; }
             // harness: did this world's first-visit mark run (a vacation world loads through travel, not a new game)? markforce runs
             // the same mark when the load asked for it (pending) but EA's StartupComplete hook never fired it; nothing else changes
             if (op == "markworld" || op == "markforce")
