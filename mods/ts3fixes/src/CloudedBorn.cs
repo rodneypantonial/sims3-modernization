@@ -222,7 +222,11 @@ namespace Ts3Fixes
                 CbAdvKeysLoad(n);   // §70.5 the mark's adventure keys, seeded before any opportunity runs   // §54: a new game's born lots are born from this load (a save's: since its day 0)
                 // docs/370 §28: this event runs before InWorldState.Startup's PostWorldInitializers (EA's ToInWorldState queues the
                 // state change from it), so HasData is not known yet; the mark runs at the end of WorldBuilderData.StartupComplete
-                sCbMarkPending = n == 0 && ShortcutOn("cloudedborn");
+                // a travel load of a world this save already holds (home after the future, new-game False) comes from the travel
+                // save, never a .world file: native refuses that mark by design (mark-refused, c1207 fxjig), so none is asked for
+                bool savedTravel = GameStates.IsTravelling && !GameStates.IsNewGame;
+                sCbMarkPending = n == 0 && !savedTravel && ShortcutOn("cloudedborn");
+                if (n == 0 && savedTravel) DiagLine("cloudedborn: mark skipped world " + GameUtils.GetCurrentWorld() + " (travel load of a saved world, no .world source)");
                 BsWorldLoaded(n);   // docs/370 §64.5: held world-file script state kept (new game) or dropped; orphan alarms parked
                 BuWorldLoaded(n);   // docs/370 §71.4: world-file urns stranded on born lots parked (kCloudedBornUrns)
             }
@@ -531,14 +535,13 @@ namespace Ts3Fixes
             int hidden;
             sCbHidden.TryGetValue(id, out hidden);   // native-only objects kept at the page-in (§22)
             // lot.GetObjects walks the same lot vector (docs/121), so a Sim script sees there is one native entry
-            int native = CloudedCore.NativeLessSims(CloudedNative.LotCount(Lo(id), Hi(id)), sims);
-            s.Sims = sims; s.Native = native;
-            // §94 diag: the native vector's entries with no script object (in the count, never in the class census), by product key
-            int vn = CloudedNative.LotCount(Lo(id), Hi(id));
+            // §59 only for Sims in the native vector: a Sim the query lists through the global manager (residents at a load-time
+            // venue arrival, c1207 fxjig 0x6C11001B1FD9D1B0 61/64, census and worth equal) is not in the count, so it is not subtracted
+            int vn = CloudedNative.LotCount(Lo(id), Hi(id)), vecSims = 0;
             for (int i = 0; i < vn; i++)
             {
                 ObjectGuid o = new ObjectGuid(CloudedNative.LotObject(Lo(id), Hi(id), i));
-                if (Simulator.GetProxy(o) != null) continue;
+                if (Simulator.GetProxy(o) != null) { if (GameObject.GetObject<Sim>(o) != null) vecSims++; continue; }
                 string key; uint kt = 0;
                 try { ResourceKey k = World.ObjectGetProductKey(o); kt = k.TypeId; key = k.ToString(); } catch (Exception x) { key = x.GetType().Name; }
                 // §104 R1 (replaces §102's owner-less-only test): every native-only effect, slotted or not, is an owner's VisualEffect or a saved
@@ -547,6 +550,8 @@ namespace Ts3Fixes
                 s.NoScript.Add(key);   // §104 R3: all of them (the mark stores them, the page-in diffs them by key)
                 if (s.Odd.Count < 16) s.Odd.Add("<no script> " + key);
             }
+            int native = CloudedCore.NativeLessSims(vn, vecSims);
+            s.Sims = sims; s.Native = native;
             // hidden as the lot holds them now, never more (§33)
             s.Count = CloudedCore.CountNow(native - s.Fx, s.Rand, kept, keptOff, hidden, visible);
             s.Worth = (uint)((int)CbWorth(id) - randValue - keptValue);

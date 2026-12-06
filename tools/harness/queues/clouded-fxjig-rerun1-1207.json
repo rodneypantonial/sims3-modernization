@@ -1,5 +1,5 @@
 {
-  "note": "Rerun 1 of clouded-fxjig-rerun-1207 on bugfix/ol-fxjig-1207: docs/370 s104.8 R2b (spawner-placed ids by creation) and the OL repro meteor op moved before the fill (pagein-due dropped). Same 2 jobs, OL first, then BP no-camera.",
+  "note": "Rerun 1 of clouded-fxjig-rerun-1207 on bugfix/ol-fxjig-1207: docs/370 s104.8 R2b (spawner-placed ids by creation) and the OL repro meteor op moved before the fill (pagein-due dropped). Repinned to ts3fixes.package.ol-leftovers-1207 (docs/370 s104.9: SV venue-arrival 61/64 and 51/55 Sim count, travel-home mark-refused, FutureFoodSynthesizer disagree). Same 2 jobs, OL first, then BP no-camera.",
   "rewind": "auto",
   "stopQueueOnFail": false,
   "regexCases": {
@@ -1410,8 +1410,8 @@
       "note": "Oasis Landing spawner-ol-s5-s6, same steps as clouded-integ-1205d3-ol-rerun2-1206. Lots 0x5DE500574031EB30 / 0x5DE50057603B9C90 (pinned in d4) are tested: R1 effects and R2 InsectJig spawn sets out by rule (cloudedborn: left-out lines), R3 no-script rows per key. Pass = roundtrip differs 0, no differs lot.",
       "asi": "game-copy/ts3native.asi.clouded-integ-1205d1",
       "iniBase": "game-copy/ts3native.ini.clouded-integ-1205c",
-      "fixesPackage": "game-copy/ts3fixes.package.ol-fxjig-1207",
-      "pinReason": "ol-fxjig-1207 (bugfix/ol-fxjig-1207 on 936d367e2, docs/370 s104.8 R2b): ts3fixes.package.ol-fxjig-1207, the same 46 kClouded* as clouded-fx-jig-rules-1207 (kCloudedPinUnderRe off), unchanged native.",
+      "fixesPackage": "game-copy/ts3fixes.package.ol-leftovers-1207",
+      "pinReason": "ol-leftovers-1207 (bugfix/ol-leftovers-1207 on 52578762c, docs/370 s104.8 R2b + s104.9 Sims-in-vector count, no mark on a saved-world travel load, role-giver class list on community lots only): ts3fixes.package.ol-leftovers-1207, the same 46 kClouded* as clouded-fx-jig-rules-1207 (kCloudedPinUnderRe off), unchanged native.",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -1522,8 +1522,8 @@
       "note": "Bridgeport bp-publicroom with the no-camera repro clouded-holders-bp-nocam, as clouded-bp-rerun4-1206. Tree twins 0xF59000345CBEA780 / 0xF5900033449658C0 (pinned in d4) are tested, not pinned. R1: Stereo speaker effects out at every end, slotted or not. Pass = roundtrip differs 0.",
       "asi": "game-copy/ts3native.asi.clouded-integ-1205d1",
       "iniBase": "game-copy/ts3native.ini.clouded-integ-1205c",
-      "fixesPackage": "game-copy/ts3fixes.package.ol-fxjig-1207",
-      "pinReason": "ol-fxjig-1207 (bugfix/ol-fxjig-1207 on 936d367e2, docs/370 s104.8 R2b): ts3fixes.package.ol-fxjig-1207, the same 46 kClouded* as clouded-fx-jig-rules-1207 (kCloudedPinUnderRe off), unchanged native.",
+      "fixesPackage": "game-copy/ts3fixes.package.ol-leftovers-1207",
+      "pinReason": "ol-leftovers-1207 (bugfix/ol-leftovers-1207 on 52578762c, docs/370 s104.8 R2b + s104.9 Sims-in-vector count, no mark on a saved-world travel load, role-giver class list on community lots only): ts3fixes.package.ol-leftovers-1207, the same 46 kClouded* as clouded-fx-jig-rules-1207 (kCloudedPinUnderRe off), unchanged native.",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
