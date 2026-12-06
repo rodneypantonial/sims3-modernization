@@ -1,5 +1,5 @@
 {
-  "note": "Single-job fresh rerun of bp-publicroom-lastlots-1205-c1205c (Bridgeport, repro clouded-holders-bp) on ts3fixes.clouded-bprt-1206: docs/370 §93, a world-builder data object that settled on a play-flow paged lot after its replay is destroyed at the check ceiling (wbd-late line required: hollow for this cause without it); steps 13/16 re-cloud 0x6C1100337D1DB570,* (that lot was refused near a household Sim). Pass needs roundtrip differs 0; the 2 mimic-tree lots and the 2 diff-none lots of c13 are a separate open cause.",
+  "note": "Single-job fresh rerun of bp-publicroom-lastlots-1205-c1205c (Bridgeport, repro clouded-holders-bp) on ts3fixes.clouded-bprt2-1206: docs/370 §93, a world-builder data object that settled on a play-flow paged lot after its replay is destroyed at the check ceiling (wbd-late line required: hollow for this cause without it); steps 13/16 re-cloud 0x6C1100337D1DB570,* (that lot was refused near a household Sim). Pass needs roundtrip differs 0; the 2 mimic-tree lots and the 2 diff-none lots of c13 are a separate open cause.",
   "rewind": "off",
   "stopQueueOnFail": false,
   "agentPackage": "game-copy/ts3agent.package.clouded-integ-1205c13-p1",
@@ -850,8 +850,8 @@
       "note": "[lane-a-lastlots-1205 -> clouded-integ-1205c] Bridgeport NPC apartment 0xF5900033BA9E8B40 (residential + PublicRoomMarker = virtual slots): B2 unit lift, proves the live mark agrees with the scan fix (docs/370 §77.3). Correctness only.",
       "asi": "game-copy/ts3native.asi.clouded-integ-1205c13-p1",
       "iniBase": "game-copy/ts3native.ini.clouded-integ-1205c",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-bprt-1206",
-      "pinReason": "rerun of bp-publicroom-lastlots-1205-c1205c on ts3fixes.clouded-bprt-1206 (c1205c17 + docs/370 §93 late data object destroyed at the check ceiling) + native.clouded-integ-1205c10 (asi c13-p1) + ts3agent.package.clouded-integ-1205c",
+      "fixesPackage": "game-copy/ts3fixes.package.clouded-bprt2-1206",
+      "pinReason": "rerun of bp-publicroom-lastlots-1205-c1205c on ts3fixes.clouded-bprt2-1206 (c1205c17 + docs/370 §93 late data object destroyed at the check ceiling) + native.clouded-integ-1205c10 (asi c13-p1) + ts3agent.package.clouded-integ-1205c",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
