@@ -212,6 +212,10 @@ static class RecloudTest
         Chk(RecloudCore.ReloadNow(new List<string> { pg[0], pg[1], bes[1], RecloudCore.CensusLine(0xB0, null), RecloudCore.CensusLine(0xB1, null) }, ps, 1).Count == 4, "reload-in: at most hidden left out");
         Chk(RecloudCore.ReloadNow(new List<string> { pg[0], pg[1], bes[1], RecloudCore.CensusLine(0xB0, "S.Fridge") }, ps, 2).Count == 4, "reload-in: a new script object always counts");
         Chk(RecloudCore.ReloadNow(new List<string> { pg[0], pg[1], bes[1] }, ps, 2).Count == 3, "reload-in: saved ids are never left out");
+        // rerun1 numbers: the saved native-only 0xA1 reloads as 0xC0, the transient one already gone (hidden=2): nothing left out
+        Chk(RecloudCore.ReloadNow(new List<string> { pg[0], pg[1], RecloudCore.CensusLine(0xC0, null) }, ps, 2).Count == 3, "reload-in: a saved native-only object under a new id still counts");
+        // c13 numbers with the new id: 0xC0 (the saved one) + 0xB0 (load-time) -> one left out
+        Chk(RecloudCore.SameLines(RecloudCore.Classes(RecloudCore.ReloadNow(new List<string> { pg[0], pg[1], RecloudCore.CensusLine(0xC0, null), RecloudCore.CensusLine(0xB0, null) }, ps, 2)), RecloudCore.Classes(ps)), "reload-in: renamed saved one kept, the surplus left out");
         // §83 duplicate guard
         List<string> gOut = new List<string> { RecloudCore.CensusLine(1, "S.Shelf"), RecloudCore.CensusLine(2, "S.Sofa") };
         List<string> gNow = new List<string> { RecloudCore.CensusLine(1, "S.Shelf"), RecloudCore.CensusLine(2, "S.Sofa"), RecloudCore.CensusLine(0x30, "S.Book") };

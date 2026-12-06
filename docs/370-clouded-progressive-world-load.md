@@ -4764,3 +4764,8 @@ saved=154` (stone + 1 native-only), then after the reload `kept lot=.. spawns=1 
    always count, so a lost page object, a script twin or extra native-only objects past the hidden count still differ.
 3. **Tests**: recloud selftest +5 `ReloadNow` cases (c13 numbers), 2 mutations (saved ids left out, script objects left out) and a
    wiring pin; each fails on the pre-fix rule. Unproven: what the native-only object is (product key not logged for hidden objects).
+4. **Rerun1 (`clouded-integ-1205c13-rerun1-1206`, c1205c13): the id rule was wrong** [verified]. `kept .. hidden=2`, then
+   `reload-in .. objects=153/154 kept-out=1 beside-out=1 missing [<no script>]`: before the filter the vector read 154 = the save
+   (the transient object had gone), and the saved native-only object came back under a new id, so it was left out. Fix
+   (c1205c14): each saved native-only id not seen now is matched by one new-id native-only object first; only the surplus (at
+   most hidden) is left out. +2 selftest cases with the rerun1 and c13 numbers, +1 mutation (the matching removed).
