@@ -167,6 +167,7 @@ namespace Ts3Fixes
             ApplyCloudedTimePortal();  // docs/370 §77, inert while kCloudedTimePortal is off (counts only)
             ApplyCloudedAdvKeys();     // docs/370 §70.4 (CloudedSpecial.cs): pre-hooks on EA's AdventureKeys readers, inert without kExtAdvKeys rows
             ApplyCloudedWeatherStone();   // docs/370 §63
+            ApplyCloudedSpawnerSweep();   // docs/380 S5 S6 S9 S21 S24 (CloudedSpawnerSweep.cs), inert while its sub-switches are off
             ApplyCloudedShell();          // docs/370 §63
             Patch(typeof(Sims3.Gameplay.Objects.Miscellaneous.TreasureChestEP10), "OnHouseholdChanged", typeof(CbChestHooks), "SelHook", "SelOrig");   // docs/370 B1 (section 48)
             Patch(typeof(Lot), "UpdateVirtualResidentialSlots", typeof(CbAptHooks), "SlotsHook", "SlotsOrig");   // docs/370 B2 (section 48)
@@ -452,7 +453,7 @@ namespace Ts3Fixes
         // docs/370 §16: objects EA creates at random during a lot's load: what hangs on a plant (fruit). HarvestPlant grows a
         // Gaussian count between NumHarvestablesMin and Max with random quality, SoilAutoPlant starts its plant Mature or
         // Harvest by coin flip, so two vanilla loads differ (rerun8 -21 lots: one Ingredient fewer, worth 10 / 30 lower).
-        static bool CbRandomObj(GameObject g) { return g.Parent is Sims3.Gameplay.Objects.Gardening.Plant; }
+        static bool CbRandomObj(GameObject g) { return g.Parent is Sims3.Gameplay.Objects.Gardening.Plant || SwStock(g); }   // docs/380 S21: pedestal stock
 
         // the lot as the check compares it: native count, class census and worth without the random objects (Rand of them)
         // docs/370 §84: EA's load rule for one object (CloudedCore.HeldKind); the parent walk is bounded (slot chains are short)
@@ -1116,6 +1117,7 @@ namespace Ts3Fixes
             if (rc == 0 && lot != null) CiPageIn(lot, id, st.Ids, st.Classes, "pagein");   // docs/370 sec. 65: ids against the mark, released holders reattached
             if (rc == 0 && lot != null) { CbDayReplay(lot, id); if (!CxCatchUp(lot, id)) CbCatchUpFailed(id, ok, refill); }   // §54: then the objects' own missed alarms
             if (rc == 0 && lot != null) CtsReplay(lot, id);   // §72: time statues built as the last pass left them
+            if (rc == 0 && lot != null) SwPageIn(lot);   // docs/380 S5 / S9: spawner catch-ups after the check (plain world content then)
         }
 
         static long CbNowUs() { uint u = SrcNowUs(); sCbNow += unchecked(u - sCbLastUs); sCbLastUs = u; return sCbNow; }

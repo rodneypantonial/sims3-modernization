@@ -48,7 +48,7 @@ namespace Ts3Fixes
             World.OnWorldQuitEventHandler += CwtWorldQuit;
         }
 
-        static void CwtWorldQuit(object sender, EventArgs e) { sCwtPass = -1; sCwtBornAtPass.Clear(); sCwtReplayed = 0; sCwtPick.Clear(); sCwtCeDirty = null; sCwtServed = 0; }
+        static void CwtWorldQuit(object sender, EventArgs e) { sCwtPass = -1; sCwtBornAtPass.Clear(); sCwtReplayed = 0; sCwtPick.Clear(); sCwtCeDirty = null; sCwtServed = 0; sCwtStateChanged = false; SwWorldQuit(); }
 
         static object CwtCePd()
         {
@@ -182,13 +182,16 @@ namespace Ts3Fixes
                             bool dirty = (bool)d.GetValue(pd);
                             bool dys = ((CauseEffectService)(object)this).GetCurrentCauseEffectWorldState() == CauseEffectWorldState.kDystopiaState;
                             pass = !dirty ? 0 : dys ? 2 : 1;
+                            // docs/380 S5: EA's spawner clear + repopulate runs only when Previous != Current
+                            FieldInfo pv = pd.GetType().GetField("PreviousCauseEffectWorldState"), cu = pd.GetType().GetField("CurrentCauseEffectWorldState");
+                            sCwtStateChanged = pv != null && cu != null && !Equals(pv.GetValue(pd), cu.GetValue(pd));
                         }
                         // lever 3c: EA's spawner clear + repopulate runs on live objects only (CloudedWorldTypes.PassPageIn)
                         List<ulong> ids = new List<ulong>();
                         for (int i = 0; i < CloudedNative.Count(); i++) ids.Add(CloudedNative.Id(i));
                         int paged = 0;
                         foreach (ulong id in ids)
-                            if (CloudedWorldTypes.PassPageIn(pass != 0, CwtRowOf(id))) { CbPageIn(id, "cause-effect pass"); paged++; }
+                            if (CloudedWorldTypes.PassPageIn(pass != 0, CwtCeKeepBorn(CwtRowOf(id)))) { CbPageIn(id, "cause-effect pass"); paged++; }
                         if (paged > 0) DiagLine("cloudedworldtypes: pass paged-in=" + paged + " (spawner lots or rows without lever bits, dirty=" + (pass != 0) + ")");
                         sCwtBornAtPass.Clear();
                         for (int i = 0; i < CloudedNative.Count(); i++) sCwtBornAtPass[CloudedNative.Id(i)] = true;
