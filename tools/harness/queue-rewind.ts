@@ -191,6 +191,9 @@ export function rewindSummary(x: { groups: number; members: number; jobs: number
 export const startLine = (op: Op | null) => !op ? 'fresh' : op.code === 0 ? `rewind (${op.ms} ms)`
   : `${op.code === 2 ? 'rewind refused' : 'rewind failed'} -> fresh (${op.why.join('; ').slice(0, 200)})`;
 
+// the bridge server's own reason when it gave a snapshot up (its cap, rewindMaxKeptMB); '' = none logged
+export const bridgeGivenUp = (log64: string) => log64.split(/\r?\n/).filter(l => l.includes('[Rewind] The snapshot is given up')).pop()?.trim() ?? '';
+
 export function rewindSession(pid: number, io: Io, dep = { serve, settleMs: 1000 }) {
   const s = dep.serve(pid, MODES['bridge-apply'].flags);
   let speed = 'normal', ap: string | undefined; // game speed and the autopilot's speed target before the snapshot (set_speed changes the target)
@@ -340,6 +343,8 @@ async function selfCheck() {
     'rewind: 2 of 2 planned jobs started from a rewind (5.0 s each), 0 refused, 0 failed (fresh load instead); ~5 min saved vs fresh starts (150 s each: mean of this run\'s 1 fresh starts)');
   assert.match(rewindSummary({ groups: 1, members: 2, jobs: 2, rewinds: [], fresh: [], refused: 1, failed: 0 }), /^rewind: 0 of 1 planned jobs started from a rewind, 1 refused, .* ~0 min saved .*estimate\)$/);
   assert.equal(startLine(null), 'fresh');
+  assert.equal(bridgeGivenUp('a\r\n12:00 [Rewind] The snapshot is given up, it keeps 1024 MB alive (rewindMaxKeptMB)\r\nb\r\n'), '12:00 [Rewind] The snapshot is given up, it keeps 1024 MB alive (rewindMaxKeptMB)');
+  assert.equal(bridgeGivenUp('nothing'), '');
   assert.equal(startLine({ code: 0, why: [], ms: 4100 }), 'rewind (4100 ms)');
   assert.equal(startLine({ code: 2, why: refused.why, ms: 900 }), 'rewind refused -> fresh (thread 39152 (start 77e34e70) exited after the snapshot)');
   assert.match(startLine({ code: 3, why: ended.why, ms: 900 }), /^rewind failed -> fresh \(no clear answer/);
