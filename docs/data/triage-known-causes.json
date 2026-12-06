@@ -187,6 +187,13 @@
    "match": "no loaded NPC home re-clouded in \\d+ s .*recloud refused lot=0x[0-9A-F]{16}: near a household Sim",
    "cases": { "match": ["hollow repro: no loaded NPC home re-clouded in 120 s (the answer names the refusal) \"recloud: recloud refused lot=0x6C11001D738A2AE0: near a household Sim\""],
     "noMatch": ["hollow repro: no loaded NPC home re-clouded in 120 s (the answer names the refusal) \"recloud: REFUSED no loaded NPC home\"", "recloud: recloud refused lot=0x6C11001D738A2AE0: near the camera"] }
+  },
+  {
+   "id": "hhplan-no-far-clouded-lot", "on": "verdict", "verdict": "expected",
+   "class": "test-only miss: hhplan repro found no far clouded lot (a re-clouded venue pages itself back in on Sim arrival and the second pick was the route lot again; Play pages every NPC home in; repro fixed by bugfix/hhplan-far-lot-1206). Not a game bug, no agent needed",
+   "match": "hhcam no far clouded lot",
+   "cases": { "match": ["repro step reflect_call answer does not match /clouded-household: hhcam lot=.. dist=../: clouded-household: hhcam no far clouded lot"],
+    "noMatch": ["clouded-household: hhcam lot=0x090800218A79BDF0 dist=412", "clouded-household: hhroute no go-here"] }
   }
  ]
 }
