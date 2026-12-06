@@ -1,8 +1,8 @@
 // [Clouded] TreeDropDiag (docs/370 §103/§104, default 0): names which EA path drops a world-file tree twin across save and
 // reload. Logging only, sim thread, no behaviour change. Steam 1.67 only (EA 1.69 / retail: SKIP line).
 // Sites [verified, Capstone, TS3W 1.67]:
-//   W  0xC6F9B4 `call 0x939220` inside the lot object-layer writer 0xC6F520: thiscall(ecx = the lot, [frame+0x58] = edi at
-//      0xC6F531; obj = edi, stream = esi, a3), ret 0xC. On a false return EA rolls the stream back at 0xC6F9C4 and drops the
+//   W  0xC6F9B4 `call 0x939220` inside the lot object-layer writer 0xC6F520: thiscall(ecx = object service from 0x938b50,
+//      frame +0x5C; obj = edi, stream = esi, a3), ret 0xC; the lot is frame +0x58 (edi at 0xC6F531), read by TdWriteThunk. On a false return EA rolls the stream back at 0xC6F9C4 and drops the
 //      record silently. Wrapper: calls it, logs a false return (lot, id, vtable, flags), and keeps the per-pass id set of the
 //      watched lots (pass start = first element of lot+0x14, end = last element).
 //   P  0xC7122A `call 0x939420` (DestroyById, thiscall(svc; idLo, idHi), ret 8), reached only from the placeholder branch at
@@ -101,10 +101,13 @@ static void TdTotal(const char* when) {
         k.placeholders, k.linesDropped, k.passes, k.compares, k.differs);
 }
 
-typedef bool(__fastcall* TdWriteFn)(void* lot, void* edx, void* obj, void* stream, DWORD a3);
-static bool __fastcall TdWrite(void* lotP, void*, void* objP, void* stream, DWORD a3) {
-    const bool r = ((TdWriteFn)(uintptr_t)TD_WRITE_FN)(lotP, NULL, objP, stream, a3);
-    const DWORD lot = (DWORD)(uintptr_t)lotP, obj = (DWORD)(uintptr_t)objP;
+// ecx of 0x939220 is the object service (0x938b50's return, frame +0x5C), not the lot: the lot is frame +0x58, stored at
+// 0xC6F531 (V-691-1 corrected, docs/370 §105). TdWriteThunk takes it from the caller's frame: [esp+0x68] at the call.
+static DWORD g_tdWriteLot, g_tdWriteFn = TD_WRITE_FN;
+typedef bool(__fastcall* TdWriteFn)(void* svc, void* edx, void* obj, void* stream, DWORD a3);
+static bool __fastcall TdWrite(void* svcP, void*, void* objP, void* stream, DWORD a3) {
+    const bool r = ((TdWriteFn)(uintptr_t)g_tdWriteFn)(svcP, NULL, objP, stream, a3);
+    const DWORD lot = g_tdWriteLot, obj = (DWORD)(uintptr_t)objP;
     __try {
         const ClU64 lotId = lot ? ((ClU64)CL_RD(lot + 0x4C) << 32) | CL_RD(lot + 0x48) : 0;
         const ClU64 id = TdId(obj);
@@ -135,6 +138,14 @@ static bool __fastcall TdWrite(void* lotP, void*, void* objP, void* stream, DWOR
     } __except (EXCEPTION_EXECUTE_HANDLER) {
     }
     return r;
+}
+// at 0xC6F9B4: stack = ret, obj, stream, a3, then the writer's frame base (3 pushes + ret = 0x10), lot at base +0x58
+static __declspec(naked) void TdWriteThunk() {
+    __asm {
+        mov eax, dword ptr [esp + 0x68]
+        mov g_tdWriteLot, eax
+        jmp TdWrite
+    }
 }
 
 static void __cdecl TdOnPlaceholder(DWORD obj, DWORD lot) {
@@ -190,7 +201,7 @@ static DWORD __fastcall TdLoad(ClP lot, ClP, DWORD ctx, DWORD table, DWORD set, 
     return r;
 }
 
-static const CallSite kTdWriteSite[] = {{TD_WRITE_SITE, TD_WRITE_FN, (void*)TdWrite}};
+static const CallSite kTdWriteSite[] = {{TD_WRITE_SITE, TD_WRITE_FN, (void*)TdWriteThunk}};
 static const CallSite kTdPhSite[] = {{TD_PH_SITE, TD_DESTROY_FN, (void*)TdPlaceholderThunk}};
 
 static bool ApplyTreeDropDiag(const wchar_t* ini) {  // after ApplyClouded (the load slot may hold its thunk)

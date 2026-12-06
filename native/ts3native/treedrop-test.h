@@ -15,6 +15,32 @@ static __declspec(naked) void __cdecl TdtCallPh(DWORD /*obj*/, DWORD /*lot*/, DW
         ret
     }
 }
+static void* g_tdtSvc;
+static DWORD g_tdtFailObj;
+static bool __fastcall TdtFakeWrite(void* svc, void*, void* obj, void*, DWORD) {  // as 0x939220: ret 0xC
+    g_tdtSvc = svc;
+    return (DWORD)(uintptr_t)obj != g_tdtFailObj;
+}
+// as the writer loop at 0xC6F9B4: lot at frame base +0x58, the service at +0x5C and in ecx, then obj / stream / a3 pushed
+static __declspec(naked) bool __cdecl TdtCallWrite(DWORD /*lot*/, DWORD /*svc*/, DWORD /*obj*/) {
+    __asm {
+        push ebp
+        mov ebp, esp
+        sub esp, 0x80
+        mov eax, [ebp + 8]
+        mov [esp + 0x58], eax
+        mov eax, [ebp + 12]
+        mov [esp + 0x5C], eax
+        push 7
+        push 0
+        push dword ptr [ebp + 16]
+        mov ecx, [esp + 0x68]
+        call TdWriteThunk
+        mov esp, ebp
+        pop ebp
+        ret
+    }
+}
 struct TdtObj { DWORD vt, pad1; DWORD lo, hi; DWORD pad[6]; DWORD flags; };  // id +8/+0xC, flags +0x28
 static void TdtSetObj(TdtObj& o, ClU64 id) { memset(&o, 0, sizeof o), o.vt = 0x01234567, o.lo = (DWORD)id, o.hi = (DWORD)(id >> 32), o.flags = 0x400000; }
 
@@ -84,8 +110,20 @@ static void TestTreeDropDiag() {
     assert(g_tdtLo == 9 && g_tdtHi == 0 && k.placeholders == k0.placeholders + 1 && k.linesDropped == k0.linesDropped);
     TdtCallPh((DWORD)(uintptr_t)&objs[0], 0, 0x29D21E70, 0x28590037);
     assert(g_tdtLo == 0x29D21E70 && g_tdtHi == 0x28590037 && k.placeholders == k0.placeholders + 2 && k.linesDropped == k0.linesDropped + 1);
+    // 6. the writer thunk takes the lot from the caller's frame (+0x58), not from ecx (the service): a pass of 3, one failed
+    const DWORD w0 = g_tdWriteFn;
+    static DWORD svc[0x60 / 4];
+    g_tdWriteFn = (DWORD)(uintptr_t)TdtFakeWrite, g_tdMaxLines = 64, g_tdLines = 0, g_tdLot[0].saved = false;
+    g_tdtFailObj = (DWORD)(uintptr_t)&objs[1];
+    for (int i = 0; i < 3; i++)
+        assert(TdtCallWrite((DWORD)(uintptr_t)lot, (DWORD)(uintptr_t)svc, vec[i]) == (i != 1) && g_tdtSvc == svc);
+    assert(k.passes == k0.passes + 1 && k.saveFails == k0.saveFails + 1 && g_tdLot[0].saved && g_tdLot[0].n == 2 &&
+           g_tdLot[0].ids[0] == 0x2859003729D21E70ull && g_tdLot[0].ids[1] == 9);
+    TdtCallWrite((DWORD)(uintptr_t)svc, (DWORD)(uintptr_t)lot, vec[0]);  // lot and service swapped: not a watched lot, no pass
+    assert(k.passes == k0.passes + 1);
+    g_tdWriteFn = w0;
     g_tdDestroy = d0, g_tdLotN = n0, g_tdLot[0] = l0, g_tdMaxLines = max0, g_tdLines = lines0, k = k0;
-    // 6. the sites are EA 1.67's (PatchCalls checks the E8 targets again at load)
+    // 7. the sites are EA 1.67's (PatchCalls checks the E8 targets again at load)
     assert(TD_WRITE_SITE == 0x00C6F9B4 && TD_WRITE_FN == 0x00939220 && TD_PH_SITE == 0x00C7122A && TD_DESTROY_FN == 0x00939420 && k.version == 1);
 }
 #else

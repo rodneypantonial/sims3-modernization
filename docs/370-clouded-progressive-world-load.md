@@ -5058,3 +5058,26 @@ Base: `gaps/clouded-integ-1205d3` + `bugfix/bp-differs-cause-1206` (fbc2dacbe: t
   after the reload also fail it).
 - Reading: A loses a twin (A `missing=1`) = EA behaviour (fix behind a switch); A equal and B missing = ours (page-in). The
   save-fail / placeholder-destroy line with the lost id names the path (W or P, §103); neither = a third path (I-690-1 fails).
+
+## 105. Tree drop A/B: both arms hollow, writer wrapper read the wrong lot (2026-12-07, ledger V-691-3)
+
+Run `clouded-bp-treedrop-ab-1207` (asi `bp-tree-drop-diag-1207`): sites installed (`OK   treedrop: save writer fail (0x939220
+at 0xC6F9B4): 1 call sites`, load slot chained), the save ran (step `save_game` 22:20:42, reload `load_save` 22:21:48, world load #3
+logged, game live at 22:22:08), but neither arm logged `treedrop: save lot=`, so every reload logged only
+`treedrop: load lot=... (no writer pass yet)` and no `compare` line. Not a wait problem: the compare runs inside the load slot.
+- Cause [verified, Capstone]: V-691-1 was wrong. ecx of `0x939220` is the object service (`0x938b50`, frame `+0x5C`); the lot is
+  frame `+0x58`. The wrapper took ecx as the lot, read a garbage lot id and never matched a watched lot.
+- Fix: naked `TdWriteThunk` at the call site reads the lot from `[esp+0x68]` (frame `+0x58`), then jumps to the C wrapper, which
+  still passes ecx through to EA. Selftest: a fake writer frame (lot at `+0x58`, service at `+0x5C` and in ecx) records a pass of 3
+  with one failed record; lot and service swapped records nothing. Build `ts3native.asi.bp-tree-drop-writer-lot-1207`
+  (`0.36.313-treedrop1207b`), queue `clouded-bp-treedrop-ab-rerun1-1207` (same steps, checks and switches).
+- What the hollow run still shows [verified, log]: arm A (vanilla, Born=0) lot `0xF5900033449658C0` had 266 objects at both
+  world-file loads and 265 after the save reload; lot `0xF59000345CBEA780` 83 / 83 / 83. Arm B lost TreeBamboo
+  `0x285900372A34AA10` and TreePlumbPurple `0x2859003729D21E80` again (`cloudedborn: objdiff ... kind=missing`), with no
+  `save-fail` and no `placeholder-destroy` line for either id. So vanilla also loses one object on the bamboo lot [inferred: which
+  id is not logged], and in B neither path W (false return) nor P (placeholder destroy) dropped the trees: the twin was either not
+  in the vector at the writer pass or dropped by a third path (§103 (a)-(d)). The rerun's compare names the ids.
+- The 12 `placeholder-destroy` lines (vt `0x01042CA8`, no RTTI in TS3W) are 6 world-file objects on other lots
+  (`0xF590003344965820` x3, `0xF59000345CBEA900`, `0x6C1100346E873E20`, `0xF5900033BA9E8C60`), each destroyed once per `.world`
+  load and not at the save load, identical in both arms: EA behaviour on the world file, unrelated to the tree ids.
+
