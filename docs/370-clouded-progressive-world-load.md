@@ -4804,3 +4804,26 @@ Fix (cloudedborn, round trip only): the save snap keeps its kept-spawn ids (`CbL
 (`load-snap kept-at-save lot=... ids=N on-lot=M`). Matched by id, never by class: a new object of the same class still differs. Covers every kept spawn
 (§17 page-in spawns and §90 late ones), not only the stone. Not covered (no origin record yet): EA's own `TrySpawnWeatherStone` after a reload while the saved
 stone stays (`sInstance` is never set at load, §17 side note) on a lot live at the save; it did not happen in this job.
+
+## 92. Holder matrix refreshed for 12-06 code (2026-12-06, static + offline scan, no game run)
+
+Files: `docs/data/clouded-holders-matrix-1206.{csv,md}` (937 lots, 14 worlds), inputs `docs/data/clouded-world-scan-1206-{today,levers}.csv`. 1205 files kept for comparison.
+**today** = `clouded-world-scan.ts` with no lever flags (every sub-switch defaults off in `Instantiator.cs`); **levers** = `--houseboats --world-types --lever3b --desim
+--apartments --ownables --tombs --festivals --reader-proxy --future-replays --spawners --small-replays --time-portal --household-plan --urns --time-statue`.
+
+Scan rules checked against `CloudedCore.cs` / `CloudedCensus.cs` at integ 1205c. Changed, each with a `--self-check` case: `--household-plan` (GC-12, `CarPins`: an NPC home's
+car stops pinning; no count change, the reader-proxy column already lifted it), `--urns` (`kCloudedBornUrns` §71.6: type pin lifted; per-urn live checks keep some, so **upper
+bound**), `--time-statue` (§72). The PublicRoomMarker apartment formula (`AptSlots`) and `--time-portal` were already mirrored. Not modelled (live facts only): `kCloudedGenericClass`
+(GC-2 behaviour classifier), dive and beach lots (live page-in rule `SpecialDue`, no mark-time pin), tomb adventure keys and treasure (`SpecialHold`, upper bound as in §59).
+
+| | lots | born today | born with all levers | never |
+|---|--:|--:|--:|--:|
+| 12-05 matrix | 937 | 221 yes (+20 venue?) | 465 | 472 |
+| integ 12-05b regen | 937 | 223 | 825 | 112 |
+| **12-06** | 937 | 223 | **867** | **70** |
+
+Never (70, after all levers): empty lots 39 (nothing to cloud, not a holder); untagged venue type 28, all Sunset Valley (record v32 has no sub type; the mark refuses by rule 20,
+seen live 12-06 on lot `0x090800218A79BDF0`; **open**, an exact mark-time fix from EA's object-count rule (`CountedVenueType`) looks possible [inferred], not built); resort
+venue type 3 (Isla Paradiso rabbit holes, rule 14; **open**). Player household homes are never cloudable by rule and are not in the world files, so 0 rows. Lifted since 1205b:
+urnstones 38 (`kCloudedBornUrns`, upper bound), time statue 1, time portals 2, PublicRoomMarker apartment 1 (born yes by scan; needs live proof for urns).
+Per world and per family: see the md. Next open fix: untagged venue from the world-file object counts.
