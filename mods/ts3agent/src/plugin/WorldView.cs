@@ -15,8 +15,34 @@ namespace Ts3Agent
     {
         public const float NearM = 250f, LotPadM = 64f;
 
+        // metres from (x, z) to the nearest lot edge (centre distance minus pad); MaxValue with no lots
+        public static float Clear(float[] xs, float[] zs, float x, float z)
+        {
+            float c = float.MaxValue;
+            for (int i = 0; i < xs.Length; i++) c = Math.Min(c, (float)Math.Sqrt((xs[i] - x) * (xs[i] - x) + (zs[i] - z) * (zs[i] - z)) - LotPadM);
+            return c;
+        }
+
+        // The look-at point for an eye at (ex, ez): on the line from the eye to the lots' centroid, the farthest point that still keeps
+        // NearM from every lot, so the view faces the town while the target stays out of must-load range. An eye that is not clear
+        // itself (no clear spot anywhere) gets a point 1 m toward the centroid.
+        public static void Aim(float[] xs, float[] zs, float ex, float ez, out float tx, out float tz)
+        {
+            float cx = 0, cz = 0; int n = xs.Length;
+            for (int i = 0; i < n; i++) { cx += xs[i] / n; cz += zs[i] / n; }
+            float dx = cx - ex, dz = cz - ez, len = (float)Math.Sqrt(dx * dx + dz * dz);
+            if (n == 0 || len < 1f) { tx = ex; tz = ez + 1f; return; }
+            dx /= len; dz /= len;
+            float t = 1f;
+            for (float s = 5f; s <= len; s += 5f) { if (Clear(xs, zs, ex + dx * s, ez + dz * s) < NearM) break; t = s; }
+            tx = ex + dx * t; tz = ez + dz * t;
+        }
+
         // xs/zs: lot centres. Returns target x/z and the clearance (m, centre distance minus pad) of that spot.
-        public static void Pick(float[] xs, float[] zs, float back, out float tx, out float tz, out float clearM)
+        // margin: metres the search grid reaches past the lots' bounding box (the eye may sit over the sea or empty ground outside).
+        public static void Pick(float[] xs, float[] zs, float back, out float tx, out float tz, out float clearM) { Pick(xs, zs, back, 0f, out tx, out tz, out clearM); }
+
+        public static void Pick(float[] xs, float[] zs, float back, float margin, out float tx, out float tz, out float clearM)
         {
             tx = 0; tz = 0; clearM = 0;
             int n = xs.Length;
@@ -27,6 +53,7 @@ namespace Ts3Agent
                 minX = Math.Min(minX, xs[i]); maxX = Math.Max(maxX, xs[i]); minZ = Math.Min(minZ, zs[i]); maxZ = Math.Max(maxZ, zs[i]);
                 cx += xs[i] / n; cz += zs[i] / n;
             }
+            minX -= margin; maxX += margin; minZ -= margin; maxZ += margin;
             float need = NearM + back + 20f;
             bool haveOk = false; float bestClear = float.MinValue, bestD = float.MaxValue;
             const int G = 48;
@@ -34,12 +61,7 @@ namespace Ts3Agent
                 for (int gz = 0; gz <= G; gz++)
                 {
                     float px = minX + (maxX - minX) * gx / G, pz = minZ + (maxZ - minZ) * gz / G;
-                    float clear = float.MaxValue;
-                    for (int i = 0; i < n; i++)
-                    {
-                        float dx = xs[i] - px, dz = zs[i] - pz;
-                        clear = Math.Min(clear, (float)Math.Sqrt(dx * dx + dz * dz) - LotPadM);
-                    }
+                    float clear = Clear(xs, zs, px, pz);
                     float d = (px - cx) * (px - cx) + (pz - cz) * (pz - cz);
                     bool ok = clear >= need;
                     if (ok ? (!haveOk || d < bestD) : (!haveOk && clear > bestClear))

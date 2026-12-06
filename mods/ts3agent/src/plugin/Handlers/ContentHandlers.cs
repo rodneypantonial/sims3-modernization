@@ -432,7 +432,7 @@ namespace Ts3Agent
         // camera {lot?, at?: object, offset?:{x,y,z}, pos?:{x,y,z}, target?:{x,y,z}}: set the camera (CameraController.SetPositionAndTarget, what
         // -campos/-camtarget do at load); no args = read only. Returns the current pose.
         // M10: max zoom out (high pos.y) and pan the town, diffing commitMB and the largest free block between poses.
-        // world {up?, back?}: high view over the emptiest spot of the town (no lot near the camera target, see WorldView.cs); returns clear_m.
+        // world {up?}: view over the town from the clear spot nearest its lots, eye and target out of must-load range (WorldView.cs); returns clear_m.
         // lot: onto that lot's centre (FindLotByName: "home", "far" or a name), so a world-neutral repro needs no coordinates.
         // Any pose set first drops the game's object follow (Camera.FollowSim -> EnableObjectFollow, e.g. RabbitHole
         // re-enabling it for the selected Sim going to work): a follow overrides the pose every frame (docs/222 §11.12).
@@ -454,17 +454,26 @@ namespace Ts3Agent
             }
             if (a.Has("world"))
             {
-                // world: a high view over the town (up m high, back m south of the target; default 600/60, the game clamps the height).
-                // The target goes to the emptiest spot of the lot area (WorldView.Pick) so ts3fixes' 250 m near-the-camera must-load does
-                // not page clouded lots in; clear_m = metres from that spot to the nearest lot edge (under 250 = some lot is near).
+                // world: a view looking down over the town's lots (up m above the lots' mean height, default 150). The eye goes to the
+                // clear spot nearest the lots' centroid, searched up to 400 m past the lot area (sea or empty ground counts), and looks
+                // toward the centroid; the target is the last point on that line still 250 m from every lot (WorldView.Aim), so
+                // ts3fixes' near-the-camera must-load (target and eye) does not page clouded lots in. bp-publicroom c1205d3: eye
+                // (tx, +600, tz-60) came back as y 130.9 with the target re-derived 806 m north at a 4 deg pitch (the game clamps the
+                // height and keeps the yaw), so frames showed hills and sea. clear_m = eye clearance; target_clear_m = clearance of the
+                // target the game kept (read back); zoom/zoom_max/pitch_deg = the camera's own read-back.
                 List<float> wx = new List<float>(), wz = new List<float>(); float wy = 0f;
                 foreach (Lot l in LotManager.AllLots) if (l != null && !l.IsWorldLot) { Vector3 lc = l.GetCenterPosition(); wx.Add(lc.x); wz.Add(lc.z); wy += lc.y; }
                 if (wx.Count == 0) throw new McpException("world: no lots");
-                float back = (float)a.Double("back", 60), tx, tz, clear;
-                WorldView.Pick(wx.ToArray(), wz.ToArray(), back, out tx, out tz, out clear);
+                float[] ax = wx.ToArray(), az = wz.ToArray();
+                float ex, ez, clear, tx, tz, zmin, zmax;
+                WorldView.Pick(ax, az, 0f, 400f, out ex, out ez, out clear);
+                WorldView.Aim(ax, az, ex, ez, out tx, out tz);
                 Vector3 wt = new Vector3(tx, wy / wx.Count, tz);
-                CameraController.SetPositionAndTarget(new Vector3(tx, wt.y + (float)a.Double("up", 600), tz - back), wt);
-                r["world_lots"] = wx.Count; r["clear_m"] = Math.Round(clear);
+                CameraController.SetPositionAndTarget(new Vector3(ex, wt.y + (float)a.Double("up", 150), ez), wt);
+                Vector3 kept = CameraController.GetTarget();
+                CameraController.GetRegularZoomLimits(out zmin, out zmax);
+                r["world_lots"] = wx.Count; r["clear_m"] = Math.Round(clear); r["target_clear_m"] = Math.Round(WorldView.Clear(ax, az, kept.x, kept.z));
+                r["zoom"] = Math.Round(CameraController.GetZoom(), 1); r["zoom_max"] = Math.Round(zmax, 1); r["pitch_deg"] = Math.Round(CameraController.GetPitchDegrees(), 1);
             }
             else if (a.Has("lot"))
             {
