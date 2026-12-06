@@ -5259,3 +5259,90 @@ a package turns it on with `build-fixes.ts --on ...,kCloudedSpawnGate`. Counters
      later (docs/381).
    - Queue `tools/harness/queues/clouded-spawngate-1207b.json`: OL spawner-ol-s5-s6 first (requires a `spawngate cleared` line with
      `native-drop` = `sum`, forbids any line where they differ), BP bp-publicroom no-camera second; no recordGif.
+## 107. Tree twin lost across save and reload: native save and load paths (2026-12-07, static only, TS3W Steam 1.67, ledger §690)
+
+Input: section 102 (tree cause open) and the bp-rerun4 log (queue `clouded-bp-rerun4-1206`, Bridgeport): lot `0xF59000345CBEA780`
+loses TreePlumbPurple `0x2859003729D21E80` (twin `...E70` kept), lot `0xF5900033449658C0` loses TreeBamboo `0x285900372A34AA10`
+(twin `...A9B0` kept). Both twins were in the lot's own vector at the save (`outside 0/0`, `native 82/83`) and the lost id is not a
+live object after the reload (no `alive` suffix on the `clouded-ids: differs` line) [verified, log].
+- Save [verified, Capstone]: the lot writer `0xC6F520` walks `lot+0x14..+0x18` and writes per object the u64 id plus
+  `0x939220`. On a false return it seeks the stream back to the record start (`0xC6F9C4`, stream vtable `+0x28`) and does not count
+  it: the record is dropped from the save without a log or script message. `0x939220` returns false only on a stream error or when
+  the component writers `0x935B50` fail (script component writer `0x94F280` included). No world-file marker: every live object of
+  the vector is written as a full saved record. No dedupe by position, footprint, class or key.
+- Load [verified, Capstone + decompile]: `0x939B60` drops a record when (a) its id is live (`ReserveId 0x9399F0`, returns before
+  reading, stream out of step), (b) version < 7 or > 0x20 component types, (c) `Object_Allocate` or a component reader fails,
+  (d) event `0x27` vetoes it (only handler `0x945200`, registered at `0x945D3A`: effect objects type `0x2DA18F83` group 0/1 only),
+  or (e) its keys do not resolve: placeholder flag `obj+0x28 |= 0x400000`, and the lot loader tail `0xC71206` clears it and
+  destroys the object natively through `0x939420` (no script `Destroy`, so the bp-rerun4 watch cannot see it). Event 1 (all nine
+  handlers, e.g. `0x948FC0` footprint, `0x941BD0`) always returns true. No dedupe by position or footprint. Correction to docs/50:
+  `ObjectEvents_Register 0x936BC0` has 113 call sites and registers events up to `0x29`, not only the 13 listed there.
+- Ours [verified, code]: with `KeepObjects=0` and RecordSkip off, `ClCreateGate` (call `0xC71067`) passes every record to EA as is
+  (`g_clGate` 0, `g_rkMode` 0); `ClSavePre` only clears `lot+0xBA` on lots still in the set and `RkSavePre` returns at once. No
+  hook of ours changes a lot vector or an object flag at the save. Both tree lots were born and paged in by us (`born pagein-native
+  ... objects=83 vanilla=83`, `pagein ... why=venue arrival` / `play flow`), so the lost twin was made by EA's lot reader on the
+  world-file layer through our page-in.
+- Cause [inferred, open]: the lost twin takes path W (writer `0x939220` false: a component writer, most likely the script
+  component, fails for it) or path P (placeholder at the reload: its saved keys do not resolve). Both are EA code; which one, and
+  whether vanilla does it, is not decided statically. Only twins on lots we paged in are lost in this run (the other 47 lots
+  loaded from the save are equal).
+
+Test (exact, no loosening): one A/B job pair on the same start save and steps as `bp-publicroom-lastlots-1205` up to the save and
+reload, arm A `[Clouded] Enabled=0` (vanilla load of both lots), arm B as bp-rerun4. Compare rule per lot `0xF59000345CBEA780` and
+`0xF5900033449658C0`: the id set at the save snap must equal the id set at the reload snap (both twins alive). A loses a twin = EA
+behaviour (fix behind a switch per the EA-bug rule); A keeps both and B loses one = ours (the page-in). For both arms a native diag
+names the path: log the object id at the writer fail branch `0xC6F9C4` (edi = object, id at `+8/+0xC`) and at the loader tail
+placeholder branch `0xC71215` (eax = object), one line per id, both sim thread, no behaviour change.
+
+## 108. Tree drop diag and A/B queue (2026-12-07, built, not run; branch bugfix/bp-tree-drop-diag-1207, ledger §691)
+
+Base: `gaps/clouded-integ-1205d3` + `bugfix/bp-differs-cause-1206` (fbc2dacbe: the bp-rerun4 queue and the
+`clouded-holders-bp-nocam` repro); `gaps/clouded-integ-1205d4` was not on dev yet.
+- Switch `[Clouded] TreeDropDiag=0` (default off; `TreeDropLots` hex ids, max 4, empty = the two §107 lots; `TreeDropMaxLines`
+  64). Steam 1.67 only (EA 1.69 / retail: SKIP line). Works with `Born=0` and `Born=1`. Logging only, sim thread. treedrop.cpp.
+- Sites [verified, Capstone, V-691-1/2; patch-bytes-check ok; hook-sites --check clean; no Apex (apex-sync 12-06) or S3SS
+  hook names them; docs/68 row]: `0xC6F9B4` `call 0x939220` -> wrapper (calls it; a false return logs
+  `treedrop: save-fail #n lot= id= vt= flags=`, EA's rollback at `0xC6F9C4` stays) and `0xC7122A` `call 0x939420` -> thunk
+  (eax = object, ebx = lot; logs `treedrop: placeholder-destroy #n lot= id= vt= flags=`, then jumps to `0x939420`). Event
+  lines up to MaxLines, then counted. The failing component is not named (would need a hook in `0x935B50`); vt = class.
+- Id sets: the wrapper keeps the writer pass of each watched lot (first to last element of `lot+0x14`) and logs
+  `treedrop: save lot= objects= written= failed= saving=`; the lot vtable `+0x24` slot is chained after ApplyClouded (EA
+  `0xC70320` or the born thunk) and after each load of a watched lot with objects logs
+  `treedrop: compare lot= saved= loaded= missing= extra= equal|differs missing-ids .. extra-ids ..` plus a `treedrop: total` line.
+  A clouded skip loads nothing and logs nothing; our page-in comes through the same slot (ClLayerRun calls `CL_VT(lot, 0x24)`).
+- Counters: own export `ts3native_treedrop` {version 1, on (1 writer | 2 placeholder | 4 slot), saveFails, placeholders,
+  linesDropped, passes, compares, differs}; the counters layout is unchanged (native-v233 reserved, then released).
+- Build `ts3native.asi.bp-tree-drop-diag-1207` (0.36.312-treedrop1207); selftest `TestTreeDropDiag` (parse, diff, line
+  formats, the load compare on a fake lot, the placeholder thunk on a fake call).
+- Queue `tools/harness/queues/clouded-bp-treedrop-ab-1207.json` (correctness, no timing, no recordGif; dry-run 0 fail):
+  A `bp-treedrop-a-vanilla`: `[Clouded] Born=0` (the brief's "Enabled=0": Born is the native clouding switch), repro
+  `clouded-bp-treedrop-vanilla` (nocam steps without the clouded checks: load twice, Play, run 2 min, save, menu, reload), own
+  required lines (version, `SKIP clouded: born ... Born=0`, treedrop OK/save/compare/total), clouding lines forbidden.
+  B `bp-treedrop-b-clouded`: bp-rerun4 job + `TreeDropDiag=1` on this asi. Both: compare rule per lot
+  `0xF59000345CBEA780` / `0xF5900033449658C0` = `missing=0` (required `... missing=0 extra=\d+ equal` is strict: extra ids
+  after the reload also fail it).
+- Reading: A loses a twin (A `missing=1`) = EA behaviour (fix behind a switch); A equal and B missing = ours (page-in). The
+  save-fail / placeholder-destroy line with the lost id names the path (W or P, §107); neither = a third path (I-690-1 fails).
+
+## 109. Tree drop A/B: both arms hollow, writer wrapper read the wrong lot (2026-12-07, ledger V-691-3)
+
+Run `clouded-bp-treedrop-ab-1207` (asi `bp-tree-drop-diag-1207`): sites installed (`OK   treedrop: save writer fail (0x939220
+at 0xC6F9B4): 1 call sites`, load slot chained), the save ran (step `save_game` 22:20:42, reload `load_save` 22:21:48, world load #3
+logged, game live at 22:22:08), but neither arm logged `treedrop: save lot=`, so every reload logged only
+`treedrop: load lot=... (no writer pass yet)` and no `compare` line. Not a wait problem: the compare runs inside the load slot.
+- Cause [verified, Capstone]: V-691-1 was wrong. ecx of `0x939220` is the object service (`0x938b50`, frame `+0x5C`); the lot is
+  frame `+0x58`. The wrapper took ecx as the lot, read a garbage lot id and never matched a watched lot.
+- Fix: naked `TdWriteThunk` at the call site reads the lot from `[esp+0x68]` (frame `+0x58`), then jumps to the C wrapper, which
+  still passes ecx through to EA. Selftest: a fake writer frame (lot at `+0x58`, service at `+0x5C` and in ecx) records a pass of 3
+  with one failed record; lot and service swapped records nothing. Build `ts3native.asi.bp-tree-drop-writer-lot-1207`
+  (`0.36.313-treedrop1207b`), queue `clouded-bp-treedrop-ab-rerun1-1207` (same steps, checks and switches).
+- What the hollow run still shows [verified, log]: arm A (vanilla, Born=0) lot `0xF5900033449658C0` had 266 objects at both
+  world-file loads and 265 after the save reload; lot `0xF59000345CBEA780` 83 / 83 / 83. Arm B lost TreeBamboo
+  `0x285900372A34AA10` and TreePlumbPurple `0x2859003729D21E80` again (`cloudedborn: objdiff ... kind=missing`), with no
+  `save-fail` and no `placeholder-destroy` line for either id. So vanilla also loses one object on the bamboo lot [inferred: which
+  id is not logged], and in B neither path W (false return) nor P (placeholder destroy) dropped the trees: the twin was either not
+  in the vector at the writer pass or dropped by a third path (§107 (a)-(d)). The rerun's compare names the ids.
+- The 12 `placeholder-destroy` lines (vt `0x01042CA8`, no RTTI in TS3W) are 6 world-file objects on other lots
+  (`0xF590003344965820` x3, `0xF59000345CBEA900`, `0x6C1100346E873E20`, `0xF5900033BA9E8C60`), each destroyed once per `.world`
+  load and not at the save load, identical in both arms: EA behaviour on the world file, unrelated to the tree ids.
+
