@@ -203,7 +203,13 @@ namespace Ts3Fixes
             sCbChecked = false; sCbMarkedWorld = null; SpTravelHook();
             RcWorldLoaded();   // re-cloud (CloudedRecloud.cs): this world's state starts empty
             if (!CbLive()) return;
-            sCbEpoch++; sCbBornT0 = -1; sCbHold = false; sCbFreezeChecks = false; sCbBank = 0; sCbBackoff.Clear(); sCbFails.Clear(); sCbSettle.Clear(); sCbMust.Clear(); sCbSeenSit.Clear(); sCbChecks.Clear(); sCbKept.Clear(); sCbHidden.Clear(); sCbArch.Clear(); sCbHhBorn.Clear(); sCbWbdOurs.Clear(); sCbWbdForeign.Clear(); sCbNextScan = 0; UdReset(); CbChestReset(); ScReset();
+            sCbEpoch++; sCbBornT0 = -1; sCbHold = false; sCbFreezeChecks = false; sCbBank = 0; sCbBackoff.Clear(); sCbFails.Clear(); sCbSettle.Clear(); sCbMust.Clear(); sCbSeenSit.Clear(); sCbHhBorn.Clear(); sCbNextScan = 0; UdReset(); CbChestReset(); ScReset();
+            // docs/370 §92: a travel / save load pages born lots in before this event (Sim.InternalOnSetLotCurrent -> VnDest; OL
+            // c1205c13: 20 of 28). Their checks, kept / arch lists and data-object notes stay (CbWorldQuit drops the last world's);
+            // EA's world start still runs on those lots, so their check skips our replay of it. sCbPageIn holds this load's checks only.
+            sCbChecks.RemoveAll(c => LotManager.GetLot(c.Id) == null);
+            foreach (CbCheck c in sCbChecks) c.PreStart = true;
+            sCbPageIn.Clear();
             int n = -1;
             try
             {
@@ -241,6 +247,7 @@ namespace Ts3Fixes
         {
             sCbEpoch++; sCbHold = false; sCbFreezeChecks = false; sCbWbData = -1; sCbMarkPending = false; UdReset(); RhReset();
             RcWorldQuit(); ScReset(); sSpRecs.Clear(); BuReset(); BsReset(); TpWorldQuit();
+            sCbChecks.Clear(); sCbKept.Clear(); sCbHidden.Clear(); sCbArch.Clear(); sCbWbdOurs.Clear(); sCbWbdForeign.Clear();   // §92: not at the next load
             if (!CbLive()) return;
             CdQuit();
             CiResWorld(false);   // docs/370 §65.8
@@ -765,7 +772,7 @@ namespace Ts3Fixes
         // (ScriptProxy.PostLoad: OnLoad, PlaceObjectOnLot, OnStartup) runs in the host's next simulate pass, so until then lot
         // queries see none of them. rerun6: census 811c9dc5 (empty class list) on every page-in, and EnsureLotObjects in the
         // same call found no mailbox / trash can and created a second pair (objects=4 vanilla=2).
-        class CbCheck { public ulong Id; public int Rc, Passes, WbdLeft; public uint N, C, W, Flags; public string Why; public double Ms; public bool Replayed; public int ReplayFail; public List<ObjectGuid> Dropped; }
+        class CbCheck { public ulong Id; public int Rc, Passes, WbdLeft; public uint N, C, W, Flags; public string Why; public double Ms; public bool Replayed, PreStart; public int ReplayFail; public List<ObjectGuid> Dropped; }
         static readonly List<CbCheck> sCbChecks = new List<CbCheck>();
         // docs/370 §41.11: world-builder data objects first seen while a page-in waits for its replay (ours: vanilla destroyed them at
         // world start) and ones already in the world when a page-in starts with none pending (foreign: never swept)
@@ -915,7 +922,7 @@ namespace Ts3Fixes
                 // docs/370 §27: EA's world-start fixups for this lot's objects once they finished init; the check comes a pass
                 // later, after the destroyed world-builder data objects left the lot
                 // §31: the layer's copies of the pre-existing architecture objects go first, so the replay sees the lot as vanilla has it
-                if (lot != null && !k.Replayed) { k.Replayed = true; k.Dropped = CbDropArchTwins(lot, k.Id); k.ReplayFail = CbWorldStartReplay(lot, k.Flags); CwtReplay(lot); continue; }
+                if (lot != null && !k.Replayed) { k.Replayed = true; k.Dropped = CbDropArchTwins(lot, k.Id); if (!k.PreStart) { k.ReplayFail = CbWorldStartReplay(lot, k.Flags); CwtReplay(lot); } continue; }   // §92: EA's own world start ran on a pre-start lot
                 if (lot != null) k.WbdLeft = lot.GetObjects<Sims3.Gameplay.WorldBuilderUtil.WorldBuilderData.WorldBuilderDataObject>().Length + CbStillOnLot(lot, k.Dropped);
                 if (lot != null && !CloudedCore.CheckAfterReplay(k.Passes, k.WbdLeft)) continue;
                 sCbChecks.RemoveAt(i);

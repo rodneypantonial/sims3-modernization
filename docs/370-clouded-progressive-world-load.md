@@ -4804,3 +4804,31 @@ Fix (cloudedborn, round trip only): the save snap keeps its kept-spawn ids (`CbL
 (`load-snap kept-at-save lot=... ids=N on-lot=M`). Matched by id, never by class: a new object of the same class still differs. Covers every kept spawn
 (§17 page-in spawns and §90 late ones), not only the stone. Not covered (no origin record yet): EA's own `TrySpawnWeatherStone` after a reload while the saved
 stone stays (`sInstance` is never set at load, §17 side note) on a lot live at the save; it did not happen in this job.
+
+## 92. Page-ins before the world-loaded event lost their checks (2026-12-06, triage, build ts3fixes.ol-roundtrip-1206)
+
+ol-timeportal-lastlots-1205-c1205c (c1205c13, and c1205c on 12-05 with the same lots): `roundtrip listed 28 equal 18 differs 11 ... via save 0 pagein 8 row 20
+[0x5DE500554047DE10 objects 520/516 ...; 0x3702005847536CA0 objects 442/440 ...]`, summary `+HoloPet x9, -HoverCarSedan, -HoverCarSports`. The job never passed.
+"via save 0" is expected: the repro travels (travel saves keep their own path) and never saves a game.
+Cause [verified, log + code]: on the second trip the travel load pages 20 of the 28 born lots in before `CbWorldLoaded` (each one after a
+`venue-missed lot=... sim=...` line: the Sim.InternalOnSetLotCurrent backstop pages the lot in while Sims are placed). Each page-in queued its check, then
+`CbWorldLoaded` cleared `sCbChecks` (and the kept / arch lists and the world-builder data notes). Those 20 lots never got a check (no
+`cloudedborn: pagein lot=` line), no arch-twin drop and no `sCbPageIn` entry, so the round trip judged them by the world-file row after live play (§82.1 churn).
+Fix (cloudedborn): checks and their per-lot lists are cleared at world quit, not at the next world-loaded event; checks still queued at that event are marked
+pre-start. They keep the arch-twin drop but skip our world-start replay and arrival pass, because EA's own world start still runs on those lots.
+`sCbPageIn` is cleared at each world load, so a check from an earlier visit to the same world is never read. Household: unchanged (which lots page in and when is the same).
+
+## 94. Slotted VFX effects remade by EA at the page-in read as grown (2026-12-06, triage, build ts3fixes.recloud-vfx-1206)
+
+ol-timeportal-lastlots-1205-c1205c (c1205c13): `recloud: FAIL page-in created objects lot=0x37020057BB38CB80 grew +7 <no script>x7`,
+`recloud in ... objects=725/725 ... missing [7 F87500F60B31xxxx] extra [7 F87500F60B31xxxx]`. Not a leak: the page-out dropped all 48 native-only
+objects (`native-only=48 gone=48`) and the count stayed 725.
+Cause [verified, log + EA script + FNV-1]: the 7 are native-only VFX effect objects (product type 0x2DA18F83 `kEffectsObjectResourceID`, docs/662 §5).
+Instance 0x6D8EBE60 = FNV-1 of `fountainModern` (x5, the lot holds FountainModernx5), 0xB119EAEF = `stereoExpensiveModernFx` (x2, StereoExpensive
+left/right speakers). EA's `Fountain.OnStartup` / Stereo music make them with `VisualEffect.Create` + `ParentTo(owner, slot)`; `Dispose` destroys them.
+So every page-in remakes them under new ids by design.
+Fix (RecloudCore.EffectLine, CloudedRecloud.RcLine): a native-only object of type 0x2DA18F83 with a slot parent (`Slots.GetParentId`) gets the
+census line `FX<owner id>.<effect instance>` instead of its id, in every re-cloud census (out, in, born baseline, save, reload-in). Same owner
+and effect = equal; another owner, another effect, one lost or one extra still differs and still counts as grown. An effect without a parent keeps its
+id line. Not world-specific: fountains, stereos and any EA object that makes slotted effects on startup (Sunset Valley, Bridgeport too).
+Household: unchanged (check code only).

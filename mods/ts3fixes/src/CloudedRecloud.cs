@@ -139,13 +139,31 @@ namespace Ts3Fixes
             for (int i = 0; i < n; i++)
             {
                 ulong o = CloudedNative.LotObject(Lo(id), Hi(id), i);
-                IScriptProxy p = Simulator.GetProxy(new ObjectGuid(o));
-                object t = p == null ? null : p.Target;
-                lines.Add(RecloudCore.CensusLine(o, t == null ? null : t.GetType().FullName));
+                lines.Add(RcLine(o));
                 if (ids != null) ids.Add(o);
             }
             lines.Sort(string.CompareOrdinal);
             return lines;
+        }
+
+        // one census line; a native-only effect slotted to an owner is named by owner + effect (RecloudCore.EffectLine)
+        static string RcLine(ulong o)
+        {
+            ObjectGuid g = new ObjectGuid(o);
+            IScriptProxy p = Simulator.GetProxy(g);
+            object t = p == null ? null : p.Target;
+            if (t != null) return RecloudCore.CensusLine(o, t.GetType().FullName);
+            try
+            {
+                ResourceKey key = World.ObjectGetProductKey(g);
+                if (key.TypeId == RecloudCore.kEffectType)
+                {
+                    ObjectGuid owner = Slots.GetParentId(g);
+                    if (owner.IsValid) return RecloudCore.EffectLine(owner.Value, key.InstanceId);
+                }
+            }
+            catch (Exception) { }
+            return RecloudCore.CensusLine(o, null);
         }
 
         // rc1k (docs/370 §73): the non-null reference fields of each native-vector object at re-cloud ("id:Type.field" -> value
@@ -1545,9 +1563,7 @@ namespace Ts3Fixes
             foreach (ulong o in ids)
             {
                 if (keep != null && keep.Contains(new ObjectGuid(o))) continue;
-                IScriptProxy p = Simulator.GetProxy(new ObjectGuid(o));
-                object t = p == null ? null : p.Target;
-                now.Add(RecloudCore.CensusLine(o, t == null ? null : t.GetType().FullName));
+                now.Add(RcLine(o));
             }
             int hidden, listed = now.Count;
             sCbHidden.TryGetValue(id, out hidden);   // §88: load-time native-only objects beside the page, not page or save content
