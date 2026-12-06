@@ -186,7 +186,13 @@ namespace Ts3Fixes
                     sRhRebind = true;
                     RhHhAfterRebind(d);
                     try { cm.OnLoadFixup(); } finally { sRhRebind = false; }   // EA's own fixup: binds by owner id, else drops (vanilla)
-                    if ((h.Job == null || cm.Occupation == h.Job) && (h.School == null || cm.School == h.School)) ok++; else dropped++;
+                    if ((h.Job == null || cm.Occupation == h.Job) && (h.School == null || cm.School == h.School)) ok++;
+                    else
+                    {   // light key logging: which Sim lost which held job at the rebind (clouded-integ-1205c13 dropped=1 had no name)
+                        dropped++;
+                        if (dropped <= 5) ShortcutLog("cloudedborn: rabbit-hole rebind dropped sim=" + d.FullName + " id=0x" + d.SimDescriptionId.ToString("X16")
+                            + " held " + (h.Job != null ? RhOcc(h.Job) : "-") + "/" + (h.School != null ? RhOcc(h.School) : "-") + " now " + RhOcc(cm.Occupation) + "/" + RhOcc(cm.School));
+                    }
                 }
                 catch (Exception x) { dropped++; ShortcutLog("cloudedborn: rabbit-hole rebind threw " + x.GetType().Name + ": " + x.Message); }
             }
@@ -217,7 +223,17 @@ namespace Ts3Fixes
                 string v;
                 if (!now.TryGetValue(kv.Key, out v)) { missing++; continue; }
                 if (kv.Value != "-/-") jobs++;
-                if (v == kv.Value) eq++; else { diff++; if (first == null) first = " first 0x" + kv.Key.ToString("X16") + " " + kv.Value + " -> " + v; }
+                if (v == kv.Value) eq++;
+                else
+                {
+                    diff++;
+                    if (first == null)
+                    {   // name + household flag: tells a household loss from an NPC one in the log line itself
+                        SimDescription fd = SimDescription.Find(kv.Key);
+                        first = " first 0x" + kv.Key.ToString("X16") + (fd == null ? "" : " " + fd.FullName + (fd.Household != null && fd.Household == Household.ActiveHousehold ? " (household)" : ""))
+                            + " " + kv.Value + " -> " + v;
+                    }
+                }
             }
             string l = "cloudedborn: careers equal " + eq + " differs " + diff + " missing " + missing + " jobs " + jobs + held + (first ?? "");
             DiagLine(l);
