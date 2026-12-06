@@ -216903,7 +216903,7 @@
     "fix": "ts3fixes CloudedRhAway.cs (kCloudedRhAway)",
     "save": "menu",
     "note": "NOT RUN (2026-12-05). Mod set lc7-nraas-1123 (NRaas StoryProgression), story progression on. Game 1 marks + careers control; game 2 born, 2 sim-days: away answers > 0 (soft: needs an NPC job search), household careers equal.",
-    "expect": "rhaway away>0 (soft); careers differs 0; scriptErrorsMax 0",
+    "expect": "rhaway away>0 (soft); careers differs 0 at game 2 start (held 0); scriptErrorsMax 0",
     "steps": [
       {
         "cmd": "game_state",
@@ -217091,8 +217091,19 @@
         "args": {
           "speed": "normal"
         },
-        "waitS": 2,
-        "note": "re-cloud runs on unpaused frames only"
+        "waitS": 10,
+        "note": "re-cloud runs on unpaused frames only; the held jobs rebind within a few seconds of the page-ins (log: rebind 2 s after normal)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "careers"
+          ]
+        },
+        "mustMatch": "cloudedborn: careers equal [1-9][0-9]* differs 0 missing 0 jobs \\d+ held 0 ",
+        "note": "vanilla control, start against start: game 1 Play (careers-base) vs game 2 Play after the rabbit-hole rebind (held 0). Both games start Sunday 08:00, so only clouding (born lots, holds, rebind) can differ (sv-rhaway-sp-c1205c compared game 1 day 1 with game 2 day 7: SP jobs and age-up schools differed)"
       },
       {
         "soft": true,
@@ -217180,8 +217191,8 @@
             "careers"
           ]
         },
-        "mustMatch": "cloudedborn: careers equal [1-9][0-9]* differs 0 missing 0",
-        "note": "household careers untouched (SP may move NPCs only)"
+        "mustMatch": "^cloudedborn: careers equal \\d+ differs \\d+ missing \\d+ ",
+        "note": "read-back only: after a sim-week of StoryProgression and age-ups the two new games diverge (EA/SP random, not clouding); the strict compare is the start step above"
       }
     ],
     "regexCases": {
@@ -217207,14 +217218,6 @@
         ],
         "noMatch": [
           "cloudedborn: rhqstats on False records unread"
-        ]
-      },
-      "cloudedborn: careers equal [1-9][0-9]* differs 0 missing 0": {
-        "match": [
-          "cloudedborn: careers equal 3 differs 0 missing 0 jobs 3 held 0"
-        ],
-        "noMatch": [
-          "cloudedborn: careers equal 3 differs 1 missing 0"
         ]
       },
       "cloudedborn: careers stored [1-9]": {
@@ -217257,6 +217260,23 @@
         ],
         "noMatch": [
           "cloudedborn: hold left 3"
+        ]
+      },
+      "cloudedborn: careers equal [1-9][0-9]* differs 0 missing 0 jobs \\d+ held 0 ": {
+        "match": [
+          "cloudedborn: careers equal 97 differs 0 missing 0 jobs 63 held 0 regen 0 picks 0"
+        ],
+        "noMatch": [
+          "cloudedborn: careers equal 85 differs 12 missing 0 jobs 63 held 0 regen 0 picks 0 first 0x000000000000014B Sandi French -/- -> -/SchoolElementary:1@6C1100246562E9B0",
+          "cloudedborn: careers equal 96 differs 0 missing 0 jobs 63 held 9 regen 0 picks 0"
+        ]
+      },
+      "^cloudedborn: careers equal \\d+ differs \\d+ missing \\d+ ": {
+        "match": [
+          "cloudedborn: careers equal 85 differs 12 missing 0 jobs 63 held 0 first 0x000000000000014B Sandi French -/- -> -/SchoolElementary:1@6C1100246562E9B0"
+        ],
+        "noMatch": [
+          "cloudedborn: careers REFUSED no baseline"
         ]
       }
     }

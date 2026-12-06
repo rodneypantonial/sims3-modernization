@@ -190,8 +190,10 @@ namespace Ts3Fixes
                     else
                     {   // light key logging: which Sim lost which held job at the rebind (clouded-integ-1205c13 dropped=1 had no name)
                         dropped++;
-                        if (dropped <= 5) ShortcutLog("cloudedborn: rabbit-hole rebind dropped sim=" + d.FullName + " id=0x" + d.SimDescriptionId.ToString("X16")
-                            + " held " + (h.Job != null ? RhOcc(h.Job) : "-") + "/" + (h.School != null ? RhOcc(h.School) : "-") + " now " + RhOcc(cm.Occupation) + "/" + RhOcc(cm.School));
+                        // DiagLine too: ShortcutLog is the in-memory recent log only (sv-rhaway-sp-c1205c dropped=1 again had no name)
+                        if (dropped <= 5) { string dl = "cloudedborn: rabbit-hole rebind dropped sim=" + d.FullName + " id=0x" + d.SimDescriptionId.ToString("X16")
+                            + " held " + (h.Job != null ? RhOcc(h.Job) : "-") + "/" + (h.School != null ? RhOcc(h.School) : "-") + " now " + RhOcc(cm.Occupation) + "/" + RhOcc(cm.School);
+                            ShortcutLog(dl); DiagLine(dl); }
                     }
                 }
                 catch (Exception x) { dropped++; ShortcutLog("cloudedborn: rabbit-hole rebind threw " + x.GetType().Name + ": " + x.Message); }
