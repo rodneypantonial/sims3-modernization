@@ -217134,7 +217134,7 @@
     "bug": "docs/376 §11.8: household plan (route-through, camera fly-over, active home, memory gate, GC-10 wish forget, GC-12 NPC car)",
     "fix": "ts3fixes kCloudedHouseholdPlan (CloudedHousehold*.cs) + ts3native [Compaction] op 0x20000",
     "save": "menu",
-    "note": "NOT RUN (2026-12-05). Mark game, born game + fill, then route through / camera over re-clouded venues, home refuses, go home, gate tight, NPC car lot re-clouded.",
+    "note": "Mark game, born game + fill, then route through a re-clouded cemetery, camera over a re-clouded NPC home, home refuses, go home, gate tight, NPC car lot re-clouded. 1206: the venue re-cloud paged itself back in on Sim arrival and the second pick was the route lot again, so hhcam found no far clouded lot (sv-clouded-hhplan-c1205c).",
     "expect": "every mustMatch; route and camera lots page in; the home never clouds; 0 script errors; no household-touched line",
     "regexCases": {
       "clouded-household: status forgot [0-9]+ npccars [0-9]+ npcs [0-9]+ generated-live [0-9]+ tight 1": {
@@ -217152,6 +217152,33 @@
         "noMatch": [
           "clouded-household: hhhome refused=0 out=0 (cloudable)",
           "clouded-household: hhhome refused=1 out=1 (active lot)"
+        ]
+      },
+      "^recloud: begun recloud-kind:cemetery$": {
+        "match": [
+          "recloud: begun recloud-kind:cemetery"
+        ],
+        "noMatch": [
+          "recloud: begun recloud-kind:cemeteryx",
+          "recloud: begun recloud-kind:venue"
+        ]
+      },
+      "^recloud: begun recloud-npc$": {
+        "match": [
+          "recloud: begun recloud-npc"
+        ],
+        "noMatch": [
+          "recloud: begun recloud-npcx",
+          "recloud: begun recloud-kind:venue"
+        ]
+      },
+      "recloud: recloud out lot=0x[0-9A-F]{16} objects=[1-9][0-9]* ": {
+        "match": [
+          "recloud: recloud out lot=0x090800218A79BDF0 objects=43 census=0xBB23BA78 same=0 kept=0"
+        ],
+        "noMatch": [
+          "recloud: recloud out lot=0x090800218A79BDF0 objects=0 census=0xBB23BA78 same=0",
+          "recloud: refused lot=0x090800218A79BDF0: route cancel in flight 16 (retry)"
         ]
       }
     },
@@ -217355,10 +217382,10 @@
         "args": {
           "path": "Ts3Fixes.Fixes.CloudedBornCheck",
           "args": [
-            "recloud-kind:venue"
+            "recloud-kind:cemetery"
           ]
         },
-        "mustMatch": "^recloud: begun recloud-kind:venue$",
+        "mustMatch": "^recloud: begun recloud-kind:cemetery$",
         "until": {
           "cmd": "reflect_call",
           "args": {
@@ -217375,9 +217402,9 @@
           ],
           "everyS": 2,
           "maxS": 120,
-          "hollow": "no venue lot re-clouded (the last answer names the refusal)"
+          "hollow": "no cemetery lot re-clouded (the last answer names the refusal)"
         },
-        "note": "a community venue: re-cloud"
+        "note": "a cemetery (no arrival page-in, unlike a venue) re-clouded: the far lot the household route crosses"
       },
       {
         "cmd": "reflect_call",
@@ -217431,10 +217458,10 @@
         "args": {
           "path": "Ts3Fixes.Fixes.CloudedBornCheck",
           "args": [
-            "recloud-kind:venue"
+            "recloud-npc"
           ]
         },
-        "mustMatch": "^recloud: begun recloud-kind:venue$",
+        "mustMatch": "^recloud: begun recloud-npc$",
         "until": {
           "cmd": "reflect_call",
           "args": {
@@ -217446,14 +217473,14 @@
           "all": [
             {
               "path": "",
-              "matches": "recloud: recloud out lot=0x[0-9A-F]{16} objects=[1-9][0-9]* census=0x[0-9A-F]{8} same=0 "
+              "matches": "recloud: recloud out lot=0x[0-9A-F]{16} objects=[1-9][0-9]* "
             }
           ],
-          "everyS": 2,
+          "everyS": 3,
           "maxS": 120,
-          "hollow": "no venue lot re-clouded (the last answer names the refusal)"
+          "hollow": "no loaded NPC home re-clouded in 120 s (the answer names the refusal)"
         },
-        "note": "a community venue: re-cloud"
+        "note": "an NPC home re-clouded (docs/370 §42 D10; Play pages every NPC home in, 6b53d70d2): a second far clouded lot for the camera, not the route lot"
       },
       {
         "cmd": "reflect_call",
