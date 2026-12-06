@@ -5067,3 +5067,17 @@ read in the decompiled assemblies (local only). Sections 94, 98, 99.1 and 102 ar
      must read equal only if the 3 were effects (R1), else it stays a finding for R3's keys.
 6. **Open**: the OBJD native-only identities (OBJK lookup); 0x11712940 / 0x0D75A060 / 0xD4E31D4B names; whether 0x5DE500574031EB30's -3 are
    effects (needs R3's mark keys). Ledger: docs/51 I-370-104-1..4.
+7. **Built** (2026-12-07, branch `bugfix/clouded-fx-jig-rules-1207` on d4, build `ts3fixes.package.clouded-fx-jig-rules-1207`, not run):
+   - R1 in `CbState`: `CloudedCore.NativeOnlyOut(type)` (0x2DA18F83 only) counts the entry in `Fx` and out of the count, slotted or not,
+     at every end; `roundtrip-diff` prints `fx a/b` (was `fxorphan`). The re-cloud census (`RecloudCore.FxFate`) is unchanged.
+   - R2: `CbSpawned()` walks every `ObjectSpawner`'s `mObjectSet` (`CloudedCore.SpawnWalk`, 3 levels); `CbStateMk` takes those ids out of
+     count, class census, level list and the id list (`CloudedCore.SpawnOut`) at the mark (houseboat units too), the page-in check, the
+     round trip against the mark row, the identity compare and the data-object wait. The §99 pass snapshots leave spawn-set objects out,
+     so a spawn EA's pass clears is not put back. The save / reload snapshots stay plain `CbState` (both ends equal). Worth is left as is
+     (§99.1 measured the lot worth equal with the spawns there); a lost spawn is out of every set and still differs.
+   - R3: `CbState.NoScript` holds every native-only key (no 16 cap), the mark stores it (`sCbMarkNoScript`) and the page-in compare list
+     carries it as class-only `<no script> <key>` records; `ObjDiff` pairs class-only entries by class and key, so a row is a real
+     missing / extra per key. Effects are not in the key list (R1 counts them).
+   - Log: `cloudedborn: left-out lot=0x<id> via=mark|pagein|roundtrip fx=N spawn=M` when anything was left out. `clouded-objdiff.ts`
+     parses it (`LEFTOUT`), groups `<no_script>` rows per key and its known-cause rule now matches the game's `<no_script>` spelling.
+   - Rerun: `tools/harness/queues/clouded-fxjig-rerun-1207.json` (OL spawner-ol-s5-s6, BP bp-publicroom no-camera; `kCloudedPinUnderRe` off).

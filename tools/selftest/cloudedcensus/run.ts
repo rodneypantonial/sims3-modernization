@@ -81,7 +81,7 @@ console.log('architecture twins dropped before the replay ok');
 // docs/370 §33: the check and the round trip count the page-in's native-only objects as the lot holds them now (HiddenNow),
 // never the page-in snapshot alone (rerun19: hidden 2 then 1 read objects 15/16 with the census equal).
 const state = body('static CbLotState CbState(');
-if (!state.includes('s.Count = CloudedCore.CountNow(native - s.FxOrphan, s.Rand, kept, keptOff, hidden, visible);') || !state.includes('kt == RecloudCore.kEffectType && RecloudCore.FxFate(Slots.GetParentId(o).IsValid, false) == RecloudCore.kFxOrphanDrop) { s.FxOrphan++; continue; }') || !state.includes('visible++;') || !state.includes('g.LotCurrent != lot') || !state.includes('if (g is Sim) { sims++; continue; }') || !state.includes('CloudedCore.NativeLessSims(CloudedNative.LotCount(Lo(id), Hi(id)), sims)')) { console.log('FAIL CbState: count via CountNow with kept spawns seen and off-query (§41.5)'); process.exit(1); }
+if (!state.includes('s.Count = CloudedCore.CountNow(native - s.Fx, s.Rand, kept, keptOff, hidden, visible);') || !state.includes('if (CloudedCore.NativeOnlyOut(kt)) { s.Fx++; continue; }') || !state.includes('s.NoScript.Add(key);') || !state.includes('visible++;') || !state.includes('g.LotCurrent != lot') || !state.includes('if (g is Sim) { sims++; continue; }') || !state.includes('CloudedCore.NativeLessSims(CloudedNative.LotCount(Lo(id), Hi(id)), sims)')) { console.log('FAIL CbState: count via CountNow with kept spawns seen and off-query (§41.5)'); process.exit(1); }
 console.log('hidden objects counted as they are now ok');
 
 // docs/370 §43.4: an untagged non-residential lot gets its venue type from an object count at Lot.PostWorldLoad, so the mark
@@ -506,4 +506,23 @@ console.log(`mutations killed ${killed}/${mutants.length}`);
     k4++;
   }
   console.log(`wb replacement taken by the replay, apartment slots by EA's formula ok; mutations killed ${k4}/${mut.length}`);
+}
+
+// docs/370 §104: R2 at the mark and at every check against it (page-in, round trip by mark, identity, the data-object wait);
+// R3: the mark stores the native-only keys and the page-in compare list carries them; the save / reload snaps stay plain CbState.
+{
+  const born = readFileSync(join(ROOT, 'mods', 'ts3fixes', 'src', 'CloudedBorn.cs'), 'utf8');
+  const ident = readFileSync(join(ROOT, 'mods', 'ts3fixes', 'src', 'CloudedIdentity.cs'), 'utf8');
+  const hb = readFileSync(join(ROOT, 'mods', 'ts3fixes', 'src', 'CloudedHouseboats.cs'), 'utf8');
+  const cwt = readFileSync(join(ROOT, 'mods', 'ts3fixes', 'src', 'CloudedWorldTypes.cs'), 'utf8');
+  const need: [string, string][] = [
+    [born, 'CbStateMk(lot, lot.LotId, markSp, "mark")'], [born, 'CbStateMk(lot, id, null, "pagein")'], [born, 'CbStateMk(lot, lot.LotId, rtSp ?? (rtSp = CbSpawned()), "roundtrip")'],
+    [born, 'CbStateMk(lot, k.Id, null, null).Count'], [ident, 'CbStateMk(lot, lot.LotId, sp ?? (sp = CbSpawned()), null)'],
+    [born, 'sCbMarkNoScript[lot.LotId] = st.NoScript;'], [hb, 'sCbMarkNoScript[id] = r.St.NoScript;'], [born, 'if (sCbMarkNoScript.TryGetValue(id, out mns)) CloudedCore.AddNoScript(ma, mns);'],
+    [born, 'CloudedCore.AddNoScript(l, s.NoScript);'], [cwt, 'foreach (ObjectSpawner s in Queries.GetObjects<ObjectSpawner>())'], [cwt, 'spawned.ContainsKey(g.ObjectId.Value)) continue;'],
+  ];
+  for (const [s, n] of need) if (!s.includes(n)) { console.log(`FAIL §104: missing ${n}`); process.exit(1); }
+  // never loosened: no class-level skip beyond the effect type, no CbStateMk at the save / reload snaps
+  if (!born.includes('CbLotState ss = CbState(lot, lot.LotId); ss.Recs') || !born.includes('CbLotState b = CbState(lot, e.Key, e.Value.Kept);') || cwt.includes('CwtCeSpawned')) { console.log('FAIL §104: save/reload snaps must stay plain CbState; CE-only walk replaced'); process.exit(1); }
+  console.log('§104 R1/R2/R3 wiring ok');
 }

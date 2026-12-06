@@ -18,19 +18,24 @@ export const SUM = /cloudedborn: objdiff-sum lot=(0x[0-9A-F]{16}) via=(\w+)(?: b
 export const NONE = /cloudedborn: objdiff lot=(0x[0-9A-F]{16}) via=(\w+) none (.*?)(?: basis=(\w+))?\s*$/;
 // differing lots over the per-pass cap, not logged
 export const MORELOTS = /cloudedborn: objdiff more-lots=(\d+)(?: via=(\w+))?/;
+// docs/370 §104: what a check left out of the lot count (R1 native-only effects, R2 spawn-set objects); logged only when any
+export const LEFTOUT = /cloudedborn: left-out lot=(0x[0-9A-F]{16}) via=(\w+) fx=(\d+) spawn=(\d+)\s*$/;
+export type LeftOut = { world: string; lot: string; via: string; fx: number; spawn: number };
 
 // recurring classes of known causes (docs/370 sec. 17 kept spawns, sec. 41 world builder data, sec. 87/94 global manager and VFX)
 export const KNOWN: { cause: string; cls: RegExp; kind?: Row['kind'][] }[] = [
   { cause: 'kept script spawn (WeatherStone)', cls: /^WeatherStone/, kind: ['extra', 'missing'] },
   { cause: 'world builder data object', cls: /^WorldBuilderData/ },
-  { cause: 'native-only entry / parented VFX (no script object)', cls: /^NoScript$/ },
+  // the game writes the class as `<no_script>`; since §104 R3 the mark stores its native-only keys, so a row is a real per-key diff (effects are out by R1)
+  { cause: 'native-only entry by key (no script object, sec. 104 R3)', cls: /^(NoScript|<no_script>)$/ },
   { cause: 'global-manager or Sim-held object (sec. 87/94)', cls: /^(TrashPile|Vfx|Effect|FX)/ },
 ];
+export const noScript = (cls: string): boolean => cls === 'NoScript' || cls === '<no_script>';
 export const knownCause = (r: { cls: string; kind: string }): string => KNOWN.find((k) => k.cls.test(r.cls) && (!k.kind || k.kind.includes(r.kind as Row['kind'])))?.cause ?? '';
 
-export type Parsed = { rows: Row[]; sums: Sum[]; nones: None[]; moreLots: number };
+export type Parsed = { rows: Row[]; sums: Sum[]; nones: None[]; moreLots: number; leftOut: LeftOut[] };
 export function parse(text: string, world: string): Parsed {
-  const rows: Row[] = [], sums: Sum[] = [], nones: None[] = [];
+  const rows: Row[] = [], sums: Sum[] = [], nones: None[] = [], leftOut: LeftOut[] = [];
   let moreLots = 0;
   for (const ln of text.split(/\r?\n/)) {
     let m = ROW.exec(ln);
@@ -40,9 +45,11 @@ export function parse(text: string, world: string): Parsed {
     m = NONE.exec(ln);
     if (m) { nones.push({ world, lot: m[1], via: m[2], fields: m[3].trim(), basis: m[4] ?? 'id' }); continue; }
     m = MORELOTS.exec(ln);
-    if (m) moreLots += +m[1];
+    if (m) { moreLots += +m[1]; continue; }
+    m = LEFTOUT.exec(ln);
+    if (m) leftOut.push({ world, lot: m[1], via: m[2], fx: +m[3], spawn: +m[4] });
   }
-  return { rows, sums, nones, moreLots };
+  return { rows, sums, nones, moreLots, leftOut };
 }
 
 export function logFiles(p: string): string[] {
@@ -60,22 +67,22 @@ export function logFiles(p: string): string[] {
 }
 
 export function load(p: string): Parsed {
-  const rows: Row[] = [], sums: Sum[] = [], nones: None[] = [];
+  const rows: Row[] = [], sums: Sum[] = [], nones: None[] = [], leftOut: LeftOut[] = [];
   let moreLots = 0;
-  for (const f of logFiles(p)) { const r = parse(readFileSync(f, 'utf8'), f.slice(resolve(p).length).replace(/^[\\/]/, '') || f); rows.push(...r.rows); sums.push(...r.sums); nones.push(...r.nones); moreLots += r.moreLots; }
-  return { rows, sums, nones, moreLots };
+  for (const f of logFiles(p)) { const r = parse(readFileSync(f, 'utf8'), f.slice(resolve(p).length).replace(/^[\\/]/, '') || f); rows.push(...r.rows); sums.push(...r.sums); nones.push(...r.nones); leftOut.push(...r.leftOut); moreLots += r.moreLots; }
+  return { rows, sums, nones, moreLots, leftOut };
 }
 
-export type Group = { cls: string; kind: string; count: number; lots: number; worlds: number; cause: string; fields: string };
+export type Group = { cls: string; key: string; kind: string; count: number; lots: number; worlds: number; cause: string; fields: string };
 export function group(rows: Row[]): Group[] {
   const g = new Map<string, { r: Row; n: number; lots: Set<string>; worlds: Set<string>; fields: Set<string> }>();
   for (const r of rows) {
-    const k = `${r.cls}\t${r.kind}`;
+    const k = `${r.cls}\t${r.kind}\t${noScript(r.cls) ? r.key : ''}`;   // §104 R3: no-script rows group per key
     const e = g.get(k) ?? { r, n: 0, lots: new Set(), worlds: new Set(), fields: new Set() };
     e.n++; e.lots.add(`${r.world}|${r.lot}`); e.worlds.add(r.world); if (r.fields) for (const f of r.fields.split(',')) e.fields.add(f);
     g.set(k, e);
   }
-  return [...g.values()].map((e) => ({ cls: e.r.cls, kind: e.r.kind, count: e.n, lots: e.lots.size, worlds: e.worlds.size, cause: knownCause(e.r), fields: [...e.fields].sort().join(',') }))
+  return [...g.values()].map((e) => ({ cls: e.r.cls, key: noScript(e.r.cls) ? e.r.key : '', kind: e.r.kind, count: e.n, lots: e.lots.size, worlds: e.worlds.size, cause: knownCause(e.r), fields: [...e.fields].sort().join(',') }))
     .sort((a, b) => Number(!!a.cause) - Number(!!b.cause) || b.count - a.count || a.cls.localeCompare(b.cls));
 }
 
@@ -90,19 +97,21 @@ export function compare(oldRows: Row[], newRows: Row[]): { same: string[]; added
 }
 
 function report(p: string, lots: boolean): string[] {
-  const { rows, sums, nones, moreLots } = load(p);
+  const { rows, sums, nones, moreLots, leftOut } = load(p);
   const out: string[] = [];
   if (!rows.length && !nones.length) return [`no objdiff rows in ${p} (no differing lot, or a build before docs/370 §96)`];
   const tail = () => {
     if (nones.length) out.push(`${nones.length} differing lot${nones.length === 1 ? '' : 's'} with no object row (check fields only):`);
     for (const n of nones) out.push(`  ${n.lot} via=${n.via} ${n.fields}${n.basis === 'classcount' ? ' (basis=classcount)' : ''}`);
     if (moreLots) out.push(`${moreLots} further differing lot(s) not logged (per-pass cap)`);
+    if (leftOut.length) out.push(`left out by rule (sec. 104): ${leftOut.length} check(s), fx=${leftOut.reduce((s, l) => s + l.fx, 0)} spawn=${leftOut.reduce((s, l) => s + l.spawn, 0)}${lots ? '' : ' (--lots per lot)'}`);
+    if (lots) for (const l of leftOut) out.push(`  ${l.lot} via=${l.via} fx=${l.fx} spawn=${l.spawn}`);
     return out;
   };
   if (!rows.length) return tail();
   const nl = new Set(rows.map((r) => `${r.world}|${r.lot}`)).size;
   out.push(`${rows.length} differing objects on ${nl} lots, ${new Set(rows.map((r) => r.world)).size} world log(s)`);
-  for (const g of group(rows)) out.push(`  ${g.cls} ${g.kind} x${g.count} on ${g.lots} lot${g.lots === 1 ? '' : 's'}${g.fields ? ` (${g.fields})` : ''}  ${g.cause ? `[known: ${g.cause}]` : '[UNKNOWN]'}`);
+  for (const g of group(rows)) out.push(`  ${g.cls}${g.key ? ' key=' + g.key : ''} ${g.kind} x${g.count} on ${g.lots} lot${g.lots === 1 ? '' : 's'}${g.fields ? ` (${g.fields})` : ''}  ${g.cause ? `[known: ${g.cause}]` : '[UNKNOWN]'}`);
   if (lots) for (const s of sums) out.push(`  lot ${s.lot} via=${s.via}${s.basis === 'classcount' ? ' basis=classcount' : ''} missing=${s.missing} extra=${s.extra} changed=${s.changed}${s.rows > 40 ? ' (capped, +' + (s.rows - 40) + ' more)' : ''}`);
   if (lots) for (const r of rows) out.push(`    ${r.lot} ${r.kind} ${r.cls} key=${r.key} id=${r.id} pos=${r.pos} owner=${r.owner}${r.fields ? ' fields=' + r.fields : ''}`);
   return tail();
@@ -162,6 +171,22 @@ function selfCheck(): void {
   const c = compare(rows, rows.filter((r) => r.cls !== 'Chair').concat([{ ...rows[0], cls: 'Rock' }]));
   assert.deepEqual([c.same.length, c.added.length, c.gone.length], [4, 1, 1]);
   assert.ok(c.gone[0].includes('Chair') && c.added[0].includes('Rock'));
+  // §104: left-out lines (R1 fx, R2 spawn) and per-key no-script rows (R3, the class as the game writes it)
+  const lo = parse([
+    '12:00:03 ts3fixes: cloudedborn: left-out lot=0x5DE50057603B9C90 via=pagein fx=1 spawn=1',
+    'cloudedborn: left-out lot=0x5DE500574031EB30 via=mark fx=3 spawn=0',
+    'cloudedborn: objdiff lot=0x5DE500574031EB30 kind=missing class=<no_script> key=319e4f1d:00000000:0000000000000b87 id=? pos=- owner=-',
+    'cloudedborn: objdiff lot=0x5DE500574031EB30 kind=missing class=<no_script> key=319e4f1d:00000000:0000000000000b86 id=? pos=- owner=-',
+    'cloudedborn: objdiff lot=0x5DE500574031EB31 kind=missing class=<no_script> key=319e4f1d:00000000:0000000000000b86 id=? pos=- owner=-',
+  ].join('\n'), 'ol');
+  assert.deepEqual(lo.leftOut.map((l) => [l.lot, l.via, l.fx, l.spawn]), [['0x5DE50057603B9C90', 'pagein', 1, 1], ['0x5DE500574031EB30', 'mark', 3, 0]]);
+  for (const bad of ['cloudedborn: left-out lot=0x5DE5 via=pagein fx=1 spawn=1', 'cloudedborn: left-out lot=0x5DE50057603B9C90 via=pagein fx=x spawn=1',
+    'cloudedborn: left-out lot=0x5DE50057603B9C90 via=pagein fx=1', 'cloudedborn: left-out lot=0x5DE50057603B9C90 via=pagein fx=1 spawn=1 more'])
+    assert.equal(LEFTOUT.test(bad), false, bad);
+  const ng = group(lo.rows);
+  assert.deepEqual(ng.map((x) => [x.cls, x.key, x.count, x.lots]), [['<no_script>', '319e4f1d:00000000:0000000000000b86', 2, 2], ['<no_script>', '319e4f1d:00000000:0000000000000b87', 1, 1]]);
+  assert.ok(ng.every((x) => x.cause.startsWith('native-only entry by key')));
+  assert.equal(group(rows).find((x) => x.cls === 'TreePlumbPurple')!.key, '');   // script classes still group by class only
   console.log('clouded-objdiff self-check: PASS');
 }
 
@@ -180,7 +205,7 @@ if (import.meta.main) {
           for (const k of c.added) console.log(`  NEW  ${k}`);
           for (const k of c.gone) console.log(`  GONE ${k}`);
         }
-      } else if (json) { const { rows, sums, nones, moreLots } = load(paths[0]); console.log(JSON.stringify({ groups: group(rows), rows, sums, nones, moreLots }, null, 1)); }
+      } else if (json) { const { rows, sums, nones, moreLots, leftOut } = load(paths[0]); console.log(JSON.stringify({ groups: group(rows), rows, sums, nones, moreLots, leftOut }, null, 1)); }
       else console.log(report(paths[0], lots).join('\n'));
     } catch (e: any) { console.error(e.message); process.exit(1); }
   }

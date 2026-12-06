@@ -754,6 +754,31 @@ static class CloudedCensusTest
             d = CloudedCore.ObjDiff(5, "save", new List<CloudedCore.ObjRec>(), new List<CloudedCore.ObjRec>(), 40, "id", "");
             Check(d.Count == 1 && d[0].EndsWith("none - basis=id"), "objdiff none line with no field text uses -");
             Check(CloudedCore.ObjDiff(6, "save", new List<CloudedCore.ObjRec>(), new List<CloudedCore.ObjRec>(), 40, "id", null).Count == 0, "objdiff none == null: no line");
+            // docs/370 §104 R1: only the effect type leaves the count, never an OBJD native-only entry
+            Check(CloudedCore.NativeOnlyOut(0x2DA18F83) && !CloudedCore.NativeOnlyOut(0x319E4F1D) && !CloudedCore.NativeOnlyOut(0), "R1: effect type out, OBJD and unknown counted");
+            // §104 R3: mark keys vs check keys diff per key (missing / extra), equal keys pair; class entries still pair by class
+            List<CloudedCore.ObjRec> mk3 = new List<CloudedCore.ObjRec> { R(0, "G.Chair", "-", "-") }, nw3 = new List<CloudedCore.ObjRec> { R(9, "G.Chair", "1,1,1", "-") };
+            CloudedCore.AddNoScript(mk3, new List<string> { "319e4f1d:00000000:0000000000000b86", "319e4f1d:00000000:0000000000000b87" });
+            CloudedCore.AddNoScript(nw3, new List<string> { "319e4f1d:00000000:0000000000000b86", "319e4f1d:00000000:0000000000000c1f" });
+            d = CloudedCore.ObjDiff(7, "pagein", mk3, nw3, 40, "classcount", null);
+            Check(d.Count == 3 && d[0].Contains("missing=1 extra=1") && d[1].Contains("kind=missing class=<no_script> key=319e4f1d:00000000:0000000000000b87") && d[2].Contains("kind=extra class=<no_script> key=319e4f1d:00000000:0000000000000c1f"), "R3: no-script keys diff by key");
+            List<CloudedCore.ObjRec> nw4 = new List<CloudedCore.ObjRec> { R(9, "G.Chair", "1,1,1", "-") };
+            CloudedCore.AddNoScript(nw4, new List<string> { "319e4f1d:00000000:0000000000000b87", "319e4f1d:00000000:0000000000000b86" });
+            Check(CloudedCore.ObjDiff(8, "pagein", mk3, nw4, 40, "classcount", null).Count == 0, "R3: same keys in any order: no row");
+            CloudedCore.AddNoScript(nw4, null); Check(nw4.Count == 3, "R3: null keys add nothing");
+            // §104 R2: spawn r2Sets 3 levels deep (spawner -> spawner -> spawner -> jig), cycles once, unreadable set skipped
+            Dictionary<string, List<KeyValuePair<ulong, object>>> r2Sets = new Dictionary<string, List<KeyValuePair<ulong, object>>>();
+            r2Sets["A"] = new List<KeyValuePair<ulong, object>> { new KeyValuePair<ulong, object>(10, "B"), new KeyValuePair<ulong, object>(11, null) };
+            r2Sets["B"] = new List<KeyValuePair<ulong, object>> { new KeyValuePair<ulong, object>(20, "C"), new KeyValuePair<ulong, object>(10, "B") };
+            r2Sets["C"] = new List<KeyValuePair<ulong, object>> { new KeyValuePair<ulong, object>(30, "D") };
+            r2Sets["D"] = new List<KeyValuePair<ulong, object>> { new KeyValuePair<ulong, object>(40, null) };
+            CloudedCore.SpawnSetOf r2Of = delegate(object s) { List<KeyValuePair<ulong, object>> l; return r2Sets.TryGetValue((string)s, out l) ? l : null; };
+            Dictionary<ulong, bool> r2Sp = CloudedCore.SpawnWalk(new List<object> { "A", "X" }, r2Of, 3);
+            Check(r2Sp.Count == 4 && r2Sp.ContainsKey(10) && r2Sp.ContainsKey(11) && r2Sp.ContainsKey(20) && r2Sp.ContainsKey(30) && !r2Sp.ContainsKey(40), "R2: spawn walk 3 levels, unreadable root skipped");
+            List<ulong> r2Ids = new List<ulong> { 5, 10, 30, 7 }; List<string> r2Cls = new List<string> { "a", "b", "c", "d" }, r2Lv = new List<string> { "a@L0", "b@L0", "c@L0", "d@L0" };
+            Check(CloudedCore.SpawnOut(r2Ids, r2Cls, r2Lv, r2Sp) == 2 && r2Ids.Count == 2 && r2Ids[0] == 5 && r2Ids[1] == 7 && r2Cls[1] == "d" && r2Lv[1] == "d@L0", "R2: spawn-set r2Ids leave the parallel lists");
+            Check(CloudedCore.SpawnOut(r2Ids, r2Cls, r2Lv, null) == 0 && r2Ids.Count == 2, "R2: no r2Sets: nothing leaves");
+            Check(CloudedCore.LeftOutLine(0x5DE50057603B9C90UL, "pagein", 3, 1) == "cloudedborn: left-out lot=0x5DE50057603B9C90 via=pagein fx=3 spawn=1", "left-out line shape");
             // numeric position text: tenths, negative, locale free
             CloudedCore.ObjRec pr = new CloudedCore.ObjRec(); pr.HasPos = true; pr.PX = -5; pr.PY = 0; pr.PZ = 125;
             Check(pr.PosText() == "-0.5,0,12.5", "position text from tenths");

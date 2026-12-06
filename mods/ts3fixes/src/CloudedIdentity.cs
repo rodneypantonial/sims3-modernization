@@ -424,13 +424,14 @@ namespace Ts3Fixes
         {
             if (!CiOn()) return "clouded-ids: off";
             int lots = 0, equal = 0, pending = 0, careerBad = 0, vehBad = 0;
+            Dictionary<ulong, bool> sp = null;
             foreach (Lot lot in LotManager.AllLots)
             {
                 List<ulong> mark;
                 if (lot == null || !sCiMark.TryGetValue(lot.LotId, out mark)) continue;
                 if (CbNotDone(lot.LotId)) { pending++; continue; }
                 lots++;
-                CbLotState st = CbState(lot, lot.LotId);
+                CbLotState st = CbStateMk(lot, lot.LotId, sp ?? (sp = CbSpawned()), null);   // §104 R2: as the mark ids
                 int before = sCiDiffer;
                 if (CiCompare(lot.LotId, st.Ids, st.Classes, "op") && sCiDiffer == before) equal++;
             }

@@ -1118,7 +1118,7 @@ namespace Ts3Fixes
             foreach (ObjRec r in aLeft)
             {
                 int k = -1;
-                for (int i = 0; i < bLeft.Count; i++) if (bLeft[i].Class == r.Class) { k = i; break; }
+                for (int i = 0; i < bLeft.Count; i++) if (bLeft[i].Class == r.Class && bLeft[i].KeyStr == r.KeyStr) { k = i; break; }   // §104 R3: a "<no script>" entry matches by its key
                 if (k >= 0) bLeft.RemoveAt(k); else { miss++; rows.Add(new OdRow { Kind = 1, R = r }); }
             }
             foreach (ObjRec r in bLeft) { extra++; rows.Add(new OdRow { Kind = 2, R = r }); }
@@ -1139,6 +1139,57 @@ namespace Ts3Fixes
             if (rows.Count > cap) res.Add("cloudedborn: objdiff lot=0x" + lot.ToString("X16") + " more=" + (rows.Count - cap));
             return res;
         }
+
+        // docs/370 §104 R1: a native-only entry (no script proxy) of the effect type is an owner's VisualEffect or a saved copy of one;
+        // it leaves the lot count at every end, slotted or not (the owner is counted and censused on its own). Only this one type.
+        public const uint kFxType = 0x2DA18F83;
+        public static bool NativeOnlyOut(uint typeId) { return typeId == kFxType; }
+
+        // §104 R3: the mark's native-only keys as class-only records of the page-in compare list (ObjDiff matches them by key)
+        public const string kNoScript = "<no script>";
+        public static void AddNoScript(List<ObjRec> l, List<string> keys)
+        {
+            if (keys == null) return;
+            foreach (string k in keys) { ObjRec r = new ObjRec(); r.Class = kNoScript; r.KeyStr = k; l.Add(r); }
+        }
+
+        // §104 R2: the ids in any spawner's spawn set, with the spawn sets of spawned spawners up to depth levels (3 at the call)
+        public delegate List<KeyValuePair<ulong, object>> SpawnSetOf(object spawner);   // (id, child spawner or null); null = unreadable
+        public static Dictionary<ulong, bool> SpawnWalk(List<object> roots, SpawnSetOf setOf, int depth)
+        {
+            Dictionary<ulong, bool> ids = new Dictionary<ulong, bool>();
+            List<object> level = roots;
+            for (int d = 0; d < depth && level.Count > 0; d++)
+            {
+                List<object> next = new List<object>();
+                foreach (object s in level)
+                {
+                    List<KeyValuePair<ulong, object>> set = setOf(s);
+                    if (set == null) continue;
+                    foreach (KeyValuePair<ulong, object> e in set)
+                    {
+                        if (ids.ContainsKey(e.Key)) continue;
+                        ids[e.Key] = true;
+                        if (e.Value != null) next.Add(e.Value);
+                    }
+                }
+                level = next;
+            }
+            return ids;
+        }
+        // §104 R2: the spawn-set objects leave the parallel id / class / level lists by id; returns how many left (the caller fixes count and census)
+        public static int SpawnOut(List<ulong> ids, List<string> classes, List<string> lv, Dictionary<ulong, bool> spawned)
+        {
+            int n = 0;
+            if (spawned == null || spawned.Count == 0) return 0;
+            for (int i = ids.Count - 1; i >= 0; i--)
+            {
+                if (!spawned.ContainsKey(ids[i])) continue;
+                ids.RemoveAt(i); classes.RemoveAt(i); lv.RemoveAt(i); n++;
+            }
+            return n;
+        }
+        public static string LeftOutLine(ulong lot, string via, int fx, int spawn) { return "cloudedborn: left-out lot=0x" + lot.ToString("X16") + " via=" + via + " fx=" + fx + " spawn=" + spawn; }
 
         // docs/370 §37 (collect-all runs): the class diff with each object's level, as the class entry "<FullName>@L<level>":
         // tokens "+Class@L1 x2" (now holds more than the mark) and "-Class@L0" (now holds fewer), sorted, "" when equal

@@ -263,7 +263,7 @@ namespace Ts3Fixes
             foreach (Lot l in LotManager.AllLots) if (l != null && !l.IsWorldLot) { first = l; break; }
             if (first == null || CloudedNative.Mark(0, Lo(first.LotId), Hi(first.LotId), 0, 0, 0, 0) != 0) return;
             sCbBornT0 = SimClock.CurrentTicks;   // §43.6: lots marked now are born from this clock on
-            sCbMarkClasses.Clear(); sCbMarkLv.Clear(); sCbMarkOut.Clear(); CiMarkClear(); CbSnapClear(); sCbPageIn.Clear();
+            sCbMarkClasses.Clear(); sCbMarkLv.Clear(); sCbMarkOut.Clear(); sCbMarkNoScript.Clear(); CiMarkClear(); CbSnapClear(); sCbPageIn.Clear();
             sCbSumKept = sCbSumHidden = sCbSumTwins = sCbSumUnpaired = sCbSumKeepLots = sCbSumProxy = sCbSumNpcHomes = 0; sCbSumClasses.Clear();
             HbBuildUnits();   // docs/370 §44 lever 2: port + houseboat units (kCloudedHouseboats; nothing when off)
             Lot active = LotManager.ActiveLot;
@@ -299,6 +299,7 @@ namespace Ts3Fixes
             int[] ruleLots = new int[CloudedCore.kReasonCount];
             Dictionary<string, int> pinLots = new Dictionary<string, int>(), sole = new Dictionary<string, int>();
             int lines = 0;
+            Dictionary<ulong, bool> markSp = CbSpawned();   // §104 R2: spawn sets read once for the mark
             foreach (Lot lot in LotManager.AllLots)
             {
                 if (lot == null) continue;
@@ -356,7 +357,7 @@ namespace Ts3Fixes
                     // ponds too (rerun8): EA makes LotPond from the lot's terrain, also on a skipped lot
                     if (CloudedCore.WorldContentOnly(count, CbEnsureObjects(lot).Count, CbPonds(lot).Count)) { ensureOnly++; continue; }
                     // recorded without the random fruit (docs/370 §16): the check compares what every vanilla load gives
-                    CbLotState st = CbState(lot, lot.LotId);
+                    CbLotState st = CbStateMk(lot, lot.LotId, markSp, "mark");   // §104 R1 + R2
                     uint rowFlags = (vacant ? 2u : 0u) | wbFlag | ((uint)venueType << CloudedCore.kFlagVenueShift)
                         | (cloudIds != null ? CloudedCore.kFlagKeeps : 0u) | (pxRec != 0 ? CloudedReaderProxyCore.kFlagProxy | pxRec : 0u);   // §56 keeps, §52 proxy record (§55 layout)
                     uint rowExt = CwtRow(future, lot.LotId)   // docs/370 §55: lever 3c bits ride in the ext word
@@ -379,7 +380,7 @@ namespace Ts3Fixes
                             CbDiag("cloudedborn: keep lot=0x" + lot.LotId.ToString("X16") + " objects=" + st.Count + " clouded=" + ok + "/" + cloudIds.Count + " kept=" + (st.Count - ok));
                         }
                         if (pxRec != 0) { sCbSumProxy++; CbDiag("cloudedborn: proxy lot=0x" + lot.LotId.ToString("X16") + " objects=" + st.Count + " record=0x" + pxRec.ToString("X8") + " pins=" + string.Join(",", f.Pins.ToArray())); }
-                        sCbMarkClasses[lot.LotId] = st.Classes; sCbMarkLv[lot.LotId] = st.Lv; sCbMarkOut[lot.LotId] = st.Outside; CiMark(lot.LotId, st.Ids);
+                        sCbMarkClasses[lot.LotId] = st.Classes; sCbMarkLv[lot.LotId] = st.Lv; sCbMarkOut[lot.LotId] = st.Outside; sCbMarkNoScript[lot.LotId] = st.NoScript; CiMark(lot.LotId, st.Ids);
                         if (added <= kCbRefusedLines) CbDiag("cloudedborn: marked lot=0x" + lot.LotId.ToString("X16") + " objects=" + st.Count + " random=" + st.Rand + " classes " + CloudedCore.ClassList(st.Classes));
                         if (lot.LotType != LotType.Residential) CbDiag("cloudedborn: marked-venue lot=0x" + lot.LotId.ToString("X16") + " sub=" + lot.CommercialLotSubType + " type=" + lot.GetMetaAutonomyType);   // §43.4
                     }
@@ -466,7 +467,7 @@ namespace Ts3Fixes
             return CloudedCore.HeldKind(g.InInventory, inv != null && inv.Owner is Sim, carried);
         }
 
-        class CbLotState { public int Count, Rand, Sims, Native, Held, SimHeld, Outside, FxOrphan; public List<string> Odd = new List<string>();public uint Census, Worth, HeldCensus; public List<string> Inv = new List<string>(); public List<ulong> Ids = new List<ulong>(); public List<string> Classes = new List<string>(), Lv = new List<string>(); public List<string> Rt; public List<ulong> RtIds = new List<ulong>(), SimIds = new List<ulong>(); public List<ObjectGuid> Kept; public List<CloudedCore.ObjRec> Recs; }
+        class CbLotState { public int Count, Rand, Sims, Native, Held, SimHeld, Outside, Fx, Spawn; public List<string> Odd = new List<string>(), NoScript = new List<string>();public uint Census, Worth, HeldCensus; public List<string> Inv = new List<string>(); public List<ulong> Ids = new List<ulong>(); public List<string> Classes = new List<string>(), Lv = new List<string>(); public List<string> Rt; public List<ulong> RtIds = new List<ulong>(), SimIds = new List<ulong>(); public List<ObjectGuid> Kept; public List<CloudedCore.ObjRec> Recs; }
         static CbLotState CbState(Lot lot, ulong id) { return CbState(lot, id, null); }
         // carried: kept spawn ids of the save snap (§91): the same objects after the reload stay out, as they were at the save
         static CbLotState CbState(Lot lot, ulong id, List<ObjectGuid> carried)
@@ -538,13 +539,14 @@ namespace Ts3Fixes
                 if (Simulator.GetProxy(o) != null) continue;
                 string key; uint kt = 0;
                 try { ResourceKey k = World.ObjectGetProductKey(o); kt = k.TypeId; key = k.ToString(); } catch (Exception x) { key = x.GetType().Name; }
-                // §102: an owner-less effect (no slot parent) is EA effect state, not lot content: out of the count at every end, as §98
-                // RcOrphanFx keeps it out of the re-cloud census (Stereo.SetupEffects makes new slotted ones at each load; the saved ones stay orphaned)
-                if (kt == RecloudCore.kEffectType && RecloudCore.FxFate(Slots.GetParentId(o).IsValid, false) == RecloudCore.kFxOrphanDrop) { s.FxOrphan++; continue; }
+                // §104 R1 (replaces §102's owner-less-only test): every native-only effect, slotted or not, is an owner's VisualEffect or a saved
+                // copy of one, made again at each owner startup and freed by GC timing; out of the count at every end. Its owner still counts.
+                if (CloudedCore.NativeOnlyOut(kt)) { s.Fx++; continue; }
+                s.NoScript.Add(key);   // §104 R3: all of them (the mark stores them, the page-in diffs them by key)
                 if (s.Odd.Count < 16) s.Odd.Add("<no script> " + key);
             }
             // hidden as the lot holds them now, never more (§33)
-            s.Count = CloudedCore.CountNow(native - s.FxOrphan, s.Rand, kept, keptOff, hidden, visible);
+            s.Count = CloudedCore.CountNow(native - s.Fx, s.Rand, kept, keptOff, hidden, visible);
             s.Worth = (uint)((int)CbWorth(id) - randValue - keptValue);
             return s;
         }
@@ -574,8 +576,7 @@ namespace Ts3Fixes
                 catch (Exception) { }
                 l.Add(r);
             }
-            foreach (string o in s.Odd)
-                if (o.StartsWith("<no script> ")) { CloudedCore.ObjRec r = new CloudedCore.ObjRec(); r.Class = "<no script>"; r.KeyStr = o.Substring(12); l.Add(r); }
+            CloudedCore.AddNoScript(l, s.NoScript);   // §104 R3: every native-only key, not Odd's first 16
             return l;
         }
 
@@ -606,6 +607,8 @@ namespace Ts3Fixes
         // each marked lot's classes (diag only: names what a differing page-in or round trip lacks); bounded by one world's marked
         // lots, kept for the session (the round trip after a reload reads them, docs/370 §35), cleared at the next mark
         static readonly Dictionary<ulong, List<string>> sCbMarkClasses = new Dictionary<ulong, List<string>>();
+        // §104 R3: each marked lot's native-only keys (all of them, effects excluded as R1 counts them), same lifetime as sCbMarkClasses
+        static readonly Dictionary<ulong, List<string>> sCbMarkNoScript = new Dictionary<ulong, List<string>>();
         static readonly Dictionary<ulong, List<string>> sCbMarkLv = new Dictionary<ulong, List<string>>();   // the same with "@L<level>" (§37)
         // §99: the mark's Outside count (listed lot content in the global manager, not in the native count, §94); a pre-start page-in's
         // layer load puts those objects in the lot vector, so the check compares Count + Outside at both ends (absent: plain count)
@@ -922,7 +925,7 @@ namespace Ts3Fixes
             List<Sims3.Gameplay.WorldBuilderUtil.WorldBuilderData.WorldBuilderDataObject> w = new List<Sims3.Gameplay.WorldBuilderUtil.WorldBuilderData.WorldBuilderDataObject>();
             foreach (Sims3.Gameplay.WorldBuilderUtil.WorldBuilderData.WorldBuilderDataObject o in lot.GetObjects<Sims3.Gameplay.WorldBuilderUtil.WorldBuilderData.WorldBuilderDataObject>())
                 if (o != null && !o.HasBeenDestroyed) w.Add(o);
-            if (w.Count == 0 || CbState(lot, k.Id).Count - w.Count != (int)k.N) return 0;
+            if (w.Count == 0 || CbStateMk(lot, k.Id, null, null).Count - w.Count != (int)k.N) return 0;
             int n = 0;
             foreach (Sims3.Gameplay.WorldBuilderUtil.WorldBuilderData.WorldBuilderDataObject o in w) try { o.Destroy(); n++; } catch (Exception) { }
             CbDiag("cloudedborn: wbd-late lot=0x" + k.Id.ToString("X16") + " destroyed=" + n + " passes=" + k.Passes);
@@ -1088,7 +1091,7 @@ namespace Ts3Fixes
             // a lot re-clouded this session: checked against its census at re-cloud, not the world-file mark (CloudedRecloud.cs)
             if (RcIsOut(id)) { sCbKept.Remove(id); RcFinish(k, lot); return; }
             // without the random fruit, as the mark recorded it (docs/370 §16), and without the kept script spawns (§17)
-            CbLotState st = CbState(lot, id);
+            CbLotState st = CbStateMk(lot, id, null, "pagein");   // §104 R1 + R2, as the mark
             CwtPassAdjust(id, st);   // §99: without what EA's dirty arrival pass did to the lot while its check waited
             int twins = CbSettleKept(lot, id, st.Classes);
             int count = st.Count;
@@ -1120,6 +1123,7 @@ namespace Ts3Fixes
                 {
                     List<CloudedCore.ObjRec> ma = new List<CloudedCore.ObjRec>();
                     foreach (string mc in mark) { CloudedCore.ObjRec mr = new CloudedCore.ObjRec(); mr.Class = mc; ma.Add(mr); }
+                    List<string> mns; if (sCbMarkNoScript.TryGetValue(id, out mns)) CloudedCore.AddNoScript(ma, mns);   // §104 R3: native-only keys diff by key
                     CbObjDiff(lot, id, "pagein", ma, st, CbF(CbF(CbF(CbF(CbF("", "census", census.ToString("x8"), k.C.ToString("x8"), census != k.C), "worth", worth.ToString(), k.W.ToString(), worth != k.W), "level", lvd.Replace(' ', '_'), null, lvd.Length > 0), "random", st.Rand.ToString(), "0", st.Rand != 0), "objects", count.ToString(), k.N.ToString(), count != (int)k.N));   // §96: the mark holds classes only: counted by class, extras by id
                 }
             }
@@ -1634,6 +1638,7 @@ namespace Ts3Fixes
             int listed = 0, equal = 0, pending = 0, ruled = 0, viaSave = 0, viaIn = 0;
             sCbOdLogged[0] = 0; sCbOdMore[0] = 0;
             List<string> diff = new List<string>();
+            Dictionary<ulong, bool> rtSp = null;   // §104 R2: read once, at the first listed lot
             foreach (Lot lot in LotManager.AllLots)
             {
                 if (lot == null || lot.IsWorldLot) continue;
@@ -1641,7 +1646,7 @@ namespace Ts3Fixes
                 if (count == uint.MaxValue) continue;
                 listed++;
                 if (CbNotDone(lot.LotId)) { pending++; continue; }
-                CbLotState st = CbState(lot, lot.LotId);   // without the random fruit, as marked
+                CbLotState st = CbStateMk(lot, lot.LotId, rtSp ?? (rtSp = CbSpawned()), "roundtrip");   // without the random fruit and §104 R2 spawns, as marked
                 CiPageIn(lot, lot.LotId, st.Ids, st.Classes, "roundtrip");   // docs/370 sec. 65
                 int via = CloudedCore.RoundTripBase(sCbReloaded, sCbLoadSnap.ContainsKey(lot.LotId), sCbReloadIn.ContainsKey(lot.LotId), sCbPageIn.ContainsKey(lot.LotId));
                 if (via == CloudedCore.kRtSave)
@@ -1661,7 +1666,7 @@ namespace Ts3Fixes
                     diff.Add("0x" + lot.LotId.ToString("X16") + " save objects " + (b.Count - b.Held) + "/" + (a.Count - a.Held) + " census " + b.HeldCensus.ToString("x8") + "/" + a.HeldCensus.ToString("x8") + " inv " + b.Inv.Count + "/" + a.Inv.Count);
                     string sd = CloudedCore.ClassDiff(a.Classes, b.Classes), sl = CloudedCore.LevelDiff(a.Lv, b.Lv), si = CloudedCore.ClassDiff(a.Inv, b.Inv);
                     CbDiag("cloudedborn: roundtrip-diff lot=0x" + lot.LotId.ToString("X16") + " via=save objects " + b.Count + "/" + a.Count + " held " + b.Held + "/" + a.Held + " native " + b.Native + "/" + a.Native + " sims " + b.Sims + "/" + a.Sims + " simheld " + b.SimHeld + "/" + a.SimHeld + " diff " + (sd.Length > 0 ? sd : "none") + " leveldiff " + (sl.Length > 0 ? sl : "none") + " invdiff " + (si.Length > 0 ? si : "none")
-                        + " outside " + b.Outside + "/" + a.Outside + " fxorphan " + b.FxOrphan + "/" + a.FxOrphan + " odd [" + string.Join(",", b.Odd.ToArray()) + "]/[" + string.Join(",", a.Odd.ToArray()) + "]");
+                        + " outside " + b.Outside + "/" + a.Outside + " fx " + b.Fx + "/" + a.Fx + " odd [" + string.Join(",", b.Odd.ToArray()) + "]/[" + string.Join(",", a.Odd.ToArray()) + "]");
                     // §94 diag: each save-side id of a class the reload lacks, m = in the world-file mark, r = alive after the reload
                     if (sd.Length > 0) CbDiag("cloudedborn: roundtrip-ids lot=0x" + lot.LotId.ToString("X16") + " " + CbRtIds(lot.LotId, a, b));
                     CbObjDiff(lot, lot.LotId, "save", a.Recs, b, CbF(CbF(CbF(CbF(CbF(CbF("", "census", b.HeldCensus.ToString("x8"), a.HeldCensus.ToString("x8"), b.HeldCensus != a.HeldCensus), "worth", b.Worth.ToString(), a.Worth.ToString(), b.Worth != a.Worth),
