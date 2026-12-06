@@ -827,6 +827,23 @@ namespace Ts3Fixes
                 if (o != null && !other.ContainsKey(o.ObjectId)) into[o.ObjectId] = true;
         }
 
+        // docs/370 §93: EA's StartupComplete destroys every world-builder data object; one that settled on a paged-in lot after its
+        // replay (bp c1205c13: 11 lots wbd-pending left=1, objects = mark + 1) was saved, and the reload's StartupComplete found it
+        // (HasData) and destroyed it: 11 of 14 round-trip diffs. Destroyed only when it is exactly the lot's surplus over its mark,
+        // never on a household lot. Returns how many went.
+        static int CbWbdLateKill(Lot lot, CbCheck k)
+        {
+            if (lot.Household != null) return 0;
+            List<Sims3.Gameplay.WorldBuilderUtil.WorldBuilderData.WorldBuilderDataObject> w = new List<Sims3.Gameplay.WorldBuilderUtil.WorldBuilderData.WorldBuilderDataObject>();
+            foreach (Sims3.Gameplay.WorldBuilderUtil.WorldBuilderData.WorldBuilderDataObject o in lot.GetObjects<Sims3.Gameplay.WorldBuilderUtil.WorldBuilderData.WorldBuilderDataObject>())
+                if (o != null && !o.HasBeenDestroyed) w.Add(o);
+            if (w.Count == 0 || CbState(lot, k.Id).Count - w.Count != (int)k.N) return 0;
+            int n = 0;
+            foreach (Sims3.Gameplay.WorldBuilderUtil.WorldBuilderData.WorldBuilderDataObject o in w) try { o.Destroy(); n++; } catch (Exception) { }
+            CbDiag("cloudedborn: wbd-late lot=0x" + k.Id.ToString("X16") + " destroyed=" + n + " passes=" + k.Passes);
+            return n;
+        }
+
         // every data object first seen between a page-in and its replay, destroyed (caller: no check waits for its replay)
         static int CbWbdSweep()
         {
@@ -917,6 +934,10 @@ namespace Ts3Fixes
                 // §31: the layer's copies of the pre-existing architecture objects go first, so the replay sees the lot as vanilla has it
                 if (lot != null && !k.Replayed) { k.Replayed = true; k.Dropped = CbDropArchTwins(lot, k.Id); k.ReplayFail = CbWorldStartReplay(lot, k.Flags); CwtReplay(lot); continue; }
                 if (lot != null) k.WbdLeft = lot.GetObjects<Sims3.Gameplay.WorldBuilderUtil.WorldBuilderData.WorldBuilderDataObject>().Length + CbStillOnLot(lot, k.Dropped);
+
+                // docs/370 §93: a data object that settled on the lot after its replay never leaves; at the ceiling it goes (once:
+                // a destroyed one is not counted again), then the check waits one more cap for it to leave the lot
+                if (lot != null && k.WbdLeft > 0 && k.Passes >= CloudedCore.kWbdMaxPasses && CbWbdLateKill(lot, k) > 0) { k.Passes = CloudedCore.kWbdMaxPasses - CloudedCore.kCheckMaxPasses; continue; }
                 if (lot != null && !CloudedCore.CheckAfterReplay(k.Passes, k.WbdLeft)) continue;
                 sCbChecks.RemoveAt(i);
                 CbFinish(k, lot);

@@ -205214,10 +205214,10 @@
         "args": {
           "path": "Ts3Fixes.Fixes.CloudedBornCheck",
           "args": [
-            "recloud:0x6C1100337D1DB570"
+            "recloud:0x6C1100337D1DB570,*"
           ]
         },
-        "mustMatch": "^recloud: begun recloud:0x6C1100337D1DB570$",
+        "mustMatch": "^recloud: begun recloud:0x6C1100337D1DB570,\\*$",
         "until": {
           "cmd": "reflect_call",
           "args": {
@@ -205277,10 +205277,10 @@
         "args": {
           "path": "Ts3Fixes.Fixes.CloudedBornCheck",
           "args": [
-            "recloud:0x6C1100337D1DB570"
+            "recloud:0x6C1100337D1DB570,*"
           ]
         },
-        "mustMatch": "^recloud: begun recloud:0x6C1100337D1DB570$",
+        "mustMatch": "^recloud: begun recloud:0x6C1100337D1DB570,\\*$",
         "until": {
           "cmd": "reflect_call",
           "args": {
@@ -205532,6 +205532,15 @@
         ],
         "noMatch": [
           "cloudedborn: spawn none placed (born 3) skips 0908001F397A8970 has spawn"
+        ]
+      },
+      "^recloud: begun recloud:0x6C1100337D1DB570,\\*$": {
+        "match": [
+          "recloud: begun recloud:0x6C1100337D1DB570,*"
+        ],
+        "noMatch": [
+          "recloud: begun recloud:0x6C1100337D1DB570",
+          "recloud: REFUSED busy with recloud"
         ]
       }
     }

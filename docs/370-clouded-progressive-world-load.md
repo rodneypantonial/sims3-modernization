@@ -4804,3 +4804,20 @@ Fix (cloudedborn, round trip only): the save snap keeps its kept-spawn ids (`CbL
 (`load-snap kept-at-save lot=... ids=N on-lot=M`). Matched by id, never by class: a new object of the same class still differs. Covers every kept spawn
 (§17 page-in spawns and §90 late ones), not only the stone. Not covered (no origin record yet): EA's own `TrySpawnWeatherStone` after a reload while the saved
 stone stays (`sInstance` is never set at load, §17 side note) on a lot live at the save; it did not happen in this job.
+
+## 93. Data object settled after the replay, saved, gone after the reload (2026-12-06, triage, build ts3fixes.clouded-bprt-1206)
+
+Job `bp-publicroom-lastlots-1205-c1205c` (clouded-integ-1205c13, Bridgeport): `roundtrip listed 49 equal 35 differs 14`. By class [verified, ts3native.log]:
+- 11 lots `diff missing WorldBuilderData+WorldBuilderDataObject` at the reload (10 alone, `0xF5900033449658C0` with a `TreeBamboo`). The same 11 lots read
+  `wbd-pending ... left=1 passes=600 objects=N+1/N` at their play-flow page-in check: one data object settled on the lot after its replay, with no
+  `replaced=`/`wbd-adopted=` line, so neither the replay's destroy nor the sweep (`wbd-sweep destroyed=10 kept-foreign=11`) took it. The save wrote it;
+  the reload's `StartupComplete` saw `HasData` and destroyed it (and re-ran `LoadWorldBuilderData` on the world's objects, which vanilla never does after
+  a reload). Vanilla has no data object after world start.
+- 2 lots `diff missing TreePlumbPurple` / `TreeBamboo` (save one more mimic tree than the reload, the reload equals the mark) [cause not found; inferred
+  a page-in twin of a world-file mimic tree, open].
+- 2 lots `diff none`, reload one object more (`0xF590003344965820` resident-vehicle lot, `0xF590003344965840`) [inferred: an object outside the class
+  census, e.g. a resident car made at load; open].
+
+Fix (cloudedborn): at the check ceiling, a lot still holding data objects that are exactly its surplus over the mark (and no household) gets them destroyed
+once (`cloudedborn: wbd-late lot=... destroyed=N passes=600`); the check then waits one more cap for them to leave. Repro: `clouded-holders-bp` steps 13/16
+re-cloud `0x6C1100337D1DB570,*` (the fixed lot was refused `near a household Sim`, so step 14 `recloud: in asked 0` was a test miss).
