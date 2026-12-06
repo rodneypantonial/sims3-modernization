@@ -25,6 +25,7 @@ import { basename, dirname, join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { csFormatToRegex, escapeRe, isCsFormat, lineNfa, literalWords, minWildLetters, printfToRegex, ruleAnchor, ruleLetters, ruleNfa, rulePairs, ruleWords, Unsupported, WILD } from './regex-intersect.ts';
 import { s3saImages } from '../extract-assemblies.ts';
+import { agentDbProblem, loadDb, type Build } from '../builds.ts';
 import { rewindExeState } from './queue-rewind.ts';
 import { EXE as REWIND_EXE } from './rewind-smoke.ts';
 
@@ -222,7 +223,7 @@ const pathIn = (root: string, p: string) => { const a = resolve(root, p); if (ex
 export const atlasRepo = () => process.env.ATLAS_REPO ?? resolve(mainRoot, '..', 'boundless-atlas');
 
 const PIN_PATH_KEYS = ['asi', 'iniBase', 'fixesPackage', 'agentPackage', 'd3d9Dll', 'defaultIni', 'optionsIni', 's3ppIni'];
-export type Opts = { cwd?: string; atlasRepo?: string; rewindExe?: boolean | 'stale' };
+export type Opts = { cwd?: string; atlasRepo?: string; rewindExe?: boolean | 'stale'; db?: Build[] };
 // a queue that rewinds (top.rewind not off, or a rewindGames job) with a missing or stale rewind-spike.exe: its snapshots refuse (chain c12 12-06)
 export function rewindExeRow(q: any, jobs: any[], exe: boolean | 'stale'): Row | null {
   const used = (q.rewind && q.rewind !== 'off') || jobs.some(j => j.run?.rewindGames);
@@ -239,6 +240,9 @@ export function preflight(queueFile: string, o: Opts = {}): Row[] {
     const gone: string[] = [...(top.preflightGone ?? []), ...(j.preflightGone ?? [])];
     // a2. every pinned file reachable from the queue's cwd (or, for game-copy/, from the main checkout: queue.ts relinks the junction at start)
     for (const k of PIN_PATH_KEYS) { const v = j[k] ?? (k === 'agentPackage' ? top.agentPackage : undefined); if (typeof v === 'string' && v && !(k === 'asi' && v === 'tested') && !existsSync(pathIn(root, v))) add('FAIL', `pin: ${k} ${v} not reachable from ${root}`); }
+    // a3. agentPackage against builds.json: the same refusal queue.ts's installAgent makes at the job (2026-12-06: dry-run passed, the job refused)
+    { const ap = j.agentPackage ?? top.agentPackage;
+      if (typeof ap === 'string' && ap && existsSync(pathIn(root, ap))) { const dbp = agentDbProblem(o.db ?? loadDb(), ap, createHash('sha256').update(readFileSync(pathIn(root, ap))).digest('hex')); if (dbp.refuse) add('FAIL', `pin: agentPackage ${ap} ${dbp.text}`); } }
     // b. pins
     let atlasSrcs: Src[] = [], manifest: Manifest | null = null, asiStrings: string[] = [], pkgStrings: string[] = [];
     if (j.extraAsi?.asi) {
@@ -352,6 +356,11 @@ function selfCheck() {
     const run = (jobs: any[], top: any = {}) => preflight((writeFileSync(join(d, 'q.json'), JSON.stringify({ ...top, jobs })), join(d, 'q.json')), { cwd: d, atlasRepo: d });
     { const rr = preflight((writeFileSync(join(d, 'q2.json'), JSON.stringify({ agentPackage: 'game-copy/ts3agent.package.zz', jobs: [{ id: 'p', asi: 'tested' }] })), join(d, 'q2.json')), { cwd: d, atlasRepo: d });
       assert.ok(rr.some(r => r.level === 'FAIL' && /pin: agentPackage game-copy\/ts3agent\.package\.zz not reachable/.test(r.what)), 'unreachable pinned package refuses'); }
+    { const ag = join(d, 'ts3agent.package.zq'); writeFileSync(ag, 'agent-bytes'); const ah = createHash('sha256').update('agent-bytes').digest('hex');
+      const qa = (db: Build[]) => preflight((writeFileSync(join(d, 'q3.json'), JSON.stringify({ agentPackage: 'ts3agent.package.zq', jobs: [{ id: 'p', asi: 'tested' }] })), join(d, 'q3.json')), { cwd: d, atlasRepo: d, db });
+      const ent = (sha256: string) => [{ name: 'ts3agent.package.zq', kind: 'ts3agent', sha256, created: 'x' } as unknown as Build];
+      assert.ok(qa(ent('0'.repeat(64))).some(r => r.level === 'FAIL' && /pin: agentPackage .* is not ts3agent\.package\.zq of builds\.json/.test(r.what)), 'sha mismatch vs builds.json FAILs');
+      assert.ok(!qa(ent(ah)).some(r => /agentPackage/.test(r.what)), 'matching sha ok'); assert.ok(!qa([]).some(r => /agentPackage/.test(r.what)), 'unregistered only warns in queue.ts: no FAIL'); }
     const lv = (rows: Row[], what: RegExp) => rows.find(r => what.test(r.what))?.level;
     const r1 = run([job({ logRequire: {
       '^atlas 0\\.3\\.21 p1=\\d+ built .*, TS3W\\.exe link stamp 0x[0-9A-F]{8}$': 1,   // stale: commit field appended
