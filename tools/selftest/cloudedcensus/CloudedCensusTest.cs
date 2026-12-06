@@ -46,6 +46,9 @@ static class CloudedCensusTest
         Check(C(new[] { EA("CribModern"), EA("Crib") }).Pins, "H3 subclass of an initializer class pins (no class name needed)");
         Check(C(new[] { EA("FishTankModern"), EA("FishTank") }).Pins, "H3 subclass of an initializer class pins (no class name needed)");
         Check(!C(new[] { EA("GuitarX"), EA("BandInstrument") }).Pins && !C(new[] { EA("SculptingStation") }).Pins && C(new[] { EA("TraitChip") }).Pins && C(new[] { EA("Urnstone") }).Pins, "H3 §41.8: BandInstrument WF; SculptingStation replayed; TraitChip, Urnstone pin");
+        CloudedCore.UrnLift = true;
+        Check(!C(new[] { EA("UrnstoneHuman"), EA("Urnstone") }, "IUrnstone").Pins && C(new[] { EA("TraitChip") }).Pins, "§71.4 UrnLift: an urn subclass is decided per urn (no H3 or H7 pin); other H3 pins stay");
+        CloudedCore.UrnLift = false;
         Check(CloudedCore.PinLifted("Potion", false, false) && CloudedCore.PinLifted("SlidingBookcase", false, false) && !CloudedCore.PinLifted("Wildflower", true, true), "§41.8 replays lift; Wildflower stays pinned");
         // docs/370 §48: EP-B per-object statics replayed by CbReplayEpB: lifted at the mark, pinned elsewhere; bars stay role-giver pins
         foreach (string k in new[] { "StereoCommunity", "BuffetTable", "PoolBar", "BarProfessional", "VelvetRopes" })

@@ -212675,6 +212675,17 @@
         "note": "EA NPC move-in pick: every vacant born lot pages in first (forced count > 0 only when the world has a furnished vacant home without a mailbox)"
       },
       {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "unhold"
+          ]
+        },
+        "mustMatch": "^cloudedborn: unhold left \\d+ was held$",
+        "note": "end the step-7 hold: this copy dropped the save/reload that cleared it, and a rewind snapshot keeps it, so the background fill never ran and the left-0 wait hung on lots no must-load reached (mh-generic-cloud 1206: Justice Department + Fishing Pond left 2 for 1200 s)"
+      },
+      {
         "cmd": "set_speed",
         "args": {
           "speed": "normal"
@@ -212951,6 +212962,17 @@
         },
         "mustMatch": "cloudedborn: npcpick lot ",
         "note": "EA NPC move-in pick: every vacant born lot pages in first (forced count > 0 only when the world has a furnished vacant home without a mailbox)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "unhold"
+          ]
+        },
+        "mustMatch": "^cloudedborn: unhold left \\d+ was held$",
+        "note": "end the step-7 hold: this copy dropped the save/reload that cleared it, and a rewind snapshot keeps it, so the background fill never ran and the left-0 wait hung on lots no must-load reached (mh-generic-cloud 1206: Justice Department + Fishing Pond left 2 for 1200 s)"
       },
       {
         "cmd": "set_speed",
@@ -213231,6 +213253,17 @@
         "note": "EA NPC move-in pick: every vacant born lot pages in first (forced count > 0 only when the world has a furnished vacant home without a mailbox)"
       },
       {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "unhold"
+          ]
+        },
+        "mustMatch": "^cloudedborn: unhold left \\d+ was held$",
+        "note": "end the step-7 hold: this copy dropped the save/reload that cleared it, and a rewind snapshot keeps it, so the background fill never ran and the left-0 wait hung on lots no must-load reached (mh-generic-cloud 1206: Justice Department + Fishing Pond left 2 for 1200 s)"
+      },
+      {
         "cmd": "set_speed",
         "args": {
           "speed": "normal"
@@ -213507,6 +213540,17 @@
         },
         "mustMatch": "cloudedborn: npcpick lot ",
         "note": "EA NPC move-in pick: every vacant born lot pages in first (forced count > 0 only when the world has a furnished vacant home without a mailbox)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "unhold"
+          ]
+        },
+        "mustMatch": "^cloudedborn: unhold left \\d+ was held$",
+        "note": "end the step-7 hold: this copy dropped the save/reload that cleared it, and a rewind snapshot keeps it, so the background fill never ran and the left-0 wait hung on lots no must-load reached (mh-generic-cloud 1206: Justice Department + Fishing Pond left 2 for 1200 s)"
       },
       {
         "cmd": "set_speed",
@@ -213787,6 +213831,17 @@
         "note": "EA NPC move-in pick: every vacant born lot pages in first (forced count > 0 only when the world has a furnished vacant home without a mailbox)"
       },
       {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "unhold"
+          ]
+        },
+        "mustMatch": "^cloudedborn: unhold left \\d+ was held$",
+        "note": "end the step-7 hold: this copy dropped the save/reload that cleared it, and a rewind snapshot keeps it, so the background fill never ran and the left-0 wait hung on lots no must-load reached (mh-generic-cloud 1206: Justice Department + Fishing Pond left 2 for 1200 s)"
+      },
+      {
         "cmd": "set_speed",
         "args": {
           "speed": "normal"
@@ -214063,6 +214118,17 @@
         },
         "mustMatch": "cloudedborn: npcpick lot ",
         "note": "EA NPC move-in pick: every vacant born lot pages in first (forced count > 0 only when the world has a furnished vacant home without a mailbox)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "unhold"
+          ]
+        },
+        "mustMatch": "^cloudedborn: unhold left \\d+ was held$",
+        "note": "end the step-7 hold: this copy dropped the save/reload that cleared it, and a rewind snapshot keeps it, so the background fill never ran and the left-0 wait hung on lots no must-load reached (mh-generic-cloud 1206: Justice Department + Fishing Pond left 2 for 1200 s)"
       },
       {
         "cmd": "set_speed",
@@ -214343,6 +214409,17 @@
         "note": "EA NPC move-in pick: every vacant born lot pages in first (forced count > 0 only when the world has a furnished vacant home without a mailbox)"
       },
       {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "unhold"
+          ]
+        },
+        "mustMatch": "^cloudedborn: unhold left \\d+ was held$",
+        "note": "end the step-7 hold: this copy dropped the save/reload that cleared it, and a rewind snapshot keeps it, so the background fill never ran and the left-0 wait hung on lots no must-load reached (mh-generic-cloud 1206: Justice Department + Fishing Pond left 2 for 1200 s)"
+      },
+      {
         "cmd": "set_speed",
         "args": {
           "speed": "normal"
@@ -214619,6 +214696,17 @@
         },
         "mustMatch": "cloudedborn: npcpick lot ",
         "note": "EA NPC move-in pick: every vacant born lot pages in first (forced count > 0 only when the world has a furnished vacant home without a mailbox)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "unhold"
+          ]
+        },
+        "mustMatch": "^cloudedborn: unhold left \\d+ was held$",
+        "note": "end the step-7 hold: this copy dropped the save/reload that cleared it, and a rewind snapshot keeps it, so the background fill never ran and the left-0 wait hung on lots no must-load reached (mh-generic-cloud 1206: Justice Department + Fishing Pond left 2 for 1200 s)"
       },
       {
         "cmd": "set_speed",
@@ -214899,6 +214987,17 @@
         "note": "EA NPC move-in pick: every vacant born lot pages in first (forced count > 0 only when the world has a furnished vacant home without a mailbox)"
       },
       {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "unhold"
+          ]
+        },
+        "mustMatch": "^cloudedborn: unhold left \\d+ was held$",
+        "note": "end the step-7 hold: this copy dropped the save/reload that cleared it, and a rewind snapshot keeps it, so the background fill never ran and the left-0 wait hung on lots no must-load reached (mh-generic-cloud 1206: Justice Department + Fishing Pond left 2 for 1200 s)"
+      },
+      {
         "cmd": "set_speed",
         "args": {
           "speed": "normal"
@@ -215177,6 +215276,17 @@
         "note": "EA NPC move-in pick: every vacant born lot pages in first (forced count > 0 only when the world has a furnished vacant home without a mailbox)"
       },
       {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "unhold"
+          ]
+        },
+        "mustMatch": "^cloudedborn: unhold left \\d+ was held$",
+        "note": "end the step-7 hold: this copy dropped the save/reload that cleared it, and a rewind snapshot keeps it, so the background fill never ran and the left-0 wait hung on lots no must-load reached (mh-generic-cloud 1206: Justice Department + Fishing Pond left 2 for 1200 s)"
+      },
+      {
         "cmd": "set_speed",
         "args": {
           "speed": "normal"
@@ -215453,6 +215563,17 @@
         },
         "mustMatch": "cloudedborn: npcpick lot ",
         "note": "EA NPC move-in pick: every vacant born lot pages in first (forced count > 0 only when the world has a furnished vacant home without a mailbox)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "unhold"
+          ]
+        },
+        "mustMatch": "^cloudedborn: unhold left \\d+ was held$",
+        "note": "end the step-7 hold: this copy dropped the save/reload that cleared it, and a rewind snapshot keeps it, so the background fill never ran and the left-0 wait hung on lots no must-load reached (mh-generic-cloud 1206: Justice Department + Fishing Pond left 2 for 1200 s)"
       },
       {
         "cmd": "set_speed",
