@@ -2204,6 +2204,17 @@ Root cause pass on the c13 `sv-smoke-c1205c` FAIL (§42, last bullet). Static an
 - **Next in game:** the same snapshot step again. A pass with `allocsFreedDuringCopy` 1 and the note naming the view confirms
   it; who unmaps a view in a frozen target stays open (I-686-1).
 
+## 49. Flaky toy selftest: concurrent tool instances counted as foreign section holders (2026-12-06, branch `bugfix/rewind-smoke-flake-1206`, not run in game)
+
+- **Cause (measured):** six `rewind-smoke.ts --self-check` in parallel failed about half the time on the `extshare` case
+  (`viewsForeign` 1 or `viewsSharedSelf` 2 on a lone toy; notes "held by rewind-spike.exe pid N x7" or "processes the tool
+  cannot open"). A section scan makes a duplicate of every section handle in the system; a second tool instance (parallel
+  selftests, another job's serve) read those as foreign holders, or as handles it cannot see.
+- **Fix:** the view classification takes the machine-wide mutex `Localewind-spike-section-scan` before the first handle
+  count and holds it until the function ends (60 s wait at most, then it goes on). 6 parallel runs: 6 of 6 pass (before: 3 of 6).
+- Other load-only cases seen at 6 parallel (freed-region reserve, `differs: ebx`, `gone != nullptr`) are timing cases of their own,
+  not touched here; they did not show in sequential runs.
+
 ## Spike on the toy process, first version (2026-11-15, history)
 
 The first version (commit 87baa5e7) suspended the threads, copied writable memory and the region map, and on rewind restored

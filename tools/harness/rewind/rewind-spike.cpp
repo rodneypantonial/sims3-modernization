@@ -829,9 +829,17 @@ static void matchViews(Sess& S, Snap& s, Result& r) {
   // a renderer bridge, whose other side is not rewound
   std::vector<SecHolder> holders;
   bool scanned = false;
-  struct Close { std::vector<SecHolder>& h; ~Close() { for (auto& x : h) CloseHandle(x.h); } } closeHolders{holders};
+  // Machine-wide: while one tool instance scans, it holds a duplicate of every section handle in the system. A second
+  // instance (parallel selftests, another game's serve) would count those as foreign holders of the target's own views
+  // (flake: viewsForeign 1 on a lone toy) and cannot see them all. One scan at a time; 60 s at most, then it goes on.
+  struct Close { std::vector<SecHolder>& h; HANDLE lock = nullptr; ~Close() { for (auto& x : h) CloseHandle(x.h); if (lock) { ReleaseMutex(lock); CloseHandle(lock); } } } closeHolders{holders};
   for (auto& v : s.views) {
     if (v.type != MEM_MAPPED || !writable(v.aprot) || v.sec < 0) continue;
+    // taken before the first handle count is read, so the counts below never include another instance's duplicates
+    if (!closeHolders.lock) {
+      closeHolders.lock = CreateMutexA(nullptr, FALSE, "Local\\rewind-spike-section-scan");
+      if (closeHolders.lock) WaitForSingleObject(closeHolders.lock, 60000);  // WAIT_ABANDONED: the owner died, still ours
+    }
     HRec& h = s.handles[v.sec];
     unsigned char nb[1024]{};
     UNICODE_STRING* u = (UNICODE_STRING*)nb;
