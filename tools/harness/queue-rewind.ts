@@ -37,6 +37,12 @@ export const REWIND_INI = { 'Rewind.Park': 1, 'Rewind.Offline': 1, 'Rewind.PoolP
 export const rewindRequireFail = (kind: 'snapshot' | 'rewind', row: { snapshot?: string; start?: string }): string =>
   kind === 'snapshot' ? (/^taken \(\d+ ms\)/.test(row.snapshot ?? '') ? '' : `rewindRequire snapshot: ${row.snapshot ?? 'no snapshot after this job'}`)
     : /^rewind \(\d+ ms\)$/.test(row.start ?? '') ? '' : `rewindRequire rewind: start ${row.start ?? '?'}`;
+// dry-run gate: a rewindRequire the planned groups can never meet (snapshot: the next job shares the group; rewind: the previous one does)
+// (clouded-fxjig-rerun1-1207: OL travel job with rewindRequire snapshot, no group, no snapshot ever tried, FAIL after 14 min)
+export const rewindRequireUnmet = <J>(jobs: J[], groups: Map<J, number>, j: J, kind: 'snapshot' | 'rewind'): boolean => {
+  const g = groups.get(j), n = jobs.indexOf(j);
+  return g === undefined || groups.get(jobs[kind === 'snapshot' ? n + 1 : n - 1]) !== g;
+};
 
 // '' when a job may start from a rewind (its run plays from the loaded world and ends in it), else why not
 // steps: the repro's steps of a save "menu" repro job (menu-prefix groups, docs/270 §42); without them a menu job has no save to share
@@ -308,6 +314,9 @@ async function selfCheck() {
   assert.equal(rewindRequireFail('rewind', { start: 'rewind (9247 ms)' }), '');
   assert.match(rewindRequireFail('rewind', { start: 'rewind refused -> fresh (thread 59696 (start msvcr80.dll+29e1) exited after the snapshot)' }), /exited after the snapshot/);
   assert.match(rewindRequireFail('rewind', { start: 'fresh' }), /start fresh/);
+  // mg above: sv1 sv2 sv3 group 1, bp1 bp2 group 2, dv1 and sv4 no group
+  assert.deepEqual(mjs.map(j => rewindRequireUnmet(mjs, mg, j, 'snapshot')), [false, false, true, false, true, true, true]);
+  assert.deepEqual(mjs.map(j => rewindRequireUnmet(mjs, mg, j, 'rewind')), [true, false, false, true, false, true, true]);
   // modes
   assert.equal(parseRewindMode(undefined), REWIND_DEFAULT);
   assert.throws(() => parseRewindMode('on'), /auto/);

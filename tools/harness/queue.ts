@@ -324,7 +324,7 @@ import { parseRule } from './frame-lead.ts';
 import { abFixesClash } from './native-switches.ts';
 import { checkLoop, ruleText, STOP_LINE, withRule, type Loop } from './repro-loop.ts';
 import { drift, driftLine, failMode, logCopy, parseReuse, readSwitches, REUSE_DEFAULTS, reproItems, restoreSwitches, reuseBlock, snapshot, stableKey, subTag, type Extra, type ReproItem, type ReuseOpts, type WorldSnap } from './session-reuse.ts';
-import { bridgeGivenUp, bySaveGain, COMBASE_KEPT, groupBySave, groupCut, prefixKey, parseRewindMode, rewindRequireFail, SETTLE_S, queueRewind, REWIND_INI, rewindBlock, rewindExeState, rewindGroups, rewindReady, rewindSession, rewindSummary, startLine, switchDiff } from './queue-rewind.ts';
+import { bridgeGivenUp, bySaveGain, COMBASE_KEPT, groupBySave, groupCut, prefixKey, parseRewindMode, rewindRequireFail, rewindRequireUnmet, SETTLE_S, queueRewind, REWIND_INI, rewindBlock, rewindExeState, rewindGroups, rewindReady, rewindSession, rewindSummary, startLine, switchDiff } from './queue-rewind.ts';
 import { recordRefusals, REFUSALS } from './rewind-refusals.ts';
 import { EXE as REWIND_EXE, pidOf, REWIND_ON } from './rewind-smoke.ts';
 const rewindExe = () => rewindExeState(REWIND_EXE);
@@ -3084,6 +3084,10 @@ const BY_SAVE = queueJson?.rewindGroupBySave === true, grouped = groupBySave(all
 const bySaveLine = bySaveGain(all, grouped, rwBarrier, rwKey, BY_SAVE);
 if (BY_SAVE) { all.splice(0, all.length, ...grouped); jobs = selectJobs(); }
 const rwGroups = rewindGroups(jobs, () => REWIND === 'auto', rwBlock, rwKey);
+for (const j of jobs) if (j.rewindRequire && rewindRequireUnmet(jobs, rwGroups, j, j.rewindRequire)) {
+  console.error(`${j.id}: rewindRequire ${j.rewindRequire} can never pass: no rewind group with the ${j.rewindRequire === 'snapshot' ? 'next' : 'previous'} job (rewind ${REWIND}${rwBlock(j) ? `, ${rwBlock(j)}` : ', start key differs'})`);
+  process.exit(2);
+}
 // menu-prefix groups: the step cut per group (repro.ts --steps 0:cut before the snapshot, cut: for each job's own steps)
 const rwCut = new Map<number, number>();
 for (const g of new Set(rwGroups.values())) {

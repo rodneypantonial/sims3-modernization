@@ -326,8 +326,9 @@ namespace Ts3Fixes
             // sec. 48 as the hooks (ClassifyHooks H7): EA's FillRoleGiverObjects skips role givers off community lots (OL FutureFoodSynthesizer at home)
             if (g is IRoleGiver && (g.LotCurrent == null || g.LotCurrent.IsCommunityLot)) { key = "role giver"; return key; }
             if (Array.IndexOf(kCldGameplay, g.GetType().Assembly.GetName().Name) < 0) { key = "unknown scope " + g.GetType().Name; return "class of unknown scope " + g.GetType().FullName; }
+            bool community = g.LotCurrent == null || g.LotCurrent.IsCommunityLot;
             for (Type t = g.GetType(); t != null && t != typeof(object); t = t.BaseType)
-                if (CloudedCore.PinClass(t.Name))
+                if (CloudedCore.PinClass(t.Name) && (community || !CloudedCore.RoleGiverClass(t.Name)))   // sec. 48 as ClassifyHooks H7: role-giver classes pin community lots only
                 {
                     if (CldLifted(t.Name)) return null;   // replayed at page-in; a pinned subclass name was met first in the walk
                     key = t.Name; return "world-start fixup class " + t.Name;
