@@ -2204,6 +2204,16 @@ Root cause pass on the c13 `sv-smoke-c1205c` FAIL (§42, last bullet). Static an
 - **Next in game:** the same snapshot step again. A pass with `allocsFreedDuringCopy` 1 and the note naming the view confirms
   it; who unmaps a view in a frozen target stays open (I-686-1).
 
+## 49. Flaky toy selftest: concurrent tool instances counted as foreign section holders (2026-12-06, branch `bugfix/rewind-smoke-flake-1206`, not run in game)
+
+- **Cause (measured):** six `rewind-smoke.ts --self-check` in parallel failed about half the time on the `extshare` case
+  (`viewsForeign` 1 or `viewsSharedSelf` 2 on a lone toy; notes "held by rewind-spike.exe pid N x7" or "processes the tool
+  cannot open"). A section scan makes a duplicate of every section handle in the system; a second tool instance (parallel
+  selftests, another job's serve) read those as foreign holders, or as handles it cannot see.
+- **Fix:** the view classification takes the machine-wide mutex `Localewind-spike-section-scan` before the first handle
+  count and holds it until the function ends (60 s wait at most, then it goes on). 6 parallel runs: 6 of 6 pass (before: 3 of 6).
+- **Other three cases (freed-region reserve, `differs: ebx`, `gone != nullptr`), re-checked 2026-12-06:** with the section-scan mutex in, 6 parallel `--self-check` passed 6 of 6 in each of 3 rounds (18 of 18), and `node tools/selftest-all.ts` gave 452 PASS, 0 FAIL, 0 TIMEOUT. They no longer show. Reading the cases: `gone != nullptr` needs the closed-file handle to be found by `sameFile` after the toy closes it, `differs: ebx` needs the toy rearm thread to be caught at the same spot, freed-region reserve needs the toy address space unchanged between snapshot and rewind; all three were measured only while another instance ran a full-system handle scan (the cause above), which stalls and perturbs them. No separate race was found (no shared name, pid or address in the toy), so no serial lane or disable was added. If one returns, run it 6 parallel with the failing case log kept and split it to a serial lane then.
+
 ## Spike on the toy process, first version (2026-11-15, history)
 
 The first version (commit 87baa5e7) suspended the threads, copied writable memory and the region map, and on rewind restored

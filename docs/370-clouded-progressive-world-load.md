@@ -5004,6 +5004,17 @@ Inputs: section 101 log (clouded-gif-bp-rerun1-1206, bp-publicroom). Static only
   hook, always patched) logs `clouded-ids: mark-destroy lot= id= class= n= by <callers>` for a mark id of its lot (first 8, then counted).
   No such line for the tree in the rerun = EA's native load (next: native trace of `ObjectService_CreateFromStream` 0x939B60 for the id).
 - Rerun: `tools/harness/queues/clouded-bp-rerun3-1206.json` (no recordGif).
+
+## 103. Integration d4: four lots pinned under RE (2026-12-07, merge round, build ts3fixes.clouded-integ-1205d4)
+Rodney 2026-12-07: the open Oasis Landing and Bridgeport lots run through the night pinned; RE on them runs separately. No lot pin existed in the
+game code or the queues (`pinReason` pins a job to a build, not a lot) [verified, grep], so one was added: tuning `kCloudedPinUnderRe`
+(default off, test only). `CldScriptFact` (shared by mark, census and re-cloud) answers must-load for an exact id from `CldPinned`:
+`0xF59000345CBEA780` (TreePlumbPurple twin, section 93/102), `0xF5900033449658C0` (TreeBamboo twin, section 93/102), `0x5DE500574031EB30` and
+`0x5DE50057603B9C90` (Oasis Landing, insect jig children over 3 cycles). A pinned lot loads vanilla, is never marked or re-clouded, so no round
+trip, sweep or page-in compare judges it; the log names it as `a role, situation or service refers to the lot`. Never a pattern; drop the
+ids from `sCldPinIds` (CloudedCensus.cs) when the RE fixes land. Queue `clouded-integ-1205d4` runs with the switch on in the package; the ids exist only in Bridgeport and Oasis Landing, so only the four
+Bridgeport jobs are touched (the Oasis Landing job and the Bridgeport round-trip job are not in d4).
+
 ## 104. Runtime effects, insect jigs and `<no_script>` rows after page-in: what EA makes, when, and the exact rule (2026-12-07, static RE, no game run)
 Inputs: Oasis Landing `clouded-integ-1205d3-ol-rerun2-1206` (spawner-ol-s5-s6, after 58e952486), lots 0x5DE500574031EB30 and
 0x5DE50057603B9C90; Bridgeport `clouded-bp-rerun4-1206` (bp-publicroom, after 585142931). Rows read with `clouded-objdiff.ts`; EA script
