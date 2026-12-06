@@ -2938,3 +2938,13 @@ Budget per usage window (PLAN.md "Action plan"): lanes G + M 30%, lane H 50%, of
 | 2026-12-05 | 15:11 | 5h -, 7d 66% | G | sv-player-baseline-smoke | |
 | 2026-12-05 | 15:28 | 5h -, 7d 67% | G | sv-player-baseline-smoke | |
 | 2026-12-05 | 19:17 | 5h -, 7d 74% | G | as-clouded-store-census | |
+| 2026-12-06 | 06:43 | 5h -, 7d 78% | G | sv-rewind-c1205c13-a | |
+| 2026-12-06 | 06:43 | 5h -, 7d 78% | G | sv-rewind-c1205c13-b | |
+| 2026-12-06 | 08:31 | 5h -, 7d 80% | G | sv-rewind-c1205c13-a | |
+| 2026-12-06 | 08:33 | 5h -, 7d 80% | G | sv-rewind-c1205c13-b | |
+| 2026-12-06 | 10:26 | 5h -, 7d 81% | G | sv-rewind-c1205c13-a | |
+| 2026-12-06 | 10:28 | 5h -, 7d 81% | G | sv-rewind-c1205c13-b | |
+| 2026-12-06 | 10:39 | 5h -, 7d 81% | G | sv-smoke-c1205c | |
+| 2026-12-06 | 11:17 | 5h -, 7d 81% | G | sv-smoke-rewind-c1205c13 | |
+| 2026-12-06 | 11:41 | 5h -, 7d 82% | G | sv-rewind-c1205c13-a | |
+| 2026-12-06 | 11:47 | 5h -, 7d 82% | G | sv-rewind-c1205c13-b | |
