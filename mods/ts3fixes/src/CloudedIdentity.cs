@@ -46,8 +46,8 @@ namespace Ts3Fixes
         }
 
         // docs/370 §102 diag: a world-file-id object (in its lot's mark) that goes through GameObject.Destroy names its lot, class and
-        // callers; first 8 logged, all counted. No line for a mark id gone after a reload = EA's native load dropped it (no script destroy).
-        static int sCiMarkGone;
+        // callers; non-plant ones logged (max 64, watch ids always), plant disposes counted, total in the check line's summary. No line for a mark id gone after a reload = EA's native load dropped it (no script destroy).
+        static int sCiMarkGone, sCiMarkPlants, sCiMarkLogged, sCiMarkSummed;
         static void CiMarkDestroy(GameObject o, ulong id)
         {
             if (id == 0 || sCiMark.Count == 0 || !CiOn()) return;
@@ -55,8 +55,17 @@ namespace Ts3Fixes
             {
                 Lot lot = o.LotCurrent; List<ulong> ids;
                 if (lot == null || !sCiMark.TryGetValue(lot.LotId, out ids) || !ids.Contains(id)) return;
-                if (++sCiMarkGone > 8) return;
-                CbDiag("clouded-ids: mark-destroy lot=0x" + lot.LotId.ToString("X16") + " id=0x" + id.ToString("X16") + " class=" + o.GetType().Name + " n=" + sCiMarkGone + " by " + Callers());
+                sCiMarkGone++;
+                string by = Callers();
+                // shortcut: hardcoded watch ids of the bp-publicroom repro (TreeBamboo, TreePlumbPurple), always logged; drop with the diag
+                bool watch = id == 0x2859003729D21E80UL || id == 0x285900372A34AA10UL;
+                if (!watch)
+                {
+                    if (by.Contains("Plant.Dispose")) { sCiMarkPlants++; return; }   // harvested-plant disposes are counted only
+                    if (sCiMarkLogged >= 64) return;
+                }
+                sCiMarkLogged++;
+                CbDiag("clouded-ids: mark-destroy lot=0x" + lot.LotId.ToString("X16") + " id=0x" + id.ToString("X16") + " class=" + o.GetType().Name + " n=" + sCiMarkGone + " by " + by);
             }
             catch (Exception) { }
         }
@@ -439,6 +448,7 @@ namespace Ts3Fixes
                 + " pageins " + sCiChecks + "/" + sCiEqual + "/" + sCiDiffer + " attached " + sCiAttached + " dangling " + sCiDangling + " refused " + sCiRefused
                 + " out " + sCiOut.Count + " urns " + sCiUrnOut + "/" + sCiUrnIn + "/" + sCiUrnDangling + " held " + sCiHeld.Count + " ghosts " + sCiGhostDesim + "/" + sCiGhostGaveUp + " reserve " + (sCiResLive == 1 ? sCiResAdded + "/" + sCiResFull : "off") + " remaps " + sCiRemaps + " static-pinned " + sCiStaticPinned.Count + (refs ? " career-unresolved " + careerBad + " vehicle-unresolved " + vehBad + " vehicle-new " + Math.Max(0, vehBad - Math.Max(0, sCiVehBase)) : "");
             DiagLine(r);
+            if (sCiMarkGone != sCiMarkSummed) { sCiMarkSummed = sCiMarkGone; CbDiag("clouded-ids: mark-destroy total " + sCiMarkGone + " plants " + sCiMarkPlants + " logged " + sCiMarkLogged); }
             return r;
         }
 
