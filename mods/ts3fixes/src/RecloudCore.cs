@@ -170,6 +170,23 @@ namespace Ts3Fixes
             return r;
         }
 
+        // docs/370 §88: the reload-in census of a §86 row. A native-only object that sat beside the layer at the reload's page-in
+        // (hidden, §22) and whose id neither the page nor the save held arrived with the load (EA's, §33: the page-in check already
+        // leaves hidden objects out): left out like a kept spawn, at most hidden of them. A page or saved id and every script object
+        // always count, so a lost page object, a script twin or a native-only object past the hidden count still differs (c13 0x6C11001AFEEEF710: hidden=2, saved 1 beside, reload-in 155/154 extra <no script>).
+        public static List<string> ReloadNow(List<string> now, List<string> saved, int hidden)
+        {
+            Dictionary<string, bool> had = new Dictionary<string, bool>();
+            foreach (string s in saved) had[IdOf(s)] = true;
+            List<string> r = new List<string>();
+            foreach (string s in now)
+            {
+                if (hidden > 0 && ClassOf(s) == "<no script>" && !had.ContainsKey(IdOf(s))) { hidden--; continue; }
+                r.Add(s);
+            }
+            return r;
+        }
+
         // which lot the harness op "recloud" without an id takes: changed lots first (an NPC or the harness changed them since the
         // born page-in), then lots with a born baseline (their same=1 path), then the rest; lower = earlier
         public static int PickRank(bool changed, bool hasBaseline) { return changed ? 0 : hasBaseline ? 1 : 2; }

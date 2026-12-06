@@ -4745,3 +4745,22 @@ Fix: `CbLotState` keeps the ids of Sim-held objects and of the census objects; t
 objects whose id the other side holds as Sim content (`CloudedCore.CensusWithout`). A bag destroyed by the reload still
 differs (its id is in no Sim's hand). `cloudedborn: roundtrip simheld lot=... placed at the save N at the reload N` when the rule
 decides, and the roundtrip-diff line now says `simheld <reload>/<save>`, so a rerun shows whether the hand hypothesis held.
+
+## 88. Reload-in census: a load-time native-only object beside the page (2026-12-06, triage, build ts3fixes.clouded-integ-1205c13)
+
+Evidence: `probe-out/queue/clouded-integ-1205c13-2026-12-06-sv-smoke-c1205c-0035-ts3native.log`, step 45/46. The §86 lot
+`0x6C11001AFEEEF710` (WeatherStone spawned on the paged lot, save page-in refused): `recloud save paged .. page=153 beside=2
+saved=154` (stone + 1 native-only), then after the reload `kept lot=.. spawns=1 hidden=2 classes WeatherStone` and
+`recloud reload-in .. census=differs objects=155/154 kept-out=1 missing [] extra [<no script>]`.
+
+1. **Cause** [verified by log arithmetic; identity of the object inferred]. Before the page-in the lot held 7 objects: Mailbox and
+   TrashcanOutside (ensure, destroyed), the stone, Poolx2 (arch, dropped as twins after) and 2 native-only. The save held 1
+   native-only beside the page, so the second one arrived with the load (`clouded-create .. class=native-only .. phase=load`).
+   The c1205c-1850/1933 and c11 runs read `hidden=1` and `reload-in .. equal 154/154`: it comes and goes, as §33's transient
+   native-only object next to a stone (EA's live-mode stone spawn, `sInstance` not set on load). `CbState` (page-in check and
+   round trip) already leaves hidden objects out (§22/§33 `HiddenNow`); `RcReloadSame` (§82/§86) counted every vector entry.
+2. **Fix**: `RecloudCore.ReloadNow(now, saved, hidden)`: `RcReloadSame` leaves out native-only objects whose id neither the page
+   nor the save held, at most the page-in's hidden count; the line gains `beside-out=N`. Page and saved ids and every script object
+   always count, so a lost page object, a script twin or extra native-only objects past the hidden count still differ.
+3. **Tests**: recloud selftest +5 `ReloadNow` cases (c13 numbers), 2 mutations (saved ids left out, script objects left out) and a
+   wiring pin; each fails on the pre-fix rule. Unproven: what the native-only object is (product key not logged for hidden objects).

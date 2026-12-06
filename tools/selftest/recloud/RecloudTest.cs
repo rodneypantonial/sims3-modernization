@@ -205,6 +205,13 @@ static class RecloudTest
         Chk(ps.Count == 3 && ps.Contains(bes[1]) && !ps.Contains(bes[0]) && ps.Contains(pg[0]) && ps.Contains(pg[1]), "paged save census: page + native-only beside, a listed spawn left out");
         Chk(RecloudCore.SameLines(RecloudCore.Classes(ps), new List<string> { "<no script>", "<no script>", "S.Fridge" }), "paged save census: classes of page + beside native-only");
         Chk(RecloudCore.PagedSaveCensus(pg, new List<string>(), new List<ulong>()).Count == 2, "paged save census: nothing beside = the page");
+        // §88 reload-in: c13 numbers (page native-only 0x11 + saved beside 0xA1 + one load-time native-only 0xB0, hidden=2)
+        List<string> rn = new List<string> { pg[0], pg[1], bes[1], RecloudCore.CensusLine(0xB0, null) };
+        Chk(RecloudCore.SameLines(RecloudCore.Classes(RecloudCore.ReloadNow(rn, ps, 2)), RecloudCore.Classes(ps)), "reload-in: a load-time native-only object beside the page is left out");
+        Chk(RecloudCore.ReloadNow(rn, ps, 0).Count == 4, "reload-in: no hidden at the page-in leaves nothing out");
+        Chk(RecloudCore.ReloadNow(new List<string> { pg[0], pg[1], bes[1], RecloudCore.CensusLine(0xB0, null), RecloudCore.CensusLine(0xB1, null) }, ps, 1).Count == 4, "reload-in: at most hidden left out");
+        Chk(RecloudCore.ReloadNow(new List<string> { pg[0], pg[1], bes[1], RecloudCore.CensusLine(0xB0, "S.Fridge") }, ps, 2).Count == 4, "reload-in: a new script object always counts");
+        Chk(RecloudCore.ReloadNow(new List<string> { pg[0], pg[1], bes[1] }, ps, 2).Count == 3, "reload-in: saved ids are never left out");
         // §83 duplicate guard
         List<string> gOut = new List<string> { RecloudCore.CensusLine(1, "S.Shelf"), RecloudCore.CensusLine(2, "S.Sofa") };
         List<string> gNow = new List<string> { RecloudCore.CensusLine(1, "S.Shelf"), RecloudCore.CensusLine(2, "S.Sofa"), RecloudCore.CensusLine(0x30, "S.Book") };

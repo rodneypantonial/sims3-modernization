@@ -1539,11 +1539,14 @@ namespace Ts3Fixes
                 object t = p == null ? null : p.Target;
                 now.Add(RecloudCore.CensusLine(o, t == null ? null : t.GetType().FullName));
             }
+            int hidden, listed = now.Count;
+            sCbHidden.TryGetValue(id, out hidden);   // §88: load-time native-only objects beside the page, not page or save content
+            now = RecloudCore.ReloadNow(now, saved, hidden);
             List<string> a = RecloudCore.Classes(saved), b = RecloudCore.Classes(now);
             bool eq = RecloudCore.SameLines(a, b);
             // "cloudedborn:" prefix key: c1205c7 lost this line in ts3native's shared overflow bucket (kUdKeyMax 64, docs/370 §83/§85)
-            CbDiag("cloudedborn: recloud reload-in lot=0x" + id.ToString("X16") + " census=" + (eq ? "equal" : "differs") + " objects=" + now.Count + "/" + saved.Count + " kept-out=" + (ids.Count - now.Count)
-                + (eq ? "" : " missing [" + string.Join(", ", RecloudCore.Missing(a, b).ToArray()) + "] extra [" + string.Join(", ", RecloudCore.Missing(b, a).ToArray()) + "]"));
+            CbDiag("cloudedborn: recloud reload-in lot=0x" + id.ToString("X16") + " census=" + (eq ? "equal" : "differs") + " objects=" + now.Count + "/" + saved.Count + " kept-out=" + (ids.Count - listed)
+                + " beside-out=" + (listed - now.Count) + (eq ? "" : " missing [" + string.Join(", ", RecloudCore.Missing(a, b).ToArray()) + "] extra [" + string.Join(", ", RecloudCore.Missing(b, a).ToArray()) + "]"));
             return eq;
         }
 
