@@ -205029,10 +205029,10 @@
   },
   {
     "id": "clouded-holders-bp",
-    "bug": "docs/370 §63 holder round 2: piano (community) + weather stone on Bridgeport",
+    "bug": "docs/370 §63 holder round 2: weather stone (piano: clouded-holdersr2-1205) on Bridgeport",
     "fix": "ts3native clouded.cpp [Clouded] Born + ts3fixes CloudedBorn.cs cloudedborn",
     "save": "menu",
-    "note": "clouded-born-bp plus per-holder steps after the save-load page-in. c1205c10 (bp-publicroom-lastlots): the post-Play hard 'status left [1-9]' was unreachable (play flow pages every NPC home, must-loads the 7 community lots: left 0 at Play); the Play-to-save steps are now clouded-born-bp's (soft status, re-cloud two vacant lots so the save holds born rows, gate before the save).",
+    "note": "clouded-born-bp plus per-holder steps after the save-load page-in. c1205c10 (bp-publicroom-lastlots): the post-Play hard 'status left [1-9]' was unreachable (play flow pages every NPC home, must-loads the 7 community lots: left 0 at Play); the Play-to-save steps are now clouded-born-bp's (soft status, re-cloud two vacant lots so the save holds born rows, gate before the save). c1205c13 (docs/370 §94): piano + use-check steps dropped here: Bridgeport has no community lot with a Piano among its marked lots (the 10 GrandPiano lots are residential), so CloudedHolderCheck piano read 'no born community piano' and use-check read the Sim's own social: a test miss, not a holder fault.",
     "expect": "status left 0 marks>=1 after game 1; left>0 after game 2; native lines born list lots=N, pagein-native census=ok, manifest-written, manifest-read; left 0 at the end",
     "steps": [
       {
@@ -205256,10 +205256,10 @@
         "args": {
           "path": "Ts3Fixes.Fixes.CloudedBornCheck",
           "args": [
-            "recloud:0x6C1100337D1DB570"
+            "recloud:0x6C1100337D1DB570,*"
           ]
         },
-        "mustMatch": "^recloud: begun recloud:0x6C1100337D1DB570$",
+        "mustMatch": "^recloud: begun recloud:0x6C1100337D1DB570,\\*$",
         "until": {
           "cmd": "reflect_call",
           "args": {
@@ -205319,10 +205319,10 @@
         "args": {
           "path": "Ts3Fixes.Fixes.CloudedBornCheck",
           "args": [
-            "recloud:0x6C1100337D1DB570"
+            "recloud:0x6C1100337D1DB570,*"
           ]
         },
-        "mustMatch": "^recloud: begun recloud:0x6C1100337D1DB570$",
+        "mustMatch": "^recloud: begun recloud:0x6C1100337D1DB570,\\*$",
         "until": {
           "cmd": "reflect_call",
           "args": {
@@ -205533,34 +205533,6 @@
         "args": {
           "path": "Ts3Fixes.Fixes.CloudedHolderCheck",
           "args": [
-            "piano"
-          ]
-        },
-        "note": "page in one born community lot with a Piano, push Play for the active Sim"
-      },
-      {
-        "cmd": "set_speed",
-        "args": {
-          "speed": "normal"
-        },
-        "waitS": 30,
-        "note": "let the pushed interaction start"
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.CloudedHolderCheck",
-          "args": [
-            "use-check"
-          ]
-        },
-        "note": "the Sim plays the paged-in piano"
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.CloudedHolderCheck",
-          "args": [
             "stone"
           ]
         },
@@ -205574,6 +205546,15 @@
         ],
         "noMatch": [
           "cloudedborn: spawn none placed (born 3) skips 0908001F397A8970 has spawn"
+        ]
+      },
+      "^recloud: begun recloud:0x6C1100337D1DB570,\\*$": {
+        "match": [
+          "recloud: begun recloud:0x6C1100337D1DB570,*"
+        ],
+        "noMatch": [
+          "recloud: begun recloud:0x6C1100337D1DB570",
+          "recloud: REFUSED busy with recloud"
         ]
       }
     }

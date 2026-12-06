@@ -465,7 +465,7 @@ namespace Ts3Fixes
             return CloudedCore.HeldKind(g.InInventory, inv != null && inv.Owner is Sim, carried);
         }
 
-        class CbLotState { public int Count, Rand, Sims, Native, Held, SimHeld;public uint Census, Worth, HeldCensus; public List<string> Inv = new List<string>(); public List<ulong> Ids = new List<ulong>(); public List<string> Classes = new List<string>(), Lv = new List<string>(); public List<string> Rt; public List<ulong> RtIds = new List<ulong>(), SimIds = new List<ulong>(); public List<ObjectGuid> Kept; }
+        class CbLotState { public int Count, Rand, Sims, Native, Held, SimHeld, Outside; public List<string> Odd = new List<string>();public uint Census, Worth, HeldCensus; public List<string> Inv = new List<string>(); public List<ulong> Ids = new List<ulong>(); public List<string> Classes = new List<string>(), Lv = new List<string>(); public List<string> Rt; public List<ulong> RtIds = new List<ulong>(), SimIds = new List<ulong>(); public List<ObjectGuid> Kept; }
         static CbLotState CbState(Lot lot, ulong id) { return CbState(lot, id, null); }
         // carried: kept spawn ids of the save snap (§91): the same objects after the reload stay out, as they were at the save
         static CbLotState CbState(Lot lot, ulong id, List<ObjectGuid> carried)
@@ -501,6 +501,9 @@ namespace Ts3Fixes
                         // the lot query's world-lot pass but never counted, so subtracting it made save 278-48 vs reload 278-0 (c1205c7)
                         if (held == CloudedCore.kHeldLot) { if (CloudedCore.HeldInVector(World.GetManagerIdForObject(g.ObjectId), World.GlobalObjectManagerId.Value)) s.Held++; continue; }
                         rt.Add(g.GetType().FullName); s.RtIds.Add(g.ObjectId.Value);
+                        // §94: listed by the lot query's world-lot pass (global manager, §85) but not in the native count; EA's load puts
+                        // it in the lot's vector, so the reload's native count holds it. The round trip counts it at both ends.
+                        if (!CloudedCore.HeldInVector(World.GetManagerIdForObject(g.ObjectId), World.GlobalObjectManagerId.Value)) { s.Outside++; s.Odd.Add(g.GetType().Name + "@global"); }
                         Inventory inv = g.Inventory;
                         if (inv != null)
                             foreach (InventoryStack st in inv.InventoryItems.Values)
@@ -526,6 +529,15 @@ namespace Ts3Fixes
             // lot.GetObjects walks the same lot vector (docs/121), so a Sim script sees there is one native entry
             int native = CloudedCore.NativeLessSims(CloudedNative.LotCount(Lo(id), Hi(id)), sims);
             s.Sims = sims; s.Native = native;
+            // §94 diag: the native vector's entries with no script object (in the count, never in the class census), by product key
+            int vn = CloudedNative.LotCount(Lo(id), Hi(id));
+            for (int i = 0; i < vn && s.Odd.Count < 16; i++)
+            {
+                ObjectGuid o = new ObjectGuid(CloudedNative.LotObject(Lo(id), Hi(id), i));
+                if (Simulator.GetProxy(o) != null) continue;
+                string key; try { key = World.ObjectGetProductKey(o).ToString(); } catch (Exception x) { key = x.GetType().Name; }
+                s.Odd.Add("<no script> " + key);
+            }
             // hidden as the lot holds them now, never more (§33)
             s.Count = CloudedCore.CountNow(native, s.Rand, kept, keptOff, hidden, visible);
             s.Worth = (uint)((int)CbWorth(id) - randValue - keptValue);
@@ -834,6 +846,23 @@ namespace Ts3Fixes
                 if (o != null && !other.ContainsKey(o.ObjectId)) into[o.ObjectId] = true;
         }
 
+        // docs/370 §93: EA's StartupComplete destroys every world-builder data object; one that settled on a paged-in lot after its
+        // replay (bp c1205c13: 11 lots wbd-pending left=1, objects = mark + 1) was saved, and the reload's StartupComplete found it
+        // (HasData) and destroyed it: 11 of 14 round-trip diffs. Destroyed only when it is exactly the lot's surplus over its mark,
+        // never on a household lot. Returns how many went.
+        static int CbWbdLateKill(Lot lot, CbCheck k)
+        {
+            if (lot.Household != null) return 0;
+            List<Sims3.Gameplay.WorldBuilderUtil.WorldBuilderData.WorldBuilderDataObject> w = new List<Sims3.Gameplay.WorldBuilderUtil.WorldBuilderData.WorldBuilderDataObject>();
+            foreach (Sims3.Gameplay.WorldBuilderUtil.WorldBuilderData.WorldBuilderDataObject o in lot.GetObjects<Sims3.Gameplay.WorldBuilderUtil.WorldBuilderData.WorldBuilderDataObject>())
+                if (o != null && !o.HasBeenDestroyed) w.Add(o);
+            if (w.Count == 0 || CbState(lot, k.Id).Count - w.Count != (int)k.N) return 0;
+            int n = 0;
+            foreach (Sims3.Gameplay.WorldBuilderUtil.WorldBuilderData.WorldBuilderDataObject o in w) try { o.Destroy(); n++; } catch (Exception) { }
+            CbDiag("cloudedborn: wbd-late lot=0x" + k.Id.ToString("X16") + " destroyed=" + n + " passes=" + k.Passes);
+            return n;
+        }
+
         // every data object first seen between a page-in and its replay, destroyed (caller: no check waits for its replay)
         static int CbWbdSweep()
         {
@@ -924,6 +953,10 @@ namespace Ts3Fixes
                 // §31: the layer's copies of the pre-existing architecture objects go first, so the replay sees the lot as vanilla has it
                 if (lot != null && !k.Replayed) { k.Replayed = true; k.Dropped = CbDropArchTwins(lot, k.Id); if (!k.PreStart) { k.ReplayFail = CbWorldStartReplay(lot, k.Flags); CwtReplay(lot); } continue; }   // §92: EA's own world start ran on a pre-start lot
                 if (lot != null) k.WbdLeft = lot.GetObjects<Sims3.Gameplay.WorldBuilderUtil.WorldBuilderData.WorldBuilderDataObject>().Length + CbStillOnLot(lot, k.Dropped);
+
+                // docs/370 §93: a data object that settled on the lot after its replay never leaves; at the ceiling it goes (once:
+                // a destroyed one is not counted again), then the check waits one more cap for it to leave the lot
+                if (lot != null && k.WbdLeft > 0 && k.Passes >= CloudedCore.kWbdMaxPasses && CbWbdLateKill(lot, k) > 0) { k.Passes = CloudedCore.kWbdMaxPasses - CloudedCore.kCheckMaxPasses; continue; }
                 if (lot != null && !CloudedCore.CheckAfterReplay(k.Passes, k.WbdLeft)) continue;
                 sCbChecks.RemoveAt(i);
                 CbFinish(k, lot);
@@ -1500,6 +1533,21 @@ namespace Ts3Fixes
 
         // save round trip gate: every lot of the world file's skip list (vanilla first-visit count + class census) that is not born
         // now holds exactly its vanilla content; differing lots are named. Worth is not compared (bills and depreciation move it).
+        static string CbRtIds(ulong lot, CbLotState a, CbLotState b)
+        {
+            List<ulong> mark; sCiMark.TryGetValue(lot, out mark);
+            Dictionary<string, int> more = new Dictionary<string, int>();   // class -> save count minus reload count
+            foreach (string c in a.Classes) { int n; more.TryGetValue(c, out n); more[c] = n + 1; }
+            foreach (string c in b.Classes) { int n; more.TryGetValue(c, out n); more[c] = n - 1; }
+            string r = "";
+            for (int i = 0; i < a.Classes.Count && i < a.Ids.Count && r.Length < 400; i++)
+            {
+                if (more[a.Classes[i]] <= 0) continue;
+                r += a.Classes[i].Substring(a.Classes[i].LastIndexOf('.') + 1) + ":" + a.Ids[i].ToString("X16") + (mark != null && mark.Contains(a.Ids[i]) ? " m" : "") + (b.Ids.Contains(a.Ids[i]) ? " r" : "") + ";";
+            }
+            return r;
+        }
+
         static string CbRoundTrip()
         {
             int listed = 0, equal = 0, pending = 0, ruled = 0, viaSave = 0, viaIn = 0;
@@ -1521,7 +1569,8 @@ namespace Ts3Fixes
                     // §87: an object (same id) placed at one end and Sim-held at the other is Sim content on both (c1205c11 TrashPile)
                     int ma, mb;
                     uint ca = CloudedCore.CensusWithout(a.Rt, a.RtIds, b.SimIds, out ma), cb = CloudedCore.CensusWithout(b.Rt, b.RtIds, a.SimIds, out mb);
-                    if (CloudedCore.RoundTripSame(a.Count, a.Held, ca, a.Inv, b.Count, b.Held, cb, b.Inv))
+                    // §94: an object listed from the global manager at one end counts there too (same object set at both ends)
+                    if (CloudedCore.RoundTripSame(a.Count + a.Outside, a.Held, ca, a.Inv, b.Count + b.Outside, b.Held, cb, b.Inv))
                     {
                         equal++;
                         if (ma + mb > 0) CbDiag("cloudedborn: roundtrip simheld lot=0x" + lot.LotId.ToString("X16") + " placed at the save " + ma + " at the reload " + mb);
@@ -1529,7 +1578,10 @@ namespace Ts3Fixes
                     }
                     diff.Add("0x" + lot.LotId.ToString("X16") + " save objects " + (b.Count - b.Held) + "/" + (a.Count - a.Held) + " census " + b.HeldCensus.ToString("x8") + "/" + a.HeldCensus.ToString("x8") + " inv " + b.Inv.Count + "/" + a.Inv.Count);
                     string sd = CloudedCore.ClassDiff(a.Classes, b.Classes), sl = CloudedCore.LevelDiff(a.Lv, b.Lv), si = CloudedCore.ClassDiff(a.Inv, b.Inv);
-                    CbDiag("cloudedborn: roundtrip-diff lot=0x" + lot.LotId.ToString("X16") + " via=save objects " + b.Count + "/" + a.Count + " held " + b.Held + "/" + a.Held + " native " + b.Native + "/" + a.Native + " sims " + b.Sims + "/" + a.Sims + " simheld " + b.SimHeld + "/" + a.SimHeld + " diff " + (sd.Length > 0 ? sd : "none") + " leveldiff " + (sl.Length > 0 ? sl : "none") + " invdiff " + (si.Length > 0 ? si : "none"));
+                    CbDiag("cloudedborn: roundtrip-diff lot=0x" + lot.LotId.ToString("X16") + " via=save objects " + b.Count + "/" + a.Count + " held " + b.Held + "/" + a.Held + " native " + b.Native + "/" + a.Native + " sims " + b.Sims + "/" + a.Sims + " simheld " + b.SimHeld + "/" + a.SimHeld + " diff " + (sd.Length > 0 ? sd : "none") + " leveldiff " + (sl.Length > 0 ? sl : "none") + " invdiff " + (si.Length > 0 ? si : "none")
+                        + " outside " + b.Outside + "/" + a.Outside + " odd [" + string.Join(",", b.Odd.ToArray()) + "]/[" + string.Join(",", a.Odd.ToArray()) + "]");
+                    // §94 diag: each save-side id of a class the reload lacks, m = in the world-file mark, r = alive after the reload
+                    if (sd.Length > 0) CbDiag("cloudedborn: roundtrip-ids lot=0x" + lot.LotId.ToString("X16") + " " + CbRtIds(lot.LotId, a, b));
                     continue;
                 }
                 if (via == CloudedCore.kRtPageIn)

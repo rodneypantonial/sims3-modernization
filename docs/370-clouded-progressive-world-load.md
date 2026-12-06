@@ -4818,6 +4818,29 @@ Fix (cloudedborn): checks and their per-lot lists are cleared at world quit, not
 pre-start. They keep the arch-twin drop but skip our world-start replay and arrival pass, because EA's own world start still runs on those lots.
 `sCbPageIn` is cleared at each world load, so a check from an earlier visit to the same world is never read. Household: unchanged (which lots page in and when is the same).
 
+## 93. Data object settled after the replay, saved, gone after the reload (2026-12-06, triage, build ts3fixes.clouded-bprt-1206)
+
+Job `bp-publicroom-lastlots-1205-c1205c` (clouded-integ-1205c13, Bridgeport): `roundtrip listed 49 equal 35 differs 14`. By class [verified, ts3native.log]:
+- 11 lots `diff missing WorldBuilderData+WorldBuilderDataObject` at the reload (10 alone, `0xF5900033449658C0` with a `TreeBamboo`). The same 11 lots read
+  `wbd-pending ... left=1 passes=600 objects=N+1/N` at their play-flow page-in check: one data object settled on the lot after its replay, with no
+  `replaced=`/`wbd-adopted=` line, so neither the replay's destroy nor the sweep (`wbd-sweep destroyed=10 kept-foreign=11`) took it. The save wrote it;
+  the reload's `StartupComplete` saw `HasData` and destroyed it (and re-ran `LoadWorldBuilderData` on the world's objects, which vanilla never does after
+  a reload). Vanilla has no data object after world start.
+- 2 lots `diff missing TreePlumbPurple` / `TreeBamboo` (save one more mimic tree than the reload, the reload equals the mark) [cause not found; inferred
+  a page-in twin of a world-file mimic tree, open].
+- 2 lots `diff none`, reload one object more (`0xF590003344965820` resident-vehicle lot, `0xF590003344965840`) [inferred: an object outside the class
+  census, e.g. a resident car made at load; open].
+
+Fix (cloudedborn): at the check ceiling, a lot still holding data objects that are exactly its surplus over the mark (and no household) gets them destroyed
+once (`cloudedborn: wbd-late lot=... destroyed=N passes=600`); the check then waits one more cap for them to leave. Repro: `clouded-holders-bp` steps 13/16
+re-cloud `0x6C1100337D1DB570,*` (the fixed lot was refused `near a household Sim`, so step 14 `recloud: in asked 0` was a test miss).
+
+Follow-up (2026-12-06, build ts3fixes.clouded-bprt2-1206, handoff `docs/handoff/bp-roundtrip2-1206.md`) [diag + exact count, causes still open]:
+- Tree lots (`0xF59000345CBEA780` `TreePlumbPurple`, `0xF5900033449658C0` `TreeBamboo`): the page-in check read `objects=83 vanilla=83 census=ok`, so the extra tree appeared after the check and before the save; no log line names its creator. New diag `cloudedborn: roundtrip-ids lot=...` lists the save-side ids of each class the reload lacks, flagged `m` (in the mark) or `r` (alive after the reload): it tells a world-file id from a new one (page-in twin vs EA spawn).
+- The roundtrip-diff line now names the extra object's class or product key, and gains `outside N/N odd [..]/[..]`.
+- Counting rule (pattern of section 85): objects listed from the global manager that EA's load moves into the lot vector are counted as `Outside`, and the round trip compares `Count + Outside` at both ends. That makes the two `diff none` lots (`0xF590003344965840`, `0xF590003344965820`) exact if candidate (b) is the cause; a native vector entry with no proxy is listed as `Odd` by product key (candidate a, no-script native-only entry), and a real extra still differs.
+- Repro `clouded-holders-bp`: piano, set_speed and use-check steps removed. Test miss [verified]: after the reload only the re-clouded residential lot is born, and no Bridgeport lot with a Piano is a community lot, so `holder piano FAIL no born community piano` and use-check read the Sim's own `SocialInteractionA`. Piano is covered by `clouded-holdersr2-1205`.
+
 ## 94. Slotted VFX effects remade by EA at the page-in read as grown (2026-12-06, triage, build ts3fixes.recloud-vfx-1206)
 
 ol-timeportal-lastlots-1205-c1205c (c1205c13): `recloud: FAIL page-in created objects lot=0x37020057BB38CB80 grew +7 <no script>x7`,
