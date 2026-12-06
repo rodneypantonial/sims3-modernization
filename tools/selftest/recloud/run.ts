@@ -59,6 +59,8 @@ const MUTATIONS: [string, string, string][] = [
   ['§11.10 init-pending object paged as native-only', 'return preInit ? kPxInitPending : kPxNativeOnly;', 'return kPxNativeOnly;'],
   ['§11.10 proxyless object refused (pre-fix)', 'return preInit ? kPxInitPending : kPxNativeOnly;', 'return kPxInitPending;'],
   ['§11.10 a proxy object treated as native-only', 'if (proxy) return kPxScript;', ''],
+  ['§88 reload-in leaves out saved ids too', '&& !had.ContainsKey(IdOf(s))) { hidden--; continue; }', ') { hidden--; continue; }'],
+  ['§88 reload-in leaves out script objects too', 'if (hidden > 0 && ClassOf(s) == "<no script>" && ', 'if (hidden > 0 && '],
   ['§11.10 candidate list advances on a retry in flight', 'if (answer == null || answer.Contains(" in flight")) return false;', 'if (answer == null) return false;'],
   ['§11.10 candidate list stops at a non-household refusal (pre-fix)', 'return answer.StartsWith("recloud: recloud refused") || answer.StartsWith("recloud: REFUSED lot ");', 'return false;'],
 ];
@@ -104,6 +106,8 @@ const WIRING: [string, (b: string, r: string) => boolean, (b: string, r: string)
     (b, r) => [b, r.replace('if (RecloudCore.ProxyKind(false, Simulator.GetProxyPreInit(new ObjectGuid(id)) != null) == RecloudCore.kPxInitPending) return at + "script init pending";', 'return at + "no script proxy (unknown scope)";')]],
   ['§11.10 native-only objects dropped by id after the managed destroys', (_b, r) => /List<ulong> nativeOnly = RcNativeOnly\(id, vector\);[^]*?g\.Destroy\(\); destroyed\+\+;[^]*?foreach \(ulong o in nativeOnly\)[^]*?World\.RemoveObjectFromObjectManager\(new ObjectGuid\(o\)\); Simulator\.DestroyObject\(new ObjectGuid\(o\)\);[^]*?int left = CloudedNative\.LotCount/.test(r),
     (b, r) => [b, r.replace('World.RemoveObjectFromObjectManager(new ObjectGuid(o)); Simulator.DestroyObject(new ObjectGuid(o)); ', '')]],
+  ['§88 reload-in census drops load-time native-only objects (RecloudCore.ReloadNow)', (_b, r) => r.includes('now = RecloudCore.ReloadNow(now, saved, hidden);'),
+    (b, r) => [b, r.replace('now = RecloudCore.ReloadNow(now, saved, hidden);', '')]],
 ];
 let wbad = 0;
 for (const [name, ok, mutate] of WIRING) {
