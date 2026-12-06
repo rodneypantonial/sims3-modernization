@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Reflection;
 using Sims3.Gameplay.Abstracts;
+using Sims3.Gameplay.Actors;
 using Sims3.Gameplay.CAS;
 using Sims3.Gameplay.Core;
 using Sims3.Gameplay.Interfaces;
@@ -48,7 +49,80 @@ namespace Ts3Fixes
             World.OnWorldQuitEventHandler += CwtWorldQuit;
         }
 
-        static void CwtWorldQuit(object sender, EventArgs e) { sCwtPass = -1; sCwtBornAtPass.Clear(); sCwtReplayed = 0; sCwtPick.Clear(); sCwtCeDirty = null; sCwtServed = 0; sCwtStateChanged = false; SwWorldQuit(); }
+        static void CwtWorldQuit(object sender, EventArgs e) { sCwtPass = -1; sCwtBornAtPass.Clear(); sCwtReplayed = 0; sCwtPick.Clear(); sCwtCeDirty = null; sCwtServed = 0; sCwtStateChanged = false; sCwtPassDeltas.Clear(); SwWorldQuit(); }
+
+        // docs/370 §99: a lot paged in before a dirty arrival pass (NPC-home proxy lots page in at the load, c1205d3 OL
+        // 0x5DE500574031EB30) still waits for its page-in check when EA's pass clears + repopulates its cause-effect spawners live
+        // (vanilla does the same on that lot). The check judges the world-file content: the objects EA's pass made or removed on
+        // that lot, by id, are taken back out of / put back into the check's state (CbFinish only; the round trip and saves see
+        // the lot as it is).
+        class CwtObj { public string Cls, Lv; public int Value; }
+        class CwtDelta { public List<ulong> New = new List<ulong>(); public List<CwtObj> Gone = new List<CwtObj>(); }
+        static readonly Dictionary<ulong, CwtDelta> sCwtPassDeltas = new Dictionary<ulong, CwtDelta>();
+
+        static Dictionary<ulong, CwtObj> CwtLotObjs(Lot lot, ulong id)
+        {
+            Dictionary<ulong, CwtObj> d = new Dictionary<ulong, CwtObj>();
+            List<ObjectGuid> keep; sCbKept.TryGetValue(id, out keep);
+            foreach (GameObject g in lot.GetObjects<GameObject>())
+            {
+                // the objects CbState puts into the class census, nothing else
+                if (g == null || g is Sim || g is PlumbBob || (keep != null && keep.Contains(g.ObjectId)) || CbRandomObj(g) || CbHeldKind(g) == CloudedCore.kHeldSim) continue;
+                CwtObj o = new CwtObj(); o.Cls = g.GetType().FullName; o.Lv = o.Cls + "@L" + g.Level; o.Value = g.Value;
+                d[g.ObjectId.Value] = o;
+            }
+            return d;
+        }
+
+        // before EA's pass: the lots with a pending page-in check that hold a cause-effect spawner
+        static Dictionary<ulong, Dictionary<ulong, CwtObj>> CwtPassSnap()
+        {
+            Dictionary<ulong, Dictionary<ulong, CwtObj>> r = new Dictionary<ulong, Dictionary<ulong, CwtObj>>();
+            if (sCbChecks.Count == 0) return r;
+            Dictionary<ulong, bool> ce = new Dictionary<ulong, bool>();
+            foreach (ICauseEffectSpawner c in Queries.GetObjects<ICauseEffectSpawner>()) if (c != null && c.LotCurrent != null) ce[c.LotCurrent.LotId] = true;
+            foreach (CbCheck k in sCbChecks)
+            {
+                Lot lot = LotManager.GetLot(k.Id);
+                if (lot != null && ce.ContainsKey(k.Id) && !r.ContainsKey(k.Id)) r[k.Id] = CwtLotObjs(lot, k.Id);
+            }
+            return r;
+        }
+
+        static void CwtPassDelta(Dictionary<ulong, Dictionary<ulong, CwtObj>> before)
+        {
+            foreach (KeyValuePair<ulong, Dictionary<ulong, CwtObj>> p in before)
+            {
+                Lot lot = LotManager.GetLot(p.Key);
+                if (lot == null) continue;
+                Dictionary<ulong, CwtObj> now = CwtLotObjs(lot, p.Key);
+                CwtDelta dl = new CwtDelta();
+                foreach (ulong o in now.Keys) if (!p.Value.ContainsKey(o)) dl.New.Add(o);
+                foreach (KeyValuePair<ulong, CwtObj> o in p.Value) if (!now.ContainsKey(o.Key)) dl.Gone.Add(o.Value);
+                if (dl.New.Count + dl.Gone.Count == 0) continue;
+                sCwtPassDeltas[p.Key] = dl;
+                DiagLine("cloudedworldtypes: pass-delta lot=0x" + p.Key.ToString("X16") + " new=" + dl.New.Count + " gone=" + dl.Gone.Count);
+            }
+        }
+
+        // CbFinish: the check's state without EA's pass changes (count, class census, levels, worth; new ids out of the pairing)
+        static void CwtPassAdjust(ulong id, CbLotState st)
+        {
+            CwtDelta dl;
+            if (!sCwtPassDeltas.TryGetValue(id, out dl)) return;
+            sCwtPassDeltas.Remove(id);   // once: a later re-cloud and page-in is judged as it is
+            foreach (ulong o in dl.New)
+            {
+                int i = st.Ids.IndexOf(o);
+                if (i < 0) continue;   // left the lot again before the check
+                GameObject g = GameObject.GetObject<GameObject>(new ObjectGuid(o));
+                st.Ids.RemoveAt(i); st.Classes.RemoveAt(i); st.Lv.RemoveAt(i);
+                st.Count--; if (g != null) st.Worth = (uint)((int)st.Worth - g.Value);
+            }
+            foreach (CwtObj o in dl.Gone) { st.Classes.Add(o.Cls); st.Lv.Add(o.Lv); st.Count++; st.Worth = (uint)((int)st.Worth + o.Value); }
+            st.Census = CloudedCore.ClassCensus(st.Classes);
+            DiagLine("cloudedworldtypes: pass-delta applied lot=0x" + id.ToString("X16") + " new=" + dl.New.Count + " gone=" + dl.Gone.Count);
+        }
 
         static object CwtCePd()
         {
@@ -201,7 +275,10 @@ namespace Ts3Fixes
                     }
                 }
                 catch (Exception x) { DiagLine("cloudedworldtypes: pass hook threw " + x.GetType().Name); pass = -1; }
+                Dictionary<ulong, Dictionary<ulong, CwtObj>> before = null;
+                try { if (pass > 0 && sCwtStateChanged) before = CwtPassSnap(); } catch (Exception x) { DiagLine("cloudedworldtypes: pass-delta snap threw " + x.GetType().Name); }
                 PassOrig();
+                try { if (before != null) CwtPassDelta(before); } catch (Exception x) { DiagLine("cloudedworldtypes: pass-delta threw " + x.GetType().Name); }
                 sCwtPass = pass;
                 if (pass >= 0) DiagLine("cloudedworldtypes: arrival pass=" + pass + " born=" + sCwtBornAtPass.Count);
             }

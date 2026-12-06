@@ -4904,3 +4904,20 @@ The round-trip and page-in checks logged a count and a hash (`objects 520/516 ce
 - Fix (kCloudedRecloud, `RecloudCore.FxFate`): a native-only effect with no slot parent (no owner can hold it through a slot, nobody remakes it, EA's writer never pages it) drops with the lot through EA's own pair (`RcFxDispose`) and its census line leaves `before` before the row hash (`recloud orphan-fx` line per effect, `orphan-fx=N` on the out line). The page-in census must still be equal: an orphan that outlives the drop (`left`) or comes back differs. Owned on the lot: unchanged (owner + effect line). Owned by an object off the lot: still refused ("effect owned by an object off the lot"). Household untouched: re-cloud never runs on household lots or near household Sims (RcFacts).
 - Handle safety [inferred]: a script still holding an orphan's `VisualEffect` that later calls `Dispose` sends `Simulator.DestroyObject` for a gone id, which the native-only drop already does live without a throw (gone effects, c1205c13 OL gone=48); `Swarm_StopVisualEffect` on a gone handle is not proven.
 - Rerun: tools/harness/queues/recloud-orphan-fx-rerun1-1206.json (ip-recloud-houseboat only).
+
+## 99. Page-in checks waiting through a dirty arrival pass (2026-12-06, triage, build ts3fixes.ol-pagein-1206)
+clouded-integ-1205d3 `spawner-ol-s5-s6-1206-c1205d3` read `roundtrip listed 28 equal 25 differs 3 ... pagein 28` on Oasis Landing
+(0x5DE500574031EB30, 0x5DE50057603B9C90, 0x5DE5005541097CC0; d2 named 0x5DE5005541097CC0 and 0x5DE50055E483E080). The 20 NPC-home
+proxy lots page in at the load (`born open ... why [1 20, ...]`, the same 20 ids as the mark's `proxy lot=` lines) [verified, log],
+before `cloudedworldtypes: arrival pass=2 born=8` [verified, log]; their page-in checks finish after it (every `clouded-ids: first
+... when=pagein` line follows the pass line) [verified, log]. With `ce-dirty` forced (state changed), EA's
+`PostFutureWorldLoadProcess` clears and repopulates the cause-effect spawners of those live lots, as vanilla does; the check then
+compares dystopia content with the clean-state mark: end summary `classes=+InsectSpawner15@L0 x1,+InsectSpawnerPillBug@L0 x1,+TrashPile@L0 x1`
+and `clouded-ids: first ... unpaired=1` on exactly the 3 lots [verified, log]; which lot differs depends on EA's random repopulation
+[inferred]. The per-lot `differs` / `pagein` / ce-catchup / meteor lines were not in the log: `ts3fixes: cloudedborn lines capped at 400`
+(after the Sunset Valley marks, `[UserDiag] LinesPerPrefix=400`) [verified, log], so clouded-objdiff had no rows.
+Fix (behind kCloudedWorldTypes): `CwtHook.PassHook` snapshots, by object id, the census objects of each lot with a pending page-in check
+and a cause-effect spawner before EA's pass body, and records what the body made or removed there (`cloudedworldtypes: pass-delta lot=`);
+`CbFinish` takes exactly those objects back out of / into the check's state (count, classes, levels, census, worth; new ids out of the
+pairing), once (`cloudedworldtypes: pass-delta applied lot=`). Every other object is still compared; the round trip and saves see
+the lot as it is. Rerun: `tools/harness/queues/clouded-integ-1205d3-ol-rerun1-1206.json` with `UserDiag.LinesPerPrefix=8000`.

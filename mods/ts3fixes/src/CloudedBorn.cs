@@ -1085,6 +1085,7 @@ namespace Ts3Fixes
             if (RcIsOut(id)) { sCbKept.Remove(id); RcFinish(k, lot); return; }
             // without the random fruit, as the mark recorded it (docs/370 §16), and without the kept script spawns (§17)
             CbLotState st = CbState(lot, id);
+            CwtPassAdjust(id, st);   // §99: without what EA's dirty arrival pass did to the lot while its check waited
             int twins = CbSettleKept(lot, id, st.Classes);
             int count = st.Count;
             uint census = lot != null ? st.Census : 0, worth = st.Worth;
