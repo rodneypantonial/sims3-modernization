@@ -259,6 +259,12 @@ function selfCheck() {
     const rr = restore(r2, { saves: ss, worlds: ws });
     assert.match(rr.line, /2 config file\(s\) put back \(Bin\/bridge\.conf, Bin\/\.trex\/bridge\.conf\)/);
     assert.ok(REWIND_CONFS.every(c => readFileSync(join(b2, c), 'utf8') === conf), 'player confs back byte for byte');
+    // killed queue: Bin conf still holds rewindMode, the pending record holds the player's conf without it; guardStart puts it back, then player-rewind turns on again
+    record(r2, user, b2); put(join(b2, 'bridge.conf'), conf + 'rewindMode = True\r\n'); assert.ok(pending(r2));
+    guardStart(join(d, 'q.json'), join(d, 'root'), { dir: r2, stores: { saves: ss, worlds: ws }, user, bin: b2, base: join(d, 'nobase') });
+    assert.ok(!REWIND_ON.test(readFileSync(join(b2, 'bridge.conf'), 'utf8')), 'the restore put the conf back without rewindMode');
+    assert.match(playerRewindOn(r2), /^Bin state player-rewind/); assert.ok(REWIND_ON.test(readFileSync(join(b2, 'bridge.conf'), 'utf8')), 'player-rewind on after the resume restore');
+    restore(r2, { saves: ss, worlds: ws });
     console.log('player-baseline self-check: OK');
   } finally { rmSync(d, { recursive: true, force: true }); }
 }

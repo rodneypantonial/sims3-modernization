@@ -3067,7 +3067,9 @@ const canTakeOver = (key: string, next?: Job) => !!next && !!reuseOf(next) && !r
 // docs/270 §41: a Bin whose own bridge pair has rewind mode but no rewindMode line (the player's stock Apex 4.3.6) gets Bin state
 // player-rewind after the player record (below, put back with it); rewind is then the default for queues without a "rewind" key
 const BRIDGE_CONF = join(BIN, 'bridge.conf'), rwConf = existsSync(BRIDGE_CONF) && REWIND_ON.test(readFileSync(BRIDGE_CONF, 'utf8'));
-const rwPlayer = !rwConf && !VANILLA && !rewindPairWhy(BIN);
+// a pending player record under an active guard = a killed queue left rewindMode in the conf; the guard restores the player's conf (without it) below, so player-rewind is due
+const rwStale = rwConf && !values['dry-run'] && !process.env.TS3_SMOKE_PARENT && process.env.TS3_PLAYER_GUARD !== '0' && playerPending();
+const rwPlayer = (!rwConf || rwStale) && !VANILLA && !rewindPairWhy(BIN);
 const REWIND = queueRewind(queueJson, process.env, rwPlayer ? 'auto' : undefined), rwBin = rwConf || rwPlayer;
 // docs/270 §42: a save "menu" repro job's steps (menu-prefix groups); its key adds the steps up to the first Play (the world and its first load)
 const reproSteps = (j: Job): any[] | undefined => j.save === 'menu' && j.run.repro ? REPROS.find(r => r.id === j.run.repro)?.steps : undefined;
