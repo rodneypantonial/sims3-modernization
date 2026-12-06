@@ -432,6 +432,7 @@ namespace Ts3Agent
         // camera {lot?, at?: object, offset?:{x,y,z}, pos?:{x,y,z}, target?:{x,y,z}}: set the camera (CameraController.SetPositionAndTarget, what
         // -campos/-camtarget do at load); no args = read only. Returns the current pose.
         // M10: max zoom out (high pos.y) and pan the town, diffing commitMB and the largest free block between poses.
+        // world {up?, back?}: high view over the emptiest spot of the town (no lot near the camera target, see WorldView.cs); returns clear_m.
         // lot: onto that lot's centre (FindLotByName: "home", "far" or a name), so a world-neutral repro needs no coordinates.
         // Any pose set first drops the game's object follow (Camera.FollowSim -> EnableObjectFollow, e.g. RabbitHole
         // re-enabling it for the selected Sim going to work): a follow overrides the pose every frame (docs/222 §11.12).
@@ -440,7 +441,7 @@ namespace Ts3Agent
         {
             RequireLive();
             Dictionary<string, object> r = Util.Obj();
-            if (a.Has("lot") || a.Has("pos") || a.Has("target") || a.Has("at"))
+            if (a.Has("lot") || a.Has("pos") || a.Has("target") || a.Has("at") || a.Has("world"))
             {
                 ulong followed = CameraController.GetObjectFollowId();
                 r["followed_id"] = followed;
@@ -451,7 +452,21 @@ namespace Ts3Agent
                     CameraController.DisableObjectFollow();
                 }
             }
-            if (a.Has("lot"))
+            if (a.Has("world"))
+            {
+                // world: a high view over the town (up m high, back m south of the target; default 600/60, the game clamps the height).
+                // The target goes to the emptiest spot of the lot area (WorldView.Pick) so ts3fixes' 250 m near-the-camera must-load does
+                // not page clouded lots in; clear_m = metres from that spot to the nearest lot edge (under 250 = some lot is near).
+                List<float> wx = new List<float>(), wz = new List<float>(); float wy = 0f;
+                foreach (Lot l in LotManager.AllLots) if (l != null && !l.IsWorldLot) { Vector3 lc = l.GetCenterPosition(); wx.Add(lc.x); wz.Add(lc.z); wy += lc.y; }
+                if (wx.Count == 0) throw new McpException("world: no lots");
+                float back = (float)a.Double("back", 60), tx, tz, clear;
+                WorldView.Pick(wx.ToArray(), wz.ToArray(), back, out tx, out tz, out clear);
+                Vector3 wt = new Vector3(tx, wy / wx.Count, tz);
+                CameraController.SetPositionAndTarget(new Vector3(tx, wt.y + (float)a.Double("up", 600), tz - back), wt);
+                r["world_lots"] = wx.Count; r["clear_m"] = Math.Round(clear);
+            }
+            else if (a.Has("lot"))
             {
                 string ln = a.Str("lot");
                 Lot vl = ln.StartsWith("lot:") ? FindLot(ln.Substring(4)) : FindLotByName(ln);  // lot:<id> too (a stitched world has no lot names to rely on)

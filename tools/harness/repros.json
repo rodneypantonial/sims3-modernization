@@ -205209,6 +205209,24 @@
       },
       {
         "soft": true,
+        "cmd": "camera",
+        "args": {
+          "world": true
+        },
+        "waitS": 20,
+        "note": "camera only: world view from high up over the emptiest spot of the town (no lot within 250 m of the camera target) while the born lots are clouded and the fill is held, before the page-in steps; soft, no check reads it"
+      },
+      {
+        "soft": true,
+        "cmd": "camera",
+        "args": {
+          "lot": "home"
+        },
+        "waitS": 1,
+        "note": "camera only: back to the home lot after the world view; soft, no check reads it"
+      },
+      {
+        "soft": true,
         "cmd": "reflect_call",
         "args": {
           "path": "Ts3Fixes.Fixes.CloudedBornCheck",
@@ -205376,6 +205394,15 @@
           "maxS": 90
         },
         "note": "re-cloud target B 0xF5900033F6B258B0 (second vacant lot; one born row at the save is enough)"
+      },
+      {
+        "soft": true,
+        "cmd": "camera",
+        "args": {
+          "world": true
+        },
+        "waitS": 20,
+        "note": "camera only: world view again after the re-cloud, before the spawn/page-in steps; soft, no check reads it"
       },
       {
         "soft": true,
