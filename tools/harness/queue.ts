@@ -4552,6 +4552,13 @@ for (const [n, j] of jobs.entries()) {
   row.pass = !row.knownCause && row.exitCode === 0 && !row.crashed && !row.error && !row.timedOut && !row.selfCheckFail && !row.verdict.some(isFail); // any FAIL line counts, exit 0 or not (docs/236 #15)
   // docs/170 §2: the next job may take this game over (reuse on for both, same game start); else it closes now, as always
   const next = jobs[n + 1];
+  // docs/270 §43 detector: a FAIL while the tool holds a snapshot names the game's handles it closed since (the pins keep those
+  // files open: an exclusive reopen, e.g. at a world load after the snapshot, fails); files and sections first
+  if (!row.pass && sess?.rw && !row.crashed) try {
+    const c = await sess.rw.closed();
+    row.rwClosed = c.code ? `closed: ${c.why.join('; ')}` : `${c.stats?.closedFiles ?? 0} files, ${c.stats?.closedSections ?? 0} sections, ${c.stats?.closedOther ?? 0} other, ${c.stats?.closedHeld ?? 0} still held: ${(c.notes ?? []).slice(0, 12).join(' | ')}`;
+    log(`${j.id}: rewind: handles the game closed since the snapshot (disk files are not held, held = kept open by the tool): ${row.rwClosed}`);
+  } catch (e) { log(`${j.id}: rewind: closed-handle list failed (${(e as Error).message})`); }
   // docs/270 §30: a rewind group keeps the game for its next job whatever the verdict (the rewind puts it back), not after a crash or hang
   const rwKeep = !!sess?.rw && !rwOff && rwGroups.has(j) && rwGroups.get(j) === rwGroups.get(next) && !row.crashed && !row.timedOut && !row.error && !row.retriedAs && !row.knownCause && !stopWhy; // retried/VOID rows: error cleared, the game hung
   if (!rwKeep) await rwDrop();

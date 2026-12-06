@@ -2001,6 +2001,59 @@ repros load the world themselves, so §30.1 blocked them ("no save to share") an
   snapshot is unproven, and every group body reloads. Fail-fast added: a `load_world` until whose `picker_state` answer shows one
   modal dialog (`modal_title`, agent) for > 60 s fails with that title (repro-loop.ts `modalStuck`), not after 900 s.
 
+## 43. A world load after the snapshot fails: the tool's handle pins (2026-12-06, branch `bugfix/rewind-load-after-snap-1206`, not run in game)
+
+Root cause pass on the c13 `sv-smoke-c1205c` FAIL (§42, last bullet). Static and logs only.
+
+- **Where it fails** [verified, ts3native.log]: the second `Handlers.LoadWorld` task ends, then `WorldLoadFailed..ctor <
+  ToInWorldState.OnWorldLoadFailed < World.OnWorldLoadFailed` (native `WorldEvent.OnWorldLoadFailed` = 8), with no `clouded: born
+  list` line (printed from `ClWhy` at the first lot create, clouded.cpp) and no Apex `[LaunchDiag] World mode` change: the native
+  load failed before the first lot. Apex and bridge logs show no error at 06:56:54 local; the bridge gave its own snapshot up at
+  world teardown (1024 MB kept, `rewindMaxKeptMB`), which only refuses a later rewind.
+- **Only new variables vs the 9 passing smokes** [verified, logs]: the `[Rewind]` ini (Park, PoolPark, Offline, combase and
+  mswsock keepalives) and the snapshot. The ini was on for game 1's load in the same session, which passed, so it does not stop a
+  load by itself [inferred: the reload path is the same native loader].
+- **Mechanism (H1, top)**: `pinHandles` (rewind-spike.cpp) duplicates every game handle into the tool at the snapshot and holds
+  them until the snapshot is dropped (`freeSnap`, only at `rwDrop`), so a rewind can put back handles closed later (§8.4)
+  [verified, source]. A duplicate keeps the kernel file object open with its access and share mode. EA's `CreateFileW` wrapper
+  `0x4DB4C0` passes share mode 0, `FILE_SHARE_READ` or `READ|WRITE`, never `FILE_SHARE_DELETE`, and some opens are read with share
+  0 (`FUN_004db4c0(1,6,1,0)` in the save path) [verified, Ghidra decomp of the Steam exe]. So a file the game had open in world 1,
+  closed at the world quit and opens again at the load with share 0 (or for writing, or deletes and makes again) fails while the
+  pin lives (`ERROR_SHARING_VIOLATION` / delete pending) [inferred: which file is not named yet]. A file-backed Section pin keeps
+  its file object open the same way. The c13 group design needs a world load after the snapshot in every body (and after every
+  rewind: the reinserted handles are the same pinned objects), so all 7 SV body jobs would hit it.
+- **H2 (less likely)**: the probe agent's detach and re-attach around the snapshot. Against it: rewind smoke b (rewind + re-attach)
+  answered every agent call and profiled 2 min; the load request itself reached the game (`Handlers.LoadWorld` ran).
+- **Detector (built)**: tool command `closed` lists the snapshot handles the game closed since (kind, name, access; files and
+  sections first, up to 40) without a freeze; `queue-rewind.ts` `closed()`; `queue.ts` calls it on any non-crash FAIL while a
+  snapshot is held and logs `rewind: handles the game closed since the snapshot (the tool keeps them open): N files, ...` (row
+  `rwClosed`). Toy selftest `files`: 0 before any close, the closed file named after `C_FILE_CLOSE`.
+- **Discriminating test (one job, ~10 min)**: rerun `sv-smoke-c1205c` alone on the c13 set. H1: FAIL again and the `rwClosed` line
+  names a world-load file (a `.world`, `WorldCaches`, `*Cache.package`, a save temp) closed at the quit. Then one more run with the
+  snapshot dropped (tool `quit`) right after it is taken and before the body: PASS confirms the pins. H2: the load fails with
+  the snapshot dropped too.
+- **Fix design (after the detector names the file)**: no file pins for disk files: at the snapshot record the NT name, access,
+  mode (`FileModeInformation`) and position, close the pin; a rewind reopens a closed one by name (share READ|WRITE|DELETE, same
+  access and mode) after the post-snapshot handles are closed, and verify checks type, access and name instead of the object.
+  File-backed Section pins need the same or a refusal. Until then menu-prefix groups whose body loads a world are unsafe.
+- **Fix (built, toy selftest only, not run in game)**: `pinHandles` keeps a disk file (position query OK) by name: NT name
+  (`ObjectNameInformation`), `FileModeInformation` and position are recorded, the pin is closed at once (`filesByName`). The
+  plan treats a handle at the same value with the same type, access and file name as kept (name query that would block: kept,
+  `handlesUnverified`); a closed one is probed with one `NtCreateFile` by name (same access, mode bits 0x3E, share
+  READ|WRITE|DELETE): not found or delete pending refuses before any change ("cannot be reopened by name"), a sharing violation
+  is taken as the target's own later handle and retried after those are closed. The apply reopens it after closing the
+  post-snapshot handles (`filesReopened`), sets the snapshot position, and reinserts it at its value; verify compares the name.
+  Non-disk files (pipes, console), sections (file-backed included: a section pin still holds its file object) and every other
+  kind stay pinned. `closed` adds `held` per line and `closedHeld`; `rwClosed` prints it. Limits: the reopened object is a new
+  one (its share mode is ours, not EA's; a file deleted or replaced after the snapshot refuses or reopens the new file; byte
+  locks are not kept). Toy: file B (`rewind-toy-<pid>-b.bin`, one read handle sharing READ only) closed after the snapshot opens
+  with share 0 for another opener while the snapshot is held; the rewind reopens it at its value and position (`files` case).
+  Exe sha256 `b8fdb09b1cc381bd06d278f82fd9bf8eedb099502a276d3a55efb608a1ffe930` (worktree build, git-ignored output).
+- **Test queue** `rewind-loadsnap-test-1206` (2 jobs: a menu-prefix group needs 2 members): the c13 SV pair
+  `sv-smoke-c1205c` (rewindRequire snapshot; body steps 9-27 = save, `main_menu`, `load_save`) + `sv-smoke-rewind-c1205c13`
+  (rewindRequire rewind) on the c12 set of c13b, Bin state player-rewind. Run from this worktree so its rewind-spike.exe is
+  used (`rewind-smoke.ts` takes the checkout's own build). PASS = no WorldLoadFailed after the snapshot and the rewind job PASSes.
+
 ## Spike on the toy process, first version (2026-11-15, history)
 
 The first version (commit 87baa5e7) suspended the threads, copied writable memory and the region map, and on rewind restored

@@ -39,7 +39,15 @@ struct Toy {
     for (int i = 0; i < 5000; ++i, Sleep(1)) if (rd<int32_t>(S.p, S.coop + offsetof(RewindCoop, parked)) == 1 && state().tick >= tick) return true;
     return false;
   }
-  ~Toy() { freeSnap(S.s); if (pi.hProcess) { TerminateProcess(pi.hProcess, 0); CloseHandle(pi.hThread); } }
+  ~Toy() {
+    freeSnap(S.s);
+    if (!pi.hProcess) return;
+    TerminateProcess(pi.hProcess, 0); CloseHandle(pi.hThread);
+    WaitForSingleObject(pi.hProcess, 3000);  // then its file B (rewind-toy.cpp) can go
+    char dir[MAX_PATH], pb[MAX_PATH]; GetTempPathA(MAX_PATH, dir);
+    sprintf_s(pb, "%srewind-toy-%lu-b.bin", dir, pi.dwProcessId);
+    DeleteFileA(pb);
+  }
 };
 static bool ok(const Result& r) { if (r.code) r.print(); return r.code == 0; }
 static bool refused(const Result& r, const char* word) {
@@ -112,6 +120,22 @@ static void caseFiles(const char* exe) {
   Toy t; if (!t.start(exe, "")) return;
   Result s = snapshot(t.S);
   CHECK(ok(s) && s.stat("diskFiles") >= 2);
+  CHECK(closedPins(t.S).code == 0 && closedPins(t.S).stat("closedFiles") == 0);  // docs/270 §43: nothing closed yet
+  CHECK(s.stat("filesByName") >= 2);  // disk files are kept by name, not held open
+  {  // docs/270 §43: a file the target closes after the snapshot opens exclusively for another opener while the snapshot
+     // is held (EA's reopen at the next world load); a rewind reopens it at its value and position
+    char dir[MAX_PATH], pb[MAX_PATH]; GetTempPathA(MAX_PATH, dir);
+    sprintf_s(pb, "%srewind-toy-%lu-b.bin", dir, t.pi.dwProcessId);
+    CHECK(t.cmd(C_FILEB_CLOSE));
+    Result c = closedPins(t.S);
+    CHECK(c.stat("closedFiles") == 1 && c.stat("closedHeld") == 0 && !c.notes.empty() && c.notes[0].find("-b.bin") != std::string::npos);
+    HANDLE x = CreateFileA(pb, GENERIC_READ | GENERIC_WRITE, 0, nullptr, OPEN_EXISTING, 0, nullptr);
+    CHECK(x != INVALID_HANDLE_VALUE);
+    if (x != INVALID_HANDLE_VALUE) CloseHandle(x);
+    Result rb = rewind(t.S, false);
+    CHECK(ok(rb) && rb.stat("filesReopened") == 1 && rb.stat("handlesReinserted") == 1 && t.audit());
+    CHECK(closedPins(t.S).stat("closedFiles") == 0);
+  }
   CHECK(t.cmd(C_FILE_OPEN) && t.cmd(C_FILE_SEEK));
   Result r = rewind(t.S, false);
   CHECK(ok(r) && r.stat("handlesClosed") >= 1 && t.audit());
@@ -122,12 +146,15 @@ static void caseFiles(const char* exe) {
      // duplicate cannot come back with
     CHECK(t.cmd(C_FILE_CLOSE));
     HRec* gone = nullptr;
-    for (auto& h : t.S.s.handles) if (h.pin && h.kind == L"File" && !sameObject(t.S.p, h.value, h.pin)) gone = &h;
+    for (auto& h : t.S.s.handles) if (!h.path.empty() && sameFile(t.S, h) == 0) gone = &h;
     CHECK(gone != nullptr);
-    if (gone) {
-      gone->access ^= FILE_READ_EA;
-      CHECK(refused(rewind(t.S, false), "would not come back") && t.advancing());
-      gone->access ^= FILE_READ_EA;
+    Result c = closedPins(t.S);  // the detector names the closed file
+    CHECK(c.code == 0 && c.stat("closedFiles") == 1 && !c.notes.empty() && c.notes[0].find(" File ") != std::string::npos);
+    if (gone) {  // a file that cannot be reopened by name is refused before any change
+      std::wstring keep = gone->path;
+      gone->path += L".gone";
+      CHECK(refused(rewind(t.S, false), "cannot be reopened by name") && t.advancing());
+      gone->path = keep;
       r = rewind(t.S, false);
       CHECK(ok(r) && r.stat("handlesReinserted") == 1 && t.audit());
     }

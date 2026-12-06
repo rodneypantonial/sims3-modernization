@@ -38,6 +38,8 @@ static const NtQuery5 NtQueryInformationProcess_ = nt<NtQuery5>("NtQueryInformat
 static const NtQuery5 NtQueryInformationThread_ = nt<NtQuery5>("NtQueryInformationThread");
 static const NtQuery5 NtQueryObject_ = nt<NtQuery5>("NtQueryObject");
 static const NtQuery5 NtQuerySection_ = nt<NtQuery5>("NtQuerySection");
+static const auto NtQueryInformationFile_ = nt<LONG (NTAPI*)(HANDLE, IO_STATUS_BLOCK*, PVOID, ULONG, ULONG)>("NtQueryInformationFile");
+static const auto NtCreateFile_ = nt<LONG (NTAPI*)(PHANDLE, ACCESS_MASK, OBJECT_ATTRIBUTES*, IO_STATUS_BLOCK*, PLARGE_INTEGER, ULONG, ULONG, ULONG, ULONG, PVOID, ULONG)>("NtCreateFile");
 static const NtQuery5 NtQueryEvent_ = nt<NtQuery5>("NtQueryEvent");
 static const NtQuery5 NtQuerySemaphore_ = nt<NtQuery5>("NtQuerySemaphore");
 static const NtQuery5 NtQueryMutant_ = nt<NtQuery5>("NtQueryMutant");
@@ -184,6 +186,8 @@ struct HRec {  // one handle of the target
   HANDLE pin = nullptr, strong = nullptr;  // our duplicates: same access, and one that can query / map / signal
   std::wstring kind;
   bool disk = false, posOk = false; LONGLONG pos = 0;
+  // disk file not pinned (docs/270 §43): its NT name and mode; a rewind reopens it by name. `open` = that reopen while applied
+  std::wstring path; ULONG mode = 0; mutable HANDLE open = nullptr;
   ULONGLONG secSize = 0; ULONG secAttr = 0;
   LONG syncA = 0, syncB = 0; bool syncOk = false; DWORD owner = 0;  // event state / semaphore count / mutant count + owner
 };
@@ -613,6 +617,13 @@ static DWORD WINAPI fileWorker(void* a) {
   FileJob* j = (FileJob*)a;
   for (;;) {
     WaitForSingleObject(j->go, INFINITE);
+    if (j->op == 3) {  // FileModeInformation: synchronous / write-through / no-buffering flags, the reopen's create options
+      IO_STATUS_BLOCK io{}; ULONG m = 0;
+      j->ok = NtQueryInformationFile_ && NtQueryInformationFile_(j->h, &io, &m, sizeof m, 16) >= 0;
+      j->pos = m;
+      SetEvent(j->done);
+      continue;
+    }
     if (j->op == 2) {  // object name (a pipe: \Device\NamedPipe\<name>)
       unsigned char b[1200]{}; UNICODE_STRING* u = (UNICODE_STRING*)b;
       j->ok = NtQueryObject_(j->h, 1, b, sizeof b, nullptr) >= 0;
@@ -671,7 +682,15 @@ static void pinHandles(Sess& S, Snap& s, Result& r) {
         struct { PVOID base; ULONG attr; LARGE_INTEGER size; } sbi{};
         if (h.strong && NtQuerySection_(h.strong, 0, &sbi, sizeof sbi, nullptr) >= 0) { h.secSize = sbi.size.QuadPart; h.secAttr = sbi.attr; }
       }
-      if (h.kind == L"File") { h.disk = h.posOk = fileOp(h.pin, 0, h.pos); r.add("diskFiles", h.disk); }
+      if (h.kind == L"File") {
+        h.disk = h.posOk = fileOp(h.pin, 0, h.pos); r.add("diskFiles", h.disk);
+        // docs/270 §43: a pin keeps the file object open with the game's share mode (EA's 0x4DB4C0 never shares DELETE,
+        // sometimes nothing), so the game's own reopen after a quit-to-menu fails. Keep name and mode, not the object.
+        LONGLONG m = 0; std::wstring n;
+        if (h.disk && fileOp(h.pin, 2, m, &n) && !n.empty() && fileOp(h.pin, 3, m)) {
+          h.path = n; h.mode = (ULONG)m; CloseHandle(h.pin); h.pin = nullptr; r.add("filesByName", 1);
+        }
+      }
       if (sync) { syncState(h); r.add("syncObjects", h.syncOk); }
     } else r.add("handlesNotPinned", 1);
     s.handles.push_back(h);
@@ -705,7 +724,7 @@ static void poolHold(Snap& s, Result& r) {
 }
 static void freeSnap(Snap& s) {
   for (auto& [f, mn] : s.poolMin) { poolSetMin(f, mn); CloseHandle(f); }
-  for (auto& h : s.handles) { if (h.pin) CloseHandle(h.pin); if (h.strong) CloseHandle(h.strong); }
+  for (auto& h : s.handles) { if (h.pin) CloseHandle(h.pin); if (h.strong) CloseHandle(h.strong); if (h.open) CloseHandle(h.open); }
   if (s.store) UnmapViewOfFile(s.store);
   if (s.map) CloseHandle(s.map);
   if (s.file != INVALID_HANDLE_VALUE) CloseHandle(s.file);
@@ -1421,7 +1440,8 @@ static void planThreads(Sess& S, Result& r, Plan& pl, std::vector<TS>& now) {
 // "Kind \name" of a pinned handle, for refusal and verify messages (a file name through fileOp: a query can block)
 static std::string handleWhat(const HRec& h) {
   std::wstring n;
-  if (h.kind == L"File") { LONGLONG pos = 0; fileOp(h.pin, 2, pos, &n); }
+  if (!h.path.empty()) n = h.path;
+  else if (h.kind == L"File") { LONGLONG pos = 0; fileOp(h.pin, 2, pos, &n); }
   else if (h.pin) {
     unsigned char b[1200]{}; UNICODE_STRING* u = (UNICODE_STRING*)b;
     if (NtQueryObject_(h.pin, 1, b, sizeof b - 2, nullptr) >= 0 && u->Buffer) n.assign(u->Buffer, u->Length / 2);
@@ -1431,17 +1451,50 @@ static std::string handleWhat(const HRec& h) {
   for (wchar_t c : n) a += (char)(c < 128 ? c : '?');
   return (k.empty() ? fmt("type %lu", h.type) : k) + (a.empty() ? "" : " " + a);
 }
+// A disk file recorded by name (docs/270 §43): position get / set (fileOp op 0 / 1) and name compare through a short-lived
+// duplicate of the target's handle at the snapshot value.
+static bool fileAt(Sess& S, const HRec& h, int op, LONGLONG& pos, std::wstring* name = nullptr) {
+  if (h.pin) return fileOp(h.pin, op, pos, name);
+  HANDLE t = nullptr;
+  if (!DuplicateHandle(S.p, (HANDLE)h.value, GetCurrentProcess(), &t, 0, FALSE, DUPLICATE_SAME_ACCESS)) return false;
+  bool ok = fileOp(t, op, pos, name);
+  CloseHandle(t);
+  return ok;
+}
+// 1 = the handle at h.value names the snapshot's file, 0 = another, -1 = cannot tell (a name query that would block)
+static int sameFile(Sess& S, const HRec& h) {
+  LONGLONG p = 0; std::wstring n;
+  if (!fileAt(S, h, 2, p, &n)) return -1;
+  return _wcsicmp(n.c_str(), h.path.c_str()) == 0;
+}
+// Open a disk file recorded by name again: same access and synchronous / buffering mode, shared READ|WRITE|DELETE so it
+// never blocks an exclusive open of the game the way a pin did, position as at the snapshot. Status in `st`.
+static HANDLE reopenFile(const HRec& h, LONG& st) {
+  UNICODE_STRING u{(USHORT)(h.path.size() * 2), (USHORT)(h.path.size() * 2), (PWSTR)h.path.c_str()};
+  OBJECT_ATTRIBUTES oa{sizeof oa, nullptr, &u, OBJ_CASE_INSENSITIVE};
+  IO_STATUS_BLOCK io{}; HANDLE f = nullptr;
+  st = NtCreateFile_ ? NtCreateFile_(&f, h.access, &oa, &io, nullptr, 0, 7, 1 /*FILE_OPEN*/, h.mode & 0x3E, nullptr, 0) : -1;
+  if (st < 0) return nullptr;
+  LARGE_INTEGER to; to.QuadPart = h.pos;
+  if (h.posOk) SetFilePointerEx(f, to, nullptr, FILE_BEGIN);
+  return f;
+}
 // What verify will check on a reinserted handle (type, access, object), tried before any change: one duplicate of the pin
 // into the target, read back, closed again. A rewind applied without this failed verify on the one reinserted handle and
 // ended the game (rewind-games-smoke-1116-1116c, handle 7a8/7ac, docs/270 §35). '' = it comes back as the snapshot's.
 static std::string reinsertProbe(Sess& S, const HRec& h) {
-  HANDLE got = nullptr;
-  if (!DuplicateHandle(GetCurrentProcess(), h.pin, S.p, &got, 0, (h.attrs & 2) != 0, DUPLICATE_SAME_ACCESS)) return fmt("cannot be duplicated back (error %lu)", GetLastError());
+  HANDLE got = nullptr, src = h.pin;
+  if (!src) {  // a file recorded by name: reopen it once here, closed again below
+    LONG st = 0;
+    if (!(src = reopenFile(h, st))) return st == (LONG)0xC0000043 ? "" : fmt("cannot be reopened by name (status %lx)", (unsigned long)st);  // sharing violation: the target's own later handle, closed before the reopen
+  }
+  struct Own { HANDLE h, pin; ~Own() { if (h != pin) CloseHandle(h); } } own{src, h.pin};
+  if (!DuplicateHandle(GetCurrentProcess(), src, S.p, &got, 0, (h.attrs & 2) != 0, DUPLICATE_SAME_ACCESS)) return fmt("cannot be duplicated back (error %lu)", GetLastError());
   std::string why = "its duplicate is not in the handle list";
   for (auto& e : handleList(S.p))
     if (e.value == (ULONG_PTR)got)
       why = e.type != h.type || e.access != h.access ? fmt("comes back as type %lu access %lx (snapshot type %lu access %lx)", e.type, e.access, h.type, h.access)
-          : !sameObject(S.p, e.value, h.pin) ? "its duplicate is not the snapshot's object" : "";
+          : !sameObject(S.p, e.value, src) ? "its duplicate is not the snapshot's object" : "";
   closeIn(S.p, (ULONG_PTR)got);
   return why;
 }
@@ -1466,9 +1519,10 @@ static void planRest(Sess& S, Result& r, Plan& pl, const std::vector<Reg>& now) 
   std::set<ULONG_PTR> kept;
   for (auto& h : s.handles) {
     auto it = cur.find(h.value);
-    bool same = it != cur.end() && it->second.type == h.type && it->second.access == h.access && (!h.pin || sameObject(S.p, h.value, h.pin));
-    if (same) { kept.insert(h.value); if (!h.pin) r.add("handlesUnverified", 1); continue; }
-    if (!h.pin) { r.refuse(fmt("handle %zx (type %lu, cannot be duplicated) was closed after the snapshot", (size_t)h.value, h.type)); continue; }
+    int file = it != cur.end() && !h.path.empty() ? sameFile(S, h) : 1;  // -1 (query would block) keeps it, unverified
+    bool same = it != cur.end() && it->second.type == h.type && it->second.access == h.access && (!h.pin || sameObject(S.p, h.value, h.pin)) && file != 0;
+    if (same) { kept.insert(h.value); if ((!h.pin && h.path.empty()) || file < 0) r.add("handlesUnverified", 1); continue; }
+    if (!h.pin && h.path.empty()) { r.refuse(fmt("handle %zx (type %lu, cannot be duplicated) was closed after the snapshot", (size_t)h.value, h.type)); continue; }
     std::string why = reinsertProbe(S, h);
     if (why.empty()) pl.reinsert.push_back(&h);
     else r.refuse(fmt("handle %zx (%s) was closed or replaced after the snapshot and would not come back as the snapshot's object: %s", (size_t)h.value, handleWhat(h).c_str(), why.c_str()));
@@ -1538,13 +1592,13 @@ static bool reinsert(Sess& S, const std::vector<const HRec*>& want) {
   for (int tries = 0; !open.empty() && tries < 200000; ++tries) {
     const HRec* h = open.begin()->second;
     HANDLE got = nullptr;
-    if (!DuplicateHandle(GetCurrentProcess(), h->pin, S.p, &got, 0, (h->attrs & 2) != 0, DUPLICATE_SAME_ACCESS)) break;
+    if (!DuplicateHandle(GetCurrentProcess(), h->pin ? h->pin : h->open, S.p, &got, 0, (h->attrs & 2) != 0, DUPLICATE_SAME_ACCESS)) break;
     auto it = open.find((ULONG_PTR)got);
     if (it == open.end()) { junk.push_back((ULONG_PTR)got); continue; }
     if (it->second != h) {  // a wanted value, but for another object: swap the right one in
       closeIn(S.p, (ULONG_PTR)got);
       HANDLE again = nullptr;
-      DuplicateHandle(GetCurrentProcess(), it->second->pin, S.p, &again, 0, (it->second->attrs & 2) != 0, DUPLICATE_SAME_ACCESS);
+      DuplicateHandle(GetCurrentProcess(), it->second->pin ? it->second->pin : it->second->open, S.p, &again, 0, (it->second->attrs & 2) != 0, DUPLICATE_SAME_ACCESS);
       if (again != got) { junk.push_back((ULONG_PTR)again); continue; }
     }
     open.erase(it);
@@ -1671,11 +1725,11 @@ static bool verify(Sess& S, Result& r, const Plan& pl, std::string& err) {
     const HEnt* at = nullptr;
     for (auto& e : cur) if (e.value == hr.value) at = &e;
     std::string bad = !at ? "no handle at that value" : at->type != hr.type || at->access != hr.access ? fmt("type %lu access %lx, snapshot type %lu access %lx", at->type, at->access, hr.type, hr.access)
-                    : hr.pin && !sameObject(S.p, hr.value, hr.pin) ? "another object" : "";
+                    : hr.pin && !sameObject(S.p, hr.value, hr.pin) ? "another object" : !hr.path.empty() && sameFile(S, hr) == 0 ? "another file" : "";
     if (!bad.empty()) { err = fmt("verify: handle %zx (%s, %s) is not the snapshot's object: %s", (size_t)hr.value, handleWhat(hr).c_str(), back.count(hr.value) ? "reinserted" : "kept by the plan", bad.c_str()); return false; }
     if (hr.disk && !(hr.access & (FILE_WRITE_DATA | FILE_APPEND_DATA))) {
       LONGLONG pos = 0;
-      if (!fileOp(hr.pin, 0, pos) || pos != hr.pos) { err = fmt("verify: file handle %zx is at %lld, snapshot %lld", (size_t)hr.value, pos, hr.pos); return false; }
+      if (!fileAt(S, hr, 0, pos) || pos != hr.pos) { err = fmt("verify: file handle %zx is at %lld, snapshot %lld", (size_t)hr.value, pos, hr.pos); return false; }
     }
     if (hr.syncOk) { HRec q = hr; syncState(q); if (!q.syncOk || ((q.syncA != hr.syncA || q.owner != hr.owner) && !(hr.kind == L"Event" && bridgeHandshake(hr.pin)))) { err = fmt("verify: state of %ls %zx differs from the snapshot", hr.kind.c_str(), (size_t)hr.value); return false; } }
   }
@@ -1864,7 +1918,15 @@ static Result rewind(Sess& S, bool planOnly, uint32_t runTicks = 0) {
     if (!TerminateThread(th->h, 0) || WaitForSingleObject(th->h, 3000) != WAIT_OBJECT_0) { dirty(S, r, fmt("cannot end pool worker %lu", th->tid)); return r; }
   }
   for (ULONG_PTR v : pl.closeHandles) if (!closeIn(S.p, v)) { dirty(S, r, fmt("cannot close handle %zx: error %lu", (size_t)v, GetLastError())); return r; }
-  if (!reinsert(S, pl.reinsert)) { dirty(S, r, "cannot put a closed handle back at its value"); return r; }
+  for (auto* h : pl.reinsert) {  // disk files recorded by name (docs/270 §43): reopened now that the target's later handles are closed
+    if (h->pin) continue;
+    LONG st = 0;
+    if (!(h->open = reopenFile(*h, st))) { dirty(S, r, fmt("cannot reopen %s (status %lx)", handleWhat(*h).c_str(), (unsigned long)st)); return r; }
+    r.add("filesReopened", 1);
+  }
+  bool back = reinsert(S, pl.reinsert);
+  for (auto* h : pl.reinsert) if (h->open) { CloseHandle(h->open); h->open = nullptr; }
+  if (!back) { dirty(S, r, "cannot put a closed handle back at its value"); return r; }
   lap("handles");
   for (ULONG_PTR b : pl.unmap) if (NtUnmapViewOfSection_(S.p, (void*)b) < 0) { dirty(S, r, fmt("cannot unmap view %p", (void*)b)); return r; }
   for (ULONG_PTR b : pl.freeAllocs) {
@@ -1904,7 +1966,7 @@ static Result rewind(Sess& S, bool planOnly, uint32_t runTicks = 0) {
   }
   lap("writeWatch");
   for (auto& h : s.handles) {
-    if (h.disk && !(h.access & (FILE_WRITE_DATA | FILE_APPEND_DATA))) { LONGLONG pos = h.pos; fileOp(h.pin, 1, pos); }
+    if (h.disk && !(h.access & (FILE_WRITE_DATA | FILE_APPEND_DATA))) { LONGLONG pos = h.pos; fileAt(S, h, 1, pos); }
     if (!h.syncOk || !h.strong) continue;
     HRec q = h; syncState(q);
     if (h.kind == L"Event" && q.syncA != h.syncA && bridgeHandshake(h.pin)) { r.add("bridgeEventsKept", 1); continue; }
@@ -2116,6 +2178,28 @@ static Result gone(Sess& S, unsigned secs) {
   if (!left.empty()) r.refuse(fmt("module %s is still loaded %u s after the probe detached: another Frida session is in the game (a kept frames session?)", left.c_str(), secs));
   return r;
 }
+// closed: snapshot handles the target closed since (read-only). A pin keeps its object open, so an exclusive EA open
+// (CreateFileW wrapper 0x4DB4C0 shares 0, READ or READ|WRITE, never DELETE) of the same file failed while the snapshot was
+// held: docs/270 §43. Disk files are now kept by name only (`held`: 0 = not held open, reopened at a rewind); a file
+// still listed as held is a non-disk file or a section's file object.
+static Result closedPins(Sess& S) {
+  Result r; r.op = "closed";
+  if (!S.s.have) { r.refuse("no snapshot held"); return r; }
+  std::map<ULONG_PTR, HEnt> cur;
+  for (auto& e : handleList(S.p)) cur[e.value] = e;
+  std::vector<std::string> files, other;
+  for (auto& h : S.s.handles) {
+    if (!h.pin && h.path.empty()) continue;
+    auto it = cur.find(h.value);
+    if (it != cur.end() && it->second.type == h.type && (h.pin ? sameObject(S.p, h.value, h.pin) : sameFile(S, h) != 0)) continue;
+    r.add(h.kind == L"File" ? "closedFiles" : h.kind == L"Section" ? "closedSections" : "closedOther", 1);
+    if (h.pin) r.add("closedHeld", 1);
+    (h.kind == L"File" || h.kind == L"Section" ? files : other).push_back(fmt("%zx %s access %lx held %d", (size_t)h.value, handleWhat(h).c_str(), h.access, h.pin ? 1 : 0));
+  }
+  for (auto* v : {&files, &other})
+    for (auto& s : *v) if (r.notes.size() < 40) r.notes.push_back(s);
+  return r;
+}
 static int serve(DWORD pid, const Opt& o) {
   Sess S; S.o = o;
   if (!attach(S, pid)) return 1;
@@ -2139,8 +2223,9 @@ static int serve(DWORD pid, const Opt& o) {
     }
     else if (sscanf_s(line, "gone %u", &ticks) == 1) gone(S, ticks).print();  // gone <s>: forbidden modules unloaded
     else if (!strncmp(line, "park", 4)) { Result r; r.op = "park"; parkWorker(S, r); r.print(); }  // held until the next op ends
+    else if (!strncmp(line, "closed", 6)) closedPins(S).print();  // snapshot handles the target closed since (docs/270 §43)
     else if (!strncmp(line, "quit", 4)) break;
-    else printf("result {\"op\":\"?\",\"code\":1,\"why\":[\"commands: snapshot | rewind | plan | ticks <n> | settle <s> [module] [busy] | steady <s> [window] | gone <s> | park | quit\"]}\n"), fflush(stdout);
+    else printf("result {\"op\":\"?\",\"code\":1,\"why\":[\"commands: snapshot | rewind | plan | ticks <n> | settle <s> [module] [busy] | steady <s> [window] | gone <s> | park | closed | quit\"]}\n"), fflush(stdout);
   }
   freeSnap(S.s);
   return code;
