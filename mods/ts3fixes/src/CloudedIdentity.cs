@@ -294,7 +294,10 @@ namespace Ts3Fixes
             CareerLocation cl = v as CareerLocation;
             try
             {
-                if (g != null) on = !(g is Sim) && !g.HasBeenDestroyed && g.LotCurrent == lot;
+                // a Lot is no page object (its LotCurrent is itself; page-out keeps it, as CiStaticScan skips it): an NPC's
+                // SimDescription.mVirtualLotHome refused every apartment re-cloud as "unknown holder" (bp-publicroom c1205d3).
+                // A household / unknown-scope description pointing at the lot still refuses (household untouched).
+                if (g != null) on = !(g is Sim) && !(g is Lot && !player) && !g.HasBeenDestroyed && g.LotCurrent == lot;
                 else if (cl != null) on = cl.Owner != null && cl.Owner.LotCurrent == lot;
             }
             catch (Exception) { on = true; key += " (threw)"; }   // unknown = treated as a holder: refuses unless catalogued

@@ -4943,3 +4943,30 @@ bp-publicroom-lastlots-1205-c1205d3 (clouded-gif-bp-1206): `roundtrip listed 50 
   `pitch_deg` read back. Whether the game honours that pose is unverified until the rerun.
 - Rerun: `tools/harness/queues/clouded-gif-bp-rerun1-1206.json` (LinesPerPrefix 8000, stale piano/use-check requirements dropped: those steps left
   the repro in section 93).
+
+## 101. Round trip objects named; re-cloud refused on an apartment's virtual home; camera {world} target re-derived (2026-12-06, triage, build ts3fixes/ts3agent.bp-differs-named-1206)
+bp-publicroom-lastlots-1205-c1205d3 (clouded-gif-bp-rerun1-1206, LinesPerPrefix 8000): `roundtrip listed 50 equal 44 differs 6 ... via save 49 pagein 1`,
+step 16 `recloud: in asked 0 started 0 pending 0`, step 11 camera `target_clear_m -45`. `via=save` compares the save snap with the reload snap
+(`CbRoundTrip`, `objects reload/save`), not the mark.
+- Trees [verified, log; cause open, inferred]: `roundtrip-ids` `TreePlumbPurple:2859003729D21E70 m r;...E80 m` and `TreeBamboo:285900372A34A9B0 m r;...AA10 m`:
+  both world-file-id trees were in the mark and alive at the save (save count 83 / 263, page-in at play flow `census=equal`), only the second twin is gone
+  after the reload. No log line names a destroy; inferred: EA's reload drops the second world-file twin of a pair the save wrote twice (world file + lot
+  stream), open until a vanilla save/reload of the same lot is compared.
+- Car [verified, log; cause inferred]: `clouded-ids: differs lot=0xF5900033449658C0 when=roundtrip gone 2 -285900372A34AA10 -F5900036F1267690` and
+  objdiff `changed CarExpensive2 ... fields=pos,owner`: the runtime-id car of the NPC household on the lot (sims 4/4) is gone, a CarExpensive2 at
+  another spot with another owner stands in. Inferred: EA's resident-vehicle setup at load remakes the household car (section 93 candidate b).
+- Extras [verified, log]: the 4 `<no_script>` extras are product type 0x2DA18F83 native-only effects (`2da18f83:00000001:<FNV-1>`; 0xB119EAEF =
+  `stereoExpensiveModernFx`, section 94), listed as `Odd` without a slot parent at the reload snap (id=?). Inferred: EA effect state made at load
+  (owner OnStartup) that the save-time snap did not hold; not yet ruled, no check loosened.
+- Re-cloud not started [verified, log + code]: candidate `0x6C1100337D1DB570` refused `near a household Sim` (correct), the `*` pick
+  `0xF59000345CBEAE40` passed every gate up to `ids-release`, then `clouded-ids: refused ... unknown holder SimDescription.mVirtualLotHome`.
+  `CiStep` counted any GameObject with `LotCurrent == lot`, and a Lot's LotCurrent is itself, so an NPC's virtual home (Bridgeport apartment,
+  `SimDescription.SetVirtualLot`) read as a holder of a page object. Page-out never destroys the Lot (`CiStaticScan` already skips it).
+  Fix (kCloudedStableIds): a Lot is no page object for a non-household description; a household / unknown-scope description pointing at the lot
+  still refuses (household untouched).
+- Camera [verified, log]: no `why=must-load: near the camera` page-in in the job (only must-load near a household Sim, queries, job lists, save,
+  fill); Aim's target is >= 250 m clear by construction, the read-back was -45 m: the game re-derives the kept target (zoom 830, zoom_max 110).
+  Fix (agent): kept target and eye are read back per try, aim at full / quarter distance turned 0, +-45, +-90, +-135, 180 deg; first pose with
+  both 250 m clear wins; none: old pose back and the step FAILs (never a near-lot pose left behind). Answer adds `eye_clear_m`, `aim_frac`,
+  `aim_yaw_deg`, `tries`.
+- Rerun: `tools/harness/queues/clouded-bp-rerun2-1206.json` (no recordGif).

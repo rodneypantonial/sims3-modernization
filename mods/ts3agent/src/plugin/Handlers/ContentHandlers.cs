@@ -468,11 +468,32 @@ namespace Ts3Agent
                 float ex, ez, clear, tx, tz, zmin, zmax;
                 WorldView.Pick(ax, az, 0f, 400f, out ex, out ez, out clear);
                 WorldView.Aim(ax, az, ex, ez, out tx, out tz);
-                Vector3 wt = new Vector3(tx, wy / wx.Count, tz);
-                CameraController.SetPositionAndTarget(new Vector3(ex, wt.y + (float)a.Double("up", 150), ez), wt);
-                Vector3 kept = CameraController.GetTarget();
+                // The game re-derives the target it keeps (bp-publicroom rerun1-1206: Aim's target >= 250 m clear came back at -45 m,
+                // zoom 830 > zoom_max 110; c1205d3: 806 m at a 4 deg pitch), so the kept target and eye are read back per try: the aim
+                // point at full, then quarter distance, turned 0, +-45, +-90, +-135, 180 deg off the centroid line, first pose with both
+                // 250 m clear wins (toward the town first, then away over empty ground). Never clear: the old pose back, then FAIL.
+                Vector3 oldPos = CameraController.GetPosition(), oldTarget = CameraController.GetTarget();
+                float y = wy / wx.Count, up = (float)a.Double("up", 150), f = 1f, yaw = 0f;
+                Vector3 kept = oldTarget, eye = oldPos;
+                int[] yaws = { 0, 45, -45, 90, -90, 135, -135, 180 };
+                int tries = 0;
+                for (; tries < 16; tries++)
+                {
+                    f = tries % 2 == 0 ? 1f : 0.25f; yaw = (float)(yaws[tries / 2] * Math.PI / 180);
+                    float dx = (tx - ex) * f, dz = (tz - ez) * f, c = (float)Math.Cos(yaw), s = (float)Math.Sin(yaw);
+                    CameraController.SetPositionAndTarget(new Vector3(ex, y + up, ez), new Vector3(ex + dx * c - dz * s, y, ez + dx * s + dz * c));
+                    kept = CameraController.GetTarget(); eye = CameraController.GetPosition();
+                    if (WorldView.Clear(ax, az, kept.x, kept.z) >= WorldView.NearM && WorldView.Clear(ax, az, eye.x, eye.z) >= WorldView.NearM) break;
+                }
+                if (tries == 16)
+                {
+                    float kc = WorldView.Clear(ax, az, kept.x, kept.z);
+                    CameraController.SetPositionAndTarget(oldPos, oldTarget);
+                    throw new McpException("world: no pose kept the target and eye 250 m from every lot (last target " + Math.Round(kc) + " m, eye clear " + Math.Round(clear) + " m)");
+                }
                 CameraController.GetRegularZoomLimits(out zmin, out zmax);
                 r["world_lots"] = wx.Count; r["clear_m"] = Math.Round(clear); r["target_clear_m"] = Math.Round(WorldView.Clear(ax, az, kept.x, kept.z));
+                r["eye_clear_m"] = Math.Round(WorldView.Clear(ax, az, eye.x, eye.z)); r["aim_frac"] = Math.Round(f, 3); r["aim_yaw_deg"] = yaws[tries / 2]; r["tries"] = tries + 1;
                 r["zoom"] = Math.Round(CameraController.GetZoom(), 1); r["zoom_max"] = Math.Round(zmax, 1); r["pitch_deg"] = Math.Round(CameraController.GetPitchDegrees(), 1);
             }
             else if (a.Has("lot"))
