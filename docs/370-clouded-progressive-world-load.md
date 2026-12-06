@@ -4921,6 +4921,17 @@ and a cause-effect spawner before EA's pass body, and records what the body made
 `CbFinish` takes exactly those objects back out of / into the check's state (count, classes, levels, census, worth; new ids out of the
 pairing), once (`cloudedworldtypes: pass-delta applied lot=`). Every other object is still compared; the round trip and saves see
 the lot as it is. Rerun: `tools/harness/queues/clouded-integ-1205d3-ol-rerun1-1206.json` with `UserDiag.LinesPerPrefix=8000`.
+### 99.1 rerun1 (d452f5222): the extra objects are not made in the pass window (2026-12-06, build ts3fixes.ol-pagein-1206b)
+`clouded-integ-1205d3-ol-rerun1-1206` (logs uncapped) read `listed 28 equal 23 differs 5`; no `cloudedworldtypes: pass-delta` line at
+all [verified, log], so §99's snapshot (lots holding a CE spawner) recorded nothing on these lots. The extras are `TrashPile`,
+`InsectSpawner1/13/HoneypotAnt` and their `InsectJig`s (objdiff ids 0xF87500F60D6E5470..5B60) on proxy lots holding no
+CauseEffectSpawner [verified, log]. EA's `CauseEffectSpawner.SpawnObject` creates exactly these (dystopia table) and puts each in
+its `ObjectSpawner.mObjectSet`; an `InsectSpawner` it spawned keeps its jigs in its own set (`ForceSpawnInsects`) [verified, decompiled
+source]. That a world-lot spawner reached these lots, and that it was a spawn alarm during the 61 check passes rather than the pass,
+is [inferred]. Fix: after a pass that changed the state, every object in a CE spawner's spawn set (depth 3) leaves the check state
+by id, whenever it was made; the pass snapshot now covers every lot with a pending check and logs `pass-delta snap lots=`; worth is
+no longer adjusted (it read equal with the extras there). Still unexplained: 0x5DE50055E483E080 `objects=183/184` with census equal
+(one native entry without a script object fewer; d3 read that lot equal).
 
 ## 100. Bridgeport round trip differs 6 again; camera {world} looked away from the town (2026-12-06, triage, build ts3agent.bp-worldview-1206)
 

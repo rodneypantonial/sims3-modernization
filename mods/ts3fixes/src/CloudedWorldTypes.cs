@@ -52,11 +52,15 @@ namespace Ts3Fixes
         static void CwtWorldQuit(object sender, EventArgs e) { sCwtPass = -1; sCwtBornAtPass.Clear(); sCwtReplayed = 0; sCwtPick.Clear(); sCwtCeDirty = null; sCwtServed = 0; sCwtStateChanged = false; sCwtPassDeltas.Clear(); SwWorldQuit(); }
 
         // docs/370 §99: a lot paged in before a dirty arrival pass (NPC-home proxy lots page in at the load, c1205d3 OL
-        // 0x5DE500574031EB30) still waits for its page-in check when EA's pass clears + repopulates its cause-effect spawners live
-        // (vanilla does the same on that lot). The check judges the world-file content: the objects EA's pass made or removed on
-        // that lot, by id, are taken back out of / put back into the check's state (CbFinish only; the round trip and saves see
-        // the lot as it is).
-        class CwtObj { public string Cls, Lv; public int Value; }
+        // 0x5DE500574031EB30) still waits for its page-in check when EA's pass clears + repopulates the cause-effect spawners
+        // live (vanilla does the same). The check judges the world-file content, so two things leave its state (CbFinish only;
+        // the round trip and saves see the lot as it is):
+        // - what EA's pass body made or removed on every lot with a pending check, by id (snapshot around PassOrig);
+        // - §99.1 after a pass that changed the state: every object in a CauseEffectSpawner's spawn set, and in the spawn set of
+        //   a spawner it spawned (InsectSpawner -> InsectJig), whenever it was made. rerun1: a world-lot CE spawner (not on the
+        //   checked lot) spread TrashPile / InsectSpawner* / InsectJig onto 5 proxy lots after the pass window (no pass-delta).
+        // Worth is left as is: the lot worth read equal with those objects there (120109/120109 with the extra TrashPile).
+        class CwtObj { public string Cls, Lv; }
         class CwtDelta { public List<ulong> New = new List<ulong>(); public List<CwtObj> Gone = new List<CwtObj>(); }
         static readonly Dictionary<ulong, CwtDelta> sCwtPassDeltas = new Dictionary<ulong, CwtDelta>();
 
@@ -68,24 +72,22 @@ namespace Ts3Fixes
             {
                 // the objects CbState puts into the class census, nothing else
                 if (g == null || g is Sim || g is PlumbBob || (keep != null && keep.Contains(g.ObjectId)) || CbRandomObj(g) || CbHeldKind(g) == CloudedCore.kHeldSim) continue;
-                CwtObj o = new CwtObj(); o.Cls = g.GetType().FullName; o.Lv = o.Cls + "@L" + g.Level; o.Value = g.Value;
+                CwtObj o = new CwtObj(); o.Cls = g.GetType().FullName; o.Lv = o.Cls + "@L" + g.Level;
                 d[g.ObjectId.Value] = o;
             }
             return d;
         }
 
-        // before EA's pass: the lots with a pending page-in check that hold a cause-effect spawner
+        // before EA's pass: every lot with a pending page-in check (a world-lot spawner reaches lots that hold none)
         static Dictionary<ulong, Dictionary<ulong, CwtObj>> CwtPassSnap()
         {
             Dictionary<ulong, Dictionary<ulong, CwtObj>> r = new Dictionary<ulong, Dictionary<ulong, CwtObj>>();
-            if (sCbChecks.Count == 0) return r;
-            Dictionary<ulong, bool> ce = new Dictionary<ulong, bool>();
-            foreach (ICauseEffectSpawner c in Queries.GetObjects<ICauseEffectSpawner>()) if (c != null && c.LotCurrent != null) ce[c.LotCurrent.LotId] = true;
             foreach (CbCheck k in sCbChecks)
             {
                 Lot lot = LotManager.GetLot(k.Id);
-                if (lot != null && ce.ContainsKey(k.Id) && !r.ContainsKey(k.Id)) r[k.Id] = CwtLotObjs(lot, k.Id);
+                if (lot != null && !r.ContainsKey(k.Id)) r[k.Id] = CwtLotObjs(lot, k.Id);
             }
+            DiagLine("cloudedworldtypes: pass-delta snap lots=" + r.Count + " pending=" + sCbChecks.Count);
             return r;
         }
 
@@ -105,23 +107,54 @@ namespace Ts3Fixes
             }
         }
 
-        // CbFinish: the check's state without EA's pass changes (count, class census, levels, worth; new ids out of the pairing)
+        // §99.1: ids in the spawn sets of every CauseEffectSpawner and of the spawners those spawned (depth-bounded)
+        static Dictionary<ulong, bool> CwtCeSpawned()
+        {
+            Dictionary<ulong, bool> ids = new Dictionary<ulong, bool>();
+            FieldInfo set = typeof(ObjectSpawner).GetField("mObjectSet", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public);
+            if (set == null) { DiagLine("cloudedworldtypes: ce-spawned set unread (ObjectSpawner.mObjectSet)"); return ids; }
+            List<ObjectSpawner> level = new List<ObjectSpawner>();
+            foreach (ICauseEffectSpawner c in Queries.GetObjects<ICauseEffectSpawner>()) { ObjectSpawner s = c as ObjectSpawner; if (s != null && !s.HasBeenDestroyed) level.Add(s); }
+            for (int depth = 0; depth < 3 && level.Count > 0; depth++)
+            {
+                List<ObjectSpawner> next = new List<ObjectSpawner>();
+                foreach (ObjectSpawner s in level)
+                {
+                    System.Collections.IDictionary d = set.GetValue(s) as System.Collections.IDictionary;
+                    if (d == null) continue;
+                    foreach (object k in d.Keys)
+                    {
+                        IGameObject o = k as IGameObject;
+                        if (o == null || o.HasBeenDestroyed || ids.ContainsKey(o.ObjectId.Value)) continue;
+                        ids[o.ObjectId.Value] = true;
+                        ObjectSpawner child = o as ObjectSpawner;
+                        if (child != null) next.Add(child);
+                    }
+                }
+                level = next;
+            }
+            return ids;
+        }
+
+        // CbFinish: the check's state without EA's pass changes and the state-changed CE spawn (count, class census, levels;
+        // their ids out of the pairing)
         static void CwtPassAdjust(ulong id, CbLotState st)
         {
             CwtDelta dl;
-            if (!sCwtPassDeltas.TryGetValue(id, out dl)) return;
-            sCwtPassDeltas.Remove(id);   // once: a later re-cloud and page-in is judged as it is
-            foreach (ulong o in dl.New)
+            if (sCwtPassDeltas.TryGetValue(id, out dl)) sCwtPassDeltas.Remove(id);   // once: a later re-cloud and page-in is judged as it is
+            Dictionary<ulong, bool> ce = sCwtPass > 0 && sCwtStateChanged ? CwtCeSpawned() : null;
+            int nNew = 0, nCe = 0;
+            for (int i = st.Ids.Count - 1; i >= 0; i--)
             {
-                int i = st.Ids.IndexOf(o);
-                if (i < 0) continue;   // left the lot again before the check
-                GameObject g = GameObject.GetObject<GameObject>(new ObjectGuid(o));
-                st.Ids.RemoveAt(i); st.Classes.RemoveAt(i); st.Lv.RemoveAt(i);
-                st.Count--; if (g != null) st.Worth = (uint)((int)st.Worth - g.Value);
+                bool isNew = dl != null && dl.New.Contains(st.Ids[i]), isCe = ce != null && ce.ContainsKey(st.Ids[i]);
+                if (!isNew && !isCe) continue;
+                if (isNew) nNew++; else nCe++;
+                st.Ids.RemoveAt(i); st.Classes.RemoveAt(i); st.Lv.RemoveAt(i); st.Count--;
             }
-            foreach (CwtObj o in dl.Gone) { st.Classes.Add(o.Cls); st.Lv.Add(o.Lv); st.Count++; st.Worth = (uint)((int)st.Worth + o.Value); }
+            if (dl != null) foreach (CwtObj o in dl.Gone) { st.Classes.Add(o.Cls); st.Lv.Add(o.Lv); st.Count++; }
+            if (nNew + nCe == 0 && (dl == null || dl.Gone.Count == 0)) return;
             st.Census = CloudedCore.ClassCensus(st.Classes);
-            DiagLine("cloudedworldtypes: pass-delta applied lot=0x" + id.ToString("X16") + " new=" + dl.New.Count + " gone=" + dl.Gone.Count);
+            DiagLine("cloudedworldtypes: pass-delta applied lot=0x" + id.ToString("X16") + " new=" + nNew + " ce=" + nCe + " gone=" + (dl != null ? dl.Gone.Count : 0));
         }
 
         static object CwtCePd()
