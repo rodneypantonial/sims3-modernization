@@ -102,7 +102,7 @@ static void TdTotal(const char* when) {
 }
 
 // ecx of 0x939220 is the object service (0x938b50's return, frame +0x5C), not the lot: the lot is frame +0x58, stored at
-// 0xC6F531 (V-691-1 corrected, docs/370 §105). TdWriteThunk takes it from the caller's frame: [esp+0x68] at the call.
+// 0xC6F531 (V-691-1 corrected, docs/370 §107). TdWriteThunk takes it from the caller's frame: [esp+0x68] at the call.
 static DWORD g_tdWriteLot, g_tdWriteFn = TD_WRITE_FN;
 typedef bool(__fastcall* TdWriteFn)(void* svc, void* edx, void* obj, void* stream, DWORD a3);
 static bool __fastcall TdWrite(void* svcP, void*, void* objP, void* stream, DWORD a3) {

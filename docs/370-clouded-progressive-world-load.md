@@ -5059,7 +5059,7 @@ Base: `gaps/clouded-integ-1205d3` + `bugfix/bp-differs-cause-1206` (fbc2dacbe: t
 - Reading: A loses a twin (A `missing=1`) = EA behaviour (fix behind a switch); A equal and B missing = ours (page-in). The
   save-fail / placeholder-destroy line with the lost id names the path (W or P, §103); neither = a third path (I-690-1 fails).
 
-## 105. Tree drop A/B: both arms hollow, writer wrapper read the wrong lot (2026-12-07, ledger V-691-3)
+## 107. Tree drop A/B: both arms hollow, writer wrapper read the wrong lot (2026-12-07, ledger V-691-3)
 
 Run `clouded-bp-treedrop-ab-1207` (asi `bp-tree-drop-diag-1207`): sites installed (`OK   treedrop: save writer fail (0x939220
 at 0xC6F9B4): 1 call sites`, load slot chained), the save ran (step `save_game` 22:20:42, reload `load_save` 22:21:48, world load #3
