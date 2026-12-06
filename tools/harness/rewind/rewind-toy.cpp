@@ -269,7 +269,7 @@ static void audit() {
   if (n != 2 || WaitForSingleObject((HANDLE)(UINT_PTR)s.hEvtM, 0) != WAIT_OBJECT_0) s.bad |= B_SYNC;
 }
 
-static HWND lastWnd; static HBITMAP lastBmp;  // C_GUI_DEL / C_GDI_DEL undo the last C_GUI / C_GDI_NEW
+static HWND lastWnd; static HBITMAP lastBmp; static HICON lastIcon; static BYTE iconBits[32];  // C_GUI_DEL / C_GDI_DEL undo the last C_GUI / C_GDI_NEW
 static void run(unsigned c) {
   DWORD old; HANDLE h;
   switch (c) {
@@ -342,6 +342,8 @@ static void run(unsigned c) {
     case C_GUI_DEL: DestroyWindow(lastWnd); lastWnd = nullptr; break;
     case C_GDI_NEW: lastBmp = CreateBitmap(1, 1, 1, 1, nullptr); break;  // not a solid brush: gdi32 keeps deleted ones in a cache
     case C_GDI_DEL: DeleteObject(lastBmp); lastBmp = nullptr; break;
+    case C_ICON_NEW: lastIcon = CreateIcon(nullptr, 16, 16, 1, 1, iconBits, iconBits); break;
+    case C_ICON_DEL: DestroyIcon(lastIcon); lastIcon = nullptr; break;
     case C_BRUSH_NEW: CreateSolidBrush(RGB(1, 2, 3)); break;  // its attributes live in user-mode memory win32k allocates
     case C_MUTEX: WaitForSingleObject((HANDLE)(UINT_PTR)s.hMtx, 0); break;  // the command thread now owns it
   }

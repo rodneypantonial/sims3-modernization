@@ -2136,6 +2136,43 @@ Root cause pass on the c13 `sv-smoke-c1205c` FAIL (§42, last bullet). Static an
 - **Next in game:** the same snapshot step again. A pass with `regionsReadByPage` 1 says the one-piece read was the
   problem; a refusal now names the page, error, allocation type and file, which settles I-686-1.
 
+## 47. Window-system guard in the real game: count-only GDI objects, USER growth allowed (2026-12-06, branch `bugfix/rewind-gui-game-1206`, not run in game)
+
+- **Seen:** chain clouded-integ-1205c13, job `sv-lane-d-alarms-c1205c` (rewind start after the previous job of its group
+  had played), 14:23 PHT. The rewind refused and the job fell back to a fresh start:
+  `window-system objects changed (GDI 242 -> 338, count guard: the GDI handle table did not add up)` and
+  `(USER 103 -> 139, windows 7 -> 7: other USER objects ...)`.
+- **GDI cause (verified on this machine, I-687-1):** §45 trusted the handle table only when the entries owned by the target
+  added up to `GetGuiResources` exactly. A real GUI process never does: a shown, painted window and icons charge the
+  process for GDI objects the table names as public (owner `0x8000xxxx`) or as another process's (dwm, csrss). Measured:
+  of 79 running 64-bit GUI processes 18 added up and 61 named fewer objects than the count (conhost 4 of 10, explorer 123
+  of 169), none named more. An in-process probe: bitmap, DC, brush, pen, region and font each +1 named; show + paint +3
+  unnamed (one entry went to owner `0x80000012`); `CreateIcon` +1 unnamed. The toy passed in §45 because its window is
+  message-only and never paints. WOW64 is not the cause: the 64-bit PEB +0xF8 serves a 32-bit target with the same
+  24-byte layout and owner pid (the toy is x86); the PEB32 +0x94 fallback is null on Windows 11 and was removed.
+- **Now** (`gdiHandles`, `guiCount`, `guiCheck` in rewind-spike.cpp):
+  - **GDI:** the named entries keep the exact set compare of §45 (gone or retyped refused, additions are orphans). The rest,
+    `count - named`, is count-only (snapshot stat `gdiOther`). The walk is refused only when the table cannot be read or
+    names more objects than the count; a table that reads at the snapshot but not at the rewind refuses.
+  - **USER:** windows keep the exact set; the rest (menus, cursors, icons, hooks) is count-only.
+  - **Count-only rule (Rodney 2026-12-06: "allow if more objects, since it's safe anyways"):** growth since the snapshot is
+    allowed; a decrease is refused (`other USER|GDI objects a -> b (count only): fewer than at the snapshot`), because an
+    object of the snapshot may be gone. Growth counts against the kind's budget together with the exact-set additions:
+    **GDI 2000, USER 500** per process (`--gui-budget`), summed over the tool session's rewinds. Within one snapshot the
+    growth is already cumulative (orphans stay alive); the growth the last rewind of a snapshot let through is carried into
+    the budget when a new snapshot is taken (`Sess.gdiCarry` / `userCarry`).
+  - **Residual risk, logged once per rewind:** an object destroyed and made again since the snapshot keeps the count, so a
+    count-only object cannot be told apart (`rewind gui: residual risk: ...`).
+  - Log per rewind: `rewind gui: other GDI|USER objects a -> b, c left by earlier snapshots' rewinds (count only)`, then
+    `rewind gui: kept N, added M + K count-only (budget left B), gone G (GDI|window, exact set)`; stats `GDIOtherGrowth`,
+    `USEROtherGrowth`.
+- **Toy** (case `gui`): new commands `C_ICON_NEW` / `C_ICON_DEL` (`CreateIcon` / `DestroyIcon`: one USER object plus GDI
+  bitmaps the table does not name as the toy's). An icon before the snapshot gives `gdiOther` >= 1 on the x86 toy; a second
+  icon after it rewinds (`USEROtherGrowth`, `GDIOtherGrowth` >= 1); the snapshot icon destroyed refuses (fewer); with USER
+  budget 0 a rewind after a new snapshot refuses on the carried growth alone. Full toy selftest PASS (0 FAIL, run alone; a run next to selftest-all failed one `files` check and `rewind-smoke.ts` both times they shared the machine, each passes alone); `node tools/selftest-all.ts` 447 PASS + `rewind-smoke.ts` PASS alone. Exe sha256 `50f1fdbfeda2e7f1d6074842005ba76c0879708426dd066fb57b8363f4e02907` (worktree build 14:31 PHT, git-ignored output).
+- **Next in game:** a rewind start after a played job again; expect `gdiOther` > 0, no `did not add up` refusal, and the
+  growth notes. A `fewer than at the snapshot` refusal there is a real loss of a snapshot object.
+
 ## Spike on the toy process, first version (2026-11-15, history)
 
 The first version (commit 87baa5e7) suspended the threads, copied writable memory and the region map, and on rewind restored
