@@ -4804,3 +4804,16 @@ Fix (cloudedborn, round trip only): the save snap keeps its kept-spawn ids (`CbL
 (`load-snap kept-at-save lot=... ids=N on-lot=M`). Matched by id, never by class: a new object of the same class still differs. Covers every kept spawn
 (§17 page-in spawns and §90 late ones), not only the stone. Not covered (no origin record yet): EA's own `TrySpawnWeatherStone` after a reload while the saved
 stone stays (`sInstance` is never set at load, §17 side note) on a lot live at the save; it did not happen in this job.
+
+## 92. Page-ins before the world-loaded event lost their checks (2026-12-06, triage, build ts3fixes.ol-roundtrip-1206)
+
+ol-timeportal-lastlots-1205-c1205c (c1205c13, and c1205c on 12-05 with the same lots): `roundtrip listed 28 equal 18 differs 11 ... via save 0 pagein 8 row 20
+[0x5DE500554047DE10 objects 520/516 ...; 0x3702005847536CA0 objects 442/440 ...]`, summary `+HoloPet x9, -HoverCarSedan, -HoverCarSports`. The job never passed.
+"via save 0" is expected: the repro travels (travel saves keep their own path) and never saves a game.
+Cause [verified, log + code]: on the second trip the travel load pages 20 of the 28 born lots in before `CbWorldLoaded` (each one after a
+`venue-missed lot=... sim=...` line: the Sim.InternalOnSetLotCurrent backstop pages the lot in while Sims are placed). Each page-in queued its check, then
+`CbWorldLoaded` cleared `sCbChecks` (and the kept / arch lists and the world-builder data notes). Those 20 lots never got a check (no
+`cloudedborn: pagein lot=` line), no arch-twin drop and no `sCbPageIn` entry, so the round trip judged them by the world-file row after live play (§82.1 churn).
+Fix (cloudedborn): checks and their per-lot lists are cleared at world quit, not at the next world-loaded event; checks still queued at that event are marked
+pre-start. They keep the arch-twin drop but skip our world-start replay and arrival pass, because EA's own world start still runs on those lots.
+`sCbPageIn` is cleared at each world load, so a check from an earlier visit to the same world is never read. Household: unchanged (which lots page in and when is the same).
