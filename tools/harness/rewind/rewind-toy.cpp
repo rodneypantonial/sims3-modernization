@@ -269,6 +269,7 @@ static void audit() {
   if (n != 2 || WaitForSingleObject((HANDLE)(UINT_PTR)s.hEvtM, 0) != WAIT_OBJECT_0) s.bad |= B_SYNC;
 }
 
+static HWND lastWnd; static HBITMAP lastBmp;  // C_GUI_DEL / C_GDI_DEL undo the last C_GUI / C_GDI_NEW
 static void run(unsigned c) {
   DWORD old; HANDLE h;
   switch (c) {
@@ -337,7 +338,11 @@ static void run(unsigned c) {
     case C_REARM: SetEvent((HANDLE)(UINT_PTR)s.hEvtR0); SetEvent((HANDLE)(UINT_PTR)s.hEvtR1); Sleep(50); break;
     case C_BUSY_NOGAP: case C_BUSY_GAP:  // into the deep wait first: each pulse then lets it out to the shallow wait and back
       SetEvent((HANDLE)(UINT_PTR)s.hEvtW0); Sleep(5); s.busy = c == C_BUSY_GAP ? 2 : 1; Sleep(100); break;
-    case C_GUI: CreateWindowA("rewind-toy", "", 0, 0, 0, 0, 0, HWND_MESSAGE, nullptr, GetModuleHandleA(nullptr), nullptr); break;
+    case C_GUI: lastWnd = CreateWindowA("rewind-toy", "", 0, 0, 0, 0, 0, HWND_MESSAGE, nullptr, GetModuleHandleA(nullptr), nullptr); break;
+    case C_GUI_DEL: DestroyWindow(lastWnd); lastWnd = nullptr; break;
+    case C_GDI_NEW: lastBmp = CreateBitmap(1, 1, 1, 1, nullptr); break;  // not a solid brush: gdi32 keeps deleted ones in a cache
+    case C_GDI_DEL: DeleteObject(lastBmp); lastBmp = nullptr; break;
+    case C_BRUSH_NEW: CreateSolidBrush(RGB(1, 2, 3)); break;  // its attributes live in user-mode memory win32k allocates
     case C_MUTEX: WaitForSingleObject((HANDLE)(UINT_PTR)s.hMtx, 0); break;  // the command thread now owns it
   }
 }

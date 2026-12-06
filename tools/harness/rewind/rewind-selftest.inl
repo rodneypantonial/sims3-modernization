@@ -110,7 +110,9 @@ static void caseViews(const char* exe) {
   };
   Reg* g = fakeReserved(true);
   r = rewind(t.S, false);
-  CHECK(g && ok(r) && r.stat("viewsSystemGrew") == 1 && r.notes.size() == 1 && r.notes[0].find("window system's") != std::string::npos && t.audit());
+  std::vector<std::string> other;  // the notes besides the per-rewind window-system object lines (docs/270 §45)
+  for (auto& n : r.notes) if (n.rfind("rewind gui:", 0) != 0) other.push_back(n);
+  CHECK(g && ok(r) && r.stat("viewsSystemGrew") == 1 && other.size() == 1 && other[0].find("window system's") != std::string::npos && t.audit());
   if (g) g->state = MEM_COMMIT;
   // any other read-only view still refuses
   g = fakeReserved(false);
@@ -219,9 +221,7 @@ static void caseWaits(const char* exe) {
   CHECK(t.cmd(C_CB_ON));          // the window thread is inside a callback from the kernel
   CHECK(refused(rewind(t.S, false), "user-callback depth") && t.advancing());
   CHECK(t.cmd(C_CB_OFF) && ok(rewind(t.S, false)) && t.audit());
-  CHECK(t.cmd(C_GUI));            // a window made after the snapshot: window-system objects are not rewound
-  CHECK(refused(rewind(t.S, false), "window-system objects changed") && t.advancing());
-  t.S.o.allowGui = true;
+  CHECK(t.cmd(C_GUI));            // a window made after the snapshot: an orphan within the budget (docs/270 §45, case gui)
   CHECK(ok(rewind(t.S, false)) && t.audit());
 }
 static void caseThreads(const char* exe) {
@@ -641,11 +641,38 @@ static void caseSpeed(const char* exe) {
     CHECK(ok(q) && q.stat("hashEqual") == 1 && t.advancing() && t.audit());
   }
 }
+static void caseGui(const char* exe) {  // window-system objects (docs/270 §45): additions are orphans within a budget, a snapshot object gone is refused
+  { Toy t; if (!t.start(exe, "")) return;
+    Result s = snapshot(t.S);
+    CHECK(ok(s) && s.stat("gdiExact") == 1);  // the GDI handle table adds up to GetGuiResources on this Windows build
+    CHECK(t.cmd(C_GUI) && t.cmd(C_GDI_NEW));
+    Result r = rewind(t.S, false); r.print();
+    CHECK(ok(r) && r.stat("windowAdded") >= 1 && r.stat("GDIAdded") >= 1 && r.stat("windowGone") == 0 && r.stat("GDIGone") == 0 && t.audit());
+    double was = r.stat("windowAdded") + r.stat("GDIAdded");
+    r = rewind(t.S, false);  // nothing new: the first rewind's orphans still count against the budget
+    CHECK(ok(r) && r.stat("windowAdded") + r.stat("GDIAdded") >= was && t.audit()); }
+  { Toy t; if (!t.start(exe, "")) return;  // an object of the snapshot destroyed: restored memory would hold a dead handle
+    CHECK(t.cmd(C_GUI) && t.cmd(C_GDI_NEW) && ok(snapshot(t.S)) && t.cmd(C_GUI_DEL));
+    CHECK(refused(rewind(t.S, false), "window handle(s) of the snapshot gone") && t.advancing());
+    CHECK(ok(snapshot(t.S)) && t.cmd(C_GDI_DEL));
+    CHECK(refused(rewind(t.S, false), "GDI handle(s) of the snapshot gone") && t.advancing()); }
+  { Toy t; if (!t.start(exe, "")) return;  // past the budget
+    t.S.o.gdiBudget = 0; t.S.o.userBudget = 0;
+    CHECK(ok(snapshot(t.S)) && t.cmd(C_GUI));
+    CHECK(refused(rewind(t.S, false), "window handle(s) added since the snapshot") && t.advancing());
+    t.S.o.userBudget = 500;
+    CHECK(t.cmd(C_GDI_NEW) && refused(rewind(t.S, false), "GDI handle(s) added since the snapshot") && t.advancing());
+    t.S.o.allowGui = true;
+    CHECK(ok(rewind(t.S, false)) && t.audit()); }
+  { Toy t; if (!t.start(exe, "")) return;  // a first brush: win32k allocates its attribute memory after the snapshot
+    CHECK(ok(snapshot(t.S)) && t.cmd(C_BRUSH_NEW));
+    CHECK(refused(rewind(t.S, false), "is held by the kernel") && t.advancing()); }
+}
 static int selftest(const char* exe, const char* only) {
   struct { const char* name; void (*fn)(const char*); } cases[] = {
     {"basic", caseBasic}, {"views", caseViews}, {"files", caseFiles}, {"waits", caseWaits}, {"threads", caseThreads}, {"keepalive", caseKeepalive},
     {"memory", caseMemory}, {"refusals", caseRefusals}, {"parked", caseParked}, {"writewatch", caseWriteWatch},
-    {"rearm", caseRearm}, {"catch", caseCatch}, {"workerpark", caseWorkerPark}, {"watchdog", caseWatchdog},
+    {"rearm", caseRearm}, {"catch", caseCatch}, {"workerpark", caseWorkerPark}, {"watchdog", caseWatchdog}, {"gui", caseGui},
     {"speed", caseSpeed},
   };
   for (auto& c : cases) {

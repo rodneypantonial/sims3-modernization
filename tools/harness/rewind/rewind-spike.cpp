@@ -10,7 +10,7 @@
 //     the next op ends (docs/270 §21)
 // Options: --allow-game  --plan-only (no memory copy, rewinds only list what they would do and why they would refuse)
 //   --no-coop (do not require the cooperation block; the caller has paused the target)  --quiesce-ms N  --no-time-fix
-//   --reap-workers  --recreate-views  --no-view-probe  --allow-shared-views  --allow-audio  --allow-gui  --allow-module <name>
+//   --reap-workers  --recreate-views  --no-view-probe  --allow-shared-views  --allow-audio  --allow-gui  --gui-budget <gdi> <user>  --allow-module <name>
 //   --allow-gpu (a Vulkan loader or driver module in the target is otherwise refused: the GPU device is then in this process)
 //   --catch-ms N (time a rewind may spend catching busy threads in their snapshot wait, default 2000; 0 = off; docs/270 §18)
 // Under the RTX Remix bridge (docs/270 §12) the bridge client publishes the cooperation block: the tool sends it the ops
@@ -85,6 +85,7 @@ struct Opt {
   bool allowGame = false, coop = true, timeFix = true, reapWorkers = false, recreateViews = false, allowShared = false;
   bool allowAudio = false, allowGui = false, planOnly = false, viewProbe = true;
   DWORD quiesceMs = 5000;
+  long gdiBudget = 2000, userBudget = 500;  // window-system objects made after the snapshot a process may leak, summed over its rewinds (docs/270 §45)
   int retries = 40;
   DWORD catchMs = 2000;  // per rewind: polling single threads until each is back in its snapshot wait (docs/270 §18)
   std::vector<std::string> forbid = {"frida-agent"};                                           // modules that must not be loaded
@@ -198,6 +199,7 @@ struct Snap {
   std::vector<Reg> regs; std::vector<TS> threads; std::vector<HRec> handles; std::vector<View> views;
   HANDLE file = INVALID_HANDLE_VALUE, map = nullptr; unsigned char* store = nullptr; size_t bytes = 0; uint64_t hash = 0;
   LONGLONG vAtFreeze = 0; uint32_t tick = 0; DWORD gdi = 0, user = 0;
+  bool gdiExact = false; std::map<DWORD, WORD> gdiSet, wnd;  // GDI handle -> type, window -> class atom (docs/270 §45)
   std::map<ULONG_PTR, ULONG_PTR> ww;  // allocations with write watch: base -> end
   std::map<ULONG_PTR, std::pair<ULONG_PTR, std::string>> foreign;  // views shared with another process: base -> end, description
   std::vector<std::pair<HANDLE, ULONG>> poolMin;  // worker factories held at their thread count: our handle, the minimum to put back (docs/270 §25)
@@ -213,6 +215,7 @@ struct Sess {
   std::map<DWORD, HANDLE> hold;                  // caught threads kept suspended until the next freeze takes them over
   std::set<DWORD> poolStarts;                    // thread-pool worker starts (TppWorkerThread) seen idle
   RewindWorkerPark* tn = nullptr;                // ts3native [Rewind] Park block, mapped here (docs/270 §19)
+  std::set<DWORD> gdiLeft, wndLeft, gdiPend, wndPend;  // window-system objects earlier rewinds left behind (orphans), and this plan's (docs/270 §45)
 };
 
 static std::vector<Reg> regions(HANDLE p) {
@@ -1146,6 +1149,85 @@ static void wwProbe(Sess& S, Result& r) {
     }
 }
 
+// ---------------------------------------------------------------- window-system objects (docs/270 §45)
+// A rewind puts back memory, not win32k state. Objects made after the snapshot are orphans (restored memory never names
+// them): a leak, fine within a budget. An object of the snapshot that is gone or another type now is a dead handle in
+// restored memory: refused.
+// GDI: the handle table win32k maps read-only into every GUI process (PEB GdiSharedHandleTable): 0x10000 entries of 24
+// bytes {kernel address, owner pid | lock bit, unique, type, flags, user address}; handle = unique << 16 | index.
+// Undocumented (docs/51 I-270-45), so trusted only when the entries owned by the target add up to GetGuiResources.
+static bool gdiHandles(Sess& S, DWORD count, std::map<DWORD, WORD>& out) {
+  out.clear();
+  PROCESS_BASIC_INFORMATION pbi{};
+  ULONG64 tab = 0;
+  if (NtQueryInformationProcess_(S.p, ProcessBasicInformation, &pbi, sizeof pbi, nullptr) >= 0 && pbi.PebBaseAddress) tab = rd<ULONG64>(S.p, (ULONG64)pbi.PebBaseAddress + 0xF8);
+  ULONG_PTR peb32 = 0;
+  if (!tab && NtQueryInformationProcess_(S.p, 26 /* ProcessWow64Information */, &peb32, sizeof peb32, nullptr) >= 0 && peb32) tab = rd<uint32_t>(S.p, peb32 + 0x94);
+  if (!tab) return false;
+  std::vector<unsigned char> b(0x10000 * 24);
+  for (size_t o = 0; o < b.size(); o += 0x10000)
+    if (!ReadProcessMemory(S.p, (void*)(tab + o), b.data() + o, 0x10000, nullptr)) memset(b.data() + o, 0, 0x10000);
+  for (int lo16 = 0; lo16 < 2; ++lo16) {  // owner as the full pid, else as its low word (older layouts name it a USHORT)
+    out.clear();
+    for (DWORD i = 0; i < 0x10000; ++i) {
+      const unsigned char* e = b.data() + i * 24;
+      DWORD own; WORD uniq; memcpy(&own, e + 8, 4); memcpy(&uniq, e + 12, 2);
+      if (lo16 ? (own & 0xFFFF) != (S.pid & 0xFFFF) : (own & ~1u) != S.pid) continue;
+      if (e[14]) out[(DWORD)uniq << 16 | i] = e[14];
+    }
+    if (out.size() == count) return true;
+  }
+  out.clear();
+  return false;
+}
+// USER: windows only (top-level, message-only and every child, by owning process). Menus, cursors, icons, hooks and the
+// rest have no cross-process enumeration: they keep the count guard (USER count minus windows).
+static BOOL CALLBACK winAdd(HWND h, LPARAM l) { ((std::vector<HWND>*)l)->push_back(h); return TRUE; }
+static void windows(DWORD pid, std::map<DWORD, WORD>& out) {
+  out.clear();
+  std::vector<HWND> top, all;
+  EnumWindows(winAdd, (LPARAM)&top);
+  for (HWND h = nullptr; (h = FindWindowExA(HWND_MESSAGE, h, nullptr, nullptr)) != nullptr;) top.push_back(h);
+  for (HWND h : top) { all.push_back(h); EnumChildWindows(h, winAdd, (LPARAM)&all); }
+  for (HWND h : all) {
+    DWORD p = 0;
+    if (GetWindowThreadProcessId(h, &p) && p == pid) out[(DWORD)(ULONG_PTR)h] = GetClassWord(h, GCW_ATOM);
+  }
+}
+// One kind: refuses a snapshot handle that is gone or changed type, and additions (this rewind's plus orphans of earlier
+// rewinds still alive) past the budget. Returns the additions, kept as orphans once the rewind goes ahead.
+static std::set<DWORD> guiSet(Result& r, const char* kind, const std::map<DWORD, WORD>& was, const std::map<DWORD, WORD>& now,
+                              const std::set<DWORD>& left, long budget) {
+  std::set<DWORD> add;
+  for (DWORD h : left) if (now.count(h)) add.insert(h);
+  for (auto& [h, t] : now) if (!was.count(h)) add.insert(h);
+  size_t kept = 0, gone = 0; DWORD first = 0;
+  for (auto& [h, t] : was) {
+    auto it = now.find(h);
+    if (it != now.end() && it->second == t) kept += !add.count(h);
+    else if (!gone++) first = h;
+  }
+  long rest = budget - (long)add.size();
+  r.notes.push_back(fmt("rewind gui: kept %zu, added %zu (budget left %ld), gone %zu (%s, exact set)", kept, add.size(), rest, gone, kind));
+  std::string k = kind; r.add((k + "Gone").c_str(), (double)gone); r.add((k + "Added").c_str(), (double)add.size());
+  if (gone) r.refuse(fmt("window-system objects changed: %zu %s handle(s) of the snapshot gone or of another type now (first %lx): restored memory would use dead handles", gone, kind, first));
+  if (rest < 0) r.refuse(fmt("window-system objects changed: %zu %s handle(s) added since the snapshot over this process's rewinds, past the budget of %ld", add.size(), kind, budget));
+  return add;
+}
+static void guiCheck(Sess& S, Result& r) {
+  const Snap& s = S.s;
+  DWORD gdi = GetGuiResources(S.p, GR_GDIOBJECTS), user = GetGuiResources(S.p, GR_USEROBJECTS);
+  r.add("gdiDelta", (double)gdi - s.gdi); r.add("userDelta", (double)user - s.user);
+  if (S.o.allowGui) return;
+  std::map<DWORD, WORD> now;
+  if (s.gdiExact && gdiHandles(S, gdi, now)) S.gdiPend = guiSet(r, "GDI", s.gdiSet, now, S.gdiLeft, S.o.gdiBudget);
+  else if (gdi != s.gdi) r.refuse(fmt("window-system objects changed (GDI %lu -> %lu, count guard: the GDI handle table did not add up): they are not rewound", s.gdi, gdi));
+  windows(S.pid, now);
+  S.wndPend = guiSet(r, "window", s.wnd, now, S.wndLeft, S.o.userBudget);
+  long was = (long)s.user - (long)s.wnd.size(), is = (long)user - (long)now.size();
+  r.notes.push_back(fmt("rewind gui: other USER objects %ld -> %ld (menus, cursors, icons, hooks: count guard)", was, is));
+  if (was != is) r.refuse(fmt("window-system objects changed (USER %lu -> %lu, windows %zu -> %zu: other USER objects %ld -> %ld, count guard): they are not rewound", s.user, user, s.wnd.size(), now.size(), was, is));
+}
 static Result snapshot(Sess& S) {
   Result r; r.op = "snapshot";
   Lap lap{r};
@@ -1208,6 +1290,8 @@ static Result snapshot(Sess& S) {
   systemViews(S, s, r);
   lap("views");
   s.gdi = GetGuiResources(S.p, GR_GDIOBJECTS); s.user = GetGuiResources(S.p, GR_USEROBJECTS);
+  s.gdiExact = gdiHandles(S, s.gdi, s.gdiSet); windows(S.pid, s.wnd);
+  r.add("gdiExact", s.gdiExact);
   if (S.coop) {
     s.tick = rd<uint32_t>(S.p, COOP(tick));
     s.vAtFreeze = tFreeze - rd<int64_t>(S.p, COOP(skewQpc));
@@ -1560,6 +1644,17 @@ static void planRest(Sess& S, Result& r, Plan& pl, const std::vector<Reg>& now) 
   for (auto& g : s.regs) if (g.type == MEM_PRIVATE) was[g.abase] = g.base + g.size;
   for (auto& g : now) if (g.type == MEM_PRIVATE) is[g.abase] = g.base + g.size;
   for (auto& [b, e] : is) if (!was.count(b) || was[b] != e) pl.freeAllocs.push_back(b);
+  // memory the kernel secured (win32k: the page a first solid brush brings) refuses a protection change and a free
+  // (error 87): probed here, on the frozen target, so the rewind refuses instead of failing half way (docs/270 §45)
+  std::set<ULONG_PTR> fresh(pl.freeAllocs.begin(), pl.freeAllocs.end());
+  for (auto& g : now) {
+    if (g.type != MEM_PRIVATE || g.state != MEM_COMMIT || !fresh.count(g.abase) || (g.prot & PAGE_GUARD)) continue;
+    DWORD old = 0;
+    if (!VirtualProtectEx(S.p, (void*)g.base, g.size, PAGE_READONLY, &old)) {
+      r.refuse(fmt("allocation %p (+%zx) made after the snapshot is held by the kernel (protection change refused: error %lu): it cannot be freed", (void*)g.abase, (size_t)(g.base + g.size - g.abase), GetLastError()));
+      fresh.erase(g.abase);
+    } else if (!VirtualProtectEx(S.p, (void*)g.base, g.size, old, &old)) r.refuse(fmt("cannot put back the protection of %p after the free probe: error %lu", (void*)g.base, GetLastError()));
+  }
   for (auto& [b, e] : was) if (!is.count(b) || is[b] != e) pl.reserve.push_back({b, e});
   // pages committed inside a kept view cannot be taken back
   for (auto& g : s.regs)
@@ -1579,9 +1674,7 @@ static void planRest(Sess& S, Result& r, Plan& pl, const std::vector<Reg>& now) 
       }
   for (auto& v : nowViews)
     if (v.type == MEM_IMAGE && hasAny(baseName(v.file), S.o.forbid)) r.refuse("module " + baseName(v.file) + " is loaded (detach the probe first)");
-  DWORD gdi = GetGuiResources(S.p, GR_GDIOBJECTS), user = GetGuiResources(S.p, GR_USEROBJECTS);
-  r.add("gdiDelta", (double)gdi - s.gdi); r.add("userDelta", (double)user - s.user);
-  if ((gdi != s.gdi || user != s.user) && !S.o.allowGui) r.refuse(fmt("window-system objects changed (GDI %lu -> %lu, USER %lu -> %lu): they are not rewound", s.gdi, gdi, s.user, user));
+  guiCheck(S, r);
 }
 
 // Puts the wanted handle values back into the target: duplicate until the wanted value comes up, close the rest.
@@ -1867,6 +1960,7 @@ static Result rewind(Sess& S, bool planOnly, uint32_t runTicks = 0) {
   r.add("allocsFreed", (double)pl.freeAllocs.size()); r.add("allocsReserved", (double)pl.reserve.size());
   for (auto& [o, th] : pl.set) r.add("threadsRestarted", o->kernel);
   if (r.code || planOnly) { thaw(S); unpark(S); return r; }
+  S.gdiLeft = S.gdiPend; S.wndLeft = S.wndPend;  // from here on the additions are orphans: restored memory does not know them
   if (!S.bridge) break;
   // The bridge client must run to send the rewind op: resume (its thread stays parked), let the server go back, plan again.
   thaw(S);
@@ -2045,6 +2139,7 @@ static Opt options(int argc, char** argv, int from) {
     else if (a == "--allow-shared-views") o.allowShared = true;
     else if (a == "--allow-audio") o.allowAudio = true;
     else if (a == "--allow-gui") o.allowGui = true;
+    else if (a == "--gui-budget" && i + 2 < argc) { o.gdiBudget = strtol(argv[++i], nullptr, 10); o.userBudget = strtol(argv[++i], nullptr, 10); }
     else if (a == "--allow-gpu") o.allowGpu = true;
     else if (a == "--no-view-probe") o.viewProbe = false;
     else if (a == "--quiesce-ms" && i + 1 < argc) o.quiesceMs = strtoul(argv[++i], nullptr, 10);

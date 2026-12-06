@@ -253,7 +253,7 @@ is not measured.
   an open device. `--allow-audio` overrides. Toy: `refusals` (real `waveOutOpen`, and the flag). Game fact: `ts3probe.py`
   `ensure_audio_off` only mutes (levels 0, mute 1); dsound.dll, AudioSes.dll and MMDevAPI.dll were mapped in the 11-15 census
   snapshot [verified: read]. Whether sound threads exist then is what smoke job 1 reports.
-- Window system: refused when the GDI or USER object count differs from the snapshot (`--allow-gui` overrides). Toy: `waits`.
+- Window system: refused when a GDI handle or window of the snapshot is gone or retyped, when additions pass the budget, or when the other USER objects count differs (§45; `--allow-gui` overrides). Toy: `gui`.
 - Write-watch allocations: since §15 kept, every page made dirty again after a rewind (a superset for a Boehm-style GC); an unknown importer of GetWriteWatch refuses. Toy: `writewatch`.
 
 ### 8.7 Verification after each rewind (before any thread is resumed)
@@ -2053,6 +2053,50 @@ Root cause pass on the c13 `sv-smoke-c1205c` FAIL (§42, last bullet). Static an
   `sv-smoke-c1205c` (rewindRequire snapshot; body steps 9-27 = save, `main_menu`, `load_save`) + `sv-smoke-rewind-c1205c13`
   (rewindRequire rewind) on the c12 set of c13b, Bin state player-rewind. Run from this worktree so its rewind-spike.exe is
   used (`rewind-smoke.ts` takes the checkout's own build). PASS = no WorldLoadFailed after the snapshot and the rewind job PASSes.
+
+## 45. Window-system objects: exact sets instead of counts (2026-12-06, branch `bugfix/rewind-gui-objects-1206`, not run in game)
+
+- **Seen:** job `sv-smoke-rewind-c1205c13` (snapshot at the main menu, the job before loaded Sunset Valley) refused with
+  `window-system objects changed (GDI 242 -> 410, USER 103 -> 166): they are not rewound` once the bridge cap
+  (`rewindMaxKeptMB` 4096, §41) held. The §36 guard compared counts only.
+- **Why counts are the wrong test:** a rewind puts back process memory, not win32k state. An object made after the snapshot
+  is never named by restored memory: an orphan (a leak). An object of the snapshot that is gone, or whose handle now names
+  another type, is a dead handle in restored memory: that is the danger.
+- **Now** (`guiCheck`, rewind-spike.cpp), per kind:
+  - **GDI, exact set** [inferred, I-685-1]: at the snapshot and at each rewind the tool reads the GDI handle table win32k maps
+    read-only into every GUI process (PEB `GdiSharedHandleTable`, 64-bit PEB +0xF8, else PEB32 +0x94): 0x10000 entries of 24
+    bytes, owner pid at +8 (bit 0 = lock), unique word at +12, type at +14; handle = unique << 16 | index. The set is used
+    only when the entries owned by the target add up to `GetGuiResources(GR_GDIOBJECTS)` exactly (snapshot stat `gdiExact`);
+    otherwise GDI falls back to the count guard (`count guard: the GDI handle table did not add up`).
+  - **USER windows, exact set:** `EnumWindows` + message-only windows (`FindWindowEx(HWND_MESSAGE)`) + `EnumChildWindows`
+    of each, kept when `GetWindowThreadProcessId` names the target; identity = HWND (it carries a reuse counter) + class atom.
+  - **Other USER objects (menus, cursors, icons, hooks, accelerators): count guard.** No cross-process enumeration exists;
+    `USER count - windows` must equal the snapshot's, else refused (`other USER objects a -> b, count guard`).
+  - Refused when a snapshot handle is gone or has another type. Additions are allowed within a budget per process:
+    **2000 GDI, 500 windows** (`Opt.gdiBudget` / `userBudget`, `--gui-budget <gdi> <user>`; the per-process limits are 10000
+    each). The budget is cumulative over the rewinds of one tool session: orphans an earlier rewind left behind still alive
+    count again (`Sess.gdiLeft` / `wndLeft`, taken over when a rewind goes ahead), also after a new snapshot.
+  - Additions are never destroyed: the tool cannot prove an orphan unreferenced (a cached solid brush is reused by gdi32
+    after `DeleteObject`), and GDI/USER handles cannot be closed from another process.
+  - Log per rewind (`notes`): `rewind gui: kept N, added M (budget left B), gone G (GDI, exact set)`, the same for `window`,
+    and `rewind gui: other USER objects a -> b (menus, cursors, icons, hooks: count guard)`; stats `GDIAdded`, `GDIGone`,
+    `windowAdded`, `windowGone`, `gdiDelta`, `userDelta`. `--allow-gui` still skips the whole check.
+- **Kernel-held allocations** [inferred, I-685-2]: allowing additions exposed a second hazard. The toy's first solid brush
+  brings a one-page private RW allocation that `VirtualFreeEx` refuses with error 87, so the rewind failed half way and
+  ended the target (exit 3). The page is not the brush's attribute address (that lies in an older pool), so it cannot be
+  named by handle. The plan now probes every committed region of an allocation made after the snapshot with a protection
+  change to read-only and back (target frozen): a refused change (error 87 on that page) means memory the kernel secured,
+  and the rewind refuses (`allocation %p (+n) made after the snapshot is held by the kernel ...: it cannot be freed`,
+  census kind `kernel-held-alloc`) instead of failing. Until a follow-up leaves such pages alone as part of the orphan,
+  a world load that makes the first solid brush after the snapshot still refuses here.
+- **Toy** (case `gui`, `build.cmd gui`): window + bitmap added after the snapshot rewind (twice: orphans still counted); a
+  snapshot window destroyed and a snapshot bitmap deleted each refuse; budget 0 refuses a window, then a bitmap;
+  `--allow-gui` rewinds; a first solid brush refuses as kernel-held, target alive. Commands `C_GUI_DEL`, `C_GDI_NEW`
+  (`CreateBitmap`, not a solid brush: gdi32 caches deleted solid brushes), `C_GDI_DEL`, `C_BRUSH_NEW`. Case `waits` now
+  rewinds over a window made after the snapshot. Full toy selftest PASS; `node tools/selftest-all.ts` 448 PASS, 0 FAIL.
+  Exe sha256 `9eb791b0a2b0e14f7a5aa31d7e73b3b143164fe68d477d809769380ec4b6a989` (worktree build, git-ignored output).
+- **Next in game:** the c13 pair again; the per-kind notes say which part (GDI gone, windows, other USER count, kernel-held
+  page) remains.
 
 ## Spike on the toy process, first version (2026-11-15, history)
 
