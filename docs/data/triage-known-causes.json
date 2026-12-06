@@ -136,6 +136,13 @@
      "noMatch": ["ts3fixes: cloudedborn: roundtrip-diff lot=0xF59000345CBEA780 via=save objects 82/83 held 0/0 native 82/83 sims 1/1 diff missing TreePlumbPurple leveldiff -TreePlumbPurple@L0 invdiff none"] }
   },
   {
+   "id": "roundtrip-before-queued-check", "on": "lot", "verdict": "known", "fix": ["88a818f59"],
+   "class": "round trip judged a lot by its row while its page-in check was still queued (status left 0 .. checks 1): the arch twins CbFinish drops were still on the lot (docs/370 §89)",
+   "match": "cloudedborn: roundtrip-diff lot=0x[0-9A-F]{16} objects \\d+/\\d+ native \\d+ sims \\d+ diff extra (Pool|Stairs)x\\d+[^\\n]*\\n[\\s\\S]*cloudedborn: arch-twins lot=0x[0-9A-F]{16} arch=\\d+ layer=\\d+ dropped=[1-9]",
+   "cases": { "match": ["ts3fixes: cloudedborn: roundtrip-diff lot=0x6C11001AFEEEF710 objects 155/153 native 157 sims 0 diff extra Poolx2 leveldiff +Pool@L-1 x2\nts3fixes: cloudedborn: arch-twins lot=0x6C11001AFEEEF710 arch=2 layer=2 dropped=2 busy=0 wbd=0"],
+     "noMatch": ["ts3fixes: cloudedborn: roundtrip-diff lot=0x6C11001AFEEEF710 objects 155/153 native 157 sims 0 diff extra Poolx2 leveldiff +Pool@L-1 x2", "ts3fixes: cloudedborn: arch-twins lot=0x6C11001AFEEEF710 arch=2 layer=2 dropped=2 busy=0 wbd=0"] }
+  },
+  {
    "id": "recloud-reload-hidden-beside", "on": "lot", "verdict": "known", "fix": ["31cce82bf", "102b9bd4c"],
    "class": "re-clouded lot paged at the save: a load-time native-only object beside the page counted at the reload-in (docs/370 §88)",
    "match": "recloud reload-in lot=0x[0-9A-F]{16} census=differs objects=\\d+/\\d{2,} kept-out=\\d+( beside-out=\\d+)? missing \\[\\] extra \\[<no script>(, <no script>)*\\]",
