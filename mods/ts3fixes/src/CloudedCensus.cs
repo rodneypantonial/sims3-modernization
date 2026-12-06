@@ -308,7 +308,7 @@ namespace Ts3Fixes
         {
             key = null;
             if (g is RabbitHole) { key = "rabbit hole"; return key; }
-            if (g is IUrnstone && !(sCldLiftWb >= 0 && CloudedCore.UrnLift)) { key = "urnstone"; return key; }
+            if (g is IUrnstone && !(sCldLiftWb >= 0 && CloudedCore.SpecialLifted("urnstone"))) { key = "urnstone"; return key; }
             if (g is IHasWorldBuilderData && !CldLifted(CloudedCore.kPinWorldBuilder)) { key = CloudedCore.kPinWorldBuilder; return key; }
             // RoleManagerTask fills roles from Queries.GetObjects<IRoleGiver>() every tick (docs/370 12.2, docs/901 §5): any role
             // giver keeps its lot loaded, by interface, so classes not on the pin list are covered too
