@@ -205378,7 +205378,7 @@
           "lot": "lot:17694643159120894128"
         },
         "waitS": 3,
-        "note": "GIF only (recordGif): look at the re-clouded lot 0xF5900033F6B258B0 before the spawn/page-in; soft, no check reads it"
+        "note": "camera only: look at the re-clouded lot 0xF5900033F6B258B0 before the spawn/page-in; soft, no check reads it"
       },
       {
         "soft": true,
@@ -205959,7 +205959,7 @@
           "lot": "lot:3963731004130411360"
         },
         "waitS": 3,
-        "note": "GIF only (recordGif): look at the clouded lot 0x37020058F6654360 (fog) before the fill pages it in; soft, no check reads it"
+        "note": "camera only: look at the clouded lot 0x37020058F6654360 (fog) before the fill pages it in; soft, no check reads it"
       },
       {
         "cmd": "set_speed",
