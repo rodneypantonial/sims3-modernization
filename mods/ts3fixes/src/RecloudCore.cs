@@ -110,6 +110,14 @@ namespace Ts3Fixes
         // census line of one native lot-vector object; the census is the vector only, so kept (outside the vector) never counts
         public static string CensusLine(ulong id, string cls) { return id.ToString("X16") + ":" + (cls ?? "<no script>"); }
 
+        // VFX effect object (kEffectsObjectResourceID, docs/662 §5): EA's script owner makes it in OnStartup / its state code
+        // (Fountain.StartSoundAndEffects, Stereo speakers: VisualEffect.Create + ParentTo) and Dispose destroys it, so every
+        // page-in remakes it under a new id (c1205c13 OL 0x37020057BB38CB80: FountainModern x5 "fountainModern", StereoExpensive
+        // x2 "stereoExpensiveModernFx"). A slotted effect is named by its owner and effect instance instead of its id: same owner,
+        // same effect = same line; another owner, another effect, a lost or extra one still differs. No owner = plain id line.
+        public const uint kEffectType = 0x2DA18F83;
+        public static string EffectLine(ulong owner, ulong instance) { return "FX" + owner.ToString("X16") + "." + instance.ToString("X8") + ":<no script>"; }
+
         // the class part of a census line (a reload check that does not depend on ids)
         public static string ClassOf(string line) { int i = line.IndexOf(':'); return i < 0 ? line : line.Substring(i + 1); }
 

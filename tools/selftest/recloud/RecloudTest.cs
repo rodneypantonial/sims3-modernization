@@ -222,6 +222,15 @@ static class RecloudTest
         Chk(RecloudCore.Grown(gOut, gNow, new List<ulong> { 0x30 }).Count == 0, "grown: a kept item joining the lot vector is not growth");
         Chk(RecloudCore.Grown(gOut, gNow, new List<ulong>()).Count == 1, "grown: an id new since the page-out is growth");
         Chk(RecloudCore.Grown(gOut, new List<string> { RecloudCore.CensusLine(1, "S.Shelf") }, null).Count == 0, "grown: a missing object is not growth (census check names it)");
+        // owned effects (c1205c13 OL fountains / stereo): remade under new ids, named by owner + effect
+        List<string> fOut = new List<string> { RecloudCore.CensusLine(1, "S.Fountain"), RecloudCore.EffectLine(1, 0x6D8EBE60), RecloudCore.EffectLine(2, 0xB119EAEF), RecloudCore.EffectLine(2, 0xB119EAEF) };
+        List<string> fNow = new List<string>(fOut);
+        Chk(RecloudCore.SameLines(fOut, fNow) && RecloudCore.Grown(fOut, fNow, null).Count == 0, "effect: same owner + effect after a page-in is equal, not growth");
+        fNow.Add(RecloudCore.EffectLine(2, 0xB119EAEF));
+        Chk(!RecloudCore.SameLines(fOut, fNow), "effect: a third speaker effect on the owner still differs");
+        fNow = new List<string> { fOut[0], RecloudCore.EffectLine(3, 0x6D8EBE60), fOut[2], fOut[3] };
+        Chk(!RecloudCore.SameLines(fOut, fNow) && RecloudCore.Grown(fOut, fNow, null).Count == 1, "effect: the effect under another owner differs and is growth");
+        Chk(!RecloudCore.SameLines(fOut, new List<string> { fOut[0], RecloudCore.EffectLine(1, 0x11111111), fOut[2], fOut[3] }), "effect: another effect on the same owner differs");
         Chk(RecloudCore.ClassOf(c1[0]) == "Bookshelf", "class part of a census line");
         Chk(RecloudCore.Hash(new List<string>()) == 2166136261u && RecloudCore.Hash(c1) != RecloudCore.Hash(new List<string> { c1[1], c1[0] }), "FNV over the sorted lines (order matters, callers sort)");
 
