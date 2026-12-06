@@ -473,7 +473,7 @@ namespace Ts3Fixes
             return CloudedCore.HeldKind(g.InInventory, inv != null && inv.Owner is Sim, carried);
         }
 
-        class CbLotState { public int Count, Rand, Sims, Native, Held, SimHeld, Outside, Fx, Spawn; public List<string> Odd = new List<string>(), NoScript = new List<string>();public uint Census, Worth, HeldCensus; public List<string> Inv = new List<string>(); public List<ulong> Ids = new List<ulong>(); public List<string> Classes = new List<string>(), Lv = new List<string>(); public List<string> Rt; public List<ulong> RtIds = new List<ulong>(), SimIds = new List<ulong>(); public List<ObjectGuid> Kept; public List<CloudedCore.ObjRec> Recs; }
+        class CbLotState { public int Count, Rand, Sims, Native, Held, SimHeld, Outside, Fx, Spawn; public List<string> Odd = new List<string>(), NoScript = new List<string>();public uint Census, Worth, HeldCensus; public List<string> Inv = new List<string>(); public List<ulong> Ids = new List<ulong>(); public List<string> Classes = new List<string>(), Lv = new List<string>(); public List<string> Rt; public List<ulong> RtIds = new List<ulong>(), SimIds = new List<ulong>(); public List<ulong> NatIds = new List<ulong>(); public List<string> NatKeys = new List<string>(); public List<bool> NatPx = new List<bool>(); public List<ObjectGuid> Kept; public List<CloudedCore.ObjRec> Recs; }
         static CbLotState CbState(Lot lot, ulong id) { return CbState(lot, id, null); }
         // carried: kept spawn ids of the save snap (§91): the same objects after the reload stay out, as they were at the save
         static CbLotState CbState(Lot lot, ulong id, List<ObjectGuid> carried)
@@ -541,9 +541,11 @@ namespace Ts3Fixes
             for (int i = 0; i < vn; i++)
             {
                 ObjectGuid o = new ObjectGuid(CloudedNative.LotObject(Lo(id), Hi(id), i));
-                if (Simulator.GetProxy(o) != null) { if (GameObject.GetObject<Sim>(o) != null) vecSims++; continue; }
                 string key; uint kt = 0;
                 try { ResourceKey k = World.ObjectGetProductKey(o); kt = k.TypeId; key = k.ToString(); } catch (Exception x) { key = x.GetType().Name; }
+                bool px = Simulator.GetProxy(o) != null;
+                s.NatIds.Add(o.Value); s.NatKeys.Add(key); s.NatPx.Add(px);   // §110 diag: every vector entry by id (roundtrip-native lines)
+                if (px) { if (GameObject.GetObject<Sim>(o) != null) vecSims++; continue; }
                 // §104 R1 (replaces §102's owner-less-only test): every native-only effect, slotted or not, is an owner's VisualEffect or a saved
                 // copy of one, made again at each owner startup and freed by GC timing; out of the count at every end. Its owner still counts.
                 if (CloudedCore.NativeOnlyOut(kt)) { s.Fx++; continue; }
@@ -1678,6 +1680,8 @@ namespace Ts3Fixes
                         + " outside " + b.Outside + "/" + a.Outside + " fx " + b.Fx + "/" + a.Fx + " odd [" + string.Join(",", b.Odd.ToArray()) + "]/[" + string.Join(",", a.Odd.ToArray()) + "]");
                     // §94 diag: each save-side id of a class the reload lacks, m = in the world-file mark, r = alive after the reload
                     if (sd.Length > 0) CbDiag("cloudedborn: roundtrip-ids lot=0x" + lot.LotId.ToString("X16") + " " + CbRtIds(lot.LotId, a, b));
+                    // §110: native vector at the save vs the reload by id: destroyed after the load (missing) or kept without a script proxy
+                    foreach (string ln in CloudedCore.NativeIdLines("cloudedborn: roundtrip-native lot=0x" + lot.LotId.ToString("X16"), a.NatIds, a.NatKeys, a.NatPx, b.NatIds, b.NatKeys, b.NatPx, a.Ids, b.Ids, 16)) CbDiag(ln);
                     CbObjDiff(lot, lot.LotId, "save", a.Recs, b, CbF(CbF(CbF(CbF(CbF(CbF("", "census", b.HeldCensus.ToString("x8"), a.HeldCensus.ToString("x8"), b.HeldCensus != a.HeldCensus), "worth", b.Worth.ToString(), a.Worth.ToString(), b.Worth != a.Worth),
                         "level", sl.Replace(' ', '_'), null, sl.Length > 0), "random", b.Rand.ToString(), a.Rand.ToString(), b.Rand != a.Rand), "objects", b.Count.ToString(), a.Count.ToString(), b.Count != a.Count), "inv", b.Inv.Count.ToString(), a.Inv.Count.ToString(), si.Length > 0));   // docs/370 §96: which objects, by id
                     continue;

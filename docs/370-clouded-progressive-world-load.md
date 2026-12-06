@@ -5346,3 +5346,39 @@ logged, game live at 22:22:08), but neither arm logged `treedrop: save lot=`, so
   (`0xF590003344965820` x3, `0xF59000345CBEA900`, `0x6C1100346E873E20`, `0xF5900033BA9E8C60`), each destroyed once per `.world`
   load and not at the save load, identical in both arms: EA behaviour on the world file, unrelated to the tree ids.
 
+
+## 110. Tree drop rerun 1: trees are in the native vector at the load slot, gone at the managed round trip (2026-12-07, ledger §693)
+
+Cause still open. Evidence from `clouded-bp-treedrop-ab-rerun1-1207` (both arms produced data this time):
+
+- [verified, log] Native writer + load-slot compare (§108/§109), both arms: lot `0xF59000345CBEA780`
+  `treedrop: save ... objects=83 written=83 failed=0` and `treedrop: compare ... saved=83 loaded=83 missing=0 extra=0 equal`.
+  Lot `0xF5900033449658C0`: `saved=265 loaded=264 missing=1`, the missing id a `0xF875...` runtime id in both arms
+  (A `0xF87500F61099F8C0`, B `0xF87500F610A885D0`). So the writer wrote both trees and the load slot read them back.
+- [verified, log] Managed arm B, later, at the load snap / round trip (`CbState`, `CbRoundTrip`):
+  `clouded-ids: differs lot=0xF59000345CBEA780 when=roundtrip gone 1 new 0 -2859003729D21E80` (TreePlumbPurple, no `alive`:
+  `GameObject.GetObject` returns null), `roundtrip-diff ... objects 82/83 ... native 82/83`, and `0xF5900033449658C0`
+  `objects 264/265 native 264/265`, missing TreeBamboo `0x285900372A34AA10`. The `odd [...]` list that would show a
+  `<no script>` entry is cut at the 480-char line limit and carries no ids; the `0xF875` object is never named by managed code.
+- [inferred] The `0xF875` object vanilla also loses is a runtime effect (type `0x2DA18F83`) that EA's event `0x27` handler
+  `0x945200` vetoes at the save and recreates at load (§107 (d)); the rerun names its product key.
+
+Open question: between the native load slot and the managed load snap, is the tree (a) gone from the native vector (destroyed
+after the load), or (b) still in the vector with no script proxy?
+
+Diag (ts3fixes, no behaviour change, only on the existing CloudedBorn round-trip diag path): `CbState` now records every native
+vector entry (id, product key, `Simulator.GetProxy != null`) in `CbLotState.NatIds/NatKeys/NatPx`. On a via=save round-trip
+differ, after `roundtrip-diff`, `CloudedCore.NativeIdLines` (selftest cloudedcensus) logs at most 16 lines of 4 entries:
+`cloudedborn: roundtrip-native lot=0x.. missing <id>:<key>:<s|n>` (in the vector at the save, not at the reload; s/n = script
+proxy at the save), `extra <id>:<key>:<s|n>` (the reverse), `noproxy <id>:<key>` (proxy at the save, none at the reload) and
+`scriptgone <id> native=yes|no proxy=yes|no` (a save-side script id not alive at the reload, and its native state then).
+Builds `ts3fixes.package.bp-tree-native-ids-1207` (ol-rerun1-1207 tuning) and `ts3native.asi.bp-tree-native-ids-1207`
+(`0.36.313-treedrop1207c`, §108 TreeDropDiag merged on ol-rerun1-1207). Queue `clouded-bp-treedrop-ab-rerun2-1207`: rerun1's
+arms A (Born=0) and B (clouded), both TreeDropDiag=1, plus the BP nocam job of `clouded-ol-rerun1-1207`; no check loosened
+(arm A `missing=0` stays: the class of the `0xF875` object is what this rerun proves).
+
+What the rerun decides:
+- `scriptgone 2859003729D21E80 native=no` (or `missing` names it): the tree was destroyed after the load: find who (next step a
+  destroy-side diag on the vector between the load slot and the load snap).
+- `native=yes proxy=no` (or `noproxy` names it): the world-file object stayed in the vector without script init: our page-in /
+  born path skipped script init for it = ours, fix exactly.

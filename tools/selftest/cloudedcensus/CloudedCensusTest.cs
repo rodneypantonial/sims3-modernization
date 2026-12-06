@@ -722,6 +722,22 @@ static class CloudedCensusTest
         Check(CloudedCore.ClassDiff(mk, new List<string> { "G.Ingredient", "G.Ingredient", "G.PlantBoxwood", "G.LotPond", "G.Chair" }) == "extra Chair", "diff names an extra class");
         Check(CloudedCore.ClassDiff(mk, new List<string> { "G.PlantBoxwood", "G.Chair", "G.LotPond" }) == "missing Ingredientx2; extra Chair", "diff both ways, counted");
         Check(CloudedCore.ClassDiff(mk, new List<string>(mk)) == "", "equal lists: empty diff");
+        {
+            // docs/370 §110 roundtrip-native: 1 = kept both ends, 2 = destroyed after the load, 3 = proxy lost, 4 = new at the reload
+            List<string> nl = CloudedCore.NativeIdLines("h", new List<ulong> { 1, 2, 3 }, new List<string> { "k1", "k2", "k3" }, new List<bool> { true, false, true },
+                new List<ulong> { 1, 3, 4 }, new List<string> { "k1", "k3", "k4" }, new List<bool> { true, false, false },
+                new List<ulong> { 1, 3, 9 }, new List<ulong> { 1 }, 16);
+            Check(nl.Count == 4, "native ids: one line per kind");
+            Check(nl.Count == 4 && nl[0] == "h missing 0000000000000002:k2:n", "native ids: destroyed after the load named with its key");
+            Check(nl.Count == 4 && nl[1] == "h extra 0000000000000004:k4:n", "native ids: new at the reload");
+            Check(nl.Count == 4 && nl[2] == "h noproxy 0000000000000003:k3", "native ids: proxy at the save, none at the reload");
+            Check(nl.Count == 4 && nl[3] == "h scriptgone 0000000000000003 native=yes proxy=no 0000000000000009 native=no proxy=no", "native ids: script ids gone, native/proxy state");
+            List<ulong> many = new List<ulong>(); List<string> mkeys = new List<string>(); List<bool> mpx = new List<bool>();
+            for (ulong i = 0; i < 100; i++) { many.Add(i); mkeys.Add("k"); mpx.Add(false); }
+            List<string> capped = CloudedCore.NativeIdLines("h", many, mkeys, mpx, new List<ulong>(), new List<string>(), new List<bool>(), new List<ulong>(), new List<ulong>(), 16);
+            Check(capped.Count == 16 && capped[0].Split(' ').Length == 6, "native ids: 4 entries a line, capped at 16 lines");
+            Check(CloudedCore.NativeIdLines("h", many, mkeys, mpx, many, mkeys, mpx, many, many, 16).Count == 0, "native ids: equal ends log nothing");
+        }
 
         // docs/370 §96: object diff by id (save vs reload), by class count (mark vs now), cap with "more=N", equal = no lines
         {
