@@ -4878,3 +4878,14 @@ seen live 12-06 on lot `0x090800218A79BDF0`; **open**, an exact mark-time fix fr
 venue type 3 (Isla Paradiso rabbit holes, rule 14; **open**). Player household homes are never cloudable by rule and are not in the world files, so 0 rows. Lifted since 1205b:
 urnstones 38 (`kCloudedBornUrns`, upper bound), time statue 1, time portals 2, PublicRoomMarker apartment 1 (born yes by scan; needs live proof for urns).
 Per world and per family: see the md. Next open fix: untagged venue from the world-file object counts.
+
+## 96. Object diff: which objects differ after cloud/uncloud and save/reload, scripted (2026-12-06, build ts3fixes.clouded-objdiff-1206)
+The round-trip and page-in checks logged a count and a hash (`objects 520/516 census d57b0534/8c1ee3ec`), so finding the object took an agent. [verified: code] Now each lot whose check differs also logs one object-diff block, under the existing clouded diag (no new switch, nothing on an equal lot, logging only; household rules untouched).
+- Where: `CbRoundTrip` save-vs-reload (after `roundtrip-ids`) and the page-in `differs` check (mark classes vs now). The save and reload snapshots keep per-object details (`CbRecs`); the mark holds classes only, so a page-in `missing` row has `id=?`.
+- Lines (`CloudedCore.ObjDiff`, <= 40 rows per lot, sorted missing, extra, changed):
+  `cloudedborn: objdiff-sum lot=0x<16> via=save|pagein missing=N extra=N changed=N rows=N`
+  `cloudedborn: objdiff lot=0x<16> kind=missing|extra|changed class=<short> key=<product key> id=0x<16>|? pos=x,y,z owner=<-|Class:id|lot:0x..> [fields=key,pos,owner,level]`
+  `cloudedborn: objdiff lot=0x<16> more=N` when rows are cut. Native-only entries with no script object (parented VFX such as `FX<owner>.<effect>`, docs/370 §94) appear as `class=NoScript` with their product key.
+- Tool: `node tools/harness/clouded-objdiff.ts <log|folder> [--lots] [--json]` prints `N differing objects on M lots`, then per class and kind `TreePlumbPurple extra x1 on 2 lots [UNKNOWN]` or `[known: cause]`; a folder is read as one world per `.log`. Known causes match by class and kind (`KNOWN` in the tool: WeatherStone kept spawns, WorldBuilderData objects, NoScript, TrashPile / VFX). Two paths compare runs: `same N, new N, gone N` with the NEW and GONE rows (key: lot, kind, class, product key).
+- Self-checks: `node tools/harness/clouded-objdiff.ts --self-check` (parser on real-shaped lines, regex cases, grouping, known cause by class, compare), `tools/selftest/cloudedcensus` (ObjDiff by id, by class count, cap).
+- [inferred] Unproven live: the position, key and parent reads on real objects (each in try/catch), and the line volume on a lot with a large diff (cap 40).

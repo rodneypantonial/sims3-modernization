@@ -1054,6 +1054,58 @@ namespace Ts3Fixes
             return r;
         }
 
+        // docs/370 §96: one object of a lot's snapshot (class, product key, rounded position, parent/owner, level) for the object diff.
+        // Id 0 = a class-only entry (the world-file mark holds classes, not ids).
+        public class ObjRec { public ulong Id; public string Class = "", Key = "-", Pos = "-", Owner = "-"; public int Lv; }
+
+        static string ObjShort(string c) { int i = c.LastIndexOf('.'); string r = i >= 0 ? c.Substring(i + 1) : c; return r.Length == 0 ? "-" : r.Replace(' ', '_').Replace("<no script>", "NoScript"); }
+        static string ObjRow(ulong lot, string kind, ObjRec r, string fields)
+        {
+            return "cloudedborn: objdiff lot=0x" + lot.ToString("X16") + " kind=" + kind + " class=" + ObjShort(r.Class) + " key=" + (r.Key.Length == 0 ? "-" : r.Key.Replace(' ', '_'))
+                + " id=" + (r.Id == 0 ? "?" : "0x" + r.Id.ToString("X16")) + " pos=" + r.Pos + " owner=" + (r.Owner.Length == 0 ? "-" : r.Owner.Replace(' ', '_')) + (fields.Length > 0 ? " fields=" + fields : "");
+        }
+
+        // docs/370 §96: which objects differ between two snapshots of a lot (a = save / mark side, b = reload / now side).
+        // Same id at both ends = changed when key, pos, owner or level differ; an id at one end only = missing (a only) / extra (b only);
+        // a class-only entry (Id 0) of a is matched to b by class count. First line = summary, then <= cap rows, then "more=N". Empty when equal.
+        public static List<string> ObjDiff(ulong lot, string via, List<ObjRec> a, List<ObjRec> b, int cap)
+        {
+            List<string> rows = new List<string>();
+            int miss = 0, extra = 0, chg = 0;
+            Dictionary<ulong, ObjRec> bi = new Dictionary<ulong, ObjRec>();
+            foreach (ObjRec r in b) if (r.Id != 0) bi[r.Id] = r;
+            List<ObjRec> aLeft = new List<ObjRec>();   // class-only entries of a
+            Dictionary<ulong, bool> seen = new Dictionary<ulong, bool>();
+            foreach (ObjRec r in a)
+            {
+                if (r.Id == 0) { aLeft.Add(r); continue; }
+                ObjRec n;
+                if (!bi.TryGetValue(r.Id, out n)) { miss++; rows.Add("1 " + ObjShort(r.Class) + " " + r.Id.ToString("X16") + "|" + ObjRow(lot, "missing", r, "")); continue; }
+                seen[r.Id] = true;
+                string f = (r.Key != n.Key ? "key," : "") + (r.Pos != n.Pos ? "pos," : "") + (r.Owner != n.Owner ? "owner," : "") + (r.Lv != n.Lv ? "level," : "") + (r.Class != n.Class ? "class," : "");
+                if (f.Length == 0) continue;
+                chg++;
+                rows.Add("3 " + ObjShort(n.Class) + " " + r.Id.ToString("X16") + "|" + ObjRow(lot, "changed", n, f.TrimEnd(',')));
+            }
+            List<ObjRec> bLeft = new List<ObjRec>();
+            foreach (ObjRec r in b) if (r.Id == 0 || !seen.ContainsKey(r.Id)) { if (r.Id != 0 && a.Count > 0 && aLeft.Count == 0) { extra++; rows.Add("2 " + ObjShort(r.Class) + " " + r.Id.ToString("X16") + "|" + ObjRow(lot, "extra", r, "")); } else bLeft.Add(r); }
+            // class-count match of the class-only entries
+            foreach (ObjRec r in aLeft)
+            {
+                int k = -1;
+                for (int i = 0; i < bLeft.Count; i++) if (bLeft[i].Class == r.Class) { k = i; break; }
+                if (k >= 0) bLeft.RemoveAt(k); else { miss++; rows.Add("1 " + ObjShort(r.Class) + " 0|" + ObjRow(lot, "missing", r, "")); }
+            }
+            foreach (ObjRec r in bLeft) { extra++; rows.Add("2 " + ObjShort(r.Class) + " " + r.Id.ToString("X16") + "|" + ObjRow(lot, "extra", r, "")); }
+            List<string> res = new List<string>();
+            if (rows.Count == 0) return res;
+            rows.Sort(string.CompareOrdinal);
+            res.Add("cloudedborn: objdiff-sum lot=0x" + lot.ToString("X16") + " via=" + via + " missing=" + miss + " extra=" + extra + " changed=" + chg + " rows=" + rows.Count);
+            for (int i = 0; i < rows.Count && i < cap; i++) res.Add(rows[i].Substring(rows[i].IndexOf('|') + 1));
+            if (rows.Count > cap) res.Add("cloudedborn: objdiff lot=0x" + lot.ToString("X16") + " more=" + (rows.Count - cap));
+            return res;
+        }
+
         // docs/370 §37 (collect-all runs): the class diff with each object's level, as the class entry "<FullName>@L<level>":
         // tokens "+Class@L1 x2" (now holds more than the mark) and "-Class@L0" (now holds fewer), sorted, "" when equal
         public static List<KeyValuePair<string, int>> DiffTokens(List<string> mark, List<string> now)
