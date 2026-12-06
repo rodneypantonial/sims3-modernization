@@ -206,24 +206,46 @@ namespace Ts3Fixes
         // harness: every Sim's job and school (occupation, level, bound rabbit hole) keyed by Sim id. "careers-base" stores it (the
         // first-visit game, every lot loaded = the vanilla control), "careers" compares the born game against it. Kept across world
         // loads (script statics), never saved.
-        static Dictionary<ulong, string> sCbCareerBase;
+        // Both games are new games of the same .world (PlayFlow), so two EA random effects are left out (docs/370 sec. 77.1,
+        // sv-rhaway-prosports-c1205c): Sims without a home lot (townies, services, special households) are generated with new ids on
+        // every new game ("regen", never paired), and the household Sims' boss and coworkers are random EA picks made at the join
+        // (Career.ChooseCoworkerFromSet / ChooseBossFromSet give a random unemployed NPC the job: "picks"). Residents of a lot, clouded
+        // homes included, and household Sims stay strict.
+        static Dictionary<ulong, string> sCbCareerBase, sCbCareerBaseRes;
+        static Dictionary<ulong, bool> sCbCareerBasePick;   // no HashSet: System.Core is not referenced
         static string CbCareersCheck(bool store)
         {
-            Dictionary<ulong, string> now = new Dictionary<ulong, string>();
+            Dictionary<ulong, string> now = new Dictionary<ulong, string>(), res = new Dictionary<ulong, string>();
+            Dictionary<ulong, bool> pick = new Dictionary<ulong, bool>();
             foreach (Household h in Household.sHouseholdList)
                 if (h != null) foreach (SimDescription d in h.AllSimDescriptions)
-                        if (d != null && d.CareerManager != null) now[d.SimDescriptionId] = RhOcc(d.CareerManager.Occupation) + "/" + RhOcc(d.CareerManager.School);
+                        if (d != null && d.CareerManager != null)
+                        {
+                            now[d.SimDescriptionId] = RhOcc(d.CareerManager.Occupation) + "/" + RhOcc(d.CareerManager.School);
+                            if (h.LotHome != null) res[d.SimDescriptionId] = d.FullName;
+                            Occupation o = h == Household.ActiveHousehold ? d.CareerManager.Occupation : null;
+                            if (o == null) continue;
+                            if (o.Boss != null) pick[o.Boss.SimDescriptionId] = true;
+                            if (o.Coworkers != null) foreach (SimDescription c in o.Coworkers) if (c != null) pick[c.SimDescriptionId] = true;
+                        }
             string held = " held " + sRhHeld.Count;
-            if (store) { sCbCareerBase = now; return "cloudedborn: careers stored " + now.Count + held; }
+            if (store) { sCbCareerBase = now; sCbCareerBaseRes = res; sCbCareerBasePick = pick; return "cloudedborn: careers stored " + now.Count + held + " residents " + res.Count + " picks " + pick.Count; }
             if (sCbCareerBase == null) return "cloudedborn: careers REFUSED no baseline";
-            int eq = 0, diff = 0, missing = 0, jobs = 0;
+            int eq = 0, diff = 0, missing = 0, jobs = 0, regen = 0, picks = 0;
             string first = null;
             foreach (KeyValuePair<ulong, string> kv in sCbCareerBase)
             {
-                string v;
-                if (!now.TryGetValue(kv.Key, out v)) { missing++; continue; }
+                string v, nm;
+                if (!now.TryGetValue(kv.Key, out v))
+                {
+                    if (!sCbCareerBaseRes.TryGetValue(kv.Key, out nm)) { regen++; continue; }
+                    missing++;
+                    if (first == null) first = " first 0x" + kv.Key.ToString("X16") + " " + nm + " missing";
+                    continue;
+                }
                 if (kv.Value != "-/-") jobs++;
                 if (v == kv.Value) eq++;
+                else if (sCbCareerBasePick.ContainsKey(kv.Key) || pick.ContainsKey(kv.Key)) picks++;
                 else
                 {
                     diff++;
@@ -235,7 +257,7 @@ namespace Ts3Fixes
                     }
                 }
             }
-            string l = "cloudedborn: careers equal " + eq + " differs " + diff + " missing " + missing + " jobs " + jobs + held + (first ?? "");
+            string l = "cloudedborn: careers equal " + eq + " differs " + diff + " missing " + missing + " jobs " + jobs + held + " regen " + regen + " picks " + picks + (first ?? "");
             DiagLine(l);
             return l;
         }
