@@ -136,6 +136,13 @@
      "noMatch": ["ts3fixes: cloudedborn: roundtrip-diff lot=0xF59000345CBEA780 via=save objects 82/83 held 0/0 native 82/83 sims 1/1 diff missing TreePlumbPurple leveldiff -TreePlumbPurple@L0 invdiff none"] }
   },
   {
+   "id": "recloud-reload-hidden-beside", "on": "lot", "verdict": "known", "fix": ["31cce82bf"],
+   "class": "re-clouded lot paged at the save: a load-time native-only object beside the page counted at the reload-in (docs/370 §88)",
+   "match": "recloud reload-in lot=0x[0-9A-F]{16} census=differs objects=\\d+/\\d{2,} kept-out=\\d+( beside-out=\\d+)? missing \\[\\] extra \\[<no script>(, <no script>)*\\]",
+   "cases": { "match": ["ts3fixes: cloudedborn: recloud reload-in lot=0x6C11001AFEEEF710 census=differs objects=155/154 kept-out=1 missing [] extra [<no script>]"],
+     "noMatch": ["ts3fixes: cloudedborn: recloud reload-in lot=0x6C11001AFEEEF710 census=differs objects=154/2 kept-out=1 missing [Sims3.Gameplay.Objects.Environment.WeatherStone] extra [<no script>, <no script>]", "ts3fixes: cloudedborn: recloud reload-in lot=0x6C11001AFEEEF710 census=equal objects=154/154 kept-out=1"] }
+  },
+  {
    "id": "recloud-paged-save-census", "on": "lot", "verdict": "known", "fix": ["5d08012c0"],
    "class": "re-clouded lot still paged at the save: save census taken from the 2 objects beside the page (refused save page-in)",
    "match": "recloud reload-in lot=0x[0-9A-F]{16} census=differs objects=\\d+/\\d kept-out",
