@@ -162,11 +162,11 @@
    "cases": { "match": ["ts3fixes: cloudedborn: differs lot=0x6C11001AFEEEF710 rc=-21 objects=152/153 census 0f1c1211/b31b51f6 worth 77874/0 random=0 diff none leveldiff none classes SmokeDetector,Mailbox"] }
   },
   {
-   "id": "weatherstone-spawn", "on": "lot", "verdict": "expected",
-   "class": "EA weather-stone spawn on a born lot (kept spawn, `why=weather stone`); docs/370 §82",
+   "id": "weatherstone-after-pagein", "on": "lot", "verdict": "known", "fix": ["cfd6fef90"],
+   "class": "weather stone placed on a born lot after its page-in (kCloudedWeatherStone path, why=weather stone) and before its check: counted as lot content, not a kept spawn; fixed builds log `cloudedborn: kept ... classes WeatherStone late` (docs/370 §90)",
    "match": "cloudedborn: differs lot=0x[0-9A-F]{16} rc=-21 objects=\\d+/\\d+ census \\w+/\\w+ worth (\\d+)/\\1 random=0 diff extra WeatherStone leveldiff \\+WeatherStone@L0 classes",
-   "cases": { "match": ["ts3fixes: cloudedborn: differs lot=0xF59000346014B4C0 rc=-21 objects=43/41 census bdb62b01/ab23dada worth 41210/41210 random=0 diff extra WeatherStone leveldiff +WeatherStone@L0 classes RabbitHoleDoorJigx2"],
-     "noMatch": ["ts3fixes: cloudedborn: differs lot=0xF59000346014B4C0 rc=-21 objects=43/41 census bdb62b01/ab23dada worth 41210/41210 random=0 diff extra WeatherStone,Mailbox leveldiff +WeatherStone@L0 classes RabbitHoleDoorJigx2"] }
+   "cases": { "match": ["ts3fixes: cloudedborn: differs lot=0x7D6F0014C9E07310 rc=-21 objects=12/11 census 2fbd5446/47de302f worth 59065/59065 random=0 diff extra WeatherStone leveldiff +WeatherStone@L0 classes RabbitHoleDoorJigx4,WeatherStone,PlantBoxwood,TreePalmDate,SearchLightRabbitHolex4,Stadium", "ts3fixes: cloudedborn: differs lot=0xF59000346014B4C0 rc=-21 objects=43/41 census bdb62b01/ab23dada worth 41210/41210 random=0 diff extra WeatherStone leveldiff +WeatherStone@L0 classes RabbitHoleDoorJigx2"],
+     "noMatch": ["ts3fixes: cloudedborn: kept lot=0x7D6F0014C9E07310 spawns=1 hidden=0 classes WeatherStone late", "ts3fixes: cloudedborn: differs lot=0xF59000346014B4C0 rc=-21 objects=43/41 census bdb62b01/ab23dada worth 41210/41210 random=0 diff extra WeatherStone,Mailbox leveldiff +WeatherStone@L0 classes RabbitHoleDoorJigx2"] }
   }
  ]
 }
