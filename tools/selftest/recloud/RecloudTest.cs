@@ -231,6 +231,15 @@ static class RecloudTest
         fNow = new List<string> { fOut[0], RecloudCore.EffectLine(3, 0x6D8EBE60), fOut[2], fOut[3] };
         Chk(!RecloudCore.SameLines(fOut, fNow) && RecloudCore.Grown(fOut, fNow, null).Count == 1, "effect: the effect under another owner differs and is growth");
         Chk(!RecloudCore.SameLines(fOut, new List<string> { fOut[0], RecloudCore.EffectLine(1, 0x11111111), fOut[2], fOut[3] }), "effect: another effect on the same owner differs");
+        // §98 owner-less effects (d1 IP Plaza Park festival: stereoWallSpeakerFx, ep8LoveTesterInactive, ep10FirewalkPitHot, ep8AppleBobbingRampDown)
+        Chk(RecloudCore.FxFate(false, false) == RecloudCore.kFxOrphanDrop, "effect fate: no slot parent drops with the lot");
+        Chk(RecloudCore.FxFate(true, true) == RecloudCore.kFxOwned, "effect fate: owner on the lot remakes it");
+        Chk(RecloudCore.FxFate(true, false) == RecloudCore.kFxOwnerOffLot, "effect fate: owner off the lot refuses");
+        List<string> oOut = new List<string>(fOut); oOut.Add(RecloudCore.CensusLine(0xF87500F60C223A20, null));
+        oOut.Remove(RecloudCore.CensusLine(0xF87500F60C223A20, null));   // RcOrphanFx takes it out of `before`
+        Chk(RecloudCore.SameLines(oOut, new List<string>(fOut)), "orphan effect: dropped and not remade, census equal");
+        List<string> oNow = new List<string>(fOut); oNow.Add(RecloudCore.CensusLine(0xF87500F60C223A20, null));
+        Chk(!RecloudCore.SameLines(oOut, oNow), "orphan effect: one that outlives the drop or comes back still differs");
         Chk(RecloudCore.ClassOf(c1[0]) == "Bookshelf", "class part of a census line");
         Chk(RecloudCore.Hash(new List<string>()) == 2166136261u && RecloudCore.Hash(c1) != RecloudCore.Hash(new List<string> { c1[1], c1[0] }), "FNV over the sorted lines (order matters, callers sort)");
 

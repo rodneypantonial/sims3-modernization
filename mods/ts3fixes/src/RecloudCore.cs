@@ -118,6 +118,12 @@ namespace Ts3Fixes
         public const uint kEffectType = 0x2DA18F83;
         public static string EffectLine(ulong owner, ulong instance) { return "FX" + owner.ToString("X16") + "." + instance.ToString("X8") + ":<no script>"; }
 
+        // docs/370 §98: what the re-cloud does with a native-only effect. Owned on the lot: its owner disposes and remakes it.
+        // No owner: nobody remakes it and EA's writer never pages it, so it drops with the lot (out of the census on both sides).
+        // Owned off the lot: dropping it would strip a live owner's effect until that owner restarts, so the lot is refused.
+        public const int kFxOwned = 0, kFxOrphanDrop = 1, kFxOwnerOffLot = 2;
+        public static int FxFate(bool ownerValid, bool ownerOnLot) { return !ownerValid ? kFxOrphanDrop : ownerOnLot ? kFxOwned : kFxOwnerOffLot; }
+
         // the class part of a census line (a reload check that does not depend on ids)
         public static string ClassOf(string line) { int i = line.IndexOf(':'); return i < 0 ? line : line.Substring(i + 1); }
 

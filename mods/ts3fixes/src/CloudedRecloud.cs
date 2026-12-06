@@ -572,8 +572,10 @@ namespace Ts3Fixes
                     {
                         if (World.ObjectGetProductKey(fx).TypeId == RecloudCore.kEffectType)
                         {
+                            // docs/370 §98: an owner-less effect (no slot parent) drops with the lot (RcOrphanFx, EA's Dispose pair);
+                            // one whose owner lives off the lot would lose its effect until that owner restarts: refuse
                             ObjectGuid owner = Slots.GetParentId(fx);
-                            if (!owner.IsValid || !ids.Contains(owner.Value)) return at + "effect without an owner on the lot (not paged, outlives the drop)";
+                            if (RecloudCore.FxFate(owner.IsValid, owner.IsValid && ids.Contains(owner.Value)) == RecloudCore.kFxOwnerOffLot) return at + "effect owned by an object off the lot";
                         }
                     }
                     catch (Exception x) { return at + "effect check threw " + x.GetType().Name; }
@@ -616,6 +618,39 @@ namespace Ts3Fixes
                 DiagLine("recloud native-only lot=0x" + lot.ToString("X16") + " object=" + id.ToString("X16") + " product=" + key);
             }
             return r;
+        }
+
+        // docs/370 §98: the native-only effects of the vector with no slot parent. Their makers (Stereo speakers, LoveTesterMachine,
+        // FirewalkPit, AppleBobbingContestTank: VisualEffect.Create + ParentTo(this, FXJoint_0) at OnStartup / ImportContent, Dispose
+        // at their Dispose) remake an owned effect at page-in; one with no owner is made by nobody and EA's writer never pages it, so
+        // it leaves with the drop and its census line leaves `before` (the page-in census must then not hold it either)
+        static List<ulong> RcOrphanFx(ulong lot, List<ulong> nativeOnly, List<string> before)
+        {
+            List<ulong> r = new List<ulong>();
+            foreach (ulong o in nativeOnly)
+            {
+                ObjectGuid g = new ObjectGuid(o);
+                ResourceKey key;
+                try { key = World.ObjectGetProductKey(g); if (key.TypeId != RecloudCore.kEffectType || RecloudCore.FxFate(Slots.GetParentId(g).IsValid, false) != RecloudCore.kFxOrphanDrop) continue; }
+                catch (Exception) { continue; }
+                r.Add(o);
+                before.Remove(RcLine(o));
+                DiagLine("recloud orphan-fx lot=0x" + lot.ToString("X16") + " object=" + o.ToString("X16") + " effect=" + key.InstanceId.ToString("X8"));
+            }
+            return r;
+        }
+
+        // EA's VisualEffect.Dispose by id: Swarm_StopVisualEffect(hard) then Simulator.DestroyObject (ScriptCore, handle == ObjectId)
+        static MethodInfo sRcFxStop;
+        static void RcFxDispose(ulong o)
+        {
+            if (sRcFxStop == null)
+            {
+                Type t = Type.GetType("ScriptCore.VisualEffect, ScriptCore");
+                sRcFxStop = t == null ? null : t.GetMethod("Swarm_StopVisualEffect", BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.Public);
+            }
+            if (sRcFxStop != null) sRcFxStop.Invoke(null, new object[] { o, (int)VisualEffect.TransitionType.HardTransition });
+            Simulator.DestroyObject(new ObjectGuid(o));
         }
 
         // ---- page set (RecloudCore, Atlas P1 option B) ----
@@ -1009,13 +1044,14 @@ namespace Ts3Fixes
                 return "recloud: " + rl;
             }
             List<string> keptLayout = RcLayout(kept);
+            List<ulong> nativeOnly = RcNativeOnly(id, vector);
+            List<ulong> orphanFx = RcOrphanFx(id, nativeOnly, before);   // §98: out of `before` before its hash goes in the row
             List<string> born;
             sRcBorn.TryGetValue(id, out born);
             bool same = RecloudCore.Unchanged(before, born, kept.Count);
             uint census = RecloudCore.Hash(before);
             uint lo = Lo(id), hi = Hi(id);
             List<HpWish> wishes = HpWishesOn(lot);   // docs/376 §11.8 GC-10: unpromised wishes about this lot's objects (memory tight only)
-            List<ulong> nativeOnly = RcNativeOnly(id, vector);
             RcStage("begin");
             CloudedNative.Imposter(lo, hi, 0);
             int rc = CloudedNative.OutBegin(lo, hi);
@@ -1070,7 +1106,12 @@ namespace Ts3Fixes
             int nativeDropped = 0;
             foreach (ulong o in nativeOnly)
             {
-                try { World.RemoveObjectFromObjectManager(new ObjectGuid(o)); Simulator.DestroyObject(new ObjectGuid(o)); nativeDropped++; }
+                try
+                {
+                    if (orphanFx.Contains(o)) RcFxDispose(o);   // §98: no owner disposed it; EA's own effect teardown
+                    else { World.RemoveObjectFromObjectManager(new ObjectGuid(o)); Simulator.DestroyObject(new ObjectGuid(o)); }
+                    nativeDropped++;
+                }
                 catch (Exception x) { DiagLine("recloud: drop native-only " + o.ToString("X16") + " threw " + x.GetType().Name); }
             }
             int left = CloudedNative.LotCount(lo, hi);
@@ -1083,7 +1124,7 @@ namespace Ts3Fixes
             c[kRcOuts]++;
             if (!same) c[kRcWritten]++;
             string line = "recloud out lot=0x" + id.ToString("X16") + " objects=" + before.Count + " census=0x" + census.ToString("X8") + " same=" + (same ? 1 : 0)
-                + " kept=" + kept.Count + " (detached " + detached + ", layout " + keptLayout.Count + ") destroyed=" + destroyed + " native-only=" + nativeDropped + " gone=" + gone + " left=" + left + " tokens " + seeded;
+                + " kept=" + kept.Count + " (detached " + detached + ", layout " + keptLayout.Count + ") destroyed=" + destroyed + " native-only=" + nativeDropped + " orphan-fx=" + orphanFx.Count + " gone=" + gone + " left=" + left + " tokens " + seeded;
             DiagLine(line);
             // an outside object may be a household one (unknown scope counts as household): never accepted
             if (outByDrop > 0 || keptGone > 0 || left != 0)
