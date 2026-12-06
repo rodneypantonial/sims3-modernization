@@ -258,6 +258,12 @@
    "class": "test design: clouded-rhaway-sv-sp compared careers-base at game 1 Play with careers after a sim-week of game 2 (two new games: StoryProgression jobs and age-up schools diverge); the strict compare now runs at game 2 Play with held 0",
    "match": "does not match /cloudedborn: careers equal \\[1-9\\]\\[0-9\\]\\* differs 0 missing 0/: ",
    "cases": { "match": ["FAIL: repro step reflect_call answer does not match /cloudedborn: careers equal [1-9][0-9]* differs 0 missing 0/: cloudedborn: careers equal 85 differs 12 missing 0 jobs 63 held 0"], "noMatch": ["FAIL: repro step reflect_call answer does not match /cloudedborn: careers equal [1-9][0-9]* differs 0 missing 0 jobs \\d+ held 0 /: cloudedborn: careers equal 85 differs 1 missing 0 jobs 63 held 0"] }
+  },
+  {
+   "id": "pagein-preStart-outside-plus1", "on": "lot", "verdict": "known", "fix": ["949b43dc3"],
+   "class": "load-time page-in, ids > objects: a pre-start page-in puts the listed Outside objects (docs/370 s94) in the lot vector; census and worth equal, +1 object (fixed: the check counts Count+Outside at both ends)",
+   "match": "differs lot=0x[0-9A-F]{16} rc=-21 objects=\\d+/\\d+ census ([0-9a-f]{8})/\\1 worth (\\d+)/\\2 random=0 diff none leveldiff none",
+   "cases": { "match": ["ts3fixes: cloudedborn: differs lot=0xF5900033BA9E8C10 rc=-21 objects=168/167 census d53bbc0e/d53bbc0e worth 76326/76326 random=0 diff none leveldiff none classes MailboxWall,FridgeModerate"], "noMatch": ["ts3fixes: cloudedborn: differs lot=0x6C11001B51A4D8B0 rc=-21 objects=291/259 census 1a2b3c4d/5e6f7a8b worth 125012/124948 random=0 diff extra Boatx9 leveldiff +Boat@L2147483647 x9"] }
   }
  ]
 }
