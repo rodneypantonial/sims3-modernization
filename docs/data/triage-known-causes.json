@@ -180,6 +180,13 @@
    "class": "test-only miss: de-sim stub lines not fired while the round trip is green (de-sim Sims are stubs, no NPC home out at the scan; repro fixed by bugfix/npchome-desim-repro-1206). Not a game bug, no agent needed",
    "match": "events not fired: log /clouded-desim: \\(lot\\|pagein-for\\|walkoff\\|state\\|fade\\)/ 0 lines",
    "cases": { "match": ["FAIL: events not fired: log /clouded-desim: (lot|pagein-for|walkoff|state|fade)/ 0 lines (want >= 1)","events not fired: log /clouded-desim: (lot|pagein-for|walkoff|state|fade)/ 0 lines (want >= 1)"] }
+  },
+  {
+   "id": "recloud-refused-household-near", "on": "verdict", "verdict": "expected",
+   "class": "test-only miss: re-cloud refused for a household-near lot (correct: lots near a household Sim never cloud). The repro picked an NPC home near the household; RcPickNpc now picks one RecloudDecide accepts (bugfix/recloud-npc-pick-1206). Not a game bug, no agent needed",
+   "match": "no loaded NPC home re-clouded in \\d+ s .*recloud refused lot=0x[0-9A-F]{16}: near a household Sim",
+   "cases": { "match": ["hollow repro: no loaded NPC home re-clouded in 120 s (the answer names the refusal) \"recloud: recloud refused lot=0x6C11001D738A2AE0: near a household Sim\""],
+    "noMatch": ["hollow repro: no loaded NPC home re-clouded in 120 s (the answer names the refusal) \"recloud: REFUSED no loaded NPC home\"", "recloud: recloud refused lot=0x6C11001D738A2AE0: near the camera"] }
   }
  ]
 }
