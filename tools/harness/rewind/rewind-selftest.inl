@@ -664,6 +664,17 @@ static void caseGui(const char* exe) {  // window-system objects (docs/270 §45)
     CHECK(t.cmd(C_GDI_NEW) && refused(rewind(t.S, false), "GDI handle(s) added since the snapshot") && t.advancing());
     t.S.o.allowGui = true;
     CHECK(ok(rewind(t.S, false)) && t.audit()); }
+  { Toy t; if (!t.start(exe, "")) return;  // count-only objects (docs/270 §47): an icon's GDI bitmaps are not named as the target's
+    CHECK(t.cmd(C_ICON_NEW));
+    Result s = snapshot(t.S);
+    CHECK(ok(s) && s.stat("gdiExact") == 1 && s.stat("gdiOther") >= 1);  // the walk names a subset, the rest is counted
+    CHECK(t.cmd(C_ICON_NEW));  // growth since the snapshot: allowed within the budget
+    Result r = rewind(t.S, false); r.print();
+    CHECK(ok(r) && r.stat("USEROtherGrowth") >= 1 && r.stat("GDIOtherGrowth") >= 1 && t.audit());
+    CHECK(ok(snapshot(t.S)) && t.cmd(C_ICON_DEL));  // an object of the snapshot gone: fewer than at the snapshot
+    CHECK(refused(rewind(t.S, false), "other USER objects") && t.advancing());
+    t.S.o.userBudget = 0;  // the first snapshot's rewind left one icon: carried into the budget
+    CHECK(ok(snapshot(t.S)) && refused(rewind(t.S, false), "count-only) over this process's rewinds, past the budget") && t.advancing()); }
   { Toy t; if (!t.start(exe, "")) return;  // a first brush: win32k allocates its attribute memory after the snapshot
     CHECK(ok(snapshot(t.S)) && t.cmd(C_BRUSH_NEW));
     CHECK(refused(rewind(t.S, false), "is held by the kernel") && t.advancing()); }

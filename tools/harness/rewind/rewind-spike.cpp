@@ -216,6 +216,7 @@ struct Sess {
   std::set<DWORD> poolStarts;                    // thread-pool worker starts (TppWorkerThread) seen idle
   RewindWorkerPark* tn = nullptr;                // ts3native [Rewind] Park block, mapped here (docs/270 §19)
   std::set<DWORD> gdiLeft, wndLeft, gdiPend, wndPend;  // window-system objects earlier rewinds left behind (orphans), and this plan's (docs/270 §45)
+  long gdiCarry = 0, userCarry = 0, gdiGrow = 0, userGrow = 0, gdiGrowPend = 0, userGrowPend = 0;  // count-only growth: earlier snapshots' rewinds, this snapshot's last rewind, this plan's (docs/270 §47)
 };
 
 static std::vector<Reg> regions(HANDLE p) {
@@ -1175,28 +1176,26 @@ static void wwProbe(Sess& S, Result& r) {
 // restored memory: refused.
 // GDI: the handle table win32k maps read-only into every GUI process (PEB GdiSharedHandleTable): 0x10000 entries of 24
 // bytes {kernel address, owner pid | lock bit, unique, type, flags, user address}; handle = unique << 16 | index.
-// Undocumented (docs/51 I-270-45), so trusted only when the entries owned by the target add up to GetGuiResources.
+// Undocumented (docs/51 I-270-45). The entries naming the target as owner are a subset of what GetGuiResources counts:
+// a shown window, its painting and icons charge the process for objects the table names as public (owner 0x8000xxxx)
+// or as another process's (dwm, csrss), so a real GUI process never adds up (docs/270 §47). The named ones get the exact
+// set compare, the rest (count minus named) a count guard. The 64-bit PEB serves a WOW64 target too (its 32-bit PEB
+// field is null on Windows 11). False when the table cannot be read or names more objects than the count.
 static bool gdiHandles(Sess& S, DWORD count, std::map<DWORD, WORD>& out) {
   out.clear();
   PROCESS_BASIC_INFORMATION pbi{};
   ULONG64 tab = 0;
   if (NtQueryInformationProcess_(S.p, ProcessBasicInformation, &pbi, sizeof pbi, nullptr) >= 0 && pbi.PebBaseAddress) tab = rd<ULONG64>(S.p, (ULONG64)pbi.PebBaseAddress + 0xF8);
-  ULONG_PTR peb32 = 0;
-  if (!tab && NtQueryInformationProcess_(S.p, 26 /* ProcessWow64Information */, &peb32, sizeof peb32, nullptr) >= 0 && peb32) tab = rd<uint32_t>(S.p, peb32 + 0x94);
   if (!tab) return false;
   std::vector<unsigned char> b(0x10000 * 24);
   for (size_t o = 0; o < b.size(); o += 0x10000)
-    if (!ReadProcessMemory(S.p, (void*)(tab + o), b.data() + o, 0x10000, nullptr)) memset(b.data() + o, 0, 0x10000);
-  for (int lo16 = 0; lo16 < 2; ++lo16) {  // owner as the full pid, else as its low word (older layouts name it a USHORT)
-    out.clear();
-    for (DWORD i = 0; i < 0x10000; ++i) {
-      const unsigned char* e = b.data() + i * 24;
-      DWORD own; WORD uniq; memcpy(&own, e + 8, 4); memcpy(&uniq, e + 12, 2);
-      if (lo16 ? (own & 0xFFFF) != (S.pid & 0xFFFF) : (own & ~1u) != S.pid) continue;
-      if (e[14]) out[(DWORD)uniq << 16 | i] = e[14];
-    }
-    if (out.size() == count) return true;
+    if (!ReadProcessMemory(S.p, (void*)(tab + o), b.data() + o, 0x10000, nullptr)) return false;
+  for (DWORD i = 0; i < 0x10000; ++i) {
+    const unsigned char* e = b.data() + i * 24;
+    DWORD own; WORD uniq; memcpy(&own, e + 8, 4); memcpy(&uniq, e + 12, 2);
+    if ((own & ~1u) == S.pid && e[14]) out[(DWORD)uniq << 16 | i] = e[14];
   }
+  if (out.size() <= count) return true;
   out.clear();
   return false;
 }
@@ -1215,9 +1214,10 @@ static void windows(DWORD pid, std::map<DWORD, WORD>& out) {
   }
 }
 // One kind: refuses a snapshot handle that is gone or changed type, and additions (this rewind's plus orphans of earlier
-// rewinds still alive) past the budget. Returns the additions, kept as orphans once the rewind goes ahead.
+// rewinds still alive, plus `other`: the kind's count-only growth) past the budget. Returns the additions, kept as orphans
+// once the rewind goes ahead.
 static std::set<DWORD> guiSet(Result& r, const char* kind, const std::map<DWORD, WORD>& was, const std::map<DWORD, WORD>& now,
-                              const std::set<DWORD>& left, long budget) {
+                              const std::set<DWORD>& left, long budget, long other) {
   std::set<DWORD> add;
   for (DWORD h : left) if (now.count(h)) add.insert(h);
   for (auto& [h, t] : now) if (!was.count(h)) add.insert(h);
@@ -1227,12 +1227,21 @@ static std::set<DWORD> guiSet(Result& r, const char* kind, const std::map<DWORD,
     if (it != now.end() && it->second == t) kept += !add.count(h);
     else if (!gone++) first = h;
   }
-  long rest = budget - (long)add.size();
-  r.notes.push_back(fmt("rewind gui: kept %zu, added %zu (budget left %ld), gone %zu (%s, exact set)", kept, add.size(), rest, gone, kind));
+  long rest = budget - (long)add.size() - other;
+  r.notes.push_back(fmt("rewind gui: kept %zu, added %zu + %ld count-only (budget left %ld), gone %zu (%s, exact set)", kept, add.size(), other, rest, gone, kind));
   std::string k = kind; r.add((k + "Gone").c_str(), (double)gone); r.add((k + "Added").c_str(), (double)add.size());
   if (gone) r.refuse(fmt("window-system objects changed: %zu %s handle(s) of the snapshot gone or of another type now (first %lx): restored memory would use dead handles", gone, kind, first));
-  if (rest < 0) r.refuse(fmt("window-system objects changed: %zu %s handle(s) added since the snapshot over this process's rewinds, past the budget of %ld", add.size(), kind, budget));
+  if (rest < 0) r.refuse(fmt("window-system objects changed: %zu %s handle(s) added since the snapshot (plus %ld count-only) over this process's rewinds, past the budget of %ld", add.size(), kind, other, budget));
   return add;
+}
+// Objects no walk names (count minus named): growth since the snapshot is allowed (Rodney 12-06: orphans are safe) and
+// counts against the kind's budget with the growth earlier snapshots' rewinds left (carry); a decrease is refused, since
+// an object of the snapshot may be gone. Returns the growth, kept once the rewind goes ahead.
+static long guiCount(Result& r, const char* kind, long was, long is, long carry) {
+  r.notes.push_back(fmt("rewind gui: other %s objects %ld -> %ld, %ld left by earlier snapshots' rewinds (count only)", kind, was, is, carry));
+  r.add((std::string(kind) + "OtherGrowth").c_str(), (double)(is - was));
+  if (is < was) r.refuse(fmt("window-system objects changed: other %s objects %ld -> %ld (count only): fewer than at the snapshot, so one restored memory names may be gone", kind, was, is));
+  return is - was;
 }
 static void guiCheck(Sess& S, Result& r) {
   const Snap& s = S.s;
@@ -1240,13 +1249,13 @@ static void guiCheck(Sess& S, Result& r) {
   r.add("gdiDelta", (double)gdi - s.gdi); r.add("userDelta", (double)user - s.user);
   if (S.o.allowGui) return;
   std::map<DWORD, WORD> now;
-  if (s.gdiExact && gdiHandles(S, gdi, now)) S.gdiPend = guiSet(r, "GDI", s.gdiSet, now, S.gdiLeft, S.o.gdiBudget);
-  else if (gdi != s.gdi) r.refuse(fmt("window-system objects changed (GDI %lu -> %lu, count guard: the GDI handle table did not add up): they are not rewound", s.gdi, gdi));
+  if (s.gdiExact && !gdiHandles(S, gdi, now)) { r.refuse("window-system objects: the GDI handle table cannot be read now"); return; }
+  S.gdiGrowPend = guiCount(r, "GDI", (long)s.gdi - (long)s.gdiSet.size(), (long)gdi - (long)now.size(), S.gdiCarry);
+  S.gdiPend = guiSet(r, "GDI", s.gdiSet, now, S.gdiLeft, S.o.gdiBudget, S.gdiCarry + std::max(0L, S.gdiGrowPend));
   windows(S.pid, now);
-  S.wndPend = guiSet(r, "window", s.wnd, now, S.wndLeft, S.o.userBudget);
-  long was = (long)s.user - (long)s.wnd.size(), is = (long)user - (long)now.size();
-  r.notes.push_back(fmt("rewind gui: other USER objects %ld -> %ld (menus, cursors, icons, hooks: count guard)", was, is));
-  if (was != is) r.refuse(fmt("window-system objects changed (USER %lu -> %lu, windows %zu -> %zu: other USER objects %ld -> %ld, count guard): they are not rewound", s.user, user, s.wnd.size(), now.size(), was, is));
+  S.userGrowPend = guiCount(r, "USER", (long)s.user - (long)s.wnd.size(), (long)user - (long)now.size(), S.userCarry);
+  S.wndPend = guiSet(r, "window", s.wnd, now, S.wndLeft, S.o.userBudget, S.userCarry + std::max(0L, S.userGrowPend));
+  r.notes.push_back("rewind gui: residual risk: an object destroyed and made again since the snapshot keeps the count, so count-only objects cannot tell it apart");
 }
 static void (*testBeforeCopy)(Sess&) = nullptr;  // selftest only: changes the target between the map and the copy (docs/270 §46)
 static Result snapshot(Sess& S) {
@@ -1341,9 +1350,10 @@ static Result snapshot(Sess& S) {
   matchViews(S, s, r);
   systemViews(S, s, r);
   lap("views");
+  S.gdiCarry += S.gdiGrow; S.userCarry += S.userGrow; S.gdiGrow = S.userGrow = 0;  // the last rewind's count-only orphans are in this snapshot's counts now
   s.gdi = GetGuiResources(S.p, GR_GDIOBJECTS); s.user = GetGuiResources(S.p, GR_USEROBJECTS);
   s.gdiExact = gdiHandles(S, s.gdi, s.gdiSet); windows(S.pid, s.wnd);
-  r.add("gdiExact", s.gdiExact);
+  r.add("gdiExact", s.gdiExact); r.add("gdiOther", (double)s.gdi - s.gdiSet.size());  // named by the handle table, and count only
   if (S.coop) {
     s.tick = rd<uint32_t>(S.p, COOP(tick));
     s.vAtFreeze = tFreeze - rd<int64_t>(S.p, COOP(skewQpc));
@@ -2012,7 +2022,7 @@ static Result rewind(Sess& S, bool planOnly, uint32_t runTicks = 0) {
   r.add("allocsFreed", (double)pl.freeAllocs.size()); r.add("allocsReserved", (double)pl.reserve.size());
   for (auto& [o, th] : pl.set) r.add("threadsRestarted", o->kernel);
   if (r.code || planOnly) { thaw(S); unpark(S); return r; }
-  S.gdiLeft = S.gdiPend; S.wndLeft = S.wndPend;  // from here on the additions are orphans: restored memory does not know them
+  S.gdiLeft = S.gdiPend; S.wndLeft = S.wndPend; S.gdiGrow = S.gdiGrowPend; S.userGrow = S.userGrowPend;  // from here on the additions are orphans: restored memory does not know them
   if (!S.bridge) break;
   // The bridge client must run to send the rewind op: resume (its thread stays parked), let the server go back, plan again.
   thaw(S);
