@@ -4792,3 +4792,15 @@ Evidence: `clouded-integ-1205c13-rerun2-1206-2026-12-06-sv-smoke-c1205c` (queue 
 sv-smoke-rewind-c1205c13 failed on `cloudedborn: differs lot=0x7D6F0014C9E07310 rc=-21 objects=12/11 ... diff extra WeatherStone leveldiff +WeatherStone@L0` (Llama Memorial Stadium). [verified, ts3native.log order] the §63 path (CloudedWeatherStone.cs) paged the drawn lot in (`born pagein-native ... rc=-21`, line 2565), then placed the stone on it (`weather stone ... placed 1`, line 2566); the queued check ran 3 passes later (line 2616) and counted the stone as lot content. The §17 kept rule only took spawns on the lot before the page-in (CbClearEnsure), so a spawn between page-in and check was missed. Not the rabbit-hole lot type or the level.
 
 Fix (kCloudedWeatherStone hook, cloudedborn only): after TrySpawnWeatherStone (our path or EA's), `CbKeepLate` adds the live stone to the lot's kept spawns when that lot's check is still queued, logged `cloudedborn: kept lot=... spawns=1 hidden=0 classes WeatherStone late`. A lot whose check already finished keeps the stone as plain content (vanilla). Community lots only; household lots are never born.
+
+## 91. Kept spawn at the save read as extra after the reload (2026-12-06, triage, build ts3fixes.clouded-integ-1205c17)
+
+sv-smoke-c1205c (c1205c13), round trip 45/46: `roundtrip-diff lot=0xF57B0023FE0B9190 via=save objects 4/3 held 0/0 native 4/4 ... diff extra WeatherStone`.
+Cause [verified, log + code]: in the saved game the §63 stone path paged this lot in and placed the stone on it (`weather stone lot=0xF57B0023FE0B9190 paged 1 placed 1`,
+`kept ... classes WeatherStone late`, §90). The save snap (`CbState`) leaves kept spawns out (count 3, no WeatherStone class). `sCbKept` starts empty at every world
+load, so the load snap after the reload counted the same stone as lot content (4). Native is 4/4: no object was made after the reload; it is not a second EA
+spawn. `clouded-ids: differs ... new 1 +F87500F609F33160` compares against the world-file mark (2 plants), not the save, so the stone reads as new there too.
+Fix (cloudedborn, round trip only): the save snap keeps its kept-spawn ids (`CbLotState.Kept`); the load snap leaves out exactly those ids again
+(`load-snap kept-at-save lot=... ids=N on-lot=M`). Matched by id, never by class: a new object of the same class still differs. Covers every kept spawn
+(§17 page-in spawns and §90 late ones), not only the stone. Not covered (no origin record yet): EA's own `TrySpawnWeatherStone` after a reload while the saved
+stone stays (`sInstance` is never set at load, §17 side note) on a lot live at the save; it did not happen in this job.

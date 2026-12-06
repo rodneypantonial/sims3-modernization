@@ -458,14 +458,22 @@ namespace Ts3Fixes
             return CloudedCore.HeldKind(g.InInventory, inv != null && inv.Owner is Sim, carried);
         }
 
-        class CbLotState { public int Count, Rand, Sims, Native, Held, SimHeld;public uint Census, Worth, HeldCensus; public List<string> Inv = new List<string>(); public List<ulong> Ids = new List<ulong>(); public List<string> Classes = new List<string>(), Lv = new List<string>(); public List<string> Rt; public List<ulong> RtIds = new List<ulong>(), SimIds = new List<ulong>(); }
-        static CbLotState CbState(Lot lot, ulong id)
+        class CbLotState { public int Count, Rand, Sims, Native, Held, SimHeld;public uint Census, Worth, HeldCensus; public List<string> Inv = new List<string>(); public List<ulong> Ids = new List<ulong>(); public List<string> Classes = new List<string>(), Lv = new List<string>(); public List<string> Rt; public List<ulong> RtIds = new List<ulong>(), SimIds = new List<ulong>(); public List<ObjectGuid> Kept; }
+        static CbLotState CbState(Lot lot, ulong id) { return CbState(lot, id, null); }
+        // carried: kept spawn ids of the save snap (§91): the same objects after the reload stay out, as they were at the save
+        static CbLotState CbState(Lot lot, ulong id, List<ObjectGuid> carried)
         {
             CbLotState s = new CbLotState();
             int randValue = 0, keptValue = 0, kept = 0, visible = 0, sims = 0;
             List<string> rt = new List<string>();   // §83: the classes without inventory-held objects
             List<ObjectGuid> keep;
             sCbKept.TryGetValue(id, out keep);
+            if (carried != null && carried.Count > 0)
+            {
+                keep = keep == null ? new List<ObjectGuid>() : new List<ObjectGuid>(keep);
+                foreach (ObjectGuid o in carried) if (!keep.Contains(o)) keep.Add(o);
+            }
+            if (keep != null) s.Kept = new List<ObjectGuid>(keep);
             if (lot != null)
                 foreach (GameObject g in lot.GetObjects<GameObject>())
                 {
@@ -1467,7 +1475,18 @@ namespace Ts3Fixes
             foreach (KeyValuePair<ulong, CbLotState> e in sCbSaveSnap)
             {
                 Lot lot = LotManager.GetLot(e.Key);
-                if (lot != null && CbIndex(e.Key) < 0) sCbLoadSnap[e.Key] = CbState(lot, e.Key);
+                if (lot == null || CbIndex(e.Key) >= 0) continue;
+                // §91: sCbKept starts empty each world load, so a spawn kept at the save (left out of the save snap) would count
+                // as lot content now (sv-smoke c1205c13 0xF57B0023FE0B9190: kept-late WeatherStone, native 4/4, objects 4/3).
+                // Matched by id only: a new object of the same class is not in the list and still differs.
+                CbLotState b = CbState(lot, e.Key, e.Value.Kept);
+                sCbLoadSnap[e.Key] = b;
+                if (e.Value.Kept != null && e.Value.Kept.Count > 0)
+                {
+                    int found = 0;
+                    foreach (ObjectGuid o in e.Value.Kept) { GameObject k = GameObject.GetObject<GameObject>(o); if (k != null && !k.HasBeenDestroyed && k.LotCurrent == lot) found++; }
+                    CbDiag("cloudedborn: load-snap kept-at-save lot=0x" + e.Key.ToString("X16") + " ids=" + e.Value.Kept.Count + " on-lot=" + found);
+                }
             }
             CbDiag("cloudedborn: load-snap live " + sCbLoadSnap.Count + "/" + sCbSaveSnap.Count + " born " + sCbSaveBorn.Count);
         }
