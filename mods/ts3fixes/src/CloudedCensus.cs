@@ -190,9 +190,20 @@ namespace Ts3Fixes
             return refs;
         }
 
+        // docs/370 §103 (kCloudedPinUnderRe, test only): exact lot ids under RE, never a pattern. Bridgeport 0xF59000345CBEA780 (TreePlumbPurple twin)
+        // and 0xF5900033449658C0 (TreeBamboo twin): native tree drop (§93/§102); Oasis Landing 0x5DE500574031EB30 and 0x5DE50057603B9C90: insect jig children.
+        static readonly ulong[] sCldPinIds = { 0xF59000345CBEA780UL, 0xF5900033449658C0UL, 0x5DE500574031EB30UL, 0x5DE50057603B9C90UL };
+        static bool CldPinned(ulong id)
+        {
+            if (!Instantiator.kCloudedPinUnderRe) return false;
+            for (int i = 0; i < sCldPinIds.Length; i++) if (sCldPinIds[i] == id) return true;
+            return false;
+        }
+
         static void CldScriptFact(CloudedCore.LotFacts f, Lot lot, Dictionary<ulong, bool> scriptRefs, bool scriptKnown)
         {
             if (f.ScriptRefers != CloudedCore.kUnknown || f.WorldLot != CloudedCore.kNo) return;
+            if (CldPinned(lot.LotId)) { f.ScriptRefers = CloudedCore.kYes; return; }   // docs/370 §103: reported as the script-refers must-load reason
             int svc = CldServiceRefers(lot);
             f.ScriptRefers = !scriptKnown || svc == CloudedCore.kUnknown ? CloudedCore.kUnknown
                 : CldB(scriptRefs.ContainsKey(lot.LotId) || svc == CloudedCore.kYes);

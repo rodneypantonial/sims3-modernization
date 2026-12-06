@@ -100,10 +100,13 @@ async function selfCheck() {
   const live = spawn('tail', ['-f', f], { stdio: 'ignore', windowsHide: true });   // parent = this node: stays
   const sh = spawn('sh', ['-c', `tail -f "${f.replace(/\\/g, '/')}" & exec sleep 1`], { detached: true, stdio: 'ignore', windowsHide: true });
   await new Promise(r => sh.on('exit', r));
-  await new Promise(r => setTimeout(r, 1500));
-  const all = listProcs(), mine = all.filter(p => p.name.replace(/\.exe$/i, '') === 'tail' && p.cmd.includes('x.log')).map(p => p.pid);
-  const found = findOrphans(all);
-  const orphans = mine.filter(p => found.includes(p));
+  // poll: under load (selftest-all runs ~450 checks in parallel) the shell's process record outlives its exit event by seconds
+  let all = listProcs(), mine: number[] = [], found: number[] = [], orphans: number[] = [];
+  for (let i = 0; i < 20 && !orphans.length; i++) {
+    await new Promise(r => setTimeout(r, 750));
+    all = listProcs(); mine = all.filter(p => p.name.replace(/\.exe$/i, '') === 'tail' && p.cmd.includes('x.log')).map(p => p.pid);
+    found = findOrphans(all); orphans = mine.filter(p => found.includes(p));
+  }
   assert.ok(orphans.length >= 1, `orphan tail found (tails on temp log ${mine.length}, orphans ${found.length})`);
   assert.ok(!found.includes(live.pid!), 'live child left alone');
   assert.ok(reap(true, all.filter(p => orphans.includes(p.pid))).killed >= 1);   // only the tails this check spawned, never a system-wide kill
