@@ -174,14 +174,23 @@ namespace Ts3Fixes
         // (hidden, §22) and whose id neither the page nor the save held arrived with the load (EA's, §33: the page-in check already
         // leaves hidden objects out): left out like a kept spawn, at most hidden of them. A page or saved id and every script object
         // always count, so a lost page object, a script twin or a native-only object past the hidden count still differs (c13 0x6C11001AFEEEF710: hidden=2, saved 1 beside, reload-in 155/154 extra <no script>).
+        // rerun1: a native-only object saved beside the page comes back under a new id, so each saved native-only id not seen now is
+        // matched by one new-id native-only object first; only the surplus is left out.
         public static List<string> ReloadNow(List<string> now, List<string> saved, int hidden)
         {
-            Dictionary<string, bool> had = new Dictionary<string, bool>();
+            Dictionary<string, bool> had = new Dictionary<string, bool>(), seen = new Dictionary<string, bool>();
             foreach (string s in saved) had[IdOf(s)] = true;
+            foreach (string s in now) seen[IdOf(s)] = true;
+            int renamed = 0;
+            foreach (string s in saved) if (ClassOf(s) == "<no script>" && !seen.ContainsKey(IdOf(s))) renamed++;
             List<string> r = new List<string>();
             foreach (string s in now)
             {
-                if (hidden > 0 && ClassOf(s) == "<no script>" && !had.ContainsKey(IdOf(s))) { hidden--; continue; }
+                if (ClassOf(s) == "<no script>" && !had.ContainsKey(IdOf(s)))
+                {
+                    if (renamed > 0) renamed--;
+                    else if (hidden > 0) { hidden--; continue; }
+                }
                 r.Add(s);
             }
             return r;

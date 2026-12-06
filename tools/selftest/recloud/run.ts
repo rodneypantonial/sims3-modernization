@@ -59,8 +59,9 @@ const MUTATIONS: [string, string, string][] = [
   ['§11.10 init-pending object paged as native-only', 'return preInit ? kPxInitPending : kPxNativeOnly;', 'return kPxNativeOnly;'],
   ['§11.10 proxyless object refused (pre-fix)', 'return preInit ? kPxInitPending : kPxNativeOnly;', 'return kPxInitPending;'],
   ['§11.10 a proxy object treated as native-only', 'if (proxy) return kPxScript;', ''],
-  ['§88 reload-in leaves out saved ids too', '&& !had.ContainsKey(IdOf(s))) { hidden--; continue; }', ') { hidden--; continue; }'],
-  ['§88 reload-in leaves out script objects too', 'if (hidden > 0 && ClassOf(s) == "<no script>" && ', 'if (hidden > 0 && '],
+  ['§88 reload-in leaves out saved ids too', 'if (ClassOf(s) == "<no script>" && !had.ContainsKey(IdOf(s)))', 'if (ClassOf(s) == "<no script>")'],
+  ['§88 reload-in leaves out script objects too', 'if (ClassOf(s) == "<no script>" && !had.ContainsKey(IdOf(s)))', 'if (!had.ContainsKey(IdOf(s)))'],
+  ['§88 reload-in leaves out a saved native-only object under a new id (rerun1)', 'if (renamed > 0) renamed--;', 'if (renamed > 1000000) renamed--;'],
   ['§11.10 candidate list advances on a retry in flight', 'if (answer == null || answer.Contains(" in flight")) return false;', 'if (answer == null) return false;'],
   ['§11.10 candidate list stops at a non-household refusal (pre-fix)', 'return answer.StartsWith("recloud: recloud refused") || answer.StartsWith("recloud: REFUSED lot ");', 'return false;'],
 ];
