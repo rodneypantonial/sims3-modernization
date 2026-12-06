@@ -179,7 +179,7 @@ switch read-back, `scriptErrorsMax 0`, household untouched). Estimates are wall-
 | P5 | Save while loading, then reload; world-file mismatch re-populate | in P2/P3 switches | 1-2 h | save matrix, 3 jobs |
 | P6 | Pin lifting: replay each world-start fixup at page-in (`ParkingSpace`, `Counter`, `Mailbox`, ...), largest census pins first | per class in `cloudedborn` | 30-60 min per class | 1 repro per class |
 | P7 | Slack-budget scheduler (Atlas #44 pattern) as a generic ts3fixes service; P3 budgets from it; Atlas Rd census calls it | `slacksched` | ~2 h | 1 job |
-| P8 | Per-lot fog cloud while pending | `[Clouded] Fog=0` | ~2 h | 1 visual smoke |
+| P8 | Clouded lot draws its stored EA lot imposter (Rodney 2026-12-06: imposters, no cloud or fog for now; docs/382 §8, built, not run) | `[Clouded] ImposterVeto=0` | built (~1 h) | queue `clouded-imposter-veto-1206` + 1 visual smoke |
 
 P2 stays first (P1 is its measurement). P6 may move ahead of P3 if the census shows pins remove most lots.
 

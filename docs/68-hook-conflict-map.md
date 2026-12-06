@@ -629,6 +629,12 @@ Re-cloud page-out (docs/370 §75, `cloudedrecloud`, default off; moved from Atla
 writer `0x007D3EC0` / `0x007D3F70` / `0x007D4420`, table save `0x007D6710`, I/O set mode `0x00936DB0`, script save cycle
 begin `0x0094ED90` / end `0x0094F3D0`, lot object-layer save (vtable +0x28) `0x00C6F520`, package `0x004A8F70`. Same sites
 as the paged lots P1 row above; Atlas calls ours once it drops its copy.
+Imposter veto (docs/382 §8, `[Clouded] ImposterVeto`, default 0, needs Born=1): detours `LotRenderer_SetRequest 0x00AE6080`
+(prologue `53 8A 5C 24 0C`, 5 bytes; checked by `DetourCore`): drops bit 1 of a raise for a clouded lot not yet paged in.
+No S3SS, S3PP, Apex (`docs/data/apex-sites.csv`) or other ts3native module names `0x00AE6080` [verified, grep 2026-12-06];
+S3SS / Apex lot streaming hook `0xC6C290` / `0xAC1130` / `0xABFAC0` / `0xAC20E0` upstream of it and still decide which lots
+go active. Calls only: message pool alloc `0x00AE00A0`, lot message send `0x00AB4BC0` (activation message `0x421FEFD`,
+vtable `0x0107E790`), as `Lot_SetActive` builds it, to re-activate a lot at page-in.
 Gape2 (docs/370 §41.7): also rewrites 9 `call rel32` sites to born gates that tail-jump to the original target: `0x00ACE1F5`,
 `0x008351AA` (to stairs manager `0x00B22B00`); `0x00B6E4F2`, `0x00B6E518`, `0x00B6E52E` (to pool manager `0x00B6D8F0`);
 `0x00B587D4`, `0x00B587F9`, `0x00B58826`, `0x00ACF0EA` (to platform manager `0x00B57F20`, whose prologue RouteSnap detours: the

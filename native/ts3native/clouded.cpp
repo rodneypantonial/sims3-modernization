@@ -64,8 +64,8 @@ typedef void* ClP;
 #define CL_T4(f, s, a, b, c, d) ((DWORD(__fastcall*)(ClP, ClP, DWORD, DWORD, DWORD, DWORD))(uintptr_t)(f))((ClP)(uintptr_t)(s), 0, (DWORD)(uintptr_t)(a), (DWORD)(uintptr_t)(b), (DWORD)(uintptr_t)(c), (DWORD)(uintptr_t)(d))
 #define CL_T5(f, s, a, b, c, d, e) ((DWORD(__fastcall*)(ClP, ClP, DWORD, DWORD, DWORD, DWORD, DWORD))(uintptr_t)(f))((ClP)(uintptr_t)(s), 0, (DWORD)(uintptr_t)(a), (DWORD)(uintptr_t)(b), (DWORD)(uintptr_t)(c), (DWORD)(uintptr_t)(d), (DWORD)(uintptr_t)(e))
 
-// CL_IC_VERSION: the internal-call surface (2 = Mark op 9 + RhRec what 10..13, docs/370 sec. 62.7); the export struct stays CL_VERSION
-static const int CL_VERSION = 1, CL_IC_VERSION = 2, CL_MAX = 512, CL_KEEP = 5;  // docs/370 §53 S2: manifests are never pruned; CL_KEEP only sizes the page-prune scan
+// CL_IC_VERSION: the internal-call surface (2 = Mark op 9 + RhRec what 10..13, docs/370 sec. 62.7; 3 = ImposterGate, docs/382 sec. 8); the export struct stays CL_VERSION
+static const int CL_VERSION = 1, CL_IC_VERSION = 3, CL_MAX = 512, CL_KEEP = 5;  // docs/370 §53 S2: manifests are never pruned; CL_KEEP only sizes the page-prune scan
 // Skip-list row layout: ONE table, docs/370 §55 (managed twin: CloudedCore kFlag* / kExt*). Two 32-bit words per row.
 // flags: 0 FOREIGN, 1 VACANT, 2 REFILL, 3 WBDATA (native), 4 KEEPS, 5 PROXY, 6-22 reader-proxy record (§52, written by
 //        managed CloudedReaderProxyCore: kinds 6-8, window start 9-15, window end 16-22), 23 PAGED (re-cloud page row), 24-31 stored venue type (§60 B3)
@@ -1005,6 +1005,9 @@ static const char* ClPageFile(ClU64 id, DWORD gen, wchar_t* page) {
 // The source: the world file of the set, or for a CL_PAGED row its page file (docs/370 §75), checked by its header instead of
 // the world file's size and time.
 static int ClPageInImpl(ClU64 id);
+static void ClImpPageIn(DWORD lot, ClU64 id);  // docs/382 §8 [Clouded] ImposterVeto
+static void ClImpDone(ClU64 id, bool clouded);
+static void ClImpQuit();
 static int ClPageInBody(ClU64 id) {
     const DWORD pre = g_clPreId == id ? g_clPreN : 0;  // one page-in only
     g_clPreId = 0, g_clPreN = 0;
@@ -1041,6 +1044,7 @@ static int ClPageInBody(ClU64 id) {
     const DWORD pkg = ClOpen(paged ? page : g_clSrc);
     if (pkg && paged) InterlockedIncrement(&g_clPagesR);
     if (!pkg) return -6;
+    ClImpPageIn(lot, id);  // the veto is lifted before any object loads
     g_clReq = id;
     g_clBsN = 0, g_clBsRow = paged ? -3 : refill ? -2 : 0;  // §64.5: only a plain born row has the world load's stream indexes
     u8 ctxOk = 0;
@@ -1085,6 +1089,7 @@ static int ClDoneImpl(ClU64 id, int rc, int censusOk) {
     }
     const bool refill = (g_clSet[k].flags & CL_REFILL) != 0;
     if (rc == 0 || now != 0) g_clSet[k] = g_clSet[--g_clSetN];
+    ClImpDone(id, !(rc == 0 || now != 0));
     InterlockedIncrement(rc == 0 ? &ts3native_clouded.pagedIn : &ts3native_clouded.pageFail);
     if (rc == 0 && refill) InterlockedIncrement(&ts3native_clouded.refills);
     Log("clouded: born pagein-native lot=0x%016I64X rc=%d objects=%d vanilla=%lu census=%s%s defer=0x%X left=%d", id, rc, now, vanilla, censusOk ? "ok" : "differs",
@@ -1444,6 +1449,7 @@ static int ClOpenImpl() {
 }
 static int ClQuitImpl() {
     RkQuit();
+    ClImpQuit();
     if (g_clOut.pkg) ClOutAbortImpl();
     const int n = g_clSetN;
     g_clSetN = 0, g_clReq = 0, g_clSrc[0] = 0, g_clHeldN = 0, g_clSkipFor[0] = 0, g_clMemoLot = 0;
@@ -1853,6 +1859,117 @@ static int ClPageInImpl(ClU64 id) {  // shortcut: a fault inside leaves g_clInPa
     return r;
 }
 
+// ---- docs/382 §8 [Clouded] ImposterVeto=0: a clouded lot draws its stored EA imposter (render-only) ----
+// LotRenderer_SetRequest 0xAE6080 (thiscall on the renderer lot+0x364, args mask / on, ret 8) ors or clears request bits at
+// renderer+0x2C; LotRenderer_Update 0xAEB2E0 draws the imposter while the mask is 0 (docs/382 §2). Bit 1 comes from the lot
+// activation message 0x421FEFD that Lot_SetActive 0xAC20E0 posts (handler 0xAE97C0, call 0xAE9968). renderer+0x18 = its lot
+// (set by the renderer init 0xAE5A36) [verified]. With the switch, a raise of bit 1 for a lot that is still in the clouded set
+// drops bit 1 only (bits 2 and 4 pass). Runs on the thread that handles lot messages; g_clSet is the sim thread's: a torn
+// row read can only miss (no veto, vanilla), never name another lot. Page-in lifts the veto first (ClImpPageIn) and re-posts
+// EA's own activation message when the lot is scored active, so the detailed view loads with the objects.
+static const DWORD CL_RSET = 0x00AE6080, CL_MSG_ALLOC = 0x00AE00A0, CL_MSG_VT = 0x0107E790, CL_MSG_SEND = 0x00AB4BC0, CL_MSG_ACTIVE = 0x0421FEFD;
+static const u8 kClRset[] = {0x53, 0x8A, 0x5C, 0x24, 0x0C};  // push ebx; mov bl,[esp+0xC]
+enum { CL_IMP_EX = 64, CL_IMP_STALE_MS = 3000 };
+typedef void(__fastcall* ClRsetFn)(DWORD r, DWORD edx, DWORD mask, DWORD on);
+static ClRsetFn g_clRsetOrig;
+static bool g_clImpOn;
+static volatile LONG g_clImpVetoes, g_clImpClears, g_clImpExempt, g_clImpLogged;
+// ts3fixes' push (CbScan, once a second): live mode (not CAS, Build/Buy, Edit Town) and the lots household-scope Sims head
+// to. Seqlock: odd = a push is being written. No fresh push = unknown scope = no veto.
+static volatile LONG g_clImpSeq, g_clImpLive, g_clImpExN;
+static volatile DWORD g_clImpAt, g_clImpLogAt;
+static ClU64 g_clImpEx[CL_IMP_EX];
+static volatile LONG64 g_clImpPass;  // the lot whose page-in started: no longer vetoed
+static ClU64 g_clImpKicked;          // the lot ClImpPageIn re-activated (sim thread)
+// 0 = veto bit 1; else why it passes: 1 not a bit-1 raise or switch off, 2 no fresh live-mode push (unknown scope), 3 renderer
+// or lot unreadable (unknown scope), 4 edit mode WM+0x1B4, 5 not clouded, 6 paging in, 7 the household's lot WM+0xB0 or the
+// active lot WM+0x170, 8 a household Sim's destination
+static int ClImpWhy(DWORD wm, DWORD r, DWORD mask, DWORD on, DWORD now) {
+    if (!g_clImpOn || !on || !(mask & 1)) return 1;
+    const LONG seq = g_clImpSeq;
+    if ((seq & 1) || g_clImpLive != 1 || !g_clImpAt || now - g_clImpAt > CL_IMP_STALE_MS) return 2;
+    if (!r || !Readable((const void*)(uintptr_t)r, 0x30)) return 3;
+    const DWORD lot = CL_RD(r + 0x18);
+    if (!lot || !Readable((const void*)(uintptr_t)lot, 0x410) || CL_RD(lot) != CL_LOT_VT || CL_RD(lot + 0x364) != r) return 3;
+    if (!wm || !Readable((const void*)(uintptr_t)wm, 0x1B8)) return 3;
+    if (CL_RD(wm + 0x1B4)) return 4;
+    const ClU64 id = CL_RD(lot + 0x48) | (ClU64)CL_RD(lot + 0x4C) << 32;
+    if (ClFind(g_clSet, g_clSetN, id) < 0) return 5;
+    if ((ClU64)InterlockedCompareExchange64(&g_clImpPass, 0, 0) == id || g_clReq == id) return 6;
+    if (CL_RD(wm + 0xB0) == lot || CL_RD(wm + 0x170) == lot) return 7;
+    const LONG n = g_clImpExN;
+    for (LONG i = 0; i < n && i < CL_IMP_EX; i++)
+        if (g_clImpEx[i] == id) return 8;
+    return g_clImpSeq != seq ? 2 : 0;  // a push landed while reading: unknown
+}
+static void __fastcall ClRsetHook(DWORD r, DWORD, DWORD mask, DWORD on) {
+    if (g_clImpOn && on && (mask & 1)) {
+        int why = 3;
+        __try {
+            why = ClImpWhy(ClWorld(), r, mask, on, GetTickCount());
+        } __except (EXCEPTION_EXECUTE_HANDLER) {
+            why = 3;
+        }
+        if (why == 0) InterlockedIncrement(&g_clImpVetoes), mask &= ~1u;  // mask 0 left: EA's call changes nothing
+        else if (why >= 6) InterlockedIncrement(&g_clImpExempt);
+    }
+    g_clRsetOrig(r, 0, mask, on);
+}
+// EA's activation message, as Lot_SetActive 0xAC2133..0xAC2177 builds it (pool alloc 0xC, vtable, ref, byte +8 = on)
+static bool ClImpKick(DWORD lot, u8 on) {
+    const DWORD m = ((DWORD(__cdecl*)(DWORD))(uintptr_t)CL_MSG_ALLOC)(0xC);
+    if (!m) return false;
+    CL_RD(m) = CL_MSG_VT;
+    InterlockedExchange((volatile LONG*)(uintptr_t)(m + 4), 0);
+    CL_T0(CL_RD(CL_RD(m) + 4), m);
+    CL_RB(m + 8) = on;
+    ((void(__fastcall*)(DWORD, DWORD, DWORD, DWORD))(uintptr_t)CL_MSG_SEND)(lot, 0, CL_MSG_ACTIVE, m);
+    CL_T0(CL_RD(CL_RD(m) + 8), m);
+    return true;
+}
+static void ClImpPageIn(DWORD lot, ClU64 id) {
+    if (!g_clImpOn) return;
+    InterlockedExchange64(&g_clImpPass, (LONG64)id);
+    if (CL_RB(lot + 0xC1) && ClImpKick(lot, 1)) g_clImpKicked = id, InterlockedIncrement(&g_clImpClears);
+}
+static void ClImpDone(ClU64 id, bool clouded) {  // clouded: the page-in failed and the lot stays in the set
+    if (!g_clImpOn || !clouded) return;
+    InterlockedExchange64(&g_clImpPass, 0);
+    const DWORD lot = g_clImpKicked == id ? ClFindLot(id) : 0;
+    if (lot) ClImpKick(lot, 0);  // back to the imposter: the lot is still empty
+    g_clImpKicked = 0;
+}
+static void ClImpLog(const char* when) {
+    if (g_clImpOn) Log("clouded: imposter %s vetoes=%ld clears=%ld exempt=%ld", when, (long)g_clImpVetoes, (long)g_clImpClears, (long)g_clImpExempt);
+}
+// ts3fixes: op 0 begin a push (lo = 1 live mode), 1 add a household destination lot (lo, hi), 2 end the push; 3 the vetoes.
+// -1 = switch off (ts3fixes stops pushing). Sim thread only.
+static int ClImpGateImpl(int op, DWORD lo, DWORD hi) {
+    if (!g_clImpOn) return -1;
+    switch (op) {
+    case 0: InterlockedIncrement(&g_clImpSeq), g_clImpExN = 0, g_clImpLive = lo == 1 ? 1 : 0; return 0;
+    case 1:
+        if (!(g_clImpSeq & 1)) return -2;
+        if (g_clImpExN >= CL_IMP_EX) return g_clImpLive = 0, -3;  // too many to hold: unknown scope, no veto
+        g_clImpEx[g_clImpExN] = lo | (ClU64)hi << 32, g_clImpExN = g_clImpExN + 1;
+        return g_clImpExN;
+    case 2:
+        if (!(g_clImpSeq & 1)) return -2;
+        g_clImpAt = GetTickCount(), InterlockedIncrement(&g_clImpSeq);
+        if (g_clImpVetoes != g_clImpLogged && g_clImpAt - g_clImpLogAt >= 60000) g_clImpLogAt = g_clImpAt, g_clImpLogged = g_clImpVetoes, ClImpLog("live");  // at most once a minute
+        return (int)g_clImpVetoes;
+    case 3: return (int)g_clImpVetoes;
+    }
+    return -1;
+}
+static int __cdecl ClIcImposterGate(int op, DWORD lo, DWORD hi) { CL_GUARDED(ClImpGateImpl(op, lo, hi)) }
+static void ClImpQuit() {
+    ClImpLog("summary");
+    InterlockedIncrement(&g_clImpSeq), g_clImpExN = 0, g_clImpLive = 0, g_clImpAt = 0, InterlockedIncrement(&g_clImpSeq);
+    InterlockedExchange64(&g_clImpPass, 0), g_clImpKicked = 0;
+    g_clImpVetoes = g_clImpClears = g_clImpExempt = g_clImpLogged = 0, g_clImpLogAt = 0;
+}
+
 static bool g_clIcOk;
 static void ClRegisterIcs() {
     if (g_clIcOk || !g_asAddIc) return;
@@ -1876,6 +1993,7 @@ static void ClRegisterIcs() {
         {"Ts3Fixes.CloudedNative::MarkKey", (const void*)ClIcMarkKey}, {"Ts3Fixes.CloudedNative::AdvKeyCount", (const void*)ClIcAdvKeyCount},
         {"Ts3Fixes.CloudedNative::AdvKeyId", (const void*)ClIcAdvKeyId}, {"Ts3Fixes.CloudedNative::AdvKeyChar", (const void*)ClIcAdvKeyChar},
         {"Ts3Fixes.CloudedNative::ScriptPairs", (const void*)ClIcScriptPairs}, {"Ts3Fixes.CloudedNative::ScriptPair", (const void*)ClIcScriptPair},
+        {"Ts3Fixes.CloudedNative::ImposterGate", (const void*)ClIcImposterGate},
     };
     for (const auto& ic : kIcs) g_asAddIc(ic.name, ic.fn);
     g_clIcOk = true;
@@ -1903,6 +2021,9 @@ static bool ApplyClouded(const wchar_t* ini) {
         g_clReserveLive = PatchCalls("clouded: id reserve (draws 0x93968B/0x9396D7 -> redraw on clouded ids, page-in ReserveId 0x939B94 -> remap)", kClReserveSites, 3);
     if (g_clLive && GetPrivateProfileIntW(L"Clouded", L"KeepScriptState", 0, ini))
         g_clBsOn = PatchCalls("clouded: born script state (KeepScriptState=1, queue call 0x9503F3 -> 0x94FCE0)", kClBsSites, 1) ? 1 : -1;
+    if (g_clLive && GetPrivateProfileIntW(L"Clouded", L"ImposterVeto", 0, ini) == 1)  // docs/382 §8: default 0
+        g_clImpOn = (g_clRsetOrig = (ClRsetFn)InstallDetour("LotRenderer_SetRequest (clouded imposter veto)", CL_RSET, kClRset, sizeof(kClRset), (void*)ClRsetHook, &g_clRsetOrig)) != NULL;
+    if (g_clImpOn) Log("OK   clouded: imposter veto ImposterVeto=1 (0xAE6080 bit 1 dropped for clouded lots not paged in; household, active, destination, edit modes exempt)");
     ts3native_clouded.enabled = g_clLive ? 1 : 0;
     Log("%s clouded: born version %d Born=%d Verbose=%d KeepObjects=%d: %s", g_clLive ? "OK  " : "SKIP", CL_VERSION, on, g_clVerbose, g_clKeepOn ? 1 : 0,
         g_clLive ? "lot vtable +0x24 slot 0x0106528C 0x00C70320 -> born thunk, read back ok" : why);

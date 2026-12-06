@@ -343,6 +343,46 @@ static void TestClouded() {
         ClReserveImpl(0, 0, 0);
         assert(ClReserveImpl(3, 0, 0) == 0 && ClReserveImpl(13, 0, 0) == 0);
     }
+    {  // docs/382 §8 [Clouded] ImposterVeto: the bit-1 veto decision on synthetic renderer / lot / world-manager memory
+        static __declspec(align(16)) u8 rr[0x400], lm[0x410], wmm[0x1B8];
+        const DWORD iR = (DWORD)(uintptr_t)rr, iL = (DWORD)(uintptr_t)lm, iW = (DWORD)(uintptr_t)wmm, iT = 100000;
+        const ClU64 iid = 0x0000000A0000002BULL;
+        *(DWORD*)(rr + 0x18) = iL, *(DWORD*)lm = CL_LOT_VT, *(DWORD*)(lm + 0x364) = iR, *(DWORD*)(lm + 0x48) = 0x2B, *(DWORD*)(lm + 0x4C) = 0xA;
+        const int setN = g_clSetN;
+        const ClLot set0 = g_clSet[0];
+        g_clSetN = 1, g_clSet[0].id = iid, g_clReq = 0;
+        g_clImpOn = false;
+        assert(ClImpWhy(iW, iR, 1, 1, iT) == 1 && ClImpGateImpl(0, 1, 0) == -1);  // switch off: nothing vetoed, ts3fixes told to stop
+        g_clImpOn = true;
+        assert(ClImpWhy(iW, iR, 1, 1, iT) == 2);  // no push yet: unknown scope = household
+        assert(ClImpGateImpl(1, 0, 0) == -2 && ClImpGateImpl(2, 0, 0) == -2);  // add / end outside a push refused
+        assert(ClImpGateImpl(0, 1, 0) == 0 && ClImpWhy(iW, iR, 1, 1, iT) == 2);  // a push being written: unknown
+        assert(ClImpGateImpl(2, 0, 0) == 0);
+        const DWORD now = g_clImpAt;
+        assert(ClImpWhy(iW, iR, 1, 1, now) == 0 && ClImpWhy(iW, iR, 3, 1, now) == 0);  // clouded, live, no exemption: veto (bit 1 only)
+        assert(ClImpWhy(iW, iR, 2, 1, now) == 1 && ClImpWhy(iW, iR, 1, 0, now) == 1);  // other bits and clears always pass
+        assert(ClImpWhy(iW, iR, 1, 1, now + CL_IMP_STALE_MS + 1) == 2);  // stale push (ts3fixes stopped): unknown
+        *(DWORD*)(wmm + 0x1B4) = 1, assert(ClImpWhy(iW, iR, 1, 1, now) == 4), *(DWORD*)(wmm + 0x1B4) = 0;  // Edit Town / build
+        *(DWORD*)(wmm + 0xB0) = iL, assert(ClImpWhy(iW, iR, 1, 1, now) == 7), *(DWORD*)(wmm + 0xB0) = 0;    // the household's lot
+        *(DWORD*)(wmm + 0x170) = iL, assert(ClImpWhy(iW, iR, 1, 1, now) == 7), *(DWORD*)(wmm + 0x170) = 0;  // the active lot
+        *(DWORD*)(lm + 0x364) = iR + 4, assert(ClImpWhy(iW, iR, 1, 1, now) == 3), *(DWORD*)(lm + 0x364) = iR;  // renderer not the lot's
+        *(DWORD*)lm = 0, assert(ClImpWhy(iW, iR, 1, 1, now) == 3), *(DWORD*)lm = CL_LOT_VT;  // not a lot
+        assert(ClImpWhy(0, iR, 1, 1, now) == 3 && ClImpWhy(iW, 0, 1, 1, now) == 3);
+        g_clSet[0].id = iid + 1, assert(ClImpWhy(iW, iR, 1, 1, now) == 5), g_clSet[0].id = iid;  // not clouded (or paged in)
+        g_clReq = iid, assert(ClImpWhy(iW, iR, 1, 1, now) == 6), g_clReq = 0;  // page-in running
+        ClImpPageIn(iL, iid), assert(ClImpWhy(iW, iR, 1, 1, now) == 6 && g_clImpKicked == 0);  // lifted before the load (inactive: no kick)
+        ClImpDone(iid, false), assert(ClImpWhy(iW, iR, 1, 1, now) == 6);  // paged in: the row goes, the pass stays harmless
+        ClImpDone(iid, true), assert(ClImpWhy(iW, iR, 1, 1, now) == 0);  // failed and still clouded: vetoed again
+        // a household Sim heads there: exempt; a full list or a not-live push (CAS, Build/Buy, Edit Town) = unknown
+        assert(ClImpGateImpl(0, 1, 0) == 0 && ClImpGateImpl(1, 0x2B, 0xA) == 1 && ClImpGateImpl(2, 0, 0) == 0 && ClImpWhy(iW, iR, 1, 1, g_clImpAt) == 8);
+        assert(ClImpGateImpl(0, 0, 0) == 0 && ClImpGateImpl(2, 0, 0) == 0 && ClImpWhy(iW, iR, 1, 1, g_clImpAt) == 2);
+        ClImpGateImpl(0, 1, 0);
+        for (int i = 0; i < CL_IMP_EX; i++) ClImpGateImpl(1, 1000 + i, 0);
+        assert(ClImpGateImpl(1, 0x2C, 0xA) == -3 && ClImpGateImpl(2, 0, 0) == 0 && ClImpWhy(iW, iR, 1, 1, g_clImpAt) == 2);
+        ClImpQuit();  // world quit drops every push, pass and count
+        assert(ClImpWhy(iW, iR, 1, 1, now) == 2 && g_clImpExN == 0 && g_clImpVetoes == 0 && g_clImpPass == 0 && !(g_clImpSeq & 1));
+        g_clImpOn = false, g_clSetN = setN, g_clSet[0] = set0;
+    }
     printf("clouded: PASS\n");
 #endif
 }
