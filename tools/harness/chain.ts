@@ -13,6 +13,7 @@
 // running chain in "chains:" as chain-<name>.ts and `track.ts stop|switch` kills it like a chain script. Two chains never start
 // a queue at the same moment: chain-run.lock (mkdir, holder pid) is held while a queue runs.
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
+import { reapLine } from './reap-watchers.ts';
 import { closeSync, existsSync, mkdirSync, openSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { isAbsolute, join, resolve } from 'node:path';
 import { QUEUE_DIR } from './hold.ts';
@@ -238,6 +239,7 @@ ${SP}'a', ['b'], {
   // preflight.ts at arm time: a FAIL refuses to arm the chain (--no-preflight skips; the run still checks each queue before it starts)
   if (!noPreflight) for (const q of queues) { const rows = preflight(resolve(q.cwd, q.queue), { cwd: q.cwd }); if (failed(rows)) { console.error(`refusing to arm ${name}: preflight FAIL in ${q.queue}`); for (const l of preflightReport(rows)) console.error(`  ${l}`); process.exit(2); } }
   mkdirSync(QUEUE_DIR, { recursive: true });
+  { const l = reapLine(); if (l) console.log(l); }
   writeState(p.state, { name, pid: 0, stopOnFail, ...(after.length ? { after } : {}), started: stamp(), queues });
   const out = openSync(p.log, 'a');
   const c = spawn(process.execPath, [join(HERE, 'chain.ts'), 'run', name], { detached: true, stdio: ['ignore', out, out], cwd: ROOT, windowsHide: true });
@@ -252,5 +254,6 @@ ${SP}'a', ['b'], {
   const did = [s.child ? `queue ${s.child}: ${killPid(s.child) ? 'killed' : 'not running'}` : '', s.pid ? `chain ${s.pid}: ${killPid(s.pid) ? 'killed' : 'not running'}` : ''].filter(Boolean);
   s.stopped = stamp(); s.child = undefined; for (const q of s.queues) if (q.status === 'run') { q.status = 'done'; q.exit = 130; q.end = stamp(); }
   writeState(p.state, s); rmSync(p.lock, { recursive: true, force: true });
+  { const l = reapLine(); if (l) did.push(l); }
   console.log(did.join('; ') || 'nothing running'); console.log('a running game is not closed here: node tools/harness/track.ts stop --after-job is the clean stop');
 } else { console.error('usage: node tools/harness/chain.ts start <name> [--stop-on-fail] [--after <chain>[,<chain>]] <queue-spec>... | status <name> | stop <name> | --self-test'); process.exit(2); }
