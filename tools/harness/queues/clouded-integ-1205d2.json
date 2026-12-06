@@ -2689,6 +2689,205 @@
     "ts3native/lw/clouded/skip"
    ],
    "rewind": false
+  },
+  {
+   "id": "ip-recloud-houseboat-laneb-rr1206-c1205d2",
+   "note": "[rerun, d1 settings] [recloud-laneb-1205 -> clouded-integ-1205c] CORRECTNESS (Bin state apex, BP-free, ~35 min): repro recloud-ip-houseboat on Isla Paradiso. Mark game, born game, fill; recloud-kind:houseboat must answer the clean RcUnitRefusal (houseboat unit, ext word not carried; docs/370 §78.2, managed unit re-cloud not built), twice (before and after an ordinary re-cloud); one ordinary IP lot re-clouds (same=0) and pages in census=equal with no nulled=/changed=. Household untouched: the pick skips the active household lot, RecloudDecide refuses household / selected-Sim / unknown scope, logForbid on household-rule refusals and clouded-desim household-touched. Pass: version + switch read-back, 0 script errors.",
+   "asi": "game-copy/ts3native.asi.clouded-integ-1205d1",
+   "iniBase": "game-copy/ts3native.ini.clouded-integ-1205c",
+   "fixesPackage": "game-copy/ts3fixes.package.clouded-integ-1205d2",
+   "pinReason": "clouded integ set clouded-integ-1205d2: native.clouded-integ-1205c10 (same file as ts3native.asi.clouded-integ-1205d1) + ts3fixes.package.clouded-integ-1205d2 (d1 + objdiff rows + spawner sweep; every kClouded* on except RecordSkip / KeepObjects, plus the 5 spawner switches) + ts3agent.package.clouded-integ-1205d1",
+   "releaseDefaults": true,
+   "noiseCheck": false,
+   "save": "menu",
+   "gameArgs": [
+    "-disablestoryprogression"
+   ],
+   "scriptErrorsMax": 0,
+   "timeoutMin": 60,
+   "ini": {
+    "Clouded.Born": 1,
+    "Startup.DxDiagCache": 1,
+    "Clouded.Verbose": 0,
+    "Clouded.ReserveIds": 1,
+    "Clouded.KeepScriptState": 1
+   },
+   "run": {
+    "repro": "recloud-ip-houseboat"
+   },
+   "logRequire": {
+    "^ts3native 0.36.312-c1205c10 ": 1,
+    "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
+    "^ts3fixes: settings on: (.*, )?kCloudedRecloud(, |$)": 1,
+    "^ts3fixes: settings on: (.*, )?kCloudedHouseboats(, |$)": 1,
+    "^OK   clouded: born version 1 Born=1 ": 1,
+    "^ts3fixes: recloud refused lot=0x[0-9A-F]{16}: houseboat unit .ext word not carried.$": 2,
+    "^ts3fixes: recloud out lot=0x[0-9A-F]{16} objects=[1-9][0-9]* census=0x[0-9A-F]{8} same=0 ": 1,
+    "^ts3fixes: recloud in lot=0x[0-9A-F]{16} census=equal ": 1,
+    "^ts3fixes: settings on: (.*, )?kCloudedTimePortal(, |$)": 1,
+    "^ts3fixes: settings on: (.*, )?kCloudedRecloudUnits(, |$)": 1,
+    "^ts3fixes: settings on: (.*, )?kCloudedRhAway(, |$)": 1,
+    "^ts3fixes: settings on: (.*, )?kCloudedAlarmPark(, |$)": 1,
+    "^ts3fixes: settings on: (.*, )?kCloudedGenericClass(, |$)": 1,
+    "^ts3fixes: settings on: (.*, )?kCloudedHouseholdPlan(, |$)": 1
+   },
+   "logForbid": {
+    "census=differs": 0,
+    "^ts3fixes: recloud:? .*(unresolved|Dangling|walk-incomplete|problem:)": 0,
+    "^ts3fixes: recloud.* (FAIL|fail) ": 0,
+    "^ts3fixes: recloud reload .*census=differs|reload equal \\d+ differs [1-9]": 0,
+    "^ts3fixes: cloudedborn: differs lot=": 0,
+    "cloudedborn: .* threw": 0,
+    "clouded: native fault": 0,
+    "clouded: fault in": 0,
+    "clouded: born manifest-fail": 0,
+    "[/]Users[/][^<]": 0,
+    "^ts3fixes: recloud refused lot=0x[0-9A-F]{16}: (active lot|household|unknown fact)": 0,
+    "pose=differs|pose equal [0-9]+ differs [1-9]": 0,
+    "clouded: recloud same ignored": 0,
+    "clouded-desim: household-touched": 0,
+    "^ts3fixes: cloudedborn: pagein lot=0x[0-9A-F]{16} why=play flow rc=-": 0,
+    "^ts3fixes: cloudedborn: pagein-forced-retry lot=0x[0-9A-F]{16} failed=[0-9]+ why=play flow": 0,
+    "^ts3fixes: recloud in .* (nulled|changed)=[1-9]": 0,
+    "Plant\\.StartVFX": 0
+   },
+   "clearUserDirs": [
+    "ts3native/lw/clouded/skip"
+   ]
+  },
+  {
+   "id": "hb-unit-recloud-rr1206-c1205d2",
+   "note": "[rerun, d1 settings] [recloud-hb-unit-1205 -> clouded-integ-1205c] CORRECTNESS (Bin state apex, BP-free, ~45 min, Isla Paradiso): docs/370 §78.2 houseboat unit re-cloud, repro recloud-hb-unit: a docked houseboat unit, vacant first re-clouds (houseboat lot, then port lot), pages in whole (port first), the hull re-parents its lot, re-clouds, save pages it in, reload equal. Pass: steps, switch read-back (kCloudedBorn, kCloudedRecloud, kCloudedRecloudUnits), 0 script errors, census / pose equal, no nulled / changed refs, no FAIL. Household untouched: the unit op refuses a household or unknown-scope houseboat and every unit while a household Sim lives or stands on any houseboat (HbHouseholdSails); both members then pass RecloudDecide; logForbid clouded-desim: household-touched. Hollow (not FAIL) when the played family sails.",
+   "asi": "game-copy/ts3native.asi.clouded-integ-1205d1",
+   "iniBase": "game-copy/ts3native.ini.clouded-integ-1205c",
+   "fixesPackage": "game-copy/ts3fixes.package.clouded-integ-1205d2",
+   "pinReason": "clouded integ set clouded-integ-1205d2: native.clouded-integ-1205c10 (same file as ts3native.asi.clouded-integ-1205d1) + ts3fixes.package.clouded-integ-1205d2 (d1 + objdiff rows + spawner sweep; every kClouded* on except RecordSkip / KeepObjects, plus the 5 spawner switches) + ts3agent.package.clouded-integ-1205d1",
+   "releaseDefaults": true,
+   "noiseCheck": false,
+   "save": "menu",
+   "gameArgs": [
+    "-disablestoryprogression"
+   ],
+   "scriptErrorsMax": 0,
+   "timeoutMin": 90,
+   "ini": {
+    "Clouded.Born": 1,
+    "Startup.DxDiagCache": 1,
+    "Clouded.Verbose": 0,
+    "Clouded.ReserveIds": 1,
+    "Clouded.KeepScriptState": 1
+   },
+   "run": {
+    "repro": "recloud-hb-unit"
+   },
+   "logRequire": {
+    "^ts3native 0.36.312-c1205c10 ": 1,
+    "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
+    "^ts3fixes: settings on: (.*, )?kCloudedRecloud(, |$)": 1,
+    "^ts3fixes: settings on: (.*, )?kCloudedRecloudUnits(, |$)": 1,
+    "^ts3fixes: settings on: (.*, )?kCloudedDesimStub(, |$)": 1,
+    "^OK   clouded: born version 1 Born=1 ": 1,
+    "^ts3fixes: recloud unit out unit=[0-9]+ houseboat=0x[0-9A-F]{16} port=0x[0-9A-F]{16} ": 2,
+    "^ts3fixes: recloud unit hull 0x[0-9A-F]{16} detached from houseboat lot=0x[0-9A-F]{16}$": 2,
+    "^ts3fixes: recloud unit rebind houseboat lot=0x[0-9A-F]{16} hull=0x[0-9A-F]{16} id=same$": 1,
+    "^ts3fixes: recloud in lot=0x[0-9A-F]{16} census=equal ": 2,
+    "^ts3fixes: recloud save page-in lot=0x[0-9A-F]{16} objects=[1-9][0-9]* ms=[0-9.]+$": 1,
+    "^ts3fixes: recloud reload lot=0x[0-9A-F]{16} census=equal ": 1,
+    "^ts3fixes: settings on: (.*, )?kCloudedTimePortal(, |$)": 1,
+    "^ts3fixes: settings on: (.*, )?kCloudedRhAway(, |$)": 1,
+    "^ts3fixes: settings on: (.*, )?kCloudedAlarmPark(, |$)": 1,
+    "^ts3fixes: settings on: (.*, )?kCloudedGenericClass(, |$)": 1,
+    "^ts3fixes: settings on: (.*, )?kCloudedHouseholdPlan(, |$)": 1
+   },
+   "logForbid": {
+    "census=differs": 0,
+    "^ts3fixes: recloud:? .*(unresolved|Dangling|walk-incomplete|problem:)": 0,
+    "^ts3fixes: recloud.* (FAIL|fail) ": 0,
+    "^ts3fixes: recloud reload .*census=differs|reload equal \\d+ differs [1-9]": 0,
+    "^ts3fixes: cloudedborn: differs lot=": 0,
+    "cloudedborn: .* threw": 0,
+    "clouded: native fault": 0,
+    "clouded: fault in": 0,
+    "clouded: born manifest-fail": 0,
+    "[/]Users[/][^<]": 0,
+    "^ts3fixes: recloud refused lot=0x[0-9A-F]{16}: (active lot|household|unknown fact)": 0,
+    "pose=differs|pose equal [0-9]+ differs [1-9]": 0,
+    "clouded: recloud same ignored": 0,
+    "clouded-desim: household-touched": 0,
+    "^ts3fixes: recloud unit .*(FAIL|fail)": 0,
+    "recloud in .* (nulled|changed)=[1-9]": 0,
+    "Plant\\.StartVFX": 0
+   },
+   "clearUserDirs": [
+    "ts3native/lw/clouded/skip"
+   ]
+  },
+  {
+   "id": "hb-unit-recloud-npc-rr1206-c1205d2",
+   "note": "[rerun, d1 settings] [recloud-hb-unit-1205 -> clouded-integ-1205c] CORRECTNESS (Bin state apex, BP-free, ~45 min, Isla Paradiso): docs/370 §78.2 houseboat unit re-cloud, repro recloud-hb-unit-npc: an NPC houseboat unit (its Sims de-instantiated first) re-clouds (houseboat lot, then port lot), pages in whole (port first), the hull re-parents its lot, re-clouds, save pages it in, reload equal. Pass: steps, switch read-back (kCloudedBorn, kCloudedRecloud, kCloudedRecloudUnits), 0 script errors, census / pose equal, no nulled / changed refs, no FAIL. Household untouched: the unit op refuses a household or unknown-scope houseboat and every unit while a household Sim lives or stands on any houseboat (HbHouseholdSails); both members then pass RecloudDecide; logForbid clouded-desim: household-touched. Hollow (not FAIL) when the played family sails.",
+   "asi": "game-copy/ts3native.asi.clouded-integ-1205d1",
+   "iniBase": "game-copy/ts3native.ini.clouded-integ-1205c",
+   "fixesPackage": "game-copy/ts3fixes.package.clouded-integ-1205d2",
+   "pinReason": "clouded integ set clouded-integ-1205d2: native.clouded-integ-1205c10 (same file as ts3native.asi.clouded-integ-1205d1) + ts3fixes.package.clouded-integ-1205d2 (d1 + objdiff rows + spawner sweep; every kClouded* on except RecordSkip / KeepObjects, plus the 5 spawner switches) + ts3agent.package.clouded-integ-1205d1",
+   "releaseDefaults": true,
+   "noiseCheck": false,
+   "save": "menu",
+   "gameArgs": [
+    "-disablestoryprogression"
+   ],
+   "scriptErrorsMax": 0,
+   "timeoutMin": 90,
+   "ini": {
+    "Clouded.Born": 1,
+    "Startup.DxDiagCache": 1,
+    "Clouded.Verbose": 0,
+    "Clouded.ReserveIds": 1,
+    "Clouded.KeepScriptState": 1
+   },
+   "run": {
+    "repro": "recloud-hb-unit-npc"
+   },
+   "logRequire": {
+    "^ts3native 0.36.312-c1205c10 ": 1,
+    "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
+    "^ts3fixes: settings on: (.*, )?kCloudedRecloud(, |$)": 1,
+    "^ts3fixes: settings on: (.*, )?kCloudedRecloudUnits(, |$)": 1,
+    "^ts3fixes: settings on: (.*, )?kCloudedDesimStub(, |$)": 1,
+    "^OK   clouded: born version 1 Born=1 ": 1,
+    "^ts3fixes: recloud unit out unit=[0-9]+ houseboat=0x[0-9A-F]{16} port=0x[0-9A-F]{16} ": 2,
+    "^ts3fixes: recloud unit hull 0x[0-9A-F]{16} detached from houseboat lot=0x[0-9A-F]{16}$": 2,
+    "^ts3fixes: recloud unit rebind houseboat lot=0x[0-9A-F]{16} hull=0x[0-9A-F]{16} id=same$": 1,
+    "^ts3fixes: recloud in lot=0x[0-9A-F]{16} census=equal ": 2,
+    "^ts3fixes: recloud save page-in lot=0x[0-9A-F]{16} objects=[1-9][0-9]* ms=[0-9.]+$": 1,
+    "^ts3fixes: recloud reload lot=0x[0-9A-F]{16} census=equal ": 1,
+    "^ts3fixes: settings on: (.*, )?kCloudedTimePortal(, |$)": 1,
+    "^ts3fixes: settings on: (.*, )?kCloudedRhAway(, |$)": 1,
+    "^ts3fixes: settings on: (.*, )?kCloudedAlarmPark(, |$)": 1,
+    "^ts3fixes: settings on: (.*, )?kCloudedGenericClass(, |$)": 1,
+    "^ts3fixes: settings on: (.*, )?kCloudedHouseholdPlan(, |$)": 1
+   },
+   "logForbid": {
+    "census=differs": 0,
+    "^ts3fixes: recloud:? .*(unresolved|Dangling|walk-incomplete|problem:)": 0,
+    "^ts3fixes: recloud.* (FAIL|fail) ": 0,
+    "^ts3fixes: recloud reload .*census=differs|reload equal \\d+ differs [1-9]": 0,
+    "^ts3fixes: cloudedborn: differs lot=": 0,
+    "cloudedborn: .* threw": 0,
+    "clouded: native fault": 0,
+    "clouded: fault in": 0,
+    "clouded: born manifest-fail": 0,
+    "[/]Users[/][^<]": 0,
+    "^ts3fixes: recloud refused lot=0x[0-9A-F]{16}: (active lot|household|unknown fact)": 0,
+    "pose=differs|pose equal [0-9]+ differs [1-9]": 0,
+    "clouded: recloud same ignored": 0,
+    "clouded-desim: household-touched": 0,
+    "^ts3fixes: recloud unit .*(FAIL|fail)": 0,
+    "recloud in .* (nulled|changed)=[1-9]": 0,
+    "Plant\\.StartVFX": 0
+   },
+   "clearUserDirs": [
+    "ts3native/lw/clouded/skip"
+   ]
   }
  ]
 }
