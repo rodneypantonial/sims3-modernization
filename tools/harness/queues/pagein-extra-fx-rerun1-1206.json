@@ -2,7 +2,7 @@
   "note": "pagein-extra-fx-rerun1-1206: the 5 Bridgeport jobs of clouded-integ-1205d2 on ts3fixes.package.pagein-extra-fx-1206 (pre-start page-in count+Outside, wbd late kill on NPC homes, save-complete clouded-born repros). Native + agent unchanged.",
   "rewind": "auto",
   "stopQueueOnFail": false,
-  "agentPackage": "game-copy/ts3agent.package.clouded-integ-1205d1",
+  "agentPackage": "game-copy/ts3agent.package.gif-worldview-1206",
   "regexCases": {
     "^OK   clouded: born helper creators deferred ": {
       "match": [
