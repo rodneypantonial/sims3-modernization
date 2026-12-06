@@ -12,11 +12,16 @@
 //          listing differences are reported (exit 1 of the queue) but do not block the next queue.
 //   check(): compares his folder with the 12-05 snapshot (BASELINE_DIR: config copies + mods-manifest.tsv); informational, because
 //          Rodney may change his own settings and mods later (the start record is the source of truth for the restore).
-//   node tools/harness/player-baseline.ts check | status | restore      (restore: game must be closed)
+//   accept [--from-record <dir>]: makes the start record's config copies + Mods listing the new snapshot in BASELINE_DIR (mods-manifest.tsv
+//          format; a Mods file's size comes from the record, or from the live file after its sha matches the record). The old snapshot
+//          files go first to BASELINE_DIR/_prev-<yyyymmdd-hhmm>/ (nothing deleted). Refused while TS3W.exe or a queue.ts runs or a record
+//          is pending, unless --from-record names a finished record (a copy of a start record dir: manifest.json + configs/).
+//   node tools/harness/player-baseline.ts check | status | restore | accept   (restore: game must be closed)
 //   node tools/harness/player-baseline.ts --self-check                 temp dirs only
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { appendFileSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, statSync, utimesSync, writeFileSync, cpSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
 import { homedir, tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { BIN } from './game-exe.ts';
@@ -168,6 +173,34 @@ export function check(base = BASELINE_DIR, user = USER, bin = BIN): string[] {
   }
   return out;
 }
+const running = (): string => { // TS3W.exe or a queue.ts process, '' when none
+  try {
+    const out = process.platform === 'win32'
+      ? execFileSync('powershell', ['-NoProfile', '-Command', "Get-CimInstance Win32_Process | Where-Object { $_.Name -eq 'TS3W.exe' -or ($_.Name -eq 'node.exe' -and $_.CommandLine -match 'queue\\.ts') } | ForEach-Object { $_.Name }"], { timeout: 30000 }).toString()
+      : execFileSync('ps', ['-eo', 'args'], { timeout: 30000 }).toString().split('\n').filter(l => /TS3W\.exe|queue\.ts/.test(l)).join('\n');
+    return out.trim();
+  } catch (e) { return `process list failed: ${String(e).split('\n')[0]}`; }
+};
+const stamp = (d = new Date()) => { const p = (n: number) => String(n).padStart(2, '0'); return `${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}`; };
+// start record -> new snapshot; the old snapshot files move to _prev-<stamp>/ first. Returns a log line.
+export function accept(fromRecord: string | undefined, base = BASELINE_DIR, o: { user?: string; busy?: string; now?: Date } = {}): string {
+  const dir = fromRecord ?? RECORD_DIR;
+  if (!fromRecord) { const b = o.busy ?? running(); if (b || pending(dir)) throw new Error(`accept needs --from-record <finished record dir> while a queue or the game runs or a record is pending (${b ? b.replace(/\s+/g, ' ') : 'record pending'})`); }
+  if (!existsSync(mf(dir))) throw new Error(`no start record at ${dir}`);
+  const r = load(dir), mods = join(o.user ?? r.user, 'Mods'), rows: string[] = [];
+  for (const [rel, v] of Object.entries(r.mods)) {
+    const m = /^size (\d+) mtime (\d+)/.exec(v), live = join(mods, rel);
+    if (m) { rows.push(`${m[1]}\t${new Date(Number(m[2])).toISOString().slice(0, 10)}\t./${rel}`); continue; }
+    if (!existsSync(live) || `sha ${sha(live)}` !== v) throw new Error(`Mods/${rel} no longer equals the record: nothing accepted`);
+    rows.push(`${statSync(live).size}\t${statSync(live).mtime.toISOString().slice(0, 10)}\t./${rel}`);
+  }
+  const labels = Object.entries(r.configs).filter(([, h]) => h).map(([l]) => l), prev = join(base, `_prev-${stamp(o.now)}`);
+  mkdirSync(prev, { recursive: true });
+  for (const l of [...labels, 'mods-manifest.tsv']) if (existsSync(join(base, l))) { mkdirSync(dirname(join(prev, l)), { recursive: true }); renameSync(join(base, l), join(prev, l)); }
+  for (const l of labels) { mkdirSync(dirname(join(base, l)), { recursive: true }); copyFileSync(join(dir, 'configs', l), join(base, l)); }
+  writeFileSync(join(base, 'mods-manifest.tsv'), rows.sort().join('\n') + '\n');
+  return `accepted ${labels.length} config files + ${rows.length} Mods files as the baseline in ${base}; old ones in ${prev}`;
+}
 // around one queue (chain.ts for every queue it runs, whatever the worktree's queue.ts; queue.ts when started by hand):
 // a killed run's record back first (throws when that fails), check line, record, stage what the queue file or its repros name
 export function guardStart(queueFile: string, root: string, o = { dir: RECORD_DIR, stores: { saves: SAVE_STORE, worlds: WORLD_STORE }, user: USER, bin: BIN, base: BASELINE_DIR }): string[] {
@@ -253,6 +286,17 @@ function selfCheck() {
     const rr = restore(r2, { saves: ss, worlds: ws });
     assert.match(rr.line, /2 config file\(s\) put back \(Bin\/bridge\.conf, Bin\/\.trex\/bridge\.conf\)/);
     assert.ok(REWIND_CONFS.every(c => readFileSync(join(b2, c), 'utf8') === conf), 'player confs back byte for byte');
+    // accept: record -> snapshot, old files kept in _prev-*, drift gone; busy refused without --from-record; a Mods file that moved refuses
+    const ar = join(d, 'accrec'); rmSync(base, { recursive: true });
+    put(join(base, 'top', 'Options.ini'), 'old'); put(join(base, 'mods-manifest.tsv'), '1\t2026-01-01\t./old.package\n');
+    put(join(user, 'Mods', 'Packages', 'ts3agent.package'), 'agent'); put(join(user, 'Options.ini'), 'fullscreen = 0');
+    record(ar, user, bin); assert.throws(() => accept(undefined, base, { user, busy: 'TS3W.exe' }), /--from-record/);
+    assert.match(accept(ar, base, { user, now: new Date(2026, 11, 7, 6, 45) }), /accepted 3 config files \+ 2 Mods files .*_prev-20261207-0645/);
+    assert.equal(readFileSync(join(base, 'top', 'Options.ini'), 'utf8'), 'fullscreen = 0'); assert.equal(readFileSync(join(base, '_prev-20261207-0645', 'top', 'Options.ini'), 'utf8'), 'old');
+    assert.ok(existsSync(join(base, '_prev-20261207-0645', 'mods-manifest.tsv')));
+    rmSync(join(user, 'Mods', 'Packages', 'cc-synth'), { recursive: true }); // check() has no MODS_SKIP
+    assert.deepEqual(check(base, user, bin), [], 'check equals after accept');
+    put(join(user, 'Mods', 'Packages', 'his.package'), 'changed'); assert.throws(() => accept(ar, base, { user }), /no longer equals the record/);
     console.log('player-baseline self-check: OK');
   } finally { rmSync(d, { recursive: true, force: true }); }
 }
@@ -263,5 +307,6 @@ if (import.meta.main) {
   else if (cmd === 'check') { const c = check(); console.log(checkLine()); for (const l of c) console.log(`  ${l}`); process.exit(c.length ? 1 : 0); }
   else if (cmd === 'status') console.log(pending() ? `player record pending: ${mf(RECORD_DIR)} (a queue runs, or one was killed: restore with the game closed)` : 'no player record pending');
   else if (cmd === 'restore') { if (!pending()) { console.log('no player record pending'); process.exit(0); } const r = restore(); console.log(r.line); process.exit(r.problems.length ? 1 : 0); }
-  else { console.error('usage: node tools/harness/player-baseline.ts check | status | restore | --self-check'); process.exit(2); }
+  else if (cmd === 'accept') { const i = process.argv.indexOf('--from-record'); try { console.log(accept(i > 0 ? process.argv[i + 1] : undefined)); } catch (e: any) { console.error(e.message); process.exit(1); } }
+  else { console.error('usage: node tools/harness/player-baseline.ts check | status | restore | accept [--from-record <dir>] | --self-check'); process.exit(2); }
 }
