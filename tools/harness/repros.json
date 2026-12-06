@@ -192758,7 +192758,7 @@
           "maxS": 120,
           "hollow": "no loaded NPC home re-clouded in 120 s (the answer names the refusal)"
         },
-        "note": "docs/370 §42 D10: re-cloud an NPC home (R4 lifted by unloaddesim): its non-household Sims are de-instantiated or walk off first (desim in flight, retried up to 60 s), then the page-out"
+        "note": "docs/370 §42 D10: re-cloud an NPC home that RecloudDecide accepts (RcPickNpc skips homes near a household Sim; 1206 fix) (R4 lifted by unloaddesim): its non-household Sims are de-instantiated or walk off first (desim in flight, retried up to 60 s), then the page-out"
       },
       {
         "soft": true,
