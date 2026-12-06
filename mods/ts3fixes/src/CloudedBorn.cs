@@ -358,6 +358,7 @@ namespace Ts3Fixes
                     // ponds too (rerun8): EA makes LotPond from the lot's terrain, also on a skipped lot
                     if (CloudedCore.WorldContentOnly(count, CbEnsureObjects(lot).Count, CbPonds(lot).Count)) { ensureOnly++; continue; }
                     // recorded without the random fruit (docs/370 §16): the check compares what every vanilla load gives
+                    SgClear(lot, markSp, "born");   // docs/370 §106: gated spawns go before the mark (kCloudedSpawnGate)
                     CbLotState st = CbStateMk(lot, lot.LotId, markSp, "mark");   // §104 R1 + R2
                     uint rowFlags = (vacant ? 2u : 0u) | wbFlag | ((uint)venueType << CloudedCore.kFlagVenueShift)
                         | (cloudIds != null ? CloudedCore.kFlagKeeps : 0u) | (pxRec != 0 ? CloudedReaderProxyCore.kFlagProxy | pxRec : 0u);   // §56 keeps, §52 proxy record (§55 layout)
@@ -890,6 +891,7 @@ namespace Ts3Fixes
                 if (st != null) DiagLine("cloudedborn: settled lot=0x" + id.ToString("X16") + " tries=" + st[0] + " lag=" + CloudedCore.LagName(st[1]) + " why=" + why);
                 // the counted failure + backoff path is the ceiling; a page-in it lets through is never a first-try success (§58)
                 if (sCbFails.TryGetValue(id, out ff) && ff > 0) DiagLine("cloudedborn: pagein-forced-retry lot=0x" + id.ToString("X16") + " failed=" + ff + " why=" + why);
+                SgPagedIn(id);   // docs/370 §106: spawns the gate blocked while clouded
                 sCbSettle.Remove(id); sCbFails.Remove(id); sCbBackoff.Remove(id); sCbChecks.Add(k); return true;
             }
             // docs/370 §58: a lag is no failure: tried again next frame, no backoff, no line (rc1i/rerun19: 14 vacant lots -7 at Play)

@@ -8525,3 +8525,9 @@ Update 2026-11-29 (Rodney): ErrorTrapSpread is slow by design (a small per-tick 
 | I-370-105-2 | 370 §105 | A spawner spirit (`MakeSpiritFromSpawner`, hidden) and a ghost-hunter job spirit (`MakeSpirit` from GhostHunter.cs:414) cannot be told apart on the object | both go through `SpiritMaker.MakeSpirit`; no job field seen on `Spirit` | grep `Spirit` fields and the job's spirit list | a job reference or marker exists | none | inferred |
 | I-370-105-3 | 370 §105.3 | No opportunity holds a reference to an `ObjectSpawner` set member; the only link is the adventure-collectible map tag | `ObjAddedToSpawner` / `ObjRemovedFromSpawner` only touch map tags (OpportunityManager.cs:5701-5732); target objects come from `TreasureSpawnPoint` (:5026) | grep opportunity setup for spawner items | none found | an opportunity stores a spawned object id | inferred |
 | I-370-105-4 | 370 §105 | Festival / seasonal lot props are world-file objects that `SeasonalLotMarker` shows and hides, never created or destroyed at runtime | `SetFlags` sets hidden flags only (SeasonalLotMarker.cs:371-379) | grep Holiday / festival code for `CreateObject` | none | runtime creates | inferred |
+
+## 692. Clouded spawn gate (docs/370 §106, feature/clouded-spawn-gate-1207)
+
+| Id | Source | Claim | Evidence | Test | Pass | Fail | Status |
+|---|---|---|---|---|---|---|---|
+| I-370-106-1 | 370 §106.2 | `GameObject.Destroy` takes a spawn out of the native lot object list at once, so the mark / census right after `SgClear` does not count it | docs/76: `ScriptObject.Destroy` -> `World.RemoveObjectFromObjectManager` -> `Simulator.DestroyObject` on the calling thread | queue clouded-spawngate-1207: `native-drop=` equals N on every `spawngate cleared` line | drop = N | drop < N | inferred |

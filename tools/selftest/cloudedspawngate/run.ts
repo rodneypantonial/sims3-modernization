@@ -1,0 +1,62 @@
+// Offline self-check of the clouded spawn gate (mods/ts3fixes/src/CloudedSpawnGate*.cs, docs/370 §106).
+// Windows (.NET Framework csc).
+//   node tools/selftest/cloudedspawngate/run.ts
+import { execFileSync, CSC } from '../csc-shim.ts';
+import { existsSync, mkdirSync, readFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+
+const ROOT = resolve(import.meta.dirname, '..', '..', '..');
+const SRC = join(ROOT, 'mods', 'ts3fixes', 'src');
+const out = join(ROOT, 'build', 'selftest');
+mkdirSync(out, { recursive: true });
+const exe = join(out, 'cloudedspawngate-test.exe');
+execFileSync(CSC, ['/nologo', '/optimize+', '/platform:x86', '/langversion:5', `/out:${exe}`,
+  join(import.meta.dirname, 'CloudedSpawnGateTest.cs'), join(SRC, 'CloudedSpawnGateCore.cs')], { stdio: 'inherit' });
+const text = execFileSync(exe, [], { encoding: 'utf8' });
+process.stdout.write(text.split('\n').filter((l) => !l.startsWith('LINE ')).join('\n'));
+const lines = text.split(/\r?\n/).filter((l) => l.startsWith('LINE ')).map((l) => l.slice(5));
+
+let bad = 0;
+const fail = (m: string) => { console.log('FAIL ' + m); bad++; };
+const src = (f: string) => readFileSync(join(SRC, f), 'utf8');
+const between = (s: string, a: string, b: string) => { const i = s.indexOf(a); return i < 0 ? '' : s.slice(i, s.indexOf(b, i + a.length)); };
+
+// switch: default off, needs cloudedborn, in the tuning XML
+if (!src('Instantiator.cs').includes('[Tunable] public static bool kCloudedSpawnGate = false;')) fail('kCloudedSpawnGate must exist, default off');
+if (!readFileSync(join(ROOT, 'tools', 'setup', 'build-fixes.ts'), 'utf8').includes('<kCloudedSpawnGate value="False" />')) fail('kCloudedSpawnGate missing from TUNING_XML');
+const gate = src('CloudedSpawnGate.cs');
+if (!gate.includes('ShortcutOn("cloudedborn") && Instantiator.kCloudedSpawnGate')) fail('gate must need cloudedborn');
+// order on the born path: clear, then the mark census
+const mark = between(src('CloudedBorn.cs'), 'static void CbMark()', 'static void CbDiag(');
+const clr = mark.indexOf('SgClear(lot, markSp, "born");'), mk = mark.indexOf('CbStateMk(lot, lot.LotId, markSp, "mark")');
+if (!(clr >= 0 && clr < mk)) fail('CbMark: SgClear must run right before the mark census');
+// re-cloud: clear only once the lot will page out, then the census again, all before the page set and OutBegin
+const rc = between(src('CloudedRecloud.cs'), 'static string RcOut(ulong id)', 'static Dictionary<object, bool> RcDeadOutside()');
+const rclr = rc.indexOf('if (why == null && SgClear(lot, null, "recloud") > 0) { vector.Clear(); before = RcCensus(id, vector);');
+if (!(rclr > rc.indexOf('CloudedCore.RecloudDecide(rf)') && rclr < rc.indexOf('RcPageSet(vector, kept, out why)') && rclr < rc.indexOf('CloudedNative.OutBegin('))) fail('RcOut: SgClear after the decision, before the page set and OutBegin');
+// page-in line
+if (!between(src('CloudedBorn.cs'), 'static bool CbPageIn(', 'static void CbWbdNote').includes('SgPagedIn(id);')) fail('CbPageIn: blocked-count line missing');
+// the gate runs at every exit of the spawner placement hook (3 exits)
+const hook = between(src('SpawnerMapTag79.cs'), 'public void PlaceHook(', 'public void PlaceOrig(');
+if ((hook.match(/SgGate\(ref retObj\);/g) ?? []).length !== 3) fail('PlaceHook: SgGate must run at all 3 exits');
+// never during a page-in or its checks; never an inventory / held / Sim-linked spawn
+if (!gate.includes('if (retObj == null || sCdOwn > 0 || !SgOn()) return;')) fail('SgGate must stand aside while a page-in or its checks run');
+if (!gate.includes('CloudedSpawnGateCore.Clearable(g.InInventory, g.Parent != null, g.InUse, hh)') || !gate.includes('if (HouseholdExempt(s)) hh = true;')) fail('SgClear must keep inventory / held / InUse / household-referenced spawns');
+if (!gate.includes('GetMethod("ClearSpawnedObjects"') || !gate.includes('if (!all || clear == null) { kept += m;')) fail('cause-effect spawners clear through EA ClearSpawnedObjects, only when every member passes');
+if (!gate.includes('((Soil)g).GetPlant()')) fail('crystal-plant soil must go with its plant');
+if (!gate.includes('SgExcluded(g)) return;')) fail('the gate must leave class C alone');
+
+// queue regexes (logRequire / logForbid keys naming spawngate) match the lines the code writes
+const q = join(ROOT, 'tools', 'harness', 'queues', 'clouded-spawngate-1207.json');
+if (existsSync(q)) {
+  const jobs = JSON.parse(readFileSync(q, 'utf8')).jobs as { id: string; logRequire?: Record<string, number> }[];
+  let n = 0;
+  for (const j of jobs) for (const k of Object.keys(j.logRequire ?? {}).filter((k) => k.includes('spawngate'))) {
+    n++;
+    if (!lines.some((l) => new RegExp(k).test(l))) fail(`queue ${j.id}: ${k} matches no spawngate line`);
+    if (new RegExp(k).test('cloudedborn: spawngate blocked 0 while clouded lot=0x5DE5005541097CC0') && k.includes('cleared')) fail(`queue ${j.id}: ${k} matches the blocked line`);
+  }
+  if (n === 0) fail('queue clouded-spawngate-1207 has no spawngate requirement');
+}
+if (bad) process.exit(1);
+console.log('cloudedspawngate wiring ok');

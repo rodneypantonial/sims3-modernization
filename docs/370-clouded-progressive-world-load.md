@@ -5178,3 +5178,44 @@ linked, or holds data).
    rabbit-hole jigs, mail / gifts / money bags / clothes, festival props. The A set is exactly what §104 R2 already leaves out of the census,
    so `kCloudedSpawnGate` covers it with one rule (set membership), no class list.
 5. **Open**: I-370-105-1..4.
+
+## 106. Spawn gate `kCloudedSpawnGate`: clear spawns before every cloud, block them while clouded (2026-12-07, built, not run)
+Rodney 2026-12-07: spawns on a clouded lot are cleared before the lot clouds and blocked until it pages in. Branch
+`feature/clouded-spawn-gate-1207` on `bugfix/ol-fxjig-1207` (R2b) + §105. ts3fixes tuning `kCloudedSpawnGate` (default off, needs
+`cloudedborn`; `CloudedSpawnGate.cs`, pure half `CloudedSpawnGateCore.cs`, self-test `tools/selftest/cloudedspawngate`). It is a
+managed-only switch: there is no native `[Clouded] SpawnGate` key (managed code cannot read ts3native.ini without a new native query);
+a package turns it on with `build-fixes.ts --on ...,kCloudedSpawnGate`. Counters 6020 cleared, 6021 blocked, 6022 errors.
+1. **Rule** (§105.4): class A = set membership. Candidates are every `ObjectSpawner.mObjectSet` member (sets to depth 3) and every
+   object a spawner placed (R2b ids), i.e. `CbSpawned()`, minus the exact class C list `CloudedSpawnGateCore.kExclude`: `Spirit`,
+   `ScenarioMoth` / `ScenarioRoach` (InsectSwarms scenario jigs), `TreasureSpawnPoint`. Interaction, situation and rabbit-hole jigs
+   and festival props are never spawner-placed, so they are no candidates. Class B is not in this build (pending).
+2. **Clear, on every cloud path, before the mark / census**: born mark `CbMark` (`SgClear(lot, markSp, "born")` right before
+   `CbStateMk(..., "mark")`) and re-cloud / page-out `RcOut` (after `RecloudDecide` says cloudable, so a refused lot keeps its spawns;
+   the census, pose and field refs are taken again when anything was cleared, all before `RcPageSet` and `OutBegin`; the houseboat
+   unit op goes through `RcOut` too). Position inside the lot (`World.GetLotLocation`). Skipped and counted `kept=`: in an inventory,
+   with a parent (held, carried, slotted), `InUse`, or a `Fixes.HouseholdExempt` Sim on the reference list (`hh=`), EA's own test
+   (`DeleteOldestUntakenObject` :533). Cause-effect spawners on the lot clear through EA's `ClearSpawnedObjects` (:358), only when
+   every member passes the test (its InUse branch resets the users, so such a spawner is kept whole); a crystal-plant soil goes
+   with its plant. Destroy fires `ObjectDisposed` -> `RemoveObjectFromSpawner` -> `UpdateSpawnAlarm` (EA's path). Line per marked /
+   re-clouded lot: `cloudedborn: spawngate cleared N before mark lot=0x<id> via=born|recloud kept=K hh=H native-drop=D`;
+   `native-drop` checks that the native lot list shrank at once [inferred I-370-106-1].
+3. **Block while clouded**: `SpkPlaceHook.PlaceHook` (every `TryPlaceSpawnedObjectInWorld`, also `ForceSpawnInsects` from
+   `CauseEffectSpawner.SpawnObject`, §104.8) runs `SgGate` at all 3 exits: a non-excluded object placed inside a lot that is born-out
+   (`CbIndex`) or re-clouded (`RcIsOut`) is destroyed and the caller gets null, EA's own failure ending (every caller checks null)
+   [verified, decompile]. Any spawner: street, world, neighbouring lot. On a born load the set is live from `CloudedNative.Open`
+   (world load), so the gate is active before world start runs the spawners' `OnStartup` / `PostWorldInit`. Per lot the count
+   goes out at page-in: `cloudedborn: spawngate blocked N while clouded lot=0x<id>` (`CbPageIn`, also N=0).
+4. **Page-in**: `kCloudedSpawnerCatchUp` (§63) replays the lot's spawner alarms `ObjectSpawner.TriggerSpawn` /
+   `DeleteOldestUntakenObject` through `CxAllowed`, which walks the callback's declaring type to `ObjectSpawner` [verified, code], so
+   every spawner subclass (insects, rocks / gems / metals, seeds, and the rest of class A) spawns fresh; no extension needed. Spawners
+   off the lot keep their own alarms; their blocked spawns re-arm the alarm through EA's null path.
+5. **R2 / R2b stay as the backstop**. The gate stands aside while `sCdOwn > 0` (a page-in and its check passes, §49), so a spawn placed
+   during the page-in check passes (arrival pass, ce-catchup) gets past the gate; R2b records it at creation and the census leaves it
+   out. A spawn made before `Open` or by a non-spawner path (no `TryPlaceSpawnedObjectInWorld`) is left to R2/R2b the same way.
+   In the first-visit mark session the lots stay loaded (the mark rows apply from the next load), so the gate blocks nothing there;
+   only the clear runs (a marked lot loses its spawns until its spawners re-arm).
+6. **Queue** `tools/harness/queues/clouded-spawngate-1207.json` (correctness): OL spawner-ol-s5-s6 and BP bp-publicroom no-camera from
+   `clouded-fxjig-rerun1-1207`, package `ts3fixes.package.clouded-spawn-gate-1207` (the 46 kClouded* + kCloudedSpawnGate), OL requires
+   a `spawngate cleared` line; switch read-back on both. Not run.
+7. **Pending**: class B one-shot kinds (Rodney approved 12-07: trash piles, pet messes, oil puddles, fire ash / rubble, leaf piles,
+   snowmen, hay piles, weeds, meteors and their rocks; not newspapers) with a separate `oneshot M` count. Ledger: docs/51 §692.
