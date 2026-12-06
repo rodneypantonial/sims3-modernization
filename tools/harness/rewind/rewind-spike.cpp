@@ -1258,6 +1258,7 @@ static void guiCheck(Sess& S, Result& r) {
   r.notes.push_back("rewind gui: residual risk: an object destroyed and made again since the snapshot keeps the count, so count-only objects cannot tell it apart");
 }
 static void (*testBeforeCopy)(Sess&) = nullptr;  // selftest only: changes the target between the map and the copy (docs/270 §46)
+static void (*testBeforeRead)(Sess&, ULONG_PTR) = nullptr;  // selftest only: changes the target before one region's read (docs/270 §48)
 static Result snapshot(Sess& S) {
   Result r; r.op = "snapshot";
   Lap lap{r};
@@ -1312,6 +1313,7 @@ static Result snapshot(Sess& S) {
     for (size_t i = 0; i < s.regs.size() && !r.code; ++i) {
       Reg g = s.regs[i];
       if (!g.copied) continue;
+      if (testBeforeRead) testBeforeRead(S, g.base);
       ULONG_PTR bad = 0; DWORD err = 0; bool paged = false;
       bool ok = readMem(S.p, g.base, g.size, g.prot, s.store + g.off, &bad, &err, &paged);
       if (paged) r.add(ok ? "regionsReadByPage" : "regionsUnreadable", 1);
@@ -1328,6 +1330,27 @@ static Result snapshot(Sess& S) {
         s.regs.insert(s.regs.begin() + i, now.begin(), now.end());
         r.add("regionsResplit", 1);
         --i;  // the pieces are read next
+        continue;
+      }
+      // the whole allocation freed after the map (a view unmapped or a release from outside the frozen target, error 299 with
+      // the page now MEM_FREE): the snapshot takes it as free, the way the walk skips free space, so the rewind's region diff
+      // frees or unmaps whatever sits there later and never maps it back. Any piece still committed or reserved keeps the
+      // refusal (docs/270 §48)
+      size_t a0 = i, a1 = i;
+      while (a0 > 0 && s.regs[a0 - 1].abase == g.abase) --a0;
+      while (a1 + 1 < s.regs.size() && s.regs[a1 + 1].abase == g.abase) ++a1;
+      ULONG_PTR lo = s.regs[a0].base, hi = s.regs[a1].base + s.regs[a1].size;
+      std::vector<Reg> all = regionsIn(S.p, lo, hi - lo);
+      bool freed = !all.empty() && all.back().base + all.back().size == hi;
+      for (auto& x : all) freed &= x.state == MEM_FREE;
+      if (freed) {
+        r.add("allocsFreedDuringCopy", 1);
+        r.notes.push_back(fmt("snapshot: %s allocation %p (+%zx) was freed during the copy (page %p error %lu): taken as free space",
+                              g.type == MEM_IMAGE ? "image" : g.type == MEM_MAPPED ? "mapped" : "private", (void*)g.abase, (size_t)(hi - lo), (void*)bad, err));
+        s.regs.erase(s.regs.begin() + a0, s.regs.begin() + a1 + 1);
+        s.views.erase(std::remove_if(s.views.begin(), s.views.end(), [&](const View& v) { return v.base == g.abase; }), s.views.end());
+        s.ww.erase(g.abase);
+        i = a0 - 1;  // wraps at 0; ++i brings it back
         continue;
       }
       MEMORY_BASIC_INFORMATION m{};
