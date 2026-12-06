@@ -25,6 +25,15 @@ static class CloudedCensusTest
     static void Hooks()
     {
         CloudedCore.HookResult h;
+        // UrnstoneHuman: the hooks (H3 class name Urnstone, H7 IUrnstone) and the class list (CldPinOf: IUrnstone && !(lift && UrnLift)) must agree
+        foreach (bool on in new[] { false, true })
+        {
+            CloudedCore.UrnLift = on;
+            bool classList = !(on && CloudedCore.SpecialLifted("urnstone"));   // CldPinOf, lifts = true
+            Check(C(new[] { EA("UrnstoneHuman"), EA("Urnstone") }, "IUrnstone").Pins == classList && classList == !on, "UrnstoneHuman: hooks = class list, UrnLift=" + on);
+            Check(CloudedCore.ClassifyHooks(new[] { EA("UrnstoneHuman"), EA("Urnstone") }, new[] { "IUrnstone" }, false, true, true).Pins, "UrnstoneHuman not the mark: pins, UrnLift=" + on);
+        }
+        CloudedCore.UrnLift = false;
         h = C(new[] { EA("RabbitHole") }); Check(h.Pins && h.Hook == "H7", "H7 rabbit hole pins");
         h = C(new[] { EA("StairsModern"), EA("Stairs") }, "IHasWorldBuilderData");
         Check(!h.Pins && CloudedCore.Has(h, CloudedCore.kRuleRec) && CloudedCore.Has(h, CloudedCore.kRuleRp), "H1 stairs with lifted world-builder data: REC, no pin");

@@ -190,6 +190,7 @@ namespace Ts3Fixes
             {
                 case "TombRoomMarker": case "KeystonePanel": case "TreasureSpawnPoint": return (SpecialLift & kSpTombs) != 0;
                 case "SeasonalLotMarker": return (SpecialLift & kSpFestivals) != 0;
+                case "Urnstone": case "urnstone": return UrnLift;   // §71.4: one rule for the class list (CldPinOf) and the hooks; lifted = the per-urn hold (BuMarkHold) decides
                 default: return false;
             }
         }
@@ -784,7 +785,7 @@ namespace Ts3Fixes
         {
             List<HookResult> m = new List<HookResult>();
             if (HasName(chain, "RabbitHole")) Add(m, kRulePin, "H7", "rabbit hole");
-            if (HasIface(ifaces, "IUrnstone") && !UrnLift) Add(m, kRulePin, "H7", "urnstone");   // §71.4: UrnLift decides per urn (BuMarkHold)
+            if (HasIface(ifaces, "IUrnstone")) Add(m, kRulePin, "H7", "urnstone");   // §71.4: UrnLift decides per urn (BuMarkHold)
             if (HasIface(ifaces, "IHasWorldBuilderData")) Add(m, kRuleRp, "H2", kPinWorldBuilder);
             if (community && HasIface(ifaces, "IRoleGiver")) Add(m, kRulePin, "H7", "role giver");
             bool foreign = false;

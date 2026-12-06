@@ -36,7 +36,7 @@ const need: [string, string, string][] = [
   [born, 'CloudedCore.UrnLift = BuOn();', 'urn lift only with the switch'],
   [born, 'BuWorldLoaded(n);', 'park at the born world load'],
   [src('CloudedCensus.cs'), 'if (pin == null && sCldLiftWb >= 0 && CloudedCore.UrnLift && g is IUrnstone) pin = key = BuMarkHold(g);', 'per-urn mark decision'],
-  [src('CloudedCore.cs'), 'if (HasIface(ifaces, "IUrnstone") && !UrnLift)', 'type pin kept when off'],
+  [src('CloudedCore.cs'), 'case "Urnstone": case "urnstone": return UrnLift;', 'type pin kept when off'],
   [src('CloudedIdentityUrn.cs'), 'BuReattach();', 'page-in transplant'],
   [src('DisposeSpread.cs'), 'BuSaveAttach();', 'save carries parked urns'],
   [inst, 'public static bool kCloudedBornScriptState = false;', 'born script switch default off'],
