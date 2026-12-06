@@ -1246,6 +1246,10 @@ namespace Ts3Fixes
                     if (f.HouseholdKnown == CloudedCore.kYes) CldScriptFact(f, lot, scriptRefs, scriptKnown);
                     // the lot's contents were judged by the mark; live, only who is near it or needs it can change the answer
                     f.Objects = (int)CloudedNative.Expect(Lo(id), Hi(id), 0); f.ObjectsScanned = CloudedCore.kYes; f.PinnedObject = null;
+                    // the venue type is a content fact too: the mark stored it in the row or pinned the lot (never born), and a re-cloud
+                    // keeps the loaded type. Live, a born lot reads its sub type as kCommercialUndefined (sv-rhaway-sp-c1205c: all 4
+                    // Sunset Valley rabbit-hole lots, Fort Gnome's kMisc_NoVisitors included, paged in at Play as "untagged venue type")
+                    f.UntaggedVenue = CloudedCore.kNo;
                     bool vac = (CloudedNative.Expect(Lo(id), Hi(id), 3) & 2) != 0;
                     r = CloudedCore.Decide(f, vac, VnOn());
                     bool keeps = (CloudedNative.Expect(Lo(id), Hi(id), 3) & CloudedCore.kFlagKeeps) != 0;   // docs/370 sec. 56: kept objects in use = page in
