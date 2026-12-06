@@ -85,19 +85,24 @@ namespace Ts3Fixes
             }
             bool npc = op == "recloud-unit-npc";
             Lot any = null;
+            List<string> skipped = new List<string>();   // why each port lot was passed over: the hollow answer names it (12-06 d1)
             foreach (Lot dock in LotManager.AllLots)
             {
                 Gangway g; Houseboat hull; Lot hb;
-                if (dock == null || dock.IsWorldLot || CbIndex(dock.LotId) >= 0) continue;
+                if (dock == null || dock.IsWorldLot) continue;
                 try { if (!dock.IsPortLot()) continue; } catch (Exception) { continue; }
+                string at = "0x" + dock.LotId.ToString("X16") + " ";
+                if (CbIndex(dock.LotId) >= 0) { skipped.Add(at + "port clouded"); continue; }
                 string w = RcUnitGate(dock, out g, out hull, out hb);
-                if (w != null || hb == null) continue;
+                if (w == null && hb == null) w = "no houseboat lot";
+                if (w != null) { skipped.Add(at + w); continue; }
                 if (RcIsOut(hb.LotId)) return dock;   // a retry: this unit's houseboat lot is out, its port lot waits
-                if (CbIndex(hb.LotId) >= 0) continue;
+                if (CbIndex(hb.LotId) >= 0) { skipped.Add(at + "houseboat lot clouded"); continue; }
                 if (npc ? hb.Household != null : hb.Household == null) return dock;
                 if (!npc && any == null) any = dock;
+                skipped.Add(at + (npc ? "vacant" : "NPC household"));
             }
-            if (any == null) why = npc ? "no docked unit with an NPC household" : "no docked unit candidate";
+            if (any == null) why = (npc ? "no docked unit with an NPC household" : "no docked unit candidate") + " (" + (skipped.Count == 0 ? "no port lot" : string.Join(", ", skipped.ToArray())) + ")";
             return any;
         }
 

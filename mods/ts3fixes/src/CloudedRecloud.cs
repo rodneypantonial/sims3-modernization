@@ -564,6 +564,19 @@ namespace Ts3Fixes
                 {
                     // docs/376 §11.10: native-only objects page with the lot (RcNativeOnly); a pending script init refuses
                     if (RecloudCore.ProxyKind(false, Simulator.GetProxyPreInit(new ObjectGuid(id)) != null) == RecloudCore.kPxInitPending) return at + "script init pending";
+                    // docs/370 §97: EA's writer never pages an effect (its owner makes it again at load). One whose owner is not
+                    // dropped with the lot outlives the native destroy (12-06 d1 Plaza Park festival: 20 effects, left=20, half-dropped)
+                    // and has no page entry: refuse before the drop
+                    ObjectGuid fx = new ObjectGuid(id);
+                    try
+                    {
+                        if (World.ObjectGetProductKey(fx).TypeId == RecloudCore.kEffectType)
+                        {
+                            ObjectGuid owner = Slots.GetParentId(fx);
+                            if (!owner.IsValid || !ids.Contains(owner.Value)) return at + "effect without an owner on the lot (not paged, outlives the drop)";
+                        }
+                    }
+                    catch (Exception x) { return at + "effect check threw " + x.GetType().Name; }
                     continue;
                 }
                 GameObject g = p.Target as GameObject;
@@ -1076,7 +1089,9 @@ namespace Ts3Fixes
             if (outByDrop > 0 || keptGone > 0 || left != 0)
             {
                 sRcDamaged = true;
-                DiagLine("recloud: drop lot=0x" + id.ToString("X16") + " FAIL outside destroyed " + outByDrop + ", kept destroyed " + keptGone + ", left " + left);
+                List<string> leftLines = left > 0 ? RcCensus(id, null) : new List<string>();   // what outlived the drop (class / effect owner / product)
+                DiagLine("recloud: drop lot=0x" + id.ToString("X16") + " FAIL outside destroyed " + outByDrop + ", kept destroyed " + keptGone + ", left " + left
+                    + (leftLines.Count > 0 ? " [" + string.Join(", ", leftLines.GetRange(0, Math.Min(8, leftLines.Count)).ToArray()) + "]" : ""));
                 return "recloud: FAIL drop " + line;
             }
             return "recloud: " + line;
