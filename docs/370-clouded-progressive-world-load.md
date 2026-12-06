@@ -5100,3 +5100,81 @@ read in the decompiled assemblies (local only). Sections 94, 98, 99.1 and 102 ar
      Valley back from the travel save, only a first-visit .world load is marked), `cloudedhooks: disagree type=FutureFoodSynthesizer
      classlist=role giver hooks=none`, and the Sunset Valley venue-arrival differs 0x6C11001B1FD9D1B0 (61/64) / 0x6C11001BA64BDBA0
      (51/55), census equal, `mark classes not in this session`. Open.
+
+## 105. Transient lot objects: which ones clouding may clear before the mark and block while clouded (2026-12-07, static RE, no game run)
+Question (Rodney): beyond insects and gems (memory clouded-spawns-gate, §104, `kCloudedSpawnGate` on `bugfix/ol-fxjig-1207`), which object
+kinds are "inconsequential" and come back on their own, so a cloud path can clear them before the mark and block them while the lot is
+clouded instead of tracking them? Scanned: all `ObjectSpawner` / `SpawnerBase` subclasses and the classes their `SpawnObject` creates in
+the decompiled Sims3GameplaySystems / Sims3GameplayObjects / Sims3StoreObjects (local only, base + all EPs/SPs, 11071 files), then the
+named transient kinds. File:line below is into those local files. Classes: **A** safe to clear (EA recreates it on its own, no Sim owns it,
+never in an inventory), **B** one-shot (clearing changes state; Rodney decides), **C** never clear (owned, quest / opportunity / job
+linked, or holds data).
+
+1. **The common spawner mechanism** [verified, ObjectSpawner.cs]. `OnStartup` (:294) arms `UpdateSpawnAlarm` (:483): while
+   `mObjectSet.Count < MaxSpawnCapacity` a `NeverPersisted` alarm fires `TriggerSpawn` (:373) after a random `SpawnFrequency` hours (Gatherer
+   trait on the lot shortens it); at capacity a `DeleteOldestUntakenObject` alarm (:533) destroys the oldest spawn that is not `InUse` and not
+   in a selectable Sim's reference list. `AddObjectToSpawner` (:384) sets `FlagField.OwnedBySpawner` and calls
+   `OpportunityManager.ObjAddedToSpawner` (OpportunityManager.cs:5701), which only adds an adventure-collectible map tag for any active
+   opportunity that wants the item. A spawn leaves the set when it is disposed (`OnObjectDisposed` :478) or goes into an inventory
+   (`OnObjectAddedToInventory` :473), and both re-arm the spawn alarm. So **a set member is never in an inventory, a cleared member is
+   replaced by a fresh spawn when the alarm fires, and the set is saved** (`ExportContent` / `ImportContent` :194 / :228; the spawned objects
+   are ordinary saved objects). Vacation worlds pre-roll spawns in `PostWorldInit` (:330); future worlds pre-roll cause-effect spawners.
+   Clear rule for the builder: destroy only set members that are not `InUse` and not `IsSelectableSimInReferenceList` (EA's own test at
+   :533), and clear before the mark (memory clouded-spawns-gate); the destroy re-arms the alarm, so the gate must block
+   `TrySpawnObject` (:351) / `SpawnObject` for positions inside a clouded lot.
+2. **Side products of the base spawners** [verified]. `InsectSpawner.SpawnObject` (InsectSpawner.cs:229), `RockGemMetalSpawner.SpawnObject`
+   (RockGemMetalSpawner.cs:173) and `SeedSpawnerRarity.SpawnObject` (SeedSpawnerRarity.cs:335) can instead create a wild `MinorPet`
+   (`CreateMinorPetFromForeignSpawner`), a `Wildflower`, a `dogDigSpot` (RGM only, :208) and roll `SpiritMaker.MakeSpiritFromSpawner`
+   (SpiritMaker.cs:29). Pets, flowers and dig spots are placed with `TryPlaceSpawnedObjectInWorld` and enter the set; the spirit does not
+   (it is made hidden, counted against a world cap `kMaxSpirits`, and wanders lots on `MoveToNewLocation`, Spirit.cs:830).
+
+| Kind | Creator | Trigger | Comes back? | Saved? | Class | Evidence |
+|---|---|---|---|---|---|---|
+| InsectJig (insects, bugs, butterflies, nanites, mosquitos) | `InsectSpawner` family (+Mosquito, Alchemy, Nanite*, PillBug, PlasmaBug) | spawn alarm, insect spawn hours (`ChooseInsect` :336), Mosquito: Seasons rain / not extreme cold | yes, spawn alarm; own timeout destroys it after stop hour (§104.4) | yes (set + object) | A (decided) | [V] InsectSpawner.cs:221/:316, InsectSpawnerMosquito.cs:44/:108 |
+| Rocks, gems, metals | `RockGemMetalSpawner` family | spawn alarm | yes | yes | A (decided) | [V] RockGemMetalSpawner.cs:237 `RockGemMetalBase.Make(setCollected:false)` |
+| Seeds, wild harvestables, mushrooms, location seeds | `SeedSpawnerRarity`, `LocationSeedSpawner` (China/Egypt/France) | spawn alarm | yes | yes | A | [V] SeedSpawnerRarity.cs:335, LocationSeedSpawner.cs:25/:70; removal on pick-up via base [I] (I-370-105-1) |
+| Garden-station seeds | `SeedSpawnerGreenhouse` (store GardenStation) | spawn alarm on a bought object | yes | yes | A on non-household lots | [V] GardenStation.cs:515 (subclass of SeedSpawnerRarity) |
+| Wildflowers | `WildflowerSpawner`, side product of insect / RGM / seed spawners | spawn alarm | yes | yes | A | [V] WildflowerSpawner.cs:27, ObjectSpawner.cs:668 |
+| Seashells, messages in a bottle | `SeashellSpawner`, `MessageInABottleSpawner` | spawn alarm | yes | yes | A | [V] SeashellSpawner.cs:112/:138 |
+| Sea life (beach) | `SeaLifeSpawner` (`SeaLife.Make`, child `SeaLifeJig` from SeaLife.cs:156) | spawn alarm | yes | yes | A (jig goes with its SeaLife) | [V] SeaLifeSpawner.cs:105 |
+| Dive-lot marine life | `MarineLifeSpawner` | only while a selectable Sim is on the dive lot | yes | yes | A (never spawns on a lot without a household Sim) | [V] MarineLifeSpawner.cs:183 |
+| Surface sharks | `MarineLifeSurfaceSpawner` | spawn alarm; each lives 5-15 h (`kHoursForSurfaceSharkToBeSpawned`) | yes | yes | A | [V] MarineLifeSurfaceSpawner.cs:37/:279/:323 |
+| Wild minor pets | `MinorPetSpawner` family, side product of insect / RGM / seed spawners | spawn alarm, `CaughtCooldown` after a catch, world cap | yes | yes | A (uncaptured: `setCaptured:false`) | [V] MinorPetSpawner.cs:265/:289/:297 |
+| Dog dig spots | `RockGemMetalSpawner` side product | spawn alarm (Pets) | yes | yes | A | [V] RockGemMetalSpawner.cs:208 |
+| Dig sites (relic digs) | `DigSiteSpawner` | spawn alarm | yes; removed when dug (DigSite.cs:162) | yes | A | [V] DigSiteSpawner.cs:99 |
+| Junk piles | `JunkyardSpawner` | spawn alarm; salvage events take them out of the set | yes | yes | A | [V] JunkyardSpawner.cs:147/:176 |
+| Crystal plants (soil + plant) | `CrystalPlantSpawner` | spawn alarm | yes | yes | A; clear the soil with the plant (EA's own failure path destroys both, :140-157) | [V] CrystalPlantSpawner.cs:109 |
+| Cause-effect spawns (future worlds; may be spawners themselves) | `CauseEffectSpawner` (medator list) | spawn alarm, future pre-spawn, frozen ponds skip (Seasons) | yes; EA has its own `ClearSpawnedObjects` / `PopulateSpawnerWithObjects` | yes | A; use EA's clear, children to depth 3 as §104 R2 | [V] CauseEffectSpawner.cs:263/:345/:358 |
+| Spirits (ghosts) | `SpiritMaker` from insect / RGM spawners, and the ghost-hunter job | spawner roll (hidden), job lot | spawner ones yes (random, world cap); job ones no | yes (object, not in a set) | C (wander between lots; job link cannot be told apart, I-370-105-2) | [V] SpiritMaker.cs:29/:40, GhostHunter.cs:414 |
+| Treasure spawn points (WA tombs) | `TreasureSpawnPoint` (`SpawnerBase`, not `ObjectSpawner`) | new game / travel complete only | no (one roll per trip) | yes (`mSpawnedTreasure`) | C (opportunities swap in adventure items) | [V] TreasureSpawnPoint.cs:228-237, OpportunityManager.cs:5026 |
+| Fishing spots | `FishingSpot` / `FishingSpawner*` | daily active / deplete alarms | n/a: no objects, effects only (§104 R1) | spot only | n/a | [V] FishingSpot.cs:172-177 |
+| Newspapers | `NewspaperDelivery` service, PaperBoy situation | daily, only active / player home residential lots | no on clouded lots (never delivered there) | yes | B (left from a former household) | [V] NewspaperDelivery.cs:107 |
+| Trash piles (indoor / outdoor / recycle) | Sims (littering, Sim.cs:22709), tipped trash cans, plants, buffets, resorts, magic | events | no | yes | B | [V] TrashPile.cs:1242, Terrain.cs:1630, ResortManager.cs:3696 |
+| Pet messes (vomit, litter piles) | pet events | events | no | yes | B | [V] Sim.cs:36660; PetTrashPile subclasses |
+| Plumbot oil puddles | `Sim` (EP11 plumbot) | events | no | yes | B | [V] Sim.cs:21654 |
+| Fire, ash piles, fire rubble | `FireManager`, `Fire`, firefighter emergency | events | no | yes | B; rubble from a live emergency is C (job situation) | [V] FireManager.cs:180, Fire.cs:906, FirefighterEmergencySituation.cs:74 |
+| Leaf piles (raked) | Sim `LeafPile.Rake` (Seasons) | Sim action | no | yes | B | [V] LeafPile.cs:169 |
+| Snowmen | Sim `MakeSnowman` (Seasons) | Sim action; melts with weather | no | yes (melt state) | B | [V] Snowman.cs:462/:1260 |
+| Hay piles | `HayBale` (Pets) | horse feeding | no | yes | B | [V] HayBale.cs:163 |
+| Garden weeds | `Plant` | plant care state | yes while the plant is neglected | yes | B (plant state) | [V] Plant.cs:2860 |
+| Meteors and the rock they leave | `MeteorShower` / `Meteor`, impact jigs | random event | no (each event new) | yes (rock) | B; impact jigs mid-event C | [V] MeteorShower.cs:271/:616, Meteor.cs:668 |
+| Puddles (rain, appliances, Sims) | `PuddleManager` | events; evaporation alarm per lot | rain: inferred yes | native lot state, not objects | n/a for the object census | [V] PuddleManager.cs:154/:481/:491 |
+| Insect / roach swarms (scenario) | `InsectSwarms` scenario | scenario on a lot | no | yes | C (scenario-owned) | [V] InsectSwarms.cs:82/:116 |
+| Interaction jigs (social, pet, toy, bar brawl, houseboat) | interactions / situations | Sim action | no | some | C (owned by a running interaction; a lot with Sims in it does not cloud) | [V] BarBrawlSituation.cs:657 |
+| Rabbit-hole door jigs | `RabbitHole` | rabbit-hole setup | structural | yes | C | [V] RabbitHole.cs:4834/:4867 |
+| Junk mail, bills, gifts, gift piles, money bags, skinny-dip clothes | mailbox, Sims, money tree | household events | no | yes | C (household / Sim data) | [V] Mailbox.cs:2658, PoolPortalObject.cs:223, MoneyTree.cs:179 |
+| Festival / seasonal props | world-file objects shown / hidden by `SeasonalLotMarker` | season | not created at runtime | yes | C (world-file objects) | [I] SeasonalLotMarker.cs:371-379 flags only (I-370-105-4) |
+| Fallen fruit, snow piles | no script class found (snow and fallen leaves are terrain state) | | | | n/a | [V] class-name scan, no match |
+
+3. **Household impact**. Household lots never cloud. A household Sim can still want an A item on a clouded lot: an adventure-collectible
+   opportunity shows a map tag per spawned item (point 1); clearing removes the tag through `ObjRemovedFromSpawner`, and the page-in
+   catch-up (`kCloudedSpawnerCatchUp`) spawns fresh items, so the Sim finds new ones when it travels there. Collection journals count items
+   taken into an inventory, which never are set members. A household Sim on the lot or routing to it is a holder already (lot does not
+   cloud). No A kind carries an owner; opportunity target objects come from `TreasureSpawnPoint` (C), not `ObjectSpawner` [I] (I-370-105-3).
+4. **Answer**. A = every `ObjectSpawner` set member: InsectJig, rocks / gems / metals, seeds / harvestables / mushrooms (incl. garden station),
+   wildflowers, seashells / messages in a bottle, beach sea life, marine life, surface sharks, wild minor pets, dog dig spots, dig sites,
+   junk piles, crystal plants, cause-effect spawns. B = newspapers, trash piles, pet messes, oil puddles, fire / ash / rubble, raked leaf
+   piles, snowmen, hay piles, weeds, meteors and their rocks. C = spirits, treasure spawn points, scenario swarms, interaction and
+   rabbit-hole jigs, mail / gifts / money bags / clothes, festival props. The A set is exactly what §104 R2 already leaves out of the census,
+   so `kCloudedSpawnGate` covers it with one rule (set membership), no class list.
+5. **Open**: I-370-105-1..4.
