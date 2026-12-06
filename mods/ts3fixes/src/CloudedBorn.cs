@@ -620,6 +620,24 @@ namespace Ts3Fixes
             return rc;
         }
 
+        // a script spawn placed on a born lot after its page-in but before its check (sv-smoke c1205c13 0x7D6F0014C9E07310: the
+        // §63 stone path pages the drawn lot in, then places the stone on it; the check frames later read it as extra): kept like
+        // one that was there before the page-in (§17), so check and round trip leave it out. Pending checks only (a finished
+        // lot is plain world content, as in vanilla).
+        static void CbKeepLate(GameObject g)
+        {
+            if (g == null || g.HasBeenDestroyed || g.LotCurrent == null) return;
+            ulong id = g.LotCurrent.LotId;
+            if (!sCbChecks.Exists(c => c.Id == id)) return;
+            List<ObjectGuid> keep;
+            if (!sCbKept.TryGetValue(id, out keep)) sCbKept[id] = keep = new List<ObjectGuid>();
+            if (keep.Contains(g.ObjectId)) return;
+            keep.Add(g.ObjectId);
+            sCbSumKept++;
+            int hidden; sCbHidden.TryGetValue(id, out hidden);
+            CbDiag("cloudedborn: kept lot=0x" + id.ToString("X16") + " spawns=" + keep.Count + " hidden=" + hidden + " classes " + CloudedCore.ClassList(CbClassesOf(new List<GameObject> { g })) + " late");
+        }
+
         static List<string> CbClassesOf(List<GameObject> objs)
         {
             List<string> names = new List<string>();

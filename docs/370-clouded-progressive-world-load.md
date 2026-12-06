@@ -4786,3 +4786,9 @@ Evidence: `clouded-integ-1205c13-rerun2-1206-2026-12-06-sv-smoke-c1205c` (queue 
 3. Fix (c1205c15): `CbNotDone(id)` = on the born list or a page-in check still queued; the three gates count such a lot pending.
    `CloudedBornLeft` adds the queued checks (not frozen pageinsave checks), so every repro's fill wait also waits for them. No check
    loosened. Selftest cloudedcensus source check.
+
+## 90. Weather stone placed after its own page-in read as differs (2026-12-06, triage, build ts3fixes.clouded-integ-1205c16)
+
+sv-smoke-rewind-c1205c13 failed on `cloudedborn: differs lot=0x7D6F0014C9E07310 rc=-21 objects=12/11 ... diff extra WeatherStone leveldiff +WeatherStone@L0` (Llama Memorial Stadium). [verified, ts3native.log order] the §63 path (CloudedWeatherStone.cs) paged the drawn lot in (`born pagein-native ... rc=-21`, line 2565), then placed the stone on it (`weather stone ... placed 1`, line 2566); the queued check ran 3 passes later (line 2616) and counted the stone as lot content. The §17 kept rule only took spawns on the lot before the page-in (CbClearEnsure), so a spawn between page-in and check was missed. Not the rabbit-hole lot type or the level.
+
+Fix (kCloudedWeatherStone hook, cloudedborn only): after TrySpawnWeatherStone (our path or EA's), `CbKeepLate` adds the live stone to the lot's kept spawns when that lot's check is still queued, logged `cloudedborn: kept lot=... spawns=1 hidden=0 classes WeatherStone late`. A lot whose check already finished keeps the stone as plain content (vanilla). Community lots only; household lots are never born.
