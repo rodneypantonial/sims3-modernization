@@ -799,7 +799,7 @@ namespace Ts3Fixes
             foreach (HookLevel l in chain)
             {
                 int r;
-                if (l.Known && sH3.TryGetValue(l.Name, out r)) Add(m, r, "H3", l.Name);
+                if (l.Known && sH3.TryGetValue(l.Name, out r) && !(UrnLift && l.Name == "Urnstone")) Add(m, r, "H3", l.Name);   // §71.4: UrnLift decides per urn, as H7 above (MH 1206: UrnstoneHuman disagree)
                 if (l.Known && sH7.ContainsKey(l.Name) && (community || !RoleGiverClass(l.Name))) Add(m, kRulePin, "H7", l.Name);
             }
             // §47: stray / wildlife gnomes steer EA's lot picks (WildHorses.FindGoodLot, StrayPets, NPCAnimal, StrayGoToLot read
