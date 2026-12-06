@@ -460,7 +460,11 @@ async function main() {
     console.log(`  ${st.padEnd(7)} ${f} ${a.join(' ')} (${(r.ms / 1000).toFixed(1)} s)`);
     if (st !== 'PASS') console.log(tail(r.out));
   };
-  const heavy = checks.filter(f => TIMEOUT_S[f]);
+  // the rewind toy selftest has wall-clock asserts (settle/gone/steady ms): 62 s instead of ~35 s and a FAIL beside 4 csc builds
+  // (2026-12-06), so it runs alone first, before the lanes start
+  const EXCLUSIVE = ['tools/harness/rewind-smoke.ts'];
+  await pool(checks.filter(f => EXCLUSIVE.includes(f)), 1, check);
+  const heavy = checks.filter(f => TIMEOUT_S[f] && !EXCLUSIVE.includes(f));
   await Promise.all([pool(heavy, 1, check), pool(checks.filter(f => !TIMEOUT_S[f]), 3, check)]);
   const none = sel.filter(f => NO_SELF_CHECK[f]);
   console.log(`self-checks: ${counts.PASS} PASS, ${counts.FAIL} FAIL, ${counts.TIMEOUT} TIMEOUT, ${counts.SKIP} SKIP`);
