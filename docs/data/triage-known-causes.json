@@ -194,6 +194,7 @@
    "match": "hhcam no far clouded lot",
    "cases": { "match": ["repro step reflect_call answer does not match /clouded-household: hhcam lot=.. dist=../: clouded-household: hhcam no far clouded lot"],
     "noMatch": ["clouded-household: hhcam lot=0x090800218A79BDF0 dist=412", "clouded-household: hhroute no go-here"] }
-  }
+  },
+  {"id": "repro-target-lot-must-load", "on": "verdict", "verdict": "expected", "class": "test-only miss: the repro's target lot is must-load (an untagged venue type is never clouded, docs/376 coverage gap), so the step expecting it clouded sees born=False. Repro fix: catchuppick skips untagged venues (bugfix/laned-alarm-lot-1206). Not a game bug, no agent needed", "match": "clouded-catchup: state lot=0x[0-9A-F]{16} .*born=False", "when": "cloudedborn: pagein lot=0x[0-9A-F]{16} why=must-load: untagged venue type", "cases": {"match": ["clouded-catchup: state lot=0x090800218A79BDF0 plants=4 stages=Mature:2,Harvest:2 ... born=False day=2.52 on=True"], "when": ["cloudedborn: pagein lot=0x090800218A79BDF0 why=must-load: untagged venue type (counted from objects at world load) rc=0"], "noMatch": ["clouded-catchup: state lot=0x090800218A79BDF0 plants=4 stages=Mature:2,Harvest:2 born=True day=2.52 on=True"]}}
  ]
 }
