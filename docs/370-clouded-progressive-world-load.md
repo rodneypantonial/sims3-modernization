@@ -4932,3 +4932,75 @@ is [inferred]. Fix: after a pass that changed the state, every object in a CE sp
 by id, whenever it was made; the pass snapshot now covers every lot with a pending check and logs `pass-delta snap lots=`; worth is
 no longer adjusted (it read equal with the extras there). Still unexplained: 0x5DE50055E483E080 `objects=183/184` with census equal
 (one native entry without a script object fewer; d3 read that lot equal).
+
+## 100. Bridgeport round trip differs 6 again; camera {world} looked away from the town (2026-12-06, triage, build ts3agent.bp-worldview-1206)
+
+bp-publicroom-lastlots-1205-c1205d3 (clouded-gif-bp-1206): `roundtrip listed 50 equal 44 differs 6 ... via save 49 pagein 1`.
+- Same lots and same cause as section 93 [verified: lot ids and census pairs]: `0xF59000345CBEA780` census `592b0381/76a26eda` is the same pair as in
+  c1205c13 and c1205d1 (reload one object fewer than the save; there the extra save-side object was a TreePlumbPurple), `0xF5900033449658C0` (the
+  TreeBamboo lot, now 265/266), `0xF59000346E08A230` (112/111). The id check names what moved: `0xF59000345CBEA780` lost world-file id
+  `0x2859003729D21E80`, `0xF5900033449658C0` lost `0x285900372A34AA10`, `0xF5900036F1267360`, `0xF5900036F1267690`; the section 93 `diff none` lots
+  `0xF590003344965820`/`...5840` and `0xF59000337EE2C7B0` each gained one runtime id (`0xF87500F60D...`). Hospital `0x6C11003475223B90`: 56/56,
+  census differs, page-in `wbd-pending objects=57/53` then `pagein why=query IHasWorldBuilderData objects=57 vanilla=53 census=none` (4
+  RabbitHoleDoorJig remade, unpaired 1).
+- Objects not named [harness]: `[UserDiag] LinesPerPrefix=400` capped `cloudedborn` lines (`cloudedborn lines capped at 400`) before the round trip,
+  so `roundtrip-diff`, `roundtrip-ids` and `objdiff` (the lines that name class and id) were never written; also the collateral `events not fired`
+  (kept, arch-twins, counters, holder stone, apartment-replay). Cause of the extra/missing tree still open [inferred as section 93].
+- d452f5222 (section 99) does not cover it [verified, code]: it acts only on lots with an `ICauseEffectSpawner` and a pending page-in check during
+  EA's `PostFutureWorldLoadProcess`; these lots are judged via the save snap.
+- Camera: `camera {world:true}` asked eye (tx, +600, tz-60); the game kept eye x/z, clamped y to 130.9 and re-derived the target 806 m north at a 4
+  deg pitch (on the home lot). Fix (agent): eye at the clear spot nearest the lots' centroid with the search 400 m past the lot area, target on the
+  eye-to-centroid line at the last point 250 m clear of every lot, default height 150 m; the answer adds `target_clear_m`, `zoom`, `zoom_max`,
+  `pitch_deg` read back. Whether the game honours that pose is unverified until the rerun.
+- Rerun: `tools/harness/queues/clouded-gif-bp-rerun1-1206.json` (LinesPerPrefix 8000, stale piano/use-check requirements dropped: those steps left
+  the repro in section 93).
+
+## 101. Round trip objects named; re-cloud refused on an apartment's virtual home; camera {world} target re-derived (2026-12-06, triage, build ts3fixes/ts3agent.bp-differs-named-1206)
+bp-publicroom-lastlots-1205-c1205d3 (clouded-gif-bp-rerun1-1206, LinesPerPrefix 8000): `roundtrip listed 50 equal 44 differs 6 ... via save 49 pagein 1`,
+step 16 `recloud: in asked 0 started 0 pending 0`, step 11 camera `target_clear_m -45`. `via=save` compares the save snap with the reload snap
+(`CbRoundTrip`, `objects reload/save`), not the mark.
+- Trees [verified, log; cause open, inferred]: `roundtrip-ids` `TreePlumbPurple:2859003729D21E70 m r;...E80 m` and `TreeBamboo:285900372A34A9B0 m r;...AA10 m`:
+  both world-file-id trees were in the mark and alive at the save (save count 83 / 263, page-in at play flow `census=equal`), only the second twin is gone
+  after the reload. No log line names a destroy; inferred: EA's reload drops the second world-file twin of a pair the save wrote twice (world file + lot
+  stream), open until a vanilla save/reload of the same lot is compared.
+- Car [verified, log; cause inferred]: `clouded-ids: differs lot=0xF5900033449658C0 when=roundtrip gone 2 -285900372A34AA10 -F5900036F1267690` and
+  objdiff `changed CarExpensive2 ... fields=pos,owner`: the runtime-id car of the NPC household on the lot (sims 4/4) is gone, a CarExpensive2 at
+  another spot with another owner stands in. Inferred: EA's resident-vehicle setup at load remakes the household car (section 93 candidate b).
+- Extras [verified, log]: the 4 `<no_script>` extras are product type 0x2DA18F83 native-only effects (`2da18f83:00000001:<FNV-1>`; 0xB119EAEF =
+  `stereoExpensiveModernFx`, section 94), listed as `Odd` without a slot parent at the reload snap (id=?). Inferred: EA effect state made at load
+  (owner OnStartup) that the save-time snap did not hold; not yet ruled, no check loosened.
+- Re-cloud not started [verified, log + code]: candidate `0x6C1100337D1DB570` refused `near a household Sim` (correct), the `*` pick
+  `0xF59000345CBEAE40` passed every gate up to `ids-release`, then `clouded-ids: refused ... unknown holder SimDescription.mVirtualLotHome`.
+  `CiStep` counted any GameObject with `LotCurrent == lot`, and a Lot's LotCurrent is itself, so an NPC's virtual home (Bridgeport apartment,
+  `SimDescription.SetVirtualLot`) read as a holder of a page object. Page-out never destroys the Lot (`CiStaticScan` already skips it).
+  Fix (kCloudedStableIds): a Lot is no page object for a non-household description; a household / unknown-scope description pointing at the lot
+  still refuses (household untouched).
+- Camera [verified, log]: no `why=must-load: near the camera` page-in in the job (only must-load near a household Sim, queries, job lists, save,
+  fill); Aim's target is >= 250 m clear by construction, the read-back was -45 m: the game re-derives the kept target (zoom 830, zoom_max 110).
+  Fix (agent): kept target and eye are read back per try, aim at full / quarter distance turned 0, +-45, +-90, +-135, 180 deg; first pose with
+  both 250 m clear wins; none: old pose back and the step FAILs (never a near-lot pose left behind). Answer adds `eye_clear_m`, `aim_frac`,
+  `aim_yaw_deg`, `tries`.
+- Rerun: `tools/harness/queues/clouded-bp-rerun2-1206.json` (no recordGif).
+
+## 102. Round trip: tree twin, resident car and owner-less effects, causes (2026-12-06, static + diag, build ts3fixes.bp-differs-cause-1206)
+Inputs: section 101 log (clouded-gif-bp-rerun1-1206, bp-publicroom). Static only, no game run.
+- Effects [cause verified in code, EA behaviour inferred]: `Stereo` keeps its speaker effects in plain fields (`mVfxHandleMusicLeftSpeaker` /
+  `...RightSpeaker`, not `[Persistable]`); `SetupEffects` creates new ones and `ParentTo`s them to `FXJoint_0/1` at every startup. The saved
+  effect objects (type `0x2DA18F83`, e.g. 0xB119EAEF `stereoExpensiveModernFx`) come back from the save stream with no script handle and
+  no slot parent: one more owner-less effect after each reload, vanilla too. Exact handling, the section 98 rule (`RcOrphanFx`): an
+  owner-less effect (no slot parent, `RecloudCore.FxFate` = orphan) is EA effect state, not lot content, and is left out of the lot
+  count (`CbState`) at every end (mark, page-in, save, reload). The roundtrip-diff line gains `fxorphan reload/save`. A slotted effect
+  still counts; any other extra still differs.
+- Car [verified, log + code; no fix needed]: the objdiff row is `kind=changed` (`CloudedCore.ObjDiff` Kind 3 = the same id at both
+  ends), so car `0xF5900036F1267690` was alive after the reload with a new position and no parent (unparked); the class census was equal
+  (`diff missing TreeBamboo` only) and the lot differs on the tree alone. No EA rebuild: `CarOwnable.OnStartup` and
+  `Vehicle.PostWorldLoadFixup` remake nothing; `Sim.GetNpcVehicle` makes cars only at departure. The `clouded-ids ... gone -F5900036F1267690`
+  is the roundtrip id list taken later than the reload snap: the car had left the lot. Diag: a `clouded-ids: differs` line now ends with
+  ` alive <id>@<lot|none>` for each gone id that is still a live object (max 4).
+- Trees [cause open]: both twins are world-file ids in the mark (`m`), alive at the save; the second is gone at the reload snap. Not
+  ours by switch: `KeepObjects=0` and RecordSkip off (create gate inactive), and both lots load live after the reload (`load-snap live
+  49/49 born 1`). `Flora` (base of `TreeBamboo` / `TreePlumbPurple`, `Flora.Mimics`) has no script startup, load or destroy code, so no
+  script dedup either. Inferred: EA's native lot load drops the second record of the pair. Diag: `GameObject.Destroy` (the DeadRefsPerLot
+  hook, always patched) logs `clouded-ids: mark-destroy lot= id= class= n= by <callers>` for a mark id of its lot (first 8, then counted).
+  No such line for the tree in the rerun = EA's native load (next: native trace of `ObjectService_CreateFromStream` 0x939B60 for the id).
+- Rerun: `tools/harness/queues/clouded-bp-rerun3-1206.json` (no recordGif).

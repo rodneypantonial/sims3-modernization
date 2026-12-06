@@ -39,6 +39,17 @@ static class WorldViewTest
         float tx2, tz2, c2; WorldView.Pick(xs, zs, 60f, out tx2, out tz2, out c2);
         WorldView.Pick(xs, zs, 60f, out tx, out tz, out clear);
         Check(tx == tx2 && tz == tz2, "deterministic");
+        // Aim: from a clear eye the target faces the centroid and stays >= NearM from every lot
+        float ax, az;
+        WorldView.Aim(xs, zs, 1000f, -400f, out ax, out az);
+        Check(Math.Abs(ax - 1000f) < 1f && az > -400f && WorldView.Clear(xs, zs, ax, az) >= WorldView.NearM, "aim: toward centroid, clear (" + ax + "," + az + ")");
+        Check(WorldView.Clear(xs, zs, ax, az + 10f) < WorldView.NearM + 10f, "aim: farthest clear point");
+        // margin: lots on a line (no clear spot in their thin bbox) get a clear eye outside it
+        float[] lx = { 0, 100, 200, 300 }, lz = { 0, 0, 0, 0 };
+        WorldView.Pick(lx, lz, 0f, 400f, out tx, out tz, out clear);
+        Check(clear >= WorldView.NearM + 20f && Math.Abs(tz) > 300f, "margin: eye outside the lot strip (" + tx + "," + tz + ") clear " + clear);
+        WorldView.Pick(lx, lz, 0f, out tx, out tz, out clear);
+        Check(clear < WorldView.NearM, "no margin: strip has no clear spot");
         Console.WriteLine(sFails == 0 ? "worldview selftest OK" : sFails + " FAIL");
         return sFails == 0 ? 0 : 1;
     }

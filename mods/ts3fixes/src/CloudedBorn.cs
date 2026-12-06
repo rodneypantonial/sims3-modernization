@@ -466,7 +466,7 @@ namespace Ts3Fixes
             return CloudedCore.HeldKind(g.InInventory, inv != null && inv.Owner is Sim, carried);
         }
 
-        class CbLotState { public int Count, Rand, Sims, Native, Held, SimHeld, Outside; public List<string> Odd = new List<string>();public uint Census, Worth, HeldCensus; public List<string> Inv = new List<string>(); public List<ulong> Ids = new List<ulong>(); public List<string> Classes = new List<string>(), Lv = new List<string>(); public List<string> Rt; public List<ulong> RtIds = new List<ulong>(), SimIds = new List<ulong>(); public List<ObjectGuid> Kept; public List<CloudedCore.ObjRec> Recs; }
+        class CbLotState { public int Count, Rand, Sims, Native, Held, SimHeld, Outside, FxOrphan; public List<string> Odd = new List<string>();public uint Census, Worth, HeldCensus; public List<string> Inv = new List<string>(); public List<ulong> Ids = new List<ulong>(); public List<string> Classes = new List<string>(), Lv = new List<string>(); public List<string> Rt; public List<ulong> RtIds = new List<ulong>(), SimIds = new List<ulong>(); public List<ObjectGuid> Kept; public List<CloudedCore.ObjRec> Recs; }
         static CbLotState CbState(Lot lot, ulong id) { return CbState(lot, id, null); }
         // carried: kept spawn ids of the save snap (§91): the same objects after the reload stay out, as they were at the save
         static CbLotState CbState(Lot lot, ulong id, List<ObjectGuid> carried)
@@ -532,15 +532,19 @@ namespace Ts3Fixes
             s.Sims = sims; s.Native = native;
             // §94 diag: the native vector's entries with no script object (in the count, never in the class census), by product key
             int vn = CloudedNative.LotCount(Lo(id), Hi(id));
-            for (int i = 0; i < vn && s.Odd.Count < 16; i++)
+            for (int i = 0; i < vn; i++)
             {
                 ObjectGuid o = new ObjectGuid(CloudedNative.LotObject(Lo(id), Hi(id), i));
                 if (Simulator.GetProxy(o) != null) continue;
-                string key; try { key = World.ObjectGetProductKey(o).ToString(); } catch (Exception x) { key = x.GetType().Name; }
-                s.Odd.Add("<no script> " + key);
+                string key; uint kt = 0;
+                try { ResourceKey k = World.ObjectGetProductKey(o); kt = k.TypeId; key = k.ToString(); } catch (Exception x) { key = x.GetType().Name; }
+                // §102: an owner-less effect (no slot parent) is EA effect state, not lot content: out of the count at every end, as §98
+                // RcOrphanFx keeps it out of the re-cloud census (Stereo.SetupEffects makes new slotted ones at each load; the saved ones stay orphaned)
+                if (kt == RecloudCore.kEffectType && RecloudCore.FxFate(Slots.GetParentId(o).IsValid, false) == RecloudCore.kFxOrphanDrop) { s.FxOrphan++; continue; }
+                if (s.Odd.Count < 16) s.Odd.Add("<no script> " + key);
             }
             // hidden as the lot holds them now, never more (§33)
-            s.Count = CloudedCore.CountNow(native, s.Rand, kept, keptOff, hidden, visible);
+            s.Count = CloudedCore.CountNow(native - s.FxOrphan, s.Rand, kept, keptOff, hidden, visible);
             s.Worth = (uint)((int)CbWorth(id) - randValue - keptValue);
             return s;
         }
@@ -1657,7 +1661,7 @@ namespace Ts3Fixes
                     diff.Add("0x" + lot.LotId.ToString("X16") + " save objects " + (b.Count - b.Held) + "/" + (a.Count - a.Held) + " census " + b.HeldCensus.ToString("x8") + "/" + a.HeldCensus.ToString("x8") + " inv " + b.Inv.Count + "/" + a.Inv.Count);
                     string sd = CloudedCore.ClassDiff(a.Classes, b.Classes), sl = CloudedCore.LevelDiff(a.Lv, b.Lv), si = CloudedCore.ClassDiff(a.Inv, b.Inv);
                     CbDiag("cloudedborn: roundtrip-diff lot=0x" + lot.LotId.ToString("X16") + " via=save objects " + b.Count + "/" + a.Count + " held " + b.Held + "/" + a.Held + " native " + b.Native + "/" + a.Native + " sims " + b.Sims + "/" + a.Sims + " simheld " + b.SimHeld + "/" + a.SimHeld + " diff " + (sd.Length > 0 ? sd : "none") + " leveldiff " + (sl.Length > 0 ? sl : "none") + " invdiff " + (si.Length > 0 ? si : "none")
-                        + " outside " + b.Outside + "/" + a.Outside + " odd [" + string.Join(",", b.Odd.ToArray()) + "]/[" + string.Join(",", a.Odd.ToArray()) + "]");
+                        + " outside " + b.Outside + "/" + a.Outside + " fxorphan " + b.FxOrphan + "/" + a.FxOrphan + " odd [" + string.Join(",", b.Odd.ToArray()) + "]/[" + string.Join(",", a.Odd.ToArray()) + "]");
                     // §94 diag: each save-side id of a class the reload lacks, m = in the world-file mark, r = alive after the reload
                     if (sd.Length > 0) CbDiag("cloudedborn: roundtrip-ids lot=0x" + lot.LotId.ToString("X16") + " " + CbRtIds(lot.LotId, a, b));
                     CbObjDiff(lot, lot.LotId, "save", a.Recs, b, CbF(CbF(CbF(CbF(CbF(CbF("", "census", b.HeldCensus.ToString("x8"), a.HeldCensus.ToString("x8"), b.HeldCensus != a.HeldCensus), "worth", b.Worth.ToString(), a.Worth.ToString(), b.Worth != a.Worth),
