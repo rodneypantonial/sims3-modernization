@@ -5081,3 +5081,22 @@ read in the decompiled assemblies (local only). Sections 94, 98, 99.1 and 102 ar
    - Log: `cloudedborn: left-out lot=0x<id> via=mark|pagein|roundtrip fx=N spawn=M` when anything was left out. `clouded-objdiff.ts`
      parses it (`LEFTOUT`), groups `<no_script>` rows per key and its known-cause rule now matches the game's `<no_script>` spelling.
    - Rerun: `tools/harness/queues/clouded-fxjig-rerun-1207.json` (OL spawner-ol-s5-s6, BP bp-publicroom no-camera; `kCloudedPinUnderRe` off).
+8. **Rerun result and R2b** (2026-12-07, queue `clouded-fxjig-rerun-1207`, build 936d367e2): Oasis Landing 27/28 (was 26/28). Left:
+   0x5DE5005541097CC0 `objects=180/182 diff extra InsectJig`, `left-out via=pagein fx=1 spawn=1`, jig id 0xF87500F6101D5540 out of
+   every live spawner's set [V log: R2 walks all `ObjectSpawner`s in the world, not one lot, so a spawner on a neighbouring lot or the
+   street is covered]. The lot's mark census holds no insect class at all.
+   - Two EA paths place a jig that is in no set [verified, code]: `CauseEffectSpawner.SpawnObject` -> `IInsectSpot.ForceSpawnInsects` ->
+     `InsectJig.Create` + `TryPlaceSpawnedObjectInWorld`, never `AddObjectToSpawner`; and `CauseEffectSpawner.ClearSpawnedObjects`
+     destroys its child spawners without their own spawns, so their jigs stay with no live set. The arrival pass (ce-dirty forced) and
+     the ce-catchup at 0x29BC005A3FCA96D0 / ...3ED55E50 (`changed=1`, just before this lot's check) run both. Which one made this jig is
+     [inferred]: spawner identity is not logged. A jig does not move after placement (one `TryPlaceSpawnedObjectInWorld`).
+   - **R2b** (branch `bugfix/ol-fxjig-1207`): every object a spawner places is recorded by id at creation
+     (`SpkPlaceHook.PlaceHook` on `ObjectSpawner.TryPlaceSpawnedObjectInWorld` -> `CbSpawnPlaced`, cleared at world quit) and
+     `CbSpawned` adds the live ones not in an inventory. Still a by-id rule, never by class: a jig from any other path (WeatherStone,
+     scenarios) and a taken spawn still differ.
+   - Test: the repro's meteor op ran after the fill (`born 0 draws 0`, no draw line; the same in rerun1/rerun2), now it runs paused right
+     after arrival; `pagein-due` dropped (needs the wildflower op's lot, always `FAIL no lot` here).
+   - Older, not from R1-R3 (same lines in `clouded-integ-1205d3-ol-rerun1/2-1206`): `born mark-refused lot=0x6C11001BA64BDAF0` (Sunset
+     Valley back from the travel save, only a first-visit .world load is marked), `cloudedhooks: disagree type=FutureFoodSynthesizer
+     classlist=role giver hooks=none`, and the Sunset Valley venue-arrival differs 0x6C11001B1FD9D1B0 (61/64) / 0x6C11001BA64BDBA0
+     (51/55), census equal, `mark classes not in this session`. Open.

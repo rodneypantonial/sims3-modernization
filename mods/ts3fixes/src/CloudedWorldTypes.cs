@@ -117,7 +117,7 @@ namespace Ts3Fixes
             if (set == null) { DiagLine("cloudedborn: spawned set unread (ObjectSpawner.mObjectSet)"); return new Dictionary<ulong, bool>(); }
             List<object> roots = new List<object>();
             foreach (ObjectSpawner s in Queries.GetObjects<ObjectSpawner>()) if (s != null && !s.HasBeenDestroyed) roots.Add(s);
-            return CloudedCore.SpawnWalk(roots, delegate(object sp)
+            Dictionary<ulong, bool> r = CloudedCore.SpawnWalk(roots, delegate(object sp)
             {
                 System.Collections.IDictionary d = set.GetValue(sp) as System.Collections.IDictionary;
                 if (d == null) return null;
@@ -129,6 +129,25 @@ namespace Ts3Fixes
                 }
                 return l;
             }, 3);
+            // §104 R2b: objects a spawner placed (ObjectSpawner.TryPlaceSpawnedObjectInWorld) that are in no set now: the jig of
+            // InsectSpawner.ForceSpawnInsects (CauseEffectSpawner.SpawnObject, never added to a set) and the spawns of a spawner
+            // CauseEffectSpawner.ClearSpawnedObjects destroyed (their jigs stay). Taken (in an inventory) still differs.
+            List<ulong> dead = null;
+            foreach (KeyValuePair<ulong, IGameObject> p in sCbPlaced)
+            {
+                if (p.Value == null || p.Value.HasBeenDestroyed) { (dead ?? (dead = new List<ulong>())).Add(p.Key); continue; }
+                if (!p.Value.InInventory) r[p.Key] = true;
+            }
+            if (dead != null) foreach (ulong k in dead) sCbPlaced.Remove(k);
+            return r;
+        }
+
+        // by id at creation, every world session (cleared at world quit); fed by SpkPlaceHook.PlaceHook
+        static readonly Dictionary<ulong, IGameObject> sCbPlaced = new Dictionary<ulong, IGameObject>();
+        static void CbSpawnPlaced(ObjectSpawner sp, IGameObject o)
+        {
+            if (sp == null || o == null || !ShortcutOn("cloudedborn")) return;
+            try { sCbPlaced[o.ObjectId.Value] = o; } catch (Exception) { }
         }
 
         // §104 R2: at the mark and at every check against it, the spawn-set objects leave count, class census and level list by id

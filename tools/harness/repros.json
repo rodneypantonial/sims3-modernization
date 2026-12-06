@@ -230081,21 +230081,28 @@
       {
         "cmd": "set_speed",
         "args": {
-          "speed": "normal"
+          "speed": "pause"
         },
-        "waitS": 10,
-        "note": "re-cloud and page-in run on unpaused frames only"
+        "note": "hold the page-ins so born lots are still listed for the meteor draw (after the fill none are left and the hook draws nothing)"
       },
       {
         "cmd": "reflect_call",
         "args": {
           "path": "Ts3Fixes.Fixes.CloudedSpawnerCheck",
           "args": [
-            "pagein-due"
+            "meteor"
           ]
         },
-        "note": "page in the meteor / ce-catchup lots' due work if a lot is pending",
-        "soft": true
+        "mustMatch": "cloudedborn: spawner meteor ok",
+        "note": "EA's random-lot meteor shower with born lots listed: the loaded-only draw must run (pagein-due dropped: it needs the wildflower op's lot, never set here, so it always read FAIL no lot)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 10,
+        "note": "re-cloud and page-in run on unpaused frames only"
       },
       {
         "cmd": "reflect_call",
@@ -230118,17 +230125,6 @@
           "maxS": 1200
         },
         "soft": true
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.CloudedSpawnerCheck",
-          "args": [
-            "meteor"
-          ]
-        },
-        "mustMatch": "cloudedborn: spawner meteor ok",
-        "note": "EA's random-lot meteor shower: draw counter must rise (or no born lots)"
       },
       {
         "cmd": "reflect_call",

@@ -249,6 +249,7 @@ namespace Ts3Fixes
             sCbEpoch++; sCbHold = false; sCbFreezeChecks = false; sCbWbData = -1; sCbMarkPending = false; UdReset(); RhReset();
             RcWorldQuit(); ScReset(); sSpRecs.Clear(); BuReset(); BsReset(); TpWorldQuit();
             sCbChecks.Clear(); sCbKept.Clear(); sCbHidden.Clear(); sCbArch.Clear(); sCbWbdOurs.Clear(); sCbWbdForeign.Clear();   // §92: not at the next load
+            sCbPlaced.Clear();   // §104 R2b
             if (!CbLive()) return;
             CdQuit();
             CiResWorld(false);   // docs/370 §65.8

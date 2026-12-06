@@ -122,6 +122,7 @@ namespace Ts3Fixes
             {
                 object self = this;
                 ObjectSpawner sp = self as ObjectSpawner;
+                CbSpawnPlaced(sp, retObj);   // docs/370 §104 R2b: spawner-placed ids for the clouded census
                 if (sSpkIn || sp == null || retObj == null) { PlaceOrig(ref retObj, deleteObjOnFailure, booleanConstraints); return; }
                 int[] c = PatchCounters();
                 SpkState st = null;
