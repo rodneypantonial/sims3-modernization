@@ -11940,6 +11940,66 @@
       "what": "rewind pins block a world load after the snapshot (docs/270 §43)",
       "at": "2026-12-05T23:44:34.262Z",
       "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "doc-380",
+      "kind": "doc",
+      "from": 380,
+      "to": 380,
+      "by": "spawner-sweep-1206",
+      "what": "EA spawner sweep: every random/timed object spawn after world load, per-spawner clouding proposal",
+      "at": "2026-12-06T03:25:11.319Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\spawner-sweep-1206"
+    },
+    {
+      "id": "ledger-683",
+      "kind": "ledger",
+      "from": 683,
+      "to": 683,
+      "by": "spawner-sweep-1206",
+      "what": "spawner sweep inferred claims (docs spawner sweep)",
+      "at": "2026-12-06T03:25:11.630Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\spawner-sweep-1206"
+    },
+    {
+      "id": "fixes-6013",
+      "kind": "fixes",
+      "from": 6013,
+      "to": 6018,
+      "by": "spawner-handling-1206",
+      "what": "clouded spawner handling docs/380 S5 S6 S9 S21 S24: ceCaught meteorRepick wfSkipped wfPlaced stockRuled partyPaged",
+      "at": "2026-12-06T03:43:40.534Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\spawner-handling-1206"
+    },
+    {
+      "id": "ledger-684",
+      "kind": "ledger",
+      "from": 684,
+      "to": 684,
+      "by": "spawner-handling-1206",
+      "what": "spawner-handling-1206 S5 order + S21 consignment",
+      "at": "2026-12-06T03:53:50.068Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\spawner-handling-1206"
+    },
+    {
+      "id": "fixes-6019",
+      "kind": "fixes",
+      "from": 6019,
+      "to": 6019,
+      "by": "feature/clouded-imposter-veto-1206",
+      "what": "seasonimposter: RegenImposter skipped on a clouded / born-paged lot (docs/382)",
+      "at": "2026-12-06T14:32:54.447Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "ledger-688",
+      "kind": "ledger",
+      "from": 688,
+      "to": 688,
+      "by": "feature/clouded-imposter-veto-1206",
+      "what": "clouded lot visuals: EA imposters, imposter veto (docs/382)",
+      "at": "2026-12-06T14:43:12.213Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
     }
   ]
 }
