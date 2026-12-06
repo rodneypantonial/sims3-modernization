@@ -216578,6 +216578,17 @@
         "note": "household athlete bound right after the join"
       },
       {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "careers"
+          ]
+        },
+        "mustMatch": "cloudedborn: careers equal [1-9][0-9]* differs 0 missing 0",
+        "note": "same moment as careers-base in game 1 (right after the join, before the ultra wait): jobs, levels and buildings equal the control. 1206: the only careers check ran after the wait, a day-8 reading against the day-1 base (clouded-integ-1205c13: minutes 797 vs 10662, differs 23 missing 45)"
+      },
+      {
         "cmd": "set_speed",
         "args": {
           "speed": "ultra"
@@ -216623,7 +216634,8 @@
           ]
         },
         "mustMatch": "cloudedborn: careers equal [1-9][0-9]* differs 0 missing 0",
-        "note": "household jobs, levels and buildings equal the control"
+        "soft": true,
+        "note": "evidence only: the base is from day 1 of game 1, this reading is after ~7 sim-days of game 2 (promotions, story progression, moves differ in vanilla too); the hard careers check runs before the wait, the hard bound check is the rhaway step above"
       }
     ],
     "regexCases": {
