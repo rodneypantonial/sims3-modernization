@@ -2951,3 +2951,5 @@ Budget per usage window (PLAN.md "Action plan"): lanes G + M 30%, lane H 50%, of
 | 2026-12-06 | 12:21 | 5h -, 7d 82% | G | sv-rewind-c1205c13-a | |
 | 2026-12-06 | 12:21 | 5h -, 7d 82% | G | sv-rewind-c1205c13-b | |
 | 2026-12-06 | 12:31 | 5h -, 7d 82% | G | sv-smoke-c1205c | |
+| 2026-12-06 | 13:08 | 5h -, 7d 82% | G | sv-rewind-c1205c13-a | |
+| 2026-12-06 | 13:12 | 5h -, 7d 82% | G | sv-rewind-c1205c13-b | |
