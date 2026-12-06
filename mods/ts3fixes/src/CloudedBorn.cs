@@ -1322,6 +1322,7 @@ namespace Ts3Fixes
             RhTick();   // docs/370 sec. 52.5 held jobs rebound once their rabbit holes are in
             RhHhTick();   // docs/370 sec. 74 household commute log + late-wait record (no-op when off)
             UdTick();   // docs/370 §42 walk-offs in flight
+            SgStep();   // docs/370 §106 spawn gate, class B creates (off unless kCloudedSpawnGate)
             CdStep();   // docs/370 §49 create detector (off unless kCloudedCreateDetect)
             CiGhostTick();   // docs/370 §65.11 urn ghosts waiting to go off screen
             CtsTick();  // docs/370 §61 a held time-statue type changed holder: its lot pages in first

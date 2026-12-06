@@ -24,12 +24,24 @@ static class CloudedSpawnGateTest
         Check(!CloudedSpawnGateCore.Clearable(false, true, false, false), "held / carried / slotted: never");
         Check(!CloudedSpawnGateCore.Clearable(false, false, true, false), "InUse: never (EA's test)");
         Check(!CloudedSpawnGateCore.Clearable(false, false, false, true), "household Sim on the reference list: never");
-        string c = CloudedSpawnGateCore.ClearedLine(0x5DE5005541097CC0UL, 2, "born", 1, 0, 2);
-        Check(c == "cloudedborn: spawngate cleared 2 before mark lot=0x5DE5005541097CC0 via=born kept=1 hh=0 native-drop=2", "cleared line shape");
-        string b = CloudedSpawnGateCore.BlockedLine(0x5DE5005541097CC0UL, 3);
-        Check(b == "cloudedborn: spawngate blocked 3 while clouded lot=0x5DE5005541097CC0", "blocked line shape");
+        // §105 class B (Rodney 2026-12-07): exact list, newspapers never
+        foreach (string k in new[] { "TrashPile", "VomitPile", "LitterPile", "ServoBotOilPuddle", "AshPile", "FireRubblePile", "LeafPile", "Snowman", "HayPile", "Weeds", "Meteor" })
+            Check(CloudedSpawnGateCore.OneShot(L(k, "GameObject")), k + " is class B");
+        Check(CloudedSpawnGateCore.OneShot(L("HarvestableShreds", "TrashPile", "GameObject")) && CloudedSpawnGateCore.OneShot(L("HayPileSmallFull", "HayPile")), "class B subclasses by base");
+        Check(!CloudedSpawnGateCore.OneShot(L("Newspaper", "GameObject")) && !CloudedSpawnGateCore.OneShot(L("NewspaperShreds", "TrashPile")), "newspapers: never");
+        Check(!CloudedSpawnGateCore.OneShot(L("TrashPileOpportunity", "TrashPile")) && !CloudedSpawnGateCore.OneShot(L("PetStoneBits", "AshPile")), "B subclasses that are not B");
+        Check(!CloudedSpawnGateCore.OneShot(L("FoodScrap", "PetTrashPile")) && !CloudedSpawnGateCore.OneShot(L("MeteorShower", "GameObject")) && !CloudedSpawnGateCore.OneShot(L("HayBale")) && !CloudedSpawnGateCore.OneShot(null), "exact names only");
+        Check(!CloudedSpawnGateCore.OneShot(L("Spirit", "Snowman")), "class C wins");
+        Check(CloudedSpawnGateCore.MadeOnly(L("HarvestableShreds", "TrashPile")) && CloudedSpawnGateCore.MadeOnly(L("HayPileLargeFull", "HayPile")) && !CloudedSpawnGateCore.MadeOnly(L("VomitPile", "PetTrashPile")), "made-this-session kinds");
+        Check(CloudedSpawnGateCore.SpaceRock("SpaceRockSmall", false) && CloudedSpawnGateCore.SpaceRock("SpaceRockLarge", false), "meteor rocks");
+        Check(!CloudedSpawnGateCore.SpaceRock("SpaceRockMedium", true) && !CloudedSpawnGateCore.SpaceRock("Diamond", false) && !CloudedSpawnGateCore.SpaceRock(null, false), "collected rock or a gem: never");
+        string c = CloudedSpawnGateCore.ClearedLine(0x5DE5005541097CC0UL, 2, 1, "born", 1, 0, 3);
+        Check(c == "cloudedborn: spawngate cleared 2 oneshot 1 native-drop=3 lot=0x5DE5005541097CC0 via=born kept=1 hh=0 sum=3", "cleared line shape");
+        string b = CloudedSpawnGateCore.BlockedLine(0x5DE5005541097CC0UL, 3, 2);
+        Check(b == "cloudedborn: spawngate blocked 3 oneshot 2 while clouded lot=0x5DE5005541097CC0", "blocked line shape");
         Console.WriteLine("LINE " + c);
-        Console.WriteLine("LINE " + CloudedSpawnGateCore.ClearedLine(0x29BC005A3FCA96D0UL, 0, "recloud", 0, 0, 0));
+        Console.WriteLine("LINE " + CloudedSpawnGateCore.ClearedLine(0x29BC005A3FCA96D0UL, 0, 0, "recloud", 0, 0, 0));
+        Console.WriteLine("LINE " + CloudedSpawnGateCore.ClearedLine(0x29BC005A3FCA96D0UL, 4, 0, "recloud", 2, 1, 4));
         Console.WriteLine("LINE " + b);
         if (sFail > 0) return 1;
         Console.WriteLine("cloudedspawngate ok");

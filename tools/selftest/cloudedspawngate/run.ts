@@ -42,21 +42,36 @@ if ((hook.match(/SgGate\(ref retObj\);/g) ?? []).length !== 3) fail('PlaceHook: 
 // never during a page-in or its checks; never an inventory / held / Sim-linked spawn
 if (!gate.includes('if (retObj == null || sCdOwn > 0 || !SgOn()) return;')) fail('SgGate must stand aside while a page-in or its checks run');
 if (!gate.includes('CloudedSpawnGateCore.Clearable(g.InInventory, g.Parent != null, g.InUse, hh)') || !gate.includes('if (HouseholdExempt(s)) hh = true;')) fail('SgClear must keep inventory / held / InUse / household-referenced spawns');
-if (!gate.includes('GetMethod("ClearSpawnedObjects"') || !gate.includes('if (!all || clear == null) { kept += m;')) fail('cause-effect spawners clear through EA ClearSpawnedObjects, only when every member passes');
+if (!gate.includes('GetMethod("ClearSpawnedObjects"') || !gate.includes('if (!all || clear == null) { kept += sn;')) fail('cause-effect spawners clear through EA ClearSpawnedObjects, only when every member passes');
 if (!gate.includes('((Soil)g).GetPlant()')) fail('crystal-plant soil must go with its plant');
 if (!gate.includes('SgExcluded(g)) return;')) fail('the gate must leave class C alone');
+// class B (§105, Rodney 2026-12-07): same skips, cleared before the mark, creates into a clouded lot blocked through the create swap
+if (!gate.includes('CloudedSpawnGateCore.Clearable(g.InInventory, g.Parent != null && !(g is Weeds), g.InUse, hh)')) fail('class B must keep inventory / held / InUse / household-referenced objects');
+if (!gate.includes('if (madeOnly && !sSgMade.ContainsKey(g.ObjectId)) continue;')) fail('TrashPile / HayPile cleared only when made this session');
+if (!gate.includes('lot.FireManager.EmergencyFireSituation != FireManager.FireSituationTypes.None) return false;')) fail('rubble of a live fire emergency stays (class C)');
+if (!gate.includes('if (lot != 0 && sCdOwn == 0 && HpClouded(lot) && SgOneShotClearable(')) fail('class B block: clouded lot, not during a page-in, same skips');
+const cc = src('CloudedCreate.cs');
+if ((cc.match(/SgSaw\(g\);\s*CdSaw\(g\);/g) ?? []).length !== 2) fail('CdHooks: SgSaw before CdSaw on both swaps');
+if (!cc.includes('if (!Instantiator.kCloudedCreateDetect && !Instantiator.kCloudedSpawnGate) return;')) fail('the create swap must install for the spawn gate too');
+if (!between(cc, 'static void CdQuit()', 'static void CdStep()').includes('SgReset();')) fail('CdQuit must reset the gate');
+const step = between(src('CloudedBorn.cs'), 'static void CbStep(', 'CiGhostTick();');
+if (!(step.indexOf('SgStep();') >= 0 && step.indexOf('SgStep();') < step.indexOf('CdStep();'))) fail('CbStep: SgStep before CdStep');
 
 // queue regexes (logRequire / logForbid keys naming spawngate) match the lines the code writes
-const q = join(ROOT, 'tools', 'harness', 'queues', 'clouded-spawngate-1207.json');
+const q = join(ROOT, 'tools', 'harness', 'queues', 'clouded-spawngate-1207b.json');
 if (existsSync(q)) {
-  const jobs = JSON.parse(readFileSync(q, 'utf8')).jobs as { id: string; logRequire?: Record<string, number> }[];
+  const jobs = JSON.parse(readFileSync(q, 'utf8')).jobs as { id: string; logRequire?: Record<string, number>; logForbid?: Record<string, number> }[];
   let n = 0;
   for (const j of jobs) for (const k of Object.keys(j.logRequire ?? {}).filter((k) => k.includes('spawngate'))) {
     n++;
     if (!lines.some((l) => new RegExp(k).test(l))) fail(`queue ${j.id}: ${k} matches no spawngate line`);
     if (new RegExp(k).test('cloudedborn: spawngate blocked 0 while clouded lot=0x5DE5005541097CC0') && k.includes('cleared')) fail(`queue ${j.id}: ${k} matches the blocked line`);
   }
-  if (n === 0) fail('queue clouded-spawngate-1207 has no spawngate requirement');
+  for (const j of jobs) for (const k of Object.keys(j.logForbid ?? {}).filter((k) => k.includes('spawngate'))) {
+    if (lines.some((l) => new RegExp(k).test(l))) fail(`queue ${j.id}: forbid ${k} matches a good spawngate line`);
+    if (!new RegExp(k).test('cloudedborn: spawngate cleared 2 oneshot 1 native-drop=2 lot=0x5DE5005541097CC0 via=born kept=0 hh=0 sum=3')) fail(`queue ${j.id}: forbid ${k} misses a short native drop`);
+  }
+  if (n === 0) fail('queue clouded-spawngate-1207b has no spawngate requirement');
 }
 if (bad) process.exit(1);
 console.log('cloudedspawngate wiring ok');

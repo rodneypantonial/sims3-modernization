@@ -12,8 +12,42 @@ namespace Ts3Fixes
         // base): Spirit (SpiritMaker, wanders lots, ghost-hunter job link, I-370-105-2), ScenarioMoth / ScenarioRoach (the
         // InsectSwarms scenario's jigs), TreasureSpawnPoint (WA treasure, opportunities swap adventure items in,
         // OpportunityManager.cs:5026). Interaction, situation and rabbit-hole jigs and festival props are never spawner-placed,
-        // so they are no candidates at all. Class B (§105 table) is out until Rodney decides.
+        // so they are no candidates at all. Class B is kOneShot below.
         public static readonly string[] kExclude = { "Spirit", "ScenarioMoth", "ScenarioRoach", "TreasureSpawnPoint" };
+
+        // §105 class B one-shot kinds (Rodney 2026-12-07; never newspapers), exact class names (the object's class or a base), each
+        // verified in the decompiled scripts at its creator: TrashPile (TrashPile.cs:1242, Terrain.cs:1630, ResortManager.cs:3696),
+        // VomitPile / LitterPile (PetTrashPile subclasses; Sim.cs:36660 "vomitPile"), ServoBotOilPuddle (Sim.cs:21654 "oilPuddle"),
+        // AshPile (Fire.cs:906), FireRubblePile (FirefighterEmergencySituation.cs:74), LeafPile (LeafPile.cs:169 "pileLeaves"),
+        // Snowman (Snowman.cs:462), HayPile (HayBale.cs:163, HayPileMedatorName), Weeds (Plant.cs:2860 "GardenWeeds", slotted on
+        // the soil), Meteor (Meteor.cs:675 "MeteorImpactShadow"). The rocks a meteor leaves are RockGemMetalBase with an
+        // RockGemMetal.SpaceRock* guid (Meteor.cs:517/:532/:569), see SpaceRock.
+        public static readonly string[] kOneShot = { "TrashPile", "VomitPile", "LitterPile", "ServoBotOilPuddle", "AshPile", "FireRubblePile",
+            "LeafPile", "Snowman", "HayPile", "Weeds", "Meteor" };
+        // subclasses of a class B base that are not class B: TrashPileOpportunity (an opportunity's target), NewspaperShreds (a
+        // newspaper), PetStoneBits (AshPile subclass: a petrified pet's remains)
+        public static readonly string[] kOneShotNot = { "TrashPileOpportunity", "NewspaperShreds", "PetStoneBits" };
+        // kinds a world or lot builder may also place as decoration [inferred I-370-106-2]: cleared only when made this session
+        public static readonly string[] kMadeOnly = { "TrashPile", "HayPile" };
+
+        static bool Any(IList<string> chain, string[] names)
+        {
+            if (chain != null) foreach (string c in chain) if (Array.IndexOf(names, c) >= 0) return true;
+            return false;
+        }
+
+        public static bool OneShot(IList<string> classChain)
+        {
+            return !Excluded(classChain) && !Any(classChain, kOneShotNot) && Any(classChain, kOneShot);
+        }
+
+        public static bool MadeOnly(IList<string> classChain) { return Any(classChain, kMadeOnly); }
+
+        // a meteor's rock: RockGemMetal.SpaceRockSmall / Medium / Large, not yet collected (a collected one is someone's)
+        public static bool SpaceRock(string rgmGuid, bool collected)
+        {
+            return !collected && rgmGuid != null && rgmGuid.StartsWith("SpaceRock", StringComparison.Ordinal);
+        }
 
         // classChain = the object's class and its bases, most derived first
         public static bool Excluded(IList<string> classChain)
@@ -31,15 +65,16 @@ namespace Ts3Fixes
             return !inInventory && !hasParent && !inUse && !householdRef;
         }
 
-        public static string ClearedLine(ulong lot, int n, string via, int kept, int keptHousehold, int nativeDrop)
+        // n = class A spawns, m = class B one-shots; sum = n + m, so a queue regex can check native-drop == sum exactly (backreference)
+        public static string ClearedLine(ulong lot, int n, int m, string via, int kept, int keptHousehold, int nativeDrop)
         {
-            return "cloudedborn: spawngate cleared " + n + " before mark lot=0x" + lot.ToString("X16") + " via=" + via + " kept=" + kept + " hh=" + keptHousehold
-                + " native-drop=" + nativeDrop;
+            return "cloudedborn: spawngate cleared " + n + " oneshot " + m + " native-drop=" + nativeDrop + " lot=0x" + lot.ToString("X16") + " via=" + via
+                + " kept=" + kept + " hh=" + keptHousehold + " sum=" + (n + m);
         }
 
-        public static string BlockedLine(ulong lot, int n)
+        public static string BlockedLine(ulong lot, int n, int m)
         {
-            return "cloudedborn: spawngate blocked " + n + " while clouded lot=0x" + lot.ToString("X16");
+            return "cloudedborn: spawngate blocked " + n + " oneshot " + m + " while clouded lot=0x" + lot.ToString("X16");
         }
     }
 }

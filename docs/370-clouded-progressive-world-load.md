@@ -5206,7 +5206,7 @@ a package turns it on with `build-fixes.ts --on ...,kCloudedSpawnGate`. Counters
 1. **Rule** (§105.4): class A = set membership. Candidates are every `ObjectSpawner.mObjectSet` member (sets to depth 3) and every
    object a spawner placed (R2b ids), i.e. `CbSpawned()`, minus the exact class C list `CloudedSpawnGateCore.kExclude`: `Spirit`,
    `ScenarioMoth` / `ScenarioRoach` (InsectSwarms scenario jigs), `TreasureSpawnPoint`. Interaction, situation and rabbit-hole jigs
-   and festival props are never spawner-placed, so they are no candidates. Class B is not in this build (pending).
+   and festival props are never spawner-placed, so they are no candidates. Class B: 106.8.
 2. **Clear, on every cloud path, before the mark / census**: born mark `CbMark` (`SgClear(lot, markSp, "born")` right before
    `CbStateMk(..., "mark")`) and re-cloud / page-out `RcOut` (after `RecloudDecide` says cloudable, so a refused lot keeps its spawns;
    the census, pose and field refs are taken again when anything was cleared, all before `RcPageSet` and `OutBegin`; the houseboat
@@ -5235,5 +5235,27 @@ a package turns it on with `build-fixes.ts --on ...,kCloudedSpawnGate`. Counters
 6. **Queue** `tools/harness/queues/clouded-spawngate-1207.json` (correctness): OL spawner-ol-s5-s6 and BP bp-publicroom no-camera from
    `clouded-fxjig-rerun1-1207`, package `ts3fixes.package.clouded-spawn-gate-1207` (the 46 kClouded* + kCloudedSpawnGate), OL requires
    a `spawngate cleared` line; switch read-back on both. Not run.
-7. **Pending**: class B one-shot kinds (Rodney approved 12-07: trash piles, pet messes, oil puddles, fire ash / rubble, leaf piles,
-   snowmen, hay piles, weeds, meteors and their rocks; not newspapers) with a separate `oneshot M` count. Ledger: docs/51 §692.
+7. **Class B**: built in 106.8 (Rodney approved 12-07; not newspapers). Ledger: docs/51 §692, I-370-106-1/2.
+8. **Class B one-shots** (2026-12-07, build `ts3fixes.package.clouded-spawn-gate-1207b`, not run). Exact class list
+   `CloudedSpawnGateCore.kOneShot` (the object's class or a base), each class name verified in the decompiled scripts at its creator
+   [verified]: `TrashPile` (TrashPile.cs:1242, also `HarvestableShreds`), `VomitPile` / `LitterPile` (`PetTrashPile` subclasses,
+   Sim.cs:36660), `ServoBotOilPuddle` (Sim.cs:21654), `AshPile` (Fire.cs:906), `FireRubblePile` (FirefighterEmergencySituation.cs:74),
+   `LeafPile` (LeafPile.cs:169), `Snowman` (Snowman.cs:462), `HayPile` (HayBale.cs:163, the four `HayPile*` subclasses), `Weeds`
+   (Plant.cs:2860, slotted on the soil), `Meteor` (Meteor.cs:675), and the meteor's rocks: a `RockGemMetalBase` with guid
+   `SpaceRockSmall / Medium / Large`, not collected (Meteor.cs:517/:532/:569). Never: `TrashPileOpportunity` (opportunity target),
+   `NewspaperShreds` (a newspaper), `PetStoneBits` (`AshPile` subclass, a petrified pet), other `PetTrashPile` kinds, class C.
+   - Clear: in `SgClear` after class A, same cloud paths and order (before the mark / census), position inside the lot, same skips
+     (inventory, parent, `InUse`, `Fixes.HouseholdExempt` on the reference list); weeds are slotted on their soil by EA, so the parent
+     skip does not apply to them and they go through EA's `Plant.HasWeeds = false` (Plant.cs:2868); rubble of a live fire emergency
+     (`lot.FireManager.EmergencyFireSituation != None`) stays (§105: C). `TrashPile` and `HayPile` only when made this session: a
+     builder may place them [inferred I-370-106-2].
+   - Block: the create swap of §49 (`Simulator.CreateObject` / `Objects.Clone`) now installs for `kCloudedSpawnGate` too; `SgSaw` queues
+     each create (not during a page-in, `sCdOwn`), `SgStep` (in `CbStep`, before `CdStep`) waits until it is placed and destroys a
+     class B object placed inside a clouded lot (born or re-clouded, `HpClouded`) that passes the same skips, so the create detector
+     finds it gone and pages nothing in. One-shots are not re-made at page-in (a new event makes the next one).
+   - Lines: `cloudedborn: spawngate cleared N oneshot M native-drop=K lot=0x<id> via=born|recloud kept=X hh=H sum=N+M` and
+     `cloudedborn: spawngate blocked N oneshot M while clouded lot=0x<id>` (page-in). Counters 6020 / 6021 count A + B.
+   - No native ini key (the misleading `SpawnGate` comment left `ts3native.ini`); the ts3fixes tuning is the switch, Apex settings
+     later (docs/381).
+   - Queue `tools/harness/queues/clouded-spawngate-1207b.json`: OL spawner-ol-s5-s6 first (requires a `spawngate cleared` line with
+     `native-drop` = `sum`, forbids any line where they differ), BP bp-publicroom no-camera second; no recordGif.

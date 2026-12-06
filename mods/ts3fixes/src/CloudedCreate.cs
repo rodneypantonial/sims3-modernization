@@ -46,7 +46,7 @@ namespace Ts3Fixes
 
         static void ApplyCloudedCreate()
         {
-            if (!Instantiator.kCloudedCreateDetect) return;
+            if (!Instantiator.kCloudedCreateDetect && !Instantiator.kCloudedSpawnGate) return;   // §106: the spawn gate blocks class B creates through the same swap
             TunedLog("cloudedcreatedetect", Patch(typeof(Sims3.SimIFace.Simulator), "CreateObject", new Type[] { typeof(ResourceKey), typeof(Hashtable), typeof(Sims3.SimIFace.Simulator.ObjectInitParameters) },
                 typeof(CdHooks), "CreateHook", "CreateOrig"), "Simulator.CreateObject");
             TunedLog("cloudedcreatedetect", Patch(typeof(Sims3.SimIFace.Objects), "Clone", new Type[] { typeof(ObjectGuid) }, typeof(CdHooks), "CloneHook", "CloneOrig"), "Objects.Clone");
@@ -57,6 +57,7 @@ namespace Ts3Fixes
             public static ObjectGuid CreateHook(ResourceKey key, Hashtable data, Sims3.SimIFace.Simulator.ObjectInitParameters init)
             {
                 ObjectGuid g = CreateOrig(key, data, init);
+                SgSaw(g);
                 CdSaw(g);
                 return g;
             }
@@ -64,6 +65,7 @@ namespace Ts3Fixes
             public static ObjectGuid CloneHook(ObjectGuid id)
             {
                 ObjectGuid g = CloneOrig(id);
+                SgSaw(g);
                 CdSaw(g);
                 return g;
             }
@@ -144,6 +146,7 @@ namespace Ts3Fixes
         // world quit: the last summary, then a clean slate (the own-op depth stays: a quit inside a page-in unwinds it)
         static void CdQuit()
         {
+            SgReset();
             if (!Instantiator.kCloudedCreateDetect) return;
             if (sCdTotal > 0 || sCdPlay) CdSummary("quit");
             CdReset();
