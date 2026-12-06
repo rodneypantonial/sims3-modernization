@@ -10,7 +10,7 @@ Branch `feature/spawner-handling-1206` (worktree `.claude/worktrees/spawner-hand
 - selftest-all: 0 FAIL (run on this tree before the commit).
 
 ## Left (next agent, in order)
-1. `node tools/builds.ts add game-copy/ts3fixes.package.spawner-handling-1206 --name ts3fixes.spawner-handling-1206 --commit <this commit> --note "..."`; pairs with `native.clouded-integ-1205c10`.
+1. Done: builds.json `ts3fixes.spawner-handling-1206` (commit 71b867c4a).
 2. Queue `tools/harness/queues/spawner-handling-1206.json`: copy one job of `clouded-integ-1205c13` per world (asi/iniBase/logRequire base,
    `fixesPackage` = the package above), add steps with `reflect_call Ts3Fixes.Fixes.CloudedSpawnerCheck` + logRequire and a regexCases entry per new line:
    - ol (Oasis Landing, S5 + S6): home world game 1, `ce-dirty` before trip 2 to the future; in OL `meteor`. Require `cloudedborn: ce-catchup lot=0x[0-9A-F]{16} spawners=[1-9]\d* changed=1`, `cloudedborn: spawner meteor ok`.
