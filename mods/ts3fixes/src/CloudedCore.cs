@@ -1054,23 +1054,47 @@ namespace Ts3Fixes
             return r;
         }
 
-        // docs/370 §96: one object of a lot's snapshot (class, product key, rounded position, parent/owner, level) for the object diff.
-        // Id 0 = a class-only entry (the world-file mark holds classes, not ids).
-        public class ObjRec { public ulong Id; public string Class = "", Key = "-", Pos = "-", Owner = "-"; public int Lv; }
+        // docs/370 §96: one object of a lot's snapshot for the object diff, numbers only (no string is built until a row is logged).
+        // Id 0 = a class-only entry (the world-file mark holds classes, not ids). Class is a reference to a string the snapshot already holds.
+        // Position in tenths. OwnK: 0 none, 1 parent (OwnT:OwnId), 2 other owner lot (OwnId).
+        public class ObjRec
+        {
+            public ulong Id; public string Class = "", KeyStr; public bool HasKey, HasPos; public uint KT, KG; public ulong KI; public int PX, PY, PZ; public byte OwnK; public string OwnT; public ulong OwnId; public int Lv;
+            public bool SameKey(ObjRec o) { return KeyStr == o.KeyStr && HasKey == o.HasKey && KT == o.KT && KG == o.KG && KI == o.KI; }
+            public bool SamePos(ObjRec o) { return HasPos == o.HasPos && PX == o.PX && PY == o.PY && PZ == o.PZ; }
+            public bool SameOwner(ObjRec o) { return OwnK == o.OwnK && OwnT == o.OwnT && OwnId == o.OwnId; }
+            public string KeyText() { return KeyStr != null ? KeyStr : HasKey ? "0x" + KT.ToString("X8") + "-0x" + KG.ToString("X8") + "-0x" + KI.ToString("X16") : "-"; }
+            public string PosText() { return HasPos ? Tenth(PX) + "," + Tenth(PY) + "," + Tenth(PZ) : "-"; }
+            public string OwnText() { return OwnK == 1 ? (OwnT ?? "") + ":" + OwnId.ToString("X16") : OwnK == 2 ? "lot:0x" + OwnId.ToString("X16") : "-"; }
+            static string Tenth(int v) { int m = Math.Abs(v); return (v < 0 ? "-" : "") + (m / 10) + (m % 10 != 0 ? "." + (m % 10) : ""); }
+        }
 
         static string ObjShort(string c) { int i = c.LastIndexOf('.'); string r = i >= 0 ? c.Substring(i + 1) : c; return r.Length == 0 ? "-" : r.Replace(' ', '_').Replace("<no script>", "NoScript"); }
         static string ObjRow(ulong lot, string kind, ObjRec r, string fields)
         {
-            return "cloudedborn: objdiff lot=0x" + lot.ToString("X16") + " kind=" + kind + " class=" + ObjShort(r.Class) + " key=" + (r.Key.Length == 0 ? "-" : r.Key.Replace(' ', '_'))
-                + " id=" + (r.Id == 0 ? "?" : "0x" + r.Id.ToString("X16")) + " pos=" + r.Pos + " owner=" + (r.Owner.Length == 0 ? "-" : r.Owner.Replace(' ', '_')) + (fields.Length > 0 ? " fields=" + fields : "");
+            string k = r.KeyText(), o = r.OwnText();
+            return "cloudedborn: objdiff lot=0x" + lot.ToString("X16") + " kind=" + kind + " class=" + ObjShort(r.Class) + " key=" + (k.Length == 0 ? "-" : k.Replace(' ', '_'))
+                + " id=" + (r.Id == 0 ? "?" : "0x" + r.Id.ToString("X16")) + " pos=" + r.PosText() + " owner=" + (o.Length == 0 ? "-" : o.Replace(' ', '_')) + (fields.Length > 0 ? " fields=" + fields : "");
+        }
+
+        // one differing object, sortable without a string: Kind 1 missing, 2 extra, 3 changed; F = changed-field flags (1 key, 2 pos, 4 owner, 8 level, 16 class)
+        struct OdRow { public int Kind, F; public ObjRec R; }
+        static int ShortAt(string c) { return c.LastIndexOf('.') + 1; }
+        static int OdCmp(OdRow x, OdRow y)
+        {
+            if (x.Kind != y.Kind) return x.Kind - y.Kind;
+            int c = string.CompareOrdinal(x.R.Class, ShortAt(x.R.Class), y.R.Class, ShortAt(y.R.Class), int.MaxValue);
+            return c != 0 ? c : x.R.Id.CompareTo(y.R.Id);
         }
 
         // docs/370 §96: which objects differ between two snapshots of a lot (a = save / mark side, b = reload / now side).
         // Same id at both ends = changed when key, pos, owner or level differ; an id at one end only = missing (a only) / extra (b only);
-        // a class-only entry (Id 0) of a is matched to b by class count. First line = summary, then <= cap rows, then "more=N". Empty when equal.
-        public static List<string> ObjDiff(ulong lot, string via, List<ObjRec> a, List<ObjRec> b, int cap)
+        // a class-only entry (Id 0) of a is matched to b by class count. Rows are counted and sorted as numbers; only the first cap are formatted.
+        // Lines: summary (with basis=id|classcount), <= cap rows, "more=N". No row (the check differs on census, worth, level or random only):
+        // one "objdiff lot= via= none <none> basis=" line when none != null; empty when none == null.
+        public static List<string> ObjDiff(ulong lot, string via, List<ObjRec> a, List<ObjRec> b, int cap, string basis, string none)
         {
-            List<string> rows = new List<string>();
+            List<OdRow> rows = new List<OdRow>();
             int miss = 0, extra = 0, chg = 0;
             Dictionary<ulong, ObjRec> bi = new Dictionary<ulong, ObjRec>();
             foreach (ObjRec r in b) if (r.Id != 0) bi[r.Id] = r;
@@ -1080,28 +1104,37 @@ namespace Ts3Fixes
             {
                 if (r.Id == 0) { aLeft.Add(r); continue; }
                 ObjRec n;
-                if (!bi.TryGetValue(r.Id, out n)) { miss++; rows.Add("1 " + ObjShort(r.Class) + " " + r.Id.ToString("X16") + "|" + ObjRow(lot, "missing", r, "")); continue; }
+                if (!bi.TryGetValue(r.Id, out n)) { miss++; rows.Add(new OdRow { Kind = 1, R = r }); continue; }
                 seen[r.Id] = true;
-                string f = (r.Key != n.Key ? "key," : "") + (r.Pos != n.Pos ? "pos," : "") + (r.Owner != n.Owner ? "owner," : "") + (r.Lv != n.Lv ? "level," : "") + (r.Class != n.Class ? "class," : "");
-                if (f.Length == 0) continue;
+                int f = (r.SameKey(n) ? 0 : 1) | (r.SamePos(n) ? 0 : 2) | (r.SameOwner(n) ? 0 : 4) | (r.Lv != n.Lv ? 8 : 0) | (r.Class != n.Class ? 16 : 0);
+                if (f == 0) continue;
                 chg++;
-                rows.Add("3 " + ObjShort(n.Class) + " " + r.Id.ToString("X16") + "|" + ObjRow(lot, "changed", n, f.TrimEnd(',')));
+                rows.Add(new OdRow { Kind = 3, F = f, R = n });
             }
             List<ObjRec> bLeft = new List<ObjRec>();
-            foreach (ObjRec r in b) if (r.Id == 0 || !seen.ContainsKey(r.Id)) { if (r.Id != 0 && a.Count > 0 && aLeft.Count == 0) { extra++; rows.Add("2 " + ObjShort(r.Class) + " " + r.Id.ToString("X16") + "|" + ObjRow(lot, "extra", r, "")); } else bLeft.Add(r); }
+            foreach (ObjRec r in b) if (r.Id == 0 || !seen.ContainsKey(r.Id)) { if (r.Id != 0 && a.Count > 0 && aLeft.Count == 0) { extra++; rows.Add(new OdRow { Kind = 2, R = r }); } else bLeft.Add(r); }
             // class-count match of the class-only entries
             foreach (ObjRec r in aLeft)
             {
                 int k = -1;
                 for (int i = 0; i < bLeft.Count; i++) if (bLeft[i].Class == r.Class) { k = i; break; }
-                if (k >= 0) bLeft.RemoveAt(k); else { miss++; rows.Add("1 " + ObjShort(r.Class) + " 0|" + ObjRow(lot, "missing", r, "")); }
+                if (k >= 0) bLeft.RemoveAt(k); else { miss++; rows.Add(new OdRow { Kind = 1, R = r }); }
             }
-            foreach (ObjRec r in bLeft) { extra++; rows.Add("2 " + ObjShort(r.Class) + " " + r.Id.ToString("X16") + "|" + ObjRow(lot, "extra", r, "")); }
+            foreach (ObjRec r in bLeft) { extra++; rows.Add(new OdRow { Kind = 2, R = r }); }
             List<string> res = new List<string>();
-            if (rows.Count == 0) return res;
-            rows.Sort(string.CompareOrdinal);
-            res.Add("cloudedborn: objdiff-sum lot=0x" + lot.ToString("X16") + " via=" + via + " missing=" + miss + " extra=" + extra + " changed=" + chg + " rows=" + rows.Count);
-            for (int i = 0; i < rows.Count && i < cap; i++) res.Add(rows[i].Substring(rows[i].IndexOf('|') + 1));
+            if (rows.Count == 0)
+            {
+                if (none != null) res.Add("cloudedborn: objdiff lot=0x" + lot.ToString("X16") + " via=" + via + " none " + (none.Length > 0 ? none : "-") + " basis=" + basis);
+                return res;
+            }
+            rows.Sort(OdCmp);
+            res.Add("cloudedborn: objdiff-sum lot=0x" + lot.ToString("X16") + " via=" + via + " basis=" + basis + " missing=" + miss + " extra=" + extra + " changed=" + chg + " rows=" + rows.Count);
+            for (int i = 0; i < rows.Count && i < cap; i++)
+            {
+                OdRow w = rows[i];
+                string fl = (w.F & 1) != 0 ? "key," : ""; if ((w.F & 2) != 0) fl += "pos,"; if ((w.F & 4) != 0) fl += "owner,"; if ((w.F & 8) != 0) fl += "level,"; if ((w.F & 16) != 0) fl += "class,";
+                res.Add(ObjRow(lot, w.Kind == 1 ? "missing" : w.Kind == 2 ? "extra" : "changed", w.R, fl.TrimEnd(',')));
+            }
             if (rows.Count > cap) res.Add("cloudedborn: objdiff lot=0x" + lot.ToString("X16") + " more=" + (rows.Count - cap));
             return res;
         }

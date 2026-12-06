@@ -35,6 +35,13 @@ for (const s of ['GetAllAttributes("DonatableComponent")', 'g.LotCurrent == lot 
   const i = rkFn < 0 ? -1 : src.indexOf(s, at2);
   if (i < 0) { console.log(`FAIL data-keyed reader step missing or out of order: ${s}`); bad++; } else at2 = i;
 }
+// docs/370 §96: object-diff cost shape. Recs are built only at the save snap and inside CbObjDiff (a differing lot under the cap) and the page-in
+// differs branch; never at the reload snap; the lot cap and its more-lots line exist.
+const bornCs = readFileSync(join(ROOT, 'mods', 'ts3fixes', 'src', 'CloudedBorn.cs'), 'utf8');
+const recCalls = bornCs.split('\n').filter((l) => /CbRecs\(/.test(l) && !/static List<CloudedCore.ObjRec> CbRecs/.test(l));
+if (recCalls.length !== 2 || !recCalls.some((l) => /ss\.Recs = CbRecs/.test(l)) || !recCalls.some((l) => /b\.Recs = CbRecs/.test(l))) { console.log(`FAIL CbRecs callers (want save snap + CbObjDiff only): ${recCalls.length}`); bad++; }
+if (/CbLoadSnapTake[\s\S]{0,1200}CbRecs\(/.test(bornCs.slice(bornCs.indexOf('static void CbLoadSnapTake'), bornCs.indexOf('static string CbRtIds')))) { console.log('FAIL reload snap builds Recs'); bad++; }
+if (!/const int kCbOdLots = 20;/.test(bornCs) || !/objdiff more-lots=/.test(bornCs)) { console.log('FAIL objdiff lot cap or more-lots line missing'); bad++; }
 if (bad) process.exit(1);
 console.log(`replay source shape ok (${steps.length} steps in order)`);
 

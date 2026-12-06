@@ -705,23 +705,38 @@ static class CloudedCensusTest
 
         // docs/370 §96: object diff by id (save vs reload), by class count (mark vs now), cap with "more=N", equal = no lines
         {
-            Func<ulong, string, string, string, CloudedCore.ObjRec> R = delegate(ulong id, string c, string pos, string own) { CloudedCore.ObjRec r = new CloudedCore.ObjRec(); r.Id = id; r.Class = c; r.Key = "0xAB"; r.Pos = pos; r.Owner = own; return r; };
+            Func<ulong, string, string, string, CloudedCore.ObjRec> R = delegate(ulong id, string c, string pos, string own)
+            {
+                CloudedCore.ObjRec r = new CloudedCore.ObjRec(); r.Id = id; r.Class = c; r.KeyStr = "0xAB";
+                if (pos != "-") { string[] p = pos.Split(','); r.HasPos = true; r.PX = (int)(double.Parse(p[0]) * 10); r.PY = (int)(double.Parse(p[1]) * 10); r.PZ = (int)(double.Parse(p[2]) * 10); }
+                if (own != "-") { r.OwnK = 1; r.OwnT = own.Split(':')[0]; r.OwnId = Convert.ToUInt64(own.Split(':')[1], 16); }
+                return r;
+            };
             List<CloudedCore.ObjRec> sv = new List<CloudedCore.ObjRec> { R(1, "G.Chair", "1,0,2", "-"), R(2, "G.TreePlumbPurple", "3,0,3", "-"), R(3, "G.Fx", "4,0,4", "Door:0000000000000009") };
             List<CloudedCore.ObjRec> rl = new List<CloudedCore.ObjRec> { R(1, "G.Chair", "1,5,2", "-"), R(3, "G.Fx", "4,0,4", "Door:0000000000000009"), R(7, "G.WeatherStone", "9,0,9", "-") };
-            List<string> d = CloudedCore.ObjDiff(0xABCUL, "save", sv, rl, 40);
-            Check(d.Count == 4 && d[0] == "cloudedborn: objdiff-sum lot=0x0000000000000ABC via=save missing=1 extra=1 changed=1 rows=3", "objdiff summary");
+            List<string> d = CloudedCore.ObjDiff(0xABCUL, "save", sv, rl, 40, "id", null);
+            Check(d.Count == 4 && d[0] == "cloudedborn: objdiff-sum lot=0x0000000000000ABC via=save basis=id missing=1 extra=1 changed=1 rows=3", "objdiff summary");
             Check(d[1].Contains("kind=missing class=TreePlumbPurple key=0xAB id=0x0000000000000002 pos=3,0,3 owner=-"), "objdiff missing row");
             Check(d[2].Contains("kind=extra class=WeatherStone key=0xAB id=0x0000000000000007"), "objdiff extra row");
             Check(d[3].Contains("kind=changed class=Chair") && d[3].EndsWith("fields=pos"), "objdiff changed row names pos");
-            Check(CloudedCore.ObjDiff(1, "save", sv, new List<CloudedCore.ObjRec>(sv), 40).Count == 0, "objdiff equal: no lines");
+            Check(CloudedCore.ObjDiff(1, "save", sv, new List<CloudedCore.ObjRec>(sv), 40, "id", null).Count == 0, "objdiff equal: no lines");
             List<CloudedCore.ObjRec> mk2 = new List<CloudedCore.ObjRec> { R(0, "G.Ingredient", "-", "-"), R(0, "G.Ingredient", "-", "-"), R(0, "G.LotPond", "-", "-") };
             List<CloudedCore.ObjRec> nw = new List<CloudedCore.ObjRec> { R(5, "G.Ingredient", "1,1,1", "-"), R(6, "G.LotPond", "2,2,2", "-"), R(8, "G.Chair", "3,3,3", "-") };
-            d = CloudedCore.ObjDiff(2, "pagein", mk2, nw, 40);
+            d = CloudedCore.ObjDiff(2, "pagein", mk2, nw, 40, "classcount", null);
             Check(d.Count == 3 && d[0].Contains("missing=1 extra=1") && d[1].Contains("kind=missing class=Ingredient") && d[1].Contains("id=?") && d[2].Contains("kind=extra class=Chair key=0xAB id=0x0000000000000008"), "objdiff mark side by class count");
             List<CloudedCore.ObjRec> big = new List<CloudedCore.ObjRec>();
             for (ulong i = 1; i <= 45; i++) big.Add(R(i, "G.Rock", "0,0,0", "-"));
-            d = CloudedCore.ObjDiff(3, "save", big, new List<CloudedCore.ObjRec>(), 40);
+            d = CloudedCore.ObjDiff(3, "save", big, new List<CloudedCore.ObjRec>(), 40, "id", null);
             Check(d.Count == 42 && d[41] == "cloudedborn: objdiff lot=0x0000000000000003 more=5", "objdiff capped at 40 with more=N");
+            // a differing lot with no object row gets one none line naming the check fields (+ basis); none == null: no line
+            d = CloudedCore.ObjDiff(0xABCUL, "pagein", new List<CloudedCore.ObjRec>(), new List<CloudedCore.ObjRec>(), 40, "classcount", "census=0000000a/0000000b worth=5/6");
+            Check(d.Count == 1 && d[0] == "cloudedborn: objdiff lot=0x0000000000000ABC via=pagein none census=0000000a/0000000b worth=5/6 basis=classcount", "objdiff none line");
+            d = CloudedCore.ObjDiff(5, "save", new List<CloudedCore.ObjRec>(), new List<CloudedCore.ObjRec>(), 40, "id", "");
+            Check(d.Count == 1 && d[0].EndsWith("none - basis=id"), "objdiff none line with no field text uses -");
+            Check(CloudedCore.ObjDiff(6, "save", new List<CloudedCore.ObjRec>(), new List<CloudedCore.ObjRec>(), 40, "id", null).Count == 0, "objdiff none == null: no line");
+            // numeric position text: tenths, negative, locale free
+            CloudedCore.ObjRec pr = new CloudedCore.ObjRec(); pr.HasPos = true; pr.PX = -5; pr.PY = 0; pr.PZ = 125;
+            Check(pr.PosText() == "-0.5,0,12.5", "position text from tenths");
         }
 
         // c1205b round trip ruled entries: real cases (CarUsed1 missing, Spirit extra), each only with evidence and only on the diff

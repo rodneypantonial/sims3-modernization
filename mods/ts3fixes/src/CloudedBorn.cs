@@ -544,11 +544,12 @@ namespace Ts3Fixes
             return s;
         }
 
-        // docs/370 §96: per-object detail for the object diff (class, product key, rounded position, parent / other owner lot, level).
-        // Built only where a snapshot is kept (save, reload) or a check differs; the "<no script>" native entries of Odd follow as class-only keys.
+        // docs/370 §96: per-object detail for the object diff, numbers only (id, class ref, product key, tenth-unit position, parent / other owner lot, level).
+        // Built at the save for every listed lot (its objects are gone by the reload compare), and on a lot whose check differs; never an equal lot at
+        // the reload. The "<no script>" native entries of Odd follow as class-only keys.
         static List<CloudedCore.ObjRec> CbRecs(Lot lot, CbLotState s)
         {
-            List<CloudedCore.ObjRec> l = new List<CloudedCore.ObjRec>();
+            List<CloudedCore.ObjRec> l = new List<CloudedCore.ObjRec>(s.Ids.Count + 4);
             for (int i = 0; i < s.Ids.Count; i++)
             {
                 CloudedCore.ObjRec r = new CloudedCore.ObjRec(); r.Id = s.Ids[i]; r.Class = i < s.Classes.Count ? s.Classes[i] : "";
@@ -557,25 +558,44 @@ namespace Ts3Fixes
                     GameObject g = GameObject.GetObject<GameObject>(new ObjectGuid(r.Id));
                     if (g != null)
                     {
-                        r.Key = World.ObjectGetProductKey(g.ObjectId).ToString();
-                        Vector3 p = g.Position; r.Pos = Math.Round(p.x, 1).ToString("0.#") + "," + Math.Round(p.y, 1).ToString("0.#") + "," + Math.Round(p.z, 1).ToString("0.#");
+                        ResourceKey rk = World.ObjectGetProductKey(g.ObjectId); r.HasKey = true; r.KT = rk.TypeId; r.KG = rk.GroupId; r.KI = rk.InstanceId;
+                        Vector3 p = g.Position; r.HasPos = true; r.PX = (int)Math.Round(p.x * 10); r.PY = (int)Math.Round(p.y * 10); r.PZ = (int)Math.Round(p.z * 10);
                         r.Lv = g.Level;
                         Sims3.Gameplay.Interfaces.IGameObject par = g.Parent;
-                        if (par != null) r.Owner = par.GetType().Name + ":" + par.ObjectId.Value.ToString("X16");
-                        else { Lot ol = g.GetOwnerLot(); if (ol != null && lot != null && ol != lot) r.Owner = "lot:0x" + ol.LotId.ToString("X16"); }
+                        if (par != null) { r.OwnK = 1; r.OwnT = par.GetType().Name; r.OwnId = par.ObjectId.Value; }
+                        else { Lot ol = g.GetOwnerLot(); if (ol != null && lot != null && ol != lot) { r.OwnK = 2; r.OwnId = ol.LotId; } }
                     }
                 }
                 catch (Exception) { }
                 l.Add(r);
             }
             foreach (string o in s.Odd)
-                if (o.StartsWith("<no script> ")) { CloudedCore.ObjRec r = new CloudedCore.ObjRec(); r.Class = "<no script>"; r.Key = o.Substring(12); l.Add(r); }
+                if (o.StartsWith("<no script> ")) { CloudedCore.ObjRec r = new CloudedCore.ObjRec(); r.Class = "<no script>"; r.KeyStr = o.Substring(12); l.Add(r); }
             return l;
         }
 
-        static void CbObjDiff(ulong id, string via, List<CloudedCore.ObjRec> a, List<CloudedCore.ObjRec> b)
+        // §96 caps: <= 20 differing lots logged per pass (0 = the save-vs-reload pass, 1 = page-in checks this world); the rest are counted
+        const int kCbOdLots = 20;
+        static readonly int[] sCbOdLogged = new int[2], sCbOdMore = new int[2];
+        // b's records are built here, only for a lot that differs and is under the cap; none = the check fields that differ, for a lot with no object row
+        static void CbObjDiff(Lot lot, ulong id, string via, List<CloudedCore.ObjRec> a, CbLotState b, string none)
         {
-            try { foreach (string ln in CloudedCore.ObjDiff(id, via, a, b, 40)) CbDiag(ln); } catch (Exception x) { DiagLine("cloudedborn: objdiff lot=0x" + id.ToString("X16") + " threw " + x.GetType().Name); }
+            int w = via == "pagein" ? 1 : 0;
+            if (sCbOdLogged[w] >= kCbOdLots) { sCbOdMore[w]++; return; }
+            sCbOdLogged[w]++;
+            try
+            {
+                if (b.Recs == null) b.Recs = CbRecs(lot, b);
+                foreach (string ln in CloudedCore.ObjDiff(id, via, a, b.Recs, 40, w == 1 ? "classcount" : "id", none)) CbDiag(ln);
+            }
+            catch (Exception x) { DiagLine("cloudedborn: objdiff lot=0x" + id.ToString("X16") + " threw " + x.GetType().Name); }
+        }
+        // one differing check field for the "objdiff ... none" line (now/mark), only when it differs; "-" while none does
+        static string CbF(string acc, string name, string now, string mark, bool differs) { return differs ? (acc.Length > 0 ? acc + " " : "") + name + "=" + now + (mark != null ? "/" + mark : "") : acc; }
+        static void CbObjDiffMore(int w)
+        {
+            if (sCbOdMore[w] > 0) CbDiag("cloudedborn: objdiff more-lots=" + sCbOdMore[w] + (w == 1 ? " via=pagein" : ""));
+            sCbOdMore[w] = 0; if (w == 0) sCbOdLogged[0] = 0;
         }
 
         // each marked lot's classes (diag only: names what a differing page-in or round trip lacks); bounded by one world's marked
@@ -1086,7 +1106,7 @@ namespace Ts3Fixes
                 {
                     List<CloudedCore.ObjRec> ma = new List<CloudedCore.ObjRec>();
                     foreach (string mc in mark) { CloudedCore.ObjRec mr = new CloudedCore.ObjRec(); mr.Class = mc; ma.Add(mr); }
-                    CbObjDiff(id, "pagein", ma, CbRecs(lot, st));   // §96: the mark holds classes only: counted by class, extras by id
+                    CbObjDiff(lot, id, "pagein", ma, st, CbF(CbF(CbF(CbF(CbF("", "census", census.ToString("x8"), k.C.ToString("x8"), census != k.C), "worth", worth.ToString(), k.W.ToString(), worth != k.W), "level", lvd.Replace(' ', '_'), null, lvd.Length > 0), "random", st.Rand.ToString(), "0", st.Rand != 0), "objects", count.ToString(), k.N.ToString(), count != (int)k.N));   // §96: the mark holds classes only: counted by class, extras by id
                 }
             }
             if (rc == 0 && ok && !refill) RcBornPassed(id);   // re-cloud D3 baseline: the census now equals the world file's
@@ -1560,7 +1580,6 @@ namespace Ts3Fixes
                 // as lot content now (sv-smoke c1205c13 0xF57B0023FE0B9190: kept-late WeatherStone, native 4/4, objects 4/3).
                 // Matched by id only: a new object of the same class is not in the list and still differs.
                 CbLotState b = CbState(lot, e.Key, e.Value.Kept);
-                b.Recs = CbRecs(lot, b);
                 sCbLoadSnap[e.Key] = b;
                 if (e.Value.Kept != null && e.Value.Kept.Count > 0)
                 {
@@ -1592,6 +1611,7 @@ namespace Ts3Fixes
         static string CbRoundTrip()
         {
             int listed = 0, equal = 0, pending = 0, ruled = 0, viaSave = 0, viaIn = 0;
+            sCbOdLogged[0] = 0; sCbOdMore[0] = 0;
             List<string> diff = new List<string>();
             foreach (Lot lot in LotManager.AllLots)
             {
@@ -1623,7 +1643,8 @@ namespace Ts3Fixes
                         + " outside " + b.Outside + "/" + a.Outside + " odd [" + string.Join(",", b.Odd.ToArray()) + "]/[" + string.Join(",", a.Odd.ToArray()) + "]");
                     // §94 diag: each save-side id of a class the reload lacks, m = in the world-file mark, r = alive after the reload
                     if (sd.Length > 0) CbDiag("cloudedborn: roundtrip-ids lot=0x" + lot.LotId.ToString("X16") + " " + CbRtIds(lot.LotId, a, b));
-                    CbObjDiff(lot.LotId, "save", a.Recs, b.Recs);   // docs/370 §96: which objects, by id
+                    CbObjDiff(lot, lot.LotId, "save", a.Recs, b, CbF(CbF(CbF(CbF(CbF(CbF("", "census", b.HeldCensus.ToString("x8"), a.HeldCensus.ToString("x8"), b.HeldCensus != a.HeldCensus), "worth", b.Worth.ToString(), a.Worth.ToString(), b.Worth != a.Worth),
+                        "level", sl.Replace(' ', '_'), null, sl.Length > 0), "random", b.Rand.ToString(), a.Rand.ToString(), b.Rand != a.Rand), "objects", b.Count.ToString(), a.Count.ToString(), b.Count != a.Count), "inv", b.Inv.Count.ToString(), a.Inv.Count.ToString(), si.Length > 0));   // docs/370 §96: which objects, by id
                     continue;
                 }
                 if (via == CloudedCore.kRtPageIn)
@@ -1660,6 +1681,7 @@ namespace Ts3Fixes
                     CbDiag("cloudedborn: roundtrip-diff lot=0x" + lot.LotId.ToString("X16") + " objects " + now + "/" + count + " native " + st.Native + " sims " + st.Sims + " diff " + (cd.Length > 0 ? cd : "none") + " leveldiff " + (lvd.Length > 0 ? lvd : "none"));
                 }
             }
+            CbObjDiffMore(0); CbObjDiffMore(1);
             foreach (string g in RcGrew()) diff.Add(g + " (page-in created objects)");   // §83: fails the gate whatever the census says
             string r = "cloudedborn: roundtrip listed " + listed + " equal " + equal + " differs " + diff.Count + " pending " + pending + " ruled " + ruled
                 + " via save " + viaSave + " pagein " + viaIn + " row " + (listed - pending - viaSave - viaIn);
