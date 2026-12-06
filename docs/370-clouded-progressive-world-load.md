@@ -4921,3 +4921,25 @@ and a cause-effect spawner before EA's pass body, and records what the body made
 `CbFinish` takes exactly those objects back out of / into the check's state (count, classes, levels, census, worth; new ids out of the
 pairing), once (`cloudedworldtypes: pass-delta applied lot=`). Every other object is still compared; the round trip and saves see
 the lot as it is. Rerun: `tools/harness/queues/clouded-integ-1205d3-ol-rerun1-1206.json` with `UserDiag.LinesPerPrefix=8000`.
+
+## 100. Bridgeport round trip differs 6 again; camera {world} looked away from the town (2026-12-06, triage, build ts3agent.bp-worldview-1206)
+
+bp-publicroom-lastlots-1205-c1205d3 (clouded-gif-bp-1206): `roundtrip listed 50 equal 44 differs 6 ... via save 49 pagein 1`.
+- Same lots and same cause as section 93 [verified: lot ids and census pairs]: `0xF59000345CBEA780` census `592b0381/76a26eda` is the same pair as in
+  c1205c13 and c1205d1 (reload one object fewer than the save; there the extra save-side object was a TreePlumbPurple), `0xF5900033449658C0` (the
+  TreeBamboo lot, now 265/266), `0xF59000346E08A230` (112/111). The id check names what moved: `0xF59000345CBEA780` lost world-file id
+  `0x2859003729D21E80`, `0xF5900033449658C0` lost `0x285900372A34AA10`, `0xF5900036F1267360`, `0xF5900036F1267690`; the section 93 `diff none` lots
+  `0xF590003344965820`/`...5840` and `0xF59000337EE2C7B0` each gained one runtime id (`0xF87500F60D...`). Hospital `0x6C11003475223B90`: 56/56,
+  census differs, page-in `wbd-pending objects=57/53` then `pagein why=query IHasWorldBuilderData objects=57 vanilla=53 census=none` (4
+  RabbitHoleDoorJig remade, unpaired 1).
+- Objects not named [harness]: `[UserDiag] LinesPerPrefix=400` capped `cloudedborn` lines (`cloudedborn lines capped at 400`) before the round trip,
+  so `roundtrip-diff`, `roundtrip-ids` and `objdiff` (the lines that name class and id) were never written; also the collateral `events not fired`
+  (kept, arch-twins, counters, holder stone, apartment-replay). Cause of the extra/missing tree still open [inferred as section 93].
+- d452f5222 (section 99) does not cover it [verified, code]: it acts only on lots with an `ICauseEffectSpawner` and a pending page-in check during
+  EA's `PostFutureWorldLoadProcess`; these lots are judged via the save snap.
+- Camera: `camera {world:true}` asked eye (tx, +600, tz-60); the game kept eye x/z, clamped y to 130.9 and re-derived the target 806 m north at a 4
+  deg pitch (on the home lot). Fix (agent): eye at the clear spot nearest the lots' centroid with the search 400 m past the lot area, target on the
+  eye-to-centroid line at the last point 250 m clear of every lot, default height 150 m; the answer adds `target_clear_m`, `zoom`, `zoom_max`,
+  `pitch_deg` read back. Whether the game honours that pose is unverified until the rerun.
+- Rerun: `tools/harness/queues/clouded-gif-bp-rerun1-1206.json` (LinesPerPrefix 8000, stale piano/use-check requirements dropped: those steps left
+  the repro in section 93).
