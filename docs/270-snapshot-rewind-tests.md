@@ -2098,6 +2098,44 @@ Root cause pass on the c13 `sv-smoke-c1205c` FAIL (§42, last bullet). Static an
 - **Next in game:** the c13 pair again; the per-kind notes say which part (GDI gone, windows, other USER count, kernel-held
   page) remains.
 
+## 46. Snapshot refused: "cannot read region" on a committed read-write region (2026-12-06, branch `bugfix/rewind-tool-access-1206`, not run in game)
+
+- **Seen:** chain clouded-integ-1205c13, job `sv-smoke-c1205c`, menu-prefix snapshot after the shared steps (Bin state
+  player-rewind), 05:20 UTC: `cannot read region 000000007A150000 (+56bf000, protection 4)`, census kind `tool-access`
+  (`probe-out/rewind-refusals.jsonl`). One region of about 87 MB, committed `PAGE_READWRITE`, in a fresh TS3W process
+  (the job restarted the game at 05:14, so no rewind had run in it). Earlier snapshots of the same step on the same player
+  setup worked.
+- **Not eca5ece0b (verified in the code):** of the §43-§45 changes only `gdiHandles`/`windows` and the file-by-name pins
+  run at snapshot time, and all of them run after the memory copy (`snapshot`: copy, then `pinHandles`, then the GUI
+  sets). The kernel-held allocation probe runs only in a rewind plan. The copy loop and `readMem` were unchanged in
+  41eb20ac8..eca5ece0b.
+- **Cause: inferred, not confirmed.** The old copy read each region with one `ReadProcessMemory` call and reported neither
+  the error code nor which page failed, so the log cannot tell a page that does not read (a page that became guard,
+  no-access or decommitted after the map, a view whose backing fails with an in-page error) from a large read that the
+  kernel refused as a whole (resource or quota errors under memory pressure). The target is frozen between the map and the
+  copy, so a layout change would have to come from outside the process (I-686-1). The rewind's restore path already read in
+  8 MB pieces; only the snapshot and verify read whole regions.
+- **Fix:** `readMem` reads page by page when the one-piece read fails, and names the first page that still fails and its
+  error (stats `regionsReadByPage` when that fallback read everything, `regionsUnreadable` when a page still failed). The
+  snapshot then asks VirtualQuery again over the region: pieces that turned guard, no-access or reserved inside the same
+  allocation replace the region (`regionsResplit`) and are read as any region of that kind (guard and no-access with the
+  protection dance, reserved not copied); the rewind restores them like any other region, so the snapshot stays exact.
+  Anything else is still refused, now as `cannot read region ... : page P error E; private|image|mapped allocation A
+  (allocation protection X, file F), the page now state S protection P` (the file for image and mapped views from
+  `GetMappedFileName`; "the map changed beyond the allocation" when the type or allocation changed). The snapshot hash is
+  chained over the copied regions, the way verify computes it, so pieces left uncopied hold no bytes in it. The restore
+  read uses `readMem` too. The refusal text keeps the `cannot read region` prefix, so `rewind-refusals.ts` still files it
+  as `tool-access`.
+- **Toy** (case `access`, `build.cmd access`): a 4-page read-write allocation in the toy; a selftest hook
+  (`testBeforeCopy`) makes page 2 no-access and decommits page 3 between the snapshot's map and its copy. The snapshot
+  succeeds with one re-split and one page-by-page read; pages 1 and 4 written and page 3 recommitted after it, page 2 made
+  read-write: the rewind puts back all 4 (contents, no-access, reserved). Full toy selftest PASS (16 cases);
+  `node tools/selftest-all.ts` 447 PASS, 1 FAIL (`track.ts --self-check`, a TERM timing assert under load; it passes when
+  run alone, no file of this change). Exe sha256 `5452f95c9bb0e6a0f2b714831c9f317dd516660d2ce55fd6d19e4ef7b3947513`
+  (worktree build, git-ignored output).
+- **Next in game:** the same snapshot step again. A pass with `regionsReadByPage` 1 says the one-piece read was the
+  problem; a refusal now names the page, error, allocation type and file, which settles I-686-1.
+
 ## Spike on the toy process, first version (2026-11-15, history)
 
 The first version (commit 87baa5e7) suspended the threads, copied writable memory and the region map, and on rewind restored

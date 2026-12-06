@@ -668,11 +668,39 @@ static void caseGui(const char* exe) {  // window-system objects (docs/270 §45)
     CHECK(ok(snapshot(t.S)) && t.cmd(C_BRUSH_NEW));
     CHECK(refused(rewind(t.S, false), "is held by the kernel") && t.advancing()); }
 }
+static ULONG_PTR accessAt;  // the 4-page allocation caseAccess changes between the snapshot's map and its copy
+static void accessChange(Sess& S) {
+  DWORD old;
+  VirtualProtectEx(S.p, (void*)(accessAt + 0x1000), 0x1000, PAGE_NOACCESS, &old);
+  VirtualFreeEx(S.p, (void*)(accessAt + 0x2000), 0x1000, MEM_DECOMMIT);
+}
+static void caseAccess(const char* exe) {  // pages that stop reading after the map (live: cannot read region, docs/270 §46)
+  Toy t; if (!t.start(exe, "")) return;
+  accessAt = (ULONG_PTR)VirtualAllocEx(t.S.p, nullptr, 0x4000, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);
+  unsigned char pg[0x1000];
+  for (int i = 0; i < 4; ++i) { memset(pg, 0x40 + i, sizeof pg); wvm(t.S.p, accessAt + i * 0x1000, pg, sizeof pg); }
+  testBeforeCopy = accessChange;
+  Result s = snapshot(t.S);
+  testBeforeCopy = nullptr;
+  CHECK(ok(s) && s.stat("regionsResplit") == 1 && s.stat("regionsUnreadable") == 1);
+  memset(pg, 0, sizeof pg);
+  DWORD old;
+  CHECK(wvm(t.S.p, accessAt, pg, sizeof pg) && wvm(t.S.p, accessAt + 0x3000, pg, sizeof pg));
+  CHECK(VirtualAllocEx(t.S.p, (void*)(accessAt + 0x2000), 0x1000, MEM_COMMIT, PAGE_READWRITE) && VirtualProtectEx(t.S.p, (void*)(accessAt + 0x1000), 0x1000, PAGE_READWRITE, &old));
+  Result r = rewind(t.S, false);
+  CHECK(ok(r) && t.audit());
+  MEMORY_BASIC_INFORMATION m{};
+  CHECK(rd<uint32_t>(t.S.p, accessAt) == 0x40404040 && rd<uint32_t>(t.S.p, accessAt + 0x3000) == 0x43434343);
+  CHECK(VirtualQueryEx(t.S.p, (void*)(accessAt + 0x1000), &m, sizeof m) && m.State == MEM_COMMIT && m.Protect == PAGE_NOACCESS);
+  CHECK(VirtualQueryEx(t.S.p, (void*)(accessAt + 0x2000), &m, sizeof m) && m.State == MEM_RESERVE);
+  VirtualProtectEx(t.S.p, (void*)(accessAt + 0x1000), 0x1000, PAGE_READWRITE, &old);
+  CHECK(rd<uint32_t>(t.S.p, accessAt + 0x1000) == 0x41414141);
+}
 static int selftest(const char* exe, const char* only) {
   struct { const char* name; void (*fn)(const char*); } cases[] = {
     {"basic", caseBasic}, {"views", caseViews}, {"files", caseFiles}, {"waits", caseWaits}, {"threads", caseThreads}, {"keepalive", caseKeepalive},
     {"memory", caseMemory}, {"refusals", caseRefusals}, {"parked", caseParked}, {"writewatch", caseWriteWatch},
-    {"rearm", caseRearm}, {"catch", caseCatch}, {"workerpark", caseWorkerPark}, {"watchdog", caseWatchdog}, {"gui", caseGui},
+    {"rearm", caseRearm}, {"catch", caseCatch}, {"workerpark", caseWorkerPark}, {"watchdog", caseWatchdog}, {"gui", caseGui}, {"access", caseAccess},
     {"speed", caseSpeed},
   };
   for (auto& c : cases) {

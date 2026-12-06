@@ -259,14 +259,34 @@ static const std::pair<ULONG_PTR, std::string>* foreignAt(const Snap& s, ULONG_P
 }
 static bool copies(const Reg& r) { return r.state == MEM_COMMIT && r.base != 0x7FFE0000 && (r.type != MEM_MAPPED || writable(r.aprot)); }
 
-static bool readMem(HANDLE p, ULONG_PTR base, size_t size, DWORD prot, unsigned char* dst) {
+// On failure, bad and err name the first page that does not read and its error (docs/270 §46).
+static bool readMem(HANDLE p, ULONG_PTR base, size_t size, DWORD prot, unsigned char* dst, ULONG_PTR* bad = nullptr, DWORD* err = nullptr, bool* paged = nullptr) {
   bool dance = (prot & PAGE_GUARD) || (prot & 0xFF) == PAGE_NOACCESS;  // read it without tripping it, then put the protection back
-  DWORD old;
-  if (dance && !VirtualProtectEx(p, (void*)base, size, PAGE_READONLY, &old)) return false;
+  DWORD old, e = 0;
+  ULONG_PTR at = base;
+  if (dance && !VirtualProtectEx(p, (void*)base, size, PAGE_READONLY, &old)) { if (bad) *bad = base; if (err) *err = GetLastError(); return false; }
   SIZE_T got = 0;
   bool ok = ReadProcessMemory(p, (void*)base, dst, size, &got) && got == size;
+  if (!ok) {  // one big read can fail where every page reads: page by page then, so no readable page is lost (docs/270 §46)
+    if (paged) *paged = true;
+    for (ok = true; ok && at < base + size; at += 4096) {
+      SIZE_T n = std::min<SIZE_T>(4096, base + size - at);
+      if (!ReadProcessMemory(p, (void*)at, dst + (at - base), n, &got) || got != n) { e = GetLastError(); if (!e) e = ERROR_PARTIAL_COPY; ok = false; break; }
+    }
+  }
+  if (!ok) { if (bad) *bad = at; if (err) *err = e; }
   if (dance && !VirtualProtectEx(p, (void*)base, size, prot, &old)) return false;
   return ok;
+}
+// The regions inside [base, base+size) as VirtualQuery sees them now, clipped to that range.
+static std::vector<Reg> regionsIn(HANDLE p, ULONG_PTR base, size_t size) {
+  std::vector<Reg> out;
+  MEMORY_BASIC_INFORMATION m;
+  for (ULONG_PTR a = base; a < base + size && VirtualQueryEx(p, (void*)a, &m, sizeof m) == sizeof m; a = (ULONG_PTR)m.BaseAddress + m.RegionSize) {
+    ULONG_PTR e = std::min<ULONG_PTR>(base + size, (ULONG_PTR)m.BaseAddress + m.RegionSize);
+    out.push_back({a, e - a, (ULONG_PTR)m.AllocationBase, m.State, m.Protect, m.AllocationProtect, m.Type, 0, false});
+  }
+  return out;
 }
 
 // Live threads of the target, as handles (NtGetNextThread walks the process's own list: no system-wide snapshot).
@@ -1228,6 +1248,7 @@ static void guiCheck(Sess& S, Result& r) {
   r.notes.push_back(fmt("rewind gui: other USER objects %ld -> %ld (menus, cursors, icons, hooks: count guard)", was, is));
   if (was != is) r.refuse(fmt("window-system objects changed (USER %lu -> %lu, windows %zu -> %zu: other USER objects %ld -> %ld, count guard): they are not rewound", s.user, user, s.wnd.size(), now.size(), was, is));
 }
+static void (*testBeforeCopy)(Sess&) = nullptr;  // selftest only: changes the target between the map and the copy (docs/270 §46)
 static Result snapshot(Sess& S) {
   Result r; r.op = "snapshot";
   Lap lap{r};
@@ -1277,11 +1298,42 @@ static Result snapshot(Sess& S) {
     s.map = s.file == INVALID_HANDLE_VALUE ? nullptr : CreateFileMappingA(s.file, nullptr, PAGE_READWRITE, (DWORD)((ULONG64)s.bytes >> 32), (DWORD)s.bytes, nullptr);
     s.store = s.map ? (unsigned char*)MapViewOfFile(s.map, FILE_MAP_ALL_ACCESS, 0, 0, 0) : nullptr;
     if (!s.store) r.refuse(fmt("no room for the %zu MB snapshot file in %s (error %lu)", s.bytes >> 20, dir, GetLastError()));
-    for (auto& g : s.regs) {
-      if (r.code || !g.copied) continue;
-      if (!readMem(S.p, g.base, g.size, g.prot, s.store + g.off)) r.refuse(fmt("cannot read region %p (+%zx, protection %lx)", (void*)g.base, (size_t)g.size, g.prot));
+    if (testBeforeCopy) testBeforeCopy(S);
+    int splits = 0;
+    for (size_t i = 0; i < s.regs.size() && !r.code; ++i) {
+      Reg g = s.regs[i];
+      if (!g.copied) continue;
+      ULONG_PTR bad = 0; DWORD err = 0; bool paged = false;
+      bool ok = readMem(S.p, g.base, g.size, g.prot, s.store + g.off, &bad, &err, &paged);
+      if (paged) r.add(ok ? "regionsReadByPage" : "regionsUnreadable", 1);
+      if (ok) continue;
+      // a page that does not read: the map is asked again. Pages that turned guard, no-access or reserved inside the same
+      // allocation become regions of their own (the rewind keeps their state, as for any region); else it is refused (docs/270 §46)
+      std::vector<Reg> now = regionsIn(S.p, g.base, g.size);
+      bool moved = now.size() != 1 || now[0].state != g.state || now[0].prot != g.prot;
+      bool sameAlloc = !now.empty() && now.back().base + now.back().size == g.base + g.size;
+      for (auto& x : now) sameAlloc &= x.abase == g.abase && x.type == g.type;
+      if (moved && sameAlloc && ++splits <= 64) {
+        for (auto& x : now) { x.off = g.off + (x.base - g.base); x.copied = copies(x); }
+        s.regs.erase(s.regs.begin() + i);
+        s.regs.insert(s.regs.begin() + i, now.begin(), now.end());
+        r.add("regionsResplit", 1);
+        --i;  // the pieces are read next
+        continue;
+      }
+      MEMORY_BASIC_INFORMATION m{};
+      VirtualQueryEx(S.p, (void*)bad, &m, sizeof m);
+      std::wstring file = g.type == MEM_PRIVATE ? L"" : mappedFile(S.p, bad);
+      r.refuse(fmt("cannot read region %p (+%zx, protection %lx): page %p error %lu; %s allocation %p (allocation protection %lx%s%s), the page now state %lx protection %lx%s",
+                   (void*)g.base, (size_t)g.size, g.prot, (void*)bad, err, g.type == MEM_IMAGE ? "image" : g.type == MEM_MAPPED ? "mapped" : "private",
+                   (void*)g.abase, g.aprot, file.empty() ? "" : ", file ", baseName(file).c_str(), m.State, m.Protect,
+                   moved ? (sameAlloc ? ": still moving after 64 re-queries" : ": the map changed beyond the allocation") : ""));
     }
-    if (r.code == 0) { s.hash = hash64(s.store, s.bytes, 1); s.copied = true; }
+    if (r.code == 0) {  // chained per copied region, as verify hashes it: pieces a re-query left uncopied hold no bytes
+      s.hash = 1;
+      for (auto& g : s.regs) if (g.copied) s.hash = hash64(s.store + g.off, g.size, s.hash);
+      s.copied = true;
+    }
   }
   lap("copy");
   pinHandles(S, s, r);
@@ -1748,8 +1800,8 @@ static bool restoreMemory(Sess& S, Result& r, std::string& err) {
     for (size_t at = 0; at < g.size; at += CH) {
       size_t n = std::min(CH, (size_t)g.size - at);
       buf.resize(n);
-      SIZE_T got = 0;
-      if (!ReadProcessMemory(S.p, (void*)(g.base + at), buf.data(), n, &got) || got != n) { err = fmt("read %p: error %lu", (void*)(g.base + at), GetLastError()); return false; }
+      ULONG_PTR bad = 0; DWORD e = 0;
+      if (!readMem(S.p, g.base + at, n, cur, buf.data(), &bad, &e)) { err = fmt("read %p: error %lu", (void*)bad, e); return false; }
       const unsigned char* want = s.store + g.off + at;
       for (size_t pg = 0; pg < n;) {
         if (!memcmp(buf.data() + pg, want + pg, 4096)) { pg += 4096; continue; }
