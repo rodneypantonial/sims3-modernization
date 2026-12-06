@@ -640,3 +640,9 @@ Id reserve (docs/370 §65.10, `[Clouded] ReserveIds`, default 0, needs Born=1): 
 original targets. No Apex row.
 Born script state (docs/370 §64.5, `[Clouded] KeepScriptState=1`, default 0): rewrites the `call rel32` at `0x009503F3` (ScriptComponent_LoadFromStream
 queue push, target `0x0094FCE0`) to a recorder that tail-calls the original. No Apex row.
+Tree drop diag (docs/370 §104, `[Clouded] TreeDropDiag=1`, default 0, treedrop.cpp, works with Born=0 or 1): rewrites 2 `call rel32`
+sites: `0x00C6F9B4` (lot object-layer writer `0x00C6F520` -> record writer `0x00939220`; a wrapper calls it and logs a false return,
+EA's rollback at `0x00C6F9C4` stays) and `0x00C7122A` (loader tail placeholder branch from `0x00C71215` -> `DestroyById 0x00939420`;
+a thunk logs eax = object, then jumps to the target, so the rtsites / verify entry detours of `0x00939420` still run). Chains the
+lot vtable +0x24 slot `0x0106528C` after [Clouded] Born (accepts `0x00C70320` or the born thunk, else no chain). No other module
+names `0x00C6F9B4` / `0x00C7122A`; Apex (apex-sync 2026-12-06) and S3SS sources name none of the three. No Apex row.

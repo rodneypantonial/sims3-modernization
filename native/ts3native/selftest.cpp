@@ -13497,6 +13497,7 @@ static void TestP5() {
 #include "f5watch-test.h"  // TestFloat5Watch ([Float5Sticky], [Float5Watch], [UafCheck] TravelHold, docs/539 §21)
 #include "c2diag-test.h"      // TestCrash2Diag ([Crash2Diag], docs/259 §9)
 #include "yieldrefuse-test.h"  // TestYieldRefuseDiag ([YieldRefuseDiag], docs/537 §40)
+#include "treedrop-test.h"  // TestTreeDropDiag ([Clouded] TreeDropDiag, docs/370 §104)
 #include "monosig-test.h"     // TestMonoSigGuard ([MonoSigGuard], docs/539 §20)
 #include "hostmapiter-test.h"  // TestHostMapIterFix ([HostMapIterFix], docs/67 §43)
 #include "exithooks-test.h"  // TestExitHooks ([Fixes] ExitStaleHooks / ExitHookDiag, docs/67 §47)
@@ -15112,6 +15113,7 @@ int main(int argc, char** argv) {
     TestFloat5Watch();  // docs/539 §21
     TestCrash2Diag();  // docs/259 §9
     TestYieldRefuseDiag();  // docs/537 §40
+    TestTreeDropDiag();  // docs/370 §104
     TestMonoSigGuard();  // docs/539 §20
     TestHostMapIterFix();  // docs/67 §43
     TestExitHooks();  // docs/67 §47

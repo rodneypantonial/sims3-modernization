@@ -8516,3 +8516,21 @@ Update 2026-11-29 (Rodney): ErrorTrapSpread is slow by design (a small per-tick 
 |---|---|---|---|---|---|---|---|
 | I-684-1 | 380 S5 | Running a page-in lot's cause-effect spawner clear + repopulate after `CleanUpForMoving` (EA: before) gives the same lot | `CleanUpForMoving` clears moving leftovers, not spawner products [I] | queue spawner-handling-1206 job ol: `ce-catchup ... changed=1`, round trip differs 0 | census equal, no script error | spawner products missing or doubled | inferred |
 | I-684-2 | 380 S21 | No household consignment item is ever parented to an `ObjectPedestal` slot | consignment goes to the register's `mObjectsForSale` data; the pedestal's only `ParentToSlot` is `RequestNewProduct` [V] | grep every `ParentToSlot(` caller with a pedestal target | none outside `RequestNewProduct` | a player-placed pedestal item | inferred |
+
+## 690. Tree twin lost across save and reload (2026-12-07, docs/370 §103; static only, not run)
+
+| Id | Source | Claim | Evidence | Test | Pass | Fail | Status |
+|---|---|---|---|---|---|---|---|
+| V-690-1 | 370 §103 | The lot writer `0xC6F520` drops a record whose `0x939220` returns false: seek back to the record start at `0xC6F9C4`, count not raised, no message | Capstone, Steam 1.67 | - | - | - | verified |
+| V-690-2 | 370 §103 | Neither the lot writer nor `0x939B60` dedupes by position, footprint, class or key; event 1 handlers never veto, event `0x27` (`0x945200`) vetoes effect objects only | Capstone of `0x936C90`, every `0x936BC0` push, the handlers | - | - | - | verified |
+| V-690-3 | 370 §103 | A record whose keys do not resolve loads as a placeholder (`+0x28` bit `0x400000`) that the lot loader tail destroys natively at `0xC71215` -> `0x939420`, without a script `Destroy` | decompile of `0x939B60` and `0xC70320`, Capstone of the tail | - | - | - | verified |
+| I-690-1 | 370 §103 | The lost Bridgeport tree twin is dropped by EA code at the save (component writer fails, V-690-1) or at the reload (placeholder, V-690-3), not by our hooks | V-690-1..3; our gates are off with KeepObjects=0 and RecordSkip off | A/B job: `[Clouded] Enabled=0` vs bp-rerun4 on the same save, plus id logs at `0xC6F9C4` and `0xC71215` | a log line names the id in one path | neither path logs the id (a third path) | inferred |
+| I-690-2 | 370 §103 | Vanilla keeps both twins across a save and reload (the loss needs our page-in) | lost only on the two paged-in tree lots of 49 loaded from the save | arm A of the I-690-1 job | arm A keeps both ids | arm A loses one: EA behaviour | inferred |
+
+## 691. Tree drop diag sites (2026-12-07, docs/370 §104; static, not run)
+
+| Id | Source | Claim | Evidence | Test | Pass | Fail | Status |
+|---|---|---|---|---|---|---|---|
+| V-691-1 | 370 §104 | At `0xC6F9B4` (`call 0x939220`) ecx is the lot being written: `[esp+0x60]` after two pushes = frame `+0x58`, stored from edi = this at `0xC6F531`; no other write hits that slot; args edi = object, esi = stream, `[ebp+0x10]`; `0x939220` reads its stream as arg 2 (`[esp+0x40]` after `sub esp,0x2C` + 3 pushes) | Capstone of `0xC6F520..0xC6F9E8` and `0x939220`, Steam 1.67 | - | - | - | verified |
+| V-691-2 | 370 §104 | At `0xC7122A` (`call 0x939420`, only reached from the placeholder branch `0xC71215`) eax still holds the object (`mov eax,[esi]` at `0xC71206`, not written after) and ebx is the lot (this of the vcall `+0x30` at `0xC71231`) | Capstone of `0xC711FA..0xC71244` | - | - | - | verified |
+| I-691-1 | 370 §104 | A save load (`.sims3`) loads each lot's object layer through the lot vtable `+0x24` slot (`0x0106528C`), so the diag's chained slot sees the reload | clouded.cpp ClThunk sees save loads (it tests the package path for `.world`) | arm A of `clouded-bp-treedrop-ab-1207` | `treedrop: compare` lines for both lots after the reload | no compare line after the reload | inferred |

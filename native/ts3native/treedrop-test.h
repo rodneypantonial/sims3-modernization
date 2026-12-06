@@ -1,0 +1,93 @@
+// TestTreeDropDiag ([Clouded] TreeDropDiag, treedrop.cpp, docs/370 §104). Included by selftest.cpp.
+// Pure parts (lot list parse, set diff, line formats) plus the load compare and the placeholder thunk on fake lots / objects.
+#ifndef TS3A_TABLE
+static DWORD g_tdtLo, g_tdtHi;
+static void __fastcall TdtFakeDestroy(void*, void*, DWORD lo, DWORD hi) { g_tdtLo = lo, g_tdtHi = hi; }  // as 0x939420: ret 8
+static __declspec(naked) void __cdecl TdtCallPh(DWORD /*obj*/, DWORD /*lot*/, DWORD /*lo*/, DWORD /*hi*/) {  // as 0xC7122A: eax, ebx
+    __asm {
+        push ebx
+        mov eax, [esp + 8]
+        mov ebx, [esp + 12]
+        push dword ptr [esp + 20]
+        push dword ptr [esp + 20]
+        call TdPlaceholderThunk
+        pop ebx
+        ret
+    }
+}
+struct TdtObj { DWORD vt, pad1; DWORD lo, hi; DWORD pad[6]; DWORD flags; };  // id +8/+0xC, flags +0x28
+static void TdtSetObj(TdtObj& o, ClU64 id) { memset(&o, 0, sizeof o), o.vt = 0x01234567, o.lo = (DWORD)id, o.hi = (DWORD)(id >> 32), o.flags = 0x400000; }
+
+static void TestTreeDropDiag() {
+    static_assert(sizeof(TdtObj) == 0x2C, "fake object: flags at +0x28");
+    // 1. lot list parse
+    ClU64 ids[4];
+    assert(TdParseLots(L"0xF59000345CBEA780,0xF5900033449658C0", ids, 4) == 2 && ids[0] == 0xF59000345CBEA780ull && ids[1] == 0xF5900033449658C0ull);
+    assert(TdParseLots(L" 0x1 , 0XaB ,", ids, 4) == 2 && ids[0] == 1 && ids[1] == 0xAB);
+    assert(TdParseLots(L"", ids, 4) == 0 && TdParseLots(L" , ", ids, 4) == 0);
+    assert(TdParseLots(L"0x1,0x2,0x3,0x4,0x5", ids, 4) == -1);
+    assert(TdParseLots(L"12", ids, 4) == -1 && TdParseLots(L"0x", ids, 4) == -1 && TdParseLots(L"0xZZ", ids, 4) == -1);
+    assert(TdParseLots(L"0x1FFFFFFFFFFFFFFFF", ids, 4) == -1 && TdParseLots(L"0x12g", ids, 4) == -1);
+    // 2. set diff (unsorted)
+    const ClU64 saved[3] = {0x2859003729D21E70ull, 0x2859003729D21E80ull, 5}, loaded[3] = {5, 0x2859003729D21E70ull, 9};
+    ClU64 miss[4], extra[4];
+    int nm, ne;
+    assert(TdDiff(saved, 3, loaded, 3, miss, &nm, extra, &ne) == 2 && nm == 1 && miss[0] == 0x2859003729D21E80ull && ne == 1 && extra[0] == 9);
+    assert(TdDiff(saved, 3, saved, 3, miss, &nm, extra, &ne) == 0 && nm == 0 && ne == 0);
+    assert(TdDiff(saved, 0, loaded, 0, miss, &nm, extra, &ne) == 0);
+    // 3. line formats (the queue's regexCases use these exact lines)
+    char line[1024];
+    TdFmtEvent(line, sizeof line, "save-fail", 3, 0xF59000345CBEA780ull, 0x2859003729D21E80ull, 0x00FB1234, 0x00400000);
+    assert(!strcmp(line, "treedrop: save-fail #3 lot=0xF59000345CBEA780 id=0x2859003729D21E80 vt=0x00FB1234 flags=0x00400000"));
+    TdFmtEvent(line, sizeof line, "placeholder-destroy", 1, 0, 0x285900372A34AA10ull, 0, 0);
+    assert(!strcmp(line, "treedrop: placeholder-destroy #1 lot=0x0000000000000000 id=0x285900372A34AA10 vt=0x00000000 flags=0x00000000"));
+    TdFmtCompare(line, sizeof line, 0xF5900033449658C0ull, 83, 82, miss, 0, extra, 0);
+    assert(!strcmp(line, "treedrop: compare lot=0xF5900033449658C0 saved=83 loaded=82 missing=0 extra=0 equal missing-ids - extra-ids -"));
+    const ClU64 one[1] = {0x285900372A34AA10ull};
+    TdFmtCompare(line, sizeof line, 0xF5900033449658C0ull, 83, 82, one, 1, extra, 0);
+    assert(!strcmp(line, "treedrop: compare lot=0xF5900033449658C0 saved=83 loaded=82 missing=1 extra=0 differs missing-ids 0x285900372A34AA10 extra-ids -"));
+    ClU64 many[10];
+    for (int i = 0; i < 10; i++) many[i] = (ClU64)i;
+    TdFmtIds(line, sizeof line, many, 10);
+    assert(strstr(line, "0x0000000000000007 (+2 more)") && !strstr(line, "0x0000000000000008") && !strncmp(line, "0x0000000000000000,0x0000000000000001", 37));
+    // 4. load compare on a fake lot: vector +0x14/+0x18, id +0x48/+0x4C, plain lot vtable
+    static TdtObj objs[3];
+    static DWORD vec[3];
+    static DWORD lot[0x60 / 4];
+    TdtSetObj(objs[0], 0x2859003729D21E70ull), TdtSetObj(objs[1], 5), TdtSetObj(objs[2], 9);
+    for (int i = 0; i < 3; i++) vec[i] = (DWORD)(uintptr_t)&objs[i];
+    lot[0] = TD_LOT_VT, lot[0x14 / 4] = (DWORD)(uintptr_t)vec, lot[0x18 / 4] = (DWORD)(uintptr_t)(vec + 3);
+    lot[0x48 / 4] = 0x5CBEA780, lot[0x4C / 4] = 0xF5900034;
+    Ts3nTreeDrop& k = ts3native_treedrop;
+    const Ts3nTreeDrop k0 = k;
+    const int n0 = g_tdLotN;
+    const TdLot l0 = g_tdLot[0];
+    const LONG max0 = g_tdMaxLines, lines0 = g_tdLines;
+    g_tdLotN = 1, g_tdLot[0].id = 0xF59000345CBEA780ull, g_tdLot[0].saved = false;
+    TdAfterLoad((DWORD)(uintptr_t)lot);  // no writer pass: a load line, no compare
+    assert(k.compares == k0.compares);
+    memcpy(g_tdLot[0].ids, saved, sizeof saved), g_tdLot[0].n = 3, g_tdLot[0].saved = true;
+    TdAfterLoad((DWORD)(uintptr_t)lot);
+    assert(k.compares == k0.compares + 1 && k.differs == k0.differs + 1);
+    memcpy(g_tdLot[0].ids, loaded, sizeof loaded);
+    TdAfterLoad((DWORD)(uintptr_t)lot);
+    assert(k.compares == k0.compares + 2 && k.differs == k0.differs + 1);
+    lot[0x48 / 4] ^= 1;  // not watched
+    TdAfterLoad((DWORD)(uintptr_t)lot);
+    assert(k.compares == k0.compares + 2);
+    lot[0x48 / 4] ^= 1;
+    TdAfterLoad(0x10);  // unreadable lot: no fault out
+    // 5. the placeholder thunk: logs, then reaches the destroy with its two id args; the line cap counts only
+    const DWORD d0 = g_tdDestroy;
+    g_tdDestroy = (DWORD)(uintptr_t)TdtFakeDestroy, g_tdLines = 0, g_tdMaxLines = 1;
+    TdtCallPh((DWORD)(uintptr_t)&objs[2], (DWORD)(uintptr_t)lot, 9, 0);
+    assert(g_tdtLo == 9 && g_tdtHi == 0 && k.placeholders == k0.placeholders + 1 && k.linesDropped == k0.linesDropped);
+    TdtCallPh((DWORD)(uintptr_t)&objs[0], 0, 0x29D21E70, 0x28590037);
+    assert(g_tdtLo == 0x29D21E70 && g_tdtHi == 0x28590037 && k.placeholders == k0.placeholders + 2 && k.linesDropped == k0.linesDropped + 1);
+    g_tdDestroy = d0, g_tdLotN = n0, g_tdLot[0] = l0, g_tdMaxLines = max0, g_tdLines = lines0, k = k0;
+    // 6. the sites are EA 1.67's (PatchCalls checks the E8 targets again at load)
+    assert(TD_WRITE_SITE == 0x00C6F9B4 && TD_WRITE_FN == 0x00939220 && TD_PH_SITE == 0x00C7122A && TD_DESTROY_FN == 0x00939420 && k.version == 1);
+}
+#else
+static void TestTreeDropDiag() {}
+#endif
