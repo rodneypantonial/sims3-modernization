@@ -511,3 +511,5 @@ check), but both lists stopped at their first candidate: `object 4522001F28A14F0
 - Selftest: 10 checks, 5 mutations, 3 wiring checks (each mutation caught). Out line gains `native-only=N`.
 - Inferred, ledger docs/51 §678: `Simulator.DestroyObject` on a proxyless id leaves no script-side state (no handle, nothing
   queued) and the page-in gives the object no script (census `<no script>` equal).
+
+- Coverage gap for the every-lot-cloudable goal (2026-12-06, open, not fixed): "untagged venue type -> must-load" (kUntaggedVenue, `cloudedborn: pagein ... why=must-load: untagged venue type (counted from objects at world load)`) keeps such lots loaded at world load. Example: Sunset Valley lot 0x090800218A79BDF0 (plants, marked at the mark game, paged in at the born game load); job sv-lane-d-alarms-c1205c stopped at step 22 because its picked lot never clouded (repro catchuppick now skips untagged venues).

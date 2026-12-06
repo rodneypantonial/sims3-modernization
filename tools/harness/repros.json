@@ -189198,7 +189198,7 @@
     "bug": "docs/370 §54 gap G9: a born lot's objects miss their own alarms (plant growth, fruit, food spoil, ageing) while born",
     "fix": "ts3fixes CloudedCatchUp.cs cloudedcatchup (page-in replays the lot AlarmManager in virtual time)",
     "save": "menu",
-    "note": "docs/370 §54.5: game 1 = mark + vanilla control (picked lot loaded two days); game 2 = the same lot born two days, then paged in; the two clouded-catchup state lines are compared. Clock jumps by test_env hour (AddOneHour, alarms fire once per jump).",
+    "note": "docs/370 §54.5 (1206: catchuppick skips untagged venue lots, which are must-load at world load and never cloud, docs/376): game 1 = mark + vanilla control (picked lot loaded two days); game 2 = the same lot born two days, then paged in; the two clouded-catchup state lines are compared. Clock jumps by test_env hour (AddOneHour, alarms fire once per jump).",
     "expect": "pick lot found; control state plants>0; game 2 page-in born=True, clouded-catchup line with Plant.EvaluatePlantGrowth fires, state after page-in plants>0 born=False",
     "steps": [
       {

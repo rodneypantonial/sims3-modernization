@@ -185,7 +185,9 @@ namespace Ts3Fixes
                 foreach (ulong id in ids)
                 {
                     Lot l = LotManager.GetLot(id);
-                    if (l != null && l.Household == null && l.GetObjects<Plant>().Length > 0) { sCxPick = id; break; }
+                    // an untagged venue is must-load at world load (docs/376): its page-in never waits, so the lot is never clouded in game 2
+                    if (l != null && l.Household == null && !(l.LotType != LotType.Residential && l.CommercialLotSubType == CommercialLotSubType.kCommercialUndefined)
+                        && l.GetObjects<Plant>().Length > 0) { sCxPick = id; break; }
                 }
                 string r = "clouded-catchup: pick lot=" + (sCxPick == 0 ? "none" : "0x" + sCxPick.ToString("X16")) + " marked=" + ids.Count;
                 DiagLine(r);
