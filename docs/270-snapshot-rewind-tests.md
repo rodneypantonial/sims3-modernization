@@ -2173,6 +2173,37 @@ Root cause pass on the c13 `sv-smoke-c1205c` FAIL (§42, last bullet). Static an
 - **Next in game:** a rewind start after a played job again; expect `gdiOther` > 0, no `did not add up` refusal, and the
   growth notes. A `fewer than at the snapshot` refusal there is a real loss of a snapshot object.
 
+## 48. Snapshot refused: a whole allocation freed during the copy (2026-12-06, branch `bugfix/rewind-freed-region-1206`, not run in game)
+
+- **Seen:** chain clouded-integ-1205d2, job `spawner-ol-s5-s6-1206`, snapshot, 12:43 UTC (`probe-out/rewind-refusals.jsonl`,
+  kind `tool-access`): `cannot read region 000000007B530000 (+1fa5000, protection 4): page 000000007B530000 error 299;
+  mapped allocation 000000007B530000 (allocation protection 4), the page now state 10000 protection 1: the map changed
+  beyond the allocation`. A writable mapped view of about 32 MB, committed at the map; at the re-query its first page is
+  `MEM_FREE`: the view was unmapped between the map and its read (`ERROR_PARTIAL_COPY`).
+- **Cause: inferred.** The target's threads are frozen from before the map to after the copy, so the unmap came from outside
+  the process's user-mode threads (a driver or another process holding the target's handle); which one is not known. §46
+  re-split pieces that changed inside the same allocation; a freed allocation has no allocation base any more, so it fell
+  through to the refusal.
+- **Fix** (`snapshot` copy loop): when a read fails and every page of the failing region's whole allocation (all its regions in
+  the walk, also those copied already) is now `MEM_FREE`, the snapshot takes the allocation as free space, as the walk does
+  for space that was free at the map: its regions leave `s.regs`, its view leaves `s.views`, its write-watch entry goes;
+  stat `allocsFreedDuringCopy`, one note per allocation. The hash is chained over the remaining copied regions, as before.
+  Anything else stays refused: a piece still committed (the read error is real), or reserved or committed under another
+  allocation (the space was taken again).
+- **Restore (existing code, checked):** the rewind's plan compares the snapshot's map with the map now. A view present now
+  and absent from the snapshot is unmapped (`pl.unmap`), a private allocation absent from the snapshot is freed
+  (`pl.freeAllocs`), so nothing at the freed place is kept or mapped back. The reverse, present at the snapshot and freed
+  later, was already handled: views are mapped again from the pinned section (`pl.remap`, `--recreate-views`) or refused,
+  private allocations reserved again (`pl.reserve`) and their content restored.
+- **Toy** (case `freed`, `build.cmd freed`): a two-region private allocation and a writable view of a pagefile section; a
+  selftest hook (`testBeforeRead`, called before each region's read) releases the private allocation after its first region
+  was copied and unmaps the view before its read. The snapshot succeeds with `allocsFreedDuringCopy` 2; memory is then made at
+  both places with a marker; the rewind frees both (`allocsFreed`), the markers are gone, and a second rewind of the same
+  snapshot maps nothing back. Full toy selftest PASS (17 cases). Exe sha256
+  `2c2e4086f71a9e33abcac56c503204b834fc29fd1570d374228b0e4d6f63c149` (worktree build, git-ignored output).
+- **Next in game:** the same snapshot step again. A pass with `allocsFreedDuringCopy` 1 and the note naming the view confirms
+  it; who unmaps a view in a frozen target stays open (I-686-1).
+
 ## Spike on the toy process, first version (2026-11-15, history)
 
 The first version (commit 87baa5e7) suspended the threads, copied writable memory and the region map, and on rewind restored
