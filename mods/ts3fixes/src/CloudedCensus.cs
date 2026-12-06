@@ -323,7 +323,8 @@ namespace Ts3Fixes
             if (g is IHasWorldBuilderData && !CldLifted(CloudedCore.kPinWorldBuilder)) { key = CloudedCore.kPinWorldBuilder; return key; }
             // RoleManagerTask fills roles from Queries.GetObjects<IRoleGiver>() every tick (docs/370 12.2, docs/901 §5): any role
             // giver keeps its lot loaded, by interface, so classes not on the pin list are covered too
-            if (g is IRoleGiver) { key = "role giver"; return key; }
+            // sec. 48 as the hooks (ClassifyHooks H7): EA's FillRoleGiverObjects skips role givers off community lots (OL FutureFoodSynthesizer at home)
+            if (g is IRoleGiver && (g.LotCurrent == null || g.LotCurrent.IsCommunityLot)) { key = "role giver"; return key; }
             if (Array.IndexOf(kCldGameplay, g.GetType().Assembly.GetName().Name) < 0) { key = "unknown scope " + g.GetType().Name; return "class of unknown scope " + g.GetType().FullName; }
             for (Type t = g.GetType(); t != null && t != typeof(object); t = t.BaseType)
                 if (CloudedCore.PinClass(t.Name))

@@ -5099,4 +5099,22 @@ read in the decompiled assemblies (local only). Sections 94, 98, 99.1 and 102 ar
    - Older, not from R1-R3 (same lines in `clouded-integ-1205d3-ol-rerun1/2-1206`): `born mark-refused lot=0x6C11001BA64BDAF0` (Sunset
      Valley back from the travel save, only a first-visit .world load is marked), `cloudedhooks: disagree type=FutureFoodSynthesizer
      classlist=role giver hooks=none`, and the Sunset Valley venue-arrival differs 0x6C11001B1FD9D1B0 (61/64) / 0x6C11001BA64BDBA0
-     (51/55), census equal, `mark classes not in this session`. Open.
+     (51/55), census equal, `mark classes not in this session`. Closed in §104.9.
+
+### 104.9 The three older OL leftovers (bugfix/ol-leftovers-1207)
+
+1. **Venue-arrival 61/64 and 51/55 were a count bug, not loss** [verified, log arithmetic]. Game 2 of the job (a new SV game, born
+   list 46) paged both homes in at load (`venue-missed`, the residents arriving); native read `objects=64 vanilla=64` and `55/55`
+   right after. `CbState` then gave 61 and 51 with census and worth equal, `outside=0`, no kept, no hidden, no `left-out` (Fx 0,
+   spawn 0): the listed script objects were all there, so the 3 / 4 came from `NativeLessSims` subtracting every Sim the lot query
+   lists, also residents it lists through the global manager that are not in the native vector (§59 assumed they all are). No
+   R3 keys are missing; no R3 rows printed because the OL mark of game 1 cleared the SV mark tables (`mark classes not in this
+   session`, by design: one world's marks per session). Fix: only Sims found in the native vector itself (proxy is a Sim) are
+   subtracted, at the mark and at every check alike.
+2. **`born mark-refused` on travel home was ours** [verified, log]: SV back from the future loads from the travel save (`new-game
+   False travelling True`, `born lots 0`, thunk why 4 x92), so the managed side asked for a mark native refuses by design. A first
+   visit by travel reads `new-game True travelling True` (FutureWorld x14, University x2 in all logs), so the mark is now not asked
+   for on a travel load with new-game False (`cloudedborn: mark skipped world ...`). The forbid stays as is.
+3. **`cloudedhooks: disagree FutureFoodSynthesizer classlist=role giver hooks=none`**: the class list was stale. The hooks pin a role
+   giver only on a community lot (§48, EA's `FillRoleGiverObjects`); `CldPinOf` pinned any `IRoleGiver`. It now applies the same
+   community-lot test (an OL home's synthesizer is not a pin either way).

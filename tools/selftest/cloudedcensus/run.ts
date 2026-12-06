@@ -81,7 +81,7 @@ console.log('architecture twins dropped before the replay ok');
 // docs/370 §33: the check and the round trip count the page-in's native-only objects as the lot holds them now (HiddenNow),
 // never the page-in snapshot alone (rerun19: hidden 2 then 1 read objects 15/16 with the census equal).
 const state = body('static CbLotState CbState(');
-if (!state.includes('s.Count = CloudedCore.CountNow(native - s.Fx, s.Rand, kept, keptOff, hidden, visible);') || !state.includes('if (CloudedCore.NativeOnlyOut(kt)) { s.Fx++; continue; }') || !state.includes('s.NoScript.Add(key);') || !state.includes('visible++;') || !state.includes('g.LotCurrent != lot') || !state.includes('if (g is Sim) { sims++; continue; }') || !state.includes('CloudedCore.NativeLessSims(CloudedNative.LotCount(Lo(id), Hi(id)), sims)')) { console.log('FAIL CbState: count via CountNow with kept spawns seen and off-query (§41.5)'); process.exit(1); }
+if (!state.includes('s.Count = CloudedCore.CountNow(native - s.Fx, s.Rand, kept, keptOff, hidden, visible);') || !state.includes('if (CloudedCore.NativeOnlyOut(kt)) { s.Fx++; continue; }') || !state.includes('s.NoScript.Add(key);') || !state.includes('visible++;') || !state.includes('g.LotCurrent != lot') || !state.includes('if (g is Sim) { sims++; continue; }') || !state.includes('CloudedCore.NativeLessSims(vn, vecSims)') || !state.includes('if (GameObject.GetObject<Sim>(o) != null) vecSims++;')) { console.log('FAIL CbState: count via CountNow with kept spawns seen and off-query (§41.5)'); process.exit(1); }
 console.log('hidden objects counted as they are now ok');
 
 // docs/370 §43.4: an untagged non-residential lot gets its venue type from an object count at Lot.PostWorldLoad, so the mark
