@@ -1364,15 +1364,25 @@ namespace Ts3Fixes
         static long sRcNpcT0;
         static ulong RcPickNpc()
         {
+            // only a home RecloudDecide + RcObjectsRefusal accept (not near a household Sim, not active, not planned): a refused pick
+            // made the repro hollow (sv-recloud-laneb-c1205c). Accepted with a Sim on it first; else any home (RcOut answers its refusal).
             Household hh = Household.ActiveHousehold;
-            ulong any = 0;
+            ulong any = 0, okLot = 0;
             foreach (Lot lot in LotManager.AllLots)
             {
                 if (lot == null || lot.IsWorldLot || lot.Household == null || lot.Household == hh || CbIndex(lot.LotId) >= 0) continue;
                 if (any == 0) any = lot.LotId;
+                try
+                {
+                    List<ulong> ids = new List<ulong>();
+                    RcCensus(lot.LotId, ids);
+                    if (CloudedCore.RecloudDecide(RcFacts(lot, ids)) != CloudedCore.kCloudable || RcObjectsRefusal(lot, ids) != null) continue;
+                }
+                catch (Exception) { continue; }
+                if (okLot == 0) okLot = lot.LotId;
                 foreach (Sim s in Sims3.Gameplay.Queries.GetObjects<Sim>()) if (s != null && s.LotCurrent == lot && !UdPlayer(s)) return lot.LotId;
             }
-            return any;
+            return okLot != 0 ? okLot : any;
         }
 
         // harness recloud-kind:<rabbithole|npccar|venue|cemetery> (docs/370 sec. 65 queue clouded-ids-1205): a loaded, not born lot of
