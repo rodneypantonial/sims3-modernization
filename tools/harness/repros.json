@@ -185703,6 +185703,1098 @@
     ]
   },
   {
+    "id": "reachuse2-force",
+    "bug": "A fridge whose routing slot an object covers: Fridge.RouteToOpen plans the walk to RoutingSlot_0 and answers the failed plan itself (balloon, false) before DoRoute, so no DoRoute rule ever helps; the meal ends with the route-fail balloon (docs/626 §2)",
+    "fix": "ts3fixes ReachAssist.cs: reachuse2 + reachuse2hh (default off), docs/626",
+    "save": "any world with a vacant empty lot of 16 x 16 tiles (Sunset Valley new game; the household is made by the repro)",
+    "note": "UNVERIFIED (2026-12-06, built from code, never run). One firing holds the four arms off, on, on, off (ABBA) on one layout: a 5x4 room, the fridge at the top wall, a toilet moved onto the fridge's front tile with put_in_front (the blockeduse-force trick). The order is FridgeBusyCheck push (EA's Fridge_Have as a player's click). blockeduse and fridgeshare are off for the whole job so only reachuse2 differs.",
+    "expect": "off arms: 'reachassist: cases' unchanged by the fridge (the early answer: no DoRoute), would 0, the routefail line of Fridge_Have. on arms: hand-overs >= 1 per arm, then 'clip walks' or 'snaps faded' up (slot route: blockeduse's steps with reachuse2's grace and 2 m snap), the Sim eats; errors 0.",
+    "steps": [
+      {
+        "cmd": "make_household",
+        "args": {
+          "name": "Reachtwo",
+          "empty_lot": true,
+          "sims": [
+            {
+              "key": "a",
+              "first": "Ada",
+              "last": "Reachtwo",
+              "age": "YoungAdult",
+              "gender": "Female",
+              "traits": [
+                "Artistic",
+                "Virtuoso"
+              ]
+            },
+            {
+              "key": "b",
+              "first": "Ben",
+              "last": "Reachtwo",
+              "age": "YoungAdult",
+              "gender": "Male",
+              "traits": [
+                "Bookworm",
+                "Loner"
+              ]
+            }
+          ]
+        },
+        "waitS": 5,
+        "note": "Edit Town: two-Sim household (make_household needs 2..8 humans) on a vacant empty lot"
+      },
+      {
+        "cmd": "switch_household",
+        "args": {
+          "household": "Reachtwo"
+        },
+        "waitS": 30,
+        "note": "Edit Town: Change Active Household"
+      },
+      {
+        "cmd": "clock_hour",
+        "setup": true,
+        "args": {
+          "hour": 11
+        },
+        "waitS": 1,
+        "note": "daylight"
+      },
+      {
+        "cmd": "autonomy",
+        "setup": true,
+        "args": {
+          "sim": "household",
+          "enabled": false
+        },
+        "waitS": 1,
+        "note": "nothing but the orders moves the Sim"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2,
+        "note": "speed x1 before the build"
+      },
+      {
+        "cmd": "build_layout",
+        "args": {
+          "map": [
+            "E E E t E",
+            "E X E E E",
+            "E E E E E",
+            "n E E E E"
+          ],
+          "house": true,
+          "margin_top": 0,
+          "origin": [
+            6,
+            6
+          ],
+          "roof": false,
+          "lights": 0,
+          "legend": {
+            "t": {
+              "name": "toilet",
+              "facing": "S"
+            },
+            "n": {
+              "name": "fridge",
+              "class": "Fridge",
+              "facing": "S",
+              "loose": true
+            }
+          },
+          "sim_timeout_s": 120
+        },
+        "waitS": 3,
+        "until": {
+          "cmd": "build_layout",
+          "args": {
+            "result": true
+          },
+          "all": [
+            {
+              "path": "passed",
+              "equals": true
+            }
+          ],
+          "failOn": "error",
+          "everyS": 3,
+          "maxS": 300
+        },
+        "note": "room 5x4, top row at the top wall: a fridge facing +z and a toilet (the blocker to move)"
+      },
+      {
+        "cmd": "put_in_front",
+        "args": {
+          "target": "@type:Toilet",
+          "of": "@type:Fridge",
+          "forward": 1
+        },
+        "note": "the toilet onto the tile in front of the fridge (its routing slot RoutingSlot_0): objects close the fridge, no wall",
+        "max": 400,
+        "waitS": 2
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "reachuse2log": true,
+          "routefaillog": true,
+          "blockeduse": false,
+          "blockedusehh": false,
+          "fridgeshare": false,
+          "fridgesharehh": false
+        },
+        "note": "log lines on; blockeduse and fridgeshare off so the arms differ only by reachuse2",
+        "waitS": 1
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2,
+        "note": "speed x1"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.ReachUse2Check",
+          "args": [
+            "run"
+          ]
+        },
+        "note": "rules check (switch values read back)",
+        "max": 2500,
+        "waitS": 2
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "reachuse2": false,
+          "reachuse2hh": false
+        },
+        "note": "arm off1",
+        "waitS": 1
+      },
+      {
+        "cmd": "mem_mark",
+        "args": {
+          "tag": "reachuse2-off1"
+        },
+        "note": "log marker"
+      },
+      {
+        "cmd": "setup_sims",
+        "args": {
+          "sims": [
+            "active"
+          ],
+          "teleport": false,
+          "autonomy": false,
+          "near": "@type:Door"
+        },
+        "note": "queue cancelled, autonomy off, the Sim by the door",
+        "max": 400,
+        "waitS": 4,
+        "optional": true
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FridgeBusyCheck",
+          "args": [
+            "push Ada Reachtwo"
+          ]
+        },
+        "note": "order: Fridge_Have (a player's click) on the closed fridge",
+        "max": 600,
+        "waitS": 30
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.ReachUse2Check",
+          "args": [
+            "result"
+          ]
+        },
+        "note": "off1 at 30 s: off = cases/would up (and the fridge's early answer); on = hand-overs, then clip walk (or snap) up",
+        "max": 2500,
+        "waitS": 15
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.ReachUse2Check",
+          "args": [
+            "result"
+          ]
+        },
+        "note": "off1 at 45 s",
+        "max": 2500,
+        "waitS": 2
+      },
+      {
+        "cmd": "cancel_interactions",
+        "args": {
+          "sim": "active"
+        },
+        "note": "end the meal",
+        "waitS": 3,
+        "optional": true
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "reachuse2": true,
+          "reachuse2hh": true
+        },
+        "note": "arm on1",
+        "waitS": 1
+      },
+      {
+        "cmd": "mem_mark",
+        "args": {
+          "tag": "reachuse2-on1"
+        },
+        "note": "log marker"
+      },
+      {
+        "cmd": "setup_sims",
+        "args": {
+          "sims": [
+            "active"
+          ],
+          "teleport": false,
+          "autonomy": false,
+          "near": "@type:Door"
+        },
+        "note": "queue cancelled, autonomy off, the Sim by the door",
+        "max": 400,
+        "waitS": 4,
+        "optional": true
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FridgeBusyCheck",
+          "args": [
+            "push Ada Reachtwo"
+          ]
+        },
+        "note": "order: Fridge_Have (a player's click) on the closed fridge",
+        "max": 600,
+        "waitS": 30
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.ReachUse2Check",
+          "args": [
+            "result"
+          ]
+        },
+        "note": "on1 at 30 s: off = cases/would up (and the fridge's early answer); on = hand-overs, then clip walk (or snap) up",
+        "max": 2500,
+        "waitS": 15
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.ReachUse2Check",
+          "args": [
+            "result"
+          ]
+        },
+        "note": "on1 at 45 s",
+        "max": 2500,
+        "waitS": 2
+      },
+      {
+        "cmd": "cancel_interactions",
+        "args": {
+          "sim": "active"
+        },
+        "note": "end the meal",
+        "waitS": 3,
+        "optional": true
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "reachuse2": true,
+          "reachuse2hh": true
+        },
+        "note": "arm on2",
+        "waitS": 1
+      },
+      {
+        "cmd": "mem_mark",
+        "args": {
+          "tag": "reachuse2-on2"
+        },
+        "note": "log marker"
+      },
+      {
+        "cmd": "setup_sims",
+        "args": {
+          "sims": [
+            "active"
+          ],
+          "teleport": false,
+          "autonomy": false,
+          "near": "@type:Door"
+        },
+        "note": "queue cancelled, autonomy off, the Sim by the door",
+        "max": 400,
+        "waitS": 4,
+        "optional": true
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FridgeBusyCheck",
+          "args": [
+            "push Ada Reachtwo"
+          ]
+        },
+        "note": "order: Fridge_Have (a player's click) on the closed fridge",
+        "max": 600,
+        "waitS": 30
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.ReachUse2Check",
+          "args": [
+            "result"
+          ]
+        },
+        "note": "on2 at 30 s: off = cases/would up (and the fridge's early answer); on = hand-overs, then clip walk (or snap) up",
+        "max": 2500,
+        "waitS": 15
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.ReachUse2Check",
+          "args": [
+            "result"
+          ]
+        },
+        "note": "on2 at 45 s",
+        "max": 2500,
+        "waitS": 2
+      },
+      {
+        "cmd": "cancel_interactions",
+        "args": {
+          "sim": "active"
+        },
+        "note": "end the meal",
+        "waitS": 3,
+        "optional": true
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "reachuse2": false,
+          "reachuse2hh": false
+        },
+        "note": "arm off2",
+        "waitS": 1
+      },
+      {
+        "cmd": "mem_mark",
+        "args": {
+          "tag": "reachuse2-off2"
+        },
+        "note": "log marker"
+      },
+      {
+        "cmd": "setup_sims",
+        "args": {
+          "sims": [
+            "active"
+          ],
+          "teleport": false,
+          "autonomy": false,
+          "near": "@type:Door"
+        },
+        "note": "queue cancelled, autonomy off, the Sim by the door",
+        "max": 400,
+        "waitS": 4,
+        "optional": true
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FridgeBusyCheck",
+          "args": [
+            "push Ada Reachtwo"
+          ]
+        },
+        "note": "order: Fridge_Have (a player's click) on the closed fridge",
+        "max": 600,
+        "waitS": 30
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.ReachUse2Check",
+          "args": [
+            "result"
+          ]
+        },
+        "note": "off2 at 30 s: off = cases/would up (and the fridge's early answer); on = hand-overs, then clip walk (or snap) up",
+        "max": 2500,
+        "waitS": 15
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.ReachUse2Check",
+          "args": [
+            "result"
+          ]
+        },
+        "note": "off2 at 45 s",
+        "max": 2500,
+        "waitS": 2
+      },
+      {
+        "cmd": "cancel_interactions",
+        "args": {
+          "sim": "active"
+        },
+        "note": "end the meal",
+        "waitS": 3,
+        "optional": true
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "reachuse2": false,
+          "reachuse2hh": false
+        },
+        "note": "default off again",
+        "waitS": 1
+      }
+    ]
+  },
+  {
+    "id": "reachmore-scare-force",
+    "bug": "A scare whose ring behind the target (1-2.5 m, the target's room) objects close: Sim+BaseScare.Run plans it, falls back to RouteToDynamicObjectRadius, and both fail: the scarer gives up with the route-fail balloon and tries again (docs/624 §1: Scare 93 retry episodes in 76 logs)",
+    "fix": "ts3fixes ReachAssist.cs: reachmore + reachmorehh (default off), docs/624",
+    "save": "any world with a vacant empty lot of 16 x 16 tiles (Sunset Valley new game; the household is made by the repro)",
+    "note": "UNVERIFIED (2026-12-06; s2392-s2402 failed to force the case, see docs/624 §4). Case check [decompiled Sim+BaseScare.Run, RoutingComponent.RouteToDynamicObjectRadiusWithCondition]: (1) PlanToPointRadialRange 1-2.5 m from Ben, a 70-degree cone behind him, only in Ben's room; a failed plan never reaches DoRoute. (2) Fallback RouteToDynamicObjectRadius(Target, 1, 2.5): the same ring all round (360 degrees), only in Ben's room, MakeDynamicObjectAdjustments, DoRoute (canFail); on success the ring is planned and walked once more without the adjustments. No other retry: a false answer ends Scare.Run. So both fail when no point 1-2.5 m from Ben lies in Ben's room: a one-tile closet (its walls and door are the blocker; the plans answer 'no destination'). Plan (2) fails into DoRoute, so the off arm counts would. On: the grace and the goal repair keep EA's room rule and fail, the clip walk has no destination either; the near spot (1-2.5 m, no room rule, no wall between) lies straight out through the closet's door, so near spots counts; the policy never snaps. One firing holds the arms off, on, on, off (ABBA); Ada is ordered from 4 m outside the door to scare Ben. Offer check [decompiled BaseScare.ScareTest]: Scare is offered only when both Sims allow normal socials and neither swims, CanSocializeWith('Scare') passes (social and relationship gates), the target is not a toddler (unless Evil), neither Sim sleeps or runs a sleeping interaction, both are on one lot, the target stands or socializes (any other posture hides it), they are not strangers, the target needs no greeting, is not in a conversation with the scarer, the scarer is not Good, and the target shows socials. s2412 lost the menu entry in every arm (s2410 had it on the same build): the likeliest gates are the target's posture or sleep and a low motive or mood, so both Sims get maxed motives and cleared moodlets with every placement, and a list_interactions step before each order shows the menu.",
+    "expect": "off arms: 'reachassist: cases' and 'scare' up, would up, the routefail lines of Scare. on arms: scare up, then 'clip walks' (or 'near spots') up, snaps 0 (rings never snap); errors 0.",
+    "steps": [
+      {
+        "cmd": "make_household",
+        "args": {
+          "name": "Reachmore",
+          "empty_lot": true,
+          "sims": [
+            {
+              "key": "a",
+              "first": "Ben",
+              "last": "Reachmore",
+              "age": "YoungAdult",
+              "gender": "Male",
+              "traits": [
+                "Loner"
+              ]
+            },
+            {
+              "key": "b",
+              "first": "Ada",
+              "last": "Reachmore",
+              "age": "YoungAdult",
+              "gender": "Female",
+              "traits": [
+                "MeanSpirited",
+                "Evil"
+              ]
+            }
+          ]
+        },
+        "waitS": 5,
+        "note": "Edit Town: two-Sim household on a vacant empty lot; Ben (first, selected) is the target and stands at X"
+      },
+      {
+        "cmd": "switch_household",
+        "args": {
+          "household": "Reachmore"
+        },
+        "waitS": 30,
+        "note": "Edit Town: Change Active Household"
+      },
+      {
+        "cmd": "clock_hour",
+        "setup": true,
+        "args": {
+          "hour": 11
+        },
+        "waitS": 1,
+        "note": "daylight"
+      },
+      {
+        "cmd": "autonomy",
+        "setup": true,
+        "args": {
+          "sim": "household",
+          "enabled": false
+        },
+        "waitS": 1,
+        "note": "nothing but the orders moves the Sim"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2,
+        "note": "speed x1 before the build"
+      },
+      {
+        "cmd": "household_funds",
+        "args": {
+          "household": "Reachmore",
+          "set": 20000
+        },
+        "note": "funds for the walls and the door",
+        "waitS": 1
+      },
+      {
+        "cmd": "build_layout",
+        "args": {
+          "map": [
+            "E"
+          ],
+          "house": true,
+          "margin_top": 0,
+          "origin": [
+            6,
+            20
+          ],
+          "roof": false,
+          "lights": 0,
+          "sim_timeout_s": 120,
+          "margin": 0
+        },
+        "waitS": 3,
+        "until": {
+          "cmd": "build_layout",
+          "args": {
+            "result": true
+          },
+          "all": [
+            {
+              "path": "passed",
+              "equals": true
+            }
+          ],
+          "failOn": "error",
+          "everyS": 3,
+          "maxS": 300
+        },
+        "note": "a 1x1 house (margin 0, its door on the +z wall) at lot tile 6,20: Ben's room is one tile, so no point 1-2.5 m from him lies in his room; no objects (s2402/s2404: the Buy tool refuses stoves in a block or a 1-tile hall)"
+      },
+      {
+        "cmd": "setup_sims",
+        "args": {
+          "sims": [
+            "Ben Reachmore"
+          ],
+          "x": 1194.6,
+          "z": 1181.6,
+          "teleport": true,
+          "autonomy": false,
+          "motives": true,
+          "moodlets": true
+        },
+        "note": "Ben teleported into the closet, lot tile 6,20 of 18 Maywood Lane (world x = 1200.6 - tile x, z = 1201.6 - tile z, from the tiles build_layout reported in s2392-s2404)",
+        "max": 400,
+        "waitS": 4
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "reachuse2log": true,
+          "routefaillog": true
+        },
+        "note": "log lines on",
+        "waitS": 1
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2,
+        "note": "speed x1"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.ReachMoreCheck",
+          "args": [
+            "run"
+          ]
+        },
+        "note": "rules check (switch values read back)",
+        "max": 2500,
+        "waitS": 2
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "reachmore": false,
+          "reachmorehh": false
+        },
+        "note": "arm off1",
+        "waitS": 1
+      },
+      {
+        "cmd": "mem_mark",
+        "args": {
+          "tag": "reachmore-off1"
+        },
+        "note": "log marker"
+      },
+      {
+        "cmd": "setup_sims",
+        "args": {
+          "sims": [
+            "Ada Reachmore"
+          ],
+          "teleport": true,
+          "autonomy": false,
+          "x": 1194.6,
+          "z": 1177.6,
+          "motives": true,
+          "moodlets": true
+        },
+        "note": "the scarer 4 m out from the closet door (world z lower = the +z side), queue cancelled, autonomy off",
+        "max": 400,
+        "waitS": 4,
+        "optional": true
+      },
+      {
+        "cmd": "setup_sims",
+        "args": {
+          "sims": [
+            "Ben Reachmore"
+          ],
+          "x": 1194.6,
+          "z": 1181.6,
+          "teleport": true,
+          "autonomy": false,
+          "motives": true,
+          "moodlets": true
+        },
+        "note": "Ben teleported into the closet, lot tile 6,20 of 18 Maywood Lane (world x = 1200.6 - tile x, z = 1201.6 - tile z, from the tiles build_layout reported in s2392-s2404)",
+        "max": 400,
+        "waitS": 4
+      },
+      {
+        "cmd": "list_interactions",
+        "args": {
+          "sim": "Ada Reachmore",
+          "target": "Ben Reachmore",
+          "query": "scare"
+        },
+        "note": "is Scare offered (Mean... / Scare)? Empty: BaseScare.ScareTest refused (see the note's offer check)",
+        "max": 800,
+        "waitS": 1,
+        "optional": true
+      },
+      {
+        "cmd": "do_interaction",
+        "args": {
+          "sim": "Ada Reachmore",
+          "target": "Ben Reachmore",
+          "interaction": "scare"
+        },
+        "note": "order: Scare on Ben, whose ring 1-2.5 m round him the cans close (EA's plan and its RouteToDynamicObjectRadius fallback both fail)",
+        "max": 600,
+        "waitS": 30,
+        "optional": true
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.ReachMoreCheck",
+          "args": [
+            "result"
+          ]
+        },
+        "note": "off1 at 30 s: off = scare cases up, would up; on = clip walk (or near spot) up, no snap",
+        "max": 2500,
+        "waitS": 15
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.ReachMoreCheck",
+          "args": [
+            "result"
+          ]
+        },
+        "note": "off1 at 45 s",
+        "max": 2500,
+        "waitS": 2
+      },
+      {
+        "cmd": "cancel_interactions",
+        "args": {
+          "sim": "Ada Reachmore"
+        },
+        "note": "end the scare",
+        "waitS": 3,
+        "optional": true
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "reachmore": true,
+          "reachmorehh": true
+        },
+        "note": "arm on1",
+        "waitS": 1
+      },
+      {
+        "cmd": "mem_mark",
+        "args": {
+          "tag": "reachmore-on1"
+        },
+        "note": "log marker"
+      },
+      {
+        "cmd": "setup_sims",
+        "args": {
+          "sims": [
+            "Ada Reachmore"
+          ],
+          "teleport": true,
+          "autonomy": false,
+          "x": 1194.6,
+          "z": 1177.6,
+          "motives": true,
+          "moodlets": true
+        },
+        "note": "the scarer 4 m out from the closet door (world z lower = the +z side), queue cancelled, autonomy off",
+        "max": 400,
+        "waitS": 4,
+        "optional": true
+      },
+      {
+        "cmd": "setup_sims",
+        "args": {
+          "sims": [
+            "Ben Reachmore"
+          ],
+          "x": 1194.6,
+          "z": 1181.6,
+          "teleport": true,
+          "autonomy": false,
+          "motives": true,
+          "moodlets": true
+        },
+        "note": "Ben teleported into the closet, lot tile 6,20 of 18 Maywood Lane (world x = 1200.6 - tile x, z = 1201.6 - tile z, from the tiles build_layout reported in s2392-s2404)",
+        "max": 400,
+        "waitS": 4
+      },
+      {
+        "cmd": "list_interactions",
+        "args": {
+          "sim": "Ada Reachmore",
+          "target": "Ben Reachmore",
+          "query": "scare"
+        },
+        "note": "is Scare offered (Mean... / Scare)? Empty: BaseScare.ScareTest refused (see the note's offer check)",
+        "max": 800,
+        "waitS": 1,
+        "optional": true
+      },
+      {
+        "cmd": "do_interaction",
+        "args": {
+          "sim": "Ada Reachmore",
+          "target": "Ben Reachmore",
+          "interaction": "scare"
+        },
+        "note": "order: Scare on Ben, whose ring 1-2.5 m round him the cans close (EA's plan and its RouteToDynamicObjectRadius fallback both fail)",
+        "max": 600,
+        "waitS": 30,
+        "optional": true
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.ReachMoreCheck",
+          "args": [
+            "result"
+          ]
+        },
+        "note": "on1 at 30 s: off = scare cases up, would up; on = clip walk (or near spot) up, no snap",
+        "max": 2500,
+        "waitS": 15
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.ReachMoreCheck",
+          "args": [
+            "result"
+          ]
+        },
+        "note": "on1 at 45 s",
+        "max": 2500,
+        "waitS": 2
+      },
+      {
+        "cmd": "cancel_interactions",
+        "args": {
+          "sim": "Ada Reachmore"
+        },
+        "note": "end the scare",
+        "waitS": 3,
+        "optional": true
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "reachmore": true,
+          "reachmorehh": true
+        },
+        "note": "arm on2",
+        "waitS": 1
+      },
+      {
+        "cmd": "mem_mark",
+        "args": {
+          "tag": "reachmore-on2"
+        },
+        "note": "log marker"
+      },
+      {
+        "cmd": "setup_sims",
+        "args": {
+          "sims": [
+            "Ada Reachmore"
+          ],
+          "teleport": true,
+          "autonomy": false,
+          "x": 1194.6,
+          "z": 1177.6,
+          "motives": true,
+          "moodlets": true
+        },
+        "note": "the scarer 4 m out from the closet door (world z lower = the +z side), queue cancelled, autonomy off",
+        "max": 400,
+        "waitS": 4,
+        "optional": true
+      },
+      {
+        "cmd": "setup_sims",
+        "args": {
+          "sims": [
+            "Ben Reachmore"
+          ],
+          "x": 1194.6,
+          "z": 1181.6,
+          "teleport": true,
+          "autonomy": false,
+          "motives": true,
+          "moodlets": true
+        },
+        "note": "Ben teleported into the closet, lot tile 6,20 of 18 Maywood Lane (world x = 1200.6 - tile x, z = 1201.6 - tile z, from the tiles build_layout reported in s2392-s2404)",
+        "max": 400,
+        "waitS": 4
+      },
+      {
+        "cmd": "list_interactions",
+        "args": {
+          "sim": "Ada Reachmore",
+          "target": "Ben Reachmore",
+          "query": "scare"
+        },
+        "note": "is Scare offered (Mean... / Scare)? Empty: BaseScare.ScareTest refused (see the note's offer check)",
+        "max": 800,
+        "waitS": 1,
+        "optional": true
+      },
+      {
+        "cmd": "do_interaction",
+        "args": {
+          "sim": "Ada Reachmore",
+          "target": "Ben Reachmore",
+          "interaction": "scare"
+        },
+        "note": "order: Scare on Ben, whose ring 1-2.5 m round him the cans close (EA's plan and its RouteToDynamicObjectRadius fallback both fail)",
+        "max": 600,
+        "waitS": 30,
+        "optional": true
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.ReachMoreCheck",
+          "args": [
+            "result"
+          ]
+        },
+        "note": "on2 at 30 s: off = scare cases up, would up; on = clip walk (or near spot) up, no snap",
+        "max": 2500,
+        "waitS": 15
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.ReachMoreCheck",
+          "args": [
+            "result"
+          ]
+        },
+        "note": "on2 at 45 s",
+        "max": 2500,
+        "waitS": 2
+      },
+      {
+        "cmd": "cancel_interactions",
+        "args": {
+          "sim": "Ada Reachmore"
+        },
+        "note": "end the scare",
+        "waitS": 3,
+        "optional": true
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "reachmore": false,
+          "reachmorehh": false
+        },
+        "note": "arm off2",
+        "waitS": 1
+      },
+      {
+        "cmd": "mem_mark",
+        "args": {
+          "tag": "reachmore-off2"
+        },
+        "note": "log marker"
+      },
+      {
+        "cmd": "setup_sims",
+        "args": {
+          "sims": [
+            "Ada Reachmore"
+          ],
+          "teleport": true,
+          "autonomy": false,
+          "x": 1194.6,
+          "z": 1177.6,
+          "motives": true,
+          "moodlets": true
+        },
+        "note": "the scarer 4 m out from the closet door (world z lower = the +z side), queue cancelled, autonomy off",
+        "max": 400,
+        "waitS": 4,
+        "optional": true
+      },
+      {
+        "cmd": "setup_sims",
+        "args": {
+          "sims": [
+            "Ben Reachmore"
+          ],
+          "x": 1194.6,
+          "z": 1181.6,
+          "teleport": true,
+          "autonomy": false,
+          "motives": true,
+          "moodlets": true
+        },
+        "note": "Ben teleported into the closet, lot tile 6,20 of 18 Maywood Lane (world x = 1200.6 - tile x, z = 1201.6 - tile z, from the tiles build_layout reported in s2392-s2404)",
+        "max": 400,
+        "waitS": 4
+      },
+      {
+        "cmd": "list_interactions",
+        "args": {
+          "sim": "Ada Reachmore",
+          "target": "Ben Reachmore",
+          "query": "scare"
+        },
+        "note": "is Scare offered (Mean... / Scare)? Empty: BaseScare.ScareTest refused (see the note's offer check)",
+        "max": 800,
+        "waitS": 1,
+        "optional": true
+      },
+      {
+        "cmd": "do_interaction",
+        "args": {
+          "sim": "Ada Reachmore",
+          "target": "Ben Reachmore",
+          "interaction": "scare"
+        },
+        "note": "order: Scare on Ben, whose ring 1-2.5 m round him the cans close (EA's plan and its RouteToDynamicObjectRadius fallback both fail)",
+        "max": 600,
+        "waitS": 30,
+        "optional": true
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.ReachMoreCheck",
+          "args": [
+            "result"
+          ]
+        },
+        "note": "off2 at 30 s: off = scare cases up, would up; on = clip walk (or near spot) up, no snap",
+        "max": 2500,
+        "waitS": 15
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.ReachMoreCheck",
+          "args": [
+            "result"
+          ]
+        },
+        "note": "off2 at 45 s",
+        "max": 2500,
+        "waitS": 2
+      },
+      {
+        "cmd": "cancel_interactions",
+        "args": {
+          "sim": "Ada Reachmore"
+        },
+        "note": "end the scare",
+        "waitS": 3,
+        "optional": true
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "reachmore": false,
+          "reachmorehh": false
+        },
+        "note": "default off again",
+        "waitS": 1
+      }
+    ]
+  },
+  {
     "id": "sweep-ep1",
     "bug": "docs/267: EP1 World Adventures has 286 script types, 271 never seen in our runs; their interactions never ran under our routing / Mono changes",
     "fix": "measurement only: forced interaction sweep of every definition the pack brings (docs/268)",
