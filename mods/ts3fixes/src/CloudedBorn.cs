@@ -722,6 +722,10 @@ namespace Ts3Fixes
             return -1;
         }
 
+        // docs/370 §89: a lot whose page-in check is still queued (CbRunChecks has not run CbFinish: arch twins, replay, reload-in)
+        // is not judged yet; the round trip, the id check and the re-cloud status count it pending (c13 rerun2 read its row early)
+        static bool CbNotDone(ulong id) { return CbIndex(id) >= 0 || sCbChecks.Exists(c => c.Id == id); }
+
         // P6 Mailbox pin lift: the world-start prune EA's Mailbox.OnPostWorldLoad runs on every mailbox, for the mailboxes of a
         // lot paged in after it (destroyed or invalid objects leave the invisible list)
         static void CbMailboxFixup(Lot lot)
@@ -1227,7 +1231,8 @@ namespace Ts3Fixes
 
         // harness check (reflect_call Ts3Fixes.Fixes.CloudedBornCheck): "status" = born lots left; "npcpick" = EA's NPC
         // move-in pick (null predicate), which pages every vacant born lot in first
-        public static int CloudedBornLeft() { return CbCount(); }   // harness until: born lots left (-1 native off)
+        // harness until: born lots left plus page-in checks still queued (-1 native off); frozen checks (pageinsave) wait for the save
+        public static int CloudedBornLeft() { int n = CbCount(); return n < 0 ? n : n + (sCbFreezeChecks ? 0 : sCbChecks.Count); }
 
         public static string CloudedBornCheck(string op)
         {
@@ -1461,7 +1466,7 @@ namespace Ts3Fixes
                 uint lo = Lo(lot.LotId), hi = Hi(lot.LotId), count = CloudedNative.ListRow(lo, hi, 0);
                 if (count == uint.MaxValue) continue;
                 listed++;
-                if (CbIndex(lot.LotId) >= 0) { pending++; continue; }
+                if (CbNotDone(lot.LotId)) { pending++; continue; }
                 CbLotState st = CbState(lot, lot.LotId);   // without the random fruit, as marked
                 CiPageIn(lot, lot.LotId, st.Ids, st.Classes, "roundtrip");   // docs/370 sec. 65
                 int via = CloudedCore.RoundTripBase(sCbReloaded, sCbLoadSnap.ContainsKey(lot.LotId), sCbReloadIn.ContainsKey(lot.LotId), sCbPageIn.ContainsKey(lot.LotId));

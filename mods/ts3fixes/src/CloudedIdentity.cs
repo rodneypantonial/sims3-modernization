@@ -386,7 +386,7 @@ namespace Ts3Fixes
             {
                 List<ulong> mark;
                 if (lot == null || !sCiMark.TryGetValue(lot.LotId, out mark)) continue;
-                if (CbIndex(lot.LotId) >= 0) { pending++; continue; }
+                if (CbNotDone(lot.LotId)) { pending++; continue; }
                 lots++;
                 CbLotState st = CbState(lot, lot.LotId);
                 int before = sCiDiffer;

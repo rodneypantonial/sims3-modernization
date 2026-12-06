@@ -1561,7 +1561,7 @@ namespace Ts3Fixes
             int equal = 0, differ = 0, pending = 0, poseEqual = 0, poseDiffer = 0;
             foreach (KeyValuePair<ulong, List<string>> e in new List<KeyValuePair<ulong, List<string>>>(sRcSaved))
             {
-                if (sRcLots.ContainsKey(e.Key) || CbIndex(e.Key) >= 0) { pending++; continue; }   // not loaded (yet) in this world
+                if (sRcLots.ContainsKey(e.Key) || CbNotDone(e.Key)) { pending++; continue; }   // not loaded (yet) in this world
                 List<string> now = RcCensus(e.Key, null);
                 bool eq = RecloudCore.SameLines(RecloudCore.Classes(e.Value), RecloudCore.Classes(now));
                 if (eq) equal++; else differ++;
