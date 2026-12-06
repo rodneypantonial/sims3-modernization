@@ -263,7 +263,7 @@ namespace Ts3Fixes
             foreach (Lot l in LotManager.AllLots) if (l != null && !l.IsWorldLot) { first = l; break; }
             if (first == null || CloudedNative.Mark(0, Lo(first.LotId), Hi(first.LotId), 0, 0, 0, 0) != 0) return;
             sCbBornT0 = SimClock.CurrentTicks;   // §43.6: lots marked now are born from this clock on
-            sCbMarkClasses.Clear(); sCbMarkLv.Clear(); CiMarkClear(); CbSnapClear(); sCbPageIn.Clear();
+            sCbMarkClasses.Clear(); sCbMarkLv.Clear(); sCbMarkOut.Clear(); CiMarkClear(); CbSnapClear(); sCbPageIn.Clear();
             sCbSumKept = sCbSumHidden = sCbSumTwins = sCbSumUnpaired = sCbSumKeepLots = sCbSumProxy = sCbSumNpcHomes = 0; sCbSumClasses.Clear();
             HbBuildUnits();   // docs/370 §44 lever 2: port + houseboat units (kCloudedHouseboats; nothing when off)
             Lot active = LotManager.ActiveLot;
@@ -379,7 +379,7 @@ namespace Ts3Fixes
                             CbDiag("cloudedborn: keep lot=0x" + lot.LotId.ToString("X16") + " objects=" + st.Count + " clouded=" + ok + "/" + cloudIds.Count + " kept=" + (st.Count - ok));
                         }
                         if (pxRec != 0) { sCbSumProxy++; CbDiag("cloudedborn: proxy lot=0x" + lot.LotId.ToString("X16") + " objects=" + st.Count + " record=0x" + pxRec.ToString("X8") + " pins=" + string.Join(",", f.Pins.ToArray())); }
-                        sCbMarkClasses[lot.LotId] = st.Classes; sCbMarkLv[lot.LotId] = st.Lv; CiMark(lot.LotId, st.Ids);
+                        sCbMarkClasses[lot.LotId] = st.Classes; sCbMarkLv[lot.LotId] = st.Lv; sCbMarkOut[lot.LotId] = st.Outside; CiMark(lot.LotId, st.Ids);
                         if (added <= kCbRefusedLines) CbDiag("cloudedborn: marked lot=0x" + lot.LotId.ToString("X16") + " objects=" + st.Count + " random=" + st.Rand + " classes " + CloudedCore.ClassList(st.Classes));
                         if (lot.LotType != LotType.Residential) CbDiag("cloudedborn: marked-venue lot=0x" + lot.LotId.ToString("X16") + " sub=" + lot.CommercialLotSubType + " type=" + lot.GetMetaAutonomyType);   // §43.4
                     }
@@ -603,6 +603,9 @@ namespace Ts3Fixes
         // lots, kept for the session (the round trip after a reload reads them, docs/370 §35), cleared at the next mark
         static readonly Dictionary<ulong, List<string>> sCbMarkClasses = new Dictionary<ulong, List<string>>();
         static readonly Dictionary<ulong, List<string>> sCbMarkLv = new Dictionary<ulong, List<string>>();   // the same with "@L<level>" (§37)
+        // §99: the mark's Outside count (listed lot content in the global manager, not in the native count, §94); a pre-start page-in's
+        // layer load puts those objects in the lot vector, so the check compares Count + Outside at both ends (absent: plain count)
+        static readonly Dictionary<ulong, int> sCbMarkOut = new Dictionary<ulong, int>();
 
         static List<string> CbClasses(Lot lot)
         {
@@ -907,7 +910,11 @@ namespace Ts3Fixes
         // never on a household lot. Returns how many went.
         static int CbWbdLateKill(Lot lot, CbCheck k)
         {
-            if (lot.Household != null) return 0;
+            // §99: an NPC home's leftover data object goes too (EA's StartupComplete destroys every one in the world, homes included;
+            // bp c1205d2: 5 NPC homes wbd-pending left=1 objects +1). The active household's lot, or any household lot while the
+            // active household is unknown outside Play Flow, stays untouched.
+            Household ah = Household.ActiveHousehold;
+            if (lot.Household != null && (lot.Household == ah || (ah == null && !GameStates.IsPlayFlowState))) return 0;
             List<Sims3.Gameplay.WorldBuilderUtil.WorldBuilderData.WorldBuilderDataObject> w = new List<Sims3.Gameplay.WorldBuilderUtil.WorldBuilderData.WorldBuilderDataObject>();
             foreach (Sims3.Gameplay.WorldBuilderUtil.WorldBuilderData.WorldBuilderDataObject o in lot.GetObjects<Sims3.Gameplay.WorldBuilderUtil.WorldBuilderData.WorldBuilderDataObject>())
                 if (o != null && !o.HasBeenDestroyed) w.Add(o);
@@ -1085,7 +1092,8 @@ namespace Ts3Fixes
             // §82: a re-cloud row of this session's save, reloaded: its row holds the native-vector count and RecloudCore census, not
             // the born formula (c1205c4 0x6C11001AFEEEF710 152/153 "diff none"): judged by its classes at the save
             bool rcRow = sRcSaved.ContainsKey(id);
-            bool ok = k.ReplayFail == 0 && (refill || (rcRow ? RcReloadSame(id) && twins == 0 : count == (int)k.N && census == k.C && worth == k.W && twins == 0));
+            int markOut; if (!sCbMarkOut.TryGetValue(id, out markOut)) markOut = -1;
+            bool ok = k.ReplayFail == 0 && (refill || (rcRow ? RcReloadSame(id) && twins == 0 : CloudedCore.PageInCountSame(count, st.Outside, (int)k.N, markOut) && census == k.C && worth == k.W && twins == 0));
             if (sCbReloaded && sCbSaveBorn.Contains(id)) sCbReloadIn[id] = k.Rc == 0 || k.Rc == -21 ? ok : false;
             sCbPageIn[id] = k.Rc == 0 || k.Rc == -21 ? ok : false;   // §82.1: the no-reload round trip judges this check
             int rc = k.Rc == -21 && ok && !refill ? 0 : k.Rc;
@@ -1100,7 +1108,7 @@ namespace Ts3Fixes
                 string diff = sCbMarkClasses.TryGetValue(id, out mark) ? CloudedCore.ClassDiff(mark, st.Classes) : "mark classes not in this session";
                 string lvd = sCbMarkLv.TryGetValue(id, out markLv) ? CloudedCore.LevelDiff(markLv, st.Lv) : "mark classes not in this session";
                 if (markLv != null) CbSumDiff(markLv, st.Lv);
-                CbDiag("cloudedborn: differs lot=0x" + id.ToString("X16") + " rc=" + rc + (rcRow ? " rcrow" : "") + " objects=" + count + "/" + k.N + " census " + census.ToString("x8") + "/" + k.C.ToString("x8")
+                CbDiag("cloudedborn: differs lot=0x" + id.ToString("X16") + " rc=" + rc + (rcRow ? " rcrow" : "") + " objects=" + count + "/" + k.N + " outside=" + st.Outside + "/" + markOut + " census " + census.ToString("x8") + "/" + k.C.ToString("x8")
                     + " worth " + worth + "/" + k.W + (k.ReplayFail > 0 ? " replay-fail=" + k.ReplayFail : "") + " random=" + st.Rand + " diff " + (diff.Length > 0 ? diff : "none") + " leveldiff " + (lvd.Length > 0 ? lvd : "none") + " classes " + CloudedCore.ClassList(st.Classes));
                 CbOowDiag(lot, id);
                 if (mark != null)

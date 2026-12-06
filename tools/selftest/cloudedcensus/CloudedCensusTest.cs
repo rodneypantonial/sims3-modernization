@@ -604,6 +604,14 @@ static class CloudedCensusTest
         Check(CloudedCore.CheckAfterReplay(6, 0), "no data object left: check");
         Check(!CloudedCore.CheckAfterReplay(2 * CloudedCore.kCheckMaxPasses, 1), "§41.6: 2x the cap with a data object left: still waiting (gapbc BP differs)");
         Check(CloudedCore.CheckAfterReplay(CloudedCore.kWbdMaxPasses, 1), "ceiling: checked anyway (caller logs wbd-pending)");
+        // docs/370 §99: page-in count vs mark = Count+Outside at both ends (bp c1205d2: 168 listed vs 167 native, outside 1 vs 0)
+        Check(CloudedCore.PageInCountSame(167, 1, 167, 1), "pagein count: outside on both ends, equal");
+        Check(CloudedCore.PageInCountSame(168, 0, 167, 1), "pagein count: pre-start, the outside object now in the lot vector (168 = 167 + 1), same lot");
+        Check(CloudedCore.PageInCountSame(167, 0, 167, 0), "pagein count: no outside, equal");
+        Check(CloudedCore.PageInCountSame(167, 0, 167, -1), "pagein count: mark without outside info = plain count, equal");
+        Check(!CloudedCore.PageInCountSame(168, 0, 167, -1), "pagein count: mark without outside info, a real +1 still differs");
+        Check(!CloudedCore.PageInCountSame(169, 0, 167, 1), "pagein count: a real extra object beyond the outside one still differs");
+        Check(!CloudedCore.PageInCountSame(166, 0, 167, 0), "pagein count: a missing object still differs");
         // docs/370 §53 S3: a save never captures a page-in mid-check
         Check(CloudedCore.SaveDrainMore(false, 1, 0), "S3: a check pending at a normal save: wait a frame");
         Check(!CloudedCore.SaveDrainMore(false, 0, 0), "S3: nothing pending: save at once");

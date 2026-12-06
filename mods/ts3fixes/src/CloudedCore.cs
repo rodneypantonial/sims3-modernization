@@ -1256,6 +1256,14 @@ namespace Ts3Fixes
             return ClassCensus(keep);
         }
 
+        // docs/370 §99: the page-in check's count against the mark. Listed lot content in the global manager (Outside, §94) is not
+        // in the native count; a pre-start page-in's layer load puts it in the lot vector (bp c1205d2: 11 lots objects +1, census
+        // equal). Count + Outside at both ends, as the round trip does; markOut < 0 (mark not from this session): plain count.
+        public static bool PageInCountSame(int count, int outside, int markN, int markOut)
+        {
+            return markOut < 0 ? count == markN : count + outside == markN + markOut;
+        }
+
         public static bool RoundTripSame(int countA, int heldA, uint censusA, List<string> invA, int countB, int heldB, uint censusB, List<string> invB)
         {
             if (countA - heldA != countB - heldB || censusA != censusB || invA == null || invB == null || invA.Count != invB.Count) return false;
