@@ -179163,6 +179163,18 @@
         "note": "gate: born lots exist at the save, else the manifest steps are hollow"
       },
       {
+        "soft": true,
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "roundtrip"
+          ]
+        },
+        "mustMatch": "cloudedborn: roundtrip listed [1-9][0-9]* equal [1-9][0-9]* differs 0 pending [0-9]+ .*pagein [1-9]",
+        "note": "page-in compare before the save (save-complete leaves none after the reload): every paged-in lot equals its mark, differs 0"
+      },
+      {
         "cmd": "save_game",
         "args": {
           "name": "CloudedP2-sv"
@@ -179272,7 +179284,7 @@
           ]
         },
         "note": "save round trip gate: every skip-listed lot holds its vanilla first-visit content again (object count + class census), none pending",
-        "mustMatch": "cloudedborn: roundtrip listed 0 equal 0 differs 0 pending 0"
+        "mustMatch": "cloudedborn: roundtrip listed 0 equal 0 differs 0 pending 0 ruled 0 via save 0 pagein 0 row 0"
       }
     ],
     "regexCases": {
@@ -179374,9 +179386,18 @@
           "cloudedborn: status left 10 marks 1"
         ]
       },
-      "cloudedborn: roundtrip listed 0 equal 0 differs 0 pending 0": {
+      "cloudedborn: roundtrip listed [1-9][0-9]* equal [1-9][0-9]* differs 0 pending [0-9]+ .*pagein [1-9]": {
         "match": [
-          "cloudedborn: roundtrip listed 0 equal 0 differs 0 pending 0"
+          "cloudedborn: roundtrip listed 43 equal 43 differs 0 pending 0 ruled 0 via save 0 pagein 43 row 0"
+        ],
+        "noMatch": [
+          "cloudedborn: roundtrip listed 43 equal 42 differs 1 pending 0 ruled 0 via save 0 pagein 43 row 0",
+          "cloudedborn: roundtrip listed 0 equal 0 differs 0 pending 0 ruled 0 via save 0 pagein 0 row 0"
+        ]
+      },
+      "cloudedborn: roundtrip listed 0 equal 0 differs 0 pending 0 ruled 0 via save 0 pagein 0 row 0": {
+        "match": [
+          "cloudedborn: roundtrip listed 0 equal 0 differs 0 pending 0 ruled 0 via save 0 pagein 0 row 0"
         ],
         "noMatch": [
           "cloudedborn: roundtrip listed 46 equal 45 differs 1 pending 0",
@@ -180473,6 +180494,18 @@
         "note": "gate: born lots exist at the save, else the manifest steps are hollow"
       },
       {
+        "soft": true,
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "roundtrip"
+          ]
+        },
+        "mustMatch": "cloudedborn: roundtrip listed [1-9][0-9]* equal [1-9][0-9]* differs 0 pending [0-9]+ .*pagein [1-9]",
+        "note": "page-in compare before the save (save-complete leaves none after the reload): every paged-in lot equals its mark, differs 0"
+      },
+      {
         "cmd": "save_game",
         "args": {
           "name": "CloudedP2-bp"
@@ -180582,7 +180615,7 @@
           ]
         },
         "note": "save round trip gate: every skip-listed lot holds its vanilla first-visit content again (object count + class census), none pending",
-        "mustMatch": "cloudedborn: roundtrip listed 0 equal 0 differs 0 pending 0"
+        "mustMatch": "cloudedborn: roundtrip listed 0 equal 0 differs 0 pending 0 ruled 0 via save 0 pagein 0 row 0"
       }
     ],
     "regexCases": {
@@ -180684,9 +180717,18 @@
           "cloudedborn: status left 10 marks 1"
         ]
       },
-      "cloudedborn: roundtrip listed 0 equal 0 differs 0 pending 0": {
+      "cloudedborn: roundtrip listed [1-9][0-9]* equal [1-9][0-9]* differs 0 pending [0-9]+ .*pagein [1-9]": {
         "match": [
-          "cloudedborn: roundtrip listed 0 equal 0 differs 0 pending 0"
+          "cloudedborn: roundtrip listed 43 equal 43 differs 0 pending 0 ruled 0 via save 0 pagein 43 row 0"
+        ],
+        "noMatch": [
+          "cloudedborn: roundtrip listed 43 equal 42 differs 1 pending 0 ruled 0 via save 0 pagein 43 row 0",
+          "cloudedborn: roundtrip listed 0 equal 0 differs 0 pending 0 ruled 0 via save 0 pagein 0 row 0"
+        ]
+      },
+      "cloudedborn: roundtrip listed 0 equal 0 differs 0 pending 0 ruled 0 via save 0 pagein 0 row 0": {
+        "match": [
+          "cloudedborn: roundtrip listed 0 equal 0 differs 0 pending 0 ruled 0 via save 0 pagein 0 row 0"
         ],
         "noMatch": [
           "cloudedborn: roundtrip listed 46 equal 45 differs 1 pending 0",
@@ -182013,6 +182055,18 @@
         "note": "gate: born lots exist at the save, else the manifest steps are hollow"
       },
       {
+        "soft": true,
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "roundtrip"
+          ]
+        },
+        "mustMatch": "cloudedborn: roundtrip listed [1-9][0-9]* equal [1-9][0-9]* differs 0 pending [0-9]+ .*pagein [1-9]",
+        "note": "page-in compare before the save (save-complete leaves none after the reload): every paged-in lot equals its mark, differs 0"
+      },
+      {
         "cmd": "save_game",
         "args": {
           "name": "CloudedP2-ip"
@@ -182122,7 +182176,7 @@
           ]
         },
         "note": "save round trip gate: every skip-listed lot holds its vanilla first-visit content again (object count + class census), none pending",
-        "mustMatch": "cloudedborn: roundtrip listed 0 equal 0 differs 0 pending 0"
+        "mustMatch": "cloudedborn: roundtrip listed 0 equal 0 differs 0 pending 0 ruled 0 via save 0 pagein 0 row 0"
       }
     ],
     "regexCases": {
@@ -182224,9 +182278,18 @@
           "cloudedborn: status left 10 marks 1"
         ]
       },
-      "cloudedborn: roundtrip listed 0 equal 0 differs 0 pending 0": {
+      "cloudedborn: roundtrip listed [1-9][0-9]* equal [1-9][0-9]* differs 0 pending [0-9]+ .*pagein [1-9]": {
         "match": [
-          "cloudedborn: roundtrip listed 0 equal 0 differs 0 pending 0"
+          "cloudedborn: roundtrip listed 43 equal 43 differs 0 pending 0 ruled 0 via save 0 pagein 43 row 0"
+        ],
+        "noMatch": [
+          "cloudedborn: roundtrip listed 43 equal 42 differs 1 pending 0 ruled 0 via save 0 pagein 43 row 0",
+          "cloudedborn: roundtrip listed 0 equal 0 differs 0 pending 0 ruled 0 via save 0 pagein 0 row 0"
+        ]
+      },
+      "cloudedborn: roundtrip listed 0 equal 0 differs 0 pending 0 ruled 0 via save 0 pagein 0 row 0": {
+        "match": [
+          "cloudedborn: roundtrip listed 0 equal 0 differs 0 pending 0 ruled 0 via save 0 pagein 0 row 0"
         ],
         "noMatch": [
           "cloudedborn: roundtrip listed 46 equal 45 differs 1 pending 0",
