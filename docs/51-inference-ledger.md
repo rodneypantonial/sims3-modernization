@@ -8489,3 +8489,10 @@ Update 2026-11-29 (Rodney): ErrorTrapSpread is slow by design (a small per-tick 
 | I-683-2 | 380 S24 | A University NPC party on a clouded NPC home puts the host and the keg / bonfire on a lot with no objects | `NpcParty.EnsureHostAtHome` and `OnHappening` place by the host's position [V]; lot state while clouded [I] | force an NPC kegger on a clouded NPC home | lot pages in before guests arrive | objects on terrain, kept spawns logged | inferred |
 | I-683-3 | 380 S6 | A dystopia meteor shower on a clouded lot destroys nothing there and leaves kept-spawn meteorite and fires | `SelectRandomLot(null)` picks any lot, blast uses `Queries.GetObjects` near the impact [V] | force `SpawnMeteorShowerOnRandomLot` onto a clouded lot | no impact on clouded lots (after the fix) | kept meteorite / fire on the page-in census | inferred |
 | I-683-4 | 380 S20 | A WA unique-object spawner on a clouded lot can make its object again after page-in | `CheckSpawnedObject` creates when the active household lacks the flag [V]; re-create path at page-in [I] | page a tomb lot with an Eye of Horus spawner out and in | one object | two objects | inferred |
+
+## 684. Spawner handling build (docs/380 §6, feature/spawner-handling-1206)
+
+| Id | Source | Claim | Evidence | Test | Pass | Fail | Status |
+|---|---|---|---|---|---|---|---|
+| I-684-1 | 380 S5 | Running a page-in lot's cause-effect spawner clear + repopulate after `CleanUpForMoving` (EA: before) gives the same lot | `CleanUpForMoving` clears moving leftovers, not spawner products [I] | queue spawner-handling-1206 job ol: `ce-catchup ... changed=1`, round trip differs 0 | census equal, no script error | spawner products missing or doubled | inferred |
+| I-684-2 | 380 S21 | No household consignment item is ever parented to an `ObjectPedestal` slot | consignment goes to the register's `mObjectsForSale` data; the pedestal's only `ParentToSlot` is `RequestNewProduct` [V] | grep every `ParentToSlot(` caller with a pedestal target | none outside `RequestNewProduct` | a player-placed pedestal item | inferred |

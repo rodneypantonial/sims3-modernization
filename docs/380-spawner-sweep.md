@@ -111,3 +111,20 @@ choices skip clouded lots is the "route around clouded lots" / de-sim stub quest
 - Native-side spawns (engine-made objects, e.g. world-file decor fixups) are out of scope; the census line of docs/370 §88
   covers them.
 - Community lore: none used ([C] count 0).
+
+## 6. Decisions and build (Rodney 2026-12-06, branch feature/spawner-handling-1206)
+
+Code: `mods/ts3fixes/src/CloudedSpawnerSweep.cs`. One sub-switch per spawner group, each default **off**, each inert without
+`cloudedborn` (separate switches so each row can be A/B'd and reverted alone). Counters 6013-6018 (registry `fixes-6013`).
+
+| Row | Switch | Handling as built |
+|---|---|---|
+| S5 | `kCloudedCeCatchUp` (+ `kCloudedWorldTypes`) | a ce-spawner row no longer pages in before a dirty arrival pass (`CwtCeKeepBorn` masks `kRowCeSpawner`); after the lot's page-in check, once per lot born at a dirty pass: every `ICauseEffectSpawner` on it gets EA's step (`ClearSpawnedObjects` + `PopulateSpawnerWithObjects` when Previous != Current at the pass, `DoUpdateSpawnAlarm` always) [verified: `CauseEffectService.cs:633-660`]. `CleanUpForMoving` + meteor dispose stay in `CwtReplay` (before the check). Line `cloudedborn: ce-catchup lot=... spawners=N changed=0|1`. |
+| S6 | `kCloudedMeteorSkip` | `SpawnMeteorShowerOnRandomLot` hooked: `SelectRandomLot` with a "not born" predicate (uniform over loaded lots, the same law as EA's re-pick); `SpawnMeteorShowerOnHouseholdSim` not touched. Line `cloudedborn: meteor draw loaded-only lot=...`. |
+| S9 | `kCloudedWildflowerSkip` | `OnGrowWildflowersOnLot`: a born head lot is popped (EA's tick consumed), recorded with the spring's list; after its page-in check one flower is placed with EA's placement only if that same list is live and the season is still Spring. Replaces the §43.6 G6 page-in for that pick when on. Lines `cloudedborn: wildflower skip lot=...`, `cloudedborn: wildflower placed lot=... ok=1`. |
+| S21 | `kCloudedShopStock` | objects slotted on an `ObjectPedestal` (only `RequestNewProduct` parents there [verified `ObjectPedestal.cs:455`]) are random content to the census (`CbRandomObj`, as plant fruit §16): out of count, census and worth at mark, check and round trip. Census only: nothing is destroyed, so a household consignment item can never be dropped. Register stock needs nothing: potion rotation is data (`mObjectsForSale`), bot / relic / nectar stock is created out of world at purchase into the buyer's inventory [verified]. |
+| S24 | `kCloudedNpcParty` | `NpcBonfireParty.OnHappening`, `NpcJuiceKeggerParty.OnHappening` and `NpcParty+DisplayInvitation.EnsureHostAtHome` (bonfire / kegger only) page the host's born home in first; EA then places the host and the keg / bonfire. Line `cloudedborn: npc party home lot=... paged=1`. |
+
+Test-only helper `Ts3Fixes.Fixes.CloudedSpawnerCheck(op)` (ops `meteor`, `wildflower`, `pagein-due`, `party`, `ce-dirty`).
+Open: the S5 spawner step runs after `CleanUpForMoving` (EA runs it before) [inferred harmless, docs/51]; S9 due picks are
+memory only (no mod data in saves): a save + reload between skip and page-in loses that flower (random-equal).
