@@ -156,9 +156,29 @@ static void TestTreeDropDiag() {
     assert(g_tdtLo == 0x2A34AA10 && g_tdtHi == 0x28590037 && k.watchedEvents == k2.watchedEvents + 3);
     TdtCallDestroy(0x1234, 9, 0);  // not watched: passes through, not counted
     assert(g_tdtLo == 9 && g_tdtHi == 0 && k.watchedEvents == k2.watchedEvents + 3);
+    // 6c. version 3 (docs/370 §117): a merge records (lot, removed, kept) for the icall and logs; the bind skip logs a watched id
+    TdFmtMerge(line, sizeof line, 1, 0xF59000345CBEA780ull, 0x2859003729D21E70ull, 0x2859003729D21E80ull, entry, 1.5f, 2.0f, 3.25f, 4.0f);
+    assert(strstr(line, "treedrop: merge #1 lot=0xF59000345CBEA780 kept=0x2859003729D21E70 removed=0x2859003729D21E80 key=") == line &&
+           strstr(line, " kept-pos=1.50,2.00 removed-pos=3.25,4.00"));
+    const LONG mn0 = g_tdMergeN;
+    float pos[4] = {10.0f, 0.0f, 20.0f, 0.0f};
+    DWORD tdata[3] = {0, 1, (DWORD)(uintptr_t)pos}, keptObj[4] = {0, 0, 0x29D21E70, 0x28590037}, remObj[4] = {0, 0, 0x29D21E80, 0x28590037};
+    DWORD keptComp[8] = {0, (DWORD)(uintptr_t)keptObj, (DWORD)(uintptr_t)tdata, 0, 1, 2, 3, 4};
+    DWORD remComp[8] = {0, (DWORD)(uintptr_t)remObj, (DWORD)(uintptr_t)tdata, 0, 1, 2, 3, 4};
+    DWORD lotB[20] = {};
+    lotB[0x48 / 4] = 0x5CBEA780, lotB[0x4C / 4] = 0xF5900034;
+    TdOnMerge((DWORD)(uintptr_t)lotB, (DWORD)(uintptr_t)keptComp, (DWORD)(uintptr_t)remComp);
+    assert(g_tdMergeN == mn0 + 1 && TdIcMerge(-1, 0) == (DWORD)(mn0 + 1) && TdIcMerge(mn0, 0) == 0x29D21E80 && TdIcMerge(mn0, 1) == 0x28590037 &&
+           TdIcMerge(mn0, 2) == 0x29D21E70 && TdIcMerge(mn0, 5) == 0xF5900034 && TdIcMerge(mn0, 6) == 0 && TdIcMerge(mn0 + 1, 0) == 0 && k.merges == k0.merges + 1);
+    DWORD q[8] = {0x2A34AA10, 0x28590037, 77, (DWORD)-1, 5, 0, 1, 2}, drain[8] = {};
+    drain[0x18 / 4] = (DWORD)(uintptr_t)q, drain[0x1C / 4] = (DWORD)(uintptr_t)(q + 8);
+    TdOnBindSkip((DWORD)(uintptr_t)drain);
+    assert(k.bindSkips == k0.bindSkips + 1);
+    g_tdMergeN = mn0;
     g_tdDestroyEa = ea0, g_tdFind = f0, k = k0, g_tdLines = lines0, g_tdMaxLines = max0;
     // 7. the sites are EA 1.67's (PatchCalls checks the E8 targets again at load)
-    assert(TD_WRITE_SITE == 0x00C6F9B4 && TD_WRITE_FN == 0x00939220 && TD_PH_SITE == 0x00C7122A && TD_DESTROY_FN == 0x00939420 && k.version == 2);
+    assert(TD_MERGE_SITE == 0x0095EFB6 && TD_SKIP_SITE == 0x0094EFEE && TD_SKIP_TO == 0x0094F10C && sizeof kTdMergeBytes == 8);
+    assert(TD_WRITE_SITE == 0x00C6F9B4 && TD_WRITE_FN == 0x00939220 && TD_PH_SITE == 0x00C7122A && TD_DESTROY_FN == 0x00939420 && k.version == 3);
     assert(TD_BIND_SITE == 0x0094F08B && TD_BIND_BACK == TD_BIND_SITE + 7 && TD_BIND_FAIL == 0x0094F0CB && sizeof kTdDestroySites / 4 == 17);
 }
 #else

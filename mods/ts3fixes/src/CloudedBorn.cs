@@ -52,6 +52,7 @@ namespace Ts3Fixes
         [MethodImpl(MethodImplOptions.InternalCall)] public static extern int AdvKeyChar(int i, int j);   // skip-list row (0 count, 1 census, 2 worth, 3 flags, 5 ext, docs/370 §55); ~0 = none
         [MethodImpl(MethodImplOptions.InternalCall)] public static extern int ScriptPairs();   // docs/370 §64.5: (id, stream index) pairs of the last page-in; -1 off, -2 refill, -3 page file
         [MethodImpl(MethodImplOptions.InternalCall)] public static extern uint ScriptPair(int i, int what);   // 0 id lo, 1 id hi, 2 stream index
+        [MethodImpl(MethodImplOptions.InternalCall)] public static extern uint TreeMerge(int i, int what);   // docs/370 §117 (ic version 3): i < 0 count; 0/1 removed, 2/3 kept, 4/5 lot (lo/hi)
     }
 
     // docs/370 §113: the only callers of CloudedNative besides Fixes.CbLive. ts3native registers the icalls only when [Clouded]
@@ -85,6 +86,7 @@ namespace Ts3Fixes
         public static int Reserve(int op, uint lo, uint hi) { return Fixes.CbLive() ? CloudedNative.Reserve(op, lo, hi) : -1; }
         public static int Rng(int op) { return Fixes.CbLive() ? CloudedNative.Rng(op) : 0; }
         public static uint RhRec(int i, int what) { return Fixes.CbLive() ? CloudedNative.RhRec(i, what) : 0; }
+        public static uint TreeMerge(int i, int what) { return Fixes.CbLive() && CloudedNative.Version() >= 3 ? CloudedNative.TreeMerge(i, what) : 0; }   // older ts3native: no icall, no records
         public static int MarkKey(string key, uint lo, uint hi, uint objLo, uint objHi) { return Fixes.CbLive() ? CloudedNative.MarkKey(key, lo, hi, objLo, objHi) : -1; }
         public static int AdvKeyCount() { return Fixes.CbLive() ? CloudedNative.AdvKeyCount() : 0; }
         public static ulong AdvKeyId(int i, int what) { return Fixes.CbLive() ? CloudedNative.AdvKeyId(i, what) : 0; }
@@ -1709,9 +1711,13 @@ namespace Ts3Fixes
                     int ma, mb;
                     uint ca = CloudedCore.CensusWithout(a.Rt, a.RtIds, b.SimIds, out ma), cb = CloudedCore.CensusWithout(b.Rt, b.RtIds, a.SimIds, out mb);
                     // §94: an object listed from the global manager at one end counts there too (same object set at both ends)
-                    if (CloudedCore.RoundTripSame(a.Count + a.Outside, a.Held, ca, a.Inv, b.Count + b.Outside, b.Held, cb, b.Inv))
+                    // §117: a tree EA's save-time merge destroyed, its kept twin alive after the reload (ts3native records, TreeDropDiag)
+                    List<ulong> twins = new List<ulong>(), merged = CbTreeMerged(lot.LotId, a, b, twins);
+                    if (merged.Count > 0) { List<ulong> gone = new List<ulong>(b.SimIds); gone.AddRange(merged); int mt; ca = CloudedCore.CensusWithout(a.Rt, a.RtIds, gone, out mt); }
+                    if (CloudedCore.RoundTripSame(a.Count - merged.Count + a.Outside, a.Held, ca, a.Inv, b.Count + b.Outside, b.Held, cb, b.Inv))
                     {
                         equal++;
+                        for (int t = 0; t < merged.Count; t++) CbDiag(CloudedCore.TreeLeftOutLine(lot.LotId, merged[t], twins[t]));
                         if (ma + mb > 0) CbDiag("cloudedborn: roundtrip simheld lot=0x" + lot.LotId.ToString("X16") + " placed at the save " + ma + " at the reload " + mb);
                         continue;
                     }
@@ -1771,6 +1777,21 @@ namespace Ts3Fixes
             int[] cc = PatchCounters();
             DiagLine("cloudedborn: counters marks " + cc[6003] + " ok " + cc[6004] + " failed " + cc[6005] + " forced " + cc[6007] + " unknown " + cc[6009] + " differs " + cc[6010] + " sitpending " + cc[6011]);
             return r;
+        }
+
+        // docs/370 §117: the save-time tree merge records ts3native keeps (TreeDropDiag=1; none on an older build or with the diag off,
+        // so nothing is left out and a lost tree stays a diff)
+        static List<ulong> CbTreeMerged(ulong lot, CbLotState a, CbLotState b, List<ulong> twins)
+        {
+            int n = (int)CloudedIc.TreeMerge(-1, 0);
+            List<ulong> rl = new List<ulong>(), rr = new List<ulong>(), rk = new List<ulong>();
+            for (int i = 0; i < n; i++)
+            {
+                rr.Add(((ulong)CloudedIc.TreeMerge(i, 1) << 32) | CloudedIc.TreeMerge(i, 0));
+                rk.Add(((ulong)CloudedIc.TreeMerge(i, 3) << 32) | CloudedIc.TreeMerge(i, 2));
+                rl.Add(((ulong)CloudedIc.TreeMerge(i, 5) << 32) | CloudedIc.TreeMerge(i, 4));
+            }
+            return CloudedCore.TreeMergeLeftOut(lot, a.Ids, b.Ids, rl, rr, rk, twins);
         }
 
         // round trip evidence (CloudedCore.RuleRoundTrip): EA spawner spirits on the lot now (InsectSpawner / RockGemMetalSpawner /

@@ -1228,6 +1228,23 @@ namespace Ts3Fixes
             return n;
         }
         public static string LeftOutLine(ulong lot, string via, int fx, int spawn) { return "cloudedborn: left-out lot=0x" + lot.ToString("X16") + " via=" + via + " fx=" + fx + " spawn=" + spawn; }
+        public static string TreeLeftOutLine(ulong lot, ulong id, ulong twin) { return "cloudedborn: left-out lot=0x" + lot.ToString("X16") + " via=treededupe id=0x" + id.ToString("X16") + " twin=0x" + twin.ToString("X16"); }
+
+        // docs/370 §117: EA's save-time SpeedTree merge (0x95EC10, lot imposter build) destroys members 1..n of a same-model tree
+        // group on a lot; ts3native records each (lot, removed, kept) by id (TreeDropDiag). A saved id missing after the reload is
+        // left out only when a record of this lot names it as removed and its kept twin is alive after the reload; anything else
+        // (no record, twin gone, id still alive) stays a diff. Returns the left-out ids; twins gets each one's kept twin.
+        public static List<ulong> TreeMergeLeftOut(ulong lot, List<ulong> saved, List<ulong> reload, List<ulong> recLot, List<ulong> recRemoved, List<ulong> recKept, List<ulong> twins)
+        {
+            List<ulong> r = new List<ulong>();
+            for (int i = 0; i < recRemoved.Count && i < recLot.Count && i < recKept.Count; i++)
+            {
+                ulong x = recRemoved[i];
+                if (recLot[i] != lot || r.Contains(x) || !saved.Contains(x) || reload.Contains(x) || !reload.Contains(recKept[i])) continue;
+                r.Add(x); twins.Add(recKept[i]);
+            }
+            return r;
+        }
 
         // docs/370 §37 (collect-all runs): the class diff with each object's level, as the class entry "<FullName>@L<level>":
         // tokens "+Class@L1 x2" (now holds more than the mark) and "-Class@L0" (now holds fewer), sorted, "" when equal

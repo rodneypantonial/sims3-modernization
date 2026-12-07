@@ -653,3 +653,8 @@ Version 2 (docs/370 §116, same switch): a 7-byte inline jmp at `0x0094F08B` ins
 `0x00D4C7E1`, `0x00D6810C`, `0x00D683B7`, `0x00D686A0`, `0x00D70BAE`, `0x00D7BC70`, `0x00ECBE99`; the thunk logs a watched id
 and jumps to `0x00939420`, so the entry detours stay. The stack scan treats `0x00F90000` as the end of TS3W code. No other module
 of ours, no Apex row (apex-hooks.csv) and no S3SS source names these addresses.
+Version 3 (docs/370 §117, same switch): 8 bytes at `0x0095EFB6` inside the SpeedTree merge `0x0095EC10` (`mov eax,[eax+0x3C];
+push 1; push edx; call eax`, bytes checked) become `push 1; push edx; call TdMergeThunk`, which logs and records the merged tree
+and jumps to `[eax+0x3C]` with the same stack; and the rel32 of `jne 0x0094F10C` at `0x0094EFEE` (drain `0x0094EF80`, target
+checked) points at a thunk that logs and jumps to `0x0094F10C`. No other module of ours, no Apex row and no S3SS source names
+`0x0095EC10`, `0x0095EFB6`, `0x0094EFEE` or `0x0094F10C`.

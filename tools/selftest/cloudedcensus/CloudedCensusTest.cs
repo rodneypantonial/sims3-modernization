@@ -795,6 +795,18 @@ static class CloudedCensusTest
             Check(CloudedCore.SpawnOut(r2Ids, r2Cls, r2Lv, r2Sp) == 2 && r2Ids.Count == 2 && r2Ids[0] == 5 && r2Ids[1] == 7 && r2Cls[1] == "d" && r2Lv[1] == "d@L0", "R2: spawn-set r2Ids leave the parallel lists");
             Check(CloudedCore.SpawnOut(r2Ids, r2Cls, r2Lv, null) == 0 && r2Ids.Count == 2, "R2: no r2Sets: nothing leaves");
             Check(CloudedCore.LeftOutLine(0x5DE50057603B9C90UL, "pagein", 3, 1) == "cloudedborn: left-out lot=0x5DE50057603B9C90 via=pagein fx=3 spawn=1", "left-out line shape");
+            {   // docs/370 §117: a tree EA's save-time merge destroyed is left out only with its record and its kept twin alive
+                const ulong tL = 0xF59000345CBEA780UL, tL2 = 0xF5900033449658C0UL, tR = 0x2859003729D21E80UL, tK = 0x2859003729D21E70UL, tX = 0x99UL;
+                List<ulong> saved = new List<ulong> { tR, tK, tX }, reload = new List<ulong> { tK, tX }, tw = new List<ulong>();
+                List<ulong> lo = CloudedCore.TreeMergeLeftOut(tL, saved, reload, new List<ulong> { tL }, new List<ulong> { tR }, new List<ulong> { tK }, tw);
+                Check(lo.Count == 1 && lo[0] == tR && tw.Count == 1 && tw[0] == tK, "treededupe: removed id with its kept twin alive is left out");
+                Check(CloudedCore.TreeMergeLeftOut(tL, saved, new List<ulong> { tX }, new List<ulong> { tL }, new List<ulong> { tR }, new List<ulong> { tK }, new List<ulong>()).Count == 0, "treededupe: kept twin missing after the reload stays a diff");
+                Check(CloudedCore.TreeMergeLeftOut(tL, saved, reload, new List<ulong>(), new List<ulong>(), new List<ulong>(), new List<ulong>()).Count == 0, "treededupe: no record (diag off) stays a diff");
+                Check(CloudedCore.TreeMergeLeftOut(tL, saved, reload, new List<ulong> { tL2 }, new List<ulong> { tR }, new List<ulong> { tK }, new List<ulong>()).Count == 0, "treededupe: a record of another lot does not count");
+                Check(CloudedCore.TreeMergeLeftOut(tL, saved, reload, new List<ulong> { tL }, new List<ulong> { tX }, new List<ulong> { tK }, new List<ulong>()).Count == 0, "treededupe: a record of an id still alive leaves nothing out");
+                Check(CloudedCore.TreeMergeLeftOut(tL, saved, reload, new List<ulong> { tL, tL }, new List<ulong> { tR, tR }, new List<ulong> { tK, tK }, new List<ulong>()).Count == 1, "treededupe: a repeated record counts once");
+                Check(CloudedCore.TreeLeftOutLine(tL, tR, tK) == "cloudedborn: left-out lot=0xF59000345CBEA780 via=treededupe id=0x2859003729D21E80 twin=0x2859003729D21E70", "treededupe left-out line shape");
+            }
             // numeric position text: tenths, negative, locale free
             CloudedCore.ObjRec pr = new CloudedCore.ObjRec(); pr.HasPos = true; pr.PX = -5; pr.PY = 0; pr.PZ = 125;
             Check(pr.PosText() == "-0.5,0,12.5", "position text from tenths");

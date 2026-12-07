@@ -5506,3 +5506,48 @@ Diag (`[Clouded] TreeDropDiag=1` version 2, treedrop.cpp, same switch, Steam 1.6
 Reading: `result=fail` for a tree id = the bind path; the next `destroy` line for that id names who removes it natively (site and
 callers). `result=ok` and no destroy line, with `object=none` at world start = a path outside both (next: a script-side diag in
 the replacement ScriptCore's load).
+
+## 117. Bridgeport trees: EA's save-time SpeedTree merge, the exact census rule (2026-12-07, built, not run; ledger §695)
+
+Input: the treewho run (queue `clouded-bp-treewho-1207`, arm A, clouding off): `treedrop: destroy` of both trees at the save
+from `0xC701FB`, callers `0xACE097, 0x95EFBE` (lines 3885, 3888), each just before that lot's `save ... written=` line; 0 bind
+lines on either load.
+
+- **What removes them [verified, Capstone + Ghidra]:** the lot imposter builder `0xACB8A0` ("Error during construction of
+  imposter for lot %I64u") calls `0xC6DE80(lot, 1, 1, 0, 0)` at `0xACBA28`, which calls the SpeedTree merge `0x95EC10`. The
+  merge collects the lot's objects that have a tree component, groups them by the tree resource key (component `+0x10..+0x1F`),
+  then by the `+0x18` value of the object's `0x11ECF08` component (`0x7FFFFFFF` read as 0), then by grid cell over the world
+  bounds with a `1 x 1` grid (so one cell). In a group of more than one, member 0 is kept; members 1..n are merged into it
+  (`0x95C810` adds their instance transform to the kept tree's data) and destroyed through lot vcall `+0x3C` (`0xACE060`, event
+  `0xA`, `0xC70150`, `DestroyById 0x939420`). So a "twin" is any other tree of the same model on the lot, not an object at
+  the same position. It is a render batch made at the save that the save then loses: vanilla behaviour, arm C (no mods) loses
+  the same trees [inferred, strong].
+- **Why the record is still written and read back [inferred]:** the destroy runs during the save before the lot writer, yet
+  the writer counts 266/266 and the load slot reads the record back; the native object leaves the lot vector only after the
+  writer pass, and its script object is gone from the saved script state. At the reload the object comes back without a
+  script object and is dropped later by EA (no `GameObject.Destroy`).
+- **Save-load bind [verified]:** the drain `0x94EF80` skips its bind loop on a saved-game load: `jne 0x94F10C` at `0x94EFEE`
+  is taken when host vt `+0x3C` (`0xD7CF90`) returns host `+0xA20 != 0` (setter vt `+0x38` `0xD7CF80`). `[0x11E90F4]` is the
+  `ResetScriptState` option (`0xEC9A61`). That is why the v2 bind hook logged nothing. Where the save load binds instead is
+  not traced [open].
+- **Diag v3** (`[Clouded] TreeDropDiag=1`, same switch, default 0, Steam 1.67 only, logging only): site M at `0x95EFB6`
+  (8 bytes `mov eax,[eax+0x3C]; push 1; push edx; call eax` -> `push 1; push edx; call TdMergeThunk`, the thunk jumps to
+  `[eax+0x3C]` with the same stack) logs `treedrop: merge #n lot= kept= removed= key= kept-pos= removed-pos=` (watched lots
+  and ids always, others under `TreeDropMaxLines`) and records every (lot, removed, kept), max 256; site S at `0x94EFEE` (the
+  `jne` target) logs `treedrop: bind-skip #n queued=` and each watched id in the skipped queue. Counters `ts3native_treedrop`
+  version 3 (+merges, bindSkips); `sites=127` with all hooks.
+- **Census rule [exact]:** icall `CloudedNative.TreeMerge(i, what)` (CL_IC_VERSION 3; `CloudedIc.TreeMerge` returns 0 on an
+  older ts3native). In the round trip via the save, `CloudedCore.TreeMergeLeftOut` leaves a saved id out only when a record
+  of this lot names it as removed, it is not alive after the reload, and its kept twin is alive after the reload. The count
+  drops by that number and the census leaves those ids out; each logs `cloudedborn: left-out lot= via=treededupe id= twin=`.
+  No record (diag off, older build), a missing twin, or an id still alive stays a diff. Never a class or tree allowance.
+  Selftest: cloudedcensus (left out with twin alive; twin missing, no record, other lot, alive id all stay a diff; one per
+  repeated record; line shape) and the run.ts wiring check.
+- **Not at mark time:** excluding merge extras when marking would need EA's group order and the `0x11ECF08` value and would
+  guess whether an imposter gets built at the next save; the id records are exact and smaller.
+
+Builds: `ts3native.asi.bp-tree-dedupe-1207` (`0.36.313-treedrop1207e`), `ts3fixes.package.bp-tree-dedupe-1207` (the 47
+kClouded* of 1207c). Queue `tools/harness/queues/clouded-bp-treededupe-1207.json`: arm A (Born=0, diag on) requires both
+merge lines (removed `...1E80` kept `...1E70`, removed `...AA10` kept `...A9B0`) and forbids a kept twin as removed; arm B
+(clouding on, the bp round trip) requires `roundtrip listed N equal N differs 0 pending 0` and both `left-out via=treededupe`
+lines. No recordGif. Dry-run 0 fail. Not run.
