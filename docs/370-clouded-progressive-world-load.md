@@ -5747,6 +5747,23 @@ lines. No GIF. Dry-run 0 fail. Not run.
 - Rerun: `tools/harness/queues/clouded-pagein-cost-rerun1-1207.json` (pagein-cost-sv-1207 only, build recloud-fx-restore-1207).
   Proof wanted: `recloud fx-restore lot=0x7D6F001A00D62480 lost=15 restored=15 failed=0` and `census=equal` each cycle.
 
+### 121.1 The restore ran and skipped all 15 (2026-12-08, triage, diag only, set clouded-1207r2f, NOT RUN)
+r2c and r2d `p2gc-recloud-sv-1207` (sets clouded-1207r2c / r2d, both carry §121): cycle 1 still
+`recloud fx-restore lot=0x7D6F001A00D62480 lost=15 restored=0 failed=0` then `census=differs objects=711/726`, the same 15
+`objdiff kind=missing class=<no_script>` rows (2 x 20E219DC LoveTesterMachine, 1 x 341A7835 AppleBobbingContestTank, 12 on four
+FishingSpawner6/7) [verified, log]. Cycle 2 pages out 711 with `native-only=17`, so the 15 stay lost. Not slicing (pre-slice runs
+had the same 15), not the spawn gate (`spawngate cleared 0`), not outside destroy, not Sim-held: all 15 are owner-slotted effects.
+- What the log proves: `restored=0 failed=0` = no candidate reached `PersistPostLoad`; every one was skipped. Which skip is not
+  logged [unknown]: owner not found, no `VisualEffect` field / field null, handle `mDisposed`, "live and slotted" (an effect
+  slotted to the owner but not in the lot's native vector, so the census misses it), or `TakeLost` name mismatch (`EffectName`
+  null / FNV-1 not the line's instance, e.g. the fishing names from tuning).
+- Diag (kCloudedRecloud, only when a re-cloud page-in lost effect lines): one line per lost owner
+  `recloud fx-why lot= owner=0x.. class=.. fields=[<field>=fx|null|listN ..] fx=[<name>/<FNV-1>:<reason> ..]`, reason
+  `disposed`, `slotted-live h=.. onlot=0|1`, `not-lost h=..|dead`, `restored was=..`, `failed parent=.. was=..`, or
+  `owner=none|destroyed` / `not-scriptcore`; the sum line gains `left=[<owner>.<instance>xN ..]`. No behaviour change.
+- Next run: set clouded-1207r2f (ts3fixes main / -pc / -sliced rebuilt, asi / ini / agent stay r2e), queues
+  `*-clouded-1207r2f.json`. The fx-why lines for the 6 owners name the fix.
+
 ## 130. ProSports household jobs park; the stadium is in on every game day (2026-12-07, lane L1, `kCloudedRhHhProSports`, static, built, NOT RUN)
 Backlog row 5 (docs/handoff/clouded-backlog-1207.md), §74.7 / §79.1 follow-up. Switch `kCloudedRhHhProSports` (default off, needs
 `kCloudedRabbitHoleHousehold`). With it off `RhHhNoPark` still holds every ProSports job (old hold). Code `CloudedRhHhProSports.cs`,

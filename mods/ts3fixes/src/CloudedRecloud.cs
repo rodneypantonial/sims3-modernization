@@ -1383,7 +1383,8 @@ namespace Ts3Fixes
         static FieldInfo sRcFxDisposed;
         static void RcRestoreFx(ulong lotId, List<string> census)
         {
-            Dictionary<string, int> lost = RecloudCore.LostFx(census, RcCensus(lotId, null));
+            List<ulong> onLot = new List<ulong>();
+            Dictionary<string, int> lost = RecloudCore.LostFx(census, RcCensus(lotId, onLot));
             if (lost.Count == 0) return;
             if (sRcFxDisposed == null) sRcFxDisposed = typeof(ScriptCore.VisualEffect).GetField("mDisposed", BindingFlags.Instance | BindingFlags.NonPublic);
             int want = 0, done = 0, failed = 0;
@@ -1392,24 +1393,41 @@ namespace Ts3Fixes
             foreach (string s in lost.Keys) owners[ulong.Parse(s.Substring(2, 16), System.Globalization.NumberStyles.HexNumber)] = true;
             foreach (ulong o in owners.Keys)
             {
+                // §121 r2c/r2d: lost=15 restored=0 failed=0 = every candidate skipped; one fx-why line per owner names the skip
+                StringBuilder why = new StringBuilder("recloud fx-why lot=0x" + lotId.ToString("X16") + " owner=0x" + o.ToString("X16"));
                 GameObject g = RcObj(o);
-                if (g == null || g.HasBeenDestroyed) continue;
-                foreach (Sims3.SimIFace.VisualEffect v in RcFxOf(g))
+                if (g == null || g.HasBeenDestroyed) { DiagLine(why.Append(g == null ? " owner=none" : " owner=destroyed").ToString()); continue; }
+                why.Append(" class=" + g.GetType().Name + " fields=[");
+                List<Sims3.SimIFace.VisualEffect> fx = RcFxOf(g, why);
+                why.Append("] fx=[");
+                foreach (Sims3.SimIFace.VisualEffect v in fx)
                 {
                     ScriptCore.VisualEffect e = v as ScriptCore.VisualEffect;
-                    if (e == null || (sRcFxDisposed != null && (bool)sRcFxDisposed.GetValue(e))) continue;
+                    if (e == null) { why.Append(v.GetType().Name + ":not-scriptcore "); continue; }
+                    string name = e.EffectName;
+                    why.Append((name ?? "<null>") + "/" + (name == null ? "-" : RecloudCore.Fnv1(name).ToString("X8")) + ":");
+                    if (sRcFxDisposed != null && (bool)sRcFxDisposed.GetValue(e)) { why.Append("disposed "); continue; }
                     ObjectGuid h = e.ObjectId;
-                    if (h.IsValid && Sims3.SimIFace.Objects.IsValid(h) && Slots.GetParentId(h).Value == o) continue;   // live and slotted: not lost
-                    if (!RecloudCore.TakeLost(lost, o, e.EffectName)) continue;
-                    if (h.IsValid && Sims3.SimIFace.Objects.IsValid(h)) RcFxDispose(h.Value);   // a stray unslotted copy goes first
+                    bool live = h.IsValid && Sims3.SimIFace.Objects.IsValid(h);
+                    ulong parent = live ? Slots.GetParentId(h).Value : 0;
+                    if (live && parent == o) { why.Append("slotted-live h=" + h.Value.ToString("X16") + " onlot=" + (onLot.Contains(h.Value) ? 1 : 0) + " "); continue; }   // live and slotted: not lost
+                    if (!RecloudCore.TakeLost(lost, o, name)) { why.Append("not-lost h=" + (live ? h.Value.ToString("X16") : "dead") + " "); continue; }
+                    if (live) RcFxDispose(h.Value);   // a stray unslotted copy goes first
                     ((IPersistPostLoad)e).PersistPostLoad();
-                    if (e.ObjectId.IsValid && Slots.GetParentId(e.ObjectId).Value == o) done++; else failed++;
+                    bool ok = e.ObjectId.IsValid && Slots.GetParentId(e.ObjectId).Value == o;
+                    if (ok) done++; else failed++;
+                    why.Append((ok ? "restored " : "failed parent=" + (e.ObjectId.IsValid ? Slots.GetParentId(e.ObjectId).Value.ToString("X16") : "none") + " ") + "was=" + (live ? "stray " + parent.ToString("X16") : "dead") + " ");
                 }
+                DiagLine(why.Append("]").ToString());
             }
-            DiagLine("recloud fx-restore lot=0x" + lotId.ToString("X16") + " lost=" + want + " restored=" + done + " failed=" + failed);
+            List<string> left = new List<string>();
+            foreach (KeyValuePair<string, int> kv in lost) if (kv.Value > 0) left.Add(kv.Key.Substring(2, 25) + "x" + kv.Value);
+            DiagLine("recloud fx-restore lot=0x" + lotId.ToString("X16") + " lost=" + want + " restored=" + done + " failed=" + failed + " left=[" + string.Join(",", left.ToArray()) + "]");
         }
-        // the VisualEffect values an object holds in its own instance fields (single, array or List), up the class chain
-        static List<Sims3.SimIFace.VisualEffect> RcFxOf(object g)
+        // the VisualEffect values an object holds in its own instance fields (single, array or List), up the class chain;
+        // why != null gets "field=fx|null|listN|<type>" per field (fx-why diag)
+        static List<Sims3.SimIFace.VisualEffect> RcFxOf(object g) { return RcFxOf(g, null); }
+        static List<Sims3.SimIFace.VisualEffect> RcFxOf(object g, StringBuilder why)
         {
             List<Sims3.SimIFace.VisualEffect> r = new List<Sims3.SimIFace.VisualEffect>();
             List<FieldInfo> fs;
@@ -1428,8 +1446,10 @@ namespace Ts3Fixes
             foreach (FieldInfo f in fs)
             {
                 object v = f.GetValue(g);
+                int before = r.Count;
                 if (v is Sims3.SimIFace.VisualEffect) r.Add((Sims3.SimIFace.VisualEffect)v);
                 else if (v is IEnumerable) foreach (object x in (IEnumerable)v) if (x is Sims3.SimIFace.VisualEffect) r.Add((Sims3.SimIFace.VisualEffect)x);
+                if (why != null) why.Append(f.Name + "=" + (v == null ? "null" : v is Sims3.SimIFace.VisualEffect ? "fx" : v is IEnumerable ? "list" + (r.Count - before) : v.GetType().Name) + " ");
             }
             return r;
         }
