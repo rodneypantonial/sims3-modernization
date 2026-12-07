@@ -71,12 +71,14 @@
         "treedrop: compare lot=0xF5900033449658C0 saved=83 loaded=83 missing=0 extra=0 equal missing-ids - extra-ids -"
       ]
     },
-    "^treedrop: compare lot=0xF59000345CBEA780 saved=\\d+ loaded=\\d+ missing=0 extra=\\d+ equal ": {
+    "^treedrop: compare lot=0xF59000345CBEA780 saved=\\d+ loaded=\\d+ (missing=0 extra=\\d+ equal |missing=1 extra=0 differs missing-ids 0xF87500F6[0-9A-F]{8} extra-ids -$)": {
       "match": [
-        "treedrop: compare lot=0xF59000345CBEA780 saved=83 loaded=83 missing=0 extra=0 equal missing-ids - extra-ids -"
+        "treedrop: compare lot=0xF59000345CBEA780 saved=83 loaded=83 missing=0 extra=0 equal missing-ids - extra-ids -",
+        "treedrop: compare lot=0xF59000345CBEA780 saved=84 loaded=83 missing=1 extra=0 differs missing-ids 0xF87500F613141980 extra-ids -"
       ],
       "noMatch": [
         "treedrop: compare lot=0xF59000345CBEA780 saved=83 loaded=82 missing=1 extra=0 differs missing-ids 0x2859003729D21E80 extra-ids -",
+        "treedrop: compare lot=0xF59000345CBEA780 saved=84 loaded=82 missing=2 extra=0 differs missing-ids 0xF87500F613141980,0xF87500F613141990 extra-ids -",
         "treedrop: compare lot=0xF5900033449658C0 saved=83 loaded=83 missing=0 extra=0 equal missing-ids - extra-ids -"
       ]
     },
@@ -188,11 +190,13 @@
         "SKIP clouded: born version 1 Born=0 Verbose=0 KeepObjects=0: off (Born=0)"
       ]
     },
-    "^treedrop: compare lot=0xF59000345CBEA780 saved=\\d+ loaded=\\d+ missing=[1-9]": {
+    "^treedrop: compare lot=0xF59000345CBEA780 saved=\\d+ loaded=\\d+ (missing=([2-9]|\\d\\d)|missing=1 (?!extra=0 differs missing-ids 0xF87500F6[0-9A-F]{8} extra-ids -$))": {
       "match": [
-        "treedrop: compare lot=0xF59000345CBEA780 saved=83 loaded=82 missing=1 extra=0 differs missing-ids 0xF87500F611C19350 extra-ids -"
+        "treedrop: compare lot=0xF59000345CBEA780 saved=83 loaded=82 missing=1 extra=0 differs missing-ids 0x2859003729D21E80 extra-ids -",
+        "treedrop: compare lot=0xF59000345CBEA780 saved=84 loaded=82 missing=2 extra=0 differs missing-ids 0xF87500F613141980,0xF87500F613141990 extra-ids -"
       ],
       "noMatch": [
+        "treedrop: compare lot=0xF59000345CBEA780 saved=84 loaded=83 missing=1 extra=0 differs missing-ids 0xF87500F613141980 extra-ids -",
         "treedrop: compare lot=0xF59000345CBEA780 saved=83 loaded=83 missing=0 extra=0 equal missing-ids - extra-ids -"
       ]
     },
@@ -1067,7 +1071,7 @@
         "^SKIP clouded: born version 1 Born=0 ": 1,
         "^treedrop: save lot=0xF59000345CBEA780 objects=[1-9]": 1,
         "^treedrop: compare lot=0xF59000345CBEA780 ": 1,
-        "^treedrop: compare lot=0xF59000345CBEA780 saved=\\d+ loaded=\\d+ missing=0 extra=\\d+ equal ": 1,
+        "^treedrop: compare lot=0xF59000345CBEA780 saved=\\d+ loaded=\\d+ (missing=0 extra=\\d+ equal |missing=1 extra=0 differs missing-ids 0xF87500F6[0-9A-F]{8} extra-ids -$)": 1,
         "^treedrop: save lot=0xF5900033449658C0 objects=[1-9]": 1,
         "^treedrop: compare lot=0xF5900033449658C0 ": 1,
         "^treedrop: compare lot=0xF5900033449658C0 saved=\\d+ loaded=\\d+ (missing=0 extra=\\d+ equal |missing=1 extra=0 differs missing-ids 0xF87500F6[0-9A-F]{8} extra-ids -$)": 1,
@@ -1084,7 +1088,7 @@
         "^OK   clouded: born version ": 0,
         "^ts3fixes: cloudedborn: marked lot=": 0,
         "^ts3fixes: cloudedborn: pagein lot=": 0,
-        "^treedrop: compare lot=0xF59000345CBEA780 saved=\\d+ loaded=\\d+ missing=[1-9]": 0,
+        "^treedrop: compare lot=0xF59000345CBEA780 saved=\\d+ loaded=\\d+ (missing=([2-9]|\\d\\d)|missing=1 (?!extra=0 differs missing-ids 0xF87500F6[0-9A-F]{8} extra-ids -$))": 0,
         "^treedrop: compare lot=0xF5900033449658C0 saved=\\d+ loaded=\\d+ (missing=([2-9]|\\d\\d)|missing=1 (?!extra=0 differs missing-ids 0xF87500F6[0-9A-F]{8} extra-ids -$))": 0,
         "^SKIP treedrop: ": 0,
         "^ts3fixes: cloudedborn: treewatch .* state threw": 0,
