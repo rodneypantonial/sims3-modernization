@@ -12000,6 +12000,56 @@
       "what": "clouded lot visuals: EA imposters, imposter veto (docs/382)",
       "at": "2026-12-06T14:43:12.213Z",
       "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "ledger-690",
+      "kind": "ledger",
+      "from": 690,
+      "to": 690,
+      "by": "agent",
+      "what": "bp-tree-drop-re-1207",
+      "at": "2026-12-06T21:09:52.871Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\docs\\bp-tree-drop-re-1207"
+    },
+    {
+      "id": "ledger-691",
+      "kind": "ledger",
+      "from": 691,
+      "to": 691,
+      "by": "bp-tree-drop-diag-1207",
+      "what": "bp tree drop diag (docs/370 s104)",
+      "at": "2026-12-06T21:29:27.527Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\bp-tree-drop-diag-1207"
+    },
+    {
+      "id": "fixes-6020",
+      "kind": "fixes",
+      "from": 6020,
+      "to": 6022,
+      "by": "clouded-spawn-gate-1207",
+      "what": "kCloudedSpawnGate: spawns cleared before mark, creates blocked on clouded lots, errors",
+      "at": "2026-12-06T22:19:45.414Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "ledger-692",
+      "kind": "ledger",
+      "from": 692,
+      "to": 692,
+      "by": "clouded-spawn-gate-1207",
+      "what": "docs/370 §106 clouded spawn gate",
+      "at": "2026-12-06T22:19:45.706Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "ledger-693",
+      "kind": "ledger",
+      "from": 693,
+      "to": 693,
+      "by": "bp-tree-native-ids-1207",
+      "what": "bp tree drop native ids roundtrip-native diag (docs/370 s110)",
+      "at": "2026-12-06T23:43:11.221Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\bp-tree-native-ids-1207"
     }
   ]
 }
