@@ -1,5 +1,5 @@
 {
-  "note": "docs/370 s106 + s106.8 kCloudedSpawnGate with class B one-shots, merged with bugfix/ol-leftovers-1207: spawner set members and spawner-placed objects (s105 class A minus class C) and the exact class B list (trash piles, pet vomit / litter, oil puddles, ash / rubble, leaf piles, snowmen, hay piles, weeds, meteors and their space rocks; never newspapers) cleared before every mark / re-cloud census and blocked while a lot is clouded. OL first: a spawngate cleared line with native-drop = sum (A + B) exact, any line where they differ fails; BP nocam second. Correctness only, no recordGif. Not run.",
+  "note": "docs/370 s106 + s106.8 kCloudedSpawnGate with class B one-shots, merged with bugfix/ol-leftovers-1207: spawner set members and spawner-placed objects (s105 class A minus class C) and the exact class B list (trash piles, pet vomit / litter, oil puddles, ash / rubble, leaf piles, snowmen, hay piles, weeds, meteors and their space rocks; never newspapers) cleared before every mark / re-cloud census and blocked while a lot is clouded. OL first: a spawngate cleared line with native-drop = sum (A + B) exact, any line where they differ fails; BP nocam second. Correctness only, no GIF. Not run.",
   "rewind": "auto",
   "stopQueueOnFail": false,
   "regexCases": {

@@ -1,6 +1,6 @@
 {
   "name": "clouded-bp-treewho-1207",
-  "note": "docs/370 §119: who drops the two Bridgeport world-builder trees (TreePlumbPurple 0x2859003729D21E80, TreeBamboo 0x285900372A34AA10) across save and reload. One arm, clouding off (Born=0 + ts3fixes 1207b), full TreeDropDiag v2 logging, no recordGif, no timing. Steps of clouded-bp-treewatch-rerun1-1207 arm A.",
+  "note": "docs/370 §119: who drops the two Bridgeport world-builder trees (TreePlumbPurple 0x2859003729D21E80, TreeBamboo 0x285900372A34AA10) across save and reload. One arm, clouding off (Born=0 + ts3fixes 1207b), full TreeDropDiag v2 logging, no GIF, no timing. Steps of clouded-bp-treewatch-rerun1-1207 arm A.",
   "rewind": "auto",
   "stopQueueOnFail": false,
   "agentPackage": "game-copy/ts3agent.package.bp-differs-named-1206",
@@ -222,7 +222,7 @@
   "jobs": [
     {
       "id": "bp-treewho-a-vanilla",
-      "note": "[clouded-bp-treewho-1207] docs/370 §119: arm A of clouded-bp-treewatch-rerun1-1207 (Born=0, clouding off on both sides, no recordGif) on TreeDropDiag v2: every script bind result at 0x94F08B (fails of any id, both watched trees always) and every DestroyById call of the two trees (18 call sites, call site + return addresses). Reading: bind result=fail for a tree id = the saved script object came back null and EA marks the object placeholder (0x94F0CB); a destroy line names who removes it natively; bind ok + no destroy + object=none at world-start = a third path.",
+      "note": "[clouded-bp-treewho-1207] docs/370 §119: arm A of clouded-bp-treewatch-rerun1-1207 (Born=0, clouding off on both sides, no GIF) on TreeDropDiag v2: every script bind result at 0x94F08B (fails of any id, both watched trees always) and every DestroyById call of the two trees (18 call sites, call site + return addresses). Reading: bind result=fail for a tree id = the saved script object came back null and EA marks the object placeholder (0x94F0CB); a destroy line names who removes it natively; bind ok + no destroy + object=none at world-start = a third path.",
       "asi": "game-copy/ts3native.asi.bp-tree-drop-who-1207",
       "iniBase": "game-copy/ts3native.ini.clouded-integ-1205c",
       "fixesPackage": "game-copy/ts3fixes.package.bp-tree-watch-1207b",

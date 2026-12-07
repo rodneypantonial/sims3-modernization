@@ -125,6 +125,8 @@ const WIRING: [string, (b: string, r: string) => boolean, (b: string, r: string)
     (b, r) => [b, r.replace('RcSliceTick(s, RecloudCore.kSliceBudgetUs); return; }', 'RcSliceTick(s, long.MaxValue); return; }')]],
   ['§114 a save flushes a sliced drop first', (_b, r) => inOrder(r, ['RcSliceFlushAny("save");', 'if (sRcLots.Count == 0 || !RcNative()) return;']),
     (b, r) => [b, r.replace('RcSliceFlushAny("save");', '')]],
+  ['§114 re-cloud row written resets the clouded-create baseline before the drop', (_b, r) => inOrder(r, ['rc = CloudedIc.OutWrite(', 'CdForget(id);', 'RcStage("detach");']),
+    (b, r) => [b, r.replace('CdForget(id);', '')]],
   ['§114 world quit flushes a sliced drop first', (_b, r) => r.includes('RcSliceFlushAny("quit");'),
     (b, r) => [b, r.replace('RcSliceFlushAny("quit");', '')]],
   ['GC-7 state captured before the page is written', (_b, r) => inOrder(r, ['Dictionary<string, string> rsState = RsStateOut(vector);', 'int rc = CloudedIc.OutBegin(lo, hi);']),

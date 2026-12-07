@@ -1,5 +1,5 @@
 {
-  "note": "Rerun 3 of bp-publicroom-lastlots-1205-c1205d3 on bugfix/bp-differs-cause-1206 (docs/370 s102): ts3fixes.package.bp-differs-cause-1206 = bp-differs-named-1206 + owner-less effects (0x2DA18F83, no slot parent) out of the lot count at both ends (s98 rule), clouded-ids: mark-destroy diag (world-file id through GameObject.Destroy, with callers) and alive-gone diag on the differs line; agent and native unchanged. No recordGif.",
+  "note": "Rerun 3 of bp-publicroom-lastlots-1205-c1205d3 on bugfix/bp-differs-cause-1206 (docs/370 s102): ts3fixes.package.bp-differs-cause-1206 = bp-differs-named-1206 + owner-less effects (0x2DA18F83, no slot parent) out of the lot count at both ends (s98 rule), clouded-ids: mark-destroy diag (world-file id through GameObject.Destroy, with callers) and alive-gone diag on the differs line; agent and native unchanged. No GIF.",
   "rewind": "auto",
   "stopQueueOnFail": false,
   "agentPackage": "game-copy/ts3agent.package.bp-differs-named-1206",

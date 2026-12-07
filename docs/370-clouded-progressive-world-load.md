@@ -5016,7 +5016,7 @@ step 16 `recloud: in asked 0 started 0 pending 0`, step 11 camera `target_clear_
   Fix (agent): kept target and eye are read back per try, aim at full / quarter distance turned 0, +-45, +-90, +-135, 180 deg; first pose with
   both 250 m clear wins; none: old pose back and the step FAILs (never a near-lot pose left behind). Answer adds `eye_clear_m`, `aim_frac`,
   `aim_yaw_deg`, `tries`.
-- Rerun: `tools/harness/queues/clouded-bp-rerun2-1206.json` (no recordGif).
+- Rerun: `tools/harness/queues/clouded-bp-rerun2-1206.json` (no GIF).
 
 ## 102. Round trip: tree twin, resident car and owner-less effects, causes (2026-12-06, static + diag, build ts3fixes.bp-differs-cause-1206)
 Inputs: section 101 log (clouded-gif-bp-rerun1-1206, bp-publicroom). Static only, no game run.
@@ -5039,7 +5039,7 @@ Inputs: section 101 log (clouded-gif-bp-rerun1-1206, bp-publicroom). Static only
   script dedup either. Inferred: EA's native lot load drops the second record of the pair. Diag: `GameObject.Destroy` (the DeadRefsPerLot
   hook, always patched) logs `clouded-ids: mark-destroy lot= id= class= n= by <callers>` for a mark id of its lot (first 8, then counted).
   No such line for the tree in the rerun = EA's native load (next: native trace of `ObjectService_CreateFromStream` 0x939B60 for the id).
-- Rerun: `tools/harness/queues/clouded-bp-rerun3-1206.json` (no recordGif).
+- Rerun: `tools/harness/queues/clouded-bp-rerun3-1206.json` (no GIF).
 
 ## 103. Integration d4: four lots pinned under RE (2026-12-07, merge round, build ts3fixes.clouded-integ-1205d4)
 Rodney 2026-12-07: the open Oasis Landing and Bridgeport lots run through the night pinned; RE on them runs separately. No lot pin existed in the
@@ -5294,7 +5294,7 @@ a package turns it on with `build-fixes.ts --on ...,kCloudedSpawnGate`. Counters
    - No native ini key (the misleading `SpawnGate` comment left `ts3native.ini`); the ts3fixes tuning is the switch, Apex settings
      later (docs/381).
    - Queue `tools/harness/queues/clouded-spawngate-1207b.json`: OL spawner-ol-s5-s6 first (requires a `spawngate cleared` line with
-     `native-drop` = `sum`, forbids any line where they differ), BP bp-publicroom no-camera second; no recordGif.
+     `native-drop` = `sum`, forbids any line where they differ), BP bp-publicroom no-camera second; no GIF.
 ## 107. Tree twin lost across save and reload: native save and load paths (2026-12-07, static only, TS3W Steam 1.67, ledger §690)
 
 Input: section 102 (tree cause open) and the bp-rerun4 log (queue `clouded-bp-rerun4-1206`, Bridgeport): lot `0xF59000345CBEA780`
@@ -5350,7 +5350,7 @@ Base: `gaps/clouded-integ-1205d3` + `bugfix/bp-differs-cause-1206` (fbc2dacbe: t
   linesDropped, passes, compares, differs}; the counters layout is unchanged (native-v233 reserved, then released).
 - Build `ts3native.asi.bp-tree-drop-diag-1207` (0.36.312-treedrop1207); selftest `TestTreeDropDiag` (parse, diff, line
   formats, the load compare on a fake lot, the placeholder thunk on a fake call).
-- Queue `tools/harness/queues/clouded-bp-treedrop-ab-1207.json` (correctness, no timing, no recordGif; dry-run 0 fail):
+- Queue `tools/harness/queues/clouded-bp-treedrop-ab-1207.json` (correctness, no timing, no GIF; dry-run 0 fail):
   A `bp-treedrop-a-vanilla`: `[Clouded] Born=0` (the brief's "Enabled=0": Born is the native clouding switch), repro
   `clouded-bp-treedrop-vanilla` (nocam steps without the clouded checks: load twice, Play, run 2 min, save, menu, reload), own
   required lines (version, `SKIP clouded: born ... Born=0`, treedrop OK/save/compare/total), clouding lines forbidden.
@@ -5460,7 +5460,8 @@ Rodney 12-07: clouding and re-clouding work on every lot size, no size cap, and 
    - Every harness out op slices (`recloud`, `recloud:<ids>` lists stop at the first out, `recloud-kind:`, `recloud-npc`); only the houseboat unit op keeps the one-call drop (shortcut: it needs `RcIsOut` right after `RcOut` for its second lot; slice it when units re-cloud in play).
    - **Not sliced yet:** the steps before the drop (facts + walks ~0.5 s, pageset, seed ~0.6 s, native `OutWrite` ~0.33 s) still run in one step: ~1.1-1.8 s on these lots. Splitting them needs a re-check of the facts at the write step and a native write in parts; next step if the sliced drop measures well.
 3. **Block step lot.** Central Park is a festival lot: `CbSpecialMust` pins it while the festival is due, so it paged back in right after the out and the block step read `blocked 0` [verified, log + code]. New harness pick `recloud-kind:spawnblock` (`SgPickBlockLot`): the community lot with the most objects that is not the seed lot, not special due (`CbSpecialMust == kCloudable`) and that `RecloudDecide` accepts; logged `spawngate block-lot pick lot= objects=`. `block` moves another spawner to that lot's centre; `verify-block` reads that lot's page-in line. Re-cloud and clear stay on Central Park; its special-due page-in now also exercises the flush of a sliced drop (`flushed-by=pagein-must-load...`).
-4. **Tests:** `tools/selftest/recloud` (slice budget, `SliceLine`, `DiffRow`; 3 mutations; wiring: RcStep slice, save flush, quit flush, sliced native-only drop order). Queue `clouded-spawngate-repro-rerun1-1207` repinned to `ts3fixes.package.recloud-sliced-1207`, repro `clouded-spawngate-sv-b` (block lot step), plus job `recloud-sliced-campus-ol-1207` (repro `clouded-recloud-sliced-ol`: OL through the time portal, fill, `recloud:0x37020057BB38CB80`, page-in): Central Park `left=0` and a sliced line under 16 ms or flushed by its page-in; The Campus `left=0`, `max-tick-ms` under 16, `census=equal`. No recordGif. Ledger: docs/51 I-370-114-1..3.
+4. **Tests:** `tools/selftest/recloud` (slice budget, `SliceLine`, `DiffRow`; 3 mutations; wiring: RcStep slice, save flush, quit flush, sliced native-only drop order). Queue `clouded-spawngate-repro-rerun1-1207` repinned to `ts3fixes.package.recloud-sliced-1207`, repro `clouded-spawngate-sv-b` (block lot step), plus job `recloud-sliced-campus-ol-1207` (repro `clouded-recloud-sliced-ol`: OL through the time portal, fill, `recloud:0x37020057BB38CB80`, page-in): Central Park `left=0` and a sliced line under 16 ms or flushed by its page-in; The Campus `left=0`, `max-tick-ms` under 16, `census=equal`. No GIF. Ledger: docs/51 I-370-114-1..3.
+5. **Clouded-create baseline on a re-cloud (2026-12-07, bp-bornscript-save, chain clouded-1207r1b).** The clouded-create vector check (`CdVector`, once a second) kept the object list and native count from the lot's first clouded life. When the re-cloud wrote the row the lot was back in the born set, the count read higher than that stale count, and every object still waiting for its slice counted as a new create: 79 `clouded-create: ... creator=unknown path=vector` lines on 0xF59000345CBEAE40, a `clouded-create` page-in that flushed the drop (`flushed-by=pagein-clouded-create`), and that page-in then refused for `kFlushSettleUs` and was not queued again. So `recloud-in` one second later answered `started 0 pending 1` [verified, job ts3native.log + `CloudedCreate.cs` `CdVector` and `CdPageOne`]. Fix: `CdForget(id)` right after `OutWrite` makes the next look a baseline (wiring check in `tools/selftest/recloud`). The same job ended when the probe server (Python + Frida) exited with 0xC0000409 at about 15:37:45. The game was still running at the kill dump (main thread in the D3D9 bridge, 0 lock waits), so this was a harness process exit and not a game crash. Its cause is unknown: there is no Python traceback and no WER report (I-370-114-4).
 
 ## 115. spawngate-repro-sv-1207 rerun1: SV reload after the rewind snapshot failed (2026-12-07, harness bug, not our clouded code)
 
@@ -5550,7 +5551,7 @@ Read: callers with `CleanupObjectsNotOnLot` and `floorlot != lotcurrent` = EA's 
 `object=none` at the next phase with no destroy line = native drop (not through `GameObject.Destroy`). Item 3 (name whether
 `CleanupObjectsNotOnLot` ran on the load) not built: a hook-free check does not exist (no state it leaves is distinguishable from
 a vanilla world-start), the destroy line's callers name it when it destroys the trees. Queue `clouded-bp-treewatch-1207` (arms A
-Born=0 and B clouded, steps of `clouded-bp-treedrop-ab-rerun2-1207`, no recordGif); native unchanged.
+Born=0 and B clouded, steps of `clouded-bp-treedrop-ab-rerun2-1207`, no GIF); native unchanged.
 
 ### 112.1 Run 1 result (queue `clouded-bp-treewatch-1207`, 2026-12-07) and rerun 1
 
@@ -5627,7 +5628,7 @@ Diag (`[Clouded] TreeDropDiag=1` version 2, treedrop.cpp, same switch, Steam 1.6
   destroy thunk on a fake FindById / destroy, the stack scan on a data stack). The satb cold-park test's fake sim thread now runs at
   time-critical priority (it missed the 250 ms cap once beside other builds).
 - Queue `tools/harness/queues/clouded-bp-treewho-1207.json`: one arm (`bp-treewho-a-vanilla`, the steps and checks of
-  `clouded-bp-treewatch-rerun1-1207` arm A, Born=0, ts3fixes 1207b, no recordGif, `TreeDropMaxLines=400`) requires the v2 install
+  `clouded-bp-treewatch-rerun1-1207` arm A, Born=0, ts3fixes 1207b, no GIF, `TreeDropMaxLines=400`) requires the v2 install
   line and one bind line per tree. Dry-run 0 fail. Not run.
 
 Reading: `result=fail` for a tree id = the bind path; the next `destroy` line for that id names who removes it natively (site and
@@ -5677,7 +5678,7 @@ Builds: `ts3native.asi.bp-tree-dedupe-1207` (`0.36.313-treedrop1207e`), `ts3fixe
 kClouded* of 1207c). Queue `tools/harness/queues/clouded-bp-treededupe-1207.json`: arm A (Born=0, diag on) requires both
 merge lines (removed `...1E80` kept `...1E70`, removed `...AA10` kept `...A9B0`) and forbids a kept twin as removed; arm B
 (clouding on, the bp round trip) requires `roundtrip listed N equal N differs 0 pending 0` and both `left-out via=treededupe`
-lines. No recordGif. Dry-run 0 fail. Not run.
+lines. No GIF. Dry-run 0 fail. Not run.
 
 **Verdict: the merge is EA's tree clustering, not a visible-tree delete; no fix built (2026-12-07, branch
 `bugfix/bp-tree-merge-keep-1207`, ledger §703).** Asked: fix the merge if it deletes trees the player can see (rule fix-ea-bugs-too).

@@ -101,7 +101,11 @@ namespace Ts3Fixes
             return CloudedCore.CreatorOf(types, methods);
         }
 
-        // born set as a lookup, rebuilt when the native count changes (it only shrinks within a world)
+        // a re-clouded lot starts a fresh vector baseline: the one from its first clouded life made every object still there
+        // mid-drop a "create" (bp-bornscript-save c1207r1: 79 hits, a clouded-create page-in that flushed the sliced drop)
+        static void CdForget(ulong id) { sCdVec.Remove(id); sCdVecObjs.Remove(id); }
+
+        // born set as a lookup, rebuilt when the native count changes (page-ins shrink it, a re-cloud adds its lot back)
         static bool CdClouded(ulong id)
         {
             int n = CbCount();
