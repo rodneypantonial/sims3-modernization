@@ -17,6 +17,12 @@ Rodney's Rivervue: `Rivervue.world` (84 MB, in the game's `GameData/Shared/NonPa
 - Queue `tools/harness/queues/clouded-integ-1205d4-rivervue-1207.json` (2 jobs, pinned to set clouded-1207r1b, `MemDiag.Enabled`/`UserDiag.Enabled` on) and job `rvue-clouded-store-census` added to `world-census-store-1205-clouded-1207r1.json`. Readouts: load time = `load_world` step time in the repro jsonl; memory = `diag: mem ... mark ev=rvue-load1|rvue-load2|rvue-end` lines (priv, big) in ts3native.log. Not a timing queue.
 - Queues dry-run OK. NOT RUN: the chain clouded-1207r1b owns the game.
 
-## 3. Open
+## 3. Rerun1 (chain clouded-rivervue-1208, set clouded-1207r1c): hollow repro, both jobs FAIL in ~2 min (2026-12-08, triage)
+- The start-picker-bin new game ran [verified, repro log]: `picker_bin` household Baker, `picker_lot` bought, Play reached live mode, `status left 0 marks 1`, then the second load and `hold left 0` (FAIL, want `[1-9]`).
+- Cause [verified, ts3native.log]: the mark ran and found nothing to cloud: `cloudedborn: mark world UserCreated lots 0 ... ensure-only 3 refused: world lot 1, no objects 92`, `mark blockers ... sole blocker: no objects 92`; native: `born list Rivervue.world.txt lots=0 (no list file)`, thunk `why [6 95]`. That is §1 live: the world file holds no lot content, so no skip list, no manifest, no round trip. Not mark timing, not CC classes (no CC object is on any lot), not the hold step reading early. The code is right to refuse empty lots.
+- Fix (harness): the census and sweep jobs cannot hold a lot on this world file. Rerun2 = one world-file smoke (`clouded-worldfile-smoke-rvue`, queue `clouded-integ-1205d4-rivervue-rerun2-1208`, set clouded-1207r1d): CC load, mark line `lots 0 ... no objects 9x`, library new game to live mode, memory marks.
+- A meaningful Rivervue test needs the populated town: a `Saves\Baseline-Rivervue.sims3` copy AND save-load born (docs/370 §10 seam 1, designed, not built). Today a save load clouds nothing (native refuses a `.nhd` source, refusal 11); only lots born in a new game and still empty at a save come back via the manifest.
+
+## 4. Open
 - Save-based job: the save is the real stress (95 lots, ~68k objects clouded by the reader-proxy scan). A job needs a `Baseline-*` copy of the save (Rodney's decision: queue.ts hashes Baseline saves before and after).
 - `--seen` list for the class pass; the live census decides the 36 unknown-hook lots.
