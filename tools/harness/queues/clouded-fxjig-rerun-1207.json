@@ -1,5 +1,5 @@
 {
-  "note": "docs/370 s104 exact census rules (R1 every native-only effect out of the lot count; R2 every ObjectSpawner spawn set out by id at mark and check; R3 mark native-only keys, per-key no-script rows) on ts3fixes.package.clouded-fx-jig-rules-1207. Two jobs, no recordGif, version read-backs from the source queues. Read cloudedborn: left-out and objdiff rows with tools/harness/clouded-objdiff.ts.",
+  "note": "docs/370 s104 exact census rules (R1 every native-only effect out of the lot count; R2 every ObjectSpawner spawn set out by id at mark and check; R3 mark native-only keys, per-key no-script rows) on ts3fixes.package.clouded-fx-jig-rules-1207. Two jobs, no GIF, version read-backs from the source queues. Read cloudedborn: left-out and objdiff rows with tools/harness/clouded-objdiff.ts.",
   "rewind": "auto",
   "stopQueueOnFail": false,
   "regexCases": {

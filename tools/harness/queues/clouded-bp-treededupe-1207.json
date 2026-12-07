@@ -1,6 +1,6 @@
 {
   "name": "clouded-bp-treededupe-1207",
-  "note": "docs/370 §120: EA's save-time SpeedTree merge (0x95EC10 from the lot imposter build) removes a same-model tree twin per lot at every save; arm A proves the merge records by id (clouding off), arm B proves the census leaves exactly those trees out (roundtrip equal, 2 left-out via=treededupe). Correctness only, no timing, no recordGif. Builds ts3native.asi.bp-tree-dedupe-1207 + ts3fixes.package.bp-tree-dedupe-1207 (47 kClouded* on). Repinned to ts3native.asi.bp-tree-merge-keep-1207: TreeCountLog (docs/370 §120 verdict, I-703-1) requires the kept trees' instance count after the reload to equal the count at the save (arm A), forbids any differs line.",
+  "note": "docs/370 §120: EA's save-time SpeedTree merge (0x95EC10 from the lot imposter build) removes a same-model tree twin per lot at every save; arm A proves the merge records by id (clouding off), arm B proves the census leaves exactly those trees out (roundtrip equal, 2 left-out via=treededupe). Correctness only, no timing, no GIF. Builds ts3native.asi.bp-tree-dedupe-1207 + ts3fixes.package.bp-tree-dedupe-1207 (47 kClouded* on). Repinned to ts3native.asi.bp-tree-merge-keep-1207: TreeCountLog (docs/370 §120 verdict, I-703-1) requires the kept trees' instance count after the reload to equal the count at the save (arm A), forbids any differs line.",
   "rewind": "auto",
   "stopQueueOnFail": false,
   "agentPackage": "game-copy/ts3agent.package.bp-differs-named-1206",
@@ -1098,7 +1098,7 @@
   "jobs": [
     {
       "id": "bp-treededupe-a-vanilla",
-      "note": "[clouded-bp-treededupe-1207] A arm: as clouded-bp-treewho-1207 (Born=0, TreeDropDiag=1, nocam repro, save and reload). Pass = the v3 merge hook logs both Bridgeport pairs at the save: removed 0x2859003729D21E80 kept 0x2859003729D21E70 (lot 0xF59000345CBEA780), removed 0x285900372A34AA10 kept 0x285900372A34A9B0 (lot 0xF5900033449658C0); a kept twin is never a removed one. Correctness only, no timing, no recordGif.",
+      "note": "[clouded-bp-treededupe-1207] A arm: as clouded-bp-treewho-1207 (Born=0, TreeDropDiag=1, nocam repro, save and reload). Pass = the v3 merge hook logs both Bridgeport pairs at the save: removed 0x2859003729D21E80 kept 0x2859003729D21E70 (lot 0xF59000345CBEA780), removed 0x285900372A34AA10 kept 0x285900372A34A9B0 (lot 0xF5900033449658C0); a kept twin is never a removed one. Correctness only, no timing, no GIF.",
       "asi": "game-copy/ts3native.asi.bp-tree-merge-keep-1207",
       "iniBase": "game-copy/ts3native.ini.clouded-integ-1205c",
       "fixesPackage": "game-copy/ts3fixes.package.bp-tree-dedupe-1207",
@@ -1162,7 +1162,7 @@
     },
     {
       "id": "bp-treededupe-b-clouded",
-      "note": "[clouded-bp-treededupe-1207] B arm: as clouded-bp-treewatch-rerun1-1207 arm B (clouding on, the full Bridgeport round trip) + TreeDropDiag v3. Pass = roundtrip listed N equal N differs 0, and the two trees EA merged at the save are left out by id only (cloudedborn: left-out via=treededupe id= twin=, twin alive after the reload). Correctness only, no timing, no recordGif.",
+      "note": "[clouded-bp-treededupe-1207] B arm: as clouded-bp-treewatch-rerun1-1207 arm B (clouding on, the full Bridgeport round trip) + TreeDropDiag v3. Pass = roundtrip listed N equal N differs 0, and the two trees EA merged at the save are left out by id only (cloudedborn: left-out via=treededupe id= twin=, twin alive after the reload). Correctness only, no timing, no GIF.",
       "asi": "game-copy/ts3native.asi.bp-tree-merge-keep-1207",
       "iniBase": "game-copy/ts3native.ini.clouded-integ-1205c",
       "fixesPackage": "game-copy/ts3fixes.package.bp-tree-dedupe-1207",
