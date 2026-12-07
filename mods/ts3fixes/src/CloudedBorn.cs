@@ -932,7 +932,9 @@ namespace Ts3Fixes
                 RcBeforePageIn(id);   // re-cloud: token counters start fresh, page rows counted
                 rc = CloudedIc.PageIn(Lo(id), Hi(id));
                 if (rc == -7) rc = CbClearEnsure(id, out lag);
-                if (rc == 0) BsBind(id);   // docs/370 §64.5: held world-file script state bound as the world load would (kCloudedBornScriptState)
+                // docs/370 §64.5: held world-file script state bound as the world load would (kCloudedBornScriptState). -21 is a lot that is
+                // in (count differs before script init) with its pairs recorded: §64.6, most born page-ins are -21 and were never bound
+                if (rc == 0 || rc == -21) BsBind(id);
             }
             // native's census field is not the check any more (that comes after init): the managed pagein line is the result
             finally { sCdOwn--; CloudedIc.Done(Lo(id), Hi(id), rc, 1); }

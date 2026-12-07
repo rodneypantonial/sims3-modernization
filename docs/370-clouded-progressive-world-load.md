@@ -3106,6 +3106,7 @@ Build (branch `gaps/born-script-1205`, `CloudedBornScript.cs`, pure rules in `Cl
 4. **Save while born:** a held logic has no object, and the reload cannot rebind it (a save load has no world-file reader), so
    `DisposeSaveHook` pages every born lot left in while anything is held (`BsSavePageIn`); the save then holds what vanilla holds.
    shortcut: the index -> lot map is unknown before a page-in; a mark-time map would limit this to the holding lots.
+   **Replaced 2026-12-07 (§64.6): the save pages nothing in** (the drain bound nothing in any run).
 5. **Urns:** with `kCloudedBornScriptState` on, `BuWorldLoaded` stands down (its group walk found 0 anyway, I-660-64a); urns bind through
    step 3 with their own description and alarms (EA's `OnLoad` via `Init(postLoad)`). `BuUrnsOp` counts held urns' parked alarms.
 6. **Census:** harness ops `scriptref` (mark game: hash of every marked lot object's persisted value fields, `HashField`/`FieldHash`,
@@ -3113,6 +3114,30 @@ Build (branch `gaps/born-script-1205`, `CloudedBornScript.cs`, pure rules in `Cl
 
 Not done (handoff `docs/handoff/born-script-1205.md`): native selftest + registered native build (a game job ran all session), the
 queue `clouded-bornscript-1205.json` with its repros and regex cases.
+
+### 64.6 Save drain: held records never bind, every save paged the whole cloud in (2026-12-07, fixed, NOT RUN)
+
+Found in BP treededupe arm B (`clouded-bp-treededupe-1207`, `-b-clouded-0636-ts3native.log`): `bornscript: world load held 12 alarms
+parked 24`, then at the save `bornscript: save page-in held 12 -> 12` after `born pagein-native ... left=0` (born lots 3 -> 0, 35 s
+write). Facts:
+
+1. **No held record has ever bound** [verified, 66 ts3native logs of 12-06/07]: 659 `bornscript: lot=.. queued 0 bound 0 not held 0`
+   lines (SV held 91, BP 12, IP 20, MH 81, MV 88, DV 38), never `queued` > 0; 29 saves logged `held N -> N`. Every save drained the
+   cloud and bound nothing.
+2. **`BsBind` ran only on `PageIn` rc 0** [verified, code + log]: most born page-ins return -21 (native `ClPageIn`: the load ran,
+   pairs recorded, only the count differs before script init), e.g. arm B 21 lots `rc=-21`, 0 `bornscript: lot=` lines. Fixed:
+   `rc == 0 || rc == -21`.
+3. **The held records are not on any born lot** [BP inferred]: after the save page-in left 0 born lots, 12 stayed held; §64.3 counts 0
+   standalone records on BP born lots and an upper bound of 4 on SV (held 91). So nearly all held logics are world-file records EA
+   itself leaves proxy-less (no native object at the world load) [inferred; which classes: the new `bornscript: held classes` line].
+   Whether the page-in queue hook fires at all for a record with index >= 0 is still open (no world has shown one).
+4. **Save** (Rodney 12-07: page in only what truly needs it, or write nothing for held records whose lot stays clouded): `BsSavePageIn`
+   pages nothing in and logs `bornscript: save page-in held N -> N lots=0 born-left=K`. A held logic has no object, so the save holds
+   none; its lot stays born and is saved empty with the manifest (§9), the world file keeps the record. Limit: a held record that is
+   really on a still-born lot reloads without its saved state (the save-load gap every born lot has, §64.5 step 2); a mark-time
+   index -> lot map would let the save page in exactly those lots.
+5. **Fail-fast:** clouded queues forbid `^ts3fixes: bornscript: save page-in held \d+ -> \d+ lots=[1-9]` (a drain is back).
+   Queue: `tools/harness/queues/clouded-bornscript-save-1207.json` (BP, arm B shape: save, then the round trip lists > 0, all equal).
 
 ## 75. Re-cloud on demand (2026-12-04, design + RC1 core, static; NOT RUN)
 
