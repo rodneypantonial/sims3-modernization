@@ -71,6 +71,43 @@ namespace Ts3Fixes
             return "cloudedborn: venuevisit who=" + (household ? "household" : "npc") + " lot=0x" + lot.LotId.ToString("X16") + " queued=" + queued + " listed-after=" + (CbIndex(lot.LotId) >= 0);
         }
 
+        // harness "cloudedborn venuetele" (docs/370 sec. 43.1 H8): an unseen non-household NPC (never household / selected /
+        // unknown scope: UdPlayer) is stood on a born community venue with SetPosition, bypassing H1/H2/H5/H6; H8
+        // (Sim.InternalOnSetLotCurrent) must log venue-missed and page the lot in. "venuetele-poll" reads the result (the lot
+        // change may land a frame later).
+        static bool sVnTeleArm; // set only around the harness SetPosition: its H8 log reads venue-missed-tele, so the natural-flow forbid on venue-missed stays
+        static Sim sVnTeleSim;
+        static Lot sVnTeleLot;
+        static string VnTeleCheck(bool poll)
+        {
+            if (poll)
+            {
+                if (sVnTeleSim == null || sVnTeleLot == null) return "cloudedborn: venuetele-poll none";
+                bool alive = !sVnTeleSim.HasBeenDestroyed;
+                return "cloudedborn: venuetele-poll lot=0x" + sVnTeleLot.LotId.ToString("X16") + " listed-after=" + (CbIndex(sVnTeleLot.LotId) >= 0)
+                    + " sim-on-lot=" + (alive && sVnTeleSim.LotCurrent == sVnTeleLot) + " sim-alive=" + alive + " missed=" + sVnMissed;
+            }
+            if (!VnOn() || CbCount() <= 0) return "cloudedborn: venuetele off";
+            Lot lot = null;
+            for (int i = 0; i < CloudedIc.Count() && lot == null; i++)
+            {
+                Lot l = LotManager.GetLot(CloudedIc.Id(i));
+                if (l != null && l.IsCommunityLot && CbIndex(l.LotId) >= 0) lot = l;
+            }
+            if (lot == null) return "cloudedborn: venuetele no born venue";
+            Sim who = null;
+            foreach (Sim s in Sims3.Gameplay.Queries.GetObjects<Sim>())
+                if (s != null && !s.HasBeenDestroyed && !UdPlayer(s) && s.SimDescription.TeenOrAbove && s.LotCurrent != lot) { who = s; break; }
+            if (who == null) return "cloudedborn: venuetele no sim";
+            Vector3 p = lot.GetRandomPosition(true, true, TerrainType.LotTerrain | TerrainType.LotFloor);
+            if (p == Vector3.Invalid) return "cloudedborn: venuetele no position";
+            sVnTeleSim = who; sVnTeleLot = lot;
+            who.InteractionQueue.CancelAllInteractions();
+            sVnTeleArm = true;
+            try { who.SetPosition(p); } finally { sVnTeleArm = false; }
+            return "cloudedborn: venuetele who=npc lot=0x" + lot.LotId.ToString("X16") + " listed-after=" + (CbIndex(lot.LotId) >= 0);
+        }
+
         static void ApplyCloudedVenues()
         {
             Patch(typeof(InteractionInstance), "RunInteractionWithoutCleanup", typeof(VnInst), "RunHook", "RunOrig");
@@ -170,7 +207,7 @@ namespace Ts3Fixes
                 {
                     if (lot != null && VnOn() && CbCount() > 0 && CbIndex(lot.LotId) >= 0)
                     {
-                        if (sVnMissed++ < 50) CbDiag("cloudedborn: venue-missed lot=0x" + lot.LotId.ToString("X16") + " sim=" + ((Sim)(object)this).FullName);
+                        if (sVnMissed++ < 50) CbDiag("cloudedborn: venue-missed" + (sVnTeleArm ? "-tele" : "") + " lot=0x" + lot.LotId.ToString("X16") + " sim=" + ((Sim)(object)this).FullName);
                         VnDest(lot, "arrival");
                     }
                 }

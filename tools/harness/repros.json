@@ -184625,7 +184625,7 @@
     "fix": "ts3native clouded.cpp [Clouded] Born + ts3fixes CloudedBorn.cs cloudedborn",
     "save": "menu",
     "note": "docs/370 §43.6 G6/G7: clouded-venue-sv plus, while the lots are born (fill held): a season change to spring (Wildflower spring list, hourly flower alarm) and a clock jump to 4:00 (the 3:00 venue cleanup passes). The later page-ins (venue visits, NPC pick, fill) run the census check first (equal to the mark), then the day replay (cleanup runs >= 1, flag poles, bar state); a wildflower pick of a born lot pages it in first (why=wildflower).",
-    "expect": "status left 0 marks>=1 after game 1; left>0 after game 2; native lines born list lots=N, pagein-native census=ok, manifest-written, manifest-read; left 0 at the end",
+    "expect": "status left 0 marks>=1 after game 1; left>0 after game 2; native lines born list lots=N, pagein-native census=ok, manifest-written, manifest-read; left 0 at the end; H8: venuetele-poll listed-after=False sim-on-lot=True missed>=1, pagein why=venue arrival",
     "steps": [
       {
         "cmd": "game_state",
@@ -184897,6 +184897,47 @@
         },
         "mustMatch": "cloudedborn: npcpick lot ",
         "note": "EA NPC move-in pick: every vacant born lot pages in first (forced count > 0 only when the world has a furnished vacant home without a mailbox)"
+      },
+      {
+        "soft": true,
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "venuetele"
+          ]
+        },
+        "mustMatch": "cloudedborn: venuetele who=npc lot=0x[0-9A-F]{16} listed-after=",
+        "note": "docs/370 §43.1 H8: an unseen NPC (never household / selected) is teleported onto a still-born venue with SetPosition, bypassing H1/H2/H5/H6; Sim.InternalOnSetLotCurrent must page the lot in (log venue-missed + pagein why=venue arrival)"
+      },
+      {
+        "soft": true,
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "venuetele-poll"
+          ]
+        },
+        "mustMatch": "cloudedborn: venuetele-poll lot=0x[0-9A-F]{16} listed-after=False sim-on-lot=True sim-alive=True missed=[1-9]",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "venuetele-poll"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "listed-after=False sim-on-lot=True"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 20
+        },
+        "note": "H8 result: lot paged in (not listed), Sim on the lot and alive, venue-missed counter >= 1"
       },
       {
         "cmd": "set_speed",
@@ -185106,7 +185147,7 @@
     "fix": "ts3native clouded.cpp [Clouded] Born + ts3fixes CloudedBorn.cs cloudedborn",
     "save": "menu",
     "note": "docs/370 §43.6 G6/G7: clouded-venue-bp plus, while the lots are born (fill held): a season change to spring (Wildflower spring list, hourly flower alarm) and a clock jump to 4:00 (the 3:00 venue cleanup passes). The later page-ins (venue visits, NPC pick, fill) run the census check first (equal to the mark), then the day replay (cleanup runs >= 1, flag poles, bar state); a wildflower pick of a born lot pages it in first (why=wildflower).",
-    "expect": "status left 0 marks>=1 after game 1; left>0 after game 2; native lines born list lots=N, pagein-native census=ok, manifest-written, manifest-read; left 0 at the end",
+    "expect": "status left 0 marks>=1 after game 1; left>0 after game 2; native lines born list lots=N, pagein-native census=ok, manifest-written, manifest-read; left 0 at the end; H8: venuetele-poll listed-after=False sim-on-lot=True missed>=1, pagein why=venue arrival",
     "steps": [
       {
         "cmd": "game_state",
@@ -185378,6 +185419,47 @@
         },
         "mustMatch": "cloudedborn: npcpick lot ",
         "note": "EA NPC move-in pick: every vacant born lot pages in first (forced count > 0 only when the world has a furnished vacant home without a mailbox)"
+      },
+      {
+        "soft": true,
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "venuetele"
+          ]
+        },
+        "mustMatch": "cloudedborn: venuetele who=npc lot=0x[0-9A-F]{16} listed-after=",
+        "note": "docs/370 §43.1 H8: an unseen NPC (never household / selected) is teleported onto a still-born venue with SetPosition, bypassing H1/H2/H5/H6; Sim.InternalOnSetLotCurrent must page the lot in (log venue-missed + pagein why=venue arrival)"
+      },
+      {
+        "soft": true,
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "venuetele-poll"
+          ]
+        },
+        "mustMatch": "cloudedborn: venuetele-poll lot=0x[0-9A-F]{16} listed-after=False sim-on-lot=True sim-alive=True missed=[1-9]",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "venuetele-poll"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "listed-after=False sim-on-lot=True"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 20
+        },
+        "note": "H8 result: lot paged in (not listed), Sim on the lot and alive, venue-missed counter >= 1"
       },
       {
         "cmd": "set_speed",
@@ -185587,7 +185669,7 @@
     "fix": "ts3native clouded.cpp [Clouded] Born + ts3fixes CloudedBorn.cs cloudedborn",
     "save": "menu",
     "note": "docs/370 §43.6 G6/G7: clouded-venue-ip plus, while the lots are born (fill held): a season change to spring (Wildflower spring list, hourly flower alarm) and a clock jump to 4:00 (the 3:00 venue cleanup passes). The later page-ins (venue visits, NPC pick, fill) run the census check first (equal to the mark), then the day replay (cleanup runs >= 1, flag poles, bar state); a wildflower pick of a born lot pages it in first (why=wildflower).",
-    "expect": "status left 0 marks>=1 after game 1; left>0 after game 2; native lines born list lots=N, pagein-native census=ok, manifest-written, manifest-read; left 0 at the end",
+    "expect": "status left 0 marks>=1 after game 1; left>0 after game 2; native lines born list lots=N, pagein-native census=ok, manifest-written, manifest-read; left 0 at the end; H8: venuetele-poll listed-after=False sim-on-lot=True missed>=1, pagein why=venue arrival",
     "steps": [
       {
         "cmd": "game_state",
@@ -185859,6 +185941,47 @@
         },
         "mustMatch": "cloudedborn: npcpick lot ",
         "note": "EA NPC move-in pick: every vacant born lot pages in first (forced count > 0 only when the world has a furnished vacant home without a mailbox)"
+      },
+      {
+        "soft": true,
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "venuetele"
+          ]
+        },
+        "mustMatch": "cloudedborn: venuetele who=npc lot=0x[0-9A-F]{16} listed-after=",
+        "note": "docs/370 §43.1 H8: an unseen NPC (never household / selected) is teleported onto a still-born venue with SetPosition, bypassing H1/H2/H5/H6; Sim.InternalOnSetLotCurrent must page the lot in (log venue-missed + pagein why=venue arrival)"
+      },
+      {
+        "soft": true,
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "venuetele-poll"
+          ]
+        },
+        "mustMatch": "cloudedborn: venuetele-poll lot=0x[0-9A-F]{16} listed-after=False sim-on-lot=True sim-alive=True missed=[1-9]",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "venuetele-poll"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "listed-after=False sim-on-lot=True"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 20
+        },
+        "note": "H8 result: lot paged in (not listed), Sim on the lot and alive, venue-missed counter >= 1"
       },
       {
         "cmd": "set_speed",
