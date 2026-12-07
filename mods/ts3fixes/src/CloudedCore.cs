@@ -265,7 +265,7 @@ namespace Ts3Fixes
             return null;
         }
 
-        // mark flag bits (CloudedNative.Mark flags; 2 vacant, 4 refill are taken): 8 = EA's world-start step ran with world-builder
+        // mark flag bits (CloudedIc.Mark flags; 2 vacant, 4 refill are taken): 8 = EA's world-start step ran with world-builder
         // data (WorldBuilderData.HasData), so a page-in replays LoadWorldBuilderData on the lot
         public const uint kFlagWbData = 8;
         // docs/370 §47 B3: bits 24-31 = the counted MetaAutonomyType of an untagged venue lot (0 = none), stored at the mark when

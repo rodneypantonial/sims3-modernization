@@ -56,7 +56,7 @@ if (!(hasData >= 0 && hasData < orig && orig < mark)) { console.log('FAIL WbComp
 console.log('mark timing ok (after StartupComplete)');
 // docs/370 §49: the create detector's own-op scope covers the page-in, the replay checks and the harness spawn; its page-in runs in the must-load section
 const pageIn = body('static bool CbPageIn('), step = body('static void CbStep(');
-const ownIn = pageIn.indexOf('sCdOwn++;'), callIn = pageIn.indexOf('CloudedNative.PageIn('), ownOut = pageIn.indexOf('finally { sCdOwn--;');
+const ownIn = pageIn.indexOf('sCdOwn++;'), callIn = pageIn.indexOf('CloudedIc.PageIn('), ownOut = pageIn.indexOf('finally { sCdOwn--;');
 if (!(ownIn >= 0 && ownIn < callIn && callIn < ownOut) || !step.includes('sCdOwn++; try { CbRunChecks(); } finally { sCdOwn--;')
   || !born.includes('sCdOwn++; try { return CbForceSpawn(); } finally { sCdOwn--;') || !step.includes('CdStep();') || !step.includes('if (CdPageOne()) return;')) {
   console.log('FAIL create detector: own-op scope or step wiring missing in CloudedBorn.cs'); process.exit(1);

@@ -33,13 +33,19 @@ if (!(clr >= 0 && clr < mk)) fail('CbMark: SgClear must run right before the mar
 // re-cloud: clear only once the lot will page out, then the census again, all before the page set and OutBegin
 const rc = between(src('CloudedRecloud.cs'), 'static string RcOut(ulong id)', 'static Dictionary<object, bool> RcDeadOutside()');
 const rclr = rc.indexOf('if (why == null && SgClear(lot, null, "recloud") > 0) { vector.Clear(); before = RcCensus(id, vector);');
-if (!(rclr > rc.indexOf('CloudedCore.RecloudDecide(rf)') && rclr < rc.indexOf('RcPageSet(vector, kept, out why)') && rclr < rc.indexOf('CloudedNative.OutBegin('))) fail('RcOut: SgClear after the decision, before the page set and OutBegin');
+if (!(rclr > rc.indexOf('CloudedCore.RecloudDecide(rf)') && rclr < rc.indexOf('RcPageSet(vector, kept, out why)') && rclr < rc.indexOf('CloudedIc.OutBegin('))) fail('RcOut: SgClear after the decision, before the page set and OutBegin');
+// enumeration (1207b): SgClear and the repro helper share SgSpawners (class + interface + per-lot queries); the interface-only query found no spawner in the repro run
+const clearBody = between(gate, 'static int SgClear(', 'static ');
+if (!clearBody.includes('in SgSpawners()') || clearBody.includes('GetObjects<ICauseEffectSpawner>')) fail('SgClear must enumerate through SgSpawners(), not the interface query alone');
+const chk = src('CloudedSpawnGateCheck.cs');
+if (!between(chk, 'static List<ObjectSpawner> SgSpawners()', 'static IDictionary SgSet(').includes('GetObjects<ObjectSpawner>()') || !chk.includes('lot.GetObjects<ObjectSpawner>()')) fail('SgSpawners must include the class query and every lot query');
 // page-in line
 if (!between(src('CloudedBorn.cs'), 'static bool CbPageIn(', 'static void CbWbdNote').includes('SgPagedIn(id);')) fail('CbPageIn: blocked-count line missing');
 // the gate runs at every exit of the spawner placement hook (3 exits)
 const hook = between(src('SpawnerMapTag79.cs'), 'public void PlaceHook(', 'public void PlaceOrig(');
 if ((hook.match(/SgGate\(ref retObj\);/g) ?? []).length !== 3) fail('PlaceHook: SgGate must run at all 3 exits');
 // never during a page-in or its checks; never an inventory / held / Sim-linked spawn
+if (!gate.includes('static bool SgOn() { return ShortcutOn("cloudedborn") && Instantiator.kCloudedSpawnGate && CbLive(); }')) fail('SgOn must need clouding live: CloudedNative is unregistered with Born=0 (docs/370 §113)');
 if (!gate.includes('if (retObj == null || sCdOwn > 0 || !SgOn()) return;')) fail('SgGate must stand aside while a page-in or its checks run');
 if (!gate.includes('CloudedSpawnGateCore.Clearable(g.InInventory, g.Parent != null, g.InUse, hh)') || !gate.includes('if (HouseholdExempt(s)) hh = true;')) fail('SgClear must keep inventory / held / InUse / household-referenced spawns');
 if (!gate.includes('GetMethod("ClearSpawnedObjects"') || !gate.includes('if (!all || clear == null) { kept += sn;')) fail('cause-effect spawners clear through EA ClearSpawnedObjects, only when every member passes');

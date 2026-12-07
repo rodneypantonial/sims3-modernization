@@ -194758,6 +194758,429 @@
     ]
   },
   {
+    "id": "clouded-spawngate-sv",
+    "bug": "clouded spawn gate (docs/370 §106) never acted in natural play (OL rerun1: 74 lines cleared 0 oneshot 0, blocked 0)",
+    "fix": "kCloudedSpawnGate: clear spawns before the cloud, block them while clouded (docs/370 §106, forced repro §111)",
+    "save": "menu",
+    "note": "SV born game, forced spawn repro of the spawn gate on one community lot (docs/370 §111): household exemption, seed (class A spawner spawn + class B AshPile), re-cloud (cleared >= 1, native-drop = sum), forced spawn into the clouded lot (blocked >= 1), page-in (blocked line, catch-up TriggerSpawn, round trip equal). Needs kCloudedSpawnGate + kCloudedSpawnerCatchUp on.",
+    "expect": "hh step ok (nothing cleared or blocked on the household lot); seed ok; verify-clear ok with native-drop = sum; block ok; verify-block ok; round trip differs 0",
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330
+        },
+        "note": "accept Mod Scripts Found at the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 1800,
+          "accept_all": true,
+          "all_seconds": 1800
+        },
+        "note": "the autopilot accepts new-game dialogs"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Sunset Valley.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 1 (first visit): every lot loads, cloudedborn writes the skip list (mark)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "after the mark: no born lots in this game (game 1 runs after the clean step)",
+        "mustMatch": "cloudedborn: status left 0 marks [1-9]"
+      },
+      {
+        "cmd": "main_menu",
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600
+        },
+        "note": "quit to the main menu"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Sunset Valley.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 2: the marked lots are skipped at load (born), must-load lots load as vanilla"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]",
+        "note": "born lots right after load (game 2 is a born game). left may already be 0: rc1i-rerun1 filled all lots before the check, the fill must finish anyway for the re-cloud baselines, so marks [1-9] proves the born game"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 10,
+        "note": "no hold: the fill pages every born lot in; each passed check records the re-cloud baseline (D3)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornLeft"
+        },
+        "note": "every born lot paged in (bare int answer: path \"\")",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornLeft"
+          },
+          "all": [
+            {
+              "path": "",
+              "equals": 0
+            }
+          ],
+          "everyS": 20,
+          "maxS": 1200
+        }
+      },
+      {
+        "soft": true,
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedSpawnGateCheck",
+          "args": [
+            "hh"
+          ]
+        },
+        "mustMatch": "^cloudedborn: spawngate check hh ok lot=0x[0-9A-F]{16} spawned=1 in-household-lot=1 alive=1 cleared-delta=0 blocked-delta=0 cloudable=0 clouded=0$",
+        "note": "household exemption: a spawn forced onto the household lot is placed and stays; cleared and blocked counters do not move, the lot is not clouded and RecloudDecide refuses it (the test spawn is destroyed again)"
+      },
+      {
+        "soft": true,
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedSpawnGateCheck",
+          "args": [
+            "seed"
+          ]
+        },
+        "mustMatch": "^cloudedborn: spawngate check seed ok lot=0x[0-9A-F]{16} spawns=[1-9][0-9]* oneshot=[01] spawner=\\w+$",
+        "note": "forced spawn: EA's ForceAnUnscheduledSpawnAttempt on a community-lot spawner (class A) plus an AshPile (class B), on a lot RecloudDecide accepts",
+        "hollow": "no community lot with a spawner RecloudDecide accepts in this world"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-kind:spawnseed"
+          ]
+        },
+        "mustMatch": "^recloud: begun recloud-kind:spawnseed$",
+        "note": "clear path: re-cloud the seeded lot; SgClear runs before the census",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-poll"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "recloud: recloud out lot=0x[0-9A-F]{16} objects=[0-9]+ "
+            }
+          ],
+          "everyS": 2,
+          "maxS": 120
+        }
+      },
+      {
+        "soft": true,
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedSpawnGateCheck",
+          "args": [
+            "verify-clear"
+          ]
+        },
+        "mustMatch": "^cloudedborn: spawngate check verify-clear ok lot=0x[0-9A-F]{16} seeded=[1-9][0-9]*\\+[01] cleared=[1-9][0-9]* oneshot=[0-9]+ native-drop=([0-9]+) sum=\\1$",
+        "note": "cleared >= 1 (the seeded spawn), native-drop equals sum for that lot"
+      },
+      {
+        "soft": true,
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedSpawnGateCheck",
+          "args": [
+            "block"
+          ]
+        },
+        "mustMatch": "^cloudedborn: spawngate check block ok lot=0x[0-9A-F]{16} blocked-delta=[1-9][0-9]* spawner=\\w+$",
+        "note": "block path: another spawner is moved onto the clouded lot for one attempt, EA's spawn is placed there and the gate destroys it (counter 6021)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 30,
+        "note": "sim hours pass while the lot is out, so the catch-up has alarms to replay"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 5,
+        "note": "re-cloud and page-in run on unpaused frames only"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-in"
+          ]
+        },
+        "mustMatch": "recloud: in asked 1 started 1 ",
+        "note": "page the seeded lot back in: catch-up replays its spawner alarms, round trip checks the census"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.RecloudPending"
+        },
+        "note": "page-in done",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.RecloudPending"
+          },
+          "all": [
+            {
+              "path": "",
+              "equals": 0
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        }
+      },
+      {
+        "soft": true,
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedSpawnGateCheck",
+          "args": [
+            "verify-block"
+          ]
+        },
+        "mustMatch": "^cloudedborn: spawngate check verify-block ok lot=0x[0-9A-F]{16} blocked=[1-9][0-9]* oneshot=[0-9]+$",
+        "note": "the page-in line of the seed lot counted the blocked spawn"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "roundtrip"
+          ]
+        },
+        "mustMatch": "cloudedborn: roundtrip listed [1-9][0-9]* equal [1-9][0-9]* differs 0 pending 0",
+        "note": "round trip equal after page-in (also on the seeded lot)"
+      }
+    ],
+    "regexCases": {
+      "^cloudedborn: spawngate check hh ok lot=0x[0-9A-F]{16} spawned=1 in-household-lot=1 alive=1 cleared-delta=0 blocked-delta=0 cloudable=0 clouded=0$": {
+        "match": [
+          "cloudedborn: spawngate check hh ok lot=0x0812000000000123 spawned=1 in-household-lot=1 alive=1 cleared-delta=0 blocked-delta=0 cloudable=0 clouded=0"
+        ],
+        "noMatch": [
+          "cloudedborn: spawngate check hh FAIL lot=0x0812000000000123 spawned=1 in-household-lot=1 alive=1 cleared-delta=0 blocked-delta=1 cloudable=0 clouded=0",
+          "cloudedborn: spawngate check hh ok lot=0x0812000000000123 spawned=1 in-household-lot=1 alive=1 cleared-delta=1 blocked-delta=0 cloudable=0 clouded=0"
+        ]
+      },
+      "^cloudedborn: spawngate check seed ok lot=0x[0-9A-F]{16} spawns=[1-9][0-9]* oneshot=[01] spawner=\\w+$": {
+        "match": [
+          "cloudedborn: spawngate check seed ok lot=0x0812000000000123 spawns=2 oneshot=1 spawner=InsectSpawner"
+        ],
+        "noMatch": [
+          "cloudedborn: spawngate check seed FAIL no community lot with a spawner that RecloudDecide accepts",
+          "cloudedborn: spawngate check seed ok lot=0x0812000000000123 spawns=0 oneshot=1 spawner=InsectSpawner"
+        ]
+      },
+      "^recloud: begun recloud-kind:spawnseed$": {
+        "match": [
+          "recloud: begun recloud-kind:spawnseed"
+        ],
+        "noMatch": [
+          "recloud: REFUSED no loaded lot of kind spawnseed"
+        ]
+      },
+      "recloud: recloud out lot=0x[0-9A-F]{16} objects=[0-9]+ ": {
+        "match": [
+          "recloud: recloud out lot=0x0812000000000123 objects=57 census=0x1A2B3C4D same=0 ms=3.1"
+        ],
+        "noMatch": [
+          "recloud: REFUSED no lot RecloudDecide accepts"
+        ]
+      },
+      "^cloudedborn: spawngate check verify-clear ok lot=0x[0-9A-F]{16} seeded=[1-9][0-9]*\\+[01] cleared=[1-9][0-9]* oneshot=[0-9]+ native-drop=([0-9]+) sum=\\1$": {
+        "match": [
+          "cloudedborn: spawngate check verify-clear ok lot=0x0812000000000123 seeded=2+1 cleared=2 oneshot=1 native-drop=3 sum=3"
+        ],
+        "noMatch": [
+          "cloudedborn: spawngate check verify-clear FAIL lot=0x0812000000000123 seeded=2+1 cleared=2 oneshot=1 native-drop=2 sum=3",
+          "cloudedborn: spawngate check verify-clear FAIL no clear line for the seed lot",
+          "cloudedborn: spawngate check verify-clear FAIL lot=0x0812000000000123 seeded=2+1 cleared=0 oneshot=0 native-drop=0 sum=0"
+        ]
+      },
+      "^cloudedborn: spawngate check block ok lot=0x[0-9A-F]{16} blocked-delta=[1-9][0-9]* spawner=\\w+$": {
+        "match": [
+          "cloudedborn: spawngate check block ok lot=0x0812000000000123 blocked-delta=1 spawner=InsectSpawner"
+        ],
+        "noMatch": [
+          "cloudedborn: spawngate check block FAIL no spawn was blocked, spawners tried 8",
+          "cloudedborn: spawngate check block FAIL seed lot is not clouded"
+        ]
+      },
+      "^cloudedborn: spawngate check verify-block ok lot=0x[0-9A-F]{16} blocked=[1-9][0-9]* oneshot=[0-9]+$": {
+        "match": [
+          "cloudedborn: spawngate check verify-block ok lot=0x0812000000000123 blocked=1 oneshot=0"
+        ],
+        "noMatch": [
+          "cloudedborn: spawngate check verify-block FAIL lot=0x0812000000000123 blocked=0 oneshot=0",
+          "cloudedborn: spawngate check verify-block FAIL no page-in line for the seed lot"
+        ]
+      },
+      "recloud: in asked 1 started 1 ": {
+        "match": [
+          "recloud: in asked 1 started 1 pending 1"
+        ],
+        "noMatch": [
+          "recloud: in asked 0 started 0 pending 0",
+          "recloud: in asked 1 started 0 pending 0"
+        ]
+      },
+      "cloudedborn: roundtrip listed [1-9][0-9]* equal [1-9][0-9]* differs 0 pending 0": {
+        "match": [
+          "cloudedborn: roundtrip listed 40 equal 40 differs 0 pending 0"
+        ],
+        "noMatch": [
+          "cloudedborn: roundtrip listed 40 equal 39 differs 1 pending 0",
+          "cloudedborn: roundtrip listed 0 equal 0 differs 0 pending 0"
+        ]
+      }
+    }
+  },
+  {
     "id": "clouded-savecomplete-sv",
     "bug": "docs/370 §54: a save made while lots are out must hold every lot (mod-off safe), then re-cloud",
     "fix": "kCloudedSaveComplete (CloudedSaveAll.cs)",
