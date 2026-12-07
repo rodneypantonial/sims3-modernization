@@ -1504,6 +1504,7 @@ namespace Ts3Fixes
             }
             if (op.StartsWith("catchup")) return CxCheck(op);   // docs/370 §54 harness
             if (op == "venuenpc" || op == "venuehh") return VnVisitCheck(op == "venuehh");   // docs/370 §43 lever 1
+            if (op == "venuetele" || op == "venuetele-poll") return VnTeleCheck(op == "venuetele-poll");   // docs/370 §43.1 H8 teleport arrival
             if (op.StartsWith("savecomplete-")) return ScHarness(op);   // docs/370 §67
             if (op == "desimhome" || op == "desimhomepos") return UdHomeCheck(op == "desimhomepos");   // docs/370 §42: a de-instantiated resident comes home (destination page-in)
             if (op == "desimstate") return UdState();   // docs/370 §42: fades by kind, inventory stashed / restored, beds released
