@@ -8648,3 +8648,18 @@ I-670-11 is settled by static reading: its premise (NRaas walks a reloaded lot i
 - [verified] `Rivervue.world` holds objects on 4 of 95 lots; the save holds the town. 25 CC rabbit-hole rug products are new instances of EA rabbit-hole classes (none overrides an EA instance).
 - [inferred] The save carries no WorldBuilderDataObject (the world file does): the scan needs `--wb-known`; the live game loads both.
 - [inferred] Rug rabbit holes are held and served by the class-based rabbit-hole code like EA ones; the `velocitygrass.*TowerRug` classes may hit the unknown-assembly pin. Check in the live census.
+
+## 712. Born clouding on save load: deferred bind (2026-12-08, docs/370 §10.2)
+
+Carried from the unmerged `bugfix/clouded-saveload-1204` (its V-660-6/7, I-660-9..11, I-661-1..3; those ids are taken on master).
+
+| Id | Doc | Claim | Status | Check |
+|---|---|---|---|---|
+| V-712-1 | 370 §10.2 | The pending (id, index, stack) rows live in the ScriptComponent type object's vector `+0x18` (16-byte rows), filled by `0x94FCE0` while slot `+0x24` reads a lot; on a save load the drain `0x94EF80` runs once after every lot and never truncates `+0x18` | verified (capstone, Steam 1.67, 2026-12-04) | - |
+| V-712-2 | 370 §10.2 | The drain binds per row through host `+0xEC` `0xD7EC50` (new ScriptProxy, `BindLoadedObject`) and host `+0xF0` `0xD74390` (stack), gated by `0x11E90F4` and host `+0x3C`; failed bind flags object `+0x28` with `0x400000` | verified (capstone) | - |
+| I-712-1 | 370 §10.2 | A later slot `+0x24` with the set's script context `+0x42` set queues rows that bind exactly as the load would have | inferred | queue clouded-saveload-1208: `saveload in lot .. bound N` > 0, round trip differs 0 |
+| I-712-2 | 370 §10.2 | The `.nhd` working copy a save load read stays byte-stable until the next save | inferred | no page-in rc -4 on a deferred row |
+| I-712-3 | 370 §10.2 | Nothing outside the bind needs `ScriptProxy.PostLoad` for a deferred object beyond what `Init(postLoad)` in the bind does | inferred | 0 script errors, round trip equal |
+| I-712-4 | 370 §10.2 | `GetCurrentGameGuid()` and `SimClock.CurrentTicks` hold the loaded save's values at `EndLoadObjects` | inferred | `clouded: saveload defer-match yes` (NO names the differing side) |
+| I-712-5 | 370 §10.2 | Reader objects that are script logic with a null proxy after the drain are the deferred lots' objects (plus orphans); holding them changes no other object's post-load order | inferred | heldpost close to the deferred object count, finish leftovers small |
+| I-712-6 | 370 §10.2 | Data objects (not script logic) of a deferred lot post-loading at load time, before their owner binds, give no visible difference | inferred | round trip + 0 script errors on SV and Rivervue |

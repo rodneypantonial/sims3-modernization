@@ -986,6 +986,21 @@ static class CloudedCensusTest
             n.HouseholdHome = 0; n.Occupied = -1; Check(!CloudedCore.VacantRow(n, true), "unknown occupancy: never flagged");
             Check(!CloudedCore.VacantRow(Clear(), true), "community lot: no vacant flag");
         }
+        // save-load hold: only script logic known unbound waits; unknown post-loads now (vanilla order)
+        Check(CloudedCore.HoldObject(true, CloudedCore.kNo) && !CloudedCore.HoldObject(true, CloudedCore.kYes)
+            && !CloudedCore.HoldObject(true, CloudedCore.kUnknown) && !CloudedCore.HoldObject(false, CloudedCore.kNo), "hold object");
+        // defer list: cloudable community lot or vacant home, no owner; any unknown = not listed (docs/370 10.1, §10.2)
+        Check(CloudedCore.DeferListable(CloudedCore.kCloudable, CloudedCore.kYes, CloudedCore.kNo, false), "defer listable");
+        Check(CloudedCore.DeferListable(CloudedCore.kCloudable, CloudedCore.kNo, CloudedCore.kNo, true), "defer listable: vacant home");
+        Check(!CloudedCore.DeferListable(CloudedCore.kActive, CloudedCore.kYes, CloudedCore.kNo, false) && !CloudedCore.DeferListable(CloudedCore.kCloudable, CloudedCore.kNo, CloudedCore.kNo, false)
+            && !CloudedCore.DeferListable(CloudedCore.kCloudable, CloudedCore.kUnknown, CloudedCore.kNo, false) && !CloudedCore.DeferListable(CloudedCore.kCloudable, CloudedCore.kYes, CloudedCore.kYes, false)
+            && !CloudedCore.DeferListable(CloudedCore.kCloudable, CloudedCore.kYes, CloudedCore.kUnknown, false), "defer not listable");
+        Check(!CloudedCore.DeferListable(CloudedCore.kCloudable, CloudedCore.kUnknown, CloudedCore.kNo, true)
+            && !CloudedCore.DeferListable(CloudedCore.kCloudable, CloudedCore.kNo, CloudedCore.kYes, true)
+            && !CloudedCore.DeferListable(CloudedCore.kHome, CloudedCore.kNo, CloudedCore.kNo, true)
+            && !CloudedCore.DeferListable(CloudedCore.kActive, CloudedCore.kNo, CloudedCore.kNo, true)
+            && !CloudedCore.DeferListable(CloudedCore.kHouseholdNear, CloudedCore.kNo, CloudedCore.kNo, true)
+            && !CloudedCore.DeferListable(CloudedCore.kUnknownFact, CloudedCore.kNo, CloudedCore.kNo, true), "defer not listable: household home, active, near household, unknown, owned");
         Console.WriteLine(sFails == 0 ? "cloudedcensus selftest: PASS" : "cloudedcensus selftest: " + sFails + " FAIL");
         Environment.Exit(sFails == 0 ? 0 : 1);
     }

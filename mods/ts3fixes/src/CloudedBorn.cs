@@ -54,6 +54,14 @@ namespace Ts3Fixes
         [MethodImpl(MethodImplOptions.InternalCall)] public static extern uint ScriptPair(int i, int what);   // 0 id lo, 1 id hi, 2 stream index
         [MethodImpl(MethodImplOptions.InternalCall)] public static extern uint TreeMerge(int i, int what);   // docs/370 §120 (ic version 4; 3 on treedrop1207e only): i < 0 count; 0/1 removed, 2/3 kept, 4/5 lot (lo/hi)
         [MethodImpl(MethodImplOptions.InternalCall)] public static extern uint PageInCost(int what);   // docs/384 §7: timers of the last page-in, us (CL_IC_VERSION 3)
+        // save-load deferral (docs/370 10.1, §10.2; CL_IC_VERSION 5): stage op 0 begin (source of lot id), 1 row, 4 vacant-home row, 2 drop, 3 arm (lo 1) / disarm
+        [MethodImpl(MethodImplOptions.InternalCall)] public static extern int DeferStage(int op, uint lo, uint hi, uint count, uint census, uint worth);
+        [MethodImpl(MethodImplOptions.InternalCall)] public static extern int DeferMatch(uint gLo, uint gHi, uint tLo, uint tHi);
+        [MethodImpl(MethodImplOptions.InternalCall)] public static extern int DeferCount();
+        [MethodImpl(MethodImplOptions.InternalCall)] public static extern int Bound(int i);   // save index bound by the last page-in; i < 0 = count
+        [MethodImpl(MethodImplOptions.InternalCall)] public static extern uint DeferRow(uint lo, uint hi, int what);   // defer list row of the load (0 count, 1 census); ~0 = none
+        [MethodImpl(MethodImplOptions.InternalCall)] public static extern int DeferLoadNow();
+        [MethodImpl(MethodImplOptions.InternalCall)] public static extern uint Census(int op, uint lo, uint hi, uint count, uint census);   // 0 begin, 1 add, 2 write, 3 read (count 0 = count, else census)
     }
 
     // docs/370 §113: the only callers of CloudedNative besides Fixes.CbLive. ts3native registers the icalls only when [Clouded]
@@ -77,6 +85,14 @@ namespace Ts3Fixes
         public static void Log(string line) { if (Fixes.CbLive()) CloudedNative.Log(line); }
         public static int Seen(string line) { return Fixes.CbLive() ? CloudedNative.Seen(line) : 1; }
         public static uint ListRow(uint lo, uint hi, int what) { return Fixes.CbLive() ? CloudedNative.ListRow(lo, hi, what) : ~0u; }
+        // save-load (docs/370 §10.2, CL_IC_VERSION 5): callers also check CslNative() (Version >= 5)
+        public static int DeferStage(int op, uint lo, uint hi, uint count, uint census, uint worth) { return Fixes.CbLive() ? CloudedNative.DeferStage(op, lo, hi, count, census, worth) : -1; }
+        public static int DeferMatch(uint gLo, uint gHi, uint tLo, uint tHi) { return Fixes.CbLive() ? CloudedNative.DeferMatch(gLo, gHi, tLo, tHi) : 0; }
+        public static int DeferCount() { return Fixes.CbLive() ? CloudedNative.DeferCount() : 0; }
+        public static int Bound(int i) { return Fixes.CbLive() ? CloudedNative.Bound(i) : -1; }
+        public static uint DeferRow(uint lo, uint hi, int what) { return Fixes.CbLive() ? CloudedNative.DeferRow(lo, hi, what) : ~0u; }
+        public static int DeferLoadNow() { return Fixes.CbLive() ? CloudedNative.DeferLoadNow() : -1; }
+        public static uint Census(int op, uint lo, uint hi, uint count, uint census) { return Fixes.CbLive() ? CloudedNative.Census(op, lo, hi, count, census) : 0; }
         public static int OutBegin(uint lo, uint hi) { return Fixes.CbLive() ? CloudedNative.OutBegin(lo, hi) : -1; }
         public static int OutWrite(int objectCount, uint census, int same) { return Fixes.CbLive() ? CloudedNative.OutWrite(objectCount, census, same) : -99; }
         public static int OutAbort() { return Fixes.CbLive() ? CloudedNative.OutAbort() : 0; }
@@ -220,8 +236,8 @@ namespace Ts3Fixes
             Patch(typeof(Sims3.Gameplay.Objects.Vehicles.FoodTruckBase), "OneShotRouteToLot", Type.EmptyTypes, typeof(CbTruckHook), "RouteHook", "RouteOrig");
             Patch(typeof(Sims3.Gameplay.Objects.Vehicles.IceCreamTruck), "OneShotRouteToLot", Type.EmptyTypes, typeof(CbTruckHook), "IceHook", "IceOrig");
             // §53 S3: every save path (menu, sync callers, autosave mods, travel) passes one of EA's two static save calls
-            Patch(typeof(LoadSaveManager), "SaveGame", new Type[] { typeof(LoadSaveFileInfo), typeof(bool) }, typeof(CbSaveHook), "SaveGameHook", "SaveGameOrig");
-            Patch(typeof(LoadSaveManager), "SaveTravel", Type.EmptyTypes, typeof(CbSaveHook), "SaveTravelHook", "SaveTravelOrig");
+            sCbSaveHooked = Patch(typeof(LoadSaveManager), "SaveGame", new Type[] { typeof(LoadSaveFileInfo), typeof(bool) }, typeof(CbSaveHook), "SaveGameHook", "SaveGameOrig");
+            sCbSaveHooked &= Patch(typeof(LoadSaveManager), "SaveTravel", Type.EmptyTypes, typeof(CbSaveHook), "SaveTravelHook", "SaveTravelOrig");
         }
 
         // native first: CloudedNative is registered only when [Clouded] Born=1 went live; every CloudedIc wrapper asks this first.
@@ -248,6 +264,7 @@ namespace Ts3Fixes
             sCbChecked = false; sCbMarkedWorld = null; SpTravelHook();
             RcWorldLoaded();   // re-cloud (CloudedRecloud.cs): this world's state starts empty
             if (!CbLive()) return;
+            CslArm();   // docs/370 §10.1: native defers a save load only while armed
             sCbEpoch++; sCbBornT0 = -1; sCbHold = false; sCbFreezeChecks = false; sCbBank = 0; sCbBackoff.Clear(); sCbFails.Clear(); sCbSettle.Clear(); sCbMust.Clear(); sCbSeenSit.Clear(); sCbHhBorn.Clear(); sCbNextScan = 0; UdReset(); CbChestReset(); ScReset();
             // docs/370 §92: a travel / save load pages born lots in before this event (Sim.InternalOnSetLotCurrent -> VnDest; OL
             // c1205c13: 20 of 28). Their checks, kept / arch lists and data-object notes stay (CbWorldQuit drops the last world's);
@@ -299,7 +316,9 @@ namespace Ts3Fixes
             sCbChecks.Clear(); sCbKept.Clear(); sCbHidden.Clear(); sCbArch.Clear(); sCbWbdOurs.Clear(); sCbWbdForeign.Clear();   // §92: not at the next load
             sCbPlaced.Clear();   // §104 R2b
             MpReset();   // docs/376 §11.12 GC-11
+            CslDrop();   // docs/370 §10.1: a held save load ends with its world
             if (!CbLive()) return;
+            CslArm();
             CdQuit();
             CiResWorld(false);   // docs/370 §65.8
             try { CloudedIc.Quit(); } catch (Exception) { }
@@ -938,8 +957,14 @@ namespace Ts3Fixes
             try
             {
                 RcBeforePageIn(id);   // re-cloud: token counters start fresh, page rows counted
-                rc = CloudedIc.PageIn(Lo(id), Hi(id));
-                if (rc == -7) rc = CbClearEnsure(id, out lag);
+                bool csl = CslDeferred(id);   // docs/370 §10.2: a save-load deferred row binds against the held reader
+                CslBefore(csl);
+                try
+                {
+                    rc = CloudedIc.PageIn(Lo(id), Hi(id));
+                    if (rc == -7) rc = CbClearEnsure(id, out lag);   // its second native page-in binds too
+                }
+                finally { CslAfter(csl); }   // the bound objects post-load, the load statics parked again
                 // docs/370 §64.5: held world-file script state bound as the world load would (kCloudedBornScriptState). -21 is a lot that is
                 // in (count differs before script init) with its pairs recorded: §64.6, most born page-ins are -21 and were never bound
                 if (rc == 0 || rc == -21) BsBind(id);
@@ -947,7 +972,7 @@ namespace Ts3Fixes
                 if ((rc == 0 || rc == -21) && sRcLots.TryGetValue(id, out rcl)) try { RcFxDiag(id, rcl.Refs, "pre"); } catch (Exception x) { DiagLine("recloud fx-diag lot=0x" + id.ToString("X16") + " threw " + x.GetType().Name); }
             }
             // native's census field is not the check any more (that comes after init): the managed pagein line is the result
-            finally { sCdOwn--; CloudedIc.Done(Lo(id), Hi(id), rc, 1); }
+            finally { sCdOwn--; CloudedIc.Done(Lo(id), Hi(id), rc, 1); CslAfterDone(); }
             k.Rc = rc; k.Ms = (CbNowUs() - t0) / 1000.0;
             // -21 = native's count right after the load, before script init and EnsureLotObjects: the lot is in, the check decides
             int[] st;
@@ -1055,10 +1080,12 @@ namespace Ts3Fixes
             CbDiag("cloudedborn: save-flush " + (travel ? "travel" : "game") + " pending=" + pending + " frames=" + frames + " left=" + sCbChecks.Count + " forced=" + forced + " swept=" + swept);
         }
 
+        static bool sCbSaveHooked;   // both EA save calls hooked (cloudedsaveload arms only then: its save step rides here)
         public class CbSaveHook
         {
             public static uint SaveGameHook(LoadSaveFileInfo info, bool bIsTravelling)
             {
+                CslSaveStep(bIsTravelling ? "travel save" : "save");   // docs/370 §10.2: no lot stays deferred into a save
                 long t0 = CbNowUs();
                 List<ulong> sc = ScPageInAll();   // docs/370 §67 save-complete (off: empty, no-op)
                 CbSaveFlush(bIsTravelling);
@@ -1068,7 +1095,7 @@ namespace Ts3Fixes
                 return r;
             }
             public static uint SaveGameOrig(LoadSaveFileInfo info, bool bIsTravelling) { return 0; } // LoadSaveManager.SaveGame
-            public static uint SaveTravelHook() { long t0 = CbNowUs(); List<ulong> sc = ScPageInAll(); CbSaveFlush(true); double ms = (CbNowUs() - t0) / 1000.0; uint r = SaveTravelOrig(); ScAfterSave(sc, true, r, ms); return r; }
+            public static uint SaveTravelHook() { CslSaveStep("travel save"); long t0 = CbNowUs(); List<ulong> sc = ScPageInAll(); CbSaveFlush(true); double ms = (CbNowUs() - t0) / 1000.0; uint r = SaveTravelOrig(); ScAfterSave(sc, true, r, ms); return r; }
             public static uint SaveTravelOrig() { return 0; } // LoadSaveManager.SaveTravel
         }
 
@@ -1517,6 +1544,9 @@ namespace Ts3Fixes
             if (op == "ids" || op == "idsrefs") return CiCheckOp(op == "idsrefs");   // docs/370 sec. 65 stable ids
             if (op == "urns" || op == "urnsref") return BuUrnsOp(op == "urnsref");   // docs/370 §71.4 dead Sims' relationship / family-tree hash
             if (op == "script" || op == "scriptref") return BsCensusOp(op == "scriptref");   // docs/370 §64.5 per-object script-state hash
+            if (op == "censusdump") return CslCensusDump();   // docs/370 §10.2 save-load born: vanilla census of every lot
+            if (op == "saveload-roundtrip") return CslRoundTrip();   // docs/370 §10.2: deferred lots equal the vanilla census
+            if (op == "saveload-hh") return CslHouseholdCheck();   // docs/370 §10.2: no household lot deferred
             if (op != null && op.StartsWith("deadrel")) return CiDeadRelOp(op);   // docs/370 sec. 65: dead Sim relationships + family tree hash
             if (op == "ghostout" || op == "ghoststate" || op == "ghostspawn") return CiGhostOp(op);   // docs/370 sec. 65.11: ghost rule queue step
             // docs/370 §60 B3/B4: venue-type equality at the mark and at page-in (no = 0 expected), EA venue placement page-ins
@@ -1567,7 +1597,8 @@ namespace Ts3Fixes
             if (op == "clean") return "cloudedborn: clean skip lists " + CloudedIc.Mark(4, 0, 0, 0, 0, 0, 0);
             int[] c = PatchCounters();
             return "cloudedborn: status left " + n + " marks " + c[6003] + " ok " + c[6004] + " failed " + c[6005] + " refills " + c[6006] + " forced " + c[6007]
-                + " manifests " + c[6008] + " unknown " + c[6009] + " differs " + c[6010] + " sitpending " + c[6011] + " checks " + sCbChecks.Count;
+                + " manifests " + c[6008] + " unknown " + c[6009] + " differs " + c[6010] + " sitpending " + c[6011] + " checks " + sCbChecks.Count
+                + " deferred " + CslDeferCount() + " holds " + c[6074] + " heldpost " + c[6075] + " loadnow " + c[6076] + " savefail " + c[6077];   // docs/370 §10.2
         }
 
         static bool sCbFreezeChecks;   // harness pageinsave: checks wait until a save starts (CbSaveFlush clears it)

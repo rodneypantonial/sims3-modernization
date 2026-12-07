@@ -509,6 +509,18 @@ namespace Ts3Fixes
             f.ActiveLot = kNo; f.HouseholdHome = kNo; f.HouseholdProperty = kNo; f.HouseholdNear = kNo; f.CameraNear = kNo;
         }
 
+        // Save load with deferred lots (docs/370 10.1). A reader object waits for its lot's page-in only when it is script
+        // logic whose proxy is known to be unbound; unknown = post-load now, in EA's order (vanilla).
+        public static bool HoldObject(bool scriptLogic, int proxyBound) { return scriptLogic && proxyBound == kNo; }
+
+        // The defer list written at a save (docs/370 10.1, §10.2): live facts cloudable (Decide: household home / property, active lot,
+        // near household or selected Sims, Sims on it or referring to it all refuse; unknown refuses), and either a community lot or a
+        // vacant home (VacantRow with no household: no NPC home, a save load has no de-sim), no household or venue owner. Unknown = not listed.
+        public static bool DeferListable(int decide, int community, int owned, bool vacantHome)
+        {
+            return decide == kCloudable && owned == kNo && (community == kYes || (community == kNo && vacantHome));
+        }
+
         // Class census of a lot: FNV-1a over the sorted class names (object ids differ between new games). Atlas Born.ClassCensus.
         public static uint ClassCensus(List<string> classes)
         {
