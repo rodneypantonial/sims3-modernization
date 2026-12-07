@@ -50,7 +50,7 @@ export function collect(root: string, memoryDir?: string): Item[] {
   return files.flatMap(([p, name]) => scan(readFileSync(p, 'utf8'), name));
 }
 
-export const BRANCH_RE = /\b(?:feature|bugfix|hotfix|release|docs|gaps|import|integration|test)\/[A-Za-z0-9._-]*[A-Za-z0-9_]/g;
+export const BRANCH_RE = /\b(?:feature|bugfix|hotfix|release|docs|gaps|import|integration|test)\/(?!\d|handoff\b)[A-Za-z0-9._-]*[A-Za-z0-9_]/g;
 export const branchesOf = (s: string) => [...new Set(s.match(BRANCH_RE) ?? [])];
 type Git = (a: string[]) => string | null;
 const realGit: Git = a => { try { return execFileSync('git', a, { cwd: ROOT, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], timeout: 30000 }).trim(); } catch { return null; } };
@@ -106,7 +106,7 @@ text line that is no bullet, parked
   assert.deepEqual(scan('description: "READ FIRST: ready queues, 12 unmerged branches"', 'm')[0].status, 'NOT-MERGED');
   assert.equal(format([{ file: 'a', line: 1, status: 'OPEN', summary: 's' }, { file: 'b', line: 2, status: 'OPEN', summary: 't' }]).at(-1), 'total 2: OPEN 2');
   assert.equal(format([]).at(-1), 'total 0: -');
-  assert.deepEqual(branchesOf('x (branch gaps/born-urn-1205 , on bugfix/a.b-1) and gaps/born-urn-1205.'), ['gaps/born-urn-1205', 'bugfix/a.b-1']);
+  assert.deepEqual(branchesOf('x (branch gaps/born-urn-1205 , on bugfix/a.b-1) and gaps/born-urn-1205, docs/370 docs/handoff/x.md'), ['gaps/born-urn-1205', 'bugfix/a.b-1']);
   const fake = (m: Record<string, string | null>): Git => a => (a.join(' ') in m ? m[a.join(' ')] : null);
   assert.equal(branchState('gaps/x', 'master', fake({})), 'gaps/x MISSING');
   const g = fake({ 'rev-parse --verify -q gaps/x^{commit}': 'h', 'rev-parse --short=9 gaps/x^{commit}': 'abc', 'rev-list --count master..gaps/x': '3' });
