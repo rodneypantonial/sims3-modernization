@@ -178,7 +178,7 @@ export function pickTagRun(runs: TagRun[], sha: string, pushedAtMs: number): num
 // --- runner ---
 
 type Opts = { yes: boolean; repo: string; remote: string; src: string; ref: string; branch: string; message: string;
-  authorName: string; authorEmail: string; tag?: string; nativeVersion?: string; ini: string; pkg: string; prevIni?: string; prevPkg?: string; quiet?: boolean; noMerge?: boolean };
+  authorName: string; authorEmail: string; tag?: string; nativeVersion?: string; ini: string; pkg: string; prevIni?: string; prevPkg?: string; quiet?: boolean; noMerge?: boolean; tmpRoot?: string };
 
 // Every child gets a timeout and no prompts (a credential helper waiting for input hung the queue-end sync 3x on 2026-11-09).
 // Network git/gh: 120 s, local git/tar: 30 s, node check scripts: 600 s. Auth for git over https comes from the env token as an
@@ -227,7 +227,13 @@ function walk(dir: string, out: string[] = []): string[] {
   return out;
 }
 
+// The clone lives in a temp dir (the old code leaked ~456 per day: every error path, every dry run, every self-check run). Removed on every
+// error and on --yes; only a successful dry run keeps it, for review (the CLI prints the path).
 export function publish(o: Opts): { clone: string; commit: string } {
+  const tmp = mkdtempSync(join(o.tmpRoot ?? tmpdir(), 'ts3-publish-')); let keep = false;
+  try { const r = publishIn(o, tmp); keep = !o.yes; return r; } finally { if (!keep) rmSync(tmp, { recursive: true, force: true }); }
+}
+function publishIn(o: Opts, tmp: string): { clone: string; commit: string } {
   const log = (s: string) => { if (!o.quiet) console.log(s); };
   let n = 0, stopped = false;
   const step = (s: string) => log(`${++n}. ${s}`);
@@ -252,7 +258,7 @@ export function publish(o: Opts): { clone: string; commit: string } {
     step(`gh account ${login}`);
   }
 
-  const tmp = mkdtempSync(join(tmpdir(), 'ts3-publish-')), clone = join(tmp, 'pub');
+  const clone = join(tmp, 'pub');
   step(`clone ${o.remote} -> ${clone}`);
   run('git', ['clone', '-q', '--depth', '1', '--filter=blob:none', '--no-checkout', '-c', 'core.autocrlf=false', ...(token() ? [] : ['-c', 'credential.helper=', '-c', 'credential.helper=!gh auth git-credential']), o.remote, clone]);
   step(`branch ${o.branch}`);
@@ -526,14 +532,17 @@ function selfCheck(): void {
     const before = head();
     const o: Opts = { yes: false, repo: 'example/public', remote: bare, src, ref: 'master', branch: 'sync/test', message: 'Sync\n\nbody',
       authorName: 't', authorEmail: 't@example.com', ini: '', pkg: '', quiet: true };
+    const tmpRoot = join(tmp, 'tmproot'); mkdirSync(tmpRoot); o.tmpRoot = tmpRoot;
     const r = publish(o);
+    assert.equal(readdirSync(tmpRoot).length, 1, 'dry run keeps exactly its clone dir for review');
     assert.equal(readFileSync(join(r.clone, 'docs/a.md'), 'utf8'), 'log in C:\\Users\\<user>\\Documents on <pc>\n', 'clone scrubbed');
     assert.ok(!existsSync(join(r.clone, 'OLD.md')), 'old tree removed');
     assert.equal(run('git', ['show', '-s', '--format=%an <%ae>|%s'], r.clone), 't <t@example.com>|Sync', 'commit author + summary');
     assert.equal(head(), before, 'dry run pushed nothing');
     assert.equal(run('git', ['--git-dir', bare, 'branch', '--list', 'sync/test']), '', 'no branch on the remote');
     const nm = publish({ ...o, branch: 'sync/test-nm', noMerge: true }); // dry run: stops after the PR step, nothing pushed
-    assert.ok(nm.commit, '--no-merge still commits in the clone'); assert.equal(head(), before, '--no-merge dry run pushed nothing');
+    assert.ok(nm.commit, '--no-merge still commits in the clone');
+    for (const k of [r, nm]) rmSync(resolve(k.clone, '..'), { recursive: true, force: true }); assert.equal(readdirSync(tmpRoot).length, 0, 'review clones removed'); assert.equal(head(), before, '--no-merge dry run pushed nothing');
     // a secret in the source stops the sync before the commit
     writeFileSync(join(src, 'docs/b.md'), `token ${fake[2]}\n`); g(src, 'add', '-A'); g(src, 'commit', '-qm', 'two');
     assert.throws(() => publish({ ...o, branch: 'sync/test2' }), /possible secrets[\s\S]*docs\/b.md: AWS access key/, 'secret stops the sync');
@@ -541,6 +550,7 @@ function selfCheck(): void {
     g(src, 'rm', '-q', 'docs/b.md'); writeFileSync(join(src, 'bin.dat'), Buffer.concat([Buffer.from([0]), Buffer.from(pc)])); g(src, 'add', '-A'); g(src, 'commit', '-qm', 'three');
     assert.throws(() => publish({ ...o, branch: 'sync/test3' }), /still found after scrub[\s\S]*bin.dat/, 'binary leftover stops the sync');
     assert.equal(head(), before, 'still nothing pushed');
+    assert.equal(readdirSync(tmpRoot).length, 0, 'failed syncs (secret, binary leftover) leave no ts3-publish- dir behind');
   } finally { rmSync(tmp, { recursive: true, force: true }); }
   { // --if-behind decision
     const m = { sha: 'a'.repeat(40), at: '2026-11-08T10:00:00Z' }, t = (min: number) => Date.parse(m.at) + min * 60000, b = 'b'.repeat(40);
