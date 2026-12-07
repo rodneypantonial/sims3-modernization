@@ -174,6 +174,8 @@
 #   cloudedcatchup
 # docs/370 sec. 49 cloudedcreatedetect (2026-12-05): diagnostic detector for clouded lots, needs cloudedborn, NOT RUN (queue clouded-createdetect-1205):
 #   cloudedcreatedetect
+# docs/370 10.1 cloudedsaveload (2026-12-04): save-load deferred bind, needs ts3native [Clouded] SaveLoad=1 + cloudedborn, NOT RUN (queue clouded-p2-saveload-1204):
+#   cloudedsaveload
 # contributor PR spotwaitattr (docs/641, 2026-11-23): log and counters only, default off, NOT RUN:
 #   spotwaitattr
 # sweep5 2026-11-28: held OFF by Rodney (crash question, 3 of 9 launches) or log only

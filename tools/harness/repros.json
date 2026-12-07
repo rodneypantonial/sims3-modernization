@@ -245619,6 +245619,566 @@
     }
   },
   {
+    "id": "clouded-saveload-sv",
+    "bug": "docs/370 §10.1 / §10.2: born clouding on save load (seam 1, deferred bind): a save load clouded nothing",
+    "fix": "ts3native clouded.cpp [Clouded] SaveLoad (CL_SLDEF rows, page-in from the save .nhd, bind rows) + ts3fixes CloudedSaveLoad.cs cloudedsaveload",
+    "save": "menu",
+    "note": "NOT RUN (2026-12-08). Harness save made in the job: new game Sunset Valley (first visit, nothing born), census + save while paused, reload (deferred + held), save again (all page in), round trip against the census, reload, live 120 s, save again.",
+    "expect": "censusdump written; defer-list-written lots>0; defer-match yes; hold lots>0; saveload in lot bound>0; household deferred 0; saveload-roundtrip differs 0 pending 0; deferred 0 after every save",
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330
+        },
+        "note": "accept Mod Scripts Found at the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 1800,
+          "accept_all": true,
+          "all_seconds": 1800
+        },
+        "note": "the autopilot accepts new-game dialogs"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Sunset Valley.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game (first visit): every lot loads; cloudedborn marks the skip list, nothing born in this game"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "first visit: no born lots",
+        "mustMatch": "cloudedborn: status left 0 marks [1-9]"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "pause"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "censusdump"
+          ]
+        },
+        "note": "vanilla reference of every lot (lw/clouded/census/<world>.txt), paused: the save below holds the same content",
+        "mustMatch": "cloudedborn: censusdump lots [1-9][0-9]* written"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "CloudedSL-sv"
+        },
+        "waitS": 60,
+        "note": "paused save: cloudedsaveload stages the defer list (cloudable community lots + vacant homes; household lots never), native writes it after the save"
+      },
+      {
+        "cmd": "main_menu",
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600
+        },
+        "note": "quit to the main menu (CbWorldQuit re-arms the deferral)"
+      },
+      {
+        "cmd": "load_save",
+        "args": {
+          "file": "CloudedSL-sv.sims3"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": true
+            },
+            {
+              "path": "sub_state",
+              "equals": "LiveModeState"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 900
+        },
+        "note": "save load 1: the listed lots are deferred (empty), their reader objects held until page-in"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "pause"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "deferred lots right after the load",
+        "mustMatch": "cloudedborn: status left [1-9][0-9]* .* deferred [1-9][0-9]* holds [1-9]"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "saveload-hh"
+          ]
+        },
+        "note": "household untouched: no deferred lot is the household home / property / active lot / under a household Sim",
+        "mustMatch": "cloudedsaveload: household deferred 0 of [1-9][0-9]* "
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "CloudedSL-sv2"
+        },
+        "waitS": 120,
+        "note": "paused save: every deferred lot pages in first (never refused), then the next list is staged"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "saveload-roundtrip"
+          ]
+        },
+        "note": "gate: every deferred lot equals the vanilla census (paused since the census)",
+        "mustMatch": "cloudedborn: saveload-roundtrip listed ([1-9][0-9]*) equal \\1 differs 0 pending 0"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "nothing deferred after the save, held post-loads ran, no load-now, no save failure",
+        "mustMatch": "cloudedborn: status left \\d+ .* deferred 0 holds \\d+ heldpost [1-9][0-9]* loadnow 0 savefail 0"
+      },
+      {
+        "cmd": "main_menu",
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600
+        },
+        "note": "quit to the main menu (CbWorldQuit re-arms the deferral)"
+      },
+      {
+        "cmd": "load_save",
+        "args": {
+          "file": "CloudedSL-sv2.sims3"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": true
+            },
+            {
+              "path": "sub_state",
+              "equals": "LiveModeState"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 900
+        },
+        "note": "save load 2 (list of the second save): deferred again"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "deferred lots again",
+        "mustMatch": "cloudedborn: status left [1-9][0-9]* .* deferred [1-9][0-9]* holds [1-9]"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "saveload-hh"
+          ]
+        },
+        "mustMatch": "cloudedsaveload: household deferred 0 of [1-9][0-9]* "
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 120,
+        "note": "live play with deferred lots: Sims, routes and services page lots in on demand (CbTask must-load scan)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "pause"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        }
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "CloudedSL-sv3"
+        },
+        "waitS": 120,
+        "note": "save after live play: every deferred lot left pages in first"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "nothing deferred, no save failure",
+        "mustMatch": "cloudedborn: status left \\d+ .* deferred 0 holds \\d+ heldpost [1-9][0-9]* loadnow 0 savefail 0"
+      }
+    ]
+  },
+  {
+    "id": "clouded-saveload-rv",
+    "bug": "docs/370 §10.1 / §10.2: born clouding on save load (seam 1, deferred bind): a save load clouded nothing; Rivervue keeps its town in the save (world file 4/95 lots with objects, docs/387)",
+    "fix": "ts3native clouded.cpp [Clouded] SaveLoad (CL_SLDEF rows, page-in from the save .nhd, bind rows) + ts3fixes CloudedSaveLoad.cs cloudedsaveload",
+    "save": "Baseline-Rivervue",
+    "note": "NOT RUN (2026-12-08). Needs Saves/Baseline-Rivervue.sims3 (Rodney copies it); queue.ts gives N/A \"save Baseline-Rivervue missing in Saves/\" without it. Same body as clouded-saveload-sv from the loaded save.",
+    "expect": "censusdump written; defer-list-written lots>0; defer-match yes; hold lots>0; saveload in lot bound>0; household deferred 0; saveload-roundtrip differs 0 pending 0; deferred 0 after every save",
+    "steps": [
+      {
+        "cmd": "game_state",
+        "note": "the job loaded Baseline-Rivervue (first load: no defer list, every lot loads)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "pause"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "censusdump"
+          ]
+        },
+        "note": "vanilla reference of every lot (lw/clouded/census/<world>.txt), paused: the save below holds the same content",
+        "mustMatch": "cloudedborn: censusdump lots [1-9][0-9]* written"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "CloudedSL-rv"
+        },
+        "waitS": 60,
+        "note": "paused save: cloudedsaveload stages the defer list (cloudable community lots + vacant homes; household lots never), native writes it after the save"
+      },
+      {
+        "cmd": "main_menu",
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600
+        },
+        "note": "quit to the main menu (CbWorldQuit re-arms the deferral)"
+      },
+      {
+        "cmd": "load_save",
+        "args": {
+          "file": "CloudedSL-rv.sims3"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": true
+            },
+            {
+              "path": "sub_state",
+              "equals": "LiveModeState"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 900
+        },
+        "note": "save load 1: the listed lots are deferred (empty), their reader objects held until page-in"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "pause"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "deferred lots right after the load",
+        "mustMatch": "cloudedborn: status left [1-9][0-9]* .* deferred [1-9][0-9]* holds [1-9]"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "saveload-hh"
+          ]
+        },
+        "note": "household untouched: no deferred lot is the household home / property / active lot / under a household Sim",
+        "mustMatch": "cloudedsaveload: household deferred 0 of [1-9][0-9]* "
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "CloudedSL-rv2"
+        },
+        "waitS": 120,
+        "note": "paused save: every deferred lot pages in first (never refused), then the next list is staged"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "saveload-roundtrip"
+          ]
+        },
+        "note": "gate: every deferred lot equals the vanilla census (paused since the census)",
+        "mustMatch": "cloudedborn: saveload-roundtrip listed ([1-9][0-9]*) equal \\1 differs 0 pending 0"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "nothing deferred after the save, held post-loads ran, no load-now, no save failure",
+        "mustMatch": "cloudedborn: status left \\d+ .* deferred 0 holds \\d+ heldpost [1-9][0-9]* loadnow 0 savefail 0"
+      },
+      {
+        "cmd": "main_menu",
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600
+        },
+        "note": "quit to the main menu (CbWorldQuit re-arms the deferral)"
+      },
+      {
+        "cmd": "load_save",
+        "args": {
+          "file": "CloudedSL-rv2.sims3"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": true
+            },
+            {
+              "path": "sub_state",
+              "equals": "LiveModeState"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 900
+        },
+        "note": "save load 2 (list of the second save): deferred again"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "deferred lots again",
+        "mustMatch": "cloudedborn: status left [1-9][0-9]* .* deferred [1-9][0-9]* holds [1-9]"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "saveload-hh"
+          ]
+        },
+        "mustMatch": "cloudedsaveload: household deferred 0 of [1-9][0-9]* "
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 120,
+        "note": "live play with deferred lots: Sims, routes and services page lots in on demand (CbTask must-load scan)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "pause"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        }
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "CloudedSL-rv3"
+        },
+        "waitS": 120,
+        "note": "save after live play: every deferred lot left pages in first"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "nothing deferred, no save failure",
+        "mustMatch": "cloudedborn: status left \\d+ .* deferred 0 holds \\d+ heldpost [1-9][0-9]* loadnow 0 savefail 0"
+      }
+    ]
+  },
+  {
     "id": "sweep-ep1",
     "bug": "docs/267: EP1 World Adventures has 286 script types, 271 never seen in our runs; their interactions never ran under our routing / Mono changes",
     "fix": "measurement only: forced interaction sweep of every definition the pack brings (docs/268)",

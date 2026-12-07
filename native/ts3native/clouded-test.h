@@ -1,6 +1,55 @@
 // TestClouded ([Clouded] Born, clouded.cpp, docs/370 P2). Included by selftest.cpp. Host checks: list / manifest parse and
 // round trip, the skip decision on synthetic lot memory (every refusal is a one-byte mutation of the skipped case), the slot
 // swap, the manifest choice and the reload plan (world file changed = refill), the ledger match.
+// [Clouded] SaveLoad (docs/370 §10.1): defer decision (household guard), list header, stem key, row-range bind bookkeeping
+static DWORD g_tbObj[8];
+static int g_tbBindCalls, g_tbStack[8], g_tbStackN;
+static DWORD TbFind(DWORD lo, DWORD) { return lo < 8 && lo != 5 ? lo + 1 : 0; }  // id 5: object gone
+static int TbComp(DWORD obj) { return obj == 3 ? 1 : obj == 4 ? 2 : obj == 7 ? -1 : 0; }  // id 2 component +0x20; id 3 +0x22; id 6 none
+static ClU64 TbBind(DWORD lo, DWORD, DWORD) { g_tbBindCalls++; return lo == 1 ? 0 : 1; }  // id 1: bind fails
+static void TbStack(DWORD, DWORD, int st) { g_tbStack[g_tbStackN++] = st; }
+static void TbFlag(DWORD obj) { g_tbObj[obj] |= 0x400000; }
+static void TestCloudedSaveLoad() {
+    assert(ClDeferDecide(true, true, 1, false, true, false) == 0);    // listed community lot of a .nhd save load: deferred
+    assert(ClDeferDecide(true, true, 0, false, true, false) == 10);   // residential not staged vacant (household homes): never
+    assert(ClDeferDecide(true, true, 0, false, true, true) == 0);     // residential staged vacant (CloudedCore.VacantRow): deferred
+    assert(ClDeferDecide(true, true, 2, false, true, true) == 10);    // tutorial / other lot types: never
+    assert(ClDeferDecide(true, true, 1, true, true, false) == 3);     // active lot: never
+    assert(ClDeferDecide(true, true, 0, true, true, true) == 3);      // active lot, even staged vacant
+    assert(ClDeferDecide(true, true, 1, false, false, false) == 6);   // not on the defer list (unknown = not listed)
+    assert(ClDeferDecide(true, false, 1, false, true, false) == 11);  // not a .nhd source
+    assert(ClDeferDecide(false, true, 1, false, true, false) == 4);   // switch off
+    assert(ClNhdFile(L"C:\\x\\Sunset Valley.nhd") && !ClNhdFile(L"C:\\x\\Sunset Valley.world"));
+    char a[128], b[128];
+    ClStemKey(L"C:\\u\\CurrentGame.sims3\\Sunset Valley.nhd", a, sizeof a), ClStemKey(L"D:\\g\\Sunset Valley.world", b, sizeof b);
+    assert(!strcmp(a, "Sunset_Valley") && !strcmp(a, b));
+    ClStemKey(L"C:\\u\\CurrentGame.sims3\\Sunset Valley_0x0859db43ad4b8f2e.nhd", a, sizeof a), assert(!strcmp(a, b));
+    static char buf[2048];
+    ClLot l[3] = {{0x4F3A21, 12, 0xABCD, 7, 0}, {0x99, 3, 1, 0, CL_VACANT | CL_PAGED}};  // only the vacant bit is written
+    const int k = ClDeferFormat(buf, sizeof buf, 0x1122334455667788ull, 0x42, l, 2);
+    ClU64 g = 0, t = 0;
+    ClLot back[3];
+    assert(k > 0 && ClDeferHead(buf, k, &g, &t) && g == 0x1122334455667788ull && t == 0x42);
+    assert(ClParseList(buf, k, back, 3) == 2 && back[0].id == 0x4F3A21 && back[0].count == 12 && back[0].census == 0xABCD && back[1].id == 0x99);
+    assert(back[0].flags == 0 && back[1].flags == CL_VACANT);
+    assert(!ClDeferHead("# clouded born-skip 1 size=1 time=2\n", 34, &g, &t));
+    assert(ClDeferMatchPure(7, 9, 7, 9) == 1 && !ClDeferMatchPure(7, 9, 7, 8) && !ClDeferMatchPure(7, 9, 6, 9) && !ClDeferMatchPure(0, 0, 0, 0));  // no list: never
+    // rows: id 0 ok + stack 4, 1 bind fails, 2 component +0x20 (skipped), 3 component +0x22 (bound, flagged), 5 gone, 6 no component
+    const ClRow rows[] = {{0, 0, 10, 4}, {1, 0, 11, -1}, {2, 0, 12, 0}, {3, 0, 13, -1}, {5, 0, 15, 0}, {6, 0, 16, 0}};
+    const ClBindOps ops = {TbFind, TbComp, TbBind, TbStack, TbFlag};
+    DWORD out[8];
+    int nb = 0;
+    assert(ClBindRows(rows, 6, true, &ops, out, 8, &nb) == 2 && nb == 2 && out[0] == 10 && out[1] == 13);
+    assert(g_tbBindCalls == 3 && g_tbStackN == 1 && g_tbStack[0] == 4);
+    assert(g_tbObj[2] == 0x400000 && g_tbObj[4] == 0x400000 && g_tbObj[1] == 0 && g_tbObj[3] == 0);  // failed bind and +0x22 flagged
+    g_tbStackN = 0, ClBindRows(rows, 1, false, &ops, out, 8, &nb), assert(g_tbStack[0] == -1);  // 0x11E90F5 off: stack -1
+    // deferred rows: not born (manifest skips them), Done drops them from the deferred count
+    g_clSetN = 1, g_clDefN = 1, g_clSet[0] = l[0], g_clSet[0].defer = CL_SLDEF;
+    assert(!(CL_SLDEF & (CL_DEF_STAIRS | CL_DEF_POOL | CL_DEF_PLAT | CL_DEF_LATE | CL_SAME)));  // own bit in the session-only word
+    ClDoneImpl(0x4F3A21, 0, 1);
+    assert(g_clSetN == 0 && g_clDefN == 0);
+    printf("clouded saveload: PASS\n");
+}
 static void TestClouded() {
 #ifndef TS3A_TABLE
     ClLot l[4];
@@ -179,34 +228,37 @@ static void TestClouded() {
     ClU64 id = 0;
     wchar_t s2[MAX_PATH];
     const DWORD W = (DWORD)(uintptr_t)wm, L = (DWORD)(uintptr_t)lot, S = (DWORD)(uintptr_t)set;
-    assert(ClWhy(W, L, S, &id, s2) == 0 && id == 0x4F3A21 && !wcscmp(s2, path));  // listed community lot of a .world load: skipped
-    wm[0x41] = 1, assert(ClWhy(W, L, S, &id, s2) == 1), wm[0x41] = 0;  // never once the world is loaded (our own page-ins)
-    lot[0xC1] = 1, assert(ClWhy(W, L, S, &id, s2) == 3), lot[0xC1] = 0;  // active lot
-    ctx[0x42] = 1, assert(ClWhy(W, L, S, &id, s2) == 4), ctx[0x42] = 0;  // save load
-    ctx[0x40] = 1, assert(ClWhy(W, L, S, &id, s2) == 4), ctx[0x40] = 0;
-    *(DWORD*)ctx = 0, assert(ClWhy(W, L, S, &id, s2) == 4), *(DWORD*)ctx = CL_CTX_VT;
-    *(DWORD*)pkg = 0x1234, assert(ClWhy(W, L, S, &id, s2) == 5), *(DWORD*)pkg = CL_PKG_VT;
-    *(DWORD*)pkg = CL_PSTREAM_VT, assert(ClWhy(W, L, S, &id, s2) == 5);  // PackedStream with no path at +0x1C: refused
+    bool dfr = false;
+    assert(ClWhy(W, L, S, &id, s2, &dfr) == 0 && id == 0x4F3A21 && !wcscmp(s2, path));  // listed community lot of a .world load: skipped
+    wm[0x41] = 1, assert(ClWhy(W, L, S, &id, s2, &dfr) == 1), wm[0x41] = 0;  // never once the world is loaded (our own page-ins)
+    lot[0xC1] = 1, assert(ClWhy(W, L, S, &id, s2, &dfr) == 3), lot[0xC1] = 0;  // active lot
+    ctx[0x42] = 1, assert(ClWhy(W, L, S, &id, s2, &dfr) == 4), ctx[0x42] = 0;  // save load
+    g_clSaveLoad = 1, ctx[0x42] = 1, assert(ClWhy(W, L, S, &id, s2, &dfr) == 4);  // SaveLoad on but ts3fixes never armed its hold: a vanilla save load
+    g_clArmed = true, assert(ClWhy(W, L, S, &id, s2, &dfr) == 11), g_clArmed = false, g_clSaveLoad = 0, ctx[0x42] = 0;  // armed: decided (a .world source is no .nhd)
+    ctx[0x40] = 1, assert(ClWhy(W, L, S, &id, s2, &dfr) == 4), ctx[0x40] = 0;
+    *(DWORD*)ctx = 0, assert(ClWhy(W, L, S, &id, s2, &dfr) == 4), *(DWORD*)ctx = CL_CTX_VT;
+    *(DWORD*)pkg = 0x1234, assert(ClWhy(W, L, S, &id, s2, &dfr) == 5), *(DWORD*)pkg = CL_PKG_VT;
+    *(DWORD*)pkg = CL_PSTREAM_VT, assert(ClWhy(W, L, S, &id, s2, &dfr) == 5);  // PackedStream with no path at +0x1C: refused
     *(DWORD*)(pkg + 0x1C) = (DWORD)(uintptr_t)path, *(DWORD*)(pkg + 0x20) = (DWORD)(uintptr_t)(path + wcslen(path));
-    assert(ClWhy(W, L, S, &id, s2) == 0 && !wcscmp(s2, path));  // PackedStream: the new-game source (clouded-p2-rerun2 marks 0, V-660-8)
+    assert(ClWhy(W, L, S, &id, s2, &dfr) == 0 && !wcscmp(s2, path));  // PackedStream: the new-game source (clouded-p2-rerun2 marks 0, V-660-8)
     *(DWORD*)(pkg + 0x1C) = *(DWORD*)(pkg + 0x20) = 0, *(DWORD*)pkg = CL_PKG_VT;
-    *(DWORD*)pkg = CL_PKG_VT2, assert(ClWhy(W, L, S, &id, s2) == 0 && !wcscmp(s2, path)), *(DWORD*)pkg = CL_PKG_VT;  // world database DBPF subclass (clouded-p2-rerun1 marks 0)
-    *(DWORD*)(pkg + 0x28) += 2, assert(ClWhy(W, L, S, &id, s2) == 0 && !wcscmp(s2, path)), *(DWORD*)(pkg + 0x28) -= 2;  // counted string with its terminator
+    *(DWORD*)pkg = CL_PKG_VT2, assert(ClWhy(W, L, S, &id, s2, &dfr) == 0 && !wcscmp(s2, path)), *(DWORD*)pkg = CL_PKG_VT;  // world database DBPF subclass (clouded-p2-rerun1 marks 0)
+    *(DWORD*)(pkg + 0x28) += 2, assert(ClWhy(W, L, S, &id, s2, &dfr) == 0 && !wcscmp(s2, path)), *(DWORD*)(pkg + 0x28) -= 2;  // counted string with its terminator
     {  // a save load: the lot comes from the save's .nhd (script objects pair by save index, V-660-5): never skipped, even when listed
         static wchar_t nhd[] = L"C:\\U\\CurrentGame.sims3\\Sunset Valley_0x0859db43ad4b8f2e.nhd";
         *(DWORD*)(pkg + 0x24) = (DWORD)(uintptr_t)nhd, *(DWORD*)(pkg + 0x28) = (DWORD)(uintptr_t)(nhd + wcslen(nhd));
-        assert(ClWhy(W, L, S, &id, s2) == 11);
+        assert(ClWhy(W, L, S, &id, s2, &dfr) == 11);
         *(DWORD*)(pkg + 0x24) = (DWORD)(uintptr_t)path, *(DWORD*)(pkg + 0x28) = (DWORD)(uintptr_t)(path + wcslen(path));
         assert(ClWorldFile(L"x.WORLD") && !ClWorldFile(L".world") && !ClWorldFile(L"a.world.nhd"));
     }
-    *(DWORD*)(lot + 0x48) = 8, assert(ClWhy(W, L, S, &id, s2) == 6), *(DWORD*)(lot + 0x48) = 0x4F3A21;
-    *(DWORD*)lot = CL_LOT_VT + 4, assert(ClWhy(W, L, S, &id, s2) == 2), *(DWORD*)lot = CL_LOT_VT;
-    *(DWORD*)(lot + 0x408) = 0, assert(ClWhy(W, L, S, &id, s2) == 10);  // residential, row not flagged vacant
-    *(DWORD*)(lot + 0x48) = 0x51, assert(ClWhy(W, L, S, &id, s2) == 0 && id == 0x51);  // residential, row flagged 2 (vacant, or NPC home under unloaddesim): skipped
-    *(DWORD*)(lot + 0x408) = 2, assert(ClWhy(W, L, S, &id, s2) == 10), *(DWORD*)(lot + 0x408) = 1, *(DWORD*)(lot + 0x48) = 0x4F3A21;
+    *(DWORD*)(lot + 0x48) = 8, assert(ClWhy(W, L, S, &id, s2, &dfr) == 6), *(DWORD*)(lot + 0x48) = 0x4F3A21;
+    *(DWORD*)lot = CL_LOT_VT + 4, assert(ClWhy(W, L, S, &id, s2, &dfr) == 2), *(DWORD*)lot = CL_LOT_VT;
+    *(DWORD*)(lot + 0x408) = 0, assert(ClWhy(W, L, S, &id, s2, &dfr) == 10);  // residential, row not flagged vacant
+    *(DWORD*)(lot + 0x48) = 0x51, assert(ClWhy(W, L, S, &id, s2, &dfr) == 0 && id == 0x51);  // residential, row flagged vacant: skipped
+    *(DWORD*)(lot + 0x408) = 2, assert(ClWhy(W, L, S, &id, s2, &dfr) == 10), *(DWORD*)(lot + 0x408) = 1, *(DWORD*)(lot + 0x48) = 0x4F3A21;
     wcscpy_s(g_clSrc, L"C:\\W\\Other.world"), g_clSetN = 1, g_clSet[0].id = 1;
-    assert(ClWhy(W, L, S, &id, s2) == 8);  // one world file per set
-    g_clSetN = CL_MAX, assert(ClWhy(W, L, S, &id, s2) == 7);
+    assert(ClWhy(W, L, S, &id, s2, &dfr) == 8);  // one world file per set
+    g_clSetN = CL_MAX, assert(ClWhy(W, L, S, &id, s2, &dfr) == 7);
     g_clSetN = 0, g_clSrc[0] = 0, g_clSkipFor[0] = 0, g_clSkipN = 0;
     // the lot walk: a layer holding a lot, a nested layer holding a lot, a top lot, an unknown node, a null slot
     static __declspec(align(16)) u8 mem[5][0x420];
@@ -343,6 +395,7 @@ static void TestClouded() {
         ClReserveImpl(0, 0, 0);
         assert(ClReserveImpl(3, 0, 0) == 0 && ClReserveImpl(13, 0, 0) == 0);
     }
+    TestCloudedSaveLoad();
     printf("clouded: PASS\n");
 #endif
 }

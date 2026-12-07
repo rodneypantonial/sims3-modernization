@@ -1582,3 +1582,4 @@ RhHhPsHook.EndHook,ProSports,GameDayEndAlarmHandler,CloudedRhHhProSports.cs,EndO
 VnLotRoute.PlanHook,Lot,PlanToLot,CloudedVenues.cs,PlanOrig,no,no path to a yield in 2 overload(s),CloudedVenues,keep
 VnLotRoute.PlanExHook,Lot,PlanToLotEx,CloudedVenues.cs,PlanExOrig,no,no path to a yield in 1 overload(s),CloudedVenues,keep
 VnScan.FarHook,LotManager,GetFarthestLot,CloudedVenues.cs,FarOrig,yes,LotManager::GetFarthestLot > LotManager::GetFarthestLot > .. 9 .. > StateMachineClient::RequestState,CloudedVenues,"keep, stub remap (SavedStacks.cs)"
+CslHooks.EndLoadHook,ScriptCore.LoadSaveManager,EndLoadObjects,CloudedSaveLoad.cs,EndLoadOrig,yes,LoadSaveManager::EndLoadObjects > PersistReader::ExecutePostLoads > .. 8 .. > StateMachineClient::RequestState,CloudedSaveLoad,"keep, stub remap (SavedStacks.cs)"

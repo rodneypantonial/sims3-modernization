@@ -1,0 +1,392 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.Reflection;
+using System.Runtime.CompilerServices;
+using Sims3.Gameplay;
+using Sims3.Gameplay.Actors;
+using Sims3.Gameplay.CAS;
+using Sims3.Gameplay.Core;
+using Sims3.Gameplay.Utilities;
+using Sims3.SimIFace;
+
+namespace Ts3Fixes
+{
+    // cloudedsaveload (docs/370 10.1 + §10.2; tuning kCloudedSaveLoad, off; native [Clouded] SaveLoad, default 0). A save load defers
+    // the community lots and vacant homes of the newest defer list of that world (native thunk, CL_SLDEF rows of the born set) and
+    // binds them at page-in.
+    // - EndLoadObjects pre-hook: no deferred lot = EA's body. List for another game or clock, or the switch off: every deferred
+    //   lot pages in right there through the still-live reader (DeferLoadNow), then EA's body: a vanilla load. Else hold: reader
+    //   objects that are script logic with no proxy (the deferred lots' objects) and the script object groups that attach them
+    //   wait; every other object post-loads now in EA's order; the reader statics are stashed and nulled (never disposed).
+    // - Page-in (CbPageIn, CL_SLDEF row): statics restored; native binds the lot's rows; the bound objects post-load in save-index order,
+    //   then each held group whose objects are all bound; statics nulled again. The last deferred lot post-loads the leftovers and
+    //   disposes the stash.
+    // - SaveGame / SaveTravel (cloudedborn's CbSaveHook calls CslBeforeSave first): every deferred lot pages in first (retried; never refused: a failure is logged and counted
+    //   and the save goes on), then the defer list for the next load is staged (native writes it after a successful save).
+    // Household lots (home, property), the active lot, lots near household or selected Sims or the camera, lots with a Sim, an owner
+    // or an outside Sim / script reference are never listed (CloudedCore.Decide; unknown = not listed). A defer list is per world key
+    // and carries the game guid and clock of its save: any other save of that world takes the load-now path (vanilla).
+    public static partial class Fixes
+    {
+        sealed class CslRefEq : IEqualityComparer<object>
+        {
+            public new bool Equals(object a, object b) { return ReferenceEquals(a, b); }
+            public int GetHashCode(object o) { return RuntimeHelpers.GetHashCode(o); }
+        }
+
+        const BindingFlags kCslStatic = BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.Public;
+        static FieldInfo sCslReaderF, sCslTasksF, sCslNativeF, sCslTablesF;
+        static object sCslReader, sCslTasks, sCslNative;               // stash of ScriptCore.LoadSaveManager's load statics
+        static readonly Dictionary<int, bool> sCslHeld = new Dictionary<int, bool>();   // held save index -> group
+        static Dictionary<object, int> sCslIndex;                       // held object -> save index
+
+        static bool sCslHooked;
+
+        static void ApplyCloudedSaveLoad()
+        {
+            // the save pre-step rides cloudedborn's CbSaveHook (one patch per EA save method); both are needed to arm
+            sCslHooked = sCbSaveHooked && Patch(typeof(ScriptCore.LoadSaveManager), "EndLoadObjects", Type.EmptyTypes, typeof(CslHooks), "EndLoadHook", "EndLoadOrig");
+            CslArm();
+        }
+
+        // native defers a save load's lots only while armed: all three hooks in and both switches on (re-armed at every world
+        // load, quit and save, so a runtime switch change counts from the next load)
+        // the save-load ICs exist from CL_IC_VERSION 5 (an older ts3native has none: never call them)
+        static bool CslNative() { return CbLive() && CloudedIc.Version() >= 5; }
+
+        // a row of the born set deferred on this save load (native session word, CL_SLDEF 0x400 of Expect what 4)
+        static bool CslDeferred(ulong id) { try { return CslNative() && (CloudedIc.Expect(Lo(id), Hi(id), 4) & 0x400u) != 0; } catch (Exception) { return false; } }
+
+        static void CslArm()
+        {
+            try { if (CslNative()) CloudedIc.DeferStage(3, sCslHooked && ShortcutOn("cloudedsaveload") && ShortcutOn("cloudedborn") ? 1u : 0u, 0, 0, 0, 0); }
+            catch (Exception) { }
+        }
+
+        static int CslDeferCount() { try { return CslNative() ? CloudedIc.DeferCount() : -1; } catch (Exception) { return -1; } }
+
+        static bool CslFields()
+        {
+            if (sCslTablesF != null) return true;
+            Type t = typeof(ScriptCore.LoadSaveManager);
+            sCslReaderF = t.GetField("mObjectGroupReader", kCslStatic);
+            sCslTasksF = t.GetField("sTaskStates", kCslStatic);
+            sCslNativeF = t.GetField("sNativeReader", kCslStatic);
+            sCslTablesF = typeof(ScriptCore.PersistReader).GetField("mObjectTables", BindingFlags.Instance | BindingFlags.NonPublic);
+            return sCslReaderF != null && sCslTasksF != null && sCslNativeF != null && sCslTablesF != null;
+        }
+
+        static object[][] CslTables(object reader) { return reader == null ? null : (object[][])sCslTablesF.GetValue(reader); }
+
+        static object CslAt(int index)
+        {
+            object[][] t = CslTables(sCslReader);
+            return t == null || (index >> 8) >= t.Length ? null : t[index >> 8][index & 0xFF];
+        }
+
+        // EA's per-object post-load (PersistReader.ExecutePostLoads body: exceptions swallowed)
+        static void CslPostLoad(object o, bool rename)
+        {
+            IPersistPostLoad p = o as IPersistPostLoad;
+            if (p != null) try { p.PersistPostLoad(); } catch (Exception) { }
+            IRenamePostLoad r = rename ? o as IRenamePostLoad : null;
+            if (r != null) try { r.RenamePostLoad(); } catch (Exception) { }
+        }
+
+        static int CslBound(object o)
+        {
+            IScriptLogic s = o as IScriptLogic;
+            if (s == null) return CloudedCore.kUnknown;
+            try { return s.Proxy != null ? CloudedCore.kYes : CloudedCore.kNo; } catch (Exception) { return CloudedCore.kUnknown; }
+        }
+
+        // the hold at EndLoadObjects; false (nothing changed) when the reader is not there or not readable
+        static bool CslHold()
+        {
+            if (!CslFields()) return false;
+            object reader = sCslReaderF.GetValue(null);
+            object[][] tables = CslTables(reader);
+            if (tables == null) return false;
+            sCslHeld.Clear();
+            sCslIndex = new Dictionary<object, int>(new CslRefEq());
+            for (int i = 0; i < tables.Length; i++)
+                for (int j = 0; j < tables[i].Length; j++)
+                {
+                    object o = tables[i][j];
+                    if (o != null && CloudedCore.HoldObject(o is IScriptLogic, CslBound(o)) && !sCslIndex.ContainsKey(o)) { sCslIndex[o] = (i << 8) | j; sCslHeld[(i << 8) | j] = false; }
+                }
+            if (sCslHeld.Count == 0) return false;
+            for (int i = 0; i < tables.Length; i++)
+                for (int j = 0; j < tables[i].Length; j++)
+                {
+                    IScriptObjectGroup g = tables[i][j] as IScriptObjectGroup;
+                    if (g != null && CslGroupWaits(g)) sCslHeld[(i << 8) | j] = true;
+                }
+            bool rename = RenameAttribute.ShouldCallRenamePostLoad;
+            for (int i = 0; i < tables.Length; i++)
+                for (int j = 0; j < tables[i].Length; j++)
+                    if (tables[i][j] != null && !sCslHeld.ContainsKey((i << 8) | j)) CslPostLoad(tables[i][j], rename);
+            sCslReader = reader; sCslTasks = sCslTasksF.GetValue(null); sCslNative = sCslNativeF.GetValue(null);
+            CslPark();
+            PatchCounters()[6074]++;
+            string l = "cloudedsaveload: hold lots " + CslDeferCount() + " objects " + sCslHeld.Count;
+            ShortcutLog(l); DiagLine(l);
+            return true;
+        }
+
+        // a group waits while any object it attaches is held and not yet post-loaded
+        static bool CslGroupWaits(IScriptObjectGroup g)
+        {
+            try
+            {
+                foreach (DictionaryEntry e in g.AttachedObjects)
+                {
+                    int k; bool grp;
+                    if (e.Key != null && sCslIndex.TryGetValue(e.Key, out k) && sCslHeld.TryGetValue(k, out grp)) return true;
+                }
+                return false;
+            }
+            catch (Exception) { return true; }   // unknown: waits for the last page-in
+        }
+
+        static void CslRestore() { if (sCslReader == null) return; sCslReaderF.SetValue(null, sCslReader); sCslTasksF.SetValue(null, sCslTasks); sCslNativeF.SetValue(null, sCslNative); }
+
+        static void CslPark() { if (sCslReaderF == null) return; sCslReaderF.SetValue(null, null); sCslTasksF.SetValue(null, null); sCslNativeF.SetValue(null, null); }
+
+        // after a deferred page-in (statics restored): the bound objects in save-index order, then the groups now ready
+        static void CslAfterPageIn()
+        {
+            if (sCslReader == null) return;
+            bool rename = RenameAttribute.ShouldCallRenamePostLoad;
+            List<int> bound = new List<int>();
+            int n = CloudedIc.Bound(-1);
+            for (int i = 0; i < n; i++) { int k = CloudedIc.Bound(i); bool grp; if (sCslHeld.TryGetValue(k, out grp) && !grp) bound.Add(k); }
+            bound.Sort();
+            foreach (int k in bound) { sCslHeld.Remove(k); CslPostLoad(CslAt(k), rename); PatchCounters()[6075]++; }
+            if (bound.Count > 0) CslGroups(false, rename);
+        }
+
+        static void CslGroups(bool all, bool rename)
+        {
+            List<int> ready = new List<int>();
+            foreach (KeyValuePair<int, bool> kv in sCslHeld)
+                if (kv.Value) { IScriptObjectGroup g = CslAt(kv.Key) as IScriptObjectGroup; if (all || g == null || !CslGroupWaits(g)) ready.Add(kv.Key); }
+            ready.Sort();
+            foreach (int k in ready) { sCslHeld.Remove(k); CslPostLoad(CslAt(k), rename); }
+        }
+
+        // no deferred lot left: post-load what is still held (EA's order), dispose what EndLoadObjects would have disposed
+        static void CslFinish()
+        {
+            if (sCslReader == null) return;
+            CslRestore();
+            try
+            {
+                bool rename = RenameAttribute.ShouldCallRenamePostLoad;
+                List<int> objs = new List<int>();
+                foreach (KeyValuePair<int, bool> kv in sCslHeld) if (!kv.Value) objs.Add(kv.Key);
+                objs.Sort();
+                foreach (int k in objs) { sCslHeld.Remove(k); CslPostLoad(CslAt(k), rename); }
+                CslGroups(true, rename);
+                ShortcutLog("cloudedsaveload: finish leftovers " + objs.Count);
+            }
+            finally { CslDrop(); }
+        }
+
+        static void CslDrop()
+        {
+            if (sCslReader == null) return;
+            CslPark();
+            try { IDisposable d = sCslTasks as IDisposable; if (d != null) d.Dispose(); else if (sCslTasks != null) sCslTasks.GetType().GetMethod("Dispose", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic, null, Type.EmptyTypes, null).Invoke(sCslTasks, null); } catch (Exception) { }
+            try { ((IDisposable)sCslReader).Dispose(); } catch (Exception) { }
+            sCslReader = sCslTasks = sCslNative = null; sCslHeld.Clear(); sCslIndex = null;
+        }
+
+        // CbPageIn around a deferred row
+        static void CslBefore(bool deferred) { if (deferred) CslRestore(); }
+        static void CslAfter(bool deferred)
+        {
+            if (!deferred || sCslReader == null) return;
+            try { CslAfterPageIn(); } finally { CslPark(); }
+        }
+        static void CslAfterDone() { if (sCslReader != null && CslDeferCount() == 0) CslFinish(); }
+
+        // before every save: no lot stays deferred (the save writes from memory, as EA's), then the list for the next load
+        static void CslBeforeSave(string why)
+        {
+            if (!CslNative()) return;
+            CslArm();
+            int left = CslDeferCount();
+            for (int pass = 0; pass < 3 && left > 0; pass++)
+            {
+                List<ulong> ids = new List<ulong>();
+                for (int i = 0; i < CloudedIc.Count(); i++) { ulong id = CloudedIc.Id(i); if (CslDeferred(id)) ids.Add(id); }
+                foreach (ulong id in ids) CbPageIn(id, "before " + why);
+                left = CslDeferCount();
+            }
+            if (left > 0)
+            {
+                PatchCounters()[6077]++;
+                string l = "cloudedsaveload: ERROR " + left + " deferred lots did not page in before the " + why + " (saved as loaded; not refused)";
+                ShortcutLog(l); DiagLine(l);
+            }
+            if (ShortcutOn("cloudedsaveload") && ShortcutOn("cloudedborn")) CslStage();
+        }
+
+        static void CslStage()
+        {
+            CbClock();   // the list carries the game guid and the clock of this save
+            Lot first = null;
+            foreach (Lot l in LotManager.AllLots) if (l != null && !l.IsWorldLot) { first = l; break; }
+            if (first == null || CloudedIc.DeferStage(0, Lo(first.LotId), Hi(first.LotId), 0, 0, 0) != 0) return;
+            Household hh = Household.ActiveHousehold;
+            Lot active = LotManager.ActiveLot;
+            Vector3 cam = CameraController.GetTarget();
+            Sim[] sims = Sims3.Gameplay.Queries.GetObjects<Sim>();
+            bool refsKnown, scriptKnown;
+            Dictionary<ulong, bool> refs = CldSimRefs(sims, out refsKnown), scriptRefs = CldScriptRefs(out scriptKnown);
+            bool future = GameUtils.IsFutureWorld(), vacantOn = CbVacantOn();
+            Dictionary<ulong, bool> sp = CbSpawned();   // as the mark: without the random fruit and spawns (docs/370 §104 R2)
+            int added = 0, vacant = 0, empty = 0, other = 0;
+            int[] why = new int[64];
+            foreach (Lot lot in LotManager.AllLots)
+            {
+                if (lot == null || lot.IsWorldLot) continue;
+                try
+                {
+                    CloudedCore.LotFacts f = new CloudedCore.LotFacts();
+                    CldFacts(f, lot, hh, active, cam, sims, refs, refsKnown, future);
+                    CldScriptFact(f, lot, scriptRefs, scriptKnown);
+                    int community = lot.IsCommunityLot ? CloudedCore.kYes : CloudedCore.kNo;
+                    int owned = lot.Household != null || f.PurchasableVenue != CloudedCore.kNo ? CloudedCore.kYes : CloudedCore.kNo;
+                    bool vac = CloudedCore.VacantRow(f, vacantOn) && f.Occupied == CloudedCore.kNo;   // vacant home only (no NPC homes: no de-sim on a save load)
+                    int d = CloudedCore.Decide(f, vacantOn);
+                    if (!CloudedCore.DeferListable(d, community, owned, vac)) { if (d >= 0 && d < why.Length) why[d]++; else other++; continue; }
+                    CbLotState st = CbStateMk(lot, lot.LotId, sp, "stage");
+                    if (st.Count <= 0) { empty++; continue; }
+                    if (CloudedIc.DeferStage(vac ? 4 : 1, Lo(lot.LotId), Hi(lot.LotId), (uint)st.Count, st.Census, st.Worth) > 0) { added++; if (vac) vacant++; }
+                }
+                catch (Exception x) { ShortcutLog("cloudedsaveload: stage lot 0x" + lot.LotId.ToString("X16") + " threw " + x.GetType().Name + " (not listed)"); }
+            }
+            string mix = "";
+            for (int i = 0; i < why.Length; i++) if (why[i] > 0) mix += (mix.Length > 0 ? ", " : "") + (i == CloudedCore.kCloudable ? "not community / vacant / owned" : CloudedCore.Name(i)) + " " + why[i];
+            if (empty > 0) mix += (mix.Length > 0 ? ", " : "") + "no objects " + empty;
+            if (other > 0) mix += (mix.Length > 0 ? ", " : "") + "other " + other;
+            string ln = "cloudedsaveload: mark source=save lots=" + added + " vacant=" + vacant + " refused " + (mix.Length > 0 ? mix : "none");
+            ShortcutLog(ln); DiagLine(ln);
+        }
+
+        // harness: the vanilla reference (a load of the save with clouded off): object count + class census of every lot
+        static string CslCensusDump()
+        {
+            if (!CslNative()) return "cloudedborn: censusdump unavailable (ts3native without the save-load calls)";
+            Dictionary<ulong, bool> sp = CbSpawned();
+            CloudedIc.Census(0, 0, 0, 0, 0);
+            int n = 0;
+            foreach (Lot lot in LotManager.AllLots)
+            {
+                if (lot == null || lot.IsWorldLot) continue;
+                CbLotState st = CbStateMk(lot, lot.LotId, sp, "censusdump");   // as the stage and the page-in check count it
+                if (CloudedIc.Census(1, Lo(lot.LotId), Hi(lot.LotId), (uint)Math.Max(st.Count, 0), st.Census) != uint.MaxValue) n++;
+            }
+            uint w = CloudedIc.Census(2, 0, 0, 0, 0);
+            string r = "cloudedborn: censusdump lots " + n + (w == uint.MaxValue ? " write FAILED" : " written");
+            DiagLine(r);
+            return r;
+        }
+
+        // harness gate: every lot on this load's defer list holds the vanilla census (count + class census) once paged in
+        static string CslRoundTrip()
+        {
+            if (!CslNative()) return "cloudedborn: saveload-roundtrip unavailable (ts3native without the save-load calls)";
+            Dictionary<ulong, bool> sp = CbSpawned();
+            int listed = 0, equal = 0, pending = 0;
+            List<string> diff = new List<string>();
+            foreach (Lot lot in LotManager.AllLots)
+            {
+                if (lot == null || lot.IsWorldLot) continue;
+                uint lo = Lo(lot.LotId), hi = Hi(lot.LotId);
+                if (CloudedIc.DeferRow(lo, hi, 0) == uint.MaxValue) continue;
+                listed++;
+                int k = CbIndex(lot.LotId);
+                if (k >= 0 && CslDeferred(lot.LotId)) { pending++; continue; }
+                uint wantN = CloudedIc.Census(3, lo, hi, 0, 0), wantC = CloudedIc.Census(3, lo, hi, 1, 0);
+                CbLotState st = CbStateMk(lot, lot.LotId, sp, "roundtrip");
+                int now = st.Count;
+                uint census = st.Census;
+                if (wantN != uint.MaxValue && now == (int)wantN && census == wantC) equal++;
+                else diff.Add("0x" + lot.LotId.ToString("X16") + " objects " + now + "/" + (wantN == uint.MaxValue ? "none" : wantN.ToString()) + " census " + census.ToString("x8") + "/" + wantC.ToString("x8"));
+            }
+            string r = "cloudedborn: saveload-roundtrip listed " + listed + " equal " + equal + " differs " + diff.Count + " pending " + pending;
+            if (diff.Count > 0) r += " [" + string.Join("; ", diff.ToArray()) + "]";
+            DiagLine(r);
+            return r;
+        }
+
+        // harness gate (household untouched): no deferred row is the active household's home, a lot it owns, the active lot, or a
+        // lot a household Sim stands on; with no active household the answer is "unknown" (counts as household: the gate fails)
+        static string CslHouseholdCheck()
+        {
+            if (!CslNative()) return "cloudedsaveload: household check unavailable";
+            Household hh = Household.ActiveHousehold;
+            if (hh == null) return "cloudedsaveload: household check unknown (no active household)";
+            Dictionary<ulong, bool> hhLots = new Dictionary<ulong, bool>();
+            if (hh.LotHome != null) hhLots[hh.LotHome.LotId] = true;
+            if (LotManager.ActiveLot != null) hhLots[LotManager.ActiveLot.LotId] = true;
+            foreach (Sims3.UI.IPropertyData p in hh.RealEstateManager.AllProperties) hhLots[p.LotId] = true;
+            foreach (Sim s in hh.AllActors) if (s != null && s.LotCurrent != null) hhLots[s.LotCurrent.LotId] = true;
+            int deferred = 0, bad = 0;
+            string named = "";
+            for (int i = 0; i < CloudedIc.Count(); i++)
+            {
+                ulong id = CloudedIc.Id(i);
+                if (!CslDeferred(id)) continue;
+                deferred++;
+                if (hhLots.ContainsKey(id)) { bad++; named += " 0x" + id.ToString("X16"); }
+            }
+            string r = "cloudedsaveload: household deferred " + bad + " of " + deferred + " (household lots " + hhLots.Count + ")" + named;
+            DiagLine(r);
+            return r;
+        }
+
+        public class CslHooks
+        {
+            static void EndLoadHook()
+            {
+                int n = CslDeferCount();
+                if (n > 0)
+                {
+                    try
+                    {
+                        bool match = false;
+                        if (ShortcutOn("cloudedsaveload") && ShortcutOn("cloudedborn"))
+                        {
+                            ulong g = LoadSaveManager.GetCurrentGameGuid(); long t = SimClock.CurrentTicks;
+                            match = CloudedIc.DeferMatch(Lo(g), Hi(g), Lo((ulong)t), Hi((ulong)t)) != 0;
+                        }
+                        if (match && CslHold()) return;   // EA's statics are stashed: its body would find nothing to do
+                        int fail = CloudedIc.DeferLoadNow();
+                        PatchCounters()[6076]++;
+                        string l = "cloudedsaveload: load-now lots " + n + " failed " + fail + (match ? " (hold refused)" : " (list for another game or clock, or switch off)");
+                        ShortcutLog(l); DiagLine(l);
+                    }
+                    catch (Exception x)
+                    {
+                        ShortcutLog("cloudedsaveload: end-load threw " + x.GetType().Name + ": " + x.Message);
+                        if (sCslReader != null) return;   // held and stashed: the page-ins bind it
+                        try { CloudedIc.DeferLoadNow(); } catch (Exception) { }   // not held: vanilla load
+                    }
+                }
+                EndLoadOrig();
+            }
+            static void EndLoadOrig() { } // receives ScriptCore.LoadSaveManager.EndLoadObjects' original body
+        }
+
+        // CbSaveHook (CloudedBorn.cs) calls this first at every save; never blocks or refuses the save
+        static void CslSaveStep(string why)
+        {
+            try { CslBeforeSave(why); } catch (Exception x) { ShortcutLog("cloudedsaveload: before " + why + " threw " + x.GetType().Name); }
+        }
+    }
+}

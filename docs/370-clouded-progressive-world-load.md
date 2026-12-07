@@ -299,6 +299,53 @@ cause or names the next pin. Selftest case plus mutation proof (Mailbox back in 
 Build `ts3fixes.clouded-p2f-1204` (native unchanged, `native.clouded-p2e-1204`), queue `clouded-p2-rerun4-1204` (NOT RUN;
 adds `mark world .. lots [1-9]` and a page-in with `left=[1-9]`).
 
+### 10.2 Born clouding on save load: seam 1 built (2026-12-08, branch `feature/saveload-born-cloud-1208`, set clouded-1208s1, NOT RUN)
+
+Why now (Rodney 12-08, "build it now"): a save load clouded nothing, and every player plays from saves; Rivervue keeps its town in
+the save (world file 4/95 lots with objects, docs/387), so its world-file mark can never cloud it. Built as the §10 seam-1 design
+(first written on the unmerged `bugfix/clouded-saveload-1204`, ported onto clouded-1207r1e; that branch is superseded).
+
+**Switches (all default off):** ts3native `[Clouded] SaveLoad=1` (needs `Born=1`), ts3fixes `kCloudedSaveLoad` / switch
+`cloudedsaveload` (needs `cloudedborn`). Native defers only while ts3fixes armed it (`DeferStage` op 3: EndLoadObjects hook and
+both save hooks in, both switches on); with SaveLoad=1 the CloudedNative calls register at ts3fixes' first ask (main menu), so the
+first save load of a session can be armed. IC surface version 5 (`CL_IC_VERSION`); ts3fixes calls the save-load ICs only at >= 5.
+
+**Mark (source = save).** At every save, after every deferred lot is in, ts3fixes stages the defer list from live facts:
+`CloudedCore.Decide` cloudable (household home / property, active lot, near household or selected Sims, camera, Sims on or referring
+to the lot, script references: refused; unknown refuses) and `DeferListable`: a community lot, or a vacant home (`VacantRow` with no
+household; no NPC homes, a save load has no de-sim), no household or venue owner. Count / census / worth from `CbStateMk` as the
+world-file mark. Native writes `lw/clouded/defer/<world key>.txt` (guid + clock header, flags column 2 = vacant) after a successful
+save only. Log: `cloudedsaveload: mark source=save lots=N vacant=V refused <reason n, ...>`. No mod data in the `.sims3`.
+
+**Load.** Script context `+0x42` set = save load: `ClDeferDecide` (switch, `.nhd` source, not active, community or staged vacant,
+listed) puts the lot in the born set with session bit `CL_SLDEF 0x400` (the `defer` word, never written; row flags keep only
+vacant). The EndLoadObjects pre-hook asks `DeferMatch` (guid + clock, logged both sides: `clouded: saveload defer-match yes|NO`):
+a match holds the unbound script logic of the reader and the groups attaching it (`cloudedsaveload: hold lots N objects M`),
+every other object post-loads in EA order; a mismatch (Save As, older save, clock) pages every deferred lot in right there through
+the live reader (`load-now`, a vanilla load). **Page-in** (`CbPageIn`, all born machinery: must-load scan, destinations, checks):
+the source is the save's `.nhd` working copy (size + time pinned at load, -4 if changed), the script context runs in save-load
+mode, the queued (id, index, stack) rows are bound as EA's drain does (`ClBindRows`, `clouded: saveload in lot=.. bound N`), the
+held objects post-load in save-index order, the last deferred lot runs the leftovers and disposes the stash. **Save:** cloudedborn's
+`CbSaveHook` calls `CslSaveStep` first: every deferred lot pages in (3 passes; never refused: `cloudedsaveload: ERROR`, counter
+6077), then the next list is staged. The save holds exactly what vanilla holds; the manifest never lists a deferred row.
+
+**Household (rule):** household home, property, active lot and lots under or near household Sims are never listed; unknown counts
+as household. Harness op `saveload-hh` gates it: no deferred row is a household lot or under a household Sim.
+
+**Counters** 6074-6077 (holds, held post-loads, load-now, save failures; registry fixes-6074). **Harness ops:** `censusdump`,
+`saveload-roundtrip`, `saveload-hh`; status line ends `deferred D holds .. heldpost .. loadnow .. savefail ..`.
+**Selftests:** native `TestCloudedSaveLoad` (decision table incl. vacant, stem key, list format + flags round trip, match, bind rows,
+CL_SLDEF bit), cloudedcensus `DeferListable` (vacant home; household home / active / near / unknown / owned refused).
+
+**Queue** `clouded-saveload-1208` (correctness, NOT RUN; chain `probe-out/queue/chain-clouded-saveload-1208.sh`, waits for
+r1d, r2f, rivervue-1208b, r1e): `sv-saveload` (new game Sunset Valley -> census + save -> save load deferred -> save pages all in ->
+round trip equal to the census, differs forbidden -> reload -> 120 s live -> save) and `rv-saveload` (same from
+`Saves/Baseline-Rivervue.sims3`; missing = N/A "save Baseline-Rivervue missing in Saves/").
+
+**Open (docs/51 §712):** I-712-4 the clock at EndLoadObjects (a NO match line names it, the job then fails on load-now);
+I-712-1 the bind at page-in is exact; I-712-2 the `.nhd` working copy is stable until the next save; data objects of a deferred
+lot post-load at load time (I-712-6).
+
 ## 11. Before clouded ships in Modernization (default off, then on)
 
 | Missing | Effort (wall clock with agents; runs separate) |
