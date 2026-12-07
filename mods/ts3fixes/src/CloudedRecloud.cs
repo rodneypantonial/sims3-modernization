@@ -1116,6 +1116,7 @@ namespace Ts3Fixes
                 }
                 catch (Exception x) { DiagLine("recloud: drop native-only " + o.ToString("X16") + " threw " + x.GetType().Name); }
             }
+            RcDropBorn(id, vector);   // docs/370 §112: owner-less effects the drop itself made (EA teardown) go with the lot
             int left = CloudedIc.LotCount(lo, hi);
             CiStaticAfterDrop(lot, vector);   // docs/370 §65.11: statics still holding a dropped object (logged, pinned)
             int outByDrop = RcDeadOutside().Count - outsideDead.Count, keptGone = 0;
@@ -1132,12 +1133,60 @@ namespace Ts3Fixes
             if (outByDrop > 0 || keptGone > 0 || left != 0)
             {
                 sRcDamaged = true;
-                List<string> leftLines = left > 0 ? RcCensus(id, null) : new List<string>();   // what outlived the drop (class / effect owner / product)
+                List<string> leftLines = left > 0 ? RcLeftLines(id) : new List<string>();   // what outlived the drop (class / effect owner / product key)
                 DiagLine("recloud: drop lot=0x" + id.ToString("X16") + " FAIL outside destroyed " + outByDrop + ", kept destroyed " + keptGone + ", left " + left
                     + (leftLines.Count > 0 ? " [" + string.Join(", ", leftLines.GetRange(0, Math.Min(8, leftLines.Count)).ToArray()) + "]" : ""));
                 return "recloud: FAIL drop " + line;
             }
             return "recloud: " + line;
+        }
+
+        // docs/370 §112: after the drop, objects on the lot that were not in the vector were made by the drop (12-07 SV Central Park
+        // festival: left=56 <no script>, ids consecutive after every vector id, gone again by the page-in). An owner-less effect
+        // goes through EA's own pair (RcFxDispose); anything else stays, so the left check still FAILs on it
+        static void RcDropBorn(ulong id, List<ulong> vector)
+        {
+            Dictionary<ulong, bool> inVec = new Dictionary<ulong, bool>();
+            foreach (ulong v in vector) inVec[v] = true;
+            List<ulong> go = new List<ulong>();
+            int n = CloudedIc.LotCount(Lo(id), Hi(id)), seen = 0;
+            for (int i = 0; i < n; i++)
+            {
+                ulong o = CloudedIc.LotObject(Lo(id), Hi(id), i);
+                if (inVec.ContainsKey(o)) continue;
+                seen++;
+                ObjectGuid g = new ObjectGuid(o);
+                try
+                {
+                    bool proxy = Simulator.GetProxy(g) != null || Simulator.GetProxyPreInit(g) != null;
+                    ResourceKey key = World.ObjectGetProductKey(g);
+                    if (RecloudCore.DropBornGoes(false, proxy, key.TypeId == RecloudCore.kEffectType, Slots.GetParentId(g).IsValid)) go.Add(o);
+                }
+                catch (Exception) { }
+            }
+            int dropped = 0;
+            foreach (ulong o in go)
+            {
+                try { RcFxDispose(o); dropped++; }
+                catch (Exception x) { DiagLine("recloud: drop-born " + o.ToString("X16") + " threw " + x.GetType().Name); }
+            }
+            if (seen > 0) DiagLine("recloud drop-born lot=0x" + id.ToString("X16") + " seen=" + seen + " owner-less-fx=" + go.Count + " dropped=" + dropped);
+        }
+
+        // FAIL diag: each object still on the lot as id:class, or id:<no script> product key (names the maker of a leftover)
+        static List<string> RcLeftLines(ulong id)
+        {
+            List<string> r = new List<string>();
+            int n = CloudedIc.LotCount(Lo(id), Hi(id));
+            for (int i = 0; i < n; i++)
+            {
+                ulong o = CloudedIc.LotObject(Lo(id), Hi(id), i);
+                string line = RcLine(o);
+                if (Simulator.GetProxy(new ObjectGuid(o)) == null)
+                    try { ObjectGuid g = new ObjectGuid(o); line += " " + World.ObjectGetProductKey(g) + " parent=" + Slots.GetParentId(g).Value.ToString("X16"); } catch (Exception) { }
+                r.Add(line);
+            }
+            return r;
         }
 
         // outside (token) objects that are destroyed now: Drop compares before / after its destroys

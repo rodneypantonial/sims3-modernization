@@ -124,6 +124,12 @@ namespace Ts3Fixes
         public const int kFxOwned = 0, kFxOrphanDrop = 1, kFxOwnerOffLot = 2;
         public static int FxFate(bool ownerValid, bool ownerOnLot) { return !ownerValid ? kFxOrphanDrop : ownerOnLot ? kFxOwned : kFxOwnerOffLot; }
 
+        // docs/370 §112: an object on the lot after the drop that was not in the paged vector was made by the drop itself (EA's
+        // teardown of a dropped object). Only a native-only effect with no slot parent goes, through EA's own effect pair: it is
+        // not in the census, nobody remakes it and the writer never pages it. Anything else stays and the drop FAILs as before.
+        public static bool DropBornGoes(bool inVector, bool hasProxy, bool isEffect, bool parentValid)
+        { return !inVector && !hasProxy && isEffect && !parentValid; }
+
         // the class part of a census line (a reload check that does not depend on ids)
         public static string ClassOf(string line) { int i = line.IndexOf(':'); return i < 0 ? line : line.Substring(i + 1); }
 
