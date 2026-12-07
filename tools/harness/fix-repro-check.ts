@@ -8,12 +8,14 @@
 //     Else it must be in EXEMPT below with a reason. A switch only ever set off (a precondition) does not count.
 // (2) no repro referenced by a queue (tools/harness/queues/*.json "repro" / "repros") still holds a `<...>` placeholder.
 // (3) EXEMPT names exist (no stale entries) and are not also covered (drop the exemption once a repro lands).
+// (4) repros.json regexes compile and every regexCases regex is a step's mustMatch (fixes-require.ts reproRegexErrors).
 //   node tools/harness/fix-repro-check.ts               check the repo; exit 1 on a gap
 //   node tools/harness/fix-repro-check.ts --self-check  fixtures, then the repo check
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { counterSwitches, nativeNames } from './native-switches.ts';
+import { reproRegexErrors } from './fixes-require.ts';
 
 const ROOT = resolve(import.meta.dirname, '..', '..');
 const read = (p: string) => readFileSync(join(ROOT, p), 'utf8');
@@ -30,6 +32,7 @@ export const EXEMPT: Record<string, string> = {
   lanewaitspot: 'docs/686 §49: stair_trial A/B s716 (docs/871 cases, agent step on post/stairstack-1128, not on main yet); a forced repro needs that step',
   lanewaitspothh: 'household gate of lanewaitspot (docs/686 §49), same stair_trial A/B; rule LaneWaitSpotCore.Decide in tools/selftest/lanewaitspot',
   unloaddesim: 'docs/370 §42: judged by queue clouded-desim-gapf-1205 (repros clouded-desim-bp/ip, needs ts3native [Clouded] Born=1 + reflect_call desimhome), not armed until the §42.1 gaps close',
+  unloaddesimfar: 'docs/385: judged by queue clouded-desimfar-1207 (repro clouded-desimfar-bp, on in the package ts3fixes.package.desimfar-1207 + far stack via patches), not armed until RX-9 / farsimt4 sign-off',
   cloudedcatchup: 'docs/370 §54: judged by queue clouded-catchup-1205 (repro clouded-catchup-sv: control vs paged-in state lines, needs ts3native [Clouded] Born=1 + reflect_call catchuppick/catchuppage/catchupstate), not armed',
   cloudedborn: 'docs/370 P2: judged by queue clouded-p2-1204 (born load, fill, save mid-fill, vacant move-in via reflect_call Ts3Fixes.Fixes.CloudedBornCheck npcpick); inert without ts3native [Clouded] Born=1',
   cloudedrecloudunits: 'docs/370 §78.2 houseboat unit re-cloud: judged by queue recloud-hb-unit-1205 (repros recloud-hb-unit, recloud-hb-unit-npc), switch baked on by the build (--on), not set by a patches step',
@@ -335,7 +338,8 @@ function repoCheck() {
   const fixes = fixesNames(read('mods/ts3agent/src/plugin/Handlers/PatchHandlers.cs'));
   const native = [...new Set([...nativeNames, ...Object.keys(counterSwitches)])];
   const switches = [...new Set([...fixes, ...native])];
-  const errs = check(switches, JSON.parse(read('tools/harness/repros.json')), JSON.parse(read('tools/harness/feature-repros.json')), readQueues());
+  const repros = JSON.parse(read('tools/harness/repros.json'));
+  const errs = [...check(switches, repros, JSON.parse(read('tools/harness/feature-repros.json')), readQueues()), ...reproRegexErrors(repros)];
   const srcDir = 'mods/ts3fixes/src';
   for (const n of modSwitches(readdirSync(join(ROOT, srcDir)).filter(f => f.endsWith('.cs')).map(f => read(`${srcDir}/${f}`))))
     if (!fixes.includes(n)) errs.push(`${n}: ts3fixes switch missing from the agent's names list (PatchHandlers.cs)`);

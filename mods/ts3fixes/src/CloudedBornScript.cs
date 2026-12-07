@@ -85,7 +85,7 @@ namespace Ts3Fixes
             if (!BsOn() || CloudedIc.Count() <= 0) return;   // no born lot in this load: nothing is stranded by us
             object r = sBsReaderF == null ? null : sBsReaderF.GetValue(null);
             if (r == null) return;
-            PropertyInfo cnt = r.GetType().GetProperty("Count"), item = r.GetType().GetProperty("Item");
+            PropertyInfo cnt = r.GetType().GetProperty("Count"), item = r.GetType().GetProperty("Item");   // swapped-ok: the object group reader, not ScriptCore.ReferenceHashtable (RefTable.cs swaps only that get_Item)
             int n = (int)cnt.GetValue(r, null);
             object[] ix = new object[1];
             for (int i = 0; i < n; i++)

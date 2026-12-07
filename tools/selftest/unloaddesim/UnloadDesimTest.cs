@@ -61,6 +61,22 @@ static class UnloadDesimTest
         Eq(UnloadDesimCore.kDoneHousehold, UnloadDesimCore.WalkStep(3000, true, true, true, false), "became household: hands off");
         Eq(UnloadDesimCore.kDoneGone, UnloadDesimCore.WalkStep(100, false, false, false, false), "already gone");
 
+        // docs/385 far hand-off: scope first, never both, exclusions, T4 age / career, seen -> stub
+        Eq(UnloadDesimCore.kRefScope, UnloadDesimCore.TakeRule(false, false, 0, true, true, false), "household / selected / unknown scope never taken");
+        Eq(UnloadDesimCore.kRefScope, UnloadDesimCore.TakeRule(false, true, 3, false, false, true), "scope wins over every other reason");
+        Eq(UnloadDesimCore.kRefBoth, UnloadDesimCore.TakeRule(true, true, 0, true, true, false), "stub owns it: never both");
+        Eq(UnloadDesimCore.kRefExcl, UnloadDesimCore.TakeRule(true, false, 8, true, true, false), "far exclusion (pregnant): stub");
+        Eq(UnloadDesimCore.kRefAgeCareer, UnloadDesimCore.TakeRule(true, false, 0, false, true, false), "elder / teen: stub");
+        Eq(UnloadDesimCore.kRefAgeCareer, UnloadDesimCore.TakeRule(true, false, 0, true, false, false), "Medical / LawEnforcement: stub");
+        Eq(UnloadDesimCore.kRefSeen, UnloadDesimCore.TakeRule(true, false, 0, true, true, true), "seen: stub walks it off");
+        Eq(UnloadDesimCore.kTakeOk, UnloadDesimCore.TakeRule(true, false, 0, true, true, false), "unseen eligible NPC: far takes it");
+        Eq(UnloadDesimCore.kPendWait, UnloadDesimCore.PendStep(1, true), "fading: wait");
+        Eq(UnloadDesimCore.kPendHeld, UnloadDesimCore.PendStep(0.5, false), "gone: held far");
+        Eq(UnloadDesimCore.kPendHeld, UnloadDesimCore.PendStep(9, false), "gone late: still held far");
+        Eq(UnloadDesimCore.kPendStub, UnloadDesimCore.PendStep(3, true), "take window over: stub");
+        Eq(2, UnloadDesimCore.ReasonCode("recloud"), "reason code recloud");
+        Eq(0, UnloadDesimCore.ReasonCode("x"), "unknown reason 0");
+
         Console.WriteLine(fails == 0 ? "unloaddesim: all cases pass" : "unloaddesim: " + fails + " FAIL");
         return fails == 0 ? 0 : 1;
     }

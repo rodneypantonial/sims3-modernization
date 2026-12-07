@@ -310,6 +310,7 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kCloudedSpawnerCatchUp value="False" />
     <kCloudedAlarmPark value="False" />
     <kCloudedDesimStub value="False" />
+    <kUnloadDesimFar value="False" />
     <kCloudedHouseboats value="False" />
     <kCloudedOwnables value="False" />
     <kCloudedKeepObjects value="False" />
@@ -483,6 +484,10 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kFarObj value="False" />
     <kFarObjLight value="False" />
     <kFarObjShadow value="False" />
+    <kFarObjLot value="False" />
+    <kFarObjLotShadow value="False" />
+    <kFarObjApply value="False" />
+    <kFarObjFire value="False" />
     <kFarObjPulseProbe value="False" />
     <kDeadRefConvo value="True" />
     <kTakeARiskGuard value="True" />

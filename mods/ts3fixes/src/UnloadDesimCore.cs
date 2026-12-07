@@ -57,5 +57,35 @@ namespace Ts3Fixes
             if (walkFailed || elapsedMs >= kCeilingMs) return kDoneFade;
             return kWait;
         }
+
+        // docs/385 far hand-off (unloaddesimfar, default off). Far-Sim's answer to a take: scope first (household, selected,
+        // unknown never), then the far exclusions (FsExcl), the T4 age / career rule (FS-16), and seen (the stub walks it off).
+        public const int kTakeOk = 0, kRefScope = 1, kRefExcl = 2, kRefAgeCareer = 3, kRefSeen = 4, kRefBoth = 5;
+        static readonly string[] sRef = { "ok", "scope", "excl", "age-career", "seen", "stub-owns" };
+        public static string RefName(int r) { return r >= 0 && r < sRef.Length ? sRef[r] : "refuse " + r; }
+        public static int TakeRule(bool scopeOther, bool stubOwns, int excl, bool ageOk, bool careerOk, bool seen)
+        {
+            if (!scopeOther) return kRefScope;
+            if (stubOwns) return kRefBoth;   // one Sim is far-Sim's or the stub's, never both
+            if (excl != 0) return kRefExcl;
+            if (!ageOk || !careerOk) return kRefAgeCareer;
+            if (seen) return kRefSeen;
+            return kTakeOk;
+        }
+
+        // a pending take, polled once a frame: gone = far (held, no placeholder); past the take window = back to the stub
+        public const double kTakeWindowMin = 3;   // sim-minutes (docs/385 §5); EA's fade alarm destroys after one
+        public const int kPendWait = 0, kPendHeld = 1, kPendStub = 2;
+        public static int PendStep(double simMin, bool alive)
+        {
+            if (!alive) return kPendHeld;
+            return simMin >= kTakeWindowMin ? kPendStub : kPendWait;
+        }
+
+        // reason code for FarSurface.TakeForUnload (1 born, 2 recloud, 3 street, 4 tile)
+        public static int ReasonCode(string reason)
+        {
+            return reason == "born" ? 1 : reason == "recloud" ? 2 : reason == "street" ? 3 : reason == "tile" ? 4 : 0;
+        }
     }
 }
