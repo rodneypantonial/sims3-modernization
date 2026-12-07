@@ -95,7 +95,7 @@ namespace Ts3Fixes
             int walk = 0;
             foreach (Sim s in touch)
             {
-                if (UdStart(s, lot)) walk++;
+                if (UdHandOff(s, lot, reason)) walk++;
             }
             if (touch.Count > 0)
                 UdLog("clouded-desim: lot=0x" + lot.LotId.ToString("X16") + " sims=" + touch.Count + " walkoff=" + walk + " refs=" + reason);
@@ -105,7 +105,26 @@ namespace Ts3Fixes
             foreach (UdWalk w in sUdWalks) { try { if (w.Lot == lot && w.S != null && !w.S.HasBeenDestroyed && w.S.LotCurrent == lot) held++; } catch (Exception) { held++; } }
             foreach (CiGhostWait w in sCiGhosts) { try { if (w.G != null && !w.G.HasBeenDestroyed && w.G.LotCurrent == lot) held++; } catch (Exception) { held++; } }   // §65.11 urn ghosts
             if (held > 0) { refs += "desim in flight " + held; return false; }
+            int far;   // docs/385: the area unloads only after far-Sim confirms every Sim it took
+            if (!FarSurface.UnloadConfirmed(lot.LotId, out far)) { refs += "far in flight " + far; return false; }
             return true;
+        }
+
+        // docs/385 (unloaddesimfar, default off): far-Sim takes the Sim first (FX-1 v2 TakeForUnload); NotAvailable or Refused
+        // (scope, exclusions, age / career, seen) = the stub as before. One Sim is far's or the stub's, never both.
+        // Every unload path (born, houseboat units, re-cloud; street cloud and tile page-out when built) reaches it through ClearArea.
+        static bool UdHandOff(Sim s, Lot lot, string reason)
+        {
+            if (!UhOn()) return UdStart(s, lot);
+            foreach (UdWalk x in sUdWalks) if (x.S == s) return UdStart(s, lot);   // the stub has it already (scan repeats each second)
+            foreach (CiGhostWait g in sCiGhosts) if (g.G == s) return UdStart(s, lot);
+            int refuse = 0;
+            FarTake t;
+            try { t = FarSurface.TakeForUnload(s, lot.LotId, UnloadDesimCore.ReasonCode(reason), out refuse); }
+            catch (Exception) { t = FarTake.Refused; }   // the surface never throws; counted as refused if it does
+            if (t == FarTake.Taken || t == FarTake.Pending) return false;
+            if (t == FarTake.Refused) UdLog("clouded-desim: far-fallback sim=" + s.FullName + " why=" + UnloadDesimCore.RefName(refuse) + " (stub)");
+            return UdStart(s, lot);
         }
 
         // cancel (EA's own CancelAllInteractions), then unseen: EA fade-and-destroy; seen: EA Go Here off the lot, polled by UdTick
@@ -238,6 +257,7 @@ namespace Ts3Fixes
         // once a frame (CbStep): walks that turned unseen are destroyed; the ceiling or a failed walk fades (EA's path)
         static void UdTick()
         {
+            UhTick();   // docs/385 far takes in flight
             if (sUdWalks.Count == 0) return;
             long now = CbNowUs();
             for (int i = sUdWalks.Count - 1; i >= 0; i--)
@@ -264,7 +284,7 @@ namespace Ts3Fixes
             return ClearArea(lot, "born", true, out refs) ? CloudedCore.kCloudable : r;
         }
 
-        static void UdReset() { sCiGhosts.Clear(); sUdWalks.Clear(); sUdGone.Clear(); sUdStash.Clear(); sUdKinds.Clear(); sUdFades = sUdStashed = sUdRestored = sUdBeds = 0; sUdLines = 0; }
+        static void UdReset() { UhReset(); sCiGhosts.Clear(); sUdWalks.Clear(); sUdGone.Clear(); sUdStash.Clear(); sUdKinds.Clear(); sUdFades = sUdStashed = sUdRestored = sUdBeds = 0; sUdLines = 0; }
 
         // destination rule: a lot that is out pages in before a Sim is made for it or sent home to it
         static void BeforeEnter(Lot lot, string why, string who)

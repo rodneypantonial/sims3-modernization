@@ -12,7 +12,10 @@ namespace Ts3Fixes
 {
     public delegate SimDescription FarFindMiss(ulong simDescriptionId);
 
-    // FX-1 far call surface, version 1 (docs/900 §3, decisions §15, review changes §15.1). One public class for callers
+    // FX-1 version 2 (docs/385 §3): far-Sim's answer to an unload take.
+    public enum FarTake { NotAvailable = 0, Taken = 1, Pending = 2, Refused = 3 }
+
+    // FX-1 far call surface, version 2 (docs/900; v2 adds the unload take of docs/385 §3, decisions §15, review changes §15.1). One public class for callers
     // outside ts3fixes (Atlas, the clouded-load lane); every call forwards to code that exists and adds no rule.
     // Off unless ts3native.ini has [Far] Surface=1. No call throws; "not available" is 0, false or FarScope.Unknown, and a
     // caller treats Unknown as household: such an item is never far.
@@ -48,6 +51,14 @@ namespace Ts3Fixes
         public static int TraceFormat() { return FarSimRecord.kFormat; }  // DT-1 farrec line / trace hash format (Q13)
         public static bool Unregister(int handle) { return Fixes.FxNotBuilt(true); }  // nothing can be registered in version 1
         public static void ReportVersionMismatch(int surface, int fs, int fo) { Fixes.FxMismatch(surface, fs, fo); }
+        // Version 2 (docs/385 §3, unloaddesimfar): far-Sim takes a non-household Sim off a lot before that lot unloads.
+        // reason: 1 born, 2 recloud, 3 street, 4 tile. Pending = EA fade-and-destroy started, the Sim becomes a far T4 record
+        // with no placeholder once gone; Refused: refuse = UnloadDesimCore.kRef* (scope, excl, age-career, seen, stub-owns).
+        public static FarTake TakeForUnload(Sim s, ulong areaLotId, int reason, out int refuse) { return Fixes.FxTakeForUnload(s, areaLotId, reason, out refuse); }
+        // True when no Sim taken for areaLotId is still pending. pending = Sims still in flight.
+        public static bool UnloadConfirmed(ulong areaLotId, out int pending) { return Fixes.FxUnloadConfirmed(areaLotId, out pending); }
+        // The unload was dropped: the lot no longer waits on its takes; Sims already fading still end far.
+        public static void UnloadCancelled(ulong areaLotId) { Fixes.FxUnloadCancelled(areaLotId); }
     }
 
     // The bodies. Counters [5142-5149] (docs/900 §10): calls answered, calls "not available", park refusals by scope

@@ -84,7 +84,7 @@ namespace Ts3Fixes
                     // shortcut: our placeholder object was destroyed by someone else (lot reset?); same EA entry at the last spot
                     Vector3 at;
                     sFt4Pos.TryGetValue(id, out at);
-                    sFt4Fallback++;
+                    if (!sUhNoPh.ContainsKey(id)) sFt4Fallback++;   // docs/385: an unload take has no placeholder by design
                     Sim s = d.Instantiate(at);
                     if (s != null) s.AttemptToPutInSafeLocation(false);
                 }
@@ -107,7 +107,7 @@ namespace Ts3Fixes
                     }
                     catch (Exception) { sFt4.Errors++; }
                 }
-                sFt4Ph.Remove(id); sFt4Desc.Remove(id); sFt4Pos.Remove(id);
+                sFt4Ph.Remove(id); sFt4Desc.Remove(id); sFt4Pos.Remove(id); sUhNoPh.Remove(id);
             }
         }
 

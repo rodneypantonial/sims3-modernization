@@ -309,6 +309,7 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kCloudedSpawnerCatchUp value="False" />
     <kCloudedAlarmPark value="False" />
     <kCloudedDesimStub value="False" />
+    <kUnloadDesimFar value="False" />
     <kCloudedHouseboats value="False" />
     <kCloudedOwnables value="False" />
     <kCloudedKeepObjects value="False" />

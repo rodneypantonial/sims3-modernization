@@ -21,7 +21,7 @@ namespace Ts3Fixes
 
     public static class FarSurfaceCore
     {
-        public const int kSurfaceVersion = 1;
+        public const int kSurfaceVersion = 2;  // 2: TakeForUnload / UnloadConfirmed / UnloadCancelled (docs/385)
 
         // docs/900 §10, in slot order. Plain increments: the game's mscorlib has no Interlocked. Version, EvalSim and
         // ReportVersionMismatch run on any thread, so a count can be lost in a race; a slot only ever goes up, so a

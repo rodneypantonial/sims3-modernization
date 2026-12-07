@@ -25,6 +25,7 @@ const cloud = readFileSync(join(SRC, 'CloudedCore.cs'), 'latin1');
 // game side: pinned by text (the game DLLs are not loadable here)
 const ud = readFileSync(join(SRC, 'UnloadDesim.cs'), 'utf8');
 const born = readFileSync(join(SRC, 'CloudedBorn.cs'), 'latin1');
+const ft = readFileSync(join(SRC, 'FarTake.cs'), 'utf8'), fp = readFileSync(join(SRC, 'FarSimPark.cs'), 'utf8'), inst = readFileSync(join(SRC, 'Instantiator.cs'), 'latin1');
 const shape: [string, boolean][] = [
   ['switch gate unloaddesim + cloudedborn', /ShortcutOn\("unloaddesim"\) && ShortcutOn\("cloudedborn"\)/.test(ud)],
   ['household rule IsPlayerSim (unknown = household: null description)', /s == null \|\| s\.SimDescription == null \|\| IsPlayerSim\(s\)/.test(ud)],
@@ -48,6 +49,22 @@ const shape: [string, boolean][] = [
   ['D7 babies and toddlers fade (no Go Here)', /if \(small \|\| TownieUnseen\(s, null\)\) \{ w\.Fade = true; UdFade\(s\);/.test(ud)],
   ['D4 base Instantiate(Vector3, ResourceKey, bool, bool) hooked, page-in by point', /typeof\(Vector3\), typeof\(ResourceKey\), typeof\(bool\), typeof\(bool\) \}, typeof\(UdDescHook\), "PosHook", "PosOrig"/.test(ud) && /BeforeEnter\(LotManager\.GetLotAtPoint\(position\)/.test(ud)],
   ['heading includes a target that is the lot itself', /t == lot \|\| t\.LotCurrent == lot/.test(ud)],
+  // docs/385 far hand-off (unloaddesimfar)
+  ['ClearArea hands off (never UdStart directly)', /if \(UdHandOff\(s, lot, reason\)\) walk\+\+;/.test(ud) && !/if \(UdStart\(s, lot\)\) walk\+\+;/.test(ud)],
+  ['hand-off off = stub', /if \(!UhOn\(\)\) return UdStart\(s, lot\);/.test(ud)],
+  ['stub-owned Sims never offered', /foreach \(UdWalk x in sUdWalks\) if \(x\.S == s\) return UdStart\(s, lot\);/.test(ud)],
+  ['area waits on far confirm', /if \(!FarSurface\.UnloadConfirmed\(lot\.LotId, out far\)\) \{ refs \+= "far in flight " \+ far; return false; \}/.test(ud)],
+  ['far takes polled and reset', /UhTick\(\);/.test(ud) && /UdReset\(\) \{ UhReset\(\);/.test(ud)],
+  ['switch gate unloaddesimfar + stub + FS-16', /ShortcutOn\("unloaddesimfar"\) && UdOn\(\) && Ft4On\(\)/.test(ft)],
+  ['take: scope Other only (unknown = household)', /bool other = d != null && !IsPlayerSim\(s\) && FxDescScope\(d\) == FarScope\.Other;/.test(ft)],
+  ['take: EA reset then fade-and-destroy', /s\.SetObjectToReset\(\);[^\n]*\n\s*s\.FadeOut\(false, true\);/.test(ft)],
+  ['take: inventory kept, vehicle off the Sim before dispose', /UdKeepState\(s\);/.test(ft) && /s\.SetReservedVehicle\(null\)/.test(ft)],
+  ['take: T3 park dropped first', /Fp\.Parked\(id\)\) \{ Fp\.Drop\(id, FpOpsFor\(s\)\)/.test(ft)],
+  ['held = FS-16 record with no placeholder', /sFt4Desc\[t\.Id\] = t\.D; sFt4Pos\[t\.Id\] = t\.At; sUhNoPh\[t\.Id\] = true;/.test(ft) && /sFt4\.Held\(t\.Id/.test(ft)],
+  ['timeout = stub', /UdStart\(t\.S, t\.L\)/.test(ft)],
+  ['key log lines', ['far-take sim=', 'far-held sim=', 'far-confirm lot=', 'far-cancel sim=', 'far-fallback sim='].every(x => ft.includes(x) || ud.includes(x))],
+  ['FS-7 restore on a clouded lot pages in (must 0)', /UhRestoreCheck\(s\);/.test(fp)],
+  ['switch defaults off', /public static bool kUnloadDesimFar = false;/.test(inst)],
 ];
 let bad = 0;
 for (const [n, ok] of shape) if (!ok) { console.log(`FAIL source shape: ${n}`); bad++; }
@@ -60,6 +77,10 @@ if (process.argv.includes('--mutate')) {
     ['destination page-in', 'if (heading && clouded) return kPageIn;', '', 'core'],
     ['ceiling', 'if (walkFailed || elapsedMs >= kCeilingMs) return kDoneFade;', 'if (walkFailed) return kDoneFade;', 'core'],
     ['page-in holds lot', 'if (a == kKeep || a == kPageIn) return false;', 'if (a == kKeep) return false;', 'core'],
+    ['far: scope first', 'if (!scopeOther) return kRefScope;', '', 'core'],
+    ['far: never both', 'if (stubOwns) return kRefBoth;', '', 'core'],
+    ['far: seen goes to stub', 'if (seen) return kRefSeen;', '', 'core'],
+    ['far: take window', 'return simMin >= kTakeWindowMin ? kPendStub : kPendWait;', 'return kPendWait;', 'core'],
     ['lift gated by DesimClear', 'if (f.DesimClear == kYes && UnloadDesimCore.Lifts(rule[i])) continue;   // docs', 'if (UnloadDesimCore.Lifts(rule[i])) continue;   // docs', 'cloud'],
   ];
   let survived = 0;

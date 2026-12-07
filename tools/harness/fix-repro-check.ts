@@ -32,6 +32,7 @@ export const EXEMPT: Record<string, string> = {
   lanewaitspot: 'docs/686 §49: stair_trial A/B s716 (docs/871 cases, agent step on post/stairstack-1128, not on main yet); a forced repro needs that step',
   lanewaitspothh: 'household gate of lanewaitspot (docs/686 §49), same stair_trial A/B; rule LaneWaitSpotCore.Decide in tools/selftest/lanewaitspot',
   unloaddesim: 'docs/370 §42: judged by queue clouded-desim-gapf-1205 (repros clouded-desim-bp/ip, needs ts3native [Clouded] Born=1 + reflect_call desimhome), not armed until the §42.1 gaps close',
+  unloaddesimfar: 'docs/385: judged by queue clouded-desimfar-1207 (repro clouded-desimfar-bp, on in the package ts3fixes.package.desimfar-1207 + far stack via patches), not armed until RX-9 / farsimt4 sign-off',
   cloudedcatchup: 'docs/370 §54: judged by queue clouded-catchup-1205 (repro clouded-catchup-sv: control vs paged-in state lines, needs ts3native [Clouded] Born=1 + reflect_call catchuppick/catchuppage/catchupstate), not armed',
   cloudedborn: 'docs/370 P2: judged by queue clouded-p2-1204 (born load, fill, save mid-fill, vacant move-in via reflect_call Ts3Fixes.Fixes.CloudedBornCheck npcpick); inert without ts3native [Clouded] Born=1',
   cloudedrecloudunits: 'docs/370 §78.2 houseboat unit re-cloud: judged by queue recloud-hb-unit-1205 (repros recloud-hb-unit, recloud-hb-unit-npc), switch baked on by the build (--on), not set by a patches step',

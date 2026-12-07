@@ -171,7 +171,7 @@ static class FarSurfaceTest
             Check(FC.Gate(true, true, true, false, true) == FC.NoWorld && FC.N[FC.CNotAvail] == 1, "no world");
             Check(FC.Gate(true, true, true, true, false) == FC.SwitchOff && FC.N[FC.CNotAvail] == 2, "owning switch off");
             Check(FC.Gate(true, true, true, true, true) == FC.Ok && FC.Gate(true, false, false, false, true) == FC.Ok && FC.N[FC.CNotAvail] == 2 && FC.N[FC.CWrongThread] == 1, "available; an any-thread call needs no sim thread and no world");
-            Check(FC.kSurfaceVersion == 1 && FC.Registrations == 0, "version 1, nothing registered");
+            Check(FC.kSurfaceVersion == 2 && FC.Registrations == 0, "version 2, nothing registered");
         }
 
         // ---- docs/900 §6 Sim rows; review change 4: a description answers from its own facts, no lookup ----

@@ -1,0 +1,226 @@
+using System;
+using System.Collections.Generic;
+using Sims3.Gameplay;
+using Sims3.Gameplay.Actors;
+using Sims3.Gameplay.CAS;
+using Sims3.Gameplay.Core;
+using Sims3.Gameplay.Objects.Vehicles;
+using Sims3.Gameplay.Utilities;
+using Sims3.SimIFace;
+using UD = Ts3Fixes.UnloadDesimCore;
+
+namespace Ts3Fixes
+{
+    // FX-1 version 2 bodies (docs/385 §3, switch unloaddesimfar, default off): far-Sim takes a non-household Sim off a lot
+    // before the lot unloads, so UnloadDesim.ClearArea hands Sims to far-Sim first and the stub only takes what far refuses.
+    //   Gate: unloaddesimfar + unloaddesim + cloudedborn + farsimt4 (FS-16: farsimt3, farhold, farsimshadow off) + [Far] Surface=1.
+    //   Take: scope Other (FxDescScope, unknown = household) and the far exclusions (FsExcl), FS-16's age / career rule (YA /
+    //   adult human, not Medical / LawEnforcement), unseen. Then the stub's own EA steps (inventory to the family inventory and
+    //   bed owner released: UdKeepState; cancel, reset, FadeOut destroy) plus FS-16's vehicle rule (the reservation leaves the
+    //   Sim before EA's dispose). Answer Pending. Once EA's fade alarm destroyed the Sim, it is an FS-16 T4 record WITHOUT a
+    //   placeholder (nothing of ours stays on the unloading lot): position kept, rebuilt by FS-16 on approach, scope, age,
+    //   wake-first, save and switch-off flush through EA's SimDescription.Instantiate(Vector3), whose UnloadDesim hook pages
+    //   a clouded lot in first (go-live, docs/385 §4).
+    //   shortcut: a seen Sim is refused (the stub walks it off and fades it); docs/385 wants far to take it once unseen, after the
+    //   walk-off. Upgrade when FS-7 gets the forced "unload" park reason (docs/385 §7 Q1).
+    //   shortcut: a taken visitor rebuilds at its spot on the clouded lot, not at its next far block. Upgrade with that FS-16 package.
+    //   Past the take window (3 sim-min, EA's alarm destroys after 1) the take goes back to the stub (UdStart), car back on the Sim.
+    // Household, selected, unknown scope: never taken (Refused scope); HouseholdToo is not read. Never selects a Sim.
+    // Leaks: one entry per pending take, dropped at held / stub / world reset. Counters [6052-6063] (docs/registry.md):
+    // offered, pending, held far, refused scope / excl / age-career / seen, timeouts to stub, cancels, confirms,
+    // must-be-0 (household reached a take, a Sim both far and stub, a T3-parked Sim restored on a clouded lot), errors.
+    public static partial class Fixes
+    {
+        const int kUh = 6052;
+        const int UhOffered = 0, UhPending = 1, UhHeld = 2, UhRefScope = 3, UhRefExcl = 4, UhRefAge = 5, UhRefSeen = 6,
+            UhTimeout = 7, UhCancel = 8, UhConfirm = 9, UhMust0 = 10, UhErrors = 11, kUhN = 12;
+        static readonly int[] sUhN = new int[kUhN];
+
+        sealed class UhTake { public Sim S; public SimDescription D; public ulong Id, Lot; public Lot L; public Vector3 At; public float T0; public Vehicle Car; public bool WasOut; }
+        static readonly List<UhTake> sUhTakes = new List<UhTake>();
+        static int sUhOrdered, sUhOrderBad;   // order check: an unload take confirmed while its lot was still loaded / paged out first (must be 0)
+        static readonly Dictionary<ulong, bool> sUhNoPh = new Dictionary<ulong, bool>();   // held by FS-16 with no placeholder (taken for an unload)
+
+        static bool UhOn() { return ShortcutOn("unloaddesimfar") && UdOn() && Ft4On() && sFs != null; }
+
+        static void UhCount(int i)
+        {
+            sUhN[i]++;
+            int[] k = PatchCounters();
+            for (int j = 0; j < kUhN; j++) k[kUh + j] = sUhN[j];
+        }
+
+        static bool UhTaken(Sim s) { foreach (UhTake t in sUhTakes) if (t.S == s) return true; return false; }
+
+        internal static FarTake FxTakeForUnload(Sim s, ulong lotId, int reason, out int refuse)
+        {
+            refuse = 0;
+            try
+            {
+                if (!FxGate(true, "unloaddesimfar") || !UhOn() || s == null || s.HasBeenDestroyed) return FarTake.NotAvailable;
+                FarSurfaceCore.Count(FarSurfaceCore.CAnswered);
+                if (UhTaken(s)) return FarTake.Pending;   // the scan repeats each second
+                UhCount(UhOffered);
+                SimDescription d = s.SimDescription;
+                bool stub = false;
+                foreach (UdWalk w in sUdWalks) if (w.S == s) stub = true;
+                bool other = d != null && !IsPlayerSim(s) && FxDescScope(d) == FarScope.Other;
+                refuse = UD.TakeRule(other, stub, other ? FsExcl(s) : 0, Ft4AgeOk(d), d != null && Ft4CareerOk(d), !TownieUnseen(s, null));
+                if (refuse != UD.kTakeOk)
+                {
+                    UhCount(refuse == UD.kRefScope ? UhRefScope : refuse == UD.kRefExcl ? UhRefExcl : refuse == UD.kRefAgeCareer ? UhRefAge : refuse == UD.kRefSeen ? UhRefSeen : UhMust0);
+                    return FarTake.Refused;
+                }
+                if (UdPlayer(s)) { UhCount(UhMust0); refuse = UD.kRefScope; return FarTake.Refused; }   // never: belt and braces
+                UhTake t = new UhTake(); t.S = s; t.D = d; t.Id = d.SimDescriptionId; t.Lot = lotId; t.L = s.LotCurrent; t.At = s.Position;
+                t.T0 = SimClock.ElapsedTime(TimeUnit.Minutes); t.WasOut = CbIndex(lotId) >= 0;
+                ulong id = t.Id;
+                if (sFpCore != null && Fp.Parked(id)) { Fp.Drop(id, FpOpsFor(s)); sFpSims.Remove(id); }   // no T3 park left on the lot (docs/385 §4)
+                t.Car = s.GetReservedVehicle();
+                if (t.Car != null) s.SetReservedVehicle(null);   // FS-16 rule: EA's dispose would park or sell it (Ft4Demote)
+                UdKeepState(s);
+                try { if (s.InteractionQueue != null) s.InteractionQueue.CancelAllInteractions(); } catch (Exception) { }
+                s.SetObjectToReset();   // as the stub's UdFade: EA reset, then fade-and-destroy (alarm, one sim-minute)
+                s.FadeOut(false, true);
+                sUhTakes.Add(t);
+                UhCount(UhPending);
+                UdLog("clouded-desim: far-take sim=" + s.FullName + " lot=0x" + lotId.ToString("X16") + " reason=" + reason);
+                return FarTake.Pending;
+            }
+            catch (Exception e) { UhCount(UhErrors); FxError("TakeForUnload", e); refuse = UD.kRefExcl; return FarTake.Refused; }
+        }
+
+        internal static bool FxUnloadConfirmed(ulong lotId, out int pending)
+        {
+            pending = 0;
+            foreach (UhTake t in sUhTakes) if (t.Lot == lotId && lotId != 0) pending++;
+            return pending == 0;
+        }
+
+        internal static void FxUnloadCancelled(ulong lotId)
+        {
+            foreach (UhTake t in sUhTakes)
+            {
+                if (t.Lot != lotId || lotId == 0) continue;
+                t.Lot = 0;   // the lot no longer waits; the fade still ends far
+                UhCount(UhCancel);
+                UdLog("clouded-desim: far-cancel sim=" + t.D.FullName + " lot=0x" + lotId.ToString("X16"));
+            }
+        }
+
+        // once a frame from UdTick: a gone Sim becomes a T4 record; past the window the stub takes it
+        static void UhTick()
+        {
+            if (sUhTakes.Count == 0) return;
+            float now = SimClock.ElapsedTime(TimeUnit.Minutes);
+            for (int i = sUhTakes.Count - 1; i >= 0; i--)
+            {
+                UhTake t = sUhTakes[i];
+                try
+                {
+                    bool alive = t.S != null && !t.S.HasBeenDestroyed;
+                    int r = UD.PendStep(now - t.T0, alive);
+                    if (r == UD.kPendWait) continue;
+                    sUhTakes.RemoveAt(i);
+                    if (t.Lot != 0 && !t.WasOut)
+                    {
+                        // Rodney's order rule (docs/385): far-Sim confirms before the lot pages out
+                        if (CbIndex(t.Lot) >= 0) { sUhOrderBad++; UhCount(UhMust0); UdLog("clouded-desim: far-order-bad lot=0x" + t.Lot.ToString("X16") + " sim=" + t.D.FullName + " (paged out before far confirm, must be 0)"); }
+                        else sUhOrdered++;
+                    }
+                    bool last = t.Lot != 0 && !sUhTakes.Exists(x => x.Lot == t.Lot);
+                    if (r == UD.kPendStub)
+                    {
+                        if (t.Car != null && !t.Car.HasBeenDestroyed && t.S.GetReservedVehicle() == null) t.S.SetReservedVehicle(t.Car);
+                        UhCount(UhTimeout);
+                        UdLog("clouded-desim: far-fallback sim=" + t.D.FullName + " why=timeout (stub)");
+                        if (t.L != null) UdStart(t.S, t.L);
+                    }
+                    else if (t.D.CreatedSim != null)
+                    {
+                        // EA built the description again meanwhile (another path): nothing to hold, the car goes to the new Sim
+                        if (t.Car != null && !t.Car.HasBeenDestroyed && t.D.CreatedSim.GetReservedVehicle() == null) t.D.CreatedSim.SetReservedVehicle(t.Car);
+                    }
+                    else
+                    {
+                        sFt4Desc[t.Id] = t.D; sFt4Pos[t.Id] = t.At; sUhNoPh[t.Id] = true;
+                        if (t.Car != null) sFt4Car[t.Id] = t.Car;
+                        sFt4.Held(t.Id, SimClock.CurrentTicks);
+                        UhCount(UhHeld);
+                        UdLog("clouded-desim: far-held sim=" + t.D.FullName + " lot=0x" + (t.L != null ? t.L.LotId : 0).ToString("X16"));
+                    }
+                    if (last) { UhCount(UhConfirm); UdLog("clouded-desim: far-confirm lot=0x" + t.Lot.ToString("X16")); }
+                }
+                catch (Exception) { UhCount(UhErrors); }
+            }
+            Ft4Counters();
+        }
+
+        // world reset (UdReset): every lot in flight is cancelled, the takes go (the Sims go with the world)
+        static void UhReset()
+        {
+            foreach (UhTake t in sUhTakes.ToArray()) FarSurface.UnloadCancelled(t.Lot);
+            sUhTakes.Clear();
+            sUhNoPh.Clear();
+        }
+
+        // FS-7 restore (FpRestore) of a parked Sim standing on a clouded lot: must be 0 (TakeForUnload drops parks first);
+        // the lot pages in before the unhide, as EA's instantiation hooks do (docs/385 §4)
+        static void UhRestoreCheck(Sim s)
+        {
+            try
+            {
+                Lot lot = s == null ? null : s.LotCurrent;
+                if (!UhOn() || lot == null || CbIndex(lot.LotId) < 0) return;
+                UhCount(UhMust0);
+                BeforeEnter(lot, "far restore", s.FullName);
+            }
+            catch (Exception) { UhCount(UhErrors); }
+        }
+
+        // harness "cloudedborn farnpc" (repro clouded-desimfar-bp): an eligible NPC stands on the lot recloud-npc picks next.
+        // A resident of that lot with no Sim is made there by EA's SimDescription.Instantiate(entry point); else an unseen
+        // eligible NPC elsewhere is moved there (harness only). Never a household, selected or unknown-scope Sim.
+        static string UhPlaceNpc()
+        {
+            ulong id = RcPickNpc();
+            Lot lot = id == 0 ? null : LotManager.GetLot(id);
+            if (lot == null) return "clouded-desim: farnpc none (no NPC home)";
+            string at = "lot=0x" + id.ToString("X16");
+            foreach (Sim s in Sims3.Gameplay.Queries.GetObjects<Sim>()) if (UhEligible(s) && s.LotCurrent == lot) return "clouded-desim: farnpc " + at + " sim=" + s.FullName + " placed=on-lot";
+            if (lot.Household != null)
+                foreach (SimDescription d in lot.Household.SimDescriptions)
+                {
+                    if (d == null || d.CreatedSim != null || !Ft4AgeOk(d) || !Ft4CareerOk(d)) continue;
+                    Sim s = d.Instantiate(lot.EntryPoint());
+                    if (UhEligible(s)) return "clouded-desim: farnpc " + at + " sim=" + s.FullName + " placed=instantiated";
+                }
+            foreach (Sim s in Sims3.Gameplay.Queries.GetObjects<Sim>())
+            {
+                if (!UhEligible(s) || !TownieUnseen(s, null)) continue;
+                try { if (s.InteractionQueue != null) s.InteractionQueue.CancelAllInteractions(); } catch (Exception) { }
+                s.SetPosition(lot.EntryPoint());
+                return "clouded-desim: farnpc " + at + " sim=" + s.FullName + " placed=moved on " + (s.LotCurrent == lot);
+            }
+            return "clouded-desim: farnpc " + at + " none eligible";
+        }
+        static bool UhEligible(Sim s)
+        {
+            if (s == null || s.HasBeenDestroyed || UdPlayer(s)) return false;
+            SimDescription d = s.SimDescription;
+            return FxDescScope(d) == FarScope.Other && FsExcl(s) == 0 && Ft4AgeOk(d) && Ft4CareerOk(d);
+        }
+
+        // harness "cloudedborn farstate": one read-back line
+
+        static string UhState()
+        {
+            string r = "clouded-desim: far state on=" + UhOn() + " offered=" + sUhN[UhOffered] + " pending=" + sUhN[UhPending] + " held=" + sUhN[UhHeld]
+                + " refused scope=" + sUhN[UhRefScope] + " excl=" + sUhN[UhRefExcl] + " age-career=" + sUhN[UhRefAge] + " seen=" + sUhN[UhRefSeen]
+                + " timeouts=" + sUhN[UhTimeout] + " cancels=" + sUhN[UhCancel] + " confirms=" + sUhN[UhConfirm] + " must0=" + sUhN[UhMust0] + " errors=" + sUhN[UhErrors]
+                + " inflight=" + sUhTakes.Count + " ordered=" + sUhOrdered + " order-bad=" + sUhOrderBad;
+            CbDiag(r);
+            return r;
+        }
+    }
+}

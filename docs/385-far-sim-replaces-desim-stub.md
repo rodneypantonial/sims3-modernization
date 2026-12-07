@@ -1,6 +1,6 @@
-# 385. Far-Sim replaces the unload de-instantiation stub (design only)
+# 385. Far-Sim replaces the unload de-instantiation stub (design, built §8)
 
-2026-12-07. Design only: nothing here is built or run. Branch `import/dalexlol-1207` (Dalexlol PR #977 far stack
+2026-12-07. Design; built 2026-12-07 on `feature/fardesim-swap-1207` (§8, switch `unloaddesimfar` default off, NOT RUN). Branch `import/dalexlol-1207` (Dalexlol PR #977 far stack
 imported on `merge/clouded-1207`). Decision: Rodney 2026-12-07, "the farsim should trigger first (de instantiate sim)
 before the lot is paged out". Rules it builds on: docs/370 §42 (Sim-blocked unload, the stub), docs/900 (FX-1 far call
 surface), docs/340 / 345 / 355 (far-Sim state machine, go-far and go-live), FarSimT4.cs (FS-16, T4 placeholder).
@@ -120,3 +120,61 @@ handed to the stub, never both (`UdHandOff` records which, keyed by Sim id).
 2. The take window: 3 sim-minutes is a proposal; his FS-11 GoFarOpsPerFrame budget decides how many takes per frame.
 3. Version bump: FX-1 surface version 2 with `TakeForUnload`, `UnloadConfirmed`, `UnloadCancelled`; version 1 callers
    keep working (the stub reads `Version()` and falls back below 2).
+
+## 8. Built (2026-12-07, branch `feature/fardesim-swap-1207` on `import/dalexlol-1207`, NOT RUN)
+
+Our side builds the FX-1 v2 calls against the #977 far stack (shared interfaces are ours), minimal: no new FS-7 park
+reason, no change to FS-16's own demote. Switch `unloaddesimfar` (`kUnloadDesimFar`, default **off**, until RX-9 /
+`farsimt4` is signed off). Gate (`UhOn`): `unloaddesimfar` + `unloaddesim` + `cloudedborn` + `Ft4On` (`farsimt4`,
+`farsimt3`, `farhold`, `farsimshadow` off) + far driver up (`sFs`); `TakeForUnload` also needs `[Far] Surface=1`.
+
+Interface as built (`FarSurface.cs`, surface version 2, `FarSurfaceCore.kSurfaceVersion = 2`):
+
+```csharp
+public enum FarTake { NotAvailable = 0, Taken = 1, Pending = 2, Refused = 3 }
+public static FarTake TakeForUnload(Sim s, ulong areaLotId, int reason, out int refuse);  // refuse = UnloadDesimCore.kRef*
+public static bool UnloadConfirmed(ulong areaLotId, out int pending);
+public static void UnloadCancelled(ulong areaLotId);
+```
+
+- `TakeForUnload` (`FarTake.cs` `FxTakeForUnload`): refuse order (pure rule `UnloadDesimCore.TakeRule`, selftested):
+  scope (not `FarScope.Other` or `IsPlayerSim`: household, selected, unknown) -> stub owns it (never both, must be 0)
+  -> `FsExcl` -> FS-16 age / career (`Ft4AgeOk`, `Ft4CareerOk`) -> seen. Taken: an FS-7 park is dropped first (no T3 Sim
+  left on the lot), the reserved vehicle leaves the Sim (FS-16 rule), `UdKeepState` (inventory to the family inventory,
+  bed owner released), EA cancel, `SetObjectToReset`, `FadeOut(false, true)`; answer `Pending`. `Taken` is not used
+  (EA's fade alarm always destroys a sim-minute later).
+- Per frame (`UhTick` from `UdTick`): a gone Sim becomes an FS-16 held record **without a placeholder** (`sFt4Desc`,
+  `sFt4Pos`, `sUhNoPh`, the car in `sFt4Car`, `sFt4.Held`), so FS-16's approach / scope / age / wake-first / save and
+  switch-off flushes rebuild it through EA's `SimDescription.Instantiate(Vector3)` at its spot; the UnloadDesim
+  `PosHook` pages a clouded lot in first (§4). Past `kTakeWindowMin` (3 sim-min) with the Sim still alive: car back,
+  `UdStart` (stub), counted as a timeout. The last take of a lot logs `far-confirm`.
+- `UnloadConfirmed`: pending takes of that lot = 0. `ClearArea` checks it next to "desim in flight" and answers
+  "far in flight N" until then; recloud's `:1032` re-check needs no change (no Sim left on the lot after the confirm).
+- `UnloadCancelled`: the lot stops waiting; Sims already fading still end far. `UdReset` (world reset) calls it for every
+  lot in flight (`UhReset`).
+- `UdHandOff(s, lot, reason)` replaces `UdStart` in `ClearArea`; off -> `UdStart`; a Sim the stub already walks or an urn
+  ghost the stub waits on is never offered. Call sites unchanged: born (`UdLive`), houseboat units (`HbDesim` ->
+  `UdLive`), re-cloud (`ClearArea(lot, "recloud")`); street cloud and tile page-out must call `ClearArea` (reason codes 3
+  and 4 already mapped in `UnloadDesimCore.ReasonCode`).
+- Go-live: T4 rebuilds pass the existing `BeforeEnter` hooks. FS-7's `FpRestore` now calls `UhRestoreCheck`: a parked
+  Sim restored on a clouded lot pages it in first and counts must-be-0.
+- Order rule check: each take records whether its lot was already out; a recloud take that becomes held after its lot
+  went out logs `far-order-bad` (must be 0), otherwise counts `ordered`.
+
+Shortcuts (code comments name the upgrade): a seen Sim is refused (the stub walks it off and fades it) instead of far
+taking it once unseen (needs FS-7's forced `unload` reason, §7 Q1); a taken visitor rebuilds at its spot on the lot, not
+at its next far block; FS-16's `Demotes` counter includes unload takes (our counter `held` separates them);
+`FarSimT4Check held` expects a placeholder for every held record, so it must not run in the same world as an unload take.
+
+Counters [6052-6063]: offered, pending, held far, refused scope / excl / age-career / seen, timeouts to stub, cancels,
+confirms, must-be-0, errors. Log lines (`UdLog`, capped 200): `clouded-desim: far-take`, `far-held`, `far-confirm`,
+`far-cancel`, `far-fallback ... why=<refuse|timeout>`, `far-order-bad`. Harness ops (`CloudedBornCheck`): `farstate`,
+`farnpc`.
+
+Queue `clouded-desimfar-1207` (correctness, BP, NOT RUN, NOT ARMED): repro `clouded-desimfar-bp` = clouded-desim-bp
+mark + born games, far stack on (`patches`, `FarSimShadow start`), `farstate` read-back (gate open), `farnpc` (an
+eligible NPC on the NPC home `recloud-npc` picks), `recloud-npc`, then `farstate` held >= 1, ordered >= 1,
+order-bad 0, timeouts 0, must0 0, errors 0. logRequire: `kUnloadDesimFar` on, far-take (reason=2), far-held,
+far-confirm, `recloud out lot=`, `far surface v2 on`; logForbid: household-touched, far-order-bad, far surface error,
+farsimt4 must-be-0. `scriptErrorsMax: 0`. The `farstack-pr-1206` queue pins `far surface v1` read-backs: repin it to
+v2 if it ever runs on a build with this branch.

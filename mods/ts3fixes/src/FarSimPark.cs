@@ -305,6 +305,7 @@ namespace Ts3Fixes
         // One restore (docs/355 §3.3): checks of lines 1-6, the line-8 fallback, unpark (row released), wake.
         static void FpRestore(Sim s, ulong id, long now)
         {
+            UhRestoreCheck(s);   // docs/385 §4: a parked Sim on a clouded lot pages it in first (must be 0, unloaddesimfar)
             FpOps ops = FpOpsFor(s);
             int bad = FpChecks(s, id, false, FslDrift(s, id, now));  // FS-9: drift before the checks (line 5)
             if (bad != 0) FpFallback(s);

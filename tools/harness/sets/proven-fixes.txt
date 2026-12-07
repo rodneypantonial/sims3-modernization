@@ -168,6 +168,8 @@
 #   cloudedrecloudunits
 # docs/370 §42 unloaddesim (2026-12-05): Sim-blocked unload stub, de-instantiates non-household Sims, NOT RUN (queue clouded-desim-gapf-1205, not armed):
 #   unloaddesim
+# docs/385 unloaddesimfar (2026-12-07): far-Sim takes non-household Sims before an unload (FX-1 v2), needs farsimt4 (RX-9 unsigned), NOT RUN (queue clouded-desimfar-1207, not armed):
+#   unloaddesimfar
 # docs/370 §54 cloudedcatchup (2026-12-05): page-in replays a born lot's own alarms (plants, food spoil, ageing), NOT RUN (queue clouded-catchup-1205, not armed):
 #   cloudedcatchup
 # docs/370 sec. 49 cloudedcreatedetect (2026-12-05): diagnostic detector for clouded lots, needs cloudedborn, NOT RUN (queue clouded-createdetect-1205):
