@@ -43,7 +43,7 @@ const need: [string, string, string][] = [
   [src('CloudedBornScript.cs'), 'static bool BsOn() { return CbLive() && Instantiator.kCloudedBornScriptState; }', 'born script gate'],
   [src('CloudedBornScript.cs'), 'g is Sims3.Gameplay.Actors.Sim', 'Sims never held'],
   [src('CloudedBornScript.cs'), '!Sims3.Gameplay.GameStates.IsNewGame) {', 'hold only for a world-file load'],
-  [born, 'if (rc == 0) BsBind(id);', 'bind after the native page-in'],
+  [born, 'if (rc == 0 || rc == -21) BsBind(id);', 'bind after the native page-in (rc 0 or -21, docs/370 §64.6)'],
   [born, 'LoadSaveManager.ObjectGroupLoaded += BsGroupLoaded;', 'capture sentinel'],
   [src('DisposeSpread.cs'), 'BsSavePageIn();', 'save pages held lots in'],
   [bu, '|| BsOn()) return;', 'urns ride the generic path'],

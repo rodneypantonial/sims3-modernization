@@ -3138,6 +3138,13 @@ write). Facts:
    index -> lot map would let the save page in exactly those lots.
 5. **Fail-fast:** clouded queues forbid `^ts3fixes: bornscript: save page-in held \d+ -> \d+ lots=[1-9]` (a drain is back).
    Queue: `tools/harness/queues/clouded-bornscript-save-1207.json` (BP, arm B shape: save, then the round trip lists > 0, all equal).
+6. **Handoff (2026-12-07, usage stop):** branch `bugfix/bornscript-save-drain-1207` (from merge/clouded-1207 @078fdd150); fix
+   fcdef31f5, build `ts3fixes.package.bornscript-save-drain-1207` registered. Done: fix, docs, queue (dry-run: job 0 fail; queue-level
+   FAIL only rewind-spike.exe not built in the worktree), selftest-all 459 PASS / 2 FAIL (cloudedidentity glue check: updated, 47/47
+   now; rewind-smoke self-check: live snapshot test, unrelated, rerun pending). Left: run the queue after chain clouded-1207m;
+   read `bornscript: held classes` to name the held records; add the drain forbid to the next repinned clouded queues; merge.
+   Risk: d4 rerun1 (clouded-1207m package) still has the old all-lots save page-in. Resume: `node tools/harness/queue.ts
+   tools/harness/queues/clouded-bornscript-save-1207.json --dry-run`, then chain it.
 
 ## 75. Re-cloud on demand (2026-12-04, design + RC1 core, static; NOT RUN)
 
