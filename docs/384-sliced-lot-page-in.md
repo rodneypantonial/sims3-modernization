@@ -192,6 +192,61 @@ Order is earliest deadline first: household, then camera / active lot, then the 
 - The numbers fill §1, set `kMsPerObject` per step, and answer §5.4.
 - No pass or fail on time.
 
+### 7.1 M0 built (2026-12-07, `bugfix/pagein-cost-1207` on `bugfix/recloud-sliced-1207` 096ef38a9 (flush-settle fix 69b170f33 included), not run)
+
+Rodney 12-07: "measure first". Only M0 is built; no slicing.
+
+**Switches (both default off, diagnostics only, no game state changed):**
+- Native `[Clouded] PageInCost=1` (clouded.cpp, needs Born=1). One line per page-in:
+  `clouded: pagein-cost-native lot= world|page open-us= load-us= begin-us= drain-us= create-us= names-scene-us= ea-script= objects=`.
+  Read back as `OK   clouded: page-in cost timers PageInCost=1`. ts3native `0.36.312-pc1207`. New icall `CloudedNative.PageInCost(what)`,
+  `CL_IC_VERSION` 3; ts3fixes calls it only when `CloudedIc.Version() >= 3`.
+- ts3fixes `kCloudedPageInCost` (`CloudedPageInCost.cs`). One `pagein-cost` line per finished page-in check, 10 frames after it.
+
+**Timers and addresses:**
+- `open`: page check (header + page read, CRC) + package open + stream context, I/O set, resource table. QPC.
+- Lot vtable `+0x24` call (EA `0xC70320`) total = `load-us`.
+- `script-read` and `drain`: the script context (vtable `0x1043F8C`) points at a private copy of its 9-slot vtable for this one
+  load. Slots `+8` (`0x950240`) and `+0xC` (`0x94FB60`) are QPC-timed thunks; both are thiscall with 2 stack args, `ret 8`
+  [verified capstone]. EA's vtable goes back in the `__finally` before the set is destroyed. EA's table is never written.
+  `create` = load - script-read - drain (create loop, list reads, cell lists).
+- EA's own stopwatch [verified capstone]: `0x408700` (start, `this` = ctx+0x48) is called from the begin `0x94FF00` at `0x950054`.
+  `0x4F3220` (stop) is called from the drain `0x94EF80` at `0x94F12B` (`this` = ctx+0x48). The drain is reached from slot `+0xC`
+  `0x94FB60` at `0x94FBB4` with `ecx` = the context. The sum is at ctx+0x50 (64-bit), the mode at ctx+0x58 (1 = `rdtsc`, else
+  QPC). So `ea-script` spans begin start to drain end, the native create included: a cross-check of script-read + create + drain,
+  not of the managed part alone. Mode 1 is logged as raw ticks (`tsc`).
+- `names-scene`: `0xC71740` + `0xAC1130` after the load.
+- Managed:
+  - `init-frames` / `init-ms`: PageIn's return until `CbRunChecks` first passes `CheckReady` (no proxy of the lot waits for
+    init). `init-work` = those frames' time over f0.
+  - `checks`: our `CbRunChecks` time for the lot, with `checks-max` and `passes`.
+  - `finish`: `CbFinish` up to the census (inventories, `EnsureLotObjects`, cached values, metrics, venue).
+  - `census`: the census and its compare. On re-cloud this is `RcFinish` (reattach + census); no catch-up runs on that path.
+  - `catchup`: `CiPageIn`, day replay, `CxCatchUp`, time statues, `SwPageIn`.
+  - `tail`: `SgPagedIn` + the `MtSweep` of the finishing frame.
+- `frame-max` / `over16`: `CbStep`'s frame time for the 10 frames from the finishing frame.
+- `f0`: median of the last 30 frames with no page-in in flight.
+- `total` = PageIn + checks + finish + census + catchup + tail (init excluded; see `init-work`).
+- `act` / `act-n`: activation proxy. One `World.ObjectGetHiddenFlags` + `ObjectSetHiddenFlags` (same value) per object of the
+  lot, after the 10 frames. Net zero. Never on a household lot, the active lot or a Sim.
+
+**Queue** `tools/harness/queues/clouded-pagein-cost-1207.json` (NOT RUN, correctness gates only, Apex baseline, no recordGif):
+- `pagein-cost-sv-1207` (repro `clouded-pagein-cost-sv`): born game, fill (Central Park born page-in), spawn-gate `seed` (since 69b170f33 on a lot that is not special due; Central Park keeps
+  its festival count), then 3 x
+  (`recloud:0x7D6F001A00D62480`, special-due page-in or `recloud-in`, wait for the line), round trip differs 0.
+- `pagein-cost-ol-1207` (repro `clouded-pagein-cost-ol`): trip 2 fill (The Campus born page-in), then 3 x (`recloud:0x37020057BB38CB80`,
+  `recloud-in`, wait for the line).
+- Each requires, per lot: `pagein-cost` path=recloud x3 with native values, path=born x1, the native line x3, `recloud in
+  census=equal` x3, `recloud out ... left=0` x3, both switch read-backs, the version line, `scriptErrorsMax: 0`. Builds
+  `ts3native.asi.pagein-cost-1207`, `ts3fixes.package.pagein-cost-1207` (47 kClouded* + kCloudedPageInCost). ETA about 1 h 10 min
+  (SV ~30 min, OL ~40 min).
+
+**Reading:** `node tools/harness/pagein-cost.ts <job folders>` prints mean / max per step per lot and path. It then answers §5.4 per
+lot for b = 10 and 35 ms with f0 from the run:
+- P1: the load as one frame + the rest sliced.
+- L1: all of it sliced.
+- Each against the 5 s cap.
+
 ## 8. Household exemptions
 
 - The household lot is never clouded or Loading.

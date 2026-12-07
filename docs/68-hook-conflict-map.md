@@ -658,3 +658,6 @@ push 1; push edx; call eax`, bytes checked) become `push 1; push edx; call TdMer
 and jumps to `[eax+0x3C]` with the same stack; and the rel32 of `jne 0x0094F10C` at `0x0094EFEE` (drain `0x0094EF80`, target
 checked) points at a thunk that logs and jumps to `0x0094F10C`. No other module of ours, no Apex row and no S3SS source names
 `0x0095EC10`, `0x0095EFB6`, `0x0094EFEE` or `0x0094F10C`.
+Page-in cost timers (docs/384 §7.1, `[Clouded] PageInCost=1`, default 0, needs Born=1): no code patch. For one page-in the script
+context (vtable `0x01043F8C`) points at a private copy of its vtable whose slots +8 (`0x00950240`) and +0xC (`0x0094FB60`) are
+timed thunks that call EA's functions; EA's vtable is restored before the context is destroyed and never written. No Apex row.

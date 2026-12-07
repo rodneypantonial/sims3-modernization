@@ -5542,7 +5542,7 @@ Born=0 and B clouded, steps of `clouded-bp-treedrop-ab-rerun2-1207`, no recordGi
   product type in the native compare line (next native diag build). Rerun queue `clouded-bp-treewatch-rerun1-1207`;
   preflight/queue.ts no longer refuse `asi: "none"` on an `ourMods: false` job (self-checks added).
 
-## 119. Who drops the two Bridgeport trees: script bind at load, and every native destroy (2026-12-07, built, not run; ledger §694; was §116 on bugfix/bp-tree-drop-who-1207, renumbered at the clouded-1207 merge)
+## 119. Who drops the two Bridgeport trees: script bind at load, and every native destroy (2026-12-07, built, not run; ledger §696; was §116 on bugfix/bp-tree-drop-who-1207, renumbered at the clouded-1207 merge)
 
 Input: §118.1 (arms A, B and C lose both trees; arm C runs without ts3native and ts3fixes; 0 `treewatch destroy` lines; the A780
 compare at the load slot is equal, so the native record is read back). Static pass over the load path between the load slot and

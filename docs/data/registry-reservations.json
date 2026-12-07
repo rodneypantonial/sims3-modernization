@@ -12050,6 +12050,16 @@
       "what": "bp tree drop native ids roundtrip-native diag (docs/370 s110)",
       "at": "2026-12-06T23:43:11.221Z",
       "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\bp-tree-native-ids-1207"
+    },
+    {
+      "id": "ledger-696",
+      "kind": "ledger",
+      "from": 696,
+      "to": 696,
+      "by": "merge-clouded-1207",
+      "what": "bp-tree-drop-who §694 (who drops the BP trees, docs/370 §119) renumbered: 694 was reserved by pagein-cost-1207",
+      "at": "2026-12-07T06:31:37.401Z",
+      "worktree": "merge-clouded-1207"
     }
   ]
 }
