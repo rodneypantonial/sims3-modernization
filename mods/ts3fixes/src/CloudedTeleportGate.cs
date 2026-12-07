@@ -133,7 +133,8 @@ namespace Ts3Fixes
             if (t != FarTake.Taken && t != FarTake.Pending)
             {
                 PatchCounters()[kTgFarDeclined]++;
-                TgLog("clouded-tpgate: far-declined sim=" + sim.FullName + " lot=" + TgHex(lot) + " why=" + (t == FarTake.NotAvailable ? "not available" : UnloadDesimCore.RefName(refuse)) + " where=" + where);
+                TgLog("clouded-tpgate: far-declined sim=" + sim.FullName + " lot=" + TgHex(lot) + " why=" + (t == FarTake.NotAvailable ? "not available" : UnloadDesimCore.RefName(refuse))
+                    + (refuse == UnloadDesimCore.kRefExcl ? "/" + TgExclName(sim) : "") + " where=" + where);
                 return false;
             }
             foreach (UhTake x in sUhTakes) if (x.S == sim) { x.Lot = 0; x.L = null; }
@@ -206,17 +207,23 @@ namespace Ts3Fixes
                 return "tpgate: lot=" + TgHex(sTgLot) + " state=" + TpGateCore.Name(TgState(sTgLot)) + " sim=" + (sTgSim != null ? sTgSim.FullName : "none")
                     + " alive=" + (sTgSim != null && !sTgSim.HasBeenDestroyed) + " farheld=" + held;
             }
-            if (CbCount() <= 0) return "tpgate: REFUSED no clouded lots";
-            sTgSim = TgPickNpc();
-            if (sTgSim == null) return "tpgate: REFUSED no unseen npc";
             if (op == "unloading")
             {
+                // re-clouds a loaded, never-born NPC home (RcPickNpc), so it needs no Clouded lot (bp-tpgate-refuse 1207: every born
+                // lot was paged in by then); the teleporting NPC must not live on or stand on that home (the re-cloud would take it)
+                if (!CbLive()) return "tpgate: REFUSED clouded not live";
+                ulong home = RcPickNpc();
+                sTgSim = TgPickNpc(home);
+                if (sTgSim == null) return "tpgate: REFUSED no unseen npc";
                 string r = RcHarness("recloud-npc");
                 if (r == null || r.IndexOf("REFUSED") >= 0) return "tpgate: REFUSED recloud " + r;
                 sTgLast = "tpgate: unloading pending";
                 Simulator.AddObject(new LoopTask(TgUnloadingTask));
                 return "tpgate: unloading begun sim=" + sTgSim.FullName;
             }
+            if (CbCount() <= 0) return "tpgate: REFUSED no clouded lots";
+            sTgSim = TgPickNpc(0);
+            if (sTgSim == null) return "tpgate: REFUSED no unseen npc";
             sTgLot = TgPickClouded();
             if (sTgLot == null) return "tpgate: REFUSED no clouded venue";
             if (op == "trip")
@@ -232,14 +239,35 @@ namespace Ts3Fixes
             return "tpgate: " + op + " begun sim=" + sTgSim.FullName + " lot=" + TgHex(sTgLot);
         }
 
-        static Sim TgPickNpc()
+        // passes: (far arm only) far-takeable on a loaded lot, far-takeable anywhere, then any unseen NPC on a loaded lot, anywhere.
+        // A far-excluded pick made bp-tpgate-far 1207 hollow (far-declined why=excl). avoid: a lot the NPC must neither live nor stand on.
+        static Sim TgPickNpc(ulong avoid)
         {
-            foreach (Sim s in Sims3.Gameplay.Queries.GetObjects<Sim>())
-                if (s != null && !s.HasBeenDestroyed && !UdPlayer(s) && s.SimDescription.TeenOrAbove && s.LotCurrent != null && s.LotCurrent.IsWorldLot == false
-                    && CbIndex(s.LotCurrent.LotId) < 0 && TownieUnseen(s, null)) return s;
-            foreach (Sim s in Sims3.Gameplay.Queries.GetObjects<Sim>())
-                if (s != null && !s.HasBeenDestroyed && !UdPlayer(s) && s.SimDescription.TeenOrAbove && TownieUnseen(s, null)) return s;
+            for (int pass = UhOn() ? 0 : 2; pass < 4; pass++)
+                foreach (Sim s in Sims3.Gameplay.Queries.GetObjects<Sim>())
+                {
+                    if (s == null || s.HasBeenDestroyed || UdPlayer(s) || !s.SimDescription.TeenOrAbove || !TownieUnseen(s, null)) continue;
+                    SimDescription d = s.SimDescription;
+                    if (avoid != 0 && ((s.LotCurrent != null && s.LotCurrent.LotId == avoid) || (d.LotHome != null && d.LotHome.LotId == avoid))) continue;
+                    if ((pass & 1) == 0 && (s.LotCurrent == null || s.LotCurrent.IsWorldLot || CbIndex(s.LotCurrent.LotId) >= 0)) continue;
+                    if (pass < 2 && TgFarRule(s) != UnloadDesimCore.kTakeOk) continue;
+                    return s;
+                }
             return null;
+        }
+
+        // FxTakeForUnload's rule without its side effects (scope, far exclusions, age / career, seen)
+        static int TgFarRule(Sim s)
+        {
+            SimDescription d = s.SimDescription;
+            bool other = d != null && !IsPlayerSim(s) && FxDescScope(d) == FarScope.Other;
+            return UnloadDesimCore.TakeRule(other, false, other ? FsExcl(s) : 0, Ft4AgeOk(d), d != null && Ft4CareerOk(d), !TownieUnseen(s, null));
+        }
+
+        static string TgExclName(Sim s)
+        {
+            int x = FsExcl(s);
+            return x >= 0 && x < FarSimModel.kExclName.Length ? FarSimModel.kExclName[x] : "excl " + x;
         }
 
         static Lot TgPickClouded()
