@@ -1541,7 +1541,13 @@ namespace Ts3Fixes
                 if (op == "recloud-in") ids.AddRange(sRcLots.Keys);
                 else { ulong one; if (!RcParse(op.Substring(11), out one)) return "recloud: REFUSED bad lot id"; ids.Add(one); }
                 int ok = 0;
-                foreach (ulong id in ids) if (CbIndex(id) >= 0 && CbPageIn(id, "recloud-in")) ok++;
+                foreach (ulong id in ids)
+                {
+                    if (CbIndex(id) < 0) continue;
+                    // docs/384 §14.2: sliced like a must-load (queued, deadline now; the native part slices with P2), else one call
+                    if (SpiOn()) { SpiWantLot(id, CloudedSlicedCore.kPrioCamera, CbNowUs(), 0, false, "recloud-in"); ok++; continue; }
+                    if (CbPageIn(id, "recloud-in")) ok++;
+                }
                 string r = "recloud: in asked " + ids.Count + " started " + ok + " pending " + RecloudPending();
                 DiagLine(r);
                 return r;

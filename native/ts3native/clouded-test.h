@@ -2,6 +2,7 @@
 // round trip, the skip decision on synthetic lot memory (every refusal is a one-byte mutation of the skipped case), the slot
 // swap, the manifest choice and the reload plan (world file changed = refill), the ledger match.
 static void TestClouded() {
+    TestClSliced();  // docs/384 §13, docs/370 §113
 #ifndef TS3A_TABLE
     ClLot l[4];
     const char* txt = "# x\n00000000004f3a21 214 0a0b0c0d 5120\r\nzz\n0000000000000007 3 0 0 2\n\n";

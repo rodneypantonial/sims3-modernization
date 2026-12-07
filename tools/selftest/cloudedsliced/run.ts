@@ -32,7 +32,7 @@ const sl = src('CloudedSliced.cs'), born = src('CloudedBorn.cs');
 if (!sl.includes('static bool SpiOn() { return Instantiator.kCloudedSlicedPageIn && ShortcutOn("cloudedborn") && CbLive(); }')) fail('SpiOn: switch + cloudedborn + CbLive');
 if (!sl.includes('static bool SpiEtaOn() { return Instantiator.kCloudedPageInEta && SpiOn(); }')) fail('SpiEtaOn needs SpiOn');
 // P2 icall only past ic version 5 (3 = M0 PageInCost, 4 = TreeMerge): an unregistered icall jumps to 0 (docs/370 §113)
-if (!born.includes('CloudedNative.Version() >= 5 ? CloudedNative.PageInSlice(lo, hi, budgetUs) : CloudedNative.PageIn(lo, hi)')) fail('PageInSlice must be gated on ic version 5 with the single-call fallback');
+if (!born.includes('Fixes.CbLive() && CloudedNative.Version() < 5 ? CloudedNative.PageIn(lo, hi) : Fixes.CbLive() ? CloudedNative.PageInSlice(lo, hi, budgetUs) : -40'))  // docs/384 §14.3: shape the §113 stub guard reads fail('PageInSlice must be gated on ic version 5 with the single-call fallback');
 if ((born.match(/CloudedNative\.PageInSlice\(/g) ?? []).length !== 1 || (sl.split('\n').filter((l) => !l.trim().startsWith('//')).join('\n').match(/CloudedNative\./g) ?? []).length !== 0) fail('only CloudedIc.PageInSlice calls the icall');
 // P1 freeze wiring
 if (!src('CloudedHousehold.cs').includes('RcSlicing(id) || SpiLoading(id); }')) fail('HpClouded must answer yes for a Loading lot');

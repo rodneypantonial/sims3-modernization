@@ -57,6 +57,7 @@ namespace Ts3Fixes
         // docs/384 §12 (P2, ic version >= 5 only: 3 = M0 PageInCost, 4 = TreeMerge): native page-in of one lot in slices. budgetUs > 0 = one slice,
         // budgetUs < 0 = the rest now. Returns 1 while work is left, else the final PageIn rc (0, -7, -21, ...): the done signal.
         [MethodImpl(MethodImplOptions.InternalCall)] public static extern int PageInSlice(uint lo, uint hi, int budgetUs);
+        [MethodImpl(MethodImplOptions.InternalCall)] public static extern uint PageInSliced(int what);   // docs/384 §13 (ic version >= 5): 0/1 in-flight lot lo/hi, 2 slices, 3 max slice us
     }
 
     // docs/370 §113: the only callers of CloudedNative besides Fixes.CbLive. ts3native registers the icalls only when [Clouded]
@@ -99,7 +100,8 @@ namespace Ts3Fixes
         public static uint ScriptPair(int i, int what) { return Fixes.CbLive() ? CloudedNative.ScriptPair(i, what) : 0; }
         public static uint PageInCost(int what) { return Fixes.CbLive() ? CloudedNative.PageInCost(what) : 0; }   // callers check Version() >= 3 first
         // docs/384 §12: without P2 (ic version < 5) the icall is not registered: today's single call instead (done at once)
-        public static int PageInSlice(uint lo, uint hi, int budgetUs) { return !Fixes.CbLive() ? -40 : CloudedNative.Version() >= 5 ? CloudedNative.PageInSlice(lo, hi, budgetUs) : CloudedNative.PageIn(lo, hi); }
+        public static int PageInSlice(uint lo, uint hi, int budgetUs) { return Fixes.CbLive() && CloudedNative.Version() < 5 ? CloudedNative.PageIn(lo, hi) : Fixes.CbLive() ? CloudedNative.PageInSlice(lo, hi, budgetUs) : -40; }
+        public static uint PageInSliced(int what) { return Fixes.CbLive() && CloudedNative.Version() >= 5 ? CloudedNative.PageInSliced(what) : 0; }
     }
 
     // cloudedborn (docs/370 P2 managed half; tuning kCloudedBorn, vacant homes later only with kCloudedVacant; both off).

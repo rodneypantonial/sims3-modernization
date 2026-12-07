@@ -67,6 +67,28 @@ export function scan(file: string, text: string): string[] {
   return bad;
 }
 
+// docs/370 §113 follow-up: the native stubs (clouded-stubs.inl kClStubs, registered while clouding is off) return the same
+// value as each CloudedIc wrapper's fallback, and every CloudedNative extern has exactly one stub row
+const FALLBACK: Record<string, number> = { '0': 0, '-1': -1, '~0u': -1, '1': 1, '2': 2, '-40': -40, '-99': -99 };
+export function stubCheck(stubs: string, cs: string): string[] {
+  const bad: string[] = [], rows = new Map<string, number>();
+  for (const m of stubs.matchAll(/CL_STUB\((\w+),\s*(-?\d+)\)/g)) {
+    if (rows.has(m[1])) bad.push(`stub ${m[1]} listed twice`);
+    rows.set(m[1], Number(m[2]));
+  }
+  const ext = [...cs.matchAll(/extern\s+[\w\[\]]+\s+(\w+)\s*\(/g)].map(m => m[1]);
+  for (const n of ext) if (!rows.has(n)) bad.push(`CloudedNative.${n} has no native stub row (clouded-stubs.inl)`);
+  for (const n of rows.keys()) if (!ext.includes(n)) bad.push(`stub ${n} names no CloudedNative extern`);
+  for (const m of cs.matchAll(/public static (\w+) (\w+)\([^)]*\)\s*\{([^\n]*)\}/g)) {
+    if (!rows.has(m[2])) continue;
+    const body = m[3], want = rows.get(m[2])!;
+    const f = m[1] === 'void' ? '0' : (/:\s*([~\-\w]+)\s*;\s*$/.exec(body.trim()) ?? [])[1];
+    if (f === undefined || !(f in FALLBACK)) bad.push(`CloudedIc.${m[2]}: fallback not read (${body.trim().slice(0, 60)})`);
+    else if (FALLBACK[f] !== want) bad.push(`CloudedIc.${m[2]} falls back to ${f}, its native stub returns ${want}`);
+  }
+  return bad;
+}
+
 function selfTest(): number {
   const cases: [string, number][] = [
     ['class CloudedIc { public static int Count() { return Fixes.CbLive() ? CloudedNative.Count() : 0; } }', 0],
@@ -82,7 +104,19 @@ function selfTest(): number {
     ['class Fixes { sealed class CloudedIc2 { static void A() { if (CbLive()) CloudedNative.Id(0); } } }', 1],
     ['class Fixes { class CloudedIc { static void A() { if (CbLive()) { foreach (int i in l) { CloudedNative.Id(i); } } } } }', 0],
   ];
+  const stubCases: [string, string, number][] = [
+    ['CL_STUB(Count, 0), CL_STUB(Seen, 1),', 'extern int Count(); extern int Seen(string l);\npublic static int Count() { return Fixes.CbLive() ? CloudedNative.Count() : 0; }\npublic static int Seen(string l) { return Fixes.CbLive() ? CloudedNative.Seen(l) : 1; }', 0],
+    ['CL_STUB(Count, -1),', 'extern int Count();\npublic static int Count() { return Fixes.CbLive() ? CloudedNative.Count() : 0; }', 1],
+    ['CL_STUB(ListRow, -1),', 'extern uint ListRow(uint lo);\npublic static uint ListRow(uint lo) { return Fixes.CbLive() ? CloudedNative.ListRow(lo) : ~0u; }', 0],
+    ['CL_STUB(Log, 0),', 'extern void Log(string s);\npublic static void Log(string s) { if (Fixes.CbLive()) CloudedNative.Log(s); }', 0],
+    ['', 'extern int Count();', 1],
+    ['CL_STUB(Count, 0), CL_STUB(Gone, 0),', 'extern int Count();', 1],
+  ];
   let fail = 0;
+  stubCases.forEach(([st, cs, want], i) => {
+    const got = stubCheck(st, cs).length;
+    if (got !== want) { fail++; console.log(`FAIL stub case ${i}: want ${want} got ${got}`); }
+  });
   cases.forEach(([src, want], i) => {
     const got = scan('case', src).length;
     if (got !== want) { fail++; console.log(`FAIL case ${i}: want ${want} got ${got}: ${src}`); }
@@ -101,6 +135,8 @@ for (const f of readdirSync(SRC).filter(f => f.endsWith('.cs')).sort()) {
   sites += (codeOnly(text).match(/\bCloudedNative\s*\.\s*\w+/g) ?? []).length;
   bad.push(...scan(f, text));
 }
+const stubBad = stubCheck(readFileSync(join(ROOT, 'native', 'ts3native', 'clouded-stubs.inl'), 'utf8'), readFileSync(join(SRC, 'CloudedBorn.cs'), 'utf8'));
+bad.push(...stubBad);
 for (const b of bad) console.log(`FAIL ${b}`);
 fail += bad.length;
 console.log(`cloudednativeguard: ${sites} CloudedNative call sites, ${bad.length} unguarded`);
