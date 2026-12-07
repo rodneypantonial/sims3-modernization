@@ -91,6 +91,10 @@ static class CloudedIdentityTest
         Check(CloudedIdentityCore.UrnDecide(false, true, false, false, false, true, false, false, true) != null, "travel: refused");
         Check(CloudedIdentityCore.UrnDecide(false, true, false, false, false, false, true, false, true) != null, "haunts a player Sim: refused");
         Check(CloudedIdentityCore.UrnDecide(false, false, false, false, false, false, false, false, true) == null, "empty urn: nothing to hold");
+        // docs/370 §135: a dead Sim related to a household / selected / unknown-scope Sim keeps its urn (FindGhostsGrave sees live urns only)
+        Check(CloudedIdentityCore.UrnDecide(false, true, false, false, false, false, false, false, true, true) != null, "dead Sim related to a player Sim: refused");
+        Check(CloudedIdentityCore.UrnDecide(false, true, false, false, false, false, false, false, true, false) == null, "no player relation: released as before");
+        Check(CloudedIdentityCore.UrnDecide(true, true, false, false, false, false, false, false, true, true) == sk, "inventory urn with a player relation: still skipped (stays live)");
         // ghost rule: de-instantiate only when off screen; a player ghost never; seen waits, then gives up at the ceiling
         Check(CloudedIdentityCore.GhostStep(true, false, false, 0, 60) == CloudedIdentityCore.kGhostDesim, "ghost off screen: de-instantiate");
         Check(CloudedIdentityCore.GhostStep(true, false, true, 5, 60) == CloudedIdentityCore.kGhostWait, "ghost on screen: wait (never pop in view)");

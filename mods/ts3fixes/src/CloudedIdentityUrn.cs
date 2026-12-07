@@ -184,6 +184,28 @@ namespace Ts3Fixes
             catch (Exception) { return true; }
         }
 
+        // docs/370 §135: the dead Sim has a relationship with a household, selected or unknown-scope Sim (EA's FindGhostsGrave
+        // only sees live urns). The other side null = a mini description of another world, never a Sim of this household. With no
+        // active household (born mark) any Sim in a household or instantiated counts (unknown scope = household)
+        static bool CiRelPlayer(SimDescription d)
+        {
+            if (d == null) return false;
+            try
+            {
+                bool active = Household.ActiveHousehold != null;
+                Relationship[] rs = Relationship.GetRelationships(d);
+                if (rs == null) return false;
+                foreach (Relationship r in rs)
+                {
+                    SimDescription o = r == null ? null : r.GetOtherSimDescription(d);
+                    if (o == null) continue;
+                    if (active ? CiPlayer(o) : o.Household != null || o.CreatedSim != null) return true;
+                }
+                return false;
+            }
+            catch (Exception) { return true; }
+        }
+
         // every urn of the lot's object vector: refusal or the release list (nothing changes here)
         static string CiUrnsOf(Lot lot, List<CiUrn> urns)
         {
@@ -208,7 +230,7 @@ namespace Ts3Fixes
                     if (CiPlayer(s.SimDescription)) hauntsPlayer = true; else e.Haunted.Add(s.SimDescription.SimDescriptionId);
                 }
                 string why = CloudedIdentityCore.UrnDecide(u.InInventory, d != null, u.MyGhost != null, claimed, d != null && CiPlayer(d), Sims3.Gameplay.GameStates.IsTravelling, hauntsPlayer,
-                    d != null && d.IsPlayableGhost, UdOn());
+                    d != null && d.IsPlayableGhost, UdOn(), CiRelPlayer(d));
                 if (why == CloudedIdentityCore.kUrnSkip) continue;
                 if (why == CloudedIdentityCore.kUrnGhostDesim) { ghosts.Add(u); continue; }
                 if (why != null) return why + " urn=0x" + u.ObjectId.Value.ToString("X16");
@@ -370,6 +392,7 @@ namespace Ts3Fixes
             if (!Instantiator.kCloudedStableIds) return;
             Patch(typeof(SimDescription), "Find", new Type[] { typeof(ulong) }, typeof(CiFindHook), "FindHook", "FindOrig");
             Patch(typeof(SimDescription), "GetHomelessSimDescriptionsFromUrnstones", Type.EmptyTypes, typeof(CiFindHook), "HomelessHook", "HomelessOrig");
+            Patch(typeof(SimDescription), "DoesUrnstoneExistForSimDescriptionId", new Type[] { typeof(ulong) }, typeof(CiFindHook), "UrnExistsHook", "UrnExistsOrig");   // §135
             Patch(typeof(Genealogy), "PurgeDistantGenealogyRelations", new Type[] { typeof(List<Pair<Genealogy, int>>) }, typeof(CiFindHook), "PurgeHook", "PurgeOrig");
         }
 
@@ -384,6 +407,10 @@ namespace Ts3Fixes
                 return d != null || sCiHeld.Count == 0 || !sCiHeld.TryGetValue(id, out h) ? d : h;
             }
             public static SimDescription FindOrig(ulong id) { return null; }
+
+            // docs/370 §135: MiniSimDescription.UpdateOtherMiniRelationship (travel) marks a dead Sim valid only when its urn exists
+            public static bool UrnExistsHook(ulong id) { return UrnExistsOrig(id) || (sCiHeld.Count > 0 && sCiHeld.ContainsKey(id)); }
+            public static bool UrnExistsOrig(ulong id) { return false; }
 
             public static List<SimDescription> HomelessHook()
             {

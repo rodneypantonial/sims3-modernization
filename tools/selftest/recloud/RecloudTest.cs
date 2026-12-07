@@ -402,6 +402,25 @@ static class RecloudTest
         Chk(cl != null && cl.Count == 3 && cl[0] == 0x6C1100337D1DB570UL && cl[1] == 0xF5900033F6B258B0UL && cl[2] == 0, "candidates: hex ids then * as 0");
         Chk(RecloudCore.ParseCandidates("*,0x6C1100337D1DB570") == null, "candidates: * only last");
         Chk(RecloudCore.ParseCandidates("0x0") == null && RecloudCore.ParseCandidates("0x6C11,zz") == null && RecloudCore.ParseCandidates("") == null, "candidates: zero, bad or empty id = bad list");
+        // ---- docs/376 §11.11 GC-7: persisted value-field compare ----
+        Dictionary<string, string> stW = new Dictionary<string, string>();
+        stW["00000000000000A1:Lamp.mOn"] = "True"; stW["00000000000000A1:Lamp.mHue"] = "0.5"; stW["00000000000000A2:Vase.mDirt"] = "3";
+        Dictionary<string, string> stN = new Dictionary<string, string>(stW);
+        Chk(RecloudCore.StateDiff(stW, stN).Count == 0, "state: same values equal");
+        stN["00000000000000A1:Lamp.mOn"] = "False";
+        List<string> stD = RecloudCore.StateDiff(stW, stN);
+        Chk(stD.Count == 1 && stD[0] == "00000000000000A1:Lamp.mOn", "state: the changed field is named");
+        stN.Remove("00000000000000A2:Vase.mDirt");
+        Chk(RecloudCore.StateDiff(stW, stN).Count == 1, "state: an object not back is the census's business");
+        stN["00000000000000A2:Vase.mOther"] = "1";
+        Chk(RecloudCore.StateDiff(stW, stN).Count == 2, "state: a field gone from a returned object differs");
+        Chk(RecloudCore.StateDiff(null, stN).Count == 0 && RecloudCore.StateDiff(stW, null).Count == 0, "state: no capture, no diff");
+        Chk(RecloudCore.StateValue(0.123456f) == "0.123456" && RecloudCore.StateValue(1234.5) == "1234.5" && RecloudCore.StateValue(null) == "null"
+            && RecloudCore.StateValue(DayOfWeek.Monday) == "Monday" && RecloudCore.StateValue(true) == "True", "state: values invariant, floats round-trip");
+        Chk(RecloudCore.StateKind(typeof(int)) && RecloudCore.StateKind(typeof(string)) && RecloudCore.StateKind(typeof(DayOfWeek)) && RecloudCore.StateKind(typeof(float))
+            && !RecloudCore.StateKind(typeof(object)) && !RecloudCore.StateKind(typeof(Plain)), "state: kinds are primitives, enums and strings");
+        List<string> stG = new List<string>(new string[] { "1:Lamp.mOn", "2:Lamp.mOn", "3:Lamp.mOn", "1:Vase.mDirt" });
+        Chk(RecloudCore.StateGroups(stG, 1) == "Lamp.mOn x3, +1 more" && RecloudCore.StateGroups(stG, 8) == "Lamp.mOn x3, Vase.mDirt x1", "state: groups most first, capped");
         Console.WriteLine("recloud selftest: " + (fail == 0 ? "PASS" : "FAIL") + " (" + n + " checks, " + fail + " failed)");
         return fail == 0 ? 0 : 1;
     }

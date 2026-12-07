@@ -184,11 +184,19 @@ namespace Ts3Fixes
         public const string kUrnGhostDesim = "ghost-desim";
         public static string UrnDecide(bool inInventory, bool hasDesc, bool ghostOut, bool claimedBySim, bool descPlayer, bool travelling, bool hauntsPlayer, bool playableGhost, bool desimOn)
         {
+            return UrnDecide(inInventory, hasDesc, ghostOut, claimedBySim, descPlayer, travelling, hauntsPlayer, playableGhost, desimOn, false);
+        }
+        // docs/370 §135: relPlayer = the dead Sim has a relationship with a household, selected or unknown-scope Sim. EA's
+        // FindGhostsGrave finds a grave only through a live urn (Opportunity "restore ghost" offer, genie, ghost aging), so a
+        // paged-out urn would change what that Sim is offered: refuse
+        public static string UrnDecide(bool inInventory, bool hasDesc, bool ghostOut, bool claimedBySim, bool descPlayer, bool travelling, bool hauntsPlayer, bool playableGhost, bool desimOn, bool relPlayer)
+        {
             if (inInventory) return kUrnSkip;
             if (travelling) return "urnstone: travel in progress (GameStates pending lists hold urns)";
             if (claimedBySim) return "urnstone: a world-builder Sim claims this grave (Dispose would destroy it)";
             if (!hasDesc) return null;   // empty urn: nothing to hold
             if (descPlayer) return "urnstone: household, selected or unknown-scope description";
+            if (relPlayer) return "urnstone: dead Sim related to a household, selected or unknown-scope Sim";
             if (hauntsPlayer) return "urnstone: haunts a household, selected or unknown-scope Sim";
             if (ghostOut && playableGhost) return "urnstone: its ghost is a playable ghost (household rule)";
             if (ghostOut && !desimOn) return "urnstone: its ghost is out (unloaddesim off)";
