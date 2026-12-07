@@ -49,8 +49,8 @@ static void TdAddMerge(ClU64 lot, ClU64 removed, ClU64 kept) {  // sim thread on
     InterlockedIncrement(&g_tdMergeN);
 }
 #ifndef TS3A_TABLE
-struct Ts3nTreeDrop { LONG version, on, saveFails, placeholders, linesDropped, passes, compares, differs, binds, bindFails, watchedEvents, destroySites, merges, bindSkips; };
-extern "C" __declspec(dllexport) Ts3nTreeDrop ts3native_treedrop = {3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
+struct Ts3nTreeDrop { LONG version, on, saveFails, placeholders, linesDropped, passes, compares, differs, binds, bindFails, watchedEvents, destroySites, merges, bindSkips, countSaves, countReloads, countDiffers; };
+extern "C" __declspec(dllexport) Ts3nTreeDrop ts3native_treedrop = {4, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
 
 static const DWORD TD_WRITE_SITE = 0x00C6F9B4, TD_WRITE_FN = 0x00939220;
 static const DWORD TD_PH_SITE = 0x00C7122A, TD_DESTROY_FN = 0x00939420;
@@ -125,6 +125,7 @@ static TdLot* TdWatched(ClU64 id) {
     return NULL;
 }
 static ClU64 TdId(DWORD o) { return o ? ((ClU64)CL_RD(o + 0xC) << 32) | CL_RD(o + 8) : 0; }
+static bool g_tdFull;  // TreeDropDiag=1 (all of v1..v3); false = TreeCountLog only
 static bool TdLine() {
     if (InterlockedIncrement(&g_tdLines) <= g_tdMaxLines) return true;
     InterlockedIncrement(&ts3native_treedrop.linesDropped);
@@ -324,6 +325,74 @@ static void TdTreePos(DWORD comp, float* x, float* z) {  // instance 0 of the co
     const DWORD p = CL_RD(CL_RD(comp + 8) + 8);
     *x = *(const float*)(uintptr_t)p, *z = *(const float*)(uintptr_t)(p + 8);
 }
+// Version 4 (docs/370 §120 verdict, ledger I-703-1): tree instance counts. [Clouded] TreeCountLog (default 1, logging only, no
+// gameplay change) hooks site M and the load slot even with TreeDropDiag=0. At each merge (after 0x95C810 appended the removed
+// tree) it records the kept tree's instance count (0x95BBE0: (list+0xC - list+8) / 0x50, list = component +8) per (lot, kept);
+// after a lot loads, each recorded kept tree on that lot logs its count against the save's. Lines: `treecount: save`, `treecount:
+// reload`, and `treecount: load ... tree= count=` for each tree with more than 1 instance on a watched or recorded lot.
+static const DWORD TD_TREE_KEY = 0x011E9290, TD_COMP_FN = 0x00935770;  // tree component key; Object_GetComponent thiscall(obj; key), ret 4
+typedef DWORD(__fastcall* TdCompFn)(DWORD obj, void* edx, DWORD key);
+static TdCompFn g_tcComp = (TdCompFn)(uintptr_t)TD_COMP_FN;
+static DWORD g_tcKeyAt = TD_TREE_KEY;
+static bool g_tcOn;
+struct TcRec { ClU64 lot, kept; LONG count; };
+static TcRec g_tc[kTdMergeMax];
+static int g_tcN;
+static LONG TdTreeCount(DWORD comp) {  // 0x95BBE0 without calling it; 0 for no list or a bad range
+    const DWORD l = CL_RD(comp + 8);
+    if (!l) return 0;
+    const DWORD b = CL_RD(l + 8), e = CL_RD(l + 0xC);
+    return e > b ? (LONG)((e - b) / 0x50) : 0;
+}
+static void TcRecord(ClU64 lot, ClU64 kept, LONG count) {  // sim thread (the save); the latest count of a kept tree wins
+    for (int i = 0; i < g_tcN; i++)
+        if (g_tc[i].lot == lot && g_tc[i].kept == kept) {
+            g_tc[i].count = count;
+            return;
+        }
+    if (g_tcN < kTdMergeMax) g_tc[g_tcN].lot = lot, g_tc[g_tcN].kept = kept, g_tc[g_tcN].count = count, g_tcN++;
+}
+static void TcFmtSave(char* out, size_t n, ClU64 lot, ClU64 kept, LONG count) {
+    _snprintf_s(out, n, _TRUNCATE, "treecount: save lot=0x%016I64X kept=0x%016I64X count=%ld", lot, kept, count);
+}
+static void TcFmtReload(char* out, size_t n, ClU64 lot, ClU64 kept, LONG count, LONG saved) {  // count -1: kept tree not on the lot
+    _snprintf_s(out, n, _TRUNCATE, "treecount: reload lot=0x%016I64X kept=0x%016I64X count=%ld save=%ld %s", lot, kept, count, saved,
+                count == saved ? "equal" : "differs");
+}
+static void TcFmtLoad(char* out, size_t n, ClU64 lot, ClU64 tree, LONG count) {
+    _snprintf_s(out, n, _TRUNCATE, "treecount: load lot=0x%016I64X tree=0x%016I64X count=%ld", lot, tree, count);
+}
+static DWORD TcTreeComp(DWORD obj) {
+    const DWORD key = CL_RD(g_tcKeyAt);
+    return obj && key ? g_tcComp(obj, NULL, key) : 0;
+}
+static bool TcWatchedOrLine(bool watched) { return watched || TdLine(); }
+static void TcAfterLoad(DWORD lot, ClU64 lotId, bool watched) {  // lot vector +0x14/+0x18 is non-empty here
+    if (!g_tcOn) return;
+    bool recorded = false;
+    for (int i = 0; i < g_tcN; i++) recorded = recorded || g_tc[i].lot == lotId;
+    if (!watched && !recorded) return;
+    const DWORD b = CL_RD(lot + 0x14), e = CL_RD(lot + 0x18);
+    char line[200];
+    for (DWORD p = b; p < e; p += 4) {
+        const DWORD comp = TcTreeComp(CL_RD(p));
+        const LONG c = comp ? TdTreeCount(comp) : 0;
+        if (c > 1 && TcWatchedOrLine(watched)) TcFmtLoad(line, sizeof line, lotId, TdId(CL_RD(p)), c), Log("%s", line);
+    }
+    for (int i = 0; i < g_tcN; i++) {
+        if (g_tc[i].lot != lotId) continue;
+        LONG c = -1;
+        for (DWORD p = b; p < e && c < 0; p += 4)
+            if (TdId(CL_RD(p)) == g_tc[i].kept) {
+                const DWORD comp = TcTreeComp(CL_RD(p));
+                c = comp ? TdTreeCount(comp) : 0;
+            }
+        InterlockedIncrement(&ts3native_treedrop.countReloads);
+        if (c != g_tc[i].count) InterlockedIncrement(&ts3native_treedrop.countDiffers);
+        TcFmtReload(line, sizeof line, lotId, g_tc[i].kept, c, g_tc[i].count);
+        Log("%s", line);
+    }
+}
 static void TdFmtMerge(char* out, size_t n, LONG nr, ClU64 lot, ClU64 kept, ClU64 removed, const DWORD* key, float kx, float kz, float rx, float rz) {
     _snprintf_s(out, n, _TRUNCATE, "treedrop: merge #%ld lot=0x%016I64X kept=0x%016I64X removed=0x%016I64X key=%08X:%08X:%08X%08X kept-pos=%.2f,%.2f removed-pos=%.2f,%.2f",
                 nr, lot, kept, removed, key[0], key[1], key[2], key[3], kx, kz, rx, rz);
@@ -333,6 +402,16 @@ static void __cdecl TdOnMerge(DWORD lot, DWORD keptComp, DWORD remComp) {
         const ClU64 lotId = ((ClU64)CL_RD(lot + 0x4C) << 32) | CL_RD(lot + 0x48);
         const ClU64 kept = TdId(CL_RD(keptComp + 4)), removed = TdId(CL_RD(remComp + 4));
         TdAddMerge(lotId, removed, kept);
+        if (g_tcOn) {
+            const LONG c = TdTreeCount(keptComp);
+            TcRecord(lotId, kept, c);
+            InterlockedIncrement(&ts3native_treedrop.countSaves);
+            if (TcWatchedOrLine(TdWatched(lotId) != NULL)) {
+                char cl[160];
+                TcFmtSave(cl, sizeof cl, lotId, kept, c);
+                Log("%s", cl);
+            }
+        }
         const LONG nr = InterlockedIncrement(&ts3native_treedrop.merges);
         if (!TdWatched(lotId) && !TdWatchedId(removed) && !TdLine()) return;  // watched lots and ids always log
         DWORD key[4];
@@ -418,7 +497,9 @@ static void TdAfterLoad(DWORD lot) {
         const ClU64 lotId = ((ClU64)CL_RD(lot + 0x4C) << 32) | CL_RD(lot + 0x48);
         TdLot* w = TdWatched(lotId);
         const DWORD b = CL_RD(lot + 0x14), e = CL_RD(lot + 0x18);
-        if (!w || !b || e <= b) return;  // not watched, or skipped (clouded): nothing loaded
+        if (!b || e <= b) return;  // skipped (clouded): nothing loaded
+        TcAfterLoad(lot, lotId, w != NULL);
+        if (!w || !g_tdFull) return;  // not watched, or count log only
         static ClU64 now[kTdIdMax], miss[kTdIdMax], extra[kTdIdMax];
         int nl = 0;
         for (DWORD p = b; p < e && nl < kTdIdMax; p += 4) now[nl++] = TdId(CL_RD(p));
@@ -446,7 +527,10 @@ static const CallSite kTdWriteSite[] = {{TD_WRITE_SITE, TD_WRITE_FN, (void*)TdWr
 static const CallSite kTdPhSite[] = {{TD_PH_SITE, TD_DESTROY_FN, (void*)TdPlaceholderThunk}};
 
 static bool ApplyTreeDropDiag(const wchar_t* ini) {  // after ApplyClouded (the load slot may hold its thunk)
-    if (GetPrivateProfileIntW(L"Clouded", L"TreeDropDiag", 0, ini) != 1) return false;
+    const bool full = GetPrivateProfileIntW(L"Clouded", L"TreeDropDiag", 0, ini) == 1;
+    g_tcOn = GetPrivateProfileIntW(L"Clouded", L"TreeCountLog", 1, ini) == 1;  // v4, logging only: default on (I-703-1)
+    if (!full && !g_tcOn) return false;
+    g_tdFull = full;
     g_tdMaxLines = Clamp(GetPrivateProfileIntW(L"Clouded", L"TreeDropMaxLines", 64, ini), 0, 10000);
     wchar_t lots[256] = L"";
     GetPrivateProfileStringW(L"Clouded", L"TreeDropLots", L"", lots, 256, ini);
@@ -456,34 +540,45 @@ static bool ApplyTreeDropDiag(const wchar_t* ini) {  // after ApplyClouded (the 
     if (n <= 0) n = 2, ids[0] = kTdDefaultLots[0], ids[1] = kTdDefaultLots[1];
     g_tdLotN = n;
     for (int i = 0; i < n; i++) g_tdLot[i].id = ids[i];
-    const bool w = PatchCalls("treedrop: save writer fail (0x939220 at 0xC6F9B4)", kTdWriteSite, 1);
-    const bool p = PatchCalls("treedrop: placeholder destroy (0x939420 at 0xC7122A)", kTdPhSite, 1);
-    wchar_t wids[256] = L"";
-    GetPrivateProfileStringW(L"Clouded", L"TreeDropIds", L"", wids, 256, ini);
-    ClU64 tids[kTdLotMax];
-    const int ni = TdParseLots(wids, tids, kTdLotMax);
-    if (ni < 0) Log("treedrop: TreeDropIds \"%S\" not a list of up to %d hex ids: the two docs/370 §107 trees", wids, kTdLotMax);
-    if (ni > 0) g_tdIdN = ni, memcpy(g_tdIds, tids, (size_t)ni * sizeof(ClU64));
-    const bool b = TdPatchBind(), m = TdPatchMerge(), sk = TdPatchBindSkip();
-    Log("%s treedrop: v3 tree merge (0x95EFB6 in 0x95EC10) %s; bind skip (0x94EFEE) %s", m && sk ? "OK  " : "SKIP",
-        m ? "hooked" : "bytes differ, not hooked", sk ? "hooked" : "bytes differ, not hooked");
-    char skipped[200];
-    const int nd = TdPatchDestroySites(skipped, sizeof skipped);
-    ts3native_treedrop.destroySites = nd;
-    if (p && nd) g_tdDestroy = (DWORD)(uintptr_t)TdDestroyThunk;  // 0xC7122A logs its placeholder line, then the destroy line
-    char idsA[160];
-    TdFmtIds(idsA, sizeof idsA, g_tdIds, g_tdIdN);
-    Log("%s treedrop: v2 ids %s; bind result (0x94F08B in 0x94EF80) %s; DestroyById call sites %d/%d%s%s", b && nd == 17 ? "OK  " : "SKIP",
-        idsA, b ? "hooked" : "bytes differ, not hooked", nd + (p ? 1 : 0), 18, skipped[0] ? " skipped" : "", skipped);
+    bool w = false, p = false, b = false, sk = false;
+    int nd = 0;
+    if (full) {
+        w = PatchCalls("treedrop: save writer fail (0x939220 at 0xC6F9B4)", kTdWriteSite, 1);
+        p = PatchCalls("treedrop: placeholder destroy (0x939420 at 0xC7122A)", kTdPhSite, 1);
+        wchar_t wids[256] = L"";
+        GetPrivateProfileStringW(L"Clouded", L"TreeDropIds", L"", wids, 256, ini);
+        ClU64 tids[kTdLotMax];
+        const int ni = TdParseLots(wids, tids, kTdLotMax);
+        if (ni < 0) Log("treedrop: TreeDropIds \"%S\" not a list of up to %d hex ids: the two docs/370 §107 trees", wids, kTdLotMax);
+        if (ni > 0) g_tdIdN = ni, memcpy(g_tdIds, tids, (size_t)ni * sizeof(ClU64));
+        b = TdPatchBind(), sk = TdPatchBindSkip();
+    }
+    const bool m = TdPatchMerge();
+    if (full) {
+        Log("%s treedrop: v3 tree merge (0x95EFB6 in 0x95EC10) %s; bind skip (0x94EFEE) %s", m && sk ? "OK  " : "SKIP",
+            m ? "hooked" : "bytes differ, not hooked", sk ? "hooked" : "bytes differ, not hooked");
+        char skipped[200];
+        nd = TdPatchDestroySites(skipped, sizeof skipped);
+        ts3native_treedrop.destroySites = nd;
+        if (p && nd) g_tdDestroy = (DWORD)(uintptr_t)TdDestroyThunk;  // 0xC7122A logs its placeholder line, then the destroy line
+        char idsA[160];
+        TdFmtIds(idsA, sizeof idsA, g_tdIds, g_tdIdN);
+        Log("%s treedrop: v2 ids %s; bind result (0x94F08B in 0x94EF80) %s; DestroyById call sites %d/%d%s%s", b && nd == 17 ? "OK  " : "SKIP",
+            idsA, b ? "hooked" : "bytes differ, not hooked", nd + (p ? 1 : 0), 18, skipped[0] ? " skipped" : "", skipped);
+    }
     const DWORD cur = Readable((const void*)(uintptr_t)CL_SLOT, 4) ? CL_RD(CL_SLOT) : 0;
     const char* why = cur != CL_EA_LOAD && cur != (DWORD)(uintptr_t)ClThunk ? "slot holds another module's function" : NULL;
     if (!why) g_tdPrevLoad = cur, why = ClSwap(CL_SLOT, cur, (DWORD)(uintptr_t)TdLoad);
-    ts3native_treedrop.on = (w ? 1 : 0) | (p ? 2 : 0) | (why ? 0 : 4) | (b ? 8 : 0) | (nd ? 16 : 0) | (m ? 32 : 0) | (sk ? 64 : 0);
+    ts3native_treedrop.on = (w ? 1 : 0) | (p ? 2 : 0) | (why ? 0 : 4) | (b ? 8 : 0) | (nd ? 16 : 0) | (m ? 32 : 0) | (sk ? 64 : 0) | (g_tcOn ? 128 : 0);
     char lotsA[160];
     TdFmtIds(lotsA, sizeof lotsA, ids, n);
-    Log("%s treedrop: diag version %ld TreeDropDiag=1 sites=%ld lots %s MaxLines %ld; load slot 0x%08X %s", w && p && !why ? "OK  " : "SKIP",
-        ts3native_treedrop.version, ts3native_treedrop.on, lotsA, g_tdMaxLines, CL_SLOT, why ? why : cur == CL_EA_LOAD ? "chained to EA" : "chained to clouded born");
-    return true;
+    if (g_tcOn)
+        Log("%s treedrop: v4 TreeCountLog=1 tree merge %s, load slot %s", m && !why ? "OK  " : "SKIP", m ? "hooked" : "bytes differ, not hooked",
+            why ? why : "chained");
+    Log("%s treedrop: diag version %ld TreeDropDiag=%d sites=%ld lots %s MaxLines %ld; load slot 0x%08X %s", (!full || (w && p)) && !why ? "OK  " : "SKIP",
+        ts3native_treedrop.version, full ? 1 : 0, ts3native_treedrop.on, lotsA, g_tdMaxLines, CL_SLOT,
+        why ? why : cur == CL_EA_LOAD ? "chained to EA" : "chained to clouded born");
+    return full;  // TreeCountLog alone does not keep the log open for players
 }
 #else
 static bool ApplyTreeDropDiag(const wchar_t* ini) {

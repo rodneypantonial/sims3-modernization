@@ -1,24 +1,25 @@
 {
   "name": "clouded-bp-treededupe-1207",
-  "note": "docs/370 §120: EA's save-time SpeedTree merge (0x95EC10 from the lot imposter build) removes a same-model tree twin per lot at every save; arm A proves the merge records by id (clouding off), arm B proves the census leaves exactly those trees out (roundtrip equal, 2 left-out via=treededupe). Correctness only, no timing, no recordGif. Builds ts3native.asi.bp-tree-dedupe-1207 + ts3fixes.package.bp-tree-dedupe-1207 (47 kClouded* on).",
+  "note": "docs/370 §120: EA's save-time SpeedTree merge (0x95EC10 from the lot imposter build) removes a same-model tree twin per lot at every save; arm A proves the merge records by id (clouding off), arm B proves the census leaves exactly those trees out (roundtrip equal, 2 left-out via=treededupe). Correctness only, no timing, no recordGif. Builds ts3native.asi.bp-tree-dedupe-1207 + ts3fixes.package.bp-tree-dedupe-1207 (47 kClouded* on). Repinned to ts3native.asi.bp-tree-merge-keep-1207: TreeCountLog (docs/370 §120 verdict, I-703-1) requires the kept trees' instance count after the reload to equal the count at the save (arm A), forbids any differs line.",
   "rewind": "auto",
   "stopQueueOnFail": false,
   "agentPackage": "game-copy/ts3agent.package.bp-differs-named-1206",
   "regexCases": {
-    "^ts3native 0\\.36\\.313-treedrop1207e ": {
+    "^ts3native 0\\.36\\.313-treecount1207 ": {
       "match": [
-        "ts3native 0.36.313-treedrop1207e 2026-12-07 12:28:24"
+        "ts3native 0.36.313-treecount1207 2026-12-07 12:28:24"
       ],
       "noMatch": [
-        "ts3native 0.36.313-treedrop1207d 2026-12-07 12:28:24"
+        "ts3native 0.36.313-treedrop1207e 2026-12-07 12:28:24"
       ]
     },
-    "^OK   treedrop: diag version 3 TreeDropDiag=1 sites=127 ": {
+    "^OK   treedrop: diag version 4 TreeDropDiag=1 sites=255 ": {
       "match": [
-        "OK   treedrop: diag version 3 TreeDropDiag=1 sites=127 lots 0xF59000345CBEA780,0xF5900033449658C0 MaxLines 400; load slot 0x0106528C chained to EA"
+        "OK   treedrop: diag version 4 TreeDropDiag=1 sites=255 lots 0xF59000345CBEA780,0xF5900033449658C0 MaxLines 400; load slot 0x0106528C chained to EA"
       ],
       "noMatch": [
-        "OK   treedrop: diag version 2 TreeDropDiag=1 sites=31 lots 0xF59000345CBEA780,0xF5900033449658C0 MaxLines 400; load slot 0x0106528C chained to EA"
+        "OK   treedrop: diag version 2 TreeDropDiag=1 sites=31 lots 0xF59000345CBEA780,0xF5900033449658C0 MaxLines 400; load slot 0x0106528C chained to EA",
+        "OK   treedrop: diag version 3 TreeDropDiag=1 sites=127 lots 0xF59000345CBEA780,0xF5900033449658C0 MaxLines 400; load slot 0x0106528C chained to EA"
       ]
     },
     "^OK   treedrop: v3 tree merge \\(0x95EFB6 in 0x95EC10\\) hooked; bind skip \\(0x94EFEE\\) hooked$": {
@@ -1030,16 +1031,74 @@
       "noMatch": [
         "ts3fixes: cloudedborn: travel arrival lot=0x1 frames=0 paged"
       ]
+    },
+    "^OK   treedrop: v4 TreeCountLog=1 tree merge hooked, load slot chained$": {
+      "match": [
+        "OK   treedrop: v4 TreeCountLog=1 tree merge hooked, load slot chained"
+      ],
+      "noMatch": [
+        "SKIP treedrop: v4 TreeCountLog=1 tree merge bytes differ, not hooked, load slot chained",
+        "OK   treedrop: v4 TreeCountLog=1 tree merge hooked, load slot slot holds another module's function"
+      ]
+    },
+    "^treecount: save lot=0xF59000345CBEA780 kept=0x2859003729D21E70 count=[1-9]\\d*$": {
+      "match": [
+        "treecount: save lot=0xF59000345CBEA780 kept=0x2859003729D21E70 count=2"
+      ],
+      "noMatch": [
+        "treecount: save lot=0xF59000345CBEA780 kept=0x2859003729D21E70 count=0",
+        "treecount: save lot=0xF59000345CBEA780 kept=0x0000000000000001 count=2"
+      ]
+    },
+    "^treecount: save lot=0xF5900033449658C0 kept=0x285900372A34A9B0 count=[1-9]\\d*$": {
+      "match": [
+        "treecount: save lot=0xF5900033449658C0 kept=0x285900372A34A9B0 count=2"
+      ],
+      "noMatch": [
+        "treecount: save lot=0xF5900033449658C0 kept=0x285900372A34A9B0 count=0",
+        "treecount: save lot=0xF5900033449658C0 kept=0x0000000000000001 count=2"
+      ]
+    },
+    "^treecount: reload lot=0xF59000345CBEA780 kept=0x2859003729D21E70 count=([1-9]\\d*) save=\\1 equal$": {
+      "match": [
+        "treecount: reload lot=0xF59000345CBEA780 kept=0x2859003729D21E70 count=2 save=2 equal",
+        "treecount: reload lot=0xF59000345CBEA780 kept=0x2859003729D21E70 count=12 save=12 equal"
+      ],
+      "noMatch": [
+        "treecount: reload lot=0xF59000345CBEA780 kept=0x2859003729D21E70 count=1 save=2 differs",
+        "treecount: reload lot=0xF59000345CBEA780 kept=0x2859003729D21E70 count=1 save=12 equal",
+        "treecount: reload lot=0xF59000345CBEA780 kept=0x2859003729D21E70 count=-1 save=2 differs"
+      ]
+    },
+    "^treecount: reload lot=0xF5900033449658C0 kept=0x285900372A34A9B0 count=([1-9]\\d*) save=\\1 equal$": {
+      "match": [
+        "treecount: reload lot=0xF5900033449658C0 kept=0x285900372A34A9B0 count=2 save=2 equal",
+        "treecount: reload lot=0xF5900033449658C0 kept=0x285900372A34A9B0 count=12 save=12 equal"
+      ],
+      "noMatch": [
+        "treecount: reload lot=0xF5900033449658C0 kept=0x285900372A34A9B0 count=1 save=2 differs",
+        "treecount: reload lot=0xF5900033449658C0 kept=0x285900372A34A9B0 count=1 save=12 equal",
+        "treecount: reload lot=0xF5900033449658C0 kept=0x285900372A34A9B0 count=-1 save=2 differs"
+      ]
+    },
+    "^treecount: reload lot=0x[0-9A-F]{16} kept=0x[0-9A-F]{16} count=-?\\d+ save=\\d+ differs$": {
+      "match": [
+        "treecount: reload lot=0xF59000345CBEA780 kept=0x2859003729D21E70 count=1 save=2 differs",
+        "treecount: reload lot=0xF59000345CBEA780 kept=0x2859003729D21E70 count=-1 save=2 differs"
+      ],
+      "noMatch": [
+        "treecount: reload lot=0xF59000345CBEA780 kept=0x2859003729D21E70 count=2 save=2 equal"
+      ]
     }
   },
   "jobs": [
     {
       "id": "bp-treededupe-a-vanilla",
       "note": "[clouded-bp-treededupe-1207] A arm: as clouded-bp-treewho-1207 (Born=0, TreeDropDiag=1, nocam repro, save and reload). Pass = the v3 merge hook logs both Bridgeport pairs at the save: removed 0x2859003729D21E80 kept 0x2859003729D21E70 (lot 0xF59000345CBEA780), removed 0x285900372A34AA10 kept 0x285900372A34A9B0 (lot 0xF5900033449658C0); a kept twin is never a removed one. Correctness only, no timing, no recordGif.",
-      "asi": "game-copy/ts3native.asi.bp-tree-dedupe-1207",
+      "asi": "game-copy/ts3native.asi.bp-tree-merge-keep-1207",
       "iniBase": "game-copy/ts3native.ini.clouded-integ-1205c",
       "fixesPackage": "game-copy/ts3fixes.package.bp-tree-dedupe-1207",
-      "pinReason": "ts3native.asi.bp-tree-dedupe-1207 (TreeDropDiag v3: save-time tree merge records, docs/370 §120) + ts3fixes.package.bp-tree-dedupe-1207 (census treededupe rule, 47 kClouded* on; Born=0 here so the census does not run)",
+      "pinReason": "ts3native.asi.bp-tree-merge-keep-1207 (TreeDropDiag v4: v3 merge records + TreeCountLog instance counts at save and reload, docs/370 §120 verdict, I-703-1) + ts3fixes.package.bp-tree-dedupe-1207 (census treededupe rule, 47 kClouded* on; Born=0 here so the census does not run)",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -1059,8 +1118,8 @@
         "repro": "clouded-bp-treedrop-vanilla"
       },
       "logRequire": {
-        "^ts3native 0\\.36\\.313-treedrop1207e ": 1,
-        "^OK   treedrop: diag version 3 TreeDropDiag=1 sites=127 ": 1,
+        "^ts3native 0\\.36\\.313-treecount1207 ": 1,
+        "^OK   treedrop: diag version 4 TreeDropDiag=1 sites=255 ": 1,
         "^OK   treedrop: v3 tree merge \\(0x95EFB6 in 0x95EC10\\) hooked; bind skip \\(0x94EFEE\\) hooked$": 1,
         "^treedrop: merge #\\d+ lot=0xF59000345CBEA780 kept=0x2859003729D21E70 removed=0x2859003729D21E80 key=": 1,
         "^treedrop: merge #\\d+ lot=0xF5900033449658C0 kept=0x285900372A34A9B0 removed=0x285900372A34AA10 key=": 1,
@@ -1076,7 +1135,12 @@
         "^ts3fixes: cloudedborn: treewatch save id=0x285900372A34AA10 ": 1,
         "^ts3fixes: cloudedborn: treewatch world-start id=0x2859003729D21E80 ": 1,
         "^ts3fixes: cloudedborn: treewatch world-start id=0x285900372A34AA10 ": 1,
-        "^OK   treedrop: v2 ids 0x2859003729D21E80,0x285900372A34AA10; bind result [(]0x94F08B in 0x94EF80[)] hooked; DestroyById call sites 18/18$": 1
+        "^OK   treedrop: v2 ids 0x2859003729D21E80,0x285900372A34AA10; bind result [(]0x94F08B in 0x94EF80[)] hooked; DestroyById call sites 18/18$": 1,
+        "^OK   treedrop: v4 TreeCountLog=1 tree merge hooked, load slot chained$": 1,
+        "^treecount: save lot=0xF59000345CBEA780 kept=0x2859003729D21E70 count=[1-9]\\d*$": 1,
+        "^treecount: save lot=0xF5900033449658C0 kept=0x285900372A34A9B0 count=[1-9]\\d*$": 1,
+        "^treecount: reload lot=0xF59000345CBEA780 kept=0x2859003729D21E70 count=([1-9]\\d*) save=\\1 equal$": 1,
+        "^treecount: reload lot=0xF5900033449658C0 kept=0x285900372A34A9B0 count=([1-9]\\d*) save=\\1 equal$": 1
       },
       "logForbid": {
         "clouded: native fault": 0,
@@ -1088,16 +1152,17 @@
         "^treedrop: compare lot=0xF5900033449658C0 saved=\\d+ loaded=\\d+ (missing=([2-9]|\\d\\d)|missing=1 (?!extra=0 differs missing-ids 0xF87500F6[0-9A-F]{8} extra-ids -$))": 0,
         "^SKIP treedrop: ": 0,
         "^ts3fixes: cloudedborn: treewatch .* state threw": 0,
-        "^treedrop: merge #\\d+ lot=0x[0-9A-F]{16} kept=0x[0-9A-F]{16} removed=0x(2859003729D21E70|285900372A34A9B0) ": 0
+        "^treedrop: merge #\\d+ lot=0x[0-9A-F]{16} kept=0x[0-9A-F]{16} removed=0x(2859003729D21E70|285900372A34A9B0) ": 0,
+        "^treecount: reload lot=0x[0-9A-F]{16} kept=0x[0-9A-F]{16} count=-?\\d+ save=\\d+ differs$": 0
       }
     },
     {
       "id": "bp-treededupe-b-clouded",
       "note": "[clouded-bp-treededupe-1207] B arm: as clouded-bp-treewatch-rerun1-1207 arm B (clouding on, the full Bridgeport round trip) + TreeDropDiag v3. Pass = roundtrip listed N equal N differs 0, and the two trees EA merged at the save are left out by id only (cloudedborn: left-out via=treededupe id= twin=, twin alive after the reload). Correctness only, no timing, no recordGif.",
-      "asi": "game-copy/ts3native.asi.bp-tree-dedupe-1207",
+      "asi": "game-copy/ts3native.asi.bp-tree-merge-keep-1207",
       "iniBase": "game-copy/ts3native.ini.clouded-integ-1205c",
       "fixesPackage": "game-copy/ts3fixes.package.bp-tree-dedupe-1207",
-      "pinReason": "ts3native.asi.bp-tree-dedupe-1207 (TreeDropDiag v3: save-time tree merge records, docs/370 §120) + ts3fixes.package.bp-tree-dedupe-1207 (census treededupe rule, 47 kClouded* on)",
+      "pinReason": "ts3native.asi.bp-tree-merge-keep-1207 (TreeDropDiag v4: v3 merge records + TreeCountLog instance counts at save and reload, docs/370 §120 verdict, I-703-1) + ts3fixes.package.bp-tree-dedupe-1207 (census treededupe rule, 47 kClouded* on)",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -1120,8 +1185,8 @@
         "repro": "clouded-holders-bp-nocam"
       },
       "logRequire": {
-        "^ts3native 0\\.36\\.313-treedrop1207e ": 1,
-        "^OK   treedrop: diag version 3 TreeDropDiag=1 sites=127 ": 1,
+        "^ts3native 0\\.36\\.313-treecount1207 ": 1,
+        "^OK   treedrop: diag version 4 TreeDropDiag=1 sites=255 ": 1,
         "^OK   treedrop: v3 tree merge \\(0x95EFB6 in 0x95EC10\\) hooked; bind skip \\(0x94EFEE\\) hooked$": 1,
         "^treedrop: merge #\\d+ lot=0xF59000345CBEA780 kept=0x2859003729D21E70 removed=0x2859003729D21E80 key=": 1,
         "^treedrop: merge #\\d+ lot=0xF5900033449658C0 kept=0x285900372A34A9B0 removed=0x285900372A34AA10 key=": 1,
@@ -1198,7 +1263,10 @@
         "^ts3fixes: cloudedborn: treewatch world-start id=0x285900372A34AA10 ": 1,
         "cloudedborn: roundtrip listed ([1-9][0-9]*) equal \\1 differs 0 pending 0 ": 1,
         "^ts3fixes: cloudedborn: left-out lot=0xF59000345CBEA780 via=treededupe id=0x2859003729D21E80 twin=0x2859003729D21E70$": 1,
-        "^ts3fixes: cloudedborn: left-out lot=0xF5900033449658C0 via=treededupe id=0x285900372A34AA10 twin=0x285900372A34A9B0$": 1
+        "^ts3fixes: cloudedborn: left-out lot=0xF5900033449658C0 via=treededupe id=0x285900372A34AA10 twin=0x285900372A34A9B0$": 1,
+        "^OK   treedrop: v4 TreeCountLog=1 tree merge hooked, load slot chained$": 1,
+        "^treecount: save lot=0xF59000345CBEA780 kept=0x2859003729D21E70 count=[1-9]\\d*$": 1,
+        "^treecount: save lot=0xF5900033449658C0 kept=0x285900372A34A9B0 count=[1-9]\\d*$": 1
       },
       "logForbid": {
         "clouded: native fault": 0,
@@ -1226,7 +1294,8 @@
         "cloudedborn: travel arrival threw": 0,
         "^SKIP treedrop: ": 0,
         "^ts3fixes: cloudedborn: treewatch .* state threw": 0,
-        "^treedrop: merge #\\d+ lot=0x[0-9A-F]{16} kept=0x[0-9A-F]{16} removed=0x(2859003729D21E70|285900372A34A9B0) ": 0
+        "^treedrop: merge #\\d+ lot=0x[0-9A-F]{16} kept=0x[0-9A-F]{16} removed=0x(2859003729D21E70|285900372A34A9B0) ": 0,
+        "^treecount: reload lot=0x[0-9A-F]{16} kept=0x[0-9A-F]{16} count=-?\\d+ save=\\d+ differs$": 0
       },
       "clearUserDirs": [
         "ts3native/lw/clouded/skip"

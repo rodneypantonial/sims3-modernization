@@ -7229,7 +7229,7 @@ static void Run(HMODULE self) {
         InstallPlanCand(ini);      // docs/644: after InstallPlanDeadline (chains into its water stub); before [RouteJobPhases]
         keepLog = ApplySaveWrite(ini) || keepLog;
         keepLog = ApplyClouded(ini) || keepLog;  // docs/370 P2: after [SaveWrite] (its save hook writes the born manifest); default off
-        keepLog = ApplyTreeDropDiag(ini) || keepLog;  // docs/370 §108: after ApplyClouded (chains the lot load slot); default off
+        keepLog = ApplyTreeDropDiag(ini) || keepLog;  // docs/370 §108: after ApplyClouded (chains the lot load slot); default off; v4 TreeCountLog default on (logging only)
         ApplySaveFlush(ini);
         ApplySaveSlim(ini);  // after [SaveFlush] (shares its load-copy hook when that is on)
         keepLog = ApplyUserDiag(ini) || keepLog;  // docs/188: after [SaveWrite] (its save phase sites need the save hooks)
