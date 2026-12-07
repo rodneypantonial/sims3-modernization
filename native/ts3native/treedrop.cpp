@@ -33,17 +33,17 @@
 //      the queue size and every watched id in the queue (id, index), then continues at 0x94F10C.
 // the merge records live outside the Steam-only block: the icall table (clouded.cpp) names TdIcMerge on every build
 static const int kTdMergeMax = 256;
-struct TdMerge { ClU64 lot, removed, kept; };
+struct TdMerge { unsigned __int64 lot, removed, kept; };  // not ClU64: that typedef is Steam-only (the retail build failed here)
 static TdMerge g_tdMerge[kTdMergeMax];
 static volatile LONG g_tdMergeN;
 static DWORD __cdecl TdIcMerge(int i, int what) {  // i < 0: count; what 0/1 removed lo/hi, 2/3 kept lo/hi, 4/5 lot lo/hi
     const LONG n = g_tdMergeN < kTdMergeMax ? g_tdMergeN : kTdMergeMax;
     if (i < 0) return (DWORD)n;
     if (i >= n || what < 0 || what > 5) return 0;
-    const ClU64 v = what < 2 ? g_tdMerge[i].removed : what < 4 ? g_tdMerge[i].kept : g_tdMerge[i].lot;
+    const unsigned __int64 v = what < 2 ? g_tdMerge[i].removed : what < 4 ? g_tdMerge[i].kept : g_tdMerge[i].lot;
     return (what & 1) ? (DWORD)(v >> 32) : (DWORD)v;
 }
-static void TdAddMerge(ClU64 lot, ClU64 removed, ClU64 kept) {  // sim thread only (the save), so no lock
+static void TdAddMerge(unsigned __int64 lot, unsigned __int64 removed, unsigned __int64 kept) {  // sim thread only (the save), so no lock
     if (g_tdMergeN >= kTdMergeMax) return;
     g_tdMerge[g_tdMergeN].lot = lot, g_tdMerge[g_tdMergeN].removed = removed, g_tdMerge[g_tdMergeN].kept = kept;
     InterlockedIncrement(&g_tdMergeN);
@@ -486,6 +486,7 @@ static bool ApplyTreeDropDiag(const wchar_t* ini) {  // after ApplyClouded (the 
     return true;
 }
 #else
+extern const void* const kTdRetailKeep[] = {(const void*)TdIcMerge, (const void*)TdAddMerge};  // retail: no caller (C4505 /WX)
 static bool ApplyTreeDropDiag(const wchar_t* ini) {
     if (GetPrivateProfileIntW(L"Clouded", L"TreeDropDiag", 0, ini) == 1) Log("SKIP treedrop: Steam 1.67 only (no rows for this build)");
     return false;

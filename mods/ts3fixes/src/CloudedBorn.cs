@@ -53,7 +53,12 @@ namespace Ts3Fixes
         [MethodImpl(MethodImplOptions.InternalCall)] public static extern int ScriptPairs();   // docs/370 §64.5: (id, stream index) pairs of the last page-in; -1 off, -2 refill, -3 page file
         [MethodImpl(MethodImplOptions.InternalCall)] public static extern uint ScriptPair(int i, int what);   // 0 id lo, 1 id hi, 2 stream index
         [MethodImpl(MethodImplOptions.InternalCall)] public static extern uint TreeMerge(int i, int what);   // docs/370 §120 (ic version 4; 3 on treedrop1207e only): i < 0 count; 0/1 removed, 2/3 kept, 4/5 lot (lo/hi)
-        [MethodImpl(MethodImplOptions.InternalCall)] public static extern uint PageInCost(int what);   // docs/384 §7: timers of the last page-in, us (CL_IC_VERSION 3)
+        [MethodImpl(MethodImplOptions.InternalCall)] public static extern uint PageInCost(int what);
+        // docs/384 §12.1 / §13 sliced page-in (CL_IC_VERSION 5; native [Clouded] SlicedPageIn=1, else the first call is the one-call
+        // PageIn): budget > 0 one slice, < 0 the rest now; 1 = work left, <= 0 = PageIn's rc, -50 another lot in flight.
+        // Sliced: 0/1 in-flight lot lo/hi, 2 slices so far, 3 max slice us
+        [MethodImpl(MethodImplOptions.InternalCall)] public static extern int PageInSlice(uint lo, uint hi, int budgetUs);
+        [MethodImpl(MethodImplOptions.InternalCall)] public static extern uint PageInSliced(int what);   // docs/384 §7: timers of the last page-in, us (CL_IC_VERSION 3)
     }
 
     // docs/370 §113: the only callers of CloudedNative besides Fixes.CbLive. ts3native registers the icalls only when [Clouded]
@@ -94,7 +99,9 @@ namespace Ts3Fixes
         public static int AdvKeyChar(int i, int j) { return Fixes.CbLive() ? CloudedNative.AdvKeyChar(i, j) : 0; }
         public static int ScriptPairs() { return Fixes.CbLive() ? CloudedNative.ScriptPairs() : -1; }
         public static uint ScriptPair(int i, int what) { return Fixes.CbLive() ? CloudedNative.ScriptPair(i, what) : 0; }
-        public static uint PageInCost(int what) { return Fixes.CbLive() ? CloudedNative.PageInCost(what) : 0; }   // callers check Version() >= 3 first
+        public static uint PageInCost(int what) { return Fixes.CbLive() ? CloudedNative.PageInCost(what) : 0; }
+        public static int PageInSlice(uint lo, uint hi, int budgetUs) { return Fixes.CbLive() ? CloudedNative.PageInSlice(lo, hi, budgetUs) : -40; }   // callers check Version() >= 5 first
+        public static uint PageInSliced(int what) { return Fixes.CbLive() ? CloudedNative.PageInSliced(what) : 0; }   // callers check Version() >= 3 first
     }
 
     // cloudedborn (docs/370 P2 managed half; tuning kCloudedBorn, vacant homes later only with kCloudedVacant; both off).
@@ -294,6 +301,7 @@ namespace Ts3Fixes
 
         static void CbWorldQuit(object sender, EventArgs e)
         {
+            try { CbSlFlush("quit"); } catch (Exception) { } sCbSl = null;   // docs/384 §13: native finishes it; its check goes with the world
             sCbEpoch++; sCbHold = false; sCbFreezeChecks = false; sCbWbData = -1; sCbMarkPending = false; UdReset(); RhReset();
             RcWorldQuit(); ScReset(); sSpRecs.Clear(); BuReset(); BsReset(); TpWorldQuit();
             sCbChecks.Clear(); sCbKept.Clear(); sCbHidden.Clear(); sCbArch.Clear(); sCbWbdOurs.Clear(); sCbWbdForeign.Clear();   // §92: not at the next load
@@ -910,8 +918,17 @@ namespace Ts3Fixes
         static readonly Dictionary<ulong, bool> sCbHhBorn = new Dictionary<ulong, bool>();   // §38 G10: household-born lots already logged
 
         // page one born lot in and queue its check against the mark. True when the lot is in (or was not born).
-        static bool CbPageIn(ulong id, string why)
+        // docs/384 §13: only CbStep's scan path passes reason >= -1 (may slice); every other caller (reason -2) finishes a sliced
+        // page-in in flight first and pages in in one call as before.
+        static bool CbPageIn(ulong id, string why) { return CbPageIn(id, why, -2); }
+        static bool CbPageIn(ulong id, string why, int reason)
         {
+            if (sCbSl != null)
+            {
+                if (reason >= -1 && sCbSl.K.Id == id) return false;   // in flight: the lot keeps its row (route-around, spawn gate), no backoff
+                CbSlFlush("pagein " + why);
+                if (CbIndex(id) < 0) return true;   // the flush brought this lot in
+            }
             // docs/370 §114: a sliced drop in progress ends before its lot pages in (not counted as ours). The page-in waits
             // RecloudCore.kFlushSettleUs: loaded in the flush's own call it gave 0 objects (rc -21, row kept, left=1), the next scan 694, so
             // one lot got two checks and census=differs (spawngate-repro-sv-1207, SV Central Park). false = not in yet, no backoff.
@@ -926,16 +943,25 @@ namespace Ts3Fixes
             k.W = CloudedIc.Expect(Lo(id), Hi(id), 2); k.Flags = CloudedIc.Expect(Lo(id), Hi(id), 3);
             int rc = -40, lag = 0;
             if (sCbChecks.TrueForAll(c => c.Replayed)) CbWbdNote(sCbWbdForeign, sCbWbdOurs);
+            uint budget = reason >= -1 && CbSlOn() ? CloudedCore.SlicedBudgetUs(reason, Instantiator.kCloudedSlicedBudgetMs, Instantiator.kCloudedSlicedEdgeMs) : 0;
             sCdOwn++;   // §49: objects the page-in and its script init make are ours
             try
             {
                 RcBeforePageIn(id);   // re-cloud: token counters start fresh, page rows counted
-                rc = CloudedIc.PageIn(Lo(id), Hi(id));
+                rc = budget > 0 ? CloudedIc.PageInSlice(Lo(id), Hi(id), (int)budget) : CloudedIc.PageIn(Lo(id), Hi(id));
+                if (budget > 0 && rc == 1) { sCbSl = new CbSlice { K = k, T0 = t0, Budget = budget }; return false; }   // §13: the rest runs in CbSlStep
                 if (rc == -7) rc = CbClearEnsure(id, out lag);
                 if (rc == 0) BsBind(id);   // docs/370 §64.5: held world-file script state bound as the world load would (kCloudedBornScriptState)
             }
             // native's census field is not the check any more (that comes after init): the managed pagein line is the result
-            finally { sCdOwn--; CloudedIc.Done(Lo(id), Hi(id), rc, 1); }
+            finally { sCdOwn--; if (sCbSl == null || sCbSl.K != k) CloudedIc.Done(Lo(id), Hi(id), rc, 1); }
+            return CbPageInRest(k, rc, lag, t0);
+        }
+
+        // the rest of a page-in after native's rc and Done (one call, or the end of a sliced one): unchanged from the one-call path
+        static bool CbPageInRest(CbCheck k, int rc, int lag, long t0)
+        {
+            ulong id = k.Id; string why = k.Why;
             k.Rc = rc; k.Ms = (CbNowUs() - t0) / 1000.0;
             // -21 = native's count right after the load, before script init and EnsureLotObjects: the lot is in, the check decides
             int[] st;
@@ -962,6 +988,57 @@ namespace Ts3Fixes
                 CbDiag("cloudedborn: pagein lot=0x" + id.ToString("X16") + " why=" + why + " rc=" + rc + " ms=" + k.Ms.ToString("F1") + " objects=-1 vanilla=" + k.N
                     + " worth=0 vanilla-worth=" + k.W + " census=none");
             return false;
+        }
+
+        // ---- docs/384 §13 sliced page-in (kCloudedSlicedPageIn, default off; native [Clouded] SlicedPageIn=1) ----
+        // One lot at a time. CbStep steps it first each frame (CbSlStep); its final rc runs CbPageInRest, so CbFinish and the census
+        // are unchanged. Household: the household lot is never clouded (§8); a page-in for a household, selected or unknown-scope
+        // reason gets the edge budget, and a must-load of another lot finishes the one in flight first (never waits). Nothing is
+        // refused, moved or teleported; controlled Sims see the same objects as after the one-call load.
+        class CbSlice { public CbCheck K; public long T0; public uint Budget; }
+        static CbSlice sCbSl;
+        static bool CbSlOn() { return Instantiator.kCloudedSlicedPageIn && CbLive() && CloudedIc.Version() >= 5; }
+        static bool CbSlBusy() { return sCbSl != null; }
+        // true while the page-in is still in flight after this frame's slice
+        static bool CbSlStep()
+        {
+            CbSlice s = sCbSl;
+            if (s == null) return false;
+            int rc;
+            sCdOwn++;   // §49: objects the slice creates are ours
+            try { rc = CloudedIc.PageInSlice(Lo(s.K.Id), Hi(s.K.Id), (int)s.Budget); } finally { sCdOwn--; }
+            if (rc == 1) return true;
+            CbSlEnd(s, rc, null);
+            return false;
+        }
+        // every other page-in, save, travel, quit and Edit Town: the lot in flight comes in now (native finishes it in one go)
+        static void CbSlFlush(string why)
+        {
+            CbSlice s = sCbSl;
+            if (s == null) return;
+            int rc;
+            sCdOwn++;
+            try { rc = CloudedIc.PageInSlice(Lo(s.K.Id), Hi(s.K.Id), -1); } finally { sCdOwn--; }
+            if (rc == 1) { DiagLine("cloudedborn: sliced-flush-refused lot=0x" + s.K.Id.ToString("X16") + " why=" + why); return; }
+            CbSlEnd(s, rc, why);
+        }
+        static void CbSlEnd(CbSlice s, int rc, string flushedBy)
+        {
+            sCbSl = null;
+            ulong id = s.K.Id;
+            int lag = 0;
+            if (rc == -50) rc = -40;   // native holds another lot (never expected): failed, backoff as any failure
+            uint slices = CloudedIc.PageInSliced(2), maxUs = CloudedIc.PageInSliced(3);
+            sCdOwn++;
+            try
+            {
+                if (rc == -7) rc = CbClearEnsure(id, out lag);
+                if (rc == 0) BsBind(id);
+            }
+            finally { sCdOwn--; CloudedIc.Done(Lo(id), Hi(id), rc, 1); }
+            DiagLine("cloudedborn: sliced lot=0x" + id.ToString("X16") + " rc=" + rc + " slices=" + slices + " max-slice-us=" + maxUs + " budget-us=" + s.Budget
+                + " wall-ms=" + ((CbNowUs() - s.T0) / 1000.0).ToString("F1") + (flushedBy == null ? "" : " flushed-by=" + flushedBy) + " why=" + s.K.Why);
+            CbPageInRest(s.K, rc, lag, s.T0);
         }
 
         // once a frame: lots whose objects finished script init get EA's post-load step and the check against the mark
@@ -1048,6 +1125,7 @@ namespace Ts3Fixes
             public static uint SaveGameHook(LoadSaveFileInfo info, bool bIsTravelling)
             {
                 long t0 = CbNowUs();
+                CbSlFlush(bIsTravelling ? "travel save" : "save");   // docs/384 §13: a save never sees a half-loaded lot
                 List<ulong> sc = ScPageInAll();   // docs/370 §67 save-complete (off: empty, no-op)
                 CbSaveFlush(bIsTravelling);
                 double ms = (CbNowUs() - t0) / 1000.0;
@@ -1056,7 +1134,7 @@ namespace Ts3Fixes
                 return r;
             }
             public static uint SaveGameOrig(LoadSaveFileInfo info, bool bIsTravelling) { return 0; } // LoadSaveManager.SaveGame
-            public static uint SaveTravelHook() { long t0 = CbNowUs(); List<ulong> sc = ScPageInAll(); CbSaveFlush(true); double ms = (CbNowUs() - t0) / 1000.0; uint r = SaveTravelOrig(); ScAfterSave(sc, true, r, ms); return r; }
+            public static uint SaveTravelHook() { long t0 = CbNowUs(); CbSlFlush("travel"); List<ulong> sc = ScPageInAll(); CbSaveFlush(true); double ms = (CbNowUs() - t0) / 1000.0; uint r = SaveTravelOrig(); ScAfterSave(sc, true, r, ms); return r; }
             public static uint SaveTravelOrig() { return 0; } // LoadSaveManager.SaveTravel
         }
 
@@ -1378,6 +1456,7 @@ namespace Ts3Fixes
         {
             int n = CbCount();
             if (GameStates.IsTravelling || GameStates.IsWorldShuttingDown || GameStates.IsGameShuttingDown) return;
+            if (!sCbSaving) CbSlStep();   // docs/384 §13: the sliced page-in in flight first (a save flushed it already)
             ScStep();   // docs/370 §67: the save-complete re-cloud hands its next lot to the re-cloud job
             BuSaveDetach();   // docs/370 §71.4: parked urns leave the groups again once the save is written
             RcStep();   // a queued harness re-cloud (docs/370 §29), before the fill: it needs no born lot left
@@ -1406,10 +1485,11 @@ namespace Ts3Fixes
                 ulong id = sCbMust[0].Key; int r = sCbMust[0].Value; sCbMust.RemoveAt(0);
                 if (CbBackedOff(id) || CbIndex(id) < 0) continue;
                 if (r == CloudedCore.kUnknownFact || r == CloudedCore.kNoHousehold) PatchCounters()[6009]++;   // unknown scope counts as household
-                CbPageIn(id, "must-load: " + CloudedCore.Name(r));
+                CbPageIn(id, "must-load: " + CloudedCore.Name(r), r);   // §13: may slice; another lot in flight is finished first
                 return;   // one per frame
             }
             if (CdPageOne()) return;   // §49: a lot an object was created on, fail-closed, one per frame
+            if (CbSlBusy()) return;   // docs/384 §13: the fill waits for the sliced page-in in flight
             if (sCbHold || Sims3.Gameplay.Gameflow.CurrentGameSpeed == Sims3.SimIFace.Gameflow.GameSpeed.Pause) return;   // background fill: never while paused (or held)
             ulong best = 0; float bestD = float.MaxValue;
             Vector3 cam = CameraController.GetTarget();
@@ -1425,7 +1505,7 @@ namespace Ts3Fixes
             double need = CloudedCore.EstimateMs((int)CloudedIc.Expect(Lo(best), Hi(best), 0));
             if (!CloudedCore.SlackStep(ref sCbBank, tickMs, need)) return;
             long t0 = CbNowUs();
-            CbPageIn(best, "fill");
+            CbPageIn(best, "fill", -1);   // §13: may slice (plain budget)
             sCbBank -= (CbNowUs() - t0) / 1000.0;
         }
 

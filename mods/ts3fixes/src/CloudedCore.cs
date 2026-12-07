@@ -446,6 +446,26 @@ namespace Ts3Fixes
         public const double kMsPerObject = 0.85;
         public static double EstimateMs(int objects) { return objects <= 0 ? 0 : objects * kMsPerObject; }
 
+        // docs/384 §13: a sliced page-in's per-frame budget. The edge budget (the §5 edge wait: larger slices, done sooner) when the
+        // reason is a household, selected or unknown-scope Sim or anything a Sim of unknown scope may stand behind (on the lot,
+        // refers to it, uses an object, targets it, routes onto it: unknown scope counts as household); the plain budget for the
+        // fill (reason -1) and lot-only reasons. Never below 2 ms.
+        public static bool SlicedEdge(int reason)
+        {
+            switch (reason)
+            {
+                case kUnknownFact: case kNoHousehold: case kActive: case kHome: case kHouseholdProperty: case kHouseboat: case kSimsOn:
+                case kHouseholdNear: case kSimRefers: case kSelectedNear: case kObjectsInUse: case kOpenInteractions: case kPendingRoutes:
+                    return true;
+            }
+            return false;
+        }
+        public static uint SlicedBudgetUs(int reason, int budgetMs, int edgeMs)
+        {
+            int ms = SlicedEdge(reason) ? edgeMs : budgetMs;
+            return (uint)(Math.Max(2, ms) * 1000);
+        }
+
         // Distance from (px, pz) to the rectangle of the lot's four corners (any order), 0 inside. Moved from Atlas
         // LotFootprint.RectDist (G-666): corners sorted by angle around their mean, so a crossed list still gives the
         // rectangle. Never farther than the centre distance, so near-lot refusals only get stricter.

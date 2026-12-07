@@ -305,7 +305,10 @@ lot for b = 10 and 35 ms with f0 from the run:
 
 **Not checked:** `GetEstimatedTravelTime` units, car-leg plans, the footprint restore cost.
 
-## 12. P2 as built: the create loop sliced on a fiber (2026-12-07, design for `feature/sliced-pagein-p2-1207`)
+## 13. P2 native slicing: the create loop sliced on a fiber (2026-12-07, `feature/sliced-pagein-p2-1207`, built, not run)
+
+Renumbered from §12 so it does not collide with P1's §12.x (`feature/sliced-pagein-1207`). The native entry is P1's §12.1
+`PageInSlice`; the design text below is the plan, §13.1 what was built and where it differs.
 
 M0 (SV Central Park, 694 objects) [verified log]: `load-us=761109` = `begin` 320 ms (script stream read + managed read) +
 `create` 434 ms, all inside the one lot vtable `+0x24` call (EA `0xC70320`). P2 cuts the 434 ms.
@@ -368,3 +371,47 @@ unrunnable-before-test surface. Atlas build A (Atlas docs/023 §9.10) never buil
 
 **Still whole after P2:** the begin (320 ms on Central Park, P5 cursor reader), the drain (binds + `EndLoadObjects`, L1b),
 the tail's per-object `+0x30` (microseconds each). P2's gain is the create share only (about 57% of Central Park's call).
+
+### 13.1 Built (2026-12-07, not run)
+
+- **Native** (`clouded-sliced.inl` fiber core, `clouded-sliced-ops.inl` page-in side, `clouded-stubs.inl`; ts3native `0.36.314-sp1207`,
+  `CL_IC_VERSION` 5). Switch `[Clouded] SlicedPageIn=0` (default), needs Born live; refused at start with one `SKIP` line when
+  `[MonoThread] Enabled=1` and `Mode>=1`. When on: the create site `0xC71067` (shared with KeepObjects / RecordSkip, one patch),
+  progress `0xC7112C` and destroy `0xC7122A` patched (pass-through off our fiber) [verified capstone: `0xC5FB60` cdecl no args,
+  `0x939420` thiscall `ret 8`]. Start line `OK   clouded: sliced page-in SlicedPageIn=1 (create 0xC71067, progress 0xC7112C, destroy
+  0xC7122A patched and read back; ...)`. `[Clouded] TreeDropDiag` patches the same destroy site: with both on, the second patch
+  refuses (logged), no chaining.
+- **Icall** (P1's §12.1 contract): `PageInSlice(lo, hi, budgetUs)`: budget > 0 one slice (the first call begins), < 0 the rest now;
+  `1` work left, `<= 0` PageIn's rc, `-50` another lot in flight or its rc unread. `PageInSliced(what)`: 0/1 in-flight lot,
+  2 slices, 3 max slice us. Internally Begin / Step / Flush as planned above.
+- **Refactor**: `ClLayerRun` = `ClLayerPre` / the call / `ClLayerPost` / `ClLayerTeardown` over one `ClLayerState` (sync: a local, same
+  order and timers as before; the record-skip caller unchanged); `ClPageInBody` = `ClPageInPrep` + `ClPageInEnd` (the row is
+  found again at the end, a sliced load spans frames).
+- **Slices**: the budget is checked after each create, begin and drain served; a begin or drain that comes after work starts a
+  slice of its own; budget 0 (flush) never cuts. The tail after the drain (destroys, `+0x30`) runs in one slice, so the lot's
+  vtable copy is only installed inside a slice; `ClCollect` (and so `ClFindLot`) accepts the copy as a lot vtable.
+- **Flushes**: `ClThunk` off our fiber, `ClSavePre` (`sliced-pagein: flush at native save`), `ClQuitImpl`, a sync `PageIn`
+  (`ClPageInSyncImpl`); a flush asked inside a served call is refused and logged (the nested load runs as a sync one would).
+- **Faults**: a fault on the fiber or in a served call drops the fiber (EA's frame on it is not unwound), tears the I/O set down,
+  returns -99 and turns sliced page-ins off for the session.
+- **Hidden objects (P1 §12.1)**: native does not hide. The scene add `0xAC1130` still runs once, after the fiber ends
+  (`ClLayerPost`), as in the one-call load; whether a create alone registers an object with the renderer between slices is
+  not read [inferred, I-384-13-3], and an imposter rebuild between slices is not blocked (`lot+0xBA` untouched).
+- **Managed** (ts3fixes `kCloudedSlicedPageIn` false, `kCloudedSlicedBudgetMs` 8, `kCloudedSlicedEdgeMs` 35): only `CbStep`'s
+  must-load loop and fill pass a reason and may slice (`CbPageIn(id, why, reason)`); 1 = in flight, the lot keeps its row, no
+  backoff; `CbSlStep` steps it first every frame; its final rc runs `CbPageInRest` (today's tail, unchanged). Budget
+  `CloudedCore.SlicedBudgetUs`: edge for household, selected, unknown-scope and Sim-driven reasons (unknown scope counts as
+  household), plain for the fill and lot-only reasons, floor 2 ms. Every other `CbPageIn`, both save hooks, travel and world quit
+  flush first; a must-load of another lot flushes the one in flight (never waits); the fill waits. P1's branch has its own
+  managed side on the same icall: the merge keeps one (P1 is the designated consumer); this one exists so P2 can be tested alone.
+- **Counters** native v233 (`spDone`, `spSlices`, `spFlushes`, `spRefused`, `spMaxSliceUs`, `spCreateFailFiber`, 0x6CD8),
+  after a hold `resV230_232[64]`.
+- **§113 follow-up** (docs/370): with clouding off every CloudedNative icall is registered to a stub returning the CloudedIc
+  fallback (`kClStubs`), at the first viewer code 38 ask (Mono up, before any CloudedNative call). Selftests: native
+  `TestClSliced` (stub table == live table), `cloudednativeguard` (stub value == wrapper fallback, every extern has a row).
+- **Tests**: native `TestClSliced` (budget decisions, CS leave/enter count, real-fiber round trip with order and results, slice
+  count at a 100 us budget with 300 us serves = creates + 4, flush mid-way, fault reset, vtable copy pass-through and removal);
+  `cloudedcensus` (budget function); queue `clouded-sliced-pagein-p2-1207` (correctness, not run).
+- **Open risks**: I-384-13-1 (a callee left on the fiber reaching managed: the create-fail message is the known one, counted),
+  I-384-13-2 (a collection started by another Mono thread while the sim thread's sp is on the fiber), I-384-13-3 (objects visible
+  mid-slice).

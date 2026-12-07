@@ -55,7 +55,7 @@ if (!loaded || /CbMark\(\)/.test(loaded) || !/sCbMarkPending = /.test(loaded)) {
 if (!(hasData >= 0 && hasData < orig && orig < mark)) { console.log('FAIL WbCompleteHook order: HasData, EA body, then the mark'); process.exit(1); }
 console.log('mark timing ok (after StartupComplete)');
 // docs/370 §49: the create detector's own-op scope covers the page-in, the replay checks and the harness spawn; its page-in runs in the must-load section
-const pageIn = body('static bool CbPageIn('), step = body('static void CbStep(');
+const pageIn = (body('static bool CbPageIn(ulong id, string why, int reason)') + body('static bool CbPageInRest(')), step = body('static void CbStep(');
 const ownIn = pageIn.indexOf('sCdOwn++;'), callIn = pageIn.indexOf('CloudedIc.PageIn('), ownOut = pageIn.indexOf('finally { sCdOwn--;');
 if (!(ownIn >= 0 && ownIn < callIn && callIn < ownOut) || !step.includes('sCdOwn++; try { CbRunChecks(); } finally { sCdOwn--;')
   || !born.includes('sCdOwn++; try { return CbForceSpawn(); } finally { sCdOwn--;') || !step.includes('CdStep();') || !step.includes('if (CdPageOne()) return;')) {
@@ -370,7 +370,7 @@ console.log(`mutations killed ${killed}/${mutants.length}`);
   let failed = false;
   try { execFileSync(mexe, [], { stdio: 'pipe' }); } catch { failed = true; }
   if (!failed) { console.log('FAIL settle mutation (no cap) PASSED - the test does not guard it'); process.exit(1); }
-  const page = body('static bool CbPageIn('), clear2 = body('static int CbClearEnsure(');
+  const page = (body('static bool CbPageIn(ulong id, string why, int reason)') + body('static bool CbPageInRest(')), clear2 = body('static int CbClearEnsure(');
   const settle = page.indexOf('CloudedCore.SettleWait('), counted = page.indexOf('sCbFails[id] = ++f;');
   if (!(settle >= 0 && settle < counted) || !page.includes('rc = CbClearEnsure(id, out lag);') || !page.includes('"cloudedborn: pagein-forced-retry lot=0x"')
     || !clear2.includes('if (tries == 0) lag = CloudedCore.kLagView;') || !clear2.includes('{ lag = CloudedCore.kLagDestroy; return -7; }')) {
