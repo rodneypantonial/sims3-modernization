@@ -51,7 +51,7 @@ namespace Ts3Fixes
         // shortcut: hardcoded watch ids of the bp-publicroom repro (TreeBamboo, TreePlumbPurple), always logged; drop with the diag
         static bool CiTreeWatchId(ulong id) { return id == 0x2859003729D21E80UL || id == 0x285900372A34AA10UL; }
 
-        // docs/370 s111: one watched tree's state: position, InWorld, parent, the lot its floor lies on (as EA's CleanupObjectsNotOnLot
+        // docs/370 s112: one watched tree's state: position, InWorld, parent, the lot its floor lies on (as EA's CleanupObjectsNotOnLot
         // decides: World.GetLotLocation of PositionOnFloor) and LotCurrent
         static string CiTreeState(GameObject g, ulong id)
         {

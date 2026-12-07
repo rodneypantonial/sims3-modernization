@@ -5383,7 +5383,7 @@ What the rerun decides:
 - `native=yes proxy=no` (or `noproxy` names it): the world-file object stayed in the vector without script init: our page-in /
   born path skipped script init for it = ours, fix exactly.
 
-## 111. Tree watch: who destroys the two Bridgeport trees (2026-12-07, build ts3fixes.package.bp-tree-watch-1207, not run)
+## 112. Tree watch: who destroys the two Bridgeport trees (2026-12-07, build ts3fixes.package.bp-tree-watch-1207, not run)
 
 `CiMarkDestroy` (CloudedIdentity.cs) logged a destroy only when the object's `LotCurrent` was the marked lot and the id was in the
 mark, so a destroy of an off-lot or out-of-world tree, or any destroy in arm A (no mark), passed silently. Suspects [inferred]: EA's
