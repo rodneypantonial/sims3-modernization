@@ -107,7 +107,12 @@ export function lotType(b: Buffer): { type: number; sub: number } | null {
 export function isHouseboatLot(b: Buffer): boolean { return b.length > 40 && b.readUInt16LE(0) >= 69 && b[b.length - 6] === 1; }
 
 // product instance -> script class, from every OBJK of the install (later packages win: EP / SP after base, delta after full)
-export function productClasses(game: string): Map<bigint, string> {
+// ccDirs (--cc-dir): extra folders whose every .package is read after the install (Mods\Packages\<set>); CC_OVERRIDES lists the
+// instances whose class a mod package changed (a rabbit-hole rug replacing an EA rabbit hole shows here).
+// --wb-known: a save's .nhd holds no WorldBuilderDataObject when the world file does (CAW worlds); the live game loads both
+export const WBFORCE = { on: false };
+export const CC_OVERRIDES: { inst: bigint; from: string; to: string; file: string }[] = [];
+export function productClasses(game: string, ccDirs: string[] = []): Map<bigint, string> {
   const dirs = [join(game, 'GameData/Shared/Packages')];
   for (const d of readdirSync(game)) if (/^(EP|SP)\d+$/.test(d)) dirs.push(join(game, d, 'GameData/Shared/Packages'));
   const map = new Map<bigint, string>();
@@ -123,6 +128,15 @@ export function productClasses(game: string): Map<bigint, string> {
       }
       closeSync(fd);
     }
+  }
+  for (const dir of ccDirs) for (const f of readdirSync(dir).filter(f => f.endsWith('.package'))) {
+    const { fd, e } = packageIndex(join(dir, f));
+    for (const x of e) if (x.type === T_OBJK) {
+      const raw = Buffer.alloc(x.fileSize); readSync(fd, raw, 0, x.fileSize, x.offset);
+      const c = scriptClassOf(unpack(raw, x));
+      if (c) { if (map.get(x.inst) !== c) CC_OVERRIDES.push({ inst: x.inst, from: map.get(x.inst) ?? '(new)', to: c, file: f }); map.set(x.inst, c); }
+    }
+    closeSync(fd);
   }
   return map;
 }
@@ -399,7 +413,7 @@ export function scanWorld(file: string, product: Map<bigint, string>, h: Hierarc
     return cache.get(inst)!;
   };
   // EA's StartupComplete sees HasData when any data object exists (lot or layer list): the mark then lifts the wb pin
-  const wbKnown = [...lists.keys()].some(i => (classesOf(i) ?? []).some(c => c !== null && last(c) === 'WorldBuilderDataObject')) || !!script?.wb;
+  const wbKnown = [...lists.keys()].some(i => (classesOf(i) ?? []).some(c => c !== null && last(c) === 'WorldBuilderDataObject')) || !!script?.wb || WBFORCE.on;
   const future = FUTURE.test(name), spawnerQuiet = !VACATION.test(name) && (!future || worldTypes);
   const rows: LotRow[] = lots.map(x => {
     const lt = lotType(body(x)); CUR.community = !lt || lt.type === 1;
@@ -730,9 +744,9 @@ export function behaviourColumns(uncovered: Map<string, number>, beh: Map<string
 // ---- main ---------------------------------------------------------------------------------------------------------
 if (import.meta.main) {
   const { values: a } = parseArgs({ options: { 'self-check': { type: 'boolean' }, game: { type: 'string' }, decomp: { type: 'string' }, seen: { type: 'string' },
-    out: { type: 'string' }, houseboats: { type: 'boolean' }, worlds: { type: 'string' }, atlas: { type: 'string' }, logs: { type: 'string' }, 'cal-out': { type: 'string' }, 'hooks-out': { type: 'string' }, 'disagree-out': { type: 'string' }, ownables: { type: 'boolean' }, 'world-types': { type: 'boolean' }, lever3b: { type: 'boolean' }, desim: { type: 'boolean' }, apartments: { type: 'boolean' }, 'reader-proxy': { type: 'boolean' }, tombs: { type: 'boolean' }, festivals: { type: 'boolean' }, 'calib-rules': { type: 'boolean' }, 'future-replays': { type: 'boolean' }, spawners: { type: 'boolean' }, 'small-replays': { type: 'boolean' }, 'time-portal': { type: 'boolean' }, 'household-plan': { type: 'boolean' }, urns: { type: 'boolean' }, 'time-statue': { type: 'boolean' }, 'script-halves': { type: 'boolean' }, behaviour: { type: 'string' } } });
+    out: { type: 'string' }, houseboats: { type: 'boolean' }, worlds: { type: 'string' }, atlas: { type: 'string' }, 'cc-dir': { type: 'string' }, 'wb-known': { type: 'boolean' }, 'extra-files': { type: 'string' }, logs: { type: 'string' }, 'cal-out': { type: 'string' }, 'hooks-out': { type: 'string' }, 'disagree-out': { type: 'string' }, ownables: { type: 'boolean' }, 'world-types': { type: 'boolean' }, lever3b: { type: 'boolean' }, desim: { type: 'boolean' }, apartments: { type: 'boolean' }, 'reader-proxy': { type: 'boolean' }, tombs: { type: 'boolean' }, festivals: { type: 'boolean' }, 'calib-rules': { type: 'boolean' }, 'future-replays': { type: 'boolean' }, spawners: { type: 'boolean' }, 'small-replays': { type: 'boolean' }, 'time-portal': { type: 'boolean' }, 'household-plan': { type: 'boolean' }, urns: { type: 'boolean' }, 'time-statue': { type: 'boolean' }, 'script-halves': { type: 'boolean' }, behaviour: { type: 'string' } } });
   if (a['self-check']) { selfCheck(); process.exit(0); }
-  CALIB.on = !!a['calib-rules']; HB.on = !!a.houseboats; OWN.on = !!a.ownables; SP.tombs = !!a.tombs; SP.festivals = !!a.festivals; FR.on = !!a['future-replays']; SPW.on = !!a.spawners; SR.on = !!a['small-replays']; TP.on = !!a['time-portal']; HHP.on = !!a['household-plan']; UR.on = !!a.urns; TS.on = !!a['time-statue']; RP.on = !!a['reader-proxy']; DS.desim = !!a.desim; DS.apt = !!a.apartments;
+  WBFORCE.on = !!a['wb-known']; CALIB.on = !!a['calib-rules']; HB.on = !!a.houseboats; OWN.on = !!a.ownables; SP.tombs = !!a.tombs; SP.festivals = !!a.festivals; FR.on = !!a['future-replays']; SPW.on = !!a.spawners; SR.on = !!a['small-replays']; TP.on = !!a['time-portal']; HHP.on = !!a['household-plan']; UR.on = !!a.urns; TS.on = !!a['time-statue']; RP.on = !!a['reader-proxy']; DS.desim = !!a.desim; DS.apt = !!a.apartments;
   if (DS.apt && !DS.desim) throw new Error('--apartments needs --desim');
   const game = a.game ?? 'C:/Program Files (x86)/Steam/steamapps/common/The Sims 3';
   const decomp = a.decomp ?? join(ROOT, 'game-copy/decompiled');
@@ -743,7 +757,9 @@ if (import.meta.main) {
     const wd = join(game, d, 'GameData/Shared/NonPackaged/Worlds');
     if (existsSync(wd)) for (const f of readdirSync(wd)) if (f.endsWith('.world') && (!a.worlds || a.worlds.split(',').includes(f))) files.push(join(wd, f));
   }
-  const t0 = Date.now(), h = Hierarchy.load(decomp), product = productClasses(game);
+  for (const x of (a["extra-files"] ?? "").split(",").filter(Boolean)) files.push(x); // a save .nhd: the save's lots and objects
+  const t0 = Date.now(), h = Hierarchy.load(decomp), product = productClasses(game, a['cc-dir'] ? a['cc-dir'].split(',') : []);
+  { const by = new Map<string, number>(); for (const o of CC_OVERRIDES) { const k = `${o.file}: ${o.from} -> ${o.to}`; by.set(k, (by.get(k) ?? 0) + 1); } for (const [k, n] of by) console.log(`CC class ${k} x${n}`); }
   const tn: Tuning = { commercial: enumNames(decomp, 'CommercialLotSubType'), residential: enumNames(decomp, 'ResidentialLotSubType') };
   console.log(`classes ${h.byFull.size}, products ${product.size}, worlds ${files.length}, seen ${seen.size}, atlas ${atlas ? 'yes' : 'no'} (${Date.now() - t0} ms)`);
   const rows: LotRow[] = [];
