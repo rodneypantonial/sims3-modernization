@@ -167,6 +167,46 @@
           ""
         ]
       ]
+    },
+    {
+      "file": "tools/harness/queues/clouded-gif-bp-rerun1-1206.json",
+      "replace": [
+        [
+          ",\r?\n *\"recordGif\": {[^}]*}",
+          ""
+        ]
+      ]
+    },
+    {
+      "file": "tools/harness/queues/clouded-integ-1205d3.json",
+      "replace": [
+        [
+          ",\r?\n *\"recordGif\": {[^}]*}",
+          ""
+        ]
+      ]
+    },
+    {
+      "file": "tools/harness/queues/pagein-extra-fx-rerun1-1206.json",
+      "replace": [
+        [
+          ",\r?\n *\"recordGif\": {[^}]*}",
+          ""
+        ]
+      ]
+    },
+    {
+      "file": "tools/selftest-all.ts",
+      "replace": [
+        [
+          "repro-gif 14, ",
+          ""
+        ],
+        [
+          "^ *'tools/harness/repro-gif[.]ts': [0-9]+,\r?\n",
+          ""
+        ]
+      ]
     }
   ]
 }
