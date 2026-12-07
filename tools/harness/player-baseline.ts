@@ -182,8 +182,8 @@ export function check(base = BASELINE_DIR, user = USER, bin = BIN): string[] {
 const running = (): string => { // TS3W.exe or a queue.ts process, '' when none
   try {
     const out = process.platform === 'win32'
-      ? execFileSync('powershell', ['-NoProfile', '-Command', "Get-CimInstance Win32_Process | Where-Object { $_.Name -eq 'TS3W.exe' -or ($_.Name -eq 'node.exe' -and $_.CommandLine -match 'queue\\.ts') } | ForEach-Object { $_.Name }"], { timeout: 30000 }).toString()
-      : execFileSync('ps', ['-eo', 'args'], { timeout: 30000 }).toString().split('\n').filter(l => /TS3W\.exe|queue\.ts/.test(l)).join('\n');
+      ? execFileSync('powershell', ['-NoProfile', '-Command', "Get-CimInstance Win32_Process | Where-Object { $_.Name -eq 'TS3W.exe' -or ($_.Name -eq 'node.exe' -and $_.CommandLine -match 'queue\\.ts') } | ForEach-Object { $_.Name }"], { timeout: 30000, windowsHide: true }).toString()
+      : execFileSync('ps', ['-eo', 'args'], { timeout: 30000, windowsHide: true }).toString().split('\n').filter(l => /TS3W\.exe|queue\.ts/.test(l)).join('\n');
     return out.trim();
   } catch (e) { return `process list failed: ${String(e).split('\n')[0]}`; }
 };
