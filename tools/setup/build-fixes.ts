@@ -320,6 +320,7 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kCloudedPinUnderRe value="False" />
     <kCloudedSpawnGate value="False" />
     <kCloudedPageInCost value="False" />
+    <kCloudedModPlaced value="False" />
     <kCloudedSaveComplete value="False" />
     <kCloudedRabbitHoleLive value="False" />
     <kCloudedRabbitHoleDeferredQuery value="False" />

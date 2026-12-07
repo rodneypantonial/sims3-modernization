@@ -298,6 +298,7 @@ namespace Ts3Fixes
             RcWorldQuit(); ScReset(); sSpRecs.Clear(); BuReset(); BsReset(); TpWorldQuit();
             sCbChecks.Clear(); sCbKept.Clear(); sCbHidden.Clear(); sCbArch.Clear(); sCbWbdOurs.Clear(); sCbWbdForeign.Clear();   // §92: not at the next load
             sCbPlaced.Clear();   // §104 R2b
+            MpReset();   // docs/376 §11.11 GC-11
             if (!CbLive()) return;
             CdQuit();
             CiResWorld(false);   // docs/370 §65.8
@@ -1096,6 +1097,7 @@ namespace Ts3Fixes
                 sCbChecks.RemoveAt(i);
                 PcChecks(pk, pt); pk = null;
                 CbFinish(k, lot);
+                MpQueue(k.Id, lot);   // docs/376 §11.11 GC-11: mods see the paged-in objects, spread over ticks (off unless kCloudedModPlaced)
             }
             PcChecks(pk, pt);
         }
@@ -1389,6 +1391,7 @@ namespace Ts3Fixes
             RhTick();   // docs/370 sec. 52.5 held jobs rebound once their rabbit holes are in
             RhHhTick();   // docs/370 sec. 74 household commute log + late-wait record (no-op when off)
             UdTick();   // docs/370 §42 walk-offs in flight
+            MpStep();   // docs/376 §11.11 GC-11 mod placed-in-lot replay (off unless kCloudedModPlaced)
             SgStep();   // docs/370 §106 spawn gate, class B creates (off unless kCloudedSpawnGate)
             CdStep();   // docs/370 §49 create detector (off unless kCloudedCreateDetect)
             CiGhostTick();   // docs/370 §65.11 urn ghosts waiting to go off screen

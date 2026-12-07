@@ -219743,7 +219743,7 @@
   },
   {
     "id": "clouded-hhplan-sv",
-    "bug": "docs/376 §11.8: household plan (route-through, camera fly-over, active home, memory gate, GC-10 wish forget, GC-12 NPC car)",
+    "bug": "docs/376 §11.11: household plan (route-through, camera fly-over, active home, memory gate, GC-10 wish forget, GC-12 NPC car)",
     "fix": "ts3fixes kCloudedHouseholdPlan (CloudedHousehold*.cs) + ts3native [Compaction] op 0x20000",
     "save": "menu",
     "note": "Mark game, born game + fill, then route through a re-clouded cemetery, camera over a re-clouded NPC home, home refuses, go home, gate tight, NPC car lot re-clouded. 1206: the venue re-cloud paged itself back in on Sim arrival and the second pick was the route lot again, so hhcam found no far clouded lot (sv-clouded-hhplan-c1205c).",
@@ -233946,6 +233946,256 @@
         ]
       }
     }
+  },
+  {
+    "id": "clouded-modplaced-sv",
+    "bug": "docs/376 §11.11 GC-11: paged-in clouded lots never reach NRaas interaction injection (page-in raises no OnObjectPlacedInLot, NRaas world-load walk ran while they were out)",
+    "fix": "kCloudedModPlaced: after each page-in check the lot objects go to the mod subscribers of World.OnObjectPlacedInLot, 8 objects or 2 ms per tick; household lots, active lot, household Sim on lot, unknown scope at once",
+    "save": "menu",
+    "note": "Sunset Valley, NRaas full set (modSet lc7-nraas-full-1123): mark game, born game 2 and its fill (every born lot pages in), then the check: delivered lots carry NRaas interactions; household home control; 10 min live play. Steps 1..11 copied from clouded-pagein-cost-sv.",
+    "expect": "queued + done lines per paged-in lot, check verify ok, check hh ok, no throws, no cut, 0 script errors",
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330
+        },
+        "note": "accept Mod Scripts Found at the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 1800,
+          "accept_all": true,
+          "all_seconds": 1800
+        },
+        "note": "the autopilot accepts new-game dialogs"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Sunset Valley.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 1 (first visit): every lot loads, cloudedborn writes the skip list (mark)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "after the mark: no born lots in this game (game 1 runs after the clean step)",
+        "mustMatch": "cloudedborn: status left 0 marks [1-9]"
+      },
+      {
+        "cmd": "main_menu",
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600
+        },
+        "note": "quit to the main menu"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Sunset Valley.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 2: the marked lots are skipped at load (born), must-load lots load as vanilla"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]",
+        "note": "born lots right after load (game 2 is a born game). left may already be 0: rc1i-rerun1 filled all lots before the check, the fill must finish anyway for the re-cloud baselines, so marks [1-9] proves the born game"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 10,
+        "note": "no hold: the fill pages every born lot in; each passed check records the re-cloud baseline (D3)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornLeft"
+        },
+        "note": "every born lot paged in (bare int answer: path \"\")",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornLeft"
+          },
+          "all": [
+            {
+              "path": "",
+              "equals": 0
+            }
+          ],
+          "everyS": 20,
+          "maxS": 1200
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedModPlacedCheck",
+          "args": [
+            "verify"
+          ]
+        },
+        "note": "every paged-in lot handed to the mod subscribers (spread lots finish within a few s of their page-in)",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedModPlacedCheck",
+            "args": [
+              "verify"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": " queued=0 "
+            }
+          ],
+          "everyS": 10,
+          "maxS": 300
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedModPlacedCheck",
+          "args": [
+            "verify"
+          ]
+        },
+        "mustMatch": "^cloudedmodplaced: check verify ok lots=[1-9][0-9]* lots-with-mod=[1-9][0-9]* objects=[1-9][0-9]* with-mod=[1-9][0-9]* queued=0 hh-spread=0$",
+        "note": "delivered lots carry NRaas interactions, nothing left queued, the household home never spread"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedModPlacedCheck",
+          "args": [
+            "hh"
+          ]
+        },
+        "mustMatch": "^cloudedmodplaced: check hh ok lot=0x[0-9A-F]{16} objects=[1-9][0-9]* with-mod=[1-9][0-9]*$",
+        "note": "control: the household home (never clouded) has NRaas interactions from NRaas world-load walk, so the mod set injects at all"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 600,
+        "note": "BP 10 min of live play after the page-ins (scriptErrorsMax 0)"
+      }
+    ]
   },
   {
     "id": "sweep-ep1",

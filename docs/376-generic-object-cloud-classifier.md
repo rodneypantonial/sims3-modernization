@@ -321,7 +321,7 @@ Until GC-9 is built, the GC-2 build pins every TIMED object whose alarm is not o
 | GC-8 | queue: store census with the switch on (11 worlds) + heavy-CC lot | GC-2..GC-3 | Sonnet | 30 min; 11 runs x 25-40 min | short correctness queue written 12-05 |
 | GC-9 | alarm end or park: §11.2 rules 2-5 per alarm at mark and page-out, generic once-on-return catch-up (random-equal) | GC-2, catch-up | Opus | RE 45 min + 2-3 h | built 12-05 (`gaps/lane-d-alarms-1205`, §11.6; queue `lane-d-alarms-1205`, not run) |
 | GC-10 | household near/plan check (§11.3) + forget: drop the wish through EA's own removal, opportunity offer check refuses a clouded target lot | GC-2; RE of the wish and opportunity offer paths | Opus | RE 45 min + 2 h | new |
-| GC-11 | NRaas tick-spreading: page-in exposes a lot's objects to bulk walks over several ticks | RE of which event or query NRaas walks on lot load | Opus + Sonnet | RE 45 min + 1-1.5 h | new |
+| GC-11 | NRaas tick-spreading: page-in exposes a lot's objects to bulk walks over several ticks | RE of which event or query NRaas walks on lot load | Opus + Sonnet | RE 45 min + 1-1.5 h | built 12-07 as a mod placed-in-lot replay (§11.11, `feature/gc11-nraas-spread-1207`, `kCloudedModPlaced` default off; queue `clouded-modplaced-1207`, not run) |
 | GC-12 | NPC car cleanup: NPC on a clouded lot's car gets EA's spawned car; NPC + car removed once off screen (de-sim stub check) | de-sim stub | Sonnet | 1 h | new |
 
 Game runs apart: GC-8 short queue ~3 jobs x 25-40 min; the full 11-world census after GC-9 and GC-10.
@@ -513,3 +513,48 @@ check), but both lists stopped at their first candidate: `object 4522001F28A14F0
   queued) and the page-in gives the object no script (census `<no script>` equal).
 
 - Coverage gap for the every-lot-cloudable goal (2026-12-06, open, not fixed): "untagged venue type -> must-load" (kUntaggedVenue, `cloudedborn: pagein ... why=must-load: untagged venue type (counted from objects at world load)`) keeps such lots loaded at world load. Example: Sunset Valley lot 0x090800218A79BDF0 (plants, marked at the mark game, paged in at the born game load); job sv-lane-d-alarms-c1205c stopped at step 22 because its picked lot never clouded (repro catchuppick now skips untagged venues).
+
+### 11.11 GC-11 as built: mods see paged-in objects, spread over ticks (2026-12-07, NOT RUN)
+
+**RE result (docs/51 §705).** The GC-11 premise was that NRaas walks a reloaded lot in one tick. It does not walk it at all.
+NRaas (every assembly carries its own `Common`, github.com/Chain-Reaction/NRaas, read only) adds its interactions to world
+objects in its world-load walk (`AddAllInteractions(0, full)` over every object of its injector types) and later only per object,
+from `World.OnObjectPlacedInLot` (`Common.OnObjectPlacedInLot` -> `InteractionInjectorList.Perform`) or `kBoughtObject`. The
+native raises world event `0x12` (placed in lot) at one site, `0xD04C08` in a build/buy UserTool vtable function: it is the only
+`World_FireEvent 0x78F2B0` call with `0x12` of its 76 rel32 call sites [verified, byte scan of the 1.67 exe]; the lot load path
+(docs/348: `Lot_Load` -> `Lot_FinishLoad` -> `Lot_LoadObjectLayer`) raises nothing. A born lot is out during the world-load walk
+and its page-in raises neither event, so its objects never get NRaas interactions (MasterController menus, Woohooer, every
+`IAddInteraction` of the set). That is a gap against vanilla, not a hitch. D2 is unchanged: mod queries still miss clouded
+objects; once a lot is back, its objects reach the mods the way a newly placed object does.
+
+**Build (`CloudedModPlaced.cs`, pure half `CloudedModPlacedCore.cs`, ts3fixes `kCloudedModPlaced`, default off, needs cloudedborn).**
+- After each page-in check finishes (`CbRunChecks` -> `CbFinish`, born and re-cloud paths), `MpQueue` lists the lot's objects
+  (Sims left out, container inventories in, at most 4096 per lot, the rest counted as `cut`).
+- `MpStep` (in `CbStep`, once a tick) hands the head lot's next objects to the mod subscribers of `World.OnObjectPlacedInLot` as
+  `OnObjectPlacedInLotEventArgs(object, lot)`: 8 objects or 2 ms per tick (the first object always goes). Subscribers are read
+  from the delegate each tick; EA's assemblies (the same list as AutShadow `kGameModules`), ours and the harness agent's are
+  skipped. EA's six store-object subscribers never see a world-file object in vanilla (one raiser, the hand tool), so they are
+  left alone. Each subscriber call has its own catch (counter 6051).
+- **Household rule:** the active household's home, the active lot, a lot with a household or selected Sim on it (`IsPlayerSim`),
+  no active household (unknown scope) and any state but live get every object at once, the tick the lot qualifies (checked every
+  tick, so a household Sim arriving mid-spread flushes the rest). Nothing touches a Sim; the result for every lot equals vanilla
+  (NRaas's injector is idempotent through `IWasHereDefinition`, so an object its world-load walk already saw is unchanged).
+- Lines: `cloudedmodplaced: handlers n= [...]` once a session (assembly:class.method of every mod subscriber),
+  `cloudedmodplaced: queued lot= objects= handlers= mode=pending [cut=]`,
+  `cloudedmodplaced: done lot= objects= handlers= mode=spread|at-once:<why> ticks= ms-max= throws= [cut=]`.
+  Counters 6048 lots queued, 6049 objects delivered, 6050 lots at once, 6051 subscriber throws.
+- Test-only check `Fixes.CloudedModPlacedCheck("verify"|"hh")` (read only).
+- Self-test `tools/selftest/cloudedmodplaced` (core: subscriber filter, household rule, budget, lines; wiring: switch default off,
+  tuning XML, hook placement, EA list equal to AutShadow's, queue regexes against the real lines).
+
+**Queue `clouded-modplaced-1207` (correctness, NOT RUN, dry-run clean).** One job on Sunset Valley with the NRaas full set
+(`modSet lc7-nraas-full-1123`), pair `clouded-1207m` + `ts3fixes.package.modplaced-1207` (the 47 kClouded* of clouded-1207m plus
+the switch): mark game, born game 2 and its fill, then `check verify` (delivered lots carry mod interactions, nothing queued, the
+home never spread) and `check hh` (control: the home has NRaas interactions from NRaas's own walk), then 10 min live play;
+switch read-back, `scriptErrorsMax 0`, no throws, no cut. No timing queue: the feature restores a vanilla result; `ms-max` in the
+done lines shows the per-tick cost.
+
+**Open:** houseboat units page in lot by lot through `CbPageIn` (docs/370 §44), so they take the same path.
+Mods that subscribe only to world load (no placed-in-lot handler) still miss paged-in objects; no generic hook exists for them
+(they would need their world-load walk re-run, which is global). Closed-source mods may treat placed-in-lot as a purchase
+(I-705-2).
