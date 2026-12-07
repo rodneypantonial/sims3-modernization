@@ -16,6 +16,7 @@
 //        [--household-plan]   (kCloudedHouseholdPlan: NPC home cars no longer pin, docs/376 GC-12)
 //        [--urns]   (kCloudedBornUrns: urn pin lifted, upper bound, docs/370 §71.6)  [--time-statue]   (kCloudedTimeStatue, §72)
 //        [--time-portal]   (kCloudedTimePortal: world-file time portals replayed at page-in, docs/370 §77)
+//        [--behaviour <csv>]   (GC-6, docs/376 §11.5: tools/clouded-asm-behaviour.ts csv; adds beh_buckets + beh_unscanned per lot, uncovered classes only)
 //   node tools/clouded-world-scan.ts --self-check        synthetic fixtures, no game data
 //
 // Formats [verified on file 2026-12-05, Sunset Valley + 13 other worlds; Atlas docs/063 for the object list]:
@@ -41,6 +42,7 @@ import { basename, join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { readIndex, refpack, type Entry } from './extract-assemblies.ts';
 import { fnv64 } from './dbpf.ts';
+import { parseCsv as parseBehaviour, type Beh } from './clouded-asm-behaviour.ts';
 
 const ROOT = resolve(import.meta.dirname, '..');
 const T_OBJLIST = 0x4d1a5589, T_REFS = 0x05ed1226, G_REFS = 0xf0b54d, T_LOT = 0xd063545b, T_OBJS = 0x06b981ed;
@@ -369,7 +371,7 @@ export function hooksOf(h: Hierarchy, cls: string): string[] {
 }
 
 // ---- world --------------------------------------------------------------------------------------------------------
-export type LotRow = { world: string; lot: string; kind: string; venue: string; objects: number; born: 'yes' | 'no' | 'venue?'; reason: string; bornVenues: 'yes' | 'no'; reasonVenues: string; uncovered: Map<string, number>; classes?: string[];
+export type LotRow = { behaviour?: string; behUnscanned?: number; world: string; lot: string; kind: string; venue: string; objects: number; born: 'yes' | 'no' | 'venue?'; reason: string; bornVenues: 'yes' | 'no'; reasonVenues: string; uncovered: Map<string, number>; classes?: string[];
   bornHooks?: 'yes' | 'no' | 'venue?'; reasonHooks?: string; disagree?: string[]; hookPins?: string[]; classPins?: string[]; occupied?: string; hull?: boolean; hbLot?: boolean;
   bornKeep?: 'yes' | 'no' | 'venue?'; reasonKeep?: string; kept?: number; bornProxy?: 'yes' | 'no' | 'venue?'; reasonProxy?: string };
 // kCloudedKeepObjects (docs/370 §56): these pins load alone on a born lot (native per-object keep) instead of pinning it
@@ -681,6 +683,10 @@ export function selfCheck() {
     const floor: Record<string, number> = { 'Sunset Valley.world': 0.95, 'Bridgeport.world': 0.99, 'IslaParadiso.world': 0.97 };
     for (const [w, f] of Object.entries(floor)) { const s = st.get(w)!; assert.ok(s && s.ok / s.n >= f, `${w}: offline verdict agrees with the game on ${s?.ok}/${s?.n}, floor ${f}`); }
   }
+  // GC-6 behaviour columns
+  const bm = parseBehaviour(['h', 'Oven,S,TIMED,1,0,0,0,0,0,0', 'Dragon,S,LISTENER,0,0,1,0,0,0,1', 'Rug,S,INERT,0,0,0,0,0,0,0'].join('\n'));
+  assert.deepEqual(behaviourColumns(new Map([['A.Oven', 2], ['Dragon', 1], ['B.Rug', 1], ['Mystery', 4]]), bm), { buckets: 'INERTx1;LISTENERx1;TIMEDx1', unscanned: 1 });
+  assert.deepEqual(behaviourColumns(new Map(), bm), { buckets: '', unscanned: 0 });
   console.log('clouded-world-scan self-check ok');
 }
 
@@ -714,10 +720,17 @@ export function calibrate(rows: LotRow[], logs: string[], outFile?: string) {
   if (outFile) writeFileSync(outFile, lines.join('\n') + '\n');
 }
 
+// GC-6: per lot, the predicted generic-object bucket of each uncovered class (store / Mods assembly scan), 'Class=BUCKET' by count of classes; classes the scan did not see are counted
+export function behaviourColumns(uncovered: Map<string, number>, beh: Map<string, Beh>): { buckets: string; unscanned: number } {
+  const per = new Map<string, number>(); let unscanned = 0;
+  for (const c of uncovered.keys()) { const b = beh.get(c.split('.').pop()!); if (!b) unscanned++; else per.set(b.bucket, (per.get(b.bucket) ?? 0) + 1); }
+  return { buckets: [...per].sort().map(([k, n]) => `${k}x${n}`).join(';'), unscanned };
+}
+
 // ---- main ---------------------------------------------------------------------------------------------------------
 if (import.meta.main) {
   const { values: a } = parseArgs({ options: { 'self-check': { type: 'boolean' }, game: { type: 'string' }, decomp: { type: 'string' }, seen: { type: 'string' },
-    out: { type: 'string' }, houseboats: { type: 'boolean' }, worlds: { type: 'string' }, atlas: { type: 'string' }, logs: { type: 'string' }, 'cal-out': { type: 'string' }, 'hooks-out': { type: 'string' }, 'disagree-out': { type: 'string' }, ownables: { type: 'boolean' }, 'world-types': { type: 'boolean' }, lever3b: { type: 'boolean' }, desim: { type: 'boolean' }, apartments: { type: 'boolean' }, 'reader-proxy': { type: 'boolean' }, tombs: { type: 'boolean' }, festivals: { type: 'boolean' }, 'calib-rules': { type: 'boolean' }, 'future-replays': { type: 'boolean' }, spawners: { type: 'boolean' }, 'small-replays': { type: 'boolean' }, 'time-portal': { type: 'boolean' }, 'household-plan': { type: 'boolean' }, urns: { type: 'boolean' }, 'time-statue': { type: 'boolean' }, 'script-halves': { type: 'boolean' } } });
+    out: { type: 'string' }, houseboats: { type: 'boolean' }, worlds: { type: 'string' }, atlas: { type: 'string' }, logs: { type: 'string' }, 'cal-out': { type: 'string' }, 'hooks-out': { type: 'string' }, 'disagree-out': { type: 'string' }, ownables: { type: 'boolean' }, 'world-types': { type: 'boolean' }, lever3b: { type: 'boolean' }, desim: { type: 'boolean' }, apartments: { type: 'boolean' }, 'reader-proxy': { type: 'boolean' }, tombs: { type: 'boolean' }, festivals: { type: 'boolean' }, 'calib-rules': { type: 'boolean' }, 'future-replays': { type: 'boolean' }, spawners: { type: 'boolean' }, 'small-replays': { type: 'boolean' }, 'time-portal': { type: 'boolean' }, 'household-plan': { type: 'boolean' }, urns: { type: 'boolean' }, 'time-statue': { type: 'boolean' }, 'script-halves': { type: 'boolean' }, behaviour: { type: 'string' } } });
   if (a['self-check']) { selfCheck(); process.exit(0); }
   CALIB.on = !!a['calib-rules']; HB.on = !!a.houseboats; OWN.on = !!a.ownables; SP.tombs = !!a.tombs; SP.festivals = !!a.festivals; FR.on = !!a['future-replays']; SPW.on = !!a.spawners; SR.on = !!a['small-replays']; TP.on = !!a['time-portal']; HHP.on = !!a['household-plan']; UR.on = !!a.urns; TS.on = !!a['time-statue']; RP.on = !!a['reader-proxy']; DS.desim = !!a.desim; DS.apt = !!a.apartments;
   if (DS.apt && !DS.desim) throw new Error('--apartments needs --desim');
@@ -737,10 +750,12 @@ if (import.meta.main) {
   const ht = hookTables(readFileSync(join(ROOT, 'mods/ts3fixes/src/CloudedCore.cs'), 'utf8'));
   const halves = new Map<string, Map<string, number>>();
   for (const f of files) { const sf = await scriptFacts(readFileSync(f), atlas, a['script-halves'] ? h : undefined); if (sf) halves.set(basename(f), sf.standalone); rows.push(...scanWorld(f, product, h, seen, sf, tn, ht, !!a['world-types'] || !!a.lever3b, !!a.lever3b, !!a.desim)); }
+  const beh = a.behaviour ? parseBehaviour(readFileSync(a.behaviour, 'utf8')) : null;
+  if (beh) for (const r of rows) { const c = behaviourColumns(r.uncovered, beh); r.behaviour = c.buckets; r.behUnscanned = c.unscanned; }
   if (a.logs) calibrate(rows, a.logs.split(','), a['cal-out']);
   const esc = (s: string) => /[",]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
-  const csv = ['world,lot,kind,venue,objects,would_born,reason,would_born_hooks,reason_hooks,uncovered_classes,would_born_venues,reason_venues,hook_pins,class_pins,occupied,would_born_keep,reason_keep,kept_objects,would_born_proxy,reason_proxy'].concat(rows.map(r => [r.world, r.lot, r.kind, r.venue, r.objects, r.born, r.reason, r.bornHooks ?? '', r.reasonHooks ?? '',
-    [...r.uncovered].sort((x, y) => y[1] - x[1]).map(([c, n]) => `${c.split('.').pop()}x${n}`).join(';'), r.bornVenues, r.reasonVenues, (r.hookPins ?? []).join(';'), (r.classPins ?? []).join(';'), r.occupied ?? '', r.bornKeep ?? '', r.reasonKeep ?? '', r.kept ?? 0, r.bornProxy ?? '', r.reasonProxy ?? ''].map(v => esc(String(v))).join(','))).join('\n') + '\n';
+  const csv = ['world,lot,kind,venue,objects,would_born,reason,would_born_hooks,reason_hooks,uncovered_classes,would_born_venues,reason_venues,hook_pins,class_pins,occupied,would_born_keep,reason_keep,kept_objects,would_born_proxy,reason_proxy' + (beh ? ',beh_buckets,beh_unscanned' : '')].concat(rows.map(r => [r.world, r.lot, r.kind, r.venue, r.objects, r.born, r.reason, r.bornHooks ?? '', r.reasonHooks ?? '',
+    [...r.uncovered].sort((x, y) => y[1] - x[1]).map(([c, n]) => `${c.split('.').pop()}x${n}`).join(';'), r.bornVenues, r.reasonVenues, (r.hookPins ?? []).join(';'), (r.classPins ?? []).join(';'), r.occupied ?? '', r.bornKeep ?? '', r.reasonKeep ?? '', r.kept ?? 0, r.bornProxy ?? '', r.reasonProxy ?? '', ...(beh ? [r.behaviour ?? '', r.behUnscanned ?? 0] : [])].map(v => esc(String(v))).join(','))).join('\n') + '\n';
   if (a.out) writeFileSync(a.out, csv);
   if (a['script-halves']) for (const [w, m] of halves) for (const l of scriptHalves(rows.filter(r => r.world === w), m)) console.log(`HALVES ${w} | ${l}`);
   // summary per world + ranked uncovered classes (lots, objects, flags)

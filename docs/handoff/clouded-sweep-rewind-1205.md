@@ -13,4 +13,4 @@ Branch `feature/clouded-sweep-rewind-1205` = `feature/clouded-sweep-1205` (146e0
 - **Repros** `clouded-sweep-*`: the sweep step carries `reload` (the born-game steps) for the in-session fresh load.
 - **First run, what to read**: summary `rewound R rewind-fails F tainted-possible T rewind on|off (<why>)`; per-lot flags in the
   verdict table; `rewind off (...)` means the Bin / asi was not ready (sweep ran as before). I-677-1 / I-677-2 are checked there.
-- **Not built**: per-lot stuck-Sim check (the sweep moves no Sim); a resume job costs a full fresh start + born load.
+- **Built 12-07 (L4)**: per-lot stuck-Sim check (`simCheck`, clouded-sweep.ts). **Not built**: a resume job costs a full fresh start + born load.
