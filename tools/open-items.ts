@@ -1,8 +1,10 @@
 // Open-items collector: what is parked, not built, not run or not merged, across PLAN.md, docs/handoff/*.md and an optional memory dir.
-//   node tools/open-items.ts [--topic <regex>] [--memory <dir>] [--status <regex>] [--self-test]
+//   node tools/open-items.ts [--topic <regex>] [--memory <dir>] [--status <regex>] [--branch-state [--base master]] [--self-test]
+// --branch-state: adds per item the branches named in its text (gaps|feature|bugfix|docs|import|... /name) with: tip short hash, MERGED (is-ancestor of base) or UNMERGED+ahead count, or MISSING.
 // One line per item: `file:line  status  summary(<=160 chars)`, then counts per status. An item is a bullet / numbered / table line that carries a
 // status keyword, or any bullet / numbered line under a heading containing "Next" (status NEXT). --topic filters on the whole line, case-insensitive
 // (e.g. "cloud|page-in|spawn"). Read-only; the memory dir is never hard-coded (pass --memory).
+import { execFileSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join, relative, resolve } from 'node:path';
 
@@ -48,6 +50,19 @@ export function collect(root: string, memoryDir?: string): Item[] {
   return files.flatMap(([p, name]) => scan(readFileSync(p, 'utf8'), name));
 }
 
+export const BRANCH_RE = /\b(?:feature|bugfix|hotfix|release|docs|gaps|import|integration|test)\/[A-Za-z0-9._-]*[A-Za-z0-9_]/g;
+export const branchesOf = (s: string) => [...new Set(s.match(BRANCH_RE) ?? [])];
+type Git = (a: string[]) => string | null;
+const realGit: Git = a => { try { return execFileSync('git', a, { cwd: ROOT, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], timeout: 30000 }).trim(); } catch { return null; } };
+// one branch: local or origin/dev remote ref; MERGED when its tip is an ancestor of base
+export function branchState(b: string, base: string, git: Git = realGit): string {
+  const ref = [b, 'refs/remotes/dev/' + b, 'refs/remotes/origin/' + b].find(r => git(['rev-parse', '--verify', '-q', r + '^{commit}']) !== null);
+  if (!ref) return b + ' MISSING';
+  const tip = git(['rev-parse', '--short=9', ref + '^{commit}']);
+  if (git(['merge-base', '--is-ancestor', ref, base]) !== null) return b + '@' + tip + ' MERGED';
+  return b + '@' + tip + ' UNMERGED+' + (git(['rev-list', '--count', base + '..' + ref]) ?? '?');
+}
+
 export const format = (items: Item[]) => {
   const counts = new Map<string, number>(); for (const i of items) counts.set(i.status, (counts.get(i.status) ?? 0) + 1);
   return [...items.map(i => `${i.file}:${i.line}  ${i.status}  ${i.summary}`),
@@ -61,7 +76,8 @@ function main(argv: string[]) {
   let items = collect(ROOT, mem ? resolve(mem) : undefined);
   if (topic) { const re = new RegExp(topic, 'i'); items = items.filter(i => re.test(i.summary) || re.test(i.file)); }
   if (status) { const re = new RegExp(status, 'i'); items = items.filter(i => re.test(i.status)); }
-  for (const l of format(items)) console.log(l);
+  const base = arg('--base') ?? 'master';
+  for (const l of format(items)) console.log(argv.includes('--branch-state') && !l.startsWith('total ') ? l + branchesOf(l).map(b => '\n    -> ' + branchState(b, base)).join('') : l);
 }
 
 async function selfTest() {
@@ -90,6 +106,12 @@ text line that is no bullet, parked
   assert.deepEqual(scan('description: "READ FIRST: ready queues, 12 unmerged branches"', 'm')[0].status, 'NOT-MERGED');
   assert.equal(format([{ file: 'a', line: 1, status: 'OPEN', summary: 's' }, { file: 'b', line: 2, status: 'OPEN', summary: 't' }]).at(-1), 'total 2: OPEN 2');
   assert.equal(format([]).at(-1), 'total 0: -');
+  assert.deepEqual(branchesOf('x (branch gaps/born-urn-1205 , on bugfix/a.b-1) and gaps/born-urn-1205.'), ['gaps/born-urn-1205', 'bugfix/a.b-1']);
+  const fake = (m: Record<string, string | null>): Git => a => (a.join(' ') in m ? m[a.join(' ')] : null);
+  assert.equal(branchState('gaps/x', 'master', fake({})), 'gaps/x MISSING');
+  const g = fake({ 'rev-parse --verify -q gaps/x^{commit}': 'h', 'rev-parse --short=9 gaps/x^{commit}': 'abc', 'rev-list --count master..gaps/x': '3' });
+  assert.equal(branchState('gaps/x', 'master', g), 'gaps/x@abc UNMERGED+3');
+  assert.equal(branchState('gaps/x', 'master', fake({ 'rev-parse --verify -q gaps/x^{commit}': 'h', 'rev-parse --short=9 gaps/x^{commit}': 'abc', 'merge-base --is-ancestor gaps/x master': '' })), 'gaps/x@abc MERGED');
   assert.ok(relative(ROOT, join(ROOT, 'PLAN.md')) === 'PLAN.md');
   console.log('open-items self-test ok');
 }
