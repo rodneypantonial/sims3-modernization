@@ -1188,14 +1188,15 @@ namespace Ts3Fixes
             public bool SamePlace(FpRec o) { return ParKI == o.ParKI && Slot == o.Slot && InvK == o.InvK && InvKI == o.InvKI && LotCur == o.LotCur; }
             public string Text(ulong lot)
             {
-                string s = (Id == 0 ? "?" : "0x" + Id.ToString("X16")) + " " + ObjShort(Class) + " key=" + KeyText().Replace(' ', '_');
+                string s = "id=" + (Id == 0 ? "?" : "0x" + Id.ToString("X16")) + " class=" + ObjShort(Class) + " key=" + KeyText().Replace(' ', '_');
                 if (!string.IsNullOrEmpty(Name)) s += " name=" + Safe(Name);
                 s += " src=" + ((Src & 3) == 3 ? "native+script" : (Src & 1) != 0 ? "native" : "script");
                 if (Spawn != 0) s += " spawn=" + (Spawn == 1 ? "spawner" : Spawn == 2 ? "spawned" : "oneshot");
                 if (InvK != 0) s += " inv=" + (InvK == 1 ? "sim:" : "obj:") + Safe(InvT ?? "?") + ":0x" + InvId.ToString("X16");
                 if (OwnK == 1) s += " parent=" + Safe(OwnT ?? "?") + ":0x" + OwnId.ToString("X16") + " slot=0x" + Slot.ToString("X8");
-                s += " lot=" + (LotCur == 0 ? "none" : LotCur == lot ? "this" : "0x" + LotCur.ToString("X16")) + " L" + Lv + " pos=" + PosText();
-                if ((Fl & 1) != 0) s += " destroyed"; if ((Fl & 2) != 0) s += " no-target"; if ((Fl & 4) != 0) s += " simheld";
+                s += " lot=" + (LotCur == 0 ? "none" : LotCur == lot ? "this" : "0x" + LotCur.ToString("X16")) + " level=" + Lv + " pos=" + PosText();
+                string fl = ((Fl & 1) != 0 ? ",destroyed" : "") + ((Fl & 2) != 0 ? ",no-target" : "") + ((Fl & 4) != 0 ? ",simheld" : "");
+                if (fl.Length > 0) s += " flags=" + fl.Substring(1);
                 return s;
             }
             static string Safe(string t) { return t.Replace(' ', '_').Replace(';', ',').Replace('[', '(').Replace(']', ')'); }
@@ -1219,8 +1220,8 @@ namespace Ts3Fixes
                     for (int j = 0; j < b.Count; j++)
                         if (!ub[j] && a[i].SameKey(b[j]) && a[i].SamePlace(b[j]) && (pass == 1 || a[i].SamePos(b[j]))) { ua[i] = ub[j] = true; c.Pair(a[i], b[j]); break; }
                 }
-            for (int i = 0; i < a.Count; i++) if (!ua[i]) c.Add(a[i].Src == 1 ? 3 : 0, (a[i].Src == 1 ? "- " : "") + a[i].Text(lot));
-            for (int j = 0; j < b.Count; j++) if (!ub[j]) c.Add(b[j].Src == 1 ? 3 : 1, (b[j].Src == 1 ? "+ " : "") + b[j].Text(lot));
+            for (int i = 0; i < a.Count; i++) if (!ua[i]) c.Add(a[i].Src == 1 ? 3 : 0, a[i].Text(lot) + (a[i].Src == 1 ? " side=-" : ""));
+            for (int j = 0; j < b.Count; j++) if (!ub[j]) c.Add(b[j].Src == 1 ? 3 : 1, b[j].Text(lot) + (b[j].Src == 1 ? " side=+" : ""));
             return c.Line(via);
         }
         // buckets of IdentityDiff: 0 missing, 1 extra, 2 moved, 3 nativeonly
@@ -1232,10 +1233,10 @@ namespace Ts3Fixes
             public void Add(int k, string t) { n[k]++; if (shown < cap) { bk[k].Add(t); shown++; } }
             public void Pair(FpRec x, FpRec y)
             {
-                if ((x.Src == 1) != (y.Src == 1)) { Add(3, SrcName(x.Src) + ">" + SrcName(y.Src) + " " + y.Text(lot)); return; }
+                if ((x.Src == 1) != (y.Src == 1)) { Add(3, y.Text(lot) + " side=" + SrcName(x.Src) + ">" + SrcName(y.Src)); return; }
                 if (x.SamePlace(y) && x.SamePos(y) && x.Lv == y.Lv) return;
-                Add(2, y.Text(lot) + " was=" + (x.OwnK == 1 ? "parent:" + (x.OwnT ?? "?") + "/0x" + x.Slot.ToString("X8") + "," : "") + (x.InvK != 0 ? "inv:" + (x.InvT ?? "?") + "," : "")
-                    + "lot:" + (x.LotCur == lot ? "this" : x.LotCur == 0 ? "none" : "0x" + x.LotCur.ToString("X16")) + ",L" + x.Lv + "," + x.PosText());
+                Add(2, y.Text(lot) + " was=" + (x.OwnK == 1 ? "parent:" + (x.OwnT ?? "?") + ",slot:0x" + x.Slot.ToString("X8") + "," : "") + (x.InvK != 0 ? "inv:" + (x.InvT ?? "?") + "," : "")
+                    + "lot:" + (x.LotCur == lot ? "this" : x.LotCur == 0 ? "none" : "0x" + x.LotCur.ToString("X16")) + ",level:" + x.Lv + ",pos:" + x.PosText());
             }
             public string Line(string via)
             {
