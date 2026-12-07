@@ -8564,6 +8564,14 @@ Update 2026-11-29 (Rodney): ErrorTrapSpread is slow by design (a small per-tick 
 | I-370-114-2 | 370 §114.2 | One EA `Destroy` on a big lot costs ~2.7 ms on average, so a 10 ms slice holds 3-4 objects and no single object exceeds ~6 ms | stage times: drop ~1.95 s for 726 objects; per-object cost not measured | `recloud-sliced-campus-ol-1207` `sliced` + `over-budget` lines | `max-tick-ms` under 16, no over-budget line |
 | I-370-114-3 | 370 §114.2 | A lot whose row `OutWrite` has written is avoided by household routing like any clouded lot, before the drop ends | the household route-around is keyed on the native clouded row (not re-read for the mid-drop window) | read the route-option path in clouded.cpp for the row test; a household route during a slice in the rerun | no household route onto the lot while `recloud: slicing` is open |
 
+## 702. Preload ring P4 (docs/384 §4.1, feature/preload-ring-1207)
+
+| Id | Source | Claim | Evidence | Test | Pass | Fail | Status |
+|---|---|---|---|---|---|---|---|
+| V-702-1 | 384 §4.1 | The born live scan already pages in at once every clouded lot within `kCldFarM` (250 m) of a household Sim or the camera target | `CloudedCore.Decide` rule order (`kHouseholdNear`, `kCameraNear`), `CldNear` = `CldDist < kCldFarM`, `CbScan` -> `sCbMust` | - | - | - | verified (source) |
+| I-702-1 | 384 §4.1 | A walking household Sim needs more than the fallback page-in time to cross the 60 m band between the ring and the must-load radius | 60 m at ~2 m/s ≈ 30 s sim time vs ~0.6-1 s page-in (`kMsPerObject` 0.85 x 726) plus the slack wait | `clouded-preload-ring-1207` | done line `hh-m >= 250`, `sel-routing=1` | done after the Sim crossed 250 m, or a must-load page-in of the armed lot | open |
+| I-702-2 | 384 §4.1 | A Sim's route end read from the last segment is its planned destination | `HpScanBegin` reads segments the same way | same queue (route end anchors log `why=dest`) | - | - | open |
+
 ## 696. Who drops the Bridgeport trees: script bind at load (2026-12-07, docs/370 §119; diag built, not run)
 
 | Id | Source | Claim | Evidence | Test | Pass | Fail | Status |

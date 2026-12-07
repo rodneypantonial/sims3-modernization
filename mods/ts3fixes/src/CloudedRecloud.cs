@@ -1007,6 +1007,7 @@ namespace Ts3Fixes
             Lot lot = LotManager.GetLot(id);
             if (lot == null) return "recloud: REFUSED lot 0x" + id.ToString("X16") + " not found";
             if (CbIndex(id) >= 0) return "recloud: REFUSED lot 0x" + id.ToString("X16") + " is clouded already";
+            if (PlHeld(id)) return "recloud: REFUSED lot 0x" + id.ToString("X16") + " is held by the preload ring (docs/384 sec. 4)";
             RcStage("census lot=0x" + id.ToString("X16"));
             List<ulong> vector = new List<ulong>();
             List<string> before = RcCensus(id, vector);

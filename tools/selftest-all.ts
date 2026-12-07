@@ -152,6 +152,7 @@ const LOCAL_ONLY: Record<string, { why: string; needs?: string }> = {
   'tools/selftest/rhhousehold/run.ts': CSC,
   'tools/selftest/unloaddesim/run.ts': CSC,
   'tools/selftest/cloudedhousehold/run.ts': CSC,
+  'tools/selftest/cloudedpreload/run.ts': CSC,
   'tools/selftest/cloudedhouseboats/run.ts': CSC,
   'tools/selftest/cloudedidentity/run.ts': CSC,
   'tools/selftest/recloud/run.ts': CSC,

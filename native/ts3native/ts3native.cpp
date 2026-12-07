@@ -18,7 +18,8 @@
 #ifdef TS3N_RFTEST
 #define TS3NATIVE_VERSION "0.36.189-rftest1"  // docs/89 §18: repro ops 30-34, never a release
 #else
-#define TS3NATIVE_VERSION "0.36.313-c1207m"  // clouded-1207m merge set: recloud-sliced + bp-tree-drop-who (TreeDropDiag v3) + pagein-cost (PageInCost) + reap/cleanup/d4-sv-s9; CL_IC_VERSION 4 (TreeMerge + PageInCost)
+#define TS3NATIVE_VERSION "0.36.313-pr1207"  // preload-ring-1207: [Clouded] Level / PreloadCap -> UserDiag op 7 lo 0x20100 (docs/384 §4 P4)
+// was "0.36.313-c1207m"  // clouded-1207m merge set: recloud-sliced + bp-tree-drop-who (TreeDropDiag v3) + pagein-cost (PageInCost) + reap/cleanup/d4-sv-s9; CL_IC_VERSION 4 (TreeMerge + PageInCost)
 // was "0.36.313-treedrop1207e"  // bp-tree-drop-who-1207: TreeDropDiag v3, save-time tree merge records + icall TreeMerge, drain bind skip (docs/370 §120)
 // was "0.36.313-treedrop1207d"  // bp-tree-drop-who-1207: TreeDropDiag v2, bind result + DestroyById of watched ids (docs/370 §119)
 // was "0.36.313-treedrop1207c"  // bp-tree-native-ids-1207: treedrop1207b merged on ol-rerun1-1207 (docs/370 §110)
