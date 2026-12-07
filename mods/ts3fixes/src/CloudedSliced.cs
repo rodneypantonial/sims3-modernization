@@ -5,6 +5,7 @@ using Sims3.Gameplay.Abstracts;
 using Sims3.Gameplay.Actors;
 using Sims3.Gameplay.Core;
 using Sims3.Gameplay.Interactions;
+using Sims3.Gameplay.Autonomy;
 using Sims3.SimIFace;
 
 namespace Ts3Fixes
@@ -39,6 +40,7 @@ namespace Ts3Fixes
         static readonly Dictionary<ulong, int> sSpiWaiters = new Dictionary<ulong, int>();   // lot -> wait state (1 edge, 2 ceiling)
         static ulong sSpiFlight; static SpiWant sSpiFlightWant; static SpiFrozen sSpiFlightRec; static Dictionary<ulong, bool> sSpiPre;
         static bool sSpiFallbackLogged;
+        static ulong sSpiLast;   // harness hhvisit
 
         static bool SpiP2() { int v = CloudedIc.Version(); if (v >= 5) return true; if (!sSpiFallbackLogged) { sSpiFallbackLogged = true; PatchCounters()[6028]++; DiagLine(CloudedSlicedCore.FallbackLine(v)); } return false; }
         static bool SpiPipeline(ulong id) { return sSpiLoading.ContainsKey(id) || sSpiFlight == id || sSpiQueue.Exists(w => w.Id == id); }
@@ -375,6 +377,33 @@ namespace Ts3Fixes
                 SpiWantLot(id, CloudedSlicedCore.kPrioHousehold, CbNowUs(), 0, false, "harness");
                 return "sliced-pagein: want lot=0x" + id.ToString("X16");
             }
+            // hhvisit / hhvisit2: the selected Sim gets EA's VisitCommunityLot to the biggest (second biggest) clouded community lot:
+            // the queue insert queues it with its ETA (P3), the run waits for it. "last" = that lot's state (4 = activated).
+            if (op == "hhvisit" || op == "hhvisit2")
+            {
+                Sim who = PlumbBob.SelectedActor;
+                if (who == null) return "sliced-pagein: hhvisit no selected sim";
+                Lot best = null, second = null; uint bn = 0, sn = 0;
+                for (int i = 0; i < CloudedIc.Count(); i++)
+                {
+                    ulong id = CloudedIc.Id(i); Lot l = LotManager.GetLot(id);
+                    if (l == null || !l.IsCommunityLot || l == who.LotCurrent || SpiPipeline(id)) continue;
+                    uint n = CloudedIc.Expect(Lo(id), Hi(id), 0);
+                    if (n > bn) { second = best; sn = bn; best = l; bn = n; } else if (n > sn) { second = l; sn = n; }
+                }
+                Lot lot = op == "hhvisit" ? best : second;
+                if (lot == null) return "sliced-pagein: hhvisit no clouded venue";
+                sSpiLast = lot.LotId;
+                InteractionInstance ii = VisitCommunityLot.Singleton.CreateInstance(lot, who, new InteractionPriority(InteractionPriorityLevel.UserDirected), false, true);
+                bool queued = who.InteractionQueue.Add(ii);
+                string hv = "sliced-pagein: hhvisit lot=0x" + lot.LotId.ToString("X16") + " objects=" + (op == "hhvisit" ? bn : sn) + " dist=" + CldDist(who.Position, lot).ToString("F0") + " queued=" + queued + " state=" + SpiState(lot.LotId);
+                DiagLine(hv);
+                return hv;
+            }
+            if (op == "last") return "sliced-pagein: last lot=0x" + sSpiLast.ToString("X16") + " state=" + SpiState(sSpiLast);
+            // freeze / thaw: page-in checks stop (the lot stays Loading) so the edge wait reaches its 5 s cap; thaw lets them run
+            if (op == "freeze") { sCbFreezeChecks = true; return "sliced-pagein: checks frozen"; }
+            if (op == "thaw") { sCbFreezeChecks = false; return "sliced-pagein: checks thawed"; }
             int[] c = PatchCounters();
             string r = "sliced-pagein: status p2=" + (CloudedIc.Version() >= 5 ? 1 : 0) + " queue=" + sSpiQueue.Count + " flight=" + (sSpiFlight != 0 ? 1 : 0) + " loading=" + sSpiLoading.Count
                 + " activated=" + c[6023] + " npc-refused=" + c[6024] + " hh-wait=" + c[6025] + " hh-ceiling=" + c[6026] + " preload=" + c[6027];

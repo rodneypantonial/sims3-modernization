@@ -1,0 +1,45 @@
+using System;
+using Ts3Fixes;
+
+// Self-check of the sliced page-in's pure half (mods/ts3fixes/src/CloudedSlicedCore.cs, docs/384 P1/P3).
+static class CloudedSlicedTest
+{
+    static int sFail;
+    static void Check(bool ok, string what) { if (!ok) { sFail++; Console.WriteLine("FAIL " + what); } }
+
+    static int Main()
+    {
+        // §3 budget: clamp(W x 1.5 / F, 2, 10); F = (deadline - 1 s) / frame
+        Check(CloudedSlicedCore.BudgetMs(600, 61000, 16, false, 0, 0, 0) == 2, "far deadline: floor 2 ms");
+        double b = CloudedSlicedCore.BudgetMs(600, 3000, 20, false, 0, 0, 0);   // F = 100, 900/100 = 9
+        Check(Math.Abs(b - 9) < 1e-9, "mid deadline: W*1.5/F (" + b + ")");
+        Check(CloudedSlicedCore.BudgetMs(600, 1500, 20, false, 0, 0, 0) == 10, "near deadline: cap 10 ms");
+        Check(CloudedSlicedCore.BudgetMs(600, 500, 20, false, 0, 0, 0) == 10, "past the margin: 10 ms");
+        Check(CloudedSlicedCore.BudgetMs(600, 3000, 0, false, 0, 0, 0) > 0, "frame 0 does not divide by zero");
+        Check(CloudedSlicedCore.BudgetMs(600, 3000, 20, true, 4, 0, 0) == 4 && CloudedSlicedCore.BudgetMs(600, 3000, 20, true, 30, 0, 0) == 10 && CloudedSlicedCore.BudgetMs(600, 3000, 20, true, -3, 0, 0) == 0, "preload: min(10, slack), never negative");
+        Check(CloudedSlicedCore.BudgetMs(600, 3000, 20, true, 4, 1, 0) == 35 && CloudedSlicedCore.BudgetMs(600, 3000, 20, false, 0, 2, 2) == 50, "household wait 35, past the cap 50, over the forced knob");
+        Check(CloudedSlicedCore.BudgetMs(600, 3000, 20, false, 0, 0, 2) == 2, "forced knob replaces the formula");
+        // ETA
+        Check(Math.Abs(CloudedSlicedCore.EtaMs(14, 1) - 10000) < 1e-6, "14 m at normal speed = 10 s");
+        Check(CloudedSlicedCore.EtaMs(14, 3) < CloudedSlicedCore.EtaMs(14, 1) && CloudedSlicedCore.EtaMs(0, 1) == 0, "faster speed, shorter ETA; 0 m = 0");
+        // EDF
+        Check(CloudedSlicedCore.Pick(new[] { 2, 0, 1 }, new long[] { 1, 9, 2 }, new float[] { 0, 0, 0 }) == 1, "household class first");
+        Check(CloudedSlicedCore.Pick(new[] { 0, 0 }, new long[] { 9, 3 }, new float[] { 0, 5 }) == 1, "earliest deadline within the class");
+        Check(CloudedSlicedCore.Pick(new[] { 2, 2 }, new long[] { long.MaxValue, long.MaxValue }, new float[] { 50, 10 }) == 1, "then nearest");
+        Check(CloudedSlicedCore.Pick(new int[0], new long[0], new float[0]) == -1, "empty");
+        // edge wait (Rodney 12-07: at most 5 s, then keep loading, never stranded)
+        Check(CloudedSlicedCore.WaitState(0) == 1 && CloudedSlicedCore.WaitState(4999) == 1, "waiting under 5 s");
+        Check(CloudedSlicedCore.WaitState(5000) == 2 && CloudedSlicedCore.WaitState(29999) == 2, "past the cap");
+        Check(CloudedSlicedCore.WaitState(30000) == 3, "hard cap flushes");
+        Check(CloudedSlicedCore.RouteWaitMore(3000, 1000, 0) && !CloudedSlicedCore.RouteWaitMore(500, 1000, 0) && !CloudedSlicedCore.RouteWaitMore(3000, 1000, 5000), "route wait: only while work > trip, at most 5 s");
+        Check(CloudedSlicedCore.LeftRealMs(350, 35, 25) > 350 && CloudedSlicedCore.LeftRealMs(0, 35, 25) == 0, "real time left includes the live frame");
+        // lines (queue regexes in run.ts)
+        Console.WriteLine("LINE " + CloudedSlicedCore.ActivatedLine(0x7D6F001A00D62480UL, 1, 612.4, 694, 694, 1840, "single"));
+        Console.WriteLine("LINE " + CloudedSlicedCore.ActivatedLine(0x7D6F001A00D62480UL, 1, 612.4, 694, 694, 5020, "ceiling"));
+        Console.WriteLine("LINE " + CloudedSlicedCore.WaitLine(0x7D6F001A00D62480UL, 5003, "run"));
+        Console.WriteLine("LINE " + CloudedSlicedCore.CeilingLine(0x7D6F001A00D62480UL, 0));
+        Console.WriteLine("LINE " + CloudedSlicedCore.FallbackLine(4));
+        Console.WriteLine(sFail == 0 ? "cloudedsliced core ok" : "cloudedsliced core FAIL " + sFail);
+        return sFail == 0 ? 0 : 1;
+    }
+}

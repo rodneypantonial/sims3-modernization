@@ -344,3 +344,52 @@ All `public static` on `Ts3Fixes.Fixes`, sim thread only, no-ops unless `kCloude
 
 Order: earliest deadline first within the priority class (`CloudedSlicedCore.Pick`): class, then deadline, then distance. Ring
 budgets come from `CloudedSlicedCore.BudgetMs(..., preload: true, slack, ...)`.
+
+## 13. P1 + P3 built (2026-12-07, `feature/sliced-pagein-1207` on merge/clouded-1207, not run)
+
+**Switches** (ts3fixes tunings, all default off, need the `cloudedborn` switch and clouding live):
+- `kCloudedSlicedPageIn` (P1): live page-ins (must-load, fill, P3 and P4 requests) go through one queue, earliest deadline first,
+  one lot per frame, nothing while paused. Native part through `CloudedIc.PageInSlice` (§12.1; single call without P2). After it
+  the lot is Loading until its check's `CbFinish`: its new objects hidden (`Model | Footprint`, native flags only), `HpClouded`
+  yes, NPC queue inserts and runs on it refused (counter 6024, `sliced-pagein: npc-refused lot= via=`). `CbFinish` activates
+  first (`sliced-pagein: activated lot= ticks= max-tick-ms= hidden= restored= total-ms= path=`, counter 6023). Save / travel,
+  leaving live mode (CAS, Buy / Build, Edit Town), a sync reader (`CbFirst`: move-in, real estate) and switching off activate at
+  once. `CbRunChecks` stops after 10 ms a frame (not during a save drain). `RcOut` refuses a lot in the pipeline.
+- `kCloudedPageInEta` (P3, needs P1): the venue queue insert of a household / selected / unknown-scope Sim queues the clouded
+  lot with deadline = now + ETA (distance / walk speed / game speed, I-706-3) instead of today's sync page-in; a household
+  route (`BuRouteHook`, successful plan) ending on a clouded / Loading lot does the same. Edge wait (option B, Rodney 12-07):
+  - at the interaction run, or a route that ends under 1 s away: the household Sim waits until the lot is activated;
+  - a longer route waits only while the work left (at 35 ms a frame) is longer than the trip;
+  - the game keeps running; only unpaused time counts; 35 ms budget while a Sim waits;
+  - at 5 s: `hh-ceiling` (counter 6026), 50 ms budget, the Sim keeps waiting only for the native part, then the lot activates
+    (`path=ceiling`) and the Sim goes on; at 30 s the rest runs at once (`path=hard-cap`). Never refused, moved or cancelled.
+  - `sliced-pagein: hh-wait lot= ms= why=` (counter 6025).
+  - Difference from §5 B: the wait happens where the Sim stands when its run or last leg starts (no first leg to the boundary),
+    so the path stays vanilla's and only the arrival time differs (at most 5 s, the granted exception). Decision for Rodney.
+- `kCloudedSliceBudgetMs` (test knob, 0): fixed slice budget for deadline and preload slices.
+- Counters 6023-6028 (registry fixes-6023): activated, npc-refused, hh-wait, hh-ceiling, preload starts (P4), p2 fallback.
+- Household: refusals use `IsPlayerSim` (selected and unknown scope = player; not `HouseholdExempt`, because HouseholdToo must not
+  lift a refusal). The wait is the only household change.
+- Harness: `Ts3Fixes.Fixes.SlicedPageInCheck(op)`: `status`, `want:<hex>`, `hhvisit` / `hhvisit2` (selected Sim visits the
+  biggest / second biggest clouded venue), `last` (state 0-4), `freeze` / `thaw` (page-in checks held).
+
+**Build** `ts3fixes.package.sliced-pagein-1207` (44 kClouded* of the M0 set without `kCloudedPageInCost`, plus the two switches).
+Native: `ts3native.asi.clouded-1207m` (ic version 4, so P2 is absent and the fallback line is required).
+
+**Queue** `tools/harness/queues/clouded-sliced-pagein-1207.json` (NOT RUN, correctness, SV, Apex baseline, dry-run clean):
+- `sliced-hhvisit-sv-1207` (repro `clouded-sliced-hhvisit-sv`): household visit to the biggest clouded venue; requires the
+  `hhvisit queued=True` line, `activated ... hidden>0 path=single`, both switch read-backs, the p2-missing line; forbids
+  `hh-ceiling`, `hard-cap`, census differs.
+- `sliced-edgecap-sv-1207` (repro `clouded-sliced-edgecap-sv`): checks frozen, the visit waits; requires `hh-ceiling`,
+  `activated path=ceiling`, `hh-wait ms>=5000 why=run`.
+- Not built here: the preload ring queue (P4 lane) and a 150 m ETA timing job (needs P2 to mean anything).
+
+**Selftest** `tools/selftest/cloudedsliced/run.ts`: budget, EDF, ETA, wait states, line shapes, wiring (switches off, version-5
+gate, freeze / activation order, household never refused, the wait never cancels or moves), queue regexes.
+
+**Risks:**
+- The `BuRouteHook.RouteHook` body changed (one call): a Sim saved mid-route resets once at the first load with this build
+  (docs/242 §2).
+- Objects made by P2 slices before done are visible until the done return (§12.1).
+- While paused, must-load lots wait in the queue (today they page in while paused).
+- Ledger §706 (I-706-1..5).
