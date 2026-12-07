@@ -59,7 +59,7 @@ namespace Ts3Fixes
             if (!ScOn() || CbCount() <= 0) return done;
             long t0 = CbNowUs();
             List<ulong> ids = new List<ulong>();
-            for (int i = 0; i < CloudedNative.Count(); i++) ids.Add(CloudedNative.Id(i));
+            for (int i = 0; i < CloudedIc.Count(); i++) ids.Add(CloudedIc.Id(i));
             bool rcSaving = sRcSaving;
             sRcSaving = true;   // no page-out while the save window is open (RcStep waits)
             try

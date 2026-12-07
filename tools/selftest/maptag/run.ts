@@ -48,8 +48,8 @@ must((m.match(/Patch\(typeof\((MapTag|RabbitHoleMapTag|MapTagsModel|MapTagWin|Ma
 must(/MtDropOwner\(m\.Actor\);/.test(m) && /finally \{ sMtReset = null; sMtAfterRh = false; sMtReplace = null; sMtAfterShell = false; sMtShellLots = null; \}/.test(m), 'Reset: stale entries dropped, flags cleared on every path');
 // sec. 62.7: born draw point at the mark (native op 9, IC version 2), shells as EA ShellMapTag served from the Lot, City Hall from records
 const rhq = readFileSync(join(SRC, 'CloudedRhQuery.cs'), 'utf8');
-must(/MtMarkTag\(lot\.LotId, rh\);/.test(rhq) && /CloudedNative\.Mark\(9, /.test(m) && /CloudedNative\.Version\(\) >= 2/.test(m), 'born draw point marked (op 9, native IC 2 only)');
-must(/r\.Tag = e\.Tag;/.test(m) && /if \(CloudedNative\.RhRec\(i, 13\) == 1\)/.test(rhq), 'born tag point served');
+must(/MtMarkTag\(lot\.LotId, rh\);/.test(rhq) && /CloudedIc\.Mark\(9, /.test(m) && /CloudedIc\.Version\(\) >= 2/.test(m), 'born draw point marked (op 9, native IC 2 only)');
+must(/r\.Tag = e\.Tag;/.test(m) && /if \(CloudedIc\.RhRec\(i, 13\) == 1\)/.test(rhq), 'born tag point served');
 must(/new ShellMapTag\(null, m\.Actor\)/.test(m) && (m.match(/Patch\(typeof\(ShellMapTag\), "/g) || []).length === 9, 'shells: EA class, 9 getters served');
 must(/sMtShellRecs = shellsMarked \? shells : null;/.test(rhq) && /if \(RhqRecs\(\) == null \|\| sMtShellRecs == null\) return null;/.test(m), 'shells without the marker: fail closed (no tag)');
 must(/if \(sMtReset != null && type == typeof\(Shell\)\) sMtAfterShell = true;/.test(live) && /SuppressLotTag\(true, sMtAfterShell, true, sMtShellLots\.ContainsKey\(lot\.LotId\)\)/.test(m), 'shell lot tag suppressed only after the shell query');

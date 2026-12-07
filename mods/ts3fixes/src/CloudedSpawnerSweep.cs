@@ -194,7 +194,7 @@ namespace Ts3Fixes
                 case "wildflower":
                 {
                     sSwCheckLot = 0;
-                    for (int i = 0; i < CbCount() && sSwCheckLot == 0; i++) { Lot l = LotManager.GetLot(CloudedNative.Id(i)); if (l != null && l.IsCommunityLot) sSwCheckLot = l.LotId; }
+                    for (int i = 0; i < CbCount() && sSwCheckLot == 0; i++) { Lot l = LotManager.GetLot(CloudedIc.Id(i)); if (l != null && l.IsCommunityLot) sSwCheckLot = l.LotId; }
                     if (sSwCheckLot == 0 || sWfLots == null) return "FAIL no born community lot";
                     List<ulong> one = new List<ulong>(); one.Add(sSwCheckLot);
                     sWfLots.SetValue(null, one);

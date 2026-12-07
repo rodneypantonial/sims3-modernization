@@ -29,8 +29,8 @@ if (!pick.includes('lot.Household.IsFutureDescendantHousehold') || !pick.include
 if (!glue.includes('cc.SetValue(sd, keep);')) fail('mark must restore the cached cost it computed');
 if (!born.includes('CldFacts(f, lot, null, active, cam, sims, refs, refsKnown, CwtFutureRefuses(future, lot))')) fail('mark rule 12 not per lot');
 if (!born.includes('CloudedWorldTypes.FutureRefuses(future, CwtOn(), sCwtHooked, lot.IsResidentialLot, CwtLivePickServed(lot.LotId))')) fail('live scan rule 12 must read the row record (would page every future lot in)');
-if (!born.includes('uint rowExt = CwtRow(future, lot.LotId)') || !born.includes('if (rowExt != 0) CloudedNative.MarkExt(Lo(lot.LotId), Hi(lot.LotId), rowExt);')) fail('mark row ext word must carry the lever bits (pick record, spawner, docs/370 §55)');
-if (!glue.includes('static uint CwtRowOf(ulong id) { return CloudedNative.Expect(Lo(id), Hi(id), 5); }')) fail('lever bits must be read from the ext word (docs/370 §55)');
+if (!born.includes('uint rowExt = CwtRow(future, lot.LotId)') || !born.includes('if (rowExt != 0) CloudedIc.MarkExt(Lo(lot.LotId), Hi(lot.LotId), rowExt);')) fail('mark row ext word must carry the lever bits (pick record, spawner, docs/370 §55)');
+if (!glue.includes('static uint CwtRowOf(ulong id) { return CloudedIc.Expect(Lo(id), Hi(id), 5); }')) fail('lever bits must be read from the ext word (docs/370 §55)');
 if (!(glue.indexOf('PassPageIn(pass != 0') < glue.lastIndexOf('sCwtBornAtPass.Clear();'))) fail('spawner lots page in before the born set is taken');
 if (!pick.includes('CloudedWorldTypes.RowPick(row)') || pick.includes('sCwtPick.')) fail('pick must serve the persisted row, not mark-session memory');
 if (!born.includes('CbWorldStartReplay(lot, k.Flags); CwtReplay(lot);')) fail('arrival-pass replay must follow the world-start replay');

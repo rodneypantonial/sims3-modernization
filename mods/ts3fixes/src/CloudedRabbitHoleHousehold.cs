@@ -52,7 +52,7 @@ namespace Ts3Fixes
             int n = CbCount();
             for (int i = 0; i < n; i++)
             {
-                ulong id = CloudedNative.Id(i);
+                ulong id = CloudedIc.Id(i);
                 uint f = CbRow(id);
                 if ((f & CloudedReaderProxyCore.kFlagProxy) == 0 || (f & CloudedReaderProxyCore.kPxRabbitHole) == 0 || !CloudedRhLiveCore.MayHost(f, g)) continue;
                 if (found != 0) return 0;
@@ -260,7 +260,7 @@ namespace Ts3Fixes
             if (op == "rhhh")
             {
                 int rows = 0, n = CbCount();
-                for (int i = 0; i < n; i++) if (CbIsProxy(CloudedNative.Id(i), CloudedReaderProxyCore.kPxRabbitHole)) rows++;
+                for (int i = 0; i < n; i++) if (CbIsProxy(CloudedIc.Id(i), CloudedReaderProxyCore.kPxRabbitHole)) rows++;
                 return "cloudedborn: rhhh parked " + sRhHhParked.Count + " rhout " + rows + " readers " + (sRhHhReadersOk ? "ok" : "FAIL " + sRhHhReaderFail)
                     + " guards " + sRhHhGuardHits + " demand " + sRhHhDemandHits + " on " + RhHhOn();
             }

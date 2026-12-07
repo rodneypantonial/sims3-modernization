@@ -66,7 +66,7 @@ namespace Ts3Fixes
         static int RcUnitFree()
         {
             List<int> used = new List<int>();
-            for (int i = 0; i < CloudedNative.Count(); i++) { int u = HbUnitBorn(CloudedNative.Id(i)); if (u > 0) used.Add(u); }
+            for (int i = 0; i < CloudedIc.Count(); i++) { int u = HbUnitBorn(CloudedIc.Id(i)); if (u > 0) used.Add(u); }
             return CloudedHouseboatsCore.FreeUnit(used.ToArray());
         }
 
@@ -134,7 +134,7 @@ namespace Ts3Fixes
                 {
                     string a = RcOut(hbId);
                     if (!RcIsOut(hbId)) { if (!a.Contains("desim in flight")) c[kRcUnitRefused]++; return a; }   // nothing out: a plain refusal or a retry
-                    if (CloudedNative.PagedExt(Lo(hbId), Hi(hbId), CloudedHouseboatsCore.UnitBits(unit)) <= 0)
+                    if (CloudedIc.PagedExt(Lo(hbId), Hi(hbId), CloudedHouseboatsCore.UnitBits(unit)) <= 0)
                     {
                         CbPageIn(hbId, "unit ext failed");
                         DiagLine("recloud unit fail houseboat lot=0x" + hbId.ToString("X16") + ": PagedExt refused (paged back in)");
@@ -154,7 +154,7 @@ namespace Ts3Fixes
                     DiagLine(ul);
                     return "recloud: " + ul;
                 }
-                if (CloudedNative.PagedExt(Lo(portId), Hi(portId), CloudedHouseboatsCore.UnitBits(unit)) <= 0)
+                if (CloudedIc.PagedExt(Lo(portId), Hi(portId), CloudedHouseboatsCore.UnitBits(unit)) <= 0)
                 {
                     sRcDamaged = true;   // the hull is gone and the rows cannot say they are one unit: unknown state
                     DiagLine("recloud unit FAIL port lot=0x" + portId.ToString("X16") + ": PagedExt refused");

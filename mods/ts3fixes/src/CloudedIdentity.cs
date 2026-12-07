@@ -102,7 +102,7 @@ namespace Ts3Fixes
         static bool CiResOn()
         {
             if (!CiOn()) return false;
-            if (sCiResLive < 0) { try { sCiResLive = CloudedNative.Reserve(13, 0, 0) == 1 ? 1 : 0; } catch (Exception) { sCiResLive = 0; } }
+            if (sCiResLive < 0) { try { sCiResLive = CloudedIc.Reserve(13, 0, 0) == 1 ? 1 : 0; } catch (Exception) { sCiResLive = 0; } }
             return sCiResLive == 1;
         }
 
@@ -113,10 +113,10 @@ namespace Ts3Fixes
             if (!CiResOn()) return;
             try
             {
-                CloudedNative.Reserve(0, 0, 0);
+                CloudedIc.Reserve(0, 0, 0);
                 if (!born) return;
-                int n = CloudedNative.Count();
-                for (int i = 0; i < n; i++) { ulong lot = CloudedNative.Id(i); List<ulong> ids; if (sCiMark.TryGetValue(lot, out ids)) CiResAdd(lot, ids); }
+                int n = CloudedIc.Count();
+                for (int i = 0; i < n; i++) { ulong lot = CloudedIc.Id(i); List<ulong> ids; if (sCiMark.TryGetValue(lot, out ids)) CiResAdd(lot, ids); }
                 CbDiag("clouded-ids: reserve world born=" + n + " ids=" + sCiResAdded + " full=" + sCiResFull);
             }
             catch (Exception x) { sCiResLive = 0; DiagLine("clouded-ids: reserve threw " + x.GetType().Name); }
@@ -130,7 +130,7 @@ namespace Ts3Fixes
             if (!sCiRes.TryGetValue(lot, out have)) sCiRes[lot] = have = new List<ulong>();
             foreach (ulong v in ids)
             {
-                int r = CloudedNative.Reserve(1, Lo(v), Hi(v));
+                int r = CloudedIc.Reserve(1, Lo(v), Hi(v));
                 if (r == 1) { have.Add(v); sCiResAdded++; }
                 else if (r < 0) sCiResFull++;   // set full: the page-in remap is the backstop
             }
@@ -143,19 +143,19 @@ namespace Ts3Fixes
             try
             {
                 List<ulong> have;
-                if (sCiRes.TryGetValue(lot, out have)) { foreach (ulong v in have) CloudedNative.Reserve(2, Lo(v), Hi(v)); sCiRes.Remove(lot); }
-                int n = CloudedNative.Reserve(5, 0, 0);
+                if (sCiRes.TryGetValue(lot, out have)) { foreach (ulong v in have) CloudedIc.Reserve(2, Lo(v), Hi(v)); sCiRes.Remove(lot); }
+                int n = CloudedIc.Reserve(5, 0, 0);
                 for (int k = 0; k < n; k++)
                 {
-                    ulong o = CloudedIdentityCore.U64(CloudedNative.Reserve(6, (uint)k, 0), CloudedNative.Reserve(7, (uint)k, 0));
-                    ulong nu = CloudedIdentityCore.U64(CloudedNative.Reserve(8, (uint)k, 0), CloudedNative.Reserve(9, (uint)k, 0));
+                    ulong o = CloudedIdentityCore.U64(CloudedIc.Reserve(6, (uint)k, 0), CloudedIc.Reserve(7, (uint)k, 0));
+                    ulong nu = CloudedIdentityCore.U64(CloudedIc.Reserve(8, (uint)k, 0), CloudedIc.Reserve(9, (uint)k, 0));
                     int h = 0;
                     foreach (List<CloudedIdentityCore.Ref> refs in sCiOut.Values) h += CloudedIdentityCore.Remap(refs, o, nu);
                     foreach (List<CiUrn> urns in sCiUrns.Values) foreach (CiUrn e in urns) if (e.UrnId == o) { e.UrnId = nu; h++; }
                     sCiRemaps++;
                     CbDiag(CloudedIdentityCore.RemapLine(o, nu, h));
                 }
-                if (n > 0) CloudedNative.Reserve(10, 0, 0);
+                if (n > 0) CloudedIc.Reserve(10, 0, 0);
             }
             catch (Exception x) { DiagLine("clouded-ids: reserve page-in threw " + x.GetType().Name); }
         }

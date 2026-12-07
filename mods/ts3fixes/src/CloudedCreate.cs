@@ -19,7 +19,7 @@ namespace Ts3Fixes
     //   our own ops (page-in, replay checks, harness spawn: sCdOwn), the guid and its creator (first stack frame below the
     //   create plumbing) go to a pending list; once the object is in the world its LotCurrent decides (CloudedCore.CreateVerdict).
     // - Every creator, native ones included: the lot vector check. Once a second each born lot's native object count
-    //   (CloudedNative.LotCount, the lot object vector) is compared with the last look; a rise with new script objects reports
+    //   (CloudedIc.LotCount, the lot object vector) is compared with the last look; a rise with new script objects reports
     //   them (path=vector, creator unknown), a rise with none and no Sim on the lot reports a native-only object (path=native).
     // - A hit logs `clouded-create: lot= class= creator= path= phase=` (first kCdFirst per key, then counted), sends each new
     //   (class, creator, path) once per session to lw\clouded\clouded-create-seen.txt (native, never in a save), and queues
@@ -108,7 +108,7 @@ namespace Ts3Fixes
             if (n != sCdBornN)
             {
                 sCdBorn.Clear();
-                for (int i = 0; i < n; i++) sCdBorn[CloudedNative.Id(i)] = true;
+                for (int i = 0; i < n; i++) sCdBorn[CloudedIc.Id(i)] = true;
                 sCdBornN = n;
             }
             return id != 0 && sCdBorn.ContainsKey(id);
@@ -124,8 +124,8 @@ namespace Ts3Fixes
             if (CloudedCore.FirstN(sCdKeys, key, kCdFirst)) CbDiag(CloudedCore.CreateLine(lot, cls, creator, path, sCdPlay ? "play" : "load"));
             if (first && !sCdSeenOff)
             {
-                try { CloudedNative.Seen(key); }
-                catch (Exception) { sCdSeenOff = true; CbDiag("clouded-create: seen file off (native has no CloudedNative.Seen)"); }
+                try { CloudedIc.Seen(key); }
+                catch (Exception) { sCdSeenOff = true; CbDiag("clouded-create: seen file off (native has no CloudedIc.Seen)"); }
             }
             if (!sCdPage.Contains(lot)) sCdPage.Add(lot);
         }
@@ -182,7 +182,7 @@ namespace Ts3Fixes
             CdClouded(0);
             foreach (ulong id in new List<ulong>(sCdBorn.Keys))
             {
-                int c = CloudedNative.LotCount(Lo(id), Hi(id)), prev;
+                int c = CloudedIc.LotCount(Lo(id), Hi(id)), prev;
                 if (!sCdVec.TryGetValue(id, out prev)) prev = -1;
                 sCdVec[id] = c;
                 Lot lot = LotManager.GetLot(id);

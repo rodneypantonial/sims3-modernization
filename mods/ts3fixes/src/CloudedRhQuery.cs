@@ -55,8 +55,8 @@ namespace Ts3Fixes
                     ulong id = rh.ObjectId.Value, g = (ulong)rh.Guid;
                     Vector3 p = rh is IStation ? rh.Position : px.Position;   // EA's closest pick reads the proxy, the station lookup the station
                     uint key = CloudedRhQueryCore.TypeHash(rh.GetType().FullName);
-                    if (CloudedNative.Mark(7, Lo(lot.LotId), Hi(lot.LotId), Lo(id), Hi(id), key, Lo(g)) <= 0) return;
-                    CloudedNative.Mark(8, Lo(lot.LotId), Hi(lot.LotId), CloudedRhQueryCore.FloatBits(p.x), CloudedRhQueryCore.FloatBits(p.y), CloudedRhQueryCore.FloatBits(p.z), Hi(g));
+                    if (CloudedIc.Mark(7, Lo(lot.LotId), Hi(lot.LotId), Lo(id), Hi(id), key, Lo(g)) <= 0) return;
+                    CloudedIc.Mark(8, Lo(lot.LotId), Hi(lot.LotId), CloudedRhQueryCore.FloatBits(p.x), CloudedRhQueryCore.FloatBits(p.y), CloudedRhQueryCore.FloatBits(p.z), Hi(g));
                     MtMarkTag(lot.LotId, rh);   // sec. 62.7: EA's own map-tag draw point while the object is in
                 }
                 MtMarkShells();   // sec. 62.7: shells after every rabbit hole (rabbit-hole record ranks unchanged), then the marker
@@ -81,19 +81,19 @@ namespace Ts3Fixes
                 List<RhqRec> r = new List<RhqRec>();
                 List<RhqRec> shells = new List<RhqRec>();   // sec. 62.7: shell records follow the rabbit holes; kept apart (ranks are rabbit-hole only)
                 bool shellsMarked = false;
-                int n = (int)CloudedNative.RhRec(-1, 0);
+                int n = (int)CloudedIc.RhRec(-1, 0);
                 for (int i = 0; i < n; i++)
                 {
                     RhqRec e = new RhqRec();
-                    e.Lot = CloudedNative.RhRec(i, 0) | (ulong)CloudedNative.RhRec(i, 1) << 32;
-                    e.Obj = CloudedNative.RhRec(i, 2) | (ulong)CloudedNative.RhRec(i, 3) << 32;
-                    uint key = CloudedNative.RhRec(i, 4);
+                    e.Lot = CloudedIc.RhRec(i, 0) | (ulong)CloudedIc.RhRec(i, 1) << 32;
+                    e.Obj = CloudedIc.RhRec(i, 2) | (ulong)CloudedIc.RhRec(i, 3) << 32;
+                    uint key = CloudedIc.RhRec(i, 4);
                     if (key == CloudedMapTagCore.kShellsMarkedKey && e.Lot == CloudedMapTagCore.kShellsMarkedLot) { shellsMarked = true; continue; }
                     if (!types.TryGetValue(key, out e.Type)) { sRhqBad = true; ShortcutLog("rhquery: record type unknown, fail closed"); return null; }
-                    e.Guid = CloudedNative.RhRec(i, 5) | (ulong)CloudedNative.RhRec(i, 9) << 32;
-                    e.Pos = new Vector3(CloudedRhQueryCore.BitsFloat(CloudedNative.RhRec(i, 6)), CloudedRhQueryCore.BitsFloat(CloudedNative.RhRec(i, 7)), CloudedRhQueryCore.BitsFloat(CloudedNative.RhRec(i, 8)));
-                    if (CloudedNative.RhRec(i, 13) == 1)   // sec. 62.7: EA's draw point at the mark (old native or old list: 0 = none)
-                        e.Tag = new Vector3(CloudedRhQueryCore.BitsFloat(CloudedNative.RhRec(i, 10)), CloudedRhQueryCore.BitsFloat(CloudedNative.RhRec(i, 11)), CloudedRhQueryCore.BitsFloat(CloudedNative.RhRec(i, 12)));
+                    e.Guid = CloudedIc.RhRec(i, 5) | (ulong)CloudedIc.RhRec(i, 9) << 32;
+                    e.Pos = new Vector3(CloudedRhQueryCore.BitsFloat(CloudedIc.RhRec(i, 6)), CloudedRhQueryCore.BitsFloat(CloudedIc.RhRec(i, 7)), CloudedRhQueryCore.BitsFloat(CloudedIc.RhRec(i, 8)));
+                    if (CloudedIc.RhRec(i, 13) == 1)   // sec. 62.7: EA's draw point at the mark (old native or old list: 0 = none)
+                        e.Tag = new Vector3(CloudedRhQueryCore.BitsFloat(CloudedIc.RhRec(i, 10)), CloudedRhQueryCore.BitsFloat(CloudedIc.RhRec(i, 11)), CloudedRhQueryCore.BitsFloat(CloudedIc.RhRec(i, 12)));
                     (typeof(Shell).IsAssignableFrom(e.Type) ? shells : r).Add(e);
                 }
                 sMtShellRecs = shellsMarked ? shells : null;
@@ -113,7 +113,7 @@ namespace Ts3Fixes
             if (all == null) return null;
             Dictionary<ulong, bool> rows = new Dictionary<ulong, bool>();
             int c = CbCount();
-            for (int i = 0; i < c; i++) { ulong id = CloudedNative.Id(i); if (CbIsProxy(id, CloudedReaderProxyCore.kPxRabbitHole)) rows[id] = false; }
+            for (int i = 0; i < c; i++) { ulong id = CloudedIc.Id(i); if (CbIsProxy(id, CloudedReaderProxyCore.kPxRabbitHole)) rows[id] = false; }
             List<RhqRec> r = new List<RhqRec>();
             foreach (RhqRec e in all)
             {
@@ -197,7 +197,7 @@ namespace Ts3Fixes
         static int RhOutRows()
         {
             int n = 0, c = CbCount();
-            for (int i = 0; i < c; i++) if (CbIsProxy(CloudedNative.Id(i), CloudedReaderProxyCore.kPxRabbitHole)) n++;
+            for (int i = 0; i < c; i++) if (CbIsProxy(CloudedIc.Id(i), CloudedReaderProxyCore.kPxRabbitHole)) n++;
             return n;
         }
 
@@ -392,11 +392,11 @@ namespace Ts3Fixes
                 catch (Exception) { sRhqRngType = 0; }
             }
             bool held;
-            try { held = sRhqRngType == 1 && CloudedNative.Rng(1) == 1; }
+            try { held = sRhqRngType == 1 && CloudedIc.Rng(1) == 1; }
             catch (Exception) { sRhqRngType = 0; held = false; }   // native without the Rng IC
             if (!held) return draw ? null : RhqLiveOf(c[0], t);   // one out candidate: no draw to keep, the page-in's own draws stay (as sec. 68)
             try { return RhqLiveOf(c[draw ? Sims3.Gameplay.Core.RandomUtil.GetInt(0, c.Count - 1) : 0], t); }
-            finally { CloudedNative.Rng(2); }
+            finally { CloudedIc.Rng(2); }
         }
 
         static object RhqLiveOf(object o, Type t)

@@ -114,7 +114,7 @@ namespace Ts3Fixes
                 int c = CbCount();
                 for (int i = 0; i < c; i++)
                 {
-                    ulong id = CloudedNative.Id(i);
+                    ulong id = CloudedIc.Id(i);
                     uint f = CbRow(id);
                     if ((f & CloudedReaderProxyCore.kFlagProxy) != 0 && (f & CloudedReaderProxyCore.kPxRabbitHole) != 0 && want(f)) ids.Add(id);
                 }
@@ -255,7 +255,7 @@ namespace Ts3Fixes
             int n = CbCount();
             for (int i = 0; i < n; i++)
             {
-                uint f = CbRow(CloudedNative.Id(i));
+                uint f = CbRow(CloudedIc.Id(i));
                 if ((f & CloudedReaderProxyCore.kFlagProxy) != 0 && (f & CloudedReaderProxyCore.kPxRabbitHole) != 0 && CloudedRhLiveCore.MayHost(f, (ulong)o.Guid)) return false;
             }
             return true;
@@ -327,7 +327,7 @@ namespace Ts3Fixes
         static string RhLiveCheck(string op)
         {
             int before = 0, n = CbCount();
-            for (int i = 0; i < n; i++) if (CbIsProxy(CloudedNative.Id(i), CloudedReaderProxyCore.kPxRabbitHole)) before++;
+            for (int i = 0; i < n; i++) if (CbIsProxy(CloudedIc.Id(i), CloudedReaderProxyCore.kPxRabbitHole)) before++;
             if (op == "rhquery") Sims3.Gameplay.Queries.GetObjects<RabbitHole>();
             if (op == "rhjoblist")
                 foreach (Household h in Household.sHouseholdList)
@@ -349,7 +349,7 @@ namespace Ts3Fixes
             }
             int after = 0, held = 0, hhHeld = 0;
             n = CbCount();
-            for (int i = 0; i < n; i++) if (CbIsProxy(CloudedNative.Id(i), CloudedReaderProxyCore.kPxRabbitHole)) after++;
+            for (int i = 0; i < n; i++) if (CbIsProxy(CloudedIc.Id(i), CloudedReaderProxyCore.kPxRabbitHole)) after++;
             foreach (KeyValuePair<SimDescription, RhHeld> kv in sRhHeld) { held++; if (RhScope(kv.Key) == CloudedRhLiveCore.kHousehold) hhHeld++; }
             return "cloudedborn: " + op + " rhout " + before + " -> " + after + " held " + held + " hh " + hhHeld + " anyout " + sRhAnyOut + " on " + RhLiveOn();
         }

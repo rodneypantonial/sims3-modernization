@@ -85,7 +85,7 @@ namespace Ts3Fixes
             return true;
         }
 
-        static uint CbRow(ulong id) { return CloudedNative.Expect(Lo(id), Hi(id), 3); }
+        static uint CbRow(ulong id) { return CloudedIc.Expect(Lo(id), Hi(id), 3); }
         static bool CbIsProxy(ulong id, uint family) { uint f = CbRow(id); return (f & CloudedReaderProxyCore.kFlagProxy) != 0 && (f & family) != 0; }
 
         static readonly Dictionary<ulong, string> sCbProxyWhy = new Dictionary<ulong, string>();   // one line per lot and reason
@@ -140,7 +140,7 @@ namespace Ts3Fixes
         static bool CbRhOut()
         {
             int n = CbCount();
-            for (int i = 0; i < n; i++) if (CbIsProxy(CloudedNative.Id(i), CloudedReaderProxyCore.kPxRabbitHole)) return true;
+            for (int i = 0; i < n; i++) if (CbIsProxy(CloudedIc.Id(i), CloudedReaderProxyCore.kPxRabbitHole)) return true;
             return false;
         }
 
