@@ -254,6 +254,16 @@ static class RecloudTest
         Chk(RecloudCore.StartupFxJoined(aOut, aNow, delegate (string s) { return "Fountain"; }, out an).Count == 0 && !RecloudCore.SameLines(aOut, an), "startup fx: 7 effects on an unlisted owner still differ");
         aNow[1] = RecloudCore.EffectLine(5, 0x11111111);
         Chk(RecloudCore.StartupFxJoined(aOut, aNow, alch, out an).Count == 0 && !RecloudCore.SameLines(aOut, an), "startup fx: another effect among the 7 still differs");
+        // §121 lost slotted effects restored at page-in (pagein-cost-sv-1207 Central Park: LoveTesterMachine 20E219DC x2 on two owners,
+        // AppleBobbingContestTank 341A7835, fountain 91ABA34A remade by its owner)
+        Chk(RecloudCore.Fnv1("ep8LoveTesterInactive") == 0x20E219DC && RecloudCore.Fnv1("ep8AppleBobbingRampDown") == 0x341A7835, "fx restore: FNV-1 of the effect name is the logged instance");
+        List<string> lOut = new List<string> { RecloudCore.CensusLine(1, "S.LoveTesterMachine"), RecloudCore.EffectLine(1, 0x20E219DC), RecloudCore.EffectLine(2, 0x20E219DC), RecloudCore.EffectLine(3, 0x91ABA34A), RecloudCore.CensusLine(4, "S.Fountain") };
+        List<string> lNow = new List<string> { lOut[0], lOut[3] };
+        Dictionary<string, int> lost = RecloudCore.LostFx(lOut, lNow);
+        Chk(lost.Count == 2 && !lost.ContainsKey(lOut[3]) && !lost.ContainsKey(lOut[0]), "fx restore: only the missing effect lines are lost, never an object line or a present effect");
+        Chk(!RecloudCore.TakeLost(lost, 1, "ep8AppleBobbingRampDown") && !RecloudCore.TakeLost(lost, 3, "ep8LoveTesterInactive") && !RecloudCore.TakeLost(lost, 1, null), "fx restore: another effect name or another owner is not restored");
+        Chk(RecloudCore.TakeLost(lost, 1, "ep8LoveTesterInactive") && !RecloudCore.TakeLost(lost, 1, "ep8LoveTesterInactive"), "fx restore: one restore per lost line, a second copy is not made");
+        Chk(RecloudCore.TakeLost(lost, 2, "ep8LoveTesterInactive"), "fx restore: the other owner's lost effect restores");
         // §98 owner-less effects (d1 IP Plaza Park festival: stereoWallSpeakerFx, ep8LoveTesterInactive, ep10FirewalkPitHot, ep8AppleBobbingRampDown)
         Chk(RecloudCore.FxFate(false, false) == RecloudCore.kFxOrphanDrop, "effect fate: no slot parent drops with the lot");
         Chk(RecloudCore.FxFate(true, true) == RecloudCore.kFxOwned, "effect fate: owner on the lot remakes it");

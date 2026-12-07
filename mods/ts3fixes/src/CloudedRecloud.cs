@@ -1297,6 +1297,7 @@ namespace Ts3Fixes
             if (why == null) try { why = RcReattach(r, out keptOk); } catch (Exception x) { why = "reattach threw " + x.GetType().Name; }
             // first line of the page-in, before any FAIL line (spawngate-repro-sv-1207: it came after the grew FAIL and was missed)
             DiagLine("recloud in-why lot=0x" + k.Id.ToString("X16") + " why=" + k.Why);
+            try { RcRestoreFx(k.Id, r.Census); } catch (Exception x) { DiagLine("recloud fx-restore lot=0x" + k.Id.ToString("X16") + " threw " + x.GetType().Name); }   // §121
             List<string> nowRaw = RcCensus(k.Id, null), was, now;
             List<string> restated = RecloudCore.RestatedFx(r.Census, nowRaw, RcOwnerClass, out was, out now);   // §117: MoonDial phase effect
             restated.AddRange(RecloudCore.StartupFxJoined(was, now, RcOwnerClass, out now));                   // §117: AlchemyStation candles
@@ -1357,6 +1358,68 @@ namespace Ts3Fixes
             if (!line.StartsWith("FX") || line.Length < 18 || !ulong.TryParse(line.Substring(2, 16), System.Globalization.NumberStyles.HexNumber, null, out o)) return null;
             IScriptProxy p = Simulator.GetProxy(new ObjectGuid(o));
             return p == null || p.Target == null ? null : p.Target.GetType().Name;
+        }
+
+        // docs/370 §121: an owner whose start code makes its effect only while the handle field is null (LoveTesterMachine mIdleFX,
+        // AppleBobbingContestTank mWaterVFX, FirewalkPit mIdleFX, FishingSpot mActiveEffects) gets that field back from the page as
+        // a saved VisualEffect, so OnStartup makes nothing, and the saved one has no live effect slotted to the owner (SV Central
+        // Park 711/726, 15 effects). For exactly the page-out census effect lines missing now, the owner's VisualEffect of that name
+        // (FNV-1 = the line's instance) runs EA's own PersistPostLoad: name, slot, position and started state as EA's writer saved
+        // them at the page-out (PersistPreSave). A stray native handle it held is dropped first by EA's own effect pair. Anything
+        // else (another effect, owner, count, a disposed handle) is left alone and still differs. Re-cloud lots only (never household).
+        static Dictionary<Type, List<FieldInfo>> sRcFxFields = new Dictionary<Type, List<FieldInfo>>();
+        static FieldInfo sRcFxDisposed;
+        static void RcRestoreFx(ulong lotId, List<string> census)
+        {
+            Dictionary<string, int> lost = RecloudCore.LostFx(census, RcCensus(lotId, null));
+            if (lost.Count == 0) return;
+            if (sRcFxDisposed == null) sRcFxDisposed = typeof(ScriptCore.VisualEffect).GetField("mDisposed", BindingFlags.Instance | BindingFlags.NonPublic);
+            int want = 0, done = 0, failed = 0;
+            foreach (int n in lost.Values) want += n;
+            Dictionary<ulong, bool> owners = new Dictionary<ulong, bool>();
+            foreach (string s in lost.Keys) owners[ulong.Parse(s.Substring(2, 16), System.Globalization.NumberStyles.HexNumber)] = true;
+            foreach (ulong o in owners.Keys)
+            {
+                GameObject g = RcObj(o);
+                if (g == null || g.HasBeenDestroyed) continue;
+                foreach (Sims3.SimIFace.VisualEffect v in RcFxOf(g))
+                {
+                    ScriptCore.VisualEffect e = v as ScriptCore.VisualEffect;
+                    if (e == null || (sRcFxDisposed != null && (bool)sRcFxDisposed.GetValue(e))) continue;
+                    ObjectGuid h = e.ObjectId;
+                    if (h.IsValid && Sims3.SimIFace.Objects.IsValid(h) && Slots.GetParentId(h).Value == o) continue;   // live and slotted: not lost
+                    if (!RecloudCore.TakeLost(lost, o, e.EffectName)) continue;
+                    if (h.IsValid && Sims3.SimIFace.Objects.IsValid(h)) RcFxDispose(h.Value);   // a stray unslotted copy goes first
+                    ((IPersistPostLoad)e).PersistPostLoad();
+                    if (e.ObjectId.IsValid && Slots.GetParentId(e.ObjectId).Value == o) done++; else failed++;
+                }
+            }
+            DiagLine("recloud fx-restore lot=0x" + lotId.ToString("X16") + " lost=" + want + " restored=" + done + " failed=" + failed);
+        }
+        // the VisualEffect values an object holds in its own instance fields (single, array or List), up the class chain
+        static List<Sims3.SimIFace.VisualEffect> RcFxOf(object g)
+        {
+            List<Sims3.SimIFace.VisualEffect> r = new List<Sims3.SimIFace.VisualEffect>();
+            List<FieldInfo> fs;
+            Type gt = g.GetType();
+            if (!sRcFxFields.TryGetValue(gt, out fs))
+            {
+                fs = new List<FieldInfo>();
+                for (Type t = gt; t != null && t != typeof(object); t = t.BaseType)
+                    foreach (FieldInfo f in t.GetFields(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly))
+                    {
+                        Type ft = f.FieldType, el = ft.IsArray ? ft.GetElementType() : ft.IsGenericType && ft.GetGenericTypeDefinition() == typeof(List<>) ? ft.GetGenericArguments()[0] : ft;
+                        if (typeof(Sims3.SimIFace.VisualEffect).IsAssignableFrom(el)) fs.Add(f);
+                    }
+                sRcFxFields[gt] = fs;
+            }
+            foreach (FieldInfo f in fs)
+            {
+                object v = f.GetValue(g);
+                if (v is Sims3.SimIFace.VisualEffect) r.Add((Sims3.SimIFace.VisualEffect)v);
+                else if (v is IEnumerable) foreach (object x in (IEnumerable)v) if (x is Sims3.SimIFace.VisualEffect) r.Add((Sims3.SimIFace.VisualEffect)x);
+            }
+            return r;
         }
 
         // Atlas Dangling: instance fields from the lot's objects (depth 6, 100,000 nodes): game objects destroyed or without a
