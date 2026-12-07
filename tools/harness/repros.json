@@ -232219,6 +232219,1210 @@
     "regexCases": {}
   },
   {
+    "id": "clouded-pagein-cost-sv",
+    "bug": "page-in cost per step unknown: the sliced page-in (docs/384) cannot be sized against the 5 s edge wait",
+    "fix": "kCloudedPageInCost + [Clouded] PageInCost: per-step page-in timers (docs/384 §7)",
+    "save": "menu",
+    "note": "docs/384 §7 M0 on Sunset Valley: born game (mark game, then born game 2 and its fill: Central Park first-visit born page-in), spawn-gate seed (since 69b170f33 it picks a lot that is not special due, so Central Park 0x7D6F001A00D62480 keeps its festival count, 726 in rerun2), then 3 cycles of re-cloud and its special-due page-in, each waiting for its pagein-cost line; round trip equal at the end. Needs kCloudedPageInCost + kCloudedSpawnGate on and [Clouded] PageInCost=1. Measurement only, no pass or fail on time.",
+    "expect": "pagein-cost lines path=recloud x3 and path=born x1 for 0x7D6F001A00D62480; recloud in census=equal x3; round trip differs 0",
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330
+        },
+        "note": "accept Mod Scripts Found at the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 1800,
+          "accept_all": true,
+          "all_seconds": 1800
+        },
+        "note": "the autopilot accepts new-game dialogs"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Sunset Valley.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 1 (first visit): every lot loads, cloudedborn writes the skip list (mark)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "after the mark: no born lots in this game (game 1 runs after the clean step)",
+        "mustMatch": "cloudedborn: status left 0 marks [1-9]"
+      },
+      {
+        "cmd": "main_menu",
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600
+        },
+        "note": "quit to the main menu"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Sunset Valley.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 2: the marked lots are skipped at load (born), must-load lots load as vanilla"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]",
+        "note": "born lots right after load (game 2 is a born game). left may already be 0: rc1i-rerun1 filled all lots before the check, the fill must finish anyway for the re-cloud baselines, so marks [1-9] proves the born game"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 10,
+        "note": "no hold: the fill pages every born lot in; each passed check records the re-cloud baseline (D3)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornLeft"
+        },
+        "note": "every born lot paged in (bare int answer: path \"\")",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornLeft"
+          },
+          "all": [
+            {
+              "path": "",
+              "equals": 0
+            }
+          ],
+          "everyS": 20,
+          "maxS": 1200
+        }
+      },
+      {
+        "soft": true,
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedSpawnGateCheck",
+          "args": [
+            "seed"
+          ]
+        },
+        "mustMatch": "^cloudedborn: spawngate check seed ok lot=0x[0-9A-F]{16} spawns=[1-9][0-9]* oneshot=[01] spawner=\\w+$",
+        "note": "forced spawn: EA's ForceAnUnscheduledSpawnAttempt on a community-lot spawner (class A) plus an AshPile (class B), on a lot RecloudDecide accepts",
+        "hollow": "no community lot with a spawner RecloudDecide accepts in this world"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud:0x7D6F001A00D62480"
+          ]
+        },
+        "mustMatch": "^recloud: begun recloud:0x7D6F001A00D62480$",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-poll"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "recloud: (recloud out lot=0x7D6F001A00D62480 objects=[0-9]+ |recloud refused|REFUSED|FAIL)"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 180
+        },
+        "note": "cycle 1/3: Central Park re-cloud (sliced drop), answered after the last slice"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 5,
+        "note": "re-cloud and page-in run on unpaused frames only"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-in"
+          ]
+        },
+        "mustMatch": "recloud: in asked [0-9]+ started [0-9]+",
+        "note": "cycle 1/3: the festival lot is special due and pages straight back in (asked may be 0 when it already did)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.RecloudPending"
+        },
+        "note": "page-in done",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.RecloudPending"
+          },
+          "all": [
+            {
+              "path": "",
+              "equals": 0
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.PageInCostCount",
+          "args": [
+            "recloud:0x7D6F001A00D62480"
+          ]
+        },
+        "note": "cycle 1/3: its pagein-cost line (10 frames after the check)",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.PageInCostCount",
+            "args": [
+              "recloud:0x7D6F001A00D62480"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "atLeast": 1
+            }
+          ],
+          "everyS": 2,
+          "maxS": 120
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud:0x7D6F001A00D62480"
+          ]
+        },
+        "mustMatch": "^recloud: begun recloud:0x7D6F001A00D62480$",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-poll"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "recloud: (recloud out lot=0x7D6F001A00D62480 objects=[0-9]+ |recloud refused|REFUSED|FAIL)"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 180
+        },
+        "note": "cycle 2/3: Central Park re-cloud (sliced drop), answered after the last slice"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 5,
+        "note": "re-cloud and page-in run on unpaused frames only"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-in"
+          ]
+        },
+        "mustMatch": "recloud: in asked [0-9]+ started [0-9]+",
+        "note": "cycle 2/3: the festival lot is special due and pages straight back in (asked may be 0 when it already did)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.RecloudPending"
+        },
+        "note": "page-in done",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.RecloudPending"
+          },
+          "all": [
+            {
+              "path": "",
+              "equals": 0
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.PageInCostCount",
+          "args": [
+            "recloud:0x7D6F001A00D62480"
+          ]
+        },
+        "note": "cycle 2/3: its pagein-cost line (10 frames after the check)",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.PageInCostCount",
+            "args": [
+              "recloud:0x7D6F001A00D62480"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "atLeast": 2
+            }
+          ],
+          "everyS": 2,
+          "maxS": 120
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud:0x7D6F001A00D62480"
+          ]
+        },
+        "mustMatch": "^recloud: begun recloud:0x7D6F001A00D62480$",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-poll"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "recloud: (recloud out lot=0x7D6F001A00D62480 objects=[0-9]+ |recloud refused|REFUSED|FAIL)"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 180
+        },
+        "note": "cycle 3/3: Central Park re-cloud (sliced drop), answered after the last slice"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 5,
+        "note": "re-cloud and page-in run on unpaused frames only"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-in"
+          ]
+        },
+        "mustMatch": "recloud: in asked [0-9]+ started [0-9]+",
+        "note": "cycle 3/3: the festival lot is special due and pages straight back in (asked may be 0 when it already did)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.RecloudPending"
+        },
+        "note": "page-in done",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.RecloudPending"
+          },
+          "all": [
+            {
+              "path": "",
+              "equals": 0
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.PageInCostCount",
+          "args": [
+            "recloud:0x7D6F001A00D62480"
+          ]
+        },
+        "note": "cycle 3/3: its pagein-cost line (10 frames after the check)",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.PageInCostCount",
+            "args": [
+              "recloud:0x7D6F001A00D62480"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "atLeast": 3
+            }
+          ],
+          "everyS": 2,
+          "maxS": 120
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "roundtrip"
+          ]
+        },
+        "mustMatch": "cloudedborn: roundtrip listed [1-9][0-9]* equal [1-9][0-9]* differs 0 pending 0",
+        "note": "round trip equal after page-in (also on the seeded lot)"
+      }
+    ],
+    "regexCases": {
+      "^recloud: begun recloud:0x7D6F001A00D62480$": {
+        "match": [
+          "recloud: begun recloud:0x7D6F001A00D62480"
+        ],
+        "noMatch": [
+          "recloud: begun recloud:0x0000000000000001",
+          "recloud: begun recloud:0x7D6F001A00D62480 again"
+        ]
+      },
+      "recloud: in asked [0-9]+ started [0-9]+": {
+        "match": [
+          "recloud: in asked 0 started 0",
+          "recloud: in asked 1 started 1"
+        ],
+        "noMatch": [
+          "recloud: in asked none"
+        ]
+      }
+    }
+  },
+  {
+    "id": "clouded-pagein-cost-ol",
+    "bug": "page-in cost per step unknown: the sliced page-in (docs/384) cannot be sized against the 5 s edge wait",
+    "fix": "kCloudedPageInCost + [Clouded] PageInCost: per-step page-in timers (docs/384 §7)",
+    "save": "menu",
+    "note": "docs/384 §7 M0 on Oasis Landing: SV mark game, OL mark trip, SV born game 2, trip 2 to OL (its fill: The Campus 0x37020057BB38CB80 first-visit born page-in), then 3 cycles of recloud:<Campus> and recloud-in, each waiting for its pagein-cost line. Needs kCloudedPageInCost on and [Clouded] PageInCost=1. Measurement only, no pass or fail on time.",
+    "expect": "pagein-cost lines path=recloud x3 and path=born x1 for 0x37020057BB38CB80; recloud in census=equal x3",
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330
+        },
+        "note": "accept Mod Scripts Found at the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 1800,
+          "accept_all": true,
+          "all_seconds": 1800
+        },
+        "note": "the autopilot accepts new-game dialogs"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Sunset Valley.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 1 on Sunset Valley (home world; its own born list is game 1 mark)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (player new-game path)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 5,
+        "note": "EA spawns the time portal (TimePortal intro) from 12:00 of day 1, once CanRunIntroSpawn holds (14:00 at the latest)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Sims3.Gameplay.Objects.Miscellaneous.TimePortal.TimePortalExists"
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Sims3.Gameplay.Objects.Miscellaneous.TimePortal.TimePortalExists"
+          },
+          "all": [
+            {
+              "path": "",
+              "equals": true
+            }
+          ],
+          "everyS": 15,
+          "maxS": 1500,
+          "hollow": "EA placed no time portal in 25 min (intro alarm)"
+        },
+        "note": "wait for EA's own portal intro (no harness placement)"
+      },
+      {
+        "cmd": "travel_future",
+        "args": {
+          "prepare": true
+        },
+        "waitS": 30,
+        "until": {
+          "cmd": "travel_state",
+          "all": [
+            {
+              "path": "world_type",
+              "equals": "Future"
+            },
+            {
+              "path": "in_travel",
+              "equals": false
+            }
+          ],
+          "everyS": 10,
+          "maxS": 1200
+        },
+        "note": "trip 1 to Oasis Landing through the portal (queued portal Travel; first arrival of this save = a .world load)"
+      },
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": true
+            },
+            {
+              "path": "sub_state",
+              "equals": "LiveModeState"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 600
+        },
+        "note": "arrived, live mode"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "mustMatch": "cloudedborn: status left 0 marks [1-9]",
+        "note": "mark trip: Oasis Landing marked (no born lots in the mark game)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "maptagpos-base"
+          ]
+        },
+        "mustMatch": "cloudedborn: maptagpos-base stored \\d+",
+        "soft": true,
+        "note": "mark game: map tag positions baseline"
+      },
+      {
+        "cmd": "travel_home",
+        "args": {},
+        "waitS": 30,
+        "until": {
+          "cmd": "travel_state",
+          "all": [
+            {
+              "path": "world_type",
+              "equals": "Base"
+            },
+            {
+              "path": "in_travel",
+              "equals": false
+            }
+          ],
+          "everyS": 10,
+          "maxS": 1200
+        },
+        "note": "back through the portal (agent prepares it first)"
+      },
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": true
+            },
+            {
+              "path": "sub_state",
+              "equals": "LiveModeState"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 600
+        },
+        "note": "home, live mode"
+      },
+      {
+        "cmd": "main_menu",
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600
+        },
+        "note": "quit to the main menu"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Sunset Valley.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 2 on Sunset Valley (home world; its own born list is game 2 born)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (player new-game path)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 5,
+        "note": "EA spawns the time portal (TimePortal intro) from 12:00 of day 1, once CanRunIntroSpawn holds (14:00 at the latest)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Sims3.Gameplay.Objects.Miscellaneous.TimePortal.TimePortalExists"
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Sims3.Gameplay.Objects.Miscellaneous.TimePortal.TimePortalExists"
+          },
+          "all": [
+            {
+              "path": "",
+              "equals": true
+            }
+          ],
+          "everyS": 15,
+          "maxS": 1500,
+          "hollow": "EA placed no time portal in 25 min (intro alarm)"
+        },
+        "note": "wait for EA's own portal intro (no harness placement)"
+      },
+      {
+        "cmd": "travel_future",
+        "args": {
+          "prepare": true
+        },
+        "waitS": 30,
+        "until": {
+          "cmd": "travel_state",
+          "all": [
+            {
+              "path": "world_type",
+              "equals": "Future"
+            },
+            {
+              "path": "in_travel",
+              "equals": false
+            }
+          ],
+          "everyS": 10,
+          "maxS": 1200
+        },
+        "note": "trip 2 to Oasis Landing through the portal (queued portal Travel; first arrival of this save = a .world load)"
+      },
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": true
+            },
+            {
+              "path": "sub_state",
+              "equals": "LiveModeState"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 600
+        },
+        "note": "arrived, live mode"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 10
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornLeft"
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornLeft"
+          },
+          "all": [
+            {
+              "path": "",
+              "equals": 0
+            }
+          ],
+          "everyS": 20,
+          "maxS": 1200
+        },
+        "note": "every born lot paged in (re-cloud needs a loaded lot)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud:0x37020057BB38CB80"
+          ]
+        },
+        "mustMatch": "^recloud: begun recloud:0x37020057BB38CB80$",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-poll"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "recloud: (recloud out lot=0x37020057BB38CB80 objects=[0-9]+ |recloud refused|REFUSED|FAIL)"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 180
+        },
+        "note": "cycle 1/3: The Campus re-cloud (sliced drop), answered after the last slice"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 5,
+        "note": "re-cloud and page-in run on unpaused frames only"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-in"
+          ]
+        },
+        "mustMatch": "recloud: in asked [0-9]+ started [0-9]+",
+        "note": "cycle 1/3: page The Campus back in"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.RecloudPending"
+        },
+        "note": "page-in done",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.RecloudPending"
+          },
+          "all": [
+            {
+              "path": "",
+              "equals": 0
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.PageInCostCount",
+          "args": [
+            "recloud:0x37020057BB38CB80"
+          ]
+        },
+        "note": "cycle 1/3: its pagein-cost line (10 frames after the check)",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.PageInCostCount",
+            "args": [
+              "recloud:0x37020057BB38CB80"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "atLeast": 1
+            }
+          ],
+          "everyS": 2,
+          "maxS": 120
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud:0x37020057BB38CB80"
+          ]
+        },
+        "mustMatch": "^recloud: begun recloud:0x37020057BB38CB80$",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-poll"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "recloud: (recloud out lot=0x37020057BB38CB80 objects=[0-9]+ |recloud refused|REFUSED|FAIL)"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 180
+        },
+        "note": "cycle 2/3: The Campus re-cloud (sliced drop), answered after the last slice"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 5,
+        "note": "re-cloud and page-in run on unpaused frames only"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-in"
+          ]
+        },
+        "mustMatch": "recloud: in asked [0-9]+ started [0-9]+",
+        "note": "cycle 2/3: page The Campus back in"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.RecloudPending"
+        },
+        "note": "page-in done",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.RecloudPending"
+          },
+          "all": [
+            {
+              "path": "",
+              "equals": 0
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.PageInCostCount",
+          "args": [
+            "recloud:0x37020057BB38CB80"
+          ]
+        },
+        "note": "cycle 2/3: its pagein-cost line (10 frames after the check)",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.PageInCostCount",
+            "args": [
+              "recloud:0x37020057BB38CB80"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "atLeast": 2
+            }
+          ],
+          "everyS": 2,
+          "maxS": 120
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud:0x37020057BB38CB80"
+          ]
+        },
+        "mustMatch": "^recloud: begun recloud:0x37020057BB38CB80$",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-poll"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "recloud: (recloud out lot=0x37020057BB38CB80 objects=[0-9]+ |recloud refused|REFUSED|FAIL)"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 180
+        },
+        "note": "cycle 3/3: The Campus re-cloud (sliced drop), answered after the last slice"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 5,
+        "note": "re-cloud and page-in run on unpaused frames only"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-in"
+          ]
+        },
+        "mustMatch": "recloud: in asked [0-9]+ started [0-9]+",
+        "note": "cycle 3/3: page The Campus back in"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.RecloudPending"
+        },
+        "note": "page-in done",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.RecloudPending"
+          },
+          "all": [
+            {
+              "path": "",
+              "equals": 0
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.PageInCostCount",
+          "args": [
+            "recloud:0x37020057BB38CB80"
+          ]
+        },
+        "note": "cycle 3/3: its pagein-cost line (10 frames after the check)",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.PageInCostCount",
+            "args": [
+              "recloud:0x37020057BB38CB80"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "atLeast": 3
+            }
+          ],
+          "everyS": 2,
+          "maxS": 120
+        }
+      }
+    ],
+    "regexCases": {
+      "^recloud: begun recloud:0x37020057BB38CB80$": {
+        "match": [
+          "recloud: begun recloud:0x37020057BB38CB80"
+        ],
+        "noMatch": [
+          "recloud: begun recloud:0x0000000000000001",
+          "recloud: begun recloud:0x37020057BB38CB80 again"
+        ]
+      },
+      "recloud: in asked [0-9]+ started [0-9]+": {
+        "match": [
+          "recloud: in asked 0 started 0",
+          "recloud: in asked 1 started 1"
+        ],
+        "noMatch": [
+          "recloud: in asked none"
+        ]
+      }
+    }
+  },
+  {
     "id": "sweep-ep1",
     "bug": "docs/267: EP1 World Adventures has 286 script types, 271 never seen in our runs; their interactions never ran under our routing / Mono changes",
     "fix": "measurement only: forced interaction sweep of every definition the pack brings (docs/268)",
