@@ -393,3 +393,15 @@ gate, freeze / activation order, household never refused, the wait never cancels
 - Objects made by P2 slices before done are visible until the done return (§12.1).
 - While paused, must-load lots wait in the queue (today they page in while paused).
 - Ledger §706 (I-706-1..5).
+
+### 13.1 Handoff (2026-12-07, `feature/sliced-pagein-1207`)
+
+- **Done:** P1 freeze + P3 ETA / edge wait (§13), selftest `cloudedsliced`, repros + queue `clouded-sliced-pagein-1207`
+  (dry-run clean, NOT RUN), build `ts3fixes.package.sliced-pagein-1207` registered, ledger §706, PLAN / index lines,
+  interfaces §12 (pushed early for P2 and P4).
+- **Left:** run the queue; read `activated hidden=` against the page-in object count (I-706-1); P2's `PageInSlice` (ic
+  version 5) then a 150 m ETA job (`activated` before arrival, max tick under 16 ms); the P4 ring lane fills
+  `SpiRecloudRefusal` and uses `SpiRequest`.
+- **Next step:** run `clouded-sliced-pagein-1207` on a quiet game slot; FAILs through triage-diff.ts.
+- **Risks:** §13 risks; the edge wait happens where the Sim stands (not at the boundary): Rodney to confirm; a rebase onto
+  newer merge/clouded-1207 heads conflicts in `CbRunChecks` / `CbFinish` (M0 timers sit beside the sliced lines).
