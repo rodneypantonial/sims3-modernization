@@ -232952,9 +232952,14 @@
           "all": [
             {
               "path": "",
-              "matches": "recloud: (recloud out lot=0x7D6F001A00D62480 objects=[0-9]+ |recloud refused|REFUSED|FAIL)"
+              "matches": "recloud: (recloud out lot=0x7D6F001A00D62480 objects=[0-9]+ |REFUSED|FAIL)"
             }
           ],
+          "retryOn": {
+            "path": "",
+            "matches": "^recloud: recloud refused lot=0x7D6F001A00D62480: ",
+            "maxS": 150
+          },
           "everyS": 2,
           "maxS": 180
         },
@@ -233047,9 +233052,14 @@
           "all": [
             {
               "path": "",
-              "matches": "recloud: (recloud out lot=0x7D6F001A00D62480 objects=[0-9]+ |recloud refused|REFUSED|FAIL)"
+              "matches": "recloud: (recloud out lot=0x7D6F001A00D62480 objects=[0-9]+ |REFUSED|FAIL)"
             }
           ],
+          "retryOn": {
+            "path": "",
+            "matches": "^recloud: recloud refused lot=0x7D6F001A00D62480: ",
+            "maxS": 150
+          },
           "everyS": 2,
           "maxS": 180
         },
@@ -233142,9 +233152,14 @@
           "all": [
             {
               "path": "",
-              "matches": "recloud: (recloud out lot=0x7D6F001A00D62480 objects=[0-9]+ |recloud refused|REFUSED|FAIL)"
+              "matches": "recloud: (recloud out lot=0x7D6F001A00D62480 objects=[0-9]+ |REFUSED|FAIL)"
             }
           ],
+          "retryOn": {
+            "path": "",
+            "matches": "^recloud: recloud refused lot=0x7D6F001A00D62480: ",
+            "maxS": 150
+          },
           "everyS": 2,
           "maxS": 180
         },
