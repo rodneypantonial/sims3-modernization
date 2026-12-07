@@ -109,15 +109,15 @@ static void __cdecl ClSlGcPush() {
         } else if (s.fiberSp && s.fiberSp < s.fiberTop) g_clSlPushStack(s.fiberSp, s.fiberTop), k.spGcPushFiber++;  // the dormant fiber
         return;
     }
-    // another thread collects with the sim thread stopped (not expected: only the sim thread collects, docs/29 §4.5): push the
-    // sim thread's stack that is not live: the dormant side exactly, the live fiber whole (its sp is not read here)
+    // another thread collects with the sim thread stopped ([MonoThread] Mode>=1: the worker; vanilla: only the sim thread, docs/29
+    // §4.5). MtPushOtherRoots (chained behind us) pushes the sim thread's registers and its registered main stack ([ESP, base)
+    // when ESP is on it, else the whole committed main stack). Here: the fiber's whole committed range, whichever side runs (onFiber
+    // and fiberSp may be one switch stale when the thread was suspended inside ClSlSwitch), and the dormant main side
     k.spGcPushForeign++;
-    if (s.onFiber) {
-        if (s.mainSp && s.mainSp < s.mainTop) g_clSlPushStack(s.mainSp, s.mainTop);
-        MEMORY_BASIC_INFORMATION mbi;
-        if (s.fiberTop && VirtualQuery((const void*)(uintptr_t)(s.fiberTop - 4), &mbi, sizeof mbi) && mbi.State == MEM_COMMIT)
-            g_clSlPushStack((DWORD)(uintptr_t)mbi.BaseAddress, s.fiberTop);
-    } else if (s.fiberSp && s.fiberSp < s.fiberTop) g_clSlPushStack(s.fiberSp, s.fiberTop);
+    if (s.mainSp && s.mainSp < s.mainTop) g_clSlPushStack(s.mainSp, s.mainTop);
+    MEMORY_BASIC_INFORMATION mbi;
+    if (s.fiberTop && VirtualQuery((const void*)(uintptr_t)(s.fiberTop - 4), &mbi, sizeof mbi) && mbi.State == MEM_COMMIT)
+        g_clSlPushStack((DWORD)(uintptr_t)mbi.BaseAddress, s.fiberTop);
 }
 // at the first sliced page-in (sim thread, after every Apply: chains [MonoThread]'s hook when that one is in): EA's tail
 // `mov eax,[0x11949CC]; test eax,eax; jz; jmp eax` at 0xE4D9DC and GC_push_all_stack's head checked first; NULL = installed

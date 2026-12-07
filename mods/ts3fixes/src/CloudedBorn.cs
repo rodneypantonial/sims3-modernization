@@ -1493,7 +1493,9 @@ namespace Ts3Fixes
             for (int i = 0; i < n; i++)
             {
                 ulong id = CloudedIc.Id(i);
-                if (CbBackedOff(id) || RcIsOut(id)) continue;   // a re-clouded lot comes back on a must-load, never by the fill
+                // a re-clouded lot comes back on a must-load, never by the fill; nor one whose sliced drop is still running (its row is
+                // written before the last slice: preload-ring-sv-1207 c1207r2c, the fill flushed the drop and paged the lot straight back in)
+                if (CbBackedOff(id) || RcIsOut(id) || RcSlicing(id)) continue;
                 Lot lot = LotManager.GetLot(id);
                 float d = lot == null ? float.MaxValue - 1 : CldDist(cam, lot);
                 if (d < bestD) { bestD = d; best = id; }

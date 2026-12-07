@@ -63,6 +63,15 @@ static __declspec(naked) void TslRegCall() {
         ret
     }
 }
+// [MonoThread] Mode>=1: a worker thread collects (the sim thread stopped on either side)
+static DWORD WINAPI TslForeignCollect(void*) { g_tslSeen = 0; ClSlGcPush(); return 0; }
+static int TslForeign() {
+    HANDLE t = CreateThread(NULL, 0, TslForeignCollect, NULL, 0, NULL);
+    assert(t);
+    WaitForSingleObject(t, INFINITE);
+    CloseHandle(t);
+    return g_tslSeen;
+}
 static void TslBodyGc() {
     volatile DWORD mark = 0xFEEDF00D;
     g_tslMarkFiber = (DWORD)(uintptr_t)&mark;
@@ -70,12 +79,14 @@ static void TslBodyGc() {
     g_tslSeen = 0;
     ClSlGcPush();  // a collection on the fiber: the main stack is pushed too
     assert((g_tslSeen & 4) && mark == 0xFEEDF00D);
+    assert((TslForeign() & 6) == 6);  // a worker collects while the sim thread is on the fiber: the fiber whole, the dormant main side
 }
 static DWORD TslServeGc(int kind, const DWORD*) {
     if (kind == CL_SL_PROGRESS) {
         g_tslSeen = 0;
         ClSlGcPush();
         assert((g_tslSeen & 3) == 3);  // the fiber's marker local and its spilled ebx
+        assert((TslForeign() & 3) == 3);  // a worker collects with the fiber dormant: the same
     }
     return 0;
 }
@@ -149,11 +160,12 @@ static void TestClSliced() {
         g_clSlGcOrig = TslGcOrig, g_clSlPushStack = TslPush, g_tslOrigN = 0;
         const LONG pm = ts3native_counters.spGcPushMain, pf = ts3native_counters.spGcPushFiber;
         assert(ClSlStart(TslBodyGc, TslServeGc) == NULL && g_clSlc.fiberTop);
-        assert(TslRunAll(0) == 1 && !g_clSlc.faulted && g_tslOrigN == 2 && mainMark == 0xA11CE5ED);
-        assert(ts3native_counters.spGcPushMain == pm + 1 && ts3native_counters.spGcPushFiber == pf + 1);
+        const LONG pw = ts3native_counters.spGcPushForeign;
+        assert(TslRunAll(0) == 1 && !g_clSlc.faulted && g_tslOrigN == 4 && mainMark == 0xA11CE5ED);
+        assert(ts3native_counters.spGcPushMain == pm + 1 && ts3native_counters.spGcPushFiber == pf + 1 && ts3native_counters.spGcPushForeign == pw + 2);
         g_tslPushes = 0;
         ClSlGcPush();  // no body in flight: EA's push only
-        assert(g_tslPushes == 0 && g_tslOrigN == 3);
+        assert(g_tslPushes == 0 && g_tslOrigN == 5);
         g_clSlGcOrig = orig, g_clSlPushStack = push;
     }
     // SlicedGcStress: one collection per slice on the fiber, one after each served create

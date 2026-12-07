@@ -3377,6 +3377,26 @@ static DWORD WINAPI MtVictim(void*) {
     return marker == 0xC0FFEE11 ? 0 : 1;
 }
 static DWORD WINAPI MtOtherRegister(void*) { return MtRegisterCurrentThread() ? 1 : 0; }
+// docs/384 §14.2 with [MonoThread] Mode>=1: the victim runs on a fiber (as the sim thread inside a sliced page-in)
+static volatile DWORD g_mtFiberMarkerAt;
+static void* g_mtVictimMain;
+static void WINAPI MtVictimFiber(void*) {
+    volatile DWORD marker = 0xF1BE11;
+    g_mtFiberMarkerAt = (DWORD)(uintptr_t)&marker;
+    SetEvent(g_mtReady);
+    WaitForSingleObject(g_mtQuit, INFINITE);
+    SwitchToFiber(g_mtVictimMain);
+}
+static DWORD WINAPI MtVictimOnFiber(void*) {
+    g_mtBase = (DWORD)(uintptr_t)((NT_TIB*)NtCurrentTeb())->StackBase;
+    g_mtTid = GetCurrentThreadId();
+    g_mtVictimMain = ConvertThreadToFiber(NULL);
+    void* f = CreateFiberEx(64 << 10, 1 << 20, 0, MtVictimFiber, NULL);
+    if (!g_mtVictimMain || !f) return 1;
+    SwitchToFiber(f);
+    DeleteFiber(f);
+    return 0;
+}
 
 static void TestMonoThread() {
     g_mtOrigPush = MtFakeOrig; g_mtPushOne = MtFakeOne; g_mtPushStack = MtFakeStack; g_mtNewThread = MtFakeNewThread;
@@ -3427,6 +3447,39 @@ static void TestMonoThread() {
     GetExitCodeThread(t, &code);
     assert(code == 0);
     CloseHandle(t);
+    // ESP on the registered stack or not (another reservation: heap, a fiber's stack)
+    {
+        volatile DWORD here = 0;
+        const DWORD myBase = (DWORD)(uintptr_t)((NT_TIB*)NtCurrentTeb())->StackBase;
+        assert(MtEspOnStack((DWORD)(uintptr_t)&here, myBase));
+        assert(!MtEspOnStack(myBase, myBase) && !MtEspOnStack(0, myBase));
+        void* heap = VirtualAlloc(NULL, 4096, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);
+        assert(heap && !MtEspOnStack((DWORD)(uintptr_t)heap + 16, myBase));
+        VirtualFree(heap, 0, MEM_RELEASE);
+    }
+    // the victim on a fiber: its 7 registers, and its registered stack whole (ESP is in the fiber's reservation: never
+    // [fiber ESP, base)); counted as a context fail
+    {
+        ResetEvent(g_mtReady); ResetEvent(g_mtQuit);
+        HANDLE tf = CreateThread(NULL, 0, MtVictimOnFiber, NULL, 0, NULL);
+        WaitForSingleObject(g_mtReady, INFINITE);
+        assert(SuspendThread(tf) != (DWORD)-1);
+        e[6] = g_mtTid; e[7] = (DWORD)(uintptr_t)tf; e[8] = g_mtBase; e[9] = 1;
+        const int ones = g_mtOnes, stacks = g_mtStacks;
+        const LONG fails = k.mtCtxFails;
+        MtPushOtherRoots();
+        assert(g_mtOnes == ones + 7 && g_mtStacks == stacks + 1 && k.mtCtxFails == fails + 1);
+        const int s = stacks < 4 ? stacks : 3;
+        if (stacks < 4) assert(g_mtHi[s] == g_mtBase && (g_mtLo[s] & 0xFFF) == 0 && g_mtLo[s] < g_mtBase);
+        assert(!(g_mtFiberMarkerAt >= g_mtLo[s] && g_mtFiberMarkerAt < g_mtHi[s]));  // the fiber is ClSlGcPush's part
+        ResumeThread(tf);
+        SetEvent(g_mtQuit);
+        WaitForSingleObject(tf, INFINITE);
+        code = 1;
+        GetExitCodeThread(tf, &code);
+        assert(code == 0);
+        CloseHandle(tf);
+    }
     // P1: only the sim thread registers, once
     g_mtSimTid = me;
     e[1] = me + 7;  // the collector entry is someone else now: "me" is missing

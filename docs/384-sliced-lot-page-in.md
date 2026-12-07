@@ -576,7 +576,7 @@ unrunnable-before-test surface. Atlas build A (Atlas docs/023 §9.10) never buil
   stream status `0x7D77C0`, the object vector growth `0x8621C0`, the object ref release, and the create-failure script
   message (`[0x11D4BC0]` vtable `+0x18`, message `0x7E44AD3`, only when a create returns 0): logged
   `sliced-pagein: create-fail-msg-on-fiber` if it ever runs (counted, see below).
-- **Refused** (one-call page-in instead, logged once): `[MonoThread] Enabled=1` with `Mode>=1` (a worker could start a
+- **Refused** (one-call page-in instead, logged once; `[MonoThread] Mode>=1` no longer refused since §14.4): (was: a worker could start a
   collection while the sim thread's sp is on the fiber), no fiber (`CreateFiberEx` failed), or a fault in an earlier
   sliced page-in this session.
 - **Slices.** `PageInStep(budgetUs)` switches into the fiber and services requests until the fiber ends or the slice
@@ -744,3 +744,18 @@ P2: the native slicer, the icalls `PageInSlice` / `PageInSliced` (the latter onl
 - **Still open** (docs/51 §709): I-384-13-1 (a callee left on the fiber reaching managed; the hook now pushes the main stack if one
   collects there, but a managed frame on the fiber is still outside Mono's own stack walk), I-709-1..3 below. **Not safe to turn on
   for players** until the queue is green; safe to run the queue.
+
+### 14.4 With `[MonoThread] Mode>=1` (2026-12-08, `bugfix/r2-sliced-reds-1208`, set clouded-1207r2d, NOT RUN)
+
+Chain clouded-1207r2c: every P2 job logged `SKIP clouded: sliced page-in SlicedPageIn=1 refused why=[MonoThread] Enabled=1 Mode=1`
+and never sliced, because the release ini has `[MonoThread] Enabled=1 Mode=1` (docs/222 §11.6). The refusal (§14.1) meant the sliced
+page-in could never run in the shipping set. Removed; what a worker's collection now pushes while a body is in flight:
+- **`MtPushOtherRoots`** (monothread.cpp): the suspended sim thread's 7 registers always; its stack `[ESP, base)` only when ESP lies
+  in the same reservation as `base - 4` (`MtEspOnStack`, VirtualQuery `AllocationBase`), else the whole committed registered stack
+  (the old fallback, counted in `mtCtxFails`). Before, an ESP on the fiber within 64 MB below the main base made `[fiber ESP, base)`
+  one range across unrelated memory.
+- **`ClSlGcPush`** foreign branch: the fiber's whole committed range and the dormant main side `[mainSp, mainTop)`, whichever side runs
+  (a thread suspended inside `ClSlSwitch` has `onFiber` / `fiberSp` one switch stale).
+- Start line `OK   clouded: sliced page-in with [MonoThread] Mode=N: ...` when both are on. ts3native `0.36.315-c1207r2d`.
+- Tests: native `TestMonoThread` (ESP on / off the registered stack; a victim on a fiber: registers + whole main stack, the fiber not
+  read), `TestClSliced` (a foreign thread collects with the sim thread on each side: fiber marker, spilled ebx, main marker).

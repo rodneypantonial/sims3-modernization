@@ -30,7 +30,8 @@ const cpn = readFileSync(join(ROOT, 'native', 'ts3native', 'compaction.cpp'), 'u
 const ini = readFileSync(join(ROOT, 'native', 'ts3native', 'ts3native.ini'), 'utf8');
 const shape: [string, boolean][] = [
   ['switch default off', /kCloudedPreload = false;/.test(inst) && /<kCloudedPreload value="False" \/>/.test(xml)],
-  ['switch gate: tuning + cloudedborn + native live', /Instantiator\.kCloudedPreload && ShortcutOn\("cloudedborn"\) && CbLive\(\)/.test(pr)],
+  ['switch gate: tuning + cloudedborn + native live', /Instantiator\.kCloudedPreload && !sPlHarnessOff && ShortcutOn\("cloudedborn"\) && CbLive\(\)/.test(pr)],
+  ['harness off is set only by CloudedPreloadCheck off / on', (pr.match(/sPlHarnessOff = /g) || []).length === 1 && /if \(op == "off" \|\| op == "on"\) \{ sPlHarnessOff = op == "off";/.test(pr)],
   ['CbStep calls the ring before the pause line', /if \(CdPageOne\(\)\) return;[^\n]*\n\s*if \(PlStep\(tickMs\)\) return;[^\n]*\n\s*if \(sCbHold \|\| Sims3\.Gameplay\.Gameflow\.CurrentGameSpeed == /.test(born)],
   ['player pause = Pause, no speed lock, live, not travelling (docs/384 §13.2)', /GameSpeed\.Pause && !Sims3\.Gameplay\.Gameflow\.GameSpeedLocked && GameStates\.IsLiveState\s+&& !GameStates\.IsTravelling/.test(pr)],
   ['seam fallback starts nothing in a pause (it cannot hide the lot)', /if \(Sims3\.Gameplay\.Gameflow\.CurrentGameSpeed == Sims3\.SimIFace\.Gameflow\.GameSpeed\.Pause\) return false;\s+PsReq best = null;/.test(ps)],

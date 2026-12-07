@@ -28,7 +28,8 @@ namespace Ts3Fixes
     public static partial class Fixes
     {
         const int kPlReq = 6041, kPlDone = 6042, kPlCancel = 6043, kPlGated = 6044, kPlCapped = 6045;
-        static bool PlOn() { return Instantiator.kCloudedPreload && ShortcutOn("cloudedborn") && CbLive(); }
+        static bool PlOn() { return Instantiator.kCloudedPreload && !sPlHarnessOff && ShortcutOn("cloudedborn") && CbLive(); }
+        static bool sPlHarnessOff;   // harness "off" / "on" only: a repro that re-clouds a lot next to the household (pagein-cost-sv)
 
         sealed class PlLot { public ulong Id; public int State; public long ReqAt, LoadedAt; }
         static readonly Dictionary<ulong, PlLot> sPlLots = new Dictionary<ulong, PlLot>();
@@ -217,6 +218,9 @@ namespace Ts3Fixes
                 bool flat = c[kPlReq] == sPlMark[0] && c[kPlDone] == sPlMark[1] && c[kPlCancel] == sPlMark[2];
                 return "clouded-preload: flat " + (flat ? "ok" : "changed") + " gated=" + (c[kPlGated] - sPlMark[3]);
             }
+            // off / on: the ring stops (no joins, no holds) until "on"; for repros that cycle re-clouds of a lot inside the ring
+            // (p2gc-recloud-sv-1207 c1207r2c: Central Park 278 m from the household joined, the 3rd re-cloud was refused)
+            if (op == "off" || op == "on") { sPlHarnessOff = op == "off"; return "clouded-preload: harness " + op + " members=" + sPlLots.Count; }
             if (op == "arm") return PlArm();
             if (op == "walk") return PlWalk();
             return "clouded-preload: unknown op " + op;

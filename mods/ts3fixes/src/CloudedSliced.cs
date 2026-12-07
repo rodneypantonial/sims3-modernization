@@ -443,12 +443,13 @@ namespace Ts3Fixes
                     uint n = CloudedIc.Expect(Lo(id), Hi(id), 0);
                     if (n > bn) { second = best; sn = bn; best = l; bn = n; } else if (n > sn) { second = l; sn = n; }
                 }
-                Lot lot = op == "hhvisit" ? best : second;
+                // hhvisit2 takes the biggest when only one venue is left clouded (Play pages the rest in: sliced-edgecap-sv-1207 c1207r2c, left 1)
+                Lot lot = op == "hhvisit" || second == null ? best : second;
                 if (lot == null) return "sliced-pagein: hhvisit no clouded venue";
                 sSpiLast = lot.LotId;
                 InteractionInstance ii = VisitCommunityLot.Singleton.CreateInstance(lot, who, new InteractionPriority(InteractionPriorityLevel.UserDirected), false, true);
                 bool queued = who.InteractionQueue.Add(ii);
-                string hv = "sliced-pagein: hhvisit lot=0x" + lot.LotId.ToString("X16") + " objects=" + (op == "hhvisit" ? bn : sn) + " dist=" + CldDist(who.Position, lot).ToString("F0") + " queued=" + queued + " state=" + SpiState(lot.LotId);
+                string hv = "sliced-pagein: hhvisit lot=0x" + lot.LotId.ToString("X16") + " objects=" + (lot == best ? bn : sn) + " dist=" + CldDist(who.Position, lot).ToString("F0") + " queued=" + queued + " state=" + SpiState(lot.LotId);
                 DiagLine(hv);
                 return hv;
             }

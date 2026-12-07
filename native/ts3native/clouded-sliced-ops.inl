@@ -289,17 +289,17 @@ static int ClPageInSyncImpl(ClU64 id) {
     return ClPageInImpl(id);
 }
 // ApplyClouded: [Clouded] SlicedPageIn=1 (default 0), Born live
+// [MonoThread] Mode>=1 (release: Enabled=1 Mode=1) is no longer refused (1208): a worker collecting while the sim thread is on
+// the fiber gets the fiber whole from ClSlGcPush and the sim thread's registers and main stack from MtPushOtherRoots, which
+// no longer reads [fiber ESP, main base) as one range (MtEspOnStack)
 static void ClSlApply(const wchar_t* ini) {
-    const int mt = (int)GetPrivateProfileIntW(L"MonoThread", L"Enabled", 0, ini), mode = (int)GetPrivateProfileIntW(L"MonoThread", L"Mode", 0, ini);
-    if (mt == 1 && mode >= 1) {
-        InterlockedIncrement(&ts3native_counters.spRefused);
-        Log("SKIP clouded: sliced page-in SlicedPageIn=1 refused why=[MonoThread] Enabled=1 Mode=%d (a worker could collect while the sim thread runs on the fiber): one-call page-ins", mode);
-        return;
-    }
     const bool create = g_clKeepOn || g_rkOn || PatchCalls("clouded: sliced page-in create (0x939B60 at 0xC71067 gated)", kClKeepSite, 1);
     const bool sites = create && PatchCalls("clouded: sliced page-in progress 0xC5FB60 at 0xC7112C, destroy 0x939420 at 0xC7122A (pass-through off the fiber)", kClSlSites, 2);
     g_clSlOn = create && sites;
     g_clSlGcStress = g_clSlOn && GetPrivateProfileIntW(L"Clouded", L"SlicedGcStress", 0, ini) != 0;  // diagnostic (docs/384 §14.2)
+    const int mt = (int)GetPrivateProfileIntW(L"MonoThread", L"Enabled", 0, ini), mode = (int)GetPrivateProfileIntW(L"MonoThread", L"Mode", 0, ini);
+    if (g_clSlOn && mt == 1 && mode >= 1)
+        Log("OK   clouded: sliced page-in with [MonoThread] Mode=%d: a worker's collection pushes the fiber whole and the sim thread's main stack", mode);
     if (g_clSlGcStress) Log("OK   clouded: sliced page-in SlicedGcStress=1 (GC_gcollect 0xE4A0B0 after each served create and once per slice on the fiber)");
     if (g_clSlOn)
         Log("OK   clouded: sliced page-in SlicedPageIn=1 (create 0xC71067, progress 0xC7112C, destroy 0xC7122A patched and read back; script context +8/+0xC and lot "

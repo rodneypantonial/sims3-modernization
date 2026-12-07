@@ -233538,7 +233538,7 @@
     "bug": "page-in cost per step unknown: the sliced page-in (docs/384) cannot be sized against the 5 s edge wait",
     "fix": "kCloudedPageInCost + [Clouded] PageInCost: per-step page-in timers (docs/384 §7)",
     "save": "menu",
-    "note": "docs/384 §7 M0 on Sunset Valley: born game (mark game, then born game 2 and its fill: Central Park first-visit born page-in), spawn-gate seed (since 69b170f33 it picks a lot that is not special due, so Central Park 0x7D6F001A00D62480 keeps its festival count, 726 in rerun2), then 3 cycles of re-cloud and its special-due page-in, each waiting for its pagein-cost line; round trip equal at the end. Needs kCloudedPageInCost + kCloudedSpawnGate on and [Clouded] PageInCost=1. Measurement only, no pass or fail on time.",
+    "note": "docs/384 §7 M0 on Sunset Valley: born game (mark game, then born game 2 and its fill: Central Park first-visit born page-in), spawn-gate seed (since 69b170f33 it picks a lot that is not special due, so Central Park 0x7D6F001A00D62480 keeps its festival count, 726 in rerun2), then 3 cycles of re-cloud and its special-due page-in, each waiting for its pagein-cost line; round trip equal at the end. Needs kCloudedPageInCost + kCloudedSpawnGate on and [Clouded] PageInCost=1. Measurement only, no pass or fail on time. The preload ring is stopped for the cycles (harness off / on, 1208).",
     "expect": "pagein-cost lines path=recloud x3 and path=born x1 for 0x7D6F001A00D62480; recloud in census=equal x3; round trip differs 0",
     "steps": [
       {
@@ -233723,6 +233723,27 @@
           "everyS": 20,
           "maxS": 1200
         }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.SlicedPageInCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "switch read-back: the sliced page-in status line (p2= native slicer present); 'sliced-pagein: off' when kCloudedSlicedPageIn is off"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedPreloadCheck",
+          "args": [
+            "off"
+          ]
+        },
+        "mustMatch": "^clouded-preload: harness off members=[0-9]+$",
+        "note": "the preload ring stops for the cycles: Central Park is 278 m from Villa Alto, the ring joins it after a re-cloud and then refuses the next re-cloud (p2gc-recloud-sv-1207 c1207r2c, cycle 3)"
       },
       {
         "soft": true,
@@ -234040,6 +234061,17 @@
       {
         "cmd": "reflect_call",
         "args": {
+          "path": "Ts3Fixes.Fixes.CloudedPreloadCheck",
+          "args": [
+            "on"
+          ]
+        },
+        "mustMatch": "^clouded-preload: harness on members=[0-9]+$",
+        "note": "the preload ring runs again"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
           "path": "Ts3Fixes.Fixes.CloudedBornCheck",
           "args": [
             "roundtrip"
@@ -234066,6 +234098,25 @@
         ],
         "noMatch": [
           "recloud: in asked none"
+        ]
+      },
+      "^clouded-preload: harness off members=[0-9]+$": {
+        "match": [
+          "clouded-preload: harness off members=0",
+          "clouded-preload: harness off members=3"
+        ],
+        "noMatch": [
+          "clouded-preload: unknown op off",
+          "clouded-preload: harness on members=0"
+        ]
+      },
+      "^clouded-preload: harness on members=[0-9]+$": {
+        "match": [
+          "clouded-preload: harness on members=1"
+        ],
+        "noMatch": [
+          "clouded-preload: unknown op on",
+          "clouded-preload: harness off members=1"
         ]
       }
     }
