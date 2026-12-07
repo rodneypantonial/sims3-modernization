@@ -98,6 +98,14 @@
       "noMatch": [
         "ts3fixes: sliced-pagein: pausewant lot=0x7D6F001A00D62480 objects=694 state=1"
       ]
+    },
+    "^ts3fixes: sliced-pagein: status p2=1 ": {
+      "match": [
+        "ts3fixes: sliced-pagein: status p2=1 queue=0 flight=0 loading=0 activated=6 npc-refused=0 hh-wait=1 hh-ceiling=0 preload=0 paused-load=2 revealed=2 parked=0"
+      ],
+      "noMatch": [
+        "ts3fixes: sliced-pagein: status p2=0 queue=0 flight=0 loading=0"
+      ]
     }
   },
   "jobs": [
@@ -178,8 +186,7 @@
         "^ts3native 0.36.315-c1207r2 ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedSlicedPageIn(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedPageInEta(, |$)": 1,
-        "^ts3fixes: sliced-pagein: status p2=0 ": 1,
-        "^ts3fixes: sliced-pagein: p2 missing \\(native ic version [0-9]+ < 5\\), single-call page-in$": 1,
+        "^ts3fixes: sliced-pagein: status p2=1 ": 1,
         "^ts3fixes: sliced-pagein: hhvisit lot=0x[0-9A-F]{16} objects=[1-9][0-9]* dist=[0-9]+ queued=True ": 1,
         "^ts3fixes: sliced-pagein: activated lot=0x[0-9A-F]{16} ticks=[0-9]+ max-tick-ms=[0-9.]+ hidden=[1-9][0-9]* restored=[0-9]+ total-ms=[0-9]+ path=(single|sliced)$": 1
       },
@@ -294,8 +301,7 @@
         "^ts3native 0.36.315-c1207r2 ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedSlicedPageIn(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedPageInEta(, |$)": 1,
-        "^ts3fixes: sliced-pagein: status p2=0 ": 1,
-        "^ts3fixes: sliced-pagein: p2 missing \\(native ic version [0-9]+ < 5\\), single-call page-in$": 1,
+        "^ts3fixes: sliced-pagein: status p2=1 ": 1,
         "^ts3fixes: sliced-pagein: hhvisit lot=0x[0-9A-F]{16} objects=[1-9][0-9]* dist=[0-9]+ queued=True ": 1,
         "^ts3fixes: sliced-pagein: hh-ceiling lot=0x[0-9A-F]{16} left-ms=[0-9]+$": 1,
         "^ts3fixes: sliced-pagein: activated lot=0x[0-9A-F]{16} .* path=ceiling$": 1,
@@ -411,8 +417,7 @@
         "^ts3native 0.36.315-c1207r2 ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedSlicedPageIn(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedPageInEta(, |$)": 1,
-        "^ts3fixes: sliced-pagein: status p2=0 ": 1,
-        "^ts3fixes: sliced-pagein: p2 missing \\(native ic version [0-9]+ < 5\\), single-call page-in$": 1,
+        "^ts3fixes: sliced-pagein: status p2=1 ": 1,
         "^ts3fixes: sliced-pagein: pausewant lot=0x[0-9A-F]{16} objects=[1-9][0-9]* state=1$": 1,
         "^ts3fixes: clouded-sliced: paused-load lot=0x[0-9A-F]{16} ms=[0-9]+$": 1,
         "^ts3fixes: sliced-pagein: hidden lot=0x[0-9A-F]{16} state=3 parked=1 objects=([1-9][0-9]*) still-hidden=\\1 paused=1$": 2,

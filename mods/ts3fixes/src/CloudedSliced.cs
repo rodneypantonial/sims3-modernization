@@ -162,7 +162,7 @@ namespace Ts3Fixes
             sSpiLoading.Remove(id);
             CbCheck pk = sCbChecks.Find(c => c.Id == id && c.Parked);
             if (pk != null) pk.Parked = false;   // §13.2: a flush, sync reader or wait cap ends the park; the check finishes as usual
-            if (f.PausedLoad && path == "check") path = "unpause";
+            if (path == "check") path = f.PausedLoad ? "unpause" : (f.Path ?? "check");   // docs/384 §10.3: the normal end names the native path (single / sliced)
             int r = SpiRestore(f);
             long now = CbNowUs();
             sSpiLoadedAt[id] = now;

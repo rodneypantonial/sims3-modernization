@@ -58,7 +58,7 @@ if (!/CbCheck k = sCbChecks\[i\];\s+if \(k\.Parked\) continue;/.test(rc)) fail('
 const pkAt = rc.indexOf('if (SpiPark(k)) continue;'), rmAt = rc.indexOf('sCbChecks.RemoveAt(i);');
 if (pkAt < 0 || pkAt > rmAt) fail('CbRunChecks: park before the check is removed and CbFinish runs');
 const act = between(sl, 'static void SpiActivate(ulong id, string path)', 'static void SpiFlushAll(');
-if (!act.includes('if (pk != null) pk.Parked = false;') || !act.includes('if (f.PausedLoad && path == "check") path = "unpause";')) fail('activate: a flush / sync / cap ends the park; reveal path=unpause');
+if (!act.includes('if (pk != null) pk.Parked = false;') || !act.includes('if (path == "check") path = f.PausedLoad ? "unpause" : (f.Path ?? "check");')) fail('activate: a flush / sync / cap ends the park; reveal path=unpause, a normal end names single / sliced');
 if (!between(sl, 'static bool SpiStep(double tickMs, bool paused)', 'static bool SpiStart(').includes('(paused && HbUnitBorn(q.Id) > 0) ? int.MaxValue')) fail('paused: a unit (never frozen) waits for unpause');
 if (!between(born, 'static void CbFirst(Lot lot, string why)', 'static void CbScan()').includes('SpiActivate(lot.LotId, "sync");')) fail('CbFirst: a sync reader sees the lot whole');
 if (!sl.includes('if (!Sims3.SimIFace.Objects.IsValid(g) || GameObject.GetObject<Sim>(g) != null) continue;   // never a Sim')) fail('freeze: never a Sim');
