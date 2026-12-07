@@ -18,7 +18,8 @@
 #ifdef TS3N_RFTEST
 #define TS3NATIVE_VERSION "0.36.189-rftest1"  // docs/89 §18: repro ops 30-34, never a release
 #else
-#define TS3NATIVE_VERSION "0.36.313-treedrop1207e"  // bp-tree-drop-who-1207: TreeDropDiag v3, save-time tree merge records + icall TreeMerge, drain bind skip (docs/370 §120)
+#define TS3NATIVE_VERSION "0.36.313-treecount1207"  // bp-tree-merge-keep-1207: TreeDropDiag v4, [Clouded] TreeCountLog tree instance counts at save and reload (docs/370 §120 verdict, I-703-1)
+// was "0.36.313-treedrop1207e"  // bp-tree-drop-who-1207: TreeDropDiag v3, save-time tree merge records + icall TreeMerge, drain bind skip (docs/370 §120)
 // was "0.36.313-treedrop1207d"  // bp-tree-drop-who-1207: TreeDropDiag v2, bind result + DestroyById of watched ids (docs/370 §119)
 // was "0.36.313-treedrop1207c"  // bp-tree-native-ids-1207: treedrop1207b merged on ol-rerun1-1207 (docs/370 §110)
 // was "0.36.313-treedrop1207b"  // bp-tree-drop-writer-lot-1207: writer lot from the frame (docs/370 §109); d3 + bp-differs-cause-1206 + [Clouded] TreeDropDiag (docs/370 §108)
@@ -7228,7 +7229,7 @@ static void Run(HMODULE self) {
         InstallPlanCand(ini);      // docs/644: after InstallPlanDeadline (chains into its water stub); before [RouteJobPhases]
         keepLog = ApplySaveWrite(ini) || keepLog;
         keepLog = ApplyClouded(ini) || keepLog;  // docs/370 P2: after [SaveWrite] (its save hook writes the born manifest); default off
-        keepLog = ApplyTreeDropDiag(ini) || keepLog;  // docs/370 §108: after ApplyClouded (chains the lot load slot); default off
+        keepLog = ApplyTreeDropDiag(ini) || keepLog;  // docs/370 §108: after ApplyClouded (chains the lot load slot); default off; v4 TreeCountLog default on (logging only)
         ApplySaveFlush(ini);
         ApplySaveSlim(ini);  // after [SaveFlush] (shares its load-copy hook when that is on)
         keepLog = ApplyUserDiag(ini) || keepLog;  // docs/188: after [SaveWrite] (its save phase sites need the save hooks)

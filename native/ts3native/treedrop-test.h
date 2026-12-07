@@ -15,6 +15,12 @@ static __declspec(naked) void __cdecl TdtCallPh(DWORD /*obj*/, DWORD /*lot*/, DW
         ret
     }
 }
+static DWORD g_tdtTreeComp[16];  // obj -> comp map for the v4 fake Object_GetComponent
+static DWORD __fastcall TdtFakeComp(DWORD obj, void*, DWORD key) {
+    for (int i = 0; i < 16; i += 2)
+        if (g_tdtTreeComp[i] == obj && key == 0x77) return g_tdtTreeComp[i + 1];
+    return 0;
+}
 static void* g_tdtSvc;
 static DWORD g_tdtFailObj;
 static bool __fastcall TdtFakeWrite(void* svc, void*, void* obj, void*, DWORD) {  // as 0x939220: ret 0xC
@@ -101,6 +107,8 @@ static void TestTreeDropDiag() {
     const int n0 = g_tdLotN;
     const TdLot l0 = g_tdLot[0];
     const LONG max0 = g_tdMaxLines, lines0 = g_tdLines;
+    const bool full0 = g_tdFull;
+    g_tdFull = true;  // the compare is TreeDropDiag=1's (TreeCountLog alone only counts trees)
     g_tdLotN = 1, g_tdLot[0].id = 0xF59000345CBEA780ull, g_tdLot[0].saved = false;
     TdAfterLoad((DWORD)(uintptr_t)lot);  // no writer pass: a load line, no compare
     assert(k.compares == k0.compares);
@@ -134,7 +142,13 @@ static void TestTreeDropDiag() {
     TdtCallWrite((DWORD)(uintptr_t)svc, (DWORD)(uintptr_t)lot, vec[0]);  // lot and service swapped: not a watched lot, no pass
     assert(k.passes == k0.passes + 1);
     g_tdWriteFn = w0;
+    const LONG cmp0 = k.compares;
+    g_tdFull = false;
+    TdAfterLoad((DWORD)(uintptr_t)lot);  // watched lot with a pass, count log only: no compare
+    assert(k.compares == cmp0);
+    g_tdFull = true;
     g_tdDestroy = d0, g_tdLotN = n0, g_tdLot[0] = l0, g_tdMaxLines = max0, g_tdLines = lines0, k = k0;
+    g_tdFull = full0;
     // 6b. version 2: bind line, bind counters (watched ids always, other ids only on a fail), destroy line through the thunk
     TdFmtBind(line, sizeof line, 4, 0x2859003729D21E80ull, 812, -1, false, true);
     assert(strcmp(line, "treedrop: bind #4 id=0x2859003729D21E80 index=812 stack=-1 result=fail watched=1") == 0);
@@ -162,7 +176,7 @@ static void TestTreeDropDiag() {
            strstr(line, " kept-pos=1.50,2.00 removed-pos=3.25,4.00"));
     const LONG mn0 = g_tdMergeN;
     float pos[4] = {10.0f, 0.0f, 20.0f, 0.0f};
-    DWORD tdata[3] = {0, 1, (DWORD)(uintptr_t)pos}, keptObj[4] = {0, 0, 0x29D21E70, 0x28590037}, remObj[4] = {0, 0, 0x29D21E80, 0x28590037};
+    DWORD tdata[4] = {0, 1, (DWORD)(uintptr_t)pos, (DWORD)(uintptr_t)pos + 2 * 0x50}, keptObj[4] = {0, 0, 0x29D21E70, 0x28590037}, remObj[4] = {0, 0, 0x29D21E80, 0x28590037};
     DWORD keptComp[8] = {0, (DWORD)(uintptr_t)keptObj, (DWORD)(uintptr_t)tdata, 0, 1, 2, 3, 4};
     DWORD remComp[8] = {0, (DWORD)(uintptr_t)remObj, (DWORD)(uintptr_t)tdata, 0, 1, 2, 3, 4};
     DWORD lotB[20] = {};
@@ -174,11 +188,54 @@ static void TestTreeDropDiag() {
     drain[0x18 / 4] = (DWORD)(uintptr_t)q, drain[0x1C / 4] = (DWORD)(uintptr_t)(q + 8);
     TdOnBindSkip((DWORD)(uintptr_t)drain);
     assert(k.bindSkips == k0.bindSkips + 1);
+    // 6d. version 4 (I-703-1): instance count at the merge, then after the lot loads (equal, differs, kept missing)
+    TcFmtSave(line, sizeof line, 0xF59000345CBEA780ull, 0x2859003729D21E70ull, 2);
+    assert(!strcmp(line, "treecount: save lot=0xF59000345CBEA780 kept=0x2859003729D21E70 count=2"));
+    TcFmtReload(line, sizeof line, 0xF59000345CBEA780ull, 0x2859003729D21E70ull, 2, 2);
+    assert(!strcmp(line, "treecount: reload lot=0xF59000345CBEA780 kept=0x2859003729D21E70 count=2 save=2 equal"));
+    TcFmtReload(line, sizeof line, 0xF59000345CBEA780ull, 0x2859003729D21E70ull, -1, 2);
+    assert(!strcmp(line, "treecount: reload lot=0xF59000345CBEA780 kept=0x2859003729D21E70 count=-1 save=2 differs"));
+    TcFmtLoad(line, sizeof line, 0xF59000345CBEA780ull, 0x2859003729D21E70ull, 3);
+    assert(!strcmp(line, "treecount: load lot=0xF59000345CBEA780 tree=0x2859003729D21E70 count=3"));
+    assert(TdTreeCount((DWORD)(uintptr_t)keptComp) == 2);
+    DWORD noList[3] = {}, badList[4] = {0, 0, 0x200, 0x100}, badComp[3] = {0, 0, (DWORD)(uintptr_t)badList};
+    assert(TdTreeCount((DWORD)(uintptr_t)noList) == 0 && TdTreeCount((DWORD)(uintptr_t)badComp) == 0);
+    const int tc0 = g_tcN;
+    const bool on0 = g_tcOn;
+    g_tcOn = true, g_tcN = 0;
+    TdOnMerge((DWORD)(uintptr_t)lotB, (DWORD)(uintptr_t)keptComp, (DWORD)(uintptr_t)remComp);
+    TdOnMerge((DWORD)(uintptr_t)lotB, (DWORD)(uintptr_t)keptComp, (DWORD)(uintptr_t)remComp);  // same kept again: one record
+    assert(g_tcN == 1 && g_tc[0].kept == 0x2859003729D21E70ull && g_tc[0].count == 2 && g_tc[0].lot == 0xF59000345CBEA780ull &&
+           k.countSaves == k0.countSaves + 2);
+    TcRecord(1, 2, 3), TcRecord(1, 2, 4);
+    assert(g_tcN == 2 && g_tc[1].count == 4);
+    g_tcN = 1;
+    const TdCompFn cf0 = g_tcComp;
+    const DWORD ka0 = g_tcKeyAt;
+    static DWORD key77 = 0x77;
+    g_tcComp = TdtFakeComp, g_tcKeyAt = (DWORD)(uintptr_t)&key77;
+    static DWORD vecB[2];
+    vecB[0] = (DWORD)(uintptr_t)remObj, vecB[1] = (DWORD)(uintptr_t)keptObj;
+    lotB[0x14 / 4] = (DWORD)(uintptr_t)vecB, lotB[0x18 / 4] = (DWORD)(uintptr_t)(vecB + 2);
+    memset(g_tdtTreeComp, 0, sizeof g_tdtTreeComp);
+    g_tdtTreeComp[0] = (DWORD)(uintptr_t)keptObj, g_tdtTreeComp[1] = (DWORD)(uintptr_t)keptComp;
+    TcAfterLoad((DWORD)(uintptr_t)lotB, 0xF59000345CBEA780ull, false);  // recorded lot: equal
+    assert(k.countReloads == k0.countReloads + 1 && k.countDiffers == k0.countDiffers);
+    g_tdtTreeComp[0] = 0;  // the kept tree is not on the lot after the reload
+    TcAfterLoad((DWORD)(uintptr_t)lotB, 0xF59000345CBEA780ull, false);
+    assert(k.countReloads == k0.countReloads + 2 && k.countDiffers == k0.countDiffers + 1);
+    TcAfterLoad((DWORD)(uintptr_t)lotB, 0x1234, false);  // not recorded, not watched: nothing
+    assert(k.countReloads == k0.countReloads + 2);
+    g_tcOn = false;
+    TcAfterLoad((DWORD)(uintptr_t)lotB, 0xF59000345CBEA780ull, true);  // off: nothing
+    assert(k.countReloads == k0.countReloads + 2);
+    g_tcComp = cf0, g_tcKeyAt = ka0, g_tcOn = on0, g_tcN = tc0;
+    assert(TD_TREE_KEY == 0x011E9290 && TD_COMP_FN == 0x00935770);
     g_tdMergeN = mn0;
     g_tdDestroyEa = ea0, g_tdFind = f0, k = k0, g_tdLines = lines0, g_tdMaxLines = max0;
     // 7. the sites are EA 1.67's (PatchCalls checks the E8 targets again at load)
     assert(TD_MERGE_SITE == 0x0095EFB6 && TD_SKIP_SITE == 0x0094EFEE && TD_SKIP_TO == 0x0094F10C && sizeof kTdMergeBytes == 8);
-    assert(TD_WRITE_SITE == 0x00C6F9B4 && TD_WRITE_FN == 0x00939220 && TD_PH_SITE == 0x00C7122A && TD_DESTROY_FN == 0x00939420 && k.version == 3);
+    assert(TD_WRITE_SITE == 0x00C6F9B4 && TD_WRITE_FN == 0x00939220 && TD_PH_SITE == 0x00C7122A && TD_DESTROY_FN == 0x00939420 && k.version == 4);
     assert(TD_BIND_SITE == 0x0094F08B && TD_BIND_BACK == TD_BIND_SITE + 7 && TD_BIND_FAIL == 0x0094F0CB && sizeof kTdDestroySites / 4 == 17);
 }
 #else

@@ -5667,3 +5667,14 @@ lines. No recordGif. Dry-run 0 fail. Not run.
   skipping one member must skip both `0x95C810` and the `+0x3C` destroy (skipping only the destroy draws the tree twice: its own
   object plus its instance in the kept list). A check for that: log `0x95BBE0` of the kept tree after the reload (expect
   1 + removed count).
+- **Check built (TreeDropDiag v4, `[Clouded] TreeCountLog`, default 1, logging only, Steam 1.67; ts3native `0.36.313-treecount1207`):**
+  site M and the load slot are hooked even with `TreeDropDiag=0`. At each merge (after `0x95C810`) the kept tree's instance count
+  (`0x95BBE0` read in place: (list `+0xC` - list `+8`) / 0x50, list = component `+8`) is recorded per (lot, kept) and logged as
+  `treecount: save lot=0x%016X kept=0x%016X count=N` (watched lots always, others under `TreeDropMaxLines`). After a lot loads
+  (vanilla reload or page-in through the load slot), every recorded kept tree on it logs
+  `treecount: reload lot= kept= count=N save=M equal|differs` (count `-1` = the kept tree is not on the lot), and on watched or
+  recorded lots each tree with more than 1 instance logs `treecount: load lot= tree= count=N` (component through `0x935770` with
+  key `[0x11E9290]`). Counters `ts3native_treedrop` version 4 (+countSaves, countReloads, countDiffers); `sites=` gains bit 128.
+  Without `TreeDropDiag=1` the log is not kept open for players. Queue `clouded-bp-treededupe-1207` (repinned to
+  `ts3native.asi.bp-tree-merge-keep-1207`): both arms require the two `treecount: save` lines; arm A requires both
+  `treecount: reload ... count=(\d+) save=\1 equal`; both arms forbid `treecount: reload .* differs`. I-703-1 passes on arm A.
