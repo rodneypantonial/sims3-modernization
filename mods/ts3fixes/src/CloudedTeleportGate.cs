@@ -1,0 +1,315 @@
+using System;
+using System.Collections.Generic;
+using Sims3.Gameplay.Actors;
+using Sims3.Gameplay.CAS;
+using Sims3.Gameplay.Core;
+using Sims3.Gameplay.Interactions;
+using Sims3.Gameplay.Autonomy;
+using Sims3.Gameplay.Utilities;
+using Sims3.SimIFace;
+
+namespace Ts3Fixes
+{
+    // docs/370 §136 clouded teleport gate (Rodney 2026-12-07). Our teleports and placements (unseen fallback, trip shortcuts,
+    // boat / houseboat shortcuts, snaps, unseen traffic legs) never land a Sim on a lot that is not Loaded:
+    //   Clouded   : far-Sim takes the Sim (unloaddesimfar, default off), else REFUSED: the caller's vanilla path runs (EA's
+    //               route); the arrival then pages the lot in through the existing hooks (H1/H2/H3/H8).
+    //   Loading   : HELD at the Sim's spot until Loaded, then placed (no race with object creation); ceiling 60 s = refused.
+    //   Unloading : HELD until the page-out ends (Clouded: the clouded rule; cancelled: re-evaluated); ceiling 60 s = refused.
+    //   Loaded    : unchanged.
+    // Far arm at trip start (unloaddesimfar): an unseen non-household NPC whose interaction targets a Clouded lot (after an
+    // Unloading hold) is taken by far-Sim at H1 (EA fade, no Route.Plan, no PlaceSim); the far record keeps its spot until a
+    // plausible travel time has passed, then the lot's entry point (the visit). A route planned to a point on a Clouded lot
+    // (DoRoute, catch-all) is taken the same way before the walk. A seen Sim is never faded: it walks vanilla.
+    // Household / selected / unknown-scope Sims: never taken (UdPlayer + far-Sim's own scope rule); a refusal or hold only makes a
+    // placement more vanilla (our shortcuts exempt them anyway). Counters [6066-6073] (docs/registry.md).
+    public static partial class Fixes
+    {
+        const int kTgRefused = 6066, kTgCarRefused = 6067, kTgFarTake = 6068, kTgFarDeclined = 6069, kTgBackstop = 6070,
+            kTgHeld = 6071, kTgCeiling = 6072, kTgArrive = 6073;
+        static int sTgLines;
+        static ulong sRcClearLot;   // the lot whose re-cloud op is clearing routes (CloudedRecloud.cs RcRouteClear): Unloading
+        static void TgLog(string s) { if (sTgLines++ < 200) { ShortcutLog(s); CbDiag(s); } }
+        static string TgHex(Lot l) { return "0x" + (l != null ? l.LotId : 0UL).ToString("X16"); }
+
+        // the one state helper (also the re-cloud route side's view, docs/376 §11.9)
+        static int TgState(Lot lot)
+        {
+            if (lot == null || lot.IsWorldLot || !ShortcutOn("cloudedborn")) return TpGateCore.kLoaded;
+            ulong id = lot.LotId;
+            return TpGateCore.State(RcSlicing(id) || (sRcJob != null && sRcClearLot == id), SpiLoading(id), CbIndex(id) >= 0 || RcIsOut(id));
+        }
+
+        // Loading: until Loaded; Unloading: until it ends. Only inside a Sim's script task (it sleeps); kGiveUp at the ceiling,
+        // on cancel or when the Sim is gone. Time counts unpaused frames only (as SpiWaitLoaded).
+        static int TgHold(Sim sim, Lot lot, string what)
+        {
+            int st = TgState(lot);
+            if (!TpGateCore.Holds(st) || !Simulator.CheckYieldingContext(false)) return st;
+            int from = st;
+            double waited = 0; long last = CbNowUs();
+            PatchCounters()[kTgHeld]++;
+            while (TpGateCore.Holds(st = TgState(lot)))
+            {
+                if (sim.HasBeenDestroyed || sim.HasExitReason(ExitReason.Canceled) || sim.HasExitReason(ExitReason.CanceledByScript)) { st = TpGateCore.kGiveUp; break; }
+                if (TpGateCore.Ceiling(waited))
+                {
+                    PatchCounters()[kTgCeiling]++;
+                    TgLog("clouded-tpgate: ceiling sim=" + sim.FullName + " lot=" + TgHex(lot) + " state=" + TpGateCore.Name(st) + " ms=" + (int)waited + " what=" + what + " (EA route)");
+                    return TpGateCore.kGiveUp;
+                }
+                Simulator.Sleep(0);
+                long now = CbNowUs();
+                if (Sims3.Gameplay.Gameflow.CurrentGameSpeed != Sims3.SimIFace.Gameflow.GameSpeed.Pause) waited += Math.Min(100.0, (now - last) / 1000.0);
+                last = now;
+            }
+            TgLog("clouded-tpgate: held sim=" + sim.FullName + " lot=" + TgHex(lot) + " from=" + TpGateCore.Name(from) + " to=" + TpGateCore.Name(st) + " ms=" + (int)waited + " what=" + what);
+            return st;
+        }
+
+        // The gate for one placement of ours. true = do not place (refused: the caller runs its vanilla path; or far-Sim took
+        // the Sim). After a hold the Sim and the spot are judged unseen again (as the callers do right before the move).
+        static bool TgRefuse(Sim sim, Vector3 pos, string what)
+        {
+            if (sim == null) return false;
+            try
+            {
+                Lot lot = LotManager.GetLotAtPoint(pos);
+                int st = TgState(lot);
+                if (st == TpGateCore.kLoaded) return false;
+                int was = st;
+                st = TgHold(sim, lot, what);
+                if (st == TpGateCore.kLoaded && was != st && (!TownieUnseen(sim, null) || !UfGoalUnseen(pos))) st = TpGateCore.kGiveUp;   // turned seen while held
+                int act = TpGateCore.Placement(st, UhOn());
+                if (act == TpGateCore.kPlace) return false;
+                if (act == TpGateCore.kFarFirst && TgFarTake(sim, lot, pos, "teleport " + what)) return true;
+                PatchCounters()[kTgRefused]++;
+                TgLog("clouded-tpgate: refused sim=" + sim.FullName + " lot=" + TgHex(lot) + " state=" + TpGateCore.Name(st) + " what=" + what + " count=" + PatchCounters()[kTgRefused] + " (EA route)");
+                return true;
+            }
+            catch (ResetException) { throw; }
+            catch (Exception) { return true; }   // unknown = no placement: the caller's vanilla path
+        }
+
+        // unseen traffic legs (driverless cars, UnseenTraffic.cs UtLeg): a spot on a lot that is not Loaded = EA's drive
+        static bool TgCarRefuse(Vector3 spot)
+        {
+            Lot lot = LotManager.GetLotAtPoint(spot);
+            int st = TgState(lot);
+            if (st == TpGateCore.kLoaded) return false;
+            PatchCounters()[kTgCarRefused]++;
+            if (PatchCounters()[kTgCarRefused] <= 20) TgLog("clouded-tpgate: refused car leg lot=" + TgHex(lot) + " state=" + TpGateCore.Name(st) + " (EA drive)");
+            return true;
+        }
+
+        // PlaceSim's backstop: a placement that reached the move onto a lot not Loaded (a site the gate missed). Must be 0.
+        static void TgBackstop(Sim sim, Vector3 pos, string what)
+        {
+            if (!ShortcutOn("cloudedborn")) return;
+            try
+            {
+                Lot lot = LotManager.GetLotAtPoint(pos);
+                int st = TgState(lot);
+                if (st == TpGateCore.kLoaded || sim == null || lot == sim.LotCurrent) return;
+                PatchCounters()[kTgBackstop]++;
+                TgLog("clouded-tpgate: backstop sim=" + sim.FullName + " lot=" + TgHex(lot) + " state=" + TpGateCore.Name(st) + " what=" + what + " (must be 0)");
+            }
+            catch (Exception) { }
+        }
+
+        // ---- far arm (unloaddesimfar) ----
+        sealed class TgVisit { public ulong Id; public Lot Lot; public Vector3 Dest; public float Due; }
+        static readonly List<TgVisit> sTgVisits = new List<TgVisit>();
+
+        // far-Sim takes the Sim (FX-1 v2 TakeForUnload, reason 5 = trip to a clouded lot). The lot is not unloading: the take
+        // holds no lot (t.Lot 0) and has no walk-off lot (t.L null: past the take window the Sim simply stays, reset).
+        static bool TgFarTake(Sim sim, Lot lot, Vector3 dest, string where)
+        {
+            if (!UhOn() || UdPlayer(sim)) return false;
+            int refuse;
+            FarTake t;
+            try { t = FarSurface.TakeForUnload(sim, lot.LotId, 5, out refuse); }
+            catch (Exception) { t = FarTake.Refused; refuse = UnloadDesimCore.kRefExcl; }
+            if (t != FarTake.Taken && t != FarTake.Pending)
+            {
+                PatchCounters()[kTgFarDeclined]++;
+                TgLog("clouded-tpgate: far-declined sim=" + sim.FullName + " lot=" + TgHex(lot) + " why=" + (t == FarTake.NotAvailable ? "not available" : UnloadDesimCore.RefName(refuse)) + " where=" + where);
+                return false;
+            }
+            foreach (UhTake x in sUhTakes) if (x.S == sim) { x.Lot = 0; x.L = null; }
+            float min = TpGateCore.TravelMin((dest - sim.Position).Length());
+            ulong id = sim.SimDescription.SimDescriptionId;
+            sTgVisits.RemoveAll(v => v.Id == id);
+            TgVisit vis = new TgVisit(); vis.Id = id; vis.Lot = lot; vis.Dest = dest; vis.Due = SimClock.ElapsedTime(TimeUnit.Minutes) + min;
+            sTgVisits.Add(vis);
+            PatchCounters()[kTgFarTake]++;
+            TgLog("clouded-tpgate: far-take sim=" + sim.FullName + " lot=" + TgHex(lot) + " travel=" + (int)min + "min where=" + where + " count=" + PatchCounters()[kTgFarTake]);
+            return true;
+        }
+
+        // H1 (CloudedVenues.cs VnInst.RunHook): false = the interaction is not run (far-Sim took the actor). Seen Sims, household
+        // Sims, Loaded and Loading lots: true (vanilla / the sliced page-in rules).
+        static bool TgTripStart(InteractionInstance ii, Lot lot)
+        {
+            if (lot == null || !UhOn()) return true;
+            Sim a = ii.InstanceActor as Sim;
+            if (a == null || UdPlayer(a) || a.LotCurrent == lot) return true;
+            int st = TgState(lot);
+            if (st != TpGateCore.kClouded && st != TpGateCore.kUnloading) return true;
+            if (!TownieUnseen(a, null)) return true;   // seen at start: never faded, walks vanilla
+            st = TgHold(a, lot, "trip " + ii.GetType().Name);
+            if (!TpGateCore.TripTake(true, true, TownieUnseen(a, null), a.LotCurrent == lot, st)) return true;
+            return !TgFarTake(a, lot, lot.EntryPoint(), "trip " + ii.GetType().Name);
+        }
+
+        // H2 (VnQueue.InsertHook): the far arm will take this actor at H1, so the queue insert does not page the lot in
+        static bool TgFarCandidate(Sim a, Lot lot)
+        {
+            if (lot == null || a == null || !UhOn() || UdPlayer(a) || a.LotCurrent == lot) return false;
+            int st = TgState(lot);
+            return (st == TpGateCore.kClouded || st == TpGateCore.kUnloading) && TownieUnseen(a, null);
+        }
+
+        // DoRoute catch-all (BlockedUse.cs BuRouteHook, after a successful plan, before the walk): a route to a point on a Clouded
+        // lot whose interaction did not target the lot. true = taken, the walk does not run.
+        static bool TgRouteStart(Sim s, Route r)
+        {
+            if (s == null || r == null || !UhOn() || UdPlayer(s)) return false;
+            try
+            {
+                Lot lot = LotManager.GetLotAtPoint(r.GetDestPoint());
+                if (lot == null || lot == s.LotCurrent || TgState(lot) != TpGateCore.kClouded || !TownieUnseen(s, null)) return false;
+                return TgFarTake(s, lot, r.GetDestPoint(), "route");
+            }
+            catch (ResetException) { throw; }
+            catch (Exception) { return false; }
+        }
+
+        // ---- harness (queue clouded-tpgate-1207): reflect_call Ts3Fixes.Fixes.TeleportGateCheck(op) ----
+        // status: counters. teleport: an unseen NPC's teleport toward a Clouded venue goes through the gate (refused or far-taken),
+        //   a refused NPC then gets EA's VisitCommunityLot (it walks; H2/H1/H3/H8 page the lot in). trip: the NPC only gets EA's
+        //   VisitCommunityLot (far arm takes it at H1). loading: a Clouded lot starts its sliced page-in, the teleport is held until
+        //   Loaded, then placed. unloading: a re-cloud starts, the teleport toward the lot mid page-out is held until Clouded.
+        //   lot: the last lot's state and whether far-Sim holds the last Sim. result: the last task's answer.
+        static string sTgLast = "tpgate: none";
+        static Lot sTgLot; static Sim sTgSim;
+        public static string TeleportGateCheck(string op)
+        {
+            int[] c = PatchCounters();
+            if (op == "status") return "tpgate: refused=" + c[kTgRefused] + " car=" + c[kTgCarRefused] + " far-take=" + c[kTgFarTake] + " far-declined=" + c[kTgFarDeclined]
+                + " backstop=" + c[kTgBackstop] + " held=" + c[kTgHeld] + " ceiling=" + c[kTgCeiling] + " arrive=" + c[kTgArrive] + " far=" + UhOn();
+            if (op == "result") return sTgLast;
+            if (op == "lot")
+            {
+                bool held = false;
+                try { held = sTgSim != null && sTgSim.SimDescription != null && FarSurface.FarIsSimHeld(sTgSim.SimDescription.SimDescriptionId); } catch (Exception) { }
+                return "tpgate: lot=" + TgHex(sTgLot) + " state=" + TpGateCore.Name(TgState(sTgLot)) + " sim=" + (sTgSim != null ? sTgSim.FullName : "none")
+                    + " alive=" + (sTgSim != null && !sTgSim.HasBeenDestroyed) + " farheld=" + held;
+            }
+            if (CbCount() <= 0) return "tpgate: REFUSED no clouded lots";
+            sTgSim = TgPickNpc();
+            if (sTgSim == null) return "tpgate: REFUSED no unseen npc";
+            if (op == "unloading")
+            {
+                string r = RcHarness("recloud-npc");
+                if (r == null || r.IndexOf("REFUSED") >= 0) return "tpgate: REFUSED recloud " + r;
+                sTgLast = "tpgate: unloading pending";
+                Simulator.AddObject(new LoopTask(TgUnloadingTask));
+                return "tpgate: unloading begun sim=" + sTgSim.FullName;
+            }
+            sTgLot = TgPickClouded();
+            if (sTgLot == null) return "tpgate: REFUSED no clouded venue";
+            if (op == "trip")
+            {
+                bool q = sTgSim.InteractionQueue.Add(VisitCommunityLot.Singleton.CreateInstance(sTgLot, sTgSim, new InteractionPriority(InteractionPriorityLevel.High), true, true));
+                return "tpgate: trip sim=" + sTgSim.FullName + " lot=" + TgHex(sTgLot) + " queued=" + q;
+            }
+            if (op == "loading") SpiWantLot(sTgLot.LotId, CloudedSlicedCore.kPrioCamera, CbNowUs(), 0, false, "tpgate harness");
+            else if (op != "teleport") return "tpgate: REFUSED unknown op " + op;
+            sTgLast = "tpgate: " + op + " pending";
+            string arm = op;
+            Simulator.AddObject(new LoopTask(delegate { TgTeleportTask(arm); }));
+            return "tpgate: " + op + " begun sim=" + sTgSim.FullName + " lot=" + TgHex(sTgLot);
+        }
+
+        static Sim TgPickNpc()
+        {
+            foreach (Sim s in Sims3.Gameplay.Queries.GetObjects<Sim>())
+                if (s != null && !s.HasBeenDestroyed && !UdPlayer(s) && s.SimDescription.TeenOrAbove && s.LotCurrent != null && s.LotCurrent.IsWorldLot == false
+                    && CbIndex(s.LotCurrent.LotId) < 0 && TownieUnseen(s, null)) return s;
+            foreach (Sim s in Sims3.Gameplay.Queries.GetObjects<Sim>())
+                if (s != null && !s.HasBeenDestroyed && !UdPlayer(s) && s.SimDescription.TeenOrAbove && TownieUnseen(s, null)) return s;
+            return null;
+        }
+
+        static Lot TgPickClouded()
+        {
+            Lot any = null;
+            for (int i = 0; i < CloudedIc.Count(); i++)
+            {
+                Lot l = LotManager.GetLot(CloudedIc.Id(i));
+                if (l == null || TgState(l) != TpGateCore.kClouded) continue;
+                if (l.IsCommunityLot) return l;
+                if (any == null) any = l;
+            }
+            return any;
+        }
+
+        // waits (yielding task) for the lot to start loading, then teleports through the gate; placed only when the gate allows
+        static void TgTeleportTask(string arm)
+        {
+            Sim s = sTgSim; Lot lot = sTgLot;
+            Vector3 p = lot.EntryPoint();
+            if (arm == "loading")
+            {
+                long t0 = CbNowUs();
+                while (TgState(lot) != TpGateCore.kLoading && CbNowUs() - t0 < 10000000) Simulator.Sleep(0);
+                if (TgState(lot) != TpGateCore.kLoading) { sTgLast = "tpgate: loading never seen state=" + TpGateCore.Name(TgState(lot)); return; }
+            }
+            int before = TgState(lot);
+            bool refused = TgRefuse(s, p, arm == "loading" ? "harness loading" : "harness teleport");
+            if (!refused) PlaceSim(s, p, s.ForwardVector, "tpgate harness " + arm);
+            bool walk = false;
+            if (refused && !s.HasBeenDestroyed && !FarSurface.FarIsSimHeld(s.SimDescription.SimDescriptionId) && PatchCounters()[kTgFarTake] == 0)
+                walk = s.InteractionQueue.Add(VisitCommunityLot.Singleton.CreateInstance(lot, s, new InteractionPriority(InteractionPriorityLevel.High), true, true));
+            sTgLast = "tpgate: " + arm + " sim=" + s.FullName + " lot=" + TgHex(lot) + " before=" + TpGateCore.Name(before) + " result=" + (refused ? "refused" : "placed")
+                + " after=" + TpGateCore.Name(TgState(lot)) + " walk=" + walk;
+            TgLog(sTgLast);
+        }
+
+        // waits for a re-cloud drop to be in flight, then teleports toward that lot through the gate (held until Clouded)
+        static void TgUnloadingTask()
+        {
+            long t0 = CbNowUs();
+            while (sRcSlice == null && sRcJob != null && CbNowUs() - t0 < 30000000) Simulator.Sleep(0);
+            RcSlice sl = sRcSlice;
+            if (sl == null) { sTgLast = "tpgate: unloading never seen (" + (sRcJobAnswer ?? "no answer") + ")"; TgLog(sTgLast); return; }
+            sTgLot = sl.Lot ?? LotManager.GetLot(sl.Id);
+            Sim s = sTgSim;
+            int before = TgState(sTgLot);
+            bool refused = TgRefuse(s, sTgLot.EntryPoint(), "harness unloading");
+            if (!refused) PlaceSim(s, sTgLot.EntryPoint(), s.ForwardVector, "tpgate harness unloading");
+            sTgLast = "tpgate: unloading sim=" + s.FullName + " lot=" + TgHex(sTgLot) + " before=" + TpGateCore.Name(before) + " result=" + (refused ? "refused" : "placed")
+                + " after=" + TpGateCore.Name(TgState(sTgLot));
+            TgLog(sTgLast);
+        }
+
+        // once a frame (UnloadDesim.cs UdTick): a held far record reaches the clouded lot after its travel time
+        static void TgTick()
+        {
+            if (sTgVisits.Count == 0) return;
+            float now = SimClock.ElapsedTime(TimeUnit.Minutes);
+            for (int i = sTgVisits.Count - 1; i >= 0; i--)
+            {
+                TgVisit v = sTgVisits[i];
+                if (now < v.Due) continue;
+                sTgVisits.RemoveAt(i);
+                SimDescription d;
+                if (!sFt4Desc.TryGetValue(v.Id, out d) || d == null || d.CreatedSim != null) continue;   // not held, or rebuilt meanwhile
+                sFt4Pos[v.Id] = v.Dest;
+                PatchCounters()[kTgArrive]++;
+                TgLog("clouded-tpgate: far-arrive sim=" + d.FullName + " lot=" + TgHex(v.Lot) + " state=" + TpGateCore.Name(TgState(v.Lot)));
+            }
+        }
+    }
+}

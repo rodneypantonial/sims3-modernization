@@ -518,6 +518,7 @@ namespace Ts3Fixes
         static string RcRouteClear(Lot lot)
         {
             int wait = 0;
+            sRcClearLot = lot.LotId;   // docs/370 §136: Unloading for the teleport gate while this op runs
             string at = " lot=0x" + lot.LotId.ToString("X16");
             foreach (RcRouter x in sRcRouters)
             {

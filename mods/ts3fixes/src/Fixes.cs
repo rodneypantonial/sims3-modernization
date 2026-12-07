@@ -3333,6 +3333,7 @@ namespace Ts3Fixes
                     if (ShortcutOn("spotcheck") && !UfGoalUnseen(pos)) { sCounters[2702]++; return HgrRun(RunOrig()); }
                     // docs/202 §3.6.4 unseenfbtriphold: D's walk-time hold first; given up = the game's own trip
                     if (UfPreCore.TripMode(false, false, ShortcutOn("unseenfbtriphold")) == 2 && !UfTripHold(Actor, Target, pos)) return HgrRun(RunOrig());
+                    if (TgRefuse(Actor, pos, "home " + Target.Name)) return HgrRun(RunOrig());   // docs/370 136 clouded teleport gate
                     sLastShortcut[id] = now;
                     ShortcutLog(Actor.FullName + " -> " + Target.Name + " from " + (Actor.LotCurrent != null ? Actor.LotCurrent.Name : "street"));
                     // same lead-in as GoHome.Run
@@ -3386,7 +3387,7 @@ namespace Ts3Fixes
                 Sims3.SimIFace.Vector3 pos = Sims3.SimIFace.Vector3.Invalid, fwd = Sims3.SimIFace.Vector3.Invalid;
                 Sims3.SimIFace.Vector3 room = Target.GetRandomPosition(true, false);
                 int walk = room == Sims3.SimIFace.Vector3.Invalid ? 1297 : !SafeSpot(Actor, Target, room, out pos, out fwd, "homeshell", false) ? 1298
-                    : Math.Abs(pos.y - room.y) > 1f || LotManager.GetLotAtPoint(pos) != Target ? 1299 : !UfGoalUnseen(pos) ? 1300 : 0;
+                    : Math.Abs(pos.y - room.y) > 1f || LotManager.GetLotAtPoint(pos) != Target ? 1299 : !UfGoalUnseen(pos) ? 1300 : TgRefuse(Actor, pos, "homeshell " + Target.Name) ? 1300 : 0;   // 1300 also counts a clouded-gate refusal (docs/370 136)
                 if (walk != 0)
                 {
                     sCounters[1296]++;
@@ -4078,6 +4079,7 @@ namespace Ts3Fixes
 
         static void PlaceSim(Sims3.Gameplay.Actors.Sim sim, Sims3.SimIFace.Vector3 pos, Sims3.SimIFace.Vector3 fwd, string what)
         {
+            TgBackstop(sim, pos, what);   // docs/370 §136: a site the clouded teleport gate missed (must be 0)
             PlaceSim(sim, pos, fwd);
             MovedSims()[sim.FullName] = what + " @" + Math.Round(pos.x, 1) + "," + Math.Round(pos.z, 1) + " " + Sims3.Gameplay.Utilities.SimClock.CurrentTime().ToString();
         }
@@ -4113,7 +4115,7 @@ namespace Ts3Fixes
                     {
                         Sims3.SimIFace.Vector3 pos, fwd;
                         if (SafeSpot(a, lot, door, out pos, out fwd, "rabbithole", true)
-                            && (UfPreCore.TripMode(false, false, ShortcutOn("unseenfbtriphold")) != 2 || UfTripHold(a, lot, pos)))  // docs/202 §3.6.4
+                            && (UfPreCore.TripMode(false, false, ShortcutOn("unseenfbtriphold")) != 2 || UfTripHold(a, lot, pos)) && !TgRefuse(a, pos, "building " + proxy.CatalogName))  // docs/202 §3.6.4
                         {
                             string from = a.LotCurrent != null ? a.LotCurrent.Name : "street";
                             PlaceSim(a, pos, fwd, "building " + proxy.CatalogName);
@@ -4153,6 +4155,7 @@ namespace Ts3Fixes
             // spotcheck (default ON): the gate judged the lot's position; the spot itself must be out of view too
             if (ShortcutOn("spotcheck") && !UfGoalUnseen(pos)) { c[2703]++; return false; }
             if (mode == 2 && !UfTripHold(sim, lot, pos)) return false;  // the game's own trip runs (the Sim lost only the hold)
+            if (TgRefuse(sim, pos, name + " " + lot.Name)) return false;   // docs/370 136 clouded teleport gate: the game's own trip
             string from = sim.LotCurrent != null ? sim.LotCurrent.Name : "street";
             PlaceSim(sim, pos, fwd, name + " " + lot.Name);
             c[idx + 1]++;

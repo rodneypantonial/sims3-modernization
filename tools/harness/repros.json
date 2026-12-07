@@ -245935,6 +245935,744 @@
     ]
   },
   {
+    "id": "clouded-tpgate-bp",
+    "bug": "docs/370 §136 (Rodney 2026-12-07): our unseen-NPC teleports could land a Sim on a clouded lot, bypassing the destination page-in hooks H1/H2/H5/H6",
+    "fix": "ts3fixes CloudedTeleportGate.cs TgRefuse at every placement site, TgState (Clouded / Unloading / Loading / Loaded), PlaceSim backstop",
+    "save": "menu",
+    "note": "NOT RUN. Far stack off. Arm teleport: an unseen NPC teleport toward a clouded venue is refused (log + count), the NPC gets EA VisitCommunityLot and walks; its queue insert / run / arrival pages the lot in (H2/H1/H3/H8), the NPC stays alive. Arm loading: a clouded lot starts its sliced page-in, the teleport is held until Loaded, then placed. Arm unloading: a re-cloud starts, the teleport toward that lot mid page-out is held until Clouded, then refused (far off).",
+    "expect": "status read-back far=False; teleport refused + walk; lot loaded after the walk queue; loading held then placed; unloading held then refused; backstop 0, ceiling 0",
+    "regexCases": {
+      "^tpgate: refused=0 car=[0-9]+ far-take=0 far-declined=0 backstop=0 held=0 ceiling=0 arrive=0 far=False$": {
+        "match": [
+          "tpgate: refused=0 car=3 far-take=0 far-declined=0 backstop=0 held=0 ceiling=0 arrive=0 far=False"
+        ],
+        "noMatch": [
+          "tpgate: refused=0 car=0 far-take=0 far-declined=0 backstop=1 held=0 ceiling=0 arrive=0 far=False",
+          "tpgate: refused=0 car=0 far-take=0 far-declined=0 backstop=0 held=0 ceiling=0 arrive=0 far=True"
+        ]
+      },
+      "^tpgate: teleport sim=.+ lot=0x[0-9A-F]{16} before=clouded result=refused after=(clouded|loading|loaded) walk=True$": {
+        "match": [
+          "tpgate: teleport sim=Ann Lee lot=0x7D6F001A00D62480 before=clouded result=refused after=clouded walk=True"
+        ],
+        "noMatch": [
+          "tpgate: teleport sim=Ann Lee lot=0x7D6F001A00D62480 before=clouded result=placed after=loaded walk=False",
+          "tpgate: teleport sim=Ann Lee lot=0x7D6F001A00D62480 before=clouded result=refused after=clouded walk=False"
+        ]
+      },
+      "^tpgate: lot=0x[0-9A-F]{16} state=(loaded|loading) sim=.+ alive=True farheld=False$": {
+        "match": [
+          "tpgate: lot=0x7D6F001A00D62480 state=loaded sim=Ann Lee alive=True farheld=False"
+        ],
+        "noMatch": [
+          "tpgate: lot=0x7D6F001A00D62480 state=clouded sim=Ann Lee alive=True farheld=False",
+          "tpgate: lot=0x7D6F001A00D62480 state=loaded sim=Ann Lee alive=False farheld=False"
+        ]
+      },
+      "^tpgate: loading sim=.+ lot=0x[0-9A-F]{16} before=loading result=placed after=loaded walk=False$": {
+        "match": [
+          "tpgate: loading sim=Ann Lee lot=0x7D6F001A00D62480 before=loading result=placed after=loaded walk=False"
+        ],
+        "noMatch": [
+          "tpgate: loading sim=Ann Lee lot=0x7D6F001A00D62480 before=loading result=refused after=loading walk=True",
+          "tpgate: loading sim=Ann Lee lot=0x7D6F001A00D62480 before=clouded result=placed after=loaded walk=False"
+        ]
+      },
+      "^tpgate: unloading sim=.+ lot=0x[0-9A-F]{16} before=unloading result=refused after=clouded$": {
+        "match": [
+          "tpgate: unloading sim=Ann Lee lot=0x7D6F001A00D62480 before=unloading result=refused after=clouded"
+        ],
+        "noMatch": [
+          "tpgate: unloading sim=Ann Lee lot=0x7D6F001A00D62480 before=unloading result=placed after=loaded",
+          "tpgate: unloading never seen (no answer)"
+        ]
+      },
+      "^tpgate: refused=[2-9][0-9]* car=[0-9]+ far-take=0 far-declined=0 backstop=0 held=[2-9][0-9]* ceiling=0 arrive=0 far=False$": {
+        "match": [
+          "tpgate: refused=2 car=0 far-take=0 far-declined=0 backstop=0 held=2 ceiling=0 arrive=0 far=False"
+        ],
+        "noMatch": [
+          "tpgate: refused=2 car=0 far-take=0 far-declined=0 backstop=0 held=2 ceiling=1 arrive=0 far=False",
+          "tpgate: refused=1 car=0 far-take=0 far-declined=0 backstop=0 held=2 ceiling=0 arrive=0 far=False"
+        ]
+      }
+    },
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330
+        },
+        "note": "accept Mod Scripts Found at the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 1800,
+          "accept_all": true,
+          "all_seconds": 1800
+        },
+        "note": "the autopilot accepts new-game dialogs"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Bridgeport.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 1 (first visit): every lot loads, cloudedborn writes the skip list (mark)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "after the mark: no born lots in this game (game 1 runs after the clean step)",
+        "mustMatch": "cloudedborn: status left 0 marks [1-9]"
+      },
+      {
+        "cmd": "main_menu",
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600
+        },
+        "note": "quit to the main menu"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Bridgeport.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 2: the marked lots are skipped at load (born), must-load lots load as vanilla"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "hold"
+          ]
+        },
+        "mustMatch": "cloudedborn: hold left [1-9]",
+        "note": "hold the background fill (must-loads still run) so the save lands mid-fill; the reload clears it (rerun10: fill done in 1 s, no manifest)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "born lots right after load (1206: Play pages in every NPC home since 6b53d70d2, so left 0 after Play is valid; a bare re-cloud follows so later steps keep born rows)",
+        "mustMatch": "cloudedborn: status left [0-9]+ marks ",
+        "soft": true
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2,
+        "note": "re-cloud runs on unpaused frames only"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.TeleportGateCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^tpgate: refused=0 car=[0-9]+ far-take=0 far-declined=0 backstop=0 held=0 ceiling=0 arrive=0 far=False$",
+        "note": "switch read-back: far arm off, nothing gated yet"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.TeleportGateCheck",
+          "args": [
+            "teleport"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^tpgate: teleport begun sim=.+ lot=0x[0-9A-F]{16}$",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.TeleportGateCheck",
+            "args": [
+              "result"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^tpgate: teleport sim=.+ lot=0x[0-9A-F]{16} before=clouded result=refused after=(clouded|loading|loaded) walk=True$"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 60
+        },
+        "note": "teleport toward a clouded venue: refused, EA VisitCommunityLot queued (the walk)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.TeleportGateCheck",
+          "args": [
+            "lot"
+          ]
+        },
+        "waitS": 30,
+        "mustMatch": "^tpgate: lot=0x[0-9A-F]{16} state=(loaded|loading) sim=.+ alive=True farheld=False$",
+        "note": "the walk paged the lot in (H2 queue insert with cloudedvenues, else H1/H3/H8); the NPC is alive, not stuck"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.TeleportGateCheck",
+          "args": [
+            "loading"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^tpgate: loading begun sim=.+ lot=0x[0-9A-F]{16}$",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.TeleportGateCheck",
+            "args": [
+              "result"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^tpgate: loading sim=.+ lot=0x[0-9A-F]{16} before=loading result=placed after=loaded walk=False$"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 90
+        },
+        "note": "a clouded lot mid sliced page-in: held until Loaded, then placed"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.TeleportGateCheck",
+          "args": [
+            "unloading"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^tpgate: unloading begun sim=.+$",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.TeleportGateCheck",
+            "args": [
+              "result"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^tpgate: unloading sim=.+ lot=0x[0-9A-F]{16} before=unloading result=refused after=clouded$"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 120
+        },
+        "note": "a lot mid page-out (recloud-npc drop): held until Clouded, then refused (far off)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.TeleportGateCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "waitS": 2,
+        "mustMatch": "^tpgate: refused=[2-9][0-9]* car=[0-9]+ far-take=0 far-declined=0 backstop=0 held=[2-9][0-9]* ceiling=0 arrive=0 far=False$",
+        "note": "two refusals, two holds, backstop 0, ceiling 0"
+      }
+    ]
+  },
+  {
+    "id": "clouded-tpgate-far-bp",
+    "bug": "docs/370 §136 (Rodney 2026-12-07): our unseen-NPC teleports could land a Sim on a clouded lot, bypassing the destination page-in hooks H1/H2/H5/H6",
+    "fix": "ts3fixes CloudedTeleportGate.cs TgRefuse at every placement site, TgState (Clouded / Unloading / Loading / Loaded), PlaceSim backstop; far arm TgTripStart (H1) / TgRouteStart (DoRoute) / TgFarTake (FX-1 v2 TakeForUnload reason 5)",
+    "save": "menu",
+    "note": "NOT RUN. Far stack on (unloaddesimfar in the package, farsim/farsimt3/farhold/farsimt4 by patches, [Far] Surface=1). Arm trip: an unseen NPC gets EA VisitCommunityLot to a clouded venue; H1 takes it into far-Sim with EA fade before any Route.Plan; the lot stays clouded; the Sim is a far record; after its travel time the record moves to the lot (far-arrive). Arm unloading: a teleport toward a lot mid page-out is held until Clouded, then far-taken.",
+    "expect": "far=True read-back; far-take >= 1 at H1 (no route plan, where=trip), lot clouded + far held; unloading held then far-take; far-arrive >= 1; backstop 0, ceiling 0, far-declined 0",
+    "regexCases": {
+      "^tpgate: refused=0 car=[0-9]+ far-take=0 far-declined=0 backstop=0 held=0 ceiling=0 arrive=0 far=True$": {
+        "match": [
+          "tpgate: refused=0 car=0 far-take=0 far-declined=0 backstop=0 held=0 ceiling=0 arrive=0 far=True"
+        ],
+        "noMatch": [
+          "tpgate: refused=0 car=0 far-take=0 far-declined=0 backstop=0 held=0 ceiling=0 arrive=0 far=False"
+        ]
+      },
+      "^tpgate: trip sim=.+ lot=0x[0-9A-F]{16} queued=True$": {
+        "match": [
+          "tpgate: trip sim=Ann Lee lot=0x7D6F001A00D62480 queued=True"
+        ],
+        "noMatch": [
+          "tpgate: trip sim=Ann Lee lot=0x7D6F001A00D62480 queued=False"
+        ]
+      },
+      "^tpgate: refused=[0-9]+ car=[0-9]+ far-take=[1-9][0-9]* far-declined=0 backstop=0 held=0 ceiling=0 arrive=[0-9]+ far=True$": {
+        "match": [
+          "tpgate: refused=0 car=0 far-take=1 far-declined=0 backstop=0 held=0 ceiling=0 arrive=0 far=True"
+        ],
+        "noMatch": [
+          "tpgate: refused=0 car=0 far-take=0 far-declined=1 backstop=0 held=0 ceiling=0 arrive=0 far=True"
+        ]
+      },
+      "^tpgate: lot=0x[0-9A-F]{16} state=clouded sim=.+ alive=False farheld=True$": {
+        "match": [
+          "tpgate: lot=0x7D6F001A00D62480 state=clouded sim=Ann Lee alive=False farheld=True"
+        ],
+        "noMatch": [
+          "tpgate: lot=0x7D6F001A00D62480 state=loaded sim=Ann Lee alive=False farheld=True",
+          "tpgate: lot=0x7D6F001A00D62480 state=clouded sim=Ann Lee alive=True farheld=False"
+        ]
+      },
+      "^tpgate: unloading sim=.+ lot=0x[0-9A-F]{16} before=unloading result=refused after=clouded$": {
+        "match": [
+          "tpgate: unloading sim=Ann Lee lot=0x7D6F001A00D62480 before=unloading result=refused after=clouded"
+        ],
+        "noMatch": [
+          "tpgate: unloading sim=Ann Lee lot=0x7D6F001A00D62480 before=unloading result=placed after=loaded",
+          "tpgate: unloading never seen (no answer)"
+        ]
+      },
+      "^tpgate: refused=[0-9]+ car=[0-9]+ far-take=[2-9][0-9]* far-declined=0 backstop=0 held=[1-9][0-9]* ceiling=0 arrive=[1-9][0-9]* far=True$": {
+        "match": [
+          "tpgate: refused=0 car=0 far-take=2 far-declined=0 backstop=0 held=1 ceiling=0 arrive=1 far=True"
+        ],
+        "noMatch": [
+          "tpgate: refused=0 car=0 far-take=1 far-declined=0 backstop=0 held=1 ceiling=0 arrive=1 far=True",
+          "tpgate: refused=0 car=0 far-take=2 far-declined=0 backstop=1 held=1 ceiling=0 arrive=1 far=True"
+        ]
+      }
+    },
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330
+        },
+        "note": "accept Mod Scripts Found at the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 1800,
+          "accept_all": true,
+          "all_seconds": 1800
+        },
+        "note": "the autopilot accepts new-game dialogs"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Bridgeport.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 1 (first visit): every lot loads, cloudedborn writes the skip list (mark)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "after the mark: no born lots in this game (game 1 runs after the clean step)",
+        "mustMatch": "cloudedborn: status left 0 marks [1-9]"
+      },
+      {
+        "cmd": "main_menu",
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600
+        },
+        "note": "quit to the main menu"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Bridgeport.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 2: the marked lots are skipped at load (born), must-load lots load as vanilla"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "hold"
+          ]
+        },
+        "mustMatch": "cloudedborn: hold left [1-9]",
+        "note": "hold the background fill (must-loads still run) so the save lands mid-fill; the reload clears it (rerun10: fill done in 1 s, no manifest)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "born lots right after load (1206: Play pages in every NPC home since 6b53d70d2, so left 0 after Play is valid; a bare re-cloud follows so later steps keep born rows)",
+        "mustMatch": "cloudedborn: status left [0-9]+ marks ",
+        "soft": true
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2,
+        "note": "re-cloud runs on unpaused frames only"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "farsim": true,
+          "farsimshadow": false,
+          "farsimt3": true,
+          "farhold": true,
+          "farsimt4": true
+        },
+        "waitS": 2,
+        "note": "docs/385 gate: far stack on (farsim, farsimt3, farhold, farsimt4; shadow off); unloaddesimfar + unloaddesim are on in the package"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarSimShadow",
+          "args": [
+            "start"
+          ]
+        },
+        "waitS": 40,
+        "mustMatch": "farsim: shadow started, model v",
+        "note": "live far driver (sFs) up"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "farstate"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^clouded-desim: far state on=True ",
+        "note": "switch read-back: the hand-off gate is open (unloaddesimfar, unloaddesim, cloudedborn, farsimt4 chain, [Far] Surface=1)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.TeleportGateCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^tpgate: refused=0 car=[0-9]+ far-take=0 far-declined=0 backstop=0 held=0 ceiling=0 arrive=0 far=True$",
+        "note": "switch read-back: far arm on"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.TeleportGateCheck",
+          "args": [
+            "trip"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^tpgate: trip sim=.+ lot=0x[0-9A-F]{16} queued=True$",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.TeleportGateCheck",
+            "args": [
+              "status"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^tpgate: refused=[0-9]+ car=[0-9]+ far-take=[1-9][0-9]* far-declined=0 backstop=0 held=0 ceiling=0 arrive=[0-9]+ far=True$"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 60
+        },
+        "note": "H1 takes the NPC (EA fade), no route"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.TeleportGateCheck",
+          "args": [
+            "lot"
+          ]
+        },
+        "waitS": 20,
+        "mustMatch": "^tpgate: lot=0x[0-9A-F]{16} state=clouded sim=.+ alive=False farheld=True$",
+        "note": "lot stays clouded, Sim gone into a far record (FarIsSimHeld)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.TeleportGateCheck",
+          "args": [
+            "unloading"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^tpgate: unloading begun sim=.+$",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.TeleportGateCheck",
+            "args": [
+              "result"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^tpgate: unloading sim=.+ lot=0x[0-9A-F]{16} before=unloading result=refused after=clouded$"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 120
+        },
+        "note": "mid page-out: held until Clouded, then the clouded rule (far take)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "fast"
+        },
+        "waitS": 90,
+        "note": "sim time passes for the far visit arrival (travel 1-120 sim-min)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.TeleportGateCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "waitS": 2,
+        "mustMatch": "^tpgate: refused=[0-9]+ car=[0-9]+ far-take=[2-9][0-9]* far-declined=0 backstop=0 held=[1-9][0-9]* ceiling=0 arrive=[1-9][0-9]* far=True$",
+        "note": "two far takes, one hold, visit arrived, backstop 0, ceiling 0"
+      }
+    ]
+  },
+  {
     "id": "sweep-ep1",
     "bug": "docs/267: EP1 World Adventures has 286 script types, 271 never seen in our runs; their interactions never ran under our routing / Mono changes",
     "fix": "measurement only: forced interaction sweep of every definition the pack brings (docs/268)",

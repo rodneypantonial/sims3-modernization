@@ -127,7 +127,7 @@ namespace Ts3Fixes
         {
             public bool RunHook()
             {
-                try { InteractionInstance ii = (InteractionInstance)(object)this; RcSliceFlushLot(VnLotOf(ii.Target), "run"); if (!SpiRunHook(ii, VnLotOf(ii.Target))) return false; VnDest(VnLotOf(ii.Target), "run " + ii.GetType().Name); } catch (Exception) { }
+                try { InteractionInstance ii = (InteractionInstance)(object)this; RcSliceFlushLot(VnLotOf(ii.Target), "run"); if (!TgTripStart(ii, VnLotOf(ii.Target))) return false; if (!SpiRunHook(ii, VnLotOf(ii.Target))) return false; VnDest(VnLotOf(ii.Target), "run " + ii.GetType().Name); } catch (Exception) { }
                 return RunOrig();
             }
             public bool RunOrig() { return false; } // receives InteractionInstance.RunInteractionWithoutCleanup()
@@ -137,7 +137,7 @@ namespace Ts3Fixes
         {
             public bool InsertHook(InteractionInstance entry, int index)
             {
-                try { if (entry != null) { RcSliceFlushLot(VnLotOf(entry.Target), "queue"); if (SpiQueueHook(entry, VnLotOf(entry.Target))) return false; } if (entry != null) VnDest(VnLotOf(entry.Target), "queue " + entry.GetType().Name); } catch (Exception) { }
+                try { if (entry != null) { RcSliceFlushLot(VnLotOf(entry.Target), "queue"); if (SpiQueueHook(entry, VnLotOf(entry.Target))) return false; } if (entry != null && !TgFarCandidate(entry.InstanceActor as Sim, VnLotOf(entry.Target))) VnDest(VnLotOf(entry.Target), "queue " + entry.GetType().Name); } catch (Exception) { }   // docs/370 §136: the far arm takes it at H1
                 return InsertOrig(entry, index);
             }
             public bool InsertOrig(InteractionInstance entry, int index) { return false; } // receives InteractionQueue.InsertInteraction

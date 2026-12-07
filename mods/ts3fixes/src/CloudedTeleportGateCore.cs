@@ -1,0 +1,53 @@
+using System;
+
+namespace Ts3Fixes
+{
+    // docs/370 §136 clouded teleport gate: the pure rules (no game types; tools/selftest/tpgate checks them).
+    // A landing lot is in one of four states. Clouded: paged out (born or re-clouded, page-in not started). Unloading: a page-out
+    // of it is in progress (re-cloud op past its accept, or its drop is slicing). Loading: its sliced page-in has started.
+    // Loaded: anything else (not clouded, or no clouded lots at all).
+    public static class TpGateCore
+    {
+        public const int kLoaded = 0, kClouded = 1, kLoading = 2, kUnloading = 3, kGiveUp = -1;
+        static readonly string[] sNames = { "loaded", "clouded", "loading", "unloading" };
+        public static string Name(int st) { return st >= 0 && st < sNames.Length ? sNames[st] : st == kGiveUp ? "give-up" : "state " + st; }
+
+        // order matters: a lot mid-drop is still listed loaded by the clouded index; a Loading lot may still be listed clouded
+        public static int State(bool unloading, bool loading, bool clouded)
+        {
+            if (unloading) return kUnloading;
+            if (loading) return kLoading;
+            return clouded ? kClouded : kLoaded;
+        }
+
+        // Loading waits until Loaded, Unloading until Clouded (then the clouded rule); Clouded and Loaded never wait
+        public static bool Holds(int st) { return st == kLoading || st == kUnloading; }
+
+        // the long hard ceiling (crash-guard style): unpaused real ms; past it the Sim takes EA's route (never stranded)
+        public const double kHoldCeilingMs = 60000;
+        public static bool Ceiling(double waitedMs) { return waitedMs >= kHoldCeilingMs; }
+
+        // what a placement onto a landing lot does after any hold: 0 place, 1 far take first (refuse if far declines), 2 refuse
+        public const int kPlace = 0, kFarFirst = 1, kRefuse = 2;
+        public static int Placement(int st, bool farOn)
+        {
+            if (st == kLoaded) return kPlace;
+            if (st == kClouded && farOn) return kFarFirst;
+            return kRefuse;   // clouded with far off, give-up after a ceiling, or a hold that could not wait
+        }
+
+        // far arm at trip start (unloaddesimfar): only an unseen non-household NPC headed to another lot that is Clouded
+        // (after an Unloading hold); Loading keeps the sliced page-in rules, Loaded is vanilla
+        public static bool TripTake(bool farOn, bool npc, bool unseen, bool sameLot, int st)
+        {
+            return farOn && npc && unseen && !sameLot && st == kClouded;
+        }
+
+        // [inferred] a plausible on-foot / by-car trip time for the far record's arrival: 60 m per sim-minute, 1..120 sim-minutes
+        public static float TravelMin(float distM)
+        {
+            float m = distM / 60f;
+            return m < 1f ? 1f : m > 120f ? 120f : m;
+        }
+    }
+}
