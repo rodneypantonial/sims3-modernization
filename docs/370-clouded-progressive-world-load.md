@@ -1696,6 +1696,10 @@ season change to spring and a clock jump past 3:00 (soft); requires a day-replay
 `unknown-scope`. Self-test: `DailyRunsBetween` cases, source shape (replay after the census line, unknown / household exits
 before the object loop, born clock set at the mark, bar test, wildflower pick before `GrowOrig`), 2 new mutants (10/10 killed).
 
+### 43.6b H8 teleport arrival check in the lever 1 repro (2026-12-07, harness + one check op, NOT run)
+
+`clouded-day-bp/ip/sv` (queue `clouded-lever1c-1205`) gain two soft steps after `npcpick`: `CloudedBornCheck venuetele` stands an unseen NPC (`UdPlayer` exempts household, selected and unknown scope) on a still-born community venue with `SetPosition` (H1/H2/H5/H6 bypassed), `venuetele-poll` reads the result. Pass: log `cloudedborn: venue-missed-tele lot=0x.. sim=` (the H8 hook, marker only while the harness call runs, so the natural-flow forbid on `venue-missed` stays), `pagein ... why=venue arrival ... census=equal`, poll `listed-after=False sim-on-lot=True sim-alive=True missed=[1-9]`, `scriptErrorsMax 0`. Needs a ts3fixes package built from this branch; repin after merge. The real unseen teleport (`unseenfbteleport`, `UfCutRecover`) needs a native plan-deadline cut of a slow own-task plan and cannot be forced reliably (existing repros call its goal check directly), so the direct move is used [verified: grep]. Neither `UnseenFallback.cs` nor `UnseenTeleportGoal.cs` checks clouded state [verified: grep, no Cb*/clouded reference]; a real unseen teleport onto a born lot relies on H8 alone.
+
 ### 43.7 Venue type from existing logs: none (2026-12-05, checked, no new run)
 - Decision (Rodney 12-05): Sunset Valley and Riverview community lots whose venue type the offline scan cannot read (record v32 has no venue sub-type) take the type from existing game logs if any hold it; otherwise they are clouded without the type.
 - Checked `probe-out/**` (ts3native.log, ts3fixes lines, queue and chain logs, jsonl repros), `docs/data` and `game-copy` for a lot id or lot name next to a venue value (`CommercialLotSubType`, `kMisc_`/`kBar`/`kPark`-style venue names, `venue=`). Every hit is an API or hook name (`World_GetCommercialLotSubType`, `GetMetaAutonomyVenueType` in stack lists, `kVenueIntensity`-style switch names) or a switch list. No log records a per-lot runtime venue type for Sunset Valley. Riverview has never run (none expected). Sunset Valley has no rows in `clouded-holders-store-1205.csv` at all (11 other worlds only); Riverview has 13 `venue?` community rows.
@@ -5833,3 +5837,24 @@ code on `merge/clouded-1207`]. §65.9 left three urn queries unserved. Static pa
 - Queue `tools/harness/queues/clouded-l3-1207.json` (clouded-ids repros on the clouded-1207m pair, with GC-7 on): correctness,
   dry-run clean, NOT RUN. Risk: a cemetery whose dead Sims know the household now refuses; `recloud-kind:cemetery` then tries
   the next cemetery, and a world where all do leaves the cemetery step without a re-cloud (read the refusal line).
+
+## 140. spawngate rerun4 on clouded-1207r1: "outside destroyed 1" was the game between drop slices (2026-12-07, our bug in the check, fixed, build clouded-1207r1b)
+
+**Evidence.** `spawngate-repro-sv-1207` (queue `clouded-spawngate-repro-rerun4-1207-clouded-1207r1`) junkyard lot
+`0x6C11001C94514660`: `recloud: sliced ... ticks=3 total-ms=364.8 busy-ms=142.6`, then `recloud: drop ... FAIL outside destroyed 1,
+kept destroyed 0, left 0`; the page-in later read `Dangling Sims3.Gameplay.Objects.Appliances.Mimics.BarbequeValue`. On clouded-1207m
+the same lot dropped the same way (3 ticks) with no FAIL, and its page-in read `Dangling ...DresserDesigner`: an outside object the lot's
+fields point at (a different class each run) is destroyed by the game at some point after the drop starts. Between §114 slices the sim
+runs; the outside-dead baseline was taken once before the first slice, so a death in those 365 ms counted as the drop's [verified,
+code: `RcSliceEnd` compared against `sl.OutsideDead` from `RcDrop`; inferred: the BBQ died in the game's step, not in a Destroy of ours,
+as the same-shape run on 1207m had no FAIL].
+
+**Fix.** `RcSliceAbsorb`: before every slice and before the end checks of a sliced drop, outside objects already dead join the
+baseline, so only deaths inside our own slice calls count. The one-call drop (and a flush) still compares within one call. The FAIL
+line now names the outside classes (up to 8). No behaviour change for any Sim; check only.
+
+**Still open, not this fix (seen identically on 1207m and r1):** the junkyard re-cloud page-in reads `census=differs`: `missing
+WorldBuilderData+WorldBuilderDataObject` (the lot's live data object, streamed after EA's `StartupComplete`, is destroyed by the
+world-builder replay, `replay ... old-instance=1`) and `extra fx:0F5AC523 owner=JunkPileSmall` with `nulled JunkPile.mFullVFX`
+(`JunkPile.OnStartup` -> `UpdateVisualState` makes the effect unconditionally; the page's token then nulls the field). The job forbids
+`recloud in ... census=differs`, so its rerun still FAILs there until those two are fixed.

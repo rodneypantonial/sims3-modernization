@@ -1,7 +1,7 @@
 {
   "note": "L4 2026-12-07 (docs/handoff/clouded-backlog-1207.md rows 4-5, docs/handoff/rh-household-1205.md item 2): clouded-rhhh-1205 steps for leave job (quit on a parked Sim), car menu (own car + pie pick), rabbit-hole visit by a parked Sim, ProSports Sim; job 2 saves under a scratch name and reloads it in the session (save-path test: node tools/harness/backup-docs.ts --full first). Pins are those of clouded-rhhh-1205: the merger repins to the combined build. NOT RUN, correctness only. Read: rhhh parked / readers ok, rhhhreaders throws 0, \"rhhh rabbit-hole read served\", scriptErrorsMax 0, no rhhh wait ceiling/unbound. docs/370 sec. 56 household job / school lots clouded between commutes (kCloudedRabbitHoleHousehold on rh-live, branch gaps/rh-household-1205). NOT ARMED: game 2 needs readers ok (73 of 73 guards built 12-05c; ProSports still old hold; census tools/selftest/rhhousehold/readers.tsv); until then rhhh fails at its mustMatch (fail closed = lots stay in). SV + BP, 2 + 2 sim-days.",
   "stopQueueOnFail": false,
-  "agentPackage": "game-copy/ts3agent.package.clouded-1207r1",
+  "agentPackage": "game-copy/ts3agent.package.clouded-1207r1b",
   "regexCases": {
     "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": {
       "match": [
@@ -647,9 +647,9 @@
     {
       "id": "bp-clouded-rhhh-steps",
       "note": "docs/370 sec. 56: household job lots parked + leave job, car menu, parked-Sim rabbit-hole visit, ProSports Sim (Bridgeport)",
-      "asi": "game-copy/ts3native.asi.clouded-1207r1",
-      "iniBase": "game-copy/ts3native.ini.clouded-1207r1",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-1207r1",
+      "asi": "game-copy/ts3native.asi.clouded-1207r1b",
+      "iniBase": "game-copy/ts3native.ini.clouded-1207r1b",
+      "fixesPackage": "game-copy/ts3fixes.package.clouded-1207r1b",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -748,9 +748,9 @@
     {
       "id": "bp-clouded-rhhh-save",
       "note": "docs/370 sec. 56: household job lots parked, scratch save + in-session reload (Bridgeport; save-path test)",
-      "asi": "game-copy/ts3native.asi.clouded-1207r1",
-      "iniBase": "game-copy/ts3native.ini.clouded-1207r1",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-1207r1",
+      "asi": "game-copy/ts3native.asi.clouded-1207r1b",
+      "iniBase": "game-copy/ts3native.ini.clouded-1207r1b",
+      "fixesPackage": "game-copy/ts3fixes.package.clouded-1207r1b",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",

@@ -3,7 +3,7 @@
   "note": "docs/370 §64.6: the born-script save page-in drained every born lot at each save and bound nothing (BP treededupe arm B: held 12 -> 12, left 3 -> 0). One BP job on the fix build; correctness only. NOT RUN (built 2026-12-07; run after the clouded-1207m chain).",
   "rewind": "auto",
   "stopQueueOnFail": false,
-  "agentPackage": "game-copy/ts3agent.package.clouded-1207r1",
+  "agentPackage": "game-copy/ts3agent.package.clouded-1207r1b",
   "regexCases": {
     "clouded: native fault": {
       "match": [
@@ -879,9 +879,9 @@
     {
       "id": "bp-bornscript-save",
       "note": "[clouded-bornscript-save-1207] docs/370 §64.6: arm B shape of clouded-bp-treededupe-1207 (clouding on, Bridgeport round trip with a save) on the clouded-1207m asi + ts3fixes.package.bornscript-save-drain-1207. Pass = the save pages no born lot in (save page-in held N -> N lots=0 born-left>0, no why=save: born script state page-in) and the round trip after the save lists > 0 lots, all equal. Correctness only, no timing, no recordGif.",
-      "asi": "game-copy/ts3native.asi.clouded-1207r1",
-      "iniBase": "game-copy/ts3native.ini.clouded-1207r1",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-1207r1",
+      "asi": "game-copy/ts3native.asi.clouded-1207r1b",
+      "iniBase": "game-copy/ts3native.ini.clouded-1207r1b",
+      "fixesPackage": "game-copy/ts3fixes.package.clouded-1207r1b",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",

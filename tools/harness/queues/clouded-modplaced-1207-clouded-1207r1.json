@@ -749,9 +749,9 @@
     {
       "id": "modplaced-sv-1207",
       "note": "[clouded-modplaced-1207] docs/376 §11.12 GC-11 correctness on Sunset Valley with the NRaas full set: every page-in hands its objects to the mod placed-in-lot subscribers (spread over ticks, household rule at once); NOT RUN",
-      "asi": "game-copy/ts3native.asi.clouded-1207r1",
-      "iniBase": "game-copy/ts3native.ini.clouded-1207r1",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-1207r1",
+      "asi": "game-copy/ts3native.asi.clouded-1207r1b",
+      "iniBase": "game-copy/ts3native.ini.clouded-1207r1b",
+      "fixesPackage": "game-copy/ts3fixes.package.clouded-1207r1b",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -862,9 +862,9 @@
       "clearUserDirs": [
         "ts3native/lw/clouded/skip"
       ],
-      "agentPackage": "game-copy/ts3agent.package.clouded-1207r1",
+      "agentPackage": "game-copy/ts3agent.package.clouded-1207r1b",
       "modSet": "game-copy/mod-sets/lc7-nraas-full-1123",
-      "pinReason": "clouded-1207r1 merge set (merge/clouded-1207 round 1); was asi=ts3native.asi.clouded-1207m iniBase=ts3native.ini.clouded-1207m fixesPackage=ts3fixes.package.modplaced-1207 agentPackage=ts3agent.package.clouded-1207m"
+      "pinReason": "clouded-1207r1b set (round 1 + fe16359bb + dc6daffdb); clouded-1207r1 merge set (merge/clouded-1207 round 1); was asi=ts3native.asi.clouded-1207m iniBase=ts3native.ini.clouded-1207m fixesPackage=ts3fixes.package.modplaced-1207 agentPackage=ts3agent.package.clouded-1207m"
     }
   ]
 }

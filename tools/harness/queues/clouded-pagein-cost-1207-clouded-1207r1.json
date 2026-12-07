@@ -782,9 +782,9 @@
     {
       "id": "pagein-cost-sv-1207",
       "note": "docs/384 §7 M0: page-in cost per step of SV Central Park (0x7D6F001A00D62480): 3 re-cloud page-ins and the first-visit born page-in, one pagein-cost line each. Correctness gates only (census equal, scriptErrorsMax 0, no fault); no pass or fail on time. Apex baseline, no recordGif.",
-      "asi": "game-copy/ts3native.asi.clouded-1207r1",
-      "iniBase": "game-copy/ts3native.ini.clouded-1207r1",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-1207r1-pc",
+      "asi": "game-copy/ts3native.asi.clouded-1207r1b",
+      "iniBase": "game-copy/ts3native.ini.clouded-1207r1b",
+      "fixesPackage": "game-copy/ts3fixes.package.clouded-1207r1b-pc",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -894,15 +894,15 @@
       "clearUserDirs": [
         "ts3native/lw/clouded/skip"
       ],
-      "agentPackage": "game-copy/ts3agent.package.clouded-1207r1",
-      "pinReason": "clouded-1207r1 merge set (merge/clouded-1207 round 1); was asi=ts3native.asi.pagein-cost-1207 iniBase=ts3native.ini.clouded-integ-1205c fixesPackage=ts3fixes.package.pagein-cost-1207 agentPackage=ts3agent.package.gif-worldview-1206"
+      "agentPackage": "game-copy/ts3agent.package.clouded-1207r1b",
+      "pinReason": "clouded-1207r1b set (round 1 + fe16359bb + dc6daffdb); clouded-1207r1 merge set (merge/clouded-1207 round 1); was asi=ts3native.asi.pagein-cost-1207 iniBase=ts3native.ini.clouded-integ-1205c fixesPackage=ts3fixes.package.pagein-cost-1207 agentPackage=ts3agent.package.gif-worldview-1206"
     },
     {
       "id": "pagein-cost-ol-1207",
       "note": "docs/384 §7 M0: page-in cost per step of OL The Campus (0x37020057BB38CB80): 3 re-cloud page-ins and the first-visit born page-in, one pagein-cost line each. Correctness gates only (census equal, scriptErrorsMax 0, no fault); no pass or fail on time. Apex baseline, no recordGif.",
-      "asi": "game-copy/ts3native.asi.clouded-1207r1",
-      "iniBase": "game-copy/ts3native.ini.clouded-1207r1",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-1207r1-pc",
+      "asi": "game-copy/ts3native.asi.clouded-1207r1b",
+      "iniBase": "game-copy/ts3native.ini.clouded-1207r1b",
+      "fixesPackage": "game-copy/ts3fixes.package.clouded-1207r1b-pc",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -1011,8 +1011,8 @@
       "clearUserDirs": [
         "ts3native/lw/clouded/skip"
       ],
-      "agentPackage": "game-copy/ts3agent.package.clouded-1207r1",
-      "pinReason": "clouded-1207r1 merge set (merge/clouded-1207 round 1); was asi=ts3native.asi.pagein-cost-1207 iniBase=ts3native.ini.clouded-integ-1205c fixesPackage=ts3fixes.package.pagein-cost-1207 agentPackage=ts3agent.package.gif-worldview-1206"
+      "agentPackage": "game-copy/ts3agent.package.clouded-1207r1b",
+      "pinReason": "clouded-1207r1b set (round 1 + fe16359bb + dc6daffdb); clouded-1207r1 merge set (merge/clouded-1207 round 1); was asi=ts3native.asi.pagein-cost-1207 iniBase=ts3native.ini.clouded-integ-1205c fixesPackage=ts3fixes.package.pagein-cost-1207 agentPackage=ts3agent.package.gif-worldview-1206"
     }
   ]
 }

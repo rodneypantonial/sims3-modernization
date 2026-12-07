@@ -718,9 +718,9 @@
     {
       "id": "bp-clouded-desimfar",
       "note": "far hand-off on a re-cloud of a Bridgeport NPC home [est 15 min]",
-      "asi": "game-copy/ts3native.asi.clouded-1207r1",
-      "iniBase": "game-copy/ts3native.ini.clouded-1207r1",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-1207r1-desimfar",
+      "asi": "game-copy/ts3native.asi.clouded-1207r1b",
+      "iniBase": "game-copy/ts3native.ini.clouded-1207r1b",
+      "fixesPackage": "game-copy/ts3fixes.package.clouded-1207r1b-desimfar",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -744,7 +744,7 @@
       "clearUserDirs": [
         "ts3native/lw/clouded/skip"
       ],
-      "agentPackage": "game-copy/ts3agent.package.clouded-1207r1",
+      "agentPackage": "game-copy/ts3agent.package.clouded-1207r1b",
       "logRequire": {
         "^ts3native 0[.]36[.]314-c1207r1 ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
@@ -830,7 +830,7 @@
         "far surface: error": 0,
         "farsimt4: .*must be 0": 0
       },
-      "pinReason": "clouded-1207r1 merge set (merge/clouded-1207 round 1); was asi=ts3native.asi.desimfar-1207 iniBase=ts3native.ini.clouded-1207m fixesPackage=ts3fixes.package.desimfar-1207 agentPackage=ts3agent.package.desimfar-1207"
+      "pinReason": "clouded-1207r1b set (round 1 + fe16359bb + dc6daffdb); clouded-1207r1 merge set (merge/clouded-1207 round 1); was asi=ts3native.asi.desimfar-1207 iniBase=ts3native.ini.clouded-1207m fixesPackage=ts3fixes.package.desimfar-1207 agentPackage=ts3agent.package.desimfar-1207"
     }
   ]
 }
