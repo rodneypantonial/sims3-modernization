@@ -5940,3 +5940,16 @@ Bridgeport checklist the queue copied, and they are not a round-3 regression [ve
 - `cloudedhooks: disagree`: listed, not forbidden (§40), as the tpgate rerun queue already does; dropped from every r1d queue.
 Set clouded-1207r1d (ts3fixes 4 arms, tuning = r1c key by key; asi/ini/agent = r1c bytes). Rerun check: 0 `differs lot=`, and
 `simheld-out` lines on the venue-arrival lots; a `differs` line with `simheld=x/0` means the extra entry is something else.
+
+## 144. r1d smoke bp-bornscript-save FAIL: the extra entry is not Sim-held (2026-12-08, diag built, not run)
+
+r1d (set clouded-1207r1d, §143) still logged 12 `cloudedborn: differs lot=` lines on the Bridgeport venue-arrival page-ins, each
+`objects=N+1/N`, `simheld=0/0`, `diff none leveldiff none`, census and worth equal; no `simheld-out` line; `objdiff ... none basis=classcount`
+(classes and native-only keys equal). So §143's guess (a visiting Sim's inventory) is wrong [verified by these lines]. The count comes from
+the native lot vector, the classes from the lot query: the native vector holds one proxied, non-Sim entry the query does not list, or the
+mark counted one less [inferred from CbState].
+- Diag (ts3fixes 5cb91fa73, no verdict change): on a differing page-in, `cloudedborn: extra lot= n= native= fx= sims= listed= [...]` names each
+  proxied non-Sim vector entry not in `lot.GetObjects` (id, type, product key, LotCurrent, inventory flag and owner, parent, level, destroyed;
+  8 per lot). `n=0` means the mark side counted one less.
+- Set clouded-1207r1e (ts3fixes 4 arms, tuning = r1d key by key; asi/ini/agent = r1d bytes). The smoke still FAILs on `differs` (forbid
+  kept); the rerun's `extra` lines decide the exact fix.
