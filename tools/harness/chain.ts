@@ -1,5 +1,5 @@
 // A chain of game test queues run one at a time, outside any AI session (replaces the hand-written probe-out/queue/chain-*.sh).
-//   node tools/harness/chain.ts start <name> [--stop-on-fail] [--after <chain>[,<chain>]] <queue-spec>...   detach, print PID and log path
+//   node tools/harness/chain.ts start <name> [--stop-on-fail] [--after <chain>[,<chain>]] <queue-spec>[?--only=a,b]...   detach, print PID and log path
 //     --after: wait until each named chain has ended, stopped or died before the first queue (Phase B after Phase A lanes)
 //   node tools/harness/chain.ts status <name>                                   current queue, done / left, exit codes
 //   node tools/harness/chain.ts stop <name>                                     kill the chain and its queue child, by PID only
@@ -7,6 +7,8 @@
 // queue-spec: `path/to/queue.json` (relative to this checkout's repo root) or `<worktree-dir>:<queue.json path>` (the queue lives in
 // that worktree; it runs with cwd = the worktree, so its own queue.ts, game-copy junction and pinned builds are used). A relative
 // worktree-dir is resolved from the repo root.
+// queue.ts flags: a spec may end in `?--only=a,b&--from=<job id>`, passed to queue.ts after the queue path, so
+// `<worktree>:<queue.json>?--only=a,b` resumes part of a queue without a hand-filtered queue JSON. Allowed: --only, --from, --no-smoke, --stop-on-fail.
 // Before each queue the chain waits (poll 30 s) until `track.ts status` shows no job, no game and no queue, then runs
 // `node tools/harness/queue.ts <q> < /dev/null`. A FAIL (non-zero exit) goes on to the next queue unless --stop-on-fail.
 // State probe-out/queue/chain-<name>.json, log chain-<name>.log (hold.ts QUEUE_DIR: shared by all worktrees). track.ts lists the
@@ -24,9 +26,21 @@ const HERE = import.meta.dirname, ROOT = resolve(HERE, '..', '..');
 const stamp = () => new Date().toISOString().replace('T', ' ').slice(0, 19);
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms));
 
-export type Q = { spec: string; cwd: string; queue: string; status: 'wait' | 'run' | 'done'; preflight?: string; propagate?: string; start?: string; end?: string; exit?: number };
+export type Q = { spec: string; cwd: string; queue: string; status: 'wait' | 'run' | 'done'; flags?: string[]; preflight?: string; propagate?: string; start?: string; end?: string; exit?: number };
 export type State = { name: string; pid: number; child?: number; stopOnFail: boolean; after?: string[]; started: string; ended?: string; stopped?: string; queues: Q[] };
 
+// `spec?--only=a,b&--from=x`: split off queue.ts flags (`--k=v` becomes `--k v`, a bare `--k` stays); only FLAGS_OK pass
+const FLAGS_OK = new Set(['--only', '--from', '--no-smoke', '--stop-on-fail']);
+export function splitFlags(spec: string): { base: string; flags: string[] } {
+  const i = spec.indexOf('?'); if (i < 0) return { base: spec, flags: [] };
+  const flags = spec.slice(i + 1).split('&').filter(Boolean).flatMap(kv => {
+    const [k, ...v] = kv.split('='), val = v.join('=');
+    if (!FLAGS_OK.has(k)) throw new Error(`queue spec "${spec}": flag ${k} not allowed (${[...FLAGS_OK].join(' ')})`);
+    if (v.length && !val) throw new Error(`queue spec "${spec}": ${k}= is empty`);
+    return v.length ? [k, val] : [k];
+  });
+  return { base: spec.slice(0, i), flags };
+}
 // `C:\x\wt:tools/..json` has a drive colon: split at the last colon that is not a drive letter prefix
 export function parseSpec(spec: string, root = ROOT): { cwd: string; queue: string } {
   if (!/\.json$/i.test(spec)) throw new Error(`queue spec "${spec}": expected path/to/queue.json or <worktree-dir>:<queue.json>`);
@@ -120,7 +134,7 @@ function realDeps(name: string): Deps {
         if (gameRunning()) { say(`player record kept: ${GAME_EXE} still runs (the next queue start or node tools/harness/player-baseline.ts restore puts it back)`); res(code || 1); return; }
         try { const r = playerRestore(); say(r.line); say(checkLine()); res(r.problems.length || r.diffs.length ? code || 1 : code); } catch (e) { say(`PLAYER RESTORE FAILED: ${(e as Error).message} (node tools/harness/player-baseline.ts restore)`); res(code || 1); }
       };
-      const c = spawn(process.execPath, ['tools/harness/queue.ts', q.queue], { windowsHide: true, cwd: q.cwd, stdio: ['ignore', 'inherit', 'inherit'], env: { ...process.env, TS3_PLAYER_GUARD: '0' } });
+      const c = spawn(process.execPath, ['tools/harness/queue.ts', q.queue, ...(q.flags ?? [])], { windowsHide: true, cwd: q.cwd, stdio: ['ignore', 'inherit', 'inherit'], env: { ...process.env, TS3_PLAYER_GUARD: '0' } });
       if (c.pid) onPid(c.pid);
       c.on('error', e => { say(`spawn failed: ${e.message}`); end(127); });
       c.on('exit', (code, sig) => end(code ?? (sig ? 128 : 1)));
@@ -172,6 +186,9 @@ ${SP}'a', ['b'], {
   assert.deepEqual(parseSpec('C:\\r\\q\\a.json', 'C:\\r'), { cwd: 'C:\\r', queue: 'C:\\r\\q\\a.json' });
   assert.deepEqual(parseSpec('.claude/worktrees/w:q/a.json', '/r'), { cwd: resolve('/r', '.claude/worktrees/w'), queue: 'q/a.json' });
   assert.throws(() => parseSpec('/x/wt:q/a.txt', '/r'), /\.json/); assert.throws(() => parseSpec('nope', '/r'), /expected/);
+  assert.deepEqual(splitFlags('a/b.json'), { base: 'a/b.json', flags: [] });
+  assert.deepEqual(splitFlags('/wt:q/a.json?--only=a,b&--from=x&--no-smoke'), { base: '/wt:q/a.json', flags: ['--only', 'a,b', '--from', 'x', '--no-smoke'] });
+  assert.throws(() => splitFlags('q.json?--dry-run'), /not allowed/); assert.throws(() => splitFlags('q.json?--only='), /empty/);
   const st = (j: string, g: string, q: string) => `hold:        -\njob:         ${j}\ngame:        ${g}\nchains:      -\nqueues:      ${q}\nmain.lock:   -\n`;
   assert.equal(busyFrom(st('-', '-', '-')), '');
   assert.equal(busyFrom(st('x pid 5 alive', '-', 'a.json pid 9')), 'job x pid 5 alive; queues a.json pid 9');
@@ -215,10 +232,10 @@ ${SP}'a', ['b'], {
   if (ai >= 0 && !after.length) { console.error('--after needs <chain>[,<chain>]'); process.exit(2); }
   for (const a of after) if (!readState(paths(a).state)) { console.error(`--after: no chain "${a}" (${paths(a).state})`); process.exit(2); }
   const stopOnFail = rest.includes('--stop-on-fail'), noPreflight = rest.includes('--no-preflight'), [name, ...specs] = rest.filter(a => a !== '--stop-on-fail' && a !== '--no-preflight');
-  if (!name || !/^[\w.-]+$/.test(name) || !specs.length) { console.error('usage: node tools/harness/chain.ts start <name> [--stop-on-fail] [--after <chain>[,<chain>]] <queue-spec>...'); process.exit(2); }
+  if (!name || !/^[\w.-]+$/.test(name) || !specs.length) { console.error('usage: node tools/harness/chain.ts start <name> [--stop-on-fail] [--after <chain>[,<chain>]] <queue-spec>[?--only=a,b]...'); process.exit(2); }
   const p = paths(name), old = readState(p.state);
   if (old && !old.ended && !old.stopped && alive(old.pid)) { console.error(`chain ${name} already runs (pid ${old.pid})`); process.exit(2); }
-  const queues: Q[] = specs.map(spec => { const { cwd, queue } = parseSpec(spec); const f = resolve(cwd, queue); if (!existsSync(f)) { console.error(`queue not found: ${f}`); process.exit(2); } return { spec, cwd, queue, status: 'wait' as const }; });
+  const queues: Q[] = specs.map(spec => { const { base, flags } = splitFlags(spec), { cwd, queue } = parseSpec(base); const f = resolve(cwd, queue); if (!existsSync(f)) { console.error(`queue not found: ${f}`); process.exit(2); } return { spec: base, cwd, queue, status: 'wait' as const, ...(flags.length ? { flags } : {}) }; });
   // preflight.ts at arm time: a FAIL refuses to arm the chain (--no-preflight skips; the run still checks each queue before it starts)
   if (!noPreflight) for (const q of queues) { const rows = preflight(resolve(q.cwd, q.queue), { cwd: q.cwd }); if (failed(rows)) { console.error(`refusing to arm ${name}: preflight FAIL in ${q.queue}`); for (const l of preflightReport(rows)) console.error(`  ${l}`); process.exit(2); } }
   mkdirSync(QUEUE_DIR, { recursive: true });
@@ -237,4 +254,4 @@ ${SP}'a', ['b'], {
   s.stopped = stamp(); s.child = undefined; for (const q of s.queues) if (q.status === 'run') { q.status = 'done'; q.exit = 130; q.end = stamp(); }
   writeState(p.state, s); rmSync(p.lock, { recursive: true, force: true });
   console.log(did.join('; ') || 'nothing running'); console.log('a running game is not closed here: node tools/harness/track.ts stop --after-job is the clean stop');
-} else { console.error('usage: node tools/harness/chain.ts start <name> [--stop-on-fail] [--after <chain>[,<chain>]] <queue-spec>... | status <name> | stop <name> | --self-test'); process.exit(2); }
+} else { console.error('usage: node tools/harness/chain.ts start <name> [--stop-on-fail] [--after <chain>[,<chain>]] <queue-spec>[?--only=a,b]... | status <name> | stop <name> | --self-test'); process.exit(2); }
