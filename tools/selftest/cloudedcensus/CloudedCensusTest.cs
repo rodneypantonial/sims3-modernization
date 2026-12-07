@@ -116,6 +116,7 @@ static class CloudedCensusTest
         Check(CloudedCore.ShellExtFits(0) && !CloudedCore.ShellExtFits(0x10) && CloudedCore.ShellPenthouse(CloudedCore.kExtPenthouse) && !CloudedCore.ShellPenthouse(CloudedCore.kExtPenthouse | 0x10) && !CloudedCore.ShellPenthouse(~0u) && !CloudedCore.ShellPenthouse(0), "shell record: bit 8 only on rows without the lever 3c record");
         Check(CloudedCore.WorldStartLinkDue(false, true, 0) && !CloudedCore.WorldStartLinkDue(false, false, 0), "horse jump off: new game only");
         Check(CloudedCore.WorldStartLinkDue(true, false, 0) && !CloudedCore.WorldStartLinkDue(true, false, CloudedCore.kFlagPaged), "horse jump on: born row linked on a save load, re-cloud row not");
+        Check(CloudedCore.WbdReplayDue(0) && CloudedCore.WbdReplayDue(CloudedCore.kFlagWbData) && !CloudedCore.WbdReplayDue(CloudedCore.kFlagPaged | CloudedCore.kFlagWbData), "world-builder step: born rows only, a re-cloud row keeps its data objects");
         // §63 Piano: off a community lot no role-giver pin (EA's RoleManagerTask skips it); on one the key is "role giver" (proxy serves it)
         Check(!CloudedCore.ClassifyHooks(new[] { EA("PianoGrand"), EA("Piano"), EA("BandInstrument") }, new[] { "IRoleGiver" }, true, true, true, false, false).Pins, "piano on a residential lot: no pin");
         Check(CloudedCore.ClassifyHooks(new[] { EA("PianoGrand"), EA("Piano"), EA("BandInstrument") }, new[] { "IRoleGiver" }, true, true, true, false, true).Key == "role giver", "piano on a community lot: role giver");

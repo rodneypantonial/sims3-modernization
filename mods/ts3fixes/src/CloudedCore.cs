@@ -251,6 +251,9 @@ namespace Ts3Fixes
         // docs/370 §63 (kCloudedHorseJump, default off): a born lot's content comes from the world file and never had EA's new-game
         // HorseJump link, whatever this load is; a page-in that is not a re-cloud (kFlagPaged) links them. Off: new game only (§60).
         public static bool WorldStartLinkDue(bool switchOn, bool newGame, uint rowFlags) { return newGame || (switchOn && (rowFlags & kFlagPaged) == 0); }
+        // docs/370 §141: EA's world-builder step (StartupBegin, the readers, StartupComplete's destroy) is a world-start step: a born row
+        // never had it. A re-cloud row's page holds the lot as it was live (its data objects, what EA's readers set), so it gets none.
+        public static bool WbdReplayDue(uint rowFlags) { return (rowFlags & kFlagPaged) == 0; }
 
         // docs/370 §50 [verified reads]: a vehicle on a born lot is read from another lot only through a Sim's LotHome
         // (Sim.GetOwnedAndUsableVehicle, SocialTest car/bike tests, Vehicle.IsOwnershipMeaningful) or a Sim's preferred / reserved
