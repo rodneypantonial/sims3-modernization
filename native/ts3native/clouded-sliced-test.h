@@ -33,9 +33,56 @@ static void TslBody() {  // as EA's 0xC70320: begin, (create, progress) x N, dra
 static int TslRunAll(DWORD budgetUs) {  // slices until done
     int slices = 0;
     while (!ClSlRun(budgetUs)) assert(++slices < 100);
-    ClSlEnd();
+    ClSlEnd(false);
     return slices + 1;
 }
+// docs/384 §14.2 GC root hook: a fake GC_push_all_stack records what each collection would scan
+static DWORD g_tslMarkMain, g_tslMarkFiber;  // addresses of marker locals
+static int g_tslSeen, g_tslPushes, g_tslOrigN, g_tslCollects;
+static void __cdecl TslGcOrig() { g_tslOrigN++; }
+static void __cdecl TslCollect() { g_tslCollects++; }
+static void __cdecl TslPush(DWORD lo, DWORD hi) {
+    g_tslPushes++;
+    assert(lo < hi && hi - lo < (2u << 20));
+    for (DWORD p = lo; p + 4 <= hi; p += 4)
+        if (*(const DWORD*)(uintptr_t)p == 0x5EED1234) g_tslSeen |= 1;  // the fiber's ebx, spilled by ClSlSwitch
+    if (g_tslMarkFiber >= lo && g_tslMarkFiber < hi) g_tslSeen |= 2;
+    if (g_tslMarkMain >= lo && g_tslMarkMain < hi) g_tslSeen |= 4;
+}
+// the request with a value only ebx holds (callee-saved: SwitchToFiber keeps it only in the heap fiber record)
+static __declspec(naked) void TslRegCall() {
+    __asm {
+        push ebx
+        mov ebx, 0x5EED1234
+        push 0
+        push 0
+        push CL_SL_PROGRESS
+        call ClSlCall
+        add esp, 12
+        pop ebx
+        ret
+    }
+}
+static void TslBodyGc() {
+    volatile DWORD mark = 0xFEEDF00D;
+    g_tslMarkFiber = (DWORD)(uintptr_t)&mark;
+    TslRegCall();  // served on main: TslServeGc collects with the fiber dormant
+    g_tslSeen = 0;
+    ClSlGcPush();  // a collection on the fiber: the main stack is pushed too
+    assert((g_tslSeen & 4) && mark == 0xFEEDF00D);
+}
+static DWORD TslServeGc(int kind, const DWORD*) {
+    if (kind == CL_SL_PROGRESS) {
+        g_tslSeen = 0;
+        ClSlGcPush();
+        assert((g_tslSeen & 3) == 3);  // the fiber's marker local and its spilled ebx
+    }
+    return 0;
+}
+// docs/384 §14.2 Model hide: fake hidden-flag store for object ids 0..7 (lo)
+static DWORD g_tslHid[8];
+static DWORD __cdecl TslHidGet(DWORD lo, DWORD) { return lo < 8 ? g_tslHid[lo] : 0; }
+static void __cdecl TslHidSet(DWORD lo, DWORD, DWORD f) { if (lo < 8) g_tslHid[lo] = f; }
 static DWORD g_tslVtCalls;
 static DWORD __fastcall TslSlot30(DWORD self, DWORD, DWORD a) { return g_tslVtCalls++, self + a; }
 static void TestClSliced() {
@@ -61,10 +108,13 @@ static void TestClSliced() {
     assert(!ClSlOnFiber());  // no fiber yet: every proxy passes through
     // one call (budget 0 = flush): one slice, order begin, (create, progress) x N, drain, destroys
     const int kAll = 1 + 2 * kTslCreates + 1 + kTslDestroys;
-    for (int pass = 0; pass < 2; pass++) {  // the second pass reuses the converted main fiber
+    void* fiber0 = NULL;
+    for (int pass = 0; pass < 2; pass++) {  // the second pass reuses the converted main fiber and the page-in fiber (never deleted)
         g_tslN = g_tslGotN = 0, g_tslBody = 0, g_tslSpinUs = 0;
         assert(ClSlStart(TslBody, TslServe) == NULL && ClSlStart(TslBody, TslServe) != NULL);  // one in flight
-        assert(TslRunAll(0) == 1 && g_clSlc.done && !g_clSlc.faulted && g_tslN == kAll && g_clSlc.fiber == NULL);
+        if (pass == 0) fiber0 = g_clSlc.fiber;
+        assert(g_clSlc.fiber && g_clSlc.fiber == fiber0);
+        assert(TslRunAll(0) == 1 && g_clSlc.done && !g_clSlc.faulted && g_tslN == kAll && !g_clSlc.live && g_clSlc.fiber == fiber0);
         assert(g_tslOrder[0] == CL_SL_BEGIN && g_tslOrder[1] == CL_SL_CREATE && g_tslOrder[2] == CL_SL_PROGRESS && g_tslOrder[kAll - kTslDestroys - 1] == CL_SL_END && g_tslOrder[kAll - 1] == CL_SL_DESTROY);
         assert(g_tslGotN == kTslCreates + 2 && g_tslGot[0] == CL_SL_BEGIN * 10 && g_tslGot[1] == 100 && g_tslGot[kTslCreates] == 100 + kTslCreates - 1 && g_tslGot[kTslCreates + 1] == CL_SL_END * 10);
     }
@@ -80,15 +130,55 @@ static void TestClSliced() {
     g_tslN = g_tslGotN = 0;
     assert(ClSlStart(TslBody, TslServe) == NULL && !ClSlRun(100) && !ClSlRun(100));
     assert(ClSlRun(0) && g_tslN == kAll);
-    ClSlEnd();
+    ClSlEnd(false);
     // a fault on the fiber ends it (handled by ClFault), the state resets for the next one
     const LONG faults = ts3native_clouded.faults;
     g_tslN = g_tslGotN = 0, g_tslBody = 1;
     assert(ClSlStart(TslBody, TslServe) == NULL && ClSlRun(0) && g_clSlc.faulted && g_tslN == 0 && ts3native_clouded.faults == faults + 1);
-    ClSlEnd();
-    assert(g_clSlc.fiber == NULL && !g_clSlc.inSlice && !ClSlOnFiber());
+    ClSlEnd(true);  // abandoned, not freed
+    assert(g_clSlc.fiber == NULL && !g_clSlc.live && !g_clSlc.inSlice && !ClSlOnFiber());
     g_tslBody = 0, g_tslSpinUs = 0;
-    assert(ClSlStart(TslBody, TslServe) == NULL && TslRunAll(0) == 1 && !g_clSlc.faulted && g_tslN == kAll);
+    assert(ClSlStart(TslBody, TslServe) == NULL && g_clSlc.fiber && g_clSlc.fiber != fiber0 && TslRunAll(0) == 1 && !g_clSlc.faulted && g_tslN == kAll);
+    // GC root hook: from the main side the dormant fiber (marker local + spilled ebx), from the fiber the main stack; EA's push
+    // first every time; nothing extra once the body is over
+    {
+        volatile DWORD mainMark = 0xA11CE5ED;
+        g_tslMarkMain = (DWORD)(uintptr_t)&mainMark;
+        void(__cdecl* const orig)() = g_clSlGcOrig;
+        void(__cdecl* const push)(DWORD, DWORD) = g_clSlPushStack;
+        g_clSlGcOrig = TslGcOrig, g_clSlPushStack = TslPush, g_tslOrigN = 0;
+        const LONG pm = ts3native_counters.spGcPushMain, pf = ts3native_counters.spGcPushFiber;
+        assert(ClSlStart(TslBodyGc, TslServeGc) == NULL && g_clSlc.fiberTop);
+        assert(TslRunAll(0) == 1 && !g_clSlc.faulted && g_tslOrigN == 2 && mainMark == 0xA11CE5ED);
+        assert(ts3native_counters.spGcPushMain == pm + 1 && ts3native_counters.spGcPushFiber == pf + 1);
+        g_tslPushes = 0;
+        ClSlGcPush();  // no body in flight: EA's push only
+        assert(g_tslPushes == 0 && g_tslOrigN == 3);
+        g_clSlGcOrig = orig, g_clSlPushStack = push;
+    }
+    // SlicedGcStress: one collection per slice on the fiber, one after each served create
+    {
+        void(__cdecl* const coll)() = g_clSlCollect;
+        g_clSlCollect = TslCollect, g_clSlGcStress = true, g_tslCollects = 0, g_tslN = g_tslGotN = 0;
+        const LONG st = ts3native_counters.spGcStress;
+        assert(ClSlStart(TslBody, TslServe) == NULL && TslRunAll(0) == 1 && g_tslN == kAll);
+        assert(g_tslCollects == 1 && ts3native_counters.spGcStress == st + 1);  // TslServe is not ClSlServeEa: only the on-fiber one
+        g_clSlGcStress = false, g_clSlCollect = coll;
+    }
+    // Model hide: hidden once per object not hidden already, restored only where the flags still read old | Model
+    {
+        DWORD(__cdecl* const get)(DWORD, DWORD) = g_clSlHidGet;
+        void(__cdecl* const set)(DWORD, DWORD, DWORD) = g_clSlHidSet;
+        g_clSlHidGet = TslHidGet, g_clSlHidSet = TslHidSet;
+        g_tslHid[1] = 0, g_tslHid[2] = CL_HID_MODEL, g_tslHid[3] = 2, g_tslHid[4] = 0;
+        const LONG h = ts3native_counters.spHidden, u = ts3native_counters.spUnhidden;
+        ClSlHide(1, 0), ClSlHide(2, 0), ClSlHide(3, 0), ClSlHide(4, 0);
+        assert(g_tslHid[1] == 1 && g_tslHid[2] == 1 && g_tslHid[3] == 3 && g_tslHid[4] == 1 && g_clSlHidN == 3 && ts3native_counters.spHidden == h + 3);
+        g_tslHid[4] = 2;  // a script set it meanwhile
+        ClSlUnhideAll();
+        assert(g_tslHid[1] == 0 && g_tslHid[2] == 1 && g_tslHid[3] == 2 && g_tslHid[4] == 2 && g_clSlHidN == 0 && ts3native_counters.spUnhidden == u + 2);
+        g_clSlHidGet = get, g_clSlHidSet = set;
+    }
     // the lot vtable copy: RTTI word and every slot EA's, +0x30 a proxy that passes straight through off our fiber; removal restores
     {
         static DWORD vt[1 + CL_SL_VT_SLOTS];

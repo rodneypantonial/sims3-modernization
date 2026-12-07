@@ -610,9 +610,9 @@ the tail's per-object `+0x30` (microseconds each). P2's gain is the create share
   I-384-13-2 (a collection started by another Mono thread while the sim thread's sp is on the fiber), I-384-13-3 (objects visible
   mid-slice).
 
-### 14.2 P2 gaps: GC, re-cloud, visibility (2026-12-07, `feature/sliced-pagein-p2gc-1207`, HANDOFF, no code yet)
+### 14.2 P2 gaps: GC, re-cloud, visibility (2026-12-07, `feature/sliced-pagein-p2gc-1207`; plan, built as §14.3)
 
-Stopped at the usage limit after the static pass. Nothing is built on this branch; it holds the findings and the plan.
+The static pass and the plan; §14.3 says what was built and where it differs.
 
 **GC verdict [verified, capstone on Steam 1.67 `TS3W.exe`; docs/29 §3.1, docs/30 §2-P2]:**
 - Boehm here never reads a thread's recorded stack base when it pushes stacks. `GC_push_roots` `0xE4D910` ends at `0xE4D9DC`
@@ -665,8 +665,41 @@ already slices keeps (`s.keepGate`). The fix belongs in the kept consumer, P1 (`
   hidden: it would mean per-object routing flushes, and NPCs already route around the lot through `HpClouded`.
 - `g_clInPageIn` stays set between slices. It names the lot in flight, as `g_clReq` does, and is cleared in `ClSlFinish`.
 
-**Resume:**
-`git -C .claude/worktrees/sliced-pagein-p2gc-1207 log -1`. Edit `native/ts3native/clouded-sliced.inl` (hook, switch, fiber reuse)
-and `clouded-sliced-ops.inl` (hide / restore, stress). Then run `native/ts3native/build.cmd <out>` and the native selftest. Extend
-`tools/harness/queues/clouded-sliced-pagein-p2-1207.json` with a gc-stress job and a recloud-in slicing job (regexCases), dry-run
-it, and register the build in builds.json.
+### 14.3 Built (2026-12-07, `feature/sliced-pagein-p2gc-1207`, NOT RUN)
+
+Branch = P2 (`e4cf5b94d`) + P1 (`f9e3e8ad1`, merge `313af83ea`). P1's managed consumer (`CloudedSliced.cs`) is the one kept; P2's
+duplicate (`CloudedBorn` `CbSl*`, `CloudedCore.SlicedBudgetUs`, `kCloudedSlicedBudgetMs` / `kCloudedSlicedEdgeMs`) is gone. Kept from
+P2: the native slicer, the icalls `PageInSlice` / `PageInSliced` (the latter only for the §113 stub table) and the stubs.
+
+- **Hook sites re-read [verified capstone, Steam 1.67 `game-copy/Bin/TS3W.exe`]:** `0xE4D9DC` = `mov eax,[0x11949CC]; test; je; jmp eax`;
+  `[0x11949CC]` = `0xE4EF90` -> `jmp 0xE51350` -> `jmp 0xD71820`; `0xD71820` = `VirtualQuery(esp & ~0xFFF)`, then
+  `0xE4CEE0(esp+8, page + RegionSize + 1)`; `0xE4CEE0` = `cmp [0x11949B4],0` then the lazy (`0xE4CAA0`) or eager push (cdecl lo, hi);
+  `0xE4A0B0` GC_gcollect (cdecl, no args); `0x78D360` Set (cdecl lo, hi, flags: bit 0 or 2 hides the model component, bit 1 the
+  footprint), `0x78D400` Get (cdecl lo, hi; bit 0 from the model component, both null-checked).
+- **GC root hook** (`clouded-sliced.inl` `ClSlGcPush`): installed at the first sliced page-in (sim thread, after every Apply, so it
+  chains `[MonoThread]`'s hook when that one is in), only when the tail and push-head bytes match (else the page-in is refused, one
+  call, logged `refused why=GC root push ...`). Calls the old value first; while a body is in flight: on the fiber it pushes the main
+  stack `[mainSp, mainTop)`, on the main side the dormant fiber `[fiberSp, fiberTop)`; a foreign collector (not expected) pushes the
+  dormant side and, if the sim thread is on the fiber, the fiber's whole committed range. No allocation, Log or lock.
+- **Register spill**: every switch goes through naked `ClSlSwitch(to, &sp)` (push ebx/esi/edi/ebp, store esp, `SwitchToFiber`, pop).
+  `mainTop` / `fiberTop` from the TIB `StackBase` (main at `ClSlStart`, fiber at the fiber proc's entry).
+- **One fiber per session**: the fiber proc loops over bodies; `ClSlEnd(abandon)` never calls `DeleteFiber`. A fault (on the fiber
+  or in a served call) abandons that fiber (not freed) and, as before, turns sliced page-ins off for the session.
+- **Model hide**: each object a served create returns gets `Get | Model` unless Model is already set; `ClSlFinish` restores, before the
+  scene add (`ClLayerPost`), each one whose flags still read `old | Model`. Footprint is not touched. The `done` line now ends
+  `hidden=N restored=N gc-main=N gc-fiber=N gc-stress=N` (the gc ones are session totals).
+- **Stress** `[Clouded] SlicedGcStress=0` (diagnostic): `GC_gcollect` after each served create and once per slice on the fiber.
+- **Re-cloud**: `recloud-in` (CloudedRecloud.cs) queues the lot through P1 (`SpiWantLot`, camera priority, deadline now) when
+  `kCloudedSlicedPageIn` is on, so its native part slices; else the one call as before.
+- **Counters** v234 (0x6CF0-0x6D0F): `spGcHook`, `spGcPushMain`, `spGcPushFiber`, `spGcPushForeign`, `spGcStress`, `spHidden`, `spUnhidden`,
+  `spFiberReuse`. ts3native `0.36.315-gc1207`, `CL_IC_VERSION` 5 (no new icall).
+- **Tests**: native `TestClSliced` adds fiber reuse (same fiber on the second load, a new one after a fault), the hook from the main
+  side (marker local on the fiber and a value only ebx held, spilled by the switch), the hook from the fiber (main-stack marker), EA's
+  push called first and nothing extra with no body in flight, stress once per slice, hide / restore (already hidden kept, script-set
+  kept). Queue `tools/harness/queues/clouded-sliced-pagein-p2gc-1207.json` (correctness, NOT RUN): household visit (path=sliced),
+  GC stress, paused page-in, re-cloud slicing (`clouded-pagein-cost-sv`: 4+ sliced loads of Central Park, census equal x3), BP 10 min.
+- **Household**: unchanged rules. The household lot is never clouded (§8), the hide is undone before the scene add, nothing is
+  refused, moved or teleported; a household reason still gets P1's edge budget.
+- **Still open** (docs/51 §709): I-384-13-1 (a callee left on the fiber reaching managed; the hook now pushes the main stack if one
+  collects there, but a managed frame on the fiber is still outside Mono's own stack walk), I-709-1..3 below. **Not safe to turn on
+  for players** until the queue is green; safe to run the queue.
