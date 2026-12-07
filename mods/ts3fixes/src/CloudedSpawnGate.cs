@@ -170,7 +170,9 @@ namespace Ts3Fixes
             PatchCounters()[6020] += n + m;
             // native-drop = the native lot list shrank by that many at once [inferred: Destroy -> World.RemoveObjectFromObjectManager is
             // synchronous, docs/76]; a drop below n + m means the mark / census below still counted a destroyed object
-            CbDiag(CloudedSpawnGateCore.ClearedLine(lot.LotId, n, m, via, kept, keptHh, nat0 - CloudedNative.LotCount(lo, hi)));
+            int dropN = nat0 - CloudedNative.LotCount(lo, hi);
+            sSgLast[lot.LotId] = new int[] { n, m, dropN };   // the check helper (CloudedSpawnGateCheck.cs) reads the seed lot's clear
+            CbDiag(CloudedSpawnGateCore.ClearedLine(lot.LotId, n, m, via, kept, keptHh, dropN));
             return n + m;
         }
 
@@ -254,13 +256,14 @@ namespace Ts3Fixes
         }
 
         // world quit (CdQuit): a clean slate
-        static void SgReset() { sSgPending.Clear(); sSgMade.Clear(); sSgBlocked.Clear(); }
+        static void SgReset() { sSgPending.Clear(); sSgMade.Clear(); sSgBlocked.Clear(); sSgLast.Clear(); sSgPagedBlocked.Clear(); sSgChkLot = 0; }
 
         // CbPageIn, the lot is in: how many spawns (A) and one-shots (B) the gate blocked while it was clouded (one line per lot, also 0)
         static void SgPagedIn(ulong id)
         {
             if (!SgOn()) return;
             int[] k; sSgBlocked.TryGetValue(id, out k); sSgBlocked.Remove(id);
+            sSgPagedBlocked[id] = new int[] { k == null ? 0 : k[0], k == null ? 0 : k[1] };
             CbDiag(CloudedSpawnGateCore.BlockedLine(id, k == null ? 0 : k[0], k == null ? 0 : k[1]));
         }
     }

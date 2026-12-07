@@ -1465,6 +1465,7 @@ namespace Ts3Fixes
         // that kind, one RcPick's checks accept first; else the first of the kind (RcOut then answers its refusal, e.g. a pin)
         static ulong RcPickKind(string kind)
         {
+            if (kind == "spawnseed") return sSgChkLot;   // docs/370 §111: the lot CloudedSpawnGateCheck(seed) filled; RcOut still applies RecloudDecide
             Household hh = Household.ActiveHousehold;
             ulong any = 0;
             foreach (Lot lot in LotManager.AllLots)
