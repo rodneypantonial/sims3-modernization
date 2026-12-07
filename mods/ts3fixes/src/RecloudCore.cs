@@ -170,6 +170,35 @@ namespace Ts3Fixes
             }
             return r;
         }
+        // docs/370 §121: FNV-1 (32-bit, case as given) of an effect name = the effect object's product instance (EffectLine key)
+        public static uint Fnv1(string s)
+        {
+            uint h = 0x811C9DC5;
+            foreach (char ch in s) { h *= 0x01000193; h ^= ch; }
+            return h;
+        }
+        // docs/370 §121: the slotted effect lines of the page-out census missing now, as line -> count (only FX lines with an owner)
+        public static Dictionary<string, int> LostFx(List<string> was, List<string> now)
+        {
+            Dictionary<string, int> d = new Dictionary<string, int>();
+            foreach (string s in Missing(was, now))
+            {
+                if (!(s.StartsWith("FX") && s.Length >= 19 && s[18] == '.')) continue;   // effect lines only
+                int c; d.TryGetValue(s, out c); d[s] = c + 1;
+            }
+            return d;
+        }
+        // one owner's VisualEffect named effectName may be restored only while its exact line is still counted lost
+        public static bool TakeLost(Dictionary<string, int> lost, ulong owner, string effectName)
+        {
+            if (effectName == null) return false;
+            string line = EffectLine(owner, Fnv1(effectName));
+            int c;
+            if (!lost.TryGetValue(line, out c) || c <= 0) return false;
+            lost[line] = c - 1;
+            return true;
+        }
+
         static Dictionary<string, List<string>> FxByOwner(List<string> lines)
         {
             Dictionary<string, List<string>> d = new Dictionary<string, List<string>>();

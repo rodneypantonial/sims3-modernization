@@ -5674,3 +5674,34 @@ kClouded* of 1207c). Queue `tools/harness/queues/clouded-bp-treededupe-1207.json
 merge lines (removed `...1E80` kept `...1E70`, removed `...AA10` kept `...A9B0`) and forbids a kept twin as removed; arm B
 (clouding on, the bp round trip) requires `roundtrip listed N equal N differs 0 pending 0` and both `left-out via=treededupe`
 lines. No recordGif. Dry-run 0 fail. Not run.
+
+## 121. Re-cloud page-in loses effects whose owner makes them only while its handle is null (2026-12-07, triage, our bug, fixed, build ts3fixes.package.recloud-fx-restore-1207, not run)
+
+`clouded-pagein-cost-1207` / `pagein-cost-sv-1207` cycle 1 FAILed `recloud in lot=0x7D6F001A00D62480 census=differs objects=711/726`
+(SV Central Park, festival up); the same 15 rows in `clouded-spawngate-repro-rerun2-1207` (deterministic). `triage-diff.ts`: UNKNOWN.
+- What is missing [verified, log]: `native-only=32` effects at the page-out, 15 of them not back: 2 x `FX..20E219DC` on two
+  LoveTesterMachines, 1 x `FX..341A7835` on the AppleBobbingContestTank, 12 on four FishingSpawner6/7 (3 each: 84DDB8E1, 8DBC803A,
+  FCE2E611 / 34B2F47A, 84DDB8E1, 99DE99A2). No extra rows. 0x20E219DC = FNV-1 `ep8LoveTesterInactive`, 0x341A7835 =
+  `ep8AppleBobbingRampDown` [verified, FNV-1 computed]; the fishing names come from tuning (`mData.ActiveVfxNames`), not hash-checked
+  [inferred = the spots' active effects]. The 17 that came back include 4 x `stereoWallSpeakerFx` and `largeFountain` [verified, FNV-1].
+- Why these and not those [verified, decompiled]: the owners that came back stop-then-create at startup (`Stereo.SetupEffects` disposes
+  and recreates both speakers; `Fountain.RefreshSoundAndEffects` = `StopSoundAndEffects` then `StartSoundAndEffects`). The lost ones create
+  only while the handle field is null: `LoveTesterMachine.StartIdleFX` (`if (mIdleFX == null)`), `AppleBobbingContestTank.StartVFX`
+  (`mWaterVFX`), `FishingSpot.StartActiveEffects` (`mActiveEffects != null` returns; `mActiveEffects` is persisted, `mInactiveEffects` is
+  `[Persistable(false)]`). `ScriptCore.VisualEffect` is `[Persistable]`; EA's writer calls its `PersistPreSave` (started flag, slot parent)
+  when it adds it (`PersistWriter` add), so the page holds the owner's handle field non-null and `OnStartup` makes nothing.
+- Why no effect stands for the saved handle [inferred]: EA's `PersistPostLoad` would remake it (`Swarm_CreateVisualEffect`, `ParentTo` the
+  saved parent, `Start` if it was started), but no slotted effect of these owners and no owner-less one is on the lot after the page-in
+  (no extra row). Whether the page-in's `ExecutePostLoads` skips it or its `ParentTo` fails before the names / scene add is not proven.
+- Not a lazy EA restart [verified, decompiled]: LoveTesterMachine and AppleBobbingContestTank start the effect only at `OnStartup` and
+  `ImportContent`; the fishing spot's active effects come back only after the daily `DeactivateSpot` -> `StopActiveEffects` nulls the list.
+  So the loss is ours and lasts (into the next save: `PersistPreSave` on the dead handle saves it not started). FirewalkPit
+  (`mIdleFX`, same guard) is exposed the same way.
+- Fix (kCloudedRecloud, `CloudedRecloud.RcRestoreFx` before the in census, `RecloudCore.LostFx` / `TakeLost` / `Fnv1`): for exactly the
+  page-out census effect lines missing now, the owner's `VisualEffect` (instance fields, single, array or List, up the class chain) whose
+  `FNV-1(EffectName)` is the line's instance and that has no live effect slotted to the owner runs EA's own `PersistPostLoad` (the state
+  EA's writer saved at the page-out); a stray unslotted handle it held drops first through EA's effect pair; a disposed handle is left
+  alone. One restore per lost line. Log `recloud fx-restore lot= lost=N restored=N failed=N`. Any other effect, owner or count still
+  differs. Re-cloud lots only (never a household lot); no new switch, no counter. Recloud selftest 147 checks + 2 new mutations.
+- Rerun: `tools/harness/queues/clouded-pagein-cost-rerun1-1207.json` (pagein-cost-sv-1207 only, build recloud-fx-restore-1207).
+  Proof wanted: `recloud fx-restore lot=0x7D6F001A00D62480 lost=15 restored=15 failed=0` and `census=equal` each cycle.
