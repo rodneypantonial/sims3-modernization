@@ -304,3 +304,67 @@ lot for b = 10 and 35 ms with f0 from the run:
   - household A/B: 30 min
 
 **Not checked:** `GetEstimatedTravelTime` units, car-leg plans, the footprint restore cost.
+
+## 12. P2 as built: the create loop sliced on a fiber (2026-12-07, design for `feature/sliced-pagein-p2-1207`)
+
+M0 (SV Central Park, 694 objects) [verified log]: `load-us=761109` = `begin` 320 ms (script stream read + managed read) +
+`create` 434 ms, all inside the one lot vtable `+0x24` call (EA `0xC70320`). P2 cuts the 434 ms.
+
+**Why not the L1 port.** `0xC70320` is 0xC70320..0xC712FF (about 1,040 instructions, frame 0x334). Its create loop
+(`0xC70FF4..0xC71164`) passes 11 arguments to `0x939B60`, five of them pointers to its own frame (`esp+0x1F`, `+0x22`,
+`+0x37`, `+0x84`, `+0xD8` before the pushes) filled by the preamble (version table `0x93C130`/`0x93C2E0`, reference table
+`0x7D47B0`, the 0x70 and 0xC0 locals) [verified capstone, Steam 1.67]. A port re-creates that frame in C: a large,
+unrunnable-before-test surface. Atlas build A (Atlas docs/023 §9.10) never built the own create loop either (gap 2).
+
+**Design: run the vtable call on a fiber, keep EA's code and frame unchanged.**
+- The sim thread becomes a fiber once (`ConvertThreadToFiberEx`, lazily at the first sliced page-in; reuse
+  `GetCurrentFiber` when it already is one). The page-in fiber (`CreateFiberEx`, 1 MB reserve, `FIBER_FLAG_FLOAT_SWITCH`)
+  runs only `CL_T4(CL_VT(lot, 0x24), ...)`, under `__try/__except(ClFault)`. `SwitchToFiber` swaps the TIB stack bounds and
+  the SEH list, so EA's stack probes and our `__try` work on it. Same OS thread: TLS, `GetCurrentThreadId`, critical
+  section ownership and the `LoadSaveManager` statics behave as in the one-call load.
+- **No managed code on the fiber** (Mono/Boehm scans the sim thread from its current sp to its recorded stack base: a GC
+  with sp on the fiber would scan the wrong range). Every callee that can reach the script VM is **proxied**: the fiber
+  posts a request and switches to the main fiber; the step loop runs the call on the main stack (arguments that point into
+  the fiber's frame are plain memory) and switches back with the result:
+  1. script context slot `+8` `0x950240` (begin: stream read + `BeginLoadObjects`) and slot `+0xC` `0x94FB60` (drain: binds,
+     `EndLoadObjects`), through the private vtable copy M0 already uses (`g_clCtxVt`), swapped in for every sliced load;
+  2. the create `0x939B60` at `0xC71067` (the existing `ClCreateGate` site; patched for sliced mode too);
+  3. the progress callback `0xC5FB60` at `0xC7112C` (calls a global callback `[0x11ECBC8]`) [verified];
+  4. the tail's destroy `0x939420` at `0xC7122A` (thiscall, 2 stack args, `ret 8`) [verified];
+  5. the tail's lot vtable `+0x30` (`call eax` at `0xC71239`, 2 bytes, not patchable): the lot object's vtable pointer points
+     at a private copy (RTTI slot `-4` included, every slot EA's, `+0x24` our thunk as in EA's table, `+0x30` a proxy that
+     passes straight through when not on our fiber) from the drain's return until the fiber ends.
+  Left on the fiber, native only [inferred]: the preamble's package and version reads, the header read `0x4DD660`, the
+  stream status `0x7D77C0`, the object vector growth `0x8621C0`, the object ref release, and the create-failure script
+  message (`[0x11D4BC0]` vtable `+0x18`, message `0x7E44AD3`, only when a create returns 0): logged
+  `sliced-pagein: create-fail-msg-on-fiber` if it ever runs (counted, see below).
+- **Refused** (one-call page-in instead, logged once): `[MonoThread] Enabled=1` with `Mode>=1` (a worker could start a
+  collection while the sim thread's sp is on the fiber), no fiber (`CreateFiberEx` failed), or a fault in an earlier
+  sliced page-in this session.
+- **Slices.** `PageInStep(budgetUs)` switches into the fiber and services requests until the fiber ends or the slice
+  passes its budget; the check runs after each create (so the create loop splits per object, about 0.6 ms each) and before
+  a begin or drain request (each runs at the start of a slice of its own: the begin is one piece, P5 cuts it). The ctx
+  vtable swap stays across slices (our I/O set only). Between slices: `lot+0xD0` is left completely (its recursion count
+  on this thread saved and re-entered at the next slice: Atlas 023 §9.8.4, the render thread reads under it),
+  `g_clGate`/`g_clGateLot`/`g_rkMode`/`g_rkLot` are saved and zeroed (an EA lot load between slices sees the vanilla
+  gate), `g_clReq` stays (it names the lot in flight).
+- **Flush** (finish now, infinite budget): a lot vtable `+0x24` call by anyone else while a sliced page-in is in flight
+  (`ClThunk` off our fiber), `ClSavePre` (last net, logged `sliced-pagein: flush at native save`), `ClQuitImpl`, a sync
+  `PageIn` asked while in flight, and the managed save / travel / quit / Edit Town hooks (first net).
+- **Managed half (ts3fixes `kCloudedSlicedPageIn`, default off; needs native `[Clouded] SlicedPageIn=1`, default 0).**
+  Only `CbStep`'s scan path may slice (`CbPageIn` called with slicing allowed). `CbPageIn` calls `PageInBegin`; 1 = in
+  flight: the lot keeps its row (`HpClouded` true: spawn gate shut, NPC route-around), `CbPageIn` returns false with no
+  backoff. Each frame before anything else `CbStep` calls `PageInStep(budget)`; its final rc runs the rest of today's
+  `CbPageIn` (Done, `BsBind`, `SgPagedIn`, the queued check), so `CbFinish` and the census are unchanged. Budget: 8 ms
+  (`kCloudedSlicedBudgetMs`), 35 ms (`kCloudedSlicedEdgeMs`) when the page-in reason is a household, selected or
+  unknown-scope Sim (destination, near, referred: the edge wait of §5, Rodney 12-07), never below 2 ms. Every other
+  caller (save, Edit Town, move-in pre-hooks, real estate, re-cloud save page-in) flushes the lot in flight first and
+  pages in in one call as today.
+- **Household:** the household lot is never clouded (§8), so a household page-in is a destination: it gets the larger
+  budget and never waits for the slice queue; a household reader that needs the lot now (`CbPageIn` outside the scan)
+  flushes. Nothing is refused, moved or teleported. Controlled Sims see the same objects as the one-call load.
+- **Counters** (reserved through `tools/agent-merge.cjs`): slices, sliced page-ins done, flushes, refusals, max slice us,
+  create-fail messages on the fiber.
+
+**Still whole after P2:** the begin (320 ms on Central Park, P5 cursor reader), the drain (binds + `EndLoadObjects`, L1b),
+the tail's per-object `+0x30` (microseconds each). P2's gain is the create share only (about 57% of Central Park's call).
