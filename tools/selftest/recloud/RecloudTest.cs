@@ -245,6 +245,7 @@ static class RecloudTest
         Chk(RecloudCore.kSliceBudgetUs >= 8000 && RecloudCore.kSliceBudgetUs <= 16000, "slice: budget 8-16 ms");
         Chk(RecloudCore.SliceLine(0x7D6F001A00D62480UL, 197, 6630.25, 1951.04, 11.36, null) == "recloud: sliced lot=0x7D6F001A00D62480 ticks=197 total-ms=6630.3 busy-ms=1951.0 max-tick-ms=11.4 budget-ms=10", "slice: summary line");
         Chk(RecloudCore.SliceLine(1UL, 3, 1, 1, 1, "pagein must-load: festival").EndsWith(" flushed-by=pagein-must-load:-festival"), "slice: flush reason one token");
+        Chk(!RecloudCore.PageInAfterFlush(true, long.MaxValue) && !RecloudCore.PageInAfterFlush(false, 0) && !RecloudCore.PageInAfterFlush(false, 999999) && RecloudCore.PageInAfterFlush(false, 1000000) && RecloudCore.PageInAfterFlush(false, long.MaxValue), "slice: a lot flushed now or < 1 s ago waits; never flushed or older pages in");
         Chk(RecloudCore.DropBornGoes(false, false, true, false), "drop-born: an owner-less effect made by the drop goes");
         Chk(!RecloudCore.DropBornGoes(true, false, true, false), "drop-born: a vector object is never swept here");
         Chk(!RecloudCore.DropBornGoes(false, true, true, false), "drop-born: an object with a script proxy stays (FAIL)");

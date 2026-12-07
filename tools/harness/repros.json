@@ -195501,7 +195501,7 @@
           ]
         },
         "mustMatch": "recloud: in asked [12] started [12] ",
-        "note": "every re-clouded lot still out pages in (the festival seed lot may be in already: special due)"
+        "note": "every re-clouded lot still out pages in: seed and block lot are both picked not special due, so both are still out (rerun2: Central Park festival seed lot paged back at once, asked 0)"
       },
       {
         "cmd": "reflect_call",

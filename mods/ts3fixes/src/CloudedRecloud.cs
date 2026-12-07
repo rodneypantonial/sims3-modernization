@@ -1120,6 +1120,8 @@ namespace Ts3Fixes
         static RcSlice sRcSlice;   // the drop in progress (one op at a time: sRcJob stays set until it ends)
 
         static bool RcSlicing(ulong id) { return sRcSlice != null && sRcSlice.Id == id; }
+        static ulong sRcFlushedId; static long sRcFlushedAt;   // the last lot whose drop a reader flushed (any path: page-in, venue run / queue)
+        static long RcSinceFlushUs(ulong id) { return id == sRcFlushedId ? CbNowUs() - sRcFlushedAt : long.MaxValue; }
 
         // one slice: vector objects through EA's Destroy, then the native-only ones by id, until the budget is used. True = all dropped.
         static bool RcSliceTick(RcSlice s, long budgetUs)
@@ -1156,16 +1158,18 @@ namespace Ts3Fixes
 
         // a reader of the half-dropped lot (its page-in, a save, an interaction on it, world quit) must see what the one-call drop
         // leaves: the rest drops now and the op ends here with the same end checks; the answer waits for the next recloud-poll
-        static void RcSliceFlush(ulong id, string why)
+        static bool RcSliceFlush(ulong id, string why)
         {
-            if (!RcSlicing(id)) return;
+            if (!RcSlicing(id)) return false;
             RcSlice s = sRcSlice;
             sRcSlice = null;
             s.Cancel = why;
+            sRcFlushedId = id; sRcFlushedAt = CbNowUs();
             string r;
             try { RcSliceTick(s, long.MaxValue); r = RcSliceEnd(s); }
             catch (Exception x) { sRcDamaged = true; r = "recloud: FAIL slice flush threw " + x.GetType().Name; DiagLine(r); }
             if (sRcJob != null) { sRcJob = null; sRcJobAnswer = r; sRcRouteCancel.Clear(); sRcRouteFaded.Clear(); RcStage("done"); }
+            return true;
         }
 
         // docs/370 §114: an interaction run or queued on an object of the lot mid-drop (any Sim) sees the lot as the one-call drop leaves it
@@ -1320,6 +1324,7 @@ namespace Ts3Fixes
             if (dangling != 0) l += " Dangling=" + dangling;
             if (grown.Count > 0) l += " grew=" + grown.Count;
             if (!complete) l += " walk-incomplete";
+            DiagLine("recloud in-why lot=0x" + k.Id.ToString("X16") + " why=" + k.Why);   // which path paged the re-clouded lot in (spawngate-repro-sv-1207: unknown)
             if (why != null) l += " problem: " + why;
             if (!equal) l += " missing [" + string.Join(", ", RecloudCore.Missing(r.Census, now).ToArray()) + "] extra [" + string.Join(", ", RecloudCore.Missing(now, r.Census).ToArray()) + "]";
             DiagLine(l);

@@ -304,6 +304,10 @@ namespace Ts3Fixes
         // (16.7 ms) with room for one slow Destroy past the check; a lower budget only adds steps. The check runs before each object.
         public const long kSliceBudgetUs = 10000;
         public static bool SliceMore(long usedUs, long budgetUs) { return usedUs < budgetUs; }
+        // docs/370 §114: a lot whose sliced drop was flushed pages in no sooner than kFlushSettleUs later. In the flush's own call native
+        // loaded 0 objects (rc -21, row kept) and the next try at the next 1 s scan loaded 694 (spawngate-repro-sv-1207)
+        public const long kFlushSettleUs = 1000000;
+        public static bool PageInAfterFlush(bool flushedNow, long sinceFlushUs) { return !flushedNow && sinceFlushUs >= kFlushSettleUs; }
 
         // the summary line of a sliced drop (selftest + queue regexCases); flushed = what ended it early (page-in, save, quit, interaction)
         public static string SliceLine(ulong lot, int ticks, double totalMs, double busyMs, double maxTickMs, string flushed)

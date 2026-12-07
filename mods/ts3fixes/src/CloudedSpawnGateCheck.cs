@@ -105,6 +105,9 @@ namespace Ts3Fixes
                         ulong id = SgLotAt(s.Position);
                         Lot lot = id == 0 ? null : LotManager.GetLot(id);
                         if (lot == null || !lot.IsCommunityLot || lot.Household != null || CbIndex(id) >= 0 || RcIsOut(id)) continue;
+                        // the seed lot must stay out until recloud-in: a special-due lot (SV Central Park, festival) paged back in at once
+                        // (spawngate-repro-sv-1207 rerun2: recloud-in asked 0)
+                        if (CbSpecialMust(lot, id) != CloudedCore.kCloudable) continue;
                         int n = SgSetCount(s);
                         for (int i = 0; i < 6 && n == 0; i++) { try { s.ForceAnUnscheduledSpawnAttempt(); } catch (Exception) { } n = SgSetCount(s); }
                         if (n == 0) continue;
