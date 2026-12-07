@@ -12,7 +12,7 @@ namespace Ts3Fixes
     //   pagein-cost lot= objects= path=born|recloud open= script-read= create= drain= init-frames= init-ms= checks= finish= census=
     //   catchup= tail= frame-max= over16= total= f0= init-work= names-scene= ea-script= checks-max= passes= act= act-n=
     // ms everywhere. open / script-read / create / drain / names-scene / ea-script come from native ([Clouded] PageInCost=1,
-    // CloudedIc.PageInCost, CL_IC_VERSION 3); without it they read -1. init = PageIn's return until no script proxy of the lot
+    // CloudedIc.PageInCost, CL_IC_VERSION 4; 3 on pc1207 only); without it they read -1. init = PageIn's return until no script proxy of the lot
     // waits for init (CbRunChecks' CheckReady); init-work = what those frames took over f0. checks = our CbRunChecks time for
     // this lot (sum, checks-max = longest pass). finish = EA's post-load step and ours (CbFinish up to the census), census = the
     // census and its compare (re-cloud: RcFinish, reattach included; no catch-up on that path), catchup = the replays after it.
@@ -68,7 +68,7 @@ namespace Ts3Fixes
             p.Objects = CloudedIc.LotCount(Lo(id), Hi(id));
             try
             {
-                if (CloudedIc.Version() >= 3)
+                if (CloudedIc.Version() >= 4)
                 {
                     p.Open = PcNative(0); p.ScriptRead = PcNative(2); p.Drain = PcNative(3); p.Create = PcNative(4); p.NamesScene = PcNative(5);
                     p.EaMode = CloudedIc.PageInCost(7);

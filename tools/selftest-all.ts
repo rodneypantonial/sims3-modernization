@@ -324,7 +324,13 @@ const TIMEOUT_S: Record<string, number> = {
   'tools/offload3-closure.ts': 180,
   'tools/autonomy-tier2.ts': 180,
   'tools/tier2-blockers.ts': 180,
-  'tools/harness/cleanup.ts': 180, // ~16 s alone: temp git repos and worktrees, 61 s under load
+  'tools/harness/cleanup.ts': 300, // ~16 s alone: temp git repos and worktrees, 61 s under load, past 180 s (TIMEOUT) beside a game job and 2 more selftest-all runs (2026-12-07)
+  // ~12-22 s alone (propagate 22, repro-gif 14, p5-lock-model 12, pr-preflight 12), past 60 s (TIMEOUT)
+  // in the 3 light workers beside a game job and 2 more selftest-all runs (2026-12-07): heavy lane, one at a time
+  'tools/harness/propagate.ts': 180,
+  'tools/harness/repro-gif.ts': 180,
+  'tools/model/p5-lock-model.ts': 180,
+  'tools/pr-preflight.ts': 180,
   'tools/worktree-clean.ts': 120, // ~5 s alone: temp repo + junctions
   'tools/selftest/deadrefs/run.ts': 180, // csc of DeadRefs + the LC-5..7 cores: ~50 s alone, over 60 s with 4 in parallel
   'tools/selftest/cloudedcensus/run.ts': 180, // csc of CloudedCensusTest + 3 core sources: ~52 s alone, over 60 s beside a game job (2 selftest-all runs, 2026-12-06); heavy lane, one at a time

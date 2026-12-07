@@ -640,6 +640,24 @@ Id reserve (docs/370 §65.10, `[Clouded] ReserveIds`, default 0, needs Born=1): 
 original targets. No Apex row.
 Born script state (docs/370 §64.5, `[Clouded] KeepScriptState=1`, default 0): rewrites the `call rel32` at `0x009503F3` (ScriptComponent_LoadFromStream
 queue push, target `0x0094FCE0`) to a recorder that tail-calls the original. No Apex row.
+Tree drop diag (docs/370 §108, `[Clouded] TreeDropDiag=1`, default 0, treedrop.cpp, works with Born=0 or 1): rewrites 2 `call rel32`
+sites: `0x00C6F9B4` (lot object-layer writer `0x00C6F520` -> record writer `0x00939220`; a wrapper calls it and logs a false return,
+EA's rollback at `0x00C6F9C4` stays) and `0x00C7122A` (loader tail placeholder branch from `0x00C71215` -> `DestroyById 0x00939420`;
+a thunk logs eax = object, then jumps to the target, so the rtsites / verify entry detours of `0x00939420` still run). Chains the
+lot vtable +0x24 slot `0x0106528C` after [Clouded] Born (accepts `0x00C70320` or the born thunk, else no chain). No other module
+names `0x00C6F9B4` / `0x00C7122A`; Apex (apex-sync 2026-12-06) and S3SS sources name none of the three. No Apex row.
+Version 2 (docs/370 §119, same switch): a 7-byte inline jmp at `0x0094F08B` inside the script pending-list drain `0x0094EF80`
+(`or eax,edx; je 0x0094F0CB; mov eax,[esi+0xC]`, bytes checked, replayed by the thunk, back to `0x0094F092` / `0x0094F0CB`), and
+17 more `call 0x00939420` sites rewritten one by one (a site that is not that call any more is skipped and named): `0x00571AB4`,
+`0x005816F2`, `0x0084CEA4`, `0x00939544`, `0x00B397B5`, `0x00C63EAC`, `0x00C63F4D`, `0x00C701FB`, `0x00CDBDAC`, `0x00D27FA3`,
+`0x00D4C7E1`, `0x00D6810C`, `0x00D683B7`, `0x00D686A0`, `0x00D70BAE`, `0x00D7BC70`, `0x00ECBE99`; the thunk logs a watched id
+and jumps to `0x00939420`, so the entry detours stay. The stack scan treats `0x00F90000` as the end of TS3W code. No other module
+of ours, no Apex row (apex-hooks.csv) and no S3SS source names these addresses.
+Version 3 (docs/370 §120, same switch): 8 bytes at `0x0095EFB6` inside the SpeedTree merge `0x0095EC10` (`mov eax,[eax+0x3C];
+push 1; push edx; call eax`, bytes checked) become `push 1; push edx; call TdMergeThunk`, which logs and records the merged tree
+and jumps to `[eax+0x3C]` with the same stack; and the rel32 of `jne 0x0094F10C` at `0x0094EFEE` (drain `0x0094EF80`, target
+checked) points at a thunk that logs and jumps to `0x0094F10C`. No other module of ours, no Apex row and no S3SS source names
+`0x0095EC10`, `0x0095EFB6`, `0x0094EFEE` or `0x0094F10C`.
 Page-in cost timers (docs/384 §7.1, `[Clouded] PageInCost=1`, default 0, needs Born=1): no code patch. For one page-in the script
 context (vtable `0x01043F8C`) points at a private copy of its vtable whose slots +8 (`0x00950240`) and +0xC (`0x0094FB60`) are
 timed thunks that call EA's functions; EA's vtable is restored before the context is destroyed and never written. No Apex row.

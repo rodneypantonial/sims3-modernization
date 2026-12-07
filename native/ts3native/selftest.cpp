@@ -377,6 +377,7 @@ static void TestRouteBudget() {
 // --- async route plan: START/READY/CANCEL handshake, collect, drop, refuse, lock pump, plans queued behind a job ---
 static CRITICAL_SECTION g_fakeLock;  // stands in for the routing lock world+0x918
 static volatile LONG g_icHoldLock, g_icLockTaken, g_icInvoke, g_icSleepMs, g_icEntered;  // g_icEntered: FakeIc bodies started (after the worker's claim and epoch check)
+static volatile LONG g_icGate;  // test thread id while set: FakeIc bodies on any other thread park until the test clears it (a deterministic stand-in for a long body, no sleep length to race)
 static volatile LONG g_icInClose;  // CE-1 (docs/154): IC bodies run while rtClosing is set (a world close already drained)
 static LONG __fastcall FakeLockAcquire(void* lock, void*, const DWORD* deadline) {
     if (*deadline == 0xFFFFFFFF) { EnterCriticalSection((CRITICAL_SECTION*)lock); return 1; }
@@ -390,6 +391,7 @@ static u8* __cdecl FakeIc(u8* out, DWORD handle) {
     *(DWORD*)(out + 4) = handle;
     *(DWORD*)(out + 0x40) = GetCurrentThreadId();
     InterlockedIncrement(&g_icEntered);
+    while (g_icGate && (DWORD)g_icGate != GetCurrentThreadId()) Sleep(0);
     if (ts3native_counters.rtClosing) InterlockedIncrement(&g_icInClose);
     if (g_icHoldLock) { EnterCriticalSection(&g_fakeLock); g_icLockTaken = 1; }
     if (g_icInvoke) {  // the portal-lock query: runs on the owner even though it is not waiting for us
@@ -1946,7 +1948,15 @@ static void TestFallback() {
         Cancel(kH1);
         LONG jobs = 0;
         for (int i = 0; i < 6; i++) jobs += k.fbjcJobHist[i];
-        assert(jobs == 4 && k.fbjcJobHist[0] >= 1 && k.fbjcJobHist[0] + k.fbjcJobHist[1] + k.fbjcJobHist[2] + k.fbjcJobHist[3] == 4);
+        // 4 jobs counted. Which bucket each landed in depends on wall time (a job past 100 ms or 1 s under CPU load), so the
+        // bucket edges are checked on synthetic lengths instead
+        assert(jobs == 4);
+        {
+            LONG h[6] = {};
+            const LONG us[] = {0, 99999, 100000, 299999, 300000, 499999, 500000, 999999, 1000000, 1999999, 2000000, 9000000};
+            for (LONG u : us) FbjcHist(h, u);
+            assert(h[0] == 2 && h[1] == 2 && h[2] == 2 && h[3] == 2 && h[4] == 2 && h[5] == 2);
+        }
         // sim waits behind a foreign job: buckets and max; other waits are not counted
         FbjcSimWait(50000, true), FbjcSimWait(2500000, true), FbjcSimWait(9000000, false);
         assert(k.fbjcWaitHist[0] == 1 && k.fbjcWaitHist[5] == 1 && k.fbjcSimWaitMaxUs == 2500000);
@@ -2074,16 +2084,18 @@ static void TestRouteAsync() {
 
     // 0.11.3 queue: another route's START while a job runs is queued behind it; a plain plan of the running route waits
     // for it, drops the result and plans itself; the queued one runs next on the worker and is collected
-    g_icSleepMs = 50;
+    g_icGate = (LONG)me;  // kH1's body parks while kH2 queues behind it (a 50 ms body ended early under CPU load)
     assert(Start(kH1));
     assert(Start(kH2) && c.asyncRefused == 1 && c.asyncQueueMax >= 2);  // 1 = the M1 refusal above
+    g_icGate = 0;
     assert(IcPlanHook(out, kH1) == out && *(DWORD*)(out + 0x40) == me && c.asyncDropped == 2);
     WaitReady(kH2);
     assert(IcPlanHook(out, kH2) == out && *(DWORD*)(out + 0x40) == g_workerTid && c.asyncCollected == 2 && !AsyncBusy());
     // a queued job that has not started yet is taken back by its route's own plan and planned on this thread
-    g_icSleepMs = 50;
+    g_icGate = (LONG)me;  // kH1 stays running, so kH2 cannot have started when its own plan takes it back
     assert(Start(kH1) && Start(kH2));
     assert(IcPlanHook(out, kH2) == out && *(DWORD*)(out + 0x40) == me && c.asyncDropped == 3);
+    g_icGate = 0;
     WaitReady(kH1);
     assert(IcPlanHook(out, kH1) == out && *(DWORD*)(out + 0x40) == g_workerTid && c.asyncCollected == 3 && !AsyncBusy());
     // the same route started again drops its older request; a result whose Sim vanished is reclaimed when the queue is full
@@ -2117,12 +2129,13 @@ static void TestRouteAsync() {
         WaitReady(kH1);
         RtEpochBump();
         assert(IcPlanHook(out, kH1) == out && *(DWORD*)(out + 0x40) == me && c.pgEpochStale == st0 + 1 && c.asyncCollected == coll0 && !JobFor(kH1));
-        g_icSleepMs = 50;
+        g_icGate = (LONG)me;  // kH1's body parks until the bump has landed (a 50 ms timed body raced the bump under CPU load)
         const LONG in0 = g_icEntered;
         assert(Start(kH1) && Start(kH2));  // kH1 runs, kH2 waits in the queue
         // the worker sets J_RUNNING before it checks the epoch, so state alone races the bump: wait until kH1's body has started
-        while (g_icEntered == in0) Sleep(0);  // the bump lands after the worker claimed kH1 in the old epoch (its 50 ms body is running)
+        while (g_icEntered == in0) Sleep(0);  // the bump lands after the worker claimed kH1 in the old epoch (its body is parked)
         RtEpochBump();
+        g_icGate = 0;
         WaitReady(kH1);
         WaitReady(kH2);
         assert(IcPlanHook(out, kH1) == out && *(DWORD*)(out + 0x40) == me && c.pgEpochStale == st0 + 3 && c.asyncSkipped == skip0 + 1);
@@ -13497,6 +13510,7 @@ static void TestP5() {
 #include "f5watch-test.h"  // TestFloat5Watch ([Float5Sticky], [Float5Watch], [UafCheck] TravelHold, docs/539 §21)
 #include "c2diag-test.h"      // TestCrash2Diag ([Crash2Diag], docs/259 §9)
 #include "yieldrefuse-test.h"  // TestYieldRefuseDiag ([YieldRefuseDiag], docs/537 §40)
+#include "treedrop-test.h"  // TestTreeDropDiag ([Clouded] TreeDropDiag, docs/370 §108)
 #include "monosig-test.h"     // TestMonoSigGuard ([MonoSigGuard], docs/539 §20)
 #include "hostmapiter-test.h"  // TestHostMapIterFix ([HostMapIterFix], docs/67 §43)
 #include "exithooks-test.h"  // TestExitHooks ([Fixes] ExitStaleHooks / ExitHookDiag, docs/67 §47)
@@ -15112,6 +15126,7 @@ int main(int argc, char** argv) {
     TestFloat5Watch();  // docs/539 §21
     TestCrash2Diag();  // docs/259 §9
     TestYieldRefuseDiag();  // docs/537 §40
+    TestTreeDropDiag();  // docs/370 §108
     TestMonoSigGuard();  // docs/539 §20
     TestHostMapIterFix();  // docs/67 §43
     TestExitHooks();  // docs/67 §47

@@ -1038,6 +1038,44 @@ namespace Ts3Fixes
             return n;
         }
 
+        // docs/370 §110 diag: the native lot vector at the save snap (a) vs the reload snap (b), by id. Lines "<head> missing|extra
+        // <id>:<key>:<s|n>" (s = script proxy at that end), "<head> noproxy <id>:<key>" (proxy at the save, none at the reload) and
+        // "<head> scriptgone <id> native=yes|no proxy=yes|no" (save script id not alive at the reload); 4 entries a line, at most cap lines
+        public static List<string> NativeIdLines(string head, List<ulong> aIds, List<string> aKeys, List<bool> aPx,
+            List<ulong> bIds, List<string> bKeys, List<bool> bPx, List<ulong> aScript, List<ulong> bScript, int cap)
+        {
+            Dictionary<ulong, int> ai = new Dictionary<ulong, int>(), bi = new Dictionary<ulong, int>();
+            for (int i = 0; i < aIds.Count; i++) ai[aIds[i]] = i;
+            for (int i = 0; i < bIds.Count; i++) bi[bIds[i]] = i;
+            List<string> miss = new List<string>(), extra = new List<string>(), np = new List<string>(), gone = new List<string>();
+            for (int i = 0; i < aIds.Count; i++)
+                if (!bi.ContainsKey(aIds[i])) miss.Add(aIds[i].ToString("X16") + ":" + aKeys[i] + ":" + (aPx[i] ? "s" : "n"));
+            for (int i = 0; i < bIds.Count; i++)
+            {
+                int j;
+                if (!ai.TryGetValue(bIds[i], out j)) extra.Add(bIds[i].ToString("X16") + ":" + bKeys[i] + ":" + (bPx[i] ? "s" : "n"));
+                else if (aPx[j] && !bPx[i]) np.Add(bIds[i].ToString("X16") + ":" + bKeys[i]);
+            }
+            Dictionary<ulong, bool> alive = new Dictionary<ulong, bool>();
+            foreach (ulong id in bScript) alive[id] = true;
+            foreach (ulong id in aScript)
+            {
+                if (alive.ContainsKey(id)) continue;
+                int k; bool nat = bi.TryGetValue(id, out k);
+                gone.Add(id.ToString("X16") + " native=" + (nat ? "yes" : "no") + " proxy=" + (nat && bPx[k] ? "yes" : "no"));
+            }
+            List<string> r = new List<string>();
+            NativeIdEmit(r, head + " missing", miss, cap); NativeIdEmit(r, head + " extra", extra, cap);
+            NativeIdEmit(r, head + " noproxy", np, cap); NativeIdEmit(r, head + " scriptgone", gone, cap);
+            return r;
+        }
+
+        static void NativeIdEmit(List<string> r, string head, List<string> items, int cap)
+        {
+            for (int i = 0; i < items.Count && r.Count < cap; i += 4)
+                r.Add(head + " " + string.Join(" ", items.GetRange(i, Math.Min(4, items.Count - i)).ToArray()));
+        }
+
         // which classes differ between the mark and now (sorted multisets, full names): "missing A x2,B; extra C"; "" when equal
         public static string ClassDiff(List<string> mark, List<string> now)
         {
@@ -1190,6 +1228,23 @@ namespace Ts3Fixes
             return n;
         }
         public static string LeftOutLine(ulong lot, string via, int fx, int spawn) { return "cloudedborn: left-out lot=0x" + lot.ToString("X16") + " via=" + via + " fx=" + fx + " spawn=" + spawn; }
+        public static string TreeLeftOutLine(ulong lot, ulong id, ulong twin) { return "cloudedborn: left-out lot=0x" + lot.ToString("X16") + " via=treededupe id=0x" + id.ToString("X16") + " twin=0x" + twin.ToString("X16"); }
+
+        // docs/370 §120: EA's save-time SpeedTree merge (0x95EC10, lot imposter build) destroys members 1..n of a same-model tree
+        // group on a lot; ts3native records each (lot, removed, kept) by id (TreeDropDiag). A saved id missing after the reload is
+        // left out only when a record of this lot names it as removed and its kept twin is alive after the reload; anything else
+        // (no record, twin gone, id still alive) stays a diff. Returns the left-out ids; twins gets each one's kept twin.
+        public static List<ulong> TreeMergeLeftOut(ulong lot, List<ulong> saved, List<ulong> reload, List<ulong> recLot, List<ulong> recRemoved, List<ulong> recKept, List<ulong> twins)
+        {
+            List<ulong> r = new List<ulong>();
+            for (int i = 0; i < recRemoved.Count && i < recLot.Count && i < recKept.Count; i++)
+            {
+                ulong x = recRemoved[i];
+                if (recLot[i] != lot || r.Contains(x) || !saved.Contains(x) || reload.Contains(x) || !reload.Contains(recKept[i])) continue;
+                r.Add(x); twins.Add(recKept[i]);
+            }
+            return r;
+        }
 
         // docs/370 §37 (collect-all runs): the class diff with each object's level, as the class entry "<FullName>@L<level>":
         // tokens "+Class@L1 x2" (now holds more than the mark) and "-Class@L0" (now holds fewer), sorted, "" when equal

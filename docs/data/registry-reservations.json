@@ -11890,6 +11890,176 @@
       "what": "rewind menu-prefix groups (docs/270 §42): rewind to game 1 then reload; skip files restored by copy",
       "at": "2026-12-05T22:25:24.407Z",
       "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "ledger-680",
+      "kind": "ledger",
+      "from": 680,
+      "to": 680,
+      "by": "feature/rewind-s1s2-1206",
+      "what": "rewind S1/S2/S2b snapshot levels (docs/270 §43)",
+      "at": "2026-12-05T22:54:36.988Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\rewind-s1s2-1206"
+    },
+    {
+      "id": "doc-378",
+      "kind": "doc",
+      "from": 378,
+      "to": 378,
+      "by": "triage-diff-1206",
+      "what": "triage-diff no-AI FAIL triage",
+      "at": "2026-12-05T22:55:02.281Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\triage-diff-1206"
+    },
+    {
+      "id": "doc-379",
+      "kind": "doc",
+      "from": 379,
+      "to": 379,
+      "by": "docs/mod-scripts-dialog-1206",
+      "what": "mod scripts found dialog",
+      "at": "2026-12-05T23:35:21.431Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "ledger-681",
+      "kind": "ledger",
+      "from": 681,
+      "to": 681,
+      "by": "docs/mod-scripts-dialog-1206",
+      "what": "mod scripts found dialog",
+      "at": "2026-12-05T23:35:21.721Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "ledger-682",
+      "kind": "ledger",
+      "from": 682,
+      "to": 682,
+      "by": "bugfix/rewind-load-after-snap-1206",
+      "what": "rewind pins block a world load after the snapshot (docs/270 §43)",
+      "at": "2026-12-05T23:44:34.262Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "doc-380",
+      "kind": "doc",
+      "from": 380,
+      "to": 380,
+      "by": "spawner-sweep-1206",
+      "what": "EA spawner sweep: every random/timed object spawn after world load, per-spawner clouding proposal",
+      "at": "2026-12-06T03:25:11.319Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\spawner-sweep-1206"
+    },
+    {
+      "id": "ledger-683",
+      "kind": "ledger",
+      "from": 683,
+      "to": 683,
+      "by": "spawner-sweep-1206",
+      "what": "spawner sweep inferred claims (docs spawner sweep)",
+      "at": "2026-12-06T03:25:11.630Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\spawner-sweep-1206"
+    },
+    {
+      "id": "fixes-6013",
+      "kind": "fixes",
+      "from": 6013,
+      "to": 6018,
+      "by": "spawner-handling-1206",
+      "what": "clouded spawner handling docs/380 S5 S6 S9 S21 S24: ceCaught meteorRepick wfSkipped wfPlaced stockRuled partyPaged",
+      "at": "2026-12-06T03:43:40.534Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\spawner-handling-1206"
+    },
+    {
+      "id": "ledger-684",
+      "kind": "ledger",
+      "from": 684,
+      "to": 684,
+      "by": "spawner-handling-1206",
+      "what": "spawner-handling-1206 S5 order + S21 consignment",
+      "at": "2026-12-06T03:53:50.068Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\spawner-handling-1206"
+    },
+    {
+      "id": "fixes-6019",
+      "kind": "fixes",
+      "from": 6019,
+      "to": 6019,
+      "by": "feature/clouded-imposter-veto-1206",
+      "what": "seasonimposter: RegenImposter skipped on a clouded / born-paged lot (docs/382)",
+      "at": "2026-12-06T14:32:54.447Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "ledger-688",
+      "kind": "ledger",
+      "from": 688,
+      "to": 688,
+      "by": "feature/clouded-imposter-veto-1206",
+      "what": "clouded lot visuals: EA imposters, imposter veto (docs/382)",
+      "at": "2026-12-06T14:43:12.213Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "ledger-690",
+      "kind": "ledger",
+      "from": 690,
+      "to": 690,
+      "by": "agent",
+      "what": "bp-tree-drop-re-1207",
+      "at": "2026-12-06T21:09:52.871Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\docs\\bp-tree-drop-re-1207"
+    },
+    {
+      "id": "ledger-691",
+      "kind": "ledger",
+      "from": 691,
+      "to": 691,
+      "by": "bp-tree-drop-diag-1207",
+      "what": "bp tree drop diag (docs/370 s104)",
+      "at": "2026-12-06T21:29:27.527Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\bp-tree-drop-diag-1207"
+    },
+    {
+      "id": "fixes-6020",
+      "kind": "fixes",
+      "from": 6020,
+      "to": 6022,
+      "by": "clouded-spawn-gate-1207",
+      "what": "kCloudedSpawnGate: spawns cleared before mark, creates blocked on clouded lots, errors",
+      "at": "2026-12-06T22:19:45.414Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "ledger-692",
+      "kind": "ledger",
+      "from": 692,
+      "to": 692,
+      "by": "clouded-spawn-gate-1207",
+      "what": "docs/370 §106 clouded spawn gate",
+      "at": "2026-12-06T22:19:45.706Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "ledger-693",
+      "kind": "ledger",
+      "from": 693,
+      "to": 693,
+      "by": "bp-tree-native-ids-1207",
+      "what": "bp tree drop native ids roundtrip-native diag (docs/370 s110)",
+      "at": "2026-12-06T23:43:11.221Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\bp-tree-native-ids-1207"
+    },
+    {
+      "id": "ledger-696",
+      "kind": "ledger",
+      "from": 696,
+      "to": 696,
+      "by": "merge-clouded-1207",
+      "what": "bp-tree-drop-who §694 (who drops the BP trees, docs/370 §119) renumbered: 694 was reserved by pagein-cost-1207",
+      "at": "2026-12-07T06:31:37.401Z",
+      "worktree": "merge-clouded-1207"
     }
   ]
 }

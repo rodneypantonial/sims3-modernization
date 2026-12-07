@@ -207564,6 +207564,471 @@
     }
   },
   {
+    "id": "clouded-bp-treedrop-vanilla",
+    "bug": "docs/370 §107/§108: Bridgeport tree twin lost across save and reload (lots 0xF59000345CBEA780, 0xF5900033449658C0); A arm of clouded-bp-treedrop-ab-1207",
+    "fix": "none (diagnostic): ts3native treedrop.cpp [Clouded] TreeDropDiag logs writer fails, placeholder destroys and the save vs reload id sets",
+    "save": "menu",
+    "note": "clouded-holders-bp-nocam without the clouded steps (hold, status, npcpick, recloud, spawn, roundtrip): load Bridgeport twice, Play, run, save, menu, reload. Clouding off ([Clouded] Born=0).",
+    "expect": "treedrop: save lines for both lots at the save, compare lines for both lots after the reload",
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330
+        },
+        "note": "accept Mod Scripts Found at the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 1800,
+          "accept_all": true,
+          "all_seconds": 1800
+        },
+        "note": "the autopilot accepts new-game dialogs"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Bridgeport.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 1 (first visit): every lot loads, cloudedborn writes the skip list (mark)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "main_menu",
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600
+        },
+        "note": "quit to the main menu"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Bridgeport.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 2: the marked lots are skipped at load (born), must-load lots load as vanilla"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "soft": true,
+        "cmd": "camera",
+        "args": {
+          "lot": "home"
+        },
+        "waitS": 1,
+        "note": "camera only: back to the home lot after the world view; soft, no check reads it"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 120,
+        "note": "let the sim run before the save (the B arm runs its clouded steps here)"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "TreeDropA-bp"
+        },
+        "waitS": 60,
+        "note": "save after play: both tree lots loaded the vanilla way (clouding off)"
+      },
+      {
+        "cmd": "main_menu",
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600
+        },
+        "note": "quit to the main menu"
+      },
+      {
+        "cmd": "load_save",
+        "args": {
+          "file": "TreeDropA-bp.sims3"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": true
+            },
+            {
+              "path": "sub_state",
+              "equals": "LiveModeState"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 600
+        },
+        "note": "reload the save: the diag compares each tree lot's ids with the writer pass"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 30
+      }
+    ],
+    "regexCases": {}
+  },
+  {
+    "id": "clouded-bp-treedrop-nomods",
+    "bug": "docs/370 §107/§108: Bridgeport tree twin lost across save and reload (lots 0xF59000345CBEA780, 0xF5900033449658C0); A arm of clouded-bp-treedrop-ab-1207",
+    "fix": "none (diagnostic): no mods of ours; the agent reflect_get @obj:<id> answers the tree question",
+    "save": "menu",
+    "note": "docs/370 s118 arm C: arm A steps with no ts3native/ts3fixes (ourMods false); both tree ids read by id through the agent before the save and after the reload",
+    "expect": "both trees InWorld True after the fresh load; after the reload the soft reads answer True (kept) or \"is null right now\" (lost)",
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330
+        },
+        "note": "accept Mod Scripts Found at the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 1800,
+          "accept_all": true,
+          "all_seconds": 1800
+        },
+        "note": "the autopilot accepts new-game dialogs"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Bridgeport.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 1 (first visit): every lot loads, cloudedborn writes the skip list (mark)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "main_menu",
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600
+        },
+        "note": "quit to the main menu"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Bridgeport.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 2: the marked lots are skipped at load (born), must-load lots load as vanilla"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "soft": true,
+        "cmd": "camera",
+        "args": {
+          "lot": "home"
+        },
+        "waitS": 1,
+        "note": "camera only: back to the home lot after the world view; soft, no check reads it"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 120,
+        "note": "let the sim run before the save (the B arm runs its clouded steps here)"
+      },
+      {
+        "cmd": "reflect_get",
+        "args": {
+          "path": "@obj:2907355271369203328.InWorld"
+        },
+        "waitS": 1,
+        "mustMatch": "[Tt]rue",
+        "hollow": "TreePlumbPurple 0x2859003729D21E80 not in the fresh Bridgeport world",
+        "note": "TreePlumbPurple 0x2859003729D21E80 present before the save"
+      },
+      {
+        "cmd": "reflect_get",
+        "args": {
+          "path": "@obj:2907355271375661584.InWorld"
+        },
+        "waitS": 1,
+        "mustMatch": "[Tt]rue",
+        "hollow": "TreeBamboo 0x285900372A34AA10 not in the fresh Bridgeport world",
+        "note": "TreeBamboo 0x285900372A34AA10 present before the save"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "TreeDropA-bp"
+        },
+        "waitS": 60,
+        "note": "save after play: both tree lots loaded the vanilla way (clouding off)"
+      },
+      {
+        "cmd": "main_menu",
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600
+        },
+        "note": "quit to the main menu"
+      },
+      {
+        "cmd": "load_save",
+        "args": {
+          "file": "TreeDropA-bp.sims3"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": true
+            },
+            {
+              "path": "sub_state",
+              "equals": "LiveModeState"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 600
+        },
+        "note": "reload the save: the diag compares each tree lot's ids with the writer pass"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 30
+      },
+      {
+        "soft": true,
+        "cmd": "reflect_get",
+        "args": {
+          "path": "@obj:2907355271369203328.InWorld"
+        },
+        "waitS": 1,
+        "note": "TreePlumbPurple 0x2859003729D21E80 after the reload: True = kept, \"is null right now\" = lost"
+      },
+      {
+        "soft": true,
+        "cmd": "reflect_get",
+        "args": {
+          "path": "@obj:2907355271375661584.InWorld"
+        },
+        "waitS": 1,
+        "note": "TreeBamboo 0x285900372A34AA10 after the reload: True = kept, \"is null right now\" = lost"
+      }
+    ]
+  },
+  {
     "id": "clouded-holders-ol",
     "bug": "docs/370 §63 holder round 2: tube elevator on Oasis Landing",
     "fix": "ts3fixes CloudedWorldTypes.cs (kCloudedWorldTypes) + native clouded.cpp row bits (native.clouded-lever3c-1205)",
@@ -231511,7 +231976,7 @@
     "bug": "docs/380 §6 S9: wildflower growth on a born community lot (Sunset Valley spring)",
     "fix": "ts3fixes CloudedSpawnerSweep.cs (kCloudedWildflowerSkip)",
     "save": "menu",
-    "note": "Forced: test_env season spring, wildflower op (EA's OnGrowWildflowersOnLot on a list holding one born community lot), pagein-due op (that lot's page-in check places the flower). Not forced: EA's own grow alarm timing.",
+    "note": "Forced: test_env season spring, a re-clouded plain venue (recloud-kind:venue; must-loads page every born community lot in by 10:00), wildflower op (EA's OnGrowWildflowersOnLot on a list holding one born community lot), pagein-due op (that lot's page-in check places the flower). Not forced: EA's own grow alarm timing.",
     "expect": "wildflower skip line (pick popped, lot stays born), then placed ok=1 after the page-in; roundtrip differs 0",
     "steps": [
       {
@@ -231706,6 +232171,35 @@
       {
         "cmd": "reflect_call",
         "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-kind:venue"
+          ]
+        },
+        "mustMatch": "^recloud: begun recloud-kind:venue$",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-poll"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "recloud: recloud out lot=0x[0-9A-F]{16} objects=[1-9][0-9]* census=0x[0-9A-F]{8} same=[01] "
+            }
+          ],
+          "everyS": 2,
+          "maxS": 120,
+          "hollow": "no venue lot re-clouded (the last answer names the refusal)"
+        },
+        "note": "forces the born community lot: on Sunset Valley with Alto every born community lot is paged in by a must-load before 10:00 (rabbit holes at the 08:00 job start, Maywood Glen by the weather stone, Recurve Strand and the hospital near a household Sim; d4 run 12-06), so re-cloud one plain venue (no rabbit hole, no urnstone)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
           "path": "Ts3Fixes.Fixes.CloudedSpawnerCheck",
           "args": [
             "wildflower"
@@ -231774,6 +232268,22 @@
         ],
         "noMatch": [
           "cloudedborn: spawner pagein-due FAIL no lot"
+        ]
+      },
+      "^recloud: begun recloud-kind:venue$": {
+        "match": [
+          "recloud: begun recloud-kind:venue"
+        ],
+        "noMatch": [
+          "recloud: REFUSED clouded task not running"
+        ]
+      },
+      "recloud: recloud out lot=0x[0-9A-F]{16} objects=[1-9][0-9]* census=0x[0-9A-F]{8} same=[01] ": {
+        "match": [
+          "recloud: recloud out lot=0x0908001F397A8970 objects=22 census=0xC988D0AC same=0 kept=0"
+        ],
+        "noMatch": [
+          "recloud: REFUSED every candidate: near a household Sim; unknown holder SimDescription.m"
         ]
       }
     }

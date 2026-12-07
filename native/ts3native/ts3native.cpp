@@ -18,7 +18,11 @@
 #ifdef TS3N_RFTEST
 #define TS3NATIVE_VERSION "0.36.189-rftest1"  // docs/89 §18: repro ops 30-34, never a release
 #else
-#define TS3NATIVE_VERSION "0.36.312-pc1207"  // docs/384 §7 M0 page-in cost timers on recloud-sliced-1207 ([Clouded] PageInCost, test build)
+#define TS3NATIVE_VERSION "0.36.313-treedrop1207e"  // bp-tree-drop-who-1207: TreeDropDiag v3, save-time tree merge records + icall TreeMerge, drain bind skip (docs/370 §120)
+// was "0.36.313-treedrop1207d"  // bp-tree-drop-who-1207: TreeDropDiag v2, bind result + DestroyById of watched ids (docs/370 §119)
+// was "0.36.313-treedrop1207c"  // bp-tree-native-ids-1207: treedrop1207b merged on ol-rerun1-1207 (docs/370 §110)
+// was "0.36.313-treedrop1207b"  // bp-tree-drop-writer-lot-1207: writer lot from the frame (docs/370 §109); d3 + bp-differs-cause-1206 + [Clouded] TreeDropDiag (docs/370 §108)
+// was "0.36.312-pc1207"  // docs/384 §7 M0 page-in cost timers on recloud-sliced-1207 ([Clouded] PageInCost, test build)
 // was "0.36.312-c1205c10"  // clouded integ set c1205c (gaps/clouded-integ-1205c: c1205b + lanes A-E, B3 houseboat units, npchome rows, sweep + rewind harness; docs/handoff/clouded-integ-1205c.md)
 // was "0.36.312-c1205b"  // clouded integ set c1205b (gaps/clouded-integ-1205b: 11 clouded lanes merged)
 // was "0.36.311-m1203m"  // master set m1203m: v0.3.3 (m1203d) + public PR waves 1+2 (integration/prs-1203) + rewind-census + chain console fixes; counters v229, 6902 int32
@@ -7018,6 +7022,7 @@ static void RewindPoolParkInit(const wchar_t* ini) {
 #include "unseenrm.cpp"      // docs/228: [UnseenRootMotion] (after unseenanim.cpp: pass hook, classifier, visible list)
 #include "unseentable.cpp"   // docs/227 §6: [UnseenTable] (after unseen.cpp: classifier; simloop.cpp SimPumpAdd; autshadow-run.cpp g_asAddIc)
 #include "clouded.cpp"  // docs/370 P2: [Clouded] Born (after autshadow-run.cpp g_asAddIc, savewrite.cpp, unseen.cpp viewer code 38)
+#include "treedrop.cpp"  // docs/370 §108: [Clouded] TreeDropDiag (after clouded.cpp: CL_SLOT, ClThunk, ClSwap, PatchCalls)
 
 // the world A* cost-function stubs: [RouteBudget] on, or a deadline feature with [RouteBudget] off (budgetMode then stays 0:
 // no global cap). docs/134 SyncCapMs / FbJobCapMs, docs/164 §7 PlanDeadlineMs, docs/197 KindDeadlines, docs/202 UnseenFallback
@@ -7223,6 +7228,7 @@ static void Run(HMODULE self) {
         InstallPlanCand(ini);      // docs/644: after InstallPlanDeadline (chains into its water stub); before [RouteJobPhases]
         keepLog = ApplySaveWrite(ini) || keepLog;
         keepLog = ApplyClouded(ini) || keepLog;  // docs/370 P2: after [SaveWrite] (its save hook writes the born manifest); default off
+        keepLog = ApplyTreeDropDiag(ini) || keepLog;  // docs/370 §108: after ApplyClouded (chains the lot load slot); default off
         ApplySaveFlush(ini);
         ApplySaveSlim(ini);  // after [SaveFlush] (shares its load-copy hook when that is on)
         keepLog = ApplyUserDiag(ini) || keepLog;  // docs/188: after [SaveWrite] (its save phase sites need the save hooks)
