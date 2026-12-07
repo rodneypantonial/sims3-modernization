@@ -10,6 +10,7 @@
 #include <mmsystem.h>
 #include <evntprov.h>
 #include <immintrin.h>
+#include <intrin.h>
 #include <stdio.h>
 #include <string.h>
 #include "rewind-toy.h"
@@ -72,11 +73,89 @@ static DWORD WINAPI waiter(void*) {
     if (s.block2) { WaitForSingleObject((HANDLE)(UINT_PTR)s.hEvt2, INFINITE); s.block2 = 0; }
   }
 }
+static DWORD WINAPI regCheck(void*) {  // C_REGCHK
+  for (;;) {
+    __asm {
+      mov ebx, 0x22222222
+      mov esi, s.regEsi
+      mov edi, 0x66666666
+    top:
+      add esi, 1
+      mov s.regEsi, esi
+      cmp s.regFlag, 0
+      je slp
+      mov eax, 0x11111111
+      mov ecx, 0x33333333
+      mov edx, 0x44444444
+    spin:
+      cmp eax, 0x11111111
+      jne bad
+      cmp ecx, 0x33333333
+      jne bad
+      cmp edx, 0x44444444
+      jne bad
+      cmp ebx, 0x22222222
+      jne bad
+      cmp esi, s.regEsi
+      jne bad
+      cmp edi, 0x66666666
+      jne bad
+      cmp s.regFlag, 0
+      jne spin
+      jmp top
+    slp:
+      mov eax, s.sleepMs2
+      test eax, eax
+      jnz have
+      mov eax, 50
+    have:
+      push eax
+      call Sleep
+      cmp ebx, 0x22222222
+      jne bad
+      cmp esi, s.regEsi
+      jne bad
+      cmp edi, 0x66666666
+      jne bad
+      add s.regRuns, 1
+      jmp top
+    bad:
+      mov s.badEsi, esi
+      mov s.regBad, 1
+    }
+  }
+}
+static __declspec(noinline) void nap() { s.napRet = (uint32_t)(uintptr_t)_ReturnAddress(); Sleep(50); }
+static DWORD WINAPI napper(void*) { for (ULONGLONG end = GetTickCount64() + s.napMs; GetTickCount64() < end;) nap(); return 0; }
+static DWORD WINAPI blink(void*) {
+  s.blinkTid = GetCurrentThreadId();
+  for (;;) { for (ULONGLONG end = GetTickCount64() + 20; GetTickCount64() < end;) s.blinks = s.blinks + 1; Sleep(20); }
+}
 static DWORD WINAPI sleeper(void*) {
   while (!s.t3exit) { Sleep(50); s.sleeps = s.sleeps + 1; while (s.sleeperSpin) s.spinCount = s.spinCount + 1; }
   return 0;
 }
-static DWORD WINAPI idle(void*) { Sleep(INFINITE); return 0; }
+thread_local volatile int tlsMark;  // static TLS in the exe: every thread has a TLS vector on the heap, as in the game
+static DWORD WINAPI idle(void*) { tlsMark = 1; Sleep(INFINITE); return 0; }
+static DWORD WINAPI waitOwn(void*) { WaitForSingleObject(CreateEventA(nullptr, TRUE, FALSE, nullptr), INFINITE); return 0; }
+// A wait whose inputs sit on its own stack (handle array, timeout): a plan reads them through the thread's stack.
+static DWORD WINAPI waitArr(void*) {
+  HANDLE hs[2] = {CreateEventA(nullptr, TRUE, FALSE, nullptr), CreateEventA(nullptr, TRUE, FALSE, nullptr)};
+  WaitForMultipleObjects(2, hs, FALSE, 3600 * 1000);
+  return 0;
+}
+// A "world file" in the toy's own CurrentGame.sims3: 4096 bytes of `word`, held open for reading sharing READ only.
+static HANDLE gameFile(const char* name, uint32_t word, DWORD access = GENERIC_READ) {
+  char d[MAX_PATH], p[MAX_PATH]; GetTempPathA(MAX_PATH, d);
+  sprintf_s(p, "%srewind-toy-%lu-g", d, GetCurrentProcessId()); CreateDirectoryA(p, nullptr);
+  sprintf_s(p, "%srewind-toy-%lu-g\\CurrentGame.sims3", d, GetCurrentProcessId()); CreateDirectoryA(p, nullptr);
+  sprintf_s(p, "%srewind-toy-%lu-g\\CurrentGame.sims3\\%s", d, GetCurrentProcessId(), name);
+  static uint32_t words[1024];
+  for (auto& w : words) w = word;
+  HANDLE w = CreateFileA(p, GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, 0, nullptr);
+  DWORD put = 0; WriteFile(w, words, sizeof words, &put, nullptr); CloseHandle(w);
+  return CreateFileA(p, access, FILE_SHARE_READ, nullptr, OPEN_EXISTING, 0, nullptr);
+}
 // a thread that becomes a window-system thread (first win32k call) and then idles, as a Frida or worker thread asking
 // for the foreground window does (docs/270 §36)
 static DWORD WINAPI guiIdle(void*) { GetForegroundWindow(); Sleep(INFINITE); return 0; }
@@ -256,6 +335,16 @@ static void audit() {
   f = (HANDLE)(UINT_PTR)s.hFileB;
   if (SetFilePointer(f, 0, nullptr, FILE_CURRENT) != s.posB || !ReadFile(f, &word, 4, &got, nullptr) || got != 4 || word != s.posB / 4) s.bad |= B_FILE;
   SetFilePointer(f, (LONG)s.posB, nullptr, FILE_BEGIN);
+  if (s.hole)
+    for (unsigned i = 0; i < 1024; ++i) if (((unsigned*)(UINT_PTR)s.hole)[i] != s.sigV + 4 + i) { s.bad |= B_ALLOC; break; }
+  if (s.hGameW) {  // the file held read-write says this state's word
+    f = (HANDLE)(UINT_PTR)s.hGameW;
+    if (SetFilePointer(f, 0, nullptr, FILE_BEGIN) != 0 || !ReadFile(f, &word, 4, &got, nullptr) || got != 4 || word != s.gameWordW) s.bad |= B_FILE;
+  }
+  if (s.hGame) {  // the world file this state holds says this state's word
+    f = (HANDLE)(UINT_PTR)s.hGame;
+    if (SetFilePointer(f, 0, nullptr, FILE_BEGIN) != 0 || !ReadFile(f, &word, 4, &got, nullptr) || got != 4 || word != s.gameWord) s.bad |= B_FILE;
+  }
   if (!signedOk((unsigned*)(UINT_PTR)s.roPage, 1024, s.sigV + 3)) s.bad |= B_RO;
   DWORD old;
   void* na = (void*)(UINT_PTR)s.naPage;
@@ -291,6 +380,65 @@ static void run(unsigned c) {
     case C_FILEB_CLOSE: CloseHandle((HANDLE)(UINT_PTR)s.hFileB); break;
     case C_FILE_CLOSE: CloseHandle((HANDLE)(UINT_PTR)s.hFileA); for (int i = 0; i < 3; ++i) CreateEventA(nullptr, 0, 0, nullptr); break;  // the freed value gets reused
     case C_THREAD_NEW: CreateThread(nullptr, 0, idle, nullptr, 0, nullptr); Sleep(50); break;
+    case C_LOAD_TLS: LoadLibraryA("rewind-tls.dll"); break;  // the selftest checks its view
+    case C_THREAD_WAIT_NEW: CreateThread(nullptr, 0, waitOwn, nullptr, 0, nullptr); Sleep(50); break;
+    case C_GAME_OPEN: s.gameWord = 0xA1A1A1A1; s.hGame = (uint32_t)(UINT_PTR)gameFile("a.package", s.gameWord); break;
+    case C_GAME_HOLDW: s.gameWordW = 0xC3C3C3C3; s.hGameW = (uint32_t)(UINT_PTR)gameFile("c.package", s.gameWordW, GENERIC_READ | GENERIC_WRITE); break;
+    case C_GAME_WRITEW: {
+      static uint32_t words[1024];
+      s.gameWordW = 0xD4D4D4D4;
+      for (auto& w : words) w = s.gameWordW;
+      HANDLE f = (HANDLE)(UINT_PTR)s.hGameW; DWORD put = 0;
+      SetFilePointer(f, 0, nullptr, FILE_BEGIN);
+      if (!WriteFile(f, words, sizeof words, &put, nullptr) || put != sizeof words) s.bad |= B_SETUP;
+      break;
+    }
+    case C_HOLE: {
+      void* hl = VirtualAlloc(nullptr, 64 << 20, MEM_RESERVE, PAGE_READWRITE);
+      if (!hl || !VirtualAlloc(hl, 4096, MEM_COMMIT, PAGE_READWRITE)) { s.bad |= B_SETUP; break; }
+      s.hole = (uint32_t)(UINT_PTR)hl; s.holeTaken = 0;
+      for (unsigned i = 0; i < 1024; ++i) ((unsigned*)hl)[i] = s.sigV + 4 + i;
+      break;
+    }
+    case C_HOLE_RWX: {  // as a JIT taking a freed block: same base and extent, another allocation protection
+      void* hl = (void*)(UINT_PTR)s.hole;
+      VirtualFree(hl, 0, MEM_RELEASE);
+      if (VirtualAlloc(hl, 64 << 20, MEM_RESERVE, PAGE_EXECUTE_READWRITE) != hl || !VirtualAlloc(hl, 4096, MEM_COMMIT, PAGE_READWRITE)) { s.bad |= B_SETUP; s.hole = 0; break; }
+      for (unsigned i = 0; i < 1024; ++i) ((unsigned*)hl)[i] = s.sigV + 4 + i;
+      break;
+    }
+    case C_HOLE_WW: {
+      void* hl = VirtualAlloc(nullptr, 1 << 20, MEM_RESERVE | MEM_WRITE_WATCH, PAGE_READWRITE);
+      if (!hl || !VirtualAlloc(hl, 4096, MEM_COMMIT, PAGE_READWRITE)) { s.bad |= B_SETUP; break; }
+      s.hole = (uint32_t)(UINT_PTR)hl; s.holeTaken = 0;
+      for (unsigned i = 0; i < 1024; ++i) ((unsigned*)hl)[i] = s.sigV + 4 + i;
+      break;
+    }
+    case C_HOLE_GUARD: case C_HOLE_GUARD2: {  // nothing touches the guard page until the rewind puts the block back
+      void* hl = (void*)(UINT_PTR)s.hole;
+      VirtualFree(hl, 0, MEM_RELEASE);
+      if (VirtualAlloc(hl, c == C_HOLE_GUARD2 ? 512 << 10 : 1 << 20, MEM_RESERVE, PAGE_READWRITE) != hl || !VirtualAlloc(hl, 4096, MEM_COMMIT, PAGE_READWRITE | PAGE_GUARD)) { s.bad |= B_SETUP; s.hole = 0; }
+      break;
+    }
+    case C_BLINK: CloseHandle(CreateThread(nullptr, 0, blink, nullptr, 0, nullptr)); while (!s.blinkTid) Sleep(5); break;
+    case C_NAPPER: s.napRet = 0; CloseHandle(CreateThread(nullptr, 0, napper, nullptr, 0, nullptr)); while (!s.napRet) Sleep(5); break;
+    case C_REGCHK: s.regFlag = 1; CreateThread(nullptr, 0, regCheck, nullptr, 0, nullptr); Sleep(50); break;
+    case C_REGCHK_SLEEP: s.regFlag = 0; Sleep(120); break;
+    case C_HOLE_THREAD: {
+      void* hl = (void*)(UINT_PTR)s.hole;
+      VirtualFree(hl, 0, MEM_RELEASE); s.hole = 0;
+      CreateThread(nullptr, (s.holeStackMB ? s.holeStackMB : 64) << 20, waitArr, nullptr, STACK_SIZE_PARAM_IS_A_RESERVATION, nullptr); Sleep(50);
+      MEMORY_BASIC_INFORMATION m{};
+      s.holeTaken = VirtualQuery(hl, &m, sizeof m) && m.State != MEM_FREE && m.AllocationBase == hl;
+      break;
+    }
+    case C_GAME_SWAP: {
+      char p[MAX_PATH], d[MAX_PATH]; GetTempPathA(MAX_PATH, d);
+      CloseHandle((HANDLE)(UINT_PTR)s.hGame);
+      sprintf_s(p, "%srewind-toy-%lu-g\\CurrentGame.sims3\\a.package", d, GetCurrentProcessId()); DeleteFileA(p);
+      s.gameWord = 0xB2B2B2B2; s.hGame = (uint32_t)(UINT_PTR)gameFile("b.package", s.gameWord);
+      break;
+    }
     case C_GUI_THREAD: CreateThread(nullptr, 0, guiIdle, nullptr, 0, nullptr); Sleep(50); break;
     case C_THREAD_EXIT: s.t3exit = 1; Sleep(200); break;
     case C_SIGNAL: SetEvent((HANDLE)(UINT_PTR)s.hEvt); Sleep(50); break;
@@ -329,6 +477,7 @@ static void run(unsigned c) {
     case C_SLEEPER_SPIN: s.sleeperSpin = 1; Sleep(120); break;
     case C_BRIDGE_ON: coop->bridge = 1; break;       // act as a bridge client: answer ops (docs/270 §12)
     case C_BRIDGE_REFUSE: bridgeRefuse = 1; break;  // the fake server refuses plan and rewind
+    case C_BRIDGE_V2: coop->bridge = 1; coop->version = 2; break;  // a bridge client whose server holds one state per slot (docs/270 §49)
     case C_PIPE_CONNECT: pipeClient = CreateFileA(pipeName, GENERIC_WRITE, 0, nullptr, OPEN_EXISTING, 0, nullptr); Sleep(50); break;
     case C_PIPE_DONE: { DWORD put; WriteFile(pipeClient, "x", 1, &put, nullptr); CloseHandle(pipeClient); Sleep(50); break; }
     case C_WW_DIRTY: s.wwGen = s.wwGen + 1; ((unsigned*)(UINT_PTR)(s.wwBase + 3 * 4096))[5] = s.wwGen; break;

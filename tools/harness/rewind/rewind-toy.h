@@ -40,6 +40,24 @@ enum ToyCmd : uint32_t {
   C_BUSY_NOGAP, C_BUSY_GAP, C_TP_SLEEP, C_WSA_KEEP, C_GUI_THREAD, C_FILEB_CLOSE,
   C_GUI_DEL, C_GDI_NEW, C_GDI_DEL, C_BRUSH_NEW,  // window-system objects: destroy the last C_GUI window, make / delete a bitmap (docs/270 §45)
   C_ICON_NEW, C_ICON_DEL,  // an icon: a USER object plus GDI bitmaps the handle table does not name as ours (docs/270 §47)
+  C_BRIDGE_V2,             // act as a bridge client of block version 2: one server state per slot (docs/270 §49)
+  C_LOAD_TLS,              // load rewind-tls.dll (static TLS): ntdll gives every thread a new TLS vector (docs/270 §49.2)
+  C_THREAD_WAIT_NEW,       // a new thread that makes an event and waits on it: a kept thread's handle (docs/270 §49.2)
+  C_GAME_OPEN,             // make CurrentGame.sims3\a.package and hold it open, sharing READ only, as EA's world files (docs/270 §49.2)
+  C_GAME_SWAP,             // as a world load: close it, empty the folder, make b.package and hold that open instead
+  C_GAME_HOLDW,            // make CurrentGame.sims3\c.package and hold it read-write, sharing READ only (TravelDB.package, docs/270 §49.2)
+  C_GAME_WRITEW,           // write a new word through that handle
+  C_HOLE,                  // reserve 64 MB at the lowest place it fits, sign its first page
+  C_HOLE_THREAD,           // free it, then a waiting thread with a 64 MB stack: the stack takes the same place (kept-thread overlap)
+  C_REGCHK,                // a thread that holds known values in eax..edi and checks them: spinning (regFlag 1) or around a Sleep;
+                           // esi counts each pass and is mirrored in regEsi, so a live esi kept over the snapshot's shows
+  C_REGCHK_SLEEP,          // regFlag 0: it calls Sleep(sleepMs2 or 50) from its asm and checks ebx, esi, edi after each
+  C_NAPPER,                // a thread that naps through nap() for napMs, then ends; napRet = nap()'s return address (steady's short-lived)
+  C_BLINK,                 // a thread that runs ~20 ms, then sleeps ~20 ms, for ever (blinkTid): a snapshot takes it in its wait
+  C_HOLE_RWX,              // free it and reserve it again at the same base and size as PAGE_EXECUTE_READWRITE, same first page
+  C_HOLE_WW,               // as C_HOLE, 1 MB with write watch
+  C_HOLE_GUARD,            // free it, reserve the same place without write watch, first page committed as a guard page (a stack's)
+  C_HOLE_GUARD2,           // as C_HOLE_GUARD, 512 KB: another extent
 };
 enum ToyBad : uint32_t {  // bits of ToyState.bad
   B_INV = 1, B_BLK = 2, B_ALLOC = 4, B_VIEW_A = 8, B_VIEW_B = 0x10, B_FILE = 0x20, B_RO = 0x40, B_CODE = 0x80, B_TP = 0x100,
@@ -64,5 +82,12 @@ struct ToyState {
   volatile uint32_t busy, busyRuns;          // busy: 0 idle, 1 no gap at the shallow wait, 2 a ~300 us gap there
   uint32_t bigPriv, bigPrivMB, bigWW, bigWWMB;  // mode big: game-sized private memory and write-watch heap (restore timing)
   uint32_t hFileB, posB;  // file B: the only open is a read handle sharing READ (EA's 0x4DB4C0 style), docs/270 §43
+  uint32_t hGame, gameWord;  // C_GAME_OPEN / C_GAME_SWAP: a file in <temp>\rewind-toy-<pid>-g\CurrentGame.sims3 and its first word
+  uint32_t hGameW, gameWordW;  // C_GAME_HOLDW / C_GAME_WRITEW
+  uint32_t hole, holeTaken, holeStackMB;  // C_HOLE: a 64 MB reservation, first page signed; C_HOLE_THREAD: freed, then a thread
+  volatile uint32_t regFlag, regRuns, regBad, badEsi, sleepMs2, regEsi;  // C_REGCHK: regBad 1 when a register came back wrong
+  volatile uint32_t napRet, napMs;  // C_NAPPER
+  volatile uint32_t blinkTid, blinks;  // C_BLINK
+                                          // with a holeStackMB (host writes it) stack; holeTaken 1 if that stack starts there
 };
 #pragma pack(pop)
