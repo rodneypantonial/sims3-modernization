@@ -81,7 +81,7 @@ namespace Ts3Fixes
             bool player = true;
             try { player = d != null && CloudedIdentityCore.BornDescPlayer(Household.ActiveHousehold != null, d.IsDead, d.Household != null, d.CreatedSim != null, IsPlayerDesc(d)); }
             catch (Exception) { player = true; }
-            string why = CloudedIdentityCore.UrnDecide(u.InInventory, d != null, u.MyGhost != null, claimed, player, Sims3.Gameplay.GameStates.IsTravelling, haunts, d != null && d.IsPlayableGhost, UdOn());
+            string why = CloudedIdentityCore.UrnDecide(u.InInventory, d != null, u.MyGhost != null, claimed, player, Sims3.Gameplay.GameStates.IsTravelling, haunts, d != null && d.IsPlayableGhost, UdOn(), CiRelPlayer(d));
             if (why == CloudedIdentityCore.kUrnSkip) return "urnstone: in an inventory (its holder is born with it)";
             return why;
         }

@@ -52,7 +52,7 @@ const need: [string, string, string][] = [
 // after every urn passed, the re-cloud retries any op in flight, the page-in keeps EA's required-idle alarm
 const urn = src('CloudedIdentityUrn.cs'), rc = src('CloudedRecloud.cs');
 need.push(
-  [urn, 'd != null && d.IsPlayableGhost, UdOn());', 'ghost rule reads playable ghost + unloaddesim'],
+  [urn, 'd != null && d.IsPlayableGhost, UdOn(), CiRelPlayer(d));', 'ghost rule reads playable ghost + unloaddesim'],
   [urn, 'foreach (Urnstone u in ghosts) CiGhostOut(u);', 'ghost desims start after the urn loop'],
   [urn, 'bool onScreen = !alive || player || UcOnScreen(w.G);', 'ghost on-screen test (unknown = seen)'],
   [rc, 'if (r != null && r.Contains(" in flight") && waited < 60000000L)', 're-cloud retries a ghost in flight'],
@@ -81,6 +81,10 @@ need.push(
   if (/Dispose\(/.test(step)) { console.log('FAIL ghost: the description must not be disposed'); process.exit(1); }
 }
 let bad = 0;
+need.push([src('CloudedIdentityUrn.cs'), 'UdOn(), CiRelPlayer(d));', '§135 re-cloud urn passes the player relation'],
+  [bu, 'UdOn(), CiRelPlayer(d));', '§135 born urn passes the player relation'],
+  [src('CloudedIdentityUrn.cs'), '"DoesUrnstoneExistForSimDescriptionId", new Type[] { typeof(ulong) }, typeof(CiFindHook), "UrnExistsHook", "UrnExistsOrig"', '§135 urn-exists served from the held set'],
+  [src('CloudedIdentityUrn.cs'), 'if (active ? CiPlayer(o) : o.Household != null || o.CreatedSim != null) return true;', '§135 unknown active household counts any housed Sim']);
 for (const [s, n, w] of need) if (!s.includes(n)) { console.log('FAIL glue missing: ' + w); bad++; }
 const rel = glue.indexOf('string why = CloudedIdentityCore.Refuse('), set = glue.indexOf('sCiCareerLoc.SetValue(c, null)');
 if (rel < 0 || set < rel) { console.log('FAIL release before the refusal check'); bad++; }
@@ -137,6 +141,7 @@ const mutants: [string, string, string][] = [
   ['script alarm handle hashed', '|| notPersisted || typeName == "AlarmHandle") return false;', '|| notPersisted) return false;'],
   ['script refs hashed', 'return isString || isValueType;', 'return true;'],
   ['script hash order-bound', 'h += f;', 'h = h * 31 + f;'],
+  ['§135 player relation ignored', 'if (relPlayer) return', 'if (false) return'],
 ];
 let killed = 0;
 for (const [name, from, to] of mutants) {

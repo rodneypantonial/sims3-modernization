@@ -5807,3 +5807,29 @@ lookups`) shows the class 1 page-ins cost ms/s (rule measure-before-build). Swit
   and by type `Name` (reads each element): a null pad would throw; it keeps its type-narrowed page-in.
 - No new counter: the per-site `rhqstats` line counts the calls. Self-test rhquery: 24 registered site lines, the switch-gated block.
   Queue job `sv-l1-rhquery-1207`.
+
+## 135. Urnstone release: the gaps left after §65.9, closed (2026-12-07, built, not run; branch `feature/clouded-l3-1207`, ledger §704)
+
+Backlog row 15 (docs/handoff/clouded-backlog-1207.md, "urnstone release, §58.7, to-build") was stale: the release is built
+(§65.9 re-cloud, §71.6 born cemeteries; `CloudedIdentityUrn.cs`, `CloudedBornUrn.cs`, switch `kCloudedStableIds`) [verified,
+code on `merge/clouded-1207`]. §65.9 left three urn queries unserved. Static pass over their callers (decompiled Steam 1.67):
+
+| query | callers | reaches a controlled Sim? | handling |
+|---|---|---|---|
+| `Urnstone.FindGhostsGrave` | `Opportunity` "restore ghost" offer (household Sim's relationships, liking >= `kMinRelationshipToRestoreGhost`), `OccultGenie` wish lists (actor's relationships), `AgingManager` ghost aging, `GameStates` travel, socials, `Sim` return-to-grave | **yes** (opportunity and genie read a household Sim's relationships) [verified] | new refusal: an urn whose dead Sim has a relationship with a household, selected or unknown-scope Sim stays in (`UrnDecide` `relPlayer`, `CiRelPlayer`). The answer is an urn object, so it cannot be served from the held set |
+| `SimDescription.DoesUrnstoneExistForSimDescriptionId` | `MiniSimDescription.UpdateOtherMiniRelationship` (travel mini descriptions: a dead Sim is valid only with an urn) [verified] | via travel | served: hook `UrnExistsHook` answers true for a held description (installed with the other §65.9 hooks, only with `kCloudedStableIds`) |
+| `SimDescription.IsSimDescriptionIdUnique` | new description ids | no | unchanged (64-bit id clash, §65.9) [inferred] |
+
+- `CiRelPlayer(d)`: every `Relationship.GetRelationships(d)`; the other side `GetOtherSimDescription(d)` null = a mini
+  description of another world (never a Sim of this household), skipped. Active household known: `CiPlayer(other)` (shared
+  household / selected / unknown rule). No active household (the born mark): any Sim in a household or instantiated counts
+  (unknown scope = household). An exception = refuse.
+- Both urn paths pass it: re-cloud (`CiUrnsOf`) and born (`BuMarkWhy`). Inventory urns stay skipped (the rule sits after the skip).
+- Not changed, NPC-only [inferred, I-704-2]: `AgingManager` ghost elder (an NPC ghost's urn out keeps `CanBecomePlayable` until
+  page-in), `GameStates` travel (travel already refuses), the ghost-held callers (a ghost out already refuses or de-sims).
+- No native change (`clouded.cpp` untouched). No new switch: the refusal only narrows `kCloudedStableIds` (default off).
+- Tests: selftest `cloudedidentity` +3 checks (relation refused, none released, inventory still skipped), glue +4
+  (both call sites, the hook, the unknown-household rule), mutation "player relation ignored" (48/48 killed).
+- Queue `tools/harness/queues/clouded-l3-1207.json` (clouded-ids repros on the clouded-1207m pair, with GC-7 on): correctness,
+  dry-run clean, NOT RUN. Risk: a cemetery whose dead Sims know the household now refuses; `recloud-kind:cemetery` then tries
+  the next cemetery, and a world where all do leaves the cemetery step without a re-cloud (read the refusal line).

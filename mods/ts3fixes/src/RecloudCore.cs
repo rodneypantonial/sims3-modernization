@@ -107,6 +107,55 @@ namespace Ts3Fixes
             return a != null && b != null && a.Count == b.Count && Missing(a, b).Count == 0;
         }
 
+        // ---- docs/376 §11.11 GC-7: persisted value fields across a re-cloud (kCloudedRecloudState) ----
+        // the field kinds the capture keeps: primitives, enums and strings (references are RcRefs' business, structs are skipped)
+        public static bool StateKind(Type t) { return t == typeof(string) || t.IsPrimitive || t.IsEnum; }
+
+        // one value as the compare string: invariant culture; floats round-trip ("R"), so a page that keeps the bits reads equal
+        public static string StateValue(object v)
+        {
+            if (v == null) return "null";
+            if (v is float) return ((float)v).ToString("R", System.Globalization.CultureInfo.InvariantCulture);
+            if (v is double) return ((double)v).ToString("R", System.Globalization.CultureInfo.InvariantCulture);
+            IFormattable f = v as IFormattable;
+            return f != null ? f.ToString(null, System.Globalization.CultureInfo.InvariantCulture) : v.ToString();
+        }
+
+        // keys "<object hex>:<Decl>.<field>" captured at the page-out whose value differs (or is gone) at the page-in. An object
+        // with no key at all now (not back, or no script) is the census's business and is skipped
+        public static List<string> StateDiff(Dictionary<string, string> was, Dictionary<string, string> now)
+        {
+            List<string> r = new List<string>();
+            if (was == null || now == null) return r;
+            Dictionary<string, bool> back = new Dictionary<string, bool>();
+            foreach (string k in now.Keys) back[IdOf(k)] = true;
+            foreach (KeyValuePair<string, string> e in was)
+            {
+                if (!back.ContainsKey(IdOf(e.Key))) continue;
+                string v;
+                if (!now.TryGetValue(e.Key, out v) || v != e.Value) r.Add(e.Key);
+            }
+            r.Sort(StringComparer.Ordinal);
+            return r;
+        }
+
+        // "Decl.field xN" groups of StateDiff keys, most first, at most max groups (light key logging)
+        public static string StateGroups(List<string> keys, int max)
+        {
+            Dictionary<string, int> by = new Dictionary<string, int>();
+            foreach (string k in keys)
+            {
+                string f = k.Substring(k.IndexOf(':') + 1);
+                int c; by.TryGetValue(f, out c); by[f] = c + 1;
+            }
+            List<KeyValuePair<string, int>> l = new List<KeyValuePair<string, int>>(by);
+            l.Sort(delegate(KeyValuePair<string, int> a, KeyValuePair<string, int> b) { return a.Value != b.Value ? b.Value.CompareTo(a.Value) : string.CompareOrdinal(a.Key, b.Key); });
+            List<string> s = new List<string>();
+            for (int i = 0; i < l.Count && i < max; i++) s.Add(l[i].Key + " x" + l[i].Value);
+            if (l.Count > max) s.Add("+" + (l.Count - max) + " more");
+            return string.Join(", ", s.ToArray());
+        }
+
         // census line of one native lot-vector object; the census is the vector only, so kept (outside the vector) never counts
         public static string CensusLine(ulong id, string cls) { return id.ToString("X16") + ":" + (cls ?? "<no script>"); }
 

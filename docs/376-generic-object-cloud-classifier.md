@@ -317,7 +317,7 @@ Until GC-9 is built, the GC-2 build pins every TIMED object whose alarm is not o
 | GC-4 | dropped (M2): readers get not-there | - | - | - | - |
 | GC-5 | dropped (M1): replaced by GC-9 | - | - | - | - |
 | GC-6 | M6 offline behaviour scan for S3SA into `clouded-world-scan.ts` | - | Sonnet | 45 min | open |
-| GC-7 | M5 generic re-cloud capture | re-cloud lane | Opus | 3-4 h (design doc first) | open |
+| GC-7 | M5 generic re-cloud capture | re-cloud lane | Opus | 3-4 h (design doc first) | built 12-07 as a state check (§11.11: the page is the capture; `kCloudedRecloudState`, queue `clouded-l3-1207` not run) |
 | GC-8 | queue: store census with the switch on (11 worlds) + heavy-CC lot | GC-2..GC-3 | Sonnet | 30 min; 11 runs x 25-40 min | short correctness queue written 12-05 |
 | GC-9 | alarm end or park: §11.2 rules 2-5 per alarm at mark and page-out, generic once-on-return catch-up (random-equal) | GC-2, catch-up | Opus | RE 45 min + 2-3 h | built 12-05 (`gaps/lane-d-alarms-1205`, §11.6; queue `lane-d-alarms-1205`, not run) |
 | GC-10 | household near/plan check (§11.3) + forget: drop the wish through EA's own removal, opportunity offer check refuses a clouded target lot | GC-2; RE of the wish and opportunity offer paths | Opus | RE 45 min + 2 h | new |
@@ -513,3 +513,45 @@ check), but both lists stopped at their first candidate: `object 4522001F28A14F0
   queued) and the page-in gives the object no script (census `<no script>` equal).
 
 - Coverage gap for the every-lot-cloudable goal (2026-12-06, open, not fixed): "untagged venue type -> must-load" (kUntaggedVenue, `cloudedborn: pagein ... why=must-load: untagged venue type (counted from objects at world load)`) keeps such lots loaded at world load. Example: Sunset Valley lot 0x090800218A79BDF0 (plants, marked at the mark game, paged in at the born game load); job sv-lane-d-alarms-c1205c stopped at step 22 because its picked lot never clouded (repro catchuppick now skips untagged venues).
+
+### 11.11 GC-7: generic re-cloud capture (2026-12-07, design + build, not run; branch `feature/clouded-l3-1207`, ledger §704)
+
+**What M5 asked for, and what already does it.** M5 (§4) wanted a page-out capture of an object's persisted state "through EA's
+own persistence", restored at page-in, for any class. That is the re-cloud page itself [verified, code + docs/370 §75.1, §75.8-75.10]:
+`RcOut` -> `OutBegin` opens EA's script save cycle (`0x94ED90`, managed `BeginSaveObjects`), `RcSeed` tokenises outside objects
+in the writer's `mVisited`, EA's per-lot save writer (`+0x28`, `0xC6F520`) writes every lot-vector object with its script
+record (W4: script index into the page's own stream), and the page-in reads the page with the `+0x24` load (`CL_PAGED` row; RC1c
+made every re-cloud a page row, never the world file). The writer serialises every persisted field of the object's class,
+whatever assembly it comes from (`ScriptCore.PersistedClassDB` builds the field list from the type by reflection). So the §4 line
+"today a changed object comes back in its world-file state" holds only for the harness-only record skip (docs/370 §57
+`RsPageOutOne`), not for re-cloud.
+
+**The gap is proof, not capture.** What re-cloud checks today at page-in: census (`id:class`), pose (class, position, forward),
+reference fields (`RcRefs` / `RcNulled`), kept items. Not checked: script value fields (dirt, broken, counters, flags, enum
+states, strings) of any class (§75.10 "Not covered by the pose check"). Three ways a value can differ after the page-in although
+the page holds it: (a) the class's `OnLoad` / post-load code resets it (also happens on EA's own save reload); (b) the class keeps
+state outside its persisted graph that its `Dispose` (the drop) clears in a global store keyed by id; (c) a mod or store class
+marks a field `[Persistable(false)]` and rebuilds it lazily.
+
+**Design (built).** `kCloudedRecloudState` (default off, needs `kCloudedRecloud`), file `CloudedRecloudState.cs`, pure rules in
+`RecloudCore` (`StateKind`, `StateValue`, `StateDiff`, `StateGroups`):
+- Field list = EA's own: a private `ScriptCore.PersistedClassDB` instance, `GetPersistedClass(level, true).mFields[].mFieldInfo`
+  for the class and each base level, kept when primitive, enum or string (references stay with `RcRefs`; structs skipped). Cached
+  per type. A DB or class that cannot be read = `state=unreadable` (fail closed; the queue forbids it).
+- Capture at the page-out right before `OutBegin` (after every refusal, so a refused lot costs nothing): key
+  `<object id>:<Decl>.<field>`, value invariant-culture text (floats "R", round-trip). Held in the slice / `RcLot` until page-in.
+- Compare at the page-in (`RcFinish`) on the same ids (EA's stream create keeps saved ids, docs/370 §75.9 D1): the `recloud in`
+  line gains `state=equal fields=N` or `state=differs fields=N n=D [Decl.field xK, ... (8 groups max)]`. Objects not back are the
+  census's business. Counters 6046 (equal lots) / 6047 (differs lots), registry `fixes-6046`.
+- Read-only: nothing restored, nothing written to the save, no Sim touched (re-cloud refuses household, selected and
+  unknown-scope lots before the capture runs; the capture reads lot objects only).
+
+**Not built (decision for Rodney after the first run).** A restore of differing fields after the page-in: kind (a) is EA's own
+reload behaviour, so restoring it would make a re-clouded lot differ from a vanilla save + reload; only kinds (b) and (c) are
+real losses, and the `differs` groups name the class and field to catch up per class (same pattern as the catch-up list). The
+first run's `differs` list decides whether a generic restore is worth it.
+
+**Tests.** Selftest `recloud`: +8 checks (equal, changed field named, object not back skipped, field gone differs, no capture,
+invariant values / float round-trip, kinds, groups), 4 mutations (51/51 caught), 2 wiring checks (capture before `OutBegin`,
+carried to the in line; 17/17). Queue `clouded-l3-1207` (shared with docs/370 §135): requires a `state=(equal|differs)` in line,
+forbids `state=unreadable`; dry-run clean; NOT RUN. Build `ts3fixes.package.clouded-l3-1207` (47 merge-set switches + this one).
