@@ -1,5 +1,5 @@
 {
-  "note": "rerun3 of clouded-spawngate-repro-rerun2-1207 (same jobs), repinned to recloud-flushsettle-1207 (69b170f33, 47 kClouded* on). rerun2 spawngate-repro-sv-1207 FAILed recloud-in asked 0: the festival seed lot (Central Park) paged back at once and its flush page-in loaded 0 objects (double check, census differs; fixed: 1 s settle after a flush, seed skips special-due lots); the block lot paged in during the ultra wait for a reason the log did not name (new recloud in-why line names it).",
+  "note": "rerun3 (repinned to spawngate-precreate-1207, docs/370 §116: rerun2 block left 2 Null objects, lot paged in grew +3) of clouded-spawngate-repro-rerun2-1207 (same jobs), repinned to recloud-flushsettle-1207 (69b170f33, 47 kClouded* on). rerun2 spawngate-repro-sv-1207 FAILed recloud-in asked 0: the festival seed lot (Central Park) paged back at once and its flush page-in loaded 0 objects (double check, census differs; fixed: 1 s settle after a flush, seed skips special-due lots); the block lot paged in during the ultra wait for a reason the log did not name (new recloud in-why line names it).",
   "rewind": "auto",
   "stopQueueOnFail": true,
   "regexCases": {
@@ -809,6 +809,14 @@
       "noMatch": [
         "ts3fixes: recloud drop-born lot=0x7D6F001A00D62480 seen=56 owner-less-fx=56 dropped=56"
       ]
+    },
+    "cloudedborn: spawngate check held ok ": {
+      "match": [
+        "ts3fixes: cloudedborn: spawngate check held ok lot=0x6C11001C113080A0 clouded=1 paged-in=0 world-delta=0"
+      ],
+      "noMatch": [
+        "ts3fixes: cloudedborn: spawngate check held FAIL lot=0x6C11001C113080A0 clouded=1 paged-in=1 world-delta=0"
+      ]
     }
   },
   "jobs": [
@@ -817,8 +825,8 @@
       "note": "Forced repro of the clouded spawn gate (docs/370 s111) on Sunset Valley: one community lot gets a spawner spawn (class A) and an AshPile (class B) by EA's own calls, is re-clouded (cleared >= 1, native-drop = sum), a spawner moved onto it for one attempt is blocked, then it pages in (catch-up TriggerSpawn, round trip equal); a spawn forced onto the household lot is never cleared or blocked. Pass = every check line ok, spawngate cleared [1-9] with native-drop = sum, blocked [1-9], catch-up ObjectSpawner.TriggerSpawn:[1-9], scriptErrorsMax 0. Correctness only.",
       "asi": "game-copy/ts3native.asi.clouded-integ-1205d1",
       "iniBase": "game-copy/ts3native.ini.clouded-integ-1205c",
-      "fixesPackage": "game-copy/ts3fixes.package.recloud-flushsettle-1207",
-      "pinReason": "recloud-flushsettle-1207 (bugfix/recloud-sliced-1207 69b170f33, 47 kClouded* on): page-in waits 1 s after a sliced-drop flush, spawngate seed skips special-due lots, recloud in-why line",
+      "fixesPackage": "game-copy/ts3fixes.package.spawngate-precreate-1207",
+      "pinReason": "spawngate-precreate-1207 (bugfix/recloud-sliced-1207 b6b21bdfc, 47 kClouded* on): spawn gate blocks before create (a spawner inside a clouded lot runs no SpawnObject), block check world-delta=0, held step; plus recloud-flushsettle-1207 fixes",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -897,6 +905,7 @@
         "cloudedborn: spawngate check seed ok ": 1,
         "cloudedborn: spawngate check verify-clear ok ": 1,
         "cloudedborn: spawngate check block ok ": 1,
+        "cloudedborn: spawngate check held ok ": 1,
         "cloudedborn: spawngate check verify-block ok ": 1,
         "^ts3fixes: recloud: sliced lot=0x7D6F001A00D62480 ticks=[0-9]+ total-ms=[0-9.]+ busy-ms=[0-9.]+ max-tick-ms=(([0-9]|1[0-5])\\.[0-9] budget-ms=10$|[0-9.]+ budget-ms=10 flushed-by=pagein-)": 1,
         "^ts3fixes: recloud out lot=0x7D6F001A00D62480 objects=[0-9]+ .* left=0 ": 1,
@@ -940,8 +949,8 @@
       "note": "docs/370 §114 item 2: The Campus (Oasis Landing, 725 objects) re-cloud out in 10 ms slices, left=0, max tick under 16 ms, page-in census equal",
       "asi": "game-copy/ts3native.asi.clouded-integ-1205d1",
       "iniBase": "game-copy/ts3native.ini.clouded-integ-1205c",
-      "fixesPackage": "game-copy/ts3fixes.package.recloud-flushsettle-1207",
-      "pinReason": "recloud-flushsettle-1207 (bugfix/recloud-sliced-1207 69b170f33, 47 kClouded* on): page-in waits 1 s after a sliced-drop flush, spawngate seed skips special-due lots, recloud in-why line",
+      "fixesPackage": "game-copy/ts3fixes.package.spawngate-precreate-1207",
+      "pinReason": "spawngate-precreate-1207 (bugfix/recloud-sliced-1207 b6b21bdfc, 47 kClouded* on): spawn gate blocks before create (a spawner inside a clouded lot runs no SpawnObject), block check world-delta=0, held step; plus recloud-flushsettle-1207 fixes",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
