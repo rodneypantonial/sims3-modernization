@@ -955,7 +955,7 @@ Source of truth: the comment block above `PatchCounters()` in `mods/ts3fixes/src
 | 1981-1999 | `UnseenOutfitDefer.cs` (`kOd = 1981`, the in-code slots of contributor range 2570-2588) | unseenoutfitdefer: listed 2026-12-04 so no reserve hands them out again (cloudedborn collided) |
 | 6000-6002 | reserved (lane-b3-houseboat-1205, `fixes-6000`) | houseboat unit re-cloud: unit outs, unit refused, hull rebinds (docs/370 §77.2) |
 | 6013-6018 | reserved (spawner-handling-1206, `fixes-6013`) | clouded spawner handling docs/380 S5 S6 S9 S21 S24: ceCaught meteorRepick wfSkipped wfPlaced stockRuled partyPaged |
-| 6019 | reserved (feature/clouded-imposter-veto-1206, `fixes-6019`) | seasonimposter: RegenImposter skipped on a clouded / born-paged lot (docs/382) |
+| 6019 | `SeasonImposter.cs` `seasonimposter` clouded skip (feature/clouded-imposter-veto-1206, `fixes-6019`) | RegenImposter calls skipped on a clouded / born-paged lot not yet paged in (docs/382 §8) |
 | 6020-6022 | reserved (clouded-spawn-gate-1207, `fixes-6020`) | kCloudedSpawnGate: spawns cleared before mark, creates blocked on clouded lots, errors |
 | 6029-6040 | reserved (clouded-l1-1207, `fixes-6029`) | L1 lane (docs/370 §130, §131): 6029 ProSports game-day window holds, 6030 ProSports lends, 6031 ProSports season answers served, 6032 H3 route-plan page-ins, 6033 H3 plans inside the reachability scan (no page-in); 6034-6040 spare (held for L1 follow-ups) |
 | 6046-6047 | reserved (clouded-l3-1207, `fixes-6046`) | kCloudedRecloudState: re-cloud page-ins with state equal / state differs (docs/376 §11.11) |

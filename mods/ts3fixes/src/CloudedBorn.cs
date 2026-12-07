@@ -58,6 +58,8 @@ namespace Ts3Fixes
         // budgetUs < 0 = the rest now. Returns 1 while work is left, else the final PageIn rc (0, -7, -21, ...): the done signal.
         [MethodImpl(MethodImplOptions.InternalCall)] public static extern int PageInSlice(uint lo, uint hi, int budgetUs);
         [MethodImpl(MethodImplOptions.InternalCall)] public static extern uint PageInSliced(int what);   // docs/384 §13 (ic version >= 5): 0/1 in-flight lot lo/hi, 2 slices, 3 max slice us
+        // docs/382 §8 (ic version >= 6; 3 on clouded-imposter-veto-1206 only): op 0 begin (lo 1 = live mode), 1 add a household destination lot, 2 end; -1 = [Clouded] ImposterVeto off
+        [MethodImpl(MethodImplOptions.InternalCall)] public static extern int ImposterGate(int op, uint lo, uint hi);
     }
 
     // docs/370 §113: the only callers of CloudedNative besides Fixes.CbLive. ts3native registers the icalls only when [Clouded]
@@ -102,6 +104,7 @@ namespace Ts3Fixes
         // docs/384 §12: without P2 (ic version < 5) the icall is not registered: today's single call instead (done at once)
         public static int PageInSlice(uint lo, uint hi, int budgetUs) { return Fixes.CbLive() && CloudedNative.Version() < 5 ? CloudedNative.PageIn(lo, hi) : Fixes.CbLive() ? CloudedNative.PageInSlice(lo, hi, budgetUs) : -40; }
         public static uint PageInSliced(int what) { return Fixes.CbLive() && CloudedNative.Version() >= 5 ? CloudedNative.PageInSliced(what) : 0; }
+        public static int ImposterGate(int op, uint lo, uint hi) { return Fixes.CbLive() && CloudedNative.Version() >= 6 ? CloudedNative.ImposterGate(op, lo, hi) : -1; }   // docs/382 §8: -1 = off or older ts3native
     }
 
     // cloudedborn (docs/370 P2 managed half; tuning kCloudedBorn, vacant homes later only with kCloudedVacant; both off).
@@ -238,6 +241,50 @@ namespace Ts3Fixes
             if (!sCbChecked) { try { sCbNative = ViewerSend(38, 0) && CloudedNative.Version() >= 1; } catch (Exception) { sCbNative = false; } sCbChecked = sCbNative; }
             return sCbNative;
         }
+
+        // docs/382 §8 [Clouded] ImposterVeto (native switch, default 0): once a second (CbScan) native learns whether the game
+        // is in live mode (CAS, Build/Buy, Edit Town, travel: no veto) and which lots household-scope Sims (IsPlayerSim:
+        // household, selected, selectable, unknown) are on or head to: current and queued interaction targets and the current
+        // route's end. Those lots are never vetoed. A Sim that cannot be read turns the push into "not live" (unknown scope =
+        // household); native treats a push older than 3 s the same way. Native -1 = the switch is off: no further pushes.
+        static int sCbImp;   // 0 unchecked, 1 pushing, -1 off
+        static readonly List<ulong> sCbImpLots = new List<ulong>();
+        static void CbImposterGate(Sim[] sims, Lot active)
+        {
+            if (sCbImp == 0) { try { sCbImp = CloudedIc.ImposterGate(3, 0, 0) >= 0 ? 1 : -1; } catch (Exception) { sCbImp = -1; } }
+            if (sCbImp < 0) return;
+            bool live = GameStates.IsLiveState && !GameStates.IsCasState && !GameStates.IsBuildBuyLikeState && !GameStates.IsEditTownState && !GameStates.IsTravelling;
+            sCbImpLots.Clear();
+            if (live)
+            {
+                try
+                {
+                    CbImpLot(active);
+                    foreach (Sim s in sims)
+                    {
+                        if (s == null || s.HasBeenDestroyed || !IsPlayerSim(s)) continue;
+                        CbImpLot(s.LotCurrent);
+                        if (s.CurrentInteraction != null) CbImpLot(CbImpTargetLot(s.CurrentInteraction.Target));
+                        if (s.InteractionQueue != null)
+                            foreach (Sims3.Gameplay.Interactions.InteractionInstance ii in s.InteractionQueue.InteractionList) if (ii != null) CbImpLot(CbImpTargetLot(ii.Target));
+                        if (s.SimRoutingComponent != null && s.SimRoutingComponent.IsRouting)
+                        {
+                            Route r = s.SimRoutingComponent.GetCurrentRoute();
+                            uint n = r == null ? 0 : r.GetNumSegments();
+                            Vector3 end;
+                            if (n == 0 || !r.GetSegmentEndPoint(n - 1, out end)) { live = false; break; }   // route end unknown: unknown scope
+                            CbImpLot(LotManager.GetLotAtPoint(end));
+                        }
+                    }
+                }
+                catch (Exception) { live = false; }
+            }
+            if (CloudedIc.ImposterGate(0, live ? 1u : 0u, 0) < 0) { sCbImp = -1; return; }
+            if (live) foreach (ulong id in sCbImpLots) CloudedIc.ImposterGate(1, (uint)id, (uint)(id >> 32));
+            CloudedIc.ImposterGate(2, 0, 0);
+        }
+        static Lot CbImpTargetLot(object t) { GameObject g = t as GameObject; return g == null || g.HasBeenDestroyed ? null : g.LotCurrent; }
+        static void CbImpLot(Lot l) { if (l != null && !l.IsWorldLot && !sCbImpLots.Contains(l.LotId)) sCbImpLots.Add(l.LotId); }
 
         static int CbCount() { try { return CbLive() ? CloudedIc.Count() : -1; } catch (Exception) { return -1; } }
         static uint Lo(ulong v) { return (uint)v; }
@@ -1343,6 +1390,7 @@ namespace Ts3Fixes
             Dictionary<ulong, bool> refs = CldSimRefs(sims, out refsKnown), scriptRefs = CldScriptRefs(out scriptKnown);
             bool future = GameUtils.IsFutureWorld();
             HpScanBegin(sims);   // docs/376 �11.6: household routes + camera eye (no-op when kCloudedHouseholdPlan is off)
+            CbImposterGate(sims, active);
             int n = CloudedIc.Count();
             for (int i = 0; i < n; i++)
             {

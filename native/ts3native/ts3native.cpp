@@ -31,6 +31,7 @@
 // was "0.36.313-treedrop1207b"  // bp-tree-drop-writer-lot-1207: writer lot from the frame (docs/370 §109); d3 + bp-differs-cause-1206 + [Clouded] TreeDropDiag (docs/370 §108)
 // was "0.36.312-pc1207"  // docs/384 §7 M0 page-in cost timers on recloud-sliced-1207 ([Clouded] PageInCost, test build)
 // was "0.36.312-c1205c10"  // clouded integ set c1205c (gaps/clouded-integ-1205c: c1205b + lanes A-E, B3 houseboat units, npchome rows, sweep + rewind harness; docs/handoff/clouded-integ-1205c.md)
+// was "0.36.312-imp1206"  // c1205c10 + [Clouded] ImposterVeto (feature/clouded-imposter-veto-1206, docs/382 §8); was: clouded integ set c1205c (gaps/clouded-integ-1205c: c1205b + lanes A-E, B3 houseboat units, npchome rows, sweep + rewind harness; docs/handoff/clouded-integ-1205c.md)
 // was "0.36.312-c1205b"  // clouded integ set c1205b (gaps/clouded-integ-1205b: 11 clouded lanes merged)
 // was "0.36.311-m1203m"  // master set m1203m: v0.3.3 (m1203d) + public PR waves 1+2 (integration/prs-1203) + rewind-census + chain console fixes; counters v229, 6902 int32
 // was "0.36.309-m1203"  // master set m1203 (stable v0.3.3 gate set: m1201 + yieldrefuse.cpp fix; counters v229, 6902 int32)
