@@ -1438,6 +1438,7 @@ namespace Ts3Fixes
             bool spiPaused = Sims3.Gameplay.Gameflow.CurrentGameSpeed == Sims3.SimIFace.Gameflow.GameSpeed.Pause;
             if (SpiOn() && (!spiPaused || SpiPlayerPaused()) && SpiStep(tickMs, spiPaused)) return;   // docs/384: one lot per frame; a player pause loads hidden (§13.2)
             if (CdPageOne()) return;   // §49: a lot an object was created on, fail-closed, one per frame
+            if (PlStep(tickMs)) return;   // docs/384 §4 P4 preload ring (off unless kCloudedPreload): before the pause line, so gated time counts
             if (sCbHold || Sims3.Gameplay.Gameflow.CurrentGameSpeed == Sims3.SimIFace.Gameflow.GameSpeed.Pause) return;   // background fill: never while paused (or held)
             ulong best = 0; float bestD = float.MaxValue;
             Vector3 cam = CameraController.GetTarget();

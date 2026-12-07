@@ -8578,6 +8578,14 @@ Update 2026-11-29 (Rodney): ErrorTrapSpread is slow by design (a small per-tick 
 | I-697-1 | 370 §130 | No ProSports or stadium reader of a parked job's stadium runs outside the game-day window except `GamesTillSeasonEnds` (served), `ScheduleGameDayCarpool` (lent) and the §74 readers | decompiled ProSports.cs / Stadium.cs alarm list [verified]; mod readers and the sandwich-board reset alarm (`TimeAfterShowToReset`, cosmetic, on-lot) not followed | queue `clouded-l1-1207` job `sv-l1-prosports-1207` | readers ok, no `rhhh prosports late`, careers equal control | a `rhhh ... threw` line or a career that differs from control | open |
 | I-697-2 | 370 §130 | With the stadium in on every game day the static season counter (`mGamesPlayedInSeason`) advances as in vanilla | `StartNewGame` runs from each loaded stadium's `ResetScore` once per day [verified]; NPC-only stadiums that are out still freeze it (GC-9, unchanged) | same job, 2 sim-days crossing a game day | `GamesTillSeasonEnds` equal to control | differs | open |
 
+## 702. Preload ring P4 (docs/384 §4.1, feature/preload-ring-1207)
+
+| Id | Source | Claim | Evidence | Test | Pass | Fail | Status |
+|---|---|---|---|---|---|---|---|
+| V-702-1 | 384 §4.1 | The born live scan already pages in at once every clouded lot within `kCldFarM` (250 m) of a household Sim or the camera target | `CloudedCore.Decide` rule order (`kHouseholdNear`, `kCameraNear`), `CldNear` = `CldDist < kCldFarM`, `CbScan` -> `sCbMust` | - | - | - | verified (source) |
+| I-702-1 | 384 §4.1 | A walking household Sim needs more than the fallback page-in time to cross the 60 m band between the ring and the must-load radius | 60 m at ~2 m/s ≈ 30 s sim time vs ~0.6-1 s page-in (`kMsPerObject` 0.85 x 726) plus the slack wait | `clouded-preload-ring-1207` | done line `hh-m >= 250`, `sel-routing=1` | done after the Sim crossed 250 m, or a must-load page-in of the armed lot | open |
+| I-702-2 | 384 §4.1 | A Sim's route end read from the last segment is its planned destination | `HpScanBegin` reads segments the same way | same queue (route end anchors log `why=dest`) | - | - | open |
+
 ## 696. Who drops the Bridgeport trees: script bind at load (2026-12-07, docs/370 §119; diag built, not run)
 
 | Id | Source | Claim | Evidence | Test | Pass | Fail | Status |

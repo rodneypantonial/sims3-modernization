@@ -24,6 +24,7 @@
 // was "0.36.314-dx1207"  // import/dalexlol-1207: Dalexlol PR #977 far stack (FX-1, FS-5..16, FO-4..15, DT-1/2, ME-7; native v925 farsidecar) on merge/clouded-1207 47e887574
 // was "0.36.313-c1207m"  // clouded-1207m merge set: recloud-sliced + bp-tree-drop-who (TreeDropDiag v3) + pagein-cost (PageInCost) + reap/cleanup/d4-sv-s9; CL_IC_VERSION 4 (TreeMerge + PageInCost)
 // was "0.36.313-treecount1207"  // bp-tree-merge-keep-1207: TreeDropDiag v4, [Clouded] TreeCountLog tree instance counts at save and reload (docs/370 §120 verdict, I-703-1)
+// was "0.36.313-pr1207"  // preload-ring-1207: [Clouded] Level / PreloadCap -> UserDiag op 7 lo 0x20100 (docs/384 §4 P4)
 // was "0.36.313-treedrop1207e"  // bp-tree-drop-who-1207: TreeDropDiag v3, save-time tree merge records + icall TreeMerge, drain bind skip (docs/370 §120)
 // was "0.36.313-treedrop1207d"  // bp-tree-drop-who-1207: TreeDropDiag v2, bind result + DestroyById of watched ids (docs/370 §119)
 // was "0.36.313-treedrop1207c"  // bp-tree-native-ids-1207: treedrop1207b merged on ol-rerun1-1207 (docs/370 §110)

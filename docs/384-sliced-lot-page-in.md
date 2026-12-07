@@ -130,6 +130,47 @@ Order is earliest deadline first: household, then camera / active lot, then the 
 - **Re-cloud:** never picks a lot that is Loading or within its dwell. A sliced drop is flushed (`RcSliceFlush`) when its lot enters
   the ring.
 
+### 4.1 P4 built (2026-12-07, `feature/preload-ring-1207` on `merge/clouded-1207`, not run)
+
+- **Switch:** ts3fixes `kCloudedPreload` (default off, needs `cloudedborn` and native `[Clouded] Born=1`). Files `CloudedPreload.cs`
+  (live), `CloudedPreloadCore.cs` (pure rules, selftest `tools/selftest/cloudedpreload`), `CloudedPageInSeam.cs` (request seam).
+- **Change to the §4 radii [verified in source]:** the born live scan (`CbScan`) already pages in, at once, every clouded lot within
+  `kCldFarM` = 250 m of a household Sim or the camera (`kHouseholdNear` / `kCameraNear` in `CloudedCore.Decide`), any lot a household
+  route crosses (`HpMust`, docs/376 §11.6) and a queued destination (`VnQueue.InsertHook`). A 60 m ring inside that would never fire.
+  So the ring sits **outside** the must-load radius: in at `kCldFarM + 60` (camera `+ 80`), out at `kCldFarM + 120`. It starts the
+  page-in before the must-load would, and the must-load then finds the lot in.
+- **Anchors:** household-scope Sims (`IsPlayerSim`: household, selected, selectable, unknown scope), the end of each one's current route
+  (planned destination, `GetSegmentEndPoint(n - 1)`), the camera target. NPCs never anchor.
+- **Hysteresis:** a requested lot beyond the out radius before it is in is cancelled (`PsCancel`, the household turned away); a
+  loaded member stays while inside the out radius or for 120 s after it came in. Re-cloud refuses every member (`RcOut` -> `PlHeld`).
+- **Cap:** docs/381 `[Clouded] Level=` off / light / normal / aggressive = 0 / 45 / 30 / 15 members (light 45 is ours: docs/381
+  names no number), `PreloadCap=N` overrides. Native reads the ini (compaction.cpp, with Compaction off too) and answers UserDiag op 7
+  lo `0x20100 + bit`; no answer = 30. New joins go earliest ETA first (`(d - kCldFarM) / 2 m/s` plus the Sim's own travel for a route
+  end). No new joins while the memory gate (op 7 `0x20000`) says tight; requested members finish.
+- **Gating:** no work while `SimFrozenOrNotLive`, CAS, Buy/Build, Edit Town or a save; queued requests wait (counter 6044 per gated second).
+  **Changed 12-07 (Rodney: load during a pause, show at unpause; docs/384 §13.2 on `feature/sliced-pagein-1207`):** a player pause
+  (`PlPlayerPaused`: speed Pause, `Gameflow.GameSpeedLocked` false, live, not travelling or shutting down) is not gated: the ring
+  keeps judging and requesting. Every pause that is not the player's holds the speed lock (Build / Buy, CAS, pausing dialogs, save
+  menu; verified, decompiled `LockGameSpeed` callers), so it still gates, as do a still clock while running and CAS / Buy-Build /
+  Edit Town / save. The one-call seam fallback (`PsStep`) starts nothing in a pause because it cannot hide a lot; after the merge the
+  seam maps onto P1's `SpiRequest`, which loads hidden in a player pause and reveals at unpause. Repro `clouded-preload-ring-sv`: the
+  60 s pause expects `flat ok gated=0`. Build `ts3fixes.package.preload-ring-paused-1207`; queue repinned.
+- **Seam (P1/P3 interface, assumed):** `PsRequest(lot, reason, etaS)`, `PsCancel(lot)`, `PsStep(tickMs)` (true = a page-in started this
+  frame). Until P1/P3 lands it falls back to today's one-call `CbPageIn(lot, "preload")`, one per frame within its own slack bank
+  (`CloudedCore.SlackStep`, as the fill). On a machine whose frames never drop under 33 ms the fallback never starts and the
+  must-load does the page-in as before.
+- **Merge with P1/P3 (§12.2 on `feature/sliced-pagein-1207` 4d403dfcc, published after this lane started):** the seam bodies become
+  `PsRequest` -> `SpiRequest(lot, CloudedSlicedCore.kPrioRing, -1, distM, why)` when `kCloudedSlicedPageIn` is on (fallback kept
+  when it is off), `PsCancel` -> `SpiCancel`, `PsStep` -> false while P1 drives its own step; the `RcOut` -> `PlHeld` refusal moves
+  into `SpiRecloudRefusal`. Done detection stays `!CbNotDone(lot)` (a Loading lot keeps its row, so it is not done before activation);
+  `SpiLoadedAtUs` can replace the ring's own loaded time. The ring orders its joins by ETA itself, so it passes no deadline (-1).
+- **Counters** 6041 requests, 6042 done, 6043 cancels, 6044 gated seconds, 6045 lots capped. **Lines:** `clouded-preload: start /
+  done / cancel / release / cap / memory gate`.
+- **Build:** `ts3native.asi.preload-ring-1207` (0.36.313-pr1207), `ts3fixes.package.preload-ring-1207` (47 kClouded* of clouded-1207m +
+  kCloudedPreload). **Queue** `clouded-preload-ring-1207` (correctness, repro `clouded-preload-ring-sv`, dry-run OK, NOT RUN).
+- **Not done:** the active-lot trigger (the active lot is never clouded: `kActive`), the 64 MB estimate (the cap is a lot count),
+  `RecloudDecide` as a leave condition (re-cloud makes its own decision once the lot leaves the ring). Ledger §702.
+
 ## 5. Household arrives early: edge wait
 
 1. **Trigger:** a household Sim whose ETA to the Loading lot's boundary drops under 1 s, or `VnInst.RunHook` at interaction start.
@@ -277,7 +318,7 @@ lot for b = 10 and 35 ms with f0 from the run:
 3. **ETA repro:** a `venuehh` visit from about 150 m. `activated` must come before arrival, with `max-tick-ms < 16` (after L1).
 4. **Early arrival:** the same visit from 20 m. `hh-wait` 5 s or less, no `hh-ceiling`; under A, the sim clock equal.
 5. **Household regression:** `cloudedhousehold` selftest plus a Go Here A/B against vanilla.
-6. **Gating:** pause 60 s, CAS, Buy/Build, and a save during Loading.
+6. **Gating:** pause 60 s (a player pause loads hidden and shows at unpause, §13.2), CAS, Buy/Build, and a save during Loading.
 7. **Ring soak:** 1 h. No lot in or out more than once per 120 s; preloaded count within the cap.
 8. **Selftests:** budget formula, EDF order, hysteresis, `CloudedIc` guard scan, hook wiring.
 
