@@ -9,7 +9,7 @@
 import { execFileSync, spawn } from 'node:child_process';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 
 export type P = { pid: number; ppid: number; name: string; cmd: string; start?: string };
 const WIN = process.platform === 'win32';
@@ -95,16 +95,19 @@ async function selfCheck() {
   assert.deepEqual(reap(false, ps), { found: findOrphans(ps).length, killed: 0 });
   assert.equal(reap(true, [], () => true).killed, 0);
   // real orphan: a detached shell starts tail then dies; tail must be found and killed, a live child of this process must not
-  const d = mkdtempSync(join(tmpdir(), 'reap-')), f = join(d, 'x.log');
+  const d = mkdtempSync(join(tmpdir(), 'reap-')), f = join(d, 'x.log'), mark = basename(d);   // mark: unique per run, so other self-checks and queue/monitor tails never match
+  const d2 = mkdtempSync(join(tmpdir(), 'reap-foreign-')), f2 = join(d2, 'x.log');   // foreign orphan tail: a different file, must be ignored and survive
+  writeFileSync(f2, 'x\n');
   writeFileSync(f, 'x\n');
   const live = spawn('tail', ['-f', f], { stdio: 'ignore', windowsHide: true });   // parent = this node: stays
   const sh = spawn('sh', ['-c', `tail -f "${f.replace(/\\/g, '/')}" & exec sleep 1`], { detached: true, stdio: 'ignore', windowsHide: true });
-  await new Promise(r => sh.on('exit', r));
+  const sh2 = spawn('sh', ['-c', `tail -f "${f2.replace(/\\/g, '/')}" & exec sleep 1`], { detached: true, stdio: 'ignore', windowsHide: true });
+  await Promise.all([sh, sh2].map(s => new Promise(r => s.on('exit', r))));
   // poll: under load (selftest-all runs ~450 checks in parallel) the shell's process record outlives its exit event by seconds
   let all = listProcs(), mine: number[] = [], found: number[] = [], orphans: number[] = [];
   for (let i = 0; i < 20 && !orphans.length; i++) {
     await new Promise(r => setTimeout(r, 750));
-    all = listProcs(); mine = all.filter(p => p.name.replace(/\.exe$/i, '') === 'tail' && p.cmd.includes('x.log')).map(p => p.pid);
+    all = listProcs(); mine = all.filter(p => p.name.replace(/\.exe$/i, '') === 'tail' && p.cmd.includes(mark)).map(p => p.pid);
     found = findOrphans(all); orphans = mine.filter(p => found.includes(p));
   }
   assert.ok(orphans.length >= 1, `orphan tail found (tails on temp log ${mine.length}, orphans ${found.length})`);
@@ -114,6 +117,10 @@ async function selfCheck() {
   const left = listProcs().filter(p => orphans.includes(p.pid));
   assert.equal(left.length, 0, 'orphan killed');
   assert.ok(listProcs().some(p => p.pid === live.pid), 'live tail survives the reap');
+  // foreign tail (orphaned too, other file): never in our set, never reaped
+  const foreign = listProcs().filter(p => TAIL.test(p.name) && p.cmd.includes(basename(d2)));
+  assert.ok(foreign.length >= 1 && !foreign.some(p => mine.includes(p.pid)), 'foreign tail ignored');
+  foreign.forEach(p => killPid(p.pid)); rmSync(d2, { recursive: true, force: true });
   live.kill(); rmSync(d, { recursive: true, force: true });
   console.log('self-check ok');
 }
