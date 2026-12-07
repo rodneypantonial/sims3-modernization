@@ -5351,3 +5351,27 @@ object around the forced attempts and FAILs unless `world-delta=0`; a new `held`
 still clouded and never paged in (`clouded=1 paged-in=0 world-delta=0`, so no grew and no in-why line for it). Selftest:
 tools/selftest/cloudedspawngate (wiring + regex cases on real lines). Still unproven: spawners outside a clouded lot placing into
 it (create-then-destroy through SgGate) leave nothing; the block-lot check now uses the pre-gate path only.
+
+## 117. spawngate rerun3: EA paged the block lot in; MoonDial and AlchemyStation effects read as growth (2026-12-07, hollow held step + census, fixed, build ts3fixes.package.spawngate-heldfx-1207)
+
+`spawngate-repro-sv-1207` rerun3 FAILed `held ... clouded=0 paged-in=1 world-delta=0` for block lot 0x6C11001C113080A0.
+- Who paged it in [verified, log]: `recloud in-why lot=0x6C11001C113080A0 why=npc move-in lot` = `CbHooks.NpcPickHook` paging
+  the result of EA's `LotManager.SelectRandomLotForNPCMoveIn`. The line was there, but after the grew FAIL line; it is now the
+  first line of every re-cloud page-in. EA calls that pick with a null predicate from `Role` (instantiate a role Sim at a random
+  lot), `ActiveFireFighter` and `OccultFrankenstein`; the filter then takes any non-world, non-reserved, non-apartment, non-dorm
+  lot [verified, decompiled]. Which caller ran is [inferred]: a role Sim's `TendRegister` at the potion shop right after.
+  Legitimate: no lot pick can avoid it, so `held` now runs 10 s at normal right after the block (the step's point: nothing the
+  block left pages the lot in) and before the ultra wait; `recloud-in` accepts `asked N started N` for N 0-2 (EA may have paged
+  both lots in already; the census and verify-block checks still need each page-in line). The held check itself is unchanged.
+- `grew +1 <no script>` on 80A0 [verified, log]: objects 245/245; missing `FX..08A0.13A6C8FB`, extra `FX..08A0.5C0B2BBE`, owner
+  MoonDial. `MoonDial.OnStartup` starts `mLunarFXLookUp[World.GetLunarPhase()]` (EA's own load does the same): the restated
+  phase effect, no object made or lost. 240 vs 245 in `born pagein-native ... rc=-21` is the deferred pass (pairing path=defer),
+  the final census counts 245.
+- Seed lot 0x6C11001C10891B90 (paged in by `venue queue VisitCommunityLot`) `grew +7`: 7 x `FX..BFDA0.4888F8F6` on the
+  AlchemyStation, none at the page-out. `AlchemyStation.OnStartup` makes 7 `ep7CandleStationStart_main` effects
+  (`mLitCandleVFX[7]`), freed only in Dispose, so they existed since the world load but the EA-loaded lot did not list them in its
+  vector [inferred: effect instance = that name not hash-checked].
+- Fix (RecloudCore, recloud selftest + 3 mutations): `RestatedFx` (one missing + one extra effect on a `kStateFxOwners` owner,
+  MoonDial) and `StartupFxJoined` (exactly the listed count of the listed effect on a `kStartupFxOwners` owner that had none of
+  it, AlchemyStation 7 x 4888F8F6) leave the compared lists; the in line names them `restated-fx=`. Any other count, effect or
+  owner still differs and still counts as grown.

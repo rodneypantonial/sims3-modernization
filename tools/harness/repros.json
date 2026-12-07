@@ -195480,6 +195480,25 @@
       {
         "cmd": "set_speed",
         "args": {
+          "speed": "normal"
+        },
+        "waitS": 10,
+        "note": "docs/370 §117: 10 s at normal (create detector and must-load scan run once a second) for anything the block left to page the lot in"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedSpawnGateCheck",
+          "args": [
+            "held"
+          ]
+        },
+        "mustMatch": "^cloudedborn: spawngate check held ok lot=0x[0-9A-F]{16} clouded=1 paged-in=0 world-delta=0$",
+        "note": "docs/370 §116/§117: right after the block (before the ultra wait) the block lot is still clouded, never paged in and the blocked spawns left nothing in the world. Not after the ultra wait: EA's null-predicate LotManager.SelectRandomLotForNPCMoveIn (Role, ActiveFireFighter, OccultFrankenstein instantiate a Sim at a random lot of any type) may legitimately pick and page in any lot during sim hours (rerun3: 'recloud in-why ... why=npc move-in lot')"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
           "speed": "ultra"
         },
         "waitS": 30,
@@ -195496,24 +195515,13 @@
       {
         "cmd": "reflect_call",
         "args": {
-          "path": "Ts3Fixes.Fixes.CloudedSpawnGateCheck",
-          "args": [
-            "held"
-          ]
-        },
-        "mustMatch": "^cloudedborn: spawngate check held ok lot=0x[0-9A-F]{16} clouded=1 paged-in=0 world-delta=0$",
-        "note": "docs/370 §116: 30 s at ultra after the block, the block lot is still clouded, never paged in (no grew, no in-why) and the blocked spawns left nothing in the world"
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
           "path": "Ts3Fixes.Fixes.CloudedBornCheck",
           "args": [
             "recloud-in"
           ]
         },
-        "mustMatch": "recloud: in asked [12] started [12] ",
-        "note": "every re-clouded lot still out pages in: seed and block lot are both picked not special due, so both are still out (rerun2: Central Park festival seed lot paged back at once, asked 0)"
+        "mustMatch": "recloud: in asked ([0-2]) started \\1 ",
+        "note": "every re-clouded lot still out pages in. 0 is fine when EA's own picks (a visit, a null-predicate SelectRandomLotForNPCMoveIn) already paged both in during the ultra wait: the census=equal and verify-block checks still need each page-in line (rerun3: seed lot by 'venue queue VisitCommunityLot', block lot by 'npc move-in lot')"
       },
       {
         "cmd": "reflect_call",
@@ -195642,14 +195650,16 @@
           "cloudedborn: roundtrip listed 0 equal 0 differs 0 pending 0"
         ]
       },
-      "recloud: in asked [12] started [12] ": {
+      "recloud: in asked ([0-2]) started \\1 ": {
         "match": [
           "recloud: in asked 1 started 1 pending 1",
-          "recloud: in asked 2 started 2 pending 2"
+          "recloud: in asked 2 started 2 pending 2",
+          "recloud: in asked 0 started 0 pending 0"
         ],
         "noMatch": [
           "recloud: in asked 2 started 0 pending 2",
-          "recloud: in asked 0 started 0 pending 0"
+          "recloud: in asked 2 started 1 pending 2",
+          "recloud: in asked 3 started 3 pending 3"
         ]
       }
     }

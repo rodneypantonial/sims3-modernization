@@ -231,6 +231,29 @@ static class RecloudTest
         fNow = new List<string> { fOut[0], RecloudCore.EffectLine(3, 0x6D8EBE60), fOut[2], fOut[3] };
         Chk(!RecloudCore.SameLines(fOut, fNow) && RecloudCore.Grown(fOut, fNow, null).Count == 1, "effect: the effect under another owner differs and is growth");
         Chk(!RecloudCore.SameLines(fOut, new List<string> { fOut[0], RecloudCore.EffectLine(1, 0x11111111), fOut[2], fOut[3] }), "effect: another effect on the same owner differs");
+        // §117 restated state effect (spawngate-repro-sv-1207 80A0: MoonDial 13A6C8FB out, 5C0B2BBE in)
+        List<string> mOut = new List<string> { RecloudCore.CensusLine(8, "S.MoonDial"), RecloudCore.EffectLine(8, 0x13A6C8FB), RecloudCore.EffectLine(9, 0x6D8EBE60) };
+        List<string> mNow = new List<string> { mOut[0], RecloudCore.EffectLine(8, 0x5C0B2BBE), mOut[2] };
+        Converter<string, string> moon = delegate (string s) { return s.StartsWith("FX0000000000000008") ? "MoonDial" : "Fountain"; };
+        List<string> mw, mn;
+        List<string> rs = RecloudCore.RestatedFx(mOut, mNow, moon, out mw, out mn);
+        Chk(rs.Count == 1 && RecloudCore.SameLines(mw, mn) && RecloudCore.Grown(mw, mn, null).Count == 0, "restated: MoonDial's one effect swapped for another is equal, not growth");
+        Chk(RecloudCore.RestatedFx(mOut, mNow, delegate (string s) { return "Fountain"; }, out mw, out mn).Count == 0 && !RecloudCore.SameLines(mw, mn), "restated: the same swap on an unlisted owner still differs");
+        mNow.Add(RecloudCore.EffectLine(8, 0x5C0B2BBE));
+        Chk(RecloudCore.RestatedFx(mOut, mNow, moon, out mw, out mn).Count == 0 && RecloudCore.Grown(mw, mn, null).Count == 2, "restated: a MoonDial with two new effects is growth");
+        Chk(RecloudCore.RestatedFx(mOut, new List<string> { mOut[0], mOut[2] }, moon, out mw, out mn).Count == 0 && !RecloudCore.SameLines(mw, mn), "restated: a lost MoonDial effect still differs");
+        // §117 startup effects joining the vector (spawngate-repro-sv-1207 1B90: AlchemyStation 7 x 4888F8F6, none at the page-out)
+        List<string> aOut = new List<string> { RecloudCore.CensusLine(5, "S.AlchemyStation") }, aNow = new List<string>(aOut);
+        for (int i = 0; i < 7; i++) aNow.Add(RecloudCore.EffectLine(5, 0x4888F8F6));
+        Converter<string, string> alch = delegate (string s) { return "AlchemyStation"; };
+        List<string> an;
+        Chk(RecloudCore.StartupFxJoined(aOut, aNow, alch, out an).Count == 1 && RecloudCore.SameLines(aOut, an) && RecloudCore.Grown(aOut, an, null).Count == 0, "startup fx: the 7 AlchemyStation candles joining the vector are equal, not growth");
+        aNow.Add(RecloudCore.EffectLine(5, 0x4888F8F6));
+        Chk(RecloudCore.StartupFxJoined(aOut, aNow, alch, out an).Count == 0 && RecloudCore.Grown(aOut, an, null).Count == 8, "startup fx: an 8th candle is growth");
+        aNow.RemoveAt(aNow.Count - 1);
+        Chk(RecloudCore.StartupFxJoined(aOut, aNow, delegate (string s) { return "Fountain"; }, out an).Count == 0 && !RecloudCore.SameLines(aOut, an), "startup fx: 7 effects on an unlisted owner still differ");
+        aNow[1] = RecloudCore.EffectLine(5, 0x11111111);
+        Chk(RecloudCore.StartupFxJoined(aOut, aNow, alch, out an).Count == 0 && !RecloudCore.SameLines(aOut, an), "startup fx: another effect among the 7 still differs");
         // §98 owner-less effects (d1 IP Plaza Park festival: stereoWallSpeakerFx, ep8LoveTesterInactive, ep10FirewalkPitHot, ep8AppleBobbingRampDown)
         Chk(RecloudCore.FxFate(false, false) == RecloudCore.kFxOrphanDrop, "effect fate: no slot parent drops with the lot");
         Chk(RecloudCore.FxFate(true, true) == RecloudCore.kFxOwned, "effect fate: owner on the lot remakes it");

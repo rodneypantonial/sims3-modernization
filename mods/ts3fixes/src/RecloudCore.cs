@@ -118,6 +118,72 @@ namespace Ts3Fixes
         public const uint kEffectType = 0x2DA18F83;
         public static string EffectLine(ulong owner, ulong instance) { return "FX" + owner.ToString("X16") + "." + instance.ToString("X8") + ":<no script>"; }
 
+        // docs/370 §117: owners whose OnStartup picks their one effect from world state, so a page-in (like EA's own load) remakes the
+        // effect of the state now. MoonDial: StartLunarFX(mLunarFXLookUp[World.GetLunarPhase()]) (spawngate-repro-sv-1207: 13A6C8FB
+        // out, 5C0B2BBE in after 30 s at ultra). Owner class = the short type name (RcOwnerClass).
+        public static readonly string[] kStateFxOwners = { "MoonDial" };
+
+        // One missing + one extra effect line on the same listed owner = that owner's restated effect: both leave the compared lists
+        // (wasN / nowN). Any other count, owner class or a plain object line stays and still differs. Returns the restated owners.
+        public static List<string> RestatedFx(List<string> was, List<string> now, Converter<string, string> ownerClass, out List<string> wasN, out List<string> nowN)
+        {
+            wasN = new List<string>(was); nowN = new List<string>(now);
+            List<string> r = new List<string>();
+            List<string> miss = Missing(was, now), extra = Missing(now, was);
+            Dictionary<string, List<string>> m = FxByOwner(miss), x = FxByOwner(extra);
+            foreach (KeyValuePair<string, List<string>> kv in m)
+            {
+                List<string> xs;
+                if (kv.Value.Count != 1 || !x.TryGetValue(kv.Key, out xs) || xs.Count != 1) continue;
+                string cls = ownerClass(xs[0]);
+                if (cls == null || Array.IndexOf(kStateFxOwners, cls) < 0) continue;
+                wasN.Remove(kv.Value[0]); nowN.Remove(xs[0]);
+                r.Add(kv.Key + "/" + cls);
+            }
+            return r;
+        }
+        // docs/370 §117: owners whose OnStartup makes a fixed set of effects unconditionally, so they exist from the world load on,
+        // but an EA-loaded lot does not list them in its vector while a page-in does. AlchemyStation: 7 x VisualEffect.Create(
+        // "ep7CandleStationStart_main") into mLitCandleVFX[7] in OnStartup, freed only in Dispose (spawngate-repro-sv-1207 1B90:
+        // page-out 0, page-in 7 x 4888F8F6, inferred = the candle effect). Exactly that count of that effect on a listed owner
+        // that had none of it at the page-out leaves the compared "now" list; any other count, effect or owner still differs.
+        public static readonly string[] kStartupFxOwners = { "AlchemyStation" };
+        public static readonly uint[] kStartupFxInstance = { 0x4888F8F6 };
+        public static readonly int[] kStartupFxCount = { 7 };
+        public static List<string> StartupFxJoined(List<string> was, List<string> now, Converter<string, string> ownerClass, out List<string> nowN)
+        {
+            nowN = new List<string>(now);
+            List<string> r = new List<string>();
+            Dictionary<string, List<string>> x = FxByOwner(Missing(now, was));
+            Dictionary<string, List<string>> had = FxByOwner(was);
+            foreach (KeyValuePair<string, List<string>> kv in x)
+            {
+                string cls = ownerClass(kv.Value[0]);
+                int i = cls == null ? -1 : Array.IndexOf(kStartupFxOwners, cls);
+                if (i < 0 || kv.Value.Count != kStartupFxCount[i]) continue;
+                string line = EffectLine(ulong.Parse(kv.Key, System.Globalization.NumberStyles.HexNumber), kStartupFxInstance[i]);
+                if (kv.Value.FindAll(delegate (string s) { return s == line; }).Count != kv.Value.Count) continue;
+                List<string> h;
+                if (had.TryGetValue(kv.Key, out h) && h.Contains(line)) continue;
+                foreach (string s in kv.Value) nowN.Remove(s);
+                r.Add(kv.Key + "/" + cls + "x" + kv.Value.Count);
+            }
+            return r;
+        }
+        static Dictionary<string, List<string>> FxByOwner(List<string> lines)
+        {
+            Dictionary<string, List<string>> d = new Dictionary<string, List<string>>();
+            foreach (string s in lines)
+            {
+                if (!s.StartsWith("FX") || s.Length < 19 || s[18] != '.') continue;
+                string o = s.Substring(2, 16);
+                List<string> l;
+                if (!d.TryGetValue(o, out l)) d[o] = l = new List<string>();
+                l.Add(s);
+            }
+            return d;
+        }
+
         // docs/370 §114 item 1: one census line that differs after a re-cloud page-in as a clouded-objdiff.ts row (the in line is cut
         // at the log line cap, so its missing / extra lists never showed). An effect line keeps its owner and effect instance as key;
         // ownerClass = the owner's class now ("-" when it has none), so a missing effect names the object that did not remake it.

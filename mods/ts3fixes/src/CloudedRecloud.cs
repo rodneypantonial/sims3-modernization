@@ -1295,12 +1295,16 @@ namespace Ts3Fixes
             int keptOk = 0;
             if (k.Rc != 0 && k.Rc != -21) why = "page-in rc " + k.Rc;
             if (why == null) try { why = RcReattach(r, out keptOk); } catch (Exception x) { why = "reattach threw " + x.GetType().Name; }
-            List<string> now = RcCensus(k.Id, null);
-            bool equal = k.ReplayFail == 0 && RecloudCore.SameLines(r.Census, now);   // a failed replay step fails the census too
+            // first line of the page-in, before any FAIL line (spawngate-repro-sv-1207: it came after the grew FAIL and was missed)
+            DiagLine("recloud in-why lot=0x" + k.Id.ToString("X16") + " why=" + k.Why);
+            List<string> nowRaw = RcCensus(k.Id, null), was, now;
+            List<string> restated = RecloudCore.RestatedFx(r.Census, nowRaw, RcOwnerClass, out was, out now);   // §117: MoonDial phase effect
+            restated.AddRange(RecloudCore.StartupFxJoined(was, now, RcOwnerClass, out now));                   // §117: AlchemyStation candles
+            bool equal = k.ReplayFail == 0 && RecloudCore.SameLines(was, now);   // a failed replay step fails the census too
             // §83 duplicate guard: an id on the lot now that was neither on it at the page-out nor a kept item = created by the page-in
             List<ulong> keptIds = new List<ulong>();
             if (r.Kept != null) foreach (RcKept kk in r.Kept) keptIds.Add(kk.Item.ObjectId.Value);
-            List<string> grown = RecloudCore.Grown(r.Census, now, keptIds);
+            List<string> grown = RecloudCore.Grown(was, now, keptIds);
             if (grown.Count > 0)
             {
                 string g = "0x" + k.Id.ToString("X16") + " grew +" + grown.Count + " " + CloudedCore.ClassList(RecloudCore.Classes(grown));
@@ -1315,7 +1319,7 @@ namespace Ts3Fixes
             bool complete = true;
             int dangling = lot == null ? 0 : RcDangling(lot, out complete);
             if (!equal || !poseEq || nulled != 0 || changed != 0 || why != null || dangling != 0 || !complete || RcMarshaler.sUnresolved != 0 || grown.Count > 0) c[kRcInDiffer]++; else c[kRcInOk]++;
-            string l = "recloud in lot=0x" + k.Id.ToString("X16") + " census=" + (equal ? "equal" : "differs") + " objects=" + now.Count + "/" + r.Census.Count
+            string l = "recloud in lot=0x" + k.Id.ToString("X16") + " census=" + (equal ? "equal" : "differs") + " objects=" + nowRaw.Count + "/" + r.Census.Count
                 + " same=" + (r.Same ? 1 : 0) + " kept=" + keptOk + "/" + (r.Kept == null ? 0 : r.Kept.Count) + " tokens=" + RcMarshaler.sRead + " byref=" + RcMarshaler.sByRef
                 + " ms=" + k.Ms.ToString("F1") + " passes=" + k.Passes + " pose=" + (poseEq ? "equal" : "differs");
             if (RcMarshaler.sUnresolved != 0) l += " unresolved=" + RcMarshaler.sUnresolved + " first " + RcMarshaler.sFirstUnresolved;
@@ -1324,11 +1328,11 @@ namespace Ts3Fixes
             if (dangling != 0) l += " Dangling=" + dangling;
             if (grown.Count > 0) l += " grew=" + grown.Count;
             if (!complete) l += " walk-incomplete";
-            DiagLine("recloud in-why lot=0x" + k.Id.ToString("X16") + " why=" + k.Why);   // which path paged the re-clouded lot in (spawngate-repro-sv-1207: unknown)
+            if (restated.Count > 0) l += " restated-fx=" + string.Join(",", restated.ToArray());
             if (why != null) l += " problem: " + why;
-            if (!equal) l += " missing [" + string.Join(", ", RecloudCore.Missing(r.Census, now).ToArray()) + "] extra [" + string.Join(", ", RecloudCore.Missing(now, r.Census).ToArray()) + "]";
+            if (!equal) l += " missing [" + string.Join(", ", RecloudCore.Missing(was, now).ToArray()) + "] extra [" + string.Join(", ", RecloudCore.Missing(now, was).ToArray()) + "]";
             DiagLine(l);
-            if (!equal) RcDiffRows(k.Id, r.Census, now);   // docs/370 §114: the differing lines as clouded-objdiff.ts rows
+            if (!equal) RcDiffRows(k.Id, was, now);   // docs/370 §114: the differing lines as clouded-objdiff.ts rows
             RcHullRebind();   // docs/370 §78.2: a paged-in hull re-parents its houseboat lot
             if (sRcLots.Count == 0) RcDropTokens(); // nothing out: no page-out reference is needed any more
         }
