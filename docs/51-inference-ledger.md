@@ -8642,3 +8642,9 @@ I-670-11 is settled by static reading: its premise (NRaas walks a reloaded lot i
 | I-705-2 | 376 §11.12 | A mod subscriber treats the event as "an object appeared", not as a purchase (no money, no wish, no buy-mode state) | NRaas Common and Ani's mods in the NRaas tree only add interactions [verified, source]; closed-source CC not read | natural play with the switch on, mod reports | no mod-side effect beyond interactions | a mod charges, spawns or logs a buy | open |
 | I-705-3 | 376 §11.12 | EA's six store-object subscribers never see a world-file object in vanilla, so skipping EA assemblies keeps vanilla | event `0x12` has one raiser, the hand tool [verified]; their handlers test `e.ObjectId == this` (I-670-12) [verified] | none needed | - | - | verified |
 | I-705-4 | 376 §11.12 | 8 objects or 2 ms per tick keeps the replay off the frame-time tail on a big lot | NRaas `Perform` is a type-map walk plus one list scan per object [verified, source]; cost per object not measured | `done` lines: `ms-max` against the frame budget | `ms-max` under ~2.5 | over 5 | open |
+
+## 711. Rivervue scan (2026-12-07, docs/387)
+
+- [verified] `Rivervue.world` holds objects on 4 of 95 lots; the save holds the town. 25 CC rabbit-hole rug products are new instances of EA rabbit-hole classes (none overrides an EA instance).
+- [inferred] The save carries no WorldBuilderDataObject (the world file does): the scan needs `--wb-known`; the live game loads both.
+- [inferred] Rug rabbit holes are held and served by the class-based rabbit-hole code like EA ones; the `velocitygrass.*TowerRug` classes may hit the unknown-assembly pin. Check in the live census.
