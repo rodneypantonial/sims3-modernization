@@ -684,7 +684,7 @@ static void UdWorldLoad() {  // sim thread, from the ts3fixes "world:" line
 // ts3fixes text channel (UserDiag.cs): Route.GetOption2 with optHi = 0x87000000 | op << 16, 4 ASCII bytes in optLo.
 // op 0 = begin a line, 1 = append (NUL pads), 2 = end: log it as "ts3fixes: <line>". Answer 1 = accepted; with [UserDiag]
 // off 0, so ts3fixes stops at the first message. Without ts3native the game answers false (no RouteOption2 name there).
-// Every op has a row in docs/registry.md "UserDiag ops" (node tools/registry.ts --self-check). Ops 3-5 memdiag.cpp; op 6 and "played: " lines played.cpp (docs/14 section 8.6); op 7 compaction.cpp (docs/204); op 8 [AutShadow] Unseen.
+// Every op has a row in docs/registry.md "UserDiag ops" (node tools/registry.ts --self-check). Ops 3-5 memdiag.cpp; op 6 and "played: " lines played.cpp (docs/14 section 8.6); ops 51-52 and "far: " lines farsidecar.cpp (docs/343 §9, docs/921 §8.4); op 7 compaction.cpp (docs/204); op 8 [AutShadow] Unseen.
 // docs/247 §11.1: test-only hitch-cause lines (HitchCause.cs, 120 a minute at most) lost to the shared 400: ufplan: and play: use those up.
 static const LONG kUdHitchLines = 6000;
 static const LONG kUdUfPlanLines = 30000;  // ufplan: disk guard (~3 MB); ts3fixes sends at most 120 a minute (UnseenFallback.cs)
@@ -733,18 +733,22 @@ static u8 MdtOp(DWORD lo, DWORD hi);   // modtime.cpp: op 61, [Diag] ModTime (do
 static u8 PcOp(DWORD lo, DWORD hi);  // pccheck.cpp: op 62, [PcCheck] (docs/299)
 static u8 FglInsideOp(DWORD lo);  // fglprof.cpp: op 48, ts3fixes fglinbound arms / ends the indoors stage's search (docs/682 §9)
 static u8 AdOp(DWORD lo, DWORD hi);  // adaptdiag.cpp: op 63, [AdaptDiag] (docs/316)
+static u8 CsOp(DWORD lo, DWORD hi);  // createsplit.cpp: op 60, [CreateSplit] (ME-7, docs/340)
 static u8 UdTextMsg(DWORD lo, DWORD hi) {
     if (!g_udOn) return 0;
     switch ((hi >> 16) & 0xFF) {
         case 61: return MdtOp(lo, hi);  // docs/298 [Diag] ModTime: on? / sim hour starts / world quit / notice ready? / notice bit
         case 3: case 4: case 5: return MsOp((hi >> 16) & 0xFF);
         case 6: return PlAnswer();  // played.cpp: store ready / household played (docs/14 section 8.6)
+        case 51: return FscOp(lo);  // farsidecar.cpp: open / commit accepted, block used, seed bits (docs/343 §9)
+        case 52: return FrecOp(lo);  // farsidecar.cpp: DT-2 replay record loaded / complete / next bit / writer open (docs/921 §8.4)
         case 7: return CpOp(lo);    // compaction.cpp: [Compaction] verdict and steps (docs/204)
         case 50: return g_ilpTuneIso ? 1 : 0;  // docs/339 ilpatch.cpp: [IlPatch] ilp_tuneisolate armed (ts3fixes late init of ts3agent)
         case 8: return (u8)g_asLiveUnseen;  // autshadow-run.cpp: [AutShadow] Unseen=1 (docs/222); no icalls when [AutShadow] is off
         case 10: case 11: KdScopeSet(lo, ((hi >> 16) & 0xFF) == 10 ? 1 : 2, hi & 0xFFFF); return 1;  // docs/197 §7: UfWhy of route lo, before its START or sync plan; hi 0-15: its routefail interaction id (docs/226)
         case 12: KdScopeClear(lo); GvaPlanEnd(); if (g_pfH == lo) g_pfH = 0; if (g_dsH == lo) g_dsH = 0; return 1;  // docs/631: a sync plan's PlayerFirst mark ends with it too  // docs/197 §7: route lo's plan is over (docs/250 §7.0: gvattr's plan end)
         case 35: return GvaSrcMsg(lo);  // docs/250 §7.0 (gvro.cpp): the next plan's source class and scope, or "gvattr on?"
+        case 60: return CsOp(lo, hi);  // ME-7 [CreateSplit]: on? / open window / close with the native row / push / pop managed part / summary
         case 63: return AdOp(lo, hi);  // docs/316 [AdaptDiag]: activity tag / install check missing / world quit / swapinvokediag wanted
         case 62: return PcOp(lo, hi);  // docs/299 [PcCheck]: problem flag lo set? / sim hour ended / world quit (62: same op as the docs/298 diag branch)
         case 37: PfSet(lo); return g_pfMode ? 1 : 0;  // docs/631 [RouteAsync] PlayerFirst: route lo is the player's (ts3fixes playerfirst), before its START; 1 = honoured
@@ -753,6 +757,7 @@ static u8 UdTextMsg(DWORD lo, DWORD hi) {
         case 40: return DsClassOp(lo, hi);  // docs/674 doorshare.cpp: route lo's Sim class (hi 0-15), before its START; 1 = DoorShare on
         case 48: return FglInsideOp(lo);    // docs/682 §9: lo 1 = this thread's next FindGoodLocation search is the indoors stage, 0 = over; 1 = [FglInside] installed
         case 49: return LhOp(hi & 0xFFFF);  // docs/321 §9 (lotstream.cpp): ts3fixes LotHub.cs lot event queue (pop / id bit / kind / ready)
+        case 56: return FarOp(lo, hi & 0xFFFF);  // docs/900 FX-1 (far.cpp): the far call surface mirror pushed by ts3fixes FarSurface.cs
         case 41: return DsNoteOp(lo, hi);   // docs/674: the door answer just given is shareable (lo = hash of the ask, hi 0-15 = kind)
         case 13: KdScopeSet(lo, 3, hi & 0xFFFF); return 1;  // docs/197 §7: a seen NPC (KdSeenNpcCeilMs); an old package never sends it
         case 14: case 15: case 16: case 17: case 18: case 19: return CtOp((hi >> 16) & 0xFF, lo);
@@ -773,6 +778,7 @@ static u8 UdTextMsg(DWORD lo, DWORD hi) {
             g_udTxt[g_udTxtN] = 0;
             if (!strncmp(g_udTxt, "memsus", 6)) { g_udTxtN = 0; MsLine(g_udTxt); return 1; }  // own lines and cap ([MemDiag] module 2)
             if (!strncmp(g_udTxt, "played: ", 8)) { g_udTxtN = 0; PlLine(g_udTxt + 8); return 1; }  // played.cpp logs what it does
+            if (!strncmp(g_udTxt, "far: ", 5)) { g_udTxtN = 0; return FscLine(g_udTxt + 5) ? 1 : 0; }  // farsidecar.cpp: own lines, not logged per line; 0 = a record line not written
             if (!strncmp(g_udTxt, "savecleanup: ", 13)) {  // per-action save cleanup lines (docs/14 section 8.6): own, larger cap
                 static LONG s_scLines;
                 if (s_scLines++ < 50000) Log("ts3fixes: %s", g_udTxt);
@@ -810,7 +816,7 @@ static u8 UdTextMsg(DWORD lo, DWORD hi) {
             }
             UdOtherLine(g_udTxt);  // per-prefix cap + total disk guard: a looping sender cannot fill the disk or starve others
             if (!strncmp(g_udTxt, "world:", 6)) UdWorldLoad(), UafVerifyAll("world load"), F5wEvent("world load", g_udWorlds), VqFlush("world load"), LotHubFire(LH_WORLD_LOAD, NULL);  // F5wEvent: docs/539 §21; LotHubFire: lotstream.cpp CP-1
-            else if (!strcmp(g_udTxt, "world quit")) InterlockedIncrement(&g_udQuits), LotHubFire(LH_WORLD_QUIT, NULL), GcCapWindow(false, "world quit"), UafVerifyAll("world quit"), F5wEvent("world quit", g_udQuits), VqFlush("world quit");  // gcgrow.cpp: lenient on the load screen
+            else if (!strcmp(g_udTxt, "world quit")) InterlockedIncrement(&g_udQuits), FscClear(), FrecQuit(), LotHubFire(LH_WORLD_QUIT, NULL), GcCapWindow(false, "world quit"), UafVerifyAll("world quit"), F5wEvent("world quit", g_udQuits), VqFlush("world quit");  // gcgrow.cpp: lenient on the load screen
             else if (!strncmp(g_udTxt, "mem: ", 5)) MdMark(g_udTxt + 5);  // [MemDiag] event mark (ts3agent mem_mark)
             g_udTxtN = 0;
             return 1;
